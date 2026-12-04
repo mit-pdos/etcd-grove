@@ -110,12 +110,11 @@ theorem grpc.ClientConn.exitIdleMode.wp_proof
     (wp_ptBuild : grpc.internal.resolver.passthrough.passthroughBuilder.Build.spec (GF := GF) (hG := hG))
     (wp_New : _root_.Perennial.errors.New.spec (GF := GF) (hG := hG)) :
     grpc.ClientConn.exitIdleMode.spec (GF := GF) (hG := hG) := by
-  intro conn noErr mm
-  wp_start as ⟨Hfr, #Hmf, #Hdial⟩
+  intro conn addrs noErr mm
+  wp_start as ⟨Hfr, #Hmf, #Hall⟩
   iunfold grpcConnFresh at Hfr
-  icases Hfr with ⟨%γ, %addrs, %ics, %dopts, %Ok, #Hcore, Htok, #Hne⟩
+  icases Hfr with ⟨%γ, %ics, %dopts, %Ok, #Hcore, Htok, #Hne⟩
   ihave #Hcore0 := Hcore
-  ihave #Hall := Hdial $$ Hcore
   ihave #Hdok : ccrDialOk (GF := GF) conn addrs $$ []
   · iunfold ccrDialOk
     iexists γ, ics, dopts, Ok, mm
@@ -177,7 +176,7 @@ theorem grpc.ClientConn.exitIdleMode.wp_proof
     isplitr
     · ipureintro; intro _; rfl
     iunfold grpcConnFresh
-    iexists γ, addrs, ics, dopts, Ok
+    iexists γ, ics, dopts, Ok
     iframe #
     iframe
   simp only [Bool.not_true]
@@ -263,7 +262,7 @@ theorem grpc.ClientConn.exitIdleMode.wp_proof
     isplitr
     · ipureintro; intro _; rfl
     iunfold grpcConnFresh
-    iexists γ, addrs, ics, dopts, Ok
+    iexists γ, ics, dopts, Ok
     iframe #
     iframe
   · iunfold connBuilderOk at Hbld
@@ -289,7 +288,7 @@ theorem grpc.ClientConn.exitIdleMode.wp_proof
       isplitr
       · ipureintro; intro _; rfl
       iunfold grpcConnFresh
-      iexists γ, addrs, ics, dopts, Ok
+      iexists γ, ics, dopts, Ok
       iframe #
       iframe
     · subst He
@@ -323,7 +322,7 @@ theorem grpc.ClientConn.exitIdleMode.wp_proof
       isplitr
       · ipureintro; intro h; exact absurd h hn
       iunfold grpcConnFresh
-      iexists γ, addrs, ics, dopts, Ok
+      iexists γ, ics, dopts, Ok
       iframe #
       iframe
 

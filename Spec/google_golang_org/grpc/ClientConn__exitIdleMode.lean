@@ -25,23 +25,19 @@ variable [sem : go.Semantics]
 variable [π : NetProtoGS]
 
 /-- **`conn.exitIdleMode()`** on a connection `NewClient` returned and nothing else holds yet
-(`grpcConnFresh conn noErr`, given back): returns, with no error if `noErr` (the dial is
+(`grpcConnFresh conn addrs noErr`, given back): returns, with no error if `noErr` (the dial is
 `dialNoErr`: its resolver builder is grpc's `passthrough`, with a non-empty endpoint), any error
 otherwise. Since #81's F1 (2026-12-04; ledger) the model's resolver wrapper connects at once to each
 address the resolver reports (`eagerDial`, as grpc-go's balancer), so the connection's addresses must
-admit the client preface (`ccDialOk`), and `dialAddr` needs `errMalformedFrame`'s value: the premise
-says it of the addresses of every view of the connection (`grpcConnCore`), as `grpcConnFresh` names
-none (interim form: with `grpcConnFresh` exposing them, `[∗list] a ∈ addrs, ccDialOk a`). -/
+admit the client preface (`ccDialOk`), and `dialAddr` needs `errMalformedFrame`'s value. -/
 abbrev grpc.ClientConn.exitIdleMode.spec : Prop :=
-  ∀ (conn : Loc) (noErr : Prop) (mm : GoString),
-  {{ grpcConnFresh (GF := GF) conn noErr ∗
+  ∀ (conn : Loc) (addrs : List GoString) (noErr : Prop) (mm : GoString),
+  {{ grpcConnFresh (GF := GF) conn addrs noErr ∗
       errors.newVar (GF := GF) google_golang_org.grpc.errMalformedFrame mm ∗
-      □ (∀ (γ : GrpcConnNames) (addrs : List GoString) (ics : List GoFunc) (dopts : List GoInterface)
-          (Ok : IProp GF → Prop),
-        grpcConnCore conn γ addrs ics dopts Ok -∗ [∗list] a ∈ addrs, ccDialOk a) }}
+      [∗list] a ∈ addrs, ccDialOk a }}
     (App (Val (conn @!! go.GoType.PointerType google_golang_org.grpc.ClientConn.ty @!!
       go!"exitIdleMode")) (Val #()))
-  {{ (err : GoInterface), RET #err; ⌜noErr → err = GoInterface.nil⌝ ∗ grpcConnFresh conn noErr }}
+  {{ (err : GoInterface), RET #err; ⌜noErr → err = GoInterface.nil⌝ ∗ grpcConnFresh conn addrs noErr }}
 
 end spec
 
