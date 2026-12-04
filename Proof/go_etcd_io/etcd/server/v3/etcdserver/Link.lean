@@ -665,6 +665,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.runtime.FDLimit
 public import Proof.go_etcd_io.etcd.pkg.v3.runtime.FDUsage
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.BackendMemberKey
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.CreateMetaBucket
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.DetectSchemaVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MustUnsafeGetAllLeases
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MustUnsafePutLease
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MustUnsafeSaveConfStateToBackend
@@ -4337,6 +4338,10 @@ theorem mvcc.store.wp_HashStorage :
 theorem rafthttp.wp_reportCriticalError :
     rafthttp.reportCriticalError.spec (GF := GF) (hG := hG) :=
   rafthttp.reportCriticalError.wp_proof
+
+theorem schema.wp_DetectSchemaVersion :
+    schema.DetectSchemaVersion.spec (GF := GF) (hG := hG) :=
+  schema.DetectSchemaVersion.wp_proof schema.wp_UnsafeDetectSchemaVersion
 
 theorem schema.membershipBackend.wp_ClusterVersionFromBackend :
     schema.membershipBackend.ClusterVersionFromBackend.spec (GF := GF) (hG := hG) :=

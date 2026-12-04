@@ -1171,6 +1171,9 @@ schema_newMigrationStep: semver_v3_New v3_Version__Major v3_Version__Minor schem
 schema_newPlan: schema_trimToMinor v3_Version__Major v3_Version__Minor v3_Version__Equal schema_schemaChangesForVersion schema_newMigrationStep Version__String zap_String zap_Logger__Error fmt_Errorf
 schema_unsafeValidate: schema_UnsafeDetectSchemaVersion schema_localBinaryVersion schema_newPlan zap_Logger__Warn
 schema_Validate: schema_unsafeValidate
+# (#85, 2026-12-04) `DetectSchemaVersion`, `UnsafeDetectSchemaVersion` under the reader's `RLock` (`EtcdServer.StorageVersion`'s
+# call; StorageVersion itself not proved: the running server has no meta view of its current backend, notes/STATUS.md)
+schema_DetectSchemaVersion: schema_UnsafeDetectSchemaVersion
 etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap etcdserver_bootstrapBackendExistHolds etcdserver_recoverSnapshot backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String schema_Validate zap_Logger__Error zap_Error backend__Close
 # (bootstrap restart S6, 2026-12-03, P1/P2) `bootstrapBackend`'s restart arm on the crash contract's files, maybe
 # torn (`bootstrapBackend.specRestartT`), over `recoverSnapshot.specT` (pending, as `recoverSnapshot`: proved,
