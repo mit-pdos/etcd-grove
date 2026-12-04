@@ -18,6 +18,7 @@ module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDowngradeInfoWire
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbPutRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeader
 
 @[expose] public section
 
@@ -32,6 +33,16 @@ open Iris Iris.BI go_etcd_io.etcd.api.v3
 
 instance [GooseExts] [GoGlobalContext] : PbGoType etcdserverpb.DowngradeInfo :=
   ⟨etcdserverpb.DowngradeInfo.ty⟩
+
+theorem pbSchemaOf_downgradeInfo [GooseExts] [GoGlobalContext] :
+    pbSchemaOf etcdserverpb.DowngradeInfo.ty = [] := by
+  unfold pbSchemaOf etcdserverpb.DowngradeInfo.ty go_etcd_io.raft.v3.raftpb.Entry.ty
+    go_etcd_io.raft.v3.raftpb.Message.ty go_etcd_io.raft.v3.raftpb.Snapshot.ty
+    go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty go_etcd_io.raft.v3.raftpb.ConfState.ty
+    go_etcd_io.raft.v3.raftpb.HardState.ty go_etcd_io.raft.v3.raftpb.ConfChange.ty
+    go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty
+    go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty
+  simp
 
 namespace EtcdPb
 
@@ -289,6 +300,131 @@ theorem downgradeInfoDecSt_any (l : Loc) (c : DowngradeInfoC) : downgradeInfoDec
   unfold downgradeInfoDecSt downgradeInfoAny
   iintro ⟨%v, Hl, -⟩
   iexists v; iexact Hl
+
+/-! ### A `DowngradeInfo` sub-message (`StatusResponse`'s `downgradeInfo`, as `PbMember.lean`'s `Member`) -/
+
+/-- **A `DowngradeInfo`'s frozen fields and unknown fields** (its frozen object without the hidden-field
+invariant: timeless, what the parent's carrier holds). -/
+def downgradeInfoFz (p : Loc) (k : DowngradeInfoC) : IProp GF :=
+  iprop(⌜p ≠ null⌝ ∗ downgradeInfoCells p k ∗
+    ∃ us : GoSlice, p.[etcdserverpb.DowngradeInfo, go!"unknownFields"] ↦□ us ∗ us ↦*□ k.uf)
+
+open Iris.ProofMode in
+theorem downgradeInfoRoC_fz (p : Loc) (k : DowngradeInfoC) :
+    downgradeInfoRoC (GF := GF) p k ⊢ downgradeInfoFz p k := by
+  unfold downgradeInfoRoC downgradeInfoFz pbMsg
+  iintro ⟨%Hp, #Hc, ⟨-, ⟨%us, #HU, #HUs⟩, -⟩, -⟩
+  isplitr
+  · ipureintro; exact Hp
+  isplitr
+  · iexact Hc
+  iexists us
+  isplitr
+  · iexact HU
+  iexact HUs
+
+open Iris.ProofMode in
+/-- **A decoded `DowngradeInfo`, frozen** (its unknown fields valid). -/
+theorem downgradeInfoDecSt_freeze (l : Loc) (c : DowngradeInfoC) (hu : ufWire downgradeInfoSchema c.uf)
+    (E : CoPset) :
+    downgradeInfoDecSt (GF := GF) l c ⊢ |={E}=> downgradeInfoRoC l c := by
+  unfold downgradeInfoDecSt downgradeInfoRoC downgradeInfoCells downgradeInfoFields
+  iintro ⟨%v, Hl, %Hv, HUs, -⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, a1, a2, us, sc⟩
+  simp only at Hv ⊢
+  obtain ⟨h1, h2⟩ := Hv
+  subst h1 h2
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Enabled with #H1
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ TargetVersion with #H2
+  imod pbMsg_alloc etcdserverpb.DowngradeInfo l st sc us c.uf E
+    (by show ufWire (pbSchemaOf etcdserverpb.DowngradeInfo.ty) c.uf
+        rw [pbSchemaOf_downgradeInfo]; exact ufWire_nilSchema hu) $$ [state sizeCache unknownFields HUs]
+    with #Hpb
+  · iframe
+  imodintro
+  isplitr
+  · ipureintro; exact Hl0
+  isplitr
+  · iframe H1 H2
+  isplitr
+  · iexact Hpb
+  ipureintro; exact hu
+
+instance downgradeInfoFz_persistent (p : Loc) (k : DowngradeInfoC) :
+    Persistent (downgradeInfoFz (GF := GF) p k) := by
+  unfold downgradeInfoFz; infer_instance
+
+instance downgradeInfoFz_timeless (p : Loc) (k : DowngradeInfoC) : Timeless (downgradeInfoFz (GF := GF) p k) := by
+  unfold downgradeInfoFz downgradeInfoCells downgradeInfoFields; infer_instance
+
+open Iris.ProofMode in
+theorem downgradeInfoFz_agree (p : Loc) (k1 k2 : DowngradeInfoC) :
+    downgradeInfoFz (GF := GF) p k1 ⊢ downgradeInfoFz p k2 -∗ ⌜k1 = k2⌝ := by
+  unfold downgradeInfoFz
+  iintro ⟨-, H1, %us, HU, HUs⟩ ⟨-, H2, %us', HU', HUs'⟩
+  ihave %Ha := downgradeInfoCells_agree _ k1 k2 $$ H1 H2
+  ihave %hu := typedPointsto_agree_wand _ _ _ _ _ $$ HU HU'
+  subst hu
+  ihave %hu := ownSlice_agree _ _ _ _ _ $$ HUs HUs'
+  ipureintro
+  obtain ⟨a1, a2⟩ := Ha
+  rcases k1 with ⟨_, _, _⟩
+  rcases k2 with ⟨_, _, _⟩
+  simp_all
+
+/-- A frozen `DowngradeInfo` at `p`, or nil. -/
+def optDowngradeInfo (p : Loc) : Option DowngradeInfoC → IProp GF
+  | none => iprop(⌜p = null⌝)
+  | some m => downgradeInfoRoC p m
+
+instance optDowngradeInfo_persistent (p : Loc) (o : Option DowngradeInfoC) :
+    Persistent (optDowngradeInfo (GF := GF) p o) := by
+  cases o <;> unfold optDowngradeInfo <;> infer_instance
+
+def optDowngradeInfoFz (p : Loc) : Option DowngradeInfoC → IProp GF
+  | none => iprop(⌜p = null⌝)
+  | some m => downgradeInfoFz p m
+
+instance optDowngradeInfoFz_persistent (p : Loc) (o : Option DowngradeInfoC) :
+    Persistent (optDowngradeInfoFz (GF := GF) p o) := by
+  cases o <;> unfold optDowngradeInfoFz <;> try unfold downgradeInfoFz
+  all_goals infer_instance
+
+instance optDowngradeInfoFz_timeless (p : Loc) (o : Option DowngradeInfoC) :
+    Timeless (optDowngradeInfoFz (GF := GF) p o) := by
+  cases o <;> unfold optDowngradeInfoFz <;> try unfold downgradeInfoFz downgradeInfoCells downgradeInfoFields
+  all_goals infer_instance
+
+open Iris.ProofMode in
+theorem optDowngradeInfo_fz (p : Loc) (o : Option DowngradeInfoC) :
+    optDowngradeInfo (GF := GF) p o ⊢ optDowngradeInfoFz p o := by
+  cases o <;> simp only [optDowngradeInfo, optDowngradeInfoFz]
+  · iintro H; iexact H
+  · iintro H; iapply downgradeInfoRoC_fz; iexact H
+
+open Iris.ProofMode in
+theorem optDowngradeInfoFz_agree (p : Loc) (o1 o2 : Option DowngradeInfoC) :
+    optDowngradeInfoFz (GF := GF) p o1 ⊢ optDowngradeInfoFz p o2 -∗ ⌜o1 = o2⌝ := by
+  cases o1 <;> cases o2 <;> unfold optDowngradeInfoFz
+  · iintro _ _; ipureintro; rfl
+  · unfold downgradeInfoFz; iintro %h ⟨%h', -⟩; exact absurd h h'
+  · unfold downgradeInfoFz; iintro ⟨%h', -⟩ %h; exact absurd h h'
+  · rename_i c1 c2
+    iintro H1 H2
+    ihave %h := downgradeInfoFz_agree p c1 c2 $$ H1 H2
+    ipureintro; rw [h]
+
+/-- A `DowngradeInfo` being decoded at `p`, or nil. -/
+def optDowngradeInfoDec (p : Loc) : Option DowngradeInfoC → IProp GF
+  | none => iprop(⌜p = null⌝)
+  | some m => downgradeInfoDecSt p m
+
+/-- The store of an optional `DowngradeInfo` (`Store.lean`). -/
+def optDowngradeInfoTree : Option DowngradeInfoC → VTree
+  | none => .leaf #(null : Loc)
+  | some m => .ptr etcdserverpb.DowngradeInfo.ty (downgradeInfoTree m)
 
 end defs2
 

@@ -8,6 +8,20 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `proto.MarshalIRR` has no size premise, and its pre does not own the unknown fields `Marshal` reads (#37 IRR step 2, pb37 lead 5)
+
+- **Spec.** `proto.MarshalIRR.spec` (`Spec/google_golang_org/protobuf/proto/MarshalIRR.lean`), the axiom
+  `proto.MarshalIRR.wp_proof`; its pre `apply.internalRaftRequestIs` (`apply/InvRequest.lean`). SpecPlan: unchanged.
+- **Defect.** It is false of Go for a request whose encoding exceeds `2^48` bytes: `proto.Marshal` panics allocating
+  the buffer (`makeslice: cap out of range`). Both premises admit such a request through aliasing: a shared value
+  slice, or shared unknown fields, which `IRRModel` does not record and `internalRaftRequestIs` does not own. It is
+  latent: etcd's requests come from gRPC's bounded decode, which allocates every field afresh.
+- **Evidence.** Two Go witnesses, `notes/axiom-review/marshalirr-size.md` and `marshalirr-size-gotest/`.
+- **Change.** None now. Kept, recorded as known unsound in principle (`notes/audit.md`): no precondition on `IRRModel`
+  can exclude attack 2. The fix is #37 IRR step 2b, parked: prove the axiom from `proto.MarshalPb` over the
+  instance's `roC` with a size premise.
+- **Decision.** coordinator-E, #37 7414013505 (option (ii)), 7414077260.
+
 ## 2026-12-04: `trace.isSpan` says nothing of `IsRecording`, `SetAttributes`, `SetStatus`, which otelgrpc's `HandleRPC` calls on the context's span (#81, helper isspan of the grpc lead)
 
 - **Spec.** The definition `trace.isSpan` (`Proof/go_opentelemetry_io/otel/trace/Defs.lean`), used by
