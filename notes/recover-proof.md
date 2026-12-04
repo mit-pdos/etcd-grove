@@ -8,6 +8,12 @@ bootstrap restart S4-A translated (`Code/go_etcd_io/etcd/server/v3/etcdserver/ap
 `etc/tcb-baseline.txt` and the collections `server`, `snapshot`, `etcd-dist`, `putget-dist`, `k8s-dist`,
 `etcd-all-single-process`, `k8s-all-single-process`.
 
+**State (2026-12-04, recover-proof, second stop):** items 1(a) (`memBucketsOk`'s peer-URL flag canonical) and 2
+(the read's converse nil-ness) done and OK'd (coordinator-E #50 7424510827; item 2's fresh review pending);
+`RecoverLoad.lean` proves what `Recover` loads; the proof itself stopped at a second defect: `Recover.spec`'s pre
+lacks `c.cid`, which the member loop's log reads. Ledger draft and the detailed plan: "recover-proof, second stop"
+at the end.
+
 **State (2026-12-04, recover-proof: STOPPED before the proof, the statement false):** checking the recover-b7l plan
 against B3/member-rt found `Recover.spec` false for a member of `mem'` with `peerNil = true` and non-empty peer URLs
 (`memberEnc` ignores the flag then, `Recover` loads a non-nil slice, the post's `memberAt` needs nil), and the
@@ -1125,3 +1131,67 @@ mirror), so the strengthening is true; it is a second item for coordinator-E (dr
 nil`, item 2) through `jdec_Member`, `memDecodeT` and `UnmarshalMemberPtrPtr`, the read's axiom gaining it; then the recover-b7l table, in
 `RaftCluster__Recover.lean` (`UnsafeLoad` inline: it has no spec of its own, and a separate one gains nothing), and
 the Link entry and baseline removals of "If decided".
+
+## recover-proof, second stop (2026-12-04): `Recover.spec`'s precondition lacks `c.cid` (ledger draft)
+
+Items 1(a) and 2 are done and OK'd (coordinator-E #50 7424510827): item 1 on `membucket-peernil/2026-12-04`
+(merged here), item 2 in its own commits here (the fresh `axiom` review of its strengthened post pending, by another
+reviewer). Started the proof: `RecoverLoad.lean` (defs) proves what `Recover` loads from an image:
+`membersReadT_memAt` (the read's records are `mem'`'s members at the whole fraction, `memberAt` with its peer-URL
+iff, from items 1 and 2 and the round trip), `clusterImageOk_membersDecode` (the read's premise),
+`clusterImageOk_removed` (the removed map `∅`), `gmap_size_of_isSome`. Builds on the VM.
+
+**Stopped at a second statement defect.** The member loop's log line (`cluster.go:287-293`, the range over
+`c.members`) reads `c.cid` (`zap.String("cluster-id", c.cid.String())`, a `(*types.ID).String` on the field), for
+every member, and the members are never empty (the local member, `rcLocalIn`). `Recover.spec`'s precondition owns no
+points-to of `c.cid`: not in `isRaftCluster`/`rcLockInv`, `clusterBeOn` or the logger clause. So the body is not
+provable from it (`types.ID.String_ptr.spec` needs `p ↦{dq} id`). The folded spec `Recover.specFolded`'s owned case
+already takes `membership.clusterCid c cid` (`RaftCluster__RecoverFolded.lean:96`), and `applySnapshot`'s callers
+hold `membership.rcCidAddr cl ↦□ cid` (`InvApRes.lean:434`, `ApplyRDefs.lean:379`).
+
+**Ledger entry draft** (for `notes/specs-only/ledger.md`, once decided):
+
+> ## 2026-12-04 — `RaftCluster.Recover.spec` takes the cluster id read-only (recover-proof)
+>
+> - **Spec** (trusted while the axiom stands; the statement the proof will be checked against).
+>   `membership.RaftCluster.Recover.spec` (`Spec/.../membership/RaftCluster__Recover.lean`); its caller
+>   `EtcdServer.applySnapshot` (`SnapApplyWalk.lean`, the `hCRec` call), and its shared case in `Recover.specFolded`.
+>   SpecPlan: `SpecPlan/Spec/.../RaftCluster__Recover.lean` to check.
+> - **Defect.** Too weak a precondition: `Recover`'s member loop logs `c.cid.String()` for each member, and the pre
+>   owns no points-to of `c.cid`, so the body cannot be proved from it. (Sound as an axiom: a weaker pre only
+>   makes the axiom claim more, and Go's `cid` is written once at bootstrap.)
+> - **Evidence.** `cluster.go:287-293` (translated: `RaftCluster.Recover.impl`, `StructFieldRef RaftCluster.ty
+>   go!"cid"` under `MethodResolve (PointerType ID) go!"String"`); `types.ID.String_ptr.spec`'s pre `p ↦{dq} id`.
+> - **Proposed change.** The pre gains `(∃ cid : w64, membership.clusterCid c cid)` (persistent), as
+>   `Recover.specFolded`'s owned case. Before: `… ∗ (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗ …`.
+>   After: the same with `∗ (∃ cid : w64, membership.clusterCid c cid)` beside it. Discharged at `applySnapshot`
+>   from the server's `rcCidAddr cl ↦□ cid` (its spec's precondition gains it if it does not reach it already), and
+>   in `specFolded_shared` from the owned case's.
+> - **Decision.** Pending (coordinator-E).
+
+**Next session, once decided:**
+1. Apply the pre change; discharge it at `applySnapshot` (thread `rcCidAddr cl ↦□ cid` from `InvApRes`'s server
+   state into `EtcdServer.applySnapshot.spec` if needed) and in `Recover.specFolded_shared`.
+2. Write `Recover.wp_proof` (`UnsafeLoad` inline), following "The proof of `Recover.wp_proof` (recover-b7l)", with
+   these specifics found this session:
+   - lock the mutex of `clusterBeOn`'s `rcVerAppAt c γ b` (`isRaftClusterV c γ`): no γ agreement needed;
+     `ghostVar_update_halves (decide (v ≠ null)) γ _ _` with the lock's half at the end;
+   - the `cluster` reads: split `rbOwnIn d.γB clusterBkts r` by `backend.rbOwnIn_split γB memberBkts (· =
+     "cluster")` (and `rbClaimToks_split`, keeping the members' tokens aside); `P.RB "cluster" = true` by
+     `decide` (`KBReal.P`'s `RB`); `bOpen` from `bkRPool`'s list by `bigSepL_replicate_pred` (as
+     `bkRPool_intro`), a reader slot by `rdTok_borrow`/`rdTok_giveBack` with the thread token (the members read
+     takes `bkRPool` and the token back whole);
+   - the members read: premise `clusterImageOk_membersDecode`, post through `membersReadT_memAt` and
+     `clusterImageOk_removed`; the new map whole with the old members' half and `clusterMem`'s half (`memAt_join`),
+     then the stores, then `memAt_halve`;
+   - `sv := MustParse(version.Version)`: `semver.MustParse.valid hMP _ (by decide)` (as `localBinaryVersion`),
+     `version.Version ↦□ "3.8.0-alpha.0"` from `api/v3/version`'s `isPkgInit_access`;
+   - `MustDetectDowngrade`/`rcVerSlot`: `apply.clusterVersion_load` from clause 4;
+   - the version metric: `membershipInit`'s `ClusterVersionMetrics ↦□ gv`, `vecLabels gv ["cluster_version"]`; the
+     label map by `wp_map_make1`/`wp_mapInsert` and a one-entry `labelMapOk` (as `addFeatureGateMetrics`'
+     `labelMapOk_two`), the value valid UTF-8 by `version.Cluster.spec` with `semver.semverStr_render` and
+     `utf8Valid_of_ascii`;
+   - the member loop: `map.forRange` over the new map with the members at half (the lock's), the log line as
+     `AddMember`'s `log_line` macro, `setIsLearnerMetric` at `memberAt m ½`.
+3. Link (`etc/link-lean-first-server.txt`, `membership_RaftCluster__Recover:` with the callees above), retire the
+   axiom from `etc/tcb-baseline.txt` and the seven collections (`--check --update`, removals only), gates.
