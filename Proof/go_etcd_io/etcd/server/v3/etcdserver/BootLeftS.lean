@@ -107,13 +107,37 @@ theorem dataLeft0_empty (h : Fs.NamesH) (hn : ∀ b, h.cur !! b = none) : ⊢ da
   · ileft; ipureintro; exact hn _
   ileft; ipureintro; exact ⟨hn _, rfl⟩
 
+/-- (B4 S14, 2026-12-04, `notes/etcd-crash-b4.md` S13's wiring) **`snapLeft` without `db`'s file**, the callee's side
+of a first start's slot: the names' shapes and the probe's leftover, `db` absent or a file, whose resources (`dbLeft`)
+are in the slot's `db` row (`dataKeepF` at `e = false`, `dbKeepF`). -/
+def snapLeftK (js : Fs.Ino) (hs : Fs.NamesH) : IProp GF :=
+  iprop(⌜namesIn hs [go!".touch", go!"db"]⌝ ∗ touchLeft hs ∗
+    ⌜hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i)⌝ ∗
+    ⌜∀ (b : GoString) (K : Nat → Prop) (J' : Fs.Ino), (Fs.NameSet.except snap.snapDirNames).Mem b →
+      hs.valAfter js K b ≠ some (.dir J')⌝)
+
+/-- `snapLeft` gives `snapLeftK` (`db`'s file dropped). -/
+theorem snapLeft_K (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) :
+    snapLeft (GF := GF) js hs blank ⊢ snapLeftK js hs := by
+  unfold snapLeft snapLeftK
+  iintro ⟨%hn, Ht, Hdb, %hnd⟩
+  iframe Ht
+  isplitr
+  · ipureintro; exact hn
+  isplitr [] -- the `db` name
+  · icases Hdb with (%h0 | ⟨%i, %hi, -⟩)
+    · ipureintro; exact .inl h0
+    · ipureintro; exact .inr ⟨i, hi⟩
+  ipureintro; exact hnd
+
 /-- (B4 S10, `notes/etcd-crash-b4.md` §10.1's open point) **`memberLeft` with half of the snapshot directory's
-claim**, the callee's side of a first start's slot (the other half in the slot's `dataKeepF`). -/
+claim**, the callee's side of a first start's slot (the other half in the slot's `dataKeepF`). (B4 S14) `snapLeftK`:
+`db`'s file is in the slot's `db` row. -/
 def memberLeftK (hm : Fs.NamesH) (blank : Bool) : IProp GF :=
   iprop(⌜namesIn hm [go!".touch", go!"snap"]⌝ ∗ touchLeft hm ∗
     (⌜hm.cur !! go!"snap" = none ∧ blank = false⌝ ∨
      ∃ (js : Fs.Ino) (hs : Fs.NamesH), ⌜hm.cur !! go!"snap" = some (.dir js)⌝ ∗
-       Fs.osNames js (.except []) (DFrac.own (1 : Qp).half) hs ∗ snapLeft js hs blank))
+       Fs.osNames js (.except []) (DFrac.own (1 : Qp).half) hs ∗ snapLeftK js hs))
 
 /-- (B4 S10) **`dataLeft` with half of the nested claims** (the callee's side; the slot holds the other halves). -/
 def dataLeftK (h : Fs.NamesH) (blank : Bool) : IProp GF :=
@@ -139,7 +163,10 @@ theorem memberLeft_K (hm : Fs.NamesH) (blank : Bool) : memberLeft (GF := GF) hm 
   · iframe Ht; isplitr
     · ipureintro; exact hn
     icases osNames_halves js _ hs $$ Hn with ⟨Hn, -⟩
-    iright; iexists js, hs; iframe Hn Hl; ipureintro; exact h1
+    iright; iexists js, hs; iframe Hn
+    isplitr [Hl]
+    · ipureintro; exact h1
+    iapply snapLeft_K $$ Hl
 
 theorem dataLeft_K (h : Fs.NamesH) (blank : Bool) : dataLeft (GF := GF) h blank ⊢ dataLeftK h blank := by
   unfold dataLeft dataLeftK

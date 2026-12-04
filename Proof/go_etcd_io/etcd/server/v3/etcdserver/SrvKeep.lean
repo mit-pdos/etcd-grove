@@ -21,6 +21,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.UnsavedDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.FileDur
 public import GooseLang.Ext.Fs.CrashTok
 public import Perennial.Ghost.GhostVar
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DbKeep
 
 @[expose] public section
 
@@ -170,6 +171,16 @@ def dataSubClaims (q : Qp) (ms : DataSub) : IProp GF :=
   | some (jm, hm, some (js, hs)) =>
       iprop(osNames jm (.except []) (DFrac.own q) hm ∗ osNames js (.except []) (DFrac.own q) hs)
 
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
+/-- (B4 S14, 2026-12-04; `notes/etcd-crash-b4.md` S13's wiring) **The `db` row of the data row**: before the backend's
+move (`e = false`), once the snapshot directory `js` is made (`ms`'s claim `hs`), the file `db`'s state in the
+crash-aware form (`dbKeepF js hs n blank`, `DbKeep.lean`); nothing otherwise (from the move on, the backend's keep
+`Kb` holds it). -/
+def dataDbRow (e : Bool) (ms : DataSub) (n : Nat) (blank : Bool) : IProp GF :=
+  match e, ms with
+  | false, some (_, _, some (js, hs)) => dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank
+  | _, _ => iprop(True)
+
 /-- (B4 S9, §7 option (b)) **The data directory's row of a first start's slot** at the WAL area `h`'s instances and
 roots, for the data directory `dd`: `dd` a root `jd` of `h.R` other than the WAL area's, the whole claims on the
 names of `dd`, of `member` and of `member/snap` (once made), in a shape every crash keeping the entries below `n`
@@ -181,12 +192,15 @@ row: `srvKeepFirst_alloc` cannot establish `dataLeftH` from `wal.bootResLeftD`, 
 `wal.bootResLeftK` (`dataAreaLeftK`, beside the `.touch` and `db` files it keeps), so the files the callee holds
 are tied to the slot's claims by the halves' agreement (`osNames_agree`); a write to the data directory joins the two
 halves (opening the slot) and puts them back, the slot's history shape re-established. A crash keeps the slot's
-halves (`crashRest_region'` takes a claim at any fraction). In `srvKeepAt`'s `.first false` row (B4 S10). -/
-def dataKeepF (h : WalH GF) (dd : GoString) (blank : Bool) : IProp GF :=
+halves (`crashRest_region'` takes a claim at any fraction). In `srvKeepAt`'s `.first false` row (B4 S10).
+(B4 S14, 2026-12-04) At the phase's backend flag `e`: while `e = false`, the `db` row (`dataDbRow`, `dbKeepF`), the
+file `member/snap/db` in the crash-aware form, moved out of the callee's `wal.bootResLeftK` (`snapLeftK`). -/
+def dataKeepF (h : WalH GF) (dd : GoString) (blank e : Bool) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
   iprop(∃ (jd : Ino) (hd : NamesH) (ms : DataSub) (n : Nat),
     ⌜(dd, jd) ∈ h.R ∧ dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd hd ms n blank⌝ ∗
-    osNames jd (.except []) (DFrac.own (1 : Qp).half) hd ∗ dataSubClaims (1 : Qp).half ms ∗ osCommitLb n)
+    osNames jd (.except []) (DFrac.own (1 : Qp).half) hd ∗ dataSubClaims (1 : Qp).half ms ∗ osCommitLb n ∗
+    dataDbRow e ms n blank)
 
 end durDefs
 
@@ -311,7 +325,7 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
         (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗ srvSnapKeepK k dd ∗
         osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k)
       else iprop(∃ (h : WalH GF) (blank : Bool), ⌜h.dir = srvWalDirOf dd⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗
-        dataKeepF h dd blank ∗
+        dataKeepF h dd blank e ∗
         raftState γ.cl id RaftState.init ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
         ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
         (if e then ∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h⌝ ∗
