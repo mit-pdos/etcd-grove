@@ -6,7 +6,7 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
 
 ## START HERE (S24, agent B4-S24, 2026-12-04; S23 below)
 
-- **Task 3 (done, built in targeted build of c2c855e231, see last commit):** the slot's `.first false` row (`SrvKeep.lean`)
+- **Task 3 (done; targeted build of c2c855e231 GREEN on fk-lean1, 17:55):** the slot's `.first false` row (`SrvKeep.lean`)
   now holds `h.dir = srvWalDirOf dd ∧ InArea h.r h.dir "wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R`.
   The root membership had no source in `walAreaFreshA`: `memberAreasLeft0`/`memberAreasFresh0` (`BootLeftS.lean`) now
   carry `⌜(a.r, a.jr) ∈ a.R⌝` (from `etcdWalAreas`' `hrj`, `WalAreas.lean`; re-given by `memberAreas_crashLeft` from its
