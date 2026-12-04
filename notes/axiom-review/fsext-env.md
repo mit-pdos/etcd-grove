@@ -53,3 +53,18 @@ no-panic triple is provable from these rules.
 
 Not tried: an `envp` larger than the kernel's `ARG_MAX` (no process starts); the GODEBUG reads
 (`crypto.fips140.godebugFips140`, opaque, unchanged by this branch).
+
+## Independent review (same day, a fresh reviewer that had not read this report)
+
+**Survives.** The reviewer re-ran `TestGetenv`/`TestGetenvRandom` (go1.27.3, PASS) and its own `ForkExec`
+children (`["K","K=v","E="]`, `["=K","K=a=b","K=c"]`, empty `envp`, `["K=","K=late"]`, `""`, `"K=x"`), 64 goroutines ×
+1000 reads with `os/exec` children and `os.Environ()` in between (all agree); checked that only `Setenv`/`Unsetenv`/
+`Clearenv` write Go's `env`/`envs` (go1.27.3 `syscall/env_unix.go`), names-only here (stuck), and that the runtime's
+`envs` is its own heap copy; that `GetenvStep` competes with no other rule (`wp_osGetenv`); that the statements'
+premises are satisfiable (`FsInit` says nothing of `env`, `fun _ => ""` meets all) and reach later generations; no
+axiom or `sorry` on the ghost side, `EnvAll` universal, `fsEnv_indep` proved. Caveats (not gaps): (1) "a theorem over
+every `env` covers every real one" holds with GODEBUG apart (its settings are read without `Getenv`, opaque with
+their own premises): said in `env_getenv.go`; (2) the harness's `withRunEnv` appends a driver's variables after its
+own and Go keeps the first of duplicates, so a driver cannot clear an inherited variable with `K=` (the drivers'
+`TestMain` clear them first; deployment, fragile); (3) the restart assumption is assumed, not measured, as stated.
+Not tried: whether `ip netns exec` adds variables.
