@@ -15576,4 +15576,4 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     (`restModel_peerCanon`, `RestPeerCanon.lean`: the boot's `ccMemberAt`, `ccSet`'s `peerURLs` case setting
     `peerNil := v.isNull` with `strsOf .null = some []`, `withAttrs` keeping both fields). No consumer reads the
     clause's conjuncts by position.
-- **Decision.** Pending: coordinator-E (#50 7423479027; the land queue supports landing it first, 7423521438).
+- **Decision.** OK: coordinator-E, #50 7424510827 (posted #50 7423479027; landing first as a soundness fix, 7423521438).
