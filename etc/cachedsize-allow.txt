@@ -1006,3 +1006,8 @@ spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterVersionSetRequest__PbModelS
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpointRequest__PbModelAppend.lean LeaseCheckpointRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpointRequest__PbModelSize.lean LeaseCheckpointRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpointRequest__PbModelSize.lean LeaseCheckpointRequest.PbModelSize.specOwned 1
+# membershippb.DowngradeInfoSetRequest (bool Enabled, string Ver): etcdserverpb.DowngradeInfo's flat argument, unchanged
+# (its files renamed: batch I's, pb37-h-s43q).
+spec Spec/go_etcd_io/etcd/api/v3/membershippb/DowngradeInfoSetRequest__PbModelAppend.lean DowngradeInfoSetRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/membershippb/DowngradeInfoSetRequest__PbModelSize.lean DowngradeInfoSetRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/membershippb/DowngradeInfoSetRequest__PbModelSize.lean DowngradeInfoSetRequest.PbModelSize.specOwned 1
