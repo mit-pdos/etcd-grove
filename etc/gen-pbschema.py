@@ -157,6 +157,9 @@ TYPES_ETCD = [
     ("etcdserverpb.MemberListResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberListResponse", "EtcdPb.memberListRespSchema"),
     ("etcdserverpb.MemberPromoteResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberPromoteResponse", "EtcdPb.memberPromoteRespSchema"),
     ("etcdserverpb.MemberAddResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberAddResponse", "EtcdPb.memberAddRespSchema"),
+    ("etcdserverpb.AuthRoleRevokePermissionRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleRevokePermissionRequest", "EtcdPb.authRoleRevokePermissionReqSchema"),
+    ("etcdserverpb.AuthRoleGetResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleGetResponse", "EtcdPb.authRoleGetRespSchema"),
+    ("etcdserverpb.AuthRoleGrantPermissionRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleGrantPermissionRequest", "EtcdPb.authRoleGrantPermissionReqSchema"),
 ]
 
 # The targets: name -> (file, types, whether it writes `pbSchemaOf`).
