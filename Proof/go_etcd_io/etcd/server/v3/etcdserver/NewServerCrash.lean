@@ -80,7 +80,9 @@ theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG))
   -- initialization (`bootstrap.specCrashContract`, in place of the former premise `#HbootC`)
   ihave #HbootC := (hCC cfg U γ id N dir γ.vs rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hblog Hid HidOk Hdir) $$ Hpkg
   ihave Hsh : iprop((∀ (Hs : WalHist) (a : WalA GF), srvFilesCHA cfg.DataDir' id σ Hs D a -∗
-      |={⊤}=> srvFilesCHA cfg.DataDir' id σ Hs D a ∗ ∃ qp, walAreaHeld a qp) ∗
+      |={⊤}=> srvFilesRTA cfg.DataDir' id σ Hs D a) ∗
+      (∀ (Hs : WalHist) (a : WalA GF), srvFilesRTA cfg.DataDir' id σ Hs D a -∗
+      |={⊤}=> srvFilesRTA cfg.DataDir' id σ Hs D a ∗ ∃ qp, walAreaHeld a qp) ∗
       (|={⊤}=> srvRestartDirs cfg.DataDir')) $$ []
   · -- WIP (AR-10 graceful rows, coordinator-E OK #50 7392527396): the crash image's WAL area share;
     -- etcd-grove-03's srvCrashRows_areaHeld supplies it. (Review C2, `notes/axiom-review/walarea-share-laws.md`:
@@ -88,13 +90,15 @@ theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG))
     -- carries the share at its post-crash area, `srvCrashImageAt_disk`'s premise is to read it from the image.)
     -- (AR-10 graceful rows, 2026-12-03, coordinator-E #50 7394149881) and the data and member directories, which the
     -- crash image does not carry yet either; etcd-grove-03's srvCrashRows_restartDirs supplies them.
+    -- (AR-10 graceful rows, step 4, 2026-12-03) and the files nothing purged (`srvFilesRTA`, the graceful image's
+    -- files row); etcd-grove-03's srvCrashRows_filesRT supplies them (03's order: filesRT, areaHeld, restartDirs).
     sorry
-  icases Hsh with ⟨Hsh, Hrd⟩
-  imod srvCrashImageAt_disk γ ρo id cfg.DataDir' S σ i A D mb M ⊤ (by simp) (by simp) HM0 $$ [Himg Hsh Hrd] with
+  icases Hsh with ⟨Hrt, Hsh, Hrd⟩
+  imod srvCrashImageAt_disk γ ρo id cfg.DataDir' S σ i A D mb M ⊤ (by simp) (by simp) HM0 $$ [Himg Hrt Hsh Hrd] with
     (⟨Himg, %Hw, HcT⟩ | ⟨Himg, %hng⟩)
   · isplitr
     · rw [← HρRaft]; iexact Hsrl
-    iframe Himg Hsh Hrd
+    iframe Himg Hrt Hsh Hrd
   · have h' := hRAt cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M HρRaft HrN Hrule Hnsm Hc0 Hch0
       Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc
       Hdirs Hlbc Hbco Hfnc Hdwd Hbwb
