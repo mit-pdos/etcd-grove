@@ -15,7 +15,8 @@ The loop over the fields is `ohRun` (`InvGrpcSrvHead.lean`). It either
 * dispatches the stream `s` (`ok = true`): `t.stream = s` (the reader's half of `γ.sp` now `s`), its
   handle at the caller's queue and state meanings (`srvStreamHIE s I E`, from `I []`, `E 0` and the
   `closeStream` law), its other fields as the loop left them with its context (`srvStreamOwn`), and
-  that it passed the checks (`ohDispOk`). When the head has a `grpc-timeout`, its cancel function is
+  that it passed the checks (`ohDispOk`), and the caller's refusal update back, unused (2026-12-04: the
+  caller's attempt ticket is in it, which `HandleStreams` claims once the stream is dispatched). When the head has a `grpc-timeout`, its cancel function is
   E1's wrapper (`cancel(); timer.Stop()`) and the deadline's timer, armed under `t.mu`, ends the stream
   (`closeStream(contextErr(DeadlineExceeded))`) and writes a `CANCEL` reset once the wrapper is stored.
 -/
@@ -62,7 +63,8 @@ abbrev grpc.serverTransport.operateHeaders.spec : Prop :=
           (Qr ∨ srvFrameUpd Svc sc γ (.reset errCodeRefusedStream) Qr)) ∨
        (⌜ok = true ∧ ohDispOk (ohRun (hfPairs hs))⌝ ∗
           dghostVar γ.sp (DFrac.own (1 : Qp).half) s ∗ srvStreamHIE s I E ∗
-          srvStreamOwn s t ctx (ohRun (hfPairs hs)))) }}
+          srvStreamOwn s t ctx (ohRun (hfPairs hs)) ∗
+          srvFrameUpd Svc sc γ (.reset errCodeRefusedStream) Qr)) }}
 
 end spec
 

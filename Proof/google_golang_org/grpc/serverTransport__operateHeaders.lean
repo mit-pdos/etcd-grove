@@ -945,7 +945,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
                     isplitl []
                     · ipureintro
                       refine ⟨rfl, hg, hp, hb, hpost⟩
-                    iframe Hsp HHIE
+                    iframe Hsp HHIE Hrefuse
                     unfold srvStreamOwn
                     iexists ci, hwl
                     iframe
