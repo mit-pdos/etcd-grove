@@ -25,7 +25,7 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   `e = false` row (`dbKeepF`) until then, which needs the backend's open in crash mode without `srvKB`.
 - **Task 3 done:** packet §3 (`notes/etcd-restart-axioms-packet.md`, end of §3): `dataSubRow`; the row's WAL pure
   facts; `memberBackendF.law` with the open bound above.
-- **Not started:** F0 at `e = false`. Full build / tcb / tier of this session: see the report (S25 commit).
+- **Not started:** F0 at `e = false`. **Green:** full build of 9828a45acb = 20261204-180442-1520822 (fk-lean1, pin 8ca9); `tcb-report --check` 331/0/74; `tier-check --check` ok (204 known).
 
 ## START HERE (S24, agent B4-S24, 2026-12-04; S23 below)
 
