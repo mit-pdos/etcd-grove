@@ -4,7 +4,20 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S26, agent B4-S26, 2026-12-04; S25 below) — WIP, RED/UNVERIFIED
+## START HERE (S27, agent B4-S27, 2026-12-04; S26 below) — GREEN
+
+- **Theorem A builds with no `sorry`.** S26's `MemberFirstF0.lean` built at the first targeted build (the `nodeCrash`
+  `CrashGS` fix held; `idPfxInv_crash`, the allocs, `memberSliceK`, A's call all elaborated unchanged). One fix:
+  `DataLeftCrash.namesOf_except_cur` duplicated `WalAreas.namesOf_except_cur` (same statement) and the two met in
+  `EtcdBootCOff`'s imports; DataLeftCrash's copy is now `private`.
+- **A's hypotheses now:** `hb` (receipt bound), `hF0e : ∀ π boot c i, memberFirstCrashF0e.law …` (backend-open
+  case, named law, unproved), `hNT : ∀ L, walNotTornBoot.law` (internal WT-1), `hR`, `hNS`, `hServe`, `hCrashC`.
+  `hF0` is derived (`memberFirstCrashF0_law_holds`, `hwd` by `rfl`, `hrb62` from `hb`).
+- **Packet §3 entry written** (`hF0` → `hF0e` + `hNT`, before/after).
+- **Build:** full remote build 20261204-182335-1526400 green; `tcb-report --check` 331/0/74; `tier-check --check` ok.
+- **Next (coordinator):** `hF0e` waits on the crash-aware first `NewServer` (S25); `hNT` on WT-1; then `hR`.
+
+## START HERE (S26, agent B4-S26, 2026-12-04; S25 below) — superseded by S27 (green)
 
 - **Coordinator's decision applied:** F0 split by `e`. New `P/MemberFirstF0.lean` (defs tier): `memberKeepF0e`
   (`memberKeepF0` at `.first false s true`), the named law `memberFirstCrashF0e.law` (the backend-open case, deferred
