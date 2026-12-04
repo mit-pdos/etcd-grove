@@ -8,6 +8,22 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `pbcodec.CopyBytesOrNil.spec` does not say the copy of an empty slice is `nil`, so a decoded `RangeRequest`/`DeleteRangeRequest`/`Compare` cannot record its empty `RangeEnd` as `nil` (#37, pb37-h-decc; #81 7422887989 ask 3, IRR step 2a-ii)
+
+- **Spec.** `models_lab.pbcodec.CopyBytesOrNil.spec` (`Net/Spec/models_lab/pbcodec/CopyBytesOrNil.lean`), proved
+  (`Net/Proof/models_lab/pbcodec/CopyBytesOrNil.lean`) over the verified helper `models/pbcodec`'s `CopyBytesOrNil`.
+  No SpecPlan counterpart.
+- **Defect.** Its post, `s ↦* vs ∗ v ↦*{dq} vs`, forgets the helper's one distinguishing behaviour (nil for an
+  empty `v`, the real `Unmarshal`'s value of a proto3 `bytes` field). The generated decoders call it for every
+  implicit-presence `bytes` field, so no decoded message can state that an empty `RangeEnd` is `nil`, which
+  `txn.rangeEndOf` needs (the old grpc models' `recv` for Range/DeleteRange promised "`nil` or non-empty";
+  `internalRaftRequestIs` too).
+- **Evidence.** `models/pbcodec/pbcodec.go`, `CopyBytesOrNil`: `if len(v) == 0 { return nil }`; the existing proof
+  already takes that branch (`ownSlice_nil`).
+- **Change (before → after).** Post `s ↦* vs ∗ v ↦*{dq} vs` → `s ↦* vs ∗ v ↦*{dq} vs ∗ ⌜vs = [] → s = slice.nil⌝`
+  (a strengthening; proved from the body; the ten calls, in nine generated `*__PbModelDecodeField` proofs, re-checked).
+- **Decision.** pb37 lead; coordinator-E to confirm.
+
 ## 2026-12-04: `raftProto` says nothing of a `/leases/internal` answer's body, so a forwarding member's `leaseTimeToLive` cannot know its decode has a response (#89 Q1, #85 7420890644)
 
 - **Spec.** `raftProto.resp` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Stream.lean`), trusted text while

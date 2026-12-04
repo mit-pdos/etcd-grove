@@ -45234,3 +45234,32 @@ grpc's S6 (#81 7421090393) needs, for each reply type a server hands out and eac
   retargeted to `<t>DecC`, and the decoding state carrying the nil facts through `Reset` and each `DecodeField` case
   (re-proving `DecodeField`, `Decode`, `Unmarshal`, the `CodecOk` closure, and `MergeFrom` where its post is `decC`).
   The client then reads the facts by a law over `decC` (`decC l c ⊢ …`). Steps and files: `pb37-h-frz/READY-4.txt`.
+
+## Decoded states stronger than `ownC`: the first step, and why the Watch asks wait (2026-12-04 · #37 for #81 and IRR 2a-ii · branch `pb37-decc/2026-12-04`, helper pb37-h-decc)
+
+Continues "Planned, not done: decoded states that say more than `ownC`" (the freeze-laws section above). Stopped
+early by the pb37 lead (the helper slot moved to `PbMarshalFailOk`); landed: the first step only.
+
+- **Landed: `pbcodec.CopyBytesOrNil.spec` says an empty copy is `nil`.** Post `s ↦* vs ∗ v ↦*{dq} vs` →
+  `… ∗ ⌜vs = [] → s = slice.nil⌝`, proved from the helper's body (`models/pbcodec`'s `if len(v) == 0 { return nil }`;
+  the proof already took that branch). This is the bytes fact every decoded implicit-presence `bytes` field rests on;
+  ledger entry 2026-12-04 (`notes/specs-only/ledger.md`). Its ten calls, in nine generated `*__PbModelDecodeField`
+  proofs (`PutRequest`, `RangeRequest`, `DeleteRangeRequest`, `Compare`, `WatchCreateRequest`,
+  `AuthRoleRevokePermissionRequest`, `SnapshotResponse`, `authpb.Permission`, `mvccpb.KeyValue`) drop the new
+  conjunct (`⟨Hs2, Hbody, -⟩`) until their decoding states use it. No axiom's statement names the spec.
+- **Designed, not done: (B) and (C)** (`/shared/tmp/zeldovich-proving-3/pb37/pb37-h-decc/DESIGN.md` §2-3, with the
+  exported laws `<t>DecC_freeze : decC ⊢ |={E}=> roC ∗ <t>BytesNil` and `rangeRespDecC_split : decC ⊢ |={E}=>
+  rangeRespRest ∗ rangeRespKvsOwn`). A work-in-progress patch for `RangeRequest` (`<t>NilV`, `<t>DecC`, the decoding
+  state's new last conjunct, `Unmarshal`/`Clone` posts at `<t>DecC`, `DecodeField`'s bytes case from the new post) is
+  in that directory (`wip-rangereq-B.patch`, not built). What it found: `MergeFrom` must carry the nil facts through
+  each of its `wp_join` invariants (`Clone`'s post is `decC`, and `Clone` is `MergeFrom` into an empty message), since
+  an empty source leaves the field and a non-empty one is copied by `append([]byte{}, …)` into a non-empty slice,
+  which is where most of the remaining work is.
+- **Why the Watch asks wait: `PbOwnedOk`'s first law has no update.** `decC l c ⊢ ownC l c`
+  (`PbOwned.lean:89`). A `WatchRequest` `decC` holding the create member owned, or a `WatchResponse` `decC` holding the
+  header owned, cannot entail today's `ownC`, which holds both frozen: freezing allocates `pbMsg`'s invariant
+  (`|={E}=>`). Option (a), `∀ E, decC ⊢ |={E}=> ownC`, consumes nothing (no generic proof uses the first component;
+  `InvGrpcCodec`'s receive clauses are over `decC` and already under `|={⊤}=>`) and costs one line per instance;
+  it is `PbOwnedOk` text, so it goes to coordinator-E (analysis: DESIGN.md §1). Option (b), an `ownC` whose member is
+  "frozen or owned", re-proves both types' `PbOwnedOk` closures. `WatchCreateRequest` needs no nil fact: etcd's
+  `recvLoop` normalizes `Key`/`RangeEnd` itself.
