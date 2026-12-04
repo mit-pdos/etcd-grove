@@ -2,13 +2,15 @@
 `encoder.encode` on the WAL's tail with no I/O error (unit `noioerr`, `notes/wal-units/noioerr.md`):
 `encoder.encode.specTail` over a semantics whose steps satisfy **no I/O error on chosen files**
 (`FsStepSat (NoIoErr Sio)`), coverage (a) for now (every file of the roots' trees, `∀ st i, Sio.ino st i`;
-`notes/decisions.md`, "fsExt: no I/O errors on chosen files"), the encoder's bytes and the record's frame
-ending at most at `maxBytes` (ext4's `s_maxbytes`, where a write fails with `EFBIG` whatever the premise).
-Proved in `Proof/.../wal/encoder__encodeTailNoErr.lean`. Lean-first.
+`notes/decisions.md`, "fsExt: no I/O errors on chosen files"). No room premise (unit `wal-stuck`, step 2,
+`notes/wal-units/stuck.md`): the one error left is `EFBIG` at `maxBytes` (ext4's `s_maxbytes`, where no
+write can succeed), which leaves the tail **full** (`walTailSk`), not lost, with the encoder's buffer
+emptied. Proved in `Proof/.../wal/encoder__encodeTailNoErr.lean`. Lean-first.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.encoder__encodeTail
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TailWriterWS
 public import GooseLang.Ext.Fs.Premises
 public import GooseLang.Ext.Fs.FilteredSem
 
@@ -32,7 +34,7 @@ variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.A
 variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)]
 
 /-- **`e.encode(rec)` on the WAL's tail with no I/O error** (see the file header): `specTail`'s success
-arm, always. -/
+arm, or, past `maxBytes`, the tail full at a strict prefix `out'` of what the encoder was to write. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTailNoErr (Mr : WalMarshal) : Prop :=
   (∀ st i, Sio.ino st i) →
   ∀ (R : Roots) (jr : Ino) (r : GoString) (e f : Loc) (fd : w64) (name dir : GoString) (γ : GName)
@@ -41,7 +43,6 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTailNoErr (Mr : 
   recSize (recOf ⟨t, hash.crc32.crc32c c d, d⟩) < 2 ^ 47 →
   out ++ pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩) <+: (tailStream Mr H md cuts).drop o0 →
   o0 + out.length ≤ sz → sz ≤ 0xffffffff000 →
-  o0 + (out ++ pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)).length ≤ maxBytes →
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ encEnv ∗ ownEncoder e (wal.fileWi f) c pend ∗
       walTailW (W := W) f fd name dir γ i H md cuts o0 sz out TailMetaW ∗ encRecIn rp t d }}
     (App (Val (e @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.encoder.ty @!!
@@ -49,10 +50,14 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTailNoErr (Mr : 
   {{ (err : GoInterface), RET #err;
       ∃ pend' : List w8, ownEncoder e (wal.fileWi f) (hash.crc32.crc32c c d) pend' ∗
         recRoC rp (recOf ⟨t, hash.crc32.crc32c c d, d⟩) ∗
-        ∃ (out' : List w8) (sz' : Nat), ⌜err = GoInterface.nil ∧
+        ((∃ (out' : List w8) (sz' : Nat), ⌜err = GoInterface.nil ∧
             out' ++ pend' = out ++ pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩) ∧
             o0 + out'.length ≤ sz' ∧ sz' ≤ 0xffffffff000⌝ ∗
-            walTailW (W := W) f fd name dir γ i H md cuts o0 sz' out' TailMetaW }}
+            walTailW (W := W) f fd name dir γ i H md cuts o0 sz' out' TailMetaW) ∨
+         (∃ out' : List w8, ⌜err ≠ GoInterface.nil ∧ pend' = [] ∧
+            out' <+: out ++ pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩) ∧
+            out'.length < (out ++ pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)).length⌝ ∗
+            walTailSk (W := W) f fd name dir γ i H md cuts o0 out')) }}
 
 end spec
 

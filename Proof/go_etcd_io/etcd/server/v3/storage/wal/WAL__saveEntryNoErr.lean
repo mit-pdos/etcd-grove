@@ -1,7 +1,8 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__saveEntryNoErr.lean`:
-`WAL__saveEntry.lean`'s proof over the record's encode with no error (`encoder.encode.specTailNoErr`), the
-room covering the record's frame (`frame_walRecEnc_tight`); the error arm gone. Lean-first.
+`WAL__saveEntry.lean`'s proof over the record's encode with no I/O error (`encoder.encode.specTailNoErr`);
+its error (`EFBIG`, the tail full) past the room for the record's frame (`frame_walRecEnc_tight`), the
+handle stuck. Lean-first.
 -/
 module
 
@@ -35,7 +36,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.saveEntry.wp_proofNoErr (P : W
     (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTailNoErr (Sio := Sio) (W := W) Mr)
     (wp_marshal : WalPbIn.MarshalEntLaw P Mr) (wp_getIndex : WalPbIn.GetIndexLaw P) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.saveEntry.specNoErr (Sio := Sio) (W := W) P Mr := by
-  intro hS0 R jr r w dir h l e hrest hei hlen hlast hx hroom
+  intro hS0 R jr r w dir h l e hrest hei hlen hlast hx
   wp_start as ⟨#Harea, Hh, #Hel⟩
   iunfold walHandleIn at Hh
   icases Hh with ⟨%lg, %df, %sp, %en, %fp, %lt, %f, %mds, %locks, %lfs, %fd, %dfd, %name, %dnm, %j,
@@ -57,12 +58,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.saveEntry.wp_proofNoErr (P : W
     omega
   have hfr := frame_walRecEnc_tight entryType (hash.crc32.crc32c (h.crc Mr) (Mr.encEntry e))
     (Mr.encEntry e) (by decide) (by omega)
-  have hroom' : h.o0 + (h.out ++ h.pend ++ frame (walRecEnc ⟨entryType,
-      hash.crc32.crc32c (h.crc Mr) (Mr.encEntry e), Mr.encEntry e⟩)).length ≤ maxBytes := by
-    simp only [List.length_append]; omega
   wp_apply (wp_encode hS0 R jr r en f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz h.out h.pend
-      (h.crc Mr) «$r0_ptr» entryType (Mr.encEntry e) hrs hguard hoff hsz hroom') $$ [Henc Htw «$r0»]
-      as %err ⟨%pend', Henc, -, %out', %sz', %Hok, Htw⟩
+      (h.crc Mr) «$r0_ptr» entryType (Mr.encEntry e) hrs hguard hoff hsz) $$ [Henc Htw «$r0»]
+      as %err ⟨%pend', Henc, -, Hres⟩
   · iframe Harea Henv Henc Htw
     iunfold encRecIn
     iexists _
@@ -79,12 +77,44 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.saveEntry.wp_proofNoErr (P : W
       · ipureintro; exact Hdn
       · iexact Hd
     · ipureintro; trivial
+  icases Hres with (⟨%out', %sz', %Hok, Htw⟩ | ⟨%out', %Hok, Htw⟩)
+  rotate_left
+  · -- `EFBIG`: the handle stuck
+    obtain ⟨herr, hpe, hp1, hl1⟩ := Hok
+    subst hpe
+    iunfold walTailSk at Htw
+    icases Htw with ⟨Htw, %hfull⟩
+    ihave Htw : walTailSk (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 out' $$ [Htw]
+    · iunfold walTailSk
+      iframe Htw
+      ipureintro; exact hfull
+    rcases err with ei | _
+    rotate_left
+    · exact absurd rfl herr
+    try wp_auto
+    iapply HΦ
+    iright
+    isplitr
+    · ipureintro
+      refine ⟨herr, ?_⟩
+      simp only [List.length_append] at hl1
+      omega
+    iexists out'
+    iunfold walHandleSk
+    iexists lg, df, sp, en, fp, lt, f, mds, locks, lfs, fd, dfd, name, dnm, j, rc,
+      (hash.crc32.crc32c (h.crc Mr) (Mr.encEntry e))
+    simp only
+    iframe Hlg Hzap Hdir Hdf Hdff Hmd Hmds Hsp Hst Hdec Hrc Hns Hmu Henti Hsnapi He Henc Hdh
+      Hlocks Hls Hcap Hlks Hltf Hfp Hpipe Henv Hcrc Hwpk Hopen Htw
+    ipureintro
+    exact ⟨Hen, Hlt, by unfold WalHS.Stuck; exact ⟨rfl, hp1.trans hguard⟩, hfd⟩
   obtain ⟨Herr, hsp, hoff', hsz'⟩ := Hok
   subst Herr
   try wp_auto
   wp_apply (wp_getIndex l e) $$ Hel
   try wp_auto
   iapply HΦ
+  ileft
   isplitr
   · ipureintro; rfl
   iexists out', pend', sz'

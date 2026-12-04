@@ -449,10 +449,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
     have hei : uint.nat e.Index' < 2 ^ 64 - 1 := hidx e (List.mem_of_getElem? he)
     have hdrop := save_drop_sum Mr es (sint.nat j) e he
     wp_apply (walCov_saveEntry P Mr wp_saveEntry wp_saveEntryNE R jr r w dir hc l e hpos hei
-      (hsz e (List.mem_of_getElem? he)) hlast hrec (fun hc => by have := Hroom hc; omega)) $$ [Hh]
+      (hsz e (List.mem_of_getElem? he)) hlast hrec) $$ [Hh]
       as %err Hres
     · iframe Harea Hh Hel
-    icases Hres with (⟨%herr, %out', %pend', %sz', Hh, %hlen'⟩ | %herr)
+    icases Hres with (⟨%herr, %out', %pend', %sz', Hh, %hlen'⟩ | %herr | ⟨%hstk, -⟩)
+    rotate_right
+    · -- `EFBIG` past `maxBytes`: refuted by the room (unit `wal-stuck`)
+      exfalso; have := Hroom hstk.2.1; have := hstk.2.2; omega
     · subst herr
       (try wp_auto)
       wp_for_post
@@ -555,9 +558,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
           · ipureintro; trivial
           iexists sp2; rw [← hst2]; iframe st w Hh Hst2f; ipureintro; exact hn2
       wp_apply (walCov_encodeState P Mr wp_encodeState wp_encodeStateNE R jr r w dir hc hp2 _
-          hpre.1 hpre.2.1 hpre.2.2 Hroom) $$ [Hh] as %err Hres
+          hpre.1 hpre.2.1 hpre.2.2) $$ [Hh] as %err Hres
       · iframe Harea Hh Hst2; ipureintro; exact hp2n
-      icases Hres with (⟨%herr, %out', %pend', %sz', Hh, %hlen'⟩ | %herr)
+      icases Hres with (⟨%herr, %out', %pend', %sz', Hh, %hlen'⟩ | %herr | ⟨%hstk, -⟩)
+      rotate_right
+      · -- `EFBIG` past `maxBytes`: refuted by the room (unit `wal-stuck`)
+        exfalso; have := Hroom hstk.2.1; have := hstk.2.2; omega
       · subst herr
         (try wp_auto)
         ileft
@@ -588,9 +594,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       have hsv : saveHS (walLastHS (h.H.map WalOpG.toM)) hs [] = hs := by unfold saveHS; simp
       rw [hsv] at hpre Hroom
       wp_apply (walCov_saveState P Mr wp_saveState wp_saveStateNE R jr r w dir hc hp' hs
-        (fun _ => hpre) Hroom) $$ [Hh] as %err Hres
+        (fun _ => hpre)) $$ [Hh] as %err Hres
       · iframe Harea Hh Hhs'; ipureintro; exact hp'n
-      icases Hres with (⟨⟨%herr, %hse'⟩, Hh⟩ | ⟨⟨%herr, %-⟩, %out', %pend', %sz', Hh, %hlen'⟩ | %herr)
+      icases Hres with (⟨⟨%herr, %hse'⟩, Hh⟩ | ⟨⟨%herr, %-⟩, %out', %pend', %sz', Hh, %hlen'⟩ | %herr |
+        ⟨%hstk, -⟩)
+      rotate_right
+      · -- `EFBIG` past `maxBytes`: refuted by the room (unit `wal-stuck`)
+        exfalso; have := Hroom hstk.2.1; have := hstk.2.2.2; omega
       · exact absurd hse' hse
       · subst herr
         (try wp_auto)
@@ -691,9 +701,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       isplitr
       · ipureintro; rfl
       iframe Hw Hpost
-    · wp_apply (walCov_sync P Mr wp_sync wp_syncNE R jr r w dir hc2 hf.rest hroom2) $$ [Hh] as %err Hres
+    · wp_apply (walCov_sync P Mr wp_sync wp_syncNE R jr r w dir hc2 hf.rest) $$ [Hh] as %err Hres
       · iframe Harea Hh
-      icases Hres with (⟨%herr, Hh, #Hsyn⟩ | %herr)
+      icases Hres with (⟨%herr, Hh, #Hsyn⟩ | %herr | ⟨%hstk, -⟩)
+      rotate_right
+      · -- `EFBIG` past `maxBytes`: refuted by the room (unit `wal-stuck`)
+        exfalso; have := hroom2 hstk.2.1; have := hstk.2.2; omega
       · subst herr
         ihave Hh := walHandleIn_win P Mr w dir _ $$ Hh
         ihave ⟨Hhdl, Hpost⟩ := save_post (Sio := Sio) P Mr w dir γ hs es Q h
@@ -752,9 +765,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
     have hsz2 : hc2.md.length + (Mr.encState hc2.st).length < 2 ^ 42 := by
       have := hS hc2.st; rw [hf.md]; omega
     wp_apply (wp_cut R jr r w dir hc2 hf.rest hf.st hpc hcuts hpw hcpos
-      (by rw [hf.H]; simp) hsz2 hcov hroom2) $$ [Hh Hdrop] as %err Hres
+      (by rw [hf.H]; simp) hsz2 hcov) $$ [Hh Hdrop] as %err Hres
     · iframe Harea Hh Hdrop
-    icases Hres with (⟨%herr, %h', Hh, Hdrop, %hh', #Hsyn⟩ | %herr)
+    icases Hres with (⟨%herr, %h', Hh, Hdrop, %hh', #Hsyn⟩ | %herr | ⟨%hstk, -⟩)
+    rotate_right
+    · -- `EFBIG` past `maxBytes`: refuted by the room (unit `wal-stuck`)
+      exfalso; have := hroom2 hstk.2.1; have := hstk.2.2; omega
     · obtain ⟨hH', hmd', hcuts', hrest', hst', -, -, hpc', hinc', hroom'⟩ := hh'
       subst herr
       rw [← hpc'] at *

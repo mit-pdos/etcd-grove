@@ -36,7 +36,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.encodeState.wp_proofNoErr (P :
     (Mr : WalMarshal)
     (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTailNoErr (Sio := Sio) (W := W) Mr) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.encodeState.specNoErr (Sio := Sio) (W := W) P Mr := by
-  intro hS0 R jr r w dir h hp hs hrest hx hidx1 hroom
+  intro hS0 R jr r w dir h hp hs hrest hx hidx1
   wp_start as ⟨#Harea, Hh, #Hhs, %Hhp⟩
   icases WalFs.walHandleIn_pkgInit P Mr w dir h TailMetaW $$ Hh with ⟨Hh, #Hwpk0⟩
   ihave %hencS := walAreaOk_encState walCodec Mr R jr r $$ Harea
@@ -67,12 +67,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.encodeState.wp_proofNoErr (P :
     have := hencS hs; omega
   have hfr := frame_walRecEnc_tight stateType (hash.crc32.crc32c (h.crc Mr) (Mr.encState hs))
     (Mr.encState hs) (by decide) (by have := hencS hs; omega)
-  have hroom' : h.o0 + (h.out ++ h.pend ++ frame (walRecEnc ⟨stateType,
-      hash.crc32.crc32c (h.crc Mr) (Mr.encState hs), Mr.encState hs⟩)).length ≤ maxBytes := by
-    simp only [List.length_append]; omega
   wp_apply (wp_encode hS0 R jr r e f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz h.out h.pend
-      (h.crc Mr) «$r0_ptr» stateType (Mr.encState hs) hrs hguard hoff hsz hroom') $$ [Henc Htw «$r0»]
-      as %err ⟨%pend', Henc, -, %out', %sz', %Hok, Htw⟩
+      (h.crc Mr) «$r0_ptr» stateType (Mr.encState hs) hrs hguard hoff hsz) $$ [Henc Htw «$r0»]
+      as %err ⟨%pend', Henc, -, Hres⟩
   · iframe Harea Henv Henc Htw
     iunfold encRecIn
     iexists _
@@ -89,10 +86,45 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.encodeState.wp_proofNoErr (P :
       · ipureintro; exact Hdn
       · iexact Hd
     · ipureintro; trivial
+  icases Hres with (⟨%out', %sz', %Hok, Htw⟩ | ⟨%out', %Hok, Htw⟩)
+  rotate_left
+  · -- `EFBIG`: the handle stuck
+    obtain ⟨herr, hpe, hp1, hl1⟩ := Hok
+    subst hpe
+    iunfold walTailSk at Htw
+    icases Htw with ⟨Htw, %hfull⟩
+    ihave Htw : walTailSk (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 out' $$ [Htw]
+    · iunfold walTailSk
+      iframe Htw
+      ipureintro; exact hfull
+    rcases err with ei | _
+    rotate_left
+    · exact absurd rfl herr
+    try wp_auto
+    iapply HΦ
+    iright
+    isplitr
+    · ipureintro
+      refine ⟨herr, ?_⟩
+      simp only [List.length_append] at hl1
+      omega
+    iexists out'
+    ihave #HstIn2 := walStIn_set P Mr hp hs false h.stNil Hhp $$ HstIn
+    iunfold walHandleSk
+    iexists lg, df, hp, e, fp, lt, f, mds, locks, lfs, fd, dfd, name, dnm, j, rc,
+      (hash.crc32.crc32c (h.crc Mr) (Mr.encState hs))
+    simp only
+    iframe Hlg Hzap Hdir Hdf Hdff Hmd Hmds HstIn2 Hdec Hrc Hns Hmu Henti Hsnapi He Henc Hdh
+      Hlocks Hls Hcap Hlks Hltf Hfp Hpipe Henv Hcrc Hwpk Hopen Htw
+    isplitl [Hsp]
+    · iexact Hsp
+    ipureintro
+    exact ⟨Hen, Hlt, by unfold WalHS.Stuck; exact ⟨rfl, hp1.trans hguard⟩, hfd⟩
   obtain ⟨Herr, hsp, hoff', hsz'⟩ := Hok
   subst Herr
   try wp_auto
   iapply HΦ
+  ileft
   isplitr
   · ipureintro; rfl
   iexists out', pend', sz'

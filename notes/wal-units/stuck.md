@@ -70,16 +70,39 @@ statements' answers 7420253720), worked by upamanyus worker fd2397cc. The decisi
   (threading `walUnstuck` to `walOpenWS_releaseU`), the stuck case `sorry`, marked. Until step 3 every result
   reaching these methods reaches a `sorry`: the branch is not landable before step 3.
 
+**Paused 2026-12-04 pending the maxBytes-stall decision** (etcd-grove-03, #50 7422093252: a semantics change
+may make the stuck route unnecessary). The middle layer below had reached: every listed callee spec and proof
+edited, the `walCov_*` lemmas and their callers updated; the build state at the pause is in the commit message
+of the commit that records it.
+
+## Step 2's middle layer: the callees' error arm under coverage (second session; see the pause above)
+
+Generalized in place (03's point 4: no `specCov` siblings). They already carried `Sio` (the `specNoErr` family
+and `cut.spec`/`specCut`, linked with `(Sio := Sio)` by `etc/gen-link.py --walfs` as before): no Link or
+generator change. The room premises are gone; under coverage the one error left is `EFBIG` past `maxBytes`:
+- `encoder.encode.specTailNoErr` (over `wal.tailWriterWS`): the success arm, or `∃ out', ⌜err ≠ nil ∧ pend' =
+  [] ∧ out' <+: out ++ pend ++ frame ∧ |out'| < |out ++ pend ++ frame|⌝ ∗ walTailSk … o0 out'`.
+- `WAL.saveEntry.specNoErr`, `encodeState.specNoErr`, `saveState.specNoErr`, `sync.specNoErr`: the success arm(s),
+  or `⌜err ≠ nil ∧ maxBytes < h.o0 + |h.out| + |h.pend| (+ |data| + 64)⌝ ∗ ∃ out', walHandleSk P Mr w dir { h with
+  out := out', pend := [] }` (`encodeState`/`saveState`: `st := hs`, `w.state` set before the encode; `saveState`
+  also `¬ hsEmptyP hs`). `sync`'s core `wp_coreNE` returns the opened pieces with `walTailSk … (out ++ ys)`,
+  `ys <+: pend`.
+- `WAL.cut.spec`: its first flush (`cut_flush`, over `wal.tailWriterWS`) may fail so; a third arm `⌜err ≠ nil ∧
+  walCov Sio ∧ maxBytes < h.o0 + |h.out| + |h.pend|⌝ ∗ w.drop ↦ nil ∗ ∃ out', walHandleSk …`. After a successful
+  flush the stream ends at most at `maxBytes`, so the truncate's and `sync`'s rooms follow; `sync.specCut`'s room
+  premise was implied (nothing pending) and is dropped.
+- `CalleeCov.lean`: `walCov_saveEntry`, `_saveState`, `_encodeState`, `_sync`, `_encodeTail` take no room and end
+  with the stuck arm (`⌜… ∧ walCov Sio ∧ …⌝`). `Save`'s four calls and its `cut`, `SaveSnapshot`'s encode, `sync`
+  and `cut`, and `Sync`'s inline `sync.specNoErr` refute it with the room their handles still carry
+  (`walHdl_open`'s `hroom`; steps 4-5 take it away, and the stuck arm then goes to `walHdlS`'s stuck arm).
+- Not changed: `sync.specCNoErr` (`Close`'s callee; its proof refutes `wp_coreNE`'s new arm with its premise),
+  `Sync`/`Close`'s specs, `walSync_law`, `rnDurK_enter` (03 decides, #50).
+- Ledger: `notes/specs-only/ledger.md`, 2026-12-04, "the WAL's internal no-error specs take a room premise …".
+
 ## What is left
 
-- **Step 2's middle layer**: generalize in place (03's point 4: no `specCov` siblings) the specs over the
-  tail writer so that their `walCov` error arm returns the stuck tail or handle: `encoder.encode.specTail`
-  (over `wal.tailWriterWS` and `encode.specGNE`), then `WAL.saveEntry.spec`, `saveState.spec`,
-  `encodeState.spec` (`⌜err ≠ nil⌝ ∗ ∃ h', walHandleSk … h'` with `h'`'s `H`, `md`, `cuts`, `inc`, `pc`,
-  `qp`, `o0` kept), `WAL.sync.spec`/`specC`, `WAL.cut.spec` and `sync.specCut` (their premise
-  `walCov Sio → h.o0 + |out| + |pend| ≤ maxBytes` dropped, an arm returning the stuck handle), then the
-  `walCov_*` lemmas of `CalleeCov.lean` and the method proofs (today's handles have the room, so the new arm
-  is refuted there; the stuck arm feeds step 3). Each needs `Sio` and `[FsStepSat (NoIoErr Sio)]` in the spec.
+- **`sync.specCNoErr`**: the same generalization (a closed stuck handle, `walHandleC`'s counterpart), when
+  `Close` loses its room.
 - **Step 3**: the five methods on a stuck handle. Two facts found for it: (1) on a stuck handle the encoder's
   writes must not need `tailOkW` (the failed record's lost bytes break "`out ++ xs` a prefix of the stream"),
   so the stuck writer is a stream whose every write fails at `maxBytes` with nothing landed, which needs a

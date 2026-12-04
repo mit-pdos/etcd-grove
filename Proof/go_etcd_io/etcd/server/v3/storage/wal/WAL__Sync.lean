@@ -70,9 +70,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.wp_proof (P : WalPbIn GF)
     imodintro
     iframe Hnc
     (try wp_auto)
-    wp_apply (wp_syncNE hc R jr r w dir h hD.1 (by have := hroom hc; omega)) $$ [Hh] as %err Hpost
+    wp_apply (wp_syncNE hc R jr r w dir h hD.1) $$ [Hh] as %err Hpost
     · iframe Harea Hh
-    icases Hpost with ⟨%Herr, Hh, #Hs⟩
+    icases Hpost with (⟨%Herr, Hh, #Hs⟩ | ⟨%Hne, -⟩)
+    rotate_left
+    · -- `EFBIG` past `maxBytes`: refuted by the handle's room
+      exfalso; have := hroom hc; have := Hne.2; omega
     iapply fupd_wp
     imod walOpenWS_releaseU Sio P Mr w dir γ q $$ [Hheld Hu Hh Hr] with ⟨Hw, Hlocked⟩
     · iframe Hpers Hheld Hu

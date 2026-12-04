@@ -1,13 +1,16 @@
 /-
-`(*wal.WAL).saveEntry` with no I/O error (unit `noioerr`, `notes/wal-units/noioerr.md`): `saveEntry.spec`'s
-success arm over a semantics with no I/O error on the covered files (`FsStepSat (NoIoErr Sio)`, coverage
-(a): every file of the roots' trees, `∀ st i, Sio.ino st i`), when the tail has room for the record's
-frame (at most the data plus 64 bytes, `frame_walRecEnc_tight`). Proved in
+`(*wal.WAL).saveEntry` with no I/O error (unit `noioerr`, `notes/wal-units/noioerr.md`): `saveEntry.spec`
+over a semantics with no I/O error on the covered files (`FsStepSat (NoIoErr Sio)`, coverage (a): every
+file of the roots' trees, `∀ st i, Sio.ino st i`). No room premise (unit `wal-stuck`, step 2,
+`notes/wal-units/stuck.md`): the error, `EFBIG` at `maxBytes`, only when the tail has no room for the
+record's frame (at most the data plus 64 bytes, `frame_walRecEnc_tight`), and it leaves the handle
+**stuck** (`walHandleSk`: the tail full, nothing pending), not lost. Proved in
 `Proof/.../wal/WAL__saveEntryNoErr.lean`. Lean-first.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__saveEntry
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandleStuck
 public import GooseLang.Ext.Fs.Premises
 public import GooseLang.Ext.Fs.FilteredSem
 
@@ -41,15 +44,17 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.saveEntry.specNoErr (P : WalPbI
   (h.rest = 1 → walLastIdx (h.H.map WalOpG.toM) ≤ max (uint.nat e.Index') (uint.nat h.snapi)) →
   (((tailRecs Mr h.H h.md h.cuts)[(tailRecs Mr h.H h.md h.cuts).length - h.rest]?).map
     (fun x => (x.typ, x.data)) = some (entryType, Mr.encEntry e)) →
-  h.o0 + h.out.length + h.pend.length + ((Mr.encEntry e).length + 64) ≤ maxBytes →
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walHandleIn P Mr w dir h TailMetaW ∗ P.entIn l e }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"saveEntry")) (Val #l))
   {{ (err : GoInterface), RET #err;
-      ⌜err = GoInterface.nil⌝ ∗ ∃ (out' pend' : List w8) (sz' : Nat),
+      (⌜err = GoInterface.nil⌝ ∗ ∃ (out' pend' : List w8) (sz' : Nat),
           walHandleIn P Mr w dir
             { h with rest := h.rest - 1, out := out', pend := pend', enti := e.Index', sz := sz' }
             TailMetaW ∗
-          ⌜out'.length + pend'.length ≤ h.out.length + h.pend.length + ((Mr.encEntry e).length + 64)⌝ }}
+          ⌜out'.length + pend'.length ≤ h.out.length + h.pend.length + ((Mr.encEntry e).length + 64)⌝) ∨
+      (⌜err ≠ GoInterface.nil ∧
+          maxBytes < h.o0 + h.out.length + h.pend.length + ((Mr.encEntry e).length + 64)⌝ ∗
+        ∃ out' : List w8, walHandleSk P Mr w dir { h with out := out', pend := [] }) }}
 
 end spec
 

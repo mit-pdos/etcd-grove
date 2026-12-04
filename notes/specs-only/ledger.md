@@ -8,6 +8,27 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: the WAL's internal no-error specs take a room premise no handle can keep; under coverage their error is the stuck handle (unit `wal-stuck`, step 2)
+
+- **Spec.** The internal `encoder.encode.specTailNoErr`, `WAL.saveEntry.specNoErr`, `WAL.saveState.specNoErr`,
+  `WAL.encodeState.specNoErr`, `WAL.sync.specNoErr`, `WAL.sync.specCut`, `WAL.cut.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/wal/`), and `CalleeCov.lean`'s `walCov_*` lemmas over them. No SpecPlan
+  counterpart; `Save`, `SaveSnapshot`, `Sync`, `Close`'s specs unchanged.
+- **Defect.** Each took the tail's room (`o0 + |out| + |pend| (+ the frame) ≤ maxBytes`, the 2026-11-15 entry's
+  change) and had no error arm under coverage. The room cannot be kept: the reopened tail can be arbitrarily long
+  (a crash between `SaveSnapshot`'s sync and its cut, repeated across restarts; `Robust` takes every step bound),
+  and `EFBIG` at `maxBytes` stays under `NoIoErr`.
+- **Evidence.** `notes/wal-units/noioerr.md`, "Decision (2026-12-04, etcd-grove-03, #50 7402275073)";
+  `notes/wal-units/stuck.md`.
+- **Change (made).** The room premises dropped (`specCut`'s was implied: nothing pending, the size at most
+  `maxBytes`). The error arm under coverage, generalized in place (no sibling specs): `⌜err ≠ nil ∧ maxBytes <
+  the stream's end⌝ ∗ ∃ out', walHandleSk … { h with out := out', pend := [] }` (`encodeState`/`saveState`: `st :=
+  hs`; `cut.spec`: with `w.drop`; `specTailNoErr`: the tail `walTailSk` at a strict prefix of the bytes). The
+  `walCov_*` lemmas lose their room premises and gain the stuck arm last; their callers in `Save`, `SaveSnapshot`,
+  `Sync` refute it with the room their handles still carry (until steps 4-5). `sync.specCNoErr` keeps its premise
+  (`Close`'s callee; the coordinator's ruling, #50).
+- **Decision.** etcd-grove-03, #50 7402275073, 7420253720 (the coordinator's instruction for step 2's middle layer).
+
 ## 2026-12-04: `proto.MarshalIRR` has no size premise, and its pre does not own the unknown fields `Marshal` reads (#37 IRR step 2, pb37 lead 5)
 
 - **Spec.** `proto.MarshalIRR.spec` (`Spec/google_golang_org/protobuf/proto/MarshalIRR.lean`), the axiom
@@ -7108,6 +7129,8 @@ coordinator, and those marked [user] for the user. `Sp/` = `LinuxFs/Spec/go_etcd
   specs take `o0 + |out| + |pend| ≤ maxBytes`. Existing specs unchanged.
 - **Decision.** Open, for the user: how a client obtains the room (`notes/wal-units/noioerr.md`, second
   session: room from `Create`'s and `Save`'s posts, a public measure of the tail, or a history-size premise).
+  (2026-12-04: superseded for the internal specs by unit `wal-stuck`, the entry of that date: no room, the stuck
+  handle.)
 
 ## 2026-11-15: `WAL.Close.specFailed`'s proof (unit `closefailed`) -- `walCloseLeft`'s roots and `dir` bound, the lent tail's lock
 

@@ -232,7 +232,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
     omega
   wp_apply (walCov_encodeTail Mr wp_encodeTail wp_encodeTailNE R jr r e f fd name dir h.γ h.ino
       (h.H ++ [WalOpG.snap md al]) h.md h.cuts h.o0 h.sz h.out h.pend (h.crc Mr) _ snapshotType (Mr.encSnap md al)
-      (snap_recSize _ _ hsz) hpre hoff hszb (fun hcv => by have := hroom' hcv; omega))
+      (snap_recSize _ _ hsz) hpre hoff hszb)
     $$ [Henc Hf Hfdo Hoff Htk Hm Hbs Hv «$r0»] as %err ⟨%pend', Henc, #Hrec, Hres⟩
   · iframe Harea Henv Henc
     isplitl [Hf Hfdo Hoff Htk Hm Hbs Hv]
@@ -255,7 +255,15 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       · ipureintro; exact Hdn
       · iexact Hd
     · ipureintro; simp
-  icases Hres with (⟨%out', %sz', ⟨%herr, %heq, %hs1, %hs2⟩, Htw⟩ | %herr)
+  icases Hres with (⟨%out', %sz', ⟨%herr, %heq, %hs1, %hs2⟩, Htw⟩ | %herr | ⟨%out', %hstk, Htsk⟩)
+  rotate_right
+  · -- `EFBIG` past `maxBytes`: refuted by the room (unit `wal-stuck`)
+    iunfold walTailSk at Htsk
+    icases Htsk with ⟨-, %hfull⟩
+    exfalso
+    have := hroom' hstk.2.1
+    have := hstk.2.2.2.2
+    omega
   rotate_left
   · -- the encode failed (only when not covered, and then with the whole share)
     rcases err with ei | _
@@ -366,9 +374,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
   · -- below the segment size: `sync`
     rw [decide_eq_true Hif]
     (try wp_auto)
-    wp_apply (walCov_sync P Mr wp_sync wp_syncNE R jr r w dir h2 hrest3 hroom3) $$ [Hh2] as %err Hres
+    wp_apply (walCov_sync P Mr wp_sync wp_syncNE R jr r w dir h2 hrest3) $$ [Hh2] as %err Hres
     · iframe Harea Hh2
-    icases Hres with (⟨%herr, Hh, #Hsyn⟩ | %herr)
+    icases Hres with (⟨%herr, Hh, #Hsyn⟩ | %herr | ⟨%hstk, -⟩)
+    rotate_right
+    · -- `EFBIG` past `maxBytes`: refuted by the room (unit `wal-stuck`)
+      exfalso; have := hroom3 hstk.2.1; have := hstk.2.2; omega
     · -- synced: the handle back
       iapply fupd_wp
       imod walOpenWS_releaseU Sio P Mr w dir γ q $$ [Hheld Hu Hh Hr Hdrop] with ⟨Hw, Hown⟩
@@ -435,9 +446,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
     have hsz2 : h2.md.length + (Mr.encState h2.st).length < 2 ^ 42 := by
       have := hS h2.st; rw [emd]; omega
     wp_apply (wp_cut R jr r w dir h2 hrest3 hst3 (by rw [epc]; omega) hcuts hpw
-      hcpos (by rw [hlenH]; omega) hsz2 hcov hroom3) $$ [Hh2 Hdrop] as %err Hres
+      hcpos (by rw [hlenH]; omega) hsz2 hcov) $$ [Hh2 Hdrop] as %err Hres
     · iframe Harea Hh2 Hdrop
-    icases Hres with (⟨%herr, %h', Hh, Hdrop, %hh', #Hsyn⟩ | %herr)
+    icases Hres with (⟨%herr, %h', Hh, Hdrop, %hh', #Hsyn⟩ | %herr | ⟨%hstk, -⟩)
+    rotate_right
+    · -- `EFBIG` past `maxBytes`: refuted by the room (unit `wal-stuck`)
+      exfalso; have := hroom3 hstk.2.1; have := hstk.2.2; omega
     · obtain ⟨hH', hmd', hcuts', hrest', hst', -, -, hpc', hinc', hroom'⟩ := hh'
       subst herr
       rw [epc] at hpc'

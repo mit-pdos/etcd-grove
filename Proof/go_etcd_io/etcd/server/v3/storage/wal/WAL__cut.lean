@@ -113,16 +113,16 @@ theorem cut_off_toInt (a b : Nat) (h : a + b ≤ 0xffffffff000) :
 
 /-- **`cut`'s first step** (7de60dd: `w.encoder.flush()` before the tail's offset, so that the truncate
 cuts at a frame's end): the pending bytes written, over the tail's writer past its size (`wal.tailWriterW`,
-as `sync`'s `wp_core`), or with no error when `Sio` covers every inode (`wal.tailWriterWNE`,
-`encoder.flush.specPNE`). *Success*: the encoder empty, the tail's stream `out ++ pend`, its size raised to
-cover it, below ext4's maximum. *Error*: only when `Sio` misses an inode. -/
+as `sync`'s `wp_core`), or under coverage (`wal.tailWriterWS`, `encoder.flush.specPNE`). *Success*: the
+encoder empty, the tail's stream `out ++ pend`, its size raised to cover it, below ext4's maximum. *Error*:
+when `Sio` misses an inode; or, when it covers every inode, `EFBIG` past `maxBytes`, the tail full at a
+prefix of the pending bytes (unit `wal-stuck`). -/
 theorem cut_flush {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (Mr : WalMarshal)
     (wp_flush : go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.specP (GF := GF) (hG := hG))
     (wp_flushNE : go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.specPNE (GF := GF) (hG := hG))
     (R : Roots) (jr : Ino) (r : GoString) (e f : Loc) (fd : w64) (name dir : GoString) (h : WalHS)
     (hrest : h.rest = 0) (hsplit : WalHS.Split Mr h) (hoff : h.o0 + h.out.length ≤ h.sz)
-    (hsz : h.sz ≤ 0xffffffff000)
-    (hroom : walCov Sio → h.o0 + h.out.length + h.pend.length ≤ maxBytes) :
+    (hsz : h.sz ≤ 0xffffffff000) :
     {{ WalFs.walAreaOk walCodec Mr R jr r ∗ encEnv ∗ ownEncoder e (wal.fileWi f) (h.crc Mr) h.pend ∗
         walTailW (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz h.out TailMetaW }}
       (App (Val (e @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.encoder.ty @!!
@@ -132,7 +132,10 @@ theorem cut_flush {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (Mr : WalMarshal)
           walTailW (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0
             (max h.sz (h.o0 + (h.out ++ h.pend).length)) (h.out ++ h.pend) TailMetaW ∗
           ⌜h.o0 + (h.out ++ h.pend).length ≤ 0xffffffff000⌝) ∨
-        ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }} := by
+        ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∨
+        (⌜err ≠ GoInterface.nil ∧ walCov Sio ∧ maxBytes < h.o0 + h.out.length + h.pend.length⌝ ∗
+          ownEncoder e (wal.fileWi f) (h.crc Mr) [] ∗ ∃ ys : List w8, ⌜ys <+: h.pend⌝ ∗
+          walTailSk (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 (h.out ++ ys)) }} := by
   wp_start_folded as ⟨#Harea, #Henv, Henc, Htw⟩
   icases ownEncoder_pend_le e (wal.fileWi f) (h.crc Mr) h.pend $$ Henc with ⟨%hpl, Henc⟩
   ihave Htw := (show walTailW (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz h.out TailMetaW ⊢
@@ -144,18 +147,37 @@ theorem cut_flush {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (Mr : WalMarshal)
       by simp only [List.length_append]; omega⟩
   have hmx : (maxBytes : Nat) = 0xffffffff000 := rfl
   by_cases hc : walCov Sio
-  · ihave Hws := wal.tailWriterWNE hc Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz $$ Harea
+  · ihave Hws := wal.tailWriterWS hc Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz hsz $$ Harea
     wp_apply (wp_flushNE e (wal.fileWi f)
-        (walTailWS (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz) (fun _ _ => iprop(False))
-        (tailOkWNE Mr h.H h.md h.cuts h.o0) h.out h.pend (h.crc Mr)
-        (fun _ _ hp hy => tailOkWNE_prefix hp hy)
-        ⟨hokW, by have := hroom hc; simp only [List.length_append]; omega⟩) $$ [Hws]
+        (walTailWS (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz)
+        (tailWBS (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0)
+        (tailOkW Mr h.H h.md h.cuts h.o0) h.out h.pend (h.crc Mr)
+        (fun _ _ hp hy => tailOkW_prefix hp hy) hokW) $$ [Hws]
         [Henc Htw] as %err ⟨Henc, Hres⟩
     · iexact Hws
     · iframe; iframe #
     icases Hres with (⟨%Herr, Htw⟩ | ⟨%Herr, -, HB⟩)
     rotate_left
-    · iexfalso; iexact HB
+    · -- `EFBIG`: the tail full
+      iunfold tailWBS at HB
+      icases HB with ⟨%ys, %hys, HB⟩
+      iunfold walTailSk at HB
+      icases HB with ⟨HB, %hfull⟩
+      iapply HΦ
+      iright; iright
+      isplitr
+      · ipureintro
+        refine ⟨Herr, hc, ?_⟩
+        have := hys.2
+        simp only [List.length_append] at hfull
+        omega
+      iframe Henc
+      iexists ys
+      isplitr
+      · ipureintro; exact hys.1
+      iunfold walTailSk
+      iframe HB
+      ipureintro; exact hfull
     iunfold walTailWS at Htw
     icases Htw with ⟨Htw, %hbx⟩
     iapply HΦ
@@ -182,7 +204,7 @@ theorem cut_flush {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (Mr : WalMarshal)
       · ipureintro; exact Herr
       ipureintro; omega
     · iapply HΦ
-      iright
+      iright; ileft
       ipureintro; exact ⟨Herr, hc⟩
 
 -- (the proof term's instantiation at the end of the declaration exceeds the default budget)
@@ -220,7 +242,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     (wp_syncPreL : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF) (hG := hG))
     (wp_saveStatePre : go_etcd_io.etcd.server.v3.storage.wal.WAL.saveState.specPre P Mr) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.spec (Sio := Sio) (W := W) P Mr := by
-  intro R jr r w dir h0 hrest0 hst0 hcnt0 hcuts0 hsorted0 hcpos0 hpos0 hmdsz0 hcov hroom0
+  intro R jr r w dir h0 hrest0 hst0 hcnt0 hcuts0 hsorted0 hcpos0 hpos0 hmdsz0 hcov
   -- the callees' error witnesses, refuted when `Sio` covers every inode
   have hrefIno : ¬ FsNoErrIno → ¬ walCov Sio := fun hn hc =>
     hn (Fs.fsNoErrOn_of Sio hc (fun _ h => h.elim))
@@ -238,17 +260,41 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     He, %Hen, Henc, Htw, Hdh, Hlocks, Hls, Hcap, %Hlt, #Hlks, #Hltf, Hfp, Hpipe, #Henv, #Hcrc, #Hwpk, Hopen, %Hpure⟩
   obtain ⟨hsplit0, hfd0, hoff0, hsz0, hidx0, hidx10⟩ := Hpure
   wp_auto
-  wp_apply (cut_flush (Sio := Sio) Mr wp_flush wp_flushNE R jr r e f fd name dir h0 hrest0 hsplit0 hoff0 hsz0
-      hroom0) $$ [Henc Htw] as %ferr Hfr
+  wp_apply (cut_flush (Sio := Sio) Mr wp_flush wp_flushNE R jr r e f fd name dir h0 hrest0 hsplit0 hoff0 hsz0)
+      $$ [Henc Htw] as %ferr Hfr
   · iframe; iframe #
-  icases Hfr with (⟨%hferr, Henc, Htw, %hbx⟩ | %hferr)
+  icases Hfr with (⟨%hferr, Henc, Htw, %hbx⟩ | %hferr | ⟨%hferr, Henc, %ys, %hys, Htw⟩)
+  rotate_right
+  · -- the flush's `EFBIG` (unit `wal-stuck`): the handle stuck
+    rcases ferr with ei | _
+    rotate_left
+    · exact absurd rfl hferr.1
+    wp_auto
+    iapply HΦ
+    iright; iright
+    isplitr
+    · ipureintro; exact hferr
+    iframe Hdrop
+    iexists (h0.out ++ ys)
+    iunfold walHandleSk
+    iexists lg, df, sp, e, fp, lt, f, mds, locks, lfs, fd, dfd, name, dnm, j, rc, (h0.crc Mr)
+    simp only
+    iframe Hlg Hzap Hdir Hdf Hdff Hmd Hmds Hsp Hst Hdec Hrc Hns Hmu Henti Hsnapi He Henc Htw Hdh
+      Hlocks Hls Hcap Hlks Hltf Hfp Hpipe Henv Hcrc Hwpk Hopen
+    ipureintro
+    refine ⟨Hen, Hlt, ?_, hfd0⟩
+    unfold WalHS.Stuck
+    refine ⟨rfl, ?_⟩
+    show h0.out ++ ys <+: (tailStream Mr h0.H h0.md h0.cuts).drop h0.o0
+    rw [← (WalHS.split_rest0 hsplit0 hrest0).1]
+    exact (List.prefix_append_right_inj h0.out).2 hys
   rotate_left
   · rcases ferr with ei | _
     rotate_left
     · exact absurd rfl hferr.1
     wp_auto
     iapply HΦ
-    iright; ipureintro; exact hferr
+    iright; ileft; ipureintro; exact hferr
   subst hferr
   generalize hh : ({ h0 with out := h0.out ++ h0.pend, pend := ([] : List w8), sz := max h0.sz (h0.o0 + (h0.out ++ h0.pend).length) } : WalHS) = h
   ihave Hh : walHandleIn P Mr w dir h TailMetaW $$ [Hlg Hdir Hdf Hdff Hmd Hsp Hdec Hrc Hns Henti Hsnapi He
@@ -273,7 +319,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   have hpos : 0 < h.H.length := by rw [← hh]; exact hpos0
   have hmdsz : h.md.length + (Mr.encState h.st).length < 2 ^ 42 := by rw [← hh]; exact hmdsz0
   have hroom : walCov Sio → h.o0 + h.out.length + h.pend.length ≤ maxBytes := by
-    rw [← hh]; intro hc; have := hroom0 hc; simp only [List.length_append, List.length_nil]; omega
+    rw [← hh]; intro _; have hmx : (maxBytes : Nat) = 0xffffffff000 := rfl
+    simp only [List.length_append, List.length_nil] at hbx ⊢; omega
   -- (W1-I/W1-K, merged onto R3-38's flush reduction) nothing pending: `specCut`'s premise and the
   -- truncate's `o0 + |out| = |tailStream|`
   have hpend : h.pend = [] := by rw [← hh]
@@ -287,7 +334,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   have einc : h0.inc = h.inc := by rw [← hh]
   rw [eH, emd, ecuts, est, eenti, esnapi, epc, einc]
   clear eH emd ecuts est eenti esnapi epc einc hrest0 hst0 hcnt0 hcuts0 hsorted0 hcpos0 hpos0 hmdsz0
-    hroom0 hsplit0 hoff0 hsz0 hidx0 hidx10 hbx
+    hsplit0 hoff0 hsz0 hidx0 hidx10 hbx
   iunfold walHandleIn at Hh
   icases Hh with ⟨%lg, %df, %sp, %e, %fp, %lt, %f, %mds, %locks, %lfs, %fd, %dfd, %name, %dnm, %j,
     %rc, Hlg, #Hzap, Hdir, Hdf, Hdff, Hmd, #Hmds, Hsp, #Hst, Hdec, Hrc, Hns, #Hmu, Henti, Hsnapi,
@@ -332,7 +379,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     · exact absurd rfl he
     wp_auto
     iapply HΦ
-    iright; ipureintro
+    iright; ileft; ipureintro
     refine ⟨he, fun hc => ?_⟩
     rcases hw with hw | hw
     · exact hrefIno hw hc
@@ -340,7 +387,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   subst he
   wp_auto
   -- step 2: sync
-  wp_apply (wp_syncCut R jr r w dir { h with sz := h.o0 + h.out.length } hrest rfl hpend hroom)
+  wp_apply (wp_syncCut R jr r w dir { h with sz := h.o0 + h.out.length } hrest rfl hpend)
     $$ [Hlg Hdir Hdf Hdff Hmd Hsp Hdec Hrc Hns Henti Hsnapi He Henc Htw Hdh Hlocks Hls Hcap Hlks Hfp
       Hpipe Hopen] as %serr Hsy
   · iframe Harea
@@ -360,7 +407,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     · exact absurd rfl he.1
     wp_auto
     iapply HΦ
-    iright; ipureintro; exact he
+    iright; ileft; ipureintro; exact he
   subst he
   wp_auto
   -- the synced handle, a variable
@@ -486,7 +533,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     · exact absurd rfl he
     (try wp_auto)
     iapply HΦ
-    iright; ipureintro; exact ⟨he, hrefPipe hw⟩
+    iright; ileft; ipureintro; exact ⟨he, hrefPipe hw⟩
   subst he
   (try wp_auto)
   -- step 5: the headers, on the owned `N.tmp`
@@ -570,7 +617,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     · exact absurd rfl he1
     (try wp_auto)
     iapply HΦ
-    iright; ipureintro; exact ⟨he1, hrefIno hw1⟩
+    iright; ileft; ipureintro; exact ⟨he1, hrefIno hw1⟩
   subst he1
   (try wp_auto)
   -- `encode(&Record{Type: MetadataType, Data: w.metadata})`
@@ -608,7 +655,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     · exact absurd rfl he2'
     (try wp_auto)
     iapply HΦ
-    iright; ipureintro; exact ⟨he2', hrefIno hw2⟩
+    iright; ileft; ipureintro; exact ⟨he2', hrefIno hw2⟩
   subst he2'
   (try wp_auto)
   -- `saveState(w.state)`
@@ -661,7 +708,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     · exact absurd rfl he3
     (try wp_auto)
     iapply HΦ
-    iright; ipureintro; exact ⟨he3, hrefIno hw3⟩
+    iright; ileft; ipureintro; exact ⟨he3, hrefIno hw3⟩
   subst he3
   (try wp_auto)
   -- `w.sync()`: the headers flushed and `N.tmp` fdatasynced
@@ -706,13 +753,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     · exact absurd rfl he4
     (try wp_auto)
     iapply HΦ
-    iright; ipureintro; exact ⟨he4, hrefIno hw4⟩
+    iright; ileft; ipureintro; exact ⟨he4, hrefIno hw4⟩
   · rcases serr4 with ei | _
     rotate_left
     · exact absurd rfl he4
     (try wp_auto)
     iapply HΦ
-    iright; ipureintro; exact ⟨he4, hrefIno hw4⟩
+    iright; ileft; ipureintro; exact ⟨he4, hrefIno hw4⟩
   subst he4
   rw [hall]
   iunfold walPreInL at Hpre
@@ -842,7 +889,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   rcases rerr with ei | _
   · (try wp_auto)
     iapply HΦ
-    iright; ipureintro
+    iright; ileft; ipureintro
     refine ⟨nofun, fun hc => hro.2 nofun ⟨Fs.fsNoErrOn_of Sio hc (fun p hp => hp ▸ (hcov hc).2 _),
       pathFits_of_dirFits (hcov hc).1 (by
         have : (pipeTmp np).length = 5 := by unfold pipeTmp; split <;> rfl
@@ -880,7 +927,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     · exact absurd rfl hfe.1
     (try wp_auto)
     iapply HΦ
-    iright; ipureintro; exact ⟨nofun, hrefIno hfe.2⟩
+    iright; ileft; ipureintro; exact ⟨nofun, hrefIno hfe.2⟩
   subst hfe
   (try wp_auto)
   iapply wp_notCrashed_acc
@@ -947,7 +994,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     · exact absurd rfl hle
     (try wp_auto)
     iapply HΦ
-    iright; ipureintro
+    iright; ileft; ipureintro
     refine ⟨nofun, fun hc => ?_⟩
     cases lb
     · exact hrefChild bt (by rw [← hbt, walFileName_length]; omega) (hlo rfl) hc
