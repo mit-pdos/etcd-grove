@@ -14803,6 +14803,25 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   excluded; docstrings and `audit.md` corrected now; M7 (`notes/membership-plan.md`) stays the route to covering it.
 - **Decision.** Upamanyu via coordinator-E, #85 7398355843 (option 2 + 3). Docstring and audit row: this branch; the
   statement restatement: #84's dist step (`s4a-peer`); #85 drops the promote handler from its scope.
+## 2026-12-04: base64's decoders give `DecodeString`'s error shape; the `spec_dec` chain says so (#81 stage A7, helper sa5)
+
+- **Spec.** `encoding.base64`'s package fact, its parts `stdDecBInit` and `rawStdDecInit`
+  (`Proof/encoding/base64/Base.lean`); the posts of `base64.Encoding.{decodeQuantum,Decode,DecodeString}.spec_dec`
+  (`Spec/encoding/base64/`), from which the two parts are proved.
+- **Defect.** Nothing says what `DecodeString`'s non-nil error is, so no caller can format it: grpc's server transport
+  (`operateHeaders`) does, `status.Newf(codes.Internal, "malformed binary metadata %q in header %q: %v", ..., err)`
+  with `err` from `decodeMetadataHeader` → `decodeBinHeader` → `DecodeString`, reachable from any peer (a `-bin`
+  header that is not base64). `fmt`'s `%v` of an error needs its `Error()` spec (`fmtErrorOk`).
+- **Evidence.** `/shared/tmp/zeldovich-proving-3/grpc/sa5/A7-PROPOSAL.md`; Go's `encoding/base64`: every error
+  `decodeQuantum` returns is a `CorruptInputError(n)`, `Decode` and `DecodeString` return it unchanged;
+  `CorruptInputError.Error` is `"illegal base64 data at input byte " + strconv.FormatInt(int64(e), 10)` (translated
+  with its body since `95b9a35f3d`).
+- **Proposed change.** The three `spec_dec` posts gain `base64.corruptOrNil err` (`nil`, or a `CorruptInputError`
+  value); `stdDecBInit`/`rawStdDecInit` gain `fmtErrorOkOrNil err` (proved in `InitFacts.lean` from the translated
+  `Error` and Perennial's `FormatInt`). Posts only grow; the one proof outside base64 that opens the parts
+  (`grpc.decodeBinHeader`) drops the new conjunct. `stdDecInit` (the auth store's) is unchanged. New variant specs
+  `grpc.decodeBinHeaderE`/`grpc.decodeMetadataHeaderE` carry it to `operateHeaders`; the existing two are unchanged.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), option (A) of A7-PROPOSAL.md, 2026-12-04.
 ## 2026-12-04: `etcdhttp.versionHandler.spec` (draft) narrowed to `/version` and the server (#85)
 
 - **Spec.** `etcdhttp.versionHandler.spec` (the #85 draft, unlinked: generic in `srvOk`, `handlerFnFor` at any `pat`,
@@ -14839,6 +14858,26 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retired).
 - **Decision.** Approved by coordinator-E, #50 7399957543 (the restatement of
   `notes/axiom-review/semver-parse.md`, verbatim).
+## 2026-12-04: `grpcFieldsMd`'s `-bin` clause stated through the server's decoder (H2)
+
+- **Spec.** `grpcFieldsMd` (`Proof/google_golang_org/grpc/InvGrpcWire.lean`), and through it `callDeposit`,
+  `callHeadIs`, `grpcCliP` (`InvGrpcCallLib.lean`) and the client-transport definitions over `grpcCliP`
+  (`InvGrpcCliConn.lean`'s `cliSent`, `cliWireLk`).
+- **Defect.** At a non-reserved `-bin` key it asked `fieldVals fs k = (mdVals md k).map b64Raw`. The server
+  (`operateHeaders`' `decodeMetadataHeader`) stores `binHdrDec v` (padded `StdEncoding` when `len v % 4 = 0`, else
+  `RawStdEncoding`, lenient on trailing bits): for `v = "AA=="` (or `"AB"`) it stores `[0]` and `b64Raw [0] = "AA"`.
+  `grpcCliP` does not exclude such a head, so no metadata met `grpcFieldsMd fs _`, the deposit's `□ P.Md a md` was
+  unreachable and the server could not dispatch (`call_dispatch`, #81 stage A9). The design's H2
+  (`S32-DESIGN.md` §4.4).
+- **Evidence.** `models/grpc/model_transport.go` (`operateHeaders`, `decodeMetadataHeader`, `decodeBinHeader`);
+  `grpcHdr.binHdrDec`'s definition; `sa6/H2-PROPOSAL.md` of the grpc track.
+- **Change.** The clause becomes `(fieldVals fs k).map grpcHdr.binHdrDec = (mdVals md k).map some` (what the server
+  computes; `grpcHdr.binHdrDec` moves, unchanged, from `HeaderFields.lean` to `InvGrpcWire.lean`, which states it).
+  The server meets it (`ohRun_md`, `InvGrpcSrvRead.lean`); a client that writes `b64Raw d` meets it by
+  `binHdrDec_b64Raw` (`binHdrDec (b64Raw d) = some d`, from `Proof/encoding/base64/RoundTrip.lean`). No proof
+  unfolds `grpcFieldsMd` (`etc/importers.py --uses grpcFieldsMd`): nothing to re-prove.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), option 1 of H2-PROPOSAL.md, 2026-12-04, after the W5
+  owner (#84) was told.
 ## 2026-12-04: `memBucketsOk` defined (B1); `Recover.spec` takes B6′, `Recover.specFolded`'s owned case B9
 
 - **Spec.** `membership.memBucketsOk`/`clusterImageOk` (`InvRest.lean`; an opaque of the cluster `c` with no law
@@ -14897,3 +14936,17 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.** Proved from the bodies (`Proof/.../schema/membershipBackend__*.lean`), linked (`etcdserver/Link.lean`).
 - **Change.** New specs; `schemaInit` (B10) gains the two key names they read.
 - **Decision.** coordinator-E, #50 7399466943.
+## 2026-12-04: `serverTransport.operateHeaders.spec` takes its refusal update as a choice with `Qd`
+
+- **Spec.** `grpc.serverTransport.operateHeaders.spec` (`Spec/google_golang_org/grpc/serverTransport__operateHeaders.lean`,
+  #81 server stage A7, landed with `grpc-sa5-land` the same day; internal, unlinked, no caller on `lean`).
+- **Defect.** The caller handed over `srvFrameUpd … (.reset errCodeRefusedStream) Qr` outright. Its only caller,
+  `HandleStreams` (A9), must put the attempt's ticket inside that update (the refusal's frame fact is
+  `callKeyOf ∗ attRefused α`, which only `att_refuse` makes, consuming the ticket), and then needs the same ticket
+  back to `att_claim` when the stream is dispatched: with the update consumed, the ticket was lost.
+- **Evidence.** helper sa6's A9 proof (`grpc-sa5/2026-12-04`, `490322b136`); a first attempt returning the unused
+  update in the `ok = true` post (`5c4d88198e`) does not give the ticket back (a wand), and was dropped.
+- **Change.** The premise becomes `Qd ∧ srvFrameUpd … Qr` (the choice idiom); `ok = true` returns `Qd`, `ok = false`
+  returns `Qr ∨ Qd` (`Qr` exactly when the refusal was written). Stronger for every caller (`Qd := True` recovers
+  the old reading up to the dropped update).
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04.

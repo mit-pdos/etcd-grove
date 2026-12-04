@@ -23,6 +23,9 @@ internal ^Spec\.google_golang_org\.grpc\.(serverTransport(Stream)?__\w+|newServe
 # ... and so are the client transport's (#81 group C step 1, grpc-c2): written in the per-stream state lock
 # (`InvGrpcCliConn`) or in the ClientConn's internals (`InvDial`'s `grpcConnCore`), used only by grpc's own proofs
 internal ^Spec\.google_golang_org\.grpc\.(clientTransportStream__\w+|ClientConn__(addStream|removeStream|updateConnectionError|connectionError|getServerName|dialAddr)|abandonDial|ccResolverWrapper__eagerDial|modelChoose)$
+# ... and the no-details variants of `status.New`/`Newf` (#81 S3.2 stage A7), whose post is written in the server
+# transport's `srvStatusNoDetails` (`InvGrpcSrvConn`), used only by the server transport's proofs
+internal ^(Spec|Proof)\.google_golang_org\.grpc\.status\.(NewNoDetails|NewfNoDetails)$
 importable Proof.google_golang_org.grpc.InvGrpcBase
 importable Proof.google_golang_org.grpc.InvGrpcCall
 # the service table, the address facts (sealed) and their laws
