@@ -45200,3 +45200,37 @@ grpc's S6 (#81 7421090393) needs, for each reply type a server hands out and eac
   `wrapperspb/PbOwnFreeze.lean` (`StringValue`); generated (`gen.py`'s `flat`), each type's `pbSchemaOf … = []`
   proved inline (most request files have no such lemma). `ufWire_toNil` (`PbMsgAllocFrac.lean`) is
   `etcdserverpb`'s `ufWire_nilSchema` for the packages that do not import `etcdserverpb`.
+- **The requests with sub-messages** in `etcdserverpb/PbOwnFreezeTxn.lean` (`TxnRequest`, `RequestOp`, `Compare`,
+  `AuthUserAddRequest`, `AuthRoleGrantPermissionRequest`) and QuePaxa's `PbOwnFreeze.lean` (`ProposerMessage`,
+  `DecideRequest`, `Decisions`): their sub-messages are already frozen in `ownC`, as the replies'. `Compare`'s oneof
+  is held at some fractions (`cmpOwnV`'s `∃ dt db, cmpTUAt …`), frozen by `cmpTUAt_persistAny` (`cmpTUAt_persist`,
+  in `PbTxnRequest.lean`, takes it at `1`; the same proof at any fractions).
+- **Literal intro laws for `ResponseHeader` and `KeyValue`** (#81 7422887989): neither has a `PbOwned` instance, so
+  the owned predicate used is the decoder's (`hdrDecSt`, `kvDecSt`), which `hdrDecSt_freeze`/`kvDecSt_freeze` freeze
+  to the `roC` the replies hold them at. `hdrDecSt_intro`/`hdrRoC_intro` (`etcdserverpb/PbRespHeaderIntro.lean`) and
+  `kvDecSt_intro`/`kvRoC_intro` (`mvccpb/PbKeyValueIntro.lean`): from the struct's points-to with nil unknown fields
+  (`ownSlice_nil`, `ownSliceCap_nil`), at the content `hdrOfStruct v`/`kvOfStruct v k vl`; `kvDecSt_intro` takes the
+  key and value at `1` (as `kvDecSt` holds them), `kvRoC_intro` at any fraction (frozen directly).
+- **Not done: an empty `RangeEnd` decodes to nil** (`RangeRequest`, `DeleteRangeRequest`; same ask). protobuf-go's
+  `consumeBytesNoZero` (implicit presence) appends to nil, so the decoded slice is nil exactly when the content is
+  `[]` (`pbgen_core.py`'s note), but no decoded predicate records a slice's nil-ness (`rangeReqOwnV`'s
+  `∃ d, v.RangeEnd' ↦*{d} c.rangeEnd`, which `decC` is): stating it needs a new conjunct in the decoded state
+  (`decC`, not `ownC`, which a literal with `[]byte{}` also meets) and re-proving those types' `DecodeField`,
+  `Decode`/`Unmarshal` and `MergeFrom` (mergeBytes copies into a new non-nil slice when non-nil) against it.
+  Plan in `pb37-h-frz/READY.txt`.
+- **`TxnResponse`/`ResponseOp` literals** (#81 7423546228 (D)), `etcdserverpb/PbTxnResponseIntro.lean`: a reply built
+  bottom up, each member frozen first; `respOpURo_{range,put,delRange,txn}_intro` (a wrapper literal, its member's
+  `roC`, to the oneof frozen: `|==>`, the wrapper's field persisted), `respOpOwnC_intro`/`respOpRoC_intro`,
+  `txnRespOwnC_intro`/`txnRespRoC_intro` (stated over a content `t` with `v.Succeeded' = t.succeeded`, so no projection
+  of a literal `TxnRespC.mk` appears).
+- **Planned, not done: decoded states that say more than `ownC`** (#81 7422887989 (B), 7423546228 (C); IRR step 2a-ii
+  needs (B) for `Compare` too). Today `decC` is `ownC` for `RangeRequest`, `DeleteRangeRequest`, `Compare` and
+  `RangeResponse`, and `ownC` must hold of a literal, so it records neither a bytes field's nil-ness ((B): protobuf-go's
+  `consumeBytesNoZero` appends to nil, so a decoded empty `RangeEnd`/`Key` is nil) nor a slice at fraction 1 ((C): the
+  decoder's `rangeRespDecSt` owns `Kvs` at 1 with its capacity; `rangeRespDecSt_freeze` gives it up for `∃ ds`). One
+  change serves both: per type a decoded predicate `<t>DecC` (the owned form with the extra facts: nil-ness of the
+  implicit-presence bytes fields when empty; `Kvs` at `1` with `ownSliceCap`), `decC := <t>DecC` in the instance,
+  `<t>DecC ⊢ ownC` for `PbOwnedOk`'s first law and `decC_dec`, the freeze from the decoding state (`<t>DecSt_freeze`)
+  retargeted to `<t>DecC`, and the decoding state carrying the nil facts through `Reset` and each `DecodeField` case
+  (re-proving `DecodeField`, `Decode`, `Unmarshal`, the `CodecOk` closure, and `MergeFrom` where its post is `decC`).
+  The client then reads the facts by a law over `decC` (`decC l c ⊢ …`). Steps and files: `pb37-h-frz/READY-4.txt`.
