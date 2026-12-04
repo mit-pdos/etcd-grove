@@ -671,3 +671,5 @@ step's statements posted for review before the proofs):
 
 `specNoErr`'s statements for the non-stuck handle stay as they are where possible. `h_walReopenSrv` stays `?`
 until step 5.
+
+The unit's own record (statements as built, what is left): `notes/wal-units/stuck.md`.
