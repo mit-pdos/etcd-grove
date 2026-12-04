@@ -587,7 +587,7 @@ func (t *Transport) AppendEntriesPipeline(id raft.ServerID, target raft.ServerAd
 }
 
 // run sends the queued requests one after another; each answer (or failure) completes its future,
-// in order. (The explicit conversion at the consumer's send: mit-pdos/perennial#713.)
+// in order.
 func (p *pipeline) run() {
 	for {
 		var f *appendFuture
@@ -599,7 +599,7 @@ func (p *pipeline) run() {
 		f.err = p.t.AppendEntries("", p.target, f.req, f.resp)
 		close(f.done)
 		select {
-		case p.consumer <- raft.AppendFuture(f):
+		case p.consumer <- f:
 		case <-p.closeCh:
 			return
 		}
