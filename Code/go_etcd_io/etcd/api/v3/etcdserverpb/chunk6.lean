@@ -16,6 +16,57 @@ noncomputable section
 
 namespace go_etcd_io.etcd.api.v3.etcdserverpb
 
+class AuthUserDeleteResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying AuthUserDeleteResponse.underlying AuthUserDeleteResponse
+  underlying : go.UnderlyingDirectedEq AuthUserDeleteResponse.ty AuthUserDeleteResponse.underlying
+  get_state : ∀ (x : AuthUserDeleteResponse), go.IsGoStepPureDetTagged under (StructFieldGet AuthUserDeleteResponse.underlying go!"state") #x (Val #(x.state'))
+  set_state : ∀ (x : AuthUserDeleteResponse) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet AuthUserDeleteResponse.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : AuthUserDeleteResponse)))
+  get_Header : ∀ (x : AuthUserDeleteResponse), go.IsGoStepPureDetTagged under (StructFieldGet AuthUserDeleteResponse.underlying go!"Header") #x (Val #(x.Header'))
+  set_Header : ∀ (x : AuthUserDeleteResponse) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet AuthUserDeleteResponse.underlying go!"Header") (PairV #x #y) (Val #(({ x with Header' := y } : AuthUserDeleteResponse)))
+  get_unknownFields : ∀ (x : AuthUserDeleteResponse), go.IsGoStepPureDetTagged under (StructFieldGet AuthUserDeleteResponse.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
+  set_unknownFields : ∀ (x : AuthUserDeleteResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet AuthUserDeleteResponse.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : AuthUserDeleteResponse)))
+  get_sizeCache : ∀ (x : AuthUserDeleteResponse), go.IsGoStepPureDetTagged under (StructFieldGet AuthUserDeleteResponse.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
+  set_sizeCache : ∀ (x : AuthUserDeleteResponse) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet AuthUserDeleteResponse.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : AuthUserDeleteResponse)))
+  method_set : go.MethodSetIs AuthUserDeleteResponse.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType AuthUserDeleteResponse.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetHeader", (some (go.signature.Signature [] false [(go.GoType.PointerType ResponseHeader.ty)]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType AuthUserDeleteResponse.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType AuthUserDeleteResponse.ty) go!"PbModelAppend" AuthUserDeleteResponse.PbModelAppend.impl
+  ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType AuthUserDeleteResponse.ty) go!"PbModelClone" AuthUserDeleteResponse.PbModelClone.impl
+  ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType AuthUserDeleteResponse.ty) go!"PbModelDecode" AuthUserDeleteResponse.PbModelDecode.impl
+  ptr_PbModelDecodeField_unfold : MethodUnfold (go.GoType.PointerType AuthUserDeleteResponse.ty) go!"PbModelDecodeField" AuthUserDeleteResponse.PbModelDecodeField.impl
+  ptr_PbModelIsInit_unfold : MethodUnfold (go.GoType.PointerType AuthUserDeleteResponse.ty) go!"PbModelIsInit" AuthUserDeleteResponse.PbModelIsInit.impl
+  ptr_PbModelIsNil_unfold : MethodUnfold (go.GoType.PointerType AuthUserDeleteResponse.ty) go!"PbModelIsNil" AuthUserDeleteResponse.PbModelIsNil.impl
+  ptr_PbModelMerge_unfold : MethodUnfold (go.GoType.PointerType AuthUserDeleteResponse.ty) go!"PbModelMerge" AuthUserDeleteResponse.PbModelMerge.impl
+  ptr_PbModelMergeFrom_unfold : MethodUnfold (go.GoType.PointerType AuthUserDeleteResponse.ty) go!"PbModelMergeFrom" AuthUserDeleteResponse.PbModelMergeFrom.impl
+  ptr_PbModelReset_unfold : MethodUnfold (go.GoType.PointerType AuthUserDeleteResponse.ty) go!"PbModelReset" AuthUserDeleteResponse.PbModelReset.impl
+  ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType AuthUserDeleteResponse.ty) go!"PbModelSelf" AuthUserDeleteResponse.PbModelSelf.impl
+  ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType AuthUserDeleteResponse.ty) go!"PbModelSize" AuthUserDeleteResponse.PbModelSize.impl
+  ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType AuthUserDeleteResponse.ty) go!"PbModelUnmarshal" AuthUserDeleteResponse.PbModelUnmarshal.impl
+
+attribute [instance] AuthUserDeleteResponse.TypeAssumptions.type_repr
+  AuthUserDeleteResponse.TypeAssumptions.underlying
+  AuthUserDeleteResponse.TypeAssumptions.get_state
+  AuthUserDeleteResponse.TypeAssumptions.set_state
+  AuthUserDeleteResponse.TypeAssumptions.get_Header
+  AuthUserDeleteResponse.TypeAssumptions.set_Header
+  AuthUserDeleteResponse.TypeAssumptions.get_unknownFields
+  AuthUserDeleteResponse.TypeAssumptions.set_unknownFields
+  AuthUserDeleteResponse.TypeAssumptions.get_sizeCache
+  AuthUserDeleteResponse.TypeAssumptions.set_sizeCache
+  AuthUserDeleteResponse.TypeAssumptions.method_set
+  AuthUserDeleteResponse.TypeAssumptions.ptr_method_set
+  AuthUserDeleteResponse.TypeAssumptions.ptr_PbModelAppend_unfold
+  AuthUserDeleteResponse.TypeAssumptions.ptr_PbModelClone_unfold
+  AuthUserDeleteResponse.TypeAssumptions.ptr_PbModelDecode_unfold
+  AuthUserDeleteResponse.TypeAssumptions.ptr_PbModelDecodeField_unfold
+  AuthUserDeleteResponse.TypeAssumptions.ptr_PbModelIsInit_unfold
+  AuthUserDeleteResponse.TypeAssumptions.ptr_PbModelIsNil_unfold
+  AuthUserDeleteResponse.TypeAssumptions.ptr_PbModelMerge_unfold
+  AuthUserDeleteResponse.TypeAssumptions.ptr_PbModelMergeFrom_unfold
+  AuthUserDeleteResponse.TypeAssumptions.ptr_PbModelReset_unfold
+  AuthUserDeleteResponse.TypeAssumptions.ptr_PbModelSelf_unfold
+  AuthUserDeleteResponse.TypeAssumptions.ptr_PbModelSize_unfold
+  AuthUserDeleteResponse.TypeAssumptions.ptr_PbModelUnmarshal_unfold
+
 class AuthUserChangePasswordResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying AuthUserChangePasswordResponse.underlying AuthUserChangePasswordResponse
   underlying : go.UnderlyingDirectedEq AuthUserChangePasswordResponse.ty AuthUserChangePasswordResponse.underlying

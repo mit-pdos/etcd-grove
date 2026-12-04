@@ -233,7 +233,7 @@ code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserAddRequest.Typ
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserAddResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserChangePasswordRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserDeleteRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserDeleteResponse.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthUserDeleteResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserGetRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserGetResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserGrantRoleRequest.TypeAssumptions 4
@@ -793,3 +793,17 @@ spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean WatchResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelSize.lean WatchResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelSize.lean WatchResponse.PbModelSize.specOwned 1
+# (#37 S4.3 batch H, 2026-12-04) AuthDisableRequest, AuthStatusRequest, AuthUserListRequest, AuthRoleListRequest (no
+# field): AuthEnableRequest's files renamed, its argument.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthDisableRequest__PbModelAppend.lean AuthDisableRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthDisableRequest__PbModelSize.lean AuthDisableRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthDisableRequest__PbModelSize.lean AuthDisableRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusRequest__PbModelAppend.lean AuthStatusRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusRequest__PbModelSize.lean AuthStatusRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusRequest__PbModelSize.lean AuthStatusRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListRequest__PbModelAppend.lean AuthUserListRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListRequest__PbModelSize.lean AuthUserListRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListRequest__PbModelSize.lean AuthUserListRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListRequest__PbModelAppend.lean AuthRoleListRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListRequest__PbModelSize.lean AuthRoleListRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListRequest__PbModelSize.lean AuthRoleListRequest.PbModelSize.specOwned 1

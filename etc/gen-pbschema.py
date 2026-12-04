@@ -136,6 +136,11 @@ TYPES_ETCD = [
     # (#37 S4.3 batch F, 2026-12-04) the lease HTTP handler's carriers (leasepb)
     ("leasepb.LeaseInternalRequest", "go.etcd.io/etcd/server/v3/lease/leasepb.LeaseInternalRequest", "EtcdPb.leaseInternalReqSchema"),
     ("leasepb.LeaseInternalResponse", "go.etcd.io/etcd/server/v3/lease/leasepb.LeaseInternalResponse", "EtcdPb.leaseInternalRespSchema"),
+    # (#37 S4.3 batch H, 2026-12-04) the remaining Auth and the Cluster (Member) types
+    ("etcdserverpb.AuthDisableRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthDisableRequest", "EtcdPb.authDisableReqSchema"),
+    ("etcdserverpb.AuthStatusRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthStatusRequest", "EtcdPb.authStatusReqSchema"),
+    ("etcdserverpb.AuthUserListRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserListRequest", "EtcdPb.authUserListReqSchema"),
+    ("etcdserverpb.AuthRoleListRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleListRequest", "EtcdPb.authRoleListReqSchema"),
 ]
 
 # The targets: name -> (file, types, whether it writes `pbSchemaOf`).

@@ -285,6 +285,18 @@ def EtcdPb.leaseInternalReqSchema : FieldSchema := [(1, [2])]
 etcdserverpb.LeaseTimeToLiveResponse). -/
 def EtcdPb.leaseInternalRespSchema : FieldSchema := [(1, [2])]
 
+/-- `etcdserverpb.AuthDisableRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.authDisableReqSchema : FieldSchema := []
+
+/-- `etcdserverpb.AuthStatusRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.authStatusReqSchema : FieldSchema := []
+
+/-- `etcdserverpb.AuthUserListRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.authUserListReqSchema : FieldSchema := []
+
+/-- `etcdserverpb.AuthRoleListRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.authRoleListReqSchema : FieldSchema := []
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove
