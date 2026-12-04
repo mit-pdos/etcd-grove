@@ -890,14 +890,6 @@ opaque StatusResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque DowngradeInfo.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque AuthDisableRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque AuthStatusRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque AuthUserListRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque AuthRoleListRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 @[reducible] noncomputable def KV_RangeStreamClient.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (_root_.Perennial.google_golang_org.grpc.ServerStreamingClient.ty RangeStreamResponse.ty)
 
@@ -105347,17 +105339,53 @@ noncomputable instance equals_unfold_AuthEnableRequest [GooseExts] [GoGlobalCont
 @[reducible] noncomputable def AuthEnableRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType AuthEnableRequest.fields)
 
-opaque AuthDisableRequest.nonempty_type : NonemptyType.{0}
-def AuthDisableRequest : Type := AuthDisableRequest.nonempty_type.type
-instance AuthDisableRequest.nonempty : Nonempty AuthDisableRequest := AuthDisableRequest.nonempty_type.property
-opaque AuthDisableRequest.zero_val : ZeroVal AuthDisableRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] AuthDisableRequest.zero_val
+structure AuthDisableRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  unknownFields' : GoSlice
+  sizeCache' : w32
 
-opaque AuthStatusRequest.nonempty_type : NonemptyType.{0}
-def AuthStatusRequest : Type := AuthStatusRequest.nonempty_type.type
-instance AuthStatusRequest.nonempty : Nonempty AuthStatusRequest := AuthStatusRequest.nonempty_type.property
-opaque AuthStatusRequest.zero_val : ZeroVal AuthStatusRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] AuthStatusRequest.zero_val
+noncomputable instance AuthDisableRequest.zero_val [GooseExts] : ZeroVal AuthDisableRequest :=
+  ⟨AuthDisableRequest.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def AuthDisableRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def AuthDisableRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  AuthDisableRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_AuthDisableRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold AuthDisableRequest.fields AuthDisableRequest.fieldsUnsealed :=
+  ⟨by unfold AuthDisableRequest.fields; rfl⟩
+
+@[reducible] noncomputable def AuthDisableRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType AuthDisableRequest.fields)
+
+structure AuthStatusRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance AuthStatusRequest.zero_val [GooseExts] : ZeroVal AuthStatusRequest :=
+  ⟨AuthStatusRequest.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def AuthStatusRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def AuthStatusRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  AuthStatusRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_AuthStatusRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold AuthStatusRequest.fields AuthStatusRequest.fieldsUnsealed :=
+  ⟨by unfold AuthStatusRequest.fields; rfl⟩
+
+@[reducible] noncomputable def AuthStatusRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType AuthStatusRequest.fields)
 
 structure AuthenticateRequest [GooseExts] where
   mk ::
@@ -105609,17 +105637,53 @@ noncomputable instance equals_unfold_AuthRoleGetRequest [GooseExts] [GoGlobalCon
 @[reducible] noncomputable def AuthRoleGetRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType AuthRoleGetRequest.fields)
 
-opaque AuthUserListRequest.nonempty_type : NonemptyType.{0}
-def AuthUserListRequest : Type := AuthUserListRequest.nonempty_type.type
-instance AuthUserListRequest.nonempty : Nonempty AuthUserListRequest := AuthUserListRequest.nonempty_type.property
-opaque AuthUserListRequest.zero_val : ZeroVal AuthUserListRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] AuthUserListRequest.zero_val
+structure AuthUserListRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  unknownFields' : GoSlice
+  sizeCache' : w32
 
-opaque AuthRoleListRequest.nonempty_type : NonemptyType.{0}
-def AuthRoleListRequest : Type := AuthRoleListRequest.nonempty_type.type
-instance AuthRoleListRequest.nonempty : Nonempty AuthRoleListRequest := AuthRoleListRequest.nonempty_type.property
-opaque AuthRoleListRequest.zero_val : ZeroVal AuthRoleListRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] AuthRoleListRequest.zero_val
+noncomputable instance AuthUserListRequest.zero_val [GooseExts] : ZeroVal AuthUserListRequest :=
+  ⟨AuthUserListRequest.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def AuthUserListRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def AuthUserListRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  AuthUserListRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_AuthUserListRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold AuthUserListRequest.fields AuthUserListRequest.fieldsUnsealed :=
+  ⟨by unfold AuthUserListRequest.fields; rfl⟩
+
+@[reducible] noncomputable def AuthUserListRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType AuthUserListRequest.fields)
+
+structure AuthRoleListRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance AuthRoleListRequest.zero_val [GooseExts] : ZeroVal AuthRoleListRequest :=
+  ⟨AuthRoleListRequest.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def AuthRoleListRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def AuthRoleListRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  AuthRoleListRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_AuthRoleListRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold AuthRoleListRequest.fields AuthRoleListRequest.fieldsUnsealed :=
+  ⟨by unfold AuthRoleListRequest.fields; rfl⟩
+
+@[reducible] noncomputable def AuthRoleListRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType AuthRoleListRequest.fields)
 
 structure AuthRoleDeleteRequest [GooseExts] where
   mk ::

@@ -285,6 +285,81 @@ def EtcdPb.leaseInternalReqSchema : FieldSchema := [(1, [2])]
 etcdserverpb.LeaseTimeToLiveResponse). -/
 def EtcdPb.leaseInternalRespSchema : FieldSchema := [(1, [2])]
 
+/-- `etcdserverpb.AuthDisableRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.authDisableReqSchema : FieldSchema := []
+
+/-- `etcdserverpb.AuthStatusRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.authStatusReqSchema : FieldSchema := []
+
+/-- `etcdserverpb.AuthUserListRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.authUserListReqSchema : FieldSchema := []
+
+/-- `etcdserverpb.AuthRoleListRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.authRoleListReqSchema : FieldSchema := []
+
+/-- `authpb.Permission` (`auth.proto`, proto3): 1 `permType` (optional enum authpb.Permission.Type),
+2 `key` (optional bytes), 3 `range_end` (optional bytes). -/
+def EtcdPb.permSchema : FieldSchema := [(1, [0]), (2, [2]), (3, [2])]
+
+/-- `etcdserverpb.MemberRemoveRequest` (`rpc.proto`, proto3): 1 `ID` (optional uint64). -/
+def EtcdPb.memberRemoveReqSchema : FieldSchema := [(1, [0])]
+
+/-- `etcdserverpb.MemberPromoteRequest` (`rpc.proto`, proto3): 1 `ID` (optional uint64). -/
+def EtcdPb.memberPromoteReqSchema : FieldSchema := [(1, [0])]
+
+/-- `etcdserverpb.MemberListRequest` (`rpc.proto`, proto3): 1 `linearizable` (optional bool). -/
+def EtcdPb.memberListReqSchema : FieldSchema := [(1, [0])]
+
+/-- `etcdserverpb.AuthStatusResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `enabled` (optional bool), 3 `authRevision` (optional uint64). -/
+def EtcdPb.authStatusRespSchema : FieldSchema := [(1, [2]), (2, [0]), (3, [0])]
+
+/-- `etcdserverpb.AuthUserGetResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `roles` (repeated string). -/
+def EtcdPb.authUserGetRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.AuthUserListResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `users` (repeated string). -/
+def EtcdPb.authUserListRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.AuthRoleListResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `roles` (repeated string). -/
+def EtcdPb.authRoleListRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.Member` (`rpc.proto`, proto3): 1 `ID` (optional uint64), 2 `name` (optional
+string), 3 `peerURLs` (repeated string), 4 `clientURLs` (repeated string), 5 `isLearner` (optional
+bool). -/
+def EtcdPb.memberSchema : FieldSchema := [(1, [0]), (2, [2]), (3, [2]), (4, [2]), (5, [0])]
+
+/-- `etcdserverpb.MemberAddRequest` (`rpc.proto`, proto3): 1 `peerURLs` (repeated string), 2
+`isLearner` (optional bool). -/
+def EtcdPb.memberAddReqSchema : FieldSchema := [(1, [2]), (2, [0])]
+
+/-- `etcdserverpb.MemberUpdateRequest` (`rpc.proto`, proto3): 1 `ID` (optional uint64), 2 `peerURLs`
+(repeated string). -/
+def EtcdPb.memberUpdReqSchema : FieldSchema := [(1, [0]), (2, [2])]
+
+/-- `etcdserverpb.MemberRemoveResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `members` (repeated etcdserverpb.Member). -/
+def EtcdPb.memberRemoveRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.MemberUpdateResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `members` (repeated etcdserverpb.Member). -/
+def EtcdPb.memberUpdRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.MemberListResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `members` (repeated etcdserverpb.Member). -/
+def EtcdPb.memberListRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.MemberPromoteResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `members` (repeated etcdserverpb.Member). -/
+def EtcdPb.memberPromoteRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.MemberAddResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `member` (optional etcdserverpb.Member), 3 `members` (repeated
+etcdserverpb.Member). -/
+def EtcdPb.memberAddRespSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2])]
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove
