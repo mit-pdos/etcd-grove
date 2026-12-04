@@ -8,6 +8,29 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `http.respHdrsOk` and the request's headers are checked by raw key, so a raw `"content-encoding"`/`"transfer-encoding"`/`"x-foo"` key falsifies the body-prefix, body and header-view claims (#85, helper h19, found reviewing D1)
+
+- **Spec.** `http.respHdrsOk` (`Proof/net/http/Boundary.lean`, through `hdrsReady` in `respWrite_spec`,
+  `respWriteHeader_spec`), so `respRead_spec`, `ReadFull_resp_spec`, `ReadAll_resp_spec` (their prefix fact) and
+  `srvView` (in `roundTripperOk`'s post); on the request side `reqOwn` (unconstrained header map `R.hdr`), so
+  `reqHdrView` (in `reqAt`) and the request body a handler reads (`bodyRead_spec` over `R.body`). No SpecPlan counterpart.
+- **Defect.** The header maps (`hdrOwn`, a raw `hdrMap`) admit any key, but `respNoKeys`, `hdrGet` and `srvView`/
+  `reqHdrView` compare keys with canonical ones. A handler storing `w.Header()["content-encoding"] = {"gzip"}` passes
+  `respHdrsOk` (`"content-encoding" ∉ respNoKeys`); Go's server writes the key as stored, the client canonicalizes it
+  and decompresses, so the reads are not a prefix of what the handler wrote; a raw `"transfer-encoding": "chunked"`
+  makes the client decode the handler's bytes as chunked; a raw `"x-foo"` is seen by the client at `X-Foo` where
+  `srvView` says `""`. The same on requests: a client's raw `"x-foo"` reaches the handler at `X-Foo` (`reqHdrView`
+  says `""`), and a raw `"transfer-encoding": "chunked"` makes the server decode the client's body (`hello` read of
+  `5\r\nhello\r\n0\r\n\r\n`). No etcd handler or client does it (all `Header().Set`), but the axioms admit it.
+- **Evidence.** `examples/premisefix/httphdrcanon` (the raw keys' effects on both sides, and the canonical keys
+  keeping the body and the view), `notes/axiom-review/http-hdr-canonical.md` (go1.27.3); first found reviewing D1
+  (`ReadAll_resp_spec`'s prefix conjunct, branch `i85-readall/2026-12-04`).
+- **Change.** `respHdrsOk` gains `canonKey p.1 = p.1` of each key; `respHdrsOk_hdrSet`'s key hypothesis
+  gains `canonKey (canonKey k) = canonKey k` (`decide` for a literal key). `reqOwn` gains `⌜hdrsCanon R.hdr⌝` (every
+  key canonical: what `NewRequest`'s `[]` and `Header.Set` keep), so a request reaching `RoundTrip` has canonical
+  keys. With canonical keys Go's server and client see the framing headers they act on, and `hdrGet` sees what Go's
+  `Get` sees.
+- **Decision.** coordinator-E, #85 7421864836 (the request side folded into the same item).
 ## 2026-12-04: `node.ApplyConfChange.spec`'s boot case does not tie the decision to the change, so a node that is not boot-pending can take it (raft-bootpend, session bp7)
 
 - **Spec.** `node.ApplyConfChange.spec` (`Spec/go_etcd_io/raft/v3/node__ApplyConfChange.lean`), the boot case. SpecPlan:
