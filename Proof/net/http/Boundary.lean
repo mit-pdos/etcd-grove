@@ -1896,10 +1896,10 @@ def URLStringAny_spec : Prop :=
 /-! `encoding/binary`'s `Write` and `Read` of an integer (the codecs' length prefixes) are
 `Spec/encoding/binary/{WriteUint64,WriteUint8,ReadUint64}.lean`. -/
 
-/-- A request body's reader keeps the prefix contract (`bodyRead_spec`). -/
+/-- A request body's reader keeps the prefix contract (`bodyRead_spec`), failing to `bodyFailed`. -/
 theorem bodyReader_prefixOk (hR : bodyRead_spec (GF := GF)) (rd : GoInterface) (R : HReq)
     (e : GoInterface) (hrd : rd ≠ GoInterface.nil) :
-    ⊢ prefixReaderOk (GF := GF) rd (bodyReader rd R) R.body e := by
+    ⊢ prefixReaderOk (GF := GF) rd (bodyReader rd R) (bodyFailed rd R) R.body e := by
   cases rd with
   | nil => exact absurd rfl hrd
   | ok ri =>
@@ -1913,30 +1913,95 @@ theorem bodyReader_prefixOk (hR : bodyRead_spec (GF := GF)) (rd : GoInterface) (
     iintro %n %err ⟨%ys, %Hys, Hp, Hs, -, -⟩
     iapply HΦ
     iexists ys
-    iframe Hp Hs
-    ipureintro; exact ⟨Hys.1, Hys.2.2⟩
+    iframe Hp
+    isplitr
+    · ipureintro; exact Hys.1
+    iexact Hs
 
-/-- **A request body's reader keeps Perennial's reader contract** (`io.readerOk`, any call, the
-state `bodyReader rd R`, its errors with `mbErrTree`s; #85 R4): what Perennial's `io.ReadAll.spec`
-takes. -/
-theorem bodyReader_readerOk (hR : bodyRead_spec (GF := GF)) (ri : GoInterfaceOk) (R : HReq)
-    (e : GoInterface) :
-    ioEOF e ⊢ io.readerOk (GF := GF) ri (fun _ _ => True) (bodyReader (GoInterface.ok ri) R)
-      (fun _ err => mbErrTree err) := by
-  iintro #He
-  unfold io.readerOk
+/-- A reader keeping `io.readerOkOut` keeps `readerOkUntil`, with the state after an error the
+same `S`. -/
+theorem readerOkUntil_of_readerOkOut (Out : io.ReadOut) (ri : GoInterfaceOk) (S : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF) :
+    io.readerOkOut Out ri S E ⊢ readerOkUntil Out ri S S E := by
+  iintro #Hr
+  unfold readerOkUntil
   imodintro
   iintro %r %p %xs %Φ
   imodintro
-  iintro ⟨-, Hs, Hp⟩ HΦ
+  iintro ⟨HS, Hp⟩ HΦ
+  unfold io.readerOkOut
+  iapply Hr $$ %r %p %xs [HS Hp]
+  · iframe
+  inext
+  iintro %n %err ⟨%ys, %c, %H, Hp, HS, #He, %Ht⟩
+  iapply HΦ
+  iexists ys, c
+  iframe Hp He
+  isplitr
+  · ipureintro; exact H
+  isplitl [HS]
+  · by_cases hn : err = GoInterface.nil
+    · ileft; iframe HS; ipureintro; exact hn
+    · iright; iframe HS; ipureintro; exact hn
+  ipureintro; exact Ht
+
+/-- A contract that allows more of the buffer: a reader meets it (as `io.readerOkOut_mono`). -/
+theorem readerOkUntil_mono (Out Out' : io.ReadOut) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF)
+    (h : ∀ xs ys c, ys.length ≤ xs.length → Out xs ys c → Out' xs ys c) :
+    readerOkUntil Out ri S F E ⊢ readerOkUntil Out' ri S F E := by
+  iintro #Hr
+  unfold readerOkUntil
+  imodintro
+  iintro %r %p %xs %Φ
+  imodintro
+  iintro ⟨HS, Hp⟩ HΦ
+  iapply Hr $$ %r %p %xs [HS Hp]
+  · iframe
+  inext
+  iintro %n %err ⟨%ys, %c, %H, Hp, HS, #He, %Ht⟩
+  iapply HΦ
+  iexists ys, c
+  iframe Hp HS He
+  ipureintro
+  exact ⟨⟨H.1, H.2.1, h _ _ _ H.2.1 H.2.2⟩, Ht⟩
+
+/-- **A request body's reader keeps Go's reader contract up to its first error** (`readerOkUntil`,
+the bytes of `p` past `n` unchanged, from the state `bodyReader rd R`; after an error, `EOF` or a
+failure, `bodyReader` or `bodyFailed`; its errors with `mbErrTree`s; #85 hashkv3): what
+`MaxBytesReader_spec` takes (with `readerOkUntil_mono` and `io.keepOut_scratchOut`). -/
+theorem bodyReader_readerOkUntil (hR : bodyRead_spec (GF := GF)) (ri : GoInterfaceOk) (R : HReq)
+    (e : GoInterface) :
+    ioEOF e ⊢ readerOkUntil (GF := GF) io.keepOut ri (bodyReader (GoInterface.ok ri) R)
+      (fun r => iprop(bodyReader (GoInterface.ok ri) R r ∨ bodyFailed (GoInterface.ok ri) R r))
+      (fun _ err => mbErrTree err) := by
+  iintro #He
+  unfold readerOkUntil
+  imodintro
+  iintro %r %p %xs %Φ
+  imodintro
+  iintro ⟨Hs, Hp⟩ HΦ
   iapply (hR _ ri R r p xs e rfl) $$ [$Hs $Hp $He]
   inext
   iintro %n %err ⟨%ys, %Hys, Hp, Hs, #Herr, %Hty⟩
   iapply HΦ
-  iexists ys
-  iframe Hp Hs Herr
-  ipureintro
-  exact ⟨⟨Hys.1, Hys.2.1⟩, Hty⟩
+  iexists ys, _
+  iframe Hp Herr
+  isplitr
+  · ipureintro; exact ⟨Hys.1, Hys.2, rfl⟩
+  isplitl [Hs]
+  · by_cases hn : err = GoInterface.nil
+    · ileft
+      icases Hs with (⟨-, Hs⟩ | ⟨%Hf, -⟩)
+      · iframe Hs; ipureintro; exact hn
+      · exact absurd hn Hf.1
+    · iright
+      isplitr
+      · ipureintro; exact hn
+      icases Hs with (⟨-, Hs⟩ | ⟨-, Hs⟩)
+      · ileft; iexact Hs
+      · iright; iexact Hs
+  ipureintro; exact Hty
 
 /-- A streamed request body's reader keeps the stream contract (`bodyStreamRead_spec`; D42). -/
 theorem bodyStream_streamReaderOk (hR : bodyStreamRead_spec (GF := GF)) (rd : GoInterface)
