@@ -85,12 +85,12 @@ whose WAL slot carries the share) gives them back: `bootstrap` only probes the d
 -- contract's pre takes the files nothing purged, maybe torn (`srvFilesRTA`, `walFilesRT`'s `d.cut = 0`; until then
 -- `srvFilesCHA`, no cut), so `bootOkR`'s `wal.restartOk` (the reopened WAL's history purge-free, `walReopened`'s
 -- `d.cut = 0`) is justified by its pre: Go's `bootstrap` neither purges nor creates WAL files on this path. A stop's
--- files are so (`walFilesAt_walFilesRT`, `StopShutdown.lean`). **Not yet retired** (2026-12-03, step 4): the core's
--- linked instances (`wp_bootstrapRestartBranchT`/`RecoverT`) are in the server `Link`'s `links_pending` section (they
--- rest on its pending entries, e.g. `bootstrapWALFromSnapshot`, `bootClusterImageR`, `wal.Reopen.specSrv.law`), so a
--- theorem from them would leave `etcd_restart_safe_single_process`'s closure; and the crash contract's snapshot rows
--- (the handle with its removal counter, lent to the revival's take) are not given back by the cores, which
--- `NewServer.wp_proofRG` needs after `bootstrap` (`notes/bootstrap-restart-s5.md`, "Step 4").
+-- files are so (`walFilesAt_walFilesRT`, `StopShutdown.lean`). (AR-10 graceful, 2026-12-04) **Implied by a linked
+-- theorem, kept until (B1)**: the contract is now in the cores' form (`bootstrapRestartContract`'s docstring, "In the
+-- cores' form"), and the server `Link`'s `wp_bootstrapRestartContract : bootstrap.specRestartContract` (this axiom's
+-- statement, `bootstrapRestartContract_of_core` over `wp_bootstrapRestartBranchT`/`RecoverT`) proves it over the
+-- `links_pending` entries (`notes/bootstrap-restart-s5.md`, "Remaining: B1"): once they are proved, the axiom goes and
+-- `etcd_restart_safe_single_process` takes the linked theorem.
 axiom bootstrap.wp_proofRestart : bootstrap.specRestart (GF := GF) (hG := hG)
 
 end proof
