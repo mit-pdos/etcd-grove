@@ -4,6 +4,37 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
+## START HERE (S23, agent B4-S23, 2026-12-04; S22 below)
+
+- **Built (targeted, fk-lean1 pin 8ca9):** `memberAreas_crashLeft` (`P/MemberWalBoot.lean`, no sorry): from the slot's
+  `srvWalKeep h`, `walNoSaveF h blank`, `dataKeepF h dd blank false` (at `L`), `crashed`, `osInv` at `L'` and the crash
+  rest at `[] false`: `memberAreasLeft0 dd` at `L'` (the WAL's three arms, each `⌜blank = …⌝` substituted into the
+  data's `dataAreaLeftA0`), the WAL root's other names, `osSharedInv`/`osAboveInv` at `L'`, the call permissions of
+  every root but `h.r` and `dd`, `⌜TreeWf ∧ V'.2 = []⌝`, the crash rest at `D1 true`. The old shared mode is read off
+  `srvWalKeep`. Hypotheses still to source in F0: `hp` (`h.dir = srvWalDirOf dd ∧ InArea h.r h.dir "wal" ∧
+  cleanAbsPath h.r ∧ h.Sio.path h.dir`), `hr : (h.r, h.jr) ∈ h.R`, `hrb`, `henc`, `walNotTornBoot.law`.
+- **Task 2 (`e = true` db) HARD STOP, design step false in Lean:**
+  (1) **The `.first false _ true` row is unsatisfiable once `member/snap` exists.** The slot holds `Kb k`
+  (`KeepB`'s `srvDbName k`: `osNames k.J (.only ["db"]) 1`) beside `dataKeepF h dd blank true`'s
+  `dataSubClaims ½ ms` (`osNames js (.except []) ½ hs`); with `k.h = h`, `k.J` is `dd/member/snap` = `js`, and two
+  claims on different keys of one directory sharing a name give `False` (`osNames_disj`, `wal/CreatePre.lean:169`).
+  The callee (`hNS`) can never establish the row; F0 must not use the vacuity. Proposed fix (internal defs, class
+  (a)): at `e = true` `dataSubClaims` claims `js`'s names `.except ["db"]` (the backend's `srvDbName` holds `db`).
+  (2) **`memberBackend.law` cannot give `dbLeft i true`:** F0.law has `KeepB` abstract, and the law exposes the file
+  only through phase 2, which needs `memberDurOut` (raft's durable outputs: absent at `n = false`) and returns a
+  path-based `backend.fileHolds` inside `memberImageRowsR`. `memberBackend_law_KeepB`'s first phase does reach
+  `bbolt.fileHoldsMDurC` at `L'` at some `D'` (`BackendKeep.lean` ~l.330). Proposed: a proved first-start law
+  `memberBackendF.law` (KeepB L k ∗ crashed ∗ crash rest ⊢ ∃ i0 D', entry ∗ crash rest `[i0]` ∗ `fileHoldsMDur` at
+  `L'` ∗ the `db` name back), proved for `KeepB`/`KeepBc` from that first phase, a new hypothesis of
+  `memberFirstCrashF_law_holds`. Then a data variant whose `dataLeft0_crash` takes `db` from it, and the WAL lemma
+  with `D = [i0]` (needs `i0` not under the WAL area). `blank = false` at `e = true` needs the row's `k.Dn` bound
+  (∅ or meta-only, §3.4 table), not in the slot. Awaiting the coordinator.
+- **Task 3 (F0) not started:** besides (1)-(2), the slot's `.first false` row lacks `hp`/`hr` above (the WAL area's
+  pure facts at allocation: `walAreaFreshA` has them, `srvKeepFirst_alloc` drops them), as it lacks §3.4's `snapLoc`,
+  `idPfxOk`/`idPfxInv`, `nodeBootG` (S8 added `memberSlotIds`; check which remain). Next: add those pure facts to
+  the row (internal), then F0 at `e = false` from `memberAreas_crashLeft` + `memberFirstL`'s slice rebuild.
+- **Green:** see STATUS's S23 entry for the full build.
+
 ## START HERE (S22, agent B4-S22, 2026-12-04; S21 below)
 
 - **Built (targeted, fk-lean1 pin 8ca9):** `memberData_crashLeft` (`P/MemberWalBoot.lean`, no sorry): from the slot's
