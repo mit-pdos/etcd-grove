@@ -115,7 +115,7 @@ theorem membership.member_elemOkT
 open go_etcd_io.etcd.server.v3.etcdserver.api in
 /-- **A decoded `*Member` is an owned member** (its client URLs made read-only), whatever its URL lists' nil-ness. -/
 theorem membership.memberAt_of_decPostT (l : Loc) (st : membership.MemSt) :
-    membership.memDecPostT (GF := GF) l st ⊢ |==> membership.memberAt l 1 st.m := by
+    membership.memDecPostT (GF := GF) l st ⊢ |==> ∃ mm : apply.MemberM, membership.memberAt l 1 mm := by
   iintro H
   iunfold membership.memDecPostT at H
   icases H with ⟨%v', Hl, Hpu, Hcu, %Hv⟩
@@ -124,9 +124,16 @@ theorem membership.memberAt_of_decPostT (l : Loc) (st : membership.MemSt) :
   iStructNamed Hl
   iStructNamed RaftAttributes
   iStructNamed Attributes
-  iapply membership.memberAt_of_owned l 1 st.m v'.RaftAttributes'.PeerURLs' v'.Attributes'.ClientURLs' Hnn
-  rw [← hid, ← hil, ← hnm]
-  iframe
+  ihave H := membership.memberAt_of_owned l 1
+    { st.m with peerNil := decide (v'.RaftAttributes'.PeerURLs' = slice.nil) }
+    v'.RaftAttributes'.PeerURLs' v'.Attributes'.ClientURLs' Hnn (by simp) $$ [-]
+  · simp only
+    rw [← hid, ← hil, ← hnm]
+    iframe
+  imod H
+  imodintro
+  iexists _
+  iexact H
 
 /-- What the slice route's element outcome is here: the `*Member` holds some decoder state. -/
 def membership.memRet (_e : List w8) (l : Loc) (_ok : Bool) : IProp GF :=
@@ -169,13 +176,13 @@ theorem membership.elemRets_members : ∀ (es : List (List w8)) (los : List (Loc
     · simp only [hn, Bool.false_eq_true, ↓reduceIte]
       unfold membership.memRet
       icases Hh with ⟨%st, Hh⟩
-      imod membership.memberAt_of_decPostT $$ Hh with Hh
+      imod membership.memberAt_of_decPostT $$ Hh with ⟨%mm, Hh⟩
       ihave %Hnn : ⌜lo.1 ≠ null⌝ $$ [Hh]
       · unfold membership.memberAt
         icases Hh with ⟨%Hnn, -⟩
         ipureintro; exact Hnn
       imodintro
-      iexists st.m :: mms
+      iexists mm :: mms
       isplitr
       · ipureintro
         intro hmem
