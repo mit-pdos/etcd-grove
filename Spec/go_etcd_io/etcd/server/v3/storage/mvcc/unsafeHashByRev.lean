@@ -1,0 +1,42 @@
+/-
+`unsafeHashByRev(tx, compactRevision, revision, keep)` (`hash.go:34-41`): a hasher over the `Key`
+bucket's entries the read transaction walks. Lean-first (no Rocq counterpart); #85 (2026-12-04), for
+the peer handler `/members/hashkv` (`store.hashByRev`'s callee).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashByRevDefs
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI go_etcd_io.etcd.server.v3.storage.mvcc
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+
+/-- `unsafeHashByRev(tx, prev, rev, keep)`, over a read transaction that walks the `Key` bucket's
+entries `es` (`keyForEach`), every key one `BytesToBucketKey` accepts (`bucketKeyOk`: the hasher
+decodes each), and the map `keep` at any fraction (given back): it returns (some hash, the walk's
+error). The hash's value is not stated (no client of the spec reads it yet). -/
+abbrev mvcc.unsafeHashByRev.spec : Prop :=
+  ∀ (tx : GoInterface) (es : List (GoString × GoString)) (prev rev : w64) (keep : GoMap)
+    (dq : DFrac) (K : GMap Revision Unit),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
+      mvcc.keyForEach tx es ∗ ⌜∀ e ∈ es, mvcc.bucketKeyOk e.1⌝ ∗ ownMap keep dq K }}
+    (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.mvcc.unsafeHashByRev))
+      (Val #tx)) (Val #prev)) (Val #rev)) (Val #keep))
+  {{ (r : KeyValueHash) (err : GoInterface), RET (PairV #r #err); ownMap keep dq K }}
+
+end spec
+
+end EtcdGrove
+end Perennial
