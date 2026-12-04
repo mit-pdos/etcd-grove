@@ -102,23 +102,18 @@ def http.Proto.membersOk (P : http.Proto GF) : Prop :=
   ∀ R γk st w, R.meth = go!"GET" → R.path = membersPath →
     (P.resp R γk st w ⊢ ⌜membersBodyOk w ∧ membersElemsOk w⌝)
 
-/-- The raft protocol's `/members` answers have no `null` member (`raftProto_resp_members`), and, given that its
-answers' elements decode without getting stuck (`hE`), are `membersOk`. -/
-theorem raftProto_membersOk (Rh : RaftHttp GF)
-    (hE : ∀ R γk st w, R.meth = go!"GET" → R.path = membersPath →
-      ((raftProto Rh).resp R γk st w ⊢ ⌜membersElemsOk w⌝)) : (raftProto Rh).membersOk := by
+/-- The raft protocol's `/members` answers have no `null` member and elements the model decodes without getting
+stuck (`raftProto_resp_membersElems`, P1 of #85). -/
+theorem raftProto_membersOk (Rh : RaftHttp GF) : (raftProto Rh).membersOk := by
   intro R γk st w hm hp
   iintro #H
   ihave %h1 := raftProto_resp_members Rh R γk st w hm hp $$ H
-  ihave %h2 := hE R γk st w hm hp $$ H
+  ihave %h2 := raftProto_resp_membersElems Rh R γk st w hm hp $$ H
   ipureintro; exact ⟨h1, h2⟩
 
-/-- Every address of the raft network (`raftHttpNet`) answers `GET /members` as `membersOk` asks, given `hE`. -/
-theorem raftHttpNet_membersOk (Rh : RaftHttp GF)
-    (hE : ∀ R γk st w, R.meth = go!"GET" → R.path = membersPath →
-      ((raftProto Rh).resp R γk st w ⊢ ⌜membersElemsOk w⌝)) (a : GoString) :
-    ((raftHttpNet Rh).proto a).membersOk :=
-  raftProto_membersOk Rh hE
+/-- Every address of the raft network (`raftHttpNet`) answers `GET /members` as `membersOk` asks. -/
+theorem raftHttpNet_membersOk (Rh : RaftHttp GF) (a : GoString) : ((raftHttpNet Rh).proto a).membersOk :=
+  raftProto_membersOk Rh
 
 /-- Decoded members with no `nil` among them are owned members (`UnmarshalMembers.spec`'s post, for
 `NewClusterFromMembers`). -/

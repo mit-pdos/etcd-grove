@@ -109,7 +109,7 @@ theorem dgProtoOk_raft (Rh : RaftHttp GF) : dgProtoOk (raftProto Rh) := by
     have h410 : st ≠ W64 410 := by
       intro h; subst h; simp at hst
     show ⊢ iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-      (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w)⌝ ∗
+      (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w)⌝ ∗
       (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
     iintro
     isplitr

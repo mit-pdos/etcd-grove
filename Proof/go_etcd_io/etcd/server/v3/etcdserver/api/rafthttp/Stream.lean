@@ -28,6 +28,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Pipe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.MsgAppV2
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.MembersElems
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDStr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Net.Proof.models_lab.jsoncodec.Scan.Def
@@ -576,7 +577,9 @@ protocol with no premise and none is streamed (`raftProto_namesOnlyOk`, which `h
 2026-12-04, Upamanyu's decision #84 7396694380) An answer to a `GET` of the members handler's path (`membersPath`),
 of any status, the server's own answers included (#85 T4, 2026-12-04: until then only of a status the server stack
 does not make itself, `http.srvStatuses`; their bodies, `http.srvAnswers`, are not JSON arrays,
-`membersBodyOk_srvAnswers`), has a body `bootstrap` cannot crash on (`membersBodyOk`): keyed on the path and the
+`membersBodyOk_srvAnswers`), has a body `bootstrap` cannot crash on (`membersBodyOk`) and (P1 of #85, 2026-12-04, coordinator-E 7421090032)
+whose elements the encoding/json model decodes without getting stuck (`membersElemsOk`,
+`notes/axiom-review/raftproto-members-elemsok.md`): keyed on the path and the
 method, not the status, since `getClusterFromRemotePeers` never reads the status (`raftProto_resp_members`, the
 client's law). -/
 def raftProto (Rh : RaftHttp GF) : http.Proto GF where
@@ -585,7 +588,7 @@ def raftProto (Rh : RaftHttp GF) : http.Proto GF where
     (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk))
   req_pers R γk := by infer_instance
   resp R γk st w := iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w)⌝ ∗
+    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w)⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
   resp_pers R γk st w := by infer_instance
   rhdr _ hs := verHdrOk hs
@@ -670,6 +673,29 @@ theorem membersBodyOk_srvAnswers : ∀ p ∈ http.srvAnswers, membersBodyOk p.2 
   apply membersBodyOk_of_head
   revert p; decide
 
+/-- (P1 of #85) Every answer Go's server makes itself is not a JSON array: its elements meet `membersElemsOk`. -/
+theorem membersElemsOk_srvAnswers [GooseExts] : ∀ p ∈ http.srvAnswers, membersElemsOk p.2 := by
+  intro p hp
+  apply membersElemsOk_of_head
+  revert p; decide
+
+/-- (P1 of #85) A body starting with a byte that is neither JSON whitespace nor `[` is not a JSON array. -/
+theorem membersElemsOk_of_cons [GooseExts] (c : w8) (t : List w8) (hs : JsonScan.spB c = false)
+    (hc : c ≠ 91#8) : membersElemsOk (c :: t) := by
+  apply membersElemsOk_of_head
+  rw [List.dropWhile_cons_of_neg (by simp [hs])]
+  simpa using hc
+
+/-- (P1 of #85) Go's `404` body is not a JSON array. -/
+theorem membersElemsOk_notFound [GooseExts] : membersElemsOk http.notFoundBody :=
+  membersElemsOk_of_cons _ _ (by decide) (by decide)
+
+/-- (P1 of #85) Go's redirect bodies are not JSON arrays. -/
+theorem membersElemsOk_redir [GooseExts] (w : List w8) (h : http.muxRedirBody w) : membersElemsOk w := by
+  rcases h with rfl | ⟨t, rfl⟩
+  · exact membersElemsOk_of_head _ (by simp)
+  · exact membersElemsOk_of_cons _ _ (by decide) (by decide)
+
 end membersLemmas
 
 /-! ## Lemmas -/
@@ -694,12 +720,13 @@ theorem raftProto_srvOk (Rh : RaftHttp GF) : (raftProto Rh).srvOk := by
   have h410 : st ≠ W64 410 := by
     intro h; subst h; simp [http.srvStatuses] at hst
   have hm : membersBodyOk w := membersBodyOk_srvAnswers _ hsw
+  have he : membersElemsOk w := membersElemsOk_srvAnswers _ hsw
   show ⊢ iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w)⌝ ∗
+    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w)⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
   iintro
   isplitr
-  · ipureintro; exact ⟨fun _ => h403, h410, fun _ => hm⟩
+  · ipureintro; exact ⟨fun _ => h403, h410, fun _ => ⟨hm, he⟩⟩
   · iintro %_
     unfold streamResp
     iintro %h
@@ -716,10 +743,10 @@ theorem streamResp_not200 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st :
 `bootstrap` cannot crash on if it answers its `GET /members` (#84 O-2). -/
 theorem raftProto_resp_of' (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
     (w : List w8) (h403 : st ≠ W64 403) (h200 : st ≠ W64 200) (h410 : st ≠ W64 410)
-    (hm : R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w) :
+    (hm : R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w) :
     ⊢ (raftProto Rh).resp R γk st w := by
   show ⊢ iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w)⌝ ∗
+    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w)⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
   isplitr
   · ipureintro; exact ⟨fun _ => h403, h410, hm⟩
@@ -742,10 +769,21 @@ theorem raftProto_resp_members (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) 
     (hm : R.meth = go!"GET") (hp : R.path = membersPath) :
     (raftProto Rh).resp R γk st w ⊢ ⌜membersBodyOk w⌝ := by
   show iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w)⌝ ∗
+    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w)⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
   iintro ⟨%h, -⟩
-  ipureintro; exact h.2.2 ⟨hm, hp⟩
+  ipureintro; exact (h.2.2 ⟨hm, hp⟩).1
+
+/-- (P1 of #85) **What a client learns of a `GET /members` answer's elements**: the encoding/json model decodes each
+non-`null` one without getting stuck (`membersElemsOk`), which `UnmarshalMembers.spec` asks. -/
+theorem raftProto_resp_membersElems (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64) (w : List w8)
+    (hm : R.meth = go!"GET") (hp : R.path = membersPath) :
+    (raftProto Rh).resp R γk st w ⊢ ⌜membersElemsOk w⌝ := by
+  show iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
+    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w)⌝ ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
+  iintro ⟨%h, -⟩
+  ipureintro; exact (h.2.2 ⟨hm, hp⟩).2
 
 /-- Nothing sent is a stream's bytes. -/
 theorem streamSent_nil (C : StreamCodec) (N : NetPayload GF) (γw : GName) (rid : w64) :
@@ -766,7 +804,7 @@ theorem raftProto_resp_stream_200 (Rh : RaftHttp GF) (R : http.HReq) (γk : GNam
   iintro #Hreg
   simp only [raftProto]
   isplitr
-  · ipureintro; exact ⟨fun h => h.elim (absurd · hp.1) (absurd · hp.2), by decide, fun _ => membersBodyOk_nil⟩
+  · ipureintro; exact ⟨fun h => h.elim (absurd · hp.1) (absurd · hp.2), by decide, fun _ => ⟨membersBodyOk_nil, membersElemsOk_of_head _ (by simp)⟩⟩
   iintro -
   unfold streamResp
   iintro -
@@ -791,7 +829,7 @@ theorem raftProto_resp_403 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
     (w : List w8) :
     (raftProto Rh).resp R γk st w ⊢ ⌜R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403⌝ := by
   show iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w)⌝ ∗
+    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w)⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
   iintro ⟨%h, -⟩
   ipureintro; exact h.1
@@ -801,7 +839,7 @@ theorem raftProto_resp_403 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
 theorem raftProto_resp_410 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
     (w : List w8) : (raftProto Rh).resp R γk st w ⊢ ⌜st ≠ W64 410⌝ := by
   show iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w)⌝ ∗
+    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w)⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
   iintro ⟨%h, -⟩
   ipureintro; exact h.2.1
