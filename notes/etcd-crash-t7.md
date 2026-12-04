@@ -8,7 +8,7 @@ modules of `row3-reader/2026-11-28` (`8c61990f29`) onto `lean` (`dc0999fbb2`), t
 
 ## START HERE (handoff)
 
-**Current: § "T7-M5" at the end (the merge of GitHub lean `4fc2033157` built green, TCB = lean's), then § "T7-M4" (the merge's resolutions).** (Before: **Current: § "T7-M4" at the end (merge of GitHub lean `4fc2033157` committed, NOT built), then § "T7-M3", § "T7-M2".**) (Older pointers: **Current: § "T7-M3" at the end (build fixes; S6 not merged), then § "T7-M2" (the lean merge done, route (B); builds: see there), then § "T7-M" (the lean merge STOPPED on a design conflict; options there), then § "CS-26". Older: § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.))
+**Current: § "T7-S1" at the end (tie 7c applied; `srvCrashRows_termPos` closed; the other rows mapped, the snapshot handles a hard stop), then § "T7-M5".** (Before: **Current: § "T7-M5" at the end (the merge of GitHub lean `4fc2033157` built green, TCB = lean's), then § "T7-M4" (the merge's resolutions).**) (Before: **Current: § "T7-M4" at the end (merge of GitHub lean `4fc2033157` committed, NOT built), then § "T7-M3", § "T7-M2".**) (Older pointers: **Current: § "T7-M3" at the end (build fixes; S6 not merged), then § "T7-M2" (the lean merge done, route (B); builds: see there), then § "T7-M" (the lean merge STOPPED on a design conflict; options there), then § "CS-26". Older: § "CS-9" ((B') in Lean; STOPPED on `(h.r, h.jr) ∈ h.R`), § "CS-8" (the crash-aware law in Lean), § "CS-7" (STOPPED: (B) needs (B')), § "CS-1" (the one-spec plan), § "TM-1" (state), § "T1-1" (the work and what is next).** (The bullets below are MG-1's, superseded.))
 
 - Committed, checked (`etc/lean-check.py -a`, 0 errors): `crash/MemberGen.lean` (ported unchanged) and
   `crash/ClusterStartC.lean` (new: `memberPcD` and its pieces, moved verbatim from `MemberCrashBoot.lean`, and the
@@ -3155,3 +3155,46 @@ baseline, 345 axioms, 0 sorries, 77 opaques). `examples/go.sum` drift reverted. 
 - **Next**: discharge the `srvCrashRows_*` sorries from the crash image's rows (snapshot row / `snapRowB2` for the
   handles); the arm's B4/G14/G5/pair-row facts; decide the `srvCrashImageRest` point above.
 
+
+## T7-S1 (2026-12-04, agent T7-S1 of etcd-grove-03): tie 7c applied; `srvCrashRows_termPos` closed; the other five mapped
+
+**START HERE.**
+- **Base**: branch `etcd-crash-t7/2026-12-01` @ T7-M5's `5520aa4ae2` plus `f1c40d0dab` (tie 7c), `1df58328f8` (termPos), this
+  handoff. Lean not merged. Targeted builds green on fk-lean1 (EtcdBootCOff after tie 7c; NewServerCrash after termPos);
+  full build and checks: see the last bullet.
+- **Tie 7c (coordinator's decision, applied)**: `srvCrashImageRest`'s files row is CS-20's (`∃ Hs a, srvFilesCHA … a ∗
+  srvCrashRows dd a ∗ walDanglingValid …`); `srvCrashImage_splitK` passes the image's row through (T7-M5's drop gone).
+  Packet §3 "Tie 7c" has the exact before/after.
+- **Closed**: `srvCrashRows_termPos` (deleted): `bootstrapAtR_of_crash` takes `srvTermPos γ.cl` as a persistent premise;
+  `wp_proofArmC` gets it from `srvRaftLogInv_termPos srvTermPos_of_cluster_holds` (no new law, both defs-tier).
+- **Remaining `srvCrashRows_*` sorries (`NewServerRAt.lean`), source and plan, riskiest first:**
+  - `_snapDirInvH`, `_snapDirInvHR`: **HARD STOP (a design step false in Lean).** The handle is there (persistent, in
+    `srvDiskImageAt`'s snapshot row), but S6's contract (`bootstrapCrashContract.kept`/`.recover`) also takes the removal
+    counter's authority `monoNatAuthOwn γm 1 c` and does not give it back (`notes/bootstrap-restart-s6.md` l. 122: "the
+    counter is not given back"), while `wp_proofRAt` keeps the image's counter through `bootstrap` and hands it to the
+    server (`NewServerR.lean` l. 343, 1987: the running server's `snapRmM γt`). One exclusive resource, two consumers.
+    Fix options (for the coordinator / S6's owner): (a) the contract's success post returns the counter at the restart's
+    index (`∃ c', monoNatAuthOwn γm 1 c' ∗ ⌜c' ≤ i' + 1⌝`, case 2 at `j`): a change of S6's proved contract and core (the
+    torn revival raises it by `snapRmM_take`); then `bootstrapAtR`'s case 1/2 take the counter in `P` and return it.
+    (b) the contract takes only a fraction / a lower bound if its proof needs no authority (to check in S6's core).
+  - `_filesRT` (`d.cut = 0` of `walFilesC`'s witness): the crash sets `cut := k ≤ min d.pur _` (`walDiskAt_crash_keepS`,
+    `wal/CrashS.lean`), so `d.pur = 0` of the running WAL suffices; nothing records it. Plan: `d.pur = 0` in `walHistH`'s
+    facts (`WalRecsH.lean`; true: nothing purges while `MaxWALFiles = 0`, `srvMonitorsOff`), kept by every `walHistH`
+    update, then `walFilesC_crash`/`walHistH_crash` return `walFilesRT`'s form (or `walFilesC` gains `d.cut = 0`).
+    Internal (proofs and defs), multi-module; large.
+  - `_areaHeld` (`walAreaHeld a qp`: `walAreaOk`, `osPathS a.R a.r qp a.jr`, `walAreaRes a.jr`, the root's call permission
+    ½): `walInv_crash` returns `walStart`, the boot files and the new `walCrashTok`; `memberWal_crash` drops all but the
+    token. The crash boot `walBootCrash` (`wal/BootCrash.lean`, used by nobody yet) gives `walAreaOk ∗ walAreaRes` from
+    them plus every directory's names claim, which `crashRest_treeS'`'s `Hall` holds but `snapClaims_new` consumes (it
+    needs only `jd`'s and `jm`'s); the root's path share and call permission from `osCallPerms_two`'s split of `Hperms`.
+    Plan: `memberWal_crash` keeps `walStart`/boot files; both crash laws (`memberGen_crash_law_holds`, `MemberCrash.lean`;
+    `memberKeepR_crash_law_holds`, `MemberBoot.lean`) run `walBootCrash` on the claims left after `snapClaims_new`; the
+    share goes in a new image row beside `srvCrashRows` (not inside it: `Kw` relays `srvCrashRows` back, and the contract
+    consumes the share), i.e. `P a := srvCrashRows dd a ∗ srvCrashArea dd a` in `srvCrashImageAt`, `srvCrashImageRest`
+    (tie 7c's standing approval covers it) and `srvCrashImageAt_disk`. Large.
+  - `_restartDirs` (`bootFs.restartDir` of `dd` and `dd/member`): needs each directory's path share and call permission
+    (more of `osCallPerms_two`'s split), and its `.touch` names claim (`osNames J (.only [.touch]) 1`), which
+    `snapClaims_new` drops with the rest of `jd`'s/`jm`'s claims (`osNames_split_only`, keep `.touch` instead of `-`);
+    a `.touch` file left by a crash needs its `trFile i False` taken from `crashRest` (as `walInv_crash`'s `bootFiles`).
+    Same row as `_areaHeld` (`srvCrashArea`). Medium-large.
+- `wp_proofArmC`'s other sorries (B4, G14, G5, the pair row, the last case) unchanged (§ T7-M5).
