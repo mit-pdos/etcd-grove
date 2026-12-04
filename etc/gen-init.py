@@ -1661,7 +1661,9 @@ versions (`V3_0 = *semver.New(3, 0, 0, "", "")`, ...: `semver.New`'s spec, prove
         'subst Hv',
         'try wp_auto']},
     finish=['ipersist HVersion', 'ipersist HV3_6', 'ipersist HMinClusterVersion',
-            'ipersist HV3_7', 'ipersist HV3_8'] + FIN_PRE[:6],
+            'ipersist HV3_7', 'ipersist HV3_8',
+            # (b1-schema, 2026-12-04) `V3_5`, which `schema.UnsafeDetectSchemaVersion` returns
+            'ipersist HV3_5'] + FIN_PRE[:6],
 )
 
 # (the lease-renew plan, 2026-11-01) names only: `LeaseRenew` reads `LeasePrefix`
@@ -2505,8 +2507,11 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
                               'wp_apply wp_string_to_bytes go!"authRevision" as %sar ⟨Hsar, -⟩', 'try wp_auto',
                               'wp_apply wp_string_to_bytes go!"term" as %sterm ⟨Hsterm, -⟩', 'try wp_auto',
                               'wp_apply wp_string_to_bytes go!"confState" as %sconf ⟨Hsconf, -⟩', 'try wp_auto']
-                             + [l for n in ['clusterVersion', 'downgrade', 'storageVersion']
+                             + [l for n in ['clusterVersion', 'downgrade']
                                 for l in (f'wp_apply wp_string_to_bytes go!"{n}" as %_ ⟨-, -⟩', 'try wp_auto')]
+                             # (b1-schema, 2026-12-04) the storage version's key name, in the fact
+                             + ['wp_apply wp_string_to_bytes go!"storageVersion" as %ssv ⟨Hssv, -⟩',
+                                'try wp_auto']
                              # (keepfix (c), 2026-11-28) the raft-term key's name, in the fact
                              + ['wp_apply wp_string_to_bytes go!"consistentIndexRaftTerm" as %srtk ⟨Hsrtk, -⟩',
                                 'try wp_auto']
@@ -2522,18 +2527,23 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
             '    (∃ v : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ v) ∗',
             '    globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗',
             '    (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,',
-            '      globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8)) $$ []',
+            '      globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗',
+            '    (∃ v5 : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5)) $$ []',
             '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.version}',
-            'icases Hvv with ⟨-, ⟨%v36, #Hv36⟩, -, ⟨%v37, %v38, #Hv37, #Hv38⟩⟩',
+            'icases Hvv with ⟨-, ⟨%v36, #Hv36⟩, -, ⟨%v37, %v38, #Hv37, #Hv38⟩, -⟩',
             'try wp_auto',
             'wp_func_call', 'wp_call', 'try wp_auto',
             'wp_apply (wp_map_make1 (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) '
             'github_com.Masterminds.semver.v3.Version.ty (go.GoType.SliceType schemaChange.ty)) as %msc Hmsc'] +
-            ['try wp_auto',
-             'wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %_ ⟨-, -⟩',
+            [l for i in (1, 2, 3) for l in [
+             'try wp_auto',
+             f'wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %sc{i} ⟨Hsc{i}, -⟩',
+             # (b1-schema, 2026-12-04) each value a `scSlice`, for the fact's `schemaChangesOk`
+             f'ipersist Hsc{i}',
+             f'first | ihave #Hss{i} := scSlice_single _ _ $$ Hsc{i} | ihave #Hss{i} := scSlice_empty _ $$ Hsc{i}',
              'try wp_auto',
              'wp_apply (wp_mapInsert (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) '
-             'github_com.Masterminds.semver.v3.Version.ty) $$ Hmsc as Hmsc'] * 3 + ['try wp_auto'],
+             'github_com.Masterminds.semver.v3.Version.ty) $$ Hmsc as Hmsc']] + ['try wp_auto'],
     },
     finish=['ipersist Hskey', 'ipersist Hsmeta', 'ipersist Hsci', 'ipersist Hsterm',
             'ipersist Hsen', 'ipersist Hsdis', 'ipersist Hsauth', 'ipersist Hsausers', 'ipersist Hsaroles',
@@ -2548,8 +2558,14 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
             # (prove-ps2-v3alarm, 2026-11-24) the alarm store's bucket
             'ipersist Hsalarm', 'ipersist HAlarm',
             # (keepfix (c), 2026-11-28) the raft-term key's name
-            'ipersist Hsrtk', 'ipersist HMetaConsistentIndexRaftTermName'] + FIN_PRE[:6] + ['imodintro',
-            'unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName',
+            'ipersist Hsrtk', 'ipersist HMetaConsistentIndexRaftTermName',
+            # (b1-schema, 2026-12-04) the storage version's key name and `schemaChanges`
+            'ipersist Hssv', 'ipersist HMetaStorageVersionName', 'ipersist HschemaChanges', 'ipersist Hmsc',
+            'ihave #HSC : iprop(∃ (msc : Loc) (m : GMap github_com.Masterminds.semver.v3.Version GoSlice),',
+            '    globalAddr schemaChanges ↦□ msc ∗ msc ↦$□ m ∗ (schemaChangesOk m : IProp GF)) $$ []',
+            '· iexists _, _; iframe HschemaChanges Hmsc; iapply schemaChangesOk_three; iframe Hss1 Hss2 Hss3']
+           + FIN_PRE[:6] + ['imodintro',
+            'unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes',
             'iframe #', 'repeat (first | (isplitl []; · (ipureintro; rfl)) | (ipureintro; rfl))'],
 )
 

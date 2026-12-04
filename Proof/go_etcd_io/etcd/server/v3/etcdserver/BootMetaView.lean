@@ -172,13 +172,16 @@ theorem metaReadTx_gate (rt : GoInterfaceOk) (E : CoPset) (V V' : MetaCI → IPr
   icases Htx with #Htx
   iunfold metaReadTx
   iintro !> %Φ !> ⟨HRT, HG⟩ HΦ
-  wp_apply Htx $$ [$HRT] as ⟨%Tok, HTok, #Hrd, #HRU⟩
+  wp_apply Htx $$ [$HRT] as ⟨%Tok, HTok, #Hrd, #Hsv, #HRU⟩
   iapply HΦ
   iexists iprop(Tok ∗ G)
   isplitl [HTok HG]
   · iframe HTok HG
   isplitr
   · iapply metaReader_gate $$ HL Hrd
+  isplitr
+  · iintro !>
+    iapply svRangeSpec_frame $$ Hsv
   iintro !> %Φ' !> ⟨HTok, HG⟩ HΦ'
   wp_apply HRU $$ [$HTok] as HRT
   iapply HΦ'

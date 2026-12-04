@@ -26,6 +26,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Base
 public import Proof.go_etcd_io.etcd.server.v3.auth.Base
 -- (prove-initleft, 2026-11-21) schema imports semver and version (`schemaChanges`)
 public import Proof.go_etcd_io.etcd.api.v3.version.PkgInit
+-- (b1-schema, 2026-12-04) `schemaChanges`' map type in the fact (its keys' `DecidableEq`)
+public import Proof.github_com.Masterminds.semver.v3.DecEq
 public import Perennial.Proof.sync.RWMutexGuard
 -- schema imports leasepb since 2026-11-19 (`UnsafeDeleteLease`)
 public import Code.go_etcd_io.etcd.server.v3.lease.leasepb
@@ -97,6 +99,74 @@ instance bucketIs_persistent (b : GoInterface) (id : w64) (name : GoString) (saf
     Persistent (bucketIs (GF := GF) b id name safe) := by
   unfold bucketIs; infer_instance
 
+/-- (b1-schema, 2026-12-04) The bytes of `MetaStorageVersionName` (`bucket.go`), the `Meta` key of the
+storage version (`version.go`'s `UnsafeReadStorageVersion`). -/
+def svKeyBytes : GoString := go!"storageVersion"
+
+/-- (b1-schema, 2026-12-04) `s` is one of `schemaChanges`' values (a `[]schemaChange`, `schema.go`), read-only,
+each element a `simpleSchemaChange` (what `addNewField` makes, `changes.go`): the `upgradeAction`/
+`downgradeAction` `newMigrationStep` calls on it dispatch to that type's methods. -/
+def scSlice (s : GoSlice) : IProp GF :=
+  iprop(∃ cs : List GoInterface, s ↦*□ cs ∗
+    ⌜∀ c ∈ cs, ∃ x : simpleSchemaChange, c = interface.mkOk simpleSchemaChange.ty #x⌝)
+
+instance scSlice_persistent (s : GoSlice) : Persistent (scSlice (GF := GF) s) := by
+  unfold scSlice; infer_instance
+
+/-- A slice of one `simpleSchemaChange` is a `scSlice`. -/
+theorem scSlice_single (s : GoSlice) (x : simpleSchemaChange) :
+    (s ↦*□ [interface.mkOk simpleSchemaChange.ty #x] : IProp GF) ⊢ scSlice s := by
+  iintro #Hs
+  unfold scSlice
+  iexists _
+  iframe Hs
+  ipureintro
+  intro c hc
+  simp only [List.mem_singleton] at hc
+  exact ⟨x, hc⟩
+
+/-- An empty slice literal is a `scSlice`. -/
+theorem scSlice_empty (s : GoSlice) :
+    (s ↦*□ List.replicate (go.arrayLiteralSize ([] : List keyed_element)).toNat (zero_val GoInterface) :
+      IProp GF) ⊢ scSlice s := by
+  iintro #Hs
+  unfold scSlice
+  iexists _
+  iframe Hs
+  ipureintro
+  intro c hc
+  simp [go.arrayLiteralSize] at hc
+
+/-- (b1-schema, 2026-12-04) Every value of the map `m` (`schemaChanges`') is a `scSlice`. -/
+def schemaChangesOk (m : GMap github_com.Masterminds.semver.v3.Version GoSlice) : IProp GF :=
+  iprop(□ ∀ (k : github_com.Masterminds.semver.v3.Version) (s : GoSlice), ⌜m !! k = some s⌝ -∗ scSlice s)
+
+instance schemaChangesOk_persistent (m : GMap github_com.Masterminds.semver.v3.Version GoSlice) :
+    Persistent (schemaChangesOk (GF := GF) m) := by
+  unfold schemaChangesOk; infer_instance
+
+/-- The map literal of `schemaChanges` (three entries) is `schemaChangesOk`. -/
+theorem schemaChangesOk_three (k1 k2 k3 : github_com.Masterminds.semver.v3.Version) (s1 s2 s3 : GoSlice) :
+    scSlice (GF := GF) s1 ∗ scSlice s2 ∗ scSlice s3 ⊢
+      schemaChangesOk (<[k3 := s3]> (<[k2 := s2]>
+        (<[k1 := s1]> (∅ : GMap github_com.Masterminds.semver.v3.Version GoSlice)))) := by
+  iintro ⟨#H1, #H2, #H3⟩
+  unfold schemaChangesOk
+  iintro !> %k %s %h
+  simp only [GMap.lookup_insert_eq_iff, GMap.lookup_empty] at h
+  by_cases e3 : k3 = k
+  · simp only [e3, ↓reduceIte, Option.some.injEq] at h
+    subst h; iexact H3
+  · simp only [e3, ↓reduceIte] at h
+    by_cases e2 : k2 = k
+    · simp only [e2, ↓reduceIte, Option.some.injEq] at h
+      subst h; iexact H2
+    · simp only [e2, ↓reduceIte] at h
+      by_cases e1 : k1 = k
+      · simp only [e1, ↓reduceIte, Option.some.injEq] at h
+        subst h; iexact H1
+      · simp [e1] at h
+
 /-- `schema`'s package facts: the `Meta` bucket and the two key names of `cindex.go`, and the
 `Key` bucket (the mvcc store's), the two buckets as `bucket.go` makes them (`bucketIs`: id 2,
 `"meta"`, not safe-range; id 1, `"key"`, safe-range; 2026-10-13: they were only some values,
@@ -108,7 +178,8 @@ bucket's two key names and `auth.go`'s `authEnabled`/`authDisabled` values (`[]b
 (leases T3, 2026-10-25) the lessor's `Lease` bucket (id 3, not safe-range); (prove-ps2-members,
 2026-11-22) the membership's `Members`, `MembersRemoved` and `Cluster` buckets (ids 10, 11, 5, not
 safe-range), the last two last; (prove-ps2-v3alarm, 2026-11-24) the alarm store's `Alarm` bucket (id 4, not
-safe-range); (keepfix (c), 2026-11-28) the raft-term key's name (`cindex.go`), last. -/
+safe-range); (keepfix (c), 2026-11-28) the raft-term key's name (`cindex.go`); (b1-schema, 2026-12-04, for
+`schema.Validate`) the storage version's key name and `schemaChanges`, the map of `scSlice`s, last. -/
 abbrev schemaInit : IProp GF :=
   iprop((∃ b : GoInterface, globalAddr Meta ↦□ b ∗ bucketIs b (W64 2) metaName false) ∗
     (∃ s : GoSlice, globalAddr MetaConsistentIndexKeyName ↦□ s ∗ s ↦*□ ciKeyBytes) ∗
@@ -130,7 +201,10 @@ abbrev schemaInit : IProp GF :=
     (∃ b : GoInterface, globalAddr MembersRemoved ↦□ b ∗ bucketIs b (W64 11) go!"members_removed" false) ∗
     (∃ b : GoInterface, globalAddr Cluster ↦□ b ∗ bucketIs b (W64 5) go!"cluster" false) ∗
     (∃ b : GoInterface, globalAddr Alarm ↦□ b ∗ bucketIs b (W64 4) go!"alarm" false) ∗
-    (∃ s : GoSlice, globalAddr MetaConsistentIndexRaftTermName ↦□ s ∗ s ↦*□ raftTermKeyBytes))
+    (∃ s : GoSlice, globalAddr MetaConsistentIndexRaftTermName ↦□ s ∗ s ↦*□ raftTermKeyBytes) ∗
+    (∃ s : GoSlice, globalAddr MetaStorageVersionName ↦□ s ∗ s ↦*□ svKeyBytes) ∗
+    (∃ (msc : Loc) (m : GMap github_com.Masterminds.semver.v3.Version GoSlice),
+      globalAddr schemaChanges ↦□ msc ∗ msc ↦$□ m ∗ schemaChangesOk m))
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema :=
   define_is_pkg_init schemaInit
