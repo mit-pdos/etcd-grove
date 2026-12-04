@@ -8,6 +8,30 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `apply.irrDecode` defined from `InternalRaftRequest`'s protobuf instance; the opaque `irrDecodeRest` deleted (#37 IRR step 2a, pb37 lead 5)
+
+- **Spec.** `apply.irrDecode` (now `apply/IrrModel.lean`), which `proto.MarshalIRR`'s post and
+  `pbutil.MustUnmarshalMessage`'s IRR conjunct name, as do the server's top-level results (`Results.lean`,
+  `KVModelDefs`, `KVAuthModelDefs`, `WorkloadDefs`). SpecPlan: unchanged.
+- **Defect.** Not a defect: a trust reduction. `irrDecode` rested on the opaque `irrDecodeRest`, known only through
+  the axioms that mention it.
+- **Evidence.** The instance's total decoder `EtcdPb.irrDecodeC` is the model of protobuf-go's `Unmarshal` on every
+  input (its proved `InternalRaftRequest.PbModelUnmarshal` spec, over the generated model), linked closed in
+  `PbInternalRaftRequestCodecOkLinked.lean`.
+- **Change.** `irrDecode bs := (irrDecodeC bs).bind fun c => if irrRepr c then some (irrOfC c) else none`.
+  - `irrOfC` is a pure, total bridge.
+  - `irrRepr` excludes the contents `internalRaftRequestIs` cannot describe: a `Compare` with an out-of-enum `Result`
+    or `Target` or a mismatched union, a `RequestOp` with no request, a `ClusterMemberAttrSet` without attributes, and
+    keys of `2^63-1` bytes or more.
+  - On those inputs `irrDecode` is `none` although Go decodes them. Every committed entry comes from `MarshalIRR`'s
+    post, which says its bytes decode to a request in the model.
+  - `irrDecode_utf8` is re-proved from the decoder.
+  - `pbutil.MustUnmarshalMessage.spec` becomes `specCC ∧ specIRR`. `specCC` is proved (over the proved
+    `proto.UnmarshalConfChange`); `specIRR` stays an axiom, renamed `wp_proofIRR`.
+  - Trust base: −1 opaque, ±0 axioms.
+- **Decision.** coordinator-E, #37 7410469998, 7414013505, 7414077260. The exact text, the `irrRepr` restriction and
+  the review went to coordinator-E before queueing (packet on #37).
+
 ## 2026-12-04: `proto.MarshalIRR` has no size premise, and its pre does not own the unknown fields `Marshal` reads (#37 IRR step 2, pb37 lead 5)
 
 - **Spec.** `proto.MarshalIRR.spec` (`Spec/google_golang_org/protobuf/proto/MarshalIRR.lean`), the axiom
