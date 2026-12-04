@@ -4,7 +4,21 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S11, agent B4-S11, 2026-12-04; S10/S9 below, §11 the hard stop, §10 S9's findings)
+## START HERE (S12, agent B4-S12, 2026-12-04; S11 below, §12 S12's hard stop, §11 S11's)
+
+- **Hard stop (§12), nothing in Lean changed.** Option 2 (narrow only `wal.bootResLeftD`'s parts) is false in Lean at
+  step 2: `wal.bootRes_bootResLeftD` has a user the plan missed, `etcd_dist.bootstrapContract_of_specDist`
+  (`etcd/dist/BootDist.lean:122`), which derives `bootstrapContract` (pre `wal.bootRes cfg`, `InvBoot.lean:656`,
+  shared with every non-dist line) from the axiom `bootstrap.specDist` (pre `wal.bootResLeftD cfg`). Narrowed, the
+  axiom's pre needs the data directory's claim settled, which `memberAreasFresh` (any log) does not give: the bridge
+  stops proving, and with it `bootPremiseDist_of_specDist`'s users (`dist/server/MainLogger.lean:158`,
+  `dist/putgetk/Member.lean:332`, `dist/crash/MemberCrashBoot.lean:373`, the restart path). Options in §12.
+- **Built state unchanged:** b51b76e231 (`MemberSlotAlloc` checks); the 34 leaves of `/shared/tmp/b4s11-leaves2.txt`
+  over it: see §12's last line (build run by S12).
+- **Not started:** option 2's steps (S11's text below), F0.
+
+### S11 (agent B4-S11, 2026-12-04)
+
 
 - **Done:** `MemberSlotAlloc` checks (fk-lean1 `lean-check -a --fast`, 0 errors; b51b76e231): S10's WIP fixed
   (`wal_bootResLeftD_splitK` now `|={E}=>`, a `|==>` in its statement was not a modality for imod; `osCommitLb_zero`
@@ -112,6 +126,36 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   runs the targeted build (`BootLeft` and its importers: `MemberGen`, `bootstrapDist`, `NewServerDistCanonical`).
 - **§8's proposal does not go through as written (§9).** Not started: `memberGenSlot`/`memberKeepFOf` additions,
   `nodeBootG`, §7's data row, F0. A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`, `hCrashC`.
+
+## 12. S12 hard stop: option 2 breaks `bootstrapContract_of_specDist` (agent B4-S12, 2026-12-04)
+
+Option 2's step 2 ("restate `wal.bootRes_bootResLeftD` for settled fresh areas only and fix its users") has a user
+that cannot be fixed without a change beyond option 2: `etcd_dist.bootstrapContract_of_specDist`
+(`Proof/.../etcd/dist/BootDist.lean:78-122`). It proves `bootstrapContract cfg U γ id ctxs N dir` (a defs predicate,
+`etcdserver/InvBoot.lean:656`, whose triple's pre holds `wal.bootRes cfg`; also `bootstrapContractF`) from the axiom
+`bootstrap.specDist` (pre `wal.bootResLeftD cfg`) by `iapply wal.bootRes_bootResLeftD $$ Hwal`. With
+`dataAreaLeftA`'s claim `(jd, h)` settled, `wal.bootRes cfg ⊢ wal.bootResLeftD cfg` is false (`memberAreasFresh`'s
+claim has `∀ b, h.cur !! b = none` and any log: §11's `.touch` example). Users of the bridge
+(`bootPremiseDist_of_specDist`): `dist/server/MainLogger.lean:158` (the dist server), `dist/putgetk/Member.lean:332`,
+`dist/crash/MemberCrashBoot.lean:373` (the restart path's `NewServer`). No top-level statement names
+`bootstrapContract` (docstrings only), but `NewServerDist`'s `#Hboot` and every dist member's `NewServer` call do.
+
+Also false: settling only the nested claims (`memberLeft`'s `js`, `dataLeft`'s `jm`), which keeps
+`memberAreasFresh_left` true (a fresh directory has no nested claim): `dataLeft0_splitK` (`MemberSlotAlloc.lean:85`)
+uses the outer claim's settledness (`hsd`, the `e1` rewrites) for `dataLeftH`'s `dd` level, and nothing about the
+outer claim's crashes follows from `memberAreasFresh`.
+
+Options (none applied):
+- (a) Keep S10's state (the trusted text unnarrowed; `BootLeftS`'s settled copies, each `⊢` its trusted original;
+  b51b76e231 builds through `MemberSlotAlloc`). Cost: the derived copies (the "parallel predicates" objection).
+- (b) Option 2 plus `bootstrapContract`'s pre settled: no, `bootstrapContract` is also produced from the axioms over
+  `wal.bootRes` (`bootstrap.wp_proofOne`, `wp_proofUnserved`) and consumed with `wal.bootRes` from `NewServer`'s pre:
+  a narrower pre there breaks its producers, a wider one its consumers.
+- (c) Option 1 (narrow `memberAreasFresh` too, the deployment's start gives it; restate `bootFs.touchData.law`'s post
+  and `touchMember.law`'s pre over an after-touch predicate): `bootstrapContract_of_specDist` then holds; §11's cost.
+- (d) The dist line's `bootstrapContract` replaced by one whose pre is `wal.bootResLeftD` (the axiom's own), threaded
+  through `NewServerDist`'s `#Hboot` and its producers (the dist line's areas come from `WalAreas`' start, settled):
+  a larger restatement of the dist line's internal specs.
 
 ## 11. S11 hard stop: narrowing `wal.bootRes` in place makes a proved law false (agent B4-S11, 2026-12-04)
 
