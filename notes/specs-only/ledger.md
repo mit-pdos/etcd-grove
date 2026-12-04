@@ -59,6 +59,28 @@ One entry per defect, newest first, in this format:
   respReader H rd R γk st bs ∗ errStrOk err }}`. After: the post gains `∗ □ ∃ w, ⌜bs <+: w⌝ ∗
   (H.proto R.host).resp R γk st w` (the docstring fixed to match). Users only gain a conjunct.
 - **Decision.** coordinator-E, #85 7421090032 ("D1").
+## 2026-12-04: `raftProto` says nothing of a `/leases/internal` answer's body, so a forwarding member's `leaseTimeToLive` cannot know its decode has a response (#89 Q1, #85 7420890644)
+
+- **Spec.** `raftProto.resp` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Stream.lean`), trusted text while
+  `NewPeerHandler_dist` is an axiom; the lease handler's contract `leasehttp.leaseProtoOk` (`lease/leasehttp/Defs.lean`),
+  the premise of `leasehttp.leaseHandler.ServeHTTP.spec`; `leasehttpInit` (`lease/leasehttp/Base.lean`). No SpecPlan
+  counterpart.
+- **Defect.** A member that is not the leader forwards a `LeaseTimeToLive` to the leader
+  (`POST <leader>/leases/internal`, `leasehttp.TimeToLiveHTTP`) and dereferences the decoded
+  `LeaseInternalResponse.LeaseTimeToLiveResponse` and its `Header`. `raftProto` admitted any body at that path, so the
+  client's interim (#89) had nothing to rest on; `leaseProtoOk` asked nothing of the handler's `200` there.
+- **Evidence.** `server/lease/leasehttp/http.go`'s `TimeToLiveHTTP`; the handler's `200` on that path is
+  `proto.Marshal(&leasepb.LeaseInternalResponse{LeaseTimeToLiveResponse: {Header: {}, …}})`.
+- **Change (before → after).** `raftProto.resp`'s pure part becomes `raftRespOk R st w` (the old three clauses, plus
+  `R.meth = POST ∧ R.path = leaseInternalPath ∧ st = 200 → leaseTTLBodyOk w`, with `leaseTTLBodyOk w := ∃ c,
+  w = leaseIntRespEnc c ∧ ∃ t h, c.ttlResp = some t ∧ t.header = some h`; client law `raftProto_resp_leaseInternal`).
+  `leaseProtoOk`: every status of `leaseStatuses` at any body → the error statuses (`leaseErrStatuses`) at any body,
+  a `200` at any body on `/leases`, and a `200` at a `leaseTTLBodyOk` body; `ServeHTTP` discharges the last from
+  `MarshalPb.spec`'s `pbEncC` post. `leasehttpInit`: the two prefixes at some string → at `"/leases"` and
+  `"/leases/internal"` (proved by the generated initializer; the handler's `switch` needs them to tell the paths
+  apart). Every handler at another path or another status meets the clause vacuously.
+- **Decision.** #85 lead 7420890644 (shape confirmed by the #89 lead); coordinator-E approved `NewPeerHandler_dist`'s
+  claim gaining it (#89 7420568193).
 ## 2026-12-04: `http.respHdrsOk` and the request's headers are checked by raw key, so a raw `"content-encoding"`/`"transfer-encoding"`/`"x-foo"` key falsifies the body-prefix, body and header-view claims (#85, helper h19, found reviewing D1)
 
 - **Spec.** `http.respHdrsOk` (`Proof/net/http/Boundary.lean`, through `hdrsReady` in `respWrite_spec`,

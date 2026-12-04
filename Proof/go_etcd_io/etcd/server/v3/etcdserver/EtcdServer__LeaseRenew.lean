@@ -293,7 +293,7 @@ local macro "renew_forward" : tactic => `(tactic| (
   · iPkgInit
   ihave Hlh : (go_etcd_io.etcd.server.v3.lease.leasehttp.leasehttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Plh
-  icases Hlh with ⟨⟨%pfx, #Hpfx⟩, -⟩
+  icases Hlh with ⟨#Hpfx, -⟩
   (try wp_auto)
   -- `for _, url := range leader.PeerURLs`
   ihave IH : iprop(∃ (j : w64) (u : GoString), "i" ∷ i_ptr ↦ j ∗ "url" ∷ url_ptr ↦ u ∗

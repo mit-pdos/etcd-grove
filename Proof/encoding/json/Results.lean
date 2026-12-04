@@ -17,7 +17,9 @@ plugged in (Perennial's `sync.Mutex`), restated, with `#print axioms` of each.
 
 Proved elsewhere: `NewEncoder` and `Encoder.Encode` on a connection, at the model's encoder
 `encRepModel` (`Codec/NewEncoder.lean`, `Codec/Encoder__Encode_conn.lean`: linked by their user,
-vr's `Link.lean`, since `Encode`'s spec is over `net`), and so `Decoder.fetch` on a connection
+vr's `Link.lean`, since `Encode`'s spec is over `net`), `Encoder.Encode` on an HTTP response writer
+(`Codec/Encoder__Encode_resp.lean`, #85: to be linked by etcd's peer members handler), and so
+`Decoder.fetch` on a connection
 (`Codec/Decoder__fetch_conn.lean`); `Decoder.Decode` is proved by its user at its stream (vr's
 `events.Decoder.Decode_frame`).
 -/
