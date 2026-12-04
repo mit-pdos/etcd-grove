@@ -81,7 +81,7 @@ theorem encoding.json.Unmarshal.wp_proof
     have : sint.nat sl.len < 2 ^ 63 := by word
     omega
   have hvalid := membership.jsonValid_of_scanL bs hscanL hl63
-  wp_apply (wp_Unmarshal (membership.ccDecJ p v r) JsonScan.scanF sl dq bs
+  wp_apply (wp_Unmarshal.1 (membership.ccDecJ p v r) JsonScan.scanF sl dq bs
     (interface.mkOk (go.GoType.PointerType membership.ConfigChangeContext.ty) #p)
     (fun ok => iprop(⌜ok = true⌝ ∗ membership.ccDecPost p r))) $$ [Hsl Hp]
     as %err ⟨Hsl, Hret⟩

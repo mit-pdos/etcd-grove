@@ -967,6 +967,13 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteResponse__PbModelSize
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddResponse__PbModelAppend.lean MemberAddResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddResponse__PbModelSize.lean MemberAddResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddResponse__PbModelSize.lean MemberAddResponse.PbModelSize.specOwned 1
+# (#37 S4.3, 2026-12-04, pb37-h-s43p) protobuf's wrapperspb.StringValue (one proto3 string Value: QuePaxa's
+# DecideResponse.ClientBatch.SingleMessage files renamed, themselves AuthRoleAddRequest's): the flat argument
+# unchanged (no message field: a recompute reads no cache below its own level; Size.spec claims the cached
+# result only under its own witness, specOwned under sc = cacheStore of the size).
+spec Spec/google_golang_org/protobuf/types/known/wrapperspb/StringValue__PbModelAppend.lean StringValue.PbModelAppend.spec 1
+spec Spec/google_golang_org/protobuf/types/known/wrapperspb/StringValue__PbModelSize.lean StringValue.PbModelSize.spec 1
+spec Spec/google_golang_org/protobuf/types/known/wrapperspb/StringValue__PbModelSize.lean StringValue.PbModelSize.specOwned 1
 # AuthRoleRevokePermissionRequest (string Role, bytes Key, RangeEnd): flat, authpb.Permission's specs with its enum a
 # string (Append under the string's UTF-8 premise), batch A's flat argument unchanged (batch H).
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionRequest__PbModelAppend.lean AuthRoleRevokePermissionRequest.PbModelAppend.spec 1
