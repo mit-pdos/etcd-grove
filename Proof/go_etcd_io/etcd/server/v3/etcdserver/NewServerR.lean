@@ -26,6 +26,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashSteps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopShutdown
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootRestartImg
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageNonEmpty
+public import Proof.go_etcd_io.raft.v3.DurableLogView
 
 @[expose] public section
 
@@ -56,6 +59,23 @@ private theorem newServer_cmp_peek {a b : Prop} {Q : IProp GF} :
   · isplitr
     · ipureintro; exact Or.inr h
     iright; iframe HQ; ipureintro; exact h
+
+/-- (AR-10 graceful, 2026-12-04) **(B4) a WAL base at index 0 has term 0**: raft's durable log view puts the
+durable state's base at the end of a full log (`FullOk`), so at index 0 it is `base0`, and the records' base, at
+or above the durable base, has the durable log's term there (`StorageHoldsHF`). -/
+private theorem baseTerm0_of_full {S : RaftState} {σ : StorContents} {fp : List EntryM}
+    (hf : FullOk S.base fp) (hs : StorageHoldsHF S σ) (h0 : σ.b = 0) : σ.base.term' = W64 0 := by
+  obtain ⟨hle, ht, -⟩ := hs
+  obtain ⟨hlen, -, hlast⟩ := hf
+  have hσ : uint.Z σ.base.index' = 0 := by unfold StorContents.b at h0; word
+  have hS : uint.Z S.base.index' = 0 := by have := uint_Z_nonneg S.base.index'; omega
+  have hfp : fp = [] := List.eq_nil_of_length_eq_zero (by omega)
+  subst hfp
+  simp only [plogLast, List.getLast?_nil] at hlast
+  unfold plogTermAt at ht
+  rw [hσ, hS] at ht
+  simp at ht
+  rw [← ht, ← hlast]; rfl
 
 /-- `a` and `b` copies of `P` are `a + b` (R-D1's readers, gathered for one retirement). -/
 private theorem rep_join (P : IProp GF) (a b : Nat) :
@@ -282,16 +302,16 @@ theorem NewServer.wp_proofRG
   -- dangling snapshot records valid (`walDanglingValid`), for the restart's invariant
   -- (AR-10 graceful rows, 2026-12-03) at a named WAL area `aw`, with the area's share (lent to `bootstrap`)
   icases Hfiles with ⟨%Hs, %aw, Hfiles, Hiarea, #Hdang⟩
-  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_dataDir_len _ _ _ _ _).trans sep_elim_left) $$ Hfiles with
+  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_dataDir_len _ _ _ _ _).trans sep_elim_left) $$ Hfiles with
     ⟨Hfiles, %Hddl⟩
   -- (item 2, 2026-11-28) its indices within raft's room, for the restart's handover
-  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_idxLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_idxLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
     ⟨Hfiles, %Hidx⟩
   -- (row 3, 2026-11-29) its read's commit within its last index, for the restart's handover
-  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_commitLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_commitLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
     ⟨Hfiles, %Hcle⟩
   -- (R3-38, review F1) its saved commits monotone, for the restart's handover
-  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_commitMono _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_commitMono _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
     ⟨Hfiles, %Hcmono⟩
   rw [Hρo] at Himp
   ihave #HA0 : srvRLogLb ⟨γ, [], W64 0⟩ A₀ $$ []
@@ -319,6 +339,24 @@ theorem NewServer.wp_proofRG
   -- (R3-34 S2) the cluster's auth mode off (the KV invariant's), for the snapshot file's certificate
   imod kvInv_authOn _ _ $$ HkvI with %Hao
   have Hao' : γ.authOn = false := by rw [HρRaft] at Hao; exact Hao
+  -- (AR-10 graceful, 2026-12-04) the graceful contract's antecedents from the cluster: its bootstrap log the server's
+  -- and not empty, its committed terms positive (`srvTermPos`), and (B4) a WAL base at index 0 of term 0 (raft's
+  -- durable log view at the durable state `S`, `baseTerm0_of_full`)
+  ihave #HsrlG : srvRaftLogInv ⟨γ, [], W64 0⟩ $$ []
+  · rw [← HρRaft]; iexact Hsrl
+  ihave #HtpC : srvTermPos γ.cl $$ []
+  · iapply (srvRaftLogInv_termPos srvTermPos_of_cluster_holds ⟨γ, [], W64 0⟩) $$ HsrlG
+  ihave #HclG := HsrlG
+  iunfold srvRaftLogInv at HclG
+  icases HclG with ⟨-, #HclG, -⟩
+  iunfold srvClusterOk at HclG
+  icases HclG with ⟨#HisC, -, -, -, -, -, -, -, %HbLenG, -⟩
+  have HbLen' : γ.cl.bootLen = γ.boot.length := HbLenG
+  have Hbp' : 0 < γ.cl.bootLen := by have h := Hbp; rw [HρRaft] at h; exact h
+  imod raftState_logView γ.cl _ S _ $$ [HisC HrS] with ⟨HrS, %fp, %Hfp, -, -⟩
+  · iframe HisC HrS
+  have HB4 : σ.b = 0 → σ.base.term' = W64 0 := baseTerm0_of_full Hfp.1 Hsw.1
+  clear Hfp
   -- `bootstrap`'s restart contract at the image (D6 T4: its instance, `bootstrapAtR`)
   ihave #Hboot' := HbootR
   iunfold bootstrapAtR at Hboot'
@@ -343,9 +381,9 @@ theorem NewServer.wp_proofRG
           mvcc.api.mvccImage D' (kvModel ρo.rd.kv A') (crevOf ρo.rd.kv A') u' ∗
           (⌜i' = W64 0⌝ ∨ srvCIPair γ.cl i' (metaTermOf D')) ∗
           confAt γ.cl (uint.nat i') mb' ∗
-          monoNatAuthOwn γt 1 ct' ∗
+          monoNatAuthOwn γt 1 ct' ∗ memStorCells M ∗
           bootOkR cfg γ id N dir σ Hs i' A' D' M b) -∗ Φ (PairV #b #err)) -∗
-      WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth Hfiles Hiarea HrDirs0 Hγt Hlc1]
+      WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Hlc1]
   · iintro %Φ ⟨Hz, Hf, Hv, Hcr, Htk⟩ HΦ
     icases Hrow with (%Hrow | Hrow)
     · -- the first case: the WAL's snapshot at or below the backend's index; the image restarts as it is
@@ -359,26 +397,32 @@ theorem NewServer.wp_proofRG
       imod restart_peerURLs ρ.rd.raft ρ.rd.kv A₀ (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hpurl
       · rw [HρRaft]; iexact HA0
       rw [HρRaft] at Hpurl
-      ihave Hc1 := Hboot1 $$ %Hs %aw [] [] []
+      ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ [] [] []
       · ipureintro
-        exact ⟨Hsb, Hsw.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf, Hterm i₀ Hsw.2, Hbnd⟩
+        exact ⟨Hsb, Hsw.2, Hwrf, Nat.le_trans Hbl Hsw.2, HB4, Hbl, Hbp', HbLen', Hbco, Hfnc, Hdwd, Hdisk.1, Hdisk.2,
+          Hbwb, Hpurl, Hcvl, Hterm i₀ Hsw.2, Hbnd⟩
       · iexists ρo.rd.kv, A₀, u₀
         iframe Hmvi
         ipureintro; exact ⟨Himr.2, Himg, Hist⟩
       · iexact Hpair
-      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth Hfiles Hiarea HrDirs0 Htk]
+      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Htk]
       · iframe
+        isplitr
+        · iexact HtpC
+        isplitr
+        · ipureintro; exact ⟨Hsloc, Hct⟩
+        iExactEq Hsdir; rfl
       inext
       iintro %b %err ⟨Htk, Hb⟩
       iapply HΦ
       iframe Htk
-      icases Hb with (%Herr | ⟨%Herr, Hb⟩)
+      icases Hb with (%Herr | ⟨%Herr, Hb, HMc, Hγt⟩)
       · ileft; ipureintro; exact Herr
       iright
       isplitr
       · ipureintro; exact Herr
       iexists i₀, A₀, D₀, mb₀, ct₀, u₀
-      iframe HA0 Hmvi Hpair Hconf Hγt Hb
+      iframe HA0 Hmvi Hpair Hconf Hγt HMc Hb
       ipureintro
       exact ⟨Hsb, Hsw.2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Or.inl rfl⟩
     · -- the second case: the WAL's snapshot `j = σ.b` above the backend's index, its `.snap.db` saved
@@ -387,9 +431,8 @@ theorem NewServer.wp_proofRG
       -- here, the contract's `OpenSnapshotBackend` opens it): out of the directory (`snapDir_take`, the
       -- counter raised to `j + 1`), or, the install having taken it before the stop or crash, given back
       -- by the row as a plain file, sealed here (`snapHeld_intro`) with the counter, already at `j + 1`
-      ihave Hft : iprop(|NC={⊤}=> ∃ Ds : backend.Data,
-          storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds
-            (monoNatAuthOwn γt 1 (uint.nat j + 1)) ∗
+      ihave Hft : iprop(|NC={⊤}=> monoNatAuthOwn γt 1 (uint.nat j + 1) ∗ ∃ Ds : backend.Data,
+          storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds iprop(True) ∗
           □ srvImageM γ.authOn γ j Ds) $$ [Hcf Hγt Hlc1]
       · iintro Hnc
         icases Hcf with (%Hcle' | ⟨%Hceq, %Ds, Hfa, #HimgS⟩)
@@ -398,24 +441,33 @@ theorem NewServer.wp_proofRG
           · iExactEq Hsdir; rfl
           ihave Htake := snapRmM_take (GF := GF) γt j ct₀ (by omega)
           icases Htake with ⟨Hno, Hup⟩
-          imod snapDir_take (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ) (snapRmM γt) j
-              (monoNatAuthOwn γt 1 ct₀) (monoNatAuthOwn γt 1 (uint.nat j + 1))
-              $$ Hlc1 Hsdir' Hsv Hγt Hno Hup Hnc with ⟨Hnc, %Ds, Hheld, #HimgS⟩
+          imod snapDir_takeQ (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ) (snapRmM γt) j
+              (monoNatAuthOwn γt 1 ct₀) iprop(True) (monoNatAuthOwn γt 1 (uint.nat j + 1))
+              $$ Hlc1 Hsdir' Hsv Hγt Hno [Hup] Hnc with ⟨Hnc, Hγt, %Ds, Hheld, #HimgS⟩
+          · iintro HR
+            imod Hup $$ HR with ⟨HQ, #Hrm⟩
+            imodintro
+            isplitr
+            · itrivial
+            iframe HQ Hrm
           imodintro
-          iframe Hnc
+          iframe Hnc Hγt
           iexists Ds
           iframe Hheld HimgS
         · imodintro
           iframe Hnc
+          isplitl [Hγt]
+          · rw [Hj.1, ← Hceq]
+            iexact Hγt
           iexists Ds
           iframe HimgS
           iapply storage.snapHeld_intro
-          iframe Hfa
-          rw [Hj.1, ← Hceq]
-          iexact Hγt
+          isplitl [Hfa]
+          · iexact Hfa
+          itrivial
       iapply (wp_ncfupd _ _ rfl)
       iintro Hnc
-      imod Hft $$ Hnc with ⟨Hnc, %Ds, Hfa, #HimgS⟩
+      imod Hft $$ Hnc with ⟨Hnc, Hγt, %Ds, Hfa, #HimgS⟩
       imodintro
       iframe Hnc
       -- its image certificate, at the KV names' start values (the cluster's auth mode off)
@@ -463,29 +515,36 @@ theorem NewServer.wp_proofRG
       · rw [HρRaft]; iexact HA'
       rw [HρRaft] at HpurlJ
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
-      ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(monoNatAuthOwn γt 1 (uint.nat j + 1)) %aw [] [] []
+      ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(iprop(True) : IProp GF) %aw %γd %γt %(uint.nat j + 1) [] [] [] []
       · ipureintro
-        exact ⟨Hj.2, Hj.1, Himg.1, Hwrf, by omega, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, HpurlJ, HcvlJ,
-          Hterm j Hjc, Hbnd⟩
+        exact ⟨Hj.2, Hj.1, imageRestAt_metaIs Himg, Hwrf, by omega, HbLen', by have := Hj.2; omega, HB4, Hbco, Hfnc,
+          Hdwd, Hdisk.1, Hdisk.2, Hbwb, HpurlJ, HcvlJ, Hterm j Hjc, imageRestAt_ne_empty Himg, Hbnd⟩
+      · iexact Hpair
       · iexists ρo.rd.kv, A', u'
         iframe HmviS
         ipureintro; exact ⟨Himr.2, HimgJ, HstJ⟩
       · iexact HpairS
-      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth Hfiles Hiarea HrDirs0 Hfa Htk]
+      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth HMc Hfiles Hiarea HrDirs0 Hfa Hγt Htk]
       · iframe
+        isplitr
+        · iexact HtpC
+        isplitr
+        · ipureintro; exact ⟨Hsloc, by have := Hj.1; omega⟩
+        iExactEq Hsdir; rfl
       inext
       iintro %b %err ⟨Htk, Hb⟩
       iapply HΦ
       iframe Htk
-      icases Hb with (%Herr | ⟨%Herr, Hb, Hγt⟩)
+      icases Hb with (%Herr | ⟨%Herr, Hb, -, HMc, Hγt⟩)
       · ileft; ipureintro; exact Herr
       iright
       isplitr
       · ipureintro; exact Herr
       iexists j, A', Ds, Membership.simple γ.cfg, uint.nat j + 1, u'
-      iframe HA' HmviS HpairS HconfJ Hγt Hb
+      iframe HA' HmviS HpairS HconfJ Hγt HMc Hb
       ipureintro
       exact ⟨by omega, Hjc, by omega, HjA', HimgJ, HstJ, HcsJ, Nat.le_refl _, HpurlJ, Or.inr HAA⟩
+  clear HB4 HbLen' HbLenG Hbp'
   -- the restarted image, at its witnesses (`i A D mb ct u`; the image's are `i₀ A₀ D₀ mb₀ ct₀ u₀`): what the rest reads
   wp_apply Hbc $$ [Htok] as %b %err ⟨Htok, Hb⟩
   · iframe Hcfgro Hzlg Hvoff Htok
@@ -510,7 +569,7 @@ theorem NewServer.wp_proofRG
     ipureintro; exact ⟨rfl, Herr⟩
   subst Herr
   iclear HA HA0 Hmvi Hpair Hconf
-  icases Hb with ⟨%i, %A, %D, %mb, %ct, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, Hγt, Hb⟩
+  icases Hb with ⟨%i, %A, %D, %mb, %ct, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, Hγt, HMc, Hb⟩
   obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Hrel⟩ := Hpk
   have Hsw : _ ∧ uint.nat i ≤ σ.commit := And.intro Hsw.1 Hsw2
   iNamed Hb
@@ -1509,7 +1568,9 @@ theorem NewServer.wp_proofRG
     exfalso
     have Hlen : rms.length = 0 := by rw [Hrms0]; rfl
     unfold sint.nat at Hrmsl
-    word
+    first
+      | word
+      | (have h4 : n.toInt < BitVec.toInt bc.remotes'.len := (Classical.byContradiction fun hc => by simp [hc] at Hif); have := Hrmsl.1; have := Hrmsl.2; have := Hn.1; omega)
   -- `for _, m := range b.cluster.cl.Members() { … tr.AddPeer(…) }`: (D21 M2) the members'
   -- records, each naming its member's own URLs (`bootOk`'s `Hmembers`, the directory `dir`)
   wp_apply Hmembers as %msl %mps %Hmps Hmsl Hmso

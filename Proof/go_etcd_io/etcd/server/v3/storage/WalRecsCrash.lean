@@ -100,7 +100,8 @@ instance walFilesC_timeless (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs
   unfold walFilesC; infer_instance
 
 /-- **A closed WAL's files at the history `Hs`** (internal): `walFiles` with its history named, what
-`Close` leaves from the history it closed at (`walHistH_closeAU`). -/
+`Close` leaves from the history it closed at (`walHistH_closeAU`). (AR-10 graceful rows, 2026-12-03) Nothing
+purged (`d.cut = 0`, `walHistH`'s), so that the graceful image's files are `walFilesRT` (`walFilesAt_walFilesRT`). -/
 @[no_expose] def walFilesAt (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
     (sized : Bool := false) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -108,7 +109,7 @@ instance walFilesC_timeless (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs
     WalFs.walNamed a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
     ⌜walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧
-      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive Hs)⌝)
+      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive Hs) ∧ d.cut = 0⌝)
 
 /-- **What a restart reads from closed files** (`walRead_readShape`). -/
 theorem walFilesAt_readShape (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (sized : Bool) :

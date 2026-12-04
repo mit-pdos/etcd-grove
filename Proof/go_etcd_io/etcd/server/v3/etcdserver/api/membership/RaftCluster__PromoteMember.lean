@@ -51,7 +51,7 @@ theorem membership.RaftCluster.PromoteMember.wp_proof
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
-  icases Hinv with ⟨%ms, %mem', Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, HRMi, Hver⟩
+  icases Hinv with ⟨%ms, %mem', Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, HRMi, Hver, Hdg⟩
   (try wp_auto)
   -- the learner gauge of the local member
   ihave Hmi : (go_etcd_io.etcd.server.v3.etcdserver.api.membership.membershipInit : IProp GF) $$ []
@@ -73,7 +73,7 @@ theorem membership.RaftCluster.PromoteMember.wp_proof
       | wp_auto)
     wp_method_call
     wp_call
-    wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRMi Hver]
+    wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRMi Hver Hdg]
     · inext
       iunfold membership.rcLockInvG
       iexists ms, mem'

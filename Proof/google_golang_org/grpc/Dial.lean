@@ -18,7 +18,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProofMode
+open Iris Iris.BI Iris.ProofMode Net
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -26,6 +26,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : google_golang_org.grpc.Assumptions]
+variable [HasExt netExt] [π : NetProtoGS]
 
 set_option goose.wp.extras true in
 theorem grpc.Dial.wp_proof
@@ -33,7 +34,7 @@ theorem grpc.Dial.wp_proof
     (wp_DialContext : grpc.DialContext.spec (GF := GF) (hG := hG)) :
     grpc.Dial.spec (GF := GF) (hG := hG) := by
   intro target sl ds Ok
-  wp_start as ⟨#Hds, %Hp⟩
+  wp_start as ⟨#Hds, %Hp, #Hdok⟩
   wp_auto
   wp_apply wp_Background
   wp_apply wp_DialContext _ target sl ds Ok $$ [] as %conn %err ⟨%Herr, #Hconn, #Hcc, #Hco⟩

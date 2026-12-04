@@ -64,6 +64,11 @@ abbrev bootstrap.specRestart : Prop :=
   isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
     bootstrapRestartContract cfg U γ (bootGo.id cfg U) N (bootGo.dir U cfg.InitialClusterToken')
 
+/-- (AR-10 graceful, 2026-12-04) **`bootstrap.specRestart` as the server's link proves it** (`wp_bootstrapRestartContract`,
+from the core's two cases at the files maybe torn, `bootstrapRestartContract_of_core`): the same statement, under a name
+of its own so that the linked theorem and the axiom `bootstrap.wp_proofRestart` do not clash. -/
+abbrev bootstrap.specRestartContract : Prop := bootstrap.specRestart (GF := GF) (hG := hG)
+
 end spec
 
 end EtcdGrove

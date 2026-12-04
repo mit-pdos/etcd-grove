@@ -8,6 +8,94 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `grpc.DialContext.spec` and `grpc.Dial.spec` take `ccDialOk target` (#81's F1, helper f1)
+
+- **Spec.** `Spec/google_golang_org/grpc/DialContext.lean`, `Spec/google_golang_org/grpc/Dial.lean` (premise added;
+  `[HasExt netExt] [NetProtoGS]` added). SpecPlan: grpc's dial is not in it; unchanged.
+- **Defect.** Both were proved over a model that wrote nothing to the target before an RPC, while grpc-go v1.84.0
+  connects at `DialContext` and writes HTTP/2's client preface: a raw listener at the target whose dialers'
+  protocol admits no bytes panics in real Go, and the specs admitted it (`examples/axiomcx/grpcpri/` shows the HTTP
+  variant; `notes/axiom-review/grpc-preface-anyaddr.md`, finding F).
+- **Evidence.** `notes/grpc-model-eager-dial.md`; `models/internal/grpcdifftest`'s `TestDialContextConnects`.
+- **Change.** Premise `ccDialOk target` (`∃ Pc Ps, addrProto target Pc Ps ∗ □ ∀ cn, Pc cn clientPrefaceBytes`), which
+  `DialContext`'s proof gives `exitIdleMode` at `addrs = [target]`. Posts unchanged. QuePaxa's replicas, the one
+  caller, discharge it at their `grpcAddrAt` addresses (law `grpcAddrAt_dialOk`, axiom `grpcCliPI_preface`).
+- **Decision.** Coordinator-E, #81 7397069790 (F1's design, option (a)).
+
+## 2026-12-04: `grpcConnFresh` takes the connection's address list; `grpc.NewClient.spec`'s post names it (#81's F1, helper f1)
+
+- **Spec.** `Proof/google_golang_org/grpc/InvDial.lean` (`grpcConnFresh conn addrs noErr`, until then
+  `grpcConnFresh conn noErr` with `addrs` existential), `Spec/google_golang_org/grpc/NewClient.lean` (post:
+  `grpcConnFresh conn addrs (dialNoErr ds target)`, `addrs` its own argument), `ClientConn__exitIdleMode.lean`.
+  SpecPlan: no counterpart; unchanged.
+- **Defect.** `exitIdleMode` must know that every address its resolver wrapper may dial admits the client preface
+  (the model's eager dial, the entry below), but `NewClient`'s post hid the connection's addresses and tied them to
+  nothing a caller holds, so `DialContext` could not discharge it from `ccDialOk target`.
+- **Evidence.** Helper f1's F1-BLOCKER (B1): no premise on `exitIdleMode` was dischargeable from the old post (the
+  release consumes the token, and `grpcConnCore`s at one `γ` do not agree on `addrs`).
+- **Change.** The address list is a parameter of `grpcConnFresh`; `NewClient`'s post states it at its argument
+  `addrs` (a strengthening: its release already gave `grpcConn conn addrs`); `exitIdleMode` takes and gives back
+  `grpcConnFresh conn addrs noErr`. Callers that only pass the token on are unchanged.
+- **Decision.** The grpc lead (F1-BLOCKER's B1, approved).
+
+## 2026-12-04: grpc's resolver wrapper connects eagerly: `ccResolverWrapper.update`/`UpdateState` take `ccrDialOk`, `ClientConn.exitIdleMode` takes the addresses' `ccDialOk` and `errMalformedFrame`'s value (#81's F1, helper f1)
+
+- **Spec.** `Spec/google_golang_org/grpc/ccResolverWrapper__update.lean`, `ccResolverWrapper__UpdateState.lean`,
+  `ClientConn__exitIdleMode.lean` (premises added); new: `Proof/google_golang_org/grpc/InvGrpcDialOk.lean`
+  (`ccDialOk`, `ccrDialOk`), `Spec/.../ccResolverWrapper__eagerDial.lean`, `Spec/.../modelChoose.lean`. SpecPlan:
+  grpc's connection management is not in it; unchanged.
+- **Defect.** The grpc model connected only for an RPC's attempt, where grpc-go v1.84.0 connects as soon as the
+  ClientConn leaves idleness (`DialContext`, an RPC's `exitIdleMode`): its balancer's pick_first `SubConn.Connect()`
+  writes the client preface with no RPC. So `grpc.DialContext.spec`, proved over the model, admitted programs that
+  panic in real Go (a raw listener at the target whose dialers' protocol admits no bytes reads 33).
+- **Evidence.** `notes/grpc-model-eager-dial.md`; `models/internal/grpcdifftest`'s `TestDialContextConnects` (passes on
+  grpc-go and the new model, fails on the old).
+- **Change.** The model's `update` starts `go ccr.eagerDial(a)` for each address it adds (`dialAddr`, then `Close`;
+  again at the model's choice while the wrapper is open). `update` and `UpdateState` take `ccrDialOk cc addrs` (the
+  connection's `grpcConnCore` and `ccDialOk a` of every `a ∈ addrs`:
+  `∃ Pc Ps, addrProto a Pc Ps ∗ □ ∀ cn, Pc cn clientPrefaceBytes`), and gain `[HasExt netExt] [NetProtoGS]`.
+  `exitIdleMode` takes `[∗list] a ∈ addrs, ccDialOk a` for the connection's addresses (`grpcConnFresh conn addrs
+  noErr`, the entry below). `ClientConn.dialAddr` no longer takes `errors.newVar errMalformedFrame mm`: grpc's package
+  fact holds the variable's value (`grpcInit`, helper c4's ccafb5dec6). Posts unchanged.
+- **Decision.** Coordinator-E, #81 7397069790 (F1's design, option (a)); the address list of `grpcConnFresh` and
+  `errMalformedFrame` from `grpcInit` decided by the grpc lead (F1-BLOCKER's B1, B2).
+## 2026-12-04: the cluster lock's invariant does not own `c.downgradeInfo`: `RaftCluster.DowngradeInfo` is unprovable and `Recover`'s axiom writes an unowned field (#85 dgver, helper h7 of the #85 lead)
+
+- **Spec.** `membership.rcLockInv` and `membership.rcLockInvG` (`Proof/.../etcdserver/api/membership/Defs.lean`), hence
+  `membership.isRaftCluster`, in the precondition of the axiom `membership.RaftCluster.Recover.wp_proof` (trusted text);
+  `membership.RaftCluster.DowngradeInfo.spec` (written on this branch, unproved). SpecPlan: its cluster predicate is
+  opaque; unchanged.
+- **Defect.** `DowngradeInfo()` (`cluster.go:799-807`) reads `c.downgradeInfo` and, when non-nil, its two fields, under
+  `c`'s mutex; the lock invariant describes `members`, `removed`, `localID` and `version` but not `downgradeInfo`, so the
+  read has no points-to and the spec cannot be proved. The same gap makes `Recover`'s axiom write a field its
+  precondition does not own: `UnsafeLoad` stores `DowngradeInfoFromBackend()` into `c.downgradeInfo`.
+- **Evidence.** The proof attempt on `i85-dgver/2026-12-04` (`75a79d64ac`: the spec, stopped at the first load of the
+  field); `cluster.go:256-302` (`Recover`/`UnsafeLoad`), `cluster.go:799-819` (`DowngradeInfo`, `SetDowngradeInfo`),
+  `NewCluster`'s literal (`downgradeInfo: &version.DowngradeInfo{Enabled: false}`).
+- **Change.** `rcLockInv`/`rcLockInvG` also hold `membership.rcDgSlot c`: `∃ dp, c.downgradeInfo ↦ dp ∗ (dp = nil ∨ ∃ d,
+  dp ↦□ d)`. Go: every writer stores, under the lock, nil or a fresh pointer nothing writes afterwards (`NewCluster`'s
+  literal; `UnsafeLoad`'s `DowngradeInfoFromBackend`, nil or a fresh `&d` of a `json.Unmarshal`; `SetDowngradeInfo`'s
+  argument, a fresh `&DowngradeInfo{...}` built by its callers). `Recover`'s statement is unchanged; its meaning grows
+  (it keeps the slot). Its axiom is reviewed afresh (`notes/axiom-review/recover-downgradeinfo.md`).
+- **Decision.** Upamanyu via coordinator-E, #85 7398828516 ("Q1").
+
+## 2026-12-03: `http.reserve` registers protocols that exclude etcd's names-only peer clients' requests; `raftProto`'s premises fire on method and path alone (renewhttp-fix, #84)
+
+- **Spec.** `Proof/net/http/Axioms.lean` (`http.reserve`, axiom; `reserveAddr`), `Proof/net/http/Boundary.lean`
+  (`Proto.namesOnlyOk`, new), `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Stream.lean` (`raftProto`,
+  `snapStreamed`), `Spec/.../rafthttp/checkClusterCompatibilityFromHeader.lean` and `createPostRequest.lean`
+  (posts strengthened). SpecPlan: its rafthttp protocol vocabulary is opaque; unchanged.
+- **Defect.** `leasehttp.RenewHTTP.spec` (and `promoteHTTPOk`, the bootstrap contracts) send to any URL with no
+  protocol fact, while `Serve_ok` hands each handler `□ (H.proto a).req R`: a server whose protocol excluded a
+  `POST` was proved not to panic on it (Go: `examples/axiomcx/renewhttpanyurl/`, panics), and a `RenewHTTP` to
+  `/raft/snapshot` would have been handed `raftProto`'s streamed body contract for a fixed body.
+- **Evidence.** `notes/axiom-review/renewhttp-anyurl.md` (sections 1 and 3).
+- **Change.** `reserve` (and `reserveAddr`) also take `P.namesOnlyOk`: every `POST`/`GET` whose header keys are among
+  `Content-Type`, `Authorization` is in `P.req` with no premise and not streamed. `raftProto`'s three premises and
+  `streamed` also ask `clusterHdrOk R.hdr` (`X-Etcd-Cluster-ID` set), which the handlers' header check gives
+  (its spec now: `nil` only with the cluster's id) and `createPostRequest` sets (its spec now says so).
+- **Decision.** Coordinator-E, #84 7395739127 (the interim fix; the proper fix, `RenewHTTP` taking `httpProtoAt`,
+  waits on `notes/etcd-dist-plan.md` §17.3).
 ## 2026-12-04: `grpcInit` does not say what the client transport's other package variables hold: `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame`, `http2ErrConvTab`, `grpcStatusDetailsBinHeader` (#81 group C, helper c4 of the grpc lead)
 
 - **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
@@ -14420,3 +14508,30 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`raft_kvwitness_porcupine_safe`) is unchanged. `raftpb.MarshalConfChange.wp_proof` no longer takes
   `proto.MarshalConfChangeV2.spec` (nor `ConfChangeV2.AsV1`/`AsV2`'s), and the axiom is deleted.
 - **Decision.** Coordinator-E, #37 7388769097, option (b) (context 7388654286). One axiom fewer; none added.
+## 2026-12-04: two of `bootstrap`'s pending fresh-path leaves are false as stated (#85, helper of the #85 lead)
+
+- **Spec.** `membership.RaftCluster.MemberIDs.specMem` and `zap.Logger.Named.spec` (pending hypotheses of the server
+  `Link`'s `links_pending`, used by `bootstrapRaft` and `raftConfig`; no proof, no axiom).
+- **Defect.** (1) `MemberIDs` collects each member's `m.ID` (`membership/cluster.go`), not the map key; nothing in
+  `isRaftCluster`/`clusterMem` equates them, so the post's "the keys, strictly ordered" does not follow. (2) `Named`
+  clones the whole `Logger` struct, but `zapLoggerOk` (`zap.nopLogger`) covers 7 of its 10 fields (`errorOutput`,
+  `addStack`, `callerSkip` missing), so the clone's `zapLoggerOk` is unprovable.
+- **Evidence.** The proof attempts on `i85-bootleaves/2026-12-04` (stopped at those points).
+- **Proposed change.** (1) `MemberIDs.specMem` takes `membership.memIdsOk mem` (every entry's `ID` is its key), which
+  `bootstrapRaft` discharges from `memMap_some` (`BootParts.lean`). (2) `nopLogger` gains the three fields: it is
+  reached from axioms' statements (`zapLoggerOk`), so it is trusted text: to coordinator-E.
+- **Decision.** Pending (#85 lead).
+## 2026-12-04: `PeerServe_dist` (and the restated `NewPeerHandler_dist`) excludes promotion (#85)
+
+- **Spec.** `etcd_dist.PeerServe_dist.spec` (axiom), and #84's restated `NewPeerHandler_dist.spec`.
+- **Defect.** A `POST /members/promote/<voter id>` (reachable through the names-only `RenewHTTP`/`promoteHTTPOk`, any
+  URL) makes the leader's `configure` commit a conf change at id `reqIDGen.Next() ≠ 0` with a registered waiter; the
+  KV invariant (`kvWork` → `entryShape`; `entryWaitOk`) keeps conf changes at id `0` with no waiter. So the axiom's
+  triple, which holds that invariant, is false of a run serving such a request.
+- **Evidence.** `notes/axiom-review/peerserve-promote-confid.md`; `server.go:1794-1795`; `WorkloadDefs.lean:357-360`;
+  `InvRequest.lean:2737`.
+- **Proposed change.** Option 2: the two axioms cover only deployments that send no promote request (`POST
+  /members/promote/…`, gRPC `MemberPromote`); the names-only promote client takes the target's protocol or is
+  excluded; docstrings and `audit.md` corrected now; M7 (`notes/membership-plan.md`) stays the route to covering it.
+- **Decision.** Upamanyu via coordinator-E, #85 7398355843 (option 2 + 3). Docstring and audit row: this branch; the
+  statement restatement: #84's dist step (`s4a-peer`); #85 drops the promote handler from its scope.

@@ -53,7 +53,10 @@ def fpath(pkg):
 NET_PART = {"net", "models_lab.pbcodec", "models_lab.jsoncodec",
             # (etcd_safe integration round 2, 2026-11-25) the dist programs' `lib/remote`, the part's
             # translation (Net/Code), which the dist examples' generated proofs import
-            "github_com.mit_pdos.etcd_grove.examples.lib.remote"}
+            "github_com.mit_pdos.etcd_grove.examples.lib.remote",
+            # (bbolt-netscw, 2026-12-04) the self-checking workloads' shared `lib/scw`, the part's
+            # translation (project scw, Net/Code), which netscw's generated proof imports
+            "github_com.mit_pdos.etcd_grove.examples.lib.scw"}
 
 def genproof_module(pkg, ours):
     if pkg in NET_PART:

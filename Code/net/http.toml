@@ -3,7 +3,9 @@
 # `StatusText` with its body (2026-11-20, prove-http: `http.StatusText_ok` proved).
 # `Header.Set`/`Get` with their bodies, over net/textproto's (2026-11-21, prove-http3: the axioms
 # `http.HeaderSet_ok`, `HeaderSetPtr_ok`, `HeaderGetPtr_ok`, `HeaderGetOwnPtr_ok` proved).
-translate = ["!*", "Method*", "Status*", "Header.Set", "Header.Get"]
+# (#85, 2026-12-04) `NotFound` (`Error` at 404) and `HandlerFunc.ServeHTTP` (`f(w, r)`) with their bodies:
+# etcd's peer mux registers `NotFound` and a `HandlerFunc` (`HandleFunc`).
+translate = ["!*", "Method*", "Status*", "Header.Set", "Header.Get", "NotFound", "HandlerFunc.ServeHTTP"]
 imports = ["!*", "net/textproto"]
 
 # translate the definitions of all type declarations goose supports

@@ -108,7 +108,8 @@ the rights to register the IDs of the packages `qs` (`regsFree qs`, prom-registr
 the run's registry ghost state `PromRegGS`, from the decided `regQsOk qs`), its body the right to
 listen at each address of `As` (distinct numeric loopback literals valid for the net extension:
 `netAddrFree`, program start's `addrClaim` with the extension's token), each address's HTTP protocol
-unregistered (`httpProtoFree`), the data directories `Ds` fresh, `ETCD_VERIFY` off (from the premise
+dialed directly (`http.proxyOk`, from `hAsLit`; until #84 S3, 2026-12-04, its HTTP protocol unregistered,
+`httpProtoFree`), the data directories `Ds` fresh, `ETCD_VERIFY` off (from the premise
 `HEnv : σ.env go!"ETCD_VERIFY" = go!""`, the process's `EtcdVerifyOff` through the adequacy theorem's
 `goose_env = σ.env`), `T x` (ghost state
 allocated first, at some `x`) and the extensions' local start resources. The WP proof at the thread
@@ -133,7 +134,7 @@ theorem etcd_adequate_alloc_below [hPre : GooseGpreS GF] [lctx : GoLocalContext]
         (⊢ (|==> ∃ x, T x : IProp GF)) ∧
         ∀ x, progOk (hG := heapWith hG lctx) (prometheus.regsFree (GF := GF) qs)
           iprop((([∗list] a ∈ As, netAddrFree (hG := heapWith hG lctx) a) ∗
-            ([∗list] a ∈ As, httpProtoFree a) ∗
+            ([∗list] a ∈ As, http.proxyOk (hG := heapWith hG lctx) a) ∗
             ([∗list] d ∈ Ds, dataDirFresh d) ∗ ⌜EtcdVerifyOff (hG := heapWith hG lctx)⌝) ∗ T x ∗
             extsLocalStart (L := (heapWith hG lctx).goose_localGS) σ.world) init body φ) :
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧ (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
@@ -152,7 +153,7 @@ theorem etcd_adequate_alloc_below [hPre : GooseGpreS GF] [lctx : GoLocalContext]
   rw [Hinit]
   iintro Hg Hl Hgs Htok Hrights
   iunfold startRights at Hrights
-  icases Hrights with ⟨Hcl, Hps, Hds⟩
+  icases Hrights with ⟨Hcl, Hds⟩
   ihave Has := netAddrFrees_start g.globalWorld As hAs hAsOk $$ [Hg Hcl]
   · iframe
   -- (prom-registry, route (b)) the run's registration rights: a fresh ghost map of its packages' IDs,
@@ -162,9 +163,13 @@ theorem etcd_adequate_alloc_below [hPre : GooseGpreS GF] [lctx : GoLocalContext]
   ihave Hregs := prometheus.idToks_regsFree (GF := GF) qs $$ Hregs
   obtain ⟨X, T, Halloc, Hp⟩ := @Hp0 ⟨γreg⟩
   imod Halloc with ⟨%x, HTx⟩
-  iapply (wp_of_progOk _ _ init body φ (Hp x)) $$ Hgs Htok Hregs [Has Hps Hds HTx Hl]
+  iapply (wp_of_progOk _ _ init body φ (Hp x)) $$ Hgs Htok Hregs [Has Hds HTx Hl]
   iframe
-  all_goals (ipureintro; exact etcdVerifyOff_of_env ((congrFun HE _).trans HEnv))
+  -- (#84 S3, 2026-12-04) each address dialed directly: a loopback literal (`hAsLit`)
+  all_goals (try isplitr)
+  all_goals first
+    | iapply http.proxyOks_of_lit As hAsLit
+    | (ipureintro; exact etcdVerifyOff_of_env ((congrFun HE _).trans HEnv))
 
 /-- **`etcd_adequate_alloc_below` without ghost state allocated first**. -/
 theorem etcd_adequate_below [hPre : GooseGpreS GF] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -185,7 +190,7 @@ theorem etcd_adequate_below [hPre : GooseGpreS GF] [lctx : GoLocalContext] [sem 
       ∀ [prometheus.PromRegGS GF],
       progOk (hG := heapWith hG lctx) (prometheus.regsFree (GF := GF) qs)
         iprop(([∗list] a ∈ As, netAddrFree (hG := heapWith hG lctx) a) ∗
-          ([∗list] a ∈ As, httpProtoFree a) ∗
+          ([∗list] a ∈ As, http.proxyOk (hG := heapWith hG lctx) a) ∗
           ([∗list] d ∈ Ds, dataDirFresh d) ∗ ⌜EtcdVerifyOff (hG := heapWith hG lctx)⌝ ∗
           extsLocalStart (L := (heapWith hG lctx).goose_localGS) σ.world) init body φ) :
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧ (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧

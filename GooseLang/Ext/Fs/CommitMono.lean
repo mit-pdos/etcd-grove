@@ -41,6 +41,10 @@ theorem commitGrows_trans {st st' st'' : OsState} (h1 : CommitGrows st st')
 @[simp] theorem committed_addInflight (st : OsState) (t : Nat) (c : OsChange) :
     (st.addInflight t c).fs.committed = st.fs.committed := rfl
 
+/-- A file's `fsync` adds its creation to the committed entries (`Fsync`). -/
+theorem commitGrows_commitCreated (st : OsState) (i : Ino) : CommitGrows st (st.commitCreated i) :=
+  fun _ hy => Or.inl hy
+
 theorem openEffect_committed {st : OsState} {p : GoString} {acc : Nat} {creat trunc : Bool}
     {start : Nat} {st1 : OsState} {tgt : Node} (h : OpenEffect st p acc creat trunc start st1 tgt) :
     st1.fs.committed = st.fs.committed := by
@@ -140,7 +144,7 @@ theorem isFsStep_commitGrows {o : String} {v : val} {st st' : OsState} {e' : Exp
     | (obtain ⟨_, _, _, _, _, -, -, -, -, -, -, hl⟩ := h
        rcases lockStep_cases hl with rfl | ⟨x, rfl⟩ <;> exact hy)
     | skip
-  all_goals (grind [OsState.commitAll, openEffect_committed, committed_setFile,
+  all_goals (grind [OsState.commitAll, OsState.commitCreated, openEffect_committed, committed_setFile,
     committed_stampFile, committed_setProc, committed_metaEnd, committed_metaDo, committed_takeIno,
     committed_doneInflight, committed_addInflight, OsState.delOfd])
 
@@ -202,6 +206,8 @@ theorem procSub_stampFile (st : OsState) (i : Ino) (g : Nat → OsFile) :
     ProcSub st (st.stampFile i g) := procSub_of_proc rfl
 theorem procSub_takeIno (st : OsState) : ProcSub st st.takeIno := procSub_of_proc rfl
 theorem procSub_commitAll (st : OsState) : ProcSub st st.commitAll := procSub_of_proc rfl
+theorem procSub_commitCreated (st : OsState) (i : Ino) : ProcSub st (st.commitCreated i) :=
+  procSub_of_proc rfl
 theorem procSub_metaEnd (st : OsState) (t : Nat) : ProcSub st (st.metaEnd t) :=
   ⟨rfl, fun _ h => h, fun _ h => h⟩
 theorem procSub_doneInflight (st : OsState) (t : Nat) : ProcSub st (st.doneInflight t) :=
@@ -285,7 +291,7 @@ theorem isFsStep_lockFrame {o : String} {v : val} {st st' : OsState} {e' : Expr}
     | (apply lockFrame_of_fds
        grind [OsState.setProc, OsState.setFile, OsState.stampFile, OsState.takeIno,
         OsState.metaEnd, OsState.metaDo, OsState.doneInflight, OsState.addInflight,
-        OsState.commitAll, OsState.delOfd, OsState.addOfd])
+        OsState.commitAll, OsState.commitCreated, OsState.delOfd, OsState.addOfd])
 
 /-- `isFsStep_lockFrame` for any step (`mmap`'s step to itself changes nothing). -/
 theorem fsStep_lockFrame {o : String} {v : val} {h : GMap Loc (NonAtomic val)} {st st' : OsState}
@@ -365,7 +371,7 @@ theorem isFsStep_ofd {o : String} {v : val} {st st' : OsState} {e' : Expr}
     | exact absurd rfl ho
     | (apply keep
        grind [procSub_refl, procSub_trans, procSub_setFile, procSub_stampFile, procSub_takeIno,
-        procSub_commitAll, procSub_metaEnd, procSub_doneInflight, procSub_addInflight,
+        procSub_commitAll, procSub_commitCreated, procSub_metaEnd, procSub_doneInflight, procSub_addInflight,
         procSub_metaDo, procSub_of_proc, OsState.setProc, ProcSub, GMap.lookup_delete_iff,
         GMap.lookup_insert, GMap.lookup_insert_ne])
 
