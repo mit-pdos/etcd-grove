@@ -410,7 +410,7 @@ private theorem node.wp_ApplyConfChange_impl
       iunfold EtcdGrove.confView; ileft; iexact Hca'
     · -- boot-pending at `k`: the change the bootstrap log's `AddNode` of its next voter
       obtain ⟨Hvk, Hbp, Hm', Hap', cm, Ho, Hty, Hvo, H0⟩ := Hbt
-      obtain ⟨Hbl, Hvm⟩ := Hbp
+      obtain ⟨Hbl, Hvm, Hbcf, Hbz⟩ := Hbp
       have Hset := listToSet_take_succ (EtcdGrove.Cluster.bootVoters γ) k cm.nodeId Hvo
       have Hap : ApiImpl.memApply o v.membership = some m' := by
         obtain ⟨hs, -⟩ := ApiImpl.memApply_some Hgood Hap'
@@ -444,10 +444,10 @@ private theorem node.wp_ApplyConfChange_impl
         · iunfold EtcdGrove.confAt at Hc''; iexact Hc''
         isplitr
         · ipureintro
-          exact ⟨fun _ => bootPend_V (by unfold bootPend; exact ⟨Hlt, Hm'⟩), fun h => by cases h⟩
+          exact ⟨fun _ => bootPend_V (by unfold bootPend; exact ⟨Hlt, Hm', Hbcf, Hbz⟩), fun h => by cases h⟩
         iunfold EtcdGrove.confView; iright
         isplitr
-        · ipureintro; unfold bootPend; exact ⟨Hlt, Hm'⟩
+        · ipureintro; unfold bootPend; exact ⟨Hlt, Hm', Hbcf, Hbz⟩
         iexists m''; iexact Hc''
       · iexists m', false
         isplitr

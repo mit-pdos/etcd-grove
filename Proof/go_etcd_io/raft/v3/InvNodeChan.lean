@@ -971,12 +971,15 @@ def capAns (γ : NodeNames) : Option (Nat × CCState) → IProp GF
 abbrev AdvReq := Option (List EntryM) × Option (Nat × CCState)
 
 /-- (2026-12-04, raft boot-pending, session bp7) **A boot-pending view** at raft's names (pure): the
-configuration index `k` short of the bootstrap log, and the configuration the log's first `k` voters
-(the cluster's `bootPend` of the membership, `bootPend_V`/`bootPend_of_V`, `InvNodeRule.lean`). -/
+configuration index `k` short of the bootstrap log, the configuration the log's first `k` voters, and
+(session bp8) the log's entries conf entries, no voter `0` (the cluster's `bootPend` of the membership,
+`bootPend_V`/`bootPend_of_V`, `InvNodeRule.lean`). -/
 def bootPendV (ρ : RaftNames) (k : Nat) (c : CCState) : Prop :=
   k < ρ.reBoot.length ∧
     c = cfgState (GMap.listToSet ((ρ.reBoot.map fun e =>
-      ((ccDecodeV1 e.Data').map (·.nodeId)).getD (W64 0)).take k)) ∅
+      ((ccDecodeV1 e.Data').map (·.nodeId)).getD (W64 0)).take k)) ∅ ∧
+    (∀ e ∈ ρ.reBoot, IsConfEnt e) ∧
+    W64 0 ∉ ρ.reBoot.map fun e => ((ccDecodeV1 e.Data').map (·.nodeId)).getD (W64 0)
 
 /-- (2026-12-04, raft boot-pending, session bp7) **A conf change at a boot-pending view** (pure): the
 view's index `ca` is the entry's `k`, and the decided fold of the committed log through the entry is

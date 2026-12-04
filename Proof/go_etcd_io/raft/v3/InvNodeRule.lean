@@ -102,23 +102,28 @@ def bootPfx (γ : Cluster) (k : Nat) : Membership :=
   Membership.simple (GMap.listToSet (γ.bootVoters.take k))
 
 /-- **Boot-pending at `k`** (pure): the membership `m` is the bootstrap log's first `k` voters, short of
-the whole log. -/
+the whole log, whose entries are conf entries. ((2026-12-04, session bp8; ledger entry of that date) the
+last conjunct added: raft's restart at such a view needs a conf entry past `k` committed and unapplied
+(`hasUnappliedConfChanges`), which keeps the node from campaigning with the prefix as its tracker; a
+cluster whose bootstrap log is normal entries (`cluster_alloc_run`) has no boot-pending view. etcd's
+bootstrap log is `AddNode`s, `BootLogOk`; and no voter `0`, which raft's restore skips, so that the
+tracker is the prefix's.) -/
 def bootPend (γ : Cluster) (k : Nat) (m : Membership) : Prop :=
-  k < γ.bootLen ∧ m = bootPfx γ k
+  k < γ.bootLen ∧ m = bootPfx γ k ∧ (∀ e ∈ γ.raft.reBoot, IsConfEnt e) ∧ W64 0 ∉ γ.bootVoters
 
 /-- (session bp7) `bootPend` at raft's names (`bootPendV`, `run`'s side of the view). -/
 private theorem bootPend_V {γ : Cluster} {k : Nat} {m : Membership} (h : bootPend γ k m) :
     bootPendV γ.raft k (ApiImpl.stOf m) := by
-  obtain ⟨h1, rfl⟩ := h
-  refine ⟨by unfold Cluster.bootLen at h1; exact h1, ?_⟩
+  obtain ⟨h1, rfl, h3, h5⟩ := h
+  refine ⟨by unfold Cluster.bootLen at h1; exact h1, ?_, h3, h5⟩
   unfold bootPfx Cluster.bootVoters
   rw [ApiImpl.stOf_simple]
 
 /-- (session bp7) `bootPendV` of a membership's configuration is `bootPend` (`stOf` is injective). -/
 private theorem bootPend_of_V {γ : Cluster} {k : Nat} {m : Membership} (h : bootPendV γ.raft k (ApiImpl.stOf m)) :
     bootPend γ k m := by
-  obtain ⟨h1, h2⟩ := h
-  refine ⟨by unfold Cluster.bootLen; exact h1, ?_⟩
+  obtain ⟨h1, h2, h4, h5⟩ := h
+  refine ⟨by unfold Cluster.bootLen; exact h1, ?_, h4, h5⟩
   unfold bootPfx Cluster.bootVoters
   apply ApiImpl.cfgOf_inj
   have h3 := congrArg CCState.cfg h2
@@ -205,7 +210,7 @@ theorem bootVoters_bootLog (γ : Cluster) (N : Namespace) (E : CoPset) (ps : Lis
 whole bootstrap log's**, the bootstrap log's voters distinct: the voter at position `k` is missing. -/
 theorem bootPend_ne_full (γ : Cluster) (k : Nat) (m : Membership) :
     γ.bootVoters.Nodup → bootPend γ k m → m ≠ bootPfx γ γ.bootLen := by
-  intro hnd ⟨hk, hm⟩ heq
+  intro hnd ⟨hk, hm, -, -⟩ heq
   subst hm
   have hl := γ.bootVoters_length
   have hk' : k < γ.bootVoters.length := by omega

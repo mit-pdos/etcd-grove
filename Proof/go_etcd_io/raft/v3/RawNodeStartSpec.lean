@@ -93,12 +93,13 @@ handed out (the stored log up to the applied index it starts at), nothing to per
 the stored hard state's term, the storage `st` with raft's names `sn` for it, the term ceiling at
 the durable state's term, the cluster's mode, the configuration `m` at the configuration index `a`,
 the stored hard state as `prevHardSt`, the durable state `S`, a follower; the rest at the
-defaults (no snapshot pending or lent, nothing queued). -/
-def rawNodeRestarted (γ : Cluster) (l : List EntryM) (st : Storage) (sn : StorNames)
+defaults (no snapshot pending or lent, nothing queued); (2026-12-04, session bp8) boot-pending exactly
+when the view is (`bpend`, `bootPend γ a m`, decided classically). -/
+noncomputable def rawNodeRestarted (γ : Cluster) (l : List EntryM) (st : Storage) (sn : StorNames)
     (hs : HardStateM) (S : RaftState) (m : Membership) (a : Nat) : RNState :=
   { delivered := l, unpersisted := [], steps := [], term := hs.Term', storage := st, sn := sn,
     tc := S.term, mode := γ.rnMode, cfg := ApiImpl.stOf m, capplied := a, phs := hs, dur := S,
-    role := StateFollower }
+    role := StateFollower, bpend := @decide (bootPend γ a m) (Classical.propDecidable _) }
 
 /-- (antithesis parity B1) **The node constant of a `Config`**: its `PreVote`, `CheckQuorum` and
 `StepDownOnRemoval` flags, which `newRaft` copies (`RNState.k`). -/

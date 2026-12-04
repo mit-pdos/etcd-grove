@@ -2812,7 +2812,7 @@ theorem runCfg_confc (γ : NodeNames) (rs : RNState) (ds : List EntryM) (ca : Na
         intro j hj
         obtain ⟨t, ht⟩ := Hpfx.2
         rw [← ht, List.take_append_of_le_length hj]
-      have hgd : CCGood rs.cfg := by rw [hbv.2]; exact ccGood_cfgState _
+      have hgd : CCGood rs.cfg := by rw [hbv.2.1]; exact ccGood_cfgState _
       refine ⟨b', .inr ⟨rfl, by omega, hgd, Hstep', by omega, prefix_getElem? Hpfx.2 Hke', Hconf',
         op', G', ?_, ?_, fun h => (hb1 h).1, hb2⟩, fun h => (hb1 (by simpa using h)).2⟩
       · rw [Htk k (by omega)]; exact hl _ _ _ hdec'
