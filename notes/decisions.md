@@ -44503,11 +44503,39 @@ nothing of grpc's touched; no axiom, `sorry`, opaque, `TrustedCode` or premise a
   over the running sum `A`; `qpRrPropPre` the scalars' part, whose defining equation `omega` needs as a hypothesis);
   `Append`'s likewise (`qpRrPropPreB`, the bytes before the strings: a separate name, both proof modules meet in the
   linking module).
-- **Left** (the pb37 lead's to assign): `RecorderResponse` (an `int64`, two optional `Proposal`s, a `bool`: `mvccpb.Event`'s
-  files, an enum and two optional `KeyValue`s, are the nearest template; the `bool` as `TxnResponse`'s `succeeded`,
-  `txnBoolSize`), `ProposerMessage.Proposal` (`RecorderResponse.Proposal`'s files with a repeated `ClientBatch` after the
-  strings: the element part as `DecideResponse`'s, `ProposerMessage.ClientBatch`'s files already closed) and
-  `ProposerMessage` (two `int64`s, an optional `Proposal`, an `int64`, a repeated `DecidedSlot`).
+- **`RecorderResponse`** (2026-12-04, helper pb37-h-qpx3, branch `pb37-qpx3/2026-12-04`): `mvccpb.Event`'s files (scratch
+  `pb37-h-qpx3/gen/ren.py`, a rename, then by hand) with the enum an `int64` (`S`, as `RecorderResponse.Proposal`'s scalars:
+  no sign extension, so the decoded size is bounded by the input, not twice it) and the flag `ClientBatchesNotFound` added
+  after the sub-messages (`boolF 4`, its size `qpRrBoolSize`, a named function for `omega`; decoded as `decide (n ≠ 0)`;
+  in `Size`/`Append` a `wp_if_destruct` on the flag after the sub-messages' cases, `EncodeBool` then `SizeVarint` or
+  `AppendVarint`, as `PutRequest`'s). The sub-messages are `Proposal`s where `Event`'s are `KeyValue`s: frozen
+  (`optQpRrProp`, `optQpRrPropFz`, `qpRrPropFz`), decoded in place (`optQpRrPropDec`), frozen after decoding by
+  `qpRrPropDecSt_freezeRo` (new: the `Proposal`'s own files only had the owned object). Unlike a `KeyValue`, a
+  `Proposal` can fail to decode (an element not UTF-8) and can fail to marshal: **a content marshals iff every present
+  `Proposal`'s `ids` are UTF-8** (`qpRrMarshals`), which the `Append` spec takes and passes to each `Proposal`'s; the
+  decoder's validity carries both the unknown fields and the UTF-8 (`qpRrPropOk`, `qpRrPropDecodeInto_ok`), so a decoded
+  content marshals (`qpRrDecodeC_valid`). Linked over `PbRecorderResponse_ProposalCodecOkLinked.lean`'s results.
+- **`ProposerMessage.Proposal`** (2026-12-04, helper pb37-h-qpx4, branch `pb37-qpx4/2026-12-04`): `RecorderResponse.Proposal`'s
+  scalars and strings with `DecideResponse`'s repeated element field (`client_batches = 5`, its elements
+  `ProposerMessage.ClientBatch`es), every file assembled from the two types' files (scratch `pb37-h-qpx4/gen/`: each
+  renamed, `ren_dr.py`/`ren_rrp.py`, then spliced by `asm_size*.py`, `asm_app.py` and by hand). The content holds both
+  lists (`ids`, `batches`); a content **marshals** iff every string is UTF-8 and every element's `Id` and messages are
+  (`qpPmPropMarshals`, the `Append` spec's premise and the round trip's). The objects are `DecideResponse`'s (`OwnP l c sc
+  ss ps`, the witness the level's flag and the elements' `qpPmPropSubFresh`) with the scalar fields and `Ids` added
+  (`qpPmPropFields`, as `RecorderResponse.Proposal`'s: the carrier holds them `↦□` with the strings `↦*□`, the owned
+  object `Ids` at some fraction, the decoded one `Ids` with its capacity). The proofs run the two templates in sequence:
+  `Size` the scalar joins and the `Ids` loop (`qpPmPropPre0`, then `qpPmProp_idsStep`) before the element loop, whose
+  starting sum is `qpPmPropPre` (scalars and strings); `Append` likewise, the bytes before the elements
+  `qpPmPropPreBI`, the element's size bound `qpPmBatchAppend_bound` over any prefix bounded by `qpPmPropPreBI_le`; the
+  second loop's index and element hypotheses renamed (`i1`/`e1` for the first) as `ConfState`'s. `DecodeField` and
+  `Decode` take `depth ≥ 3` (an element decoded at `depth - 1`). `PbProposerMessage_ProposalCodecOkLinked.lean` gives
+  `wp_PbModelDecode` and `wp_PbModelMergeFrom` for `ProposerMessage`'s `Link`.
+- **Left** (the pb37 lead's to assign): `ProposerMessage` (two `int64`s, an optional `Proposal` (as `RecorderResponse`'s,
+  so at `depth ≥ 4`), an `int64`, a repeated `DecidedSlot`). `RecorderResponse`'s files carry a decoded `Proposal`'s
+  UTF-8 (`qpRrPropOk`, `qpRrPropDecodeInto_ok`); if `ProposerMessage`'s need the same of a decoded
+  `ProposerMessage.Proposal`, it needs a decoded `ClientBatch`'s `Id` and messages UTF-8, which
+  `PbProposerMessage_ClientBatchWire.lean` does not state yet (its `qpPmBatchDecodeC_valid` gives the unknown fields
+  only; its decoder checks both).
 
 
 ## The protobuf boundary's stage S4.3 batch E, the response side: the leaves at every depth, `ResponseOp` and `TxnResponse` (2026-12-03 · #37 S4.3 · branch `pb37-s43e/2026-12-03`, helpers pb37-h-s43e3 and pb37-h-s43e4)
@@ -44562,7 +44590,7 @@ axiom, `sorry`, opaque, `TrustedCode` or premise added; `PbCodecOk`/`PbModelC`/`
   (`txnRespMergeC`: `src`'s flag set wins, as `RangeResponse`'s `More`). Each group checks in under a minute.
 - **The size-cache argument** (`etc/cachedsize-allow.txt`, 15 entries): the request side's.
 
-## The protobuf boundary's stage S4.3 batch G: `mvccpb.Event` (2026-12-04 · #37 S4.3 · branch `pb37-s43g/2026-12-04`, helper pb37-h-s43g)
+## The protobuf boundary's stage S4.3 batch G: `mvccpb.Event`, `WatchCreateRequest`, `WatchRequest`, `WatchResponse` (2026-12-04 · #37 S4.3 · branch `pb37-s43g/2026-12-04`, helper pb37-h-s43g; continued by pb37-h-s43h, pb37-h-s43i, pb37-h-s43j)
 
 `mvccpb.Event` (`pbEventC`, `pbEventO`, `Proof|Spec/go_etcd_io/etcd/api/v3/mvccpb/`) gets `PbCodecOk` and `PbOwnedOk`,
 closed (`PbEventCodecOkLinked.lean`, `#print axioms`: Lean's three). It is `PutResponse`'s files with both sub-messages
@@ -44613,6 +44641,35 @@ member and the induction removed (generated from them by scratch scripts, `pb37-
   `MergeFrom`/`DecodeField` take the members' specs.
 - Cached-size allow-list: `RequestOp`'s nested argument without the induction. Nothing registered; no axiom,
   `sorry`, opaque, `TrustedCode` or premise added.
+
+**`WatchResponse`** (helper pb37-h-s43j, branch `pb37-s43j/2026-12-04`; `pbWatchRespC`, `pbWatchRespO`): `PbCodecOk`
+and `PbOwnedOk` closed (`PbWatchResponseCodecOkLinked.lean`, `#print axioms`: Lean's three), the last type of batch
+G. A header, five scalars (`watch_id`, `created`, `canceled`, `compact_revision`, `fragment`), a proto3 string
+(`cancel_reason`) and a repeated `mvccpb.Event` last (field 11): `RangeResponse`'s files with nested elements,
+`LeaseTimeToLiveResponse`'s order (the repeated field last) and `AuthenticateResponse`'s string:
+- **Content and wire** (`PbWatchResponseWire.lean`): `eventRep*` as `DeleteRangeResponse`'s `kvRep*`; a content
+  **marshals** iff its string is valid UTF-8 (the round trip takes it, the decoder refuses another); the decoded
+  size at most twice the input (an event's enum; `watchResp_eventRec_le`: an event decoded from `m` bytes has a
+  record of at most `2 (varintSize m + m) + 1` bytes). The decoder is depth-free (`watchRespDecodeInto`), its
+  `Decode`/`DecodeField` specs taking `3 ≤ depth`, as `LeaseTimeToLiveResponse`'s take `2 ≤ depth`: an event is
+  decoded at `depth - 1`, and `Event`'s decoder spec takes `2 ≤ depth`, so a depth-indexed model would need one of
+  `Event` at depth 1, which it has not. `Unmarshal` (10000) discharges it; no other caller.
+- **Objects** (`PbWatchResponse.lean`): `RangeResponse`'s, with `eventFz` (an `Event`'s carrier and unknown
+  fields, the parent carrier's element), `eventsFz_agree`, `eventsRoC_fz`/`_valid`, and `eventDecSt_freezeRo` (a
+  decoded `Event` frozen whole, its sub-messages then its level's `pbMsg_alloc`, as `PbTxnResponse.lean`'s
+  `putRespDecSt_freezeRo`: `eventDecSt_freeze` gives an owned `Event`, the parent's slice holds frozen ones); the
+  levels are the header's and each event's `eventLevels`.
+- **Proofs**: the six scalar `if`s of `Size`, `Append` and `MergeFrom` are joined (`wp_join`), so the event loop is
+  proved once per header case (not per scalar case): `Size` into the running sum (`watchRespS1`..`S6`), `Append`
+  into the buffer (`watchRespVarPart`/`BoolPart`/`StrPart`, the goal's lists normalized by `simp only` before
+  `iexists`), `MergeFrom` into the decoded state at the content merged so far (`watchRespMergeAt`, an `abbrev` so that
+  `iexact` sees through its projections). `Append`'s elements go through `watchRespEventAppendRo` (`Event`'s
+  `Append` on a frozen element, under its witness when cached; its bound `bs.length + eventSize < 2^48` from
+  `watchResp_evBound`). Generated in part by scratch scripts (`pb37-h-s43j/gen/`: `mk_size.py` from
+  `RangeResponse`'s `Size`, `mk_append.py`, `mk_cok.py`).
+- Cached-size allow-list: `RangeResponse`'s nested argument with nested elements (`watchRespEventAppendRo` passing
+  an event's sub-messages' witnesses to `Event`'s `Append`). Nothing registered; no axiom, `sorry`, opaque,
+  `TrustedCode` or premise added.
 
 
 ## `recoverSnapshot`'s two `proto` callees proved through the per-type model methods (2026-12-04 · #37 crash line · branch `pb37-crash/2026-12-04`, helper pb37-h-crash)

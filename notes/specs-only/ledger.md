@@ -14806,3 +14806,30 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retired).
 - **Decision.** Approved by coordinator-E, #50 7399957543 (the restatement of
   `notes/axiom-review/semver-parse.md`, verbatim).
+## 2026-12-04: `memBucketsOk` defined (B1); `Recover.spec` takes B6′, `Recover.specFolded`'s owned case B9
+
+- **Spec.** `membership.memBucketsOk`/`clusterImageOk` (`InvRest.lean`; an opaque of the cluster `c` with no law
+  until this entry), and through it the axioms `membership.RaftCluster.Recover.wp_proof` (premise) and
+  `membership.clusterImageOk_restModel.wp_proof` (post); the pending hypothesis `Recover.specFolded`; the proved
+  specs `EtcdServer.applySnapshot.specSnapM`, `applyAll.specSnapM`, `bootstrappedCluster.Finalize.spec`.
+- **Defect.** No fact the `Recover` proof needs follows from an opaque with no law; and defined over the buckets
+  alone (as it must be), the opaque's docstring clauses about `c` (its local member among the members; the static
+  cluster's members with the directory's peer URLs) are lost, which makes `Recover.wp_proof` false at the
+  statement level: an image without the local member loads in Go and breaks `rcLocalIn`; an image with other peer
+  URLs makes `Members()` contradict `bootOk`'s persistent `Hmembers`. The ids-only premise B6 (as ruled on #50
+  7368519976) blocks the first, not the second.
+- **Evidence.** `notes/axiom-review/membuckets-def.md` (`examples/axiomcx/membucketsdef`, `TestImageFactsNotInDefinition`
+  (a), (b); `TestDefImagesRecover`, `TestKeyIdMismatch`, `TestInvalidUTF8`); `notes/recover-proof.md`, "B1 (2026-12-04)".
+- **Change.** `memBucketsOk ms mem rem cl` the packet's five clauses (`c` dropped: `clusterImageOk r ms`), with
+  `apply.clusterDowngradeKey`, `apply.MemberM.utf8Ok`. **B6′**: `Recover.spec` takes `∀ k, (mem' !! k).map
+  peerURLs = (mem !! k).map peerURLs` (the image's members the in-memory ones, by id and peer URLs), and so does
+  `specFolded`'s shared case; its docstring and `notes/membership-plan.md` name its limit (static membership:
+  `MemberUpdate` breaks it; to be generalized with the membership work). **B9**: `specFolded`'s owned case takes
+  `(mem' !! lid).isSome ∧ size mem' ≤ 2^62`. Discharges, all proved, no new trust: `applySnapshot.specSnapM`
+  gains `hpeer` (the image's members `r0`'s by peer URLs), from `snapRecv_imageR`/`snapRecv_imageOnR` (now also
+  returning it, from the model lemma `committed_peerURLs_eq`: the rest model's members' peer URLs at any committed
+  log are the boot log's), with `applyAll.specSnapM`'s members premise widened from ids to peer URLs
+  (`restReplay_memPeers`, `srvRestR_img`); `Finalize.spec`'s restart premise gains B9, from `bootClusterImageR`'s
+  premises (`restModel_local_size`). Trust: −1 opaque (`membership.memBucketsOk`).
+- **Decision.** Approved by coordinator-E, #50 7402647883 (the packet, with B6′ and B9; the limit recorded as a
+  named limit).
