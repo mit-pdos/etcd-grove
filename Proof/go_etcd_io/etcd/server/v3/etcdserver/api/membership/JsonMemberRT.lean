@@ -72,7 +72,6 @@ theorem membership.jEmpty_at {bs X : List w8} {j : Nat} {o c : w8} (h : bs.drop 
   unfold membership.jEmpty
   rw [if_pos hj, membership.skip_at h1 hc, hg]
   simp only [Option.map_some]
-  rfl
 
 theorem membership.jMem_at {bs X : List w8} {k : Nat} (key : List w8) {c : w8}
     (h : bs.drop k = membership.jquoted key ++ 58#8 :: c :: X) (hk : membership.plainStr key)
@@ -83,7 +82,7 @@ theorem membership.jMem_at {bs X : List w8} {k : Nat} (key : List w8) {c : w8}
     simpa using this
   obtain ⟨hu1, hu2⟩ := unq_okB bs (k + 1) key (58#8 :: c :: X) hk h1
   have h2 : bs.drop (k + 1 + key.length + 1) = 58#8 :: c :: X := by
-    have := membership.drop_app (A := key ++ [34#8]) (i := k + 1) (by rw [h1]; simp)
+    have := membership.drop_app (A := key ++ [34#8]) (X := 58#8 :: c :: X) (i := k + 1) (by rw [h1]; simp)
     simpa [Nat.add_assoc] using this
   obtain ⟨-, hlt⟩ := membership.drop_get h2
   obtain ⟨hg0, -⟩ := membership.drop_get h0
@@ -112,7 +111,6 @@ theorem membership.jStr_at {bs X : List w8} {i : Nat} (s : List w8) (h : bs.drop
   dsimp only
   rw [if_pos rfl, h1, h2]
   congr 3
-  omega
 
 theorem membership.jUint_at {bs X : List w8} {i : Nat} (x : w64) {c : w8}
     (h : bs.drop i = decU64 x ++ c :: X) (hc : numEnd c) :
@@ -131,13 +129,10 @@ theorem membership.jUint_at {bs X : List w8} {i : Nat} (x : w64) {c : w8}
   have hd110 : d ≠ W8 110 := by
     intro e; subst e; exact absurd hdd (by decide)
   have hlt : uint.nat x ≤ membership.maxU64 := by
-    have := x.isLt; simp only [uint.nat]; omega
+    have := x.isLt; simp only [uint.nat, membership.maxU64] at *; omega
   have hr : uintRes d ((bs.drop i).take (scanL (bs.drop i) true).2) membership.maxU64 = (uint.nat x, 0) := by
     rw [h, hsc]
     simp only [List.take_left']
-    have htk : (JsonScan.decN (uint.nat x) ++ c :: X).take (JsonScan.decN (uint.nat x)).length =
-        JsonScan.decN (uint.nat x) := by simp
-    rw [htk]
     have hdt : digitsT (JsonScan.decN (uint.nat x)) membership.maxU64 = some (uint.nat x) := by
       simp only [digitsT]
       rw [if_pos ⟨JsonScan.decN_ne_nil _, JsonScan.decN_digits _, by rw [JsonScan.valD_decN]; exact hlt⟩,
@@ -169,7 +164,7 @@ theorem membership.jBool_true_at {bs X : List w8} {i : Nat} {c : w8} (h : bs.dro
   rw [he]
   simp only [Option.map_some]
   have : (116#8 : w8) = W8 116 := by decide
-  simp [this]
+  rw [if_pos (Or.inl this), decide_eq_true this]
   rfl
 
 /-! ## The URL lists -/
@@ -213,21 +208,19 @@ theorem membership.strsLoop_at (bs X : List w8) : ∀ (xs : List GoString) (k f 
       dsimp only
       rw [if_neg (by decide)]
       simp [membership.jsonStrs]
-      constructor
-      · decide
-      · rfl
     · simp only [hx, ↓reduceIte, List.singleton_append, List.cons_append, List.append_assoc] at hd
       rw [membership.jNext_at hd (by decide)]
       dsimp only
       rw [if_pos (by decide)]
       have hd2 := membership.drop_app (A := [W8 44]) (by rw [hd]; rfl)
       simp only [List.length_singleton] at hd2
+      rw [if_pos rfl, show (false || decide ((W64 0 : w64) = W64 2)) = false by decide]
       rw [ih _ f' _ hx (by simp at hf; omega) hd2]
-      simp only [List.map_cons, List.append_assoc, List.singleton_append, List.cons.injEq, Prod.mk.injEq,
-        true_and]
-      refine ⟨by simp, by decide, ?_⟩
-      simp [membership.jsonStrs_cons, hx]
-      omega
+      have hl : (membership.jsonStrs (x :: xs)).length =
+          (jsonQuote x).length + 1 + (membership.jsonStrs xs).length := by
+        rw [membership.jsonStrs_cons]; simp [hx] <;> omega
+      rw [hl]
+      simp <;> omega
 
 /-- **`jdec_S_string` on `json.Marshal` of a string slice** (`null` for a nil slice, else an array),
 into a slice still nil. -/
@@ -239,7 +232,7 @@ theorem membership.decStrs_at {bs X : List w8} {i : Nat} (isNil : Bool) (xs : Li
   cases isNil with
   | true =>
     have h' : bs.drop i = 110#8 :: ([117#8, 108#8, 108#8] ++ c :: X) := by
-      rw [h]; simp [membership.jsonStrSlice]; rfl
+      rw [h]; simp [membership.jsonStrSlice]
     unfold membership.decStrs
     rw [membership.jAt_at h' (by decide)]
     dsimp only
@@ -250,19 +243,18 @@ theorem membership.decStrs_at {bs X : List w8} {i : Nat} (isNil : Bool) (xs : Li
     by_cases hx : xs = []
     · subst hx
       have h' : bs.drop i = 91#8 :: 93#8 :: c :: X := by
-        rw [h]; simp [membership.jsonStrSlice, membership.jsonStrs]; decide
+        rw [h]; simp [membership.jsonStrSlice, membership.jsonStrs]
       rw [membership.jAt_at h' (by decide)]
       dsimp only
       rw [if_neg (by decide), if_neg (by decide), membership.jEmpty_at h' (by decide)]
       simp [membership.jsonStrSlice, membership.jsonStrs]
-      decide
     · obtain ⟨x, xs', rfl⟩ : ∃ x xs', xs = x :: xs' := by
         cases xs with
         | nil => exact absurd rfl hx
         | cons x xs' => exact ⟨x, xs', rfl⟩
       have h' : bs.drop i = 91#8 :: 34#8 :: (quoteFrom x 0 ++ [W8 34] ++
           (if xs' = [] then [] else [W8 44] ++ membership.jsonStrs xs') ++ [W8 93] ++ c :: X) := by
-        rw [h]; simp [membership.jsonStrSlice, membership.jsonStrs_cons, jsonQuote]; decide
+        rw [h]; simp [membership.jsonStrSlice, membership.jsonStrs_cons, jsonQuote]
       rw [membership.jAt_at h' (by decide)]
       dsimp only
       rw [if_neg (by decide), if_neg (by decide), membership.jEmpty_at h' (by decide)]
@@ -360,15 +352,15 @@ theorem membership.memCont_L {bs Z : List w8} {k : Nat} (f : Nat) (b : Bool) (st
       have := membership.drop_app (A := go!",\"isLearner\":") (X := go!"true" ++ d :: Z)
         (by rw [h]; simp)
       exact membership.drop_idx this (by simp)
-    refine (membership.memCont_member go!"isLearner" hb membership.plain_lits.2.2.1 (by decide) ?_).trans ?_
-    · unfold membership.memMember
+    have hm : membership.memMember bs (k + 1 + (go!"isLearner").length + 3) go!"isLearner" st =
+        some ({ st with m := { st.m with isLearner := true } }, k + 1 + (go!"isLearner").length + 3 + 4) := by
+      unfold membership.memMember
       rw [membership.memFieldOf_lits.2.2.1]
       simp only [membership.memField]
       rw [membership.jBool_true_at hv hd]
-      rfl
-    · simp only [↓reduceIte, membership.w64_ne02, Bool.or_false]
-      congr 1
-      simp
+      all_goals first | rfl | (simp [membership.w64_ne02, membership.SRes.apply]; done)
+    rw [membership.memCont_member go!"isLearner" hb membership.plain_lits.2.2.1 (by decide) hm]
+    exact congrArg (fun n => membership.memCont bs f n _) (by simp <;> omega)
 
 /-- The optional `name` member, decoded. -/
 theorem membership.memCont_N {bs Z : List w8} {k : Nat} (f : Nat) (n : List w8) (st : membership.MemSt)
@@ -385,15 +377,16 @@ theorem membership.memCont_N {bs Z : List w8} {k : Nat} (f : Nat) (n : List w8) 
     have hv : bs.drop (k + 1 + (go!"name").length + 3) = jsonQuote n ++ Z := by
       have := membership.drop_app (A := go!",\"name\":") (X := jsonQuote n ++ Z) (by rw [h]; simp)
       exact membership.drop_idx this (by simp)
-    refine (membership.memCont_member go!"name" hb membership.plain_lits.2.2.2.1 (by decide) ?_).trans ?_
-    · unfold membership.memMember
+    have hm : membership.memMember bs (k + 1 + (go!"name").length + 3) go!"name" st =
+        some ({ st with m := { st.m with name := quoteDec n 0 } },
+          k + 1 + (go!"name").length + 3 + (jsonQuote n).length) := by
+      unfold membership.memMember
       rw [membership.memFieldOf_lits.2.2.2.1]
       simp only [membership.memField]
       rw [membership.jStr_at n hv]
-      rfl
-    · simp only [↓reduceIte, membership.w64_ne02, Bool.or_false]
-      congr 1
-      simp; omega
+      all_goals first | rfl | (simp [membership.w64_ne02, membership.SRes.apply]; done)
+    rw [membership.memCont_member go!"name" hb membership.plain_lits.2.2.2.1 (by decide) hm]
+    exact congrArg (fun n => membership.memCont bs f n _) (by simp <;> omega)
 
 /-- The optional `clientURLs` member, decoded into a client-URL list still nil. -/
 theorem membership.memCont_C {bs Z : List w8} {k : Nat} (f : Nat) (cs : List GoString)
@@ -415,15 +408,16 @@ theorem membership.memCont_C {bs Z : List w8} {k : Nat} (f : Nat) (cs : List GoS
       have := membership.drop_app (A := go!",\"clientURLs\":") (X := membership.jsonStrSlice false cs ++ d :: Z)
         (by rw [h]; simp)
       exact membership.drop_idx this (by simp)
-    refine (membership.memCont_member go!"clientURLs" hb membership.plain_lits.2.2.2.2 (by decide) ?_).trans ?_
-    · unfold membership.memMember
+    have hm : membership.memMember bs (k + 1 + (go!"clientURLs").length + 3) go!"clientURLs" st =
+        some ({ st with m := { st.m with clientURLs := cs.map (quoteDec · 0) }, clientNil := false },
+          k + 1 + (go!"clientURLs").length + 3 + (membership.jsonStrSlice false cs).length) := by
+      unfold membership.memMember
       rw [membership.memFieldOf_lits.2.2.2.2]
       simp only [membership.memField]
       rw [hn, membership.decStrs_at false cs hv]
-      rfl
-    · simp only [Bool.false_eq_true, ↓reduceIte, membership.SRes.apply, Bool.or_false]
-      congr 1
-      simp; omega
+      all_goals first | rfl | (simp [membership.w64_ne02, membership.SRes.apply]; done)
+    rw [membership.memCont_member go!"clientURLs" hb membership.plain_lits.2.2.2.2 (by decide) hm]
+    exact congrArg (fun n => membership.memCont bs f n _) (by simp <;> omega)
 
 /-- **The state the decoder leaves for `memberEncB pn mm`**: the member's id and learner flag, its strings
 as decoded back (`quoteDec`), the peer-URL list nil iff written `null`, the client-URL list nil iff empty
@@ -450,7 +444,7 @@ theorem membership.memberEncB_split (pn : Bool) (mm : apply.MemberM) :
       (membership.encS pn mm ++ (membership.encL mm ++ (membership.encN mm ++ (membership.encC mm ++
         [W8 125]))))))) := by
   unfold membership.memberEncB membership.encS membership.encL membership.encN membership.encC
-  simp only [List.append_assoc, List.singleton_append]
+  simp only [List.append_assoc, List.singleton_append, List.cons_append, List.nil_append]
 
 theorem membership.encS_head (pn : Bool) (mm : apply.MemberM) :
     ∃ c Y, membership.encS pn mm = c :: Y ∧ spB c = false := by
@@ -464,7 +458,7 @@ theorem membership.encNC_head (mm : apply.MemberM) :
   unfold membership.encN membership.encC
   by_cases h2 : mm.name = []
   · by_cases h3 : mm.clientURLs = []
-    · exact ⟨_, _, by simp [h2, h3]; rfl, Or.inr (by decide)⟩
+    · exact ⟨W8 125, [], by simp [h2, h3], Or.inr (by decide)⟩
     · exact ⟨_, _, by simp [h2, h3]; rfl, Or.inl rfl⟩
   · exact ⟨_, _, by simp [h2]; rfl, Or.inl rfl⟩
 
@@ -474,7 +468,7 @@ theorem membership.encLNC_head (mm : apply.MemberM) :
   by_cases h1 : mm.isLearner
   · exact ⟨_, _, by unfold membership.encL; simp [h1]; rfl, Or.inl rfl⟩
   · obtain ⟨d, Z, h, hd⟩ := membership.encNC_head mm
-    exact ⟨d, Z, by unfold membership.encL; simp [h1, h], hd⟩
+    exact ⟨d, Z, by unfold membership.encL; rw [if_neg h1, List.nil_append]; exact h, hd⟩
 
 /-- The state after the optional members. -/
 def membership.tailSt (mm : apply.MemberM) (st : membership.MemSt) : membership.MemSt :=
@@ -514,10 +508,23 @@ theorem membership.memCont_tail (bs : List w8) (k g : Nat) (mm : apply.MemberM) 
   rw [membership.memCont_close _ hE]
   rfl
 
-/-- **The decoder's run over `json.Marshal` of a member**, from a `Member{ID: id0}`. -/
-theorem membership.memRunT_encB (pn : Bool) (mm : apply.MemberM) (id0 : w64) :
-    membership.memRunT ⟨id0, [], false, [], [], true⟩ (membership.memberEncB pn mm) =
-      some (membership.encSt pn mm) := by
+/-- A suffix by its prefix. -/
+theorem membership.drop_eq {bs A X : List w8} {n : Nat} (h : bs = A ++ X) (hn : A.length = n) :
+    bs.drop n = X := by
+  subst h hn; simp
+
+/-- The state after the id and the peer URLs of `memberEncB pn mm`, from `m0`. -/
+def membership.encSt2 (m0 : apply.MemberM) (pn : Bool) (mm : apply.MemberM) : membership.MemSt :=
+  ⟨{ m0 with id := mm.id, peerURLs := (membership.SRes.apply (if pn && decide (mm.peerURLs = []) then .null
+      else .arr (mm.peerURLs.map (quoteDec · 0))) m0.peerURLs true).1 },
+    (membership.SRes.apply (if pn && decide (mm.peerURLs = []) then .null
+      else .arr (mm.peerURLs.map (quoteDec · 0))) m0.peerURLs true).2, true, false⟩
+
+/-- **The decoder's run over `json.Marshal` of a member, from any initial member `m0`** (its URL lists
+nil, as `memSt0` starts them): it ends, with `tailSt` of `encSt2`. -/
+theorem membership.memRunT_encB_any (pn : Bool) (mm : apply.MemberM) (m0 : apply.MemberM) :
+    membership.memRunT m0 (membership.memberEncB pn mm) =
+      some (membership.tailSt mm (membership.encSt2 m0 pn mm)) := by
   obtain ⟨fId, fPeer, -, -, -⟩ := membership.memFieldOf_lits
   obtain ⟨pId, pPeer, -, -, -⟩ := membership.plain_lits
   have hsplit := membership.memberEncB_split pn mm
@@ -536,34 +543,36 @@ theorem membership.memRunT_encB (pn : Bool) (mm : apply.MemberM) (id0 : w64) :
     exact (JsonScan.isDig_ne d0 this).1
   have h1 : bs.drop 1 = membership.jquoted go!"id" ++ 58#8 :: d0 :: (ds ++ (go!",\"peerURLs\":" ++
       (membership.encS pn mm ++ (membership.encL mm ++ (membership.encN mm ++ (membership.encC mm ++
-        [W8 125])))))) := by
-    have := membership.drop_app (A := [W8 123]) (i := 0) (by rw [h0]; rfl)
-    rw [this, ← hD]; simp [membership.jquoted]
+        [W8 125])))))) :=
+    membership.drop_eq (A := [W8 123]) (by rw [hsplit, hD]; simp [membership.jquoted]) (by simp)
   have h6 : bs.drop (1 + (go!"id").length + 3) = decU64 mm.id ++ 44#8 :: (go!"\"peerURLs\":" ++
       (membership.encS pn mm ++ (membership.encL mm ++ (membership.encN mm ++ (membership.encC mm ++
-        [W8 125]))))) := by
-    have := membership.drop_app (A := [W8 123] ++ go!"\"id\":") (i := 0) (by rw [h0]; simp)
-    exact membership.drop_idx (by rw [this]; rfl) (by simp)
+        [W8 125]))))) :=
+    membership.drop_eq (A := W8 123 :: go!"\"id\":") (by rw [hsplit]; simp) (by simp)
   obtain ⟨cS, YS, hS, hcS⟩ := membership.encS_head pn mm
   obtain ⟨dT, ZT, hT, hdT⟩ := membership.encLNC_head mm
   have hP : bs.drop (1 + (go!"id").length + 3 + (decU64 mm.id).length) = W8 44 ::
       (membership.jquoted go!"peerURLs" ++ 58#8 :: cS :: (YS ++ (membership.encL mm ++
-        (membership.encN mm ++ (membership.encC mm ++ [W8 125]))))) := by
-    have := membership.drop_app (A := decU64 mm.id) h6
-    rw [this, ← List.cons_append, ← hS]; simp [membership.jquoted]
+        (membership.encN mm ++ (membership.encC mm ++ [W8 125]))))) :=
+    membership.drop_eq (A := W8 123 :: go!"\"id\":" ++ decU64 mm.id)
+      (by rw [hsplit, hS]; simp [membership.jquoted]) (by simp <;> omega)
   have hSv : bs.drop (1 + (go!"id").length + 3 + (decU64 mm.id).length + 1 + (go!"peerURLs").length + 3) =
-      membership.encS pn mm ++ dT :: ZT := by
-    have := membership.drop_app (A := W8 44 :: (membership.jquoted go!"peerURLs" ++ [58#8])) hP
-    rw [← hT, ← hS]
-    exact membership.drop_idx (by rw [this]; simp) (by simp [membership.jquoted]; omega)
+      membership.encS pn mm ++ dT :: ZT :=
+    membership.drop_eq (A := W8 123 :: go!"\"id\":" ++ decU64 mm.id ++ go!",\"peerURLs\":")
+      (by rw [hsplit, ← hT]; simp) (by simp <;> omega)
+  have hTL : bs.drop (1 + (go!"id").length + 3 + (decU64 mm.id).length + 1 + (go!"peerURLs").length + 3 +
+      (membership.encS pn mm).length) = membership.encL mm ++ (membership.encN mm ++
+        (membership.encC mm ++ [W8 125])) :=
+    membership.drop_eq (A := W8 123 :: go!"\"id\":" ++ decU64 mm.id ++ go!",\"peerURLs\":" ++
+      membership.encS pn mm) (by rw [hsplit]; simp) (by simp <;> omega)
   -- fuel
-  have hlen : 4 ≤ bs.length := by rw [hsplit]; simp; omega
+  have hlen : 4 ≤ bs.length := by rw [hsplit]; simp
   obtain ⟨g, hg⟩ : ∃ g, bs.length + 1 = g + (if mm.clientURLs = [] then 0 else 1) +
       (if mm.name = [] then 0 else 1) + (if mm.isLearner then 1 else 0) + 1 + 1 :=
     ⟨bs.length - 1 - ((if mm.clientURLs = [] then 0 else 1) + (if mm.name = [] then 0 else 1) +
       (if mm.isLearner then 1 else 0)), by split <;> split <;> split <;> omega⟩
-  suffices hrun : ∃ kf, membership.memLoop bs (bs.length + 1) 1 (membership.memSt0 ⟨id0, [], false, [], [], true⟩) =
-      some (membership.encSt pn mm, kf) by
+  suffices hrun : ∃ kf, membership.memLoop bs (bs.length + 1) 1 (membership.memSt0 m0) =
+      some (membership.tailSt mm (membership.encSt2 m0 pn mm), kf) by
     obtain ⟨kf, hkf⟩ := hrun
     unfold membership.memRunT membership.decMember
     rw [membership.jAt_at h0 (by decide)]
@@ -572,43 +581,48 @@ theorem membership.memRunT_encB (pn : Bool) (mm : apply.MemberM) (id0 : w64) :
     dsimp only
     rw [hkf]
     rfl
-  rw [hg]
-  refine ⟨_, (membership.memLoop_step (membership.jMem_at go!"id" h1 pId hd0) ?_).trans ?_⟩
-  rotate_left
-  · unfold membership.memMember
+  -- the id
+  have hm1 : membership.memMember bs (1 + (go!"id").length + 3) go!"id"
+      (membership.memSt0 m0) =
+      some (⟨{ m0 with id := mm.id }, true, true, false⟩,
+        1 + (go!"id").length + 3 + (decU64 mm.id).length) := by
+    unfold membership.memMember
     rw [fId]
     simp only [membership.memField]
     rw [membership.jUint_at mm.id h6 JsonScan.numEnd_comma]
-    rfl
-  refine (membership.memCont_member go!"peerURLs" hP pPeer hcS ?_).trans ?_
-  rotate_left
-  · unfold membership.memMember
+    all_goals first | rfl | (simp [membership.w64_ne02, membership.memSt0]; done)
+  -- the peer URLs
+  have hm2 : membership.memMember bs
+      (1 + (go!"id").length + 3 + (decU64 mm.id).length + 1 + (go!"peerURLs").length + 3) go!"peerURLs"
+      ⟨{ m0 with id := mm.id }, true, true, false⟩ =
+      some (membership.encSt2 m0 pn mm,
+        1 + (go!"id").length + 3 + (decU64 mm.id).length + 1 + (go!"peerURLs").length + 3 +
+          (membership.encS pn mm).length) := by
+    unfold membership.memMember
     rw [fPeer]
-    simp only [membership.memField, membership.memSt0]
-    rw [membership.decStrs_at _ mm.peerURLs hSv]
-    rfl
-  -- the optional members
-  have hTL : bs.drop (1 + (go!"id").length + 3 + (decU64 mm.id).length + 1 + (go!"peerURLs").length + 3 +
-      (membership.encS pn mm).length) = membership.encL mm ++ (membership.encN mm ++
-        (membership.encC mm ++ [W8 125])) := by
-    have := membership.drop_app hSv
-    rw [this, hT]
-  refine (membership.memCont_tail bs _ g mm _ (membership.drop_idx hTL ?_) rfl).trans ?_
-  · simp [membership.encS]
-  have fin : ∀ (s : membership.MemSt) (n : Nat), s = membership.encSt pn mm →
-      some (s, n) = some (membership.encSt pn mm, n) := by
-    intro s n hs; rw [hs]
-  apply fin
-  unfold membership.tailSt membership.encSt
-  by_cases hb : (pn && decide (mm.peerURLs = [])) = true
-  · have hp : mm.peerURLs = [] := by simp at hb; exact hb.2
-    simp only [hb, ↓reduceIte, membership.SRes.apply, hp, List.map_nil]
+    simp only [membership.memField]
+    rw [membership.decStrs_at (pn && decide (mm.peerURLs = [])) mm.peerURLs hSv]
+    all_goals first | rfl | (simp [membership.encSt2]; done)
+  rw [hg, membership.memLoop_step (membership.jMem_at go!"id" h1 pId hd0) hm1,
+    membership.memCont_member go!"peerURLs" hP pPeer hcS hm2,
+    membership.memCont_tail bs _ g mm _ hTL rfl]
+  exact ⟨_, rfl⟩
+
+/-- **The decoder's run over `json.Marshal` of a member**, from a `Member{ID: id0}`. -/
+theorem membership.memRunT_encB (pn : Bool) (mm : apply.MemberM) (id0 : w64) :
+    membership.memRunT ⟨id0, [], false, [], [], true⟩ (membership.memberEncB pn mm) =
+      some (membership.encSt pn mm) := by
+  rw [membership.memRunT_encB_any]
+  congr 1
+  unfold membership.tailSt membership.encSt membership.encSt2
+  cases hb : (pn && decide (mm.peerURLs = [])) with
+  | true =>
+    have hp : mm.peerURLs = [] := by simp at hb; exact hb.2
     by_cases h1 : mm.isLearner <;> by_cases h2 : mm.name = [] <;> by_cases h3 : mm.clientURLs = [] <;>
-      simp +decide [h1, h2, h3, membership.quoteDec_nil]
-  · simp only [Bool.not_eq_true] at hb
-    simp only [hb, Bool.false_eq_true, ↓reduceIte, membership.SRes.apply]
+      simp [h1, h2, h3, hp, membership.quoteDec_nil, membership.SRes.apply]
+  | false =>
     by_cases h1 : mm.isLearner <;> by_cases h2 : mm.name = [] <;> by_cases h3 : mm.clientURLs = [] <;>
-      simp +decide [h1, h2, h3, membership.quoteDec_nil]
+      simp [h1, h2, h3, membership.quoteDec_nil, membership.SRes.apply]
 
 /-- **`json.Marshal` of any member decodes back, without error**, to `encSt`. -/
 theorem membership.memDecodeT_encB (pn : Bool) (mm : apply.MemberM) (id0 : w64) :
@@ -618,12 +632,25 @@ theorem membership.memDecodeT_encB (pn : Bool) (mm : apply.MemberM) (id0 : w64) 
   rw [if_pos (membership.memValid_encB pn mm), membership.memRunT_encB]
   rfl
 
-/-- **Decoding `json.Marshal` of a member never gets stuck.** -/
-theorem membership.memNoStuck_encB (pn : Bool) (mm : apply.MemberM) (id0 : w64) :
-    membership.memNoStuck ⟨id0, [], false, [], [], true⟩ (membership.memberEncB pn mm) := by
+/-- **Decoding `json.Marshal` of a member never gets stuck**, from any initial member. -/
+theorem membership.memNoStuck_encB_any (m0 : apply.MemberM) (pn : Bool) (mm : apply.MemberM) :
+    membership.memNoStuck m0 (membership.memberEncB pn mm) := by
   intro _
-  rw [membership.memRunT_encB]
+  rw [membership.memRunT_encB_any]
   rfl
+
+/-- **Decoding `json.Marshal` of a member never gets stuck**, from a `Member{ID: id0}`
+(`MustReadMembersFromBackend`'s initial member). -/
+theorem membership.memNoStuck_encB (pn : Bool) (mm : apply.MemberM) (id0 : w64) :
+    membership.memNoStuck ⟨id0, [], false, [], [], true⟩ (membership.memberEncB pn mm) :=
+  membership.memNoStuck_encB_any _ pn mm
+
+open go_etcd_io.etcd.server.v3.etcdserver.api in
+/-- **Decoding `json.Marshal` of a member never gets stuck**, from the zero `Member` (the initial
+member of the `/members` slice route, `raftProto`'s `membersElemsOk`, #85). -/
+theorem membership.memNoStuck_encB_zero [GooseExts] (pn : Bool) (mm : apply.MemberM) :
+    membership.memNoStuck (membership.memberM0 (zero_val membership.Member)) (membership.memberEncB pn mm) :=
+  membership.memNoStuck_encB_any _ pn mm
 
 /-- **With valid UTF-8 strings, the decoded member is the member itself.** -/
 theorem membership.encSt_m (pn : Bool) (mm : apply.MemberM) (hn : utf8Valid mm.name)
