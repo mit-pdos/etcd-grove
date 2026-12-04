@@ -431,6 +431,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__shouldPersistCheckpo
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__unsafeLeases
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLeaseExpiredNotifier
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLessor
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.NewHandler
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewHTTP
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelAppend
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelDecode
@@ -4239,6 +4240,10 @@ theorem wp_bootstrapWALFromSnapshotTorn :
 theorem encoding.json.wp_MarshalHashKVResponsePtr :
     encoding.json.MarshalHashKVResponsePtr.spec (GF := GF) (hG := hG) :=
   encoding.json.MarshalHashKVResponsePtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr
+
+theorem leasehttp.wp_NewHandler :
+    leasehttp.NewHandler.spec (GF := GF) (hG := hG) :=
+  leasehttp.NewHandler.wp_proof
 
 theorem mvcc.store.wp_HashStorage :
     mvcc.store.HashStorage.spec (GF := GF) (hG := hG) :=

@@ -3,6 +3,13 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import Perennial.GeneratedProof.errors
+public import Perennial.GeneratedProof.fmt
+public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb
+public import GeneratedProof.go_etcd_io.etcd.server.v3.lease
+public import GeneratedProof.go_etcd_io.etcd.server.v3.lease.leasepb
+public import GeneratedProof.google_golang_org.protobuf.proto
+public import Perennial.GeneratedProof.io
+public import GeneratedProof.net.http
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.server.v3.lease.leasehttp
@@ -27,12 +34,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions]
 
 noncomputable instance leaseHandler_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler where
+  typedPointstoDef l v dq := iprop(
+    "l" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"l" l) v.l' dq ∗
+    "waitch" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"waitch" l) v.waitch' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance leaseHandler_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance leaseHandler_access_load_l (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"l" l) v.l' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"l" l) v.l' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaseHandler_access_store_l (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (l' : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.Lessor) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"l" l) v.l' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"l" l) l' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with l' := l' } : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaseHandler_access_load_waitch (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"waitch" l) v.waitch' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"waitch" l) v.waitch' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaseHandler_access_store_waitch (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (waitch' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"waitch" l) v.waitch' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"waitch" l) waitch' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with waitch' := waitch' } : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end leaseHandler
