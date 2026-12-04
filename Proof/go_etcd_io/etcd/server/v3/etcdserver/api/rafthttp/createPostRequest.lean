@@ -49,7 +49,7 @@ theorem rafthttp.createPostRequest.wp_proof
   (try wp_auto)
   -- the headers
   iunfold http.reqOwn at Hreq
-  icases Hreq with ⟨%hm, #Hhf, Hhm, Hrest⟩
+  icases Hreq with ⟨%hm, #Hhf, Hhm, Hrest, %Hcan0⟩
   ihave #Htpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
   ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
@@ -91,9 +91,12 @@ theorem rafthttp.createPostRequest.wp_proof
   · iunfold http.reqOwn
     iexists hm
     iframe; iframe #
-    iunfold http.reqRest at Hrest
-    iunfold http.reqRest
-    iexact Hrest
+    isplitl [Hrest]
+    · iunfold http.reqRest at Hrest
+      iunfold http.reqRest
+      iexact Hrest
+    · ipureintro
+      repeat' first | exact http.hdrsCanon_nil | refine http.hdrsCanon_hdrSet _ _ _ ?_ (by decide)
   wp_apply (hSetPeer req _ urls uvs Hfit) $$ [Hreq] as ⟨%hs, %Hhs, %Hpu, %Hidem, Hreq⟩
   · iframe; iframe #
   (try wp_auto)
