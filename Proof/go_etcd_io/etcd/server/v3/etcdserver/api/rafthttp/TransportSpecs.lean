@@ -130,9 +130,9 @@ theorem rafthttp.Transport.Handler_ok
     (hZString : zap.String.spec (GF := GF) (hG := hG))
     (hZStrings : zap.Strings.spec (GF := GF) (hG := hG)) :
     rafthttp.Transport.Handler.spec (GF := GF) (hG := hG) :=
-  fun γn t c a Hown Hcov =>
+  fun hmux γn t c a Hown Hcov =>
     rafthttp.Transport.Handler_full hNPH hNSH hNSnH hNewHandler hGet hPServe hSServe hSnServe hARR
-      hNewURLs hStartRemote hIDStringPtr hInfo hZString hZStrings γn t c a Hown Hcov
+      hNewURLs hStartRemote hIDStringPtr hInfo hZString hZStrings hmux γn t c a Hown Hcov
 
 end proof
 

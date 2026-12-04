@@ -16,6 +16,57 @@ noncomputable section
 
 namespace go_etcd_io.etcd.api.v3.etcdserverpb
 
+class WatchCancelRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying WatchCancelRequest.underlying WatchCancelRequest
+  underlying : go.UnderlyingDirectedEq WatchCancelRequest.ty WatchCancelRequest.underlying
+  get_state : ∀ (x : WatchCancelRequest), go.IsGoStepPureDetTagged under (StructFieldGet WatchCancelRequest.underlying go!"state") #x (Val #(x.state'))
+  set_state : ∀ (x : WatchCancelRequest) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet WatchCancelRequest.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : WatchCancelRequest)))
+  get_WatchId : ∀ (x : WatchCancelRequest), go.IsGoStepPureDetTagged under (StructFieldGet WatchCancelRequest.underlying go!"WatchId") #x (Val #(x.WatchId'))
+  set_WatchId : ∀ (x : WatchCancelRequest) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet WatchCancelRequest.underlying go!"WatchId") (PairV #x #y) (Val #(({ x with WatchId' := y } : WatchCancelRequest)))
+  get_unknownFields : ∀ (x : WatchCancelRequest), go.IsGoStepPureDetTagged under (StructFieldGet WatchCancelRequest.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
+  set_unknownFields : ∀ (x : WatchCancelRequest) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet WatchCancelRequest.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : WatchCancelRequest)))
+  get_sizeCache : ∀ (x : WatchCancelRequest), go.IsGoStepPureDetTagged under (StructFieldGet WatchCancelRequest.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
+  set_sizeCache : ∀ (x : WatchCancelRequest) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet WatchCancelRequest.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : WatchCancelRequest)))
+  method_set : go.MethodSetIs WatchCancelRequest.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType WatchCancelRequest.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetWatchId", (some (go.signature.Signature [] false [go.int64]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType WatchCancelRequest.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelAppend" WatchCancelRequest.PbModelAppend.impl
+  ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelClone" WatchCancelRequest.PbModelClone.impl
+  ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelDecode" WatchCancelRequest.PbModelDecode.impl
+  ptr_PbModelDecodeField_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelDecodeField" WatchCancelRequest.PbModelDecodeField.impl
+  ptr_PbModelIsInit_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelIsInit" WatchCancelRequest.PbModelIsInit.impl
+  ptr_PbModelIsNil_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelIsNil" WatchCancelRequest.PbModelIsNil.impl
+  ptr_PbModelMerge_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelMerge" WatchCancelRequest.PbModelMerge.impl
+  ptr_PbModelMergeFrom_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelMergeFrom" WatchCancelRequest.PbModelMergeFrom.impl
+  ptr_PbModelReset_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelReset" WatchCancelRequest.PbModelReset.impl
+  ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelSelf" WatchCancelRequest.PbModelSelf.impl
+  ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelSize" WatchCancelRequest.PbModelSize.impl
+  ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelUnmarshal" WatchCancelRequest.PbModelUnmarshal.impl
+
+attribute [instance] WatchCancelRequest.TypeAssumptions.type_repr
+  WatchCancelRequest.TypeAssumptions.underlying
+  WatchCancelRequest.TypeAssumptions.get_state
+  WatchCancelRequest.TypeAssumptions.set_state
+  WatchCancelRequest.TypeAssumptions.get_WatchId
+  WatchCancelRequest.TypeAssumptions.set_WatchId
+  WatchCancelRequest.TypeAssumptions.get_unknownFields
+  WatchCancelRequest.TypeAssumptions.set_unknownFields
+  WatchCancelRequest.TypeAssumptions.get_sizeCache
+  WatchCancelRequest.TypeAssumptions.set_sizeCache
+  WatchCancelRequest.TypeAssumptions.method_set
+  WatchCancelRequest.TypeAssumptions.ptr_method_set
+  WatchCancelRequest.TypeAssumptions.ptr_PbModelAppend_unfold
+  WatchCancelRequest.TypeAssumptions.ptr_PbModelClone_unfold
+  WatchCancelRequest.TypeAssumptions.ptr_PbModelDecode_unfold
+  WatchCancelRequest.TypeAssumptions.ptr_PbModelDecodeField_unfold
+  WatchCancelRequest.TypeAssumptions.ptr_PbModelIsInit_unfold
+  WatchCancelRequest.TypeAssumptions.ptr_PbModelIsNil_unfold
+  WatchCancelRequest.TypeAssumptions.ptr_PbModelMerge_unfold
+  WatchCancelRequest.TypeAssumptions.ptr_PbModelMergeFrom_unfold
+  WatchCancelRequest.TypeAssumptions.ptr_PbModelReset_unfold
+  WatchCancelRequest.TypeAssumptions.ptr_PbModelSelf_unfold
+  WatchCancelRequest.TypeAssumptions.ptr_PbModelSize_unfold
+  WatchCancelRequest.TypeAssumptions.ptr_PbModelUnmarshal_unfold
+
 class WatchProgressRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying WatchProgressRequest.underlying WatchProgressRequest
   underlying : go.UnderlyingDirectedEq WatchProgressRequest.ty WatchProgressRequest.underlying
@@ -1037,65 +1088,6 @@ attribute [instance] MemberAddRequest.TypeAssumptions.type_repr
   MemberAddRequest.TypeAssumptions.ptr_PbModelSelf_unfold
   MemberAddRequest.TypeAssumptions.ptr_PbModelSize_unfold
   MemberAddRequest.TypeAssumptions.ptr_PbModelUnmarshal_unfold
-
-class MemberAddResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying MemberAddResponse.underlying MemberAddResponse
-  underlying : go.UnderlyingDirectedEq MemberAddResponse.ty MemberAddResponse.underlying
-  get_state : ∀ (x : MemberAddResponse), go.IsGoStepPureDetTagged under (StructFieldGet MemberAddResponse.underlying go!"state") #x (Val #(x.state'))
-  set_state : ∀ (x : MemberAddResponse) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet MemberAddResponse.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : MemberAddResponse)))
-  get_Header : ∀ (x : MemberAddResponse), go.IsGoStepPureDetTagged under (StructFieldGet MemberAddResponse.underlying go!"Header") #x (Val #(x.Header'))
-  set_Header : ∀ (x : MemberAddResponse) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet MemberAddResponse.underlying go!"Header") (PairV #x #y) (Val #(({ x with Header' := y } : MemberAddResponse)))
-  get_Member : ∀ (x : MemberAddResponse), go.IsGoStepPureDetTagged under (StructFieldGet MemberAddResponse.underlying go!"Member") #x (Val #(x.Member'))
-  set_Member : ∀ (x : MemberAddResponse) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet MemberAddResponse.underlying go!"Member") (PairV #x #y) (Val #(({ x with Member' := y } : MemberAddResponse)))
-  get_Members : ∀ (x : MemberAddResponse), go.IsGoStepPureDetTagged under (StructFieldGet MemberAddResponse.underlying go!"Members") #x (Val #(x.Members'))
-  set_Members : ∀ (x : MemberAddResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet MemberAddResponse.underlying go!"Members") (PairV #x #y) (Val #(({ x with Members' := y } : MemberAddResponse)))
-  get_unknownFields : ∀ (x : MemberAddResponse), go.IsGoStepPureDetTagged under (StructFieldGet MemberAddResponse.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
-  set_unknownFields : ∀ (x : MemberAddResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet MemberAddResponse.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : MemberAddResponse)))
-  get_sizeCache : ∀ (x : MemberAddResponse), go.IsGoStepPureDetTagged under (StructFieldGet MemberAddResponse.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
-  set_sizeCache : ∀ (x : MemberAddResponse) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet MemberAddResponse.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : MemberAddResponse)))
-  method_set : go.MethodSetIs MemberAddResponse.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType MemberAddResponse.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetHeader", (some (go.signature.Signature [] false [(go.GoType.PointerType ResponseHeader.ty)]))), (go!"GetMember", (some (go.signature.Signature [] false [(go.GoType.PointerType Member.ty)]))), (go!"GetMembers", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Member.ty))]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType MemberAddResponse.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
-  ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType MemberAddResponse.ty) go!"PbModelAppend" MemberAddResponse.PbModelAppend.impl
-  ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType MemberAddResponse.ty) go!"PbModelClone" MemberAddResponse.PbModelClone.impl
-  ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType MemberAddResponse.ty) go!"PbModelDecode" MemberAddResponse.PbModelDecode.impl
-  ptr_PbModelDecodeField_unfold : MethodUnfold (go.GoType.PointerType MemberAddResponse.ty) go!"PbModelDecodeField" MemberAddResponse.PbModelDecodeField.impl
-  ptr_PbModelIsInit_unfold : MethodUnfold (go.GoType.PointerType MemberAddResponse.ty) go!"PbModelIsInit" MemberAddResponse.PbModelIsInit.impl
-  ptr_PbModelIsNil_unfold : MethodUnfold (go.GoType.PointerType MemberAddResponse.ty) go!"PbModelIsNil" MemberAddResponse.PbModelIsNil.impl
-  ptr_PbModelMerge_unfold : MethodUnfold (go.GoType.PointerType MemberAddResponse.ty) go!"PbModelMerge" MemberAddResponse.PbModelMerge.impl
-  ptr_PbModelMergeFrom_unfold : MethodUnfold (go.GoType.PointerType MemberAddResponse.ty) go!"PbModelMergeFrom" MemberAddResponse.PbModelMergeFrom.impl
-  ptr_PbModelReset_unfold : MethodUnfold (go.GoType.PointerType MemberAddResponse.ty) go!"PbModelReset" MemberAddResponse.PbModelReset.impl
-  ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType MemberAddResponse.ty) go!"PbModelSelf" MemberAddResponse.PbModelSelf.impl
-  ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType MemberAddResponse.ty) go!"PbModelSize" MemberAddResponse.PbModelSize.impl
-  ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType MemberAddResponse.ty) go!"PbModelUnmarshal" MemberAddResponse.PbModelUnmarshal.impl
-
-attribute [instance] MemberAddResponse.TypeAssumptions.type_repr
-  MemberAddResponse.TypeAssumptions.underlying
-  MemberAddResponse.TypeAssumptions.get_state
-  MemberAddResponse.TypeAssumptions.set_state
-  MemberAddResponse.TypeAssumptions.get_Header
-  MemberAddResponse.TypeAssumptions.set_Header
-  MemberAddResponse.TypeAssumptions.get_Member
-  MemberAddResponse.TypeAssumptions.set_Member
-  MemberAddResponse.TypeAssumptions.get_Members
-  MemberAddResponse.TypeAssumptions.set_Members
-  MemberAddResponse.TypeAssumptions.get_unknownFields
-  MemberAddResponse.TypeAssumptions.set_unknownFields
-  MemberAddResponse.TypeAssumptions.get_sizeCache
-  MemberAddResponse.TypeAssumptions.set_sizeCache
-  MemberAddResponse.TypeAssumptions.method_set
-  MemberAddResponse.TypeAssumptions.ptr_method_set
-  MemberAddResponse.TypeAssumptions.ptr_PbModelAppend_unfold
-  MemberAddResponse.TypeAssumptions.ptr_PbModelClone_unfold
-  MemberAddResponse.TypeAssumptions.ptr_PbModelDecode_unfold
-  MemberAddResponse.TypeAssumptions.ptr_PbModelDecodeField_unfold
-  MemberAddResponse.TypeAssumptions.ptr_PbModelIsInit_unfold
-  MemberAddResponse.TypeAssumptions.ptr_PbModelIsNil_unfold
-  MemberAddResponse.TypeAssumptions.ptr_PbModelMerge_unfold
-  MemberAddResponse.TypeAssumptions.ptr_PbModelMergeFrom_unfold
-  MemberAddResponse.TypeAssumptions.ptr_PbModelReset_unfold
-  MemberAddResponse.TypeAssumptions.ptr_PbModelSelf_unfold
-  MemberAddResponse.TypeAssumptions.ptr_PbModelSize_unfold
-  MemberAddResponse.TypeAssumptions.ptr_PbModelUnmarshal_unfold
 
 end go_etcd_io.etcd.api.v3.etcdserverpb
 

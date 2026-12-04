@@ -129,6 +129,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     (HAs : addrsUnclaimed (etcdProgram k₅) (etcdProgAddrs k₅))
     (HDs : dataDirsAbsent (etcdProgram k₅) (etcdProgDirs k₅))
     (Hfips : crypto.fips140.GodebugFips140Off)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (n : Nat)
     (σ : state) (g : GlobalState) (Hg : extsInitGlobal g)
     (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
@@ -193,7 +194,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     unfold etcd_restartN.startAddrs
     simp only [BigSepL.bigSepL_map]
     have hM := hMain hG n k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR (srvLevels_of_max HT)
-      Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Haf Hbuq Hdbo
+      Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Haf Hbuq Hdbo Hmux
     wp_apply hM $$ [Hms5 HresR Htok]
     · iframe; (try iframe #)
       iintro -
@@ -237,7 +238,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofOne)
       (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofRestart) n rId ctxsR bootR Hfips HbgR $$ Hsrvpkg
     have hM := hMain hG n k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR (srvLevels_of_max HT)
-      Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Haf Hbuq Hdbo
+      Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Haf Hbuq Hdbo Hmux
     wp_apply hM $$ [Htok]
     · iframe; (try iframe #)
       iintro %h

@@ -8,7 +8,22 @@ bootstrap restart S4-A translated (`Code/go_etcd_io/etcd/server/v3/etcdserver/ap
 `etc/tcb-baseline.txt` and the collections `server`, `snapshot`, `etcd-dist`, `putget-dist`, `k8s-dist`,
 `etcd-all-single-process`, `k8s-all-single-process`.
 
-**State (2026-12-04, B1 applied, coordinator-E #50 7402647883):** `memBucketsOk` is the packet's definition (`c`
+**State (2026-12-04, recover-b5: B5, B8, B10 and the two `cluster` reads done, coordinator-E #50 7399466943):**
+`Recover.spec` and `Recover.specFolded` (both cases) take `d.P.has mvcc.clusterBI` (B8) and the cluster buckets' claim
+tokens `rbClaimToks d.γB d.P membership.clusterBkts`, given back (B5); `applySnapshot` (`SnapApplyWalk.lean`) keeps the
+new backend's cluster buckets' tokens apart from the alarm's and auth's and passes `hmbP.2.2`; `Finalize`'s restart arm
+splits them off `newPostKM`'s tokens and rejoins them, with its premise `Hcl`. B10: `schemaInit` ends with the `Cluster`
+bucket's two key names (`etc/gen-init.py`, `Base.lean`; `schemaChangesForVersion`'s pattern gained its trailing `-`).
+`schema.membershipBackend.ClusterVersionFromBackend` (nil without the key, else `v ↦□ x` with `semver.parse s = some x`,
+under "the stored string parses") and `DowngradeInfoFromBackend` (nil, under "no `downgrade` key": the `json.Unmarshal`
+branch unreachable, so no JSON-model question) are specified over a reader slot `rdTok` (as the owned case holds it; a
+pooled caller borrows one, `rdTok_borrow`) and proved from their bodies (translated since R-B4), linked in the server's
+`Link`. No trust change beyond `Recover.wp_proof`'s statement (a stronger precondition). Left for `Recover`: B3 (the
+members read's post, blocked on a model and a Perennial change), B7's lemmas (`parse_render`, `parseFields_wf`: from
+`memBucketsOk`'s cluster clause `s = semverNorm v` to the read's premise "`s` parses", and the version slot), linking
+`MustDetectDowngrade`/`UpdateCapability`, and the proof itself.
+
+**Earlier state (2026-12-04, B1 applied, coordinator-E #50 7402647883):** `memBucketsOk` is the packet's definition (`c`
 dropped: `clusterImageOk r ms`); `Recover.spec` takes B6′ (named limit: static membership, in its docstring and
 `notes/membership-plan.md`), `Recover.specFolded` B6′ (shared) / B9 (owned); discharged without new trust:
 `committed_peerURLs_eq`, `restModel_local_size` (`RestPeers.lean`), `restReplay_memPeers`; `applySnapshot.specSnapM`

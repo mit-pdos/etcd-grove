@@ -2524,8 +2524,10 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
                               'wp_apply wp_string_to_bytes go!"authRevision" as %sar ⟨Hsar, -⟩', 'try wp_auto',
                               'wp_apply wp_string_to_bytes go!"term" as %sterm ⟨Hsterm, -⟩', 'try wp_auto',
                               'wp_apply wp_string_to_bytes go!"confState" as %sconf ⟨Hsconf, -⟩', 'try wp_auto']
-                             + [l for n in ['clusterVersion', 'downgrade']
-                                for l in (f'wp_apply wp_string_to_bytes go!"{n}" as %_ ⟨-, -⟩', 'try wp_auto')]
+                             # (recover-b5 B10, 2026-12-04) the cluster version's and the downgrade record's
+                             # key names, in the fact (`ClusterVersionFromBackend`, `DowngradeInfoFromBackend`)
+                             + ['wp_apply wp_string_to_bytes go!"clusterVersion" as %scv ⟨Hscv, -⟩', 'try wp_auto',
+                                'wp_apply wp_string_to_bytes go!"downgrade" as %sdg ⟨Hsdg, -⟩', 'try wp_auto']
                              # (b1-schema, 2026-12-04) the storage version's key name, in the fact
                              + ['wp_apply wp_string_to_bytes go!"storageVersion" as %ssv ⟨Hssv, -⟩',
                                 'try wp_auto']
@@ -2580,7 +2582,10 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
             'ipersist Hssv', 'ipersist HMetaStorageVersionName', 'ipersist HschemaChanges', 'ipersist Hmsc',
             'ihave #HSC : iprop(∃ (msc : Loc) (m : GMap github_com.Masterminds.semver.v3.Version GoSlice),',
             '    globalAddr schemaChanges ↦□ msc ∗ msc ↦$□ m ∗ (schemaChangesOk m : IProp GF)) $$ []',
-            '· iexists _, _; iframe HschemaChanges Hmsc; iapply schemaChangesOk_three; iframe Hss1 Hss2 Hss3']
+            '· iexists _, _; iframe HschemaChanges Hmsc; iapply schemaChangesOk_three; iframe Hss1 Hss2 Hss3',
+            # (recover-b5 B10, 2026-12-04) the cluster version's and the downgrade record's key names
+            'ipersist Hscv', 'ipersist HClusterClusterVersionKeyName', 'ipersist Hsdg',
+            'ipersist HClusterDowngradeKeyName']
            + FIN_PRE[:6] + ['imodintro',
             'unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes',
             'iframe #', 'repeat (first | (isplitl []; · (ipureintro; rfl)) | (ipureintro; rfl))'],

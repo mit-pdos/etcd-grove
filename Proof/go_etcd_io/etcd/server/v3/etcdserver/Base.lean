@@ -179,7 +179,9 @@ bucket's two key names and `auth.go`'s `authEnabled`/`authDisabled` values (`[]b
 2026-11-22) the membership's `Members`, `MembersRemoved` and `Cluster` buckets (ids 10, 11, 5, not
 safe-range), the last two last; (prove-ps2-v3alarm, 2026-11-24) the alarm store's `Alarm` bucket (id 4, not
 safe-range); (keepfix (c), 2026-11-28) the raft-term key's name (`cindex.go`); (b1-schema, 2026-12-04, for
-`schema.Validate`) the storage version's key name and `schemaChanges`, the map of `scSlice`s, last. -/
+`schema.Validate`) the storage version's key name and `schemaChanges`, the map of `scSlice`s; (recover-b5 B10,
+2026-12-04, for `membershipBackend.ClusterVersionFromBackend`/`DowngradeInfoFromBackend`) the `Cluster` bucket's
+two key names (`bucket.go`: `ClusterClusterVersionKeyName`, `ClusterDowngradeKeyName`), last. -/
 abbrev schemaInit : IProp GF :=
   iprop((∃ b : GoInterface, globalAddr Meta ↦□ b ∗ bucketIs b (W64 2) metaName false) ∗
     (∃ s : GoSlice, globalAddr MetaConsistentIndexKeyName ↦□ s ∗ s ↦*□ ciKeyBytes) ∗
@@ -204,7 +206,9 @@ abbrev schemaInit : IProp GF :=
     (∃ s : GoSlice, globalAddr MetaConsistentIndexRaftTermName ↦□ s ∗ s ↦*□ raftTermKeyBytes) ∗
     (∃ s : GoSlice, globalAddr MetaStorageVersionName ↦□ s ∗ s ↦*□ svKeyBytes) ∗
     (∃ (msc : Loc) (m : GMap github_com.Masterminds.semver.v3.Version GoSlice),
-      globalAddr schemaChanges ↦□ msc ∗ msc ↦$□ m ∗ schemaChangesOk m))
+      globalAddr schemaChanges ↦□ msc ∗ msc ↦$□ m ∗ schemaChangesOk m) ∗
+    (∃ s : GoSlice, globalAddr ClusterClusterVersionKeyName ↦□ s ∗ s ↦*□ (go!"clusterVersion" : GoString)) ∗
+    (∃ s : GoSlice, globalAddr ClusterDowngradeKeyName ↦□ s ∗ s ↦*□ (go!"downgrade" : GoString)))
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema :=
   define_is_pkg_init schemaInit

@@ -71,7 +71,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
     (wp_newMember : newMember.spec (GF := GF) (hG := hG)) :
     startMembers.spec (GF := GF) (hG := hG) := by
   intro N msl lg xs ps bootLog ctxs dir Φs γn ThB RcB RcN HwbN Hbl Hγnd Hdok Hbc
-    Hnd Hutf HnL HaF Hx Haf Hbuq Hdbo
+    Hnd Hutf HnL HaF Hx Haf Hbuq Hdbo Hmux
   wp_start as ⟨#Hlg, Htok, #Hms, #Hcc, Hpre⟩
   ihave %Hmsl := ownSlice_len $$ Hms
   (try wp_auto)
@@ -342,7 +342,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
           rw [netRh_owner]
           exact netOwner_of_mem γn.dir (by rw [Hγnd]; exact Hdok.2.1) _ _ (by rw [Hγnd]; exact h5)
         -- `newMember(srvs[j], m.Name, cluster[m.Name], m.Peer, m.Client)`
-        wp_apply (wp_newMember N s xj.1.Name' xj.1.Peer' xj.1.Client' sl xj.2.ρ xj.2.E lg γn xj.2.id
+        wp_apply (wp_newMember N s xj.1.Name' xj.1.Peer' xj.1.Client' sl xj.2.ρ xj.2.E lg γn xj.2.id Hmux
             hown) $$ [Htok Hmb Ha Ho] as %mm %err Hr
         · iframe; iframe #
         icases Hr with (⟨%Herr, Htok⟩ | ⟨%Herr, %γS, Hup, Hrec⟩)
