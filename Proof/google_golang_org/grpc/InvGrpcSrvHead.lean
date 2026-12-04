@@ -10,10 +10,19 @@ vocabulary of their specs, over `InvGrpcSrvConn.lean`'s served connection. Inter
 * `srvFrameUpd_reset_free`: a reset of a code other than `REFUSED_STREAM` needs no update from the
   caller (its fact is vacuous), as the timer's `CANCEL` and the `PROTOCOL_ERROR` resets of
   `operateHeaders` and the `STREAM_CLOSED` reset of `HandleStreams`.
+* `srvBlockUpd_abort_free`: an early abort's trailer whose code is not `OK` and whose message starts
+  with a byte `encodeGrpcMessage` keeps other than `e` (every message `operateHeaders` makes) needs no
+  update either: its fact is vacuous (`trailerEnd = none`: no handler description starts that way).
+* `OHAcc`, `ohStep`, `ohRun`, `ohFinalMd`: the pure model of `operateHeaders`' loop over the head's
+  fields and of its `:authority`/`host` fix-up.
+* `srvStreamHIE s I E`: `srvStreamH s` at the queue's and the state's meanings `I`, `E` (what
+  `operateHeaders` makes and `HandleStreams` puts items with); `srvStreamOwn`, `srvCtxIs`: the
+  dispatched stream's other fields and its context.
 -/
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcSrvConn
+public import Proof.google_golang_org.grpc.internal.grpcutil.Defs
 import all Proof.google_golang_org.grpc.InvGrpcCallLib
 
 @[expose] public section
@@ -65,6 +74,385 @@ theorem srvFrameUpd_reset_free (Svc : GrpcSvc GF) (sc : SrvConn) (γ : SrvConnNa
   · simp only [srvDataCount, Nat.add_zero]
     iexact Hdn
   itrivial
+
+
+/-! ## The early aborts' trailers -/
+
+private theorem runeString_ascii' (c : w8) (h : uint.Z c < 128) :
+    go.runeString (sint.Z (W32 (uint.Z c))) = [c] := by
+  have hv : sint.Z (W32 (uint.Z c)) = uint.Z c := by word
+  rw [hv]
+  unfold go.runeString
+  have hn : (uint.Z c).toNat = c.toNat := by word
+  have h1 : 0 ≤ uint.Z c ∧ (uint.Z c).toNat.isValidChar := by
+    refine ⟨by word, ?_⟩
+    rw [hn]; left; have : c.toNat < 128 := by word
+    omega
+  rw [if_pos h1, hn]
+  have hc : c.toNat < 128 := by word
+  have hval : (Char.ofNat c.toNat).val.toNat = c.toNat := by
+    rw [Char.ofNat, dif_pos (Or.inl (by omega))]
+    simp [Char.ofNatAux]
+  unfold String.utf8EncodeChar
+  rw [hval, if_pos (by omega)]
+  simp only [List.map_cons, List.map_nil, List.cons.injEq, _root_.and_true]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_ofNat, UInt8.toNat_ofNat']
+  omega
+
+/-- `utf8Fix` keeps a leading ASCII byte. -/
+theorem utf8Fix_cons_ascii (c : w8) (rest : GoString) (hc : uint.Z c < 128) :
+    grpcHdr.utf8Fix (c :: rest) = c :: grpcHdr.utf8Fix rest := by
+  have hd : go.decodeRune (c :: rest) 0 = (W32 (uint.Z c), 1) := by
+    unfold go.decodeRune
+    simp only [List.drop_zero, List.getD_cons_zero]
+    rw [if_pos hc]
+  unfold grpcHdr.utf8Fix
+  simp only [List.length_cons, grpcHdr.utf8FixN, reduceCtorEq, ↓reduceIte, hd, runeString_ascii' c hc,
+    List.drop_one, List.tail_cons, List.cons_append, List.nil_append]
+
+/-- **The first byte of a `grpc-message` decoded** (`grpcMsgDecode (grpcMsgEnc m)`) is `m`'s, when
+`encodeGrpcMessage` keeps it (`msgByteOk`). -/
+theorem grpcMsgDecode_enc_head (c : w8) (rest : GoString) (hc : grpcHdr.msgByteOk c) :
+    (grpcMsgDecode (grpcHdr.grpcMsgEnc (c :: rest))).head? = some c := by
+  have h128 : uint.Z c < 128 := by
+    have := hc.1; rw [grpcHdr.printable_iff] at this; omega
+  have henc : grpcHdr.grpcMsgEnc (c :: rest) = c :: grpcHdr.grpcMsgEnc rest := by
+    unfold grpcHdr.grpcMsgEnc
+    rw [utf8Fix_cons_ascii c rest h128, List.flatMap_cons]
+    unfold grpcHdr.pctByte
+    rw [if_pos hc]; rfl
+  have h37 : c ≠ 37 := hc.2
+  rw [henc]
+  generalize grpcHdr.grpcMsgEnc rest = x
+  rcases x with _ | ⟨a, _ | ⟨b, r⟩⟩
+  · simp [grpcMsgDecode]
+  · simp [grpcMsgDecode]
+  · rw [grpcMsgDecode, if_neg h37]; rfl
+
+/-- Both handler descriptions start with `e` (`"etcdserver: ..."`). -/
+theorem handlerDescs_head (d : GoString) (h : d ∈ handlerDescs) : d.head? = some (W8 101) := by
+  simp only [handlerDescs, List.mem_cons, List.not_mem_nil, or_false] at h
+  rcases h with rfl | rfl <;> rfl
+
+/-- The code's `grpc-status` is not `"0"` for a code `1` to `99`. -/
+theorem srvCodeStr_ne_zero (c : w32) (h0 : c ≠ 0) (h1 : uint.Z c < 100) : srvCodeStr c ≠ go!"0" := by
+  unfold srvCodeStr _root_.Perennial.internal.strconv.fmtInt
+  have hpos : ¬ sint.Z (W64 (uint.Z c)) < 0 := by word
+  rw [if_neg hpos]
+  have hn : (W64 (uint.Z c)).toNat = c.toNat := by word
+  have hc0 : c.toNat ≠ 0 := by intro h; apply h0; word
+  by_cases hlt : c.toNat < 10
+  · rw [_root_.Perennial.internal.strconv.fmtUint10_lt10 _ (by rw [hn]; exact hlt), hn]
+    intro h
+    simp only [List.cons.injEq, _root_.and_true] at h
+    unfold _root_.Perennial.internal.strconv.digitChar at h
+    rw [if_pos hlt] at h
+    apply hc0
+    have := congrArg BitVec.toNat h
+    simp at this; omega
+  · rw [_root_.Perennial.internal.strconv.fmtUint10_lt100 _ (by rw [hn]; omega) (by rw [hn]; word)]
+    simp
+
+/-- **An early abort's trailer says nothing** (`trailerEnd = none`) when its code is `1` to `99` and its
+message starts with a byte `encodeGrpcMessage` keeps, other than `e`. -/
+theorem trailerEnd_abort (http : w32) (csub : GoString) (c : w32) (b : w8) (rest : GoString)
+    (h0 : c ≠ 0) (h1 : uint.Z c < 100) (hb : grpcHdr.msgByteOk b) (he : b ≠ W8 101) :
+    trailerEnd (hfPairs (srvAbortFields http csub c (b :: rest))) = none := by
+  unfold trailerEnd fieldLast fieldVals
+  simp only [hfPairs, srvAbortFields, List.map_cons, List.map_nil]
+  have hst : (decide ((go!"grpc-status" : GoString) = go!":status")) = false := by decide
+  simp (config := { decide := true }) only [List.filter_cons, List.filter_nil, List.map_cons,
+    List.map_nil, List.getLast?_singleton, decide_eq_true_eq, ↓reduceIte, Option.some.injEq]
+  rw [if_neg (srvCodeStr_ne_zero c h0 h1)]
+  rw [if_neg]
+  intro hm
+  have := handlerDescs_head _ hm
+  rw [grpcMsgDecode_enc_head b rest hb] at this
+  exact he (Option.some.inj this)
+
+/-- **The update of an early abort's trailer is free** (see `trailerEnd_abort`). -/
+theorem srvBlockUpd_abort_free (Svc : GrpcSvc GF) (sc : SrvConn) (γ : SrvConnNames) (http : w32)
+    (csub : GoString) (c : w32) (b : w8) (rest : GoString)
+    (h0 : c ≠ 0) (h1 : uint.Z c < 100) (hb : grpcHdr.msgByteOk b) (he : b ≠ W8 101) :
+    ⊢ srvBlockUpd Svc sc γ frameTrailer (srvAbortFields http csub c (b :: rest))
+        (fun _ => (iprop(True) : IProp GF)) := by
+  unfold srvBlockUpd
+  iintro %f %hf %o %dn %_ Hdn
+  imodintro
+  have hte := trailerEnd_abort http csub c b rest h0 h1 hb he
+  isplitl []
+  · cases o with
+    | none => simp only [srvFrameOkOpt]; itrivial
+    | some j =>
+      simp only [srvFrameOkOpt]
+      rcases hf with ⟨-, (⟨hk, -⟩ | ⟨-, rfl⟩)⟩ | ⟨-, rfl⟩
+      · exact absurd hk (by decide)
+      · simp only [srvFrameOkAt]
+        imodintro
+        iintro %o' %ho'
+        rw [hte] at ho'; cases ho'
+      · simp only [srvFrameOkAt]; itrivial
+  isplitl [Hdn]
+  · rcases hf with ⟨-, (⟨hk, -⟩ | ⟨-, rfl⟩)⟩ | ⟨-, rfl⟩
+    · exact absurd hk (by decide)
+    · simp only [srvDataCount, Nat.add_zero]; iexact Hdn
+    · simp only [srvDataCount, Nat.add_zero]; iexact Hdn
+  itrivial
+
+
+/-! ## The model of `operateHeaders`' loop -/
+
+/-- A key's values with `v` appended (`mdata[k] = append(mdata[k], v)`). -/
+def mdApp (md : GoString → Option (List GoString)) (k v : GoString) : GoString → Option (List GoString) :=
+  fun k' => if k' = k then some ((md k).getD [] ++ [v]) else md k'
+
+/-- **What `operateHeaders`' loop has computed** after some of the head's fields: `isGRPC`,
+`contentType`, the stream's `contentSubtype`, `clientAdvertisedCompressors`, `recvCompress` and
+`method`, `httpMethod`, `timeoutSet`, `timeout`, `protocolError`, whether `headerError` is set, and
+`mdata`'s contents. -/
+structure OHAcc where
+  isGRPC : Bool
+  ctype : GoString
+  csub : GoString
+  cac : GoString
+  rcomp : GoString
+  hmeth : GoString
+  path : GoString
+  tset : Bool
+  tmo : w64
+  perr : Bool
+  herr : Bool
+  md : GoString → Option (List GoString)
+
+/-- Before the loop. -/
+def OHAcc.init : OHAcc :=
+  ⟨false, [], [], [], [], [], [], false, W64 0, false, false, fun _ => none⟩
+
+/-- **One field** (`k`, `v`) of the loop's `switch hf.Name`. -/
+def ohStep (a : OHAcc) (hf : GoString × GoString) : OHAcc :=
+  if hf.1 = go!"content-type" then
+    if (grpcutil.contentSubtypeOf hf.2).2 then
+      { a with md := mdApp a.md hf.1 hf.2, csub := (grpcutil.contentSubtypeOf hf.2).1, isGRPC := true }
+    else { a with ctype := hf.2 }
+  else if hf.1 = go!"grpc-accept-encoding" then
+    if hf.2 = [] then { a with md := mdApp a.md hf.1 hf.2 }
+    else { a with md := mdApp a.md hf.1 hf.2,
+                  cac := if a.cac = [] then hf.2 else a.cac ++ go!"," ++ hf.2 }
+  else if hf.1 = go!"grpc-encoding" then { a with rcomp := hf.2 }
+  else if hf.1 = go!":method" then { a with hmeth := hf.2 }
+  else if hf.1 = go!":path" then { a with path := hf.2 }
+  else if hf.1 = go!"grpc-timeout" then
+    { a with tset := true, tmo := (grpcHdr.timeoutOf hf.2).getD (W64 0),
+             herr := a.herr || (grpcHdr.timeoutOf hf.2).isNone }
+  else if hf.1 = go!"connection" then { a with perr := true }
+  else if grpcHdr.reservedHdr hf.1 ∧ hf.1 ∉ grpcHdr.whitelistedHdrs then a
+  else match grpcHdr.mdHdrDec hf.1 hf.2 with
+    | none => { a with herr := true }
+    | some r => { a with md := mdApp a.md hf.1 r }
+
+/-- The loop over the fields `fs`. -/
+def ohRun (fs : List (GoString × GoString)) : OHAcc := fs.foldl ohStep OHAcc.init
+
+/-- **`mdata` after the `:authority`/`host` fix-up**: with no `:authority` value, `host`'s values
+renamed to `:authority`; otherwise `host` dropped. -/
+def ohFinalMd (md : GoString → Option (List GoString)) : GoString → Option (List GoString) :=
+  if ((md go!":authority").getD []).length = 0 then
+    match md go!"host" with
+    | some h => fun k => if k = go!":authority" then some h else if k = go!"host" then none else md k
+    | none => md
+  else fun k => if k = go!"host" then none else md k
+
+/-! ## The dispatched stream -/
+
+/-- **`srvStreamH s` at the queue's and the state's meanings `I`, `E`**: what `operateHeaders`
+makes of the caller's meanings, with which `HandleStreams` puts items and moves the state. -/
+def srvStreamHIE (s : Loc) (I : List google_golang_org.grpc.recvMsg → IProp GF)
+    (E : w32 → IProp GF) : IProp GF :=
+  iprop(∃ (q : Loc) (cf : GoFunc),
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"recv" s ↦□ q ∗ isRecvQueue q I ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"cancel" s ↦□ cf ∗
+      cancelFnOk cf ∗
+    sync.isMutex (structFieldRef google_golang_org.grpc.serverTransportStream go!"mu" s)
+      (srvStateLk s E) ∗
+    □ (∀ (st : w32) (err : GoInterface), ⌜st ≠ W32 3 ∧ srvEndErr err⌝ -∗ E st ={⊤}=∗
+        E (W32 3) ∗ ∀ items, I items ={⊤}=∗ I (items ++ [endItem err])))
+
+instance srvStreamHIE_persistent (s : Loc) I E : Persistent (srvStreamHIE (GF := GF) s I E) := by
+  unfold srvStreamHIE; infer_instance
+
+theorem srvStreamHIE_H (s : Loc) I E : srvStreamHIE (GF := GF) s I E ⊢ srvStreamH s := by
+  unfold srvStreamHIE srvStreamH
+  iintro #⟨%q, %cf, #Hq, #Hqi, #Hc, #Hcf, #Hm, #Hlaw⟩
+  iexists q, I, cf, E
+  iframe #
+
+/-- **The dispatched stream's context `ci`** (made from the connection's `ctx`): a context `ctx'` of
+`ctx` (`WithCancel`'s or `WithTimeout`'s), and either `ci` is it and the metadata `f` is empty, or `ci`
+is the `*valueCtx` over it at grpc's `mdIncomingKey{}` holding the transport's frozen `MD` of `f`
+(`NewIncomingContext`). -/
+def srvCtxIs (ctx ci : GoInterfaceOk) (f : GoString → Option (List GoString)) : IProp GF :=
+  iprop(∃ (ctx' : GoInterfaceOk) (cd' : _root_.Perennial.context.ContextDesc (IProp GF)),
+    _root_.Perennial.context.isContext ctx' cd' ∗ _root_.Perennial.context.ctxValueFrom ctx ctx' ∗
+    ((⌜ci = ctx' ∧ ∀ k, f k = none⌝) ∨
+     ∃ (q : Loc) (v : GoInterface),
+       ⌜ci = ⟨go.GoType.PointerType _root_.Perennial.context.valueCtx.ty, #q⟩⌝ ∗
+       _root_.Perennial.context.vctxField q ↦□ (GoInterface.ok ctx') ∗
+       structFieldRef _root_.Perennial.context.valueCtx go!"key" q ↦□ metadata.mdIncomingKeyAny ∗
+       structFieldRef _root_.Perennial.context.valueCtx go!"val" q ↦□ v ∗
+       metadata.transportMDRaw v f))
+
+/-- **The dispatched stream's other fields** (exclusive: the handler's), as the loop `a` left them, its
+context `srvCtxIs` of the connection's `ctx` at `a`'s final metadata, and its header lock. -/
+def srvStreamOwn (s t : Loc) (ctx : GoInterfaceOk) (a : OHAcc) : IProp GF :=
+  iprop(∃ (ci : GoInterfaceOk) (hwl : w64),
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"st" s ↦ t ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"ctx" s ↦ GoInterface.ok ci ∗
+    srvCtxIs ctx ci (ohFinalMd a.md) ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"method" s ↦ a.path ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"contentSubtype" s ↦ a.csub ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"recvCompress" s ↦ a.rcomp ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"sendCompress" s ↦ ([] : GoString) ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"clientAdvertisedCompressors" s ↦
+      a.cac ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"pending" s ↦
+      zero_val google_golang_org.grpc.recvMsg ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"havePending" s ↦ false ∗
+    sync.isMutex (structFieldRef google_golang_org.grpc.serverTransportStream go!"hdrMu" s)
+      (srvHdrLk s) ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"headerWireLength" s ↦ hwl ∗
+    ⌜0 ≤ sint.Z hwl⌝)
+
+
+/-! ## `mdata` while the loop builds it -/
+
+/-- **The map `mp` holds the metadata `md`** (owned): its slices hold each key's values, with their
+capacity. -/
+def mdOwn (mp : Loc) (md : GoString → Option (List GoString)) : IProp GF :=
+  iprop(∃ ms : GMap GoString GoSlice, mp ↦$ ms ∗
+    ([∗map] k ↦ sl ∈ ms, sl ↦* ((md k).getD []) ∗ ownSliceCap GoString sl (DFrac.own 1)) ∗
+    ⌜∀ k, (ms !! k).isSome = (md k).isSome⌝)
+
+theorem mdOwn_empty (mp : Loc) :
+    mp ↦$ (∅ : GMap GoString GoSlice) ⊢ mdOwn (GF := GF) mp (fun _ => none) := by
+  iintro Hm
+  unfold mdOwn
+  iexists ∅
+  iframe Hm
+  isplitl
+  · iapply BigSepM.bigSepM_empty.2; iempintro
+  · ipureintro; intro k; rfl
+
+/-- **One key of `mdata`**: the map, the key's slice (`nil` when absent) with its values, and, for a new
+slice of new values stored at the key, the map holding them. -/
+theorem mdOwn_acc (mp : Loc) (md : GoString → Option (List GoString)) (k : GoString) :
+    mdOwn (GF := GF) mp md ⊢ ∃ ms : GMap GoString GoSlice, mp ↦$ ms ∗
+      ((ms !! k).getD (zero_val GoSlice)) ↦* ((md k).getD []) ∗
+      ownSliceCap GoString ((ms !! k).getD (zero_val GoSlice)) (DFrac.own 1) ∗
+      ∀ (sl' : GoSlice) (vs : List GoString), sl' ↦* vs -∗ ownSliceCap GoString sl' (DFrac.own 1) -∗
+        mp ↦$ (<[k := sl']> ms) -∗
+        mdOwn mp (fun k' => if k' = k then some vs else md k') := by
+  unfold mdOwn
+  iintro ⟨%ms, Hm, Hb, %Hdom⟩
+  iexists ms
+  iframe Hm
+  have hother : ∀ (m : GMap GoString GoSlice) (vs : List GoString),
+      ([∗map] k' ↦ sl ∈ GMap.delete k m, sl ↦* ((md k').getD []) ∗
+          ownSliceCap GoString sl (DFrac.own 1)) ⊢
+        [∗map] k' ↦ sl ∈ GMap.delete k m,
+          sl ↦* (((fun k'' => if k'' = k then some vs else md k'') k').getD []) ∗
+          ownSliceCap (GF := GF) GoString sl (DFrac.own 1) := by
+    intro m vs
+    apply BigSepM.bigSepM_mono
+    intro k' sl h
+    have hk : k' ≠ k := by
+      intro e; subst e
+      have : (GMap.delete k' m) !! k' = none := GMap.lookup_delete m k'
+      simp_all [get?]
+    simp only [if_neg hk]; exact .rfl
+  cases hk : ms !! k with
+  | some sl =>
+    have hsl : get? ms k = some sl := hk
+    icases (BigSepM.bigSepM_delete hsl).1 $$ Hb with ⟨⟨Hsl, Hcap⟩, Hrest⟩
+    have hmd : ∃ vs0, md k = some vs0 := by
+      have := Hdom k; rw [hk] at this
+      cases h : md k with
+      | none => rw [h] at this; cases this
+      | some v => exact ⟨v, rfl⟩
+    simp only [Option.getD_some]
+    iframe Hsl Hcap
+    iintro %sl' %vs Hsl' Hcap' Hm'
+    iexists _
+    iframe Hm'
+    isplitl
+    · iapply (BigSepM.bigSepM_insert_delete).2
+      isplitl [Hsl' Hcap']
+      · simp only [↓reduceIte, Option.getD_some]; iframe
+      · iapply hother $$ Hrest
+    · ipureintro; intro k'
+      by_cases e : k' = k
+      · subst e; simp
+      · simp only [if_neg e, GMap.lookup_insert_ne _ _ (Ne.symm e)]; exact Hdom k'
+  | none =>
+    have hmd : md k = none := by
+      have := Hdom k; rw [hk] at this
+      cases h : md k with
+      | none => rfl
+      | some v => rw [h] at this; cases this
+    simp only [Option.getD_none, hmd]
+    isplitl []
+    · iapply ownSlice_nil
+    isplitl []
+    · iapply ownSliceCap_nil
+    iintro %sl' %vs Hsl' Hcap' Hm'
+    iexists _
+    iframe Hm'
+    isplitl
+    · iapply (BigSepM.bigSepM_insert_delete).2
+      isplitl [Hsl' Hcap']
+      · simp only [↓reduceIte, Option.getD_some]; iframe
+      · iapply hother
+        have hdel : GMap.delete k ms = ms := by
+          apply GMap.map_eq; intro k'
+          by_cases e : k = k'
+          · subst e; rw [GMap.lookup_delete, hk]
+          · rw [GMap.lookup_delete_ne _ e]
+        rw [hdel]; iexact Hb
+    · ipureintro; intro k'
+      by_cases e : k' = k
+      · subst e; simp
+      · simp only [if_neg e, GMap.lookup_insert_ne _ _ (Ne.symm e)]; exact Hdom k'
+
+
+/-- One more field of the loop. -/
+theorem ohRun_take_succ (hs : List google_golang_org.grpc.headerField) (i : Nat)
+    (x : google_golang_org.grpc.headerField) (hx : hs[i]? = some x) :
+    ohRun (hfPairs (hs.take (i + 1))) = ohStep (ohRun (hfPairs (hs.take i))) (x.Name', x.Value') := by
+  have hi : i < hs.length := (List.getElem?_eq_some_iff.1 hx).1
+  rw [List.take_add_one, hx]
+  simp [ohRun, hfPairs, List.foldl_append]
+
+/-- **`headerError`'s cell holds `he`, set exactly when the loop says** (`herr`): `nil`, or a status of
+code `Internal` with no details whose message starts with `m` (`"malformed ..."`). -/
+def srvHerrIs (he : Loc) (b : Bool) : IProp GF :=
+  iprop((⌜he = null ∧ b = false⌝) ∨
+    (⌜b = true⌝ ∗ ∃ (m rest : GoString), status.statusAt he (W32 13) m ∗ srvStatusNoDetails he ∗
+      ⌜m = W8 109 :: rest⌝))
+
+/-- **The loop's state after the fields that made `a`**: the locals and the stream's fields it
+writes, and `mdata` (`mdOwn`), whose keys are lower case and values non-empty. -/
+def ohLoopInv (sp mp hfp isGRPCp ctypep hmethp tsetp tmop perrp herrp : Loc) (a : OHAcc) :
+    IProp GF :=
+  iprop(∃ (h : google_golang_org.grpc.headerField) (he : Loc),
+    hfp ↦ h ∗ isGRPCp ↦ a.isGRPC ∗ ctypep ↦ a.ctype ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"contentSubtype" sp ↦ a.csub ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"clientAdvertisedCompressors" sp ↦
+      a.cac ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"recvCompress" sp ↦ a.rcomp ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"method" sp ↦ a.path ∗
+    hmethp ↦ a.hmeth ∗ tsetp ↦ a.tset ∗ tmop ↦ a.tmo ∗ perrp ↦ a.perr ∗
+    herrp ↦ he ∗ srvHerrIs he a.herr ∗ mdOwn mp a.md ∗
+    ⌜∀ k vs, a.md k = some vs → vs ≠ [] ∧ metadata.rawKeyLower k⌝)
 
 end defs
 
