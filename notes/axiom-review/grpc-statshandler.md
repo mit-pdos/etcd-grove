@@ -1,5 +1,12 @@
 # `grpc.StatsHandler.wp_proof` retired: proved over the model's body (2026-11-26)
 
+**Correction (2026-12-04).** This review missed that the precondition `sl ↦*□ os` admits any options:
+`newConfig` calls `o.apply(c)` on each, so `NewServerHandler(nil)` panics (and options carrying user code make
+the handler run it), while the axiom gave its post. Its claim that "a path on which an option's `apply` ...
+panics ... has no post at all; that was already the axiom's claim" is wrong: a Hoare triple with a satisfiable
+pre claims the call returns. Found by review r22 and fixed by an option premise (`otelSrvOptOk`):
+[otelgrpc-newserverhandler-options.md](otelgrpc-newserverhandler-options.md).
+
 **Target.** Branch `grpc-statshandler/2026-11-26` (off `lean` `fd1d26705e`). The axiom
 `grpc.StatsHandler.wp_proof` (`Proof/google_golang_org/grpc/StatsHandler.lean`) becomes a theorem over
 the model's body (`models/grpc/server.go:544-554`, grpc-go v1.84.0's), translated by adding
