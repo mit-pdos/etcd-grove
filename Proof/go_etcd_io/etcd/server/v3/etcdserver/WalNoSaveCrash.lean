@@ -1,0 +1,83 @@
+/- Lean-first (no Rocq counterpart).
+
+# F0's WAL half: the WAL directory of a first start's keep slot across a crash (B4 S15, 2026-12-04)
+
+`notes/etcd-crash-b4.md` §8 (the row "`wal.bootResLeftD cfg`, WAL half"): a crash of a first start before
+`newRaftNode` (`memberFirstCrashF0.law`) finds the slot's WAL row `walNoSaveF h blank` (`SrvKeep.lean`). Across the
+crash (`walCrashWal`, from `walInv_crash` at the slot's `srvWalKeep h`), the new generation's WAL directory `h.dir`,
+at incarnation `0`, holds no WAL, or (only at `blank = true`) a blank WAL: any crash image of a blank one
+(`walDiskAt_crash_blank_keep`, the row's left arm), or, from the opened WAL at `Create`'s history (the row's right
+arm, `walHistH_crash_blank`), the WAL with the empty history, nothing purged, `h`'s metadata, sized.
+
+What is still missing for `wal.bootResLeftD`'s WAL area (`walAreaFreshA`/`walAreaBlankA` at the new generation):
+the area's invariant and resources at `W'` (`walBootCrash` over `crashRest_treeS'`'s claims), and for the blank
+case `walFilesR`'s facts: the left arm says nothing of the WAL's metadata, sizing or history beyond `walBlank`, and
+`walFilesR`'s not-torn wand `□ (walTornI h.dir 0 -∗ False)` has no source at a new generation (the torn
+incarnations' authority is inside `walInv`, and nothing persistent excludes a later `walTornRes_insert`); see
+`notes/etcd-crash-b4.md`, START HERE (S15).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsHBlank
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI
+
+section walCrash
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **F0's WAL half** (B4 S15): from the crash view to the new generation's WAL names `W'` and the slot's WAL row
+`walNoSaveF h blank`, the new generation's WAL directory `h.dir` at incarnation `0`: no WAL; or, at `blank = true`,
+a blank WAL (the row's left arm); or, at `blank = true`, the WAL with the empty history, nothing purged, `h`'s
+metadata, sized (the row's right arm). -/
+theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    WalFs.walCrashWal h.W W' ∗ walNoSaveF h blank ⊢
+      WalFs.walAbsentI (W := W') h.dir 0 ∨
+      (⌜blank = true⌝ ∗ ∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗
+        ⌜WalFs.walBlank (d'.H.map WalOpG.toM)⌝) ∨
+      (⌜blank = true⌝ ∗ ∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗
+        ⌜d'.H = [] ∧ d'.cut = 0 ∧ d'.metadata = h.md ∧ d'.sized = true⌝) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold walNoSaveF
+  iintro ⟨Hcs, (⟨%i, %o, Hd, %ho⟩ | ⟨Hh, %hb⟩)⟩
+  · cases o with
+    | none =>
+      icases WalFs.walAbsent_crash_keep h.W W' h.dir i $$ Hcs Hd with ⟨-, Ha⟩
+      ileft; iexact Ha
+    | some d =>
+      obtain ⟨hbl, hb⟩ := ho d rfl
+      icases WalFs.walDiskAt_crash_blank_keep h.W W' h.dir i d hbl $$ Hcs Hd with
+        ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, ⟨-, %hI, -⟩, Hd'⟩)⟩
+      · ileft; iexact Ha
+      · iright; ileft
+        isplitr
+        · ipureintro; exact hb
+        iexists _
+        iframe Hd'
+        ipureintro; exact hI
+  · icases walHistH_crash_blank h W' $$ [Hcs Hh] with ⟨-, (Ha | Hd)⟩
+    · iframe Hcs Hh
+    · ileft; iexact Ha
+    · iright; iright
+      isplitr
+      · ipureintro; exact hb
+      iexact Hd
+
+end walCrash
+
+end EtcdGrove
+end Perennial
+
+end
