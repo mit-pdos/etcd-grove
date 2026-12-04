@@ -8,6 +8,25 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `grpcInit` does not say what the client transport's other package variables hold: `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame`, `http2ErrConvTab`, `grpcStatusDetailsBinHeader` (#81 group C, helper c4 of the grpc lead)
+
+- **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
+  `isPkgInit` of grpc. A defect of this repository's own text (a missing fact).
+- **Defect.** The client stream's `Write` returns `errStreamDone`; its reader compares with
+  `errHeaderListTooLarge` and formats it and `errMalformedFrame` (`readFailed`); `handleRSTStream` indexes
+  `http2ErrConvTab`; `operateHeaders` looks up `grpcStatusDetailsBinHeader` (`models/grpc/model_transport.go`,
+  `model_wire.go`, `model_http_util.go`). No fact gave any of the cells, so none of these can be proved.
+- **Evidence.** Helper c4's stop at `Write` (row 12 of the group C design), 2026-12-04
+  (`/shared/tmp/zeldovich-proving-3/grpc/c4/BLOCKER-grpcInit-more.md`).
+- **Change.** `grpcInit` gains, after its `errTransportClosing` conjunct, read-only for good: each of the three
+  errors holds a `*errors.errorString` whose `Error()` returns its message (`"the stream is done"`,
+  `"connection error: COMPRESSION_ERROR"`, `"grpc: malformed frame"`); `http2ErrConvTab` holds its literal's
+  codes (`grpcHttp2ErrConvTab`); `grpcStatusDetailsBinHeader` holds `"grpc-status-details-bin"`. Proved by grpc's
+  generated initializer (`etc/gen-init.py`: their translated initializers, never written after them). Stronger;
+  no spec's text changes (`NewServer`'s pattern of `grpcInit`'s conjuncts shifted).
+- **Decision.** Approved by the grpc lead (lead 4, 2026-12-04, under #81's standing rule: same class as the
+  previous entry).
+
 ## 2026-12-04: `grpcInit` does not say what grpc's `transportFailureCodes` and `errTransportClosing` hold, which the client transport and `streamContextErr` read (#81 group C, helper c4 of the grpc lead)
 
 - **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with

@@ -257,7 +257,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   try wp_auto
   -- translated initializer of http2ErrConvTab))
   try wp_auto
-  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %shttp2ErrConvTab ⟨Shttp2ErrConvTab, -⟩
+  wp_apply (wp_slice_literal (l := _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcHttp2ErrConvTab)); isplitr; (· ipureintro; rfl); iintro %shttp2ErrConvTab ⟨Shttp2ErrConvTab, -⟩
   try wp_auto
   -- translated initializer of errContextCanceled))
   ihave #Hcti : (_root_.Perennial.context.isInit : IProp GF) $$ []
@@ -382,6 +382,12 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   · iapply isPkgInit_access $$ Hd17
   imod (EtcdGrove.grpcResolver.resolver_freeze _ _) $$ Hptf Hlb17 Hlb18 Hown with ⟨Hown, #Hreg⟩
   ipersist HEnableTracing
+  ipersist HerrStreamDone
+  ipersist HerrHeaderListTooLarge
+  ipersist HerrMalformedFrame
+  ipersist Hhttp2ErrConvTab
+  ipersist Shttp2ErrConvTab
+  ipersist HgrpcStatusDetailsBinHeader
   ipersist HtransportFailureCodes
   ipersist StransportFailureCodes
   ipersist HerrTransportClosing
@@ -418,6 +424,16 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   · iexists _; iframe HtransportFailureCodes StransportFailureCodes
   isplitl []
   · iexact HerrTransportClosing
+  isplitl []
+  · iexists xerrStreamDone; iframe HerrStreamDone MerrStreamDone
+  isplitl []
+  · iexists xerrHeaderListTooLarge; iframe HerrHeaderListTooLarge MerrHeaderListTooLarge
+  isplitl []
+  · iexists xerrMalformedFrame; iframe HerrMalformedFrame MerrMalformedFrame
+  isplitl []
+  · iexists _; iframe Hhttp2ErrConvTab Shttp2ErrConvTab
+  isplitl []
+  · iexact HgrpcStatusDetailsBinHeader
   iexists _; iframe HdefaultServerOptions
   ipureintro
   unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcDefaultSrvOpts
