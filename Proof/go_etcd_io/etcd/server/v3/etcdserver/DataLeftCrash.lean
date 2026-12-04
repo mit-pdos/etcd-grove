@@ -106,8 +106,8 @@ theorem roots_snd_inj {R : List (GoString × Ino)} (h : (R.map (·.2)).Nodup) {a
     simp only [List.map_cons, List.nodup_cons] at h
     rcases List.mem_cons.1 ha with e | ha' <;> rcases List.mem_cons.1 hb with e' | hb'
     · rw [← e] at e'; cases e'; rfl
-    · subst e; exact h.1 (List.mem_map_of_mem (f := fun x => x.snd) hb')
-    · subst e'; exact h.1 (List.mem_map_of_mem (f := fun x => x.snd) ha')
+    · subst e; exact (h.1 (List.mem_map_of_mem (f := fun x => x.snd) hb')).elim
+    · subst e'; exact (h.1 (List.mem_map_of_mem (f := fun x => x.snd) ha')).elim
     · exact ih h.2 ha' hb'
 
 end pure
