@@ -14900,6 +14900,33 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   excluded; docstrings and `audit.md` corrected now; M7 (`notes/membership-plan.md`) stays the route to covering it.
 - **Decision.** Upamanyu via coordinator-E, #85 7398355843 (option 2 + 3). Docstring and audit row: this branch; the
   statement restatement: #84's dist step (`s4a-peer`); #85 drops the promote handler from its scope.
+## 2026-12-04: `snap.snapDirOwn`'s claim holds no directory entry (F1, `bootstrapSnapDirClean.spec`)
+
+- **Spec.** `snap.snapDirOwn` (`Proof/.../etcdserver/api/snap/Defs.lean`), the claim on the snapshot directory's
+  non-canonical names held in its invariant (`snapDirInvK`/`snapDirInvH`), reached by the axioms
+  `snap.Snapshotter.SaveDBFrom.wp_proof` and `snap.Snapshotter.ReleaseSnapDBs.wp_proof` and by `NewServerDist*`'s `Hsdo`.
+- **Defect.** The claim's history `h` is free, so the model allows a non-canonical entry of `sd` that is a directory.
+  `bootstrapSnapshot`'s `RemoveMatchFile` predicates accept such a name (`tmp*`, `db.tmp*`, `*.snap`), and Go's
+  `os.Remove` then calls `rmdir`. Every `rmdir` step of the file extension needs a claim on the child directory's names
+  (`wp_osRmdirSGen`, `wp_osRmdirS_nonempty`), which no one holds. So the `?` law `bootstrapSnapDirClean.spec` is
+  unprovable over the invariant as it stands.
+- **Evidence.** F1's proof attempt (`b1-snapclean/2026-12-04`); `GooseLang/Ext/Fs/TreeSharedMeta.lean:575`,
+  `Proof/os/RemoveAllExt.lean:33`.
+- **Proposed change.** `snapDirOwn` also states `⌜∀ b J, h.cur !! b ≠ some (.dir J)⌝`. It is true of etcd, which never
+  creates a directory inside `member/snap`: `SaveDBFrom` writes a temporary file and links it, and `ReleaseSnapDBs`
+  only removes files. It is established on a first start by the carve of the fresh, empty directory, and at a crash
+  from the old generation's claim. Each axiom that receives it says in its docstring why its post keeps it; an `axiom`
+  review covers a program that `mkdir`s inside `member/snap`.
+- **Decision.** coordinator-E, #50 7402337024 (OK, conditions: per-axiom preservation note with the Go line, an
+  `axiom` review, this entry first). The crash side, (ii): etcd-grove-03 to say whether it is theirs.
+- **Amended (same day, twice).** (1) The `h.cur` form does not survive a crash (a crash brings back a durable
+  prefix of the logged operations), so the conjunct speaks of `valAfter` (#50 7402427531, coordinator-E 7402465316;
+  the crash law takes the new generation's right raw, `snap.snapDirOwnRaw`, and gives the fact itself: 03,
+  7402458574). (2) "Every `K`" is unprovable at a first start: the extension may reuse a removed directory's
+  inode, whose claim keeps that directory's old entries. The conjunct is `backend.CrashLeaves`'s body at the
+  claim's committed bound (`∃ n, osCommitLb n ∗ …`), over every name but `.touch`. `.touch` is left out because
+  `RemoveMatchFile`'s matchers never remove it, and `bootstrapSnapDirClean.spec`'s matcher premise now says so
+  (#50 7402686018). What it means to an axiom is unchanged.
 ## 2026-12-04: base64's decoders give `DecodeString`'s error shape; the `spec_dec` chain says so (#81 stage A7, helper sa5)
 
 - **Spec.** `encoding.base64`'s package fact, its parts `stdDecBInit` and `rawStdDecInit`
@@ -15101,3 +15128,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   their translated initializers (`etc/gen-init.py`; `Init`/`InitLinked` regenerated for the main tree and
   QuePaxa). Stronger for every user of the fact; the users' `icases` patterns shifted accordingly.
 - **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (on c7's ITEM2-STOP).
+
+## 2026-12-04 — `jsoncodec`'s decoding helpers over any bytes (json-member)
+
+- **Specs.** `models_lab.jsoncodec.{Valid,Member,String,Bool,Uint,Digits}.spec` (`Net/Spec/models_lab/jsoncodec/`),
+  and a new `FoldEq.spec`.
+- **Defect.** Each stated only the inputs dsverify-lab's proofs met: `Valid` its `true` case; `Member` a plain key
+  `"key":` with no whitespace; `String` a plain string; `Bool` a literal; `Uint` the digits of a number in range;
+  `Digits` digits in range. The total `Member.JSONModelUnmarshal` spec (#85 7413735027, B3) needs every
+  outcome on any bytes; `FoldEq` (unknown keys) had no spec.
+- **Evidence.** `jdec_Member`/`jdecMember_Member` (membership's generated decoder) call them on whatever
+  follows a key in valid JSON: whitespace, escapes, `null`, wrong kinds, case-folded keys.
+- **Change (before → after).** Before: the texts now kept as `Valid.specOk`, `….specPlain`
+  (`Net/Proof/models_lab/jsoncodec/DecPlain.lean`, derived, `Uint.specPlain` with `9 ≤ max` added). After,
+  `j := skipEnd bs i`, `c := bs[j]`, `S := scanL (bs.drop j) true`:
+  `Valid`: `RET #(decide (validL bs))`, `validL bs := (scanF bs true).1 = 0 ∧ skipEnd bs (scanL bs true).2 = len`;
+  `Member` (`i ≤ len`, `c = '"'`, `unqEnd bs (j+1) < len`): `(unqFrom bs (j+1), skipEnd bs (unqEnd bs (j+1)+1)+1)`;
+  `String` (`i ≤ len`, `c ≠ '"' → S.1 = 0`): `'"'` → `((unqFrom bs (j+1), 0), unqEnd bs (j+1)+1)`, else
+  `(("", 'n' ? 1 : 2), j+S.2)`; `Bool` (`S.1 = 0`): `((c = 't', t/f ? 0 : n ? 1 : 2), j+S.2)`;
+  `Uint` (`9 ≤ max`, `S.1 = 0`): `(uintRes c (bs.drop j).take S.2 max, j+S.2)`; `Digits` (`j ≤ len`, `9 ≤ max` or
+  the digits in range): `digitsT (b[i:j]) max` (some value: `(x, true)`; none: `(0, false)`);
+  `FoldEq`: `{{ isPkgInit strings }} … {{ r, RET #r; ⌜r = true ↔ strings.equalFold k name⌝ }}`.
+  All proved (`Net/Proof/models_lab/jsoncodec/`, `FoldEq` over Perennial's `strings.EqualFold.spec`);
+  stronger for every caller (the old forms are corollaries; callers changed by one lemma application).
+- **Decision.** json-member worker (session 94365971), 2026-12-04, as proposed on #85 7413735027 (no reply
+  yet); no trusted text changes.

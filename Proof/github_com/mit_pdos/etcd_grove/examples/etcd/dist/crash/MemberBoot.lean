@@ -259,12 +259,11 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
   icases (osPathS_frac (L := ⟨fl', lc', nh', gs', th', cr'⟩) R _ q'.half q'.half J).1 $$ Hp' with ⟨Hpa, Hpb⟩
   icases (osCallPerm_split (L := ⟨fl', lc', nh', gs', th', cr'⟩) (callKey R (config.snapDirOf cfg.DataDir')) qc'.half qc'.half).1
     $$ Hcs' with ⟨Hca, Hcb⟩
-  ihave Hown : snap.snapDirOwn (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (snap.snapDBPath (config.snapDirOf cfg.DataDir')) $$
+  ihave Hown : snap.snapDirOwnRaw (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') J V' $$
     [Hpa Hca Hex]
-  · iunfold snap.snapDirOwn
+  · iunfold snap.snapDirOwnRaw
     rw [backend.onFs_some hfs']
-    iexists config.snapDirOf cfg.DataDir', R, J, q'.half, qc'.half, _
-    isplitr; · ipureintro; rfl
+    iexists R, q'.half, qc'.half
     isplitr; · iexact Hosi
     isplitr; · iexact Hsh1
     iframe Hpa Hca Hex

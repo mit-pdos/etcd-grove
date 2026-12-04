@@ -45082,3 +45082,46 @@ premise added. Its objects file, the ten method proofs, `PbCodecOk`/`PbOwnedOk` 
   `ownSlice_agree` and `PbLevelCells.cells_agree`), instead of 27 new `Fz` predicates; a GF-level descriptor (`SubO`:
   the Go type, `roC`, `roC_cells`, `decSt`, its freeze and zero, `fresh`, `mergeC`, `tree`, the method specs) would
   carry the per-field blocks of the objects and method proofs as `SubW` does the wire's.
+
+## IRR step 1: the objects of `InternalRaftRequest` (2026-12-04 · #37 IRR · branch `pb37-irr5/2026-12-04`, helper pb37-h-irr5)
+
+`InternalRaftRequest`'s objects file, its ten `PbModel*` specs and seven of their proofs (`IsInit`, `IsNil`, `Reset`,
+`Unmarshal`, `Clone`, `Decode`, `MergeFrom`). No trusted text touched (`proto.MarshalIRR`, `apply.irrDecodeRest`,
+`irrDecode`, `IRRModel`, `IrrWire` unchanged), no axiom, `sorry`, opaque, `TrustedCode` or premise added. Left:
+`Size`, `Append`, `DecodeField`, then `PbInternalRaftRequestCodecOk` (+`Linked`).
+
+- **A GF-level descriptor per field type** (`PbInternalRaftRequestSubO.lean`, generated): `SubO W` (`W : SubW`) holds
+  the type's `roC`, `fresh`, a frozen-cells view `fz` (persistent, timeless, two agree on the size, non-null), `decSt`,
+  `blank`/`zero`, `freeze` (`decSt → roC` under `lvOk (W.levels c)`), `mergeC`, `tree`; 31 instances `irrO<Field>`.
+  Every per-field piece of the objects is generic in it (`optRo`, `optFzO`, `optFreshO`, `optDecO`, their case and
+  freeze lemmas), so the objects file has no per-type case analysis.
+- **One frozen-cells view for every type**: `pbFz T p uf n` (non-null, the unknown fields frozen, `pbCells T p uf n`),
+  from any `roC` by `pbMsg` and the type's `RoC_cells` (`pbFz_intro`). No type needed an `Fz` predicate of its own.
+- **New per-type lemmas, in the SubO file, not beside the types'**: `pbSchemaOf_<t>` (23 types had none),
+  `<t>DecSt_freezeRo` (27: the flat types never froze a decoded object, and the nested types' `DecSt_freeze` gives
+  their owned object), `<t>DecSt_zero` (27). In one generated file so that no type's file (and its importers) is
+  rebuilt; they are new declarations only. The freezes are generated from the Go struct's field list
+  (`rcases v`, `iStructNamed`, each visible field persisted, `pbMsg_alloc`).
+- **The owned object is the struct**: `irrOwnP l c v` is `l ↦ v` with `v`'s pointers frozen sub-messages
+  (`irrOptsRo v c`), so `specOwned` returns `irrOwnP l c { v with sizeCache' := sc' }` and the sub-messages' fresh
+  witnesses `irrSubFresh v c` depend only on the pointers: no 31 pointer parameters. A present sub-message in the
+  decoding state is non-nil (`optDecO`'s `some` case), which `MergeFrom`'s `if m.F == nil` needs.
+- **`MergeFrom`, linear in the fields** (`gen_merge.py`): the struct split into its fields (`iStructNamed`), the
+  local variables `m`, `src` persisted (they are read in every field's block, which `wp_join ... at next` would
+  otherwise not pass), then one `wp_join (∃ q, l.[F] ↦ q ∗ optDecO irrO<F> q (mergeOptF ...)) at next` per field,
+  casing on the field's own options only (`optRo_cases`, `optDecO_cases`), the sub-message merged by its type's
+  `PbModelMergeFrom` spec, into a new one (`<t>DecSt_zero`) when nil. The content stays a variable. 1742 lines,
+  checked in about 30s.
+- **Lean pitfalls** (each cost a check): a field of type `irrW<F>.C` does not unify at reducible transparency with
+  the type's own `RangeReqC`, so `simp`/`rw` with a lemma at `RangeReqC` fail on it, and so does `iexact` between
+  `irrORange.decSt` and `rangeReqDecSt`: state helper lemmas generic in `W.C` (`mergeOptF_*`, `optDecO_merge_*`), pin
+  the implicit type (`mergeOptF (C := irrWRange.C)`), and convert with per-instance `Entails.rfl` lemmas
+  (`irrO<F>_decSt_of`); `infer_instance` of `Persistent` over a 32-conjunct separating conjunction needs
+  `synthInstance.maxSize`/`maxHeartbeats` raised; `if` in a spec's post (`if src = null ...`) is eliminated in an
+  IPM hypothesis by a lemma whose `Decidable` instance is implicit (`ite_neg_ent`).
+- **For step 2** (the lead): `InternalRaftRequest.PbModelUnmarshal.spec` (`irrAny l ∗ b ↦*{dq} bs`; `match irrDecodeC
+  bs with none => error ∗ irrAny l | some c => nil ∗ irrOwnC l c`); the decoded object `irrOwnC l c = ∃ v, irrOwnP l c
+  v`, `irrOwnP` unfolding to `l ↦ v`, `v.ID' = c.id`, and `irrOptsRo v c`, one `optRo irrO<F> v.<F>' c.<f>` per field
+  (`irrO<F>_roC`: `= <t>RoC`), so a bridge reads each present field's frozen sub-object as its type's `roC`.
+- **Generators** (scratch `pb37-h-irr5/py/`): `gen_subo.py` (+`subo_head.lean`), `gen_obj.py` (+`obj_head.lean`),
+  `gen_methods.py` (the specs and the six short proofs), `gen_merge.py`; each regenerates its committed file exactly.

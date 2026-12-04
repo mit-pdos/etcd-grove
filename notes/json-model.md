@@ -158,3 +158,137 @@ Left:
   spec in place with `memDecPost` its success arm (coordinator-E, #85 7412079532), over the `jsoncodec`
   helper specs #85's helper writes. B3 needs it: `memberJson` escapes `<`, `>`, `&`, `"`, `\`, controls and
   U+2028/9, and writes non-ASCII raw, all outside `memDecode`'s plain strings.
+
+## Status (json-slice, 2026-12-04, branch `json-slice/2026-12-04`)
+
+Pin `fce958def` (Perennial `lean` with `reflect-set-unnamed`: `Value.Set` at an unnamed slice type).
+
+Done (pure, defs modules, no `sorry`/axiom):
+- `Proof/encoding/json/ScanSplit.lean` (the parked draft, fixed): inside a valid array, an element's
+  own scan is Done at its end and the array's run goes on after it (`goL_elem`, `goL_after`);
+- `Proof/encoding/json/ScanTake.lean`: the scanner with `eof` reads no further than its end
+  (`scanL_take`, over every helper: `strL`, the number helpers, `litL`, `scalarL`, `goL`);
+- `Proof/encoding/json/ArrElems.lean`: `arrLoop`/`arrElems` (the model's loop: the element bytes
+  `data[k:end]`), `arr_split`: a valid input whose first value byte is `[` has its first element in
+  bounds, `arrElems bs = some es`, and each element scans whole (one valid JSON value by itself).
+
+**Blocked: `unmarshalSlice` and `Unmarshal.spec.3`.** Into a nil `*[]*T` the model calls `Grow(1)`,
+`SetLen(Cap())` and decodes into `sv.Index(n)`; the spec's "each element a fresh `T`" needs the grown
+capacity nil, which Go and Perennial's semantics give but no Perennial spec states
+(`notes/perennial-changes.md`, "A slice's new capacity is zero"). A separate session writes that
+Perennial change (branch `slice-cap-zero`); the route's proof starts after the pin moves to it.
+
+The total `Member.JSONModelUnmarshal` spec: the `jsoncodec` helper statements it needs were proposed on
+#85 (7413735027) for the #85 lead's helper; not stated in Lean yet.
+
+## Status (js2, 2026-12-04, branch `json-slice/2026-12-04`)
+
+Pin `e52e4905b` (Perennial `slice-cap-zero`: `ownSliceCapZero`, `ownSliceCapZeroFrom`; `Value.Grow`'s
+post, `MakeSlice`/`make3` zero). Full VM build green; `tcb-report --check` and every collection pass.
+
+Done (linked in `Proof/encoding/json/Results.lean`, Lean's three axioms only):
+- `jsonKind` (spec: total, some string);
+- `unmarshalPtr.spec.2`: `null` needs no deposit (`*q` set nil, no error). `unmarshalPtr.spec` is now a
+  conjunction (`.1` the old triple); its only caller, `unmarshalElems`, uses `.1`.
+Done, pure (defs, no `sorry`): `Proof/encoding/json/SliceLoop.lean`: `goL_st` (the scanner's status is
+0, 1 or 2), `scanF_done`, `arrLoop_step` (one step of the model's loop), `elem_valid`, `slots_set`,
+`slots_get`.
+Written, not linked: `Proof/encoding/json/SliceElems.lean` (the vocabulary: `elemDec(s)`, `elemRet`,
+`sliceRet`, `sliceUnmarshalRet`, the posted `Unmarshal.spec.3`'s, with `los : List (Loc × Bool)` the
+slots and outcomes, `[∗list] e;lo ∈ es;los`), `Spec/.../unmarshalSlice.lean` (into a nil slice, valid
+input), and `Proof/.../unmarshalSlice.lean`: `unmarshalPtr_elem` (one element, both cases) proved; in
+`unmarshalSlice.wp_proof` the `null`, non-array and `[]` cases, the loop invariant and its
+establishment, and the loop body up to the element's scan are proved; the rest of the body is one
+`sorry` (so the module is not linked).
+The `.3` conjuncts (`unmarshalElems.spec`'s slice case with its proof, `Unmarshal.spec`'s with its
+proof, `Results` linking `unmarshalSlice.wp`) are in commit `2f7082a4c1` on this branch, reverted by the
+next commit so that the head links no `sorry`: restore them from it (`git show 2f7082a4c1 -- <file>`)
+once the loop is done.
+
+**The loop body, left** (after `simp only [JsonScan.scanF, hscan]`; resources `k_ptr ↦ W64 k`,
+`end_ptr ↦ W64 k + W64 m`, `Hd1 : elemDec … (take m (drop k bs))`, the invariant's `Hq Hsl Hz Hret`):
+1. `wp_bind (If _ _ _)` on `if n == capacity`, `iapply (wp_wand (Φ := fun v => ⌜v = executeVal⌝ ∗ ∃ s2,
+   capacity_ptr ↦ s2.cap ∗ q ↦ s2 ∗ s2 ↦* (los.map fst ++ replicate (sint.nat s2.cap - |los|) null) ∗
+   ownSliceCapZero Loc s2 1 ∗ ⌜s2.len = s2.cap ∧ |los| < sint.nat s2.cap ∧ 0 ≤ sint.Z s2.cap⌝))` (the
+   pattern of `bbolt/Tx__Commit_err.lean:292`). Equal branch: `ownSliceCapZero_ownSliceCap`, `wp_Grow`
+   (bound: `|los| + 1 ≤ k + 1 ≤ bs.length < 2^63`), `wp_Cap`, `wp_SetLen`; then
+   `ownSliceCapZeroFrom_extend s' s.cap` (its `ys` empty, as `s'.len = s.cap`), `ownSlice_extend_zero
+   s'.cap`, `slice_slice_zero`, `slice_prefix_len`; `s2 := s'[0:s'.cap]`. Other branch: `s2 := s`.
+2. `Index(n)`: `reflect.Value.wp_Index (V := Loc) (E := *T) (uE := *T) 22 _ q 1 s2 (W64 |los|)`;
+   `data[k:end]` by `ownSlice_slice (W64 k) (W64 k + W64 m)`, the middle `subslice` is the element
+   (`sub_elem`); the slot by `ownSlice_elem_acc |los| null s2` (`slots_get`); `unmarshalPtr_elem` (its
+   `hscan` from `hesv` at `e ∈ dn ++ e :: rest'`, `hpv := ⟨22, kindOf_pointer, rfl⟩`); the slot back
+   (`slots_set`), `Hret` by `BigSepL2.bigSepL2_snoc.2`.
+3. `n++`; the `err != nil && first == nil` join (`wp_wand`, `∃ fe', first_ptr ↦ fe' ∗ ⌜fe' = nil ↔
+   fe = nil ∧ err = nil⌝`).
+4. `k = end + skipSpace(data[end:])` (`ownSlice_split_all`), `= W64 (skipFrom bs (k + m))`; load
+   `data[k]`: `hstep`'s `]` case breaks (`wp_for_post`), then `if n == 0` is false, `SetLen(n)`,
+   and `sliceRet`'s array arm from `ownSliceCapZero_ownSliceCap`, `ownSlice_split_all n`,
+   `ownSlice_slice_absorb_capacity`; its `,` case: `k++`, `wp_for_post`, the invariant at `k2 + 1`,
+   `rest'`, `dn ++ [e]`, `los ++ [lo]`, `f'`.
+
+**The total `Member.JSONModelUnmarshal` spec and B3: not started.** No reply on #85 to 7413735027 (the
+`jsoncodec` helper statements) as of this session; the plan stands as there and in `notes/recover-proof.md`.
+
+## Status (js3, 2026-12-04, branch `json-slice/2026-12-04`)
+
+Pin `e52e4905b` (unchanged). **The slice route is proved and linked**: `unmarshalSlice.wp_proof` has
+no `sorry` (the js2 plan above, "The loop body, left", is done as written, with these differences:
+the `n == capacity` join's postcondition also carries `sv_ptr ↦ …`, which the branch's method calls
+load; `elemOk` is rebuilt for `unmarshalPtr_elem` after unfolding `scanOk` and `JsonScan.scanF` the way
+the loop body's `simp only [JsonScan.scanF, hscan]` left `Hsc`; the first-error join also carries
+`err_ptr ↦ err`; the next `k < bs.length` comes from `arrLoop_step` at the next element). The `.3`
+conjuncts of commit `2f7082a4c1` are restored: `unmarshalElems.spec`'s slice case and
+`Unmarshal.spec.3` (`Unmarshal.spec` is now `.1 ∧ .2.1 ∧ .2.2`; `UnmarshalMemberPtrPtr` uses `.2.1`),
+their proofs, and `Results` linking `unmarshalSlice.wp`. No axiom, no linked `sorry`.
+
+Left: into a non-nil slice (the model decodes into the old elements in place) is not stated; the total
+`Member.JSONModelUnmarshal` spec and B3 (another session's).
+
+## Status (json-member, 2026-12-04, branch `json-member/2026-12-04`)
+
+**Done (step 1 of the total `Member` decoder; proved, linked in `Net/Proof/models_lab/jsoncodec/Linked.lean`,
+no axiom, `sorry` or trusted text added):** the `jsoncodec` helper statements of #85 7413735027, generalized in
+place to any bytes (ledger 2026-12-04, "`jsoncodec`'s decoding helpers over any bytes"): `Valid` (both
+outcomes, `validL`), `Member`, `String`, `Bool`, `Uint` (`uintRes`), `Digits` (`digitsT`; premise `9 ≤ max` or
+digits in range), and `FoldEq` (new, over Perennial's `strings.EqualFold.spec`, precondition `isPkgInit strings`).
+The old subset forms are corollaries (`DecPlain.lean`: `Valid.spec_ok`, `{Member,String,Bool,Uint,Digits}.spec_plain`)
+that membership's `ConfigChangeContext`/`Member` subset proofs, `QuotedUint` and vr's frame decoders apply.
+Departures from the proposal: `Member` also takes `unqEnd bs (j+1) < len` (the key's string closes, so the
+`SkipSpace` after it is in range); `Digits`/`Uint` take `9 ≤ max` (`Digits`' overflow test `x > (max-d)/10`
+wraps below 9: the model's documented `max >= 9`); `Valid`'s first conjunct is on `scanF` (the word compared).
+
+**Not done: the total `Member.JSONModelUnmarshal` spec.** `Member__JSONModelUnmarshal.spec` is still the
+`memDecode` subset spec. Findings that shape it:
+
+1. **The model is not total on valid JSON** (so no spec can be "an error or a member for any bytes"):
+   jsongen's `jdec_S_string` is `jsoncodec.Stuck()` on a non-empty array decoded into a non-nil slice
+   ("decoding a non-empty array into a non-nil slice"). A repeated URL key reaches it, exact or case-folded:
+   `{"peerURLs":[],"peerURLs":["a"]}`, `{"peerURLs":["a"],"PeerURLs":["b"]}` (real Go decodes these: it reuses
+   the slice). So the total spec needs a premise (the decoding does not reach that point), or a model change
+   (jsongen: decode into a non-nil slice as Go does), which is trusted text and needs a ruling. Go's encoder never
+   repeats a key, so B3 (`memberJson`'s bytes) meets such a premise; #85's `isMemberBootstrapped` (a remote
+   peer's body) would carry it as an assumption about the peer.
+2. `FoldEq` needs `isPkgInit strings`: the `Member` spec (and `UnmarshalMemberPtrPtr.spec`, the slice route's
+   `elemOk`) gain an `isPkgInit` precondition (membership's, which implies `jsoncodec`'s and `strings`').
+
+**Plan (next session).**
+- *Pure decoder* (`Proof/.../membership/JsonDecMemberT.lean`, defs): a transcription of `jdec_Member` over the
+  helpers' pure forms, positions as `Nat`, fuel `bs.length + 1` (each step advances): `memRunT m0 bs : MemOut`,
+  `MemOut := done (st : MemSt) (err : Bool) | stuck`, `MemSt := ⟨m : MemberM, peerNil clientNil : Bool⟩`;
+  `invalid` (`¬ validL bs`) is `done ⟨m0, true, true⟩ true`. Steps: `At` (`skipEnd`, byte), `null` keeps, a
+  non-object sets `err`, `Empty`, then per member `Member` (key `unqFrom`), the exact names, then `FoldEq` in the
+  same order (`strings.equalFold`, classical `if`), the field decoders by `String`/`Bool`/`uintRes`/the array
+  loop (`jdec_S_string`: `null` → nil, `[]` → empty non-nil, non-empty into a non-nil slice → `stuck`, elements
+  `String`'s: `null` keeps `""`, other kinds `TypeErr`), unknown keys skipped by `ValueEnd`, `Next`. Out of range
+  positions or a scan not Done where a helper needs it are `stuck` too (valid input never gets there; a lemma
+  `validL bs → no out-of-range` can come later and shrink the premise to finding 1's case).
+  `memDecodeT m0 bs : Option MemberM := match memRunT … with | done st false => some st.m | _ => none`.
+  `memDecodeT_of_memDecode`: on `memDecode`'s subset they agree (keeps `UnmarshalMemberPtrPtr`'s current users).
+- *Specs/proofs* (each `@` callees: the helper specs above): `jdec_S_string` (array loop invariant: decoded
+  prefix, first error), `jdecMember_Member` (key dispatch, 5 exact + 5 `FoldEq` + skip), `jdec_Member` (member
+  loop with fuel), then the total `Member.JSONModelUnmarshal.spec`, in place: premise `memRunT (memberM0 v) bs ≠
+  stuck` (with the URL lists of `v` nil as now), post `data ↦* bs ∗ ∃ st e, ⌜memRunT … = done st e⌝ ∗
+  memDecPost' p st ∗ ⌜(err = nil) ↔ e = false⌝`, where `memDecPost'` adds the URL lists' nil-ness
+  (`st.peerNil → PeerURLs = nil`, B3 option (b)). Callers: `UnmarshalMemberPtrPtr` (premise `memDecode … = some mm`
+  implies the new premise and `e = false` via `memDecodeT_of_memDecode`), `member_elemOk`.

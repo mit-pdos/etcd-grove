@@ -1,13 +1,16 @@
 /-
-`jsoncodec.Valid(b)` on one complete value with nothing after it (`Scan` ends at the end):
-`true`. Proved in `Net/Proof/models_lab/jsoncodec/Valid.lean`; ported from dsverify-lab's
-`wp_Valid_ok` (`examples/vr/proof/VsrProof/Proof/jsoncodec/GoEnc.lean`, lab master 915f964).
+`jsoncodec.Valid(b)`, any `b`: whether `b` is one complete JSON value with only whitespace after it
+(`validL`: `Scan` is Done, and only whitespace follows its end). Any bytes (json-member, 2026-12-04;
+until then the `true` case only, ported from dsverify-lab's `wp_Valid_ok`; that form is
+`Valid.spec_ok`, `Net/Proof/models_lab/jsoncodec/DecPlain.lean`). Proved in
+`Net/Proof/models_lab/jsoncodec/Valid.lean`.
 -/
 module
 
 public import Net.Proof.models_lab.jsoncodec.Base
 public import Net.Proof.models_lab.jsoncodec.Scan.Lits
 public import Net.Proof.models_lab.jsoncodec.Scan.Idx
+public import Net.Proof.models_lab.jsoncodec.Scan.Def
 
 @[expose] public section
 
@@ -25,13 +28,17 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : models_lab.jsoncodec.Assumptions]
 
+/-- **`b` is one JSON value, whitespace after it** (what `Valid` decides): the scan is Done, and
+only whitespace follows its end. -/
+abbrev validL (bs : List w8) : Prop :=
+  (JsonScan.scanF bs true).1 = W64 0 ∧ JsonScan.skipEnd bs (JsonScan.scanL bs true).2 = bs.length
+
 /-- See the file header. -/
 abbrev Valid.spec : Prop :=
-  ∀ (b : GoSlice) (dq : DFrac) (bs : List w8)
-    (hsc : JsonScan.scanL bs true = (0, bs.length)),
+  ∀ (b : GoSlice) (dq : DFrac) (bs : List w8),
   {{ (b ↦*{dq} bs : IProp GF) }}
     (App (Val (@! models_lab.jsoncodec.Valid)) (Val #b))
-  {{ RET #true; b ↦*{dq} bs }}
+  {{ RET #(decide (validL bs)); b ↦*{dq} bs }}
 
 end spec
 

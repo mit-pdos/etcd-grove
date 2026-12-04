@@ -1040,6 +1040,12 @@ spec Spec/go_etcd_io/etcd/api/v3/membershippb/Attributes__PbModelSize.lean Attri
 spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterMemberAttrSetRequest__PbModelAppend.lean ClusterMemberAttrSetRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterMemberAttrSetRequest__PbModelSize.lean ClusterMemberAttrSetRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterMemberAttrSetRequest__PbModelSize.lean ClusterMemberAttrSetRequest.PbModelSize.specOwned 1
+# etcdserverpb.InternalRaftRequest (uint64 ID; 31 optional sub-messages, each frozen): ClusterMemberAttrSetRequest's
+# nested argument, field by field (each sub-message's cached size read only under its fresh witness: Size takes
+# `cached = true -> fr = true`, specOwned and Append `if cached then irrSubFresh v c`).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean InternalRaftRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelSize.lean InternalRaftRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelSize.lean InternalRaftRequest.PbModelSize.specOwned 1
 # DowngradeRequest (enum Action, string Version): AuthenticateRequest's flat argument, unchanged (its files with the
 # first string an int32 enum; Append under the string's UTF-8 premise) (batch I).
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeRequest__PbModelAppend.lean DowngradeRequest.PbModelAppend.spec 1
