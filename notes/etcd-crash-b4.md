@@ -4,7 +4,30 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S7, agent B4-S7, 2026-12-04; S6 below, §7 the data row, §8 what `n = false` needs, §9 S7's finding)
+## START HERE (S8, agent B4-S8, 2026-12-04; S7 below, §7 the data row, §8 what `n = false` needs, §9 S7's finding)
+
+- **S7's trusted `snapLeft` change built** (46575a463e, targeted: `BootLeft`, `bootstrapDist`, `NewServerDistCanonical`,
+  `MemberGen`, `EtcdBootCOff`; fk-lean1 exit 0, 11:50).
+- **S8: §9 option 1 + `nodeBootG` written** (e09ec88576; packet §3 entry 2dbdca9cd1). `memberNmOk γk ρ` (kvCongr +
+  `ids.gen`) in `memberKrOk`, `memberKeepR`, `memberRestart`, both arms of `memberGen_boot.law`; `memberBoot_ofK`/
+  `_of_sliceK` and `memberRestartFacts_alloc` return the gen equation. `memberSlotIds C id γd L` (snapLoc, `idPfxOk`,
+  `idPfxInv C.gen`, `nodeBootG`) in `memberGenSlot`'s booted arm, `memberKeepFOf`, `memberKeepFF`, `memberKeepF0`;
+  the boot fills it at both arms (`MemberCrashBoot.lean`). `memberDistFacts c d boot i` holds `nodeBootG`.
+  `idClusterN_sub_bootMask` moved to `MemberBoot.lean`. **Build: unverified.** The leaves build of 2dbdca9cd1
+  (`/shared/tmp/b4s8-leaves2.txt`, 34 targets; `etc/importers.py --leaves --git 46575a463e`, minus the `notes.` one)
+  failed only at `ClusterStartC.lean:55` (no `InvGS` for `nodeBootG`); fixed by a local `gooseInvGS` instance in the
+  next commit (WIP), whose rebuild was started detached and not read (`remote-build.sh --status
+  etcd-crash-b4/2026-12-04`). Modules after `ClusterStartC` (`MemberFirstShare`, `MemberCrashBoot`, `EtcdBootCOff`)
+  were not reached; the etcdstart/`MemberKeepSlot`/`MemberBootHolds` side had not failed by then.
+- **Next:** if red, fix (likely spots: `MemberCrashBoot.lean` new `memberSlotIds` blocks, `MemberFirstShare.lean`'s
+  slice re-pack, `Alloc3`'s `memberBoot_of` tactic proof). Then §7's data row (`dataLeftH`, the `.first false` row,
+  `srvKeepFirst_alloc`, `wal.bootResLeftK`'s data half) and F0's rows (§8 table); not started. B4R-1's design
+  (`/shared/etcd-grove-b4r/notes/etcd-crash-b4r.md`) takes option (d) for B4-R and shares the `walNoSaveF` shape and
+  this `idPfxInv` fix: coordinate. A's hypotheses unchanged: `hF0` (keep now has `memberSlotIds`), `hR`, `hNS`,
+  `hServe`, `hCrashC`. No full build, tcb or tier check this session.
+
+### S7 (agent B4-S7)
+
 
 - **S7 done:** trusted `snapLeft` narrowing (own commit; Frans, Upamanyu #50): `snapLeft js hs blank` gains
   "no name outside `snap.snapDirNames` is a directory at any `valAfter js K`"; `etcd-crash-b4-trusted.md` §1/§2

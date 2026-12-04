@@ -43,6 +43,8 @@ variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [Has
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
 /-- **What member `i`'s generations take of the start besides `memberGen`** (persistent):
 `memberShareD`'s address facts: every member's peer address set to etcd's peer protocols of the cluster
 (`peerAddrFactsAt`) and the member's client address set to serve etcd's table at the cluster's view
