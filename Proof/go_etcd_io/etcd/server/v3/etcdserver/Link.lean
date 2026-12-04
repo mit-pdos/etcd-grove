@@ -36,6 +36,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Compact
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__CutPeer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__DeleteRange
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Done
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__DowngradeEnabledHandler
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__DowngradeInfo
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__FeatureEnabled
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__FirstCommitInTermNotify
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ForceSnapshot
@@ -292,6 +294,7 @@ public import Proof.context.WithValue
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToBackendFileName
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToMemberDir
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToSnapDir
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.downgradeEnabledHandler__ServeHTTP
 public import Proof.errors.AsLeaf
 public import Proof.errors.AsLeafTy
 public import Proof.errors.AsNoMatch
@@ -419,6 +422,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ClusterO
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewCluster
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewClusterFromURLsMap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewMember
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__DowngradeInfo
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__ID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__IDFrac
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Member
@@ -1115,6 +1119,26 @@ theorem «attribute».wp_String :
     «attribute».String.spec (GF := GF) (hG := hG) :=
   «attribute».String.wp_proof
 
+theorem membership.RaftCluster.wp_ID :
+    membership.RaftCluster.ID.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.ID.wp_proof
+
+theorem strconv.wp_FormatUint :
+    strconv.FormatUint.spec (GF := GF) (hG := hG) :=
+  strconv.FormatUint.wp_proof
+
+theorem types.ID.wp_String :
+    types.ID.String.spec (GF := GF) (hG := hG) :=
+  types.ID.String.wp_proof strconv.wp_FormatUint
+
+theorem membership.RaftCluster.wp_DowngradeInfo :
+    membership.RaftCluster.DowngradeInfo.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.DowngradeInfo.wp_proof
+
+theorem fmt.wp_SprintfArgs :
+    fmt.SprintfArgs.spec (GF := GF) (hG := hG) :=
+  fmt.SprintfArgs.wp_proof
+
 theorem membership.RaftCluster.wp_IsIDRemoved :
     membership.RaftCluster.IsIDRemoved.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.IsIDRemoved.wp_proof
@@ -1158,10 +1182,6 @@ theorem lease.lessor.wp_Leases :
 theorem lease.Lease.wp_Keys :
     lease.Lease.Keys.spec (GF := GF) (hG := hG) :=
   lease.Lease.Keys.wp_proof
-
-theorem membership.RaftCluster.wp_ID :
-    membership.RaftCluster.ID.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.ID.wp_proof
 
 theorem zap.Logger.wp_Debug :
     zap.Logger.Debug.spec (GF := GF) (hG := hG) :=
@@ -1234,14 +1254,6 @@ theorem errors.wp_Is :
 theorem LeaseRevokeRequest.wp_GetID :
     LeaseRevokeRequest.GetID.spec (GF := GF) (hG := hG) :=
   LeaseRevokeRequest.GetID.wp_proof
-
-theorem strconv.wp_FormatUint :
-    strconv.FormatUint.spec (GF := GF) (hG := hG) :=
-  strconv.FormatUint.wp_proof
-
-theorem types.ID.wp_String :
-    types.ID.String.spec (GF := GF) (hG := hG) :=
-  types.ID.String.wp_proof strconv.wp_FormatUint
 
 theorem prometheus.CounterVec.wp_WithLabelValues :
     prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG) :=
@@ -1318,10 +1330,6 @@ theorem context.wp_TODO :
 theorem binary.wp_ReadUint64 :
     binary.ReadUint64.spec (GF := GF) (hG := hG) :=
   binary.ReadUint64.wp_proof _root_.Perennial.encoding.binary.bigEndian.wp_Uint64
-
-theorem fmt.wp_SprintfArgs :
-    fmt.SprintfArgs.spec (GF := GF) (hG := hG) :=
-  fmt.SprintfArgs.wp_proof
 
 theorem prometheus.GaugeVec.wp_WithLabelValues :
     prometheus.GaugeVec.WithLabelValues.spec (GF := GF) (hG := hG) :=
@@ -2449,6 +2457,18 @@ theorem EtcdServer.wp_DeleteRange :
 theorem EtcdServer.wp_Done :
     EtcdServer.Done.spec (GF := GF) (hG := hG) :=
   EtcdServer.Done.wp_proof
+
+theorem EtcdServer.wp_DowngradeInfo :
+    EtcdServer.DowngradeInfo.spec (GF := GF) (hG := hG) :=
+  EtcdServer.DowngradeInfo.wp_proof membership.RaftCluster.wp_DowngradeInfo
+
+theorem downgradeEnabledHandler.wp_ServeHTTP :
+    downgradeEnabledHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
+  downgradeEnabledHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWrite_ok membership.RaftCluster.wp_ID types.ID.wp_String config.ServerConfig.wp_ReqTimeout EtcdServer.wp_DowngradeInfo strconv.wp_FormatBool fmt.wp_SprintfArgs
+
+theorem EtcdServer.wp_DowngradeEnabledHandler :
+    EtcdServer.DowngradeEnabledHandler.spec (GF := GF) (hG := hG) :=
+  EtcdServer.DowngradeEnabledHandler.wp_proof EtcdServer.wp_Logger downgradeEnabledHandler.wp_ServeHTTP
 
 theorem notify.Notifier.wp_Receive :
     notify.Notifier.Receive.spec (GF := GF) (hG := hG) :=
