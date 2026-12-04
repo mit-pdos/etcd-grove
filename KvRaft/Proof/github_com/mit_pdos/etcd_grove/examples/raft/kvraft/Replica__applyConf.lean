@@ -109,7 +109,7 @@ local macro "applyconf_rest" oc:term : tactic => `(tactic| (
       have Hok : ConfOk $oc m := Hb.1 rfl
       ihave #Hraft : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
       · iPkgInit
-      wp_apply wp_conf_apply wp_ACC γ vs id n q l e $oc _ c m ap.length Hk Hd Hok
+      wp_apply wp_conf_apply wp_ACC γ vs id n q l e $oc _ c m ap.length Hk Hd Hok HbootL
         $$ [$(frameH `Hraft) $(frameH `HisNode) $(frameH `Hcl) $(frameH `Hl) $(frameH `Hcc0) $(frameH `HcfgA) $(frameH `Hn) $(frameH `Hlive)] as %csp' ⟨%m', %c', %Hsz', #HcsO', #Hcfg', Hn', Hlive⟩
       try wp_auto
       wp_apply sync.Mutex.wp_Lock _ _ $$ [$(frameH `Hmu)] as ⟨Hlocked, HR⟩

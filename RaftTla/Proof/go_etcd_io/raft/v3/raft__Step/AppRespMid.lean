@@ -47,7 +47,8 @@ theorem stepOut_appResp_md {md md' : GMode} {c : CfgM} {id : w64} {m : MessageM}
 dynamic premises at `s`). -/
 theorem stepOut_of_stepCD_appResp {md : GMode} {c : CfgM} {id : w64} {m : MessageM} {s s' : NState}
     {B : Int} {recv : List Msg} (Hstep : StepCD c id B m s recv s') (hty : m.Type' = MsgAppResp)
-    (Hdyn : ∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c ∧ DynHyp (effDec dec g.decs) m s s' g) :
+    (Hdyn : ∀ dec c0 h0 g, md = .dyn dec c0 h0 g →
+      (g.cfg.cfg = c ∨ BootFol s) ∧ DynHyp (effDec dec g.decs) m s s' g) :
     md.StepOut c id m s s' md := by
   cases md with
   | static => exact ⟨rfl, B, recv, Hstep.1⟩
@@ -62,12 +63,13 @@ theorem stepOut_of_stepCD_appResp {md : GMode} {c : CfgM} {id : w64} {m : Messag
     exact ⟨g, .inr (.inl rfl), rfl, B, recv, HR⟩
 
 /-- The dynamic premises of an append response at a state that is no pre-candidate. -/
-theorem gmodePre_appResp {md : GMode} {m : MessageM} {ents : List EntryM} {s1 : NState}
-    (hty : m.Type' = MsgAppResp) (hrole : s1.role ≠ .preCandidate) : md.Pre m ents s1 := by
+theorem gmodePre_appResp {md : GMode} {c : CfgM} {m : MessageM} {ents : List EntryM} {s1 : NState}
+    (hty : m.Type' = MsgAppResp) (hrole : s1.role ≠ .preCandidate) (ht : md.Tie c s1) :
+    md.Pre c m ents s1 := by
   cases md with
   | static => trivial
   | dyn dec c0 h0 g =>
-    exact ⟨fun _ hp => absurd hp hrole,
+    exact ⟨ht, fun _ hp => absurd hp hrole,
       fun h => absurd (hty.symm.trans h) (by w32_ne), fun h => absurd (hty.symm.trans h) (by w32_ne)⟩
 
 /-- The state after `maybeCommit`'s outcome has `s`'s outbox. -/

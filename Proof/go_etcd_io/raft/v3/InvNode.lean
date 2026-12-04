@@ -216,6 +216,17 @@ theorem readStateOk_used (γ : Cluster) (N : Namespace) (c : List w8) (idx : w64
 /-- The length of the bootstrap log the cluster was started from (sealed). -/
 @[no_expose] def Cluster.bootLen (γ : Cluster) : Nat := γ.raft.reBoot.length
 
+/-- (2026-12-04, raft boot-pending, `notes/raft-bootpend.md`) **The bootstrap log's voters**, in its
+order (sealed): the node each entry's `ConfChange` adds (`0` for an entry that decodes to none, which
+`BootLog` excludes). -/
+@[no_expose] def Cluster.bootVoters (γ : Cluster) : List w64 :=
+  γ.raft.reBoot.map fun e => ((ccDecodeV1 e.Data').map (·.nodeId)).getD (W64 0)
+
+/-- One voter per entry of the bootstrap log. -/
+theorem Cluster.bootVoters_length (γ : Cluster) : γ.bootVoters.length = γ.bootLen := by
+  unfold Cluster.bootVoters Cluster.bootLen
+  exact List.length_map _
+
 /-- (auth-lease S4, 2026-11-16; D21 M3 revived as a per-cluster choice, L-r0) **The cluster is in
 raft's no-snapshot mode** (pure, sealed): chosen at allocation (`cluster_alloc_ns`), only for a
 cluster with a bootstrap log (`clusterNoSnap_boot`). In it no node sends a `MsgSnap`

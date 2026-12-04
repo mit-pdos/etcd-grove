@@ -236,7 +236,8 @@ the `Config` flags and the node constant. -/
 theorem rnScopeAt_keepAll {γ : RaftNames} {id : w64} (sc : Option RnMode) (rs rs' : RNState)
     (s s' : NState) (H : ∀ md, RnScope md id rs s → RnScope md id rs' s')
     (Hst : s'.logst.storage = s.logst.storage)
-    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg := by exact ⟨rfl, rfl⟩)
+    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg ∧ (rs.bpend = false → rs'.bpend = false) :=
+      by exact ⟨rfl, rfl, fun h => h⟩)
     (hfl : s'.prevote = s.prevote ∧ s'.cq = s.cq ∧ s'.sdr = s.sdr := by exact ⟨rfl, rfl, rfl⟩)
     (hk : rs'.k = rs.k := by rfl)
     (hx : (toPState s').lead = (toPState s).lead ∧ s'.gh.xw = s.gh.xw ∧ s'.term = s.term := by
@@ -260,7 +261,8 @@ constant. -/
 theorem rnScopeAt_keepSome {γ : RaftNames} {id : w64} (md : RnMode) (rs rs' : RNState)
     (s s' : NState) (H : RnScope md id rs s → RnScope md id rs' s')
     (Hst : s'.logst.storage = s.logst.storage)
-    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg := by exact ⟨rfl, rfl⟩)
+    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg ∧ (rs.bpend = false → rs'.bpend = false) :=
+      by exact ⟨rfl, rfl, fun h => h⟩)
     (hfl : s'.prevote = s.prevote ∧ s'.cq = s.cq ∧ s'.sdr = s.sdr := by exact ⟨rfl, rfl, rfl⟩)
     (hk : rs'.k = rs.k := by rfl)
     (hx : (toPState s').lead = (toPState s).lead ∧ s'.gh.xw = s.gh.xw ∧ s'.term = s.term := by
@@ -280,7 +282,8 @@ the ghost records `xw` grow), given `XScopeOk` across it. -/
 theorem rnScopeAt_keepSomeX {γ : RaftNames} {id : w64} (md : RnMode) (rs rs' : RNState)
     (s s' : NState) (H : RnScope md id rs s → RnScope md id rs' s')
     (Hst : s'.logst.storage = s.logst.storage)
-    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg := by exact ⟨rfl, rfl⟩)
+    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg ∧ (rs.bpend = false → rs'.bpend = false) :=
+      by exact ⟨rfl, rfl, fun h => h⟩)
     (hfl : s'.prevote = s.prevote ∧ s'.cq = s.cq ∧ s'.sdr = s.sdr := by exact ⟨rfl, rfl, rfl⟩)
     (hk : rs'.k = rs.k := by rfl)
     (hx : md.transfer = true → XScopeOk γ md s → XScopeOk γ md s') :
@@ -327,7 +330,8 @@ theorem rnScopeAt_capOpt {γ : RaftNames} {id : w64} {sc : Option RnMode} {md : 
 theorem rnScopeAt_keepOpt {γ : RaftNames} {id : w64} (sc : Option RnMode) (rs rs' : RNState)
     (s s' : NState) (H : ∀ md, sc = some md → RnScope md id rs s → RnScope md id rs' s')
     (Hst : s'.logst.storage = s.logst.storage)
-    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg := by exact ⟨rfl, rfl⟩)
+    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg ∧ (rs.bpend = false → rs'.bpend = false) :=
+      by exact ⟨rfl, rfl, fun h => h⟩)
     (hfl : s'.prevote = s.prevote ∧ s'.cq = s.cq ∧ s'.sdr = s.sdr := by exact ⟨rfl, rfl, rfl⟩)
     (hk : rs'.k = rs.k := by rfl)
     (hx : ∀ md, sc = some md → md.transfer = true → XScopeOk γ md s → XScopeOk γ md s') :
@@ -341,7 +345,8 @@ theorem rnScopeAt_keepOpt {γ : RaftNames} {id : w64} (sc : Option RnMode) (rs r
 `Config` flags and the node constant. -/
 theorem rnScopeAt_keep {γ : RaftNames} {id : w64} (sc : Bool) (rs rs' : RNState) (s s' : NState)
     (H : RnScopeBasic rs s → RnScopeBasic rs' s') (Hst : s'.logst.storage = s.logst.storage)
-    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg := by exact ⟨rfl, rfl⟩)
+    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg ∧ (rs.bpend = false → rs'.bpend = false) :=
+      by exact ⟨rfl, rfl, fun h => h⟩)
     (hfl : s'.prevote = s.prevote ∧ s'.cq = s.cq ∧ s'.sdr = s.sdr := by exact ⟨rfl, rfl, rfl⟩)
     (hk : rs'.k = rs.k := by rfl) :
     rnScopeAt (GF := GF) γ id (basicScope sc) rs s ⊢ rnScopeAt γ id (basicScope sc) rs' s' := by

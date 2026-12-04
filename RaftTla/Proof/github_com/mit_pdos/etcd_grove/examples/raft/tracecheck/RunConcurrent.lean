@@ -724,7 +724,7 @@ theorem RunConcurrent.wp_proof
           Hboot
         isplitr
         · ipureintro
-          refine ⟨⟨HN3, HX0, HC0, HS0, HM0, HM1, HT0, H1, H5⟩, HT0, Htr, Hsl0, Hbf, by simp [Hdl], ?_, Hmd⟩
+          refine ⟨⟨HN3, HX0, HC0, HS0, HM0, HM1, HT0, H1, H5⟩, HT0, Htr, Hsl0, Hbf, by simp [Hdl], ?_, Hmd, Hbl⟩
           rw [Hbl, Hbl3]; omega
         isplitr
         · unfold replicasRO; iexists rsl; iframe Freps Hrsl

@@ -131,7 +131,7 @@ theorem RawNode.Step.traced
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (wp_GetType : raftpb.Message.GetType.spec (GF := GF) (hG := hG))
     (wp_GetFrom : raftpb.Message.GetFrom.spec (GF := GF) (hG := hG))
-    (hb : stepBundle_traced.on (GF := GF) (hG := hG) (fun _ m => TrNetTy m.Type')) :
+    (hb : stepBundle_traced.onT (GF := GF) (hG := hG) (fun _ m => TrNetTy m.Type')) :
     RawNode.Step.tracedTriple (GF := GF) (hG := hG) := by
   intro γ rn id rs ml st γd Hok Hnt Hmtc Hflw HtrG Htcb Hfit Hboot
   rcases st with ⟨m, ents, sn, ctx, rsp⟩
@@ -189,7 +189,7 @@ theorem RawNode.Step.traced
       icases ownStepGhost_term0 γ _ cf id s $$ Hghost
         with ⟨%Hb1, Hghost⟩
       icases ownRaftPhysC_sn cf rnv.raft' id s $$ Hphys with ⟨%Hns0, Hphys⟩
-      icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+      icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied gc (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
       icases ownRaftPhysC_persistRel cf rnv.raft' id s $$ Hphys with ⟨%Hpr, Hphys⟩
       icases ownRaftPhysC_snapPrev cf rnv.raft' id s $$ Hphys with ⟨%Hspv, Hphys⟩
       icases ownRaftPhysC_gh cf rnv.raft' id s $$ Hphys with ⟨%Hgh0, Hphys⟩
@@ -217,8 +217,8 @@ theorem RawNode.Step.traced
               isMessageC γ (absMsg ty m ents ctx))) ∗
           TrNoSnap s.gh.tr s.logst : IProp GF) $$ [Hcap Htok]
       · iframe Hcap Htok Hmc Hnosnap
-      imod hb γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf rnv.raft' id s m ents sn ctx rsp γd
-          (fun _ => True) bt Hnt Htr Hscope.1 Hcqe.symm Hnt.stepEndTy Hwf
+      imod hb γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf rnv.raft' id s m ents sn ctx rsp γd
+          (fun _ => True) bt Hnt (RNMode.toG_tie Hcftie) Htr Hscope.1 Hcqe.symm Hnt.stepEndTy Hwf
           (fun h => by rcases h with h | h | h <;> exact absurd h (by trnet_ne Hnt))
           (fun h => absurd h (by trnet_ne Hnt))
           (fun ty hty htr => (Hok.2.1 (fun hu => by
@@ -235,7 +235,7 @@ theorem RawNode.Step.traced
             (fun s' => iprop(⌜OutTyStep s s'⌝ ∗ ∃ bt' : Bool, ⌜bt = true → bt' = true⌝ ∗
               trCapB s.gh.tr γ rnv.raft' id cf bt' (fun C => SimIdle C s') (stepLastEv (fun _ => True)))))
           Hwf
-        (RNMode.pre_net Hpf (fun h => absurd h (by trnet_ne Hnt))) (fun h => absurd h (by trnet_ne Hnt))
+        (RNMode.pre_net Hpf (fun h => absurd h (by trnet_ne Hnt)) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by trnet_ne Hnt))
         (fun h => absurd h (by trnet_ne Hnt)) (fun h => absurd h (by trnet_ne Hnt))
         (fun h => absurd h (by trnet_ne Hnt)) (fun h => absurd h (by trnet_ne Hnt))
         -- (2026-11-12, implementation step 3) no transfer stepped; no transferee (`rnTrace`'s (b))
@@ -346,10 +346,14 @@ theorem RawNode.Step.traced
           (fun _ => ⟨.inl Hsn, Hfl', logStoreRec_stored Hsd, Hu, Ha, Hc⟩) ⟨Hsn, Hc⟩
         simpa only [Bool.or_false] using h
       wp_auto
+      -- (session bp6) a boot-pending node stays one (`RoleUp`)
+      icases ownRawNode_bootPendR γ rs gc fp _ cf rnv.raft' id s'
+          (fun hd hb => BootPendR.pre_step ((Hcftie hd).2.2 hb) rfl Hpcs.2.2 Hc) $$ Hphys Hghost
+        with ⟨%Hbpd, Hphys, Hghost⟩
       iapply HΦ $$ %err %s'.term
       isplitl
       · iapply ownRawNode_intro_tr γ rn id { rs with term := s'.term } s' cf fp
-            rnv sv hprev steps Hwf' Hin
+            rnv sv hprev steps (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbpd hd hb) Hwf' Hin
             Hasync (by rw [Ha]; exact Hdlen) (by rw [Hu]; exact Hunp)
             (fun h => by rw [Hsn]; exact Hsnap h)
             Hstok' rfl (by rw [Hsg]; exact ⟨Hstor.1, by rw [Hsn1.2, Hsneq, ← Hns0.2]; exact Hstor.2⟩)
@@ -415,7 +419,7 @@ the node API's path): `wp_rn_raft_Step_prop`'s triple at a traced cluster, over 
 configuration change, P3), the bounds, the bootstrap log. -/
 theorem wp_rn_raft_Step_prop_traced (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     -- (2026-11-12, trace-check step 4) with the node's `StepNodeOk` (`stepBundle_traced.onG_of_statement`'s)
-    (hb : stepBundle_traced.onG (GF := GF) (hG := hG) (fun γ ents s m => PropAny γ ents s m ∧ StepNodeOk s m))
+    (hb : stepBundle_traced.onGT (GF := GF) (hG := hG) (fun γ ents s m => PropAny γ ents s m ∧ StepNodeOk s m))
     (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : Loc) (ml : Loc) (st : MsgSt) (γd : GName)
     (Hty : st.msg.Type' = MsgProp) (Hfr : st.msg.From' = id) (Hrs : st.resps = [])
     (HtrG : γ.reTrace = some γd) (Hnorm : ∀ e ∈ st.ents, e.Type' = EntryNormal)
@@ -450,7 +454,7 @@ theorem wp_rn_raft_Step_prop_traced (wp_raft_Step : raft.Step.spec (GF := GF) (h
     iexact Hed
   icases propData_ccEnts γ ents $$ Hed with ⟨%cs, #Hcc⟩
   imod rdCred_zero_upd (GF := GF) γ with Hcr
-  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied gc (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
   -- (out_size C3) the node's flag is the cluster's (`certLink`)
   icases ownStepGhost_certLink γ _ cf id s $$ Hghost with ⟨#Hlink, Hghost⟩
   iunfold certLink at Hlink
@@ -482,9 +486,9 @@ theorem wp_rn_raft_Step_prop_traced (wp_raft_Step : raft.Step.spec (GF := GF) (h
     imodintro
     iintro %ty %h
     exact absurd h.2 (by rw [Hpu ty h.1]; simp)
-  imod hb γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf rnv.raft' id s m ents sn ctx rsp γd
+  imod hb γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf rnv.raft' id s m ents sn ctx rsp γd
       (fun _ => True) bt ⟨⟨Hty, Hne, Hnorm, Hboot⟩, Hsno.1, Hsno.2, fun h => absurd h (by prop_ne)⟩
-      Htr Hscope.1 Hcqe.symm
+      (RNMode.toG_tie Hcftie) Htr Hscope.1 Hcqe.symm
       (by unfold TrStepTy; simp [Hty]) Hwf (fun _ => Hterm) (fun h => absurd h (by prop_ne))
       (fun ty h1 h2 => by rw [Hpu ty h1] at h2; cases h2)
       (by omega) (by rw [Hterm]; unfold traceNumBound; decide)
@@ -511,7 +515,7 @@ theorem wp_rn_raft_Step_prop_traced (wp_raft_Step : raft.Step.spec (GF := GF) (h
     (by prop_ne)
     (fun _ => Hterm) (by prop_ne) (by prop_ne) (by prop_ne) (by prop_ne)
     (RestMsgOk.of_ne ⟨by prop_ne, by prop_ne, by prop_ne, by prop_ne, by prop_ne⟩) Hwf
-    (GMode.Pre.of_facts Hpf (by prop_ne) (by prop_ne)) (fun h => absurd h (by prop_ne))
+    (GMode.Pre.of_facts Hpf (by prop_ne) (by prop_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by prop_ne))
     (fun h => absurd h (by prop_ne)) (fun h => absurd h (by prop_ne)) (fun h => absurd h (by prop_ne))
     (fun _ _ e he hc => by
       have := Hnorm e he
@@ -611,11 +615,17 @@ theorem wp_rn_raft_Step_prop_traced (wp_raft_Step : raft.Step.spec (GF := GF) (h
     · ipureintro; exact fun h => Hmono (Hbt h)
     rw [show s'.gh.tr = s.gh.tr by rw [Htr', Htr]]
     iapply trCapB_monoΛ _ γ rnv.raft' id cf bt' _ _ _ (fun _ _ => trivial) $$ HG
+  -- (session bp6) a boot-pending node stays one (the role kept: `LocalFrame`)
+  icases ownRawNode_bootPendR γ rs gc fp _ cf rnv.raft' id s'
+      (fun hd hb => BootPendR.local_step ((Hcftie hd).2.2 hb) rfl Hfr'.2.2.2.2.2.2.2.2.2.1 Hc)
+      $$ Hphys Hghost
+    with ⟨%Hbpd, Hphys, Hghost⟩
   iapply HΦ
   isplitl
   rotate_left
   · iexact Hstep
-  iapply ownRawNode_intro_tr γ rn id rs s' cf fp rnv sv hprev steps Hwf' Hin Hasync
+  iapply ownRawNode_intro_tr γ rn id rs s' cf fp rnv sv hprev steps
+    (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbpd hd hb) Hwf' Hin Hasync
     (by rw [Hap']; exact Hdlen) (by rw [Hfr'.2.2.1]; exact Hunp)
     (by rw [Hfr'.2.2.2.1]; exact Hsnap)
     (stepsOk_mono s s' _ Hfr'.1 ⟨Hfr'.2.2.2.2.1, (logStoreRec_stored Hfr'.2.2.2.2.2.1)⟩ Hc Hap'
