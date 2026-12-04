@@ -35,7 +35,9 @@ import (
 // another value than the launch environment's, or two reads of one key
 // returning different values (no step changes env).
 //
-// Why: measured on C, env_getenv_test.go (TestGetenv, TestGetenvRandom):
+// Why: measured on C (2026-12-04: Linux 7.0.0-1018-gcp, check.sh passed, Go
+// 1.27.3, run-models-on-c.sh -run TestGetenv: PASS), env_getenv_test.go
+// (TestGetenv, TestGetenvRandom):
 // the test re-executes itself with crafted envps through syscall.ForkExec
 // (which passes them as given: os/exec would deduplicate), reads each key
 // twice with os.Getenv and syscall.Getenv, and compares with the value above
