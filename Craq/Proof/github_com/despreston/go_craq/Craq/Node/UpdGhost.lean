@@ -30,22 +30,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [log.Assumptions] [examples.craqnet.Assumptions] [store.Assumptions] [store.kv.Assumptions] [transport.Assumptions] [transport.netrpc.Assumptions] [node.Assumptions] [coordinator.Assumptions] [LogSpecs GF]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 
-theorem meta_noErr :
-    go.typeSetContains (go.GoType.PointerType transport.NodeMeta.ty) go.error = false := by
-  go_type_set
-
-theorem meta_noStr :
-    go.typeSetContains (go.GoType.PointerType transport.NodeMeta.ty) fmt.Stringer.ty = false := by
-  go_type_set
-
-theorem item_noErr :
-    go.typeSetContains (go.GoType.PointerType store.Item.ty) go.error = false := by
-  go_type_set
-
-theorem item_noStr :
-    go.typeSetContains (go.GoType.PointerType store.Item.ty) fmt.Stringer.ty = false := by
-  go_type_set
-
 instance itemPtr_persistent_u (p : Loc) (k : GoString) (v : w64) (x : GoString) :
     Persistent (itemPtr (hG := hG) p k v x) := by
   unfold itemPtr; infer_instance
