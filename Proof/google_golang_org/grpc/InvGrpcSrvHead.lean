@@ -454,6 +454,246 @@ def ohLoopInv (sp mp hfp isGRPCp ctypep hmethp tsetp tmop perrp herrp : Loc) (a 
     herrp ↦ he ∗ srvHerrIs he a.herr ∗ mdOwn mp a.md ∗
     ⌜∀ k vs, a.md k = some vs → vs ≠ [] ∧ metadata.rawKeyLower k⌝)
 
+
+section loop
+attribute [-instance] pure_wp_slice_for_range
+
+/-- **A range loop over a slice the loop only reads, whose body may `continue`** (`for i, x := range
+s { body }`; `grpc.mem.wp_slice_range_ro` with `continue`): `P i` before the `i`-th iteration. -/
+theorem grpc.wp_slice_range_rc {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V]
+    (t : go.GoType) [IntoValTyped (GF := GF) V t] (sl : GoSlice) (vs : List V) (dq : DFrac)
+    (body : GoFunc) (P : Nat → IProp GF) (Φ : val → IProp GF) :
+    sl ↦*{dq} vs -∗ P 0 -∗
+    □ (∀ (i : Nat) (x : V), ⌜vs[i]? = some x⌝ -∗ P i -∗ sl ↦*{dq} vs -∗
+        WP (App (App (Val #body) (Val #(W64 i))) (Val #x))
+          {{ bv, ⌜bv = executeVal ∨ bv = continueVal⌝ ∗ P (i + 1) ∗ sl ↦*{dq} vs }}) -∗
+    (P vs.length -∗ sl ↦*{dq} vs -∗ Φ executeVal) -∗
+    WP (App (App (Val (slice.forRange t)) (Val #sl)) (Val #body)) {{ Φ }} := by
+  iintro Hs HP #Hiter HΦ
+  ihave %Hlen := ownSlice_len _ _ _ $$ Hs
+  unfold slice.forRange
+  wp_auto
+  ihave Hinv : (∃ (j : Nat), "i" ∷ i_ptr ↦ W64 j ∗ "HP" ∷ P j ∗ "Hs" ∷ sl ↦*{dq} vs ∗
+      "HΦ" ∷ (P vs.length -∗ sl ↦*{dq} vs -∗ Φ executeVal) ∗ "%Hj" ∷ ⌜j ≤ vs.length⌝ :
+      IProp GF) $$ [i HP Hs HΦ]
+  · iexists 0
+    iframe
+    ipureintro; omega
+  wp_for Hinv
+  by_cases hj : j < vs.length
+  · have hc : sint.Z (W64 (j : Int)) < sint.Z sl.len := by word
+    simp only [decide_eq_true hc, ↓reduceIte]
+    wp_auto
+    have h0 : 0 ≤ sint.Z (W64 (j : Int)) := by word
+    simp only [h0, hc, and_self, ↓reduceIte]
+    have hsj : (sint.Z (W64 (j : Int))).toNat = j := by word
+    obtain ⟨x, hx⟩ : ∃ x, vs[j]? = some x := ⟨_, List.getElem?_eq_getElem hj⟩
+    wp_apply (wp_load_slice_index (t := t) sl (sint.Z (W64 (j : Int))) vs dq x h0) $$ [Hs] as Hs
+    · iframe; ipureintro; rw [hsj]; exact hx
+    iapply wp_wand $$ (Hiter $$ %j %x %hx HP Hs)
+    iintro %bv ⟨%hbv, HP, Hs⟩
+    have hw : W64 (j : Int) + W64 1 = W64 ((j + 1 : Nat) : Int) := by word
+    have hj1 : j + 1 ≤ vs.length := hj
+    rcases hbv with rfl | rfl
+    · iapply wp_for_post_do
+      wp_auto
+      iframe
+      iexists (j + 1)
+      rw [hw]
+      iframe
+      ipureintro; exact hj1
+    · iapply wp_for_post_continue
+      wp_auto
+      iframe
+      iexists (j + 1)
+      rw [hw]
+      iframe
+      ipureintro; exact hj1
+  · have hc : ¬ sint.Z (W64 (j : Int)) < sint.Z sl.len := by word
+    simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
+    have hjl : j = vs.length := by omega
+    subst hjl
+    iapply HΦ $$ HP Hs
+
+end loop
+
+
+/-- Appending to a lower-case key keeps the metadata's keys lower case and its value lists non-empty. -/
+theorem mdApp_ok (md : GoString → Option (List GoString)) (k v : GoString)
+    (hk : metadata.rawKeyLower k)
+    (h : ∀ k vs, md k = some vs → vs ≠ [] ∧ metadata.rawKeyLower k) :
+    ∀ k' vs, mdApp md k v k' = some vs → vs ≠ [] ∧ metadata.rawKeyLower k' := by
+  intro k' vs hv
+  unfold mdApp at hv
+  by_cases e : k' = k
+  · subst e; simp only [↓reduceIte, Option.some.injEq] at hv
+    subst hv; exact ⟨by simp, hk⟩
+  · simp only [e, ↓reduceIte] at hv; exact h k' vs hv
+
+
+/-- **A key's slice in `mdata`, read** (`mdata[k]`, `len(mdata[k])`): the map, the slice at `k` (`nil`
+when absent) of as many elements as `k`'s values, and the map back. -/
+theorem mdOwn_lookup (mp : Loc) (md : GoString → Option (List GoString)) (k : GoString) :
+    mdOwn (GF := GF) mp md ⊢ ∃ ms : GMap GoString GoSlice, mp ↦$ ms ∗
+      ⌜sint.nat ((ms !! k).getD (zero_val GoSlice)).len = ((md k).getD []).length ∧
+        (ms !! k).isSome = (md k).isSome⌝ ∗ (mp ↦$ ms -∗ mdOwn mp md) := by
+  unfold mdOwn
+  iintro ⟨%ms, Hm, Hb, %Hdom⟩
+  iexists ms
+  iframe Hm
+  cases hk : ms !! k with
+  | some sl =>
+    have hsl : get? ms k = some sl := hk
+    icases (BigSepM.bigSepM_lookup_acc hsl).1 $$ Hb with ⟨⟨Hsl, Hcap⟩, Hbk⟩
+    ihave %Hl := ownSlice_len _ _ _ $$ Hsl
+    ihave Hb := Hbk $$ [Hsl Hcap]
+    · iframe
+    isplitl []
+    · ipureintro
+      refine ⟨by simp only [Option.getD_some]; omega, ?_⟩
+      have := Hdom k; rw [hk] at this; exact this
+    iintro Hm
+    iexists ms
+    iframe
+    ipureintro; exact Hdom
+  | none =>
+    have hmd : md k = none := by
+      have := Hdom k; rw [hk] at this
+      cases h : md k with
+      | none => rfl
+      | some v => rw [h] at this; cases this
+    isplitl []
+    · ipureintro
+      simp only [Option.getD_none, hmd, List.length_nil, Option.isSome_none, and_true]
+      rfl
+    iintro Hm
+    iexists ms
+    iframe
+    ipureintro; exact Hdom
+
+/-- **`delete(mdata, "host")`**. -/
+theorem mdOwn_delete (mp : Loc) (md : GoString → Option (List GoString)) (k : GoString) :
+    mdOwn (GF := GF) mp md ⊢ ∃ ms : GMap GoString GoSlice, mp ↦$ ms ∗
+      (mp ↦$ (GMap.delete k ms) -∗ mdOwn mp (fun k' => if k' = k then none else md k')) := by
+  unfold mdOwn
+  iintro ⟨%ms, Hm, Hb, %Hdom⟩
+  iexists ms
+  iframe Hm
+  iintro Hm
+  iexists _
+  iframe Hm
+  have hother : ([∗map] k' ↦ sl ∈ GMap.delete k ms, sl ↦* ((md k').getD []) ∗
+          ownSliceCap GoString sl (DFrac.own 1)) ⊢
+        [∗map] k' ↦ sl ∈ GMap.delete k ms,
+          sl ↦* (((fun k'' => if k'' = k then none else md k'') k').getD []) ∗
+          ownSliceCap (GF := GF) GoString sl (DFrac.own 1) := by
+    apply BigSepM.bigSepM_mono
+    intro k' sl h
+    have hk : k' ≠ k := by
+      intro e; subst e
+      have : (GMap.delete k' ms) !! k' = none := GMap.lookup_delete ms k'
+      simp_all [get?]
+    simp only [if_neg hk]; exact .rfl
+  isplitl
+  · iapply hother
+    cases hk : ms !! k with
+    | some sl =>
+      have hsl : get? ms k = some sl := hk
+      icases (BigSepM.bigSepM_delete hsl).1 $$ Hb with ⟨-, Hrest⟩
+      iexact Hrest
+    | none =>
+      have hdel : GMap.delete k ms = ms := by
+        apply GMap.map_eq; intro k'
+        by_cases e : k = k'
+        · subst e; rw [GMap.lookup_delete, hk]
+        · rw [GMap.lookup_delete_ne _ e]
+      rw [hdel]; iexact Hb
+  · ipureintro; intro k'
+    by_cases e : k' = k
+    · subst e; simp [GMap.lookup_delete]
+    · simp only [if_neg e, GMap.lookup_delete_ne _ (Ne.symm e)]; exact Hdom k'
+
+/-- **`mdata[":authority"] = host; delete(mdata, "host")`** (`k := ":authority"`, `k' := "host"`): with
+no value at `k` and some at `k'`, `k'`'s slice moves to `k`. -/
+theorem mdOwn_move (mp : Loc) (md : GoString → Option (List GoString)) (k k' : GoString)
+    (hne : k ≠ k') (hk : md k = none) (hk' : (md k').isSome) :
+    mdOwn (GF := GF) mp md ⊢ ∃ ms : GMap GoString GoSlice, mp ↦$ ms ∗
+      ⌜(ms !! k').isSome⌝ ∗
+      (mp ↦$ (GMap.delete k' (<[k := (ms !! k').getD (zero_val GoSlice)]> ms)) -∗
+        mdOwn mp (fun x => if x = k then md k' else if x = k' then none else md x)) := by
+  unfold mdOwn
+  iintro ⟨%ms, Hm, Hb, %Hdom⟩
+  iexists ms
+  iframe Hm
+  have hsome : (ms !! k').isSome := by rw [Hdom]; exact hk'
+  obtain ⟨sl, hsl⟩ := Option.isSome_iff_exists.1 hsome
+  have hmsk : ms !! k = none := by
+    have := Hdom k; rw [hk] at this
+    cases h : ms !! k with
+    | none => rfl
+    | some _ => rw [h] at this; cases this
+  isplitl []
+  · ipureintro; exact hsome
+  iintro Hm
+  have hM : GMap.delete k' (<[k := (ms !! k').getD (zero_val GoSlice)]> ms) =
+      <[k := sl]> (GMap.delete k' ms) := by
+    apply GMap.map_eq; intro x
+    rw [hsl]
+    simp only [Option.getD_some, GMap.lookup_insert_eq_iff, GMap.lookup_delete_iff]
+    by_cases e1 : k' = x <;> by_cases e2 : k = x <;> simp_all
+  rw [hM]
+  have hsl' : get? ms k' = some sl := hsl
+  icases (BigSepM.bigSepM_delete hsl').1 $$ Hb with ⟨Hk', Hrest⟩
+  iexists _
+  iframe Hm
+  isplitl
+  · iapply (BigSepM.bigSepM_insert (by
+      show (GMap.delete k' ms) !! k = none
+      rw [GMap.lookup_delete_ne _ hne.symm]; exact hmsk)).2
+    isplitl [Hk']
+    · simp only [↓reduceIte]; iexact Hk'
+    · iapply BigSepM.bigSepM_mono _ $$ Hrest
+      intro x sl0 h
+      have h' : (GMap.delete k' ms) !! x = some sl0 := h
+      have hx' : x ≠ k' := by
+        intro e; subst e
+        rw [GMap.lookup_delete] at h'; cases h'
+      have hx : x ≠ k := by
+        intro e; subst e
+        rw [GMap.lookup_delete_ne _ hne.symm, hmsk] at h'; cases h'
+      simp only [if_neg hx, if_neg hx']; exact .rfl
+  · ipureintro; intro x
+    simp only [GMap.lookup_insert_eq_iff, GMap.lookup_delete_iff]
+    by_cases e2 : x = k
+    · subst e2; simp [hk']
+    · by_cases e1 : x = k'
+      · subst e1; simp [e2, hne]
+      · simp only [if_neg e2, if_neg e1, if_neg (Ne.symm e2), if_neg (Ne.symm e1)]; exact Hdom x
+
+/-- **`mdata` frozen** (`NewIncomingContext`'s argument, never written after): the transport's read-only
+`MD` of `md` (`metadata.transportMDRaw`), given its keys lower case and values non-empty. -/
+theorem mdOwn_freeze (mp : Loc) (md : GoString → Option (List GoString))
+    (h : ∀ k vs, md k = some vs → vs ≠ [] ∧ metadata.rawKeyLower k) :
+    mdOwn (GF := GF) mp md ⊢ |==> metadata.transportMDRaw
+      (interface.mkOk google_golang_org.grpc.metadata.MD.ty #mp) md := by
+  unfold mdOwn metadata.transportMDRaw
+  iintro ⟨%ms, Hm, Hb, %Hdom⟩
+  imod ownMap_persist _ _ _ $$ Hm with #Hm
+  ihave Hb2 : [∗map] k ↦ sl ∈ ms, |==> sl ↦*□ ((md k).getD []) $$ [Hb]
+  · iapply BigSepM.bigSepM_mono _ $$ Hb
+    intro k sl _
+    iintro ⟨Hs, -⟩
+    iapply ownSlice_persist $$ Hs
+  imod BigSepM.bigSepM_bupd _ $$ Hb2 with #Hb2
+  imodintro
+  imodintro
+  iexists mp, ms
+  isplitl []
+  · ipureintro; rfl
+  iframe #
+  ipureintro
+  refine ⟨Hdom, fun k vs hv => ⟨(h k vs hv).2, (h k vs hv).1⟩⟩
+
 end defs
 
 end EtcdGrove
