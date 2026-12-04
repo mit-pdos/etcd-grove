@@ -2,6 +2,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.JsonMemberRT
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ClusterVersionLoad
 
 /-! # What `RaftCluster.Recover` loads from an image (recover-proof, 2026-12-04)
 
@@ -161,6 +162,30 @@ theorem membership.membersReadT_memAt (mp : Loc) (r : GMap GoString backend.BktD
   iframe Hmp Hb
   ipureintro
   exact ⟨hkeys, gmap_size_of_isSome ml mem' hkeys⟩
+
+/-- **The version `UnsafeLoad` loads from an image**: nil, or a read-only version that this server's version
+accepts (`MustDetectDowngrade`) and whose rendering parses (the lock's version slot), from `memBucketsOk`'s
+`cluster` clause (`apply.clusterVersion_load`). -/
+theorem membership.clusterVersion_loaded (r : GMap GoString backend.BktData) (mem' : GMap w64 apply.MemberM)
+    (h : membership.clusterImageOk r mem') (v : Loc) :
+    (match (backend.bktOf r go!"cluster").lookup go!"clusterVersion" with
+      | none => iprop(⌜v = null⌝)
+      | some s => iprop(∃ x : github_com.Masterminds.semver.v3.Version,
+          ⌜v ≠ null ∧ semver.parse s = some x⌝ ∗ v ↦□ x) : IProp GF) ⊢
+      ⌜v = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x ∗
+        ⌜v ≠ null ∧ (∀ xs, semver.parse apply.serverVersionStr = some xs → version.svAccepts xs x) ∧
+          apply.semverValid (semver.render x)⌝ := by
+  obtain ⟨-, -, -, h4, -⟩ := h
+  split
+  · iintro %hv; ileft; ipureintro; exact hv
+  · rename_i s hs
+    iintro ⟨%x, %hx, #Hx⟩
+    iright
+    iexists x
+    iframe Hx
+    ipureintro
+    have hl := (apply.clusterVersion_load (h4 s hs)).2 x hx.2
+    exact ⟨hx.1, hl.1, hl.2⟩
 
 end sep
 

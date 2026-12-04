@@ -460,6 +460,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftClus
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__SetID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__SetVersionChangedNotifier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__String
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__UnsafeLoad
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__buildMembershipMetric
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__genID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ValidateMaxLearnerConfig
@@ -1611,6 +1612,26 @@ theorem schema.wp_NewMembershipBackend :
     schema.NewMembershipBackend.spec (GF := GF) (hG := hG) :=
   schema.NewMembershipBackend.wp_proof
 
+theorem prometheus.gauge.wp_Set :
+    prometheus.gauge.Set.spec (GF := GF) (hG := hG) :=
+  prometheus.gauge.Set.wp_proof
+
+theorem membership.RaftCluster.wp_buildMembershipMetric :
+    membership.RaftCluster.buildMembershipMetric.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.buildMembershipMetric.wp_proof types.ID.wp_String_ptr prometheus.GaugeVec.wp_WithLabelValues prometheus.gauge.wp_Set
+
+theorem semver.Version.wp_Equal :
+    semver.Version.Equal.spec (GF := GF) (hG := hG) :=
+  semver.Version.Equal.wp_proof semver.Version.wp_Compare
+
+theorem membership.wp_setIsLearnerMetric :
+    membership.setIsLearnerMetric.spec (GF := GF) (hG := hG) :=
+  membership.setIsLearnerMetric.wp_proof
+
+theorem zap.wp_Bool :
+    zap.Bool.spec (GF := GF) (hG := hG) :=
+  zap.Bool.wp_proof
+
 theorem binary.wp_WriteUint64 :
     binary.WriteUint64.spec (GF := GF) (hG := hG) :=
   binary.WriteUint64.wp_proof _root_.Perennial.encoding.binary.bigEndian.wp_PutUint64
@@ -1626,10 +1647,6 @@ theorem binary.wp_WriteUint8 :
 theorem pbutil.wp_MustUnmarshalMessagePb :
     pbutil.MustUnmarshalMessagePb.spec (GF := GF) (hG := hG) :=
   pbutil.MustUnmarshalMessagePb.wp_proof proto.wp_UnmarshalPb
-
-theorem zap.wp_Bool :
-    zap.Bool.spec (GF := GF) (hG := hG) :=
-  zap.Bool.wp_proof
 
 theorem time.Duration.wp_Seconds_ptr :
     time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG) :=
@@ -1747,17 +1764,9 @@ theorem pbutil.wp_MustUnmarshalMessage :
     pbutil.MustUnmarshalMessage.spec (GF := GF) (hG := hG) :=
   pbutil.MustUnmarshalMessage.wp_proof
 
-theorem prometheus.gauge.wp_Set :
-    prometheus.gauge.Set.spec (GF := GF) (hG := hG) :=
-  prometheus.gauge.Set.wp_proof
-
 theorem membership.RaftCluster.wp_updateMembershipMetric :
     membership.RaftCluster.updateMembershipMetric.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.updateMembershipMetric.wp_proof types.ID.wp_String_ptr prometheus.GaugeVec.wp_WithLabelValues prometheus.gauge.wp_Set
-
-theorem membership.wp_setIsLearnerMetric :
-    membership.setIsLearnerMetric.spec (GF := GF) (hG := hG) :=
-  membership.setIsLearnerMetric.wp_proof
 
 theorem membership.RaftCluster.wp_AddMember :
     membership.RaftCluster.AddMember.spec (GF := GF) (hG := hG) :=
@@ -1911,10 +1920,6 @@ theorem version.Versions.wp_JSONModelMarshalPtr :
     version.Versions.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
   version.Versions.JSONModelMarshalPtr.wp_proof version.wp_jenc_Versions
 
-theorem semver.Version.wp_Equal :
-    semver.Version.Equal.spec (GF := GF) (hG := hG) :=
-  semver.Version.Equal.wp_proof semver.Version.wp_Compare
-
 theorem auth.wp_decomposeOpts :
     auth.decomposeOpts.spec (GF := GF) (hG := hG) :=
   auth.decomposeOpts.wp_proof zap.Logger.wp_Error zap.wp_String
@@ -2050,10 +2055,6 @@ theorem membership.RaftCluster.wp_MemberMem :
 theorem membership.RaftCluster.wp_IDO :
     membership.RaftCluster.ID.specO (GF := GF) (hG := hG) :=
   membership.RaftCluster.ID.wp_proofO
-
-theorem membership.RaftCluster.wp_buildMembershipMetric :
-    membership.RaftCluster.buildMembershipMetric.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.buildMembershipMetric.wp_proof types.ID.wp_String_ptr prometheus.GaugeVec.wp_WithLabelValues prometheus.gauge.wp_Set
 
 theorem membership.RaftCluster.wp_SetID :
     membership.RaftCluster.SetID.spec (GF := GF) (hG := hG) :=
@@ -3146,9 +3147,45 @@ theorem membership.RaftCluster.wp_SetBackend :
     membership.RaftCluster.SetBackend.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.SetBackend.wp_proof schema.membershipBackend.wp_MustCreateBackendBuckets
 
+theorem schema.membershipBackend.wp_ClusterVersionFromBackend :
+    schema.membershipBackend.ClusterVersionFromBackend.spec (GF := GF) (hG := hG) :=
+  schema.membershipBackend.ClusterVersionFromBackend.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket semver.wp_MustParse
+
+theorem schema.membershipBackend.wp_MustReadMembersFromBackend :
+    schema.membershipBackend.MustReadMembersFromBackend.spec (GF := GF) (hG := hG) :=
+  schema.membershipBackend.MustReadMembersFromBackend.wp_proof
+
+theorem schema.membershipBackend.wp_DowngradeInfoFromBackend :
+    schema.membershipBackend.DowngradeInfoFromBackend.spec (GF := GF) (hG := hG) :=
+  schema.membershipBackend.DowngradeInfoFromBackend.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+
+theorem membership.RaftCluster.wp_UnsafeLoad :
+    membership.RaftCluster.UnsafeLoad.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.UnsafeLoad.wp_proof schema.membershipBackend.wp_ClusterVersionFromBackend schema.membershipBackend.wp_MustReadMembersFromBackend schema.membershipBackend.wp_DowngradeInfoFromBackend
+
+theorem version.wp_MustDetectDowngrade :
+    version.MustDetectDowngrade.spec (GF := GF) (hG := hG) :=
+  version.MustDetectDowngrade.wp_proof semver.Version.wp_Major semver.Version.wp_Minor semver.wp_New semver.Version.wp_LessThan
+
+theorem version.wp_allowedDowngradeVersion :
+    version.allowedDowngradeVersion.spec (GF := GF) (hG := hG) :=
+  version.allowedDowngradeVersion.wp_proof semver.Version.wp_Major semver.Version.wp_Minor semver.wp_New
+
+theorem version.wp_isValidDowngrade :
+    version.isValidDowngrade.spec (GF := GF) (hG := hG) :=
+  version.isValidDowngrade.wp_proof version.wp_allowedDowngradeVersion semver.Version.wp_Equal
+
+theorem version.wp_IsValidClusterVersionChange :
+    version.IsValidClusterVersionChange.spec (GF := GF) (hG := hG) :=
+  version.IsValidClusterVersionChange.wp_proof semver.Version.wp_Major semver.Version.wp_Minor semver.wp_New semver.Version.wp_LessThan version.wp_isValidDowngrade
+
+theorem api.wp_UpdateCapability :
+    api.UpdateCapability.spec (GF := GF) (hG := hG) :=
+  api.UpdateCapability.wp_proof version.wp_IsValidClusterVersionChange semver.Version.wp_String version.wp_Cluster zap.wp_String zap.Logger.wp_Info
+
 theorem membership.RaftCluster.wp_Recover :
     membership.RaftCluster.Recover.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.Recover.wp_proof
+  membership.RaftCluster.Recover.wp_proof membership.RaftCluster.wp_UnsafeLoad membership.RaftCluster.wp_buildMembershipMetric semver.wp_MustParse version.wp_MustDetectDowngrade api.wp_UpdateCapability membership.wp_setIsLearnerMetric types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings zap.wp_Bool semver.Version.wp_String version.wp_Cluster prometheus.GaugeVec.wp_With
 
 theorem rafthttp.streamWriter.wp_stop :
     rafthttp.streamWriter.stop.spec (GF := GF) (hG := hG) :=
@@ -3389,10 +3426,6 @@ theorem schema.wp_BackendMemberKey :
 theorem schema.membershipBackend.wp_MustDeleteMemberFromBackend :
     schema.membershipBackend.MustDeleteMemberFromBackend.spec (GF := GF) (hG := hG) :=
   schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof schema.wp_BackendMemberKey backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafeDelete backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-
-theorem schema.membershipBackend.wp_MustReadMembersFromBackend :
-    schema.membershipBackend.MustReadMembersFromBackend.spec (GF := GF) (hG := hG) :=
-  schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 
 theorem rafthttp.Transport.wp_RemovePeer :
     rafthttp.Transport.RemovePeer.spec (GF := GF) (hG := hG) :=
@@ -3653,22 +3686,6 @@ theorem wp_NewRaftLoggerZap :
 theorem wp_addFeatureGateMetrics :
     addFeatureGateMetrics.spec (GF := GF) (hG := hG) :=
   addFeatureGateMetrics.wp_proof prometheus.GaugeVec.wp_With
-
-theorem version.wp_allowedDowngradeVersion :
-    version.allowedDowngradeVersion.spec (GF := GF) (hG := hG) :=
-  version.allowedDowngradeVersion.wp_proof semver.Version.wp_Major semver.Version.wp_Minor semver.wp_New
-
-theorem version.wp_isValidDowngrade :
-    version.isValidDowngrade.spec (GF := GF) (hG := hG) :=
-  version.isValidDowngrade.wp_proof version.wp_allowedDowngradeVersion semver.Version.wp_Equal
-
-theorem version.wp_IsValidClusterVersionChange :
-    version.IsValidClusterVersionChange.spec (GF := GF) (hG := hG) :=
-  version.IsValidClusterVersionChange.wp_proof semver.Version.wp_Major semver.Version.wp_Minor semver.wp_New semver.Version.wp_LessThan version.wp_isValidDowngrade
-
-theorem api.wp_UpdateCapability :
-    api.UpdateCapability.spec (GF := GF) (hG := hG) :=
-  api.UpdateCapability.wp_proof version.wp_IsValidClusterVersionChange semver.Version.wp_String version.wp_Cluster zap.wp_String zap.Logger.wp_Info
 
 theorem auth.wp_NewAuthStore :
     auth.NewAuthStore.spec (GF := GF) (hG := hG) :=
@@ -4257,18 +4274,6 @@ theorem mvcc.store.wp_HashStorage :
 theorem rafthttp.wp_reportCriticalError :
     rafthttp.reportCriticalError.spec (GF := GF) (hG := hG) :=
   rafthttp.reportCriticalError.wp_proof
-
-theorem schema.membershipBackend.wp_ClusterVersionFromBackend :
-    schema.membershipBackend.ClusterVersionFromBackend.spec (GF := GF) (hG := hG) :=
-  schema.membershipBackend.ClusterVersionFromBackend.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket semver.wp_MustParse
-
-theorem schema.membershipBackend.wp_DowngradeInfoFromBackend :
-    schema.membershipBackend.DowngradeInfoFromBackend.spec (GF := GF) (hG := hG) :=
-  schema.membershipBackend.DowngradeInfoFromBackend.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-
-theorem version.wp_MustDetectDowngrade :
-    version.MustDetectDowngrade.spec (GF := GF) (hG := hG) :=
-  version.MustDetectDowngrade.wp_proof semver.Version.wp_Major semver.Version.wp_Minor semver.wp_New semver.Version.wp_LessThan
 
 theorem wait.wp_NewWithResponse :
     wait.NewWithResponse.spec (GF := GF) (hG := hG) :=
