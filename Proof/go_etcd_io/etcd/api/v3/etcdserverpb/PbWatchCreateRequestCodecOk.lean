@@ -1,12 +1,12 @@
 /-
 **`PbCodecOk` and `PbOwnedOk` at `etcdserverpb.WatchCreateRequest`** (#37 S4.3 batch G, 2026-12-04, by the S4.1 recipe): the contract of a
-registered type's generated methods (`PbCodecOk.lean`) at `pbWatchCreateReqC`, and the owned predicates' laws and
+message type's generated methods (`PbCodecOk.lean`) at `pbWatchCreateReqC`, and the owned predicates' laws and
 contracts (`PbOwned.lean`, #37 S4.0) at `pbWatchCreateReqO`, each from the methods' proved specs
 (`WatchCreateRequest__PbModel*.lean`), as `raftpb.Entry`'s (`PbEntryCodecOk.lean`). The size-cache witness is
 `watchCreateReqFresh` (`pbMsg`'s flag set to the size); the round trip `watchCreateReqDecodeC_enc`, the decoded size
 bound `watchCreateReqDecodeC_size` (`PbWatchCreateRequestWire.lean`). Closed over the methods' proofs in
-`PbWatchCreateRequestCodecOkLinked.lean`. `pbWatchCreateReqC` is not registered (`pbModelOf`): these theorems are what
-its registration would rest on, so that it adds no trust.
+`PbWatchCreateRequestCodecOkLinked.lean`. The generic `proto` specs take `PbCodecOk` of `pbWatchCreateReqC` as a premise (there is
+no registry since #37 S5), so the type adds no trust.
 -/
 module
 

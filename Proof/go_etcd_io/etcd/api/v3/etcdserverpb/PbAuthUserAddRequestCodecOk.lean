@@ -5,7 +5,7 @@
 are valid UTF-8 (`pbAuthUserAddReqC_marshals`, `authUserAddReqStrOk`), which the append contracts and the round
 trip take. The size-cache witness is `authUserAddReqFresh` (the level's flag and its sub-message's witness); the
 round trip `authUserAddReqDecodeC_enc`, the decoded size bound `authUserAddReqDecodeC_size`
-(`PbAuthUserAddRequestWire.lean`). Closed in `PbAuthUserAddRequestCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbAuthUserAddRequestWire.lean`). Closed in `PbAuthUserAddRequestCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 

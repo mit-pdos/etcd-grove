@@ -4,7 +4,7 @@
 sub-messages. The size-cache witness is `leaseTTLRespFresh` (the level's flag and its `Header`'s witness);
 the owned message holds a frozen `Header` and frozen keys (s4-design amendment 1); the round trip
 `leaseTTLRespDecodeC_enc`, the decoded size bound `leaseTTLRespDecodeC_size`
-(`PbLeaseTimeToLiveResponseWire.lean`). Closed in `PbLeaseTimeToLiveResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbLeaseTimeToLiveResponseWire.lean`). Closed in `PbLeaseTimeToLiveResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
