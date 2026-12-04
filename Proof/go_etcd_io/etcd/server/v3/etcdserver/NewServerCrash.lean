@@ -129,8 +129,14 @@ theorem NewServer.wp_proofArmC (hRAtK : NewServer.specRAtK (GF := GF) (hG := hG)
       sorry -- WIP (T7-M2): G5, the recovery's open and rename (a world premise `specC` does not carry)
     ihave #HpairC : (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) $$ []
     · sorry -- WIP (T7-M2): the image's pair row (`srvDiskImageAt`'s), not yet split off the image
-    ihave #HbootR := bootstrapAtR_of_crash cfg U γ id N dir σ i A D M hB4 hpos HM0 hBootLenEq Hbli hmeta HD0 hso $$ [HbootC HpairC]
-    · iframe HbootC HpairC
+    -- (T7-S1) the cluster's positive committed terms, from the server's raft-log invariant
+    ihave #Htp : srvTermPos γ.cl $$ []
+    · have e : γ.cl = ρ.rd.raft.raft.cl := by rw [HρRaft]
+      rw [e]
+      iapply srvRaftLogInv_termPos srvTermPos_of_cluster_holds
+      iexact Hsrl
+    ihave #HbootR := bootstrapAtR_of_crash cfg U γ id N dir σ i A D M hB4 hpos HM0 hBootLenEq Hbli hmeta HD0 hso $$ [HbootC HpairC Htp]
+    · iframe HbootC HpairC Htp
     iapply h' $$ [-HΦ HsK]
     · iframe
       iframe %Hγn

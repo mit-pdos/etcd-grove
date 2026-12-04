@@ -171,11 +171,6 @@ theorem srvCrashRows_areaHeld (dd : GoString) (a : WalA GF) :
   -- WIP (T7-M2): the WAL area's share (`walAreaHeld`), a row the crash image must carry
   sorry
 
-theorem srvCrashRows_termPos (dd : GoString) (a : WalA GF) (cl : Cluster) :
-    srvCrashRows (GF := GF) dd a ⊢ srvCrashRows dd a ∗ srvTermPos cl := by
-  -- WIP (T7-M2): the cluster's positive committed terms (`srvTermPos_of_cluster.law`, from the cluster's invariant)
-  sorry
-
 theorem srvCrashRows_restartDirs (dd : GoString) (a : WalA GF) :
     srvCrashRows (GF := GF) dd a ⊢ srvCrashRows dd a ∗ srvRestartDirs dd := by
   -- WIP (T7-M2): the data and member directories with their `.touch` claims (`srvRestartDirs`)
@@ -211,7 +206,8 @@ crash rows** (`srvCrashRows` at the files' area `a`, back through `bootOkR`'s `K
 contract's relay): in `bootstrapAtR`'s form, with `P := srvCrashRows dd` and the relay `⌜a' = a⌝ ∗ srvCrashRows dd a`.
 The contract's premises beyond `bootstrapAtR`'s are the hypotheses (B4 `hB4`, G13 `hpos`, AR-10 `hM`, G14 `hmeta`
 and the old pair `HpairD`, G7 `hD`, G5 `hso`); its resources beyond the files and `srvCrashRows` come from the
-`srvCrashRows_*` rows (WIP `sorry`s). -/
+`srvCrashRows_*` rows (WIP `sorry`s); (T7-S1, 2026-12-04) the cluster's positive committed terms (`srvTermPos`) are a
+persistent premise (the caller's `srvRaftLogInv_termPos`). -/
 theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec)
@@ -221,11 +217,12 @@ theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     (hBootLenEq : γ.cl.bootLen = γ.boot.length) (hbl : γ.cl.bootLen ≤ uint.nat i)
     (hmeta : uint.nat i < σ.b → metaIs D (i, metaTermOf D)) (hD : uint.nat i < σ.b → D ≠ ∅)
     (hso : storage.snapOpensOk) :
-    bootstrapCrashContract (GF := GF) cfg U γ id N dir ∗ (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ⊢
+    bootstrapCrashContract (GF := GF) cfg U γ id N dir ∗ (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
+      srvTermPos γ.cl ⊢
       bootstrapAtR cfg U γ id N dir σ i L D M
       (srvCrashRows cfg.DataDir') (fun a a' => iprop(⌜a' = a⌝ ∗ srvCrashRows cfg.DataDir' a)) := by
   unfold bootstrapCrashContract bootstrapCrashContract.kept bootstrapCrashContract.recover bootstrapAtR
-  iintro ⟨⟨#H, #H2⟩, #HpairD⟩
+  iintro ⟨⟨#H, #H2⟩, #HpairD, #Htp⟩
   isplitl
   · imodintro
     iintro %Hs %a %Hp Hst Hpr
@@ -240,10 +237,9 @@ theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     ihave ⟨Hfa, Hrows⟩ := srvCrashRows_filesRT cfg.DataDir' id σ Hs D a $$ [Hfa Hrows]
     · iframe Hfa Hrows
     ihave ⟨Hrows, Hah⟩ := srvCrashRows_areaHeld cfg.DataDir' a $$ Hrows
-    ihave ⟨Hrows, Htp⟩ := srvCrashRows_termPos cfg.DataDir' a γ.cl $$ Hrows
     ihave ⟨Hrows, Hdirs⟩ := srvCrashRows_restartDirs cfg.DataDir' a $$ Hrows
     ihave ⟨Hrows, Hsd⟩ := srvCrashRows_snapDirInvH cfg.DataDir' a γ id i $$ Hrows
-    iapply Hc $$ [Hz Hf Hv Hcr Hreg Hfa Hah Htp Hdirs Hsd Htk Hrows] HΦ
+    iapply Hc $$ [Hz Hf Hv Hcr Hreg Hfa Hah Hdirs Hsd Htk Hrows] HΦ
     iframe Hz Hf Hv Hcr Hreg Hfa Hah Htp Hdirs Hsd Htk
     dsimp only
     isplitl []
@@ -264,10 +260,9 @@ theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     ihave ⟨Hfa, Hrows⟩ := srvCrashRows_filesRT cfg.DataDir' id σ Hs D a $$ [Hfa Hrows]
     · iframe Hfa Hrows
     ihave ⟨Hrows, Hah⟩ := srvCrashRows_areaHeld cfg.DataDir' a $$ Hrows
-    ihave ⟨Hrows, Htp⟩ := srvCrashRows_termPos cfg.DataDir' a γ.cl $$ Hrows
     ihave ⟨Hrows, Hdirs⟩ := srvCrashRows_restartDirs cfg.DataDir' a $$ Hrows
     ihave ⟨Hrows, Hsd⟩ := srvCrashRows_snapDirInvHR cfg.DataDir' a γ id j σ $$ Hrows
-    iapply Hc $$ [Hz Hf Hv Hcr Hreg Hfa Hah Htp Hsn Hdirs Hsd Htk Hrows] HΦ
+    iapply Hc $$ [Hz Hf Hv Hcr Hreg Hfa Hah Hsn Hdirs Hsd Htk Hrows] HΦ
     iframe Hz Hf Hv Hcr Hreg Hfa Hah Htp Hsn Hdirs Hsd Htk
     dsimp only
     isplitl []
