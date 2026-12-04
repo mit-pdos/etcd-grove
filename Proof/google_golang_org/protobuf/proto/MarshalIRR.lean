@@ -1,6 +1,7 @@
 /-
 The trust boundary: `proto.Marshal` of an `*etcdserverpb.InternalRaftRequest` (protobuf-go's
-encoder, names-only; the decoding `irrDecode` is opaque, so this is the encoding's one fact).
+encoder, names-only; the decoding `irrDecode` is the instance's decoder read as `IRRModel`,
+`apply/IrrModel.lean`).
 -/
 module
 
