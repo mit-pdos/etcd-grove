@@ -374,8 +374,8 @@ def memberSliceK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : Li
       ghostMapAuth rev 1 (∅ : GMap w64 Unit) ∗ ghostMapAuth reg 1 (∅ : GMap Loc MemStorNamesRec)) ∗
     (idPfxTok gen (idPfxOf (W16 (uint.Z id))) ∨ idPfxInv gen (idPfxOf (W16 (uint.Z id)))))
 
-/-- `memberSlice` is `memberSliceK` at the first key, with the prefix's token. -/
 omit v3rpc_sem in
+/-- `memberSlice` is `memberSliceK` at the first key, with the prefix's token. -/
 theorem memberSlice_K (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
     (cnt wn fs gen : GName) (x : GName) (γs : srvApi.KVSNames) (cok rev reg : GName) (id : w64) :
     memberSlice (GF := GF) γ ps ctxs bl cnt wn fs gen x γs cok rev reg id ⊢
