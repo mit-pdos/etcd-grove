@@ -370,8 +370,158 @@ theorem unmarshalSlice.wp_proof [HasExt reflectExt]
     iintro %v ⟨%hv, sv, %s2, capacity, Hq, Hsl, Hz, %Hs2⟩
     subst hv
     try wp_auto
-    trace_state
-    sorry
+    obtain ⟨hs2c, hls2, hs20⟩ := Hs2
+    have hs2Z : sint.Z s2.len = sint.nat s2.cap := by
+      rw [hs2c]; simp only [sint.nat, sint.Z] at hs20 ⊢; omega
+    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Index")]
+    wp_call
+    try wp_auto
+    wp_apply reflect.Value.wp_Index (V := Loc) (S := go.SliceType (go.PointerType T))
+      (E := go.PointerType T) (uE := go.PointerType T) 22 _ q (DFrac.own 1) s2
+      (W64 (los.length : Int)) (kindOf_pointer _) rfl rfl sliceFlag_31 sliceFlag_96
+      (by rw [hlZ]; omega) (by rw [hlZ, hs2Z]; omega) $$ [$Hq] as Hq
+    try wp_auto
+    have hkm : k + m ≤ bs.length := by omega
+    have hkmZ : sint.Z (W64 (k : Int) + W64 (m : Int)) = ((k + m : Nat) : Int) := by
+      have := hbl; word
+    have hkmN : sint.nat (W64 (k : Int) + W64 (m : Int)) = k + m := by
+      have h := hkmZ; simp only [sint.nat, sint.Z] at h ⊢; omega
+    rw [if_pos ⟨by rw [hkZ]; omega, by rw [hkZ, hkmZ]; omega,
+      by have := Hwf.2; rw [hkmZ]; omega⟩]
+    try wp_auto
+    rw [hlZ]
+    icases (ownSlice_slice (W64 (k : Int)) (W64 (k : Int) + W64 (m : Int)) data dq bs
+      ⟨by rw [hkZ]; omega, by rw [hkZ, hkmZ]; omega, by rw [hkmZ, hdl]; omega⟩).1 $$ Hs
+      with ⟨Hpre, Hel, Hpost⟩
+    rw [hkN, hkmN, sub_elem]
+    have hr : 0 < sint.nat s2.cap - los.length := by omega
+    icases ownSlice_elem_acc (los.length : Int) (null : Loc) s2 (DFrac.own 1) _ (by omega)
+      (by simpa using slots_get (null : Loc) los _ hr) $$ Hsl with ⟨Hslot, Hsl⟩
+    have he : (bs.drop k).take m ∈ es := by rw [hesd]; simp
+    have helen : ((bs.drop k).take m).length < 2 ^ 64 := by simp; omega
+    ihave #Hok : elemOk J JsonScan.scanF T $$ []
+    · unfold elemOk models_lab.jsoncodec.scanOk; simp only [JsonScan.scanF]; imodintro; isplitl []
+      · iexact Hsc
+      · iexact Hun
+    wp_apply unmarshalPtr_elem wp_unmarshalPtr J (V := V) (T := T) _ _ _ dq _ Ψ
+      ⟨22, by rw [show _root_.Perennial.underlying (go.PointerType T) = go.PointerType T from
+        go.is_underlying]; exact kindOf_pointer _, rfl⟩ hid hT (hesv _ he) helen
+      $$ [$Hok $Hslot $Hel $Hd1] as %err ⟨Hel, %p, %ok, Hslot, %Herr, Hr⟩
+    ihave Hsl := Hsl $$ %p Hslot
+    have hset := slots_set (null : Loc) los _ hr (p, ok)
+    simp only at hset
+    rw [show ((los.length : Int)).toNat = los.length by simp, hset]
+    try wp_auto
+    -- `if err != nil && first == nil { first = err }`
+    wp_bind (If _ _ _)
+    iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ err_ptr ↦ err ∗ ∃ fe' : GoInterface,
+        first_ptr ↦ fe' ∗ ⌜fe' = interface.nil ↔ fe = interface.nil ∧ err = interface.nil⌝)))
+      $$ [err first]
+    · cases err with
+      | nil =>
+        wp_auto
+        iframe
+        ipureintro; simp
+      | ok i =>
+        wp_auto
+        cases fe with
+        | nil =>
+          wp_auto
+          iframe
+          ipureintro; simp
+        | ok j =>
+          wp_auto
+          iframe
+          ipureintro; simp
+    iintro %v ⟨%hv, err, %fe', first, %Hfe'⟩
+    subst hv
+    try wp_auto
+    -- `k = end + skipSpace(data[end:])`
+    rw [if_pos ⟨by rw [hkmZ]; omega, by rw [hkmZ, hdl]; omega, Hwf.2⟩]
+    wp_apply wp_skipSpace $$ Hpost as Hpost
+    ihave Hs := (ownSlice_slice (W64 (k : Int)) (W64 (k : Int) + W64 (m : Int)) data dq bs
+      ⟨by rw [hkZ]; omega, by rw [hkZ, hkmZ]; omega, by rw [hkmZ, hdl]; omega⟩).2 $$ [Hpre Hel Hpost]
+    · rw [hkN, hkmN, sub_elem]; iframe
+    have hk2W : W64 (k : Int) + W64 (m : Int) + W64 (leadSpace (bs.drop (k + m)) : Int) =
+        W64 (skipFrom bs (k + m) : Int) := by
+      unfold skipFrom; push_cast; word
+    rw [hk2W]
+    try wp_auto
+    have hsk : k + m ≤ skipFrom bs (k + m) := by unfold skipFrom; omega
+    have hfe2 : fe' = interface.nil ↔ ∀ lo ∈ los ++ [(p, ok)], lo.2 = true := by
+      rw [Hfe', hfe, Herr]; simp [or_imp, forall_and]
+    have hn1Z : sint.Z (W64 (los.length : Int) + W64 1) = ((los.length + 1 : Nat) : Int) := by
+      have := hbl; word
+    have hn1N : sint.nat (W64 (los.length : Int) + W64 1) = los.length + 1 := by
+      have h := hn1Z; simp only [sint.nat, sint.Z] at h ⊢; omega
+    ihave Hret := (BigSepL2.bigSepL2_snoc (x := List.take m (List.drop k bs)) (y := (p, ok))).2
+      $$ [Hret Hr]
+    · isplitl [Hret]
+      · iexact Hret
+      · iexact Hr
+    rcases hstep with ⟨h93, hr⟩ | ⟨h44, r1, hr1, hr⟩
+    · -- `]`: the last element
+      have hk2 := (List.getElem?_eq_some_iff.1 h93).1
+      have hk2Z : sint.Z (W64 (skipFrom bs (k + m) : Int)) = skipFrom bs (k + m) := by
+        have := hbl; word
+      rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by rw [hk2Z]; omega, by rw [hk2Z, hdl]; omega⟩)]
+      wp_apply wp_load_slice_index _ _ _ _ (93#8) (by rw [hk2Z]; omega) $$ [Hs] with Hs
+      · iframe; ipureintro; rw [hk2Z]; simpa using h93
+      try wp_auto
+      wp_for_post
+      have hr0 : rest' = [] := by injection hr
+      subst hr0
+      have hne : W64 (los.length : Int) + W64 1 ≠ W64 0 := by
+        intro h; have h2 := hn1Z; rw [h] at h2; have : sint.Z (W64 0) = 0 := rfl; omega
+      wp_if_destruct
+      · exact absurd ‹_› hne
+      rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"SetLen")]
+      wp_call
+      try wp_auto
+      wp_apply reflect.Value.wp_SetLen (V := Loc) (S := go.SliceType (go.PointerType T))
+        (E := go.PointerType T) _ q s2 (W64 (los.length : Int) + W64 1) rfl rfl rfl (by omega)
+        (by rw [hn1Z]; simp only [sint.nat, sint.Z] at hls2 hs20 ⊢; omega) $$ [$Hq] as Hq
+      try wp_auto
+      icases (ownSlice_split_all (W64 (los.length : Int) + W64 1) s2 (DFrac.own 1) _
+        ⟨by omega, by rw [hn1Z, hs2Z]; omega⟩).1 $$ Hsl with ⟨Hl, Hr2⟩
+      ihave Hcap := ownSliceCapZero_ownSliceCap _ $$ Hz
+      ihave Hcap := ownSlice_slice_absorb_capacity s2 _ (W64 0) (W64 (los.length : Int) + W64 1)
+        ⟨by decide, by rw [hn1Z]; have : sint.Z (W64 0) = 0 := rfl; omega, by rw [hn1Z, hs2Z]; omega⟩ $$ [$Hr2 $Hcap]
+      rw [hn1N, List.take_left' (by simp)]
+      iapply HΦ
+      iframe Hs
+      unfold sliceRet; rw [hes]
+      iexists slice.slice s2 Loc (W64 0) (W64 (los.length : Int) + W64 1), los ++ [(p, ok)]
+      rw [hesd]
+      iframe
+      ipureintro; exact hfe2
+    · -- `,`: another element
+      have hk2 := (List.getElem?_eq_some_iff.1 h44).1
+      have hk2Z : sint.Z (W64 (skipFrom bs (k + m) : Int)) = skipFrom bs (k + m) := by
+        have := hbl; word
+      rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by rw [hk2Z]; omega, by rw [hk2Z, hdl]; omega⟩)]
+      wp_apply wp_load_slice_index _ _ _ _ (44#8) (by rw [hk2Z]; omega) $$ [Hs] with Hs
+      · iframe; ipureintro; rw [hk2Z]; simpa using h44
+      try wp_auto
+      wp_for_post
+      have hr' : rest' = r1 := by injection hr
+      subst hr'
+      obtain ⟨_, m2, _, _, hstep2⟩ := arrLoop_step hr1
+      have hk3 : skipFrom bs (skipFrom bs (k + m) + 1 + m2) < bs.length := by
+        rcases hstep2 with ⟨h, _⟩ | ⟨h, _⟩ <;> exact (List.getElem?_eq_some_iff.1 h).1
+      have hk3' : skipFrom bs (k + m) + 1 ≤ skipFrom bs (skipFrom bs (k + m) + 1 + m2) := by
+        generalize skipFrom bs (k + m) + 1 = a at *; unfold skipFrom; omega
+      have hkW : W64 (skipFrom bs (k + m) : Int) + W64 1 = W64 ((skipFrom bs (k + m) + 1 : Nat) : Int) := by
+        push_cast; word
+      have hnW : W64 (los.length : Int) + W64 1 = W64 ((los ++ [(p, ok)]).length : Int) := by
+        simp only [List.length_append, List.length_singleton]; push_cast; word
+      rw [hkW, hnW, show sint.nat s2.cap - los.length - 1 = sint.nat s2.cap - (los ++ [(p, ok)]).length by
+        simp only [List.length_append, List.length_singleton]; omega]
+      iframe
+      iexists skipFrom bs (k + m) + 1, s2, rest', dn ++ [List.take m (List.drop k bs)], los ++ [(p, ok)], f', fe'
+      iframe
+      ipureintro
+      refine ⟨hr1, by rw [hesd]; simp, hs2c, by omega, by simp; omega, by simp; omega, hs20, hfe2⟩
   case _ =>
     -- not an array: an `UnmarshalTypeError`
     have hna : arrElems bs = none := by
