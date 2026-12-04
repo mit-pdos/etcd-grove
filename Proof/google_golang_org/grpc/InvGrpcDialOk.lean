@@ -3,7 +3,9 @@
 grpc model connects to each address its resolver reports at once, with no RPC (`ccResolverWrapper.eagerDial`,
 `models/grpc/model_clientconn.go`, as grpc-go's pick_first `SubConn.Connect()`), every such address's
 dialers' protocol must admit the client preface that `dialAddr` writes (`ccDialOk`), and the wrapper's
-goroutines need the connection's facts (`ccrDialOk`). Lean-first (no Rocq counterpart). No axiom.
+goroutines need the connection's facts (`ccrDialOk`). And the one trusted law that lets a caller holding
+only `grpcAddrAt a Svc` (whose dialers' protocol is the opaque `grpcCliPI Svc`) discharge it:
+`grpcCliPI_preface` (an axiom). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -20,6 +22,25 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Net
+
+section law
+variable [GooseExts] {GF : BundledGFunctors}
+
+/-- **grpc's client protocol admits the client preface** (trust boundary, #81's F1, option (a) of its design,
+approved by coordinator-E, #81 7397069790). `grpcCliPI Svc` (`InvGrpcWire.lean`) is opaque, as the S2
+interface's stand-in for what grpc's transport writes on a connection to an address serving `Svc`; this law
+says that writing exactly HTTP/2's client preface (`clientPrefaceBytes`) on any such connection is within it.
+Justification: it is true of the intended reading `grpcCliP Svc` (`InvGrpcCallLib.lean`, whose
+`grpcCliP_preface` is proved), which `grpcCliPI` is to be replaced by once `Invoke` and `Serve` are proved over
+the model; and grpc-go v1.84.0's client writes exactly these 24 bytes first on every connection
+(`internal/transport/http2_client.go:431`), as the model's `dialAddr` does. What it permits: any program may
+write the preface (and nothing else, by this law) on a connection to a grpc address, which is what the model's
+eager dial (`ccResolverWrapper.eagerDial`) writes before it closes the connection; grpc-go's server and the
+model's both handle a connection that carries the preface and nothing more (it waits for a frame, then sees
+the close), so `Server.Serve`'s axiom over `grpcSrvPI`/`grpcCliPI` is unaffected. -/
+axiom grpcCliPI_preface (Svc : GrpcSvc GF) (cn : Nat) : ⊢ grpcCliPI Svc cn clientPrefaceBytes
+
+end law
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
