@@ -2,8 +2,8 @@
 
 `etcdhttp.NewPeerHandler(lg, s)` on a member machine of a distributed deployment (interim trust boundary until
 phase 7 S5 and the translation of `etcdhttp`; `notes/etcd-dist-plan.md`, "Interim transport"): on a started member
-(`isServerReqM`, `Start`'s post) of its network (`srvNetMember`, `NewServer_dist`'s post), it returns etcd's peer
-handler of `s` (`peerHandlerOf h s`), what `PeerServe_dist` serves. The axiom is
+(`isServerReqM`, `Start`'s post) of its network (`srvNetMember`, `NewServer_dist`'s post), it returns a handler of
+its peer address over the raft network's protocol (`http.handlerOk`), what `PeerServe_dist` serves. The axiom is
 `Proof/.../etcd/dist/NewPeerHandlerDist.lean`.
 -/
 module
@@ -33,20 +33,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 
-/-- See the file header. `s` is passed as etcd's `ServerPeerV2` interface (the `*EtcdServer`). -/
-abbrev NewPeerHandler_dist.spec : Prop :=
-  ∀ (lg s : Loc) (γn : NetNames GF) (id : w64) (τ : SrvTr GF) (on : Bool) (E : apply.AEnv GF)
-    (ρ : ReqNames),
-  {{ zapLoggerOk lg ∗ srvNetMember γn s id τ ∗ isServerReqM on s E ρ }}
-    (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.NewPeerHandler)) (Val #lg))
-      (Val #(interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface)))
-  {{ (h : GoInterface), RET #h; peerHandlerOf h s }}
-
 /-- **`NewPeerHandler`'s restated statement** (#84 track A, 2026-12-04, `notes/net-http-multimachine-axioms.md`
 §1.7, approved by Upamanyu, #84 7396694380): on a started member `id` of the network `γn` (`srvNetMember`,
 `isServerReqM`) whose peer address is `pa` (its directory entry), the handler returned is a handler of `pa` over the
 raft network's protocol (`http.handlerOk (raftHttpNet (netRh γn))`), lending each request `peerReqRes γn τ`. Stronger
-than `NewPeerHandler_dist.spec` (whose post is the opaque `peerHandlerOf`, which only `PeerServe_dist`'s axiom reads):
+than the statement it replaced (#84 S4 track B, 2026-12-04: whose post was the opaque `peerHandlerOf`, which only
+`PeerServe_dist`'s axiom read; both deleted):
 it says every answer of etcd's peer handler keeps `raftProto`, and that serving every request `raftProto` admits
 keeps the member's invariants. The answers keep `raftProto` in Go: its `200` clause is only for stream `GET`s (#84
 O-4); the `/members` clause (O-2) is met by `peerMembersHandler`'s JSON of `cluster.Members()` (never a nil element)
@@ -56,9 +48,9 @@ the raft paths' answers are rafthttp's, proved. **Known gap** (#85 7397578144,
 waiter) is not admitted by the KV invariant's `entryShape`/`entryWaitOk`, so this statement is not yet true of Go for
 a promote request (`POST /members/promote/<voter id>`, which any program may send: `promoteHTTPOk`) reaching the
 leader; Upamanyu decides between proving it (membership M7) and keeping promotions off peer addresses. The axiom
-takes this statement when its callers switch to `PeerServe_dist.specG` (track B: the start's `httpProtoAtG`); #85
-proves it. -/
-abbrev NewPeerHandler_dist.specH : Prop :=
+`NewPeerHandler_dist.wp_proof` states it (since #84 S4 track B, whose callers serve the handler by
+`PeerServe_dist.wp_proofG`); #85 proves it. `s` is passed as etcd's `ServerPeerV2` interface (the `*EtcdServer`). -/
+abbrev NewPeerHandler_dist.spec : Prop :=
   ∀ (lg s : Loc) (γn : NetNames GF) (id : w64) (τ : SrvTr GF) (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames)
     (pa : GoString),
   go!"http://" ++ pa ∈ γn.dir id →

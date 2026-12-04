@@ -1026,7 +1026,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       iapply (server.MainLogger.wp_runC (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)
           server.inCluster.wp_proof (server.serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
           EtcdServer.wp_Start (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
-          NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proof EtcdServer.ReadyNotify.wp_proof
+          NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           (server.holdForever.wp_proof time.Sleep.wp_proof) Hrb48 true (fun _ => True) cv lg d i m c.γ γn (memberIdD d i) .none
           (c.view false) HγnN0 Hγndir Hwf hm Hdir hServeC) $$ [Htok HNS]
       · iframe; iframe #

@@ -12,11 +12,10 @@ the peer addresses, as `NewServer.specG_dist` (`NewServerDist.lean`) does for a 
 
 **What changes from `NewServer.specC`** (nothing else; `etc/dist-axiom-diff.py` checks this list against the two
 texts, `etc/dist-axiom-diff-allow.txt`): `NewServer.specG_dist`'s network changes, and only those:
-* the binder `[π : Net.NetProtoGS]` (the net extension's protocol ghost state, for `httpAddrAt`);
-* the network's names `γn` are no binder: the post gives them (`∃ γn`, with `γn.N = srvNet γ` and `γn.dir = dir`,
-  what the premise `%Hγn` fixed before);
-* `netHttpOk γn id` is replaced by `httpAddrAt γ pid a` for every other peer `pid`'s address `a` in the directory
-  (`#Hpeers`, `S5Interim.lean`), and `noProxyEnv` is added (`#Hnoproxy`).
+* the binder `[π : Net.NetProtoGS]` (the net extension's protocol ghost state; unused since #84 S4).
+(#84 S4, 2026-12-04) The network is `specC`'s again (`γn` a binder, `netHttpOk γn id`, `%Hγn`), as
+`NewServer.specG_dist`'s; until then `γn` was the post's and the precondition had the peer addresses' opaque
+`httpAddrAt γ pid a` and `noProxyEnv` in their place.
 `NewServer.specG_dist`'s F7/F2 changes (the caller's auth names and lessor name) are not made: `specC` is auth off
 (`ρ.rd.kv.ch0 = alarmChain false …`, `E.authOn = false`), and a restarted incarnation's lessor is its own
 (`NewLessor` recovers it from the image's `lease` bucket, `specC`'s post): at lease mode `.none` no client axiom

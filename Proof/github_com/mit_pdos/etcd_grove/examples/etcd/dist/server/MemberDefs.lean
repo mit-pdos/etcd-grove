@@ -10,8 +10,8 @@ What `server.MainDeployment(d, i)`'s specs are stated over:
   `config.ServerConfig` `server.serverConfig` builds of it (`memberCfg`);
 * **member `i`'s share of the cluster's start** (`memberShareD`): putgetK's `memberShareK` at the
   deployment's members (its client address at the cluster's view `c.view`), with every member's peer address
-  set to etcd's peer protocols of the cluster (`peerAddrFactsAt`, `S5Interim.lean`'s `httpAddrAt`, indexed by
-  the cluster: §19) in place of `S5Draft`'s unindexed fact, and the compactor's slot (`v3compactor.bootCfg`) at
+  set to the cluster's raft protocol (`peerAddrFactsAt`, `S5Interim.lean`'s `peerAddrG`, with the cluster's stream
+  registry; #84 S4) in place of `S5Draft`'s unindexed fact, and the compactor's slot (`v3compactor.bootCfg`) at
   the cluster's compaction mode.
 No proof here but pure lemmas.
 -/

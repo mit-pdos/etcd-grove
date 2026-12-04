@@ -4,7 +4,7 @@
 
 `peerReqRes γn τ`: the resource a member's peer handler (`etcdhttp.NewPeerHandler`'s mux: rafthttp's handlers, the
 members, promote, lease, hash-KV, downgrade and version handlers) lends each request it serves, the `Rs` of
-`http.handlerOk` in `NewPeerHandler_dist.specH`'s post and `PeerServe_dist.specG`'s precondition. Today it is the
+`http.handlerOk` in `NewPeerHandler_dist.spec`'s post and `PeerServe_dist.specG`'s precondition. Today it is the
 raft handler's (`srvServeRes`); #85 extends it.
 -/
 module

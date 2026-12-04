@@ -22,7 +22,7 @@ is vacuous. No axiom, no premise.
 * `noProxyEnv`: the member's process has no HTTP proxy variable set (four `goEnv k = ""`), which the program checks
   first (`examples/etcd/dist/server`'s `proxyEnvSet`); `noProxyEnv_http`: it is net/http's `http.noProxyEnv`;
 * `bootRTOk`: the round-tripper contract of the interim `bootstrap.wp_proof_dist`.
-Defined here: no axiom, no opaque but the peer handler's (`peerHandlerRaw`, track A's).
+Defined here: no axiom, no opaque (the peer handler's `peerHandlerRaw`/`peerHandlerOf` deleted by #84 S4 track B).
 -/
 module
 
@@ -202,25 +202,6 @@ instance bootRTOk_persistent (γ : SrvRaft) (id : w64) (dir : w64 → List GoStr
   unfold bootRTOk; infer_instance
 
 end bootrt
-
-/-! ## The peer handler -/
-
-section handler
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-
-/-- The trusted text of `peerHandlerOf` (opaque, no law). -/
-opaque peerHandlerRaw (hh : HeapGS HasLC.hasLC GF) (h : GoInterface) (s : Loc) : IProp GF := iprop(True)
-
-/-- **`h` is etcd's peer handler of the server `s`** (persistent, of one process): what
-`etcdhttp.NewPeerHandler(lg, s)` returned (`NewPeerHandler_dist`), what `PeerServe_dist` serves. -/
-def peerHandlerOf (h : GoInterface) (s : Loc) : IProp GF := iprop(□ peerHandlerRaw hG h s)
-
-instance peerHandlerOf_persistent (h : GoInterface) (s : Loc) :
-    Persistent (peerHandlerOf (hG := hG) h s) := by
-  unfold peerHandlerOf; infer_instance
-
-end handler
 
 end etcd_dist
 end EtcdGrove

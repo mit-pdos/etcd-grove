@@ -111,7 +111,7 @@ theorem MainLogger.wp_runC
     (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     (wp_ListenProto : net.Listen.specProto (GF := GF) (hG := hG))
     (wp_NewPeerHandler_dist : NewPeerHandler_dist.spec (GF := GF) (hG := hG))
-    (wp_PeerServe_dist : PeerServe_dist.spec (GF := GF) (hG := hG))
+    (wp_PeerServe_dist : PeerServe_dist.specG (GF := GF) (hG := hG))
     (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
     (wp_holdForever : holdForever.spec (GF := GF) (hG := hG))
     [π : NetProtoGS] (Hrb48 : receiptBound GF ≤ 2 ^ 48)
@@ -215,28 +215,23 @@ theorem MainLogger.wp_runC
   (try wp_auto)
   -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`
   icases memberUpLK_req K srv ρ E₀ lg γn idm lm γl $$ Hup with ⟨Hup, %onr, %Er, %ρr, #Hreq⟩
-  wp_apply (wp_NewPeerHandler_dist lg srv γn idm τ' onr Er ρr) $$ [] as %h #Hh
+  wp_apply (wp_NewPeerHandler_dist lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact Hdir)) $$ [] as %h Hh
   · isplitr
     · iexact Hzlg
     isplitr
     · iexact Hnm'
     iexact Hreq
   (try wp_auto)
-  wp_apply wp_fork $$ [Hsr Hlo]
+  wp_apply wp_fork $$ [Hsr Hlo Hh]
   · (try wp_auto)
-    wp_apply (wp_PeerServe_dist pl h m.peer srv γn idm τ' onr Er ρr γ HγnN
-        (by rw [Hγndir]; exact Hdir)) $$ [Hsr Hlo] as %perr -
+    wp_apply (wp_PeerServe_dist pl h m.peer γn τ') $$ [Hsr Hlo Hh] as %perr -
     · isplitr
       · iexact Hown
       isplitl [Hlo]
       · iexact Hlo
-      isplitr
+      isplitl [Hh]
       · iexact Hh
-      isplitr
-      · iexact Hnm'
-      isplitr
-      · iexact Hreq
-      iexact Hsr
+      iExactEq Hsr; rfl
     ipureintro; exact isPanic_intoVal perr
   (try wp_auto)
   -- `<-s.ReadyNotify()`
