@@ -69,8 +69,6 @@ instance Deployment.WF.decidable (d : Deployment) : Decidable d.WF :=
     ⟨fun ⟨a, b, c, e, f, g, h⟩ => ⟨a, b, c, e, f, g, h⟩,
      fun ⟨a, b, c, e, f, g, h⟩ => ⟨a, b, c, e, f, g, h⟩⟩
 
-theorem Deployment.length_cliPaxosAddrs (d : Deployment) : d.cliPaxosAddrs.length = d.nc := by
-  simp [Deployment.cliPaxosAddrs]
 theorem Deployment.length_serveAddrs (d : Deployment) : d.serveAddrs.length = d.nc := by
   simp [Deployment.serveAddrs]
 theorem Deployment.length_paxosAddrs (d : Deployment) :
