@@ -4,8 +4,10 @@
 entries of one peer URL each, the other members' peer URLs on other machines (`Spec/.../etcdserver/bootstrapDist.lean`). It replaces the
 Iris premise `bootstrapContract` (inside `etcdstart.bootPremise`) on `etcd_safe`'s line: the member boots derive
 the contract from it (`etcd_dist.bootPremiseDist_of_specDist`, `dist/BootDist.lean`). **Interim: retired when #34
-proves `bootstrap` at these clusters** (its restated spec, with the round tripper's contract), as
-`bootstrap.specDist_of_spec` of that result. Go evidence: `examples/axiomcx/bootstrapdist`.
+proves `bootstrap` at these clusters** (its restated spec, with the round tripper's contract). Its first-start
+leftovers (`wal.bootResLeftD`, the B4 widening of 2026-12-04) are **INTERIM** too: retired by #85's proof of the
+first-start path over `bootResLeftD`; since the widening `bootstrap.specDist_of_spec` (which derived this statement
+from `bootstrap.spec`) is gone. Go evidence: `examples/axiomcx/bootstrapdist`.
 
 **Why an axiom and not a theorem.** `bootstrap`'s Go is translated with its body, and #34 proves it over its
 callees' specs (`bootstrap.wp_proof`), but at `bootstrap.spec`, which is false at this shape (the ledger, B4:
@@ -47,8 +49,9 @@ variable [MemStorReg GF]
 each, with the round tripper's contract `etcd_dist.bootRTOk` for the requests to the other members.
 **The size bound** (raised from 64 to `etcd_dist.typed.maxMembers` = 1000 on 2026-11-27, the project lead's approval, rule 41;
 delta review survives, `notes/axiom-review/bootstrap-dist.md`): `bootstrap.spec` itself allows up to `2 ^ 58` entries
-(`bootGo.initMapOk`, `BootValues.lean`), and `etcd_dist.bootstrap.specDist_of_spec` (`dist/BootDist.lean`) derives
-this statement from it without using the bound; the Go argument below names no bound on the cluster's size.
+(`bootGo.initMapOk`, `BootValues.lean`), and `etcd_dist.bootstrap.specDist_of_spec` (`dist/BootDist.lean`, until
+the B4 widening) derived this statement from it without using the bound; the Go argument below names no bound on
+the cluster's size.
 
 Why it is true of Go (`server/etcdserver/bootstrap.go:53-160` at the etcd pin `e94f33b50`): at a first start
 (`wal.Exist` false in the fresh WAL area) `bootstrap` touches the data and member directories, makes the snapshot
@@ -111,7 +114,29 @@ rows, step 2, 2026-12-03; coordinator-E's OK #50 7394149881; review `notes/axiom
 at a first start `bootstrap` creates and touches the data and member directories (`TouchDirAll`), `IsDirWriteable`
 removes both `.touch` files, and nothing after writes them again or needs the whole call key (only a mkdir, rmdir or
 directory rename would); the claims come from the fresh data directory's whole claim by proved splits, the shared call
-key divided 1/2 + 1/4 + 1/4. -/
+key divided 1/2 + 1/4 + 1/4.
+**A first start's leftovers** (B4 S1, 2026-12-04, **INTERIM: retired by #85's proof of the first-start path over
+`bootResLeftD`**; approved by the project lead and by Upamanyu, #50 2026-12-04; `notes/etcd-crash-b4-trusted.md`
+§2.1, §3). The precondition's `wal.bootRes cfg` is widened to `wal.bootResLeftD cfg` (`BootLeft.lean`; `wal.bootRes`
+is an instance, `wal.bootRes_bootResLeftD`): given the WAL area fresh (a `wal.tmp` leftover allowed) or holding exactly
+what `wal.Create` wrote, and the data directory holding at most `member/`, `member/snap/`, `.touch` probes and a
+`member/snap/db` that (with no WAL) is absent, an interrupted bbolt `init`, the empty database or the meta bucket
+alone (and with the blank WAL any bbolt database), `bootstrap` takes the first-start branch and either returns an
+error or returns the same `bootOk` as on fresh areas: a new member over a backend with an empty meta bucket and a new
+WAL. Why: with a blank WAL, `wal.Exist` is true (`wal/util.go:36`), `Unsaved` reads `Create`'s three records (CRC,
+metadata, snapshot at index 0) and then the preallocated zeros as `io.EOF` (`unsaved.go:36-94`) and returns
+`(true, nil)`; `removeBackendDurably` (`bootstrap.go:285`) removes `db` (or finds none) and syncs `member/snap`;
+`Discard` (`unsaved.go:103`) renames the WAL to `wal.tmp` and syncs; `haveWAL = false` (`bootstrap.go:76-100`). Now
+the WAL is absent in both cases. `TouchDirAll` accepts existing directories and syncs their parents
+(`fileutil.go:50-61`), `IsDirWriteable` truncates and removes any `.touch`. `bootstrapSnapshot`'s removals match none
+of the leftovers. `bootstrapBackend` (`bootstrap.go:308`): bbolt's writable `Open` initializes an `initLeft` file
+again (`needsInit`, bbolt `c7bf5a9`; `TestOpen_InterruptedInit`, `issues/bbolt-init-not-crash-safe.md`) and opens a
+database file as it is; `CreateMetaBucket` is `CreateBucketIfNotExists` (`backend/batch_tx.go:137`), so an existing
+empty meta bucket is the same result; `beExist` makes `schema.Validate` run (`:345`), which on no storage version and
+term 0 warns and returns `nil` (`schema/schema.go:35-44,92-107`); `recoverSnapshot` is skipped (no WAL). The rest of
+the fresh branch reads nothing of the leftovers (`Finalize` with no WAL only sets the id and the backend,
+`:560-563`; `databaseFileMissing` runs only with a WAL). `Create` removes a `wal.tmp` (`wal.go:141-147`). So the
+backend after `bootstrap` holds the same data as on a fresh start, and the WAL is a new one. -/
 axiom bootstrap.wp_proof_dist [π : Net.NetProtoGS] : bootstrap.specDist (GF := GF) (hG := hG)
 
 end proof

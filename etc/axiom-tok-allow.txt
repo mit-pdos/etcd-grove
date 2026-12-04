@@ -224,7 +224,8 @@ entry Perennial.EtcdGrove.bootstrap.wp_proofOne 3:Pre:produced2/consumed1,7:Tok:
 # `bootstrap.wp_proof_dist` (Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean; interim, retired when
 # #34 proves `bootstrap`; review notes/axiom-review/bootstrap-dist.md): `bootstrap.spec` with `etcd_safe`'s shape
 # premises and the persistent `bootRTOk` in its pre, the same post `bootOk` (checked token by token:
-# etc/dist-axiom-diff.py; machine-checked too: `bootstrap.specDist_of_spec` derives it from `bootstrap.spec`).
+# etc/dist-axiom-diff.py; until the B4 widening of 2026-12-04, which put `wal.bootResLeftD` in place of
+# `wal.bootRes`, machine-checked too by `bootstrap.specDist_of_spec`).
 # Its walk (M1, 2026-11-26) has exactly `wp_proofOne`'s findings, keys and truncation notes (the bbolt
 # definitions); `bootRTOk` (`httpAddrAt`'s address invariant, `noProxyEnv`) adds none.
 entry Perennial.EtcdGrove.bootstrap.wp_proof_dist 3:Pre:produced2/consumed1,7:Tok:IPropGF,7:Φ:GoString×GoString→IPropGF  as `bootstrap.wp_proofOne`'s (the same post `bootOk`): `Pre` on one of two exclusive paths, `Φ` `dlIs`'s; `7:Tok` (the meta-read fix, 2026-11-29): the read token of `metaReadTx` (`InvCindex.lean`), bound by `RLock`'s post together with the only handles that use it, the reads (`metaReader … Tok`, which lend and return it) and `RUnlock` (which consumes it for the reader's slot `RT`): rule 7's neutral case, an abstract family bound with its handles, mvcc's `metaReadTx` form; no mint (the slot `metaSlot` it stands for is paid by `HmetaB`/`#HmetaSnap`'s caller)
