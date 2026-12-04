@@ -1118,6 +1118,36 @@ def bodyRead_spec : Prop :=
           p ↦* (ys ++ xs.drop ys.length) ∗ bodyReader rd R (r ++ ys) ∗
           io.errAt (fun _ err' => mbErrTree err') (r ++ ys) err ∗ ⌜io.ptrTyped err⌝ }}
 
+/-- **`http.MaxBytesReader(w, rd, n)`** (#85 R4, pending Upamanyu's approval; go1.27.3
+`net/http/request.go:1209`) of a reader `ri` keeping Go's reader contract (`io.readerOkOut
+io.scratchOut`: the bytes of `p` past `n` arbitrary, `io/io.go`, "may use all of p as scratch space")
+from the state `S []`, its errors with `mbErrTree`s, with the response's header map `hs`: a reader
+keeping that contract from its own state `S' []` (not `io.readerOk`: past its limit `Read` passes
+`p[:n+1]` to the wrapped reader and returns `n`, `p[n]` holding the extra byte,
+`examples/axiomcx/maxbytes`), delivering at most `sint.nat n` bytes, its errors the wrapped reader's
+or a fresh `*MaxBytesError` (a leaf); its state gives back the wrapped reader's (at some point past
+what it delivered) and the header map, unchanged or with `Connection: close` set: past the limit,
+`Read` calls the server writer's `requestTooLarge()` (`request.go:1269`, `server.go:566`), which sets
+it if nothing was written yet (`examples/premisefix/httpconnclose`), and the connection's
+`closeAfterReply`, which the response's status and bytes (`respWriter`) do not see. A reader keeping
+`io.readerOk` keeps the pre's contract (`io.readerOkOut_of_readerOk`, `io.readerOkOut_mono`,
+`io.keepOut_scratchOut`). Reviewed: `notes/axiom-review/http-maxbytes.md` (its first form refuted,
+this one, revision 2, not). -/
+def MaxBytesReader_spec : Prop :=
+  ∀ (wr : GoInterface) (ri : GoInterfaceOk) (S : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF) (n : w64) (hs : List (GoString × GoString)),
+    ⊢ {{ io.readerOkOut (GF := GF) io.scratchOut ri S E ∗ □ (∀ r e, E r e -∗ mbErrTree e) ∗ S [] ∗
+          respHdrs wr hs }}
+        (App (App (App (Val (@! _root_.Perennial.net.http.MaxBytesReader)) (Val #wr))
+          (Val #(GoInterface.ok ri))) (Val #n))
+      {{ (lr : GoInterfaceOk), RET #(GoInterface.ok lr);
+          ∃ S' : List w8 → IProp GF,
+            ⌜∀ r, S' r ⊢ ⌜r.length ≤ sint.nat n⌝⌝ ∗
+            io.readerOkOut io.scratchOut lr S' (fun _ e => mbErrTree e) ∗ S' [] ∗
+            □ (∀ r, S' r -∗ ∃ (r' : List w8) (hs' : List (GoString × GoString)),
+              ⌜r <+: r'⌝ ∗ S r' ∗ respHdrs wr hs' ∗
+              ⌜hs' = hs ∨ hs' = hdrSet hs go!"Connection" go!"close"⌝) }}
+
 /-- (D42) A streamed request body's `Read(p)`: some `n` bytes `ys` (into `p`'s first `n`), with
 what has been read in `Pre`; `EOF` only at a complete stream, in `Φ`. The physical assumption of
 the file header: a chunked body's bytes the server reads are a prefix of what the client's reader
