@@ -44545,3 +44545,35 @@ partial outside the tree (the lead's scratch `pb37-h-s43g/wip/`); `WatchRequest`
   `MarshalBootConfChangeLinked`), giving `proto.CloneWalCs.wp_proof_linked` and `proto.SizeSnapshot.wp_proof_linked`
   (`#print axioms`: Lean's three), for the server `Link` to pass as `=` callees; raft's raftpb proof modules it
   imports are not importable, so it is exempt in `etc/api/raft.txt` (no module added to the importable list).
+
+## The process environment is the Linux extension's state, not core GooseLang's (2026-12-04 · Upamanyu's ruling via coordinator-E on #80 · branch `issue80-env-fsext`)
+
+**Supersedes** the core-state choice of env80 (2026-12-02, Perennial `3d7ac3016`: `state.env`, the step `GetEnv`,
+`Crash.env`, `goose_env`/`goEnv` and the adequacy theorems' `goose_env = σ.env`). Upamanyu: "I don't want GetEnvS to
+be added to core GooseLang. It's part of an OS-specific extension"; then: no new extension, the environment goes in
+`fsExt`, "because that's where the OS extension is" (#80, coordinator-E's 7401702959, 7401724343, 7401730207; the plan
+7401865608, approved but §5 in 7401879591).
+
+- **Semantics (trusted, `GooseLang/Ext/Fs/Impl.lean`).** `OsState.env : GoString → GoString` (`state.env`'s docstring,
+  moved); `Getenv` is its own disjunct of `FsStep`, `GetenvStep` (returns `#(st.env k)`; heap, state and
+  everything else unchanged), not an `IsFsStep` case, so that it renders no heap and its spec needs no `osInv`;
+  `MachineCrash`'s last conjunct `st'.env = st.env` (the Impl header's "Restarts": a deployment assumption). `FsInit`
+  says nothing of `env`. Go examples: `examples/osfs/semantics/env_getenv.go` (measured, `env_getenv_test.go`, a port of
+  Perennial's `env_test.go`) and `env_restart_env.go` (assumed). `TrustedCode/syscall.lean`'s `envGet.impl` is
+  `ExternalOp Fs.fsExt.name "Getenv"`; Perennial's copy calls `ExternalOp "os" "Getenv"` by name and is stuck without
+  an extension named `os` (Perennial branch `issue80-env-out-of-core`).
+- **Ghost side.** `OsGS.env`; the interpretation is `osLocalCtx` (`⌜hL.env = st.env⌝ ∗ osCtx`), the start resources
+  `osLocalStart`, a crash's `osLocalCrashStart` (`⌜hL'.env = hL.env⌝ ∗ osCrashStart`). Rather than an adequacy
+  hypothesis (Perennial's `goose_env = σ.env`, which no longer exists), a node's proof learns its initial environment
+  from the extension's start resource, and keeps it across crashes in its own invariant: `fs_adequacy`,
+  `fs_crash_adequacy`, `fsQ_*`, `fsSQ_*` keep their old shape with `(gooseOsGS hG).env = (extLocal fsExt σ.world).env`
+  in place of `goose_env = σ.env` (carried in `P` across crashes). `wp_osGetenv` returns `#(fsEnv k)`.
+- **Binder-free statements of what the environment says.** A function that reads the environment runs only with the
+  extension, so `os.Getenv`'s, `syscall.Getenv`'s, `envGet`'s and `verify.IsVerificationEnabled`'s specs quantify the
+  extension's instances inside (`∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]`), and the proofs that call
+  them take them as binders (`Verify`, the backend's `Validate*`, bbolt's `Verify`, the package initializers whose
+  closure calls `os.Getenv`: `etc/gen-init.py`'s `vars`). Premises that only pass a fact about the environment along
+  (`EtcdVerifyOff`, in 88 files) are over every registration (`Fs.EnvAll`; all registrations agree, `fsEnv_indep`), so
+  they take no binder.
+- **Not done here.** `crypto.fips140.godebugFips140` stays opaque (Go's runtime reads `GODEBUG` without `Getenv`; its
+  docstring now says the environment lives in an OS extension). `OsFs` gets nothing (retired with #87).

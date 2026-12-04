@@ -257,8 +257,8 @@ theorem bview_of {i : Ino} {s : CSt} {f : OsFile} (hl : s.bs.length = s.m.size)
     crashCands_cand hl hcut hbz h
   have hn : Named st'.fs.treeDur i := by
     apply Classical.byContradiction; intro hn
-    rw [(hcr.2.2.2.2.2.2.2 i).2 hn] at hfo; cases hfo
-  obtain ⟨f1, f2, hf1, ⟨sz, img, -, hmx, hcand, rfl⟩, hf2⟩ := (hcr.2.2.2.2.2.2.2 i).1 hn
+    rw [(hcr.2.2.2.2.2.2.2.1 i).2 hn] at hfo; cases hfo
+  obtain ⟨f1, f2, hf1, ⟨sz, img, -, hmx, hcand, rfl⟩, hf2⟩ := (hcr.2.2.2.2.2.2.2.1 i).1 hn
   rw [hf0] at hf1; cases hf1
   rw [hfo] at hf2; cases hf2
   refine ⟨hdisk, hlo, hhi, hmx, fun b c hpg hc => ?_, fun hl1 hh1 j hj hsz hv _ => ?_⟩

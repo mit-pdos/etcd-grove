@@ -53,6 +53,6 @@ func GetenvFirstWins() (string, string) {
 	// launched with envp = ["K=first", "K=second", "E="]
 	v := os.Getenv("K") // "first": the first of duplicate keys
 	e, found := syscall.Getenv("E")
-	_ = found // true in Go ("E=" is an entry); the model chooses it for ""
+	_ = found   // true in Go ("E=" is an entry); the model chooses it for ""
 	return v, e // e == "": set to empty reads as unset would
 }

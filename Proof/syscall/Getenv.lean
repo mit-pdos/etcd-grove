@@ -29,7 +29,8 @@ variable [package_sem : _root_.Perennial.syscall.Assumptions]
 theorem syscall.Getenv.wp_proof
     (wp_envGet : syscall.envGet.spec (GF := GF) (hG := hG))
     (wp_Choose : internal.gomodel.Choose.spec (GF := GF) (hG := hG)) :
-    syscall.Getenv.spec (GF := GF) (hG := hG) := fun key => by
+    syscall.Getenv.spec (GF := GF) (hG := hG) := by
+  intro _S _ok _hX key
   wp_start
   wp_auto
   wp_apply wp_envGet
