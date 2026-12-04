@@ -892,3 +892,14 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddRequest__PbModelSize.lean
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveResponse__PbModelAppend.lean MemberRemoveResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveResponse__PbModelSize.lean MemberRemoveResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveResponse__PbModelSize.lean MemberRemoveResponse.PbModelSize.specOwned 1
+# MemberUpdateResponse, MemberListResponse, MemberPromoteResponse: MemberRemoveResponse's files renamed (the same
+# shape: Header, repeated Member), its argument unchanged (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateResponse__PbModelAppend.lean MemberUpdateResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateResponse__PbModelSize.lean MemberUpdateResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateResponse__PbModelSize.lean MemberUpdateResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListResponse__PbModelAppend.lean MemberListResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListResponse__PbModelSize.lean MemberListResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListResponse__PbModelSize.lean MemberListResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteResponse__PbModelAppend.lean MemberPromoteResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteResponse__PbModelSize.lean MemberPromoteResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteResponse__PbModelSize.lean MemberPromoteResponse.PbModelSize.specOwned 1
