@@ -8,6 +8,23 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `http.ReadAll_resp_spec` says nothing of the bytes read, so no client learns the protocol from a body read with `io.ReadAll` (#85 D1, helper h19)
+
+- **Spec.** `http.ReadAll_resp_spec` (`Proof/net/http/Boundary.lean`), the axiom `http.ReadAll_resp_ok`
+  (`Proof/net/http/Axioms.lean`); users `rafthttp.pipeline.post`, `rafthttp.streamReader.dial`. No SpecPlan counterpart.
+- **Defect.** Its post gives the bytes read `bs` and `respReader … bs` but no fact relating them to the protocol: no
+  `□ ∃ w, ⌜bs <+: w⌝ ∗ resp R γk st w`, which `respRead_spec` and `ReadFull_resp_spec` state of every read. A client
+  reading a whole body with `io.ReadAll` (etcd's `getClusterFromRemotePeers`, `getVersion`, ... in #85) can therefore
+  conclude nothing of what it read, so its proof cannot decode the peer's answer. The docstring claims the prefix
+  ("a prefix of what the handler wrote, `respRead_spec`'s") that the statement omits.
+- **Evidence.** `io.ReadAll` is a loop of the body's `Read`s appending what each returns (go1.27.3 `io/io.go`), so the
+  fact follows from `respRead_spec`'s per-read prefix; the docstring already says so. Go check
+  `examples/axiomcx/readallresp` (complete, aborted, connection-closed, large and timed-out bodies, Content-Length and
+  chunked); review `notes/axiom-review/http-readall-prefix.md`.
+- **Change.** Before: `{{ respReader H rd R γk st [] }} io.ReadAll(rd) {{ sl err, RET (sl, err); ∃ bs, sl ↦* bs ∗
+  respReader H rd R γk st bs ∗ errStrOk err }}`. After: the post gains `∗ □ ∃ w, ⌜bs <+: w⌝ ∗
+  (H.proto R.host).resp R γk st w` (the docstring fixed to match). Users only gain a conjunct.
+- **Decision.** coordinator-E, #85 7421090032 ("D1").
 ## 2026-12-04: `proto.MarshalIRR` has no size premise, and its pre does not own the unknown fields `Marshal` reads (#37 IRR step 2, pb37 lead 5)
 
 - **Spec.** `proto.MarshalIRR.spec` (`Spec/google_golang_org/protobuf/proto/MarshalIRR.lean`), the axiom
