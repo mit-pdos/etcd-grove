@@ -628,6 +628,12 @@ EtcdServer__monitorStorageVersion:
 EtcdServer__monitorKVHash:
 EtcdServer__monitorCompactHash:
 EtcdServer__monitorDowngrade:
+# (#85 dgver, 2026-12-04) the downgrade-enabled peer handler: RaftCluster.DowngradeInfo under the cluster's
+# lock (its downgrade slot, rcDgSlot: coordinator-E #85 7398828516 Q1), the server's DowngradeInfo, the handler.
+membership_RaftCluster__DowngradeInfo:
+EtcdServer__DowngradeInfo: membership_RaftCluster__DowngradeInfo
+downgradeEnabledHandler__ServeHTTP: =http.RespHeader_ok =http.HeaderSet_ok =http.Error_ok =http.respWrite_ok membership_RaftCluster__ID types_ID__String config_ServerConfig__ReqTimeout EtcdServer__DowngradeInfo strconv_FormatBool fmt_SprintfArgs
+EtcdServer__DowngradeEnabledHandler: EtcdServer__Logger downgradeEnabledHandler__ServeHTTP
 read_NewRead: @
 read_Read__LinearizableReadLoop: @
 EtcdServer__start: EtcdServer__Logger zap_Logger__Info zap_String zap_Uint64 wait_New wait_NewTimeList wait_timeList__Wait wait_timeList__Trigger read_NewRead NewNotifier EtcdServer__MemberID EtcdServer__Cluster membership_RaftCluster__ID types_ID__String Version__String version_Cluster prometheus_GaugeVec__With EtcdServer__run EtcdServer__ApplyWait EtcdServer__Done EtcdServer__Stopping EtcdServer__LeaderChanged EtcdServer__FirstCommitInTermNotify EtcdServer__NextRequestID EtcdServer__RequestTimeout EtcdServer__AppliedIndex raftNode__ReadState raftNode__ReadIndex =srvApi_wp_Status
@@ -1001,7 +1007,7 @@ bootstrappedWAL__MemoryStorage: =srvApi_wp_NewMemoryStorage MemoryStorage__Apply
 # metadata's marshal and `wal.Create` in the fresh area (hypotheses: the metadata's protobuf type is not
 # registered; `Create`'s no-error spec, its fresh room and the area's paths are #15's, the WAL plan's
 # L5: their spec files say what each needs); `bootstrapRaft` over `MemberIDs` (stage 2's, a hypothesis)
-# and `bootstrapRaftFromCluster` (a hypothesis: `MemberByName`, `Member`'s value and its peer URLs'
+# and `bootstrapRaftFromCluster` (hypotheses until #85, 2026-12-04: `MemberByName`, `Member`'s value and its peer URLs'
 # nil-ness, `notes/STATUS.md`); `raftConfig` over zap's `Named` and `NewRaftLoggerZap` (hypotheses,
 # names-only)
 membership_RaftCluster__ID+Frac:
@@ -1046,8 +1052,10 @@ bootstrappedWAL__catchUpWithBackend: schema_ReadConsistentIndex HardState__GetCo
 zap_Logger__Named: ?
 raftConfig: zap_Logger__Named NewRaftLoggerZap
 membership_RaftCluster__MemberIDs+Mem: ?
-membership_RaftCluster__MemberByName+Mem: ?
-membership_RaftCluster__Member+Mem: ?
+# (#85, 2026-12-04) proved over the shared cluster's lock; `Member`'s over `Clone`'s values (`specVals`)
+Member__Clone+Vals:
+membership_RaftCluster__MemberByName+Mem: Member__Clone
+membership_RaftCluster__Member+Mem: Member__Clone+Vals
 bootstrappedWAL__MemoryStorage+Fresh: =srvApi_wp_NewMemoryStorage
 bootstrapRaftFromCluster: membership_RaftCluster__MemberByName+Mem membership_RaftCluster__Member+Mem json_MarshalMemberPtr types_ID__String_ptr types_ID__String membership_RaftCluster__ID zap_String zap_Logger__Info zap_Logger__Panic zap_Error bootstrappedWAL__MemoryStorage+Fresh raftConfig
 bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bootstrapRaftFromWAL
@@ -1056,7 +1064,8 @@ bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bo
 # `TouchDirAll`/`RemoveMatchFile` callees are linked only in the WAL Link, whose results also take
 # `WalFs.WalGS` and `os.fileStat`/`os.file` `FieldAssumptions`, which this Link has not); `bootstrapBackend`'s laws
 # `existFree` and `metaSnap` (plan §7.6's set-aside) (B1 bridge, 2026-12-04: `existFree` proved,
-# `bootstrapBackendExistFree.wp_proof`, over the WAL Link's `fileutil.wp_Exist`, an `=` term),
+# `bootstrapBackendExistFree.wp_proof`, over the WAL Link's `fileutil.wp_Exist`, an `=` term; #85 proved it too,
+# `bootstrapBackend.existFree_law_holds` in `BootBackendExistFree.lean`, over `fileutil.Exist.spec`),
 # as specs over `BootBackendLaws.lean`; the file-system laws as specs (`bootFsTouchData` and
 # `bootFsWalExist` proved in `BootFsLaws.lean` over the WAL's results, as above; `bootFsTouchMember` not
 # proved).
@@ -1073,9 +1082,7 @@ etcdserver_bootstrapBackendExistHolds: =_root_.Perennial.EtcdGrove.walfs.go_etcd
 # Link's result (`OpenWalLinked.lean`, `=srvWalVSEFilesR_linked`), walpb's getters' proofs; pending (`?`), each a
 # hypothesis here: `proto.Clone` of the record's conf state and `proto.Size` of the snapshot (PROPOSED, S4-A,
 # their spec files say why), and `ConfState.String` (below)
-proto_CloneWalCs: ?
-proto_SizeSnapshot: ?
-etcdserver_recoverSnapshot: config_ServerConfig__WALDir =srvWalVSEFilesR_linked newestSnapshotEntry =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof proto_CloneWalCs SnapshotMetadata__GetIndex+CC proto_SizeSnapshot ConfState__String zap_Uint64 zap_Int zap_String zap_Logger__Info storage_RecoverSnapshotBackend consistentIndex__SetBackend consistentIndex__ConsistentIndex
+etcdserver_recoverSnapshot: config_ServerConfig__WALDir =srvWalVSEFilesR_linked newestSnapshotEntry =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof =proto.CloneWalCs.wp_proof_linked SnapshotMetadata__GetIndex+CC =proto.SizeSnapshot.wp_proof_linked ConfState__String zap_Uint64 zap_Int zap_String zap_Logger__Info storage_RecoverSnapshotBackend consistentIndex__SetBackend consistentIndex__ConsistentIndex
 # (b1-schema, 2026-12-04) `schema.Validate`, linked: restated over the backend's meta view (`metaReadTx`: the reader's
 # `RLock` gives the consistent-index reads at the view and the raw `storageVersion` read, `svRangeSpec`), its callees
 # proved (server/storage/schema/{schema,version,migration,changes}.go); `UnsafeReadStorageVersion` is the reusable
@@ -1101,7 +1108,7 @@ etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstr
 # (B1 bridge, 2026-12-04) linked over the `?` law `wal.ValidSnapshotEntries.tornLaw` (`ValidSnapshotEntriesTorn.lean`)
 # and `recoverSnapshot`'s other callees
 ?(h_tornLaw : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
-etcdserver_recoverSnapshot+T: config_ServerConfig__WALDir =h_tornLaw newestSnapshotEntry =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof proto_CloneWalCs SnapshotMetadata__GetIndex+CC proto_SizeSnapshot ConfState__String zap_Uint64 zap_Int zap_String zap_Logger__Info storage_RecoverSnapshotBackend consistentIndex__SetBackend consistentIndex__ConsistentIndex
+etcdserver_recoverSnapshot+T: config_ServerConfig__WALDir =h_tornLaw newestSnapshotEntry =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof =proto.CloneWalCs.wp_proof_linked SnapshotMetadata__GetIndex+CC =proto.SizeSnapshot.wp_proof_linked ConfState__String zap_Uint64 zap_Int zap_String zap_Logger__Info storage_RecoverSnapshotBackend consistentIndex__SetBackend consistentIndex__ConsistentIndex
 etcdserver_bootstrapBackend+RestartT: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap etcdserver_bootstrapBackendExistHolds etcdserver_recoverSnapshot+T backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String schema_Validate zap_Logger__Error zap_Error backend__Close
 etcdserver_bootFsTouchData: ?
 etcdserver_bootFsTouchMember: ?

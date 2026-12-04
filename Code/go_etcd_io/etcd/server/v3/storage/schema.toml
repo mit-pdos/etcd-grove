@@ -55,6 +55,8 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # binary's version and the migration plan it builds (migration.go's `newPlan`, `trimToMinor`,
   # `newMigrationStep`, schema.go's `schemaChangesForVersion`)
   "Validate", "unsafeValidate", "UnsafeDetectSchemaVersion", "UnsafeReadStorageVersion",
+  # (#85, 2026-12-04) the version handler's `StorageVersion`'s call: the read lock around it
+  "DetectSchemaVersion",
   "localBinaryVersion", "newPlan", "trimToMinor", "newMigrationStep", "schemaChangesForVersion",
   # (b1-schema, 2026-12-04) the two methods `newMigrationStep` calls on `schemaChanges`' values
   # (changes.go), with their bodies, for `schema.Validate`'s proof

@@ -40,10 +40,6 @@ noncomputable def LeaseInternalResponse.ty [GooseExts] [GoGlobalContext] : go.Go
 
 attribute [irreducible] LeaseInternalResponse.ty
 
-opaque LeaseInternalRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque LeaseInternalResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque file_lease_proto_rawDesc [GooseExts] [GoGlobalContext] : val
 
 noncomputable def File_lease_proto [GooseExts] [GoGlobalContext] : GoString :=
@@ -2478,16 +2474,43 @@ attribute [instance] Lease.TypeAssumptions.type_repr
   Lease.TypeAssumptions.ptr_PbModelSize_unfold
   Lease.TypeAssumptions.ptr_PbModelUnmarshal_unfold
 
-opaque LeaseInternalRequest.nonempty_type : NonemptyType.{0}
-def LeaseInternalRequest : Type := LeaseInternalRequest.nonempty_type.type
-instance LeaseInternalRequest.nonempty : Nonempty LeaseInternalRequest := LeaseInternalRequest.nonempty_type.property
-opaque LeaseInternalRequest.zero_val : ZeroVal LeaseInternalRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] LeaseInternalRequest.zero_val
+structure LeaseInternalRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  LeaseTimeToLiveRequest' : Loc
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance LeaseInternalRequest.zero_val [GooseExts] : ZeroVal LeaseInternalRequest :=
+  ⟨LeaseInternalRequest.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def LeaseInternalRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"LeaseTimeToLiveRequest" (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveRequest.ty)),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def LeaseInternalRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  LeaseInternalRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_LeaseInternalRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold LeaseInternalRequest.fields LeaseInternalRequest.fieldsUnsealed :=
+  ⟨by unfold LeaseInternalRequest.fields; rfl⟩
+
+@[reducible] noncomputable def LeaseInternalRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType LeaseInternalRequest.fields)
 
 class LeaseInternalRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying LeaseInternalRequest.underlying LeaseInternalRequest
   underlying : go.UnderlyingDirectedEq LeaseInternalRequest.ty LeaseInternalRequest.underlying
-  isUnderlying : go.IsUnderlying LeaseInternalRequest.underlying LeaseInternalRequest.underlying
+  get_state : ∀ (x : LeaseInternalRequest), go.IsGoStepPureDetTagged under (StructFieldGet LeaseInternalRequest.underlying go!"state") #x (Val #(x.state'))
+  set_state : ∀ (x : LeaseInternalRequest) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet LeaseInternalRequest.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : LeaseInternalRequest)))
+  get_LeaseTimeToLiveRequest : ∀ (x : LeaseInternalRequest), go.IsGoStepPureDetTagged under (StructFieldGet LeaseInternalRequest.underlying go!"LeaseTimeToLiveRequest") #x (Val #(x.LeaseTimeToLiveRequest'))
+  set_LeaseTimeToLiveRequest : ∀ (x : LeaseInternalRequest) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet LeaseInternalRequest.underlying go!"LeaseTimeToLiveRequest") (PairV #x #y) (Val #(({ x with LeaseTimeToLiveRequest' := y } : LeaseInternalRequest)))
+  get_unknownFields : ∀ (x : LeaseInternalRequest), go.IsGoStepPureDetTagged under (StructFieldGet LeaseInternalRequest.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
+  set_unknownFields : ∀ (x : LeaseInternalRequest) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet LeaseInternalRequest.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : LeaseInternalRequest)))
+  get_sizeCache : ∀ (x : LeaseInternalRequest), go.IsGoStepPureDetTagged under (StructFieldGet LeaseInternalRequest.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
+  set_sizeCache : ∀ (x : LeaseInternalRequest) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet LeaseInternalRequest.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : LeaseInternalRequest)))
   method_set : go.MethodSetIs LeaseInternalRequest.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType LeaseInternalRequest.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetLeaseTimeToLiveRequest", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveRequest.ty)]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType LeaseInternalRequest.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType LeaseInternalRequest.ty) go!"PbModelAppend" LeaseInternalRequest.PbModelAppend.impl
@@ -2505,7 +2528,14 @@ class LeaseInternalRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 
 attribute [instance] LeaseInternalRequest.TypeAssumptions.type_repr
   LeaseInternalRequest.TypeAssumptions.underlying
-  LeaseInternalRequest.TypeAssumptions.isUnderlying
+  LeaseInternalRequest.TypeAssumptions.get_state
+  LeaseInternalRequest.TypeAssumptions.set_state
+  LeaseInternalRequest.TypeAssumptions.get_LeaseTimeToLiveRequest
+  LeaseInternalRequest.TypeAssumptions.set_LeaseTimeToLiveRequest
+  LeaseInternalRequest.TypeAssumptions.get_unknownFields
+  LeaseInternalRequest.TypeAssumptions.set_unknownFields
+  LeaseInternalRequest.TypeAssumptions.get_sizeCache
+  LeaseInternalRequest.TypeAssumptions.set_sizeCache
   LeaseInternalRequest.TypeAssumptions.method_set
   LeaseInternalRequest.TypeAssumptions.ptr_method_set
   LeaseInternalRequest.TypeAssumptions.ptr_PbModelAppend_unfold
@@ -2521,16 +2551,43 @@ attribute [instance] LeaseInternalRequest.TypeAssumptions.type_repr
   LeaseInternalRequest.TypeAssumptions.ptr_PbModelSize_unfold
   LeaseInternalRequest.TypeAssumptions.ptr_PbModelUnmarshal_unfold
 
-opaque LeaseInternalResponse.nonempty_type : NonemptyType.{0}
-def LeaseInternalResponse : Type := LeaseInternalResponse.nonempty_type.type
-instance LeaseInternalResponse.nonempty : Nonempty LeaseInternalResponse := LeaseInternalResponse.nonempty_type.property
-opaque LeaseInternalResponse.zero_val : ZeroVal LeaseInternalResponse := ⟨Classical.ofNonempty⟩
-attribute [instance] LeaseInternalResponse.zero_val
+structure LeaseInternalResponse [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  LeaseTimeToLiveResponse' : Loc
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance LeaseInternalResponse.zero_val [GooseExts] : ZeroVal LeaseInternalResponse :=
+  ⟨LeaseInternalResponse.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def LeaseInternalResponse.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"LeaseTimeToLiveResponse" (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse.ty)),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def LeaseInternalResponse.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  LeaseInternalResponse.fieldsUnsealed
+
+noncomputable instance equals_unfold_LeaseInternalResponse [GooseExts] [GoGlobalContext] :
+    EqualsUnfold LeaseInternalResponse.fields LeaseInternalResponse.fieldsUnsealed :=
+  ⟨by unfold LeaseInternalResponse.fields; rfl⟩
+
+@[reducible] noncomputable def LeaseInternalResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType LeaseInternalResponse.fields)
 
 class LeaseInternalResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying LeaseInternalResponse.underlying LeaseInternalResponse
   underlying : go.UnderlyingDirectedEq LeaseInternalResponse.ty LeaseInternalResponse.underlying
-  isUnderlying : go.IsUnderlying LeaseInternalResponse.underlying LeaseInternalResponse.underlying
+  get_state : ∀ (x : LeaseInternalResponse), go.IsGoStepPureDetTagged under (StructFieldGet LeaseInternalResponse.underlying go!"state") #x (Val #(x.state'))
+  set_state : ∀ (x : LeaseInternalResponse) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet LeaseInternalResponse.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : LeaseInternalResponse)))
+  get_LeaseTimeToLiveResponse : ∀ (x : LeaseInternalResponse), go.IsGoStepPureDetTagged under (StructFieldGet LeaseInternalResponse.underlying go!"LeaseTimeToLiveResponse") #x (Val #(x.LeaseTimeToLiveResponse'))
+  set_LeaseTimeToLiveResponse : ∀ (x : LeaseInternalResponse) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet LeaseInternalResponse.underlying go!"LeaseTimeToLiveResponse") (PairV #x #y) (Val #(({ x with LeaseTimeToLiveResponse' := y } : LeaseInternalResponse)))
+  get_unknownFields : ∀ (x : LeaseInternalResponse), go.IsGoStepPureDetTagged under (StructFieldGet LeaseInternalResponse.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
+  set_unknownFields : ∀ (x : LeaseInternalResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet LeaseInternalResponse.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : LeaseInternalResponse)))
+  get_sizeCache : ∀ (x : LeaseInternalResponse), go.IsGoStepPureDetTagged under (StructFieldGet LeaseInternalResponse.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
+  set_sizeCache : ∀ (x : LeaseInternalResponse) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet LeaseInternalResponse.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : LeaseInternalResponse)))
   method_set : go.MethodSetIs LeaseInternalResponse.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType LeaseInternalResponse.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetLeaseTimeToLiveResponse", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse.ty)]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType LeaseInternalResponse.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType LeaseInternalResponse.ty) go!"PbModelAppend" LeaseInternalResponse.PbModelAppend.impl
@@ -2548,7 +2605,14 @@ class LeaseInternalResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoc
 
 attribute [instance] LeaseInternalResponse.TypeAssumptions.type_repr
   LeaseInternalResponse.TypeAssumptions.underlying
-  LeaseInternalResponse.TypeAssumptions.isUnderlying
+  LeaseInternalResponse.TypeAssumptions.get_state
+  LeaseInternalResponse.TypeAssumptions.set_state
+  LeaseInternalResponse.TypeAssumptions.get_LeaseTimeToLiveResponse
+  LeaseInternalResponse.TypeAssumptions.set_LeaseTimeToLiveResponse
+  LeaseInternalResponse.TypeAssumptions.get_unknownFields
+  LeaseInternalResponse.TypeAssumptions.set_unknownFields
+  LeaseInternalResponse.TypeAssumptions.get_sizeCache
+  LeaseInternalResponse.TypeAssumptions.set_sizeCache
   LeaseInternalResponse.TypeAssumptions.method_set
   LeaseInternalResponse.TypeAssumptions.ptr_method_set
   LeaseInternalResponse.TypeAssumptions.ptr_PbModelAppend_unfold

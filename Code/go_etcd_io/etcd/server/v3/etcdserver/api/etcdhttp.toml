@@ -5,8 +5,17 @@
 # (`prometheus.MustRegister` of the four), translated: proved by `etc/gen-init.py` over prometheus's
 # constructor specs and `MustRegister`'s, with the names' registration rights (until then the
 # trust-boundary axioms `opaqueInitsOk` and `initFuncsOk`).
-translate = ["!*", "healthSuccess", "healthFailed", "healthCheckGauge", "healthCheckCounter", "init.0"]
-imports = ["!*", "github.com/prometheus/client_golang/prometheus"]
+# (#85, 2026-12-04) The peer mux (`NewPeerHandler`, `newPeerHandler`), the `/members` and `/version`
+# handlers and their helpers, with bodies: `NewPeerHandler_dist` proved over them (the promote handler
+# and `writeError` follow with #85's promote step).
+translate = ["!*", "healthSuccess", "healthFailed", "healthCheckGauge", "healthCheckCounter", "init.0",
+  "peerMembersPath", "peerMemberPromotePrefix", "versionPath", "NewPeerHandler", "newPeerHandler",
+  "newPeerMembersHandler", "peerMembersHandler.ServeHTTP", "newPeerMemberPromoteHandler",
+  "allowMethod", "versionHandler", "serveVersion"]
+imports = ["!*", "github.com/prometheus/client_golang/prometheus", "net/http", "encoding/json", "fmt",
+  "go.uber.org/zap", "go.etcd.io/etcd/api/v3/version", "go.etcd.io/etcd/client/pkg/v3/types",
+  "go.etcd.io/etcd/server/v3/etcdserver", "go.etcd.io/etcd/server/v3/etcdserver/api",
+  "go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp", "go.etcd.io/etcd/server/v3/lease/leasehttp"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

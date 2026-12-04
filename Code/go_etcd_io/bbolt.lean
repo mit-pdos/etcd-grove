@@ -13521,12 +13521,15 @@ noncomputable def Tx.writeMeta.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (Val #(W64 1))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType TxStats.ty) go!"IncWrite"))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"stats"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "tx")))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef DB.ty go!"metalock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DB.ty)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"db"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "tx")))))) (Val #()))))))
   (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef DB.ty go!"NoSync"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DB.ty)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"db"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "tx"))))))) (Val #true) (Val #false))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DB.ty)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"db"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "tx"))))
   (App (App (Val (GoInstruction (FuncResolve fdatasync []))) (Val #())) (Var "$a0")))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -13540,15 +13543,15 @@ noncomputable def Tx.writeMeta.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$sl1" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"amd64")))
   (Let "$sl2" (App (Val (GoInstruction (Convert go.error (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.InterfaceType []))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl0"))), (KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl1"))), (KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl2")))])))))
-  (App (App (App (Val (GoInstruction (MethodResolve Logger.ty go!"Errorf"))) (App (Val (GoInstruction (GoLoad Logger.ty))) (Var "lg"))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (App (Val (GoInstruction (MethodResolve Logger.ty go!"Errorf"))) (App (Val (GoInstruction (GoLoad Logger.ty))) (Var "lg"))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef DB.ty go!"metalock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DB.ty)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"db"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "tx")))))) (Val #()))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #()))))))
-  (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef DB.ty go!"metalock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DB.ty)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"db"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "tx")))))) (Val #()))))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
   (Let "$a1" (App (Val (GoInstruction (GoOp GoMul go.int64))) (Pair (App (Val (GoInstruction (Convert _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty go.int64))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty) go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))) (Val #()))) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef DB.ty go!"pageSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DB.ty)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"db"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "tx")))))))))
   (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), go.int64] false [go.int, go.error]))))) (App (Val (GoInstruction (StructFieldRef dbOps.ty go!"writeAt"))) (App (Val (GoInstruction (StructFieldRef DB.ty go!"ops"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DB.ty)))) (App (Val (GoInstruction (StructFieldRef Tx.ty go!"db"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tx.ty)))) (Var "tx"))))))) (Var "$a0")) (Var "$a1"))))
@@ -13599,7 +13602,7 @@ noncomputable def Tx.writeMeta.impl [GooseExts] [GoGlobalContext] : val :=
 /-- page returns a reference to the page with a given id.
     If page has been written to then a temporary buffered page is returned.
 
-    go: tx.go:635:15 -/
+    go: tx.go:640:15 -/
 noncomputable def Tx.page.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tx"
   (Lam "id"
@@ -13657,7 +13660,7 @@ noncomputable def Tx.page.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- forEachPage iterates over every page within a given page and executes a function.
 
-    go: tx.go:651:15 -/
+    go: tx.go:656:15 -/
 noncomputable def Tx.forEachPage.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tx"
   (Lam "pgidnum"
@@ -13682,7 +13685,7 @@ noncomputable def Tx.forEachPage.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)))) (Pair (Var "stack") (Var "$r0")))))))))))
   (Val #())))))
 
-/-- go: tx.go:657:15 -/
+/-- go: tx.go:662:15 -/
 noncomputable def Tx.forEachPageInternal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tx"
   (Lam "pgidstack"
@@ -13736,7 +13739,7 @@ noncomputable def Tx.forEachPageInternal.impl [GooseExts] [GoGlobalContext] : va
 /-- Page returns page information for a given page number.
     This is only safe for concurrent use when used by a writable transaction.
 
-    go: tx.go:674:15 -/
+    go: tx.go:679:15 -/
 noncomputable def Tx.Page.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tx"
   (Lam "id"
@@ -13819,7 +13822,7 @@ noncomputable def Tx.Page.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.PageInfo.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: tx.go:748:19 -/
+/-- go: tx.go:753:19 -/
 noncomputable def TxStats.add.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "other"
@@ -13879,7 +13882,7 @@ noncomputable def TxStats.add.impl [GooseExts] [GoGlobalContext] : val :=
     This is useful when obtaining stats at two different points and time and
     you need the performance counters that occurred within that time span.
 
-    go: tx.go:766:19 -/
+    go: tx.go:771:19 -/
 noncomputable def TxStats.Sub.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "other"
@@ -13946,7 +13949,7 @@ noncomputable def TxStats.Sub.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- GetPageCount returns PageCount atomically.
 
-    go: tx.go:784:19 -/
+    go: tx.go:789:19 -/
 noncomputable def TxStats.GetPageCount.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -13964,7 +13967,7 @@ noncomputable def TxStats.GetPageCount.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- IncPageCount increases PageCount atomically and returns the new value.
 
-    go: tx.go:789:19 -/
+    go: tx.go:794:19 -/
 noncomputable def TxStats.IncPageCount.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "delta"
@@ -13984,7 +13987,7 @@ noncomputable def TxStats.IncPageCount.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- GetPageAlloc returns PageAlloc atomically.
 
-    go: tx.go:794:19 -/
+    go: tx.go:799:19 -/
 noncomputable def TxStats.GetPageAlloc.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -14002,7 +14005,7 @@ noncomputable def TxStats.GetPageAlloc.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- IncPageAlloc increases PageAlloc atomically and returns the new value.
 
-    go: tx.go:799:19 -/
+    go: tx.go:804:19 -/
 noncomputable def TxStats.IncPageAlloc.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "delta"
@@ -14022,7 +14025,7 @@ noncomputable def TxStats.IncPageAlloc.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- GetCursorCount returns CursorCount atomically.
 
-    go: tx.go:804:19 -/
+    go: tx.go:809:19 -/
 noncomputable def TxStats.GetCursorCount.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -14040,7 +14043,7 @@ noncomputable def TxStats.GetCursorCount.impl [GooseExts] [GoGlobalContext] : va
 
 /-- IncCursorCount increases CursorCount atomically and return the new value.
 
-    go: tx.go:809:19 -/
+    go: tx.go:814:19 -/
 noncomputable def TxStats.IncCursorCount.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "delta"
@@ -14060,7 +14063,7 @@ noncomputable def TxStats.IncCursorCount.impl [GooseExts] [GoGlobalContext] : va
 
 /-- GetNodeCount returns NodeCount atomically.
 
-    go: tx.go:814:19 -/
+    go: tx.go:819:19 -/
 noncomputable def TxStats.GetNodeCount.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -14078,7 +14081,7 @@ noncomputable def TxStats.GetNodeCount.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- IncNodeCount increases NodeCount atomically and returns the new value.
 
-    go: tx.go:819:19 -/
+    go: tx.go:824:19 -/
 noncomputable def TxStats.IncNodeCount.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "delta"
@@ -14098,7 +14101,7 @@ noncomputable def TxStats.IncNodeCount.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- GetNodeDeref returns NodeDeref atomically.
 
-    go: tx.go:824:19 -/
+    go: tx.go:829:19 -/
 noncomputable def TxStats.GetNodeDeref.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -14116,7 +14119,7 @@ noncomputable def TxStats.GetNodeDeref.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- IncNodeDeref increases NodeDeref atomically and returns the new value.
 
-    go: tx.go:829:19 -/
+    go: tx.go:834:19 -/
 noncomputable def TxStats.IncNodeDeref.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "delta"
@@ -14136,7 +14139,7 @@ noncomputable def TxStats.IncNodeDeref.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- GetRebalance returns Rebalance atomically.
 
-    go: tx.go:834:19 -/
+    go: tx.go:839:19 -/
 noncomputable def TxStats.GetRebalance.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -14154,7 +14157,7 @@ noncomputable def TxStats.GetRebalance.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- IncRebalance increases Rebalance atomically and returns the new value.
 
-    go: tx.go:839:19 -/
+    go: tx.go:844:19 -/
 noncomputable def TxStats.IncRebalance.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "delta"
@@ -14174,7 +14177,7 @@ noncomputable def TxStats.IncRebalance.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- GetRebalanceTime returns RebalanceTime atomically.
 
-    go: tx.go:844:19 -/
+    go: tx.go:849:19 -/
 noncomputable def TxStats.GetRebalanceTime.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -14192,7 +14195,7 @@ noncomputable def TxStats.GetRebalanceTime.impl [GooseExts] [GoGlobalContext] : 
 
 /-- IncRebalanceTime increases RebalanceTime atomically and returns the new value.
 
-    go: tx.go:849:19 -/
+    go: tx.go:854:19 -/
 noncomputable def TxStats.IncRebalanceTime.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "delta"
@@ -14212,7 +14215,7 @@ noncomputable def TxStats.IncRebalanceTime.impl [GooseExts] [GoGlobalContext] : 
 
 /-- GetSplit returns Split atomically.
 
-    go: tx.go:854:19 -/
+    go: tx.go:859:19 -/
 noncomputable def TxStats.GetSplit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -14230,7 +14233,7 @@ noncomputable def TxStats.GetSplit.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- IncSplit increases Split atomically and returns the new value.
 
-    go: tx.go:859:19 -/
+    go: tx.go:864:19 -/
 noncomputable def TxStats.IncSplit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "delta"
@@ -14250,7 +14253,7 @@ noncomputable def TxStats.IncSplit.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- GetSpill returns Spill atomically.
 
-    go: tx.go:864:19 -/
+    go: tx.go:869:19 -/
 noncomputable def TxStats.GetSpill.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -14268,7 +14271,7 @@ noncomputable def TxStats.GetSpill.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- IncSpill increases Spill atomically and returns the new value.
 
-    go: tx.go:869:19 -/
+    go: tx.go:874:19 -/
 noncomputable def TxStats.IncSpill.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "delta"
@@ -14288,7 +14291,7 @@ noncomputable def TxStats.IncSpill.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- GetSpillTime returns SpillTime atomically.
 
-    go: tx.go:874:19 -/
+    go: tx.go:879:19 -/
 noncomputable def TxStats.GetSpillTime.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -14306,7 +14309,7 @@ noncomputable def TxStats.GetSpillTime.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- IncSpillTime increases SpillTime atomically and returns the new value.
 
-    go: tx.go:879:19 -/
+    go: tx.go:884:19 -/
 noncomputable def TxStats.IncSpillTime.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "delta"
@@ -14326,7 +14329,7 @@ noncomputable def TxStats.IncSpillTime.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- GetWrite returns Write atomically.
 
-    go: tx.go:884:19 -/
+    go: tx.go:889:19 -/
 noncomputable def TxStats.GetWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -14344,7 +14347,7 @@ noncomputable def TxStats.GetWrite.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- IncWrite increases Write atomically and returns the new value.
 
-    go: tx.go:889:19 -/
+    go: tx.go:894:19 -/
 noncomputable def TxStats.IncWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "delta"
@@ -14364,7 +14367,7 @@ noncomputable def TxStats.IncWrite.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- GetWriteTime returns WriteTime atomically.
 
-    go: tx.go:894:19 -/
+    go: tx.go:899:19 -/
 noncomputable def TxStats.GetWriteTime.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -14382,7 +14385,7 @@ noncomputable def TxStats.GetWriteTime.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- IncWriteTime increases WriteTime atomically and returns the new value.
 
-    go: tx.go:899:19 -/
+    go: tx.go:904:19 -/
 noncomputable def TxStats.IncWriteTime.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "delta"
@@ -14400,7 +14403,7 @@ noncomputable def TxStats.IncWriteTime.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: tx.go:903:6 -/
+/-- go: tx.go:908:6 -/
 noncomputable def atomicAddDuration.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ptr"
   (Lam "du"
@@ -14418,7 +14421,7 @@ noncomputable def atomicAddDuration.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: tx.go:907:6 -/
+/-- go: tx.go:912:6 -/
 noncomputable def atomicLoadDuration.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ptr"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))

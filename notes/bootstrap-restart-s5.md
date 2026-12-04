@@ -973,6 +973,13 @@ hypotheses have no WAL generation. No axiom, `sorry`, opaque or trusted statemen
 
 ## Handoff (2026-12-04, AR-10 graceful: the graceful contract in the cores' form)
 
+**For the axiom's review (2026-12-04, coordinator-E's OK #50 7399265428):** the restated `bootstrap.wp_proofRestart`
+(`bootstrap.specRestart`, giving `bootstrapRestartContract`) is the crash contract's `bootstrapCrashContract.kept`/`.recover`,
+verbatim, minus three differences: (1) no `M = ∅` premise; (2) `memStorCells M` in the pre, given back on success; (3) the
+snapshot handle's names and removal counter as outer binders (`∀ γd γm c`), its counter `monoNatAuthOwn γm 1 c` lent and
+given back on success (kept: `c ≤ i + 1`; recover: `c ≤ σ.b + 1`, as the crash contract's since `3605e10df6`). The server
+Link proves the same statement from the cores (`wp_bootstrapRestartContract`, pending), modulo "Remaining: B1".
+
 **Done**: the cores (`bootstrap.specRestartBranchAt`/`specRestartRecoverAt`, their `…T` and plain instances) take a held
 resource `Rk`, lent to the revival's take (`Tk x j -∗ Rk -∗ £ 1 -∗ …`) and given back on success; `bootstrapBackend.
 specRestartAt` threads it (`recoverSnapshot`'s `Kr`). The crash contract's `_of_core`s use `Rk := True` (statement

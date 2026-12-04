@@ -1,5 +1,5 @@
 /-
-etcd's package `etcdhttp` (`server/etcdserver/api/etcdhttp`, names only; `notes/etcd-dist-plan.md` D2):
+etcd's package `etcdhttp` (`server/etcdserver/api/etcdhttp`, the peer mux with bodies since #85, the rest names only; `notes/etcd-dist-plan.md` D2):
 etcd's peer and health handlers (etcd_safe's member machine calls `NewPeerHandler`). Its fact is
 `True`: its health metrics (`healthSuccess`, ...) are read by nothing the proofs reach. Its initializer
 initializes its imports, runs its variables' initializers and its `init()` (their registration), all
@@ -10,6 +10,16 @@ module
 
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp
 public import Proof.github_com.prometheus.client_golang.prometheus.PkgInit
+-- (#85, 2026-12-04) the packages the translated peer mux imports
+public import Perennial.Proof.fmt.Base
+public import Proof.encoding.json.Base
+public import Proof.net.http.Base
+public import Proof.go_uber_org.zap.PkgInit
+public import Proof.go_etcd_io.etcd.api.v3.version.PkgInit
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.PkgInit
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseApply
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.Base
 
 @[expose] public section
 

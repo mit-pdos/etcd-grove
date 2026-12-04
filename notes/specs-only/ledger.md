@@ -60,6 +60,25 @@ One entry per defect, newest first, in this format:
 - **Decision.** Restate view-based, coordinator-E #50 7399376491 (2026-12-04): `Validate`'s reader gives the
   consistent-index reads at `metaReader`'s view and the raw `storageVersion` read under the same `RLock`; the
   callers supply it. (Was: pending, reported to the coordinator, B1 bridge item 10.)
+## 2026-12-04: the cluster lock's invariant does not own `c.downgradeInfo`: `RaftCluster.DowngradeInfo` is unprovable and `Recover`'s axiom writes an unowned field (#85 dgver, helper h7 of the #85 lead)
+
+- **Spec.** `membership.rcLockInv` and `membership.rcLockInvG` (`Proof/.../etcdserver/api/membership/Defs.lean`), hence
+  `membership.isRaftCluster`, in the precondition of the axiom `membership.RaftCluster.Recover.wp_proof` (trusted text);
+  `membership.RaftCluster.DowngradeInfo.spec` (written on this branch, unproved). SpecPlan: its cluster predicate is
+  opaque; unchanged.
+- **Defect.** `DowngradeInfo()` (`cluster.go:799-807`) reads `c.downgradeInfo` and, when non-nil, its two fields, under
+  `c`'s mutex; the lock invariant describes `members`, `removed`, `localID` and `version` but not `downgradeInfo`, so the
+  read has no points-to and the spec cannot be proved. The same gap makes `Recover`'s axiom write a field its
+  precondition does not own: `UnsafeLoad` stores `DowngradeInfoFromBackend()` into `c.downgradeInfo`.
+- **Evidence.** The proof attempt on `i85-dgver/2026-12-04` (`75a79d64ac`: the spec, stopped at the first load of the
+  field); `cluster.go:256-302` (`Recover`/`UnsafeLoad`), `cluster.go:799-819` (`DowngradeInfo`, `SetDowngradeInfo`),
+  `NewCluster`'s literal (`downgradeInfo: &version.DowngradeInfo{Enabled: false}`).
+- **Change.** `rcLockInv`/`rcLockInvG` also hold `membership.rcDgSlot c`: `∃ dp, c.downgradeInfo ↦ dp ∗ (dp = nil ∨ ∃ d,
+  dp ↦□ d)`. Go: every writer stores, under the lock, nil or a fresh pointer nothing writes afterwards (`NewCluster`'s
+  literal; `UnsafeLoad`'s `DowngradeInfoFromBackend`, nil or a fresh `&d` of a `json.Unmarshal`; `SetDowngradeInfo`'s
+  argument, a fresh `&DowngradeInfo{...}` built by its callers). `Recover`'s statement is unchanged; its meaning grows
+  (it keeps the slot). Its axiom is reviewed afresh (`notes/axiom-review/recover-downgradeinfo.md`).
+- **Decision.** Upamanyu via coordinator-E, #85 7398828516 ("Q1").
 
 ## 2026-12-03: `http.reserve` registers protocols that exclude etcd's names-only peer clients' requests; `raftProto`'s premises fire on method and path alone (renewhttp-fix, #84)
 
@@ -14453,3 +14472,30 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`raft_kvwitness_porcupine_safe`) is unchanged. `raftpb.MarshalConfChange.wp_proof` no longer takes
   `proto.MarshalConfChangeV2.spec` (nor `ConfChangeV2.AsV1`/`AsV2`'s), and the axiom is deleted.
 - **Decision.** Coordinator-E, #37 7388769097, option (b) (context 7388654286). One axiom fewer; none added.
+## 2026-12-04: two of `bootstrap`'s pending fresh-path leaves are false as stated (#85, helper of the #85 lead)
+
+- **Spec.** `membership.RaftCluster.MemberIDs.specMem` and `zap.Logger.Named.spec` (pending hypotheses of the server
+  `Link`'s `links_pending`, used by `bootstrapRaft` and `raftConfig`; no proof, no axiom).
+- **Defect.** (1) `MemberIDs` collects each member's `m.ID` (`membership/cluster.go`), not the map key; nothing in
+  `isRaftCluster`/`clusterMem` equates them, so the post's "the keys, strictly ordered" does not follow. (2) `Named`
+  clones the whole `Logger` struct, but `zapLoggerOk` (`zap.nopLogger`) covers 7 of its 10 fields (`errorOutput`,
+  `addStack`, `callerSkip` missing), so the clone's `zapLoggerOk` is unprovable.
+- **Evidence.** The proof attempts on `i85-bootleaves/2026-12-04` (stopped at those points).
+- **Proposed change.** (1) `MemberIDs.specMem` takes `membership.memIdsOk mem` (every entry's `ID` is its key), which
+  `bootstrapRaft` discharges from `memMap_some` (`BootParts.lean`). (2) `nopLogger` gains the three fields: it is
+  reached from axioms' statements (`zapLoggerOk`), so it is trusted text: to coordinator-E.
+- **Decision.** Pending (#85 lead).
+## 2026-12-04: `PeerServe_dist` (and the restated `NewPeerHandler_dist`) excludes promotion (#85)
+
+- **Spec.** `etcd_dist.PeerServe_dist.spec` (axiom), and #84's restated `NewPeerHandler_dist.spec`.
+- **Defect.** A `POST /members/promote/<voter id>` (reachable through the names-only `RenewHTTP`/`promoteHTTPOk`, any
+  URL) makes the leader's `configure` commit a conf change at id `reqIDGen.Next() ≠ 0` with a registered waiter; the
+  KV invariant (`kvWork` → `entryShape`; `entryWaitOk`) keeps conf changes at id `0` with no waiter. So the axiom's
+  triple, which holds that invariant, is false of a run serving such a request.
+- **Evidence.** `notes/axiom-review/peerserve-promote-confid.md`; `server.go:1794-1795`; `WorkloadDefs.lean:357-360`;
+  `InvRequest.lean:2737`.
+- **Proposed change.** Option 2: the two axioms cover only deployments that send no promote request (`POST
+  /members/promote/…`, gRPC `MemberPromote`); the names-only promote client takes the target's protocol or is
+  excluded; docstrings and `audit.md` corrected now; M7 (`notes/membership-plan.md`) stays the route to covering it.
+- **Decision.** Upamanyu via coordinator-E, #85 7398355843 (option 2 + 3). Docstring and audit row: this branch; the
+  statement restatement: #84's dist step (`s4a-peer`); #85 drops the promote handler from its scope.

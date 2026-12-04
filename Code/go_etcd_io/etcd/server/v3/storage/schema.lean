@@ -3041,6 +3041,50 @@ noncomputable def localBinaryVersion.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Pair (Var "v") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Var "$res0")))))
 
+/-- DetectSchemaVersion returns version of storage schema. Returned value depends on etcd version that created the backend. For
+    * v3.6 and newer will return storage version.
+    * v3.5 will return it's version if it includes all storage fields added in v3.5 (might require a snapshot).
+    * v3.4 and older is not supported and will return error.
+
+    go: schema.go:85:6 -/
+noncomputable def DetectSchemaVersion.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lg"
+  (Lam "tx"
+  (Let "v" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Val #())))
+  (Let "$res0" (Var "v")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "$res1" (Var "err")
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "tx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty))) (Var "tx"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$a1" (App (Val (GoInstruction (Convert _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReader.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty))) (Var "tx")))
+  (App (App (App (Val (GoInstruction (FuncResolve UnsafeDetectSchemaVersion []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty go!"RUnlock"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty))) (Var "tx")))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty go!"RLock"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty))) (Var "tx"))) (Val #()))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
+
 /-- UnsafeDetectSchemaVersion non-threadsafe version of DetectSchemaVersion.
 
     go: schema.go:92:6 -/
@@ -4303,6 +4347,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Validate_unfold : FuncUnfold Validate [] Validate.impl
   unsafeValidate_unfold : FuncUnfold unsafeValidate [] unsafeValidate.impl
   localBinaryVersion_unfold : FuncUnfold localBinaryVersion [] localBinaryVersion.impl
+  DetectSchemaVersion_unfold : FuncUnfold DetectSchemaVersion [] DetectSchemaVersion.impl
   UnsafeDetectSchemaVersion_unfold : FuncUnfold UnsafeDetectSchemaVersion [] UnsafeDetectSchemaVersion.impl
   schemaChangesForVersion_unfold : FuncUnfold schemaChangesForVersion [] schemaChangesForVersion.impl
   UnsafeReadStorageVersion_unfold : FuncUnfold UnsafeReadStorageVersion [] UnsafeReadStorageVersion.impl
@@ -4375,6 +4420,7 @@ attribute [instance] Assumptions.action_instance
   Assumptions.Validate_unfold
   Assumptions.unsafeValidate_unfold
   Assumptions.localBinaryVersion_unfold
+  Assumptions.DetectSchemaVersion_unfold
   Assumptions.UnsafeDetectSchemaVersion_unfold
   Assumptions.schemaChangesForVersion_unfold
   Assumptions.UnsafeReadStorageVersion_unfold

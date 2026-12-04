@@ -795,6 +795,8 @@ EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.Link"
 # (B1 bridge, 2026-12-04) `openWALFromSnapshot`'s WAL callees at the server's model (`=srvWal*_linked`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalLinked",
                               "Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetTerm"]
+# (B1, 2026-12-04) `recoverSnapshot`'s protobuf callees, proved by pb37 (`=proto.*.wp_proof_linked`)
+EXTRA_IMPORTS["--server"] += ["Proof.google_golang_org.protobuf.proto.ProtoWalSnapLinked"]
 # (pin e94f33b50, 2026-11-25) `storage.syncDir`'s callees, proofs passed as terms (`=`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir",
                               "Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS", "Proof.os.File__SyncS"]
@@ -1071,8 +1073,21 @@ def spec_file(fn):
     return os.path.join(root, prefix[fn].rstrip("."), "Spec", *where[fn].split(".")) + ".lean"
 
 
+# (#37 S4.3 batch E, 2026-12-03) mutually recursive functions: one proof module per recursive group
+# (`etc/recursive-groups.txt`, `etc/recursive_groups.py`): a member's `wp_proof` is in its group's
+# proof module, the proof module of the group's first member
+sys.path.insert(0, here)
+import recursive_groups  # noqa: E402
+_group_of = recursive_groups.proof_module_of()
+
+
 def proof_module(fn):
-    return f"{prefix[fn]}Proof.{where[fn]}"
+    return _group_of.get(f"{prefix[fn]}Spec.{where[fn]}", f"{prefix[fn]}Proof.{where[fn]}")
+
+
+def proof_path(fn):
+    """The proof file of `fn` (its group's, for a member of a recursive group)."""
+    return os.path.join(root, *proof_module(fn).split(".")) + ".lean"
 
 fns, callees, external, pending = [], {}, set(), set()
 # (2026-11-24, the Antithesis harness) a pending law: a line `?(<name> : <type>)` declares a hypothesis
@@ -1146,8 +1161,7 @@ for fn in list(fns) + [c for cs in callees.values() for c in cs]:
 skipped = set()
 if cache and "--skip-unproved" in sys.argv[2:]:
     def proved(fn):
-        return fn in where and os.path.exists(
-            os.path.join(root, prefix[fn].rstrip("."), "Proof", *where[fn].split(".")) + ".lean")
+        return fn in where and os.path.exists(proof_path(fn))
     skipped = {fn for fn in fns if not proved(fn)}
     changed = True
     while changed:
@@ -1182,7 +1196,7 @@ for fn in fns:
 def proved_at_haslc(fn):
     if fn in pending or fn in external or "+" in fn:
         return False
-    pf = os.path.join(root, prefix[fn].rstrip("."), "Proof", *where[fn].split(".")) + ".lean"
+    pf = proof_path(fn)
     return os.path.exists(pf) and "[hG : HeapGS HasLC.hasLC GF]" in open(pf).read()
 
 
@@ -1337,8 +1351,7 @@ if cache:
             link = (os.path.join(root, *reused[fn].split(".")) + ".lean" if fn in reused else
                     os.path.join(root, *external_link(fn).split(".")) + ".lean")
             return os.path.exists(link) and RAFT_ASM_VAR in open(link).read()
-        files = [spec_file(fn), os.path.join(root, prefix[fn].rstrip("."), "Proof",
-                                             *where[fn].split(".")) + ".lean"]
+        files = [spec_file(fn), proof_path(fn)]
         return any(os.path.exists(f) and RAFT_ASM_VAR in open(f).read() for f in files)
     def imports_assumptions(cls, target, seen=None):
         """Whether the package assumptions `cls` include `target`'s: Goose's class has a field
@@ -1548,7 +1561,7 @@ variable [sem : go.Semantics]
 
     # the semantic premises each result takes (`SEM_PREMISES`): its proof's, or a callee's
     def proof_file(fn):
-        return os.path.join(root, prefix[fn].rstrip("."), "Proof", *where[fn].split(".")) + ".lean"
+        return proof_path(fn)
 
     def premise_binder(p):
         return "[" + p + "]"

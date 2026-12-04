@@ -17,7 +17,7 @@ public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.I
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.InitLinked
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.rpctransport.InitLinked
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.service.Init
-public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
 public import Net.Proof.net.rpc.InitLinked
 public import Proof.runtime.PkgInitExt
 public import Hraft.Proof.runtime.PkgInitDsv

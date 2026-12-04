@@ -164,7 +164,7 @@ theorem filesSame_delOfd (st : OsState) (fd : w64) : FilesSame st (st.delOfd fd)
   ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 theorem treeFrame_delOfd (st : OsState) (fd : w64) : TreeFrame st (st.delOfd fd) :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ => Iff.rfl, fun _ h => Or.inl h⟩
+  ⟨rfl, rfl, rfl, fun _ h => h, rfl, rfl, rfl, fun _ => Iff.rfl, fun _ h => Or.inl h⟩
 
 theorem ofdDisj_delOfd {st : OsState} (h : OfdDisj st) (fd : w64) : OfdDisj (st.delOfd fd) := by
   intro fd' ho
