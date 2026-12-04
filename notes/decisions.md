@@ -45193,3 +45193,10 @@ grpc's S6 (#81 7421090393) needs, for each reply type a server hands out and eac
   number of field equations, the fields to persist, the slices); `LeaseStatus` and `Empty` (an `OwnAt`/`OwnV` shape)
   by hand. Pitfalls: a bare `iframe` framed the spatial sub-message hypotheses but left the `↦□` cells of the
   intuitionistic context (name them); `iStructNamed` names `Event`'s field `Type'` (`Type` is a keyword).
+- **The requests (the list extended, #81 7422283723)**: the flat ones (no sub-message; `OwnC = ∃ sc, OwnAt`, the
+  byte fields' slices at some fraction, persisted) in `etcdserverpb/PbOwnFreezeReq.lean` (`Put`, `Range`,
+  `DeleteRange`, `Compaction`, `LeaseGrant`, `LeaseRevoke`, `LeaseTimeToLive`, `LeaseLeases`, `AuthUserGrantRole`,
+  `AuthRoleAdd`, `AuthEnable`, `Authenticate`), `authpb/PbOwnFreeze.lean` (`UserAddOptions`, `Permission`),
+  `wrapperspb/PbOwnFreeze.lean` (`StringValue`); generated (`gen.py`'s `flat`), each type's `pbSchemaOf … = []`
+  proved inline (most request files have no such lemma). `ufWire_toNil` (`PbMsgAllocFrac.lean`) is
+  `etcdserverpb`'s `ufWire_nilSchema` for the packages that do not import `etcdserverpb`.
