@@ -182,6 +182,9 @@ ROOTS += ['github_com.mit_pdos.etcd_grove.examples.osfs.crashlog',
 # (2026-12-03) bbolt's self-checking workload over the network (examples/bbolt/netscw): its server
 # and checker machines' package (no package variable: fact `True`)
 ROOTS.append('github_com.mit_pdos.etcd_grove.examples.bbolt.netscw')
+# (2026-12-04) bbolt's workload restricted to etcd's API (examples/bbolt/etcdapi, etcd-grove#88): its
+# server and checker machines' package (no package variable: fact `True`)
+ROOTS.append('github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi')
 # (WAL W4c, 2026-11-12, until 2026-11-15) the WAL robustness tester was a root here; it is the part
 # `WalTester/`'s now (`wt_inits`), and the WAL reaches the closure through the server
 # Packages of the closure still without a `wp_initialize'` (their facts are assumed: notes/STATUS.md,
