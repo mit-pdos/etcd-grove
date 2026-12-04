@@ -37,6 +37,8 @@ theorem membership.newClusterOpts.wp_proofNone
   · iframe #
   try wp_auto
   iapply HΦ
+  rw [show (W64 0 : w64) =
+    (zero_val go_etcd_io.etcd.server.v3.etcdserver.api.membership.ClusterOptions).maxLearners' from rfl]
   iexact maxLearners
 
 end proof
