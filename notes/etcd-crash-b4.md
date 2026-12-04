@@ -4,6 +4,27 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
+## START HERE (S22, agent B4-S22, 2026-12-04; S21 below)
+
+- **Built (targeted, fk-lean1 pin 8ca9):** `memberData_crashLeft` (`P/MemberWalBoot.lean`, no sorry): from the slot's
+  `dataKeepF h dd blank false` (at `L`), `osSharedInv` at `L` and what `memberWal_crashLeft` gives back (osInv,
+  osSharedInv, osAboveInv at `L'`, the perms map without the area's root, the `bootRest` claims, the crash rest at
+  `D' ++ D`, `hfs` with `∀ i ∈ D' ++ D, InAreaDir`): `dataAreaLeftA0 {h.toWalA with W := W'} dd blank` (settled;
+  `dataAreaLeftA0_A` gives `dataAreaLeftA`), the perms map without `dd`, crash rest at `D1 ++ (D' ++ D)`. Same `blank`
+  as the WAL row, so it pairs with the WAL case only through the row's own `blank` (S19's pairing gap still open).
+- **New `etcdserver/DataLeftCrash.lean`** (defs): `dataLeft0_crash` (the core: `crashRest_region'` on `dataCl`'s
+  halves → `K` → `dataLeftH`; new claims from `bootRest` via `mem_bootRest_desc`; `.touch` files by `touch_crash`;
+  `db` by `dbKeepF_crash`), `crashRest_take_bare` (a new-generation file from the crash rest without old resources:
+  a projection of `crashRest`, no trust), tree facts (`tDesc_of_taken`, `tDesc_two_roots`, `not_inAreaDir_desc`,
+  `roots_snd_inj`), `permRest_take`.
+- **Only `e = false`:** at `e = true` the `db` file is the backend keep's (T10's `memberBackend.law`), not the row's;
+  a variant taking `dbLeft` from it is still to write.
+- **Checks:** full build + `tcb-report --check` + `tier-check --check` launched at the S22 head; results in the final
+  report of B4-S22 (expected 331/0/74: nothing trusted).
+- **Next:** `memberAreas_crashLeft` (combine `memberWal_crashLeft` and `memberData_crashLeft` into `memberAreasLeft0`
+  at `L'`; needs `blank` matched per case: case (A)/(C) give `blank = false` and the data takes the row's `blank`, so
+  fine; case (B) `blank = true`); then the `e = true` db, then F0.
+
 ## START HERE (S21, agent B4-S21, 2026-12-04; S20 below)
 
 - **Green.** Full build of 5914b30e5b = 20261204-165424-1476239 (fk-lean1, pin 8ca9); `tcb-report --check` 331/0/74
