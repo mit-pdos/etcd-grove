@@ -79,6 +79,7 @@ theorem buildConfStateFromV3store.wp_proof
   (try wp_auto)
   wp_apply (hMR mbl lg d W Pk bk hdec) $$ [Hpl Htk Hrb] as %mp %rp ⟨Hpl, Htk, Hrb, Hmr, -⟩
   · iframe #; iframe; ipureintro; exact hlg
+  ihave Hmr := membership.membersReadT_read mp bk $$ Hmr
   imod membersRead_persist mp bk $$ Hmr with ⟨%ml, Hmp, %hdom, #Hmembers⟩
   (try wp_auto)
   wp_apply wp_confStateFromMembers mp ml (DFrac.own 1) id (membership.learnerOfBk bk)

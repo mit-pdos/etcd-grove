@@ -36,6 +36,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.MemberModel
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.JsonMemberEnc
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDStr
 
 @[expose] public section
@@ -63,17 +64,21 @@ from `types.idStr_inj`, a trust-boundary axiom on the opaque `memberKey` until t
 theorem memberKey_inj (a b : w64) (h : memberKey a = memberKey b) : a = b :=
   types.idStr_inj a b h
 
-/-- **`json.Marshal(m)` of a member** (`MustSaveMemberToBackend`'s value; opaque). -/
-opaque memberEnc : MemberM → GoString
+/-- **`json.Marshal(m)` of a member** (`MustSaveMemberToBackend`'s value): `membership.memberEncB` at
+the member's own peer-URL nil-ness (`peerNil`, which `membership.memberAt` ties to its slice). Opaque
+until B3 (2026-12-04, coordinator-E #50 7419009237); `memberEncB` is checked against real
+`encoding/json` (`examples/axiomcx/memberencnil`, `TestMemberEncBDiff`). -/
+def memberEnc [GooseExts] (mm : MemberM) : GoString := membership.memberEncB mm.peerNil mm
 
 /-- **Equal encodings, equal ids and learner flags** (2026-11-04, the restart plan's R2b-3d gap 3, the
-user's approval; a trust-boundary axiom on the opaque `memberEnc`). `json.Marshal` of a `*Member`
+user's approval; a trust-boundary axiom on the opaque `memberEnc`; since B3, 2026-12-04, over the defined
+`memberEnc`, a claim about a Lean function the round trip will prove). `json.Marshal` of a `*Member`
 (`api/membership/member.go`'s `Member`: `ID types.ID` as `"id"`, a number, `types.ID` having no
 JSON methods; `RaftAttributes`' `IsLearner` as `"isLearner"`, written iff true) writes both, and
 neither is a string, so no UTF-8 coercion applies. Two members with the same JSON have the same
 `id` and `isLearner`. A restart's `buildConfStateFromV3store` reads them back from the `members`
 bucket (`v3ConfStateIs`). -/
-axiom memberEnc_id_learner (a b : MemberM) (h : memberEnc a = memberEnc b) :
+axiom memberEnc_id_learner [GooseExts] (a b : MemberM) (h : memberEnc a = memberEnc b) :
     a.id = b.id ∧ a.isLearner = b.isLearner
 
 /-- **`semver.MustParse(v).String()`**: the cluster version `SetVersion` saves for the request's
