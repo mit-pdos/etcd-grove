@@ -179,9 +179,6 @@ theorem srv_rpcHttp_all (W : net.rpc.RpcWorld netDistGF) :
 theorem ite_zero_entails {P Q : IProp netDistGF} : (if (0 : Nat) = 0 then P else Q) ⊢ P := by
   simp only [↓reduceIte]; iintro H; iexact H
 
-theorem ite_succ_entails {P Q : IProp netDistGF} (i : Nat) : (if i + 1 = 0 then P else Q) ⊢ Q := by
-  simp only [Nat.add_one_ne_zero, ↓reduceIte]; iintro H; iexact H
-
 theorem role_succ (γ : SwiftNames netDistGF) (i : Nat) :
     (if i + 1 = 0 then mem.writer γ
      else iprop(sp.replicaStart γ.sp (i + 1 - 1) ∗ sp.predTok γ.sp (sp.PNode.rep (i + 1 - 1)))) ⊢

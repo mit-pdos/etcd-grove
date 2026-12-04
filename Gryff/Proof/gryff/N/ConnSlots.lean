@@ -146,13 +146,6 @@ theorem peers_tri (k : Fin model.nR) (Φ : Fin model.nR → IProp GF) :
   intro _ j
   by_cases h : j = k <;> simp [h]
 
-theorem ite_sep (c : Prop) [Decidable c] (A B : IProp GF) :
-    (if c then iprop(True) else iprop(A ∗ B)) ⊢
-      (if c then iprop(True) else A) ∗ (if c then iprop(True) else B) := by
-  by_cases h : c
-  · simp only [h, ↓reduceIte]; iintro -; isplitl <;> itrivial
-  · simp only [h, ↓reduceIte]; iintro H; iexact H
-
 theorem tri_merge (k : Fin model.nR) (A B : Fin model.nR → IProp GF) :
     tri (fun j => if j = k then iprop(True) else A j) ∗
       tri (fun j => if j = k then iprop(True) else B j) ⊢

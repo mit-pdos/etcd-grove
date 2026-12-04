@@ -62,18 +62,6 @@ theorem replica.Sender.wp_SendToAllAndFreeP : replica.Sender.SendToAllAndFreeP.s
   replica.Sender.SendToAllAndFreeP.wp_proof
 theorem replica.Sender.wp_SendToAllP : replica.Sender.SendToAllP.spec (hG := hG) :=
   replica.Sender.SendToAllP.wp_proof replica.Sender.wp_SendToAllAndFreeP
-theorem replica.Sender.wp_SendToAllExecptAndFree : replica.Sender.SendToAllExecptAndFree.spec (hG := hG) :=
-  replica.Sender.SendToAllExecptAndFree.wp_proof
-theorem replica.Sender.wp_SendToAllExecpt : replica.Sender.SendToAllExecpt.spec (hG := hG) :=
-  replica.Sender.SendToAllExecpt.wp_proof replica.Sender.wp_SendToAllExecptAndFree
-theorem replica.Sender.wp_SendToQuorumAndFree : replica.Sender.SendToQuorumAndFree.spec (hG := hG) :=
-  replica.Sender.SendToQuorumAndFree.wp_proof
-theorem replica.Sender.wp_SendToQuorum : replica.Sender.SendToQuorum.spec (hG := hG) :=
-  replica.Sender.SendToQuorum.wp_proof replica.Sender.wp_SendToQuorumAndFree
-theorem replica.Sender.wp_SendExceptAndFree : replica.Sender.SendExceptAndFree.spec (hG := hG) :=
-  replica.Sender.SendExceptAndFree.wp_proof
-theorem replica.Sender.wp_SendExcept : replica.Sender.SendExcept.spec (hG := hG) :=
-  replica.Sender.SendExcept.wp_proof replica.Sender.wp_SendExceptAndFree
 theorem replica.Sender.wp_SendToClientAndFree : replica.Sender.SendToClientAndFree.spec (hG := hG) :=
   replica.Sender.SendToClientAndFree.wp_proof
 theorem replica.Sender.wp_SendToClient : replica.Sender.SendToClient.spec (hG := hG) :=

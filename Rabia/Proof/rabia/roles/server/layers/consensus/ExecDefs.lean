@@ -215,11 +215,6 @@ def majPropW (γ : Names) (cf : RCfg) (t : Nat) (id : ObjId) : IProp GF :=
   iprop(∃ W : List Nat, ⌜(W.Nodup ∧ ∀ X ∈ W, X < cf.n) ∧ W.length ≥ cf.maj⌝ ∗
     [∗list] X ∈ W, fact γ.rab (.prop X t) (.obj id))
 
-/-- The executor's loop invariant. -/
-def exLoopInv (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (γc : ConsNames) (ch : SrvChans) (c : Loc) :
-    IProp GF :=
-  iprop(∃ σ, exIdle γ cf k γl γc ch c σ)
-
 end defs
 
 /-! ## Laws (statements) -/

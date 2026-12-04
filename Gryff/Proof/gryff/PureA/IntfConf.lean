@@ -18,9 +18,6 @@ open Perennial Perennial.gryff.model Perennial.gryff.pure Perennial.gryff.kahn P
 
 variable [GrN]
 
-theorem confLe_uc {s t : RState} (h : ConfLe s t) (cmds : List Cmd) (q i sq : w32) :
-    ConfLe s (updateConflicts t cmds q i sq) := h.trans (uc_facts t cmds q i sq).1
-
 theorem updateCommitted_conf {s s' : RState} {q : w32} (h : updateCommitted s q = some s') :
     s'.conf = s.conf := by
   unfold updateCommitted at h; opeel h
@@ -61,29 +58,11 @@ macro "conf_close" h:ident : tactic => `(tactic| (
     | (cases $h:ident; exact confLe_of_eq rfl))))
 
 
-theorem stepPreAccept_conf {s s' : RState} {m : PreAcceptM} {o : List Out}
-    (h : stepPreAccept s m = .ok (s', o)) : ConfLe s s' := by
-  unfold stepPreAccept at h; conf_close h
 theorem stepAccept_conf {s s' : RState} {m : EAcceptM} {o : List Out}
     (h : stepAccept s m = .ok (s', o)) : ConfLe s s' := by
   unfold stepAccept at h; conf_close h
 theorem stepCommit_conf {s s' : RState} {m : ECommitM} {o : List Out}
     (h : stepCommit s m = .ok (s', o)) : ConfLe s s' := by
   unfold stepCommit at h; conf_close h
-theorem stepPreAcceptReply_conf {s s' : RState} {m : PreAcceptReplyM} {o : List Out}
-    (h : stepPreAcceptReply s m = .ok (s', o)) : ConfLe s s' := by
-  unfold stepPreAcceptReply at h; conf_close h
-theorem stepPreAcceptOK_conf {s s' : RState} {m : PreAcceptOKM} {o : List Out}
-    (h : stepPreAcceptOK s m = .ok (s', o)) : ConfLe s s' := by
-  unfold stepPreAcceptOK at h; conf_close h
-theorem stepAcceptReply_conf {s s' : RState} {m : AcceptReplyM} {o : List Out}
-    (h : stepAcceptReply s m = .ok (s', o)) : ConfLe s s' := by
-  unfold stepAcceptReply at h; conf_close h
-theorem stepPrepare_conf {s s' : RState} {m : PrepareM} {o : List Out}
-    (h : stepPrepare s m = .ok (s', o)) : ConfLe s s' := by
-  unfold stepPrepare at h; conf_close h
-theorem stepRecover_conf {s s' : RState} {q i : w32} {o : List Out}
-    (h : stepRecover s q i = .ok (s', o)) : ConfLe s s' := by
-  unfold stepRecover at h; conf_close h
 
 end Perennial.gryff.pureA.AI

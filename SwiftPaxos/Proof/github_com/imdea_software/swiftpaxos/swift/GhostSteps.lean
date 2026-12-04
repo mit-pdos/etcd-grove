@@ -346,14 +346,6 @@ theorem swift.wp_ghostPreaccept (γ : sp.Names) (k : Nat) (b : w32) (x : swift.C
   iapply HΦ
   iframe
 
-theorem swift.setWidth_w8w (n : w8) : BitVec.setWidth 64 n = sp.w8w n := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_setWidth, sp.w8w]
-  have := n.isLt
-  rw [show (W64 (n.toNat : Int)).toNat = n.toNat from by
-    simp only [W64, BitVec.toNat_ofInt]; omega]
-  omega
-
 /-- `ghostCmd(ws, c)`: the command's op, key, value length and bytes appended. -/
 theorem swift.wp_ghostCmd (sl : GoSlice) (l : List w64) (c : sp.Cmd) (vs : GoSlice) (dq : DFrac) :
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
@@ -483,15 +475,6 @@ theorem swift.DC.ctx_ng (c : swift.DC) : c.ctx ⊢ client.nodeGhostOk c.γ (sp.P
   iunfold swift.descCtxE at H
   icases H with ⟨%me, %fr, %l, %dm, %dc, %ex, %dr, %oe, %γa, %γrm, %rc, %γrc, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, -, -, #Hng⟩
-  iexact Hng
-
-/-- The node's claimed ghost from the run loop's context. -/
-theorem swift.runCtxD_ng (γ : sp.Names) (γc γm γl γw γv γe γo : GName) (sn : swift.StN)
-    (γdl : GName) (rp : Loc) (N r k : Nat) :
-    swift.runCtxD γ γc γm γl γw γv γe γo sn γdl rp N r k ⊢ client.nodeGhostOk γ (sp.PNode.rep k) := by
-  iintro #H
-  iunfold swift.runCtxD at H
-  icases H with ⟨%rr, %me, %fr, %l, %dm, -, -, -, -, -, -, -, -, -, -, #Hng⟩
   iexact Hng
 
 end proof

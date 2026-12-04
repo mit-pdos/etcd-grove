@@ -78,9 +78,6 @@ theorem opReg_persistent (γ : ProtoNames) (id : OpId) (i : RegInput w64) :
 theorem opDone_persistent (γ : ProtoNames) (id : OpId) (o : RegOutput w64) :
     Persistent (opDone (GF := GF) γ id o) := by
   unfold opDone; infer_instance
-theorem opPlaced_persistent (γ : ProtoNames) (id : OpId) (p : Option PTag) (f : PTag) :
-    Persistent (opPlaced (GF := GF) γ id p f) := by
-  unfold opPlaced; infer_instance
 
 private theorem nodup_map_inj {α β : Type} (f : α → β) :
     ∀ {l : List α}, (l.map f).Nodup → ∀ {a b : α}, a ∈ l → b ∈ l → f a = f b → a = b
@@ -128,20 +125,6 @@ theorem budget_split (γ : ProtoNames) (a b : Nat) :
   · iexists us.drop a
     iframe H2
     ipureintro; simp [hl]
-
-theorem budget_weaken (γ : ProtoNames) (a b : Nat) (h : b ≤ a) :
-    budget (GF := GF) γ a ⊢ budget γ b := by
-  iintro H
-  obtain ⟨c, rfl⟩ := Nat.exists_eq_add_of_le h
-  icases budget_split γ b c $$ H with ⟨H, -⟩
-  iexact H
-
-theorem budget_zero (γ : ProtoNames) : ⊢ budget (GF := GF) γ 0 := by
-  unfold budget
-  iexists []
-  isplitr
-  · ipureintro; rfl
-  iapply BigSepL.bigSepL_nil.2; iempintro
 
 /-- Register operation `(cid, req)`: its atomic update goes into the invariant, and it spends one
 budget unit (D14: the invariant bounds the registrations by the units given out). Stage 2:
@@ -267,26 +250,6 @@ theorem op_end (γ : ProtoNames) (cid req : Int) (i : RegInput w64) (o : RegOutp
   · imod Hr
     iexfalso
     iapply token_exclusive $$ Htok Hr
-
-/-- A reply's witness is unique (an operation has one output). -/
-theorem opDone_agree (γ : ProtoNames) (id : OpId) (o1 o2 : RegOutput w64) :
-    opDone (GF := GF) γ id o1 ∗ opDone γ id o2 ⊢ ⌜o1 = o2⌝ := by
-  unfold opDone
-  iintro ⟨⟨⟨%L1, H1, %h1⟩, -⟩, ⟨⟨%L2, H2, %h2⟩, -⟩⟩
-  ihave %hp := mono_list_lb_valid $$ H1 H2
-  ipureintro
-  -- both records are in the longer list, whose operations are distinct
-  have key : ∀ {A B : List (OpId × RegOutput w64)}, A <+: B → (id, o1) ∈ A ∨ (id, o1) ∈ B →
-      (id, o2) ∈ A ∨ (id, o2) ∈ B → (B.map Prod.fst).Nodup → o1 = o2 := by
-    intro A B hAB ha hb hn
-    have ha' : (id, o1) ∈ B := ha.elim (fun h => hAB.subset h) (fun h => h)
-    have hb' : (id, o2) ∈ B := hb.elim (fun h => hAB.subset h) (fun h => h)
-    have := nodup_map_inj Prod.fst hn ha' hb' rfl
-    simp only [Prod.mk.injEq, true_and] at this
-    exact this
-  rcases hp with hp | hp
-  · exact key hp (Or.inl h1.1) (Or.inr h2.1) h2.2
-  · exact key hp (Or.inr h1.1) (Or.inl h2.1) h1.2
 
 end
 

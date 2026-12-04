@@ -29,7 +29,6 @@ axiom rand.Float64.wp_proof
 axiom strings.SplitN.wp_proof
 axiom strings.ToLower.wp_proof
 axiom withVersion.wp_proof
-opaque apply.irrDecodeRest
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

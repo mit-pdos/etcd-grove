@@ -47,11 +47,6 @@ theorem le64_peel {a b : w64} {x y : List w8} (h : le64 a ++ x = le64 b ++ y) :
   have := List.append_inj h (by simp [le64, u64Le_length])
   exact ⟨u64Le_inj this.1, this.2⟩
 
-theorem u64Le_peel {a b : w64} {x y : List w8} (h : u64Le a ++ x = u64Le b ++ y) :
-    a = b ∧ x = y := by
-  have := List.append_inj h (by simp [u64Le_length])
-  exact ⟨u64Le_inj this.1, this.2⟩
-
 theorem byte_peel {a b : w8} {x y : List w8} (h : [a] ++ x = [b] ++ y) : a = b ∧ x = y := by
   simpa using h
 
@@ -183,9 +178,6 @@ theorem pf_ack : PF Ack.wf Ack.enc := by
   cases a; cases b; simp_all
 
 
-theorem cU64_peel {a b : w64} {x y : List w8} (h : cU64 a ++ x = cU64 b ++ y) :
-    a = b ∧ x = y := u64Le_peel h
-
 /-! ### The codec's encoding of an `MSync` (lengths bounded by the frame's) -/
 
 /-- `f` is injective and prefix-free on encodings that fit in `2^64` bytes. -/
@@ -196,97 +188,11 @@ theorem PFB.peel {α : Type} {f : α → List w8} (h : PFB f) {a b : α} {x y : 
     (hl : (f a ++ x).length < 2 ^ 64) (he : f a ++ x = f b ++ y) : a = b ∧ x = y :=
   h a b x y hl he
 
-theorem cI32_peel {a b : w32} {x y : List w8} (h : cI32 a ++ x = cI32 b ++ y) :
-    a = b ∧ x = y := by
-  obtain ⟨h1, h2⟩ := u64Le_peel h
-  refine ⟨?_, h2⟩
-  ext i hi
-  have := congrArg (fun z => z[i]'(by omega)) h1
-  simpa [BitVec.getElem_signExtend, hi] using this
-
 theorem w64_len_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
     (h : W64 (a : Int) = W64 (b : Int)) : a = b := by
   have := congrArg BitVec.toNat h
   simp [W64] at this
   omega
-
-theorem cBytes_peel {a b x y : List w8} (hl : (cBytes a ++ x).length < 2 ^ 64)
-    (h : cBytes a ++ x = cBytes b ++ y) : a = b ∧ x = y := by
-  have hb : (cBytes b ++ y).length < 2 ^ 64 := by rw [← h]; exact hl
-  simp only [cBytes, cU64, List.append_assoc, List.length_append, u64Le_length] at h hl hb
-  obtain ⟨h1, h⟩ := u64Le_peel h
-  have := w64_len_inj (by omega) (by omega) h1
-  exact List.append_inj h this
-
-theorem elemsB_peel {α : Type} {f : α → List w8} (hf : PFB f) :
-    ∀ (l1 l2 : List α) (x y : List w8), l1.length = l2.length →
-      ((l1.map f).flatten ++ x).length < 2 ^ 64 →
-      (l1.map f).flatten ++ x = (l2.map f).flatten ++ y → l1 = l2 ∧ x = y
-  | [], [], _, _, _, _, h' => by simpa using h'
-  | a :: l1, b :: l2, x, y, hl, hb, h' => by
-    simp only [List.map_cons, List.flatten_cons, List.append_assoc] at h' hb
-    obtain ⟨hab, h''⟩ := hf.peel hb h'
-    have hb' : ((l1.map f).flatten ++ x).length < 2 ^ 64 := by
-      simp only [List.length_append] at hb ⊢; omega
-    obtain ⟨hl', hxy⟩ := elemsB_peel hf l1 l2 x y (by simpa using hl) hb' h''
-    exact ⟨by rw [hab, hl'], hxy⟩
-  | [], _ :: _, _, _, hl, _, _ => by simp at hl
-  | _ :: _, [], _, _, hl, _, _ => by simp at hl
-
-theorem length_le_flatten {α : Type} (f : α → List w8) (hne : ∀ a, 1 ≤ (f a).length) :
-    ∀ l : List α, l.length ≤ (l.map f).flatten.length
-  | [] => by simp
-  | a :: l => by
-    have := length_le_flatten f hne l
-    have := hne a
-    simp only [List.length_cons, List.map_cons, List.flatten_cons, List.length_append]; omega
-
-theorem cList_peel {α : Type} {f : α → List w8} (hf : PFB f) (hne : ∀ a, 1 ≤ (f a).length)
-    {a b : List α} {x y : List w8} (hl : (cList f a ++ x).length < 2 ^ 64)
-    (h : cList f a ++ x = cList f b ++ y) : a = b ∧ x = y := by
-  have hb : (cList f b ++ y).length < 2 ^ 64 := by rw [← h]; exact hl
-  have la := length_le_flatten f hne a
-  have lb := length_le_flatten f hne b
-  simp only [cList, cU64, List.append_assoc] at h hl hb
-  obtain ⟨h1, h⟩ := u64Le_peel h
-  simp only [List.length_append, u64Le_length] at hl hb
-  have hab := w64_len_inj (by omega) (by omega) h1
-  exact elemsB_peel hf a b x y hab (by simp only [List.length_append]; omega) h
-
-theorem cMapOpt_peel {α : Type} {f : α → List w8} (hf : PFB f) (hne : ∀ a, 1 ≤ (f a).length)
-    {a b : Option (List α)} {x y : List w8} (hl : (cMapOpt f a ++ x).length < 2 ^ 64)
-    (h : cMapOpt f a ++ x = cMapOpt f b ++ y) : a = b ∧ x = y := by
-  cases a <;> cases b <;> simp only [cMapOpt, List.cons_append, List.nil_append,
-    List.cons.injEq] at h hl
-  · exact ⟨rfl, h.2⟩
-  · exact absurd h.1 (by decide)
-  · exact absurd h.1 (by decide)
-  · obtain ⟨-, h⟩ := h
-    simp only [List.length_cons] at hl
-    obtain ⟨h1, h2⟩ := cList_peel hf hne (by omega) h
-    exact ⟨by rw [h1], h2⟩
-
-theorem pfb_cmdId : PFB cCmdId := by
-  intro a b x y _ h
-  simp only [cCmdId, List.append_assoc] at h
-  obtain ⟨h1, h⟩ := cI32_peel h
-  obtain ⟨h2, h⟩ := cI32_peel h
-  cases a; cases b; simp_all
-
-theorem cCmdId_len (a : CmdId) : 1 ≤ (cCmdId a).length := by
-  simp [cCmdId, cI32, cU64, u64Le_length]
-
-theorem pfb_cmd : PFB cCmd := by
-  intro a b x y hl h
-  simp only [cCmd, List.append_assoc] at h hl
-  obtain ⟨h1, h⟩ := u64Le_peel h
-  obtain ⟨h2, h⟩ := u64Le_peel h
-  simp only [List.length_append, u64Le_length] at hl
-  obtain ⟨h3, h⟩ := cBytes_peel (by simp only [List.length_append] at hl ⊢; omega) h
-  have h1' : a.op = b.op := by
-    have := congrArg (BitVec.setWidth 8) h1
-    simpa using this
-  cases a; cases b; simp_all
 
 /-! ### The newLeaderAckN's arrays -/
 
@@ -425,16 +331,6 @@ theorem frames_align {done ms : List Msg} {m : Msg} {u : List w8}
         (fun z hz => hms z (List.mem_cons_of_mem _ hz)) (by simp only [framesOf, List.append_assoc]; exact h2)
       subst hr
       exact ⟨rest, rfl⟩
-
-/-- The same from a prefix relation with a common head. -/
-theorem frames_align_prefix {head : List w8} {done ms : List Msg} {m : Msg}
-    (hd : ∀ d ∈ done, d.wf) (hms : ∀ x ∈ ms, x.wf) (hm : m.wf)
-    (h : head ++ framesOf done ++ m.frame <+: head ++ framesOf ms) :
-    ∃ rest, ms = done ++ m :: rest := by
-  obtain ⟨u, hu⟩ := h
-  simp only [List.append_assoc] at hu
-  have hu' := List.append_cancel_left hu
-  exact frames_align hd hms hm (by simpa [List.append_assoc] using hu')
 
 /-- The hello's id is read off its bytes. -/
 theorem hello_peel {a b : w32} {x y : List w8} (h : helloBytes a ++ x = helloBytes b ++ y) :

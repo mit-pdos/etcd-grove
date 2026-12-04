@@ -82,21 +82,6 @@ theorem istep_proposeQ {s t : RState} (h : IStep s t) (x : List Proposal) :
     IStep s { t with proposeQ := x } := h
 theorem istep_setCrt {s t : RState} (h : IStep s t) (q x : w32) : IStep s (t.setCrt q x) := h
 
-/-- The side condition for a copy built from an old one. -/
-theorem idsc {s : RState} {q i : w32} {c c' : Copy} (hc : s.inst q i = some c)
-    (e1 : c'.leader = c.leader) (e2 : c'.slot = c.slot) : Ids s → c'.leader = q ∧ c'.slot = i := by
-  intro hI; obtain ⟨h1, h2⟩ := hI q i c hc; exact ⟨e1.trans h1, e2.trans h2⟩
-
-theorem exc {s : RState} {q i : w32} {c c' : Copy} (hc : s.inst q i = some c)
-    (e : c'.status = c.status) :
-    c'.status = St.EXECUTED → ∃ cp0, s.inst q i = some cp0 ∧ cp0.status = St.EXECUTED :=
-  fun h => ⟨c, hc, e ▸ h⟩
-
-theorem exc_ne {s : RState} {q i : w32} {c' : Copy} {a : w8} (e : c'.status = a)
-    (ha : a ≠ St.EXECUTED) :
-    c'.status = St.EXECUTED → ∃ cp0, s.inst q i = some cp0 ∧ cp0.status = St.EXECUTED :=
-  fun h => absurd (e.symm.trans h) ha
-
 macro "asm" : term => `((by with_reducible assumption))
 
 macro "iside1" : tactic => `(tactic| (first
@@ -353,8 +338,6 @@ def resNext (prev : Option ValTag) (base : ValTag) (c0 : Cmd) : ValTag :=
     | some pvt => if base.t.gt pvt.t then base else pvt
   let vt1 : ValTag := if c0.oldV = vt0.v then { vt0 with v := c0.v } else vt0
   { vt1 with t := { vt1.t with rmwc := vt1.t.rmwc + 1 } }
-
-theorem execRes_nil : execRes [] = none := rfl
 
 set_option maxRecDepth 20000 in
 theorem stepExec_shape {s s' : RState} {q i : w32} {o : List Out}

@@ -26,12 +26,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable {cf : RCfg}
 
-theorem fact_mine_proof (γ : RabiaNames) (E : CoPset) (hE : ↑rabiaN ⊆ E) (W : Writer)
-    (K : List FKey) (key : FKey) (v : FVal) :
-    isRabia (GF := GF) γ ∗ keysOf γ W K ∗ fact γ key v ⊢
-      |={E}=> keysOf γ W K ∗ ⌜key.writer = some W → key ∈ K⌝ :=
-  fact_mine γ E hE W K key v
-
 /-- A key among the writer's keys is recorded. -/
 theorem fact_of_mine (γ : RabiaNames) (E : CoPset) (hE : ↑rabiaN ⊆ E) (W : Writer)
     (K : List FKey) (key : FKey) (hw : key.writer = some W) (hk : key ∈ K) :

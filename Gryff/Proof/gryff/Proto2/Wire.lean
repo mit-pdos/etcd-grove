@@ -56,11 +56,6 @@ theorem msgsWire_prefix {ms ms' : List Msg} {W W' : List w8} (h : msgsWire ms W)
   rw [msgWire_eq] at hbs hbs'
   exact netN.flat_prefix hbs hbs' hp
 
-/-- (Sealed slot's law, unit N.) A message's bytes are not empty. -/
-theorem msgWire_ne_nil {m : Msg} {b : List w8} (h : msgWire m b) : b ≠ [] := by
-  rw [msgWire_eq] at h
-  exact netN.msgWireB_ne_nil h
-
 theorem forall₂_snoc {α β : Type} {R : α → β → Prop} :
     ∀ {l1 : List α} {l2 : List β} {a : α} {b : β}, List.Forall₂ R l1 l2 → R a b →
       List.Forall₂ R (l1 ++ [a]) (l2 ++ [b])
@@ -114,24 +109,6 @@ theorem peerStream_recv (γ : ProtoNames) (k q : Fin nR) (ms : List Msg) (V W : 
   iframe Ht
   ipureintro
   exact (msgsWire_prefix hV h2 (hVW.trans h3)).trans h1
-
-/-- The sender's prediction, from any of its bytes (the handshake suffices). -/
-theorem peerStream_pred (γ : ProtoNames) (k q : Fin nR) (W : List w8) :
-    peerStreamOk (GF := GF) γ k q W ⊢ ∃ ws, predIdIs γ k ws := by
-  unfold peerStreamOk
-  iintro ⟨H, -⟩
-  iexact H
-
-/-- Prefix-closed. -/
-theorem peerStream_prefix (γ : ProtoNames) (k q : Fin nR) (W W' : List w8) (h : W' <+: W) :
-    peerStreamOk (GF := GF) γ k q W ⊢ peerStreamOk γ k q W' := by
-  unfold peerStreamOk
-  iintro ⟨H, %t, %ms, %W'', #Ht, %h1⟩
-  iframe H
-  iexists t, ms, W''
-  iframe Ht
-  ipureintro
-  exact ⟨h1.1, h1.2.1, h.trans h1.2.2⟩
 
 /-- The handshake (no message yet): the sender's prediction, with an update (hub request R-I-3;
 stage 1's update-free `peerStream_nil` removed). -/
