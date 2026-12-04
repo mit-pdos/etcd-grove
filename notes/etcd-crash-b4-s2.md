@@ -58,4 +58,4 @@ routes, both outside S2's files:
   `σ.rcommit`; kept by `commitTo`), exposed on `readyGot`'s hard state. R-a's row follows from it.
 Coordinator's call. It is needed only at S6.
 
-Build: fk-lean1, `--pin 8ca9`, target `Proof.go_etcd_io.etcd.server.v3.storage.wal.SavedCommit` (result below).
+Build: fk-lean1, `--pin 8ca9`, target `Proof.go_etcd_io.etcd.server.v3.storage.wal.SavedCommit` : commit 2249175f08, exit 0, no sorry.
