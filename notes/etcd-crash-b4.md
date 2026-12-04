@@ -4,7 +4,38 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S3 done and built, agents B4-S3/B4-S3b, 2026-12-04; S1 below it)
+## START HERE (S4: design finding, no Lean change, agent B4-S45, 2026-12-04; S3, S1 below)
+
+- **S4 stopped at a design step false in Lean as written** (§3.2: "`walNoSave h`, a fragment the callee holds at
+  `.first`"; "no snapshot saved in `.first`"). Not Go, not trusted: our slot design. Details: §6.
+  - **n = true** (after `newRaftNode`): the WAL history is inside `rnDurInvK`'s body (`walHistH h Hs true`, sealed,
+    exclusive); the WAL exposes no exclusive or upper-bound fragment of it (`monoListAuthOwn h.γh 1` inside
+    `walHistH`, lower bounds only). So no slot row can pin `Hs = []` there without changing `rnDurBodyK` (7
+    proved step laws in `InvWalCrashSteps.lean`, and the proved `newRaftNode`). Same for the snapshot map at
+    `s = true`: it is inside `snapDirKeep`'s invariant (`E`, persistent `snapSaved` elements only).
+  - **n = false**: possible, with the WAL's existing fragment-level crash lemmas (`walAbsent_crash_keep`,
+    `walDiskAt_crash_blank_keep`, `Crash.lean`/`DiscardCrash.lean`).
+- **Proposed route (coordinator's call, all class (a)):**
+  1. `.first n s e` requires `s = n` (the slot moves the snapshot map into `snapDirKeep` at the same update as
+     raft's durability: `snapDir_init` is ghost, and no first-start callee before `newRaftNode` takes
+     `snapDirInvH`: `bootstrapSnapshot.spec`'s fresh arm gives `snapDirOwn`/`snapFreeAll`); and `n = true → e = true`.
+     Then "no snapshot in `.first`" at `n = false` is the slot's own `ghostMapAuth γd 1 ∅`.
+  2. **`n = true` delegates to the restart crash law**: `.first true true true` gives `memberKeepR` (as
+     `.restart true true` does; small `reg`/`γd` agreement lemmas), and `memberKeepR_crash_law_holds` (proved,
+     `MemberBoot.lean:198`) gives `memberRestart`. A blank WAL there is S6's P6 split (same law), so B4-F needs no
+     history pin at `n = true`.
+  3. **`n = false`: `walNoSaveF h`** := `(∃ i o, WalFs.walDirIsI (W := h.W) h.dir i o ∗ ⌜∀ d, o = some d →
+     walBlank (d.H.map WalOpG.toM)⌝) ∨ walHistH h [] true`. The allocation takes the fragment out of the areas
+     (fresh: `walAreaFreshK`'s `walAbsent`; blank: `walFilesR`'s `walDiskAtI`), so `wal.bootResLeftK` (hNS's
+     fresh `Pre`, an unproved `.law`) changes: `walAreaFreshK` without `walAbsent`, `walAreaBlankK` with
+     `walFilesR` minus its disk fragment. `Create`'s AU (`walDirIsI dir i o` → `walDiskAtI … (walDurFresh md)`)
+     and `Discard` then run against the slot's fragment. Packet §3 entry when applied.
+- **Nothing committed in Lean.** Branch still at S3's green build `20261204-031243-957867` (TCB 331/0/74).
+- **Next:** coordinator decides (1)-(3); then S4 = (1)+(3) definitions, `srvKeepFirst_alloc`, `memberKeepS_of_srvKeepAt`
+  unchanged (`.first` passes whole); S5 = B4-F over (2) and (3).
+
+### S3 (done and built, agents B4-S3/B4-S3b)
+
 
 - **S3 (commit 261199f477, "B4 S3: memberFirstL ...").** Defined `memberSliceK` (any key `(pfx, n)`, `idPfxTok ∨
   idPfxInv`; `memberSlice_K`), `memberFirstL` (`MemberGen.lean`; `memberFirst_L`), `memberGen`'s first disjunct is
@@ -286,3 +317,25 @@ Total for B4-F and the split: 9–13 sessions (S7 included if taken). A's `hB4` 
 - `CrashInterim.lean`'s header still says the pin lacks the torn-`Save` fix (it cites pin `bc2b5f4d0`). The pin is
   now `d60ae0595`, which has `Unsaved`/`Discard` and `removeBackendDurably`, so the "backend holding applied entries
   beside an unsaved WAL" concern in C-I3's docstring is answered by the fork. Restate both when S1 lands.
+
+## 6. S4 finding (agent B4-S45, 2026-12-04): what each `.first` row needs from the ghost state
+
+Where each piece lives during a first `NewServer` (slot phase `.first n s e`, `SrvKeep.lean`):
+
+| piece | before `wal.Create` | `Create` .. `newRaftNode` | after `newRaftNode` |
+|---|---|---|---|
+| WAL dir's disk fragment `walDirIsI h.dir i o` | `walAbsent` in `walAreaFreshK` (code's) | inside `walHistH` (code's; `CreateSrv`) | inside `walHistH` inside `rnDurInvK`'s body |
+| WAL history `Hs` | none | `walHistH h [] true` | `rnDurBodyK` (∃ Hs) |
+| snapshot map `γd` | slot (`s = false`: `ghostMapAuth γd 1 ∅`) | slot, or `snapDirKeep`'s body once `snapDir_init` ran | idem |
+
+- A crash loses the code's resources, so a row the crash law can use must be in the slot. After `newRaftNode` the
+  history is in an invariant the slot only points to (`srvDurKeep`); `rnDurK_crash.law` gives *some* prefix
+  `Hs.take j` with raft's state, nothing pins `Hs`. Holding the loop's view half (`rnWalViewK`, which
+  `rnDurK_save`/`rnDurK_saveSnap` need) blocks saves but gives no logical `Hs = []` without a body row.
+- Alternative to (2), not recommended: add a "no save yet" half mark to `rnDurBodyK` (body: `(mark ½ ∗ ⌜Hs = Hs0⌝) ∨
+  mark discarded`, the discarded mark inside `rnWalViewK`); touches every step law's proof, `rnDurK_alloc`'s
+  statement, `newRaftNode`'s proof. Estimate 2 sessions; (2) costs nothing now and reuses S6.
+- Risk in (2): `.first`'s `srvDurKeep γ` and `snapDirKeep … γd (srvImageM γ.authOn γ)` are at the slot's `γ`, while
+  `memberKeepR` is at the witness's `k.γ = {γ with reg := r'}` and `k.γd`: needs the restart facts' registry
+  independence (as `srvKNOk_reg`), and `γ.snapLoc id = some γd` at the slot (P4 allocates at it).
+
