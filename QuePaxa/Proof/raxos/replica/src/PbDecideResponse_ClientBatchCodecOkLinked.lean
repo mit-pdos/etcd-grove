@@ -60,15 +60,19 @@ theorem QpxDecideResponse_ClientBatch.wp_PbModelAppend : QpxDecideResponse_Clien
     AppendString.wp ValidString.wp
 
 open models_lab.pbcodec in
+theorem QpxDecideResponse_ClientBatch.wp_PbModelDecode : QpxDecideResponse_ClientBatch.PbModelDecode.spec (GF := GF) (hG := hG) :=
+  QpxDecideResponse_ClientBatch.PbModelDecode.wp_proof ConsumeFieldTag.wp
+    (QpxDecideResponse_ClientBatch.PbModelDecodeField.wp_proof ConsumeBytes.wp SkipField.wp AppendTag.wp
+      QpxDecideResponse_ClientBatch_SingleMessage.wp_PbModelDecode ConsumeVarint.wp ValidUTF8.wp)
+
 theorem QpxDecideResponse_ClientBatch.wp_PbModelUnmarshal : QpxDecideResponse_ClientBatch.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=
-  QpxDecideResponse_ClientBatch.PbModelUnmarshal.wp_proof
-    (QpxDecideResponse_ClientBatch.PbModelDecode.wp_proof ConsumeFieldTag.wp
-      (QpxDecideResponse_ClientBatch.PbModelDecodeField.wp_proof ConsumeBytes.wp SkipField.wp AppendTag.wp
-        QpxDecideResponse_ClientBatch_SingleMessage.wp_PbModelDecode ConsumeVarint.wp ValidUTF8.wp))
+  QpxDecideResponse_ClientBatch.PbModelUnmarshal.wp_proof QpxDecideResponse_ClientBatch.wp_PbModelDecode
+
+theorem QpxDecideResponse_ClientBatch.wp_PbModelMergeFrom : QpxDecideResponse_ClientBatch.PbModelMergeFrom.spec (GF := GF) (hG := hG) :=
+  QpxDecideResponse_ClientBatch.PbModelMergeFrom.wp_proof QpxDecideResponse_ClientBatch_SingleMessage.PbModelMergeFrom.wp_proof
 
 theorem QpxDecideResponse_ClientBatch.wp_PbModelClone : QpxDecideResponse_ClientBatch.PbModelClone.spec (GF := GF) (hG := hG) :=
-  QpxDecideResponse_ClientBatch.PbModelClone.wp_proof
-    (QpxDecideResponse_ClientBatch.PbModelMergeFrom.wp_proof QpxDecideResponse_ClientBatch_SingleMessage.PbModelMergeFrom.wp_proof)
+  QpxDecideResponse_ClientBatch.PbModelClone.wp_proof QpxDecideResponse_ClientBatch.wp_PbModelMergeFrom
 
 /-- **`raxos.replica.src.DecideResponse_ClientBatch`'s generated methods meet `PbCodecOk`**, over their linked proofs. -/
 theorem pbQpDrBatchC_codecOk_linked : PbCodecOk (pbQpDrBatchC (GF := GF)) :=
