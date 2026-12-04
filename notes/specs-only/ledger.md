@@ -8,6 +8,20 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `grpc.DialContext.spec` and `grpc.Dial.spec` take `ccDialOk target` (#81's F1, helper f1)
+
+- **Spec.** `Spec/google_golang_org/grpc/DialContext.lean`, `Spec/google_golang_org/grpc/Dial.lean` (premise added;
+  `[HasExt netExt] [NetProtoGS]` added). SpecPlan: grpc's dial is not in it; unchanged.
+- **Defect.** Both were proved over a model that wrote nothing to the target before an RPC, while grpc-go v1.84.0
+  connects at `DialContext` and writes HTTP/2's client preface: a raw listener at the target whose dialers'
+  protocol admits no bytes panics in real Go, and the specs admitted it (`examples/axiomcx/grpcpri/` shows the HTTP
+  variant; `notes/axiom-review/grpc-preface-anyaddr.md`, finding F).
+- **Evidence.** `notes/grpc-model-eager-dial.md`; `models/internal/grpcdifftest`'s `TestDialContextConnects`.
+- **Change.** Premise `ccDialOk target` (`∃ Pc Ps, addrProto target Pc Ps ∗ □ ∀ cn, Pc cn clientPrefaceBytes`), which
+  `DialContext`'s proof gives `exitIdleMode` at `addrs = [target]`. Posts unchanged. QuePaxa's replicas, the one
+  caller, discharge it at their `grpcAddrAt` addresses (law `grpcAddrAt_dialOk`, axiom `grpcCliPI_preface`).
+- **Decision.** Coordinator-E, #81 7397069790 (F1's design, option (a)).
+
 ## 2026-12-04: `grpcConnFresh` takes the connection's address list; `grpc.NewClient.spec`'s post names it (#81's F1, helper f1)
 
 - **Spec.** `Proof/google_golang_org/grpc/InvDial.lean` (`grpcConnFresh conn addrs noErr`, until then
@@ -38,10 +52,11 @@ One entry per defect, newest first, in this format:
   grpc-go and the new model, fails on the old).
 - **Change.** The model's `update` starts `go ccr.eagerDial(a)` for each address it adds (`dialAddr`, then `Close`;
   again at the model's choice while the wrapper is open). `update` and `UpdateState` take `ccrDialOk cc addrs` (the
-  connection's `grpcConnCore`, `errMalformedFrame`'s `errors.newVar`, and `ccDialOk a` of every `a ∈ addrs`:
+  connection's `grpcConnCore` and `ccDialOk a` of every `a ∈ addrs`:
   `∃ Pc Ps, addrProto a Pc Ps ∗ □ ∀ cn, Pc cn clientPrefaceBytes`), and gain `[HasExt netExt] [NetProtoGS]`.
   `exitIdleMode` takes `[∗list] a ∈ addrs, ccDialOk a` for the connection's addresses (`grpcConnFresh conn addrs
-  noErr`, the entry below) and, for now, `errors.newVar errMalformedFrame mm`. Posts unchanged.
+  noErr`, the entry below). `ClientConn.dialAddr` no longer takes `errors.newVar errMalformedFrame mm`: grpc's package
+  fact holds the variable's value (`grpcInit`, helper c4's ccafb5dec6). Posts unchanged.
 - **Decision.** Coordinator-E, #81 7397069790 (F1's design, option (a)); the address list of `grpcConnFresh` and
   `errMalformedFrame` from `grpcInit` decided by the grpc lead (F1-BLOCKER's B1, B2).
 

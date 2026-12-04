@@ -110,14 +110,14 @@ theorem grpc.ClientConn.exitIdleMode.wp_proof
     (wp_ptBuild : grpc.internal.resolver.passthrough.passthroughBuilder.Build.spec (GF := GF) (hG := hG))
     (wp_New : _root_.Perennial.errors.New.spec (GF := GF) (hG := hG)) :
     grpc.ClientConn.exitIdleMode.spec (GF := GF) (hG := hG) := by
-  intro conn addrs noErr mm
-  wp_start as ⟨Hfr, #Hmf, #Hall⟩
+  intro conn addrs noErr
+  wp_start as ⟨Hfr, #Hall⟩
   iunfold grpcConnFresh at Hfr
   icases Hfr with ⟨%γ, %ics, %dopts, %Ok, #Hcore, Htok, #Hne⟩
   ihave #Hcore0 := Hcore
   ihave #Hdok : ccrDialOk (GF := GF) conn addrs $$ []
   · iunfold ccrDialOk
-    iexists γ, ics, dopts, Ok, mm
+    iexists γ, ics, dopts, Ok
     iframe #
   iunfold grpcConnCore at Hcore
   icases Hcore with ⟨%t, %pt, %au, %d, %rb, %ctx, %cancel, %csm, %kp, %pcs, %S, #Ht, #Hpt, #Hau, #Hd,

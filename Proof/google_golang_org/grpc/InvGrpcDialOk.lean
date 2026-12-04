@@ -38,15 +38,11 @@ instance ccDialOk_persistent (a : GoString) : Persistent (ccDialOk (GF := GF) a)
   unfold ccDialOk; infer_instance
 
 /-- **The facts the eager dials of the connection `conn`'s resolver wrapper need** (persistent): the
-connection at some names (`grpcConnCore`, of the wrapper's addresses `addrs`), `errMalformedFrame`'s value
-(`dialAddr`'s premise: grpc's package fact does not hold it), and every address among `addrs` admitting
-the client preface (`ccDialOk`). -/
+connection at some names (`grpcConnCore`, of the wrapper's addresses `addrs`) and every address among
+`addrs` admitting the client preface (`ccDialOk`). -/
 def ccrDialOk (conn : Loc) (addrs : List GoString) : IProp GF :=
-  iprop(∃ (γ : GrpcConnNames) (ics : List GoFunc) (dopts : List GoInterface) (Ok : IProp GF → Prop)
-      (mm : GoString),
-    grpcConnCore conn γ addrs ics dopts Ok ∗
-    errors.newVar (GF := GF) google_golang_org.grpc.errMalformedFrame mm ∗
-    [∗list] a ∈ addrs, ccDialOk a)
+  iprop(∃ (γ : GrpcConnNames) (ics : List GoFunc) (dopts : List GoInterface) (Ok : IProp GF → Prop),
+    grpcConnCore conn γ addrs ics dopts Ok ∗ [∗list] a ∈ addrs, ccDialOk a)
 
 instance ccrDialOk_persistent (conn : Loc) (addrs : List GoString) :
     Persistent (ccrDialOk (GF := GF) conn addrs) := by

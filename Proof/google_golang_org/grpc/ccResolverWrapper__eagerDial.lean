@@ -48,7 +48,7 @@ theorem grpc.ccResolverWrapper.eagerDial.wp_proof
   iunfold ccrOk at Hccr
   icases Hccr with ⟨#Hcc, #Hmu⟩
   iunfold ccrDialOk at Hdok
-  icases Hdok with ⟨%γ, %ics, %dopts, %Ok, %mm, #Hcore, #Hmf, #Hall⟩
+  icases Hdok with ⟨%γ, %ics, %dopts, %Ok, #Hcore, #Hall⟩
   ihave #Hd := ccDialOk_of_mem addrs a.Addr' Ha.1 $$ Hall
   iunfold ccDialOk at Hd
   icases Hd with ⟨%Pc, %Ps, #Hap, #Hpre⟩
@@ -56,7 +56,7 @@ theorem grpc.ccResolverWrapper.eagerDial.wp_proof
   ihave IH : iprop("ccr" ∷ ccr_ptr ↦ ccr ∗ "addr" ∷ addr_ptr ↦ a) $$ [ccr addr]
   · simp only [named]; iframe
   wp_for IH
-  wp_apply wp_dialAddr cc γ addrs ics dopts Ok a Pc Ps mm $$ [] as %c %ai %err Hres
+  wp_apply wp_dialAddr cc γ addrs ics dopts Ok a Pc Ps $$ [] as %c %ai %err Hres
   · iframe #
     ipureintro; exact Ha
   icases Hres with (⟨%Hea, %cn, #Hc, -, Hsend, -, -⟩ | %Hfail)

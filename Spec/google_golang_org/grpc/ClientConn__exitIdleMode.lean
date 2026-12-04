@@ -29,12 +29,10 @@ variable [π : NetProtoGS]
 `dialNoErr`: its resolver builder is grpc's `passthrough`, with a non-empty endpoint), any error
 otherwise. Since #81's F1 (2026-12-04; ledger) the model's resolver wrapper connects at once to each
 address the resolver reports (`eagerDial`, as grpc-go's balancer), so the connection's addresses must
-admit the client preface (`ccDialOk`), and `dialAddr` needs `errMalformedFrame`'s value. -/
+admit the client preface (`ccDialOk`). -/
 abbrev grpc.ClientConn.exitIdleMode.spec : Prop :=
-  ∀ (conn : Loc) (addrs : List GoString) (noErr : Prop) (mm : GoString),
-  {{ grpcConnFresh (GF := GF) conn addrs noErr ∗
-      errors.newVar (GF := GF) google_golang_org.grpc.errMalformedFrame mm ∗
-      [∗list] a ∈ addrs, ccDialOk a }}
+  ∀ (conn : Loc) (addrs : List GoString) (noErr : Prop),
+  {{ grpcConnFresh (GF := GF) conn addrs noErr ∗ [∗list] a ∈ addrs, ccDialOk a }}
     (App (Val (conn @!! go.GoType.PointerType google_golang_org.grpc.ClientConn.ty @!!
       go!"exitIdleMode")) (Val #()))
   {{ (err : GoInterface), RET #err; ⌜noErr → err = GoInterface.nil⌝ ∗ grpcConnFresh conn addrs noErr }}
