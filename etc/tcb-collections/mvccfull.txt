@@ -15,15 +15,8 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom Perennial.runtime.GOARCH_amd64
 axiom Perennial.runtime.GOOS_linux
 axiom Perennial.runtime.initFuncsOk
-axiom addrClaim
-axiom addrUnclaimed
 axiom backend.newBoltLoggerZap.wp_proof
-axiom dataDirAbsent
-axiom dataDirFresh
-axiom dataDirsApart
 axiom go_humanize.Bytes.wp_proof
-axiom goose_adequacy_start
-axiom httpProtoFree
 axiom lease.Lease.expired.wp_proof
 axiom os.Getpagesize.wp_proof
 axiom prometheus.NewCounter.wp_proof
