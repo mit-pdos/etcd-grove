@@ -5,42 +5,24 @@ Agent B4R-1 of etcd-grove-03. Branch `etcd-crash-b4r/2026-12-04` (off `etcd-cras
 `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`. Read with `etcd-crash-b4.md` (§3.4, F2)
 and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
-## START HERE
+## START HERE (R1 done, agent B4R-2, 2026-12-04; earlier START HERE: git show 3304796500)
 
-- **The law.** `memberFirstCrashR.law` (`P/MemberKeepSlot.lean:380`) has two cases: the slot at `.restart false o`,
-  and the pre-boot `▷ memberGen` (`memberKeepP`). Both are false today for one reason (§2). The image's durable
-  rows (WAL fragment, backend file, the area's crash token) are held by code, which hands them to the plain triple
-  `bootstrapCrashContract` (or holds them before the boot), so a crash loses them.
-- **Go (§1): no bug, no `issues/` file.** Inside the contract's two cases, `bootstrap` changes only `.touch` files,
-  the snapshot directory's cleanup, backend commits (the same `(ci, term)`, plus the `consistentIndexRaftTerm`
-  key), and the history (to `walRestartHist Hs`: `Repair` keeps it, `RecordSnapshotDrop` appends). Case 2 adds the
-  `<j>.snap.db` → `db` rename (the next start is case 1 at `j`). Each next state is the same or a later covered case.
-- **Recommendation: (d), the image in keep form, lent.**
-  - The restart image carries its durable rows in crash-surviving form (§3.1): the WAL fragment with t7's
-    `srvCrashRows`, and the backend as T10's closed keep.
-  - P3 puts them into the slot at `.restart false false` (§3.2).
-  - `bootstrap` borrows them through the AUs the libraries already take (§3.3): the WAL's `Open`, `ReadAll`,
-    `Repair` and `RecordSnapshotDrop`, and the crash-mode `OpenBackend` (`newFileM .crash`).
-  - One crash lemma, `srvImageK_crash` (§3.4), proves B4-R's slot case, its pre-boot case, and the core of the
-    `.restart true` law. It also absorbs t7's three `srvCrashRows_*` sorries.
-- **Rejected.** (a) alone: a non-crash triple says nothing at a crash. Plain (b): the WAL handle must stay lent
-  until `newRaftNode`, as `walNoSaveF` does. (c) as a `wpc` crash post: this repository does crash through keep
-  invariants; (d) is (c) in that style.
-- **Classes (§4).** Everything is (a). The restart contract's lent form is proved but is S5/S6's text: post it on
-  #50 (Upamanyu's worker) first. No (b) or (c): the WAL AUs are proved, and the crash-mode `OpenBackend` is the
-  existing reviewed axiom (G1 (β)).
-- **R1's checks:**
-  - c1: the raft-term key in the image predicate;
-  - c2: `walRead (walRestartHist Hs) = walRead Hs`, with the files' facts kept;
-  - c3: the masks, and the crash-mode open's `Qc` at the flip to `o = true`;
-  - c4: `durNamed` after the non-synced rename.
-- **Estimate: 8–13 sessions** (§5), riskiest first: R1 (1); R4, S5/S6's core over the lent form (3–5). B4's 4–6
-  had no borrowing.
-- **Composition (§6).**
-  - t7: `srvCrashRows` moves into the slot and the `Kw` relay becomes `emp`.
-  - S6's torn arm and CS-26: no new case.
-  - B4-F: shares the `walNoSaveF` shape and its leftover crash.
-  - §9's `idPfxInv`: the same input as the `.restart true` law.
+- **R1's texts compile** as drafts in `P/CrashImageK.lean` (namespace `crashK`, defs tier, nothing uses them):
+  `srvCrashRowsK`, `walImgRow`, `bkNameF`, `bkImgRow`, `srvCrashImageAtK`/`K`, `memberRestartK`, `srvKBW`
+  (+ `srvKB_of_W`), `bkOpenRow`, `srvKeepRF` (the `.restart false o` arm), `srvFilesLent`. §R1 below.
+- **c1 holds** (`imageRestAt_putRT`, `imageOk_putRT`, `metaTermOf_putRT`, `v3ConfStateIs_putRT`): every image row
+  reads point keys other than `consistentIndexRaftTerm`. `mvccImage`'s law is `imageOk_putRT` inside mvcc (sealed).
+- **c2 holds** (`walFilesFactsC_restartHist`, over `WalHistLemmas.lean:2364-2376`).
+- **c3: masks hold** (`srvKeepN_{dbNs,walN,osN,osShN}`). **The flip fails (HARD STOP, §R1.3)**: the crash-mode
+  open's AU commits with private post `⌜True⌝` (`InvNew.lean:198`), while `cmtInvKc` reaches the caller only in
+  the post (`newOutM`). Between bbolt's commit and `OpenBackend`'s return the slot has lost the file and holds
+  nothing that survives a crash. Fix needs a trusted text change: the AU's private post gives the commit
+  invariant (bbolt's `Open.specC` already gives `boltCrashRec` there, `Spec/go_etcd_io/bbolt/Open.lean:108`).
+  Also the crash open takes `nameAtF` (whole claim on `db`), which `bkImgRow`/`KeepB` hold too.
+- **c4 fails as phrased (§R1.4)**: after the non-synced rename, `db`'s crash promise is old-or-new, not `durNamed`,
+  and must be joint with `<j>.snap.db`'s (one claim over both names, one `K`). A defs fix, no Go claim.
+- **#50 text** (not posted): §R1.5. Post only after the coordinator decides c3.
+- **Next**: coordinator decision on c3 (trusted change to `newFileM`'s crash AU, or another route); then R4/R2.
 
 ## 1. Crash points of a restart before `newRaftNode`, and the next start
 
@@ -258,3 +240,66 @@ Total 8–13. R4 is riskiest (proofs of another worker's contract, the WAL handl
   image is in plain form, which no crash consumes. So `srvCrashImage` itself must carry keep form (§3.1), not only
   the slot.
 - The `Kw` relay T7-M6 merged is superseded by this design. Decide before t7 spends more on it.
+
+## R1. Results (agent B4R-2, 2026-12-04)
+
+Drafts: `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/CrashImageK.lean` (`P/CrashImageK.lean`).
+
+### R1.1 The texts
+
+- `walImgRow dd id σ Hs a J := (∃ cid Hc, ⌜a.dir = srvWalDirOf dd ∧ (Hc = Hs ∨ Hc = walRestartHist Hs)⌝ ∗
+  walFilesRT a id cid σ Hc) ∗ (∃ qp, walAreaHeld a qp) ∗ srvCrashRowsK dd a J`: exactly what the contract
+  consumes today (`srvFilesRTA`'s WAL half and the area share), plus t7's crash rows (with `J` named).
+- `bkImgRow R J i0 D := ⌜theFs⌝ ∗ onFs (fileHoldsMDurC i0 D) ∗ onFs (bkNameF R J i0)` (the settled file, what a
+  crash leaves and the crash-mode open takes; the name `db` with `nameCrash … (durNamed i0)`).
+- `srvCrashImageAtK`: `srvCrashImageAt` with the files row `∃ Hs, srvFilesCH … ∗ walDanglingValid …` replaced by
+  `∃ Hs a J i0, walImgRow dd id σ Hs a J ∗ walDanglingValid … Hs ∗ bkImgRow a.R J i0 D`. `memberRestartK` is
+  `memberRestart` over `srvCrashImageK`. (`srvCrashImageAtK ⊢ srvCrashImageAt` is R3's: `fileHoldsMDurC` + name →
+  `fileHolds`, `walFilesRT` → `walFilesC`.)
+- `srvKeepRF … o` (the `.restart false o` arm): today's rows, the image's persistent rows at `(σ, i, A, Dn, m)`,
+  the WAL row (`walImgRow`, or `walHistH h (walRestartHist Hs) true ∗ srvCrashRowsK` after the open), and
+  `if o then bkOpenRow else bkImgRow ∗ srvKBW … Dn Dn`. `srvKBW` is `srvKB` with the floor `γf` named instead of
+  `k.νk.sd`'s (`srvKB_of_W` gives `srvKB k` once `newRaftNode` picks `νk.sd = srvSnapSd γd γf`); `γf` is allocated
+  fresh at P3's restart arm (floor 0).
+- `srvFilesLent Nk Rows := □ ∀ E, ⌜↑Nk ⊆ E⌝ -∗ |={E, E∖↑Nk}=> ∃ o, Rows o ∗ ∀ o', ⌜o → o'⌝ -∗ Rows o' ={E∖↑Nk, E}=∗ True`.
+
+### R1.2 c1, c2 (hold)
+
+c1: `imageRestAt` reads `ci`, `term` and the rest buckets (`InvImage.lean:174`), `imageOk` the `key` bucket and the
+two compaction keys (`SnapImage.lean:567`), `srvCIPair` `metaTermOf`, `confRowW` the `members` bucket: all other
+keys than `consistentIndexRaftTerm` (lemmas `*_putRT`). c2: `walFilesFactsC_restartHist`.
+
+### R1.3 c3 (masks hold; the flip fails: hard stop)
+
+Masks: `srvKeepN` is disjoint from `dbNs p`, `walN`, `osN`, `osShN`, so it is inside `walAuMask` and
+`⊤ ∖ ↑(dbNs p)`. The flip: `newFileM (.crash i0 KB IC gic γt …)` (`InvNew.lean:198`) is
+`AU <{ onFs (fileHoldsMDurC i0 D) }> @ ⊤∖↑(dbNs path), ∅ <{ ⌜True⌝, COMM Qc }>`; the commit invariant `cmtInvKc`
+comes back only in `newOutM` (the post). The AU is built from the slot: at the commit the slot gives the file
+away, receives `⌜True⌝`, and must be closed with something a crash law can consume. Nothing is available until
+the post, so a crash between bbolt's commit and `OpenBackend`'s return loses the image's backend. No `Qc` choice
+helps (it is produced by the slot's closing step, which has nothing new). Routes, both trusted: (T) the AU's
+private post carries `∃ γb P W Pk, cmtInvKc γb P W Pk i0 KB IC gic γt` (bbolt's `Open.specC` already gives
+`boltCrashRec γ i D D` there, `Spec/go_etcd_io/bbolt/Open.lean:107-108`; the backend's `New` proof would have to
+allocate `cmtInvKc` inside that commit); this changes `storage.OpenBackend.spec`'s text (G1 (β)) and the proved
+`backend.New.spec`. Second gap: the crash open takes `onFs (nameAtF path i0)` (whole claim on `db`) in its pre,
+which `bkImgRow` (and lean's `KeepB`/`KeepBc`, `srvDbName`) also hold: the claim must be lent too, and returned.
+
+### R1.4 c4 (fails as phrased; defs fix)
+
+`nameCrash h J b P` is per name (`FileDur.lean:54,110`). After `os.Rename(<j>.snap.db, db)` without a directory
+sync, a crash leaves `db` naming `i0` or `is`, so its promise is `fun v => v = some (.file i0) ∨ v = some (.file is)`,
+not `durNamed is`. The two names must also agree (old pair or new pair): one claim on both names (both are in the
+snapshot directory `J`), whose crash promise ranges over the shared `K` (`RegionCrashed`'s one `K`; the rename is
+one log entry). Draft: `bkRenRow := osNames J (.only [db, <j>.snap.db]) 1 h ∗ ⌜∀ K …, (valAfter K db, valAfter K
+snap) ∈ {(i0, is), (is, none)}⌝`; the next directory sync (or journal commit past it) makes it `durNamed is`.
+
+### R1.5 Text for #50 (to Upamanyu's S5/S6 worker; not posted)
+
+> Proposed restatement of `bootstrapCrashContract.kept`/`.recover` (B4-R, design (d)): in both pres replace
+> `srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp)` by `srvFilesLent srvKeepN (srvKeepRF γ id
+> cfg.DataDir' S kr)` (draft `P/CrashImageK.lean`): the WAL files, the area share and the backend file are lent
+> from the keep slot, taken and put back inside each atomic step (`Open`, `ReadAll`, `Repair`,
+> `RecordSnapshotDrop`, the crash-mode `OpenBackend`, the `.recover` rename), at a read-equivalent history
+> (`walRestartHist Hs`) and an image backend. `openWALFromSnapshot.spec`/`wal.restartOk` keep `walHistH` with the
+> slot. Before: exclusive files. After: lent. The graceful `bootstrapRestartContract` is the instance where the
+> rows sit in a fresh invariant (`srvFilesLent_own`). Blocked on the crash-mode open's commit (R1.3) first.
