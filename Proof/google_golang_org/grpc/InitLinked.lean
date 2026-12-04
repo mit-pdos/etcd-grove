@@ -254,7 +254,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrHeaderListTooLarge ⟨#_, #MerrHeaderListTooLarge⟩
   -- translated initializer of http2ErrCodeNames))
   try wp_auto
-  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %shttp2ErrCodeNames ⟨Shttp2ErrCodeNames, -⟩
+  wp_apply (wp_slice_literal (l := _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcHttp2ErrCodeNames)); isplitr; (· ipureintro; rfl); iintro %shttp2ErrCodeNames ⟨Shttp2ErrCodeNames, -⟩
   try wp_auto
   -- translated initializer of http2ErrConvTab))
   try wp_auto
@@ -383,6 +383,8 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   · iapply isPkgInit_access $$ Hd17
   imod (EtcdGrove.grpcResolver.resolver_freeze _ _) $$ Hptf Hlb17 Hlb18 Hown with ⟨Hown, #Hreg⟩
   ipersist HEnableTracing
+  ipersist Hhttp2ErrCodeNames
+  ipersist Shttp2ErrCodeNames
   ipersist HerrStreamDone
   ipersist HerrHeaderListTooLarge
   ipersist HerrMalformedFrame
@@ -435,6 +437,8 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   · iexists _; iframe Hhttp2ErrConvTab Shttp2ErrConvTab
   isplitl []
   · iexact HgrpcStatusDetailsBinHeader
+  isplitl []
+  · iexists _; iframe Hhttp2ErrCodeNames Shttp2ErrCodeNames
   iexists _; iframe HdefaultServerOptions
   ipureintro
   unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcDefaultSrvOpts

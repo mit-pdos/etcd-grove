@@ -354,7 +354,7 @@ def srvOptFnOk (f : GoFunc) : SrvOptKind → IProp GF
           so'.statsHandlers' = so.statsHandlers'⌝ -∗
         Φ #()) -∗
       WP (App (Val #f) (Val #p)) {{ Φ }})
-  | .stats h => iprop(⌜grpcStatsHandlerOk h⌝ ∗ □ ∀ (p : Loc) (so : google_golang_org.grpc.serverOptions)
+  | .stats h => iprop(grpcStatsHandlerOk h ∗ □ ∀ (p : Loc) (so : google_golang_org.grpc.serverOptions)
       (hs : List GoInterface) (Φ : val → IProp GF),
       p ↦ so -∗ so.statsHandlers' ↦* hs -∗ ownSliceCap GoInterface so.statsHandlers' (DFrac.own 1) -∗
       ▷ (∀ so' : google_golang_org.grpc.serverOptions, p ↦ so' -∗
@@ -454,7 +454,7 @@ def srvChainIs (mk : Loc → GoFunc) (v : GoFunc) (sl : GoSlice) (ics : List GoF
 read-only at `sl`, each with `grpcStatsHandlerOk` (`StatsHandler`'s premise, carried by `.stats`): `nil`
 for none, the one for one, else a `*combinedHandler` holding `sl`. -/
 def srvStatsIs (v : GoInterface) (sl : GoSlice) (hs : List GoInterface) : IProp GF :=
-  iprop(sl ↦*□ hs ∗ ⌜∀ h ∈ hs, grpcStatsHandlerOk h⌝ ∗
+  iprop(sl ↦*□ hs ∗ ([∗list] h ∈ hs, grpcStatsHandlerOk h) ∗
     (⌜hs = [] ∧ v = GoInterface.nil⌝ ∨ (∃ h, ⌜hs = [h] ∧ v = h⌝) ∨
       ∃ l : Loc, ⌜2 ≤ hs.length ∧ v = interface.mkOk
           (go.GoType.PointerType google_golang_org.grpc.internal.stats.combinedHandler.ty) #l⌝ ∗

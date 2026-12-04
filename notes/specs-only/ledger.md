@@ -26,6 +26,72 @@ One entry per defect, newest first, in this format:
   `EXTS`, `etc/gen-init.py` `vars`).
 - **Decision.** Coordinator-E, #80 7401879591 (plan §§1-4, 6-8) and 7401951927 (§5).
 
+## 2026-12-04: `otelgrpc.NewServerHandler`'s axiom puts no condition on its options: false for a nil option, and for options carrying user code (#81, review r22; helper otelopt of the grpc lead)
+
+- **Spec.** `Spec/go_opentelemetry_io/contrib/instrumentation/google_golang_org/grpc/otelgrpc/NewServerHandler.lean` (the
+  pre of the trust-boundary axiom `otelgrpc.NewServerHandler.wp_proof`, `sl ↦*□ os`); `Proof/go_etcd_io/etcd/server/v3/
+  etcdserver/api/v3rpc/InvGrpcStart.lean` (`v3rpc.grpcCfgOk`, the server-config premise of `v3rpc.Server.spec`, whose
+  `TracerOptions` slice `C.tsl ↦*□ C.tos` the proof hands to the axiom); `Proof/go_etcd_io/etcd/client/v3/ServeLaws.lean`
+  (`grpcCfgOk_of_startedM.law`) and `ServeFromStart.lean` (`grpcCfgOk_of_started`, `grpcCfgOk_of_startedM`), which build
+  `grpcCfgOk`. SpecPlan: `SpecPlan/Spec/go_opentelemetry_io/contrib/instrumentation/google_golang_org/grpc/otelgrpc/
+  NewServerHandler.lean`, the same gap (`opts ↦*□ vs` only).
+- **Defect.** The axiom admits every `os : List GoInterface`. otelgrpc v0.71.0's `newConfig` runs `o.apply(c)` on each
+  option (`config.go:82-84`): `NewServerHandler(nil)` panics (a nil interface's method), yet the axiom gives
+  `grpcStatsHandlerOk h` and no panic. Options carrying user code also break the handler's triples: `WithFilter` and
+  `WithMetricAttributesFn` with a panicking function (`TagRPC`, `stats_handler.go:127,158`), `WithTracerProvider(p)` with
+  a `p.Tracer` returning nil (`TagRPC` `:145`). `v3rpc.Server.wp_proof` applies the axiom to any
+  `ServerConfig.TracerOptions`, so its proved spec was false too. No top-level result is affected: every caller's
+  `TracerOptions` is nil (etcd's `embed` passes its two non-nil tracing options).
+- **Evidence.** Review r22 (`notes/axiom-review/otelgrpc-newserverhandler-options.md`): `NewServerHandler(nil)` run at
+  otelgrpc v0.71.0 panics at `config.go:83`; the Lean proof of `{{ True }} Main #() {{ True }}` from the axiom is three
+  existing lemmas; the callback options panic under `go test`.
+- **Change.** otelgrpc's option machinery is translated with its bodies (`optionFunc.apply`, `WithPropagators`,
+  `WithTracerProvider`, the struct `config`; otel's `metric` types only, for `config`'s field). `otelSrvOptOk o`
+  (`Proof/.../otelgrpc/Defs.lean`) is a persistent definition: `o` is an `optionFunc` `f` whose call on any `*config`
+  leaves it unchanged, sets `Propagators` to W3C trace context and baggage (`otelPropagatorOk`: `TraceContext{}`,
+  `Baggage{}`, or a composite of them), or sets `TracerProvider` to a provider whose tracers' `Start` only adds
+  OpenTelemetry's context values (`otelTracerProviderOk`, a definition premise: otel's SDK is not translated, so it is
+  discharged where the provider is built). `NewServerHandler.spec`'s pre becomes `sl ↦*□ os ∗ [∗list] o ∈ os,
+  otelSrvOptOk o` (stronger: the axiom claims less). `WithPropagators.spec` (`p` nil or `otelPropagatorOk p`) and
+  `WithTracerProvider.spec` (`tp` nil or `otelTracerProviderOk tp`) give `otelSrvOptOk` and are proved over the bodies.
+  `grpcCfgOk s C` gains `[∗list] o ∈ C.tos, otelSrvOptOk o` beside `C.tsl ↦*□ C.tos`; `grpcCfgOk_of_started(M)` and the
+  law take `[∗list] o ∈ tos, otelSrvOptOk o`, discharged by their callers (etcdstart's `Serve`, cluster3's
+  `StartMember`) at `tos = []`. SpecPlan's copy takes `[∗list] v ∈ vs, srvOptOk v` (an opaque of the plan, with
+  `otelSrvOptOk`'s meaning). No top-level statement changes; no axiom, `sorry` or opaque added to the trust base.
+  (SpecPlan's `NewClientHandler.spec` has the same gap; no real spec or caller uses it: left.)
+- **Decision.** Coordinator-E, #81 7399903439 (the shape: an option premise on `NewServerHandler`, carried by
+  `v3rpc.Server`'s server-config premise; `otelSrvOptOk` preferably a definition over the translated `config.go`).
+## 2026-12-04: `grpcStatsHandlerOk` is an opaque `Prop` axiom: what otelgrpc's server handler is claimed to do sits only in a docstring, and no proof can call the handler (#81 D2 §1, helper sa4 of the grpc lead)
+
+- **Spec.** `Proof/google_golang_org/grpc/InvGrpcStats.lean` (`grpcStatsHandlerOk`, an `axiom … : Prop`);
+  `Spec/google_golang_org/grpc/StatsHandler.lean` (pre `⌜h ≠ nil ∧ grpcStatsHandlerOk h⌝`);
+  `Spec/go_opentelemetry_io/contrib/instrumentation/google_golang_org/grpc/otelgrpc/NewServerHandler.lean` (post of the
+  trust-boundary axiom `otelgrpc.NewServerHandler.wp_proof`, the same conjunction); internally `InvGrpcServer.lean`
+  (`srvOptFnOk`'s `.stats` clause, `srvStatsIs`) and `NewServer.lean` (its option loop). SpecPlan: its `Grpc.statsOk` is
+  opaque; unchanged.
+- **Defect.** `grpcStatsHandlerOk h` is a `Prop` with no law: the server's stream methods (stage A: `SendHeader`,
+  `WriteStatus`, `Write`, through `writeHeaderLocked`) call `h.HandleRPC`, the server's `serveStreams`/`handleStream`
+  call `TagConn`, `HandleConn`, `TagRPC`, and nothing lets a proof call them. Its meaning, and so the claim the
+  otelgrpc axiom makes, was a docstring only (D2 of `notes/grpc-tcb-end-state.md`).
+- **Evidence.** The stage A drafts (`writeHeaderLocked`, `WriteStatus`: `s.st.stats.HandleRPC(…)`); the design
+  `D2-DESIGN.md` of the grpc track.
+- **Change.** `grpcStatsHandlerOk h` is a persistent definition (one axiom fewer): `h` is a non-nil interface `ok hi`
+  with four persistent triples on `hi`'s methods: `TagConn(ctx, info)` and `TagRPC(ctx, info)` (`info` a read-only
+  `*ConnTagInfo`/`*RPCTagInfo`), from a context `ci` with `isContext ci cd` and `statsCtxOk ci`, return a context
+  `ci'` with `isContext ci' {cd with Values := vs}` (done, deadline and cancellation kept), `statsCtxOk ci'` and
+  `statsCtxFrom ci ci'` (every key of a named type outside `go.opentelemetry.io/` answered as by `ci`);
+  `HandleConn(ctx, ev)` (`connEvIs`: a read-only `*ConnBegin`/`*ConnEnd`, `Client` false) and `HandleRPC(ctx, ev)`
+  (`rpcEvIs`: a read-only `*Begin`, `*InHeader`, `*InPayload`, `*OutHeader`, `*OutPayload`, `*OutTrailer` or `*End`
+  of the server (`Client` false), its metadata maps read-only, `InHeader`'s `LocalAddr` nil or a `*net.TCPAddr`,
+  `End`'s error nil or one `status.FromError` takes, `statusErrOk`) return. `statsCtxOk ci` is `grpcRunCtx ci`, the
+  chain forms `libCtxOkC`, `spanCtxOkC`, `netCtxOkC`, and `ctx.Value(k)` returning at every key of an otel package's
+  named type (otelgrpc's `handleRPC` reads `ctx.Value(gRPCContextKey{})`: without that clause a context whose `Value`
+  panics at that key would satisfy the pre). `StatsHandler.spec`'s pre and `NewServerHandler.spec`'s post become
+  `grpcStatsHandlerOk h` (it implies `h ≠ nil`); `srvOptFnOk`'s `.stats h` clause carries `grpcStatsHandlerOk h`,
+  `srvStatsIs` a `[∗list]` of it. No top-level statement changes.
+- **Decision.** Coordinator-E, #81 7396581241 (D2 §1 approved, with a fresh axiom review of the new
+  `NewServerHandler` post against otelgrpc v0.71.0 `stats_handler.go` with etcd's tracer provider, including the
+  model's `combinedHandler`, before landing). §2 (`grpcSrvAtLis`) deferred.
 ## 2026-12-04: `grpc.DialContext.spec` and `grpc.Dial.spec` take `ccDialOk target` (#81's F1, helper f1)
 
 - **Spec.** `Spec/google_golang_org/grpc/DialContext.lean`, `Spec/google_golang_org/grpc/Dial.lean` (premise added;
@@ -166,6 +232,22 @@ One entry per defect, newest first, in this format:
   (its spec now: `nil` only with the cluster's id) and `createPostRequest` sets (its spec now says so).
 - **Decision.** Coordinator-E, #84 7395739127 (the interim fix; the proper fix, `RenewHTTP` taking `httpProtoAt`,
   waits on `notes/etcd-dist-plan.md` §17.3).
+## 2026-12-04: `grpcInit` does not say what grpc's `http2ErrCodeNames` holds, which `errCodeString` indexes (#81 group C, helper c5 of the grpc lead)
+
+- **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
+  `isPkgInit` of grpc. A defect of this repository's own text (a missing fact).
+- **Defect.** The client stream's `handleRSTStream` formats its `RST_STREAM`'s error code by `errCodeString`
+  (`models/grpc/model_wire.go`), which loads `http2ErrCodeNames` and indexes it. No fact gave the cell, so
+  neither can be proved.
+- **Evidence.** Helper c4's stop at `handleRSTStream` (row 14 of the group C design), 2026-12-04
+  (`/shared/tmp/zeldovich-proving-3/grpc/c4/STATE.md`).
+- **Change.** `grpcInit` gains, after its `grpcStatusDetailsBinHeader` conjunct, read-only for good:
+  `http2ErrCodeNames` holds its literal's names (`grpcHttp2ErrCodeNames`, `http2.ErrCode`'s `String()` values).
+  Proved by grpc's generated initializer (`etc/gen-init.py`: its translated initializer, never written after it).
+  Stronger; no spec's text changes (`NewServer`'s pattern of `grpcInit`'s conjuncts shifted).
+- **Decision.** Authorized by the grpc lead (lead 4, 2026-12-04, helper c5's brief: one more read-only `grpcInit`
+  fact for `handleRSTStream`).
+
 ## 2026-12-04: `grpcInit` does not say what the client transport's other package variables hold: `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame`, `http2ErrConvTab`, `grpcStatusDetailsBinHeader` (#81 group C, helper c4 of the grpc lead)
 
 - **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
@@ -14673,3 +14755,25 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   excluded; docstrings and `audit.md` corrected now; M7 (`notes/membership-plan.md`) stays the route to covering it.
 - **Decision.** Upamanyu via coordinator-E, #85 7398355843 (option 2 + 3). Docstring and audit row: this branch; the
   statement restatement: #84's dist step (`s4a-peer`); #85 drops the promote handler from its scope.
+## 2026-12-04: `monitorReq` and `semverAtMostServer` gain the rendering's length bound (B7, `semver.NewVersion` restated)
+
+- **Spec.** `apply.semverAtMostServer` (`apply/InvRequest.lean`; an opaque until this entry, now a definition over
+  the model `semver.parse`), and through it `monitorReq` (`InvMonitors.lean`, inside the axiom
+  `EtcdServer.monitorClusterVersions.wp_proof`), `clusterVerEntryOk`/`clusterVerLogOk` (`InvRest.lean`) and the
+  `SetVersion` row of `isCluster`/`isClusterRest` (`apply/Contracts.lean`).
+- **Defect.** A version that parses can render longer than it was: `String()` drops a `v` and adds a missing
+  `.0` minor and patch, so a valid 256-byte version (`"v1-" + 253×"a"`, below the server's version) is saved as
+  259 bytes, which `NewVersion` refuses: every later `Recover` panics (`ClusterVersionFromBackend`'s
+  `MustParse`). The opaque's docstring meaning admitted it, so `clusterImageOk_restModel` with `Recover` was false
+  at the statement level (no program reaches it: only the monitor proposes, `Major.Minor.0`).
+- **Evidence.** `nonissues/etcd-cluster-version-string-reload-too-long.md`; `examples/axiomcx/semverparse`
+  (`TestAtMostServerChain`, `TestNotRenderIdempotentPastLimit`, on etcd's real functions);
+  `notes/axiom-review/semver-parse.md`, section 6, item 3.
+- **Change.** `semverAtMostServer s := ∃ x xs, semver.parse s = some x ∧ semver.parse serverVersionStr = some xs ∧
+  version.svAccepts xs x ∧ (semver.render x).length ≤ 256`: the bound `(render x).length ≤ 256` is new, in
+  `monitorReq` (through `semverAtMostServer`) and `semverAtMostServer` alike. The monitor meets it (its proposals
+  render in at most 43 bytes). Applied with the rest of B7 (`semver.NewVersion`'s post pinned to `semver.parse`;
+  `semverValid`, `semverNorm` definitions; `semverIsCore`/`semverIs` and the axiom `semver.semverValid_simple`
+  retired).
+- **Decision.** Approved by coordinator-E, #50 7399957543 (the restatement of
+  `notes/axiom-review/semver-parse.md`, verbatim).

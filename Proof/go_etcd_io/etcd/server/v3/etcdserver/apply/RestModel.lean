@@ -11,8 +11,8 @@ environment's `AEnv.RO` its resource. Of the writers the apply path reaches:
 
 * the cluster's `SetVersion(ver, onSet, v3)` (`ClusterVersionSet`): with `v3`,
   `cluster/clusterVersion := ver.String()` (`schema.MustSaveClusterVersionToBackend`), `ver` the
-  version `semver.MustParse` parsed from the request's `Ver` (`semverIs`), so the value is
-  `semverNorm Ver` (`restSetVersion`);
+  version `semver.MustParse` parsed from the request's `Ver` (`semver.parse Ver = some ver`), so
+  the value is `semverNorm Ver` (`restSetVersion`);
 * the cluster's `UpdateAttributes(id, attr, v3)` (`ClusterMemberAttrSet`): for a member of the
   in-memory list, its attributes replaced in memory (whatever `v3`) and, with `v3`, the member
   saved (`members/<id> := json(member)`, `MustSaveMemberToBackend`: the **in-memory** member,
@@ -26,8 +26,9 @@ store's writes, the lessor's `Grant`/`Checkpoint`, the cluster's `SetDowngradeIn
 environment's write right `AEnv.RW` instead, which leaves `RO`'s state alone: the server's,
 `srvRestRWH`, is never lent (their requests are not admitted: `rqOk`).
 
-`memberEnc` and `semverNorm` are opaque pure functions, each named in one writer's statement
-(`json.Marshal` of a member, `semver.MustParse(v).String()`); `memberKey`, `schema.BackendMemberKey`'s
+`memberEnc` is an opaque pure function, named in one writer's statement (`json.Marshal` of a
+member); `semverNorm` (`semver.MustParse(v).String()`) is `semver.render` of `semver.parse v` (B7,
+2026-12-04: until then opaque, `notes/axiom-review/semver-parse.md`); `memberKey`, `schema.BackendMemberKey`'s
 hex id, is `types.idStr`.
 -/
 module
@@ -75,9 +76,10 @@ bucket (`v3ConfStateIs`). -/
 axiom memberEnc_id_learner (a b : MemberM) (h : memberEnc a = memberEnc b) :
     a.id = b.id ∧ a.isLearner = b.isLearner
 
-/-- **`semver.MustParse(v).String()`** (opaque): the cluster version `SetVersion` saves for the
-request's version `v` (its `String()` normalizes it). -/
-opaque semverNorm : GoString → GoString
+/-- **`semver.MustParse(v).String()`**: the cluster version `SetVersion` saves for the request's
+version `v` (its `String()` normalizes it; `[]` if `v` does not parse: no caller reaches it,
+`MustParse` panics). (B7, 2026-12-04: until then opaque.) -/
+def semverNorm [GooseExts] (v : GoString) : GoString := ((semver.parse v).map semver.render).getD []
 
 /-- The `cluster` bucket's version key (`schema.ClusterClusterVersionKeyName`). -/
 def clusterVersionKey [GooseExts] : GoString := go!"clusterVersion"
@@ -154,23 +156,6 @@ def ClusterReq.eff [GooseExts] : ClusterReq → Bool → RestM → RestM
   | .ver v, v3, r => restSetVersion v3 v r
   | .attr a, v3, r => restUpdateAttrs v3 a r
   | .dg _, _, r => r
-
-section defs
-open Iris Iris.BI
-variable {GF : BundledGFunctors}
-
-/-- The opaque core of `semverIs`. -/
-opaque semverIsCore (v : Loc) (s : GoString) : IProp GF
-
-/-- **`v` is the version `semver.MustParse(s)` returned** (persistent, opaque core; D22,
-2026-10-23): what `MustParse`'s axiom gives of its result, so that the cluster's `SetVersion`
-of `v` saves `semverNorm s` (`v.String()`). -/
-def semverIs (v : Loc) (s : GoString) : IProp GF := iprop(□ semverIsCore v s)
-
-instance semverIs_persistent (v : Loc) (s : GoString) : Persistent (semverIs (GF := GF) v s) := by
-  unfold semverIs; infer_instance
-
-end defs
 
 /-- The method a cluster request is for. -/
 def ClusterReq.method [GooseExts] : ClusterReq → GoString

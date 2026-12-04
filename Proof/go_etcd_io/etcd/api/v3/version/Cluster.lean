@@ -118,8 +118,8 @@ theorem version.Cluster.wp_proof
   · iPkgInit
   wp_auto
   wp_apply wp_NewVersion v as %pv %err Hr
-  icases Hr with (⟨%Hok, %x, #Hx, #His⟩ | %Hbad)
-  · obtain ⟨-, -, Herr⟩ := Hok
+  icases Hr with (⟨%Hok, %x, #Hx, -⟩ | %Hbad)
+  · obtain ⟨-, Herr⟩ := Hok
     subst Herr
     wp_auto
     wp_apply wp_Major $$ [$Hx] as -

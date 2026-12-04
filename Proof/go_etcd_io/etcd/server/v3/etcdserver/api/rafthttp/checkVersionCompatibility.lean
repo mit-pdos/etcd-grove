@@ -10,7 +10,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.compareMajo
 public import Spec.github_com.Masterminds.semver.v3.MustParse
 public import Spec.github_com.Masterminds.semver.v3.Version__String
 public import Spec.fmt.Errorf
-public import Proof.github_com.Masterminds.semver.v3.Simple
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 
 @[expose] public section
 
@@ -71,10 +71,10 @@ theorem rafthttp.checkVersionCompatibility.wp_proof
   ihave #Hfp : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
   wp_auto
-  wp_apply (semver.MustParse.valid hMP _ (semver.semverValid_simple _ (by decide)))
+  wp_apply (semver.MustParse.valid hMP _ (by decide))
     as %ls %xls ⟨%Hlsnn, #Hls⟩
   (try wp_auto)
-  wp_apply (semver.MustParse.valid hMP _ (semver.semverValid_simple _ (by decide)))
+  wp_apply (semver.MustParse.valid hMP _ (by decide))
     as %lm %xlm ⟨%Hlmnn, #Hlm⟩
   (try wp_auto)
   wp_apply hCompare server lm xs xlm Hs Hlmnn $$ [] as %c1 -

@@ -709,6 +709,63 @@ spec QuePaxa/Spec/raxos/proto/client/ClientBatch_SingleMessage__PbModelAppend.le
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch_SingleMessage__PbModelSize.lean raxos.proto.client.ClientBatch_SingleMessage.PbModelSize.spec 1
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelAppend.lean raxos.proto.client.ClientBatch.PbModelAppend.spec 1
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelSize.lean raxos.proto.client.ClientBatch.PbModelSize.spec 1
+# (#37 S4 QuePaxa, branch pb37-qpx/2026-12-04) the specs of the generated PbModelSize/PbModelAppend of QuePaxa's
+# Consensus messages Empty (no field), DecideRequest (a repeated string) and Decisions.DecidedSlot (two int64s and a
+# repeated string): flat (no message field), batch A's flat argument unchanged: the frozen Size.spec claims nothing
+# of a cached result without its witness, a flat recompute stores the exact size, and Append reads no cache; specs
+# of the methods (proved), no other caller but their PbCodecOk/PbOwnedOk proofs.
+spec QuePaxa/Spec/raxos/replica/src/Empty__PbModelAppend.lean QpxEmpty.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/Empty__PbModelSize.lean QpxEmpty.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/Empty__PbModelSize.lean QpxEmpty.PbModelSize.specOwned 1
+spec QuePaxa/Spec/raxos/replica/src/DecideRequest__PbModelAppend.lean QpxDecideRequest.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/DecideRequest__PbModelSize.lean QpxDecideRequest.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/DecideRequest__PbModelSize.lean QpxDecideRequest.PbModelSize.specOwned 1
+spec QuePaxa/Spec/raxos/replica/src/Decisions_DecidedSlot__PbModelAppend.lean QpxDecisions_DecidedSlot.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/Decisions_DecidedSlot__PbModelSize.lean QpxDecisions_DecidedSlot.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/Decisions_DecidedSlot__PbModelSize.lean QpxDecisions_DecidedSlot.PbModelSize.specOwned 1
+# ProposerMessage.DecidedSlot (Decisions.DecidedSlot's files renamed: the same message) and
+# DecideResponse.ClientBatch.SingleMessage (one string: AuthRoleAddRequest's files renamed): the flat argument above.
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_DecidedSlot__PbModelAppend.lean QpxProposerMessage_DecidedSlot.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_DecidedSlot__PbModelSize.lean QpxProposerMessage_DecidedSlot.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_DecidedSlot__PbModelSize.lean QpxProposerMessage_DecidedSlot.PbModelSize.specOwned 1
+spec QuePaxa/Spec/raxos/replica/src/DecideResponse_ClientBatch_SingleMessage__PbModelAppend.lean QpxDecideResponse_ClientBatch_SingleMessage.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/DecideResponse_ClientBatch_SingleMessage__PbModelSize.lean QpxDecideResponse_ClientBatch_SingleMessage.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/DecideResponse_ClientBatch_SingleMessage__PbModelSize.lean QpxDecideResponse_ClientBatch_SingleMessage.PbModelSize.specOwned 1
+# Decisions (a repeated Decisions.DecidedSlot field): LeaseLeasesResponse's files without its Header,
+# DeleteRangeResponse's nested argument unchanged: the frozen Size.spec refuses cached = true without the witness,
+# whose element witnesses (qpDecsSubFresh) cover every cache a cached recompute reads; specOwned's cached calls read
+# the owned level and the frozen elements under their witnesses; Append reads the elements' caches only under them.
+spec QuePaxa/Spec/raxos/replica/src/Decisions__PbModelAppend.lean QpxDecisions.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/Decisions__PbModelSize.lean QpxDecisions.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/Decisions__PbModelSize.lean QpxDecisions.PbModelSize.specOwned 1
+# ProposerMessage.ClientBatch.SingleMessage (DecideResponse.ClientBatch.SingleMessage's files renamed): flat.
+# DecideResponse.ClientBatch (an int64, a repeated SingleMessage, a string): Decisions' nested argument unchanged
+# (the scalars are read from the frozen fields; every cache read is an element's, under its witness).
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_ClientBatch_SingleMessage__PbModelAppend.lean QpxProposerMessage_ClientBatch_SingleMessage.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_ClientBatch_SingleMessage__PbModelSize.lean QpxProposerMessage_ClientBatch_SingleMessage.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_ClientBatch_SingleMessage__PbModelSize.lean QpxProposerMessage_ClientBatch_SingleMessage.PbModelSize.specOwned 1
+spec QuePaxa/Spec/raxos/replica/src/DecideResponse_ClientBatch__PbModelAppend.lean QpxDecideResponse_ClientBatch.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/DecideResponse_ClientBatch__PbModelSize.lean QpxDecideResponse_ClientBatch.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/DecideResponse_ClientBatch__PbModelSize.lean QpxDecideResponse_ClientBatch.PbModelSize.specOwned 1
+# ProposerMessage.ClientBatch: DecideResponse.ClientBatch's files renamed (the same message): its argument.
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_ClientBatch__PbModelAppend.lean QpxProposerMessage_ClientBatch.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_ClientBatch__PbModelSize.lean QpxProposerMessage_ClientBatch.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_ClientBatch__PbModelSize.lean QpxProposerMessage_ClientBatch.PbModelSize.specOwned 1
+# DecideResponse (a repeated DecideResponse.ClientBatch field, each element holding SingleMessages: pb37-qpx2):
+# Decisions' nested argument one level deeper: Size.spec refuses cached = true without the witness, whose element
+# witnesses (qpDecRespSubFresh: each element's qpDrBatchFresh, its own SingleMessages' witnesses included) cover
+# every cache a cached recompute reads, the element's Size taking cached -> fr in turn; specOwned's cached calls
+# read the owned level and frozen elements under their witnesses; Append's cached calls are the elements'
+# Size/Append under their witnesses (an element's SubFresh taken from its witness, qpDrBatchFresh_subIf).
+spec QuePaxa/Spec/raxos/replica/src/DecideResponse__PbModelAppend.lean QpxDecideResponse.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/DecideResponse__PbModelSize.lean QpxDecideResponse.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/DecideResponse__PbModelSize.lean QpxDecideResponse.PbModelSize.specOwned 1
+# RecorderResponse.Proposal (three int64s and a repeated string: Decisions.DecidedSlot's files, pb37-qpx2): flat, as
+# DecidedSlot's: Size.spec claims a cached result only under the witness, specOwned's cached call only with the cache
+# cacheStore of the size; Append has no message field, so cached is not read.
+spec QuePaxa/Spec/raxos/replica/src/RecorderResponse_Proposal__PbModelAppend.lean QpxRecorderResponse_Proposal.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/RecorderResponse_Proposal__PbModelSize.lean QpxRecorderResponse_Proposal.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/RecorderResponse_Proposal__PbModelSize.lean QpxRecorderResponse_Proposal.PbModelSize.specOwned 1
 # (#37 S4.3 batch G, branch pb37-s43g) mvccpb.Event (an int32 enum and two KeyValue sub-messages, PutResponse's
 # files with the enum added): PutResponse's nested argument, unchanged: Size.spec refuses cached = true without
 # the witness, whose sub-message witnesses cover every cache it reads (the enum reads none); specOwned's cached
@@ -717,3 +774,37 @@ spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelSize.lean raxos.proto.c
 spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelAppend.lean mvccpb.Event.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelSize.lean mvccpb.Event.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelSize.lean mvccpb.Event.PbModelSize.specOwned 1
+# (#37 S4.3 batch G) WatchCreateRequest (flat: seven scalar and bytes fields and the packed repeated enum
+# `filters`, no message field): batch A's flat argument, unchanged: its frozen Size claims nothing of a cached
+# result without its witness, a recompute stores the exact size, its Append reads no cache.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCreateRequest__PbModelAppend.lean WatchCreateRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCreateRequest__PbModelSize.lean WatchCreateRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCreateRequest__PbModelSize.lean WatchCreateRequest.PbModelSize.specOwned 1
+# (#37 S4.3 batch G) WatchRequest (a oneof of three message members, not recursive): RequestOp's nested argument
+# without the induction: the frozen Size.spec refuses cached = true without the witness (cached = true -> fr =
+# true), which covers the member's cache (watchReqFresh: watchReqUFresh); a recompute stores the exact size
+# computed from the frozen field and the member's carrier (watchReqCells); Append's cached calls take the member's
+# witness; specOwned's cached calls read the owned level (sc = cacheStore of the size) and the frozen member under
+# its witness. The proof file's abbreviation restates Append's spec at one content (watchReqAppendT); the members'
+# watchCreateReqAppendRo, watchCancelReqAppendRo, watchProgressReqAppendRo derive their Append specs for a frozen
+# member, whose cached flag reads no cache.
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean watchCancelReqAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean watchCreateReqAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean watchProgressReqAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean watchReqAppendT 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean WatchRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelSize.lean WatchRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelSize.lean WatchRequest.PbModelSize.specOwned 1
+# (#37 S4.3 batch G) WatchResponse (Header, five scalars, a string, a repeated mvccpb.Event last): RangeResponse's
+# nested argument with nested elements: the frozen Size.spec refuses cached = true without the witness (cached =
+# true -> fr = true), which covers Header's cache and every element's (watchRespSubFresh: each event's eventFresh,
+# itself its own flag and its KeyValues'); the scalars and the string are read from the frozen fields; a recompute
+# stores the exact size computed from the frozen fields and the sub-messages' carriers (watchRespCells: hdrFz,
+# eventFz); Append's cached calls take the sub-messages' witnesses; specOwned's cached calls read the owned level
+# (sc = cacheStore of the size) and the frozen sub-messages under their witnesses. The proof file's
+# watchRespEventAppendRo derives Event's Append spec for a frozen element: it takes the element's own witness when
+# cached and passes its sub-messages' (watchRespEventFresh_sub) to Event's Append spec (Event's argument, above).
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean watchRespEventAppendRo 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean WatchResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelSize.lean WatchResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelSize.lean WatchResponse.PbModelSize.specOwned 1

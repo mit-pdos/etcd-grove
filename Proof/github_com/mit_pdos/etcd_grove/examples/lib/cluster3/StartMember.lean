@@ -176,7 +176,9 @@ theorem StartMember.wp_proof [HasExt reflectExt]
     with ⟨%C, #Hgc, %HC⟩
   · iframe #
     rw [HEtr]
-    iapply ownSlice_nil
+    isplitr
+    · iapply ownSlice_nil
+    · iapply BigSepL.bigSepL_nil.2; itrivial
   -- (2026-10-21, D28) the server option: the keepalive policy, neutral
   (try wp_auto)
   wp_apply wp_KEP as %kv #Hkv

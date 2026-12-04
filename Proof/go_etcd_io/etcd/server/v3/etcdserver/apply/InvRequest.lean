@@ -31,6 +31,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
 public import Proof.go_etcd_io.etcd.server.v3.auth.Requests
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.IrrWire
+public import Proof.github_com.Masterminds.semver.v3.Parse
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Accepts
 
 @[expose] public section
 
@@ -234,18 +236,45 @@ theorem irrDecode_utf8 (bs : List w8) (rq : IRRModel) (h : irrDecode bs = some r
     exact IrrWire.irrUgrDecodeRaw_utf8 hu
   · simp at h
 
-/-- **Trust boundary (semver).** Whether a version string parses (`semver.NewVersion` accepts
-it): `semver.MustParse` returns a version for it, and panics otherwise (its axiom,
-`Spec/github_com/Masterminds/semver/v3/MustParse.lean`). Opaque: the premise of a
-`ClusterVersionSet` request (its `Ver` parses: the server proposes only versions it parsed). -/
-opaque semverValid : GoString → Prop
+/-- `version.Version` at the fork pin (`api/version/version.go`): this server's version, the string
+`Recover` and `SetVersion` parse (`MustParse(version.Version)`; `api/v3/version`'s package fact). When
+etcd's version moves at a pin bump, this moves with it (B7, 2026-12-04,
+`notes/axiom-review/semver-parse.md`). -/
+def serverVersionStr : GoString := go!"3.8.0-alpha.0"
 
-/-- **Trust boundary (semver and the server's version).** The version `semver.MustParse(s)` is
-not above this server's: not greater (`semver.Version.LessThan`, SemVer's order, prerelease below
-release) than the major and minor version of `version.Version` with patch `0` (`3.8.0` at the fork
-pin: `MustDetectDowngrade(lg, MustParse(version.Version), cv)` compares
-`semver.New(sv.Major(), sv.Minor(), 0, "", "")` with `cv` and panics when it is less,
-`server/etcdserver/version/downgrade.go:42-54`). Opaque, as `semverValid`: the premise of a
+/-- **`s` parses**: `semver.NewVersion(s)` returns a version (`semver.parseFields`, its model;
+`semver.MustParse` returns a version for it, and panics otherwise). The premise of a
+`ClusterVersionSet` request (its `Ver` parses: the server proposes only versions it parsed). (B7,
+2026-12-04: until then an opaque, `notes/axiom-review/semver-parse.md`.) -/
+def semverValid (s : GoString) : Prop := (semver.parseFields s).isSome = true
+
+instance : DecidablePred semverValid := fun s => by unfold semverValid; infer_instance
+
+/-- `semverValid` is `semver.parse`'s success. -/
+theorem semverValid_iff_parse [GooseExts] (s : GoString) :
+    semverValid s ↔ (semver.parse s).isSome = true := by
+  unfold semverValid semver.parse
+  cases semver.parseFields s <;> simp
+
+theorem semverValid_of_parse [GooseExts] {s : GoString} {x : github_com.Masterminds.semver.v3.Version}
+    (h : semver.parse s = some x) : semverValid s :=
+  (semverValid_iff_parse s).2 (by rw [h]; rfl)
+
+theorem not_semverValid_of_parse [GooseExts] {s : GoString} (h : semver.parse s = none) :
+    ¬ semverValid s := fun hv => by
+  have := (semverValid_iff_parse s).1 hv
+  rw [h] at this
+  cases this
+
+/-- **The version `MustParse(s)` is not above this server's, and its `String()` parses back**:
+`MustDetectDowngrade(lg, MustParse(version.Version), MustParse(s))` does not panic (`svAccepts`:
+not greater, `semver.Version.LessThan`, SemVer's order, prerelease below release, than the major and
+minor version of `version.Version` with patch `0`, `3.8.0` at the fork pin: `MustDetectDowngrade`
+compares `semver.New(sv.Major(), sv.Minor(), 0, "", "")` with `cv` and panics when it is less,
+`server/etcdserver/version/downgrade.go:42-54`), and the string `SetVersion` saves (`render x`,
+`semverNorm s`) is within `MaxVersionLen`, so the restart's `ClusterVersionFromBackend` parses it (a
+256-byte `s` with a `v` or missing parts renders longer:
+`nonissues/etcd-cluster-version-string-reload-too-long.md`). The premise of a
 `ClusterVersionSet` request, which only the leader's monitor proposes, of the minimum of the
 members' server versions with patch `0` (`version.Monitor.UpdateClusterVersionIfNeeded`), or
 `MinClusterVersion` (`3.0.0`) while the cluster has no version and a member does not answer: the
@@ -257,8 +286,11 @@ between the proposal and its apply panics, by design (`MustDetectDowngrade`). Th
 downgrade branch (`monitor.go:80-99`, which could propose above the bound: `allowedDowngradeVersion`
 wraps `Minor()-1` at minor `0`) is not reached: no `DowngradeInfoSet` is admitted (`rqOk`), and the
 boot and snapshot images carry no enabled downgrade record. Its axiom is
-`EtcdServer.monitorClusterVersions`'s, through `monitorReq`. -/
-opaque semverAtMostServer : GoString → Prop
+`EtcdServer.monitorClusterVersions`'s, through `monitorReq`. (B7, 2026-12-04: until then an opaque,
+without the length bound, `notes/axiom-review/semver-parse.md`.) -/
+def semverAtMostServer [GooseExts] (s : GoString) : Prop :=
+  ∃ x xs, semver.parse s = some x ∧ semver.parse serverVersionStr = some xs ∧
+    version.svAccepts xs x ∧ (semver.render x).length ≤ 256
 
 /-- The request's id as `apply.Apply` computes it: `ID`, or the header's if `ID` is 0; `none`
 if neither (`Apply` panics: a pre-3.0 entry without a header). -/

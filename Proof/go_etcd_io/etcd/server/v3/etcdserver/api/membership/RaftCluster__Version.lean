@@ -127,9 +127,9 @@ theorem membership.RaftCluster.Version.wp_proof
     wp_apply hVS vp DFrac.discard x $$ [] as -
     · iframe #
     wp_apply hMP as %r Hr
-    icases Hr with (⟨-, %v, %y, %Hv, #Hy, -⟩ | %Hbad)
+    icases Hr with (⟨%v, %y, %Hv, #Hy, -⟩ | %Hbad)
     rotate_left
-    · exact absurd Hxv Hbad.1
+    · exact absurd Hxv (apply.not_semverValid_of_parse Hbad.1)
     obtain ⟨rfl, Hvnn⟩ := Hv
     wp_auto
     wp_method_call

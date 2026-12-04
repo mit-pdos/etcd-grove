@@ -157,6 +157,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newLogUnaryIn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newStreamInterceptor
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newUnaryInterceptor
 public import Proof.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.NewServerHandler
+public import Proof.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.WithPropagators
+public import Proof.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.WithTracerProvider
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
 public import Proof.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.NewServerMetrics
@@ -980,6 +982,14 @@ theorem storage.wp_NewBackendQuota :
 theorem wp_newBackendQuota :
     EtcdGrove.v3rpc.newBackendQuota.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.newBackendQuota.wp_proof EtcdServer.wp_Logger EtcdServer.wp_Backend storage.wp_NewBackendQuota
+
+theorem otelgrpc.wp_WithPropagators :
+    EtcdGrove.otelgrpc.WithPropagators.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.otelgrpc.WithPropagators.wp_proof
+
+theorem otelgrpc.wp_WithTracerProvider :
+    EtcdGrove.otelgrpc.WithTracerProvider.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.otelgrpc.WithTracerProvider.wp_proof
 
 theorem quotaAlarmer.wp_check :
     EtcdGrove.v3rpc.quotaAlarmer.check.spec (GF := GF) (hG := hG) :=

@@ -6,7 +6,7 @@ module
 public import Proof.github_com.Masterminds.semver.v3.MustParsePure
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.serverVersion
 public import Spec.github_com.Masterminds.semver.v3.MustParse
-public import Proof.github_com.Masterminds.semver.v3.Simple
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 
 @[expose] public section
 
@@ -44,7 +44,7 @@ theorem rafthttp.serverVersion.wp_proof
     rw [he]
     simp only [↓reduceIte]
     (try wp_auto)
-    wp_apply (semver.MustParse.valid hMP _ (semver.semverValid_simple _ (by decide)))
+    wp_apply (semver.MustParse.valid hMP _ (by decide))
       as %nv %xnv ⟨%Hnv, #Hx⟩
     (try wp_auto)
     iapply HΦ; ileft; iexists nv, xnv; iframe #; ipureintro; exact ⟨rfl, Hnv⟩

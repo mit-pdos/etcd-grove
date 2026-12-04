@@ -18,7 +18,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-instance : IsPkgInit (IProp GF) pkg_id.go_opentelemetry_io.otel.trace.embedded :=
+instance pkgInit_go_opentelemetry_io_otel_trace_embedded : IsPkgInit (IProp GF) pkg_id.go_opentelemetry_io.otel.trace.embedded :=
   define_is_pkg_init (pkgInitDef (GF := GF) pkg_id.go_opentelemetry_io.otel.trace.embedded)
 end
 
