@@ -8,6 +8,29 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `raft.tickElection.spec` and `raft.tickHeartbeat.spec` must pass the configuration tie on to the `Step`s they run (raft-bootpend, route (A))
+
+- **Spec.** `raft.tickElection.spec` (`Spec/go_etcd_io/raft/v3/raft__tickElection.lean`) and
+  `raft.tickHeartbeat.spec` (`Spec/go_etcd_io/raft/v3/raft__tickHeartbeat.lean`), internal to raft; their
+  untraced and `End` restatements (`TracedUntracedTick.lean`). SpecPlan: no counterpart (no ghost mode).
+- **Defect.** Under route (A) (entry below) the tie `g.cfg.cfg = c ∨ BootFol s` leaves `ownStepGhost` and becomes
+  part of `raft.Step.spec`'s pre (`GMode.Pre`). The two tick functions call `Step` (`MsgHup`; `MsgCheckQuorum`,
+  `MsgBeat`) with the caller's `ownStepGhost`, which no longer carries it: without a premise, they cannot meet
+  `Step`'s pre.
+- **Evidence.** The transitional step of route (A) (`notes/raft-bootpend.md`, item 1; branch
+  `raft-bootpend-wip/2026-12-04` @ `e67b5d004f`).
+- **Change.** In place (owner's approval, 2026-12-04).
+  - Before: `raft.tickElection.spec` took `md.Guard s →`; `raft.tickHeartbeat.spec` took `md.Guard s →`; the tie
+    came from `ownStepGhost`.
+  - After:
+    - `raft.tickElection.spec` also takes `md.Tie c s →` (`GMode.Tie`, the dynamic mode's
+      `g.cfg.cfg = c ∨ BootFol s`), at the state its `MsgHup` step runs from.
+    - `raft.tickHeartbeat.spec` also takes `(∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c) →`: the
+      tie's left disjunct, since its steps run at states past `s` (the quorum check's end state), where
+      `BootFol` of `s` says nothing; a leader is never boot-pending.
+  - Post unchanged. Callers: `RawNode.Tick` (untraced and traced), from `ownRawNode`'s tie.
+- **Decision.** The owner (approved, 2026-12-04).
+
 ## 2026-12-04: `raft.Step.spec`'s dynamic premise must carry the configuration tie, which a step cannot keep in `ownStepGhost` at a boot-pending node (raft-bootpend, route (A))
 
 - **Spec.** `raft.Step.spec` (`Spec/go_etcd_io/raft/v3/raft__Step.lean`), internal to raft. Its pre's
