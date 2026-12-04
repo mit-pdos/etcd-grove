@@ -236,6 +236,18 @@ law's callee runs `Create`'s AU and `Discard` against the slot's fragment (openi
 `.first true true true` (raft's durability and the snapshot map's invariant together) at `newRaftNode`. No Go
 claim, no trusted text (`wal.bootResLeftD` and §2.1 unchanged).
 
+**`memberKeepFOf` records the key's KV agreement (B4 S5, 2026-12-04; internal: a weakening of A's `hB4`
+hypothesis).** `MemberKeepSlot.lean`. Before: `memberKeepFOf C cfg id KeepB KeepBc L := (∃ r γd Sr kr ph, ⌜ph.preRaft⌝ ∗
+srvKeepAt {C.γ with reg := r} id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr ph) ∨
+▷ memberGen C cfg id`. After: the first disjunct is `∃ r γd Sr kr ph, ⌜ph.preRaft⌝ ∗ ⌜memberKrOk C.γk kr⌝ ∗ srvKeepAt
+…` (`memberKrOk` moved above it). `hB4 : memberFirstCrash.law … (memberKeepFOf …) Q` takes `KeepF L` as a premise, so
+the law asks less (one more pure fact given); `memberKeepS_of_srvKeepAt` already had `hkr`. Needed by the
+`.first true true true` case (`memberKeepR`'s `kvCongr`). Proved with it: `memberKeepRK_of_firstT` and
+`memberFirstCrash_firstT_law_holds` (`memberFirstCrash.law` at `memberKeepFT`: the cluster's facts, `£ 1` and the slot
+at `.first true true true`, from `memberKeepR_crash_law_holds`). Not yet a split of `hB4`: the `n = false` case needs
+the data-directory row (`notes/etcd-crash-b4.md` §7), and `memberKeepFOf` does not carry the cluster's facts and the
+credit the `n = true` case takes (`memberKeep` has them: the split will pass them, B4-F's statement).
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at

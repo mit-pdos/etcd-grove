@@ -345,3 +345,71 @@ Where each piece lives during a first `NewServer` (slot phase `.first n s e`, `S
   `memberKeepR` is at the witness's `k.γ = {γ with reg := r'}` and `k.γd`: needs the restart facts' registry
   independence (as `srvKNOk_reg`), and `γ.snapLoc id = some γd` at the slot (P4 allocates at it).
 
+
+## 7. S5 design: the data directory at `n = false` (agent B4-S5, 2026-12-04; a draft, not implemented)
+
+**The gap.** `memberFirstL` at `L'` needs `wal.bootResLeftD cfg`, whose data half is `dataAreaLeftA a dd blank`
+(`BootLeft.lean`): the root `(dd, jd) ∈ a.R`, `osPathS`, the root's whole call permission, the whole claim
+`osNames jd (.except []) 1 h` and `dataLeft h blank` (nested `memberLeft`/`snapLeft`: names among `.touch`/`member`,
+`.touch`/`snap`, `.touch`/`db`; `.touch` files given whole; `db` absent, `initLeft` bytes or `fileHoldsMDur` at
+`∅`/meta-only, any data when `blank`). The slot's `.first false s e` holds no data row. What the fs extension gives
+at a crash, for any part of the tree: `crashRest_treeS'` gives `osShared (L := L') R V'`, every directory's whole
+claim **at `namesOf V' j`** and every root's call permission (the restart case uses exactly this,
+`MemberBoot.lean:198ff`: `osCallPerms_two`, `snapClaims_new`); `crashRest_region'` (`TreeSharedCrash.lean:81`) gives
+`RegionCrashed cl n V'.now` for claims `cl` **the old generation still holds at the crash** (any fraction) with a
+commit lower bound (`nameCrash_crash` is its one-name form, used for `db` by `srvDbName`). So the roots, the call
+permissions, the claims at `L'` and the files' `fileStart`s come from the crash for free; what does not is *which*
+names `V'.now` has under `jd` and what `db`'s durable bytes are. Those are facts about the history of names whose
+claims `bootstrap` (the callee) holds during the call, and a crash loses the callee's resources.
+
+**(a) The crash returns the claims, plus a tracking invariant.** `osShared` at `L'` as above, and a separate
+invariant `dataTrack dd jd` stating `dataLeftH` of `dd`'s subtree in the global history. Exact form: no invariant can
+constrain the history inside `osSharedInv` without owning the claims the writers need, so `dataTrack` must hold the
+three claims (or fractions of them) and the writers must update it atomically: this *is* (b). Without the claims, the
+only source of the fact is a promise about the crash states of Go's `bootstrap`: "at every step of a first start over
+leftovers, `dd`'s durable subtree satisfies `dataLeft _ blank`", a crash-time Go claim, i.e. a crash-aware form of
+`bootstrap.wp_proof_dist`. Class (c) (trusted text, Go claim: true by §3 of the trusted note, step by step:
+`TouchDirAll`/`IsDirWriteable` make the directories and `.touch`, bbolt's `Open` writes `db`'s `init`,
+`CreateMetaBucket` the meta bucket, and only after `wal.Create` anything else).
+
+**(b) A slot row kept by the first start's steps** (class (a) today; recommended). `srvKeepAt`'s `.first false s e`
+gains, beside `walNoSaveF h`:
+```lean
+-- the data directory's claims, lent atomically to the steps that write it, with every state of their histories a
+-- first start's leftovers (`dataLeftH`: `dataLeft`'s name shape at every prefix `valAfter` of the three histories)
+∃ (jd jm js : Ino) (hd hm hs : NamesH) (n : Nat),
+  ⌜(dd, jd) ∈ h.R ∧ dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd jm js hd hm hs (walBlankOf h)⌝ ∗
+  osNames jd (.except []) 1 hd ∗ (osNames jm (.except []) 1 hm if member exists) ∗ (… js …) ∗ osCommitLb n ∗
+  (if e then <`Kb k`, with the row `k.Dn ∈ {∅, meta-only}` while the WAL is absent> else dbInitKeep js)
+```
+(`walBlankOf h`: the WAL arm of `walNoSaveF h`, absent or blank; `dbInitKeep`: bbolt's crash promise for `Open`'s
+`init`, `ApiInitLeft`'s `initLeft` image, from bbolt-crash.) The crash law: `crashRest_region'` on the three claims
+gives the entries of `V'.now` at `jd`/`jm`/`js` as some `valAfter` of their histories, so `dataLeftH` gives
+`dataLeft (namesOf V' jd) blank`'s pure part; `osShared` gives the claims at `L'`; `fileStart` gives the `.touch` files
+(`trFile`) and, at `e = false`, `db`'s bytes with `dbInitKeep`; at `e = true` T10's `memberBackend.law` at `KeepB`
+gives `db`'s image (`fileHoldsMDur`), meta-only by the row. **Who maintains it:** the callee of the slot, the
+`NewServer` of `hNS` (`NewServer.crashAware_dist.law`'s `.fresh` arm, a `.law`, a hypothesis of A, proved nowhere),
+exactly as S4's `walNoSaveF` (the callee runs `Create`'s AU and `Discard` against the slot's fragment). So the
+statement change is internal (a): `srvKeepAt`'s `.first false` content (defs), `srvKeepFirst_alloc` (P4 moves
+`dataAreaLeftA`'s claims from `wal.bootResLeftD` into the slot, as it moves `walAbsent`/`walDiskAtI`), and
+`wal.bootResLeftK`'s data half losing those claims (as `walAreaFreshK` lost `walAbsent`). **The clash** (bootstrap
+owns the directory during the call) is not new: since S4 `hNS`'s fresh `Pre` already lacks the WAL fragment the
+interim axiom asks, so `hNS` is not provable from `bootstrap.wp_proof_dist` as a plain triple whichever way the
+data row goes; its proof needs a crash-aware first-start contract that opens the slot at each write, i.e. #85's
+proof of the first-start path (crash-aware, over `bootResLeftD`) or a crash-aware restatement of the interim axiom
+(which is (a)'s class (c)). (b) moves no trust now and states what #85 must maintain.
+
+**(c) Alternatives considered.** (c1) Widen `dataLeft` to "any names" so no tracking is needed: changes the approved
+trusted text again (class (c)), and its Go claim is outside what §3 argued (an arbitrary name under `dd`, e.g. a
+`member/wal` or `member/snap/<k>.snap`, is not shown harmless to the fresh branch; a new review would be needed).
+Not recommended. (c2) Restrict the F law's `n = false` case to crash points
+before `TouchDirAll` (target `memberFirst`): false, the slot moves to `.first false` before `bootstrap` runs. (c3) A
+half mark on the claims (fractional `osNames` in the slot, the callee the rest): `crashRest_region'` accepts any
+fraction, but a write needs the whole claim, so the callee still opens the slot at each write: (b) with more ghost
+state.
+
+**Recommendation: (b)**, class (a), one session for the statements (the row, `dataLeftH`, P4's allocation moving the
+claims, `wal.bootResLeftK`'s data half; packet §3 entry), one or two for the crash lemma (`dataLeft` from
+`crashRest_region'` + `osShared` + `fileStart`; the `.touch` and `db` conversions), the `e = false` `db` row depending
+on bbolt-crash's `Open` init promise (check it exists as a crash keep before stating; if not, that is a bbolt-side
+item). Coordinator's decision.
