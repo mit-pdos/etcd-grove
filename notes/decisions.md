@@ -45160,3 +45160,36 @@ opaque, `TrustedCode` or premise added. Every file generated (scratch `pb37-h-ir
   retyped to `irrW<F>.C` first, `obtain ⟨c2', hc2⟩ : ∃ c2' : irrW<F>.C, c2' = c2`); `wp_if_destruct` substitutes a
   variable compared to a closed term (`k1` in `len(b) - before != k1`), so later lemmas take it as `_`; `subst` of
   `bs = irrEnc c₀` timed out at `whnf` (`rw` instead).
+
+## The freeze laws of owned replies, for grpc's K-a S6 (2026-12-04 · #37 for #81 · branch `pb37-frz/2026-12-04`, helper pb37-h-frz)
+
+grpc's S6 (#81 7421090393) needs, for each reply type a server hands out and each sub-message a reply holds
+(`grpc/lead6/FREEZE-LIST.md`), a law turning the instance's owned message into its frozen one:
+`<t>OwnC_freeze (l) (c) (E) : O.ownC l c ⊢ |={E}=> I.data.roC l c`. No trusted text, axiom, `sorry`, opaque,
+`TrustedCode` or premise added; no existing statement changed.
+
+- **Stated over the instance's exported predicates only** (Upamanyu's principle of 2026-12-04: a pre/post reaches
+  another component only through its exported predicates): the left side is `PbOwned`'s `ownC` field of the
+  type's `pb<T>O`, the right `PbModelC`'s `roC` of `pb<T>C.data`, not the concrete `putRespOwnC`/`putRespRoC`
+  (definitionally the same: each proof starts with `show`). The simp lemmas `pb<T>C_roC` turn the right side into
+  the concrete name where a client works with it.
+- **No premise.** An owned message already carries its own level's `ufWire` (in `<t>OwnP`) and its sub-messages
+  frozen (`PbOwned.lean`, amendment 1), so unlike the decoder's `<t>DecSt_freezeRo` the law needs no
+  `<t>UfValid`: it persists the struct's visible fields (`↦□`), its slices' cells (`ownSlice_persist`) and
+  allocates the hidden fields' invariant.
+- **`pbMsg_alloc_frac`** (`Proof/google_golang_org/protobuf/proto/PbMsgAllocFrac.lean`, new): `pbMsg_alloc` takes
+  the unknown fields at `↦*` (fraction 1), but `ownC` holds them at some fraction (`∃ du, … ↦*{du} c.uf`: a
+  request literal's are shared). `pbMsg` keeps them `↦*□`, which any fraction gives, and `state`, `sizeCache`,
+  `unknownFields` are still consumed whole, so the uniqueness argument of `pbMsg` (`MsgOut.lean`, `snapUfT`)
+  holds. A new module rather than beside `pbMsg_alloc` in `InvPbCore.lean`, which most of the tree imports.
+- **New modules, one per package** (`etcdserverpb/PbOwnFreeze.lean`, `mvccpb/PbOwnFreeze.lean`, QuePaxa's
+  `PbOwnFreeze.lean`), not the types' own files: those are imported by 23 (most replies) to 1172 (`PutResponse`)
+  modules each, which a new public theorem would rebuild. A client imports the package's `PbOwnFreeze`.
+- **What the list names that has no law**: `ResponseHeader` and `mvccpb.KeyValue` have no `PbOwned` (nor `PbModelC`)
+  instance: their owned form is the decoder's (`hdrDecSt`, `kvDecSt`), frozen by `hdrDecSt_freeze`/`kvDecSt_freeze`,
+  and a reply's `ownC` holds them frozen already. `ResponseOp`'s oneof wrappers have no instance either: they are
+  frozen inside `respOpURo`, which `respOpOwnC_freeze` carries over.
+- **Generated**: the bodies by a table (`pb37-h-frz/gen.py`: per type, the struct's field order for `rcases`, the
+  number of field equations, the fields to persist, the slices); `LeaseStatus` and `Empty` (an `OwnAt`/`OwnV` shape)
+  by hand. Pitfalls: a bare `iframe` framed the spatial sub-message hypotheses but left the `↦□` cells of the
+  intuitionistic context (name them); `iStructNamed` names `Event`'s field `Type'` (`Type` is a keyword).
