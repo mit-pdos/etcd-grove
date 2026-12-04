@@ -63,7 +63,6 @@ axiom WithRequireLeader.wp_proof
 axiom addrClaim
 axiom addrUnclaimed
 axiom apimeta.GetItemsPtr.wp_proof
-axiom apply.memberEnc_id_learner
 axiom appslisters.wp_Errorf_labelArgs
 axiom appsv1.DaemonSet.DeepCopyObject.wp_proof
 axiom appsv1.Resource.wp_proof
@@ -185,8 +184,6 @@ axiom leasehttp.RenewHTTP.wp_proof
 axiom membership.RaftCluster.Recover.wp_proof
 axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
-axiom membership.membersOfBk_empty
-axiom membership.membersOf_decode
 axiom meta.SetList.wp_proof_objList
 axiom metrics.NewEtcdMetricsTracker.wp_proof
 axiom metrics.OperationLatencyTracker.Record.wp_proof
@@ -335,7 +332,6 @@ opaque Perennial.raxos.msg.clientMI
 opaque Perennial.raxos.msg.replicaMI
 opaque apply.backendUnderQuota
 opaque apply.irrDecodeRest
-opaque apply.memberEnc
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
@@ -370,7 +366,6 @@ opaque k8sfeature.featureOnRaw
 opaque kmetrics.vecLabels
 opaque lease.leasesNoExpiry
 opaque leasePeersOk
-opaque membership.membersOf
 opaque membership.peerURLsOk
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode

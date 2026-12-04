@@ -165,38 +165,9 @@ theorem membership.membersOfBk_empty [GooseExts] (bm br : Option backend.BktData
   rw [hm, hr]
   exact Prod.ext (GMap.ext fun _ => rfl) (GMap.ext fun _ => rfl)
 
-/-- **Buckets the apply thread wrote decode to the members it wrote** (2026-11-04, the restart
-plan's R2b-3d gap 3, the user's approval; a trust-boundary axiom on the opaque `membersOf`; route B,
-2026-11-25: with the learner flag; B3, 2026-12-04: over the defined `membersOf` and `memberEnc`, a
-claim about Lean functions the round trip `memDecodeT (memberEncB …)` will prove, its removed-map part
-proved now, `membersOf_decodeRm`). Suppose the `members` bucket's entries are exactly some members'
-records under their own ids (`memberKey mm.id ↦ memberEnc mm`, ids distinct), and the
-`members_removed` bucket's keys are exactly the ids `rs`'s keys. Then the members read are those
-members, by id, with their learner flags; with their peer URLs too when those are valid UTF-8 (`hu`);
-and the removed are `rs`. Go (at the etcd pin `6b942d23f`: `server/storage/schema/membership.go:97-117`,
-`readMembersFromBackend`, the members through `schema/snapshotmeta/read.go:54-79`, `ReadMembers`):
-each member is keyed by `MustParseMemberID` of its key, which is `types.IDFromString` of
-`BackendMemberKey`'s hex, so the id back; one record per key, so the members read are exactly `ms`'s
-ids. Each value is `json.Unmarshal`led into `m := &Member{ID: memberID}`, which inverts `json.Marshal`
-of a non-nil `*Member` (`api/membership/member.go:29-47`: `RaftAttributes`' `PeerURLs` as
-`"peerURLs"`, `IsLearner bool` as `"isLearner,omitempty"`, written iff true and read back as written,
-unset meaning `false`). `json.Marshal` coerces invalid UTF-8 in strings to U+FFFD, so a peer URL that
-is not valid reads back changed (`notes/axiom-review/members-decode.md`, the review's refutation of the
-draft without `hu`); the learner flag is a boolean and the id a key, which no coercion touches (as
-`apply.memberEnc_id_learner`), so they need no `hu` (`examples/axiomcx/memberslearner`: an
-`IsLearner` saved `true` or `false` reads back the same, beside a peer URL that is not valid UTF-8).
-(Each removed key gives `removed[id] = true`: `membersOf_decodeRm`, a theorem; until B3 the axiom's
-third conjunct.) Its `br`, `rs` and `hr` are kept from the three-conjunct statement. -/
-axiom membership.membersOf_decode [GooseExts] (bm br : Option backend.BktData)
-    (ms : List apply.MemberM) (rs : List w64)
-    (hm : ∀ k v, (bm.getD ∅).lookup k = some v ↔
-      ∃ mm ∈ ms, k = apply.memberKey mm.id ∧ v = apply.memberEnc mm)
-    (hnd : (ms.map (·.id)).Nodup)
-    (hr : ∀ k, ((br.getD ∅).lookup k).isSome = true ↔ ∃ id ∈ rs, k = apply.memberKey id) :
-    (∀ id, ((membership.membersOf bm br).1 !! id).map (·.2) =
-      (ms.find? (·.id = id)).map (·.isLearner)) ∧
-    ((∀ mm ∈ ms, ∀ u ∈ mm.peerURLs, utf8Valid u) → ∀ id, (membership.membersOf bm br).1 !! id =
-      (ms.find? (·.id = id)).map (fun mm => (mm.peerURLs, mm.isLearner)))
+/- `membership.membersOf_decode` (buckets the apply thread wrote decode to the members it wrote), a
+trust-boundary axiom here from 2026-11-04 to 2026-12-04, is the theorem `membership.membersOf_decode_holds`
+(`MemberRoundTrip.lean`, from the round trip `membership.memDecodeT_encB`). -/
 
 /-- **The removed members read are the removed keys' ids** (B3, 2026-12-04: `membersOf_decode`'s third
 conjunct until then, a theorem of the fold): `readMembersFromBackend` sets `removed[id] = true` for
