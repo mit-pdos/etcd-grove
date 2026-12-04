@@ -269,6 +269,22 @@ etcdserverpb.ResponseHeader), 2 `ID` (optional int64), 3 `TTL` (optional int64),
 (optional int64), 5 `keys` (repeated bytes). -/
 def EtcdPb.leaseTTLRespSchema : FieldSchema := [(1, [2]), (2, [0]), (3, [0]), (4, [0]), (5, [2])]
 
+/-- `authpb.UserAddOptions` (`auth.proto`, proto3): 1 `no_password` (optional bool). -/
+def EtcdPb.userAddOptsSchema : FieldSchema := [(1, [0])]
+
+/-- `etcdserverpb.AuthUserAddRequest` (`rpc.proto`, proto3): 1 `name` (optional string), 2
+`password` (optional string), 3 `options` (optional authpb.UserAddOptions), 4 `hashedPassword`
+(optional string). -/
+def EtcdPb.authUserAddReqSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2]), (4, [2])]
+
+/-- `leasepb.LeaseInternalRequest` (`lease.proto`, proto3): 1 `LeaseTimeToLiveRequest` (optional
+etcdserverpb.LeaseTimeToLiveRequest). -/
+def EtcdPb.leaseInternalReqSchema : FieldSchema := [(1, [2])]
+
+/-- `leasepb.LeaseInternalResponse` (`lease.proto`, proto3): 1 `LeaseTimeToLiveResponse` (optional
+etcdserverpb.LeaseTimeToLiveResponse). -/
+def EtcdPb.leaseInternalRespSchema : FieldSchema := [(1, [2])]
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove
