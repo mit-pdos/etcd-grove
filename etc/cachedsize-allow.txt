@@ -802,3 +802,16 @@ spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean 
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean WatchRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelSize.lean WatchRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelSize.lean WatchRequest.PbModelSize.specOwned 1
+# (#37 S4.3 batch G) WatchResponse (Header, five scalars, a string, a repeated mvccpb.Event last): RangeResponse's
+# nested argument with nested elements: the frozen Size.spec refuses cached = true without the witness (cached =
+# true -> fr = true), which covers Header's cache and every element's (watchRespSubFresh: each event's eventFresh,
+# itself its own flag and its KeyValues'); the scalars and the string are read from the frozen fields; a recompute
+# stores the exact size computed from the frozen fields and the sub-messages' carriers (watchRespCells: hdrFz,
+# eventFz); Append's cached calls take the sub-messages' witnesses; specOwned's cached calls read the owned level
+# (sc = cacheStore of the size) and the frozen sub-messages under their witnesses. The proof file's
+# watchRespEventAppendRo derives Event's Append spec for a frozen element: it takes the element's own witness when
+# cached and passes its sub-messages' (watchRespEventFresh_sub) to Event's Append spec (Event's argument, above).
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean watchRespEventAppendRo 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean WatchResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelSize.lean WatchResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelSize.lean WatchResponse.PbModelSize.specOwned 1
