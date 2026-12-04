@@ -98,8 +98,8 @@ the keep slot**: the callee's side (`dataLeftK`: half of each nested claim, the 
 halves, `dataSubClaims`), whose histories are in the crash-stable shape at the bound `0` (`dataLeftH`): settled claims
 leave their current names at every crash, and those are `dataLeft`'s. -/
 theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
-    (blank : Bool) (hsd : namesSettled jd hd) :
-    dataLeft0 (GF := GF) hd blank ⊢ |==> dataLeftK hd blank ∗
+    (blank : Bool) (hsd : namesSettled jd hd) (E : CoPset) :
+    dataLeft0 (GF := GF) hd blank ⊢ |={E}=> dataLeftK hd blank ∗
       ∃ ms : DataSub, ⌜dataLeftH jd hd ms 0 blank⌝ ∗ dataSubClaims (1 : Qp).half ms ∗ dataDbRow false ms 0 blank := by
   unfold dataLeft0 dataLeftK
   iintro ⟨%hn, Ht, Hm⟩
@@ -155,7 +155,7 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
       icases snapLeft_pure js hs blank $$ Hsl with ⟨Hsl, %hsp⟩
       -- (B4 S14) `db`'s file into the slot's `db` row
       icases snapLeft_splitDb js hs blank $$ Hsl with ⟨Hsl, Hdb⟩
-      imod dbKeepF_alloc (G := hG.goose_globalGS) hG.goose_localGS js hs blank hjs.2 $$ Hdb with Hrow
+      imod dbKeepF_alloc (G := hG.goose_globalGS) hG.goose_localGS js hs blank hjs.2 E $$ Hdb with Hrow
       imodintro
       isplitl [Ht Hn1 Ht2 Hs1 Hsl]
       · iframe Ht; isplitr
@@ -216,7 +216,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     letI := a.ext; letI := a.semOk; letI := a.has
     icases Hd with ⟨#Hosi, #Hsh, #Habv, Hdp, Hdcp, Hdn, Hdl⟩
     icases osNames_halves jd _ nh $$ Hdn with ⟨Hdn1, Hdn2⟩
-    imod dataLeft0_splitK jd nh false hd.2.2.2.2 $$ Hdl with ⟨Hdl, %ms, %hms, Hms, Hrow⟩
+    imod dataLeft0_splitK jd nh false hd.2.2.2.2 E $$ Hdl with ⟨Hdl, %ms, %hms, Hms, Hrow⟩
     imod Fs.osCommitLb_zero (GF := GF) (L := hG.goose_localGS) with Hc0
     imodintro
     iunfold wal.bootResLeftK
@@ -271,7 +271,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     letI := a.ext; letI := a.semOk; letI := a.has
     icases Hd with ⟨#Hosi, #Hsh, #Habv, Hdp, Hdcp, Hdn, Hdl⟩
     icases osNames_halves jd _ nh $$ Hdn with ⟨Hdn1, Hdn2⟩
-    imod dataLeft0_splitK jd nh true hd.2.2.2.2 $$ Hdl with ⟨Hdl, %ms, %hms, Hms, Hrow⟩
+    imod dataLeft0_splitK jd nh true hd.2.2.2.2 E $$ Hdl with ⟨Hdl, %ms, %hms, Hms, Hrow⟩
     imod Fs.osCommitLb_zero (GF := GF) (L := hG.goose_localGS) with Hc0
     imodintro
     iunfold wal.bootResLeftK

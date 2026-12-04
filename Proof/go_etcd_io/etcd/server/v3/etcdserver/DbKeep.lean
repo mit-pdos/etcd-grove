@@ -85,9 +85,9 @@ theorem durSt_crashed {m : OsMeta} {bs : List w8} {f : OsFile} (hlo : m.lo = bs.
   exact backend.fileCrashed_dur hlo hhi (fileCrashedR_sub hsub hc)
 
 /-- **The row at the start of the generation**, from `dbLeft` (or no `db`) at a settled claim. -/
-theorem dbKeepF_alloc (L : GooseLocalGS GF) [sem : @go.Semantics _ L.goose_go_local_context _] (js : Ino) (hs : NamesH) (blank : Bool) (hset : namesSettled js hs) :
-    ⊢ (⌜hs.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ dbLeft (hG := ⟨G, L⟩) i blank) ==∗
-      dbKeepF (L := L) js hs 0 blank := by
+theorem dbKeepF_alloc (L : GooseLocalGS GF) [sem : @go.Semantics _ L.goose_go_local_context _] (js : Ino) (hs : NamesH) (blank : Bool) (hset : namesSettled js hs) (E : CoPset) :
+    ⊢ (⌜hs.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ dbLeft (hG := ⟨G, L⟩) i blank) -∗
+      |={E}=> dbKeepF (L := L) js hs 0 blank := by
   iintro (%hn | ⟨%i, %hi, Hd⟩)
   · imod ghostVar_alloc (GF := GF) (none : CState) with ⟨%γ, Hv⟩
     icases (ghostVar_split_half (A := CState) γ 1 _).1 $$ Hv with ⟨Hv1, Hv2⟩
@@ -111,7 +111,7 @@ theorem dbKeepF_alloc (L : GooseLocalGS GF) [sem : @go.Semantics _ L.goose_go_lo
       rw [hset K, hi] at hj; cases hj; rfl
     have hsplit : ∀ (m : OsMeta) (bs : List w8), m.size = bs.length →
         ⊢ osMeta (L := L) i (DFrac.own 1) m -∗ osBytes (L := L) i 0 (DFrac.own 1) (bs.map durB) -∗
-          (dbStOk (L := L) blank (some (i, durSt m bs))) -∗ |==> dbKeepF (L := L) js hs 0 blank := by
+          (dbStOk (L := L) blank (some (i, durSt m bs))) -∗ |={E}=> dbKeepF (L := L) js hs 0 blank := by
       intro m bs hsz
       iintro Hm Hb #Hok
       imod ghostVar_alloc (GF := GF) (some (i, durSt m bs) : CState) with ⟨%γ, Hv⟩
