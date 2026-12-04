@@ -19,8 +19,8 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
 - **Next:** §10.1's settled variant (`wal.bootRes0`/`wal.bootResLeftD0`, `memberFirst`/`memberFirstL`,
   `walAreasFresh_boot`'s `V.2 = []`), then wire `dataKeepF` with `walNoSaveF h blank` (the S9 draft of that wiring
   is in §10.3), then `srvKeepFirst_alloc` at `n = 0`, then F0's WAL half (independent of the data row: can go
-  first). A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`, `hCrashC`. No full build, tcb or tier run (no
-  axiom, `sorry`, opaque or statement of a proved result changed this session).
+  first). A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`, `hCrashC`. Full build of 6808fec4d9 green on
+  fk-lean1 (68795 jobs, report 20261204-120407-1393051); `tcb-report --check` 331/0/74, `tier-check --check` ok.
 
 ### S8 (agent B4-S8)
 
