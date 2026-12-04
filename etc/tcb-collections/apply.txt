@@ -24,7 +24,6 @@ axiom txn.WarnOfFailedRequest.wp_proof
 axiom zap.Stack.wp_proof
 opaque apply.backendUnderQuota
 opaque apply.irrDecodeRest
-opaque apply.memberEnc
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque prometheus.vecLabels

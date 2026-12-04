@@ -44,7 +44,8 @@ def membership.ccOwn (p : Loc) (r : membership.CcM) (seen : List GoString) : IPr
       (structFieldRef membership.Member go!"Attributes" (structFieldRef membership.ConfigChangeContext go!"Member" p)) ↦ sc ∗
     structFieldRef membership.ConfigChangeContext go!"IsPromote" p ↦ r.promote ∗
     sp ↦* r.m.peerURLs ∗ sc ↦* r.m.clientURLs ∗
-    ⌜(go!"peerURLs" ∉ seen → sp = slice.nil) ∧ (go!"clientURLs" ∉ seen → sc = slice.nil)⌝)
+    ⌜(go!"peerURLs" ∉ seen → sp = slice.nil) ∧ (go!"clientURLs" ∉ seen → sc = slice.nil) ∧
+      (r.m.peerNil = true ↔ sp = slice.nil)⌝)
 
 end defs
 

@@ -39,7 +39,7 @@ theorem membership.memberAt_log_acc (m : Loc) (q : Qp) (mm : apply.MemberM) :
       membership.mPeerURLsAddr m ↦{DFrac.own q} pu ∗ pu ↦*{DFrac.own q} mm.peerURLs ∗
       membership.mIsLearnerAddr m ↦{DFrac.own q} mm.isLearner := by
   unfold membership.memberAt
-  iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩
+  iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus, %Hpn⟩
   iexists pu
   iframe
 

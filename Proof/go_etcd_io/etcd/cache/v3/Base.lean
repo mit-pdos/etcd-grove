@@ -43,6 +43,8 @@ public import Proof.google_golang_org.grpc.status.StatusRO
 public import Proof.google_golang_org.genproto.googleapis.rpc.status.Base
 public import Proof.crypto.tls.PkgInit
 public import Proof.google_golang_org.protobuf.PkgInit
+-- (#81 K-a1) grpc's `encoding/proto` codec imports `protoadapt` (`messageV2Of`): its package facts
+public import Proof.google_golang_org.protobuf.protoadapt.Base
 -- (#85, 2026-12-04) etcdserverpb's `HashKV*.JSONModel*` (jsongen's same-package methods) call jsoncodec
 public import Net.Proof.models_lab.jsoncodec.Base
 -- (phase 7 S2 core) grpc imports `encoding/base64` (`encodeMetadataHeader`): its package fact
@@ -605,11 +607,37 @@ def bufObj (x : GoAny) : IProp GF :=
     ⌜x = interface.mkOk (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.buffer.ty) #l⌝ ∗
     l ↦ v)
 
+/-- **`p` is a buffer pool serving sizes up to `2^63 - 4096`** (#81 K-a1, 2026-12-04): the text of
+`grpc.internal.mem.isPoolUpTo p fallbackMax` (`grpc.mem.isBufferPool p`, `BufDefs.lean`, which proves the
+two equivalent: `isBufferPool_iff_defaultPoolOk`), restated here because those are defined at
+`HasLC.hasLC` in modules that import this one. -/
+def defaultPoolOk (p : GoInterfaceOk) : IProp GF :=
+  iprop(
+    □ (∀ (n : w64), ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ 2 ^ 63 - 4096⌝ -∗
+      {{ True }} (App (Val #(methods p.ty go!"Get" p.v)) (Val #n))
+      {{ (d : Loc), RET #d; ∃ (sl : GoSlice) (bs : List w8),
+          d ↦ sl ∗ sl ↦* bs ∗ ownSliceCap w8 sl (DFrac.own 1) ∗ ⌜bs.length = sint.nat n⌝ }}) ∗
+    □ (∀ (d : Loc) (k : Nat),
+      {{ ∃ (sl : GoSlice) (bs : List w8),
+          d ↦ sl ∗ sl ↦* bs ∗ ownSliceCap w8 sl (DFrac.own 1) ∗ ⌜bs.length = k⌝ }}
+        (App (Val #(methods p.ty go!"Put" p.v)) (Val #d))
+      {{ RET #(); True }}))
+
+instance defaultPoolOk_persistent (p : GoInterfaceOk) : Persistent (defaultPoolOk (GF := GF) p) := by
+  unfold defaultPoolOk; infer_instance
+
 /-- **`mem`'s package fact** (grpc-mem, 2026-12-03; `True` until then): `bufferObjectPool` is a
-`sync.Pool` of owned `*buffer`s (`bufObj`), whose `New` (`new(buffer)`, not `nil`) needs nothing. -/
+`sync.Pool` of owned `*buffer`s (`bufObj`), whose `New` (`new(buffer)`, not `nil`) needs nothing; and
+(#81 K-a1, 2026-12-04) `defaultBufferPool` holds, for good, a pool serving sizes up to
+`internal/mem.fallbackMax` (`defaultPoolOk`, i.e. `grpc.mem.isBufferPool`: the default pool `init`
+builds). Its only other writer is the closure `init` stores in `internal.SetDefaultBufferPool`, a
+write-only hook cell (`internalInit`) no proof can call. -/
 def memInit : IProp GF :=
-  iprop(∃ f : GoFunc, ⌜f ≠ func.nil⌝ ∗
-    sync.isPool (globalAddr _root_.Perennial.google_golang_org.grpc.mem.bufferObjectPool) f iprop(True) bufObj)
+  iprop((∃ f : GoFunc, ⌜f ≠ func.nil⌝ ∗
+      sync.isPool (globalAddr _root_.Perennial.google_golang_org.grpc.mem.bufferObjectPool) f iprop(True) bufObj) ∗
+    ∃ p : GoInterfaceOk,
+      globalAddr _root_.Perennial.google_golang_org.grpc.mem.defaultBufferPool ↦□ GoInterface.ok p ∗
+      defaultPoolOk p)
 
 instance memInit_persistent : Persistent (memInit (GF := GF)) := by
   unfold memInit; infer_instance

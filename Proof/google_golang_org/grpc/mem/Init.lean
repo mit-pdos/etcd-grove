@@ -5,7 +5,10 @@ Package initialization of `google_golang_org.grpc.mem`
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
 Its fact (`memInit`, `cache/v3/Base.lean`; grpc-mem, 2026-12-03, `True` until then): `bufferObjectPool`
-is a `sync.Pool` of owned `*buffer`s, whose `New` (`new(buffer)`) needs nothing. Its initializer allocates
+is a `sync.Pool` of owned `*buffer`s, whose `New` (`new(buffer)`) needs nothing; and (#81 K-a1, 2026-12-04)
+`defaultBufferPool` holds the default pool for good (`isPoolUpTo` at `fallbackMax`: the cell persisted after
+`init`'s store; its only other writer, the closure stored in the write-only hook `internal.SetDefaultBufferPool`,
+no proof can call). Its initializer allocates
 `defaultBufferPoolSizeExponents`, `defaultBufferPool` and `bufferObjectPool`, initializes its imports, runs
 the translated initializers of the first and the third (grpc-mem, 2026-11-26: a slice literal of the exponents
 `8, 12, 14, 15, 20`; a `sync.Pool` literal of a function literal) and its translated `init` function
@@ -26,6 +29,7 @@ public import Proof.google_golang_org.grpc.internal.Init
 public import Proof.google_golang_org.grpc.internal.mem.Init
 public import Proof.google_golang_org.grpc.internal.Hooks
 public import Perennial.Proof.slices.Link
+public import Proof.google_golang_org.grpc.mem.BufDefs
 
 @[expose] public section
 
