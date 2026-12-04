@@ -611,11 +611,52 @@ carries it (`bootOk_startK` returns it).
 
 **Done next (option A, coordinator-E #50 7392699907; 94365971 7392701743).** The approved shapes left the restart's share at the image's area `a`, but the keep slot is at `γrn.wal.h.toWalA`, and `wal.restartOk` hides its handle: no tie. So `wal.restartOk`'s `∃ h` carries `∃ qp, walAreaHeld h.toWalA qp` (as `wal.bootOk`; `restartOk_startK`/`_startRK` return it), the law gains `InArea`/`cleanAbsPath` (post text unchanged), `okR` passes them, the cores' posts, `bootOkR` and the contract's post stay; the contract (both cases) and `bootstrapAtR` take `srvFilesCHA … a ∗ (∃ qp, walAreaHeld a qp)` at a new `∀ a`; `srvStop.imagePart` keeps the share; `srvDiskImageAt`'s files row is at a named area with it; `srvCrashImageAt_disk` takes it as a premise wand (`∀ Hs a, srvFilesCHA … a -∗ |={E}=> srvFilesCHA … a ∗ ∃ qp, walAreaHeld a qp`), supplied by a second WIP `sorry` in the unlinked `NewServer.wp_proofC`. The plan as it stood:
 
+**Done next: the restart directories (`srvRestartDirs`; coordinator-E #50 7394149881, plan 7394096936).** `bootOk` and `bootOkR` carry `"HrDirs" ∷ srvRestartDirs cfg.DataDir'` (the two definitions moved to `InvBoot.lean`). Restart: the cores keep the data directory's probe (`TouchDirAll(DataDir)`'s `memberProbe` with its above-root invariant, `bootFs.restartDir_of_probe`) and the member directory's (`bootstrapCluster`'s restart post returns it) and hand both to `bootRestart.okR`/`bootOkR_of_parts`. First start: the data directory and the member directory share one call key (one root), and `bootFs.dirFresh` holds it whole for `bootstrapSnapshot`'s `TouchDirAll(snap)`, so the `?` law `bootFs.touchMember.law` gives back only `bootFs.dataLeft` (a spine fraction and the `.touch` claim, no call permission); `bootstrapSnapshot.spec`'s fresh arm (proved, re-proved) takes it (lend) and returns `srvRestartDirs`: half the member directory's spine and call permission kept before the snapshot directory is carved, the member's `.touch` split off its names, a quarter of the key converted to the data directory's (`osCallPerm_unchild`, after `Fs.wp_osSharedAgree` equates the two roots). The stop slot keeps the row, `srvDiskImageAt` has it after its files row, `bootstrapRestartContract` (both cases) and `bootstrapAtR` take it, `srvCrashImageAt_disk` takes `|={E}=> srvRestartDirs dd` (03's `srvCrashRows_restartDirs`), supplied in `NewServer.wp_proofC`'s existing labelled `sorry` block.
+
 **Next, in one go** (else a statement claims something false): `wal.Reopen.specSrv.law` (a `?` law, OK'd) gives the
 area's pieces back (path, `walAreaRes`, half call permission: `walReopened` keeps the half, `wal.restartOk` lacks it);
 `bootRestart.okR` and the cores' success disjunct return `walAreaHeld a qp`; `bootstrapRestartContract`'s pre/post take
 and give it; `srvStop.imagePart` keeps `∃ qp, walAreaHeld γrn.wal.h.toWalA qp` (fresh: `NewServer`'s `bootOk_startK`
 gives it, `Hrnν : γrn.wal.h = hw`; restart: the contract's post); `StopShutdown` frames it into the image's new row.
+
+**Done: nothing purged (`d.cut = 0`; step 3, 2026-12-03, branch `ar10-cut/2026-12-03`).** `walHistH` and `walRecs`
+carry `d.cut = 0` (their pure conjunct's last); the AU lemmas keep it (`Save`/`SaveSnap`/`Release`/`Close` change
+`H`/`unl` only), `walHistH_crash` gives it back; `walFilesAt` carries it (from `walHistH_closeAU`), and
+`walFilesAt_walFilesRT` (`OpenWalDefs.lean`, under `walFilesAt_walFilesC`'s premises, `sized = true`) makes the
+graceful files `walFilesRT`; `walFilesRT_walFilesC` and `srvFilesRTA_CHA` (`InvCrashImage.lean`) go back. Restart side:
+`walFilesSnapT`, `walFilesTorn` and `walReopened` carry `d.cut = 0` (`walFilesRT_walFilesSnapT`, `openWALFromSnapshot`
+re-proved); `walFilesSnap_walFilesSnapT`, `walFilesVS_snapT`, `walFilesVS_newestIdx` (unused, from forms without
+the cut) deleted. Trusted statements made stronger: `wal.Create.specSrv` (post), `wal.Reopen.specSrv.law` (post, and
+its premise), `wal.ValidSnapshotEntries.tornLaw` (post), `bootstrapLeftContract.law`, `NewServer.crashAware_dist.law`,
+the axioms `bootstrap.wp_proofOne`/`_dist`/`Unserved`, `NewServer_dist.wp_proof` (posts, first starts), and
+**`bootstrap.wp_proofRestart`, whose post now claims `d.cut = 0` while its pre (`srvFilesCHA`) does not carry it: step 4
+(the contract's pre at `srvFilesRTA`) must land with this.**
+
+**Step 4 (2026-12-03, branch `ar10-cut/2026-12-03`): the files row at `srvFilesRTA`; the axiom NOT retired (two
+blockers, for coordinator-E).** Done: `srvFilesRTA` (with `srvFilesRA_RTA`, `srvFilesRTA_CHA`, new `srvFilesRTA_pure`)
+moved from `InvCrashImage.lean` to `InvRestart.lean`; `bootstrapRestartContract` (both cases) and `bootstrapAtR` (both)
+take the files as `srvFilesRTA … a` in place of `srvFilesCHA … a` (nothing else in the pre changed); `srvDiskImageAt`'s
+files row is `∃ Hs a, srvFilesRTA dd id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗ walDanglingValid …`; the stop
+(`StopShutdown.lean`) builds it with `walFilesAt_walFilesRT` (`srvStop.*` unchanged); `srvCrashImageAt_disk` takes a
+new first premise `∀ Hs a, srvFilesCHA … a -∗ |={E}=> srvFilesRTA … a` (03's `srvCrashRows_filesRT`) and the area
+share's wand at `srvFilesRTA`, both supplied by `NewServer.wp_proofC`'s existing labelled WIP `sorry` block. This makes
+step 3's post (`wal.restartOk`'s `d.cut = 0`) follow from the axiom's pre. Not done, and why:
+1. **The axiom cannot be deleted without leaving a closed theorem's closure.** The cores' linked instances
+   (`wp_bootstrapRestartBranchT`/`RecoverT`, and `wp_bootstrapCrashContract`) are in the server `Link`'s `links_pending`
+   section: they take its 30 pending hypotheses (`bootstrapWALFromSnapshot.spec`, `bootClusterImageR.spec`,
+   `wal.Reopen.specSrv.law`, `recoverSnapshot.specT`, ...), none proved. `etcd_restart_safe_single_process`
+   (`etcd/all/Adequacy.lean`, collection `etcd-all-single-process`) passes `bootstrap.wp_proofRestart` directly; a linked
+   replacement would make it rest on those hypotheses (top-level premises, or 30 new axioms). As `bootstrap.wp_proofOne`
+   (whose linked `wp_bootstrap` is pending too), the axiom stays until the pending entries are proved.
+2. **kept's snapshot rows consume the removal counter.** `bootstrapCrashContract.kept`/`.recover` lend
+   `monoNatAuthOwn γm 1 c` to the revival's take (`srvSnapTake`), and the cores' posts do not give it back; the graceful
+   restart (`NewServerR.lean`, ~line 1973) needs the counter after `bootstrap` for the restarted server's snapshot
+   directory. So `bootstrapRestartContract` restated as kept's pre (with the handle and counter) could not be used by
+   `NewServer.wp_proofRG` as is: the cores' posts would have to return the counter (or the take unused), a change to
+   `bootstrap.specRestartBranchAt`/`RecoverAt` and their proofs. Hence `srvTermPos`, the handle and `snapOpensOk` were not
+   added to the graceful contract (they serve only the proof from the cores).
+Case 2 of the graceful contract is used (`NewServerR.lean`'s second case of `snapRowB2`, the `.snap.db` recovery) and
+was kept.
 
 **Open question to 03** (#50 7392397389): `srvCrashImageAt_disk` (the crash image that is a graceful one →
 `srvDiskImageAt`, used by `NewServer.wp_proofC`'s proved case) would need the same rows from the crash image: (i) 03 adds

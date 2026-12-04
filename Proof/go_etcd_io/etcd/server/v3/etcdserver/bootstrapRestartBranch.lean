@@ -258,7 +258,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   -- (2) `TouchDirAll(cfg.DataDir)`
   wp_apply (bootFs.restartDir_touch hTouch cfg.DataDir' cfg.Logger') $$ [Hdd] as %terr Ht
   · iframe Hdd; try iframe #
-  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, -, Hab1⟩)
+  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hdprobe, Hab1⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
       cases terr with
       | nil => exact absurd rfl Hne
@@ -277,6 +277,9 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     iframe Htok
     ileft; ipureintro; exact fun h => nomatch h
   subst Heq
+  -- (AR-10 graceful rows, 2026-12-03) the data directory back as a restart's `TouchDirAll` takes it, for `bootOkR`
+  icases bootFs.restartDir_of_probe _ $$ [Hdprobe Hab1] with ⟨HrDd, Hab1⟩
+  · iframe Hdprobe Hab1
   wp_auto
   -- (3) `TouchDirAll(cfg.MemberDir())`
   wp_apply (hMemberDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
@@ -459,7 +462,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   wp_apply hClusT $$ [Hmprobe Hbw Hmp] as %c %cerr ⟨Hbw, Hmp, Hc⟩
   · iframe Hmprobe Hbw Hmp; try iframe #
     ipureintro; exact ⟨Hlen, Hwne⟩
-  icases Hc with (%Hne | ⟨%Heq, -, %bc, Hc, %Hbc, Hcb⟩)
+  icases Hc with (%Hne | ⟨%Heq, Hmprobe, %bc, Hc, %Hbc, Hcb⟩)
   · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
       cases cerr with
       | nil => exact absurd rfl Hne
@@ -617,11 +620,16 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   -- (AR-10 graceful, 2026-12-03; until then from the premise `M = ∅`) the rebuilt storage's own cell is none of
   -- the registered storages' (`bootRaftBuiltR_fresh`)
   icases bootRaftBuiltR_fresh M _ _ _ _ _ $$ HMc Hraft with ⟨%hM, HMc, Hraft⟩
+  -- (AR-10 graceful rows, 2026-12-03) the member directory back too: `bootOkR`'s `srvRestartDirs`
+  icases bootFs.restartDir_of_probe _ $$ [Hmprobe Hab2] with ⟨HrDm, -⟩
+  · iframe Hmprobe Hab2
+  ihave HrDirs : srvRestartDirs (GF := GF) cfg.DataDir' $$ [HrDd HrDm]
+  · iunfold srvRestartDirs; iframe HrDd HrDm
   ihave Hok := bootRestart.okR hReo hRows cfg γ id N dir σ Hs i L D M _ _ (bootstrappedStorage.mk bkl bwl) bk
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps a (basePair σ) σr
     qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot L ps dir Hst Hdir) Hbcid Hbcrm
-    hcs HbD (by rw [Hm0eq]) $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew]
-  · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew; iframe Hss
+    hcs HbD (by rw [Hm0eq]) $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs]
+  · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs; iframe Hss
     ipureintro; exact Htr
   imod Hok
   imodintro
@@ -746,7 +754,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   -- (2) `TouchDirAll(cfg.DataDir)`
   wp_apply (bootFs.restartDir_touch hTouch cfg.DataDir' cfg.Logger') $$ [Hdd] as %terr Ht
   · iframe Hdd; try iframe #
-  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, -, Hab1⟩)
+  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hdprobe, Hab1⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
       cases terr with
       | nil => exact absurd rfl Hne
@@ -765,6 +773,9 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     iframe Htok
     ileft; ipureintro; exact fun h => nomatch h
   subst Heq
+  -- (AR-10 graceful rows, 2026-12-03) the data directory back as a restart's `TouchDirAll` takes it, for `bootOkR`
+  icases bootFs.restartDir_of_probe _ $$ [Hdprobe Hab1] with ⟨HrDd, Hab1⟩
+  · iframe Hdprobe Hab1
   wp_auto
   -- (3) `TouchDirAll(cfg.MemberDir())`
   wp_apply (hMemberDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
@@ -942,7 +953,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   wp_apply hClusT $$ [Hmprobe Hbw Hmp] as %c %cerr ⟨Hbw, Hmp, Hc⟩
   · iframe Hmprobe Hbw Hmp; try iframe #
     ipureintro; exact ⟨Hlen, Hwne⟩
-  icases Hc with (%Hne | ⟨%Heq, -, %bc, Hc, %Hbc, Hcb⟩)
+  icases Hc with (%Hne | ⟨%Heq, Hmprobe, %bc, Hc, %Hbc, Hcb⟩)
   · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
       cases cerr with
       | nil => exact absurd rfl Hne
@@ -1100,11 +1111,16 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   -- (AR-10 graceful, 2026-12-03; until then from the premise `M = ∅`) the rebuilt storage's own cell is none of
   -- the registered storages' (`bootRaftBuiltR_fresh`)
   icases bootRaftBuiltR_fresh M _ _ _ _ _ $$ HMc Hraft with ⟨%hM, HMc, Hraft⟩
+  -- (AR-10 graceful rows, 2026-12-03) the member directory back too: `bootOkR`'s `srvRestartDirs`
+  icases bootFs.restartDir_of_probe _ $$ [Hmprobe Hab2] with ⟨HrDm, -⟩
+  · iframe Hmprobe Hab2
+  ihave HrDirs : srvRestartDirs (GF := GF) cfg.DataDir' $$ [HrDd HrDm]
+  · iunfold srvRestartDirs; iframe HrDd HrDm
   ihave Hok := bootRestart.okR hReo hRows cfg γ id N dir σ Hs σ.base.index' Ls Ds M _ _ (bootstrappedStorage.mk bkl bwl) bk
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps a (basePair σ) σr
     qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot Ls ps dir Hst Hdir) Hbcid Hbcrm
-    hcs HbD (by rw [Hm0eq]) $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew]
-  · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew; iframe Hss
+    hcs HbD (by rw [Hm0eq]) $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs]
+  · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs; iframe Hss
     ipureintro; exact Htr
   imod Hok
   imodintro

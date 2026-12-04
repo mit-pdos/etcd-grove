@@ -448,8 +448,9 @@ func (r *Run) awaitSetUps(orchs []Client, exited []atomic.Bool, stop <-chan stru
 
 // Stop kills every restartable, then removes their disks (not the network: the caller's). Every
 // process is killed before any disk is removed: a process started by ip netns exec has a mount
-// namespace of its own, which holds the disks mounted before it started. No failure is recorded
-// after Stop: the kills are the run's.
+// namespace of its own, with copies of the disks mounted before it started (slaves of the
+// originals, so Destroy's umount reaches them, but not while one is in use: Disk). No failure is
+// recorded after Stop: the kills are the run's.
 func (r *Run) Stop() {
 	r.failOnce.Do(func() { close(r.failed) })
 	r.mu.Lock()

@@ -61,7 +61,6 @@ axiom go_humanize.Bytes.wp_proof
 axiom goose_adequacy_start
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.ClientConn.NewStream.wp_proof
-axiom grpc.NewClient.wp_proof
 axiom grpc.Server.Serve.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom grpcProtoCodec
@@ -91,13 +90,10 @@ axiom http.WithContext_ok
 axiom http.bodyRead_ok
 axiom http.bodyStreamRead_ok
 axiom http.mux_handlerOk_ok
-axiom http.register
 axiom http.reqURL_ok
-axiom http.reserve
 axiom http.respReadAny_of_ok
 axiom http.respWriteHeader_ok
 axiom http.respWrite_ok
-axiom httpProtoFree
 axiom httputil.GracefulClose.wp_proof
 axiom io.MultiReader.wp_proof
 axiom io.Pipe.wp_proof
@@ -219,11 +215,8 @@ opaque grpcReqModelOf
 opaque grpcSrvPI
 opaque http.bodyReader
 opaque http.bodyStreamRaw
-opaque http.httpListenerAt
-opaque http.httpNetCliP
-opaque http.httpNetSrvP
-opaque http.httpProtoAtRaw
-opaque http.httpProtoOwn
+opaque http.httpCliP
+opaque http.httpSrvP
 opaque http.muxOwn
 opaque http.netErrRaw
 opaque http.reqCtxRaw

@@ -185,6 +185,47 @@ theorem srvFilesRA_CHA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalH
   iframe Hb; iexists cid; iframe Hd
   iapply walFilesR_walFilesC $$ Hw
 
+/-- (bootstrap restart S5, 2026-12-03, G1/G2 for the crash contract: `notes/bootstrap-restart-s5.md`, Packet)
+**The files of a crashed member's data directory at the named WAL area `a`, nothing purged, maybe torn**:
+`srvFilesCHA` (etcd-grove-03's, `InvRestart.lean`) with `walFilesRT` in place of `walFilesC` (`d.cut = 0`: nothing
+purges a WAL file while `MaxWALFiles = 0`; a crash mid-`Save` may have torn the last record), what
+`bootstrapCrashContract` takes. The graceful restart's `srvFilesRA` is an instance (`srvFilesRA_RTA`). (AR-10 graceful
+rows, step 4, 2026-12-03) Moved here from `InvCrashImage.lean`: the graceful image (`srvDiskImageAt`) and
+`bootstrapRestartContract` take the files in this form too (a stop's files are, `walFilesAt_walFilesRT`). -/
+def srvFilesRTA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : IProp GF :=
+  iprop((∃ cid : w64, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesRT a id cid σ Hs) ∗
+    backend.fileHolds (config.backendPathOf dd) D)
+
+theorem srvFilesRA_RTA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : srvFilesRA (GF := GF) dd id σ Hs D a ⊢ srvFilesRTA dd id σ Hs D a := by
+  unfold srvFilesRA srvFilesRTA
+  iintro ⟨⟨%cid, Hd, Hw⟩, Hb⟩
+  iframe Hb; iexists cid; iframe Hd
+  iapply walFilesR_RT $$ Hw
+
+/-- (AR-10 graceful rows, 2026-12-03) **Nothing purged, maybe torn: the files row** (`srvFilesCHA`, forgetting
+`d.cut = 0`; `walFilesRT_walFilesC`). -/
+theorem srvFilesRTA_CHA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : srvFilesRTA (GF := GF) dd id σ Hs D a ⊢ srvFilesCHA dd id σ Hs D a := by
+  unfold srvFilesRTA srvFilesCHA
+  iintro ⟨⟨%cid, Hd, Hw⟩, Hb⟩
+  iframe Hb; iexists cid; iframe Hd
+  iapply walFilesRT_walFilesC $$ Hw
+
+/-- (AR-10 graceful rows, step 4, 2026-12-03) **A pure fact of `srvFilesCH`, of `srvFilesRTA` at its area** (kept):
+for the `srvFilesCH` fact lemmas (`srvFilesCH_idxLe`, ...) on the files nothing purged (as `srvFilesCHA_pure`). -/
+theorem srvFilesRTA_pure {φ : Prop} (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist)
+    (D : backend.Data) (a : WalA GF) (h : srvFilesCH (GF := GF) dd id σ Hs D ⊢ ⌜φ⌝) :
+    srvFilesRTA (GF := GF) dd id σ Hs D a ⊢ srvFilesRTA dd id σ Hs D a ∗ ⌜φ⌝ := by
+  have h1 : srvFilesRTA (GF := GF) dd id σ Hs D a ⊢ ⌜φ⌝ := by
+    iintro H
+    iapply h
+    iapply (srvFilesCH_A dd id σ Hs D).2
+    iexists a
+    iapply srvFilesRTA_CHA $$ H
+  exact persistent_entails_left h1
+
 /-- **The files of a member's data directory hold `σ` and `D`, as a crash or a stop leaves them**
 (`srvFiles` with the WAL's files `walFilesC`: without the WAL's synced mark at its whole history,
 which a crash keeps at the old mark (`walCrash`'s `m`); nothing on the restart path reads the mark).
@@ -371,8 +412,13 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
     -- and its dangling snapshot records valid snapshots of the cluster (`walDanglingValid`)
     -- (AR-10 graceful rows, 2026-12-03; etcd-grove-03's form, coordinator-E #50 7392699907) at a named WAL
     -- area `a`, with the area's share (the stopped WAL's, `srvStop.imagePart`'s), which the restart lends `bootstrap`
-    (∃ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
+    -- (AR-10 graceful rows, step 4, 2026-12-03) nothing purged, maybe torn (`srvFilesRTA`: `d.cut = 0`, what the
+    -- restart contract's post claims of the reopened WAL; a stop's files, `walFilesAt_walFilesRT`)
+    (∃ (Hs : WalHist) (a : WalA GF), srvFilesRTA dd id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
       walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
+    -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a restart's
+    -- `TouchDirAll`s take them (the stop's slot's, `srvStop.imagePart`), which the restart hands `bootstrap`
+    srvRestartDirs dd ∗
     -- (restart S6a, (b′)) the member's snapshot directory: the invariant its first start allocated
     -- (at raft's names for the member, its images' certificate the cluster's auth mode's), and the
     -- member's removal counter, at most one past the image's index; (S6a-2) the invariant's
@@ -898,7 +944,10 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- (restart S6 B2, 2026-11-14) the backend's file at the backend path (`bootOk`'s; Go: both paths
     -- open the backend in the shared `bootstrapBackend(cfg, haveWAL)` at `cfg.BackendPath()`), for
     -- the snapshot path's `srvSnapRes`
-    "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir'))
+    "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir') ∗
+    -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a
+    -- restart's `TouchDirAll`s take them (`srvRestartDirs`), for the graceful image (restart: the restart core keeps the probe claims `TouchDirAll` returns)
+    "HrDirs" ∷ srvRestartDirs cfg.DataDir')
     -- (R-D1, 2026-11-04) no row for the error paths' close: `bootstrappedServer.Close` is
     -- translated and proved (`bootstrappedServer.Close.spec`, one-shot: it takes the backend's whole
     -- open token), and `NewServer`'s proof reassembles what it takes; until then the opaque
@@ -1016,7 +1065,11 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         -- (row 3, 2026-11-28) at the files' history `Hs` (F1: its reader's fold's commit-le, in `walFilesC`)
         -- (AR-10 graceful rows, option A, 2026-12-03; coordinator-E #50 7392699907) at a named WAL area `a`,
         -- with the area's share (lent to `bootstrap`; `bootOkR`'s `wal.restartOk` holds it at the reopened WAL)
-        srvFilesCHA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
+        -- (AR-10 graceful rows, step 4, 2026-12-03) nothing purged, maybe torn (`srvFilesRTA`, `walFilesRT`: `d.cut = 0`,
+        -- which `bootOkR`'s `wal.restartOk` claims of the reopened WAL; until then `srvFilesCHA`, no cut)
+        srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
+        -- (AR-10 graceful rows, 2026-12-03) the data and member directories, lent (`bootOkR`'s `HrDirs` gives them back)
+        srvRestartDirs cfg.DataDir' ∗
         -- (B2, bootstrap restart S5, 2026-12-03) the boot thread's token, lent for the backend pool's read
         -- (`buildConfStateFromV3store`) and given back
         threadTok }}
@@ -1053,8 +1106,10 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        -- (AR-10 graceful rows, option A) as case 1's
-        srvFilesCHA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
+        -- (AR-10 graceful rows, option A; step 4, `srvFilesRTA`) as case 1's
+        srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
+        -- (AR-10 graceful rows, 2026-12-03) the data and member directories, lent (`bootOkR`'s `HrDirs` gives them back)
+        srvRestartDirs cfg.DataDir' ∗
         storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗ threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗

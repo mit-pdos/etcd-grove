@@ -3,7 +3,8 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/checkClusterCom
 (rafthttp stage 6e, 2026-10-24). Lean-first. The peer's versions (`serverVersion`,
 `minClusterVersion`: each may panic on a header that does not parse, which the spec allows), the
 compatibility check (`checkVersionCompatibility`), each failure logged and answered with its error
-(`errIncompatibleVersion`, `ErrClusterIDMismatch`), else `nil`.
+(`errIncompatibleVersion`, `ErrClusterIDMismatch`), else `nil`
+(renewhttp-fix, 2026-12-03: with `X-Etcd-Cluster-ID` the cluster's id).
 -/
 module
 
@@ -143,13 +144,15 @@ theorem rafthttp.checkClusterCompatibilityFromHeader.wp_proof
     wp_apply hHeaderGetPtr _ hm hs _ $$ []
     · iframe #
     (try wp_auto)
-    wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %cs -
+    wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %cs ⟨-, %Hcs⟩
     · iframe #
     (try wp_auto)
     wp_if_destruct
     · -- the cluster's id: `nil`
       (try wp_auto)
-      iapply HΦ; ileft; ipureintro; exact Or.inl rfl
+      iapply HΦ; ileft; ipureintro
+      refine Or.inl ⟨rfl, ?_⟩
+      simp_all
     -- a cluster mismatch: logged, `ErrClusterIDMismatch`
     zap_log
     iapply HΦ

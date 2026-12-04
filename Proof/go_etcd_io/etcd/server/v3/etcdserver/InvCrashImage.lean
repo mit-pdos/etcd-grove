@@ -55,42 +55,11 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- (bootstrap restart S5, 2026-12-03, G1/G2 for the crash contract: `notes/bootstrap-restart-s5.md`, Packet)
-**The files of a crashed member's data directory at the named WAL area `a`, nothing purged, maybe torn**:
-`srvFilesCHA` (etcd-grove-03's, `InvRestart.lean`) with `walFilesRT` in place of `walFilesC` (`d.cut = 0`: nothing
-purges a WAL file while `MaxWALFiles = 0`; a crash mid-`Save` may have torn the last record), what
-`bootstrapCrashContract` takes. The graceful restart's `srvFilesRA` is an instance (`srvFilesRA_RTA`). -/
-def srvFilesRTA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
-    (a : WalA GF) : IProp GF :=
-  iprop((∃ cid : w64, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesRT a id cid σ Hs) ∗
-    backend.fileHolds (config.backendPathOf dd) D)
+-- (AR-10 graceful rows, step 4, 2026-12-03) `srvFilesRTA`, `srvFilesRA_RTA` and `srvFilesRTA_CHA` moved to
+-- `InvRestart.lean`, below `srvFilesRA`: the graceful image and contract take the files in that form too.
 
-theorem srvFilesRA_RTA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
-    (a : WalA GF) : srvFilesRA (GF := GF) dd id σ Hs D a ⊢ srvFilesRTA dd id σ Hs D a := by
-  unfold srvFilesRA srvFilesRTA
-  iintro ⟨⟨%cid, Hd, Hw⟩, Hb⟩
-  iframe Hb; iexists cid; iframe Hd
-  iapply walFilesR_RT $$ Hw
-
-/-- (bootstrap restart S5, 2026-12-03, the coordinator's decision: `notes/bootstrap-restart-s5.md`, Packet)
-**An existing directory `d` of a restarting member, its probe name `.touch` in any state**: `d` (shorter than
-`2^60` bytes), the file system's invariants (the above-root one included), a spine to `d` and its call permission at
-some fractions, and the claim on its name `.touch` whole, which names nothing or a regular file with any contents,
-given whole (`trFile i False`: what a crash between an earlier `IsDirWriteable`'s `WriteFile` and `Remove` leaves).
-What `TouchDirAll(d)` takes (`fileutil.TouchDirAll.specExisting`) and, on success, gives back with `.touch` naming
-nothing. (A `.touch` directory is not covered: nothing creates one.) -/
-def bootFs.restartDir (d : GoString) : IProp GF :=
-  backend.onFs iprop(∃ (R : Fs.Roots) (J : Fs.Ino) (dq : DFrac) (hJ : Fs.NamesH) (qc : Qp),
-    ⌜d.length < 2 ^ 60⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R d dq J ∗
-    Fs.osCallPerm (Fs.callKey R d) qc ∗ Fs.osNames J (.only [go!".touch"]) (DFrac.own 1) hJ ∗
-    (⌜hJ.cur !! go!".touch" = none⌝ ∨
-      ∃ i, ⌜hJ.cur !! go!".touch" = some (.file i)⌝ ∗ trFile i False))
-
-/-- (bootstrap restart S5, 2026-12-03, the coordinator's decision) **The data and member directories of a restarting
-member** (`bootFs.restartDir` of each): what `bootstrap`'s two `TouchDirAll`s (`bootstrap.go`, `cfg.DataDir` and
-`cfg.MemberDir()`) take. A crash may leave either's `.touch` behind, so neither requires it absent. -/
-def srvRestartDirs (dd : GoString) : IProp GF :=
-  iprop(bootFs.restartDir dd ∗ bootFs.restartDir (path.joinModel [dd, go!"member"]))
+-- (AR-10 graceful rows, 2026-12-03) `bootFs.restartDir` and `srvRestartDirs` moved to `InvBoot.lean`, below
+-- `bootOk` and `bootOkR`, which carry the latter.
 
 /-- **The WAL's slot of a crash image** (D6; `wal.stopImage` without `σ.b ≤ i ≤ σ.commit`, with the
 WAL's read facts): the records `σ` hold the durable state `S` (`StorageHoldsHF`), they meet the WAL

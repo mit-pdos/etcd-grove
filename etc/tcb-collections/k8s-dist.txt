@@ -67,7 +67,6 @@ axiom etcd_dist.view.Lease_LeasesLive_dist.wp_proof
 axiom fmt.ErrorfStrs.wp_proof
 axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
-axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom http.Flush_ok
 axiom http.NewRequest_ok
@@ -183,7 +182,8 @@ opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque http.httpProtoAtRaw
+opaque http.httpCliP
+opaque http.httpSrvP
 opaque http.netErrRaw
 opaque http.reqCtxRaw
 opaque http.reqRestRaw

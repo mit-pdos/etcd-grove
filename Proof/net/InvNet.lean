@@ -8,14 +8,14 @@ token left:
 * `addrClaim addr` (exclusive, axiomatized): the program's closed-world claim on `addr`'s requests: the
   program's own connections to `addr` carry requests of its verified or trust-boundary clients (until
   2026-11-22 part (b) of `addrsUnclaimed`, `Proof/runtime/Start.lean`, which program start turned into
-  `netAddrFree`). The grpc and net/http transport axioms (`Server.Serve`'s axiom, `http.register`) rest on it
+  `netAddrFree`). The grpc transport axioms (`Server.Serve`'s axiom; until #84 S3, 2026-12-04, also `http.register`) rest on it
   until phase 7 (S2, S5) proves the transport over the net extension. Program start
   (`goose_adequacy_start`, `Proof/runtime/Start.lean`) hands it out for the addresses `As` of a
   single-process closed theorem (removed at the net swap, restored 2026-11-23,
   `notes/single-process-restore.md`); nothing else produces it; `etcd_safe`'s deployment premise is to
-  give it. The same for `httpProtoFree` below (whose docstring predates the restoration: program start
-  gives it again, with `addrClaim`, for the addresses `As`). Consumed by `net.Listen` (into `netListenerAt`)
-  and, from there, by the start (`grpc.start'`, into `grpcServeTok`), `bridge.New` and `http.register`, so a
+  give it. (Until #84 S3, 2026-12-04, the same for `httpProtoFree`, gone.) Consumed by `net.Listen` (into
+  `netListenerAt`) and, from there, by the start (`grpc.start'`, into `grpcServeTok`) and `bridge.New` (until
+  2026-12-04 also the axiom `http.register`, gone: `http.httpListenerAt` drops the claim), so a
   node opens at most one listener at an address while it is open (net D6). Not one `Listen` per address:
   after a listener's `Close`, or once an address's protocols are set, `listen_au` lends its listening token
   again, to a raw listener without the claim (2026-11-24, `notes/axiom-review/norefusal-link.md`,
@@ -56,13 +56,9 @@ every responder at the lent addresses only while `addrClaim` is held once per ad
 loopback form, which excludes a proxy, as its own premise `netAddrLit`). -/
 axiom addrClaim {GF : BundledGFunctors} [GooseExts] (addr : GoString) : IProp GF
 
-/-- **The right to fix the HTTP protocol of the address `addr`** (exclusive; D39a, 2026-10-23,
-rafthttp stage 6a): `http.reserve` (`Proof/net/http/Axioms.lean`) consumes it, fixing the address's
-protocol before its listener exists (a raft member sends to its peers before they listen). Purely ghost:
-no Go operation consumes or needs it. Program start gives it once per address of `As`, with `addrClaim`
-(`goose_adequacy_start`'s `startRights`, `Proof/runtime/Start.lean`; removed at the net swap, 2026-11-22, restored
-2026-11-23); nothing else produces it. -/
-axiom httpProtoFree {GF : BundledGFunctors} [GooseExts] (addr : GoString) : IProp GF
+-- (#84 S3, 2026-12-04) `httpProtoFree addr`, the axiomatized exclusive right to fix `addr`'s HTTP protocol (D39a,
+-- 2026-10-23), is gone: an address's HTTP protocol is set from the net extension's `addrUnset addr`
+-- (`http.http_set_proto`, `Proof/net/http/Boundary.lean`), already exclusive per address and global.
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -183,8 +179,8 @@ hosts file or DNS, `Listen` binds the first IPv4 address, and a dial tries them 
 `notes/axiom-review/alias-tokens.md`), no empty or wildcard host (a dual-stack bind overlapping
 every address), no IPv6 and so no IPv4-mapped form, and no port `0` (`Listen` would pick a port).
 Distinct such strings name distinct sockets, and Go dials a literal without resolution, so a dial
-of `a` reaches only a listener bound at `a`. Program start gives `netAddrFree` and `httpProtoFree`
-only for such literals (`goose_adequacy_start`'s `hAsLit`). -/
+of `a` reaches only a listener bound at `a`. Program start gives `netAddrFree` (until 2026-12-04 also
+`httpProtoFree`) only for such literals (`goose_adequacy_start`'s `hAsLit`). -/
 def netAddrLit (a : List w8) : Bool :=
   match bytesSplit (W8 58) a with
   | [host, port] =>
