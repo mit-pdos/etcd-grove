@@ -1,0 +1,10 @@
+=== RUN   TestMarshalIRRHuge
+    size_test.go:24: proto.Marshal panicked: runtime error: makeslice: cap out of range
+--- PASS: TestMarshalIRRHuge (0.08s)
+PASS
+ok  	sizewit	0.096s
+=== RUN   TestMarshalIRRUnknownAliased
+    unk_test.go:34: proto.Marshal panicked: runtime error: makeslice: cap out of range
+--- PASS: TestMarshalIRRUnknownAliased (0.44s)
+PASS
+ok  	sizewit	0.515s
