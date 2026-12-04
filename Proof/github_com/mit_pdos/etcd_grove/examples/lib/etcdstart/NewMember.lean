@@ -43,7 +43,7 @@ theorem NewMember.wp_proof
     NewMember.spec (GF := GF) (hG := hG) := by
   intro N name peerAddr client token snapCount catchUp peer cluster lg M iu Uok ps bootLog ctxs dir id γ ρ E₀ Φs
     γn cmp lm Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hpf Hcf HU8 HnL Haf Hbuq
-    Hdbo
+    Hdbo Hmux
   wp_start as ⟨#Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   -- the peer address's listen right and raft protocol, out of the fresh bundle (to `net.Listen` and
@@ -91,7 +91,7 @@ theorem NewMember.wp_proof
   have Hown : (netRh γn).owner peerAddr = id := by
     rw [netRh_owner]
     exact netOwner_of_mem γn.dir (by rw [Hγn2]; exact Hdirok.2.1) id peerAddr (by rw [Hγn2]; exact Hdir)
-  wp_apply (wp_RaftHandler s γn id τ peerAddr Hown) as %h Hh
+  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hown) as %h Hh
   · iframe #
   (try wp_auto)
   wp_apply wp_fork $$ [Hlis Hh HServeR]

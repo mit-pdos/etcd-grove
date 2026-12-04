@@ -7,6 +7,7 @@ module
 public import Proof.google_golang_org.grpc.InvGrpcServer
 public import GeneratedProof.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc
 public import Proof.google_golang_org.grpc.InvGrpcStats
+public import Proof.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.Defs
 
 @[expose] public section
 
@@ -25,16 +26,21 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- `otelgrpc.NewServerHandler(opts...)` (the options read-only) returns a non-nil stats handler
-(`&serverHandler{…}` on its one return path) with `grpcStatsHandlerOk`. (2026-11-06: that property
-now includes that the span its `TagRPC` stores under otel's key, its tracer's `Start`'s, an SDK or
-no-op span, is a span, `grpcRunCtx`'s `trace.spanCtxOk`.) -/
+/-- `otelgrpc.NewServerHandler(opts...)` (the options read-only, each one `otelSrvOptOk`) returns a stats handler
+(`&serverHandler{…}` on its one return path, not nil) with `grpcStatsHandlerOk`: its four methods'
+triples (`InvGrpcStats.lean`). (2026-11-06: that property includes that the span its `TagRPC` stores
+under otel's key, its tracer's `Start`'s, an SDK or no-op span, is a span, `grpcRunCtx`'s
+`trace.spanCtxOk`. 2026-12-04, #81 D2 §1, ledger: `grpcStatsHandlerOk` a definition, the four
+triples, in place of an opaque `Prop`; the post was `⌜h ≠ nil ∧ grpcStatsHandlerOk h⌝`. 2026-12-04, #81
+grpc-otelopt, ledger: the premise `[∗list] o ∈ os, otelSrvOptOk o`, `Defs.lean`; without it the axiom
+was false: `NewServerHandler(nil)` panics in `newConfig`'s `o.apply(c)`, and an option carrying user
+code makes the handler run it, `notes/axiom-review/otelgrpc-newserverhandler-options.md`.) -/
 abbrev otelgrpc.NewServerHandler.spec : Prop :=
   ∀ (sl : GoSlice) (os : List GoInterface),
-  {{ (sl ↦*□ os : IProp GF) }}
+  {{ (sl ↦*□ os ∗ [∗list] o ∈ os, otelSrvOptOk o : IProp GF) }}
     (App (Val (@! go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.NewServerHandler))
       (Val #sl))
-  {{ (h : GoInterface), RET #h; ⌜h ≠ interface.nil ∧ grpcStatsHandlerOk h⌝ }}
+  {{ (h : GoInterface), RET #h; grpcStatsHandlerOk h }}
 
 end spec
 

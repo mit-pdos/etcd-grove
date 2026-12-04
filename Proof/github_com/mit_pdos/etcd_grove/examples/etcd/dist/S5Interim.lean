@@ -2,31 +2,35 @@
 
 # Interim peer transport for etcd's distributed theorems (until phase 7 S5 across machines)
 
-`notes/etcd-dist-plan.md`, "Interim transport". A member's peer address (its one peer URL `http://a`, served by
-etcd's peer handler, dialed by the other members' rafthttp and leasehttp round trippers) is set by the deployment's
-start to the opaque peer protocols `httpPeerSvc` (`httpAddrAt a`), as S2's interface sets a client address to
-grpc's opaque `grpcCliPI`/`grpcSrvPI` (`grpcAddrAt`). With it:
-* `http_addr_set` is a theorem (`addr_set_proto`). `S5Draft`'s unindexed `httpAddrAt` is not instantiated: the
-  protocol is indexed by the cluster and the member (`httpPeerSvc γ.cl id`), so `S5Draft` must gain those indices
-  before its fields are these (`notes/etcd-dist-plan.md` §17.3);
-* the member-side axioms are `NewServer_dist` (`etcdserver.NewServer` with the network across machines),
-  `NewPeerHandler_dist` and `PeerServe_dist` (etcd's peer handler served on the member's peer listener);
-* `noProxyEnv`: the member's process has no HTTP proxy variable set (four `goEnv k = ""`), which `NewServer_dist`
-  takes: the program checks the variables first (`examples/etcd/dist/server`'s `proxyEnvSet`).
+`notes/etcd-dist-plan.md`, "Interim transport"; #84 S4 (2026-12-04, `notes/net-http-multimachine-axioms.md` §1.7). A
+member's peer address (its one peer URL `http://a`, served by etcd's peer handler, dialed by the other members'
+rafthttp and leasehttp round trippers) is set by the deployment's start to the HTTP protocol of the cluster's raft
+network, `raftProto (netRh γn)` for the cluster's one network names `γn` (S3's `http.http_set_proto`, over the net
+extension's `addr_set_proto`, which spends the address's `addrUnset`). Until #84 S4 the start set it to the opaque
+peer protocols `httpPeerSvc γ.cl id` (`httpAddrAt`, `http_addr_set`), deleted with them.
 
-The protocols are opaque: no proof can establish `httpPeerSvc`'s dialer protocol of any bytes, nor its acceptor
-protocol, so no program but the member-side axioms' (the transport inside `NewServer_dist`, the server inside
-`PeerServe_dist`) writes on a connection to a peer address; a program holding `httpAddrAt a` may dial, listen
-(`listen_au`) and accept at `a`, and can write nothing there through the net extension. (Two other routes reach a
-peer address, found by the 2026-11-24 review, `notes/etcd-dist-plan.md` §17.3: the names-only
-`leasehttp.RenewHTTP` axiom, any URL, still open; and the single-process HTTP registry, `httpProtoFree`/`http.reserve`,
-which the one-process start hands out beside `addrUnset`: closed: `http.reserve` takes the address's net protocols as
-net/http's, `httpAddrNet`, whose producer `httpAddrFree_set` spends the pending set, which `http_addr_set` needs too.) Defined here: no axiom.
+The start runs at the global ghost state `G` only, where no machine's `HeapGS` exists, and `raftProto`/`srvNet` are
+declared under `[hG : HeapGS]` though they read only `G` and the local context (S2, `GlobalProto.lean`: equal at any
+two local states of one context, by `rfl`). So the start's fact names them at every local state `L` of the context
+(`peerAddrG`: `∀ L`), and a member takes its own (`peerAddrG_member`, by `rfl`). The start proves it by cases on
+whether a local state exists at all (`peerAddrG_set`): if one does, `http_set_proto` at it; if none does, the fact
+is vacuous. No axiom, no premise.
+* `peerRegInv gr`: the cluster's stream registry (`streamRegInv`'s invariant at `gr`), allocated once by the start
+  (`peerRegInv_alloc`), the `γn.reg` of every member's `γn`;
+* `memberNet gr dir γ`: a member's network names, `⟨srvNet γ, gr, dir, gr⟩` (the slots' name unused by
+  `netHttpOk`);
+* `noProxyEnv`: the member's process has no HTTP proxy variable set (four `Fs.fsEnv k = ""`), which the program checks
+  first (`examples/etcd/dist/server`'s `proxyEnvSet`); `noProxyEnv_http`: it is net/http's `http.noProxyEnv`;
+* `bootRTOk`: the round-tripper contract of the interim `bootstrap.wp_proof_dist`.
+Defined here: no axiom, no opaque (the peer handler's `peerHandlerRaw`/`peerHandlerOf` deleted by #84 S4 track B).
 -/
 module
 
 public import GooseLang.Ext.Net.Proto
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvRaftLog
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GlobalProto
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Pipe
+public import Proof.net.http.Boundary
 
 @[expose] public section
 
@@ -40,55 +44,110 @@ namespace etcd_dist
 
 open Iris Iris.BI Net
 
-/-! ## The peer protocols -/
-
-/-- **What is written on a connection to a member's peer address** (opaque; trusted text with no law, as grpc's
-`grpcCliPI`/`grpcSrvPI`): the dialer's protocol (`.1`, what etcd's rafthttp and leasehttp round trippers write: HTTP/1.1
-requests of etcd's peer API, from a member of the deployment's cluster) and the acceptor's (`.2`, what etcd's peer
-handler served by net/http writes back). Its intended reading, S5's: the HTTP protocols of etcd's peer API, each
-request carrying raft's message invariant (the in-process network's `raftProto`). Opaque so that no program but the
-member-side axioms writes or learns anything of such a connection. (2026-11-25, the review of
-`bootstrap.wp_proof_dist`) The dialer's requests include `bootstrap`'s `GET /members` (`isMemberBootstrapped`,
-before the member is a started server: read-only, no raft message), which etcd's peer handler answers with its
-cluster's members (`etcdhttp/peer.go:112-120`); `bootstrap.wp_proof_dist` relies on that answer being etcd's
-(a `null` element would panic it). **Indexed by the cluster `cl` (raft's cluster names, allocated once per cluster)
-and the address's member `id`** (the 2026-11-24 review of `NewServer_dist`: unindexed, a second ghost cluster with the
-same configuration could use the same addresses, and a duplicate member panics raft, `tocommit out of range`): an
-address is set once (`addrUnset` is spent), so the only acceptor writing at it is member `id` of `cl`
-(`PeerServe_dist`, whose `γ` `srvNet` ties to the server's cluster) and the only dialers writing there are members
-of `cl` (`NewServer_dist`, one per id: `raftState`/`nodeVacant`); a second allocation of the same configuration is
-another `cl`.
-(2026-11-25, N5, `notes/etcd-dist-plan.md` §19: by the cluster, not the member's whole `SrvRaft` record, which
-holds the member's own storage registry `reg`: every member reads the other members' addresses at its own record, so
-an index by the record could not be met at three members; `notes/axiom-review/s5-cluster-index.md`.) -/
-opaque httpPeerSvc [GooseExts] {GF : BundledGFunctors} (cl : Cluster) (id : w64) :
-    Proto GF × Proto GF := (fun _ _ => iprop(True), fun _ _ => iprop(True))
+/-! ## The peer addresses' protocol -/
 
 section addr
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- **The peer address `a` is member `id`'s of the cluster of the server raft `γ` and serves etcd's peer API**
-(persistent, no heap): `a`'s protocols are `httpPeerSvc γ.cl id`'s (by `γ`'s cluster only: two members' records,
-which differ in their storage registries, read the same fact). -/
-def httpAddrAt (γ : SrvRaft) (id : w64) (a : GoString) : IProp GF :=
-  addrProto (Gg := Gg) a (httpPeerSvc (GF := GF) γ.cl id).1 (httpPeerSvc (GF := GF) γ.cl id).2
+/-- **The cluster's network names at the local state `L`** (of the context `lctx`): the server's payload `srvNet γ`,
+the directory `dir`, and the stream registry `gr` (also the slots' name, which `netHttpOk` does not read). -/
+def clusterNetAt (L : GooseLocalGS GF) (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) : NetNames GF :=
+  ⟨srvNet (hG := ⟨Gg, { L with goose_go_local_context := lctx }⟩) γ, gr, dir, gr⟩
 
-instance httpAddrAt_persistent (γ : SrvRaft) (id : w64) (a : GoString) :
-    Persistent (httpAddrAt (Gg := Gg) γ id a) := by
-  unfold httpAddrAt; infer_instance
+/-- **The peer addresses' HTTP protocol, at the local state `L`**: the cluster's raft protocol `raftProto (netRh γn)`
+of its network names `clusterNetAt L gr dir γ`. The same at every `L` (`peerProtoAt_indep`). -/
+def peerProtoAt (L : GooseLocalGS GF) (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) : http.Proto GF :=
+  raftProto (hG := ⟨Gg, { L with goose_go_local_context := lctx }⟩) (netRh (clusterNetAt L gr dir γ))
 
-/-- **The start law**: the deployment's start sets an unset address (`addrUnset a`, spent) to serve etcd's peer
-API (`addr_set_proto`). -/
-theorem http_addr_set (E : CoPset) (γ : SrvRaft) (id : w64) (a : GoString) :
-    ⊢ regCtx (Gg := Gg) -∗ addrUnset (Gg := Gg) a ={E}=∗ httpAddrAt (Gg := Gg) γ id a := by
+/-- `peerProtoAt` reads no local state (S2, `GlobalProto.lean`). -/
+theorem peerProtoAt_indep (L L' : GooseLocalGS GF) (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) :
+    peerProtoAt (Gg := Gg) L gr dir γ = peerProtoAt L' gr dir γ := rfl
+
+/-- **The peer address `a` serves the cluster's raft protocol** (persistent, global): `a`'s HTTP protocol is
+`raftProto (netRh γn)` of the cluster's network names (`httpProtoAtG`), at every local state of the context. -/
+def peerAddrG (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (a : GoString) : IProp GF :=
+  iprop(∀ L : GooseLocalGS GF, http.httpProtoAtG (Gg := Gg) a (peerProtoAt L gr dir γ))
+
+instance peerAddrG_persistent (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (a : GoString) :
+    Persistent (peerAddrG (Gg := Gg) gr dir γ a) := by
+  unfold peerAddrG; infer_instance
+
+/-- **The start law**: the deployment's start sets an unset address (`addrUnset a`, spent) to the cluster's raft
+protocol (`http.http_set_proto`). By cases on whether the context has a local state: if it has one, `L₀`, the
+protocol at `L₀` is the protocol at every `L` (`peerProtoAt_indep`); if it has none, `peerAddrG` is vacuous. -/
+theorem peerAddrG_set [go.Semantics] [HasExt netExt] [π : NetProtoGS] (E : CoPset) (gr : GName) (dir : w64 → List GoString)
+    (γ : SrvRaft) (a : GoString) :
+    ⊢ regCtx (Gg := Gg) -∗ addrUnset (Gg := Gg) a ={E}=∗ peerAddrG (Gg := Gg) gr dir γ a := by
   iintro #Hreg Hu
-  unfold httpAddrAt
-  iapply addr_set_proto E a _ _ $$ Hreg Hu
+  by_cases hL : Nonempty (GooseLocalGS GF)
+  · obtain ⟨L₀⟩ := hL
+    imod (http.http_set_proto (Gg := Gg) E a (peerProtoAt L₀ gr dir γ)
+      (raftProto_srvOk (hG := ⟨Gg, { L₀ with goose_go_local_context := lctx }⟩) _)
+      (raftProto_namesOnlyOk (hG := ⟨Gg, { L₀ with goose_go_local_context := lctx }⟩) _)) $$ Hreg Hu with #Hp
+    imodintro
+    iunfold peerAddrG
+    iintro %L
+    rw [peerProtoAt_indep L L₀ gr dir γ]
+    iexact Hp
+  · imodintro
+    iunfold peerAddrG
+    iintro %L
+    exact absurd ⟨L⟩ hL
+
+/-- **The cluster's stream registry** (an invariant; `streamRegInv`'s at the registry name `gr`). -/
+def peerRegInv (gr : GName) : IProp GF :=
+  iprop(inv streamRegN (∃ m : GMap GName StreamKey, ghostMapAuth gr 1 m))
+
+instance peerRegInv_persistent (gr : GName) : Persistent (peerRegInv (Gg := Gg) gr) := by
+  unfold peerRegInv; infer_instance
+
+/-- **The cluster's stream registry, allocated** (empty; `netNames_alloc`'s registry part, which needs no payload). -/
+theorem peerRegInv_alloc (E : CoPset) : ⊢ |={E}=> ∃ gr : GName, peerRegInv (Gg := Gg) gr := by
+  imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := StreamKey) with ⟨%gr, Hr⟩
+  imod (inv_alloc streamRegN E iprop(∃ m : GMap GName StreamKey, ghostMapAuth gr 1 m)) $$ [Hr] with #Hi
+  · iexists _; iexact Hr
+  imodintro
+  iexists gr
+  iunfold peerRegInv
+  iexact Hi
 
 end addr
+
+section member
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- **A member's network names** (of the cluster's registry `gr`, its directory `dir` and raft names `γ`): what the
+member's `NewServer` takes (`netHttpOk`'s `γn`). -/
+def memberNet (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) : NetNames GF := ⟨srvNet γ, gr, dir, gr⟩
+
+theorem memberNet_N (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (r : GName) :
+    (memberNet (hG := hG) gr dir γ).N = srvNet { γ with reg := r } := rfl
+
+theorem memberNet_dir (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) :
+    (memberNet (hG := hG) gr dir γ).dir = dir := rfl
+
+theorem memberNet_reg (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) :
+    (memberNet (hG := hG) gr dir γ).reg = gr := rfl
+
+/-- The peer protocol at the member's own local state is its network's raft protocol. -/
+theorem peerProtoAt_member (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) :
+    peerProtoAt (Gg := hG.goose_globalGS) hG.goose_localGS gr dir γ = raftProto (netRh (memberNet gr dir γ)) := rfl
+
+/-- **A member reads the start's peer address fact at its own network names.** -/
+theorem peerAddrG_member (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (a : GoString) :
+    peerAddrG (Gg := hG.goose_globalGS) gr dir γ a ⊢
+      http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh (memberNet gr dir γ))) := by
+  iintro H
+  iunfold peerAddrG at H
+  ispecialize H $$ %hG.goose_localGS
+  rw [peerProtoAt_member]
+  iexact H
+
+end member
 
 /-! ## No HTTP proxy -/
 
@@ -103,11 +162,13 @@ def proxyEnvKeys : List GoString :=
   [go!"HTTP_PROXY", go!"http_proxy", go!"HTTPS_PROXY", go!"https_proxy"]
 
 /-- **This process uses no HTTP proxy** (persistent): each proxy variable is unset or empty in the process's
-environment (`goEnv k = ""`, from the program's own check through `os.Getenv`'s spec; env80, 2026-12-02: until
-then four `osEnvIs k ""`, over the opaque `osEnvRaw`). Go evidence:
+environment (`Fs.fsEnv k = ""`, the Linux extension's, under every registration of it, `Fs.EnvAll`, #80; from the
+program's own check through `os.Getenv`'s spec; env80, 2026-12-02: until then four `osEnvIs k ""`, over the opaque
+`osEnvRaw`). Go evidence:
 `examples/etcd/dist/server`'s `TestProxyEnvSet` (with the four empty, `httpproxy.FromEnvironment` proxies no peer
 URL; with each one set, it proxies the peer URL of its scheme). -/
-def noProxyEnv : IProp GF := iprop(⌜∀ k ∈ proxyEnvKeys, goEnv (GF := GF) k = go!""⌝)
+def noProxyEnv : IProp GF :=
+  iprop(⌜Fs.EnvAll (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")⌝)
 
 instance noProxyEnv_persistent : Persistent (noProxyEnv (hG := hG)) := by
   unfold noProxyEnv; infer_instance
@@ -122,40 +183,27 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
 
 /-- **What `bootstrap`'s round tripper needs of the other members' peer URLs** (persistent; the round-tripper
 contract of the interim `bootstrap.wp_proof_dist`): every other peer `pid` of the cluster `γ` (not `id`) whose
-directory entry is `http://a` has its address `a` set to etcd's peer protocols of `γ`'s cluster `γ.cl` and `pid` (`httpAddrAt`; `γ`'s other
-fields, here only `γ.vs`, are the caller's), and
-this process uses no HTTP proxy (`noProxyEnv`). `bootstrap` (`bootstrap.go:72`, `rafthttp.NewRoundTripper`)
-makes the round tripper with which `isMemberBootstrapped` (`cluster_util.go:41`) sends `GET <url>/members` to each
-other member's peer URL. Exactly `NewServer.specG_dist`'s `#Hpeers ∗ #Hnoproxy`, so the S5 interim axioms'
-callers discharge it; S5's proof of net/http across machines is to replace it by the client contract it proves. -/
+directory entry is `http://a` has its address `a` set to the raft protocol of a raft network
+(`httpProtoAtG a (raftProto (netRh γn))`, the start's `peerAddrG`), and this process uses no HTTP proxy
+(`noProxyEnv`). `bootstrap` (`bootstrap.go:72`, `rafthttp.NewRoundTripper`) makes the round tripper with which
+`isMemberBootstrapped` (`cluster_util.go:41`) sends `GET <url>/members` to each other member's peer URL. (#84 S4,
+2026-12-04: until then `httpAddrAt γ pid a`, the opaque `httpPeerSvc γ.cl pid`, which only etcd's peer handler served;
+`notes/net-http-multimachine-axioms.md` §1.8: open point O-2, `raftProto`'s `/members` clause, track A's.) -/
 def bootRTOk (γ : SrvRaft) (id : w64) (dir : w64 → List GoString) : IProp GF :=
   iprop((□ ∀ (pid : w64) (a : GoString), ⌜pid ∈ γ.vs ∧ pid ≠ id ∧ go!"http://" ++ a ∈ dir pid⌝ -∗
-      httpAddrAt (Gg := hG.goose_globalGS) γ pid a) ∗ noProxyEnv (hG := hG))
+      ∃ γn : NetNames GF, http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn))) ∗
+    noProxyEnv (hG := hG))
+
+/-- `noProxyEnv` is net/http's `http.noProxyEnv` (#84 S3 made a copy of it there). -/
+theorem noProxyEnv_http : noProxyEnv (hG := hG) ⊢ http.noProxyEnv (hG := hG) := by
+  unfold noProxyEnv http.noProxyEnv proxyEnvKeys http.proxyEnvKeys
+  exact .rfl
 
 instance bootRTOk_persistent (γ : SrvRaft) (id : w64) (dir : w64 → List GoString) :
     Persistent (bootRTOk (hG := hG) γ id dir) := by
   unfold bootRTOk; infer_instance
 
 end bootrt
-
-/-! ## The peer handler -/
-
-section handler
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-
-/-- The trusted text of `peerHandlerOf` (opaque, no law). -/
-opaque peerHandlerRaw (hh : HeapGS HasLC.hasLC GF) (h : GoInterface) (s : Loc) : IProp GF := iprop(True)
-
-/-- **`h` is etcd's peer handler of the server `s`** (persistent, of one process): what
-`etcdhttp.NewPeerHandler(lg, s)` returned (`NewPeerHandler_dist`), what `PeerServe_dist` serves. -/
-def peerHandlerOf (h : GoInterface) (s : Loc) : IProp GF := iprop(□ peerHandlerRaw hG h s)
-
-instance peerHandlerOf_persistent (h : GoInterface) (s : Loc) :
-    Persistent (peerHandlerOf (hG := hG) h s) := by
-  unfold peerHandlerOf; infer_instance
-
-end handler
 
 end etcd_dist
 end EtcdGrove

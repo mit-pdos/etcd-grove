@@ -1701,6 +1701,36 @@ noncomputable def addNewField.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore schemaChange.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad schemaChange.ty))) (Var "$res0")))))))
 
+/-- go: changes.go:44:29 -/
+noncomputable def simpleSchemaChange.upgradeAction.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc action.ty))) (App (Val (GoInstruction (GoZeroVal action.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc simpleSchemaChange.ty))) (Var "c"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad action.ty))) (App (Val (GoInstruction (StructFieldRef simpleSchemaChange.ty go!"upgrade"))) (Var "c")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore action.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad action.ty))) (Var "$res0"))))))
+
+/-- go: changes.go:48:29 -/
+noncomputable def simpleSchemaChange.downgradeAction.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc action.ty))) (App (Val (GoInstruction (GoZeroVal action.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc simpleSchemaChange.ty))) (Var "c"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad action.ty))) (App (Val (GoInstruction (StructFieldRef simpleSchemaChange.ty go!"downgrade"))) (Var "c")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore action.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad action.ty))) (Var "$res0"))))))
+
 /-- UnsafeCreateMetaBucket creates the `meta` bucket (if it does not exist yet).
 
     go: cindex.go:25:6 -/
@@ -3011,6 +3041,50 @@ noncomputable def localBinaryVersion.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Pair (Var "v") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Var "$res0")))))
 
+/-- DetectSchemaVersion returns version of storage schema. Returned value depends on etcd version that created the backend. For
+    * v3.6 and newer will return storage version.
+    * v3.5 will return it's version if it includes all storage fields added in v3.5 (might require a snapshot).
+    * v3.4 and older is not supported and will return error.
+
+    go: schema.go:85:6 -/
+noncomputable def DetectSchemaVersion.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lg"
+  (Lam "tx"
+  (Let "v" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Val #())))
+  (Let "$res0" (Var "v")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "$res1" (Var "err")
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "tx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty))) (Var "tx"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$a1" (App (Val (GoInstruction (Convert _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReader.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty))) (Var "tx")))
+  (App (App (App (Val (GoInstruction (FuncResolve UnsafeDetectSchemaVersion []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty go!"RUnlock"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty))) (Var "tx")))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty go!"RLock"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty))) (Var "tx"))) (Val #()))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
+
 /-- UnsafeDetectSchemaVersion non-threadsafe version of DetectSchemaVersion.
 
     go: schema.go:92:6 -/
@@ -4097,6 +4171,12 @@ class simpleSchemaChange.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalC
   set_downgrade : ∀ (x : simpleSchemaChange) (y : action), go.IsGoStepPureDetTagged under (StructFieldSet simpleSchemaChange.underlying go!"downgrade") (PairV #x #y) (Val #(({ x with downgrade' := y } : simpleSchemaChange)))
   method_set : go.MethodSetIs simpleSchemaChange.ty [(go!"go.etcd.io/etcd/server/v3/storage/schema.downgradeAction", (some (go.signature.Signature [] false [action.ty]))), (go!"go.etcd.io/etcd/server/v3/storage/schema.upgradeAction", (some (go.signature.Signature [] false [action.ty])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType simpleSchemaChange.ty) [(go!"go.etcd.io/etcd/server/v3/storage/schema.downgradeAction", (some (go.signature.Signature [] false [action.ty]))), (go!"go.etcd.io/etcd/server/v3/storage/schema.upgradeAction", (some (go.signature.Signature [] false [action.ty])))]
+  downgradeAction_unfold : MethodUnfold simpleSchemaChange.ty go!"downgradeAction" simpleSchemaChange.downgradeAction.impl
+  upgradeAction_unfold : MethodUnfold simpleSchemaChange.ty go!"upgradeAction" simpleSchemaChange.upgradeAction.impl
+  ptr_downgradeAction_unfold : MethodUnfold (go.GoType.PointerType simpleSchemaChange.ty) go!"downgradeAction" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve simpleSchemaChange.ty go!"downgradeAction"))) (App (Val (GoInstruction (GoLoad simpleSchemaChange.ty))) (Var "$r"))))
+  ptr_upgradeAction_unfold : MethodUnfold (go.GoType.PointerType simpleSchemaChange.ty) go!"upgradeAction" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve simpleSchemaChange.ty go!"upgradeAction"))) (App (Val (GoInstruction (GoLoad simpleSchemaChange.ty))) (Var "$r"))))
 
 attribute [instance] simpleSchemaChange.TypeAssumptions.type_repr
   simpleSchemaChange.TypeAssumptions.underlying
@@ -4106,6 +4186,10 @@ attribute [instance] simpleSchemaChange.TypeAssumptions.type_repr
   simpleSchemaChange.TypeAssumptions.set_downgrade
   simpleSchemaChange.TypeAssumptions.method_set
   simpleSchemaChange.TypeAssumptions.ptr_method_set
+  simpleSchemaChange.TypeAssumptions.downgradeAction_unfold
+  simpleSchemaChange.TypeAssumptions.upgradeAction_unfold
+  simpleSchemaChange.TypeAssumptions.ptr_downgradeAction_unfold
+  simpleSchemaChange.TypeAssumptions.ptr_upgradeAction_unfold
 
 structure membershipBackend [GooseExts] where
   mk ::
@@ -4263,6 +4347,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Validate_unfold : FuncUnfold Validate [] Validate.impl
   unsafeValidate_unfold : FuncUnfold unsafeValidate [] unsafeValidate.impl
   localBinaryVersion_unfold : FuncUnfold localBinaryVersion [] localBinaryVersion.impl
+  DetectSchemaVersion_unfold : FuncUnfold DetectSchemaVersion [] DetectSchemaVersion.impl
   UnsafeDetectSchemaVersion_unfold : FuncUnfold UnsafeDetectSchemaVersion [] UnsafeDetectSchemaVersion.impl
   schemaChangesForVersion_unfold : FuncUnfold schemaChangesForVersion [] schemaChangesForVersion.impl
   UnsafeReadStorageVersion_unfold : FuncUnfold UnsafeReadStorageVersion [] UnsafeReadStorageVersion.impl
@@ -4335,6 +4420,7 @@ attribute [instance] Assumptions.action_instance
   Assumptions.Validate_unfold
   Assumptions.unsafeValidate_unfold
   Assumptions.localBinaryVersion_unfold
+  Assumptions.DetectSchemaVersion_unfold
   Assumptions.UnsafeDetectSchemaVersion_unfold
   Assumptions.schemaChangesForVersion_unfold
   Assumptions.UnsafeReadStorageVersion_unfold

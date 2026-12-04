@@ -42,7 +42,7 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk GooseGlobalGS.gooseInvGS
 
 /-- **M1 is the full statement with one more premise**: `etcd_safe_nocrash` implies
 `etcd_kv_safe_nocrash`. The proof applies the full statement to M1's arguments and drops the scope, so it
@@ -104,8 +104,8 @@ theorem kvMemberBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off) (σs : List state)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
-    (HEnv : ∀ σ ∈ σs, σ.env go!"ETCD_VERIFY" = go!"")
-    (i : Nat) (σ : state) (hi : σs[i]? = some σ) (Hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    (i : Nat) (σ : state) (hi : σs[i]? = some σ) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
       (iprop(∃ c : ClusterNames, memberShareD (GF := etcdDistGF) c .none d (distPs d) (distCtxs d) boot i)) := by

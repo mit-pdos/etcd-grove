@@ -1,12 +1,17 @@
 /-
-**DRAFT (#85, not linked)**: `versionHandler(s, serveVersion)` (`version.go`): a non-nil function
-that handles any request routed to it (`http.handlerFnFor`, route-independent: it reads no path).
-(No `isPkgInit` of etcdhttp yet: its `Base.lean` does not build on this branch since the
-#85 translation added its imports; to add once it does.)
+`versionHandler(s, serveVersion)` (`server/etcdserver/api/etcdhttp/version.go:34-47`; #85,
+2026-12-04), at `s` the server `sp` (a `*EtcdServer` as an `etcdserver.Server`): a non-nil function
+that handles any request the mux routes to `/version` (`http.handlerFnFor`, for any patterns), on an
+address whose protocol admits the handler's answers (`verProtoOk`), each request borrowing a reader
+slot of `sp.bemu` (`StorageVersion`'s) and giving it back. It reads the cluster's and the storage's
+versions (`ClusterVersion()`, `StorageVersion()`; `"not_decided"`, `"unknown"` when nil) and answers
+by `serveVersion`. Lean-first.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.PeerMuxDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.VersionDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Base
+public import Proof.net.http.MuxLemmas
 
 @[expose] public section
 
@@ -22,16 +27,21 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 
-abbrev etcdhttp.versionHandler.spec (srvOk : GoInterface → IProp GF) : Prop :=
-  ∀ (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (s : GoInterface),
-  etcdhttp.peerVersionProtoOk (H.proto a) →
-  {{ □ srvOk s }}
-    (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.versionHandler)) (Val #s))
+/-- See the file header. -/
+abbrev etcdhttp.versionHandler.spec : Prop :=
+  ∀ (H : http.HttpNet GF) (a : GoString) (sp : Loc),
+  etcdhttp.verProtoOk (H.proto a) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗
+      □ etcdhttp.verSrvOk sp }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.versionHandler))
+      (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)
+        #sp)))
       (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVersion)))
   {{ (f : GoFunc), RET #f;
-      ⌜f ≠ func.nil⌝ ∗ □ ∀ (pats : List GoString) (pat : GoString),
-        http.handlerFnFor H a Rs pats pat f }}
+      ⌜f ≠ func.nil⌝ ∗ □ ∀ pats : List GoString,
+        http.handlerFnFor H a (srvBemuReader sp) pats etcdhttp.verPath f }}
 
 end spec
 

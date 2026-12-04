@@ -98,3 +98,8 @@ premise nor an environment assumption naming `GODEBUG`. Not exploited by any etc
 no `GODEBUG`; its `go.mod` has no `godebug` directive), but the top-level statements do not exclude
 the environment. Proposed (not applied): the same premise as `Net/`'s, or `301` added to the
 no-route statuses. Reported to the #85 lead.
+
+**Closed (#85 part B, 2026-12-04, approved by Upamanyu, #85 7401319480):** `mux_handlerOk_spec` and
+`HandleFunc_spec` take the hypothesis `net.http.godebugHttpmuxgo121 ≠ go!"1"` (the opaque setting,
+`Proof/net/http/Boundary.lean`), threaded to the single-process top-level statements as an initial-state
+assumption of the launch beside `Hfips` (`notes/specs-only/ledger.md`).

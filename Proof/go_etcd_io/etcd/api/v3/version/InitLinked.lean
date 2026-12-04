@@ -10,6 +10,7 @@ public import Proof.go_etcd_io.etcd.api.v3.version.Init
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.strings.Link
 public import Proof.github_com.Masterminds.semver.v3.Init
+public import Proof.models_lab.jsoncodec.Init
 public import Proof.github_com.Masterminds.semver.v3.New
 public import Proof.github_com.Masterminds.semver.v3.Version__String
 public import Proof.github_com.Masterminds.semver.v3.NewVersion
@@ -70,11 +71,12 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_apply wp_GlobalAlloc (V := GoString) APIVersion _ as HAPIVersion
   wp_apply wp_GlobalAlloc (V := GoString) Version _ as HVersion
   wp_apply wp_GlobalAlloc (V := GoString) MinClusterVersion _ as HMinClusterVersion
-  wp_apply (_root_.Perennial.github_com.Masterminds.semver.v3.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
+  wp_apply (_root_.Perennial.github_com.Masterminds.semver.v3.wp_initialize'_lb _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.strings _root_.Perennial.strings.initialize'
-      EtcdGrove.ExternalInit.strings _root_.Perennial.strings.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
+      EtcdGrove.ExternalInit.strings _root_.Perennial.strings.wp_initialize' _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.fmt _root_.Perennial.fmt.initialize'
-      EtcdGrove.ExternalInit.fmt _root_.Perennial.fmt.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
+      EtcdGrove.ExternalInit.fmt _root_.Perennial.fmt.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
+  wp_apply (_root_.Perennial.models_lab.jsoncodec.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of MinClusterVersion))
   -- translated initializer of Version))
   -- translated initializer of APIVersion))
@@ -137,7 +139,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iapply (wp_wand_r (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ s : GoString, globalAddr APIVersion ↦ s)))
   isplitl [Hr HAPIVersion ver]
   · icases Hr with (⟨%Hok, %x, #Hx, -⟩ | %Hbad)
-    · obtain ⟨-, -, Herr⟩ := Hok
+    · obtain ⟨-, Herr⟩ := Hok
       subst Herr
       wp_auto
       wp_apply EtcdGrove.semver.Version.Major.wp_proof $$ [$Hx] as -
@@ -180,6 +182,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   ipersist HMinClusterVersion
   ipersist HV3_7
   ipersist HV3_8
+  ipersist HV3_5
   iframe Hown
   imodintro
   isplitr

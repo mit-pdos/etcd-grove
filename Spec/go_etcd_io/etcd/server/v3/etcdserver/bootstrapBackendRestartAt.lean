@@ -57,7 +57,7 @@ abbrev bootstrapBackend.specRestartAt (nt : Bool)
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster)
     (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp) (D : backend.Data) (m0 : MetaCI)
-    (Ds : backend.Data) (ms : MetaCI) (R' : IProp GF),
+    (Ds : backend.Data) (ms : MetaCI) (R' : IProp GF) (Rk : IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
   -- (S6) the files maybe torn: a backend file, the member's WAL directory, the revival's open
@@ -76,15 +76,15 @@ abbrev bootstrapBackend.specRestartAt (nt : Bool)
         snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') Ds R') ∗
       □ (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ ⌜ms.1 = W64 0⌝ ∨ □ srvCIPair cl ms.1 ms.2) ∗
       -- (S6) the torn law's input, and the revival's take
-      □ Ph cfg.DataDir' ∗
-      (∀ j : w64, ⌜uint.Z m0.1 < uint.Z j ∧ uint.Z σ.base.index' < uint.Z j⌝ -∗ Tk j -∗ £ 1 -∗
+      □ Ph cfg.DataDir' ∗ Rk ∗
+      (∀ j : w64, ⌜uint.Z m0.1 < uint.Z j ∧ uint.Z σ.base.index' < uint.Z j⌝ -∗ Tk j -∗ Rk -∗ £ 1 -∗
         |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
           snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
           ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj))) }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
   {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
       ⌜err ≠ GoInterface.nil⌝ ∨
-      (⌜err = GoInterface.nil⌝ ∗ walAreaHeld a qp ∗ Fw a id cid σ Hs ∗
+      (⌜err = GoInterface.nil⌝ ∗ walAreaHeld a qp ∗ Fw a id cid σ Hs ∗ Rk ∗
         ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (Dn : backend.Data),
           bkl ↦ bk ∗ ⌜(bk.beExist' = false → D = ∅) ∧ bootBackendDataR γA Dn⌝ ∗
           (∃ co : Option CSC, ownSnapCC bk.snapshot' (DFrac.own 1)
@@ -106,8 +106,8 @@ token trivial: the revival's take given for free, the torn outcome refuted by `n
 theorem bootstrapBackend.specRestartAt_R (h : bootstrapBackend.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) true walFilesR (fun _ => iprop(True))
       (fun _ => iprop(False)) := by
-  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' h1 h2 h3 h4 _
-  iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, -, -⟩ HΦ
+  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk h1 h2 h3 h4 _
+  iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, -, HRk, -⟩ HΦ
   wp_apply (h cfg true (some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩) N cl h1 h2 h3 h4)
     $$ [Hfg Hfile Hfiles Harea HRS] as %bkl %err Hr
   · try dsimp only
@@ -115,9 +115,9 @@ theorem bootstrapBackend.specRestartAt_R (h : bootstrapBackend.spec (GF := GF) (
     ipureintro; exact hprem
   try dsimp only
   iapply HΦ
-  icases Hr with (Hr | Hr)
+  icases Hr with (Hr | ⟨%Herr, Harea, Hfiles, Hr⟩)
   · ileft; iexact Hr
-  · iright; ileft; iexact Hr
+  · iright; ileft; iframe Harea Hfiles HRk Hr; ipureintro; exact Herr
 
 /-- (bootstrap restart S6, 2026-12-03, P1: `notes/bootstrap-restart-s6.md`) **`bootstrapBackend`'s restart arm on the
 crash contract's files, maybe torn** (`walFilesRT`), for the member's snapshot directory of names `γd`: the torn input

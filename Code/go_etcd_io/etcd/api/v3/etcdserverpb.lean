@@ -190,6 +190,41 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   UnimplementedAuthServer_instance : UnimplementedAuthServer.TypeAssumptions
   UnsafeAuthServer_instance : UnsafeAuthServer.TypeAssumptions
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  jencAny_unfold : FuncUnfold jencAny [] jencAny.impl
+  jencBoolPtr_unfold : FuncUnfold jencBoolPtr [] jencBoolPtr.impl
+  jencStringPtr_unfold : FuncUnfold jencStringPtr [] jencStringPtr.impl
+  jencIntPtr_unfold : FuncUnfold jencIntPtr [] jencIntPtr.impl
+  jencInt8Ptr_unfold : FuncUnfold jencInt8Ptr [] jencInt8Ptr.impl
+  jencInt16Ptr_unfold : FuncUnfold jencInt16Ptr [] jencInt16Ptr.impl
+  jencInt32Ptr_unfold : FuncUnfold jencInt32Ptr [] jencInt32Ptr.impl
+  jencInt64Ptr_unfold : FuncUnfold jencInt64Ptr [] jencInt64Ptr.impl
+  jencUintPtr_unfold : FuncUnfold jencUintPtr [] jencUintPtr.impl
+  jencUint8Ptr_unfold : FuncUnfold jencUint8Ptr [] jencUint8Ptr.impl
+  jencUint16Ptr_unfold : FuncUnfold jencUint16Ptr [] jencUint16Ptr.impl
+  jencUint32Ptr_unfold : FuncUnfold jencUint32Ptr [] jencUint32Ptr.impl
+  jencUint64Ptr_unfold : FuncUnfold jencUint64Ptr [] jencUint64Ptr.impl
+  jsonSetErr_unfold : FuncUnfold jsonSetErr [] jsonSetErr.impl
+  jsonDepthErr_unfold : FuncUnfold jsonDepthErr [] jsonDepthErr.impl
+  jenc_int64_unfold : FuncUnfold jenc_int64 [] jenc_int64.impl
+  jdec_int64_unfold : FuncUnfold jdec_int64 [] jdec_int64.impl
+  jenc_HashKVRequest_unfold : FuncUnfold jenc_HashKVRequest [] jenc_HashKVRequest.impl
+  jencA_HashKVRequest_unfold : FuncUnfold jencA_HashKVRequest [] jencA_HashKVRequest.impl
+  jdec_HashKVRequest_unfold : FuncUnfold jdec_HashKVRequest [] jdec_HashKVRequest.impl
+  jdecMember_HashKVRequest_unfold : FuncUnfold jdecMember_HashKVRequest [] jdecMember_HashKVRequest.impl
+  jenc_uint64_unfold : FuncUnfold jenc_uint64 [] jenc_uint64.impl
+  jdec_uint64_unfold : FuncUnfold jdec_uint64 [] jdec_uint64.impl
+  jenc_ResponseHeader_unfold : FuncUnfold jenc_ResponseHeader [] jenc_ResponseHeader.impl
+  jencA_ResponseHeader_unfold : FuncUnfold jencA_ResponseHeader [] jencA_ResponseHeader.impl
+  jdec_ResponseHeader_unfold : FuncUnfold jdec_ResponseHeader [] jdec_ResponseHeader.impl
+  jdecMember_ResponseHeader_unfold : FuncUnfold jdecMember_ResponseHeader [] jdecMember_ResponseHeader.impl
+  jenc_P_ResponseHeader_unfold : FuncUnfold jenc_P_ResponseHeader [] jenc_P_ResponseHeader.impl
+  jdec_P_ResponseHeader_unfold : FuncUnfold jdec_P_ResponseHeader [] jdec_P_ResponseHeader.impl
+  jenc_uint32_unfold : FuncUnfold jenc_uint32 [] jenc_uint32.impl
+  jdec_uint32_unfold : FuncUnfold jdec_uint32 [] jdec_uint32.impl
+  jenc_HashKVResponse_unfold : FuncUnfold jenc_HashKVResponse [] jenc_HashKVResponse.impl
+  jencA_HashKVResponse_unfold : FuncUnfold jencA_HashKVResponse [] jencA_HashKVResponse.impl
+  jdec_HashKVResponse_unfold : FuncUnfold jdec_HashKVResponse [] jdec_HashKVResponse.impl
+  jdecMember_HashKVResponse_unfold : FuncUnfold jdecMember_HashKVResponse [] jdecMember_HashKVResponse.impl
   «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
   «init.2_unfold» : FuncUnfold init.«2» [] init.«2».impl
   NewKVClient_unfold : FuncUnfold NewKVClient [] NewKVClient.impl
@@ -222,6 +257,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   _Auth_RoleAdd_Handler_unfold : FuncUnfold _Auth_RoleAdd_Handler [] _Auth_RoleAdd_Handler.impl
   _Auth_RoleGrantPermission_Handler_unfold : FuncUnfold _Auth_RoleGrantPermission_Handler [] _Auth_RoleGrantPermission_Handler.impl
   import_protoimpl_Assumption : _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.Assumptions
+  import_jsoncodec_Assumption : _root_.Perennial.models_lab.jsoncodec.Assumptions
   import_authpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Assumptions
   import_membershippb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.membershippb.Assumptions
   import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
@@ -397,6 +433,41 @@ attribute [instance] Assumptions.Metadata_instance
   Assumptions.UnimplementedAuthServer_instance
   Assumptions.UnsafeAuthServer_instance
   Assumptions.«init.0_unfold»
+  Assumptions.jencAny_unfold
+  Assumptions.jencBoolPtr_unfold
+  Assumptions.jencStringPtr_unfold
+  Assumptions.jencIntPtr_unfold
+  Assumptions.jencInt8Ptr_unfold
+  Assumptions.jencInt16Ptr_unfold
+  Assumptions.jencInt32Ptr_unfold
+  Assumptions.jencInt64Ptr_unfold
+  Assumptions.jencUintPtr_unfold
+  Assumptions.jencUint8Ptr_unfold
+  Assumptions.jencUint16Ptr_unfold
+  Assumptions.jencUint32Ptr_unfold
+  Assumptions.jencUint64Ptr_unfold
+  Assumptions.jsonSetErr_unfold
+  Assumptions.jsonDepthErr_unfold
+  Assumptions.jenc_int64_unfold
+  Assumptions.jdec_int64_unfold
+  Assumptions.jenc_HashKVRequest_unfold
+  Assumptions.jencA_HashKVRequest_unfold
+  Assumptions.jdec_HashKVRequest_unfold
+  Assumptions.jdecMember_HashKVRequest_unfold
+  Assumptions.jenc_uint64_unfold
+  Assumptions.jdec_uint64_unfold
+  Assumptions.jenc_ResponseHeader_unfold
+  Assumptions.jencA_ResponseHeader_unfold
+  Assumptions.jdec_ResponseHeader_unfold
+  Assumptions.jdecMember_ResponseHeader_unfold
+  Assumptions.jenc_P_ResponseHeader_unfold
+  Assumptions.jdec_P_ResponseHeader_unfold
+  Assumptions.jenc_uint32_unfold
+  Assumptions.jdec_uint32_unfold
+  Assumptions.jenc_HashKVResponse_unfold
+  Assumptions.jencA_HashKVResponse_unfold
+  Assumptions.jdec_HashKVResponse_unfold
+  Assumptions.jdecMember_HashKVResponse_unfold
   Assumptions.«init.1_unfold»
   Assumptions.«init.2_unfold»
   Assumptions.NewKVClient_unfold
@@ -429,6 +500,7 @@ attribute [instance] Assumptions.Metadata_instance
   Assumptions._Auth_RoleAdd_Handler_unfold
   Assumptions._Auth_RoleGrantPermission_Handler_unfold
   Assumptions.import_protoimpl_Assumption
+  Assumptions.import_jsoncodec_Assumption
   Assumptions.import_authpb_Assumption
   Assumptions.import_membershippb_Assumption
   Assumptions.import_mvccpb_Assumption

@@ -908,6 +908,106 @@ directories' rights (a row of `srvCrashImageAt`, not yet there) and the handle (
   `buildConfStateFromV3store.spec` (proved, 99 lines) gets the same folded case and its proof, callers
   `EtcdServer__applyConfChange`, `InvRest`, the server Link.
 
+## Remaining: B1 (2026-12-04, AR-10 graceful)
+
+The axiom `bootstrap.wp_proofRestart` is now implied by the server `Link`'s `wp_bootstrapRestartContract :
+bootstrap.specRestartContract` (its statement; `bootstrapRestartContract_of_core` over `wp_bootstrapRestartBranchT` and
+`wp_bootstrapRestartRecoverT`), which sits in `links_pending`. What it rests on transitively, the pending entries of
+`etc/link-lean-first-server.txt` (`?`) and the pending laws (`=h_…`), computed from the list (the entries the three
+theorems reach; the Link's `include` passes the section's other hypotheses too, which they do not use). Once all are
+proved and linked, the axiom goes and `etcd_restart_safe_single_process` takes the linked theorem. (B1 bridge, 2026-12-04, branch `b1-bridge/2026-12-04`:
+six cleared, 20 left; second commit: `bootstrapWALFromSnapshot` and its torn arm cleared, `recoverSnapshot+T` replaced by
+the three hypotheses its proof rests on (`tornLaw`, `CloneWalCs`, `SizeSnapshot`), 20 left. The server Link imports the WAL Link (as `RnNewStorageLinked` did) and passes its results as
+`=` terms at the hypotheses' file-extension instances, which Lean introduces for the term (`∀ [ExtSemantics Fs.fsExt]
+[Fs.FsSemOk] [HasExt Fs.fsExt], …`); the WAL Link's results that need no WAL ghost names are now stated without its
+section's `[W : WalGS GF]` (`omit W in`, `etc/link_walfs.py`: 247 of them), since the server's `TouchDirAll`/`IsDirWriteable`
+hypotheses have no WAL generation. No axiom, `sorry`, opaque or trusted statement added.)
+
+
+- `ConfState__String`: `raftpb.ConfState.String.spec`, `Spec/go_etcd_io/raft/v3/raftpb/ConfState__String.lean`
+- `config_ServerConfig__advertiseMatchesCluster`: `config.ServerConfig.advertiseMatchesCluster.spec`, `Spec/go_etcd_io/etcd/server/v3/config/ServerConfig__advertiseMatchesCluster.lean`
+- `etcdserver_bootClusterImageR`: `bootClusterImageR.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterImageR.lean`
+- `etcdserver_bootClusterRows`: `bootClusterRows.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterRows.lean`
+- `etcdserver_bootClusterRowsR`: `bootClusterRowsR.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterRowsR.lean`
+- ~~`etcdserver_bootstrapBackendExistFree`~~ **cleared (B1 bridge, 2026-12-04)**: proved, `bootstrapBackendExistFree.wp_proof` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendExistFree.lean`), linked over the WAL Link's `go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist`
+- ~~`etcdserver_bootstrapBackendExistHolds`~~ **cleared (B1 bridge, 2026-12-04)**: proved, `bootstrapBackendExistHolds.wp_proof` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendExistHolds.lean`), linked over the WAL Link's `go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist`
+- `etcdserver_bootstrapBackendMetaSnap`: `bootstrapBackendMetaSnap.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendMetaSnap.lean`
+- ~~`etcdserver_bootstrapClusterWithWAL`~~ **cleared (B1 bridge, 2026-12-04)**: linked, the server Link's `wp_bootstrapClusterWithWAL` (its `IsDirWriteable` the WAL Link's `go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable`)
+- `etcdserver_bootstrapSnapshot`: `bootstrapSnapshot.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`
+- ~~`etcdserver_bootstrapWALFromSnapshot`~~ **cleared (B1 bridge, second commit)**: linked, the server Link's `wp_bootstrapWALFromSnapshot`, over `wp_openWALFromSnapshot` (`openWALFromSnapshot` linked, its WAL callees `OpenWalLinked.lean`'s `srvWal*_linked`)
+- ~~`etcdserver_bootstrapWALFromSnapshot+Torn`~~ **cleared (B1 bridge, second commit)**: linked, `wp_bootstrapWALFromSnapshotTorn`, over `wp_openWALFromSnapshot`
+- ~~`etcdserver_bootstrapWalDirWriteable`~~ **cleared (b1-idw, 2026-12-04, option (A) of the WAL owner and coordinator-E,
+  #50 7399363686/7399376491)**: proved, `bootstrapWalDirWriteable.wp_proof` (`Proof/.../etcdserver/bootstrapWalDirWriteable.lean`),
+  linked over the WAL Link's `fileutil.wp_IsDirWriteableWal walSrvMr`, an `=` term. The new WAL-level spec
+  `fileutil.IsDirWriteable.specWal Mr` (`Spec/.../storage/wal/IsDirWriteableWal.lean`: `walAreaOk walCodec Mr R jr r ∗
+  walAreaRes jr ∗ osCallPerm (callKey R dir) qc ∗ walUnlockedTok ∗ walDiskAtI dir i d`, all given back, the error
+  `fmtErrorOkOrNil`) is proved in `Proof/.../storage/wal/IsDirWriteableWal.lean`: the claim taken out and the lock
+  taken as `wal.Exist` does (`walInv_existStart`), a path lent (`walInv_dirPath`); the create inside
+  `os.WriteFile.specEmptySncN`'s update (new, `Spec/os/WriteFileN.lean`, over `OpenFile.specCreateTruncSncN`) with
+  `walCreateOther_osAUnc` (`BrokenAu.lean`'s `walBroken_osAUnc` generalized from `.wal.broken` names to any name the
+  claim holds that is no `.wal` name; `walBroken_osAUnc` is now its instance, statement unchanged) and the new file
+  lent; a leftover `.touch` lent first (`walInv_lendOther`) and truncated (`WriteFile.specTruncS`); given back
+  (`walInv_unlendOther`); the remove inside `os.Remove.specFileSncNFmt`'s update (new, `Spec/os/RemoveN.lean`: `specFileSncN`
+  with `isPkgInit os` and `fmtErrorOkOrNil`, from `RemoveParts.lean`'s `wp_fileSncNFmt`) with the purge's
+  `walPurgeOther_osAUnc`; then released (`walInv_dirPathRet`, `walInv_existEnd`). The WAL directory claim's shape
+  (`X = walTmps`), `Create`, the boot and `BootTake` unchanged; no WAL invariant statement changed.
+- `etcdserver_isMemberBootstrapped`: `isMemberBootstrapped.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/isMemberBootstrapped.lean`
+- ~~`etcdserver_recoverSnapshot+T`~~ **replaced (B1 bridge, second commit)**: linked, `wp_recoverSnapshotT`, over the three entries below and `ConfState__String` (the plain `recoverSnapshot` is linked too, `wp_recoverSnapshot`, its `ValidSnapshotEntries.specFilesR` from the WAL Link's result: `srvWalVSEFilesR_linked`)
+- `proto_CloneWalCs` (new, from `recoverSnapshot`): `proto.CloneWalCs.spec`, `Spec/google_golang_org/protobuf/proto/CloneWalCs.lean` (PROPOSED, S4-A; to become an instance of `proto.ClonePb.spec` once walpb's conf state is a registered type)
+- `proto_SizeSnapshot` (new, from `recoverSnapshot`): `proto.SizeSnapshot.spec`, `Spec/google_golang_org/protobuf/proto/SizeSnapshot.lean` (PROPOSED, S4-A; to become an instance of `proto.SizePb.spec`)
+- `=h_tornLaw` (new, from `recoverSnapshot+T`): `wal.ValidSnapshotEntries.tornLaw`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/ValidSnapshotEntriesTorn.lean`. Not provable from the WAL's proved spec (its torn disjunct returns any list): it needs a redesign of that disjunct over the pre-crash history, which `s6-wal/2026-12-03`'s `notes/vse-torn-post.md` found false as requested (a torn commit-only `Save` followed by a whole `SaveSnapshot` record), plus the server's facts on the snapshot records of that history
+- `membership_RaftCluster__Member+Mem`: `membership.RaftCluster.Member.specMem`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__MemberMem.lean`
+- `membership_RaftCluster__MemberByName+Mem`: `membership.RaftCluster.MemberByName.specMem`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__MemberByNameMem.lean`
+- `membership_RaftCluster__MemberIDs+Mem`: `membership.RaftCluster.MemberIDs.specMem`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__MemberIDsMem.lean`
+- `membership_RaftCluster__Recover+Folded`: `membership.RaftCluster.Recover.specFolded`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__RecoverFolded.lean` **Not cleared (b1-recover, 2026-12-04): assessed, blocked by `notes/recover-proof.md`'s B1/B3/B5/B7-B10 (trust decisions, coordinator-E #50) and the folded spec's own premise gaps (ledger 2026-12-04: owned case's local member, owned slot vs pool, schema init, claim tokens); its shared case also by #85's `downgradeInfo` in `rcLockInv`. `UpdateCapability` and `MustDetectDowngrade` are proved (2026-12-03); `ClusterVersionFromBackend`/`DowngradeInfoFromBackend` translated, unspecified.**
+- ~~`schema_Validate`~~ **cleared (b1-schema, 2026-12-04)**: restated over the backend's meta view (coordinator-E #50
+  7399376491; ledger 2026-12-04): `metaReadTx rt E View RT ∗ metaViewOpen E View ∗ RT`, `metaReadTx`'s `RLock` now also
+  giving the raw `storageVersion` read (`svRangeSpec`, `InvCindex.lean`); proved over its callees (`unsafeValidate`,
+  `UnsafeDetectSchemaVersion`, the reusable `UnsafeReadStorageVersion`, `newPlan`, `newMigrationStep`,
+  `schemaChangesForVersion`, `trimToMinor`, `localBinaryVersion`, `simpleSchemaChange.upgradeAction`/`downgradeAction`, newly
+  translated), all linked; `schemaInit` gives `MetaStorageVersionName`'s bytes and the `schemaChanges` map, version's fact
+  `V3_5`. `bootstrapBackend`'s four calls read through `bootMetaAt_gate` at `pureMeta γ.m0` (`pureMeta_viewOpen`), lending
+  the reader slot and the apply thread's half; its `backend.ReadTx` hypothesis is gone (`isMetaBackend`'s `ReadTx`).
+- `wal_Create+Srv`: `wal.Create.specSrv`, `Spec/go_etcd_io/etcd/server/v3/storage/wal/CreateSrv.lean`
+- `zap_Logger__Named`: `zap.Logger.Named.spec`, `Spec/go_uber_org/zap/Logger__Named.lean`
+- ~~`=h_touchExisting`~~ **cleared (B1 bridge, 2026-12-04)**: the WAL Link's `fileutil.wp_TouchDirAllExisting`
+- ~~`=h_walExistFiles`~~ **cleared (B1 bridge, 2026-12-04)**: the WAL Link's `wal.wp_Exist walCodec walSrvMr`
+- `=h_walReopenSrv`: `wal.Reopen.specSrv.law`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/WalReopenLaw.lean`
+- ~~`=h_walUnsavedFiles`~~ **cleared (B1 bridge, 2026-12-04)**: the WAL Link's `wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply` (its pending premises `U`, `U.Ok`, `U.SnapCoh`, `WalDecEnvSupply` all proved: `RaftModel/Srv.lean`, `DecEnvSupply.lean`; nothing moved into the server's pending section)
+
+## Handoff (2026-12-04, AR-10 graceful: the graceful contract in the cores' form)
+
+**For the axiom's review (2026-12-04, coordinator-E's OK #50 7399265428):** the restated `bootstrap.wp_proofRestart`
+(`bootstrap.specRestart`, giving `bootstrapRestartContract`) is the crash contract's `bootstrapCrashContract.kept`/`.recover`,
+verbatim, minus three differences: (1) no `M = ∅` premise; (2) `memStorCells M` in the pre, given back on success; (3) the
+snapshot handle's names and removal counter as outer binders (`∀ γd γm c`), its counter `monoNatAuthOwn γm 1 c` lent and
+given back on success (kept: `c ≤ i + 1`; recover: `c ≤ σ.b + 1`, as the crash contract's since `3605e10df6`). The server
+Link proves the same statement from the cores (`wp_bootstrapRestartContract`, pending), modulo "Remaining: B1".
+
+**Done**: the cores (`bootstrap.specRestartBranchAt`/`specRestartRecoverAt`, their `…T` and plain instances) take a held
+resource `Rk`, lent to the revival's take (`Tk x j -∗ Rk -∗ £ 1 -∗ …`) and given back on success; `bootstrapBackend.
+specRestartAt` threads it (`recoverSnapshot`'s `Kr`). The crash contract's `_of_core`s use `Rk := True` (statement
+unchanged). `bootstrapRestartContract` restated as kept/recover's statements without `M = ∅`, with `memStorCells M` and
+the snapshot handle and removal counter lent and given back (recovery: counter at most `σ.b + 1`);
+`bootstrapRestartContract.kept_of_core`/`recover_of_core`/`bootstrapRestartContract_of_core` (Rk := the counter),
+`bootGo.restartNamesOk`, `bootstrap.wp_proofRestartContract`, the Link's `wp_bootstrapRestartContract` (pending). The
+axiom kept, its statement the new contract. `NewServer.wp_proofRG` supplies the new pre from `srvDiskImageAt` and the raft
+log invariant (B4 by raft's durable log view, `baseTerm0_of_full`; `srvTermPos` by `srvTermPos_of_cluster_holds`); its
+`.snap.db` branch takes the file with `snapDir_takeQ` (new, `Net.lean`: the take whose update also keeps a `Q` outside
+the seal), so the raised counter is kept for the contract. No premise of a top-level statement or of etcdstart changed.
+
+**Note**: the crash contract's recovery case (`snapHeld j … R'` and, separately, the counter with `c ≤ σ.b`) cannot be
+met when the caller takes the file out of the directory itself (the take raises the counter to `j + 1 = σ.b + 1`): the
+graceful form's `c ≤ σ.b + 1` is the satisfiable bound; the crash caller (`NewServer.wp_proofC`, WIP) will need the same.
+
+**Follow-up (2026-12-04, etcd-grove-03's t7, #50 7397346495)**: the crash contract's snapshot rows are now the graceful
+form's: `bootstrapCrashContract.kept`/`.recover` take the names `γd γm` and the counter's value `c` as binders (until then
+an `∃` inside the pre), the pre `⌜γ.snapLoc id = some γd ∧ c ≤ i + 1⌝` (kept) or `⌜… ∧ c ≤ σ.b + 1⌝` (recover; until then
+`snapSaved γd j ∗ (⌜c ≤ σ.b⌝ ∨ ⌜c = σ.b + 1⌝ ∗ fileAt …)`, unsatisfiable after the caller's own take) with the handle and
+`monoNatAuthOwn γm 1 c`, and the success post gives back `monoNatAuthOwn γm 1 c` (the same `c`, so `≤ i + 1`, resp.
+`≤ σ.b + 1 = j + 1` at the restart's index `j`); `kept_of_core`/`recover_of_core` pass the counter as `Rk`. Proved
+statement, unlinked users only; no trust change.
+
 ## Handoff (2026-12-03, twelfth session)
 
 **Done** (Packet: G14 applied and the contract assembled; `NewServer.specC` without `#HbootC`): G14 in the crash

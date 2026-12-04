@@ -6,8 +6,9 @@
 #      definitions unfolded (`nomention`), but the axioms that only consume it (`allow-mention`, each
 #      added after checking that it does; none yet: monitorClusterVersions and monitorStorageVersion are
 #      the candidates #84 names).
-# Its baseline is the failures today (`missing`, `mention` lines): raft enters only through the axiom
-# `NewServer_dist`, so every `require` is missing and the dist axioms mention the ghost state. `--check`
+# Its baseline is the failures today (`missing`, `mention` lines): until #84 S4 (2026-12-04) raft entered only
+# through the axiom `NewServer_dist`, so every `require` was missing; now `NewServer_dist` is proved and only
+# `EtcdServer.Put`/`Range` are missing, and the other dist axioms mention the ghost state. `--check`
 # fails on a new failure and on one gone; `--check --update` only removes lines. The axioms, `sorry`s
 # and opaques of these roots are etc/tcb-collections/etcd-dist.txt's business: `axioms` below restricts
 # this collection's own baseline to none of them.
@@ -39,15 +40,6 @@ mention EtcdServer.monitorStorageVersion.wp_proof srvRaftNode
 mention etcd_dist.NewPeerHandler_dist.wp_proof raftPropose
 mention etcd_dist.NewPeerHandler_dist.wp_proof srvRaftLogInv
 mention etcd_dist.NewPeerHandler_dist.wp_proof srvRaftNode
-mention etcd_dist.NewServer_dist.wp_proof isNode
-mention etcd_dist.NewServer_dist.wp_proof nodeBoot
-mention etcd_dist.NewServer_dist.wp_proof raftPropose
-mention etcd_dist.NewServer_dist.wp_proof raftState
-mention etcd_dist.NewServer_dist.wp_proof srvRaftLogInv
-mention etcd_dist.NewServer_dist.wp_proof srvRaftNode
-mention etcd_dist.PeerServe_dist.wp_proof raftPropose
-mention etcd_dist.PeerServe_dist.wp_proof srvRaftLogInv
-mention etcd_dist.PeerServe_dist.wp_proof srvRaftNode
 mention etcd_dist.RequestProgress_dist.wp_proof etcdSvc
 mention etcd_dist.RequestProgress_dist.wp_proof srvRaftLogInv
 mention etcd_dist.Serve_dist.wp_proof etcdSvc
@@ -99,10 +91,5 @@ mention etcd_dist.view.Lease_LeasesGranted_dist.wp_proof etcdSvc
 mention etcd_dist.view.Lease_LeasesGranted_dist.wp_proof srvRaftLogInv
 mention etcd_dist.view.Lease_LeasesLive_dist.wp_proof etcdSvc
 mention etcd_dist.view.Lease_LeasesLive_dist.wp_proof srvRaftLogInv
-missing EtcdServer.Process.wp_proof
 missing EtcdServer.Put.wp_proof
 missing EtcdServer.Range.wp_proof
-missing node.Propose.wp_proof
-missing node.ReadIndex.wp_proof
-missing node.run.wp_proof
-missing raft.Step.wp_proof

@@ -44377,3 +44377,368 @@ generated (`TYPES_ETCD`). Built on batch B's gated head (`4923ef556f`), then `or
   `Event`). None is blocked by the recursion question.
 - **cachedsize allow-list**: batch A's flat argument for both types (no message field; `Compare`'s members are read
   through their wrappers' fields, no cache).
+
+## Mutually recursive functions: one proof module per recursive group (2026-12-03 · #37 S4.3 batch E · branch `pb37-s43e/2026-12-03`, helper pb37-h-s43e; coordinator-E approved option (a), #37 7395305331)
+
+**The problem** (batch C's stop, the entry above): the layout gives each Go function one proof module
+(`Proof/<pkg>/<F>.lean`, `<F>.wp_proof` taking its callees' specs as hypotheses) and a `Link` applies each
+proof to its callees' results. Functions that call each other cannot be linked that way: the generated
+`RequestOp.PbModelSize` calls `TxnRequest.PbModelSize` on its `request_txn` member, which calls
+`RequestOp.PbModelSize` on each element of `success`/`failure`, so each proof would take the other's spec
+and the `Link` would be circular. A self-recursive function (raft's `Message.PbModelSize`) is no problem:
+its proof proves its own triple by induction on the content inside one `wp_proof`.
+
+**Decision (option (a) of batch C's entry):** a mutually recursive group is proved in **one** module, by
+induction (on the content, or the decoder's depth) of the members' triples together, and that module
+declares the `wp_proof` of every member, each taking the group's callees outside the group (a joint lemma
+the members project from is `private`). Every member keeps its own spec file (`Spec/<pkg>/<F>.lean`, one
+`<F>.spec`); the group's proof module is its first member's proof file, and the other members have none.
+The groups are listed, one per line, in `etc/recursive-groups.txt` (`<group's proof file>: <other
+members>`), and this is the only exception to "a proof file proves its one function" the tools accept:
+
+- `etc/recursive_groups.py --check` (in `etc/gates.sh`'s api section; reads the sources only): every listed
+  group's proof file and every member's spec file exist, no member but the first has a proof file, and the
+  group's proof file declares, as public theorems `….wp_proof`, exactly its members';
+- `etc/gen-interface.py --layout`: a listed group's proof module must expose every member's `wp_proof`
+  (and no other name); any other proof module still exposes only its own;
+- `etc/gen-link.py`: a member's proof module (its import, and the file it reads for premises) is its
+  group's (`proof_module`, `proof_path`), so each member's result is `<T>.wp_<M> := <T>.<M>.wp_proof
+  <callees>` as for any function, its callees outside the group.
+
+*Rejected*: (b) depth-indexed specs (`spec_n`, each proof taking the other's `spec_n` for `spec_(n+1)`,
+the linking module closing `∀ n`): no layout exception, but specs a client instantiates at a bound. *Not
+taken, recorded for later*: the Löb pattern of raft's `Message.PbModelDecode`/`PbModelDecodeField`
+(this file, "Mutual recursion by Löb": one member's proof inlines the other's body, a core lemma in a defs
+module taking the first's triple as a persistent Iris proposition, so the other's `wp_proof` takes the
+first's spec and the `Link` stays acyclic). It needs no exception either, but duplicates each body's proof
+into a core lemma per member; for a group of two types and five methods the joint proof is the shorter.
+
+## The protobuf boundary's stage S4.3 batch E: `RequestOp` and `TxnRequest`, the first mutually recursive types (2026-12-03 · #37 S4.3 · branch `pb37-s43e/2026-12-03`, helpers pb37-h-s43e and pb37-h-s43e2)
+
+Continues batch C ("the mutual recursion stopped at a design question") under the layout exception above.
+`PbCodecOk` and `PbOwnedOk` proved and closed at `RequestOp` (`pbReqOpC`, `pbReqOpO`) and `TxnRequest`
+(`pbTxnReqC`, `pbTxnReqO`) in `PbTxnRequestCodecOkLinked.lean` (`#print axioms`: Lean's only). Nothing registered,
+nothing of grpc's touched; no axiom, `sorry`, opaque, `TrustedCode` or premise added;
+`PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` unchanged.
+
+- **The content** (`PbTxnRequestWire.lean`): one mutual nested inductive (`ReqOpN TxnReqC`, `TxnReqC` with
+  `List` children); size, encoding, levels by structural recursion. **The decoder is depth-indexed**
+  (`reqOpDecodeD d`, `txnReqDecodeD d`: `none` at depth 0, as the generated `PbModelDecode`; a nested message at
+  `d - 1`), so Go's recursion limit is modelled: `proto.Unmarshal` is the decoder at 10000, and the round trip
+  holds for a content nested within it (`reqOpDecodeC_enc`'s `reqOpDepth c ≤ pbRecursionLimit`). That is the
+  model's `marshals` (`pbReqOpM`, `pbTxnReqM`): Go's `Marshal` writes a deeper message, which `Unmarshal` refuses,
+  so the round-trip contracts claim nothing of it (`PbCodecOk`'s append and unmarshal clauses already take
+  `marshals`; the earlier types' `marshals` were `True` or UTF-8 validity).
+- **The objects** (`PbTxnRequest.lean`, `PbTxnRequestOwn.lean`): mutually recursive predicates by structural
+  recursion (frozen `reqOpRoC`/`txnReqRoC`, carrier views, witnesses `reqOpFresh`/`txnReqFresh`, decoding state
+  `reqOpDecSt`/`txnReqDecSt`), each list-valued one (`reqOpsRoC`, `reqOpsFresh`, `reqOpsDecSt`) a recursive
+  function with `_to`/`_of` lemmas to the `[∗list]` the proofs use (a `[∗list]` inside the mutual definition is
+  not structural). The oneof's member while decoded (`reqOpUDec`) is the interface nil or a non-nil wrapper owned
+  whole, decoded in place when the record is of the same member, else into a new wrapper and an empty message that
+  the generated `PbModelDecodeField` installs only once decoded. A decode ends with every sub-message frozen
+  (`reqOpDecSt_freezeRo`, recursively: `pbMsg_alloc` at every level), the owned object holding frozen
+  sub-messages (s4-design amendment 1). Trees: `RequestOp`'s oneof unset (as `Compare`'s), `TxnRequest`'s lists
+  of pointers to their elements' trees.
+- **The proofs, one module per recursive group** (`etc/recursive-groups.txt`): `RequestOp__PbModelSize` (both
+  `PbModelSize`s), `RequestOp__PbModelAppend`, `RequestOp__PbModelMergeFrom` by induction on the content's (the
+  source's) size: a private `*_joint : ∀ N, (∀ c, size c < N → triple c) ∧ (∀ t, size t < N → triple t)`, each
+  level's step proved as a one-function proof over the other type's triple below `N` (`reqOpSize_step`,
+  `txnReqSize_step`, ...), a sub-message's size being below its parent's; `RequestOp__PbModelDecode` (both
+  `PbModelDecode`s and both `PbModelDecodeField`s) by induction on the depth: the fields at `d + 1` over the
+  decoders at `d`, the decoders at `d + 1` over the fields at `d + 1`, the decoders at 0 failing at once. The
+  owned size variants (`wp_proofOwned`) call the frozen group's specs (a frozen member or element), so they are not
+  recursive; they sit in the group's module (`etc/recursive_groups.py` checks only `….wp_proof`s). Shared
+  bookkeeping (a sub-message's witness out of its parent's, new empty messages, the member's intro/elim) is the
+  defs module `PbTxnRequestFresh.lean`, as the import tiers require.
+- **Cost**: about 6,000 lines with the previous helper's wire and object files; the method proofs were generated
+  from batch A-C's files by scratch scripts (`/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s43e2/gen/`, not checked
+  in). Each group checks in under a minute.
+- **Left**: `ResponseOp`/`TxnResponse` (their leaf responses' `PbModelDecode` specs require depth ≥ 2 and are to
+  be generalised to every depth first), then the watch types.
+- **The size-cache argument** (`etc/cachedsize-allow.txt`): DeleteRangeResponse's nested argument, by induction on
+  the content; the proof files' abbreviations restate the specs at one content.
+
+## The protobuf boundary's stage S4 at QuePaxa: the `Consensus` messages' wire models (2026-12-04 · #37 S4 · branch `pb37-qpx/2026-12-04`, helper pb37-h-qpx)
+
+- **Where, and in which namespace.** `QuePaxa/{Spec,Proof}/raxos/replica/src/`, one file set per Go type as etcd's
+  (`<T>__PbModel*.lean`, `Pb<T>{Wire,,CodecOk,CodecOkLinked}.lean`); the definitions in `Perennial.EtcdGrove.QpxPb`
+  (opening `EtcdPb` for the shared wire helpers: `lenF`, `varF`, `varSize`, `bytesRep*`, ...), the specs and proofs
+  named `Qpx<GoType>.PbModel*.spec`/`.wp_proof` in `Perennial.EtcdGrove` (a bare `Empty.…` would sit beside Lean's
+  `Empty`). The files import etcd's pure wire modules only (`PbPutRequestWire`, `PbLeaseTimeToLiveResponseWire`):
+  never an etcd object file, whose imports bring etcd's translation into the QuePaxa part (`ufWire_nilSchema` is
+  restated as `qpUfWire_nilSchema` for that reason).
+- **The schemas are hand-written** (`PbConsensusSchema.lean`, all 14 message types, nested ones included), as
+  `client.ClientBatch`'s `cbSchema`: `etc/gen-pbschema.py` has no QuePaxa target (QuePaxa is a Go module of its own,
+  and its descriptors are not in `examples/`'s module). They are not trusted the way `PbSchema.lean`'s are: each
+  `PbCodecOk` here is proved from the generated methods, whose `PbModelDecodeField` fixes which records are known,
+  so a wrong schema fails the proof (`known_<t>` and the `Step_*` lemmas) rather than the claim.
+- **A repeated `string` field** (new: `DecideRequest.ids`, `DecidedSlot.ids`): the content is `List (List w8)`
+  (`GoString` is `List w8`), the encoding `PbLeaseTimeToLiveResponseWire.lean`'s `bytesRep*` (one record per element,
+  an empty one included), the decoder appends a record iff it is valid UTF-8 (else the decode fails), so a content
+  **marshals** iff every element is UTF-8 (the Append spec's premise; the encoder appends an invalid element and then
+  returns an error). The object holds the slice of strings directly (`s1 ↦*□ c.ids`, no per-element points-to): the
+  flat shape of `DeleteRangeRequest`'s bytes fields; decoded and merged-into objects keep its capacity
+  (`ownSliceCap GoString`), since `PbModelDecodeField` and `PbModelMergeFrom` append to it.
+- **Templates**: `Empty` is `LeaseLeasesRequest`'s files renamed; `DecideRequest` `AuthRoleAddRequest`'s with the
+  string made repeated; `Decisions.DecidedSlot` `DecideRequest`'s with two `int64`s around the slice;
+  `ProposerMessage.DecidedSlot` its files renamed (the same message); the `SingleMessage`s `AuthRoleAddRequest`'s;
+  `Decisions` `LeaseLeasesResponse`'s without its `Header`; `DecideResponse.ClientBatch` `Decisions`' with an `int64`
+  and a `string` beside the repeated field; `ProposerMessage.ClientBatch` its files renamed. QuePaxa's structs put
+  `sizeCache` before `unknownFields` (protoc-gen-go v1.27): every struct pattern and literal reordered.
+- **`DecideResponse`** (2026-12-04, helper pb37-h-qpx2, branch `pb37-qpx2/2026-12-04`): `Decisions`' files with the
+  nested element `DecideResponse.ClientBatch` (which holds `SingleMessage`s of its own). The element's frozen fields
+  `qpDrBatchFz` are its `Cells` (its elements' `Fz` included); a decoded element is frozen to its `RoC` by
+  `qpDrBatchDecSt_freezeRo` (its `SingleMessage`s frozen first, `qpDrSinglesDec_freeze`, then its fields persisted and
+  `pbMsg_alloc`): `qpDrBatchDecSt_freeze` already named the owned-object freeze. The list lemmas carry the element's whole
+  `qpDrBatchUfValid`; the levels flatten the elements' (`flatMap qpDrBatchLevels`); a content marshals iff every element's
+  `Id` and messages are UTF-8. The element's `Size` spec takes `cached = true → fr = true`, discharged by the parent's own
+  premise (the owned proof picks `fr = cached` per branch); its `Append` spec takes the element's `SubFresh`, taken from
+  its witness (`qpDrBatchFresh_subIf`), and the size bound (`qpDrBatchAppend_bound`, from the parent's). The decode needs
+  `depth ≥ 3` (`Decode`/`DecodeField` specs): an element is decoded at `depth - 1`, whose own `DecodeField` needs 2.
+  `PbDecideResponse_ClientBatchCodecOkLinked.lean` (and `ProposerMessage`'s) gain `wp_PbModelDecode` and
+  `wp_PbModelMergeFrom` for a parent's `Link`.
+- **`RecorderResponse.Proposal`** (same helper): `Decisions.DecidedSlot`'s files with three `int64`s
+  (`priority`, `proposer_id`, `thread_id`) before the repeated string (`ids = 4`). The scalar blocks of `Size` are
+  generated from `DecidedSlot`'s `Index` block (scratch `rr_size.py`: one set/unset lemma pair, `qpRrProp_stX`/`st0`,
+  over the running sum `A`; `qpRrPropPre` the scalars' part, whose defining equation `omega` needs as a hypothesis);
+  `Append`'s likewise (`qpRrPropPreB`, the bytes before the strings: a separate name, both proof modules meet in the
+  linking module).
+- **`RecorderResponse`** (2026-12-04, helper pb37-h-qpx3, branch `pb37-qpx3/2026-12-04`): `mvccpb.Event`'s files (scratch
+  `pb37-h-qpx3/gen/ren.py`, a rename, then by hand) with the enum an `int64` (`S`, as `RecorderResponse.Proposal`'s scalars:
+  no sign extension, so the decoded size is bounded by the input, not twice it) and the flag `ClientBatchesNotFound` added
+  after the sub-messages (`boolF 4`, its size `qpRrBoolSize`, a named function for `omega`; decoded as `decide (n ≠ 0)`;
+  in `Size`/`Append` a `wp_if_destruct` on the flag after the sub-messages' cases, `EncodeBool` then `SizeVarint` or
+  `AppendVarint`, as `PutRequest`'s). The sub-messages are `Proposal`s where `Event`'s are `KeyValue`s: frozen
+  (`optQpRrProp`, `optQpRrPropFz`, `qpRrPropFz`), decoded in place (`optQpRrPropDec`), frozen after decoding by
+  `qpRrPropDecSt_freezeRo` (new: the `Proposal`'s own files only had the owned object). Unlike a `KeyValue`, a
+  `Proposal` can fail to decode (an element not UTF-8) and can fail to marshal: **a content marshals iff every present
+  `Proposal`'s `ids` are UTF-8** (`qpRrMarshals`), which the `Append` spec takes and passes to each `Proposal`'s; the
+  decoder's validity carries both the unknown fields and the UTF-8 (`qpRrPropOk`, `qpRrPropDecodeInto_ok`), so a decoded
+  content marshals (`qpRrDecodeC_valid`). Linked over `PbRecorderResponse_ProposalCodecOkLinked.lean`'s results.
+- **`ProposerMessage.Proposal`** (2026-12-04, helper pb37-h-qpx4, branch `pb37-qpx4/2026-12-04`): `RecorderResponse.Proposal`'s
+  scalars and strings with `DecideResponse`'s repeated element field (`client_batches = 5`, its elements
+  `ProposerMessage.ClientBatch`es), every file assembled from the two types' files (scratch `pb37-h-qpx4/gen/`: each
+  renamed, `ren_dr.py`/`ren_rrp.py`, then spliced by `asm_size*.py`, `asm_app.py` and by hand). The content holds both
+  lists (`ids`, `batches`); a content **marshals** iff every string is UTF-8 and every element's `Id` and messages are
+  (`qpPmPropMarshals`, the `Append` spec's premise and the round trip's). The objects are `DecideResponse`'s (`OwnP l c sc
+  ss ps`, the witness the level's flag and the elements' `qpPmPropSubFresh`) with the scalar fields and `Ids` added
+  (`qpPmPropFields`, as `RecorderResponse.Proposal`'s: the carrier holds them `↦□` with the strings `↦*□`, the owned
+  object `Ids` at some fraction, the decoded one `Ids` with its capacity). The proofs run the two templates in sequence:
+  `Size` the scalar joins and the `Ids` loop (`qpPmPropPre0`, then `qpPmProp_idsStep`) before the element loop, whose
+  starting sum is `qpPmPropPre` (scalars and strings); `Append` likewise, the bytes before the elements
+  `qpPmPropPreBI`, the element's size bound `qpPmBatchAppend_bound` over any prefix bounded by `qpPmPropPreBI_le`; the
+  second loop's index and element hypotheses renamed (`i1`/`e1` for the first) as `ConfState`'s. `DecodeField` and
+  `Decode` take `depth ≥ 3` (an element decoded at `depth - 1`). `PbProposerMessage_ProposalCodecOkLinked.lean` gives
+  `wp_PbModelDecode` and `wp_PbModelMergeFrom` for `ProposerMessage`'s `Link`.
+- **`ProposerMessage`** (2026-12-04, helper pb37-h-qpx5, branch `pb37-qpx5/2026-12-04`): `RecorderResponse`'s files with
+  one optional sub-message (`P`, a `ProposerMessage.Proposal`) and three `int64`s (`sender`, `index`, `S`), and
+  `Decisions`' repeated element field (`decidedSlots = 5`, its elements `ProposerMessage.DecidedSlot`s), each file
+  assembled from the two types' and `ProposerMessage.Proposal`'s (scratch `pb37-h-qpx5/gen/`: `mksize.py`, `mkapp.py`,
+  `mkcok.py` and Python splices). The `Proposal` is frozen as `DecideResponse` freezes its elements: its
+  `ClientBatch`es first (`qpPmBatchesDec_freeze`), then its fields (`qpPmPropDecSt_freezeRo`); the carrier holds its
+  `qpPmPropFz` (its `Cells`, its elements' `Fz` included). A content **marshals** iff its `Proposal` marshals and every
+  `DecidedSlot`'s strings are UTF-8 (`qpPmMarshals`). The decoder's validity carries the `Proposal`'s unknown fields at
+  every level and its strings' UTF-8 (`qpPmPropOk`, `qpPmPropDecodeInto_ok`, from `qpPmPropFold_valid`): no lemma that
+  a decoded `ClientBatch`'s `Id` and messages are UTF-8 was needed, since `Unmarshal` and the `PbCodecOk` proof use only
+  the decoded content's `qpPmUfValid` (`qpPmDecodeC_valid`), as `RecorderResponse`'s use only its `.1`. The proofs:
+  `Size` joins the two first `int64`s (`wp_join`), splits on the `Proposal` (its `PbModelSize(cached)` under its
+  witness, `qpPm_pStep`; uncached, its witness kept as `HPw` until the post), joins `S`, then runs `Decisions`' element
+  loop from `qpPmPre`; `Append` normalises the bytes before the `Proposal` (`qpPmB2`), gives the `Proposal`'s
+  `PbModelAppend` its elements' witnesses (`qpPm_propFresh_sub`) and its size bound (`qpPmPAppend_bound`), then
+  `Decisions`' loop from `qpPmPreB` (`qpPmEnc_preB`); `MergeFrom` is `RecorderResponse`'s for the scalars and the
+  `Proposal` (32 goals into the loop, 70 s), then `Decisions`' loop over the content so far (`qpPmMergeAt`).
+  `DecodeField` and `Decode` take `depth ≥ 4` (the `Proposal` decoded at `depth - 1`, which needs 3).
+- **Stage S4 at QuePaxa is complete**: every `Consensus` message and nested type (all 14 of `PbConsensusSchema.lean`)
+  has `PbCodecOk` and `PbOwnedOk` proved and closed in its `…CodecOkLinked.lean` (`#print axioms`: Lean's three).
+  Nothing is registered (`pbModelOf`); wiring them into `PerTypeConsensus.lean`/`Msg.lean` is the pb37 lead's.
+
+
+## The protobuf boundary's stage S4.3 batch E, the response side: the leaves at every depth, `ResponseOp` and `TxnResponse` (2026-12-03 · #37 S4.3 · branch `pb37-s43e/2026-12-03`, helpers pb37-h-s43e3 and pb37-h-s43e4)
+
+Continues the entry above (item 2 of the lead's briefs). `PbCodecOk` and `PbOwnedOk` proved and closed at
+`ResponseOp` (`pbRespOpC`, `pbRespOpO`) and `TxnResponse` (`pbTxnRespC`, `pbTxnRespO`) in
+`PbTxnResponseCodecOkLinked.lean` (`#print axioms`: Lean's only). Nothing registered, nothing of grpc's touched; no
+axiom, `sorry`, opaque, `TrustedCode` or premise added; `PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` unchanged.
+
+- **The leaves at every depth** (ledger entry 2026-12-03). `RangeResponse`, `PutResponse` and
+  `DeleteRangeResponse` hold sub-messages (a `ResponseHeader`, `KeyValue`s) that their generated
+  `PbModelDecodeField` decodes at `depth - 1`, which fails at 0; their specs premised `depth ≥ 2`, which
+  `ResponseOp.PbModelDecodeField` (its member at `depth - 1`, any depth down to 0) cannot meet. Each leaf gets a
+  depth-indexed decoder beside its depth-free one, in its wire file: `…ApplyKD d` (a sub-message's record `none` at
+  `d = 0`, else `…ApplyK`), `…FoldD`, `…DecodeW d` (the record loop at sub-depth `d`), `…DecodeD` (`none` at 0,
+  `…DecodeW d` at `d + 1`), `…StepD d`, with the loop lemmas cloned from the depth-free ones (`…DecodeW_step`,
+  `…StepD_drop`, `…StepD_len`, `…StepD_other`), the agreement from depth 2 on (`…DecodeD_succ_succ`,
+  `…StepD_succ`) and at every depth where it succeeds (`…DecodeD_some`: it fails more, never differently). The
+  specs' posts are `…DecodeD (uint.nat depth)` and `…StepD (uint.nat depth - 1)` (at `1 ≤ depth`); the proofs
+  split once on `d = 0` at each sub-message call (scratch `gen/leaffield.py`); `PbModelUnmarshal`'s proofs (depth
+  10000) rewrite by `…DecodeD_succ_succ`, nothing else changed.
+- **The leaves' exact depth** (`…Depth c`: 2 if the message holds a sub-message, else 1) with the round trip at it
+  (`…DecodeD_enc`; at depth 1 the encoding has no sub-message record, `…Recs_other`, `…FoldD_other`), so
+  `respOpDepth` (a member's depth plus one) is the decoder's exact requirement, as `reqOpDepth`: `marshals` will
+  not under-claim a leaf without sub-messages at the limit.
+- **The wire model** (`PbTxnResponseWire.lean`, over `PbTxnRequestWire.lean`'s `msgLen`, `msgRec`, `atDepth`,
+  `pbRecursionLimit`): `RespOpN`/`RespOpUN` as `ReqOpN`/`ReqOpUN` (the member field `resp`), `TxnRespC.mk header
+  succeeded responses uf` (one inductive nested through `RespOpN`); the header decoded in place at `depth - 1`
+  (`atDepth`, merging into the header if set, as `RangeResponse`'s), the flag as a `bool`'s, each element of
+  `responses` decoded from empty and appended; the size's flag term is `txnBoolSize` (a named function, not an
+  `if`: two `if b = true` terms with different `Decidable` instances are different atoms to `omega`); the levels
+  include the leaves' own levels (`rangeRespLevels`, ...: a response leaf has sub-levels, so the wire file imports
+  the leaves' object modules). Generated from the request side's file by renaming (scratch `gen/ren.py`) with the
+  `TxnResponse`-specific parts written anew.
+- **The objects** (`PbTxnResponse.lean`, `PbTxnResponseOwn.lean`, `PbTxnResponseFresh.lean`), as the request
+  side's: a response leaf member's carrier view (`rangeRespFz`, ...) is its `…Cells` (its frozen sub-messages'
+  fields included) with its unknown fields, so two views agree on the content itself; a decoded leaf member is
+  frozen to its `roC` by freezing its sub-messages first (`rangeRespDecSt_freezeRo`, `optHdrDec_freeze`, then
+  `pbMsg_alloc`), where the leaves' own `…DecSt_freeze` gives their owned object. `TxnResponse`'s header is
+  `RangeResponse`'s (`optHdrFz`/`optHdr`/`optHdrDec`, its witness `hdrOptFresh`), its flag a frozen `bool`, its
+  operations the request side's list predicates (`respOpsFz`, `respOpsRoC`, `respOpsFresh`, `respOpsDecSt`). The
+  generic list lemmas (`txnSz_*`) and `mkOk_inj` come from the request side's modules, which these import.
+- **The proofs** (the four groups, generated from the request side's by `ren.py` with `TxnResponse`'s level written
+  anew, scratch `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s43e4/gen/`): the response leaves' size and decode specs
+  take `cached → fr` and the depth-indexed decoder, so the member's leaf cases follow the request side's transaction
+  case (the leaf's spec at `depth - 1`, `respOpDec_depth1`); a response leaf's cached append runs under its own
+  witness (`rangeRespAppendRo` takes `rangeRespFresh`, `…Fresh_subG` hands its sub-messages' witnesses to the leaf's
+  `PbModelAppend`). `TxnResponse`'s header and flag are each one `wp_join … at next` with the case split inside
+  (`cases` on `t.header`, `t.succeeded`), so the loop over the operations is proved once per `cached`; in
+  `PbModelSize` the `cached` pointer is kept at a variable `cb` across the join (the join's assertion cannot name the
+  `cases`'d `cached`), substituted back after it. `PbModelMergeFrom` merges the header in place or into a new empty one
+  (`txnRespMergeC`: `src`'s flag set wins, as `RangeResponse`'s `More`). Each group checks in under a minute.
+- **The size-cache argument** (`etc/cachedsize-allow.txt`, 15 entries): the request side's.
+
+## The protobuf boundary's stage S4.3 batch G: `mvccpb.Event`, `WatchCreateRequest`, `WatchRequest`, `WatchResponse` (2026-12-04 · #37 S4.3 · branch `pb37-s43g/2026-12-04`, helper pb37-h-s43g; continued by pb37-h-s43h, pb37-h-s43i, pb37-h-s43j)
+
+`mvccpb.Event` (`pbEventC`, `pbEventO`, `Proof|Spec/go_etcd_io/etcd/api/v3/mvccpb/`) gets `PbCodecOk` and `PbOwnedOk`,
+closed (`PbEventCodecOkLinked.lean`, `#print axioms`: Lean's three). It is `PutResponse`'s files with both sub-messages
+`KeyValue`s (`kv`, `prev_kv`) and `Type` an `int32` enum as `RangeRequest`'s (decoded size at most twice the input). In
+`Size` and `Append` the enum field's `if` is joined (`wp_join`), so the code after it is proved once. Cached-size
+allow-list entries as `PutResponse`'s nested argument. Nothing registered; no axiom, `sorry`, opaque, `TrustedCode` or
+premise added. Stopped early for the crash line (#50): `WatchCreateRequest` (packed repeated enum `filters`, raft's
+`packedVarints`; its DecodeField/Decode specs take `watchCreateReqFLen c + bs.length < 2^63`, as `ConfState`'s) is
+partial outside the tree (the lead's scratch `pb37-h-s43g/wip/`); `WatchRequest`, `WatchResponse` not started.
+
+**`WatchCreateRequest`** (helper pb37-h-s43h, finishing pb37-h-s43g's WIP; `pbWatchCreateReqC`, `pbWatchCreateReqO`):
+`PbCodecOk` and `PbOwnedOk` closed (`PbWatchCreateRequestCodecOkLinked.lean`, `#print axioms`: Lean's three). Its packed
+repeated enum `filters` is the first packed field of an etcd type:
+- **Content and wire**: `filters : List w32`, written iff non-empty as one length-delimited record of its elements'
+  varints, each sign-extended to 64 bits (`wcrPack`); the decoder takes a varint record (its value appended) and a
+  packed record (raft's `packedVarints`, each value truncated to 32 bits; `none` if one does not parse), so a
+  known record's effect is an `Option` (`watchCreateReqApplyK`). An enum re-encodes in up to twice its bytes
+  (decoded size at most twice the input), and `DecodeField`/`Decode` take `watchCreateReqFLen c + bs.length < 2^63`
+  (the packed case's `make(len, len+count)`, as `ConfState`'s `csLen`), which `Unmarshal` discharges (the list empty).
+- **Proofs**: `Size` and `Append` loop over the filters inside the field's joined `if` (`wp_join`; the running sum
+  `(wcrPack (fs.take j)).length`, the buffer `p` holding `wcrPack (fs.take j)`), the rest generated from batch C's
+  `genrr.py` output by renumbering; `DecodeField`'s packed case is raft's `ConfState` `Voters` block at `int32`
+  (with the `j` loop's condition reduced by hand: `wp_if_destruct` leaves it unreduced there, as in
+  `RawNode__AdvanceAbs.lean`); `MergeFrom` appends a non-nil source list. Two more instances of the kernel's
+  auxiliary-lemma quirk ("stage S3d"): a `by omega` inside an `all_goals` block, and the unknown-record case's `word`s
+  once a new alternative precedes it; both moved to standalone lemmas (`wcr_bound9`, `wcr_unk_facts`). A path the
+  `if`s exclude (`¬ W64 5 = W64 5`, left by `repeat' wp_if_destruct`) is closed by `contradiction` first.
+- Cached-size allow-list: batch A's flat argument. Nothing registered; no axiom, `sorry`, opaque, `TrustedCode` or
+  premise added.
+
+**`WatchRequest`** (helper pb37-h-s43i; `pbWatchReqC`, `pbWatchReqO`): `PbCodecOk` and `PbOwnedOk` closed
+(`PbWatchRequestCodecOkLinked.lean`, `#print axioms`: Lean's three). A oneof of three message members and no other
+field: `RequestOp`'s shape (batch E) without the recursion, so its files are `RequestOp`'s with the transaction
+member and the induction removed (generated from them by scratch scripts, `pb37-h-s43i/gen/`):
+- **Content and wire** (`PbWatchRequestWire.lean`): a plain structure (`WatchReqC`, the member `WatchReqU`); the
+  decoder depth-indexed as `RequestOp`'s (`watchReqDecodeD d`, a member decoded at `d - 1` by `atDepth`, so the
+  specs hold at every depth), into the member it holds if the same, else into an empty one; the round trip needs
+  no premise on the nesting (two). `marshals` is `True`; the decoded size at most twice the input (the create
+  member's enums).
+- **The filters' bound**: `WatchCreateRequest.PbModelDecode` takes `watchCreateReqFLen c + bs.length < 2^63`, so
+  `WatchRequest`'s `Decode`/`DecodeField` take the same of the create member (`watchReqFLen`, `0` for another
+  member), kept by the loop (`watchReqStep_flen`, from `watchCreateReqDecodeInto_flen`), discharged by
+  `Unmarshal` (an empty message).
+- **Objects** (`PbWatchRequest.lean`): one defs module (carrier, frozen, witness, owned, decoded, freeze, merge,
+  the members' `Fz`/`DecSt_freeze`/`DecSt_zero`/`intro`/`elim` lemmas and `pbSchemaOf` facts), no mutual
+  definitions; the generic `reqOpSz_fresh_of` reused from `PbTxnRequestFresh.lean`.
+- **Proofs**: one per method (no recursive group). `Decode` takes `DecodeField`'s spec; `Size`/`Append`/
+  `MergeFrom`/`DecodeField` take the members' specs.
+- Cached-size allow-list: `RequestOp`'s nested argument without the induction. Nothing registered; no axiom,
+  `sorry`, opaque, `TrustedCode` or premise added.
+
+**`WatchResponse`** (helper pb37-h-s43j, branch `pb37-s43j/2026-12-04`; `pbWatchRespC`, `pbWatchRespO`): `PbCodecOk`
+and `PbOwnedOk` closed (`PbWatchResponseCodecOkLinked.lean`, `#print axioms`: Lean's three), the last type of batch
+G. A header, five scalars (`watch_id`, `created`, `canceled`, `compact_revision`, `fragment`), a proto3 string
+(`cancel_reason`) and a repeated `mvccpb.Event` last (field 11): `RangeResponse`'s files with nested elements,
+`LeaseTimeToLiveResponse`'s order (the repeated field last) and `AuthenticateResponse`'s string:
+- **Content and wire** (`PbWatchResponseWire.lean`): `eventRep*` as `DeleteRangeResponse`'s `kvRep*`; a content
+  **marshals** iff its string is valid UTF-8 (the round trip takes it, the decoder refuses another); the decoded
+  size at most twice the input (an event's enum; `watchResp_eventRec_le`: an event decoded from `m` bytes has a
+  record of at most `2 (varintSize m + m) + 1` bytes). The decoder is depth-free (`watchRespDecodeInto`), its
+  `Decode`/`DecodeField` specs taking `3 ≤ depth`, as `LeaseTimeToLiveResponse`'s take `2 ≤ depth`: an event is
+  decoded at `depth - 1`, and `Event`'s decoder spec takes `2 ≤ depth`, so a depth-indexed model would need one of
+  `Event` at depth 1, which it has not. `Unmarshal` (10000) discharges it; no other caller.
+- **Objects** (`PbWatchResponse.lean`): `RangeResponse`'s, with `eventFz` (an `Event`'s carrier and unknown
+  fields, the parent carrier's element), `eventsFz_agree`, `eventsRoC_fz`/`_valid`, and `eventDecSt_freezeRo` (a
+  decoded `Event` frozen whole, its sub-messages then its level's `pbMsg_alloc`, as `PbTxnResponse.lean`'s
+  `putRespDecSt_freezeRo`: `eventDecSt_freeze` gives an owned `Event`, the parent's slice holds frozen ones); the
+  levels are the header's and each event's `eventLevels`.
+- **Proofs**: the six scalar `if`s of `Size`, `Append` and `MergeFrom` are joined (`wp_join`), so the event loop is
+  proved once per header case (not per scalar case): `Size` into the running sum (`watchRespS1`..`S6`), `Append`
+  into the buffer (`watchRespVarPart`/`BoolPart`/`StrPart`, the goal's lists normalized by `simp only` before
+  `iexists`), `MergeFrom` into the decoded state at the content merged so far (`watchRespMergeAt`, an `abbrev` so that
+  `iexact` sees through its projections). `Append`'s elements go through `watchRespEventAppendRo` (`Event`'s
+  `Append` on a frozen element, under its witness when cached; its bound `bs.length + eventSize < 2^48` from
+  `watchResp_evBound`). Generated in part by scratch scripts (`pb37-h-s43j/gen/`: `mk_size.py` from
+  `RangeResponse`'s `Size`, `mk_append.py`, `mk_cok.py`).
+- Cached-size allow-list: `RangeResponse`'s nested argument with nested elements (`watchRespEventAppendRo` passing
+  an event's sub-messages' witnesses to `Event`'s `Append`). Nothing registered; no axiom, `sorry`, opaque,
+  `TrustedCode` or premise added.
+
+
+## `recoverSnapshot`'s two `proto` callees proved through the per-type model methods (2026-12-04 · #37 crash line · branch `pb37-crash/2026-12-04`, helper pb37-h-crash)
+
+`proto.CloneWalCs.spec` and `proto.SizeSnapshot.spec` (bootstrap restart S4-A's proposed hypotheses of
+`recoverSnapshot`'s proof) are theorems, their statements unchanged.
+
+- **Route.** Not as instances of `proto.ClonePb.spec`/`proto.SizePb.spec` (the brief's suggested route: `PbTypeC`
+  instances at `raftpb.ConfState` and `raftpb.Snapshot` with `PbCodecOk`), but as `proto.CloneConfState`,
+  `proto.CloneSnapshot` and `proto.SizeMessage` have been proved since S3d: `Clone`/`Size` dispatch through
+  `proto.modelOfTyped` to the type's generated `PbModelClone`/`PbModelSize`, whose proved specs are stated at raft's
+  content forms (`csPtsCC`, `ownSnapCC`). Two short proofs instead of two instances with their round trips; the
+  result is the same closed statement. An instance remains possible later, if a caller needs the generic specs
+  at these types.
+- **`SizeSnapshot` at an owned snapshot.** The risk the brief named (`SizePb`'s pre is the frozen `roC`, lossy for
+  an owned object; `Size` stores the size cache) does not arise on this route: `raftpb.Snapshot.PbModelSize.spec`
+  takes and gives back `ownSnapCC l dq s` at any `dq`, and the caches it stores are each level's hidden field, owned
+  by its `pbMsg` invariant inside `ownSnapCC` (uncached, `fr = false`: no freshness witness needed or produced).
+- **`CloneWalCs`.** The WAL record's frozen conf state is raft's `csPtsCC` at `DFrac.discard` (`walCsRoC_csPtsCC`, at
+  `c.toCSC`, definitionally `c.csc`); the clone is `csDecSt` at the same content, frozen by `csDecSt_freeze` with
+  its unknown fields valid by the source's `pbMsg` (`walCsHidden_uf`): the post's `csPtsCC p' (own 1) c.csc false`.
+- **Linking.** `ProtoWalSnapLinked.lean` applies both proofs by hand to their callees' proofs (as
+  `MarshalBootConfChangeLinked`), giving `proto.CloneWalCs.wp_proof_linked` and `proto.SizeSnapshot.wp_proof_linked`
+  (`#print axioms`: Lean's three), for the server `Link` to pass as `=` callees; raft's raftpb proof modules it
+  imports are not importable, so it is exempt in `etc/api/raft.txt` (no module added to the importable list).
+
+## The process environment is the Linux extension's state, not core GooseLang's (2026-12-04 · Upamanyu's ruling via coordinator-E on #80 · branch `issue80-env-fsext`)
+
+**Supersedes** the core-state choice of env80 (2026-12-02, Perennial `3d7ac3016`: `state.env`, the step `GetEnv`,
+`Crash.env`, `goose_env`/`goEnv` and the adequacy theorems' `goose_env = σ.env`). Upamanyu: "I don't want GetEnvS to
+be added to core GooseLang. It's part of an OS-specific extension"; then: no new extension, the environment goes in
+`fsExt`, "because that's where the OS extension is" (#80, coordinator-E's 7401702959, 7401724343, 7401730207; the plan
+7401865608, approved but §5 in 7401879591).
+
+- **Semantics (trusted, `GooseLang/Ext/Fs/Impl.lean`).** `OsState.env : GoString → GoString` (`state.env`'s docstring,
+  moved); `Getenv` is its own disjunct of `FsStep`, `GetenvStep` (returns `#(st.env k)`; heap, state and
+  everything else unchanged), not an `IsFsStep` case, so that it renders no heap and its spec needs no `osInv`;
+  `MachineCrash`'s last conjunct `st'.env = st.env` (the Impl header's "Restarts": a deployment assumption). `FsInit`
+  says nothing of `env`. Go examples: `examples/osfs/semantics/env_getenv.go` (measured, `env_getenv_test.go`, a port of
+  Perennial's `env_test.go`) and `env_restart_env.go` (assumed). `TrustedCode/syscall.lean`'s `envGet.impl` is
+  `ExternalOp Fs.fsExt.name "Getenv"`; Perennial's copy calls `ExternalOp "os" "Getenv"` by name and is stuck without
+  an extension named `os` (Perennial branch `issue80-env-out-of-core`).
+- **Ghost side.** `OsGS.env`; the interpretation is `osLocalCtx` (`⌜hL.env = st.env⌝ ∗ osCtx`), the start resources
+  `osLocalStart`, a crash's `osLocalCrashStart` (`⌜hL'.env = hL.env⌝ ∗ osCrashStart`). Rather than an adequacy
+  hypothesis (Perennial's `goose_env = σ.env`, which no longer exists), a node's proof learns its initial environment
+  from the extension's start resource, and keeps it across crashes in its own invariant: `fs_adequacy`,
+  `fs_crash_adequacy`, `fsQ_*`, `fsSQ_*` keep their old shape with `(gooseOsGS hG).env = (extLocal fsExt σ.world).env`
+  in place of `goose_env = σ.env` (carried in `P` across crashes). `wp_osGetenv` returns `#(fsEnv k)`.
+- **Binder-free statements of what the environment says.** A function that reads the environment runs only with the
+  extension, so `os.Getenv`'s, `syscall.Getenv`'s, `envGet`'s and `verify.IsVerificationEnabled`'s specs quantify the
+  extension's instances inside (`∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]`), and the proofs that call
+  them take them as binders (`Verify`, the backend's `Validate*`, bbolt's `Verify`, the package initializers whose
+  closure calls `os.Getenv`: `etc/gen-init.py`'s `vars`). Premises that only pass a fact about the environment along
+  (`EtcdVerifyOff`, in 88 files) are over every registration (`Fs.EnvAll`; all registrations agree, `fsEnv_indep`), so
+  they take no binder.
+- **Not done here.** `crypto.fips140.godebugFips140` stays opaque (Go's runtime reads `GODEBUG` without `Getenv`; its
+  docstring now says the environment lives in an OS extension). `OsFs` gets nothing (retired with #87).

@@ -646,31 +646,56 @@ field. -/
 def clusterBeOn (c be : Loc) : IProp GF :=
   iprop(clusterBeField c be ∗ membership.rcVerApp c)
 
-/-- **The membership buckets of an image good for the cluster `c`** (opaque, a premise about the
-images a member applies; D22 receiver epochs, S8d, W6, 2026-10-25): the `members`,
-`members_removed` and `cluster` buckets (`mem`, `rem`, `cl`) are as the apply thread writes them:
-every `members` entry a member's key and encoding under its own id (`memberKey mm.id ↦ memberEnc
-mm`, a JSON object, as `membersDecode`; so `mem'` keeps each member under its id, `json.Unmarshal`
-setting `ID` from the JSON: so `UnsafeLoad`'s `MustReadMembersFromBackend` gives a non-nil member
-per key, which `Recover`'s loop dereferences), every `members_removed` key a member's key,
-`cluster` the version `semverNorm` writes and no downgrade record; the members include `c`'s local
-member and are the static cluster's (those of `bootOk`'s `Members()` contract, with the directory's
-peer URLs), none removed, and the cluster version is one `MustDetectDowngrade` accepts for this
-server (no downgrade); (2026-10-25, the user's decision) the members it decodes to are `ms`
-(`c.members` after `UnsafeLoad`, each as the record its JSON unmarshals to, `clusterMem`'s).
-(AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`: from prove-ps2-bootstage1, 2026-11-23,
-until then it was also **widened** to "the `cluster` bucket holds a version whenever `c.version` is
-set", a clause of the cluster's mutable state that a pure predicate of `c` cannot express: refuted,
-`Recover` with a boot-log image. The version slot is now a ghost variable whose apply-thread half
-`Recover` hands back at the loaded value, so no clause on the version's presence is needed.) -/
-opaque membership.memBucketsOk (c : Loc) (ms : GMap w64 apply.MemberM)
-  (mem rem cl : Option backend.BktData) : Prop
+/-- `schema.ClusterDowngradeKeyName` (`server/storage/schema/bucket.go:91`, the `cluster` bucket's key of the
+downgrade record). -/
+def apply.clusterDowngradeKey : GoString := go!"downgrade"
 
-/-- **The tracked buckets `r` hold an image good for the cluster `c`, of the members `ms`**
-(`memBucketsOk` of its three membership buckets; what `RaftCluster.Recover`'s axiom takes). -/
-def membership.clusterImageOk (c : Loc) (r : GMap GoString backend.BktData)
+/-- **The member's strings are valid UTF-8** (its name, peer URLs and client URLs): `json.Marshal` coerces
+invalid UTF-8 to U+FFFD, so only then does `json.Unmarshal` of `memberEnc mm` give back `mm`
+(`notes/axiom-review/members-decode.md`; `examples/axiomcx/membucketsdef`, `TestInvalidUTF8`). -/
+def apply.MemberM.utf8Ok (mm : apply.MemberM) : Prop :=
+  utf8Valid mm.name ∧ (∀ u ∈ mm.peerURLs, utf8Valid u) ∧ ∀ u ∈ mm.clientURLs, utf8Valid u
+
+/-- **The membership buckets of an image of the members `ms`** (B1, 2026-12-04, coordinator-E #50
+7402647883: defined; from D22 receiver epochs, S8d, W6, 2026-10-25, until then an opaque of the cluster
+`c` with no law, `notes/recover-proof.md`, "B1 (2026-12-04)"; review `notes/axiom-review/membuckets-def.md`).
+The `members`, `members_removed` and `cluster` buckets (`mem`, `rem`, `cl`; an absent bucket reads empty,
+as Go's `UnsafeForEach`/`UnsafeRange` visit nothing in it) are as the apply thread writes them:
+
+* `members`: each member of `ms` under its own id's key (`memberKey id`), its JSON (`memberEnc mm`) with
+  its id the key's (`mm.id = id`: otherwise `json.Unmarshal` sets `ID` from the JSON, `TestKeyIdMismatch`)
+  and its strings valid UTF-8 (`utf8Ok`), and nothing else: so `MustReadMembersFromBackend` decodes the
+  bucket to exactly `ms` (`membersDecode`, a non-nil member per key);
+* `members_removed`: empty (no member removed: `rcLockInv`'s empty `removed`);
+* `cluster`: no version, or the one `SetVersion` saves (`semverNorm v`) of a version `semver.MustParse`
+  parses and `MustDetectDowngrade` accepts for this server (`semverValid`, `semverAtMostServer`), and no
+  downgrade record.
+
+(B6, B6′) It says nothing of a cluster: until 2026-12-04 the opaque's docstring also said the members
+include `c`'s local member and are the static cluster's with the directory's peer URLs, which no predicate
+of the buckets alone can say; `RaftCluster.Recover.spec` takes them as its premise B6′ instead (the
+loaded members' peer URLs, so their ids, are the cluster's in-memory ones'). -/
+def membership.memBucketsOk (ms : GMap w64 apply.MemberM)
+    (mem rem cl : Option backend.BktData) : Prop :=
+  -- `members`: each member of `ms` under its own id's key, its JSON, its strings valid UTF-8 ...
+  (∀ id mm, ms !! id = some mm →
+    mm.id = id ∧ (mem.getD ∅).lookup (apply.memberKey id) = some (apply.memberEnc mm) ∧ mm.utf8Ok) ∧
+  -- ... and nothing else
+  (∀ k v, (mem.getD ∅).lookup k = some v → ∃ id, k = apply.memberKey id ∧ (ms !! id).isSome) ∧
+  -- `members_removed`: empty
+  (∀ k, (rem.getD ∅).lookup k = none) ∧
+  -- `cluster`: no version, or the one `SetVersion` saves for an accepted request version ...
+  (∀ s, (cl.getD ∅).lookup apply.clusterVersionKey = some s →
+    ∃ v, s = apply.semverNorm v ∧ apply.semverValid v ∧ apply.semverAtMostServer v) ∧
+  -- ... and no downgrade record
+  (cl.getD ∅).lookup apply.clusterDowngradeKey = none
+
+/-- **The tracked buckets `r` hold an image of the members `ms`** (`memBucketsOk` of its three
+membership buckets; what `RaftCluster.Recover`'s axiom takes). (B6, 2026-12-04: until then also of a
+cluster `c`, which the opaque took.) -/
+def membership.clusterImageOk (r : GMap GoString backend.BktData)
     (ms : GMap w64 apply.MemberM) : Prop :=
-  membership.memBucketsOk c ms (r.lookup go!"members") (r.lookup go!"members_removed")
+  membership.memBucketsOk ms (r.lookup go!"members") (r.lookup go!"members_removed")
     (r.lookup go!"cluster")
 
 /-- **The server's objects on the backend at `be`** (D22 receiver epochs, S7c, S7e): the alarm

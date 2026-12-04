@@ -1,6 +1,6 @@
 /-
 Proof of `Spec/os/Getenv.lean` over the translated `os.Getenv`: `testlog.Getenv` (Perennial's linked
-result: nothing, its logger nil), then `syscall.Getenv` (its Go model: `goEnv key`).
+result: nothing, its logger nil), then `syscall.Getenv` (its Go model: `Fs.fsEnv key`).
 -/
 module
 
@@ -26,7 +26,8 @@ variable [package_sem : _root_.Perennial.os.Assumptions]
 
 theorem os.Getenv.wp_proof
     (wp_syscall_Getenv : syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    os.Getenv.spec (GF := GF) (hG := hG) := fun key => by
+    os.Getenv.spec (GF := GF) (hG := hG) := by
+  intro _S _ok _hX key
   wp_start as #Hpkg
   wp_auto
   wp_apply internal.testlog.wp_Getenv $$ [$Hpkg]

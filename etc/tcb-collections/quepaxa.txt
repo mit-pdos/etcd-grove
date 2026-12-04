@@ -46,9 +46,9 @@ axiom Perennial.raxos.msg.pbProposerMessageT_reqReg
 axiom Perennial.raxos.msg.pbRecorderResponseT_repReg
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.Server.Serve.wp_proof
+axiom grpcCliPI_preface
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
-axiom grpcStatsHandlerOk
 axiom proto.EqualStatus.wp_proof
 axiom strings.ToLower.wp_proof
 axiom sync.Map.Delete.wp_proof

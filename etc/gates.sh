@@ -330,6 +330,13 @@ if (cd examples && GOWORK=off gotest -run '^(TestWireVectors|TestMessageWireVect
 else
   echo "wirevectors: FAILED"; tail -10 "$tmp/wirevec.log"; fail=1
 fi
+# QuePaxa's hand-written Consensus schemas (QuePaxa/Proof/raxos/replica/src/PbConsensusSchema.lean, #37 S4)
+# against the registered descriptors, so that schema drift fails (its own Go module)
+if (cd examples/dsverify/quepaxa && GOWORK=off gotest -p 4 -run '^TestConsensusSchemas$' ./examples/raxospb/ > "$tmp/qpxschema.log" 2>&1); then
+  echo "quepaxa-schemas: ok"
+else
+  echo "quepaxa-schemas: FAILED"; tail -10 "$tmp/qpxschema.log"; fail=1
+fi
 # the library models (models/, models/README.md; notes/dsverify-net-port-plan.md phase 5): every
 # generated codec is exactly its generator's output for its derived input (pbgen: the roots'
 # descriptors; --check), every protobuf.toml in the tree (but old/) is one of them, the codec helpers
@@ -422,7 +429,9 @@ for t in $(git grep -l '^\[json\]' -- '*.toml' ':!old/'); do  # old/: reference 
 done
 # (the models' Go is go1.27.3's, etc/goose.py's GO_TOOLCHAIN: net/http's golden transcripts and the
 # overlays of net/rpc, net/http and encoding/json are of that release, not of the gates' go1.27.1)
-(cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off go vet ./... && GOWORK=off gotest ./...) \
+# -timeout 30m: internal/jsongenrand's TestRandomTypes takes ~9-14 min (854 s alone on tundra), over go test's
+# default 10m when the VM is loaded; it failed i85-land3's gates twice that way (2026-12-04)
+(cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off go vet ./... && GOWORK=off gotest -timeout 30m ./...) \
   >> "$tmp/nm.log" 2>&1 || nm=1
 # protobuf-go's size cache (models/internal/pbcachetest, #37's S3 design): its characterisation tests
 # run above; again under -race, for the concurrent Size/Marshal of a shared message
@@ -572,6 +581,13 @@ for c in etc/api/*.txt; do
   fi
 done
 echo "api: $api"; [ "$api" = ok ] || fail=1
+# the recursive groups' proof modules (etc/recursive-groups.txt: one module proves a mutually recursive
+# group's members; CLAUDE.md, "Layout"): each declares exactly its members' `wp_proof`s
+if python3 etc/recursive_groups.py --check > "$tmp/rg.log" 2>&1; then
+  echo "$(tail -1 "$tmp/rg.log")"
+else
+  echo "recursive-groups: FAILED"; head -20 "$tmp/rg.log"; fail=1
+fi
 if python3 etc/import-all-check.py --check > "$tmp/ia.log" 2>&1; then
   echo "$(tail -1 "$tmp/ia.log")"
 else

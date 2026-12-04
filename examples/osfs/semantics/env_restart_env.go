@@ -1,0 +1,33 @@
+//go:build linux
+
+package semantics
+
+import "os"
+
+// A restart keeps the environment (environment assumption).
+//
+// Decision: every start of the program after the first is launched with the
+// environment of the first: whatever restarts the program relaunches it with
+// its launch environment (a supervisor with a fixed unit; etcd-grove's
+// robustness harness passes the same cmd.Env to every start,
+// examples/lib/robust/run.go). A crash keeps env.
+//
+// Lean: MachineCrash's last conjunct `st'.env = st.env`
+// (GooseLang/Ext/Fs/Impl.lean, header "Restarts"); in the ghost state,
+// osLocalCrashStart's `hL'.env = hL.env` (CrashTok.lean), so a restarted
+// generation reads the values its statement's premise names of the initial
+// state.
+//
+// Excluded (under the assumption): generation 2 below reading ETCD_VERIFY as
+// "all" when generation 1 was launched with it unset.
+//
+// Why: assumed, about the deployment, as the other restart assumptions
+// (env_restarts.go): the kernel gives a new process the envp its parent passes
+// to execve, which the model cannot see; a premise on the initial state alone
+// would say nothing of the second start otherwise.
+func RestartSameEnv() string {
+	// generation 1, launched with ETCD_VERIFY unset
+	// ... crash; the supervisor relaunches the program with the same environment ...
+	// generation 2
+	return os.Getenv("ETCD_VERIFY") // "", as in generation 1
+}

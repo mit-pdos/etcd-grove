@@ -43,6 +43,8 @@ public import Proof.google_golang_org.grpc.status.StatusRO
 public import Proof.google_golang_org.genproto.googleapis.rpc.status.Base
 public import Proof.crypto.tls.PkgInit
 public import Proof.google_golang_org.protobuf.PkgInit
+-- (#85, 2026-12-04) etcdserverpb's `HashKV*.JSONModel*` (jsongen's same-package methods) call jsoncodec
+public import Net.Proof.models_lab.jsoncodec.Base
 -- (phase 7 S2 core) grpc imports `encoding/base64` (`encodeMetadataHeader`): its package fact
 public import Proof.encoding.base64.Base
 public import Proof.runtime.InitInv
@@ -774,6 +776,37 @@ instance grpc_tap_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.tap :=
   build_get_is_pkg_init_wf
 
+/-- The codes of grpc's `transportFailureCodes` literal (`models/grpc/model_transport.go`), in order: the
+codes a client stream may end with when its connection fails (`transportFailure`); none is `OK`
+(`grpcTransportFailureCodes_ne_OK`). -/
+def grpcTransportFailureCodes : List w32 :=
+  [W32 14, W32 1, W32 2, W32 3, W32 4, W32 5, W32 6, W32 7, W32 8, W32 9, W32 10, W32 11, W32 12,
+   W32 13, W32 15, W32 16]
+
+theorem grpcTransportFailureCodes_ne_OK : ∀ c ∈ grpcTransportFailureCodes, c ≠ W32 0 := by
+  intro c hc
+  simp only [grpcTransportFailureCodes, List.mem_cons, List.not_mem_nil, or_false] at hc
+  obtain rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl := hc <;> decide
+
+theorem grpcTransportFailureCodes_length : grpcTransportFailureCodes.length = 16 := rfl
+
+/-- The codes of grpc's `http2ErrConvTab` literal (`models/grpc/model_wire.go`), in order: the status
+code of a `RST_STREAM`'s error code. -/
+def grpcHttp2ErrConvTab : List w32 :=
+  [W32 13, W32 13, W32 13, W32 8, W32 13, W32 13, W32 13, W32 14, W32 1, W32 13, W32 13, W32 8,
+   W32 7, W32 13]
+
+theorem grpcHttp2ErrConvTab_length : grpcHttp2ErrConvTab.length = 14 := rfl
+
+/-- The names of grpc's `http2ErrCodeNames` literal (`models/grpc/model_wire.go`), in order: `http2.ErrCode`'s
+`String()` values, which `errCodeString` returns. -/
+def grpcHttp2ErrCodeNames : List GoString :=
+  [go!"NO_ERROR", go!"PROTOCOL_ERROR", go!"INTERNAL_ERROR", go!"FLOW_CONTROL_ERROR", go!"SETTINGS_TIMEOUT",
+   go!"STREAM_CLOSED", go!"FRAME_SIZE_ERROR", go!"REFUSED_STREAM", go!"CANCEL", go!"COMPRESSION_ERROR",
+   go!"CONNECT_ERROR", go!"ENHANCE_YOUR_CALM", go!"INADEQUATE_SECURITY", go!"HTTP_1_1_REQUIRED"]
+
+theorem grpcHttp2ErrCodeNames_length : grpcHttp2ErrCodeNames.length = 14 := rfl
+
 /-- grpc's package fact (k8s 7e-1, 2026-11-10): `EnableTracing` (`var EnableTracing bool`, `trace.go:33`
 at v1.84.0, no initializer) holds `false` for good. Go allocates it zero-valued before grpc's first
 initializer runs; grpc's generated `Init.lean` takes the cell from the trust-boundary axiom
@@ -802,7 +835,18 @@ grpc's initializer after the registrations of its imports `internal/resolver/pas
 scheme), which `NewClient` reads (`resolver.Get`). (#81 nc, 2026-12-03) And `logger` holds a
 `*componentData` (`grpclog.Component("core")`, its initializer; no translated code writes it), which
 `NewClient` reads (`logger.Infof`, a no-op in the grpc model, `models/grpc/grpclog/component.go`: a known
-limitation, `models/README.md`). -/
+limitation, `models/README.md`). (#81 group C, 2026-12-04) And `transportFailureCodes` holds its literal's
+codes (`grpcTransportFailureCodes`, none `OK`), which `transportFailure` indexes, and `errTransportClosing` its
+`connectionError{Desc: "transport is closing"}`, which `streamContextErr` returns (`model_transport.go`;
+translated initializers, never written after them). (#81 group C, 2026-12-04, second) And
+`errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame` hold their `*errorString`s (with their
+messages), `http2ErrConvTab` its literal's codes (`grpcHttp2ErrConvTab`) and `grpcStatusDetailsBinHeader`
+its constant, read by the client stream's `Write`, reader, `handleRSTStream` and `operateHeaders`. (#81 stage A11,
+2026-12-04) And `errIllegalHeaderWrite` holds a non-nil `*status.Error` carrying a gRPC status
+(`status.Error(codes.Internal, …)`, its translated initializer, never written after it), which the server
+stream's `SendHeader` returns. (#81 group
+C, 2026-12-04, third) And `http2ErrCodeNames` holds its literal's names (`grpcHttp2ErrCodeNames`), which
+`errCodeString` indexes (`handleRSTStream`). -/
 abbrev grpcInit : IProp GF :=
   iprop(globalAddr google_golang_org.grpc.EnableTracing ↦□ false ∗
     globalAddr google_golang_org.grpc.metadataFromOutgoingContextRaw ↦□
@@ -823,6 +867,33 @@ abbrev grpcInit : IProp GF :=
         interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #e3 ∗
       globalAddr google_golang_org.grpc.errTransportCredentialsMissing ↦□
         interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #e4) ∗
+    (∃ sl : GoSlice, globalAddr google_golang_org.grpc.transportFailureCodes ↦□ sl ∗
+      sl ↦*□ grpcTransportFailureCodes) ∗
+    globalAddr google_golang_org.grpc.errTransportClosing ↦□
+      google_golang_org.grpc.connectionError.mk go!"transport is closing" ∗
+    (∃ x : Loc, globalAddr google_golang_org.grpc.errStreamDone ↦□
+        interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x ∗
+      □ ∀ Φ : val → IProp GF, ▷ Φ #(go!"the stream is done" : GoString) -∗
+        WP (App (Val #(methods (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) go!"Error" #x))
+          (Val #())) {{ Φ }}) ∗
+    (∃ x : Loc, globalAddr google_golang_org.grpc.errHeaderListTooLarge ↦□
+        interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x ∗
+      □ ∀ Φ : val → IProp GF, ▷ Φ #(go!"connection error: COMPRESSION_ERROR" : GoString) -∗
+        WP (App (Val #(methods (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) go!"Error" #x))
+          (Val #())) {{ Φ }}) ∗
+    (∃ x : Loc, globalAddr google_golang_org.grpc.errMalformedFrame ↦□
+        interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x ∗
+      □ ∀ Φ : val → IProp GF, ▷ Φ #(go!"grpc: malformed frame" : GoString) -∗
+        WP (App (Val #(methods (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) go!"Error" #x))
+          (Val #())) {{ Φ }}) ∗
+    (∃ sl : GoSlice, globalAddr google_golang_org.grpc.http2ErrConvTab ↦□ sl ∗
+      sl ↦*□ grpcHttp2ErrConvTab) ∗
+    globalAddr google_golang_org.grpc.grpcStatusDetailsBinHeader ↦□ (go!"grpc-status-details-bin" : GoString) ∗
+    (∃ e : GoInterface, globalAddr google_golang_org.grpc.errIllegalHeaderWrite ↦□ e ∗
+      ⌜e ≠ GoInterface.nil ∧ hasGRPCStatus e ∧ ∀ ii, e = GoInterface.ok ii →
+        ii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty ∧ ∃ l : Loc, ii.v = #l⌝) ∗
+    (∃ sl : GoSlice, globalAddr google_golang_org.grpc.http2ErrCodeNames ↦□ sl ∗
+      sl ↦*□ grpcHttp2ErrCodeNames) ∗
     ∃ dso : google_golang_org.grpc.serverOptions,
       globalAddr google_golang_org.grpc.defaultServerOptions ↦□ dso ∗ ⌜grpcDefaultSrvOpts dso⌝)
 

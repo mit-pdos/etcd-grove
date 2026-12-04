@@ -38,7 +38,7 @@ variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS 
 @[reducible] def anyLocalFs (lctx : GoLocalContext) (G : GooseGlobalGS .hasLC GF) : GooseLocalGS GF :=
   ⟨((⟨G.gooseAllG, default, default⟩ : NetLocalGS GF),
       ((⟨G.gooseAllG, default, default, default, default, default, default, default, default, default,
-        default, default, default, default, default, default, default⟩ : Fs.OsGS GF), ((), ⟨⟩))), lctx, (fun _ => go!""),
+        default, default, default, default, default, default, default, fun _ => go!""⟩ : Fs.OsGS GF), ((), ⟨⟩))), lctx,
     ⟨hPre.goose_preG_heap.na_heap_preG_inG, default⟩,
     goStateGSUpdatePre GF hPre.goose_preG_go_state G.gooseAllG default default,
     ⟨default, 2, by decide⟩, ⟨default⟩⟩
@@ -50,64 +50,64 @@ variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS 
 
 variable [lctx : GoLocalContext] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
-variable (G : GooseGlobalGS .hasLC GF) (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lenv : GoString → GoString)
+variable (G : GooseGlobalGS .hasLC GF) (Lexts : Exts.LocalGS _ GooseInterp.interps GF)
   (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF)
 
 theorem srvShare_atFs (K : HCluster GF) (j : Nat) :
     srvShare (hG := atStartFs lctx G) K j ⊢
-      srvShare (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩) K j := by
+      srvShare (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) K j := by
   with_unfolding_all exact .rfl
 
 theorem cliShare_atFs [ρ : RemoteGS] (K : HCluster GF) (c : Nat) :
     cliShare (hG := atStartFs lctx G) K c ⊢
-      cliShare (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩) K c := by
+      cliShare (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) K c := by
   with_unfolding_all exact .rfl
 
 theorem drawInv_atFs (K : HCluster GF) :
-    drawInv (hG := atStartFs lctx G) K ⊢ drawInv (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩) K := by
+    drawInv (hG := atStartFs lctx G) K ⊢ drawInv (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) K := by
   with_unfolding_all exact .rfl
 
 theorem drawPre_atFs (K : HCluster GF) :
-    drawPre (hG := atStartFs lctx G) K ⊢ drawPre (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩) K := by
+    drawPre (hG := atStartFs lctx G) K ⊢ drawPre (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) K := by
   with_unfolding_all exact .rfl
 
 theorem clusterSS_atFs (K : HCluster GF) :
-    clusterSS (hG := atStartFs lctx G) K → clusterSS (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩) K := by
+    clusterSS (hG := atStartFs lctx G) K → clusterSS (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) K := by
   with_unfolding_all exact id
 
-theorem drawTok_atFs (K : HCluster GF) : drawTok (hG := atStartFs lctx G) K ⊢ drawTok (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩) K := by
+theorem drawTok_atFs (K : HCluster GF) : drawTok (hG := atStartFs lctx G) K ⊢ drawTok (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) K := by
   with_unfolding_all exact .rfl
 
 /-- Remote's pending library reads its model spec `S` only through its model `S.M` (`regS`'s
 representation predicate, a heap's, differs between the heaps; its model does not). -/
-theorem regS_M_atFs : (regS (hG := atStartFs lctx G)).M = (regS (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩)).M := rfl
+theorem regS_M_atFs : (regS (hG := atStartFs lctx G)).M = (regS (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩)).M := rfl
 
 theorem pendCtx_atFs (st : GName) (γp : PendNames) :
     pendCtx (Gg := G) (regR (Gg := G) st) (regS (hG := atStartFs lctx G)) γp ⊢
-      pendCtx (Gg := G) (regR (Gg := G) st) (regS (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩)) γp := by
+      pendCtx (Gg := G) (regR (Gg := G) st) (regS (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩)) γp := by
   unfold pendCtx pendBody
-  rw [regS_M_atFs G Lexts Lenv Lheap Lgs Lthr Lcr]
+  rw [regS_M_atFs G Lexts Lheap Lgs Lthr Lcr]
 
 theorem pendLib_atFs (γp : PendNames) :
     pendLib (Gg := G) (regS (hG := atStartFs lctx G)) γp (regS (hG := atStartFs lctx G)).M.init ⊢
-      pendLib (Gg := G) (regS (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩)) γp (regS (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩)).M.init := by
+      pendLib (Gg := G) (regS (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩)) γp (regS (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩)).M.init := by
   unfold pendLib
-  rw [regS_M_atFs G Lexts Lenv Lheap Lgs Lthr Lcr]
+  rw [regS_M_atFs G Lexts Lheap Lgs Lthr Lcr]
 
 theorem orchShare_atFs [ρ : RemoteGS] (K : HCluster GF) (γp : PendNames) :
     orchShare (hG := atStartFs lctx G) K γp ⊢
-      orchShare (hG := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩) K γp := by
+      orchShare (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) K γp := by
   iintro H
   unfold orchShare
   icases H with ⟨#Hcp, #Hra, %Hss, #Hdi, Htok, Hpre, #Hrem, #Hmap, #Hpend, Hlib, Hbud⟩
-  ihave #Hdi' := drawInv_atFs G Lexts Lenv Lheap Lgs Lthr Lcr K $$ Hdi
-  ihave Hpre' := drawPre_atFs G Lexts Lenv Lheap Lgs Lthr Lcr K $$ Hpre
-  ihave Htok' := drawTok_atFs G Lexts Lenv Lheap Lgs Lthr Lcr K $$ Htok
-  ihave #Hpend' := pendCtx_atFs G Lexts Lenv Lheap Lgs Lthr Lcr K.g.st γp $$ Hpend
-  ihave Hlib' := pendLib_atFs G Lexts Lenv Lheap Lgs Lthr Lcr γp $$ Hlib
+  ihave #Hdi' := drawInv_atFs G Lexts Lheap Lgs Lthr Lcr K $$ Hdi
+  ihave Hpre' := drawPre_atFs G Lexts Lheap Lgs Lthr Lcr K $$ Hpre
+  ihave Htok' := drawTok_atFs G Lexts Lheap Lgs Lthr Lcr K $$ Htok
+  ihave #Hpend' := pendCtx_atFs G Lexts Lheap Lgs Lthr Lcr K.g.st γp $$ Hpend
+  ihave Hlib' := pendLib_atFs G Lexts Lheap Lgs Lthr Lcr γp $$ Hlib
   isplitr; · iexact Hcp
   isplitr; · iexact Hra
-  isplitr; · ipureintro; exact ⟨clusterSS_atFs G Lexts Lenv Lheap Lgs Lthr Lcr K Hss.1, Hss.2⟩
+  isplitr; · ipureintro; exact ⟨clusterSS_atFs G Lexts Lheap Lgs Lthr Lcr K Hss.1, Hss.2⟩
   isplitr; · iexact Hdi'
   isplitl [Htok']; · iexact Htok'
   isplitl [Hpre']; · iexact Hpre'

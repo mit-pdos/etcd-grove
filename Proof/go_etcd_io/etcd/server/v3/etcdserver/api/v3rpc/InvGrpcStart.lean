@@ -25,6 +25,7 @@ module
 
 public import Perennial.Golang.Theory.TypeSet
 public import Proof.google_golang_org.grpc.InvGrpcServer
+public import Proof.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvQuota
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvStreamInterceptor
@@ -690,7 +691,8 @@ structure v3rpc.GrpcCfg (GF : BundledGFunctors) [GooseExts] where
 /-- **The server's fields and contracts `v3rpc.Server` reads** (persistent; see the file header):
 read-only, as `NewServer` left them; (2026-10-31) the transaction budget within protobuf's
 recursion limit (`v3rpc.maxTxnOpsOk`, `NewServer`'s configuration premise); (2026-11-21) the
-watchable store's `isMvcc` (`NewMaintenanceServer`'s `HashStorage()`; `srvWatchBuilt`'s). -/
+watchable store's `isMvcc` (`NewMaintenanceServer`'s `HashStorage()`; `srvWatchBuilt`'s); (2026-12-04, #81
+grpc-otelopt, ledger) each tracing option `otelSrvOptOk`, what `otelgrpc.NewServerHandler` takes. -/
 def v3rpc.grpcCfgOk (s : Loc) (C : v3rpc.GrpcCfg GF) : IProp GF :=
   iprop(v3rpc.raftKV s C.A ∗ v3rpc.watchSrvOk s C.E C.tag ∗
     srvKVAddr s ↦□ v3rpc.wsIface C.wsl ∗ v3rpc.srvIdsOk s ∗
@@ -706,6 +708,7 @@ def v3rpc.grpcCfgOk (s : Loc) (C : v3rpc.GrpcCfg GF) : IProp GF :=
     srvCfgFieldAddr s go!"Metrics" ↦□ C.mt ∗
     srvCfgFieldAddr s go!"EnableDistributedTracing" ↦□ C.tr ∗
     srvCfgFieldAddr s go!"TracerOptions" ↦□ C.tsl ∗ C.tsl ↦*□ C.tos ∗
+    ([∗list] o ∈ C.tos, otelSrvOptOk o) ∗
     srvCfgFieldAddr s go!"MaxConcurrentStreams" ↦□ C.mcs ∗
     □ mvcc.api.isMvcc (v3rpc.wsIface C.wsl) C.E.γ)
 

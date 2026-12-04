@@ -36,6 +36,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Compact
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__CutPeer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__DeleteRange
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Done
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__DowngradeEnabledHandler
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__DowngradeInfo
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__FeatureEnabled
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__FirstCommitInTermNotify
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ForceSnapshot
@@ -143,6 +145,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__snapshotIfN
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__start
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitAppliedIndex
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitLeader
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse__JSONModelMarshalPtr
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantRequest__GetTTL
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest__GetID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__Clone
@@ -182,6 +185,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetCompare
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetFailure
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetSuccess
 public import Proof.github_com.Masterminds.semver.v3.Version__String
+public import Proof.go_etcd_io.etcd.api.v3.version.Versions__JSONModelMarshalPtr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.addFeatureGateMetrics
 public import Proof.go_opentelemetry_io.otel.attribute.Bool
 public import Proof.go_opentelemetry_io.otel.attribute.Int
@@ -292,23 +296,39 @@ public import Proof.context.WithValue
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToBackendFileName
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToMemberDir
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToSnapDir
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.downgradeEnabledHandler__ServeHTTP
 public import Proof.errors.AsLeaf
 public import Proof.errors.AsLeafTy
 public import Proof.errors.AsNoMatch
 public import Proof.errors.Is
 public import Proof.errors.IsCtxErr
 public import Proof.errors.IsStatusErr
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.allowMethod
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootFsTouchData
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootFsWalExist
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRestartBranch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistFree
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistHolds
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapCluster
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapClusterWithWAL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapNewClusterNoWAL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapshot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapshotTorn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWalDirWriteable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isConnectedSince
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isConnectedToQuorumSince
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.openWALFromSnapshot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.tickToDur
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__String
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jencA_HashKVResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jencA_ResponseHeader
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jenc_P_ResponseHeader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.exceedsRequestLimit
 public import Proof.path.filepath.Clean
 public import Proof.path.filepath.Dir
@@ -348,8 +368,10 @@ public import Proof.go_etcd_io.etcd.pkg.v3.ioutil.NewLimitedBufferReader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isPriorityRequest
 public import Proof.encoding.json.MarshalConfStatePtr
 public import Proof.encoding.json.MarshalConfigChangeContext
+public import Proof.encoding.json.MarshalHashKVResponsePtr
 public import Proof.encoding.json.MarshalMember
 public import Proof.encoding.json.MarshalMemberPtr
+public import Proof.encoding.json.MarshalVersionsPtr
 public import Proof.encoding.json.Unmarshal
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Init
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Len
@@ -419,6 +441,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ClusterO
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewCluster
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewClusterFromURLsMap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewMember
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__DowngradeInfo
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__ID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__IDFrac
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Member
@@ -627,10 +650,13 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.NewMembershipBacken
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadConsistentIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeCreateLeaseBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDeleteLease
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDetectSchemaVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndex
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndexForce
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndexRaftTerm
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.Validate
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__CreateAlarmBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__ForceCommit
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__GetAllAlarms
@@ -665,10 +691,19 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authReadTx__UnsafeG
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authReadTx__UnsafeReadAuthEnabled
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authReadTx__UnsafeReadAuthRevision
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.leaseIDToBytes
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.localBinaryVersion
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__ClusterVersionFromBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__DowngradeInfoFromBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustCreateBackendBuckets
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustDeleteMemberFromBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustReadMembersFromBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustSaveMemberToBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.newMigrationStep
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.newPlan
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.schemaChangesForVersion
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.simpleSchemaChange__downgradeAction
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.simpleSchemaChange__upgradeAction
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.trimToMinor
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.unsafeGetAllRoles
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.unsafeGetAllUsers
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.unsafeGetRole
@@ -676,6 +711,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.unsafeGetUser
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.unsafeReadAuthEnabled
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.unsafeReadAuthRevision
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.unsafeUpdateConsistentIndex
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.unsafeValidate
 public import Proof.github_com.Masterminds.semver.v3.New
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.setIsLearnerMetric
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message__CloseNotify
@@ -748,6 +784,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v2stats.statsQueue_
 public import Proof.github_com.Masterminds.semver.v3.MustParse
 public import Proof.github_com.Masterminds.semver.v3.NewVersion
 public import Proof.github_com.Masterminds.semver.v3.Version__Compare
+public import Proof.github_com.Masterminds.semver.v3.Version__Equal
 public import Proof.github_com.Masterminds.semver.v3.Version__LessThan
 public import Proof.github_com.Masterminds.semver.v3.Version__Major
 public import Proof.github_com.Masterminds.semver.v3.Version__Minor
@@ -774,6 +811,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.newRevi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.verifyConsistentIndexIsLatest
 public import Proof.go_etcd_io.etcd.api.v3.version.Cluster
 public import Proof.go_etcd_io.etcd.api.v3.version.LessThan
+public import Proof.go_etcd_io.etcd.api.v3.version.jenc_Versions
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.New
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.NewTimeList
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.NewWithResponse
@@ -822,6 +860,11 @@ public import Proof.bytes.BufferLinked
 public import Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PbMessageCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Link
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecEnvSupply
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalLinked
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetTerm
+public import Proof.google_golang_org.protobuf.proto.ProtoWalSnapLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.File__SyncS
@@ -830,23 +873,12 @@ public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__advertiseMatch
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootClusterImageR
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootClusterRows
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootClusterRowsR
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootFsTouchData
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootFsTouchMember
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootFsWalExist
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistFree
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistHolds
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendMetaSnap
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapClusterWithWAL
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapshot
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapshotTorn
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWalDirWriteable
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.isMemberBootstrapped
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberIDsMem
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__RecoverFolded
-public import Spec.go_etcd_io.etcd.server.v3.storage.schema.Validate
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.CreateSrv
 public import Spec.go_uber_org.zap.Logger__Named
 public import Proof.context.Link
@@ -869,7 +901,7 @@ namespace EtcdGrove
 open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver.cindex go_etcd_io.etcd.server.v3.storage go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.server.v3 _root_.Perennial.go_etcd_io.etcd.pkg.v3 go_uber_org go_etcd_io.raft.v3
 
 section links
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -1115,6 +1147,26 @@ theorem «attribute».wp_String :
     «attribute».String.spec (GF := GF) (hG := hG) :=
   «attribute».String.wp_proof
 
+theorem membership.RaftCluster.wp_ID :
+    membership.RaftCluster.ID.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.ID.wp_proof
+
+theorem strconv.wp_FormatUint :
+    strconv.FormatUint.spec (GF := GF) (hG := hG) :=
+  strconv.FormatUint.wp_proof
+
+theorem types.ID.wp_String :
+    types.ID.String.spec (GF := GF) (hG := hG) :=
+  types.ID.String.wp_proof strconv.wp_FormatUint
+
+theorem membership.RaftCluster.wp_DowngradeInfo :
+    membership.RaftCluster.DowngradeInfo.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.DowngradeInfo.wp_proof
+
+theorem fmt.wp_SprintfArgs :
+    fmt.SprintfArgs.spec (GF := GF) (hG := hG) :=
+  fmt.SprintfArgs.wp_proof
+
 theorem membership.RaftCluster.wp_IsIDRemoved :
     membership.RaftCluster.IsIDRemoved.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.IsIDRemoved.wp_proof
@@ -1158,10 +1210,6 @@ theorem lease.lessor.wp_Leases :
 theorem lease.Lease.wp_Keys :
     lease.Lease.Keys.spec (GF := GF) (hG := hG) :=
   lease.Lease.Keys.wp_proof
-
-theorem membership.RaftCluster.wp_ID :
-    membership.RaftCluster.ID.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.ID.wp_proof
 
 theorem zap.Logger.wp_Debug :
     zap.Logger.Debug.spec (GF := GF) (hG := hG) :=
@@ -1234,14 +1282,6 @@ theorem errors.wp_Is :
 theorem LeaseRevokeRequest.wp_GetID :
     LeaseRevokeRequest.GetID.spec (GF := GF) (hG := hG) :=
   LeaseRevokeRequest.GetID.wp_proof
-
-theorem strconv.wp_FormatUint :
-    strconv.FormatUint.spec (GF := GF) (hG := hG) :=
-  strconv.FormatUint.wp_proof
-
-theorem types.ID.wp_String :
-    types.ID.String.spec (GF := GF) (hG := hG) :=
-  types.ID.String.wp_proof strconv.wp_FormatUint
 
 theorem prometheus.CounterVec.wp_WithLabelValues :
     prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG) :=
@@ -1318,10 +1358,6 @@ theorem context.wp_TODO :
 theorem binary.wp_ReadUint64 :
     binary.ReadUint64.spec (GF := GF) (hG := hG) :=
   binary.ReadUint64.wp_proof _root_.Perennial.encoding.binary.bigEndian.wp_Uint64
-
-theorem fmt.wp_SprintfArgs :
-    fmt.SprintfArgs.spec (GF := GF) (hG := hG) :=
-  fmt.SprintfArgs.wp_proof
 
 theorem prometheus.GaugeVec.wp_WithLabelValues :
     prometheus.GaugeVec.WithLabelValues.spec (GF := GF) (hG := hG) :=
@@ -1799,6 +1835,22 @@ theorem auth.authStore.wp_WithRoot :
     auth.authStore.WithRoot.spec (GF := GF) (hG := hG) :=
   auth.authStore.WithRoot.wp_proof
 
+theorem etcdserverpb.wp_jencA_ResponseHeader :
+    etcdserverpb.jencA_ResponseHeader.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jencA_ResponseHeader.wp_proof _root_.Perennial.models_lab.jsoncodec.AppendRaw.wp _root_.Perennial.models_lab.jsoncodec.AppendUint.wp _root_.Perennial.models_lab.jsoncodec.AppendInt.wp
+
+theorem etcdserverpb.wp_jenc_P_ResponseHeader :
+    etcdserverpb.jenc_P_ResponseHeader.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jenc_P_ResponseHeader.wp_proof etcdserverpb.wp_jencA_ResponseHeader
+
+theorem etcdserverpb.wp_jencA_HashKVResponse :
+    etcdserverpb.jencA_HashKVResponse.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jencA_HashKVResponse.wp_proof etcdserverpb.wp_jenc_P_ResponseHeader _root_.Perennial.models_lab.jsoncodec.AppendRaw.wp _root_.Perennial.models_lab.jsoncodec.AppendUint.wp _root_.Perennial.models_lab.jsoncodec.AppendInt.wp
+
+theorem etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr :
+    etcdserverpb.HashKVResponse.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.HashKVResponse.JSONModelMarshalPtr.wp_proof etcdserverpb.wp_jencA_HashKVResponse
+
 theorem membership.Member.wp_CloneVals :
     membership.Member.Clone.specVals (GF := GF) (hG := hG) :=
   membership.Member.Clone.wp_proofVals
@@ -1818,6 +1870,14 @@ theorem membership.RaftCluster.wp_Version :
 theorem raftpb.SnapshotMetadata.wp_GetTermCC :
     raftpb.SnapshotMetadata.GetTerm.specCC (GF := GF) (hG := hG) :=
   raftpb.SnapshotMetadata.GetTerm.wp_proofCC
+
+theorem version.wp_jenc_Versions :
+    version.jenc_Versions.spec (GF := GF) (hG := hG) :=
+  version.jenc_Versions.wp_proof _root_.Perennial.models_lab.jsoncodec.AppendString.wp _root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+
+theorem version.Versions.wp_JSONModelMarshalPtr :
+    version.Versions.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
+  version.Versions.JSONModelMarshalPtr.wp_proof version.wp_jenc_Versions
 
 theorem auth.wp_decomposeOpts :
     auth.decomposeOpts.spec (GF := GF) (hG := hG) :=
@@ -2043,6 +2103,14 @@ theorem storage.wp_NewBackendHooks :
     storage.NewBackendHooks.spec (GF := GF) (hG := hG) :=
   storage.NewBackendHooks.wp_proof
 
+theorem snap.wp_New :
+    snap.New.spec (GF := GF) (hG := hG) :=
+  snap.New.wp_proof zap.wp_NewNop
+
+theorem semver.Version.wp_Equal :
+    semver.Version.Equal.spec (GF := GF) (hG := hG) :=
+  semver.Version.Equal.wp_proof semver.Version.wp_Compare
+
 theorem membership.wp_WithMaxLearners :
     membership.WithMaxLearners.spec (GF := GF) (hG := hG) :=
   membership.WithMaxLearners.wp_proof
@@ -2083,13 +2151,13 @@ theorem membership.RaftCluster.wp_MemberByName :
     membership.RaftCluster.MemberByName.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.MemberByName.wp_proof membership.Member.wp_Clone
 
-theorem zap.wp_Uint :
-    zap.Uint.spec (GF := GF) (hG := hG) :=
-  zap.Uint.wp_proof
-
 theorem membership.RaftCluster.wp_MembersOwned :
     membership.RaftCluster.Members.specOwned (GF := GF) (hG := hG) :=
   membership.RaftCluster.Members.wp_proofOwned membership.Member.wp_Clone sort.wp_Sort membership.MembersByID.wp_Len membership.MembersByID.wp_Less membership.MembersByID.wp_Swap
+
+theorem zap.wp_Uint :
+    zap.Uint.spec (GF := GF) (hG := hG) :=
+  zap.Uint.wp_proof
 
 theorem proto.wp_MarshalRole :
     proto.MarshalRole.spec (GF := GF) (hG := hG) :=
@@ -2251,16 +2319,12 @@ theorem schema.authReadTx.wp_UnsafeReadAuthRevision :
     schema.authReadTx.UnsafeReadAuthRevision.spec (GF := GF) (hG := hG) :=
   schema.authReadTx.UnsafeReadAuthRevision.wp_proof schema.wp_unsafeReadAuthRevision
 
-theorem snap.wp_New :
-    snap.New.spec (GF := GF) (hG := hG) :=
-  snap.New.wp_proof zap.wp_NewNop
-
 end links
 
 /-! The specs stated at `HeapGS HasLC.hasLC GF`: those using channels, `sync.Once` or
 `context` (Perennial states them there: their invariants need later credits). -/
 section links_hasLC
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -2449,6 +2513,18 @@ theorem EtcdServer.wp_DeleteRange :
 theorem EtcdServer.wp_Done :
     EtcdServer.Done.spec (GF := GF) (hG := hG) :=
   EtcdServer.Done.wp_proof
+
+theorem EtcdServer.wp_DowngradeInfo :
+    EtcdServer.DowngradeInfo.spec (GF := GF) (hG := hG) :=
+  EtcdServer.DowngradeInfo.wp_proof membership.RaftCluster.wp_DowngradeInfo
+
+theorem downgradeEnabledHandler.wp_ServeHTTP :
+    downgradeEnabledHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
+  downgradeEnabledHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWrite_ok membership.RaftCluster.wp_ID types.ID.wp_String config.ServerConfig.wp_ReqTimeout EtcdServer.wp_DowngradeInfo strconv.wp_FormatBool fmt.wp_SprintfArgs
+
+theorem EtcdServer.wp_DowngradeEnabledHandler :
+    EtcdServer.DowngradeEnabledHandler.spec (GF := GF) (hG := hG) :=
+  EtcdServer.DowngradeEnabledHandler.wp_proof EtcdServer.wp_Logger downgradeEnabledHandler.wp_ServeHTTP
 
 theorem notify.Notifier.wp_Receive :
     notify.Notifier.Receive.spec (GF := GF) (hG := hG) :=
@@ -3730,6 +3806,18 @@ theorem types.URLsMap.wp_String :
     types.URLsMap.String.spec (GF := GF) (hG := hG) :=
   types.URLsMap.String.wp_proof http.URLStringAny_ok _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join
 
+theorem etcdhttp.wp_allowMethod [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
+    etcdhttp.allowMethod.spec (GF := GF) (hG := hG) :=
+  etcdhttp.allowMethod.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok
+
+theorem encoding.json.wp_MarshalVersionsPtr :
+    encoding.json.MarshalVersionsPtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.MarshalVersionsPtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp version.Versions.wp_JSONModelMarshalPtr
+
+theorem etcdhttp.wp_serveVersion [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
+    etcdhttp.serveVersion.spec (GF := GF) (hG := hG) :=
+  etcdhttp.serveVersion.wp_proof http.RespHeader_ok http.HeaderSet_ok http.respWrite_ok etcdhttp.wp_allowMethod encoding.json.wp_MarshalVersionsPtr
+
 theorem v2stats.wp_NewServerStats :
     v2stats.NewServerStats.spec (GF := GF) (hG := hG) :=
   v2stats.NewServerStats.wp_proof _root_.Perennial.time.wp_Now
@@ -3982,9 +4070,77 @@ theorem wp_NewServerRAt :
     NewServer.specRAt (GF := GF) (hG := hG) :=
   NewServer.wp_proofRAt zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessor auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close
 
+theorem wp_bootFsTouchData :
+    bootFsTouchData.spec (GF := GF) (hG := hG) :=
+  bootFsTouchData.wp_proof _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting
+
+theorem wp_bootFsWalExist :
+    bootFsWalExist.spec (GF := GF) (hG := hG) :=
+  bootFsWalExist.wp_proof (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr)
+
+theorem wp_bootstrapBackendExistFree :
+    bootstrapBackendExistFree.spec (GF := GF) (hG := hG) :=
+  bootstrapBackendExistFree.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
+
 theorem schema.wp_CreateMetaBucket :
     schema.CreateMetaBucket.spec (GF := GF) (hG := hG) :=
   schema.CreateMetaBucket.wp_proof backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+
+theorem wp_bootstrapBackendExistHolds :
+    bootstrapBackendExistHolds.spec (GF := GF) (hG := hG) :=
+  bootstrapBackendExistHolds.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
+
+theorem wp_newestSnapshotEntry :
+    newestSnapshotEntry.spec (GF := GF) (hG := hG) :=
+  newestSnapshotEntry.wp_proof go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof
+
+theorem storage.wp_RecoverSnapshotBackend :
+    storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG) :=
+  storage.RecoverSnapshotBackend.wp_proof schema.wp_ReadConsistentIndex raftpb.SnapshotMetadata.wp_GetIndexCC zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackend
+
+theorem schema.wp_UnsafeReadStorageVersion :
+    schema.UnsafeReadStorageVersion.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeReadStorageVersion.wp_proof semver.wp_NewVersion
+
+theorem schema.wp_UnsafeDetectSchemaVersion :
+    schema.UnsafeDetectSchemaVersion.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeDetectSchemaVersion.wp_proof schema.wp_UnsafeReadStorageVersion schema.wp_UnsafeReadConsistentIndex fmt.wp_Errorf
+
+theorem schema.wp_localBinaryVersion :
+    schema.localBinaryVersion.spec (GF := GF) (hG := hG) :=
+  schema.localBinaryVersion.wp_proof semver.wp_MustParse semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor
+
+theorem schema.wp_trimToMinor :
+    schema.trimToMinor.spec (GF := GF) (hG := hG) :=
+  schema.trimToMinor.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor
+
+theorem schema.wp_schemaChangesForVersion :
+    schema.schemaChangesForVersion.spec (GF := GF) (hG := hG) :=
+  schema.schemaChangesForVersion.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String fmt.wp_Errorf
+
+theorem schema.simpleSchemaChange.wp_upgradeAction :
+    schema.simpleSchemaChange.upgradeAction.spec (GF := GF) (hG := hG) :=
+  schema.simpleSchemaChange.upgradeAction.wp_proof
+
+theorem schema.simpleSchemaChange.wp_downgradeAction :
+    schema.simpleSchemaChange.downgradeAction.spec (GF := GF) (hG := hG) :=
+  schema.simpleSchemaChange.downgradeAction.wp_proof
+
+theorem schema.wp_newMigrationStep :
+    schema.newMigrationStep.spec (GF := GF) (hG := hG) :=
+  schema.newMigrationStep.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor schema.simpleSchemaChange.wp_upgradeAction schema.simpleSchemaChange.wp_downgradeAction
+
+theorem schema.wp_newPlan :
+    schema.newPlan.spec (GF := GF) (hG := hG) :=
+  schema.newPlan.wp_proof schema.wp_trimToMinor semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_Equal schema.wp_schemaChangesForVersion schema.wp_newMigrationStep semver.Version.wp_String zap.wp_String zap.Logger.wp_Error fmt.wp_Errorf
+
+theorem schema.wp_unsafeValidate :
+    schema.unsafeValidate.spec (GF := GF) (hG := hG) :=
+  schema.unsafeValidate.wp_proof schema.wp_UnsafeDetectSchemaVersion schema.wp_localBinaryVersion schema.wp_newPlan zap.Logger.wp_Warn
+
+theorem schema.wp_Validate :
+    schema.Validate.spec (GF := GF) (hG := hG) :=
+  schema.Validate.wp_proof schema.wp_unsafeValidate
 
 theorem types.URLs.wp_StringSliceP :
     types.URLs.StringSlice.specP (GF := GF) (hG := hG) :=
@@ -4006,21 +4162,13 @@ theorem membership.wp_NewClusterFromURLsMap :
     membership.NewClusterFromURLsMap.spec (GF := GF) (hG := hG) :=
   membership.NewClusterFromURLsMap.wp_proof membership.wp_NewCluster membership.wp_NewMember membership.RaftCluster.wp_genID
 
-theorem mvcc.store.wp_HashStorage :
-    mvcc.store.HashStorage.spec (GF := GF) (hG := hG) :=
-  mvcc.store.HashStorage.wp_proof
+theorem wp_bootstrapClusterWithWAL :
+    bootstrapClusterWithWAL.spec (GF := GF) (hG := hG) :=
+  bootstrapClusterWithWAL.wp_proof config.ServerConfig.wp_MemberDir _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable fmt.wp_Errorf config.ServerConfig.wp_ShouldDiscover config.ServerConfig.wp_WALDir zap.wp_String zap.Logger.wp_Warn membership.wp_WithMaxLearners membership.wp_NewCluster membership.RaftCluster.wp_MembersOwned membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_SetID
 
-theorem wp_newestSnapshotEntry :
-    newestSnapshotEntry.spec (GF := GF) (hG := hG) :=
-  newestSnapshotEntry.wp_proof go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof
-
-theorem rafthttp.wp_reportCriticalError :
-    rafthttp.reportCriticalError.spec (GF := GF) (hG := hG) :=
-  rafthttp.reportCriticalError.wp_proof
-
-theorem storage.wp_RecoverSnapshotBackend :
-    storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG) :=
-  storage.RecoverSnapshotBackend.wp_proof schema.wp_ReadConsistentIndex raftpb.SnapshotMetadata.wp_GetIndexCC zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackend
+theorem wp_bootstrapWalDirWriteable :
+    bootstrapWalDirWriteable.spec (GF := GF) (hG := hG) :=
+  bootstrapWalDirWriteable.wp_proof (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteableWal walSrvMr)
 
 theorem wp_walMetaReadVarint :
     walMetaReadVarint.spec (GF := GF) (hG := hG) :=
@@ -4029,6 +4177,38 @@ theorem wp_walMetaReadVarint :
 theorem wp_unmarshalWALMetadata :
     unmarshalWALMetadata.spec (GF := GF) (hG := hG) :=
   unmarshalWALMetadata.wp_proof wp_walMetaReadVarint
+
+theorem wp_openWALFromSnapshot :
+    openWALFromSnapshot.spec (GF := GF) (hG := hG) :=
+  openWALFromSnapshot.wp_proof config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC srvWalOpen_linked srvWalReadAll_linked srvWalClose_linked srvWalRepair_linked srvWalRepairHeld_linked srvWalDrop_linked wp_unmarshalWALMetadata
+
+theorem wp_bootstrapWALFromSnapshot :
+    bootstrapWALFromSnapshot.spec (GF := GF) (hG := hG) :=
+  bootstrapWALFromSnapshot.wp_proof wp_openWALFromSnapshot bootstrappedWAL.wp_catchUpWithBackend types.ID.wp_String_ptr zap.wp_String zap.wp_Uint64 zap.Logger.wp_Info raftpb.HardState.wp_GetCommit raftpb.HardState.wp_GetTerm consistentIndex.wp_SetRaftTerm
+
+theorem wp_bootstrapWALFromSnapshotTorn :
+    bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG) :=
+  bootstrapWALFromSnapshot.wp_proofTorn wp_openWALFromSnapshot
+
+theorem encoding.json.wp_MarshalHashKVResponsePtr :
+    encoding.json.MarshalHashKVResponsePtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.MarshalHashKVResponsePtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr
+
+theorem mvcc.store.wp_HashStorage :
+    mvcc.store.HashStorage.spec (GF := GF) (hG := hG) :=
+  mvcc.store.HashStorage.wp_proof
+
+theorem rafthttp.wp_reportCriticalError :
+    rafthttp.reportCriticalError.spec (GF := GF) (hG := hG) :=
+  rafthttp.reportCriticalError.wp_proof
+
+theorem schema.membershipBackend.wp_ClusterVersionFromBackend :
+    schema.membershipBackend.ClusterVersionFromBackend.spec (GF := GF) (hG := hG) :=
+  schema.membershipBackend.ClusterVersionFromBackend.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket semver.wp_MustParse
+
+theorem schema.membershipBackend.wp_DowngradeInfoFromBackend :
+    schema.membershipBackend.DowngradeInfoFromBackend.spec (GF := GF) (hG := hG) :=
+  schema.membershipBackend.DowngradeInfoFromBackend.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
 theorem wait.wp_NewWithResponse :
     wait.NewWithResponse.spec (GF := GF) (hG := hG) :=
@@ -4051,7 +4231,7 @@ end links_hasLC
 /-! The results that reach a function specified but not proved yet (a later unit's):
 its spec is a hypothesis (`h_<fn>`) of each of them. -/
 section links_pending
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -4061,30 +4241,17 @@ variable (h_config_ServerConfig__advertiseMatchesCluster : config.ServerConfig.a
 variable (h_etcdserver_bootClusterImageR : bootClusterImageR.spec (GF := GF) (hG := hG))
 variable (h_etcdserver_bootClusterRows : bootClusterRows.spec (GF := GF) (hG := hG))
 variable (h_etcdserver_bootClusterRowsR : bootClusterRowsR.spec (GF := GF) (hG := hG))
-variable (h_etcdserver_bootFsTouchData : bootFsTouchData.spec (GF := GF) (hG := hG))
 variable (h_etcdserver_bootFsTouchMember : bootFsTouchMember.spec (GF := GF) (hG := hG))
-variable (h_etcdserver_bootFsWalExist : bootFsWalExist.spec (GF := GF) (hG := hG))
-variable (h_etcdserver_bootstrapBackendExistFree : bootstrapBackendExistFree.spec (GF := GF) (hG := hG))
-variable (h_etcdserver_bootstrapBackendExistHolds : bootstrapBackendExistHolds.spec (GF := GF) (hG := hG))
 variable (h_etcdserver_bootstrapBackendMetaSnap : bootstrapBackendMetaSnap.spec (GF := GF) (hG := hG))
-variable (h_etcdserver_bootstrapClusterWithWAL : bootstrapClusterWithWAL.spec (GF := GF) (hG := hG))
 variable (h_etcdserver_bootstrapSnapshot : bootstrapSnapshot.spec (GF := GF) (hG := hG))
-variable (h_etcdserver_bootstrapWALFromSnapshot : bootstrapWALFromSnapshot.spec (GF := GF) (hG := hG))
-variable (h_etcdserver_bootstrapWALFromSnapshot_Torn : bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG))
-variable (h_etcdserver_bootstrapWalDirWriteable : bootstrapWalDirWriteable.spec (GF := GF) (hG := hG))
 variable (h_etcdserver_isMemberBootstrapped : isMemberBootstrapped.spec (GF := GF) (hG := hG))
-variable (h_etcdserver_recoverSnapshot : recoverSnapshot.spec (GF := GF) (hG := hG))
-variable (h_etcdserver_recoverSnapshot_T : recoverSnapshot.specT (GF := GF) (hG := hG))
 variable (h_membership_RaftCluster__MemberIDs_Mem : membership.RaftCluster.MemberIDs.specMem (GF := GF) (hG := hG))
 variable (h_membership_RaftCluster__Recover_Folded : membership.RaftCluster.Recover.specFolded (GF := GF) (hG := hG))
-variable (h_schema_Validate : schema.Validate.spec (GF := GF) (hG := hG))
 variable (h_wal_Create_Srv : wal.Create.specSrv (GF := GF) (hG := hG))
 variable (h_zap_Logger__Named : zap.Logger.Named.spec (GF := GF) (hG := hG))
-variable (h_touchExisting : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt], fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
-variable (h_walExistFiles : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj], wal.Exist.spec (GF := GF) walCodec walSrvMr)
+variable (h_tornLaw : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
 variable (h_walReopenSrv : wal.Reopen.specSrv.law (GF := GF) (hG := hG))
-variable (h_walUnsavedFiles : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj], wal.Unsaved.spec (GF := GF) walSrvMr)
-include h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles
+include h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv
 
 theorem wp_bootstrapNewWAL :
     bootstrapNewWAL.spec (GF := GF) (hG := hG) :=
@@ -4096,19 +4263,19 @@ theorem wp_raftConfig :
 
 theorem wp_bootstrapRaftFromCluster [MemStorReg GF] :
     bootstrapRaftFromCluster.spec (GF := GF) (hG := hG) :=
-  bootstrapRaftFromCluster.wp_proof membership.RaftCluster.wp_MemberByNameMem membership.RaftCluster.wp_MemberMem encoding.json.wp_MarshalMemberPtr types.ID.wp_String_ptr types.ID.wp_String membership.RaftCluster.wp_ID zap.wp_String zap.Logger.wp_Info zap.Logger.wp_Panic zap.wp_Error bootstrappedWAL.wp_MemoryStorageFresh (wp_raftConfig h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles)
+  bootstrapRaftFromCluster.wp_proof membership.RaftCluster.wp_MemberByNameMem membership.RaftCluster.wp_MemberMem encoding.json.wp_MarshalMemberPtr types.ID.wp_String_ptr types.ID.wp_String membership.RaftCluster.wp_ID zap.wp_String zap.Logger.wp_Info zap.Logger.wp_Panic zap.wp_Error bootstrappedWAL.wp_MemoryStorageFresh (wp_raftConfig h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv)
 
 theorem wp_bootstrapRaftFromWAL :
     bootstrapRaftFromWAL.spec (GF := GF) (hG := hG) :=
-  bootstrapRaftFromWAL.wp_proof bootstrappedWAL.wp_MemoryStorage (wp_raftConfig h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles)
+  bootstrapRaftFromWAL.wp_proof bootstrappedWAL.wp_MemoryStorage (wp_raftConfig h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv)
 
 theorem wp_bootstrapRaft [MemStorReg GF] :
     bootstrapRaft.spec (GF := GF) (hG := hG) :=
-  bootstrapRaft.wp_proof h_membership_RaftCluster__MemberIDs_Mem (wp_bootstrapRaftFromCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) (wp_bootstrapRaftFromWAL h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles)
+  bootstrapRaft.wp_proof h_membership_RaftCluster__MemberIDs_Mem (wp_bootstrapRaftFromCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapRaftFromWAL h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv)
 
 theorem wp_bootstrapStorage :
     bootstrapStorage.spec (GF := GF) (hG := hG) :=
-  bootstrapStorage.wp_proof (wp_bootstrapNewWAL h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles)
+  bootstrapStorage.wp_proof (wp_bootstrapNewWAL h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv)
 
 theorem bootstrappedCluster.wp_Finalize :
     bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG) :=
@@ -4118,45 +4285,57 @@ theorem config.ServerConfig.wp_VerifyBootstrap :
     config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.VerifyBootstrap.wp_proof config.ServerConfig.wp_hasLocalMember h_config_ServerConfig__advertiseMatchesCluster config.wp_CheckDuplicateURL types.URLsMap.wp_String config.ServerConfig.wp_ShouldDiscover fmt.wp_Errorf
 
+theorem wp_recoverSnapshot :
+    recoverSnapshot.spec (GF := GF) (hG := hG) :=
+  recoverSnapshot.wp_proof config.ServerConfig.wp_WALDir srvWalVSEFilesR_linked wp_newestSnapshotEntry go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof proto.CloneWalCs.wp_proof_linked raftpb.SnapshotMetadata.wp_GetIndexCC proto.SizeSnapshot.wp_proof_linked h_ConfState__String zap.wp_Uint64 zap.wp_Int' zap.wp_String zap.Logger.wp_Info storage.wp_RecoverSnapshotBackend consistentIndex.wp_SetBackend consistentIndex.wp_ConsistentIndex
+
 theorem wp_bootstrapBackend :
     bootstrapBackend.spec (GF := GF) (hG := hG) :=
-  bootstrapBackend.wp_proof config.ServerConfig.wp_BackendPath h_etcdserver_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapBackendExistHolds h_etcdserver_recoverSnapshot backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String backend.backend.wp_ReadTx h_schema_Validate zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close
+  bootstrapBackend.wp_proof config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds h_etcdserver_bootstrapBackendMetaSnap wp_bootstrapBackendExistHolds (wp_recoverSnapshot h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close
 
 theorem wp_bootstrapNewClusterNoWAL :
     bootstrapNewClusterNoWAL.spec (GF := GF) (hG := hG) :=
-  bootstrapNewClusterNoWAL.wp_proof (config.ServerConfig.wp_VerifyBootstrap h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) membership.wp_WithMaxLearners membership.wp_NewClusterFromURLsMap membership.RaftCluster.wp_MemberByName config.ServerConfig.wp_BootstrapTimeoutEffective h_etcdserver_isMemberBootstrapped config.ServerConfig.wp_ShouldDiscover types.ID.wp_String fmt.wp_Errorf
+  bootstrapNewClusterNoWAL.wp_proof (config.ServerConfig.wp_VerifyBootstrap h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) membership.wp_WithMaxLearners membership.wp_NewClusterFromURLsMap membership.RaftCluster.wp_MemberByName config.ServerConfig.wp_BootstrapTimeoutEffective h_etcdserver_isMemberBootstrapped config.ServerConfig.wp_ShouldDiscover types.ID.wp_String fmt.wp_Errorf
 
 theorem wp_bootstrapCluster :
     bootstrapCluster.spec (GF := GF) (hG := hG) :=
-  bootstrapCluster.wp_proof (wp_bootstrapNewClusterNoWAL h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) h_etcdserver_bootstrapClusterWithWAL
+  bootstrapCluster.wp_proof (wp_bootstrapNewClusterNoWAL h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_bootstrapClusterWithWAL
 
 theorem wp_bootstrap [MemStorReg GF] :
     bootstrap.spec (GF := GF) (hG := hG) :=
-  bootstrap.wp_proof h_etcdserver_bootstrapSnapshot (wp_bootstrapBackend h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) bootstrappedBackend.wp_Close h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_String zap.wp_Int' fmt.wp_ErrorfWrap
+  bootstrap.wp_proof h_etcdserver_bootstrapSnapshot (wp_bootstrapBackend h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) bootstrappedBackend.wp_Close wp_bootFsTouchData h_etcdserver_bootFsTouchMember wp_bootFsWalExist config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_String zap.wp_Int' fmt.wp_ErrorfWrap
+
+theorem wp_recoverSnapshotT :
+    recoverSnapshot.specT (GF := GF) (hG := hG) :=
+  recoverSnapshot.wp_proofT config.ServerConfig.wp_WALDir h_tornLaw wp_newestSnapshotEntry go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof proto.CloneWalCs.wp_proof_linked raftpb.SnapshotMetadata.wp_GetIndexCC proto.SizeSnapshot.wp_proof_linked h_ConfState__String zap.wp_Uint64 zap.wp_Int' zap.wp_String zap.Logger.wp_Info storage.wp_RecoverSnapshotBackend consistentIndex.wp_SetBackend consistentIndex.wp_ConsistentIndex
 
 theorem wp_bootstrapBackendRestartT :
     bootstrapBackend.specRestartT (GF := GF) (hG := hG) :=
-  bootstrapBackend.wp_proofRestartT config.ServerConfig.wp_BackendPath h_etcdserver_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapBackendExistHolds h_etcdserver_recoverSnapshot_T backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String backend.backend.wp_ReadTx h_schema_Validate zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close
+  bootstrapBackend.wp_proofRestartT config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds h_etcdserver_bootstrapBackendMetaSnap wp_bootstrapBackendExistHolds (wp_recoverSnapshotT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close
 
 theorem wp_bootstrapRestartBranchT [MemStorReg GF] :
     bootstrap.specRestartBranchT (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartBranchT h_touchExisting h_etcdserver_bootstrapSnapshot h_walExistFiles h_walUnsavedFiles (wp_bootstrapBackendRestartT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) h_etcdserver_bootstrapWalDirWriteable h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) h_walReopenSrv h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
+  bootstrap.wp_proofRestartBranchT _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting h_etcdserver_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackendRestartT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot wp_bootstrapWALFromSnapshotTorn (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_walReopenSrv h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
 
 theorem wp_bootstrapRestartRecoverT [MemStorReg GF] :
     bootstrap.specRestartRecoverT (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartRecoverT h_touchExisting h_etcdserver_bootstrapSnapshot h_walExistFiles h_walUnsavedFiles (wp_bootstrapBackendRestartT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) h_etcdserver_bootstrapWalDirWriteable h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) h_walReopenSrv h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
+  bootstrap.wp_proofRestartRecoverT _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting h_etcdserver_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackendRestartT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot wp_bootstrapWALFromSnapshotTorn (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_walReopenSrv h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
 
 theorem wp_bootstrapCrashContract [MemStorReg GF] :
     bootstrap.specCrashContract (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofCrashContract (wp_bootstrapRestartBranchT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) (wp_bootstrapRestartRecoverT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles)
+  bootstrap.wp_proofCrashContract (wp_bootstrapRestartBranchT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapRestartRecoverT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv)
 
 theorem wp_bootstrapRestartBranch [MemStorReg GF] :
     bootstrap.specRestartBranch (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartBranch h_touchExisting h_etcdserver_bootstrapSnapshot h_walExistFiles h_walUnsavedFiles (wp_bootstrapBackend h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) h_etcdserver_bootstrapWalDirWriteable h_etcdserver_bootstrapWALFromSnapshot (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) h_walReopenSrv h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
+  bootstrap.wp_proofRestartBranch _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting h_etcdserver_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackend h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_walReopenSrv h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
+
+theorem wp_bootstrapRestartContract [MemStorReg GF] :
+    bootstrap.specRestartContract (GF := GF) (hG := hG) :=
+  bootstrap.wp_proofRestartContract (wp_bootstrapRestartBranchT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapRestartRecoverT h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv)
 
 theorem wp_bootstrapRestartRecover [MemStorReg GF] :
     bootstrap.specRestartRecover (GF := GF) (hG := hG) :=
-  bootstrap.wp_proofRestartRecover h_touchExisting h_etcdserver_bootstrapSnapshot h_walExistFiles h_walUnsavedFiles (wp_bootstrapBackend h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) h_etcdserver_bootstrapWalDirWriteable h_etcdserver_bootstrapWALFromSnapshot (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendExistHolds h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapClusterWithWAL h_etcdserver_bootstrapSnapshot h_etcdserver_bootstrapWALFromSnapshot h_etcdserver_bootstrapWALFromSnapshot_Torn h_etcdserver_bootstrapWalDirWriteable h_etcdserver_isMemberBootstrapped h_etcdserver_recoverSnapshot h_etcdserver_recoverSnapshot_T h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_schema_Validate h_wal_Create_Srv h_zap_Logger__Named h_touchExisting h_walExistFiles h_walReopenSrv h_walUnsavedFiles) h_walReopenSrv h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
+  bootstrap.wp_proofRestartRecover _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting h_etcdserver_bootstrapSnapshot (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) (_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply) (wp_bootstrapBackend h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_bootstrapWalDirWriteable wp_bootstrapWALFromSnapshot (wp_bootstrapCluster h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) (wp_bootstrapStorage h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_etcdserver_bootClusterImageR (bootstrappedCluster.wp_Finalize h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) wp_buildConfStateFromV3store raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC h_ConfState__String (wp_bootstrapRaft h_ConfState__String h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterImageR h_etcdserver_bootClusterRows h_etcdserver_bootClusterRowsR h_etcdserver_bootFsTouchMember h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__MemberIDs_Mem h_membership_RaftCluster__Recover_Folded h_wal_Create_Srv h_zap_Logger__Named h_tornLaw h_walReopenSrv) h_walReopenSrv h_etcdserver_bootClusterRowsR bootstrappedBackend.wp_Close config.ServerConfig.wp_MemberDir config.ServerConfig.wp_WALDir config.ServerConfig.wp_PeerDialTimeout rafthttp.wp_NewRoundTripper go_humanize.wp_Bytes zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_Uint zap.wp_Uint64 zap.wp_String zap.wp_Int' zap.wp_Error fmt.wp_ErrorfWrap
 
 end links_pending
 
