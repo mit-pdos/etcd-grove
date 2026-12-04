@@ -63,6 +63,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Done"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   DowngradeEnabledHandler_unfold : MethodUnfold serverVersionAdapter.ty go!"DowngradeEnabledHandler" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DowngradeEnabledHandler"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  DowngradeInfo_unfold : MethodUnfold serverVersionAdapter.ty go!"DowngradeInfo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DowngradeInfo"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   FeatureEnabled_unfold : MethodUnfold serverVersionAdapter.ty go!"FeatureEnabled" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"FeatureEnabled"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   FirstCommitInTermNotify_unfold : MethodUnfold serverVersionAdapter.ty go!"FirstCommitInTermNotify" (LamV "$r"
@@ -155,6 +157,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stopping"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   StoppingNotify_unfold : MethodUnfold serverVersionAdapter.ty go!"StoppingNotify" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StoppingNotify"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  StorageVersion_unfold : MethodUnfold serverVersionAdapter.ty go!"StorageVersion" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StorageVersion"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Term_unfold : MethodUnfold serverVersionAdapter.ty go!"Term" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Term"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Txn_unfold : MethodUnfold serverVersionAdapter.ty go!"Txn" (LamV "$r"
@@ -317,6 +321,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Done"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_DowngradeEnabledHandler_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"DowngradeEnabledHandler" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DowngradeEnabledHandler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_DowngradeInfo_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"DowngradeInfo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DowngradeInfo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_FeatureEnabled_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"FeatureEnabled" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"FeatureEnabled"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_FirstCommitInTermNotify_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"FirstCommitInTermNotify" (LamV "$r"
@@ -409,6 +415,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stopping"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_StoppingNotify_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"StoppingNotify" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StoppingNotify"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_StorageVersion_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"StorageVersion" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StorageVersion"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Term_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Term" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Term"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Txn" (LamV "$r"
@@ -558,6 +566,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.DeleteRange_unfold
   serverVersionAdapter.TypeAssumptions.Done_unfold
   serverVersionAdapter.TypeAssumptions.DowngradeEnabledHandler_unfold
+  serverVersionAdapter.TypeAssumptions.DowngradeInfo_unfold
   serverVersionAdapter.TypeAssumptions.FeatureEnabled_unfold
   serverVersionAdapter.TypeAssumptions.FirstCommitInTermNotify_unfold
   serverVersionAdapter.TypeAssumptions.ForceSnapshot_unfold
@@ -604,6 +613,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.Start_unfold
   serverVersionAdapter.TypeAssumptions.Stopping_unfold
   serverVersionAdapter.TypeAssumptions.StoppingNotify_unfold
+  serverVersionAdapter.TypeAssumptions.StorageVersion_unfold
   serverVersionAdapter.TypeAssumptions.Term_unfold
   serverVersionAdapter.TypeAssumptions.Txn_unfold
   serverVersionAdapter.TypeAssumptions.UpdateMember_unfold
@@ -685,6 +695,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_DeleteRange_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Done_unfold
   serverVersionAdapter.TypeAssumptions.ptr_DowngradeEnabledHandler_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_DowngradeInfo_unfold
   serverVersionAdapter.TypeAssumptions.ptr_FeatureEnabled_unfold
   serverVersionAdapter.TypeAssumptions.ptr_FirstCommitInTermNotify_unfold
   serverVersionAdapter.TypeAssumptions.ptr_ForceSnapshot_unfold
@@ -731,6 +742,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_Start_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Stopping_unfold
   serverVersionAdapter.TypeAssumptions.ptr_StoppingNotify_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_StorageVersion_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Term_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Txn_unfold
   serverVersionAdapter.TypeAssumptions.ptr_UpdateMember_unfold
@@ -1096,6 +1108,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Done"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   DowngradeEnabledHandler_unfold : MethodUnfold hasherAdapter.ty go!"DowngradeEnabledHandler" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DowngradeEnabledHandler"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  DowngradeInfo_unfold : MethodUnfold hasherAdapter.ty go!"DowngradeInfo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DowngradeInfo"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   FeatureEnabled_unfold : MethodUnfold hasherAdapter.ty go!"FeatureEnabled" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"FeatureEnabled"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   FirstCommitInTermNotify_unfold : MethodUnfold hasherAdapter.ty go!"FirstCommitInTermNotify" (LamV "$r"
@@ -1188,6 +1202,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stopping"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   StoppingNotify_unfold : MethodUnfold hasherAdapter.ty go!"StoppingNotify" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StoppingNotify"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  StorageVersion_unfold : MethodUnfold hasherAdapter.ty go!"StorageVersion" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StorageVersion"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Term_unfold : MethodUnfold hasherAdapter.ty go!"Term" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Term"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Txn_unfold : MethodUnfold hasherAdapter.ty go!"Txn" (LamV "$r"
@@ -1350,6 +1366,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Done"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_DowngradeEnabledHandler_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"DowngradeEnabledHandler" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DowngradeEnabledHandler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_DowngradeInfo_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"DowngradeInfo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DowngradeInfo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_FeatureEnabled_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"FeatureEnabled" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"FeatureEnabled"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_FirstCommitInTermNotify_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"FirstCommitInTermNotify" (LamV "$r"
@@ -1442,6 +1460,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stopping"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_StoppingNotify_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"StoppingNotify" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StoppingNotify"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_StorageVersion_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"StorageVersion" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StorageVersion"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Term_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Term" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Term"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Txn" (LamV "$r"
@@ -1593,6 +1613,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.DeleteRange_unfold
   hasherAdapter.TypeAssumptions.Done_unfold
   hasherAdapter.TypeAssumptions.DowngradeEnabledHandler_unfold
+  hasherAdapter.TypeAssumptions.DowngradeInfo_unfold
   hasherAdapter.TypeAssumptions.FeatureEnabled_unfold
   hasherAdapter.TypeAssumptions.FirstCommitInTermNotify_unfold
   hasherAdapter.TypeAssumptions.ForceSnapshot_unfold
@@ -1639,6 +1660,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.Start_unfold
   hasherAdapter.TypeAssumptions.Stopping_unfold
   hasherAdapter.TypeAssumptions.StoppingNotify_unfold
+  hasherAdapter.TypeAssumptions.StorageVersion_unfold
   hasherAdapter.TypeAssumptions.Term_unfold
   hasherAdapter.TypeAssumptions.Txn_unfold
   hasherAdapter.TypeAssumptions.UpdateMember_unfold
@@ -1720,6 +1742,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_DeleteRange_unfold
   hasherAdapter.TypeAssumptions.ptr_Done_unfold
   hasherAdapter.TypeAssumptions.ptr_DowngradeEnabledHandler_unfold
+  hasherAdapter.TypeAssumptions.ptr_DowngradeInfo_unfold
   hasherAdapter.TypeAssumptions.ptr_FeatureEnabled_unfold
   hasherAdapter.TypeAssumptions.ptr_FirstCommitInTermNotify_unfold
   hasherAdapter.TypeAssumptions.ptr_ForceSnapshot_unfold
@@ -1766,6 +1789,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_Start_unfold
   hasherAdapter.TypeAssumptions.ptr_Stopping_unfold
   hasherAdapter.TypeAssumptions.ptr_StoppingNotify_unfold
+  hasherAdapter.TypeAssumptions.ptr_StorageVersion_unfold
   hasherAdapter.TypeAssumptions.ptr_Term_unfold
   hasherAdapter.TypeAssumptions.ptr_Txn_unfold
   hasherAdapter.TypeAssumptions.ptr_UpdateMember_unfold
