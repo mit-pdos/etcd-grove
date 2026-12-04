@@ -447,6 +447,9 @@ EtcdServer__ensureLeadership: EtcdServer__Logger EtcdServer__isActive raftNode__
 EtcdServer__waitAppliedIndex: EtcdServer__getCommittedIndex
 EtcdServer__waitLeader: EtcdServer__Leader membership_RaftCluster__Member
 leasehttp_RenewHTTP:
+# (#85, 2026-12-04) the peer lease handler's constructor, `&leaseHandler{l, waitch}`. Its `ServeHTTP`
+# (proved but for two `sorry`s, #85 7399641735, 7400268474) is not linked yet.
+leasehttp_NewHandler:
 EtcdServer__LeaseRenew: EtcdServer__ensureLeadership EtcdServer__waitAppliedIndex EtcdServer__waitLeader EtcdServer__checkLeaseRenew lease_lessor__Renew lease_lessor__Lookup leasehttp_RenewHTTP EtcdServer__isLeader EtcdServer__FeatureEnabled config_ServerConfig__ReqTimeout traceutil_Tracer__Start trace_WithAttributes attribute_Int64 errors_Is errors_IsCtxErr errors_IsStatusErr EtcdServer__Logger zap_Error zap_Logger__Warn
 # auth-mediation M2 (2026-11-20): the promotion's entry point (local, or forwarded to the leader as
 # `LeaseRenew` forwards; `promoteMemberHTTP`, names only, is the spec's contract `promoteHTTPOk`)
