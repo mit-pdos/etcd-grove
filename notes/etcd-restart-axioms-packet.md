@@ -270,6 +270,32 @@ hypothesis list, all named `.law`s, no Go claim, no trusted text).** `MemberKeep
   `n = true` case needs two (`memberKeepRK`'s and the law's), so `hB4` at the old `memberKeepFOf` was not provable from
   F for a `.first` slot without its credit; the generation slot never puts a slot phase in that case.
 
+**The generation slot records the member's ids, snapshot map and boot token; the restart chain tracks the prefixes'
+map (B4 S8, 2026-12-04; internal: an unproved law's keep given more facts, a proved law's output strengthened; no Go
+claim, no trusted text).** `MemberGen.lean`, `MemberBoot.lean`, `MemberKeepSlot.lean`, `MemberCrash.lean`,
+`ClusterStartC.lean`, `etcdstart/{Alloc3,AllocN,Restart}.lean`.
+- New: `memberNmOk γk ρ := kvCongr ρ.rd.kv γk ∧ ρ.ids.gen = γk.ids.gen`; `memberSlotIds C id γd L :=
+  ⌜C.γ.snapLoc id = some γd ∧ idPfxOk (idPfxOf id)⌝ ∗ idPfxInv C.gen (idPfxOf id) ∗ nodeBootG C.γ.cl srvClusterN C.ps
+  C.ctxs id C.bl` (persistent).
+- `memberKrOk γk kr`: before `∀ ph k, kr ph k → kvCongr k.ρo.rd.kv γk`; after `… → memberNmOk γk k.ρo`.
+  `memberKeepR`: before `⌜srvKNOk … k ∧ kvCongr k.ρo.rd.kv C.γk⌝`; after `⌜srvKNOk … k ∧ memberNmOk C.γk k.ρo⌝`.
+  `memberRestart`: before `⌜(∃ r, γ' = …) ∧ kvCongr ρo.rd.kv C.γk⌝`; after `⌜(∃ r, γ' = …) ∧ memberNmOk C.γk ρo⌝`.
+- `memberGen_boot.law` (proved, `memberGen_boot_law_holds`): first arm before `⌜kvCongr ρ.rd.kv C.γk⌝`, after
+  `⌜memberNmOk C.γk ρ⌝`; restart arm before `⌜(∃ r, …) ∧ restartNames ρo ρ ∧ kvCongr ρ.rd.kv C.γk⌝`, after
+  `⌜(∃ r, …) ∧ restartNames ρo ρ ∧ memberNmOk C.γk ρ ∧ ρo.ids.gen = ρ.ids.gen⌝`. `memberBoot_ofK`,
+  `memberBoot_of_sliceK` (their pure output gains `ρ.ids.gen = γk.ids.gen`; the `_of`/`_of_slice` corollaries keep
+  their statements) and `memberRestartFacts_alloc` (output `⌜restartNames ρ ρ' ∧ ρ'.ids.gen = ρ.ids.gen⌝`) supply it.
+- `memberGenSlot`'s booted arm, `memberKeepFOf`'s `∃`, `memberKeepFF`, `memberKeepF0`: before `⌜memberKrOk C.γk kr⌝ ∗
+  srvKeep…`; after `⌜memberKrOk C.γk kr⌝ ∗ memberSlotIds C id γd L ∗ srvKeep…`. So A's `hF0`
+  (`memberFirstCrashF0.law` at `memberKeepF0`) is given the member's facts (weaker). The boot fills them at both arms
+  (`MemberCrashBoot.lean`: `%Hsloc`/`%Hsl`, `idKeyFact_pfxOk` on the boot's key fact, `#Hpfxi` at `C.gen` by
+  `memberNmOk` and `memberClOk`, `nodeBootG` from `memberDistFacts`).
+- `memberDistFacts c d i` → `memberDistFacts c d boot i`, gaining `nodeBootG c.γ.cl srvClusterN (distPs d) (distCtxs d)
+  (memberIdD d i) (toEntries boot 0)` (copied out of the start's slice in `memberFirst_of_share_law_holds`).
+- Why: B4-F0's target `memberFirstL` at the new generation needs `idPfxInv C.gen _` (`idPfxInv_crash`), the snapshot
+  map's `snapLoc` and `nodeBootG`; at a restart's slot the phase can be `.first _ _ _` (`notes/etcd-crash-b4.md` §9),
+  so the facts are in the arm unconditionally, which needs the restart's `ids.gen` to be the cluster's (§9 option 1).
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at
