@@ -157,10 +157,6 @@ theorem slt_iff {n : Nat} (x y : BitVec n) : slt x y = true ↔ sint.Z x < sint.
 theorem sgt_iff {n : Nat} (x y : BitVec n) : sgt x y = true ↔ sint.Z y < sint.Z x := by
   simp [sgt, slt]
 
-theorem st_ne : St.ACCEPTED ≠ St.PREACCEPTED ∧ St.ACCEPTED ≠ St.PREACCEPTED_EQ ∧
-    St.PREACCEPTED ≠ St.PREACCEPTED_EQ ∧ St.NONE ≠ St.ACCEPTED ∧ St.NONE ≠ St.PREACCEPTED ∧
-    St.NONE ≠ St.PREACCEPTED_EQ := by decide
-
 /-- `upd1` keeps an ACCEPTED candidate ACCEPTED with a vbal at least as large. -/
 theorem upd1_accGe {ri : Option RecoveryInstance} {m : PrepareReplyM} {b' : Int} (h : AccGe ri b') :
     AccGe (upd1 ri m) b' := by
@@ -216,10 +212,6 @@ theorem upd1_acc {ri : Option RecoveryInstance} {m : PrepareReplyM} (h : m.statu
 theorem upd2_not_pre {ri : Option RecoveryInstance} {m : PrepareReplyM}
     (h : ¬ (m.status = St.PREACCEPTED ∨ m.status = St.PREACCEPTED_EQ)) : upd2 ri m = ri := by
   simp only [upd2]; rw [if_neg (fun h' => h h'.1)]
-
-theorem upd2_not_below {ri : Option RecoveryInstance} {m : PrepareReplyM}
-    (h : belowB ri = false) : upd2 ri m = ri := by
-  simp only [upd2]; rw [if_neg (fun h' => by rw [h] at h'; exact Bool.false_ne_true h'.2)]
 
 theorem belowB_false {r : RecoveryInstance}
     (hs : r.status = St.PREACCEPTED ∨ r.status = St.PREACCEPTED_EQ ∨ r.status = St.ACCEPTED) :

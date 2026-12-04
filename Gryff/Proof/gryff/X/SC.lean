@@ -47,9 +47,6 @@ def scFacts2X (s : RState) (xs : XS) (S : List Node) (idx : Nat) : Prop :=
 def SCF (s : RState) (xs : XS) (S : List Node) (idx : Nat) : Prop :=
   scFacts2X s xs S idx ∧ XClosed (depR s) xs.1
 
-theorem SCF_eq (s : RState) (xs : XS) (S : List Node) (idx : Nat) :
-    SCF s xs S idx = scFacts2 s xs S idx := rfl
-
 /-- The search state after the first `j` members of a popped component `Ls` are executed. -/
 def xsJ (xs : XS) (Ls : List Node) (j : Nat) : XS := (xs.1 ++ Ls.take j, xs.2.1, xs.2.2)
 

@@ -1220,14 +1220,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalCon
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [wire.BufioSpecs GF]
 
-theorem wp_resolveU64_test (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (t : List Ev)
-    (ws : List w64) (x : w64) :
-    {{ globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p t ws }}
-      (App (Val ((globalAddr src.gryff.traceProph : Loc) @!!
-        go.PointerType github_com.goose_lang.primitive.ProphId.ty @!! go!"ResolveU64")) (Val #x))
-    {{ RET #(); replicaProph (GF := GF) γ k p t (ws ++ [x]) }} :=
-  wp_resolveU64 γ k p t ws x
-
 end bridge
 
 end Perennial.gryff.unitB

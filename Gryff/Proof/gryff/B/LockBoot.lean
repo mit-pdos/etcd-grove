@@ -27,9 +27,6 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- The empty trace's state. -/
 theorem stOf_nil (k : Fin nR) : pure.stOf k [] = model.RState.init k.val := rfl
 
-/-- The initial state's id. -/
-theorem init_id (k : Fin nR) : (model.RState.init k.val).id = replica2.rid32 k := rfl
-
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics] [fa : src.fastrpc.Assumptions]

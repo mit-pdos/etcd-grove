@@ -208,11 +208,6 @@ theorem regAuth_agree (δ : DeployNames) (q1 q2 : Qp) (L1 L2 : List GoString) :
     with %H
   ipureintro; exact H.2
 
-theorem regAuth_lb (δ : DeployNames) (q : Qp) (L : List GoString) :
-    regAuth δ q L ⊢ regLb δ L := by
-  unfold regAuth regLb
-  exact @monoListLbOwn_get GF _ GoString _ δ.registry q L
-
 theorem regAuth_lb_prefix (δ : DeployNames) (q : Qp) (L L' : List GoString) :
     regAuth δ q L ∗ regLb δ L' ⊢ ⌜L' <+: L⌝ := by
   unfold regAuth regLb
