@@ -916,7 +916,8 @@ bootstrap.specRestartContract` (its statement; `bootstrapRestartContract_of_core
 `etc/link-lean-first-server.txt` (`?`) and the pending laws (`=h_…`), computed from the list (the entries the three
 theorems reach; the Link's `include` passes the section's other hypotheses too, which they do not use). Once all are
 proved and linked, the axiom goes and `etcd_restart_safe_single_process` takes the linked theorem. (B1 bridge, 2026-12-04, branch `b1-bridge/2026-12-04`:
-six cleared, 20 left. The server Link imports the WAL Link (as `RnNewStorageLinked` did) and passes its results as
+six cleared, 20 left; second commit: `bootstrapWALFromSnapshot` and its torn arm cleared, `recoverSnapshot+T` replaced by
+the three hypotheses its proof rests on (`tornLaw`, `CloneWalCs`, `SizeSnapshot`), 20 left. The server Link imports the WAL Link (as `RnNewStorageLinked` did) and passes its results as
 `=` terms at the hypotheses' file-extension instances, which Lean introduces for the term (`∀ [ExtSemantics Fs.fsExt]
 [Fs.FsSemOk] [HasExt Fs.fsExt], …`); the WAL Link's results that need no WAL ghost names are now stated without its
 section's `[W : WalGS GF]` (`omit W in`, `etc/link_walfs.py`: 247 of them), since the server's `TouchDirAll`/`IsDirWriteable`
@@ -933,11 +934,14 @@ hypotheses have no WAL generation. No axiom, `sorry`, opaque or trusted statemen
 - `etcdserver_bootstrapBackendMetaSnap`: `bootstrapBackendMetaSnap.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendMetaSnap.lean`
 - ~~`etcdserver_bootstrapClusterWithWAL`~~ **cleared (B1 bridge, 2026-12-04)**: linked, the server Link's `wp_bootstrapClusterWithWAL` (its `IsDirWriteable` the WAL Link's `go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable`)
 - `etcdserver_bootstrapSnapshot`: `bootstrapSnapshot.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`
-- `etcdserver_bootstrapWALFromSnapshot`: `bootstrapWALFromSnapshot.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWALFromSnapshot.lean`
-- `etcdserver_bootstrapWALFromSnapshot+Torn`: `bootstrapWALFromSnapshot.specTorn`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWALFromSnapshotTorn.lean`
+- ~~`etcdserver_bootstrapWALFromSnapshot`~~ **cleared (B1 bridge, second commit)**: linked, the server Link's `wp_bootstrapWALFromSnapshot`, over `wp_openWALFromSnapshot` (`openWALFromSnapshot` linked, its WAL callees `OpenWalLinked.lean`'s `srvWal*_linked`)
+- ~~`etcdserver_bootstrapWALFromSnapshot+Torn`~~ **cleared (B1 bridge, second commit)**: linked, `wp_bootstrapWALFromSnapshotTorn`, over `wp_openWALFromSnapshot`
 - `etcdserver_bootstrapWalDirWriteable`: `bootstrapWalDirWriteable.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWalDirWriteable.lean`
 - `etcdserver_isMemberBootstrapped`: `isMemberBootstrapped.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/isMemberBootstrapped.lean`
-- `etcdserver_recoverSnapshot+T`: `recoverSnapshot.specT`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/recoverSnapshot.lean`
+- ~~`etcdserver_recoverSnapshot+T`~~ **replaced (B1 bridge, second commit)**: linked, `wp_recoverSnapshotT`, over the three entries below and `ConfState__String` (the plain `recoverSnapshot` is linked too, `wp_recoverSnapshot`, its `ValidSnapshotEntries.specFilesR` from the WAL Link's result: `srvWalVSEFilesR_linked`)
+- `proto_CloneWalCs` (new, from `recoverSnapshot`): `proto.CloneWalCs.spec`, `Spec/google_golang_org/protobuf/proto/CloneWalCs.lean` (PROPOSED, S4-A; to become an instance of `proto.ClonePb.spec` once walpb's conf state is a registered type)
+- `proto_SizeSnapshot` (new, from `recoverSnapshot`): `proto.SizeSnapshot.spec`, `Spec/google_golang_org/protobuf/proto/SizeSnapshot.lean` (PROPOSED, S4-A; to become an instance of `proto.SizePb.spec`)
+- `=h_tornLaw` (new, from `recoverSnapshot+T`): `wal.ValidSnapshotEntries.tornLaw`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/ValidSnapshotEntriesTorn.lean`. Not provable from the WAL's proved spec (its torn disjunct returns any list): it needs a redesign of that disjunct over the pre-crash history, which `s6-wal/2026-12-03`'s `notes/vse-torn-post.md` found false as requested (a torn commit-only `Save` followed by a whole `SaveSnapshot` record), plus the server's facts on the snapshot records of that history
 - `membership_RaftCluster__Member+Mem`: `membership.RaftCluster.Member.specMem`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__MemberMem.lean`
 - `membership_RaftCluster__MemberByName+Mem`: `membership.RaftCluster.MemberByName.specMem`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__MemberByNameMem.lean`
 - `membership_RaftCluster__MemberIDs+Mem`: `membership.RaftCluster.MemberIDs.specMem`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__MemberIDsMem.lean`

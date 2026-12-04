@@ -792,6 +792,9 @@ EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb
 # `wal.Exist`, `wal.Unsaved`), and the WAL decoder's environment (`wal_decEnvSupply`, `wal.Unsaved`'s premise)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.Link",
                               "Proof.go_etcd_io.etcd.server.v3.storage.wal.DecEnvSupply"]
+# (B1 bridge, 2026-12-04) `openWALFromSnapshot`'s WAL callees at the server's model (`=srvWal*_linked`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalLinked",
+                              "Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetTerm"]
 # (pin e94f33b50, 2026-11-25) `storage.syncDir`'s callees, proofs passed as terms (`=`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir",
                               "Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS", "Proof.os.File__SyncS"]

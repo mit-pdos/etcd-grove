@@ -1069,7 +1069,13 @@ schema_CreateMetaBucket: batchTxBuffered__LockOutsideApply batchTxBuffered__Unsa
 # 2026-12-04: proved, `bootstrapBackendExistHolds.wp_proof`, over the WAL Link's `fileutil.wp_Exist`), `recoverSnapshot` (proved, not linked
 # here: its WAL callees are linked in the WAL Link only, above) and `schema.Validate` (PROPOSED)
 etcdserver_bootstrapBackendExistHolds: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
-etcdserver_recoverSnapshot: ?
+# (B1 bridge, 2026-12-04) `recoverSnapshot`, linked: `ValidSnapshotEntries` on the restart's files from the WAL
+# Link's result (`OpenWalLinked.lean`, `=srvWalVSEFilesR_linked`), walpb's getters' proofs; pending (`?`), each a
+# hypothesis here: `proto.Clone` of the record's conf state and `proto.Size` of the snapshot (PROPOSED, S4-A,
+# their spec files say why), and `ConfState.String` (below)
+proto_CloneWalCs: ?
+proto_SizeSnapshot: ?
+etcdserver_recoverSnapshot: config_ServerConfig__WALDir =srvWalVSEFilesR_linked newestSnapshotEntry =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof proto_CloneWalCs SnapshotMetadata__GetIndex+CC proto_SizeSnapshot ConfState__String zap_Uint64 zap_Int zap_String zap_Logger__Info storage_RecoverSnapshotBackend consistentIndex__SetBackend consistentIndex__ConsistentIndex
 schema_Validate: ?
 etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap etcdserver_bootstrapBackendExistHolds etcdserver_recoverSnapshot backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String backend__ReadTx schema_Validate zap_Logger__Error zap_Error backend__Close
 # (bootstrap restart S6, 2026-12-03, P1/P2) `bootstrapBackend`'s restart arm on the crash contract's files, maybe
@@ -1078,7 +1084,10 @@ etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstr
 # this Link does not link); no linked result uses it yet (the core's case 1 takes it at P3, notes/bootstrap-restart-s6.md).
 # (S6, the fold of P1) `bootstrapBackend.wp_proofRestartT` is `bootstrapBackend.wp_proofRestartAt`'s instance, beside
 # `wp_proof` in `bootstrapBackend.lean` (one proof of the restart arm)
-etcdserver_recoverSnapshot+T: ?
+# (B1 bridge, 2026-12-04) linked over the `?` law `wal.ValidSnapshotEntries.tornLaw` (`ValidSnapshotEntriesTorn.lean`)
+# and `recoverSnapshot`'s other callees
+?(h_tornLaw : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
+etcdserver_recoverSnapshot+T: config_ServerConfig__WALDir =h_tornLaw newestSnapshotEntry =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof proto_CloneWalCs SnapshotMetadata__GetIndex+CC proto_SizeSnapshot ConfState__String zap_Uint64 zap_Int zap_String zap_Logger__Info storage_RecoverSnapshotBackend consistentIndex__SetBackend consistentIndex__ConsistentIndex
 etcdserver_bootstrapBackend+RestartT: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap etcdserver_bootstrapBackendExistHolds etcdserver_recoverSnapshot+T backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String backend__ReadTx schema_Validate zap_Logger__Error zap_Error backend__Close
 etcdserver_bootFsTouchData: ?
 etcdserver_bootFsTouchMember: ?
@@ -1097,8 +1106,11 @@ etcdserver_bootstrap: etcdserver_bootstrapSnapshot etcdserver_bootstrapBackend e
 # the WAL probes and `TouchDirAll` on existing directories at the file extension's instances (proved in the WAL Link,
 # whose results take the extension's instances, which this Link has not)
 ?(h_walReopenSrv : wal.Reopen.specSrv.law (GF := GF) (hG := hG))
-etcdserver_bootstrapWALFromSnapshot: ?
-etcdserver_bootstrapWALFromSnapshot+Torn: ?
+# (B1 bridge, 2026-12-04) `openWALFromSnapshot` and both arms of `bootstrapWALFromSnapshot`, linked: the WAL callees
+# are the WAL Link's results at the server's model, their premises proved (`OpenWalLinked.lean`, `=` terms)
+etcdserver_openWALFromSnapshot: config_ServerConfig__WALDir zap_Logger__Fatal zap_Logger__Info zap_Error SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC =srvWalOpen_linked =srvWalReadAll_linked =srvWalClose_linked =srvWalRepair_linked =srvWalRepairHeld_linked =srvWalDrop_linked unmarshalWALMetadata
+etcdserver_bootstrapWALFromSnapshot: etcdserver_openWALFromSnapshot bootstrappedWAL__catchUpWithBackend types_ID__String_ptr zap_String zap_Uint64 zap_Logger__Info HardState__GetCommit HardState__GetTerm consistentIndex__SetRaftTerm
+etcdserver_bootstrapWALFromSnapshot+Torn: etcdserver_openWALFromSnapshot
 etcdserver_bootstrapWalDirWriteable: ?
 etcdserver_bootClusterRowsR: ?
 etcdserver_bootClusterImageR: ?

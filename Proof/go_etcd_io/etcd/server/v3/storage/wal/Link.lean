@@ -1479,6 +1479,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushPNE :
     _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.wp_FlushNE
 
+omit [FsStepSat (NoMapLockErr Sio)] in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncCNoErr
     (P : WalPbIn GF) (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specCNoErr (W := W) (Sio := Sio) P Mr :=
@@ -1542,6 +1543,7 @@ theorem os.File.wp_CloseNil :
     _root_.Perennial.EtcdGrove.os.File.Close.specNil (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.Close.wp_proofNil
 
+omit [FsStepSat (NoMapLockErr Sio)] in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_Close
     (P : WalPbIn GF) (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (W := W) (Sio := Sio) P Mr :=
@@ -1866,6 +1868,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encodeTail
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofTail
     Mr _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encodeG
 
+omit [FsStepSat (NoMapLockErr Sio)] in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_ReleaseLockTo
     (P : WalPbIn GF) (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.spec (W := W) (Sio := Sio) P Mr :=
@@ -1874,6 +1877,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_ReleaseLockTo
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_parseWALName
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Close
 
+omit [FsStepSat (NoMapLockErr Sio)] in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_ReleaseLockToR
     (P : WalPbIn GF) (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.specR (W := W) (Sio := Sio) P Mr :=
@@ -1881,6 +1885,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_ReleaseLockToR
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_ReleaseLockTo P
     Mr)
 
+omit [FsStepSat (NoMapLockErr Sio)] in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncNoErr
     (P : WalPbIn GF) (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specNoErr (W := W) (Sio := Sio) P Mr :=
@@ -1911,6 +1916,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encodeGNE :
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelUnmarshal
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelClone
 
+omit [FsStepSat (NoMapLockErr Sio)] in
 theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encodeTailNoErr
     (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTailNoErr (W := W) (Sio := Sio) Mr :=
@@ -1924,6 +1930,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_encodeState
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encodeTail
     Mr)
 
+omit [FsStepSat (NoMapLockErr Sio)] in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_encodeStateNoErr
     (P : WalPbIn GF) (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.encodeState.specNoErr (W := W) (Sio := Sio) P Mr :=
@@ -1932,6 +1939,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_encodeStateNoErr
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encodeTailNoErr
     Mr)
 
+omit [FsStepSat (NoMapLockErr Sio)] in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncCut
     (P : WalPbIn GF) (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specCut (W := W) (Sio := Sio) P Mr :=
@@ -2017,6 +2025,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.wp_ValidateSnapshotForWrite 
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_GetIndex
 
+omit [FsStepSat (NoMapLockErr Sio)] in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_Sync
     (P : WalPbIn GF) (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.spec (W := W) (Sio := Sio) P Mr :=
