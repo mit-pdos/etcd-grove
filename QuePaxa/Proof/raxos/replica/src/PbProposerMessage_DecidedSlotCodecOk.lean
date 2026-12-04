@@ -1,12 +1,12 @@
 /-
 **`PbCodecOk` and `PbOwnedOk` at `raxos.replica.src.ProposerMessage_DecidedSlot`** (#37 S4 QuePaxa, 2026-12-04, Decisions_DecidedSlot's files renamed, by the S4.1 recipe): the contract of a
-registered type's generated methods (`PbCodecOk.lean`) at `pbQpPmSlotC`, and the owned predicates' laws and
+message type's generated methods (`PbCodecOk.lean`) at `pbQpPmSlotC`, and the owned predicates' laws and
 contracts (`PbOwned.lean`, #37 S4.0) at `pbQpPmSlotO`, each from the methods' proved specs
 (`ProposerMessage_DecidedSlot__PbModel*.lean`), as `raftpb.Entry`'s (`PbEntryCodecOk.lean`). The size-cache witness is
 `qpPmSlotFresh` (`pbMsg`'s flag set to the size); the round trip `qpPmSlotDecodeC_enc`, the decoded size
 bound `qpPmSlotDecodeC_size` (`PbProposerMessage_DecidedSlotWire.lean`). Closed over the methods' proofs in
-`PbProposerMessage_DecidedSlotCodecOkLinked.lean`. `pbQpPmSlotC` is not registered (`pbModelOf`): these theorems are what
-its registration would rest on, so that it adds no trust.
+`PbProposerMessage_DecidedSlotCodecOkLinked.lean`. The generic `proto` specs take `PbCodecOk` of `pbQpPmSlotC` as a premise (there is
+no registry since #37 S5), so the type adds no trust.
 -/
 module
 

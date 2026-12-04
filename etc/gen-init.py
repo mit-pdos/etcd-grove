@@ -1643,7 +1643,7 @@ versions (`V3_0 = *semver.New(3, 0, 0, "", "")`, ...: `semver.New`'s spec, prove
         'iapply (wp_wand_r (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ s : GoString, globalAddr APIVersion ↦ s)))',
         'isplitl [Hr HAPIVersion ver]',
         '· icases Hr with (⟨%Hok, %x, #Hx, -⟩ | %Hbad)',
-        '  · obtain ⟨-, -, Herr⟩ := Hok',
+        '  · obtain ⟨-, Herr⟩ := Hok',
         '    subst Herr',
         '    wp_auto',
         '    wp_apply EtcdGrove.semver.Version.Major.wp_proof $$ [$Hx] as -',

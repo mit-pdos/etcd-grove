@@ -936,17 +936,21 @@ hypotheses have no WAL generation. No axiom, `sorry`, opaque or trusted statemen
 - `etcdserver_bootstrapSnapshot`: `bootstrapSnapshot.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`
 - ~~`etcdserver_bootstrapWALFromSnapshot`~~ **cleared (B1 bridge, second commit)**: linked, the server Link's `wp_bootstrapWALFromSnapshot`, over `wp_openWALFromSnapshot` (`openWALFromSnapshot` linked, its WAL callees `OpenWalLinked.lean`'s `srvWal*_linked`)
 - ~~`etcdserver_bootstrapWALFromSnapshot+Torn`~~ **cleared (B1 bridge, second commit)**: linked, `wp_bootstrapWALFromSnapshotTorn`, over `wp_openWALFromSnapshot`
-- `etcdserver_bootstrapWalDirWriteable`: `bootstrapWalDirWriteable.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWalDirWriteable.lean` **Not cleared (B1 bridge, third round, 2026-12-04): a WAL-level proof, estimated 800-1200 lines, over the
-  ~250 budget.** The WAL Link's `fileutil.wp_IsDirWriteable` needs `osPathS R a.dir dq J` and `osNames J (.only [".touch"]) 1 hJ`;
-  the spec's pre holds neither. The path is the area's only (`walAreaHeld`); the WAL directory's is built from the name
-  registration (`NameClaims.lean`, as `Open` does). `.touch` is in the WAL directory's claim `(j, .except walTmps, hj)`, half the
-  invariant's and half parked in it while unlocked (`walParked`), which `DirClaimOk`/`DirClaimExcl` require to be that one
-  claim with `X = walTmps`: the probe's create and remove must commit inside `os` calls' updates with the invariant open (an
-  update-form `IsDirWriteable` spec and its proof over `os.WriteFile`/`os.Remove`'s update forms, as `Repair`'s `.broken`
-  create does: `BrokenAu`, `BrokenLend`, `RepairBroken*`, about 1000 lines), or the claim reshaped to split `.touch` off
-  (`X = walTmps ++ [".touch"]`, every minting of the claim, `Create`'s and the boot's, and the crash boot's `BootTake`). The
-  invariant already tolerates a leftover non-`.wal` file there (`walOthersL`; `SegsNamed` constrains `.wal` names only;
-  `HistFoN`), so the statement is believed true.
+- ~~`etcdserver_bootstrapWalDirWriteable`~~ **cleared (b1-idw, 2026-12-04, option (A) of the WAL owner and coordinator-E,
+  #50 7399363686/7399376491)**: proved, `bootstrapWalDirWriteable.wp_proof` (`Proof/.../etcdserver/bootstrapWalDirWriteable.lean`),
+  linked over the WAL Link's `fileutil.wp_IsDirWriteableWal walSrvMr`, an `=` term. The new WAL-level spec
+  `fileutil.IsDirWriteable.specWal Mr` (`Spec/.../storage/wal/IsDirWriteableWal.lean`: `walAreaOk walCodec Mr R jr r ∗
+  walAreaRes jr ∗ osCallPerm (callKey R dir) qc ∗ walUnlockedTok ∗ walDiskAtI dir i d`, all given back, the error
+  `fmtErrorOkOrNil`) is proved in `Proof/.../storage/wal/IsDirWriteableWal.lean`: the claim taken out and the lock
+  taken as `wal.Exist` does (`walInv_existStart`), a path lent (`walInv_dirPath`); the create inside
+  `os.WriteFile.specEmptySncN`'s update (new, `Spec/os/WriteFileN.lean`, over `OpenFile.specCreateTruncSncN`) with
+  `walCreateOther_osAUnc` (`BrokenAu.lean`'s `walBroken_osAUnc` generalized from `.wal.broken` names to any name the
+  claim holds that is no `.wal` name; `walBroken_osAUnc` is now its instance, statement unchanged) and the new file
+  lent; a leftover `.touch` lent first (`walInv_lendOther`) and truncated (`WriteFile.specTruncS`); given back
+  (`walInv_unlendOther`); the remove inside `os.Remove.specFileSncNFmt`'s update (new, `Spec/os/RemoveN.lean`: `specFileSncN`
+  with `isPkgInit os` and `fmtErrorOkOrNil`, from `RemoveParts.lean`'s `wp_fileSncNFmt`) with the purge's
+  `walPurgeOther_osAUnc`; then released (`walInv_dirPathRet`, `walInv_existEnd`). The WAL directory claim's shape
+  (`X = walTmps`), `Create`, the boot and `BootTake` unchanged; no WAL invariant statement changed.
 - `etcdserver_isMemberBootstrapped`: `isMemberBootstrapped.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/isMemberBootstrapped.lean`
 - ~~`etcdserver_recoverSnapshot+T`~~ **replaced (B1 bridge, second commit)**: linked, `wp_recoverSnapshotT`, over the three entries below and `ConfState__String` (the plain `recoverSnapshot` is linked too, `wp_recoverSnapshot`, its `ValidSnapshotEntries.specFilesR` from the WAL Link's result: `srvWalVSEFilesR_linked`)
 - `proto_CloneWalCs` (new, from `recoverSnapshot`): `proto.CloneWalCs.spec`, `Spec/google_golang_org/protobuf/proto/CloneWalCs.lean` (PROPOSED, S4-A; to become an instance of `proto.ClonePb.spec` once walpb's conf state is a registered type)

@@ -14721,3 +14721,25 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   excluded; docstrings and `audit.md` corrected now; M7 (`notes/membership-plan.md`) stays the route to covering it.
 - **Decision.** Upamanyu via coordinator-E, #85 7398355843 (option 2 + 3). Docstring and audit row: this branch; the
   statement restatement: #84's dist step (`s4a-peer`); #85 drops the promote handler from its scope.
+## 2026-12-04: `monitorReq` and `semverAtMostServer` gain the rendering's length bound (B7, `semver.NewVersion` restated)
+
+- **Spec.** `apply.semverAtMostServer` (`apply/InvRequest.lean`; an opaque until this entry, now a definition over
+  the model `semver.parse`), and through it `monitorReq` (`InvMonitors.lean`, inside the axiom
+  `EtcdServer.monitorClusterVersions.wp_proof`), `clusterVerEntryOk`/`clusterVerLogOk` (`InvRest.lean`) and the
+  `SetVersion` row of `isCluster`/`isClusterRest` (`apply/Contracts.lean`).
+- **Defect.** A version that parses can render longer than it was: `String()` drops a `v` and adds a missing
+  `.0` minor and patch, so a valid 256-byte version (`"v1-" + 253×"a"`, below the server's version) is saved as
+  259 bytes, which `NewVersion` refuses: every later `Recover` panics (`ClusterVersionFromBackend`'s
+  `MustParse`). The opaque's docstring meaning admitted it, so `clusterImageOk_restModel` with `Recover` was false
+  at the statement level (no program reaches it: only the monitor proposes, `Major.Minor.0`).
+- **Evidence.** `nonissues/etcd-cluster-version-string-reload-too-long.md`; `examples/axiomcx/semverparse`
+  (`TestAtMostServerChain`, `TestNotRenderIdempotentPastLimit`, on etcd's real functions);
+  `notes/axiom-review/semver-parse.md`, section 6, item 3.
+- **Change.** `semverAtMostServer s := ∃ x xs, semver.parse s = some x ∧ semver.parse serverVersionStr = some xs ∧
+  version.svAccepts xs x ∧ (semver.render x).length ≤ 256`: the bound `(render x).length ≤ 256` is new, in
+  `monitorReq` (through `semverAtMostServer`) and `semverAtMostServer` alike. The monitor meets it (its proposals
+  render in at most 43 bytes). Applied with the rest of B7 (`semver.NewVersion`'s post pinned to `semver.parse`;
+  `semverValid`, `semverNorm` definitions; `semverIsCore`/`semverIs` and the axiom `semver.semverValid_simple`
+  retired).
+- **Decision.** Approved by coordinator-E, #50 7399957543 (the restatement of
+  `notes/axiom-review/semver-parse.md`, verbatim).

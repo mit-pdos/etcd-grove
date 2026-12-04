@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `authEnableRespFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `authEnableRespDecodeC_enc`, the decoded size bound `authEnableRespDecodeC_size`
-(`PbAuthEnableResponseWire.lean`). Closed in `PbAuthEnableResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbAuthEnableResponseWire.lean`). Closed in `PbAuthEnableResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 

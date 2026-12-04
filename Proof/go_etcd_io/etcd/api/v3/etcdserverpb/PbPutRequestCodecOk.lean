@@ -1,12 +1,12 @@
 /-
 **`PbCodecOk` and `PbOwnedOk` at `etcdserverpb.PutRequest`** (#37 S4.1, 2026-12-03): the contract of a
-registered type's generated methods (`PbCodecOk.lean`) at `pbPutReqC`, and the owned predicates' laws and
+message type's generated methods (`PbCodecOk.lean`) at `pbPutReqC`, and the owned predicates' laws and
 contracts (`PbOwned.lean`, #37 S4.0) at `pbPutReqO`, each from the methods' proved specs
 (`PutRequest__PbModel*.lean`), as `raftpb.Entry`'s (`PbEntryCodecOk.lean`). The size-cache witness is
 `putReqFresh` (`pbMsg`'s flag set to the size); the round trip `putReqDecodeC_enc`, the decoded size
 bound `putReqDecodeC_size` (`PbPutRequestWire.lean`). Closed over the methods' proofs in
-`PbPutRequestCodecOkLinked.lean`. `pbPutReqC` is not registered (`pbModelOf`): these theorems are what
-its registration would rest on, so that it adds no trust.
+`PbPutRequestCodecOkLinked.lean`. The generic `proto` specs take `PbCodecOk` of `pbPutReqC` as a premise (there is
+no registry since #37 S5), so the type adds no trust.
 -/
 module
 

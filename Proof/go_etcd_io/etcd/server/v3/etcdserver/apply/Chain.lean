@@ -331,7 +331,7 @@ receipt `⧖ (logCh log)` bounds it only under a bound on `receiptBound GF`, whi
 `dispatch` or `Apply` states); the server derives it at its small log (`srvApplyKV_small`). (Auth-lease S4 item 7b step 6) The transaction
 arm also has the transaction's keys distinct (`txn.txnKeysNodup`, the gRPC layer's checks: `txnPermit`), which the
 applier turns into the lessor window's premise (`txn.winOps_txn_of_nodup`). -/
-def rqOk (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) : Prop :=
+def rqOk [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) : Prop :=
   match dispatchKind rq with
   | .put => putOk log ∧ ∀ o, rq.put = some o → o.key.length ≤ etcdKeyMax ∧ o.val.length ≤ etcdKeyMax
   | .deleteRange => ∀ o, rq.deleteRange = some o → delOk log o
@@ -421,35 +421,35 @@ def adminKindOk (rq : IRRModel) : Prop :=
 only, an admitted admin request (`adminKindOk`). A second clause rather than a mode-indexed
 `rqOk`: `rqOk` and every statement written with it (the entries' claims, the examples' workloads)
 keep their text, and in the mode `off` the two agree (`rqOkM_off`). -/
-def rqOkM (M : auth.AuthMode) (log : mvcc.Log) (rq : IRRModel) : Prop :=
+def rqOkM [GooseExts] (M : auth.AuthMode) (log : mvcc.Log) (rq : IRRModel) : Prop :=
   rqOk .none log rq ∨ (M.isOn = true ∧ adminKindOk rq)
 
-theorem rqOkM_off (log : mvcc.Log) (rq : IRRModel) : rqOkM .off log rq ↔ rqOk .none log rq := by
+theorem rqOkM_off [GooseExts] (log : mvcc.Log) (rq : IRRModel) : rqOkM .off log rq ↔ rqOk .none log rq := by
   simp [rqOkM, auth.AuthMode.isOn]
 
-theorem rqOkM_of_rqOk (M : auth.AuthMode) (log : mvcc.Log) (rq : IRRModel)
+theorem rqOkM_of_rqOk [GooseExts] (M : auth.AuthMode) (log : mvcc.Log) (rq : IRRModel)
     (h : rqOk .none log rq) : rqOkM M log rq := Or.inl h
 
 /-- **A cluster that grants none admits no grant** (the lease-grant plan's B1/B2 commit 2): `rqOk
 false`'s grant arm is `False`, every other arm `rqOk lg`'s whatever `lg`. -/
-theorem rqOk_false_leaseGrant (log : mvcc.Log) (rq : IRRModel)
+theorem rqOk_false_leaseGrant [GooseExts] (log : mvcc.Log) (rq : IRRModel)
     (hk : dispatchKind rq = .leaseGrant) : ¬ rqOk .none log rq := by
   simp [rqOk, hk]
 
 /-- **What a cluster that grants none admits, one that grants does** (`rqOk` is monotone in `lg`). -/
-theorem rqOk_of_false (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) (h : rqOk .none log rq) :
+theorem rqOk_of_false [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) (h : rqOk .none log rq) :
     rqOk lm log rq := by
   unfold rqOk at h ⊢
   split <;> simp_all
 
 /-- **A grant is admitted only where the cluster grants** (`rqOk`'s grant arm). -/
-theorem rqOk_leaseGrant (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel)
+theorem rqOk_leaseGrant [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel)
     (hk : dispatchKind rq = .leaseGrant) : rqOk lm log rq ↔ lm ≠ .none ∧ grantKindOk rq := by
   cases lm <;> simp [rqOk, hk]
 
 /-- **A revocation is admitted only at the revocable mode** (`rqOk`'s revocation arm; the lease-expiry
 plan's X7; the mvcc merge, 2026-11-06: with the state's size, the lessor's sort premise). -/
-theorem rqOk_leaseRevoke (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel)
+theorem rqOk_leaseRevoke [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel)
     (hk : dispatchKind rq = .leaseRevoke) :
     rqOk lm log rq ↔ lm = .revocable ∧ revokeKindOk rq ∧ putOk log ∧
       (mvcc.stateAfter log).length ≤ 2 ^ 62 := by
