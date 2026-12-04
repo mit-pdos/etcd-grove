@@ -8,6 +8,28 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `memInit` does not keep the default buffer pool, so nothing can prove `mem.DefaultBufferPool` (#81 K-a1, helper ka1i of the grpc lead)
+
+- **Spec.** `memInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`, namespace `google_golang_org.grpc.mem`), `mem`'s
+  package fact (`isPkgInit` of `google.golang.org/grpc/mem`), which every `mem` spec's `isPkgInit` carries. No
+  SpecPlan counterpart.
+- **Defect.** It held only `bufferObjectPool`'s `sync.Pool`. `mem`'s `init` builds the default pool
+  (`NewBinaryTieredBufferPool`, whose proved post is `isPoolUpTo … fallbackMax`) and stores it in
+  `defaultBufferPool`, but the initializer's proof dropped both the cell and the pool's contract, so
+  `DefaultBufferPool()` (a load of the cell), which grpc's `encoding/proto` codec calls in both `Marshal` and
+  `Unmarshal`, had no provable spec.
+- **Evidence.** design `grpc/ka1/DESIGN.md` §0.2; `Proof/google_golang_org/grpc/mem/InitLinked.lean` (the
+  pool's post discarded with `-`, `HdefaultBufferPool` unused).
+- **Change.** A second conjunct: `defaultBufferPool ↦□ GoInterface.ok p` for some `p` with `defaultPoolOk p`, a
+  new definition beside `memInit` restating `isPoolUpTo p fallbackMax` (`grpc.mem.isBufferPool p`), which cannot be
+  named here (`PoolDefs`/`BufDefs` are at `HasLC.hasLC`, `Base` is generic in `hlc`, and `BufDefs` imports `Base`);
+  `BufDefs`' `isBufferPool_iff_defaultPoolOk` proves the two the same (`.rfl`). Proved in the
+  initializer (`etc/gen-init.py`: the pool's post kept, the cell persisted after `init`'s store). The cell's only
+  other writer is the closure `init` stores in `internal.SetDefaultBufferPool`, a write-only hook cell of
+  `internalInit` (`hooksAny`, `∃ v` with no fact of `v`: no proof can call it), and a persisted points-to cannot
+  be stored to anyway. Stronger for every user of the fact; the two users' `icases` patterns
+  (`newBuffer`, `buffer.Free`) take the first conjunct. New spec `mem.DefaultBufferPool` over it.
+- **Decision.** grpc lead 6 (zeldovich-proving-3, #81), task brief of helper ka1i, 2026-12-04.
 ## 2026-12-04: `proto.MarshalIRR` has no size premise, and its pre does not own the unknown fields `Marshal` reads (#37 IRR step 2, pb37 lead 5)
 
 - **Spec.** `proto.MarshalIRR.spec` (`Spec/google_golang_org/protobuf/proto/MarshalIRR.lean`), the axiom
