@@ -123,7 +123,7 @@ noncomputable def TimerWithCancel.Cancel.impl [GooseExts] [GoGlobalContext] : va
   (Seq (App (Val exceptionDo)
   (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType TimerWithCancel.ty)))) (Var "t"))
   (App (Val catchBreak) (Let "$ch0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.InterfaceType []))))) (App (Val (GoInstruction (StructFieldRef TimerWithCancel.ty go!"c"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TimerWithCancel.ty)))) (Var "t"))))
-  (Let "$v0" (Val UntypedNil)
+  (Let "$v0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.InterfaceType [])))) (Val UntypedNil))
   (App (Val (GoInstruction SelectStmt)) (SelectStmtClauses (some (App (Val doBreak) (Val #()))) [(CommClause (SendCase (go.GoType.InterfaceType []) (Var "$ch0") (Var "$v0")) (App (Val doBreak) (Val #())))])))))))
   (Val #()))))
 
