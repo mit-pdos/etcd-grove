@@ -120,16 +120,6 @@ instance isSysL_persistent (γ : SwiftNames netDistGF) c s : Persistent (isSysL 
 def sysV (s : Loc) : GoInterface :=
   interface.mkOk (go.GoType.PointerType examples.swiftnet.Sys.ty) #s
 
-theorem clSt_advance (γ : SwiftNames netDistGF) (s : Loc) (c j j' : Nat) (h : j ≤ j') :
-    clSt γ s c j ⊢ clSt γ s c j' := by
-  unfold clSt
-  iintro (H | ⟨%b, %sq, Hb, %Hb, Hr⟩)
-  · ileft; iexact H
-  · iright
-    iexists b, sq
-    iframe Hb Hr
-    ipureintro; exact ⟨Hb.1, by omega⟩
-
 /-- A dialer machine's net/rpc state (persistent; a boot resource): the receipt bound, the
 client's and `DialHTTP`'s package state (`rpcHttp` less the address). -/
 def cliBoot : IProp netDistGF :=

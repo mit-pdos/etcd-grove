@@ -49,25 +49,6 @@ variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
 variable [replica.Assumptions] [replica.defs.Assumptions] [rpc.Assumptions]
 
-theorem iface_excl (l : Loc) (v1 v2 : GoInterface) :
-    typedPointsto (GF := netDistGF) l v1 (DFrac.own 1) ∗ typedPointsto l v2 (DFrac.own 1) ⊢ False := by
-  iintro ⟨H1, H2⟩
-  icombine H1 H2 gives %He
-  subst He
-  ihave H := (typedPointsto_frac_add (GF := netDistGF) l v1 1 1).2 $$ [H1 H2]
-  · iframe
-  rw [typedPointsto_unseal_eq]
-  icases H with ⟨H, -⟩
-  have hh : (typedPointstoDef (GF := netDistGF) l v1 (DFrac.own (1 + 1)) : IProp netDistGF) ⊢
-      heapPointsto l (DFrac.own (1 + 1)) #v1 := .rfl
-  ihave H := hh $$ H
-  ihave %Hv := heapPointsto_frac_valid l (1 + 1) #v1 $$ H
-  exfalso
-  rw [Qp.val_add] at Hv
-  have h1 : (1 : Qp).val = 1 := rfl
-  rw [h1] at Hv
-  grind
-
 theorem writer_excl (w : Loc) (cv cv' : GoInterface) (J Q J' Q' : List w8 → IProp netDistGF)
     (s p s' p' : List w8) (e e' : GoInterface) :
     bufio.ownWriter w cv J Q s p e ∗ bufio.ownWriter w cv' J' Q' s' p' e' ⊢ False := by

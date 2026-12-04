@@ -110,12 +110,11 @@ theorem wp_initialize'_res [HasExt reflectExt]
   is_pkg_init_finish
   try (isplitl []; · (imodintro; itrivial))
   imodintro
-  unfold leasehttpInit
+  try unfold leasehttpInit
   simp only [EtcdGrove.errorsNewVar]
+  try (isplitr; · iexact HLeasePrefix)
   isplitr
-  · iexists _; iexact HLeasePrefix
-  isplitr
-  · iexists _; iexact HLeaseInternalPrefix
+  · iexact HLeaseInternalPrefix
   isplitr
   · iexists _; iexact HapplyTimeout
   iexists _

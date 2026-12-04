@@ -4,7 +4,8 @@ Package initialization of `go_etcd_io.etcd.server.v3.lease.leasehttp`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact (`lease/leasehttp/Base.lean`): `LeasePrefix` holds some string. Its initializer
+Its fact (`lease/leasehttp/Base.lean`): `LeasePrefix` holds `"/leases"` (#89 Q1, 2026-12-04: was
+some string). Its initializer
 sets the translated `LeasePrefix` (`"/leases"`) and `LeaseInternalPrefix` (`http.go`; until
 2026-11-19 the trust-boundary axiom `LeasePrefix_init`), and (prove-errinits, 2026-11-19) its other
 variables, `applyTimeout` (`time.Second`) and `ErrLeaseHTTPTimeout` (`errors.New`), translated (until

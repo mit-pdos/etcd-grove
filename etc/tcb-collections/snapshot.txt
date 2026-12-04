@@ -40,8 +40,8 @@ axiom http.respWrite_ok
 axiom httputil.GracefulClose.wp_proof
 axiom io.Pipe.wp_proof
 axiom io.PipeWriter.CloseWithError.wp_proof
-axiom membership.RaftCluster.Recover.wp_proof
 axiom prometheus.CounterVec.WithLabelValues.wp_proof
+axiom prometheus.GaugeVec.With.wp_proof
 axiom prometheus.GaugeVec.WithLabelValues.wp_proof
 axiom prometheus.HistogramVec.WithLabelValues.wp_proof
 axiom proto.CloneConfState.wp_proof
@@ -55,6 +55,7 @@ axiom proto.UnmarshalConfChange.wp_proof
 axiom proto.UnmarshalConfChangeV2.wp_proof
 axiom rafthttp.addPeerToProber.wp_proof
 axiom reflect.DeepEqual.wp_proof_pgidSet
+axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom semver.NewVersion.wp_proof
 axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof
@@ -64,7 +65,6 @@ axiom strings.ToLower.wp_proof
 axiom types.NewURLs.wp_proof
 axiom zap.Stack.wp_proof
 opaque apply.backendUnderQuota
-opaque apply.irrDecodeRest
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque backend.readerStreams

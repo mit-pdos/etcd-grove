@@ -5,6 +5,7 @@ contracts (`PbStringValueCodecOkLinked.lean`). A linking module; nothing imports
 -/
 module
 
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.PbOwnFreeze
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueCodec
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueReplyCodec
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.PbStringValueCodecOkLinked
@@ -29,15 +30,15 @@ variable [models_lab.pbcodec.Assumptions]
 
 /-- **The unary `StringValue` request model, restated, is protobuf's codec** (given the instance's freeze
 law, #37's, to come). -/
-theorem pbStringValueU_codecOkE (hfz : strValFreezeLaw (GF := GF)) :
+theorem pbStringValueU_codecOkE :
     (pbStringValueU (GF := GF)).CodecOkE stringValueReqEnc :=
-  ProtoMsg.codecOkE_of pbStrValC_codecOk_linked pbStrValC_ownedOk_linked (pbStringValueU_codecAt hfz)
+  ProtoMsg.codecOkE_of pbStrValC_codecOk_linked pbStrValC_ownedOk_linked (pbStringValueU_codecAt (fun l c => strValOwnC_freeze l c ⊤))
 
 /-- **The unary `StringValue` reply model, restated, is protobuf's codec** (S6; given the instance's freeze
 law). -/
-theorem pbStringValueRU_codecOkE (hfz : strValFreezeLaw (GF := GF)) :
+theorem pbStringValueRU_codecOkE :
     (pbStringValueRU (GF := GF)).CodecOkE stringValueRepEnc :=
-  ProtoMsg.codecOkE_of pbStrValC_codecOk_linked pbStrValC_ownedOk_linked (pbStringValueRU_codecAt hfz)
+  ProtoMsg.codecOkE_of pbStrValC_codecOk_linked pbStrValC_ownedOk_linked (pbStringValueRU_codecAt (fun l c => strValOwnC_freeze l c ⊤))
 
 /-- **The `StringValue` stream model, restated, is protobuf's codec** (S6; no freeze law: its received
 message is owned). -/

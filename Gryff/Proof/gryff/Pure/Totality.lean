@@ -56,18 +56,6 @@ theorem total_msg {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c)
     ∃ s' o, stepR r (c.st r) (.msg m) = .ok (s', o) :=
   tot.total_msg' h r m hm
 
-theorem total_msg_ne_never {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c)
-    (r : Fin nR) (m : Msg) (hm : m ∈ c.inflight r) :
-    stepR r (c.st r) (.msg m) ≠ .error .never := by
-  obtain ⟨s', o, e⟩ := total_msg h r m hm
-  rw [e]; intro h'; cases h'
-
-theorem total_msg_ne_dead {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c)
-    (r : Fin nR) (m : Msg) (hm : m ∈ c.inflight r) :
-    stepR r (c.st r) (.msg m) ≠ .error .dead := by
-  obtain ⟨s', o, e⟩ := total_msg h r m hm
-  rw [e]; intro h'; cases h'
-
 /-- **Totality for free events.** A free event of the system's shape is `.ok` or `disabled` at
 every replica in a reachable configuration. -/
 theorem total_free {l : List Label} {c : Cfg gNet} (h : GRun (Cfg.init gNet) l c) (r : Fin nR)

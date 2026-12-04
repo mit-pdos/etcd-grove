@@ -90,3 +90,70 @@
 - The mirror is a hand transcription, and the helpers' Go code is trusted to equal their translations.
 - No Lean counterexample was attempted. The lock and read-buffer part of the triple (`rbOwnIn`, `bkRPool`) is
   unchanged by B3 and was reviewed in `members-save-delete-api.md` and `members-of-bk.md`.
+
+## Addendum: the converse peer-URL clause (recover-proof item 2, fresh review, 2026-12-04)
+
+- **Change reviewed**: `6f6b0b7873` on `recover-proof/2026-12-04` (ledger 2026-12-04, "the members read's records: a
+  peer-URL slice decoded from an array is non-nil"). `memDecPostT`'s pure part gains
+  `st.peerNil = false → v'.RaftAttributes'.PeerURLs' ≠ slice.nil`. The axiom now claims the peer slice's nil-ness both
+  ways, which closes the first caveat above for the peer URLs. The client URLs keep `→` only. The reviewer did not
+  write the change.
+- **Verdict: survives.** No byte string, whether the premise allows it or not, makes the real read return a nil
+  `PeerURLs` while `memDecodeT`'s `peerNil` is false.
+
+**Why it holds.**
+- *Where the model sets the flag.* In `memDecodeT`, `peerNil` starts `true` (`memSt0`). It changes only in
+  `memField .peer`, through `SRes.apply`:
+  - `.null` sets it `true`;
+  - `.arr _` (`[]` or a non-empty array) sets it `false`;
+  - `.keep` (a value of another kind) records an error, so `memDecodeT` is `none`.
+
+  A non-empty array into a slice already set is `none` (stuck). So `peerNil = false` means the last peer key the
+  decoder mapped held an array.
+- *What Go does with an array.* Go's encoding/json (go1.27.3, `decode.go`'s `array`) decodes `[]` into a slice with
+  `v.Set(reflect.MakeSlice(v.Type(), 0, 0))`, which is non-nil whatever the slice held before. It decodes a non-empty
+  array by growing a fresh slice, which is also non-nil.
+- *Nothing changes the record afterwards.* After `json.Unmarshal`, the record goes into the map as decoded
+  (`snapshotmeta.ReadMembers`, `read.go:54-70` at `d60ae05955c4`). `Member` and its embedded structs have no
+  `UnmarshalJSON`, and neither has `types.ID`.
+- *Key matching agrees.* Go looks a key up by its exact name first, then by `foldName`, which maps each rune to the
+  smallest rune of its `SimpleFold` orbit (`fold.go`); this is `bytes.EqualFold`. The model's `memFieldOf` checks the
+  exact names first, then Perennial's `strings.equalFold`, which uses the same `SimpleFold` orbit
+  (`Perennial/Spec/strings/EqualFold.lean`).
+- *Under the premise the question does not arise.* `memberEncB` writes one exact `"peerURLs"` key. Its value is `null`
+  exactly when `pn && peerURLs = []`, and an array otherwise.
+
+**Cases.** Each case was added to `TestMemDecodeTMirror` unless the table says "already there". For each case the
+model decodes, `sameRecord` checks `(m.PeerURLs == nil) == st.peerNil` against real `json.Unmarshal(v, &m)`, with
+`m := &Member{ID: 9}`.
+
+| Case | Model | Go |
+|---|---|---|
+| no `peerURLs` key (`{"id":1}`, `{}`; already there) | `peerNil = true` (initial) | nil |
+| `[]`, `[ ]`, `[\t\n\r ]` | `false` | non-nil, empty |
+| case-folded keys: `PeerURLs`, `peerurls`, `PEERURLS` | mapped to the peer field, `false` | the same field, non-nil |
+| non-ASCII fold: `peerURLſ` (U+017F, raw and as `ſ`) | `false` (`SimpleFold` orbit of `s`) | the same field, non-nil |
+| `null` then `[]`; `null` then folded `[ ]` | `false` | non-nil |
+| `[]` then `null` (exact or folded); `["a"]` then `null` (already there) | `true` | nil |
+| `[]` then `[]`; `["a"]` then `[ ]` | `false` | non-nil, empty |
+| `[]` then `["b"]`; `["a"]` then `["b"]` (already there) | stuck (excluded by `memNoStuck`) | not compared |
+| `[]` then `true`; `{}`; `"x"` and `[1]` (already there) | error, `memDecodeT = none` | Go errs |
+| `[""]`, `[null]`, `["\xff\xfe"]` (invalid UTF-8) | `false` | non-nil, one element |
+| `"RaftAttributes":{"peerURLs":[...]}`, `"Attributes":{"clientURLs":[]}` (the embedded structs' names) | skipped, `peerNil = true` | ignored (embedded fields are promoted, not keyed by the struct's name), nil |
+| `"peer_urls":[]` | skipped | ignored, nil |
+
+**Go evidence.**
+- `TestMemberSaveReadT` now also checks the clause directly. Every saved member whose `PeerURLs` is non-nil must decode
+  with `st.peerNil = false` and read back non-nil from the real `MustReadMembersFromBackend`. The test counts the
+  empty non-nil ones (`[]string{}`, encoded `[]`) and requires at least one. In the run, 4304 of the 20000 members had
+  an empty non-nil peer slice (and 4259 an empty non-nil client slice); all were read back non-nil. `sameRecord`'s
+  iff already covered the clause before this addendum.
+- `go test ./axiomcx/memberencnil/ -run 'TestMemberSaveReadT|TestMemDecodeTMirror' -count=1 -v` at go1.27.3
+  (`GOTOOLCHAIN=local`, the SDK's go1.27.3) passes both tests, with the 23 new mirror cases.
+
+**Not tried / caveats.**
+- No Lean counterexample was attempted, since no Go discrepancy was found.
+- The mirror is still a hand transcription of `memDecodeT`.
+- The client URLs keep the one-way clause. This is a completeness gap only: Go reads `[]` back as non-nil there too,
+  and no saved encoding writes `[]` for them, since `omitempty` drops it.
+- The `goexperiment.jsonv2` build of encoding/json is not the one etcd ships and was not tested.

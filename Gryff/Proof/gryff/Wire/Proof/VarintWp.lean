@@ -153,27 +153,6 @@ theorem wp_PutUvarint [h : BinaryVarintHyps GF] (p : Loc) (n : w64) (vs : List w
           (uvarintEnc (uint.nat x) ++ vs.drop (uvarintEnc (uint.nat x)).length)) (DFrac.own 1) }} :=
   h.putUvarint p n vs x hn
 
-theorem varint_of_nonneg (x : w64) (hx : 0 ≤ sint.Z x) :
-    varintEnc (sint.Z x) = uvarintEnc (uint.nat (x <<< W64 1)) := by
-  have h63 : sint.Z x < 2 ^ 63 := by word
-  have hu : uint.nat (x <<< W64 1) = 2 * (sint.Z x).toNat := by
-    have hxz : (x.toNat : Int) = sint.Z x := by
-      simp only [sint.Z] at hx h63 ⊢
-      rw [BitVec.toInt_eq_toNat_cond] at hx h63 ⊢
-      by_cases hc : 2 * x.toNat < 2 ^ 64
-      · simp only [hc, ↓reduceIte] at hx h63 ⊢
-      · simp only [hc, ↓reduceIte] at hx h63 ⊢; omega
-    have h1 : (W64 1 : w64).toNat = 1 := rfl
-    simp only [uint.nat]
-    rw [BitVec.shiftLeft_eq', BitVec.toNat_shiftLeft, h1, Nat.shiftLeft_eq]
-    have : x.toNat < 2 ^ 63 := by omega
-    rw [Nat.mod_eq_of_lt (by omega)]
-    omega
-  rw [hu, varintEnc, zigzag]
-  simp only [hx, ↓reduceIte]
-  congr 1
-  omega
-
 /-- `binary.PutVarint(b[:], x)` of a nonnegative `x` into a local byte array `b`. -/
 theorem wp_PutVarint [h : BinaryVarintHyps GF] (p : Loc) (n : w64) (nI : Int) (vs : List w8) (x : w64) (hnI : sint.Z n = nI)
     (hx : 0 ≤ sint.Z x) (hn : (varintEnc (sint.Z x)).length ≤ sint.nat n) :

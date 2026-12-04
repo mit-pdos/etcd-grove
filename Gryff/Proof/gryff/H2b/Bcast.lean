@@ -536,30 +536,6 @@ theorem fastPathQuorum_wp (r gR h : Loc) :
     rw [sdiv_nR_two]; rfl]
   wp_end
 
-/-- `replyPreAccept(q, reply)`: the reply to peer `q`. -/
-theorem replyPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR) (r gR h : Loc)
-    (t : List Ev) (pr : Loc) (rm : model.PreAcceptReplyM) (rest : List Out) (hq : q ≠ k)
-    (x : w32) (hx : x = rid32 q) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ bcFixed γ ρ k r gR h ∗
-        msgAt pr (.preAcceptReply rm) ∗
-        pendingOuts γ ρ k r t (.send q (.preAcceptReply rm) :: rest) }}
-      (App (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!!
-        go!"replyPreAccept")) (Val #x)) (Val #pr))
-    {{ RET #(); msgAt pr (.preAcceptReply rm) ∗ pendingOuts γ ρ k r t rest }} := by
-  subst hx
-  wp_start as ⟨⟨#HR, #HgR, #Hid, #HN, #Hfix, #Hok⟩, Hm, Hpend⟩
-  iunfold h2Fixed at Hfix
-  icases Hfix with ⟨%pS, %alS, %addrs, %st, %cPA, %cA, %cC, %cCS, %cPAR, %cPAO, %cAR, %cEx,
-    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HcPAR, #HcPARc, -⟩
-  wp_auto
-  wp_method_call
-  wp_auto
-  have hspec := Replica.SendMsg.wp γ ρ k q r gR h t (.preAcceptReply rm) pr cPAR rest hq
-  simp only [genM, msgTy, msgKind] at hspec
-  wp_apply hspec $$ [Hm Hpend] as ⟨Hm, Hpend⟩
-  · iframe Hm Hpend Hok HgR HcPARc
-  iapply HΦ; iframe
-
 /-- `replyAccept(q, reply)`: the reply to peer `q`. -/
 theorem replyAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (pr : Loc) (rm : model.AcceptReplyM) (rest : List Out) (hq : q ≠ k)

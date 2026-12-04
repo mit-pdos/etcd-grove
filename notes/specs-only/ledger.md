@@ -8,6 +8,104 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: net/http's server-made answers admitted any body; no `Client.Get` spec; `ErrUseLastResponse` skipped (#85 T0, T1, T4: `bootstrap`'s network leg)
+
+- **Spec.** T4: `http.Proto.srvOk` (`Proof/net/http/Boundary.lean`; reached by the trust-boundary axiom
+  `http.Serve_ok` through `httpProtoAtG`/`reserve`), with the new list `http.srvAnswers`; rafthttp's
+  `raftProto` (`Stream.lean`: its `/members` clause), `raftProto_resp_members`, `raftProto_srvOk`. T1: the new
+  `http.ClientGet_spec` (`axiom http.ClientGet_ok`, `Axioms.lean`) with `clientAt`, `redirLastOk`, `urlPathPlain`,
+  `getReq`. T0: net/http's translation (`Code/net/http.toml`) and its package fact (`httpInit`, was `True`).
+  SpecPlan: unchanged.
+- **Defect.** T4: `srvOk` admitted every body at a status of `srvStatuses`, so a `400` whose body is `[null]` was
+  in every protocol, and `raftProto`'s members clause had to exclude those statuses, leaving
+  `getClusterFromRemotePeers` (which never reads the status) open to `NewClusterFromMembers`' nil-member panic
+  (`nonissues/etcd-bootstrap-members-null-panic.md`); the draft's `srvBody st w := ∃ t, w = decimal st ++ t` is
+  false of Go at `417` (empty body) and `501` (`Unsupported transfer encoding`), and missed `ServeMux`'s `400` with
+  an empty body for `*`. T1: net/http's client has no spec (`isMemberBootstrapped`'s `cc.Get` cannot be verified).
+  T0: `ErrUseLastResponse` is a `[[skip]]` variable, so `getClusterFromRemotePeers` cannot be translated.
+- **Evidence.** `notes/bootstrap-imb-leg.md` §2; `notes/axiom-review/t1-t4-draft.md`; Go tests
+  `examples/axiomcx/srvbody/` (every server-made answer, measured, go1.27.3) and `examples/axiomcx/clientget/`
+  (`Client.Get` against a real server: redirects, timeouts, path fidelity, `CheckRedirect`'s value); `axiom`
+  reviews `notes/axiom-review/http-srvbody.md`, `notes/axiom-review/http-clientget.md`.
+- **Change.** T4 exactly as the draft: `srvOk P := (∀ R γk st w, (st, w) ∈ srvAnswers → ⊢ P.resp R γk st w) ∧ ∀ R,
+  P.rhdr R []`, `srvAnswers` the ten measured (status, body) pairs, `raftProto`'s members clause without
+  `st ∉ srvStatuses` (`raftProto_srvOk` over `membersBodyOk_srvAnswers`; `raftProto_resp_members` loses its
+  status premise). T1 the draft's `ClientGet_spec`, narrowed: `clientAt c rt tmo cr := c ↦□ Client.mk rt cr
+  (zero_val CookieJar) tmo` (every field pinned, `Jar` the zero value), `redirLastOk cr` (returns
+  `ErrUseLastResponse`'s value, nothing else), `rt` exactly what `rafthttp.NewRoundTripper.spec` gives
+  (`roundTripperOk H rt`, dynamic type `*http.Transport`). T0: `ErrUseLastResponse` translated (its `errors.New`
+  initializer proved by `etc/gen-init.py`; `httpInit := errorsNewVar ErrUseLastResponse "net/http: use last
+  response"`). Caveat 2 (how a program gets `clientAt`): `http.Client`'s type was axiomatized only because
+  net/http's configuration did not import `time` (`Timeout`) and `net/url` (`Jar`'s `CookieJar`), and an
+  axiomatized type's points-to is a `sorry`; both are imported, so `Client`'s struct is translated and the
+  program's `&http.Client{...}` is a plain points-to of the struct value: no trusted text added. This also
+  translates `Cookie`, `HTTP2Config`, `connOrError`, `connectMethod` (types only; no axiom or spec names them).
+- **Decision.** Coordinator-E for Upamanyu, #85 7404301648, 7406929024 (T0, T4 verbatim, T1 narrowed). The
+  `time`/`net/url` imports (no trusted text) are reported to the coordinator with this change.
+## 2026-12-04: `http.ReadAll_resp_spec` says nothing of the bytes read, so no client learns the protocol from a body read with `io.ReadAll` (#85 D1, helper h19)
+
+- **Spec.** `http.ReadAll_resp_spec` (`Proof/net/http/Boundary.lean`), the axiom `http.ReadAll_resp_ok`
+  (`Proof/net/http/Axioms.lean`); users `rafthttp.pipeline.post`, `rafthttp.streamReader.dial`. No SpecPlan counterpart.
+- **Defect.** Its post gives the bytes read `bs` and `respReader … bs` but no fact relating them to the protocol: no
+  `□ ∃ w, ⌜bs <+: w⌝ ∗ resp R γk st w`, which `respRead_spec` and `ReadFull_resp_spec` state of every read. A client
+  reading a whole body with `io.ReadAll` (etcd's `getClusterFromRemotePeers`, `getVersion`, ... in #85) can therefore
+  conclude nothing of what it read, so its proof cannot decode the peer's answer. The docstring claims the prefix
+  ("a prefix of what the handler wrote, `respRead_spec`'s") that the statement omits.
+- **Evidence.** `io.ReadAll` is a loop of the body's `Read`s appending what each returns (go1.27.3 `io/io.go`), so the
+  fact follows from `respRead_spec`'s per-read prefix; the docstring already says so. Go check
+  `examples/axiomcx/readallresp` (complete, aborted, connection-closed, large and timed-out bodies, Content-Length and
+  chunked); review `notes/axiom-review/http-readall-prefix.md`.
+- **Change.** Before: `{{ respReader H rd R γk st [] }} io.ReadAll(rd) {{ sl err, RET (sl, err); ∃ bs, sl ↦* bs ∗
+  respReader H rd R γk st bs ∗ errStrOk err }}`. After: the post gains `∗ □ ∃ w, ⌜bs <+: w⌝ ∗
+  (H.proto R.host).resp R γk st w` (the docstring fixed to match). Users only gain a conjunct.
+- **Decision.** coordinator-E, #85 7421090032 ("D1").
+## 2026-12-04: `apply.irrDecode` defined from `InternalRaftRequest`'s protobuf instance; the opaque `irrDecodeRest` deleted (#37 IRR step 2a, pb37 lead 5)
+
+- **Spec.** `apply.irrDecode` (now `apply/IrrModel.lean`), which `proto.MarshalIRR`'s post and
+  `pbutil.MustUnmarshalMessage`'s IRR conjunct name, as do the server's top-level results (`Results.lean`,
+  `KVModelDefs`, `KVAuthModelDefs`, `WorkloadDefs`). SpecPlan: unchanged.
+- **Defect.** Not a defect: a trust reduction. `irrDecode` rested on the opaque `irrDecodeRest`, known only through
+  the axioms that mention it.
+- **Evidence.** The instance's total decoder `EtcdPb.irrDecodeC` is the model of protobuf-go's `Unmarshal` on every
+  input (its proved `InternalRaftRequest.PbModelUnmarshal` spec, over the generated model), linked closed in
+  `PbInternalRaftRequestCodecOkLinked.lean`.
+- **Change.** `irrDecode bs := (irrDecodeC bs).bind fun c => if irrRepr c then some (irrOfC c) else none`.
+  - `irrOfC` is a pure, total bridge.
+  - `irrRepr` excludes the contents `internalRaftRequestIs` cannot describe: a `Compare` with an out-of-enum `Result`
+    or `Target` or a mismatched union, a `RequestOp` with no request, a `ClusterMemberAttrSet` without attributes, and
+    keys of `2^63-1` bytes or more.
+  - On those inputs `irrDecode` is `none` although Go decodes them. Every committed entry comes from `MarshalIRR`'s
+    post, which says its bytes decode to a request in the model. So `irrDecode` is `none` only on contents `MarshalIRR` never produces, and no
+    statement says less of an entry that can occur. The opaque left those contents unspecified; it did not describe
+    them (coordinator-E's reading, #37 7421752161).
+  - `irrDecode_utf8` is re-proved from the decoder.
+  - `pbutil.MustUnmarshalMessage.spec` becomes `specCC ∧ specIRR`. `specCC` is proved (over the proved
+    `proto.UnmarshalConfChange`); `specIRR` stays an axiom, renamed `wp_proofIRR`.
+  - Trust base: −1 opaque, ±0 axioms.
+- **Decision.** coordinator-E, #37 7410469998, 7414013505, 7414077260; packet 7421728760, OK to queue 7421752161.
+
+## 2026-12-04: `raftProto` says nothing of a `/leases/internal` answer's body, so a forwarding member's `leaseTimeToLive` cannot know its decode has a response (#89 Q1, #85 7420890644)
+
+- **Spec.** `raftProto.resp` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Stream.lean`), trusted text while
+  `NewPeerHandler_dist` is an axiom; the lease handler's contract `leasehttp.leaseProtoOk` (`lease/leasehttp/Defs.lean`),
+  the premise of `leasehttp.leaseHandler.ServeHTTP.spec`; `leasehttpInit` (`lease/leasehttp/Base.lean`). No SpecPlan
+  counterpart.
+- **Defect.** A member that is not the leader forwards a `LeaseTimeToLive` to the leader
+  (`POST <leader>/leases/internal`, `leasehttp.TimeToLiveHTTP`) and dereferences the decoded
+  `LeaseInternalResponse.LeaseTimeToLiveResponse` and its `Header`. `raftProto` admitted any body at that path, so the
+  client's interim (#89) had nothing to rest on; `leaseProtoOk` asked nothing of the handler's `200` there.
+- **Evidence.** `server/lease/leasehttp/http.go`'s `TimeToLiveHTTP`; the handler's `200` on that path is
+  `proto.Marshal(&leasepb.LeaseInternalResponse{LeaseTimeToLiveResponse: {Header: {}, …}})`.
+- **Change (before → after).** `raftProto.resp`'s pure part becomes `raftRespOk R st w` (the old three clauses, plus
+  `R.meth = POST ∧ R.path = leaseInternalPath ∧ st = 200 → leaseTTLBodyOk w`, with `leaseTTLBodyOk w := ∃ c,
+  w = leaseIntRespEnc c ∧ ∃ t h, c.ttlResp = some t ∧ t.header = some h`; client law `raftProto_resp_leaseInternal`).
+  `leaseProtoOk`: every status of `leaseStatuses` at any body → the error statuses (`leaseErrStatuses`) at any body,
+  a `200` at any body on `/leases`, and a `200` at a `leaseTTLBodyOk` body; `ServeHTTP` discharges the last from
+  `MarshalPb.spec`'s `pbEncC` post. `leasehttpInit`: the two prefixes at some string → at `"/leases"` and
+  `"/leases/internal"` (proved by the generated initializer; the handler's `switch` needs them to tell the paths
+  apart). Every handler at another path or another status meets the clause vacuously.
+- **Decision.** #85 lead 7420890644 (shape confirmed by the #89 lead); coordinator-E approved `NewPeerHandler_dist`'s
+  claim gaining it (#89 7420568193).
 ## 2026-12-04: `http.respHdrsOk` and the request's headers are checked by raw key, so a raw `"content-encoding"`/`"transfer-encoding"`/`"x-foo"` key falsifies the body-prefix, body and header-view claims (#85, helper h19, found reviewing D1)
 
 - **Spec.** `http.respHdrsOk` (`Proof/net/http/Boundary.lean`, through `hdrsReady` in `respWrite_spec`,
@@ -15627,6 +15725,27 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   a crash's fresh claim gets it from the old claim and the crash, as the no-directory fact.
 - **Decision.** coordinator-E, #50 7426054433 (option (a): the fact in `snapDirOwnAt`, beside the no-directory fact;
   option (b), refusing long components in the file extension's semantics, recorded as a candidate change).
+## 2026-12-04 — `raftProto`'s `/members` clause gains `membersElemsOk` (#85 imb leg, P1; h18)
+
+- **Spec** (trusted text: `raftProto`'s `resp`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Stream.lean`;
+  and the new definition it names, `membersElemsOk`, `.../rafthttp/MembersElems.lean`).
+- **Defect.** `getClusterFromRemotePeers` decodes a peer's `GET /members` answer with `json.Unmarshal` into
+  `[]*membership.Member`; the encoding/json model decodes each element with `*Member`'s generated
+  `JSONModelUnmarshal`, whose total spec takes `memNoStuck` (jsongen's decoder is stuck on a repeated
+  `peerURLs`/`clientURLs` key; the owner's ruling: a premise). The clause said only `membersBodyOk w` (no `null`
+  element), so no client of a peer's answer could discharge the premise: `UnmarshalMembers.spec` stayed unproved.
+- **Evidence.** True of etcd's members handler (its body is `json.NewEncoder(w).Encode(cluster.Members())`, each element
+  `memberEncB`, which does not get the decoder stuck: B3's `memNoStuck_encB`, branch `member-rt/2026-12-04`, session
+  94365971, in progress), and of the ten bodies the server makes itself (`http.srvAnswers`: none starts with `[`, so
+  `arrElems` is `none`: `membersElemsOk_srvAnswers`), Go's `404` body and redirect bodies (likewise). Review:
+  `notes/axiom-review/raftproto-members-elemsok.md`.
+- **Change (before → after).** In `raftProto.resp`:
+  - Before: `(R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w)`.
+  - After: `(R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w)`, with
+    `membersElemsOk w := ∀ es, arrElems w = some es → ∀ e ∈ es, isNullB e = false →
+    membership.memNoStuck (membership.memberM0 (zero_val Member)) e`.
+  `raftProto_membersOk`/`raftHttpNet_membersOk` lose their hypothesis `hE`.
+- **Decision.** coordinator-E, #85 7421090032 (option P1 of the lead's #85 7420803318), 2026-12-04.
 ## 2026-12-04 — B3: `memberEnc` defined over a peer-URL nil flag, the member read's whole records over `memDecodeT`, `membersOf` the fold (recover-b3; decided, coordinator-E #50 7419009237)
 
 - **Specs** (trusted). `apply.MemberM` (`apply/MemberModel.lean`), `membership.memberAt` (`api/membership/Defs.lean`),
@@ -15651,3 +15770,88 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   Implemented on `recover-b3/2026-12-04` (branch `b3-impl`): the read's post is `membersReadT mp bk` (InvRest.lean),
   `membersRead` its consequence `membersReadT_read`; the removed-map conjunct of `membersOf_decode` is the theorem
   `membersOf_decodeRm`. Item 6, `ccValidOn`: text unchanged, its meaning now over the defined `membersOf` (the fold).
+
+## 2026-12-04 — `memBucketsOk`: the members' peer-URL nil flag canonical (recover-proof; pending coordinator-E, #50 7423479027)
+
+- **Spec** (trusted). `membership.memBucketsOk` (`InvRest.lean`), the members clause; through it
+  `membership.clusterImageOk`, so `RaftCluster.Recover.wp_proof` (its premise, made true) and what claims
+  `clusterImageOk`: the axiom `clusterImageOk_restModel.wp_proof`, the hypotheses `bootClusterImageR.spec` and
+  `bootstrappedCluster.Finalize`'s restart premise, `Recover.specFolded`. SpecPlan: no counterpart.
+- **Defect.** `RaftCluster.Recover.spec` is false: for a member of `mem'` with `peerNil = true` and non-empty
+  `peerURLs`, `memberEnc` writes the array (`memberEncB` reads the flag only on an empty list), `Recover` loads a
+  non-nil slice, and the post's `memberAt` (`peerNil = true ↔ pu = nil`, so `peerURLs = []`) fails; every premise is
+  satisfiable (`mem'` is `mem` with one member's flag set), so the axiom gives `False`.
+- **Evidence.** `memberEncB` (`api/membership/JsonMemberEnc.lean:31`, `pn && decide (mm.peerURLs = [])`) and
+  `memberAt` (`api/membership/Defs.lean:113`); the counterexample in `notes/recover-proof.md`, "recover-proof
+  (2026-12-04)". No Go test: `json.Marshal` of a non-empty slice never depends on its nil-ness.
+- **Change.** The members clause's per-member conjunct gains `mm.peerNil = true → mm.peerURLs = []`.
+  - Before: `mm.id = id ∧ (mem.getD ∅).lookup (apply.memberKey id) = some (apply.memberEnc mm) ∧ mm.utf8Ok`.
+  - After: `mm.id = id ∧ (mem.getD ∅).lookup (apply.memberKey id) = some (apply.memberEnc mm) ∧ mm.utf8Ok ∧
+    (mm.peerNil = true → mm.peerURLs = [])`.
+  - What claims `clusterImageOk` of `restModel`'s members claims a proved fact more: `restModel`'s members satisfy it
+    (`restModel_peerCanon`, `RestPeerCanon.lean`: the boot's `ccMemberAt`, `ccSet`'s `peerURLs` case setting
+    `peerNil := v.isNull` with `strsOf .null = some []`, `withAttrs` keeping both fields). No consumer reads the
+    clause's conjuncts by position.
+- **Decision.** OK: coordinator-E, #50 7424510827 (posted #50 7423479027; landing first as a soundness fix, 7423521438).
+
+## 2026-12-04 — the members read's records: a peer-URL slice decoded from an array is non-nil (recover-proof item 2; pending coordinator-E, #50 7423479027)
+
+- **Spec** (trusted). `membership.memDecPostT` (`api/membership/JsonDecMemberT.lean`), and through it
+  `membership.membersReadT` (`InvRest.lean`), the post of the axiom `schema.membershipBackend.MustReadMembersFromBackend.wp_proof`;
+  untrusted under it, proved: `membership.memOwnT`, `jdec_S_string.spec`'s part 2, `jdecMember_Member`, `jdec_Member`,
+  `Member.JSONModelUnmarshal`, `json.UnmarshalMemberPtrPtr`. SpecPlan: no counterpart.
+- **Defect.** Too weak for `RaftCluster.Recover`: a record's peer-URL slice is nil when the decoder says so
+  (`st.peerNil = true → PeerURLs = nil`), but nothing says it is non-nil otherwise, while `memberAt` (B3 item 2) needs
+  `peerNil = true ↔ pu = nil`: a member of the image with `peerNil = false` and no peer URLs (encoded `[]`) cannot be
+  re-saved under the cluster's lock. The B3 review noted the gap (`notes/axiom-review/member-readt-b3.md`).
+- **Evidence.** Go's `encoding/json` decodes `[]` into a non-nil `[]string{}` and an array into a fresh non-empty
+  slice; `TestMemberSaveReadT` (`examples/axiomcx/memberencnil/memberreadt_test.go`) checks `(m.PeerURLs == nil) ==
+  st.peerNil` both ways on 20000 random members read back through the real `MustReadMembersFromBackend`, a third of
+  them `[]string{}` (`randSlice`'s case 1), encoded `[]`, decoded by the mirror with `peerNil = false`.
+- **Change.** `memDecPostT`'s pure part gains a last conjunct `(st.peerNil = false →
+  v'.RaftAttributes'.PeerURLs' ≠ slice.nil)`. Under it (untrusted): `memOwnT`'s peer clause becomes `st.peerNil =
+  true ↔ sp = slice.nil`; `jdec_S_string.spec.2`'s post gains `⌜(r.apply xs isNil).2 = false → (isNil = false → sp ≠
+  slice.nil) → s ≠ slice.nil⌝` (an array gives a fresh non-nil slice: `make` then `append`, or `make` for `[]`).
+- **Decision.** OK: coordinator-E, #50 7424510827, on condition of a fresh `axiom` review of the strengthened post
+  (an addendum to `notes/axiom-review/member-readt-b3.md`, by a reviewer other than the author). Kept in its own
+  commits on `recover-proof/2026-12-04`.
+
+## 2026-12-04 — `RaftCluster.Recover.spec` takes the cluster id read-only (recover-proof; decided, coordinator-E #50 7424945860)
+
+- **Spec** (trusted while the axiom `membership.RaftCluster.Recover.wp_proof` stands; then the statement its proof is
+  checked against). `membership.RaftCluster.Recover.spec` (`Spec/.../membership/RaftCluster__Recover.lean`); with it the
+  shared case of the hypothesis `Recover.specFolded` (`RaftCluster__RecoverFolded.lean`, `specFolded_shared`), and,
+  to discharge it, `EtcdServer.applySnapshot.specSnapM`'s precondition (`Spec/.../etcdserver/EtcdServer__applySnapshot.lean`)
+  and `applySnapshot_walk`'s (`SnapApplyWalk.lean`). SpecPlan: no counterpart of `Recover`.
+- **Defect.** Too weak a precondition: `Recover`'s member loop logs `zap.String("cluster-id", c.cid.String())` for each
+  member, and the members are never empty (the local member, the lock's `rcLocalIn`), but the precondition owns no
+  points-to of `c.cid` (not in `isRaftCluster`/`rcLockInv`, `clusterBeOn` or the logger clause): the body cannot be
+  proved from it. Sound as an axiom (a weaker precondition only makes the axiom claim more; Go's `cid` is written once,
+  by `SetID` at bootstrap, before the cluster is shared).
+- **Evidence.** `cluster.go:287-293` at the etcd pin (translated: `RaftCluster.Recover`'s body, `StructFieldRef
+  RaftCluster.ty go!"cid"` under `MethodResolve (PointerType ID) go!"String"`); `types.ID.String_ptr.spec`'s
+  precondition `p ↦{dq} id`.
+- **Change.** `Recover.spec`'s precondition gains `(∃ cid : w64, membership.clusterCid c cid)` (persistent) beside the
+  logger clause, as `Recover.specFolded`'s owned case already takes it; `specFolded`'s shared case the same (so
+  `specFolded_shared` stays a corollary). Discharged at `applySnapshot` from the apply thread's existing membership
+  resource (`InvApRes`'s `srvApRes`: `membership.rcCidAddr cl ↦□ cid`, no new predicate): `applySnapshot.specSnapM`'s
+  and `applySnapshot_walk`'s preconditions gain the same clause, which `applyAll`'s two `specSnapM` calls
+  (`ApplyAllSnap.lean`) give from `srvApRes`.
+- **Decision.** OK: coordinator-E, #50 7424945860, on condition that the entry comes first, `applySnapshot` takes the
+  fact from `InvApRes`'s `rcCidAddr` (no new predicate), and it lands together with `Recover.wp_proof` and the axiom's
+  retirement.
+
+## 2026-12-04 — `RaftCluster.Recover.spec` takes `schema`'s package initialization (recover-proof)
+
+- **Spec** (as the entry above). `membership.RaftCluster.Recover.spec` and `Recover.specFolded` (both cases).
+- **Defect.** Too weak a precondition: `UnsafeLoad`'s three reads are `schema.membershipBackend`'s methods, whose specs
+  (`ClusterVersionFromBackend.spec`, `DowngradeInfoFromBackend.spec`, the axiom `MustReadMembersFromBackend.spec`) take
+  `isPkgInit schema`; `Recover.spec`'s precondition has `isPkgInit membership` and `isPkgInit api` only, and neither
+  package imports `schema` (`schema` imports `membership`), so `isPkgInit schema` is not derivable from it. Found while
+  writing the proof, after the `cid` entry above. Sound as an axiom (a weaker precondition only makes it claim more).
+- **Evidence.** The three specs' preconditions; `Code/go_etcd_io/etcd/server/v3/etcdserver/api/membership.lean`'s and
+  `.../api.lean`'s imports (no `storage.schema`).
+- **Change.** The precondition gains `isPkgInit schema` (persistent) beside the two package facts, in `Recover.spec` and in
+  `Recover.specFolded`'s common part. Discharged where the callers already have it (package `etcdserver` imports
+  `schema`: `applySnapshot_walk`'s `Hschpkg`, `Finalize`'s `Hspkg`), framed by `iframe #`. No new predicate.
+- **Decision.** OK, coordinator-E #50 7426569313, 2026-12-04. The proof (`Recover.wp_proof`) is written over it, in commits after this entry.

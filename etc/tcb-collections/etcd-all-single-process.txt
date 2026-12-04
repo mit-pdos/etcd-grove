@@ -70,11 +70,10 @@ axiom io.MultiReader.wp_proof
 axiom io.Pipe.wp_proof
 axiom io.PipeWriter.CloseWithError.wp_proof
 axiom lease.Lease.expired.wp_proof
-axiom membership.RaftCluster.Recover.wp_proof
 axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
 axiom os.Getpagesize.wp_proof
-axiom pbutil.MustUnmarshalMessage.wp_proof
+axiom pbutil.MustUnmarshalMessage.wp_proofIRR
 axiom probing.NewHandler.wp_proof
 axiom probing.NewProber.wp_proof
 axiom promSrvMetrics
@@ -117,7 +116,6 @@ axiom v3alarm.NewAlarmStore.wp_proof
 axiom zap.Stack.wp_proof
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
-opaque apply.irrDecodeRest
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
