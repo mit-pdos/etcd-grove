@@ -1011,3 +1011,24 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpointRequest__PbModelSiz
 spec Spec/go_etcd_io/etcd/api/v3/membershippb/DowngradeInfoSetRequest__PbModelAppend.lean DowngradeInfoSetRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/membershippb/DowngradeInfoSetRequest__PbModelSize.lean DowngradeInfoSetRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/membershippb/DowngradeInfoSetRequest__PbModelSize.lean DowngradeInfoSetRequest.PbModelSize.specOwned 1
+# DowngradeRequest (enum Action, string Version): AuthenticateRequest's flat argument, unchanged (its files with the
+# first string an int32 enum; Append under the string's UTF-8 premise) (batch I).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeRequest__PbModelAppend.lean DowngradeRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeRequest__PbModelSize.lean DowngradeRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeRequest__PbModelSize.lean DowngradeRequest.PbModelSize.specOwned 1
+# AlarmResponse (Header, repeated AlarmMember): LeaseLeasesResponse's nested argument, unchanged (its files with the
+# elements AlarmMember, frozen as LeaseStatus's are) (batch I).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmResponse__PbModelAppend.lean AlarmResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmResponse__PbModelSize.lean AlarmResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmResponse__PbModelSize.lean AlarmResponse.PbModelSize.specOwned 1
+# DowngradeInfo (bool Enabled, string TargetVersion): DowngradeRequest's flat argument, unchanged (its files with the
+# enum a bool; Append under the string's UTF-8 premise) (batch I).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeInfo__PbModelAppend.lean DowngradeInfo.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeInfo__PbModelSize.lean DowngradeInfo.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeInfo__PbModelSize.lean DowngradeInfo.PbModelSize.specOwned 1
+# SnapshotResponse (Header, uint64 RemainingBytes, bytes Blob, string Version): LeaseGrantResponse's nested argument,
+# unchanged (its files with TTL the bytes Blob, held as PutRequest's Key: Append takes its slice; the Header frozen,
+# its Size recomputing from the sub-message's cached size only under its witness) (batch I).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotResponse__PbModelAppend.lean SnapshotResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotResponse__PbModelSize.lean SnapshotResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotResponse__PbModelSize.lean SnapshotResponse.PbModelSize.specOwned 1

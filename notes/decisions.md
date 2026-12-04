@@ -44687,10 +44687,11 @@ G. A header, five scalars (`watch_id`, `created`, `canceled`, `compact_revision`
   `TrustedCode` or premise added.
 
 
-## The protobuf boundary's stage S4.3 batch I: the Maintenance service's messages (2026-12-04 · #37 S4.3 · branch `pb37-s43n/2026-12-04`, helper pb37-h-s43n)
+## The protobuf boundary's stage S4.3 batch I: the Maintenance service's messages (2026-12-04 · #37 S4.3 · branches `pb37-s43n/2026-12-04`, `pb37-s43q/2026-12-04`, helpers pb37-h-s43n, pb37-h-s43q)
 
 Continues batches D and H. `PbCodecOk` and `PbOwnedOk` proved and closed over the methods' proofs
-(`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only) at thirteen of the Maintenance service's messages. Nothing
+(`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only) at seventeen of the Maintenance service's messages
+(thirteen by pb37-h-s43n, four by pb37-h-s43q). Nothing
 registered; `PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text and the trusted generators unchanged; no axiom, `sorry`,
 opaque, `TrustedCode` or premise added.
 
@@ -44719,11 +44720,35 @@ opaque, `TrustedCode` or premise added.
   field 2 (its wire file imports `PbHashResponseWire` for the three lemmas). In `Size` the header's part is
   `hashKVRespPre0` and the hash's join yields `hashKVRespPre` (`Pre0` plus the hash's part), so the `int64`s' lemmas
   and joins are the template's, unchanged.
-- **Not done**: `SnapshotResponse` (`Header`, `uint64`, `bytes`, `string`: a nested type with owned bytes),
-  `DowngradeRequest` (enum, `string`: the flat generator has no string kind), `AlarmResponse` (`Header`, repeated
-  `AlarmMember`: `LeaseLeasesResponse`'s files, the element pieces rewritten for `AlarmMember`'s two scalars, the
-  enum's decoded size factor 2 as `WatchResponse`'s `Event`s), `StatusResponse` (13 fields: a repeated string, two
-  strings, the `DowngradeInfo` sub-message, which needs its own wire model). Their schemas are generated (TYPES_ETCD).
+- **`DowngradeRequest`** (`DowngradeAction action = 1`, `string version = 2`; pb37-h-s43q): `AuthenticateRequest`'s
+  files (two strings) with the first string an `int32` enum, not a string kind in the flat generator (a Go string is
+  a value, a `bytes` field a slice: the generator's bytes pieces do not carry over). The enum's pieces are
+  `AlarmMember`'s (its wire file imported for `alarmMem_sext_eq_zero`, `alarmMem_ofNat_sext`, `alarmMem_sextSize_le`;
+  the size proof's step lemmas restated locally, a proof module importing no other proof); the decoded-size step is
+  `AlarmMember`'s factor-2 form. `Append` and `DecodeField` take `AppendVarint`/`ConsumeVarint` in place of the
+  string's calls.
+- **`DowngradeInfo`** (`bool enabled = 1`, `string targetVersion = 2`; pb37-h-s43q): `DowngradeRequest`'s files with
+  the enum a `bool`, its pieces `AuthStatusResponse`'s (`boolF`, `EncodeBool` in `Size` and `Append`, the decoder's
+  `v != 0`, `MergeFrom`'s overwrite when set); the decoded size is at most the bytes (factor 1).
+- **`AlarmResponse`** (`Header`, `repeated AlarmMember alarms = 2`; pb37-h-s43q): `LeaseLeasesResponse`'s files renamed
+  (`LeaseStatus` → `AlarmMember`; the `PbModel*` bodies equal after renaming), the element pieces (`alarmMemFz`,
+  `alarmMemDecSt_freeze`, `alarmMemFz_agree`, an empty element's `DecSt`) rewritten for `AlarmMember`'s two fields;
+  an element's enum makes the parent's decoded-size bound factor 2 (`alarmResp_memRec_le`, as `WatchResponse`'s
+  `watchResp_eventRec_le`).
+- **`SnapshotResponse`** (`Header`, `uint64 remaining_bytes = 2`, `bytes blob = 3`, `string version = 4`;
+  pb37-h-s43q): `LeaseGrantResponse`'s files with its first `int64` the `uint64` (the same `w64`, no conversion) and
+  its second the bytes `Blob`, held as `PutRequest`'s `Key`: the carrier and the frozen message hold the slice
+  `↦□` and its bytes `↦*□`, the owned one at some fraction (`∃ db, v.Blob' ↦*{db} c.blob`), the decoded one whole
+  (the old slice is dropped: `DecodeField`'s `CopyBytesOrNil` and `MergeFrom`'s `append([]byte{}, src.Blob...)` store
+  a fresh copy). The `Append` spec takes the slice and its fraction (`bl`, `db`), the owned intro law
+  `snapshotRespOwnC_intro` the blob's slice; `Size` adds the slice's length part (`snapshotResp_blobX`/`_blob0`).
+- **Not done**: `StatusResponse` (13 fields: `Header`, `string version`, `int64 dbSize`, four `uint64`s, `repeated
+  string errors`, `int64 dbSizeInUse`, `bool isLearner`, `string storageVersion`, `int64 dbSizeQuota`, the
+  `DowngradeInfo` sub-message). A route: `MemberAddResponse`'s files (`Header` and a second singular sub-message,
+  handled as the `Header`: `optMember` → an `optDowngradeInfo` over `PbDowngradeInfo.lean`), the scalars
+  `LeaseKeepAliveResponse`'s and `AuthStatusResponse`'s, the strings `LeaseGrantResponse`'s, the repeated string
+  `AuthUserGetResponse`'s (`bytesRep*`, each element UTF-8); a content marshals iff its strings, its errors and its
+  `DowngradeInfo`'s target version are UTF-8. Its schema is generated (TYPES_ETCD).
 - **The size-cache argument** (`etc/cachedsize-allow.txt`): each new spec listed with its template's argument, unchanged.
 
 ## `recoverSnapshot`'s two `proto` callees proved through the per-type model methods (2026-12-04 · #37 crash line · branch `pb37-crash/2026-12-04`, helper pb37-h-crash)
