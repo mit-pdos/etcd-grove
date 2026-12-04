@@ -95,6 +95,64 @@ noncomputable def init.«0».impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.any))) (Pair (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.google_golang_org.grpc.internal.FromOutgoingContextRaw))) (Val #())) (Var "$r0"))))))
   (Val #())))
 
+/-- Len returns the number of items in md.
+
+    go: metadata.go:165:14 -/
+noncomputable def MD.Len.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "md"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "md" (App (Val (GoInstruction (GoAlloc MD.ty))) (Var "md"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad MD.ty))) (Var "md"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [MD.ty]))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
+
+/-- Copy returns a copy of md.
+
+    go: metadata.go:170:14 -/
+noncomputable def MD.Copy.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "md"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc MD.ty))) (App (Val (GoInstruction (GoZeroVal MD.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "md" (App (Val (GoInstruction (GoAlloc MD.ty))) (Var "md"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [MD.ty]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad MD.ty))) (Var "md"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [MD.ty]))) (Val #())) (Var "$a0"))))
+  (Let "out" (App (Val (GoInstruction (GoAlloc MD.ty))) (App (Val (GoInstruction (GoZeroVal MD.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad MD.ty))) (Var "out"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MD.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad MD.ty))) (Var "md"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (map.forRange go.string (go.GoType.SliceType go.string))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve copyOf []))) (Val #())) (Var "$a0")))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad MD.ty))) (Var "out"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "v") (Var "$value"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MD.ty))) (Pair (Var "out") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad MD.ty))) (Var "$res0"))))))
+
 /-- Get obtains the values for a given key.
 
     k is converted to lowercase before searching in md.
@@ -119,6 +177,59 @@ noncomputable def MD.Get.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0"))))))
+
+/-- Join joins any number of mds into a single MD.
+
+    The order of values for each key is determined by the order in which the mds
+    containing those values are presented to Join.
+
+    go: metadata.go:220:6 -/
+noncomputable def Join.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "mds"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc MD.ty))) (App (Val (GoInstruction (GoZeroVal MD.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "mds" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType MD.ty)))) (Var "mds"))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral MD.ty))) (LiteralValue []))
+  (Let "out" (App (Val (GoInstruction (GoAlloc MD.ty))) (App (Val (GoInstruction (GoZeroVal MD.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad MD.ty))) (Var "out"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MD.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType MD.ty)))) (Var "mds"))
+  (Let "md" (App (Val (GoInstruction (GoAlloc MD.ty))) (App (Val (GoInstruction (GoZeroVal MD.ty))) (Val #())))
+  (App (App (Val (slice.forRange MD.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$range" (App (Val (GoInstruction (GoLoad MD.ty))) (Var "md"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (map.forRange go.string (go.GoType.SliceType go.string))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (App (Val (map.lookup1 go.string (go.GoType.SliceType go.string))) (App (Val (GoInstruction (GoLoad MD.ty))) (Var "out"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "k")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "v"))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad MD.ty))) (Var "out"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "v") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MD.ty))) (Pair (Var "md") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MD.ty))) (Pair (Var "out") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad MD.ty))) (Var "$res0")))))
 
 /-- NewIncomingContext creates a new context with incoming md attached. md must
     not be modified after calling this function.
@@ -606,15 +717,25 @@ class MD.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSeman
   underlying : go.UnderlyingDirectedEq MD.ty MD.underlying
   method_set : go.MethodSetIs MD.ty [(go!"Append", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.string)] true []))), (go!"Copy", (some (go.signature.Signature [] false [MD.ty]))), (go!"Delete", (some (go.signature.Signature [go.string] false []))), (go!"Get", (some (go.signature.Signature [go.string] false [(go.GoType.SliceType go.string)]))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"Set", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.string)] true []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType MD.ty) [(go!"Append", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.string)] true []))), (go!"Copy", (some (go.signature.Signature [] false [MD.ty]))), (go!"Delete", (some (go.signature.Signature [go.string] false []))), (go!"Get", (some (go.signature.Signature [go.string] false [(go.GoType.SliceType go.string)]))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"Set", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.string)] true []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  Copy_unfold : MethodUnfold MD.ty go!"Copy" MD.Copy.impl
   Get_unfold : MethodUnfold MD.ty go!"Get" MD.Get.impl
+  Len_unfold : MethodUnfold MD.ty go!"Len" MD.Len.impl
+  ptr_Copy_unfold : MethodUnfold (go.GoType.PointerType MD.ty) go!"Copy" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve MD.ty go!"Copy"))) (App (Val (GoInstruction (GoLoad MD.ty))) (Var "$r"))))
   ptr_Get_unfold : MethodUnfold (go.GoType.PointerType MD.ty) go!"Get" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve MD.ty go!"Get"))) (App (Val (GoInstruction (GoLoad MD.ty))) (Var "$r"))))
+  ptr_Len_unfold : MethodUnfold (go.GoType.PointerType MD.ty) go!"Len" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve MD.ty go!"Len"))) (App (Val (GoInstruction (GoLoad MD.ty))) (Var "$r"))))
 
 attribute [instance] MD.TypeAssumptions.underlying
   MD.TypeAssumptions.method_set
   MD.TypeAssumptions.ptr_method_set
+  MD.TypeAssumptions.Copy_unfold
   MD.TypeAssumptions.Get_unfold
+  MD.TypeAssumptions.Len_unfold
+  MD.TypeAssumptions.ptr_Copy_unfold
   MD.TypeAssumptions.ptr_Get_unfold
+  MD.TypeAssumptions.ptr_Len_unfold
 
 structure mdIncomingKey [GooseExts] where
   mk ::
@@ -723,6 +844,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   mdOutgoingKey_instance : mdOutgoingKey.TypeAssumptions
   rawMD_instance : rawMD.TypeAssumptions
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  Join_unfold : FuncUnfold Join [] Join.impl
   NewIncomingContext_unfold : FuncUnfold NewIncomingContext [] NewIncomingContext.impl
   AppendToOutgoingContext_unfold : FuncUnfold AppendToOutgoingContext [] AppendToOutgoingContext.impl
   FromIncomingContext_unfold : FuncUnfold FromIncomingContext [] FromIncomingContext.impl
@@ -739,6 +861,7 @@ attribute [instance] Assumptions.MD_instance
   Assumptions.mdOutgoingKey_instance
   Assumptions.rawMD_instance
   Assumptions.«init.0_unfold»
+  Assumptions.Join_unfold
   Assumptions.NewIncomingContext_unfold
   Assumptions.AppendToOutgoingContext_unfold
   Assumptions.FromIncomingContext_unfold

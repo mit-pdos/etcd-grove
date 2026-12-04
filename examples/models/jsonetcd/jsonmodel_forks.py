@@ -4,7 +4,7 @@
     examples/models/jsonetcd/jsonmodel_forks.py [--keep] [--scale N] [ROOT...]
 
 The same-package methods (models/json/jsongen.py; models/json/jsongen_core.py's doc, "THE
-SAME-PACKAGE METHODS": JSONModelMarshal, JSONModelMarshalPtr, JSONModelUnmarshal, which the
+SAME-PACKAGE METHODS": JSONModelMarshal, JSONModelMarshalPtr, JSONModelUnmarshal, JSONModelScan, which the
 encoding/json model calls by a value's method set) are written into each root type's own package
 (mit-pdos/etcd-grove#24, J3). This script never writes into the forks: it copies the modules of the
 roots that the examples' go.mod pins (etc/goose.py's pins, which `etc/goose.py --check` keeps equal

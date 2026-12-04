@@ -9,7 +9,7 @@ public import Spec.github_com.Masterminds.semver.v3.Version__Major
 public import Spec.github_com.Masterminds.semver.v3.Version__Minor
 public import Spec.github_com.Masterminds.semver.v3.MustParse
 public import Proof.github_com.Masterminds.semver.v3.MustParsePure
-public import Proof.github_com.Masterminds.semver.v3.Simple
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 
 @[expose] public section
 
@@ -49,7 +49,7 @@ theorem schema.localBinaryVersion.wp_proof
   · iapply isPkgInit_access $$ Hpver
   icases Hvi with ⟨#HVer, -⟩
   wp_auto
-  wp_apply (semver.MustParse.valid hMP _ (semver.semverValid_simple _ (by decide))) as %v %x ⟨%Hv, #Hx⟩
+  wp_apply (semver.MustParse.valid hMP _ (by decide)) as %v %x ⟨%Hv, #Hx⟩
   (try wp_auto)
   wp_apply hMaj $$ [$Hx] as -
   wp_apply hMin $$ [$Hx] as -

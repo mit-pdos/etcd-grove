@@ -27,12 +27,12 @@ theorem Main.wp_proof
     (wp_Restart : Restart.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
   intro N k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR TB RB48 RBN HLv
-    hk₅ hlen₅ Hbf₅ HbfR Hwb Haf Hbuq Hdbo
+    hk₅ hlen₅ Hbf₅ HbfR Hwb Haf Hbuq Hdbo Hmux
   wp_start as ⟨Hms₅, HresR, Htok, Hp₅, HpR⟩
   (try wp_auto)
   -- `Restart(k5)`, with the main thread's token
   wp_apply (wp_Restart N k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR HLv hk₅ hlen₅ Hbf₅ HbfR Hwb Haf
-    Hbuq Hdbo) $$ [Hms₅ HresR Htok Hp₅ HpR]
+    Hbuq Hdbo Hmux) $$ [Hms₅ HresR Htok Hp₅ HpR]
   · iframe; (try iframe #)
   (try wp_auto)
   iapply HΦ; itrivial

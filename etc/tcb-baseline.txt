@@ -140,7 +140,6 @@ axiom grpc.WithKeepaliveParams.wp_proof
 axiom grpcCliPI_preface
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
-axiom grpcStatsHandlerOk
 axiom grpc_prometheus.NewServerMetrics.wp_proof
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof
@@ -286,7 +285,6 @@ axiom reflect.rtype.String.wp_proof
 axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
-axiom semver.semverValid_simple
 axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof
 axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof
@@ -338,10 +336,6 @@ opaque Perennial.raxos.msg.replicaMI
 opaque apply.backendUnderQuota
 opaque apply.irrDecodeRest
 opaque apply.memberEnc
-opaque apply.semverAtMostServer
-opaque apply.semverIsCore
-opaque apply.semverNorm
-opaque apply.semverValid
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
@@ -376,7 +370,6 @@ opaque k8sfeature.featureOnRaw
 opaque kmetrics.vecLabels
 opaque lease.leasesNoExpiry
 opaque leasePeersOk
-opaque membership.memBucketsOk
 opaque membership.membersOf
 opaque membership.peerURLsOk
 opaque metrics.latencyTrackerOk

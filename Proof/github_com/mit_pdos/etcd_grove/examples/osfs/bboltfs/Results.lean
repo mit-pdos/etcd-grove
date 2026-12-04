@@ -234,9 +234,9 @@ theorem bootCrashSafety_bounded [lctx : GoLocalContext] [sem : go.Semantics]
   · -- every generation: the file in its invariant, the boot program, and the next generation's
     intro hG _ HT Hlctx' _
     rw [Hlctx] at Hlctx'
-    obtain ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+    obtain ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
     subst Hlctx'
-    letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+    letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
     haveI : ThreadBoundLe GF (2 ^ 30) := ⟨by rw [HT]; exact hT⟩
     unfold bootPre
     iintro ⟨#Hos, Hgs, %m, %fo, Hsh, %hg, Hst⟩ Htok

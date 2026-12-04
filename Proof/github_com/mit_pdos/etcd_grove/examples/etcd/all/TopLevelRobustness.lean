@@ -38,12 +38,12 @@ variable [go_gctx : GoGlobalContext]
 (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/all/TopLevelRobustness.lean`). -/
 theorem etcd_restart_robust_single_process : etcd_restart_robust_single_process.spec := by
   intro lctx sem package_sem k₅ ids₅ ps₅ ctxs₅ boot₅ Hlen₅ Hbf₅ rId ctxsR bootR HbfR Hbg₅ HbgR Hlow
-    Haf Hbuq Hdbo HAs HDs Hfips σ g Hfs HEnv Hbinlog HWal
+    Haf Hbuq Hdbo HAs HDs Hfips Hmux σ g Hfs HEnv Hbinlog HWal
   exact
     robust_of_single_below_init fun hf hg _ n κs t2 σ2 hn Hsteps =>
       (etcd_restart_safe_single_process
         k₅ ids₅ ps₅ ctxs₅ boot₅ Hlen₅ Hbf₅ rId ctxsR bootR HbfR Hbg₅ HbgR Hlow Haf Hbuq Hdbo HAs HDs
-        Hfips n σ g hg HEnv Hbinlog Hfs HWal hf.1 hf.2.1 hf.2.2 κs t2 σ2
+        Hfips Hmux n σ g hg HEnv Hbinlog Hfs HWal hf.1 hf.2.1 hf.2.2 κs t2 σ2
         Hsteps (by omega)).2
 
 end adequacy

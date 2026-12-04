@@ -10,7 +10,11 @@ variable).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
+public import Perennial.Proof.context.Link
+public import Proof.go_opentelemetry_io.otel.attribute.Init
+public import Proof.go_opentelemetry_io.otel.metric.Init
 public import Proof.go_opentelemetry_io.otel.propagation.Init
+public import Proof.go_opentelemetry_io.otel.trace.Init
 public import Proof.google_golang_org.grpc.metadata.Init
 public import Proof.google_golang_org.grpc.stats.Init
 

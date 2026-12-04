@@ -39,7 +39,7 @@ premise on the programs' metric names, `HNs`, since prom-registry, 2026-11-23: e
 allocates its registration rights itself.) `ETCD_VERIFY` (etcd's runtime checks, which panic outside
 the apply loop) is off, as in the single-process theorems, by an initial-state assumption (a plain condition on the
 machine's initial state, written in the statement: `HEnv`, the member's environment leaves the variable empty,
-`σm.env go!"ETCD_VERIFY" = go!""`, env80 2026-12-02; and `Hbinlog`, gRPC's binary logging off on both
+`(extLocal Fs.fsExt σm.world).env go!"ETCD_VERIFY" = go!""`, env80 2026-12-02; and `Hbinlog`, gRPC's binary logging off on both
 machines; until then `EtcdVerifyOff`, the run's one opaque value,
 `Proof/go_etcd_io/etcd/client/pkg/v3/verify/Env.lean`; the owner's decision, 2026-11-25, which replaced
 the per-machine axiomatized `verifyEnvOff` and its token premise `HEnvTok : ⊢ envVerifyOff`). No proxy
@@ -112,9 +112,9 @@ def putget_safe.spec : Prop :=
     -- the addresses' lengths, those of Go strings (their validity the programs check)
     (Hlp : peer.length + 1 < 2 ^ 63) (Hlc : client.length + 1 < 2 ^ 63)
     -- initial-state assumption: `ETCD_VERIFY` unset or empty on the member (its value enables no check)
-    (HEnv : σm.env go!"ETCD_VERIFY" = go!"")
+    (HEnv : (extLocal Fs.fsExt σm.world).env go!"ETCD_VERIFY" = go!"")
     -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
-    (Hbinlog : ∀ σ ∈ [σm, σc], σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""),
+    (Hbinlog : ∀ σ ∈ [σm, σc], (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!""),
     Robust [] (system peer client σm σc) g (threads := putgetThreads) (bound := putgetSteps)
 
 end etcd_putget_dist

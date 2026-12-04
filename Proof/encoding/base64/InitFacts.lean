@@ -8,6 +8,7 @@ module
 
 public import Spec.encoding.base64.Encoding__EncodeToString
 public import Spec.encoding.base64.Encoding__DecodeString
+public import Perennial.Proof.strconv.Link
 
 @[expose] public section
 
@@ -107,6 +108,30 @@ theorem rawStdEncInit_intro
   rw [h1, hp]
   iapply HΦ $$ Hsl
 
+/-- **`DecodeString`'s error is one `fmt` formats** (#81 stage A7, 2026-12-04): `nil`, or a
+`CorruptInputError`, which has `Error() string` and no `Format`, and whose `Error()`
+(`"illegal base64 data at input byte " + strconv.FormatInt(int64(e), 10)`) returns. -/
+theorem fmtErrorOkOrNil_of_corrupt (err : GoInterface) (h : base64.corruptOrNil err) :
+    isPkgInit (PROP := IProp GF) pkg_id.strconv ⊢ EtcdGrove.fmtErrorOkOrNil err := by
+  rcases h with rfl | ⟨n, rfl⟩
+  · iintro -; iapply fmtErrorOkOrNil_nil
+  have hm := fun m => go.method_set_is (t := _root_.Perennial.encoding.base64.CorruptInputError.ty) m
+  have hE := hm go!"Error"; have hF := hm go!"Format"
+  simp only [go.methodSetLookup_cons, go.methodSetLookup_nil, gooseReduceIteDecide] at hE hF
+  show _ ⊢ fmtErrorOk (GoInterface.ok ⟨_root_.Perennial.encoding.base64.CorruptInputError.ty, #n⟩)
+  unfold fmtErrorOk
+  iintro #Hpkg
+  isplitr
+  · ipureintro; exact ⟨hF, hE⟩
+  rw [_root_.Perennial.fmt.stringMethodSpec_unfold]
+  iintro !> %Φ HΦ
+  simp only
+  rw [method_unfold]
+  wp_auto
+  wp_apply (_root_.Perennial.strconv.wp_FormatInt n (W64 10) (by word) (by word))
+  (try wp_auto)
+  iapply HΦ
+
 /-- `StdEncoding`'s decoder part of the package fact (prove-authcrypto, 2026-11-21), from the encoding
 it holds (`NewEncoding`'s: the standard alphabet, padding `=`, its decode map, not strict). -/
 theorem stdDecInit_intro (wp_DecodeString : base64.Encoding.DecodeString.spec (GF := GF) (hG := hG))
@@ -147,8 +172,9 @@ theorem stdDecBInit_intro (wp_DecodeString : base64.Encoding.DecodeString.spec_d
     (h1 : enc.encode'.arr = _root_.Perennial.encoding.base64.stdAlphabet) (h2 : enc.padChar' = W32 61)
     (h3 : enc.decodeMap'.arr = base64.dmAfter enc.encode'.arr 64) (h4 : enc.strict' = false) :
     globalAddr _root_.Perennial.encoding.base64.StdEncoding ↦□ e -∗ e ↦□ enc -∗
+      isPkgInit (PROP := IProp GF) pkg_id.strconv -∗
       _root_.Perennial.encoding.base64.stdDecBInit (GF := GF) := by
-  iintro #Hg #He
+  iintro #Hg #He #Hs
   iexists e
   iframe Hg
   imodintro
@@ -159,9 +185,10 @@ theorem stdDecBInit_intro (wp_DecodeString : base64.Encoding.DecodeString.spec_d
   iintro %b %err ⟨%bs, -, Hb, %Herr⟩
   have hp : base64.padded enc = true := by unfold base64.padded; rw [h2]; decide
   rw [hp, h1] at Herr
-  iapply HΦ $$ Hb
+  ihave #Hfe := fmtErrorOkOrNil_of_corrupt err Herr.1 $$ Hs
+  iapply HΦ $$ Hb [] Hfe
   ipureintro
-  exact Herr
+  exact Herr.2
 
 /-- `RawStdEncoding`'s decoder part (#81 group S, 2026-12-03), from the encoding it holds
 (`StdEncoding.WithPadding(NoPadding)`). -/
@@ -170,8 +197,9 @@ theorem rawStdDecInit_intro (wp_DecodeString : base64.Encoding.DecodeString.spec
     (h1 : enc.encode'.arr = _root_.Perennial.encoding.base64.stdAlphabet) (h2 : enc.padChar' = W32 (-1))
     (h3 : enc.decodeMap'.arr = base64.dmAfter enc.encode'.arr 64) (h4 : enc.strict' = false) :
     globalAddr _root_.Perennial.encoding.base64.RawStdEncoding ↦□ e -∗ e ↦□ enc -∗
+      isPkgInit (PROP := IProp GF) pkg_id.strconv -∗
       _root_.Perennial.encoding.base64.rawStdDecInit (GF := GF) := by
-  iintro #Hg #He
+  iintro #Hg #He #Hs
   iexists e
   iframe Hg
   imodintro
@@ -182,9 +210,10 @@ theorem rawStdDecInit_intro (wp_DecodeString : base64.Encoding.DecodeString.spec
   iintro %b %err ⟨%bs, -, Hb, %Herr⟩
   have hp : base64.padded enc = false := by unfold base64.padded; rw [h2]; decide
   rw [hp, h1] at Herr
-  iapply HΦ $$ Hb
+  ihave #Hfe := fmtErrorOkOrNil_of_corrupt err Herr.1 $$ Hs
+  iapply HΦ $$ Hb [] Hfe
   ipureintro
-  exact Herr
+  exact Herr.2
 
 end facts
 

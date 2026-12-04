@@ -1,0 +1,111 @@
+=== RUN   TestSpans
+    span_test.go:129: trace.SpanFromContext(bg) noopSpan: trace.noopSpan ok
+    span_test.go:130: trace.SpanFromContext(remote) nonRecordingSpan: trace.nonRecordingSpan ok
+    span_test.go:132: noop.Tracer bg: noop.Span ok
+    span_test.go:134: noop.Tracer remote: trace.nonRecordingSpan ok
+    span_test.go:136: trace.noopTracer remote: trace.nonRecordingSpan ok
+    span_test.go:138: global (no delegate): global.nonRecordingSpan ok
+    span_test.go:142: sdk-limit3: *trace.recordingSpan ok
+    span_test.go:144: sdk-limit3 child: *trace.recordingSpan ok
+    span_test.go:147: sdk-limit3 via noop tracer: *trace.recordingSpan ok
+    span_test.go:142: sdk-limit3: *trace.recordingSpan ok
+    span_test.go:144: sdk-limit3 child: *trace.recordingSpan ok
+    span_test.go:147: sdk-limit3 via noop tracer: *trace.recordingSpan ok
+    span_test.go:142: sdk-neg: *trace.recordingSpan ok
+    span_test.go:144: sdk-neg child: *trace.recordingSpan ok
+    span_test.go:147: sdk-neg via noop tracer: *trace.recordingSpan ok
+    span_test.go:142: sdk-neg: *trace.recordingSpan ok
+    span_test.go:144: sdk-neg child: *trace.recordingSpan ok
+    span_test.go:147: sdk-neg via noop tracer: *trace.recordingSpan ok
+    span_test.go:142: sdk-always: *trace.recordingSpan ok
+    span_test.go:144: sdk-always child: *trace.recordingSpan ok
+    span_test.go:147: sdk-always via noop tracer: *trace.recordingSpan ok
+    span_test.go:142: sdk-always: *trace.recordingSpan ok
+    span_test.go:144: sdk-always child: *trace.recordingSpan ok
+    span_test.go:147: sdk-always via noop tracer: *trace.recordingSpan ok
+    span_test.go:142: sdk-never: trace.nonRecordingSpan ok
+    span_test.go:144: sdk-never child: trace.nonRecordingSpan ok
+    span_test.go:147: sdk-never via noop tracer: trace.nonRecordingSpan ok
+    span_test.go:142: sdk-never: trace.nonRecordingSpan ok
+    span_test.go:144: sdk-never child: trace.nonRecordingSpan ok
+    span_test.go:147: sdk-never via noop tracer: trace.nonRecordingSpan ok
+    span_test.go:142: sdk-etcd: *trace.recordingSpan ok
+    span_test.go:144: sdk-etcd child: *trace.recordingSpan ok
+    span_test.go:147: sdk-etcd via noop tracer: *trace.recordingSpan ok
+    span_test.go:142: sdk-etcd: *trace.recordingSpan ok
+    span_test.go:144: sdk-etcd child: *trace.recordingSpan ok
+    span_test.go:147: sdk-etcd via noop tracer: *trace.recordingSpan ok
+    span_test.go:142: sdk-limit0: *trace.recordingSpan ok
+    span_test.go:144: sdk-limit0 child: *trace.recordingSpan ok
+    span_test.go:147: sdk-limit0 via noop tracer: *trace.recordingSpan ok
+    span_test.go:142: sdk-limit0: *trace.recordingSpan ok
+    span_test.go:144: sdk-limit0 child: *trace.recordingSpan ok
+    span_test.go:147: sdk-limit0 via noop tracer: *trace.recordingSpan ok
+    span_test.go:142: sdk-limit1: *trace.recordingSpan ok
+    span_test.go:144: sdk-limit1 child: *trace.recordingSpan ok
+    span_test.go:147: sdk-limit1 via noop tracer: *trace.recordingSpan ok
+    span_test.go:142: sdk-limit1: *trace.recordingSpan ok
+    span_test.go:144: sdk-limit1 child: *trace.recordingSpan ok
+    span_test.go:147: sdk-limit1 via noop tracer: *trace.recordingSpan ok
+--- PASS: TestSpans (0.63s)
+=== RUN   TestHandler
+    span_test.go:163: sdk-always TagRPC span /etcdserverpb.KV/Range: global.nonRecordingSpan ok
+    span_test.go:163: sdk-always TagRPC span : global.nonRecordingSpan ok
+    span_test.go:163: sdk-always TagRPC span noslash: global.nonRecordingSpan ok
+    span_test.go:163: sdk-always TagRPC span /a/b/c: global.nonRecordingSpan ok
+    span_test.go:163: sdk-always TagRPC span /etcdserverpb.KV/Range: *trace.recordingSpan ok
+    span_test.go:163: sdk-always TagRPC span : *trace.recordingSpan ok
+    span_test.go:163: sdk-always TagRPC span noslash: *trace.recordingSpan ok
+    span_test.go:163: sdk-always TagRPC span /a/b/c: *trace.recordingSpan ok
+    span_test.go:163: sdk-never TagRPC span /etcdserverpb.KV/Range: global.nonRecordingSpan ok
+    span_test.go:163: sdk-never TagRPC span : global.nonRecordingSpan ok
+    span_test.go:163: sdk-never TagRPC span noslash: global.nonRecordingSpan ok
+    span_test.go:163: sdk-never TagRPC span /a/b/c: global.nonRecordingSpan ok
+    span_test.go:163: sdk-never TagRPC span /etcdserverpb.KV/Range: trace.nonRecordingSpan ok
+    span_test.go:163: sdk-never TagRPC span : trace.nonRecordingSpan ok
+    span_test.go:163: sdk-never TagRPC span noslash: trace.nonRecordingSpan ok
+    span_test.go:163: sdk-never TagRPC span /a/b/c: trace.nonRecordingSpan ok
+    span_test.go:163: sdk-etcd TagRPC span /etcdserverpb.KV/Range: global.nonRecordingSpan ok
+    span_test.go:163: sdk-etcd TagRPC span : global.nonRecordingSpan ok
+    span_test.go:163: sdk-etcd TagRPC span noslash: global.nonRecordingSpan ok
+    span_test.go:163: sdk-etcd TagRPC span /a/b/c: global.nonRecordingSpan ok
+    span_test.go:163: sdk-etcd TagRPC span /etcdserverpb.KV/Range: *trace.recordingSpan ok
+    span_test.go:163: sdk-etcd TagRPC span : *trace.recordingSpan ok
+    span_test.go:163: sdk-etcd TagRPC span noslash: *trace.recordingSpan ok
+    span_test.go:163: sdk-etcd TagRPC span /a/b/c: *trace.recordingSpan ok
+    span_test.go:163: sdk-limit0 TagRPC span /etcdserverpb.KV/Range: global.nonRecordingSpan ok
+    span_test.go:163: sdk-limit0 TagRPC span : global.nonRecordingSpan ok
+    span_test.go:163: sdk-limit0 TagRPC span noslash: global.nonRecordingSpan ok
+    span_test.go:163: sdk-limit0 TagRPC span /a/b/c: global.nonRecordingSpan ok
+    span_test.go:163: sdk-limit0 TagRPC span /etcdserverpb.KV/Range: *trace.recordingSpan ok
+    span_test.go:163: sdk-limit0 TagRPC span : *trace.recordingSpan ok
+    span_test.go:163: sdk-limit0 TagRPC span noslash: *trace.recordingSpan ok
+    span_test.go:163: sdk-limit0 TagRPC span /a/b/c: *trace.recordingSpan ok
+    span_test.go:163: sdk-limit1 TagRPC span /etcdserverpb.KV/Range: global.nonRecordingSpan ok
+    span_test.go:163: sdk-limit1 TagRPC span : global.nonRecordingSpan ok
+    span_test.go:163: sdk-limit1 TagRPC span noslash: global.nonRecordingSpan ok
+    span_test.go:163: sdk-limit1 TagRPC span /a/b/c: global.nonRecordingSpan ok
+    span_test.go:163: sdk-limit1 TagRPC span /etcdserverpb.KV/Range: *trace.recordingSpan ok
+    span_test.go:163: sdk-limit1 TagRPC span : *trace.recordingSpan ok
+    span_test.go:163: sdk-limit1 TagRPC span noslash: *trace.recordingSpan ok
+    span_test.go:163: sdk-limit1 TagRPC span /a/b/c: *trace.recordingSpan ok
+    span_test.go:163: sdk-limit3 TagRPC span /etcdserverpb.KV/Range: global.nonRecordingSpan ok
+    span_test.go:163: sdk-limit3 TagRPC span : global.nonRecordingSpan ok
+    span_test.go:163: sdk-limit3 TagRPC span noslash: global.nonRecordingSpan ok
+    span_test.go:163: sdk-limit3 TagRPC span /a/b/c: global.nonRecordingSpan ok
+    span_test.go:163: sdk-limit3 TagRPC span /etcdserverpb.KV/Range: *trace.recordingSpan ok
+    span_test.go:163: sdk-limit3 TagRPC span : *trace.recordingSpan ok
+    span_test.go:163: sdk-limit3 TagRPC span noslash: *trace.recordingSpan ok
+    span_test.go:163: sdk-limit3 TagRPC span /a/b/c: *trace.recordingSpan ok
+    span_test.go:163: sdk-neg TagRPC span /etcdserverpb.KV/Range: global.nonRecordingSpan ok
+    span_test.go:163: sdk-neg TagRPC span : global.nonRecordingSpan ok
+    span_test.go:163: sdk-neg TagRPC span noslash: global.nonRecordingSpan ok
+    span_test.go:163: sdk-neg TagRPC span /a/b/c: global.nonRecordingSpan ok
+    span_test.go:163: sdk-neg TagRPC span /etcdserverpb.KV/Range: *trace.recordingSpan ok
+    span_test.go:163: sdk-neg TagRPC span : *trace.recordingSpan ok
+    span_test.go:163: sdk-neg TagRPC span noslash: *trace.recordingSpan ok
+    span_test.go:163: sdk-neg TagRPC span /a/b/c: *trace.recordingSpan ok
+    span_test.go:174: handler ok
+--- PASS: TestHandler (0.62s)
+PASS
+ok  	r23spantest	2.282s

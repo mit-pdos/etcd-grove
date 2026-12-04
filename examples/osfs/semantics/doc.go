@@ -26,11 +26,20 @@
 //	env_durable_at_first_start.go durable at first start (F2)        FsInit (fs_semantics.initLocal, fsSemWithS.initLocal)
 //	env_fresh_process.go          a first start has nothing open      FsInit (proc = ProcState.empty), fs_semantics.initLocal, fsSemWithS.initLocal
 //	env_restarts.go               restarts are machine crashes       OsCrash := MachineCrash
+//	env_restart_env.go            a restart keeps the environment    MachineCrash (st'.env = st.env), osLocalCrashStart
+//	                              (#80, 2026-12-04)
 //	env_journal_order.go          metadata in journal order          Follows, Closed, MachineCrash, DirSync
 //	env_roots_only.go             only the roots' trees              TreeName, TreePath, AtOrAboveRoot, CanonBelow, RootsOk
 //	env_no_close_during_lock.go   no close of an fd while a lock     Impl.lean header ("Environment", "Locks"),
 //	                              call on it is in flight            LockStep, Close; NoIoErr ("Fds and locks")
 //	                              (2026-11-19)
+//
+// The process environment (#80, 2026-12-04; until then core GooseLang's state.env):
+//
+//	env_getenv.go                 what Getenv returns: the first of   OsState.env, GetenvStep, envGet.impl
+//	                              duplicate keys, "" for unset, the   (TrustedCode/syscall.lean)
+//	                              empty key and keys with '=' (measured,
+//	                              env_getenv_test.go)
 //
 // File contents and sizes:
 //
