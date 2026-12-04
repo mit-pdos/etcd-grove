@@ -659,12 +659,19 @@ json_MarshalVersionsPtr: =_root_.Perennial.encoding.json.Marshal.wp Versions__JS
 etcdhttp_allowMethod: =http.RespHeader_ok =http.HeaderSet_ok =http.Error_ok
 etcdhttp_serveVersion: =http.RespHeader_ok =http.HeaderSet_ok =http.respWrite_ok etcdhttp_allowMethod json_MarshalVersionsPtr
 # (#85, 2026-12-04) etcdserverpb.HashKVResponse's jsongen codec and json.Marshal(resp) (the hashKV
-# handler's response; the handler itself and json.Unmarshal into a *HashKVRequest not proved yet)
+# handler's response)
 etcdserverpb_jencA_ResponseHeader: =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp =_root_.Perennial.models_lab.jsoncodec.AppendUint.wp =_root_.Perennial.models_lab.jsoncodec.AppendInt.wp
 etcdserverpb_jenc_P_ResponseHeader: etcdserverpb_jencA_ResponseHeader
 etcdserverpb_jencA_HashKVResponse: etcdserverpb_jenc_P_ResponseHeader =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp =_root_.Perennial.models_lab.jsoncodec.AppendUint.wp =_root_.Perennial.models_lab.jsoncodec.AppendInt.wp
 HashKVResponse__JSONModelMarshalPtr: etcdserverpb_jencA_HashKVResponse
 json_MarshalHashKVResponsePtr: =_root_.Perennial.encoding.json.Marshal.wp HashKVResponse__JSONModelMarshalPtr
+# (#85 hashkv2, 2026-12-04) json.Unmarshal into a *HashKVRequest, total: etcdserverpb's generated decoder
+# (jdec_HashKVRequest, over jsoncodec's Int, any bytes) never stuck on valid bytes (hkvRun_some)
+etcdserverpb_jsonSetErr:
+etcdserverpb_jdecMember_HashKVRequest: =_root_.Perennial.models_lab.jsoncodec.Int.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp =_root_.Perennial.models_lab.jsoncodec.SkipSpace.wp =_root_.Perennial.models_lab.jsoncodec.FoldEq.wp etcdserverpb_jsonSetErr
+etcdserverpb_jdec_HashKVRequest: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp etcdserverpb_jsonSetErr etcdserverpb_jdecMember_HashKVRequest
+HashKVRequest__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp etcdserverpb_jdec_HashKVRequest
+json_UnmarshalHashKVRequestPtr: =_root_.Perennial.encoding.json.Unmarshal.wp HashKVRequest__JSONModelUnmarshal =_root_.Perennial.models_lab.jsoncodec.scanOk_scanF
 read_NewRead: @
 read_Read__LinearizableReadLoop: @
 EtcdServer__start: EtcdServer__Logger zap_Logger__Info zap_String zap_Uint64 wait_New wait_NewTimeList wait_timeList__Wait wait_timeList__Trigger read_NewRead NewNotifier EtcdServer__MemberID EtcdServer__Cluster membership_RaftCluster__ID types_ID__String Version__String version_Cluster prometheus_GaugeVec__With EtcdServer__run EtcdServer__ApplyWait EtcdServer__Done EtcdServer__Stopping EtcdServer__LeaderChanged EtcdServer__FirstCommitInTermNotify EtcdServer__NextRequestID EtcdServer__RequestTimeout EtcdServer__AppliedIndex raftNode__ReadState raftNode__ReadIndex =srvApi_wp_Status
