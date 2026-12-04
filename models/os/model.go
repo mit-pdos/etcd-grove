@@ -19,7 +19,7 @@
 //     ErrClosed), a nil File (Go: ErrInvalid) or a zero one (Go: Close answers EINVAL, the other
 //     methods dereference nil; the model's load at nil is stuck, not a recoverable panic), an
 //     operation racing Close (Go's reference count makes it safe; in the model it is a race on the
-//     file cell), an unknown offset (after a failed Write, or Readdirnames), offsets reaching 2^62.
+//     file cell), an unknown offset (after Readdirnames), offsets reaching 2^62.
 //   - A fileStat the models make has name, size and mode; modTime and sys stay zero, so ModTime, Sys
 //     and sameFile (and SameFile) stay untranslated (no proof can call them).
 
@@ -299,8 +299,10 @@ func (f *File) Seek(offset int64, whence int) (ret int64, err error) {
 // offset to off + nn (2026-12-04, unit wal-stuck: until then any count and an unknown offset, -1;
 // examples/osfs/semantics/model_os_write_error.go, measured on C). WriteAt differs, as Go's does: it
 // drops the count on an error. A short count with no error does not happen: poll.FD.Write loops until
-// all of b is written or a call fails, and the extension's pwrite with errno 0 lands at least one
-// byte. An empty b, for which Go issues
+// all of b is written or a call fails (internal/poll/fd_unix.go:391-404 in go1.27.3: it returns nn
+// only at nn = len(b), with an error, or with io.ErrUnexpectedEOF for a write(2) of 0 bytes; os's
+// io.ErrShortWrite, file.go:219-221, is then always overridden by the errno, :225-227), and the
+// extension's pwrite with errno 0 lands at least one byte. An empty b, for which Go issues
 // a zero-byte write(2) whose answer depends on the fd's mode (EBADF on a read-only fd), returns
 // (0, nil) or (0, f.wrapErr("write", e)) for any errno, changing nothing (POSIX; measured,
 // TestEmptyWrite; examples/osfs/semantics/model_os_writefile.go). Not modelled: a closed file, an
