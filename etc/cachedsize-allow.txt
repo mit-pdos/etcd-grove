@@ -849,3 +849,9 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListRequest__PbModelSize.lea
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusResponse__PbModelAppend.lean AuthStatusResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusResponse__PbModelSize.lean AuthStatusResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusResponse__PbModelSize.lean AuthStatusResponse.PbModelSize.specOwned 1
+# AuthUserGetResponse (Header, repeated string Roles): LeaseTimeToLiveResponse's argument, unchanged (its files without
+# the int64s); the roles are Go strings with no size cache of their own (their lengths are the strings'), so the
+# witness is the level's flag and its Header's (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGetResponse__PbModelAppend.lean AuthUserGetResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGetResponse__PbModelSize.lean AuthUserGetResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGetResponse__PbModelSize.lean AuthUserGetResponse.PbModelSize.specOwned 1

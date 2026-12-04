@@ -314,6 +314,10 @@ def EtcdPb.memberListReqSchema : FieldSchema := [(1, [0])]
 etcdserverpb.ResponseHeader), 2 `enabled` (optional bool), 3 `authRevision` (optional uint64). -/
 def EtcdPb.authStatusRespSchema : FieldSchema := [(1, [2]), (2, [0]), (3, [0])]
 
+/-- `etcdserverpb.AuthUserGetResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `roles` (repeated string). -/
+def EtcdPb.authUserGetRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove
