@@ -66,6 +66,7 @@ theorem walHistH_crash_blank (h : WalH GF) (W' : WalFs.WalGS GF) :
 
 /-- (B4 S20) **`walHistH` does not depend on the generation's local state** (its body names only the WAL's ghost
 state). -/
+omit hG sem in
 theorem walHistH_genEq {G : GooseGlobalGS HasLC.hasLC GF} (L L' : GooseLocalGS GF) (h : WalH GF) (Hs : WalHist)
     (sized : Bool) : walHistH (hG := ⟨G, L⟩) h Hs sized = walHistH (hG := ⟨G, L'⟩) h Hs sized := by
   unfold walHistH; rfl
