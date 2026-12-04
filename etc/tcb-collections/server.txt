@@ -121,6 +121,7 @@ opaque auth.userEncode
 opaque authRecordsFit
 opaque backend.readerStreams
 opaque context.madeCancelCtxRaw
+opaque http.bodyFailed
 opaque http.bodyReader
 opaque http.bodyStreamRaw
 opaque http.httpCliP
