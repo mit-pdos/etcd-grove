@@ -93,6 +93,27 @@ half as an axiom until group O. The auth-off deployments (`etcdBootNCOff_holds`)
 - **Second, smaller check:** `Serve.specAt` at a set address (§3, item 1), through `etcdstart.Serve`'s
   `net.Listen` step.
 
+### Revision and spike results (2026-12-04, after 7396681353)
+
+- **Order approved** (coordinator-E, 7396681353): L, W, then `Serve_dist` split by `Γ.auth` (auth-off half a
+  theorem early; record the split in the ledger), then A and O. **O is nomode's N4** (`notes/nomode-n3.md`,
+  milestone 7), so it is sequenced with nomode (7396673340), and the spike moved to the auth-off path.
+- **L, checked in Lean** (`notes/p2-spike/SpikeL.lean`, VM, on `lean` `dd8c928a3f`). The member's
+  `etcdLeaseGrantSpecW γl` names its `EtcdModel` only through `etcdReached m.hdr.revision`. The view entry
+  `etcdLeaseGrantSpecV γl` is the same text without that conjunct.
+  - `etcdLeaseGrantSpecV_M`: a caller of the view spec meets the member's, at any `EM`.
+  - `etcdLeaseGrantSpecV_post`: the view spec gives `view.Lease_Grant_dist`'s success post.
+  - Both by a few lines, as for KV's `etcdPutSpecV_M`.
+- **Serving at a set address:** `net.Listen.specProto` (`Spec/net/ListenProto.lean`) already gives
+  `netListenerOpen l addr` from `addrProto addr P Q`, which is the listener `grpcServeTokAt` needs. So
+  `Serve.specAt` uses `wp_ListenProto` in place of `wp_Listen`, and takes the address fact as a premise
+  instead of from the caller's step. No new trust.
+- **`none` entries (coordinator-E's condition 2):** `Server.Serve.spec`'s text concludes nothing about
+  names with no entry. Both protocols are opaque, and `grpcServes` quantifies only over `Svc`'s entries.
+  Under the intended reading, a conforming dialer writes only heads that name an entry (the `Serve`
+  axiom's docstring), so the server never dispatches a `none` name. To be stated explicitly in the
+  `axiom` review, with the group that first removes an `etcdSvcRest` entry.
+
 ## 5. Trust delta and estimate
 
 - **−25 axioms:** the 23 client axioms, `Serve_dist`, and `etcdSvcRest`.
