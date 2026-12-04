@@ -16,9 +16,13 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   `wal.bootResLeftK` (packet §3 entry). P4: `wal_bootResLeftD_splitK` (replaces `wal_bootRes_splitK`),
   `srvKeepFirst_alloc` over `wal.bootResLeftD`; `MemberCrashBoot.lean` passes the disjunction whole.
 - **Trusted §2.1 not applied** (S3 does not need it: `crashAware_dist.law` is proved nowhere). A's fresh arm will.
-- **Build: see the report of B4-S3** (targeted remote build of `EtcdBootCOff`, `ClusterStartCC`, `MemberBootHolds`,
-  `MemberFirstShare`, `MemberCrashBoot`, `AllocN` at 261199f477; if it failed, the errors are listed under "Open"
-  below). No full build, `tcb-report --check` or `tier-check --check` run yet (budget).
+- **Build: NOT yet green.** Targeted remote builds (`EtcdBootCOff`, `ClusterStartCC`, `MemberBootHolds`,
+  `MemberFirstShare`, `MemberCrashBoot`, `AllocN`): 261199f477 failed in `AllocN` (`memberSliceK` outside the
+  `HeapGS` section), fixed; then `MemberGen:116` (`memberSlice_K` picked up v3rpc's `Assumptions`), fixed by
+  `omit v3rpc_sem in` (9982dd7de9). A third build was started detached at 9982dd7de9
+  (`remote-build.sh --status etcd-crash-b4/2026-12-04`); everything past `MemberGen` (P3, P4's
+  `MemberCrashBoot`, `MemberSlotAlloc`, the spec file's `wal.bootResK_bootResLeftK`) is unchecked by Lean so far.
+  No full build, `tcb-report --check` or `tier-check --check` run yet (budget).
 - **Next:** full remote build + checks; then S4 (slot rows `walNoSave`, "no snapshot in `.first`" in `srvKeepAt
   .first`; needs the WAL's history ghost fragment: coordinate with B4-S2's WAL work), S2, S5.
 
