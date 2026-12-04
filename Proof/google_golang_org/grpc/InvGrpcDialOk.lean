@@ -5,12 +5,13 @@ grpc model connects to each address its resolver reports at once, with no RPC (`
 dialers' protocol must admit the client preface that `dialAddr` writes (`ccDialOk`), and the wrapper's
 goroutines need the connection's facts (`ccrDialOk`). And the one trusted law that lets a caller holding
 only `grpcAddrAt a Svc` (whose dialers' protocol is the opaque `grpcCliPI Svc`) discharge it:
-`grpcCliPI_preface` (an axiom). Lean-first (no Rocq counterpart).
+`grpcCliPI_preface` (an axiom), through `grpcAddrAt_dialOk`. Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcWire
 public import Proof.google_golang_org.grpc.InvDial
+import all Proof.google_golang_org.grpc.InvGrpcWire
 
 @[expose] public section
 
@@ -76,6 +77,27 @@ theorem ccDialOk_of_mem (addrs : List GoString) (a : GoString) (h : a ∈ addrs)
   exact BigSepL.bigSepL_lookup (Φ := fun _ x => ccDialOk (GF := GF) x) hi
 
 end defs
+
+section addrLaw
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [π : NetProtoGS] [σ : NetSlotGS]
+
+/-- **An address serving gRPC admits the client preface** (#81's F1; permitted by the W5 owner, #84
+7398071880, as a law over `InvGrpcWire`'s sealed `grpcAddrAt`, proved here through `import all` without
+editing that module): its dialers' protocol is the opaque `grpcCliPI Svc`, which admits the preface by the
+trusted law `grpcCliPI_preface`. **W5 must re-prove it** when the opaques `grpcCliPI`/`grpcSrvPI` are
+replaced by `grpcCliP`/`grpcSrvP` (from `grpcCliP_preface` then; listed in W5's plan §6). -/
+theorem grpcAddrAt_dialOk (a : GoString) (Svc : GrpcSvc GF) :
+    grpcAddrAt (Gg := hG.goose_globalGS) a Svc ⊢ ccDialOk a := by
+  unfold grpcAddrAt ccDialOk
+  iintro ⟨#Hap, -⟩
+  iexists grpcCliPI Svc, grpcSrvPI Svc
+  iframe Hap
+  iintro !> %cn
+  iapply grpcCliPI_preface
+
+end addrLaw
 
 end EtcdGrove
 end Perennial
