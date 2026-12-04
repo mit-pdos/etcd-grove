@@ -607,6 +607,12 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchProgressRequest__PbModelSize.
 spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalRequest__PbModelAppend.lean LeaseInternalRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalRequest__PbModelSize.lean LeaseInternalRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalRequest__PbModelSize.lean LeaseInternalRequest.PbModelSize.specOwned 1
+# leasepb.LeaseInternalResponse (one nested sub-message, etcdserverpb.LeaseTimeToLiveResponse): LeaseInternalRequest's
+# files renamed, its argument: the Size spec refuses cached = true without the witness, which carries the
+# sub-message's (leaseTTLRespFresh: its own flag and its Header's); a cached Append sizes it under that witness.
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalResponse__PbModelAppend.lean LeaseInternalResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalResponse__PbModelSize.lean LeaseInternalResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalResponse__PbModelSize.lean LeaseInternalResponse.PbModelSize.specOwned 1
 # AuthenticateResponse (Header, string Token): LeaseGrantResponse's argument, unchanged (its files without the two int64s).
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthenticateResponse__PbModelAppend.lean AuthenticateResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthenticateResponse__PbModelSize.lean AuthenticateResponse.PbModelSize.spec 1
