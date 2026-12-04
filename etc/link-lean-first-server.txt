@@ -984,6 +984,12 @@ membership_NewMember: membership_computeMemberID membership_newMember
 membership_RaftCluster__MemberIDs: sort_Sort types_IDSlice__Len types_IDSlice__Less types_IDSlice__Swap
 membership_RaftCluster__genID: membership_RaftCluster__MemberIDs binary_bigEndian__PutUint64 binary_bigEndian__Uint64 =_root_.Perennial.crypto.sha1.wp_Sum
 membership_NewClusterFromURLsMap: membership_NewCluster membership_NewMember membership_RaftCluster__genID
+# (#85, 2026-12-04) the cluster built from the remote peers' members (`getClusterFromRemotePeers`'s
+# `NewClusterFromMembers(lg, id, membs)`), over `NewCluster` of no option
+membership_ClusterOptions__applyOpts+None:
+membership_newClusterOpts+None: membership_ClusterOptions__applyOpts+None
+membership_NewCluster+None: membership_newClusterOpts+None
+membership_NewClusterFromMembers: membership_NewCluster+None
 membership_RaftCluster__MemberByName: Member__Clone
 etcdserver_isMemberBootstrapped: ?
 etcdserver_bootstrapNewClusterNoWAL: config_ServerConfig__VerifyBootstrap membership_WithMaxLearners membership_NewClusterFromURLsMap membership_RaftCluster__MemberByName config_ServerConfig__BootstrapTimeoutEffective etcdserver_isMemberBootstrapped config_ServerConfig__ShouldDiscover types_ID__String fmt_Errorf
