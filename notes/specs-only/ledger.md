@@ -15561,6 +15561,31 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `snapDirPreOr_bare` (`(snapDirPre ∨ snapDirInvH) ⊢ snapDirInvB ∗ (snapDirPre ∨ snapDirInvH)`).
 - **Decision.** coordinator-E (#50 7420468359, option 2 on the crash route), etcd-grove-03 (#50 7422252074, the row);
   phase A (definitions, threading, the clean law still `?`) by the worker of session fd2397cc, 2026-12-04.
+## 2026-12-04 — F1 option 2, phase B: the prefix's handle owns a leftover `.touch` file (snapdir-pin, session fd2397cc)
+
+- **Specs.** `snapDirPre` (`Proof/.../rafthttp/Net.lean`), `snapDir_crash.law` (`SnapDirCrash.lean`: its premise on the
+  taken files `D` and its post) and so `bootstrapSnapDirClean.spec`'s pre and post (through `snapDirPre`). Not trusted:
+  `snapDirPre` is new on this branch and no axiom reaches it; the crash law is proved (`snapDir_crash_law_holds`).
+  SpecPlan: no counterpart.
+- **Defect.** `bootstrapSnapDirClean.spec` is not provable over `snapDirPre` as defined: at the prefix's start the
+  snapshot directory's `.touch` may be a regular file `i` (a crash between `IsDirWriteable`'s `WriteFile` and `Remove`,
+  in a first start's `TouchDirAll(SnapDir())` or in an earlier restart's prefix), and the probe's
+  `os.WriteFile(sd/.touch, "", 0600)` opens it `O_WRONLY|O_CREATE|O_TRUNC`: the truncation needs the file whole
+  (`trFile i False`: its `osMeta i (own 1)`, `osBytes`, `mcellsAny`), which no one holds (not `snapDirPre`, not the
+  invariant's `snap.snapDirOwnAt`; the crash law leaves the file's `osFileStart` in `crashRest`).
+- **Evidence.** Every truncating open takes `trFile`/its parts: `wp_osOpenTruncSW` (`GooseLang/Ext/Fs/NoErrSpecsTrunc.lean`),
+  `wp_osOpenTruncSQ` (`TreeSharedTrunc.lean`), `os.OpenFile.wp_truncS` (`Proof/os/OpenFileTruncS.lean`),
+  `os.WriteFile.specTruncS` (`Spec/os/WriteFileTrunc.lean`). The data and member directories' probes have it:
+  `bootFs.restartDir` (`InvBoot.lean`) carries `.touch`'s `trFile i False`, from the crash (`osFileStart_trFile`,
+  `storage/wal/Crash.lean`).
+- **Change.** `snapDirPre` gains, at its pinned history `h` and directory `J`, the leftover file's ownership, as
+  `bootFs.restartDir`'s: `backend.onFs (⌜∀ i, h.cur !! .touch ≠ some (.file i)⌝ ∨ ∃ i, ⌜h.cur !! .touch = some (.file
+  i)⌝ ∗ trFile i False)`. `snapDir_crash.law` gives it: when the crashed tree has a file `x` at `J`'s `.touch`, it takes
+  `x` from `crashRest` (into the returned `D'`) and makes `trFile x False` (`osFileStart_trFile`); its premise on `D`
+  also excludes `.touch`'s file. The prefix consumes it at the truncation and gets a new one from a create, so it
+  returns `snapDirPre` at the new history.
+- **Decision.** The coordinator's approval (2026-12-04, to the worker of session fd2397cc), in its packet to
+  coordinator-E; implemented by that worker.
 ## 2026-12-04 — B3: `memberEnc` defined over a peer-URL nil flag, the member read's whole records over `memDecodeT`, `membersOf` the fold (recover-b3; decided, coordinator-E #50 7419009237)
 
 - **Specs** (trusted). `apply.MemberM` (`apply/MemberModel.lean`), `membership.memberAt` (`api/membership/Defs.lean`),
