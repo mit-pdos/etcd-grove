@@ -21,7 +21,8 @@ listed too (else `pbSchemaOf` would give it `[]`): the script refuses a dump whe
 
     etc/gen-pbschema.py            rewrite the region (runs `go run` in examples/, GOWORK=off)
     etc/gen-pbschema.py --check    write nothing; exit 1 if the region differs
-    etc/gen-pbschema.py --target raft|etcd   only that target (`PbSchema.lean` or `PbSchemaEtcd.lean`)
+    etc/gen-pbschema.py --target raft|etcd|wrapperspb   only that target (`PbSchema.lean`,
+                                   `PbSchemaEtcd.lean` or `wrapperspb/PbSchema.lean`)
     etc/gen-pbschema.py --print-dump        print the dumps instead: one JSON object, a target's name
                                             to its pbdesc dump (`--target`: that one only)
     etc/gen-pbschema.py --dump F   read saved dumps instead of running Go: `--print-dump`'s object (each
@@ -192,8 +193,18 @@ TYPES_ETCD = [
     ("etcdserverpb.InternalRaftRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.InternalRaftRequest", "EtcdPb.irrSchema"),
 ]
 
+# (#37 S4.3, 2026-12-04) protobuf's own well-known `wrapperspb` types: their schemas only (as TYPES_ETCD's, no
+# `pbSchemaOf` arm), in a file of their own in the package's proof directory (a google type has no place
+# among etcd's). (protobuf full name, Go root, Lean name), as TYPES.
+TARGET_WRAPPERSPB = "Proof/google_golang_org/protobuf/types/known/wrapperspb/PbSchema.lean"
+TYPES_WRAPPERSPB = [
+    ("google.protobuf.StringValue", "google.golang.org/protobuf/types/known/wrapperspb.StringValue",
+     "WrappersPb.strValSchema"),
+]
+
 # The targets: name -> (file, types, whether it writes `pbSchemaOf`).
-TARGETS = {"raft": (TARGET, TYPES, True), "etcd": (TARGET_ETCD, TYPES_ETCD, False)}
+TARGETS = {"raft": (TARGET, TYPES, True), "etcd": (TARGET_ETCD, TYPES_ETCD, False),
+           "wrapperspb": (TARGET_WRAPPERSPB, TYPES_WRAPPERSPB, False)}
 
 VARINT = {"bool", "enum", "int32", "sint32", "uint32", "int64", "sint64", "uint64"}
 FIXED64 = {"fixed64", "sfixed64", "double"}

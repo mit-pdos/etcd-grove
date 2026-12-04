@@ -151,6 +151,8 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest__GetI
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__Clone
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__JSONModelMarshal
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__JSONModelMarshalPtr
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__JSONModelScan
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__JSONModelUnmarshal
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MembersByID__Len
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MembersByID__Less
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MembersByID__Swap
@@ -374,6 +376,7 @@ public import Proof.encoding.json.MarshalMember
 public import Proof.encoding.json.MarshalMemberPtr
 public import Proof.encoding.json.MarshalVersionsPtr
 public import Proof.encoding.json.Unmarshal
+public import Proof.encoding.json.UnmarshalMemberPtrPtr
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Init
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Len
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Peek
@@ -462,7 +465,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Validate
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.WithMaxLearners
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.computeMemberID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jdecMember_ConfigChangeContext
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jdecMember_Member
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jdec_ConfigChangeContext
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jdec_Member
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jdec_S_string
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jenc_ConfigChangeContext
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jenc_Member
@@ -1864,6 +1869,22 @@ theorem membership.Member.wp_JSONModelMarshalPtr :
     membership.Member.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
   membership.Member.JSONModelMarshalPtr.wp_proof membership.wp_jenc_Member
 
+theorem membership.Member.wp_JSONModelScan :
+    membership.Member.JSONModelScan.spec (GF := GF) (hG := hG) :=
+  membership.Member.JSONModelScan.wp_proof _root_.Perennial.models_lab.jsoncodec.Scan.wp
+
+theorem membership.wp_jdecMember_Member :
+    membership.jdecMember_Member.spec (GF := GF) (hG := hG) :=
+  membership.jdecMember_Member.wp_proof _root_.Perennial.models_lab.jsoncodec.Uint.wp _root_.Perennial.models_lab.jsoncodec.String.wp _root_.Perennial.models_lab.jsoncodec.Bool.wp membership.wp_jdec_S_string
+
+theorem membership.wp_jdec_Member :
+    membership.jdec_Member.spec (GF := GF) (hG := hG) :=
+  membership.jdec_Member.wp_proof _root_.Perennial.models_lab.jsoncodec.At.wp _root_.Perennial.models_lab.jsoncodec.Empty.wp _root_.Perennial.models_lab.jsoncodec.Member.wp _root_.Perennial.models_lab.jsoncodec.Next.wp membership.wp_jdecMember_Member
+
+theorem membership.Member.wp_JSONModelUnmarshal :
+    membership.Member.JSONModelUnmarshal.spec (GF := GF) (hG := hG) :=
+  membership.Member.JSONModelUnmarshal.wp_proof _root_.Perennial.models_lab.jsoncodec.Valid.wp membership.wp_jdec_Member
+
 theorem wp_NewConsistentIndex :
     NewConsistentIndex.spec (GF := GF) (hG := hG) :=
   NewConsistentIndex.wp_proof
@@ -2163,6 +2184,10 @@ theorem membership.RaftCluster.wp_MembersOwned :
 theorem zap.wp_Uint :
     zap.Uint.spec (GF := GF) (hG := hG) :=
   zap.Uint.wp_proof
+
+theorem encoding.json.wp_UnmarshalMemberPtrPtr [HasExt reflectExt] :
+    encoding.json.UnmarshalMemberPtrPtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.UnmarshalMemberPtrPtr.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp membership.Member.wp_JSONModelUnmarshal membership.Member.wp_JSONModelScan
 
 theorem proto.wp_MarshalRole :
     proto.MarshalRole.spec (GF := GF) (hG := hG) :=

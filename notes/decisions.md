@@ -44958,3 +44958,26 @@ Two more of `InternalRaftRequest`'s leaves get `PbCodecOk` and `PbOwnedOk`, prov
   files with field 1 a `uint64` (as `RequestHeader`'s `ID`, no UTF-8) and `Permission` -> `Attributes` (`perm*` ->
   `attrs*`, `optPermission` -> `optAttributes`), the strings' validity taken from `MemberAddResponse`'s `member`
   pieces. Then step 2, IRR itself.
+
+## The protobuf boundary's stage S4.3: `wrapperspb.StringValue` by S4.1's recipe and renaming (2026-12-04 · #37 S4.3 · branch `pb37-s43p/2026-12-04`, helper pb37-h-s43p)
+
+`PbCodecOk` and `PbOwnedOk` at protobuf's own `google.protobuf.StringValue` (`wrapperspb`, the message gRPC's robustness
+driver carries), proved and closed (`PbStringValueCodecOkLinked.lean`, `#print axioms`: Lean's three). Nothing is
+registered: `PerTypeStringValue.lean` (grpc's per-type models of the driver's service) is untouched.
+
+- **By renaming.** `StringValue`'s generated `PbModel*` methods (`pbmodel_gen.go` of `wrapperspb`) are, modulo names,
+  `etcdserverpb.AuthRoleAddRequest`'s (one proto3 `string` at 1, the UTF-8 checks on both sides), so the files are
+  QuePaxa's `DecideResponse.ClientBatch.SingleMessage` files (themselves `AuthRoleAddRequest`'s renamed) renamed again:
+  `Proof|Spec/google_golang_org/protobuf/types/known/wrapperspb/{PbStringValue*,StringValue__PbModel*}.lean`, namespace
+  `EtcdGrove.WrappersPb`, content `StrValC` (`value`, `uf`), `strVal*`, `pbStrValC`/`pbStrValO`. The prefix is not
+  `stringValue*`/`pbStringValue*`, which `PerTypeStringValue.lean` already uses in `EtcdGrove`. One proof line differs from
+  QuePaxa's: the struct's field order is `AuthRoleAddRequest`'s (`state, Value, unknownFields, sizeCache`), not
+  `SingleMessage`'s, in `PbStringValueCodecOk`'s one literal.
+- **The schema: a target of its own.** `etc/gen-pbschema.py` gains the target `wrapperspb` (`TYPES_WRAPPERSPB`,
+  `Proof/google_golang_org/protobuf/types/known/wrapperspb/PbSchema.lean`, `WrappersPb.strValSchema`), not a row of
+  `TYPES_ETCD`: `PbSchemaEtcd.lean` is etcd's message types, and its rows are where batch helpers' merges conflict. Same
+  rules (no `pbSchemaOf` arm; `--check` in `etc/gates.sh` covers every target).
+- **`proto.Assumptions`.** `PbCodecOk`'s first two clauses (`typeSetContains` of `*T` in `proto.pbModelMessage` and
+  `proto.Message`) need `proto`'s interface types' assumptions; etcd's and QuePaxa's packages reach them through grpc's
+  `Assumptions`, `wrapperspb`'s imports neither, so `pbStrValC_codecOk(_linked)` take `[proto.Assumptions]` (a package's
+  translation assumptions, as every proof's, discharged where the program's are; not an axiom).
