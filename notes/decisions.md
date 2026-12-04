@@ -45218,3 +45218,19 @@ grpc's S6 (#81 7421090393) needs, for each reply type a server hands out and eac
   (`decC`, not `ownC`, which a literal with `[]byte{}` also meets) and re-proving those types' `DecodeField`,
   `Decode`/`Unmarshal` and `MergeFrom` (mergeBytes copies into a new non-nil slice when non-nil) against it.
   Plan in `pb37-h-frz/READY.txt`.
+- **`TxnResponse`/`ResponseOp` literals** (#81 7423546228 (D)), `etcdserverpb/PbTxnResponseIntro.lean`: a reply built
+  bottom up, each member frozen first; `respOpURo_{range,put,delRange,txn}_intro` (a wrapper literal, its member's
+  `roC`, to the oneof frozen: `|==>`, the wrapper's field persisted), `respOpOwnC_intro`/`respOpRoC_intro`,
+  `txnRespOwnC_intro`/`txnRespRoC_intro` (stated over a content `t` with `v.Succeeded' = t.succeeded`, so no projection
+  of a literal `TxnRespC.mk` appears).
+- **Planned, not done: decoded states that say more than `ownC`** (#81 7422887989 (B), 7423546228 (C); IRR step 2a-ii
+  needs (B) for `Compare` too). Today `decC` is `ownC` for `RangeRequest`, `DeleteRangeRequest`, `Compare` and
+  `RangeResponse`, and `ownC` must hold of a literal, so it records neither a bytes field's nil-ness ((B): protobuf-go's
+  `consumeBytesNoZero` appends to nil, so a decoded empty `RangeEnd`/`Key` is nil) nor a slice at fraction 1 ((C): the
+  decoder's `rangeRespDecSt` owns `Kvs` at 1 with its capacity; `rangeRespDecSt_freeze` gives it up for `∃ ds`). One
+  change serves both: per type a decoded predicate `<t>DecC` (the owned form with the extra facts: nil-ness of the
+  implicit-presence bytes fields when empty; `Kvs` at `1` with `ownSliceCap`), `decC := <t>DecC` in the instance,
+  `<t>DecC ⊢ ownC` for `PbOwnedOk`'s first law and `decC_dec`, the freeze from the decoding state (`<t>DecSt_freeze`)
+  retargeted to `<t>DecC`, and the decoding state carrying the nil facts through `Reset` and each `DecodeField` case
+  (re-proving `DecodeField`, `Decode`, `Unmarshal`, the `CodecOk` closure, and `MergeFrom` where its post is `decC`).
+  The client then reads the facts by a law over `decC` (`decC l c ⊢ …`). Steps and files: `pb37-h-frz/READY-4.txt`.
