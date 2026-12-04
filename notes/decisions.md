@@ -44402,3 +44402,40 @@ nothing of grpc's touched; no axiom, `sorry`, opaque, `TrustedCode` or premise a
   be generalised to every depth first), then the watch types.
 - **The size-cache argument** (`etc/cachedsize-allow.txt`): DeleteRangeResponse's nested argument, by induction on
   the content; the proof files' abbreviations restate the specs at one content.
+
+
+## The protobuf boundary's stage S4.3 batch E, the response side: the leaves at every depth and the `ResponseOp`/`TxnResponse` wire model (2026-12-03 · #37 S4.3 · branch `pb37-s43e/2026-12-03`, helper pb37-h-s43e3)
+
+Continues the entry above (item 2 of the lead's brief, `brief-s43e3.md`); partial: the objects, specs, method
+proofs and `PbCodecOk`/`PbOwnedOk` of `ResponseOp`/`TxnResponse` are not started.
+
+- **The leaves at every depth** (ledger entry 2026-12-03). `RangeResponse`, `PutResponse` and
+  `DeleteRangeResponse` hold sub-messages (a `ResponseHeader`, `KeyValue`s) that their generated
+  `PbModelDecodeField` decodes at `depth - 1`, which fails at 0; their specs premised `depth ≥ 2`, which
+  `ResponseOp.PbModelDecodeField` (its member at `depth - 1`, any depth down to 0) cannot meet. Each leaf gets a
+  depth-indexed decoder beside its depth-free one, in its wire file: `…ApplyKD d` (a sub-message's record `none` at
+  `d = 0`, else `…ApplyK`), `…FoldD`, `…DecodeW d` (the record loop at sub-depth `d`), `…DecodeD` (`none` at 0,
+  `…DecodeW d` at `d + 1`), `…StepD d`, with the loop lemmas cloned from the depth-free ones (`…DecodeW_step`,
+  `…StepD_drop`, `…StepD_len`, `…StepD_other`), the agreement from depth 2 on (`…DecodeD_succ_succ`,
+  `…StepD_succ`) and at every depth where it succeeds (`…DecodeD_some`: it fails more, never differently). The
+  specs' posts are `…DecodeD (uint.nat depth)` and `…StepD (uint.nat depth - 1)` (at `1 ≤ depth`); the proofs
+  split once on `d = 0` at each sub-message call (scratch `gen/leaffield.py`); `PbModelUnmarshal`'s proofs (depth
+  10000) rewrite by `…DecodeD_succ_succ`, nothing else changed.
+- **The leaves' exact depth** (`…Depth c`: 2 if the message holds a sub-message, else 1) with the round trip at it
+  (`…DecodeD_enc`; at depth 1 the encoding has no sub-message record, `…Recs_other`, `…FoldD_other`), so
+  `respOpDepth` (a member's depth plus one) is the decoder's exact requirement, as `reqOpDepth`: `marshals` will
+  not under-claim a leaf without sub-messages at the limit.
+- **The wire model** (`PbTxnResponseWire.lean`, over `PbTxnRequestWire.lean`'s `msgLen`, `msgRec`, `atDepth`,
+  `pbRecursionLimit`): `RespOpN`/`RespOpUN` as `ReqOpN`/`ReqOpUN` (the member field `resp`), `TxnRespC.mk header
+  succeeded responses uf` (one inductive nested through `RespOpN`); the header decoded in place at `depth - 1`
+  (`atDepth`, merging into the header if set, as `RangeResponse`'s), the flag as a `bool`'s, each element of
+  `responses` decoded from empty and appended; the size's flag term is `txnBoolSize` (a named function, not an
+  `if`: two `if b = true` terms with different `Decidable` instances are different atoms to `omega`); the levels
+  include the leaves' own levels (`rangeRespLevels`, ...: a response leaf has sub-levels, so the wire file imports
+  the leaves' object modules). Generated from the request side's file by renaming (scratch `gen/ren.py`) with the
+  `TxnResponse`-specific parts written anew.
+- **Left** (the request side's files to mirror): `PbTxnResponse.lean` (carrier and frozen objects; a response
+  leaf's carrier view is its `…Cells`, which already holds its frozen sub-messages), `PbTxnResponseFresh.lean`,
+  `PbTxnResponseOwn.lean`, the twenty specs, the four recursive groups (to be listed in
+  `etc/recursive-groups.txt`), Clone/Unmarshal/IsInit/IsNil/Reset, `PbResponseOpCodecOk.lean`,
+  `PbTxnResponseCodecOk.lean`, `PbTxnResponseCodecOkLinked.lean`, the cachedsize allow-list entries.
