@@ -136,6 +136,61 @@ theorem rangeReqOwnC_freeze (l : Loc) (c : RangeReqC) (E : CoPset) :
   ipureintro; exact hu0
 
 open Iris.ProofMode in
+/-- **A decoded `RangeRequest` freezes, its empty `bytes` fields `nil`** (`PbModelC`'s `decC` to its `roC` and
+`rangeReqBytesNil`, any mask: what a server reads off a request it decoded). -/
+theorem rangeReqDecC_freeze (l : Loc) (c : RangeReqC) (E : CoPset) :
+    (pbRangeReqC (GF := GF)).data.decC l c ⊢ |={E}=> (pbRangeReqC (GF := GF)).data.roC l c ∗ rangeReqBytesNil l c := by
+  show rangeReqDecC l c ⊢ |={E}=> rangeReqRoC l c ∗ rangeReqBytesNil l c
+  unfold rangeReqDecC rangeReqOwnV rangeReqRoC rangeReqCells rangeReqFields rangeReqBytesNil rangeReqNilV
+  iintro ⟨%v, Hl, ⟨⟨%dHk, Hk⟩, ⟨%dHr, Hr⟩, ⟨%du, HUs⟩, %Hv⟩, %Hn⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, s1, s2, li, re, so, sto, se, ko, co, mi, ma, mic, mac, us, sc'⟩
+  simp only at Hv Hn
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, hu0⟩ := Hv
+  subst h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Key with #F1
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ RangeEnd with #F2
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Limit with #F3
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Revision with #F4
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ SortOrder with #F5
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ SortTarget with #F6
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Serializable with #F7
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ KeysOnly with #F8
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ CountOnly with #F9
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ MinModRevision with #F10
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ MaxModRevision with #F11
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ MinCreateRevision with #F12
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ MaxCreateRevision with #F13
+  imod ownSlice_persist _ _ _ $$ Hk with #Hk
+  imod ownSlice_persist _ _ _ $$ Hr with #Hr
+  imod pbMsg_alloc_frac etcdserverpb.RangeRequest l st _ us c.uf du E
+    (by have hs : pbSchemaOf etcdserverpb.RangeRequest.ty = [] := by
+          unfold pbSchemaOf etcdserverpb.RangeRequest.ty
+            go_etcd_io.raft.v3.raftpb.Entry.ty go_etcd_io.raft.v3.raftpb.Message.ty go_etcd_io.raft.v3.raftpb.Snapshot.ty
+            go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty go_etcd_io.raft.v3.raftpb.ConfState.ty
+            go_etcd_io.raft.v3.raftpb.HardState.ty go_etcd_io.raft.v3.raftpb.ConfChange.ty
+            go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty
+            go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty
+          simp
+        show ufWire (pbSchemaOf etcdserverpb.RangeRequest.ty) c.uf
+        rw [hs]; exact ufWire_toNil hu0)
+    $$ [state sizeCache unknownFields HUs] with #Hpb
+  · iframe
+  imodintro
+  isplitr
+  · isplitr
+    · ipureintro; exact Hl0
+    isplitr
+    · iexists s1, s2
+      iframe F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 Hk Hr
+    iframe Hpb
+    ipureintro; exact hu0
+  iexists s1, s2
+  iframe F1 F2
+  ipureintro; exact Hn
+
+open Iris.ProofMode in
 /-- **An owned `DeleteRangeRequest` freezes** (`PbOwned`'s `ownC` to `PbModelC`'s `roC`, any mask). -/
 theorem delRangeReqOwnC_freeze (l : Loc) (c : DelRangeReqC) (E : CoPset) :
     (pbDelRangeReqO (GF := GF)).ownC l c ⊢ |={E}=> (pbDelRangeReqC (GF := GF)).data.roC l c := by

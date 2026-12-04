@@ -45365,3 +45365,34 @@ modules, which a new public theorem would rebuild; and another helper is changin
 The freeze proofs are generated (pb37-h-frz's `gen.py`, adapted: scratch `pb37-h-intro/gen/gen.py`), except the two
 with a second pure conjunct or a oneof (`qpPmPropOwnC_freeze`, `watchReqOwnC_freeze`). No field-read laws of the
 QuePaxa `roC`s: no consumer on lean or `grpc-ka3` unfolds them yet.
+
+## (B) A decoded request's empty `Key`/`RangeEnd` are `nil` (2026-12-04 · #37 for #81 and IRR 2a-ii · branch `pb37-nil/2026-12-04`, helper pb37-h-nil)
+
+Continues "Decoded states stronger than `ownC`" (above): the (B) step its two helpers designed and left. Asked by
+grpc's switch (#81: `txn.rangeEndOf` needs the received `RangeEnd` `nil` or non-empty, as the old receive promised)
+and by IRR step 2a-ii (the decoded `InternalRaftRequest`'s `Range`/`DeleteRange`/`Compare` sub-objects must record it
+for `internalRaftRequestIs`).
+
+- **The fact rides inside the field's resource, not in a pure conjunct.** `bytesNilOwn s xs := s ↦* xs ∗ ⌜xs = [] →
+  s = slice.nil⌝` (new defs module `etcdserverpb/PbBytesNil.lean`) replaces `v.Key' ↦* c.key` and
+  `v.RangeEnd' ↦* c.rangeEnd` in the decoding state (`rangeReqDecSt`). The first helper's patch put
+  `⌜rangeReqNilV v c⌝` last in the state instead, which made every one of `MergeFrom`'s thirteen `wp_join`
+  invariants and their projection terms change; with the fact in the field's resource the eleven scalar joins frame
+  it unchanged (their text is the same but for `↦*` → `bytesNilOwn` in the invariant), and only three places build
+  it: `DecodeField`'s bytes case (`CopyBytesOrNil`'s post, `bytesNilOwn_intro`), `MergeFrom`'s append branches (a
+  non-empty source copied: `bytesNilOwn_of_ne`; an empty source leaves the field) and the zero struct
+  (`bytesNilOwn_nil`). `MergeFrom`'s proof grew by four lines.
+- **`decC` is the owned object with the facts**: `rangeReqDecC l c := ∃ v, l ↦ v ∗ rangeReqOwnV v c ∗
+  ⌜rangeReqNilV v c⌝` (`PbRangeRequest.lean`); `PbOwnedOk`'s first law by `pbOwned_dec_of_ent (rangeReqDecC_own l c)`;
+  `rangeReqDecSt_dec : rangeReqDecSt ⊢ rangeReqDecC` (its unknown fields valid) replaces `rangeReqDecSt_own` (deleted,
+  no other user). `RangeRequest.PbModelUnmarshal.spec`'s and `PbModelClone.spec`'s posts are `rangeReqDecC` (were
+  `rangeReqOwnC`; instance-local, their only users the instance's `CodecOk`). grpc's `KVRequestCodec`
+  (`pbRangeRequestU_codecAt`'s receive clause) goes through `rangeReqDecC_own` first.
+- **Exported, over the instance's own predicates only** (abstraction principle, Upamanyu 2026-12-04):
+  `rangeReqBytesNil l c` (persistent: the struct's own `Key`/`RangeEnd` cells `↦□` with the nil facts, as an intro law
+  states the struct's cells), and
+  `rangeReqDecC_freeze : (pbRangeReqC).data.decC l c ⊢ |={E}=> (pbRangeReqC).data.roC l c ∗ rangeReqBytesNil l c`
+  (`PbOwnFreezeReq.lean`, beside `rangeReqOwnC_freeze`), and for the sub-message decoders of `TxnRequest`/IRR
+  `rangeReqDecSt_freezeNil : rangeReqDecSt l c ⊢ |={E}=> rangeReqRoC l c ∗ rangeReqBytesNil l c` (`PbTxnRequest.lean`;
+  `rangeReqDecSt_freeze` keeps its statement, now its corollary). A consumer reads `RangeEnd`'s slice off `roC`'s cells
+  and agrees it with `rangeReqBytesNil`'s (`typedPointsto_agree`).
