@@ -1083,10 +1083,29 @@ def Serve_spec (H : HttpNet GF) : Prop :=
         (App (App (Val (@! _root_.Perennial.net.http.Serve)) (Val #l)) (Val #h))
       {{ (err : GoInterface), RET #err; True }}
 
+/-- **An error `errors.AsType[*http.MaxBytesError]` can walk** (persistent; #85 R4, pending
+Upamanyu's approval): a tree of errors containing it, each with its typing and its `Unwrap`/`As`
+methods' specs for that target (Perennial's `errors.isErrorTree`). What the lease handler asks of
+the errors of its request body's limited reader (`leasehttp.leaseHandler.ServeHTTP`). -/
+def mbErrTree (err : GoInterface) : IProp GF :=
+  iprop(∃ S : GoInterface → Prop, ⌜S err⌝ ∗
+    _root_.Perennial.errors.isErrorTree S Loc
+      (go.GoType.PointerType _root_.Perennial.net.http.MaxBytesError.ty))
+
+instance mbErrTree_persistent (err : GoInterface) : Persistent (mbErrTree (GF := GF) err) := by
+  unfold mbErrTree; infer_instance
+
 /-- A request body's `Read(p)`: some `n` bytes `ys` (into `p`'s first `n`), still a prefix of the
 body; `EOF` only at the end. (prove-http, 2026-11-20: `n` is `ys`'s length as an integer, not
 negative, as `prefixReaderOk` now asks; Go's body reader returns `0 ≤ n ≤ len(p)`, `io.Reader`'s
-contract.) -/
+contract.) (#85 R4, pending Upamanyu's approval) `n ≤ len(p)`, and the error's typing (`io.ptrTyped`)
+and tree (`mbErrTree`): the errors of Go's server body readers, HTTP/1's and HTTP/2's (`io.EOF`,
+`io.ErrUnexpectedEOF`, `ErrBodyReadAfterClose`, other `*errors.errorString`s, `badStringError`s,
+`textproto.ProtocolError`, `*fmt.wrapError`, the connection's `*net.OpError` over an
+`*os.SyscallError` and a `syscall.Errno` or `os.ErrDeadlineExceeded`, TLS's, HTTP/2's `StreamError`,
+whose `As` returns `false` on a `**MaxBytesError` target), each a tree that `mbErrTree` admits
+(`notes/axiom-review/http-maxbytes.md`): with it the reader keeps Perennial's `io.readerOk`
+(`bodyReader_readerOk`), which Perennial's `io.ReadAll` takes. -/
 def bodyRead_spec : Prop :=
   ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (r : List w8) (p : GoSlice)
     (xs : List w8) (e : GoInterface),
@@ -1094,9 +1113,10 @@ def bodyRead_spec : Prop :=
     ⊢ {{ bodyReader (GF := GF) rd R r ∗ p ↦* xs ∗ ioEOF e }}
         (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
       {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ r ++ ys <+: R.body ∧
+          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length ∧ r ++ ys <+: R.body ∧
             (err = e → r ++ ys = R.body)⌝ ∗
-          p ↦* (ys ++ xs.drop ys.length) ∗ bodyReader rd R (r ++ ys) }}
+          p ↦* (ys ++ xs.drop ys.length) ∗ bodyReader rd R (r ++ ys) ∗
+          io.errAt (fun _ err' => mbErrTree err') (r ++ ys) err ∗ ⌜io.ptrTyped err⌝ }}
 
 /-- (D42) A streamed request body's `Read(p)`: some `n` bytes `ys` (into `p`'s first `n`), with
 what has been read in `Pre`; `EOF` only at a complete stream, in `Φ`. The physical assumption of
@@ -1618,7 +1638,34 @@ theorem bodyReader_prefixOk (hR : bodyRead_spec (GF := GF)) (rd : GoInterface) (
     · ipureintro; rfl
     iintro !> %r %p %xs %Φ !> ⟨Hs, Hp, #He⟩ HΦ
     iapply (hR _ ri R r p xs e rfl) $$ [$Hs $Hp $He]
-    iexact HΦ
+    inext
+    iintro %n %err ⟨%ys, %Hys, Hp, Hs, -, -⟩
+    iapply HΦ
+    iexists ys
+    iframe Hp Hs
+    ipureintro; exact ⟨Hys.1, Hys.2.2⟩
+
+/-- **A request body's reader keeps Perennial's reader contract** (`io.readerOk`, any call, the
+state `bodyReader rd R`, its errors with `mbErrTree`s; #85 R4): what Perennial's `io.ReadAll.spec`
+takes. -/
+theorem bodyReader_readerOk (hR : bodyRead_spec (GF := GF)) (ri : GoInterfaceOk) (R : HReq)
+    (e : GoInterface) :
+    ioEOF e ⊢ io.readerOk (GF := GF) ri (fun _ _ => True) (bodyReader (GoInterface.ok ri) R)
+      (fun _ err => mbErrTree err) := by
+  iintro #He
+  unfold io.readerOk
+  imodintro
+  iintro %r %p %xs %Φ
+  imodintro
+  iintro ⟨-, Hs, Hp⟩ HΦ
+  iapply (hR _ ri R r p xs e rfl) $$ [$Hs $Hp $He]
+  inext
+  iintro %n %err ⟨%ys, %Hys, Hp, Hs, #Herr, %Hty⟩
+  iapply HΦ
+  iexists ys
+  iframe Hp Hs Herr
+  ipureintro
+  exact ⟨⟨Hys.1, Hys.2.1⟩, Hty⟩
 
 /-- A streamed request body's reader keeps the stream contract (`bodyStreamRead_spec`; D42). -/
 theorem bodyStream_streamReaderOk (hR : bodyStreamRead_spec (GF := GF)) (rd : GoInterface)
