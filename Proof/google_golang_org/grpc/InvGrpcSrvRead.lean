@@ -232,6 +232,79 @@ theorem mdCodeOf_md (ks : List GoString) (f : GoString → Option (List GoString
     | none => rfl
     | some v => exact absurd (h k (by simp [hf])) hk
 
+/-! ## The data frames after the head (pure) -/
+
+/-- **A data frame read as its kind, a 5-byte header and a body** (what `readData` returns, the header's
+last four bytes the body's length), after data frames `A`, in a client's data frames `ds` and what follows
+them: the header is the body's (`grpcMsgHdr`), the body below `2 ^ 32` bytes, and `A ++ [bs]` is a prefix
+of `ds`. -/
+theorem rawData_prefix (hdr bs : List w8) (hh : hdr.length = 5) (hb : be32v (hdr.drop 1) = bs.length) :
+    ∀ (A ds : List (List w8)) (c x : List w8),
+    (∀ b ∈ A, b.length < 2 ^ 32) → (∀ b ∈ ds, b.length < 2 ^ 32) →
+    (c = [] ∨ c = closeFrame) → (x = [] ∨ x = cancelFrame) →
+    (A.map dataFrame).flatten ++ frameData :: (hdr ++ bs) <+: (ds.map dataFrame).flatten ++ c ++ x →
+    hdr = grpcMsgHdr bs ∧ bs.length < 2 ^ 32 ∧ A ++ [bs] <+: ds
+  | [], [], c, x, _, _, hc, hx, h => by
+    exfalso
+    simp only [List.map_nil, List.flatten_nil, List.nil_append] at h
+    rcases hc with rfl | rfl <;> rcases hx with rfl | rfl <;>
+      simp (config := { decide := true }) [closeFrame, cancelFrame, frameClose, frameCancel,
+        frameData] at h
+  | [], b :: B, c, x, _, hB, _, _, h => by
+    have hbl := hB b (by simp)
+    simp only [List.map_nil, List.flatten_nil, List.nil_append, List.map_cons, List.flatten_cons,
+      dataFrame, grpcMsgHdr, List.cons_append, List.cons_prefix_cons, List.append_assoc] at h
+    obtain ⟨-, z, hz⟩ := h
+    rw [List.append_assoc, ← List.cons_append] at hz
+    obtain ⟨hh', hz2⟩ := List.append_inj hz (by simp [hh])
+    subst hh'
+    have hl : bs.length = b.length := by
+      rw [← hb]; simp only [List.drop_succ_cons, List.drop_zero]
+      rw [← List.append_nil (be32 b.length), be32v_be32 _ _ hbl]
+    have hbb := (List.append_inj hz2 hl).1
+    subst hbb
+    exact ⟨rfl, hbl, by simp⟩
+  | a :: A, [], c, x, _, _, hc, hx, h => by
+    exfalso
+    simp only [List.map_cons, List.flatten_cons, List.map_nil, List.flatten_nil,
+      List.nil_append, List.append_assoc] at h
+    exact dataFrame_ne_ctl a _ c x hc hx h
+  | a :: A, b :: B, c, x, hA, hB, hc, hx, h => by
+    simp only [List.map_cons, List.flatten_cons, List.append_assoc] at h
+    obtain ⟨rfl, h'⟩ := dataFrame_append_prefix (hA a (by simp)) (hB b (by simp)) h
+    rw [← List.append_assoc (List.map dataFrame B).flatten] at h'
+    obtain ⟨h1, h2, h3⟩ := rawData_prefix hdr bs hh hb A B c x (fun b hm => hA b (by simp [hm]))
+      (fun b hm => hB b (by simp [hm])) hc hx h'
+    exact ⟨h1, h2, by simpa using h3⟩
+
+/-- **What may follow what a client wrote after its head**: after data frames `A` and its close `c` and
+cancel `x` (each possibly empty), a data frame or a close only when neither was written, a cancel only
+when none was. -/
+theorem next_kind_ok (k : w8) (A ds : List (List w8)) (c x c' x' y : List w8)
+    (hA : ∀ b ∈ A, b.length < 2 ^ 32) (hds : ∀ b ∈ ds, b.length < 2 ^ 32)
+    (hc : c = [] ∨ c = closeFrame) (hx : x = [] ∨ x = cancelFrame)
+    (hc' : c' = [] ∨ c' = closeFrame) (hx' : x' = [] ∨ x' = cancelFrame)
+    (h : (A.map dataFrame).flatten ++ c ++ x ++ k :: y <+: (ds.map dataFrame).flatten ++ c' ++ x') :
+    ((k = frameData ∨ k = frameClose) → c = [] ∧ x = []) ∧ (k = frameCancel → x = []) := by
+  have hpre : (A.map dataFrame).flatten <+: (ds.map dataFrame).flatten ++ c' ++ x' :=
+    (List.prefix_append _ _).trans ((List.prefix_append _ _).trans ((List.prefix_append _ _).trans h))
+  obtain ⟨B, rfl⟩ := dataFrames_prefix A ds c' x' hA hds hc' hx' hpre
+  simp only [List.map_append, List.flatten_append, List.append_assoc] at h
+  rw [List.prefix_append_right_inj] at h
+  have hB : ∀ b ∈ B, b.length < 2 ^ 32 := fun b hm => hds b (by simp [hm])
+  cases B with
+  | nil =>
+    simp only [List.map_nil, List.flatten_nil, List.nil_append] at h
+    rcases hc with rfl | rfl <;> rcases hx with rfl | rfl <;> rcases hc' with rfl | rfl <;>
+      rcases hx' with rfl | rfl <;>
+      simp_all (config := { decide := true }) [List.cons_prefix_cons, closeFrame, cancelFrame,
+        frameClose, frameCancel, frameData]
+  | cons b B =>
+    simp only [List.map_cons, List.flatten_cons, dataFrame, List.cons_append, List.append_assoc] at h
+    rcases hc with rfl | rfl <;> rcases hx with rfl | rfl <;>
+      simp_all (config := { decide := true }) [List.cons_prefix_cons, closeFrame, cancelFrame,
+        frameClose, frameCancel, frameData]
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -268,6 +341,245 @@ theorem cli_read_rawHead (Svc : GrpcSvc GF) (cn : Nat) (k : w8) (q : List w8)
     exact ⟨by rw [headFrame, hq0e], hok0, hlow⟩
   · iexists κ, ent
     iexact Hh
+
+/-- **The server reads a data frame, as raw bytes** (after the head and the data frames `A`): its
+header is its body's, and the request it carries at its position. -/
+theorem cli_read_rawData (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoString))
+    (A : List (List w8)) (hdr bs : List w8) (hok : headOk fs) (hA : ∀ b ∈ A, b.length < 2 ^ 32)
+    (hh : hdr.length = 5) (hb : be32v (hdr.drop 1) = bs.length) :
+    protoPrefix (grpcCliP Svc) cn
+        (clientPrefaceBytes ++ headFrame fs ++ ((A.map dataFrame).flatten ++ frameData :: (hdr ++ bs))) ⊢
+      ⌜hdr = grpcMsgHdr bs ∧ bs.length < 2 ^ 32⌝ ∗
+        ∃ (κ : CallNames) (ent : GrpcSvcEntry GF), callHeadIs Svc cn fs κ ent ∗
+          ∃ m : ent.wq.M, upAt (Req := ProtoWire.msg (GF := GF) ent.wq) κ.s A.length m ∗
+            ⌜protoEncodes ent.wq.ty (ent.wq.tree m) bs⌝ := by
+  iintro #H
+  icases cli_read_core Svc cn fs _ hok $$ H with ⟨%κ, %ent, %rest, #Hh, #Hf, %hY, -⟩
+  unfold cliFramesOk
+  icases Hf with ⟨%ds, %c, %x, ⟨%hr, %hds, %hx⟩, #Hds, #Hc⟩
+  ihave %hc := cl_ctl_cases c _ $$ Hc
+  obtain ⟨h1, h2, D, hD⟩ := rawData_prefix hdr bs hh hb A ds c x hA hds hc hx (hY.trans hr)
+  have hlk : ds[A.length]? = some bs := by rw [← hD]; simp
+  isplitr
+  · ipureintro; exact ⟨h1, h2⟩
+  iexists κ, ent
+  iframe Hh
+  iapply BigSepL.bigSepL_lookup hlk $$ Hds
+
+/-- **What the server may read next after the head** (its data frames `A`, then its close `c` and
+cancel `x`, each possibly empty): a data frame or a close only when neither was read, a cancel only
+when none was. -/
+theorem cli_read_next (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoString))
+    (A : List (List w8)) (c x : List w8) (k : w8) (hok : headOk fs) (hA : ∀ b ∈ A, b.length < 2 ^ 32)
+    (hc : c = [] ∨ c = closeFrame) (hx : x = [] ∨ x = cancelFrame) :
+    protoPrefix (grpcCliP Svc) cn
+        (clientPrefaceBytes ++ headFrame fs ++ ((A.map dataFrame).flatten ++ c ++ x ++ [k])) ⊢
+      ⌜((k = frameData ∨ k = frameClose) → c = [] ∧ x = []) ∧ (k = frameCancel → x = [])⌝ := by
+  iintro #H
+  icases cli_read_core Svc cn fs _ hok $$ H with ⟨%κ, %ent, %rest, -, #Hf, %hY, -⟩
+  unfold cliFramesOk
+  icases Hf with ⟨%ds, %c', %x', ⟨%hr, %hds, %hx'⟩, -, #Hc⟩
+  ihave %hc' := cl_ctl_cases c' _ $$ Hc
+  ipureintro
+  exact next_kind_ok k A ds c x c' x' [] hA hds hc hx hc' hx' (hY.trans hr)
+
+/-! ## The stream's queue and state, as `HandleStreams` keeps them -/
+
+/-- **A data item at the position `j`** of a dispatched stream's queue: no error, a request of the
+call's up queue at `j` (`upAt`) encoded as the body `bs`, the item's header `bs`'s, and its data `bs`
+(or `nil`, over the receive limit `mx`). -/
+def srvDataItemOk (κ : CallNames) (Wq : ProtoWire) (mx : w64) (j : Nat)
+    (it : google_golang_org.grpc.recvMsg) : IProp GF :=
+  iprop(⌜it.err' = interface.nil⌝ ∗ ∃ (m : Wq.M) (bs : List w8),
+    upAt (Req := ProtoWire.msg (GF := GF) Wq) κ.s j m ∗
+    ⌜protoEncodes Wq.ty (Wq.tree m) bs ∧ it.hdr'.arr = grpcMsgHdr bs⌝ ∗
+    ((⌜(bs.length : Int) ≤ sint.Z mx⌝ ∗ it.data' ↦* bs) ∨
+      ⌜sint.Z mx < bs.length ∧ it.data' = slice.nil⌝))
+
+/-- **An end item at the position `j`**: `io.EOF`, the client's close after `j` requests (`upClosed`),
+or an end error (`srvEndErr`: `closeStream`'s). -/
+def srvEndItemOk (κ : CallNames) (Wq : ProtoWire) (j : Nat) (it : google_golang_org.grpc.recvMsg) :
+    IProp GF :=
+  iprop((globalAddr io.EOF ↦□ it.err' ∗ ∃ L : List Wq.M,
+      upClosed (Req := ProtoWire.msg (GF := GF) Wq) κ.s L ∗ ⌜L.length = j⌝) ∨
+    ⌜srvEndErr it.err'⌝)
+
+/-- **The items from the position `j`** (the reader has put `c` data items): data items at their
+positions, up to an end item, after which anything; with no end item, `c` is the position after
+them. -/
+def srvItemsOk (κ : CallNames) (Wq : ProtoWire) (mx : w64) :
+    Nat → Nat → List google_golang_org.grpc.recvMsg → IProp GF
+  | j, c, [] => iprop(⌜j = c⌝)
+  | j, c, it :: rest => iprop((srvDataItemOk κ Wq mx j it ∗ srvItemsOk κ Wq mx (j + 1) c rest) ∨
+      srvEndItemOk κ Wq j it)
+
+/-- **A dispatched stream's queue and state ghost names**: the requests taken (`r`, halves: the queue's
+meaning and the stream's receive side), the data items put (`c`, halves: the queue's meaning and the
+reader), the stream done (`d`, in the state's meaning). -/
+structure SrvRecvNames where
+  r : GName
+  c : GName
+  d : GName
+
+/-- **The queue's meaning** (`srvStreamHIE`'s `I`): the requests taken `k`, the data items put `c`, and
+the items from `k` on. -/
+def srvRecvI (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : SrvRecvNames)
+    (items : List google_golang_org.grpc.recvMsg) : IProp GF :=
+  iprop(∃ k c : Nat, dghostVar γ.r (DFrac.own (1 : Qp).half) k ∗
+    dghostVar γ.c (DFrac.own (1 : Qp).half) c ∗ srvItemsOk κ Wq mx k c items)
+
+/-- **The state's meaning** (`srvStreamHIE`'s `E`): `streamDone` for good once reached. -/
+def srvStE (γ : SrvRecvNames) (st : w32) : IProp GF :=
+  if st = W32 3 then dghostVar γ.d DFrac.discard true else dghostVar γ.d (DFrac.own 1) false
+
+theorem srvItemsOk_snoc_data (κ : CallNames) (Wq : ProtoWire) (mx : w64)
+    (it : google_golang_org.grpc.recvMsg) :
+    ∀ (items : List google_golang_org.grpc.recvMsg) (j c : Nat),
+      srvItemsOk (GF := GF) κ Wq mx j c items ∗ srvDataItemOk κ Wq mx c it ⊢
+        srvItemsOk κ Wq mx j (c + 1) (items ++ [it])
+  | [], j, c => by
+    simp only [srvItemsOk, List.nil_append]
+    iintro ⟨%h, Hd⟩
+    subst h
+    ileft
+    iframe Hd
+    ipureintro; rfl
+  | it' :: rest, j, c => by
+    simp only [srvItemsOk, List.cons_append]
+    iintro ⟨(⟨Hd', Hr⟩ | He), Hd⟩
+    · ileft
+      iframe Hd'
+      iapply srvItemsOk_snoc_data κ Wq mx it rest (j + 1) c $$ [Hr Hd]
+      iframe Hr Hd
+    · iright; iexact He
+
+theorem srvItemsOk_snoc_end (κ : CallNames) (Wq : ProtoWire) (mx : w64)
+    (it : google_golang_org.grpc.recvMsg) :
+    ∀ (items : List google_golang_org.grpc.recvMsg) (j c : Nat),
+      srvItemsOk (GF := GF) κ Wq mx j c items ∗ srvEndItemOk κ Wq c it ⊢
+        srvItemsOk κ Wq mx j c (items ++ [it])
+  | [], j, c => by
+    simp only [srvItemsOk, List.nil_append]
+    iintro ⟨%h, He⟩
+    subst h
+    iright; iexact He
+  | it' :: rest, j, c => by
+    simp only [srvItemsOk, List.cons_append]
+    iintro ⟨(⟨Hd', Hr⟩ | He'), He⟩
+    · ileft
+      iframe Hd'
+      iapply srvItemsOk_snoc_end κ Wq mx it rest (j + 1) c $$ [Hr He]
+      iframe Hr He
+    · iright; iexact He'
+
+/-- **The reader puts a data item** at its count `n` (`recvQueue.put`'s `spec_q` update): the count
+moves on. -/
+theorem srvRecvI_put_data (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : SrvRecvNames) (n : Nat)
+    (it : google_golang_org.grpc.recvMsg) :
+    dghostVar (GF := GF) γ.c (DFrac.own (1 : Qp).half) n ∗ srvDataItemOk κ Wq mx n it ⊢
+      ∀ items, srvRecvI κ Wq mx γ items ={⊤}=∗ srvRecvI κ Wq mx γ (items ++ [it]) ∗
+        dghostVar γ.c (DFrac.own (1 : Qp).half) (n + 1) := by
+  iintro ⟨Hn, Hd⟩ %items HI
+  unfold srvRecvI
+  icases HI with ⟨%k, %c, Hr, Hc, Hi⟩
+  icombine Hn Hc gives %hv
+  obtain ⟨-, hnc⟩ := hv
+  subst hnc
+  imod dghostVar_update_halves (n + 1) γ.c n n $$ Hn Hc with ⟨Hn, Hc⟩
+  imodintro
+  isplitl [Hr Hc Hi Hd]
+  · iexists k, n + 1
+    iframe Hr Hc
+    iapply srvItemsOk_snoc_data κ Wq mx it items k n $$ [Hi Hd]
+    iframe Hi Hd
+  · iexact Hn
+
+/-- **The reader puts the client's close** (`io.EOF`) at its count `n`. -/
+theorem srvRecvI_put_end (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : SrvRecvNames) (n : Nat)
+    (it : google_golang_org.grpc.recvMsg) :
+    dghostVar (GF := GF) γ.c (DFrac.own (1 : Qp).half) n ∗ srvEndItemOk κ Wq n it ⊢
+      ∀ items, srvRecvI κ Wq mx γ items ={⊤}=∗ srvRecvI κ Wq mx γ (items ++ [it]) ∗
+        dghostVar γ.c (DFrac.own (1 : Qp).half) n := by
+  iintro ⟨Hn, He⟩ %items HI
+  unfold srvRecvI
+  icases HI with ⟨%k, %c, Hr, Hc, Hi⟩
+  icombine Hn Hc gives %hv
+  obtain ⟨-, hnc⟩ := hv
+  subst hnc
+  imodintro
+  isplitl [Hr Hc Hi He]
+  · iexists k, n
+    iframe Hr Hc
+    iapply srvItemsOk_snoc_end κ Wq mx it items k n $$ [Hi He]
+    iframe Hi He
+  · iexact Hn
+
+/-- **`closeStream`'s law** at these meanings (`operateHeaders`' premise): from a state other than
+`streamDone`, the state done for good, and an end error queued. -/
+theorem srvRecvI_close_law (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : SrvRecvNames) :
+    ⊢ □ (∀ (st : w32) (err : GoInterface), ⌜st ≠ W32 3 ∧ srvEndErr err⌝ -∗ srvStE (GF := GF) γ st ={⊤}=∗
+        srvStE γ (W32 3) ∗ ∀ items, srvRecvI κ Wq mx γ items ={⊤}=∗
+          srvRecvI κ Wq mx γ (items ++ [endItem err])) := by
+  iintro !>
+  iintro %st %err ⟨%hst, %herr⟩ HE
+  unfold srvStE
+  simp only [hst, ↓reduceIte]
+  imod dghostVar_update true γ.d false $$ HE with HE
+  imod dghostVar_persist γ.d 1 true $$ HE with HE
+  imodintro
+  iframe HE
+  iintro %items HI
+  unfold srvRecvI
+  icases HI with ⟨%k, %c, Hr, Hc, Hi⟩
+  imodintro
+  iexists k, c
+  iframe Hr Hc
+  iapply srvItemsOk_snoc_end κ Wq mx (endItem err) items k c $$ [Hi]
+  iframe Hi
+  unfold srvEndItemOk
+  iright
+  ipureintro; exact herr
+
+/-- **The queue's and the state's meanings, fresh** (before `operateHeaders` makes the queue): the
+queue empty, the state `streamActive`, and the two counters' other halves at `0`. -/
+theorem srvRecv_alloc (κ : CallNames) (Wq : ProtoWire) (mx : w64) :
+    ⊢ |==> ∃ γ : SrvRecvNames, srvRecvI (GF := GF) κ Wq mx γ [] ∗ srvStE γ (W32 0) ∗
+      dghostVar γ.r (DFrac.own (1 : Qp).half) 0 ∗ dghostVar γ.c (DFrac.own (1 : Qp).half) 0 := by
+  imod dghostVar_alloc (GF := GF) (0 : Nat) with ⟨%γr, Hr⟩
+  imod dghostVar_alloc (GF := GF) (0 : Nat) with ⟨%γc, Hc⟩
+  imod dghostVar_alloc (GF := GF) false with ⟨%γd, Hd⟩
+  iexists ⟨γr, γc, γd⟩
+  icases (cl_dgv_halves γr (0 : Nat)).1 $$ Hr with ⟨Hr1, Hr2⟩
+  icases (cl_dgv_halves γc (0 : Nat)).1 $$ Hc with ⟨Hc1, Hc2⟩
+  imodintro
+  iframe Hr2 Hc2
+  isplitl [Hr1 Hc1]
+  · unfold srvRecvI
+    iexists 0, 0
+    iframe Hr1 Hc1
+    simp only [srvItemsOk]
+    itrivial
+  · unfold srvStE
+    simp only [show W32 0 ≠ W32 3 by decide, ↓reduceIte]
+    iexact Hd
+
+/-- `streamDone` stays: a state other than it is not after it. -/
+theorem srvStE_done (γ : SrvRecvNames) (st : w32) :
+    srvStE (GF := GF) γ st ∗ dghostVar γ.d DFrac.discard true ⊢ ⌜st = W32 3⌝ := by
+  unfold srvStE
+  by_cases h : st = W32 3
+  · iintro -; ipureintro; exact h
+  · simp only [h, ↓reduceIte]
+    iintro ⟨H1, H2⟩
+    icases dghostVar_agree γ.d false (DFrac.own 1) true DFrac.discard $$ H1 H2 with %h
+    cases h
+
+/-- `streamDone`'s witness. -/
+theorem srvStE_done_lb (γ : SrvRecvNames) :
+    srvStE (GF := GF) γ (W32 3) ⊢ dghostVar γ.d DFrac.discard true := by
+  unfold srvStE
+  simp only [↓reduceIte]
+  iintro H; iexact H
 
 end defs
 
