@@ -22,7 +22,11 @@ variable [sem : go.Semantics]
 
 /-- **Trust boundary** (item 4, the server start): `NewServerHandler` applies its options
 (`otelgrpc.Option`: an interface with an unexported method, so otelgrpc's own, which set its
-configuration) and returns a `*serverHandler`, never nil (its one `return h`, of
+configuration; each `otelSrvOptOk`, since 2026-12-04, #81 grpc-otelopt: an `optionFunc` leaving the
+configuration `newConfig` built from otel's global providers unchanged, or setting its propagators to
+W3C trace context and baggage, or its tracer provider to one whose tracers' `Start` meets the context
+triple of `otelTracerOk`; a nil option panics in `newConfig`, an option carrying user code makes the
+handler run it, `notes/axiom-review/otelgrpc-newserverhandler-options.md`) and returns a `*serverHandler`, never nil (its one `return h`, of
 `h := &serverHandler{config: c}`, otelgrpc v0.71.0 `stats_handler.go:55,91`; the meters' errors are
 handled and fall through): `grpcStatsHandlerOk` of it (since 2026-12-04, #81 D2 §1, a definition: the
 four triples of `InvGrpcStats.lean`). Its `TagConn` returns its context and its `HandleConn` does nothing

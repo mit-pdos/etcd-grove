@@ -8,6 +8,41 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `otelgrpc.NewServerHandler`'s axiom puts no condition on its options: false for a nil option, and for options carrying user code (#81, review r22; helper otelopt of the grpc lead)
+
+- **Spec.** `Spec/go_opentelemetry_io/contrib/instrumentation/google_golang_org/grpc/otelgrpc/NewServerHandler.lean` (the
+  pre of the trust-boundary axiom `otelgrpc.NewServerHandler.wp_proof`, `sl ↦*□ os`); `Proof/go_etcd_io/etcd/server/v3/
+  etcdserver/api/v3rpc/InvGrpcStart.lean` (`v3rpc.grpcCfgOk`, the server-config premise of `v3rpc.Server.spec`, whose
+  `TracerOptions` slice `C.tsl ↦*□ C.tos` the proof hands to the axiom); `Proof/go_etcd_io/etcd/client/v3/ServeLaws.lean`
+  (`grpcCfgOk_of_startedM.law`) and `ServeFromStart.lean` (`grpcCfgOk_of_started`, `grpcCfgOk_of_startedM`), which build
+  `grpcCfgOk`. SpecPlan: `SpecPlan/Spec/go_opentelemetry_io/contrib/instrumentation/google_golang_org/grpc/otelgrpc/
+  NewServerHandler.lean`, the same gap (`opts ↦*□ vs` only).
+- **Defect.** The axiom admits every `os : List GoInterface`. otelgrpc v0.71.0's `newConfig` runs `o.apply(c)` on each
+  option (`config.go:82-84`): `NewServerHandler(nil)` panics (a nil interface's method), yet the axiom gives
+  `grpcStatsHandlerOk h` and no panic. Options carrying user code also break the handler's triples: `WithFilter` and
+  `WithMetricAttributesFn` with a panicking function (`TagRPC`, `stats_handler.go:127,158`), `WithTracerProvider(p)` with
+  a `p.Tracer` returning nil (`TagRPC` `:145`). `v3rpc.Server.wp_proof` applies the axiom to any
+  `ServerConfig.TracerOptions`, so its proved spec was false too. No top-level result is affected: every caller's
+  `TracerOptions` is nil (etcd's `embed` passes its two non-nil tracing options).
+- **Evidence.** Review r22 (`notes/axiom-review/otelgrpc-newserverhandler-options.md`): `NewServerHandler(nil)` run at
+  otelgrpc v0.71.0 panics at `config.go:83`; the Lean proof of `{{ True }} Main #() {{ True }}` from the axiom is three
+  existing lemmas; the callback options panic under `go test`.
+- **Change.** otelgrpc's option machinery is translated with its bodies (`optionFunc.apply`, `WithPropagators`,
+  `WithTracerProvider`, the struct `config`; otel's `metric` types only, for `config`'s field). `otelSrvOptOk o`
+  (`Proof/.../otelgrpc/Defs.lean`) is a persistent definition: `o` is an `optionFunc` `f` whose call on any `*config`
+  leaves it unchanged, sets `Propagators` to W3C trace context and baggage (`otelPropagatorOk`: `TraceContext{}`,
+  `Baggage{}`, or a composite of them), or sets `TracerProvider` to a provider whose tracers' `Start` only adds
+  OpenTelemetry's context values (`otelTracerProviderOk`, a definition premise: otel's SDK is not translated, so it is
+  discharged where the provider is built). `NewServerHandler.spec`'s pre becomes `sl ↦*□ os ∗ [∗list] o ∈ os,
+  otelSrvOptOk o` (stronger: the axiom claims less). `WithPropagators.spec` (`p` nil or `otelPropagatorOk p`) and
+  `WithTracerProvider.spec` (`tp` nil or `otelTracerProviderOk tp`) give `otelSrvOptOk` and are proved over the bodies.
+  `grpcCfgOk s C` gains `[∗list] o ∈ C.tos, otelSrvOptOk o` beside `C.tsl ↦*□ C.tos`; `grpcCfgOk_of_started(M)` and the
+  law take `[∗list] o ∈ tos, otelSrvOptOk o`, discharged by their callers (etcdstart's `Serve`, cluster3's
+  `StartMember`) at `tos = []`. SpecPlan's copy takes `[∗list] v ∈ vs, srvOptOk v` (an opaque of the plan, with
+  `otelSrvOptOk`'s meaning). No top-level statement changes; no axiom, `sorry` or opaque added to the trust base.
+  (SpecPlan's `NewClientHandler.spec` has the same gap; no real spec or caller uses it: left.)
+- **Decision.** Coordinator-E, #81 7399903439 (the shape: an option premise on `NewServerHandler`, carried by
+  `v3rpc.Server`'s server-config premise; `otelSrvOptOk` preferably a definition over the translated `config.go`).
 ## 2026-12-04: `grpcStatsHandlerOk` is an opaque `Prop` axiom: what otelgrpc's server handler is claimed to do sits only in a docstring, and no proof can call the handler (#81 D2 §1, helper sa4 of the grpc lead)
 
 - **Spec.** `Proof/google_golang_org/grpc/InvGrpcStats.lean` (`grpcStatsHandlerOk`, an `axiom … : Prop`);
