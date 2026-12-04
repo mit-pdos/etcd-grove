@@ -5091,7 +5091,8 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `String()` values, `[]byte`. Verified call sites outside it: `%p` (etcd `Client.dial`, bbolt `Options.String`),
   `%t` (bbolt `Options.String`), `%.2X` (otel `propagation`'s init), `%q` (k8s `NewNotFound`, `NewAlreadyExists`,
   `NewConflict`, `conditionsToAppliedErroredUnevaluated`, `field.ErrorType.String`; net/http
-  `modelReadMIMEHeader`), `%#v` (k8s `field.Error.ErrorBody`), a method-less named string `%v` (k8s
+  `modelReadMIMEHeader`; grpc's `Server.handleMalformedMethodName`, `%q` of a string, #81 stage B5,
+  2026-12-04: the caller needs only some string), `%#v` (k8s `field.Error.ErrorBody`), a method-less named string `%v` (k8s
   `Preconditions.Check`'s `types.UID`).
 - **Also missing.** Bridge lemmas from the trusted model's premise `fmt.argOk` (method-set facts and
   `stringMethodSpec`) to `fmt.isArg … (.method _)`: written here (`Proof/fmt/SprintfPure.lean`:

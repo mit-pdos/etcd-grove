@@ -1,0 +1,5 @@
+=== RUN   TestTornKV
+    race_test.go:45: no crash after 78451 spans x 1000 SetAttributes
+--- PASS: TestTornKV (60.00s)
+PASS
+ok  	r23spantest/race	60.015s
