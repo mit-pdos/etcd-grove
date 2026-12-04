@@ -3,7 +3,7 @@
 (`etcdserverpb/PbPutResponseCodecOk.lean`), with the enum `Type` among the level's fields. The size-cache witness is `eventFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `eventDecodeC_enc`, the decoded size bound `eventDecodeC_size`
-(`PbEventWire.lean`). Closed in `PbEventCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbEventWire.lean`). Closed in `PbEventCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 

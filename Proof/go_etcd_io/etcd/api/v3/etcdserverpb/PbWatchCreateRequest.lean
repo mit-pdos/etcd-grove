@@ -3,7 +3,7 @@
 the S4.1 recipe from `PbPutRequest.lean`, a proto3 type without message fields; its repeated enum `Filters`
 a slice held as the bytes fields' are, at `w32`): its frozen, owned and
 decoded objects, its `PbModelC` data (its model its content, as `PutResponse`'s), encoder and `PbTypeC`
-instance `pbWatchCreateReqC`, and its owned predicates `pbWatchCreateReqO` (`PbOwned`). Not registered (`pbModelOf`);
+instance `pbWatchCreateReqC`, and its owned predicates `pbWatchCreateReqO` (`PbOwned`). Nothing is registered (there is no registry since #37 S5);
 `PbCodecOk pbWatchCreateReqC` and `PbOwnedOk pbWatchCreateReqC pbWatchCreateReqO` are proved (`PbWatchCreateRequestCodecOk.lean`).
 
 - **Frozen** (`watchCreateReqRoC l c`): the visible fields `↦□` (`watchCreateReqCells`, the carrier of the size cache's

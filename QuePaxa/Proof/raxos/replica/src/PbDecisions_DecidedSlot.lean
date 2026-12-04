@@ -2,8 +2,8 @@
 **`raxos.replica.src.Decisions_DecidedSlot` as a protobuf message type at its wire content** (#37 S4 QuePaxa,
 2026-12-04, pb37-h-qpx; `PbDecideRequest.lean` with two `int64`s, `Index` and `Proposer`, around its
 `Ids`): its frozen, owned and decoded objects, its `PbModelC` data (its model its content), encoder and
-`PbTypeC` instance `pbQpDecSlotC`, and its owned predicates `pbQpDecSlotO` (`PbOwned`). Not registered
-(`pbModelOf`); `PbCodecOk pbQpDecSlotC` and `PbOwnedOk pbQpDecSlotC pbQpDecSlotO` are proved
+`PbTypeC` instance `pbQpDecSlotC`, and its owned predicates `pbQpDecSlotO` (`PbOwned`). Nothing is registered (there is no registry
+since #37 S5); `PbCodecOk pbQpDecSlotC` and `PbOwnedOk pbQpDecSlotC pbQpDecSlotO` are proved
 (`PbDecisions_DecidedSlotCodecOk.lean`). A content **marshals** iff every element of `Ids` is valid UTF-8.
 Frozen, owned and decoded objects as `DecideRequest`'s, the scalars beside the slice.
 -/

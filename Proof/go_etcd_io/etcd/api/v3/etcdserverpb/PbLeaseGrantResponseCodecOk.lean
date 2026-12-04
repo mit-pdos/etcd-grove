@@ -4,7 +4,7 @@
 iff its `Error` is valid UTF-8 (`pbLeaseGrantRespC_marshals`), which the append contracts and the round trip
 take. The size-cache witness is `leaseGrantRespFresh` (the level's flag and its sub-message's witness); the
 owned message holds a frozen sub-message (s4-design amendment 1); the round trip `leaseGrantRespDecodeC_enc`,
-the decoded size bound `leaseGrantRespDecodeC_size` (`PbLeaseGrantResponseWire.lean`). Closed in `PbLeaseGrantResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+the decoded size bound `leaseGrantRespDecodeC_size` (`PbLeaseGrantResponseWire.lean`). Closed in `PbLeaseGrantResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
