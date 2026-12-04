@@ -105,7 +105,6 @@ axiom lease.Lease.expired.wp_proof
 axiom membership.RaftCluster.Recover.wp_proof
 axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
-axiom membership.membersOfBk_empty
 axiom membership.membersOf_decode
 axiom meta.SetList.wp_proof_objList
 axiom metrics.NewEtcdMetricsTracker.wp_proof
@@ -200,7 +199,6 @@ opaque Perennial.encoding.json.tokJson
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
 opaque apply.irrDecodeRest
-opaque apply.memberEnc
 opaque authRecordsFit
 opaque backend.readerStreams
 opaque grpcCliPI
@@ -228,7 +226,6 @@ opaque io.pipeW
 opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
 opaque lease.leasesNoExpiry
-opaque membership.membersOf
 opaque membership.peerURLsOk
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode

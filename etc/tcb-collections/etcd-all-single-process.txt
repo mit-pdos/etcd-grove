@@ -74,7 +74,6 @@ axiom lease.Lease.expired.wp_proof
 axiom membership.RaftCluster.Recover.wp_proof
 axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
-axiom membership.membersOfBk_empty
 axiom membership.membersOf_decode
 axiom os.Getpagesize.wp_proof
 axiom pbutil.MustUnmarshalMessage.wp_proof
@@ -121,7 +120,6 @@ axiom zap.Stack.wp_proof
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
 opaque apply.irrDecodeRest
-opaque apply.memberEnc
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
@@ -144,7 +142,6 @@ opaque http.urlHostOk
 opaque http.urlOf
 opaque io.pipeW
 opaque lease.leasesNoExpiry
-opaque membership.membersOf
 opaque membership.peerURLsOk
 opaque mvcc.kvEncode
 opaque prometheus.vecLabels

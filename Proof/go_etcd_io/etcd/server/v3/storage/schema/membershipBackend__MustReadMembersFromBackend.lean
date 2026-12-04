@@ -22,6 +22,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
+variable [mem_sem : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions]
 
 axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof :
   schema.membershipBackend.MustReadMembersFromBackend.spec (GF := GF) (hG := hG)
