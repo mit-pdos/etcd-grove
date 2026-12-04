@@ -80,17 +80,6 @@ theorem objOwn_zero (o : ObjV) : ⊢ objOwn (GF := GF) (zeroValDef : ConsensusOb
   isplitr; · iapply ownSlice_nil
   iapply ownSliceCap_nil
 
-omit package_sem [IsPkgInit (IProp GF) pkg_id.rabia.internal.message] in
-theorem objOwn_persist (v : ConsensusObj) (o : ObjV) : objOwn (GF := GF) v o ⊢ |==> objRep v o := by
-  unfold objOwn objRep
-  iintro ⟨%H, H1, -, H2, -, H3, -⟩
-  imod ownSlice_persist _ _ _ $$ H1 with H1
-  imod ownSlice_persist _ _ _ $$ H2 with H2
-  imod ownSlice_persist _ _ _ $$ H3 with H3
-  imodintro
-  iframe
-  ipureintro; exact H
-
 set_option maxHeartbeats 4000000 in
 theorem ConsensusObj.Unmarshal.wp_proof : ConsensusObj.Unmarshal.spec (GF := GF) := by
   intro l sl dq o

@@ -38,11 +38,6 @@ instance : Pos.Countable Command :=
     (fun c => (c.CliId', c.CliSeq', c.SvrSeq', c.Commands'))
     (fun (a, b, c, d) => ⟨a, b, c, d⟩)
     (fun _ => rfl)
-instance : Pos.Countable ConsensusObj :=
-  countableOfLeftInverse (B := w32 × w32 × w32 × Bool × GoSlice × GoSlice × GoSlice)
-    (fun o => (o.ProId', o.ProSeq', o.SvrSeq', o.IsNull', o.CliIds', o.CliSeqs', o.Commands'))
-    (fun (a, b, c, d, e, f, g) => ⟨a, b, c, d, e, f, g⟩)
-    (fun _ => rfl)
 
 /-- The Go value `v` of a `ConsensusObj` holds `o` (its slices read-only, persistent). -/
 def objRep (v : ConsensusObj) (o : ObjV) : IProp GF :=
