@@ -57,11 +57,11 @@ def RobustStart [GoGlobalContext] [lctx : GoLocalContext] (crashing stable : Lis
   (∀ m, m ∈ crashing ++ stable → Fresh lctx m.2) ∧ extsInitGlobal g ∧
     (∀ m, m ∈ crashing ++ stable → extsInitLocal m.2 g)
 
-/-- A fresh process with the context `lctx` and the extensions' local state `w`, launched with the
-empty environment (`env`: every key unset; `Fresh` leaves the environment free, and the statements'
-initial-state assumptions, `ETCD_VERIFY` and `GRPC_BINARY_LOG_FILTER` unset, hold of it). -/
+/-- A fresh process with the context `lctx` and the extensions' local state `w` (#80: the environment
+it is launched with is the Linux extension's, part of `w`; until 2026-12-04 core GooseLang's `state.env`,
+which this set empty). -/
 def freshState [lctx : GoLocalContext] (w : ExtsLocalState exts) : state :=
-  { heap := ∅, goState := ⟨lctx, ∅⟩, world := w, threads := 1, env := fun _ => go!"" }
+  { heap := ∅, goState := ⟨lctx, ∅⟩, world := w, threads := 1 }
 
 theorem fresh_freshState [lctx : GoLocalContext] (w : ExtsLocalState exts) :
     Fresh lctx (freshState w) :=

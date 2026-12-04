@@ -81,15 +81,15 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     (lm : lease.Mode) (Hlm : lm = .mono → lease.leasesNoExpiry)
     (Hauth : d.cfg.auth = true → lm = .revocable → lease.leasesNoExpiry)
     (i : Nat) (m : Member) (hm : d.members[i]? = some m) (σ : state) (Hσ : ServerStart m σ)
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"") (Hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
       (iprop(∃ c : ClusterNames, memberShareD (GF := etcdDistGF) c lm d (distPs d) (distCtxs d) boot i)) := by
-  intro hG hGG hL hE hlo hrb hT
-  obtain ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
+  intro hG hGG hL hlo hrb hT
+  obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
   haveI : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨by unfold etcdSteps at hrb; omega⟩
   haveI : ReceiptBoundLe etcdDistGF (2 ^ 48) := ⟨by unfold etcdSteps at hrb; omega⟩
   haveI : ThreadBoundLe etcdDistGF (2 ^ 28) := ⟨by rw [hT]; unfold etcdThreads; omega⟩
@@ -109,6 +109,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   have hnl : m.name.length ≤ 200 := by
     have := hnames m (List.mem_of_getElem? hm); unfold typed.maxNameLen at this; exact this
   iintro Hshare Hls Hgs Htok
+  icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, Hls⟩
   -- the machine's registration rights (as `serverBadWp`)
   imod (prometheus.regKeys_alloc (GF := etcdDistGF) server.regQs server_regQsOk) with ⟨%γreg, Hregs⟩
   letI : prometheus.PromRegGS etcdDistGF := ⟨γreg⟩

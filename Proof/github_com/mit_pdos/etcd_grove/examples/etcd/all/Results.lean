@@ -38,7 +38,7 @@ namespace EtcdGrove
 open Iris Iris.BI go_etcd_io.raft.v3
 
 section results
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -60,7 +60,7 @@ end results
 
 section adequacy
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect
-  etcdNetExts_hasFs etcdNetExts_hasNet
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk
 variable [go_gctx : GoGlobalContext]
 
 /-- **The single-process closed etcd theorem** (see the file header; `etcd_safe` until the net swap,
@@ -90,7 +90,8 @@ theorem etcd_restart_safe_single_process [lctx : GoLocalContext] [sem : go.Seman
     (Hfips : crypto.fips140.GodebugFips140Off)
     (n : Nat)
     (σ : state) (g : GlobalState) (Hg : extsInitGlobal g)
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"") (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (etcdProgDirs k₅))
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)

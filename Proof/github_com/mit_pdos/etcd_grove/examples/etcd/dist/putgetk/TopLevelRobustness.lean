@@ -53,8 +53,8 @@ def PutgetKBoot : Prop :=
     (_Hm : ∀ i < peers.length, MemberFiles i (σs i)) (_Hc : ClientFiles σc)
     (_Hfips : crypto.fips140.GodebugFips140Off)
     (_Hnd : (addrs peers clients).Nodup) (_Hok : ∀ a ∈ addrs peers clients, Net.addrOk a = true)
-    (_HEnv : ∀ i < peers.length, (σs i).env go!"ETCD_VERIFY" = go!"")
-    (_Hbinlog : ∀ m ∈ system peers clients σs σc, m.2.env go!"GRPC_BINARY_LOG_FILTER" = go!""),
+    (_HEnv : ∀ i < peers.length, (extLocal Fs.fsExt (σs i).world).env go!"ETCD_VERIFY" = go!"")
+    (_Hbinlog : ∀ m ∈ system peers clients σs σc, (extLocal Fs.fsExt m.2.world).env go!"GRPC_BINARY_LOG_FILTER" = go!""),
     ∀ [GooseGlobalGS .hasLC putgetGF], srvLevelK ≤ receiptBound putgetGF →
       receiptBound putgetGF ≤ 2 ^ 28 - 1 →
       ⊢ ([∗list] a ∈ addrs peers clients, Net.addrUnset a) ={⊤}=∗

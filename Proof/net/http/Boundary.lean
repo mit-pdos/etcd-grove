@@ -87,6 +87,7 @@ public import Perennial.Proof.ProofPrelude
 public import Perennial.Ghost.DGhostVar
 public import Proof.unicode.utf8.Valid
 public import Perennial.Proof.errors.Base
+public import GooseLang.Ext.Fs.World
 
 @[expose] public section
 
@@ -302,8 +303,10 @@ def proxyEnvKeys : List GoString :=
   [go!"HTTP_PROXY", go!"http_proxy", go!"HTTPS_PROXY", go!"https_proxy"]
 
 /-- **This process uses no HTTP proxy** (persistent): each proxy variable is unset or empty in the process's
-environment (`goEnv k = ""`). (#84 S3, 2026-12-04: as `etcd_dist.noProxyEnv`, `S5Interim.lean`.) -/
-def noProxyEnv : IProp GF := iprop(⌜∀ k ∈ proxyEnvKeys, goEnv (GF := GF) k = go!""⌝)
+environment (the Linux extension's, `Fs.fsEnv k = ""`, under every registration of it: `Fs.EnvAll`; #80). (#84 S3,
+2026-12-04: as `etcd_dist.noProxyEnv`, `S5Interim.lean`.) -/
+def noProxyEnv : IProp GF :=
+  iprop(⌜Fs.EnvAll (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")⌝)
 
 instance noProxyEnv_persistent : Persistent (noProxyEnv (hG := hG)) := by
   unfold noProxyEnv; infer_instance

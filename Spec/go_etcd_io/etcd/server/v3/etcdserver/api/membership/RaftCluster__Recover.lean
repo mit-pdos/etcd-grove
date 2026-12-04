@@ -84,9 +84,15 @@ a monotone counter and the axiom claimed `Recover` never loaded nil once the ver
 coordinator-E #85 7398828516 Q1: the lock invariant now owns `c.downgradeInfo`, `rcDgSlot`; until then
 `UnsafeLoad` wrote it unowned.) `UnsafeLoad`'s `c.downgradeInfo = DowngradeInfoFromBackend()` stores nil
 or a fresh `&d` that `json.Unmarshal` filled and nothing writes afterwards, which keeps the slot (nil, or
-a read-only record). Still an axiom: its post `clusterMem c mem'` needs every member's whole record, which
-`MustReadMembersFromBackend`'s spec (`membersRead`: the IDs, peer URLs and learner flags only) does not give, and
-`DowngradeInfoFromBackend` is a `json.Unmarshal` (#24). -/
+a read-only record). (B5/B8, recover-b5 2026-12-04, coordinator-E #50 7399466943: the precondition
+strengthened by what the proved reads of the `cluster` bucket need, `ClusterVersionFromBackend` and
+`DowngradeInfoFromBackend`: the three buckets' claim tokens `rbClaimToks d.γB d.P membership.clusterBkts`,
+given back, and the table entry `d.P.has mvcc.clusterBI`. With the tokens the buckets are unclaimed, so a
+read transaction sees the idle part's contents, `backend.rtHeld_rbOwnIn_idle`: the Go basis above, as a
+law. Both callers hold them.) Still an axiom: its post `clusterMem c mem'` needs every member's whole
+record, which `MustReadMembersFromBackend`'s spec (`membersRead`: the IDs, peer URLs and learner flags
+only) does not give (B3); the two reads of the `cluster` bucket are proved (the downgrade record's only
+when absent, as `clusterImageOk` says), and the proof itself is not written. -/
 abbrev membership.RaftCluster.Recover.spec : Prop :=
   ∀ (c : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (r : GMap GoString backend.BktData)
     (mem mem' : GMap w64 apply.MemberM),
@@ -94,18 +100,22 @@ abbrev membership.RaftCluster.Recover.spec : Prop :=
   -- (B6′, 2026-12-04, coordinator-E #50 7402647883) the image's members the in-memory ones, by id and
   -- peer URLs (the named limit above: static membership)
   (∀ k, (mem' !! k).map apply.MemberM.peerURLs = (mem !! k).map apply.MemberM.peerURLs) →
+  -- (B8, recover-b5 2026-12-04) the `cluster` bucket in the backend's table (its reads' `UnsafeRange`)
+  d.P.has mvcc.clusterBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
       membership.isRaftCluster c ∗ clusterBeOn c d.be ∗
       (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
+      backend.rbClaimToks d.γB d.P membership.clusterBkts ∗
       membership.clusterMem c mem }}
     (App (Val (c @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Recover"))
       (Val #(functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [])))
   {{ RET #(); clusterBeOn c d.be ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
+      backend.rbClaimToks d.γB d.P membership.clusterBkts ∗
       membership.clusterMem c mem' }}
 
 

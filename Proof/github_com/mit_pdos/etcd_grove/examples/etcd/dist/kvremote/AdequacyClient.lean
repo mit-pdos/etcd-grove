@@ -51,21 +51,22 @@ theorem kvOrchBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics
     (d : Deployment) (Hkv : KvOnly d) (Hfips : crypto.fips140.GodebugFips140Off)
     (j : Nat) (w : Workload) (ns : List GoString) (hj : j < 2 ^ 31)
     (hw : d.workloads[j]? = some w) (hns : d.nodes[j]? = some ns) (σ : state)
-    (Hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (ρ : RemoteGS) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (clientProg d j) σ
       (kvOrchPre (GF := etcdDistGF) (ρ := ρ) ns w.ops) := by
-  intro hG hGG hL hE hlo hrb hT
-  obtain ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
+  intro hG hGG hL hlo hrb hT
+  obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
   have hOrch : Orch.specWith (GF := etcdDistGF) (hG := hG)
       (kvOrchPre (GF := etcdDistGF) (Gg := hG.goose_globalGS) (ρ := ρ)) :=
     fun nodes ns ops => EtcdGrove.kvremote.wp_Orch (ρ := ρ) nodes ns ops (W64 0)
   have hjZ : sint.Z (W64 j) = j := by word
   have hjN : sint.nat (W64 j) = j := by word
-  iintro Hshare - Hgs Htok
+  iintro Hshare Hls Hgs Htok
+  icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, -⟩
   imod (prometheus.regKeys_alloc (GF := etcdDistGF) client.regQs client_regQsOk) with ⟨%γreg, Hregs⟩
   letI : prometheus.PromRegGS etcdDistGF := ⟨γreg⟩
   ihave Hns := prometheus.idToks_regsFree (GF := etcdDistGF) client.regQs $$ Hregs
@@ -94,22 +95,23 @@ theorem kvNodeBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics
     (d : Deployment) (Hkv : KvOnly d) (Hfips : crypto.fips140.GodebugFips140Off)
     (n : Nat) (w : Workload) (c : Nat) (a : GoString) (hn : n < 2 ^ 31)
     (hl : d.nodeList[n]? = some (w, c, a)) (σ : state)
-    (Hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (ρ : RemoteGS) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (nodeProg d n) σ
       (kvNodePre (GF := etcdDistGF) (ρ := ρ) (W64 c) a (rotateL (d.members.map Member.client) c)) := by
-  intro hG hGG hL hE hlo hrb hT
-  obtain ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
+  intro hG hGG hL hlo hrb hT
+  obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
   haveI : ThreadBoundLe etcdDistGF (2 ^ 30) := ⟨by rw [hT]; unfold etcdThreads; omega⟩
   have hNode : Node.specWith (GF := etcdDistGF) (hG := hG) (kvNodePreL (GF := etcdDistGF) (ρ := ρ)) :=
     EtcdGrove.kvremote.wp_Node (ρ := ρ)
   have hnZ : sint.Z (W64 n) = n := by word
   have hnN : sint.nat (W64 n) = n := by word
   have htb : threadBound etcdDistGF ≤ 2 ^ 30 := by rw [hT]; unfold etcdThreads; omega
-  iintro Hshare - Hgs Htok
+  iintro Hshare Hls Hgs Htok
+  icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, -⟩
   icases (threadTok_level0 (GF := etcdDistGF)).1 $$ Htok with ⟨Hlt, -⟩
   imod (prometheus.regKeys_alloc (GF := etcdDistGF) client.regQs client_regQsOk) with ⟨%γreg, Hregs⟩
   letI : prometheus.PromRegGS etcdDistGF := ⟨γreg⟩

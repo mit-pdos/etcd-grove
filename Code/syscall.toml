@@ -52,11 +52,11 @@ trusted = ["fsFsync", "fsFlock", "fsFalloc", "fsFallocKeep", "fsOfdLock", "fsMkd
   # (TrustedCode/syscall.lean); what `os.Exit` calls
   "Exit",
   # (env80, 2026-12-02, as Perennial's syscall.toml since `3d7ac3016`) `envGet`, the primitive stub
-  # `Getenv`'s model reads the environment through (models/syscall/stubs.go): the GooseLang step
-  # `GetEnv`, the machine's `state.env` (TrustedCode/syscall.lean). Unrelated to `runtime_envs`'s
+  # `Getenv`'s model reads the environment through (models/syscall/stubs.go): the Linux extension's
+  # operation `Getenv`, the machine's `OsState.env` (TrustedCode/syscall.lean; #80, 2026-12-04). Unrelated to `runtime_envs`'s
   # list (`Environ` and `Getenv` may disagree in the model: more behaviours than Go, which no
   # verified code relies on). `Setenv`, `Unsetenv`, `Clearenv` stay untranslated (a call is stuck):
-  # `state.env` is the launch environment for the whole run.
+  # `OsState.env` is the launch environment for the whole run.
   "envGet"]
 
 # (2026-11-07) every type declaration goose supports, as Perennial's: the initializers build
