@@ -43,17 +43,17 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- **Every address of a list reserved for the raft protocol** (`netHttp_reserve3` for any number
 of addresses; probe A): the network's HTTP side for every member, and for each address the right to listen at it
-reserved for HTTP (its net protocols net/http's, 2026-11-24: `http.reserveAddr`) and its protocol. -/
+reserved for HTTP (its net protocols net/http's, 2026-11-24: `http.reserveAddr_at`) and its protocol (`http.httpProtoAtG`, #84 S3, 2026-12-04). -/
 theorem netHttp_reserveL (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir 0 = [])
     (hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ γn.dir i → h ∈ As) :
     ⊢ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
-      ([∗list] a ∈ As, netAddrFree a ∗ httpProtoFree a) ={⊤}=∗
+      ([∗list] a ∈ As, netAddrFree a ∗ http.proxyOk a) ={⊤}=∗
       (□ ∀ lid : w64, netHttpOk γn lid) ∗
-        [∗list] a ∈ As, http.httpAddrFree a ∗ http.httpProtoOwn a (raftProto (netRh γn)) := by
+        [∗list] a ∈ As, http.httpAddrFree a ∗ http.httpProtoAtG a (raftProto (netRh γn)) := by
   have hres : ∀ (L : List GoString),
-      ⊢ ([∗list] a ∈ L, netAddrFree (GF := GF) a ∗ httpProtoFree (GF := GF) a) ={⊤}=∗
+      ⊢ ([∗list] a ∈ L, netAddrFree (GF := GF) a ∗ http.proxyOk (GF := GF) a) ={⊤}=∗
         (□ ∀ h, ⌜h ∈ L⌝ -∗ http.httpProtoAt h (raftProto (netRh γn))) ∗
-        [∗list] a ∈ L, http.httpAddrFree a ∗ http.httpProtoOwn a (raftProto (netRh γn)) := by
+        [∗list] a ∈ L, http.httpAddrFree a ∗ http.httpProtoAtG a (raftProto (netRh γn)) := by
     intro L
     induction L with
     | nil =>
@@ -67,7 +67,7 @@ theorem netHttp_reserveL (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir
       iintro Hfs
       ihave Hfs := BigSepL.bigSepL_cons.1 $$ Hfs
       icases Hfs with ⟨⟨Ha, Hf⟩, Hfs⟩
-      imod (http.reserveAddr ⊤ a (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha Hf with ⟨#Hat, Ha, Ho⟩
+      imod (http.reserveAddr_at ⊤ a (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha Hf with ⟨#Hat, Ha, Ho⟩
       imod ih $$ Hfs with ⟨#Hats, Hos⟩
       imodintro
       isplitr [Ha Ho Hos]
@@ -490,8 +490,8 @@ unregistered protocol, and the fresh bundle at any network once the address is r
 (`http.httpAddrFree`, 2026-11-24) with the network's raft protocol. -/
 theorem memberStartRes_split (n p : GoString) (c : Option GoString) :
     memberStartRes (GF := GF) n ⟨some p, c⟩ ⊢
-      (netAddrFree p ∗ httpProtoFree p) ∗ (∀ γn : NetNames GF,
-        (http.httpAddrFree p ∗ http.httpProtoOwn p (raftProto (netRh γn))) -∗
+      (netAddrFree p ∗ http.proxyOk p) ∗ (∀ γn : NetNames GF,
+        (http.httpAddrFree p ∗ http.httpProtoAtG p (raftProto (netRh γn))) -∗
           memberFreshRes n ⟨some p, c⟩ γn) := by
   simp only [memberStartRes, memberFreshRes]
   iintro ⟨#Hv, WaHw, Hf, Hc⟩
@@ -546,7 +546,7 @@ theorem allocN (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm : 
   -- the raft network, each peer address reserved for the raft protocol
   imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #Hreg⟩
   have Hd0' : γn.dir 0 = [] := by rw [Hγn.2]; exact Hd0
-  ihave Hfs : [∗list] a ∈ ms.map (·.2.1), netAddrFree (GF := GF) a ∗ httpProtoFree (GF := GF) a $$ [Hfs]
+  ihave Hfs : [∗list] a ∈ ms.map (·.2.1), netAddrFree (GF := GF) a ∗ http.proxyOk (GF := GF) a $$ [Hfs]
   · rw [BigSepL.bigSepL_map]; iexact Hfs
   imod (netHttp_reserveL γn (ms.map (·.2.1)) Hd0' (fun i h hm => Hhost i h (by rw [← Hγn.2]; exact hm)))
     $$ Hreg Hfs with ⟨#Hnet, Hos⟩
