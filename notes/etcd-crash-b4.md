@@ -10,7 +10,8 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   (`wal_bootResLeftD_splitK` now `|={E}=>`, a `|==>` in its statement was not a modality for imod; `osCommitLb_zero`
   needs `(L := hG.goose_localGS)`; `dataSubClaims`' match by `simp only`; `rw [e2]` after the refine). A remote build
   of the 35 leaves of `etc/importers.py --leaves --git c57a523e0c` (`/shared/tmp/b4s11-leaves.txt`, log
-  `/shared/tmp/b4s11-leaves-build.log`) was started on b51b76e231; read its result first.
+  `/shared/tmp/b4s11-leaves-build.log`) did not run: the list holds a non-target, `notes.axiom-review.c-i1-swap.SwapRev`;
+  rerun with `/shared/tmp/b4s11-leaves2.txt` (34, that line dropped). So nothing past `MemberSlotAlloc` is verified.
 - **Hard stop (§11), decided by the coordinator: option 2.** Narrowing `wal.bootRes` in place is false
   (`bootFs.touchData.law`'s post after `TouchDirAll`'s probe is not settled). Plan, not started:
   1. In `BootLeft.lean` put `namesSettled` (move it and `namesSettled_of_nil`, `namesOf_nil_settled` from
