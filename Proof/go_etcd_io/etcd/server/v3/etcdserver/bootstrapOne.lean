@@ -76,7 +76,7 @@ rows, step 2, 2026-12-03; coordinator-E's OK #50 7394149881; review `notes/axiom
 at a first start `bootstrap` creates and touches the data and member directories (`TouchDirAll`), `IsDirWriteable`
 removes both `.touch` files, and nothing after writes them again or needs the whole call key (only a mkdir, rmdir or
 directory rename would); the claims come from the fresh data directory's whole claim by proved splits, the shared call
-key divided 1/2 + 1/4 + 1/4. -/
+key divided 1/2 + 1/4 + 1/4. (F1, 2026-12-04) `bootOk`'s `Hsdo` carries `snap.snapDirOwn`'s no-directory fact: at a first start `bootstrapSnapshot` makes `member/snap` empty (`TouchDirAll`, `bootstrap.go:243`), its probe creates and removes only the file `.touch`, and nothing later in `bootstrap` names an entry of it but `db`; the stage proof derives the fact from `TouchDirAll`'s committed bound (`bootSnap.snapDir_carve`; `notes/axiom-review/snapdirown-nodir.md`). -/
 axiom bootstrap.wp_proofOne : bootstrap.specOne (GF := GF) (hG := hG)
 
 end proof

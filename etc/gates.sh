@@ -191,7 +191,13 @@ fail=0
 if python3 etc/goose.py --check > "$tmp/goose.log" 2>&1; then
   echo "goose: ok ($(grep -c 'is up to date' "$tmp/goose.log") projects up to date)"
 else
-  echo "goose: FAILED"; grep "^goose.py:" "$tmp/goose.log" | grep -v "up to date" | head -20; fail=1
+  gst=$?
+  echo "goose: FAILED (exit $gst)"; grep "^goose.py:" "$tmp/goose.log" | grep -v "up to date" | head -20; fail=1
+  # an exception (a translator or git command that failed, or was killed: a traceback) prints no
+  # `goose.py:` line; its end says what failed (json-slice's pin bump, 2026-12-04, failed so)
+  if ! grep "^goose.py:" "$tmp/goose.log" | grep -qv "up to date"; then
+    grep -v "^+ " "$tmp/goose.log" | tail -25
+  fi
 fi
 # 4a. every internal/gomodel.toml says what the pinned Perennial's does (its Go files are the pin's,
 # materialized by goose.py: etc/gomodels.py)

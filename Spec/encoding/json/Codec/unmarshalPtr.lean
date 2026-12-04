@@ -5,7 +5,8 @@ variable `q : **T` (`Elem()` of a `**T`, or `Index(i)` of a slice of `*T`) holdi
 has the generated methods (`elemOk J F T`) and `T` is a defined type (`identByName`, as the reflect
 model's `Set` needs): for `null`, `*q` set to nil; else a nil `*q` set to a new zero `T`, and the
 bytes decoded into `*q` by `*T`'s `JSONModelUnmarshal`, under `J` (`ptrDec`, `ptrRet`). The bytes
-need a byte that is not whitespace (`isNull` reads it).
+need a byte that is not whitespace (`isNull` reads it). Its second part: `null` needs no deposit
+(the slice route decodes a `null` element with none).
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -33,7 +34,7 @@ variable [package_sem : encoding.json.Assumptions]
 
 /-- See the file header. -/
 abbrev unmarshalPtr.spec : Prop :=
-  ∀ (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool → w64 × w64) {V : Type}
+  (∀ (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool → w64 × w64) {V : Type}
     [ZeroVal V] [TypedPointsto (GF := GF) V] {T : go.GoType} [IntoValTyped (GF := GF) V T]
     (pv : reflect.Value) (q p0 : Loc) (data : GoSlice) (dq : DFrac) (bs : List w8)
     (Ψ : Loc → Bool → IProp GF),
@@ -43,7 +44,13 @@ abbrev unmarshalPtr.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.json ∗ elemOk J F T ∗ q ↦ p0 ∗
       data ↦*{dq} bs ∗ ptrDec (V := V) J T bs p0 Ψ }}
     (App (App (Val (@! encoding.json.unmarshalPtr)) (Val #pv)) (Val #data))
-  {{ (err : GoInterface), RET #err; data ↦*{dq} bs ∗ ptrRet (V := V) J F T bs q p0 Ψ err }}
+  {{ (err : GoInterface), RET #err; data ↦*{dq} bs ∗ ptrRet (V := V) J F T bs q p0 Ψ err }}) ∧
+  (∀ (T : go.GoType) (pv : reflect.Value) (q p0 : Loc) (data : GoSlice) (dq : DFrac) (bs : List w8),
+  reflect.reflElem pv (go.PointerType T) q → go.identByName (go.PointerType T) = true →
+  leadSpace bs < bs.length → isNullB bs = true →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.json ∗ q ↦ p0 ∗ data ↦*{dq} bs }}
+    (App (App (Val (@! encoding.json.unmarshalPtr)) (Val #pv)) (Val #data))
+  {{ RET #(interface.nil : GoInterface); data ↦*{dq} bs ∗ q ↦ (null : Loc) }})
 
 end spec
 
