@@ -251,6 +251,14 @@ schema_alarmBackend__GetAllAlarms: backend__ReadTx readTx__RLock readTx__RUnlock
 # axiom (notes/recover-proof.md)
 schema_membershipBackend__ClusterVersionFromBackend: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket v3_MustParse
 schema_membershipBackend__DowngradeInfoFromBackend: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+# (recover-b7l, 2026-12-04) `Recover`'s two other callees with bodies, `version.MustDetectDowngrade` and
+# `api.UpdateCapability` (onSet), and the latter's version checks, proved since recover-proof's first and second
+# sessions (notes/recover-proof.md), linked ahead of `Recover`'s proof
+version_allowedDowngradeVersion: v3_Version__Major v3_Version__Minor semver_v3_New
+version_isValidDowngrade: version_allowedDowngradeVersion v3_Version__Equal
+version_IsValidClusterVersionChange: v3_Version__Major v3_Version__Minor semver_v3_New v3_Version__LessThan version_isValidDowngrade
+version_MustDetectDowngrade: v3_Version__Major v3_Version__Minor semver_v3_New v3_Version__LessThan
+api_UpdateCapability: version_IsValidClusterVersionChange Version__String version_Cluster zap_String zap_Logger__Info
 schema_alarmBackend__ForceCommit: backend__ForceCommit
 AlarmStore__restore: schema_alarmBackend__CreateAlarmBucket schema_alarmBackend__GetAllAlarms schema_alarmBackend__ForceCommit
 AlarmStore__Recover: AlarmStore__restore
