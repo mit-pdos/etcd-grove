@@ -21,6 +21,42 @@ One entry per defect, newest first, in this format:
   can exclude attack 2. The fix is #37 IRR step 2b, parked: prove the axiom from `proto.MarshalPb` over the
   instance's `roC` with a size premise.
 - **Decision.** coordinator-E, #37 7414013505 (option (ii)), 7414077260.
+## 2026-12-04: grpc's run contracts hand the run its whole thread token, so `Serve`'s `handlersWG` units cannot be backed by tokens; the runs now hold the token without its top level (#81, S3.2 design F4, helpers f4 and f4i of the grpc lead)
+
+- **Spec.** The run contracts `grpcRunOkMd`, `grpcRunNRMd` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and
+  `grpcStreamRunOk` (`InvGrpcStream.lean`), which `grpc.Server.Serve.spec` (an axiom) reaches through
+  `grpcServeTok` → `grpcServes`/`grpcServesEnt`; the adapters `grpcRunOkMd_of_pools`/`grpcStreamRunOk_of_pools`
+  (`InvGrpcRun.lean`); etcd's `srvLevelK` (`RevokeLevels.lean`, 5 → 6), so `srvLevels` in the premises of
+  `Serve_dist`, the other dist serve specs and the etcd examples' specs. No SpecPlan counterpart.
+- **Defect.** `Serve` runs `handlersWG.Add(1)` once per stream (`models/grpc/server.go:1008`) and forks the handler
+  goroutine, which runs the call and `Done`s at its end (`:1009-1011`). With `[ThreadBoundLe GF (2 ^ 30)]` (F3) the
+  counter is bounded only if each live handler's unit is backed by a token of the handler goroutine itself (it
+  outlives `serveStreams`, which forked it). The run contracts gave the run the goroutine's whole `threadTok` from its
+  start to its end, so no level was left to back the unit, and `Serve`'s axiom could not be proved over the model.
+- **Evidence.** S3.2 design §4.2 F4 (`/shared/tmp/zeldovich-proving-3/grpc/s6/S32-DESIGN.md`); sb1's B6 survey (the
+  `handlersWG` unit, `B6-B8-PROPOSAL.md`); the F4 design (`/shared/tmp/zeldovich-proving-3/grpc/f4/DESIGN.md`) and its
+  prototype (branch `grpc-f4/2026-12-04`, `7f9206c239`); the implementation (branch `grpc-f4i/2026-12-04`): the
+  protocol `InvGrpcHandlersWG.lean`, the new contracts implying the old ones (`grpcRunOkMdC_old`,
+  `grpcStreamRunOkC_old`, proved against the old text kept as `grpcRunOkMdWhole`/`grpcStreamRunOkWhole` in
+  `InvGrpcRun.lean`), and the adapters at the unchanged bundles.
+- **Change.** In the three run contracts, `threadTok` becomes `threadTokBelowTop` (`levelsToks 0 (T - 1) 1`, the
+  levels `0 … T - 2`; `threadTok_top : threadTok ⊣⊢ threadTokBelowTop ∗ levelTok (T - 1)`) in the precondition and the
+  postcondition; nothing else in their text. The top level, which exists for every `T` and is not level 0, is held by
+  `handlersWG`'s protocol (a shared-adder leveled join, started and pending level `T - 1`, no `Wait`:
+  `InvGrpcHandlersWG.lean`), owned by the serving server's invariant. The new contract implies the old (a run given
+  a whole token frames its top level), so `Serve`'s precondition is stronger and the axiom weaker. The adapters keep
+  the handlers' bundles (`levelTok 0 ∗ R₁ ∗ R₂ ∗ R₃`; streams also `levelTok 4`) and need `5 ≤ T` (unary) and `6 ≤ T`
+  (stream), so etcd's `srvLevelK` becomes `srvRevokeK + 2` (premises `srvLevels` stronger by one level; every
+  discharge is from `etcdThreads = 2^28` or `max m srvLevelK`, unchanged). No handler proof, no bundle and no
+  Spec file's statement changes; no top-level statement changes (their thread bounds are `2^28` or `max (n+2)
+  srvLevelK`, never smaller). Considered and not taken: `threadTokFrom 1` (the group at level 0, Perennial's
+  `tokJoinL` convention): level 0 is the run's own level in etcd (the capability interceptor's `capPool`, the
+  lessor's `lessorLvl`), so it would move those pools and change about 13 Spec statements, and would leave a future
+  handler that calls the etcd client (`clientRes = levelTok 0`) without level 0; backing units by receipts (caps the
+  covered executions at `2^31` steps); a fixed level `k ≥ 1` (a new `k < T` premise on `Serve`). SW2's single-mode
+  rework is not needed: the substitution is the same in SW2's dec-shaped text.
+- **Decision.** Design C approved by coordinator-E (#81 7411669455); an axiom review of `grpc.Server.Serve.wp_proof`
+  at the new contract is pending before landing.
 
 ## 2026-12-04: `trace.isSpan` says nothing of `IsRecording`, `SetAttributes`, `SetStatus`, which otelgrpc's `HandleRPC` calls on the context's span (#81, helper isspan of the grpc lead)
 
@@ -14989,6 +15025,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   returns `Qr ∨ Qd` (`Qr` exactly when the refusal was written). Stronger for every caller (`Qd := True` recovers
   the old reading up to the dropped update).
 - **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04.
+## 2026-12-04: `metadata.MD.Copy.spec` stated for the value receiver
+
+- **Spec.** `metadata.MD.Copy.spec` (`Spec/google_golang_org/grpc/metadata/MD__Copy.lean`, #81 stage A11; proved
+  over the real body, internal, unlinked; its callers `serverTransportStream.writeHeaderLocked` and `.WriteStatus`
+  are unlinked too; no axiom states or takes it).
+- **Defect.** Stated only for the pointer form, `l @!! *MD @!! "Copy"` with `l ↦{dl} md`: the call Goose emits for
+  an addressable `s.header.Copy()`. The client stream's `Header` and `Trailer` (`model_transport.go:756, 771`) call
+  `metadata.MD(s.header).Copy()`: the conversion is not addressable, so Goose emits the value form
+  (`MethodResolve MD.ty "Copy"` on the loaded map). The pointer form reduces to the value form by pure steps
+  (`ptr_Copy_unfold`: load, then the value method), not the other way, so the spec could not be used there.
+- **Evidence.** helper c6's survey (`grpc/c6/SURVEY.md`, row 17's rest), the translation (`Code/google_golang_org/
+  grpc/chunk0.lean`, `clientTransportStream.Header.impl`/`Trailer.impl`).
+- **Change.** The spec is the value form, `md @!! MD.ty @!! "Copy"`, the same pre and post less `l ↦{dl} md`
+  (as the SpecPlan's `MD.Copy.spec`, which is the value form). The pointer form is a lemma of it,
+  `metadata.MD.Copy.wp_ptr` (`Proof/google_golang_org/grpc/metadata/CopyPtr.lean`, a defs module: the
+  method's unfolding and the load), with exactly the old statement; the two server callers apply it to the
+  spec they take, their statements unchanged.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (c7's brief).
 ## 2026-12-04: `encoding/json` `Unmarshal.spec` and `unmarshalElems.spec` gain the `**T` pointer route (json-routes)
 
 - **Spec.** `_root_.Perennial.encoding.json.Unmarshal.spec` (`Spec/encoding/json/Codec/Unmarshal.lean`) and
@@ -15004,3 +15058,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   ptrUnmarshalRet …` (invalid bytes: an error, `*q` unchanged, the deposit back; `null`: `*q` nil; otherwise `*q` the
   existing or a fresh `T`, with `J`'s outcome). Stronger for every caller. The slice route (`*[]*T`) will be `.3`.
 - **Decision.** Coordinator's brief (json-routes, 2026-12-04): proof work, no trusted text changed.
+## 2026-12-04: `grpcInit` gains `errConnClosing` and `ErrClientConnClosing`
+
+- **Spec.** `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), grpc's package fact (`isPkgInit` of
+  `google.golang.org/grpc`), which every grpc spec's `isPkgInit` carries.
+- **Defect.** It held no fact of `errConnClosing` (`errors.New("grpc: the connection is closing")`) or
+  `ErrClientConnClosing` (`status.Error(codes.Canceled, "grpc: the client connection is closing")`), so no
+  proof could load them: `ClientConn.exitIdleMode` returns `errConnClosing` on a closed connection, and
+  `onCallBegin` returns `ErrClientConnClosing` and compares `exitIdleMode`'s error with `errConnClosing`
+  (`model_clientconn.go:203-209, 276-288`). The fresh-connection `exitIdleMode` spec never reaches the
+  closed arm; a general one does.
+- **Evidence.** helper c7 (`grpc/c7/ITEM2-STOP.md`): the translations of both functions load the two
+  globals; nothing in `Proof/`/`Spec/` mentioned them.
+- **Change.** Two read-only conjuncts, just before `defaultServerOptions`': `errConnClosing` holds its
+  `*errorString` `x` for good, with `x`'s message field `↦□` (as `errStreamDone`'s, plus the field, which
+  tells it apart from a fresh `errors.New`); `ErrClientConnClosing` holds a non-nil `*status.Error` value
+  for good with a gRPC status (exactly `errIllegalHeaderWrite`'s pure facts, from `status.Error.wp_linked`'s
+  post; its code `Canceled` is left out: `statusCodeIs` is defined after `grpcInit` in `Base.lean`, and
+  `onCallBegin`'s proof does not need it; a caller that does adds it then). Both proved from
+  their translated initializers (`etc/gen-init.py`; `Init`/`InitLinked` regenerated for the main tree and
+  QuePaxa). Stronger for every user of the fact; the users' `icases` patterns shifted accordingly.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (on c7's ITEM2-STOP).

@@ -846,7 +846,10 @@ its constant, read by the client stream's `Write`, reader, `handleRSTStream` and
 (`status.Error(codes.Internal, …)`, its translated initializer, never written after it), which the server
 stream's `SendHeader` returns. (#81 group
 C, 2026-12-04, third) And `http2ErrCodeNames` holds its literal's names (`grpcHttp2ErrCodeNames`), which
-`errCodeString` indexes (`handleRSTStream`). -/
+`errCodeString` indexes (`handleRSTStream`). (#81 group C, 2026-12-04, fourth; ledger) And `errConnClosing` holds
+its `*errorString` (with its message field), and `ErrClientConnClosing` a non-nil `*status.Error` carrying a gRPC
+status (`status.Error(codes.Canceled, …)`), both translated initializers never written after them, which
+`ClientConn.exitIdleMode` and `onCallBegin` return. -/
 abbrev grpcInit : IProp GF :=
   iprop(globalAddr google_golang_org.grpc.EnableTracing ↦□ false ∗
     globalAddr google_golang_org.grpc.metadataFromOutgoingContextRaw ↦□
@@ -894,6 +897,12 @@ abbrev grpcInit : IProp GF :=
         ii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty ∧ ∃ l : Loc, ii.v = #l⌝) ∗
     (∃ sl : GoSlice, globalAddr google_golang_org.grpc.http2ErrCodeNames ↦□ sl ∗
       sl ↦*□ grpcHttp2ErrCodeNames) ∗
+    (∃ x : Loc, globalAddr google_golang_org.grpc.errConnClosing ↦□
+        interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x ∗
+      x.[_root_.Perennial.errors.errorString, go!"s"] ↦□ (go!"grpc: the connection is closing" : GoString)) ∗
+    (∃ e : GoInterface, globalAddr google_golang_org.grpc.ErrClientConnClosing ↦□ e ∗
+      ⌜e ≠ GoInterface.nil ∧ hasGRPCStatus e ∧ ∀ ii, e = GoInterface.ok ii →
+        ii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty ∧ ∃ l : Loc, ii.v = #l⌝) ∗
     ∃ dso : google_golang_org.grpc.serverOptions,
       globalAddr google_golang_org.grpc.defaultServerOptions ↦□ dso ∗ ⌜grpcDefaultSrvOpts dso⌝)
 
