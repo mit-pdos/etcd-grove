@@ -8,6 +8,37 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `grpcStatsHandlerOk` is an opaque `Prop` axiom: what otelgrpc's server handler is claimed to do sits only in a docstring, and no proof can call the handler (#81 D2 §1, helper sa4 of the grpc lead)
+
+- **Spec.** `Proof/google_golang_org/grpc/InvGrpcStats.lean` (`grpcStatsHandlerOk`, an `axiom … : Prop`);
+  `Spec/google_golang_org/grpc/StatsHandler.lean` (pre `⌜h ≠ nil ∧ grpcStatsHandlerOk h⌝`);
+  `Spec/go_opentelemetry_io/contrib/instrumentation/google_golang_org/grpc/otelgrpc/NewServerHandler.lean` (post of the
+  trust-boundary axiom `otelgrpc.NewServerHandler.wp_proof`, the same conjunction); internally `InvGrpcServer.lean`
+  (`srvOptFnOk`'s `.stats` clause, `srvStatsIs`) and `NewServer.lean` (its option loop). SpecPlan: its `Grpc.statsOk` is
+  opaque; unchanged.
+- **Defect.** `grpcStatsHandlerOk h` is a `Prop` with no law: the server's stream methods (stage A: `SendHeader`,
+  `WriteStatus`, `Write`, through `writeHeaderLocked`) call `h.HandleRPC`, the server's `serveStreams`/`handleStream`
+  call `TagConn`, `HandleConn`, `TagRPC`, and nothing lets a proof call them. Its meaning, and so the claim the
+  otelgrpc axiom makes, was a docstring only (D2 of `notes/grpc-tcb-end-state.md`).
+- **Evidence.** The stage A drafts (`writeHeaderLocked`, `WriteStatus`: `s.st.stats.HandleRPC(…)`); the design
+  `D2-DESIGN.md` of the grpc track.
+- **Change.** `grpcStatsHandlerOk h` is a persistent definition (one axiom fewer): `h` is a non-nil interface `ok hi`
+  with four persistent triples on `hi`'s methods: `TagConn(ctx, info)` and `TagRPC(ctx, info)` (`info` a read-only
+  `*ConnTagInfo`/`*RPCTagInfo`), from a context `ci` with `isContext ci cd` and `statsCtxOk ci`, return a context
+  `ci'` with `isContext ci' {cd with Values := vs}` (done, deadline and cancellation kept), `statsCtxOk ci'` and
+  `statsCtxFrom ci ci'` (every key of a named type outside `go.opentelemetry.io/` answered as by `ci`);
+  `HandleConn(ctx, ev)` (`connEvIs`: a read-only `*ConnBegin`/`*ConnEnd`, `Client` false) and `HandleRPC(ctx, ev)`
+  (`rpcEvIs`: a read-only `*Begin`, `*InHeader`, `*InPayload`, `*OutHeader`, `*OutPayload`, `*OutTrailer` or `*End`
+  of the server (`Client` false), its metadata maps read-only, `InHeader`'s `LocalAddr` nil or a `*net.TCPAddr`,
+  `End`'s error nil or one `status.FromError` takes, `statusErrOk`) return. `statsCtxOk ci` is `grpcRunCtx ci`, the
+  chain forms `libCtxOkC`, `spanCtxOkC`, `netCtxOkC`, and `ctx.Value(k)` returning at every key of an otel package's
+  named type (otelgrpc's `handleRPC` reads `ctx.Value(gRPCContextKey{})`: without that clause a context whose `Value`
+  panics at that key would satisfy the pre). `StatsHandler.spec`'s pre and `NewServerHandler.spec`'s post become
+  `grpcStatsHandlerOk h` (it implies `h ≠ nil`); `srvOptFnOk`'s `.stats h` clause carries `grpcStatsHandlerOk h`,
+  `srvStatsIs` a `[∗list]` of it. No top-level statement changes.
+- **Decision.** Coordinator-E, #81 7396581241 (D2 §1 approved, with a fresh axiom review of the new
+  `NewServerHandler` post against otelgrpc v0.71.0 `stats_handler.go` with etcd's tracer provider, including the
+  model's `combinedHandler`, before landing). §2 (`grpcSrvAtLis`) deferred.
 ## 2026-12-03: `http.reserve` registers protocols that exclude etcd's names-only peer clients' requests; `raftProto`'s premises fire on method and path alone (renewhttp-fix, #84)
 
 - **Spec.** `Proof/net/http/Axioms.lean` (`http.reserve`, axiom; `reserveAddr`), `Proof/net/http/Boundary.lean`

@@ -24,8 +24,15 @@ variable [sem : go.Semantics]
 (`otelgrpc.Option`: an interface with an unexported method, so otelgrpc's own, which set its
 configuration) and returns a `*serverHandler`, never nil (its one `return h`, of
 `h := &serverHandler{config: c}`, otelgrpc v0.71.0 `stats_handler.go:55,91`; the meters' errors are
-handled and fall through): its `TagRPC` returns the call's context with a span
-and otelgrpc's own values (its keys, not etcd's), `HandleRPC` records; neither stops a call. -/
+handled and fall through): `grpcStatsHandlerOk` of it (since 2026-12-04, #81 D2 §1, a definition: the
+four triples of `InvGrpcStats.lean`). Its `TagConn` returns its context and its `HandleConn` does nothing
+(`stats_handler.go:95-101`); its `TagRPC` (`:104-163`) extracts the propagated span context and baggage
+(`WithValue` at otel's keys), starts a span with its tracer (etcd's provider: an SDK or no-op span) and
+returns `context.WithValue` of the result at otelgrpc's `gRPCContextKey{}`: no other key, no cancellation;
+its `HandleRPC` (`:166-182`, `handleRPC` `:320-448`) reads the event (for the server's: `InHeader`'s
+`LocalAddr.String()`, `End`'s error through `status.FromError`, its times) and the context (`Value` at
+otelgrpc's key, the span), sets the span's attributes, status and end, and records the duration on its
+histograms; none stops a call. -/
 axiom otelgrpc.NewServerHandler.wp_proof : otelgrpc.NewServerHandler.spec (GF := GF) (hG := hG)
 
 end proof
