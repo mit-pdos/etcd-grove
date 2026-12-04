@@ -19,6 +19,7 @@ public import Proof.go_etcd_io.etcd.client.v3.AuthGrantPermCodec
 public import Proof.go_etcd_io.etcd.client.v3.AuthUserAddCodec
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserAddRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleGrantPermissionRequestCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreezeTxn
 
 @[expose] public section
 
@@ -63,10 +64,10 @@ theorem pbAuthenticateResponseU_codecOkE :
   ProtoMsg.codecOkE_of pbAuthenticateRespC_codecOk_linked pbAuthenticateRespC_ownedOk_linked
     (pbAuthenticateResponseU_codecAt (fun l c => authenticateRespOwnC_freeze l c ⊤))
 
-theorem pbAuthRoleGrantPermissionRequestU_codecOkE (hfz : authRoleGrantPermissionReqFreezeLaw (GF := GF)) :
+theorem pbAuthRoleGrantPermissionRequestU_codecOkE :
     (pbAuthRoleGrantPermissionRequestU (GF := GF)).CodecOkE authRoleGrantPermissionReqEncU :=
   ProtoMsg.codecOkE_of pbAuthRoleGrantPermissionReqC_codecOk_linked pbAuthRoleGrantPermissionReqC_ownedOk_linked
-    (pbAuthRoleGrantPermissionRequestU_codecAt hfz)
+    (pbAuthRoleGrantPermissionRequestU_codecAt (fun l c => authRoleGrantPermissionReqOwnC_freeze l c ⊤))
 
 theorem pbAuthUserAddRequestU_codecOkE :
     (pbAuthUserAddRequestU (GF := GF)).CodecOkE authUserAddReqEncU :=

@@ -189,7 +189,7 @@ theorem rafthttp.pipeline.post.wp_proof
   | nil => exact absurd rfl Hrdnn
   | ok ri =>
   wp_auto
-  wp_apply hReadAll (raftHttpNet Rh) _ _ γk rst $$ [$Hrr] as %bsl %berr ⟨%bbs, Hbsl, Hrr, #HberrS⟩
+  wp_apply hReadAll (raftHttpNet Rh) _ _ γk rst $$ [$Hrr] as %bsl %berr ⟨%bbs, Hbsl, Hrr, #HberrS, _⟩
   cases berr with
   | ok bei =>
     -- the read failed

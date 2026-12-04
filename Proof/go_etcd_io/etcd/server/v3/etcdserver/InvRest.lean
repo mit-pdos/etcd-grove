@@ -704,6 +704,11 @@ as Go's `UnsafeForEach`/`UnsafeRange` visit nothing in it) are as the apply thre
   its id the key's (`mm.id = id`: otherwise `json.Unmarshal` sets `ID` from the JSON, `TestKeyIdMismatch`)
   and its strings valid UTF-8 (`utf8Ok`), and nothing else: so `MustReadMembersFromBackend` decodes the
   bucket to exactly `ms` (`membersDecode`, a non-nil member per key);
+  (recover-proof, 2026-12-04, ledger; #50 7423479027) and its peer-URL nil flag set only on an empty list
+  (`peerNil = true → peerURLs = []`): `memberEnc` reads the flag only then (`memberEncB`), so the bytes cannot tell
+  a flagged member with peer URLs from an unflagged one, while `memberAt` ties the flag to a nil slice; without it
+  `RaftCluster.Recover.spec` was false (`notes/recover-proof.md`, "recover-proof (2026-12-04)"). `restModel`'s
+  members satisfy it (`restModel_peerCanon`);
 * `members_removed`: empty (no member removed: `rcLockInv`'s empty `removed`);
 * `cluster`: no version, or the one `SetVersion` saves (`semverNorm v`) of a version `semver.MustParse`
   parses and `MustDetectDowngrade` accepts for this server (`semverValid`, `semverAtMostServer`), and no
@@ -717,7 +722,9 @@ def membership.memBucketsOk (ms : GMap w64 apply.MemberM)
     (mem rem cl : Option backend.BktData) : Prop :=
   -- `members`: each member of `ms` under its own id's key, its JSON, its strings valid UTF-8 ...
   (∀ id mm, ms !! id = some mm →
-    mm.id = id ∧ (mem.getD ∅).lookup (apply.memberKey id) = some (apply.memberEnc mm) ∧ mm.utf8Ok) ∧
+    mm.id = id ∧ (mem.getD ∅).lookup (apply.memberKey id) = some (apply.memberEnc mm) ∧ mm.utf8Ok ∧
+      -- (recover-proof, 2026-12-04) its peer-URL nil flag only on an empty list
+      (mm.peerNil = true → mm.peerURLs = [])) ∧
   -- ... and nothing else
   (∀ k v, (mem.getD ∅).lookup k = some v → ∃ id, k = apply.memberKey id ∧ (ms !! id).isSome) ∧
   -- `members_removed`: empty

@@ -43,6 +43,10 @@ public import Net.Proof.models_lab.jsoncodec.QuotedUint
 public import Net.Proof.models_lab.jsoncodec.String
 public import Net.Proof.models_lab.jsoncodec.Bool
 public import Net.Proof.models_lab.jsoncodec.FoldEq
+public import Net.Proof.models_lab.jsoncodec.signedParts
+public import Net.Proof.models_lab.jsoncodec.statusOf
+public import Net.Proof.models_lab.jsoncodec.signed
+public import Net.Proof.models_lab.jsoncodec.Int
 public import Perennial.Proof.strings.Link
 
 @[expose] public section
@@ -210,6 +214,24 @@ theorem jsoncodec.AppendCompact.wp [jsoncodec.Assumptions] :
 theorem jsoncodec.FoldEq.wp [jsoncodec.Assumptions] :
     jsoncodec.FoldEq.spec (GF := GF) (hG := hG) :=
   jsoncodec.FoldEq.wp_proof strings.wp_EqualFold
+
+-- (#85 hashkv2, 2026-12-04) `Int` (a signed integer field: `HashKVRequest.Revision`), over any bytes
+theorem jsoncodec.signedParts.wp [jsoncodec.Assumptions] :
+    jsoncodec.signedParts.spec (GF := GF) (hG := hG) :=
+  jsoncodec.signedParts.wp_proof
+
+theorem jsoncodec.statusOf.wp [jsoncodec.Assumptions] :
+    jsoncodec.statusOf.spec (GF := GF) (hG := hG) :=
+  jsoncodec.statusOf.wp_proof jsoncodec.signedParts.wp jsoncodec.Digits.wp
+
+theorem jsoncodec.signed.wp [jsoncodec.Assumptions] :
+    jsoncodec.signed.spec (GF := GF) (hG := hG) :=
+  jsoncodec.signed.wp_proof jsoncodec.signedParts.wp jsoncodec.Digits.wp
+
+theorem jsoncodec.Int.wp [jsoncodec.Assumptions] :
+    jsoncodec.Int.spec (GF := GF) (hG := hG) :=
+  jsoncodec.Int.wp_proof jsoncodec.At.wp jsoncodec.ValueEnd.wp jsoncodec.signed.wp
+    jsoncodec.statusOf.wp
 
 end results
 

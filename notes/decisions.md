@@ -45161,6 +45161,46 @@ opaque, `TrustedCode` or premise added. Every file generated (scratch `pb37-h-ir
   variable compared to a closed term (`k1` in `len(b) - before != k1`), so later lemmas take it as `_`; `subst` of
   `bs = irrEnc c₀` timed out at `whnf` (`rw` instead).
 
+## IRR step 2a: `apply.irrDecode` defined from `InternalRaftRequest`'s instance (2026-12-04 · #37 IRR · branch `pb37-irr2a/2026-12-04`, helper pb37-h-irr2a)
+
+Approved by coordinator-E (#37 7410469998, 7414013505, 7414077260) as a trusted-text change.
+
+- **The definition** (`apply/IrrModel.lean`, which also takes `IRRModel` and its sub-models out of
+  `InvRequest.lean`, unchanged): `irrDecode bs := (irrDecodeC bs).bind fun c => if irrRepr c then some
+  (irrOfC c) else none`. `irrDecodeC` is the instance's decoder, exact on every input
+  (`InternalRaftRequest.PbModelUnmarshal.spec`). `irrOfC : IrrC → IRRModel` reads the content field by
+  field (the KV requests through `txn.rangeOpOf`/`putOpOf`/`deleteOpOf`, the transaction through
+  `txnOfC`, a passed-on request as its presence). The opaque `irrDecodeRest` is deleted;
+  `irrDecode_utf8` follows from `irrDecodeC_valid` (a decoded content marshals) and
+  `utf8ValidB_of_pbcodec` (pbcodec's `utf8Valid` implies the repository's `utf8ValidB`).
+- **Why partial (`irrRepr`) and not `.map irrOfC`.** `IRRModel` with `internalRaftRequestIs` cannot hold
+  every content protobuf-go decodes: a `Compare` whose `Result`/`Target` is outside the enumeration, or
+  whose `TargetUnion` is of another target's kind (`compareUnionAt` has no case for it); a `RequestOp`
+  with no request (`requestOpIsW` has none); a `ClusterMemberAttrSet` without attributes
+  (`memberAttrSetIs` requires them); a key of `2 ^ 63 - 1` bytes or more (the predicates'
+  `sint.Z ksl.len < 2 ^ 63 - 1`; vacuous for bytes in memory, as a decoded key is copied from them). On
+  such a content `irrDecode` is `none`, though Go decodes it. Nothing a statement uses is lost: every
+  normal entry's data comes from `proto.MarshalIRR`, whose request satisfies the predicates; the old
+  opaque could only be consistent with `MustUnmarshalMessage`'s axiom by being `none` there too.
+- **`pbutil.MustUnmarshalMessage` split** into `specCC` (the `ConfChange` case) and `specIRR`, `spec` their
+  conjunction. `specCC` is proved (`wp_proofCC`, over `proto.UnmarshalConfChange`, raft's Link);
+  `specIRR` stays the trust boundary (`wp_proofIRR`), its premise now the definition above. The apply
+  package's `Apply` takes `specIRR` only (`pbutil_MustUnmarshalMessage+IRR`): the package's
+  assumptions do not include raft's, which `proto.UnmarshalConfChange` is stated under.
+- **Proving `specIRR` (not done; what it needs).** `proto.Unmarshal` at the type is the
+  `UnmarshalConfChange` template over `InternalRaftRequest.PbModelUnmarshal`. The heap bridge to
+  `internalRaftRequestIs` cannot start from the spec's `irrOwnC`: it holds each present sub-message
+  frozen (`<t>RoC`, its size cache in `pbMsg`'s invariant at `pbN`), while `txn.putRequestIs`,
+  `auth.userOptsIs` and `auth.ownPermW` name invariants of their own on the same cache (at
+  `nroot.@"txn.putSizeCache"`, `pbSizeCacheN`); `pbMsg`'s invariant cannot give them (its content ties
+  the cache to the flag, and the namespaces are disjoint), and these predicates are trusted text
+  (`proto.MarshalIRR`'s pre). The way through: a variant `PbModelUnmarshal.specDec` with the decoding
+  state `irrDecSt` as its post (the existing proof without its last `irrDecSt_freeze`), from which the
+  bridge allocates those invariants. It also needs the decoding states of `RangeRequest`,
+  `DeleteRangeRequest` and `Compare` to record that `RangeEnd` is `nil` when empty
+  (`CopyBytesOrNil`; the predicates' `esl = slice.nil ∨ e ≠ []`), which they do not today: a change to
+  those instances' `DecSt` and their `DecodeField`/`MergeFrom` proofs.
+
 ## The freeze laws of owned replies, for grpc's K-a S6 (2026-12-04 · #37 for #81 · branch `pb37-frz/2026-12-04`, helper pb37-h-frz)
 
 grpc's S6 (#81 7421090393) needs, for each reply type a server hands out and each sub-message a reply holds
@@ -45299,3 +45339,29 @@ early by the pb37 lead (the helper slot moved to `PbMarshalFailOk`); landed: the
   The `dec` of both instances (`PbModelC`'s model-level object, whose `decC_dec` has no update) is restated over the
   new `decC`; nothing outside the instance unfolds it. `WatchRequest`/`WatchResponse.PbModelUnmarshal`/`Clone`'s
   posts are the new `decC` (`<t>DecSt_dec`; `<t>DecSt_freeze` keeps its statement, the law composed after it).
+
+## Intro and freeze laws for grpc's K-a S6: TxnRequest, WatchRequest, QuePaxa's sub-messages (2026-12-04 · #37 for #81 · branch `pb37-intro/2026-12-04`, helper pb37-h-intro)
+
+grpc's switch (#81 7424210101, 7424970976) needs a producer to build every request it sends from struct literals and
+freeze it, over the instances' exported predicates only (`ownC`, `roC`, and, for an intro law, the struct's points-to
+and its sub-messages' own exported predicates). What existed: the flat types' `<t>OwnC_intro` (their own files), the
+oneof wrappers' intros of `Compare` (`cmpTUAt_<member>_intro`, `PbCompare.lean`), the freeze laws of the top-level
+messages (`PbOwnFreeze*.lean`, pb37-h-frz). Added, each in a new module (the types' own files are imported by many
+modules, which a new public theorem would rebuild; and another helper is changing some of them, the decoded states):
+- `etcdserverpb/PbTxnRequestIntro.lean`: `reqOpURo_{none,range,put,delRange,txn}_intro` (a wrapper literal, its
+  member's `roC`, to the oneof frozen: `|==>`, the wrapper's field persisted), `reqOpOwnC_intro`/`reqOpRoC_intro`,
+  `txnReqOwnC_intro`/`txnReqRoC_intro` (the three slices at any fractions holding frozen elements, as `txnReqOwnP`
+  holds them), `cmpRoC_intro` (`cmpOwnC_intro` then `cmpOwnC_freeze`), `cmpTUAt_none_intro`,
+  `cmpTUAt_value_intro_frac` (the value's bytes at any fraction; `PbCompare.lean`'s takes them at `1`). The mirror of
+  `PbTxnResponseIntro.lean`.
+- `etcdserverpb/PbWatchRequestIntro.lean`: the freeze laws `watchCreateReqOwnC_freeze`, `watchCancelReqOwnC_freeze`,
+  `watchProgressReqOwnC_freeze`, `watchReqOwnC_freeze`, and `watchReqURo_{none,create,cancel,progress}_intro`,
+  `watchReqOwnC_intro`/`watchReqRoC_intro`, as `RequestOp`'s.
+- QuePaxa's `replica/src/PbOwnFreezeSub.lean`: the freeze laws of the eight sub-message types
+  (`qpRrProp`, `qpDrBatch`, `qpDrSingle`, `qpPmProp`, `qpPmBatch`, `qpPmSingle`, `qpPmSlot`, `qpDecSlot`
+  `OwnC_freeze`). Each parent's owned form holds its children at their `roC` (`optQpRrProp`, `qpDrBatchOwnP`'s
+  `[∗list] qpDrSingleRoC`, ...), which is what these laws give, and every parent already has its literal intro
+  (`<t>OwnC_intro` in its own file), so no new intro law was needed there.
+The freeze proofs are generated (pb37-h-frz's `gen.py`, adapted: scratch `pb37-h-intro/gen/gen.py`), except the two
+with a second pure conjunct or a oneof (`qpPmPropOwnC_freeze`, `watchReqOwnC_freeze`). No field-read laws of the
+QuePaxa `roC`s: no consumer on lean or `grpc-ka3` unfolds them yet.
