@@ -1,0 +1,50 @@
+/-
+`proto.MarshalOptions{UseCachedSize: true}.MarshalAppend` of a message type at a content that does not
+marshal, the message holding `pbFailFresh` (#37, `PbMarshalFailOk`, 2026-12-04; `PbFailFresh.lean`): the
+failing sibling of `proto.MarshalAppendCachedPb.spec`. A theorem, proved generically. For grpc's
+`codecV2.Marshal` of a frozen message on its failing branch, at or above the buffer-pooling threshold.
+**The call's form** is `proto.MarshalAppendCachedPb`'s. Lean-first.
+-/
+module
+
+public import Proof.google_golang_org.protobuf.proto.PbFailFresh
+public import Spec.google_golang_org.protobuf.proto.MarshalAppendCachedRecord
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- **`o.MarshalAppend(b, m)`, `o` holding `{UseCachedSize: true}`, of a frozen `*T` of a `PbCodecOk` type
+holding a wire content `c` that does not marshal, with `pbFailFresh`**: a non-`nil` error. As
+`proto.MarshalCachedPbFail.spec`, appending to `b`. **The buffer is not given back**: `modelMarshal`
+appends into `b`'s array when the size fits its capacity, and `PbMarshalFailOk`'s failing append keeps
+the buffer. The size bound is `proto.MarshalAppendCachedPb.spec`'s. -/
+abbrev proto.MarshalAppendCachedPbFail.spec : Prop :=
+
+  ∀ (I : PbTypeC GF), PbCodecOk I →
+  ∀ (o : Loc) (dq : DFrac) (l : Loc) (c : I.data.C) (b : GoSlice) (xs : List w8),
+  ¬ I.data.marshals (I.data.modelOf c) → xs.length + I.data.size c < 2 ^ 47 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
+      o ↦{dq} cachedSizeOpts ∗ I.data.roC l c ∗ pbFailFresh I l c ∗
+      b ↦* xs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (o @!! go.GoType.PointerType google_golang_org.protobuf.proto.MarshalOptions.ty
+      @!! go!"MarshalAppend")) (Val #b))
+      (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      o ↦{dq} cachedSizeOpts ∗ ⌜err ≠ GoInterface.nil⌝ }}
+
+end spec
+
+end EtcdGrove
+end Perennial

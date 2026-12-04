@@ -1117,3 +1117,16 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusResponse__PbModelSize.lean S
 spec Proof/google_golang_org/protobuf/proto/PbMarshalFailOk.lean PbMarshalFailOk 4
 # its StringValue method spec: StringValue has no message field, so the method reads no size cache at all
 spec Spec/google_golang_org/protobuf/types/known/wrapperspb/StringValue__PbModelAppend.lean StringValue.PbModelAppend.specFail 1
+# (#37 PbMarshalFailOk, 2026-12-04, pb37-h-failok2) the failing marshal specs and their witness: the cached ones
+# (frozen) require the root's pbFailFresh, a witness only PbMarshalFailOk's PbModelSize(false) clause produces (through
+# proto.SizePbFail, an uncached proto.Size), the shape of a default marshal; the owned ones run on ownCFresh, as
+# MarshalCachedPbOwned does; the uncached MarshalPbFail's size pass is uncached (PbCacheFresh.lean's list).
+spec Proof/google_golang_org/protobuf/proto/PbFailFresh.lean PbFailFreshOk 2
+spec Proof/google_golang_org/protobuf/proto/PbFailFresh.lean pbMarshalFailOk_fresh 1
+spec Proof/google_golang_org/protobuf/proto/PbMarshalFailWp.lean wp_modelMarshalCachedFail_owned 1
+spec Proof/google_golang_org/protobuf/proto/PbMarshalFailWp.lean wp_modelMarshalCachedFail_pb 1
+spec Proof/google_golang_org/protobuf/proto/PbMarshalFailWp.lean wp_modelMarshalFail_pb 1
+spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedPbFail.lean proto.MarshalAppendCachedPbFail.spec 2
+spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedPbOwnedFail.lean proto.MarshalAppendCachedPbOwnedFail.spec 2
+spec Spec/google_golang_org/protobuf/proto/MarshalCachedPbFail.lean proto.MarshalCachedPbFail.spec 2
+spec Spec/google_golang_org/protobuf/proto/MarshalCachedPbOwnedFail.lean proto.MarshalCachedPbOwnedFail.spec 2
