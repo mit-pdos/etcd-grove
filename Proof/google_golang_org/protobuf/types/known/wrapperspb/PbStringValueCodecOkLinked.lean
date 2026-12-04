@@ -89,7 +89,8 @@ theorem StringValue.wp_PbModelAppendFail : StringValue.PbModelAppend.specFail (G
 /-- **`wrapperspb.StringValue`'s generated marshal refuses a content that does not marshal**
 (`PbMarshalFailOk`), over its methods' linked proofs. -/
 theorem pbStrValC_marshalFailOk_linked : PbMarshalFailOk (pbStrValC (GF := GF)) pbStrValO :=
-  pbStrValC_marshalFailOk StringValue.wp_PbModelAppendFail StringValue.PbModelIsInit.wp_proof
+  pbStrValC_marshalFailOk StringValue.wp_PbModelSize StringValue.wp_PbModelAppendFail
+    StringValue.PbModelIsInit.wp_proof
 
 end linked
 
