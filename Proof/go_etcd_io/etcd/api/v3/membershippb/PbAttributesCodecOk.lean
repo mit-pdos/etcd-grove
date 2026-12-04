@@ -197,8 +197,8 @@ theorem pbAttrsC_ownedOk
     pbAttrsO_ownCFresh, pbAttrsO_anyC, pbEncC_pbAttrsC]
   dsimp only [pbAttrsO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AttrsC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AttrsC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val membershippb.Attributes) : IProp GF) ⊢ attrsAny l

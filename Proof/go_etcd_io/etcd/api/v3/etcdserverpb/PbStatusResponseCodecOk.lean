@@ -227,8 +227,8 @@ theorem pbStatusRespC_ownedOk
     pbStatusRespO_ownCFresh, pbStatusRespO_anyC, pbEncC_pbStatusRespC]
   try dsimp only [pbStatusRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : StatusRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : StatusRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.StatusResponse) : IProp GF) ⊢ statusRespAny l

@@ -222,8 +222,8 @@ theorem pbRangeRespC_ownedOk
     pbRangeRespO_ownCFresh, pbRangeRespO_anyC, pbEncC_pbRangeRespC]
   try dsimp only [pbRangeRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : RangeRespC); exact rangeRespDecC_own l c
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : RangeRespC) E; exact pbOwned_dec_of_ent (rangeRespDecC_own l c) E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.RangeResponse) : IProp GF) ⊢ rangeRespAny l

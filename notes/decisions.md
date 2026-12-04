@@ -45277,3 +45277,25 @@ early by the pb37 lead (the helper slot moved to `PbMarshalFailOk`); landed: the
   cells are owned the message is never frozen again. `RangeResponse.PbModelUnmarshal`/`Clone`'s posts are
   `rangeRespDecC` (the instance's closure only); `client/v3/RangeRespCodec.lean`'s receive goes through
   `rangeRespDecC_own` (its restated `recvOwn` is unchanged; switching it to the split is grpc's).
+- **`PbOwnedOk`'s first law under a fancy update** (coordinator-E, #81 7425570899): `∀ l c E, decC l c ⊢ |={E}=>
+  ownC l c`, so that an instance's `decC` may hold more than `ownC` (a sub-message owned that `ownC` holds frozen) and
+  freeze it in the law. No generic proof consumed the component (DESIGN.md §1 of the first helper); every one of the
+  123 instance proofs (etcd's, wrapperspb, leasepb, membershippb, QuePaxa's) now ends `pbOwned_dec_of_ent h E` (the
+  generic lemma beside the law, `P ⊢ Q → P ⊢ |={E}=> Q`), rewritten by a script; no `ownC` was widened.
+- **WatchRequest's decoded state: the create member owned.** `decC` is `watchReqDecC`: the struct owned, its member
+  `watchReqUDecC` (a create request owned whole in its wrapper, the decoder's `watchCreateReqDecSt`; cancel and
+  progress frozen as in `ownC`), every level's unknown fields valid. The decoder's state, not `WatchCreateRequest`'s
+  `ownC`, so that the first law freezes it by the existing `watchCreateReqDecSt_freeze` (no copy of pb37-intro's
+  `watchCreateReqOwnC_freeze`, not yet on `lean`). The server's elimination law `watchReqDecC_elim : decC ⊢ |={E}=>
+  watchReqSrv` gives `⌜l ≠ null⌝`, the `RequestUnion` field `↦□`, and `watchReqUSrv`: the create request as
+  `WatchCreateRequest`'s own `(pbWatchCreateReqO).ownC` (by `watchCreateReqDecSt_own`), its wrapper's field `↦□`,
+  the others at their own `roC`. No nil-`RangeEnd` fact for `WatchCreateRequest` (etcd's `recvLoop` normalizes
+  `Key`/`RangeEnd` itself).
+- **WatchResponse's decoded state: the header owned.** `decC` is `watchRespDecC`: `watchRespOwnP` with the header
+  owned whole (`optHdrDec`, i.e. `hdrDecSt`, `ResponseHeader`'s owned predicate; it has no `PbOwned` instance) and its
+  unknown fields valid. The client's law `watchRespDecC_split : decC ⊢ |={E}=> watchRespRest ∗ watchRespHdrOwn`:
+  the six scalars, the events' slice `↦*□` and the frozen events (`eventRoC`) persisted, and the `Header` field `↦□`
+  with the header owned (`hdrDecSt`, which unfolds to the fields at `1` the old client model's `v3rpc.hdrOwn` holds).
+  The `dec` of both instances (`PbModelC`'s model-level object, whose `decC_dec` has no update) is restated over the
+  new `decC`; nothing outside the instance unfolds it. `WatchRequest`/`WatchResponse.PbModelUnmarshal`/`Clone`'s
+  posts are the new `decC` (`<t>DecSt_dec`; `<t>DecSt_freeze` keeps its statement, the law composed after it).

@@ -197,8 +197,8 @@ theorem pbInternalAuthReqC_ownedOk
     pbInternalAuthReqO_ownCFresh, pbInternalAuthReqO_anyC, pbEncC_pbInternalAuthReqC]
   dsimp only [pbInternalAuthReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : InternalAuthReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : InternalAuthReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.InternalAuthenticateRequest) : IProp GF) ⊢ internalAuthReqAny l

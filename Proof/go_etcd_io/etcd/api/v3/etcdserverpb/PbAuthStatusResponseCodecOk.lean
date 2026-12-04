@@ -217,8 +217,8 @@ theorem pbAuthStatusRespC_ownedOk
     pbAuthStatusRespO_ownCFresh, pbAuthStatusRespO_anyC, pbEncC_pbAuthStatusRespC]
   try dsimp only [pbAuthStatusRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthStatusRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthStatusRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthStatusResponse) : IProp GF) ⊢ authStatusRespAny l

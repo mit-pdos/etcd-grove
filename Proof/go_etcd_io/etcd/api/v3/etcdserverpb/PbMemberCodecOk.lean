@@ -197,8 +197,8 @@ theorem pbMemberC_ownedOk
     pbMemberO_ownCFresh, pbMemberO_anyC, pbEncC_pbMemberC]
   dsimp only [pbMemberO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : MemberC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : MemberC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.Member) : IProp GF) ⊢ memberAny l
