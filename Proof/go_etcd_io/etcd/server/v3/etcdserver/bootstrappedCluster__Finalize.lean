@@ -294,7 +294,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · ileft
       ipureintro; exact herr
   · -- a restart
-    obtain ⟨Hbx, Himg⟩ := Hr Hhw
+    obtain ⟨Hbx, Himg, Hloc⟩ := Hr Hhw
     have hRecO := hRec false
     simp only [Bool.false_eq_true, ↓reduceIte] at hRecO
     simp only [↓reduceIte]
@@ -355,11 +355,23 @@ theorem bootstrappedCluster.Finalize.wp_proof
     try wp_auto
     icases (backend.rbOwnIn_split_compl d.γB membership.clusterBkts _).1 $$ HRB with ⟨HRBc, HRBo⟩
     icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HRd with ⟨HRd, Hslot⟩
-    wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Himg)
+    -- (recover-b5 B5, 2026-12-04) the cluster's buckets' claim tokens, for `Recover`, rejoined after
+    ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun _ => True)
+      (fun n => membership.clusterBkts n ∨ ¬ membership.clusterBkts n)
+      (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HTok
+    icases (backend.rbClaimToks_split d.γB d.P membership.clusterBkts (fun n => ¬ membership.clusterBkts n)
+      (fun _ h1 h2 => h2 h1)).1 $$ HTok with ⟨HTokC, HTokO⟩
+    wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Himg Hloc Hcl)
       $$ [$Hmpkg $Hapkg $Hmu $Hlid $Hcc $Hclg $Hlgok $Hmem0 $Hrm $Hrmm $Hver $Hdg $HclBe $HB $Hslot $Ho
-        $HRBc]
-      as ⟨HclBe, HRBc, %Hclnn, Hmu, Hslot, Ho, %ms', %rp', %vp', Hmem, %Hms', Hrm, Hrmm, Hver, Hvx,
+        $HRBc $HTokC]
+      as ⟨HclBe, HRBc, HTokC, %Hclnn, Hmu, Hslot, Ho, %ms', %rp', %vp', Hmem, %Hms', Hrm, Hrmm, Hver, Hvx,
         Hdg⟩
+    ihave HTok := (backend.rbClaimToks_split d.γB d.P membership.clusterBkts
+      (fun n => ¬ membership.clusterBkts n) (fun _ h1 h2 => h2 h1)).2 $$ [HTokC HTokO]
+    · iframe HTokC HTokO
+    ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun _ => True)
+      (fun n => membership.clusterBkts n ∨ ¬ membership.clusterBkts n)
+      (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).2 $$ HTok
     ihave HRd := (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).2 $$ [HRd Hslot]
     · iframe HRd Hslot
     ihave HRB := (backend.rbOwnIn_split_compl d.γB membership.clusterBkts _).2 $$ [HRBc HRBo]

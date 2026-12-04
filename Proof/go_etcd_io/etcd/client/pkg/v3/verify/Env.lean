@@ -11,14 +11,15 @@ their checks, which panic outside the apply loop or on an inconsistent backend. 
 it unset; only etcd's test helpers (`client/pkg/testutil/before.go`,
 `tests/framework/integration/testing.go`) set it.
 
-An initial-state assumption, over the process environment (#80, env80 2026-12-02: Perennial's `state.env`,
-`goEnv`):
+An initial-state assumption, over the process environment (the Linux extension's `OsState.env`, #80:
+until 2026-12-04 Perennial's core `state.env`, `goEnv`):
 
 * `EtcdVerifyOff` (a definition, of a process: it takes the process's `HeapGS`): the process's value
-  of `ETCD_VERIFY` (`goEnv`, `""` when unset), which `os.Getenv("ETCD_VERIFY")` returns
-  (`Spec/os/Getenv.lean`), enables no check (`etcdVerifyOffValue`). The closed theorems that start a
-  server state the plain per-machine initial-state assumption `σ.env go!"ETCD_VERIFY" = go!""`; each node's proof derives
-  `EtcdVerifyOff` from it (the adequacy theorems' `goose_env = σ.env`, `etcdVerifyOff_of_env`). The
+  of `ETCD_VERIFY` (`Fs.fsEnv`, `""` when unset), which `os.Getenv("ETCD_VERIFY")` returns
+  (`Spec/os/Getenv.lean`), enables no check (`etcdVerifyOffValue`), under a registration of the Linux
+  extension (`Fs.EnvAll`, binder-free). The closed theorems that start a server state the plain
+  per-machine initial-state assumption on the machine's initial `(extLocal Fs.fsExt σ.world).env`; each
+  node's proof derives `EtcdVerifyOff` from it (the extension's start resources, `etcdVerifyOff_of_env`). The
   checks (`verify.IsVerificationEnabled`, the backend's lock checks, `VerifyBackendConsistency`) are
   proved under it, and the specs that need it carry it as `⌜EtcdVerifyOff⌝`.
 * `etcdVerifyOffValue_unset`: the value of an unset variable, `""`, enables no check.
@@ -36,6 +37,7 @@ public import Perennial.GooseLang.Lang
 public import Perennial.GooseLang.Lifting
 public import Perennial.ProgramLogic.Bounds
 public import Proof.strings.Lower
+public import GooseLang.Ext.Fs.World
 
 @[expose] public section
 
@@ -52,11 +54,11 @@ def etcdVerifyOffValue (v : GoString) : Prop :=
     strings.lowersTo v go!"lock" = false
 
 /-- **`ETCD_VERIFY` disables etcd's runtime checks in this process** (#80, env80 2026-12-02): the
-process's value of the variable (`goEnv`, `""` when unset; its machine's `state.env`) enables no check.
-Go evidence: `examples/sweeprepairs/b1` (`TestB4Startup`, `TestB4Off`, `TestB4On`). -/
+process's value of the variable (`Fs.fsEnv`, `""` when unset; its machine's `OsState.env`) enables no
+check. Go evidence: `examples/sweeprepairs/b1` (`TestB4Startup`, `TestB4Off`, `TestB4On`). -/
 def EtcdVerifyOff {GF : Iris.BundledGFunctors} {hlc : Iris.HasLC} [GooseExts] [GooseSemantics] [GooseInterp]
     [hG : HeapGS hlc GF] : Prop :=
-  etcdVerifyOffValue (goEnv (GF := GF) go!"ETCD_VERIFY")
+  Fs.EnvAll (L := hG.goose_localGS) (fun e => etcdVerifyOffValue (e go!"ETCD_VERIFY"))
 
 /-- **The initial-state assumption is satisfiable**: the variable unset (`os.Getenv` returns `""`) enables no
 check. -/
@@ -64,12 +66,14 @@ theorem etcdVerifyOffValue_unset : etcdVerifyOffValue go!"" := by
   unfold etcdVerifyOffValue; decide
 
 /-- **`EtcdVerifyOff` from the statements' initial-state assumption**: a process whose environment leaves
-`ETCD_VERIFY` empty (the closed theorems' `σ.env go!"ETCD_VERIFY" = go!""`, through the adequacy
-theorems' `goose_env = σ.env`). -/
+`ETCD_VERIFY` empty (the closed theorems' premise on the machine's initial
+`(extLocal Fs.fsExt σ.world).env`, through the extension's start resources). -/
 theorem etcdVerifyOff_of_env {GF : Iris.BundledGFunctors} {hlc : Iris.HasLC} [GooseExts] [GooseSemantics]
-    [GooseInterp] [hG : HeapGS hlc GF] (h : goEnv (GF := GF) go!"ETCD_VERIFY" = go!"") :
+    [GooseInterp] [ExtSemantics Fs.fsExt] [HasExt Fs.fsExt] [hG : HeapGS hlc GF]
+    (h : Fs.fsEnv (L := hG.goose_localGS) go!"ETCD_VERIFY" = go!"") :
     EtcdVerifyOff (GF := GF) := by
-  unfold EtcdVerifyOff; rw [h]; exact etcdVerifyOffValue_unset
+  unfold EtcdVerifyOff; apply Fs.envAll_of; show etcdVerifyOffValue (Fs.fsEnv _); rw [h]
+  exact etcdVerifyOffValue_unset
 
 end EtcdGrove
 end Perennial

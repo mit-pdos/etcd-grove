@@ -32,7 +32,7 @@ theorem Restart.wp_proof
     (wp_restart1 : etcd_restart1.Main.spec (GF := GF) (hG := hG)) :
     Restart.spec (GF := GF) (hG := hG) := by
   intro N k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR TB RB48 RBN HLv hk₅ hlen₅ Hbf₅ HbfR Hwb Haf
-    Hbuq Hdbo
+    Hbuq Hdbo Hmux
   wp_start as ⟨Hms₅, HresR, Htok, Hp₅, HpR⟩
   ihave #Psync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -60,7 +60,7 @@ theorem Restart.wp_proof
     inext
     iintro Htok₁
     (try wp_auto)
-    wp_apply (wp_restartN k₅ N ids₅ ps₅ ctxs₅ boot₅ hk₅ hlen₅ Hbf₅ HLv Hwb Haf Hbuq Hdbo)
+    wp_apply (wp_restartN k₅ N ids₅ ps₅ ctxs₅ boot₅ hk₅ hlen₅ Hbf₅ HLv Hwb Haf Hbuq Hdbo Hmux)
       $$ [Hms₅ Htok₁ Hp₅]
     · iframe; (try iframe #)
     (try wp_auto)

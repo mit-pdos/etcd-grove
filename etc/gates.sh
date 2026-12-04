@@ -429,7 +429,9 @@ for t in $(git grep -l '^\[json\]' -- '*.toml' ':!old/'); do  # old/: reference 
 done
 # (the models' Go is go1.27.3's, etc/goose.py's GO_TOOLCHAIN: net/http's golden transcripts and the
 # overlays of net/rpc, net/http and encoding/json are of that release, not of the gates' go1.27.1)
-(cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off go vet ./... && GOWORK=off gotest ./...) \
+# -timeout 30m: internal/jsongenrand's TestRandomTypes takes ~9-14 min (854 s alone on tundra), over go test's
+# default 10m when the VM is loaded; it failed i85-land3's gates twice that way (2026-12-04)
+(cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off go vet ./... && GOWORK=off gotest -timeout 30m ./...) \
   >> "$tmp/nm.log" 2>&1 || nm=1
 # protobuf-go's size cache (models/internal/pbcachetest, #37's S3 design): its characterisation tests
 # run above; again under -race, for the concurrent Size/Marshal of a shared message

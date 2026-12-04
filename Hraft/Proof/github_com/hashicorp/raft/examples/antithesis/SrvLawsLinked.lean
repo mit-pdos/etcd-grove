@@ -580,9 +580,9 @@ set_option maxHeartbeats 2000000 in
 /-- The concrete choices made at the start's heap are those made at any machine's (they name no heap-local
 state). -/
 theorem antTc_heap (K : HCluster GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
-    (γr γo : SID → GName) (γd : SID → RoleD) (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lenv : GoString → GoString) (Lheap : NaHeapGS Loc val GF)
+    (γr γo : SID → GName) (γd : SID → RoleD) (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
     (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF) :
-    antTc (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) K D N h γr γo γd = antTc (hG := hG) K D N h γr γo γd := by
+    antTc (hG := heapAt Lexts Lheap Lgs Lthr Lcr) K D N h γr γo γd = antTc (hG := hG) K D N h γr γo γd := by
   with_unfolding_all rfl
 
 end heap
@@ -609,11 +609,11 @@ theorem antSrvLaws_holds : antSrvLaws.law := by
   isplitr
   · ipureintro; intro j o; rfl
   ipureintro
-  intro Lexts Lenv Lheap Lgs Lthr Lcr j hj1 hj2
+  intro Lexts Lheap Lgs Lthr Lcr j hj1 hj2
   obtain ⟨k, rfl⟩ : ∃ k, j = k + 1 := ⟨j - 1, by omega⟩
-  have h1 := ant_rcLawsC (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) K D N h (fun i => (M i).1) (fun i => (M i).2.1)
+  have h1 := ant_rcLawsC (hG := heapAt Lexts Lheap Lgs Lthr Lcr) K D N h (fun i => (M i).1) (fun i => (M i).2.1)
     (fun i => (M i).2.2) hD hkit hγK hcp k (by omega)
-  rw [antTc_heap K D N h.2.2.2 (fun i => (M i).1) (fun i => (M i).2.1) (fun i => (M i).2.2) Lexts Lenv Lheap Lgs Lthr Lcr]
+  rw [antTc_heap K D N h.2.2.2 (fun i => (M i).1) (fun i => (M i).2.1) (fun i => (M i).2.2) Lexts Lheap Lgs Lthr Lcr]
     at h1
   iintro ⟨#Hai, #HI, -⟩
   iapply h1

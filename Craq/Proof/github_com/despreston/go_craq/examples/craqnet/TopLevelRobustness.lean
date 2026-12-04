@@ -189,10 +189,10 @@ theorem craq_robust : craq_robust.spec := by
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
-      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hT
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
       letI : LogSpecs remoteGF := logSpecs_holds
       letI : Threads30 (GF := remoteGF) := ⟨by simpa using hT⟩
       have hrb' : receiptBound remoteGF ≤ 2 ^ 63 := hrb
@@ -243,10 +243,10 @@ theorem craq_robust : craq_robust.spec := by
     isplitr
     · ipureintro
       intro i m hm hG hGG hctx hT
-      obtain ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+      obtain ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
       dsimp only at hGG hctx hT
       subst hGG hctx
-      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
       letI : Threads30 (GF := remoteGF) := ⟨by simpa using hT⟩
       rcases craq_dist.machines_getElem? d σ i m hm with ⟨rfl, rfl⟩ | ⟨c, hc, rfl, rfl⟩ |
         ⟨rfl, rfl⟩ | ⟨k, hk, rfl, rfl⟩

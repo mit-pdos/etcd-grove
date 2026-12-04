@@ -17,6 +17,27 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `reflect` cannot allocate or assign: `New`, `Zero`, `Value.Set`, slice growth (2026-12-04, #50, B3/T2)
+
+- **Limitation.** Perennial's `reflect` model (the Go model overlay over `internal/reflectcore`, pin
+  `c01dcf33b`) proves `ValueOf`/`Kind`/`IsNil`/`Elem`/`Interface`, but has no `reflect.New`, `Zero`,
+  `Value.Set` or a way to grow a slice (`Append`/`MakeSlice`/`SetLen`), and `reflectcore`'s versions of
+  them panic in a real Go build, so no difference test can run on them. A reflection-based decoder
+  cannot allocate through a nil `**T`, nor append decoded elements to a `*[]*T` (an empty slice has no
+  element to dispatch on): `models/json`'s `Unmarshal` into `**T` (B3, `Recover`) and `*[]*T` (T2,
+  `isMemberBootstrapped`).
+- **Workaround.** None taken: the generator workaround (`JSONModelUnmarshalPtr`) was rejected, so the
+  model changes once (#50, 7404355989). `Recover` and `isMemberBootstrapped` wait on it.
+- **Proposed change.** Model `reflect.New`, `Zero`, `Value.Set` and slice growth over `reflectcore`,
+  general for any reflection-based decoder (not shaped by json): exactly Go's behaviour on the supported
+  types, stuck (never a wrong value) outside them; Go tests against real `reflect`, a semantics
+  witness, Lean specs and proofs, `/review-trusted`; land request on #8 (nobody lands it themselves).
+  Then `models/json`'s `**T`/`*[]*T` dispatch on top of the pin bump. Decided in
+  https://github.com/mit-pdos/etcd-grove/issues/50#issuecomment-7404355989 (on 7404346084, item 3).
+- **Status.** Proposed: Perennial branch `reflect-new-set` @ `316fa9024` (pushed, reviewed OK, not landed; land request
+  for #8). Proved: `New`, `Zero`, `Value.Set` (identical `go.identByName` types), `Value.{Len,Index,SetLen}` on
+  slices, the six reflectcore slice stubs; `Append`, `MakeSlice`, `Grow`, `Cap` modelled and difference-tested, no specs yet.
+
 ### Goose: a struct field named as its own type fails to compile (2026-12-03, bbolt-netscw)
 
 - **Limitation.** A struct with a field whose name is the name of its type (`type Entry struct { Path []string;
@@ -5412,3 +5433,19 @@ Perennial's `GooseLang/NotCrashed.lean` beside `wp_atomic_nc`.
   - an import's `wp_initialize'_lb` preserves the entries of the packages it does not reach, and returns its own
     entry `true`.
   Then an importer's initializer (grpc's) can freeze a registry its imports filled.
+
+## The process environment out of core GooseLang (2026-12-04, #80; Perennial branch `issue80-env-out-of-core`, `e50b44ef2`)
+
+- **What.** Removes the core `state.env`, `GetEnvOp`/`GetEnvS`, `Crash.env`, `goose_env`/`goEnv`, `wp_GetEnv` and the
+  adequacy theorems' `goose_env = σ.env` (the core half of `3d7ac3016`, reverted); `syscall.envGet.impl` becomes
+  `ExternalOp "os" "Getenv"`, stuck without an extension named `os` (etcd-grove's `fsExt` provides it). Docstring of
+  `crypto.fips140.godebugFips140`: why it stays opaque (GODEBUG combines the binary's default with the launch
+  environment, which lives in an OS extension).
+- **Cost in Perennial.** The specs and proofs of `syscall.envGet`, `syscall.Getenv` and `os.Getenv` (and their linked
+  results) are deleted: in Perennial the `syscall.Getenv` Go model and `os.Getenv` go from proved to translated-only.
+  Why: `envGet` is an extension operation Perennial cannot prove a spec of, and Perennial's `etc/gen-link.py` has no
+  notion of a callee spec without a result there (a parametric `envGet.spec` would need a special case for this one
+  stub); nothing in Perennial used them, and etcd-grove proves its own copies over `fsExt` (coordinator-E's OK,
+  #80 7402175805).
+- **Needed by.** Upamanyu's ruling (#80): the environment is OS-specific, not core. etcd-grove side: `notes/decisions.md`,
+  "The process environment is the Linux extension's state".

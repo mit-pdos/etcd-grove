@@ -59,7 +59,9 @@ abbrev MainChecked.spec : Prop :=
   ids'.length = uint.nat k₂ → k8s_compactorN.BootFacts ids' ps' ctxs' boot' →
   N + 7 + bootWB ≤ backend.wbInit →
   authRecordsFit → apply.backendUnderQuota → grpcRepliesFit →
-  storage.diskOk → v3rpc.ServerMethodSets →
+  storage.diskOk →
+  -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
+  net.http.godebugHttpmuxgo121 ≠ go!"1" → v3rpc.ServerMethodSets →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty → k8s_etcd3.storageErrTyOk →
   k8s_etcd3.objTyOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.all ∗

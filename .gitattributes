@@ -8,3 +8,5 @@ notes/status-history.md merge=etcd-history
 # 2026-11-21, after five landings that day conflicted only on notes/specs-only/ledger.md.
 notes/specs-only/ledger.md merge=union
 notes/perennial-changes.md merge=union
+# each axiom review adds a row at the top of this table; concurrent branches keep both rows
+notes/axiom-review/README.md merge=union

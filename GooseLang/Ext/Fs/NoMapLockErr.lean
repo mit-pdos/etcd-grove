@@ -183,11 +183,13 @@ theorem noMapLockErr_keeps (S : IoSet) : StepKeeps (NoMapLockErr S) := by
   rotate_left
   · exact ⟨e', h', st', hs, fun hc' hex => absurd ⟨hc', hex⟩ hc⟩
   obtain ⟨hcov, e'', st'', hs'', hz⟩ := hc
-  rcases hs with hs | ⟨ho, -, -, he, -, -⟩
+  rcases hs with hs | ⟨ho, -, -, he, -, -⟩ | ⟨hGe, -⟩
   rotate_left
   · -- `mmap`'s step to itself is `MapLockOk`
     subst ho
     exact absurd (by simp only [MapLockOk]; exact Or.inr he) hok
+  · -- `Getenv` has no `IsFsStep`
+    subst hGe; simp [IsFsStep] at hs''
   obtain ⟨hst, hfr, hr⟩ := hs
   unfold MapLockCovers at hcov
   split at hcov
@@ -223,7 +225,7 @@ theorem noMapLockErr_keeps (S : IoSet) : StepKeeps (NoMapLockErr S) := by
           · rename_i heq; subst heq; cases h1; exact ⟨hmax, hfree⟩
           · rw [h1] at h2; cases h2
       · exact ⟨ExternalOp fsExt.name "Mmap" (Val v), h, st,
-          .inr ⟨rfl, ⟨_, _, hargs⟩, ⟨fd, off, len, prot, fl, hv, hroom⟩, rfl, rfl, rfl⟩,
+          .inr (.inl ⟨rfl, ⟨_, _, hargs⟩, ⟨fd, off, len, prot, fl, hv, hroom⟩, rfl, rfl, rfl⟩),
           fun _ _ => Or.inr rfl⟩
   · -- Munmap: the given step is a failure; the success
     simp only [IsFsStep] at hst

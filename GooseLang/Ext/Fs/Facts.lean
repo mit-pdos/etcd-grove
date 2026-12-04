@@ -155,9 +155,9 @@ theorem osWf_setFile {st : OsState} {i : Ino} {f f' : OsFile} (hwf : OsWf st)
     (hinfl : ∀ t c, p.inflight !! t = some c → ∃ c', st.proc.inflight !! t = some c' ∧ c'.ino = c.ino)
     (hone : ∀ t1 c1 t2 c2, p.inflight !! t1 = some c1 → p.inflight !! t2 = some c2 →
       c1.ino = c2.ino → t1 = t2) :
-    OsWf { fs := { st.fs with files := <[i := f']> st.fs.files, stamp := n }, proc := p } := by
+    OsWf { fs := { st.fs with files := <[i := f']> st.fs.files, stamp := n }, proc := p, env := st.env } := by
   have hex : ∀ q f0, st.file q = some f0 →
-      ∃ f1, ({ fs := { st.fs with files := <[i := f']> st.fs.files, stamp := n }, proc := p } :
+      ∃ f1, ({ fs := { st.fs with files := <[i := f']> st.fs.files, stamp := n }, proc := p, env := st.env } :
         OsState).file q = some f1 := by
     intro q f0 h0
     show ∃ f1, (<[i := f']> st.fs.files) !! q = some f1

@@ -42,8 +42,8 @@ passes on random deployments, rejects malformed ones, and the real path runs.
   `diskOk`, `leasePeersOk`, conditional `leasesNoExpiry`; its `peerRequests` field is `True`, a
   PLACEHOLDER until etcd's peer clients are over the net extension (phase 7 S5);
 - *initial-state assumptions* (plain conditions on each machine's initial state, written in the
-  statement): *`ETCD_VERIFY` unset or empty on every member*, `HEnv` (each member's environment, `σ.env`, Perennial's
-  `state.env`; env80, 2026-12-02: until then `EtcdVerifyOff`, one opaque value for the run); *gRPC's binary
+  statement): *`ETCD_VERIFY` unset or empty on every member*, `HEnv` (each member's environment, the Linux
+  extension's `(extLocal Fs.fsExt σ.world).env`, #80; env80, 2026-12-02: until then `EtcdVerifyOff`, one opaque value for the run); *gRPC's binary
   logging off on every machine*, `Hbinlog` (`GRPC_BINARY_LOG_FILTER` empty: grpc's `internal/binarylog`
   `init` then configures no logger; #80/#81 binarylog (d));
 - *`GODEBUG` `fips140` unset or `off`*, `Hfips`, a condition on the machines' initial state, written
@@ -115,9 +115,9 @@ def etcd_robust.spec : Prop :=
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
     -- initial-state assumption: `ETCD_VERIFY` unset or empty on every member (its value enables no check)
-    (HEnv : ∀ σ ∈ σs, σ.env go!"ETCD_VERIFY" = go!"")
+    (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
-    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
@@ -139,9 +139,9 @@ def etcd_robust_nocrash.spec : Prop :=
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
     -- initial-state assumption: `ETCD_VERIFY` unset or empty on every member (its value enables no check)
-    (HEnv : ∀ σ ∈ σs, σ.env go!"ETCD_VERIFY" = go!"")
+    (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
-    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨

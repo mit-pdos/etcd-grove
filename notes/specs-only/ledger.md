@@ -8,6 +8,24 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: the environment's specs over the Linux extension (#80, the process environment out of core GooseLang)
+
+- **Spec.** `Spec/os/Getenv.lean`, `Spec/syscall/Getenv.lean`, `Spec/syscall/envGet.lean`,
+  `Spec/go_etcd_io/etcd/client/pkg/v3/verify/IsVerificationEnabled.lean`,
+  `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/proxyEnvSet.lean` (each now quantifies
+  `∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]` inside; the value read is `Fs.fsEnv k` for
+  `goEnv k`); the predicates `EtcdVerifyOff` and `noProxyEnv` (over `Fs.EnvAll`, every registration). SpecPlan:
+  unchanged.
+- **Defect.** None in the specs' meaning: the environment they read moved from core GooseLang (`state.env`,
+  `goEnv`, gone) to `fsExt` (`OsState.env`), so `Getenv` steps only with the extension; a spec that runs it must
+  name the extension.
+- **Evidence.** Upamanyu's ruling (#80, coordinator-E 7401702959, 7401730207); `notes/decisions.md`, "The process
+  environment is the Linux extension's state".
+- **Change.** As above; pre- and postconditions otherwise unchanged. Callers in a fixed bundle (`etcdNetExts`,
+  `etcdFsExts`, `NetFs.kvraftExts`) supply the instances; linking modules take them as binders (`etc/gen-link.py`
+  `EXTS`, `etc/gen-init.py` `vars`).
+- **Decision.** Coordinator-E, #80 7401879591 (plan §§1-4, 6-8) and 7401951927 (§5).
+
 ## 2026-12-04: `grpcInit` does not say what `errIllegalHeaderWrite` holds, which the server stream's `SendHeader` returns (#81 stage A11, helper sa4 of the grpc lead)
 
 - **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
@@ -153,6 +171,26 @@ One entry per defect, newest first, in this format:
   fact holds the variable's value (`grpcInit`, helper c4's ccafb5dec6). Posts unchanged.
 - **Decision.** Coordinator-E, #81 7397069790 (F1's design, option (a)); the address list of `grpcConnFresh` and
   `errMalformedFrame` from `grpcInit` decided by the grpc lead (F1-BLOCKER's B1, B2).
+## 2026-12-04: `http.mux_handlerOk_spec` and `http.HandleFunc_spec` are false under `GODEBUG=httpmuxgo121=1` (#85 part B, helper h10 of the #85 lead)
+
+- **Spec.** `http.mux_handlerOk_spec`, `http.HandleFunc_spec` (`Proof/net/http/Boundary.lean`; axioms
+  `http.mux_handlerOk_ok`, `http.HandleFunc_ok`, trusted text), and through `mux_handlerOk_ok`'s one use
+  `rafthttp.Transport.Handler.spec`, `EtcdServer.RaftHandler.spec`, the examples' member starts
+  (`etcdstart.NewMember`/`StartMember(s)`/`StartMember(s)Auth`, `cluster3.StartMember`/`StartCluster`, restart's and
+  restartN's `newMember`/`restartMember`/`startMembers`/`Run`, ...), their `Main`s, and the single-process top-level
+  statements of `examples/etcd/all` and `examples/k8s/all`. SpecPlan: net/http's mux is not in it; unchanged.
+- **Defect.** With the setting `httpmuxgo121=1` (from the process's `GODEBUG` or the binary's default GODEBUG),
+  net/http's `init` sets `use121`, and `ServeMux` routes by Go 1.21's rules and redirects with `301`
+  (`servemux121.go`), a status `mux_handlerOk_spec`'s premise does not put in the protocol: `RoundTrip` can return a
+  `301` no `resp` admits. The axiom is false of such a run; the top-level statements did not exclude it.
+- **Evidence.** `notes/axiom-review/http-handlefunc.md`, "Pre-existing finding"; `examples/axiomcx/httphandlefunc`
+  (both mux modes, `redirect /x -> /x/: code=301` under `GODEBUG=httpmuxgo121=1`).
+- **Change.** The opaque `net.http.godebugHttpmuxgo121 : GoString` (no laws; the run's setting as net/http's `init`
+  reads it, as the `Net/` part's of the same name), and both specs take `net.http.godebugHttpmuxgo121 ≠ go!"1" →`;
+  the hypothesis is threaded as a plain premise (beside `storage.diskOk`) through the specs above to the top-level
+  statements, which gain it as an initial-state assumption of the launch beside `Hfips`. Nothing else weakened.
+- **Decision.** Upamanyu via coordinator-E, #85 7400889674 and 7401319480.
+
 ## 2026-12-04: `membership.RaftCluster.Recover.specFolded` (PROPOSED, a `?` of the server's Link) is under-premised: its owned case claims the local member among the loaded ones with no basis, reads with an owned slot where the members' read wants the pool, and neither case has the schema package's init, the cluster buckets' claim tokens or `P.has clusterBI` (b1-recover)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__RecoverFolded.lean`
@@ -14784,6 +14822,20 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`grpc.decodeBinHeader`) drops the new conjunct. `stdDecInit` (the auth store's) is unchanged. New variant specs
   `grpc.decodeBinHeaderE`/`grpc.decodeMetadataHeaderE` carry it to `operateHeaders`; the existing two are unchanged.
 - **Decision.** grpc lead 5 (zeldovich-proving-3, #81), option (A) of A7-PROPOSAL.md, 2026-12-04.
+## 2026-12-04: `etcdhttp.versionHandler.spec` (draft) narrowed to `/version` and the server (#85)
+
+- **Spec.** `etcdhttp.versionHandler.spec` (the #85 draft, unlinked: generic in `srvOk`, `handlerFnFor` at any `pat`,
+  premise `peerVersionProtoOk`, its statuses admitted at any request).
+- **Defect.** As `dgProtoOk` found for the downgrade handler, a protocol that admits `405`/`200` at any request is
+  not the raft member's (`raftProto`: a `GET` under the stream prefix must answer a stream's `200`); and `srvOk`
+  left open what `ClusterVersion()`/`StorageVersion()` need (the cluster field and `clusterVersionMono`; a reader
+  slot of `s.bemu`, which is exclusive, so a per-request resource, not part of a persistent `srvOk`).
+- **Evidence.** The proof on `i85-json/2026-12-04` (`Proof/.../etcdhttp/versionHandler.lean`), and
+  `PeerHandlerDefs.lean`'s `protoAdmitsAt` reasoning.
+- **Proposed change.** At `s` a `*EtcdServer` `sp`: `□ verSrvOk sp` (its cluster and `clusterVersionMono`), premise
+  `verProtoOk` (`protoAdmitsAt` at `/version`), `handlerFnFor` at `verPath` for any patterns, each request borrowing
+  `srvBemuReader sp`. Done on that branch.
+- **Decision.** #85 helper (proof-internal: an unlinked draft), for the #85 lead to confirm.
 ## 2026-12-04: `monitorReq` and `semverAtMostServer` gain the rendering's length bound (B7, `semver.NewVersion` restated)
 
 - **Spec.** `apply.semverAtMostServer` (`apply/InvRequest.lean`; an opaque until this entry, now a definition over
@@ -14826,3 +14878,61 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   unfolds `grpcFieldsMd` (`etc/importers.py --uses grpcFieldsMd`): nothing to re-prove.
 - **Decision.** grpc lead 5 (zeldovich-proving-3, #81), option 1 of H2-PROPOSAL.md, 2026-12-04, after the W5
   owner (#84) was told.
+## 2026-12-04: `memBucketsOk` defined (B1); `Recover.spec` takes B6′, `Recover.specFolded`'s owned case B9
+
+- **Spec.** `membership.memBucketsOk`/`clusterImageOk` (`InvRest.lean`; an opaque of the cluster `c` with no law
+  until this entry), and through it the axioms `membership.RaftCluster.Recover.wp_proof` (premise) and
+  `membership.clusterImageOk_restModel.wp_proof` (post); the pending hypothesis `Recover.specFolded`; the proved
+  specs `EtcdServer.applySnapshot.specSnapM`, `applyAll.specSnapM`, `bootstrappedCluster.Finalize.spec`.
+- **Defect.** No fact the `Recover` proof needs follows from an opaque with no law; and defined over the buckets
+  alone (as it must be), the opaque's docstring clauses about `c` (its local member among the members; the static
+  cluster's members with the directory's peer URLs) are lost, which makes `Recover.wp_proof` false at the
+  statement level: an image without the local member loads in Go and breaks `rcLocalIn`; an image with other peer
+  URLs makes `Members()` contradict `bootOk`'s persistent `Hmembers`. The ids-only premise B6 (as ruled on #50
+  7368519976) blocks the first, not the second.
+- **Evidence.** `notes/axiom-review/membuckets-def.md` (`examples/axiomcx/membucketsdef`, `TestImageFactsNotInDefinition`
+  (a), (b); `TestDefImagesRecover`, `TestKeyIdMismatch`, `TestInvalidUTF8`); `notes/recover-proof.md`, "B1 (2026-12-04)".
+- **Change.** `memBucketsOk ms mem rem cl` the packet's five clauses (`c` dropped: `clusterImageOk r ms`), with
+  `apply.clusterDowngradeKey`, `apply.MemberM.utf8Ok`. **B6′**: `Recover.spec` takes `∀ k, (mem' !! k).map
+  peerURLs = (mem !! k).map peerURLs` (the image's members the in-memory ones, by id and peer URLs), and so does
+  `specFolded`'s shared case; its docstring and `notes/membership-plan.md` name its limit (static membership:
+  `MemberUpdate` breaks it; to be generalized with the membership work). **B9**: `specFolded`'s owned case takes
+  `(mem' !! lid).isSome ∧ size mem' ≤ 2^62`. Discharges, all proved, no new trust: `applySnapshot.specSnapM`
+  gains `hpeer` (the image's members `r0`'s by peer URLs), from `snapRecv_imageR`/`snapRecv_imageOnR` (now also
+  returning it, from the model lemma `committed_peerURLs_eq`: the rest model's members' peer URLs at any committed
+  log are the boot log's), with `applyAll.specSnapM`'s members premise widened from ids to peer URLs
+  (`restReplay_memPeers`, `srvRestR_img`); `Finalize.spec`'s restart premise gains B9, from `bootClusterImageR`'s
+  premises (`restModel_local_size`). Trust: −1 opaque (`membership.memBucketsOk`).
+- **Decision.** Approved by coordinator-E, #50 7402647883 (the packet, with B6′ and B9; the limit recorded as a
+  named limit).
+## 2026-12-04: `Recover.spec`/`specFolded` take the cluster buckets' claim tokens and `d.P.has clusterBI` (B5, B8)
+
+- **Spec.** `membership.RaftCluster.Recover.spec` (the statement of the axiom `Recover.wp_proof`) and the pending
+  hypothesis `Recover.specFolded` (both cases), `Spec/.../api/membership/RaftCluster__Recover{,Folded}.lean`.
+- **Defect.** The two reads of the `cluster` bucket in `UnsafeLoad`, once proved (`ClusterVersionFromBackend`,
+  `DowngradeInfoFromBackend`), go through the idle-read law `backend.rtHeld_rbOwnIn_idle`, which takes the bucket's
+  claim token with its idle part, and `readTx.UnsafeRange.spec`, which takes `P.has bi`: `Recover.spec` takes neither,
+  so `Recover.wp_proof` could not be proved from those reads.
+- **Evidence.** `notes/recover-proof.md`, B5 and B8; the proofs `schema.membershipBackend.{ClusterVersionFromBackend,
+  DowngradeInfoFromBackend}.wp_proof` (this branch) use exactly these.
+- **Change.** Both specs take `d.P.has mvcc.clusterBI` (a premise) and `backend.rbClaimToks d.γB d.P
+  membership.clusterBkts` (in the pre, given back in the post). Callers: `applySnapshot` (`SnapApplyWalk.lean`) keeps the
+  new backend's cluster buckets' tokens apart from the alarm and auth buckets' (where it dropped them), and `hmbP.2.2`;
+  `Finalize`'s restart arm splits them off `newPostKM`'s `rbClaimToks (fun _ => True)` and rejoins them after, and its
+  premise `d.P.has clusterBI`. A precondition strengthening of the axiom being retired; no axiom or premise of a
+  top-level statement added.
+- **Decision.** coordinator-E, #50 7399466943 ("B5/B8/B10 and the ledger's premise fixes: proof work").
+## 2026-12-04: `schema.membershipBackend.ClusterVersionFromBackend`/`DowngradeInfoFromBackend` specified (recover-b5)
+
+- **Spec.** New: `Spec/.../storage/schema/membershipBackend__{ClusterVersionFromBackend,DowngradeInfoFromBackend}.lean`
+  (the SpecPlan's `SpecPlan/Spec/.../schema/membershipBackend__*.lean` are their targets).
+- **Defect.** None (new specs). Differences from the SpecPlan's: over the real backend's ghost names (`rbOwnIn`/
+  `rbClaimToks` of the `cluster` bucket, a reader slot `rdTok` with an open share, as the owned case of
+  `Recover.specFolded` holds them; a pooled caller borrows a slot with `rdTok_borrow`) instead of `memberBkts`; the
+  version's premise is that the stored string parses (`semver.parse s`), the SpecPlan's that a modelled version
+  renders and parses back; `DowngradeInfoFromBackend` only the case of no stored record (the SpecPlan's `cb.dg = none`),
+  the case `Recover` needs (`memBucketsOk`: "no downgrade record"), so that the `json.Unmarshal` of the record is never
+  reached.
+- **Evidence.** Proved from the bodies (`Proof/.../schema/membershipBackend__*.lean`), linked (`etcdserver/Link.lean`).
+- **Change.** New specs; `schemaInit` (B10) gains the two key names they read.
+- **Decision.** coordinator-E, #50 7399466943.

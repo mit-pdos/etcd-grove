@@ -41,6 +41,7 @@ public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Perennial.Proof.time.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Net.Statement.DistBridgeExts
+public import Net.Statement.DistCrashAdequacy
 
 @[expose] public section
 
@@ -103,22 +104,23 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     (Hdbo : storage.diskOk)
     (Hbg : etcdstart.BootGo1 name peer client id ctxs boot) (Hfips : crypto.fips140.GodebugFips140Off)
     (σm : state) (Hm : MemberFiles σm)
-    (HEnv : σm.env go!"ETCD_VERIFY" = go!"") (Hbl : σm.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HEnv : (extLocal Fs.fsExt σm.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σm.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS] (c : etcd_dist.ClusterNames) :
     DistBootWpST putgetThreads putgetSteps (bootMember peer client) σm
       (memberShareIf (GF := putgetGF) peer client c ctxs boot id) := by
-  intro hG hGG hL hE hrb hT
+  intro hG hGG hL hrb hT
   unfold putgetSteps at hrb
   unfold putgetThreads at hT
-  obtain ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
+  obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
-  letI hG : HeapGS .hasLC putgetGF := ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC putgetGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
   haveI : ReceiptBoundLe putgetGF (2 ^ 62) := ⟨by omega⟩
   haveI : ReceiptBoundLe putgetGF (2 ^ 48) := ⟨hrb⟩
   haveI : ThreadBoundLe putgetGF (2 ^ 28) := ⟨Nat.le_of_eq hT⟩
   haveI := etcdFsSemOk
   iintro Hshare Hls Hgs Htok
+  icases Net.localStart_fsEnv σm.world $$ Hls with ⟨%hE, Hls⟩
   -- (prom-registry) the machine's registration rights: a fresh ghost map of its packages' IDs, the
   -- machine's registry name
   imod (prometheus.regKeys_alloc (GF := putgetGF)
