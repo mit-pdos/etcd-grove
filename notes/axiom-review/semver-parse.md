@@ -1,6 +1,6 @@
-# semver: pin `NewVersion`'s result to a pure model (B7), PROPOSED
+# semver: pin `NewVersion`'s result to a pure model (B7), APPLIED
 
-**Status: proposal for coordinator-E (#50), not applied.** This is the trust-boundary restatement that
+**Status: applied 2026-12-04** (approved verbatim by coordinator-E, #50 7399957543, on branch `b7-semver/2026-12-04`; one technical addition: `semverAtMostServer` takes `[GooseExts]`, as `semver.Version` does, so `rqOk`, `rqOkM`, `rqShape`, `monitorReq`, `entryOk` and the lemmas over them that were outside a `GooseExts` section take it too; their text is otherwise unchanged). Below, the proposal as reviewed: **(Was: proposal for coordinator-E (#50), not applied.)** This is the trust-boundary restatement that
 `notes/recover-proof.md`'s blocker B7 needs. Branch `b7-semver/2026-12-04` adds three things, and
 nothing in the built tree imports any of them:
 

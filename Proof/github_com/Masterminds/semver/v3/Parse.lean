@@ -1,7 +1,8 @@
 /-
-**What `semver.NewVersion` returns** (B7, 2026-12-04, `notes/axiom-review/semver-parse.md`; PROPOSED:
-no spec or axiom names it yet): `semver.parse s`, a pure model of semver v3.5.0's `NewVersion`
-(`version.go:179-305`) at its defaults (`CoerceNewVersion = true`, so `coerceNewVersion`). Lean-first.
+**What `semver.NewVersion` returns** (B7, 2026-12-04, `notes/axiom-review/semver-parse.md`, approved
+by coordinator-E on #50): `semver.parse s`, a pure model of semver v3.5.0's `NewVersion`
+(`version.go:179-305`) at its defaults (`CoerceNewVersion = true`, so `coerceNewVersion`), which
+`semver.NewVersion`'s trust-boundary spec returns; trusted text. Lean-first.
 
 `NewVersion(s)` refuses a string longer than `MaxVersionLen` (256 bytes); else it matches
 `looseVersionRegex`, `^v?([0-9]+)(\.[0-9]+)?(\.[0-9]+)?(-([0-9A-Za-z\-]+(\.[0-9A-Za-z\-]+)*))?(\+([0-9A-Za-z\-]+(\.[0-9A-Za-z\-]+)*))?$`,
@@ -14,9 +15,10 @@ the metadata have none), the numbers up to the first `-` (they have none), the p
 and the metadata after the `+`. `parse` follows that reading.
 
 Evidence: `examples/axiomcx/semverparse` (the definition transliterated to Go, compared with the real
-`NewVersion` on edge cases, every string up to length 6 over `0 1 9 . - + v a`, and 500000 random
-strings, all six fields); the `example`s below are the Lean side of the transliteration on edge
-cases, with the fields the real `NewVersion` gives.
+`NewVersion` by its `go test` on edge cases, every string up to length 6 over `0 1 9 . - + v a`, and
+500000 random strings, all six fields); the `example`s below are the Lean side of the
+transliteration on edge cases, with the fields the real `NewVersion` gives. The Lean text and the
+Go transliteration agree on those examples and by reading, not by proof (the review's caveat 2).
 -/
 module
 
@@ -80,7 +82,10 @@ def parseFields (s : GoString) : Option (w64 × w64 × w64 × GoString × GoStri
   else none
 
 /-- **`semver.NewVersion(s)`**: `some` of the version it returns (`parseFields`, and `s` as
-`original`), `none` if it returns an error. -/
+`original`), `none` if it returns an error. Trusted (`semver.NewVersion.spec` returns it); its
+evidence is `examples/axiomcx/semverparse` (`go test`: its transliteration of this model agrees with
+the real `NewVersion`) and its review `notes/axiom-review/semver-parse.md`. Holds at
+`CoerceNewVersion`'s default, which no translated code can change. -/
 def parse [GooseExts] (s : GoString) : Option github_com.Masterminds.semver.v3.Version :=
   (parseFields s).map fun f => ⟨f.1, f.2.1, f.2.2.1, f.2.2.2.1, f.2.2.2.2, s⟩
 

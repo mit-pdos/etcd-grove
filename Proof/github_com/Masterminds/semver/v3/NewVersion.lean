@@ -27,8 +27,11 @@ variable [package_sem : github_com.Masterminds.semver.v3.Assumptions]
 `ErrVersionTooLong` past `MaxVersionLen`; else (`CoerceNewVersion`, true by default) the result of
 `coerceNewVersion`, or of `StrictNewVersion`: on a match of its regular expression a fresh
 `&Version{...}` and `nil`, else `nil` and a non-nil error (`ErrInvalidSemVer`, or a
-`fmt.Errorf` of a number that does not parse); it does not panic. That `s` parses is what
-`apply.semverValid s` names, and the version is `s`'s (`apply.semverIs`). -/
+`fmt.Errorf` of a number that does not parse); it does not panic. The version is `semver.parse s`
+(`Parse.lean`, the model of `coerceNewVersion`, checked against the real `NewVersion` by
+`examples/axiomcx/semverparse`; B7, 2026-12-04, `notes/axiom-review/semver-parse.md`), the error
+exactly when `semver.parse s = none`. Holds while nothing writes `CoerceNewVersion` (a goose
+`[[skip]]`: no translated code can). -/
 axiom semver.NewVersion.wp_proof : semver.NewVersion.spec (GF := GF) (hG := hG)
 
 end proof

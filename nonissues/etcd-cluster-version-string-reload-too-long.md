@@ -20,7 +20,8 @@ input. The behavior is shown with etcd's real functions (`MustParse`, `MustDetec
 
 ## Proof
 
-no: the restated `apply.semverAtMostServer` (`notes/axiom-review/semver-parse.md`, PROPOSED) requires the
-rendering to be at most 256 bytes. It is a premise the monitor meets. Today's opaque text did not exclude
-the case, so `clusterImageOk_restModel` with `Recover` was false at the statement level, though no program
-reaches it.
+no: the restated `apply.semverAtMostServer` (`notes/axiom-review/semver-parse.md`, applied 2026-12-04,
+approved by coordinator-E on #50, 7399957543; ledger entry in `notes/specs-only/ledger.md`) requires the
+rendering to be at most 256 bytes. It is a premise the monitor meets. The opaque text before it did not
+exclude the case, so `clusterImageOk_restModel` with `Recover` was false at the statement level, though no
+program reaches it.

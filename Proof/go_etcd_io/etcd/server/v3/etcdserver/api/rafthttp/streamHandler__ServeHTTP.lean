@@ -20,7 +20,7 @@ public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Error
 public import Spec.path.Dir
 public import Spec.path.Base
-public import Proof.github_com.Masterminds.semver.v3.Simple
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Perennial.Spec.strings.Split
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
 
@@ -298,7 +298,7 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
     apply verHdrOk_set _ _ _ (by decide)
     right
     rw [http.hdrGet_hdrSet_eq]
-    exact semver.semverValid_simple _ (by decide)
+    decide
   have Hrok : http.respHdrsOk (http.hdrSet (http.hdrSet [] go!"X-Server-Version" go!"3.8.0-alpha.0")
       go!"X-Etcd-Cluster-ID" cs) :=
     respHdrsOk_set_raft _ _ _ (Or.inl rfl)

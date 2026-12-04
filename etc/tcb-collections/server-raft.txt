@@ -11,7 +11,6 @@ roots raftNode\.wp_
 roots \bwp_updateCommittedIndex$
 opaque apply.irrDecodeRest
 opaque apply.memberEnc
-opaque apply.semverNorm
 opaque membership.membersOf
 opaque prometheus.vecLabels
 opaque snap.dirReadOk

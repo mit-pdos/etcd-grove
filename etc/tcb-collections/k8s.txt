@@ -58,8 +58,6 @@ axiom wait.Jitter.wp_proof
 axiom withVersion.wp_proof
 opaque Perennial.encoding.json.tokJson
 opaque apply.irrDecodeRest
-opaque apply.semverAtMostServer
-opaque apply.semverValid
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf
