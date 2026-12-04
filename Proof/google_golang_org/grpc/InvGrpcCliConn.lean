@@ -23,9 +23,11 @@ module
 
 public import Proof.google_golang_org.grpc.InvGrpcSrvConn
 public import Proof.google_golang_org.grpc.InvDial
+import all Proof.google_golang_org.grpc.InvGrpcCallLib
 
 @[expose] public section
 
+set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false
 
 noncomputable section
@@ -136,6 +138,315 @@ theorem cliConnMu_give (γ : GrpcConnNames) (conn : Loc) (addrs : List GoString)
     iframe
 
 end defs
+
+
+/-! ## The wire, the channels and the stream's handle (rows 10-12 of the design)
+
+* `cliSent Svc cn fs κ ent W up cw` (persistent): the client wrote, on `cn`, its preface, the head
+  `fs` (which opened the call `κ` of the entry `ent`: `callHeadIs`), `up` data frames, each a request
+  of the up queue at its position, and the close frame exactly when `cw`, whose up queue is then
+  closed after as many requests.
+* `cliWireLk Svc Pc cn fs κ ent γ` (`s.wmu`'s lock invariant, after the design's C-E2): the dialer's
+  `sendTok` at the bytes written `W`, the wire lock's halves of the send counters `γ.up` (data frames)
+  and `γ.cw` (close frame written), and one of three arms: the bare preface before the head (with
+  `γ.hd`, whole, at `false`); the head and frames with their facts (`γ.hd` persistent at `true`); or
+  the end closed (`endClosedLb`), after which a `Write` writes nothing.
+* `cliChans s cs γ σ` (in `s.mu`'s meaning): the header channel, `Pending` with `recvCompress`
+  owned while `headerChanClosed` is false, `Done` after (its payload: `recvCompress` frozen,
+  the design's C-F7); the `done` channel, `Pending` with `γ.en` whole at `false` while the state is
+  not `streamDone`, `Done` with `γ.en` persistent at `true` after.
+* `cliStreamH s cs Svc Pc fs κ ent γ E I` (persistent): the stream's read-only fields, its
+  connection, the `ClientConn`'s core (for `removeStream`), its queue (items' meaning `I`), its
+  channels, and its two locks (`s.mu`'s meaning `cliChans ∗ E`).
+* `cliRstOk γ`: the witness `closeStream(…, rst = true)` takes (the design's G1): the head was
+  written, or the stream has ended (then `closeStream` returns before writing).
+-/
+
+/-- **A client stream's ghost names** (see above). -/
+structure CliConnNames where
+  up : GName
+  cw : GName
+  hd : GName
+  en : GName
+  hch : ChanNames
+  dch : ChanNames
+
+/-- **A client stream's read-only facts**: the `ClientConn` `cc`; the connection `cn`, whose dialer's
+end (`false`) is the `*TCPConn` `c`, dialed to `a`, with the addresses `la`, `ra`; the attempt's
+context `ctx`, the method, the receive limit; the queue `q`; the header and `done` channels. -/
+structure CliStream [GooseExts] where
+  cc : Loc
+  cn : Nat
+  c : Loc
+  a : GoString
+  la : GoInterface
+  ra : GoInterface
+  ctx : GoInterface
+  method : GoString
+  maxRecv : w64
+  q : Loc
+  hch : GoChan
+  dch : GoChan
+
+section wire
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [HasExt netExt] [π : NetProtoGS] [σs : NetSlotGS]
+
+/-- The `net.Conn` a client stream holds: its `*TCPConn`. -/
+abbrev CliStream.conn (cs : CliStream) : GoInterface :=
+  interface.mkOk (go.GoType.PointerType net.TCPConn.ty) #cs.c
+
+/-- **What the client wrote after its preface** (see the section's docstring). -/
+def cliSent (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoString)) (κ : CallNames)
+    (ent : GrpcSvcEntry GF) (W : List w8) (up : Nat) (cw : Bool) : IProp GF :=
+  iprop(□ ∃ (ds : List (List w8)) (c : List w8),
+    ⌜W = clientPrefaceBytes ++ headFrame fs ++ (ds.map dataFrame).flatten ++ c ∧ headOk fs ∧
+      headKeysLower fs ∧ (∀ bs ∈ ds, bs.length < 2 ^ 32) ∧ ds.length = up ∧
+      ((c = [] ∧ cw = false) ∨ (c = closeFrame ∧ cw = true))⌝ ∗
+    callHeadIs Svc cn fs κ ent ∗
+    □ ([∗list] i ↦ bs ∈ ds, ∃ m : ent.wq.M, upAt (Req := ProtoWire.msg (GF := GF) ent.wq) κ.s i m ∗
+        ⌜protoEncodes ent.wq.ty (ent.wq.tree m) bs⌝) ∗
+    (⌜c = []⌝ ∨ ⌜c = closeFrame⌝ ∗ ∃ L : List ent.wq.M,
+      upClosed (Req := ProtoWire.msg (GF := GF) ent.wq) κ.s L ∗
+      upLb (Req := ProtoWire.msg (GF := GF) ent.wq) κ.s L ∗ ⌜L.length = ds.length⌝))
+
+instance cliSent_persistent Svc cn fs κ ent W up cw :
+    Persistent (cliSent (GF := GF) Svc cn fs κ ent W up cw) := by
+  unfold cliSent; infer_instance
+
+/-- **The wire, under `s.wmu`** (see the section's docstring). -/
+def cliWireLk (Svc : GrpcSvc GF) (Pc : Proto GF) (cn : Nat) (fs : List (GoString × GoString))
+    (κ : CallNames) (ent : GrpcSvcEntry GF) (γ : CliConnNames) : IProp GF :=
+  iprop(∃ (W : List w8) (up : Nat) (cw : Bool),
+    sendTok (Gg := hG.goose_globalGS) cn false Pc W ∗
+    dghostVar γ.up (DFrac.own (1 : Qp).half) up ∗ dghostVar γ.cw (DFrac.own (1 : Qp).half) cw ∗
+    ((⌜W = clientPrefaceBytes⌝ ∗ dghostVar γ.hd (DFrac.own 1) false) ∨
+     (⌜Pc = grpcCliP Svc⌝ ∗ dghostVar γ.hd DFrac.discard true ∗ cliSent Svc cn fs κ ent W up cw) ∨
+     endClosedLb (Gg := hG.goose_globalGS) cn false))
+
+/-- The frames' protocol fact, with a cancel or not at the end. -/
+theorem cliSent_P (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoString)) (κ : CallNames)
+    (ent : GrpcSvcEntry GF) (W : List w8) (up : Nat) (cw : Bool) (x : List w8)
+    (hx : x = [] ∨ x = cancelFrame) :
+    cliSent Svc cn fs κ ent W up cw ⊢ grpcCliP Svc cn (W ++ x) := by
+  unfold cliSent grpcCliP cliFramesOk
+  iintro #⟨%ds, %c, ⟨%hW, %hok, %hlow, %hds, %hup, %hc⟩, #Hh, #Hds, #Hc⟩
+  iright
+  iexists fs, κ, ent, (ds.map dataFrame).flatten ++ c ++ x
+  isplitr
+  · ipureintro
+    refine ⟨?_, hok, hlow⟩
+    subst hW; simp
+  iframe Hh
+  imodintro
+  iexists ds, c, x
+  isplitr
+  · ipureintro; exact ⟨List.prefix_refl _, hds, hx⟩
+  iframe Hds
+  icases Hc with (%h | ⟨%h, %L, #H1, #H2, %h3⟩)
+  · ileft; ipureintro; exact h
+  · iright
+    isplitr
+    · ipureintro; exact h
+    iexists L
+    iframe H1 H2
+    ipureintro; exact h3
+
+/-- One more data frame, a request of the up queue at the position `up`. -/
+theorem cliSent_data (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoString)) (κ : CallNames)
+    (ent : GrpcSvcEntry GF) (W : List w8) (up : Nat) (bs : List w8) (m : ent.wq.M)
+    (hbs : bs.length < 2 ^ 32) (henc : protoEncodes ent.wq.ty (ent.wq.tree m) bs) :
+    cliSent Svc cn fs κ ent W up false ∗
+      upAt (Req := ProtoWire.msg (GF := GF) ent.wq) κ.s up m ⊢
+      cliSent Svc cn fs κ ent (W ++ dataFrame bs) (up + 1) false := by
+  unfold cliSent
+  iintro ⟨#⟨%ds, %c, ⟨%hW, %hok, %hlow, %hds, %hup, %hc⟩, #Hh, #Hds, #Hc⟩, #Hm⟩
+  have hc0 : c = [] := by
+    rcases hc with ⟨h, -⟩ | ⟨-, h⟩
+    · exact h
+    · cases h
+  imodintro
+  iexists ds ++ [bs], []
+  isplitr
+  · ipureintro
+    refine ⟨?_, hok, hlow, ?_, ?_, .inl ⟨rfl, rfl⟩⟩
+    · subst hW hc0; simp
+    · intro b hb
+      simp only [List.mem_append, List.mem_singleton] at hb
+      rcases hb with h | rfl
+      · exact hds b h
+      · exact hbs
+    · simp [hup]
+  iframe Hh
+  isplitl
+  · imodintro
+    iapply BigSepL.bigSepL_snoc.2
+    iframe Hds
+    iexists m
+    rw [hup]
+    iframe Hm
+    ipureintro; exact henc
+  · ileft; ipureintro; rfl
+
+/-- The close frame, the up queue closed after the `up` requests sent. -/
+theorem cliSent_close (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoString)) (κ : CallNames)
+    (ent : GrpcSvcEntry GF) (W : List w8) (up : Nat) (L : List ent.wq.M) (hL : L.length = up) :
+    cliSent Svc cn fs κ ent W up false ∗
+      upClosed (Req := ProtoWire.msg (GF := GF) ent.wq) κ.s L ∗
+      upLb (Req := ProtoWire.msg (GF := GF) ent.wq) κ.s L ⊢
+      cliSent Svc cn fs κ ent (W ++ closeFrame) up true := by
+  unfold cliSent
+  iintro ⟨#⟨%ds, %c, ⟨%hW, %hok, %hlow, %hds, %hup, %hc⟩, #Hh, #Hds, #Hc⟩, #H1, #H2⟩
+  have hc0 : c = [] := by
+    rcases hc with ⟨h, -⟩ | ⟨-, h⟩
+    · exact h
+    · cases h
+  imodintro
+  iexists ds, closeFrame
+  isplitr
+  · ipureintro
+    refine ⟨?_, hok, hlow, hds, hup, .inr ⟨rfl, rfl⟩⟩
+    subst hW hc0; simp
+  iframe Hh Hds
+  iright
+  isplitr
+  · ipureintro; rfl
+  iexists L
+  iframe H1 H2
+  ipureintro; omega
+
+/-- The header channel's payload: `recvCompress`, frozen at the channel's close (the design's C-F7). -/
+def cliHdrP (s : Loc) : IProp GF :=
+  iprop(∃ v : GoString,
+    structFieldRef google_golang_org.grpc.clientTransportStream go!"recvCompress" s ↦□ v)
+
+instance cliHdrP_persistent (s : Loc) : Persistent (cliHdrP (GF := GF) s) := by
+  unfold cliHdrP; infer_instance
+
+/-- **The channels, in `s.mu`'s meaning** (see the section's docstring). -/
+def cliChans (s : Loc) (cs : CliStream) (γ : CliConnNames) (σ : CliSt) : IProp GF :=
+  iprop((if σ.hcc then ownBroadcastChan cs.hch γ.hch (cliHdrP s) .Done
+         else (∃ v : GoString,
+            structFieldRef google_golang_org.grpc.clientTransportStream go!"recvCompress" s ↦ v) ∗
+          ownBroadcastChan cs.hch γ.hch (cliHdrP s) .Pending) ∗
+    (if σ.state = W32 3 then ownBroadcastChan cs.dch γ.dch iprop(True) .Done ∗
+        dghostVar γ.en DFrac.discard true
+     else ownBroadcastChan cs.dch γ.dch iprop(True) .Pending ∗ dghostVar γ.en (DFrac.own 1) false))
+
+/-- **A client stream's persistent handle** (see the section's docstring). -/
+def cliStreamH (s : Loc) (cs : CliStream) (Svc : GrpcSvc GF) (Pc : Proto GF)
+    (fs : List (GoString × GoString)) (κ : CallNames) (ent : GrpcSvcEntry GF) (γ : CliConnNames)
+    (E : CliSt → IProp GF) (I : List google_golang_org.grpc.recvMsg → IProp GF) : IProp GF :=
+  iprop(∃ (γc : GrpcConnNames) (addrs : List GoString) (ics : List GoFunc) (dopts : List GoInterface)
+      (Ok : IProp GF → Prop),
+    structFieldRef google_golang_org.grpc.clientTransportStream go!"cc" s ↦□ cs.cc ∗
+    structFieldRef google_golang_org.grpc.clientTransportStream go!"conn" s ↦□ cs.conn ∗
+    structFieldRef google_golang_org.grpc.clientTransportStream go!"ctx" s ↦□ cs.ctx ∗
+    structFieldRef google_golang_org.grpc.clientTransportStream go!"method" s ↦□ cs.method ∗
+    structFieldRef google_golang_org.grpc.clientTransportStream go!"maxRecv" s ↦□ cs.maxRecv ∗
+    structFieldRef google_golang_org.grpc.clientTransportStream go!"recv" s ↦□ cs.q ∗
+    structFieldRef google_golang_org.grpc.clientTransportStream go!"headerChan" s ↦□ cs.hch ∗
+    structFieldRef google_golang_org.grpc.clientTransportStream go!"done" s ↦□ cs.dch ∗
+    net.connAt cs.c cs.cn false cs.a cs.la cs.ra ∗ connIs (Gg := hG.goose_globalGS) cs.cn ∗
+    isRecvQueue cs.q I ∗ grpcConnCore cs.cc γc addrs ics dopts Ok ∗
+    ownBroadcastChan cs.hch γ.hch (cliHdrP s) .Unknown ∗
+    ownBroadcastChan cs.dch γ.dch iprop(True) .Unknown ∗
+    sync.isMutex (structFieldRef google_golang_org.grpc.clientTransportStream go!"wmu" s)
+      (cliWireLk Svc Pc cs.cn fs κ ent γ) ∗
+    cliStateMu s (fun σ => iprop(cliChans s cs γ σ ∗ E σ)))
+
+instance cliStreamH_persistent s cs Svc Pc fs κ ent γ E I :
+    Persistent (cliStreamH (GF := GF) s cs Svc Pc fs κ ent γ E I) := by
+  unfold cliStreamH; infer_instance
+
+/-- **`closeStream(…, rst = true)`'s witness** (the design's G1): the head was written, or the
+stream has ended. -/
+def cliRstOk (γ : CliConnNames) : IProp GF :=
+  iprop(dghostVar γ.hd DFrac.discard true ∨ dghostVar γ.en DFrac.discard true)
+
+instance cliRstOk_persistent γ : Persistent (cliRstOk (GF := GF) γ) := by
+  unfold cliRstOk; infer_instance
+
+/-- **The trailer metadata `closeStream` is given**: `nil` (no rows), or a map the caller owns. -/
+def cliMdOk (md : GoMap) (M : GMap GoString GoSlice) : IProp GF :=
+  iprop(⌜md = map.nil ∧ GMap.size M = 0⌝ ∨ ∃ dq : DFrac, md ↦${dq} M)
+
+/-- `len(mdata)` of `closeStream`'s metadata, and the model's bound on its size. -/
+theorem wp_cliMd_len (md : GoMap) (M : GMap GoString GoSlice) :
+    {{ cliMdOk (GF := GF) md M }}
+      (App (Val #(functions go.len [go.GoType.MapType go.string (go.GoType.SliceType go.string)]))
+        (Val #md))
+    {{ RET #(W64 (GMap.size M)); cliMdOk md M ∗ ⌜GMap.size M < 2 ^ 63⌝ }} := by
+  iintro %Φ Hmd HΦ
+  iunfold cliMdOk at Hmd
+  icases Hmd with (⟨%hnil, %hsz⟩ | ⟨%dq, Hm⟩)
+  · subst hnil
+    rw [hsz]
+    wp_auto
+    iapply HΦ
+    isplitl
+    · unfold cliMdOk; ileft; ipureintro; exact ⟨rfl, hsz⟩
+    · ipureintro; omega
+  · iapply (wp_map_len_lt (t := go.GoType.MapType go.string (go.GoType.SliceType go.string)) md M dq) $$ Hm
+    inext
+    iintro ⟨Hm, %h⟩
+    iapply HΦ
+    isplitl
+    · unfold cliMdOk; iright; iexists dq; iexact Hm
+    · ipureintro; exact h
+
+/-- While the stream is not done (`γ.en` whole at `false`), `cliRstOk` is the head's witness. -/
+theorem cliRstOk_live (γ : CliConnNames) (rst : Bool) :
+    dghostVar (GF := GF) γ.en (DFrac.own 1) false ∗ (⌜rst = false⌝ ∨ cliRstOk γ) ⊢
+      dghostVar γ.en (DFrac.own 1) false ∗ (⌜rst = false⌝ ∨ dghostVar γ.hd DFrac.discard true) := by
+  iintro ⟨Hen, Hr⟩
+  icases Hr with (%h | Hr)
+  · iframe Hen; ileft; ipureintro; exact h
+  · iunfold cliRstOk at Hr
+    icases Hr with (Hhd | Hen2)
+    · iframe Hen; iright; iexact Hhd
+    · icombine Hen Hen2 gives %h
+      obtain ⟨-, h⟩ := h
+      cases h
+
+/-- **The cancel frame's accessor under `s.wmu`** (`closeStream(…, rst = true)`): with the head
+written (`γ.hd` at `true`), the lock's arm is the head's, whose protocol takes a cancel at the end
+(`cliSent_P`), or the closed end's, where nothing is written (`write_acc_closed`). -/
+theorem cliWire_cancel_acc (Svc : GrpcSvc GF) (Pc : Proto GF) (cn : Nat)
+    (fs : List (GoString × GoString)) (κ : CallNames) (ent : GrpcSvcEntry GF) (γ : CliConnNames)
+    (W : List w8) (up : Nat) (cw : Bool) :
+    dghostVar γ.hd DFrac.discard true ∗
+      ((⌜W = clientPrefaceBytes⌝ ∗ dghostVar γ.hd (DFrac.own 1) false) ∨
+       (⌜Pc = grpcCliP Svc⌝ ∗ dghostVar γ.hd DFrac.discard true ∗ cliSent Svc cn fs κ ent W up cw) ∨
+       endClosedLb (Gg := hG.goose_globalGS) cn false) ⊢
+      □ (∀ (w rs : List w8), ⌜w ++ rs = cancelFrame⌝ -∗
+          writeP (Gg := hG.goose_globalGS) cn false Pc W w none -∗
+        |={⊤,∅}=> ∃ st0 d, netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn false st0 ∗
+          netDir (extGlobalGS netExt (G := hG.goose_globalGS)) cn false d ∗
+          ∀ k res d', ⌜WriteOutcome st0 d rs k res d'⌝ -∗
+            netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn false st0 -∗
+            netDir (extGlobalGS netExt (G := hG.goose_globalGS)) cn false d' ={∅,⊤}=∗
+              writeP (Gg := hG.goose_globalGS) cn false Pc W (w ++ rs.take k) res) := by
+  iintro ⟨#Hhd, Harm⟩
+  icases Harm with (⟨-, Hpre⟩ | ⟨%hP, -, #Hs⟩ | #Hcl)
+  · icombine Hhd Hpre gives %h
+    obtain ⟨-, h⟩ := h
+    cases h
+  · subst hP
+    ihave #HP := cliSent_P Svc cn fs κ ent W up cw cancelFrame (.inr rfl) $$ Hs
+    iapply write_acc (Gg := hG.goose_globalGS) cn false (grpcCliP Svc) W cancelFrame $$ HP
+  · iapply write_acc_closed (Gg := hG.goose_globalGS) cn false Pc W cancelFrame $$ Hcl
+
+end wire
+
+/-- **The state after `closeStream`** (from `σ`, not done): done, the status `st`, the trailer `trl`
+(the given metadata when it has rows, else the old one), the header channel closed (and, if it was
+not, no headers). -/
+def cliEndSt [GooseExts] (σ : CliSt) (st : Loc) (trl : GoMap) : CliSt :=
+  { σ with state := W32 3, st := st, trl := trl, hcc := true, nh := σ.nh || !σ.hcc }
 
 end EtcdGrove
 end Perennial
