@@ -15008,3 +15008,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   ptrUnmarshalRet …` (invalid bytes: an error, `*q` unchanged, the deposit back; `null`: `*q` nil; otherwise `*q` the
   existing or a fresh `T`, with `J`'s outcome). Stronger for every caller. The slice route (`*[]*T`) will be `.3`.
 - **Decision.** Coordinator's brief (json-routes, 2026-12-04): proof work, no trusted text changed.
+## 2026-12-04: `grpcInit` gains `errConnClosing` and `ErrClientConnClosing`
+
+- **Spec.** `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), grpc's package fact (`isPkgInit` of
+  `google.golang.org/grpc`), which every grpc spec's `isPkgInit` carries.
+- **Defect.** It held no fact of `errConnClosing` (`errors.New("grpc: the connection is closing")`) or
+  `ErrClientConnClosing` (`status.Error(codes.Canceled, "grpc: the client connection is closing")`), so no
+  proof could load them: `ClientConn.exitIdleMode` returns `errConnClosing` on a closed connection, and
+  `onCallBegin` returns `ErrClientConnClosing` and compares `exitIdleMode`'s error with `errConnClosing`
+  (`model_clientconn.go:203-209, 276-288`). The fresh-connection `exitIdleMode` spec never reaches the
+  closed arm; a general one does.
+- **Evidence.** helper c7 (`grpc/c7/ITEM2-STOP.md`): the translations of both functions load the two
+  globals; nothing in `Proof/`/`Spec/` mentioned them.
+- **Change.** Two read-only conjuncts, just before `defaultServerOptions`': `errConnClosing` holds its
+  `*errorString` `x` for good, with `x`'s message field `↦□` (as `errStreamDone`'s, plus the field, which
+  tells it apart from a fresh `errors.New`); `ErrClientConnClosing` holds a non-nil `*status.Error` value
+  for good with a gRPC status (exactly `errIllegalHeaderWrite`'s pure facts, from `status.Error.wp_linked`'s
+  post; its code `Canceled` is left out: `statusCodeIs` is defined after `grpcInit` in `Base.lean`, and
+  `onCallBegin`'s proof does not need it; a caller that does adds it then). Both proved from
+  their translated initializers (`etc/gen-init.py`; `Init`/`InitLinked` regenerated for the main tree and
+  QuePaxa). Stronger for every user of the fact; the users' `icases` patterns shifted accordingly.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (on c7's ITEM2-STOP).
