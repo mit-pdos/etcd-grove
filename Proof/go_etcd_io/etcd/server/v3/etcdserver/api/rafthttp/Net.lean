@@ -344,6 +344,20 @@ theorem snapDirPre_bare (sd : GoString) (γd : GName) (img : w64 → backend.Dat
   · iexists γk, γl, γh; iexact Hi
   · iexists γk, γl, γh, J, h; iframe Hi Hh Hl
 
+/-- (F1 option 2, 2026-12-04) **The bare handle from either handle** (the prefix's or the open one), which is kept: what
+a restart's image and `bootstrap`'s restart contracts hold. -/
+theorem snapDirPreOr_bare (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : w64 → IProp GF) :
+    snapDirPre (GF := GF) sd γd img Rm ∨ snapDirInvH sd γd img Rm ⊢
+      snapDirInvB sd γd img Rm ∗ (snapDirPre sd γd img Rm ∨ snapDirInvH sd γd img Rm) := by
+  iintro (H | #H)
+  · icases snapDirPre_bare sd γd img Rm $$ H with ⟨#Hb, H⟩
+    iframe Hb
+    ileft; iexact H
+  · ihave #Hb := snapDirInvH_bare sd γd img Rm $$ H
+    iframe Hb
+    iright; iexact H
+
 /-- **The prefix's token excludes the prefix's end** (F1 option 2): a holder of the open handle (`snapDirOpen γl`)
 and the prefix (`γl`'s whole token) are never both. -/
 theorem snapDirOpen_excl (γl : GName) :

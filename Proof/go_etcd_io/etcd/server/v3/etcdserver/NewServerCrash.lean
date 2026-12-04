@@ -94,7 +94,7 @@ theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG))
     -- files row); etcd-grove-03's srvCrashRows_filesRT supplies them (03's order: filesRT, areaHeld, restartDirs).
     sorry
   icases Hsh with ⟨Hrt, Hsh, Hrd⟩
-  imod srvCrashImageAt_disk γ ρo id cfg.DataDir' S σ i A D mb M ⊤ (by simp) (by simp) (by simp) HM0 $$ [Himg Hrt Hsh Hrd] with
+  imod srvCrashImageAt_disk γ ρo id cfg.DataDir' S σ i A D mb M ⊤ (by simp) (by simp) HM0 $$ [Himg Hrt Hsh Hrd] with
     (⟨Himg, %Hw, HcT⟩ | ⟨Himg, %hng⟩)
   · isplitr
     · rw [← HρRaft]; iexact Hsrl

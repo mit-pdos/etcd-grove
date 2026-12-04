@@ -90,15 +90,20 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         -- and removal counter `γm`, the counter's authority at most the backend's index plus one: what a torn
         -- restart's revival takes a `.snap.db` with; given back on success
         (⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          -- (F1 option 2, 2026-12-04) the prefix's handle (a crash image's) or the open one (a graceful stop's)
+          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
+            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
           monoNatAuthOwn γm 1 c) ∗
         -- (B2) the boot thread's token, lent and given back
         threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b ∗
-          memStorCells M ∗ monoNatAuthOwn γm 1 c) }}) ∗
+          memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}) ∗
   -- the `.snap.db` recovery (R3-34; `bootstrapCrashContract.recover`'s, with the changes of the first case)
   (□ ∀ (Hs : WalHist) (j : w64) (Ls : List EntryModel) (Ds : backend.Data) (R' : IProp GF) (a : WalA GF)
       (γd γm : GName) (c : Nat),
@@ -137,14 +142,19 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         -- (AR-10 graceful, 2026-12-04) the handle as the first case's, the counter at most the WAL's base plus one
         -- (the revival takes above it); given back on success
         (⌜γ.snapLoc id = some γd ∧ c ≤ σ.b + 1⌝ ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          -- (F1 option 2, 2026-12-04) the prefix's handle (a crash image's) or the open one (a graceful stop's)
+          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
+            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
           monoNatAuthOwn γm 1 c) ∗
         threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R' ∗
-          memStorCells M ∗ monoNatAuthOwn γm 1 c) }}))
+          memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}))
 
 instance bootstrapAtR_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
@@ -215,7 +225,6 @@ restatement, 2026-11-25, weakened those rows). -/
 theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
     (M : GMap Loc MemStorNamesRec) (E : CoPset) (hC : ↑srvConfN ⊆ E) (hL : ↑srvLogN ⊆ E)
-    (hS : ↑snapDirN ⊆ E)
     -- (AR-10 graceful, 2026-12-03) the crash image's registry empty (`NewServer.specC`'s premise), so
     -- that the graceful image's cells (`memStorCells`) are the empty map's
     (hM : M = ∅) :
@@ -265,9 +274,6 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   icases Hrow with (%Hrow | ⟨%j, %Hj, -, -⟩)
   rotate_left
   · iexfalso; ipureintro; omega
-  -- (F1 option 2, 2026-12-04) a graceful image's handle is the open one: the prefix's handle ended here
-  -- (`snapDirPre_open`), the restart's `bootstrapSnapshot` taking the open handle (its graceful route)
-  imod snapDirPre_open _ _ _ _ E hS $$ Hpre with #Hsdh
   imod nodeVacant_arm γ.cl id E $$ Hvac with ⟨%x, Hvac, Hct⟩
   ihave Hws := wal.stopImage_intro γ.cl S σ i Hw.1 hc Hw.2 $$ [Hcert Hl]
   · iframe Hcert Hl
@@ -286,7 +292,7 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   imod Hrd
   imodintro
   ileft
-  isplitl [Hvac HrS Hmv Hws Hreg HMc Hfiles Hrd Hmn]
+  isplitl [Hvac HrS Hmv Hws Hreg HMc Hfiles Hrd Hmn Hpre]
   · iframe Hvac HrS HA Hmv Hpair Hconf Hws Hreg HMc Hfiles Hrd
     isplitr
     · ipureintro; exact Hρ
@@ -297,7 +303,14 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
     isplitr
     · ipureintro; exact hcs
     iexists γd, γm, c
-    iframe Hsdh Hmn
+    -- (F1 option 2, 2026-12-04) the prefix's handle kept: the restart cleans the directory under the crash
+    -- route's law (`bootstrapSnapDirClean.spec`)
+    ihave Hpre : iprop(snapDirPre (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+        (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
+      snapDirInvH (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+        (fun j => monoNatLbOwn γm (uint.nat j + 1))) $$ [Hpre]
+    · ileft; iexact Hpre
+    iframe Hpre Hmn
     isplitr
     · ipureintro; exact Hsl
     ileft; ipureintro; exact Hrow
