@@ -4,6 +4,16 @@ Found by reading go1.27.3's `http.MaxBytesReader` while drafting its spec for #8
 (`leasehttp.leaseHandler.ServeHTTP`); not by the `axiom` skill. Status: **open**, reported on #85 to
 the R4 bundle's lead (zeldovich-coordinator) and to `Proof/net/http/Boundary.lean`'s owner (#84).
 
+**Retracted (2026-12-04, #85 7398020976): not a soundness gap.** What a client learns of a response's
+committed headers `hs` is `∃ hs, rhdr R hs ∧ srvView hs hc` (`roundTripperOk`), and `srvView` says
+nothing of the keys Go's server sets itself (`srvKeys`), `Connection` among them: no client can
+conclude from `rhdr` that a `Connection: close` reached it, and Go deleting it refutes no triple.
+Only `hdrsReady`'s docstring overclaimed ("which Go carries to the client unchanged"); it now
+excepts `srvKeys`. `respHdrsOk (hdrSet hs "Connection" "close")` holds, so the server's own
+`Connection: close` (`MaxBytesReader` past its limit) needs only `MaxBytesReader_spec` to state it and
+the protocol's `rhdr` to admit it. The proposed fix below is withdrawn; the Go test stays as the
+record of what Go does.
+
 ## The claim
 
 `http.respHdrsOk hs` (`Proof/net/http/Boundary.lean:444`) is what `hdrsReady` asks of the headers a

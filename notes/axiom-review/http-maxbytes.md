@@ -265,3 +265,13 @@ Evidence: `examples/axiomcx/maxbytes/close_test.go`, go1.27.3:
     close_test.go:68: truncated: Close() = unexpected EOF (*errors.errorString)
 --- PASS: TestCloseTruncated (0.05s)
 ```
+
+## Where the statements went (2026-12-04, #85 R4)
+
+Written into `Proof/net/http/Boundary.lean`/`Axioms.lean` on `i85-r4-lease/2026-12-04` (off
+`i85-mux`), each marked "(#85 R4, pending Upamanyu's approval)": `MaxBytesReader_spec`
+(`MaxBytesReader_ok`) as revision 2 reviewed it; `ReqBodyClose_spec` (`ReqBodyClose_ok`) as revision 3
+did, its docstring with the 256 KiB bound; and the draft `bodyReaderIo_spec` folded into
+`bodyRead_spec`'s post (the lead's suggestion: `n ≤ len(p)`, `io.errAt mbErrTree`, `io.ptrTyped`), from
+which `bodyReader_readerOk` derives `io.readerOk` as a theorem. The `MaxBytesError.Error` spec was not
+needed (the lease handler answers with literal strings).

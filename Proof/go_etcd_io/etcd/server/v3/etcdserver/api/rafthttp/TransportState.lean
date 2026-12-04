@@ -87,21 +87,22 @@ theorem netHttpOk_of_dir (γn : NetNames GF) (lid : w64) (hd0 : γn.dir 0 = []) 
 host of the directory one of `a₁`, `a₂`, `a₃` and no member `0`, the program start's rights to listen at the three
 addresses and to fix their protocols reserve each for the raft protocol: the network's HTTP side for
 every member (`netHttpOk`), and for each address the right to listen at it reserved for HTTP (`httpAddrFree`, its net
-protocols set to net/http's, 2026-11-24: `http.reserveAddr`) and to serve it with the raft protocol (`httpProtoOwn`),
-for its member's listener (`net.Listen.specHttp`, `http.register`). -/
+protocols set to net/http's, 2026-11-24: `http.reserveAddr_at`) and its raft protocol (`httpProtoAtG`; until #84 S3,
+2026-12-04, the right `httpProtoOwn`), for its member's listener (`net.Listen.specHttp`, `http.httpListenerAt`). Each
+address dialed directly (`http.proxyOk`, program start's loopback literals; until 2026-12-04 the right `httpProtoFree`). -/
 theorem netHttp_reserve3 (γn : NetNames GF) (a₁ a₂ a₃ : GoString) (hd0 : γn.dir 0 = [])
     (hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ γn.dir i → h = a₁ ∨ h = a₂ ∨ h = a₃) :
     ⊢ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
-      (netAddrFree a₁ ∗ httpProtoFree a₁) -∗ (netAddrFree a₂ ∗ httpProtoFree a₂) -∗
-      (netAddrFree a₃ ∗ httpProtoFree a₃) ={⊤}=∗
+      (netAddrFree a₁ ∗ http.proxyOk a₁) -∗ (netAddrFree a₂ ∗ http.proxyOk a₂) -∗
+      (netAddrFree a₃ ∗ http.proxyOk a₃) ={⊤}=∗
       (□ ∀ lid : w64, netHttpOk γn lid) ∗
-        (http.httpAddrFree a₁ ∗ http.httpProtoOwn a₁ (raftProto (netRh γn))) ∗
-        (http.httpAddrFree a₂ ∗ http.httpProtoOwn a₂ (raftProto (netRh γn))) ∗
-        (http.httpAddrFree a₃ ∗ http.httpProtoOwn a₃ (raftProto (netRh γn))) := by
+        (http.httpAddrFree a₁ ∗ http.httpProtoAtG a₁ (raftProto (netRh γn))) ∗
+        (http.httpAddrFree a₂ ∗ http.httpProtoAtG a₂ (raftProto (netRh γn))) ∗
+        (http.httpAddrFree a₃ ∗ http.httpProtoAtG a₃ (raftProto (netRh γn))) := by
   iintro #Hreg ⟨Ha₁, Hf₁⟩ ⟨Ha₂, Hf₂⟩ ⟨Ha₃, Hf₃⟩
-  imod (http.reserveAddr ⊤ a₁ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₁ Hf₁ with ⟨#Hat₁, Ha₁, Ho₁⟩
-  imod (http.reserveAddr ⊤ a₂ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₂ Hf₂ with ⟨#Hat₂, Ha₂, Ho₂⟩
-  imod (http.reserveAddr ⊤ a₃ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₃ Hf₃ with ⟨#Hat₃, Ha₃, Ho₃⟩
+  imod (http.reserveAddr_at ⊤ a₁ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₁ Hf₁ with ⟨#Hat₁, Ha₁, Ho₁⟩
+  imod (http.reserveAddr_at ⊤ a₂ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₂ Hf₂ with ⟨#Hat₂, Ha₂, Ho₂⟩
+  imod (http.reserveAddr_at ⊤ a₃ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₃ Hf₃ with ⟨#Hat₃, Ha₃, Ho₃⟩
   imodintro
   iframe Ha₁ Ho₁ Ha₂ Ho₂ Ha₃ Ho₃
   iintro !> %lid

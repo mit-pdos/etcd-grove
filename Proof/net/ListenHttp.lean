@@ -37,7 +37,9 @@ theorem net.Listen.wp_proofHttp
   iunfold http.httpAddrFree at Hfree
   icases Hfree with ⟨Hclaim, #Hnet⟩
   iunfold http.httpAddrNet at Hnet
-  icases Hnet with ⟨%hX, %π, #Hp⟩
+  icases Hnet with ⟨%P, #Hnet⟩
+  iunfold http.httpProtoAtG at Hnet
+  icases Hnet with ⟨-, %hX, %π, #Hp⟩
   haveI : HasExt netExt := hX
   ihave %Hok := addrTok_ok (GF := GF) addr $$ [Hp]
   · iapply addrProto_tok $$ Hp

@@ -6,6 +6,8 @@ translate = ["!*",
   # (metric-vecs, 2026-11-19) metrics.go: the cluster version's gauge vector, over prometheus's `NewGaugeVec` spec
   "ClusterVersionMetrics",
   "ShouldApplyV3", "ApplyBoth", "ApplyV2storeOnly", "RaftCluster.ID",
+  # (#85, 2026-12-04) the downgrade handler's read of the cluster's downgrade info
+  "RaftCluster.DowngradeInfo",
   "RaftCluster.Members", "Member.Clone",
   # (prove-srvloops, 2026-11-21) the leader lookup of the server's `waitLeader`
   "RaftCluster.Member", "MembersByID.Len", "MembersByID.Less", "MembersByID.Swap",

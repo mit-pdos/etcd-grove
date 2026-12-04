@@ -130,7 +130,8 @@ opaque backend.readerStreams
 opaque context.madeCancelCtxRaw
 opaque http.bodyReader
 opaque http.bodyStreamRaw
-opaque http.httpProtoAtRaw
+opaque http.httpCliP
+opaque http.httpSrvP
 opaque http.muxOwn
 opaque http.netErrRaw
 opaque http.reqCtxRaw
