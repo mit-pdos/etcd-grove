@@ -993,3 +993,8 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeRequest__PbModelSize.lean
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmResponse__PbModelAppend.lean AlarmResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmResponse__PbModelSize.lean AlarmResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmResponse__PbModelSize.lean AlarmResponse.PbModelSize.specOwned 1
+# DowngradeInfo (bool Enabled, string TargetVersion): DowngradeRequest's flat argument, unchanged (its files with the
+# enum a bool; Append under the string's UTF-8 premise) (batch I).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeInfo__PbModelAppend.lean DowngradeInfo.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeInfo__PbModelSize.lean DowngradeInfo.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeInfo__PbModelSize.lean DowngradeInfo.PbModelSize.specOwned 1
