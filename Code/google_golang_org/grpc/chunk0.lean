@@ -5824,7 +5824,7 @@ noncomputable def withBufferPool.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore DialOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad DialOption.ty))) (Var "$res0")))))
 
-/-- go: model_clientconn.go:71:6 -/
+/-- go: model_clientconn.go:72:6 -/
 noncomputable def newCCResolverWrapper.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cc"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ccResolverWrapper.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType ccResolverWrapper.ty)))) (Val #())))
@@ -5842,7 +5842,7 @@ noncomputable def newCCResolverWrapper.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- update records an update's addresses (or the resolver's error) and wakes the waiting attempts.
 
-    go: model_clientconn.go:76:31 -/
+    go: model_clientconn.go:77:31 -/
 noncomputable def ccResolverWrapper.update.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ccr"
   (Lam "addrs"
@@ -5888,8 +5888,14 @@ noncomputable def ccResolverWrapper.update.impl [GooseExts] [GoGlobalContext] : 
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.resolver.Address.ty))) (Var "a"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Address.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.google_golang_org.grpc.resolver.Address.ty (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Address.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.resolver.Address.ty))) (Var "a"))
+  (Let "$go" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ccResolverWrapper.ty) go!"eagerDial"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ccResolverWrapper.ty)))) (Var "ccr")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Address.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef ccResolverWrapper.ty go!"addrs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ccResolverWrapper.ty)))) (Var "ccr"))) (Var "$r0")))))
+  (Fork
+  (App (Var "$go") (Var "$a0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Address.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef ccResolverWrapper.ty go!"addrs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ccResolverWrapper.ty)))) (Var "ccr"))) (Var "$r0"))))))
   (App (Val doExecute)
   (Val #())))))
   (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Address.ty)))) (App (Val (GoInstruction (StructFieldRef ccResolverWrapper.ty go!"addrs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ccResolverWrapper.ty)))) (Var "ccr"))))
@@ -5931,11 +5937,97 @@ noncomputable def ccResolverWrapper.update.impl [GooseExts] [GoGlobalContext] : 
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef ccResolverWrapper.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ccResolverWrapper.ty)))) (Var "ccr")))) (Val #())))))))))
   (Val #())))))
 
+/-- eagerDial is the connection grpc-go's balancer makes to a newly reported address without any RPC
+    (MODEL: since 2026-12-04, #81's F1; until then the model dialed only for an RPC's attempt, so a
+    DialContext, or an RPC that failed before its pick, made no connection, where grpc-go writes its
+    preface). grpc-go v1.84.0: a resolver update (resolver_wrapper.go:129-143, UpdateState, and
+    clientconn.go:807-870, updateResolverStateAndUnlock) goes to the balancer
+    (balancer_wrapper.go:111, updateClientConnState): round_robin's endpointsharding builds a
+    pick_first child per endpoint (balancer/roundrobin/roundrobin.go:50-53,
+    balancer/endpointsharding/endpointsharding.go:137-145), and pick_first, the default policy too,
+    connects a SubConn for its first address at once (balancer/pickfirst/pickfirst.go:210-335,
+    UpdateClientConnState, startFirstPassLocked at :370-378, requestConnectionLocked at :508-535:
+    sd.subConn.Connect()), which dials and writes the client preface with no RPC
+    (clientconn.go:981-1000 connect, :1325 resetTransportAndUnlock, :1489 createTransport;
+    internal/transport/http2_client.go:431, t.conn.Write(clientPreface)). DialContext gets there
+    at once (clientconn.go:278-306: exitIdleMode, which starts the resolver). The model: one
+    connection attempt per newly reported address (dialAddr: the dial, the insecure handshake, the
+    client preface out and the server's SETTINGS in, as an attempt's), whose connection, if made,
+    is closed: the model's RPCs keep their own connections (one stream per connection), so this
+    connection only shows the network what grpc-go's subchannel shows it, a preface and nothing
+    else, held open (closing it later is a matter of timing: the goroutine may be scheduled
+    arbitrarily late) or closed. Then, at the model's choice, it dials again (grpc-go's subchannel
+    reconnects with backoff after a failure, and pick_first reconnects an idle SubConn; delays are
+    not modelled), unless the wrapper is closed (grpc-go shuts its subchannels down when the
+    ClientConn enters idleness or closes). Over-approximations: every reported address is dialed
+    (pick_first dials its next address only after a failure), and the dial may fail, so an address
+    may also see no connection. In Go the common side: one attempt.
+
+    go: model_clientconn.go:129:31 -/
+noncomputable def ccResolverWrapper.eagerDial.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ccr"
+  (Lam "addr"
+  (Seq (App (Val exceptionDo)
+  (Let "ccr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ccResolverWrapper.ty)))) (Var "ccr"))
+  (Let "addr" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.resolver.Address.ty))) (Var "addr"))
+  (App (App (App (Val doFor) (Lam BAnon
+  (Val #true))) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.resolver.Address.ty))) (Var "addr"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ClientConn.ty) go!"dialAddr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ClientConn.ty)))) (App (Val (GoInstruction (StructFieldRef ccResolverWrapper.ty go!"cc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ccResolverWrapper.ty)))) (Var "ccr"))))) (Var "$a0")))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "conn" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Conn.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef ccResolverWrapper.ty go!"closed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ccResolverWrapper.ty)))) (Var "ccr"))))
+  (Let "closed" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "closed"))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef ccResolverWrapper.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ccResolverWrapper.ty)))) (Var "ccr")))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "closed") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef ccResolverWrapper.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ccResolverWrapper.ty)))) (Var "ccr")))) (Val #()))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (FuncResolve modelChoose []))) (Val #())) (Val #())))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "conn"))) (Val #())))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r2")))))))
+  (App (Val doExecute)
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "conn") (Var "$r0"))))))))))))))))
+  (Lam BAnon
+  (Val #()))))))
+  (Val #()))))
+
 /-- UpdateState is resolver.ClientConn.UpdateState: the state's addresses, in Addresses and in
     Endpoints, are recorded. A service config is checked to be the model's (parseServiceConfig's
     result); it changes nothing.
 
-    go: model_clientconn.go:105:31 -/
+    go: model_clientconn.go:150:31 -/
 noncomputable def ccResolverWrapper.UpdateState.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ccr"
   (Lam "s"
@@ -6019,7 +6111,7 @@ noncomputable def ccResolverWrapper.UpdateState.impl [GooseExts] [GoGlobalContex
 
 /-- ReportError is resolver.ClientConn.ReportError.
 
-    go: model_clientconn.go:128:31 -/
+    go: model_clientconn.go:173:31 -/
 noncomputable def ccResolverWrapper.ReportError.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ccr"
   (Lam "err"
@@ -6034,7 +6126,7 @@ noncomputable def ccResolverWrapper.ReportError.impl [GooseExts] [GoGlobalContex
 
 /-- NewAddress is resolver.ClientConn.NewAddress.
 
-    go: model_clientconn.go:133:31 -/
+    go: model_clientconn.go:178:31 -/
 noncomputable def ccResolverWrapper.NewAddress.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ccr"
   (Lam "addrs"
@@ -6050,7 +6142,7 @@ noncomputable def ccResolverWrapper.NewAddress.impl [GooseExts] [GoGlobalContext
 
 /-- ParseServiceConfig is resolver.ClientConn.ParseServiceConfig.
 
-    go: model_clientconn.go:138:31 -/
+    go: model_clientconn.go:183:31 -/
 noncomputable def ccResolverWrapper.ParseServiceConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ccr"
   (Lam "scJSON"
@@ -6071,7 +6163,7 @@ noncomputable def ccResolverWrapper.ParseServiceConfig.impl [GooseExts] [GoGloba
 /-- resolveNow asks the resolver to resolve again (ccResolverWrapper.resolveNow), as grpc-go does
     when a connection attempt fails.
 
-    go: model_clientconn.go:144:31 -/
+    go: model_clientconn.go:189:31 -/
 noncomputable def ccResolverWrapper.resolveNow.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ccr"
   (Lam BAnon
@@ -6110,7 +6202,7 @@ noncomputable def ccResolverWrapper.resolveNow.impl [GooseExts] [GoGlobalContext
 /-- exitIdleMode builds the resolver if the ClientConn is idle (ClientConn.exitIdleMode, with the
     resolver wrapper's start). The resolver's Build may call the wrapper back.
 
-    go: model_clientconn.go:158:23 -/
+    go: model_clientconn.go:203:23 -/
 noncomputable def ClientConn.exitIdleMode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cc"
   (Lam BAnon
@@ -6238,7 +6330,7 @@ noncomputable def ClientConn.exitIdleMode.impl [GooseExts] [GoGlobalContext] : v
 
 /-- enterIdleMode closes the resolver (ClientConn.enterIdleMode); the next RPC builds a new one.
 
-    go: model_clientconn.go:198:23 -/
+    go: model_clientconn.go:243:23 -/
 noncomputable def ClientConn.enterIdleMode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cc"
   (Lam BAnon
@@ -6293,7 +6385,7 @@ noncomputable def ClientConn.enterIdleMode.impl [GooseExts] [GoGlobalContext] : 
 
 /-- close closes the resolver (ccResolverWrapper.close); called under cc.idleMu.
 
-    go: model_clientconn.go:215:31 -/
+    go: model_clientconn.go:260:31 -/
 noncomputable def ccResolverWrapper.close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ccr"
   (Lam BAnon
@@ -6336,7 +6428,7 @@ noncomputable def ccResolverWrapper.close.impl [GooseExts] [GoGlobalContext] : v
 
 /-- onCallBegin tracks an RPC's start (idle.Manager.OnCallBegin): the ClientConn leaves idleness.
 
-    go: model_clientconn.go:231:23 -/
+    go: model_clientconn.go:276:23 -/
 noncomputable def ClientConn.onCallBegin.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cc"
   (Lam BAnon
@@ -6391,7 +6483,7 @@ noncomputable def ClientConn.onCallBegin.impl [GooseExts] [GoGlobalContext] : va
 /-- onCallEnd tracks an RPC's end (idle.Manager.OnCallEnd): when none is left, the ClientConn may
     enter idleness (the model's choice).
 
-    go: model_clientconn.go:247:23 -/
+    go: model_clientconn.go:292:23 -/
 noncomputable def ClientConn.onCallEnd.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cc"
   (Lam BAnon
@@ -6421,7 +6513,7 @@ noncomputable def ClientConn.onCallEnd.impl [GooseExts] [GoGlobalContext] : val 
 /-- addStream registers an attempt's stream, whose connection Close closes; false if the
     ClientConn is closed.
 
-    go: model_clientconn.go:259:23 -/
+    go: model_clientconn.go:304:23 -/
 noncomputable def ClientConn.addStream.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cc"
   (Lam "s"
@@ -6462,7 +6554,7 @@ noncomputable def ClientConn.addStream.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef ClientConn.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ClientConn.ty)))) (Var "cc")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: model_clientconn.go:269:23 -/
+/-- go: model_clientconn.go:314:23 -/
 noncomputable def ClientConn.removeStream.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cc"
   (Lam "s"
@@ -6487,7 +6579,7 @@ noncomputable def ClientConn.removeStream.impl [GooseExts] [GoGlobalContext] : v
 /-- getTransportConn is an attempt's pick and connection (pickerWrapper.pick, with the subchannel's
     connection attempt, addrConn.createTransport and NewHTTP2Client's dial and handshake).
 
-    go: model_clientconn.go:279:23 -/
+    go: model_clientconn.go:324:23 -/
 noncomputable def ClientConn.getTransportConn.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cc"
   (Lam "ctx"
@@ -6921,7 +7013,7 @@ noncomputable def ClientConn.getTransportConn.impl [GooseExts] [GoGlobalContext]
 
 /-- abandonDial closes the connection of an attempt nobody waits for any more.
 
-    go: model_clientconn.go:376:6 -/
+    go: model_clientconn.go:421:6 -/
 noncomputable def abandonDial.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ch"
   (Seq (App (Val exceptionDo)
@@ -6945,7 +7037,7 @@ noncomputable def abandonDial.impl [GooseExts] [GoGlobalContext] : val :=
     the connect deadline), so that no stream is ever written on a connection the server has not
     accepted as gRPC.
 
-    go: model_clientconn.go:388:23 -/
+    go: model_clientconn.go:433:23 -/
 noncomputable def ClientConn.dialAddr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cc"
   (Lam "addr"

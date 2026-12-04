@@ -26,7 +26,15 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assump
 
 /-- **`etcdhttp.NewPeerHandler(lg, s)` on a started member** (interim trust boundary). What it asserts of etcd
 v3.6's `NewPeerHandler` (`etcdhttp/peer.go`): it returns (no panic, no stuck thread, no thread started) an
-`http.Handler` `h`, etcd's peer handler of `s` (`peerHandlerOf h s`, opaque: only `PeerServe_dist` uses it).
+`http.Handler` `h` of the member's peer address `pa` over the raft network's protocol (`http.handlerOk (raftHttpNet
+(netRh γn)) pa (peerReqRes γn τ) h`; #84 S4 track B, 2026-12-04: until then the opaque `peerHandlerOf h s`): every answer
+it writes keeps `raftProto`, and serving every request `raftProto` admits keeps the member's invariants (the spec's
+docstring says why each path does). **Known gap** (#85 7397578144, `notes/axiom-review/peerserve-promote-confid.md`):
+the promote handler's conf-change proposal (a nonzero id, a waiter) is not admitted by the KV invariant's
+`entryShape`/`entryWaitOk`, so this statement is not yet true of Go for a promote request (`POST
+/members/promote/<voter id>`, which any program may send: `promoteHTTPOk`) reaching the leader; Upamanyu decides
+between proving it (membership M7) and keeping promotions off peer addresses (the gap `PeerServe_dist.wp_proof`'s
+axiom carried until then).
 
 Why it is true: `NewPeerHandler` is `newPeerHandler(lg, s, s.RaftHandler(), s.LeaseHandler(), s.HashKVHandler(),
 s.DowngradeEnabledHandler())`, which reads fields `NewServer` set and no thread writes afterwards (the transport's,

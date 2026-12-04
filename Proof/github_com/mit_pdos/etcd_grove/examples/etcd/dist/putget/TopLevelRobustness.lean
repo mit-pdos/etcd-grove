@@ -186,11 +186,11 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
       go!"k" go!"v") $$ Hetcd with ⟨%γf, #Hinv⟩
   imod (putget_addr peer client
       (etcd_dist.ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
-        fun _ => γa⟩) id)
+        fun _ => γa, 0⟩) id)
     $$ Hreg Hs with #Ha'
   imodintro
   iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
-        fun _ => γa⟩
+        fun _ => γa, 0⟩
   iunfold memberShareIf
   iunfold clientShareIf
   isplitl [Hsl Hl Ha]
@@ -213,7 +213,7 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
     · ipureintro; rfl
     iexists γf
     rw [show (etcd_dist.ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
-        fun _ => γa⟩).kv = γk
+        fun _ => γa, 0⟩).kv = γk
       from rfl]
     iexact Hinv
 
