@@ -628,6 +628,12 @@ EtcdServer__monitorStorageVersion:
 EtcdServer__monitorKVHash:
 EtcdServer__monitorCompactHash:
 EtcdServer__monitorDowngrade:
+# (#85 dgver, 2026-12-04) the downgrade-enabled peer handler: RaftCluster.DowngradeInfo under the cluster's
+# lock (its downgrade slot, rcDgSlot: coordinator-E #85 7398828516 Q1), the server's DowngradeInfo, the handler.
+membership_RaftCluster__DowngradeInfo:
+EtcdServer__DowngradeInfo: membership_RaftCluster__DowngradeInfo
+downgradeEnabledHandler__ServeHTTP: =http.RespHeader_ok =http.HeaderSet_ok =http.Error_ok =http.respWrite_ok membership_RaftCluster__ID types_ID__String config_ServerConfig__ReqTimeout EtcdServer__DowngradeInfo strconv_FormatBool fmt_SprintfArgs
+EtcdServer__DowngradeEnabledHandler: EtcdServer__Logger downgradeEnabledHandler__ServeHTTP
 read_NewRead: @
 read_Read__LinearizableReadLoop: @
 EtcdServer__start: EtcdServer__Logger zap_Logger__Info zap_String zap_Uint64 wait_New wait_NewTimeList wait_timeList__Wait wait_timeList__Trigger read_NewRead NewNotifier EtcdServer__MemberID EtcdServer__Cluster membership_RaftCluster__ID types_ID__String Version__String version_Cluster prometheus_GaugeVec__With EtcdServer__run EtcdServer__ApplyWait EtcdServer__Done EtcdServer__Stopping EtcdServer__LeaderChanged EtcdServer__FirstCommitInTermNotify EtcdServer__NextRequestID EtcdServer__RequestTimeout EtcdServer__AppliedIndex raftNode__ReadState raftNode__ReadIndex =srvApi_wp_Status
