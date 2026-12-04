@@ -1004,3 +1004,9 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeInfo__PbModelSize.lean Do
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotResponse__PbModelAppend.lean SnapshotResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotResponse__PbModelSize.lean SnapshotResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotResponse__PbModelSize.lean SnapshotResponse.PbModelSize.specOwned 1
+# StatusResponse (Header, value fields, repeated string, DowngradeInfo): MemberAddResponse's argument, unchanged (its
+# second singular sub-message the DowngradeInfo, frozen as the Header is): its Size recomputes from the sub-messages'
+# cached sizes only under their witnesses (statusRespSubFresh), its Append likewise (batch I).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusResponse__PbModelAppend.lean StatusResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusResponse__PbModelSize.lean StatusResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusResponse__PbModelSize.lean StatusResponse.PbModelSize.specOwned 1

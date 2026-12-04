@@ -474,6 +474,47 @@ theorem downgradeInfoDecodeC_valid {bs : List w8} {c : DowngradeInfoC} (h : down
       refine ⟨?_, hv⟩
       simpa [downgradeInfoEmpty, downgradeInfoUfValid] using Wire.decode_ufWire (ks := p.1) (uf := p.2) (by rw [hd])
 
+/-! ## A singular `DowngradeInfo` field decoded into (`StatusResponse`'s `downgradeInfo`, as `PbMemberWire.lean`'s
+`Member`) -/
+
+/-- **Bytes decoded into a `DowngradeInfo` keep its unknown fields valid.** -/
+theorem downgradeInfoDecodeInto_uf {bs : List w8} {c c' : DowngradeInfoC} (hc : ufWire downgradeInfoSchema c.uf)
+    (h : downgradeInfoDecodeInto c bs = some c') : ufWire downgradeInfoSchema c'.uf := by
+  unfold downgradeInfoDecodeInto at h
+  cases hd : Wire.decode downgradeInfoSchema bs with
+  | none => simp [hd] at h
+  | some p =>
+    simp only [hd, Option.bind_some] at h
+    cases hf : downgradeInfoFold (some c) p.1 with
+    | none => simp [hf] at h
+    | some c1 =>
+      simp only [hf, Option.map_some, Option.some.injEq] at h
+      subst h
+      exact ufWire_append hc (Wire.decode_ufWire (ks := p.1) (uf := p.2) (by rw [hd]))
+
+/-- **Bytes decoded into a `DowngradeInfo` keep its string valid UTF-8.** -/
+theorem downgradeInfoDecodeInto_valid {bs : List w8} {c c' : DowngradeInfoC} (hc : downgradeInfoStrOk c)
+    (h : downgradeInfoDecodeInto c bs = some c') : downgradeInfoStrOk c' := by
+  unfold downgradeInfoDecodeInto at h
+  cases hd : Wire.decode downgradeInfoSchema bs with
+  | none => simp [hd] at h
+  | some p =>
+    simp only [hd, Option.bind_some] at h
+    cases hf : downgradeInfoFold (some c) p.1 with
+    | none => simp [hf] at h
+    | some c1 =>
+      simp only [hf, Option.map_some, Option.some.injEq] at h
+      subst h
+      exact downgradeInfoFold_valid p.1 c c1 hc hf
+
+theorem downgradeInfoDecodeInto_size' {c c' : DowngradeInfoC} {bs : List w8}
+    (h : downgradeInfoDecodeInto c bs = some c') :
+    downgradeInfoSize c' ≤ downgradeInfoSize c + bs.length :=
+  downgradeInfoDecodeInto_size bs.length bs c c' (Nat.le_refl _) h
+
+theorem downgradeInfoStrOk_empty : downgradeInfoStrOk downgradeInfoEmpty := by
+  simp [downgradeInfoStrOk, downgradeInfoEmpty, utf8Valid]
+
 /-! ## Merging (`PbModelMergeFrom`, `PbModelClone`) -/
 
 /-- **`src` merged into `c`** (protobuf-go's `mergePointer` for a proto3 message): a set bool and a non-empty
