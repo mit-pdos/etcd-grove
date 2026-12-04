@@ -882,3 +882,8 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateRequest__PbModelSize.l
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Member__PbModelAppend.lean Member.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Member__PbModelSize.lean Member.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Member__PbModelSize.lean Member.PbModelSize.specOwned 1
+# MemberAddRequest (repeated string PeerURLs, bool IsLearner): flat, Member's specs without ID, Name, ClientURLs; batch
+# A's flat argument unchanged (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddRequest__PbModelAppend.lean MemberAddRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddRequest__PbModelSize.lean MemberAddRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddRequest__PbModelSize.lean MemberAddRequest.PbModelSize.specOwned 1
