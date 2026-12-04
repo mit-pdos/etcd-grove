@@ -145,7 +145,11 @@ Also false: settling only the nested claims (`memberLeft`'s `js`, `dataLeft`'s `
 uses the outer claim's settledness (`hsd`, the `e1` rewrites) for `dataLeftH`'s `dd` level, and nothing about the
 outer claim's crashes follows from `memberAreasFresh`.
 
-Options (none applied):
+**Coordinator's decision (etcd-grove-03, 2026-12-04, recorded by B4-S13): (a).** The trusted text stays unchanged;
+the derived settled copies in `BootLeftS.lean` stay, each proved to imply its trusted original. Option 2's steps
+(S11's plan) are dropped.
+
+Options (as S12 listed them):
 - (a) Keep S10's state (the trusted text unnarrowed; `BootLeftS`'s settled copies, each `⊢` its trusted original;
   b51b76e231 builds through `MemberSlotAlloc`). Cost: the derived copies (the "parallel predicates" objection).
 - (b) Option 2 plus `bootstrapContract`'s pre settled: no, `bootstrapContract` is also produced from the axioms over
