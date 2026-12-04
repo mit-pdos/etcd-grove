@@ -26,7 +26,6 @@ axiom Perennial.runtime.initFuncsOk
 axiom RangeRequest.String.wp_proof
 axiom addrClaim
 axiom addrUnclaimed
-axiom apply.memberEnc_id_learner
 axiom auth.NewAuthStore.wp_proof
 axiom auth.newTokenProviderJWT.wp_proof
 axiom backend.newBoltLoggerZap.wp_proof
@@ -74,7 +73,6 @@ axiom lease.Lease.expired.wp_proof
 axiom membership.RaftCluster.Recover.wp_proof
 axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
-axiom membership.membersOf_decode
 axiom os.Getpagesize.wp_proof
 axiom pbutil.MustUnmarshalMessage.wp_proof
 axiom probing.NewHandler.wp_proof

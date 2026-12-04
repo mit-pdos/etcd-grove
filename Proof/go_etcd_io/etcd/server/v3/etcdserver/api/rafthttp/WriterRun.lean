@@ -164,7 +164,8 @@ theorem stream_perm (Rh : RaftHttp GF) (ty : StreamTy) (lid pid : w64) (a : GoSt
   isplitr
   · ipureintro
     exact ⟨fun _ => by decide, by decide, fun h => absurd h.2.1
-      (by rw [Hpath]; exact streamPfx_ne_members _ (streamPfx_streamPath _ _))⟩
+      (by rw [Hpath]; exact streamPfx_ne_members _ (streamPfx_streamPath _ _)),
+      fun h => absurd h.2.1 (by rw [Hpath]; exact streamPath_ne_leaseInternal _ _)⟩
   iintro -
   unfold streamResp
   iintro -

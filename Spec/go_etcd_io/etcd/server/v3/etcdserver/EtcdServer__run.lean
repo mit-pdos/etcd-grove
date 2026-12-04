@@ -90,8 +90,9 @@ proved or vacuous at a first start; S1, 2026-11-11: rows 2-3 replaced by two fac
   cluster-committed.
 
 What it rests on (S1: the 2026-11-07 vacuity sentence, `pbEnc_ok` and the grpc message models,
-dropped as stale): the stop branch rests on the three axioms of the image's configuration
-(`apply.memberKey_inj`, `apply.memberEnc_id_learner`, `membership.membersOf_decode`, through
+dropped as stale): the stop branch rests on the three facts of the image's configuration
+(`apply.memberKey_inj`, `apply.memberEnc_id_learner_holds`, `membership.membersOf_decode_holds`: axioms
+until 2026-11-20 and 2026-12-04, theorems since; through
 `stop_imageConf`), so every result over `run` does, including those whose callers never stop the server (approved by the user,
 2026-11-06). (revoke-open, 2026-11-06, Q8 (a)) `run` holds a thread token, which it returns
 (`start` forks it with `wp_fork_tok_body`): its expiry arm starts goroutines whose reader slots are
