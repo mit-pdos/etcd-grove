@@ -179,7 +179,11 @@ the `RaftHandler` mux (`EtcdServer.RaftHandler`, `server.go:646`), which routes 
 `/version`, `/members`, `/leases` and `/leases/internal` with `404` (`http.mux_handlerOk_spec`),
 and the raft protocol's request knowledge holds of all of them with no premise (`raftProto.req`, `Proof/go_etcd_io/etcd/server/v3/
 etcdserver/api/rafthttp/Stream.lean`: its premises are only on `POST /raft`, `POST
-/raft/snapshot` and `GET`s under `/raft/stream/`); the `GET`s' handler runs get no ticket
+/raft/snapshot` and `GET`s under `/raft/stream/`, and since 2026-12-03 only of requests carrying
+`X-Etcd-Cluster-ID`, which none of these sets). (renewhttp-fix, 2026-12-03) That argument was about
+etcd's mux only: a names-only client's request may be sent to any URL, so every protocol `http.reserve`
+registers must admit them at any path (`http.Proto.namesOnlyOk`; `notes/axiom-review/renewhttp-anyurl.md`,
+Go: `examples/axiomcx/renewhttpanyurl/`). The `GET`s' handler runs get no ticket
 (`http.reqTicketOnce`), and the lease `POST`s' runs, which do (`onceOnly`, a ticket no `RoundTrip`
 minted), reach only the mux's `404`, which takes no ticket. `examples/premisefix/peerreqs` records them in a three-member cluster.
 (b) is what `addrClaim a` stands for (`InvNet.lean`), which program start hands out on its strength.
