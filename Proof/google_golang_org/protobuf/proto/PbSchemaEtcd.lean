@@ -277,6 +277,14 @@ def EtcdPb.userAddOptsSchema : FieldSchema := [(1, [0])]
 (optional string). -/
 def EtcdPb.authUserAddReqSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2]), (4, [2])]
 
+/-- `leasepb.LeaseInternalRequest` (`lease.proto`, proto3): 1 `LeaseTimeToLiveRequest` (optional
+etcdserverpb.LeaseTimeToLiveRequest). -/
+def EtcdPb.leaseInternalReqSchema : FieldSchema := [(1, [2])]
+
+/-- `leasepb.LeaseInternalResponse` (`lease.proto`, proto3): 1 `LeaseTimeToLiveResponse` (optional
+etcdserverpb.LeaseTimeToLiveResponse). -/
+def EtcdPb.leaseInternalRespSchema : FieldSchema := [(1, [2])]
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove

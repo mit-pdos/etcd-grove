@@ -602,6 +602,11 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserAddRequest__PbModelSize.le
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchProgressRequest__PbModelAppend.lean WatchProgressRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchProgressRequest__PbModelSize.lean WatchProgressRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchProgressRequest__PbModelSize.lean WatchProgressRequest.PbModelSize.specOwned 1
+# leasepb.LeaseInternalRequest (one sub-message, etcdserverpb.LeaseTimeToLiveRequest, flat): AuthUserAddResponse's
+# files renamed (its Header the LeaseTimeToLiveRequest), its argument (batch F).
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalRequest__PbModelAppend.lean LeaseInternalRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalRequest__PbModelSize.lean LeaseInternalRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalRequest__PbModelSize.lean LeaseInternalRequest.PbModelSize.specOwned 1
 # AuthenticateResponse (Header, string Token): LeaseGrantResponse's argument, unchanged (its files without the two int64s).
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthenticateResponse__PbModelAppend.lean AuthenticateResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthenticateResponse__PbModelSize.lean AuthenticateResponse.PbModelSize.spec 1
