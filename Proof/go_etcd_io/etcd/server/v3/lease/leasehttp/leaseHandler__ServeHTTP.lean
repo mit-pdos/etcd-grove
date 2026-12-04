@@ -37,6 +37,69 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease.leasehttp
 
+section loop
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- **A range loop over a slice the loop only reads** (a copy of `bootstrapRaftFromCluster.lean`'s,
+itself of `Proof/k8s_io/api/DeepCopyBase.lean`'s `wp_slice_for_range`): the keys' conversion. -/
+private theorem leasehttp.wp_slice_for_range_ro {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V]
+    (t : go.GoType) [IntoValTyped (GF := GF) V t] (sl : GoSlice) (vs : List V) (dq : DFrac)
+    (body : GoFunc) (P : Nat → IProp GF) (Φ : val → IProp GF) :
+    sl ↦*{dq} vs -∗ P 0 -∗
+    □ (∀ (i : Nat) (x : V), ⌜vs[i]? = some x⌝ -∗ P i -∗ sl ↦*{dq} vs -∗
+        WP (App (App (Val #body) (Val #(W64 i))) (Val #x))
+          {{ bv, ⌜bv = executeVal⌝ ∗ P (i + 1) ∗ sl ↦*{dq} vs }}) -∗
+    (P vs.length -∗ sl ↦*{dq} vs -∗ Φ executeVal) -∗
+    WP (App (App (Val (slice.forRange t)) (Val #sl)) (Val #body)) {{ Φ }} := by
+  iintro Hs HP #Hiter HΦ
+  ihave %Hlen := ownSlice_len _ _ _ $$ Hs
+  unfold slice.forRange
+  wp_auto
+  ihave Hinv : (∃ (j : Nat), "i" ∷ i_ptr ↦ W64 j ∗ "HP" ∷ P j ∗ "Hs" ∷ sl ↦*{dq} vs ∗
+      "HΦ" ∷ (P vs.length -∗ sl ↦*{dq} vs -∗ Φ executeVal) ∗ "%Hj" ∷ ⌜j ≤ vs.length⌝ :
+      IProp GF) $$ [i HP Hs HΦ]
+  · iexists 0
+    iframe
+    ipureintro; omega
+  wp_for Hinv
+  by_cases hj : j < vs.length
+  · have hc : sint.Z (W64 (j : Int)) < sint.Z sl.len := by word
+    simp only [decide_eq_true hc, ↓reduceIte]
+    wp_auto
+    have h0 : 0 ≤ sint.Z (W64 (j : Int)) := by word
+    simp only [h0, hc, and_self, ↓reduceIte]
+    have hsj : (sint.Z (W64 (j : Int))).toNat = j := by word
+    obtain ⟨x, hx⟩ : ∃ x, vs[j]? = some x := ⟨_, List.getElem?_eq_getElem hj⟩
+    wp_apply (wp_load_slice_index (t := t) sl (sint.Z (W64 (j : Int))) vs dq x h0) $$ [Hs] as Hs
+    · iframe; ipureintro; rw [hsj]; exact hx
+    iapply wp_wand $$ (Hiter $$ %j %x %hx HP Hs)
+    iintro %bv ⟨%hbv, HP, Hs⟩
+    subst hbv
+    iapply wp_for_post_do
+    wp_auto
+    iframe
+    iexists (j + 1)
+    have hw : W64 (j : Int) + W64 1 = W64 ((j + 1 : Nat) : Int) := by word
+    rw [hw]
+    have hj1 : j + 1 ≤ vs.length := hj
+    iframe
+    ipureintro; exact hj1
+  · have hc : ¬ sint.Z (W64 (j : Int)) < sint.Z sl.len := by word
+    simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
+    have hjl : j = vs.length := by omega
+    subst hjl
+    iapply HΦ $$ HP Hs
+
+private theorem leasehttp.set_mid {α : Type} (pre : List α) (k : Nat) (z p : α) :
+    (pre ++ List.replicate (k + 1) z).set pre.length p = (pre ++ [p]) ++ List.replicate k z := by
+  rw [List.replicate_succ, List.set_append_right _ _ (Nat.le_refl _), Nat.sub_self, List.set_cons_zero]
+  simp
+
+end loop
+
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -107,14 +170,16 @@ theorem leasehttp.emptyHdr_freeze (l : Loc) (E : CoPset) :
   · iapply ownSlice_nil
   iapply ownSliceCap_nil
 
-/-- **The handler's time-to-live response without keys, frozen** (`&pb.LeaseTimeToLiveResponse{Header:
-&pb.ResponseHeader{}, ID, TTL, GrantedTTL}`, its header frozen first). -/
-theorem leasehttp.ttlResp_freeze (l ph : Loc) (hd : EtcdPb.HdrC)
+/-- **The handler's time-to-live response, frozen** (`&pb.LeaseTimeToLiveResponse{Header:
+&pb.ResponseHeader{}, ID, TTL, GrantedTTL}`, its header frozen first, `Keys` set to frozen slices of
+`ks`). -/
+theorem leasehttp.ttlResp_freezeK (l ph : Loc) (hd : EtcdPb.HdrC) (ss : List GoSlice)
+    (ks : List (List w8))
     (v : go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse) (E : CoPset)
-    (hH : v.Header' = ph) (hK : v.Keys' = slice.nil) (hU : v.unknownFields' = slice.nil) :
-    (l ↦ v ∗ EtcdPb.hdrRoC ph hd : IProp GF) ⊢
-      |={E}=> EtcdPb.leaseTTLRespRoC l ⟨some hd, v.ID', v.TTL', v.GrantedTTL', [], []⟩ := by
-  iintro ⟨Hl, #Hh⟩
+    (hH : v.Header' = ph) (hU : v.unknownFields' = slice.nil) :
+    (l ↦ v ∗ EtcdPb.hdrRoC ph hd ∗ v.Keys' ↦*□ ss ∗ EtcdPb.keysFz ss ks : IProp GF) ⊢
+      |={E}=> EtcdPb.leaseTTLRespRoC l ⟨some hd, v.ID', v.TTL', v.GrantedTTL', ks, []⟩ := by
+  iintro ⟨Hl, #Hh, #Hks, #Hkz⟩
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
@@ -130,22 +195,30 @@ theorem leasehttp.ttlResp_freeze (l ph : Loc) (hd : EtcdPb.HdrC)
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ TTL with #TTL
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ GTTL with #GTTL
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Keys with #Keys
-  ihave #Hks : (slice.nil ↦*□ ([] : List GoSlice) : IProp GF) $$ []
-  · iapply ownSlice_nil
   imodintro
   unfold EtcdPb.leaseTTLRespRoC EtcdPb.leaseTTLRespSubs
   isplitr
   · ipureintro; exact Hnn
   isplitr
-  · iexists v.Header', v.Keys', []
-    rw [hK]
-    iframe Header ID TTL GTTL Keys Hks
-    isplitr
-    · unfold EtcdPb.keysFz; iapply (BigSepL2.bigSepL2_nil).2; iempintro
+  · iexists v.Header', v.Keys', ss
+    iframe Header ID TTL GTTL Keys Hks Hkz
     rw [hH]; simp only [EtcdPb.optHdr]; iexact Hh
   isplitr
   · iexact Hpb
   ipureintro; exact ufWire_nil _
+
+/-- **The handler's time-to-live response without keys, frozen** (`ttlResp_freezeK` at no keys). -/
+theorem leasehttp.ttlResp_freeze (l ph : Loc) (hd : EtcdPb.HdrC)
+    (v : go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse) (E : CoPset)
+    (hH : v.Header' = ph) (hK : v.Keys' = slice.nil) (hU : v.unknownFields' = slice.nil) :
+    (l ↦ v ∗ EtcdPb.hdrRoC ph hd : IProp GF) ⊢
+      |={E}=> EtcdPb.leaseTTLRespRoC l ⟨some hd, v.ID', v.TTL', v.GrantedTTL', [], []⟩ := by
+  iintro ⟨Hl, #Hh⟩
+  iapply leasehttp.ttlResp_freezeK l ph hd [] [] v E hH hU
+  iframe Hl Hh
+  isplitr
+  · rw [hK]; iapply ownSlice_nil
+  unfold EtcdPb.keysFz; iapply (BigSepL2.bigSepL2_nil).2; iempintro
 
 /-- **The handler's internal response, frozen** (`&leasepb.LeaseInternalResponse{LeaseTimeToLiveResponse:
 ...}`, its time-to-live response frozen first): `proto.Marshal`'s argument. -/
@@ -193,13 +266,15 @@ theorem leasehttp.intResp_size (i x t : w64) :
     varintSize_le_of_lt128 0 n (by simpa using hn)
   unfold EtcdPb.leaseIntRespSize EtcdPb.leaseTTLRespSize EtcdPb.hdrSize
   simp only [Option.map_some, EtcdPb.optLenSize, h0, List.length_nil, EtcdPb.bytesRepSize,
-    List.map_nil, List.sum_nil, Nat.add_zero, Nat.zero_add]
+    List.map_nil, List.sum_nil, Nat.add_zero]
   have := hv i; have := hv x; have := hv t
   have := hs 0 (by decide)
   have := hs (1 + varintSize 0 + EtcdPb.varSize i + EtcdPb.varSize x + EtcdPb.varSize t) (by omega)
   omega
 
 set_option maxHeartbeats 4000000 in
+-- the keys' loop is proved by `leasehttp.wp_slice_for_range_ro`, at the `slice.forRange` it is about
+attribute [-instance] pure_wp_slice_for_range in
 theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
     (hRespHeader : http.RespHeader_spec (GF := GF))
     (hHeaderSet : http.HeaderSet_spec (GF := GF))
@@ -285,8 +360,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
         · iPkgInit
         -- `proto.Unmarshal(b, &lreq)`
         have hU := hUnm EtcdPb.pbLeaseKeepAliveReqC hKAq sl ys (DFrac.own 1) lreq_ptr
-        simp only [EtcdPb.pbLeaseKeepAliveReqC_ty, EtcdPb.pbLeaseKeepAliveReqC_blank,
-          EtcdPb.pbLeaseKeepAliveReqC_decC] at hU
+        simp only [EtcdPb.pbLeaseKeepAliveReqC_ty, EtcdPb.pbLeaseKeepAliveReqC_blank] at hU
         wp_apply hU $$ [$Hsl $lreq] as %uerr ⟨Hsl, -, Hdec⟩
         cases uerr with
         | ok ue =>
@@ -473,8 +547,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
           · iPkgInit
           -- `proto.Unmarshal(b, &lreq)`
           have hU := hUnm EtcdPb.pbLeaseIntReqC hKIq sl ys (DFrac.own 1) lreq_ptr
-          simp only [EtcdPb.pbLeaseIntReqC_ty, EtcdPb.pbLeaseIntReqC_blank,
-            EtcdPb.pbLeaseIntReqC_decC] at hU
+          simp only [EtcdPb.pbLeaseIntReqC_ty, EtcdPb.pbLeaseIntReqC_blank] at hU
           wp_apply hU $$ [$Hsl $lreq] as %uerr ⟨Hsl, -, Hdec⟩
           cases uerr with
           | ok ue =>
@@ -598,19 +671,130 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
             wp_apply hTTL l t _ $$ [Ht] as -
             · iframe #
             try wp_auto
-            cases hk : o.keys with
-            | true => sorry -- `Keys: true`: the keys' total size below `2^48`, which `proto.Marshal` takes (#85)
-            | false =>
-            wp_auto
+            -- `if lreq.LeaseTimeToLiveRequest.Keys { ... resp.LeaseTimeToLiveResponse.Keys = kbs }`, joined
+            wp_join iprop(∃ (v : go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse)
+                (ss : List GoSlice) (kb : List (List w8)),
+                «$v0_ptr» ↦ v ∗ EtcdPb.hdrRoC v.Header' ⟨0, 0, 0, 0, 0, []⟩ ∗ v.Keys' ↦*□ ss ∗
+                EtcdPb.keysFz ss kb ∗
+                ⌜v.ID' = o.id ∧ v.unknownFields' = slice.nil ∧ (o.keys = false → kb = [])⌝ ∗
+                levelTok lease.leaseLvl ∗ l_ptr ↦ l ∗ resp_ptr ↦ «$r0_ptr» ∗
+                ∃ rv : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse,
+                  «$r0_ptr» ↦ rv ∗
+                  ⌜rv.LeaseTimeToLiveResponse' = «$v0_ptr» ∧ rv.unknownFields' = slice.nil⌝)
+              at next with [«$v0» Htok l resp «$r0»]
+              as ⟨%v1, %ss, %kb, «$v0», #Hhdr1, #Hks1, #Hkz1, %Hv1, Htok, l, resp, %rv, «$r0», %Hrv⟩
+            · cases hk : o.keys
+              · wp_auto
+                wp_join_done
+                iexists _, [], []
+                iframe
+                isplitr
+                · iexact Hhdr
+                isplitr
+                · iapply ownSlice_nil
+                isplitr
+                · unfold EtcdPb.keysFz; iapply (BigSepL2.bigSepL2_nil).2; iempintro
+                ipureintro; exact ⟨⟨rfl, rfl, fun _ => rfl⟩, rfl, rfl⟩
+              · wp_auto
+                -- `ks := l.Keys()`, as a reader at `m`
+                wp_apply hKeys γl l o.id (.reader m) $$ [Htok] as %kss %ksl ⟨Hksl, Hpre, -, %Hnd⟩
+                · rw [lease.keysPre_reader]; iframe #; iframe Htok; ipureintro; exact Hb
+                rw [lease.keysPre_reader]
+                icases Hpre with ⟨-, Htok, -⟩
+                ihave %Hkl := ownSlice_len _ _ _ $$ Hksl
+                try wp_auto
+                -- `kbs := make([][]byte, len(ks))`
+                wp_apply (wp_slice_make2 (V := GoSlice)
+                  (st := go.GoType.SliceType (go.GoType.SliceType go.byte)) kss.len) as %kbsl ⟨Hkbs, -⟩
+                · ipureintro; exact Hkl.2
+                try wp_auto
+                -- `for i := range ks { kbs[i] = []byte(ks[i]) }`, each slice frozen as it is made
+                wp_apply (leasehttp.wp_slice_for_range_ro (V := GoString) _ kss ksl (DFrac.own 1) _
+                  (fun j => iprop(∃ (pre : List GoSlice) (y : w64), i_ptr ↦ y ∗ ks_ptr ↦ kss ∗
+                    kbs_ptr ↦ kbsl ∗ kbsl ↦* (pre ++ List.replicate (ksl.length - j) (zero_val GoSlice)) ∗
+                    ⌜pre.length = j⌝ ∗ EtcdPb.keysFz pre (ksl.take j)))) $$ Hksl [i ks kbs Hkbs]
+                · iexists [], _
+                  iframe
+                  isplitl
+                  · rw [List.nil_append, Nat.sub_zero, Hkl.1]; iframe
+                  isplitr
+                  · ipureintro; rfl
+                  unfold EtcdPb.keysFz; simp only [List.take_zero]
+                  iapply (BigSepL2.bigSepL2_nil).2; iempintro
+                · imodintro
+                  iintro %j %y %hy ⟨%pre, %y0, i, ks, kbs, Hp, %Hpre, #Hkz⟩ Hksl
+                  have hj : j < ksl.length := (List.getElem?_eq_some_iff.1 hy).1
+                  try wp_auto
+                  have hjl : (j : Int) < sint.Z kss.len := by have := Hkl.1; have := Hkl.2; word
+                  have h0 : 0 ≤ sint.Z (W64 (j : Int)) := by word
+                  have hc : sint.Z (W64 (j : Int)) < sint.Z kss.len := by word
+                  have hsj : (sint.Z (W64 (j : Int))).toNat = j := by word
+                  simp only [h0, hc, _root_.and_self, ↓reduceIte]
+                  wp_apply (wp_load_slice_index (t := go.string) kss (sint.Z (W64 (j : Int))) ksl
+                    (DFrac.own 1) y h0) $$ [Hksl] as Hksl
+                  · iframe; ipureintro; rw [hsj]; exact hy
+                  wp_apply (wp_string_to_bytes y) as %bs ⟨Hbs, -⟩
+                  imod ownSlice_persist _ _ _ $$ Hbs with #Hbs
+                  try wp_auto
+                  ihave %Hpl := ownSlice_len _ _ _ $$ Hp
+                  have hjn : j + (ksl.length - j) = ksl.length := by omega
+                  have hpl : ksl.length = sint.nat kbsl.len := by
+                    rw [← Hpl.1, List.length_append, List.length_replicate, Hpre, hjn]
+                  have hc' : sint.Z (W64 (j : Int)) < sint.Z kbsl.len := by
+                    have := Hpl.2; have := hpl; word
+                  simp only [h0, hc', _root_.and_self, ↓reduceIte]
+                  wp_apply (wp_store_slice_index (t := go.GoType.SliceType go.byte) kbsl
+                    (sint.Z (W64 (j : Int))) _ bs) $$ [Hp] as Hp
+                  · iframe Hp; ipureintro; constructor
+                    · exact h0
+                    · rw [List.length_append, List.length_replicate, Hpre, hjn, hpl]; word
+                  try wp_auto
+                  have hk : ksl.length - j = (ksl.length - (j + 1)) + 1 := by omega
+                  rw [hsj, hk, ← Hpre, leasehttp.set_mid, Hpre]
+                  iframe Hksl
+                  isplitr
+                  · ipureintro; rfl
+                  iexists pre ++ [bs], W64 (j : Int)
+                  iframe
+                  isplitr
+                  · ipureintro; simp [Hpre]
+                  rw [List.take_add_one, hy, Option.toList_some]
+                  unfold EtcdPb.keysFz
+                  iapply (BigSepL2.bigSepL2_snoc (PROP := IProp GF)).mpr
+                  isplitl
+                  · iexact Hkz
+                  iexact Hbs
+                · iintro ⟨%pre, %y0, i, ks, kbs, Hp, %Hpre, #Hkz⟩ Hksl
+                  rw [Nat.sub_self, List.replicate_zero, List.append_nil, List.take_length]
+                  imod ownSlice_persist _ _ _ $$ Hp with #Hp
+                  try wp_auto
+                  wp_join_done
+                  iexists _, pre, ksl
+                  iframe
+                  isplitr
+                  · iexact Hhdr
+                  isplitr
+                  · iexact Hp
+                  isplitr
+                  · iexact Hkz
+                  isplitr
+                  · ipureintro; exact ⟨rfl, rfl, fun h => by cases h⟩
+                  ipureintro; exact ⟨rfl, rfl⟩
             -- `l.Demoted()`: `500`, `lease.ErrNotPrimary.Error()`
             wp_apply hDem γl l $$ [Htok] as %dem Htok
             · iframe #; iframe Htok; ipureintro; exact Hb
             wp_if_destruct
             · -- not demoted: `proto.Marshal(resp)`: the response frozen, level by level
-              imod leasehttp.ttlResp_freeze _ _ _ _ ⊤ rfl rfl rfl $$ [$«$v0» $Hhdr] with #Hto
-              imod leasehttp.intResp_freeze _ _ _ _ ⊤ rfl rfl $$ [$«$r0» $Hto] with #Hro'
-              have hM := hMar EtcdPb.pbLeaseIntRespC hKIp «$r0_ptr» _ trivial
-                (leasehttp.intResp_size o.id x t)
+              imod leasehttp.ttlResp_freezeK _ _ _ _ _ _ ⊤ rfl Hv1.2.1 $$ [$«$v0» $Hhdr1 $Hks1 $Hkz1]
+                with #Hto
+              imod leasehttp.intResp_freeze _ _ _ _ ⊤ Hrv.1 Hrv.2 $$ [$«$r0» $Hto] with #Hro'
+              have hsz : EtcdPb.leaseIntRespSize
+                  ⟨some ⟨some ⟨0, 0, 0, 0, 0, []⟩, v1.ID', v1.TTL', v1.GrantedTTL', kb, []⟩, []⟩ < 2 ^ 48 := by
+                cases hk : o.keys
+                · rw [Hv1.2.2 hk]; exact leasehttp.intResp_size _ _ _
+                · -- `Keys: true`: the keys' total size below `2^48`, which `proto.Marshal` takes (#85)
+                  sorry
+              have hM := hMar EtcdPb.pbLeaseIntRespC hKIp «$r0_ptr» _ trivial hsz
               simp only [EtcdPb.pbLeaseIntRespC_ty, EtcdPb.pbLeaseIntRespC_roC] at hM
               wp_apply hM $$ [] as %d ⟨Hd, -, -⟩
               · iframe #
