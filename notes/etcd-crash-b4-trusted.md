@@ -21,11 +21,14 @@ def dbLeft (i : Fs.Ino) (blank : Bool) : IProp GF :=  -- `member/snap/db`, every
     ∃ D : bbolt.Data, bbolt.fileHoldsMDur i D ∗
       ⌜blank = true ∨ D = ∅ ∨ D = (∅ : bbolt.Data).insert schema.metaName ∅⌝)
 
-def snapLeft (hs) (blank) := ⌜namesIn hs [".touch", "db"]⌝ ∗ touchLeft hs ∗
-    (⌜hs.cur !! "db" = none⌝ ∨ ∃ i, ⌜hs.cur !! "db" = some (.file i)⌝ ∗ dbLeft i blank)
+def snapLeft (js) (hs) (blank) := ⌜namesIn hs [".touch", "db"]⌝ ∗ touchLeft hs ∗
+    (⌜hs.cur !! "db" = none⌝ ∨ ∃ i, ⌜hs.cur !! "db" = some (.file i)⌝ ∗ dbLeft i blank) ∗
+    -- (B4 S7, 2026-12-04: Frans; Upamanyu #50) crash-stable: no name outside snapDirNames a directory
+    ⌜∀ (b : GoString) (K : Nat → Prop) (J' : Fs.Ino), (Fs.NameSet.except snap.snapDirNames).Mem b →
+      hs.valAfter js K b ≠ some (.dir J')⌝
 def memberLeft (hm) (blank) := ⌜namesIn hm [".touch", "snap"]⌝ ∗ touchLeft hm ∗
     (⌜hm.cur !! "snap" = none ∧ blank = false⌝ ∨
-     ∃ js hs, ⌜hm.cur !! "snap" = some (.dir js)⌝ ∗ Fs.osNames js (.except []) (DFrac.own 1) hs ∗ snapLeft hs blank)
+     ∃ js hs, ⌜hm.cur !! "snap" = some (.dir js)⌝ ∗ Fs.osNames js (.except []) (DFrac.own 1) hs ∗ snapLeft js hs blank)
 def dataLeft (h) (blank) := ⌜namesIn h [".touch", "member"]⌝ ∗ touchLeft h ∗
     (⌜h.cur !! "member" = none ∧ blank = false⌝ ∨
      ∃ jm hm, ⌜h.cur !! "member" = some (.dir jm)⌝ ∗ Fs.osNames jm (.except []) (DFrac.own 1) hm ∗ memberLeft hm blank)
@@ -83,6 +86,13 @@ and in bbolt's API (`ApiInitLeft.lean`, sealed over `Open/InitImage.lean` and `D
   not torn and nothing purged (`walFilesR`). A torn first `Save` is excluded on purpose (S2/S6).
 
 ## 2. The trusted text, before and after
+
+**Narrowing (B4 S7, 2026-12-04; approved by Frans, Upamanyu OK on #50).** `snapLeft` takes the snapshot directory's
+inode `js` and gains the conjunct above: in no crash-kept state of the claim's history (`NamesH.valAfter js K b`, any
+`K`) is a name outside `snap.snapDirNames` a directory. Before: `snapLeft (hs) (blank)` with the first three
+conjuncts. It only narrows the precondition (fewer states admitted); Go: no first-start step creates a directory in
+`member/snap` (`TouchDirAll` makes `member/snap` itself, `IsDirWriteable` a file, bbolt `Open` the file `db`). The
+fresh case (`wal.bootRes_bootResLeftD`) builds no `snapLeft` (member absent) and is unchanged.
 
 **Base of the before/after:** GitHub `lean` `2914b48601` (re-fetched 2026-12-04 just before writing): neither
 `Spec/.../etcdserver/bootstrapDist.lean`, its proof file, nor `NewServerDistCanonical.lean` differs there from this

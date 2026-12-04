@@ -34,6 +34,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalDefs
 public import Spec.go_etcd_io.bbolt.ApiCrash
 public import Spec.go_etcd_io.bbolt.ApiInitLeft
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Defs
 
 @[expose] public section
 
@@ -73,11 +74,16 @@ def dbLeft (i : Fs.Ino) (blank : Bool) : IProp GF :=
     ∃ D : bbolt.Data, bbolt.fileHoldsMDur i D ∗
       ⌜blank = true ∨ D = ∅ ∨ D = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅⌝)
 
-/-- **`member/snap`'s leftovers** (the claim `hs` on the snapshot directory's names): only `.touch` and `db`, the
-probe's leftover, and `db` absent or `dbLeft`. -/
-def snapLeft (hs : Fs.NamesH) (blank : Bool) : IProp GF :=
+/-- **`member/snap`'s leftovers** (the claim `hs` on the names of the snapshot directory `js`): only `.touch` and
+`db`, the probe's leftover, and `db` absent or `dbLeft`; and (B4 S7, 2026-12-04, Frans; Upamanyu #50) no name outside
+`snap.snapDirNames` is a directory in any state a crash of the claim's history keeps (`valAfter` at any kept set `K`):
+nothing a first start runs makes a directory in `member/snap`, so the property is crash-stable (a crash keeps it of
+the next generation's claim, whose history is its boot entries alone). -/
+def snapLeft (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) : IProp GF :=
   iprop(⌜namesIn hs [go!".touch", go!"db"]⌝ ∗ touchLeft hs ∗
-    (⌜hs.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ dbLeft i blank))
+    (⌜hs.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ dbLeft i blank) ∗
+    ⌜∀ (b : GoString) (K : Nat → Prop) (J' : Fs.Ino), (Fs.NameSet.except snap.snapDirNames).Mem b →
+      hs.valAfter js K b ≠ some (.dir J')⌝)
 
 /-- **`member`'s leftovers** (the claim `hm` on the member directory's names): only `.touch` and `snap`; `snap`
 absent only before `wal.Create`, else a directory whose whole names claim is held, with `snapLeft`. -/
@@ -85,7 +91,7 @@ def memberLeft (hm : Fs.NamesH) (blank : Bool) : IProp GF :=
   iprop(⌜namesIn hm [go!".touch", go!"snap"]⌝ ∗ touchLeft hm ∗
     (⌜hm.cur !! go!"snap" = none ∧ blank = false⌝ ∨
      ∃ (js : Fs.Ino) (hs : Fs.NamesH), ⌜hm.cur !! go!"snap" = some (.dir js)⌝ ∗
-       Fs.osNames js (.except []) (DFrac.own 1) hs ∗ snapLeft hs blank))
+       Fs.osNames js (.except []) (DFrac.own 1) hs ∗ snapLeft js hs blank))
 
 /-- **The data directory's leftovers** (the claim `h` on `d`'s names): only `.touch` and `member`; `member` absent
 only before `wal.Create`, else a directory whose whole names claim is held, with `memberLeft`. -/
