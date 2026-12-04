@@ -222,9 +222,9 @@ def dataAreaLeftA0 (a : WalA GF) (d : GoString) (blank : Bool) : IProp GF :=
 (the deployment's, `etcdWalAreas`; kept across a crash, for the keep slot's `.first false` row). -/
 def memberAreasLeft0 (d : GoString) : IProp GF :=
   iprop(∃ a : WalA GF, ⌜(a.r, a.jr) ∈ a.R⌝ ∗
-    (walAreaFreshA a (srvWalDirOf d) ∗ dataAreaLeftA0 a d false) ∨
-    (walAreaBlankA a (srvWalDirOf d) ∗ dataAreaLeftA0 a d true) ∨
-    (walAreaUnnamedA a (srvWalDirOf d) ∗ dataAreaLeftA0 a d false))
+    ((walAreaFreshA a (srvWalDirOf d) ∗ dataAreaLeftA0 a d false) ∨
+     (walAreaBlankA a (srvWalDirOf d) ∗ dataAreaLeftA0 a d true) ∨
+     (walAreaUnnamedA a (srvWalDirOf d) ∗ dataAreaLeftA0 a d false)))
 
 /-- **`wal.bootResLeftD`, the data directory's claims settled** (B4 S10; what `memberFirstL` carries). -/
 def wal.bootResLeftD0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
