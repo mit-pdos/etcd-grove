@@ -490,6 +490,56 @@ theorem memberFresh_acc_step (ps : List Loc) (ks : List MemberC) (j : Nat) (p : 
   iapply BigSepL2.bigSepL2_snoc.2
   iframe
 
+/-! ### An optional `Member` (`MemberAddResponse`'s `member`, as `PbPutResponse.lean`'s `optKv`) -/
+
+/-- A frozen `Member` at `p`, or nil. -/
+def optMember (p : Loc) : Option MemberC → IProp GF
+  | none => iprop(⌜p = null⌝)
+  | some m => memberRoC p m
+
+instance optMember_persistent (p : Loc) (o : Option MemberC) : Persistent (optMember (GF := GF) p o) := by
+  cases o <;> unfold optMember <;> infer_instance
+
+def optMemberFz (p : Loc) : Option MemberC → IProp GF
+  | none => iprop(⌜p = null⌝)
+  | some m => memberFz p m
+
+instance optMemberFz_persistent (p : Loc) (o : Option MemberC) : Persistent (optMemberFz (GF := GF) p o) := by
+  cases o <;> unfold optMemberFz <;> try unfold memberFz
+  all_goals infer_instance
+
+instance optMemberFz_timeless (p : Loc) (o : Option MemberC) : Timeless (optMemberFz (GF := GF) p o) := by
+  cases o <;> unfold optMemberFz <;> try unfold memberFz memberCells memberFields
+  all_goals infer_instance
+
+open Iris.ProofMode in
+theorem optMember_fz (p : Loc) (o : Option MemberC) : optMember (GF := GF) p o ⊢ optMemberFz p o := by
+  cases o <;> simp only [optMember, optMemberFz]
+  · iintro H; iexact H
+  · iintro H; iapply memberRoC_fz; iexact H
+
+open Iris.ProofMode in
+theorem optMemberFz_agree (p : Loc) (o1 o2 : Option MemberC) :
+    optMemberFz (GF := GF) p o1 ⊢ optMemberFz p o2 -∗ ⌜o1 = o2⌝ := by
+  cases o1 <;> cases o2 <;> unfold optMemberFz
+  · iintro _ _; ipureintro; rfl
+  · unfold memberFz; iintro %h ⟨%h', -⟩; exact absurd h h'
+  · unfold memberFz; iintro ⟨%h', -⟩ %h; exact absurd h h'
+  · rename_i c1 c2
+    iintro H1 H2
+    ihave %h := memberFz_agree p c1 c2 $$ H1 H2
+    ipureintro; rw [h]
+
+/-- A `Member` being decoded at `p`, or nil. -/
+def optMemberDec (p : Loc) : Option MemberC → IProp GF
+  | none => iprop(⌜p = null⌝)
+  | some m => memberDecSt p m
+
+/-- The store of an optional `Member` (`Store.lean`). -/
+def optMemberTree : Option MemberC → VTree
+  | none => .leaf #(null : Loc)
+  | some m => .ptr etcdserverpb.Member.ty (memberTree m)
+
 end defs2
 
 end EtcdPb

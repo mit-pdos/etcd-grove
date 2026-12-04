@@ -913,3 +913,9 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListResponse__PbModelSize.le
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteResponse__PbModelAppend.lean MemberPromoteResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteResponse__PbModelSize.lean MemberPromoteResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteResponse__PbModelSize.lean MemberPromoteResponse.PbModelSize.specOwned 1
+# MemberAddResponse (Header, Member, repeated Member): MemberRemoveResponse's argument with a second singular
+# sub-message (the Member, frozen as the Header is, as PutResponse's prev_kv): its Size recomputes from the
+# sub-messages' cached sizes only under their witnesses (memberAddRespSubFresh) (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddResponse__PbModelAppend.lean MemberAddResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddResponse__PbModelSize.lean MemberAddResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddResponse__PbModelSize.lean MemberAddResponse.PbModelSize.specOwned 1

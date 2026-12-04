@@ -590,6 +590,47 @@ theorem memberDecodeC_valid {bs : List w8} {c : MemberC} (h : memberDecodeC bs =
       refine ⟨?_, hv⟩
       simpa [memberEmpty, memberUfValid] using Wire.decode_ufWire (ks := p.1) (uf := p.2) (by rw [hd])
 
+/-! ## A singular `Member` field decoded into (`MemberAddResponse`'s `member`) -/
+
+/-- **Bytes decoded into a `Member` keep its unknown fields valid.** -/
+theorem memberDecodeInto_uf {bs : List w8} {c c' : MemberC} (hc : ufWire memberSchema c.uf)
+    (h : memberDecodeInto c bs = some c') : ufWire memberSchema c'.uf := by
+  unfold memberDecodeInto at h
+  cases hd : Wire.decode memberSchema bs with
+  | none => simp [hd] at h
+  | some p =>
+    simp only [hd, Option.bind_some] at h
+    cases hf : memberFold (some c) p.1 with
+    | none => simp [hf] at h
+    | some c1 =>
+      simp only [hf, Option.map_some, Option.some.injEq] at h
+      subst h
+      exact ufWire_append hc (Wire.decode_ufWire (ks := p.1) (uf := p.2) (by rw [hd]))
+
+/-- **Bytes decoded into a `Member` keep its strings valid UTF-8.** -/
+theorem memberDecodeInto_valid {bs : List w8} {c c' : MemberC} (hc : memberStrValid c)
+    (h : memberDecodeInto c bs = some c') : memberStrValid c' := by
+  unfold memberDecodeInto at h
+  cases hd : Wire.decode memberSchema bs with
+  | none => simp [hd] at h
+  | some p =>
+    simp only [hd, Option.bind_some] at h
+    cases hf : memberFold (some c) p.1 with
+    | none => simp [hf] at h
+    | some c1 =>
+      simp only [hf, Option.map_some, Option.some.injEq] at h
+      subst h
+      exact memberFold_valid p.1 c c1 hc hf
+
+theorem memberDecodeInto_size' {c c' : MemberC} {bs : List w8} (h : memberDecodeInto c bs = some c') :
+    memberSize c' ≤ memberSize c + bs.length := memberDecodeInto_size bs.length bs c c' (Nat.le_refl _) h
+
+theorem memberSize_empty : memberSize memberEmpty = 0 := by
+  simp [memberSize, memberEmpty, varSize, EtcdPb.lenSize, bytesRepSize]
+
+theorem memberStrValid_empty : memberStrValid memberEmpty := by
+  simp [memberStrValid, memberEmpty, utf8Valid]
+
 /-! ## Merging (`PbModelMergeFrom`, `PbModelClone`) -/
 
 /-- **`src` merged into `c`** (protobuf-go's `mergePointer` for a proto3 message): a non-zero `ID`, non-empty `name`
