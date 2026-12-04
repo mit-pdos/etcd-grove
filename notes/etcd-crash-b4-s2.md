@@ -59,3 +59,7 @@ routes, both outside S2's files:
 Coordinator's call. It is needed only at S6.
 
 Build: fk-lean1, `--pin 8ca9`, target `Proof.go_etcd_io.etcd.server.v3.storage.wal.SavedCommit` : commit 2249175f08, exit 0, no sorry.
+
+## Coordinator decisions (etcd-grove-03, 2026-12-04)
+- **Hard stop 1 (`Unsaved` completeness):** deferred. B4's route goes through the widened `bootstrap.wp_proof_dist`, whose post already covers the blank-WAL path, so S3-S5 don't need it. It's an obligation of #85's proof of `bootstrap` from code (needs `NoIoErr` and error-free read specs); told the #85 lead.
+- **Hard stop 2 (`bootLen ≤ σ.commit`):** route **(R-a)**, a `walSavesBoot γ.cl.bootLen Hs` row in the server's WAL keep beside `walDanglingValid`, carried into `srvCrashImageAt`, using this branch's `walReadAllOk_savesBoot`. Not raft ghost state (R-b). Needed at S6 only.
