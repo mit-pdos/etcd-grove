@@ -44458,6 +44458,41 @@ nothing of grpc's touched; no axiom, `sorry`, opaque, `TrustedCode` or premise a
 - **The size-cache argument** (`etc/cachedsize-allow.txt`): DeleteRangeResponse's nested argument, by induction on
   the content; the proof files' abbreviations restate the specs at one content.
 
+## The protobuf boundary's stage S4 at QuePaxa: the `Consensus` messages' wire models (2026-12-04 · #37 S4 · branch `pb37-qpx/2026-12-04`, helper pb37-h-qpx)
+
+- **Where, and in which namespace.** `QuePaxa/{Spec,Proof}/raxos/replica/src/`, one file set per Go type as etcd's
+  (`<T>__PbModel*.lean`, `Pb<T>{Wire,,CodecOk,CodecOkLinked}.lean`); the definitions in `Perennial.EtcdGrove.QpxPb`
+  (opening `EtcdPb` for the shared wire helpers: `lenF`, `varF`, `varSize`, `bytesRep*`, ...), the specs and proofs
+  named `Qpx<GoType>.PbModel*.spec`/`.wp_proof` in `Perennial.EtcdGrove` (a bare `Empty.…` would sit beside Lean's
+  `Empty`). The files import etcd's pure wire modules only (`PbPutRequestWire`, `PbLeaseTimeToLiveResponseWire`):
+  never an etcd object file, whose imports bring etcd's translation into the QuePaxa part (`ufWire_nilSchema` is
+  restated as `qpUfWire_nilSchema` for that reason).
+- **The schemas are hand-written** (`PbConsensusSchema.lean`, all 14 message types, nested ones included), as
+  `client.ClientBatch`'s `cbSchema`: `etc/gen-pbschema.py` has no QuePaxa target (QuePaxa is a Go module of its own,
+  and its descriptors are not in `examples/`'s module). They are not trusted the way `PbSchema.lean`'s are: each
+  `PbCodecOk` here is proved from the generated methods, whose `PbModelDecodeField` fixes which records are known,
+  so a wrong schema fails the proof (`known_<t>` and the `Step_*` lemmas) rather than the claim.
+- **A repeated `string` field** (new: `DecideRequest.ids`, `DecidedSlot.ids`): the content is `List (List w8)`
+  (`GoString` is `List w8`), the encoding `PbLeaseTimeToLiveResponseWire.lean`'s `bytesRep*` (one record per element,
+  an empty one included), the decoder appends a record iff it is valid UTF-8 (else the decode fails), so a content
+  **marshals** iff every element is UTF-8 (the Append spec's premise; the encoder appends an invalid element and then
+  returns an error). The object holds the slice of strings directly (`s1 ↦*□ c.ids`, no per-element points-to): the
+  flat shape of `DeleteRangeRequest`'s bytes fields; decoded and merged-into objects keep its capacity
+  (`ownSliceCap GoString`), since `PbModelDecodeField` and `PbModelMergeFrom` append to it.
+- **Templates**: `Empty` is `LeaseLeasesRequest`'s files renamed; `DecideRequest` `AuthRoleAddRequest`'s with the
+  string made repeated; `Decisions.DecidedSlot` `DecideRequest`'s with two `int64`s around the slice;
+  `ProposerMessage.DecidedSlot` its files renamed (the same message); the `SingleMessage`s `AuthRoleAddRequest`'s;
+  `Decisions` `LeaseLeasesResponse`'s without its `Header`; `DecideResponse.ClientBatch` `Decisions`' with an `int64`
+  and a `string` beside the repeated field; `ProposerMessage.ClientBatch` its files renamed. QuePaxa's structs put
+  `sizeCache` before `unknownFields` (protoc-gen-go v1.27): every struct pattern and literal reordered.
+- **Left** (the pb37 lead's to assign): `DecideResponse` (`Decisions`' files with a *nested* element,
+  `DecideResponse.ClientBatch`: its element freeze must build the element's `RoC` from its `DecSt` (freeze the
+  `SingleMessage`s, persist the scalars and the slice, `pbMsg_alloc`), its element carrier come from `Subs` through
+  `qpDrSinglesRoC_fz`, the levels flatten the elements' levels, and the element's nested `Size`/`Append` specs take
+  `cached = true → fr = true` and the element's `SubFresh`), `RecorderResponse.Proposal` (three `int64`s and a
+  repeated string: `DecidedSlot`'s files), `RecorderResponse` (an `int64`, two optional `Proposal`s, a `bool`),
+  `ProposerMessage.Proposal` (three `int64`s, a repeated string, a repeated `ClientBatch`) and `ProposerMessage`.
+
 
 ## The protobuf boundary's stage S4.3 batch E, the response side: the leaves at every depth, `ResponseOp` and `TxnResponse` (2026-12-03 · #37 S4.3 · branch `pb37-s43e/2026-12-03`, helpers pb37-h-s43e3 and pb37-h-s43e4)
 
