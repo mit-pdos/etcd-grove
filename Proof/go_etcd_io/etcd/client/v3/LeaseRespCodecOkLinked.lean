@@ -10,6 +10,8 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseGrantResponseCode
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseRevokeResponseCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseTimeToLiveResponseCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreeze
+public import Proof.go_etcd_io.etcd.client.v3.LeaseLeasesRespCodec
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseLeasesResponseCodecOkLinked
 
 @[expose] public section
 
@@ -45,12 +47,19 @@ theorem pbLeaseTimeToLiveResponseU_codecOkE :
     (pbLeaseTimeToLiveResponseU (GF := GF)).CodecOkE leaseTTLRespRepEnc :=
   ProtoMsg.codecOkE_of pbLeaseTTLRespC_codecOk_linked pbLeaseTTLRespC_ownedOk_linked (pbLeaseTimeToLiveResponseU_codecAt (fun l c => leaseTTLRespOwnC_freeze l c ⊤))
 
+/-- **`pbLeaseLeasesResponse`, restated, is protobuf's codec** (closed: the instance's freeze law is #37's). -/
+theorem pbLeaseLeasesResponseU_codecOkE :
+    (pbLeaseLeasesResponseU (GF := GF)).CodecOkE leaseLeasesRespRepEnc :=
+  ProtoMsg.codecOkE_of pbLeaseLeasesRespC_codecOk_linked pbLeaseLeasesRespC_ownedOk_linked
+    pbLeaseLeasesResponseU_codecAt
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbLeaseGrantResponseU_codecOkE
 #print axioms pbLeaseRevokeResponseU_codecOkE
 #print axioms pbLeaseTimeToLiveResponseU_codecOkE
+#print axioms pbLeaseLeasesResponseU_codecOkE
 
 end EtcdGrove
 end Perennial
