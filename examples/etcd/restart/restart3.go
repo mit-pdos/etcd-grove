@@ -19,10 +19,12 @@
 //
 // Each member's peer address is served by one listener for the whole run, through the example's own
 // handler (raftSwap), which forwards each request to the current incarnation's raft handler and is
-// swapped to the restarted incarnation's under a mutex before it starts (D-R3-4; each incarnation is
-// built before its handler is served or swapped in, so the handler is never unset): the address is
-// never closed or listened on again. A request that reached the stopped incarnation's handler before
-// the swap may still run in it; it finds that incarnation stopped.
+// swapped to the restarted incarnation's under a mutex before it starts (D-R3-4): the address is
+// never closed or listened on again. Before the restarted incarnation is built, the swap is closed
+// (raftSwap.close): it answers 503 Service Unavailable without calling any handler, and waits until
+// no call of the stopped incarnation's handler is still running, so that none of them (a snapshot
+// handler's SaveDBFrom) overlaps the new incarnation's NewServer (its bootstrapSnapshot), as in a
+// real restart, where the stopped process is gone; set reopens it with the new incarnation's handler.
 //
 // Before the Range, the driver waits until the restarted member knows a leader (restart1's: a
 // linearizable read begun earlier can fail with ErrLeaderChanged). A liveness wait, as stop's wait on
@@ -106,21 +108,51 @@ const (
 )
 
 // raftSwap is a member's peer handler: it forwards each request to the handler h of the member's
-// current incarnation, which set replaces under mu.
+// current incarnation, which set replaces under mu; h is nil while the swap is closed (close), and
+// busy counts the calls of h still running.
 type raftSwap struct {
-	mu *sync.Mutex
-	h  http.Handler
+	mu   *sync.Mutex
+	h    http.Handler
+	busy uint64
 }
 
-// ServeHTTP serves r with the current incarnation's handler.
+// ServeHTTP serves r with the current incarnation's handler, or answers 503 Service Unavailable if
+// the swap is closed.
 func (sw *raftSwap) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	sw.mu.Lock()
 	h := sw.h
+	if h == nil {
+		sw.mu.Unlock()
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	sw.busy++
 	sw.mu.Unlock()
+	defer sw.leave()
 	h.ServeHTTP(w, r)
 }
 
-// set makes h the handler of the member's current incarnation.
+// leave ends a call of the current incarnation's handler (ServeHTTP's).
+func (sw *raftSwap) leave() {
+	sw.mu.Lock()
+	sw.busy--
+	sw.mu.Unlock()
+}
+
+// close closes the swap: from then on ServeHTTP calls no handler until set. It returns once no call
+// of a handler is still running.
+func (sw *raftSwap) close() {
+	sw.mu.Lock()
+	sw.h = nil
+	for sw.busy != 0 {
+		sw.mu.Unlock()
+		time.Sleep(time.Millisecond)
+		sw.mu.Lock()
+	}
+	sw.mu.Unlock()
+}
+
+// set makes h the handler of the member's current incarnation, and opens the swap.
 func (sw *raftSwap) set(h http.Handler) {
 	sw.mu.Lock()
 	sw.h = h
@@ -159,9 +191,11 @@ func newMember(s *etcdserver.EtcdServer, name string, peer types.URLs, peerAddr 
 	return &member{sw: sw, name: name, peer: peer, client: client}, nil
 }
 
-// restartMember builds a new incarnation of the stopped member m (on its data directory, at its
-// addresses), swaps m's peer handler to its raft handler, and starts it.
+// restartMember closes the stopped member m's peer handler (no handler of the stopped incarnation
+// runs from then on), builds a new incarnation of it (on its data directory, at its addresses), swaps
+// m's peer handler to its raft handler, and starts it.
 func restartMember(m *member, cluster types.URLsMap, lg *zap.Logger) (*etcdserver.EtcdServer, error) {
+	m.sw.close()
 	s, err := build(m.name, m.peer, m.client, cluster, lg)
 	if err != nil {
 		return nil, err

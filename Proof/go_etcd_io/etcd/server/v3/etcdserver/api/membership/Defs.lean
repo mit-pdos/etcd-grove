@@ -107,14 +107,16 @@ member, `m.Attributes = attr`, `cluster.go:472`, so the member's `ClientURLs` is
 array, which the apply thread holds read-only; no Go code writes the elements of a member's client
 URLs: `Clone` copies them, the writers replace the slice). (No `peerURLsOk` since D43 M5e, as
 `memberIs`.) The cluster's lock holds half of each member it lists (`rcLockInv`, through `memAt`),
-the apply thread (`clusterMem`) the other half; both carry the read-only client URLs. -/
+the apply thread (`clusterMem`) the other half; both carry the read-only client URLs. Its peer-URL
+slice is nil exactly when `mm.peerNil` (B3, 2026-12-04, coordinator-E #50 7419009237: what
+`json.Marshal` writes, `null` or `[]`, `apply.memberEnc`). -/
 def membership.memberAt (m : Loc) (q : Qp) (mm : apply.MemberM) : IProp GF :=
   iprop(⌜m ≠ null⌝ ∗ ∃ (pu cu : GoSlice),
     membership.mIDAddr m ↦{DFrac.own q} mm.id ∗ membership.mPeerURLsAddr m ↦{DFrac.own q} pu ∗
     membership.mIsLearnerAddr m ↦{DFrac.own q} mm.isLearner ∗
     membership.mNameAddr m ↦{DFrac.own q} mm.name ∗
     membership.mClientURLsAddr m ↦{DFrac.own q} cu ∗ pu ↦*{DFrac.own q} mm.peerURLs ∗
-    cu ↦*□ mm.clientURLs)
+    cu ↦*□ mm.clientURLs ∗ ⌜mm.peerNil = true ↔ pu = slice.nil⌝)
 
 /-- A member record `l` the backend's read made, with its ID `id` (bootstrap restart S1, 2026-11-29: the
 map key, which `buildConfStateFromV3store`'s `confStateFromMembers` reads), its peer URLs `pus` and (route B,
@@ -502,7 +504,7 @@ theorem membership.memberAt_split (m : Loc) (q1 q2 : Qp) (mm : apply.MemberM) :
   have hsl := fun {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] (sl : GoSlice) (vs : List V) =>
     (ownSlice_fractional (GF := GF) sl vs).fractional q1 q2
   refine ⟨?_, ?_⟩
-  · iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, #Hcus⟩
+  · iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, #Hcus, %Hpn⟩
     icases (hpt _ _).1 $$ Hid with ⟨Hid1, Hid2⟩
     icases (hpt _ _).1 $$ Hpu with ⟨Hpu1, Hpu2⟩
     icases (hpt _ _).1 $$ Hil with ⟨Hil1, Hil2⟩
@@ -511,11 +513,11 @@ theorem membership.memberAt_split (m : Loc) (q1 q2 : Qp) (mm : apply.MemberM) :
     icases (hsl _ _).1 $$ Hpus with ⟨Hpus1, Hpus2⟩
     isplitl [Hid1 Hpu1 Hil1 Hnm1 Hcu1 Hpus1]
     · isplitr; (ipureintro; exact Hnn)
-      iexists pu, cu; iframe; iframe Hcus
+      iexists pu, cu; iframe; iframe Hcus; try (ipureintro; exact Hpn)
     · isplitr; (ipureintro; exact Hnn)
-      iexists pu, cu; iframe; iframe Hcus
-  · iintro ⟨⟨%Hnn, %pu, %cu, Hid1, Hpu1, Hil1, Hnm1, Hcu1, Hpus1, #Hcus1⟩,
-      ⟨-, %pu', %cu', Hid2, Hpu2, Hil2, Hnm2, Hcu2, Hpus2, -⟩⟩
+      iexists pu, cu; iframe; iframe Hcus; try (ipureintro; exact Hpn)
+  · iintro ⟨⟨%Hnn, %pu, %cu, Hid1, Hpu1, Hil1, Hnm1, Hcu1, Hpus1, #Hcus1, %Hpn⟩,
+      ⟨-, %pu', %cu', Hid2, Hpu2, Hil2, Hnm2, Hcu2, Hpus2, -, -⟩⟩
     ihave %Hpu := typedPointsto_agree_wand _ _ _ _ _ $$ Hpu1 Hpu2
     ihave %Hcu := typedPointsto_agree_wand _ _ _ _ _ $$ Hcu1 Hcu2
     subst Hpu Hcu
@@ -527,14 +529,14 @@ theorem membership.memberAt_split (m : Loc) (q1 q2 : Qp) (mm : apply.MemberM) :
     isplitl [Hnm1 Hnm2]; (iapply (hpt _ _).2; iframe)
     isplitl [Hcu1 Hcu2]; (iapply (hpt _ _).2; iframe)
     isplitl [Hpus1 Hpus2]; (iapply (hsl _ _).2; iframe)
-    iframe Hcus1
+    iframe Hcus1; try (ipureintro; exact Hpn)
 
 /-- Two parts of a member agree on its value. -/
 theorem membership.memberAt_agree (m : Loc) (q1 q2 : Qp) (mm1 mm2 : apply.MemberM) :
     membership.memberAt (GF := GF) m q1 mm1 ∗ membership.memberAt m q2 mm2 ⊢ ⌜mm1 = mm2⌝ := by
   unfold membership.memberAt
-  iintro ⟨⟨-, %pu, %cu, Hid1, Hpu1, Hil1, Hnm1, Hcu1, Hpus1, Hcus1⟩,
-    ⟨-, %pu', %cu', Hid2, Hpu2, Hil2, Hnm2, Hcu2, Hpus2, Hcus2⟩⟩
+  iintro ⟨⟨-, %pu, %cu, Hid1, Hpu1, Hil1, Hnm1, Hcu1, Hpus1, Hcus1, %Hpn1⟩,
+    ⟨-, %pu', %cu', Hid2, Hpu2, Hil2, Hnm2, Hcu2, Hpus2, Hcus2, %Hpn2⟩⟩
   ihave %Hpu := typedPointsto_agree_wand _ _ _ _ _ $$ Hpu1 Hpu2
   ihave %Hcu := typedPointsto_agree_wand _ _ _ _ _ $$ Hcu1 Hcu2
   subst Hpu Hcu
@@ -544,6 +546,7 @@ theorem membership.memberAt_agree (m : Loc) (q1 q2 : Qp) (mm1 mm2 : apply.Member
   ihave %Hpus := ownSlice_agree _ _ _ _ _ $$ Hpus1 Hpus2
   ihave %Hcus := ownSlice_agree _ _ _ _ _ $$ Hcus1 Hcus2
   ipureintro
+  have Hpn : mm1.peerNil = mm2.peerNil := Bool.eq_iff_iff.mpr (Hpn1.trans Hpn2.symm)
   cases mm1; cases mm2
   simp_all
 
@@ -551,7 +554,7 @@ theorem membership.memberAt_agree (m : Loc) (q1 q2 : Qp) (mm1 mm2 : apply.Member
 fields and URL slices are owned at `q` (`memberAt`'s form until 2026-11-02, as `applyConfChange`
 assembles the unmarshalled member) is a member at `q`. -/
 theorem membership.memberAt_of_owned (m : Loc) (q : Qp) (mm : apply.MemberM) (pu cu : GoSlice)
-    (hnn : m ≠ null) :
+    (hnn : m ≠ null) (hpn : mm.peerNil = true ↔ pu = slice.nil) :
     membership.mIDAddr m ↦{DFrac.own q} mm.id ∗ membership.mPeerURLsAddr m ↦{DFrac.own q} pu ∗
       membership.mIsLearnerAddr m ↦{DFrac.own q} mm.isLearner ∗
       membership.mNameAddr m ↦{DFrac.own q} mm.name ∗
@@ -565,7 +568,9 @@ theorem membership.memberAt_of_owned (m : Loc) (q : Qp) (mm : apply.MemberM) (pu
   isplitr; (ipureintro; exact hnn)
   iexists pu, cu
   iframe
-  iexact Hcus
+  first
+  | (isplitl; iexact Hcus; ipureintro; exact hpn)
+  | iexact Hcus
 
 /-- The members map at `q1 + q2` is two parts. -/
 theorem membership.memAt_split (c : Loc) (q1 q2 : Qp) (ms : GMap w64 Loc)
@@ -639,11 +644,11 @@ theorem membership.memberAt_isLearner_acc (m : Loc) (q : Qp) (mm : apply.MemberM
       membership.mIsLearnerAddr m ↦{DFrac.own q} mm.isLearner ∗
       (membership.mIsLearnerAddr m ↦{DFrac.own q} mm.isLearner -∗ membership.memberAt m q mm) := by
   unfold membership.memberAt
-  iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩
+  iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus, %Hpn⟩
   iframe Hil
   iintro Hil
   isplitr; (ipureintro; exact Hnn)
-  iexists pu, cu; iframe
+  iexists pu, cu; iframe; try (ipureintro; exact Hpn)
 
 /-- The members map's half, opened: its map and members, and the way back. -/
 theorem membership.memAt_open (c : Loc) (q : Qp) (ms : GMap w64 Loc)

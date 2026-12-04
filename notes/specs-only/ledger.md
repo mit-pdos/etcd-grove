@@ -8,6 +8,29 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `http.respHdrsOk` and the request's headers are checked by raw key, so a raw `"content-encoding"`/`"transfer-encoding"`/`"x-foo"` key falsifies the body-prefix, body and header-view claims (#85, helper h19, found reviewing D1)
+
+- **Spec.** `http.respHdrsOk` (`Proof/net/http/Boundary.lean`, through `hdrsReady` in `respWrite_spec`,
+  `respWriteHeader_spec`), so `respRead_spec`, `ReadFull_resp_spec`, `ReadAll_resp_spec` (their prefix fact) and
+  `srvView` (in `roundTripperOk`'s post); on the request side `reqOwn` (unconstrained header map `R.hdr`), so
+  `reqHdrView` (in `reqAt`) and the request body a handler reads (`bodyRead_spec` over `R.body`). No SpecPlan counterpart.
+- **Defect.** The header maps (`hdrOwn`, a raw `hdrMap`) admit any key, but `respNoKeys`, `hdrGet` and `srvView`/
+  `reqHdrView` compare keys with canonical ones. A handler storing `w.Header()["content-encoding"] = {"gzip"}` passes
+  `respHdrsOk` (`"content-encoding" ∉ respNoKeys`); Go's server writes the key as stored, the client canonicalizes it
+  and decompresses, so the reads are not a prefix of what the handler wrote; a raw `"transfer-encoding": "chunked"`
+  makes the client decode the handler's bytes as chunked; a raw `"x-foo"` is seen by the client at `X-Foo` where
+  `srvView` says `""`. The same on requests: a client's raw `"x-foo"` reaches the handler at `X-Foo` (`reqHdrView`
+  says `""`), and a raw `"transfer-encoding": "chunked"` makes the server decode the client's body (`hello` read of
+  `5\r\nhello\r\n0\r\n\r\n`). No etcd handler or client does it (all `Header().Set`), but the axioms admit it.
+- **Evidence.** `examples/premisefix/httphdrcanon` (the raw keys' effects on both sides, and the canonical keys
+  keeping the body and the view), `notes/axiom-review/http-hdr-canonical.md` (go1.27.3); first found reviewing D1
+  (`ReadAll_resp_spec`'s prefix conjunct, branch `i85-readall/2026-12-04`).
+- **Change.** `respHdrsOk` gains `canonKey p.1 = p.1` of each key; `respHdrsOk_hdrSet`'s key hypothesis
+  gains `canonKey (canonKey k) = canonKey k` (`decide` for a literal key). `reqOwn` gains `⌜hdrsCanon R.hdr⌝` (every
+  key canonical: what `NewRequest`'s `[]` and `Header.Set` keep), so a request reaching `RoundTrip` has canonical
+  keys. With canonical keys Go's server and client see the framing headers they act on, and `hdrGet` sees what Go's
+  `Get` sees.
+- **Decision.** coordinator-E, #85 7421864836 (the request side folded into the same item).
 ## 2026-12-04: `node.ApplyConfChange.spec`'s boot case does not tie the decision to the change, so a node that is not boot-pending can take it (raft-bootpend, session bp7)
 
 - **Spec.** `node.ApplyConfChange.spec` (`Spec/go_etcd_io/raft/v3/node__ApplyConfChange.lean`), the boot case. SpecPlan:
@@ -15179,6 +15202,33 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retired).
 - **Decision.** Approved by coordinator-E, #50 7399957543 (the restatement of
   `notes/axiom-review/semver-parse.md`, verbatim).
+## 2026-12-04: B3's approved restatements (`memberEnc`, `membersOf`, `ccValidOn`) not applied: `memberEnc := memberJson` is unsound, and the read is outside the model decoder's subset (Recover B3)
+
+- **Spec.** `apply.memberEnc` (opaque, `apply/RestModel.lean`) in `schema.membershipBackend.MustSaveMemberToBackend.spec`
+  (axiom) and `membership.membersDecode`; `membership.membersOf` (opaque, `InvRest.lean`) with the axioms
+  `membersOfBk_empty`, `membersOf_decode`, and through `membersOfBk` the definition `membership.ccValidOn`
+  (`ValidateConfigurationChange.spec`, `applyConfChange`, `buildConfStateFromV3store`);
+  `schema.membershipBackend.MustReadMembersFromBackend.spec` (axiom).
+- **Approved change (coordinator-E, #50 7404037429).** `apply.memberEnc := membership.memberJson`; `membersOf :=` the
+  decoder's fold over the `members`/`members_removed` buckets (retiring `membersOfBk_empty`, `membersOf_decode`; so
+  `ccValidOn` would become `ccValidM` of what the real decoding of the buckets gives, where today it is `ccValidM` of an
+  opaque function constrained only by the two axioms); the model's `json.Unmarshal` handling `**T`.
+- **Defect.** (1) The ledger's open entry of 2026-11-24 ("`MustSaveMemberToBackend.spec`'s post does not see the
+  peer-URL slice's nil-ness") still holds: `json.Marshal` writes `"peerURLs":null` or `"peerURLs":[]` for the same
+  `apply.MemberM`, so `memberEnc := memberJson` (any rendering) makes the writer axiom false at the triple level. (2)
+  Reading the members back over the encoding/json model is stuck on any string with an escape or a non-ASCII byte
+  (`jsoncodec.Str`'s plain subset), which `json.Marshal` produces for names and URLs the apply thread saves
+  (`ClusterMemberAttrSet`'s attributes): so neither the fold definition nor the read's proof covers the buckets
+  `membersDecode` admits, without a plain premise no caller has. (3) The `**T` dispatch (and #85's `*[]*T`) cannot be
+  written in the model with Perennial's `reflect` (no `New`, `Zero`, `Value.Set`).
+- **Evidence.** `examples/axiomcx/memberencnil` (`TestPeerURLsNilVsEmpty`, `TestNotPlainNames`, against etcd's real
+  `json.Marshal` of `*Member` and `snapshotmeta.ReadMembers`, go1.27.3: pass); `models/jsoncodec/jsoncodec.go:636-637`;
+  Perennial `c01dcf33b` `Perennial/Code/reflect.toml`; `notes/recover-proof.md`, "B3 implementation (2026-12-04)".
+- **Proposed change.** (1) Decide the 2026-11-24 entry's (a) or (b) first; then `memberEnc` is defined at that
+  entry's rendering. (2) Wait for #85's T3a (escape decoding), after which the fold is defined over the full decoder.
+  (3) A Perennial change modelling `reflect.New`/`Zero`/`Value.Set` (and a slice grow) over `reflectcore`, or jsongen
+  per-target methods (`JSONModelUnmarshalPtr` on `*T` for `**T`; nothing found for `*[]*T` without a registry).
+- **Decision.** Pending (coordinator-E). Nothing applied.
 ## 2026-12-04: `grpcFieldsMd`'s `-bin` clause stated through the server's decoder (H2)
 
 - **Spec.** `grpcFieldsMd` (`Proof/google_golang_org/grpc/InvGrpcWire.lean`), and through it `callDeposit`,
@@ -15412,6 +15462,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** json-member worker (session 94365971), 2026-12-04, as proposed on #85 7413735027 (no reply
   yet); no trusted text changes.
 
+## 2026-12-04: `bootstrapSnapDirClean.spec` stays a named `?` law (F1's second part)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapDirClean.lean` (`TouchDirAll` and
+  `RemoveMatchFile` of a restart's snapshot directory over `snapDirInvH`).
+- **Defect.** Its "Not proved" paragraph said the claim entirely in each step's atomic update would prove it. It
+  does not: each `os` attempt is `CallBegin` then the step, in two openings, and the shared mode's write steps need
+  the claim's history below the call's start (`h.next ≤ s0`, `Proof/os/UnlinkN.lean`; `hnext`,
+  `GooseLang/Ext/Fs/TreeSharedLog.lean`). Another holder of `snapDirInvH` may log in between.
+- **Evidence.** A proof attempt (F1 part 2, stopped at its first write step). The sizing of the alternatives
+  (#50 7418077460, 7420186820): moving the claim out of the invariant for the prefix (option 1) fails on a graceful
+  restart (only the handle) and a crash mid-restart (the keep slot); pinning the claim's history during the prefix
+  (option 2) is crash-safe but cannot cover a graceful restart, where the stopped generation's snapshot handler
+  really runs `SaveDBFrom` concurrently (`examples/etcd/restart/restart3.go:164-170`, `raftSwap`; our driver's
+  concurrency, not etcd's).
+- **Proposed change.** No statement change: the paragraph corrected (the obstacle, the graceful race, the two fixes:
+  per-name ordering in the extension's shared mode, or a draining swap in the driver).
+- **Decision.** coordinator-E, #50 7420228192: stays a named `?` law; the extension change to be sized and proposed
+  on its own; the driver change is Upamanyu's (drivers are fixed).
 ## 2026-12-04 — the total `Member.JSONModelUnmarshal` spec, the stuck case a premise (json-member2)
 
 - **Specs** (internal, untrusted). `membership.Member.JSONModelUnmarshal.spec`, `membership.jdec_Member.spec`,
@@ -15493,3 +15561,27 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `snapDirPreOr_bare` (`(snapDirPre ∨ snapDirInvH) ⊢ snapDirInvB ∗ (snapDirPre ∨ snapDirInvH)`).
 - **Decision.** coordinator-E (#50 7420468359, option 2 on the crash route), etcd-grove-03 (#50 7422252074, the row);
   phase A (definitions, threading, the clean law still `?`) by the worker of session fd2397cc, 2026-12-04.
+## 2026-12-04 — B3: `memberEnc` defined over a peer-URL nil flag, the member read's whole records over `memDecodeT`, `membersOf` the fold (recover-b3; decided, coordinator-E #50 7419009237)
+
+- **Specs** (trusted). `apply.MemberM` (`apply/MemberModel.lean`), `membership.memberAt` (`api/membership/Defs.lean`),
+  `apply.memberEnc` (`apply/RestModel.lean`, opaque), `membership.membersOf` (`InvRest.lean`, opaque), the axioms
+  `schema.membershipBackend.MustReadMembersFromBackend.wp_proof` (its spec's post) and, through them,
+  `MustSaveMemberToBackend.wp_proof`, `membersOfBk_empty`, `membersOf_decode`, `memberEnc_id_learner`, `ccValidOn`'s meaning.
+- **Defect.** The 2026-11-24 entry (`MustSaveMemberToBackend`'s post does not see the peer-URL slice's nil-ness: no
+  `memberEnc : MemberM → GoString` makes it true); the read's post gives only peer URLs and learner flags, where
+  `Recover` needs whole members; `memberEnc`/`membersOf` opaque, with three pure axioms on them.
+- **Evidence.** `examples/axiomcx/memberencnil`: `TestPeerURLsNilVsEmpty` (two renderings of one `MemberM`),
+  `TestMemberEncBDiff` (`membership.memberEncB` equals real `json.Marshal` of a `*Member` on 20000 random members,
+  go1.27.3); `membership.memberJson_eq_encB` (proved: the model's encoder is `memberEncB`).
+- **Change (before → after).** `notes/recover-proof.md`, "B3 (recover-b3, 2026-12-04): packet", items 1-6:
+  `MemberM` gains `peerNil`; `memberAt` gains `peerNil ↔ pu = nil`; `memberEnc mm := memberEncB mm.peerNil mm`; the
+  read's post: each record `l` at `id` with `memDecPostT l st`, `memDecodeT ⟨id,…⟩ (members[memberKey id]) = some st`;
+  `membersOf` the fold of `memDecodeT` and of `members_removed`'s keys (`membersOfBk_empty` proved; `membersOf_decode`
+  kept until the round trip over escaped strings is proved). Closes the 2026-11-24 entry with option (b) (#50 7404355989).
+- **Decision.** Option (b): coordinator-E, #50 7404355989. The exact statements, items 1-6: "OK to 1-6",
+  coordinator-E #50 7419009237, on condition of fresh axiom reviews before landing (done 2026-12-04:
+  `notes/axiom-review/member-readt-b3.md`, `member-save-b3.md`, both survive, with `TestMemberSaveReadT`, real save and
+  read through a real backend against a Go mirror of `memDecodeT`); the interim widening of `membersOf_decode` refused.
+  Implemented on `recover-b3/2026-12-04` (branch `b3-impl`): the read's post is `membersReadT mp bk` (InvRest.lean),
+  `membersRead` its consequence `membersReadT_read`; the removed-map conjunct of `membersOf_decode` is the theorem
+  `membersOf_decodeRm`. Item 6, `ccValidOn`: text unchanged, its meaning now over the defined `membersOf` (the fold).

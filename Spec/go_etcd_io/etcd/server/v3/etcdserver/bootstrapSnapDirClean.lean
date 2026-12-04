@@ -32,14 +32,21 @@ touched. `os.Remove` (this repository's model, `TrustedCode/os.lean`: `unlink(2)
 retried on `EINTR`) of such a name: a file is unlinked; a directory is removed if empty (else `ENOTEMPTY`, an error);
 a name gone meanwhile fails with `ENOENT`. Each step is atomic on the claim inside the invariant.
 
-Not proved yet (phase B of F1 option 2). Over the open handle it is not provable (#50 7417929881): every step that
-writes a name of the claim (`os.Remove`'s unlink, `IsDirWriteable`'s create of `.touch`) needs the claim's history
-below the call's start (`wp_osUnlinkSN`'s `h.next ≤ s0`, `GooseLang/Ext/Fs/TreeSharedLog.lean`'s `wp_logStepSWGQ`),
-from `CallBegin` to the step, and a holder of `snapDirInvH` (`SaveDBFrom`'s axiom) may log on the claim in between.
-With the pin the history is the caller's `h` from `CallBegin` on (each opening of the invariant agrees with the
-caller's half; a step updates both halves), so the steps are those of the specs that hold the claim whole
-(`specFileSncN`, `os.OpenFile.wp_truncS`/`specCreateTruncS`, `UnlinkN`), each step inside one opening of the
-invariant; `Stat`'s and the sync's steps need no claim; `ReadDir` at the claim `.only []`; then `TouchDirAll` and
+Not proved yet (phase B of F1 option 2). Over the open handle (`snapDirInvH`, the graceful route's
+`bootstrapSnapDirCleanOpen.spec`) it is not provable over today's file extension (#50 7417929881, coordinator-E's
+decision 7420228192: a named `?` law in the server's link). The steps that change nothing (`Stat`, the sync,
+`ReadDir` at a split-off `.only []`, an `unlink`/`rmdir` of an absent name) go through inside one opening each; a
+step that creates or removes a name does not. Each attempt is two extension steps, `CallBegin` (fixing the call's
+start `s0`) and then the step, and every write step of the shared mode needs the claim's history below `s0`
+(`wp_osUnlinkSN`'s `h.next ≤ s0`, `Proof/os/UnlinkN.lean`; `wp_logStepSWGQ`'s `hnext`,
+`GooseLang/Ext/Fs/TreeSharedLog.lean`); between the two openings, another holder of `snapDirInvH` (`SaveDBFrom`'s
+axiom) may log on the claim. On a graceful restart that is real in Go only before the driver's drain
+(`examples/etcd/restart`'s `raftSwap.close`, Upamanyu's approval #50 7420300151); after it the route is sequential
+in Go but stays unproved, because its open witness `snapDirOpen` is persistent. The crash route is this spec, over
+`snapDirPre` (coordinator-E's option 2, 7420468359): with the pin the history is the caller's `h` from `CallBegin`
+on (each opening of the invariant agrees with the caller's half, and `snapDirOpen_excl` rules out the open
+witness; a step updates both halves), so each step is one opening of the invariant at the claim held whole
+(`wp_osUnlinkSN`, `wp_osRmdirSN_none`, the create-and-truncate of `.touch`); then `TouchDirAll` and
 `RemoveMatchFile`'s loop (sized 600-1000 lines, #50 7420501522). Not linked (`bootstrapSnapshot.wp_proof`'s
 hypothesis; `bootstrapSnapshot` is `?` in `etc/link-lean-first-server.txt`). Lean-first.
 -/
