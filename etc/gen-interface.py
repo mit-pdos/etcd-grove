@@ -187,6 +187,13 @@ def layout(config, mods):
     bad = []
     voc = vocab(config)
     spec_mods = {m for m in mods if m.startswith("Spec.")}
+    # a recursive group's proof module (`etc/recursive-groups.txt`, `etc/recursive_groups.py`) declares
+    # the `wp_proof` of every member of its group; no other proof module may declare two
+    sys.path.insert(0, str(ROOT / "etc"))
+    import recursive_groups
+    group = {}
+    for member, gmod in recursive_groups.proof_module_of().items():
+        group.setdefault(gmod, []).append(member)
     for m in mods:
         top, rest = m.split(".", 1)
         fn = fn_of(m, rts)
@@ -201,12 +208,15 @@ def layout(config, mods):
                 if not n.startswith(PREFIX + fn + ".spec"):
                     bad.append((m, n, f"exposed by a spec file ({k})"))
         elif top == "Proof" and "Spec." + rest in spec_mods:
-            want = PREFIX + fn + ".wp_proof"
+            members = [PREFIX + (fn_of(s, rts) or "?") + ".wp_proof" for s in group.get(m, [])]
+            wants = members or [PREFIX + fn + ".wp_proof"]
             names = [d[-1] for d in decls[m]]
-            if want not in names:
-                bad.append((m, want, "missing: a proof file proves its spec"))
+            for want in wants:
+                if want not in names:
+                    bad.append((m, want, "missing: a proof file proves its spec" if not members
+                                else "missing: a recursive group's proof file proves every member's spec"))
             for k, n in ((d[0], d[-1]) for d in decls[m]):
-                if n != want:
+                if n not in wants:
                     bad.append((m, n, f"exposed by a proof file ({k})"))
     return sorted(bad)
 

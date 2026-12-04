@@ -126,6 +126,8 @@ opaque apply.semverAtMostServer
 opaque apply.semverIsCore
 opaque apply.semverNorm
 opaque apply.semverValid
+opaque auth.roleEncode
+opaque auth.userEncode
 opaque authRecordsFit
 opaque backend.readerStreams
 opaque http.bodyReader
