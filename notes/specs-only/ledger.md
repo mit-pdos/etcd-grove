@@ -14528,6 +14528,26 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`raft_kvwitness_porcupine_safe`) is unchanged. `raftpb.MarshalConfChange.wp_proof` no longer takes
   `proto.MarshalConfChangeV2.spec` (nor `ConfChangeV2.AsV1`/`AsV2`'s), and the axiom is deleted.
 - **Decision.** Coordinator-E, #37 7388769097, option (b) (context 7388654286). One axiom fewer; none added.
+
+## 2026-12-03: `RangeResponse`/`PutResponse`/`DeleteRangeResponse`'s `PbModelDecode` and `PbModelDecodeField` at every depth (#37 S4.3 batch E, helper pb37-h-s43e3)
+
+- **Spec.** `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/{RangeResponse,PutResponse,DeleteRangeResponse}__PbModelDecode.lean`
+  and `…__PbModelDecodeField.lean`.
+- **Defect.** Too weak for their new caller: each premised `2 ≤ uint.nat depth` (their sub-messages, a
+  `ResponseHeader` and `KeyValue`s, decoded at `depth - 1`, which fails at 0), which `proto.Unmarshal` (depth 10000)
+  meets but `ResponseOp.PbModelDecodeField` does not: it decodes its member at `depth - 1`, any depth down to 0 (Go's
+  recursion limit, 10000 nested transactions). The request side's leaves (`RangeRequest`, ...) have no sub-message
+  and were stated at every depth from the start.
+- **Evidence.** The generated code (`PbModelDecodeField`: `m.Header.PbModelDecode(v, depth-1)`, `e.PbModelDecode(v,
+  depth-1)`; `PbModelDecode`: `false` at depth 0); `ResponseOp.PbModelDecodeField` calls
+  `m.Response.(*ResponseOp_ResponseRange).ResponseRange.PbModelDecode(v, depth-1)`.
+- **Change.** The premise dropped; the post is the depth-indexed decoder (`rangeRespDecodeD (uint.nat depth) c bs`:
+  `none` at 0, a sub-message's record failing at 1, `rangeRespDecodeInto` from 2 on, `rangeRespDecodeD_succ_succ`),
+  `PbModelDecodeField`'s at `1 ≤ uint.nat depth` the step at `depth - 1` (`rangeRespStepD`; `rangeRespStepD_succ`:
+  the old `rangeRespStep` from depth 2 on); likewise `putResp*`, `delRangeResp*`. It implies the old spec at depth ≥
+  2; the callers (`PbModelUnmarshal`'s proofs, at 10000) rewrite by `…DecodeD_succ_succ`. Proof-internal: no trusted
+  text, no axiom, `sorry` or premise of a top-level statement.
+- **Decision.** pb37 lead: proof-internal, no trusted text (brief `brief-s43e3.md`, item 1).
 ## 2026-12-04: `raftProto.resp` gains a `/members` clause; `mux_handlerOk_spec` states the mux's real bodies; `NewPeerHandler_dist` restated with a `handlerOk` post, `PeerServe_dist` a theorem (#84 track A, O-2)
 
 - **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Stream.lean`: `raftProto.resp`;
