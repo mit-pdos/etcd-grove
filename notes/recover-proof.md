@@ -163,6 +163,14 @@ or translate `readMembersFromBackend`/`snapshotmeta.ReadMembers` with bodies and
 backend's `UnsafeForEach` and a JSON decoder of `Member` (membership has `jdecMember`/`JsonDec` for
 `ConfigChangeContext`; whether it covers the backend's encoding is unchecked).
 
+  (json-routes, 2026-12-04.) The decoder side now exists: `json.Unmarshal(v, &m)` into a `**Member` is proved
+  (`EtcdGrove.encoding.json.UnmarshalMemberPtrPtr.spec`, the model's pointer route over `Member`'s generated
+  `JSONModelScan`/`JSONModelUnmarshal`). But `Member.JSONModelUnmarshal.spec` covers only `memDecode`'s subset (plain
+  printable-ASCII strings without `"`, `\`), and the backend's bytes are Go's encoder output (`memberJson`:
+  `jsonQuote` escapes `<`, `>`, `&`, ... as `\u00XX`, non-ASCII raw), which `memBucketsOk`'s `utf8Ok` does not keep
+  inside it. So B3 waits on the total spec (an error or some member, any input), which coordinator-E assigned to
+  json-routes (#85 7412079532), over the `jsoncodec` helper specs #85's helper writes.
+
 **B4. Four callees with no spec, all names only:**
 
 - `membershipBackend.ClusterVersionFromBackend`: translatable (a `ReadTx`, `RLock`, `UnsafeRange` of
