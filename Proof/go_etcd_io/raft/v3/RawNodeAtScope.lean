@@ -370,9 +370,10 @@ theorem ownStepGhost_cfgStatic (γ : RaftNames) (md : GMode) (c : CfgM) (id : w6
     ipureintro; intro h; cases h
 
 /-- (2026-11-24) **The configuration, by mode**: statically `CfgStatic`; dynamically the ghost
-state's (`ghostRestM`'s `g.cfg.cfg = c`, `g.cfg` the node's `rs.cfg`). -/
+state's (`g.cfg` the node's `rs.cfg`: (2026-12-04, route (A)) the `RawNode`'s tie `Ht`, until then
+`ghostRestM`'s `g.cfg.cfg = c`). -/
 theorem ownStepGhost_cfgScope (γ : RaftNames) (rs : RNState) (fp : List EntryM) (ds : DecMap)
-    (c : CfgM) (id : w64) (s : NState) :
+    (c : CfgM) (id : w64) (s : NState) (Ht : rs.mode.isDyn = true → rs.cfg.cfg = c) :
     ownStepGhost (GF := GF) γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) c id s ⊢
       ⌜(rs.mode.isDyn = false → CfgStatic γ c) ∧ (rs.mode.isDyn = true → rs.cfg.cfg = c)⌝ ∗
       ownStepGhost γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) c id s := by
@@ -385,21 +386,8 @@ theorem ownStepGhost_cfgScope (γ : RaftNames) (rs : RNState) (fp : List EntryM)
     exact ⟨fun _ => Hcfs rfl, fun h => by cases h⟩
   | dyn dec c0 h0 h1 =>
     iintro H
-    iunfold ownStepGhost at H
-    icases H with ⟨Hg, Hr⟩
-    iunfold ghostRest at Hr
-    icases Hr with ⟨Hn, Hm, Hr⟩
-    simp only [RNMode.toG, ghostRestM]
-    icases Hm with ⟨%HC, Hm⟩
-    isplitr
-    · ipureintro; exact ⟨fun h => (by cases h), fun _ => HC.2.1⟩
-    iunfold ownStepGhost
-    iframe Hg
-    iunfold ghostRest
-    iframe Hn Hr
-    simp only [ghostRestM]
-    iframe Hm
-    ipureintro; exact HC
+    iframe H
+    ipureintro; exact ⟨fun h => (by cases h), fun _ => Ht (by rw [hm]; rfl)⟩
 
 /-- The progress map's halves agree, and track the configuration's ids. -/
 theorem ownRaftPhysC_trkDoms (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) :
@@ -432,7 +420,7 @@ theorem ownStepGhost_fp_nil (γ : RaftNames) (rs : RNState) (fp : List EntryM) (
     icases Hm with ⟨%HC, Hm⟩
     isplitr
     · ipureintro
-      have Hf := HC.2.2.full
+      have Hf := HC.2.full
       have h1 := Hf.1
       simp only [rOf] at h1
       rw [show (toPState s).base = s.logst.prev from rfl, hb, base0_index] at h1
@@ -469,7 +457,7 @@ theorem ownRawNodeAt_fp_nil (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState
       Hledger Hdur Hrntr Hsc Hdd
     ipureintro
     exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok, Htrm, Hstor, Hpvoff, Hrs_out,
-      Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hps, Hip⟩
+      Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hcftie, Hps, Hip⟩
 
 /-- (antithesis parity B1) The node constant's tie across a step in the basic scope: pre-vote and
 check-quorum off at both ends, `stepDownOnRemoval` kept (`hsdr`), the constant kept (`hk`). -/

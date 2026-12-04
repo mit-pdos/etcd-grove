@@ -1629,6 +1629,8 @@ abbrev ownRawNodeReadyS (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r
   -- (2026-11-09, Q8 stage 1 slice 5) no message recorded as just queued (`NGhost.lq`: `send`
   -- pops what it pushes), which the queue-draining closures need (`ownRaftPhysC_view`'s `LqOk`)
   "%Hglq" ∷ ⌜s.gh.lq = []⌝ ∗
+  -- (2026-12-04, raft boot-pending route (A)) as `ownRawNode`'s: the configuration tie
+  "%Hcftie" ∷ ⌜rs.mode.isDyn = true → rs.cfg.cfg = cf⌝ ∗
   -- (2026-11-11, Q8 stage 1 slice 25n) as `ownRawNode`'s: the trace capability, idle at the state
   -- whose outbox the `Ready` hands out (its `Ready` line, in `acceptReady`, not yet logged)
   "Hrntr" ∷ rnTrace γ rnv.raft' id cf rs.delivered s)
@@ -3050,6 +3052,8 @@ def ownRawNodeIdle (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) : IProp
   -- (2026-11-09, Q8 stage 1 slice 5) no message recorded as just queued (`NGhost.lq`: `send`
   -- pops what it pushes), which the queue-draining closures need (`ownRaftPhysC_view`'s `LqOk`)
   "%Hglq" ∷ ⌜s.gh.lq = []⌝ ∗
+  -- (2026-12-04, raft boot-pending route (A)) as `ownRawNode`'s: the configuration tie
+  "%Hcftie" ∷ ⌜rs.mode.isDyn = true → rs.cfg.cfg = cf⌝ ∗
   -- (2026-11-11, Q8 stage 1 slice 25n) as `ownRawNode`'s: the trace capability
   "Hrntr" ∷ rnTrace γ rnv.raft' id cf rs.delivered s)
 
@@ -3070,7 +3074,8 @@ theorem ownRawNodeIdle_intro (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
       (s.logst.snap = none ∨ s.logst.sip = true))
     (Hrole : rs.role = sv.RaftState') (Hphs : PhsOk rs s)
     (Hhsi : hsOf s = hsZero ∨ hsOf s = rs.phs)
-    (Hgtr : s.gh.tr = γ.reTrace := by tr_keep) (Hglq : s.gh.lq = [] := by tr_keep) :
+    (Hgtr : s.gh.tr = γ.reTrace := by tr_keep) (Hglq : s.gh.lq = [] := by tr_keep)
+    (Hcftie : rs.mode.isDyn = true → rs.cfg.cfg = c := by cftie_tac) :
     ⊢ rawNodeOwn rn rnv -∗ ownRaftPhysCV c c.voters rnv.raft' id s -∗
       ownStepGhost (GF := GF) γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) c id s -∗
       sdrOk rnv.raft' rs.mode -∗
@@ -3094,7 +3099,7 @@ theorem ownRawNodeIdle_intro (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
   iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
   ipureintro
   exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok, Htrm, Hstor, Hpvoff, Hrs_out,
-    Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hidle, Hsdt, Hrole, Hphs, Hhsi, Hgtr, Hglq⟩
+    Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hidle, Hsdt, Hrole, Hphs, Hhsi, Hgtr, Hglq, Hcftie⟩
 
 theorem ownRawNodeIdle_ownRawNode (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) :
     ⊢ ownRawNodeIdle (GF := GF) γ rn id rs -∗ ownRawNode γ rn id rs := by
@@ -3272,7 +3277,7 @@ theorem ownRawNodeIdle_ready (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
     ⟨Hrnfl.1, Int.not_lt.1 fun h => by
       obtain ⟨_, _, Hm, -⟩ := Hrnfl.2 h; rw [Hsteps0] at Hm; simp at Hm⟩,
     fun e He => ?_, fun h => absurd rfl h, Hidle.2.1.symm, Nat.zero_le _, List.nil_subperm, Hnsout, Hnl.2.2, Hsdt,
-    Hrole, Hpst, Hphs, Hgtr, Hglq⟩
+    Hrole, Hpst, Hphs, Hgtr, Hglq, Hcftie⟩
   obtain ⟨H1, H2⟩ := Hce_ok e He
   have Hne : ce ≠ [] := by intro h; subst h; simp at He
   have : 0 < ce.length := List.length_pos_iff.2 Hne

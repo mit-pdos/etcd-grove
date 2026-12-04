@@ -157,6 +157,26 @@ every branch passes through. It is no smaller than (A).
    ledger entry first.
 1. Under (A): the `c` parameter of `GMode.Pre`/`DynHyp`/`DynHypFor`; `ghostRestM` without the tie;
    `ghost_stepCDM` and the snapshot update reading it from `Hdh`.
+   **(2026-12-04, transitional step: in progress, branch `raft-bootpend-wip/2026-12-04`.)** Done:
+   `GMode.Tie md c s` (`StepGhostMode.lean`, with `.of_eq`/`.mono`/`.nonfol`, `GMode.Pre.tie`); `GMode.Pre md c`
+   (dyn case starts with `g.cfg.cfg = c ∨ BootFol s`); `DynHypFor md c` returns `(tie ∨ BootFol s) ∧ DynHyp`;
+   `ghostRestM`/`ownStepGhost_dyn` without the tie; `ghost_stepCDM`/`ghost_stepCD` take the pair, `ghost_stepCDSM`
+   a `md.Tie c s`. `ownRawNode`, `ownRawNodeAt`, `ownRawNodeReadyS`, `ownRawNodeIdle` carry
+   `"%Hcftie" ∷ ⌜rs.mode.isDyn = true → rs.cfg.cfg = cf⌝`; their intro lemmas take it as an autoparam
+   (`cftie_tac`, `InvRawnode.lean`); `RNMode.toG_tie`/`RNMode.toG_cfgEq` turn it into `GMode.Tie`.
+   Sites that needed more than `.inl`: the tick specs (`raft.tickElection.spec` gains `md.Tie c s →`,
+   `raft.tickHeartbeat.spec` gains `∀ dec c0 h0 g, md = .dyn … → g.cfg.cfg = c`: its steps run at states past
+   `s`), and their untraced/traced/`End` restatements; the traced bundles (`stepBundle_traced.onMT`/`onT`/`onGT`/
+   `onCT`, the tie after the path; `stepBundle_traced.statement` takes `md.Tie c s` first; the won vote and
+   `LeadAcc` paths over them, `ghost_stepWin_reg`/`_entry`, `ghostRest_dynEnv_vote`, `ghost_stepAppCommit` take
+   it); `wp_applyConf_dyn`(`_g`) and `wp_step_snapack`/`wp_step_pending*` take it; `RawNode__Bootstrap`'s dynamic
+   close proves it by hand. **Left:** `TracedRawNodeAdvance.lean:2201` (and the same in `RawNode__AdvanceAbs`):
+   after a snapshot acknowledgement the `ownRawNode` close needs `(rs.mode.foldCfg l.decs l.dlv rs.cfg).cfg = cf1`;
+   the `Advance` loop invariant must carry the tie of `md1` at `cf1`, and `wp_step_snapack`'s post must give it
+   at `snapCfg` (provable inside its dynamic branch from `Hdf`/`DynCfg.ofFold`: the fold's `cs'`); then whatever
+   the modules behind it show. Errors that are not this step's (the boot-pending texts, item 3):
+   `TracedAdvanceSpec.lean:63` (`node.Advance.spec`'s new premise and `confView`), `node__ApplyConfChange.lean:348`,
+   `RestartNode.lean:401`, `TracedStartNode.lean:776` (`confAt`/`confAtU` no longer unfold).
 2. `ownRawNode` with `gc` and the `BootPend` tie. Re-derive it after `raft.Step` in `RawNode.Step`/`Advance`
    (`RoleUp`, log facts, the `Advance` gate). Mind "Large contexts" at the ~25 unfold sites.
 3. The proofs of `RestartNode`, `RawNodeStart` (empty membership: `confchange.Restore.spec_empty`), `node.ApplyConfChange`

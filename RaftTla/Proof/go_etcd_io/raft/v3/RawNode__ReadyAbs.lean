@@ -248,7 +248,7 @@ theorem ownRawNodeAt_fp_nilOpt (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSt
       Hledger Hdur Hrntr Hsc Hdd
     ipureintro
     exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok, Htrm, Hstor, Hpvoff, Hrs_out,
-      Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hps, Hip⟩
+      Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hcftie, Hps, Hip⟩
 
 theorem RawNode.Ready.wp_absProof
     (wp_RawNode_readyWithoutAccept : RawNode.readyWithoutAccept.spec (GF := GF) (hG := hG))

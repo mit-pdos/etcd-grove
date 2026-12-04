@@ -843,7 +843,7 @@ theorem RawNode.readyWithoutAccept.wp_proof
       Hrs_unst, Hrs_clb,
       ⟨Hrnfl.1, Int.not_lt.1 fun h => by
         obtain ⟨_, _, Hm, -⟩ := Hrnfl.2 h; rw [Hsteps0] at Hm; simp at Hm⟩,
-      HceOk, fun _ => Hcepre, Hrdc, Hprc, Hnsout, Hnl.2.2, Hsdt, Hrole, Hpst, Hphs, Hgtr, Hglq⟩
+      HceOk, fun _ => Hcepre, Hrdc, Hprc, Hnsout, Hnl.2.2, Hsdt, Hrole, Hpst, Hphs, Hgtr, Hglq, Hcftie⟩
   isplitr
   · iexact Hce
   isplitr

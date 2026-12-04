@@ -41,7 +41,7 @@ theorem raft.tickHeartbeat.wp_proof
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     raft.tickHeartbeat.spec (GF := GF) (hG := hG) := by
   -- (2026-11-10, Q8 stage 1 slice 12) `Step`'s gated spec, the caller's resources passed through
-  intro c md γ r id s R Gm Gout Hwf Hpc
+  intro c md γ r id s R Gm Gout Hwf Hpc Htie
   wp_start as H
   iNamed H
   wp_auto_lc 2
@@ -150,7 +150,7 @@ theorem raft.tickHeartbeat.wp_proof
           (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (fun _ => rfl) (by msg_ne)
           (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
           (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
-          (GMode.Pre.of_other (by msg_ne) Hpc (by msg_ne) (by msg_ne))
+          (GMode.Pre.of_other (by msg_ne) Hpc (by msg_ne) (by msg_ne) (GMode.Tie.of_eq Htie))
           (fun h => absurd h (by msg_ne))
           (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
           (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
@@ -339,7 +339,7 @@ theorem raft.tickHeartbeat.wp_proof
         (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
         (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf1
         (GMode.Pre.of_other (by msg_ne) (GMode.Guard.of_nonpre (fun _ => by rw [Hrole]; decide))
-          (by msg_ne) (by msg_ne))
+          (by msg_ne) (by msg_ne) (GMode.Tie.of_eq Htie))
         (fun h => absurd h (by msg_ne))
         (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
         (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))

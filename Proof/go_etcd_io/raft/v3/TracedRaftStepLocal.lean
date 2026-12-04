@@ -374,6 +374,8 @@ abbrev raft.tickHeartbeat.tracedTriple : Prop :=
   ∀ (c : CfgM) (md : GMode) (γ : RaftNames) (r : Loc) (id : w64) (s : NState) (γd : GName)
     (Λ : Option TraceEv → Prop) (bt : Bool),
   NStateWf s → md.Guard s →
+  -- (2026-12-04, raft boot-pending route (A)) the configuration tie
+  (∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c) →
   s.gh.tr = some γd → s.prevote = false → s.cq = false →
   uint.Z s.term + 1 < traceNumBound → receiptBound GF + γ.reBoot.length ≤ traceNumBound →
   c.learners = ∅ →
@@ -397,13 +399,13 @@ abbrev raft.tickHeartbeat.tracedTriple : Prop :=
 /-- `raft.tickHeartbeat.spec`'s traced instance (see `raft.tickHeartbeat.tracedTriple`). -/
 theorem raft.tickHeartbeat.traced (h : raft.tickHeartbeat.spec (GF := GF) (hG := hG)) :
     raft.tickHeartbeat.tracedTriple (GF := GF) (hG := hG) := by
-  intro c md γ r id s γd Λ bt Hwf Hpc htr hpv hcq hT hfit hlrn
+  intro c md γ r id s γd Λ bt Hwf Hpc Htie htr hpv hcq hT hfit hlrn
   iintro %Φ ⟨#Hinit, Hphys, Hghost, Hcap, #Hnosnap⟩ HΦ
   icases ownRaftPhysC_dom c r id s $$ Hphys with ⟨%Hsub, Hphys⟩
   iapply h c md γ r id s (beatR bt γ md c r id s Λ)
     (fun s1 => iprop(⌜s1 = s⌝ ∗ trCapB s.gh.tr γ r id c bt (fun C => SimIdle C s) Λ))
     (fun s' => iprop(⌜OutTyStep s s'⌝ ∗ ∃ bt' : Bool, ⌜bt = true → bt' = true⌝ ∗
-      trCapB s.gh.tr γ r id c bt' (fun C => SimIdle C s') (stepLastEv Λ))) Hwf Hpc
+      trCapB s.gh.tr γ r id c bt' (fun C => SimIdle C s') (stepLastEv Λ))) Hwf Hpc Htie
     $$ [Hphys Hghost Hcap]
   · iframe Hinit Hphys Hghost
     isplitl [Hcap]

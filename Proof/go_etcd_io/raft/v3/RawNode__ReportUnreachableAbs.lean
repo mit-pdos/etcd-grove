@@ -134,7 +134,7 @@ theorem RawNode.ReportUnreachable.wp_absProof
   obtain ⟨Hrsc, Hcin, -, -⟩ := Hscp
   obtain ⟨-, Hprev, -, Hnsq⟩ := Hrsc.2.2.2.2.1 hsn
   icases ownRaftPhysC_ackScope cf rnv.raft' id s $$ Hphys with ⟨%Hal0, Hphys⟩
-  icases ownStepGhost_cfgScope γ rs fp _ cf id s $$ Hghost with ⟨%Hcfm, Hghost⟩
+  icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
   have Hal : AckScope cf := by
     have hd := Hcin.2.2.2
     have ho := Hrsc.1 hcc hd
@@ -161,7 +161,7 @@ theorem RawNode.ReportUnreachable.wp_absProof
     (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
     (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
     (⟨fun _ => rfl, fun h => absurd h (by msg_ne), fun h => absurd h (by msg_ne)⟩ : RestMsgOk s _ [] []) Hwf
-    (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne)) (fun h => absurd h (by msg_ne))
+    (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by msg_ne))
     (by tr_none) Hal $$ [$Hphys $Hghost $Hlc1 Hcr Hm]
   · -- the message: no entries, no `Context`, no snapshot
     have hP : (W32 10 : w32) ≠ MsgProp := by simp [MsgProp]

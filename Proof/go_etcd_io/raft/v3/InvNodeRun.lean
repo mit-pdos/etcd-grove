@@ -247,7 +247,7 @@ theorem ownRawNodeReady_lead (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
     exact ⟨Houtbox, HmsgsAA_ok, Hout_term, Hgh_out, Hgh_unst, Hxf, Hmslen⟩
   ipureintro
   exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hloan, Htrm, Hstor, Hpvoff, Hrs_out, Hrs_unst,
-    Hrs_clb, Hrnfl, Hceok, Hcepre, Hes, Hrdc, Hprc, Hnsout, Houttr, Hsdt, Hrole, Hpst, Hphs, Hgtr, Hglq⟩
+    Hrs_clb, Hrnfl, Hceok, Hcepre, Hes, Hrdc, Hprc, Hnsout, Houttr, Hsdt, Hrole, Hpst, Hphs, Hgtr, Hglq, Hcftie⟩
 
 /-! ## A `Ready`'s batch and committed entries (raft-final phase 2, for `readyData`) -/
 
@@ -743,7 +743,7 @@ theorem wp_rn_raft_Step_net (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG)
   iapply wp_fupd
   wp_apply Hok.raftStep Hpvoff Htrm Hmtc Htn Hb1 (Hrnfl.1 Hflw) (wp_raft_Step cf _ γ _ id s ml m ents ctx sn rsp)
       Hwf
-    (RNMode.pre_net Hpf (by not_net)) Hnsm
+    (RNMode.pre_net Hpf (by not_net) (RNMode.toG_tie Hcftie)) Hnsm
     (by tr_none) $$ [$Hphys $Hghost $Hlc Hmin Hcred]
   · simp only [HnP, ↓reduceIte, named]
     isplitr
@@ -1125,7 +1125,7 @@ theorem wp_rn_raft_Step_prop (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG
     (by msg_ne')
     (fun _ => Hterm) (by msg_ne') (by msg_ne') (by msg_ne') (by msg_ne')
     (RestMsgOk.of_ne ⟨by msg_ne', by msg_ne', by msg_ne', by msg_ne', by msg_ne'⟩) Hwf
-    (GMode.Pre.of_facts Hpf (by msg_ne') (by msg_ne')) (fun h => absurd h (by msg_ne'))
+    (GMode.Pre.of_facts Hpf (by msg_ne') (by msg_ne') (RNMode.toG_tie Hcftie)) (fun h => absurd h (by msg_ne'))
     (by tr_none) $$ [$Hphys $Hghost $Hlc Hmin Htk Hcr]
   · rw [Hty]
     simp only [ite_true]
@@ -1473,7 +1473,9 @@ theorem wp_applyConf_dyn
     -- (2026-11-09, Q8 stage 0) the trace mode the cluster's, and the cluster untraced
     (Hgtr : s.gh.tr = γ.reTrace) (HtrG : γ.reTrace = none)
     -- (2026-11-09, Q8 stage 1 slice 5) no message recorded as just queued (`NGhost.lq`)
-    (Hglq : s.gh.lq = [] := by tr_keep) :
+    (Hglq : s.gh.lq = [] := by tr_keep)
+    -- (2026-12-04, raft boot-pending route (A)) `ownRawNode`'s configuration tie
+    (Hcftie : rs.mode.isDyn = true → rs.cfg.cfg = cf := by cftie_tac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
         rawNodeOwn rn rnv ∗ ownRaftPhysCV cf cf.voters rnv.raft' id s ∗
         ownStepGhost γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf id s ∗
@@ -1507,7 +1509,8 @@ theorem wp_applyConf_dyn
   icases ownRaftPhysC_lastTerm cf rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
   ihave %Hltz := ownStepGhost_leader_tnz γ _ cf id s $$ Hghost
   icases (ownStepGhost_dyn γ dec c0 h0 g cf id s).1 $$ Hghost with ⟨%HDc, #HM, Hgr, #Hcl⟩
-  obtain ⟨HD, Hgc, Hnl⟩ := HDc
+  obtain ⟨HD, Hnl⟩ := HDc
+  have Hgc : g.cfg.cfg = cf := Hcftie (by rw [hm]; rfl)
   iunfold ownRaftGhostR at Hgr
   icases Hgr with ⟨Hg, %HI, #Hfr⟩
   icases (entails_wand (persistent_entails_left (wand_entails
@@ -1598,7 +1601,7 @@ theorem wp_applyConf_dyn
   · iapply (ownStepGhost_dyn γ dec c0 h0 g' cs'.cfg id s').2
     iframe Hgr HM
     isplitr
-    · ipureintro; exact ⟨HD, rfl, Hnl.step Hok.gh (OutTrStep.of_none (Hgtr.trans HtrG))⟩
+    · ipureintro; exact ⟨HD, Hnl.step Hok.gh (OutTrStep.of_none (Hgtr.trans HtrG))⟩
     -- (raft-final phase 2) the certificate link and the transfer records over the kept ghost
     -- fields, the leader witness across the step (`leadW_applyCC`)
     icases Hcl with ⟨#Hcl1, #Hlw, #Hxw⟩

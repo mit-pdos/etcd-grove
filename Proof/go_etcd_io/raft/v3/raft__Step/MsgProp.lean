@@ -190,13 +190,14 @@ theorem outTrStep_proposed (id : w64) (s : NState) (ents : List EntryM) (s' : NS
   · right; exact h1
 
 /-- (slice 23a) The dynamic premises of a leader's proposal, at a state with room for a batch. -/
-theorem gmodePre_prop_leader {md : GMode} {m : MessageM} {ents : List EntryM} {s1 : NState}
+theorem gmodePre_prop_leader {md : GMode} {c : CfgM} {m : MessageM} {ents : List EntryM} {s1 : NState}
     (hty : m.Type' = MsgProp) (hrole : s1.role = .leader)
-    (hb : plogLastIndexZ (toPState s1).base (toPState s1).log + 2 ^ 61 < 2 ^ 64) : md.Pre m ents s1 := by
+    (hb : plogLastIndexZ (toPState s1).base (toPState s1).log + 2 ^ 61 < 2 ^ 64)
+    (ht : md.Tie c s1) : md.Pre c m ents s1 := by
   cases md with
   | static => trivial
   | dyn dec c0 h0 g =>
-    exact ⟨fun _ hp => absurd (hrole.symm.trans hp) (by decide),
+    exact ⟨ht, fun _ hp => absurd (hrole.symm.trans hp) (by decide),
       fun h => absurd (hty.symm.trans h) (by w32_ne), fun _ => hb⟩
 
 /-- (slice 23a) A proposal's step keeps the mode (`GMove`: no ghost part moves). -/
@@ -216,13 +217,14 @@ theorem stepOut_prop_md {md md' : GMode} {c : CfgM} {id : w64} {m : MessageM} {s
 dynamic premises at `s`). -/
 theorem stepOut_of_stepCD_prop {md : GMode} {c : CfgM} {id : w64} {m : MessageM} {s s' : NState}
     {B : Int} {recv : List Msg} (Hstep : StepCD c id B m s recv s') (hty : m.Type' = MsgProp)
-    (Hdyn : ∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c ∧ DynHyp (effDec dec g.decs) m s s' g) :
+    (Hdyn : ∀ dec c0 h0 g, md = .dyn dec c0 h0 g →
+      (g.cfg.cfg = c ∨ BootFol s) ∧ DynHyp (effDec dec g.decs) m s s' g) :
     md.StepOut c id m s s' md := by
   cases md with
   | static => exact ⟨rfl, B, recv, Hstep.1⟩
   | dyn dec c0 h0 g =>
     obtain ⟨hc, hd⟩ := Hdyn dec c0 h0 g rfl
-    obtain ⟨cidx', Hcm, HR⟩ := Hstep.2 (AdmFold (effDec dec g.decs) c0) (effDec dec g.decs) g (.inl hc) hd
+    obtain ⟨cidx', Hcm, HR⟩ := Hstep.2 (AdmFold (effDec dec g.decs) c0) (effDec dec g.decs) g hc hd
     have hci : cidx' = g.cidx := by
       rcases Hcm with h | ⟨h, -⟩
       · exact h
@@ -230,10 +232,11 @@ theorem stepOut_of_stepCD_prop {md : GMode} {c : CfgM} {id : w64} {m : MessageM}
     subst hci
     exact ⟨g, .inr (.inl rfl), rfl, B, recv, HR⟩
 
-/-- (slice 23a) The dynamic mode's facts at `s`, read off (its configuration and invariant). -/
+/-- (slice 23a) The dynamic mode's facts at `s`, read off (its invariant; until 2026-12-04, route
+(A), also its configuration). -/
 theorem ghostRest_dynFacts (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s : NState) :
     ghostRest (GF := GF) γ md c id s ⊢
-      ⌜∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c ∧ RInv (effDec dec g.decs) c0 (rOf s g)⌝ ∗
+      ⌜∀ dec c0 h0 g, md = .dyn dec c0 h0 g → RInv (effDec dec g.decs) c0 (rOf s g)⌝ ∗
         ghostRest γ md c id s := by
   cases md with
   | static =>
@@ -245,7 +248,7 @@ theorem ghostRest_dynFacts (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (
     simp only [ghostRestM]
     iintro ⟨%Hn, ⟨%Hd, H0, H1⟩, H2⟩
     isplitr
-    · ipureintro; intro dec' c0' h0' g' h; cases h; exact ⟨Hd.2.1, Hd.2.2⟩
+    · ipureintro; intro dec' c0' h0' g' h; cases h; exact Hd.2
     iframe H0 H1 H2
     isplitr
     · ipureintro; exact Hn

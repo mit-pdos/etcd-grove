@@ -59,7 +59,7 @@ abbrev RawNode.ReportUnreachable.tracedTriple : Prop :=
 theorem RawNode.ReportUnreachable.traced
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG))
-    (hb : stepBundle_traced.on (GF := GF) (hG := hG) UnreachPath) :
+    (hb : stepBundle_traced.onT (GF := GF) (hG := hG) UnreachPath) :
     RawNode.ReportUnreachable.tracedTriple (GF := GF) (hG := hG) := by
   intro γ rn id rs to γd HtrG Htcb Hfit
   wp_start as H
@@ -106,7 +106,7 @@ theorem RawNode.ReportUnreachable.traced
     rw [Hmt] at h; cases h.1
   imod hb γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf rnv.raft' id s
       ({ (zero_val MessageM) with Type' := W32 10, From' := to } : MessageM) [] none [] [] γd
-      (fun _ => True) bt ⟨rfl, rfl⟩ Htr Hscope.1 Hcqe.symm
+      (fun _ => True) bt ⟨rfl, rfl⟩ (RNMode.toG_tie Hcftie) Htr Hscope.1 Hcqe.symm
       (by unfold TrStepTy; simp [MsgUnreachable]) Hwf (fun _ => rfl) (fun h => absurd h (by msg_ne))
       (fun ty h => by rw [Hmt] at h; cases h)
       (by omega) (by show uint.Z (W64 0) < traceNumBound; unfold traceNumBound; decide)
@@ -126,7 +126,7 @@ theorem RawNode.ReportUnreachable.traced
     (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
     (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
     (⟨fun _ => rfl, fun h => absurd h (by msg_ne), fun h => absurd h (by msg_ne)⟩ : RestMsgOk s _ [] []) Hwf
-    (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne)) (fun h => absurd h (by msg_ne))
+    (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by msg_ne))
     (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
     (fun h => absurd h (by msg_ne))
     (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne)) $$ [$Hphys $Hghost $Hlc1 Hcr Hm HG Hgates Hclose]

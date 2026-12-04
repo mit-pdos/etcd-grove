@@ -1246,21 +1246,23 @@ def PreFacts (md : GMode) (s : NState) : Prop :=
 
 /-- (2026-10-20, D22 S-c) `GMode.Pre` for any message but a storage-apply acknowledgement, a
 snapshot's included (`GMode.Pre` asks nothing of one). -/
-theorem RNMode.pre_net {mode : RNMode} {g : RGh} {m : MessageM} {ents : List EntryM}
+theorem RNMode.pre_net {mode : RNMode} {g : RGh} {c : CfgM} {m : MessageM} {ents : List EntryM}
     {s : NState} (h : PreFacts (mode.toG g) s)
-    (h3 : m.Type' ≠ MsgStorageApplyResp) : (mode.toG g).Pre m ents s := by
+    (h3 : m.Type' ≠ MsgStorageApplyResp) (ht : (mode.toG g).Tie c s) :
+    (mode.toG g).Pre c m ents s := by
   cases mode with
   | static => trivial
   | dyn dec c0 h0 _ =>
-    exact ⟨h.1, fun h' => absurd h' h3, fun _ => h.2⟩
+    exact ⟨ht, h.1, fun h' => absurd h' h3, fun _ => h.2⟩
 
-theorem GMode.Pre.of_facts {md : GMode} {m : MessageM} {ents : List EntryM}
+/-- (2026-12-04, route (A)) The premises from the facts and the configuration tie (`GMode.Tie`). -/
+theorem GMode.Pre.of_facts {md : GMode} {c : CfgM} {m : MessageM} {ents : List EntryM}
     {s : NState} (h : PreFacts md s) (h1 : m.Type' ≠ MsgSnap)
-    (h3 : m.Type' ≠ MsgStorageApplyResp) :
-    md.Pre m ents s := by
+    (h3 : m.Type' ≠ MsgStorageApplyResp) (ht : md.Tie c s) :
+    md.Pre c m ents s := by
   cases md with
   | static => trivial
-  | dyn dec c0 h0 g => exact ⟨h.1, fun h' => absurd h' h3, fun _ => h.2⟩
+  | dyn dec c0 h0 g => exact ⟨ht, h.1, fun h' => absurd h' h3, fun _ => h.2⟩
 
 /-- ... read off the struct, with the mode's guard (2026-10-25, T-M M2b: until then at a node with
 pre-vote off in the dynamic mode). -/
@@ -2078,15 +2080,15 @@ theorem ownStepGhost_deliv (γ : RaftNames) (dec : CCDec) (c0 : CCState) (h0 : C
   iunfold ghostRest at Hr
   iunfold ghostRestM at Hr
   icases Hr with ⟨%Hnl, ⟨%HC, #HM, #Hfr⟩, #Hcl⟩
-  icases FullOk_unique γ (toPState s).base fp' g.fp Hf' HC.2.2.full $$ Hfr' Hfr with %He
+  icases FullOk_unique γ (toPState s).base fp' g.fp Hf' HC.2.full $$ Hfr' Hfr with %He
   icases isCommitted_agree γ _ _ $$ HD Hc with %Hag
   isplitr
   · ipureintro
     unfold cprefix at Hag
     have Hfull : (rOf s g).full = fp' ++ (toPState s).log := by
       simp only [RState.full, rOf.proj_fp, rOf.proj_p]; rw [He]
-    have Hfl := HC.2.2.full_length
-    have Hcl := HC.2.2.commit_last
+    have Hfl := HC.2.full_length
+    have Hcl := HC.2.commit_last
     rw [Hfull] at Hfl
     simp only [rOf.proj_p] at Hcl Hfl
     have hn : (uint.Z (toPState s).commit).toNat ≤ (fp' ++ (toPState s).log).length := by
@@ -3926,8 +3928,43 @@ def ownRawNode (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) : IProp GF 
   -- (2026-11-09, Q8 stage 1 slice 5) no message recorded as just queued (`NGhost.lq`: `send`
   -- pops what it pushes), which the queue-draining closures need (`ownRaftPhysC_view`'s `LqOk`)
   "%Hglq" ∷ ⌜s.gh.lq = []⌝ ∗
+  -- (2026-12-04, raft boot-pending route (A), `notes/raft-bootpend.md`) the configuration tie: in the
+  -- dynamic mode the ghost part's configuration is the struct's (until then `ownStepGhost`'s,
+  -- `ghostRestM`; now `raft.Step`'s premise, `GMode.Tie`)
+  "%Hcftie" ∷ ⌜rs.mode.isDyn = true → rs.cfg.cfg = cf⌝ ∗
   -- (2026-11-11, Q8 stage 1 slice 25n) the trace capability (`rnTrace`): `emp` untraced
   "Hrntr" ∷ rnTrace γ rnv.raft' id cf rs.delivered s)
+
+/-- (2026-12-04, raft boot-pending route (A)) The `RawNode`'s configuration tie (`ownRawNode`'s
+`Hcftie`) at a re-closing, from the context: the default of the closing lemmas' argument. -/
+syntax "cftie_tac" : tactic
+
+set_option hygiene false in
+macro_rules | `(tactic| cftie_tac) => `(tactic| first
+  | assumption
+  | (intro _; rfl)
+  | (intro h; cases h; done)
+  | (subst_vars; assumption)
+  | (intro h; exact Hcftie h)
+  | (intro h; simp_all [RNMode.isDyn])
+  | (subst_vars; simp_all [RNMode.isDyn]))
+
+/-- The tie gives `GMode.Tie` of the node's ghost mode. -/
+theorem RNMode.toG_tie {mode : RNMode} {ca : Nat} {cfg : CCState} {fp : List EntryM} {ds : DecMap}
+    {cf : CfgM} {s : NState} (h : mode.isDyn = true → cfg.cfg = cf) :
+    (mode.toG ⟨ca, cfg, fp, ds⟩).Tie cf s := by
+  cases mode with
+  | static => trivial
+  | dyn dec c0 h0 _ => exact .inl (h rfl)
+
+/-- The tie, at every ghost part of the node's mode. -/
+theorem RNMode.toG_cfgEq {mode : RNMode} {ca : Nat} {cfg : CCState} {fp : List EntryM} {ds : DecMap}
+    {cf : CfgM} (h : mode.isDyn = true → cfg.cfg = cf) :
+    ∀ dec c0 h0 g, mode.toG ⟨ca, cfg, fp, ds⟩ = .dyn dec c0 h0 g → g.cfg.cfg = cf := by
+  intro dec c0 h0 g hm
+  cases mode with
+  | static => cases hm
+  | dyn _ _ _ _ => cases hm; exact h rfl
 
 /-- Closing the predicate, with the trace capability (`rnTrace`, slice 25n, last); the pure
 premises are first, the resources in the order of the definition. (2026-10-16, stage R5: the hard state `hprev` after the soft state; the
@@ -3946,7 +3983,8 @@ theorem ownRawNode_intro_tr (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState
     (Hrs_unst : rs.unst = s.gh.unst) (Hrs_clb : uint.Z rs.clb ≤ uint.Z s.logst.committed)
     (Hrnfl : RNFl rs s) (Hloan : LoanOk rs s) (Hsdt : SdtTie rs s)
     (Hrole : rs.role = sv.RaftState') (Hphs : PhsOk rs s)
-    (Hgtr : s.gh.tr = γ.reTrace := by tr_keep) (Hglq : s.gh.lq = [] := by tr_keep) :
+    (Hgtr : s.gh.tr = γ.reTrace := by tr_keep) (Hglq : s.gh.lq = [] := by tr_keep)
+    (Hcftie : rs.mode.isDyn = true → rs.cfg.cfg = c := by cftie_tac) :
     ⊢ rawNodeOwn rn rnv -∗ ownRaftPhysCV c c.voters rnv.raft' id s -∗
       ownStepGhost (GF := GF) γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) c id s -∗
       sdrOk rnv.raft' rs.mode -∗
@@ -3974,7 +4012,7 @@ theorem ownRawNode_intro_tr (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState
   iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
   ipureintro
   exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok, Htrm, Hstor, Hpvoff, Hrs_out,
-    Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq⟩
+    Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hcftie⟩
 
 /-- Closing the predicate at an untraced node (`Hntr`: the trace capability is `emp`,
 `rnTrace_none`, from the cluster's mode); otherwise `ownRawNode_intro_tr`. -/
@@ -3993,7 +4031,8 @@ theorem ownRawNode_intro (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
     (Hrnfl : RNFl rs s) (Hloan : LoanOk rs s) (Hsdt : SdtTie rs s)
     (Hrole : rs.role = sv.RaftState') (Hphs : PhsOk rs s)
     (Hgtr : s.gh.tr = γ.reTrace := by tr_keep) (Hglq : s.gh.lq = [] := by tr_keep)
-    (Hntr : γ.reTrace = none := by assumption) :
+    (Hntr : γ.reTrace = none := by assumption)
+    (Hcftie : rs.mode.isDyn = true → rs.cfg.cfg = c := by cftie_tac) :
     ⊢ rawNodeOwn rn rnv -∗ ownRaftPhysCV c c.voters rnv.raft' id s -∗
       ownStepGhost (GF := GF) γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) c id s -∗
       sdrOk rnv.raft' rs.mode -∗
@@ -4015,7 +4054,7 @@ theorem ownRawNode_intro (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
   iintro Hrn Hphys Hghost #Hsdrf #Hsoft #Hhard Hsteps Hcap Hpend #Hdeliv #Hstrecs #Hloanc #Hsloc #Hhist Hledger #Hdur Hdd
   ihave Hrntr := rnTrace_none (GF := GF) γ rnv.raft' id c rs.delivered s (Hgtr.trans Hntr)
   iapply ownRawNode_intro_tr γ rn id rs s c fp (ds := ds) rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp
-    Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs Hgtr Hglq
+    Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs Hgtr Hglq Hcftie
     $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
 
 /-- (2026-11-12, trace-check implementation step 3; design §3.2 item 1 (e), §3.4 lemma (ii)) **In the
@@ -4040,7 +4079,7 @@ theorem ownStepGhost_applied_capplied (γ : RaftNames) (md : RNMode) (ca : Nat) 
     icases Hr with ⟨%HC, -⟩
     ipureintro
     intro _
-    exact HC.2.2.applied_cidx
+    exact HC.2.applied_cidx
 
 /-! ### The static mode, as before (2026-10-14, stage B7 part 2)
 
@@ -4129,7 +4168,8 @@ theorem ownRawNode_intro_static (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNS
     ipureintro; exact ⟨Hnl, CfgStatic.simple γ _ Hst, Htrk⟩
   iapply ownRawNode_intro γ rn id rs s _ [] rnv sv hprev steps Hwf (fun _ => Hin) Hasync Hdlen
     Hunp Hsnap Hstok Htrm Hstor (Hpvoff.static_fp Hm) Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan
-    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hdd
+    Hsdt Hrole Hphs (Hcftie := fun h => by rw [Hm] at h; cases h)
+    $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hdd
 
 /-- The mode is the ghost state's (2026-10-14, stage B7 part 2): static exactly when `γ` is. -/
 theorem ownRawNode_mode (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) :

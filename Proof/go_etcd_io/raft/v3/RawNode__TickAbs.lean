@@ -186,7 +186,7 @@ theorem RawNode.Tick.wp_absProof
   icases ownRaftPhysC_trkDoms cf rnv.raft' id s $$ Hphys with ⟨%Hdom, Hphys⟩
   icases ownRaftPhysC_cq cf rnv.raft' id s $$ Hphys with ⟨#Hcq0, Hphys⟩
   icases ownRaftPhysC_sdr cf rnv.raft' id s $$ Hphys with ⟨#Hsd0, Hphys⟩
-  icases ownStepGhost_cfgScope γ rs fp _ cf id s $$ Hghost with ⟨%Hcfm, Hghost⟩
+  icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
   -- in the scope: the configuration the harness's, the in-progress boundary within the log
   have HCf : ∀ md, sc = some md → CfgScope γ cf ∧ cf.learners = ∅ ∧ rs.cfg.cfg = cf := fun md h =>
     cfgScope_ofMd (hsc0 md h).2.1 (Hscope md h).1 (Hscope md h).2.1 Hcfm
@@ -211,9 +211,9 @@ theorem RawNode.Tick.wp_absProof
     all_goals first
       | wp_apply wp_tickElection cf _ γ rnv.raft' id s
           Hnw (fun _ => Htc1) Hwf (Hrnfl.1 Hflw)
-          Hpf.1
+          Hpf.1 (RNMode.toG_tie Hcftie)
           (by tr_none) $$ [$Hphys $Hghost] as %s' ⟨Hphys, Hghost, %Hwf', %Hcv, %Htk, %Hend⟩
-      | wp_apply wp_tickHeartbeat cf _ γ rnv.raft' id s Hwf Hpf.1
+      | wp_apply wp_tickHeartbeat cf _ γ rnv.raft' id s Hwf Hpf.1 (RNMode.toG_cfgEq Hcftie)
           (by tr_none) $$ [$Hphys $Hghost] as %s' ⟨Hphys, Hghost, %Hwf', %Hcv, %Htk, %Hend⟩
     all_goals (
       have Hc := Hcv.1
@@ -324,10 +324,10 @@ theorem RawNode.Tick.wp_absProof
     rcases Hf with rfl | rfl
     all_goals first
       | wp_apply wp_tickElection cf _ γ rnv.raft' id s γd (fun _ => True) bt Hwf Hpf.1 (Hrnfl.1 Hflw)
-          Htr Hscope.1 Hcqe.symm HT Hfit Hscope.2
+          (RNMode.toG_tie Hcftie) Htr Hscope.1 Hcqe.symm HT Hfit Hscope.2
           $$ [$Hphys $Hghost $Hcap $Hnosnap] as %s' ⟨Hphys, Hghost, %Hwf', %Hcv, %Htk, %Houtty, Hcap⟩
       | wp_apply wp_tickHeartbeat cf _ γ rnv.raft' id s γd (fun _ => True) bt Hwf Hpf.1
-          Htr Hscope.1 Hcqe.symm HT Hfit Hscope.2
+          (RNMode.toG_cfgEq Hcftie) Htr Hscope.1 Hcqe.symm HT Hfit Hscope.2
           $$ [$Hphys $Hghost $Hcap $Hnosnap] as %s' ⟨Hphys, Hghost, %Hwf', %Hcv, %Htk, %Houtty, Hcap⟩
     all_goals (
       have Hc := Hcv.1

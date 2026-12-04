@@ -453,7 +453,7 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
   have hsl : rs.slent = none := Hsn5.1
   have HtrG : γ.reTrace = none := Hcin.2.2.1
   have HtrS : s.gh.tr = none := Hgtr.trans HtrG
-  icases ownStepGhost_cfgScope γ rs fp _ cf id s $$ Hghost with ⟨%Hcfm, Hghost⟩
+  icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
   obtain ⟨HC, HCl, Hcfe⟩ := cfgScope_ofMd hmd.2.1 Hscope Hcin Hcfm
   icases ownRaftPhysC_ackScope cf rnv.raft' id s $$ Hphys with ⟨%Hal0, Hphys⟩
   have Hal : AckScope cf := Hal0 HC.2.1
@@ -698,7 +698,7 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
     icases ownRaftPhysC_logwf cf rnv.raft' id s1 $$ Hphys with ⟨%Hlw1, Hphys⟩
     -- A1 for the `MsgStorageApplyResp`, at the node's full log (dynamic mode)
     ihave Hres : (⌜∀ ce (m' : MessageM), p = .applyAck ce → m'.Type' = MsgStorageApplyResp →
-        (rs.mode.toG ⟨ca, rs.cfg, fp, ds⟩).Pre m' ce s1⌝ ∗
+        (rs.mode.toG ⟨ca, rs.cfg, fp, ds⟩).Pre cf m' ce s1⌝ ∗
         ownStepGhost γ (rs.mode.toG ⟨ca, rs.cfg, fp, ds⟩) cf id s1) $$ [Hghost]
     · cases hm : rs.mode with
       | static =>
@@ -713,7 +713,7 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
         ipureintro
         intro ce m' hp hty
         subst hp
-        refine ⟨by have H := Hpf1.1; rw [hm] at H; exact H,
+        refine ⟨.inl (Hcftie (by rw [hm]; rfl)), by have H := Hpf1.1; rw [hm] at H; exact H,
           fun _ e He => ?_,
           fun h => absurd (hty.symm.trans h) (by simp [MsgStorageApplyResp, MsgProp])⟩
         have He' := (Hpok e He).2
@@ -745,7 +745,7 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
     · rw [Hsg1.1]; iexact Hcap
     wp_apply wp_step_pending_ns wp_raft_Step γ cf _ rnv.raft' id s1 mm st p rs.bw Hwf1 Hpok
       Hack (Hs1.2.1.trans Hunp') Hnw1
-      (by rw [Hsg1.2.2, ← Hrs_unst]; exact Hunst0) Hpf1 Hpre1
+      (by rw [Hsg1.2.2, ← Hrs_unst]; exact Hunst0) Hpf1 (RNMode.toG_tie Hcftie) Hpre1
       (by rw [Hsg1.2.2]; exact HtrS) Hal (by rw [Hs1.2.2.2.1]; exact Hprev0)
       (Hsc1.1.2.2.2.2.1 hmd.1).2.2.2
       $$ [$Hphys $Hghost $Hmin $Hpm $Hlc1 $Hbw $Hcap1] as %err %s2 %md2 ⟨Hphys, Hghost, %Hst2⟩
