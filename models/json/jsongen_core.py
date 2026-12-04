@@ -234,7 +234,11 @@ jencAny's default is stuck: not modelled) and, per root T:
   - `func (*T) JSONModelUnmarshal(data []byte, v any) error`: for v of dynamic type exactly *T, the
     model's Unmarshal with jsonUnmarshal's case *T: a syntax error, nothing decoded, unless
     jsoncodec.Valid(data) (the model's own check before a codec, `valid`: the same scan); an error
-    for a nil pointer; else `jdec_T(data, 0, p, &err)` and its error.
+    for a nil pointer; else `jdec_T(data, 0, p, &err)` and its error;
+  - `func (*T) JSONModelScan(b []byte, eof bool) (uint64, uint64)`: jsoncodec.Scan(b, eof), the
+    scanner of the model's element dispatch (model.go: Unmarshal and Decode of a **T, a []*T or a
+    []T go through reflect's pointer and slice operations and *T's JSONModelUnmarshal, and need the
+    scanner, which a standard-library package cannot import, without a registered codec).
   Any other v is stuck (not modelled: jsoncodec.Stuck): a type that embeds T (or *T) has T's methods by promotion, and
   real encoding/json would encode it by its own structure, which these methods do not know. So the
   methods are exactly the program-wide codec's cases for T and *T, reached by T's method set instead
@@ -1370,7 +1374,11 @@ def model_methods(S, i):
         "\tif p == nil {", f"\t\treturn &jsoncodec.Error{{Msg: {go_str('Unmarshal(nil *' + g + ')')}}}", "\t}",
         "\tvar err error",
         f"\tjdec_{I}(data, 0, p, &err)",
-        "\treturn err", "}", ""]
+        "\treturn err", "}", "",
+        f"// JSONModelScan is jsoncodec.Scan, for the encoding/json model's element dispatch through a *{g}",
+        "// (model.go: a **T, a []*T, a []T), which a standard-library package cannot import itself.",
+        f"func (jr *{g}) JSONModelScan(b []byte, eof bool) (uint64, uint64) {{",
+        "\treturn jsoncodec.Scan(b, eof)", "}", ""]
 
 
 def pkgmodel_go(S, header, pkg):

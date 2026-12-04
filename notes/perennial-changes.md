@@ -17,6 +17,21 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### reflect: specs of `Value.Cap`, `Value.Grow`, `MakeSlice`; a model of `Value.Addr` (2026-12-04, json-model)
+
+- **Limitation.** The `encoding/json` model's element dispatch (`notes/json-model.md`) decodes a `*[]*T`/`*[]T`
+  as encoding/json/v2's slice arshaler does, which calls `Value.Cap`, `Value.Grow` and `MakeSlice(t, 0, 0)`.
+  Perennial `reflect-new-set` (`316fa9024`) models them, but proves no spec of the three `reflect`
+  wrappers (their primitives `SliceCap`, `SliceGrow`, `MakeSliceAt` have specs). And `Value.Addr` is not
+  modelled (`gomodel.Stuck()`), so an element `T` of a `*[]T` cannot be decoded at its own address.
+- **Workaround.** The Lean side of the dispatch waits for the pin bump past `reflect-new-set`; the model
+  decodes an element `T` at a copy (a documented deviation: an `UnmarshalJSON` keeping its receiver sees
+  the copy's address).
+- **Proposed change.** Specs and proofs of `Value.Cap`, `Value.Grow` (on slices) and `MakeSlice` over the
+  existing primitives' specs; `Value.Addr` for an addressable `Value` (its `ptr` as a `*T` in `any`: no new
+  primitive).
+- **Status.** Open.
+
 ### Goose: a struct field named as its own type fails to compile (2026-12-03, bbolt-netscw)
 
 - **Limitation.** A struct with a field whose name is the name of its type (`type Entry struct { Path []string;
