@@ -192,8 +192,9 @@ error, the real InvalidUnmarshalError, v2_decode.go:24-26; anything else is stuc
     zeros allowed) or the string "null" (the field left), and nothing else
     (`v2/arshal_default.go`:510-528, 609-627); a string with an escape sequence is stuck
     (not modelled: the real one unescapes first);
-  - strings: a JSON string without escape sequences or non-ASCII bytes (else stuck, not modelled:
-    unescaping and invalid UTF-8 replacement are not reproduced);
+  - strings: any JSON string, decoded as the real one decodes it (jsoncodec.Str: escape sequences,
+    surrogate pairs, U+FFFD for an unpaired surrogate and for each byte of invalid UTF-8;
+    jsonwire.AppendUnquote with v1's AllowInvalidUTF8; since 2026-12-04, stuck before);
   - slices: a JSON array; `[]` gives a new empty slice (v2_decode.go:75-76); a non-empty array into
     a nil slice gives a new slice of the decoded elements (an element of the wrong kind is left
     its zero value), each decoded in place in a slice grown one element at a time from capacity 0
@@ -201,12 +202,12 @@ error, the real InvalidUnmarshalError, v2_decode.go:24-26; anything else is stuc
     capacities, and an element's address while it is decoded is the real one's); a non-empty array into a non-nil slice is stuck (not modelled: the
     real one decodes into the existing elements in place, v2_decode.go:71-74);
   - structs: a JSON object; each member's key matched to the field of that JSON name, else to the
-    one equal to it ignoring ASCII case (v2_decode.go:55-59; `v2/fields.go`:367-386 with
-    `MatchCaseSensitiveDelimiter`: strings.EqualFold, which for the ASCII keys the codec accepts is
-    ASCII case folding; among several, the first breadth-first: EMBEDDED FIELDS); its value decoded
+    one equal to it under Unicode simple case folding (v2_decode.go:55-59; `v2/fields.go`:367-386
+    with `MatchCaseSensitiveDelimiter`: strings.EqualFold, jsoncodec.FoldEq, so a non-ASCII key such
+    as U+212A KELVIN SIGN matches the field "k"; among several, the first breadth-first: EMBEDDED
+    FIELDS); the key decoded as a string is (escapes, non-ASCII); its value decoded
     into that field (merging: the other fields stay; a repeated
-    key decodes again, so the last wins); members matching no field skipped; a key with an escape
-    or a non-ASCII byte is stuck (not modelled: jsoncodec.Stuck);
+    key decodes again, so the last wins); members matching no field skipped;
   - RawMessage: a copy of the value's bytes (without the whitespace around it), also for null
     (its UnmarshalJSON, `jsontext/value.go`:242-251, reusing the target's storage);
   - `any`: stuck (not modelled: jsoncodec.Stuck);
