@@ -88,6 +88,29 @@ can leave (`dbCrash`'s `Dl`, `Dn`) is an image. -/
 def bkPayload (γ : SrvRaft) (ρ : ReqNames) (Dl Dn : Data) : IProp GF :=
   iprop(□ bkImgAny γ ρ Dl ∗ □ bkImgAny γ ρ Dn)
 
+/-- (B4 S25) **No image is the data of a first start before `wal.Create`**: every image has the `members`
+bucket (`bkRestAtL`: the rest buckets are the model's, which keeps `restBootBk`'s), and neither the empty
+database nor the meta bucket alone has it. So a payload `bkPayload` (hence `srvKB`) holds of no data that
+`dbLeft`'s `blank = false` arm admits: a backend whose crash payload is `srvKB` from its open (`KeepB`) cannot
+carry "the data is empty or meta-only" (GQ-1) beside it. -/
+theorem bkImgAny_not_fresh (γ : SrvRaft) (ρ : ReqNames) (D : Data)
+    (hD : D = ∅ ∨ D = (∅ : Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅) :
+    bkImgAny γ ρ D ⊢ False := by
+  unfold bkImgAny bkImg
+  iintro ⟨%i, %A, %m, _Hl, %h, _Hk, _Hc, _Hw⟩
+  obtain ⟨-, ⟨-, -, hL⟩, -, -⟩ := h
+  have hm := bkRestAtL_other hL go!"members" (by decide) (by decide)
+  have hs := restModel_isSome ρ.rd.kv.c0 γ.boot (ρ.rd.raft.pre ++ A) go!"members"
+    (by simp [restBoot, restBootBk, (by decide : go!"members_removed" ≠ go!"members"),
+      (by decide : go!"cluster" ≠ go!"members")])
+  unfold bkRestOf at hm
+  rw [← hm] at hs
+  have hne : go_etcd_io.etcd.server.v3.storage.schema.metaName ≠ go!"members" := by
+    decide
+  rcases hD with rfl | rfl
+  · simp at hs
+  · simp [hne] at hs
+
 /-! ### The backend's client laws on a crash payload `KB` (generic; the backend applies them) -/
 
 open Classical in
