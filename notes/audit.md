@@ -796,3 +796,13 @@ The remaining baseline and the two generated admissions have not been discharged
 | trusted definition | verdict | reason |
 |---|---|---|
 | `Fsync` in `GooseLang/Ext/Fs/Impl.lean` (`OsState.commitCreated`, `CreatesFile`) | **sound with caveats** (independent review; caveats addressed on `bbolt-f1f2/2026-12-04`) | ext4 waits for `i_datasync_tid`/`i_sync_tid`, both set to the creating transaction by `__ext4_new_inode`, the one `ext4_create` adds the entry in; jbd2 commits in order, and the entries `Follows` forces are in it or earlier. Measured at every crash point (fsync, fdatasync, empty file with each, new unsynced directory; control). Rests on no read-only filesystem and one journal for the roots (as `DirSync`). Guard: a future `link`/`O_TMPFILE` model must not make `CreatesFile` match a later name (`ext4_link` raises only `i_sync_tid`). |
+
+### `sync.Map`'s trust boundary after the `hG` fix (2026-12-04, #50; review `notes/axiom-review/syncmap-fixed-review.md`; Go: `notes/axiom-review/syncmap-fixed-review/`, go1.27.3 `sync/map.go`, `internal/sync/hashtriemap.go`)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `syncMapHtm_tp` (`Proof/sync/MapDefs.lean`, 11) | **ok** (fresh review: survives), caveat D1 | Inhabited by Perennial's `sorry` instance at each heap; indexed by `hG`. Its docstring says any instance would do; jointly with `syncMap_own_zero` and 15-17 it must be read as the exclusive (`own 1` only from allocation) ownership of the `HashTrieMap`'s memory, else two owners of one map follow. Opaque, so not exploitable in Lean; wording fix suggested. |
+| `syncMapHtm_ivt` (12) | **ok** (survives) | Perennial's `sorry` instance's statement at `any, any` over 11; allocation, load and store of the opaque field; every Map value a proof holds is `zero_val`. |
+| `syncMapOwn_timeless` (13) | **ok** (survives) | Ownership of heap state; no later. |
+| `syncMap_own_zero` (14) | **ok** (survives) | Go's zero `Map` is empty in every location (tested); consumes the whole points-to, so copy after use (which shares the trie in Go, tested) and zero stores over a used map (which empty it, tested) are unreachable; `m ≠ null` from `typedPointsto`; per-process by `hG`. |
+| `sync.Map.Load.wp_proof`, `sync.Map.Store.wp_proof`, `sync.Map.Delete.wp_proof` (15-17) | **ok** (survives), caveat E1 | String keys only (`strKey`): never panic (hash defined, values never compared, `ran out of hash bits` unreachable); nil and typed-nil values returned as stored; logically atomic by reading the trie's code and a pruning stress test (0 misses), not a porcupine check. The WP and `syncMapOwn` share `hG`, so a stale generation's or another machine's ownership is unusable (the restart obligation's `∀ L'` case split is vacuous in the heap model). |
