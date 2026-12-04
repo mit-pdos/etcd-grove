@@ -133,7 +133,7 @@ def walAreaBlankK (dir : GoString) : IProp GF :=      -- walAreaBlankA's body at
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
      iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) ∗
-    ∃ (id cid : w64), walFilesR a id cid walFresh [])
+    ∃ (id cid : w64), walFilesRK a id cid walFresh [])   -- B4 S4: was walFilesR (the disk fragment now in the slot)
 def dataAreaLeft (d : GoString) (blank : Bool) : IProp GF :=   -- dataAreaFresh with `dataLeft`
   iprop(∃ S ok has R j h, ⌜cleanAbsPath d ∧ d.length < 4096⌝ ∗
     (letI := S; letI := ok; letI := has
@@ -144,6 +144,8 @@ def wal.bootResLeftK (cfg) : IProp GF :=
     ((walAreaFreshK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeft cfg.DataDir' false) ∨
      (walAreaBlankK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeft cfg.DataDir' true)))
 ```
+(B4 S4, 2026-12-04: `walAreaFreshK` also loses `WalFs.walAbsent a.dir`, and `walFilesRK` is `walFilesR` without
+`WalFs.walDiskAtI a.dir i d`: both fragments are the keep slot's `walNoSaveF` row; packet §3. §2.1 unchanged.)
 (`wal.bootResK` keeps its two areas at separate instances, unlike `wal.bootRes`; the K form follows it. S3 adds these
 beside `wal.bootResK` and `wal.bootResK ⊢ wal.bootResLeftK`.) `NewServer.specArmF_dist` (today's arm, rows in the
 triple) can keep `wal.bootRes` (the triple's own caller is a fresh start) or take `wal.bootResLeftD`; it is not

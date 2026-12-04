@@ -220,6 +220,22 @@ passes it from P3's `wal.bootResLeftD` (`wal_bootResLeftD_splitK`). With it, int
 `wal.bootResLeftD cfg` (was `wal.bootRes cfg`), `memberFirstCrash.law`'s target is `memberFirstL ∨ memberRestart`
 (was `memberFirst ∨ …`: F1, false as stated).
 
+**The WAL directory's disk fragment moves to the keep slot (B4 S4, 2026-12-04; internal: the same `.law`'s `.fresh`
+`Pre`, and the slot's `.first` content).** Route 1+3 of `notes/etcd-crash-b4.md` §6. Before (S3): `walAreaFreshK dir`
+ends `… ∗ WalFs.walUnlockedTok ∗ WalFs.walAbsent a.dir`, and `walAreaBlankK dir` ends `… ∗ ∃ (id cid : w64),
+walFilesR a id cid walFresh []`. After: `walAreaFreshK` without `WalFs.walAbsent a.dir`; `walAreaBlankK` with
+`∃ (id cid : w64), walFilesRK a id cid walFresh []`, where `walFilesRK` (new, `BootLeft.lean`) is `walFilesR` without
+`WalFs.walDiskAtI a.dir i d` (`walFilesR_splitK`: `walFilesR ⊢ walFilesRK ∗ ∃ i d, walDiskAtI a.dir i d ∗
+⌜walFilesFactsC … d⌝`). The fragment is in the slot instead: `srvKeepAt`'s `.first n s e` is now `⌜s = n ∧ (n = true
+→ e = true)⌝ ∗ if n then <.restart true true's content at a witness k> else ∃ h, ⌜h.dir = srvWalDirOf dd⌝ ∗
+srvWalKeep h ∗ walNoSaveF h ∗ raftState γ.cl id init ∗ (∃ x, nodeCrashTok …) ∗ ghostMapAuth γd 1 ∅ ∗ (if e then ∃ k,
+⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h⌝ ∗ osSpineDur … ∗ Kb k else True)`, with `walNoSaveF h :=
+(∃ i o, walDirIsI h.dir i o ∗ ⌜∀ d, o = some d → walBlank (d.H.map WalOpG.toM)⌝) ∨ walHistH h [] true`
+(`SrvKeep.lean`). `srvKeepFirst_alloc` puts the area's `walAbsent` or the blank WAL's `walDiskAtI` into it. So the
+law's callee runs `Create`'s AU and `Discard` against the slot's fragment (opening the slot), and moves the slot to
+`.first true true true` (raft's durability and the snapshot map's invariant together) at `newRaftNode`. No Go
+claim, no trusted text (`wal.bootResLeftD` and §2.1 unchanged).
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at

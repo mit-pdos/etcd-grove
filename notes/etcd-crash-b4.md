@@ -4,35 +4,41 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S4: design finding, no Lean change, agent B4-S45, 2026-12-04; S3, S1 below)
+## START HERE (S4 done and built, agent B4-S45b, 2026-12-04; S4 finding §6, S3, S1 below)
 
-- **S4 stopped at a design step false in Lean as written** (§3.2: "`walNoSave h`, a fragment the callee holds at
-  `.first`"; "no snapshot saved in `.first`"). Not Go, not trusted: our slot design. Details: §6.
-  - **n = true** (after `newRaftNode`): the WAL history is inside `rnDurInvK`'s body (`walHistH h Hs true`, sealed,
-    exclusive); the WAL exposes no exclusive or upper-bound fragment of it (`monoListAuthOwn h.γh 1` inside
-    `walHistH`, lower bounds only). So no slot row can pin `Hs = []` there without changing `rnDurBodyK` (7
-    proved step laws in `InvWalCrashSteps.lean`, and the proved `newRaftNode`). Same for the snapshot map at
-    `s = true`: it is inside `snapDirKeep`'s invariant (`E`, persistent `snapSaved` elements only).
-  - **n = false**: possible, with the WAL's existing fragment-level crash lemmas (`walAbsent_crash_keep`,
-    `walDiskAt_crash_blank_keep`, `Crash.lean`/`DiscardCrash.lean`).
-- **Proposed route (coordinator's call, all class (a)):**
-  1. `.first n s e` requires `s = n` (the slot moves the snapshot map into `snapDirKeep` at the same update as
-     raft's durability: `snapDir_init` is ghost, and no first-start callee before `newRaftNode` takes
-     `snapDirInvH`: `bootstrapSnapshot.spec`'s fresh arm gives `snapDirOwn`/`snapFreeAll`); and `n = true → e = true`.
-     Then "no snapshot in `.first`" at `n = false` is the slot's own `ghostMapAuth γd 1 ∅`.
-  2. **`n = true` delegates to the restart crash law**: `.first true true true` gives `memberKeepR` (as
-     `.restart true true` does; small `reg`/`γd` agreement lemmas), and `memberKeepR_crash_law_holds` (proved,
-     `MemberBoot.lean:198`) gives `memberRestart`. A blank WAL there is S6's P6 split (same law), so B4-F needs no
-     history pin at `n = true`.
-  3. **`n = false`: `walNoSaveF h`** := `(∃ i o, WalFs.walDirIsI (W := h.W) h.dir i o ∗ ⌜∀ d, o = some d →
-     walBlank (d.H.map WalOpG.toM)⌝) ∨ walHistH h [] true`. The allocation takes the fragment out of the areas
-     (fresh: `walAreaFreshK`'s `walAbsent`; blank: `walFilesR`'s `walDiskAtI`), so `wal.bootResLeftK` (hNS's
-     fresh `Pre`, an unproved `.law`) changes: `walAreaFreshK` without `walAbsent`, `walAreaBlankK` with
-     `walFilesR` minus its disk fragment. `Create`'s AU (`walDirIsI dir i o` → `walDiskAtI … (walDurFresh md)`)
-     and `Discard` then run against the slot's fragment. Packet §3 entry when applied.
-- **Nothing committed in Lean.** Branch still at S3's green build `20261204-031243-957867` (TCB 331/0/74).
-- **Next:** coordinator decides (1)-(3); then S4 = (1)+(3) definitions, `srvKeepFirst_alloc`, `memberKeepS_of_srvKeepAt`
-  unchanged (`.first` passes whole); S5 = B4-F over (2) and (3).
+- **S4 (commits dbfec46721..HEAD, targeted remote build green, the six modules).** Coordinator's route 1+3 (§6):
+  - `srvKeepAt .first n s e` (`SrvKeep.lean`) = `⌜s = n ∧ (n = true → e = true)⌝ ∗ if n then …` where the `n = true`
+    branch is **`.restart true true`'s content at a witness `k`** (`srvDurKeep k.γ …`, `srvWalKeep k.h`,
+    `srvSnapKeepK k dd`, spine, `Kb k`). This replaces route 2's "agreement lemmas": the slot is stated at `k.γ`/`k.γd`
+    directly (no proved code updates `.first`: only `srvKeepFirst_alloc`, and `crashAware_dist.law` is unproved).
+  - `n = false` branch: `∃ h, h.dir ∗ srvWalKeep h ∗ walNoSaveF h ∗ raftState init ∗ crash token ∗ ghostMapAuth γd 1 ∅
+    ∗ (if e then ∃ k, ⌜srvKNOk ∧ kr ∧ k.h = h⌝ ∗ spine ∗ Kb k)`; `walNoSaveF` defined in `SrvKeep.lean` (imports
+    `wal.UnsavedDefs` now).
+  - K forms: `walAreaFreshK` without `walAbsent`; `walAreaBlankK` over `walFilesRK` (new, `BootLeft.lean`, with
+    `walFilesR_splitK`). `wal_bootResLeftD_splitK`/`srvKeepFirst_alloc` (`MemberSlotAlloc.lean`) give `walNoSaveF h`.
+  - Notes: packet §3 entry (before/after), trusted note §2.2 updated (§2.1 untouched).
+- **Not done (budget): full build, `tcb-report --check`, `tier-check --check`.** Expected unchanged (no axiom/sorry;
+  one new import SrvKeep → wal.UnsavedDefs, both defs tier). Run them first.
+- **Next S5 (fresh agent):** B4-F. (a) `memberKeepFOf`'s first disjunct needs `⌜memberKrOk C.γk kr⌝` (else no
+  `kvCongr` for `memberKeepR`); `memberKeepS_of_srvKeepAt` has `hkr`, so add it there; this changes A's `hB4` premise
+  shape (weaker hypothesis). (b) `n = true`: the `.first true true true` content is `memberKeepR` verbatim (as the
+  `.restart true true` case of `memberKeepS_of_srvKeepAt`), then `memberKeepR_crash_law_holds` (it is stated as
+  `memberGen_crash.law` at `memberKeepRK`, which needs `memberClusterFacts` and `£ 1`: `memberFirstCrashF.law` must
+  carry them, or take `memberKeep`). (c) **`n = false` is the big part**: `memberFirstL` at `L'` needs
+  `wal.bootResLeftD` there, i.e. `walAreaFreshA`/`walAreaBlankA` and `dataAreaLeftA` at the new generation. WAL side:
+  `walInv_crash` (srvWalKeep) + `walBootCrash` + `walAbsent_crash_keep`/`walDiskAt_crash_blank_keep` on
+  `walNoSaveF`'s left arm, and the right arm (`walHistH h [] true`, opaque: needs a crash lemma, cf.
+  `walHistH_crash`, `WalRecsH.lean:159`). **Data side: the slot holds no data-directory row at `n = false`** (no
+  `osNames` of `dd`, no `dataLeft` state): a fresh design gap; follow `memberKeepR_crash_law_holds`
+  (`MemberBoot.lean:198`) for how the restart case gets its names from `crashRest`/the spine, and decide whether
+  the slot needs a data row. Report it as a design step if so.
+- **Trusted §2.1 (approved by Upamanyu, #50, 2026-12-04): to apply in a separate commit** — the coordinator's
+  instructions: `bootstrapDist.lean:77` `wal.bootRes cfg ∗` → `wal.bootResLeftD cfg ∗` with §2.1's comment, header
+  bullet reworded, `public import …etcdserver.BootLeft`; callers via `wal.bootRes_bootResLeftD`; restate or drop
+  `bootstrap.specDist_of_spec` (`dist/BootDist.lean:76`); mark INTERIM ("retired by #85's proof of the first-start
+  path over `bootResLeftD`") in the axiom docstring (`Proof/.../bootstrapDist.lean:115`) and `audit.md:457`; commit
+  "trusted: B4 widening of bootstrap.wp_proof_dist (Frans 2026-12-04; Upamanyu #50 2026-12-04)"; then
+  `tcb-report.py --check` (report a flagged text change; no `--update` without the coordinator).
 
 ### S3 (done and built, agents B4-S3/B4-S3b)
 
