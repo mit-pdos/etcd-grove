@@ -42,6 +42,196 @@ theorem rawHead_prefix {k : w8} {q q0 y : List w8} (hq : q.length < 2 ^ 32) (hq0
   have hl : q.length = q0.length := be32_inj hq hq0 hb
   exact (List.append_inj hz hl).1
 
+/-! ## The metadata `operateHeaders` makes of the head (pure) -/
+
+/-- `operateHeaders`' header errors are never cleared. -/
+theorem ohStep_herr (a : OHAcc) (f : GoString × GoString) (h : (ohStep a f).herr = false) :
+    a.herr = false := by
+  unfold ohStep at h
+  repeat' split at h
+  all_goals simp_all
+
+/-- `operateHeaders`' protocol errors are never cleared. -/
+theorem ohStep_perr (a : OHAcc) (f : GoString × GoString) (h : (ohStep a f).perr = false) :
+    a.perr = false := by
+  unfold ohStep at h
+  repeat' split at h
+  all_goals simp_all
+
+theorem ohFold_herr : ∀ (fs : List (GoString × GoString)) (a : OHAcc),
+    (fs.foldl ohStep a).herr = false → a.herr = false
+  | [], _, h => h
+  | f :: fs, a, h => ohStep_herr a f (ohFold_herr fs (ohStep a f) h)
+
+theorem ohFold_perr : ∀ (fs : List (GoString × GoString)) (a : OHAcc),
+    (fs.foldl ohStep a).perr = false → a.perr = false
+  | [], _, h => h
+  | f :: fs, a, h => ohStep_perr a f (ohFold_perr fs (ohStep a f) h)
+
+/-- A field of another name leaves a key's values as they are. -/
+theorem ohStep_md_ne (a : OHAcc) (f : GoString × GoString) (k : GoString) (h : f.1 ≠ k) :
+    (ohStep a f).md k = a.md k := by
+  have h' : k ≠ f.1 := Ne.symm h
+  unfold ohStep
+  repeat' split
+  all_goals simp [mdApp, h']
+
+/-- A header `isReservedHeader` names is a key grpc sets itself. -/
+theorem reservedHdr_reserved {k : GoString} (h : grpcHdr.reservedHdr k) : grpcReservedKey k := by
+  unfold grpcHdr.reservedHdr at h
+  unfold grpcReservedKey
+  rcases h with h | h
+  · left
+    cases k with
+    | nil => cases h
+    | cons c t =>
+      simp only [List.head?_cons, Option.some.injEq] at h
+      subst h
+      exact ⟨t, rfl⟩
+  · simp only [grpcHdr.reservedHdrs, List.mem_cons, List.not_mem_nil, or_false] at h
+    rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+
+/-- **A field of a key grpc does not set**, in a loop that ends with no error: its value, decoded,
+appended to the key's values. -/
+theorem ohStep_md_eq (a : OHAcc) (k v : GoString) (hk : ¬ grpcReservedKey k)
+    (he : (ohStep a (k, v)).herr = false) (hp : (ohStep a (k, v)).perr = false) :
+    ∃ r, grpcHdr.mdHdrDec k v = some r ∧ (ohStep a (k, v)).md k = some ((a.md k).getD [] ++ [r]) := by
+  have hne : ∀ x : GoString, grpcReservedKey x → k ≠ x := fun x hx e => hk (e ▸ hx)
+  have h1 := hne go!"content-type" (by unfold grpcReservedKey; decide)
+  have h2 := hne go!"grpc-accept-encoding" (by unfold grpcReservedKey; decide)
+  have h3 := hne go!"grpc-encoding" (by unfold grpcReservedKey; decide)
+  have h4 := hne go!":method" (by unfold grpcReservedKey; decide)
+  have h5 := hne go!":path" (by unfold grpcReservedKey; decide)
+  have h6 := hne go!"grpc-timeout" (by unfold grpcReservedKey; decide)
+  have hr : ¬ (grpcHdr.reservedHdr k ∧ k ∉ grpcHdr.whitelistedHdrs) :=
+    fun h => hk (reservedHdr_reserved h.1)
+  unfold ohStep at he hp ⊢
+  simp only [h1, h2, h3, h4, h5, h6, hr, ↓reduceIte] at he hp ⊢
+  by_cases hc : k = go!"connection"
+  · simp [hc] at hp
+  · simp only [hc, ↓reduceIte] at he hp ⊢
+    cases hd : grpcHdr.mdHdrDec k v with
+    | none => rw [hd] at he; simp at he
+    | some r => exact ⟨r, rfl, by simp [mdApp]⟩
+
+/-- **The loop's values of a key grpc does not set**, when it ends with no error: the head's values of
+the key, decoded, appended to those it started with. -/
+theorem ohFold_md (k : GoString) (hk : ¬ grpcReservedKey k) :
+    ∀ (fs : List (GoString × GoString)) (a : OHAcc),
+      (fs.foldl ohStep a).herr = false → (fs.foldl ohStep a).perr = false →
+      (((fs.foldl ohStep a).md k).getD []).map some =
+        ((a.md k).getD []).map some ++ (fieldVals fs k).map (grpcHdr.mdHdrDec k)
+  | [], a, _, _ => by simp [fieldVals]
+  | f :: fs, a, he, hp => by
+    simp only [List.foldl_cons] at he hp ⊢
+    rw [ohFold_md k hk fs (ohStep a f) he hp]
+    have he1 := ohFold_herr fs _ he
+    have hp1 := ohFold_perr fs _ hp
+    by_cases e : f.1 = k
+    · obtain ⟨k', v⟩ := f
+      simp only at e
+      subst e
+      obtain ⟨r, hd, hm⟩ := ohStep_md_eq a k' v hk he1 hp1
+      rw [hm]
+      simp [fieldVals, hd]
+    · rw [ohStep_md_ne a f k e]
+      simp [fieldVals, e]
+
+/-- The `:authority`/`host` fix-up leaves every other key as it is. -/
+theorem ohFinalMd_other (md : GoString → Option (List GoString)) (k : GoString)
+    (h1 : k ≠ go!":authority") (h2 : k ≠ go!"host") : ohFinalMd md k = md k := by
+  unfold ohFinalMd
+  split
+  · cases md go!"host" <;> simp [h1, h2]
+  · simp [h2]
+
+/-- **The metadata a dispatched stream's context holds, at a key grpc does not set**: the head's values
+of the key, each decoded as `decodeMetadataHeader` does. -/
+theorem ohRun_md (fs : List (GoString × GoString)) (k : GoString) (hk : ¬ grpcReservedKey k)
+    (he : (ohRun fs).herr = false) (hp : (ohRun fs).perr = false) :
+    ((ohFinalMd (ohRun fs).md k).getD []).map some = (fieldVals fs k).map (grpcHdr.mdHdrDec k) := by
+  have ha : k ≠ go!":authority" := fun e => hk (by subst e; unfold grpcReservedKey; decide)
+  have hh : k ≠ go!"host" := fun e => hk (by subst e; unfold grpcReservedKey; decide)
+  rw [ohFinalMd_other _ k ha hh]
+  have := ohFold_md k hk fs OHAcc.init he hp
+  simp only [OHAcc.init, Option.getD_none, List.map_nil, List.nil_append] at this
+  exact this
+
+/-- The loop's keys are the head's (or those it started with). -/
+theorem ohFold_keys (k : GoString) : ∀ (fs : List (GoString × GoString)) (a : OHAcc),
+    (fs.foldl ohStep a).md k ≠ none → a.md k ≠ none ∨ k ∈ fs.map Prod.fst
+  | [], _, h => .inl h
+  | f :: fs, a, h => by
+    simp only [List.foldl_cons] at h
+    rcases ohFold_keys k fs (ohStep a f) h with h' | h'
+    · by_cases e : f.1 = k
+      · right; simp [← e]
+      · left; rwa [ohStep_md_ne a f k e] at h'
+    · right; simp only [List.map_cons, List.mem_cons]; exact .inr h'
+
+/-- **The final metadata's keys** are the head's, and `:authority`. -/
+theorem ohRun_keys (fs : List (GoString × GoString)) (k : GoString)
+    (h : ohFinalMd (ohRun fs).md k ≠ none) : k ∈ go!":authority" :: fs.map Prod.fst := by
+  have hk : ∀ k, (ohRun fs).md k ≠ none → k ∈ fs.map Prod.fst := fun k h =>
+    (ohFold_keys k fs OHAcc.init h).resolve_left (by simp [OHAcc.init])
+  have hha : (go!"host" : GoString) ≠ go!":authority" := by decide
+  unfold ohFinalMd at h
+  by_cases e1 : k = go!":authority"
+  · subst e1; exact List.mem_cons_self
+  refine List.mem_cons_of_mem _ (hk k ?_)
+  by_cases e2 : k = go!"host"
+  · exfalso
+    subst e2
+    split at h
+    · cases hm : (ohRun fs).md go!"host" <;> simp only [hm] at h <;> simp_all
+    · simp at h
+  · split at h
+    · cases hm : (ohRun fs).md go!"host" <;> simp only [hm] at h <;> simp_all
+    · simpa [e2] using h
+
+/-! ## A finite code of a function's metadata -/
+
+/-- **The code of the metadata `f`** over the keys `ks` (its entries at `ks`, in order). -/
+def mdCodeOf (ks : List GoString) (f : GoString → Option (List GoString)) : List (GoString × List GoString) :=
+  ks.filterMap fun k => (f k).map fun v => (k, v)
+
+theorem mdCodeOf_lookup (f : GoString → Option (List GoString)) (k : GoString) :
+    ∀ ks : List GoString, (mdCodeOf ks f).lookup k = if k ∈ ks then f k else none
+  | [] => by simp [mdCodeOf]
+  | k' :: ks => by
+    have ih := mdCodeOf_lookup f k ks
+    unfold mdCodeOf at ih ⊢
+    cases hf : f k' with
+    | none =>
+      simp only [List.filterMap_cons, hf, Option.map_none]
+      rw [ih]
+      by_cases e : k = k'
+      · subst e; simp [hf]
+      · simp [e]
+    | some v =>
+      simp only [List.filterMap_cons, hf, Option.map_some, List.lookup_cons]
+      by_cases e : k = k'
+      · subst e; simp [hf]
+      · have : (k == k') = false := by simp [e]
+        rw [this]
+        rw [ih]
+        simp [e]
+
+/-- **A metadata with finitely many keys has a code** (`GrpcMdCode`): over a list of keys that holds
+every key it has. -/
+theorem mdCodeOf_md (ks : List GoString) (f : GoString → Option (List GoString))
+    (h : ∀ k, f k ≠ none → k ∈ ks) : GrpcMdCode.md (some (mdCodeOf ks f)) = some f := by
+  unfold GrpcMdCode.md
+  simp only [Option.map_some, Option.some.injEq]
+  funext k
+  rw [mdCodeOf_lookup]
+  split
+  · rfl
+  · rename_i hk
+    cases hf : f k with
+    | none => rfl
+    | some v => exact absurd (h k (by simp [hf])) hk
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
