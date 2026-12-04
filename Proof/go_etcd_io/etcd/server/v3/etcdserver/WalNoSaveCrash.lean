@@ -137,8 +137,8 @@ at `walBootCrash`), after the WAL stuck-handle unit. -/
 abbrev walNotTornBoot.law : Prop :=
   ∀ (a : WalA GF) (d : WalDur), walNoSaveD d →
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-    iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.walDiskAtI a.dir 0 d) ⊢
-      iprop(WalFs.walDiskAtI a.dir 0 d ∗ □ (WalFs.walTornI a.dir 0 -∗ False))
+    iprop(WalFs.walAreaOk (W := a.W) walCodec walSrvMr a.R a.jr a.r ∗ WalFs.walDiskAtI (W := a.W) a.dir 0 d) ⊢
+      iprop(WalFs.walDiskAtI (W := a.W) a.dir 0 d ∗ □ (WalFs.walTornI (W := a.W) a.dir 0 -∗ False))
 
 /-- **`dir`, at incarnation `i`, names no WAL: `dir` names no WAL.** -/
 theorem walAbsentI_walAbsent (a : WalA GF) (dir : GoString) (i : Nat) :
