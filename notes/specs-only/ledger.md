@@ -8,6 +8,34 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `schema.Validate.spec` (PROPOSED, a `?` of the server's Link) is false: over a raw backend `isBackend γ P W Pk b` nothing bounds the `Meta` bucket's `consistent_index` value, which `UnsafeDetectSchemaVersion` decodes with `binary.BigEndian.Uint64` (B1 bridge, item 10)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/schema/Validate.lean` (`schema.Validate.spec`); its one user
+  `Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean` (`hVal`, three call sites). SpecPlan: no `Validate` spec.
+- **Defect.** The spec promises that `Validate(lg, be.ReadTx())` returns for every backend whose parameters `P` hold the
+  `Meta` bucket. When `Meta` has no `storageVersion` key (`UnsafeReadStorageVersion` returns `nil`),
+  `UnsafeDetectSchemaVersion` calls `UnsafeReadConsistentIndex(tx)`, which does
+  `binary.BigEndian.Uint64(vs[0])` on the stored `consistent_index` value (and on `term`'s): a value shorter than
+  8 bytes panics (`_ = b[7]`, index out of range). `isBackend`/`BParams` say nothing of the `Meta` values (`P.HK`
+  only makes the keys the hook's own; `BParams.FV` constrains the compaction keys only), so the spec is false of such
+  a backend. A restarted etcd never has one (only the consistent index's hook writes those keys, with 8-byte
+  values), which is what the server's other boot-time reads of those keys rest on: `bootMetaAt γA γB P b`
+  (`InvServer.lean`, `isMetaBackend` at the pure view `bootView`, from the law `bootstrapBackend.metaSnap.law`),
+  in scope at `bootstrapBackend.lean`'s `Validate` call (`:306`).
+- **Evidence.** Code reading (`server/storage/schema/version.go` `UnsafeDetectSchemaVersion`, `cindex.go`
+  `UnsafeReadConsistentIndex`); `schema.UnsafeReadConsistentIndex.spec` itself takes `metaReader` (reads at a view
+  whose values are `u64Be`-encoded, `metaValsA`) for exactly this reason. Not an etcd bug: the bytes come from etcd's
+  own writes.
+- **Change (proposed, not made).** The reader `Validate` takes must give the consistent-index reads at a view, as
+  `isMetaBackend`'s `ReadTx` does (`metaReadTx`/`metaReader`), and also the raw read of `storageVersion` (limit 1,
+  any bytes) under the same `RLock`: one `RLock` contract giving both (the raw `rtHeldF` of `readTx.RLock.spec` and
+  `metaReader` at its token), e.g. `metaReadTx`'s `Tok` instantiated at the raw reader's held state, or a reader
+  contract of its own for the three meta keys. `bootstrapBackend`'s call site then passes `bootMetaAt`'s. A design
+  question for the coordinator: the boot window's reads are a law-backed view (`metaSnap.law`), and the raw
+  `readTx` spec's `rtHeldF` and `metaReadTx`'s `Tok` are not linked today (`CindexBackend.lean`'s header: "The reads
+  of `ReadTx` (`isMetaBackend`) stay a premise").
+- **Decision.** Pending (reported to the coordinator, B1 bridge item 10; the spec is unedited).
+
 ## 2026-12-03: `http.reserve` registers protocols that exclude etcd's names-only peer clients' requests; `raftProto`'s premises fire on method and path alone (renewhttp-fix, #84)
 
 - **Spec.** `Proof/net/http/Axioms.lean` (`http.reserve`, axiom; `reserveAddr`), `Proof/net/http/Boundary.lean`

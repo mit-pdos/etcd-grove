@@ -936,7 +936,17 @@ hypotheses have no WAL generation. No axiom, `sorry`, opaque or trusted statemen
 - `etcdserver_bootstrapSnapshot`: `bootstrapSnapshot.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`
 - ~~`etcdserver_bootstrapWALFromSnapshot`~~ **cleared (B1 bridge, second commit)**: linked, the server Link's `wp_bootstrapWALFromSnapshot`, over `wp_openWALFromSnapshot` (`openWALFromSnapshot` linked, its WAL callees `OpenWalLinked.lean`'s `srvWal*_linked`)
 - ~~`etcdserver_bootstrapWALFromSnapshot+Torn`~~ **cleared (B1 bridge, second commit)**: linked, `wp_bootstrapWALFromSnapshotTorn`, over `wp_openWALFromSnapshot`
-- `etcdserver_bootstrapWalDirWriteable`: `bootstrapWalDirWriteable.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWalDirWriteable.lean`
+- `etcdserver_bootstrapWalDirWriteable`: `bootstrapWalDirWriteable.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWalDirWriteable.lean` **Not cleared (B1 bridge, third round, 2026-12-04): a WAL-level proof, estimated 800-1200 lines, over the
+  ~250 budget.** The WAL Link's `fileutil.wp_IsDirWriteable` needs `osPathS R a.dir dq J` and `osNames J (.only [".touch"]) 1 hJ`;
+  the spec's pre holds neither. The path is the area's only (`walAreaHeld`); the WAL directory's is built from the name
+  registration (`NameClaims.lean`, as `Open` does). `.touch` is in the WAL directory's claim `(j, .except walTmps, hj)`, half the
+  invariant's and half parked in it while unlocked (`walParked`), which `DirClaimOk`/`DirClaimExcl` require to be that one
+  claim with `X = walTmps`: the probe's create and remove must commit inside `os` calls' updates with the invariant open (an
+  update-form `IsDirWriteable` spec and its proof over `os.WriteFile`/`os.Remove`'s update forms, as `Repair`'s `.broken`
+  create does: `BrokenAu`, `BrokenLend`, `RepairBroken*`, about 1000 lines), or the claim reshaped to split `.touch` off
+  (`X = walTmps ++ [".touch"]`, every minting of the claim, `Create`'s and the boot's, and the crash boot's `BootTake`). The
+  invariant already tolerates a leftover non-`.wal` file there (`walOthersL`; `SegsNamed` constrains `.wal` names only;
+  `HistFoN`), so the statement is believed true.
 - `etcdserver_isMemberBootstrapped`: `isMemberBootstrapped.spec`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/isMemberBootstrapped.lean`
 - ~~`etcdserver_recoverSnapshot+T`~~ **replaced (B1 bridge, second commit)**: linked, `wp_recoverSnapshotT`, over the three entries below and `ConfState__String` (the plain `recoverSnapshot` is linked too, `wp_recoverSnapshot`, its `ValidSnapshotEntries.specFilesR` from the WAL Link's result: `srvWalVSEFilesR_linked`)
 - `proto_CloneWalCs` (new, from `recoverSnapshot`): `proto.CloneWalCs.spec`, `Spec/google_golang_org/protobuf/proto/CloneWalCs.lean` (PROPOSED, S4-A; to become an instance of `proto.ClonePb.spec` once walpb's conf state is a registered type)
@@ -946,7 +956,16 @@ hypotheses have no WAL generation. No axiom, `sorry`, opaque or trusted statemen
 - `membership_RaftCluster__MemberByName+Mem`: `membership.RaftCluster.MemberByName.specMem`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__MemberByNameMem.lean`
 - `membership_RaftCluster__MemberIDs+Mem`: `membership.RaftCluster.MemberIDs.specMem`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__MemberIDsMem.lean`
 - `membership_RaftCluster__Recover+Folded`: `membership.RaftCluster.Recover.specFolded`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__RecoverFolded.lean`
-- `schema_Validate`: `schema.Validate.spec`, `Spec/go_etcd_io/etcd/server/v3/storage/schema/Validate.lean`
+- `schema_Validate`: `schema.Validate.spec`, `Spec/go_etcd_io/etcd/server/v3/storage/schema/Validate.lean` **False as stated (B1 bridge, third round, 2026-12-04; ledger
+  `notes/specs-only/ledger.md`, 2026-12-04; spec unedited, a design question for the coordinator).** With no `storageVersion` key,
+  `UnsafeDetectSchemaVersion` calls `UnsafeReadConsistentIndex`, whose `binary.BigEndian.Uint64(vs[0])` panics on a stored
+  `consistent_index` (or `term`) shorter than 8 bytes, and `isBackend`/`BParams` bound no `Meta` value. The fix: `Validate`'s
+  reader gives the consistent-index reads at a view (`isMetaBackend`'s `metaReadTx`/`metaReader`; `bootstrapBackend` has
+  `bootMetaAt` at the call) and the raw `storageVersion` read under the same `RLock`. A proof also needs, beyond the existing
+  specs (semver's `New`/`Major`/`Minor`/`String`/`Equal`/`MustParse`, `readTx`'s, zap's, `fmt.Errorf`): `schemaInit` to give
+  `MetaStorageVersionName`'s bytes and the `schemaChanges` map persistently, its values slices of `simpleSchemaChange`s
+  (`etc/gen-init.py`'s schema entry, `etcdserver/Base.lean`), `version.V3_5` some value, and
+  `simpleSchemaChange.upgradeAction`/`downgradeAction` (untranslated: translate them, `schema.toml`, or two `?` entries).
 - `wal_Create+Srv`: `wal.Create.specSrv`, `Spec/go_etcd_io/etcd/server/v3/storage/wal/CreateSrv.lean`
 - `zap_Logger__Named`: `zap.Logger.Named.spec`, `Spec/go_uber_org/zap/Logger__Named.lean`
 - ~~`=h_touchExisting`~~ **cleared (B1 bridge, 2026-12-04)**: the WAL Link's `fileutil.wp_TouchDirAllExisting`
