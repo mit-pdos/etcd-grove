@@ -60,3 +60,29 @@ byte, a member key included (`jsoncodec.Str`: the model's plain subset). So `jso
 arbitrary bytes is not provable safe over the model: `{"revision":1}` is valid JSON that real
 encoding/json decodes and the model does not. The handler's proof therefore takes the request body in
 the subset the codec's proof covers (see the handler's spec), not "any bytes".
+
+## Proved (2026-12-04, branch `i85-json/2026-12-04`)
+
+- `Versions`: `version.jenc_Versions` (exact bytes `version.versionsJson`, `Proof/.../api/v3/version/Json.lean`),
+  `(*Versions).JSONModelMarshalPtr`, and `json.Marshal(&Versions{...})` (`Spec/encoding/json/MarshalVersionsPtr.lean`,
+  the model's dispatch, as `MarshalMemberPtr`): no error, the bytes `versionsJson v`. Linked (server `Link`).
+- `etcdhttp.allowMethod`, `etcdhttp.serveVersion` (per-handler form at `/version`, `verProtoOk`: a `405`, or a `200`
+  of a prefix of `versionsJson ⟨"3.8.0-alpha.0", cv, sv⟩`; the `panic` branch unreachable): linked (their results
+  take `[etcdhttp.Assumptions]`: `etc/gen-link.py`'s `SEM_PREMISES`, since the server mode's `etcdserver.Assumptions`
+  does not include its importer's). `etcdhttp.versionHandler`: proved (`handlerFnFor` at `verPath` for any patterns,
+  borrowing `srvBemuReader sp`), over `EtcdServer.ClusterVersion.spec` (proved) and `EtcdServer.StorageVersion.spec`
+  (stated weakly, `nil` or a read-only version, **unproved**): not linked.
+- `HashKVResponse`: `jencA_ResponseHeader`, `jenc_P_ResponseHeader`, `jencA_HashKVResponse`,
+  `(*HashKVResponse).JSONModelMarshalPtr`, `json.Marshal(resp)` (`MarshalHashKVResponsePtr`, a non-nil `Header`): no
+  error, some fresh bytes (the content is not stated: the handler's protocol admits any `200` body). Over a new
+  `jsoncodec.AppendInt` spec (`decI64`), proved over `AppendUint` (`Net/`). Linked.
+
+## Not proved: `json.Unmarshal` into a `*HashKVRequest`, and the hashKV handler
+
+`json.Unmarshal(b, req)` of "any bytes" is not provable over the model (the plain subset above: a key or string with
+an escape or a non-ASCII byte is stuck). Within the subset it needs specs the decoder helpers lack: `jsoncodec.Int`
+(and `signed`/`statusOf`/`signedParts`), `FoldEq`, `Valid`'s `false` case, and a decoding function for a
+`HashKVRequest` with its scan facts (membership's `ccDecode`/`JsonDec.lean` is the model). So
+`hashKVHandler.ServeHTTP` and `EtcdServer.HashKVHandler` are not proved: their spec would premise the request body in
+the subset (e.g. a peer's `json.Marshal(&HashKVRequest{Revision})`, `{"revision":N}` or `{}`) and take the mvcc
+`HashByRev` law (`KV().HashStorage()` is only `Store`-capable in the mvcc API) as a hypothesis.
