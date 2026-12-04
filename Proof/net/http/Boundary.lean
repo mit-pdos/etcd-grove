@@ -1126,8 +1126,16 @@ instance reqAt_persistent (r : Loc) (R : HReq) (rd : GoInterface) :
   unfold reqAt; infer_instance
 
 /-- **A request body's reader** for `R`, having read `r` (exclusive): reads stay a prefix of
-`R.body`; `EOF` only once all of it is read. -/
+`R.body`; `EOF` only once all of it is read, unless a `Read` failed first (`bodyFailed`). -/
 opaque bodyReader (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
+
+/-- **A request body's reader after a failed `Read`** for `R`, having read `r` (exclusive; #85
+hashkv3, 2026-12-05, coordinator-E #85 7426660907): a `Read` returned an error other than `io.EOF`
+(`bodyRead_spec`). Only `Close` takes it (`ReqBodyClose_spec`); nothing is said of a later `Read`:
+after `io.ErrUnexpectedEOF` (an HTTP/1 body shorter than its `Content-Length`), Go's body reader
+returns `(0, io.EOF)` short of `R.body` (go1.27.3 `net/http/transfer.go:861-885`, `sawEOF`;
+`examples/axiomcx/bodyreadfail`), where `bodyReader` promises `EOF` only at its end. -/
+opaque bodyFailed (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
 
 /-- `bodyStream`'s fact, raw (opaque). -/
 opaque bodyStreamRaw (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) : IProp GF
@@ -1225,8 +1233,35 @@ def mbErrTree (err : GoInterface) : IProp GF :=
 instance mbErrTree_persistent (err : GoInterface) : Persistent (mbErrTree (GF := GF) err) := by
   unfold mbErrTree; infer_instance
 
-/-- A request body's `Read(p)`: some `n` bytes `ys` (into `p`'s first `n`), still a prefix of the
-body; `EOF` only at the end. (prove-http, 2026-11-20: `n` is `ys`'s length as an integer, not
+/-- **A reader keeping Go's reader contract up to its first error** (#85 hashkv3, 2026-12-05,
+coordinator-E #85 7426660907): `io.readerOkOut`'s contract from the states `S r`, but a `Read`
+returning an error (`io.EOF` included) leaves the state `F (r ++ ys)`, from which nothing is read.
+What `http.MaxBytesReader` asks of the reader it wraps: its `Read` never calls the wrapped one again
+after an error (go1.27.3 `net/http/request.go:1234-1274`: `l.err` is set to the wrapped reader's
+error, or to a `*MaxBytesError`, and returned at once by every later `Read`). A request body's reader
+keeps it, with `F` the body's state after `EOF` or a failure (`bodyReader_readerOkUntil`), and every
+reader keeping `io.readerOkOut` keeps it with `F := S` (`readerOkUntil_of_readerOkOut`). -/
+def readerOkUntil (Out : io.ReadOut) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF) : IProp GF :=
+  iprop(□ ∀ (r : List w8) (p : GoSlice) (xs : List w8),
+    {{ S r ∗ p ↦* xs }}
+      (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+        ∃ ys c : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length ∧ Out xs ys c⌝ ∗
+          p ↦* c ∗
+          ((⌜err = GoInterface.nil⌝ ∗ S (r ++ ys)) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ F (r ++ ys))) ∗
+          io.errAt E (r ++ ys) err ∗ ⌜io.ptrTyped err⌝ }})
+
+instance readerOkUntil_persistent (Out : io.ReadOut) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF) : Persistent (readerOkUntil (GF := GF) Out ri S F E) := by
+  unfold readerOkUntil; infer_instance
+
+/-- A request body's `Read(p)`: some `n` bytes `ys` (into `p`'s first `n`); with no error or `EOF`,
+still a prefix of the body, `EOF` only at its end; with another error, the reader is failed
+(`bodyFailed`: #85 hashkv3, 2026-12-05, coordinator-E #85 7426660907; until then the reader stayed a
+`bodyReader`, whose later `Read`s promise `EOF` only at the end of the body, false of Go after
+`io.ErrUnexpectedEOF`: `notes/axiom-review/http-bodyread-failed.md`, `examples/axiomcx/bodyreadfail`).
+(prove-http, 2026-11-20: `n` is `ys`'s length as an integer, not
 negative, as `prefixReaderOk` now asks; Go's body reader returns `0 ≤ n ≤ len(p)`, `io.Reader`'s
 contract.) (#85 R4, approved by Upamanyu, #85 7400889674) `n ≤ len(p)`, and the error's typing (`io.ptrTyped`)
 and tree (`mbErrTree`): the errors of Go's server body readers, HTTP/1's and HTTP/2's (`io.EOF`,
@@ -1234,8 +1269,8 @@ and tree (`mbErrTree`): the errors of Go's server body readers, HTTP/1's and HTT
 `textproto.ProtocolError`, `*fmt.wrapError`, the connection's `*net.OpError` over an
 `*os.SyscallError` and a `syscall.Errno` or `os.ErrDeadlineExceeded`, TLS's, HTTP/2's `StreamError`,
 whose `As` returns `false` on a `**MaxBytesError` target), each a tree that `mbErrTree` admits
-(`notes/axiom-review/http-maxbytes.md`): with it the reader keeps Perennial's `io.readerOk`
-(`bodyReader_readerOk`), which Perennial's `io.ReadAll` takes. -/
+(`notes/axiom-review/http-maxbytes.md`): with it the reader keeps `readerOkUntil`
+(`bodyReader_readerOkUntil`), which `MaxBytesReader_spec` takes. -/
 def bodyRead_spec : Prop :=
   ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (r : List w8) (p : GoSlice)
     (xs : List w8) (e : GoInterface),
@@ -1243,30 +1278,35 @@ def bodyRead_spec : Prop :=
     ⊢ {{ bodyReader (GF := GF) rd R r ∗ p ↦* xs ∗ ioEOF e }}
         (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
       {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length ∧ r ++ ys <+: R.body ∧
-            (err = e → r ++ ys = R.body)⌝ ∗
-          p ↦* (ys ++ xs.drop ys.length) ∗ bodyReader rd R (r ++ ys) ∗
+          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
+          p ↦* (ys ++ xs.drop ys.length) ∗
+          ((⌜(err = GoInterface.nil ∨ err = e) ∧ r ++ ys <+: R.body ∧
+              (err = e → r ++ ys = R.body)⌝ ∗ bodyReader rd R (r ++ ys)) ∨
+            (⌜err ≠ GoInterface.nil ∧ err ≠ e⌝ ∗ bodyFailed rd R (r ++ ys))) ∗
           io.errAt (fun _ err' => mbErrTree err') (r ++ ys) err ∗ ⌜io.ptrTyped err⌝ }}
 
 /-- **`http.MaxBytesReader(w, rd, n)`** (#85 R4, approved by Upamanyu, #85 7400889674; go1.27.3
-`net/http/request.go:1209`) of a reader `ri` keeping Go's reader contract (`io.readerOkOut
-io.scratchOut`: the bytes of `p` past `n` arbitrary, `io/io.go`, "may use all of p as scratch space")
+`net/http/request.go:1209`) of a reader `ri` keeping Go's reader contract up to its first error
+(`readerOkUntil io.scratchOut`: the bytes of `p` past `n` arbitrary, `io/io.go`, "may use all of p as
+scratch space"; #85 hashkv3, 2026-12-05: until then `io.readerOkOut`, every `Read` from the state `S`,
+which a request body's reader no longer keeps after a failed `Read`, `bodyFailed`)
 from the state `S []`, its errors with `mbErrTree`s, with the response's header map `hs`: a reader
-keeping that contract from its own state `S' []` (not `io.readerOk`: past its limit `Read` passes
+keeping `io.readerOkOut io.scratchOut` from its own state `S' []` (not `io.readerOk`: past its limit `Read` passes
 `p[:n+1]` to the wrapped reader and returns `n`, `p[n]` holding the extra byte,
 `examples/axiomcx/maxbytes`), delivering at most `sint.nat n` bytes, its errors the wrapped reader's
 or a fresh `*MaxBytesError` (a leaf); its state gives back the wrapped reader's (at some point past
-what it delivered) and the header map, unchanged or with `Connection: close` set: past the limit,
+what it delivered, `S` or, after an error, `F`) and the header map, unchanged or with `Connection: close` set: past the limit,
 `Read` calls the server writer's `requestTooLarge()` (`request.go:1269`, `server.go:566`), which sets
 it if nothing was written yet (`examples/premisefix/httpconnclose`), and the connection's
 `closeAfterReply`, which the response's status and bytes (`respWriter`) do not see. A reader keeping
 `io.readerOk` keeps the pre's contract (`io.readerOkOut_of_readerOk`, `io.readerOkOut_mono`,
-`io.keepOut_scratchOut`). Reviewed: `notes/axiom-review/http-maxbytes.md` (its first form refuted,
-this one, revision 2, not). -/
+`io.keepOut_scratchOut`, `readerOkUntil_of_readerOkOut`). Reviewed: `notes/axiom-review/http-maxbytes.md` (its first form refuted,
+revision 2 not), `notes/axiom-review/http-bodyread-failed.md` (the wrapped reader's contract up to its
+first error). -/
 def MaxBytesReader_spec : Prop :=
-  ∀ (wr : GoInterface) (ri : GoInterfaceOk) (S : List w8 → IProp GF)
+  ∀ (wr : GoInterface) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (n : w64) (hs : List (GoString × GoString)),
-    ⊢ {{ io.readerOkOut (GF := GF) io.scratchOut ri S E ∗ □ (∀ r e, E r e -∗ mbErrTree e) ∗ S [] ∗
+    ⊢ {{ readerOkUntil (GF := GF) io.scratchOut ri S F E ∗ □ (∀ r e, E r e -∗ mbErrTree e) ∗ S [] ∗
           respHdrs wr hs }}
         (App (App (App (Val (@! _root_.Perennial.net.http.MaxBytesReader)) (Val #wr))
           (Val #(GoInterface.ok ri))) (Val #n))
@@ -1275,19 +1315,21 @@ def MaxBytesReader_spec : Prop :=
             ⌜∀ r, S' r ⊢ ⌜r.length ≤ sint.nat n⌝⌝ ∗
             io.readerOkOut io.scratchOut lr S' (fun _ e => mbErrTree e) ∗ S' [] ∗
             □ (∀ r, S' r -∗ ∃ (r' : List w8) (hs' : List (GoString × GoString)),
-              ⌜r <+: r'⌝ ∗ S r' ∗ respHdrs wr hs' ∗
+              ⌜r <+: r'⌝ ∗ (S r' ∨ F r') ∗ respHdrs wr hs' ∗
               ⌜hs' = hs ∨ hs' = hdrSet hs go!"Connection" go!"close"⌝) }}
 
 /-- **A request body's `Close()`** (#85 R4, approved by Upamanyu, #85 7400889674: a handler's
-`defer r.Body.Close()`) from its reader's state, at any point of the body: an error whose `Error()`
+`defer r.Body.Close()`) from its reader's state, at any point of the body, or after a failed `Read`
+(`bodyFailed`; #85 hashkv3, 2026-12-05): an error whose `Error()`
 returns. HTTP/1's (`transfer.go`'s `(*body).Close`) reads and discards at most 256 KiB of the rest
 or marks the connection to close after the response, HTTP/2's (`(*requestBody).Close`) returns `nil`:
 neither changes the response (`respWriter`). Reviewed: `notes/axiom-review/http-maxbytes.md`,
-"Revision 3" (`examples/axiomcx/maxbytes/close_test.go`). -/
+"Revision 3" (`examples/axiomcx/maxbytes/close_test.go`); after a failed `Read`,
+`notes/axiom-review/http-bodyread-failed.md`. -/
 def ReqBodyClose_spec : Prop :=
   ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (r : List w8),
     rd = GoInterface.ok ri →
-    ⊢ {{ bodyReader (GF := GF) rd R r }}
+    ⊢ {{ bodyReader (GF := GF) rd R r ∨ bodyFailed rd R r }}
         (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
       {{ (err : GoInterface), RET #err; errStrOk err }}
 
@@ -1431,38 +1473,45 @@ def RespHeader_spec : Prop :=
       {{ (hm : Loc), RET #hm; hdrOwn hm hs ∗ (∀ hs', hdrOwn hm hs' -∗ respHdrs wr hs') }}
 
 /-- **A reader of the bytes `B`** (persistent, D38b): its `Read` from a state `Src r` (`r` read so
-far; `io.EOF`'s value `e`) reads `ys`, still a prefix of `B`, and returns `EOF` (`e`) only once `r ++ ys = B` -- the
+far; `io.EOF`'s value `e`) reads `ys`; with no error or `EOF` (`e`), still a prefix of `B`, `EOF` only
+once `r ++ ys = B`, and the state `Src (r ++ ys)`; with another error, the failed state `Fail (r ++ ys)`,
+from which nothing is read (#85 hashkv3, 2026-12-05, coordinator-E #85 7426660907: until then the
+state stayed `Src`, as a request body's did, `bodyFailed`) -- the
 `io.Reader` contract of a request body (`bodyRead_spec`) and of any reader wrapping one.
 (prove-http, 2026-11-20) The count `n` is the length of `ys`, so not negative: until then
 `ys.length = sint.nat n`, which a `Read` returning `-1, nil` met (`sint.nat` of a negative is `0`),
 and `io.ReadAll` of such a reader panics (`b[:len(b)+n]`, slice bounds out of range [:-1]):
 `ReadAll_spec` was false (`notes/axiom-review/http-readall-negread.md`,
 `examples/premisefix/negread`). -/
-def prefixReaderOk (rd : GoInterface) (Src : List w8 → IProp GF) (B : List w8) (e : GoInterface) :
-    IProp GF :=
+def prefixReaderOk (rd : GoInterface) (Src Fail : List w8 → IProp GF) (B : List w8)
+    (e : GoInterface) : IProp GF :=
   iprop(∃ ri : GoInterfaceOk, ⌜rd = GoInterface.ok ri⌝ ∗
     □ (∀ (r : List w8) (p : GoSlice) (xs : List w8),
       {{ Src r ∗ p ↦* xs ∗ ioEOF e }}
         (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
       {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ r ++ ys <+: B ∧ (err = e → r ++ ys = B)⌝ ∗
-          p ↦* (ys ++ xs.drop ys.length) ∗ Src (r ++ ys) }}))
+          ∃ ys : List w8, ⌜sint.Z n = ys.length⌝ ∗ p ↦* (ys ++ xs.drop ys.length) ∗
+          ((⌜(err = GoInterface.nil ∨ err = e) ∧ r ++ ys <+: B ∧ (err = e → r ++ ys = B)⌝ ∗
+              Src (r ++ ys)) ∨
+            (⌜err ≠ GoInterface.nil ∧ err ≠ e⌝ ∗ Fail (r ++ ys))) }}))
 
-instance prefixReaderOk_persistent (rd : GoInterface) (Src : List w8 → IProp GF) (B : List w8)
-    (e : GoInterface) : Persistent (prefixReaderOk rd Src B e) := by
+instance prefixReaderOk_persistent (rd : GoInterface) (Src Fail : List w8 → IProp GF) (B : List w8)
+    (e : GoInterface) : Persistent (prefixReaderOk rd Src Fail B e) := by
   unfold prefixReaderOk; infer_instance
 
 /-- `io.ReadAll(rd)` of a reader of `B` (D38b: over any reader keeping the prefix contract, a
-request body's or a wrapper's): the whole of `B`, or an error; either way the reader's state back, at
-`B` or at what its last `Read` left (#85 hashkv3, 2026-12-04, coordinator-E #85 7426055636: until then
-the state was consumed, so a handler could not close the body it read, `hashKVHandler`'s
-`defer r.Body.Close()`; `notes/axiom-review/http-readall-src.md`). -/
+request body's or a wrapper's): the whole of `B` and the reader's state at `B`, or an error and the
+reader's failed state at what its last `Read` left (#85 hashkv3, 2026-12-04, coordinator-E #85
+7426055636: until then the state was consumed, so a handler could not close the body it read,
+`hashKVHandler`'s `defer r.Body.Close()`; `notes/axiom-review/http-readall-src.md`; 2026-12-05,
+coordinator-E #85 7426660907: on an error the failed state `Fail`, not `Src`,
+`notes/axiom-review/http-bodyread-failed.md`). -/
 def ReadAll_spec : Prop :=
-  ∀ (rd : GoInterface) (Src : List w8 → IProp GF) (B : List w8) (e : GoInterface),
-    ⊢ {{ prefixReaderOk rd Src B e ∗ Src [] ∗ ioEOF e }}
+  ∀ (rd : GoInterface) (Src Fail : List w8 → IProp GF) (B : List w8) (e : GoInterface),
+    ⊢ {{ prefixReaderOk rd Src Fail B e ∗ Src [] ∗ ioEOF e }}
         (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-          (⌜err ≠ GoInterface.nil⌝ ∗ ∃ ys, Src ys) ∨ (⌜err = GoInterface.nil⌝ ∗ sl ↦* B ∗ Src B) }}
+          (⌜err ≠ GoInterface.nil⌝ ∗ ∃ ys, Fail ys) ∨ (⌜err = GoInterface.nil⌝ ∗ sl ↦* B ∗ Src B) }}
 
 /-- `io.ReadFull(rd, p)` of a response body: `len(p)` bytes, still a prefix of what the handler
 wrote, or fewer and an error (2026-10-23, stage 5c: the bound stated, and the error's `Error()`
