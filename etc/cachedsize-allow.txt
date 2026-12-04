@@ -924,3 +924,8 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddResponse__PbModelSize.lea
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionRequest__PbModelAppend.lean AuthRoleRevokePermissionRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionRequest__PbModelSize.lean AuthRoleRevokePermissionRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionRequest__PbModelSize.lean AuthRoleRevokePermissionRequest.PbModelSize.specOwned 1
+# AuthRoleGetResponse (Header, repeated authpb.Permission): LeaseLeasesResponse's nested argument, unchanged (its
+# files with the elements Permission, frozen as LeaseStatus's are) (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelAppend.lean AuthRoleGetResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelSize.lean AuthRoleGetResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelSize.lean AuthRoleGetResponse.PbModelSize.specOwned 1
