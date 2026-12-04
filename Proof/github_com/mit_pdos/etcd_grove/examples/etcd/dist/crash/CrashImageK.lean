@@ -46,7 +46,6 @@ theorem dget_putRT_other {D : Data} {v n k : GoString}
 theorem lookup_putRT_other {D : Data} {v n : GoString} (h : n ≠ go_etcd_io.etcd.server.v3.storage.schema.metaName) :
     (putRT D v).lookup n = D.lookup n := by
   have := bktOf_insert_lookup D go_etcd_io.etcd.server.v3.storage.schema.metaName (fun b => b.insert go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes v) n
-  simp only at this
   unfold putRT; rw [this, if_neg (Ne.symm h)]
 
 theorem meta_not_rest : go_etcd_io.etcd.server.v3.storage.schema.metaName ∉ mvcc.restBuckets := by decide
