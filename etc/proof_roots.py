@@ -270,10 +270,35 @@ def local_roots():
                    for g in lib.get("globs", lib.get("roots", [lib["name"]]))})
 
 
+# Collection files outside `etc/tcb-collections/` whose criterion names `watch_args` adds (set by
+# `etc/tcb-report.py --collection`).
+EXTRA_COLLECTIONS = []
+
+
+def watch_args():
+    """`etc/tcb-report.lean`'s criterion options: `--require=NAME` and `--mention=NAME` for the
+    `require NAME` and `nomention NAME` lines of every collection (`etc/tcb-collections/*.txt` and
+    `EXTRA_COLLECTIONS`), so that one run serves every collection."""
+    d = os.path.join(ROOT, "etc", "tcb-collections")
+    files = [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.endswith(".txt")] \
+        if os.path.isdir(d) else []
+    req, men = set(), set()
+    for path in files + list(EXTRA_COLLECTIONS):
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                kind, _, rest = line.strip().partition(" ")
+                if kind == "require" and rest.strip():
+                    req.add(rest.strip())
+                elif kind == "nomention" and rest.strip():
+                    men.add(rest.strip())
+    return [f"--require={x}" for x in sorted(req)] + [f"--mention={x}" for x in sorted(men)]
+
+
 def tcb_args():
-    """`etc/tcb-report.lean`'s own options: `lean_args()`, and this repository's module roots
-    (`--local=ROOT`), the modules its trusted `opaque`s are counted in and walked through."""
-    return lean_args() + [f"--local={r}" for r in local_roots()]
+    """`etc/tcb-report.lean`'s own options: `lean_args()`, this repository's module roots
+    (`--local=ROOT`), the modules its trusted `opaque`s are counted in and walked through, and
+    the collections' criterion names (`watch_args`)."""
+    return lean_args() + [f"--local={r}" for r in local_roots()] + watch_args()
 
 
 def shown(path):
@@ -455,7 +480,8 @@ def run(json_path, prog):
             if rc != 0:
                 sys.exit(f"{prog}: etc/tcb-report.lean {' '.join(mods)} failed (exit {rc})")
         with open(tmp, "w") as f:
-            meta = {"t": "meta", "modules": sorted(m for r in runs for m in r), "head": git_head()}
+            meta = {"t": "meta", "modules": sorted(m for r in runs for m in r), "head": git_head(),
+                    "watch": watch_args()}
             f.write(json.dumps(meta) + "\n")
             for o in outs:
                 with open(o) as g:
@@ -520,6 +546,10 @@ def load(json_path, prog, reuse):
                  + (f" (missing {', '.join(missing)})" if missing else "")
                  + (f" (no longer roots: {', '.join(extra)})" if extra else "")
                  + "; rerun without --reuse")
+    unwatched = sorted(set(watch_args()) - set(meta.get("watch", [])))
+    if unwatched:
+        sys.exit(f"{prog}: {shown(json_path)} was computed without the collections' criterion "
+                 f"names {' '.join(unwatched)}; rerun without --reuse")
     if meta["head"] != git_head():
         print(f"{prog}: note: {shown(json_path)} was computed at {meta['head']}, "
               f"HEAD is {git_head()}", file=sys.stderr)
