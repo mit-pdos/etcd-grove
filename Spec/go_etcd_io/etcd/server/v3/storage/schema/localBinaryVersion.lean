@@ -23,7 +23,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
-/-- `localBinaryVersion()`: a version (`version.Version`, `"3.8.0-alpha.0"`, parses: `semverValid_simple`). -/
+/-- `localBinaryVersion()`: a version (`version.Version`, `"3.8.0-alpha.0"`, parses: `apply.semverValid`, by `decide`). -/
 abbrev schema.localBinaryVersion.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema }}
     (App (Val (@! localBinaryVersion)) (Val #()))

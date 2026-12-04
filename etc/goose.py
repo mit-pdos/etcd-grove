@@ -799,6 +799,11 @@ PROJECTS = [
             # (prove-misc, 2026-11-20) names only but its package variables: the carrier interface
             # otelgrpc's `metadataSupplier` is asserted to implement (`var _ propagation.TextMapCarrier`)
             "go.opentelemetry.io/otel/propagation",
+            # (grpc-otelopt, 2026-12-04, #81) types only: `MeterProvider` (and the interfaces it
+            # embeds), the type of otelgrpc's `config`'s field, so that the struct translates
+            # (`otelSrvOptOk`, the option premise of `otelgrpc.NewServerHandler`)
+            "go.opentelemetry.io/otel/metric",
+            "go.opentelemetry.io/otel/metric/embedded",
             "google.golang.org/protobuf/proto",
             "google.golang.org/protobuf/reflect/protoreflect",
             "go.uber.org/zap",

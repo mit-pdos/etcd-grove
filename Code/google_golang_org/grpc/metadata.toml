@@ -13,7 +13,9 @@
 # and `FromIncomingContext` with their bodies (its `wp_proof` a theorem over the defined `transportMDRaw`).
 # (grpc-appendmd, 2026-12-03, #81) `AppendToOutgoingContext` with its body (its `wp_proof` a theorem over
 # Perennial's `isContext_valueCtx`, until then a trust-boundary axiom).
-translate = ["!*", "MD.Get", "loggableMetadataKeys", "init.0", "fromOutgoingContextRaw", "FromOutgoingContext", "copyOf",
+# (grpc-sa4, 2026-12-04, #81 stage A11) `MD.Len`, `MD.Copy` and `Join` with their bodies: the server
+# stream's `SendHeader`/`SetHeader`/`SetTrailer`, `writeHeaderLocked` and `WriteStatus` call them.
+translate = ["!*", "MD.Get", "MD.Len", "MD.Copy", "Join", "loggableMetadataKeys", "init.0", "fromOutgoingContextRaw", "FromOutgoingContext", "copyOf",
   "AppendToOutgoingContext",
   "NewIncomingContext", "FromIncomingContext"]
 imports = ["!*", "strings", "context", "fmt", "google.golang.org/grpc/internal"]

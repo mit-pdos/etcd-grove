@@ -1,12 +1,12 @@
 /-
 **`PbCodecOk` and `PbOwnedOk` at `etcdserverpb.AuthEnableRequest`** (#37 S4.3, 2026-12-03, by the S4.1 recipe): the contract of a
-registered type's generated methods (`PbCodecOk.lean`) at `pbAuthEnableReqC`, and the owned predicates' laws and
+message type's generated methods (`PbCodecOk.lean`) at `pbAuthEnableReqC`, and the owned predicates' laws and
 contracts (`PbOwned.lean`, #37 S4.0) at `pbAuthEnableReqO`, each from the methods' proved specs
 (`AuthEnableRequest__PbModel*.lean`), as `raftpb.Entry`'s (`PbEntryCodecOk.lean`). The size-cache witness is
 `authEnableReqFresh` (`pbMsg`'s flag set to the size); the round trip `authEnableReqDecodeC_enc`, the decoded size
 bound `authEnableReqDecodeC_size` (`PbAuthEnableRequestWire.lean`). Closed over the methods' proofs in
-`PbAuthEnableRequestCodecOkLinked.lean`. `pbAuthEnableReqC` is not registered (`pbModelOf`): these theorems are what
-its registration would rest on, so that it adds no trust.
+`PbAuthEnableRequestCodecOkLinked.lean`. The generic `proto` specs take `PbCodecOk` of `pbAuthEnableReqC` as a premise (there is
+no registry since #37 S5), so the type adds no trust.
 -/
 module
 

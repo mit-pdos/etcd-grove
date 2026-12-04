@@ -348,7 +348,7 @@ theorem rqSmall_of_small (log : mvcc.Log) (rq : apply.IRRModel)
 /-- **The shape of `rq`** (see the file header): `dispatchOk` whatever the auth mode, and its
 premise at every log at which the size clauses hold, in a cluster that grants leases or not (`lg`,
 the lease-grant stage's B1/B2 commit 3, 2026-11-02: `rqOk lg`; at `lg = false` what it was). -/
-def rqShape (lm : lease.Mode) (rq : apply.IRRModel) : Prop :=
+def rqShape [GooseExts] (lm : lease.Mode) (rq : apply.IRRModel) : Prop :=
   (∀ on, apply.dispatchOk on rq) ∧ ∀ log, rqSmall log rq → apply.rqOk lm log rq
 
 /-- **What the KV invariant keeps of a committed entry** (D19c): a normal entry with data
@@ -364,7 +364,7 @@ def logShape [GooseExts] (lm : lease.Mode) (L : List EntryModel) : Prop := ∀ m
 
 /-- **A shape in a cluster that grants none is one in any** (`apply.rqOk_of_false`; the lease-grant
 stage's §2.8). -/
-theorem rqShape_mono (lm : lease.Mode) (rq : apply.IRRModel) (h : rqShape .none rq) : rqShape lm rq :=
+theorem rqShape_mono [GooseExts] (lm : lease.Mode) (rq : apply.IRRModel) (h : rqShape .none rq) : rqShape lm rq :=
   ⟨h.1, fun log hs => apply.rqOk_of_false lm log rq (h.2 log hs)⟩
 
 theorem entryShape_mono [GooseExts] (lm : lease.Mode) (m : EntryModel) (h : entryShape .none m) :
@@ -404,7 +404,7 @@ theorem plainCover_nonCmp (rq : apply.IRRModel) (h : plainCover rq) :
 
 /-- **The shape of a covered request whose premise is its size clauses** (a put, a delete, the
 kinds `rqOk` asks nothing of). -/
-theorem rqShape_of_plain (rq : apply.IRRModel) (h : plainCover rq)
+theorem rqShape_of_plain [GooseExts] (rq : apply.IRRModel) (h : plainCover rq)
     (hk : apply.dispatchKind rq ≠ .range ∧ apply.dispatchKind rq ≠ .txn ∧
       apply.dispatchKind rq ≠ .clusterVersionSet ∧ apply.dispatchKind rq ≠ .authUserAdd ∧
       apply.dispatchKind rq ≠ .authRoleAdd ∧ apply.dispatchKind rq ≠ .leaseCheckpoint) :
@@ -417,7 +417,7 @@ theorem rqShape_of_plain (rq : apply.IRRModel) (h : plainCover rq)
   split <;> simp_all
 
 /-- **The shape of a covered transaction request** from its transaction's shape and distinct keys. -/
-theorem rqShape_of_txn (rq : apply.IRRModel) (h : plainCover rq)
+theorem rqShape_of_txn [GooseExts] (rq : apply.IRRModel) (h : plainCover rq)
     (hk : apply.dispatchKind rq = .txn) (ht : ∀ t, rq.txn = some t → txn.txnShape t)
     (hn : ∀ t, rq.txn = some t → txn.txnKeysNodup t) :
     rqShape .none rq := by

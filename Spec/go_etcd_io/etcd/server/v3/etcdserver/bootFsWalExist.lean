@@ -1,8 +1,8 @@
 /-
 **`wal.Exist(cfg.WALDir())` of the fresh WAL area answers `false` (`bootFs.walExist.law`, `BootParts.lean`), as a spec the server's link can name** (claim #34 step 4, 2026-11-25): a law
 `bootstrap.wp_proof` takes, a hypothesis of the results that reach it (`?` in the server's link). Not a
-Go function. Why it is open in the server Link: proved over `wal.Exist.spec` (`bootFs.walExist_law_holds`, `BootFsLaws.lean`), but the WAL Link's
-`Exist` result takes `os.fileStat`/`os.file` `FieldAssumptions`, which the server Link does not have. Lean-first.
+Go function. Linked in the server Link (B1, 2026-12-04; before, open: proved over `wal.Exist.spec` (`bootFs.walExist_law_holds`, `BootFsLaws.lean`), but the WAL Link's
+`Exist` result takes `os.fileStat`/`os.file` `FieldAssumptions`, which the server Link did not have). Lean-first.
 -/
 module
 
