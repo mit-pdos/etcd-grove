@@ -650,6 +650,15 @@ theorem cl_ownSlice_restate (sl : GoSlice) (l1 l2 : List w8) :
   subst h
   iexact H
 
+/-- **The stream's context** (persistent; for `waitOnHeader`, `ReadMessageHeader`, `handleRSTStream`):
+the handle's `ctx` is `ci`, a context of description `cd` (`context.isContext`). -/
+def cliCtxOk (cs : CliStream) (ci : GoInterfaceOk) (cd : _root_.Perennial.context.ContextDesc (IProp GF)) :
+    IProp GF :=
+  iprop(⌜cs.ctx = GoInterface.ok ci⌝ ∗ _root_.Perennial.context.isContext ci cd)
+
+instance cliCtxOk_persistent cs ci cd : Persistent (cliCtxOk (GF := GF) cs ci cd) := by
+  unfold cliCtxOk; infer_instance
+
 end wire
 
 /-- **The state after `closeStream`** (from `σ`, not done): done, the status `st`, the trailer `trl`
