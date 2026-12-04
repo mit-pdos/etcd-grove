@@ -170,7 +170,6 @@ axiom reflect.rtype.String.wp_proof
 axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
-axiom semver.semverValid_simple
 axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof
 axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof
@@ -201,10 +200,6 @@ opaque Perennial.encoding.json.tokJson
 opaque apply.backendUnderQuota
 opaque apply.irrDecodeRest
 opaque apply.memberEnc
-opaque apply.semverAtMostServer
-opaque apply.semverIsCore
-opaque apply.semverNorm
-opaque apply.semverValid
 opaque authRecordsFit
 opaque backend.readerStreams
 opaque grpcCliPI

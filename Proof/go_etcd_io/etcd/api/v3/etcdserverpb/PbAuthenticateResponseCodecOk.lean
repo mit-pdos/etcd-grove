@@ -4,7 +4,7 @@
 iff its `Token` is valid UTF-8 (`pbAuthenticateRespC_marshals`), which the append contracts and the round trip
 take. The size-cache witness is `authenticateRespFresh` (the level's flag and its sub-message's witness); the
 owned message holds a frozen sub-message (s4-design amendment 1); the round trip `authenticateRespDecodeC_enc`,
-the decoded size bound `authenticateRespDecodeC_size` (`PbAuthenticateResponseWire.lean`). Closed in `PbAuthenticateResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+the decoded size bound `authenticateRespDecodeC_size` (`PbAuthenticateResponseWire.lean`). Closed in `PbAuthenticateResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 

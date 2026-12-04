@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `leaseCheckpointRespFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `leaseCheckpointRespDecodeC_enc`, the decoded size bound `leaseCheckpointRespDecodeC_size`
-(`PbLeaseCheckpointResponseWire.lean`). Closed in `PbLeaseCheckpointResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbLeaseCheckpointResponseWire.lean`). Closed in `PbLeaseCheckpointResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 

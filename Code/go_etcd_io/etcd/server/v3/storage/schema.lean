@@ -1701,6 +1701,36 @@ noncomputable def addNewField.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore schemaChange.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad schemaChange.ty))) (Var "$res0")))))))
 
+/-- go: changes.go:44:29 -/
+noncomputable def simpleSchemaChange.upgradeAction.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc action.ty))) (App (Val (GoInstruction (GoZeroVal action.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc simpleSchemaChange.ty))) (Var "c"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad action.ty))) (App (Val (GoInstruction (StructFieldRef simpleSchemaChange.ty go!"upgrade"))) (Var "c")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore action.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad action.ty))) (Var "$res0"))))))
+
+/-- go: changes.go:48:29 -/
+noncomputable def simpleSchemaChange.downgradeAction.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc action.ty))) (App (Val (GoInstruction (GoZeroVal action.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc simpleSchemaChange.ty))) (Var "c"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad action.ty))) (App (Val (GoInstruction (StructFieldRef simpleSchemaChange.ty go!"downgrade"))) (Var "c")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore action.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad action.ty))) (Var "$res0"))))))
+
 /-- UnsafeCreateMetaBucket creates the `meta` bucket (if it does not exist yet).
 
     go: cindex.go:25:6 -/
@@ -4141,6 +4171,12 @@ class simpleSchemaChange.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalC
   set_downgrade : ∀ (x : simpleSchemaChange) (y : action), go.IsGoStepPureDetTagged under (StructFieldSet simpleSchemaChange.underlying go!"downgrade") (PairV #x #y) (Val #(({ x with downgrade' := y } : simpleSchemaChange)))
   method_set : go.MethodSetIs simpleSchemaChange.ty [(go!"go.etcd.io/etcd/server/v3/storage/schema.downgradeAction", (some (go.signature.Signature [] false [action.ty]))), (go!"go.etcd.io/etcd/server/v3/storage/schema.upgradeAction", (some (go.signature.Signature [] false [action.ty])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType simpleSchemaChange.ty) [(go!"go.etcd.io/etcd/server/v3/storage/schema.downgradeAction", (some (go.signature.Signature [] false [action.ty]))), (go!"go.etcd.io/etcd/server/v3/storage/schema.upgradeAction", (some (go.signature.Signature [] false [action.ty])))]
+  downgradeAction_unfold : MethodUnfold simpleSchemaChange.ty go!"downgradeAction" simpleSchemaChange.downgradeAction.impl
+  upgradeAction_unfold : MethodUnfold simpleSchemaChange.ty go!"upgradeAction" simpleSchemaChange.upgradeAction.impl
+  ptr_downgradeAction_unfold : MethodUnfold (go.GoType.PointerType simpleSchemaChange.ty) go!"downgradeAction" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve simpleSchemaChange.ty go!"downgradeAction"))) (App (Val (GoInstruction (GoLoad simpleSchemaChange.ty))) (Var "$r"))))
+  ptr_upgradeAction_unfold : MethodUnfold (go.GoType.PointerType simpleSchemaChange.ty) go!"upgradeAction" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve simpleSchemaChange.ty go!"upgradeAction"))) (App (Val (GoInstruction (GoLoad simpleSchemaChange.ty))) (Var "$r"))))
 
 attribute [instance] simpleSchemaChange.TypeAssumptions.type_repr
   simpleSchemaChange.TypeAssumptions.underlying
@@ -4150,6 +4186,10 @@ attribute [instance] simpleSchemaChange.TypeAssumptions.type_repr
   simpleSchemaChange.TypeAssumptions.set_downgrade
   simpleSchemaChange.TypeAssumptions.method_set
   simpleSchemaChange.TypeAssumptions.ptr_method_set
+  simpleSchemaChange.TypeAssumptions.downgradeAction_unfold
+  simpleSchemaChange.TypeAssumptions.upgradeAction_unfold
+  simpleSchemaChange.TypeAssumptions.ptr_downgradeAction_unfold
+  simpleSchemaChange.TypeAssumptions.ptr_upgradeAction_unfold
 
 structure membershipBackend [GooseExts] where
   mk ::

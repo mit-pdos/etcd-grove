@@ -1803,7 +1803,7 @@ noncomputable def Transport.AppendEntriesPipeline.impl [GooseExts] [GoGlobalCont
   (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.AppendPipeline.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
 /-- run sends the queued requests one after another; each answer (or failure) completes its future,
-    in order. (The explicit conversion at the consumer's send: mit-pdos/perennial#713.)
+    in order.
 
     go: rpctransport.go:591:20 -/
 noncomputable def pipeline.run.impl [GooseExts] [GoGlobalContext] : val :=

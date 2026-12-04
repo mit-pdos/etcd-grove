@@ -135,12 +135,12 @@ a request with an id or a header (`irrId`: else `apply.Apply` panics; pre-3.0 en
 compaction nor empty (`dispatchOk`), and satisfying the txn package's premises at `x.log`
 (`rqOk`: `apply.Apply.spec`'s), in a cluster that grants leases or not (`lg`; the lease-grant
 stage's §2.8, 2026-11-03: `rqOk lg`, at `lg = false` what it was). -/
-def entryOk (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) : Prop :=
+def entryOk [GooseExts] (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) : Prop :=
   m.data = [] ∨ ∃ rq, apply.irrDecode m.data = some rq ∧ (∃ id, apply.irrId rq = some id) ∧
     apply.rqOk lm x.log rq ∧ apply.dispatchOk x.chain.authOn rq
 
 /-- **An entry's premise in a cluster that grants none is one in any.** -/
-theorem entryOk_of_false (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) (h : entryOk .none x m) :
+theorem entryOk_of_false [GooseExts] (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) (h : entryOk .none x m) :
     entryOk lm x m := by
   rcases h with h | ⟨rq, hdec, hid, hrq, hd⟩
   · exact Or.inl h

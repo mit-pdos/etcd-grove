@@ -3,7 +3,7 @@
 (`PbTxnRequestCodecOk.lean`). The size-cache witness is `txnReqFresh` (the level's flag and its member's
 witness); the owned message holds a frozen member; the round trip `txnReqDecodeC_enc` within protobuf-go's
 recursion limit (the model's `marshals`), the decoded size bound `txnReqDecodeC_size` (`PbTxnRequestWire.lean`).
-Closed in `PbTxnRequestCodecOkLinked.lean`. Not registered (`pbModelOf`).
+Closed in `PbTxnRequestCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
