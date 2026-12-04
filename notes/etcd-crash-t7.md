@@ -3200,3 +3200,36 @@ baseline, 345 axioms, 0 sorries, 77 opaques). `examples/go.sum` drift reverted. 
 - `wp_proofArmC`'s other sorries (B4, G14, G5, the pair row, the last case) unchanged (§ T7-M5).
 - **Verified**: full build green on fk-lean1, build `20261204-003815-885786` (66999 jobs, at `329ac5524e`); `etc/tcb-report.py
   --check` matches the baseline (340 axioms, 0 sorries, 75 opaques = lean's); `etc/tier-check.py --check` ok (204 known).
+
+## T7-M6 (2026-12-04, agent T7-M6 of etcd-grove-03): GitHub lean `2fb0af0870` merged, build RED (context stop)
+
+**START HERE.**
+- **Base**: branch `etcd-crash-t7/2026-12-01` @ merge `e83c674bf6` of GitHub lean `2fb0af0870` (Perennial `8ca9f0245`,
+  unchanged) into T7-S1's `93ef6d1b8b`, plus this handoff. B4's branch not merged.
+- **Build**: fk-lean1 `remote-build.sh --pin 8ca9`, build `20261204-045051-1083038`, **exit 1**, 5 errors, no OOM:
+  - `Spec/net/http/NotFound.lean:25:4`: `http.notFoundBody` already declared (lean-side files, no T7 edit: a duplicate
+    between two lean branches, or a stale module; check lean's own build first);
+  - `Proof/.../etcdserver/PeerHandlerDefs.lean:111:4`: `show` failed (lean-side, likely follows from the above);
+  - `Spec/.../etcdserver/bootstrapRestartBranch.lean:444:4`, `:526:4`: `iframe` cannot frame `(fun x => iprop(emp)) a`
+    (my `ihave HKw` for the graceful `_of_core`s, `Kw := emp`: beta-reduce first, e.g. `simp only []`/`dsimp only` on the
+    goal or state `HKw : emp` and drop it with `iemp`);
+  - `Proof/.../etcdserver/NewServerRAt.lean:366:9`: failed to synthesize instance (in `srvCrashImageAt_disk`'s new
+    block calling `srvCrashRows_filesRT`/..., or `bootstrapAtR_of_crash`; the image section lacks `[MemStorReg GF]`?).
+  Not built past these: everything importing NewServerRAt (NewServerCrash, NewServerR, dist/crash/*) unchecked.
+- **Resolutions** (see the commit message of `e83c674bf6`): `srvDiskImageAt` files row = lean's (`srvFilesRTA`, the area's
+  share, `srvRestartDirs` row) with our `P a` after `srvFilesRTA` and our vacancy `ct`; `bootstrapAtR` = lean's AR-10 form
+  plus `P a` (pre) and `Kw a` (post's `bootOkR`); crash contract = lean's with our `Kw` relay (binders `… a γd γm c Kw`, pre
+  `… threadTok ∗ Kw a`); restart cores (Spec `bootstrapRestartBranch`) take lean's `Rk` and our `Kw`; `wal.restartOk` /
+  `bootOk_startK` / `restartOk_startK(RK)` carry lean's share then our spine/`Kw`; `bootstrapSnapshot`: CS-12's half spine +
+  lean's dirs (quarter fractions); `srvFilesCH_*` lemmas back to lean's names. `bootstrapAtR_of_crash` rewritten: only
+  `hM` (`bootstrapAtR` now carries B4/G13/G12c/G14/G5/pair/`srvTermPos`, proved by `specRAtK`'s proof as lean's
+  `wp_proofRG`). `srvCrashImageAt_disk` keeps its statement (no premises; lean's three premises discharged inside by
+  our `srvCrashRows_*`). Lean's labelled sorry in `wp_proofC` not taken (ours is `specCanon_C` of `wp_proofArmC`).
+- **Sorries (all WIP, unlinked)**: `NewServerRAt.lean`: `srvCrashRows_filesRT`, `_areaHeld`, `_restartDirs`;
+  `NewServerCrash.lean` `wp_proofArmC`: the last case (`σ.commit < i ∨ i < bootLen`, GC-1). **Gone**: `_snapDirInvH`,
+  `_snapDirInvHR` (T7-S1's hard stop dissolved: lean's contract gives the counter back), and `wp_proofArmC`'s B4, G14, G5,
+  pair row. `_filesRT` is not cheap from `ar10-cut`: it gives `d.cut = 0` of the running WAL, but the crash sets
+  `cut := k ≤ min d.pur _`, so `d.pur = 0` is still needed (T7-S1's plan).
+- **`hNS` fresh arm**: does not follow from theorem `NewServer_dist.wp_proof` (it gives `specG_dist`, no keep rows; the
+  arm `specArmF_distK` needs `srvKeepRow`): would need a keep-carrying `specG_distK` from `wp_proofGAtA_keeps`. Coordinator's call.
+- TCB/tier checks not run (build red).
