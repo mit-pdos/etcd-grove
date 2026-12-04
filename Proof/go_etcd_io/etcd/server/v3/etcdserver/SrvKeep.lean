@@ -133,7 +133,7 @@ def dataHs (hd : NamesH) : DataSub → List NamesH
   | some (_, hm, some (_, hs)) => [hd, hm, hs]
 
 /-- The probe name `.touch` of a directory, as the entries `v` have it: nothing, or a regular file. -/
-def touchP (v : GoString → Option Node) : Prop :=
+def touchP (v : GoString → Option Fs.Node) : Prop :=
   v go!".touch" = none ∨ ∃ i, v go!".touch" = some (.file i)
 
 /-- (B4 S9) **A first start's leftovers' names in the data directory, as a crash keeping the entries `K` of the claims'

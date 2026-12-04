@@ -4,7 +4,25 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S8, agent B4-S8, 2026-12-04; S7 below, §7 the data row, §8 what `n = false` needs, §9 S7's finding)
+## START HERE (S9, agent B4-S9, 2026-12-04; S8/S7 below, §10 S9's findings, §7 the data row, §8 F0's rows)
+
+- **S8 verified green** after one fix (6de8a4033e: `MemberCrashBoot`'s post takes `memberNmOk`'s `kvCongr` half,
+  `nodeBootG` at `memberClD` by `iExactEq`): the 34 leaves of `/shared/tmp/b4s8-leaves2.txt` built on fk-lean1
+  (exit 0, 11:56 UTC), including `MemberFirstShare`, `MemberCrashBoot`, `EtcdBootCOff`.
+- **§7's data row: defined, not wired** (SrvKeep.lean: `DataSub`, `dataHs`, `touchP`, `dataLeftP` (the name shape
+  at `valAfter K`), `dataLeftH` (at every `K` keeping the entries below `n`), `dataKeepF h dd blank` (the claims of
+  `dd`, `member`, `member/snap` once made, `osCommitLb n`)). Not in `srvKeepAt`'s `.first false` row, because
+  **`srvKeepFirst_alloc` cannot establish `dataLeftH` from `wal.bootResLeftD`** (§10.1): the fix is internal
+  (carry the claims' settledness from the generation's start), a session of statements; not started.
+- **F0's `e = false` `db` row: hard stop** (§10.2): bbolt has no crash promise for `Open` creating the file
+  (`Open.spec` is a plain triple; `Open.specC` opens an existing file only).
+- **Next:** §10.1's settled variant (`wal.bootRes0`/`wal.bootResLeftD0`, `memberFirst`/`memberFirstL`,
+  `walAreasFresh_boot`'s `V.2 = []`), then wire `dataKeepF` with `walNoSaveF h blank` (the S9 draft of that wiring
+  is in §10.3), then `srvKeepFirst_alloc` at `n = 0`, then F0's WAL half (independent of the data row: can go
+  first). A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`, `hCrashC`. No full build, tcb or tier run (no
+  axiom, `sorry`, opaque or statement of a proved result changed this session).
+
+### S8 (agent B4-S8)
 
 - **S7's trusted `snapLeft` change built** (46575a463e, targeted: `BootLeft`, `bootstrapDist`, `NewServerDistCanonical`,
   `MemberGen`, `EtcdBootCOff`; fk-lean1 exit 0, 11:50).
@@ -36,6 +54,39 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   runs the targeted build (`BootLeft` and its importers: `MemberGen`, `bootstrapDist`, `NewServerDistCanonical`).
 - **§8's proposal does not go through as written (§9).** Not started: `memberGenSlot`/`memberKeepFOf` additions,
   `nodeBootG`, §7's data row, F0. A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`, `hCrashC`.
+
+## 10. S9 findings (agent B4-S9, 2026-12-04)
+
+**10.1 `srvKeepFirst_alloc` cannot put the data claims in a `dataLeftH` row as §7 has it.** `dataLeft h blank`
+(trusted, `BootLeft.lean`) speaks of the claims' current entries (`h.cur`) only; their histories (`h.boot`,
+`h.ents`) are unconstrained, and a crash keeps only the committed entries, so `h.valAfter j K b` for a `K` holding
+just the entries below a commit bound can differ from `h.cur !! b` (a name in `h.boot` removed by an uncommitted
+entry comes back). At the allocation there is no `osCommitLb` past the claims' entries (no sync), so `dataLeftH` at
+any `n` does not follow. What is true: at both places the claims arise their histories are empty: the deployment's
+start (`walAreasFresh_boot`, `hV : V.2 = []`, `WalAreas.lean:125`) and a crash (`crashRest_treeS'`: `namesOf V'`
+with `V'.2 = []`, `namesOf_nil_valAfter`, `os/CrashFile.lean:296`), and nothing writes `dd`'s names between the
+generation's start and the allocation. **Fix (class (a), no trusted text):** an internal settled variant, each of
+the three claims with `∀ K b, h.valAfter j K b = h.cur !! b` (`wal.bootRes0`, `wal.bootResLeftD0`, `⊢` the trusted
+ones), carried by `memberFirst` (from `walAreasFresh_boot`, strengthened internally) and `memberFirstL` (F0 builds
+it from the crash); `srvKeepFirst_alloc` then gives `dataLeftH … 0 blank` from `dataLeft`'s pure parts. Also open:
+the `.touch`/`db` files' resources stay with the callee (`wal.bootResLeftK`'s data half, at the claims' current
+entries) while the claims go to the slot; the K-half then needs a tie to the slot's claims (or the callee reads it
+off the slot when it first opens it): to decide with the wiring.
+
+**10.2 Hard stop: F0's `e = false` `db` row.** `dbLeft i false` at the crash needs `db`'s durable bytes (absent,
+`initLeft`, or `fileHoldsMDur` at `∅`/meta-only). Before the backend's move (`e = false`) the file is `Open`'s
+(`init` writes it). bbolt supplies `Open.spec` (`Spec/go_etcd_io/bbolt/Open.lean:61`, a plain triple; at `D = ∅` it
+creates the file, and a crash inside it is not specified) and `Open.specC` (crash mode, an existing settled file
+only). Missing: a crash-aware `Open` over an absent (or `initLeft`) file whose every step leaves the file absent,
+`initLeft` with every byte durable, or a database `fileHoldsMDur` at `∅` (the shape `ApiInitLeft.lean`'s header
+argues), as a keep the slot can hold (§7's `dbInitKeep`). A bbolt-side spec, provable from `Open`'s proof only if
+that proof is made crash-aware; otherwise an axiom (trusted). Coordinator's call; F0's other rows do not depend on it.
+
+**10.3 The wiring S9 drafted and reverted** (so the tree builds): `walNoSaveF (h) (blank : Bool)` with
+`o = some d → … ∧ blank = true` in its left arm and `walHistH h [] true ∗ ⌜blank = true⌝` in its right one, and
+`.first false`'s content `∃ (h : WalH GF) (blank : Bool), … ∗ walNoSaveF h blank ∗ dataKeepF h dd blank ∗ …`.
+`wal_bootResLeftD_splitK` takes `blank = false` in case (A) (`o = none`) and `true` in case (B) (`walDiskAt_crash_blank_keep`
+may keep a blank WAL at any `o = some d`, so the data must be a blank start's leftovers whenever a WAL may exist).
 
 ## 9. S7 finding: `idPfxInv` at the cluster's `gen` is not available at the restart arm's slot allocation
 
