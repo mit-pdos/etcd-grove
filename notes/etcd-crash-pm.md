@@ -33,9 +33,8 @@ Agent PM-1 of etcd-grove-03, 2026-12-04. Design only, no Lean changed. Branch `e
   cs`, which is the prefix). Also `.ahead` for `σ.commit < i` (§1.3), the boot fix D at `bootFix σ i t`, with a
   raw `raftState` handoff. Not needed if the image fact holds: `.recoverPrefix`. The unsaved WAL `σ.commit <
   bootLen` stays a separate line, B4 (§1.5).
-- **Rejoin:** `restModelB boot L` (§2.1) equals `restModel 0 boot L` once `bootLen ≤ |L|`. Every arm that differs
-  is guarded by `|pre ++ G| < bootLen`. Before `bootLen` the log holds only boot `AddNode`s, so no normal entry
-  (no `UpdateAttributes`, no `srvMemCover` use) runs in the window.
+- **Rejoin:** `restModelB boot L` (§2.1) equals `restModel 0 boot L` once `bootLen ≤ |L|`; below that the log holds only
+  boot `AddNode`s, so no normal entry runs in the new arm.
 - **Classes (§3):** (a) internal: the contract cases (S5/S6 cores prove the contract), `bootOkRP`, NewServer's
   restart, the apply thread's invariant, the transport, and the raft node state (raft's API changes, copies
   regenerated). (b) Go claims: `bootClusterImageR.spec` at `i < boot.length` (a `?` Link law; could become a lemma
@@ -46,10 +45,8 @@ Agent PM-1 of etcd-grove-03, 2026-12-04. Design only, no Lean changed. Branch `e
   text and `bootOkRP` 1; C2 core `.prefix` 1-2; S1 apply thread and transport 2-3; S2 NewServer restart 2-3; S3
   `wp_proofArmC`'s bullet 0.5-1. `.ahead` is a separate track of 6-9 (raft boot law 3-4 is its own risk). The
   `σ.b > 0` sub-cases add 1 (image fact) or 2-3 (raft).
-- **Owners (§4):** Upamanyu's workers own the contract, cores, `bootClusterImageR` and raft. etcd-grove-03 (t7)
-  owns NewServerR/RAt/Crash. The apply-thread invariants were written under R2d' (03/81) and touched by Route B
-  (Upamanyu, 11-25), and nobody is working on them now. Put new definitions in new modules (`InvRestartP.lean`,
-  `RestModelB.lean`) so that no one edits `bootOkR`/`restModel` in place.
+- **Owners (§4):** Upamanyu's workers own the contract, cores, `bootClusterImageR` and raft; etcd-grove-03 (t7) owns
+  NewServerR/RAt/Crash and the idle apply-thread modules. New definitions go in new modules (`InvRestartP`, `RestModelB`).
 
 ## 1. The contract cases (Lean drafts, against lean `9806a2a3de` = t7's `InvCrashImage.lean`)
 
