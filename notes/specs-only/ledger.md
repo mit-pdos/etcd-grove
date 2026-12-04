@@ -15474,13 +15474,16 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - `snapDir_crash.law` allocates the new generation in the pin state: post `snapDirKeep ∗ snapDirPre` (was `snapDirKeep`).
   - `srvCrashImageAt`'s snapshot row and `srvCrashImageRest`'s gain `snapDirPre` at the row's names (03's text).
   - `bootstrapSnapDirClean.spec`: pre `snapDirInvH` → `snapDirPre`, post `True` → `snapDirPre` (both triples); still `?`.
-    The graceful route's prefix: a new named `?` law `bootstrapSnapDirCleanOpen.spec`, today's text (over `snapDirInvH`),
-    its header as coordinator-E asked (sequential in Go after the driver's drain; unproved because the open witness is
+    The graceful route's prefix: a new named `?` law `bootstrapSnapDirCleanOpen.spec`, the same two triples over `snapDirInvH`
+    (both laws are `bootstrapSnapDirClean.specAt H` at `H := snapDirPre` / `snapDirInvH`; the open law's post
+    `snapDirInvH`, which the handle's persistence makes the old `True`), its header as coordinator-E asked (sequential in Go after the driver's drain; unproved because the open witness is
     persistent; deleted once the real crash-safe workload proves clean restarts).
   - `bootstrapSnapshot.spec`: the restart arm's handle at binders `γd img Rm` (was existential), pre
     `snapDirPre ∨ snapDirInvH`, post `snapDirInvH`. The cores: the handle at binders, `snapDirPre ∨ snapDirInvH` in the
     pre, `snapDirInvH` in the success post; their `T` instances' torn-law input and the restart backend's and
     `recoverSnapshot`'s handle the bare `snapDirInvB`. The crash contract's two cases take `snapDirPre` and give
     `snapDirInvH` on success; the graceful contract keeps `snapDirInvH`.
+  - `srvCrashImageAt_disk` (a crash image that is a graceful one) ends the prefix there (`snapDirPre_open`, a new
+    premise `↑snapDirN ⊆ E`), so `srvDiskImageAt` keeps the open handle and the restart goes by the graceful route.
 - **Decision.** coordinator-E (#50 7420468359, option 2 on the crash route), etcd-grove-03 (#50 7422252074, the row);
   phase A (definitions, threading, the clean law still `?`) by the worker of session fd2397cc, 2026-12-04.

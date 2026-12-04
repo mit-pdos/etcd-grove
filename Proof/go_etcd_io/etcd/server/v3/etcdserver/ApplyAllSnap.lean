@@ -139,8 +139,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       have : uint.nat ag < uint.nat sv.Metadata'.Index' := by word  -- (route (C)) the ghost index
       omega
     wp_auto_lc 1
-    ihave #Hdinv' : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImage γr.raft.raft) (snapRmM γt) $$ []
-    · rw [← srvImageM_off, ← hao]; iexact Hdinv
+    ihave #Hdinv' : snapDirInvB (config.snapDirOf cfg.DataDir') γd (srvImage γr.raft.raft) (snapRmM γt) $$ []
+    · iapply snapDirInvH_bare; rw [← srvImageM_off, ← hao]; iexact Hdinv
     ihave Htake := snapRmM_take (GF := GF) γt sv.Metadata'.Index' nt hnt'
     icases Htake with ⟨Hno, Hup⟩
     -- (D6-T6) a crash-token update: the directory's invariant has a crash side
@@ -679,8 +679,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     have : uint.nat ag < uint.nat sv.Metadata'.Index' := by word  -- (route (C)) the ghost index
     omega
   wp_auto_lc 1
-  ihave #Hdinv' : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageOn γr.raft.raft) (snapRmM γt) $$ []
-  · rw [← srvImageM_on, ← hao]; iexact Hdinv
+  ihave #Hdinv' : snapDirInvB (config.snapDirOf cfg.DataDir') γd (srvImageOn γr.raft.raft) (snapRmM γt) $$ []
+  · iapply snapDirInvH_bare; rw [← srvImageM_on, ← hao]; iexact Hdinv
   ihave Htake := snapRmM_take (GF := GF) γt sv.Metadata'.Index' nt hnt'
   icases Htake with ⟨Hno, Hup⟩
   -- (D6-T6) a crash-token update: the directory's invariant has a crash side

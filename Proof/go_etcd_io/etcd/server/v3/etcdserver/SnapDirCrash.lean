@@ -650,7 +650,11 @@ snapshot names); and the new generation's right on the directory at its fresh cl
 nothing logged; F1, 2026-12-04, etcd-grove-03's OK on #50 7402458574: the law gives `snap.snapDirOwn`'s
 no-directory fact itself, from the old generation's claim and the crash) and its fresh claim on every index's
 name (`snapSlot`, nothing logged). Gives the new generation's invariant with its crash
-token, at `img'` and `Rm'`, and the restart resources with the kept files `D'` taken. -/
+token, at `img'` and `Rm'`, and the restart resources with the kept files `D'` taken. (F1 option 2, 2026-12-04, #50
+7422122844, approved by coordinator-E 7420468359 and etcd-grove-03 7422252074) The new invariant is allocated pinned
+(its arm the pin's half at the fresh claim's history), and the law also gives the restart's prefix handle
+(`snapDirPre`: the pin's other half and the prefix's token), for `bootstrapSnapshot`'s restart arm to clean the
+directory with; the old invariant's arm is ignored (a crash during a prefix is a crash). -/
 abbrev snapDir_crash.law : Prop :=
   ∀ (L L' : GooseLocalGS GF) (c : FsCtx GF) (c' : FsCtx GF)
     (Q : OsState → OsState → Prop) (tt : Bool) (V' : Hist)
@@ -669,6 +673,7 @@ abbrev snapDir_crash.law : Prop :=
       snap.snapDirOwnRaw (hG := ⟨G, atC L'⟩) sd J V' -∗
       ([∗list] i ∈ snap.allW64, snapSlot (hG := ⟨G, atC L'⟩) sd J V' i) ={⊤}=∗
       ∃ D' : List Ino, snapDirKeep (hG := ⟨G, atC L'⟩) sd γd img' Rm' ∗
+        snapDirPre (hG := ⟨G, atC L'⟩) sd γd img' Rm' ∗
         (letI := FsCtx.S c; letI := FsCtx.ok c
          letI := FsCtx.has c
          crashRest Q (gooseOsGS (L := atC L)) (gooseOsGS (L := atC L')) (D' ++ D) tt V')
@@ -744,16 +749,16 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
   iintro ⟨%R1, %q1, %qc1, #Hosi1, #Hsh1, Hp1, Hc1, Hn1⟩
   -- the old invariant: its contents out, closed with the crash token
   unfold snapDirKeep
-  icases Hkeep with ⟨%γk, #Hinv, Htok⟩
+  icases Hkeep with ⟨%γk, %γl, %γh, #Hinv, Htok⟩
   iinv Hinv with Hi Hclose
-  imod (lc_fupd_elim_later (P := snapDirInvK (hG := ⟨G, atC L⟩) sd γd γk img Rm)) $$ Hlc Hi with Hi
+  imod (lc_fupd_elim_later (P := snapDirInvK (hG := ⟨G, atC L⟩) sd γd γk γl γh img Rm)) $$ Hlc Hi with Hi
   iunfold snapDirInvK at Hi
-  icases Hi with ⟨Hown0, Hb⟩
+  icases Hi with ⟨⟨%J0, %h0, Hown0, Harm0⟩, Hb⟩
   -- (F1) the old generation's right: the crash leaves no name of its claim but `.touch` a directory
   irevert Hown0
-  unfold snap.snapDirOwn
+  unfold snap.snapDirOwnAt
   rw [onFs_some hfs]
-  iintro ⟨%sd0, %R0, %J0, %q0, %qc0, %h0, %n0, %hp0, #Hosi0, #Hsh0, Hp0, Hc0, Hn0, #Hlb0, %hnd0⟩
+  iintro ⟨%sd0, %R0, %q0, %qc0, %n0, %hp0, #Hosi0, #Hsh0, Hp0, Hc0, Hn0, #Hlb0, %hnd0⟩
   have hsd0 : sd0 = sd := by
     have h0' := congrFun hp0 0
     unfold snap.snapDBPath at h0'
@@ -784,10 +789,10 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
       simp
     rw [hv _ hmem b hb]
     exact hnd0 b hb ht K (fun xe hxe hlt => hK _ hmem xe.1 xe.2.1 xe.2.2 hxe hlt) J'
-  ihave Hown0 : snap.snapDirOwn (hG := ⟨G, atC L⟩) (snap.snapDBPath sd) $$ [Hp0 Hc0 Hn0]
-  · iunfold snap.snapDirOwn
+  ihave Hown0 : snap.snapDirOwnAt (hG := ⟨G, atC L⟩) (snap.snapDBPath sd) J h0 $$ [Hp0 Hc0 Hn0]
+  · iunfold snap.snapDirOwnAt
     rw [onFs_some hfs]
-    iexists sd, R, J, q0.half, qc0, h0, n0
+    iexists sd, R, q0.half, qc0, n0
     isplitr; · ipureintro; rfl
     isplitr; · iexact Hosi0
     isplitr; · iexact Hsh0
@@ -795,10 +800,11 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
     ipureintro; exact hnd0
   -- (F1) the new generation's right, with the fact at `n = 0` (its claim has nothing logged)
   imod osCommitLb_zero (L := atC L') with #H0
-  ihave Hown : snap.snapDirOwn (hG := ⟨G, atC L'⟩) (snap.snapDBPath sd) $$ [Hp1 Hc1 Hn1]
-  · iunfold snap.snapDirOwn
+  ihave Hown : snap.snapDirOwnAt (hG := ⟨G, atC L'⟩) (snap.snapDBPath sd) J
+      (namesOf V' J (.except snap.snapDirNames)) $$ [Hp1 Hc1 Hn1]
+  · iunfold snap.snapDirOwnAt
     rw [onFs_some hfs']
-    iexists sd, R1, J, q1, qc1, namesOf V' J (.except snap.snapDirNames), 0
+    iexists sd, R1, q1, qc1, 0
     isplitr; · ipureintro; rfl
     isplitr; · iexact Hosi1
     isplitr; · iexact Hsh1
@@ -810,10 +816,12 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
   icases Hb with (Hb | ⟨-, Ht⟩)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Htok Ht
-  imod Hclose $$ [Hown0 Htok] with -
+  imod Hclose $$ [Hown0 Harm0 Htok] with -
   · inext
     iunfold snapDirInvK
-    iframe Hown0
+    isplitl [Hown0 Harm0]
+    · iexists J, h0
+      iframe Hown0 Harm0
     iright
     iframe Hcrd Htok
   iunfold snapDirBody at Hb
@@ -851,13 +859,20 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
     iframe Hf
     iintro !>
     iapply Himg $$ Hi
-  -- the new invariant and its crash token
+  -- the new invariant and its crash token; (F1 option 2) pinned at the fresh claim's history, the prefix's token
   imod token_alloc (GF := GF) with ⟨%γk', Htok'⟩
-  imod (inv_alloc snapDirN ⊤ (snapDirInvK (hG := ⟨G, atC L'⟩) sd γd γk' img' Rm')) $$ [Hown Ha HM' HF']
+  imod dghostVar_alloc (GF := GF) () with ⟨%γl', Hl'⟩
+  imod ghostVar_alloc (GF := GF) ((J, namesOf V' J (.except snap.snapDirNames)) : Ino × NamesH) with ⟨%γh', Hh'⟩
+  icases (ghostVar_split_half γh' 1 _).1 $$ Hh' with ⟨Hh1, Hh2⟩
+  imod (inv_alloc snapDirN ⊤ (snapDirInvK (hG := ⟨G, atC L'⟩) sd γd γk' γl' γh' img' Rm')) $$ [Hown Hh1 Ha HM' HF']
     with #Hinv'
   · inext
     iunfold snapDirInvK
-    iframe Hown
+    isplitl [Hown Hh1]
+    · iexists J, namesOf V' J (.except snap.snapDirNames)
+      iframe Hown
+      ileft
+      iexact Hh1
     ileft
     iunfold snapDirBody
     iexists M', E, F'
@@ -904,8 +919,11 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
   imodintro
   iexists D'
   iframe Hcr
-  iexists γk'
-  iframe Hinv' Htok'
+  isplitl [Htok']
+  · iexists γk', γl', γh'
+    iframe Hinv' Htok'
+  iexists γk', γl', γh', J, namesOf V' J (.except snap.snapDirNames)
+  iframe Hinv' Hh2 Hl'
 
 end law
 

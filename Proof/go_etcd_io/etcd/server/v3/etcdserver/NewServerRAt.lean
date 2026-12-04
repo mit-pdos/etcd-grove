@@ -215,6 +215,7 @@ restatement, 2026-11-25, weakened those rows). -/
 theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
     (M : GMap Loc MemStorNamesRec) (E : CoPset) (hC : ↑srvConfN ⊆ E) (hL : ↑srvLogN ⊆ E)
+    (hS : ↑snapDirN ⊆ E)
     -- (AR-10 graceful, 2026-12-03) the crash image's registry empty (`NewServer.specC`'s premise), so
     -- that the graceful image's cells (`memStorCells`) are the empty map's
     (hM : M = ∅) :
@@ -246,7 +247,7 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   obtain ⟨hc, hb, hbl⟩ := hg
   unfold srvCrashImageAt srvDiskImageAt wal.crashImageR snapRowB2
   iintro ⟨#Hsrl, ⟨Hvac, HrS, %Hρ, #HA, %Himp, Hmv, #Hpair, #Hconf, Hcrow, ⟨%Hw, #Hcert, Hl⟩, Hreg, Hfiles,
-    ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hmn⟩⟩, Hrt, Hsh, Hrd⟩
+    ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hpre, Hmn⟩⟩, Hrt, Hsh, Hrd⟩
   -- (T10s3b B8) the stored `confState` is the index's in both cases of `confRowW`: the configurations
   -- at `i` and `i + 1` are both the boot one
   ihave Hcs : |={E}=> ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m⌝ $$ [Hcrow]
@@ -264,7 +265,9 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   icases Hrow with (%Hrow | ⟨%j, %Hj, -, -⟩)
   rotate_left
   · iexfalso; ipureintro; omega
-  icases snapDirKeep_handle _ _ _ _ $$ Hsdi with ⟨#Hsdh, Hsdi⟩
+  -- (F1 option 2, 2026-12-04) a graceful image's handle is the open one: the prefix's handle ended here
+  -- (`snapDirPre_open`), the restart's `bootstrapSnapshot` taking the open handle (its graceful route)
+  imod snapDirPre_open _ _ _ _ E hS $$ Hpre with #Hsdh
   imod nodeVacant_arm γ.cl id E $$ Hvac with ⟨%x, Hvac, Hct⟩
   ihave Hws := wal.stopImage_intro γ.cl S σ i Hw.1 hc Hw.2 $$ [Hcert Hl]
   · iframe Hcert Hl

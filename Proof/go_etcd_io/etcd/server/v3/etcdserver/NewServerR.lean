@@ -436,9 +436,9 @@ theorem NewServer.wp_proofRG
           □ srvImageM γ.authOn γ j Ds) $$ [Hcf Hγt Hlc1]
       · iintro Hnc
         icases Hcf with (%Hcle' | ⟨%Hceq, %Ds, Hfa, #HimgS⟩)
-        · ihave #Hsdir' : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+        · ihave #Hsdir' : snapDirInvB (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
               (snapRmM γt) $$ []
-          · iExactEq Hsdir; rfl
+          · iapply snapDirInvH_bare; iExactEq Hsdir; rfl
           ihave Htake := snapRmM_take (GF := GF) γt j ct₀ (by omega)
           icases Htake with ⟨Hno, Hup⟩
           imod snapDir_takeQ (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ) (snapRmM γt) j
