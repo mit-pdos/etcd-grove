@@ -97,6 +97,9 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Proposed change.** `wp_slice_make3` (and `make2`) add `⌜sl ≠ slice.nil⌝` to the post (true in both
   cases: capacity 0 by `GoPrealloc`, positive by the allocation), and `wp_slice_append` adds
   `⌜sl ≠ slice.nil → s' ≠ slice.nil⌝`.
+- **Second user** (2026-12-04, recover-b3 B3). `memberAt`'s `peerNil ↔ pu = nil` needs `URLs.StringSlice`'s and
+  `jdec_S_string`'s `make` results non-nil: `Proof/SliceMakeNN.lean`, local copies `wp_slice_make3_nn`,
+  `wp_slice_make2_nn` of the two specs with the proposed post (proved from `wp_slice_make3`'s body).
 - **Status.** Open.
 
 ### A field load's `TypeRepr` through an axiomatized field's `sorry` (2026-12-02, quepaxa-recvown)

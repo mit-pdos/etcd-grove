@@ -15187,7 +15187,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `memDecPost l mm` → `memDecPostT l st`.
 - **Decision.** The owner (session 94365971's brief, 2026-12-04): premise, not model change; internal specs.
 
-## 2026-12-04 — B3: `memberEnc` defined over a peer-URL nil flag, the member read's whole records over `memDecodeT`, `membersOf` the fold (recover-b3; proposed, awaiting coordinator-E)
+## 2026-12-04 — B3: `memberEnc` defined over a peer-URL nil flag, the member read's whole records over `memDecodeT`, `membersOf` the fold (recover-b3; decided, coordinator-E #50 7419009237)
 
 - **Specs** (trusted). `apply.MemberM` (`apply/MemberModel.lean`), `membership.memberAt` (`api/membership/Defs.lean`),
   `apply.memberEnc` (`apply/RestModel.lean`, opaque), `membership.membersOf` (`InvRest.lean`, opaque), the axioms
@@ -15204,4 +15204,10 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   read's post: each record `l` at `id` with `memDecPostT l st`, `memDecodeT ⟨id,…⟩ (members[memberKey id]) = some st`;
   `membersOf` the fold of `memDecodeT` and of `members_removed`'s keys (`membersOfBk_empty` proved; `membersOf_decode`
   kept until the round trip over escaped strings is proved). Closes the 2026-11-24 entry with option (b) (#50 7404355989).
-- **Decision.** Option (b): coordinator-E, #50 7404355989. The exact statements: pending.
+- **Decision.** Option (b): coordinator-E, #50 7404355989. The exact statements, items 1-6: "OK to 1-6",
+  coordinator-E #50 7419009237, on condition of fresh axiom reviews before landing (done 2026-12-04:
+  `notes/axiom-review/member-readt-b3.md`, `member-save-b3.md`, both survive, with `TestMemberSaveReadT`, real save and
+  read through a real backend against a Go mirror of `memDecodeT`); the interim widening of `membersOf_decode` refused.
+  Implemented on `recover-b3/2026-12-04` (branch `b3-impl`): the read's post is `membersReadT mp bk` (InvRest.lean),
+  `membersRead` its consequence `membersReadT_read`; the removed-map conjunct of `membersOf_decode` is the theorem
+  `membersOf_decodeRm`. Item 6, `ccValidOn`: text unchanged, its meaning now over the defined `membersOf` (the fold).

@@ -39,11 +39,11 @@ private theorem membership.memberAt_name_acc_mem (m : Loc) (q : Qp) (mm : apply.
       membership.mNameAddr m ↦{DFrac.own q} mm.name ∗
       (membership.mNameAddr m ↦{DFrac.own q} mm.name -∗ membership.memberAt m q mm) := by
   unfold membership.memberAt
-  iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩
+  iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus, %Hpn⟩
   iframe Hnm
   iintro Hnm
   isplitr; (ipureintro; exact Hnn)
-  iexists pu, cu; iframe
+  iexists pu, cu; iframe; try (ipureintro; exact Hpn)
 
 theorem membership.RaftCluster.MemberByName.wp_proofMem
     (hClone : membership.Member.Clone.spec (GF := GF) (hG := hG)) :

@@ -44,7 +44,8 @@ theorem membership.memberJson_eq_encB
     (hc : v.Attributes'.ClientURLs' = slice.nil → cs = []) :
     membership.memberJson v ps cs =
       membership.memberEncB (decide (v.RaftAttributes'.PeerURLs' = slice.nil))
-        ⟨v.ID', ps, v.RaftAttributes'.IsLearner', v.Attributes'.Name', cs⟩ := by
+        ⟨v.ID', ps, v.RaftAttributes'.IsLearner', v.Attributes'.Name', cs,
+          decide (v.RaftAttributes'.PeerURLs' = slice.nil)⟩ := by
   have e1 : decide (v.RaftAttributes'.PeerURLs' = slice.nil) =
       (decide (v.RaftAttributes'.PeerURLs' = slice.nil) && decide (ps = [])) := by
     by_cases h : v.RaftAttributes'.PeerURLs' = slice.nil

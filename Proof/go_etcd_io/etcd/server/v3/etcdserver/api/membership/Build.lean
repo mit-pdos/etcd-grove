@@ -53,7 +53,7 @@ name, no client URLs. -/
 def membership.memberOfURLs [GooseExts] (name : GoString) (us : List _root_.Perennial.net.url.URL)
     (token : GoString) : apply.MemberM :=
   ⟨membership.memberIDOf (us.map membership.urlStrOf) token, us.map membership.urlStrOf, false, name,
-    []⟩
+    [], false⟩
 
 /-- **The members map of `L`**, each member under its id (`c.members[m.ID] = m`, in `L`'s order). -/
 def membership.memOfList (L : List apply.MemberM) : GMap w64 apply.MemberM :=

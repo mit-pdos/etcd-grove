@@ -4,6 +4,7 @@ generated code, membership's `json_model_gen.go`), over `models.lab/jsoncodec`'s
 -/
 module
 
+public import Proof.SliceMakeNN
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jdec_S_string
 public import Net.Spec.models_lab.jsoncodec.At
 public import Net.Spec.models_lab.jsoncodec.Empty
@@ -71,7 +72,9 @@ theorem membership.jdec_S_string.wp_proof
         simp [membership.JVal.json]; word]
       iapply HΦ
       iframe
-      iapply ownSlice_nil
+      isplitl []
+      · iapply ownSlice_nil
+      · ipureintro; simp [membership.JVal.isNull]
     | arr ys =>
       by_cases hpl : ∀ x ∈ ys, membership.plainStr x
       case neg => simp only [membership.strsOf] at hv; rw [if_neg hpl] at hv; cases hv
@@ -98,7 +101,7 @@ theorem membership.jdec_S_string.wp_proof
         wp_apply (wp_Empty b dq bs i (W8 93) (by omega) (by rw [hsk1]; exact h1)) $$ Hb as Hb
         rw [hsk1]
         try wp_auto
-        wp_apply wp_slice_make2 (V := GoString) (W64 0) as %sl ⟨Hsl, -⟩
+        wp_apply wp_slice_make2_nn (V := GoString) (W64 0) as %sl ⟨Hsl, -, %Hslnn⟩
         · ipureintro; word
         try wp_auto
         rw [show W64 ((uint.nat i + 1 + 1 : Nat) : Int) =
@@ -107,6 +110,7 @@ theorem membership.jdec_S_string.wp_proof
         iapply HΦ
         simp only [List.replicate_zero]
         iframe
+        try (ipureintro; simpa [membership.JVal.isNull] using Hslnn)
       | cons y ys' =>
         have h1 : bs[uint.nat i + 1]? = some (W8 34) := by
           have := congrArg (fun l => l[0]?) hb1
@@ -197,9 +201,16 @@ theorem membership.jdec_S_string.wp_proof
           rw [show W64 ((uint.nat kw + r0.length + 2 + 1 : Nat) : Int) =
               W64 ((uint.nat i + (membership.JVal.arr (y :: ys')).json.length : Nat) : Int) by
             congr 2; simp [membership.jstrs, membership.jquoted] at Hk; omega]
+          ihave %Hl1 := ownSlice_len $$ Hs
           iapply HΦ
           rw [Hxs]
           iframe
+          ipureintro
+          simp only [membership.JVal.isNull, Bool.false_eq_true, false_iff]
+          rintro rfl
+          have h0 : sint.nat (slice.nil : GoSlice).len = 0 := rfl
+          simp only [List.length_append, List.length_singleton] at Hl1
+          omega
         · have hc : bs[uint.nat kw + r0.length + 2]? = some (W8 44) := by
             have := congrArg (fun l => l[0]?) hsep2
             simp only [List.getElem?_drop, hr, ↓reduceIte] at this; simpa using this

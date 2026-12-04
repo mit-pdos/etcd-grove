@@ -34,6 +34,7 @@ local macro "clone_fin" : tactic => `(tactic| (
     · ipureintro; exact Hmnn
     iexists _, _
     iframe
+    try (ipureintro; exact Hpn)
   · isplitr
     · ipureintro; exact Hr0nn
     isplitl
@@ -77,7 +78,7 @@ theorem membership.Member.Clone.wp_proofVals :
   intro m q mm
   wp_start as Hm
   iunfold membership.memberAt at Hm
-  icases Hm with ⟨%Hmnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩
+  icases Hm with ⟨%Hmnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus, %Hpn⟩
   wp_auto
   rw [decide_eq_false Hmnn]
   wp_auto
