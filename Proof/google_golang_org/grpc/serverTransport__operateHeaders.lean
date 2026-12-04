@@ -242,8 +242,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
     (wp_AfterFunc : _root_.Perennial.time.AfterFunc.spec (GF := GF) (hG := hG))
     (wp_Stop : _root_.Perennial.time.Timer.Stop.spec (GF := GF) (hG := hG))
     (wp_WithTimeout : _root_.Perennial.context.WithTimeout.spec (GF := GF) (hG := hG))
-    (wp_CtxErr : context.Err.spec (GF := GF) (hG := hG))
-    (wp_VLoad : sync.atomic.Value.Load.spec (GF := GF) (hG := hG)) :
+    (wp_CtxErr : context.Err.spec (GF := GF) (hG := hG)) :
     grpc.serverTransport.operateHeaders.spec (GF := GF) (hG := hG) := by
   intro t Svc Ps sc γ ctx cd fsl hs dq I E Qr
   wp_start as ⟨#Ht, Hsp, #Hctx, Hfs, %Hlow, HI, HE, #Hlaw, Hrefuse⟩
