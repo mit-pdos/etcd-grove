@@ -660,3 +660,11 @@ spec QuePaxa/Spec/raxos/proto/client/ClientBatch_SingleMessage__PbModelAppend.le
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch_SingleMessage__PbModelSize.lean raxos.proto.client.ClientBatch_SingleMessage.PbModelSize.spec 1
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelAppend.lean raxos.proto.client.ClientBatch.PbModelAppend.spec 1
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelSize.lean raxos.proto.client.ClientBatch.PbModelSize.spec 1
+# (#37 S4.3 batch G, branch pb37-s43g) mvccpb.Event (an int32 enum and two KeyValue sub-messages, PutResponse's
+# files with the enum added): PutResponse's nested argument, unchanged: Size.spec refuses cached = true without
+# the witness, whose sub-message witnesses cover every cache it reads (the enum reads none); specOwned's cached
+# calls read the owned level and frozen sub-messages under their witnesses; Append's cached calls are its
+# sub-messages' Size/Append under their witnesses.
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelAppend.lean mvccpb.Event.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelSize.lean mvccpb.Event.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelSize.lean mvccpb.Event.PbModelSize.specOwned 1
