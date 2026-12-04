@@ -14743,3 +14743,41 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retired).
 - **Decision.** Approved by coordinator-E, #50 7399957543 (the restatement of
   `notes/axiom-review/semver-parse.md`, verbatim).
+## 2026-12-04: `Tx.Commit.spec` gives no synced mark: an acknowledged commit may fall back after a crash (B8, #88)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Tx__Commit.lean` (`Tx.Commit.spec`'s success post); `ApiCrash.lean`'s `boltCrashRec`.
+- **Defect.** On success the post gives only the update's `Q`. A client's crash record keeps falling back to the previous
+  version's data (`Dl`) until a later `Begin(true)` mints the synced mark (`boltCrashRec_new`). A client that acknowledges
+  a commit before beginning again, such as `examples/bbolt/etcdapi`'s server, cannot show the acknowledged data
+  survives a crash. That data is durable in Go: with syncing options, `Commit` returns after `writeMeta`'s `fdatasync`.
+- **Evidence.** `notes/bbolt-netscw-proof-plan.md` B8; `notes/bbolt-durability-core.md`, "B8".
+- **Proposed change.** No frozen text changes. Add a new variant `Tx.Commit.specV`: the update is the family `ncAUd`
+  with `COMM Q' (ν+1)`, and the success post is `∃ ν, Q ν ∗ boltSynced γ ν`. `Tx.Commit.spec` becomes its corollary.
+  Add `boltSynced` (sealed: `syncedB` at γ's names) and the law `boltCrashRec_synced`.
+- **Decision.** Posted for review, #88 7404187727; proof before landing, no axiom.
+## 2026-12-04: `DB.Begin.spec`'s read update gives no durability of the version read (B9, #88)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/DB__Begin.lean` (`DB.Begin.spec`'s read arm).
+- **Defect.** The read update fires on unversioned `boltState` and gives the reader nothing about whether what it read
+  is durable. With the fork's F1 fix (`9084601`: `metalock` held across the meta's `fdatasync`) every version a reader
+  copies is synced. A client that answers a read before any write is synced cannot use that fact. The client in
+  question is `bbolt_etcd_robust`'s server: strict serializability across crashes needs a known read to be durable.
+- **Evidence.** `issues/bbolt-reader-sees-unsynced-commit.md` (the bug and the fix); `notes/bbolt-durability-core.md`, "B9".
+- **Proposed change.** Add a new variant `DB.Begin.specV`: the read update over `boltStateV` (`COMM Q' (D, ν)`), and the
+  read post `∃ ν, Q (D, ν) ∗ boltSynced γ ν`. `DB.Begin.spec` becomes its corollary. Internally, `metalock`'s resource
+  holds `syncedB` of the committed version.
+- **Decision.** Posted for review, #88 7404187727; proof before landing, no axiom.
+## 2026-12-04: no crash-aware spec of a first `Open` (an absent or partly initialized file) (B7, #88, #50)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Open.lean` (`Open.specC` takes only a settled durable file, `fileHoldsMDurC`);
+  `ApiCrash.lean`'s `boltCrashRec_crash` (it excludes the `init` phase).
+- **Defect.** A server that opens its database at every boot cannot start from a first boot under crashes. On a first
+  boot the name may be absent; after a crash in `init` the file may be partly initialized. The next `Open` re-initializes
+  such a file (the fork's crash-safe `init`, `openOK_initPartial`). `memberFirstCrash.law` (etcd's crash line) needs the
+  same.
+- **Evidence.** `notes/bbolt-netscw-proof-plan.md` B7; `notes/bbolt-durability-core.md`, "B7".
+- **Proposed change.** Add `fileInitC`, `fileHoldsMDurCI`, the law `boltCrashRec_crashI` (the crash law over the `init`
+  phase), and new variants `Open.specCI` (over `fileHoldsMDurCI`) and `Open.specCN` (the name absent: the record
+  allocated at the create, phase `init`), with a law that drops a record whose inode the crash does not name.
+  `Open.specC` is unchanged and is a corollary.
+- **Decision.** Posted for review, #88 7404187727 (cc etcd-grove-03 on #50 7404187993); proof before landing, no axiom.
