@@ -502,3 +502,65 @@ proofs of `ReadMembers` (the `UnsafeForEach` invariant: the map so far, one fres
 `MustParseMemberID`/`mustParseMemberIDFromBytes` (over `IDFromString` and `memberKey`'s hex), `UnsafeReadMembers`,
 `readMembersFromBackend` (the `GetAllAlarms` pattern, two idle reads), `MustReadMembersFromBackend` (the `lg.Panic`
 branch unreachable); `schema.toml` translating the four; the callers' pre (claim tokens, `P.has`); Link entries.
+
+## B3 implementation (2026-12-04, after coordinator-E's approval #50 7404037429): STOPPED before any trusted or Lean change
+
+Approved: (c) the `encoding/json` model's `Unmarshal` handling a `**T` target as Go does; `apply.memberEnc :=
+membership.memberJson`; `membersOf` the decoder's fold. Branch `recover-b3/2026-12-04` (on `9a87aa3258` with `lean`
+merged; no `recover-b1v2/2026-12-04` exists yet). The implementation stopped at three findings, two of which make an
+approved step unsound or unprovable as stated. Nothing in `models/`, `Spec/`, `Proof/` or `Code/` changed; the Go
+evidence is `examples/axiomcx/memberencnil` (`go test` passes at go1.27.3, the examples' etcd pin).
+
+1. **`apply.memberEnc := memberJson` makes `MustSaveMemberToBackend.wp_proof` false** (the ledger's open entry of
+   2026-11-24, "`MustSaveMemberToBackend.spec`'s post does not see the peer-URL slice's nil-ness", and
+   `notes/axiom-review/member-save-nil-peerurls.md`, both still open; the B3 plan above missed them). `memberJson`
+   reads the `PeerURLs` slice's nil-ness off the Go value; `apply.MemberM` and `membership.memberAt` do not keep it.
+   `json.Marshal` writes `"peerURLs":null` for a nil slice and `"peerURLs":[]` for an empty non-nil one
+   (`TestPeerURLsNilVsEmpty`), and `applyConfChange` saves both kinds (a context `{"id":5}` or `"peerURLs":null`
+   leaves the decoded slice nil, `"peerURLs":[]` makes it empty). Any definition of `memberEnc : MemberM → GoString`
+   picks one rendering, so the defined axiom proves a no-panic triple for a program that saves both kinds under one id
+   and panics when the two bucket reads differ (the bucket's bytes are readable through the proved
+   `readTx.UnsafeForEach`). Needs a decision between the ledger entry's (a) (the premise `mm.peerURLs ≠ []` on the
+   writer, `memberEnc mm := memberJsonM mm`, the non-nil rendering; `ccApplyOk` gains `(ccMemberOf ctx).peerURLs ≠ []`
+   and the cluster's members keep non-empty peer URLs for `UpdateAttributes`' save) and (b) (`memberAt` records the
+   nil-ness and `memberEnc` takes it).
+2. **The model's decoder cannot read back every member the apply thread saves.** The read would run the members'
+   `JSONModelUnmarshal` over `models.lab/jsoncodec`'s decoders, which are stuck (not modelled) on a string with an
+   escape or a non-ASCII byte (`jsoncodec.go:636-637`, the plain subset; #85's `notes/json-codecs-85.md`, "Decoding:
+   the plain subset"). `json.Marshal` escapes `&`, `<`, `>`, `"`, `\` and control bytes and writes non-ASCII UTF-8 raw,
+   and `ClusterMemberAttrSet`'s name and client URLs are any strings (`TestNotPlainNames`: a name `a&b<c"é` and a
+   client URL with `&`, read back by the real `snapshotmeta.ReadMembers`). So `MustReadMembersFromBackend` over the
+   model is stuck on such a bucket: a proof needs every stored member plain (`membership.memberPlain`), which
+   `membersDecode` would have to carry and `restUpdateAttrs`' save cannot establish. The proof waits on #85's escape
+   decoding in `jsoncodec.Str` (the "decoder escapes" coordinator-E names; on no pushed branch yet: no `origin/i85-*`
+   branch touches `models/jsoncodec`, `models/json` or `models/encoding`), or on a plain premise no caller can supply.
+3. **(c)'s mechanism needs more than `model.go`.** Go cannot dereference a `**T` held in an `any` without reflection.
+   Perennial's `reflect` model proves `ValueOf`, `Kind`, `IsNil`, `Elem` and `Interface`, but `Value.Set`, `New` and
+   `Zero` are not modelled (`Perennial/Code/reflect.toml` at the pin `c01dcf33b`), and `internal/reflectcore`'s
+   `Alloc`/`Store` panic in a Go build (so the model would not run in its difftests). So the model cannot allocate
+   through the outer pointer or set it to nil itself. A design that works: jsongen's same-package mode emits, for a
+   root `*T`, a method `(*T).JSONModelUnmarshalPtr(data []byte, v any) error` that is the codec mode's `case **T`
+   (`jdec_P_T`: `null` sets `*p = nil`, a nil `*p` gets `new(T)`, then `jdec_T`; validity checked first); the model's
+   `Unmarshal` asks, after `v`'s own method and before the codec, whether `v` is a non-nil pointer to a pointer whose
+   pointee (`reflect.ValueOf(v).Elem().Interface()`, a `*T`, nil or not) has that method. Costs: a change to the trusted
+   generator (`jsongen_core.py`, a new same-package method and a pointer-root form of `jsonmodel_roots`), `reflect` in
+   the model's imports (json's init then needs reflect's), and the codec route's proof (`Proof/encoding/json/Codec/
+   Unmarshal.lean`) passing the reflection check, which needs `[HasExt reflectExt]` and a type-shape premise in
+   `unmarshalVia`'s codec case: both reach `Vr/`'s json lemmas (`Spec/jsonlib.lean`'s `unmarshalVia_codec`,
+   `LogsJson.lean`). Not started: the design changes trusted generator text beyond what (c) described, and findings 1
+   and 2 block the proof that would use it.
+   **The combined change** (coordinator-E #85 7404301648, the worker's proposal 7404308584: one `models/json` change,
+   its dispatch half on a branch `json-model/2026-12-04` off `lean`, #85's T3a escapes added by the #85 lead, one
+   `axiom` review of the whole, pending until T3a is in): T2 (a `*[]*T` or `*[]T` target decoded element-wise, as
+   `isMemberBootstrapped`'s `json.Unmarshal` into `[]*Member` needs) is harder than `**T`: an empty or nil slice holds
+   no element value whose method set could be asked, and growing the slice needs `reflect.MakeSlice`/`Append`/
+   `Value.Set`, none of which Perennial's `reflect` models. So the dispatch half needs either a Perennial change
+   (`reflect.New`, `Zero`, `Value.Set` and a slice grow modelled over `reflectcore`'s `Alloc`/`Store`: a general
+   change, designed and landed on its own, CLAUDE.md "Changes to Perennial") with the model written over `reflect`,
+   or jsongen methods for each unnamed target type on a named root's pointer (`JSONModelUnmarshalPtr` for `**T`; for
+   `*[]*T` a method found only when the model can reach a `*T` value, which a nil slice does not give: a registry,
+   i.e. (b′)'s init resource). `json-model/2026-12-04` was not created: the mechanism is the decision.
+
+What is left for B3 once 1-3 are decided: everything in the plan above (the model change and its evidence, the ledger
+entry's three changes, the translation of `readMembersFromBackend`'s four functions, their proofs, the callers' claim
+tokens and `P.has`, Link entries).

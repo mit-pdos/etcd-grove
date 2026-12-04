@@ -14743,3 +14743,30 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retired).
 - **Decision.** Approved by coordinator-E, #50 7399957543 (the restatement of
   `notes/axiom-review/semver-parse.md`, verbatim).
+## 2026-12-04: B3's approved restatements (`memberEnc`, `membersOf`, `ccValidOn`) not applied: `memberEnc := memberJson` is unsound, and the read is outside the model decoder's subset (Recover B3)
+
+- **Spec.** `apply.memberEnc` (opaque, `apply/RestModel.lean`) in `schema.membershipBackend.MustSaveMemberToBackend.spec`
+  (axiom) and `membership.membersDecode`; `membership.membersOf` (opaque, `InvRest.lean`) with the axioms
+  `membersOfBk_empty`, `membersOf_decode`, and through `membersOfBk` the definition `membership.ccValidOn`
+  (`ValidateConfigurationChange.spec`, `applyConfChange`, `buildConfStateFromV3store`);
+  `schema.membershipBackend.MustReadMembersFromBackend.spec` (axiom).
+- **Approved change (coordinator-E, #50 7404037429).** `apply.memberEnc := membership.memberJson`; `membersOf :=` the
+  decoder's fold over the `members`/`members_removed` buckets (retiring `membersOfBk_empty`, `membersOf_decode`; so
+  `ccValidOn` would become `ccValidM` of what the real decoding of the buckets gives, where today it is `ccValidM` of an
+  opaque function constrained only by the two axioms); the model's `json.Unmarshal` handling `**T`.
+- **Defect.** (1) The ledger's open entry of 2026-11-24 ("`MustSaveMemberToBackend.spec`'s post does not see the
+  peer-URL slice's nil-ness") still holds: `json.Marshal` writes `"peerURLs":null` or `"peerURLs":[]` for the same
+  `apply.MemberM`, so `memberEnc := memberJson` (any rendering) makes the writer axiom false at the triple level. (2)
+  Reading the members back over the encoding/json model is stuck on any string with an escape or a non-ASCII byte
+  (`jsoncodec.Str`'s plain subset), which `json.Marshal` produces for names and URLs the apply thread saves
+  (`ClusterMemberAttrSet`'s attributes): so neither the fold definition nor the read's proof covers the buckets
+  `membersDecode` admits, without a plain premise no caller has. (3) The `**T` dispatch (and #85's `*[]*T`) cannot be
+  written in the model with Perennial's `reflect` (no `New`, `Zero`, `Value.Set`).
+- **Evidence.** `examples/axiomcx/memberencnil` (`TestPeerURLsNilVsEmpty`, `TestNotPlainNames`, against etcd's real
+  `json.Marshal` of `*Member` and `snapshotmeta.ReadMembers`, go1.27.3: pass); `models/jsoncodec/jsoncodec.go:636-637`;
+  Perennial `c01dcf33b` `Perennial/Code/reflect.toml`; `notes/recover-proof.md`, "B3 implementation (2026-12-04)".
+- **Proposed change.** (1) Decide the 2026-11-24 entry's (a) or (b) first; then `memberEnc` is defined at that
+  entry's rendering. (2) Wait for #85's T3a (escape decoding), after which the fold is defined over the full decoder.
+  (3) A Perennial change modelling `reflect.New`/`Zero`/`Value.Set` (and a slice grow) over `reflectcore`, or jsongen
+  per-target methods (`JSONModelUnmarshalPtr` on `*T` for `**T`; nothing found for `*[]*T` without a registry).
+- **Decision.** Pending (coordinator-E). Nothing applied.
