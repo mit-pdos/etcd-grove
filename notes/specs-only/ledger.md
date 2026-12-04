@@ -14754,7 +14754,11 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Proposed change.** No frozen text changes. Add a new variant `Tx.Commit.specV`: the update is the family `ncAUd`
   with `COMM Q' (ν+1)`, and the success post is `∃ ν, Q ν ∗ boltSynced γ ν`. `Tx.Commit.spec` becomes its corollary.
   Add `boltSynced` (sealed: `syncedB` at γ's names) and the law `boltCrashRec_synced`.
-- **Decision.** Posted for review, #88 7404187727; proof before landing, no axiom.
+- **Decision.** Posted for review, #88 7404187727; proof before landing, no axiom. Proved as proposed on
+  `i88-b8/2026-12-04` (statements unchanged from the proposal; no axiom, no `sorry`): the commit point's machinery
+  (`Commit/Fire`, `Step`, `TailMeta`, `PoolR`) carries the family, `cm_meta_step` mints `syncedB` of the new version
+  after `writeMeta` (`bMeta_syncedB`), and `Tx.Commit_err.specV`/`Tx.Commit.specV` give it; the frozen specs are
+  their constant-`Q` instances.
 ## 2026-12-04: `DB.Begin.spec`'s read update gives no durability of the version read (B9, #88)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/DB__Begin.lean` (`DB.Begin.spec`'s read arm).

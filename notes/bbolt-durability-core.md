@@ -36,6 +36,9 @@ Design rules:
 
 ## B8: `Commit`'s synced mark
 
+**Status (2026-12-04): proved** on `i88-b8/2026-12-04`, statements as below (`Tx.wp_CommitV` in bbolt's
+`Link.lean`; the internal `Tx.Commit_err.specV` carries the family and the mark, minted in `cm_meta_step`).
+
 **Vocabulary** (`ApiCrash.lean`):
 ```lean
 /-- **Version `ν` of `γ` finished its commit's second `fdatasync`** (persistent; `True` outside crash mode):
