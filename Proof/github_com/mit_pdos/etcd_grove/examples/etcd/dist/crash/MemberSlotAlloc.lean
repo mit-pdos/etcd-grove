@@ -281,7 +281,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     isplitr [Hct Hwd Hdn2 Hms Hc0 Hrow]
     · isplitr
       · ipureintro; exact hw
-      iright
+      iright; ileft
       isplitr [Hdp Hdcp Hdn1 Hdl]
       · iunfold walAreaBlankK
         iexists a

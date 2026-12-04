@@ -4,6 +4,28 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
+## START HERE (S17, agent B4-S17, 2026-12-04; S16 below)
+
+- **Trusted, own commit 0cc28fbe2d** (Frans 2026-12-04; Upamanyu #50 7416967665, conditional: Go tests and a fresh
+  axiom review by other agents): `walAreaUnnamedA` (`walAreaBlankA`'s text, `walFilesR`'s parts but `walNamed`) and a
+  third disjunct of `memberAreasLeft`, `walAreaUnnamedA ∗ dataAreaLeftA a d false`; `bootstrap.wp_proof_dist`'s
+  docstring sentence (a widening of the 2026-12-04 text, interim until #85); `notes/audit.md` row; exact before/after
+  in `notes/etcd-crash-b4-trusted.md` §2; `dist-axiom-diff --check` ok (allow line notes the case). Targeted build
+  (BootLeftS, bootstrapDist, BootDist) green.
+- **Internal (class (a)), WIP:** `walNoSaveF`'s left arm: `∀ d, o = some d → walNoSaveD d` ∗ (`o = none` ∨ `blank =
+  true ∗ walNamed h.dir i` ∨ `blank = false`, the unnamed arm); `walAreaUnnamedK` (BootLeft) and case (C) of
+  `wal.bootResLeftK` (hNS's fresh Pre) and of `memberAreasLeft0`; `walFilesR_splitK` also gives `walNamed`;
+  `walHistH_named`; `memberFirst_walCrash` now: absent ∨ a `walNoSaveD` WAL ∗ (`blank = true ∗ ∃ i, walNamed (old W)
+  h.dir i` ∨ `blank = false`); `walAreaUnnamedA_intro`; `walNotTornBoot.law`'s text unchanged (over `walNoSaveF`, so it
+  covers the new arm; docstring says so). `cleanupWAL`'s `wal.broken.*` IS covered by `walAreaRes` (every `nm.<sfx>`,
+  `BrokenSlot`).
+- **Build:** targeted build of 734535912b: WalNoSaveCrash green; MemberSlotAlloc failed at :284 (case (B) `iright` →
+  `iright; ileft`), fixed in the last commit, **not rebuilt** (budget). First: rebuild MemberSlotAlloc + MemberCrashBoot,
+  then a full build, `tcb-report --check` (expect 331/0/74: the new definitions are not axioms/sorry/opaque),
+  `tier-check --check`. Packet §3 before/after for `wal.bootResLeftK` (hNS fresh Pre) not yet written.
+- Next (unchanged): the old→new-generation `walNamed` transfer (`walCrash` keeps `named`; the row now carries the old
+  generation's `walNamed`), `memberWal_crashBoot`, F0's data half.
+
 ## START HERE (S16, agent B4-S16, 2026-12-04; S15 below)
 
 - **Built green (targeted, fk-lean1):** `WalRecsHBlank`, `WalNoSaveCrash`, `MemberSlotAlloc`; full build of 6763593cd5 green (20261204-135601-1450554); `tcb-report --check` 331/0/74, `tier-check --check` ok (204).
