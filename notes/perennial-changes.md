@@ -17,27 +17,21 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
-### `reflect` cannot allocate or assign: `New`, `Zero`, `Value.Set`, slice growth (2026-12-04, #50, B3/T2)
+### reflect: `Value.IsNil` and `Value.Interface` of an addressable pointer; a model of `Value.Addr` (2026-12-04, json-model-lean)
 
-- **Limitation.** Perennial's `reflect` model (the Go model overlay over `internal/reflectcore`, pin
-  `c01dcf33b`) proves `ValueOf`/`Kind`/`IsNil`/`Elem`/`Interface`, but has no `reflect.New`, `Zero`,
-  `Value.Set` or a way to grow a slice (`Append`/`MakeSlice`/`SetLen`), and `reflectcore`'s versions of
-  them panic in a real Go build, so no difference test can run on them. A reflection-based decoder
-  cannot allocate through a nil `**T`, nor append decoded elements to a `*[]*T` (an empty slice has no
-  element to dispatch on): `models/json`'s `Unmarshal` into `**T` (B3, `Recover`) and `*[]*T` (T2,
-  `isMemberBootstrapped`).
-- **Workaround.** None taken: the generator workaround (`JSONModelUnmarshalPtr`) was rejected, so the
-  model changes once (#50, 7404355989). `Recover` and `isMemberBootstrapped` wait on it.
-- **Proposed change.** Model `reflect.New`, `Zero`, `Value.Set` and slice growth over `reflectcore`,
-  general for any reflection-based decoder (not shaped by json): exactly Go's behaviour on the supported
-  types, stuck (never a wrong value) outside them; Go tests against real `reflect`, a semantics
-  witness, Lean specs and proofs, `/review-trusted`; land request on #8 (nobody lands it themselves).
-  Then `models/json`'s `**T`/`*[]*T` dispatch on top of the pin bump. Decided in
-  https://github.com/mit-pdos/etcd-grove/issues/50#issuecomment-7404355989 (on 7404346084, item 3).
-- **Status.** Proposed: Perennial branch `reflect-new-set` @ `316fa9024` (pushed, reviewed OK, not landed; land request
-  for #8). Proved: `New`, `Zero`, `Value.Set` (identical `go.identByName` types), `Value.{Len,Index,SetLen}` on
-  slices, the six reflectcore slice stubs; `Append`, `MakeSlice`, `Grow`, `Cap` modelled and difference-tested, no specs yet.
-
+- **Limitation.** The element dispatch's routes (`unmarshalPtr`, `unmarshalSlice`: `notes/json-model.md`)
+  call `IsNil`, `Interface` and `Set` on a `Value` with `flagIndir` set: `rv.Elem()` of a `**T` and
+  `sv.Index(i)` of a slice of `*T` are addressable pointer `Value`s (flag `22 | 128 | 256`). Perennial's specs
+  (`ce844c5f4`) cover `IsNil` only with `flag &&& 640 = 0` and `Interface` only with `flag &&& 736 = 0`
+  (a direct `Value`): the model's code (`value.go`, `IsNil`'s `reflectcore.Load` under `flagIndir`,
+  `valueInterface`'s `packEface`) is there, its specs are not. And `Value.Addr` is still `gomodel.Stuck()`,
+  so an element `T` of a `*[]T` cannot be decoded at its own address.
+- **Workaround.** The dispatch's no-route case is proved and linked (`unmarshalElems.spec`, `elemsNone`:
+  what every caller of `Unmarshal` needs today). The routes' specs are not stated yet: their proofs wait on
+  these two specs. A `*[]T` of values is not decoded by the dispatch (decoding at a copy differs from Go: `notes/axiom-review/json-model-2026-12-04.md`, CX2).
+- **Proposed change.** `Value.IsNil` and `Value.Interface` for an addressable (`flagIndir`) pointer `Value`
+  (loading its `ptr`), over the existing primitives; `Value.Addr` for an addressable `Value`.
+- **Status.** Open (to propose on a branch off Perennial's `lean`).
 ### Goose: a struct field named as its own type fails to compile (2026-12-03, bbolt-netscw)
 
 - **Limitation.** A struct with a field whose name is the name of its type (`type Entry struct { Path []string;
@@ -2619,6 +2613,36 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 - **Status.** Recorded only.
 
 ## Landed
+
+### reflect: specs of `Value.Cap`, `Value.Grow`, `MakeSlice` (2026-12-04, json-model)
+
+- **Limitation.** The element dispatch's slice route calls `Value.Cap`, `Value.Grow` and `MakeSlice(t, 0, 0)`,
+  which `reflect-new-set` modelled without specs.
+- **Status.** Landed: Perennial `reflect-cap-grow` @ `ce844c5f4` (#8 7408849674): `reflect.Value.wp_Cap`,
+  `wp_Grow`, `reflect.wp_MakeSlice`; the pin is `ce844c5f4` since json-model-lean (2026-12-04). `Value.Addr`:
+  the open entry above.
+
+### `reflect` cannot allocate or assign: `New`, `Zero`, `Value.Set`, slice growth (2026-12-04, #50, B3/T2)
+
+- **Limitation.** Perennial's `reflect` model (the Go model overlay over `internal/reflectcore`, pin
+  `c01dcf33b`) proves `ValueOf`/`Kind`/`IsNil`/`Elem`/`Interface`, but has no `reflect.New`, `Zero`,
+  `Value.Set` or a way to grow a slice (`Append`/`MakeSlice`/`SetLen`), and `reflectcore`'s versions of
+  them panic in a real Go build, so no difference test can run on them. A reflection-based decoder
+  cannot allocate through a nil `**T`, nor append decoded elements to a `*[]*T` (an empty slice has no
+  element to dispatch on): `models/json`'s `Unmarshal` into `**T` (B3, `Recover`) and `*[]*T` (T2,
+  `isMemberBootstrapped`).
+- **Workaround.** None taken: the generator workaround (`JSONModelUnmarshalPtr`) was rejected, so the
+  model changes once (#50, 7404355989). `Recover` and `isMemberBootstrapped` wait on it.
+- **Proposed change.** Model `reflect.New`, `Zero`, `Value.Set` and slice growth over `reflectcore`,
+  general for any reflection-based decoder (not shaped by json): exactly Go's behaviour on the supported
+  types, stuck (never a wrong value) outside them; Go tests against real `reflect`, a semantics
+  witness, Lean specs and proofs, `/review-trusted`; land request on #8 (nobody lands it themselves).
+  Then `models/json`'s `**T`/`*[]*T` dispatch on top of the pin bump. Decided in
+  https://github.com/mit-pdos/etcd-grove/issues/50#issuecomment-7404355989 (on 7404346084, item 3).
+- **Status.** Landed: Perennial `reflect-new-set`, merged into `lean` at `a399ff585` (2026-12-04); pinned since
+  json-model-lean (`ce844c5f4`). Proved: `New`, `Zero`, `Value.Set` (identical `go.identByName` types), `Value.{Len,Index,SetLen}` on
+  slices, the six reflectcore slice stubs; `Append`, `MakeSlice`, `Grow`, `Cap` modelled and difference-tested, no specs yet.
+
 
 ### No `^` (bitwise complement) on an untyped integer constant (landed `547c21084`, pin `grpc-pin-ucomp/2026-12-03`; found 2026-12-03, grpc-mem, helper mb)
 

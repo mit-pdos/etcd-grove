@@ -8,6 +8,7 @@ public import Net.Spec.models_lab.jsoncodec.Member
 public import Net.Spec.models_lab.jsoncodec.SkipSpace
 public import Net.Spec.models_lab.jsoncodec.Str
 public import Net.Proof.models_lab.jsoncodec.DecBase
+public import Net.Proof.models_lab.jsoncodec.StrPlain
 
 @[expose] public section
 
@@ -50,7 +51,7 @@ theorem Member.wp_proof (wp_SkipSpace : SkipSpace.spec (GF := GF) (hG := hG)) (w
     simp [List.getElem?_append_right]
   wp_auto
   wp_apply (wp_SkipSpace_ns wp_SkipSpace b dq bs i _ h0 (by decide)) $$ Hs as Hs
-  wp_apply (wp_Str b dq bs i k (58#8 :: rest) hk (by
+  wp_apply (wp_Str_plain wp_Str b dq bs i k (58#8 :: rest) hk (by
     have := congrArg (List.drop 1) hb; simpa [List.drop_drop, Nat.add_comm] using this)
     (by omega)) $$ Hs as Hs
   wp_apply (wp_SkipSpace_ns wp_SkipSpace b dq bs _ _ (by rw [show uint.nat (W64 ((uint.nat i + 1 + k.length + 1 : Nat) : Int)) = uint.nat i + k.length + 2 by word]; exact hcol) (by decide)) $$ Hs as Hs

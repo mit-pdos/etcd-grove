@@ -8,6 +8,31 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `trace.isSpan` says nothing of `IsRecording`, `SetAttributes`, `SetStatus`, which otelgrpc's `HandleRPC` calls on the context's span (#81, helper isspan of the grpc lead)
+
+- **Spec.** The definition `trace.isSpan` (`Proof/go_opentelemetry_io/otel/trace/Defs.lean`), used by
+  `trace.spanCtxOk`, `trace.spanCtxOkC` (`Proof/context/LibKeysChain.lean`), and through them by `grpcRunCtx`,
+  `statsCtxOk` and `grpcStatsHandlerOk`. SpecPlan: unchanged.
+- **Defect.** `isSpan` gave a span's `End`, `AddEvent` and `RecordError` only. otelgrpc v0.71.0's `handleRPC`
+  (`stats_handler.go:327-385`) also calls `IsRecording`, `SetAttributes` and `SetStatus` on
+  `trace.SpanFromContext(ctx)`, so `grpcStatsHandlerOk`'s `HandleRPC` triple (the post of the axiom
+  `otelgrpc.NewServerHandler.wp_proof`), whose pre `statsCtxOk` holds `spanCtxOk`, admitted a context whose span
+  panics in one of them: known-unsound-in-principle, latent (`notes/audit.md`, D2's row;
+  `notes/axiom-review/otelgrpc-newserverhandler-options.md`, the caveat).
+- **Evidence.** The review of D2 (helper otelopt), #81 7401163764; otelgrpc v0.71.0 `stats_handler.go:320-448`.
+- **Change.** `isSpan` gains three persistent triples, over the translated methods' argument types:
+  `IsRecording()` `{{ True }} .. {{ (b : Bool), RET #b; True }}`; `SetAttributes(kv : GoSlice)`
+  `{{ True }} .. {{ RET #(); True }}`; `SetStatus(c : w32 (codes.Code), d : GoString)` `{{ True }} .. {{ RET #(); True }}`.
+  What moves: the posts that give an `isSpan` claim more: `traceutil.Tracer.Start` (axiom; its span `sp`, and the
+  span of `spanCtxOk ctx'`), `grpc.Server.Serve` (axiom, through `grpcRunCtx`'s `spanCtxOk` of the run contexts it
+  makes) and `otelgrpc.NewServerHandler` (axiom, through `grpcStatsHandlerOk`'s `TagRPC` post `statsCtxOk`); the
+  pres that take one claim less (their premise is stronger): `grpcStatsHandlerOk`'s `HandleRPC` (`statsCtxOk`) and
+  `trace.SpanFromContext` (`spanCtxOk`). Proved producer: `trace.isSpan_noopSpan` (noop.go's methods, translated
+  for it: `IsRecording` returns false, `SetAttributes`/`SetStatus` do nothing). No axiom added or removed; true of
+  otel's spans (`noopSpan`, `nonRecordingSpan`, the SDK's `*recordingSpan`, whose three methods return under its
+  own mutex, `trace.otelSpan`'s list).
+- **Decision.** #81 7403066840, OK'd by coordinator-E 7404037931.
+
 ## 2026-12-04: the environment's specs over the Linux extension (#80, the process environment out of core GooseLang)
 
 - **Spec.** `Spec/os/Getenv.lean`, `Spec/syscall/Getenv.lean`, `Spec/syscall/envGet.lean`,

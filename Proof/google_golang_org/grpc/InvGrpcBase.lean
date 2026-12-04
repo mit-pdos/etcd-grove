@@ -270,7 +270,7 @@ unexported key of otel's `trace` package, set only by `trace.ContextWithSpan`), 
 interceptors; otelgrpc's stats handler (`otelgrpc.NewServerHandler`, `TagRPC`) stores the span
 its tracer's `Start` returns (an SDK span, or the no-op tracer's `Span`, over the remote parent
 `ContextWithRemoteSpanContext` stores, a `nonRecordingSpan`), each a span whose `End`,
-`AddEvent` and `RecordError` return. And (premise-fixes-7, 2026-11-11) its library values are
+`AddEvent`, `RecordError`, `IsRecording`, `SetAttributes` and `SetStatus` return (`trace.isSpan`). And (premise-fixes-7, 2026-11-11) its library values are
 well formed (`context.libCtxOk`, `Proof/context/LibKeys.lean`): grpc's server stores under
 `mdIncomingKey{}` the `MD` its transport read from the stream's headers (`metadata.transportMDRaw`, through
 `metadata.ctxInMD`; perheap step 0), under

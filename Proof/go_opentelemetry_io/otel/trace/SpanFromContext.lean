@@ -2,8 +2,8 @@
 Proof of `Spec/go_opentelemetry_io/otel/trace/SpanFromContext.lean` over the real body (prove-protootel,
 2026-11-20; a trust-boundary axiom while otel's `trace` was names-only): `SpanFromContext(ctx)`
 (`trace/context.go`, v1.47.0) asks `ctx.Value(currentSpanKey)` and returns it when it is a `Span`,
-else `noopSpanInstance`, a `noopSpan{}` (the package's fact, `traceInit`), whose `End`, `AddEvent`
-and `RecordError` are empty (`noop.go`).
+else `noopSpanInstance`, a `noopSpan{}` (the package's fact, `traceInit`), whose `End`, `AddEvent`,
+`RecordError`, `SetAttributes` and `SetStatus` are empty and whose `IsRecording` returns false (`noop.go`).
 -/
 module
 
@@ -27,7 +27,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_opentelemetry_io.otel.trace.Assumptions]
 
-/-- A `noopSpan` as a `Span` is a span: its `End`, `AddEvent` and `RecordError` do nothing. -/
+/-- A `noopSpan` as a `Span` is a span: its `End`, `AddEvent`, `RecordError`, `SetAttributes` and
+`SetStatus` do nothing, its `IsRecording` returns `false`. -/
 theorem trace.isSpan_noopSpan (x : trace.noopSpan) :
     ⊢ trace.isSpan (GF := GF) (interface.mkOk trace.noopSpan.ty #x) := by
   unfold trace.isSpan
@@ -44,8 +45,23 @@ theorem trace.isSpan_noopSpan (x : trace.noopSpan) :
     iintro %name %opts
     wp_start
     iapply HΦ; itrivial
+  isplitr
   · imodintro
     iintro %err %opts
+    wp_start
+    iapply HΦ; itrivial
+  isplitr
+  · imodintro
+    wp_start
+    wp_auto
+    iapply HΦ; itrivial
+  isplitr
+  · imodintro
+    iintro %kv
+    wp_start
+    iapply HΦ; itrivial
+  · imodintro
+    iintro %c %d
     wp_start
     iapply HΦ; itrivial
 
