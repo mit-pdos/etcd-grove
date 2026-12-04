@@ -2,7 +2,7 @@
 **`etcdserverpb.LeaseKeepAliveRequest` as a protobuf message type at its wire content** (#37 S4.3, 2026-12-03; by the
 S4.1 recipe from `PbPutRequest.lean`, a proto3 type without message fields): its frozen, owned and
 decoded objects, its `PbModelC` data (its model its content, as `PutResponse`'s), encoder and `PbTypeC`
-instance `pbLeaseKeepAliveReqC`, and its owned predicates `pbLeaseKeepAliveReqO` (`PbOwned`). Not registered (`pbModelOf`);
+instance `pbLeaseKeepAliveReqC`, and its owned predicates `pbLeaseKeepAliveReqO` (`PbOwned`). Nothing is registered (there is no registry since #37 S5);
 `PbCodecOk pbLeaseKeepAliveReqC` and `PbOwnedOk pbLeaseKeepAliveReqC pbLeaseKeepAliveReqO` are proved (`PbLeaseKeepAliveRequestCodecOk.lean`).
 
 - **Frozen** (`leaseKeepAliveReqRoC l c`): the visible fields `↦□` (`leaseKeepAliveReqCells`, the carrier of the size cache's
