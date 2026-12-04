@@ -41,7 +41,7 @@ public import Perennial.Proof.encoding.binary.Link
 public import Perennial.Proof.errors.NewVar
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.master.InitLinked
 public import Net.Proof.net.rpc.InitLinked
-public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
 
 @[expose] public section
 
