@@ -8,6 +8,25 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `grpcInit` does not say what grpc's `transportFailureCodes` and `errTransportClosing` hold, which the client transport and `streamContextErr` read (#81 group C, helper c4 of the grpc lead)
+
+- **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
+  `isPkgInit` of grpc. A defect of this repository's own text (a missing fact).
+- **Defect.** `transportFailure` (`models/grpc/model_transport.go:163`; called by `ClientConn.Close`, the client
+  stream's `Write`, `readFailed` and `newClientTransportStream`) indexes the package variable
+  `transportFailureCodes`, and `serverTransportStream.streamContextErr` returns `errTransportClosing`; no fact gave
+  either cell's value, so no spec could say the status `transportFailure` returns has a non-OK code.
+- **Evidence.** The group C design (client transport, rows 9-12: `transportFailure`, `closeStream`, `Close`,
+  `Write`), helper c4, 2026-12-03/04.
+- **Change.** `grpcInit` gains, before its `defaultServerOptions` conjunct, `∃ sl, globalAddr
+  grpc.transportFailureCodes ↦□ sl ∗ sl ↦*□ grpcTransportFailureCodes` (the literal's sixteen codes in order, none
+  `OK`: `grpcTransportFailureCodes_ne_OK`) and `globalAddr grpc.errTransportClosing ↦□ connectionError.mk "transport
+  is closing"`, both read-only for good (their translated initializers, a slice literal of constants and a struct
+  literal; nothing writes either cell after them), proved by grpc's generated initializer (`etc/gen-init.py`).
+  Stronger; no spec's text changes (`NewServer`'s pattern of `grpcInit`'s conjuncts shifted).
+- **Decision.** Applied under the grpc lead's brief to helper c4 (lead 4, 2026-12-04: step 1, a read-only
+  package-init fact proved from the real initializer; no axiom).
+
 ## 2026-12-03: the generic `proto` specs and pbutil's take the type's proved contract `PbCodecOk I` instead of its registration `pbModelOf GF I.data.ty = some I`; `proto.MarshalAppendCachedRecord` stated at `pbRecordC` (#37 S5, helper pb37-h-s5)
 
 - **Spec.** `Spec/google_golang_org/protobuf/proto/{SizePb,MarshalPb,UnmarshalPb,ClonePb,MarshalAppendPb,SizePbFresh,

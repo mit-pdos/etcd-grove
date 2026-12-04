@@ -243,7 +243,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   -- translated initializer of errTransportClosing))
   -- translated initializer of transportFailureCodes))
   try wp_auto
-  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %stransportFailureCodes ⟨StransportFailureCodes, -⟩
+  wp_apply (wp_slice_literal (l := _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcTransportFailureCodes)); isplitr; (· ipureintro; rfl); iintro %stransportFailureCodes ⟨StransportFailureCodes, -⟩
   try wp_auto
   -- translated initializer of errMalformedFrame))
   try wp_auto
@@ -382,6 +382,9 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   · iapply isPkgInit_access $$ Hd17
   imod (EtcdGrove.grpcResolver.resolver_freeze _ _) $$ Hptf Hlb17 Hlb18 Hown with ⟨Hown, #Hreg⟩
   ipersist HEnableTracing
+  ipersist HtransportFailureCodes
+  ipersist StransportFailureCodes
+  ipersist HerrTransportClosing
   ipersist Hlogger
   ipersist HmetadataFromOutgoingContextRaw
   ipersist HglobalServerOptions
@@ -411,6 +414,10 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   isplitl [HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle HerrTransportCredentialsMissing]
   · iexists xerrNoTransportSecurity, xerrTransportCredsAndBundle, xerrNoTransportCredsInBundle, xerrTransportCredentialsMissing
     iframe HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle HerrTransportCredentialsMissing
+  isplitl []
+  · iexists _; iframe HtransportFailureCodes StransportFailureCodes
+  isplitl []
+  · iexact HerrTransportClosing
   iexists _; iframe HdefaultServerOptions
   ipureintro
   unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcDefaultSrvOpts
