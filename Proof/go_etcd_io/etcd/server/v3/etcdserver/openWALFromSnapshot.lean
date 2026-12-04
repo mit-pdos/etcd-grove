@@ -78,6 +78,7 @@ theorem openWALFromSnapshot.wp_proof
   wp_start as ⟨#Hzap, Hsnap, Hfiles, Harea⟩
   iunfold walFilesSnapT at Hfiles
   icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf, #Hor⟩
+  obtain ⟨hf, hcut0⟩ := hf
   iunfold walAreaHeld at Harea
   icases Harea with ⟨#Harea, Hpath, Hres, Hcp2, %har⟩
   icases Fs.osPathS_callKey a.R a.r _ a.jr $$ Hpath with ⟨Hpath, %hkc⟩
@@ -412,7 +413,7 @@ theorem openWALFromSnapshot.wp_proof
     · iexact Harea
     isplitr
     · ipureintro
-      exact ⟨hf0.1, by simp [hpd], trivial, trivial, trivial, hrd⟩
+      exact ⟨hf0.1, by simp [hpd], trivial, trivial, trivial, hrd, hHc.2.trans hcut0⟩
     iexact Hor1
   | some hs =>
     simp only [walDropOps, List.length_append, List.length_singleton]
@@ -422,7 +423,7 @@ theorem openWALFromSnapshot.wp_proof
     · iexact Harea
     isplitr
     · ipureintro
-      exact ⟨hf0.1, by simp [hpd], trivial, trivial, trivial, hrd⟩
+      exact ⟨hf0.1, by simp [hpd], trivial, trivial, trivial, hrd, hHc.2.trans hcut0⟩
     iexact Hor1
 
 end proof

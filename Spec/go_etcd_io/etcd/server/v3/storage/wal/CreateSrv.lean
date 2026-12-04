@@ -41,6 +41,9 @@ layer 1 and the slot (found 2026-11-25, `notes/STATUS.md`, "`bootstrapNewWAL` an
 4. the glue: `walAbsent` as `Create`'s view (`Pv o := o = none`), the history's authority allocated at
    `walDurFresh md`'s (`monoListAuthOwn`, `walRecs`' sealed body, an intro law beside it), and the
    handle shared (`walOpenWS_alloc`).
+
+(AR-10 graceful rows, step 3, 2026-12-03) `walOpenedH`'s history (`walHistH`) now also says nothing is purged
+(`d.cut = 0`): true of `Create`, which leaves `walDurFresh md` (`cut := 0`).
 -/
 module
 

@@ -269,14 +269,8 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
       iexists _; iframe; ipureintro; exact ⟨Hver, Hrok⟩
     (try wp_auto)
     iframe HRs; unfold http.handlerDone; ileft; iexists _, _; iexact Hw
-  -- a `GET`: a stream request
-  ihave Hsr := raftProto_req_stream Rh R γk $$ Hreq
-  ihave #Hsr := Hsr $$ %(And.intro Hif Hpfx)
-  iunfold streamReq at Hsr
-  icases Hsr with ⟨%c, #Hreg, %Hsq⟩
-  obtain ⟨γw, ty, rid⟩ := c
-  obtain ⟨Hpath, Hrmem, Hrne, Hrurls⟩ := Hsq
-  simp only at Hpath Hrmem Hrne Hrurls
+  -- a `GET`: the stream request's facts once the header check has passed (renewhttp-fix, 2026-12-03:
+  -- the protocol's premise is of a request carrying a cluster id)
   ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
   · iPkgInit
   ihave #Hvi : iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗
@@ -316,8 +310,16 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, -, -, -, -, -, #HIV, #HCM, -⟩
   icases Hrv with (%Hrv | ⟨%e, %Hre, #He⟩)
-  · rcases Hrv with rfl | ⟨p, rfl⟩
-    · -- compatible: the stream's type from the path's `Dir`
+  · rcases Hrv with ⟨rfl, Hcid⟩ | ⟨p, rfl⟩
+    · -- compatible: a stream request (it carries the cluster's id)
+      ihave Hsr := raftProto_req_stream Rh R γk $$ Hreq
+      ihave #Hsr := Hsr $$ %(And.intro Hif (And.intro Hpfx (clusterHdrOk_of_check Hview Hcid)))
+      iunfold streamReq at Hsr
+      icases Hsr with ⟨%c, #Hreg, %Hsq⟩
+      obtain ⟨γw, ty, rid⟩ := c
+      obtain ⟨Hpath, Hrmem, Hrne, Hrurls⟩ := Hsq
+      simp only at Hpath Hrmem Hrne Hrurls
+      -- the stream's type from the path's `Dir`
       (try wp_auto)
       wp_apply hDir R.path as %dr %Hdr
       rw [Hpath, streamPath_dir] at Hdr
