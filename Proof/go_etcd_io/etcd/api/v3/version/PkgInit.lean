@@ -36,7 +36,8 @@ the server's `start` logs it; moved here from the server's `BaseApply.lean`, 202
 fixed read-only values; `Version` is `"3.8.0-alpha.0"` (2026-10-23, rafthttp stage 5e-2: the
 stream handler's `X-Server-Version`); `MinClusterVersion` is `"3.0.0"` (stage 5e-3: the stream
 reader's `X-Min-Cluster-Version`); `V3_7` and `V3_8` hold read-only values too (prove-initleft,
-2026-11-21: `storage/schema`'s initializer reads them, the keys of its `schemaChanges`). -/
+2026-11-21: `storage/schema`'s initializer reads them, the keys of its `schemaChanges`); `V3_5` too
+(b1-schema, 2026-12-04: `schema.UnsafeDetectSchemaVersion` returns it). -/
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version :=
   define_is_pkg_init iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗
     (∃ v : github_com.Masterminds.semver.v3.Version,
@@ -44,7 +45,9 @@ instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.ver
     globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
     (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
       globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗
-      globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8))
+      globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
+    (∃ v5 : github_com.Masterminds.semver.v3.Version,
+      globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5))
 instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version :=
   build_get_is_pkg_init_wf
 

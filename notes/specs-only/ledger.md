@@ -125,6 +125,58 @@ One entry per defect, newest first, in this format:
   fact holds the variable's value (`grpcInit`, helper c4's ccafb5dec6). Posts unchanged.
 - **Decision.** Coordinator-E, #81 7397069790 (F1's design, option (a)); the address list of `grpcConnFresh` and
   `errMalformedFrame` from `grpcInit` decided by the grpc lead (F1-BLOCKER's B1, B2).
+## 2026-12-04: `membership.RaftCluster.Recover.specFolded` (PROPOSED, a `?` of the server's Link) is under-premised: its owned case claims the local member among the loaded ones with no basis, reads with an owned slot where the members' read wants the pool, and neither case has the schema package's init, the cluster buckets' claim tokens or `P.has clusterBI` (b1-recover)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__RecoverFolded.lean`
+  (`Recover.specFolded`); its user `Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedCluster__Finalize.lean`
+  (restart arm); `Recover.specFolded_shared` (its shared case is the axiom `Recover.spec`). SpecPlan: none.
+- **Defect.** Found assessing a proof from the body (on top of `notes/recover-proof.md`'s B1-B10, which block both
+  `Recover.spec` and this): (1) the owned case's post `ms' !! lid ≠ none ∧ size ms' ≤ 2^62` rests only on the opaque
+  `memBucketsOk c`'s informal "local member" clause, and a pure predicate of the address `c` cannot speak of the value
+  `lid` of `c.localID` (`recover-proof.md` B9); (2) the owned case lends `rdTok ∗ bOpen qo`, but
+  `MustReadMembersFromBackend.spec` (an axiom) takes `bkRPool ∗ threadTok` (the same gap as `bootstrap-restart-s5.md`'s
+  step-23 "B2"); (3) the reads of the `cluster` bucket (`ClusterVersionFromBackend`, `DowngradeInfoFromBackend`) need
+  `rbClaimToks d.γB d.P (· ∈ cluster)` and `d.P.has clusterBI` (B5, B8); (4) the pre has the init of `membership` and
+  `api` only, while the members' read and the two `cluster` reads are `storage/schema`'s methods (through `c.be`) and
+  their specs take `isPkgInit storage.schema`, which is not implied (schema imports membership, not the reverse).
+- **Evidence.** Code reading: `RaftCluster.UnsafeLoad.impl`, `Recover.impl` (`Code/.../api/membership.lean:818-948`),
+  `schema.membershipBackend.{ClusterVersionFromBackend,DowngradeInfoFromBackend}.impl`; the specs named above.
+  Not an etcd bug.
+- **Change (proposed, not made).** Owned case: take `⌜(mem' !! lid).isSome ∧ GMap.size mem' ≤ 2^62⌝` (Finalize's
+  restart arm has the boot members); both cases: take `isPkgInit storage.schema`, the cluster buckets' claim tokens
+  (given back) and `d.P.has clusterBI`; an owned-slot case of `MustReadMembersFromBackend.spec` (trusted text: with
+  `notes/recover-proof.md`'s R-B3 restatement, one axiom review). All wait on B1/B7's decisions (coordinator-E, #50).
+- **Decision.** Open.
+
+## 2026-12-04: `schema.Validate.spec` (PROPOSED, a `?` of the server's Link) is false: over a raw backend `isBackend γ P W Pk b` nothing bounds the `Meta` bucket's `consistent_index` value, which `UnsafeDetectSchemaVersion` decodes with `binary.BigEndian.Uint64` (B1 bridge, item 10)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/schema/Validate.lean` (`schema.Validate.spec`); its one user
+  `Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean` (`hVal`, three call sites). SpecPlan: no `Validate` spec.
+- **Defect.** The spec promises that `Validate(lg, be.ReadTx())` returns for every backend whose parameters `P` hold the
+  `Meta` bucket. When `Meta` has no `storageVersion` key (`UnsafeReadStorageVersion` returns `nil`),
+  `UnsafeDetectSchemaVersion` calls `UnsafeReadConsistentIndex(tx)`, which does
+  `binary.BigEndian.Uint64(vs[0])` on the stored `consistent_index` value (and on `term`'s): a value shorter than
+  8 bytes panics (`_ = b[7]`, index out of range). `isBackend`/`BParams` say nothing of the `Meta` values (`P.HK`
+  only makes the keys the hook's own; `BParams.FV` constrains the compaction keys only), so the spec is false of such
+  a backend. A restarted etcd never has one (only the consistent index's hook writes those keys, with 8-byte
+  values), which is what the server's other boot-time reads of those keys rest on: `bootMetaAt γA γB P b`
+  (`InvServer.lean`, `isMetaBackend` at the pure view `bootView`, from the law `bootstrapBackend.metaSnap.law`),
+  in scope at `bootstrapBackend.lean`'s `Validate` call (`:306`).
+- **Evidence.** Code reading (`server/storage/schema/version.go` `UnsafeDetectSchemaVersion`, `cindex.go`
+  `UnsafeReadConsistentIndex`); `schema.UnsafeReadConsistentIndex.spec` itself takes `metaReader` (reads at a view
+  whose values are `u64Be`-encoded, `metaValsA`) for exactly this reason. Not an etcd bug: the bytes come from etcd's
+  own writes.
+- **Change (proposed, not made).** The reader `Validate` takes must give the consistent-index reads at a view, as
+  `isMetaBackend`'s `ReadTx` does (`metaReadTx`/`metaReader`), and also the raw read of `storageVersion` (limit 1,
+  any bytes) under the same `RLock`: one `RLock` contract giving both (the raw `rtHeldF` of `readTx.RLock.spec` and
+  `metaReader` at its token), e.g. `metaReadTx`'s `Tok` instantiated at the raw reader's held state, or a reader
+  contract of its own for the three meta keys. `bootstrapBackend`'s call site then passes `bootMetaAt`'s. A design
+  question for the coordinator: the boot window's reads are a law-backed view (`metaSnap.law`), and the raw
+  `readTx` spec's `rtHeldF` and `metaReadTx`'s `Tok` are not linked today (`CindexBackend.lean`'s header: "The reads
+  of `ReadTx` (`isMetaBackend`) stay a premise").
+- **Decision.** Restate view-based, coordinator-E #50 7399376491 (2026-12-04): `Validate`'s reader gives the
+  consistent-index reads at `metaReader`'s view and the raw `storageVersion` read under the same `RLock`; the
+  callers supply it. (Was: pending, reported to the coordinator, B1 bridge item 10.)
 ## 2026-12-04: the cluster lock's invariant does not own `c.downgradeInfo`: `RaftCluster.DowngradeInfo` is unprovable and `Recover`'s axiom writes an unowned field (#85 dgver, helper h7 of the #85 lead)
 
 - **Spec.** `membership.rcLockInv` and `membership.rcLockInvG` (`Proof/.../etcdserver/api/membership/Defs.lean`), hence
