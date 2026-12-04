@@ -115,12 +115,15 @@ instance handlerOk_persistent' (H : http.HttpNet GF) (a : GoString) (Rs : IProp 
   unfold http.handlerOk; infer_instance
 
 /-- **The swap's lock invariant** (`Swap.lean`): the handler `sw.h` of the current incarnation, a
-handler of the member's peer address `a` lending its incarnation's resource, and the mutex's view of
-the current incarnation. -/
+handler of the member's peer address `a` lending its incarnation's resource, or `nil` (the swap
+closed, 2026-12-04); the count `sw.busy` of running calls (no fact of it: these specs do not state the
+drain); and the mutex's view of the current incarnation. -/
 def swLock (sw : Loc) (γS : SwNames) (γn : NetNames GF) (a : GoString) : IProp GF :=
-  iprop(∃ (h : _root_.Perennial.net.http.Handler) (c b : GName) (τ : SrvTr GF),
+  iprop(∃ (h : _root_.Perennial.net.http.Handler) (busy : w64) (c b : GName) (τ : SrvTr GF),
     structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap go!"h" sw ↦ h ∗
-    swCur γS γn c b τ ∗ http.handlerOk (raftHttpNet (netRh γn)) a (srvServeRes γn τ) h)
+    structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap go!"busy" sw ↦ busy ∗
+    swCur γS γn c b τ ∗
+    (⌜h = interface.nil⌝ ∨ http.handlerOk (raftHttpNet (netRh γn)) a (srvServeRes γn τ) h))
 
 /-- **A member's peer handler** (persistent): `sw.mu` a mutex guarding `swLock`, and the swap's
 global invariant, at `http.Serve`'s slot count. -/

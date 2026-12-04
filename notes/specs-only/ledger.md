@@ -15462,6 +15462,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** json-member worker (session 94365971), 2026-12-04, as proposed on #85 7413735027 (no reply
   yet); no trusted text changes.
 
+## 2026-12-04: `bootstrapSnapDirClean.spec` stays a named `?` law (F1's second part)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapDirClean.lean` (`TouchDirAll` and
+  `RemoveMatchFile` of a restart's snapshot directory over `snapDirInvH`).
+- **Defect.** Its "Not proved" paragraph said the claim entirely in each step's atomic update would prove it. It
+  does not: each `os` attempt is `CallBegin` then the step, in two openings, and the shared mode's write steps need
+  the claim's history below the call's start (`h.next ≤ s0`, `Proof/os/UnlinkN.lean`; `hnext`,
+  `GooseLang/Ext/Fs/TreeSharedLog.lean`). Another holder of `snapDirInvH` may log in between.
+- **Evidence.** A proof attempt (F1 part 2, stopped at its first write step). The sizing of the alternatives
+  (#50 7418077460, 7420186820): moving the claim out of the invariant for the prefix (option 1) fails on a graceful
+  restart (only the handle) and a crash mid-restart (the keep slot); pinning the claim's history during the prefix
+  (option 2) is crash-safe but cannot cover a graceful restart, where the stopped generation's snapshot handler
+  really runs `SaveDBFrom` concurrently (`examples/etcd/restart/restart3.go:164-170`, `raftSwap`; our driver's
+  concurrency, not etcd's).
+- **Proposed change.** No statement change: the paragraph corrected (the obstacle, the graceful race, the two fixes:
+  per-name ordering in the extension's shared mode, or a draining swap in the driver).
+- **Decision.** coordinator-E, #50 7420228192: stays a named `?` law; the extension change to be sized and proposed
+  on its own; the driver change is Upamanyu's (drivers are fixed).
 ## 2026-12-04 — the total `Member.JSONModelUnmarshal` spec, the stuck case a premise (json-member2)
 
 - **Specs** (internal, untrusted). `membership.Member.JSONModelUnmarshal.spec`, `membership.jdec_Member.spec`,
