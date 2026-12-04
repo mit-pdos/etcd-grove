@@ -427,7 +427,7 @@ theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
     (Q : OsState → OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
     (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
-    (hB4 : memberFirstCrash.law C cfg id (memberKeepFC C KeepF) Q) (hP : memberFirstCrash.law C cfg id (memberKeepP C cfg id) Q)
+    (hB4 : memberFirstCrash.law C cfg id (memberKeepFC C KeepF) Q) (hP : memberFirstCrash.law C cfg id (memberKeepP (GF := GF) C cfg id) Q)
     (hB : bkImage.memberBackend.law cfg id KeepB)
     (hBc : bkImage.memberBackend.law cfg id KeepBc) :
     etcd_dist.memberGen_crash.law C cfg id (memberKeepS C cfg id KeepF KeepB KeepBc) Q := by

@@ -440,7 +440,7 @@ theorem memberFirstCrash_split (C : etcd_dist.MemberCl)
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (Q : OsState → OsState → Prop)
     (hF : memberFirstCrashF.law C cfg id KeepB KeepBc Q) (hR : memberFirstCrashR.law C cfg id KeepB KeepBc Q) :
     memberFirstCrash.law C cfg id (memberKeepFC C (memberKeepFOf C cfg id KeepB KeepBc)) Q ∧
-    memberFirstCrash.law C cfg id (memberKeepP C cfg id) Q := by
+    memberFirstCrash.law C cfg id (memberKeepP (GF := GF) C cfg id) Q := by
   constructor
   · intro L L' V' hL hL'
     have hF' := hF L L' V' hL hL'
