@@ -16,6 +16,7 @@ module
 
 public import Proof.google_golang_org.grpc.InvGrpcSrvHead
 public import Proof.google_golang_org.grpc.InvGrpcRead
+public import Proof.encoding.base64.RoundTrip
 import all Proof.google_golang_org.grpc.InvGrpcCallLib
 
 @[expose] public section
@@ -41,6 +42,15 @@ theorem rawHead_prefix {k : w8} {q q0 y : List w8} (hq : q.length < 2 ^ 32) (hq0
   obtain ⟨hb, hz⟩ := List.append_inj hz (by simp)
   have hl : q.length = q0.length := be32_inj hq hq0 hb
   exact (List.append_inj hz hl).1
+
+/-- **`decodeMetadataHeader` decodes what grpc's client writes** for a `-bin` value
+(`encodeBinHeader`, `RawStdEncoding`): either decoder, by the text's length, gives the bytes back. -/
+theorem binHdrDec_b64Raw (d : List w8) : grpcHdr.binHdrDec (b64Raw d) = some d := by
+  unfold grpcHdr.binHdrDec
+  split
+  · rename_i h
+    exact base64.stdDec_rawStdEnc d (base64.rawStdEnc_len4 d h)
+  · exact base64.rawStdDec_rawStdEnc d
 
 /-! ## The metadata `operateHeaders` makes of the head (pure) -/
 
