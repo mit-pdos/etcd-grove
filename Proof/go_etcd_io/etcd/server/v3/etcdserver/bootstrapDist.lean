@@ -139,7 +139,10 @@ the fresh branch reads nothing of the leftovers (`Finalize` with no WAL only set
 backend after `bootstrap` holds the same data as on a fresh start, and the WAL is a new one. (B4 S17, 2026-12-04, Frans;
 Upamanyu #50 7416967665, conditional; a widening of the 2026-12-04 text, INTERIM until #85's proof of the fresh
 branch, which covers this case) A third case, a blank WAL whose name may not be durable (`walAreaUnnamedA`, a crash in `Create`'s
-rename-to-fsync window or its error-after-rename arm) with the data directory's pre-`Create` leftovers: `Exist` true
+rename-to-fsync window or after one of its two error-after-rename arms: `cleanupWAL`'s, which moves the WAL aside to
+`wal.broken.*`, and `renameWAL`'s `OpenDir` failure after a successful rename (`wal.go:376-379`), which `Create`
+returns before the `cleanupWAL` defer is installed, leaving the WAL at `dir`) with the data directory's pre-`Create`
+leftovers: `Exist` true
 takes the blank-WAL path above (`Discard` needs no durable name), `Exist` false the fresh one over a pre-`Create` `db`,
 whose `Create` removes a `wal.tmp` (a `wal.broken.*` stays, as after a fresh start's `cleanupWAL`). -/
 axiom bootstrap.wp_proof_dist [π : Net.NetProtoGS] : bootstrap.specDist (GF := GF) (hG := hG)
