@@ -115,9 +115,9 @@ def etcd_robust.spec : Prop :=
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
     -- initial-state assumption: `ETCD_VERIFY` unset or empty on every member (its value enables no check)
-    (HEnv : ∀ σ ∈ σs, σ.env go!"ETCD_VERIFY" = go!"")
+    (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
-    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
@@ -139,9 +139,9 @@ def etcd_robust_nocrash.spec : Prop :=
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
     -- initial-state assumption: `ETCD_VERIFY` unset or empty on every member (its value enables no check)
-    (HEnv : ∀ σ ∈ σs, σ.env go!"ETCD_VERIFY" = go!"")
+    (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
-    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
