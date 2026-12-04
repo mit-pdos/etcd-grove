@@ -103,6 +103,19 @@ theorem irrAp_E_id (c : IrrC) (bs : List w8) (h : ¬ c.id = 0) :
   rw [if_neg h]
   simp only [List.append_assoc]
 
+/-- The witness split: the message's own and its sub-messages'. -/
+theorem irrAp_fresh_split (l : Loc) (c : IrrC) (fr : Bool) :
+    (if fr then irrFresh (GF := GF) l c else True) ⊢
+      (if fr then pbFresh etcdserverpb.InternalRaftRequest l c.uf (irrSize c) else True) ∗ (if fr then irrSubFreshAt l c else True) := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro -
+    isplitl <;> itrivial
+  · simp only [↓reduceIte]
+    unfold irrFresh
+    iintro ⟨H1, H2⟩
+    iframe
+
 theorem irrAp_E_id0 (c : IrrC) (bs : List w8) (h : c.id = 0) : bs = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id))) := by
   rw [if_pos h]; simp
 
@@ -158,6 +171,29 @@ theorem irrAp_Enone_Range (c : IrrC) (hc : c.range = none) (bs : List w8) :
     bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id))) = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range) := by
   rw [hc]
   simp only [optLenEnc, List.append_nil]
+
+theorem irrAp_freshAtO_Range (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"Range"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrORange p c.range := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q1
+  subst e
+  iexact G1
+
+theorem irrAp_optFresh_Range (c : IrrC) (x : irrWRange.C) (hc : c.range = some x) (p : Loc) :
+    optFreshO (irrORange (GF := GF)) p c.range ⊢ rangeReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_Range (l : Loc) (c : IrrC) (p : Loc) (x : irrWRange.C) (hc : c.range = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"Range"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then rangeReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_Range l c p $$ HP H
+    iapply (irrAp_optFresh_Range c x hc p)
+    iexact G
 
 theorem irrAp_ro_Range (wp_Append : RangeRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : RangeReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWRange.marshals x) (hb : bs.length + rangeReqSize x < 2 ^ 48) :
@@ -225,6 +261,29 @@ theorem irrAp_Enone_Put (c : IrrC) (hc : c.put = none) (bs : List w8) :
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_Put (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"Put"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOPut p c.put := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q2
+  subst e
+  iexact G2
+
+theorem irrAp_optFresh_Put (c : IrrC) (x : irrWPut.C) (hc : c.put = some x) (p : Loc) :
+    optFreshO (irrOPut (GF := GF)) p c.put ⊢ putReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_Put (l : Loc) (c : IrrC) (p : Loc) (x : irrWPut.C) (hc : c.put = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"Put"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then putReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_Put l c p $$ HP H
+    iapply (irrAp_optFresh_Put c x hc p)
+    iexact G
+
 theorem irrAp_ro_Put (wp_Append : PutRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : PutReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWPut.marshals x) (hb : bs.length + putReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ putReqRoC (GF := GF) q x ∗
@@ -291,6 +350,29 @@ theorem irrAp_Enone_DeleteRange (c : IrrC) (hc : c.deleteRange = none) (bs : Lis
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_DeleteRange (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"DeleteRange"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrODeleteRange p c.deleteRange := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q3
+  subst e
+  iexact G3
+
+theorem irrAp_optFresh_DeleteRange (c : IrrC) (x : irrWDeleteRange.C) (hc : c.deleteRange = some x) (p : Loc) :
+    optFreshO (irrODeleteRange (GF := GF)) p c.deleteRange ⊢ delRangeReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_DeleteRange (l : Loc) (c : IrrC) (p : Loc) (x : irrWDeleteRange.C) (hc : c.deleteRange = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"DeleteRange"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then delRangeReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_DeleteRange l c p $$ HP H
+    iapply (irrAp_optFresh_DeleteRange c x hc p)
+    iexact G
+
 theorem irrAp_ro_DeleteRange (wp_Append : DeleteRangeRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : DelRangeReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWDeleteRange.marshals x) (hb : bs.length + delRangeReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ delRangeReqRoC (GF := GF) q x ∗
@@ -356,6 +438,29 @@ theorem irrAp_Enone_Txn (c : IrrC) (hc : c.txn = none) (bs : List w8) :
     bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange) = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn) := by
   rw [hc]
   simp only [optLenEnc, List.append_nil]
+
+theorem irrAp_freshAtO_Txn (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"Txn"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOTxn p c.txn := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q4
+  subst e
+  iexact G4
+
+theorem irrAp_optFresh_Txn (c : IrrC) (x : irrWTxn.C) (hc : c.txn = some x) (p : Loc) :
+    optFreshO (irrOTxn (GF := GF)) p c.txn ⊢ txnReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_Txn (l : Loc) (c : IrrC) (p : Loc) (x : irrWTxn.C) (hc : c.txn = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"Txn"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then txnReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_Txn l c p $$ HP H
+    iapply (irrAp_optFresh_Txn c x hc p)
+    iexact G
 
 theorem irrAp_ro_Txn (wp_Append : TxnRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : TxnReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWTxn.marshals x) (hb : bs.length + txnReqSize x < 2 ^ 48) :
@@ -425,6 +530,29 @@ theorem irrAp_Enone_Compaction (c : IrrC) (hc : c.compaction = none) (bs : List 
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_Compaction (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"Compaction"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOCompaction p c.compaction := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q5
+  subst e
+  iexact G5
+
+theorem irrAp_optFresh_Compaction (c : IrrC) (x : irrWCompaction.C) (hc : c.compaction = some x) (p : Loc) :
+    optFreshO (irrOCompaction (GF := GF)) p c.compaction ⊢ compactReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_Compaction (l : Loc) (c : IrrC) (p : Loc) (x : irrWCompaction.C) (hc : c.compaction = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"Compaction"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then compactReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_Compaction l c p $$ HP H
+    iapply (irrAp_optFresh_Compaction c x hc p)
+    iexact G
+
 theorem irrAp_ro_Compaction (wp_Append : CompactionRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : CompactReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWCompaction.marshals x) (hb : bs.length + compactReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ compactReqRoC (GF := GF) q x ∗
@@ -489,6 +617,29 @@ theorem irrAp_Enone_LeaseGrant (c : IrrC) (hc : c.leaseGrant = none) (bs : List 
     bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction) = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant) := by
   rw [hc]
   simp only [optLenEnc, List.append_nil]
+
+theorem irrAp_freshAtO_LeaseGrant (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"LeaseGrant"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOLeaseGrant p c.leaseGrant := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q6
+  subst e
+  iexact G6
+
+theorem irrAp_optFresh_LeaseGrant (c : IrrC) (x : irrWLeaseGrant.C) (hc : c.leaseGrant = some x) (p : Loc) :
+    optFreshO (irrOLeaseGrant (GF := GF)) p c.leaseGrant ⊢ leaseGrantReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_LeaseGrant (l : Loc) (c : IrrC) (p : Loc) (x : irrWLeaseGrant.C) (hc : c.leaseGrant = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"LeaseGrant"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then leaseGrantReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_LeaseGrant l c p $$ HP H
+    iapply (irrAp_optFresh_LeaseGrant c x hc p)
+    iexact G
 
 theorem irrAp_ro_LeaseGrant (wp_Append : LeaseGrantRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : LeaseGrantReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWLeaseGrant.marshals x) (hb : bs.length + leaseGrantReqSize x < 2 ^ 48) :
@@ -555,6 +706,29 @@ theorem irrAp_Enone_LeaseRevoke (c : IrrC) (hc : c.leaseRevoke = none) (bs : Lis
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_LeaseRevoke (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"LeaseRevoke"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOLeaseRevoke p c.leaseRevoke := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q7
+  subst e
+  iexact G7
+
+theorem irrAp_optFresh_LeaseRevoke (c : IrrC) (x : irrWLeaseRevoke.C) (hc : c.leaseRevoke = some x) (p : Loc) :
+    optFreshO (irrOLeaseRevoke (GF := GF)) p c.leaseRevoke ⊢ leaseRevokeReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_LeaseRevoke (l : Loc) (c : IrrC) (p : Loc) (x : irrWLeaseRevoke.C) (hc : c.leaseRevoke = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"LeaseRevoke"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then leaseRevokeReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_LeaseRevoke l c p $$ HP H
+    iapply (irrAp_optFresh_LeaseRevoke c x hc p)
+    iexact G
+
 theorem irrAp_ro_LeaseRevoke (wp_Append : LeaseRevokeRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : LeaseRevokeReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWLeaseRevoke.marshals x) (hb : bs.length + leaseRevokeReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ leaseRevokeReqRoC (GF := GF) q x ∗
@@ -620,6 +794,29 @@ theorem irrAp_Enone_Alarm (c : IrrC) (hc : c.alarm = none) (bs : List w8) :
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_Alarm (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"Alarm"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAlarm p c.alarm := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q8
+  subst e
+  iexact G8
+
+theorem irrAp_optFresh_Alarm (c : IrrC) (x : irrWAlarm.C) (hc : c.alarm = some x) (p : Loc) :
+    optFreshO (irrOAlarm (GF := GF)) p c.alarm ⊢ alarmReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_Alarm (l : Loc) (c : IrrC) (p : Loc) (x : irrWAlarm.C) (hc : c.alarm = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"Alarm"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then alarmReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_Alarm l c p $$ HP H
+    iapply (irrAp_optFresh_Alarm c x hc p)
+    iexact G
+
 theorem irrAp_ro_Alarm (wp_Append : AlarmRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AlarmReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAlarm.marshals x) (hb : bs.length + alarmReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ alarmReqRoC (GF := GF) q x ∗
@@ -684,6 +881,29 @@ theorem irrAp_Enone_LeaseCheckpoint (c : IrrC) (hc : c.leaseCheckpoint = none) (
     bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm) = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint) := by
   rw [hc]
   simp only [optLenEnc, List.append_nil]
+
+theorem irrAp_freshAtO_LeaseCheckpoint (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"LeaseCheckpoint"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOLeaseCheckpoint p c.leaseCheckpoint := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q9
+  subst e
+  iexact G9
+
+theorem irrAp_optFresh_LeaseCheckpoint (c : IrrC) (x : irrWLeaseCheckpoint.C) (hc : c.leaseCheckpoint = some x) (p : Loc) :
+    optFreshO (irrOLeaseCheckpoint (GF := GF)) p c.leaseCheckpoint ⊢ leaseCheckpointReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_LeaseCheckpoint (l : Loc) (c : IrrC) (p : Loc) (x : irrWLeaseCheckpoint.C) (hc : c.leaseCheckpoint = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"LeaseCheckpoint"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then leaseCheckpointReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_LeaseCheckpoint l c p $$ HP H
+    iapply (irrAp_optFresh_LeaseCheckpoint c x hc p)
+    iexact G
 
 theorem irrAp_ro_LeaseCheckpoint (wp_Append : LeaseCheckpointRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : LeaseCheckpointReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWLeaseCheckpoint.marshals x) (hb : bs.length + leaseCheckpointReqSize x < 2 ^ 48) :
@@ -762,6 +982,29 @@ theorem irrAp_Enone_Header (c : IrrC) (hc : c.header = none) (bs : List w8) :
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_Header (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"Header"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOHeader p c.header := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q10
+  subst e
+  iexact G10
+
+theorem irrAp_optFresh_Header (c : IrrC) (x : irrWHeader.C) (hc : c.header = some x) (p : Loc) :
+    optFreshO (irrOHeader (GF := GF)) p c.header ⊢ reqHeaderFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_Header (l : Loc) (c : IrrC) (p : Loc) (x : irrWHeader.C) (hc : c.header = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"Header"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then reqHeaderFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_Header l c p $$ HP H
+    iapply (irrAp_optFresh_Header c x hc p)
+    iexact G
+
 theorem irrAp_ro_Header (wp_Append : RequestHeader.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : ReqHeaderC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWHeader.marshals x) (hb : bs.length + reqHeaderSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ reqHeaderRoC (GF := GF) q x ∗
@@ -826,6 +1069,29 @@ theorem irrAp_Enone_AuthEnable (c : IrrC) (hc : c.authEnable = none) (bs : List 
     bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header) = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable) := by
   rw [hc]
   simp only [optLenEnc, List.append_nil]
+
+theorem irrAp_freshAtO_AuthEnable (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthEnable"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthEnable p c.authEnable := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q11
+  subst e
+  iexact G11
+
+theorem irrAp_optFresh_AuthEnable (c : IrrC) (x : irrWAuthEnable.C) (hc : c.authEnable = some x) (p : Loc) :
+    optFreshO (irrOAuthEnable (GF := GF)) p c.authEnable ⊢ authEnableReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthEnable (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthEnable.C) (hc : c.authEnable = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthEnable"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authEnableReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthEnable l c p $$ HP H
+    iapply (irrAp_optFresh_AuthEnable c x hc p)
+    iexact G
 
 theorem irrAp_ro_AuthEnable (wp_Append : AuthEnableRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthEnableReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthEnable.marshals x) (hb : bs.length + authEnableReqSize x < 2 ^ 48) :
@@ -892,6 +1158,29 @@ theorem irrAp_Enone_AuthDisable (c : IrrC) (hc : c.authDisable = none) (bs : Lis
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_AuthDisable (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthDisable"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthDisable p c.authDisable := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q12
+  subst e
+  iexact G12
+
+theorem irrAp_optFresh_AuthDisable (c : IrrC) (x : irrWAuthDisable.C) (hc : c.authDisable = some x) (p : Loc) :
+    optFreshO (irrOAuthDisable (GF := GF)) p c.authDisable ⊢ authDisableReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthDisable (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthDisable.C) (hc : c.authDisable = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthDisable"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authDisableReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthDisable l c p $$ HP H
+    iapply (irrAp_optFresh_AuthDisable c x hc p)
+    iexact G
+
 theorem irrAp_ro_AuthDisable (wp_Append : AuthDisableRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthDisableReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthDisable.marshals x) (hb : bs.length + authDisableReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ authDisableReqRoC (GF := GF) q x ∗
@@ -956,6 +1245,29 @@ theorem irrAp_Enone_Authenticate (c : IrrC) (hc : c.authenticate = none) (bs : L
     bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable) = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate) := by
   rw [hc]
   simp only [optLenEnc, List.append_nil]
+
+theorem irrAp_freshAtO_Authenticate (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"Authenticate"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthenticate p c.authenticate := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q13
+  subst e
+  iexact G13
+
+theorem irrAp_optFresh_Authenticate (c : IrrC) (x : irrWAuthenticate.C) (hc : c.authenticate = some x) (p : Loc) :
+    optFreshO (irrOAuthenticate (GF := GF)) p c.authenticate ⊢ internalAuthReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_Authenticate (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthenticate.C) (hc : c.authenticate = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"Authenticate"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then internalAuthReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_Authenticate l c p $$ HP H
+    iapply (irrAp_optFresh_Authenticate c x hc p)
+    iexact G
 
 theorem irrAp_ro_Authenticate (wp_Append : InternalAuthenticateRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : InternalAuthReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthenticate.marshals x) (hb : bs.length + internalAuthReqSize x < 2 ^ 48) :
@@ -1022,6 +1334,29 @@ theorem irrAp_Enone_AuthStatus (c : IrrC) (hc : c.authStatus = none) (bs : List 
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_AuthStatus (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthStatus"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthStatus p c.authStatus := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q14
+  subst e
+  iexact G14
+
+theorem irrAp_optFresh_AuthStatus (c : IrrC) (x : irrWAuthStatus.C) (hc : c.authStatus = some x) (p : Loc) :
+    optFreshO (irrOAuthStatus (GF := GF)) p c.authStatus ⊢ authStatusReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthStatus (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthStatus.C) (hc : c.authStatus = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthStatus"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authStatusReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthStatus l c p $$ HP H
+    iapply (irrAp_optFresh_AuthStatus c x hc p)
+    iexact G
+
 theorem irrAp_ro_AuthStatus (wp_Append : AuthStatusRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthStatusReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthStatus.marshals x) (hb : bs.length + authStatusReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ authStatusReqRoC (GF := GF) q x ∗
@@ -1086,6 +1421,29 @@ theorem irrAp_Enone_AuthUserAdd (c : IrrC) (hc : c.authUserAdd = none) (bs : Lis
     bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus) = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd) := by
   rw [hc]
   simp only [optLenEnc, List.append_nil]
+
+theorem irrAp_freshAtO_AuthUserAdd (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthUserAdd"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthUserAdd p c.authUserAdd := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q15
+  subst e
+  iexact G15
+
+theorem irrAp_optFresh_AuthUserAdd (c : IrrC) (x : irrWAuthUserAdd.C) (hc : c.authUserAdd = some x) (p : Loc) :
+    optFreshO (irrOAuthUserAdd (GF := GF)) p c.authUserAdd ⊢ authUserAddReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthUserAdd (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthUserAdd.C) (hc : c.authUserAdd = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthUserAdd"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authUserAddReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthUserAdd l c p $$ HP H
+    iapply (irrAp_optFresh_AuthUserAdd c x hc p)
+    iexact G
 
 theorem irrAp_ro_AuthUserAdd (wp_Append : AuthUserAddRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthUserAddReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthUserAdd.marshals x) (hb : bs.length + authUserAddReqSize x < 2 ^ 48) :
@@ -1162,6 +1520,29 @@ theorem irrAp_Enone_AuthUserDelete (c : IrrC) (hc : c.authUserDelete = none) (bs
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_AuthUserDelete (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthUserDelete"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthUserDelete p c.authUserDelete := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q16
+  subst e
+  iexact G16
+
+theorem irrAp_optFresh_AuthUserDelete (c : IrrC) (x : irrWAuthUserDelete.C) (hc : c.authUserDelete = some x) (p : Loc) :
+    optFreshO (irrOAuthUserDelete (GF := GF)) p c.authUserDelete ⊢ authUserDeleteReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthUserDelete (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthUserDelete.C) (hc : c.authUserDelete = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthUserDelete"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authUserDeleteReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthUserDelete l c p $$ HP H
+    iapply (irrAp_optFresh_AuthUserDelete c x hc p)
+    iexact G
+
 theorem irrAp_ro_AuthUserDelete (wp_Append : AuthUserDeleteRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthUserDeleteReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthUserDelete.marshals x) (hb : bs.length + authUserDeleteReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ authUserDeleteReqRoC (GF := GF) q x ∗
@@ -1226,6 +1607,29 @@ theorem irrAp_Enone_AuthUserGet (c : IrrC) (hc : c.authUserGet = none) (bs : Lis
     bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete) = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet) := by
   rw [hc]
   simp only [optLenEnc, List.append_nil]
+
+theorem irrAp_freshAtO_AuthUserGet (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthUserGet"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthUserGet p c.authUserGet := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q17
+  subst e
+  iexact G17
+
+theorem irrAp_optFresh_AuthUserGet (c : IrrC) (x : irrWAuthUserGet.C) (hc : c.authUserGet = some x) (p : Loc) :
+    optFreshO (irrOAuthUserGet (GF := GF)) p c.authUserGet ⊢ authUserGetReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthUserGet (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthUserGet.C) (hc : c.authUserGet = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthUserGet"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authUserGetReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthUserGet l c p $$ HP H
+    iapply (irrAp_optFresh_AuthUserGet c x hc p)
+    iexact G
 
 theorem irrAp_ro_AuthUserGet (wp_Append : AuthUserGetRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthUserGetReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthUserGet.marshals x) (hb : bs.length + authUserGetReqSize x < 2 ^ 48) :
@@ -1292,6 +1696,29 @@ theorem irrAp_Enone_AuthUserChangePassword (c : IrrC) (hc : c.authUserChangePass
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_AuthUserChangePassword (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthUserChangePassword"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthUserChangePassword p c.authUserChangePassword := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q18
+  subst e
+  iexact G18
+
+theorem irrAp_optFresh_AuthUserChangePassword (c : IrrC) (x : irrWAuthUserChangePassword.C) (hc : c.authUserChangePassword = some x) (p : Loc) :
+    optFreshO (irrOAuthUserChangePassword (GF := GF)) p c.authUserChangePassword ⊢ authUserChangePasswordReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthUserChangePassword (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthUserChangePassword.C) (hc : c.authUserChangePassword = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthUserChangePassword"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authUserChangePasswordReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthUserChangePassword l c p $$ HP H
+    iapply (irrAp_optFresh_AuthUserChangePassword c x hc p)
+    iexact G
+
 theorem irrAp_ro_AuthUserChangePassword (wp_Append : AuthUserChangePasswordRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthUserChangePasswordReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthUserChangePassword.marshals x) (hb : bs.length + authUserChangePasswordReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ authUserChangePasswordReqRoC (GF := GF) q x ∗
@@ -1356,6 +1783,29 @@ theorem irrAp_Enone_AuthUserGrantRole (c : IrrC) (hc : c.authUserGrantRole = non
     bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword) = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole) := by
   rw [hc]
   simp only [optLenEnc, List.append_nil]
+
+theorem irrAp_freshAtO_AuthUserGrantRole (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthUserGrantRole"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthUserGrantRole p c.authUserGrantRole := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q19
+  subst e
+  iexact G19
+
+theorem irrAp_optFresh_AuthUserGrantRole (c : IrrC) (x : irrWAuthUserGrantRole.C) (hc : c.authUserGrantRole = some x) (p : Loc) :
+    optFreshO (irrOAuthUserGrantRole (GF := GF)) p c.authUserGrantRole ⊢ authUserGrantRoleReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthUserGrantRole (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthUserGrantRole.C) (hc : c.authUserGrantRole = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthUserGrantRole"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authUserGrantRoleReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthUserGrantRole l c p $$ HP H
+    iapply (irrAp_optFresh_AuthUserGrantRole c x hc p)
+    iexact G
 
 theorem irrAp_ro_AuthUserGrantRole (wp_Append : AuthUserGrantRoleRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthUserGrantRoleReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthUserGrantRole.marshals x) (hb : bs.length + authUserGrantRoleReqSize x < 2 ^ 48) :
@@ -1422,6 +1872,29 @@ theorem irrAp_Enone_AuthUserRevokeRole (c : IrrC) (hc : c.authUserRevokeRole = n
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_AuthUserRevokeRole (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthUserRevokeRole"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthUserRevokeRole p c.authUserRevokeRole := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q20
+  subst e
+  iexact G20
+
+theorem irrAp_optFresh_AuthUserRevokeRole (c : IrrC) (x : irrWAuthUserRevokeRole.C) (hc : c.authUserRevokeRole = some x) (p : Loc) :
+    optFreshO (irrOAuthUserRevokeRole (GF := GF)) p c.authUserRevokeRole ⊢ authUserRevokeRoleReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthUserRevokeRole (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthUserRevokeRole.C) (hc : c.authUserRevokeRole = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthUserRevokeRole"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authUserRevokeRoleReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthUserRevokeRole l c p $$ HP H
+    iapply (irrAp_optFresh_AuthUserRevokeRole c x hc p)
+    iexact G
+
 theorem irrAp_ro_AuthUserRevokeRole (wp_Append : AuthUserRevokeRoleRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthUserRevokeRoleReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthUserRevokeRole.marshals x) (hb : bs.length + authUserRevokeRoleReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ authUserRevokeRoleReqRoC (GF := GF) q x ∗
@@ -1486,6 +1959,29 @@ theorem irrAp_Enone_AuthUserList (c : IrrC) (hc : c.authUserList = none) (bs : L
     bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole) = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList) := by
   rw [hc]
   simp only [optLenEnc, List.append_nil]
+
+theorem irrAp_freshAtO_AuthUserList (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthUserList"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthUserList p c.authUserList := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q21
+  subst e
+  iexact G21
+
+theorem irrAp_optFresh_AuthUserList (c : IrrC) (x : irrWAuthUserList.C) (hc : c.authUserList = some x) (p : Loc) :
+    optFreshO (irrOAuthUserList (GF := GF)) p c.authUserList ⊢ authUserListReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthUserList (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthUserList.C) (hc : c.authUserList = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthUserList"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authUserListReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthUserList l c p $$ HP H
+    iapply (irrAp_optFresh_AuthUserList c x hc p)
+    iexact G
 
 theorem irrAp_ro_AuthUserList (wp_Append : AuthUserListRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthUserListReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthUserList.marshals x) (hb : bs.length + authUserListReqSize x < 2 ^ 48) :
@@ -1552,6 +2048,29 @@ theorem irrAp_Enone_AuthRoleList (c : IrrC) (hc : c.authRoleList = none) (bs : L
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_AuthRoleList (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthRoleList"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthRoleList p c.authRoleList := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q22
+  subst e
+  iexact G22
+
+theorem irrAp_optFresh_AuthRoleList (c : IrrC) (x : irrWAuthRoleList.C) (hc : c.authRoleList = some x) (p : Loc) :
+    optFreshO (irrOAuthRoleList (GF := GF)) p c.authRoleList ⊢ authRoleListReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthRoleList (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthRoleList.C) (hc : c.authRoleList = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthRoleList"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authRoleListReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthRoleList l c p $$ HP H
+    iapply (irrAp_optFresh_AuthRoleList c x hc p)
+    iexact G
+
 theorem irrAp_ro_AuthRoleList (wp_Append : AuthRoleListRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthRoleListReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthRoleList.marshals x) (hb : bs.length + authRoleListReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ authRoleListReqRoC (GF := GF) q x ∗
@@ -1616,6 +2135,29 @@ theorem irrAp_Enone_AuthRoleAdd (c : IrrC) (hc : c.authRoleAdd = none) (bs : Lis
     bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList) = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd) := by
   rw [hc]
   simp only [optLenEnc, List.append_nil]
+
+theorem irrAp_freshAtO_AuthRoleAdd (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthRoleAdd"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthRoleAdd p c.authRoleAdd := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q23
+  subst e
+  iexact G23
+
+theorem irrAp_optFresh_AuthRoleAdd (c : IrrC) (x : irrWAuthRoleAdd.C) (hc : c.authRoleAdd = some x) (p : Loc) :
+    optFreshO (irrOAuthRoleAdd (GF := GF)) p c.authRoleAdd ⊢ authRoleAddReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthRoleAdd (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthRoleAdd.C) (hc : c.authRoleAdd = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthRoleAdd"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authRoleAddReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthRoleAdd l c p $$ HP H
+    iapply (irrAp_optFresh_AuthRoleAdd c x hc p)
+    iexact G
 
 theorem irrAp_ro_AuthRoleAdd (wp_Append : AuthRoleAddRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthRoleAddReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthRoleAdd.marshals x) (hb : bs.length + authRoleAddReqSize x < 2 ^ 48) :
@@ -1682,6 +2224,29 @@ theorem irrAp_Enone_AuthRoleDelete (c : IrrC) (hc : c.authRoleDelete = none) (bs
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_AuthRoleDelete (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthRoleDelete"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthRoleDelete p c.authRoleDelete := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q24
+  subst e
+  iexact G24
+
+theorem irrAp_optFresh_AuthRoleDelete (c : IrrC) (x : irrWAuthRoleDelete.C) (hc : c.authRoleDelete = some x) (p : Loc) :
+    optFreshO (irrOAuthRoleDelete (GF := GF)) p c.authRoleDelete ⊢ authRoleDeleteReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthRoleDelete (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthRoleDelete.C) (hc : c.authRoleDelete = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthRoleDelete"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authRoleDeleteReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthRoleDelete l c p $$ HP H
+    iapply (irrAp_optFresh_AuthRoleDelete c x hc p)
+    iexact G
+
 theorem irrAp_ro_AuthRoleDelete (wp_Append : AuthRoleDeleteRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthRoleDeleteReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthRoleDelete.marshals x) (hb : bs.length + authRoleDeleteReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ authRoleDeleteReqRoC (GF := GF) q x ∗
@@ -1747,6 +2312,29 @@ theorem irrAp_Enone_AuthRoleGet (c : IrrC) (hc : c.authRoleGet = none) (bs : Lis
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_AuthRoleGet (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthRoleGet"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthRoleGet p c.authRoleGet := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q25
+  subst e
+  iexact G25
+
+theorem irrAp_optFresh_AuthRoleGet (c : IrrC) (x : irrWAuthRoleGet.C) (hc : c.authRoleGet = some x) (p : Loc) :
+    optFreshO (irrOAuthRoleGet (GF := GF)) p c.authRoleGet ⊢ authRoleGetReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthRoleGet (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthRoleGet.C) (hc : c.authRoleGet = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthRoleGet"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authRoleGetReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthRoleGet l c p $$ HP H
+    iapply (irrAp_optFresh_AuthRoleGet c x hc p)
+    iexact G
+
 theorem irrAp_ro_AuthRoleGet (wp_Append : AuthRoleGetRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthRoleGetReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthRoleGet.marshals x) (hb : bs.length + authRoleGetReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ authRoleGetReqRoC (GF := GF) q x ∗
@@ -1811,6 +2399,29 @@ theorem irrAp_Enone_AuthRoleGrantPermission (c : IrrC) (hc : c.authRoleGrantPerm
     bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd ++ optLenEnc 1201 irrWAuthRoleDelete c.authRoleDelete ++ optLenEnc 1202 irrWAuthRoleGet c.authRoleGet) = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd ++ optLenEnc 1201 irrWAuthRoleDelete c.authRoleDelete ++ optLenEnc 1202 irrWAuthRoleGet c.authRoleGet ++ optLenEnc 1203 irrWAuthRoleGrantPermission c.authRoleGrantPermission) := by
   rw [hc]
   simp only [optLenEnc, List.append_nil]
+
+theorem irrAp_freshAtO_AuthRoleGrantPermission (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthRoleGrantPermission"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthRoleGrantPermission p c.authRoleGrantPermission := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q26
+  subst e
+  iexact G26
+
+theorem irrAp_optFresh_AuthRoleGrantPermission (c : IrrC) (x : irrWAuthRoleGrantPermission.C) (hc : c.authRoleGrantPermission = some x) (p : Loc) :
+    optFreshO (irrOAuthRoleGrantPermission (GF := GF)) p c.authRoleGrantPermission ⊢ authRoleGrantPermissionReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthRoleGrantPermission (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthRoleGrantPermission.C) (hc : c.authRoleGrantPermission = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthRoleGrantPermission"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authRoleGrantPermissionReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthRoleGrantPermission l c p $$ HP H
+    iapply (irrAp_optFresh_AuthRoleGrantPermission c x hc p)
+    iexact G
 
 theorem irrAp_ro_AuthRoleGrantPermission (wp_Append : AuthRoleGrantPermissionRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthRoleGrantPermissionReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthRoleGrantPermission.marshals x) (hb : bs.length + authRoleGrantPermissionReqSize x < 2 ^ 48) :
@@ -1887,6 +2498,29 @@ theorem irrAp_Enone_AuthRoleRevokePermission (c : IrrC) (hc : c.authRoleRevokePe
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_AuthRoleRevokePermission (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthRoleRevokePermission"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOAuthRoleRevokePermission p c.authRoleRevokePermission := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q27
+  subst e
+  iexact G27
+
+theorem irrAp_optFresh_AuthRoleRevokePermission (c : IrrC) (x : irrWAuthRoleRevokePermission.C) (hc : c.authRoleRevokePermission = some x) (p : Loc) :
+    optFreshO (irrOAuthRoleRevokePermission (GF := GF)) p c.authRoleRevokePermission ⊢ authRoleRevokePermissionReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_AuthRoleRevokePermission (l : Loc) (c : IrrC) (p : Loc) (x : irrWAuthRoleRevokePermission.C) (hc : c.authRoleRevokePermission = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"AuthRoleRevokePermission"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then authRoleRevokePermissionReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_AuthRoleRevokePermission l c p $$ HP H
+    iapply (irrAp_optFresh_AuthRoleRevokePermission c x hc p)
+    iexact G
+
 theorem irrAp_ro_AuthRoleRevokePermission (wp_Append : AuthRoleRevokePermissionRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : AuthRoleRevokePermissionReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWAuthRoleRevokePermission.marshals x) (hb : bs.length + authRoleRevokePermissionReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ authRoleRevokePermissionReqRoC (GF := GF) q x ∗
@@ -1953,6 +2587,29 @@ theorem irrAp_Enone_ClusterVersionSet (c : IrrC) (hc : c.clusterVersionSet = non
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_ClusterVersionSet (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"ClusterVersionSet"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOClusterVersionSet p c.clusterVersionSet := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q28
+  subst e
+  iexact G28
+
+theorem irrAp_optFresh_ClusterVersionSet (c : IrrC) (x : irrWClusterVersionSet.C) (hc : c.clusterVersionSet = some x) (p : Loc) :
+    optFreshO (irrOClusterVersionSet (GF := GF)) p c.clusterVersionSet ⊢ clusterVersionSetReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_ClusterVersionSet (l : Loc) (c : IrrC) (p : Loc) (x : irrWClusterVersionSet.C) (hc : c.clusterVersionSet = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"ClusterVersionSet"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then clusterVersionSetReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_ClusterVersionSet l c p $$ HP H
+    iapply (irrAp_optFresh_ClusterVersionSet c x hc p)
+    iexact G
+
 theorem irrAp_ro_ClusterVersionSet (wp_Append : ClusterVersionSetRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : ClusterVersionSetReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWClusterVersionSet.marshals x) (hb : bs.length + clusterVersionSetReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ clusterVersionSetReqRoC (GF := GF) q x ∗
@@ -2017,6 +2674,29 @@ theorem irrAp_Enone_ClusterMemberAttrSet (c : IrrC) (hc : c.clusterMemberAttrSet
     bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd ++ optLenEnc 1201 irrWAuthRoleDelete c.authRoleDelete ++ optLenEnc 1202 irrWAuthRoleGet c.authRoleGet ++ optLenEnc 1203 irrWAuthRoleGrantPermission c.authRoleGrantPermission ++ optLenEnc 1204 irrWAuthRoleRevokePermission c.authRoleRevokePermission ++ optLenEnc 1300 irrWClusterVersionSet c.clusterVersionSet) = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd ++ optLenEnc 1201 irrWAuthRoleDelete c.authRoleDelete ++ optLenEnc 1202 irrWAuthRoleGet c.authRoleGet ++ optLenEnc 1203 irrWAuthRoleGrantPermission c.authRoleGrantPermission ++ optLenEnc 1204 irrWAuthRoleRevokePermission c.authRoleRevokePermission ++ optLenEnc 1300 irrWClusterVersionSet c.clusterVersionSet ++ optLenEnc 1301 irrWClusterMemberAttrSet c.clusterMemberAttrSet) := by
   rw [hc]
   simp only [optLenEnc, List.append_nil]
+
+theorem irrAp_freshAtO_ClusterMemberAttrSet (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"ClusterMemberAttrSet"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrOClusterMemberAttrSet p c.clusterMemberAttrSet := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q29
+  subst e
+  iexact G29
+
+theorem irrAp_optFresh_ClusterMemberAttrSet (c : IrrC) (x : irrWClusterMemberAttrSet.C) (hc : c.clusterMemberAttrSet = some x) (p : Loc) :
+    optFreshO (irrOClusterMemberAttrSet (GF := GF)) p c.clusterMemberAttrSet ⊢ clusterMemberAttrSetReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_ClusterMemberAttrSet (l : Loc) (c : IrrC) (p : Loc) (x : irrWClusterMemberAttrSet.C) (hc : c.clusterMemberAttrSet = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"ClusterMemberAttrSet"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then clusterMemberAttrSetReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_ClusterMemberAttrSet l c p $$ HP H
+    iapply (irrAp_optFresh_ClusterMemberAttrSet c x hc p)
+    iexact G
 
 theorem irrAp_ro_ClusterMemberAttrSet (wp_Append : ClusterMemberAttrSetRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : ClusterMemberAttrSetReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWClusterMemberAttrSet.marshals x) (hb : bs.length + clusterMemberAttrSetReqSize x < 2 ^ 48) :
@@ -2093,6 +2773,29 @@ theorem irrAp_Enone_DowngradeInfoSet (c : IrrC) (hc : c.downgradeInfoSet = none)
   rw [hc]
   simp only [optLenEnc, List.append_nil]
 
+theorem irrAp_freshAtO_DowngradeInfoSet (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"DowngradeInfoSet"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrODowngradeInfoSet p c.downgradeInfoSet := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q30
+  subst e
+  iexact G30
+
+theorem irrAp_optFresh_DowngradeInfoSet (c : IrrC) (x : irrWDowngradeInfoSet.C) (hc : c.downgradeInfoSet = some x) (p : Loc) :
+    optFreshO (irrODowngradeInfoSet (GF := GF)) p c.downgradeInfoSet ⊢ downgradeInfoSetReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_DowngradeInfoSet (l : Loc) (c : IrrC) (p : Loc) (x : irrWDowngradeInfoSet.C) (hc : c.downgradeInfoSet = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"DowngradeInfoSet"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then downgradeInfoSetReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_DowngradeInfoSet l c p $$ HP H
+    iapply (irrAp_optFresh_DowngradeInfoSet c x hc p)
+    iexact G
+
 theorem irrAp_ro_DowngradeInfoSet (wp_Append : DowngradeInfoSetRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : DowngradeInfoSetReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWDowngradeInfoSet.marshals x) (hb : bs.length + downgradeInfoSetReqSize x < 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ downgradeInfoSetReqRoC (GF := GF) q x ∗
@@ -2157,6 +2860,29 @@ theorem irrAp_Enone_DowngradeVersionTest (c : IrrC) (hc : c.downgradeVersionTest
     bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd ++ optLenEnc 1201 irrWAuthRoleDelete c.authRoleDelete ++ optLenEnc 1202 irrWAuthRoleGet c.authRoleGet ++ optLenEnc 1203 irrWAuthRoleGrantPermission c.authRoleGrantPermission ++ optLenEnc 1204 irrWAuthRoleRevokePermission c.authRoleRevokePermission ++ optLenEnc 1300 irrWClusterVersionSet c.clusterVersionSet ++ optLenEnc 1301 irrWClusterMemberAttrSet c.clusterMemberAttrSet ++ optLenEnc 1302 irrWDowngradeInfoSet c.downgradeInfoSet) = bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd ++ optLenEnc 1201 irrWAuthRoleDelete c.authRoleDelete ++ optLenEnc 1202 irrWAuthRoleGet c.authRoleGet ++ optLenEnc 1203 irrWAuthRoleGrantPermission c.authRoleGrantPermission ++ optLenEnc 1204 irrWAuthRoleRevokePermission c.authRoleRevokePermission ++ optLenEnc 1300 irrWClusterVersionSet c.clusterVersionSet ++ optLenEnc 1301 irrWClusterMemberAttrSet c.clusterMemberAttrSet ++ optLenEnc 1302 irrWDowngradeInfoSet c.downgradeInfoSet ++ optLenEnc 9900 irrWDowngradeVersionTest c.downgradeVersionTest) := by
   rw [hc]
   simp only [optLenEnc, List.append_nil]
+
+theorem irrAp_freshAtO_DowngradeVersionTest (l : Loc) (c : IrrC) (p : Loc) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"DowngradeVersionTest"] ↦□ p : IProp GF) -∗ irrSubFreshAt l c -∗ optFreshO irrODowngradeVersionTest p c.downgradeVersionTest := by
+  unfold irrSubFreshAt
+  iintro #HP ⟨⟨%q1, #Q1, #G1⟩, ⟨%q2, #Q2, #G2⟩, ⟨%q3, #Q3, #G3⟩, ⟨%q4, #Q4, #G4⟩, ⟨%q5, #Q5, #G5⟩, ⟨%q6, #Q6, #G6⟩, ⟨%q7, #Q7, #G7⟩, ⟨%q8, #Q8, #G8⟩, ⟨%q9, #Q9, #G9⟩, ⟨%q10, #Q10, #G10⟩, ⟨%q11, #Q11, #G11⟩, ⟨%q12, #Q12, #G12⟩, ⟨%q13, #Q13, #G13⟩, ⟨%q14, #Q14, #G14⟩, ⟨%q15, #Q15, #G15⟩, ⟨%q16, #Q16, #G16⟩, ⟨%q17, #Q17, #G17⟩, ⟨%q18, #Q18, #G18⟩, ⟨%q19, #Q19, #G19⟩, ⟨%q20, #Q20, #G20⟩, ⟨%q21, #Q21, #G21⟩, ⟨%q22, #Q22, #G22⟩, ⟨%q23, #Q23, #G23⟩, ⟨%q24, #Q24, #G24⟩, ⟨%q25, #Q25, #G25⟩, ⟨%q26, #Q26, #G26⟩, ⟨%q27, #Q27, #G27⟩, ⟨%q28, #Q28, #G28⟩, ⟨%q29, #Q29, #G29⟩, ⟨%q30, #Q30, #G30⟩, ⟨%q31, #Q31, #G31⟩⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HP Q31
+  subst e
+  iexact G31
+
+theorem irrAp_optFresh_DowngradeVersionTest (c : IrrC) (x : irrWDowngradeVersionTest.C) (hc : c.downgradeVersionTest = some x) (p : Loc) :
+    optFreshO (irrODowngradeVersionTest (GF := GF)) p c.downgradeVersionTest ⊢ downgradeVersionTestReqFresh p x := by
+  rw [hc]; exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrAp_freshAt_DowngradeVersionTest (l : Loc) (c : IrrC) (p : Loc) (x : irrWDowngradeVersionTest.C) (hc : c.downgradeVersionTest = some x) (cached : Bool) :
+    (l.[etcdserverpb.InternalRaftRequest, go!"DowngradeVersionTest"] ↦□ p : IProp GF) -∗ (if cached then irrSubFreshAt l c else True) -∗
+      (if cached then downgradeVersionTestReqFresh p x else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte]
+    iintro #HP #H
+    ihave #G := irrAp_freshAtO_DowngradeVersionTest l c p $$ HP H
+    iapply (irrAp_optFresh_DowngradeVersionTest c x hc p)
+    iexact G
 
 theorem irrAp_ro_DowngradeVersionTest (wp_Append : DowngradeVersionTestRequest.PbModelAppend.spec (GF := GF) (hG := hG)) (q : Loc) (x : DowngradeVersionTestReqC)
     (b : GoSlice) (bs : List w8) (cached : Bool) (hm : irrWDowngradeVersionTest.marshals x) (hb : bs.length + downgradeVersionTestReqSize x < 2 ^ 48) :
@@ -3944,6 +4670,1767 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
     isplitr
     · iexact HRO
     iexists du; iexact HUs
+  iframe
+
+set_option maxHeartbeats 400000000 in
+theorem InternalRaftRequest.PbModelAppend.wp_proofRo
+    (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
+    (wp_AppendVarint : models_lab.pbcodec.AppendVarint.spec (GF := GF) (hG := hG))
+    (wp_RangeRequestSize : RangeRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_PutRequestSize : PutRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_DeleteRangeRequestSize : DeleteRangeRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_TxnRequestSize : TxnRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_CompactionRequestSize : CompactionRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_LeaseGrantRequestSize : LeaseGrantRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_LeaseRevokeRequestSize : LeaseRevokeRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AlarmRequestSize : AlarmRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_LeaseCheckpointRequestSize : LeaseCheckpointRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_RequestHeaderSize : RequestHeader.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthEnableRequestSize : AuthEnableRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthDisableRequestSize : AuthDisableRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_InternalAuthenticateRequestSize : InternalAuthenticateRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthStatusRequestSize : AuthStatusRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthUserAddRequestSize : AuthUserAddRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthUserDeleteRequestSize : AuthUserDeleteRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthUserGetRequestSize : AuthUserGetRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthUserChangePasswordRequestSize : AuthUserChangePasswordRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthUserGrantRoleRequestSize : AuthUserGrantRoleRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthUserRevokeRoleRequestSize : AuthUserRevokeRoleRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthUserListRequestSize : AuthUserListRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthRoleListRequestSize : AuthRoleListRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthRoleAddRequestSize : AuthRoleAddRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthRoleDeleteRequestSize : AuthRoleDeleteRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthRoleGetRequestSize : AuthRoleGetRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthRoleGrantPermissionRequestSize : AuthRoleGrantPermissionRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_AuthRoleRevokePermissionRequestSize : AuthRoleRevokePermissionRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_ClusterVersionSetRequestSize : ClusterVersionSetRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_ClusterMemberAttrSetRequestSize : ClusterMemberAttrSetRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_DowngradeInfoSetRequestSize : DowngradeInfoSetRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_DowngradeVersionTestRequestSize : DowngradeVersionTestRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_RangeRequestAppend : RangeRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_PutRequestAppend : PutRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_DeleteRangeRequestAppend : DeleteRangeRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_TxnRequestAppend : TxnRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_CompactionRequestAppend : CompactionRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_LeaseGrantRequestAppend : LeaseGrantRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_LeaseRevokeRequestAppend : LeaseRevokeRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AlarmRequestAppend : AlarmRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_LeaseCheckpointRequestAppend : LeaseCheckpointRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_RequestHeaderAppend : RequestHeader.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthEnableRequestAppend : AuthEnableRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthDisableRequestAppend : AuthDisableRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_InternalAuthenticateRequestAppend : InternalAuthenticateRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthStatusRequestAppend : AuthStatusRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthUserAddRequestAppend : AuthUserAddRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthUserDeleteRequestAppend : AuthUserDeleteRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthUserGetRequestAppend : AuthUserGetRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthUserChangePasswordRequestAppend : AuthUserChangePasswordRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthUserGrantRoleRequestAppend : AuthUserGrantRoleRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthUserRevokeRoleRequestAppend : AuthUserRevokeRoleRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthUserListRequestAppend : AuthUserListRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthRoleListRequestAppend : AuthRoleListRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthRoleAddRequestAppend : AuthRoleAddRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthRoleDeleteRequestAppend : AuthRoleDeleteRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthRoleGetRequestAppend : AuthRoleGetRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthRoleGrantPermissionRequestAppend : AuthRoleGrantPermissionRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_AuthRoleRevokePermissionRequestAppend : AuthRoleRevokePermissionRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_ClusterVersionSetRequestAppend : ClusterVersionSetRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_ClusterMemberAttrSetRequestAppend : ClusterMemberAttrSetRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_DowngradeInfoSetRequestAppend : DowngradeInfoSetRequest.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_DowngradeVersionTestRequestAppend : DowngradeVersionTestRequest.PbModelAppend.spec (GF := GF) (hG := hG)) :
+    InternalRaftRequest.PbModelAppend.specRo (GF := GF) (hG := hG) := by
+  intro l c b bs cached hstr hbnd
+  wp_start as ⟨#Hro, #Hfr, Hb, Hcap⟩
+  obtain ⟨hs1, hs2, hs3, hs4, hs5, hs6, hs7, hs8, hs9, hs10, hs11, hs12, hs13, hs14, hs15, hs16, hs17, hs18, hs19, hs20, hs21, hs22, hs23, hs24, hs25, hs26, hs27, hs28, hs29, hs30, hs31⟩ := hstr
+  iunfold irrRoC at Hro
+  icases Hro with ⟨%Hl0, #Hsubs, #Hpb, %Huf⟩
+  iunfold irrSubs at Hsubs
+  icases Hsubs with ⟨#HID, ⟨%p1, #HP1, #S1⟩, ⟨%p2, #HP2, #S2⟩, ⟨%p3, #HP3, #S3⟩, ⟨%p4, #HP4, #S4⟩, ⟨%p5, #HP5, #S5⟩, ⟨%p6, #HP6, #S6⟩, ⟨%p7, #HP7, #S7⟩, ⟨%p8, #HP8, #S8⟩, ⟨%p9, #HP9, #S9⟩, ⟨%p10, #HP10, #S10⟩, ⟨%p11, #HP11, #S11⟩, ⟨%p12, #HP12, #S12⟩, ⟨%p13, #HP13, #S13⟩, ⟨%p14, #HP14, #S14⟩, ⟨%p15, #HP15, #S15⟩, ⟨%p16, #HP16, #S16⟩, ⟨%p17, #HP17, #S17⟩, ⟨%p18, #HP18, #S18⟩, ⟨%p19, #HP19, #S19⟩, ⟨%p20, #HP20, #S20⟩, ⟨%p21, #HP21, #S21⟩, ⟨%p22, #HP22, #S22⟩, ⟨%p23, #HP23, #S23⟩, ⟨%p24, #HP24, #S24⟩, ⟨%p25, #HP25, #S25⟩, ⟨%p26, #HP26, #S26⟩, ⟨%p27, #HP27, #S27⟩, ⟨%p28, #HP28, #S28⟩, ⟨%p29, #HP29, #S29⟩, ⟨%p30, #HP30, #S30⟩, ⟨%p31, #HP31, #S31⟩⟩
+  ihave ⟨-, #Hsf⟩ := irrAp_fresh_split l c cached $$ Hfr
+  iunfold pbMsg at Hpb
+  icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+  ihave Hkp := sliceKeep_refl (V := w8) b Hwf
+  wp_auto
+  simp only [decide_eq_false Hl0]
+  wp_auto
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ m with #m
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ cached with #cached
+  -- `ID`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)))) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b0, b, Hb, Hcap, Hkp⟩
+  · all_goals (try wp_auto)
+    try rw [Hd]
+    wp_if_destruct
+    · all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_id0 c bs (by first | (rw [← Hd]; exact Hif) | exact Hif | (rw [Hd] at Hif; exact Hif))]
+      iexact Hb
+    · wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      try rw [Hd]
+      rw [← irrAp_E_id c bs (by intro h; apply Hif; first | (rw [Hd]; exact h) | exact h)]
+      iexact Hb
+  -- `Range`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b1, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S1 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_Range c hc bs]
+      iexact Hb
+    · rw [irrORange_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_Range l c p1 x hc cached $$ HP1 Hsf
+      wp_apply (wp_RangeRequestSize p1 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : rangeReqSize x < 2 ^ 63 := irrAp_bound_Range c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWRange.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = rangeReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_Range wp_RangeRequestAppend p1 x b2 _ cached (hs1 x hc) (irrAp_bnd_Range c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (rangeReqEnc x).length = irrWRange.size x := irrWRange.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_Range c x hc bs _ hk1]
+      iexact Hb
+  -- `Put`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b2, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S2 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_Put c hc bs]
+      iexact Hb
+    · rw [irrOPut_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_Put l c p2 x hc cached $$ HP2 Hsf
+      wp_apply (wp_PutRequestSize p2 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : putReqSize x < 2 ^ 63 := irrAp_bound_Put c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWPut.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = putReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_Put wp_PutRequestAppend p2 x b2 _ cached (hs2 x hc) (irrAp_bnd_Put c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (putReqEnc x).length = irrWPut.size x := irrWPut.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_Put c x hc bs _ hk1]
+      iexact Hb
+  -- `DeleteRange`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b3, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S3 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_DeleteRange c hc bs]
+      iexact Hb
+    · rw [irrODeleteRange_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_DeleteRange l c p3 x hc cached $$ HP3 Hsf
+      wp_apply (wp_DeleteRangeRequestSize p3 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : delRangeReqSize x < 2 ^ 63 := irrAp_bound_DeleteRange c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWDeleteRange.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = delRangeReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_DeleteRange wp_DeleteRangeRequestAppend p3 x b2 _ cached (hs3 x hc) (irrAp_bnd_DeleteRange c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (delRangeReqEnc x).length = irrWDeleteRange.size x := irrWDeleteRange.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_DeleteRange c x hc bs _ hk1]
+      iexact Hb
+  -- `Txn`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b4, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S4 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_Txn c hc bs]
+      iexact Hb
+    · rw [irrOTxn_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_Txn l c p4 x hc cached $$ HP4 Hsf
+      wp_apply (wp_TxnRequestSize p4 x cached cached (fun h => h)) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : txnReqSize x < 2 ^ 63 := irrAp_bound_Txn c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWTxn.size x := by
+        have := Hk1 hbx
+        show uint.nat k1 = txnReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_Txn wp_TxnRequestAppend p4 x b2 _ cached (hs4 x hc) (irrAp_bnd_Txn c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (txnReqEnc x).length = irrWTxn.size x := irrWTxn.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_Txn c x hc bs _ hk1]
+      iexact Hb
+  -- `Compaction`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b5, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S5 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_Compaction c hc bs]
+      iexact Hb
+    · rw [irrOCompaction_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_Compaction l c p5 x hc cached $$ HP5 Hsf
+      wp_apply (wp_CompactionRequestSize p5 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : compactReqSize x < 2 ^ 63 := irrAp_bound_Compaction c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWCompaction.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = compactReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_Compaction wp_CompactionRequestAppend p5 x b2 _ cached (hs5 x hc) (irrAp_bnd_Compaction c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (compactReqEnc x).length = irrWCompaction.size x := irrWCompaction.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_Compaction c x hc bs _ hk1]
+      iexact Hb
+  -- `LeaseGrant`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b6, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S6 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_LeaseGrant c hc bs]
+      iexact Hb
+    · rw [irrOLeaseGrant_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_LeaseGrant l c p6 x hc cached $$ HP6 Hsf
+      wp_apply (wp_LeaseGrantRequestSize p6 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : leaseGrantReqSize x < 2 ^ 63 := irrAp_bound_LeaseGrant c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWLeaseGrant.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = leaseGrantReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_LeaseGrant wp_LeaseGrantRequestAppend p6 x b2 _ cached (hs6 x hc) (irrAp_bnd_LeaseGrant c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (leaseGrantReqEnc x).length = irrWLeaseGrant.size x := irrWLeaseGrant.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_LeaseGrant c x hc bs _ hk1]
+      iexact Hb
+  -- `LeaseRevoke`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b7, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S7 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_LeaseRevoke c hc bs]
+      iexact Hb
+    · rw [irrOLeaseRevoke_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_LeaseRevoke l c p7 x hc cached $$ HP7 Hsf
+      wp_apply (wp_LeaseRevokeRequestSize p7 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : leaseRevokeReqSize x < 2 ^ 63 := irrAp_bound_LeaseRevoke c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWLeaseRevoke.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = leaseRevokeReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_LeaseRevoke wp_LeaseRevokeRequestAppend p7 x b2 _ cached (hs7 x hc) (irrAp_bnd_LeaseRevoke c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (leaseRevokeReqEnc x).length = irrWLeaseRevoke.size x := irrWLeaseRevoke.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_LeaseRevoke c x hc bs _ hk1]
+      iexact Hb
+  -- `Alarm`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b8, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S8 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_Alarm c hc bs]
+      iexact Hb
+    · rw [irrOAlarm_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_Alarm l c p8 x hc cached $$ HP8 Hsf
+      wp_apply (wp_AlarmRequestSize p8 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : alarmReqSize x < 2 ^ 63 := irrAp_bound_Alarm c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAlarm.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = alarmReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_Alarm wp_AlarmRequestAppend p8 x b2 _ cached (hs8 x hc) (irrAp_bnd_Alarm c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (alarmReqEnc x).length = irrWAlarm.size x := irrWAlarm.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_Alarm c x hc bs _ hk1]
+      iexact Hb
+  -- `LeaseCheckpoint`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b9, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S9 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_LeaseCheckpoint c hc bs]
+      iexact Hb
+    · rw [irrOLeaseCheckpoint_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_LeaseCheckpoint l c p9 x hc cached $$ HP9 Hsf
+      wp_apply (wp_LeaseCheckpointRequestSize p9 x cached cached (fun h => h)) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : leaseCheckpointReqSize x < 2 ^ 63 := irrAp_bound_LeaseCheckpoint c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWLeaseCheckpoint.size x := by
+        have := Hk1 hbx
+        show uint.nat k1 = leaseCheckpointReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_LeaseCheckpoint wp_LeaseCheckpointRequestAppend p9 x b2 _ cached (hs9 x hc) (irrAp_bnd_LeaseCheckpoint c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (leaseCheckpointReqEnc x).length = irrWLeaseCheckpoint.size x := irrWLeaseCheckpoint.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_LeaseCheckpoint c x hc bs _ hk1]
+      iexact Hb
+  -- `Header`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b10, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S10 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_Header c hc bs]
+      iexact Hb
+    · rw [irrOHeader_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_Header l c p10 x hc cached $$ HP10 Hsf
+      wp_apply (wp_RequestHeaderSize p10 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : reqHeaderSize x < 2 ^ 63 := irrAp_bound_Header c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWHeader.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = reqHeaderSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_Header wp_RequestHeaderAppend p10 x b2 _ cached (hs10 x hc) (irrAp_bnd_Header c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (reqHeaderEnc x).length = irrWHeader.size x := irrWHeader.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_Header c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthEnable`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b11, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S11 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthEnable c hc bs]
+      iexact Hb
+    · rw [irrOAuthEnable_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthEnable l c p11 x hc cached $$ HP11 Hsf
+      wp_apply (wp_AuthEnableRequestSize p11 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authEnableReqSize x < 2 ^ 63 := irrAp_bound_AuthEnable c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthEnable.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = authEnableReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthEnable wp_AuthEnableRequestAppend p11 x b2 _ cached (hs11 x hc) (irrAp_bnd_AuthEnable c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authEnableReqEnc x).length = irrWAuthEnable.size x := irrWAuthEnable.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthEnable c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthDisable`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b12, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S12 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthDisable c hc bs]
+      iexact Hb
+    · rw [irrOAuthDisable_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthDisable l c p12 x hc cached $$ HP12 Hsf
+      wp_apply (wp_AuthDisableRequestSize p12 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authDisableReqSize x < 2 ^ 63 := irrAp_bound_AuthDisable c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthDisable.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = authDisableReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthDisable wp_AuthDisableRequestAppend p12 x b2 _ cached (hs12 x hc) (irrAp_bnd_AuthDisable c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authDisableReqEnc x).length = irrWAuthDisable.size x := irrWAuthDisable.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthDisable c x hc bs _ hk1]
+      iexact Hb
+  -- `Authenticate`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b13, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S13 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_Authenticate c hc bs]
+      iexact Hb
+    · rw [irrOAuthenticate_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_Authenticate l c p13 x hc cached $$ HP13 Hsf
+      wp_apply (wp_InternalAuthenticateRequestSize p13 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : internalAuthReqSize x < 2 ^ 63 := irrAp_bound_Authenticate c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthenticate.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = internalAuthReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_Authenticate wp_InternalAuthenticateRequestAppend p13 x b2 _ cached (hs13 x hc) (irrAp_bnd_Authenticate c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (internalAuthReqEnc x).length = irrWAuthenticate.size x := irrWAuthenticate.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_Authenticate c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthStatus`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b14, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S14 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthStatus c hc bs]
+      iexact Hb
+    · rw [irrOAuthStatus_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthStatus l c p14 x hc cached $$ HP14 Hsf
+      wp_apply (wp_AuthStatusRequestSize p14 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authStatusReqSize x < 2 ^ 63 := irrAp_bound_AuthStatus c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthStatus.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = authStatusReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthStatus wp_AuthStatusRequestAppend p14 x b2 _ cached (hs14 x hc) (irrAp_bnd_AuthStatus c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authStatusReqEnc x).length = irrWAuthStatus.size x := irrWAuthStatus.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthStatus c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthUserAdd`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b15, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S15 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthUserAdd c hc bs]
+      iexact Hb
+    · rw [irrOAuthUserAdd_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthUserAdd l c p15 x hc cached $$ HP15 Hsf
+      wp_apply (wp_AuthUserAddRequestSize p15 x cached cached (fun h => h)) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authUserAddReqSize x < 2 ^ 63 := irrAp_bound_AuthUserAdd c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthUserAdd.size x := by
+        have := Hk1 hbx
+        show uint.nat k1 = authUserAddReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthUserAdd wp_AuthUserAddRequestAppend p15 x b2 _ cached (hs15 x hc) (irrAp_bnd_AuthUserAdd c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authUserAddReqEnc x).length = irrWAuthUserAdd.size x := irrWAuthUserAdd.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthUserAdd c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthUserDelete`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b16, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S16 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthUserDelete c hc bs]
+      iexact Hb
+    · rw [irrOAuthUserDelete_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthUserDelete l c p16 x hc cached $$ HP16 Hsf
+      wp_apply (wp_AuthUserDeleteRequestSize p16 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authUserDeleteReqSize x < 2 ^ 63 := irrAp_bound_AuthUserDelete c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthUserDelete.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = authUserDeleteReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthUserDelete wp_AuthUserDeleteRequestAppend p16 x b2 _ cached (hs16 x hc) (irrAp_bnd_AuthUserDelete c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authUserDeleteReqEnc x).length = irrWAuthUserDelete.size x := irrWAuthUserDelete.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthUserDelete c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthUserGet`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b17, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S17 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthUserGet c hc bs]
+      iexact Hb
+    · rw [irrOAuthUserGet_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthUserGet l c p17 x hc cached $$ HP17 Hsf
+      wp_apply (wp_AuthUserGetRequestSize p17 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authUserGetReqSize x < 2 ^ 63 := irrAp_bound_AuthUserGet c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthUserGet.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = authUserGetReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthUserGet wp_AuthUserGetRequestAppend p17 x b2 _ cached (hs17 x hc) (irrAp_bnd_AuthUserGet c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authUserGetReqEnc x).length = irrWAuthUserGet.size x := irrWAuthUserGet.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthUserGet c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthUserChangePassword`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b18, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S18 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthUserChangePassword c hc bs]
+      iexact Hb
+    · rw [irrOAuthUserChangePassword_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthUserChangePassword l c p18 x hc cached $$ HP18 Hsf
+      wp_apply (wp_AuthUserChangePasswordRequestSize p18 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authUserChangePasswordReqSize x < 2 ^ 63 := irrAp_bound_AuthUserChangePassword c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthUserChangePassword.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = authUserChangePasswordReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthUserChangePassword wp_AuthUserChangePasswordRequestAppend p18 x b2 _ cached (hs18 x hc) (irrAp_bnd_AuthUserChangePassword c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authUserChangePasswordReqEnc x).length = irrWAuthUserChangePassword.size x := irrWAuthUserChangePassword.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthUserChangePassword c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthUserGrantRole`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b19, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S19 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthUserGrantRole c hc bs]
+      iexact Hb
+    · rw [irrOAuthUserGrantRole_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthUserGrantRole l c p19 x hc cached $$ HP19 Hsf
+      wp_apply (wp_AuthUserGrantRoleRequestSize p19 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authUserGrantRoleReqSize x < 2 ^ 63 := irrAp_bound_AuthUserGrantRole c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthUserGrantRole.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = authUserGrantRoleReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthUserGrantRole wp_AuthUserGrantRoleRequestAppend p19 x b2 _ cached (hs19 x hc) (irrAp_bnd_AuthUserGrantRole c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authUserGrantRoleReqEnc x).length = irrWAuthUserGrantRole.size x := irrWAuthUserGrantRole.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthUserGrantRole c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthUserRevokeRole`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b20, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S20 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthUserRevokeRole c hc bs]
+      iexact Hb
+    · rw [irrOAuthUserRevokeRole_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthUserRevokeRole l c p20 x hc cached $$ HP20 Hsf
+      wp_apply (wp_AuthUserRevokeRoleRequestSize p20 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authUserRevokeRoleReqSize x < 2 ^ 63 := irrAp_bound_AuthUserRevokeRole c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthUserRevokeRole.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = authUserRevokeRoleReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthUserRevokeRole wp_AuthUserRevokeRoleRequestAppend p20 x b2 _ cached (hs20 x hc) (irrAp_bnd_AuthUserRevokeRole c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authUserRevokeRoleReqEnc x).length = irrWAuthUserRevokeRole.size x := irrWAuthUserRevokeRole.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthUserRevokeRole c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthUserList`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b21, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S21 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthUserList c hc bs]
+      iexact Hb
+    · rw [irrOAuthUserList_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthUserList l c p21 x hc cached $$ HP21 Hsf
+      wp_apply (wp_AuthUserListRequestSize p21 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authUserListReqSize x < 2 ^ 63 := irrAp_bound_AuthUserList c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthUserList.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = authUserListReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthUserList wp_AuthUserListRequestAppend p21 x b2 _ cached (hs21 x hc) (irrAp_bnd_AuthUserList c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authUserListReqEnc x).length = irrWAuthUserList.size x := irrWAuthUserList.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthUserList c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthRoleList`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b22, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S22 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthRoleList c hc bs]
+      iexact Hb
+    · rw [irrOAuthRoleList_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthRoleList l c p22 x hc cached $$ HP22 Hsf
+      wp_apply (wp_AuthRoleListRequestSize p22 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authRoleListReqSize x < 2 ^ 63 := irrAp_bound_AuthRoleList c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthRoleList.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = authRoleListReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthRoleList wp_AuthRoleListRequestAppend p22 x b2 _ cached (hs22 x hc) (irrAp_bnd_AuthRoleList c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authRoleListReqEnc x).length = irrWAuthRoleList.size x := irrWAuthRoleList.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthRoleList c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthRoleAdd`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b23, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S23 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthRoleAdd c hc bs]
+      iexact Hb
+    · rw [irrOAuthRoleAdd_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthRoleAdd l c p23 x hc cached $$ HP23 Hsf
+      wp_apply (wp_AuthRoleAddRequestSize p23 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authRoleAddReqSize x < 2 ^ 63 := irrAp_bound_AuthRoleAdd c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthRoleAdd.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = authRoleAddReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthRoleAdd wp_AuthRoleAddRequestAppend p23 x b2 _ cached (hs23 x hc) (irrAp_bnd_AuthRoleAdd c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authRoleAddReqEnc x).length = irrWAuthRoleAdd.size x := irrWAuthRoleAdd.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthRoleAdd c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthRoleDelete`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd ++ optLenEnc 1201 irrWAuthRoleDelete c.authRoleDelete)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b24, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S24 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthRoleDelete c hc bs]
+      iexact Hb
+    · rw [irrOAuthRoleDelete_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthRoleDelete l c p24 x hc cached $$ HP24 Hsf
+      wp_apply (wp_AuthRoleDeleteRequestSize p24 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authRoleDeleteReqSize x < 2 ^ 63 := irrAp_bound_AuthRoleDelete c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthRoleDelete.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = authRoleDeleteReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthRoleDelete wp_AuthRoleDeleteRequestAppend p24 x b2 _ cached (hs24 x hc) (irrAp_bnd_AuthRoleDelete c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authRoleDeleteReqEnc x).length = irrWAuthRoleDelete.size x := irrWAuthRoleDelete.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthRoleDelete c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthRoleGet`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd ++ optLenEnc 1201 irrWAuthRoleDelete c.authRoleDelete ++ optLenEnc 1202 irrWAuthRoleGet c.authRoleGet)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b25, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S25 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthRoleGet c hc bs]
+      iexact Hb
+    · rw [irrOAuthRoleGet_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthRoleGet l c p25 x hc cached $$ HP25 Hsf
+      wp_apply (wp_AuthRoleGetRequestSize p25 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authRoleGetReqSize x < 2 ^ 63 := irrAp_bound_AuthRoleGet c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthRoleGet.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = authRoleGetReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthRoleGet wp_AuthRoleGetRequestAppend p25 x b2 _ cached (hs25 x hc) (irrAp_bnd_AuthRoleGet c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authRoleGetReqEnc x).length = irrWAuthRoleGet.size x := irrWAuthRoleGet.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthRoleGet c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthRoleGrantPermission`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd ++ optLenEnc 1201 irrWAuthRoleDelete c.authRoleDelete ++ optLenEnc 1202 irrWAuthRoleGet c.authRoleGet ++ optLenEnc 1203 irrWAuthRoleGrantPermission c.authRoleGrantPermission)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b26, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S26 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthRoleGrantPermission c hc bs]
+      iexact Hb
+    · rw [irrOAuthRoleGrantPermission_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthRoleGrantPermission l c p26 x hc cached $$ HP26 Hsf
+      wp_apply (wp_AuthRoleGrantPermissionRequestSize p26 x cached cached (fun h => h)) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authRoleGrantPermissionReqSize x < 2 ^ 63 := irrAp_bound_AuthRoleGrantPermission c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthRoleGrantPermission.size x := by
+        have := Hk1 hbx
+        show uint.nat k1 = authRoleGrantPermissionReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthRoleGrantPermission wp_AuthRoleGrantPermissionRequestAppend p26 x b2 _ cached (hs26 x hc) (irrAp_bnd_AuthRoleGrantPermission c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authRoleGrantPermissionReqEnc x).length = irrWAuthRoleGrantPermission.size x := irrWAuthRoleGrantPermission.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthRoleGrantPermission c x hc bs _ hk1]
+      iexact Hb
+  -- `AuthRoleRevokePermission`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd ++ optLenEnc 1201 irrWAuthRoleDelete c.authRoleDelete ++ optLenEnc 1202 irrWAuthRoleGet c.authRoleGet ++ optLenEnc 1203 irrWAuthRoleGrantPermission c.authRoleGrantPermission ++ optLenEnc 1204 irrWAuthRoleRevokePermission c.authRoleRevokePermission)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b27, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S27 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_AuthRoleRevokePermission c hc bs]
+      iexact Hb
+    · rw [irrOAuthRoleRevokePermission_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_AuthRoleRevokePermission l c p27 x hc cached $$ HP27 Hsf
+      wp_apply (wp_AuthRoleRevokePermissionRequestSize p27 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : authRoleRevokePermissionReqSize x < 2 ^ 63 := irrAp_bound_AuthRoleRevokePermission c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWAuthRoleRevokePermission.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = authRoleRevokePermissionReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_AuthRoleRevokePermission wp_AuthRoleRevokePermissionRequestAppend p27 x b2 _ cached (hs27 x hc) (irrAp_bnd_AuthRoleRevokePermission c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (authRoleRevokePermissionReqEnc x).length = irrWAuthRoleRevokePermission.size x := irrWAuthRoleRevokePermission.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_AuthRoleRevokePermission c x hc bs _ hk1]
+      iexact Hb
+  -- `ClusterVersionSet`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd ++ optLenEnc 1201 irrWAuthRoleDelete c.authRoleDelete ++ optLenEnc 1202 irrWAuthRoleGet c.authRoleGet ++ optLenEnc 1203 irrWAuthRoleGrantPermission c.authRoleGrantPermission ++ optLenEnc 1204 irrWAuthRoleRevokePermission c.authRoleRevokePermission ++ optLenEnc 1300 irrWClusterVersionSet c.clusterVersionSet)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b28, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S28 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_ClusterVersionSet c hc bs]
+      iexact Hb
+    · rw [irrOClusterVersionSet_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_ClusterVersionSet l c p28 x hc cached $$ HP28 Hsf
+      wp_apply (wp_ClusterVersionSetRequestSize p28 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : clusterVersionSetReqSize x < 2 ^ 63 := irrAp_bound_ClusterVersionSet c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWClusterVersionSet.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = clusterVersionSetReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_ClusterVersionSet wp_ClusterVersionSetRequestAppend p28 x b2 _ cached (hs28 x hc) (irrAp_bnd_ClusterVersionSet c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (clusterVersionSetReqEnc x).length = irrWClusterVersionSet.size x := irrWClusterVersionSet.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_ClusterVersionSet c x hc bs _ hk1]
+      iexact Hb
+  -- `ClusterMemberAttrSet`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd ++ optLenEnc 1201 irrWAuthRoleDelete c.authRoleDelete ++ optLenEnc 1202 irrWAuthRoleGet c.authRoleGet ++ optLenEnc 1203 irrWAuthRoleGrantPermission c.authRoleGrantPermission ++ optLenEnc 1204 irrWAuthRoleRevokePermission c.authRoleRevokePermission ++ optLenEnc 1300 irrWClusterVersionSet c.clusterVersionSet ++ optLenEnc 1301 irrWClusterMemberAttrSet c.clusterMemberAttrSet)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b29, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S29 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_ClusterMemberAttrSet c hc bs]
+      iexact Hb
+    · rw [irrOClusterMemberAttrSet_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_ClusterMemberAttrSet l c p29 x hc cached $$ HP29 Hsf
+      wp_apply (wp_ClusterMemberAttrSetRequestSize p29 x cached cached (fun h => h)) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : clusterMemberAttrSetReqSize x < 2 ^ 63 := irrAp_bound_ClusterMemberAttrSet c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWClusterMemberAttrSet.size x := by
+        have := Hk1 hbx
+        show uint.nat k1 = clusterMemberAttrSetReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_ClusterMemberAttrSet wp_ClusterMemberAttrSetRequestAppend p29 x b2 _ cached (hs29 x hc) (irrAp_bnd_ClusterMemberAttrSet c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (clusterMemberAttrSetReqEnc x).length = irrWClusterMemberAttrSet.size x := irrWClusterMemberAttrSet.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_ClusterMemberAttrSet c x hc bs _ hk1]
+      iexact Hb
+  -- `DowngradeInfoSet`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd ++ optLenEnc 1201 irrWAuthRoleDelete c.authRoleDelete ++ optLenEnc 1202 irrWAuthRoleGet c.authRoleGet ++ optLenEnc 1203 irrWAuthRoleGrantPermission c.authRoleGrantPermission ++ optLenEnc 1204 irrWAuthRoleRevokePermission c.authRoleRevokePermission ++ optLenEnc 1300 irrWClusterVersionSet c.clusterVersionSet ++ optLenEnc 1301 irrWClusterMemberAttrSet c.clusterMemberAttrSet ++ optLenEnc 1302 irrWDowngradeInfoSet c.downgradeInfoSet)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b30, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S30 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_DowngradeInfoSet c hc bs]
+      iexact Hb
+    · rw [irrODowngradeInfoSet_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_DowngradeInfoSet l c p30 x hc cached $$ HP30 Hsf
+      wp_apply (wp_DowngradeInfoSetRequestSize p30 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : downgradeInfoSetReqSize x < 2 ^ 63 := irrAp_bound_DowngradeInfoSet c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWDowngradeInfoSet.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = downgradeInfoSetReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_DowngradeInfoSet wp_DowngradeInfoSetRequestAppend p30 x b2 _ cached (hs30 x hc) (irrAp_bnd_DowngradeInfoSet c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (downgradeInfoSetReqEnc x).length = irrWDowngradeInfoSet.size x := irrWDowngradeInfoSet.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_DowngradeInfoSet c x hc bs _ hk1]
+      iexact Hb
+  -- `DowngradeVersionTest`
+  wp_join iprop(∃ bk : GoSlice, "b" ∷ b_ptr ↦ bk ∗ "Hb" ∷ bk ↦* (bs ++ ((if c.id = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat c.id)) ++ optLenEnc 3 irrWRange c.range ++ optLenEnc 4 irrWPut c.put ++ optLenEnc 5 irrWDeleteRange c.deleteRange ++ optLenEnc 6 irrWTxn c.txn ++ optLenEnc 7 irrWCompaction c.compaction ++ optLenEnc 8 irrWLeaseGrant c.leaseGrant ++ optLenEnc 9 irrWLeaseRevoke c.leaseRevoke ++ optLenEnc 10 irrWAlarm c.alarm ++ optLenEnc 11 irrWLeaseCheckpoint c.leaseCheckpoint ++ optLenEnc 100 irrWHeader c.header ++ optLenEnc 1000 irrWAuthEnable c.authEnable ++ optLenEnc 1011 irrWAuthDisable c.authDisable ++ optLenEnc 1012 irrWAuthenticate c.authenticate ++ optLenEnc 1013 irrWAuthStatus c.authStatus ++ optLenEnc 1100 irrWAuthUserAdd c.authUserAdd ++ optLenEnc 1101 irrWAuthUserDelete c.authUserDelete ++ optLenEnc 1102 irrWAuthUserGet c.authUserGet ++ optLenEnc 1103 irrWAuthUserChangePassword c.authUserChangePassword ++ optLenEnc 1104 irrWAuthUserGrantRole c.authUserGrantRole ++ optLenEnc 1105 irrWAuthUserRevokeRole c.authUserRevokeRole ++ optLenEnc 1106 irrWAuthUserList c.authUserList ++ optLenEnc 1107 irrWAuthRoleList c.authRoleList ++ optLenEnc 1200 irrWAuthRoleAdd c.authRoleAdd ++ optLenEnc 1201 irrWAuthRoleDelete c.authRoleDelete ++ optLenEnc 1202 irrWAuthRoleGet c.authRoleGet ++ optLenEnc 1203 irrWAuthRoleGrantPermission c.authRoleGrantPermission ++ optLenEnc 1204 irrWAuthRoleRevokePermission c.authRoleRevokePermission ++ optLenEnc 1300 irrWClusterVersionSet c.clusterVersionSet ++ optLenEnc 1301 irrWClusterMemberAttrSet c.clusterMemberAttrSet ++ optLenEnc 1302 irrWDowngradeInfoSet c.downgradeInfoSet ++ optLenEnc 9900 irrWDowngradeVersionTest c.downgradeVersionTest)) ∗
+      "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗ "Hkp" ∷ sliceKeep w8 b bk) at next
+    with [b Hb Hcap Hkp] as ⟨%b31, b, Hb, Hcap, Hkp⟩
+  · icases optRo_cases _ _ _ $$ S31 with (⟨%hc, %hp⟩ | ⟨%x, ⟨%hc, %hpn⟩, #Sx⟩)
+    · all_goals (try wp_auto)
+      try rw [hp]
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_Enone_DowngradeVersionTest c hc bs]
+      iexact Hb
+    · rw [irrODowngradeVersionTest_roC]
+      all_goals (try wp_auto)
+      try simp only [decide_eq_false hpn, Bool.not_false]
+      all_goals (try wp_auto)
+      ihave #Hfx := irrAp_freshAt_DowngradeVersionTest l c p31 x hc cached $$ HP31 Hsf
+      wp_apply (wp_DowngradeVersionTestRequestSize p31 x cached cached) $$ [$Hpkg $Sx $Hfx] as %k1 ⟨%Hk1, -⟩
+      have hbx : downgradeVersionTestReqSize x < 2 ^ 63 := irrAp_bound_DowngradeVersionTest c x hc bs hbnd
+      have hk1 : uint.nat k1 = irrWDowngradeVersionTest.size x := by
+        have := Hk1 (by cases cached <;> simp) hbx
+        show uint.nat k1 = downgradeVersionTestReqSize x
+        word
+      all_goals (try wp_auto)
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+      ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk2'⟩
+      ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk2']
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      all_goals (try wp_auto)
+      wp_apply (irrAp_ro_DowngradeVersionTest wp_DowngradeVersionTestRequestAppend p31 x b2 _ cached (hs31 x hc) (irrAp_bnd_DowngradeVersionTest c x hc bs k1 hk1 hbnd))
+        $$ [$Hpkg $Sx $Hfx $Hb $Hcap] as %b3 ⟨Hb, Hcap, Hk3'⟩
+      ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk3']
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      have hlen : (downgradeVersionTestReqEnc x).length = irrWDowngradeVersionTest.size x := irrWDowngradeVersionTest.enc_length x
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_if_destruct)
+      all_goals first
+        | (exfalso; word)
+        | skip
+      all_goals (try wp_auto)
+      all_goals (try wp_join_done)
+      iexists _
+      iframe b Hcap Hkp
+      rw [← irrAp_E_DowngradeVersionTest c x hc bs _ hk1]
+      iexact Hb
+  -- the unknown fields, then the result
+  all_goals (try wp_auto)
+  wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, -, Hk7⟩
+  ihave Hkp := sliceKeep_trans b _ b7 Hwf.1 $$ [$Hkp $Hk7]
+  all_goals (try wp_auto)
+  iapply HΦ
+  rw [irrEnc_unfold]
+  simp only [List.append_assoc] at *
   iframe
 
 
