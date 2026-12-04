@@ -415,11 +415,12 @@ theorem RawNode.Advance.absProofOut (wp_raft_Step : raft.Step.spec (GF := GF) (h
     RawNode.Advance.form (GF := GF) (hG := hG)
       (fun γ rn id rs ps qs ip => ownRawNodeAt (GF := GF) γ rn id rs ps qs ip none)
       (fun md => (none : Option RnMode) = some md) := by
-  intro γ rn id rs ps qs ip rd H1 H2 H3 _
+  intro γ rn id rs ps qs ip rd H1 H2 Hb H3 _
   wp_start_folded as H
   iNamed H
   ihave Hrn := ownRawNodeAt_ownRawNode γ rn id rs ps qs ip none rfl $$ Hrn
-  wp_apply RawNode.Advance.tracedSpec_proof wp_raft_Step γ rn id rs rd H1 H2 H3
+  wp_apply RawNode.Advance.tracedSpec_proof wp_raft_Step γ rn id rs rd H1 H2
+    (Hb (fun _ h => by cases h)) H3
     $$ [$Hrn $Hret $HA1 $Hbw] as %t %ca ⟨Hrn, %Ht1, %Ht2, %Hca, %Hca2⟩
   icases ownRawNode_at γ rn id (advRS rs t ca) $$ Hrn with ⟨%ps', %qs', %ip', Hrn⟩
   ihave Hrn := ownRawNodeAt_steps_nil γ rn id (advRS rs t ca) ps' qs' ip' none
@@ -441,7 +442,7 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
     RawNode.Advance.form (GF := GF) (hG := hG)
       (fun γ rn id rs ps qs ip => ownRawNodeAt (GF := GF) γ rn id rs ps qs ip (some md))
       (fun md' => some md = some md') := by
-  intro γ rn id rs ps qs ip rd Hunp0 Hunst0 _ _
+  intro γ rn id rs ps qs ip rd Hunp0 Hunst0 _ _ _
   wp_start as H
   iNamed H
   iNamed Hrn
@@ -450,6 +451,9 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
   icases rnScopeAt_pureOpt (some md) rs s $$ Hsc with ⟨%Hscope0, Hsc⟩
   icases rnScopeAt_capOpt (sc := some md) rfl hmd.1 rs s $$ Hsc with ⟨#Hcap, Hsc⟩
   obtain ⟨Hscope, Hcin, Hkt, Hxs0⟩ := Hscope0 md rfl
+  -- (session bp7) in the scope no node is boot-pending (`RnCfgIn`): the ghost configuration the tracker
+  have Hgc : gc = rs.cfg := Hcftie.gc_eq Hcin.2.2.2.2 Hcin.2.2.2.1
+  subst Hgc
   have Hsn5 := Hscope.2.2.2.2.1 hmd.1
   have hsl : rs.slent = none := Hsn5.1
   have HtrG : γ.reTrace = none := Hcin.2.2.1
@@ -714,7 +718,7 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
         ipureintro
         intro ce m' hp hty
         subst hp
-        refine ⟨.inl (Hcftie (by rw [hm]; rfl)), by have H := Hpf1.1; rw [hm] at H; exact H,
+        refine ⟨.inl (Hcftie (by rw [hm]; rfl)).1, by have H := Hpf1.1; rw [hm] at H; exact H,
           fun _ e He => ?_,
           fun h => absurd (hty.symm.trans h) (by simp [MsgStorageApplyResp, MsgProp])⟩
         have He' := (Hpok e He).2
@@ -746,7 +750,7 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
     · rw [Hsg1.1]; iexact Hcap
     wp_apply wp_step_pending_ns wp_raft_Step γ cf _ rnv.raft' id s1 mm st p rs.bw Hwf1 Hpok
       Hack (Hs1.2.1.trans Hunp') Hnw1
-      (by rw [Hsg1.2.2, ← Hrs_unst]; exact Hunst0) Hpf1 (RNMode.toG_tie Hcftie) Hpre1
+      (by rw [Hsg1.2.2, ← Hrs_unst]; exact Hunst0) Hpf1 (RNMode.toG_tie_eq (fun hd => (Hcftie hd).1)) Hpre1
       (by rw [Hsg1.2.2]; exact HtrS) Hal (by rw [Hs1.2.2.2.1]; exact Hprev0)
       (Hsc1.1.2.2.2.2.1 hmd.1).2.2.2
       $$ [$Hphys $Hghost $Hmin $Hpm $Hlc1 $Hbw $Hcap1] as %err %s2 %md2 ⟨Hphys, Hghost, %Hst2⟩
@@ -946,7 +950,8 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
         cf fp
         { rnv with stepsOnAdvance' :=
             slice.slice rnv.stepsOnAdvance' Loc (W64 0) (W64 0) }
-        sv hprev [] Hwf1 Hin Hasync (by rw [Hs1.1]; exact Hdlen) (by rw [Hs1.2.1]; exact Hunp)
+        sv hprev [] (Hcftie := RNTie.of_eq (fun hd => (Hcftie hd).1) Hcin.2.2.2.2)
+        Hwf1 Hin Hasync (by rw [Hs1.1]; exact Hdlen) (by rw [Hs1.2.1]; exact Hunp)
         (fun h => by rw [Hs1.2.2.1]; exact Hsnap h) trivial rfl
         ⟨by rw [Hsg1.1]; exact Hstor.1, by show rs.sn = _; rw [Hsn1.2, Hsg1.2.2, ← Hsn0.2]; exact Hstor.2⟩
         ⟨fun h => Hpg1 fp (Hpvoff.1 h), by rw [Hsg1.2.2]; exact Hpvoff.2.1,
@@ -981,7 +986,7 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
       -- index at the entries handed out, which `applied` reached
       rw [Hdrop, Hdrop', advQ_nil_left]
       have Hcae : ca = max rs.capplied (uint.nat s1.logst.applied) := by
-        rw [Hcmax Hcin.2.2.2]
+        rw [Hcmax Hcin.2.2.2.1]
         congr 1
         have h1 : uint.Z s1.logst.applied = uint.Z s.logst.applying :=
           Int.le_antisymm (by rw [← Hs1.1]; exact HlwE.1) Hge

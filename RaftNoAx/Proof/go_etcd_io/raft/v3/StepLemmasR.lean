@@ -640,7 +640,7 @@ start: a follower of the protocol (a follower or a pre-candidate) with a conf en
 unapplied (`hasUnappliedConfChanges`): it campaigns at no configuration, so the ghost part's
 configuration may differ from the struct's (the bootstrap log's prefix). -/
 def BootFol (s : NState) : Prop :=
-  s.role = .follower ∧ ∃ e ∈ unappliedEnts s.logst, IsConfEnt e
+  s.role = .follower ∧ ((∃ e ∈ unappliedEnts s.logst, IsConfEnt e) ∨ s.logst.snap ≠ none)
 
 /-- A boot-pending follower is a follower of the protocol. -/
 theorem BootFol.pfol {s : NState} (h : BootFol s) : (toPState s).role = .follower := by
@@ -956,7 +956,7 @@ theorem stepCD_hup {c : CfgM} {id : w64} {m : MessageM} {t : CampaignType} {s s'
   have hc : g.cfg.cfg = c := by
     rcases hc with hc | ⟨-, hb⟩
     · exact hc
-    · exact absurd hb (fun h => Hno (.inl h))
+    · exact hb.elim (fun h => absurd (.inl h) Hno) (fun h => absurd Hsn h)
   cases pre
   · -- an election: `StepR.campaign`, with the guard
     show StepR Adm dec id B (rOf s g) []

@@ -156,10 +156,10 @@ theorem transferEnd_of_stepEnd_gt {c : CfgM} {id : w64} {m : MessageM} {ents : L
   exact ⟨_, pvs0, he⟩
 
 /-- (antithesis parity B1, step B) `TransferRecvEndR`'s higher-term arm at the `RState` reading. -/
-theorem transferRecvEndR_of_gt {rs : RNState} {fp : List EntryM} {id : w64} {s : NState} {x : XMsg}
+theorem transferRecvEndR_of_gt {rs : RNState} {fp : List EntryM} {gc : CCState} {id : w64} {s : NState} {x : XMsg}
     {g : NGhost} {pvs : GMap w64 Progress} (hgt : uint.Z s.term < uint.Z x.term) :
-    TransferRecvEndR id (toRState rs fp s) x
-      (toRState rs fp { becomeFollower { s with gh := g } x.term (W64 0) with prvals := pvs }) := by
+    TransferRecvEndR id (toRState rs fp s gc) x
+      (toRState rs fp { becomeFollower { s with gh := g } x.term (W64 0) with prvals := pvs } gc) := by
   refine .inr (.inr ⟨hgt, ?_⟩)
   have hp : toPState { becomeFollower { s with gh := g } x.term (W64 0) with prvals := pvs } =
       pbecomeFollower (toPState s) x.term (W64 0) := by
@@ -168,17 +168,18 @@ theorem transferRecvEndR_of_gt {rs : RNState} {fp : List EntryM} {id : w64} {s :
   simp [pciR, becomeFollower, resetTo, resetTo0]
 
 /-- `TransferEndR` at the `RState` reading, from `transferEnd_of_stepEnd`'s conclusion. -/
-theorem transferEndR_of {rs : RNState} {fp : List EntryM} {c : CfgM} {id to : w64} {s : NState}
-    {g : NGhost} {l : w64} {o : List Msg} {pvs : GMap w64 Progress} (hc : rs.cfg.cfg = c)
+theorem transferEndR_of {rs : RNState} {fp : List EntryM} {gc : CCState} {c : CfgM} {id to : w64} {s : NState}
+    {g : NGhost} {l : w64} {o : List Msg} {pvs : GMap w64 Progress}
+    (hc : s.role = .leader → gc.cfg = c)
     (hp : toPState { s with gh := g, lt := l, outbox := o, prvals := pvs } = toPState s ∨
       (s.role = .leader ∧ to ∈ c.voters ∧ to ≠ id ∧
         SendsEnd c id (toPState s) (toPState { s with gh := g, lt := l, outbox := o, prvals := pvs }))) :
-    TransferEndR id (toRState rs fp s) to
-      (toRState rs fp { s with gh := g, lt := l, outbox := o, prvals := pvs }) := by
+    TransferEndR id (toRState rs fp s gc) to
+      (toRState rs fp { s with gh := g, lt := l, outbox := o, prvals := pvs } gc) := by
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
   rcases hp with hp | ⟨hr, hv, hni, hse⟩
   · exact .inl hp
-  · subst hc
+  · obtain rfl := hc hr
     refine .inr ⟨?_, hv, hni, hse⟩
     show proleRole s.role = .leader
     rw [hr]; rfl
@@ -186,10 +187,10 @@ theorem transferEndR_of {rs : RNState} {fp : List EntryM} {c : CfgM} {id to : w6
 
 /-- (antithesis parity B1, phase 2) **A stale received `MsgTransferLeader`** (`StepEnd.xstale`): ignored, but
 for the transfer's ghost record, which `toRState` does not read: `TransferRecvEndR`'s first arm. -/
-theorem transferRecvEndR_of_stale {rs : RNState} {fp : List EntryM} {c : CfgM} {id : w64} {m : MessageM}
+theorem transferRecvEndR_of_stale {rs : RNState} {fp : List EntryM} {gc : CCState} {c : CfgM} {id : w64} {m : MessageM}
     {ents : List EntryM} {ctx : List w8} {s s' : NState} {x : XMsg} (hty : m.Type' = MsgTransferLeader)
     (hst : StaleMsg s m) (hxt : x.term = m.Term') (h : StepEnd c id m ents ctx s s') :
-    TransferRecvEndR id (toRState rs fp s) x (toRState rs fp s') := by
+    TransferRecvEndR id (toRState rs fp s gc) x (toRState rs fp s' gc) := by
   obtain ⟨X, Y, b, Z, rfl⟩ := h.xstale hst hty
   exact .inl ⟨by rw [hxt]; exact hst.1, by rw [hxt]; exact hst.2, rfl⟩
 
@@ -198,12 +199,12 @@ set_option maxHeartbeats 1000000 in
 sender `x.src`, the term `x.term`), `TransferRecvEndR` at the `RState` reading: stale
 (`transferRecvEndR_of_stale`), of a higher term (`transferEnd_of_stepEnd_gt`), else of the node's term or
 term `0` (`transferEnd_of_stepEnd_cur`, `transferEndR_of`). -/
-theorem transferRecvEndR_of_stepEnd {rs : RNState} {fp : List EntryM} {c : CfgM} {id : w64}
+theorem transferRecvEndR_of_stepEnd {rs : RNState} {fp : List EntryM} {gc : CCState} {c : CfgM} {id : w64}
     {m : MessageM} {ents : List EntryM} {ctx : List w8} {s s' : NState} {x : XMsg}
-    (hc : rs.cfg.cfg = c) (hty : m.Type' = MsgTransferLeader) (hpc : domSet s.progress = c.ids)
+    (hc : s.role = .leader → gc.cfg = c) (hty : m.Type' = MsgTransferLeader) (hpc : domSet s.progress = c.ids)
     (hns : NoSnapL s'.outbox) (hxs : x.src = m.From') (hxt : x.term = m.Term')
     (h : StepEnd c id m ents ctx s s') :
-    TransferRecvEndR id (toRState rs fp s) x (toRState rs fp s') := by
+    TransferRecvEndR id (toRState rs fp s gc) x (toRState rs fp s' gc) := by
   by_cases hst : StaleMsg s m
   · exact transferRecvEndR_of_stale hty hst hxt h
   by_cases hb : PreBF m s
@@ -250,9 +251,9 @@ theorem RawNode.TransferLeader.wp_absProof
   icases ownRaftPhysC_ackScope cf rnv.raft' id s $$ Hphys with ⟨%Hal0, Hphys⟩
   icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
   icases ownRaftPhysC_trkDoms cf rnv.raft' id s $$ Hphys with ⟨%Htd, Hphys⟩
-  have Hcfe : rs.cfg.cfg = cf := Hcfm.2 Hcin.2.2.2
+  have Hcfe : rs.cfg.cfg = cf := Hcfm.2 Hcin.2.2.2.1
   have Hal : AckScope cf := by
-    have ho := Hrsc.1 hcc Hcin.2.2.2
+    have ho := Hrsc.1 hcc Hcin.2.2.2.1
     rw [Hcfe] at ho
     exact Hal0 ho
   have Hp0 : uint.Z s.logst.prev.index' = 0 := by rw [Hprev]; rfl
@@ -269,7 +270,7 @@ theorem RawNode.TransferLeader.wp_absProof
   -- (out_size C3) a literal without entries or context: at a content of bounded size
   ihave Hm := msgOwnZ_to_msgInC _ _ _ (by simp [MsgApp]) $$ Hm
   imod rdCred_zero_upd (GF := GF) γ with Hcr
-  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied gc (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
   icases ownRaftPhysC_sn cf rnv.raft' id s $$ Hphys with ⟨%Hns0, Hphys⟩
   wp_apply wp_raft_StepNs cf _ γ _ id s «$a0_ptr» ({ (zero_val MessageM) with Type' := W32 13, From' := transferee } : MessageM) [] [] none []
     (by simp [StepMsg, stepMsgTypes, MsgTransferLeader])
@@ -359,9 +360,10 @@ theorem RawNode.TransferLeader.wp_absProof
   ihave Hrntr := rnTrace_none (GF := GF) γ rnv.raft' id cf rs.delivered s'
     (by rw [Hgx]; exact Hgtr.trans HtrG)
   have Hip' : uint.nat s'.logst.inprogress = ip + 1 := by rw [Hse]; exact Hip
-  have HendR : TransferEndR id ps transferee (toRState rs fp s') := by
+  have HendR : TransferEndR id ps transferee (toRState rs fp s' gc) := by
     rw [← Hps, Hse]
-    exact transferEndR_of Hcfe (by rw [← Hse]; exact Hpe)
+    exact transferEndR_of (c := cf) (fun hl => by
+        rw [RNTie.gc_eq Hcftie Hcin.2.2.2.2 Hcin.2.2.2.1]; exact Hcfe) (by rw [← Hse]; exact Hpe)
   icases Herr with (%Herr | ⟨%Hc', -⟩)
   · iapply HΦ
     simp only [named]
@@ -375,7 +377,12 @@ theorem RawNode.TransferLeader.wp_absProof
       (by first | exact Href.voteLe.1 | exact Hcv.1.voteLe.1 | exact Hvr.1 | omega)
       (logStoreRec_ksn Hsd) (by first | exact Href.commit_mono | exact Hcv.commit | exact Hc) (by first | exact Href.snapQueue | exact Hcv.queue | exact Hcv.1.snapQueue) $$ Hledger
     ihave #Hsloc' := snapLocOk_keep γ id (.inl Hsn) $$ Hsloc
-    iapply ownRawNodeAt_intro γ rn id rs (toRState rs fp s') qs ip (some md) s' cf fp rnv sv hprev steps Hwf' Hin
+    -- (session bp6) a boot-pending node stays one (`ownRawNode_bootPendR`)
+    icases ownRawNode_bootPendR γ rs gc fp ds cf rnv.raft' id s'
+        (fun hd hb => BootPendR.pre_step ((Hcftie hd).2.2 hb) rfl Hpcs.2.2 Hc) $$ Hphys Hghost
+      with ⟨%Hbp', Hphys, Hghost⟩
+    iapply ownRawNodeAt_intro γ rn id rs (toRState rs fp s' gc) qs ip (some md) s' cf fp rnv sv hprev steps
+      (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbp' hd hb) Hwf' Hin
       Hasync (by rw [Ha]; exact Hdlen) (by rw [Hu]; exact Hunp) (by rw [Hsn]; exact Hsnap)
       (stepsOk_mono_le s s' _ Ht1 ⟨Hpv, (logStoreRec_stored Hsd)⟩ Hc Ha (Int.le_of_eq (congrArg _ Htceq.symm)) Hstok) Htrm'
       (by rw [Hsg]; exact ⟨Hstor.1, by rw [Hsn1.2, Hsneq, ← Hns0.2]; exact Hstor.2⟩)

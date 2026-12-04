@@ -69,6 +69,9 @@ abbrev node.ApplyConfChange.spec : Prop :=
       ((confAt γ k v.membership ∗ ⌜Membership.applyChange o v.membership = some m' ∧
           Membership.applyChange o' v.membership = some m'⌝) ∨
        (⌜v.applied = k ∧ bootPend γ k v.membership ∧ m' = bootPfx γ (k + 1) ∧
+          -- ((2026-12-04, raft boot-pending, session bp7; ledger entry of that date) the decision's
+          -- effect on the view is the change's)
+          Membership.applyChange o' v.membership = some m' ∧
           ∃ cm : ConfChangeM, o = .v1 cm ∧ cm.type = W32 0 ∧ γ.bootVoters[k]? = some cm.nodeId ∧
             cm.nodeId ≠ W64 0⌝ ∗
          (⌜k + 1 < γ.bootLen⌝ ∨ confAt γ (k + 1) m'))) }}

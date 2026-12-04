@@ -897,7 +897,7 @@ theorem RawNode.Bootstrap.wp_proof
       have Hcft : (cfgState (GMap.listToSet ps) ∅).cfg = CfgM.simple γ.reCfg
           (domSet ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState).progress \ γ.reCfg) := by
         rw [Hdiff, R7]; rfl
-      iapply ownRawNode_intro_tr (Hcftie := fun _ => Hcft) γ rn id
+      iapply ownRawNode_intro_tr (Hcftie := RNTie.of_eq (fun _ => Hcft) rfl) γ rn id
           { delivered := [], unpersisted := [], steps := [], term := W64 1,
             storage := interface.ok si, sn := s.gh.sn, mode := .dyn dec (cfgState (GMap.listToSet ps) ∅) h0 h1,
             cfg := cfgState (GMap.listToSet ps) ∅, tc := W64 1 }
