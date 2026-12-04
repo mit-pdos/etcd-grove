@@ -67,7 +67,8 @@ theorem walHistH_crash_blank (h : WalH GF) (W' : WalFs.WalGS GF) :
 /-- (B4 S20) **`walHistH` does not depend on the generation's local state** (its body names only the WAL's ghost
 state). -/
 theorem walHistH_gen {G : GooseGlobalGS HasLC.hasLC GF} (L L' : GooseLocalGS GF) (h : WalH GF) (Hs : WalHist)
-    (sized : Bool) : walHistH (hG := ⟨G, L⟩) h Hs sized = walHistH (hG := ⟨G, L'⟩) h Hs sized := rfl
+    (sized : Bool) : walHistH (hG := ⟨G, L⟩) h Hs sized = walHistH (hG := ⟨G, L'⟩) h Hs sized := by
+  unfold walHistH; rfl
 
 /-- (B4 S17, 2026-12-04) **An opened WAL's entry is durable** (`walHistH`'s `walNamed`, persistent). -/
 theorem walHistH_named (h : WalH GF) (Hs : WalHist) (sized : Bool) :
