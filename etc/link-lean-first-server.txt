@@ -970,6 +970,9 @@ membership_jdec_Member: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Per
 Member__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp membership_jdec_Member
 # `json.Unmarshal` into a `**Member` (`snapshotmeta.ReadMembers`), over the model's element dispatch
 json_UnmarshalMemberPtrPtr: =_root_.Perennial.encoding.json.Unmarshal.wp Member__JSONModelUnmarshal Member__JSONModelScan
+# (#85 imb leg, h18, 2026-12-04) `json.Unmarshal` into a nil `*[]*Member` (`getClusterFromRemotePeers`), the slice
+# route, of bytes whose elements do not get the decoder stuck (`membersElemsOk`)
+json_UnmarshalMembers: =_root_.Perennial.encoding.json.Unmarshal.wp Member__JSONModelUnmarshal Member__JSONModelScan
 # (2026-10-26) the interceptors' membership checks (the trust boundary of unit P3b until then),
 # over the cluster's lock invariant (`rcLockInv`; D43 M4: `IsLocalMemberLearner` at any side
 # condition, `rcLockInvG`, the fork's: no panic for a removed local member)

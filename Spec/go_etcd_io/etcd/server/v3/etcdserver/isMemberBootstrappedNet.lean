@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 fraction, no two of one name, `name` a member's, at most `2^62` members and remote peer URLs: `getRemotePeerURLs`'),
 a zap logger and the round tripper etcd passes (`rafthttp.NewRoundTripper.spec`'s: `roundTripperOk H prt`, a
 `*http.Transport`), every other member's peer URL `http://a` of a host `url.Parse` keeps, registered with its
-protocol (`httpProtoAt`) whose `GET /members` answers have no `null` member (`membersOk`: every address of
+protocol (`httpProtoAt`) whose `GET /members` answers have no `null` member and elements the model decodes without getting stuck (`membersOk`: every address of
 `rafthttp.raftHttpNet`'s, `raftHttpNet_membersOk`, the network `bootstrap` runs on): some boolean, the cluster's
 fields given back. Go: `getRemotePeerURLs(cl, name)`, `getClusterFromRemotePeers(..., false, rt)` (a `GET /members`
 to each peer, its answer decoded into a fresh cluster), then `cl.MemberByName(name).ID` and the remote cluster's

@@ -2,8 +2,9 @@
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/getClusterFromRemotePeers.lean` (#85 imb leg P4, 2026-12-04):
 the client `http.ClientGet_spec` (T1) takes is built here (`clientAt`, `redirLastOk` of the `CheckRedirect`
 literal, over `ErrUseLastResponse`'s initializer, T0); each URL's answer is read (`ReadAll_respPfx_spec`, PENDING),
-whose bytes, a prefix of an answer of a `membersOk` protocol, have no `null` member (`membersBodyOk_prefix`), so
-their decode (`UnmarshalMembers.spec`, PENDING) gives owned non-nil members, which `NewClusterFromMembers` takes.
+whose bytes, a prefix of an answer of a `membersOk` protocol, have no `null` member (`membersBodyOk_prefix`) and
+elements the model decodes without getting stuck (`membersElemsOk_prefix`), so their decode (`UnmarshalMembers.spec`,
+proved by `Proof/encoding/json/UnmarshalMembers.lean`) gives owned non-nil members, which `NewClusterFromMembers` takes.
 Lean-first.
 -/
 module
@@ -203,7 +204,10 @@ theorem getClusterFromRemotePeers.wp_proof
       iframe
     | nil =>
     wp_auto
-    wp_apply hUnm bsl bbs (DFrac.own 1) membs_ptr $$ [Hbsl membs] as %uerr ⟨Hbsl, Hu⟩
+    icases Hpfx with ⟨%w, %Hw, #Hresp⟩
+    ihave %Hwok := (hmok _ γk st w rfl rfl) $$ Hresp
+    wp_apply hUnm bsl bbs (DFrac.own 1) membs_ptr (membersElemsOk_prefix Hwok.2 Hw) $$ [Hbsl membs]
+      as %uerr ⟨Hbsl, Hu⟩
     · iframe #; iframe
     icases Hu with (⟨%Huerr, %s0, Hm⟩ | ⟨%Huerr, %s, %ls, %mms, Hm, Hls, %Hnull, Hmems⟩)
     · -- the decode failed: `continue`
@@ -233,9 +237,7 @@ theorem getClusterFromRemotePeers.wp_proof
     ihave %Hlen := ownSlice_len _ _ _ $$ Hls
     wp_if_destruct
     · -- members: the remote cluster
-      icases Hpfx with ⟨%w, %Hw, #Hresp⟩
-      ihave %Hwok := (hmok _ γk st w rfl rfl) $$ Hresp
-      have hnn : null ∉ ls := fun h => membersBodyOk_prefix Hwok Hw (Hnull h)
+      have hnn : null ∉ ls := fun h => membersBodyOk_prefix Hwok.1 Hw (Hnull h)
       ihave Hown := membersOwned_of_nonNil ls mms hnn $$ Hmems
       imod ownSlice_persist $$ Hls with #Hls
       ihave Hopts := ownSlice_nil (V := GoFunc) (GF := GF) DFrac.discard

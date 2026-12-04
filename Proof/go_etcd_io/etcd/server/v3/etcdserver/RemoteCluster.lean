@@ -8,6 +8,7 @@ module
 
 public import Proof.net.http.Boundary
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Stream
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.MembersElems
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RemotePeers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MemberVals
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Defs
@@ -94,19 +95,30 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **A protocol whose answers to a `GET /members` have no `null` member** (`membersBodyOk`): `raftProto`'s, of any
-status since #85 T4 (`raftProto_membersOk`). What `getClusterFromRemotePeers` needs of every peer address it asks. -/
+/-- **A protocol whose answers to a `GET /members` have no `null` member** (`membersBodyOk`) **and elements the
+encoding/json model decodes without getting stuck** (`membersElemsOk`, h18 2026-12-04): `raftProto`'s, of any status
+since #85 T4 (`raftProto_membersOk`). What `getClusterFromRemotePeers` needs of every peer address it asks. -/
 def http.Proto.membersOk (P : http.Proto GF) : Prop :=
   ∀ R γk st w, R.meth = go!"GET" → R.path = membersPath →
-    (P.resp R γk st w ⊢ ⌜membersBodyOk w⌝)
+    (P.resp R γk st w ⊢ ⌜membersBodyOk w ∧ membersElemsOk w⌝)
 
-/-- The raft protocol's `/members` answers have no `null` member (`raftProto_resp_members`). -/
-theorem raftProto_membersOk (Rh : RaftHttp GF) : (raftProto Rh).membersOk :=
-  fun R γk st w hm hp => raftProto_resp_members Rh R γk st w hm hp
+/-- The raft protocol's `/members` answers have no `null` member (`raftProto_resp_members`), and, given that its
+answers' elements decode without getting stuck (`hE`), are `membersOk`. -/
+theorem raftProto_membersOk (Rh : RaftHttp GF)
+    (hE : ∀ R γk st w, R.meth = go!"GET" → R.path = membersPath →
+      ((raftProto Rh).resp R γk st w ⊢ ⌜membersElemsOk w⌝)) : (raftProto Rh).membersOk := by
+  intro R γk st w hm hp
+  iintro #H
+  ihave %h1 := raftProto_resp_members Rh R γk st w hm hp $$ H
+  ihave %h2 := hE R γk st w hm hp $$ H
+  ipureintro; exact ⟨h1, h2⟩
 
-/-- Every address of the raft network (`raftHttpNet`) answers `GET /members` with no `null` member. -/
-theorem raftHttpNet_membersOk (Rh : RaftHttp GF) (a : GoString) : ((raftHttpNet Rh).proto a).membersOk :=
-  raftProto_membersOk Rh
+/-- Every address of the raft network (`raftHttpNet`) answers `GET /members` as `membersOk` asks, given `hE`. -/
+theorem raftHttpNet_membersOk (Rh : RaftHttp GF)
+    (hE : ∀ R γk st w, R.meth = go!"GET" → R.path = membersPath →
+      ((raftProto Rh).resp R γk st w ⊢ ⌜membersElemsOk w⌝)) (a : GoString) :
+    ((raftHttpNet Rh).proto a).membersOk :=
+  raftProto_membersOk Rh hE
 
 /-- Decoded members with no `nil` among them are owned members (`UnmarshalMembers.spec`'s post, for
 `NewClusterFromMembers`). -/

@@ -379,6 +379,7 @@ public import Proof.encoding.json.MarshalMemberPtr
 public import Proof.encoding.json.MarshalVersionsPtr
 public import Proof.encoding.json.Unmarshal
 public import Proof.encoding.json.UnmarshalMemberPtrPtr
+public import Proof.encoding.json.UnmarshalMembers
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Init
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Len
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Peek
@@ -4285,6 +4286,10 @@ theorem wp_bootstrapWALFromSnapshotTorn :
 theorem encoding.json.wp_MarshalHashKVResponsePtr :
     encoding.json.MarshalHashKVResponsePtr.spec (GF := GF) (hG := hG) :=
   encoding.json.MarshalHashKVResponsePtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr
+
+theorem encoding.json.wp_UnmarshalMembers [HasExt reflectExt] :
+    encoding.json.UnmarshalMembers.spec (GF := GF) (hG := hG) :=
+  encoding.json.UnmarshalMembers.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp membership.Member.wp_JSONModelUnmarshal membership.Member.wp_JSONModelScan
 
 theorem leasehttp.wp_NewHandler :
     leasehttp.NewHandler.spec (GF := GF) (hG := hG) :=

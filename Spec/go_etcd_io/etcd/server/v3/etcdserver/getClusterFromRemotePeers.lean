@@ -33,7 +33,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- (#85 P4, 2026-12-04) **`getClusterFromRemotePeers(lg, urls, timeout, false, rt)`**, as
 `isMemberBootstrapped` calls it: every URL `http://a` of a host `url.Parse` keeps whose protocol is registered and
-answers `GET /members` with no `null` member (`membersOk`), `rt` the round tripper etcd passes
+answers `GET /members` with no `null` member and elements the encoding/json model decodes without getting stuck (`membersOk`), `rt` the round tripper etcd passes
 (`rafthttp.NewRoundTripper.spec`'s: `roundTripperOk H rt`, a `*http.Transport`). It builds the client `T1`'s
 `http.ClientGet_spec` takes (`clientAt`, with etcd's `CheckRedirect`: `redirLastOk`, from `isPkgInit pkg_id.net.http`,
 T0), `Get`s each `u + "/members"` in turn, reads the body (`ReadAll_respPfx_spec`: a prefix of an answer, so with no `null`

@@ -216,7 +216,7 @@ shape only for `bootstrapOne`/`bootstrapUnserved` (no other member: `getRemotePe
     a callee), over any network `H` with `∀ a, (H.proto a).membersOk` for the remote peers' hosts; `raftHttpNet_membersOk`
     discharges it at `raftHttpNet (netRh γn)`. The `bootRTOk` restatement (γn outside) is still the lead's.
 * **Pending callee specs** (neither proved nor assumed):
-  1. `encoding.json.UnmarshalMembers.spec` (`Spec/encoding/json/UnmarshalMembers.lean`), per the #85 lead: of ANY bytes;
+  1. (PROVED and linked by h18, with the premise `membersElemsOk`: §7) `encoding.json.UnmarshalMembers.spec` (`Spec/encoding/json/UnmarshalMembers.lean`), per the #85 lead: of ANY bytes;
      an error (`*p` some slice), or a slice each of whose elements is `nil` or an owned member, with `null ∈ ls →
      membersNullElem bs` (a nil `*Member` only from a depth-1 `null` element: needed, else `NewClusterFromMembers` may
      get a nil). Implied by the model's slice route's `sliceRet` shape (error: `slice.nil`; `[]`/`null`: an empty list)
@@ -227,3 +227,38 @@ shape only for `bootstrapOne`/`bootstrapUnserved` (no other member: `getRemotePe
      post is strengthened (trusted text, true of Go: `io.ReadAll` appends what each `Read` returns, and each `Read` is a
      prefix, `respRead_spec`), or `respRead_spec` is assumed with a length bound (Perennial's `io.ReadAll.spec` needs
      `r.length < 2^60`). The lead's call. With it, `membersBodyOk_prefix` (proved) carries `membersOk` to the bytes.
+
+## 7. The `*[]*Member` decode proved (h18, 2026-12-04)
+
+* **`encoding.json.UnmarshalMembers.spec` restated and proved, and linked** (`encoding.json.wp_UnmarshalMembers` in the
+  server `Link.lean`). It has one new premise, `membersElemsOk bs`
+  (`Proof/.../rafthttp/MembersElems.lean`): every non-`null` element that the model's slice loop cuts out of `bs`
+  (`arrElems`) decodes into a fresh zero `Member` without jsongen's decoder getting stuck (`memNoStuck`, the total
+  `JSONModelUnmarshal`'s premise). The pre also asks `isPkgInit membership`, which is persistent and which every
+  caller has: the element codec's methods are in that package, and `iPkgInit` cannot derive it from `encoding/json`'s
+  initialization. The post is unchanged. The proof is `Proof/encoding/json/UnmarshalMembers.lean`, over
+  `Unmarshal.spec`'s slice route (`.2.2`):
+  - the total contract `membership.memberJT`, with `member_elemOkT`;
+  - `memberAt_of_decPostT`: a decoded `*Member` is an owned `memberAt _ 1 st.m` (a bupd: its client URLs are made
+    read-only);
+  - `elemRets_members`: the slots are nil (only for `null` elements) or members;
+  - `memberDecs`: the deposits.
+* **Pure lemmas.**
+  - (L1) `membersNullElem_of_arrElems` (`.../rafthttp/MembersNull.lean`): a `null` element of `arrElems bs` gives
+    `membersNullElem bs`. It goes through `jsonLex_scanL`: a whole valid value is lexer-neutral. The `hv` premise
+    is not needed.
+  - (L2) `encoding.json.arrElems_prefix` (`Proof/encoding/json/ScanAppend.lean`, over `JsonScan.scanL_append`: a
+    scan Done before the end is Done at the same index on any extension): `bs <+: w → arrElems bs = some es →
+    arrElems w = some es`. Hence `membersElemsOk_prefix`.
+  - (L3) `memberAt_of_decPostT`, as above.
+  - `membership.memValid_of_jsonValid` (`Proof/encoding/json/MemberValid.lean`, with `jsonValid_of_memValid`
+    moved there from the proof module `UnmarshalMemberPtrPtr`).
+* **Threaded.** `http.Proto.membersOk` asks `membersBodyOk w ∧ membersElemsOk w`. `getClusterFromRemotePeers.wp_proof`
+  passes `membersElemsOk_prefix` to its `UnmarshalMembers.spec` callee. `isMemberBootstrapped.wp_proofNet` is
+  unchanged. Neither is linked: `ReadAll_respPfx_spec` is still a hypothesis.
+* **P1** (coordinator-E, #85 7421090032): `raftProto`'s `/members` clause gains `membersElemsOk w`, in its own
+  commit, with a ledger entry and the review `notes/axiom-review/raftproto-members-elemsok.md` (survives). The
+  discharges: `membersElemsOk_srvAnswers`, `_notFound`, `_redir`. `raftProto_membersOk` and
+  `raftHttpNet_membersOk` lose the hypothesis `hE` they carried before P1.
+* Also fixed: the merge `dff92bdbda` left `leasehttp/Defs.lean`'s `raftProto_leaseProtoOk` `show`ing the pre-T4
+  clause, so the build failed.

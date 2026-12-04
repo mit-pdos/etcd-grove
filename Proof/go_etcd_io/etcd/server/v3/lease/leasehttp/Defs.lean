@@ -167,11 +167,11 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
     intro h; subst h; simp [leaseStatuses] at hst
   have hmem : R.path ≠ membersPath := by rcases hR with h | h <;> rw [h] <;> decide
   show ⊢ iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-    (R.meth = go!"GET" ∧ R.path = membersPath ∧ st ∉ http.srvStatuses → membersBodyOk w)⌝ ∗
+    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w)⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
   iintro
   isplitr
-  · ipureintro; exact ⟨fun _ => h403, h410, fun h => absurd h.2.1 hmem⟩
+  · ipureintro; exact ⟨fun _ => h403, h410, fun h => absurd h.2 hmem⟩
   · iintro %h
     exfalso
     exact hstr h.2
