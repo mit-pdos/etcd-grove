@@ -1,7 +1,7 @@
 /-
 **`getClusterFromRemotePeers`' vocabulary** (#85 imb leg, 2026-12-04, `notes/bootstrap-imb-leg.md` P4): what a
-client of a `GET /members` learns of the bytes it reads, and the one net/http fact the proof takes beyond the
-assumed `http.ReadAll_resp_spec` (`http.ReadAll_respPfx_spec`, a pending hypothesis: see its docstring).
+client of a `GET /members` learns of the bytes it reads (`io.ReadAll`'s, a prefix of an answer: `http.ReadAll_resp_spec`
+since #85 D1).
 Lean-first.
 -/
 module
@@ -126,25 +126,6 @@ theorem membersOwned_of_nonNil (ls : List Loc) (mms : List apply.MemberM) (h : n
     icases H with (%he | H)
     · exact absurd he hx
     · iexact H
-
-/-- PENDING (#85 imb leg, 2026-12-04; not assumed, a hypothesis of `getClusterFromRemotePeers.wp_proof`, for the
-lead). **`io.ReadAll(rd)` of a response body, with what it read a prefix of a handler's answer**: the assumed
-`http.ReadAll_resp_spec` (`Proof/net/http/Axioms.lean`, `ReadAll_resp_ok`) with one more persistent fact, that the
-bytes read are a prefix of some `w` of the protocol's answers (`□ ∃ w, bs <+: w ∗ resp R γk st w`), as
-`respRead_spec` and `ReadFull_resp_spec` state of each read. `ReadAll_resp_spec`'s post states nothing of the bytes,
-so a client that decodes them (`getClusterFromRemotePeers`) learns nothing of the protocol from them. Go:
-`io.ReadAll` (go1.27.3 `io/io.go:709`) only appends what the body's `Read`s return, and each `Read` of a response
-body returns the next bytes of what the server sent (`respRead_spec`). Derivable from `respRead_spec` over
-Perennial's proved `io.ReadAll` (`io.ReadAll.spec`), but `respRead_spec` is not assumed either and
-`io.ReadAll.spec` asks a length bound (`2^60`) that `respReader` does not carry: so either `ReadAll_resp_spec`'s
-post is strengthened to this one (trusted text), or `respRead_spec` is assumed with a length bound. -/
-def http.ReadAll_respPfx_spec (H : http.HttpNet GF) : Prop :=
-  ∀ (rd : GoInterface) (R : http.HReq) (γk : GName) (st : w64),
-    ⊢ {{ http.respReader H rd R γk st [] }}
-        (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
-      {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-          ∃ bs : List w8, sl ↦* bs ∗ http.respReader H rd R γk st bs ∗ http.errStrOk err ∗
-            □ ∃ w, ⌜bs <+: w⌝ ∗ (H.proto R.host).resp R γk st w }}
 
 end defs
 

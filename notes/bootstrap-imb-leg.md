@@ -262,3 +262,9 @@ shape only for `bootstrapOne`/`bootstrapUnserved` (no other member: `getRemotePe
   `raftHttpNet_membersOk` lose the hypothesis `hE` they carried before P1.
 * Also fixed: the merge `dff92bdbda` left `leasehttp/Defs.lean`'s `raftProto_leaseProtoOk` `show`ing the pre-T4
   clause, so the build failed.
+* **Linked** (h18, 2026-12-04, after merging D1 `origin/i85-readall/2026-12-04`): `http.ReadAll_resp_spec`'s post now
+  carries the prefix fact, so the pending `http.ReadAll_respPfx_spec` is gone (RemoteCluster.lean), and
+  `getClusterFromRemotePeers.wp_proof` takes `http.ReadAll_resp_spec`. The server Link has `wp_getClusterFromRemotePeers`
+  (over `http.ClientGet_ok` (T1), `ReadAll_resp_ok` (D1), `RespClose_ok`, `HeaderGetPtr_ok`, `wp_UnmarshalMembers`,
+  ...) and `wp_isMemberBootstrappedNet`. `bootstrap` still takes `isMemberBootstrapped.spec` (pending: the `bootRTOk`
+  restatement, §4).

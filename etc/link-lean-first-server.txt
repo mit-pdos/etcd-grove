@@ -1112,10 +1112,13 @@ membership_RaftCluster__Member+Mem: Member__Clone+Vals
 MembersByID__Less+Vals:
 membership_RaftCluster__Members+OwnedVals: Member__Clone+Vals sort_Sort MembersByID__Len MembersByID__Less+Vals MembersByID__Swap
 getRemotePeerURLs: membership_RaftCluster__Members+OwnedVals =_root_.Perennial.sort.wp_Strings
-# (#85 imb leg P2, 2026-12-04) the owned cluster's `Member(id)` (`isMemberBootstrapped`'s `rcl.Member(id)`);
-# `getClusterFromRemotePeers` and `isMemberBootstrapped.specNet` are proved but not linked: they rest on the
-# pending `encoding.json.UnmarshalMembers.spec` and `http.ReadAll_respPfx_spec` (RemoteCluster.lean)
+# (#85 imb leg P2, 2026-12-04) the owned cluster's `Member(id)` (`isMemberBootstrapped`'s `rcl.Member(id)`)
 membership_RaftCluster__Member+Owned: Member__Clone
+# (#85 imb leg, h18, 2026-12-04) `getClusterFromRemotePeers` (a `GET /members` to each peer over the approved T1
+# `ClientGet`, the body read with D1's `ReadAll_resp_spec`, decoded by the slice route) and `isMemberBootstrapped`
+# over a network contract (`specNet`); `bootstrap` still takes `isMemberBootstrapped.spec` (`?` above)
+getClusterFromRemotePeers: =http.ClientGet_ok =http.ReadAll_resp_ok =http.RespClose_ok json_UnmarshalMembers =http.HeaderGetPtr_ok types_IDFromString membership_NewClusterFromMembers fmt_Errorf
+etcdserver_isMemberBootstrapped+Net: getRemotePeerURLs getClusterFromRemotePeers membership_RaftCluster__MemberByName membership_RaftCluster__Member+Owned
 bootstrappedWAL__MemoryStorage+Fresh: =srvApi_wp_NewMemoryStorage
 bootstrapRaftFromCluster: membership_RaftCluster__MemberByName+Mem membership_RaftCluster__Member+Mem json_MarshalMemberPtr types_ID__String_ptr types_ID__String membership_RaftCluster__ID zap_String zap_Logger__Info zap_Logger__Panic zap_Error bootstrappedWAL__MemoryStorage+Fresh raftConfig
 bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bootstrapRaftFromWAL

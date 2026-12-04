@@ -326,6 +326,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapsho
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWalDirWriteable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isConnectedSince
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isConnectedToQuorumSince
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isMemberBootstrappedNet
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.openWALFromSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.tickToDur
@@ -354,6 +355,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpType
 public import Proof.fmt.ErrorfPlain
 public import Proof.fmt.SprintfArgs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getClusterFromRemotePeers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRemotePeerURLs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRequestType
 public import Proof.container.heap.Fix
@@ -2212,10 +2214,6 @@ theorem wp_getRemotePeerURLs :
     getRemotePeerURLs.spec (GF := GF) (hG := hG) :=
   getRemotePeerURLs.wp_proof membership.RaftCluster.wp_MembersOwnedVals _root_.Perennial.sort.wp_Strings
 
-theorem encoding.json.wp_UnmarshalMemberPtrPtr [HasExt reflectExt] :
-    encoding.json.UnmarshalMemberPtrPtr.spec (GF := GF) (hG := hG) :=
-  encoding.json.UnmarshalMemberPtrPtr.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp membership.Member.wp_JSONModelUnmarshal membership.Member.wp_JSONModelScan
-
 theorem membership.ClusterOptions.wp_applyOptsNone :
     membership.ClusterOptions.applyOpts.specNone (GF := GF) (hG := hG) :=
   membership.ClusterOptions.applyOpts.wp_proofNone
@@ -2235,6 +2233,10 @@ theorem membership.wp_NewClusterFromMembers :
 theorem membership.RaftCluster.wp_MemberOwned :
     membership.RaftCluster.Member.specOwned (GF := GF) (hG := hG) :=
   membership.RaftCluster.Member.wp_proofOwned membership.Member.wp_Clone
+
+theorem encoding.json.wp_UnmarshalMemberPtrPtr [HasExt reflectExt] :
+    encoding.json.UnmarshalMemberPtrPtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.UnmarshalMemberPtrPtr.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp membership.Member.wp_JSONModelUnmarshal membership.Member.wp_JSONModelScan
 
 theorem proto.wp_MarshalRole :
     proto.MarshalRole.spec (GF := GF) (hG := hG) :=
@@ -4283,13 +4285,21 @@ theorem wp_bootstrapWALFromSnapshotTorn :
     bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG) :=
   bootstrapWALFromSnapshot.wp_proofTorn wp_openWALFromSnapshot
 
-theorem encoding.json.wp_MarshalHashKVResponsePtr :
-    encoding.json.MarshalHashKVResponsePtr.spec (GF := GF) (hG := hG) :=
-  encoding.json.MarshalHashKVResponsePtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr
-
 theorem encoding.json.wp_UnmarshalMembers [HasExt reflectExt] :
     encoding.json.UnmarshalMembers.spec (GF := GF) (hG := hG) :=
   encoding.json.UnmarshalMembers.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp membership.Member.wp_JSONModelUnmarshal membership.Member.wp_JSONModelScan
+
+theorem wp_getClusterFromRemotePeers [HasExt reflectExt] :
+    getClusterFromRemotePeers.spec (GF := GF) (hG := hG) :=
+  getClusterFromRemotePeers.wp_proof http.ClientGet_ok http.ReadAll_resp_ok http.RespClose_ok encoding.json.wp_UnmarshalMembers http.HeaderGetPtr_ok types.wp_IDFromString membership.wp_NewClusterFromMembers fmt.wp_Errorf
+
+theorem wp_isMemberBootstrappedNet [HasExt reflectExt] :
+    isMemberBootstrapped.specNet (GF := GF) (hG := hG) :=
+  isMemberBootstrapped.wp_proofNet wp_getRemotePeerURLs wp_getClusterFromRemotePeers membership.RaftCluster.wp_MemberByName membership.RaftCluster.wp_MemberOwned
+
+theorem encoding.json.wp_MarshalHashKVResponsePtr :
+    encoding.json.MarshalHashKVResponsePtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.MarshalHashKVResponsePtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr
 
 theorem leasehttp.wp_NewHandler :
     leasehttp.NewHandler.spec (GF := GF) (hG := hG) :=

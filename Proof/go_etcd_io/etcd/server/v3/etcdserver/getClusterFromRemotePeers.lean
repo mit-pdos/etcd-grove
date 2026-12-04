@@ -1,7 +1,7 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/getClusterFromRemotePeers.lean` (#85 imb leg P4, 2026-12-04):
 the client `http.ClientGet_spec` (T1) takes is built here (`clientAt`, `redirLastOk` of the `CheckRedirect`
-literal, over `ErrUseLastResponse`'s initializer, T0); each URL's answer is read (`ReadAll_respPfx_spec`, PENDING),
+literal, over `ErrUseLastResponse`'s initializer, T0); each URL's answer is read (`http.ReadAll_resp_spec`, a prefix of an answer since #85 D1),
 whose bytes, a prefix of an answer of a `membersOk` protocol, have no `null` member (`membersBodyOk_prefix`) and
 elements the model decodes without getting stuck (`membersElemsOk_prefix`), so their decode (`UnmarshalMembers.spec`,
 proved by `Proof/encoding/json/UnmarshalMembers.lean`) gives owned non-nil members, which `NewClusterFromMembers` takes.
@@ -108,7 +108,7 @@ set_option maxHeartbeats 4000000 in
 attribute [-instance] pure_wp_slice_for_range in
 theorem getClusterFromRemotePeers.wp_proof
     (hGet : ∀ H : http.HttpNet GF, http.ClientGet_spec H)
-    (hReadAll : ∀ H : http.HttpNet GF, http.ReadAll_respPfx_spec H)
+    (hReadAll : ∀ H : http.HttpNet GF, http.ReadAll_resp_spec H)
     (hClose : ∀ H : http.HttpNet GF, http.RespClose_spec H)
     (hUnm : encoding.json.UnmarshalMembers.spec (GF := GF) (hG := hG))
     (hHdr : http.HeaderGetPtr_spec (GF := GF))

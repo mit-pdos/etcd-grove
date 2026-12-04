@@ -1,10 +1,9 @@
 /-
 `getClusterFromRemotePeers(lg, urls, timeout, logerr, rt)` (`cluster_util.go:68-130` at the etcd pin; translated
 with its body since #85 P4, 2026-12-04, `notes/bootstrap-imb-leg.md`), as `isMemberBootstrapped` calls it
-(`logerr = false`). Proved (`Proof/.../getClusterFromRemotePeers.lean`) over two PENDING callee specs, neither
-proved nor assumed, so not linked: the JSON decode of a `*[]*membership.Member`
-(`encoding.json.UnmarshalMembers.spec`) and `io.ReadAll` of a response body with what it read a prefix of a handler's
-answer (`http.ReadAll_respPfx_spec`, `RemoteCluster.lean`). Lean-first.
+(`logerr = false`). Proved (`Proof/.../getClusterFromRemotePeers.lean`) and linked (server `Link.lean`, 2026-12-04)
+over the JSON decode of a `*[]*membership.Member` (`encoding.json.UnmarshalMembers.spec`, proved) and `io.ReadAll` of a
+response body, with what it read a prefix of a handler's answer (`http.ReadAll_resp_spec`, since #85 D1). Lean-first.
 -/
 module
 
@@ -36,7 +35,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 answers `GET /members` with no `null` member and elements the encoding/json model decodes without getting stuck (`membersOk`), `rt` the round tripper etcd passes
 (`rafthttp.NewRoundTripper.spec`'s: `roundTripperOk H rt`, a `*http.Transport`). It builds the client `T1`'s
 `http.ClientGet_spec` takes (`clientAt`, with etcd's `CheckRedirect`: `redirLastOk`, from `isPkgInit pkg_id.net.http`,
-T0), `Get`s each `u + "/members"` in turn, reads the body (`ReadAll_respPfx_spec`: a prefix of an answer, so with no `null`
+T0), `Get`s each `u + "/members"` in turn, reads the body (`http.ReadAll_resp_spec`: a prefix of an answer, so with no `null`
 member), decodes it (`UnmarshalMembers.spec`), parses the cluster id (`types.IDFromString.spec`) and returns the first list decoded (an error if it is empty) as
 a fresh cluster (`membership.NewClusterFromMembers`, no option: `maxLearners = 0`). So an error, or a fresh owned
 cluster (`clusterOwned`) of some members and id. -/

@@ -71,3 +71,45 @@ assumption about Go's runtime.
 **Survives** (2026-12-04). Discharged in Lean at every server-made and mux answer. etcd's `200` answer is not
 modelled in `raftHttpNet`'s handler proofs (its `200` is trusted text, as `membersBodyOk` already was), and the
 argument above (with B3's `memNoStuck_encB`, once it lands) is what supports it.
+
+## Independent review (2026-12-04)
+
+An independent reviewer, rev-p1, read the clause at `936dc42e8a` before reading this note. The reviewer's
+verdict is `/shared/tmp/zeldovich-coordinator/issue85/rev-p1/verdict.md`. **Survives.** No answer that a real
+etcd peer or Go's net/http server can send to `GET /members` makes `membersElemsOk` false.
+
+The reviewer covered the pinned fork's `peerMembersHandler.ServeHTTP` and `newPeerHandler`'s mux. `servePeers`
+runs a plain `http.Server` over cmux.Any, with no gRPC on the peer port. Beyond this note, the review adds the
+following.
+
+- **`memRunT`'s other `none`s, on the encoder's output.** This note argued only the repeated-key case.
+  - **Helper gaps.** `jAt`, `jNext`, `jEmpty` and `jMem` are `none` only out of range, which never happens
+    inside a complete object. `jEnd` needs the scan Done at a scalar followed by `,` or `}`. That holds for
+    numbers (`intL`, then `fracL`, then `expL`) and for literals.
+  - **Strings.** `unqEnd` must stop at the same `"` as the scanner's `strL`. It does on every escape the encoder
+    writes (`\" \\ \n \r \t \b \f \u00XX`, `<`, `>`, `&`, U+2028/2029, U+FFFD). Raw UTF-8 steps by
+    `seqLenAt`, which checks continuation bytes, so it never jumps over a `"`.
+  - **`null` URL lists** (`peerURLs` has no `omitempty`) are handled by `decStrs`'s `n` branch.
+  - **Other values.** The uint64-max id (`jUint`), `isLearner: true` (`jBool`) and `[]` (`jEmpty`) are never
+    stuck.
+  - **Fuel.** `memLoop` and `strsLoop` get `bs.length + 1` rounds and consume at least 2 bytes per round.
+    The depth is at most 3.
+- **HEAD.** A `HEAD /members` is outside the clause (`R.meth = "GET"`).
+- **Empty cluster.** The handler answers `null
+` (a nil `MembersByID`). It is not an array, so the clause holds
+  vacuously.
+- **Partial writes.** `Encode` marshals the whole value and then writes once, so a cut body is a prefix,
+  which `arrElems_prefix` covers.
+- **A transcription test**, `examples/axiomcx/membersnostuck/membersnostuck_test.go` (run with
+  `GOTOOLCHAIN=go1.27.3 go test ./axiomcx/membersnostuck/` in `examples/`; about 4 s).
+  - **What it transcribes, into Go:** `JsonScan.goL`/`scanL`, `arrElems`/`arrLoop`, the string helpers and
+    `memRunT`, with every helper and the fuel.
+  - **What it runs on:** `json.NewEncoder.Encode([]*Member)` for 200k random member lists (381k elements),
+    and every prefix of 4k of them. The lists include random bytes, invalid UTF-8, surrogates, control
+    characters, `<>&`, quotes, backslashes, U+2028, nil, empty and non-empty URL lists, and ids 0, 1, 2^64-1
+    and random.
+  - **Result:** every element is `memValid`, so the premise is not vacuous, and none is stuck.
+  - **Sanity check:** `TestStuckSanity` confirms the transcription is stuck on
+    `{"id":1,"peerURLs":["a"],"peerURLs":["b"]}`.
+
+  Until B3's `memNoStuck_encB` lands, this test is the evidence for etcd's `200` answer.

@@ -1,7 +1,7 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/isMemberBootstrappedNet.lean` (#85 imb leg P4, 2026-12-04):
 over `getRemotePeerURLs` (each URL a remote member's peer URL, `remotePeerURLsOf_mem`), `getClusterFromRemotePeers`
-(PENDING: its decode and read specs), the owned cluster's `MemberByName` and the remote cluster's owned `Member`.
+(linked since 2026-12-04), the owned cluster's `MemberByName` and the remote cluster's owned `Member`.
 Lean-first.
 -/
 module

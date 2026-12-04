@@ -46,6 +46,7 @@ axiom context.madeCancelCtx_of_isCancelCtx
 axiom fmt.ErrorfStrs.wp_proof
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof
+axiom http.ClientGet_ok
 axiom http.CloseIdleConnections_ok
 axiom http.Error_ok
 axiom http.Flush_ok
