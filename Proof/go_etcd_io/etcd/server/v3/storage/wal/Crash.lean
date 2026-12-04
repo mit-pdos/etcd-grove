@@ -1255,6 +1255,26 @@ theorem walNamed_crash_keep (dir : GoString) (i : Nat) (d : WalDur) :
   · iexists M, Iv; iframe HM HI; ipureintro; exact ⟨HMd, rfl⟩
   iexists s', ∅; iframe Hp'; ipureintro; exact Or.inl ⟨incOf_empty dir, _, hs', hnamed⟩
 
+/-- (B4 S20, 2026-12-04) **A named WAL survives a crash**: `walDiskAt_crash_keep` at the synced bound `0`, which
+`walNamed` gives (`0 ≤ d.m`), so the WAL in `dir` is present at the new generation, with an image of its history. -/
+theorem walDiskAt_crash_named_keep (dir : GoString) (i : Nat) (d : WalDur) :
+    ⊢@{IProp GF} walCrashWal W W' -∗ walDiskAtI (W := W) dir i d -∗ walNamed (W := W) dir i -∗
+      walDiskAtI (W := W) dir i d ∗ ∃ (I : List (WalOpG WalEnt)) (k : Nat),
+        ⌜walImg d.H 0 I ∧ k ≤ min d.pur I.length⌝ ∗
+        walDiskAtI (W := W') dir 0 { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } ∗
+        walNamed (W := W') dir 0 := by
+  iintro Hcs Hd #Hn
+  ihave #Hs : walSyncedLb (W := W) dir i 0 $$ [Hn]
+  · unfold walNamed walSyncedLb
+    icases Hn with ⟨%q, %Iq, #Hq, %Hdq⟩
+    iexists q, Iq; iframe Hq; ipureintro
+    exact Hdq.mono (fun ⟨d, hd, _⟩ => ⟨d, hd, Nat.zero_le _⟩)
+  icases walDiskAt_crash_keep W W' dir i d 0 $$ Hcs Hd Hs Hn with ⟨Hd, %I, %k, %hI, Hd', -, #Hn'⟩
+  iframe Hd
+  iexists I, k
+  iframe Hd' Hn'
+  ipureintro; exact hI
+
 theorem dirDurable_crash_keep (d : GoString) :
     ⊢@{IProp GF} walCrashWal W W' -∗ dirDurable (W := W) d -∗
       walCrashWal W W' ∗ dirDurable (W := W') d := by

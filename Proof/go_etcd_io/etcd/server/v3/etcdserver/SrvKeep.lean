@@ -130,12 +130,16 @@ metadata a server's (`walMetaEnc`), so that the crash law finds `walAreaBlankA`'
 WN-1 Q4) A WAL in the directory with `blank = true` is named (`walNamed`, the source of case (B)'s after a crash:
 `walCrash` keeps `named`); with `blank = false` (the unnamed arm: `Create` between its rename and its success, or its
 error-after-rename arm) it need not be, and the crash law finds case (C)'s `walAreaUnnamedA`: the data row's `blank`
-flips at `Create`'s success, not at its rename. -/
+flips at `Create`'s success, not at its rename. (B4 S20, 2026-12-04, the pairing gap) No WAL in the directory only with
+`blank = false`: before `Create`, and after `Discard`'s rename, which runs after `removeBackendDurably` (`db` gone
+durably), so that the flag flips back to false there (and the named arm holds a WAL); a crash then finds a fresh WAL area only beside `dataLeft _
+false`, as `memberAreasLeft` pairs them. -/
 def walNoSaveF (h : WalH GF) (blank : Bool) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
   iprop((∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
       ⌜∀ d, o = some d → walNoSaveD d⌝ ∗
-      (⌜o = none⌝ ∨ (⌜blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨ ⌜blank = false⌝)) ∨
+      (⌜o = none ∧ blank = false⌝ ∨ (⌜o.isSome ∧ blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨
+        ⌜blank = false⌝)) ∨
     (walHistH h [] true ∗ ⌜blank = true ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝))
 
 /-- (B4 S9, 2026-12-04, `notes/etcd-crash-b4.md` §7 option (b)) **The data directory's claims below the directory

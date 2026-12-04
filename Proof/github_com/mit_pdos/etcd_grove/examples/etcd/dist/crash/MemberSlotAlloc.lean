@@ -259,7 +259,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
           ipureintro; exact ⟨hM, rfl⟩
         isplitr
         · ipureintro; intro d hd; cases hd
-        ileft; ipureintro; rfl
+        ileft; ipureintro; exact ⟨rfl, rfl⟩
       · -- (B4 S10) the data row: the other halves, settled, at the bound `0`
         iunfold dataKeepF
         iexists jd, nh, ms, 0
@@ -321,7 +321,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
           exact ⟨h0, hwd.2, ⟨wid, wcid, hwd.1.2.2.2.2.2.1⟩, hwd.1.2.2.2.2.2.2.1⟩
         iright; ileft
         isplitr
-        · ipureintro; rfl
+        · ipureintro; exact ⟨rfl, rfl⟩
         iexact Hwn
       · -- (B4 S10) the data row: the other halves, settled, at the bound `0`
         iunfold dataKeepF
