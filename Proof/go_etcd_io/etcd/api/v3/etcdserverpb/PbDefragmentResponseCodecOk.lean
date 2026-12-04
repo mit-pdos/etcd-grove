@@ -216,8 +216,8 @@ theorem pbDefragRespC_ownedOk
     pbDefragRespO_ownCFresh, pbDefragRespO_anyC, pbEncC_pbDefragRespC]
   try dsimp only [pbDefragRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : DefragRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : DefragRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.DefragmentResponse) : IProp GF) ⊢ defragRespAny l

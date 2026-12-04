@@ -101,7 +101,7 @@ theorem WatchCreateRequest.PbModelDecodeField.wp_proof
          icases Hr with ⟨%Hok, Hbody, Hw⟩
          obtain ⟨rfl, hn⟩ := Hok
          wp_auto
-         wp_apply wp_CopyBytesOrNil $$ [$Hbody] as %s2 ⟨Hs2, Hbody⟩
+         wp_apply wp_CopyBytesOrNil $$ [$Hbody] as %s2 ⟨Hs2, Hbody, -⟩
          ihave Hb := Hw $$ Hbody
          try wp_auto
          iapply HΦ

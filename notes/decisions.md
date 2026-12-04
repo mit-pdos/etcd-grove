@@ -45275,6 +45275,71 @@ grpc's S6 (#81 7421090393) needs, for each reply type a server hands out and eac
   (re-proving `DecodeField`, `Decode`, `Unmarshal`, the `CodecOk` closure, and `MergeFrom` where its post is `decC`).
   The client then reads the facts by a law over `decC` (`decC l c ⊢ …`). Steps and files: `pb37-h-frz/READY-4.txt`.
 
+## Decoded states stronger than `ownC`: the first step, and why the Watch asks wait (2026-12-04 · #37 for #81 and IRR 2a-ii · branch `pb37-decc/2026-12-04`, helper pb37-h-decc)
+
+Continues "Planned, not done: decoded states that say more than `ownC`" (the freeze-laws section above). Stopped
+early by the pb37 lead (the helper slot moved to `PbMarshalFailOk`); landed: the first step only.
+
+- **Landed: `pbcodec.CopyBytesOrNil.spec` says an empty copy is `nil`.** Post `s ↦* vs ∗ v ↦*{dq} vs` →
+  `… ∗ ⌜vs = [] → s = slice.nil⌝`, proved from the helper's body (`models/pbcodec`'s `if len(v) == 0 { return nil }`;
+  the proof already took that branch). This is the bytes fact every decoded implicit-presence `bytes` field rests on;
+  ledger entry 2026-12-04 (`notes/specs-only/ledger.md`). Its ten calls, in nine generated `*__PbModelDecodeField`
+  proofs (`PutRequest`, `RangeRequest`, `DeleteRangeRequest`, `Compare`, `WatchCreateRequest`,
+  `AuthRoleRevokePermissionRequest`, `SnapshotResponse`, `authpb.Permission`, `mvccpb.KeyValue`) drop the new
+  conjunct (`⟨Hs2, Hbody, -⟩`) until their decoding states use it. No axiom's statement names the spec.
+- **Designed, not done: (B) and (C)** (`/shared/tmp/zeldovich-proving-3/pb37/pb37-h-decc/DESIGN.md` §2-3, with the
+  exported laws `<t>DecC_freeze : decC ⊢ |={E}=> roC ∗ <t>BytesNil` and `rangeRespDecC_split : decC ⊢ |={E}=>
+  rangeRespRest ∗ rangeRespKvsOwn`). A work-in-progress patch for `RangeRequest` (`<t>NilV`, `<t>DecC`, the decoding
+  state's new last conjunct, `Unmarshal`/`Clone` posts at `<t>DecC`, `DecodeField`'s bytes case from the new post) is
+  in that directory (`wip-rangereq-B.patch`, not built). What it found: `MergeFrom` must carry the nil facts through
+  each of its `wp_join` invariants (`Clone`'s post is `decC`, and `Clone` is `MergeFrom` into an empty message), since
+  an empty source leaves the field and a non-empty one is copied by `append([]byte{}, …)` into a non-empty slice,
+  which is where most of the remaining work is.
+- **Why the Watch asks wait: `PbOwnedOk`'s first law has no update.** `decC l c ⊢ ownC l c`
+  (`PbOwned.lean:89`). A `WatchRequest` `decC` holding the create member owned, or a `WatchResponse` `decC` holding the
+  header owned, cannot entail today's `ownC`, which holds both frozen: freezing allocates `pbMsg`'s invariant
+  (`|={E}=>`). Option (a), `∀ E, decC ⊢ |={E}=> ownC`, consumes nothing (no generic proof uses the first component;
+  `InvGrpcCodec`'s receive clauses are over `decC` and already under `|={⊤}=>`) and costs one line per instance;
+  it is `PbOwnedOk` text, so it goes to coordinator-E (analysis: DESIGN.md §1). Option (b), an `ownC` whose member is
+  "frozen or owned", re-proves both types' `PbOwnedOk` closures. `WatchCreateRequest` needs no nil fact: etcd's
+  `recvLoop` normalizes `Key`/`RangeEnd` itself.
+
+### Continued (helper pb37-h-decc2, same branch)
+
+- **(C) done: `RangeResponse`'s decoded reply holds its `Kvs` slice whole.** `decC` is `rangeRespDecC`
+  (`PbRangeResponse.lean`): `rangeRespOwnP`'s struct, header and elements, with the slice at `DFrac.own 1` (the
+  decoder's and `Clone`'s own allocation; `rangeRespDecSt_dec` is the old freeze without forgetting the fraction,
+  `rangeRespDecSt_freeze` now its composition with `rangeRespDecC_own`, the first `PbOwnedOk` law). The client's law,
+  `rangeRespDecC_split : decC ⊢ |={E}=> rangeRespRest ∗ rangeRespKvsOwn`, persists the four visible fields and
+  drops the unknown fields and the cache: `rangeRespRest` (persistent: not `null`, `Header` with the header's own
+  `hdrRoC`, `More`, `Count`) and `rangeRespKvsOwn` (`Kvs ↦□ ss ∗ ss ↦* ps ∗ [∗list] kvRoC`, mvccpb's own frozen
+  `KeyValue`). Nothing of another component but its exported predicates. No `pbMsg` in either half: once the
+  cells are owned the message is never frozen again. `RangeResponse.PbModelUnmarshal`/`Clone`'s posts are
+  `rangeRespDecC` (the instance's closure only); `client/v3/RangeRespCodec.lean`'s receive goes through
+  `rangeRespDecC_own` (its restated `recvOwn` is unchanged; switching it to the split is grpc's).
+- **`PbOwnedOk`'s first law under a fancy update** (coordinator-E, #81 7425570899): `∀ l c E, decC l c ⊢ |={E}=>
+  ownC l c`, so that an instance's `decC` may hold more than `ownC` (a sub-message owned that `ownC` holds frozen) and
+  freeze it in the law. No generic proof consumed the component (DESIGN.md §1 of the first helper); every one of the
+  123 instance proofs (etcd's, wrapperspb, leasepb, membershippb, QuePaxa's) now ends `pbOwned_dec_of_ent h E` (the
+  generic lemma beside the law, `P ⊢ Q → P ⊢ |={E}=> Q`), rewritten by a script; no `ownC` was widened.
+- **WatchRequest's decoded state: the create member owned.** `decC` is `watchReqDecC`: the struct owned, its member
+  `watchReqUDecC` (a create request owned whole in its wrapper, the decoder's `watchCreateReqDecSt`; cancel and
+  progress frozen as in `ownC`), every level's unknown fields valid. The decoder's state, not `WatchCreateRequest`'s
+  `ownC`, so that the first law freezes it by the existing `watchCreateReqDecSt_freeze` (no copy of pb37-intro's
+  `watchCreateReqOwnC_freeze`, not yet on `lean`). The server's elimination law `watchReqDecC_elim : decC ⊢ |={E}=>
+  watchReqSrv` gives `⌜l ≠ null⌝`, the `RequestUnion` field `↦□`, and `watchReqUSrv`: the create request as
+  `WatchCreateRequest`'s own `(pbWatchCreateReqO).ownC` (by `watchCreateReqDecSt_own`), its wrapper's field `↦□`,
+  the others at their own `roC`. No nil-`RangeEnd` fact for `WatchCreateRequest` (etcd's `recvLoop` normalizes
+  `Key`/`RangeEnd` itself).
+- **WatchResponse's decoded state: the header owned.** `decC` is `watchRespDecC`: `watchRespOwnP` with the header
+  owned whole (`optHdrDec`, i.e. `hdrDecSt`, `ResponseHeader`'s owned predicate; it has no `PbOwned` instance) and its
+  unknown fields valid. The client's law `watchRespDecC_split : decC ⊢ |={E}=> watchRespRest ∗ watchRespHdrOwn`:
+  the six scalars, the events' slice `↦*□` and the frozen events (`eventRoC`) persisted, and the `Header` field `↦□`
+  with the header owned (`hdrDecSt`, which unfolds to the fields at `1` the old client model's `v3rpc.hdrOwn` holds).
+  The `dec` of both instances (`PbModelC`'s model-level object, whose `decC_dec` has no update) is restated over the
+  new `decC`; nothing outside the instance unfolds it. `WatchRequest`/`WatchResponse.PbModelUnmarshal`/`Clone`'s
+  posts are the new `decC` (`<t>DecSt_dec`; `<t>DecSt_freeze` keeps its statement, the law composed after it).
+
 ## Intro and freeze laws for grpc's K-a S6: TxnRequest, WatchRequest, QuePaxa's sub-messages (2026-12-04 · #37 for #81 · branch `pb37-intro/2026-12-04`, helper pb37-h-intro)
 
 grpc's switch (#81 7424210101, 7424970976) needs a producer to build every request it sends from struct literals and

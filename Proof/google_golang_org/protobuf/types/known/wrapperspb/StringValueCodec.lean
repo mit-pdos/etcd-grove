@@ -9,7 +9,7 @@ generated struct's fields or protobuf's runtime:
 - `send` (an owned message): `∃ c, O.ownC l c ∗ ⌜toM c = m ∧ c.uf = [] ∧ bounds⌝` (`stringValueSendU`). No
   UTF-8 conjunct: a content that does not marshal makes `Marshal` fail (question B, answer (ii)).
 - `recv` (persistent): `∃ c, I.data.roC l c ∗ ⌜toM c = m ∧ bounds⌝` (`stringValueRecvU`). The decoded
-  message is owned (`decC ⊢ ownC`, `PbOwnedOk`), so the receive clause freezes it: the instance's freeze law
+  message is owned (`decC ⊢ |={E}=> ownC`, `PbOwnedOk`), so the receive clause freezes it: the instance's freeze law
   `ownC l c ⊢ |={⊤}=> roC l c`, #37's (#81 7421134676), is a hypothesis (`hfz`) until it lands.
 `blank`, `own` and `wireLen` stay `pbStringValue`'s. The old `send` implies the new one
 (`stringValueSendB_sendU`: a literal's nil unknown fields hold `[]`) and the new `recv` the old one
