@@ -15483,7 +15483,13 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     pre, `snapDirInvH` in the success post; their `T` instances' torn-law input and the restart backend's and
     `recoverSnapshot`'s handle the bare `snapDirInvB`. The crash contract's two cases take `snapDirPre` and give
     `snapDirInvH` on success; the graceful contract keeps `snapDirInvH`.
-  - `srvCrashImageAt_disk` (a crash image that is a graceful one) ends the prefix there (`snapDirPre_open`, a new
-    premise `↑snapDirN ⊆ E`), so `srvDiskImageAt` keeps the open handle and the restart goes by the graceful route.
+  - (A', coordinator's follow-up, 2026-12-04) A crash restart is cleaned under the crash route's law, never the graceful
+    `?` law: `srvDiskImageAt`'s snapshot row holds `snapDirPre ∨ snapDirInvH` (a crash image's prefix handle, a graceful
+    stop's open one; was `snapDirInvH`), and `srvCrashImageAt_disk` keeps the crash image's `snapDirPre` (left
+    disjunct; no `snapDirPre_open` shortcut). `bootstrapAtR` (`NewServerRAt.lean`) and the graceful contract
+    `bootstrapRestartContract` (`InvRestart.lean`) take `snapDirPre ∨ snapDirInvH` (were `snapDirInvH`) and give
+    `snapDirInvH` back on success, as the cores; so `NewServer.specRAt` (shared by both routes) passes the image's handle
+    to `bootstrap`, whose cores pass it to `bootstrapSnapshot`'s `snapDirPre ∨ snapDirInvH` arm. New law
+    `snapDirPreOr_bare` (`(snapDirPre ∨ snapDirInvH) ⊢ snapDirInvB ∗ (snapDirPre ∨ snapDirInvH)`).
 - **Decision.** coordinator-E (#50 7420468359, option 2 on the crash route), etcd-grove-03 (#50 7422252074, the row);
   phase A (definitions, threading, the clean law still `?`) by the worker of session fd2397cc, 2026-12-04.

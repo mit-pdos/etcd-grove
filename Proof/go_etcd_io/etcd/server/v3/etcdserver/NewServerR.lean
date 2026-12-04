@@ -415,7 +415,8 @@ theorem NewServer.wp_proofRG
         isplitr
         · iexact HtpC
         isplitr
-        · ipureintro; exact ⟨Hsloc, Hct⟩
+        · ipureintro; first | exact ⟨Hsloc, Hct⟩ | exact Hsloc
+        try (ipureintro; exact Hct)
         try (iExactEq Hsd0; rfl)
       inext
       iintro %b %err ⟨Htk, Hb⟩
@@ -534,7 +535,8 @@ theorem NewServer.wp_proofRG
         isplitr
         · iexact HtpC
         isplitr
-        · ipureintro; exact ⟨Hsloc, by have := Hj.1; omega⟩
+        · ipureintro; first | exact ⟨Hsloc, by have := Hj.1; omega⟩ | exact Hsloc
+        try (ipureintro; have := Hj.1; omega)
         try (iExactEq Hsd0; rfl)
       inext
       iintro %b %err ⟨Htk, Hb⟩
@@ -1575,7 +1577,7 @@ theorem NewServer.wp_proofRG
     unfold sint.nat at Hrmsl
     first
       | word
-      | (have h4 : n.toInt < BitVec.toInt bc.remotes'.len := (Classical.byContradiction fun hc => by simp [hc] at Hif); have := Hrmsl.1; have := Hrmsl.2; have := Hn.1; omega)
+      | (have h4 : n.toInt < BitVec.toInt bc.remotes'.len := (Classical.byContradiction fun hc => by simp [hc] at Hif <;> exact Bool.false_ne_true (go.intoVal_inj Hif)); have := Hrmsl.1; have := Hrmsl.2; have := Hn.1; omega)
   -- `for _, m := range b.cluster.cl.Members() { … tr.AddPeer(…) }`: (D21 M2) the members'
   -- records, each naming its member's own URLs (`bootOk`'s `Hmembers`, the directory `dir`)
   wp_apply Hmembers as %msl %mps %Hmps Hmsl Hmso
