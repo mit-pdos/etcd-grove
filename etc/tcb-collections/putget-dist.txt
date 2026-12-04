@@ -40,7 +40,6 @@ axiom etcd_dist.etcdSvcRest
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
-axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom http.CloseIdleConnections_ok
 axiom http.Flush_ok

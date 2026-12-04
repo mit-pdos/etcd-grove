@@ -84,6 +84,15 @@ theorem grpc.DialContext.wp_proof
   · isplitr
     · ipureintro; exact dialCredsInsecure_of_dialInsecure _ hne.1
     isplitr
+    · ipureintro
+      intro s hs
+      rcases List.mem_append.1 hs with h | h
+      · simp [dialContextPrefix] at h
+        subst h
+        unfold grpcSchemeOk
+        refine ⟨by simp, ?_, ?_⟩ <;> decide
+      · exact absurd h (hsch s)
+    isplitr
     · iunfold dialTargetOk
       iright; iright
       ipureintro; exact hdp

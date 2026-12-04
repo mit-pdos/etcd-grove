@@ -71,6 +71,29 @@ theorem bootFs.restartDir_touch
     rw [backend.onFs_some hfs]
     iexact Hab
 
+/-- (AR-10 graceful rows, 2026-12-03) **`restartDir_touch`'s success post back to `bootFs.restartDir`**: a directory
+whose `.touch` names nothing (`bootFs.memberProbe d`), with the above-root invariant, is an existing directory as a
+restart's `TouchDirAll` takes it (its `.touch` in the left disjunct); the invariant given back (it is persistent at the
+program's instances). What the restart core keeps of its two `TouchDirAll`s for `bootOkR`'s `srvRestartDirs`. -/
+theorem bootFs.restartDir_of_probe (d : GoString) :
+    bootFs.memberProbe (GF := GF) d ∗ backend.onFs Fs.osAboveInv ⊢
+      bootFs.restartDir d ∗ backend.onFs Fs.osAboveInv := by
+  iintro ⟨Hp, Hab⟩
+  iunfold bootFs.restartDir
+  iunfold bootFs.memberProbe at Hp
+  rcases hfs : backend.theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
+  · repeat rw [backend.onFs_none hfs]
+    iexfalso; iexact Hp
+  repeat rw [backend.onFs_some hfs]
+  icases Hab with #Hab
+  icases Hp with ⟨%R, %J, %dq, %hJ, %qc, ⟨%hlen, %hn⟩, #Hos, #Hsh, Hpath, Hperm, Hn⟩
+  iframe Hab
+  iexists R, J, dq, hJ, qc
+  iframe Hpath Hperm Hn; iframe #
+  isplitr
+  · ipureintro; exact hlen
+  ileft; ipureintro; exact hn
+
 end spec
 
 end EtcdGrove

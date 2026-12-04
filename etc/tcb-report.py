@@ -17,7 +17,9 @@ usage: etc/tcb-report.py [-o REPORT.md] [--defs] [--json TCB.json] [--reuse]
            the baseline): a gate for CI, where the report is a viewer
   --selftest  run etc/tcb-report.lean on a small environment of its own (Lean's core
            only, compiled into `.lake/`) and check which `opaque`s it counts, and
-           check `--check`'s handling of `opaque` lines; exit 1 on a failure
+           check `--check`'s handling of `opaque` lines, and the criterion lines (the
+           `require`d constants and `nomention`ed names it finds, the entries and `--check`);
+           exit 1 on a failure
 
   --roots  only the roots matching one of the regular expressions, searched in the
            root's name (`T.wp_M`, without the namespace of the `Link.lean` files), its
@@ -34,7 +36,16 @@ usage: etc/tcb-report.py [-o REPORT.md] [--defs] [--json TCB.json] [--reuse]
            A collection's `axioms PATTERN` lines (regular expressions) restrict its
            report and baseline to the axioms, `sorry`s and opaques whose name (without
            the namespace) or declaring module's file matches one of them: what one
-           family of declarations contributes to the roots, instead of all they rest on
+           family of declarations contributes to the roots, instead of all they rest on.
+           Its criterion lines (a NAME matches a constant whose name ends with NAME's
+           components: `raft.Step.wp_proof`): `require NAME`, a constant the roots'
+           proofs must depend on; `nomention NAME`, a name no axiom of the roots' trust
+           base may mention in its statement, definitions unfolded as for the opaques
+           (types, definitions' bodies, constructors; not proofs); `allow-mention AXIOM
+           NAME`, an exemption. Their baseline, the failures today: `missing NAME` and
+           `mention AXIOM NAME` lines, compared by --check as the others are; --check
+           --update only removes them (a new failure is not recorded: fix it, or add its
+           line by hand)
 
 The Lean runs (one per group of root modules) run in two lanes, natively
 (etc/proof_roots.py: `run_groups`, `lean_script`); with `$TCB_CACHE` a directory, each
@@ -252,34 +263,101 @@ def matches(r, pat, defs, at_):
     return any(re.search(pat, k) for k in keys)
 
 
-ENTRY_KINDS = ("axiom ", "sorry ", "opaque ")
+# a collection's criterion baseline: the `require`s not met, the `nomention`s an axiom breaks
+CRIT_KINDS = ("missing ", "mention ")
+ENTRY_KINDS = ("axiom ", "sorry ", "opaque ") + CRIT_KINDS
+
+
+def name_ends_with(pat, name):
+    """Whether the components of `name` end with those of `pat` (etc/tcb-report.lean's
+    `nameEndsWith`)."""
+    p, n = pat.split("."), name.split(".")
+    return len(p) <= len(n) and n[len(n) - len(p):] == p
+
+
+def criterion(coll, sel, axioms):
+    """A collection's criterion lines (`require NAME`, `nomention NAME`, `allow-mention AXIOM
+    NAME`) against the roots `sel`: the baseline entries their failures make (`missing NAME`,
+    `mention AXIOM NAME`), and, for the report, what each `require` is met by and each mention
+    (allowed ones included, as (axiom, name, allowed))."""
+    arg = lambda k: [x.split(None, 1)[1].strip() for x in coll if x.startswith(k + " ")
+                     and len(x.split(None, 1)) > 1]
+    reqs, noms = arg("require"), arg("nomention")
+    allow = {tuple(x.split()[1:3]) for x in coll if x.startswith("allow-mention ")}
+    reached = sorted({c for r in sel for c in r.get("requires", [])})
+    met = {p: [c for c in reached if name_ends_with(p, c)] for p in reqs}
+    mentions = []
+    for a in sorted({a for r in sel for a in r["axioms"]}):
+        ms = {m for o in axioms.get(a, []) for m in o.get("mentions", [])}
+        for p in noms:
+            if any(name_ends_with(p, m) for m in ms):
+                mentions.append((short(a), p, (short(a), p) in allow))
+    entries = sorted([f"missing {p}" for p in reqs if not met[p]]
+                     + [f"mention {a} {p}" for a, p, ok in mentions if not ok])
+    return entries, met, mentions
+
+
+def criterion_report(coll, met, mentions):
+    allow = {tuple(x.split()[1:3]) for x in coll if x.startswith("allow-mention ")}
+    out = []
+    w = out.append
+    if met:
+        w(f"Required constants (`require`): {sum(1 for p in met if met[p])} of {len(met)} met")
+        for p, cs in met.items():
+            w(f"  {p}  {'met by ' + ', '.join(short(c) for c in cs) if cs else 'MISSING'}")
+        w("")
+    noms = [x.split(None, 1)[1].strip() for x in coll if x.startswith("nomention ")]
+    if noms:
+        bad = [(a, p) for a, p, ok in mentions if not ok]
+        w(f"Axioms mentioning {', '.join(noms)} (`nomention`): {len(bad)} not allowed")
+        for a, p, ok in mentions:
+            w(f"  {a}  {p}{'  (allowed)' if ok else ''}")
+        used = {(a, p) for a, p, _ in mentions}
+        for a, p in sorted(allow - used):
+            w(f"  (allow-mention {a} {p}: mentions nothing now)")
+        w("")
+    return "\n".join(out)
 
 
 def check(path, current, kept, srs, sorries, update):
-    """Compare the `axiom X`/`sorry X`/`opaque X` entries `current` with those of the file `path`
-    (exit status 1 if they differ, or if a `sorry` of `srs` is an elaboration error);
-    `update` rewrites its entries, keeping the lines `kept` (comments, `roots` lines)."""
+    """Compare the `axiom X`/`sorry X`/`opaque X`/`missing X`/`mention A X` entries `current` with
+    those of the file `path` (exit status 1 if they differ, or if a `sorry` of `srs` is an
+    elaboration error); `update` rewrites its entries, keeping the lines `kept` (comments, `roots`
+    lines), but records no new `missing`/`mention` entry (exit status 1 if there is one)."""
     rel = proof_roots.shown(path)
-    if update:
-        with open(path, "w") as f:
-            f.write("".join(x + "\n" for x in kept + current))
-        print(f"tcb: wrote {rel} ({len(current)} entries)")
-        return 0
     base = [x.strip() for x in read(path).splitlines() if x.startswith(ENTRY_KINDS)]
     added = sorted(set(current) - set(base))
     removed = sorted(set(base) - set(current))
+    if update:
+        crit_new = [x for x in added if x.startswith(CRIT_KINDS)]
+        current = [x for x in current if x not in crit_new]
+        with open(path, "w") as f:
+            f.write("".join(x + "\n" for x in kept + current))
+        print(f"tcb: wrote {rel} ({len(current)} entries)")
+        for a in crit_new:
+            print(f"tcb: NEW criterion failure, not recorded (fix it, or add the line to {rel} "
+                  f"by hand): {a}")
+        return 1 if crit_new else 0
     synth = [n for n in srs if any(o["synthetic"] for o in sorries[n])]
     for a in added:
-        print(f"tcb: NEW in the trust base: {a}")
+        if a.startswith(CRIT_KINDS):
+            print(f"tcb: NEW criterion failure: {a}")
+        else:
+            print(f"tcb: NEW in the trust base: {a}")
     for a in removed:
-        print(f"tcb: gone from the trust base (update {rel}): {a}")
+        if a.startswith(CRIT_KINDS):
+            print(f"tcb: criterion failure gone (update {rel}): {a}")
+        else:
+            print(f"tcb: gone from the trust base (update {rel}): {a}")
     for x in synth:
         print(f"tcb: elaboration error (synthetic sorry) in {short(x)}")
     if added or removed or synth:
         return 1
     n = {k: sum(1 for x in current if x.startswith(k)) for k in ENTRY_KINDS}
     print(f"tcb: trust base matches {rel} ({n['axiom ']} axioms, {n['sorry ']} sorries, "
-          f"{n['opaque ']} opaques)")
+          f"{n['opaque ']} opaques"
+          + (f"; criterion: {n['missing ']} missing, {n['mention ']} mentions"
+             if n["missing "] or n["mention "] else "") + ")")
     return 0
 
 
@@ -400,6 +478,14 @@ mutual
   inductive MB where
     | b (m : mutOpq → MA)
 end
+-- the criterion lines: `require`d constants, `nomention`ed names
+theorem reqTarget.wp_proof : True := trivial
+def watched (n : Nat) : Prop := n = n
+def wrap (n : Nat) : Prop := watched n
+theorem usesW : 2 = 2 := (fun (_ : watched 2) => rfl) rfl  -- in its proof only
+axiom axMention : wrap 0
+axiom axDirect : watched 1
+axiom axNo : usesW = usesW
 end Perennial.EtcdGrove
 """,
     "Proof.Link": """
@@ -411,6 +497,8 @@ theorem rProof : True := (fun _ => trivial) helper
 theorem rInd : Nonempty Ind → True := fun _ => trivial
 theorem rMut : Nonempty MA → True := fun _ => trivial
 theorem rDep : depDef = depDef := rfl
+theorem rReq : True := (fun _ => trivial) reqTarget.wp_proof
+theorem rMen : wrap 0 ∧ watched 1 ∧ usesW = usesW := ⟨axMention, axDirect, axNo⟩
 end Perennial.EtcdGrove
 """,
 }
@@ -422,7 +510,21 @@ SELFTEST_WANT = {
     "rMut": {"mutOpq"},                                      # a mutual block's other type's
     "rDep": set(),                                           # a dependency's
     "rPart": {"partOpq"},                                    # a part's, not its translation's
+    "rReq": set(),
+    "rMen": set(),
 }
+# The criterion lines' cases: the `--require` names each root's proof reaches, the `--mention`
+# names each axiom's statement reaches (definitions unfolded, proofs not), and a collection's
+# criterion lines with the baseline entries they make (`allow-mention` exempting `axDirect`).
+SELFTEST_REQUIRE = ["reqTarget.wp_proof", "absent.wp_proof"]
+SELFTEST_MENTION = ["watched"]
+SELFTEST_WANT_REQ = {"rReq": {"reqTarget.wp_proof"}, "rMen": set(), "rProof": set()}
+SELFTEST_WANT_MEN = {"axMention": {"watched"},    # through a definition's body
+                     "axDirect": {"watched"},     # in the statement itself
+                     "axNo": set()}               # only in a proof its statement names
+SELFTEST_CRIT = ["roots x", "require reqTarget.wp_proof", "require absent.wp_proof",
+                 "nomention watched", "allow-mention axDirect watched"]
+SELFTEST_CRIT_WANT = ["mention axMention watched", "missing absent.wp_proof"]
 
 
 def selftest():
@@ -450,6 +552,8 @@ def selftest():
         r = subprocess.run(["lean", "--run", os.path.join(ROOT, "etc", "tcb-report.lean"),
                             "--part=Prt", *(f"--local={x}" for x in
                                             ("Code", "TrustedCode", "Proof", "Prt")),
+                            *(f"--require={x}" for x in SELFTEST_REQUIRE),
+                            *(f"--mention={x}" for x in SELFTEST_MENTION),
                             "Proof.Link", "Prt.Proof.R"],
                            cwd=ROOT, env=env, capture_output=True, text=True)
         if r.returncode:
@@ -481,12 +585,55 @@ def selftest():
             st = check(coll, current, kept, [], {}, False)
         if st != 0 or read(coll).splitlines() != kept + current:
             fails.append(f"--check --update: exit {st} after, file {read(coll)!r}")
+        # the criterion lines: what etc/tcb-report.lean finds, then the entries and `--check`
+        got = {short(o["name"]): {short(x) for x in o.get("requires", [])}
+               for o in objs if o["t"] == "root"}
+        for root, want in SELFTEST_WANT_REQ.items():
+            if got.get(root) != want:
+                fails.append(f"{root}: requires {sorted(got.get(root, []))}, want {sorted(want)}")
+        axs = {}
+        for o in objs:
+            if o["t"] == "axiom":
+                axs.setdefault(o["name"], []).append(o)
+        got = {short(n): {short(x) for o in os_ for x in o.get("mentions", [])}
+               for n, os_ in axs.items()}
+        for ax, want in SELFTEST_WANT_MEN.items():
+            if got.get(ax) != want:
+                fails.append(f"{ax}: mentions {sorted(got.get(ax, []))}, want {sorted(want)}")
+        sel = [o for o in objs if o["t"] == "root" and short(o["name"]) in ("rReq", "rMen")]
+        crit, _, _ = criterion(SELFTEST_CRIT, sel, axs)
+        if crit != SELFTEST_CRIT_WANT:
+            fails.append(f"criterion entries {crit}, want {SELFTEST_CRIT_WANT}")
+        # `--check` on them: matching passes; a new failure and a gone one fail; `--update`
+        # removes the gone one and does not record the new one
+        kept = SELFTEST_CRIT
+        with open(coll, "w") as f:
+            f.write("\n".join(kept + crit) + "\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            st = check(coll, crit, kept, [], {}, False)
+        if st != 0:
+            fails.append(f"--check on matching criterion lines: exit {st}")
+        with open(coll, "w") as f:
+            f.write("\n".join(kept + ["missing absent.wp_proof", "missing gone.wp_proof"]) + "\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            st = check(coll, crit, kept, [], {}, False)
+        text = out.getvalue()
+        if st != 1 or "NEW criterion failure: mention axMention watched" not in text \
+                or "criterion failure gone" not in text or "missing gone.wp_proof" not in text:
+            fails.append(f"--check on changed criterion lines: exit {st}, {text!r}")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            st = check(coll, crit, kept, [], {}, True)
+        if st != 1 or read(coll).splitlines() != kept + ["missing absent.wp_proof"] \
+                or "not recorded" not in out.getvalue():
+            fails.append(f"--check --update on criterion lines: exit {st}, file {read(coll)!r}")
     finally:
         shutil.rmtree(tmp)
     for x in fails:
         print(f"tcb selftest: FAIL {x}")
     print(f"tcb selftest: {'FAILED' if fails else 'ok'} ({len(SELFTEST_WANT)} roots, "
-          "--check's opaque lines)")
+          "--check's opaque lines, the criterion lines)")
     return 1 if fails else 0
 
 
@@ -505,6 +652,9 @@ def main():
     args = ap.parse_args()
     if args.selftest:
         return selftest()
+    # the given collections' criterion names, for etc/tcb-report.lean (the ones of
+    # etc/tcb-collections/ are always passed: etc/proof_roots.py's `watch_args`)
+    proof_roots.EXTRA_COLLECTIONS[:] = [os.path.abspath(c) for c in args.collection or []]
 
     # Roots are keyed by (module, name): the same name is linked in several module roots
     # (the raft proof's `Link`, `EtcdDeps`'s and `Raft37`'s all stated
@@ -623,12 +773,16 @@ def main():
             sel_sr = [n for n in sel_sr if wanted(n, sorries)]
             sel_op = [n for n in sel_op if wanted(n, opaques)]
         current = entries(sel_ax, sel_sr, sel_op)
+        crit, met, mentions = criterion(coll or [], sel, axioms)
         if args.check:
             kept = [x for x in coll if not x.startswith(ENTRY_KINDS)]
-            return check(coll_file, current, kept, sel_sr, sorries, args.update)
+            return check(coll_file, sorted(current + crit), kept, sel_sr, sorries, args.update)
         text = selection_report(sel, pats, len(roots), sel_ax, sel_sr, axioms, sorries,
                                 users, fw_ax, defs, at_, args.per_root, ax_pats,
                                 sel_op, opaques, op_users)
+        crit_text = criterion_report(coll or [], met, mentions)
+        if crit_text:
+            text += "\n" + crit_text + "\n"
         if args.out:
             with open(args.out, "w") as f:
                 f.write(text)
