@@ -34,7 +34,9 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   witness, Lean specs and proofs, `/review-trusted`; land request on #8 (nobody lands it themselves).
   Then `models/json`'s `**T`/`*[]*T` dispatch on top of the pin bump. Decided in
   https://github.com/mit-pdos/etcd-grove/issues/50#issuecomment-7404355989 (on 7404346084, item 3).
-- **Status.** In progress: Perennial branch `reflect-new-set` (session 94365971).
+- **Status.** Proposed: Perennial branch `reflect-new-set` @ `316fa9024` (pushed, reviewed OK, not landed; land request
+  for #8). Proved: `New`, `Zero`, `Value.Set` (identical `go.identByName` types), `Value.{Len,Index,SetLen}` on
+  slices, the six reflectcore slice stubs; `Append`, `MakeSlice`, `Grow`, `Cap` modelled and difference-tested, no specs yet.
 
 ### Goose: a struct field named as its own type fails to compile (2026-12-03, bbolt-netscw)
 
