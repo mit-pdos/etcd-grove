@@ -8,6 +8,37 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `Save`, `SaveSnapshot` and `Sync` have no arm for a stuck shared handle under coverage (unit `wal-stuck`, step 3; statements drafted, for review)
+
+- **Spec.** `WAL.Sync.spec`, `WAL.Save.spec`, `WAL.SaveSnapshot.spec` (`shared` state)
+  (`Spec/go_etcd_io/etcd/server/v3/storage/wal/`), and the storage wrappers that restate them
+  (`storage.storage.{Sync,Save,SaveSnap}.spec`). `WAL.ReleaseLockTo.spec` and `WAL.Close.spec` unchanged. No
+  SpecPlan counterpart.
+- **Defect.** Under coverage (`walCov Sio`) each post has only its success arm (the error arms say `¬ walCov Sio`),
+  but `walShInv` may hold the stuck handle (step 1), and in Go: (a) `Save`/`SaveSnapshot` on a stuck handle always
+  return an error (`Seek` gives `maxBytes ≥ SegmentSizeBytes`, so `cut`, whose first `encoder.flush()` has the
+  call's records to write and fails with `EFBIG`), except `Save`'s empty short cut (`nil`, nothing written); (b)
+  `Sync` on a stuck handle returns `nil` (nothing buffered: `PageWriter.flush` writes nothing; the covered
+  `fdatasync` succeeds), but `walSyncedLb n` is false: the failed write that made the handle stuck dropped the page
+  writer's buffer, which may hold the records of an earlier successful `Save` that did not sync (`walLenLb n`);
+  (c) once step 5 drops the room, the call that makes the handle stuck (a flush crossing `maxBytes`) returns
+  `EFBIG` under coverage.
+- **Evidence.** S/wal.go:1241-1257 (`cut`'s flush first), 1341-1366 (`sync`), 1489-1550 (`Save`), 1552-1591
+  (`SaveSnapshot`); `pkg/ioutil/pagewriter.go` (`flush`: no write when nothing is buffered; the buffer emptied
+  whatever `Write` returns); `notes/wal-units/stuck.md`, "Step 3: the statements".
+- **Proposed change.** One arm more each, the old arms unchanged (so callers' existing branches stand):
+  `Save`/`SaveSnapshot` (`shared`): `(⌜err ≠ nil ∧ walCov Sio⌝ ∗ walStuckMk γ ∗ ∃ d, Q d)` (the update committed,
+  as in the error arm; the caller's share kept by the invariant's stuck arm, "burned"); `Sync`: `(⌜walCov Sio⌝ ∗
+  walStuckMk γ ∗ ((⌜err = nil⌝ ∗ walOpenWS … γ q) ∨ ⌜err ≠ nil⌝))` (no `walSyncedLb`). `Close` and `ReleaseLockTo`
+  unchanged: `ReleaseLockTo` writes nothing (its stuck case is the same commit over the stuck handle's locks), and
+  `Close`'s stuck case is impossible once the invariant's stuck arm holds the burned share of the thread that went
+  stuck (`walHdlS`'s stuck arm gains `∃ q', ghostVar γ.γ q' true`): `Close` holds the whole share. Drafted beside
+  the old specs as `WAL.Sync.specSk`, `WAL.Save.specSk`, `WAL.SaveSnapshot.specSk` (unproved, unlinked); they
+  replace the specs when step 3's proofs land. The server's laws then change: `walSave_law` and `walSaveSnap_law`
+  route the new arm to the caller's `Fatal`; `walSync_law`'s post becomes `walSyncedLb n ∨ walStuckMk γ` (with the
+  `Fatal` on an error), and `rnDurK_enter` needs a stuck arm.
+- **Decision.** Pending: to be posted for review on #50 (etcd-grove-03).
+
 ## 2026-12-04: the WAL's internal no-error specs take a room premise no handle can keep; under coverage their error is the stuck handle (unit `wal-stuck`, step 2)
 
 - **Spec.** The internal `encoder.encode.specTailNoErr`, `WAL.saveEntry.specNoErr`, `WAL.saveState.specNoErr`,
