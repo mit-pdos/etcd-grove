@@ -1229,3 +1229,10 @@ from the schema init they already hold). It needs coordinator-E's OK before land
   allowlist lines (two `entry`, one `trunc`) are removed too.
 
 Item 2's fresh review survives (`9eda321a37`, merged here).
+
+**Gates after merging `origin/lean` (2026-12-04): one gate fails, the snapshot collection.** Everything else passes.
+`etc/tcb-collections/snapshot.txt`'s roots reached `Recover`'s axiom, and now reach two of its callees' axioms
+instead: `prometheus.GaugeVec.With.wp_proof` and `schema.membershipBackend.MustReadMembersFromBackend.wp_proof`.
+Both are already in `etc/tcb-baseline.txt` and in `server.txt`, so the global trust base has one axiom fewer and
+none new. The collection would still gain two lines, which the brief's "removals only" rules out, so it is left
+for coordinator-E to decide.
