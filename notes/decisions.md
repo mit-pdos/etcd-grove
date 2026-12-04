@@ -44690,7 +44690,7 @@ G. A header, five scalars (`watch_id`, `created`, `canceled`, `compact_revision`
 ## The protobuf boundary's stage S4.3 batch I: the Maintenance service's messages (2026-12-04 · #37 S4.3 · branch `pb37-s43n/2026-12-04`, helper pb37-h-s43n)
 
 Continues batches D and H. `PbCodecOk` and `PbOwnedOk` proved and closed over the methods' proofs
-(`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only) at twelve of the Maintenance service's messages. Nothing
+(`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only) at thirteen of the Maintenance service's messages. Nothing
 registered; `PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text and the trusted generators unchanged; no axiom, `sorry`,
 opaque, `TrustedCode` or premise added.
 
@@ -44714,8 +44714,12 @@ opaque, `TrustedCode` or premise added.
   `hashResp_ofNat_zext` (the round trip) and `hashResp_zextSize_le`: a decoded `uint32` re-encodes in at most its
   varint (`varSize … ≤ 1 + varintSize x`), so the decoded-size bound keeps factor 1, unlike an enum's sign extension
   (`rangeReq_enumSize_le`, factor 2).
-- **Not done**: `HashKVResponse` (`Header`, `uint32`, two `int64`s: `HashResponse`'s field with `LeaseKeepAliveResponse`'s
-  two `int64`s renumbered), `SnapshotResponse` (`Header`, `uint64`, `bytes`, `string`: a nested type with owned bytes),
+- **`HashKVResponse`** (`Header`, `uint32 hash = 2`, `int64 compact_revision = 3`, `int64 hash_revision = 4`):
+  `LeaseKeepAliveResponse`'s files, its `int64`s renamed and renumbered, with `HashResponse`'s `uint32` inserted as
+  field 2 (its wire file imports `PbHashResponseWire` for the three lemmas). In `Size` the header's part is
+  `hashKVRespPre0` and the hash's join yields `hashKVRespPre` (`Pre0` plus the hash's part), so the `int64`s' lemmas
+  and joins are the template's, unchanged.
+- **Not done**: `SnapshotResponse` (`Header`, `uint64`, `bytes`, `string`: a nested type with owned bytes),
   `DowngradeRequest` (enum, `string`: the flat generator has no string kind), `AlarmResponse` (`Header`, repeated
   `AlarmMember`: `LeaseLeasesResponse`'s files, the element pieces rewritten for `AlarmMember`'s two scalars, the
   enum's decoded size factor 2 as `WatchResponse`'s `Event`s), `StatusResponse` (13 fields: a repeated string, two
