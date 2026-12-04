@@ -1,12 +1,12 @@
 /-
 **`PbCodecOk` and `PbOwnedOk` at `raxos.replica.src.DecideResponse_ClientBatch_SingleMessage`** (#37 S4 QuePaxa, 2026-12-04, etcdserverpb.AuthRoleAddRequest's files renamed, by the S4.1 recipe): the contract of a
-registered type's generated methods (`PbCodecOk.lean`) at `pbQpDrSingleC`, and the owned predicates' laws and
+message type's generated methods (`PbCodecOk.lean`) at `pbQpDrSingleC`, and the owned predicates' laws and
 contracts (`PbOwned.lean`, #37 S4.0) at `pbQpDrSingleO`, each from the methods' proved specs
 (`DecideResponse_ClientBatch_SingleMessage__PbModel*.lean`), as `raftpb.Entry`'s (`PbEntryCodecOk.lean`). The size-cache witness is
 `qpDrSingleFresh` (`pbMsg`'s flag set to the size); the round trip `qpDrSingleDecodeC_enc`, the decoded size
 bound `qpDrSingleDecodeC_size` (`PbDecideResponse_ClientBatch_SingleMessageWire.lean`). Closed over the methods' proofs in
-`PbDecideResponse_ClientBatch_SingleMessageCodecOkLinked.lean`. `pbQpDrSingleC` is not registered (`pbModelOf`): these theorems are what
-its registration would rest on, so that it adds no trust.
+`PbDecideResponse_ClientBatch_SingleMessageCodecOkLinked.lean`. The generic `proto` specs take `PbCodecOk` of `pbQpDrSingleC` as a premise (there is
+no registry since #37 S5), so the type adds no trust.
 -/
 module
 
