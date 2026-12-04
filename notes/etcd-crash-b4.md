@@ -19,8 +19,8 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   `roots_snd_inj`), `permRest_take`.
 - **Only `e = false`:** at `e = true` the `db` file is the backend keep's (T10's `memberBackend.law`), not the row's;
   a variant taking `dbLeft` from it is still to write.
-- **Checks:** full build + `tcb-report --check` + `tier-check --check` launched at the S22 head; results in the final
-  report of B4-S22 (expected 331/0/74: nothing trusted).
+- **Green:** full build of the Lean at eeda32937d = 20261204-172721-1511864 (fk-lean1, pin 8ca9);
+  `tcb-report --check` 331/0/74 matches; `tier-check --check` ok (204 known).
 - **Next:** `memberAreas_crashLeft` (combine `memberWal_crashLeft` and `memberData_crashLeft` into `memberAreasLeft0`
   at `L'`, per case of the WAL's three arms, the arm's `⌜blank = …⌝` rewriting the data's); then the `e = true` db,
   then F0.
