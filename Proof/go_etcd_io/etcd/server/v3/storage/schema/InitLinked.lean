@@ -234,7 +234,7 @@ theorem wp_initialize'_res [HasExt reflectExt]
   try wp_auto
   wp_apply wp_string_to_bytes go!"downgrade" as %_ ⟨-, -⟩
   try wp_auto
-  wp_apply wp_string_to_bytes go!"storageVersion" as %_ ⟨-, -⟩
+  wp_apply wp_string_to_bytes go!"storageVersion" as %ssv ⟨Hssv, -⟩
   try wp_auto
   wp_apply wp_string_to_bytes go!"consistentIndexRaftTerm" as %srtk ⟨Hsrtk, -⟩
   try wp_auto
@@ -251,24 +251,31 @@ theorem wp_initialize'_res [HasExt reflectExt]
       (∃ v : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ v) ∗
       globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
       (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8)) $$ []
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
+      (∃ v5 : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5)) $$ []
   · iapply isPkgInit_access $$ Hd17
-  icases Hvv with ⟨-, ⟨%v36, #Hv36⟩, -, ⟨%v37, %v38, #Hv37, #Hv38⟩⟩
+  icases Hvv with ⟨-, ⟨%v36, #Hv36⟩, -, ⟨%v37, %v38, #Hv37, #Hv38⟩, -⟩
   try wp_auto
   wp_func_call
   wp_call
   try wp_auto
   wp_apply (wp_map_make1 (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) github_com.Masterminds.semver.v3.Version.ty (go.GoType.SliceType schemaChange.ty)) as %msc Hmsc
   try wp_auto
-  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %_ ⟨-, -⟩
+  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %sc1 ⟨Hsc1, -⟩
+  ipersist Hsc1
+  first | ihave #Hss1 := scSlice_single _ _ $$ Hsc1 | ihave #Hss1 := scSlice_empty _ $$ Hsc1
   try wp_auto
   wp_apply (wp_mapInsert (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) github_com.Masterminds.semver.v3.Version.ty) $$ Hmsc as Hmsc
   try wp_auto
-  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %_ ⟨-, -⟩
+  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %sc2 ⟨Hsc2, -⟩
+  ipersist Hsc2
+  first | ihave #Hss2 := scSlice_single _ _ $$ Hsc2 | ihave #Hss2 := scSlice_empty _ $$ Hsc2
   try wp_auto
   wp_apply (wp_mapInsert (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) github_com.Masterminds.semver.v3.Version.ty) $$ Hmsc as Hmsc
   try wp_auto
-  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %_ ⟨-, -⟩
+  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %sc3 ⟨Hsc3, -⟩
+  ipersist Hsc3
+  first | ihave #Hss3 := scSlice_single _ _ $$ Hsc3 | ihave #Hss3 := scSlice_empty _ $$ Hsc3
   try wp_auto
   wp_apply (wp_mapInsert (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) github_com.Masterminds.semver.v3.Version.ty) $$ Hmsc as Hmsc
   try wp_auto
@@ -344,6 +351,13 @@ theorem wp_initialize'_res [HasExt reflectExt]
   ipersist HAlarm
   ipersist Hsrtk
   ipersist HMetaConsistentIndexRaftTermName
+  ipersist Hssv
+  ipersist HMetaStorageVersionName
+  ipersist HschemaChanges
+  ipersist Hmsc
+  ihave #HSC : iprop(∃ (msc : Loc) (m : GMap github_com.Masterminds.semver.v3.Version GoSlice),
+      globalAddr schemaChanges ↦□ msc ∗ msc ↦$□ m ∗ (schemaChangesOk m : IProp GF)) $$ []
+  · iexists _, _; iframe HschemaChanges Hmsc; iapply schemaChangesOk_three; iframe Hss1 Hss2 Hss3
   iframe Hown
   imodintro
   isplitr
@@ -351,7 +365,7 @@ theorem wp_initialize'_res [HasExt reflectExt]
     exact isPanic_intoVal _
   is_pkg_init_finish
   imodintro
-  unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName
+  unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes
   iframe #
   repeat (first | (isplitl []; · (ipureintro; rfl)) | (ipureintro; rfl))
 

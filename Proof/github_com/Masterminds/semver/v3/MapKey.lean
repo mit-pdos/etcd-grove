@@ -7,6 +7,7 @@ and three strings, are compared in turn), so every version is a safe map key (`S
 module
 
 public import Spec.github_com.Masterminds.semver.v3.New
+public import Proof.github_com.Masterminds.semver.v3.DecEq
 
 @[expose] public section
 
@@ -15,8 +16,6 @@ set_option linter.unusedSectionVars false
 noncomputable section
 
 namespace Perennial
-
-deriving instance DecidableEq for github_com.Masterminds.semver.v3.Version
 
 namespace EtcdGrove
 
