@@ -14674,3 +14674,11 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   review covers a program that `mkdir`s inside `member/snap`.
 - **Decision.** coordinator-E, #50 7402337024 (OK, conditions: per-axiom preservation note with the Go line, an
   `axiom` review, this entry first). The crash side, (ii): etcd-grove-03 to say whether it is theirs.
+- **Amended (same day, twice).** (1) The `h.cur` form does not survive a crash (a crash brings back a durable
+  prefix of the logged operations), so the conjunct speaks of `valAfter` (#50 7402427531, coordinator-E 7402465316;
+  the crash law takes the new generation's right raw, `snap.snapDirOwnRaw`, and gives the fact itself: 03,
+  7402458574). (2) "Every `K`" is unprovable at a first start: the extension may reuse a removed directory's
+  inode, whose claim keeps that directory's old entries. The conjunct is `backend.CrashLeaves`'s body at the
+  claim's committed bound (`∃ n, osCommitLb n ∗ …`), over every name but `.touch`. `.touch` is left out because
+  `RemoveMatchFile`'s matchers never remove it, and `bootstrapSnapDirClean.spec`'s matcher premise now says so
+  (#50 7402686018). What it means to an axiom is unchanged.
