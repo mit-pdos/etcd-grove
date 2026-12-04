@@ -49,12 +49,18 @@ runs on a connection nothing else holds, which cannot have been closed). (#81 gr
 `notes/axiom-review/grpc-creds-peer.md`) Only with grpc's insecure transport credentials (`dialCredsInsecure`: the
 last option setting them is `WithInsecure()` or `WithTransportCredentials(c)` of
 `insecure.NewCredentials()`'s `c`): the peer `ClientConn.Invoke` writes (`grpcWrotePeer`) is theirs;
-until then a dial with any credentials was covered. -/
+until then a dial with any credentials was covered. (#81 nc2, 2026-12-03, ledger "`grpc.NewClient.spec` is
+unprovable for … a default scheme `url.Parse`'s model excludes", the standing rule, 7392126015) Every default
+scheme the options set (`withDefaultScheme(s)`, `.defaultScheme s`) is a lower-case scheme (`grpcSchemeOk`):
+`NewClient` parses `s + ":///" + target` when the target does not parse, and for a scheme such as `http://[`
+`url.Parse` reaches its IP-literal branch, which the translation leaves out (stuck); grpc's only caller of
+`withDefaultScheme` passes `"passthrough"`. -/
 abbrev grpc.NewClient.spec : Prop :=
   ∀ (target : GoString) (sl : GoSlice) (ds : List GrpcDialOpt) (rb : GoInterface)
     (scheme : GoString) (addrs : List GoString) (Ok : IProp GF → Prop) (Q : GrpcMd → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ dialOptsAt sl ds ∗
-      ⌜dialCredsInsecure ds⌝ ∗ dialTargetOk ds target rb scheme addrs ∗
+      ⌜dialCredsInsecure ds⌝ ∗ ⌜∀ s, GrpcDialOpt.defaultScheme s ∈ ds → grpcSchemeOk s⌝ ∗
+      dialTargetOk ds target rb scheme addrs ∗
       [∗list] pc ∈ credsOfDial ds, perRPCCredsOk pc Ok Q }}
     (App (App (Val (@! google_golang_org.grpc.NewClient)) (Val #target)) (Val #sl))
   {{ (conn : Loc) (err : GoInterface), RET (PairV #conn #err);
