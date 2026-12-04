@@ -790,3 +790,9 @@ The remaining baseline and the two generated admissions have not been discharged
 | axiom | verdict | reason |
 |---|---|---|
 | `grpcCliPI_preface` (`InvGrpcDialOk.lean`), with the law `grpcAddrAt_dialOk` and `Server.Serve`, `ClientConn.Invoke`/`NewStream` | **sound with caveats** | True of the intended `grpcCliP` (`grpcCliP_preface`). Through `protoPrefix` it permits any prefix of the preface (nothing up to 24 bytes); a server handles each without a panic, in grpc-go and the model (r21's table, its Go tests). `grpcAddrAt_dialOk` exposes `addrProto` with existential protocols: a raw program may dial and read (learning nothing) and accept as a silent acceptor, which `Serve`'s and `Invoke`'s axioms already allow (a client cut short, a stopped server), as reviewed for HTTP's `httpAddrNet`. Fidelity caveat: the model's `GracefulStop` hangs on a held preface-only connection, where grpc-go's closes it at the connection timeout; no current theorem relies on `GracefulStop`. |
+
+### The Linux file extension's `Fsync` commits the synced file's creation (2026-12-04; review `notes/axiom-review/fs-fsync-newname-review.md`; evidence `notes/axiom-review/fs-newname/`)
+
+| trusted definition | verdict | reason |
+|---|---|---|
+| `Fsync` in `GooseLang/Ext/Fs/Impl.lean` (`OsState.commitCreated`, `CreatesFile`) | **sound with caveats** (independent review; caveats addressed on `bbolt-f1f2/2026-12-04`) | ext4 waits for `i_datasync_tid`/`i_sync_tid`, both set to the creating transaction by `__ext4_new_inode`, the one `ext4_create` adds the entry in; jbd2 commits in order, and the entries `Follows` forces are in it or earlier. Measured at every crash point (fsync, fdatasync, empty file with each, new unsynced directory; control). Rests on no read-only filesystem and one journal for the roots (as `DirSync`). Guard: a future `link`/`O_TMPFILE` model must not make `CreatesFile` match a later name (`ext4_link` raises only `i_sync_tid`). |

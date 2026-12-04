@@ -23,7 +23,7 @@ public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.master.Init
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.replica.defs.Init
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Init
-public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
 public import Proof.net.Init
 public import Proof.encoding.json.Base
 public import Proof.os.signal.Init
