@@ -1481,6 +1481,23 @@ def Handle_spec : Prop :=
           go!"Handle")) (Val #pat)) (Val #h))
       {{ RET #(); muxOwn m (regs ++ [(pat, h)]) }}
 
+/-- `m.HandleFunc(pat, f)` (#85 R4, pending Upamanyu's approval): the registration of
+`HandlerFunc(f)` appended, for a non-nil function and a literal path pattern not yet registered.
+Go 1.27 (`server.go:2947`): `mux.register(pattern, HandlerFunc(handler))`, or under
+`GODEBUG=httpmuxgo121=1` `mux121.handleFunc`, which panics on a nil function and otherwise registers
+`HandlerFunc(handler)` the same way (`servemux121.go:96`). `register` panics on a nil `HandlerFunc`
+(`f ≠ func.nil`: the model's `f == nil` is `f = func.nil`, `go_op_go_equals_func_nil_l`) and on an
+empty, unparsable or conflicting pattern, none of which a literal path pattern not yet registered is
+(`Handle_spec`'s argument). The entry's `ServeHTTP` is the translated `HandlerFunc.ServeHTTP`
+(`f(w, r)`), so `mux_handlerOk_spec`'s premise on it is a WP of running `f`
+(`notes/axiom-review/http-handlefunc.md`; `examples/axiomcx/httphandlefunc`, both mux modes). -/
+def HandleFunc_spec : Prop :=
+  ∀ (m : Loc) (regs : List (GoString × GoInterface)) (pat : GoString) (f : GoFunc),
+    ⊢ {{ muxOwn (GF := GF) m regs ∗ ⌜litPathPat pat ∧ f ≠ func.nil ∧ pat ∉ regs.map Prod.fst⌝ }}
+        (App (App (Val (m @!! go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty @!!
+          go!"HandleFunc")) (Val #pat)) (Val #f))
+      {{ RET #(); muxOwn m (regs ++ [(pat, interface.mkOk _root_.Perennial.net.http.HandlerFunc.ty #f)]) }}
+
 /-- **A handler of `a` for the requests routed to `pat`** (persistent): as `handlerOk`, for the
 requests `ServeMux` sends to `pat` (`muxRoute`; until premise-fixes-4, those whose path `route`
 sends there, which ran the handler for a path Go redirects). -/

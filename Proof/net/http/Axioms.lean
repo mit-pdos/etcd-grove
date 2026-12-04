@@ -166,6 +166,11 @@ axiom NewServeMux_ok : NewServeMux_spec (GF := GF)
 /-- (stage 6c) `m.Handle(pat, h)` of a pattern not yet registered (`Handle_spec`). -/
 axiom Handle_ok : Handle_spec (GF := GF)
 
+/-- (#85 R4, pending Upamanyu's approval: `etcdhttp.newPeerHandler`) `m.HandleFunc(pat, f)` of a
+non-nil function at a literal pattern not yet registered (`HandleFunc_spec`;
+`notes/axiom-review/http-handlefunc.md`). -/
+axiom HandleFunc_ok : HandleFunc_spec (GF := GF)
+
 /-- (stage 6c) a built mux's dispatch (`mux_handlerOk_spec`). -/
 axiom mux_handlerOk_ok (H : HttpNet GF) : mux_handlerOk_spec H
 
