@@ -44458,6 +44458,41 @@ nothing of grpc's touched; no axiom, `sorry`, opaque, `TrustedCode` or premise a
 - **The size-cache argument** (`etc/cachedsize-allow.txt`): DeleteRangeResponse's nested argument, by induction on
   the content; the proof files' abbreviations restate the specs at one content.
 
+## The protobuf boundary's stage S4 at QuePaxa: the `Consensus` messages' wire models (2026-12-04 · #37 S4 · branch `pb37-qpx/2026-12-04`, helper pb37-h-qpx)
+
+- **Where, and in which namespace.** `QuePaxa/{Spec,Proof}/raxos/replica/src/`, one file set per Go type as etcd's
+  (`<T>__PbModel*.lean`, `Pb<T>{Wire,,CodecOk,CodecOkLinked}.lean`); the definitions in `Perennial.EtcdGrove.QpxPb`
+  (opening `EtcdPb` for the shared wire helpers: `lenF`, `varF`, `varSize`, `bytesRep*`, ...), the specs and proofs
+  named `Qpx<GoType>.PbModel*.spec`/`.wp_proof` in `Perennial.EtcdGrove` (a bare `Empty.…` would sit beside Lean's
+  `Empty`). The files import etcd's pure wire modules only (`PbPutRequestWire`, `PbLeaseTimeToLiveResponseWire`):
+  never an etcd object file, whose imports bring etcd's translation into the QuePaxa part (`ufWire_nilSchema` is
+  restated as `qpUfWire_nilSchema` for that reason).
+- **The schemas are hand-written** (`PbConsensusSchema.lean`, all 14 message types, nested ones included), as
+  `client.ClientBatch`'s `cbSchema`: `etc/gen-pbschema.py` has no QuePaxa target (QuePaxa is a Go module of its own,
+  and its descriptors are not in `examples/`'s module). They are not trusted the way `PbSchema.lean`'s are: each
+  `PbCodecOk` here is proved from the generated methods, whose `PbModelDecodeField` fixes which records are known,
+  so a wrong schema fails the proof (`known_<t>` and the `Step_*` lemmas) rather than the claim.
+- **A repeated `string` field** (new: `DecideRequest.ids`, `DecidedSlot.ids`): the content is `List (List w8)`
+  (`GoString` is `List w8`), the encoding `PbLeaseTimeToLiveResponseWire.lean`'s `bytesRep*` (one record per element,
+  an empty one included), the decoder appends a record iff it is valid UTF-8 (else the decode fails), so a content
+  **marshals** iff every element is UTF-8 (the Append spec's premise; the encoder appends an invalid element and then
+  returns an error). The object holds the slice of strings directly (`s1 ↦*□ c.ids`, no per-element points-to): the
+  flat shape of `DeleteRangeRequest`'s bytes fields; decoded and merged-into objects keep its capacity
+  (`ownSliceCap GoString`), since `PbModelDecodeField` and `PbModelMergeFrom` append to it.
+- **Templates**: `Empty` is `LeaseLeasesRequest`'s files renamed; `DecideRequest` `AuthRoleAddRequest`'s with the
+  string made repeated; `Decisions.DecidedSlot` `DecideRequest`'s with two `int64`s around the slice;
+  `ProposerMessage.DecidedSlot` its files renamed (the same message); the `SingleMessage`s `AuthRoleAddRequest`'s;
+  `Decisions` `LeaseLeasesResponse`'s without its `Header`; `DecideResponse.ClientBatch` `Decisions`' with an `int64`
+  and a `string` beside the repeated field; `ProposerMessage.ClientBatch` its files renamed. QuePaxa's structs put
+  `sizeCache` before `unknownFields` (protoc-gen-go v1.27): every struct pattern and literal reordered.
+- **Left** (the pb37 lead's to assign): `DecideResponse` (`Decisions`' files with a *nested* element,
+  `DecideResponse.ClientBatch`: its element freeze must build the element's `RoC` from its `DecSt` (freeze the
+  `SingleMessage`s, persist the scalars and the slice, `pbMsg_alloc`), its element carrier come from `Subs` through
+  `qpDrSinglesRoC_fz`, the levels flatten the elements' levels, and the element's nested `Size`/`Append` specs take
+  `cached = true → fr = true` and the element's `SubFresh`), `RecorderResponse.Proposal` (three `int64`s and a
+  repeated string: `DecidedSlot`'s files), `RecorderResponse` (an `int64`, two optional `Proposal`s, a `bool`),
+  `ProposerMessage.Proposal` (three `int64`s, a repeated string, a repeated `ClientBatch`) and `ProposerMessage`.
+
 
 ## The protobuf boundary's stage S4.3 batch E, the response side: the leaves at every depth, `ResponseOp` and `TxnResponse` (2026-12-03 · #37 S4.3 · branch `pb37-s43e/2026-12-03`, helpers pb37-h-s43e3 and pb37-h-s43e4)
 
@@ -44521,6 +44556,26 @@ allow-list entries as `PutResponse`'s nested argument. Nothing registered; no ax
 premise added. Stopped early for the crash line (#50): `WatchCreateRequest` (packed repeated enum `filters`, raft's
 `packedVarints`; its DecodeField/Decode specs take `watchCreateReqFLen c + bs.length < 2^63`, as `ConfState`'s) is
 partial outside the tree (the lead's scratch `pb37-h-s43g/wip/`); `WatchRequest`, `WatchResponse` not started.
+
+**`WatchCreateRequest`** (helper pb37-h-s43h, finishing pb37-h-s43g's WIP; `pbWatchCreateReqC`, `pbWatchCreateReqO`):
+`PbCodecOk` and `PbOwnedOk` closed (`PbWatchCreateRequestCodecOkLinked.lean`, `#print axioms`: Lean's three). Its packed
+repeated enum `filters` is the first packed field of an etcd type:
+- **Content and wire**: `filters : List w32`, written iff non-empty as one length-delimited record of its elements'
+  varints, each sign-extended to 64 bits (`wcrPack`); the decoder takes a varint record (its value appended) and a
+  packed record (raft's `packedVarints`, each value truncated to 32 bits; `none` if one does not parse), so a
+  known record's effect is an `Option` (`watchCreateReqApplyK`). An enum re-encodes in up to twice its bytes
+  (decoded size at most twice the input), and `DecodeField`/`Decode` take `watchCreateReqFLen c + bs.length < 2^63`
+  (the packed case's `make(len, len+count)`, as `ConfState`'s `csLen`), which `Unmarshal` discharges (the list empty).
+- **Proofs**: `Size` and `Append` loop over the filters inside the field's joined `if` (`wp_join`; the running sum
+  `(wcrPack (fs.take j)).length`, the buffer `p` holding `wcrPack (fs.take j)`), the rest generated from batch C's
+  `genrr.py` output by renumbering; `DecodeField`'s packed case is raft's `ConfState` `Voters` block at `int32`
+  (with the `j` loop's condition reduced by hand: `wp_if_destruct` leaves it unreduced there, as in
+  `RawNode__AdvanceAbs.lean`); `MergeFrom` appends a non-nil source list. Two more instances of the kernel's
+  auxiliary-lemma quirk ("stage S3d"): a `by omega` inside an `all_goals` block, and the unknown-record case's `word`s
+  once a new alternative precedes it; both moved to standalone lemmas (`wcr_bound9`, `wcr_unk_facts`). A path the
+  `if`s exclude (`¬ W64 5 = W64 5`, left by `repeat' wp_if_destruct`) is closed by `contradiction` first.
+- Cached-size allow-list: batch A's flat argument. Nothing registered; no axiom, `sorry`, opaque, `TrustedCode` or
+  premise added.
 
 ## `recoverSnapshot`'s two `proto` callees proved through the per-type model methods (2026-12-04 · #37 crash line · branch `pb37-crash/2026-12-04`, helper pb37-h-crash)
 
