@@ -736,8 +736,6 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
     obtain ⟨-, -, -, -, rfl, -⟩ := hs; exact cacheOk_setProc h _ rfl
   next => -- PathKind
     obtain ⟨-, -, rfl, -⟩ := hs; exact h
-  next => -- Getenv
-    obtain ⟨-, -, rfl, -⟩ := hs; exact h
   next => -- CallBegin
     obtain ⟨-, -, -, -, -, rfl, -⟩ := hs; exact cacheOk_setProc h _ rfl
   next => -- DirSync

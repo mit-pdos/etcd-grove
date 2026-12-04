@@ -439,7 +439,7 @@ structure OsState where
   reaching one is stuck; a crash keeps it (`MachineCrash`, the environment's "Restarts"). The
   semantics allows any function, including ones no real `envp` produces: a theorem over every `env`
   covers every real one. `FsInit` puts no condition on it. Go examples:
-  `examples/osfs/semantics/env_getenv.go` (measured), `env_restart_env.go`. -/
+  `examples/osfs/semantics/env_getenv.go` (measured), `env_restart_env.go`; read by `GetenvStep`. -/
   env : GoString → GoString
 
 instance : Inhabited OsState :=
@@ -1126,11 +1126,6 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
       (st.TreeName p ∧ e' = Val (#(1 : w64)) ∨
        ¬ st.TreeName p ∧ (∃ rj ∈ st.fs.roots, rj.1 = p) ∧ e' = Val (#(0 : w64)) ∨
        ¬ st.TreePath p ∧ st.AboveRoot p ∧ e' = Val (#(2 : w64)))
-  /- `Getenv(k)`: `#k ↦ #(env k)`, the value of `k` in the environment the program was launched with
-  (`OsState.env`), nothing changing. Not a system call (Go reads its copy of `envp`), so it cannot
-  fail. The trusted model of `syscall`'s primitive stub `envGet` (`TrustedCode/syscall.lean`), under
-  `Getenv`'s Go model. Go example: `examples/osfs/semantics/env_getenv.go`. -/
-  | "Getenv" => ∃ k : GoString, v = #k ∧ st' = st ∧ e' = Val (#(st.env k))
   | "CallBegin" => ∃ (t : Nat) (p : GoString), v = #p ∧ st.proc.calls !! t = none ∧
       st.proc.inflight !! t = none ∧
       st' = st.setProc { st.proc with calls := <[t := (st.fs.metaLog.length, p)]> st.proc.calls } ∧
@@ -1313,11 +1308,20 @@ def MmapStall (op : String) (v : val) (h : GMap Loc (NonAtomic val)) (st : OsSta
     ¬ MmapRoom st h len.toNat) ∧
   e' = ExternalOp fsExt.name "Mmap" (Val v) ∧ h' = h ∧ st' = st
 
-/-- The step relation: an operation's step, the heap rendered from the new state (`FsStepV`); or
-`mmap`'s step to itself with no room for the mapping (`MmapStall`). -/
+/-- **`Getenv(k)`**: `#k ↦ #(env k)`, the value of `k` in the environment the program was launched
+with (`OsState.env`), nothing changing, the heap included. Not a system call (Go reads its own copy
+of `envp`), so it cannot fail. The trusted model of `syscall`'s primitive stub `envGet`
+(`TrustedCode/syscall.lean`), under `Getenv`'s Go model. Go example:
+`examples/osfs/semantics/env_getenv.go`. -/
+def GetenvStep (op : String) (v : val) (h : GMap Loc (NonAtomic val)) (st : OsState) (e' : Expr)
+    (h' : GMap Loc (NonAtomic val)) (st' : OsState) : Prop :=
+  op = "Getenv" ∧ ∃ k : GoString, v = #k ∧ e' = Val (#(st.env k)) ∧ h' = h ∧ st' = st
+
+/-- The step relation: an operation's step, the heap rendered from the new state (`FsStepV`);
+`mmap`'s step to itself with no room for the mapping (`MmapStall`); or `Getenv`'s (`GetenvStep`). -/
 def FsStep (op : String) (v : val) (h : GMap Loc (NonAtomic val)) (st : OsState) (_g : Unit)
     (e' : Expr) (h' : GMap Loc (NonAtomic val)) (st' : OsState) (_g' : Unit) : Prop :=
-  FsStepV op v h st () e' h' st' () ∨ MmapStall op v h st e' h' st'
+  FsStepV op v h st () e' h' st' () ∨ MmapStall op v h st e' h' st' ∨ GetenvStep op v h st e' h' st'
 
 end step
 

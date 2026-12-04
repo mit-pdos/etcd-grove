@@ -214,42 +214,30 @@ theorem wp_osFdKind (fd : w64) (dq : DFrac) (d : OsFd) (hE : ↑osN ⊆ E) (Φ :
 
 /-- `Getenv(k)`: the value of `k` in the environment the program was launched with (`fsEnv k`, the
 generation's, which is the state's: `OsState.env`, which no step changes). -/
-theorem wp_osGetenv (k : GoString) (hE : ↑osN ⊆ E) (Φ : val → IProp GF) :
-    ⊢ osInv (L := L) -∗ Φ (#(fsEnv (L := L) k)) -∗
+theorem wp_osGetenv (k : GoString) (Φ : val → IProp GF) :
+    ⊢ Φ (#(fsEnv (L := L) k)) -∗
       WP (ExternalOp fsExt.name "Getenv" (Val (#k))) @ s; E {{ Φ }} := by
-  iintro #Hinv HΦ
+  iintro HΦ
   iapply wp_extStep "Getenv" (#k) Φ (by simp [val.isPanic])
   iintro %h %σ %g Hheap Hl -
   icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
-  unfold osInv
-  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
-  icases Hi with >Hi
-  icases Hi with ⟨%cv, %n, Hv', Hcells⟩
-  icases gVar_agree _ _ _ _ _ $$ Hv Hv' with %Heq
-  simp only [Prod.mk.injEq] at Heq
-  obtain ⟨rfl, rfl⟩ := Heq
-  icases cellsRes_lookup h _ $$ Hheap Hcells with %Hag
-  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ E \ ↑osN from Std.LawfulSet.empty_subset)
-  iintro Hclose2
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ E from Std.LawfulSet.empty_subset)
+  iintro Hclose
   isplitr
   · ipureintro
     exact FsSemOk.step_ex _ _ _ _ g _ _ _ ()
       (fun _ _ _ _ _ h1 h2 => mapsTo_unique Hwc.1 h1 h2)
-      (.inl ⟨⟨k, rfl, rfl, rfl⟩, mapsFresh_same rfl, heapRendered_same Hwc.1 rfl rfl Hag⟩)
+      (.inr (.inr ⟨rfl, k, rfl, rfl, rfl, rfl⟩))
   inext
   iintro %e' %h' %σ' %g' %Hst -
-  have Hst := fsStepV_of_ne (by decide) (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ Hst)
-  obtain ⟨Hst, Hfr, Hr⟩ := Hst
-  simp only [IsFsStep] at Hst
-  obtain ⟨k', hv, rfl, rfl⟩ := Hst
+  have Hst := FsSemOk.step_sub _ _ _ _ _ _ _ _ _ Hst
+  rcases Hst with ⟨Hst, -, -⟩ | ⟨hM, -⟩ | ⟨-, k', hv, rfl, rfl, rfl⟩
+  · simp [IsFsStep] at Hst
+  · exact absurd hM (by decide)
   cases go.intoVal_inj hv
-  imod cells_same Hwc.1 Hwc.1 Hr Hfr rfl rfl $$ [Hheap Hcells] with ⟨Hheap, Hcells⟩
-  · iframe
-  imod Hclose2
-  imod Hclose $$ [Hv' Hcells] with -
-  · inext; iexists (cellView σ'), (GMap.size σ'.proc.inflight); iframe
+  imod Hclose
   imodintro
   iframe Hheap
   isplitl [HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
@@ -1100,7 +1088,7 @@ theorem wp_osMmapG (fd off len prot fl : w64) (dq : DFrac) (d : OsFd) (m : OsMet
   iintro %e' %h' %st' %Hst
   obtain ⟨Hst, Hsem⟩ := Hst
   imod Hclose2
-  rcases Hst with ⟨Hst, Hfr, Hr⟩ | ⟨-, -, -, rfl, rfl, rfl⟩
+  rcases Hst with ⟨Hst, Hfr, Hr⟩ | ⟨-, -, -, rfl, rfl, rfl⟩ | ⟨hG, -⟩
   rotate_left
   · -- no room for the mapping: the step to itself, then the call again
     imod Hcl $$ %none [Hm] with HR
@@ -1112,6 +1100,7 @@ theorem wp_osMmapG (fd off len prot fl : w64) (dq : DFrac) (d : OsFd) (m : OsMet
       ipureintro; exact ⟨hwf, hcoh⟩
     unfold mmapPost
     iapply IH $$ HΦ Hfd HR
+  · exact absurd hG (by decide)
   simp only [IsFsStep] at Hst
   obtain ⟨fd', off', len', prot', fl', d', hv, hfd', -, -, hlen', -, -, hres⟩ := Hst
   injection hv with h1 h2; injection h2 with h3 h4; injection h4 with h5 h6

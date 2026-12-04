@@ -216,31 +216,36 @@ theorem isFsStep_env {o : String} {v : val} {st st' : OsState} {e' : Expr}
 theorem fsStep_env {o : String} {v : val} {h : GMap Loc (NonAtomic val)} {st st' : OsState}
     {e' : Expr} {h' : GMap Loc (NonAtomic val)} (hs : FsStep o v h st () e' h' st' ()) :
     st'.env = st.env := by
-  rcases hs with hs | ⟨-, -, -, -, -, rfl⟩
+  rcases hs with hs | ⟨-, -, -, -, -, rfl⟩ | ⟨-, -, -, -, -, rfl⟩
   · exact isFsStep_env hs.1
+  · rfl
   · rfl
 
 /-- **Every step keeps the committed entries committed** (`FsStep`). -/
 theorem fsStep_commitGrows {o : String} {v : val} {h : GMap Loc (NonAtomic val)} {st st' : OsState}
     {e' : Expr} {h' : GMap Loc (NonAtomic val)} (hs : FsStep o v h st () e' h' st' ()) :
     CommitGrows st st' := by
-  rcases hs with hs | ⟨-, -, -, -, -, rfl⟩
+  rcases hs with hs | ⟨-, -, -, -, -, rfl⟩ | ⟨-, -, -, -, -, rfl⟩
   · exact isFsStep_commitGrows hs.1
   · exact commitGrows_refl _
+  · exact commitGrows_refl _
 
-/-- A step is an `IsFsStep`, or `mmap`'s step to itself, which changes nothing (`MmapStall`). -/
+/-- A step is an `IsFsStep`, or one that changes nothing: `mmap`'s step to itself (`MmapStall`), `Getenv`'s. -/
 theorem fsStep_cases {o : String} {v : val} {h : GMap Loc (NonAtomic val)} {st st' : OsState}
     {e' : Expr} {h' : GMap Loc (NonAtomic val)} (hs : FsStep o v h st () e' h' st' ()) :
     IsFsStep o v st e' st' ∨ st' = st := by
-  rcases hs with hs | ⟨-, -, -, -, -, rfl⟩
+  rcases hs with hs | ⟨-, -, -, -, -, rfl⟩ | ⟨-, -, -, -, -, rfl⟩
   · exact .inl hs.1
   · exact .inr rfl
+  · exact .inr rfl
 
-/-- A step of an operation other than `mmap` returns (`FsStepV`). -/
+/-- A step of an operation other than `mmap` and `Getenv` is an `FsStepV`. -/
 theorem fsStepV_of_ne {o : String} {v : val} {h : GMap Loc (NonAtomic val)} {st st' : OsState}
     {e' : Expr} {h' : GMap Loc (NonAtomic val)} (hM : o ≠ "Mmap")
-    (hs : FsStep o v h st () e' h' st' ()) : FsStepV o v h st () e' h' st' () :=
-  hs.resolve_right (fun hm => hM hm.1)
+    (hs : FsStep o v h st () e' h' st' ())
+    (hG : o ≠ "Getenv" := by first | decide | (rintro rfl; simp_all [DataOp])) :
+    FsStepV o v h st () e' h' st' () :=
+  hs.resolve_right (fun hm => hm.elim (fun hm => hM hm.1) (fun hg => hG hg.1))
 
 end
 
