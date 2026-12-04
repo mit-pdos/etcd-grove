@@ -63,6 +63,8 @@ abbrev membership.rcBeAddr (c : Loc) : Loc := structFieldRef membership.RaftClus
 abbrev membership.rcCidAddr (c : Loc) : Loc := structFieldRef membership.RaftCluster go!"cid" c
 abbrev membership.rcVersionAddr (c : Loc) : Loc :=
   structFieldRef membership.RaftCluster go!"version" c
+abbrev membership.rcDowngradeInfoAddr (c : Loc) : Loc :=
+  structFieldRef membership.RaftCluster go!"downgradeInfo" c
 
 end addrs
 
@@ -190,6 +192,16 @@ def membership.rcVerSlot (c : Loc) (γcv : GName) : IProp GF :=
     (⌜vp = null ∧ b = false⌝ ∨ ⌜b = true⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version,
       vp ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝))
 
+/-- **The cluster `c`'s downgrade slot** (#85 dgver, 2026-12-04, coordinator-E #85 7398828516 Q1;
+`notes/specs-only/ledger.md`): `c.downgradeInfo` is `dp`, nil or pointing read-only to a record. Its
+writers, all under the lock, store nil or a fresh pointer nothing writes afterwards: `NewCluster`'s
+literal (`&version.DowngradeInfo{Enabled: false}`), `UnsafeLoad` from `Recover`
+(`DowngradeInfoFromBackend`: nil, or a fresh `&d` filled by `json.Unmarshal`) and `SetDowngradeInfo`
+(its argument, `DowngradeInfoSet`'s fresh `&d`). `DowngradeInfo()` reads it. -/
+def membership.rcDgSlot (c : Loc) : IProp GF :=
+  iprop(∃ dp : Loc, membership.rcDowngradeInfoAddr c ↦ dp ∗
+    (⌜dp = null⌝ ∨ ∃ d : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo, dp ↦□ d))
+
 /-- What `c`'s mutex guards (of it, what `Members`, `IsLocalMemberLearner` and `IsIDRemoved`
 read): the members map, its members (since D43 M5b, 2026-10-26, half of the map and of each member,
 `memAt`: the apply thread's `clusterMem` holds the other half, which its writers combine with this
@@ -197,13 +209,14 @@ one under the lock; owned whole until then), the local member among them (`rcLoc
 `membership.localKept`); and (D21 M2, 2026-10-19) the removed members' map, empty: a static
 cluster booted once removes none (`removed`'s writers, `RemoveMember` and `UnsafeLoad` from
 `Recover` -- a restart or an applied snapshot -- are outside the run; `NewClusterFromURLsMap`
-makes it empty); and (#34 stage 1, 2026-11-23) the version slot (`rcVerSlot c γcv`). -/
+makes it empty); and (#34 stage 1, 2026-11-23) the version slot (`rcVerSlot c γcv`); and (#85, 2026-12-04)
+the downgrade slot (`rcDgSlot c`). -/
 def membership.rcLockInv (c : Loc) (γcv : GName) : IProp GF :=
   iprop(∃ (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
     membership.memAt c (1 : Qp).half ms mem ∗ ⌜GMap.size ms ≤ 2 ^ 62⌝ ∗
     membership.rcLocalIn c ms ∗
     ∃ rp : Loc, membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool) ∗
-      membership.rcVerSlot c γcv)
+      membership.rcVerSlot c γcv ∗ membership.rcDgSlot c)
 
 /-- **The cluster `c` at the version name `γcv`** (persistent): its mutex, guarding
 `rcLockInv c γcv`. -/
@@ -287,7 +300,8 @@ def membership.rcLockInvG (c : Loc) (RM : membership.RcSide GF) (γcv : GName) :
   iprop(∃ (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
     membership.memAt c (1 : Qp).half ms mem ∗ ⌜GMap.size ms ≤ 2 ^ 62⌝ ∗
     ∃ (lid : w64) (rp : Loc) (rm : GMap w64 Bool), membership.rcLocalIDAddr c ↦□ lid ∗
-      membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ rm ∗ RM lid ms rm ∗ membership.rcVerSlot c γcv)
+      membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ rm ∗ RM lid ms rm ∗ membership.rcVerSlot c γcv ∗
+      membership.rcDgSlot c)
 
 /-- **The cluster `c`, generally** (persistent): its mutex, guarding `rcLockInvG c RM γcv` at some
 version name `γcv` (#34 stage 1). -/
@@ -316,15 +330,15 @@ theorem membership.rcLockInv_static (c : Loc) (γcv : GName) :
     membership.rcLockInv (GF := GF) c γcv ⊣⊢ membership.rcLockInvG c membership.rcStatic γcv := by
   unfold membership.rcLockInv membership.rcLockInvG membership.rcStatic membership.rcLocalIn
   constructor
-  · iintro ⟨%ms, %mem, Hmems, %Hsz, ⟨%lid, #Hlid, %Hin⟩, %rp, Hrf, Hrm, Hver⟩
+  · iintro ⟨%ms, %mem, Hmems, %Hsz, ⟨%lid, #Hlid, %Hin⟩, %rp, Hrf, Hrm, Hver, Hdg⟩
     iexists ms, mem
     iframe Hmems
     isplitr
     · ipureintro; exact Hsz
     iexists lid, rp, ∅
-    iframe Hrf Hrm Hlid Hver
+    iframe Hrf Hrm Hlid Hver Hdg
     ipureintro; exact ⟨Hin, rfl⟩
-  · iintro ⟨%ms, %mem, Hmems, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, %Hside, Hver⟩
+  · iintro ⟨%ms, %mem, Hmems, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, %Hside, Hver, Hdg⟩
     obtain ⟨Hin, Hrm0⟩ := Hside
     subst Hrm0
     iexists ms, mem
@@ -367,16 +381,41 @@ theorem membership.rcVerSlot_boot (c : Loc) :
   ileft
   ipureintro; exact ⟨rfl, rfl⟩
 
+/-- **The downgrade slot of a fresh record** (#85, 2026-12-04): `NewCluster`'s literal
+`&DowngradeInfo{Enabled: false}`, made read-only. -/
+theorem membership.rcDgSlot_fresh (c dp : Loc)
+    (d : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo) :
+    membership.rcDowngradeInfoAddr c ↦ dp ∗ dp ↦ d ⊢ |==> membership.rcDgSlot (GF := GF) c := by
+  iintro ⟨Hf, Hd⟩
+  ipersist Hd
+  imodintro
+  unfold membership.rcDgSlot
+  iexists dp
+  iframe Hf
+  iright
+  iexists d
+  iexact Hd
+
+/-- **The downgrade slot when nil** (#85): `Recover` of an image with no downgrade key. -/
+theorem membership.rcDgSlot_null (c : Loc) :
+    membership.rcDowngradeInfoAddr c ↦ (null : Loc) ⊢ membership.rcDgSlot (GF := GF) c := by
+  iintro Hf
+  unfold membership.rcDgSlot
+  iexists null
+  iframe Hf
+  ileft
+  ipureintro; rfl
+
 /-- **The lock invariant at boot** (#34 stage 1, `notes/bootstrap-proof-plan.md` §7.1 I2): the
 other fields as before, and `c.version` nil; (AR-8) with the apply thread's half of the version
-slot's ghost variable, at `false`. -/
+slot's ghost variable, at `false`; (#85) and the downgrade slot. -/
 theorem membership.rcLockInv_boot (c : Loc) (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM)
     (rp : Loc) (hsz : GMap.size ms ≤ 2 ^ 62) :
     membership.memAt (GF := GF) c (1 : Qp).half ms mem ∗ membership.rcLocalIn c ms ∗
       membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool) ∗
-      membership.rcVersionAddr c ↦ (null : Loc) ⊢
+      membership.rcVersionAddr c ↦ (null : Loc) ∗ membership.rcDgSlot c ⊢
     |==> ∃ γcv : GName, membership.rcLockInv c γcv ∗ ghostVar γcv (1 : Qp).half false := by
-  iintro ⟨Hmem, #Hloc, Hrf, Hrm, Hv⟩
+  iintro ⟨Hmem, #Hloc, Hrf, Hrm, Hv, Hdg⟩
   imod membership.rcVerSlot_boot c $$ Hv with ⟨%γcv, Hslot, Ha⟩
   imodintro
   iexists γcv
