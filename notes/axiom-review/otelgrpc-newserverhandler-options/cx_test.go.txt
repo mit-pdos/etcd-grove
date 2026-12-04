@@ -1,0 +1,87 @@
+package otelcx
+
+import (
+	"context"
+	"errors"
+	"math"
+	"net"
+	"sync"
+	"testing"
+	"time"
+
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
+	"go.opentelemetry.io/otel/propagation"
+	tracesdk "go.opentelemetry.io/otel/sdk/trace"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/stats"
+	"google.golang.org/grpc/status"
+)
+
+// Counterexample: the spec's pre `sl ↦*□ os` admits os = [nil].
+func TestNilOption(t *testing.T) {
+	defer func() {
+		r := recover()
+		t.Logf("recovered: %v", r)
+		if r == nil {
+			t.Fatal("no panic")
+		}
+	}()
+	_ = otelgrpc.NewServerHandler(nil)
+}
+
+// The handler that etcd builds (config_tracing.go): TraceContext+Baggage, SDK provider.
+func etcdHandler() stats.Handler {
+	tp := tracesdk.NewTracerProvider(tracesdk.WithSampler(tracesdk.ParentBased(tracesdk.TraceIDRatioBased(1))))
+	return otelgrpc.NewServerHandler(
+		otelgrpc.WithPropagators(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{})),
+		otelgrpc.WithTracerProvider(tp))
+}
+
+type kTy struct{}
+
+// Stress: events rpcEvIs admits, concurrently, on one ctx; End twice; odd times/errors/headers.
+func TestStress(t *testing.T) {
+	for _, h := range []stats.Handler{etcdHandler(), otelgrpc.NewServerHandler()} {
+		base, cancel := context.WithDeadline(context.Background(), time.Now().Add(time.Hour))
+		base = context.WithValue(base, kTy{}, 7)
+		md := metadata.MD{"traceparent": {"00-zzzz-garbage"}, "baggage": {"%%%,=,;;;=" + string([]byte{0xff, 0})}}
+		base = metadata.NewIncomingContext(base, md)
+		for _, m := range []string{"", "/", "x", "//", "/a/b/c"} {
+			ctx := h.TagConn(base, &stats.ConnTagInfo{})
+			ctx = h.TagRPC(ctx, &stats.RPCTagInfo{FullMethodName: m})
+			if ctx.Value(kTy{}) != 7 { t.Fatal("key lost") }
+			if d, ok := ctx.Deadline(); !ok || d.IsZero() { t.Fatal("deadline lost") }
+			if ctx.Done() != base.Done() { t.Fatal("done changed") }
+			var wg sync.WaitGroup
+			for i := 0; i < 64; i++ {
+				wg.Add(1)
+				go func(i int) {
+					defer wg.Done()
+					var tcp *net.TCPAddr
+					evs := []stats.RPCStats{
+						&stats.Begin{}, &stats.InHeader{LocalAddr: &net.TCPAddr{IP: net.IPv6loopback, Port: 70000}, Header: md},
+						&stats.InHeader{LocalAddr: tcp}, &stats.InHeader{LocalAddr: &net.TCPAddr{}},
+						&stats.InPayload{Length: -5}, &stats.OutPayload{}, &stats.OutHeader{}, &stats.OutTrailer{},
+						&stats.End{}, &stats.End{Error: errors.New("x"), BeginTime: time.Unix(math.MaxInt32*100, 0)},
+						&stats.End{Error: status.Error(codes.Code(9999), "y"), EndTime: time.Unix(1<<62, 0)},
+						&stats.End{Error: status.Error(codes.Internal, "z"), BeginTime: time.Now(), EndTime: time.Now().Add(-time.Hour)},
+					}
+					for _, ev := range evs { h.HandleRPC(ctx, ev) }
+					h.HandleRPC(context.Background(), &stats.End{})
+					h.HandleConn(ctx, &stats.ConnBegin{}); h.HandleConn(ctx, &stats.ConnEnd{})
+				}(i)
+			}
+			wg.Wait()
+		}
+		cancel()
+	}
+}
+
+// Two otelgrpc handlers composed as grpc's combinedHandler does.
+func TestTwoHandlers(t *testing.T) {
+	hs := []stats.Handler{etcdHandler(), etcdHandler()}
+	ctx := context.Background()
+	for _, h := range hs { ctx = h.TagRPC(ctx, &stats.RPCTagInfo{FullMethodName: "/a/b"}) }
+	for i := 0; i < 3; i++ { for _, h := range hs { h.HandleRPC(ctx, &stats.End{Error: errors.New("e")}) } }
+}

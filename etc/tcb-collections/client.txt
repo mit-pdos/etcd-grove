@@ -23,7 +23,6 @@ axiom grpc.ClientConn.NewStream.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
-axiom grpcStatsHandlerOk
 axiom pbAuthEnableRequestT_reg
 axiom pbAuthEnableResponseT_reg
 axiom pbAuthRoleAddRequestT_reg
