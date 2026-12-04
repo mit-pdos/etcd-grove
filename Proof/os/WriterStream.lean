@@ -15,7 +15,8 @@ not mapped, `m0.maps = ∅`). The stream's state after accepting `out` (`os.file
   or more holding its value (each attempt of its write announced it); the bytes past it are
   `xs0`'s.
 
-After a failed `Write` of `xs` (`os.fileB`): the state before it, the offset unknown, and the
+After a failed `Write` of `xs` (`os.fileB`): the state before it, some offset (`wp_long` gives
+`o + n` since 2026-12-04, os-write-error; the stream does not need it), and the
 file as the failed write left it (`os.File.Write.wp_long`'s error post: `pwPostE`/`PwOutA`; for an
 empty `xs`, unchanged). The stream accepts at most `lim` bytes, `o0 + lim < 2^62` (the model's
 bound).
@@ -169,7 +170,7 @@ def os.fileW (f : Loc) (fd : w64) (name : GoString) (dqf dq : DFrac) (d : OsFd) 
     osMeta d.ino (DFrac.own 1) m ∗ osBytes d.ino o0 (DFrac.own 1) ys)
 
 /-- The stream after a failed `Write` of `xs` from the state of `out` (the file header): the
-offset unknown; the file unchanged (an empty `xs`), or as the failed write left it, over the bytes
+offset any (weaker than `wp_long`'s `o + n`); the file unchanged (an empty `xs`), or as the failed write left it, over the bytes
 before it (`ys.take (len out)`), the write's range (`zs`, `PwOutA`) and the bytes after it, the
 failure witnessing that the file system can fail on an inode or the write ends past `maxBytes`
 (wal-fsfix2). -/
