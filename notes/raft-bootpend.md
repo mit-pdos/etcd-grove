@@ -284,3 +284,63 @@ only up to `confAt_agree`). So the ghost configuration must be **an existential 
 6. **Then:** the three `sorry`s go; regenerate the copies (`etc/gen-raft-tla.py`; `etc/copy-part.py` with Perennial at
    the pin, `ce844c5f4`, linked as `.lake/packages/perennial`); `gen-link`; `gen-init`; the gates; push to
    `raft-bootpend/2026-12-04`.
+
+**Session bp5 (2026-12-04; supersedes bp4's item-2 plan where they differ).** Branch `raft-bootpend-wip/2026-12-04`
+(`lean` merged, `a3aa26c027`: clean). The three `sorry`s are still there; raft's `Link` does not build yet (list below).
+
+Done in bp5 (all building):
+- `RNState.bpend : Bool := false` (`ApiVocab.lean`; the owner's decision: the visible flag). `advRS`'s loan arm clears it
+  (the snapshot's acknowledgement installs the snapshot's configuration: that, not the `MsgSnap`, is where the tracker
+  and the ghost meet again, since the restore leaves the tracker alone, fork fix 3).
+- `ownRawNode`, `ownRawNodeAt`, `ownRawNodeReadyS`, `ownRawNodeIdle` quantify the ghost configuration `gc`; the ghost
+  part is `⟨rs.capplied, gc, fp, ds⟩` (all 58 sites edited); `Hcftie` is `RNTie γ rs gc cf s` (`InvRawnode.lean`):
+  `isDyn → rs.cfg.cfg = cf ∧ (bpend = false → gc = rs.cfg) ∧ (bpend = true → BootPendR γ rs s)`.
+- `BootPendR γ rs s` (pure): `applied ≤ capplied < reBoot.length ≤ committed`, every boot entry a conf entry, `BootFol s`.
+- **`BootFol` generalized**: `follower ∧ (conf entry in unappliedEnts ∨ snap ≠ none)`. A `MsgSnap` restore at a
+  boot-pending node leaves the tracker at the prefix and the ghost at `M` until the acknowledgement, with the log the
+  snapshot alone: the pending snapshot is what keeps the node from campaigning then (`HupFact`'s `snap = none`; raft
+  v3.7's `hup` refuses with a pending snapshot). Only `stepCD_hup` (`StepLemmasR.lean`) needed a line.
+- `toRState rs fp s (gc := rs.cfg)`: an optional fourth argument (fewer edits than bp4's `toRState rs gc fp s`);
+  `ownRawNodeAt`'s `Hps` is `toRState rs fp s gc = r`; the `@[simp]` projections take `gc`.
+- `RNMode.toG_tie` takes `RNTie` (the old form is `RNMode.toG_tie_eq`); `RNTie.toG_cfgEq` (needs `s.role ≠ .follower`);
+  `RNTie.mono`, `RNTie.of_eq`, `RNTie.cfg`, `RNTie.gc_eq`; `cftie_tac` (no `simp_all`: it timed out).
+- **The re-derivation after a step (bp4 step 2), proved once**: `ownRawNode_bootFol` (struct + ghost at `s`: a follower
+  with `applied ≤ ca < bootLen ≤ committed` and conf boot entries is `BootFol`, by `noConfIn_of_unapplied` against
+  `ownStepGhost_bootFull`'s `reBoot <+: fp ++ log`, `ownRaftLog_committed`'s `snap = none → prev ≤ applied`),
+  `ownRawNode_bootPendR` (adds `applied ≤ capplied` from `ownStepGhost_applied_capplied`), and `BootPendR.pre_step`
+  (pure: `RoleUp` + the old `BootFol` keep the follower, `commit_mono` the commit index).
+- Sites moved with the pattern (build): `RawNode.Campaign`, `ForgetLeader`, `ReportSnapshot`, `ReportUnreachable`,
+  `TransferLeader`, `ReadIndex`, `InvNodeRunHup`. The pattern, after the step and before the closer:
+  ```
+  icases ownRawNode_bootPendR γ rs gc fp ds cf rnv.raft' id s'
+      (fun hd hb => BootPendR.pre_step ((Hcftie hd).2.2 hb) rfl Hpcs.2.2 Hc) $$ Hphys Hghost
+    with ⟨%Hbp', Hphys, Hghost⟩
+  … ownRawNode_intro … steps (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbp' hd hb) …
+  ```
+  (`Hpcs : PreCandStep m s s'` from `TermStep`'s last conjunct; `Hc := Href.commit_mono`.) A local message keeps the role
+  (`LocalFrame`): give `RoleUp` from `s'.role = s.role` (a one-line lemma `RoleUp.of_role`, not written yet).
+
+**Left to do (bp5's plan, in order).** Failing modules at `96ad090eba`+ (from `lake build …raft.v3.Link Linked TracedLinked`):
+1. The same pattern at the other step callers: `RawNode__ProposeConfChange` (local: `RoleUp.of_role`), `RawNode__StepAbs`
+   (several branches; the `MsgSnap` branch's `BootPendR.pre_step` goes through `SnapStep`'s `PreCandStep`, and the
+   pending snapshot gives `BootFol` by itself), `__TickAbs` (the heartbeat: `RNTie.toG_cfgEq` with the leader's role in
+   place of `RNMode.toG_cfgEq Hcftie`), `__CampaignAbs`, `__ProposeAbs`, `__ReadIndexAbs` (357/381), `__TransferLeaderAbs`,
+   `__ReportUnreachableAbs`, `InvNodeRun` (647/834/870/1067/1198/2864; 1481-1531 is a lemma whose statement names `gc`:
+   add `{gc}` and take `RNTie` for `Hcftie` at 1478), `TracedNodeRun` (798 likewise), `TracedRawNode`, `TracedRawNodeRep`.
+   Where a proof needs `gc = rs.cfg` (`DynCCPreOp … rs.cfg`, `cfgKeepIn … rs.cfg`, `ownStepGhost_applied_capplied … rs.cfg`
+   at `TracedNodeRun:823`), take `rs.bpend = false` and rewrite with `RNTie.gc_eq`.
+2. `RawNode.Advance` (`RawNode__AdvanceAbs`, `TracedRawNodeAdvance` 1492-2724, `AdvanceAbsStep`): the premise (ledger
+   entry first, then tell the owner) `rs.bpend = true → rs.slent = none → rs.delivered.length ≤ rs.capplied`, so `ca =
+   capplied` and `HA1` holds by `cfgKeepIn_le` at any configuration; the acknowledgement's loan arm (`advRS`, `bpend :=
+   false`) re-closes with `gc = rs'.cfg` from `snapack_tie`. `node.Advance`'s proof passes its boot premise
+   (`st.delivered.length ≤ v.applied`) through `nodeConfig`.
+3. `RawNode.ApplyConfChange.spec`'s regular arm takes `rs.bpend = false` (ledger, tell the owner); `node.ApplyConfChange.specRaw`
+   gets the boot arm (bp4's text): the tracker steps by `o`, `gc` from `confAt γ k M0` to `confAt γ (k+1) M0'`
+   (`confDecided`/`confAt_decided`), and at `k+1 = bootLen` `confAt_agree` gives `gc = rs'.cfg`, `bpend := false`.
+4. The restart (`RawNodeStart.lean`'s `NewRawNode_restartAt_impl`, `restartR`): `rawNodeRestarted` sets `bpend :=
+   decide (bootPend γ a m)` (classical); the boot branch closes with `gc = stOf M`, `BootPendR` from the restart premise
+   `bootLen ≤ σ.rcommit`, the boot entries' conf-ness (from the cluster's `BootLog`), and `ownRawNode_bootFol`;
+   `k = 0` through `confchange.Restore.spec_empty` (`newRaft.lean:84`).
+5. `RawNode__Bootstrap:899`, `RawNode__acceptReady:1433`, `RawNode__readyWithoutAccept:831` (the `toRState … gc`/`iexists`
+   plumbing), and the specs `RawNode__readyWithoutAccept`/`__acceptReady` reading `toRState` (`r.cfg` / an `∃ gc`).
+6. Then the three `sorry`s, the regenerations (bp4's step 6) and the gates.
