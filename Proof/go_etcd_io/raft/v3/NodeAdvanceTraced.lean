@@ -260,10 +260,10 @@ private theorem node.wp_Advance_impl
   unfold EtcdGrove.node.Advance.specRaw at hA
   unfold EtcdGrove.NodeH.loc at hA
   unfold EtcdGrove.node.Advance.tracedSpec EtcdGrove.Cluster EtcdGrove.NodeH EtcdGrove.NodeH.loc EtcdGrove.isCluster EtcdGrove.nodeConfig
-    EtcdGrove.nodeDriver EtcdGrove.snapshotCert EtcdGrove.confAt EtcdGrove.nodeStopped
+    EtcdGrove.nodeDriver EtcdGrove.snapshotCert EtcdGrove.confView EtcdGrove.confAt EtcdGrove.nodeStopped
     EtcdGrove.isNode EtcdGrove.nodeAppliedLb EtcdGrove.sentTok
     EtcdGrove.readyToksClaim
-  intro n γ N id0 st es L v ms Hh Hloan
+  intro n γ N id0 st es L v ms Hh Hloan Hbp
   iintro %Φ ⟨#Hinit, #Hdc, #Hisn, Hdrv, Hrc, Hcfg, Hsk, Hclaim⟩ HΦ
   ihave #Hdc0 := Hdc
   iunfold isClusterU at Hdc
@@ -281,10 +281,13 @@ private theorem node.wp_Advance_impl
   -- A1 from the view's membership and the premise's, the same at the committed log delivered
   -- (`confAt_keep_impl`; until then from the skips the client recorded, `skippedIn`)
   icases Hcfg with ⟨Hcfg, #Hcat⟩
+  -- (2026-12-04, boot-pending) the committed log delivered past the view only at a view `confAt`
+  -- there (`Hbp`), and at the membership `confAt` at the committed log delivered
   ihave ⟨#HA1, #HskS, #HskN⟩ : iprop(□ (⌜L = none⌝ -∗
         cfgKeepIn γn.raft γn.mode ds v.applied ds.length (stOf v.membership)) ∗
       □ (∀ l, ⌜L = some l⌝ -∗ snapshotCert γ N (snapTrip l.snap l.snap.Metadata'.ConfState'.lists)) ∗
-      □ (⌜L = none⌝ -∗ ApiImpl.confAtU γ (max v.applied st.delivered.length) v.membership))
+      □ (⌜L = none⌝ -∗ (ApiImpl.confAtU γ (max v.applied st.delivered.length) v.membership ∨
+        ⌜bootPend γ (max v.applied st.delivered.length) v.membership⌝)))
     $$ [Hsk]
   · cases L with
     | some l0 =>
@@ -296,34 +299,46 @@ private theorem node.wp_Advance_impl
       · imodintro; iintro %l %h; cases h; iexact Hsk
       · imodintro; iintro %h; cases h
     | none =>
-      ihave #Hsk : ApiImpl.confAtU γ (max v.applied st.delivered.length) v.membership $$ [Hsk]
+      ihave #Hsk : iprop(ApiImpl.confAtU γ (max v.applied st.delivered.length) v.membership ∨
+          ⌜st.delivered.length ≤ v.applied⌝) $$ [Hsk]
       · iexact Hsk
+      have Hdl : st.delivered.length = ds.length := by rw [← Hds, strip_length]
       isplitr
       · imodintro
         iintro -
         rcases Nat.le_total ds.length v.applied with h | h
         · iapply cfgKeepIn_le _ _ _ _ h
         · have Hmx : max v.applied st.delivered.length = ds.length := by
-            rw [← Hds, strip_length]; exact Nat.max_eq_right h
-          ihave #Hsk' : ApiImpl.confAtU γ ds.length v.membership $$ []
-          · rw [← Hmx]; iexact Hsk
-          ihave #Hlbs : ApiImpl.isCommittedLogLb γ (strip ds) $$ []
-          · rw [Hds]; iexact Hlb0
-          icases ApiImpl.confAt_keep_impl γ c0 gd Hmr ds v.applied ds.length v.membership h
-            (Nat.le_refl _) $$ [Hlbs Hcat Hsk'] with ⟨%Mk, #HMk, %HK⟩
-          · iframe Hlbs Hcat Hsk'
-          unfold cfgKeepIn
-          iexists Mk
-          rw [Hnok.1]
-          iframe HMk
-          ipureintro
-          intro dec c0' h0' h1' hm
-          rw [Hmd] at hm
-          cases hm
-          exact HK
+            rw [Hdl]; exact Nat.max_eq_right h
+          icases Hsk with (#Hsk | %Hle)
+          · icases Hcat with (#Hcat | %Hbp1)
+            · ihave #Hsk' : ApiImpl.confAtU γ ds.length v.membership $$ []
+              · rw [← Hmx]; iexact Hsk
+              ihave #Hlbs : ApiImpl.isCommittedLogLb γ (strip ds) $$ []
+              · rw [Hds]; iexact Hlb0
+              icases ApiImpl.confAt_keep_impl γ c0 gd Hmr ds v.applied ds.length v.membership h
+                (Nat.le_refl _) $$ [Hlbs Hcat Hsk'] with ⟨%Mk, #HMk, %HK⟩
+              · iframe Hlbs Hcat Hsk'
+              unfold cfgKeepIn
+              iexists Mk
+              rw [Hnok.1]
+              iframe HMk
+              ipureintro
+              intro dec c0' h0' h1' hm
+              rw [Hmd] at hm
+              cases hm
+              exact HK
+            · have := Hbp Hbp1
+              rw [Hdl] at this
+              iapply cfgKeepIn_le _ _ _ _ this
+          · rw [Hdl] at Hle
+            iapply cfgKeepIn_le _ _ _ _ Hle
       isplitr
       · imodintro; iintro %l %h; cases h
-      · imodintro; iintro -; iexact Hsk
+      · imodintro; iintro -
+        icases Hsk with (#Hsk | %Hle)
+        · ileft; iexact Hsk
+        · rw [Nat.max_eq_left Hle]; iexact Hcat
   icases Htok with (⟨%Hh', -, -⟩ | ⟨%es0, %L0, %W, %Hh', Htok, Hdur, Hbw, #Hfr, Hfree, Hgiven⟩)
   · rw [Hh] at Hh'; cases Hh'
   rw [Hh] at Hh'
@@ -495,7 +510,7 @@ private theorem node.wp_Advance_impl
         iframe Hn1 Htb Hcf
         ipureintro; exact ⟨Hnok, Hd, Hmv.2⟩
       rw [show uint.nat l.snap.Metadata'.Index' = L'.length from HL'len.symm]
-      iexact Ha
+      ileft; iexact Ha
     isplitr
     · rw [show uint.nat l.snap.Metadata'.Index' = L'.length from HL'len.symm]
       iexact Ha

@@ -72,9 +72,15 @@ One entry per defect, newest first, in this format:
   Go is correct: etcd applies every conf entry (`ApplyConfChange`) before `Advance` passes it.
 - **Change.** In place (etcd-grove-03's form, #50 7411332634 (C)): a new premise
   `bootPend γ v.applied v.membership → st.delivered.length ≤ v.applied`, and the `L = none` case of the pre
-  `confAt γ (max v.applied st.delivered.length) v.membership` becomes `confView γ (max v.applied st.delivered.length) v.membership`
-  (reachable when a `Ready`'s committed entries stop below `bootLen`). Post unchanged. Callers: the `confAt`
-  disjunct, the premise vacuous outside boot-pending.
+  `confAt γ (max v.applied st.delivered.length) v.membership` becomes
+  `confAt γ (max v.applied st.delivered.length) v.membership ∨ ⌜st.delivered.length ≤ v.applied⌝`
+  (reachable when a `Ready`'s committed entries stop below `bootLen`: then `max = v.applied`, and the view's own
+  `confView` carries over). Post unchanged. Callers: the `confAt` disjunct, the premise vacuous outside boot-pending.
+  - (Revised 2026-12-04, session bp3.) First posted as `confView γ (max v.applied st.delivered.length) v.membership`.
+    Its `bootPend` disjunct at `max > v.applied`, with the view `confAt` at `v.applied`, cannot be proved for generic
+    raft: the raw spec needs `cfgKeepIn` over `(v.applied, delivered]`, and the policy may decide any change on the
+    bootstrap entries. Before: that `confView`. After: the disjunction above (the owner, 2026-12-04; #50 7412876242,
+    etcd-grove-03 to confirm).
 - **Decision.** coordinator-E, #50 7411216856; etcd-grove-03, #50 7411332634 (their apply loop meets it).
 
 ## 2026-12-04: raft's restart and `node.ApplyConfChange` cannot express a restart part-way through the bootstrap log (boot-pending; raft-bootpend)

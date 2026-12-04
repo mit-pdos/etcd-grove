@@ -66,9 +66,11 @@ abbrev node.Advance.spec : Prop :=
       -- (raft-final, 2026-10-29, the design's A1, review 1's H1) the conf entries skipped only after a
       -- `Ready` without a snapshot (after one, the configuration is the snapshot's, `confAt`); until
       -- then after both; (2026-11-24, option D) the membership at the committed log delivered
-      -- ((2026-12-04, boot-pending) a configuration view: `confAt`, or boot-pending, `confView`)
+      -- ((2026-12-04, boot-pending) the membership at the committed log delivered, or nothing
+      -- delivered past the view, whose own configuration view then carries over)
       (match L with
-       | none => confView γ (max v.applied st.delivered.length) v.membership
+       | none => confAt γ (max v.applied st.delivered.length) v.membership ∨
+           ⌜st.delivered.length ≤ v.applied⌝
        | some l => snapshotCert γ N (snapTrip l.snap l.snap.Metadata'.ConfState'.lists)) }}
     (App (Val (n.loc @!! go.GoType.PointerType node.ty @!! go!"Advance")) (Val #()))
   {{ RET #(); (nodeDriver n γ N { st with handling := none } ∗
