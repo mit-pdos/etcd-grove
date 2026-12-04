@@ -364,8 +364,9 @@ repair: `node.ApplyConfChange.spec`, the decision the cluster's rule's by `confP
 (`srvClusterOk`'s policy, the committed log delivered, `deliveredLogLb_committed`); the membership
 at `k` the view's (2026-11-24, raft's option D: `node.ApplyConfChange.spec` takes `confAt` at `k`,
 until then the conf entries between the view and `k` skipped, `skippedIn_noConf`): both the
-voters' (`srv_confAt_simple` at `k` and at the view's index, `confAt_agree` with
-`nodeConfig_confAt`); the stopped answer refuted by the running token's share,
+voters' (`srv_confAt_simple` at `k`; 2026-12-04, apply-viewrow: the view's membership by
+`raftApplyCC`'s row, until then `confAt_agree` with `nodeConfig_confAt`; the row after by
+`confAt_decided` and `srv_confAt_simple` at `k + 1`); the stopped answer refuted by the running token's share,
 `nodeRunning_stopped`; until then `node.ApplyConfChange.dynamicSpec` at the decoder): with the
 driver's view and the committed log delivered; its answer is the view at `⟨k + 1, m'⟩`. -/
 theorem raftApplyCC_of_isNode (γr : ServerRaftNames) (γ : RNNames GF) (Hraft : γr.raft = γ.node)
@@ -384,10 +385,10 @@ theorem raftApplyCC_of_isNode (γr : ServerRaftNames) (γ : RNNames GF) (Hraft :
   iexists ⟨go.GoType.PointerType node.ty, #γ.nl.loc⟩
   isplitr
   · ipureintro; rfl
-  iintro !> %c %cm %l %v %k %e %m' %q %Hpre %Φ !> ⟨Hc, Hcfg, #Hdl, Hrun⟩ HΦ
+  iintro !> %c %cm %l %v %k %e %m' %q %Hpre %Hrow %Φ !> ⟨Hc, Hcfg, #Hdl, Hrun⟩ HΦ
   obtain ⟨h1, h2, h3, o', h5, h6, h7, -⟩ := Hpre
-  have hk : k ≤ l.length := Nat.le_of_lt (List.getElem?_eq_some_iff.1 h2).1
-  ihave ⟨Hcfg, #Hca⟩ := nodeConfig_confAt γ.nl γ.node.cl srvClusterN v $$ Hcfg
+  have hk1 : k < l.length := (List.getElem?_eq_some_iff.1 h2).1
+  have hk : k ≤ l.length := Nat.le_of_lt hk1
   ihave #Hcom := deliveredLogLb_committed γ.nl γ.node.cl srvClusterN l $$ Hdl
   -- the voters' membership at every index of the committed log delivered (D3)
   have Hsimp : ∀ j, j ≤ l.length →
@@ -396,15 +397,15 @@ theorem raftApplyCC_of_isNode (γr : ServerRaftNames) (γ : RNNames GF) (Hraft :
     intro j hj
     rw [← Hraft]
     exact srv_confAt_simple γr l j hj ⊤ (by simp) (by simp)
-  imod (Hsimp v.applied (Nat.le_trans h1 hk)) $$ [Hinv Hcom] with #Hsv0
-  · iframe Hinv Hcom
   imod (Hsimp k hk) $$ [Hinv Hcom] with #Hsk
   · iframe Hinv Hcom
-  ihave %Hv0 := confAt_agree γ.node.cl v.applied v.membership (Membership.simple γ.node.cfg)
-    $$ [Hca Hsv0]
-  · iframe Hca Hsv0
+  imod (Hsimp (k + 1) hk1) $$ [Hinv Hcom] with #Hsk1
+  · iframe Hinv Hcom
+  -- (2026-12-04, apply-viewrow) the view's membership: the row (`Hrow`); until then from
+  -- `nodeConfig_confAt` at `v.applied`, `srv_confAt_simple` there and `confAt_agree`
+  have Hrow0 : v.membership = Membership.simple γ.node.cfg := Hrow
   ihave #Hck : confAt γ.node.cl k v.membership $$ []
-  · rw [Hv0]; iexact Hsk
+  · rw [Hrow0]; iexact Hsk
   have hstep : (ConfDecision.ofRule (γ.node.rule (List.take k l) v.membership e)).step
       v.membership = some m' := by
     rw [h5]; exact h6
@@ -415,6 +416,15 @@ theorem raftApplyCC_of_isNode (γr : ServerRaftNames) (γ : RNNames GF) (Hraft :
   · rw [show ConfDecision.apply o' = ConfDecision.ofRule (γ.node.rule (List.take k l)
       v.membership e) by rw [h5]; rfl]
     iexact Hdec
+  -- the row after: the decision's result at `k + 1` (`confAt_decided`), the voters' there (D3)
+  ihave ⟨%m'', %Hstep1, #Hca1⟩ := confAt_decided γ.node.cl k v.membership (ConfDecision.apply o')
+    $$ [Hck Hdec']
+  · iframe Hck Hdec'
+  ihave %Hm1 := confAt_agree γ.node.cl (k + 1) m'' (Membership.simple γ.node.cfg) $$ [Hca1 Hsk1]
+  · iframe Hca1 Hsk1
+  have h6' : (ConfDecision.apply o').step v.membership = some m' := h6
+  have Hrow' : m' = Membership.simple γ.node.cfg :=
+    (Option.some.inj (Hstep1.symm.trans h6')).symm.trans Hm1
   wp_apply (wp_ApplyConfChange γ.nl γ.node.cl srvClusterN γ.id c (.v1 cm) o' l k e v m'
       h1 h2 h3 h6 h7 (fun h => absurd Huntr h)) $$ [Hc Hcfg] as %csp %cs Hres
   · iframe #
@@ -422,9 +432,11 @@ theorem raftApplyCC_of_isNode (γr : ServerRaftNames) (γ : RNNames GF) (Hraft :
   icases Hres with (⟨Hcs, Hcfg, %Hcsi⟩ | ⟨%-, #Hst⟩)
   · iapply HΦ
     iframe Hcfg Hrun
-    iexists cs
-    iframe Hcs
-    ipureintro; exact Hcsi
+    isplitl [Hcs]
+    · iexists cs
+      iframe Hcs
+      ipureintro; exact Hcsi
+    ipureintro; exact Hrow'
   · iexfalso
     iapply nodeRunning_stopped γ.nl γ.node.cl srvClusterN q $$ [Hrun Hst]
     iframe Hrun Hst
@@ -512,7 +524,10 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
         (([] : List EntryModel) ++ rnGhost γ (d ++ ce)).length := by
       rw [el, List.length_append]; omega
     -- (2026-11-24, option D) the view's membership at the committed log handed out, where
-    -- `Advance` moves the view
+    -- `Advance` moves the view; (2026-12-04, apply-viewrow) the view's membership row
+    -- (the view's own index beyond the log handed out: `Advance`'s `confAt` there is the view's,
+    -- `nodeConfig_confAt`; raft-bootpend: `confView`, `nodeConfig_confView`)
+    have Hrow : v.membership = Membership.simple γ.node.cfg := Hok.2.1
     ihave ⟨Hcfg, #Hca⟩ := nodeConfig_confAt γ.nl γ.node.cl srvClusterN v $$ Hcfg
     ihave ⟨Hbusy, #Hdl⟩ := nodeDriver_deliveredLogLb _ _ _ _ $$ Hbusy
     ihave #Hcom := deliveredLogLb_committed γ.nl γ.node.cl srvClusterN _ $$ Hdl
@@ -525,20 +540,11 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
       intro j hj
       rw [← Hraft]
       exact srv_confAt_simple E.γr.raft _ j hj ⊤ (by simp) (by simp)
-    imod (Hsimp (min v.applied (srvLE γ.srv (d ++ ce)).length) (Nat.min_le_right _ _))
-      $$ [Hinv Hcom] with #Hsv0
-    · iframe Hinv Hcom
     imod (Hsimp _ (Nat.le_refl _)) $$ [Hinv Hcom] with #Hsl
     · iframe Hinv Hcom
     ihave #Hsk : confAt γ.node.cl (max v.applied (srvLE γ.srv (d ++ ce)).length) v.membership $$ []
     · rcases Nat.le_total v.applied (srvLE γ.srv (d ++ ce)).length with h | h
-      · rw [Nat.max_eq_right h]
-        ihave %Hv0 := confAt_agree γ.node.cl v.applied v.membership
-          (Membership.simple γ.node.cfg) $$ [Hca Hsv0]
-        · iframe Hca
-          iExactEq Hsv0
-          rw [Nat.min_eq_left h]
-        rw [Hv0]; iexact Hsl
+      · rw [Nat.max_eq_right h, Hrow]; iexact Hsl
       · rw [Nat.max_eq_left h]; iexact Hca
     wp_apply (wp_Advance γ.nl γ.node.cl srvClusterN γ.id
         ⟨memStorIface γ.ms, srvLE γ.srv (d ++ ce), p, some (es.map EntryModel.toM, none), γ.key, S, r⟩
@@ -559,8 +565,8 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
         iexists ⟨max v.applied (srvLE γ.srv (d ++ ce)).length, v.membership⟩
         iframe Hcfg
         ipureintro
-        obtain ⟨Ho1, Ho3⟩ := Hok
-        refine ⟨Nat.max_le.2 ⟨Ho1, ?_⟩, Ho3⟩
+        obtain ⟨Ho1, Ho2, Ho3⟩ := Hok
+        refine ⟨Nat.max_le.2 ⟨Ho1, ?_⟩, Ho2, Ho3⟩
         simp only [List.nil_append] at Hlen ⊢; omega
       iapply nodeAppliedLb_mono γ.node.cl γ.key _ _ (by simp [srvLE]) $$ Hal
     · iexfalso
@@ -581,7 +587,8 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     iunfold rnView at Hcv
     iunfold srvCfgView at Hcv
     icases Hcv with ⟨%v, Hcfg, %Hok⟩
-    obtain ⟨hva, W, hW, -, -, hW0, hWs⟩ := Hok
+    obtain ⟨hva, Hrow0, W, hW, -, -, hW0, hWs⟩ := Hok
+    have Hrow : v.membership = Membership.simple γ.node.cfg := Hrow0
     ihave #Hsv := snapshotCert_valid γ.node.cl srvClusterN l.snap hpos h61 $$ [Hisc Hcert]
     · iframe Hisc Hcert
     iunfold snapshotValid at Hsv
@@ -618,17 +625,12 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
       exact srv_confAt_simple E.γr.raft ls k hk ⊤ (by simp) (by simp)
     imod (Hsimp ls.length (Nat.le_refl _)) $$ [Hinv Hls] with #Hsl
     · iframe Hinv Hls
-    imod (Hsimp v.applied (by omega)) $$ [Hinv Hls]
-      with #Hsv0
-    · iframe Hinv Hls
     ihave %Hms := confAt_agree γ.node.cl ls.length ms (Membership.simple γ.node.cfg) $$ [Hms Hsl]
     · iframe Hms Hsl
-    ihave ⟨Hcfg, #Hcv0⟩ := nodeConfig_confAt γ.nl γ.node.cl srvClusterN v $$ Hcfg
-    ihave %Hv0 := confAt_agree γ.node.cl v.applied v.membership (Membership.simple γ.node.cfg)
-      $$ [Hcv0 Hsv0]
-    · iframe Hcv0 Hsv0
+    -- (2026-12-04, apply-viewrow) the view's membership: the row (`Hrow`); until then from
+    -- `nodeConfig_confAt`, `srv_confAt_simple` at `v.applied` and `confAt_agree`
     have hWc : W = γ.node.cfg := by
-      have h := congrArg Membership.voters (hW.symm.trans Hv0)
+      have h := congrArg Membership.voters (hW.symm.trans Hrow)
       simpa [Membership.simple] using h
     subst hWc
     -- the old view's voters are the cluster's (its membership the voters' at `v.applied` too)
@@ -658,7 +660,7 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
         rw [List.nil_append]
         have hm : m = Membership.simple γ.node.cfg := Hm'.trans Hms
         subst hm
-        exact ⟨by have := hlA; simp only [List.length_append] at this ⊢; omega, γ.node.cfg, rfl, fun _ h => h,
+        exact ⟨by have := hlA; simp only [List.length_append] at this ⊢; omega, rfl, γ.node.cfg, rfl, fun _ h => h,
           fun _ h1 h2 => absurd h1 h2, hW0, hWs⟩
       iapply nodeAppliedLb_mono γ.node.cl γ.key _ _ (by
         simp only [srvLE, List.length_map]; omega) $$ Hal
