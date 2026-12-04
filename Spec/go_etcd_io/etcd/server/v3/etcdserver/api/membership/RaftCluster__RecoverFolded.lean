@@ -37,7 +37,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `d` (its `be` field, owned: `clusterBeField`, after `SetBackend`; in the shared case also the apply
 thread's share of the version slot, `rcVerApp`, the rest of `clusterBeOn`: AR-8, 2026-12-02), with **the idle part of the cluster's
 buckets** `r` (`rbOwnIn d.γB membership.clusterBkts r`) whose three buckets are an image of the
-members `mem'` (`clusterImageOk r mem'`), by whether `c` is shared:
+members `mem'` (`clusterImageOk r mem'`), with (B5/B8, recover-b5 2026-12-04, as `Recover.spec`) their
+claim tokens (`rbClaimToks d.γB d.P membership.clusterBkts`, given back) and the `cluster` bucket in the
+backend's table (`d.P.has mvcc.clusterBI`), by whether `c` is shared:
 
 * **`shared`** (`Recover.spec`, verbatim): the cluster's lock (`isRaftCluster`), its logger, a pooled
   reader's resource and the caller's thread token (`backend.bkRPool`, `threadTok`), and the cluster's
@@ -78,10 +80,13 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
   (if shared then
     ∀ k, (mem' !! k).map apply.MemberM.peerURLs = (mem !! k).map apply.MemberM.peerURLs
   else (mem' !! lid).isSome ∧ GMap.size mem' ≤ 2 ^ 62) →
+  -- (B8, recover-b5 2026-12-04) the `cluster` bucket in the backend's table
+  d.P.has mvcc.clusterBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
       clusterBeField c d.be ∗ backend.isBackend d.γB d.P W Pk d.be ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
+      backend.rbClaimToks d.γB d.P membership.clusterBkts ∗
       (if shared then
         membership.isRaftCluster c ∗ membership.rcVerApp c ∗
         (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
@@ -100,6 +105,7 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Recover"))
       (Val #(functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [])))
   {{ RET #(); clusterBeField c d.be ∗ backend.rbOwnIn d.γB membership.clusterBkts r ∗
+      backend.rbClaimToks d.γB d.P membership.clusterBkts ∗
       if shared then
         membership.rcVerApp c ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
           membership.clusterMem c mem'
@@ -120,15 +126,15 @@ axiomatized, `Recover.spec` (`applySnapshot`'s) would be this corollary. -/
 theorem membership.RaftCluster.Recover.specFolded_shared
     (h : membership.RaftCluster.Recover.specFolded (GF := GF) (hG := hG)) :
     membership.RaftCluster.Recover.spec (GF := GF) (hG := hG) := by
-  intro c d W Pk r mem mem' Himg Hpeer
-  have h' := h true c d W Pk r mem mem' 1 (W64 0) (W64 0) null ∅ null ∅ null null Himg Hpeer
+  intro c d W Pk r mem mem' Himg Hpeer Hcl
+  have h' := h true c d W Pk r mem mem' 1 (W64 0) (W64 0) null ∅ null ∅ null null Himg Hpeer Hcl
   simp only [↓reduceIte] at h'
-  iintro %Φ ⟨#Hm, #Ha, #Hrc, HclBe, #Hlg, #HB, Hpool, Htt, HRB, Hmem⟩ HΦ
+  iintro %Φ ⟨#Hm, #Ha, #Hrc, HclBe, #Hlg, #HB, Hpool, Htt, HRB, HTok, Hmem⟩ HΦ
   iunfold clusterBeOn at HclBe
   icases HclBe with ⟨HclBe, Hva⟩
-  iapply h' $$ [HclBe HRB Hva Hpool Htt Hmem]
-  · iframe HclBe HRB Hva Hpool Htt Hmem; iframe #
-  iintro !> ⟨HclBe, HRB, Hva, Hpool, Htt, Hmem⟩
+  iapply h' $$ [HclBe HRB HTok Hva Hpool Htt Hmem]
+  · iframe HclBe HRB HTok Hva Hpool Htt Hmem; iframe #
+  iintro !> ⟨HclBe, HRB, HTok, Hva, Hpool, Htt, Hmem⟩
   iapply HΦ
   iunfold clusterBeOn
   iframe

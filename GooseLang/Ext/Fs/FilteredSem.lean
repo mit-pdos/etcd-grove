@@ -50,7 +50,7 @@ theorem fsSemWithS_sat (SQ : StepPrem) (Q : OsState → OsState → Prop) :
 part of it). -/
 @[instance_reducible] def fs_crash_interpS (SQ : StepPrem) (Q : OsState → OsState → Prop) :
     @ExtCrashInterp fsExt (fsSemWithS SQ Q) fs_interp :=
-  @ExtCrashInterp.mk fsExt (fsSemWithS SQ Q) fs_interp (fun hL hL' => osCrashStart Q hL hL')
+  @ExtCrashInterp.mk fsExt (fsSemWithS SQ Q) fs_interp (fun hL hL' => osLocalCrashStart Q hL hL')
     (fun _ hPre hL st st' (hc : OsCrash st st' ∧ Q st st') =>
       os_local_crash hL Q hPre st st' hc.1 hc.2)
 

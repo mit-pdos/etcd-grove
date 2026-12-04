@@ -129,9 +129,11 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     (HAs : addrsUnclaimed (etcdProgram k₅) (etcdProgAddrs k₅))
     (HDs : dataDirsAbsent (etcdProgram k₅) (etcdProgDirs k₅))
     (Hfips : crypto.fips140.GodebugFips140Off)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (n : Nat)
     (σ : state) (g : GlobalState) (Hg : extsInitGlobal g)
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"") (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (etcdProgDirs k₅))
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)
@@ -167,7 +169,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     letI : HeapGS .hasLC etcdGF := etcdHeapAt hG lctx
     unfold progOk
     refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.etcd.all.wp_initialize' Hfips
-      (show goEnv (hG := this) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
+      (show Fs.fsEnv (L := this.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
       github_com.mit_pdos.etcd_grove.examples.etcd.all.getIsPkgInit_wf, ?_⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 28) := ⟨by rw [HT]; word⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 29) := ⟨by rw [HT]; word⟩
@@ -192,7 +194,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     unfold etcd_restartN.startAddrs
     simp only [BigSepL.bigSepL_map]
     have hM := hMain hG n k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR (srvLevels_of_max HT)
-      Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Haf Hbuq Hdbo
+      Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Haf Hbuq Hdbo Hmux
     wp_apply hM $$ [Hms5 HresR Htok]
     · iframe; (try iframe #)
       iintro -
@@ -216,7 +218,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     letI : HeapGS .hasLC etcdGF := etcdHeapAt hG lctx
     unfold progOk
     refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.etcd.all.wp_initialize' Hfips
-      (show goEnv (hG := this) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
+      (show Fs.fsEnv (L := this.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
       github_com.mit_pdos.etcd_grove.examples.etcd.all.getIsPkgInit_wf, ?_⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 28) := ⟨by rw [HT]; word⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 29) := ⟨by rw [HT]; word⟩
@@ -236,7 +238,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofOne)
       (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofRestart) n rId ctxsR bootR Hfips HbgR $$ Hsrvpkg
     have hM := hMain hG n k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR (srvLevels_of_max HT)
-      Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Haf Hbuq Hdbo
+      Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Haf Hbuq Hdbo Hmux
     wp_apply hM $$ [Htok]
     · iframe; (try iframe #)
       iintro %h

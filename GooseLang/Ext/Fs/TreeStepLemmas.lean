@@ -29,7 +29,7 @@ spec talks about. -/
 def Hist.st (R : Roots) (V : Hist) : OsState :=
   { fs := { roots := R, treeDur := V.1, metaLog := V.2, committed := fun _ => False, files := ∅,
             nextIno := 0, stamp := 0 },
-    proc := ProcState.empty }
+    proc := ProcState.empty, env := fun _ => go!"" }
 
 /-- What `p` names, with the roots `R`, in the history `V`'s tree now. -/
 def lookupH (R : Roots) (V : Hist) (p : GoString) : Option Node := (Hist.st R V).lookup p

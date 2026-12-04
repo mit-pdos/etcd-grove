@@ -80,7 +80,7 @@ theorem Main.wp_proof
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
   intro ES FS RS k N ids ps ctxs boot hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Haf Hbuq
-    Hrf Hdbo Hms hAs
+    Hrf Hdbo Hmux Hms hAs
   wp_start as ⟨Hss, Htok, #Hprem⟩
   iunfold premises at Hprem
   icases Hprem with #Hbps
@@ -207,7 +207,7 @@ theorem Main.wp_proof
       (LogEntry.toEntries boot 0) ctxs
       (etcd_putgetN.dirN (members k) ids) Φs γn .none Htb Hrb48 HrbN HwbN
       (by simp [LogEntry.toEntries, hblen]; omega)
-      hγn2 Hdok Hbc hnd hutf hnlen haf hxok Haf Hbuq Hdbo
+      hγn2 Hdok Hbc hnd hutf hnlen haf hxok Haf Hbuq Hdbo Hmux
       (fun _ _ _ => Hcu48)) $$ [Htok Hpres] as %ssl %serr Hsr
   · rw [hxs1]
     iframe; iframe #

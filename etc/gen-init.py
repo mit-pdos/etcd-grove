@@ -1052,6 +1052,7 @@ are proved only where they do not reach the load). Its initializer allocates
 2026-11-24 the `init` was names-only, the trust-boundary axiom `initFuncsOk`.)''',
     alloc_types=_ALLOC_ANY,
     imports=['Proof.os.GetenvLinked', 'Proof.os.PkgInit', 'Proof.strconv.ParseBool'],
+    vars=['[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]'],
     before={'$inits': ['try wp_auto']},
     after={'init.«0»': _GETENV_PARSEBOOL},
 )
@@ -2102,6 +2103,7 @@ which stores in `mutationDetectionEnabled` whether `KUBE_CACHE_MUTATION_DETECTOR
     alloc_types={'setInformerMetricsProviderOnce': '_root_.Perennial.sync.Once',
                  'globalInformerMetricsProvider': 'GoInterface', 'mutationDetectionEnabled': 'Bool'},
     imports=['Proof.os.GetenvLinked', 'Proof.os.PkgInit', 'Proof.strconv.ParseBool'],
+    vars=['[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]'],
     # (k8s-inits-2, 2026-11-24, #32) the translated `init` (`mutation_detector.go:35`), until then
     # `initFuncsOk` (a translated `init` in chunks kept its axiom)
     after={'init.«0»': _GETENV_PARSEBOOL},
@@ -2195,7 +2197,7 @@ over Perennial's translation since 2026-11-20).''',
     imports=['Perennial.Proof.context.NewErrorString', 'Perennial.Proof.errors.NewVar', 'Perennial.Proof.sync.atomic.Link',
              'Proof.google_golang_org.grpc.grpclog.SetLoggerV2', 'Proof.os.GetenvLinked', 'Proof.os.PkgInit',
              'Proof.strconv.ParseBool'],
-    vars=['[reg : EtcdGrove.k8s.CompactorRegistry]'],
+    vars=['[reg : EtcdGrove.k8s.CompactorRegistry]', '[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]'],
     table_vars=['[reg : EtcdGrove.k8s.CompactorRegistry]'],
     finish=['ipersist HdefaultWatcherMaxLimit'] + FIN_PRE[:6] +
         ['imodintro', 'unfold EtcdGrove.k8s.registryFact', 'iframe Hreg', 'iexact HdefaultWatcherMaxLimit'],
@@ -2521,8 +2523,10 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
                               'wp_apply wp_string_to_bytes go!"authRevision" as %sar ⟨Hsar, -⟩', 'try wp_auto',
                               'wp_apply wp_string_to_bytes go!"term" as %sterm ⟨Hsterm, -⟩', 'try wp_auto',
                               'wp_apply wp_string_to_bytes go!"confState" as %sconf ⟨Hsconf, -⟩', 'try wp_auto']
-                             + [l for n in ['clusterVersion', 'downgrade']
-                                for l in (f'wp_apply wp_string_to_bytes go!"{n}" as %_ ⟨-, -⟩', 'try wp_auto')]
+                             # (recover-b5 B10, 2026-12-04) the cluster version's and the downgrade record's
+                             # key names, in the fact (`ClusterVersionFromBackend`, `DowngradeInfoFromBackend`)
+                             + ['wp_apply wp_string_to_bytes go!"clusterVersion" as %scv ⟨Hscv, -⟩', 'try wp_auto',
+                                'wp_apply wp_string_to_bytes go!"downgrade" as %sdg ⟨Hsdg, -⟩', 'try wp_auto']
                              # (b1-schema, 2026-12-04) the storage version's key name, in the fact
                              + ['wp_apply wp_string_to_bytes go!"storageVersion" as %ssv ⟨Hssv, -⟩',
                                 'try wp_auto']
@@ -2577,7 +2581,10 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
             'ipersist Hssv', 'ipersist HMetaStorageVersionName', 'ipersist HschemaChanges', 'ipersist Hmsc',
             'ihave #HSC : iprop(∃ (msc : Loc) (m : GMap github_com.Masterminds.semver.v3.Version GoSlice),',
             '    globalAddr schemaChanges ↦□ msc ∗ msc ↦$□ m ∗ (schemaChangesOk m : IProp GF)) $$ []',
-            '· iexists _, _; iframe HschemaChanges Hmsc; iapply schemaChangesOk_three; iframe Hss1 Hss2 Hss3']
+            '· iexists _, _; iframe HschemaChanges Hmsc; iapply schemaChangesOk_three; iframe Hss1 Hss2 Hss3',
+            # (recover-b5 B10, 2026-12-04) the cluster version's and the downgrade record's key names
+            'ipersist Hscv', 'ipersist HClusterClusterVersionKeyName', 'ipersist Hsdg',
+            'ipersist HClusterDowngradeKeyName']
            + FIN_PRE[:6] + ['imodintro',
             'unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes',
             'iframe #', 'repeat (first | (isplitl []; · (ipureintro; rfl)) | (ipureintro; rfl))'],
@@ -4569,6 +4576,7 @@ env80, 2026-12-02, #80 + binarylog (d); until then names only, its `init` the tr
     alloc_types={'grpclogLogger': 'GoInterface', 'binLogger': 'GoInterface', 'AllLogger': 'GoInterface'},
     imports=['Proof.google_golang_org.grpc.grpclog.Component', 'Proof.os.GetenvLinked', 'Proof.os.PkgInit',
              'Proof.google_golang_org.grpc.internal.binarylog.NewLoggerFromConfigStringLinked'],
+    vars=['[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]'],
     before={'grpclogLogger': logger_steps(),
             'AllLogger': ['try wp_auto',
                           'wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"*" (Or.inr rfl)) $$ [{Hd:strings}] as %lAll -',
@@ -6181,11 +6189,12 @@ def rand_fips_fix(p, txt):
 # where the process's environment does not set `GRPC_BINARY_LOG_FILTER` (`init` reads it: the empty value
 # configures no binary logger); a generated file whose package's closure holds binarylog: its
 # initialization theorems (`wp_initialize'`, `_lb`, `_res`) take that condition, over the process's
-# environment (`goEnv`, its machine's `state.env`), as the explicit hypothesis `hbinlog` (after `hfips`
-# when both are taken) and pass it on, as `rand_fips_fix` does `hfips`. The statements' premise
-# `σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""` gives it, through the adequacy theorems' `goose_env = σ.env`.
+# environment (`Fs.fsEnv`, its machine's `OsState.env`, the Linux extension's since #80), as the explicit
+# hypothesis `hbinlog` (after `hfips` when both are taken) and pass it on, as `rand_fips_fix` does `hfips`. The
+# statements' premise on the machine's initial `(extLocal Fs.fsExt σ.world).env` gives it, through the
+# extension's start resources.
 BINLOG_PKG = 'google_golang_org.grpc.internal.binarylog'
-BINLOG_COND = 'goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!""'
+BINLOG_COND = 'Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!""'
 BINLOG_THMS = []  # hand-written `wp_initialize'`s taking `hbinlog`
 
 
