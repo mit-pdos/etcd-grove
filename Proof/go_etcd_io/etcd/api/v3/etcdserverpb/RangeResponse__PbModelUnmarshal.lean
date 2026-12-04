@@ -56,7 +56,8 @@ theorem RangeResponse.PbModelUnmarshal.wp_proof
     isplitr
     · iapply ownSlice_nil
     · iapply ownSliceCap_nil
-  wp_apply (wp_Decode l rangeRespEmpty b dq bs (W64 10000) (by decide)) $$ [$Hst $Hb] as %ok ⟨Hb, %c', Hst, %Hok⟩
+  wp_apply (wp_Decode l rangeRespEmpty b dq bs (W64 10000)) $$ [$Hst $Hb] as %ok ⟨Hb, %c', Hst, %Hok⟩
+  rw [show uint.nat (W64 10000) = 9998 + 2 from rfl, rangeRespDecodeD_succ_succ] at Hok
   cases hd : rangeRespDecodeInto rangeRespEmpty bs with
   | none =>
     rw [hd] at Hok; subst Hok

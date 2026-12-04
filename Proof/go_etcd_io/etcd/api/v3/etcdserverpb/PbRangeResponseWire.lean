@@ -415,6 +415,243 @@ theorem rangeRespStep_unknown (c : RangeRespC) (num wt : Nat) (bs : List w8)
     · exact absurd ((known_rangeResp num wt).1 hk) h
   simp only [this, Bool.false_eq_true, ite_false]
 
+/-! ## The decoding at a depth (`PbModelDecode(b, depth)` at every depth)
+
+The generated `PbModelDecodeField` decodes a sub-message's bytes by its `PbModelDecode` at `depth - 1`, which fails at
+depth 0 (`ResponseHeader`'s and `KeyValue`'s specs): at depth 1 a sub-message's record fails. `rangeRespDecodeD d` is
+`PbModelDecode(b, d)` (`none` at 0), `rangeRespStepD d` `PbModelDecodeField` at `d + 1`; from depth 2 on they are the
+depth-free `rangeRespDecodeInto`, `rangeRespStep` (`rangeRespDecodeD_succ_succ`, `rangeRespStepD_succ`). -/
+
+/-- **A known record merged at depth `d`** (`PbModelDecodeField` at `d + 1`): a sub-message's record fails at
+`d = 0` (its `PbModelDecode` at depth 0); otherwise `rangeRespApplyK`. -/
+def rangeRespApplyKD (d : Nat) (c : RangeRespC) (p : Nat × Wire.FVal) : Option RangeRespC :=
+  match p with
+  | (1, .len _) | (2, .len _) => if d = 0 then none else rangeRespApplyK c p
+  | _ => rangeRespApplyK c p
+
+def rangeRespFoldD (d : Nat) (oc : Option RangeRespC) (ks : List (Nat × Wire.FVal)) : Option RangeRespC :=
+  ks.foldl (fun oc p => oc.bind (rangeRespApplyKD d · p)) oc
+
+/-- **`bs` decoded into a `RangeResponse` holding `c`** (merging), its sub-messages at depth `d`. -/
+def rangeRespDecodeW (d : Nat) (c : RangeRespC) (bs : List w8) : Option RangeRespC :=
+  (Wire.decode rangeRespSchema bs).bind fun p =>
+    (rangeRespFoldD d (some c) p.1).map fun c' => { c' with uf := c.uf ++ p.2 }
+
+/-- **`PbModelDecode(b, d)` of a `RangeResponse` holding `c`**: `none` at depth 0 or where it errs. -/
+def rangeRespDecodeD : Nat → RangeRespC → List w8 → Option RangeRespC
+  | 0, _, _ => none
+  | d + 1, c, bs => rangeRespDecodeW d c bs
+
+/-- One record's value (`RangeResponse.PbModelDecodeField` at depth `d + 1`). -/
+def rangeRespStepD (d : Nat) (c : RangeRespC) (num wt : Nat) (bs : List w8) : Option (RangeRespC × List w8) :=
+  if Wire.known rangeRespSchema num wt then
+    match Wire.readKnown wt bs with
+    | none => none
+    | some (v, r) => (rangeRespApplyKD d c (num, v)).map fun c' => (c', r)
+  else
+    (Wire.skipE 10001 num wt bs).map fun r =>
+      ({ c with uf := c.uf ++ Wire.tag num wt ++ bs.take (bs.length - r.length) }, r)
+
+theorem rangeRespApplyKD_pos {d : Nat} (hd : d ≠ 0) (c : RangeRespC) (p : Nat × Wire.FVal) :
+    rangeRespApplyKD d c p = rangeRespApplyK c p := by
+  unfold rangeRespApplyKD
+  split <;> simp [hd]
+
+theorem rangeRespApplyKD_other (d : Nat) (c : RangeRespC) (num : Nat) (v : Wire.FVal)
+    (h : ¬ ((num = 1 ∨ num = 2) ∧ v.wt = 2)) : rangeRespApplyKD d c (num, v) = rangeRespApplyK c (num, v) := by
+  unfold rangeRespApplyKD
+  split <;> simp_all [Wire.FVal.wt]
+
+theorem rangeRespApplyKD_some {d : Nat} {c c' : RangeRespC} {p : Nat × Wire.FVal} (h : rangeRespApplyKD d c p = some c') :
+    rangeRespApplyK c p = some c' := by
+  by_cases hd : d = 0
+  · unfold rangeRespApplyKD at h
+    split at h <;> simp_all
+  · rwa [rangeRespApplyKD_pos hd] at h
+
+theorem rangeRespApplyKD_uf {d : Nat} {c c' : RangeRespC} {p : Nat × Wire.FVal} (h : rangeRespApplyKD d c p = some c') :
+    c'.uf = c.uf := rangeRespApplyK_uf (rangeRespApplyKD_some h)
+
+theorem rangeRespApplyKD_setuf (d : Nat) (c : RangeRespC) (u : List w8) (p : Nat × Wire.FVal) :
+    rangeRespApplyKD d { c with uf := u } p = (rangeRespApplyKD d c p).map fun c' => { c' with uf := u } := by
+  by_cases hd : d = 0
+  · unfold rangeRespApplyKD
+    split <;> simp_all [rangeRespApplyK_setuf]
+  · simp only [rangeRespApplyKD_pos hd]
+    exact rangeRespApplyK_setuf c u p
+
+theorem rangeRespFoldD_none (d : Nat) (ks : List (Nat × Wire.FVal)) : rangeRespFoldD d none ks = none := by
+  induction ks with
+  | nil => rfl
+  | cons p ks ih => simpa [rangeRespFoldD] using ih
+
+theorem rangeRespFoldD_setuf (d : Nat) (ks : List (Nat × Wire.FVal)) : ∀ (c : RangeRespC) (u : List w8),
+    rangeRespFoldD d (some { c with uf := u }) ks = (rangeRespFoldD d (some c) ks).map fun c' => { c' with uf := u } := by
+  induction ks with
+  | nil => intro c u; rfl
+  | cons p ks ih =>
+    intro c u
+    simp only [rangeRespFoldD, List.foldl_cons, Option.bind_some]
+    rw [rangeRespApplyKD_setuf]
+    cases h : rangeRespApplyKD d c p with
+    | none =>
+      have h0 : List.foldl (fun oc p => oc.bind (rangeRespApplyKD d · p)) none ks = none := rangeRespFoldD_none d ks
+      simp [h0]
+    | some c1 =>
+      simp only [Option.map_some]
+      have := ih c1 u
+      simp only [rangeRespFoldD] at this
+      exact this
+
+theorem rangeRespFoldD_uf (d : Nat) (ks : List (Nat × Wire.FVal)) : ∀ (c c' : RangeRespC),
+    rangeRespFoldD d (some c) ks = some c' → c'.uf = c.uf := by
+  induction ks with
+  | nil => intro c c' h; simp [rangeRespFoldD] at h; subst h; rfl
+  | cons p ks ih =>
+    intro c c' h
+    simp only [rangeRespFoldD, List.foldl_cons, Option.bind_some] at h
+    cases h1 : rangeRespApplyKD d c p with
+    | none =>
+      rw [h1] at h
+      have := rangeRespFoldD_none d ks
+      simp only [rangeRespFoldD] at this
+      rw [this] at h; cases h
+    | some c1 =>
+      rw [h1] at h
+      rw [ih c1 c' h, rangeRespApplyKD_uf h1]
+
+theorem rangeRespDecodeW_nil (d : Nat) (c : RangeRespC) : rangeRespDecodeW d c [] = some c := by
+  simp [rangeRespDecodeW, Wire.decode_nil, rangeRespFoldD]
+
+theorem rangeRespDecodeW_step (d : Nat) (c : RangeRespC) (bs : List w8) (hne : bs ≠ []) :
+    rangeRespDecodeW d c bs =
+      match Wire.readTag (2 ^ 29) bs with
+      | none => none
+      | some (num, wt, r) =>
+        if wt = 4 then none
+        else
+          match rangeRespStepD d c num wt r with
+          | none => none
+          | some (c', r') => rangeRespDecodeW d c' r' := by
+  unfold rangeRespDecodeW
+  rw [Wire.decode_step _ _ hne]
+  cases ht : Wire.readTag (2 ^ 29) bs with
+  | none => rfl
+  | some t =>
+    obtain ⟨num, wt, r⟩ := t
+    simp only
+    split
+    · rfl
+    unfold rangeRespStepD
+    split
+    · cases hk : Wire.readKnown wt r with
+      | none => rfl
+      | some q =>
+        obtain ⟨v, r'⟩ := q
+        simp only
+        cases ha : rangeRespApplyKD d c (num, v) with
+        | none =>
+          simp only [Option.map_none]
+          cases hd : Wire.decode rangeRespSchema r' with
+          | none => rfl
+          | some p =>
+            simp only [Option.map_some, Option.bind_some, rangeRespFoldD, List.foldl_cons, ha]
+            have := rangeRespFoldD_none d p.1
+            simp only [rangeRespFoldD] at this
+            simp [this]
+        | some c1 =>
+          simp only [Option.map_some]
+          cases hd : Wire.decode rangeRespSchema r' with
+          | none => rfl
+          | some p =>
+            simp only [Option.map_some, Option.bind_some, rangeRespFoldD, List.foldl_cons, ha]
+            have hu := rangeRespApplyKD_uf ha
+            cases hf : List.foldl (fun oc p => oc.bind (rangeRespApplyKD d · p)) (some c1) p.1 with
+            | none => rfl
+            | some c2 =>
+              simp only [Option.map_some, Option.some.injEq]
+              rw [hu]
+    · cases hk : Wire.skipE 10001 num wt r with
+      | none => rfl
+      | some r' =>
+        simp only [Option.map_some]
+        cases hd : Wire.decode rangeRespSchema r' with
+        | none => rfl
+        | some p =>
+          simp only [Option.map_some, Option.bind_some]
+          rw [rangeRespFoldD_setuf d p.1 c (c.uf ++ Wire.tag num wt ++ r.take (r.length - r'.length))]
+          cases hf : rangeRespFoldD d (some c) p.1 with
+          | none => rfl
+          | some c2 =>
+            simp only [Option.map_some, List.append_assoc]
+
+theorem rangeRespStepD_drop (d : Nat) {c c' : RangeRespC} {num wt : Nat} {bs r : List w8}
+    (h : rangeRespStepD d c num wt bs = some (c', r)) :
+    r = bs.drop (bs.length - r.length) ∧ r.length ≤ bs.length := by
+  unfold rangeRespStepD at h
+  split at h
+  · cases hk : Wire.readKnown wt bs with
+    | none => simp [hk] at h
+    | some p =>
+      obtain ⟨v, r'⟩ := p
+      simp only [hk] at h
+      cases ha : rangeRespApplyKD d c (num, v) <;> simp [ha] at h
+      obtain ⟨-, rfl⟩ := h
+      exact ⟨Wire.readKnown_drop hk, Nat.le_of_lt (Wire.readKnown_suffix hk)⟩
+  · cases hk : Wire.skipE 10001 num wt bs with
+    | none => simp [hk] at h
+    | some r' =>
+      simp only [hk, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      exact ⟨Wire.skip_drop hk, Wire.skip_suffix _ _ _ _ _ _ hk⟩
+
+theorem rangeRespApplyKD_succ (d : Nat) : rangeRespApplyKD (d + 1) = rangeRespApplyK := by
+  funext c p
+  exact rangeRespApplyKD_pos (Nat.succ_ne_zero d) c p
+
+theorem rangeRespDecodeW_succ (d : Nat) : rangeRespDecodeW (d + 1) = rangeRespDecodeInto := by
+  funext c bs
+  simp only [rangeRespDecodeW, rangeRespDecodeInto, rangeRespFoldD, rangeRespFold, rangeRespApplyKD_succ]
+
+/-- **From depth 2 on, the depth-free decoder.** -/
+theorem rangeRespDecodeD_succ_succ (d : Nat) (c : RangeRespC) (bs : List w8) : rangeRespDecodeD (d + 2) c bs = rangeRespDecodeInto c bs := by
+  simp only [rangeRespDecodeD, rangeRespDecodeW_succ]
+
+theorem rangeRespStepD_succ (d : Nat) : rangeRespStepD (d + 1) = rangeRespStep := by
+  funext c num wt bs
+  simp only [rangeRespStepD, rangeRespStep, rangeRespApplyKD_succ]
+
+/-- **Any record but a sub-message's**, as at any depth. -/
+theorem rangeRespStepD_other (d : Nat) (c : RangeRespC) (num wt : Nat) (bs : List w8)
+    (h : ¬ ((num = 1 ∨ num = 2) ∧ wt = 2)) : rangeRespStepD d c num wt bs = rangeRespStep c num wt bs := by
+  unfold rangeRespStepD rangeRespStep
+  split
+  · cases hk : Wire.readKnown wt bs with
+    | none => rfl
+    | some q =>
+      obtain ⟨v, r⟩ := q
+      have hw : v.wt = wt := by
+        unfold Wire.readKnown at hk
+        split at hk <;> simp at hk <;> obtain ⟨_, -, rfl⟩ := hk <;> rfl
+      simp only
+      rw [rangeRespApplyKD_other d c num v (by rw [hw]; exact h)]
+  · rfl
+
+theorem rangeRespStepD_len (d : Nat) (c : RangeRespC) (num : Nat) (hn : num = 1 ∨ num = 2) (bs : List w8) :
+    rangeRespStepD d c num 2 bs =
+      match Wire.readLen bs with
+      | none => none
+      | some (body, r) => (rangeRespApplyKD d c (num, .len body)).map fun c' => (c', r) := by
+  unfold rangeRespStepD
+  have : Wire.known rangeRespSchema num 2 = true := (known_rangeResp num 2).2 (by omega)
+  simp only [this, ite_true, Wire.readKnown]
+  cases Wire.readLen bs <;> rfl
+
+theorem rangeRespApplyKD_zero (c : RangeRespC) (num : Nat) (hn : num = 1 ∨ num = 2) (body : List w8) :
+    rangeRespApplyKD 0 c (num, .len body) = none := by
+  unfold rangeRespApplyKD
+  rcases hn with rfl | rfl <;> rfl
+
 /-! ## The decoded content's validity and size -/
 
 theorem rangeRespStep_size {c c1 : RangeRespC} {num wt : Nat} {r r1 : List w8}
