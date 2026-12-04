@@ -8,6 +8,7 @@ public import Net.Spec.models_lab.jsoncodec.QuotedUint
 public import Net.Spec.models_lab.jsoncodec.At
 public import Net.Spec.models_lab.jsoncodec.ValueEnd
 public import Net.Spec.models_lab.jsoncodec.Digits
+public import Net.Proof.models_lab.jsoncodec.DecPlain
 public import Net.Proof.models_lab.jsoncodec.DecBase
 
 @[expose] public section
@@ -93,7 +94,7 @@ theorem QuotedUint.wp_proof (wp_At : At.spec (GF := GF) (hG := hG)) (wp_ValueEnd
         show uint.nat (i + W64 1) = uint.nat i + 1 by word, ← List.drop_drop, hb]
       simp
     have hdl : 0 < (JsonScan.decN n).length := by rw [hdn]; simp
-    wp_apply (wp_Digits b dq bs (i + W64 1) _ mx (by word) (by word)
+    wp_apply (Digits.spec_plain wp_Digits b dq bs (i + W64 1) _ mx (by word) (by word)
       (by rw [hdg]; exact JsonScan.decN_digits n) (by rw [hdg, JsonScan.valD_decN]; exact hn)
      ) $$ Hs as Hs
     rw [hdg, JsonScan.valD_decN]
@@ -108,7 +109,7 @@ theorem QuotedUint.wp_proof (wp_At : At.spec (GF := GF) (hG := hG)) (wp_ValueEnd
         show uint.nat (i + W64 1) = uint.nat i + 1 by word, ← List.drop_drop, hb]
       simp
     have hdl : 0 < (JsonScan.decN n).length := by rw [hdn]; simp
-    wp_apply (wp_Digits b dq bs (i + W64 1) _ mx (by word) (by word)
+    wp_apply (Digits.spec_plain wp_Digits b dq bs (i + W64 1) _ mx (by word) (by word)
       (by rw [hdg]; exact JsonScan.decN_digits n) (by rw [hdg, JsonScan.valD_decN]; exact hn)
      ) $$ Hs as Hs
     rw [hdg, JsonScan.valD_decN]

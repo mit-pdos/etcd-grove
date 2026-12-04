@@ -8,6 +8,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__JSONModelUnmarshal
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jdec_Member
 public import Net.Spec.models_lab.jsoncodec.Valid
+public import Net.Proof.models_lab.jsoncodec.DecPlain
 
 @[expose] public section
 
@@ -43,7 +44,7 @@ theorem membership.Member.JSONModelUnmarshal.wp_proof
   wp_start as ⟨Hd, Hp⟩
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
   wp_auto
-  wp_apply (wp_Valid data dq bs hscan) $$ Hd as Hd
+  wp_apply (models_lab.jsoncodec.Valid.spec_ok wp_Valid data dq bs hscan) $$ Hd as Hd
   try wp_auto
   iStructNamed Hp
   ihave %HnnR := typedPointsto_not_null _ _ _ $$ RaftAttributes
