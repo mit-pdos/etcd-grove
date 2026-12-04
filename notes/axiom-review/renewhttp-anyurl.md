@@ -179,3 +179,5 @@ rely on a request's method and path alone where a names-only client could send.
 sets an address's net protocols to the opaque `httpPeerSvc`, not an `http.Proto`, so neither `srvOk` nor this clause
 applies; whatever its acceptor (`PeerServe_dist`) is promised rests on that opacity. The #84 axiom set removes it
 (`notes/net-http-multimachine-axioms.md` §1.7) in favour of `raftProto` itself, which then meets the clause.
+
+(2026-12-04) A further request every protocol must admit, grpc's HTTP/2 preface (`PRI`), sent by real grpc at `DialContext` to any address: `notes/axiom-review/grpc-preface-anyaddr.md` (F2: `namesOnlyReq` admits a `PRI`).

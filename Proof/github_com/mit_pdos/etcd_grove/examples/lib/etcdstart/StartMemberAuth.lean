@@ -146,7 +146,7 @@ theorem StartMemberAuth.wp_proof
   subst Hlerr
   wp_auto
   -- the listener serves the peer address with the raft protocol (the program start's reservation)
-  imod (http.register lis peerAddr (raftProto (netRh γn))) $$ Hlis Hpown with Hlis
+  imod (http.httpListenerAt_of_listener lis peerAddr (raftProto (netRh γn))) $$ Hlis Hpown with Hlis
   -- `go http.Serve(l, s.RaftHandler())`: the member owns its peer address (the directory's)
   have Hown : (netRh γn).owner peerAddr = id := by
     rw [netRh_owner]
