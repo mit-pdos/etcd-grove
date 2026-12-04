@@ -889,3 +889,73 @@ is enough.
 Recover needs 4 (whole records) plus the round trip for names and client URLs. If coordinator-E prefers to unblock
 Recover first, then until the round trip is proved, `membersOf_decode` is widened to whole records: a trusted change
 to an existing axiom, not a new one.
+
+### Next session: implementing items 1-6 and the round trip (plan; recover-b3, stopped at the context limit)
+
+**State at the stop.**
+- The packet is sent. `main` posted it on #50 and recommends against widening `membersOf_decode` in the meantime.
+- `MustSaveMemberToBackend` at the defined encoder: a brief review says it **survives**
+  (`notes/axiom-review/member-save-defined-enc.md`).
+- Items 1-6 are not started in Lean.
+- json-member2's merge with `json-slice` waits for `json-slice` to reach `origin/lean`. When it does:
+  1. merge `lean` into `origin/json-member2/2026-12-04` on a temporary branch;
+  2. resolve `Proof/encoding/json/UnmarshalMemberPtrPtr.lean`, keeping both sides (json-slice's `wp_Unmarshal.2.1`
+     and json-member2's `memDecodeT` restatement);
+  3. build it on the VM;
+  4. push it as a fast-forward of `json-member2/2026-12-04` and send `main` the SHA;
+  5. merge it into `recover-b3`.
+
+**Items 1-6, in order** (WIP on `recover-b3`; it lands only after coordinator-E's OK):
+
+1. **`MemberM`** (`apply/MemberModel.lean`): add `peerNil : Bool` as its last field.
+   - Fix the anonymous constructors: `membership.memberM0` (`JsonDecMember.lean:100`; `peerNil := true`, since the
+     preset `Member{ID: id}` has nil URL slices), `Member__JSONModelUnmarshal.lean:74`, and whatever the build reports.
+   - `MemberM.withAttrs` keeps `peerNil`.
+2. **`memberAt`** (`api/membership/Defs.lean:111`): add `⌜mm.peerNil = true ↔ pu = slice.nil⌝`. Follow the build
+   (`etc/importers.py --uses memberAt`: 23 files). The producers:
+   - `NewMember`/`newMember`: `StringSlice` uses `make`, so the slice is non-nil (needs `pu ≠ nil` from `make`'s spec);
+   - `Member__Clone`: check the Go first (`make`+`copy` when non-nil, nil kept?);
+   - the conf-change context's decode: `memDecPostT` gains `st.peerNil = false → PeerURLs ≠ nil`. Check that the
+     generated `jdec_S_string` gives a non-nil slice for `[]` (Go's decoder gives `[]string{}`);
+   - Recover.
+
+   Consumers only drop the new conjunct.
+3. **`memberEnc`** (`apply/RestModel.lean`): `def memberEnc (mm : MemberM) : GoString :=
+   membership.memberEncB mm.peerNil mm`, importing `JsonMemberEnc`.
+   - Drop `opaque apply.memberEnc` from `etc/tcb-baseline.txt` and the collections.
+   - `memberEnc_id_learner` stays an axiom until R3 below. Alternatively, prove `id` now by a prefix argument
+     through `decN_inj`.
+4. **The reader's post**: packet item 4.
+   - Define `membership.membersReadT mp mem` in a defs module that imports `JsonDecMemberT`.
+   - Callers to update: `buildConfStateFromV3store` (give it a lemma from `membersReadT` plus the fold to the old
+     `membersRead`), `RaftCluster__ValidateConfigurationChange`, `RaftCluster__Recover`, `InvRestart`,
+     `InvCrashImage` (grep `MustReadMembersFromBackend` for any others).
+5. **`membersOf`** (`InvRest.lean:93`): define it as the fold.
+   - Build a `GMap w64` from the `BktData` with `GMap`'s fold/`toList` API. Map each key `k` to its `id` by
+     `Classical.choose` of `∃ id, k = memberKey id` (`memberKey_inj` makes it unique).
+   - Prove `membersOfBk_empty` and `membersOf_decode`'s removed-map conjunct.
+   - Remove the `membersOfBk_empty` axiom from the baseline and the collections (`--check --update`, removals only).
+6. **Ledger**: one line for `ccValidOn`'s new meaning, in the B3 entry.
+
+**The round trip (ii)**, as pure lemmas in a new defs module `api/membership/JsonMemberRoundTrip.lean`:
+
+- **(R1) The unquoter inverts `jsonQuote`.** `unqFrom (pre ++ jsonQuote s ++ rest) (pre.length + 1) = s`, and
+  `unqEnd` at its closing quote, for `utf8Valid s`. This lemma is general, so it goes in a `Net/` defs module beside
+  `Net/Proof/models_lab/jsoncodec/Unquote.lean`. Induct over `s`'s UTF-8 sequences, following `jsonQuote`
+  (`Quote.lean`):
+  - a plain byte: `stepF_plain`;
+  - `\"` and `\\`: `escSimple`;
+  - `\u00XX` (control bytes and `<>&`): `escU`/`hex4V`, with `encR` of a code point below 0x80 giving the byte;
+  - ` `/` `: `encR` gives back the 3 bytes;
+  - raw multi-byte sequences: `stepF` passes bytes ≥ 0x80 through (check this).
+- **(R2) The scanner accepts `memberEncB pn mm`** (`memValid`). The existing `full_v`/`scanL_jobj` cover plain strings
+  only: generalize `JVal.ok`'s `plainStr` to "the bytes of a `jsonQuote`", with a scanner lemma for `jsonQuote s`.
+- **(R3) `decMember` decodes `memberEncB pn mm`.** Run it over the bytes, one `memMember` step per key: `id`, then
+  `peerURLs` (`decStrs` over `jsonStrSlice`), then `isLearner`, `name` and `clientURLs` when present. Each key is
+  written once, so no step gets stuck (`memNoStuck`). This gives `memDecodeT … = some st` with:
+  - `st.m` equal to `mm` (its `id` is the key's), and no error;
+  - `st.peerNil = (pn ∧ peerURLs = [])`.
+- **After R1-R3:**
+  - `memberEnc_id_learner` becomes a theorem (equal encodings decode to equal records);
+  - `membersOf_decode`'s first two conjuncts become theorems over the fold, which retires the axiom;
+  - Recover gets whole records from item 4 and R3.
