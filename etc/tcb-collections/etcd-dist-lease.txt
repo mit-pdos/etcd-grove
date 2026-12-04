@@ -20,7 +20,6 @@ axiom etcd_dist.view.Lease_Grant_dist.wp_proof
 axiom etcd_dist.view.Lease_LeasesGranted_dist.wp_proof
 axiom etcd_dist.view.Lease_LeasesLive_dist.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
-axiom grpc.NewClient.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom pbAuthenticateRequestT_reg
 axiom pbAuthenticateResponseT_reg
@@ -28,6 +27,7 @@ axiom promSrvMetrics
 axiom proto.EqualStatus.wp_proof
 axiom rand.Float64.wp_proof
 axiom strings.SplitN.wp_proof
+axiom strings.ToLower.wp_proof
 axiom withVersion.wp_proof
 opaque apply.irrDecodeRest
 opaque apply.semverAtMostServer

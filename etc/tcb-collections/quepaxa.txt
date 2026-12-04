@@ -45,7 +45,6 @@ axiom Perennial.raxos.msg.pbEmptyT_repReg
 axiom Perennial.raxos.msg.pbProposerMessageT_reqReg
 axiom Perennial.raxos.msg.pbRecorderResponseT_repReg
 axiom grpc.ClientConn.Invoke.wp_proof
-axiom grpc.NewClient.wp_proof
 axiom grpc.Server.Serve.wp_proof
 axiom grpcProtoCodec
 axiom grpcSrvAtLis

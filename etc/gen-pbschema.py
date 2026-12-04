@@ -86,12 +86,49 @@ TYPES_ETCD = [
     ("etcdserverpb.RangeRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.RangeRequest", "EtcdPb.rangeReqSchema"),
     ("etcdserverpb.DeleteRangeResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.DeleteRangeResponse", "EtcdPb.delRangeRespSchema"),
     ("etcdserverpb.RangeResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.RangeResponse", "EtcdPb.rangeRespSchema"),
+    # (#37 S4.3 batch C: oneofs, recursion, watch)
+    ("etcdserverpb.Compare", "go.etcd.io/etcd/api/v3/etcdserverpb.Compare", "EtcdPb.cmpSchema"),
+    ("etcdserverpb.RequestOp", "go.etcd.io/etcd/api/v3/etcdserverpb.RequestOp", "EtcdPb.reqOpSchema"),
+    ("etcdserverpb.ResponseOp", "go.etcd.io/etcd/api/v3/etcdserverpb.ResponseOp", "EtcdPb.respOpSchema"),
+    ("etcdserverpb.TxnRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.TxnRequest", "EtcdPb.txnReqSchema"),
+    ("etcdserverpb.TxnResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.TxnResponse", "EtcdPb.txnRespSchema"),
+    ("etcdserverpb.WatchCreateRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.WatchCreateRequest", "EtcdPb.watchCreateReqSchema"),
+    ("etcdserverpb.WatchCancelRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.WatchCancelRequest", "EtcdPb.watchCancelReqSchema"),
+    ("etcdserverpb.WatchProgressRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.WatchProgressRequest", "EtcdPb.watchProgressReqSchema"),
+    ("etcdserverpb.WatchRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.WatchRequest", "EtcdPb.watchReqSchema"),
+    ("etcdserverpb.WatchResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.WatchResponse", "EtcdPb.watchRespSchema"),
+    ("mvccpb.Event", "go.etcd.io/etcd/api/v3/mvccpb.Event", "EtcdPb.eventSchema"),
     # (#37 S4.3 batch B)
     ("etcdserverpb.LeaseTimeToLiveRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseTimeToLiveRequest", "EtcdPb.leaseTTLReqSchema"),
     ("etcdserverpb.LeaseKeepAliveRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseKeepAliveRequest", "EtcdPb.leaseKeepAliveReqSchema"),
     ("etcdserverpb.LeaseKeepAliveResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseKeepAliveResponse", "EtcdPb.leaseKeepAliveRespSchema"),
     ("etcdserverpb.AuthUserAddResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserAddResponse", "EtcdPb.authUserAddRespSchema"),
     ("etcdserverpb.AuthRoleAddResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleAddResponse", "EtcdPb.authRoleAddRespSchema"),
+    # (#37 S4.3 batch D)
+    ("etcdserverpb.LeaseLeasesRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseLeasesRequest", "EtcdPb.leaseLeasesReqSchema"),
+    ("etcdserverpb.LeaseStatus", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseStatus", "EtcdPb.leaseStatusSchema"),
+    ("etcdserverpb.LeaseLeasesResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseLeasesResponse", "EtcdPb.leaseLeasesRespSchema"),
+    ("etcdserverpb.AuthenticateRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthenticateRequest", "EtcdPb.authenticateReqSchema"),
+    ("etcdserverpb.AuthenticateResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthenticateResponse", "EtcdPb.authenticateRespSchema"),
+    ("etcdserverpb.AuthRoleAddRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleAddRequest", "EtcdPb.authRoleAddReqSchema"),
+    ("etcdserverpb.AuthUserGetRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserGetRequest", "EtcdPb.authUserGetReqSchema"),
+    ("etcdserverpb.AuthUserDeleteRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserDeleteRequest", "EtcdPb.authUserDeleteReqSchema"),
+    ("etcdserverpb.AuthRoleGetRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleGetRequest", "EtcdPb.authRoleGetReqSchema"),
+    ("etcdserverpb.AuthRoleDeleteRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleDeleteRequest", "EtcdPb.authRoleDeleteReqSchema"),
+    ("etcdserverpb.AuthUserGrantRoleRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserGrantRoleRequest", "EtcdPb.authUserGrantRoleReqSchema"),
+    ("etcdserverpb.AuthUserRevokeRoleRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserRevokeRoleRequest", "EtcdPb.authUserRevokeRoleReqSchema"),
+    ("etcdserverpb.AuthUserChangePasswordRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserChangePasswordRequest", "EtcdPb.authUserChangePasswordReqSchema"),
+    ("etcdserverpb.AuthEnableRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthEnableRequest", "EtcdPb.authEnableReqSchema"),
+    ("etcdserverpb.AuthEnableResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthEnableResponse", "EtcdPb.authEnableRespSchema"),
+    ("etcdserverpb.AuthDisableResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthDisableResponse", "EtcdPb.authDisableRespSchema"),
+    ("etcdserverpb.AuthUserDeleteResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserDeleteResponse", "EtcdPb.authUserDeleteRespSchema"),
+    ("etcdserverpb.AuthUserChangePasswordResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserChangePasswordResponse", "EtcdPb.authUserChangePasswordRespSchema"),
+    ("etcdserverpb.AuthUserGrantRoleResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserGrantRoleResponse", "EtcdPb.authUserGrantRoleRespSchema"),
+    ("etcdserverpb.AuthUserRevokeRoleResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserRevokeRoleResponse", "EtcdPb.authUserRevokeRoleRespSchema"),
+    ("etcdserverpb.AuthRoleDeleteResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleDeleteResponse", "EtcdPb.authRoleDeleteRespSchema"),
+    ("etcdserverpb.AuthRoleGrantPermissionResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleGrantPermissionResponse", "EtcdPb.authRoleGrantPermissionRespSchema"),
+    ("etcdserverpb.AuthRoleRevokePermissionResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleRevokePermissionResponse", "EtcdPb.authRoleRevokePermissionRespSchema"),
+    ("etcdserverpb.LeaseCheckpointResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseCheckpointResponse", "EtcdPb.leaseCheckpointRespSchema"),
 ]
 
 # The targets: name -> (file, types, whether it writes `pbSchemaOf`).
@@ -175,7 +212,7 @@ def render(dump, TYPES=TYPES, dispatch=True):
         if len(set(nums)) != len(nums):
             raise GenError(f"{fn}: a field number twice")
         sch = ", ".join(f"({f['number']}, [{', '.join(str(w) for w in wire_types(f))}])" for f in fs)
-        doc = f"/-- `{fn}` (`{m['file']}`, {m['syntax']}): " + ", ".join(field_doc(f) for f in fs) + ". -/"
+        doc = f"/-- `{fn}` (`{m['file']}`, {m['syntax']}): " + (", ".join(field_doc(f) for f in fs) or "no fields") + ". -/"
         out.append(wrap_doc(doc))
         out.append(wrap_def(f"def {lean} : FieldSchema := [{sch}]"))
         out.append("")

@@ -1,0 +1,108 @@
+# etcd-safe-criterion (#84): Upamanyu's criterion that `etcd_safe_nocrash` uses the proved raft library,
+# as a gate (etc/tcb-report.py's criterion lines; CLAUDE.md, "Trust base"):
+#   1. its proof depends on the proofs of raft.Step, node.run, node.Propose, node.ReadIndex,
+#      EtcdServer.Process, EtcdServer.Put and EtcdServer.Range (`require`);
+#   2. no axiom of its trust base mentions raft's or the server's raft ghost state in its statement,
+#      definitions unfolded (`nomention`), but the axioms that only consume it (`allow-mention`, each
+#      added after checking that it does; none yet: monitorClusterVersions and monitorStorageVersion are
+#      the candidates #84 names).
+# Its baseline is the failures today (`missing`, `mention` lines): raft enters only through the axiom
+# `NewServer_dist`, so every `require` is missing and the dist axioms mention the ghost state. `--check`
+# fails on a new failure and on one gone; `--check --update` only removes lines. The axioms, `sorry`s
+# and opaques of these roots are etc/tcb-collections/etcd-dist.txt's business: `axioms` below restricts
+# this collection's own baseline to none of them.
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/etcd-safe-criterion.txt            the report
+#   etc/tcb-report.py --collection etc/tcb-collections/etcd-safe-criterion.txt --check    the gate
+roots (^|\.)etcd_safe_nocrash$
+axioms ^$
+require raft.Step.wp_proof
+require node.run.wp_proof
+require node.Propose.wp_proof
+require node.ReadIndex.wp_proof
+require EtcdServer.Process.wp_proof
+require EtcdServer.Put.wp_proof
+require EtcdServer.Range.wp_proof
+nomention isNode
+nomention nodeBoot
+nomention raftState
+nomention srvRaftLogInv
+nomention raftPropose
+nomention srvRaftNode
+nomention etcdSvc
+mention EtcdServer.monitorClusterVersions.wp_proof raftPropose
+mention EtcdServer.monitorClusterVersions.wp_proof srvRaftLogInv
+mention EtcdServer.monitorClusterVersions.wp_proof srvRaftNode
+mention EtcdServer.monitorStorageVersion.wp_proof raftPropose
+mention EtcdServer.monitorStorageVersion.wp_proof srvRaftLogInv
+mention EtcdServer.monitorStorageVersion.wp_proof srvRaftNode
+mention etcd_dist.NewPeerHandler_dist.wp_proof raftPropose
+mention etcd_dist.NewPeerHandler_dist.wp_proof srvRaftLogInv
+mention etcd_dist.NewPeerHandler_dist.wp_proof srvRaftNode
+mention etcd_dist.NewServer_dist.wp_proof isNode
+mention etcd_dist.NewServer_dist.wp_proof nodeBoot
+mention etcd_dist.NewServer_dist.wp_proof raftPropose
+mention etcd_dist.NewServer_dist.wp_proof raftState
+mention etcd_dist.NewServer_dist.wp_proof srvRaftLogInv
+mention etcd_dist.NewServer_dist.wp_proof srvRaftNode
+mention etcd_dist.PeerServe_dist.wp_proof raftPropose
+mention etcd_dist.PeerServe_dist.wp_proof srvRaftLogInv
+mention etcd_dist.PeerServe_dist.wp_proof srvRaftNode
+mention etcd_dist.RequestProgress_dist.wp_proof etcdSvc
+mention etcd_dist.RequestProgress_dist.wp_proof srvRaftLogInv
+mention etcd_dist.Serve_dist.wp_proof etcdSvc
+mention etcd_dist.Serve_dist.wp_proof raftPropose
+mention etcd_dist.Serve_dist.wp_proof raftState
+mention etcd_dist.Serve_dist.wp_proof srvRaftLogInv
+mention etcd_dist.Serve_dist.wp_proof srvRaftNode
+mention etcd_dist.Watch_dist.wp_proof etcdSvc
+mention etcd_dist.Watch_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.Auth_AuthEnable_dist.wp_proof etcdSvc
+mention etcd_dist.authd.Auth_AuthEnable_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.Auth_RoleAdd_dist.wp_proof etcdSvc
+mention etcd_dist.authd.Auth_RoleAdd_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.Auth_RoleGrantPermission_dist.wp_proof etcdSvc
+mention etcd_dist.authd.Auth_RoleGrantPermission_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.Auth_UserAdd_dist.wp_proof etcdSvc
+mention etcd_dist.authd.Auth_UserAdd_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.Auth_UserGrantRole_dist.wp_proof etcdSvc
+mention etcd_dist.authd.Auth_UserGrantRole_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.KV_DeleteOn_dist.wp_proof etcdSvc
+mention etcd_dist.authd.KV_DeleteOn_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.KV_GetOn_dist.wp_proof etcdSvc
+mention etcd_dist.authd.KV_GetOn_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.KV_PutOn_dist.wp_proof etcdSvc
+mention etcd_dist.authd.KV_PutOn_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.Lease_GrantOn_dist.wp_proof etcdSvc
+mention etcd_dist.authd.Lease_GrantOn_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.Lease_LeasesOn_dist.wp_proof etcdSvc
+mention etcd_dist.authd.Lease_LeasesOn_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.Lease_RevokeOn_dist.wp_proof etcdSvc
+mention etcd_dist.authd.Lease_RevokeOn_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof etcdSvc
+mention etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.New_user_dist.wp_proof etcdSvc
+mention etcd_dist.authd.New_user_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.Txn_CommitOn_dist.wp_proof etcdSvc
+mention etcd_dist.authd.Txn_CommitOn_dist.wp_proof srvRaftLogInv
+mention etcd_dist.authd.WatchOn_dist.wp_proof etcdSvc
+mention etcd_dist.authd.WatchOn_dist.wp_proof srvRaftLogInv
+mention etcd_dist.view.Client_LeaseLeases_dist.wp_proof etcdSvc
+mention etcd_dist.view.Client_LeaseLeases_dist.wp_proof srvRaftLogInv
+mention etcd_dist.view.Client_LeaseTimeToLive_dist.wp_proof etcdSvc
+mention etcd_dist.view.Client_LeaseTimeToLive_dist.wp_proof srvRaftLogInv
+mention etcd_dist.view.Lease_GrantLive_dist.wp_proof etcdSvc
+mention etcd_dist.view.Lease_GrantLive_dist.wp_proof srvRaftLogInv
+mention etcd_dist.view.Lease_Grant_dist.wp_proof etcdSvc
+mention etcd_dist.view.Lease_Grant_dist.wp_proof srvRaftLogInv
+mention etcd_dist.view.Lease_LeasesGranted_dist.wp_proof etcdSvc
+mention etcd_dist.view.Lease_LeasesGranted_dist.wp_proof srvRaftLogInv
+mention etcd_dist.view.Lease_LeasesLive_dist.wp_proof etcdSvc
+mention etcd_dist.view.Lease_LeasesLive_dist.wp_proof srvRaftLogInv
+missing EtcdServer.Process.wp_proof
+missing EtcdServer.Put.wp_proof
+missing EtcdServer.Range.wp_proof
+missing node.Propose.wp_proof
+missing node.ReadIndex.wp_proof
+missing node.run.wp_proof
+missing raft.Step.wp_proof
