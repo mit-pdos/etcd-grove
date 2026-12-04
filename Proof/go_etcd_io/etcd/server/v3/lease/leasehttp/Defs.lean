@@ -10,6 +10,7 @@
   `raftProto_leaseProtoOk`: raft's peer protocol does.
 * `waitchOk wc` (persistent): `waitch()` returns a broadcast channel (`waitBcast`); etcd passes
   `s.ApplyWaitCommit` (`EtcdServer.ApplyWaitCommit.spec`).
+* `waitBcast_receive`: a receive from `waitch()`'s channel returns.
 * `leaseHandlerOk h γl wc` (persistent): `h` is `NewHandler`'s result over the lessor of `γl`.
 -/
 module
@@ -80,6 +81,41 @@ def leaseHandlerOk (h : Loc) (γl : GName) : IProp GF :=
 instance leaseHandlerOk_persistent (h : Loc) (γl : GName) :
     Persistent (leaseHandlerOk (GF := GF) h γl) := by
   unfold leaseHandlerOk; infer_instance
+
+open Iris.ProofMode in
+/-- **A receive from `waitBcast`** returns, with `□ Q` (as the read loop's `bcastOrClosed_receive`,
+which this package cannot import): the select on `h.waitch()`. -/
+theorem waitBcast_receive (ch : Loc) (Q : IProp GF) :
+    waitBcast ch Q ⊢ ∃ γ : ChanNames, isChan ch γ Unit ∗
+      □ (∀ Φ : Unit → Bool → IProp GF, (□ Q -∗ Φ () false) -∗ recvAu γ Unit Φ) := by
+  iintro #H
+  iunfold waitBcast at H
+  icases H with (⟨%γ, #Hb⟩ | ⟨%γ, #Hc, #Hi, #HQ⟩)
+  · iexists γ
+    isplitr
+    · iapply ownBroadcastChan_is_chan $$ Hb
+    iintro !> %Φ HΦ
+    iapply broadcast_chan_receive _ _ _ _ _ $$ Hb
+    iintro ⟨#HQ', -⟩
+    iapply HΦ $$ HQ'
+  · iexists γ
+    iframe Hc
+    iintro !> %Φ HΦ
+    ihave HΦ' := HΦ $$ HQ
+    unfold recvAu
+    iapply ncfupd_of_fupd
+    iinv Hi with Hst Hclose
+    iapply fupd_mask_intro Std.LawfulSet.empty_subset
+    iintro Hmask
+    inext
+    iexists .Closed []
+    iframe Hst
+    dsimp only
+    iintro Hch
+    imod Hmask with -
+    imod Hclose $$ Hch with -
+    imodintro
+    iexact HΦ'
 
 section lemmas
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
