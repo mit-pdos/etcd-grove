@@ -45,8 +45,9 @@ theorem digitsL_shift (cs : List w8) (j d : Nat) :
 theorem strL_shift (d : Nat) (cs : List w8) (k : Nat) :
     strL cs (k + d) = ((strL cs k).1, (strL cs k).2 + d) := by
   have hc : ∀ a b : Nat, a + d + b = a + b + d := fun a b => by omega
-  induction cs, k using strL.induct <;> simp only [strL] <;>
+  induction cs, k using strL.induct <;> unfold strL <;>
     (try simp_all [hc]) <;> (try omega)
+  all_goals (split <;> rfl)
 
 theorem litL_shift (cs : List w8) (j d : Nat) (lit : List w8) :
     litL cs (j + d) lit = ((litL cs j lit).1, (litL cs j lit).2 + d) := by
@@ -278,6 +279,15 @@ theorem goL_close_bad (r stk : List w8) (i : Nat) (eOK eof : Bool)
   · simp only [Bool.not_eq_true] at he; subst he
     rw [goL.eq_def]; simp [spB, scalarL_close]
 
+theorem goL_scalar_cons (c : w8) (r : List w8) (top : w8) (s : List w8) (i : Nat) (eOK eof : Bool)
+    (hs : spB c = false) (hc1 : c ≠ 91#8) (hc2 : c ≠ 123#8) (hc3 : c ≠ 93#8) :
+    goL (c :: r) i (top :: s) 0 eOK eof =
+      if (scalarL (c :: r) i false).1 ≠ 0 then scalarL (c :: r) i false
+      else goL (r.drop ((scalarL (c :: r) i false).2 - i - 1)) (scalarL (c :: r) i false).2
+        (top :: s) 1 false eof := by
+  rw [goL_scalar i (top :: s) eOK eof c r hs hc1 hc2 hc3]
+  simp
+
 theorem spB_open {c : w8} (h : c = 91#8 ∨ c = 123#8) : spB c = false := by
   rcases h with rfl | rfl <;> decide
 
@@ -356,21 +366,20 @@ theorem goL_nest (eof : Bool) (base : List w8) (hb : base ≠ []) :
             simp at hdone
         · have hc1 : c ≠ 91#8 := fun h => ho (Or.inl h)
           have hc2 : c ≠ 123#8 := fun h => ho (Or.inr h)
-          have e0 := goL_scalar i0 (top :: s) eOK true c r hsp hc1 hc2 h93
-          have e1 := goL_scalar i (top :: s ++ base) eOK eof c r hsp hc1 hc2 h93
-          simp only [List.isEmpty_cons, Bool.and_false] at e0 e1
+          have e0 := goL_scalar_cons c r top s i0 eOK true hsp hc1 hc2 h93
+          have e1 := goL_scalar_cons c r top (s ++ base) i eOK eof hsp hc1 hc2 h93
+          rw [← hcons] at e1
           rw [scalarL_at _ i0] at e0
           rw [scalarL_at _ i] at e1
           have hbd := scalarL_bd (c :: r) 0 false
           generalize scalarL (c :: r) 0 false = P at e0 e1 hbd
           rw [e1] at hdone
           by_cases hP : P.1 = 0
-          · simp only [hP, ne_eq, not_true, if_false, ite_false, hcons, reduceCtorEq] at e0 e1 hdone
+          · simp only [hP, ne_eq, not_true, if_false, ite_false] at e0 e1 hdone
             simp only [List.length_cons] at hbd
             have hP1 := hbd.2.2 hP
             rw [show P.2 + i - i - 1 = P.2 - 1 by omega] at e1 hdone
             rw [show P.2 + i0 - i0 - 1 = P.2 - 1 by omega] at e0
-            rw [← hcons] at e1 hdone
             obtain ⟨m, hm1, hm2, h0, h1⟩ := IH (r.drop (P.2 - 1)) (by simp; omega) (P.2 + i0)
               (P.2 + i) (top :: s) 1 false (by simp) (fun _ => rfl) hdone
             refine ⟨P.2 + m, by omega, by simp at hm2 ⊢; omega, ?_, ?_⟩
@@ -378,8 +387,8 @@ theorem goL_nest (eof : Bool) (base : List w8) (hb : base ≠ []) :
             · rw [e1, h1]
               rw [show P.2 + m = (P.2 - 1 + m) + 1 by omega, List.drop_succ_cons, ← List.drop_drop]
               congr 1; omega
-          · simp only [hP, ne_eq, not_false_eq_true, if_true, ite_true] at hdone
-            exact absurd hdone hP
+          · simp only [hP, ne_eq, not_false_eq_true, if_true, ite_true] at hdone <;>
+              exact absurd hdone hP
     · by_cases hst1 : st = 1
       · subst hst1
         have hf := hinv rfl; subst hf
@@ -428,8 +437,8 @@ theorem goL_nest (eof : Bool) (base : List w8) (hb : base ≠ []) :
                 · rw [e1, h1, show Q.2 + 1 + m = (Q.2 + m) + 1 by omega, List.drop_succ_cons,
                     ← List.drop_drop]
                   congr 1; omega
-              · simp only [hQ, ne_eq, not_false_eq_true, if_true, ite_true] at hdone
-                exact absurd hdone hQ
+              · simp only [hQ, ne_eq, not_false_eq_true, if_true, ite_true] at hdone <;>
+                  exact absurd hdone hQ
             · rw [goL_bad2 _ _ _ _ _ _ hsp hcl h34] at hdone; simp at hdone
         · -- state 3 (any other state behaves as 3)
           have e3 : ∀ (cs : List w8) (j : Nat) (stk' : List w8) (eOK' eof' : Bool),
@@ -516,8 +525,8 @@ theorem goL_elem (eof : Bool) (base : List w8) (hb : base ≠ []) :
           · rw [e1, show P.2 = (P.2 - 1) + 1 by omega, List.drop_succ_cons]
             congr 1; omega
         · generalize scalarL (c :: r) 0 false = P at e1 hP hdone
-          simp only [hP, ne_eq, not_false_eq_true, if_true, ite_true] at hdone
-          exact absurd hdone hP
+          simp only [hP, ne_eq, not_false_eq_true, if_true, ite_true] at hdone <;>
+            exact absurd hdone hP
 
 /-- **After an element** of a top-level array: past its whitespace `w`, the array ends (`]`, Done
 after it) or a `,` leads to the next element. -/
