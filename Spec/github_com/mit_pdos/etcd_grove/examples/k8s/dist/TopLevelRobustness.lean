@@ -54,8 +54,8 @@ deployments, refuses malformed ones, and the real path runs.
   `grpcRepliesFit`, ...); here their workload is the k8s workloads' writes and replies;
 - *initial-state assumptions* (plain conditions on each machine's initial state, written in the
   statement): *`ETCD_VERIFY` unset or empty on every member*, `HEnv`, and gRPC's binary logging off on every machine,
-  `Hbinlog` (`GRPC_BINARY_LOG_FILTER` empty), each over the machine's environment `σ.env` (env80,
-  2026-12-02); *`GODEBUG` `fips140` unset or `off`*, `Hfips`, a condition on the
+  `Hbinlog` (`GRPC_BINARY_LOG_FILTER` empty), each over the machine's environment `(extLocal Fs.fsExt σ.world).env`
+  (the Linux extension's, #80; env80, 2026-12-02); *`GODEBUG` `fips140` unset or `off`*, `Hfips`, a condition on the
   machines' initial state, written plainly (Go reads it once, at `crypto/internal/fips140`'s `init`,
   which raft's `crypto/rand` import reaches; another value panics there or turns on FIPS 140-3 mode,
   which the models do not describe; and `crypto/sha1`, with which the deployment checks compute the

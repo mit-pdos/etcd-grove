@@ -42,8 +42,8 @@ passes on random deployments, rejects malformed ones, and the real path runs.
   `diskOk`, `leasePeersOk`, conditional `leasesNoExpiry`; its `peerRequests` field is `True`, a
   PLACEHOLDER until etcd's peer clients are over the net extension (phase 7 S5);
 - *initial-state assumptions* (plain conditions on each machine's initial state, written in the
-  statement): *`ETCD_VERIFY` unset or empty on every member*, `HEnv` (each member's environment, `σ.env`, Perennial's
-  `state.env`; env80, 2026-12-02: until then `EtcdVerifyOff`, one opaque value for the run); *gRPC's binary
+  statement): *`ETCD_VERIFY` unset or empty on every member*, `HEnv` (each member's environment, the Linux
+  extension's `(extLocal Fs.fsExt σ.world).env`, #80; env80, 2026-12-02: until then `EtcdVerifyOff`, one opaque value for the run); *gRPC's binary
   logging off on every machine*, `Hbinlog` (`GRPC_BINARY_LOG_FILTER` empty: grpc's `internal/binarylog`
   `init` then configures no logger; #80/#81 binarylog (d));
 - *`GODEBUG` `fips140` unset or `off`*, `Hfips`, a condition on the machines' initial state, written
