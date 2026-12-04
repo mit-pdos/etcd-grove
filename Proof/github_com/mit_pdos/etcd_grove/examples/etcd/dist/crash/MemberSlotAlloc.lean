@@ -84,7 +84,8 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       -- (B4 S4) the slot's no-save row: the area's `walAbsent`, at its incarnation
       iunfold walNoSaveF
       ileft
-      iunfold WalFs.walAbsent WalFs.walDirIs at Hab
+      iunfold WalFs.walAbsent at Hab
+      iunfold WalFs.walDirIs at Hab
       icases Hab with ⟨%M, %I, HM, HI, %hM⟩
       iexists WalFs.incOf I a.dir, none
       isplitl [HM HI]
