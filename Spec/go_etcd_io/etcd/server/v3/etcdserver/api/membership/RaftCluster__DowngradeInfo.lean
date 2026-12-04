@@ -1,10 +1,8 @@
 /-
 `membership.RaftCluster.DowngradeInfo()` (`cluster.go:799-807`), translated with its body (#85,
-2026-12-04: the downgrade handler's read). **Spec only, not proved** (#85 dgver, 2026-12-04): the
-cluster's lock invariant (`membership.rcLockInv`) does not describe `c.downgradeInfo`, which this
-method reads under the lock, and adding it is a change to the statement of `RaftCluster.Recover`'s
-axiom (it takes `isRaftCluster`; `UnsafeLoad` writes the field), so a trust-base change the lead must
-clear first. Lean-first (no Rocq counterpart).
+2026-12-04: the downgrade handler's read). Proved over the cluster lock's downgrade slot
+(`membership.rcDgSlot`, in `rcLockInv` since coordinator-E #85 7398828516 Q1, `notes/specs-only/ledger.md`
+2026-12-04). Lean-first (no Rocq counterpart).
 -/
 module
 
