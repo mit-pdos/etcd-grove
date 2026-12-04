@@ -3,6 +3,9 @@
 # writes, is listed explicitly: translate_types never translates a struct with a field of another
 # package's alias type, as every protobuf message has (`state protoimpl.MessageState`, ...).
 translate = ["!*", "Lease",
+  # (#37 S4.3 batch F, 2026-12-04) the lease HTTP handler's carriers of the TTL request and response
+  # (`leasehttp`): their structs translated, so that their PbModel* methods' proofs rest on no axiomatized type
+  "LeaseInternalRequest", "LeaseInternalResponse",
   # (#37 stage S3b, 2026-12-02) the protobuf model's same-package methods (`PbModel*`, pbmodel_gen.go:
   # etc/goose.py's pbmodel_roots and overlay), with their bodies, and what they call
   "*.PbModel*"]

@@ -44112,6 +44112,36 @@ or premise added.
   scalars before the loop are joined (`wp_join`) as `LeaseGrantResponse`'s. In the owned size proof, the struct's
   `iStructNamed` leaves a `"_" ∷ True` that `wp_for`'s framing cannot name (`"?"`): cleared first, as
   `LeaseLeasesResponse`'s.
+- **`authpb.UserAddOptions`** (`bool no_password = 1`): the flat recipe's files (pb37-h-s43f's generator, a
+  bool-only field list: `CompactionRequest`'s without its `int64`), in package `authpb`
+  (`Proof/.../authpb/`, `Spec/.../authpb/`). Its method proofs take `authpb.Assumptions`; its `PbCodecOk`/`PbOwnedOk`
+  proofs and their linking take `etcdserverpb.Assumptions`, as every etcd type's do: `authpb`'s own do not reach
+  `proto`'s `pbModelMessage` (whose underlying type `go_type_set` needs), `etcdserverpb`'s do (through `grpc`'s) and
+  give `authpb`'s as an instance.
+- **`AuthUserAddRequest`** (`string name = 1; string password = 2; authpb.UserAddOptions options = 3;
+  string hashedPassword = 4`): `LeaseGrantResponse`'s files with its `Header` the `Options` (at field 3, in field
+  order: the method proofs' blocks reordered) and its scalars strings (`AuthUserChangePasswordRequest`'s
+  `StrOk`: a content marshals iff its three strings are valid UTF-8). The sub-message's pieces `ResponseHeader`
+  had elsewhere (`optHdr`, `hdrFz`, `optHdrFz`, `optHdrDec`, `hdrDecSt_freeze`, `optHdrTree`, `hdrDecodeInto_uf`,
+  `hdrDecodeInto_size'`) are written for `UserAddOptions` in `PbAuthUserAddRequest.lean`/`…Wire.lean` (`optUao`,
+  `uaoFz`, `optUaoFz`, `optUaoDec`, `uaoDecSt_freeze`, `optUaoTree`, `userAddOptsDecodeInto_uf`, `…_size'`, `…_enc`,
+  `pbSchemaOf_userAddOpts`), so that `UserAddOptions`'s own files stay the flat recipe's. The size proof joins the
+  strings' parts and puts the sub-message's between them (`authUserAddReq_optsNone`/`_optsSome`).
+- **`WatchProgressRequest`** (no field): `AuthEnableRequest`'s files renamed.
+- **`leasepb.LeaseInternalRequest`/`LeaseInternalResponse`** (the lease HTTP handler's carriers, #85; the pb37 lead's
+  priority, 2026-12-04): their structs were axiomatized types in the translation (leasepb's Goose configuration
+  translated `Lease` only: opaque `underlying`, `TypedPointsto` a `sorry -- axiomatized type`), so a proof of their
+  methods would have rested on `sorryAx`; the configuration now lists them (`Code/.../lease/leasepb.toml`), and the
+  regenerated translation changes their type definitions and `TypeAssumptions` only (`etc/goose.py --project etcd`,
+  `--check` up to date). Their schemas are in `TYPES_ETCD` (the existing `etcd` target). Files in
+  `Proof/Spec/.../server/v3/lease/leasepb/`. `LeaseInternalRequest` is `AuthUserAddResponse`'s files with its
+  `Header` the `LeaseTimeToLiveRequest` (flat), the sub-message's pieces written for it (`optTtlReq`, `ttlReqFz`,
+  `ttlReqDecSt_freeze`, ...). `LeaseInternalResponse` is `LeaseInternalRequest`'s renamed with its sub-message
+  `LeaseTimeToLiveResponse`, itself nested: its frozen fields in the carrier are its carrier `leaseTTLRespCells`,
+  freezing it (`ttlRespDecSt_freeze`) freezes its `Header` and persists its fields and its slice of keys, the levels
+  include its own (`leaseTTLRespLevels`), its round trip takes its size bound. A nested sub-message's `PbModelDecode`
+  takes `depth ≥ 2`, so the carrier's `PbModelDecode`/`DecodeField` specs take `depth ≥ 3` (the unmarshal passes
+  10000); its `Append` takes the sub-message's `Header` witness from its own (`leaseIntResp_subFresh`).
 - **The size-cache argument** (`etc/cachedsize-allow.txt`): `LeaseGrantResponse`'s, unchanged; the keys have no cache.
 
 ## The protobuf boundary: `PbCodecOk` at QuePaxa's `ClientBatch` (2026-12-03 · #37 S5 · branch `pb37-cb/2026-12-03`, helper pb37-h-cb)
@@ -44480,3 +44510,14 @@ axiom, `sorry`, opaque, `TrustedCode` or premise added; `PbCodecOk`/`PbModelC`/`
   `cases`'d `cached`), substituted back after it. `PbModelMergeFrom` merges the header in place or into a new empty one
   (`txnRespMergeC`: `src`'s flag set wins, as `RangeResponse`'s `More`). Each group checks in under a minute.
 - **The size-cache argument** (`etc/cachedsize-allow.txt`, 15 entries): the request side's.
+
+## The protobuf boundary's stage S4.3 batch G: `mvccpb.Event` (2026-12-04 · #37 S4.3 · branch `pb37-s43g/2026-12-04`, helper pb37-h-s43g)
+
+`mvccpb.Event` (`pbEventC`, `pbEventO`, `Proof|Spec/go_etcd_io/etcd/api/v3/mvccpb/`) gets `PbCodecOk` and `PbOwnedOk`,
+closed (`PbEventCodecOkLinked.lean`, `#print axioms`: Lean's three). It is `PutResponse`'s files with both sub-messages
+`KeyValue`s (`kv`, `prev_kv`) and `Type` an `int32` enum as `RangeRequest`'s (decoded size at most twice the input). In
+`Size` and `Append` the enum field's `if` is joined (`wp_join`), so the code after it is proved once. Cached-size
+allow-list entries as `PutResponse`'s nested argument. Nothing registered; no axiom, `sorry`, opaque, `TrustedCode` or
+premise added. Stopped early for the crash line (#50): `WatchCreateRequest` (packed repeated enum `filters`, raft's
+`packedVarints`; its DecodeField/Decode specs take `watchCreateReqFLen c + bs.length < 2^63`, as `ConfState`'s) is
+partial outside the tree (the lead's scratch `pb37-h-s43g/wip/`); `WatchRequest`, `WatchResponse` not started.

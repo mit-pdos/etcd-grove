@@ -636,6 +636,32 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseLeasesResponse__PbModelSize.l
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveResponse__PbModelAppend.lean LeaseTimeToLiveResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveResponse__PbModelSize.lean LeaseTimeToLiveResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveResponse__PbModelSize.lean LeaseTimeToLiveResponse.PbModelSize.specOwned 1
+# authpb.UserAddOptions (bool no_password; flat: no message field): CompactionRequest's argument, unchanged (genflat's
+# files, its int64 dropped), in package authpb (batch F).
+spec Spec/go_etcd_io/etcd/api/v3/authpb/UserAddOptions__PbModelAppend.lean UserAddOptions.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/authpb/UserAddOptions__PbModelSize.lean UserAddOptions.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/authpb/UserAddOptions__PbModelSize.lean UserAddOptions.PbModelSize.specOwned 1
+# AuthUserAddRequest (strings Name, Password, HashedPassword; sub-message authpb.UserAddOptions Options):
+# LeaseGrantResponse's argument, unchanged (its Header the Options, its scalars strings); the witness is the
+# level's flag and its Options's (batch F).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserAddRequest__PbModelAppend.lean AuthUserAddRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserAddRequest__PbModelSize.lean AuthUserAddRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserAddRequest__PbModelSize.lean AuthUserAddRequest.PbModelSize.specOwned 1
+# WatchProgressRequest (no field): AuthEnableRequest's files renamed, its argument (batch F).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchProgressRequest__PbModelAppend.lean WatchProgressRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchProgressRequest__PbModelSize.lean WatchProgressRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchProgressRequest__PbModelSize.lean WatchProgressRequest.PbModelSize.specOwned 1
+# leasepb.LeaseInternalRequest (one sub-message, etcdserverpb.LeaseTimeToLiveRequest, flat): AuthUserAddResponse's
+# files renamed (its Header the LeaseTimeToLiveRequest), its argument (batch F).
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalRequest__PbModelAppend.lean LeaseInternalRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalRequest__PbModelSize.lean LeaseInternalRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalRequest__PbModelSize.lean LeaseInternalRequest.PbModelSize.specOwned 1
+# leasepb.LeaseInternalResponse (one nested sub-message, etcdserverpb.LeaseTimeToLiveResponse): LeaseInternalRequest's
+# files renamed, its argument: the Size spec refuses cached = true without the witness, which carries the
+# sub-message's (leaseTTLRespFresh: its own flag and its Header's); a cached Append sizes it under that witness.
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalResponse__PbModelAppend.lean LeaseInternalResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalResponse__PbModelSize.lean LeaseInternalResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalResponse__PbModelSize.lean LeaseInternalResponse.PbModelSize.specOwned 1
 # AuthenticateResponse (Header, string Token): LeaseGrantResponse's argument, unchanged (its files without the two int64s).
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthenticateResponse__PbModelAppend.lean AuthenticateResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthenticateResponse__PbModelSize.lean AuthenticateResponse.PbModelSize.spec 1
@@ -683,3 +709,11 @@ spec QuePaxa/Spec/raxos/proto/client/ClientBatch_SingleMessage__PbModelAppend.le
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch_SingleMessage__PbModelSize.lean raxos.proto.client.ClientBatch_SingleMessage.PbModelSize.spec 1
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelAppend.lean raxos.proto.client.ClientBatch.PbModelAppend.spec 1
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelSize.lean raxos.proto.client.ClientBatch.PbModelSize.spec 1
+# (#37 S4.3 batch G, branch pb37-s43g) mvccpb.Event (an int32 enum and two KeyValue sub-messages, PutResponse's
+# files with the enum added): PutResponse's nested argument, unchanged: Size.spec refuses cached = true without
+# the witness, whose sub-message witnesses cover every cache it reads (the enum reads none); specOwned's cached
+# calls read the owned level and frozen sub-messages under their witnesses; Append's cached calls are its
+# sub-messages' Size/Append under their witnesses.
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelAppend.lean mvccpb.Event.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelSize.lean mvccpb.Event.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelSize.lean mvccpb.Event.PbModelSize.specOwned 1
