@@ -1489,14 +1489,18 @@ def WithContext_spec : Prop :=
           (Val #(GoInterface.ok ctx)))
       {{ (r' : Loc), RET #r'; reqOwn r' R ∗ reqStream r' K ∗ reqCtx r' ctx }}
 
-/-- `io.ReadAll(rd)` of a response body: some bytes read (a prefix of what the handler wrote,
-`respRead_spec`'s), or an error. -/
+/-- `io.ReadAll(rd)` of a response body: the bytes `bs` read, with or without an error, and (#85 D1,
+2026-12-04) the fact that they are a prefix of some `w` the handler wrote with `□ resp R γk st w`,
+which `respRead_spec` and `ReadFull_resp_spec` state of each read (`io.ReadAll` appends what each
+`Read` returns; until then the post said nothing of `bs`: `notes/specs-only/ledger.md`,
+`notes/axiom-review/http-readall-prefix.md`, `examples/axiomcx/readallresp`). -/
 def ReadAll_resp_spec (H : HttpNet GF) : Prop :=
   ∀ (rd : GoInterface) (R : HReq) (γk : GName) (st : w64),
     ⊢ {{ respReader H rd R γk st [] }}
         (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-          ∃ bs : List w8, sl ↦* bs ∗ respReader H rd R γk st bs ∗ errStrOk err }}
+          ∃ bs : List w8, sl ↦* bs ∗ respReader H rd R γk st bs ∗ errStrOk err ∗
+            □ ∃ w, ⌜bs <+: w⌝ ∗ (H.proto R.host).resp R γk st w }}
 
 /-- `respReadAny`'s fact, raw (opaque). -/
 opaque respReadAnyRaw (rd : GoInterface) : IProp GF
