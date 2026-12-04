@@ -2,8 +2,9 @@
 `NewServer(cfg)` on a data directory a crash left: `NewServer.wp_proofC`, the proof of
 `NewServer.specC` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerCrash.lean`; etcd-dist D6, T4,
 2026-11-24, `notes/etcd-dist-d6.md` §4). **WIP: two labeled `sorry`s, not linked** (the second, AR-10 graceful
-rows, 2026-12-03: the crash image's WAL area share, which `srvCrashImageAt_disk` takes as a premise until
-etcd-grove-03's crash image carries it, `srvCrashRows_areaHeld`).
+rows, 2026-12-03: the crash image's WAL area share and its data and member directories, which
+`srvCrashImageAt_disk` takes as premises until etcd-grove-03's crash image carries them, `srvCrashRows_areaHeld`,
+`srvCrashRows_restartDirs`).
 
 Over `NewServer.specRAt` (`NewServerRAt.lean`: the graceful restart's proof `NewServer.wp_proofRG`,
 `bootstrap`'s contract at the image), taken as a callee. Two cases on the image (`srvCrashImageAt_disk`):
@@ -62,7 +63,8 @@ S5, 2026-12-03, twelfth session) Over `bootstrap.specCrashContract` (`hCC`, the 
 backend index inside the bootstrap batch (`i < bootLen`) and the backend ahead of the WAL's commit
 (`σ.commit < i`) (see the file header). A second `sorry` (AR-10 graceful rows, 2026-12-03, coordinator-E OK #50
 7392527396): the WAL area's share at the crash image's files' area, `srvCrashImageAt_disk`'s premise, which the
-crash image does not carry yet (etcd-grove-03's `srvCrashRows_areaHeld` supplies it). Retired by T10 / etcd-dist D6 (`notes/etcd-dist-d6.md` §4, T4),
+crash image does not carry yet (etcd-grove-03's `srvCrashRows_areaHeld` supplies it), and (the same block,
+coordinator-E #50 7394149881) its data and member directories (`srvRestartDirs`, `srvCrashRows_restartDirs`). Retired by T10 / etcd-dist D6 (`notes/etcd-dist-d6.md` §4, T4),
 scheduled after row 3. -/
 theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG))
     (hCC : ∀ [MemStorReg GF], bootstrap.specCrashContract (GF := GF) (hG := hG)) :
@@ -77,18 +79,22 @@ theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG))
   -- (bootstrap restart S5, 2026-12-03, twelfth session) `bootstrap`'s crash contract, from the package's
   -- initialization (`bootstrap.specCrashContract`, in place of the former premise `#HbootC`)
   ihave #HbootC := (hCC cfg U γ id N dir γ.vs rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hblog Hid HidOk Hdir) $$ Hpkg
-  ihave Hsh : iprop(∀ (Hs : WalHist) (a : WalA GF), srvFilesCHA cfg.DataDir' id σ Hs D a -∗
-      |={⊤}=> srvFilesCHA cfg.DataDir' id σ Hs D a ∗ ∃ qp, walAreaHeld a qp) $$ []
+  ihave Hsh : iprop((∀ (Hs : WalHist) (a : WalA GF), srvFilesCHA cfg.DataDir' id σ Hs D a -∗
+      |={⊤}=> srvFilesCHA cfg.DataDir' id σ Hs D a ∗ ∃ qp, walAreaHeld a qp) ∗
+      (|={⊤}=> srvRestartDirs cfg.DataDir')) $$ []
   · -- WIP (AR-10 graceful rows, coordinator-E OK #50 7392527396): the crash image's WAL area share;
     -- etcd-grove-03's srvCrashRows_areaHeld supplies it. (Review C2, `notes/axiom-review/walarea-share-laws.md`:
     -- this wand, the share from the files alone at any area, cannot be discharged as stated; once the crash image
     -- carries the share at its post-crash area, `srvCrashImageAt_disk`'s premise is to read it from the image.)
+    -- (AR-10 graceful rows, 2026-12-03, coordinator-E #50 7394149881) and the data and member directories, which the
+    -- crash image does not carry yet either; etcd-grove-03's srvCrashRows_restartDirs supplies them.
     sorry
-  imod srvCrashImageAt_disk γ ρo id cfg.DataDir' S σ i A D mb M ⊤ (by simp) (by simp) HM0 $$ [Himg Hsh] with
+  icases Hsh with ⟨Hsh, Hrd⟩
+  imod srvCrashImageAt_disk γ ρo id cfg.DataDir' S σ i A D mb M ⊤ (by simp) (by simp) HM0 $$ [Himg Hsh Hrd] with
     (⟨Himg, %Hw, HcT⟩ | ⟨Himg, %hng⟩)
   · isplitr
     · rw [← HρRaft]; iexact Hsrl
-    iframe Himg Hsh
+    iframe Himg Hsh Hrd
   · have h' := hRAt cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M HρRaft HrN Hrule Hnsm Hc0 Hch0
       Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc
       Hdirs Hlbc Hbco Hfnc Hdwd Hbwb

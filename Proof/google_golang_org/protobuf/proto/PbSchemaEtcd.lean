@@ -137,7 +137,7 @@ def EtcdPb.watchCreateReqSchema : FieldSchema :=
 /-- `etcdserverpb.WatchCancelRequest` (`rpc.proto`, proto3): 1 `watch_id` (optional int64). -/
 def EtcdPb.watchCancelReqSchema : FieldSchema := [(1, [0])]
 
-/-- `etcdserverpb.WatchProgressRequest` (`rpc.proto`, proto3): . -/
+/-- `etcdserverpb.WatchProgressRequest` (`rpc.proto`, proto3): no fields. -/
 def EtcdPb.watchProgressReqSchema : FieldSchema := []
 
 /-- `etcdserverpb.WatchRequest` (`rpc.proto`, proto3): 1 `create_request` (optional
@@ -175,6 +175,94 @@ def EtcdPb.authUserAddRespSchema : FieldSchema := [(1, [2])]
 /-- `etcdserverpb.AuthRoleAddResponse` (`rpc.proto`, proto3): 1 `header` (optional
 etcdserverpb.ResponseHeader). -/
 def EtcdPb.authRoleAddRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.LeaseLeasesRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.leaseLeasesReqSchema : FieldSchema := []
+
+/-- `etcdserverpb.LeaseStatus` (`rpc.proto`, proto3): 1 `ID` (optional int64). -/
+def EtcdPb.leaseStatusSchema : FieldSchema := [(1, [0])]
+
+/-- `etcdserverpb.LeaseLeasesResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `leases` (repeated etcdserverpb.LeaseStatus). -/
+def EtcdPb.leaseLeasesRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.AuthenticateRequest` (`rpc.proto`, proto3): 1 `name` (optional string), 2
+`password` (optional string). -/
+def EtcdPb.authenticateReqSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.AuthenticateResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `token` (optional string). -/
+def EtcdPb.authenticateRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.AuthRoleAddRequest` (`rpc.proto`, proto3): 1 `name` (optional string). -/
+def EtcdPb.authRoleAddReqSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthUserGetRequest` (`rpc.proto`, proto3): 1 `name` (optional string). -/
+def EtcdPb.authUserGetReqSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthUserDeleteRequest` (`rpc.proto`, proto3): 1 `name` (optional string). -/
+def EtcdPb.authUserDeleteReqSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthRoleGetRequest` (`rpc.proto`, proto3): 1 `role` (optional string). -/
+def EtcdPb.authRoleGetReqSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthRoleDeleteRequest` (`rpc.proto`, proto3): 1 `role` (optional string). -/
+def EtcdPb.authRoleDeleteReqSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthUserGrantRoleRequest` (`rpc.proto`, proto3): 1 `user` (optional string), 2
+`role` (optional string). -/
+def EtcdPb.authUserGrantRoleReqSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.AuthUserRevokeRoleRequest` (`rpc.proto`, proto3): 1 `name` (optional string), 2
+`role` (optional string). -/
+def EtcdPb.authUserRevokeRoleReqSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.AuthUserChangePasswordRequest` (`rpc.proto`, proto3): 1 `name` (optional string),
+2 `password` (optional string), 3 `hashedPassword` (optional string). -/
+def EtcdPb.authUserChangePasswordReqSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2])]
+
+/-- `etcdserverpb.AuthEnableRequest` (`rpc.proto`, proto3): no fields. -/
+def EtcdPb.authEnableReqSchema : FieldSchema := []
+
+/-- `etcdserverpb.AuthEnableResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.authEnableRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthDisableResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.authDisableRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthUserDeleteResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.authUserDeleteRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthUserChangePasswordResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.authUserChangePasswordRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthUserGrantRoleResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.authUserGrantRoleRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthUserRevokeRoleResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.authUserRevokeRoleRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthRoleDeleteResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.authRoleDeleteRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthRoleGrantPermissionResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.authRoleGrantPermissionRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.AuthRoleRevokePermissionResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.authRoleRevokePermissionRespSchema : FieldSchema := [(1, [2])]
+
+/-- `etcdserverpb.LeaseCheckpointResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader). -/
+def EtcdPb.leaseCheckpointRespSchema : FieldSchema := [(1, [2])]
 
 -- END etc/gen-pbschema.py
 

@@ -472,7 +472,12 @@ which roots reach a `sorry` (`--per-root`: every root). A collection
 `--check` compares, `--check --update` rewrites the baseline. Track a proof's progress
 by adding a collection for it. Its `axioms PATTERN` lines, if any, restrict the report and the
 baseline to the axioms, `sorry`s and opaques whose name or module file matches one: what one family of
-declarations contributes to the roots (`etc/tcb-collections/grpc.txt`).
+declarations contributes to the roots (`etc/tcb-collections/grpc.txt`). Its criterion lines gate
+what the roots use (a NAME matches a constant whose name ends with its components): `require NAME`,
+a constant their proofs must depend on; `nomention NAME`, a name no axiom of their trust base may
+mention in its statement, definitions unfolded as for the opaques; `allow-mention AXIOM NAME`, an
+exemption. Today's failures are its baseline (`missing NAME`, `mention AXIOM NAME` lines), which
+`--check --update` only shrinks (`etc/tcb-collections/etcd-safe-criterion.txt`, #84).
 
 ## How much is verified
 

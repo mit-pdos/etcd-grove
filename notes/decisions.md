@@ -44043,6 +44043,52 @@ grpc's touched; `PbCodecOk`/`pbRegistryOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text
   brief excludes (oneofs, maps, recursion: `TxnRequest`, `RequestOp`, `ResponseOp`, `Compare`, `WatchRequest`).
 - **The size-cache argument** (`etc/cachedsize-allow.txt`): batch A's, unchanged; the new specs listed with it.
 
+## The protobuf boundary's stage S4.3 batch D: the shapes batch B skipped (no field, repeated `LeaseStatus`, strings in flat types), by S4.1's recipe and renaming (2026-12-03 · #37 S4.3 · branch `pb37-s43d/2026-12-03`, helper pb37-h-s43d)
+
+Continues batch B (above). `PbCodecOk` and `PbOwnedOk` proved and closed over the methods' proofs (`Pb<T>CodecOkLinked.lean`,
+`#print axioms`: Lean's only) at 26 more etcd gRPC types. None registered in `pbModelOf`; nothing of grpc's touched;
+`PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text unchanged; no axiom, `sorry`, opaque, `TrustedCode` or premise added.
+
+- **No field** (`LeaseLeasesRequest`, then `AuthEnableRequest` by renaming): `LeaseKeepAliveRequest`'s files without its
+  `ID`. The visible fields are `True` (the carrier's agreement is the unknown fields'); the encoding is the unknown
+  fields; every record is skipped into them (the decoder's known-field branch is gone, `known_…` is `false`). The
+  method proofs lose the callee specs they no longer call (`SizeVarint`, `AppendTag`, `AppendVarint`, `ConsumeVarint`).
+  `AuthDisableRequest`, `AuthStatusRequest`, `AuthUserListRequest`, `AuthRoleListRequest` have no struct in the
+  translation (etcdserverpb's configuration translates only the listed types): skipped, a Goose configuration change.
+- **`LeaseStatus`** (`int64 ID = 1`) is `LeaseKeepAliveRequest`'s files renamed. **`LeaseLeasesResponse`** (`Header`,
+  `repeated LeaseStatus leases = 2`) is `DeleteRangeResponse`'s files without its varint, the elements `LeaseStatus`es:
+  the element-level pieces `KeyValue` had elsewhere (`kvFz` in `PbPutResponse.lean`, `kvDecSt_freeze` in
+  `PbKeyValue.lean`) are written for `LeaseStatus` in `PbLeaseLeasesResponse.lean` (`leaseStatusFz`,
+  `leaseStatusRoC_fz`, `leaseStatusDecSt_freeze`, `pbSchemaOf_leaseStatus`), so that `LeaseStatus`'s own files stay a
+  pure renaming; the round trip uses `leaseStatusDecodeC_enc` (no bytes bound needed, unlike `KeyValue`'s).
+- **Header-only responses** (`AuthEnableResponse`, `AuthDisableResponse`, `AuthUserDeleteResponse`,
+  `AuthUserChangePasswordResponse`, `AuthUserGrantRoleResponse`, `AuthUserRevokeRoleResponse`, `AuthRoleDeleteResponse`,
+  `AuthRoleGrantPermissionResponse`, `AuthRoleRevokePermissionResponse`, `LeaseCheckpointResponse`): `AuthUserAddResponse`'s
+  files renamed.
+- **`AuthenticateResponse`** (`Header`, `string token = 2`) is `LeaseGrantResponse`'s files without its two `int64`s:
+  one join (`wp_join`) where `LeaseGrantResponse` had three; its `Append` keeps `AppendVarint` (the header's length).
+- **Strings in a flat type** (`AuthRoleAddRequest`, `string name = 1`, the template): `LeaseStatus`'s objects, specs and
+  `PbCodecOk` proof with the `int64` a string, and `AuthenticateResponse`'s wire model (the decoder's `Option` fold: an
+  invalid UTF-8 string fails the decode) without its `Header`. A content **marshals** iff its strings are valid UTF-8
+  (`PbModelC.marshals`, the `PbModelAppend` spec's premise, the round trip's), as `LeaseGrantResponse`'s; the decoded
+  content's strings are valid (`…DecodeC_valid`). Size joins each string's part into the running sum; **the owned
+  proof's join must carry the field's points-to** (`with [n m Name]`): the join's branches see only the framed and the
+  persistent hypotheses, so a field read inside a branch is stuck without it (the frozen proof's fields are
+  persistent). Renamed: `AuthUserGetRequest`, `AuthUserDeleteRequest` (`Name`), `AuthRoleGetRequest`,
+  `AuthRoleDeleteRequest` (`Role`).
+- **Two and three strings**: `AuthenticateRequest` (`name`, `password`) adds a second string field by field (wire,
+  objects, a second join, a second `DecodeField` branch); `…StrOk c` is the conjunction of the strings' validity;
+  `AuthUserGrantRoleRequest` (`user`, `role`) and `AuthUserRevokeRoleRequest` (`name`, `role`) are its files renamed;
+  `AuthUserChangePasswordRequest` (`name`, `password`, `hashedPassword`) adds a third. In the second join, `word` did not
+  close `w.length = 0` from the guard `¬ sint.Z (W64 0) < sint.Z (W64 ↑w.length)` in context (it did in the first);
+  stated once as `…_lenPos`/`…_len0` (proved by `word`) and applied, the joins close.
+- **Not done**: `LeaseTimeToLiveResponse` (`repeated bytes keys`: no template, a loop over byte slices),
+  `AuthUserAddRequest` (three strings and the sub-message `authpb.UserAddOptions`, which needs its own wire model, in
+  another package), and the four untranslated no-field requests. Their schemas are not generated (TYPES_ETCD).
+- **Schemas**: `etc/gen-pbschema.py` writes "no fields" in an empty schema's doc (the generated `: .` before).
+- **The size-cache argument** (`etc/cachedsize-allow.txt`): each new spec listed with its template's argument
+  (batch A's flat and one-sub-message ones, `DeleteRangeResponse`'s nested one, `LeaseGrantResponse`'s), unchanged.
+
 ## The protobuf boundary: `PbCodecOk` at QuePaxa's `ClientBatch` (2026-12-03 · #37 S5 · branch `pb37-cb/2026-12-03`, helper pb37-h-cb)
 
 The last registered type `pbRegistryOk` claimed `PbCodecOk` of without a proof: QuePaxa's `client.ClientBatch`

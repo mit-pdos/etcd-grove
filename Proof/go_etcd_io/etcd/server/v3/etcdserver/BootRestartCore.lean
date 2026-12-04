@@ -184,9 +184,11 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
       bootClusterDoneR bc.cl' d.be cid (restModel (W64 0) γ.boot L).mem ∗
       bootBackendRowsRAt cfg bk γA cil d γ.cl σ.hs.Term' ∗
       bootNewPool d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-        (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) (bootLeft N) d.be D ⊢
+        (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) (bootLeft N) d.be D ∗
+      -- (AR-10 graceful rows, 2026-12-03) the data and member directories, which the core keeps
+      srvRestartDirs cfg.DataDir' ⊢
     |={⊤}=> bootOkR cfg γ id N dir σ Hs i L D M b := by
-  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, %Hprt, Hreo, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, Hnew⟩
+  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, %Hprt, Hreo, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, Hnew, Hdirs⟩
   ihave Hwal := hReo cfg a id cid bw.w' σ σr Hs s qp hadir hσ hia hca $$ [Hreo Harea]
   · iframe Hreo Harea
   imod Hwal
@@ -195,8 +197,8 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
   ihave ⟨Hmem, #Hmembers, #Hisc⟩ := hRows bc.cl' cid _ ps dir hsort hdir $$ [Hmem]
   · iframe Hmem; iframe #
   ihave Hok := bootOkR_of_parts cfg γ id N dir σ Hs i L D M b bs sto bk bw bc bv γA cil d cid cs ps hM hps hid
-    hrm hcs hD hi $$ [Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hvcn HclBe Hmem Hbe Hnew]
-  · iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hbe Hnew; iframe #
+    hrm hcs hD hi $$ [Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hvcn HclBe Hmem Hbe Hnew Hdirs]
+  · iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hbe Hnew Hdirs; iframe #
     isplitr
     · ipureintro; exact Hprt
     iunfold bootClusterDoneR

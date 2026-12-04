@@ -114,7 +114,10 @@ directory, then the parent's sync), after which `haveWAL` is false, as on a fres
 a backend holding applied entries beside an unsaved WAL is likely reachable with the fork's fix (raft
 hands out the bootstrap batch committed before its `Save`, etcd applies before `Save`, the backend
 commits on its timer: code reading, review 2026-11-24, no test yet) and would make the fix's fresh
-branch wrong there (T3, and an `issues/` file once a Go test shows it). Retired by #34's `bootstrap` proof over the fixed fork with these leftovers (T3). -/
+branch wrong there (T3, and an `issues/` file once a Go test shows it). Retired by #34's `bootstrap` proof over the fixed fork with these leftovers (T3). (AR-10 graceful rows, step 2, 2026-12-03; review C4,
+`notes/axiom-review/restartdirs-bootstrap-posts.md`) Its `bootOk` post now also claims the restart directories'
+row (`srvRestartDirs`): still true, its data directory being a fresh one; argue it again when this law is
+restated over the data area's leftovers. -/
 abbrev bootstrapLeftContract.law : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString),
