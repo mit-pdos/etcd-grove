@@ -8,53 +8,39 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 ## START HERE
 
 - **The law.** `memberFirstCrashR.law` (`P/MemberKeepSlot.lean:380`) has two cases: the slot at `.restart false o`,
-  and the pre-boot `▷ memberGen` (`memberKeepP`). Both are false today for the same reason. The image's durable rows
-  (the WAL directory's fragment, the backend file, the area's crash token) are held by code: by `NewServer`'s
-  restart arm, which passes them into `bootstrapCrashContract`, or by the not-yet-started generation. That contract
-  is a plain triple, so a crash loses them, and `crashRest` returns the files with no knowledge of their contents (§2).
-- **Go (§1): no bug, no `issues/` file.** Inside the contract's two cases, `bootstrap` changes the image only in
-  four ways. Each leaves an image the next restart's same contract case covers:
-  1. `.touch` files;
-  2. the snapshot directory's cleanup;
-  3. backend commits that rewrite the same `(ci, term)` and add the `consistentIndexRaftTerm` key;
-  4. the history becoming `walRestartHist Hs` (`Repair` does not change it, `RecordSnapshotDrop` appends the drop
-     record).
-
-  In case 2 there is also the `<j>.snap.db` rename onto `db`, after which the next start is case 1 at `j`.
-  `catchUpWithBackend` writes only outside both cases (`σ.commit < i`).
-- **Recommendation: (d), "the image in keep form, lent".** It has three parts:
-  1. The restart image carries its durable rows in crash-surviving form (`srvCrashImageAtK`, §3.1). That form is
-     the WAL fragment with t7's `srvCrashRows`, and the backend as T10's closed keep.
-  2. P3 puts those rows into the slot at `.restart false false` (§3.2).
-  3. `bootstrap` borrows them through the atomic updates the libraries already take (§3.3). The WAL's `Open`,
-     `ReadAll`, `Repair` and `RecordSnapshotDrop` are AU specs over `walDiskAtI`/`walDirIsI`. The crash-mode
-     `OpenBackend` takes `fileHoldsMDurC` by an AU (`newFileM .crash`).
-
-  One crash lemma, `srvImageK_crash` (§3.4), then proves B4-R's slot case, its pre-boot case and the core of the
-  `.restart true` law. It also absorbs t7's `srvCrashRows_areaHeld`/`_filesRT`/`_restartDirs`.
-- **Rejected:** (a) alone. A non-crash triple says nothing at a crash, so an invariant needs the code to go through
-  it, which is (b). Plain (b). The WAL's history handle leaves the slot at `openWALFromSnapshot`'s return, so it must
-  come back as `walHistH` (the `walNoSaveF` shape). (c) as a `wpc` crash post. This repository does crash through
-  keep invariants (`srvKeepInv`, `cmtInvKc`), not crash posts; (d) is (c) done that way.
-- **Classified changes (§4):**
-  - (a) internal: everything except the next item.
-  - (a), proved but S5/S6's text: the restart crash contract's file rows become a lent form. Post the text on #50
-    for Upamanyu's worker before editing.
-  - (b) and (c): none. Every library spec used already exists: the WAL's AUs (proved) and the crash-mode
-    `OpenBackend` (an existing axiom, G1 (β), reviewed).
-- **Checks before Lean (R1):**
-  - the image predicate admits the `consistentIndexRaftTerm` key (`imageRestAt`/`mvccImage`/T10's `bkPayload`);
-  - `walRead (walRestartHist Hs) = walRead Hs`, and `walFilesFactsC` with the newest valid pair is kept;
-  - the crash-mode open's `Qc` fits the slot's flip to `o = true`;
-  - `durNamed` after the non-synced rename (case 2).
-- **Estimate: 8–13 sessions** (§5), riskiest first: R1 texts and checks (1); R4, the contract's lent form, S5/S6's
-  core re-proved (3–5). B4's earlier 4–6 omitted the borrowing.
-- **Composition (§6):**
-  - t7: tie 7c's `srvCrashRows` moves into the slot, `Kw := emp`, and t7's three row sorries go into §3.4's lemma;
-  - S6's torn arm: no new case;
-  - CS-26 (3): the row's predicate is read-equivalence only;
-  - B4-F: shares the `walNoSaveF` shape and the pre-boot leftover crash;
-  - §9 (`idPfxInv`): the same input as the `.restart true` law.
+  and the pre-boot `▷ memberGen` (`memberKeepP`). Both are false today for one reason (§2). The image's durable
+  rows (WAL fragment, backend file, the area's crash token) are held by code, which hands them to the plain triple
+  `bootstrapCrashContract` (or holds them before the boot), so a crash loses them.
+- **Go (§1): no bug, no `issues/` file.** Inside the contract's two cases, `bootstrap` changes only `.touch` files,
+  the snapshot directory's cleanup, backend commits (the same `(ci, term)`, plus the `consistentIndexRaftTerm`
+  key), and the history (to `walRestartHist Hs`: `Repair` keeps it, `RecordSnapshotDrop` appends). Case 2 adds the
+  `<j>.snap.db` → `db` rename (the next start is case 1 at `j`). Each next state is the same or a later covered case.
+- **Recommendation: (d), the image in keep form, lent.**
+  - The restart image carries its durable rows in crash-surviving form (§3.1): the WAL fragment with t7's
+    `srvCrashRows`, and the backend as T10's closed keep.
+  - P3 puts them into the slot at `.restart false false` (§3.2).
+  - `bootstrap` borrows them through the AUs the libraries already take (§3.3): the WAL's `Open`, `ReadAll`,
+    `Repair` and `RecordSnapshotDrop`, and the crash-mode `OpenBackend` (`newFileM .crash`).
+  - One crash lemma, `srvImageK_crash` (§3.4), proves B4-R's slot case, its pre-boot case, and the core of the
+    `.restart true` law. It also absorbs t7's three `srvCrashRows_*` sorries.
+- **Rejected.** (a) alone: a non-crash triple says nothing at a crash. Plain (b): the WAL handle must stay lent
+  until `newRaftNode`, as `walNoSaveF` does. (c) as a `wpc` crash post: this repository does crash through keep
+  invariants; (d) is (c) in that style.
+- **Classes (§4).** Everything is (a). The restart contract's lent form is proved but is S5/S6's text: post it on
+  #50 (Upamanyu's worker) first. No (b) or (c): the WAL AUs are proved, and the crash-mode `OpenBackend` is the
+  existing reviewed axiom (G1 (β)).
+- **R1's checks:**
+  - c1: the raft-term key in the image predicate;
+  - c2: `walRead (walRestartHist Hs) = walRead Hs`, with the files' facts kept;
+  - c3: the masks, and the crash-mode open's `Qc` at the flip to `o = true`;
+  - c4: `durNamed` after the non-synced rename.
+- **Estimate: 8–13 sessions** (§5), riskiest first: R1 (1); R4, S5/S6's core over the lent form (3–5). B4's 4–6
+  had no borrowing.
+- **Composition (§6).**
+  - t7: `srvCrashRows` moves into the slot and the `Kw` relay becomes `emp`.
+  - S6's torn arm and CS-26: no new case.
+  - B4-F: shares the `walNoSaveF` shape and its leftover crash.
+  - §9's `idPfxInv`: the same input as the `.restart true` law.
 
 ## 1. Crash points of a restart before `newRaftNode`, and the next start
 
