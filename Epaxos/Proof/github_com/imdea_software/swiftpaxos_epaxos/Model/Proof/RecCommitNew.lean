@@ -167,11 +167,6 @@ theorem c_cv : ∀ y u, S'.committedVal y u ↔ S.committedVal y u ∨ (y = x �
 theorem c_cvm : ∀ y u, S.committedVal y u → S'.committedVal y u :=
   fun y u h => (c_cv C y u).mpr (Or.inl h)
 
-theorem c_xcases : S.committedVal x v ∨ ∀ u, ¬ S.committedVal x u := by
-  by_cases h : S.committedVal x v
-  · exact Or.inl h
-  · exact Or.inr (fun u hu => by have := C.hagr u hu; subst this; exact h hu)
-
 theorem c_prep : ∀ r m' e, S'.prepReport r m' e ↔ S.prepReport r m' e := by
   intro r m' e
   constructor
