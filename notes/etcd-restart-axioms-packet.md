@@ -426,6 +426,23 @@ green at b8ef63bac9).
   runs before `wal.Create`) is one `hNS` cannot establish: the open's data is not an image until `NewServer`'s
   constructors commit the rest buckets, after `Create`. Design decision pending (see `notes/etcd-crash-b4.md` S25).
 
+**`hF0` split by the backend's move: `hF0e` and `hNT` (B4 S26-S27, 2026-12-04, coordinator's decision on S25's hard
+stop; internal: theorem A's hypotheses, no axiom, no `sorry`).** `crash/{MemberFirstF0,EtcdBootCOff}.lean`.
+- A (`etcdBootCOff_holds`), before: `(∀ [π] boot c i, memberCrash.memberFirstCrashF0.law (memberClD c d boot)
+  (memberCfgD d i) (memberIdD d i) (bkImage.KeepB) (bkImage.KeepBc) etcdCQ) → …` (`hF0`, the whole `n = false` case).
+- After: `(∀ [π] boot c i, memberCrash.memberFirstCrashF0e.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+  (bkImage.KeepB) (bkImage.KeepBc) etcdCQ) → (∀ L : GooseLocalGS etcdDistGF, walNotTornBoot.law (hG := ⟨G, atCtx L⟩))
+  → …` (`hF0e`, then the new `hNT`; `hR`, `hNS`, `hServe`, `hCrashC` unchanged).
+- `memberFirstCrashF0e.law` is `memberFirstCrash.law` at `memberKeepF0e` (`memberKeepF0` with the slot at
+  `.first false s true`): only the backend-open case, deferred to the crash-aware first `NewServer` (S25: over
+  today's slot `KeepB` holds an image, `bkImgAny_not_fresh`). It is implied by `hF0` (a special case of it).
+- `hNT` (`walNotTornBoot.law`, WT-1, no `π`): an internal obligation that `hF0`'s proof hid; the `e = false` case
+  needs it at the new generation for the WAL area's leftovers (`memberAreas_crashLeft`). Not trust: a law of the WAL
+  proof, to be proved there.
+- The `e = false` case is proved, `memberFirstCrashF0_law_holds` (over `hQ`, `hwd` (by `rfl` in A), `hNT`,
+  `ReceiptBoundLe GF (2^62)` (from A's `hb`), `hF0e`), and A derives `hF0` from it. Net: A's assumption shrinks
+  from all of `n = false` to its `e = true` half, plus `hNT`.
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at
