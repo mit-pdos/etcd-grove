@@ -4,7 +4,26 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S14, agent B4-S14, 2026-12-04; S13 below)
+## START HERE (S15, agent B4-S15, 2026-12-04; S14 below)
+
+- **Full remote build of aa1a752aa0 green** (fk-lean1, 68799 jobs, report 20261204-133035-1442197): S14's DbKeep
+  wiring builds everywhere (the `--leaves` of the files changed since c272034fe8 were nearly the whole tree, so the
+  full build is the check). `tier-check --check` ok (204 known). `tcb-report --check` **not run** (coordinator: past
+  budget; expect 331/0/74, nothing trusted changed since S13's check).
+- **F0 WAL half: unbuilt draft, b1e3d6c00d** (started before the coordinator's stop; extend only once it is told to
+  resume): `storage/WalRecsHBlank.lean` `walHistH_crash_blank` (walHistH h [] true across walCrashWal: absent, or
+  the WAL at inc 0 with H = [], cut 0, h.md, sized), and `etcdserver/WalNoSaveCrash.lean` `memberFirst_walCrash`
+  (walNoSaveF's arms → absent ∨ blank image ∨ the empty history). Both imported by nothing: build target
+  `Proof.go_etcd_io.etcd.server.v3.etcdserver.WalNoSaveCrash` first; revert if it can't be fixed cheaply.
+- **Gaps found reaching `wal.bootResLeftD`'s WAL area (possible hard stop, for the coordinator):** (1) the area at
+  `W'` needs `walBootCrash` (`BootCrash.lean`, used by nothing yet) over `crashRest_treeS'`'s claims; (2) case (B)'s
+  `walFilesR` needs facts `walNoSaveF`'s left arm lacks (metadata `walMetaEnc id cid`, `sized`, `H = []`), an
+  internal strengthening of the row (and of whatever establishes it); (3) **`walFilesR`'s
+  `□ (walTornI dir 0 -∗ False)` has no source at a new generation**: the torn authority is inside `walInv`, and
+  `walTornRes_insert` (ValidSnapshotEntries' pin) may add `(dir, 0)` later, so a plain persistent wand is not
+  provable without a new WAL ghost fact; the trusted `walAreaBlankA` asks for it. Decide before more F0 work.
+
+## S14 (agent B4-S14, 2026-12-04)
 
 - **`DbKeep.lean` builds, no sorry** (47fea6b9ac; fixes: `durSt` projections in `csStartRes`; `boltImageRcpt`'s
   persistence needs `go.Semantics` at `L`; `dbKeepF_alloc` now `-∗ |={E}=>`: `|==>` in a statement is not a
