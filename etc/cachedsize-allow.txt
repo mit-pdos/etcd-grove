@@ -737,6 +737,11 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotRequest__PbModelSize.lean 
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusRequest__PbModelAppend.lean StatusRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusRequest__PbModelSize.lean StatusRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusRequest__PbModelSize.lean StatusRequest.PbModelSize.specOwned 1
+# HashResponse (Header, uint32 hash): LeaseKeepAliveResponse's nested argument (one sub-message), its TTL removed and
+# its int64 a uint32, unchanged.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/HashResponse__PbModelAppend.lean HashResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/HashResponse__PbModelSize.lean HashResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/HashResponse__PbModelSize.lean HashResponse.PbModelSize.specOwned 1
 # (#37 S5, branch pb37-cb) the specs of QuePaxa's client.ClientBatch and ClientBatch_SingleMessage generated
 # PbModelSize/PbModelAppend: specs of the methods (proved), no other caller but pbClientBatchC_codecOk and each other.
 # Both size specs refuse cached = true without the witness (`cached = true -> fr = true`), which covers the level's
