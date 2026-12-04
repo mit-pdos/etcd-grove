@@ -855,3 +855,11 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusResponse__PbModelSize.le
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGetResponse__PbModelAppend.lean AuthUserGetResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGetResponse__PbModelSize.lean AuthUserGetResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGetResponse__PbModelSize.lean AuthUserGetResponse.PbModelSize.specOwned 1
+# AuthUserListResponse (Header, repeated string Users): AuthUserGetResponse's files renamed, its argument, unchanged (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListResponse__PbModelAppend.lean AuthUserListResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListResponse__PbModelSize.lean AuthUserListResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListResponse__PbModelSize.lean AuthUserListResponse.PbModelSize.specOwned 1
+# AuthRoleListResponse (Header, repeated string Roles): AuthUserGetResponse's files renamed, its argument, unchanged (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListResponse__PbModelAppend.lean AuthRoleListResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListResponse__PbModelSize.lean AuthRoleListResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListResponse__PbModelSize.lean AuthRoleListResponse.PbModelSize.specOwned 1
