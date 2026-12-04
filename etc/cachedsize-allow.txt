@@ -807,3 +807,18 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListRequest__PbModelSize.l
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListRequest__PbModelAppend.lean AuthRoleListRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListRequest__PbModelSize.lean AuthRoleListRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListRequest__PbModelSize.lean AuthRoleListRequest.PbModelSize.specOwned 1
+# authpb.Permission (enum PermType, bytes Key, RangeEnd; flat: no message field), MemberRemoveRequest, MemberPromoteRequest
+# (uint64 ID), MemberListRequest (bool Linearizable): RangeRequest's generator's files (genrr), batch A's flat argument,
+# unchanged (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/authpb/Permission__PbModelAppend.lean Permission.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/authpb/Permission__PbModelSize.lean Permission.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/authpb/Permission__PbModelSize.lean Permission.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveRequest__PbModelAppend.lean MemberRemoveRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveRequest__PbModelSize.lean MemberRemoveRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveRequest__PbModelSize.lean MemberRemoveRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteRequest__PbModelAppend.lean MemberPromoteRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteRequest__PbModelSize.lean MemberPromoteRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteRequest__PbModelSize.lean MemberPromoteRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListRequest__PbModelAppend.lean MemberListRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListRequest__PbModelSize.lean MemberListRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListRequest__PbModelSize.lean MemberListRequest.PbModelSize.specOwned 1

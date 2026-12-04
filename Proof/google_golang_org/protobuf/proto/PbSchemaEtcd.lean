@@ -297,6 +297,19 @@ def EtcdPb.authUserListReqSchema : FieldSchema := []
 /-- `etcdserverpb.AuthRoleListRequest` (`rpc.proto`, proto3): no fields. -/
 def EtcdPb.authRoleListReqSchema : FieldSchema := []
 
+/-- `authpb.Permission` (`auth.proto`, proto3): 1 `permType` (optional enum authpb.Permission.Type),
+2 `key` (optional bytes), 3 `range_end` (optional bytes). -/
+def EtcdPb.permSchema : FieldSchema := [(1, [0]), (2, [2]), (3, [2])]
+
+/-- `etcdserverpb.MemberRemoveRequest` (`rpc.proto`, proto3): 1 `ID` (optional uint64). -/
+def EtcdPb.memberRemoveReqSchema : FieldSchema := [(1, [0])]
+
+/-- `etcdserverpb.MemberPromoteRequest` (`rpc.proto`, proto3): 1 `ID` (optional uint64). -/
+def EtcdPb.memberPromoteReqSchema : FieldSchema := [(1, [0])]
+
+/-- `etcdserverpb.MemberListRequest` (`rpc.proto`, proto3): 1 `linearizable` (optional bool). -/
+def EtcdPb.memberListReqSchema : FieldSchema := [(1, [0])]
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove

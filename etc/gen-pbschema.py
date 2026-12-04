@@ -141,6 +141,10 @@ TYPES_ETCD = [
     ("etcdserverpb.AuthStatusRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthStatusRequest", "EtcdPb.authStatusReqSchema"),
     ("etcdserverpb.AuthUserListRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserListRequest", "EtcdPb.authUserListReqSchema"),
     ("etcdserverpb.AuthRoleListRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleListRequest", "EtcdPb.authRoleListReqSchema"),
+    ("authpb.Permission", "go.etcd.io/etcd/api/v3/authpb.Permission", "EtcdPb.permSchema"),
+    ("etcdserverpb.MemberRemoveRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberRemoveRequest", "EtcdPb.memberRemoveReqSchema"),
+    ("etcdserverpb.MemberPromoteRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberPromoteRequest", "EtcdPb.memberPromoteReqSchema"),
+    ("etcdserverpb.MemberListRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberListRequest", "EtcdPb.memberListReqSchema"),
 ]
 
 # The targets: name -> (file, types, whether it writes `pbSchemaOf`).
