@@ -195,14 +195,21 @@ theorem wp_osFsyncC (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List B
     rintro b ⟨t, c, ht, hcp, -⟩; exact hni t c ht hcp
   let f' := f.synced (InflightAt st d.ino ·)
   have hszf := hwf.sizes d.ino f hf
-  have hwfS : OsWf (st.setFile d.ino f') :=
+  have hwfS0 : OsWf (st.setFile d.ino f') :=
     osWf_setFile' hwf hf (OsFile.sizes_synced (hwf.sizes d.ino f hf)) (fun b p hp => by
       simp only [f', OsFile.synced, if_neg (hnoI b), List.mem_singleton] at hp; subst hp; simp)
-  have hcvS : cellView (st.setFile d.ino f') = cellView st :=
-    cellView_congr hwf hwfS rfl (fun q => by
+  have hcvS0 : cellView (st.setFile d.ino f') = cellView st :=
+    cellView_congr hwf hwfS0 rfl (fun q => by
       rw [file_setFile]; split
       · subst_vars; rw [hf]; simp [f', synced_contents]
       · rfl) rfl
+  -- the step also commits the file's creation (`commitCreated`), which leaves the files alone
+  have hcc := filesSame_commitCreated (st.setFile d.ino (f.synced (InflightAt st d.ino ·))) d.ino
+  have hwfS : OsWf ((st.setFile d.ino (f.synced (InflightAt st d.ino ·))).commitCreated d.ino) :=
+    osWf_filesSame hcc hwfS0
+  have hcvS : cellView ((st.setFile d.ino (f.synced (InflightAt st d.ino ·))).commitCreated d.ino) =
+      cellView st :=
+    (cellView_filesSame hcc hwfS0).trans hcvS0
   imodintro
   isplitr
   · ipureintro
@@ -229,8 +236,9 @@ theorem wp_osFsyncC (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List B
     iframe
     isplitr
     · ipureintro
-      refine ⟨hwfS, osCoh_setFile hcoh hf Hnt _ m.synced _ rfl rfl ?_ ?_ ?_ ?_ (Nat.le_refl _)
-        (fun c hc => hcoh.cut_le d.ino m c Hml hc)⟩
+      refine ⟨hwfS, osCoh_filesSame hcc ?_⟩
+      refine osCoh_setFile hcoh hf Hnt _ m.synced _ rfl rfl ?_ ?_ ?_ ?_ (Nat.le_refl _)
+        (fun c hc => hcoh.cut_le d.ino m c Hml hc)
       · refine ⟨by simp [OsMeta.synced, hmo.size, f', synced_size],
           by simp [OsMeta.synced, f', OsFile.synced, hmo.size],
           by simp [OsMeta.synced, f', OsFile.synced, hmo.size], hmo.maps,

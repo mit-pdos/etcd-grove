@@ -3,7 +3,17 @@ module
 
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.fmt.Base
+public import SpecPlan.Spec.PkgInit.net.http
+public import SpecPlan.Spec.PkgInit.encoding.json
 public import SpecPlan.Spec.PkgInit.github_com.prometheus.client_golang.prometheus
+public import SpecPlan.Spec.PkgInit.go_uber_org.zap
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.types
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.lease.leasehttp
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.version
 
 @[expose] public section
 noncomputable section

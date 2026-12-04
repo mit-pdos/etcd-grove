@@ -4,10 +4,10 @@ lock, the member named `name`, cloned; `lg.Panic` if two are), for the holder of
 (`clusterMem`), when exactly one member of the map is named `name`. Claim #34, stage 4 (2026-11-25;
 `bootstrapRaftFromCluster`'s `cl.MemberByName(cfg.Name)`). Lean-first.
 
-**Not proved: a hypothesis** (`?` in the server's `Link.lean`): `MemberByName` is names-only, one of stage
-2's functions (`notes/bootstrap-proof-plan.md` §3). It holds of Go: the loop over the map (the lock's half,
-which agrees with `clusterMem`'s) meets the named member once (the names are distinct, so no panic) and
-returns its clone (`Clone`: the id copied); the clone's other fields are returned owned.
+**Proved** (#85, 2026-12-04, `RaftCluster.MemberByName.wp_proofMem`; until then a hypothesis, `?` in the
+server's `Link.lean`): the loop over the map (the lock's half, which agrees with `clusterMem`'s) meets
+the named member once (the names are distinct, so no panic) and returns its clone (`Clone`: the id
+copied); the clone's other fields are returned owned.
 -/
 module
 

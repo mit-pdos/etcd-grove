@@ -16,7 +16,7 @@ public import Perennial.Proof.time.Link
 public import Proof.bufio.Init
 public import Proof.github_com.anishathalye.porcupine.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Init
-public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
 public import GryffStar.Proof.gryff.src.clientproto.Init
 public import GryffStar.Proof.gryff.src.genericsmrproto.Init
 public import GryffStar.Proof.gryff.src.gryff.Init
