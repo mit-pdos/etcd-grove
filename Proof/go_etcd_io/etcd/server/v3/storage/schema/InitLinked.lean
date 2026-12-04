@@ -230,9 +230,9 @@ theorem wp_initialize'_res [HasExt reflectExt]
   try wp_auto
   wp_apply wp_string_to_bytes go!"confState" as %sconf ⟨Hsconf, -⟩
   try wp_auto
-  wp_apply wp_string_to_bytes go!"clusterVersion" as %_ ⟨-, -⟩
+  wp_apply wp_string_to_bytes go!"clusterVersion" as %scv ⟨Hscv, -⟩
   try wp_auto
-  wp_apply wp_string_to_bytes go!"downgrade" as %_ ⟨-, -⟩
+  wp_apply wp_string_to_bytes go!"downgrade" as %sdg ⟨Hsdg, -⟩
   try wp_auto
   wp_apply wp_string_to_bytes go!"storageVersion" as %ssv ⟨Hssv, -⟩
   try wp_auto
@@ -358,6 +358,10 @@ theorem wp_initialize'_res [HasExt reflectExt]
   ihave #HSC : iprop(∃ (msc : Loc) (m : GMap github_com.Masterminds.semver.v3.Version GoSlice),
       globalAddr schemaChanges ↦□ msc ∗ msc ↦$□ m ∗ (schemaChangesOk m : IProp GF)) $$ []
   · iexists _, _; iframe HschemaChanges Hmsc; iapply schemaChangesOk_three; iframe Hss1 Hss2 Hss3
+  ipersist Hscv
+  ipersist HClusterClusterVersionKeyName
+  ipersist Hsdg
+  ipersist HClusterDowngradeKeyName
   iframe Hown
   imodintro
   isplitr

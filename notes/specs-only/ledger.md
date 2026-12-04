@@ -14786,3 +14786,34 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   premises (`restModel_local_size`). Trust: −1 opaque (`membership.memBucketsOk`).
 - **Decision.** Approved by coordinator-E, #50 7402647883 (the packet, with B6′ and B9; the limit recorded as a
   named limit).
+## 2026-12-04: `Recover.spec`/`specFolded` take the cluster buckets' claim tokens and `d.P.has clusterBI` (B5, B8)
+
+- **Spec.** `membership.RaftCluster.Recover.spec` (the statement of the axiom `Recover.wp_proof`) and the pending
+  hypothesis `Recover.specFolded` (both cases), `Spec/.../api/membership/RaftCluster__Recover{,Folded}.lean`.
+- **Defect.** The two reads of the `cluster` bucket in `UnsafeLoad`, once proved (`ClusterVersionFromBackend`,
+  `DowngradeInfoFromBackend`), go through the idle-read law `backend.rtHeld_rbOwnIn_idle`, which takes the bucket's
+  claim token with its idle part, and `readTx.UnsafeRange.spec`, which takes `P.has bi`: `Recover.spec` takes neither,
+  so `Recover.wp_proof` could not be proved from those reads.
+- **Evidence.** `notes/recover-proof.md`, B5 and B8; the proofs `schema.membershipBackend.{ClusterVersionFromBackend,
+  DowngradeInfoFromBackend}.wp_proof` (this branch) use exactly these.
+- **Change.** Both specs take `d.P.has mvcc.clusterBI` (a premise) and `backend.rbClaimToks d.γB d.P
+  membership.clusterBkts` (in the pre, given back in the post). Callers: `applySnapshot` (`SnapApplyWalk.lean`) keeps the
+  new backend's cluster buckets' tokens apart from the alarm and auth buckets' (where it dropped them), and `hmbP.2.2`;
+  `Finalize`'s restart arm splits them off `newPostKM`'s `rbClaimToks (fun _ => True)` and rejoins them after, and its
+  premise `d.P.has clusterBI`. A precondition strengthening of the axiom being retired; no axiom or premise of a
+  top-level statement added.
+- **Decision.** coordinator-E, #50 7399466943 ("B5/B8/B10 and the ledger's premise fixes: proof work").
+## 2026-12-04: `schema.membershipBackend.ClusterVersionFromBackend`/`DowngradeInfoFromBackend` specified (recover-b5)
+
+- **Spec.** New: `Spec/.../storage/schema/membershipBackend__{ClusterVersionFromBackend,DowngradeInfoFromBackend}.lean`
+  (the SpecPlan's `SpecPlan/Spec/.../schema/membershipBackend__*.lean` are their targets).
+- **Defect.** None (new specs). Differences from the SpecPlan's: over the real backend's ghost names (`rbOwnIn`/
+  `rbClaimToks` of the `cluster` bucket, a reader slot `rdTok` with an open share, as the owned case of
+  `Recover.specFolded` holds them; a pooled caller borrows a slot with `rdTok_borrow`) instead of `memberBkts`; the
+  version's premise is that the stored string parses (`semver.parse s`), the SpecPlan's that a modelled version
+  renders and parses back; `DowngradeInfoFromBackend` only the case of no stored record (the SpecPlan's `cb.dg = none`),
+  the case `Recover` needs (`memBucketsOk`: "no downgrade record"), so that the `json.Unmarshal` of the record is never
+  reached.
+- **Evidence.** Proved from the bodies (`Proof/.../schema/membershipBackend__*.lean`), linked (`etcdserver/Link.lean`).
+- **Change.** New specs; `schemaInit` (B10) gains the two key names they read.
+- **Decision.** coordinator-E, #50 7399466943.
