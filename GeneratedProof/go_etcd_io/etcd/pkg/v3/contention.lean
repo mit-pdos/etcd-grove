@@ -2,6 +2,8 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.pkg.v3.contention
 
@@ -25,12 +27,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.pkg.v3.contention.Assumptions]
 
 noncomputable instance TimeoutDetector_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector where
+  typedPointstoDef l v dq := iprop(
+    "mu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"mu" l) v.mu' dq ∗
+    "maxDuration" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"maxDuration" l) v.maxDuration' dq ∗
+    "records" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"records" l) v.records' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance TimeoutDetector_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance TimeoutDetector_access_load_mu (l : Loc) (v : go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance TimeoutDetector_access_store_mu (l : Loc) (v : go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance TimeoutDetector_access_load_maxDuration (l : Loc) (v : go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"maxDuration" l) v.maxDuration' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"maxDuration" l) v.maxDuration' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance TimeoutDetector_access_store_maxDuration (l : Loc) (v : go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector) (maxDuration' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"maxDuration" l) v.maxDuration' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"maxDuration" l) maxDuration' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with maxDuration' := maxDuration' } : go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance TimeoutDetector_access_load_records (l : Loc) (v : go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"records" l) v.records' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"records" l) v.records' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance TimeoutDetector_access_store_records (l : Loc) (v : go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector) (records' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"records" l) v.records' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector go!"records" l) records' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with records' := records' } : go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end TimeoutDetector
