@@ -158,3 +158,25 @@ Left:
   spec in place with `memDecPost` its success arm (coordinator-E, #85 7412079532), over the `jsoncodec`
   helper specs #85's helper writes. B3 needs it: `memberJson` escapes `<`, `>`, `&`, `"`, `\`, controls and
   U+2028/9, and writes non-ASCII raw, all outside `memDecode`'s plain strings.
+
+## Status (json-slice, 2026-12-04, branch `json-slice/2026-12-04`)
+
+Pin `fce958def` (Perennial `lean` with `reflect-set-unnamed`: `Value.Set` at an unnamed slice type).
+
+Done (pure, defs modules, no `sorry`/axiom):
+- `Proof/encoding/json/ScanSplit.lean` (the parked draft, fixed): inside a valid array, an element's
+  own scan is Done at its end and the array's run goes on after it (`goL_elem`, `goL_after`);
+- `Proof/encoding/json/ScanTake.lean`: the scanner with `eof` reads no further than its end
+  (`scanL_take`, over every helper: `strL`, the number helpers, `litL`, `scalarL`, `goL`);
+- `Proof/encoding/json/ArrElems.lean`: `arrLoop`/`arrElems` (the model's loop: the element bytes
+  `data[k:end]`), `arr_split`: a valid input whose first value byte is `[` has its first element in
+  bounds, `arrElems bs = some es`, and each element scans whole (one valid JSON value by itself).
+
+**Blocked: `unmarshalSlice` and `Unmarshal.spec.3`.** Into a nil `*[]*T` the model calls `Grow(1)`,
+`SetLen(Cap())` and decodes into `sv.Index(n)`; the spec's "each element a fresh `T`" needs the grown
+capacity nil, which Go and Perennial's semantics give but no Perennial spec states
+(`notes/perennial-changes.md`, "A slice's new capacity is zero"). A separate session writes that
+Perennial change (branch `slice-cap-zero`); the route's proof starts after the pin moves to it.
+
+The total `Member.JSONModelUnmarshal` spec: the `jsoncodec` helper statements it needs were proposed on
+#85 (7413735027) for the #85 lead's helper; not stated in Lean yet.
