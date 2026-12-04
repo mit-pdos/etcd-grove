@@ -2158,6 +2158,37 @@ noncomputable def Member.JSONModelUnmarshal.impl [GooseExts] [GoGlobalContext] :
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Member.ty)))) (Pair (Var "p") (Var "$r0"))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
+/-- JSONModelScan is jsoncodec.Scan, for the encoding/json model's element dispatch through a *Member
+    (model.go: a **T, a []*T, a []T), which a standard-library package cannot import itself.
+
+    go: json_model_gen.go:63:19 -/
+noncomputable def Member.JSONModelScan.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "jr"
+  (Lam "b"
+  (Lam "eof"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "jr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Member.ty)))) (Var "jr"))
+  (Let "eof" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "eof"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "eof"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.jsoncodec.Scan []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res1")))))))))
+
 /-- JSONModelMarshal is encoding/json's Marshal of a RaftAttributes (the encoding/json model's per-type
     dispatch, model.go; a model build only).
 
@@ -2390,6 +2421,37 @@ noncomputable def RaftAttributes.JSONModelUnmarshal.impl [GooseExts] [GoGlobalCo
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType RaftAttributes.ty)))) (Pair (Var "p") (Var "$r0"))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
+
+/-- JSONModelScan is jsoncodec.Scan, for the encoding/json model's element dispatch through a *RaftAttributes
+    (model.go: a **T, a []*T, a []T), which a standard-library package cannot import itself.
+
+    go: json_model_gen.go:118:27 -/
+noncomputable def RaftAttributes.JSONModelScan.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "jr"
+  (Lam "b"
+  (Lam "eof"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "jr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType RaftAttributes.ty)))) (Var "jr"))
+  (Let "eof" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "eof"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "eof"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.jsoncodec.Scan []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res1")))))))))
 
 /-- JSONModelMarshal is encoding/json's Marshal of a Attributes (the encoding/json model's per-type
     dispatch, model.go; a model build only).
@@ -2624,6 +2686,37 @@ noncomputable def Attributes.JSONModelUnmarshal.impl [GooseExts] [GoGlobalContex
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Attributes.ty)))) (Pair (Var "p") (Var "$r0"))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
+/-- JSONModelScan is jsoncodec.Scan, for the encoding/json model's element dispatch through a *Attributes
+    (model.go: a **T, a []*T, a []T), which a standard-library package cannot import itself.
+
+    go: json_model_gen.go:173:23 -/
+noncomputable def Attributes.JSONModelScan.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "jr"
+  (Lam "b"
+  (Lam "eof"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "jr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Attributes.ty)))) (Var "jr"))
+  (Let "eof" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "eof"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "eof"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.jsoncodec.Scan []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res1")))))))))
+
 /-- JSONModelMarshal is encoding/json's Marshal of a ConfigChangeContext (the encoding/json model's per-type
     dispatch, model.go; a model build only).
 
@@ -2856,6 +2949,37 @@ noncomputable def ConfigChangeContext.JSONModelUnmarshal.impl [GooseExts] [GoGlo
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType ConfigChangeContext.ty)))) (Pair (Var "p") (Var "$r0"))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
+
+/-- JSONModelScan is jsoncodec.Scan, for the encoding/json model's element dispatch through a *ConfigChangeContext
+    (model.go: a **T, a []*T, a []T), which a standard-library package cannot import itself.
+
+    go: json_model_gen.go:228:32 -/
+noncomputable def ConfigChangeContext.JSONModelScan.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "jr"
+  (Lam "b"
+  (Lam "eof"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "jr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ConfigChangeContext.ty)))) (Var "jr"))
+  (Let "eof" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "eof"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "eof"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.jsoncodec.Scan []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res1")))))))))
 
 /-- jencAny appends the encoding of v by its dynamic type (nil: null) inside d arrays and
     objects; a type the codec does not know is stuck (not modelled: jsoncodec.Stuck).
@@ -7910,6 +8034,7 @@ class RaftAttributes.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
   ptr_JSONModelMarshal_unfold : MethodUnfold (go.GoType.PointerType RaftAttributes.ty) go!"JSONModelMarshal" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve RaftAttributes.ty go!"JSONModelMarshal"))) (App (Val (GoInstruction (GoLoad RaftAttributes.ty))) (Var "$r"))))
   ptr_JSONModelMarshalPtr_unfold : MethodUnfold (go.GoType.PointerType RaftAttributes.ty) go!"JSONModelMarshalPtr" RaftAttributes.JSONModelMarshalPtr.impl
+  ptr_JSONModelScan_unfold : MethodUnfold (go.GoType.PointerType RaftAttributes.ty) go!"JSONModelScan" RaftAttributes.JSONModelScan.impl
   ptr_JSONModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType RaftAttributes.ty) go!"JSONModelUnmarshal" RaftAttributes.JSONModelUnmarshal.impl
 
 attribute [instance] RaftAttributes.TypeAssumptions.type_repr
@@ -7923,6 +8048,7 @@ attribute [instance] RaftAttributes.TypeAssumptions.type_repr
   RaftAttributes.TypeAssumptions.JSONModelMarshal_unfold
   RaftAttributes.TypeAssumptions.ptr_JSONModelMarshal_unfold
   RaftAttributes.TypeAssumptions.ptr_JSONModelMarshalPtr_unfold
+  RaftAttributes.TypeAssumptions.ptr_JSONModelScan_unfold
   RaftAttributes.TypeAssumptions.ptr_JSONModelUnmarshal_unfold
 
 structure Attributes [GooseExts] where
@@ -7960,6 +8086,7 @@ class Attributes.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_JSONModelMarshal_unfold : MethodUnfold (go.GoType.PointerType Attributes.ty) go!"JSONModelMarshal" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Attributes.ty go!"JSONModelMarshal"))) (App (Val (GoInstruction (GoLoad Attributes.ty))) (Var "$r"))))
   ptr_JSONModelMarshalPtr_unfold : MethodUnfold (go.GoType.PointerType Attributes.ty) go!"JSONModelMarshalPtr" Attributes.JSONModelMarshalPtr.impl
+  ptr_JSONModelScan_unfold : MethodUnfold (go.GoType.PointerType Attributes.ty) go!"JSONModelScan" Attributes.JSONModelScan.impl
   ptr_JSONModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType Attributes.ty) go!"JSONModelUnmarshal" Attributes.JSONModelUnmarshal.impl
 
 attribute [instance] Attributes.TypeAssumptions.type_repr
@@ -7973,6 +8100,7 @@ attribute [instance] Attributes.TypeAssumptions.type_repr
   Attributes.TypeAssumptions.JSONModelMarshal_unfold
   Attributes.TypeAssumptions.ptr_JSONModelMarshal_unfold
   Attributes.TypeAssumptions.ptr_JSONModelMarshalPtr_unfold
+  Attributes.TypeAssumptions.ptr_JSONModelScan_unfold
   Attributes.TypeAssumptions.ptr_JSONModelUnmarshal_unfold
 
 structure Member [GooseExts] where
@@ -8015,6 +8143,7 @@ class Member.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_JSONModelMarshal_unfold : MethodUnfold (go.GoType.PointerType Member.ty) go!"JSONModelMarshal" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Member.ty go!"JSONModelMarshal"))) (App (Val (GoInstruction (GoLoad Member.ty))) (Var "$r"))))
   ptr_JSONModelMarshalPtr_unfold : MethodUnfold (go.GoType.PointerType Member.ty) go!"JSONModelMarshalPtr" Member.JSONModelMarshalPtr.impl
+  ptr_JSONModelScan_unfold : MethodUnfold (go.GoType.PointerType Member.ty) go!"JSONModelScan" Member.JSONModelScan.impl
   ptr_JSONModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType Member.ty) go!"JSONModelUnmarshal" Member.JSONModelUnmarshal.impl
 
 attribute [instance] Member.TypeAssumptions.type_repr
@@ -8031,6 +8160,7 @@ attribute [instance] Member.TypeAssumptions.type_repr
   Member.TypeAssumptions.ptr_Clone_unfold
   Member.TypeAssumptions.ptr_JSONModelMarshal_unfold
   Member.TypeAssumptions.ptr_JSONModelMarshalPtr_unfold
+  Member.TypeAssumptions.ptr_JSONModelScan_unfold
   Member.TypeAssumptions.ptr_JSONModelUnmarshal_unfold
 
 structure ConfigChangeContext [GooseExts] where
@@ -8070,6 +8200,7 @@ class ConfigChangeContext.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocal
   ptr_JSONModelMarshal_unfold : MethodUnfold (go.GoType.PointerType ConfigChangeContext.ty) go!"JSONModelMarshal" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve ConfigChangeContext.ty go!"JSONModelMarshal"))) (App (Val (GoInstruction (GoLoad ConfigChangeContext.ty))) (Var "$r"))))
   ptr_JSONModelMarshalPtr_unfold : MethodUnfold (go.GoType.PointerType ConfigChangeContext.ty) go!"JSONModelMarshalPtr" ConfigChangeContext.JSONModelMarshalPtr.impl
+  ptr_JSONModelScan_unfold : MethodUnfold (go.GoType.PointerType ConfigChangeContext.ty) go!"JSONModelScan" ConfigChangeContext.JSONModelScan.impl
   ptr_JSONModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType ConfigChangeContext.ty) go!"JSONModelUnmarshal" ConfigChangeContext.JSONModelUnmarshal.impl
 
 attribute [instance] ConfigChangeContext.TypeAssumptions.type_repr
@@ -8084,6 +8215,7 @@ attribute [instance] ConfigChangeContext.TypeAssumptions.type_repr
   ConfigChangeContext.TypeAssumptions.ptr_Clone_unfold
   ConfigChangeContext.TypeAssumptions.ptr_JSONModelMarshal_unfold
   ConfigChangeContext.TypeAssumptions.ptr_JSONModelMarshalPtr_unfold
+  ConfigChangeContext.TypeAssumptions.ptr_JSONModelScan_unfold
   ConfigChangeContext.TypeAssumptions.ptr_JSONModelUnmarshal_unfold
 
 abbrev ShouldApplyV3 [GooseExts] : Type := Bool

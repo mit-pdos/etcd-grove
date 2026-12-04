@@ -949,6 +949,15 @@ membership_jdec_ConfigChangeContext: =_root_.Perennial.models_lab.jsoncodec.At.w
 ConfigChangeContext__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp membership_jdec_ConfigChangeContext
 json_Unmarshal: =_root_.Perennial.encoding.json.Unmarshal.wp ConfigChangeContext__JSONModelUnmarshal =_root_.Perennial.models_lab.jsoncodec.scanOk_scanF
 RaftCluster__ValidateConfigurationChange: json_Unmarshal raftpb_ConfChange__GetNodeId raftpb_ConfChange__GetType
+# (json-routes, 2026-12-04) membership's generated scanner method (`JSONModelScan`, `json_model_gen.go`),
+# which the encoding/json model's element dispatch calls for a `**Member` or a slice of `*Member`
+Member__JSONModelScan: =_root_.Perennial.models_lab.jsoncodec.Scan.wp
+# and its `JSONModelUnmarshal` (the decoder of a `Member`'s JSON, as a `ConfigChangeContext`'s above)
+membership_jdecMember_Member: =_root_.Perennial.models_lab.jsoncodec.Uint.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.Bool.wp membership_jdec_S_string
+membership_jdec_Member: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp membership_jdecMember_Member
+Member__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp membership_jdec_Member
+# `json.Unmarshal` into a `**Member` (`snapshotmeta.ReadMembers`), over the model's element dispatch
+json_UnmarshalMemberPtrPtr: =_root_.Perennial.encoding.json.Unmarshal.wp Member__JSONModelUnmarshal Member__JSONModelScan
 # (2026-10-26) the interceptors' membership checks (the trust boundary of unit P3b until then),
 # over the cluster's lock invariant (`rcLockInv`; D43 M4: `IsLocalMemberLearner` at any side
 # condition, `rcLockInvG`, the fork's: no panic for a removed local member)

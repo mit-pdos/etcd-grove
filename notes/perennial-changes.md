@@ -17,20 +17,22 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
-### reflect: `Value.IsNil` and `Value.Interface` of an addressable pointer; a model of `Value.Addr` (2026-12-04, json-model-lean)
+### reflect: `Value.Set` of an unnamed slice type; a model of `Value.Addr` (2026-12-04, json-model-lean, json-routes)
 
-- **Limitation.** The element dispatch's routes (`unmarshalPtr`, `unmarshalSlice`: `notes/json-model.md`)
-  call `IsNil`, `Interface` and `Set` on a `Value` with `flagIndir` set: `rv.Elem()` of a `**T` and
-  `sv.Index(i)` of a slice of `*T` are addressable pointer `Value`s (flag `22 | 128 | 256`). Perennial's specs
-  (`ce844c5f4`) cover `IsNil` only with `flag &&& 640 = 0` and `Interface` only with `flag &&& 736 = 0`
-  (a direct `Value`): the model's code (`value.go`, `IsNil`'s `reflectcore.Load` under `flagIndir`,
-  `valueInterface`'s `packEface`) is there, its specs are not. And `Value.Addr` is still `gomodel.Stuck()`,
-  so an element `T` of a `*[]T` cannot be decoded at its own address.
-- **Workaround.** The dispatch's no-route case is proved and linked (`unmarshalElems.spec`, `elemsNone`:
-  what every caller of `Unmarshal` needs today). The routes' specs are not stated yet: their proofs wait on
-  these two specs. A `*[]T` of values is not decoded by the dispatch (decoding at a copy differs from Go: `notes/axiom-review/json-model-2026-12-04.md`, CX2).
-- **Proposed change.** `Value.IsNil` and `Value.Interface` for an addressable (`flagIndir`) pointer `Value`
-  (loading its `ptr`), over the existing primitives; `Value.Addr` for an addressable `Value`.
+- **Limitation.** (1) The element dispatch's slice route (`unmarshalSlice`, `notes/json-model.md`) calls
+  `sv.Set(reflect.Zero(sv.Type()))` (for `null`) and `sv.Set(reflect.MakeSlice(sv.Type(), 0, 0))` (for `[]`)
+  on `sv` of an unnamed slice type (`[]*Member`, etcd's `getClusterFromRemotePeers`). Perennial's `Value.Set`
+  spec (and `assignTo`'s, `directlyAssignable`'s, `tokIdent`'s under it, `4dcb86039`) holds only for a type
+  `go.identByName` holds of (a defined type or a pointer to one); the model's `tokIdent` (`type.go`) also takes
+  an unnamed pointer, slice or array type whose element it takes (`[]*Member`: yes), but no spec says so.
+  (2) `Value.Addr` is still `gomodel.Stuck()`, so an element `T` of a `*[]T` cannot be decoded at its own address.
+  (Done: `Value.IsNil` and `Value.Interface` of an addressable pointer `Value`, Perennial `reflect-indir-ptr`,
+  `4dcb86039`, the pin since json-routes 2026-12-04: the pointer route `unmarshalPtr` is proved over them.)
+- **Workaround.** (1) The slice route is not stated yet (`notes/json-model.md`, status). (2) A `*[]T` of values is
+  not decoded by the dispatch (decoding at a copy differs from Go: `notes/axiom-review/json-model-2026-12-04.md`, CX2).
+- **Proposed change.** (1) `tokIdent`'s spec for its recursive case (an unnamed pointer, slice or array type
+  whose element `tokIdent` takes), carried to `directlyAssignable`, `assignTo` and `Set` (a predicate
+  `tokIdentL t` in place of `identByName t`). (2) `Value.Addr` for an addressable `Value`.
 - **Status.** Open (to propose on a branch off Perennial's `lean`).
 ### Goose: a struct field named as its own type fails to compile (2026-12-03, bbolt-netscw)
 
