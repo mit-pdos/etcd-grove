@@ -1061,8 +1061,10 @@ def handlerOk (H : HttpNet GF) (a : GoString) (Rs : IProp GF) (h : GoInterface) 
 
 /-- **Before a response's commit, its headers are ready** (2026-10-23, rafthttp stage 5e): the
 header map not yet committed, holding headers of the protocol (`rhdr`), (http-boundary-fix,
-independent review, 2026-11-14) which Go carries to the client unchanged (`respHdrsOk`); nothing
-once committed. -/
+independent review, 2026-11-14) which Go carries to the client unchanged (`respHdrsOk`) but for the
+keys Go's server sets itself (`srvKeys`, of which the client's view, `srvView`, says nothing: Go's
+client deletes a `Connection: close`, `notes/axiom-review/http-connclose.md`); nothing once
+committed. -/
 def hdrsReady (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) :
     Option w64 → IProp GF
   | none => iprop(∃ hs, respHdrs wr hs ∗ ⌜(H.proto a).rhdr R hs ∧ respHdrsOk hs⌝)
