@@ -12,7 +12,7 @@ public import Perennial.Proof.math.rand.Link
 public import Perennial.Proof.time.Link
 public import Proof.github_com.anishathalye.porcupine.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Init
-public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
 public import Paxos.Proof.github_com.xiang90.paxos.Init
 public import Proof.runtime.PkgInitExt
 

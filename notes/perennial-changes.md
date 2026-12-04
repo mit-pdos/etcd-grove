@@ -17,6 +17,17 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### Goose: a struct field named as its own type fails to compile (2026-12-03, bbolt-netscw)
+
+- **Limitation.** A struct with a field whose name is the name of its type (`type Entry struct { Path []string;
+  Pair Pair }`) translates to Lean that does not compile: the field's projection `Pair'` shadows the type `Pair'`
+  in `Entry.TypeAssumptions` (`type expected, got (Pair' : Entry → netscw.Pair')`), and the rest of the package's
+  assumptions fail after it.
+- **Workaround.** `examples/bbolt/netscw`'s field is named `Item`.
+- **Proposed change.** goose names a type inside its own package's declarations unambiguously (qualified), so a
+  field of the same name does not capture it.
+- **Status.** Open.
+
 ### `math/bits.Len`'s spec leaves `Len(0)` free (2026-12-03, grpc-mem, helper mb)
 
 - **Limitation.** `math.bits.Len.spec`/`Len64.spec` say `uint.Z x < 2^l ∧ (x = 0 ∨ 2^l ≤ 2x)` (and `l ≤ 64`), so
