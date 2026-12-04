@@ -3198,3 +3198,5 @@ baseline, 345 axioms, 0 sorries, 77 opaques). `examples/go.sum` drift reverted. 
     a `.touch` file left by a crash needs its `trFile i False` taken from `crashRest` (as `walInv_crash`'s `bootFiles`).
     Same row as `_areaHeld` (`srvCrashArea`). Medium-large.
 - `wp_proofArmC`'s other sorries (B4, G14, G5, the pair row, the last case) unchanged (§ T7-M5).
+- **Verified**: full build green on fk-lean1, build `20261204-003815-885786` (66999 jobs, at `329ac5524e`); `etc/tcb-report.py
+  --check` matches the baseline (340 axioms, 0 sorries, 75 opaques = lean's); `etc/tier-check.py --check` ok (204 known).
