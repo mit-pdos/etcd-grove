@@ -983,3 +983,13 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelSize.l
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelAppend.lean AuthRoleGrantPermissionRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelSize.lean AuthRoleGrantPermissionRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelSize.lean AuthRoleGrantPermissionRequest.PbModelSize.specOwned 1
+# DowngradeRequest (enum Action, string Version): AuthenticateRequest's flat argument, unchanged (its files with the
+# first string an int32 enum; Append under the string's UTF-8 premise) (batch I).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeRequest__PbModelAppend.lean DowngradeRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeRequest__PbModelSize.lean DowngradeRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeRequest__PbModelSize.lean DowngradeRequest.PbModelSize.specOwned 1
+# AlarmResponse (Header, repeated AlarmMember): LeaseLeasesResponse's nested argument, unchanged (its files with the
+# elements AlarmMember, frozen as LeaseStatus's are) (batch I).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmResponse__PbModelAppend.lean AlarmResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmResponse__PbModelSize.lean AlarmResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmResponse__PbModelSize.lean AlarmResponse.PbModelSize.specOwned 1
