@@ -38,6 +38,8 @@ theorem membership.newMember.wp_proof
   (try wp_auto)
   ihave %Hr0nn := typedPointsto_not_null _ _ _ $$ «$r0»
   iStructNamed «$r0»
+  ihave %HraNN := typedPointsto_not_null _ _ _ $$ RaftAttributes
+  ihave %HatNN := typedPointsto_not_null _ _ _ $$ Attributes
   iStructNamed RaftAttributes
   iStructNamed Attributes
   have hstr : (us.map fun u => go!"http://" ++ u.Host') = us.map membership.urlStrOf := rfl
@@ -51,7 +53,7 @@ theorem membership.newMember.wp_proof
   iframe
   isplitl []
   · iapply ownSlice_nil
-  · ipureintro; simpa using Houtnn
+  · ipureintro; exact ⟨by simpa using Houtnn, HraNN, HatNN⟩
 
 end proof
 

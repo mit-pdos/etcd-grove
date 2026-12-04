@@ -252,6 +252,8 @@ local macro "succ_tail" : tactic => `(tactic| (
   iStructNamed Hcv
   ihave %Hmnn := typedPointsto_not_null _ _ _ $$ Member
   iStructNamed Member
+  ihave %Hra := typedPointsto_not_null _ _ _ $$ RaftAttributes
+  ihave %Hat := typedPointsto_not_null _ _ _ $$ Attributes
   iStructNamed RaftAttributes
   iStructNamed Attributes
   wp_apply (hGetNodeId.1 cc _ m) $$ [] as -
@@ -263,7 +265,7 @@ local macro "succ_tail" : tactic => `(tactic| (
   wsteps
   rw [Hvlrn, Hvnm]
   subst Hpus
-  imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
+  imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn Hra Hat $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
   · simp only [membership.ccMemberAt]
     iframe
   ihave #HbeSave : membership.beSaveOk
@@ -575,6 +577,8 @@ theorem EtcdServer.applyConfChange.wp_proof
     iStructNamed Hcv
     ihave %Hmnn := typedPointsto_not_null _ _ _ $$ Member
     iStructNamed Member
+    ihave %Hra := typedPointsto_not_null _ _ _ $$ RaftAttributes
+    ihave %Hat := typedPointsto_not_null _ _ _ $$ Attributes
     iStructNamed RaftAttributes
     iStructNamed Attributes
     wp_apply (hGetNodeId.1 cc _ m) $$ [] as -
@@ -616,7 +620,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     wsteps
     rw [Hvlrn, Hvnm]
     subst Hpus
-    imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
+    imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn Hra Hat $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
     · simp only [membership.ccMemberAt]
       iframe
     simp only [ccMembRes]
