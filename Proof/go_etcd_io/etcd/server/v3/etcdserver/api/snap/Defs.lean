@@ -190,7 +190,7 @@ directory; with the claim's coherence (`HistCoh`, `K` all of them) the current e
 `K`: the extension may reuse a removed directory's inode, whose claim keeps that directory's old entries. `.touch`,
 the `TouchDirAll` probe's name, is left out: `RemoveMatchFile`'s matchers never remove it, and a probe of a
 `.touch` directory fails (`EISDIR`) without changing it. etcd never creates a directory inside `member/snap`:
-`SaveDBFrom` writes a temporary file and links it (`snap/db.go:37-90`), `ReleaseSnapDBs` only removes files
+`SaveDBFrom` writes a temporary file and links it (`snap/db.go:39-98`), `ReleaseSnapDBs` only removes entries (it creates none)
 (`snap/snapshotter.go:45-72`), `bootstrapSnapshot`'s `TouchDirAll` probe writes and removes the file `.touch`
 (`fileutil.go`'s `IsDirWriteable`), and its `RemoveMatchFile` calls only remove. It is what lets
 `RemoveMatchFile`'s `os.Remove` of a non-canonical name be proved over this claim alone
