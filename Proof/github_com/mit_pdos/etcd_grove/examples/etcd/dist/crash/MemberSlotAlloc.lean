@@ -63,7 +63,7 @@ theorem wal_bootRes_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     · iunfold dataAreaFresh
       iexists a.ext, a.semOk, a.has, a.R, jd, nh
       iframe Hosi Hsh Habv Hdp Hdcp Hdn
-      ipureintro; exact ⟨hd.2.2.1, hd.2.2.2.1, hd.2.2.2.2⟩
+      ipureintro; exact ⟨hd.2.2.2.1, hd.2.2.2.2.1, hd.2.2.2.2.2⟩
   · iexists (WalH.mk a inferInstance default ⟨default, default, 0⟩ [] default : WalH GF)
     isplitr
     · ipureintro; exact hf.1
@@ -147,13 +147,22 @@ theorem srvCrashImage_splitK (γ : SrvRaft) (ρo : ReqNames) (id : w64) (dd : Go
   icases Him with ⟨Hv, Hrs, %hρ, Hlog, %hi, Hmv, Hci, Hconf, Hcw, Hwi, Hreg, Hfl, Hsn⟩
   icases Hsn with ⟨%γd', %γm, %c, %hsl, Hb2, Hsk, Hmn⟩
   imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩
+  -- (T7-M5) the image's files row is CS-20's, at the WAL area `a` with what the crash left there (`srvCrashRows`);
+  -- the law's `srvCrashImageRest` (lean's text) has the files at some area only: the rows are dropped here
+  ihave Hfl' : iprop(∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) $$ [Hfl]
+  · icases Hfl with ⟨%Hs, %a, Hfa, -, Hdg⟩
+    iexists Hs
+    iframe Hdg
+    iapply (srvFilesCH_A dd id σ Hs D).2
+    iexists a
+    iexact Hfa
   imodintro
   iexists γm, γd', x
   isplitr
   · ipureintro; exact hsl
   iframe Hva Hrs Hct Hsk
   iunfold srvCrashImageRest
-  iframe Hlog Hmv Hci Hconf Hcw Hwi Hreg Hfl
+  iframe Hlog Hmv Hci Hconf Hcw Hwi Hreg Hfl'
   isplitr
   · ipureintro; exact hρ
   isplitr
