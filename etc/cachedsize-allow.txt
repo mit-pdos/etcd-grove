@@ -1001,3 +1001,8 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpoint__PbModelSize.lean 
 spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterVersionSetRequest__PbModelAppend.lean ClusterVersionSetRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterVersionSetRequest__PbModelSize.lean ClusterVersionSetRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterVersionSetRequest__PbModelSize.lean ClusterVersionSetRequest.PbModelSize.specOwned 1
+# LeaseCheckpointRequest (repeated LeaseCheckpoint): LeaseLeasesResponse's nested argument, unchanged (its files
+# without the Header, the elements LeaseCheckpoint, frozen as LeaseStatus's are).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpointRequest__PbModelAppend.lean LeaseCheckpointRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpointRequest__PbModelSize.lean LeaseCheckpointRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpointRequest__PbModelSize.lean LeaseCheckpointRequest.PbModelSize.specOwned 1
