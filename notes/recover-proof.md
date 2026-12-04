@@ -400,3 +400,105 @@ importing only the callees' `Spec` files; the server Link entry comes from
 `etc/link-lean-first-server.txt` (`etc/gen-link.py --server`); the `axiom … Recover.wp_proof` lines go
 from `etc/tcb-baseline.txt` and the seven collections above, and whatever new axioms B1/B3/B4 bring
 are added to them by `--check --update` with the decision recorded.
+
+## B3 (2026-12-04): proving `MustReadMembersFromBackend` over a jsongen codec — plan, STOPPED (needs trusted text)
+
+Direction: coordinator-E, #50 7399466943 ("prove it over the backend read plus a `jsongen` codec for
+`membership.Member`, the codec approval in #85 7399234737 covers it; don't widen the trusted restatement").
+Branch `recover-b3/2026-12-04` (notes only; to be rebased onto `recover-b1v2/2026-12-04` once it exists).
+**Result: the plan finds that the proof needs trusted text the codec approval does not cover, so per the task
+nothing was implemented.** The R-B3 blocker of the second session still stands.
+
+### 1. The Go at the pin (etcd fork `d60ae0595`)
+
+`schema/membership.go:84-117`: `MustReadMembersFromBackend` → `readMembersFromBackend` (`be.ReadTx()`, `RLock`,
+deferred `RUnlock`, `UnsafeReadMembers(lg, tx)`, then `UnsafeForEach(MembersRemoved, …)` with
+`mustParseMemberIDFromBytes`) → `snapshotmeta.ReadMembers` (`schema/snapshotmeta/read.go:54-70`):
+`UnsafeForEach(Members, …)`, per entry `MustParseMemberID(k)` (`types.IDFromString`), `m :=
+&membership.Member{ID: memberID}; json.Unmarshal(v, &m)`, `members[memberID] = m`.
+
+| callee | translated | spec |
+|---|---|---|
+| `MustReadMembersFromBackend`, `readMembersFromBackend`, `UnsafeReadMembers`, `mustParseMemberIDFromBytes` | **names only** (`schema.toml`) | the axiom (B3) |
+| `snapshotmeta.ReadMembers`, `MustParseMemberID` | **with bodies** (`snapshotmeta.toml`: `*`) | none |
+| `backend.ReadTx`, `readTx.RLock/RUnlock` | yes | proved (the `GetAllAlarms` pattern) |
+| `readTx.UnsafeForEach` | yes | `backend.readTx.UnsafeForEach.spec` (proved) |
+| idle read of a tracked bucket | — | `backend.rtHeld_rbOwnIn_idle`, needs `rbClaimToks` and `P.has bi` (B5/B8's class) |
+| `types.IDFromString` | yes | `Spec/.../client/pkg/v3/types/IDFromString.lean` |
+| `json.Unmarshal(v, &m)`, target **`**Member`** | the model's (`models/encoding/json`) | `encoding.json.Unmarshal.spec` covers `*ConfigChangeContext` only |
+| `Member.JSONModelUnmarshal` (same-package mode, on `*Member`) | yes (`membership.lean:2094`) | none standalone (`jdecMember` pieces exist, `jdecMember_ConfigChangeContext`) |
+
+### 2. The codec, and the registration blocker (still standing)
+
+- What jsongen gives `Member`: in the same-package mode (`etc/goose.py`'s `jsonmodel_roots`, #24 J3) the methods
+  `JSONModelMarshal` on `Member`, `JSONModelMarshalPtr`/`JSONModelUnmarshal` on `*Member`, already translated; in
+  the regular (codec) mode a `jsonUnmarshal` with `case *membership.Member` and `case **membership.Member`
+  (`examples/models/jsonetcd/json_gen.go:65,97`; the `**T` case is the closure type `*T`'s). The fields: `id`
+  (number), embedded `RaftAttributes` (`peerURLs`, `isLearner,omitempty`), embedded `Attributes` (`name,omitempty`,
+  `clientURLs,omitempty`).
+- The model's dispatch is unchanged since the second session (`git log` of `models/encoding/json/` and
+  `jsongen_core.py`: only the READS precondition work since): `Unmarshal(data, v)` (`v2_decode.go:110`) calls `v`'s
+  `JSONModelUnmarshal` if `v`'s dynamic type has it, else `getCodec()`, which is `stuck` when no codec is registered
+  (`model.go:128-133`). `**Member` has no methods and none can be declared on it.
+- A regular-mode codec is used only once a program runs its `RegisterJSON` (`json.SetCodec`). In the main tree no
+  etcd program does (`RegisterJSON` occurs only in `vsrnet` and in the tests of `examples/models/jsonetcd`, `models/
+  internal/jsonvsr`); no etcd proof holds `codecSetWith`/`codecUnset` (only `Proof/encoding/json`, `Net/`'s rpc
+  driver, `Vr/`, `Hraft/`, `Epaxos/`).
+- So **the codec the approval covers exists but cannot be reached** from `ReadMembers`: a proof of
+  `MustReadMembersFromBackend` over the model's `json.Unmarshal` reaches `stuck`. Translating
+  `readMembersFromBackend` with bodies today would make the axiom false of the model (as found 2026-12-03).
+
+### 3. The target post, and the callers
+
+- `Recover` needs, per record, `membership.memberAt l 1 mm` with `mm` the decoded member (`ID`, `PeerURLs` and
+  elements, `IsLearner`, `Name`, `ClientURLs` and elements), i.e. the records equal to `memBucketsOk`'s `ms`, and
+  the removed map empty; this holds only under `memBucketsOk`'s UTF-8 clause (`mm.utf8Ok`, `json.Marshal`'s
+  coercion: `notes/axiom-review/members-decode.md`). The new spec's pre is the old one's with the claim tokens
+  and the table entries below; the post `membersRead … (membersOfBk bk).1` stays (`ccValidOn`,
+  `ValidateConfigurationChange.spec` are stated over `membersOfBk`) plus, under a UTF-8 premise on the decoded
+  members, the whole records (`memberAt l 1 mm`, which implies `memberReadAt`).
+- Callers of the current post: `EtcdServer.applyConfChange` (through `ValidateConfigurationChange`, which calls
+  the read: `RaftCluster__ValidateConfigurationChange.lean`, 3 uses of `membersRead`), `buildConfStateFromV3store`
+  (5 uses), and `Recover` (axiom). With the old conjunct kept, the first two need no change to their reasoning,
+  only to the pre (below).
+- A proof also needs, at every caller: **`rbClaimToks d.γB d.P membership.memberBkts`** and **`d.P.has` of both
+  buckets' infos** (`rtHeld_rbOwnIn_idle`'s premises; the axiom never needed them): B5/B8 again, now for
+  `applyConfChange`'s and `buildConfStateFromV3store`'s specs too. Whether the apply thread holds the
+  `members`/`members_removed` tokens at `applyConfChange` is unchecked.
+
+### 4. Feasibility, and what needs trusted text
+
+Not covered by the codec approval (each needs coordinator-E first):
+
+1. **Reaching a decoder for the `**Member` target** — one of:
+   - (a) **a fork rewrite of `snapshotmeta.ReadMembers`** (the code under test; the CLAUDE.md rule "maybe if a
+     self-contained part uses Go semantics Perennial does not support (marshalling)"), decoding into `m` (`*Member`,
+     dispatched to the translated `JSONModelUnmarshal`) instead of `&m`, with the JSON `null` case kept (`&m` sets
+     `m = nil` on `null`; into `m` it is a no-op): e.g. `err := json.Unmarshal(v, m)` then `m = nil` when `v` is
+     `null` up to JSON whitespace. A Go test against the original on objects, `null`, whitespace, and invalid input.
+     Smallest Lean side (no codec registration, no init resource); a fork commit and a pin bump of project etcd;
+   - (b′) the same-package mode also registering a codec at init (a change to the trusted `jsongen_core.py`, a new
+     init resource `codecUnset` through every etcd importer's `InitLinked`, and a stuck second `SetCodec` in any
+     program that registers its own);
+   - (c) a model change (`model.go`, trusted text) dispatching `**T` without a registered codec;
+   - (d) every etcd driver calling `RegisterJSON` (a driver and top-level statement change: "the driver stays
+     fixed").
+2. **`apply.memberEnc` is an opaque** (`apply/RestModel.lean:67`; with the axiom `apply.memberEnc_id_learner`), and
+   the writer `MustSaveMemberToBackend.wp_proof` (an axiom) writes `memberEnc mm`. Decoding the stored bytes needs
+   them to be the codec's encoding: `memberEnc mm := membership.memberJson …` (the definition
+   `MarshalMemberPtr.spec` already uses). That changes what the writer axiom claims (true of Go by jsongen's
+   claim, but an axiom's meaning: an `axiom`-skill entry), and makes `memberEnc_id_learner` a lemma to prove or
+   keep. (−1 opaque, possibly −1 axiom.)
+3. `membership.membersOf` (opaque, axioms `membersOfBk_empty`, `membersOf_decode`) stays as is if the post keeps
+   its `membersOfBk` conjunct, but then the proved read must still show `membersRead mp (membersOfBk bk).1`, which
+   no proof can do of an opaque beyond its two laws: `membersOfBk` would have to become the definition (the
+   decoder's fold over the bucket), retiring the opaque and both axioms but changing `ccValidOn`'s meaning and the
+   statements that use it. Without that, the old conjunct can only be given under `membersOf_decode`'s premises
+   (`membersDecode`'s witnesses distinct, UTF-8), which `applyConfChange`'s callers do not all have.
+
+Untrusted work once 1-3 are decided (estimate 1500-2500 lines): `Member.JSONModelUnmarshal`'s standalone spec
+from the `jdecMember` pieces, with a round-trip lemma `decode (memberJson mm) = mm` under `utf8Ok`; specs and
+proofs of `ReadMembers` (the `UnsafeForEach` invariant: the map so far, one fresh record per visited entry),
+`MustParseMemberID`/`mustParseMemberIDFromBytes` (over `IDFromString` and `memberKey`'s hex), `UnsafeReadMembers`,
+`readMembersFromBackend` (the `GetAllAlarms` pattern, two idle reads), `MustReadMembersFromBackend` (the `lg.Panic`
+branch unreachable); `schema.toml` translating the four; the callers' pre (claim tokens, `P.has`); Link entries.
