@@ -99,11 +99,92 @@ generator change. The room premises are gone; under coverage the one error left 
   `Sync`/`Close`'s specs, `walSync_law`, `rnDurK_enter` (03 decides, #50).
 - Ledger: `notes/specs-only/ledger.md`, 2026-12-04, "the WAL's internal no-error specs take a room premise …".
 
+## Step 3: the statements (drafted 2026-12-04, for review; ledger 2026-12-04, "`Save`, `SaveSnapshot` and `Sync` have no arm for a stuck shared handle")
+
+What each method does in Go on a stuck handle (pend empty, the tail's offset, write position and size at
+`maxBytes`; every later `pwrite` at `maxBytes` fails with `EFBIG`, nothing landed; S/ = `server/storage/wal/`):
+- **`Sync`** (S/wal.go:1368, 1341): `encoder.flush()` → `PageWriter.flush` with `bufferedBytes = 0`: no write,
+  `nil`; `unsafeNoSync` false; the covered `Fdatasync` succeeds. Returns `nil`, nothing made durable.
+- **`ReleaseLockTo`** (:1378): no write; `parseWALName` of the locks' names, `snapBefore`, the locks' `Close`
+  (errors ignored). Returns `nil` as on a live handle.
+- **`Save`** (:1489): the batch check; the empty short cut (`nil`, nothing written); else `w.drop = nil`, the
+  records (`saveEntry`/`encodeState`: each is buffered, `PageWriter.Write` under the watermark, or fails: a flush or
+  a direct page write at `maxBytes`; a failed flush empties the buffer), then `Seek(0, SeekCurrent)` = `maxBytes`
+  ≥ `SegmentSizeBytes`, so `cut`: `w.drop = nil`, `encoder.flush()` with the call's records buffered → `EFBIG`;
+  `Truncate`, `sync`, the rename are never reached. Always an error (but the short cut).
+- **`SaveSnapshot`** (:1552): as `Save`; the shared handle has a pipeline (`w.fp ≠ nil`), so `cut`: an error.
+- **`Close`** (:1423): `fp.Close()`, `sync` (`nil` as `Sync`'s), the locks' `Close`, `dirFile.Close()`: `nil`.
+- **No panic** anywhere on these paths: `PageWriter.Write`'s `copy`s stay within `buf` (`defaultBufferBytes +
+  pageBytes`), `flush`'s `pageOffset` update is arithmetic modulo `pageBytes > 0`, `write`'s metrics are counters,
+  `cut` returns before `Truncate`/`Seek`/`Rename`, `Fdatasync`'s slow-sync `Warn` is a log.
+
+The statements (`Spec/go_etcd_io/etcd/server/v3/storage/wal/`), beside the old ones, unproved and unlinked; each
+replaces its spec when its proof lands:
+- **`WAL.Sync.specSk`**: `Sync.spec`'s two arms and `(⌜walCov Sio⌝ ∗ walStuckMk γ ∗ ((⌜err = nil⌝ ∗ walOpenWS … γ
+  q) ∨ ⌜err ≠ nil⌝))`: found stuck (`nil`, the share back, no `walSyncedLb`: the failed write that made the handle
+  stuck dropped the buffered records of earlier `Save`s that did not sync), or made stuck by this call's flush
+  (step 5's handles without room; the share burned).
+- **`WAL.Save.specSk`**: `Save.spec`'s three arms and `(⌜err ≠ nil ∧ walCov Sio⌝ ∗ walStuckMk γ ∗ ∃ d, Q d)`; the
+  short cut on a stuck handle is the success arm (nothing to sync: `walMustSync H hs []` is false when `hsEmptyP hs`).
+- **`WAL.SaveSnapshot.specSk`** (the `shared` state; `pre` unchanged): `(⌜err ≠ nil ∧ walCov Sio⌝ ∗ walStuckMk γ
+  ∗ ∃ d, Q d)` added.
+- **`WAL.ReleaseLockTo.spec`, `WAL.Close.spec`: unchanged.** `ReleaseLockTo`'s stuck case is its commit over the
+  stuck handle's locks (`walTailSk` is `walTailW … TailMetaSk`, the same tail record `walInv_releaseLks` takes).
+  `Close`'s is impossible once the invariant's stuck arm holds the burned share (below): `Close` holds the whole
+  share.
+
+**The burned share** (a change to `walHdlS`, `HandleShared.lean`, not yet made): the stuck arm becomes
+`⌜walCov Sio⌝ ∗ walStuckWF … γ.inc ∗ walStuckMk γ ∗ ∃ q' : Qp, ghostVar γ.γ q' true`. The thread whose call errs
+on a stuck handle (it went stuck, or found it so) leaves its share there (`walOpenWS_releaseBurn : walShPers ∗
+walHeld γ q ∗ ⌜walCov Sio⌝ ∗ walStuckWF … ∗ walStuckMk γ ∗ (∃ q', ghostVar γ.γ q' true)? ⊢ |={⊤}=> ownMutex`,
+the shares summed when it found the handle stuck), so the error arms return no share, as the old error arms;
+a thread that succeeds on a stuck handle (`Sync`, `ReleaseLockTo`, `Save`'s short cut) releases through
+`walOpenWS_release` and gets its share back. `Close`: `walHeld γ 1` (the whole share in the invariant's locked
+arm) and the stuck arm's `q'` give `1 + q' ≤ 1`, false (`qp_add_one_not_le`). `walOpenWS_reclaim`'s `¬ walCov`
+premise then becomes removable (not needed: WalTester passes it).
+
+**What changes above the WAL** (after the review, with the proofs): the storage wrappers
+(`storage.storage.{Sync,Save,SaveSnap}.spec`) take the same arm; `walSave_law`, `walSaveSnap_law` (server,
+`RnNewStorage.lean`) gain an error arm `⌜err ≠ nil⌝ ∗ walStuckMk h.γ`, which the raft loop and the apply thread
+send to their `lg.Fatal` (the branch the batch-too-large arm already takes); `walSync_law`'s post becomes
+`walSyncedLb n ∨ walStuckMk γ` (and the `Fatal` on an error); `rnDurK_enter` (`InvWalCrashSteps.lean:537`) needs
+a stuck arm (the raft loop's `Sync` after a snapshot `Save`, `raftNode__start.lean:766`). `walClose_law`,
+`walCloseK_law`, `walRelease_law`: unchanged.
+
+## Step 3: the proof plan (sizes are estimates)
+
+1. **The burned share** (`HandleShared.lean`): `walHdlS`'s stuck arm, `walHdlS_stuck` (takes the share),
+   `walOpenWS_releaseBurn`, `walOpenWS_heldOne_stuck` (`walHeld γ 1` and a stuck arm: false); the five stuck
+   cases' `icases` patterns. ~80 lines, 0.25 session.
+2. **The stuck writer** (`TailWriterSk.lean`, new): `wal.tailWriterSk … : io.writerStreamP (wal.fileWi f) (fun _ =>
+   True) (fun ys => ⌜ys = out⌝ ∗ walTailSk … o0 out) (fun a b => ⌜a = out⌝ ∗ walTailSk … o0 out)`: an empty write
+   succeeds, any other fails at `maxBytes` with `k = 0` (`EINTR` retried). Needs `wp_tailPWriteStartSk`, the
+   `pwrite` start of `wp_tailPWriteStartW` without its stream-prefix premise `hS`, and `wp_tailPWriteFinishW` at
+   `maxBytes` (`k = 0` forced, `e = 0` impossible: `TailWriterWS.lean` has this stop). ~250 lines, 0.5-1 session.
+3. **The stuck handle with pending bytes** (`HandleStuck.lean`): `WalHS.StuckP` (`WalHS.Stuck` without `pend = []`)
+   and `walHandleSkP`, or `walHandleSk` over it with `pend = []` a separate conjunct. ~40 lines.
+4. **The callees on a stuck handle** (`CalleeSk.lean`, new; internal lemmas, not specs): `encoder.encode` over
+   `tailWriterSk` from `encode.specG` (buffered, `pend` grows; or the error, `pend = []`); `saveEntry`,
+   `encodeState`/`saveState` (`st := hs`), the `Seek` on `walTailSk` (`maxBytes`, with `64000000 ≤ maxBytes`),
+   `cut`'s first steps (`w.drop = nil`, the flush fails when `pend ≠ []`), `sync` with `pend = []` (the flush
+   writes nothing; `Fdatasync` on `walTailSk`: a `TailFdatasyncNE` variant at `TailMetaSk`, which no sync closes).
+   ~400 lines, 1-1.5 sessions. The `Fdatasync` on the stuck tail is the riskiest piece (`TailMetaSk`'s window).
+5. **The methods' stuck cases**: `Sync` ~60 lines; `Save` ~200 (the short cut's commit, the entries' loop over
+   the stuck `saveEntry`, the state record, the `Seek`, `cut`); `SaveSnapshot` ~120; `Close` ~20 (refuted, 1);
+   `ReleaseLockTo` ~150 (its body after `walHdl_open` factored into a lemma over the conjuncts `walHandleIn` and
+   `walHandleSk` share, or a copy). The commit on a stuck handle (`Save`'s and `SaveSnapshot`'s update before the
+   records) needs the tail's commit lemma at `TailMetaSk`: a risk if it uses `TailMetaW`'s facts. 1.5-2 sessions.
+6. **Above the WAL** (after review): the storage wrappers (3 × ~20 lines), the server's laws (~60), and
+   `rnDurK_enter`'s stuck arm (unknown until the review settles what it holds). 0.5-1 session, more if
+   `rnDurK_enter` needs a new invariant arm.
+
+Total: 4-6 sessions for the WAL side (1-5), plus 6.
+
 ## What is left
 
 - **`sync.specCNoErr`**: the same generalization (a closed stuck handle, `walHandleC`'s counterpart), when
   `Close` loses its room.
-- **Step 3**: the five methods on a stuck handle. Two facts found for it: (1) on a stuck handle the encoder's
+- **Step 3**: the proofs, by the plan above (statements under review). Two facts found for it: (1) on a stuck handle the encoder's
   writes must not need `tailOkW` (the failed record's lost bytes break "`out ++ xs` a prefix of the stream"),
   so the stuck writer is a stream whose every write fails at `maxBytes` with nothing landed, which needs a
   `pwrite` start lemma without the stream-prefix premise (`wp_tailPWriteStartW`'s `hS`); (2) `walSync_law`

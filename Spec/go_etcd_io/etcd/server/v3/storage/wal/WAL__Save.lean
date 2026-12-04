@@ -130,6 +130,33 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.spec (P : WalPbIn GF) (Mr 
       (⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ ∃ d : WalDur, Q d) ∨
       (⌜err ≠ GoInterface.nil ∧ maxSaveBatch < saveBatchBytes Mr es⌝ ∗ walOpenWS Sio P Mr w dir γ q) }}
 
+/-- **`Save.spec` with the stuck handle** (unit `wal-stuck`, step 3: drafted 2026-12-04 for review, not proved
+nor linked; it replaces `Save.spec` when its proof lands; ledger 2026-12-04, `notes/wal-units/stuck.md`). The three
+arms of `Save.spec`, and a fourth under coverage: the handle stuck (found so, or made so by this call's `EFBIG` at
+`maxBytes`), the update committed, the share kept by the invariant's stuck arm. On a stuck handle `Save` of an
+empty state and no entries takes the short cut (`nil`, nothing written: the success arm, with nothing to sync);
+any other `Save` errs: its records are buffered or fail, the tail's `Seek` gives `maxBytes ≥ SegmentSizeBytes`,
+and `cut`'s first `encoder.flush()` fails with `EFBIG`, nothing landed (S/wal.go:1241-1250). -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.specSk (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
+  ∀ (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (γ : WalShN) (q : Qp) (hp : Loc)
+    (hs : HardStateM) (sl : GoSlice) (esL : List Loc) (es : List EntryM) (sized : Bool)
+    (Q : WalDur → IProp GF),
+  (walCov Sio → DirFits dir ∧ ∀ b, Sio.path (child dir b)) →
+  {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walOpenWS Sio P Mr w dir γ q ∗ ⌜walCov Sio ∨ q = 1⌝ ∗
+      P.hsIn hp hs ∗ sl ↦*□ esL ∗ walEntsIn P esL es ∗ ⌜∀ e ∈ es, uint.nat e.Index' < 2 ^ 64 - 1⌝ ∗
+      ⌜∀ e ∈ es, (Mr.encEntry e).length < 2 ^ 40⌝ ∗
+      (⌜saveBatchBytes Mr es ≤ maxSaveBatch⌝ -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
+          <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [(WalOpG.save hs es).toRaw] }, COMM Q d }>) }}
+    (App (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"Save")) (Val #hp)) (Val #sl))
+  {{ (err : GoInterface), RET #err;
+      (⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q ∗ ∃ d : WalDur, Q d ∗
+          WalFs.walLenLb w dir γ.inc (d.H.length + 1) ∗
+          (⌜walMustSync (d.H.map WalOpG.toM) hs es⌝ -∗ WalFs.walSyncedLb dir γ.inc (d.H.length + 1))) ∨
+      (⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ ∃ d : WalDur, Q d) ∨
+      (⌜err ≠ GoInterface.nil ∧ maxSaveBatch < saveBatchBytes Mr es⌝ ∗ walOpenWS Sio P Mr w dir γ q) ∨
+      (⌜err ≠ GoInterface.nil ∧ walCov Sio⌝ ∗ walStuckMk γ ∗ ∃ d : WalDur, Q d) }}
+
 end spec
 
 end EtcdGrove

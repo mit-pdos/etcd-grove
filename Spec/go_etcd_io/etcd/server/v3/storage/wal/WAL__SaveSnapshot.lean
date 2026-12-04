@@ -94,6 +94,32 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.spec (P : WalPbIn 
               ownEncoder e (wal.fileWi f) c' pend' ∗
               ((∃ a b : List w8, Br a b) ∨ (∃ o : List w8, Wr o))))) }}
 
+/-- **`SaveSnapshot.spec` with the stuck handle** (unit `wal-stuck`, step 3: drafted 2026-12-04 for review, not
+proved nor linked; it replaces `SaveSnapshot.spec` when its proof lands; ledger 2026-12-04,
+`notes/wal-units/stuck.md`). The `shared` state only: the two arms of `SaveSnapshot.spec`, and a third under
+coverage: the handle stuck (found so, or made so by this call's `EFBIG` at `maxBytes`), the update committed, the
+share kept by the invariant's stuck arm. On a stuck handle it always errs: the record is buffered or fails, the
+tail's `Seek` gives `maxBytes ≥ SegmentSizeBytes` and the shared handle has a pipeline (`w.fp ≠ nil`), so `cut`,
+whose first `encoder.flush()` fails with `EFBIG`, nothing landed (S/wal.go:1552-1591, 1241-1250). The `pre` state
+(`Create`'s handle, before the WAL is shared) is `SaveSnapshot.spec`'s, unchanged. -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specSk (P : WalPbIn GF) (Mr : WalMarshal) :
+    Prop :=
+  ∀ (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (γ : WalShN) (q : Qp) (sp : Loc)
+    (md : SnapshotMetadataM) (al cs : Bool) (sized : Bool) (Q : WalDur → IProp GF),
+  {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walOpenWS Sio P Mr w dir γ q ∗
+      ⌜walCov Sio ∨ q = 1⌝ ∗ ⌜walCov Sio → DirFits dir ∧ ∀ b, Sio.path (child dir b)⌝ ∗
+      walSnapAt Mr sp md al cs ∗
+      ⌜md.Index' = W64 0 ∨ cs = true⌝ ∗ ⌜uint.nat md.Index' < 2 ^ 64 - 1⌝ ∗
+      ⌜(Mr.encSnap md al).length < 2 ^ 40⌝ ∗
+      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
+        <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [WalOpG.snap md al] }, COMM Q d }> }}
+    (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"SaveSnapshot")) (Val #sp))
+  {{ (err : GoInterface), RET #err;
+      (⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q ∗ ∃ d : WalDur, Q d ∗
+          WalFs.walLenLb w dir γ.inc (d.H.length + 1) ∗ WalFs.walSyncedLb dir γ.inc (d.H.length + 1)) ∨
+      (⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ ∃ d : WalDur, Q d) ∨
+      (⌜err ≠ GoInterface.nil ∧ walCov Sio⌝ ∗ walStuckMk γ ∗ ∃ d : WalDur, Q d) }}
+
 end spec
 
 end EtcdGrove

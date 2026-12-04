@@ -44,6 +44,24 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.spec (P : WalPbIn GF) (Mr 
       (⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q ∗ WalFs.walSyncedLb dir γ.inc n) ∨
       ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }}
 
+/-- **`Sync.spec` with the stuck handle** (unit `wal-stuck`, step 3: drafted 2026-12-04 for review, not proved
+nor linked; it replaces `Sync.spec` when its proof lands; ledger 2026-12-04, `notes/wal-units/stuck.md`). The two
+arms of `Sync.spec`, and a third under coverage, with the stuck mark: either the handle was stuck already (the
+page writer's buffer empty, so `encoder.flush()` writes nothing, and the covered `fdatasync` succeeds: `nil` and
+the share back, but no `walSyncedLb`: the failed write that made it stuck dropped the buffered records of earlier
+`Save`s that did not sync), or this call's flush crossed `maxBytes` and failed with `EFBIG` (the handle stuck
+now; the share stays with the invariant's stuck arm). -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.specSk (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
+  ∀ (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (γ : WalShN) (q : Qp) (n : Nat),
+  {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walOpenWS Sio P Mr w dir γ q ∗ ⌜walCov Sio ∨ q = 1⌝ ∗
+      WalFs.walLenLb w dir γ.inc n }}
+    (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"Sync")) (Val #()))
+  {{ (err : GoInterface), RET #err;
+      (⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q ∗ WalFs.walSyncedLb dir γ.inc n) ∨
+      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∨
+      (⌜walCov Sio⌝ ∗ walStuckMk γ ∗
+        ((⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q) ∨ ⌜err ≠ GoInterface.nil⌝)) }}
+
 end spec
 
 end EtcdGrove
