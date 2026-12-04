@@ -26,7 +26,7 @@ public import Craq.Proof.github_com.despreston.go_craq.store.kv.Init
 public import Craq.Proof.github_com.despreston.go_craq.transport.Init
 public import Craq.Proof.github_com.despreston.go_craq.transport.netrpc.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Init
-public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
 public import Proof.net.Init
 
 @[expose] public section

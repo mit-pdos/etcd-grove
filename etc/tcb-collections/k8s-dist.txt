@@ -182,7 +182,8 @@ opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque http.httpProtoAtRaw
+opaque http.httpCliP
+opaque http.httpSrvP
 opaque http.netErrRaw
 opaque http.reqCtxRaw
 opaque http.reqRestRaw

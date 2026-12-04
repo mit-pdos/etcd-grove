@@ -1,8 +1,10 @@
 /-
 **`bootstrapBackend.existFree.law`** (`fileutil.Exist` of a free name answers `false`), as a spec the server's link can name (claim #34 step 4, 2026-11-25): a law
-`bootstrapBackend.wp_proof` takes, not proved, a hypothesis of the results that reach it (`?` in the
-server's link; `Proof/.../etcdserver/BootBackendLaws.lean` says why it is open). Not a Go function.
-Lean-first.
+`bootstrapBackend.wp_proof` takes, a hypothesis of the results that reach it (`?` in the server's link).
+Proved (#85, 2026-12-04) over `fileutil.Exist.spec` at every file-extension instance,
+`bootstrapBackend.existFree_law_holds` (`Proof/.../etcdserver/BootBackendExistFree.lean`); still `?` in the
+server's link, which has no proof of `Exist` (the WAL Link's, at the extension's instances), as
+`bootFs.touchData.law`. Not a Go function. Lean-first.
 -/
 module
 
