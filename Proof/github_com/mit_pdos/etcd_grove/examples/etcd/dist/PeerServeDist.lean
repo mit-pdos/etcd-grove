@@ -6,6 +6,7 @@ etcd's peer handler served on a member machine's peer listener: an interim trust
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.PeerServeDist
+public import Proof.net.http.Axioms
 
 @[expose] public section
 
@@ -65,9 +66,30 @@ only when asked (above); `/members/hashkv` and
 `/downgrade/enabled` are what the (off) monitors of the other members would call. Go's server answers a malformed
 request with a 4xx and closes; a handler's panic is recovered by `conn.serve`.
 
+**Known gap** (2026-12-04, #85 7397578144, `notes/axiom-review/peerserve-promote-confid.md`): the argument above for
+`/members/promote/` is wrong. The promote handler's conf-change proposal (a nonzero id, a registered waiter) is not
+admitted by the KV invariant's `entryShape`/`entryWaitOk`, so this axiom is not yet true of Go for a promote request
+reaching the leader; Upamanyu decides between proving it (membership M7) and keeping promotions off peer addresses.
+
 Retired by phase 7 S5's server half over the net extension (`Server.Serve` proved over its body; landed on `lean`
 for the Net part) with the translation of `etcdhttp`, `leasehttp` and rafthttp's handlers, over S5's address facts. -/
 axiom PeerServe_dist.wp_proof : PeerServe_dist.spec (GF := GF) (hG := hG)
+
+/-- **A member's peer handler served at its peer address, over the address's HTTP protocol** (#84 track A,
+2026-12-04; a theorem, `notes/net-http-multimachine-axioms.md` §1.7): `http.Serve_ok` at the raft network's
+`HttpNet`, whose protocol at `pa` is `raftProto (netRh γn)`; `httpListenerAt` (a definition since #84 S3) is the open
+listener with the address's protocol. The model is `etcdstart.NewMember`'s `go http.Serve(l, s.RaftHandler())`. It
+retires the axiom above, and the opaque `peerHandlerRaw`, once the members' proofs take it (track B). -/
+theorem PeerServe_dist.wp_proofG : PeerServe_dist.specG (GF := GF) (hG := hG) := by
+  intro pl h pa γn τ
+  wp_start_folded as ⟨#Hp, Hl, Hh, Hs⟩
+  wp_apply (http.Serve_ok (raftHttpNet (netRh γn)) pl h pa (peerReqRes γn τ)) $$ [Hl Hh Hs] as %err -
+  · iframe Hh Hs
+    rw [show (raftHttpNet (netRh γn)).proto pa = raftProto (netRh γn) from rfl]
+    iunfold http.httpListenerAt
+    iframe Hl Hp
+  iapply HΦ
+  (try itrivial)
 
 end proof
 

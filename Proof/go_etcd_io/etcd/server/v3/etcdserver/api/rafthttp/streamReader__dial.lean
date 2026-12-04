@@ -121,7 +121,7 @@ local macro "status_switch" : tactic => `(tactic| (
     subst h410
     iexfalso
     icases Hrw with ⟨%w, %H410, -⟩
-    exact absurd rfl H410.2
+    exact absurd rfl H410.2.1
   rw [_root_.decide_eq_false (show ¬ rst = W64 410 from h410)]
   (try wp_auto)
   by_cases h200 : rst = W64 200
@@ -137,7 +137,7 @@ local macro "status_switch" : tactic => `(tactic| (
     iexists _, γk, γw
     iframe
     iframe #
-    ipureintro; exact ⟨⟨howner, streamPath_ne_probing _ _⟩, Hrdnn⟩
+    ipureintro; exact ⟨⟨howner, rfl, streamPfx_streamPath _ _⟩, Hrdnn⟩
   rw [_root_.decide_eq_false (show ¬ rst = W64 200 from h200)]
   (try wp_auto)
   ihave #Htyp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
