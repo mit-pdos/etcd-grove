@@ -1088,6 +1088,10 @@ private theorem wp_step_snapack
          (∀ dec c0 h0 g, md = .dyn dec c0 h0 g →
             md' = .dyn dec c0 h0
               ⟨uint.nat sv.Metadata'.Index', (cfgFold (effDec dec Ml) c0 D).getD g.cfg, g.fp, g.decs⟩) ∧
+         -- (2026-12-04, raft boot-pending route (A)) dynamically the fold the snapshot's configuration
+         -- (the `RawNode`'s tie after the acknowledgement)
+         (∀ dec c0 h0 g, md = .dyn dec c0 h0 g →
+            ((cfgFold (effDec dec Ml) c0 D).getD g.cfg).cfg = snapCfg sv sv.Metadata'.ConfState'.lists) ∧
          ∃ (prs : GMap w64 Loc) (pvs : GMap w64 Progress) (il : Bool), s' = { s with
            logst := ackSnapLog s.logst (appendAckM id t (e.getD ⟨W64 0, W64 0⟩)) s.term sv,
            progress := prs, prvals := pvs, isLearner := il }⌝ }} := by
@@ -1137,7 +1141,8 @@ private theorem wp_step_snapack
   ihave ⟨%Hmode, %HcsD, Hghost⟩ : ⌜(md.isDyn = false ∧ SnapAckOk γ id sv) ∨ SnapAckDyn md s sv⌝ ∗
       ⌜∀ dec c0 h0 g, md = .dyn dec c0 h0 g →
         g.fp.take (uint.nat sv.Metadata'.Index') = D ∧ ∃ cs, cfgFold (effDec dec Ml) c0 D = some cs ∧
-          cfgFold (effDec dec g.decs) c0 D = some cs⌝ ∗
+          cfgFold (effDec dec g.decs) c0 D = some cs ∧
+          cs.cfg = snapCfg sv sv.Metadata'.ConfState'.lists⌝ ∗
       ownStepGhost γ md c id s $$ [Hg Hrm]
   · cases md with
     | static =>
@@ -1191,7 +1196,7 @@ private theorem wp_step_snapack
       · ipureintro
         exact .inr ⟨Hl x Hx, Hlt, Hsnb, cs', by rw [Htake]; exact Hcs1, Hcs2⟩
       isplitr
-      · ipureintro; intro _ _ _ _ h; cases h; exact ⟨Htake, cs', Hcs0, Hcs1⟩
+      · ipureintro; intro _ _ _ _ h; cases h; exact ⟨Htake, cs', Hcs0, Hcs1, Hcs2⟩
       iexact Hghost
   have Hsnp : ∀ sv', some sv = some sv' →
       snapHit s.logst.snap sv'.Metadata'.Index' = s.logst.sat ∧
@@ -1282,13 +1287,16 @@ private theorem wp_step_snapack
           have h2 : cfgFold (effDec dec g.decs) c0 ((g.fp ++ (toPState s').log).take
             (uint.nat sv.Metadata'.Index')) = some cs'' := Hcf
           rw [Hfull] at h2; exact h2
-        obtain ⟨-, cs, HcM, HcG⟩ := HcsD dec c0 h0 g rfl
+        obtain ⟨-, cs, HcM, HcG, -⟩ := HcsD dec c0 h0 g rfl
         rw [HcG] at Hcf'
         rw [HcM, Option.some.inj Hcf']; rfl
     iapply HΦ $$ %err %s' %md'
     iframe Hphys Hghost
     ipureintro
-    exact ⟨Hwf', Hslg.2 (by msg_ne) (by msg_ne), fun h => by subst h; exact Hstp.1, Hmd2, Hs'⟩
+    refine ⟨Hwf', Hslg.2 (by msg_ne) (by msg_ne), fun h => by subst h; exact Hstp.1, Hmd2, ?_, Hs'⟩
+    intro dec c0 h0 g hmd
+    obtain ⟨-, cs, HcM, -, Hcc⟩ := HcsD dec c0 h0 g hmd
+    rw [HcM]; exact Hcc
 
 /-- (D22 S-d3a) What a snapshot's acknowledgement leaves of the log (`ackSnapLog`), the snapshot the
 pending one, `applying` at most its index, `applied` at most `applying`: the snapshot dropped, nothing
@@ -1502,6 +1510,18 @@ private theorem snapack_mode {mode : RNMode} {ca j : Nat} {cfg : CCState} {fp D 
   | static => exact h1 rfl
   | dyn dec c0 h0 _ => exact h2 dec c0 h0 _ rfl
 
+/-- (2026-12-04, raft boot-pending route (A)) The `RawNode`'s configuration tie after a snapshot's
+acknowledgement (`wp_step_snapack`'s post): the fold of the committed log is the snapshot's. -/
+private theorem snapack_tie {mode : RNMode} {ca : Nat} {cfg : CCState} {fp D : List EntryM}
+    {ds M : DecMap} {c : CfgM}
+    (h : ∀ dec c0 h0 g, mode.toG ⟨ca, cfg, fp, ds⟩ = .dyn dec c0 h0 g →
+      ((cfgFold (effDec dec M) c0 D).getD g.cfg).cfg = c) :
+    mode.isDyn = true → (mode.foldCfg M D cfg).cfg = c := by
+  intro hd
+  cases mode with
+  | static => cases hd
+  | dyn dec c0 h0 _ => exact h dec c0 h0 _ rfl
+
 /-- (2026-10-28, the decision switch) `wp_step_snapack`'s inclusion of the loan's decisions. -/
 private theorem subDecs_of {mode : RNMode} {ca : Nat} {cfg : CCState} {fp : List EntryM} {ds M : DecMap}
     (h : M ⊆ ds ∪ M ∨ mode.isDyn = false) :
@@ -1684,7 +1704,9 @@ theorem RawNode.Advance.tracedSpec_proof
         -- acknowledgement, at the snapshot's index and the fold of its committed log after it
         "%Hmd1" ∷ ⌜(sint.nat n ≤ pre.length → md1 = rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) ∧
           (pre.length < sint.nat n → md1 = rs.mode.toG
-            ⟨uint.nat l.snap.Metadata'.Index', rs.mode.foldCfg l.decs l.dlv rs.cfg, fp, ds ∪ l.decs⟩)⌝ ∗
+            ⟨uint.nat l.snap.Metadata'.Index', rs.mode.foldCfg l.decs l.dlv rs.cfg, fp, ds ∪ l.decs⟩ ∧
+            -- (2026-12-04, raft boot-pending route (A)) and the configuration tie at `cf1`
+            (rs.mode.isDyn = true → (rs.mode.foldCfg l.decs l.dlv rs.cfg).cfg = cf1))⌝ ∗
         "Hsteps" ∷ rnv.stepsOnAdvance' ↦* steps1 ∗
         "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (steps.length : Int)⌝ ∗
         "%Hsteps1" ∷ ⌜steps1.length = steps.length ∧
@@ -1898,7 +1920,7 @@ theorem RawNode.Advance.tracedSpec_proof
             (fun hd => ⟨Happ1, fun _ => by rw [Hpv1]; rfl, Hdlen', Hdlast, Hcm1⟩)
             l.decs HlDf (subDecs_of Hsub) (RNMode.toG_tie Hcftie)
             (by tr_none) $$ [$Hphys $Hghost $Hmin $Hlc1 $Hdl] as %err %s2 %md2 ⟨Hphys, Hghost, %Hst2⟩
-          obtain ⟨Hwf2, Hlg2, Hmds, Hmdd, prs2, pvs2, il2, Hs2⟩ := Hst2
+          obtain ⟨Hwf2, Hlg2, Hmds, Hmdd, Hmdc, prs2, pvs2, il2, Hs2⟩ := Hst2
           have Hmd2 := snapack_mode Hmds Hmdd
           have Hl2 : s2.logst =
               ackSnapLog s1.logst (appendAckM id tA (eA.getD ⟨W64 0, W64 0⟩)) s1.term l.snap := by
@@ -1923,7 +1945,7 @@ theorem RawNode.Advance.tracedSpec_proof
             snapCfg l.snap l.snap.Metadata'.ConfState'.lists, md2
           iframe
           ipureintro
-          refine ⟨⟨fun h => absurd h (by omega), fun _ => Hmd2⟩, by word,
+          refine ⟨⟨fun h => absurd h (by omega), fun _ => ⟨Hmd2, snapack_tie Hmdc⟩⟩, by word,
             ⟨by rw [List.length_set]; exact Hsteps1.1, ?_⟩, Hwf2,
             ⟨b6.trans Hs1.1, b7.trans Hs1.2.1, b8.trans Hs1.2.2.1,
               fun h => absurd h (by omega), fun _ => ⟨fun _ => b1, b4, b5, b2, b3, b12.trans Hlt1,
@@ -2049,7 +2071,7 @@ theorem RawNode.Advance.tracedSpec_proof
             (fun hd => ⟨Happ1, Hsnb1, Hdlen', Hdlast, Hcm1⟩)
             l.decs HlDf (subDecs_of Hsub) (RNMode.toG_tie Hcftie)
             (by tr_none) $$ [$Hphys $Hghost $Hmin $Hlc1 $Hdl] as %err %s2' %md2 ⟨Hphys, Hghost, %Hst2⟩
-          obtain ⟨Hwf2, Hlg2, Hmds, Hmdd, prs2, pvs2, il2, Hs2'⟩ := Hst2
+          obtain ⟨Hwf2, Hlg2, Hmds, Hmdd, Hmdc, prs2, pvs2, il2, Hs2'⟩ := Hst2
           have Hmd2 := snapack_mode Hmds Hmdd
           have Hl2' : s2'.logst =
               ackSnapLog s1.logst (appendAckM id tA (eA.getD ⟨W64 0, W64 0⟩)) s1.term l.snap := by
@@ -2074,7 +2096,7 @@ theorem RawNode.Advance.tracedSpec_proof
             snapCfg l.snap l.snap.Metadata'.ConfState'.lists, md2
           iframe
           ipureintro
-          refine ⟨⟨fun h => absurd h (by omega), fun _ => Hmd2⟩, by word,
+          refine ⟨⟨fun h => absurd h (by omega), fun _ => ⟨Hmd2, snapack_tie Hmdc⟩⟩, by word,
             ⟨by rw [List.length_set]; exact Hsteps1.1, ?_⟩, Hwf2,
             ⟨b6.trans Hs1.1, b7.trans Hs1.2.1, b8.trans Hs1.2.2.1,
               fun h => absurd h (by omega),
@@ -2123,8 +2145,9 @@ theorem RawNode.Advance.tracedSpec_proof
       -- (U3c) the configuration index after: dynamically the snapshot's, statically unmoved
       obtain ⟨CA, HCA⟩ : ∃ CA : Nat, CA = if rs.mode.isDyn then l.dlv.length else rs.capplied :=
         ⟨_, rfl⟩
+      have Htie1 := (Hmd1.2 Hgt).2
       have Hmdf : md1 = rs.mode.toG ⟨CA, rs.mode.foldCfg l.decs l.dlv rs.cfg, fp, ds ∪ l.decs⟩ := by
-        rw [Hmd1.2 Hgt]
+        rw [(Hmd1.2 Hgt).1]
         cases hm : rs.mode.isDyn
         · exact RNMode.toG_static hm _ _
         · rw [HCA, if_pos hm, Hdll]; rfl
@@ -2199,7 +2222,7 @@ theorem RawNode.Advance.tracedSpec_proof
       iapply HΦ $$ %s1.term %CA
       rw [advRS_some _ _ hsl]
       isplitl
-      · iapply ownRawNode_intro γ rn id
+      · iapply ownRawNode_intro (Hcftie := Htie1) γ rn id
           { rs with
               steps := [], term := s1.term, capplied := CA, flw := false, slent := none,
               unpersisted := [], delivered := l.dlv, cfg := rs.mode.foldCfg l.decs l.dlv rs.cfg }
@@ -2566,7 +2589,7 @@ theorem RawNode.Advance.tracedSpec_proof
       exact ⟨by omega, Hfit⟩
     wp_apply wp_step_pending_g wp_raft_Step γ cf _ rnv.raft' id s1 mm st p rs.bw Hwf1 Hpok
       Hack (Hs1.2.1.trans Hunp') Hnw1
-      (by rw [Hsg1.2.2, ← Hrs_unst]; exact Hunst0) Hpf1 Hpre1 rs.delivered
+      (by rw [Hsg1.2.2, ← Hrs_unst]; exact Hunst0) Hpf1 (RNMode.toG_tie Hcftie) Hpre1 rs.delivered
       (by rw [Hsg1.2.2]; exact Hgtr) HtB1
       $$ [$Hphys $Hghost $Hmin $Hpm $Hlc1 $Hbw $Hrntr] as %err %s2 %md2 ⟨Hphys, Hghost, Hrntr, %Hst2⟩
     obtain ⟨Hwf2, Hout2, Hns2, Hna2, Ha2, Hu2, Hsn2, Ht2, Hps2, Hpv2, Hsd2, Hsg2, Hsg2', Hsg2'', Hrl2,

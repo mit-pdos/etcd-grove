@@ -384,6 +384,8 @@ def ownRawNodeAt (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RSta
   "%Hphs" ∷ ⌜PhsOk rs s⌝ ∗
   "%Hgtr" ∷ ⌜s.gh.tr = γ.reTrace⌝ ∗
   "%Hglq" ∷ ⌜s.gh.lq = []⌝ ∗
+  -- (2026-12-04, raft boot-pending route (A)) as `ownRawNode`'s
+  "%Hcftie" ∷ ⌜rs.mode.isDyn = true → rs.cfg.cfg = cf⌝ ∗
   "Hrntr" ∷ rnTrace γ rnv.raft' id cf rs.delivered s ∗
   -- (#33 S3c) the protocol reading, and the harness's scope at `sc`
   "%Hps" ∷ ⌜toRState rs fp s = r⌝ ∗

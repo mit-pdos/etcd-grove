@@ -85,6 +85,123 @@ instance confAt_timeless (γ : Cluster) (k : Nat) (m : Membership) :
     Timeless (confAt (GF := GF) γ k m) := by
   unfold confAt; exact ApiImpl.confAtU_timeless γ k m
 
+/-! ## Boot-pending (2026-12-04, `notes/raft-bootpend.md`; ledger entry of that date)
+
+A node restarted from a conf state recorded part-way through the bootstrap log (etcd's
+`buildConfStateFromV3store` after a crash with the backend's consistent index `k` below the bootstrap
+log's length): its tracker the first `k` voters of the bootstrap log, none at `k = 0`, while the
+cluster's membership at `k` is the whole log's. The node cannot campaign (the bootstrap entries past
+`k` are committed and unapplied: `hasUnappliedConfChanges`), and its client replays the bootstrap
+entries `k+1, …` through `node.ApplyConfChange`, each adding its voter, the last reaching the cluster's
+membership. -/
+
+/-- **The bootstrap log's first `k` voters**, as a simple membership. -/
+def bootPfx (γ : Cluster) (k : Nat) : Membership :=
+  Membership.simple (GMap.listToSet (γ.bootVoters.take k))
+
+/-- **Boot-pending at `k`** (pure): the membership `m` is the bootstrap log's first `k` voters, short of
+the whole log. -/
+def bootPend (γ : Cluster) (k : Nat) (m : Membership) : Prop :=
+  k < γ.bootLen ∧ m = bootPfx γ k
+
+/-- **A configuration view a node may hold at `(a, m)`** (persistent): the membership after the first
+`a` committed entries (`confAt`), or boot-pending at `a` (`bootPend`). -/
+def confView (γ : Cluster) (a : Nat) (m : Membership) : IProp GF :=
+  iprop(confAt γ a m ∨ ⌜bootPend γ a m⌝)
+
+/-- (2026-12-04, boot-pending) **The bootstrap log's voters are its peers**: a committed log of the
+bootstrap log's length that is a bootstrap log of the peers `ps` (`BootLog`, `cluster_alloc`'s
+premise) is the cluster's, whose voters are `ps`. -/
+private theorem bootVoters_of_strip (γ : Cluster) {ps : List w64} {ctxs : List (List w8)}
+    {boot : List LogEntry} (hB : BootLog ps ctxs boot) (hs : strip γ.raft.reBoot = boot) :
+    γ.bootVoters = ps := by
+  obtain ⟨hl, -, hk⟩ := hB
+  unfold Cluster.bootVoters
+  apply List.ext_getElem?
+  intro k
+  rw [List.getElem?_map]
+  cases hr : γ.raft.reBoot[k]? with
+  | none =>
+    have h1 : γ.raft.reBoot.length ≤ k := List.getElem?_eq_none_iff.mp hr
+    have h2 : γ.raft.reBoot.length = ps.length := by rw [← ApiImpl.strip_length, hs, hl]
+    exact (List.getElem?_eq_none_iff.mpr (by omega)).symm
+  | some e =>
+    have hb : boot[k]? = some (LogEntry.ofEntryM e) := by
+      rw [← hs]; unfold strip; rw [List.getElem?_map, hr]; rfl
+    obtain ⟨id, ctx, hp, -, -, -, hm⟩ := hk k _ hb
+    have hd : ccDecodeV1 e.Data' = some ⟨W32 0, id, ctx, W64 0⟩ := hm
+    rw [hp]
+    show some (((ccDecodeV1 e.Data').map (·.nodeId)).getD (W64 0)) = some id
+    rw [hd]
+    rfl
+
+theorem bootVoters_bootLog (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w64)
+    (ctxs : List (List w8)) (boot : List LogEntry) (HE : ↑N ⊆ E) :
+    BootLog ps ctxs boot → boot.length = γ.bootLen →
+    ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ boot ={E}=∗ ⌜γ.bootVoters = ps⌝ := by
+  intro hB hlen
+  unfold Cluster.bootLen at hlen
+  unfold isCluster ApiImpl.isClusterU isCommittedLogLb
+  haveI := ApiImpl.clusterInv_persistent (GF := GF) γ N
+  haveI := ApiImpl.isCommittedLogLb_persistent (GF := GF) γ boot
+  iintro ⟨-, #Hci, -⟩ #Hlb
+  ihave Hc := ApiImpl.api_committed_cert γ N E HE boot $$ Hci Hlb
+  imod Hc with (%Hnil | ⟨%P, %HP, -, Hj⟩)
+  · imodintro; ipureintro
+    apply bootVoters_of_strip γ hB
+    subst Hnil
+    have h0 : γ.raft.reBoot = [] := by
+      cases h : γ.raft.reBoot with
+      | nil => rfl
+      | cons _ _ => rw [h] at hlen; simp at hlen
+    rw [h0]; rfl
+  · icases Hj with (%Hb | ⟨%t, %n, %G, %ldr, #Hcq, %HG, -⟩)
+    · imodintro; ipureintro
+      apply bootVoters_of_strip γ hB
+      obtain ⟨Hpre, -⟩ := HP
+      rw [Hb.1] at Hpre
+      exact (Hpre.eq_of_length (by rw [ApiImpl.strip_length]; exact hlen)).symm
+    · ihave %Hbt := cq_boot γ.raft t n G $$ Hcq
+      imodintro; ipureintro
+      apply bootVoters_of_strip γ hB
+      obtain ⟨Hpre, -⟩ := HP
+      subst HG
+      have hle := Hpre.length_le
+      rw [ApiImpl.strip_length, List.length_take] at hle
+      have hbg := Hbt.1.length_le
+      have h2 : γ.raft.reBoot <+: G.take (uint.Z n).toNat :=
+        List.prefix_of_prefix_length_le Hbt.1 (List.take_prefix _ _)
+          (by rw [List.length_take]; omega)
+      have h3 := ApiImpl.strip_prefix h2
+      have h4 : strip γ.raft.reBoot <+: boot :=
+        List.prefix_of_prefix_length_le h3 Hpre (by rw [ApiImpl.strip_length]; omega)
+      exact h4.eq_of_length (by rw [ApiImpl.strip_length]; omega)
+
+/-- (2026-12-04, boot-pending; etcd-grove-03's review (D)) **A boot-pending membership is not the
+whole bootstrap log's**, the bootstrap log's voters distinct: the voter at position `k` is missing. -/
+theorem bootPend_ne_full (γ : Cluster) (k : Nat) (m : Membership) :
+    γ.bootVoters.Nodup → bootPend γ k m → m ≠ bootPfx γ γ.bootLen := by
+  intro hnd ⟨hk, hm⟩ heq
+  subst hm
+  have hl := γ.bootVoters_length
+  have hk' : k < γ.bootVoters.length := by omega
+  have hin : γ.bootVoters[k] ∈ GMap.listToSet (γ.bootVoters.take γ.bootLen) := by
+    rw [← hl, List.take_length]
+    exact (GMap.elem_of_list_to_set _ _).2 (List.getElem_mem hk')
+  have hv := congrArg Membership.voters heq
+  unfold bootPfx Membership.simple at hv
+  simp only at hv
+  rw [← hv] at hin
+  have hin' := (GMap.elem_of_list_to_set _ _).1 hin
+  have hd : γ.bootVoters[k] ∈ γ.bootVoters.drop k := by
+    rw [List.drop_eq_getElem_cons hk']; exact List.mem_cons_self
+  rw [← List.take_append_drop k γ.bootVoters] at hnd
+  exact (List.nodup_append.1 hnd).2.2 _ hin' _ hd rfl
+
+instance confView_persistent (γ : Cluster) (a : Nat) (m : Membership) :
+    Persistent (confView (GF := GF) γ a m) := by
+  unfold confView; infer_instance
+
 end api
 
 section apiHeap
@@ -97,17 +214,33 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 moves and `node.Advance` checks. Separate from the `Ready` loop's token (`nodeDriver`): an application
 may apply the conf changes on another goroutine than its `Ready` loop (etcd's server applies them on
 its apply goroutine, and hands the view back before `Advance`). (2026-10-30, stage R3: moved here
-from `InvNode.lean`, with the configuration it names, `confAt`, `nodeConfig_confAt`.) -/
+from `InvNode.lean`, with the configuration it names, `confAt`, `nodeConfig_confAt`.) (2026-12-04,
+boot-pending) The view's membership is the node's tracker: the cluster's at the view's index, or
+boot-pending there (`confView`). -/
 @[no_expose] def nodeConfig (n : NodeH) (γ : Cluster) (N : Namespace) (v : ConfigView) : IProp GF :=
-  iprop(ApiImpl.nodeConfig n γ N v ∗ ApiImpl.confAtU γ v.applied v.membership)
+  iprop(ApiImpl.nodeConfig n γ N v ∗ confView γ v.applied v.membership)
 
-/-- (2026-10-30, stage R3) **A node's view is the cluster's configuration** at its applied index. -/
-theorem nodeConfig_confAt (n : NodeH) (γ : Cluster) (N : Namespace) (v : ConfigView) :
-    nodeConfig (GF := GF) n γ N v ⊢ nodeConfig n γ N v ∗ confAt γ v.applied v.membership := by
-  haveI := ApiImpl.confAtU_persistent (GF := GF) γ v.applied v.membership
-  unfold nodeConfig confAt
+/-- (2026-12-04, boot-pending; until then `nodeConfig_confAt`, every view the cluster's) **A node's
+view is a configuration view** at its applied index (`confView`). -/
+theorem nodeConfig_confView (n : NodeH) (γ : Cluster) (N : Namespace) (v : ConfigView) :
+    nodeConfig (GF := GF) n γ N v ⊢ nodeConfig n γ N v ∗ confView γ v.applied v.membership := by
+  unfold nodeConfig
   iintro ⟨H, #Hc⟩
   iframe H Hc
+
+/-- (2026-10-30, stage R3; 2026-12-04, past the bootstrap log) **A node's view past the bootstrap log
+is the cluster's configuration** at its applied index. -/
+theorem nodeConfig_confAt (n : NodeH) (γ : Cluster) (N : Namespace) (v : ConfigView) :
+    γ.bootLen ≤ v.applied →
+    nodeConfig (GF := GF) n γ N v ⊢ nodeConfig n γ N v ∗ confAt γ v.applied v.membership := by
+  intro hb
+  unfold nodeConfig confView
+  iintro ⟨H, #Hc⟩
+  icases Hc with (#Hc | %Hp)
+  · isplitl [H]
+    · iframe H; ileft; iexact Hc
+    · iexact Hc
+  · exact absurd Hp.1 (by omega)
 
 end apiHeap
 

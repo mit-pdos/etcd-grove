@@ -889,12 +889,15 @@ theorem RawNode.Bootstrap.wp_proof
         iframe Hgr
         isplitr
         · ipureintro
-          refine ⟨HD, ?_, Hnl0⟩
-          rw [Hdiff, R7]; rfl
+          exact ⟨HD, Hnl0⟩
         isplitr; · iapply decLb_empty
         iframe Hcl' Hlw Hxw
       icases ownRaftPhysC_inprogress_pos _ _ _ _ $$ Hphys with ⟨%HipB, Hphys⟩
-      iapply ownRawNode_intro_tr γ rn id
+      -- (2026-12-04, raft boot-pending route (A)) the configuration tie, `ownRawNode`'s
+      have Hcft : (cfgState (GMap.listToSet ps) ∅).cfg = CfgM.simple γ.reCfg
+          (domSet ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState).progress \ γ.reCfg) := by
+        rw [Hdiff, R7]; rfl
+      iapply ownRawNode_intro_tr (Hcftie := fun _ => Hcft) γ rn id
           { delivered := [], unpersisted := [], steps := [], term := W64 1,
             storage := interface.ok si, sn := s.gh.sn, mode := .dyn dec (cfgState (GMap.listToSet ps) ∅) h0 h1,
             cfg := cfgState (GMap.listToSet ps) ∅, tc := W64 1 }

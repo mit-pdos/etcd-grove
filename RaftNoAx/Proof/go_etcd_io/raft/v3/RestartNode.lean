@@ -398,6 +398,13 @@ private theorem wp_RestartNode_impl
   ihave #Hci' := Hci
   iunfold clusterInv at Hci'
   icases Hci' with ⟨%HNs, #Hcinv, -, -⟩
+  -- (2026-12-04, boot-pending) **OPEN (`notes/raft-bootpend.md`, item 2)**: the restart at a
+  -- boot-pending view needs `ownRawNode`'s ghost configuration apart from `rs.cfg`; a `sorry` on the
+  -- work-in-progress branch only (never on `raft-bootpend/2026-12-04` or `lean`)
+  iunfold EtcdGrove.confView at Hconf
+  icases Hconf with (#Hconf | %Hbp)
+  rotate_left
+  · sorry -- BOOTPEND item 2 (open): the restart at a boot-pending view
   -- the configuration point: the cluster's mode, a valid restorable membership
   iunfold EtcdGrove.confAt at Hconf
   ihave %Hval := confAt_valid_impl γ a m $$ Hconf
@@ -858,7 +865,7 @@ private theorem wp_RestartNode_impl
     iapply (ownStepGhost_dyn γ.raft noDec (stOf c0m) h0 g (stOf m).cfg cv.ID' s1).2
     isplitr
     · ipureintro
-      refine ⟨HD, rfl, ⟨by show s.gh.ns = _; rw [Hgh, Hns], by show s.gh.tr = _; rw [Hgh, HtrG],
+      refine ⟨HD, ⟨by show s.gh.ns = _; rw [Hgh, Hns], by show s.gh.tr = _; rw [Hgh, HtrG],
         fun m _ => MsgTrOk.of_none HtrG m⟩⟩
     isplitr; · iexact HMA
     isplitl [Hg]
@@ -1229,7 +1236,7 @@ private theorem wp_RestartNode_impl
       iframe Hcap2 Hcamlb
       iexists _
       iframe Hccq1 Hccq2
-    iexact Hconf
+    unfold EtcdGrove.confView EtcdGrove.confAt; ileft; iexact Hconf
   iunfold EtcdGrove.nodeRunning
   unfold nodeRunning
   try dsimp only

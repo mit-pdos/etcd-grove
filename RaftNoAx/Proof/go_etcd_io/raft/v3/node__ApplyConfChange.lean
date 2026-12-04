@@ -343,10 +343,24 @@ private theorem node.wp_ApplyConfChange_impl
   unfold EtcdGrove.node.ApplyConfChange.spec EtcdGrove.Cluster EtcdGrove.NodeH EtcdGrove.NodeH.loc EtcdGrove.Membership.applyChange
     EtcdGrove.deliveredLogLb EtcdGrove.isCluster EtcdGrove.confDecided EtcdGrove.isNode
     EtcdGrove.nodeConfig EtcdGrove.nodeStopped
-  intro n γ N id c o o' l k e v m' Hk He Hcc Hap' Hap Htrk
+  intro n γ N id c o o' l k e v m' Hk Hbk He Hcc Htrk
   haveI := ApiImpl.confAtU_persistent (GF := GF) γ v.applied v.membership
   haveI := EtcdGrove.confAt_persistent (GF := GF) γ k v.membership
-  iintro %Φ ⟨#Hinit, -, #Hcl, #Hdec, Hcc0, ⟨Hcfg, #Hca⟩, #Hdl, #Hsk⟩ HΦ
+  haveI := EtcdGrove.confView_persistent (GF := GF) γ v.applied v.membership
+  iintro %Φ ⟨#Hinit, -, #Hcl, #Hdec, Hcc0, ⟨Hcfg, #Hca⟩, #Hdl, Hor⟩ HΦ
+  -- (2026-12-04, boot-pending) **OPEN (`notes/raft-bootpend.md`, item 2)**: the boot disjunct (the
+  -- tracker the bootstrap log's prefix, the ghost configuration the cluster's) needs `ownRawNode`'s
+  -- ghost configuration apart from `rs.cfg`; a `sorry` on the work-in-progress branch only
+  icases Hor with (⟨#Hsk, %Haps⟩ | ⟨%Hbt, -⟩)
+  rotate_left
+  · sorry -- BOOTPEND item 2 (open): `ApplyConfChange` of a bootstrap entry at a boot-pending view
+  obtain ⟨Hap, Hap'⟩ := Haps
+  -- the view at `v.applied` the cluster's, or boot-pending there at `k` itself (`Hbk`)
+  ihave #Hca : ApiImpl.confAtU γ v.applied v.membership $$ []
+  · iunfold EtcdGrove.confView at Hca
+    icases Hca with (#Hca | %Hbp)
+    · iunfold EtcdGrove.confAt at Hca; iexact Hca
+    · rw [Hbk Hbp]; iunfold EtcdGrove.confAt at Hsk; iexact Hsk
   -- (2026-10-30, stage R3) the configuration after the entry
   ihave Hdec1 : EtcdGrove.confDecided (GF := GF) γ k (.apply o') $$ []
   · unfold EtcdGrove.confDecided; iexact Hdec
@@ -444,7 +458,7 @@ private theorem node.wp_ApplyConfChange_impl
       iexists γn, id1
       iframe Hn1 Htab1 Hcf'
       ipureintro; exact ⟨Hnok, Hdy, Hg'⟩
-    iunfold EtcdGrove.confAt at Hca'
+    unfold EtcdGrove.confView; ileft
     iexact Hca'
   ipureintro
   have := confStateIs_of_ok cs _ Hok

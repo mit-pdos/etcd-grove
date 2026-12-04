@@ -78,7 +78,7 @@ the log; the configuration index moves once, by the advance. -/
 theorem StepCD.trans_leave {c : CfgM} {id : w64} {B : Int} {m : MessageM} {s s1 s' : NState}
     {recv : List Msg}
     (h1 : StepCD c id B m s [] s1) (h2 : StepCD c id B leaveMsgM s1 recv s')
-    (Hrl : s1.role = .leader) (Hbase : (toPState s1).base = (toPState s).base)
+    (Hrl : s1.role = .leader) (Hrl0 : s.role = .leader) (Hbase : (toPState s1).base = (toPState s).base)
     (Happl : s'.logst.applied = s1.logst.applied)
     (Hbound : plogLastIndexZ (toPState s1).base (toPState s1).log + 2 ^ 61 < 2 ^ 64) :
     StepCD c id B m s recv s' := by
@@ -86,12 +86,13 @@ theorem StepCD.trans_leave {c : CfgM} {id : w64} {B : Int} {m : MessageM} {s s1 
   have hty2 : leaveMsgM.Type' = MsgProp := rfl
   have hd1 : DynHyp dec m s s1 g :=
     ⟨hd.1, hd.2.1, hd.2.2.1, fun h => Happl ▸ hd.2.2.2.1 h, hd.2.2.2.2⟩
-  obtain ⟨cidx1, hcm1, hr1⟩ := h1.2 Adm dec g hc hd1
+  have hc : g.cfg.cfg = c := BootFol.cfg_of hc (by rw [Hrl0]; decide)
+  obtain ⟨cidx1, hcm1, hr1⟩ := h1.2 Adm dec g (.inl hc) hd1
   have hd2 : DynHyp dec leaveMsgM s1 s' { g with cidx := cidx1 } :=
     ⟨by rw [hty2]; w32_ne, fun h => absurd (Hrl.symm.trans h) (by decide),
      by rw [Hbase]; exact hd.2.2.1, fun h => absurd (hty2.symm.trans h) (by w32_ne),
      fun _ => Hbound⟩
-  obtain ⟨cidx2, hcm2, hr2⟩ := h2.2 Adm dec { g with cidx := cidx1 } hc hd2
+  obtain ⟨cidx2, hcm2, hr2⟩ := h2.2 Adm dec { g with cidx := cidx1 } (.inl hc) hd2
   have hc2 : cidx2 = cidx1 := by
     rcases hcm2 with h | ⟨h, -⟩
     · exact h
@@ -370,7 +371,8 @@ theorem wp_Step_MsgStorageApplyResp {nc : Bool} (_P : raft.Step.Postulates (GF :
       isplitl [Hrcb]
       · iintro %Hlt; iapply Hrcb; ipureintro; exact Hlt
       ipureintro
-      refine ⟨StepCD.trans_leave Hst1 Hst2 Hrl (by rw [Hps1]) Happl2 Hbound,
+      refine ⟨StepCD.trans_leave Hst1 Hst2 Hrl
+        (by first | exact Hrole1 ▸ Hrl | exact Hrole1.symm ▸ Hrl | simp_all) (by rw [Hps1]) Happl2 Hbound,
         .inr ⟨e, by simp, Happl2.trans Happ1⟩, fun e0 He0 => ?_, rfl,
         fun h => h.elim (fun h => by rw [Htr (by simp) Hal] at h; cases h)
           (fun h => by unfold AckScope at h; rw [h] at Hal; cases Hal)⟩

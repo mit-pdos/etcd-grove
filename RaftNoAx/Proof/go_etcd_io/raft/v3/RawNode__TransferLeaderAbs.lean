@@ -248,7 +248,7 @@ theorem RawNode.TransferLeader.wp_absProof
   obtain ⟨Hrsc, Hcin, -, Hxs⟩ := Hscp
   obtain ⟨-, Hprev, -, Hnsq⟩ := Hrsc.2.2.2.2.1 hsn
   icases ownRaftPhysC_ackScope cf rnv.raft' id s $$ Hphys with ⟨%Hal0, Hphys⟩
-  icases ownStepGhost_cfgScope γ rs fp _ cf id s $$ Hghost with ⟨%Hcfm, Hghost⟩
+  icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
   icases ownRaftPhysC_trkDoms cf rnv.raft' id s $$ Hphys with ⟨%Htd, Hphys⟩
   have Hcfe : rs.cfg.cfg = cf := Hcfm.2 Hcin.2.2.2
   have Hal : AckScope cf := by
@@ -277,7 +277,7 @@ theorem RawNode.TransferLeader.wp_absProof
     (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
     (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
     (⟨fun h => absurd h (by msg_ne), fun h => absurd h (by msg_ne), fun _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩⟩ : RestMsgOk s _ [] []) Hwf
-    (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne)) (fun h => absurd h (by msg_ne))
+    (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by msg_ne))
     (by tr_none) Hal $$ [$Hphys $Hghost $Hlc1 Hcr Hm]
   · -- the message: no entries, no `Context`, no snapshot
     have hP : (W32 13 : w32) ≠ MsgProp := by simp [MsgProp]

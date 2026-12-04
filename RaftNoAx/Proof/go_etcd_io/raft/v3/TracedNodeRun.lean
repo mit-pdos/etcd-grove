@@ -166,7 +166,7 @@ theorem wp_rn_raft_Step_prop_g (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
     obtain ⟨Hnorm, Htcb, Hfit⟩ := Htr (by rw [HtrG]; simp)
     iintro %Φ ⟨#Hpkg, Hrn, #Hr, Hm, #Hmsg, Htk, Hlc⟩ HΦ
     imod ownRawNode_trNoLoan γ rn id rs γd HtrG $$ Hrn with ⟨%Hfacts, Hrn⟩
-    have hb' : stepBundle_traced.onG (GF := GF) (hG := hG)
+    have hb' : stepBundle_traced.onGT (GF := GF) (hG := hG)
         (fun γ ents s m => PropAny γ ents s m ∧ StepNodeOk s m) :=
       stepBundle_traced.onG_of_statement hb (fun _ _ _ m hp =>
         ⟨hp.2, fun _ => ⟨hp.1.2.1, hp.1.2.2.1⟩, fun h => absurd (hp.1.1.symm.trans h)
@@ -242,7 +242,7 @@ theorem wp_rn_raft_Step_net_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
         ownRawNode γ rn id { rs with term := t } ∗
         ⌜uint.Z rs.term ≤ uint.Z t ∧ uint.Z t ≤ uint.Z rs.tc ∧
           uint.Z t ≤ max (uint.Z rs.term) (uint.Z st.msg.Term')⌝ }} := by
-  have hb : stepBundle_traced.on (GF := GF) (hG := hG) (fun s m => TrRcv m.Type' ∧ PrvalsOk s ∧
+  have hb : stepBundle_traced.onT (GF := GF) (hG := hG) (fun s m => TrRcv m.Type' ∧ PrvalsOk s ∧
       domSet s.prvals = domSet s.progress ∧ (m.Type' = MsgAppResp → m.From' ∈ domSet s.progress) ∧
       (m.Type' = MsgUnreachable → m.Term' = W64 0)) :=
     stepBundle_traced.on_of_statement hb0 (fun _ _ hp =>
@@ -330,7 +330,7 @@ theorem wp_rn_raft_Step_net_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
       TrNoSnap s.gh.tr s.logst : IProp GF) $$ [Hcap Htok]
   · iframe Hcap Htok Hmc Hnosnap
   imod hb γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf rnv.raft' id s m ents sn ctx rsp γd
-      (fun _ => True) bt ⟨Hnt, Hsno.1, Hsno.2, Hfromp, Hut⟩ Htr Hscope.1 Hcqe.symm (TrRcv.stepEndTy Hnt) Hwf
+      (fun _ => True) bt ⟨Hnt, Hsno.1, Hsno.2, Hfromp, Hut⟩ (RNMode.toG_tie Hcftie) Htr Hscope.1 Hcqe.symm (TrRcv.stepEndTy Hnt) Hwf
       (fun h => by rcases h with h | h | h <;> exact absurd h (by trrcv_ne Hnt))
       (fun h => absurd h (by trrcv_ne Hnt))
       Hto'
@@ -343,7 +343,7 @@ theorem wp_rn_raft_Step_net_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
         (fun s' => iprop(⌜OutTyStep s s'⌝ ∗ ∃ bt' : Bool, ⌜bt = true → bt' = true⌝ ∗
           trCapB s.gh.tr γ rnv.raft' id cf bt' (fun C => SimIdle C s') (stepLastEv (fun _ => True)))))
       Hwf
-    (RNMode.pre_net Hpf (fun h => absurd h (by trrcv_ne Hnt))) (fun h => absurd h (by trrcv_ne Hnt))
+    (RNMode.pre_net Hpf (fun h => absurd h (by trrcv_ne Hnt)) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by trrcv_ne Hnt))
     (fun h => absurd h (by trrcv_ne Hnt)) (fun h => absurd h (by trrcv_ne Hnt))
     (fun h => absurd h (by trrcv_ne Hnt)) (fun h => absurd h (by trrcv_ne Hnt))
     -- (2026-11-12, implementation step 3) no transfer stepped; no transferee (`rnTrace`'s (b))
@@ -538,7 +538,7 @@ theorem wp_rn_raft_Step_hup_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
     rw [Hmt] at h; cases h.1
   imod hb0 γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf rnv.raft' id s
       ({ (zero_val MessageM) with Type' := W32 0 } : MessageM) [] none [] [] γd
-      (fun _ => True) bt Htr Hscope.1 Hcqe.symm
+      (fun _ => True) bt (RNMode.toG_tie Hcftie) Htr Hscope.1 Hcqe.symm
       (.inl (by unfold TrStepTy; simp [MsgHup])) Hwf (fun _ => rfl) (fun h => absurd h (by hup_ne))
       (fun ty h => by rw [Hmt] at h; cases h)
       (by rw [← Htrm]; omega) (by show uint.Z (W64 0) < traceNumBound; unfold traceNumBound; decide)
@@ -563,7 +563,7 @@ theorem wp_rn_raft_Step_hup_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
     (by hup_ne) (by hup_ne) (by hup_ne) (by hup_ne) (by hup_ne) (by hup_ne)
     (by hup_ne) (by hup_ne) (by hup_ne)
     (RestMsgOk.of_ne ⟨by hup_ne, by hup_ne, by hup_ne, by hup_ne, by hup_ne⟩) Hwf
-    (GMode.Pre.of_facts Hpf (by hup_ne) (by hup_ne)) (fun h => absurd h (by hup_ne))
+    (GMode.Pre.of_facts Hpf (by hup_ne) (by hup_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by hup_ne))
     (fun h => absurd h (by hup_ne)) (fun h => absurd h (by hup_ne)) (fun h => absurd h (by hup_ne))
     (fun h => absurd h (by hup_ne))
     (fun h => absurd h (by hup_ne)) (fun h => absurd h (by hup_ne))
@@ -794,7 +794,9 @@ theorem wp_applyConf_dyn_g
     (Hkeep : γ.reTrace ≠ none → cs'.cfg = rs.cfg.cfg)
     (Htr : γ.reTrace ≠ none → uint.Z rs.tc + 1 < traceNumBound ∧ traceReadyFits GF γ ∧ rs.slent = none)
     -- (2026-11-09, Q8 stage 1 slice 5) no message recorded as just queued (`NGhost.lq`)
-    (Hglq : s.gh.lq = [] := by tr_keep) :
+    (Hglq : s.gh.lq = [] := by tr_keep)
+    -- (2026-12-04, raft boot-pending route (A)) `ownRawNode`'s configuration tie
+    (Hcftie : rs.mode.isDyn = true → rs.cfg.cfg = cf := by cftie_tac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
         rawNodeOwn rn rnv ∗ ownRaftPhysCV cf cf.voters rnv.raft' id s ∗
         ownStepGhost γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf id s ∗
@@ -839,7 +841,8 @@ theorem wp_applyConf_dyn_g
   icases ownRaftPhysC_lastTerm cf rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
   ihave %Hltz := ownStepGhost_leader_tnz γ _ cf id s $$ Hghost
   icases (ownStepGhost_dyn γ dec c0 h0 g cf id s).1 $$ Hghost with ⟨%HDc, #HM, Hgr, #Hcl⟩
-  obtain ⟨HD, Hgc, Hnl⟩ := HDc
+  obtain ⟨HD, Hnl⟩ := HDc
+  have Hgc : g.cfg.cfg = cf := Hcftie (by rw [hm]; rfl)
   iunfold ownRaftGhostR at Hgr
   icases Hgr with ⟨Hg, %HI, #Hfr⟩
   icases (entails_wand (persistent_entails_left (wand_entails
@@ -955,7 +958,7 @@ theorem wp_applyConf_dyn_g
     iframe Hgr HM
     isplitr
     · ipureintro
-      refine ⟨HD, rfl, Hnl.step Hok.gh ?_⟩
+      refine ⟨HD, Hnl.step Hok.gh ?_⟩
       by_cases hs : s.gh.tr = none
       · exact OutTrStep.of_none hs
       · obtain ⟨prs, pvs, b, rfl⟩ := applyCCOkC_follower Hok (Hfol hs)

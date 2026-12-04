@@ -644,7 +644,7 @@ theorem RawNode.Step.wp_absProof
     icases ownRaftPhysC_cq cf rnv.raft' id s $$ Hphys with ⟨#Hcq0, Hphys⟩
     icases ownRaftPhysC_sdr cf rnv.raft' id s $$ Hphys with ⟨#Hsd0, Hphys⟩
     icases ownStepGhost_followerVotes γ _ cf id s $$ Hghost with ⟨%Hfv, Hghost⟩
-    icases ownStepGhost_cfgScope γ rs fp _ cf id s $$ Hghost with ⟨%Hcfm, Hghost⟩
+    icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
     have HCf : ∀ md, sc = some md → CfgScope γ cf ∧ cf.learners = ∅ ∧ rs.cfg.cfg = cf :=
       fun md h => cfgScope_ofMd (hsc0 md h).2.1 (Hscope md h).1 (Hscope md h).2.1 Hcfm
     have Hlift : ∀ md, sc = some md → LiftScopeK rs.k cf id s ∧ AckScope cf := fun md h => by
@@ -694,7 +694,7 @@ theorem RawNode.Step.wp_absProof
         (by prop_ne)
         (fun _ => Ht0) (by prop_ne) (by prop_ne) (by prop_ne) (by prop_ne)
         (RestMsgOk.of_ne ⟨by prop_ne, by prop_ne, by prop_ne, by prop_ne, by prop_ne⟩) Hwf
-        (GMode.Pre.of_facts Hpf (by prop_ne) (by prop_ne)) (fun h => absurd h (by prop_ne))
+        (GMode.Pre.of_facts Hpf (by prop_ne) (by prop_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by prop_ne))
         (by tr_none) (Hlift md1 hmd1).2 $$ [$Hphys $Hghost $Hlc1 Hm Hmb Htks Hcred]
       · simp only [named, if_pos Hty, if_neg HnRI]
         isplitr
@@ -886,7 +886,7 @@ theorem RawNode.Step.wp_absProof
   icases ownRaftPhysC_cq cf rnv.raft' id s $$ Hphys with ⟨#Hcq0, Hphys⟩
   icases ownRaftPhysC_sdr cf rnv.raft' id s $$ Hphys with ⟨#Hsd0, Hphys⟩
   icases ownStepGhost_followerVotes γ _ cf id s $$ Hghost with ⟨%Hfv, Hghost⟩
-  icases ownStepGhost_cfgScope γ rs fp _ cf id s $$ Hghost with ⟨%Hcfm, Hghost⟩
+  icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
   have HCf : ∀ md, sc = some md → CfgScope γ cf ∧ cf.learners = ∅ ∧ rs.cfg.cfg = cf := fun md h =>
     cfgScope_ofMd (hsc0 md h).2.1 (Hscope md h).1 (Hscope md h).2.1 Hcfm
   have Hlift : ∀ md, sc = some md → LiftScopeK rs.k cf id s ∧ AckScope cf := fun md h => by
@@ -958,7 +958,7 @@ theorem RawNode.Step.wp_absProof
         icases rnScopeAt_capOpt hmd0 (hsc0 md0 hmd0).1 rs s $$ Hsc with ⟨#Hcap, Hsc⟩
         wp_apply Hok.raftStep Hpvoff Htrm Hmtc Htn Hb1t (Hrnfl.1 Hflw)
             (wp_raft_StepNs cf _ γ _ id s ml m ents ctx sn rsp) Hwf
-          (RNMode.pre_net Hpf (by not_net)) Hnsm
+          (RNMode.pre_net Hpf (by not_net) (RNMode.toG_tie Hcftie)) Hnsm
           (by tr_none) (Hlift md0 hmd0).2 $$ [$Hphys $Hghost $Hlc1 Hm Hmb Hcred]
         · step_frame
           isplitr
@@ -978,7 +978,7 @@ theorem RawNode.Step.wp_absProof
         step_tail
       · wp_apply Hok.raftStep Hpvoff Htrm Hmtc Htn Hb1t (Hrnfl.1 Hflw)
             (wp_raft_Step cf _ γ _ id s ml m ents ctx sn rsp) Hwf
-          (RNMode.pre_net Hpf (by not_net)) Hnsm
+          (RNMode.pre_net Hpf (by not_net) (RNMode.toG_tie Hcftie)) Hnsm
           (by tr_none) $$ [$Hphys $Hghost $Hlc1 Hm Hmb Hcred]
         · step_frame
           imodintro

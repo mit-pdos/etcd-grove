@@ -152,38 +152,81 @@ Route (B), keeping the tie in `ghostRestM` with a weak form at `s'` (`g'.cfg.cfg
 upgraded at `raft.Step`'s top from the post, changes `ownStepGhost` in `stepPost`/`stepPostT`/`snapPost`, which
 every branch passes through. It is no smaller than (A).
 
-**Left to do (supersedes "Next" above):**
-0. Get coordinator-E's decision on route (A): `raft.Step.spec`'s pre gains the tie through `GMode.Pre`. Write the
-   ledger entry first.
-1. Under (A): the `c` parameter of `GMode.Pre`/`DynHyp`/`DynHypFor`; `ghostRestM` without the tie;
-   `ghost_stepCDM` and the snapshot update reading it from `Hdh`.
-   **(2026-12-04, transitional step: in progress, branch `raft-bootpend-wip/2026-12-04`.)** Done:
-   `GMode.Tie md c s` (`StepGhostMode.lean`, with `.of_eq`/`.mono`/`.nonfol`, `GMode.Pre.tie`); `GMode.Pre md c`
-   (dyn case starts with `g.cfg.cfg = c ∨ BootFol s`); `DynHypFor md c` returns `(tie ∨ BootFol s) ∧ DynHyp`;
-   `ghostRestM`/`ownStepGhost_dyn` without the tie; `ghost_stepCDM`/`ghost_stepCD` take the pair, `ghost_stepCDSM`
-   a `md.Tie c s`. `ownRawNode`, `ownRawNodeAt`, `ownRawNodeReadyS`, `ownRawNodeIdle` carry
-   `"%Hcftie" ∷ ⌜rs.mode.isDyn = true → rs.cfg.cfg = cf⌝`; their intro lemmas take it as an autoparam
-   (`cftie_tac`, `InvRawnode.lean`); `RNMode.toG_tie`/`RNMode.toG_cfgEq` turn it into `GMode.Tie`.
-   Sites that needed more than `.inl`: the tick specs (`raft.tickElection.spec` gains `md.Tie c s →`,
-   `raft.tickHeartbeat.spec` gains `∀ dec c0 h0 g, md = .dyn … → g.cfg.cfg = c`: its steps run at states past
-   `s`), and their untraced/traced/`End` restatements; the traced bundles (`stepBundle_traced.onMT`/`onT`/`onGT`/
-   `onCT`, the tie after the path; `stepBundle_traced.statement` takes `md.Tie c s` first; the won vote and
-   `LeadAcc` paths over them, `ghost_stepWin_reg`/`_entry`, `ghostRest_dynEnv_vote`, `ghost_stepAppCommit` take
-   it); `wp_applyConf_dyn`(`_g`) and `wp_step_snapack`/`wp_step_pending*` take it; `RawNode__Bootstrap`'s dynamic
-   close proves it by hand. **Left:** `TracedRawNodeAdvance.lean:2201` (and the same in `RawNode__AdvanceAbs`):
-   after a snapshot acknowledgement the `ownRawNode` close needs `(rs.mode.foldCfg l.decs l.dlv rs.cfg).cfg = cf1`;
-   the `Advance` loop invariant must carry the tie of `md1` at `cf1`, and `wp_step_snapack`'s post must give it
-   at `snapCfg` (provable inside its dynamic branch from `Hdf`/`DynCfg.ofFold`: the fold's `cs'`); then whatever
-   the modules behind it show. Errors that are not this step's (the boot-pending texts, item 3):
-   `TracedAdvanceSpec.lean:63` (`node.Advance.spec`'s new premise and `confView`), `node__ApplyConfChange.lean:348`,
-   `RestartNode.lean:401`, `TracedStartNode.lean:776` (`confAt`/`confAtU` no longer unfold).
-2. `ownRawNode` with `gc` and the `BootPend` tie. Re-derive it after `raft.Step` in `RawNode.Step`/`Advance`
-   (`RoleUp`, log facts, the `Advance` gate). Mind "Large contexts" at the ~25 unfold sites.
-3. The proofs of `RestartNode`, `RawNodeStart` (empty membership: `confchange.Restore.spec_empty`), `node.ApplyConfChange`
-   and `node.Advance` at the new texts.
-4. The `MsgSnap`/`applySnap` boot case. A restore ends `BootPend`: `c' = g'.cfg.cfg`.
-5. An empty tracker kept away from quorum use: `BootPend`'s follower clause.
-6. Raft-internal callers, `Link`/`Linked`; the etcd importers that need only `Or.inl`.
-7. The four etcd sites: after `apply-viewrow/2026-12-04` lands on `lean` (etcd-grove-03's row carrying the view's
-   `simple cfg`), move them onto it plus `bootPend_ne_full` (coordinator-E, #50 7411655765).
-8. Regenerate `RaftNoAx`/`KvRaft`, `RaftTla`, the `Link`s and gen-init; then the gates.
+**Left to do (session bp3, 2026-12-04; supersedes the lists above).** Branch `raft-bootpend-wip/2026-12-04`.
+
+Done in bp3:
+- Item 1 (route (A)'s transitional step): `TracedRawNodeAdvance`/`RawNode__AdvanceAbs` build. `wp_step_snapack`'s
+  post gives, dynamically, the fold at the snapshot's configuration; the `Advance` loop invariant's `Hmd1` carries the
+  tie at `cf1` after the acknowledgement (`snapack_tie`); `wp_step_pending_g` takes `RNMode.toG_tie Hcftie`.
+- `node.Advance.spec` (revised text, owner's approval, #50 7412876242): the `none` arm's pre is
+  `confAt γ (max …) m ∨ ⌜st.delivered.length ≤ v.applied⌝`; `tracedSpec` likewise, with the boot-pending premise;
+  `NodeAdvanceTraced` proves it (no `sorry`).
+- `node.ApplyConfChange.spec` gains `(bootPend γ v.applied v.membership → v.applied = k)` (owner's approval); its
+  `confAt` disjunct is proved.
+- `RestartNode`, `NewRawNode.restartSpec`'s wrapper (`NewRawNode_restart_impl`), the empty start and `TracedStartNode`
+  are at `confView`; their `confAt` paths are proved.
+- Ledger: the tick specs' premises; `node.Advance.spec`'s and `node.ApplyConfChange.spec`'s revisions.
+- The raft `Link`, `Linked` and `TracedLinked` build. `RaftTla` is regenerated, `RaftNoAx`/`KvRaft` are re-copied,
+  every `gen-link` mode matches, `gen-init --check` is clean, `copy-part --check` is clean. RaftNoAx's own
+  `RawNode__ProposeConfChange` takes the tie.
+
+**Three `sorry -- BOOTPEND item 2` marks (WIP branch only, never `raft-bootpend`):**
+- `RestartNode.lean`: the restart at a boot-pending view.
+- `RawNodeStart.lean`, `NewRawNode_restart_impl`: the restart at a boot-pending view.
+- `node__ApplyConfChange.lean`: the boot disjunct.
+
+**Still failing (KvRaft's own example files; not the four etcd sites):**
+- `examples/raft/kvraft/RunLemmas.lean:125`, `kvraft/ApplyLemmas.lean:217` (and its `wp_ACC` call, below),
+  `kvreconf/ApplyConfLemmas.lean:126`: `nodeConfig_confAt` now takes `bootLen ≤ v.applied`.
+  - kvraft has `HbootL : γ.r.cluster.bootLen = 0` in `Replica__run` (`Defs.lean:519`, the replica's predicate), and
+    kvreconf has `Hbl0` (`DefsCluster.lean:300`). Add `(hb : … .bootLen = 0)` to `appNode_open` and to both
+    `wp_conf_apply`s, passed from `Replica__run.lean:1091,1101` and `Replica__applyConf.lean:112`. The kvreconf
+    `wp_conf_apply` has no caller.
+  - The `wp_ACC` calls move to the new `ApplyConfChange` text:
+    - drop the two `applyChange` arguments, which are now inside the pre's `confAt` disjunct (`ileft`, with the pair);
+    - add `Hbk := fun h => absurd h.1 (by omega)` from `bootLen = 0`.
+- The etcd server's importers (the four sites, and `NodeBridge.lean:543,635`'s `wp_Advance` with the new premise and
+  arm) wait for `apply-viewrow` on `lean`.
+
+**Item 2, the refactor the three `sorry`s need (plan):**
+1. **The ghost configuration apart from the tracker.** Add `gcfg : CCState` to `RNState`, so as not to existentially
+   quantify inside `ownRawNode` (every opener would meet a new binder).
+   - `ownRawNode`/`ownRawNodeAt`/`ownRawNodeReadyS`/`ownRawNodeIdle` pass `⟨rs.capplied, rs.gcfg, fp, ds⟩` as the
+     ghost part.
+   - `Hcftie` becomes `rs.mode.isDyn = true → (rs.gcfg = rs.cfg ∧ rs.cfg.cfg = cf) ∨ BootPendR γ rs s`, where
+     `BootPendR` is a follower with `s.logst.applied ≤ rs.capplied < bootLen ≤ committed`, `snap = none`, and the
+     tracker `rs.cfg = stOf (bootPfx γ rs.capplied)`. `BootPendR → BootFol s` gives `GMode.Tie` (`RNMode.toG_tie`
+     takes it).
+   - `cftie_tac` gets a case for `gcfg = cfg`.
+   - The record literals that set `cfg :=` must set `gcfg` too:
+     - `advRS`'s snapshot arm (`foldCfg`), the `L = none` arm (`loanCfg`);
+     - `ApplyConfChange`'s new configuration;
+     - `rawNodeRestarted` (`gcfg :=` the fold at `a`, from `confAtU`'s `cfgFold`, or `bootPfx`'s cluster
+       configuration);
+     - `restartR` (`RawNodeStartApi.lean:40`, `cfg := cs`: in boot-pending the ghost fold, not `stOf m`).
+   - `grep -rn 'cfg := ' Proof/go_etcd_io/raft/v3 | grep -v 'cfg := g\.' ` lists them.
+2. **Re-derive `BootPendR` after each `raft.Step`.** The callers that hold an `ownRawNode` (`RawNode__StepAbs`,
+   `__TickAbs`, `__Campaign`, `__ProposeAbs`/`ProposeConfChange`, `__ReadIndex(Abs)`, `__TransferLeader(Abs)`,
+   `__ForgetLeader`, `__ReportUnreachable`, `__ReportSnapshot`, `TracedRawNodeAdvance`'s three loops,
+   `AdvanceAbsStep`, `InvNodeRun`/`InvNodeRunHup`) re-derive it from the post:
+   - the role: `PreCandStep`/`RoleUp` (a follower leaves only by `hup`, which `hasUnappliedConfChanges` refutes,
+     `BootFol`);
+   - the log: `LogG`/`AppTrunc` (the entry at `capplied < committed` stays);
+   - `commit_mono`; `applied`: `Advance`'s `delivered ≤ v.applied` through `DynHyp`.
+   - The leader-only sites (`Propose`, `TransferLeader`, the tick's heartbeat) get it from `GMode.Tie.nonfol`.
+3. **The raw specs at a boot-pending view:**
+   - `NewRawNode.restartAtSpec` (`RawNodeStart.lean:75`): take `confView γ a m` with `bootPend γ a m →
+     γ.bootLen ≤ σ.rcommit`. Its post is `ownRawNodeAt … (restartR … (gcfg-fold) fp)` with `{rawNodeRestarted … with
+     gcfg := …}`.
+   - `node.ApplyConfChange.specRaw` (`node__ApplyConfChange.lean:86`): a second arm, the node boot-pending at
+     `ca = k`, `o` the bootstrap `AddNode` of `bootVoters[k]`. The tracker steps by `o` (to `bootPfx (k+1)`), the
+     ghost stays (the entry is the cluster's re-add, `CfgKeep`), and `BootPendR` ends once `k+1 = bootLen` (then
+     `rs.cfg = rs.gcfg` by `bootPfx_full` and `confAt γ (k+1) m'`).
+   - `confchange.Restore.spec_empty` (`newRaft.lean:84`) for `k = 0`: `memValid` is false at `simple ∅`, so the
+     restart's `restore_of_confStateIs` needs a boot-pending variant.
+4. **`MsgSnap`/`applySnap`.** A restore installs the snapshot's configuration and ends `BootPendR`
+   (`StepGhostMode.lean` ~1773; `rs.cfg = rs.gcfg = snapCfg`).
+5. **An empty tracker kept away from quorum use.** `BootPendR`'s follower clause, kept by item 2.2's role argument.
+6. **Then:** the three `sorry`s go; regenerate the copies (`etc/gen-raft-tla.py`; `etc/copy-part.py` with Perennial at
+   the pin, `ce844c5f4`, linked as `.lake/packages/perennial`); `gen-link`; `gen-init`; the gates; push to
+   `raft-bootpend/2026-12-04`.
