@@ -4,7 +4,7 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S3 done, agent B4-S3, 2026-12-04; S1 below it)
+## START HERE (S3 done and built, agents B4-S3/B4-S3b, 2026-12-04; S1 below it)
 
 - **S3 (commit 261199f477, "B4 S3: memberFirstL ...").** Defined `memberSliceK` (any key `(pfx, n)`, `idPfxTok ∨
   idPfxInv`; `memberSlice_K`), `memberFirstL` (`MemberGen.lean`; `memberFirst_L`), `memberGen`'s first disjunct is
@@ -16,15 +16,14 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   `wal.bootResLeftK` (packet §3 entry). P4: `wal_bootResLeftD_splitK` (replaces `wal_bootRes_splitK`),
   `srvKeepFirst_alloc` over `wal.bootResLeftD`; `MemberCrashBoot.lean` passes the disjunction whole.
 - **Trusted §2.1 not applied** (S3 does not need it: `crashAware_dist.law` is proved nowhere). A's fresh arm will.
-- **Build: NOT yet green.** Targeted remote builds (`EtcdBootCOff`, `ClusterStartCC`, `MemberBootHolds`,
-  `MemberFirstShare`, `MemberCrashBoot`, `AllocN`): 261199f477 failed in `AllocN` (`memberSliceK` outside the
-  `HeapGS` section), fixed; then `MemberGen:116` (`memberSlice_K` picked up v3rpc's `Assumptions`), fixed by
-  `omit v3rpc_sem in` (9982dd7de9). A third build was started detached at 9982dd7de9
-  (`remote-build.sh --status etcd-crash-b4/2026-12-04`); everything past `MemberGen` (P3, P4's
-  `MemberCrashBoot`, `MemberSlotAlloc`, the spec file's `wal.bootResK_bootResLeftK`) is unchecked by Lean so far.
-  No full build, `tcb-report --check` or `tier-check --check` run yet (budget).
-- **Next:** full remote build + checks; then S4 (slot rows `walNoSave`, "no snapshot in `.first`" in `srvKeepAt
-  .first`; needs the WAL's history ghost fragment: coordinate with B4-S2's WAL work), S2, S5.
+- **Build: green (agent B4-S3b).** Base GitHub lean `2c2543cd3f`. The last fix: `omit v3rpc_sem in` went before
+  `memberSlice_K`'s docstring, not between it and the theorem (3a370cc11a). Targeted build (the six modules) exit 0;
+  **full build** of 3a370cc11a on fk-lean1, `--pin 8ca9`, build `20261204-031243-957867`, exit 0, no new `sorry`.
+- **Checks (fk-lean1, 3a370cc11a):** `tcb-report.py --check` 0 (331 axioms, 0 sorries, 74 opaques: the base's
+  `etc/tcb-baseline.txt`, unchanged on the branch); `tier-check.py --check` 0 (204 known, baseline unchanged);
+  `api-check.py etc/api/bbolt.txt --check` 0 (S1's `ApiInitLeft` the only `etc/` change since the base).
+- **Next:** S4 after B4-S2 reports (slot rows `walNoSave`, "no snapshot in `.first`" in `srvKeepAt .first`; needs
+  the WAL's history ghost fragment from B4-S2's WAL work), then S2's rest, S5.
 
 ### S1 (agent B4-2)
 
