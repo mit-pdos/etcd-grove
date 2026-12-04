@@ -60,7 +60,7 @@ abbrev Member.spec : Prop :=
   BootGoK peers clients ps ctxs →
   i < 2 ^ 64 →
   srvLevels (GF := GF) →
-  authRecordsFit → apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →
+  apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →
   v3rpc.ServerMethodSets →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk ∗
       threadTok ∗ peersSl ↦* peers ∗ clientsSl ↦* clients ∗

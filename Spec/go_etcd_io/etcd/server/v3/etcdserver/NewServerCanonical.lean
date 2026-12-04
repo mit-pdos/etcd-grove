@@ -121,7 +121,6 @@ abbrev NewServer.specArmFK (on cmp : Bool)
       "#Hkvinv" ∷ kvInvM on ρ.rd.raft ρ.rd.kv ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
-      "%Haufit" ∷ ⌜authRecordsFit⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
       "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
@@ -249,7 +248,6 @@ abbrev NewServer.specArmCK (ρo : ReqNames) (S : RaftState) (σ : StorContents) 
       -- the cluster's KV invariant (the caller has it at `ρo`: `kvInv_restartNames`)
       "#Hkvinv" ∷ kvInvM false ρ.rd.raft ρ.rd.kv ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
-      "%Haufit" ∷ ⌜authRecordsFit⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
       "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
@@ -336,7 +334,6 @@ theorem NewServer.specCanon_GAtA (on cmp : Bool)
     iframe Hrdctx Hids Hwtok Hkvs Hcok Hrev Hrd Hkvinv Hnet Hcci
     iframe %Hγn
     iframe %Hsloc
-    iframe %Haufit
     iframe %Hbuq
     iframe %Hdisk
     isplitl [Hwdf Hrs Hnv Hsdir]

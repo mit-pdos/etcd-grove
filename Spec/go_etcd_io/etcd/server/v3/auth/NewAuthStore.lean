@@ -85,8 +85,10 @@ at the etcd pin):
   write method takes and gives back the tracked buckets' client half (`srvRestRW d.γB`, the
   contract's `RW`), which the server's apply thread never lends (no auth request is admitted). Its
   keys: a new user's or role's name, bounded by the contract (`authReqContractN`,
-  `issues/etcd-auth-useradd-long-name-fatal.md`); its values: within bbolt's value bound
-  (`authRecordsFit`, a named workload premise).
+  `issues/etcd-auth-useradd-long-name-fatal.md`); its values: any size (a record above bbolt's value bound
+  makes the backend's put fatal, `lg.Fatal`, an exit: the call does not return,
+  `nonissues/etcd-auth-record-too-large-fatal.md`; #89, 2026-12-04: until then the opaque premise
+  `authRecordsFit` excluded it, which no proof used).
 * The reader resource `RD` is a reader slot of the store's `enabledMu` (a `sync.RWMutex`, made by
   `NewAuthStore`): the lock's slots, one per reader (D14i, 2026-10-17: the request path's and the
   apply thread's each hold one; the Go `RWMutex` panics only beyond `2 ^ 30` readers); likewise of
@@ -143,7 +145,7 @@ abbrev auth.NewAuthStore.spec : Prop :=
   (∀ n, auth.authBkts n → S n) →
   d.P.has mvcc.authBI → d.P.has mvcc.authUsersBI → d.P.has mvcc.authRolesBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ zapLoggerOrNil lg ∗
-      ⌜tp ≠ GoInterface.nil⌝ ∗ ⌜authRecordsFit⌝ ∗
+      ⌜tp ≠ GoInterface.nil⌝ ∗
       ⌜ab = interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.authBackend.ty) #abl⌝ ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.schema.authBackend go!"be" abl ↦□

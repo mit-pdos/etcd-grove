@@ -458,7 +458,6 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
         "#Hkvinv" ∷ kvInvM on ρ.rd.raft ρ.rd.kv ∗
         "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
         "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
-        "%Haufit" ∷ ⌜authRecordsFit⌝ ∗
         "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
         "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
         "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
@@ -1126,7 +1125,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     isplitr
     · iPkgInit
     ipureintro
-    refine ⟨by omega, Htpnn, Haufit, Hab, ⟨?_, ?_, ?_⟩, HauB, HauUB, HauRB⟩
+    refine ⟨by omega, Htpnn, Hab, ⟨?_, ?_, ?_⟩, HauB, HauUB, HauRB⟩
     · rw [GMap.lookup_insert_ne _ _ (by decide)]; exact Or.inl (hDl go!"auth" (by decide))
     · rw [GMap.lookup_insert_ne _ _ (by decide)]; exact hDl go!"authUsers" (by decide)
     · rw [GMap.lookup_insert_ne _ _ (by decide)]; exact hDl go!"authRoles" (by decide)

@@ -1223,7 +1223,7 @@ theorem NewServer.wp_proofRG
     isplitr
     · iPkgInit
     ipureintro
-    refine ⟨by omega, Htpnn, Haufit, Hab, ⟨?_, ?_, ?_⟩, HauB, HauUB, HauRB⟩
+    refine ⟨by omega, Htpnn, Hab, ⟨?_, ?_, ?_⟩, HauB, HauUB, HauRB⟩
     · rw [GMap.lookup_insert_ne _ _ (by decide), backend.rbData_lookup]
       split
       · exact Or.inr ⟨hMo, (imageRestAt_auth _ _ _ _ _ Himg).1⟩

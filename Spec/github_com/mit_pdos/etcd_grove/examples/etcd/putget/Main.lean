@@ -13,8 +13,8 @@ panic, so the `Get` that returned `nil` returned the `Put`'s value (D18's monoto
 **The pure premises:** the member id and bootstrap log Go computes (`etcd_putget.BootFacts`); the
 logic's thread bound and the time-receipt bounds (the adequacy theorem's choices: `threadBound GF ≤
 2 ^ 28`, `receiptBound GF ≤ 2 ^ 48` and `≤ N + 1`); the named workload and effect premises of the
-server's construction (`authRecordsFit`,
-`apply.backendUnderQuota`, `grpcRepliesFit`, `storage.diskOk`); Go's method sets of the gRPC service values
+server's construction
+(`apply.backendUnderQuota`, `grpcRepliesFit`, `storage.diskOk`); Go's method sets of the gRPC service values
 (`v3rpc.ServerMethodSets`) and that `errors.As` takes `*rpctypes.EtcdError` as a target (both
 discharged by the adequacy theorem, from the package assumptions).
 The method-set facts of `*errorString` (`ErrorStringLeaf`, theorems of the package assumptions),
@@ -57,7 +57,7 @@ abbrev Main.spec : Prop :=
   srvLevels (GF := GF) → receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
   -- (2026-11-03, the whole-`bootOk` review, A) the write budget `bootstrap`'s own write-backs leave
   N + 7 + bootWB ≤ backend.wbInit →
-  authRecordsFit → apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →
+  apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →
   v3rpc.ServerMethodSets →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.putget ∗

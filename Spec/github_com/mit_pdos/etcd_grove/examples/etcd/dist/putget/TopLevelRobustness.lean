@@ -23,7 +23,7 @@ network's and the machines' net states at start (no connection, no listener) are
 the member machine's data directory and WAL area empty (`MemberFiles`). Carried over from the
 in-process `putget` (`Spec/.../examples/etcd/putget/Main.lean`) until discharged: `bootstrap`'s results
 (`BootFacts`, and since 2026-11-24 `BootGo1`: the member id, its peers' contexts, its directory and
-its log are Go's at the member's URLs), the server's workload and environment premises (`authRecordsFit`,
+its log are Go's at the member's URLs), the server's workload and environment premises (`backendUnderQuota`,
 ...), Go's method sets of the gRPC service values and `errors.As`'s target. The run's `fips140` GODEBUG
 setting is unset or `off` (`Hfips`, at the machines' start: Go reads it once, at
 `crypto/internal/fips140`'s `init`, which raft's `crypto/rand` import reaches; another value panics there
@@ -99,7 +99,7 @@ def putget_safe.spec : Prop :=
     -- bootstrap's results for the member's configuration (its id, its peers' contexts, its log)
     (id : w64) (ctxs : List (List w8)) (boot : List LogEntry) (Hbf : etcdstart.BootFacts id ctxs boot)
     -- the server's workload and environment (the in-process `putget`'s)
-    (Haf : authRecordsFit) (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
+    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     -- (2026-11-24) `bootstrap`'s results for the member are Go's (its id, its peers' contexts, its log,
     -- at the member's URLs), and the run's `fips140` GODEBUG setting unset or off: the interim bootstrap

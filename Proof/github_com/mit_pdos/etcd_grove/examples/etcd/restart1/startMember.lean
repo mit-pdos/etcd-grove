@@ -38,7 +38,7 @@ theorem startMember.wp_proof
     (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) :
     startMember.spec (GF := GF) (hG := hG) := by
   intro N lg bootLog ctxs id γ ρ E₀ Φs γn ThB RcB RcN HwbN hvs hrule hboot hblen Hγn1 Hγn2
-    Hdirok Haf Hbuq Hdbo
+    Hdirok Hbuq Hdbo
   wp_start as ⟨#Hzlg, Htok, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -78,7 +78,7 @@ theorem startMember.wp_proof
       urlsOk [id] bootLog ctxs (dir id) id γ ρ E₀ Φs γn .none HwbN hvs hrule hboot hblen Hγn1 Hγn2
       Hdirok (by simp [etcdstart.dir1, dirOne]) (rafthttp.bootCfg_dirOne id _)
       ⟨rfl, rfl, ⟨_, rfl⟩, rfl⟩ (by decide) (by decide) (etcdstart.utf8Keys_insert _ _ _ (by decide) etcdstart.utf8Keys_empty)
-      (by decide) Haf Hbuq Hdbo) $$ [Htok Hmb Hfresh] as %s %err Hres
+      (by decide) Hbuq Hdbo) $$ [Htok Hmb Hfresh] as %s %err Hres
   · iframe; iframe #
   icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, Hmb, -, #Hdd⟩)
   · cases err with
@@ -105,7 +105,7 @@ theorem startMember.wp_proofRestart
     (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) :
     startMember.specRestart (GF := GF) (hG := hG) := by
   intro N lg bootLog ctxs id γ ρ γn ThB RcB RcN HwbN hvs hrule hboot hblen Hγn1 Hγn2
-    Hdirok Haf Hbuq Hdbo
+    Hdirok Hbuq Hdbo
   wp_start as ⟨#Hzlg, Htok, #Hboot, #Hcci, #Hnet, Hrr, #Hrfs, #Hvoff⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -144,7 +144,7 @@ theorem startMember.wp_proofRestart
       (GMap.insert name (slice.mk peer (W64 1) (W64 1)) ∅) (fun _ => [etcdstart.httpURL peerAddr])
       urlsOk [id] bootLog ctxs (dir id) id γ ρ γn HwbN hvs hrule hboot hblen Hγn1 Hγn2
       Hdirok (by simp [etcdstart.dir1, dirOne]) (rafthttp.bootCfg_dirOne id _)
-      ⟨rfl, rfl, ⟨_, rfl⟩, rfl⟩ (by decide) (by decide) Haf Hbuq Hdbo) $$ [Htok Hrr] as %s %err Hres
+      ⟨rfl, rfl, ⟨_, rfl⟩, rfl⟩ (by decide) (by decide) Hbuq Hdbo) $$ [Htok Hrr] as %s %err Hres
   · iframe; iframe #
   icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, %ρ', %E₀, %Hρ', Hmb, #Hdd⟩)
   · cases err with

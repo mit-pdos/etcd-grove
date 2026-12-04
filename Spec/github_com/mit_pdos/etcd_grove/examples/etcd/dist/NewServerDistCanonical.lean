@@ -257,7 +257,6 @@ abbrev NewServer.specArmF_distK [π : Net.NetProtoGS] (on cmp : Bool)
       -- `Γ.auth = false` (as `etcdSvcRest` retires entry by entry, `notes/etcdsvc-b.md`), or a mode-off
       -- proposal form (`reqPropOkM false`, `reqPropOk`) admits admin kinds, this premise must return,
       -- unconditional (`authRecordsFit`) or indexed by the workload
-      "%Haufit" ∷ ⌜on = true → authRecordsFit⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       -- (D22 S-j2, 2026-10-20; an environment assumption the user approved) bbolt's `Open`
       -- succeeds on the database files the server opens after its start (`storage.OpenBackend`'s
@@ -446,7 +445,6 @@ abbrev NewServer.specArmC_distK [π : Net.NetProtoGS] (ρo : ReqNames) (S : Raft
       -- by `http.http_set_proto`), at names whose payload is the server's and directory `bootstrap`'s (until then the
       -- peer addresses' opaque `httpAddrAt γ pid a` and `noProxyEnv`, with `γn` the post's)
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
-      "%Haufit" ∷ ⌜authRecordsFit⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
       "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
@@ -634,7 +632,6 @@ theorem NewServer.specCanon_dist_G [π : Net.NetProtoGS] (on cmp : Bool)
     iframe %Hbuq
     iframe %Hdisk
     iframe %Hmmap
-    ipureintro; exact fun _ => Haufit
   iintro !> %srv %err Hpost
   iapply HΦ
   icases Hpost with (⟨%Hl, Htok, -⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, Hss, Hwb, Hbg, Hgap,
