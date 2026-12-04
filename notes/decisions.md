@@ -44667,3 +44667,31 @@ G. A header, five scalars (`watch_id`, `created`, `canceled`, `compact_revision`
   `MarshalBootConfChangeLinked`), giving `proto.CloneWalCs.wp_proof_linked` and `proto.SizeSnapshot.wp_proof_linked`
   (`#print axioms`: Lean's three), for the server `Link` to pass as `=` callees; raft's raftpb proof modules it
   imports are not importable, so it is exempt in `etc/api/raft.txt` (no module added to the importable list).
+
+
+## The protobuf boundary's stage S4.3 batch H: the remaining Auth and the Cluster (`Member`) gRPC types (2026-12-04 · #37 S4.3 · branch `pb37-s43k/2026-12-04`, helper pb37-h-s43k)
+
+Continues batch G (above). `PbCodecOk` and `PbOwnedOk` proved and closed over the methods' proofs (`Pb<T>CodecOkLinked.lean`,
+`#print axioms`: Lean's only) at the types below. Nothing registered (there is no registry since S5); nothing of grpc's
+touched; `PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text unchanged; no axiom, `sorry`, opaque, `TrustedCode` or
+premise added. Schemas in `TYPES_ETCD` (`PbSchemaEtcd.lean` regenerated); each type's size specs in
+`etc/cachedsize-allow.txt` with its template's argument, unchanged.
+
+- **The four no-field Auth requests** (`AuthDisableRequest`, `AuthStatusRequest`, `AuthUserListRequest`,
+  `AuthRoleListRequest`): batch D skipped them because their structs were axiomatized types (etcdserverpb's Goose
+  configuration did not list them: an opaque `underlying`, a `TypedPointsto` that is a `sorry -- axiomatized type`, so a
+  proof of their methods would have rested on `sorryAx`). The configuration now lists them
+  (`Code/go_etcd_io/etcd/api/v3/etcdserverpb.toml`, as batch F did for leasepb's carriers); the regenerated translation
+  changes their type definitions and `TypeAssumptions` only (`etc/goose.py --project etcd`; the chunks moved, one
+  allow-list line with them). Their files are `AuthEnableRequest`'s renamed.
+- **`RangeRequest`'s generator, generalized** (pb37-h-s43f's scratch `genrr.py` + `genrr_over.py`, which reproduced
+  `RangeRequest`'s committed files exactly): its overrides assumed `RangeRequest`'s field list (the bytes fields first,
+  at positions 1 and 2; thirteen fields; more than one scalar; at least one bytes field); they now take any flat field
+  list of `bytes`, `int64`, `uint64`, `bool` and `int32` enums. Generated: **`authpb.Permission`** (an enum `PermType`, bytes
+  `Key`, `RangeEnd`; relocated to package `authpb`, as `UserAddOptions`: its method proofs take `authpb.Assumptions`,
+  its `PbCodecOk` proofs `etcdserverpb.Assumptions`), **`MemberRemoveRequest`**, **`MemberPromoteRequest`** (`uint64 ID`),
+  **`MemberListRequest`** (`bool linearizable`). Their decoded size bound is `RangeRequest`'s, `size ≤ 2 * bytes` (what
+  `PbCodecOk` asks; an enum's re-encoding can be twice its varint).
+- **`AuthStatusResponse`** (`Header`, `bool enabled = 2`, `uint64 authRevision = 3`): `LeaseKeepAliveResponse`'s files with
+  its first `int64` a `bool` as `RangeResponse`'s `more` (`boolF`, `EncodeBool` in `Size` and `Append`, the decoder's
+  `v != 0` as `decide (n ≠ 0)`, `MergeFrom`'s `||`) and its second a `uint64` (no conversion: the same `w64`).
