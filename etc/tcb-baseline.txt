@@ -49,7 +49,6 @@ axiom Perennial.net.http.wp_initialize'
 axiom Perennial.os.signal.Notify.wp_proofQuietSigs
 axiom Perennial.os.signal.Notify.wp_proofUsr1Sigs
 axiom Perennial.raxos.hyp.fmt.Println.wp_proof
-axiom Perennial.raxos.msg.pbClientBatchC_reg
 axiom Perennial.raxos.msg.pbDecideRequestT_reqReg
 axiom Perennial.raxos.msg.pbDecideResponseT_repReg
 axiom Perennial.raxos.msg.pbDecisionsT_reqReg
@@ -195,7 +194,6 @@ axiom membership.clusterImageOk_restModel.wp_proof
 axiom membership.membersOfBk_empty
 axiom membership.membersOf_decode
 axiom meta.SetList.wp_proof_objList
-axiom metadata.AppendToOutgoingContext.wp_proof
 axiom metrics.NewEtcdMetricsTracker.wp_proof
 axiom metrics.OperationLatencyTracker.Record.wp_proof
 axiom metrics.RecordEtcdBookmark.wp_proof
@@ -221,8 +219,6 @@ axiom pbCompactionRequestT_reg
 axiom pbCompactionResponseT_reg
 axiom pbDeleteRangeRequestT_reg
 axiom pbDeleteRangeResponseT_reg
-axiom pbEntryC_reg
-axiom pbHsC_reg
 axiom pbLeaseGrantRequestT_reg
 axiom pbLeaseGrantResponseT_reg
 axiom pbLeaseKeepAliveRequestT_reg
@@ -233,14 +229,10 @@ axiom pbLeaseRevokeRequestT_reg
 axiom pbLeaseRevokeResponseT_reg
 axiom pbLeaseTimeToLiveRequestT_reg
 axiom pbLeaseTimeToLiveResponseT_reg
-axiom pbMessageC_reg
 axiom pbPutRequestT_reg
 axiom pbPutResponseT_reg
 axiom pbRangeRequestT_reg
 axiom pbRangeResponseT_reg
-axiom pbRecordC_reg
-axiom pbRegistryOk
-axiom pbSnapC_reg
 axiom pbStringValueRT_repReg
 axiom pbStringValueST_repReg
 axiom pbStringValueST_reqReg
@@ -401,7 +393,6 @@ opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
-opaque pbModelOf
 opaque pbUnmarshalLeft
 opaque promUnaryIc
 opaque prometheus.vecLabels

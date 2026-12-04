@@ -1,0 +1,51 @@
+/-
+`(*etcdserverpb.LeaseKeepAliveResponse).PbModelAppend(b, cached)` (#37 S4.3 batch B, by the S4.1 recipe): appends `leaseKeepAliveRespEnc c` and returns
+`nil`: each present sub-message's tag, its size (its `PbModelSize(cached)`, under its witness when cached)
+and its encoding (its `PbModelAppend`), whose length is that size (so the size check passes). Over the
+level's fields at any fraction and its frozen sub-messages, so that it serves a frozen and an owned
+message alike. The result must fit an `int` (`bs.length + leaseKeepAliveRespSize c < 2^48`). Lean-first.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponse
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- See the file header. -/
+abbrev LeaseKeepAliveResponse.PbModelAppend.spec : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (ph : Loc) (us : GoSlice) (c : LeaseKeepAliveRespC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null → bs.length + leaseKeepAliveRespSize c < 2 ^ 48 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.LeaseKeepAliveResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.LeaseKeepAliveResponse, go!"ID"] ↦{dq} c.id ∗
+      l.[etcdserverpb.LeaseKeepAliveResponse, go!"TTL"] ↦{dq} c.ttl ∗
+      optHdr ph c.header ∗ (if cached then leaseKeepAliveRespSubFresh ph c else True) ∗
+      l.[etcdserverpb.LeaseKeepAliveResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.LeaseKeepAliveResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice), RET (PairV #b' #(GoInterface.nil));
+      l.[etcdserverpb.LeaseKeepAliveResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.LeaseKeepAliveResponse, go!"ID"] ↦{dq} c.id ∗
+      l.[etcdserverpb.LeaseKeepAliveResponse, go!"TTL"] ↦{dq} c.ttl ∗
+      l.[etcdserverpb.LeaseKeepAliveResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b' ↦* (bs ++ leaseKeepAliveRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
+
+end spec
+
+end EtcdGrove
+end Perennial

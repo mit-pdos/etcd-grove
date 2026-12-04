@@ -333,10 +333,9 @@ def pbMessageC : PbTypeC GF where
 
 end defs
 
-/-- **The registration** of `pbMessageC` (exact shape). -/
-axiom pbMessageC_reg [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-    {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics] :
-    pbModelOf GF raftpb.Message.ty = some (pbMessageC (GF := GF))
+/-! (#37 S5, 2026-12-03) Until then the registration axiom `pbMessageC_reg` (`pbModelOf GF raftpb.Message.ty = some
+pbMessageC`) stood here; the generic `proto` specs now take `PbCodecOk pbMessageC`, proved from the type's
+methods (`PbMessageCodecOk.lean`, `pbMessageC_codecOk`). -/
 
 
 /-! ## `Sat` -/

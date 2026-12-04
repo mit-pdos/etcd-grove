@@ -76,7 +76,13 @@ directories, read-only, and the raft wrapper's storage, its WAL (`γrn.wal.h`, w
     srvCfgFieldAddr s go!"DataDir" ↦□ cfg.DataDir' ∗
     srvCfgFieldAddr s go!"DedicatedWALDir" ↦□ cfg.DedicatedWALDir' ∗
     (∃ st : GoInterface, rnStorageAddr (srvRAddr s) ↦□ st ∗
-      ⌜γrn.wal.h.dir = cfg.DedicatedWALDir'⌝))
+      ⌜γrn.wal.h.dir = cfg.DedicatedWALDir'⌝) ∗
+    -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7392699907) the WAL area's share at the raft
+    -- wrapper's WAL, for the graceful image's files row
+    (∃ qp, walAreaHeld γrn.wal.h.toWalA qp) ∗
+    -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a
+    -- restart's `TouchDirAll`s take them (`bootOk`'s or `bootOkR`'s `HrDirs`), for the graceful image's row
+    srvRestartDirs cfg.DataDir')
 
 /-- **What `NewServer` keeps for the server's stop** (sealed; see the file header). -/
 @[no_expose] def srvStop.keep (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -99,9 +105,11 @@ theorem srvStop.keep_intro (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       srvCfgFieldAddr s go!"DataDir" ↦□ cfg.DataDir' ∗
       srvCfgFieldAddr s go!"DedicatedWALDir" ↦□ cfg.DedicatedWALDir' ∗
       (∃ st : GoInterface, rnStorageAddr (srvRAddr s) ↦□ st ∗
-        ⌜γrn.wal.h.dir = cfg.DedicatedWALDir'⌝) ⊢
+        ⌜γrn.wal.h.dir = cfg.DedicatedWALDir'⌝) ∗
+      (∃ qp, walAreaHeld γrn.wal.h.toWalA qp) ∗
+      srvRestartDirs cfg.DataDir' ⊢
     srvStop.keep (GF := GF) s cfg E γrn γk := by
-  iintro ⟨Hc, Hk, Hl, Ha, Hr, Hcp, Hreg, Hdd, Hwd, Hst⟩
+  iintro ⟨Hc, Hk, Hl, Ha, Hr, Hcp, Hreg, Hdd, Hwd, Hst, Hwa, Hrd⟩
   unfold srvStop.keep srvStop.raftPart srvStop.cleanupPart srvStop.censusPart srvStop.imagePart
   iframe
 
@@ -169,15 +177,23 @@ theorem srvStop.image_inputs (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.S
     srvStop.imagePart (GF := GF) s cfg γrn ∗ srvDataDir s dd ⊢
       (letI : MemStorReg GF := ⟨γrn.node.reg⟩; ∃ M : GMap Loc MemStorNamesRec, iprop(memStorRegAuth M ∗
         memStorCells M)) ∗
-      ∃ st : GoInterface, rnStorageAddr (srvRAddr s) ↦□ st ∗
-        ⌜γrn.wal.h.dir = srvWalDirOf dd⌝ := by
+      (∃ st : GoInterface, rnStorageAddr (srvRAddr s) ↦□ st ∗
+        ⌜γrn.wal.h.dir = srvWalDirOf dd⌝) ∗
+      -- (AR-10 graceful rows, 2026-12-03) the WAL area's share
+      (∃ qp, walAreaHeld γrn.wal.h.toWalA qp) ∗
+      -- (AR-10 graceful rows, 2026-12-03) the data and member directories, at `dd`
+      srvRestartDirs dd := by
   unfold srvStop.imagePart
-  iintro ⟨⟨Hreg, #Hdd, #Hwd, %st, #Hst, %Hw⟩, #Hdir⟩
+  iintro ⟨⟨Hreg, #Hdd, #Hwd, ⟨%st, #Hst, %Hw⟩, Hwa, Hrd⟩, #Hdir⟩
   iunfold srvDataDir at Hdir
   icases Hdir with ⟨#Hdd', #Hwd'⟩
   icombine Hdd Hdd' gives %Heq1
   icombine Hwd Hwd' gives %Heq2
-  iframe Hreg
+  ihave Hrd : srvRestartDirs (GF := GF) dd $$ [Hrd]
+  · first
+      | (rw [← Heq1]; iexact Hrd)
+      | (rw [Heq1]; iexact Hrd)
+  iframe Hreg Hwa Hrd
   iexists st
   iframe Hst
   ipureintro
@@ -212,7 +228,7 @@ theorem srvStop.dataDirField (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.S
     srvStop.keep (GF := GF) s cfg E γrn γk ⊢
       srvCfgFieldAddr s go!"DataDir" ↦□ cfg.DataDir' ∗ srvStop.keep s cfg E γrn γk := by
   unfold srvStop.keep srvStop.imagePart
-  iintro ⟨Hr, Hc, Hcs, Hreg, #Hdd, #Hwd, Hst⟩
+  iintro ⟨Hr, Hc, Hcs, Hreg, #Hdd, #Hwd, Hst, Hwa, Hrd⟩
   iframe Hdd
   iframe
   iexact Hwd
@@ -229,7 +245,7 @@ theorem srvStop.dataDir (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Server
   have heq : (srvCfgFieldAddr s go!"DedicatedWALDir" ↦□ cfg.DedicatedWALDir' : IProp GF) =
       (srvCfgFieldAddr s go!"DedicatedWALDir" ↦□ srvWalDirOf cfg.DataDir' : IProp GF) := by rw [hw]
   unfold srvStop.keep srvStop.imagePart
-  iintro ⟨Hr, Hc, Hcs, Hreg, #Hdd, #Hwd, Hst⟩
+  iintro ⟨Hr, Hc, Hcs, Hreg, #Hdd, #Hwd, Hst, Hwa, Hrd⟩
   isplitr
   · iunfold srvDataDir
     iframe Hdd

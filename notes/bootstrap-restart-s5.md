@@ -588,6 +588,60 @@ restart inserts its storage's cell (`bootOkR`'s `HMn`), and the cores take them 
 `srvRestartDirs` kept through `bootOkR` and the run to the stop; `d.cut = 0` from the producer): etcd-grove-03's
 image design, to be confirmed by 03.
 
+### Retiring `bootstrap.wp_proofRestart`: the graceful image's rows (branch `ar10-rows/2026-12-03`, upamanyus worker fd2397cc; handoff, 2026-12-03 21:15Z)
+
+**Design** (94365971, #50 7389134989; coordinator-E OK 7391515618; 03 7392377155): `bootstrapRestartContract`'s pre
+becomes `bootstrapCrashContract.kept`'s (`srvFilesRTA … a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
+srvRestartDirs dd ∗ (∃ γd γm c, ⌜γ.snapLoc id = some γd ∧ c ≤ i + 1⌝ ∗ snapDirInvH … ∗ monoNatAuthOwn γm 1 c)`), the
+core used at `nt = false` with kept's `Fw`/`Ph`/`Tk` (no not-torn needed), `bootstrapRestartContract_of_core` as
+`kept_of_core`, the axiom deleted. The graceful image carries the rows:
+- **files at a named area**, 03's exact form: `(∃ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd id σ Hs D a ∗ P a ∗ …)`
+  (`P` the crash image's slot, default `fun _ => emp`; may be left out now, 03 adds it at their merge);
+- **`∃ qp, walAreaHeld a qp`**, its own conjunct beside `P a` (not in `P`: it holds in both images);
+- **`srvRestartDirs dd`**, a new row;
+- **`d.cut = 0`** (nothing purged), ours (03: edit `WalRecsH.lean`'s `walHistH`/`walFilesAt`, a separate commit);
+- `srvTermPos` needs no row (`srvTermPos_of_cluster.law`; `NewServerR` takes it as one more hypothesis);
+- the snapshot handle's counter bound `c ≤ i + 1`: check at the stop (`snapRowB2` with `wal.stopImage`'s `σ.b ≤ i`).
+
+**Done** (`033d1e6942`, VM green): `walAreaFacts`/`walAreaHeld` moved to `storage/WalAreaFresh.lean` (+ `walAreaFreshA_ok`,
+`walAreaHeld_intro`); the `?` law `wal.Create.specSrv` gives the area's pieces back (coordinator-E's explicit OK
+7391591173, with a fresh `axiom` look required before landing, aimed at whether a boot-time reader could use the
+returned pieces to derive a fact about the files); `bootstrapNewWAL` assembles `walAreaHeld h.toWalA 1`; `wal.bootOk`
+carries it (`bootOk_startK` returns it).
+
+**Done next (option A, coordinator-E #50 7392699907; 94365971 7392701743).** The approved shapes left the restart's share at the image's area `a`, but the keep slot is at `γrn.wal.h.toWalA`, and `wal.restartOk` hides its handle: no tie. So `wal.restartOk`'s `∃ h` carries `∃ qp, walAreaHeld h.toWalA qp` (as `wal.bootOk`; `restartOk_startK`/`_startRK` return it), the law gains `InArea`/`cleanAbsPath` (post text unchanged), `okR` passes them, the cores' posts, `bootOkR` and the contract's post stay; the contract (both cases) and `bootstrapAtR` take `srvFilesCHA … a ∗ (∃ qp, walAreaHeld a qp)` at a new `∀ a`; `srvStop.imagePart` keeps the share; `srvDiskImageAt`'s files row is at a named area with it; `srvCrashImageAt_disk` takes it as a premise wand (`∀ Hs a, srvFilesCHA … a -∗ |={E}=> srvFilesCHA … a ∗ ∃ qp, walAreaHeld a qp`), supplied by a second WIP `sorry` in the unlinked `NewServer.wp_proofC`. The plan as it stood:
+
+**Done next: the restart directories (`srvRestartDirs`; coordinator-E #50 7394149881, plan 7394096936).** `bootOk` and `bootOkR` carry `"HrDirs" ∷ srvRestartDirs cfg.DataDir'` (the two definitions moved to `InvBoot.lean`). Restart: the cores keep the data directory's probe (`TouchDirAll(DataDir)`'s `memberProbe` with its above-root invariant, `bootFs.restartDir_of_probe`) and the member directory's (`bootstrapCluster`'s restart post returns it) and hand both to `bootRestart.okR`/`bootOkR_of_parts`. First start: the data directory and the member directory share one call key (one root), and `bootFs.dirFresh` holds it whole for `bootstrapSnapshot`'s `TouchDirAll(snap)`, so the `?` law `bootFs.touchMember.law` gives back only `bootFs.dataLeft` (a spine fraction and the `.touch` claim, no call permission); `bootstrapSnapshot.spec`'s fresh arm (proved, re-proved) takes it (lend) and returns `srvRestartDirs`: half the member directory's spine and call permission kept before the snapshot directory is carved, the member's `.touch` split off its names, a quarter of the key converted to the data directory's (`osCallPerm_unchild`, after `Fs.wp_osSharedAgree` equates the two roots). The stop slot keeps the row, `srvDiskImageAt` has it after its files row, `bootstrapRestartContract` (both cases) and `bootstrapAtR` take it, `srvCrashImageAt_disk` takes `|={E}=> srvRestartDirs dd` (03's `srvCrashRows_restartDirs`), supplied in `NewServer.wp_proofC`'s existing labelled `sorry` block.
+
+**Next, in one go** (else a statement claims something false): `wal.Reopen.specSrv.law` (a `?` law, OK'd) gives the
+area's pieces back (path, `walAreaRes`, half call permission: `walReopened` keeps the half, `wal.restartOk` lacks it);
+`bootRestart.okR` and the cores' success disjunct return `walAreaHeld a qp`; `bootstrapRestartContract`'s pre/post take
+and give it; `srvStop.imagePart` keeps `∃ qp, walAreaHeld γrn.wal.h.toWalA qp` (fresh: `NewServer`'s `bootOk_startK`
+gives it, `Hrnν : γrn.wal.h = hw`; restart: the contract's post); `StopShutdown` frames it into the image's new row.
+
+**Open question to 03** (#50 7392397389): `srvCrashImageAt_disk` (the crash image that is a graceful one →
+`srvDiskImageAt`, used by `NewServer.wp_proofC`'s proved case) would need the same rows from the crash image: (i) 03 adds
+them to `srvCrashImageAt` and its producers, (ii) we do, or (iii) `wp_proofC`'s graceful case goes through the crash
+contract's `kept` case instead (since S6/AR-10 it covers any registry). Wait for the answer before the image row.
+94365971 (#50 7392469507): (iii) only moves the rows; `srvCrashImageAt` lacks them on either route (that gap is
+`NewServerCrash.lean:99`'s `sorry`). Plan: `srvCrashImageAt_disk` takes the rows as explicit premises until 03's crash
+image carries them, which leaves a second labelled `sorry` in the unlinked `NewServer.wp_proofC`; asked coordinator-E
+for an explicit OK (#50, after 7392469507). 03 agrees (#50 7392512600) and asks that the premises be **the same pieces in the same
+order** as their branch's discharge lemmas (`etcd-crash-t7`, `NewServerRAt.lean`, each a WIP `sorry` there):
+`srvCrashRows_filesRT` (files as `walFilesRT`, nothing purged), `srvCrashRows_areaHeld`, `srvCrashRows_restartDirs`,
+`srvCrashRows_snapDirInvH`, `srvCrashRows_termPos`; once their image carries the rows they take route (iii).
+
+**Maps** (explore agents, 2026-12-03): `walAreaHeld` is dropped by `wal.Create.specSrv` (fresh) and consumed into
+`wal.restartOk` by `wal.Reopen.specSrv.law` (restart); nothing in the running server uses it (`WAL.Close.wp_shared`
+neither takes nor returns it). `srvRestartDirs`: the core drops the data dir's probe claim at
+`bootstrapRestartBranch.lean:261` and the member dir's at `:461` (after `bootstrapCluster`'s restart post returns it);
+on a fresh start `bootFs.touchMember.law` and `bootstrapSnapshot.lean:252` drop them; `memberProbe d ∗ osAboveInv` →
+`restartDir d` is a short new lemma. `cut`: `walDurFresh` has `cut = 0`, save/snapshot-save/release keep it, only a
+purge changes it (`walPurgeW`, held in `walPurgeRight` to `Close`); `walHistH`/`walFilesAt` record no `cut`
+(`walRecs_iff_hist` ties `walHistH` to `walRecs`, which does not either: the change cascades); on a restart
+`walFilesRT_walFilesSnapT` (`BootRestartR.lean:203`) hides it, so `walFilesSnapT`/`walReopened` must keep it (re-proving
+`openWALFromSnapshot`/`bootstrapWALFromSnapshot`); for the crash side also `d.pur = 0`.
+
 **AR-10 graceful (the plan, superseded by the above): the `memStorMeta`-return route.** The graceful claim `M !! bv.storage' = none` is
 true in the model (memory is never freed) but needs a witness: raftNode's stop hands back the loop's
 `memStorMeta l γs _` (owning `l.[MemoryStorage, callStats].[initialState] ↦`) per registered storage; the

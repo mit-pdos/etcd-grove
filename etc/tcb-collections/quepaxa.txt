@@ -38,7 +38,6 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
 axiom Perennial.gopkg_in.yaml_v2.wp_initialize'
 axiom Perennial.math.rand.Seed.wp_proof
 axiom Perennial.raxos.hyp.fmt.Println.wp_proof
-axiom Perennial.raxos.msg.pbClientBatchC_reg
 axiom Perennial.raxos.msg.pbDecideRequestT_reqReg
 axiom Perennial.raxos.msg.pbDecideResponseT_repReg
 axiom Perennial.raxos.msg.pbDecisionsT_reqReg
@@ -51,7 +50,6 @@ axiom grpc.Server.Serve.wp_proof
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
 axiom grpcStatsHandlerOk
-axiom pbRegistryOk
 axiom proto.EqualStatus.wp_proof
 axiom strings.ToLower.wp_proof
 axiom sync.Map.Delete.wp_proof
@@ -69,7 +67,6 @@ opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
 opaque noRefusalAt
-opaque pbModelOf
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque syncMapOwn

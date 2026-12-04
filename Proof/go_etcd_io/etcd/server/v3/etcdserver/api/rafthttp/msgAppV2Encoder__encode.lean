@@ -20,6 +20,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v2stats.FollowerStat
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Perennial.Proof.encoding.binary.Results
+public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
 
@@ -94,7 +95,7 @@ local macro "enc_full" : tactic => `(tactic| (
     (globalAddr encoding.binary.BigEndian) Hbe)
   iintro -
   (try wp_auto)
-  have wpS := wp_Size pbMessageC pbMessageC_reg ml c
+  have wpS := wp_Size pbMessageC hMsg ml c
   simp only [pbMessageC_ty, pbMessageC_roC, pbMessageC_size] at wpS
   wp_apply wpS $$ [] as %n %Hn
   · iexact Hc
@@ -127,7 +128,7 @@ local macro "enc_full" : tactic => `(tactic| (
   subst hk
   rw [List.take_of_length_le (by simp [u64Be_length])] at *
   (try wp_auto)
-  have wpM := wp_MustMarshalMessage pbMessageC pbMessageC_reg ml c hm' (by simp; omega)
+  have wpM := wp_MustMarshalMessage pbMessageC hMsg ml c hm' (by simp; omega)
   simp only [pbMessageC_ty, pbMessageC_roC, pbEncC_pbMessageC] at wpM
   wp_apply wpM $$ [] as %d ⟨Hd, -, -⟩
   · iexact Hc
@@ -239,7 +240,9 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
     (wp_MustMarshalMessage : pbutil.MustMarshalMessage.spec (GF := GF) (hG := hG))
     (wp_WriteUint8 : binary.WriteUint8.spec (GF := GF) (hG := hG))
     (wp_WriteUint64 : binary.WriteUint64.spec (GF := GF) (hG := hG))
-    (wp_Succ : v2stats.FollowerStats.Succ.spec (GF := GF) (hG := hG)) :
+    (wp_Succ : v2stats.FollowerStats.Succ.spec (GF := GF) (hG := hG))
+    (hEnt : PbCodecOk (pbEntryC (GF := GF)))
+    (hMsg : PbCodecOk (pbMessageC (GF := GF))) :
     rafthttp.msgAppV2Encoder.encode.spec (GF := GF) (hG := hG) := by
   intro Sz enc wi fs cst frm to ml st Wr A h Hok
   wp_start as ⟨Henc, #Hwr, HWr, #Hm, #Hb, #HA⟩
@@ -477,7 +480,7 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
               $$ [Hes] as Hes
             · iframe; iframe #; ipureintro; rw [hjz]; exact Hp
             (try wp_auto)
-            have wpSE := wp_Size pbEntryC pbEntryC_reg p ec
+            have wpSE := wp_Size pbEntryC hEnt p ec
             simp only [pbEntryC_ty, pbEntryC_roC, pbEntryC_size] at wpSE
             wp_apply wpSE $$ [] as %sz %Hsz
             · iexact Hepc
@@ -552,7 +555,7 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
                 $$ [Hes] as Hes
               · iframe; iframe #; ipureintro; rw [hjz]; exact Hp
               (try wp_auto)
-              have wpMA := wp_MarshalAppend pbEntryC pbEntryC_reg opts_ptr (DFrac.own 1) p ec
+              have wpMA := wp_MarshalAppend pbEntryC hEnt opts_ptr (DFrac.own 1) p ec
                 (slice.slice buf w8 (W64 0) (W64 0)) [] trivial (by simp; omega)
               simp only [pbEntryC_ty, pbEntryC_roC, pbEncC_pbEntryC, List.nil_append] at wpMA
               wp_apply wpMA $$ [$opts $Hb0 $Hb0c] as %b' ⟨opts, Hb', Hb'c, %Hb'⟩
@@ -632,7 +635,7 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
                 $$ [Hes] as Hes
               · iframe; iframe #; ipureintro; rw [hjz]; exact Hp
               (try wp_auto)
-              have wpMM := wp_MustMarshalMessage pbEntryC pbEntryC_reg p ec trivial (by simp; omega)
+              have wpMM := wp_MustMarshalMessage pbEntryC hEnt p ec trivial (by simp; omega)
               simp only [pbEntryC_ty, pbEntryC_roC, pbEncC_pbEntryC] at wpMM
               wp_apply wpMM $$ [] as %d ⟨Hd, -, -⟩
               · iexact Hepc

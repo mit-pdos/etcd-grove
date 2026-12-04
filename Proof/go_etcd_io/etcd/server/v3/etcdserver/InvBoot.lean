@@ -67,6 +67,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RaftNodeApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDir
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalLayoutFits
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Defs
+public import Spec.os.OpenFileTruncS
 
 @[expose] public section
 
@@ -78,6 +79,36 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+section restartDirs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+-- (AR-10 graceful rows, 2026-12-03) moved here from `InvCrashImage.lean`: `bootOk` and `bootOkR` carry
+-- `srvRestartDirs`
+/-- (bootstrap restart S5, 2026-12-03, the coordinator's decision: `notes/bootstrap-restart-s5.md`, Packet)
+**An existing directory `d` of a restarting member, its probe name `.touch` in any state**: `d` (shorter than
+`2^60` bytes), the file system's invariants (the above-root one included), a spine to `d` and its call permission at
+some fractions, and the claim on its name `.touch` whole, which names nothing or a regular file with any contents,
+given whole (`trFile i False`: what a crash between an earlier `IsDirWriteable`'s `WriteFile` and `Remove` leaves).
+What `TouchDirAll(d)` takes (`fileutil.TouchDirAll.specExisting`) and, on success, gives back with `.touch` naming
+nothing. (A `.touch` directory is not covered: nothing creates one.) -/
+def bootFs.restartDir (d : GoString) : IProp GF :=
+  backend.onFs iprop(∃ (R : Fs.Roots) (J : Fs.Ino) (dq : DFrac) (hJ : Fs.NamesH) (qc : Qp),
+    ⌜d.length < 2 ^ 60⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R d dq J ∗
+    Fs.osCallPerm (Fs.callKey R d) qc ∗ Fs.osNames J (.only [go!".touch"]) (DFrac.own 1) hJ ∗
+    (⌜hJ.cur !! go!".touch" = none⌝ ∨
+      ∃ i, ⌜hJ.cur !! go!".touch" = some (.file i)⌝ ∗ trFile i False))
+
+/-- (bootstrap restart S5, 2026-12-03, the coordinator's decision) **The data and member directories of a restarting
+member** (`bootFs.restartDir` of each): what `bootstrap`'s two `TouchDirAll`s (`bootstrap.go`, `cfg.DataDir` and
+`cfg.MemberDir()`) take. A crash may leave either's `.touch` behind, so neither requires it absent. -/
+def srvRestartDirs (dd : GoString) : IProp GF :=
+  iprop(bootFs.restartDir dd ∗ bootFs.restartDir (path.joinModel [dd, go!"member"]))
+
+end restartDirs
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -540,7 +571,10 @@ def bootOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) 
     "Hpath" ∷ backend.bPath d.γB.db (config.backendPathOf cfg.DataDir') ∗
     -- (2026-11-04, the restart plan's R2b-3d, the user's approval) the backend's file is the
     -- configuration's backend path (`bootstrapBackend`'s `OpenBackend(cfg, ...)`, whose post gives it)
-    "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir'))
+    "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir') ∗
+    -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a
+    -- restart's `TouchDirAll`s take them (`srvRestartDirs`), for the graceful image (first start: `bootFs.touchMember.law` and `bootstrapSnapshot` give them)
+    "HrDirs" ∷ srvRestartDirs cfg.DataDir')
     -- (R-D1, 2026-11-04) no row for the error paths' close: `bootstrappedServer.Close` is
     -- translated and proved (`bootstrappedServer.Close.spec`, one-shot: it takes the backend's whole
     -- open token), and `NewServer`'s proof reassembles what it takes; until then the opaque

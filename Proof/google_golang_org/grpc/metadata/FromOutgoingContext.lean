@@ -59,7 +59,7 @@ theorem metadata.FromOutgoingContext.wp_proof
   iunfold metadata.builtRawMDRaw at Hb
   icases Hb with ⟨%M, %rows, #Hraw, %hf⟩
   iunfold metadata.rawMDAt at Hraw
-  icases Hraw with ⟨%r, %ms, %rsl, %hvr, #Hmd, %Hdom, #Hms, #Had, %Hrlen, #Hrs, %Hok⟩
+  icases Hraw with ⟨%r, %ms, %rsl, %hvr, #Hmd, %Hdom, #Hms, #Had, %Hrlen, #Hrs, %Hok, -⟩
   subst hvr
   simp only [interface.mkOk, ↓reduceIte, decide_true]
   wp_auto

@@ -51,13 +51,22 @@ logger. So every name of the new directory, the `<16 hex>.snap.db` ones, `db` an
 and the paths fit (`config.pathFits_snapDir_child`, `config.pathFits_backendPathOf`). At a restart the
 directory exists: `TouchDirAll` and the three `RemoveMatchFile`s touch only names outside the canonical ones,
 which the invariant's right claims (`bootstrapSnapDirClean.spec`, the law of this prefix), and `snap.New` is as
-at a first start. No error result. -/
+at a first start. No error result.
+
+(AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881, lend-and-return) At a first start it also takes the
+data directory's leftover (`bootFs.dataLeft`: its spine's fraction and its `.touch` claim, no call permission) and
+gives back both directories as a restart's `TouchDirAll`s take them (`srvRestartDirs`): the member directory keeps a
+fraction of its spine, its `.touch` claim (split off its names, naming nothing: the new directory's only entry is
+`snap`), and a share of the call permission (the data directory's key, one root), of which a part is the data
+directory's. -/
 abbrev bootstrapSnapshot.spec : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fresh : Bool),
   (fresh = true → Fs.DirFits cfg.DataDir') → cfg.DataDir'.length < 2 ^ 60 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗
-      (if fresh then bootFs.dirFresh (path.joinModel [cfg.DataDir', go!"member"])
+      (if fresh then bootFs.dirFresh (path.joinModel [cfg.DataDir', go!"member"]) ∗
+        -- (AR-10 graceful rows, 2026-12-03) the data directory's leftover, lent
+        bootFs.dataLeft cfg.DataDir'
        else (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
           snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗ backend.onFs Fs.osAboveInv) }}
     (App (Val (@! bootstrapSnapshot)) (Val #cfg))
@@ -66,7 +75,9 @@ abbrev bootstrapSnapshot.spec : Prop :=
       (if fresh then
         snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
         backend.fileFree (config.backendPathOf cfg.DataDir') ∗
-        snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir'))
+        snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
+        -- (AR-10 graceful rows, 2026-12-03) the data and member directories as a restart's `TouchDirAll`s take them
+        srvRestartDirs cfg.DataDir'
        else True) }}
 
 end spec

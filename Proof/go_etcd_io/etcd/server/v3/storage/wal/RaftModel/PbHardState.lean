@@ -29,7 +29,8 @@ option (a), approved by the user 2026-11-20 via etcd-grove-03: the pattern of `w
   fields that are any `ufWire`-valid bytes, groups and large numbers included, and `TestHardStateD1`, the
   decoder's post D1 of `UnmarshalPb.lean` at `HardState` on 1,000,000 adversarial inputs); the descriptor
   check `etc/pbschema-check.py` reads `hsSchema` as a root's, with its negative tests;
-- `pbHsC_reg`: the registration, of the exact shape `pbModelOf GF raftpb.HardState.ty = some …`.
+- (until #37 S5, 2026-12-03) `pbHsC_reg`, the registration `pbModelOf GF raftpb.HardState.ty = some …`: the
+  generic `proto` specs take `PbCodecOk pbHsC`, proved (`PbHardStateCodecOk.lean`).
 -/
 module
 
@@ -208,14 +209,14 @@ def pbHsC : PbTypeC GF where
 
 end defs
 
-/-- **The registration** of `pbHsC` (exact shape). Its decoded object `decC` is `hsDecC`, which owns the
-unknown fields (`unknownFields ↦ us ∗ us ↦* uf` at 1), not raft's `pbMsg` (frozen `↦□`): the WAL's
-`readAll` resets its `state` and `verifyRange` decodes into one `state` again and again, which is sound
-only because of that ownership. Moving `HardState`'s `decC` onto `pbMsg` would make those writes into a
-handed-out message (review of 2026-12-03, target 2; `notes/axiom-review/pbmsg-uf-frozen.md`). -/
-axiom pbHsC_reg [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-    {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics] :
-    pbModelOf GF raftpb.HardState.ty = some (pbHsC (GF := GF))
+/-! (#37 S5, 2026-12-03) Until then the registration axiom `pbHsC_reg` (`pbModelOf GF raftpb.HardState.ty = some pbHsC`) stood
+here; the generic `proto` specs now take `PbCodecOk pbHsC`, proved from the type's methods
+(`PbHardStateCodecOk.lean`, `pbHsC_codecOk`). (The registration's review note stays true of the instance: its
+decoded object `decC` is `hsDecC`, which owns the unknown fields (`unknownFields ↦ us ∗ us ↦* uf` at 1), not
+raft's `pbMsg` (frozen `↦□`): the WAL's `readAll` resets its `state` and `verifyRange` decodes into one
+`state` again and again, which is sound only because of that ownership. Moving `HardState`'s `decC` onto
+`pbMsg` would make those writes into a handed-out message (review of 2026-12-03, target 2;
+`notes/axiom-review/pbmsg-uf-frozen.md`).) -/
 
 /-! ## `Sat` (the model-param gate's rule 7) -/
 
