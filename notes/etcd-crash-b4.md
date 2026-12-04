@@ -4,6 +4,36 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
+## START HERE (S19, agent B4-S19, 2026-12-04; S18 below)
+
+- **Done, targeted builds green (fk-lean1, pin 8ca9; no full build, coordinator: past budget):**
+  - `WalFs.walNamed_crash_keep` (`storage/wal/Crash.lean`): `walCrashWal W W' -∗ walDiskAtI W dir i d -∗ walNamed W
+    dir i -∗` both back `∗ walNamed W' dir 0` (`walCrash` drops only an unnamed WAL and keeps `named`).
+  - `walHistH_crash_blank` (`storage/WalRecsHBlank.lean`): its present case also gives `walNamed (W := W') h.dir 0`.
+  - `memberFirst_walCrash`: the blank arm now `⌜blank = true⌝ ∗ walNamed (W := W') h.dir 0` (was the old
+    generation's `∃ i, walNamed (W := h.W) h.dir i`). Built at 9024250f31.
+  - `memberWalArea_left` (`etcdserver/WalNoSaveCrash.lean`, hypothesis `walNotTornBoot.law`, `hkey`: the WAL dir's call
+    key is the root's): crash view ∗ row ∗ area pieces at `W'` (walAreaOk, dirDurable r, osPathS r 1, walAreaRes,
+    callPerm r 1, unlocked and crash tokens) ⊢ `walAreaFreshA ∨ (⌜blank = true⌝ ∗ walAreaBlankA) ∨ (⌜blank = false⌝ ∗
+    walAreaUnnamedA)` at `{ h.toWalA with W := W' }`.
+  - `memberCrash.memberWal_crashBoot` (new `P/MemberWalBoot.lean`, imported by nothing yet): `memberWal_crash` keeping
+    the area: `walInv_crash` → `crashRest_treeS'` → `walBootCrash` (`bootFo_of` from the crash's facts). Gives W', the
+    crash view, both tokens, walAreaOk/walAreaRes at `W'`, the root's other-names claim, `bootRest` claims, the new
+    `osSharedInv`/`osAboveInv`/`osCallPerms`, `crashRest … true`. Premises: `(h.r, h.jr) ∈ h.R`,
+    `ReceiptBoundLe GF (2^62)`, `walSrvMr.encState` bound (`henc`), the new generation's `osInv`.
+  Builds of 25a53f433c green: WalNoSaveCrash, MemberWalBoot.
+- **Not run:** full build, `tcb-report --check` (expect 331/0/74: nothing trusted, no axiom/sorry/opaque), tier-check
+  (MemberWalBoot is defs-tier: it imports MemberCrash and BootCrash only).
+- **Next (to finish `memberWal_crashBoot` → `memberWalArea_left`):** at the use site, get `dirDurable (W := W') h.r`
+  (`dirDurable_crash_keep` from an old `dirDurable`: find its source, maybe `walAreaOk`/`walStart`), `osPathS h.R h.r 1
+  h.jr` at L' (`osPathS_root`), `callPerm r 1` from `osCallPerms` (as `osCallPerms_two` in MemberBoot), `hkey`
+  (`walArea_callKey_dir`), and discharge `hrb`/`henc`. Then F0's data half (`dataLeftH`, `crashRest_region'`,
+  `namesOf_nil_settled`) and the `db` row (`dbKeepF_crash`).
+- **Pairing gap (check before wiring):** `memberAreasLeft` pairs a fresh WAL area with `dataAreaLeftA _ _ false`, but
+  `walNoSaveF`'s `o = none` arm leaves `blank` free: after `Discard` (WAL renamed away) the row may have `blank = true`,
+  so the new generation has a fresh WAL area with `dataLeft _ true` leftovers. Needs either the row to say `blank =
+  false` (or `db` removed) when the WAL is absent, or a lemma `dataLeft h true` with `db` gone ⊢ `dataLeft h false`.
+
 ## START HERE (S18, agent B4-S18, 2026-12-04; S17 below)
 
 - **Green.** (aa93e9e9e2: bootstrapDist rebuilt green after the docstring edit.) Targeted build of bfee4e2148 (MemberSlotAlloc, MemberCrashBoot, WalNoSaveCrash) green, no fix needed.
