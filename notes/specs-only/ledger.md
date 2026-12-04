@@ -14993,3 +14993,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   method's unfolding and the load), with exactly the old statement; the two server callers apply it to the
   spec they take, their statements unchanged.
 - **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (c7's brief).
+## 2026-12-04: `encoding/json` `Unmarshal.spec` and `unmarshalElems.spec` gain the `**T` pointer route (json-routes)
+
+- **Spec.** `_root_.Perennial.encoding.json.Unmarshal.spec` (`Spec/encoding/json/Codec/Unmarshal.lean`) and
+  `unmarshalElems.spec` (`Spec/encoding/json/Codec/unmarshalElems.lean`); new `isNull.spec`, `unmarshalPtr.spec`, and the
+  instance `EtcdGrove.encoding.json.UnmarshalMemberPtrPtr.spec` (`Spec/encoding/json/UnmarshalMemberPtrPtr.lean`).
+- **Defect.** Incomplete, not wrong: the two specs covered the method/codec route and the dispatch's no-route case only;
+  `json.Unmarshal(v, &m)` into a `**T` whose `*T` has the generated methods (`snapshotmeta.ReadMembers`) had no spec.
+- **Evidence.** The model's `unmarshalElems`/`unmarshalPtr` (`models/json`), proved over Perennial `4dcb86039`'s
+  `Value.IsNil`/`Value.Interface` of an addressable pointer.
+- **Change.** Each spec becomes a conjunction: `.1` the old triple, unchanged (its callers now apply `.1`); `.2` the
+  pointer route, pre `elemOk J F T ∗ q ↦ p0 ∗ data ↦*{dq} bs ∗ ptrDec J T bs p0 Ψ` (`Proof/encoding/json/Elems.lean`),
+  premises `*T` in `modelElem`'s type set, `identByName (*T)`, `scanNonSpace F`; post `data ↦*{dq} bs ∗
+  ptrUnmarshalRet …` (invalid bytes: an error, `*q` unchanged, the deposit back; `null`: `*q` nil; otherwise `*q` the
+  existing or a fresh `T`, with `J`'s outcome). Stronger for every caller. The slice route (`*[]*T`) will be `.3`.
+- **Decision.** Coordinator's brief (json-routes, 2026-12-04): proof work, no trusted text changed.
