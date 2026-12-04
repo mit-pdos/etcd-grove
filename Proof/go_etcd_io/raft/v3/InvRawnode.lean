@@ -3992,11 +3992,10 @@ set_option hygiene false in
 macro_rules | `(tactic| cftie_tac) => `(tactic| first
   | assumption
   | exact RNTie.mono Hcftie rfl rfl rfl rfl (fun _ _ h => h)
-  | (intro h; cases h; done)
   | (subst_vars; assumption)
   | (subst_vars; exact RNTie.mono Hcftie rfl rfl rfl rfl (fun _ _ h => h))
-  | (intro h; simp_all [RNMode.isDyn])
-  | (subst_vars; intro h; simp_all [RNMode.isDyn]))
+  | (exact fun h => by cases h)
+  | (subst_vars; exact fun h => by cases h))
 
 /-- A ghost configuration over `cf` gives `GMode.Tie` of the node's ghost mode. -/
 theorem RNMode.toG_tie_eq {mode : RNMode} {ca : Nat} {cfg : CCState} {fp : List EntryM} {ds : DecMap}
