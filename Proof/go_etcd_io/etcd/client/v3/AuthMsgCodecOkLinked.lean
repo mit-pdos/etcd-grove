@@ -15,6 +15,8 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateRequestCod
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateResponseCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreeze
 public import Proof.go_etcd_io.etcd.client.v3.AuthGrantPermCodec
+public import Proof.go_etcd_io.etcd.client.v3.AuthUserAddCodec
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserAddRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleGrantPermissionRequestCodecOkLinked
 
 @[expose] public section
@@ -65,6 +67,11 @@ theorem pbAuthRoleGrantPermissionRequestU_codecOkE (hfz : authRoleGrantPermissio
   ProtoMsg.codecOkE_of pbAuthRoleGrantPermissionReqC_codecOk_linked pbAuthRoleGrantPermissionReqC_ownedOk_linked
     (pbAuthRoleGrantPermissionRequestU_codecAt hfz)
 
+theorem pbAuthUserAddRequestU_codecOkE :
+    (pbAuthUserAddRequestU (GF := GF)).CodecOkE authUserAddReqEncU :=
+  ProtoMsg.codecOkE_of pbAuthUserAddReqC_codecOk_linked pbAuthUserAddReqC_ownedOk_linked
+    pbAuthUserAddRequestU_codecAt
+
 end linked
 
 -- the axioms of the check: Lean's only
@@ -74,6 +81,7 @@ end linked
 #print axioms pbAuthenticateRequestU_codecOkE
 #print axioms pbAuthenticateResponseU_codecOkE
 #print axioms pbAuthRoleGrantPermissionRequestU_codecOkE
+#print axioms pbAuthUserAddRequestU_codecOkE
 
 end EtcdGrove
 end Perennial
