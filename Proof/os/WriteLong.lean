@@ -13,6 +13,7 @@ split in three around each chunk, and the pure steps of `WriteLongStep.lean` (20
 module
 
 public import Proof.os.WriteLongStep
+public import Proof.os.File__WriteAt
 public import Perennial.Golang.Theory.IfJoin
 public import Proof.os.ForLoeb
 
@@ -39,39 +40,6 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions]
-
-theorem wl_osBytes_split3 (i : Ino) (o0 L n : Nat) (ys : List ByteG) (hL : L ≤ ys.length) :
-    osBytes (GF := GF) i o0 (DFrac.own 1) ys ⊢
-      osBytes i o0 (DFrac.own 1) (ys.take L) ∗
-      osBytes i (o0 + L) (DFrac.own 1) ((ys.drop L).take n) ∗
-      osBytes i (o0 + L + ((ys.drop L).take n).length) (DFrac.own 1) ((ys.drop L).drop n) := by
-  conv => lhs; rw [← List.take_append_drop L ys, ← List.take_append_drop n (ys.drop L)]
-  unfold osBytes
-  iintro H
-  ihave ⟨H1, H2⟩ := (bytesG_append _ _ _ _ _ _).1 $$ H
-  rw [List.length_take, Nat.min_eq_left hL]
-  ihave ⟨H2, H3⟩ := (bytesG_append _ _ _ _ _ _).1 $$ H2
-  iframe
-
-theorem wl_osBytes_merge3 (i : Ino) (o0 L : Nat) (a b c xsw : List ByteG) (hL : a.length = L)
-    (hc : c = [] ∨ xsw.length = b.length) :
-    osBytes (GF := GF) i o0 (DFrac.own 1) a ∗ osBytes i (o0 + L) (DFrac.own 1) b ∗
-      osBytes i (o0 + L + xsw.length) (DFrac.own 1) c ⊢
-      osBytes i o0 (DFrac.own 1) (a ++ b ++ c) := by
-  unfold osBytes
-  iintro ⟨H1, H2, H3⟩
-  rcases hc with rfl | hc
-  · rw [List.append_nil]
-    iapply (bytesG_append _ _ _ _ _ _).2
-    rw [hL]
-    iframe
-  · rw [List.append_assoc]
-    iapply (bytesG_append _ _ _ _ _ _).2
-    rw [hL]
-    iframe H1
-    iapply (bytesG_append _ _ _ _ _ _).2
-    rw [← hc]
-    iframe
 
 set_option maxHeartbeats 2000000 in
 theorem os.File.WriteAt.wp_proof_long : os.File.WriteAt.specLong (GF := GF) (hG := hG) := by
