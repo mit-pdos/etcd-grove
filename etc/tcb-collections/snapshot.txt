@@ -76,7 +76,8 @@ opaque auth.userEncode
 opaque backend.readerStreams
 opaque ccDecodeV1
 opaque ccDecodeV2
-opaque http.httpProtoAtRaw
+opaque http.httpCliP
+opaque http.httpSrvP
 opaque http.netErrRaw
 opaque http.reqCtxRaw
 opaque http.reqRestRaw
