@@ -945,6 +945,7 @@ private theorem wp_RestartNode_impl
       (fun _ hb => by
         have hbp : bootPend γ a m := @of_decide_eq_true _ (Classical.propDecidable _) hb
         obtain ⟨hlt, -, hcf, -⟩ := hbp
+        unfold Cluster.bootConf at hcf
         have hbc := Hboot
         unfold Cluster.bootLen at hlt hbc
         refine ⟨Hr, hlt, ?_, hcf⟩

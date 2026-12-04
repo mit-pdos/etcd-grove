@@ -97,6 +97,9 @@ cluster's membership at `k` is the whole log's. The node cannot campaign (the bo
 entries `k+1, …` through `node.ApplyConfChange`, each adding its voter, the last reaching the cluster's
 membership. -/
 
+/-- (2026-12-04, session bp8) **The bootstrap log is conf entries** (sealed, as `Cluster.bootVoters`). -/
+@[no_expose] def Cluster.bootConf (γ : Cluster) : Prop := ∀ e ∈ γ.raft.reBoot, IsConfEnt e
+
 /-- **The bootstrap log's first `k` voters**, as a simple membership. -/
 def bootPfx (γ : Cluster) (k : Nat) : Membership :=
   Membership.simple (GMap.listToSet (γ.bootVoters.take k))
@@ -109,7 +112,7 @@ cluster whose bootstrap log is normal entries (`cluster_alloc_run`) has no boot-
 bootstrap log is `AddNode`s, `BootLogOk`; and no voter `0`, which raft's restore skips, so that the
 tracker is the prefix's.) -/
 def bootPend (γ : Cluster) (k : Nat) (m : Membership) : Prop :=
-  k < γ.bootLen ∧ m = bootPfx γ k ∧ (∀ e ∈ γ.raft.reBoot, IsConfEnt e) ∧ W64 0 ∉ γ.bootVoters
+  k < γ.bootLen ∧ m = bootPfx γ k ∧ γ.bootConf ∧ W64 0 ∉ γ.bootVoters
 
 /-- (session bp7) `bootPend` at raft's names (`bootPendV`, `run`'s side of the view). -/
 private theorem bootPend_V {γ : Cluster} {k : Nat} {m : Membership} (h : bootPend γ k m) :
@@ -210,7 +213,7 @@ theorem bootVoters_bootLog (γ : Cluster) (N : Namespace) (E : CoPset) (ps : Lis
 whole bootstrap log's**, the bootstrap log's voters distinct: the voter at position `k` is missing. -/
 theorem bootPend_ne_full (γ : Cluster) (k : Nat) (m : Membership) :
     γ.bootVoters.Nodup → bootPend γ k m → m ≠ bootPfx γ γ.bootLen := by
-  intro hnd ⟨hk, hm, -, -⟩ heq
+  intro hnd ⟨hk, hm, _, _⟩ heq
   subst hm
   have hl := γ.bootVoters_length
   have hk' : k < γ.bootVoters.length := by omega

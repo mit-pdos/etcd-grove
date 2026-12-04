@@ -1039,6 +1039,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
         have hbp : bootPend γ a m := @of_decide_eq_true _ (Classical.propDecidable _) hb
         have hbc := HbcB hbp
         obtain ⟨hlt, -, hcf, -⟩ := hbp
+        unfold Cluster.bootConf at hcf
         unfold Cluster.bootLen at hlt hbc
         refine ⟨Hr, hlt, ?_, hcf⟩
         show γ.raft.reBoot.length ≤ uint.nat s.logst.committed

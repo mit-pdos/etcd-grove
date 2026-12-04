@@ -15,10 +15,10 @@ public import Proof.go_etcd_io.raft.v3.InvNodeRule
 public import Proof.go_etcd_io.raft.v3.InvRestore
 import all Proof.go_etcd_io.raft.v3.InvNode
 import all Proof.go_etcd_io.raft.v3.InvNodeRule
-import Proof.go_etcd_io.raft.v3.InvApi
-import Proof.go_etcd_io.raft.v3.InvApiView
-import Proof.go_etcd_io.raft.v3.ConfchangeApiImpl
-import Proof.go_etcd_io.raft.v3.CCApplyC
+public import Proof.go_etcd_io.raft.v3.InvApi
+public import Proof.go_etcd_io.raft.v3.InvApiView
+public import Proof.go_etcd_io.raft.v3.ConfchangeApiImpl
+public import Proof.go_etcd_io.raft.v3.CCApplyC
 
 @[expose] public section
 
@@ -29,12 +29,12 @@ namespace ApiImpl
 open Iris Iris.BI go_etcd_io.raft.v3
 
 section pure
-variable [GooseExts]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 
 /-- (session bp8) A list's set has at most its length. -/
 theorem restart_size_listToSet_le (l : List w64) : GMap.size (GMap.listToSet l) ≤ l.length := by
   induction l with
-  | nil => show GMap.size (∅ : GSet w64) ≤ 0; rw [GMap.size_empty]
+  | nil => show GMap.size (∅ : GSet w64) ≤ 0; rw [GMap.size_empty]; exact Nat.le_refl 0
   | cons x l ih =>
     rw [GMap.listToSet_cons, GMap.size_union_alt, GMap.size_singleton, List.length_cons]
     have := GMap.subseteq_size (GMap.difference_subseteq (GMap.listToSet l) {[x]})
@@ -42,7 +42,7 @@ theorem restart_size_listToSet_le (l : List w64) : GMap.size (GMap.listToSet l) 
 
 /-- (session bp8) **A boot-pending view's tracker**: the bootstrap log's first `a` voters, valid and
 restorable for `a > 0` (no voter `0`, `bootPend`'s last conjunct), the empty membership at `a = 0`. -/
-theorem bootPfx_trackable (γ : Cluster) (a : Nat) (m : Membership) (hbp : bootPend γ a m)
+theorem bootPfx_trackable (γ : EtcdGrove.Cluster) (a : Nat) (m : Membership) (hbp : bootPend γ a m)
     (hsz : γ.bootLen < 2 ^ 62) :
     (memValid m ∧ W64 0 ∉ m.ids ∧ ∀ k, k ∈ m.learnersNext → k ∉ m.voters) ∨
       m = Membership.simple ∅ := by
@@ -63,10 +63,14 @@ theorem bootPfx_trackable (γ : Cluster) (a : Nat) (m : Membership) (hbp : bootP
     rw [List.length_take] at hs
     refine ⟨memValid_simple _ hne (by omega), fun h => ?_,
       fun k hk => absurd hk (GMap.not_elem_of_empty k)⟩
-    simp only [Membership.ids, Membership.simple, Iris.Std.LawfulSet.mem_union] at h
-    rcases h with ((h | h) | h) | h
-    · exact hz (List.mem_of_mem_take ((GMap.elem_of_list_to_set _ _).1 h))
-    all_goals exact GMap.not_elem_of_empty _ h
+    simp only [Membership.ids, Membership.simple] at h
+    rcases (GMap.elem_of_union _ _ _).1 h with h | h
+    · rcases (GMap.elem_of_union _ _ _).1 h with h | h
+      · rcases (GMap.elem_of_union _ _ _).1 h with h | h
+        · exact hz (List.mem_of_mem_take ((GMap.elem_of_list_to_set _ _).1 h))
+        · exact GMap.not_elem_of_empty _ h
+      · exact GMap.not_elem_of_empty _ h
+    · exact GMap.not_elem_of_empty _ h
 
 /-- (session bp8) **`NewRawNode`'s tracker premises** from the conf state reporting `m`: a valid
 restorable membership, or the empty one (`ConfStateOk`'s other disjunct, `Restore`'s no-op). -/
@@ -108,10 +112,12 @@ theorem restart_tracker (csm : ConfStateM) (m : Membership) (Hcs : confStateIs c
     have h3 : csm.Learners' = [] := List.Perm.eq_nil (hL.trans hE)
     have h4 : csm.LearnersNext' = [] := List.Perm.eq_nil (hLN.trans hE)
     have h5 : csm.AutoLeave' = false := hAL
-    rw [h1, h2, h3, h4, h5]
-    refine ⟨?_, ?_, ⟨.inr ⟨rfl, rfl, rfl, rfl⟩, List.nodup_nil, List.nodup_nil, List.nodup_nil,
-      List.nodup_nil, fun _ => rfl⟩⟩
-    · rw [stOf_simple]
+    have hok : ConfStateOk csm := ⟨.inr ⟨h1, h2, h3, h4⟩, by rw [h1]; exact List.nodup_nil,
+      by rw [h2]; exact List.nodup_nil, by rw [h3]; exact List.nodup_nil,
+      by rw [h4]; exact List.nodup_nil, fun _ => h5⟩
+    refine ⟨?_, ?_, hok⟩
+    all_goals rw [h1, h2, h3, h4]
+    · rw [h5, stOf_simple]
       simp [restoreM, restoreSimpleOps, restoreInCC, simpleFold]
     · show (GMap.size ((∅ : GSet w64) ∪ ∅ ∪ ∅ ∪ ∅) : Int) ≤ _
       rw [GMap.union_empty_r_L, GMap.union_empty_r_L, GMap.union_empty_r_L, GMap.size_empty]
