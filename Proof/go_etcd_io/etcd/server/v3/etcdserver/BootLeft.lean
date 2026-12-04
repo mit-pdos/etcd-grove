@@ -126,6 +126,23 @@ def walAreaBlankA (a : WalA GF) (dir : GoString) : IProp GF :=
       Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ WalFs.walCrashTok)) ∗
     ∃ (id cid : w64), walFilesR a id cid walFresh [])
 
+/-- **The WAL area `a`, whose WAL directory is `dir`, holding a blank WAL whose name may not be durable** (case (C);
+B4 S17, 2026-12-04, Frans 2026-12-04, Upamanyu #50 7416967665, conditional; `notes/etcd-crash-b4-trusted.md` §2.1): `walAreaBlankA`'s
+text with `walFilesR`'s parts but `WalFs.walNamed a.dir i`. What a crash in `wal.Create`'s window between its rename
+and the parent's fsync leaves (AbsDisk's `walCrash` keeps `named = false`), and `Create`'s error-after-rename arm
+(`cleanupWAL`): the WAL may be at `dir`, or moved aside, so `wal.Exist` may answer either way. -/
+def walAreaUnnamedA (a : WalA GF) (dir : GoString) : IProp GF :=
+  iprop(⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+      Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ WalFs.walCrashTok)) ∗
+    ∃ (id cid : w64),
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗
+        WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+        ⌜walFilesFactsC id cid walFresh [] d ∧ d.cut = 0⌝ ∗ □ (WalFs.walTornI a.dir i -∗ False))))
+
 /-- **A blank WAL's files without their disk fragment** (B4 S4, 2026-12-04): `walFilesR` but `walDiskAtI a.dir i d`,
 which a first start's keep slot holds (`walNoSaveF`) from its allocation on; `d` is the files' durable state at the
 allocation, through its facts only. -/
@@ -197,11 +214,13 @@ def dataAreaLeftA (a : WalA GF) (d : GoString) (blank : Bool) : IProp GF :=
 /-- **A member's areas after crashes inside earlier first starts** (B4 S1): at one WAL area `a` (as
 `memberAreasFresh`), (A) the WAL area fresh (`walAreaFreshA`, a `wal.tmp` leftover admitted) and the data directory
 with leftovers from before `wal.Create`, or (B) the WAL area holding a blank WAL and the data directory with any
-leftovers of a first start (`db` any database). -/
+leftovers of a first start (`db` any database), or (C) (B4 S17, 2026-12-04) the WAL area holding a blank WAL whose
+name may not be durable (`walAreaUnnamedA`) and the data directory with leftovers from before `wal.Create`. -/
 def memberAreasLeft (d : GoString) : IProp GF :=
   iprop(∃ a : WalA GF,
     (walAreaFreshA a (srvWalDirOf d) ∗ dataAreaLeftA a d false) ∨
-    (walAreaBlankA a (srvWalDirOf d) ∗ dataAreaLeftA a d true))
+    (walAreaBlankA a (srvWalDirOf d) ∗ dataAreaLeftA a d true) ∨
+    (walAreaUnnamedA a (srvWalDirOf d) ∗ dataAreaLeftA a d false))
 
 /-- **What a first start's `bootstrap` may find, widened to a first start's leftovers** (B4 S1; the proposed
 precondition of `bootstrap.wp_proof_dist` in place of `wal.bootRes`, `notes/etcd-crash-b4-trusted.md`): the dedicated
