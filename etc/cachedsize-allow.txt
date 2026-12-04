@@ -765,3 +765,18 @@ spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelSize.lean mvccpb.Event.PbM
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCreateRequest__PbModelAppend.lean WatchCreateRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCreateRequest__PbModelSize.lean WatchCreateRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCreateRequest__PbModelSize.lean WatchCreateRequest.PbModelSize.specOwned 1
+# (#37 S4.3 batch G) WatchRequest (a oneof of three message members, not recursive): RequestOp's nested argument
+# without the induction: the frozen Size.spec refuses cached = true without the witness (cached = true -> fr =
+# true), which covers the member's cache (watchReqFresh: watchReqUFresh); a recompute stores the exact size
+# computed from the frozen field and the member's carrier (watchReqCells); Append's cached calls take the member's
+# witness; specOwned's cached calls read the owned level (sc = cacheStore of the size) and the frozen member under
+# its witness. The proof file's abbreviation restates Append's spec at one content (watchReqAppendT); the members'
+# watchCreateReqAppendRo, watchCancelReqAppendRo, watchProgressReqAppendRo derive their Append specs for a frozen
+# member, whose cached flag reads no cache.
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean watchCancelReqAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean watchCreateReqAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean watchProgressReqAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean watchReqAppendT 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean WatchRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelSize.lean WatchRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelSize.lean WatchRequest.PbModelSize.specOwned 1

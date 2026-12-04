@@ -44577,6 +44577,28 @@ repeated enum `filters` is the first packed field of an etcd type:
 - Cached-size allow-list: batch A's flat argument. Nothing registered; no axiom, `sorry`, opaque, `TrustedCode` or
   premise added.
 
+**`WatchRequest`** (helper pb37-h-s43i; `pbWatchReqC`, `pbWatchReqO`): `PbCodecOk` and `PbOwnedOk` closed
+(`PbWatchRequestCodecOkLinked.lean`, `#print axioms`: Lean's three). A oneof of three message members and no other
+field: `RequestOp`'s shape (batch E) without the recursion, so its files are `RequestOp`'s with the transaction
+member and the induction removed (generated from them by scratch scripts, `pb37-h-s43i/gen/`):
+- **Content and wire** (`PbWatchRequestWire.lean`): a plain structure (`WatchReqC`, the member `WatchReqU`); the
+  decoder depth-indexed as `RequestOp`'s (`watchReqDecodeD d`, a member decoded at `d - 1` by `atDepth`, so the
+  specs hold at every depth), into the member it holds if the same, else into an empty one; the round trip needs
+  no premise on the nesting (two). `marshals` is `True`; the decoded size at most twice the input (the create
+  member's enums).
+- **The filters' bound**: `WatchCreateRequest.PbModelDecode` takes `watchCreateReqFLen c + bs.length < 2^63`, so
+  `WatchRequest`'s `Decode`/`DecodeField` take the same of the create member (`watchReqFLen`, `0` for another
+  member), kept by the loop (`watchReqStep_flen`, from `watchCreateReqDecodeInto_flen`), discharged by
+  `Unmarshal` (an empty message).
+- **Objects** (`PbWatchRequest.lean`): one defs module (carrier, frozen, witness, owned, decoded, freeze, merge,
+  the members' `Fz`/`DecSt_freeze`/`DecSt_zero`/`intro`/`elim` lemmas and `pbSchemaOf` facts), no mutual
+  definitions; the generic `reqOpSz_fresh_of` reused from `PbTxnRequestFresh.lean`.
+- **Proofs**: one per method (no recursive group). `Decode` takes `DecodeField`'s spec; `Size`/`Append`/
+  `MergeFrom`/`DecodeField` take the members' specs.
+- Cached-size allow-list: `RequestOp`'s nested argument without the induction. Nothing registered; no axiom,
+  `sorry`, opaque, `TrustedCode` or premise added.
+
+
 ## `recoverSnapshot`'s two `proto` callees proved through the per-type model methods (2026-12-04 · #37 crash line · branch `pb37-crash/2026-12-04`, helper pb37-h-crash)
 
 `proto.CloneWalCs.spec` and `proto.SizeSnapshot.spec` (bootstrap restart S4-A's proposed hypotheses of
