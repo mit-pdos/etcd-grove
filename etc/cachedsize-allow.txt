@@ -540,6 +540,29 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelSize.lean Reques
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnRequest__PbModelAppend.lean TxnRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnRequest__PbModelSize.lean TxnRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnRequest__PbModelSize.lean TxnRequest.PbModelSize.specOwned 1
+# ResponseOp, TxnResponse (#37 S4.3 batch E, the response side): RequestOp's/TxnRequest's argument above, by
+# induction on the content: the frozen Size.spec refuses cached = true without the witness, which covers the
+# member's cache (respOpFresh: respOpUFresh), the header's (txnRespSubFresh: hdrOptFresh) and every element's
+# (respOpsFresh), recursively; a recompute stores the exact size computed from the frozen fields and the
+# sub-messages' carriers (respOpCells, txnRespCells); Append's cached calls take the sub-messages' witnesses.
+# The response leaves' AppendRo (rangeRespAppendRo, putRespAppendRo, delRangeRespAppendRo) take the leaf's own
+# witness when cached and pass its sub-messages' (…Fresh_subG) to the leaf's Append spec, which is
+# RangeResponse's/PutResponse's/DeleteRangeResponse's nested argument (allowed above).
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean delRangeRespAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean putRespAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean rangeRespAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean respOpAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean respOpAppendT 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean txnRespAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean txnRespAppendT 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelSize.lean respOpSizeT 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelSize.lean txnRespSizeT 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean ResponseOp.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelSize.lean ResponseOp.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelSize.lean ResponseOp.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnResponse__PbModelAppend.lean TxnResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnResponse__PbModelSize.lean TxnResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnResponse__PbModelSize.lean TxnResponse.PbModelSize.specOwned 1
 # LeaseTimeToLiveRequest, LeaseKeepAliveRequest (flat) and AuthUserAddResponse, AuthRoleAddResponse,
 # LeaseKeepAliveResponse (Header and scalars): batch A's flat and one-sub-message arguments, unchanged.
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveRequest__PbModelAppend.lean LeaseTimeToLiveRequest.PbModelAppend.spec 1
@@ -686,3 +709,11 @@ spec QuePaxa/Spec/raxos/proto/client/ClientBatch_SingleMessage__PbModelAppend.le
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch_SingleMessage__PbModelSize.lean raxos.proto.client.ClientBatch_SingleMessage.PbModelSize.spec 1
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelAppend.lean raxos.proto.client.ClientBatch.PbModelAppend.spec 1
 spec QuePaxa/Spec/raxos/proto/client/ClientBatch__PbModelSize.lean raxos.proto.client.ClientBatch.PbModelSize.spec 1
+# (#37 S4.3 batch G, branch pb37-s43g) mvccpb.Event (an int32 enum and two KeyValue sub-messages, PutResponse's
+# files with the enum added): PutResponse's nested argument, unchanged: Size.spec refuses cached = true without
+# the witness, whose sub-message witnesses cover every cache it reads (the enum reads none); specOwned's cached
+# calls read the owned level and frozen sub-messages under their witnesses; Append's cached calls are its
+# sub-messages' Size/Append under their witnesses.
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelAppend.lean mvccpb.Event.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelSize.lean mvccpb.Event.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelSize.lean mvccpb.Event.PbModelSize.specOwned 1
