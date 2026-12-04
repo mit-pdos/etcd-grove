@@ -8,6 +8,29 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `membership.RaftCluster.Recover.specFolded` (PROPOSED, a `?` of the server's Link) is under-premised: its owned case claims the local member among the loaded ones with no basis, reads with an owned slot where the members' read wants the pool, and neither case has the schema package's init, the cluster buckets' claim tokens or `P.has clusterBI` (b1-recover)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__RecoverFolded.lean`
+  (`Recover.specFolded`); its user `Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedCluster__Finalize.lean`
+  (restart arm); `Recover.specFolded_shared` (its shared case is the axiom `Recover.spec`). SpecPlan: none.
+- **Defect.** Found assessing a proof from the body (on top of `notes/recover-proof.md`'s B1-B10, which block both
+  `Recover.spec` and this): (1) the owned case's post `ms' !! lid ≠ none ∧ size ms' ≤ 2^62` rests only on the opaque
+  `memBucketsOk c`'s informal "local member" clause, and a pure predicate of the address `c` cannot speak of the value
+  `lid` of `c.localID` (`recover-proof.md` B9); (2) the owned case lends `rdTok ∗ bOpen qo`, but
+  `MustReadMembersFromBackend.spec` (an axiom) takes `bkRPool ∗ threadTok` (the same gap as `bootstrap-restart-s5.md`'s
+  step-23 "B2"); (3) the reads of the `cluster` bucket (`ClusterVersionFromBackend`, `DowngradeInfoFromBackend`) need
+  `rbClaimToks d.γB d.P (· ∈ cluster)` and `d.P.has clusterBI` (B5, B8); (4) the pre has the init of `membership` and
+  `api` only, while the members' read and the two `cluster` reads are `storage/schema`'s methods (through `c.be`) and
+  their specs take `isPkgInit storage.schema`, which is not implied (schema imports membership, not the reverse).
+- **Evidence.** Code reading: `RaftCluster.UnsafeLoad.impl`, `Recover.impl` (`Code/.../api/membership.lean:818-948`),
+  `schema.membershipBackend.{ClusterVersionFromBackend,DowngradeInfoFromBackend}.impl`; the specs named above.
+  Not an etcd bug.
+- **Change (proposed, not made).** Owned case: take `⌜(mem' !! lid).isSome ∧ GMap.size mem' ≤ 2^62⌝` (Finalize's
+  restart arm has the boot members); both cases: take `isPkgInit storage.schema`, the cluster buckets' claim tokens
+  (given back) and `d.P.has clusterBI`; an owned-slot case of `MustReadMembersFromBackend.spec` (trusted text: with
+  `notes/recover-proof.md`'s R-B3 restatement, one axiom review). All wait on B1/B7's decisions (coordinator-E, #50).
+- **Decision.** Open.
+
 ## 2026-12-04: `schema.Validate.spec` (PROPOSED, a `?` of the server's Link) is false: over a raw backend `isBackend γ P W Pk b` nothing bounds the `Meta` bucket's `consistent_index` value, which `UnsafeDetectSchemaVersion` decodes with `binary.BigEndian.Uint64` (B1 bridge, item 10)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/schema/Validate.lean` (`schema.Validate.spec`); its one user
