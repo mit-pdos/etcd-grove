@@ -4,9 +4,17 @@
 # (prove-misc, 2026-11-20) its package variable `var _ propagation.TextMapCarrier =
 # metadataSupplier{}` (until then `opaqueInitsOk`), with otel's `propagation` and grpc's `metadata`
 # (`metadataSupplier`'s field) imported.
-translate = ["!*", "_"]
+# (grpc-otelopt, 2026-12-04, #81: the option premise of `NewServerHandler`) with their bodies, the
+# option machinery of `config.go` that etcd's options go through: `optionFunc.apply` and the two
+# constructors etcd's `embed` passes (`WithPropagators`, `WithTracerProvider`), so that
+# `otelSrvOptOk` is a definition and their specs are proved; `config`'s field types imported so that
+# the struct translates (otel's `metric`, `trace`, `attribute`; `context`). `newConfig` stays names
+# only: it reads otel's global providers (`otel.GetTracerProvider`, ...: otel's `internal/global`,
+# not translated) and `os.Getenv`, and only `NewServerHandler` (an axiom) calls it.
+translate = ["!*", "_", "optionFunc.apply", "WithPropagators", "WithTracerProvider"]
 imports = ["!*", "google.golang.org/grpc/stats", "go.opentelemetry.io/otel/propagation",
-  "google.golang.org/grpc/metadata"]
+  "google.golang.org/grpc/metadata", "go.opentelemetry.io/otel/metric",
+  "go.opentelemetry.io/otel/trace", "go.opentelemetry.io/otel/attribute", "context"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
