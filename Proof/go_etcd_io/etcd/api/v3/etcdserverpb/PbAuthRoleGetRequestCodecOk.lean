@@ -1,12 +1,12 @@
 /-
 **`PbCodecOk` and `PbOwnedOk` at `etcdserverpb.AuthRoleGetRequest`** (#37 S4.3, 2026-12-03, by the S4.1 recipe): the contract of a
-registered type's generated methods (`PbCodecOk.lean`) at `pbAuthRoleGetReqC`, and the owned predicates' laws and
+message type's generated methods (`PbCodecOk.lean`) at `pbAuthRoleGetReqC`, and the owned predicates' laws and
 contracts (`PbOwned.lean`, #37 S4.0) at `pbAuthRoleGetReqO`, each from the methods' proved specs
 (`AuthRoleGetRequest__PbModel*.lean`), as `raftpb.Entry`'s (`PbEntryCodecOk.lean`). The size-cache witness is
 `authRoleGetReqFresh` (`pbMsg`'s flag set to the size); the round trip `authRoleGetReqDecodeC_enc`, the decoded size
 bound `authRoleGetReqDecodeC_size` (`PbAuthRoleGetRequestWire.lean`). Closed over the methods' proofs in
-`PbAuthRoleGetRequestCodecOkLinked.lean`. `pbAuthRoleGetReqC` is not registered (`pbModelOf`): these theorems are what
-its registration would rest on, so that it adds no trust.
+`PbAuthRoleGetRequestCodecOkLinked.lean`. The generic `proto` specs take `PbCodecOk` of `pbAuthRoleGetReqC` as a premise (there is
+no registry since #37 S5), so the type adds no trust.
 -/
 module
 

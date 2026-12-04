@@ -28,7 +28,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.schema.bucket__IsSafeRangeB
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__BackendPath
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Size
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__SizeInUse
-public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ReadTx
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootMetaView
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Close
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.Validate
 public import Spec.github_com.dustin.go_humanize.Bytes
@@ -96,7 +96,6 @@ theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
     (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
     (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hRTx : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hVal : schema.Validate.spec (GF := GF) (hG := hG))
     (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
@@ -590,15 +589,24 @@ theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
         wp_apply hInfo
         · iexact Hzlg
         (try wp_auto)
-        -- `schema.Validate(cfg.Logger, be.ReadTx())`, over the reader slot
-        wp_apply (hRTx γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)))) b) $$ [$Hbpkg $HnB] as %rtl #Hrtl
-        iunfold metaSlot at Hslot
-        icases Hslot with ⟨HrdV, HoV⟩
-        wp_apply (hVal cfg.Logger' γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)))) b rtl backend.rdOpen hciK.1)
-          $$ [$Hschpkg $Hzlg $HnB $Hrtl $HrdV $HoV] as %ev ⟨HrdV, HoV⟩
+        -- `schema.Validate(cfg.Logger, be.ReadTx())`: the boot window's meta reads, at the pure view of the
+        -- loaded pair (`bootMetaAt_gate`), the reader slot and the apply thread's half lent to the reader
+        ihave Hst : applyThread (GF := GF) (γA) ⟨γA.m0.1, m0.1, W64 0, false⟩ $$ [Hst]
+        · iexact Hst
+        ihave #HmV := bootMetaAt_gate (γA) γB (bootP (storage.openLimit cfg)) b _ ⟨γA.m0.1, m0.1, W64 0, false⟩ ⟨rfl, Or.inr rfl⟩ $$ HinvA []
+        · iunfold bootMetaAt
+          isplitr
+          · ipureintro; rfl
+          iexact Hmeta
+        iunfold isMetaBackend at HmV
+        icases HmV with ⟨%bi, %Hbi, #HRTx⟩
+        cases Hbi
+        wp_apply HRTx as %rtv ⟨#Hrtx, -⟩
+        wp_apply (hVal cfg.Logger' rtv (⊤ \ ↑applyN) (pureMeta γA.m0)
+            iprop(metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b ∗ applyThread γA ⟨γA.m0.1, m0.1, W64 0, false⟩))
+          $$ [$Hschpkg $Hzlg $Hrtx $Hslot $Hst] as %ev ⟨Hslot, Hst⟩
+        · iapply pureMeta_viewOpen
         (try wp_auto)
-        ihave Hslot : metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b $$ [HrdV HoV]
-        · iunfold metaSlot; iframe HrdV HoV
         cases ev with
         | ok ei =>
           -- the error: logged, returned, the deferred `be.Close()`
@@ -839,15 +847,26 @@ theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
         wp_apply hInfo
         · iexact Hzlg
         (try wp_auto)
-        -- `schema.Validate(cfg.Logger, be.ReadTx())`, over the reader slot
-        wp_apply (hRTx γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx2) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)))) b2) $$ [$Hbpkg $HnB2] as %rtl #Hrtl
-        iunfold metaSlot at Hslot2
-        icases Hslot2 with ⟨HrdV, HoV⟩
-        wp_apply (hVal cfg.Logger' γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx2) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)))) b2 rtl backend.rdOpen hciK.1)
-          $$ [$Hschpkg $Hzlg $HnB2 $Hrtl $HrdV $HoV] as %ev ⟨HrdV, HoV⟩
+        -- `schema.Validate(cfg.Logger, be.ReadTx())`: the boot window's meta reads, at the pure view of the
+        -- loaded pair (`bootMetaAt_gate`), the reader slot and the apply thread's half lent to the reader
+        ihave Hst : applyThread (GF := GF) (γA2) ⟨ms.1, γA2.m0.1, W64 0, false⟩ $$ [Hst]
+        · iexact Hst
+        ihave #HmV := bootMetaAt_gate (γA2) γB2 (bootP (storage.openLimit cfg)) b2 _ ⟨ms.1, γA2.m0.1, W64 0, false⟩ ⟨rfl, Or.inr (by first | rfl | simp [γA2, πN] | simp [γA2, πN, futPhys, ApplyNames.withPh])⟩ $$ HinvA2 []
+        · iunfold bootMetaAt
+          isplitr
+          · ipureintro; rfl
+          iunfold bootMetaAt at HbmN
+          icases HbmN with ⟨-, #HbmN⟩
+          iexact HbmN
+        iunfold isMetaBackend at HmV
+        icases HmV with ⟨%bi, %Hbi, #HRTx⟩
+        cases Hbi
+        wp_apply HRTx as %rtv ⟨#Hrtx, -⟩
+        wp_apply (hVal cfg.Logger' rtv (⊤ \ ↑applyN) (pureMeta γA2.m0)
+            iprop(metaSlot (GF := GF) γB2 (bootP (storage.openLimit cfg)) b2 ∗ applyThread γA2 ⟨ms.1, γA2.m0.1, W64 0, false⟩))
+          $$ [$Hschpkg $Hzlg $Hrtx $Hslot2 $Hst] as %ev ⟨Hslot2, Hst⟩
+        · iapply pureMeta_viewOpen
         (try wp_auto)
-        ihave Hslot2 : metaSlot (GF := GF) γB2 (bootP (storage.openLimit cfg)) b2 $$ [HrdV HoV]
-        · iunfold metaSlot; iframe HrdV HoV
         cases ev with
         | ok ei =>
           -- the error: logged, returned, the deferred `be.Close()`
@@ -985,12 +1004,25 @@ theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
       wp_apply hInfo
       · iexact Hzlg
       (try wp_auto)
-      -- `schema.Validate(cfg.Logger, be.ReadTx())`, over the reader slot
-      wp_apply (hRTx γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)))) b) $$ [$Hbpkg $HnB] as %rtl #Hrtl
+      -- `schema.Validate(cfg.Logger, be.ReadTx())`: the boot window's meta reads, at the pure view of the
+      -- loaded pair (`bootMetaAt_gate`), the reader slot and the apply thread's half lent to the reader
+      ihave Hst : applyThread (GF := GF) (γA) ⟨γA.m0.1, m0.1, W64 0, false⟩ $$ [Hst]
+      · iexact Hst
+      ihave #HmV := bootMetaAt_gate (γA) γB (bootP (storage.openLimit cfg)) b _ ⟨γA.m0.1, m0.1, W64 0, false⟩ ⟨rfl, Or.inr rfl⟩ $$ HinvA []
+      · iunfold bootMetaAt
+        isplitr
+        · ipureintro; rfl
+        iexact Hmeta
+      iunfold isMetaBackend at HmV
+      icases HmV with ⟨%bi, %Hbi, #HRTx⟩
+      cases Hbi
+      wp_apply HRTx as %rtv ⟨#Hrtx, -⟩
+      wp_apply (hVal cfg.Logger' rtv (⊤ \ ↑applyN) (pureMeta γA.m0)
+          iprop(metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b ∗ applyThread γA ⟨γA.m0.1, m0.1, W64 0, false⟩))
+        $$ [$Hschpkg $Hzlg $Hrtx $Hslot $Hst] as %ev ⟨Hslot, Hst⟩
+      · iapply pureMeta_viewOpen
       iunfold metaSlot at Hslot
       icases Hslot with ⟨HrdV, HoV⟩
-      wp_apply (hVal cfg.Logger' γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)))) b rtl backend.rdOpen hciK.1)
-        $$ [$Hschpkg $Hzlg $HnB $Hrtl $HrdV $HoV] as %ev ⟨HrdV, HoV⟩
       (try wp_auto)
       cases ev with
       | ok ei =>
@@ -1032,7 +1064,7 @@ theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
     · -- the recovery at `p`: the revival's backend
       subst Hbe'
       iunfold recSnapNew at HrN
-      icases HrN with ⟨HrN, -⟩
+      icases HrN with ⟨HrN, #HbmN⟩
       iunfold backend.newPostK at HrN
       iunfold backend.newPostKM at HrN
       icases HrN with ⟨#HnB2, #HnSC2, ⟨Ho2, -⟩, -, -, -, HnRd2, -, -, -, -⟩
@@ -1059,10 +1091,31 @@ theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
       wp_apply hInfo
       · iexact Hzlg
       (try wp_auto)
-      -- `schema.Validate(cfg.Logger, be.ReadTx())`, over the reader slot
-      wp_apply (hRTx γB2 (bootP (storage.openLimit cfg)) (W1 γB2) (batchLockInv (γA.withPh (futPhys π1 γB2)) (metaTMR cl (futPhys π1 γB2) γB2 (bootP (storage.openLimit cfg)))) b2) $$ [$Hbpkg $HnB2] as %rtl #Hrtl
-      wp_apply (hVal cfg.Logger' γB2 (bootP (storage.openLimit cfg)) (W1 γB2) (batchLockInv (γA.withPh (futPhys π1 γB2)) (metaTMR cl (futPhys π1 γB2) γB2 (bootP (storage.openLimit cfg)))) b2 rtl backend.rdOpen hciK.1)
-        $$ [$Hschpkg $Hzlg $HnB2 $Hrtl $HrdV $HoM] as %ev ⟨HrdV, HoM⟩
+      -- `schema.Validate(cfg.Logger, be.ReadTx())`: the boot window's meta reads, at the pure view of the
+      -- loaded pair (`bootMetaAt_gate`), the reader slot and the apply thread's half lent to the reader
+      ihave Hst : applyThread (GF := GF) (γA.withPh (futPhys π1 γB2)) ⟨π1.m0.1, π1.m0.1, W64 0, false⟩ $$ [Hst]
+      · iexact Hst
+      ihave Hslot2 : metaSlot (GF := GF) γB2 (bootP (storage.openLimit cfg)) b2 $$ [HrdV HoM]
+      · iunfold metaSlot; iframe HrdV HoM
+      ihave #HinvB2 : inv applyN (consInv (GF := GF) (γA.withPh (futPhys π1 γB2))) $$ []
+      · rw [show consInv (GF := GF) (γA.withPh (futPhys π1 γB2)) = consInv γ0 from rfl]; iexact Hinv
+      ihave #HmV := bootMetaAt_gate (γA.withPh (futPhys π1 γB2)) γB2 (bootP (storage.openLimit cfg)) b2 _ ⟨π1.m0.1, π1.m0.1, W64 0, false⟩ ⟨rfl, Or.inr (by first | rfl | simp | simp [futPhys, ApplyNames.withPh])⟩ $$ HinvB2 []
+      · iunfold bootMetaAt
+        isplitr
+        · ipureintro; rfl
+        iunfold bootMetaAt at HbmN
+        icases HbmN with ⟨-, #HbmN⟩
+        iexact HbmN
+      iunfold isMetaBackend at HmV
+      icases HmV with ⟨%bi, %Hbi, #HRTx⟩
+      cases Hbi
+      wp_apply HRTx as %rtv ⟨#Hrtx, -⟩
+      wp_apply (hVal cfg.Logger' rtv (⊤ \ ↑applyN) (pureMeta (γA.withPh (futPhys π1 γB2)).m0)
+          iprop(metaSlot (GF := GF) γB2 (bootP (storage.openLimit cfg)) b2 ∗ applyThread (γA.withPh (futPhys π1 γB2)) ⟨π1.m0.1, π1.m0.1, W64 0, false⟩))
+        $$ [$Hschpkg $Hzlg $Hrtx $Hslot2 $Hst] as %ev ⟨Hslot2, Hst⟩
+      · iapply pureMeta_viewOpen
+      iunfold metaSlot at Hslot2
+      icases Hslot2 with ⟨HrdV, HoM⟩
       (try wp_auto)
       cases ev with
       | ok ei =>
@@ -1131,7 +1184,6 @@ theorem bootstrapBackend.wp_proof
     (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
     (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hRTx : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hVal : schema.Validate.spec (GF := GF) (hG := hG))
     (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
@@ -1372,7 +1424,7 @@ theorem bootstrapBackend.wp_proof
     iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp⟩ HΦ
     wp_apply (bootstrapBackend.wp_proofRestartAt true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False))
         hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hExH hRS
-        hSize hSIU hHB hI64 hStr hRTx hVal hErr hZE hClose
+        hSize hSIU hHB hI64 hStr hVal hErr hZE hClose
         cfg N cl a id cid σ Hs qp D m0 Ds ms R' iprop(True) hdd hcfg hN hdbo (fun h => nomatch h))
       $$ [Hfg Hfile Hfiles Harea HRS] as %bkl %err Hr
     · iframe Hfg Hfile Hfiles Harea HRS; try iframe #
@@ -1420,7 +1472,6 @@ theorem bootstrapBackend.wp_proofRestartT
     (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
     (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hRTx : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hVal : schema.Validate.spec (GF := GF) (hG := hG))
     (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
@@ -1430,7 +1481,7 @@ theorem bootstrapBackend.wp_proofRestartT
   exact bootstrapBackend.wp_proofRestartAt false walFilesRT
     (fun dd => snapDirInvH (config.snapDirOf dd) γd img Rm) (snapSaved γd)
     hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hExH
-    (hRS γd img Rm) hSize hSIU hHB hI64 hStr hRTx hVal hErr hZE hClose
+    (hRS γd img Rm) hSize hSIU hHB hI64 hStr hVal hErr hZE hClose
 
 end proof
 

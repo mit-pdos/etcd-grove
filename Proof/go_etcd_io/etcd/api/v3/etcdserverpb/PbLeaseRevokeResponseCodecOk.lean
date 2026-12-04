@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `leaseRevokeRespFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `leaseRevokeRespDecodeC_enc`, the decoded size bound `leaseRevokeRespDecodeC_size`
-(`PbLeaseRevokeResponseWire.lean`). Closed in `PbLeaseRevokeResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbLeaseRevokeResponseWire.lean`). Closed in `PbLeaseRevokeResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 

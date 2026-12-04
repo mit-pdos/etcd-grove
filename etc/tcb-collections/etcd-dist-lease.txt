@@ -30,8 +30,6 @@ axiom strings.SplitN.wp_proof
 axiom strings.ToLower.wp_proof
 axiom withVersion.wp_proof
 opaque apply.irrDecodeRest
-opaque apply.semverAtMostServer
-opaque apply.semverValid
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

@@ -2,7 +2,7 @@
 **`etcdserverpb.PutRequest` as a protobuf message type at its wire content** (#37 S4.1, 2026-12-03; the
 per-type pattern of `walpb.Record`'s `PbRecord.lean` and raft's `Entry`, for a proto3 type without message
 fields): its frozen, owned and decoded objects, its `PbModelC` data, encoder and `PbTypeC` instance
-`pbPutReqC`, and its owned predicates `pbPutReqO` (`PbOwned`, #37 S4.0). Not registered (`pbModelOf`):
+`pbPutReqC`, and its owned predicates `pbPutReqO` (`PbOwned`, #37 S4.0). Nothing is registered (there is no registry since #37 S5):
 S5 decides registrations; `PbCodecOk pbPutReqC` and `PbOwnedOk pbPutReqC pbPutReqO` are proved
 (`PbPutRequestCodecOk.lean`).
 

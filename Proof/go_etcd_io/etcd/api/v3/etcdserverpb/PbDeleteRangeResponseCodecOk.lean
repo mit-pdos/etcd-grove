@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `delRangeRespFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `delRangeRespDecodeC_enc`, the decoded size bound `delRangeRespDecodeC_size`
-(`PbDeleteRangeResponseWire.lean`). Closed in `PbDeleteRangeResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbDeleteRangeResponseWire.lean`). Closed in `PbDeleteRangeResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
