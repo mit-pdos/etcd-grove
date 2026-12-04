@@ -89,6 +89,21 @@ theorem hasExt_localStart [GooseExts] [GooseSemantics] [GooseInterp] {X : GooseE
   rw [ExtInterp.localStart_cast hX.interp_eq'] at H
   exact H
 
+/-- **The environment a machine is launched with, out of its start resources** (#80): with the Linux
+extension in the list, the local start resources say the generation's environment (`Fs.gooseOsGS`'s
+`env`, which `Fs.fsEnv` reads) is the machine's initial one (`Fs.osLocalStart`); the resources are kept. -/
+theorem localStart_fsEnv [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt]
+    [HasExt Fs.fsExt] {GF : BundledGFunctors} [L : GooseLocalGS GF] (w : ExtsLocalState exts) :
+    extsLocalStart (GF := GF) w ⊢
+      ⌜(Fs.gooseOsGS (L := L)).env = (extLocal Fs.fsExt w).env⌝ ∗ extsLocalStart (GF := GF) w := by
+  have H0 : extsLocalStart (GF := GF) (L := L) w ⊢
+      Fs.osLocalStart (Fs.gooseOsGS (L := L)) (extLocal Fs.fsExt w) :=
+    hasExt_localStart (X := Fs.fsExt) w
+  have H1 : extsLocalStart (GF := GF) (L := L) w ⊢
+      ⌜(Fs.gooseOsGS (L := L)).env = (extLocal Fs.fsExt w).env⌝ :=
+    H0.trans (by unfold Fs.osLocalStart; exact sep_elim_left)
+  exact (and_intro H1 .rfl).trans persistent_and_sep_mp
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ## Layer 1: any list of extensions with the net extension and a crash interpretation -/

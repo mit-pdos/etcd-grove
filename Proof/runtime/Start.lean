@@ -245,7 +245,11 @@ harness makes hold by construction: it reads its own environment once per run, a
 environment's values (`ETCD_VERIFY`, `GRPC_BINARY_LOG_FILTER` empty) are the deployment's, which the
 drivers' `TestMain` meet by clearing those variables before the first start. (#84 S3, 2026-12-04) Its
 `startRights` without `httpProtoFree`: the WP proof is handed less, so the axiom claims less (the previous one with
-`httpProtoFree` read as `True`); the satisfiability argument is unchanged. -/
+`httpProtoFree` read as `True`); the satisfiability argument is unchanged. (#80, 2026-12-04) Without the
+hypothesis `hG.goose_localGS.goose_env = σ.env`: the environment left core GooseLang for the Linux
+extension (`Fs.OsState.env`), whose start resources (`Fs.osLocalStart`, inside `extsLocalStart`) now say
+the generation's environment is the initial state's; the WP proof is handed less, so the axiom claims
+less (the previous one with that hypothesis unused). -/
 axiom goose_adequacy_start [hPre : GooseGpreS GF] (N T : Nat)
     (e : Expr) (σ : state) (g : GlobalState) (φ : val → Prop) (hφ : ∀ p, ¬ φ (PanicV p))
     (Hinitg : extsInitgP g.globalWorld) (Hinit : extsInitP σ.world g.globalWorld)
@@ -257,7 +261,6 @@ axiom goose_adequacy_start [hPre : GooseGpreS GF] (N T : Nat)
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
-      hG.goose_localGS.goose_env = σ.env →
       ⊢ extsGlobalStart (GF := GF) g.globalWorld -∗
         extsLocalStart (GF := GF) σ.world -∗
         ownGoState σ.goState.packageState -∗ threadTok -∗ startRights (GF := GF) As Ds ={⊤}=∗
@@ -281,7 +284,6 @@ theorem goose_adequacy_start_all [hPre : GooseGpreS GF] (N T : Nat)
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
-      hG.goose_localGS.goose_env = σ.env →
       ⊢ extsGlobalStart (GF := GF) g.globalWorld -∗
         extsLocalStart (GF := GF) σ.world -∗
         ownGoState σ.goState.packageState -∗ threadTok -∗ startRights (GF := GF) As Ds ={⊤}=∗

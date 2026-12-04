@@ -410,6 +410,44 @@ theorem robust_of_distBootIT [lctx : GoLocalContext] (addrs : List GoString)
     exact nodeWp_of_distBootST threads bound (n + 1) HN (by omega) m.1 m.2 (Ps j)
       (hfresh m (List.mem_of_getElem? hm)) (HP j m hm)
 
+/-- **`robust_of_distBootIT` over wildcard listeners and the protocol registry** (#80, 2026-12-04: the
+listener bridge `DistBridgeLis.lean`'s `robust_of_distProtoLisRBTE`, over any bundle with the net extension,
+for a deployment over `[netExt, fsExt, reflectExt]` whose machines read their environment: quepaxanet): the
+start also gets the protocol registry (`netProto_alloc`) and the listeners `las` unset (pairwise disjoint,
+disjoint from `addrs`: `addrs_lis_start`), and each machine's obligation is `DistBootWpST` (its whole start,
+from which, with the file extension, its environment: `localStart_fsEnv`). -/
+theorem robust_of_distProtoLisIT [lctx : GoLocalContext] (addrs las : List GoString)
+    (nodes : List (Expr × state)) (g : GlobalState) (threads bound : Nat)
+    (hlas : las.Pairwise (fun l1 l2 => ∀ a, lisAccepts l1 a → ¬ lisAccepts l2 a))
+    (hdisj : ∀ a ∈ addrs, ∀ la ∈ las, ¬ lisAccepts la a)
+    (HI : extsInitGlobal g → (∀ m, m ∈ nodes → extsInitLocal m.2 g) →
+      extsInitgP g.globalWorld ∧ ∀ m, m ∈ nodes → extsInitP m.2.world g.globalWorld)
+    (Hstart : ∀ [GooseGlobalGS .hasLC GF] [NetProtoGS], receiptBound GF ≤ bound →
+      ⊢ regCtx -∗ ([∗list] a ∈ addrs, addrUnset a) -∗ ([∗list] la ∈ las, lisUnset la) ={⊤}=∗
+        ∃ Ps : Nat → IProp GF,
+          ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m →
+            DistBootWpST threads bound m.1 m.2 (Ps i)⌝ ∗
+          [∗list] i ↦ _m ∈ nodes, Ps i) :
+    addrs.Nodup → (∀ a ∈ addrs, addrOk a = true) → Robust [] nodes g threads bound := by
+  intro Hnd Hok hfresh hg hl n κs c hsteps hn i tp σ hi e he
+  simp only [List.map_nil, List.nil_append] at hfresh hl hsteps
+  have H := goose_dist_adequacy_below (GF := GF) (n + 1) threads nodes g
+    (fun _ v => v = #()) (fun _ p h => intoVal_ne_PanicV () p h.symm) (HI hg hl).1 (HI hg hl).2
+    ?_ n κs c hsteps (Nat.lt_succ_self n) (fun m hm => (hfresh m hm).2.2) i tp σ hi
+  · exact ⟨H.2.1 e he, H.2.2 e he⟩
+  · intro G HN
+    iintro Hg
+    ihave Hnet := hasExt_globalStart (X := netExt) g.globalWorld $$ Hg
+    ihave ⟨Hs, Hl⟩ := addrs_lis_start (Gg := G) (extGlobal netExt g.globalWorld) addrs las Hnd Hok
+      hlas hdisj $$ Hnet
+    imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
+    imod @Hstart G π (by omega) $$ Hreg Hs Hl with ⟨%Ps, %HP, HPs⟩
+    imodintro
+    iapply BigSepL.bigSepL_mono ?_ $$ HPs
+    intro j m hm
+    exact nodeWp_of_distBootST threads bound (n + 1) HN (by omega) m.1 m.2 (Ps j)
+      (hfresh m (List.mem_of_getElem? hm)) (HP j m hm)
+
 end bridge
 
 end Net
