@@ -2,7 +2,17 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import GeneratedProof.encoding.json
+public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.prometheus.client_golang.prometheus
+public import GeneratedProof.go_etcd_io.etcd.api.v3.version
+public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.types
+public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver
+public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api
+public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp
+public import GeneratedProof.go_etcd_io.etcd.server.v3.lease.leasehttp
+public import GeneratedProof.go_uber_org.zap
+public import GeneratedProof.net.http
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp
 
@@ -235,12 +245,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 
 noncomputable instance peerMembersHandler_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler where
+  typedPointstoDef l v dq := iprop(
+    "lg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler go!"lg" l) v.lg' dq ∗
+    "cluster" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler go!"cluster" l) v.cluster' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance peerMembersHandler_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance peerMembersHandler_access_load_lg (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler go!"lg" l) v.lg' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler go!"lg" l) v.lg' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance peerMembersHandler_access_store_lg (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler) (lg' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler go!"lg" l) v.lg' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler go!"lg" l) lg' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lg' := lg' } : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance peerMembersHandler_access_load_cluster (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler go!"cluster" l) v.cluster' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler go!"cluster" l) v.cluster' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance peerMembersHandler_access_store_cluster (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler) (cluster' : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.Cluster) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler go!"cluster" l) v.cluster' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler go!"cluster" l) cluster' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cluster' := cluster' } : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end peerMembersHandler
@@ -254,12 +302,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 
 noncomputable instance peerMemberPromoteHandler_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler where
+  typedPointstoDef l v dq := iprop(
+    "lg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"lg" l) v.lg' dq ∗
+    "cluster" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"cluster" l) v.cluster' dq ∗
+    "server" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"server" l) v.server' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance peerMemberPromoteHandler_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance peerMemberPromoteHandler_access_load_lg (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"lg" l) v.lg' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"lg" l) v.lg' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance peerMemberPromoteHandler_access_store_lg (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler) (lg' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"lg" l) v.lg' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"lg" l) lg' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lg' := lg' } : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance peerMemberPromoteHandler_access_load_cluster (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"cluster" l) v.cluster' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"cluster" l) v.cluster' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance peerMemberPromoteHandler_access_store_cluster (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler) (cluster' : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.Cluster) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"cluster" l) v.cluster' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"cluster" l) cluster' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cluster' := cluster' } : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance peerMemberPromoteHandler_access_load_server (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"server" l) v.server' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"server" l) v.server' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance peerMemberPromoteHandler_access_store_server (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler) (server' : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Server) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"server" l) v.server' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler go!"server" l) server' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with server' := server' } : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end peerMemberPromoteHandler

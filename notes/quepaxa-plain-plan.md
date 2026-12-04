@@ -1389,8 +1389,8 @@ there or is new; "PLAN #" is PLAN §1's numbering.
 
 | # | name | what | file (new) | evidence |
 |---|---|---|---|---|
-| 1 | `Perennial.raxos.msg.cbEncC_ok` | `ClientBatch`'s encoder decodes back (`walpb`'s `snapEncC_ok` pattern, `PbSnapshot.lean:75`) | `QuePaxa/Proof/raxos/proto/client/PbClientBatch.lean` | step 1's Go test |
-| 2 | `Perennial.raxos.msg.pbClientBatchC_reg` | `pbModelOf … ClientBatch.ty = some pbClientBatchC` (`pbSnapC_reg` pattern, `PbSnapshot.lean:308`) | same | same |
+| 1 | ~~`Perennial.raxos.msg.cbEncC_ok`~~ (a theorem since 2026-12-03, #37: `cbDecode` defined, the round trip proved) | `ClientBatch`'s encoder decodes back (`walpb`'s `snapEncC_ok` pattern, `PbSnapshot.lean:75`) | `QuePaxa/Proof/raxos/proto/client/PbClientBatch.lean` | step 1's Go test |
+| 2 | ~~`Perennial.raxos.msg.pbClientBatchC_reg`~~ (deleted 2026-12-03 with the registry, #37 S5: `PbCodecOk pbClientBatchC` proved) | `pbModelOf … ClientBatch.ty = some pbClientBatchC` (`pbSnapC_reg` pattern, `PbSnapshot.lean:308`) | same | same |
 | 3–5 | `Perennial.raxos.msg.pb{ProposerMessage,DecideRequest,Decisions}T_reqReg` | `grpcReqModelOf` registrations (`PerTypeStringValue.lean:299`'s pattern) | `QuePaxa/Proof/raxos/replica/src/PerTypeConsensus.lean` | step 1's Go test (`wireLen` against `proto.Size`) |
 | 6–8 | `Perennial.raxos.msg.pb{RecorderResponse,DecideResponse,Empty}T_repReg` | `grpcRepModelOf` registrations | same | same |
 | 9 | ~~`Perennial.EtcdGrove.grpc.Dial.wp_proof`~~ (retired 2026-12-01 by option (b): a theorem over `NewClient` widened and the new `Perennial.EtcdGrove.grpc.ClientConn.exitIdleMode.wp_proof`, §8) | `Dial(target, opts)` with a transport-credentials option, no resolvers, a passthrough target: nil error and `grpcConn` (PLAN §1c's draft). Not provable now: `NewClient` is itself an axiom with no points-to of `cc` | `Spec/` and `Proof/google_golang_org/grpc/Dial.lean` | Go test against grpc-go v1.84 and `models/grpc` |

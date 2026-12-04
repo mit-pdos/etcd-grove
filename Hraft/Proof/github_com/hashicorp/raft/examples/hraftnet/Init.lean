@@ -22,7 +22,7 @@ public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.rpctranspo
 public import Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.service.Init
 public import Hraft.Proof.github_com.hashicorp.raft.examples.snapstore.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Init
-public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
 public import Proof.net.Init
 
 @[expose] public section
