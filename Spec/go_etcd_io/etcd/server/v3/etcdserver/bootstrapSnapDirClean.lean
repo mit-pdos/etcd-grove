@@ -25,15 +25,24 @@ touched. `os.Remove` (this repository's model, `TrustedCode/os.lean`: `unlink(2)
 retried on `EINTR`) of such a name: a file is unlinked; a directory is removed if empty (else `ENOTEMPTY`, an error);
 a name gone meanwhile fails with `ENOENT`. Each step is atomic on the claim inside the invariant.
 
-Not proved: the claim is the invariant's for good, so every step must be taken inside one opening of it, while the
-model's specs of these calls (`TouchDirAll.specExisting`, `IsDirWriteable.spec`/`specFile`, `os.WriteFile`'s,
-`os.Remove`'s, `Spec/os/Remove.lean`, `RemoveN.lean`) need the caller to hold a fraction of the claim across the
-call. **F1** discharges it: a shared-mode `os.Remove` spec with the claim entirely in the atomic update, for every
-entry kind (proved in `Proof/os` over `UnlinkN`'s unlink and rmdir steps; sized 500-800 lines), and the same for a
-shared-mode `os.WriteFile` of an existing or absent name (over `os.OpenFile.wp_truncS`/`specCreateTruncS`'s steps),
-then this law over them (`Stat`'s and the sync's steps need no claim; `ReadDir` at the claim `.only []` split
-off inside one opening, `osNames_split` at `[]`; the loop; the closures; sized 400-600 lines). `?` in the server's
-link (`etc/link-lean-first-server.txt`). Lean-first.
+Not proved, and not provable over today's file extension (F1's second part, 2026-12-04; a named `?` law in the
+server's link, `etc/link-lean-first-server.txt`, coordinator-E's decision #50 7420228192). The steps that change
+nothing (`Stat`, the sync, `ReadDir` at a split-off `.only []`, an `unlink`/`rmdir` of an absent name, the `rmdir`
+after a failed `unlink`, which `snap.snapDirOwn`'s no-directory fact makes one of a file) go through inside one
+opening each. A step that creates or removes a name does not. Each attempt is two extension steps, `CallBegin`
+(fixing the call's start `s0`) and then the step, and every write step of the shared mode needs the claim's history to
+sit below `s0` (`wp_osUnlinkSN`'s `h.next ≤ s0`, `Proof/os/UnlinkN.lean`; `wp_logStepSWGQ`'s `hnext`,
+`GooseLang/Ext/Fs/TreeSharedLog.lean`), or the whole call permission. Between the two openings, another holder of
+`snapDirInvH` may log on the claim. On a crash restart only our own proofs could, but on a graceful restart the
+stopped generation's snapshot handler really runs `SaveDBFrom` (creating and removing `tmp*`) while the new
+`bootstrapSnapshot` runs: `examples/etcd/restart/restart3.go:164-170` builds the new server before `m.sw.set`, and
+`raftSwap` forwards to the old handler meanwhile without draining it. That concurrency is our in-process restart
+driver's, not etcd's (a real restart is a new process). So moving the claim out of the invariant for the prefix
+(option 1) or pinning its history during the prefix (option 2) covers only the crash route
+(`notes/specs-only/ledger.md`, 2026-12-04). The fixes: the extension's shared mode ordering writes per name (a
+step's `hnext` asking only about its own slots, the spec tolerating a same-name write in between: `notes/STATUS.md`,
+"F1's clean of the snapshot directory"), or a driver whose swap drains the stopped generation's handlers (the
+driver is fixed: Upamanyu's call). Lean-first.
 -/
 module
 
