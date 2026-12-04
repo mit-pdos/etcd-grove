@@ -9,7 +9,13 @@ for the error `err` of each step that failed, so each such error has an `Error()
 * `wireReadErr_errStr`: a failed read's (`wireReadErr`, `readFrameKind`'s): `io.EOF`,
   `io.ErrUnexpectedEOF` (`errors.New`'s, from `io`'s package fact) or the `Read`'s `*OpError`.
 
-(A failed `Write`'s is `net.resErr_errStr`'s.) Laws only; no definition, no axiom.
+(A failed `Write`'s is `net.resErr_errStr`'s.)
+
+And the vocabulary of the attempt's result channel (`getTransportConn`'s `ch`, a future,
+Perennial's `Chan/Idioms/Future`: the dialer goroutine fulfils it once, its one reader is
+`getTransportConn`'s `select` or `abandonDial`): `dialResult`'s `Pos.Countable` instance, and
+`dialConnOk c`, what `abandonDial` needs of a result's connection (`nil`, or the dialer's end of a
+connection of the protocol library, which it closes: `close_au`). No axiom.
 -/
 module
 
@@ -26,6 +32,27 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
+
+instance dialResult_countable [GooseExts] : Pos.Countable google_golang_org.grpc.dialResult :=
+  .ofInjective (fun x => Pos.Countable.encode (x.conn', x.authInfo', x.err'))
+    (by intro a b h; have h := Pos.encode_inj h; cases a; cases b; simp_all)
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [π : NetProtoGS]
+
+/-- **A dial result's connection that can be closed** (persistent): `nil`, or the dialer's end
+(`net.isConn c cn false a`) of a connection of the protocol library (`connIs cn`). -/
+def dialConnOk (c : GoInterface) : IProp GF :=
+  iprop(⌜c = interface.nil⌝ ∨
+    ∃ (cn : Nat) (a : GoString), net.isConn (GF := GF) c cn false a ∗ connIs (Gg := hG.goose_globalGS) cn)
+
+instance dialConnOk_persistent (c : GoInterface) : Persistent (dialConnOk (GF := GF) c) := by
+  unfold dialConnOk; infer_instance
+
+end defs
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
