@@ -3,22 +3,7 @@ The raft request as the apply package reads it (`server/v3/etcdserver/apply`): t
 vocabulary of the package's specs. Lean-first (no Rocq counterpart); plan: `notes/decisions.md`,
 "The server's apply: the hook through mvcc, the chain as triples, compaction out of the model".
 
-**The request as a pure value** (`IRRModel`): the request's `ID`, its `Header` (`HeaderModel`:
-the fields `authApplierV3.Apply` and `apply.Apply` read), and one field per request of
-`InternalRaftRequest` (a protobuf oneof in spirit, a struct of pointers in Go: nothing makes at
-most one non-nil; `dispatchKind` is the first set field in `dispatch`'s order). The four KV
-requests are the txn package's models (`OpFull` for a range, a put, a delete; `TxnModel`), so the
-apply package's statements are in the client model's terms; the others record the fields the
-package reads (`dispatch`, the backend's methods, `needAdminPermission`, `noSideEffect`), or only
-whether they are set (`Bool`) when the package passes them on unread (to the auth store).
-
-**Decoding** (`irrDecode`: opaque until 2026-11-23, now its `AuthUserGrantRole` field the Lean
-reader `IrrWire.irrUgrDecodeRaw` and the rest the opaque `irrDecodeRest`): the request protobuf's decoding of an entry's bytes, as the
-names-only `pbutil.MustUnmarshalMessage` computes it, modulo what the model leaves out; `none` for
-bytes that do not decode (`MustUnmarshalMessage` panics on them). A decoder, not an encoder (the
-plan's `irrEncode`): protobuf encodings are not canonical, and the model forgets the unread
-requests' contents, so "the entry's data is the encoding of some model" would fail of real
-entries; "the entry's data decodes to some model" does not.
+The request as a pure value (`IRRModel`) and its decoding (`irrDecode`) are in `IrrModel.lean`.
 
 **In the heap** (`internalRaftRequestIs p rq`, persistent): the struct at `p` holds `rq`, every
 field read-only (the package only reads them), each set request pointer not nil and holding its
@@ -30,7 +15,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
 public import Proof.go_etcd_io.etcd.server.v3.auth.Requests
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.IrrWire
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.IrrModel
 public import Proof.github_com.Masterminds.semver.v3.Parse
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Accepts
 
@@ -47,194 +32,6 @@ namespace EtcdGrove
 namespace apply
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3
-
-/-! ## The request, purely -/
-
-/-- A request's `Header`: what `apply.Apply` (`ID`) and `authApplierV3.Apply` (`Username`,
-`AuthRevision`) read. -/
-structure HeaderModel where
-  id : w64
-  username : GoString
-  authRevision : w64
-
-/-- An `AlarmRequest`: its `Action` (`GET` 0, `ACTIVATE` 1, `DEACTIVATE` 2), `Alarm` (an
-`AlarmType`) and `MemberID`. -/
-structure AlarmModel where
-  action : w32
-  alarm : w32
-  memberID : w64
-
-/-- A `LeaseGrantRequest`'s `ID` and `TTL`. -/
-structure LeaseGrantModel where
-  id : w64
-  ttl : w64
-
-/-- A `LeaseCheckpoint`'s `ID` and `Remaining_TTL`. -/
-structure CheckpointModel where
-  id : w64
-  remainingTTL : w64
-
-/-- An `InternalAuthenticateRequest`'s `Name`, `Password` and `SimpleToken`. -/
-structure AuthenticateModel where
-  name : GoString
-  password : GoString
-  simpleToken : GoString
-
-/-- An `AuthUserAddRequest`'s `Name`, `Password`, `HashedPassword` and its options' `NoPassword`
-(`Options` nil reads as `false`, as `UserAdd` does). The auth plan's E2t (2026-10-26): the request
-model keeps the password choice, which decides `UserAdd`'s `ErrNoPasswordUser`. -/
-structure UserAddModel where
-  name : GoString
-  password : GoString
-  hashed : GoString
-  noPassword : Bool
-
-/-- **The password choice cannot fail** (`UserAdd`'s `ErrNoPasswordUser` is not possible): no
-password asked for, or the server's own form of a password (`EtcdServer.UserAdd`, since 3.5: the
-password cleared and its bcrypt hash in `HashedPassword`, base64-encoded), which `selectPassword`
-decodes without an error. -/
-def UserAddModel.pwSure (m : UserAddModel) : Prop :=
-  auth.pwSureP m.password m.hashed m.noPassword
-
-/-- An `AuthUserChangePasswordRequest`'s `Name`, `Password` and `HashedPassword` (nomode D3,
-2026-11-28: the request model keeps what `UserChangePassword` reads). -/
-structure ChangePasswordModel where
-  name : GoString
-  password : GoString
-  hashed : GoString
-
-
-/-- A `ClusterMemberAttrSetRequest`'s `Member_ID` and its `MemberAttributes`' `Name` and
-`ClientUrls`. -/
-structure MemberAttrModel where
-  memberID : w64
-  name : GoString
-  clientURLs : List GoString
-
-/-- A `DowngradeInfoSetRequest`'s `Enabled` and `Ver`. -/
-structure DowngradeModel where
-  enabled : Bool
-  ver : GoString
-
-/-- **An `InternalRaftRequest`**, as the apply package reads it. -/
-structure IRRModel where
-  id : w64
-  header : Option HeaderModel
-  range : Option OpFull
-  put : Option OpFull
-  deleteRange : Option OpFull
-  /-- the transaction as the wire has it (the auth plan's E3e, 2026-10-27: a `TxnModel` until then;
-  a put keeps its `PrevKv`, which the auth layer's checks read); `IRRModel.txn` is its `TxnModel` -/
-  txnW : Option txn.TxnModelW
-  compaction : Option w64
-  leaseGrant : Option LeaseGrantModel
-  leaseRevoke : Option w64
-  alarm : Option AlarmModel
-  leaseCheckpoint : Option (List CheckpointModel)
-  authEnable : Bool
-  authDisable : Bool
-  authStatus : Bool
-  authenticate : Option AuthenticateModel
-  /-- the user's name (unit N4, D14g, 2026-10-17: a `Bool` until then; the auth store's
-  `UserAdd` makes it a bbolt key, `issues/etcd-auth-useradd-long-name-fatal.md`; with its passwords
-  and options since the auth plan's E2t, 2026-10-26, `UserAddModel`) -/
-  authUserAdd : Option UserAddModel
-  /-- the user's name (nomode D3, 2026-11-28: a `Bool` until then, as the five below) -/
-  authUserDelete : Option GoString
-  authUserGet : Option GoString
-  /-- the user's name and passwords -/
-  authUserChangePassword : Option ChangePasswordModel
-  /-- the user's and the role's names (the auth plan's E2n, 2026-10-26: a `Bool` until then; the
-  step specs bound the user's name, `apply.adminKindOk`) -/
-  authUserGrantRole : Option (GoString × GoString)
-  /-- the user's and the role's names -/
-  authUserRevokeRole : Option (GoString × GoString)
-  authUserList : Bool
-  authRoleList : Bool
-  /-- the role's name (as `authUserAdd`'s) -/
-  authRoleAdd : Option GoString
-  /-- the role's name -/
-  authRoleDelete : Option GoString
-  authRoleGet : Option GoString
-  /-- the role's name and the permission (as `authUserGrantRole`'s) -/
-  authRoleGrantPermission : Option (GoString × Option auth.PermW)
-  /-- the role's name, the key and the range end -/
-  authRoleRevokePermission : Option (GoString × GoString × GoString)
-  clusterVersionSet : Option GoString
-  clusterMemberAttrSet : Option MemberAttrModel
-  downgradeInfoSet : Option DowngradeModel
-  downgradeVersionTest : Bool
-
-/-- **The request's transaction** (`TxnModel`, the client's model: a put through `putTxnOp`, its
-`PrevKv` forgotten): the wire transaction's (`txnW`) model. -/
-def IRRModel.txn (rq : IRRModel) : Option TxnModel := rq.txnW.map txn.TxnModelW.toModel
-
-/-- **Every key and value the request `rq` puts is at most `n` bytes** (2026-10-31,
-`notes/vallen.md`): its `Put`'s key and value, and its transaction's puts' at any depth
-(`TxnModel.putsLe`; a put keeping the stored value bounds its key only). -/
-def irrPutsLe (n : Nat) (rq : IRRModel) : Prop :=
-  (∀ o, rq.put = some o → o.key.length ≤ n ∧ o.val.length ≤ n) ∧
-    (∀ t, rq.txn = some t → t.putsLe n)
-
-theorem irrPutsLe.mono {n m : Nat} (h : n ≤ m) {rq : IRRModel} (hk : irrPutsLe n rq) :
-    irrPutsLe m rq :=
-  ⟨fun o ho => ⟨Nat.le_trans (hk.1 o ho).1 h, Nat.le_trans (hk.1 o ho).2 h⟩,
-    fun t ht => TxnModel.putsLe_mono h (hk.2 t ht)⟩
-
-@[simp] theorem IRRModel.txnW_map (rq : IRRModel) :
-    rq.txnW.map txn.TxnModelW.toModel = rq.txn := rfl
-
-/-- `IRRModel.txn` of a record built field by field (`{ rq with ... }`): its `txnW`'s model. -/
-@[simp] theorem IRRModel.txn_mk {a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28 a29 a30 a31 a32} :
-    (IRRModel.mk a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28 a29 a30 a31 a32).txn = a6.map txn.TxnModelW.toModel := rfl
-
-/-- **Trust boundary (the encoding), the fields but `AuthUserGrantRole`.** What
-`pbutil.MustUnmarshalMessage` into an `InternalRaftRequest` makes of a committed normal entry's
-bytes, read as `IRRModel`, but its `authUserGrantRole` (which `irrDecode` replaces by
-`IrrWire.irrUgrDecodeRaw`'s); `none`: they do not decode (it panics). Opaque, as mvcc's
-`kvEncode`: only the encoding's axioms (`proto.MarshalIRR`, through `irrDecode`) say anything of
-it. (Protobuf stage S2, 2026-11-23: until then all of `irrDecode`.) -/
-opaque irrDecodeRest : List w8 → Option IRRModel
-
-/-- **The request a committed normal entry's bytes decode to** (`pbutil.MustUnmarshalMessage` into
-an `InternalRaftRequest`, read as `IRRModel`); `none`: they do not decode (it panics). The
-`AuthUserGrantRole` request is `IrrWire.irrUgrDecodeRaw`'s, protobuf-go's reading of that field as
-a Lean function (checked against protobuf-go by `IrrWireVectors.lean`), the other fields the opaque
-`irrDecodeRest`'s, and the bytes decode iff both readers succeed: true of protobuf-go, whose
-`Unmarshal` succeeds only where the field reader does and then reads the same field
-(`IrrWire.lean`'s header). (Protobuf stage S2, 2026-11-23: until then opaque, and
-`irrDecode_utf8` an axiom.) -/
-def irrDecode (bs : List w8) : Option IRRModel :=
-  match irrDecodeRest bs, IrrWire.irrUgrDecodeRaw bs with
-  | some rq, some ugr => some { rq with authUserGrantRole := ugr }
-  | _, _ => none
-
-/-- The decoded request's strings that the auth store writes into a proto3 `string` field are
-valid UTF-8 (S0's F4, 2026-11-12): a `UserGrantRole`'s role, which `UserGrantRole` appends to the
-user's `Roles` (`authpb.User.roles`, a `repeated string`, which `UnsafePutUser`'s `Marshal`
-refuses otherwise). -/
-def irrUtf8 (rq : IRRModel) : Prop :=
-  ∀ ur, rq.authUserGrantRole = some ur → utf8Valid ur.2
-
-/-- **A decoded request's `UserGrantRole` role is valid UTF-8** (until 2026-11-23, protobuf stage
-S2, an axiom at the trust boundary; now a theorem of `irrDecode`'s definition):
-`AuthUserGrantRoleRequest.role` is a proto3 `string` field (`api/etcdserverpb/rpc.proto`), and
-protobuf-go (v2, the server pin's `etcdserverpb`) rejects on unmarshal a proto3 `string` that is
-not valid UTF-8, which `IrrWire.irrUgrDecodeRaw` does too. Go evidence for the reader:
-`IrrWireVectors.lean`; and `TestAuthFixIrrDecodeRejectsInvalidUTF8` (the Freeze package of
-auth-schema-fix; `MustUnmarshalMessage` panics on an `InternalRaftRequest` whose
-`AuthUserGrantRole.role` is `"\xff"`, at the server pin). -/
-theorem irrDecode_utf8 (bs : List w8) (rq : IRRModel) (h : irrDecode bs = some rq) : irrUtf8 rq := by
-  unfold irrDecode at h
-  split at h
-  · rename_i rq0 ugr _ hu
-    simp only [Option.some.injEq] at h
-    subst h
-    intro ur hur
-    simp only at hur
-    subst hur
-    exact IrrWire.irrUgrDecodeRaw_utf8 hu
-  · simp at h
 
 /-- `version.Version` at the fork pin (`api/version/version.go`): this server's version, the string
 `Recover` and `SetVersion` parse (`MustParse(version.Version)`; `api/v3/version`'s package fact). When

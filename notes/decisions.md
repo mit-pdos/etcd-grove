@@ -45160,3 +45160,43 @@ opaque, `TrustedCode` or premise added. Every file generated (scratch `pb37-h-ir
   retyped to `irrW<F>.C` first, `obtain ⟨c2', hc2⟩ : ∃ c2' : irrW<F>.C, c2' = c2`); `wp_if_destruct` substitutes a
   variable compared to a closed term (`k1` in `len(b) - before != k1`), so later lemmas take it as `_`; `subst` of
   `bs = irrEnc c₀` timed out at `whnf` (`rw` instead).
+
+## IRR step 2a: `apply.irrDecode` defined from `InternalRaftRequest`'s instance (2026-12-04 · #37 IRR · branch `pb37-irr2a/2026-12-04`, helper pb37-h-irr2a)
+
+Approved by coordinator-E (#37 7410469998, 7414013505, 7414077260) as a trusted-text change.
+
+- **The definition** (`apply/IrrModel.lean`, which also takes `IRRModel` and its sub-models out of
+  `InvRequest.lean`, unchanged): `irrDecode bs := (irrDecodeC bs).bind fun c => if irrRepr c then some
+  (irrOfC c) else none`. `irrDecodeC` is the instance's decoder, exact on every input
+  (`InternalRaftRequest.PbModelUnmarshal.spec`). `irrOfC : IrrC → IRRModel` reads the content field by
+  field (the KV requests through `txn.rangeOpOf`/`putOpOf`/`deleteOpOf`, the transaction through
+  `txnOfC`, a passed-on request as its presence). The opaque `irrDecodeRest` is deleted;
+  `irrDecode_utf8` follows from `irrDecodeC_valid` (a decoded content marshals) and
+  `utf8ValidB_of_pbcodec` (pbcodec's `utf8Valid` implies the repository's `utf8ValidB`).
+- **Why partial (`irrRepr`) and not `.map irrOfC`.** `IRRModel` with `internalRaftRequestIs` cannot hold
+  every content protobuf-go decodes: a `Compare` whose `Result`/`Target` is outside the enumeration, or
+  whose `TargetUnion` is of another target's kind (`compareUnionAt` has no case for it); a `RequestOp`
+  with no request (`requestOpIsW` has none); a `ClusterMemberAttrSet` without attributes
+  (`memberAttrSetIs` requires them); a key of `2 ^ 63 - 1` bytes or more (the predicates'
+  `sint.Z ksl.len < 2 ^ 63 - 1`; vacuous for bytes in memory, as a decoded key is copied from them). On
+  such a content `irrDecode` is `none`, though Go decodes it. Nothing a statement uses is lost: every
+  normal entry's data comes from `proto.MarshalIRR`, whose request satisfies the predicates; the old
+  opaque could only be consistent with `MustUnmarshalMessage`'s axiom by being `none` there too.
+- **`pbutil.MustUnmarshalMessage` split** into `specCC` (the `ConfChange` case) and `specIRR`, `spec` their
+  conjunction. `specCC` is proved (`wp_proofCC`, over `proto.UnmarshalConfChange`, raft's Link);
+  `specIRR` stays the trust boundary (`wp_proofIRR`), its premise now the definition above. The apply
+  package's `Apply` takes `specIRR` only (`pbutil_MustUnmarshalMessage+IRR`): the package's
+  assumptions do not include raft's, which `proto.UnmarshalConfChange` is stated under.
+- **Proving `specIRR` (not done; what it needs).** `proto.Unmarshal` at the type is the
+  `UnmarshalConfChange` template over `InternalRaftRequest.PbModelUnmarshal`. The heap bridge to
+  `internalRaftRequestIs` cannot start from the spec's `irrOwnC`: it holds each present sub-message
+  frozen (`<t>RoC`, its size cache in `pbMsg`'s invariant at `pbN`), while `txn.putRequestIs`,
+  `auth.userOptsIs` and `auth.ownPermW` name invariants of their own on the same cache (at
+  `nroot.@"txn.putSizeCache"`, `pbSizeCacheN`); `pbMsg`'s invariant cannot give them (its content ties
+  the cache to the flag, and the namespaces are disjoint), and these predicates are trusted text
+  (`proto.MarshalIRR`'s pre). The way through: a variant `PbModelUnmarshal.specDec` with the decoding
+  state `irrDecSt` as its post (the existing proof without its last `irrDecSt_freeze`), from which the
+  bridge allocates those invariants. It also needs the decoding states of `RangeRequest`,
+  `DeleteRangeRequest` and `Compare` to record that `RangeEnd` is `nil` when empty
+  (`CopyBytesOrNil`; the predicates' `esl = slice.nil ∨ e ≠ []`), which they do not today: a change to
+  those instances' `DecSt` and their `DecodeField`/`MergeFrom` proofs.

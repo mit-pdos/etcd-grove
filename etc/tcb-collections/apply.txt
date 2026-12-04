@@ -8,7 +8,7 @@
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/(Link|Results)\.lean$
 axiom context.WithValue.wp_proof
 axiom go_humanize.Bytes.wp_proof
-axiom pbutil.MustUnmarshalMessage.wp_proof
+axiom pbutil.MustUnmarshalMessage.wp_proofIRR
 axiom prometheus.GaugeVec.WithLabelValues.wp_proof
 axiom prometheus.HistogramVec.WithLabelValues.wp_proof
 axiom proto.Marshal.wp_proof
@@ -23,7 +23,6 @@ axiom txn.WarnOfExpensiveRequest.wp_proof
 axiom txn.WarnOfFailedRequest.wp_proof
 axiom zap.Stack.wp_proof
 opaque apply.backendUnderQuota
-opaque apply.irrDecodeRest
 opaque apply.memberEnc
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

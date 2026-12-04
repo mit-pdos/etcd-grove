@@ -9,7 +9,6 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots raftNode\.wp_
 roots \bwp_updateCommittedIndex$
-opaque apply.irrDecodeRest
 opaque apply.memberEnc
 opaque membership.membersOf
 opaque prometheus.vecLabels

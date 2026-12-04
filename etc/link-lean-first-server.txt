@@ -217,7 +217,10 @@ apply_Apply: @
 apply_uberApplier__Apply: @
 # The apply thread's trust boundary (`axiom … .wp_proof`), see InvApplier.lean: names-only
 # callees (zap, the alarm store, ...).
-pbutil_MustUnmarshalMessage:
+# (#37 IRR step 2a, 2026-12-04) the `ConfChange` case proved over raft's `proto.Unmarshal` (raft's Link);
+# the `InternalRaftRequest` case the trust boundary (`wp_proofIRR`)
+proto_UnmarshalConfChange: @
+pbutil_MustUnmarshalMessage: proto_UnmarshalConfChange
 # (D43 M5e, 2026-10-26) `applyConfChange`, with its body (it was the trust boundary until
 # then); the membership backend's three writers and reader are the trust boundary (their
 # contracts over the rest model, storage/schema/membershipBackend__*.lean).

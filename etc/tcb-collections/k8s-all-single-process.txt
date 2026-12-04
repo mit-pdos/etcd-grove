@@ -129,7 +129,7 @@ axiom pbRangeRequestT_reg
 axiom pbRangeResponseT_reg
 axiom pbTxnRequestT_reg
 axiom pbTxnResponseT_reg
-axiom pbutil.MustUnmarshalMessage.wp_proof
+axiom pbutil.MustUnmarshalMessage.wp_proofIRR
 axiom probing.NewHandler.wp_proof
 axiom probing.NewProber.wp_proof
 axiom promSrvMetrics
@@ -199,7 +199,6 @@ axiom zap.Stack.wp_proof
 opaque Perennial.encoding.json.tokJson
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
-opaque apply.irrDecodeRest
 opaque apply.memberEnc
 opaque authRecordsFit
 opaque backend.readerStreams
