@@ -41,13 +41,7 @@ axiom review of 2026-11-24, `notes/etcd-dist-plan.md` §17.3). This axiom is sou
 shape (route B, 2026-11-25; fresh `axiom`-skill review: survives): rafthttp's paths refuse it (`412`: no
 `X-Etcd-Cluster-ID` or version header, `rafthttp/http.go:471-516`); the GET-only paths answer `405`; `/leases` renews a
 lease (the checkpointer off: no raft entry); `/leases/internal` dereferences a nil `LeaseTimeToLiveRequest`
-(`lease/leasehttp/http.go:123`, before any lock), which `conn.serve` recovers; `/members/promote/<id>` proposes a
-promotion only of an id in raft's progress (`isLearnerReady`, `server.go:1589-1611`: the static configuration), an
-`AddNode` whose context has `IsPromote`, which the committed log's policy admits (`ccApplyOk`'s second disjunct) and
-which changes nothing: with `shouldApplyV3` its validation fails (`ErrMemberNotLearner`: every saved member is a
-voter), replayed `PromoteMember(id, false)` writes no bucket (`examples/axiomcx/promotenobucket`). Go's `configure`
-registers a waiter at that change's id, which no proved code observes (the server's invariant gives a committed conf
-change's id no waiter, `reqWaitNone`); the apply's `Trigger` hands it the `confChangeResponse` it expects. A request
+(`lease/leasehttp/http.go:123`, before any lock), which `conn.serve` recovers; `/members/promote/<id>` is NOT covered (2026-12-04, Upamanyu via coordinator-E, #85 7398355843; `notes/axiom-review/peerserve-promote-confid.md`): on the leader, for a voter's id, `configure` proposes an `AddNode` with `IsPromote` at an id `reqIDGen.Next()` (never `0`) with a waiter registered there, while the KV invariant keeps every committed conf change at id `0` with no waiter (`entryShape`, `entryWaitOk`), so a run that serves such a request breaks the shared invariant (no Go panic follows). Until this axiom is restated to deployments that send no promote request (#84's dist step), the argument here does not hold for that route; covering promotion is the membership plan's M7. A request
 with arbitrary bytes and raft's headers is not of that shape (it could crash raft: `tocommit out of range`), and no
 program can write one at `pa` (above). The other route the review found is closed
 (2026-11-25): a single-process run holds both `addrUnset pa` (the net extension's start resources, inside

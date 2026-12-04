@@ -67,6 +67,7 @@ class hashKVHandler.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_server : ∀ (x : hashKVHandler) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet hashKVHandler.underlying go!"server") (PairV #x #y) (Val #(({ x with server' := y } : hashKVHandler)))
   method_set : go.MethodSetIs hashKVHandler.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType hashKVHandler.ty) [(go!"ServeHTTP", (some (go.signature.Signature [_root_.Perennial.net.http.ResponseWriter.ty, (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)] false [])))]
+  ptr_ServeHTTP_unfold : MethodUnfold (go.GoType.PointerType hashKVHandler.ty) go!"ServeHTTP" hashKVHandler.ServeHTTP.impl
 
 attribute [instance] hashKVHandler.TypeAssumptions.type_repr
   hashKVHandler.TypeAssumptions.underlying
@@ -76,6 +77,7 @@ attribute [instance] hashKVHandler.TypeAssumptions.type_repr
   hashKVHandler.TypeAssumptions.set_server
   hashKVHandler.TypeAssumptions.method_set
   hashKVHandler.TypeAssumptions.ptr_method_set
+  hashKVHandler.TypeAssumptions.ptr_ServeHTTP_unfold
 
 class replayTerms.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq replayTerms.ty replayTerms.underlying
@@ -535,11 +537,13 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_CutPeer_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"CutPeer" EtcdServer.CutPeer.impl
   ptr_DeleteRange_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"DeleteRange" EtcdServer.DeleteRange.impl
   ptr_Done_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Done" EtcdServer.Done.impl
+  ptr_DowngradeEnabledHandler_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"DowngradeEnabledHandler" EtcdServer.DowngradeEnabledHandler.impl
   ptr_FeatureEnabled_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"FeatureEnabled" EtcdServer.FeatureEnabled.impl
   ptr_FirstCommitInTermNotify_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"FirstCommitInTermNotify" EtcdServer.FirstCommitInTermNotify.impl
   ptr_ForceSnapshot_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"ForceSnapshot" EtcdServer.ForceSnapshot.impl
   ptr_GoAttach_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"GoAttach" EtcdServer.GoAttach.impl
   ptr_HardStop_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"HardStop" EtcdServer.HardStop.impl
+  ptr_HashKVHandler_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"HashKVHandler" EtcdServer.HashKVHandler.impl
   ptr_IsIDRemoved_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"IsIDRemoved" EtcdServer.IsIDRemoved.impl
   ptr_IsLearner_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"IsLearner" EtcdServer.IsLearner.impl
   ptr_IsMemberExist_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"IsMemberExist" EtcdServer.IsMemberExist.impl
@@ -548,6 +552,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_Leader_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Leader" EtcdServer.Leader.impl
   ptr_LeaderChanged_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"LeaderChanged" EtcdServer.LeaderChanged.impl
   ptr_LeaseGrant_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"LeaseGrant" EtcdServer.LeaseGrant.impl
+  ptr_LeaseHandler_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"LeaseHandler" EtcdServer.LeaseHandler.impl
   ptr_LeaseLeases_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"LeaseLeases" EtcdServer.LeaseLeases.impl
   ptr_LeaseRenew_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"LeaseRenew" EtcdServer.LeaseRenew.impl
   ptr_LeaseRevoke_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"LeaseRevoke" EtcdServer.LeaseRevoke.impl
@@ -758,11 +763,13 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_CutPeer_unfold
   EtcdServer.TypeAssumptions.ptr_DeleteRange_unfold
   EtcdServer.TypeAssumptions.ptr_Done_unfold
+  EtcdServer.TypeAssumptions.ptr_DowngradeEnabledHandler_unfold
   EtcdServer.TypeAssumptions.ptr_FeatureEnabled_unfold
   EtcdServer.TypeAssumptions.ptr_FirstCommitInTermNotify_unfold
   EtcdServer.TypeAssumptions.ptr_ForceSnapshot_unfold
   EtcdServer.TypeAssumptions.ptr_GoAttach_unfold
   EtcdServer.TypeAssumptions.ptr_HardStop_unfold
+  EtcdServer.TypeAssumptions.ptr_HashKVHandler_unfold
   EtcdServer.TypeAssumptions.ptr_IsIDRemoved_unfold
   EtcdServer.TypeAssumptions.ptr_IsLearner_unfold
   EtcdServer.TypeAssumptions.ptr_IsMemberExist_unfold
@@ -771,6 +778,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_Leader_unfold
   EtcdServer.TypeAssumptions.ptr_LeaderChanged_unfold
   EtcdServer.TypeAssumptions.ptr_LeaseGrant_unfold
+  EtcdServer.TypeAssumptions.ptr_LeaseHandler_unfold
   EtcdServer.TypeAssumptions.ptr_LeaseLeases_unfold
   EtcdServer.TypeAssumptions.ptr_LeaseRenew_unfold
   EtcdServer.TypeAssumptions.ptr_LeaseRevoke_unfold
@@ -893,6 +901,7 @@ class downgradeEnabledHandler.TypeAssumptions [GooseExts] [GoGlobalContext] [GoL
   set_server : ∀ (x : downgradeEnabledHandler) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet downgradeEnabledHandler.underlying go!"server") (PairV #x #y) (Val #(({ x with server' := y } : downgradeEnabledHandler)))
   method_set : go.MethodSetIs downgradeEnabledHandler.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType downgradeEnabledHandler.ty) [(go!"ServeHTTP", (some (go.signature.Signature [_root_.Perennial.net.http.ResponseWriter.ty, (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)] false [])))]
+  ptr_ServeHTTP_unfold : MethodUnfold (go.GoType.PointerType downgradeEnabledHandler.ty) go!"ServeHTTP" downgradeEnabledHandler.ServeHTTP.impl
 
 attribute [instance] downgradeEnabledHandler.TypeAssumptions.type_repr
   downgradeEnabledHandler.TypeAssumptions.underlying
@@ -904,6 +913,7 @@ attribute [instance] downgradeEnabledHandler.TypeAssumptions.type_repr
   downgradeEnabledHandler.TypeAssumptions.set_server
   downgradeEnabledHandler.TypeAssumptions.method_set
   downgradeEnabledHandler.TypeAssumptions.ptr_method_set
+  downgradeEnabledHandler.TypeAssumptions.ptr_ServeHTTP_unfold
 
 class etcdProgress.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying etcdProgress.underlying etcdProgress
