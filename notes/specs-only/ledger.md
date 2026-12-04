@@ -15439,3 +15439,48 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `isNullB bs = false` (`null` takes the model's nil route, not the method); pre gains `isPkgInit membership`; post
     `memDecPost l mm` → `memDecPostT l st`.
 - **Decision.** The owner (session 94365971's brief, 2026-12-04): premise, not model change; internal specs.
+
+## 2026-12-04 — F1 option 2: the snapshot directory's restart prefix pinned (`snapDirPre`), phase A (snapdir-pin, session fd2397cc)
+
+- **Specs.** `bootstrapSnapDirClean.spec` (`Spec/.../etcdserver/bootstrapSnapDirClean.lean`), `bootstrapSnapshot.spec`'s
+  restart arm (`Spec/.../etcdserver/bootstrapSnapshot.lean`), the cores `bootstrap.specRestartBranchAt` /
+  `specRestartRecoverAt` and their `T` instances (`Spec/.../etcdserver/bootstrapRestartBranch.lean`) with the handle
+  their `T` instances pass on (the torn law's input, `bootstrapBackend.specRestartT`'s, `recoverSnapshot`'s), the crash
+  contract's two cases (`bootstrapCrashContract.kept`/`.recover`, `InvCrashImage.lean`), the crash image's snapshot row
+  (`srvCrashImageAt`) and its slot split (`srvCrashImageRest`, `Spec/.../dist/NewServerDistCanonical.lean`); the
+  definitions under them (`snap.snapDirOwnAt`, `snapDirInvK`, `snapDirOpen`, `snapDirInvH`, `snapDirInvB`,
+  `snapDirPre`, `snapDirKeep`, `Proof/.../rafthttp/Net.lean`) and `snapDir_crash.law`'s post (`SnapDirCrash.lean`).
+  SpecPlan: no counterpart.
+- **Defect.** `bootstrapSnapDirClean.spec` is not provable as stated (#50 7417929881): every step of `TouchDirAll`'s probe
+  and `RemoveMatchFile`'s `os.Remove` that writes a name of the invariant's claim needs the claim's history below the
+  call's start (`wp_osUnlinkSN`'s `h.next ≤ s0`; `TreeSharedLog.lean`'s `wp_logStepSWGQ`), across `CallBegin` → step,
+  while with only the persistent handle `snapDirInvH` another holder (`SaveDBFrom`'s axiom) may log on the claim in
+  between.
+- **Evidence.** #50 7417929881 (the obstacle), 7420186820 (a graceful restart really races: `restart3.go:164-170`'s old
+  `snapshotHandler` runs until `sw.set`), 7420468359 (coordinator-E: option 2 on the crash route, the graceful route a
+  named `?` law), 7420501522 (the sizing), 7422122844 (the definitions, laws and image row), 7422252074 (etcd-grove-03
+  approves the row, `snapDirPre` a separate conjunct with binders `(config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+  (fun j => monoNatLbOwn γm (uint.nat j + 1))`).
+- **Change.**
+  - The invariant's body gains an arm beside the claim, now at its history: before
+    `snap.snapDirOwn (snapDBPath sd) ∗ (snapDirBody … ∨ crashed ∗ token γk)`; after
+    `(∃ J h, snap.snapDirOwnAt (snapDBPath sd) J h ∗ (ghostVar γh ½ (J, h) ∨ snapDirOpen γl)) ∗ (snapDirBody … ∨
+    crashed ∗ token γk)`, `snapDirOpen γl := dghostVar γl DFrac.discard ()`. `snapDirInvH` (the text the snapshot axioms
+    take) gains the open witness inside its existential (`∃ γk γl γh, inv … ∗ snapDirOpen γl`): those axioms' statements'
+    text is unchanged and each requires more (a stronger pre). New handles: `snapDirInvB` (bare), `snapDirPre` (the
+    pin's half and `dghostVar γl (own 1) ()`). Laws: `snapDirInvH ⊢ snapDirInvB`, `snapDirPre ⊢ snapDirInvB`,
+    `snapDirPre ={↑snapDirN}=∗ snapDirInvH`, `snapDirOpen γl ∗ own 1 ⊢ False`, `snapDirKeep_handle` giving the bare
+    handle; `snapDir_init` allocates in the open state (`snapDirKeep ∗ snapDirInvH`); the takes over the bare handle.
+  - `snapDir_crash.law` allocates the new generation in the pin state: post `snapDirKeep ∗ snapDirPre` (was `snapDirKeep`).
+  - `srvCrashImageAt`'s snapshot row and `srvCrashImageRest`'s gain `snapDirPre` at the row's names (03's text).
+  - `bootstrapSnapDirClean.spec`: pre `snapDirInvH` → `snapDirPre`, post `True` → `snapDirPre` (both triples); still `?`.
+    The graceful route's prefix: a new named `?` law `bootstrapSnapDirCleanOpen.spec`, today's text (over `snapDirInvH`),
+    its header as coordinator-E asked (sequential in Go after the driver's drain; unproved because the open witness is
+    persistent; deleted once the real crash-safe workload proves clean restarts).
+  - `bootstrapSnapshot.spec`: the restart arm's handle at binders `γd img Rm` (was existential), pre
+    `snapDirPre ∨ snapDirInvH`, post `snapDirInvH`. The cores: the handle at binders, `snapDirPre ∨ snapDirInvH` in the
+    pre, `snapDirInvH` in the success post; their `T` instances' torn-law input and the restart backend's and
+    `recoverSnapshot`'s handle the bare `snapDirInvB`. The crash contract's two cases take `snapDirPre` and give
+    `snapDirInvH` on success; the graceful contract keeps `snapDirInvH`.
+- **Decision.** coordinator-E (#50 7420468359, option 2 on the crash route), etcd-grove-03 (#50 7422252074, the row);
+  phase A (definitions, threading, the clean law still `?`) by the worker of session fd2397cc, 2026-12-04.
