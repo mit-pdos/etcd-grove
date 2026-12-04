@@ -199,6 +199,7 @@ axiom wait.Jitter.wp_proof
 axiom withVersion.wp_proof
 axiom zap.Stack.wp_proof
 opaque Perennial.encoding.json.tokJson
+opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
 opaque apply.irrDecodeRest
 opaque apply.memberEnc
