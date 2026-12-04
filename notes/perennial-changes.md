@@ -5499,3 +5499,9 @@ this proof): a capacity predicate with known contents, `ownSliceCapVals V s vs d
 `append`'s growth branch; `sliceGrow`'s new part, the old capacity region keeping its values;
 `Value.Grow` when `len + n > cap`). Status: not started; no workaround here (an axiom would be
 trust; the spec cannot be weakened to stale elements without losing what both callers need).
+
+Status (2026-12-04, js2): **done** as Perennial `slice-cap-zero` (`e52e4905b`, queued to land): the
+predicates `ownSliceCapZero V s dq` and `ownSliceCapZeroFrom V s k dq` (`Golang/Theory/Slice.lean`),
+`make3`/`MakeSlice` give the former, `Value.Grow` the latter from the old capacity on. The pin is at it
+on `json-slice/2026-12-04`; the only break here was a name clash (bbolt's `slice_prefix_len`, renamed
+`bbolt_slice_prefix_len`).
