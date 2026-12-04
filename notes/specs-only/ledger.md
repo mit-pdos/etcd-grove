@@ -15491,3 +15491,26 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   Implemented on `recover-b3/2026-12-04` (branch `b3-impl`): the read's post is `membersReadT mp bk` (InvRest.lean),
   `membersRead` its consequence `membersReadT_read`; the removed-map conjunct of `membersOf_decode` is the theorem
   `membersOf_decodeRm`. Item 6, `ccValidOn`: text unchanged, its meaning now over the defined `membersOf` (the fold).
+
+## 2026-12-04 — `memBucketsOk`: the members' peer-URL nil flag canonical (recover-proof; pending coordinator-E, #50 7423479027)
+
+- **Spec** (trusted). `membership.memBucketsOk` (`InvRest.lean`), the members clause; through it
+  `membership.clusterImageOk`, so `RaftCluster.Recover.wp_proof` (its premise, made true) and what claims
+  `clusterImageOk`: the axiom `clusterImageOk_restModel.wp_proof`, the hypotheses `bootClusterImageR.spec` and
+  `bootstrappedCluster.Finalize`'s restart premise, `Recover.specFolded`. SpecPlan: no counterpart.
+- **Defect.** `RaftCluster.Recover.spec` is false: for a member of `mem'` with `peerNil = true` and non-empty
+  `peerURLs`, `memberEnc` writes the array (`memberEncB` reads the flag only on an empty list), `Recover` loads a
+  non-nil slice, and the post's `memberAt` (`peerNil = true ↔ pu = nil`, so `peerURLs = []`) fails; every premise is
+  satisfiable (`mem'` is `mem` with one member's flag set), so the axiom gives `False`.
+- **Evidence.** `memberEncB` (`api/membership/JsonMemberEnc.lean:31`, `pn && decide (mm.peerURLs = [])`) and
+  `memberAt` (`api/membership/Defs.lean:113`); the counterexample in `notes/recover-proof.md`, "recover-proof
+  (2026-12-04)". No Go test: `json.Marshal` of a non-empty slice never depends on its nil-ness.
+- **Change.** The members clause's per-member conjunct gains `mm.peerNil = true → mm.peerURLs = []`.
+  - Before: `mm.id = id ∧ (mem.getD ∅).lookup (apply.memberKey id) = some (apply.memberEnc mm) ∧ mm.utf8Ok`.
+  - After: `mm.id = id ∧ (mem.getD ∅).lookup (apply.memberKey id) = some (apply.memberEnc mm) ∧ mm.utf8Ok ∧
+    (mm.peerNil = true → mm.peerURLs = [])`.
+  - What claims `clusterImageOk` of `restModel`'s members claims a proved fact more: `restModel`'s members satisfy it
+    (`restModel_peerCanon`, `RestPeerCanon.lean`: the boot's `ccMemberAt`, `ccSet`'s `peerURLs` case setting
+    `peerNil := v.isNull` with `strsOf .null = some []`, `withAttrs` keeping both fields). No consumer reads the
+    clause's conjuncts by position.
+- **Decision.** Pending: coordinator-E (#50 7423479027; the land queue supports landing it first, 7423521438).
