@@ -1056,7 +1056,8 @@ bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bo
 # callees. Pending (`?`), each a hypothesis of `wp_bootstrap`: `bootstrapSnapshot` (proved, but its
 # `TouchDirAll`/`RemoveMatchFile` callees are linked only in the WAL Link, whose results also take
 # `WalFs.WalGS` and `os.fileStat`/`os.file` `FieldAssumptions`, which this Link has not); `bootstrapBackend`'s laws
-# `existFree` (a gap: `fileutil.Exist` at the program's fs claim) and `metaSnap` (plan §7.6's set-aside),
+# `existFree` (proved over `fileutil.Exist.spec` at every fs instance, `BootBackendExistFree.lean`, #85; `Exist` is
+# linked in the WAL Link only) and `metaSnap` (plan §7.6's set-aside),
 # as specs over `BootBackendLaws.lean`; the file-system laws as specs (`bootFsTouchData` and
 # `bootFsWalExist` proved in `BootFsLaws.lean` over the WAL's results, as above; `bootFsTouchMember` not
 # proved).
