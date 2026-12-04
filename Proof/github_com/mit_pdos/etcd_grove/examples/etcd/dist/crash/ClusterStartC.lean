@@ -48,7 +48,7 @@ variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [Has
 (`peerAddrFactsAt`) and the member's client address set to serve etcd's table at the cluster's view
 (`etcdAddrAt`). Global ghost state: every generation has them. -/
 def memberDistFacts (c : ClusterNames) (d : Deployment) (i : Nat) : IProp GF :=
-  iprop(peerAddrFactsAt c.γ (cmsD d) ∗
+  iprop(peerAddrFactsAt c.net (dirD d) c.γ (cmsD d) ∗
     etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
 
 instance memberDistFacts_persistent (c : ClusterNames) (d : Deployment) (i : Nat) :

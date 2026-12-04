@@ -44458,6 +44458,59 @@ nothing of grpc's touched; no axiom, `sorry`, opaque, `TrustedCode` or premise a
 - **The size-cache argument** (`etc/cachedsize-allow.txt`): DeleteRangeResponse's nested argument, by induction on
   the content; the proof files' abbreviations restate the specs at one content.
 
+
+## The protobuf boundary's stage S4.3 batch E, the response side: the leaves at every depth, `ResponseOp` and `TxnResponse` (2026-12-03 · #37 S4.3 · branch `pb37-s43e/2026-12-03`, helpers pb37-h-s43e3 and pb37-h-s43e4)
+
+Continues the entry above (item 2 of the lead's briefs). `PbCodecOk` and `PbOwnedOk` proved and closed at
+`ResponseOp` (`pbRespOpC`, `pbRespOpO`) and `TxnResponse` (`pbTxnRespC`, `pbTxnRespO`) in
+`PbTxnResponseCodecOkLinked.lean` (`#print axioms`: Lean's only). Nothing registered, nothing of grpc's touched; no
+axiom, `sorry`, opaque, `TrustedCode` or premise added; `PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` unchanged.
+
+- **The leaves at every depth** (ledger entry 2026-12-03). `RangeResponse`, `PutResponse` and
+  `DeleteRangeResponse` hold sub-messages (a `ResponseHeader`, `KeyValue`s) that their generated
+  `PbModelDecodeField` decodes at `depth - 1`, which fails at 0; their specs premised `depth ≥ 2`, which
+  `ResponseOp.PbModelDecodeField` (its member at `depth - 1`, any depth down to 0) cannot meet. Each leaf gets a
+  depth-indexed decoder beside its depth-free one, in its wire file: `…ApplyKD d` (a sub-message's record `none` at
+  `d = 0`, else `…ApplyK`), `…FoldD`, `…DecodeW d` (the record loop at sub-depth `d`), `…DecodeD` (`none` at 0,
+  `…DecodeW d` at `d + 1`), `…StepD d`, with the loop lemmas cloned from the depth-free ones (`…DecodeW_step`,
+  `…StepD_drop`, `…StepD_len`, `…StepD_other`), the agreement from depth 2 on (`…DecodeD_succ_succ`,
+  `…StepD_succ`) and at every depth where it succeeds (`…DecodeD_some`: it fails more, never differently). The
+  specs' posts are `…DecodeD (uint.nat depth)` and `…StepD (uint.nat depth - 1)` (at `1 ≤ depth`); the proofs
+  split once on `d = 0` at each sub-message call (scratch `gen/leaffield.py`); `PbModelUnmarshal`'s proofs (depth
+  10000) rewrite by `…DecodeD_succ_succ`, nothing else changed.
+- **The leaves' exact depth** (`…Depth c`: 2 if the message holds a sub-message, else 1) with the round trip at it
+  (`…DecodeD_enc`; at depth 1 the encoding has no sub-message record, `…Recs_other`, `…FoldD_other`), so
+  `respOpDepth` (a member's depth plus one) is the decoder's exact requirement, as `reqOpDepth`: `marshals` will
+  not under-claim a leaf without sub-messages at the limit.
+- **The wire model** (`PbTxnResponseWire.lean`, over `PbTxnRequestWire.lean`'s `msgLen`, `msgRec`, `atDepth`,
+  `pbRecursionLimit`): `RespOpN`/`RespOpUN` as `ReqOpN`/`ReqOpUN` (the member field `resp`), `TxnRespC.mk header
+  succeeded responses uf` (one inductive nested through `RespOpN`); the header decoded in place at `depth - 1`
+  (`atDepth`, merging into the header if set, as `RangeResponse`'s), the flag as a `bool`'s, each element of
+  `responses` decoded from empty and appended; the size's flag term is `txnBoolSize` (a named function, not an
+  `if`: two `if b = true` terms with different `Decidable` instances are different atoms to `omega`); the levels
+  include the leaves' own levels (`rangeRespLevels`, ...: a response leaf has sub-levels, so the wire file imports
+  the leaves' object modules). Generated from the request side's file by renaming (scratch `gen/ren.py`) with the
+  `TxnResponse`-specific parts written anew.
+- **The objects** (`PbTxnResponse.lean`, `PbTxnResponseOwn.lean`, `PbTxnResponseFresh.lean`), as the request
+  side's: a response leaf member's carrier view (`rangeRespFz`, ...) is its `…Cells` (its frozen sub-messages'
+  fields included) with its unknown fields, so two views agree on the content itself; a decoded leaf member is
+  frozen to its `roC` by freezing its sub-messages first (`rangeRespDecSt_freezeRo`, `optHdrDec_freeze`, then
+  `pbMsg_alloc`), where the leaves' own `…DecSt_freeze` gives their owned object. `TxnResponse`'s header is
+  `RangeResponse`'s (`optHdrFz`/`optHdr`/`optHdrDec`, its witness `hdrOptFresh`), its flag a frozen `bool`, its
+  operations the request side's list predicates (`respOpsFz`, `respOpsRoC`, `respOpsFresh`, `respOpsDecSt`). The
+  generic list lemmas (`txnSz_*`) and `mkOk_inj` come from the request side's modules, which these import.
+- **The proofs** (the four groups, generated from the request side's by `ren.py` with `TxnResponse`'s level written
+  anew, scratch `/shared/tmp/zeldovich-proving-3/pb37/pb37-h-s43e4/gen/`): the response leaves' size and decode specs
+  take `cached → fr` and the depth-indexed decoder, so the member's leaf cases follow the request side's transaction
+  case (the leaf's spec at `depth - 1`, `respOpDec_depth1`); a response leaf's cached append runs under its own
+  witness (`rangeRespAppendRo` takes `rangeRespFresh`, `…Fresh_subG` hands its sub-messages' witnesses to the leaf's
+  `PbModelAppend`). `TxnResponse`'s header and flag are each one `wp_join … at next` with the case split inside
+  (`cases` on `t.header`, `t.succeeded`), so the loop over the operations is proved once per `cached`; in
+  `PbModelSize` the `cached` pointer is kept at a variable `cb` across the join (the join's assertion cannot name the
+  `cases`'d `cached`), substituted back after it. `PbModelMergeFrom` merges the header in place or into a new empty one
+  (`txnRespMergeC`: `src`'s flag set wins, as `RangeResponse`'s `More`). Each group checks in under a minute.
+- **The size-cache argument** (`etc/cachedsize-allow.txt`, 15 entries): the request side's.
+
 ## The protobuf boundary's stage S4.3 batch G: `mvccpb.Event` (2026-12-04 · #37 S4.3 · branch `pb37-s43g/2026-12-04`, helper pb37-h-s43g)
 
 `mvccpb.Event` (`pbEventC`, `pbEventO`, `Proof|Spec/go_etcd_io/etcd/api/v3/mvccpb/`) gets `PbCodecOk` and `PbOwnedOk`,
@@ -44488,3 +44541,27 @@ repeated enum `filters` is the first packed field of an etcd type:
   `if`s exclude (`¬ W64 5 = W64 5`, left by `repeat' wp_if_destruct`) is closed by `contradiction` first.
 - Cached-size allow-list: batch A's flat argument. Nothing registered; no axiom, `sorry`, opaque, `TrustedCode` or
   premise added.
+
+## `recoverSnapshot`'s two `proto` callees proved through the per-type model methods (2026-12-04 · #37 crash line · branch `pb37-crash/2026-12-04`, helper pb37-h-crash)
+
+`proto.CloneWalCs.spec` and `proto.SizeSnapshot.spec` (bootstrap restart S4-A's proposed hypotheses of
+`recoverSnapshot`'s proof) are theorems, their statements unchanged.
+
+- **Route.** Not as instances of `proto.ClonePb.spec`/`proto.SizePb.spec` (the brief's suggested route: `PbTypeC`
+  instances at `raftpb.ConfState` and `raftpb.Snapshot` with `PbCodecOk`), but as `proto.CloneConfState`,
+  `proto.CloneSnapshot` and `proto.SizeMessage` have been proved since S3d: `Clone`/`Size` dispatch through
+  `proto.modelOfTyped` to the type's generated `PbModelClone`/`PbModelSize`, whose proved specs are stated at raft's
+  content forms (`csPtsCC`, `ownSnapCC`). Two short proofs instead of two instances with their round trips; the
+  result is the same closed statement. An instance remains possible later, if a caller needs the generic specs
+  at these types.
+- **`SizeSnapshot` at an owned snapshot.** The risk the brief named (`SizePb`'s pre is the frozen `roC`, lossy for
+  an owned object; `Size` stores the size cache) does not arise on this route: `raftpb.Snapshot.PbModelSize.spec`
+  takes and gives back `ownSnapCC l dq s` at any `dq`, and the caches it stores are each level's hidden field, owned
+  by its `pbMsg` invariant inside `ownSnapCC` (uncached, `fr = false`: no freshness witness needed or produced).
+- **`CloneWalCs`.** The WAL record's frozen conf state is raft's `csPtsCC` at `DFrac.discard` (`walCsRoC_csPtsCC`, at
+  `c.toCSC`, definitionally `c.csc`); the clone is `csDecSt` at the same content, frozen by `csDecSt_freeze` with
+  its unknown fields valid by the source's `pbMsg` (`walCsHidden_uf`): the post's `csPtsCC p' (own 1) c.csc false`.
+- **Linking.** `ProtoWalSnapLinked.lean` applies both proofs by hand to their callees' proofs (as
+  `MarshalBootConfChangeLinked`), giving `proto.CloneWalCs.wp_proof_linked` and `proto.SizeSnapshot.wp_proof_linked`
+  (`#print axioms`: Lean's three), for the server `Link` to pass as `=` callees; raft's raftpb proof modules it
+  imports are not importable, so it is exempt in `etc/api/raft.txt` (no module added to the importable list).

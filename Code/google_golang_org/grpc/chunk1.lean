@@ -773,12 +773,13 @@ class ccResolverWrapper.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCo
   get_notify : ∀ (x : ccResolverWrapper), go.IsGoStepPureDetTagged under (StructFieldGet ccResolverWrapper.underlying go!"notify") #x (Val #(x.notify'))
   set_notify : ∀ (x : ccResolverWrapper) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet ccResolverWrapper.underlying go!"notify") (PairV #x #y) (Val #(({ x with notify' := y } : ccResolverWrapper)))
   method_set : go.MethodSetIs ccResolverWrapper.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ccResolverWrapper.ty) [(go!"NewAddress", (some (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Address.ty)] false []))), (go!"ParseServiceConfig", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.serviceconfig.ParseResult.ty)]))), (go!"ReportError", (some (go.signature.Signature [go.error] false []))), (go!"UpdateState", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.resolver.State.ty] false [go.error]))), (go!"google.golang.org/grpc.close", (some (go.signature.Signature [] false []))), (go!"google.golang.org/grpc.resolveNow", (some (go.signature.Signature [] false []))), (go!"google.golang.org/grpc.update", (some (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Address.ty), go.error] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ccResolverWrapper.ty) [(go!"NewAddress", (some (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Address.ty)] false []))), (go!"ParseServiceConfig", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.serviceconfig.ParseResult.ty)]))), (go!"ReportError", (some (go.signature.Signature [go.error] false []))), (go!"UpdateState", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.resolver.State.ty] false [go.error]))), (go!"google.golang.org/grpc.close", (some (go.signature.Signature [] false []))), (go!"google.golang.org/grpc.eagerDial", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.resolver.Address.ty] false []))), (go!"google.golang.org/grpc.resolveNow", (some (go.signature.Signature [] false []))), (go!"google.golang.org/grpc.update", (some (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.resolver.Address.ty), go.error] false [])))]
   ptr_NewAddress_unfold : MethodUnfold (go.GoType.PointerType ccResolverWrapper.ty) go!"NewAddress" ccResolverWrapper.NewAddress.impl
   ptr_ParseServiceConfig_unfold : MethodUnfold (go.GoType.PointerType ccResolverWrapper.ty) go!"ParseServiceConfig" ccResolverWrapper.ParseServiceConfig.impl
   ptr_ReportError_unfold : MethodUnfold (go.GoType.PointerType ccResolverWrapper.ty) go!"ReportError" ccResolverWrapper.ReportError.impl
   ptr_UpdateState_unfold : MethodUnfold (go.GoType.PointerType ccResolverWrapper.ty) go!"UpdateState" ccResolverWrapper.UpdateState.impl
   ptr_close_unfold : MethodUnfold (go.GoType.PointerType ccResolverWrapper.ty) go!"close" ccResolverWrapper.close.impl
+  ptr_eagerDial_unfold : MethodUnfold (go.GoType.PointerType ccResolverWrapper.ty) go!"eagerDial" ccResolverWrapper.eagerDial.impl
   ptr_resolveNow_unfold : MethodUnfold (go.GoType.PointerType ccResolverWrapper.ty) go!"resolveNow" ccResolverWrapper.resolveNow.impl
   ptr_update_unfold : MethodUnfold (go.GoType.PointerType ccResolverWrapper.ty) go!"update" ccResolverWrapper.update.impl
 
@@ -805,6 +806,7 @@ attribute [instance] ccResolverWrapper.TypeAssumptions.type_repr
   ccResolverWrapper.TypeAssumptions.ptr_ReportError_unfold
   ccResolverWrapper.TypeAssumptions.ptr_UpdateState_unfold
   ccResolverWrapper.TypeAssumptions.ptr_close_unfold
+  ccResolverWrapper.TypeAssumptions.ptr_eagerDial_unfold
   ccResolverWrapper.TypeAssumptions.ptr_resolveNow_unfold
   ccResolverWrapper.TypeAssumptions.ptr_update_unfold
 

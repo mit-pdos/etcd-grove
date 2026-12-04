@@ -65,9 +65,8 @@ abbrev NewServer.specArmF_distK [π : Net.NetProtoGS] (on cmp : Bool)
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
-    -- the URL directory (the raft network's names `γn` are the post's: the network across machines is the
-    -- peer addresses', `httpAddrAt`)
-    (dir : w64 → List GoString)
+    -- the raft network's names (#84 S4: the caller's, as `NewServer.specGAtA`'s) and the URL directory
+    (γn : NetNames GF) (dir : w64 → List GoString)
     -- (2026-10-26, D22 J2, R-loc) the member's snapshot directory's names (`SrvRaft.snapLoc`;
     -- raft's `RaftNames.reSnapLoc` until 2026-10-27)
     (γd : GName)
@@ -234,12 +233,11 @@ abbrev NewServer.specArmF_distK [π : Net.NetProtoGS] (on cmp : Bool)
       -- (D21 M2, 2026-10-19) the raft network, whose payload is the server's (`srvNet`) and
       -- directory `bootstrap`'s (until then the named premise `transportEffectsOk`); (2026-10-24,
       -- rafthttp stage 6d) its HTTP side ready (until then the member's slot, `netSlot γn id`)
-      -- (dist) in place of the in-process network's HTTP side (`netHttpOk γn id`, `γn.N = srvNet γ`,
-      -- `γn.dir = dir`): every other peer's address in the directory set to etcd's peer protocols (the start's
-      -- `http_addr_set`), and no HTTP proxy in this process (the program's check, `noProxyEnv`)
-      "#Hpeers" ∷ (□ ∀ (pid : w64) (a : GoString), ⌜pid ∈ γ.vs ∧ pid ≠ id ∧ go!"http://" ++ a ∈ dir pid⌝ -∗
-        etcd_dist.httpAddrAt (Gg := hG.goose_globalGS) γ pid a) ∗
-      "#Hnoproxy" ∷ etcd_dist.noProxyEnv ∗
+      -- (#84 S4, 2026-12-04) the network's HTTP side, as `NewServer.specGAtA`'s: the streams' registry and every
+      -- other member's host registered with raft's protocol (`netHttpOk`; the start's `peerAddrG`, set once per address
+      -- by `http.http_set_proto`), at names whose payload is the server's and directory `bootstrap`'s (until then the
+      -- peer addresses' opaque `httpAddrAt γ pid a` and `noProxyEnv`, with `γn` the post's)
+      "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       -- (2026-10-26, D22 J2, R-loc) the member's snapshot directory, empty, at the names the
       -- cluster gives the member (raft's `RaftNames.reSnapLoc` until 2026-10-27; until then `NewServer` allocated it,
       -- `snapDir_alloc`; 2026-10-27: at the server's `SrvRaft.snapLoc`). This is the ghost map's
@@ -287,13 +285,13 @@ abbrev NewServer.specArmF_distK [π : Net.NetProtoGS] (on cmp : Bool)
       -- (CS-8) the error arm's keep row `Err` (today's: none)
       ((⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok ∗ Err cfg γ id) ∨
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
-        ∃ (γn : NetNames GF) (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+        ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF),
           -- (the auth plan's E3zb, 2026-10-28) with auth on, the mode `.on γa` (`Start.spec`'s at `.on γa`;
           -- F7, P-A1: at the caller's `γa`)
           -- (dist) the member's network names, with the in-process network's payload and directory
           -- (F2, P-L1) the member's lessor at the start's name
-          ⌜γn.N = srvNet γ ∧ γn.dir = dir ∧ envAgree E E₀ ∧ E.authOn = on ∧ (on = true → E.authMode = .on γa) ∧
+          ⌜envAgree E E₀ ∧ E.authOn = on ∧ (on = true → E.authMode = .on γa) ∧
             mvcc.api.mvccLeases E.γ = γl⌝ ∗
           -- (per-type stage B2, 2026-11-11, r5 §4.2) the raw serving stocks: the revocation's built
           -- part, the gRPC run pool's store tokens with `bemu` slots
@@ -380,8 +378,8 @@ abbrev NewServer.specArmC_distK [π : Net.NetProtoGS] (ρo : ReqNames) (S : Raft
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
-    -- (dist) the raft network's names `γn` are the post's, as `NewServer.specG_dist`'s
-    (dir : w64 → List GoString) (m : lease.Mode),
+    -- the raft network's names (#84 S4: the caller's, as `NewServer.specG_dist`'s)
+    (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode),
   ρ.rd.raft = ⟨γ, [], W64 0⟩ →
   -- the restarted names the stopped ones where the cluster sees them
   restartNames ρo ρ →
@@ -440,12 +438,11 @@ abbrev NewServer.specArmC_distK [π : Net.NetProtoGS] (ρo : ReqNames) (S : Raft
       "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
       -- the cluster's KV invariant (the caller has it at `ρo`: `kvInv_restartNames`)
       "#Hkvinv" ∷ kvInvM false ρ.rd.raft ρ.rd.kv ∗
-      -- (dist) in place of the in-process network's HTTP side (`netHttpOk γn id`, `γn.N = srvNet γ`,
-      -- `γn.dir = dir`): every other peer's address in the directory set to etcd's peer protocols of the
-      -- cluster (`httpAddrAt`, as `NewServer.specG_dist`'s `Hpeers`), and no HTTP proxy in this process
-      "#Hpeers" ∷ (□ ∀ (pid : w64) (a : GoString), ⌜pid ∈ γ.vs ∧ pid ≠ id ∧ go!"http://" ++ a ∈ dir pid⌝ -∗
-        etcd_dist.httpAddrAt (Gg := hG.goose_globalGS) γ pid a) ∗
-      "#Hnoproxy" ∷ etcd_dist.noProxyEnv ∗
+      -- (#84 S4, 2026-12-04) the network's HTTP side, as `NewServer.specGAtA`'s: the streams' registry and every
+      -- other member's host registered with raft's protocol (`netHttpOk`; the start's `peerAddrG`, set once per address
+      -- by `http.http_set_proto`), at names whose payload is the server's and directory `bootstrap`'s (until then the
+      -- peer addresses' opaque `httpAddrAt γ pid a` and `noProxyEnv`, with `γn` the post's)
+      "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Haufit" ∷ ⌜authRecordsFit⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
@@ -459,14 +456,14 @@ abbrev NewServer.specArmC_distK [π : Net.NetProtoGS] (ρo : ReqNames) (S : Raft
       -- (CS-8) the error arm's keep row `Err`
       ((⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok ∗ Err cfg γ id) ∨
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
-        ∃ (γn : NetNames GF) (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+        ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
           (A' : List EntryModel) (D' : backend.Data),
           -- (dist) the member's network names, with the in-process network's payload and directory;
           -- (R3-34 S2, 2026-11-29, `specC`'s) the restarted apply state and backend data: the image's, or,
           -- after the `.snap.db` recovery (a revived WAL snapshot above the image's index), the snapshot
           -- file's, a longer committed log
-          ⌜γn.N = srvNet γ ∧ γn.dir = dir ∧ envAgree E E₀ ∧ E.authOn = false ∧
+          ⌜envAgree E E₀ ∧ E.authOn = false ∧
             ((A', D') = (A, D) ∨ (A <+: A' ∧ A.length < A'.length))⌝ ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
@@ -616,19 +613,20 @@ recombines the keep-mode built part into `srvBuiltG` (`srvBuiltGK_unkeep`); the 
 theorem NewServer.specCanon_dist_G [π : Net.NetProtoGS] (on cmp : Bool)
     (h : NewServer.specCanon_dist (GF := GF) (hG := hG) .fresh on cmp) :
     NewServer.specG_dist (GF := GF) (hG := hG) on cmp := by
-  intro cfg U γ id ctxs ρ E₀ N Φs dir γd m γa γl H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γa γl H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded as Hpre
-  iapply (h cfg U γ id ctxs ρ E₀ N Φs dir γd m γa γl H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32) $$ [Hpre]
+  iapply (h cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γa γl H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32) $$ [Hpre]
   · iNamed Hpre
     icases Hnboot with ⟨Hnb, Hrs, Hnv⟩
     iframe Hpkg Htok Hfg Hlcp Hboot Hzlg Hvoff Hcfgro Hrauth Hnb Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx
-    iframe Hids Hwtok Hkvs Hcok Hrev Hrd Hkvinv Hpeers Hnoproxy Hcci Hlslot Hγa
+    iframe Hids Hwtok Hkvs Hcok Hrev Hrd Hkvinv Hnet Hcci Hlslot Hγa
     isplitl [Hwdf Hrs Hnv Hsdir]
     · dsimp only
       isplitl [Hwdf]; · iexact Hwdf
       isplitl [Hrs Hnv]; · iframe Hrs Hnv
       iexact Hsdir
+    iframe %Hγn
     iframe %Hsloc
     iframe %Hbuq
     iframe %Hdisk
@@ -636,7 +634,7 @@ theorem NewServer.specCanon_dist_G [π : Net.NetProtoGS] (on cmp : Bool)
     ipureintro; exact fun _ => Haufit
   iintro !> %srv %err Hpost
   iapply HΦ
-  icases Hpost with (⟨%Hl, Htok, -⟩ | ⟨%He, Htok, %γn, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, Hss, Hwb, Hbg, Hgap,
+  icases Hpost with (⟨%Hl, Htok, -⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, Hss, Hwb, Hbg, Hgap,
     Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hlist, Hls, Httl, Hcf, #Hau, Hsk, Hkr⟩)
   · ileft; iframe Htok; ipureintro; exact Hl
   ihave ⟨Hst, -, -⟩ := srvKeepRow_stop (GF := GF) γ id cfg.DataDir' γrn $$ Hkr
@@ -645,7 +643,7 @@ theorem NewServer.specCanon_dist_G [π : Net.NetProtoGS] (on cmp : Bool)
   iright
   iframe Htok
   isplitr; · ipureintro; exact He
-  iexists γn, γA, ci, TM, E, γrn, b, γk, τ
+  iexists γA, ci, TM, E, γrn, b, γk, τ
   isplitr; · ipureintro; exact Hq
   iframe Hss Hwb Hbg Hgap Hsb Hsv Hmc Hrc Hnm Htt Hlist Hls Httl Hcf Hau Hsk
 
@@ -656,8 +654,8 @@ theorem NewServer.specCanon_dist_C [π : Net.NetProtoGS]
     (h : ∀ ρo S σ i A D mb M,
       NewServer.specCanon_dist (GF := GF) (hG := hG) (.crash ρo S σ i A D mb M) false false) :
     NewServer.specC_dist (GF := GF) (hG := hG) := by
-  intro cfg U γ id ρ ρo E₀ N Φs dir m S σ i A D mb M H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
-  have h' := h ρo S σ i A D mb M rfl rfl cfg U γ id ρ E₀ N Φs dir m H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
+  have h' := h ρo S σ i A D mb M rfl rfl cfg U γ id ρ E₀ N Φs γn dir m H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded as Hpre
   iapply h' $$ [Hpre]
@@ -665,7 +663,7 @@ theorem NewServer.specCanon_dist_C [π : Net.NetProtoGS]
     iexact Hpre
   iintro !> %srv %err Hpost
   iapply HΦ
-  icases Hpost with (⟨%Hl, Htok, Hct, Hsk⟩ | ⟨%He, Htok, %γn, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D',
+  icases Hpost with (⟨%Hl, Htok, Hct, Hsk⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D',
     %Hq, Hss, Hwb, Hbr, Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hlist, Hls, Hcf, Hstk, Hkr⟩)
   · iframe Hct Hsk
     ileft
@@ -678,7 +676,7 @@ theorem NewServer.specCanon_dist_C [π : Net.NetProtoGS]
   iright
   iframe Htok
   isplitr; · ipureintro; exact He
-  iexists γn, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D'
+  iexists γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D'
   isplitr; · ipureintro; exact Hq
   iframe Hss Hwb Hbr Hsb Hsv Hmc Hrc Hnm Htt Hlist Hls Hcf Hstk
 
