@@ -44767,6 +44767,7 @@ premise added. Schemas in `TYPES_ETCD` (`PbSchemaEtcd.lean` regenerated); each t
   (`memberDecodeInto (c.member.getD memberEmpty)`, `memberDecodeInto_uf`/`_valid`), `MergeFrom` merges `src`'s into it
   (allocated empty if nil), and the content marshals iff the member (if present) and every element do.
 
+
 ## The process environment is the Linux extension's state, not core GooseLang's (2026-12-04 · Upamanyu's ruling via coordinator-E on #80 · branch `issue80-env-fsext`)
 
 **Supersedes** the core-state choice of env80 (2026-12-02, Perennial `3d7ac3016`: `state.env`, the step `GetEnv`,
