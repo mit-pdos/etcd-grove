@@ -15708,7 +15708,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (stated over the package variables); (1) `hashStoreOk` gains a persistent `HashByRev` triple with that post.
 - **Decision.** coordinator-E, #85 7426055636 (proof-internal, the lead's item 2).
 
-## 2026-12-05 — `http.bodyRead_spec` is false after a failed `Read`: a failed state only `Close` takes (#85 hashkv3, session 5; direction decided, coordinator-E #85 7426660907; exact text pending its OK)
+## 2026-12-05 — `http.bodyRead_spec` is false after a failed `Read`: a failed state only `Close` takes (#85 hashkv3, session 5; decided, coordinator-E #85 7426660907, 7427575803)
 
 - **Spec** (trusted). `http.bodyRead_spec`, `http.ReqBodyClose_spec`, `http.MaxBytesReader_spec`,
   `http.ReadAll_spec` and the contract `http.prefixReaderOk` (`Proof/net/http/Boundary.lean`; axioms
@@ -15743,4 +15743,5 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `l.err`); its give-back `S r'` → `S r' ∨ F r'`. Every `io.readerOkOut` reader keeps `readerOkUntil` with `F := S`,
     so the old instances remain.
 - **Decision.** Direction: coordinator-E, #85 7426660907 (fold into `i85-hashkv3`; post the exact text with a fresh
-  review before queueing). Exact text: pending.
+  review before queueing). Exact text (1-6 as posted, #85 7427533935, including `MaxBytesReader_spec`'s `readerOkUntil`
+  and the `axiom-tok` entry for `ReadAll_ok`): OK, coordinator-E #85 7427575803.
