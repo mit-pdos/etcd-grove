@@ -14,7 +14,7 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   stops proving, and with it `bootPremiseDist_of_specDist`'s users (`dist/server/MainLogger.lean:158`,
   `dist/putgetk/Member.lean:332`, `dist/crash/MemberCrashBoot.lean:373`, the restart path). Options in §12.
 - **Built state unchanged:** b51b76e231 (`MemberSlotAlloc` checks); the 34 leaves of `/shared/tmp/b4s11-leaves2.txt`
-  over it: see §12's last line (build run by S12).
+  over it: **green** (fk-lean1, commit 7dcd8231c8, exit 0, 13:11 UTC; log `/shared/tmp/b4s12-leaves-build.log`).
 - **Not started:** option 2's steps (S11's text below), F0.
 
 ### S11 (agent B4-S11, 2026-12-04)
