@@ -108,6 +108,12 @@ wire-unfold ^Proof/go_etcd_io/etcd/(client/v3|api/v3/etcdserverpb|server/v3/etcd
 # driver in its owner package: `PerTypeStringValue` owns `stringValueWireLen` and proves rule 7's witness and
 # the send bound from it, and gives its clients `pbStringValueS_wireLen_lt` (the driver's proofs unfold nothing).
 wire-unfold ^Proof/google_golang_org/protobuf/types/known/wrapperspb/PerTypeStringValue\.lean$
+# (#81 K-a2/S6, 2026-12-04) The restated models' codec bridges, beside the per-type models in the same owner
+# packages: each proves its model's `CodecAt` size clause (the instance's size of a sent content is at most the
+# model's `wireLen`, when that is below `grpcMsgMax`) from the model's own `wireLen`; at the switch they replace
+# the `PerType*` files' models.
+wire-unfold ^Proof/go_etcd_io/etcd/(client/v3|api/v3/etcdserverpb|server/v3/etcdserver/api/v3rpc)/[A-Za-z]*Codec\.lean$
+wire-unfold ^Proof/google_golang_org/protobuf/types/known/wrapperspb/StringValue[A-Za-z]*Codec\.lean$
 
 # k8s 7e (decided by etcd-grove-81, 2026-11-10; follow-up: thread `threadTok` through the owner instead,
 # `notes/k8s-7e-1-handoff.md`, "Follow-ups"). The etcd3 store's list path (7e-2): `New` builds

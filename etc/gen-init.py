@@ -1683,7 +1683,8 @@ versions (`V3_0 = *semver.New(3, 0, 0, "", "")`, ...: `semver.New`'s spec, prove
 
 # (the lease-renew plan, 2026-11-01) names only: `LeaseRenew` reads `LeasePrefix`
 SPECIAL['go_etcd_io.etcd.server.v3.lease.leasehttp'] = dict(
-    doc='''Its fact (`lease/leasehttp/Base.lean`): `LeasePrefix` holds some string. Its initializer
+    doc='''Its fact (`lease/leasehttp/Base.lean`): `LeasePrefix` holds `"/leases"` (#89 Q1, 2026-12-04: was
+some string). Its initializer
 sets the translated `LeasePrefix` (`"/leases"`) and `LeaseInternalPrefix` (`http.go`; until
 2026-11-19 the trust-boundary axiom `LeasePrefix_init`), and (prove-errinits, 2026-11-19) its other
 variables, `applyTimeout` (`time.Second`) and `ErrLeaseHTTPTimeout` (`errors.New`), translated (until
@@ -1693,10 +1694,10 @@ then `opaqueInitsOk`).''',
     # `ErrLeaseHTTPTimeout`'s `errors.New` error (`leasehttpInit`), which the peer lease handler reads
     finish=['ipersist HLeasePrefix', 'ipersist HLeaseInternalPrefix', 'ipersist HapplyTimeout',
             'ipersist HErrLeaseHTTPTimeout'] + FIN_PRE[:6] +
-           ['try (isplitl []; · (imodintro; itrivial))', 'imodintro', 'unfold leasehttpInit',
+           ['try (isplitl []; · (imodintro; itrivial))', 'imodintro', 'try unfold leasehttpInit',
             'simp only [EtcdGrove.errorsNewVar]',
-            'isplitr', '· iexists _; iexact HLeasePrefix',
-            'isplitr', '· iexists _; iexact HLeaseInternalPrefix',
+            'try (isplitr; · iexact HLeasePrefix)',
+            'isplitr', '· iexact HLeaseInternalPrefix',
             'isplitr', '· iexists _; iexact HapplyTimeout',
             'iexists _', 'iframe #'],
 )

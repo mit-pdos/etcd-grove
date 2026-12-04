@@ -8,6 +8,51 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `raftProto` says nothing of a `/leases/internal` answer's body, so a forwarding member's `leaseTimeToLive` cannot know its decode has a response (#89 Q1, #85 7420890644)
+
+- **Spec.** `raftProto.resp` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Stream.lean`), trusted text while
+  `NewPeerHandler_dist` is an axiom; the lease handler's contract `leasehttp.leaseProtoOk` (`lease/leasehttp/Defs.lean`),
+  the premise of `leasehttp.leaseHandler.ServeHTTP.spec`; `leasehttpInit` (`lease/leasehttp/Base.lean`). No SpecPlan
+  counterpart.
+- **Defect.** A member that is not the leader forwards a `LeaseTimeToLive` to the leader
+  (`POST <leader>/leases/internal`, `leasehttp.TimeToLiveHTTP`) and dereferences the decoded
+  `LeaseInternalResponse.LeaseTimeToLiveResponse` and its `Header`. `raftProto` admitted any body at that path, so the
+  client's interim (#89) had nothing to rest on; `leaseProtoOk` asked nothing of the handler's `200` there.
+- **Evidence.** `server/lease/leasehttp/http.go`'s `TimeToLiveHTTP`; the handler's `200` on that path is
+  `proto.Marshal(&leasepb.LeaseInternalResponse{LeaseTimeToLiveResponse: {Header: {}, …}})`.
+- **Change (before → after).** `raftProto.resp`'s pure part becomes `raftRespOk R st w` (the old three clauses, plus
+  `R.meth = POST ∧ R.path = leaseInternalPath ∧ st = 200 → leaseTTLBodyOk w`, with `leaseTTLBodyOk w := ∃ c,
+  w = leaseIntRespEnc c ∧ ∃ t h, c.ttlResp = some t ∧ t.header = some h`; client law `raftProto_resp_leaseInternal`).
+  `leaseProtoOk`: every status of `leaseStatuses` at any body → the error statuses (`leaseErrStatuses`) at any body,
+  a `200` at any body on `/leases`, and a `200` at a `leaseTTLBodyOk` body; `ServeHTTP` discharges the last from
+  `MarshalPb.spec`'s `pbEncC` post. `leasehttpInit`: the two prefixes at some string → at `"/leases"` and
+  `"/leases/internal"` (proved by the generated initializer; the handler's `switch` needs them to tell the paths
+  apart). Every handler at another path or another status meets the clause vacuously.
+- **Decision.** #85 lead 7420890644 (shape confirmed by the #89 lead); coordinator-E approved `NewPeerHandler_dist`'s
+  claim gaining it (#89 7420568193).
+## 2026-12-04: `http.respHdrsOk` and the request's headers are checked by raw key, so a raw `"content-encoding"`/`"transfer-encoding"`/`"x-foo"` key falsifies the body-prefix, body and header-view claims (#85, helper h19, found reviewing D1)
+
+- **Spec.** `http.respHdrsOk` (`Proof/net/http/Boundary.lean`, through `hdrsReady` in `respWrite_spec`,
+  `respWriteHeader_spec`), so `respRead_spec`, `ReadFull_resp_spec`, `ReadAll_resp_spec` (their prefix fact) and
+  `srvView` (in `roundTripperOk`'s post); on the request side `reqOwn` (unconstrained header map `R.hdr`), so
+  `reqHdrView` (in `reqAt`) and the request body a handler reads (`bodyRead_spec` over `R.body`). No SpecPlan counterpart.
+- **Defect.** The header maps (`hdrOwn`, a raw `hdrMap`) admit any key, but `respNoKeys`, `hdrGet` and `srvView`/
+  `reqHdrView` compare keys with canonical ones. A handler storing `w.Header()["content-encoding"] = {"gzip"}` passes
+  `respHdrsOk` (`"content-encoding" ∉ respNoKeys`); Go's server writes the key as stored, the client canonicalizes it
+  and decompresses, so the reads are not a prefix of what the handler wrote; a raw `"transfer-encoding": "chunked"`
+  makes the client decode the handler's bytes as chunked; a raw `"x-foo"` is seen by the client at `X-Foo` where
+  `srvView` says `""`. The same on requests: a client's raw `"x-foo"` reaches the handler at `X-Foo` (`reqHdrView`
+  says `""`), and a raw `"transfer-encoding": "chunked"` makes the server decode the client's body (`hello` read of
+  `5\r\nhello\r\n0\r\n\r\n`). No etcd handler or client does it (all `Header().Set`), but the axioms admit it.
+- **Evidence.** `examples/premisefix/httphdrcanon` (the raw keys' effects on both sides, and the canonical keys
+  keeping the body and the view), `notes/axiom-review/http-hdr-canonical.md` (go1.27.3); first found reviewing D1
+  (`ReadAll_resp_spec`'s prefix conjunct, branch `i85-readall/2026-12-04`).
+- **Change.** `respHdrsOk` gains `canonKey p.1 = p.1` of each key; `respHdrsOk_hdrSet`'s key hypothesis
+  gains `canonKey (canonKey k) = canonKey k` (`decide` for a literal key). `reqOwn` gains `⌜hdrsCanon R.hdr⌝` (every
+  key canonical: what `NewRequest`'s `[]` and `Header.Set` keep), so a request reaching `RoundTrip` has canonical
+  keys. With canonical keys Go's server and client see the framing headers they act on, and `hdrGet` sees what Go's
+  `Get` sees.
+- **Decision.** coordinator-E, #85 7421864836 (the request side folded into the same item).
 ## 2026-12-04: `node.ApplyConfChange.spec`'s boot case does not tie the decision to the change, so a node that is not boot-pending can take it (raft-bootpend, session bp7)
 
 - **Spec.** `node.ApplyConfChange.spec` (`Spec/go_etcd_io/raft/v3/node__ApplyConfChange.lean`), the boot case. SpecPlan:
@@ -15439,6 +15484,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** json-member worker (session 94365971), 2026-12-04, as proposed on #85 7413735027 (no reply
   yet); no trusted text changes.
 
+## 2026-12-04: `bootstrapSnapDirClean.spec` stays a named `?` law (F1's second part)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapDirClean.lean` (`TouchDirAll` and
+  `RemoveMatchFile` of a restart's snapshot directory over `snapDirInvH`).
+- **Defect.** Its "Not proved" paragraph said the claim entirely in each step's atomic update would prove it. It
+  does not: each `os` attempt is `CallBegin` then the step, in two openings, and the shared mode's write steps need
+  the claim's history below the call's start (`h.next ≤ s0`, `Proof/os/UnlinkN.lean`; `hnext`,
+  `GooseLang/Ext/Fs/TreeSharedLog.lean`). Another holder of `snapDirInvH` may log in between.
+- **Evidence.** A proof attempt (F1 part 2, stopped at its first write step). The sizing of the alternatives
+  (#50 7418077460, 7420186820): moving the claim out of the invariant for the prefix (option 1) fails on a graceful
+  restart (only the handle) and a crash mid-restart (the keep slot); pinning the claim's history during the prefix
+  (option 2) is crash-safe but cannot cover a graceful restart, where the stopped generation's snapshot handler
+  really runs `SaveDBFrom` concurrently (`examples/etcd/restart/restart3.go:164-170`, `raftSwap`; our driver's
+  concurrency, not etcd's).
+- **Proposed change.** No statement change: the paragraph corrected (the obstacle, the graceful race, the two fixes:
+  per-name ordering in the extension's shared mode, or a draining swap in the driver).
+- **Decision.** coordinator-E, #50 7420228192: stays a named `?` law; the extension change to be sized and proposed
+  on its own; the driver change is Upamanyu's (drivers are fixed).
 ## 2026-12-04 — the total `Member.JSONModelUnmarshal` spec, the stuck case a premise (json-member2)
 
 - **Specs** (internal, untrusted). `membership.Member.JSONModelUnmarshal.spec`, `membership.jdec_Member.spec`,

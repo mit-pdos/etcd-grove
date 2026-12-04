@@ -1,10 +1,8 @@
 # apply-viewrow: the configuration view's membership row (2026-12-04)
 
-Branch `apply-viewrow/2026-12-04`, off lean `9806a2a3de` (pin `e50b44ef2`). For raft-bootpend
-(#50, the 2026-12-04 12:33 post, (D); `/shared/tmp/coord-03/pm-c1-review.md` point 4, `notes/etcd-crash-pm.md` §2.2):
-the etcd side now **stores** the raft view's membership instead of deriving it from `confAt`.
-No statement of a top-level result, axiom, `sorry` or opaque changed; the prefix arm (`bootPfx`)
-is not here.
+Branch `apply-viewrow/2026-12-04`, off lean `9806a2a3de`. For raft-bootpend (#50, 12:33 post, (D);
+`notes/etcd-crash-pm.md` §2.2): the etcd side **stores** the raft view's membership instead of deriving it
+from `confAt`. No top-level statement, axiom, `sorry` or opaque changed; the prefix arm (`bootPfx`) is not here.
 
 **The row** (`InvCfgView.lean`), in the view the raft loop and the apply thread hand each other
 (`srvCfgView` = `nodeConfig n … v ∗ ⌜srvCfgOk γs.raft.cfg (pre ++ L) v⌝`):
@@ -35,9 +33,8 @@ of `confView`/the new `ApplyConfChange` pre: pass the `confAt` disjunct with `Hc
 becomes `simple V` outside it and `bootPfx γ (max i |G|)` inside, in `srvCfgOk` and the two
 `raftApplyCC`/`dvCCPre` copies.
 
-**State (2026-12-04, ROW-2): built and gated, green.** Two fixes after the first build: the
-no-snapshot `Advance` passes the row on (`⟨Ho1, Ho2, Ho3⟩`), and `dvView_cc` proves the row and the
-delivered log as one frame goal (after `iframe` they are grouped). Full build on fk-lean2 at Perennial
-e50b44ef2, build `20261204-162446-740745` (commit `64d368b513`): green. `etc/gates.sh` there: all passed
-(trust base and collections equal to the baseline, tier 204 known, bounds 384, mode 462). Not merged
-with lean: its pin moved to ce844c5f4 (lean 3ad3301c28); the merge and a rebuild at that pin come next.
+**State (2026-12-04, ROW-3): merged with lean, built and gated at pin 4dcb86039.** Merge `dd93e07c6b`
+of lean `9dc03461a6` (pin 4dcb86039), clean. Full build on fk-lean2 at 4dcb, build `20261204-172334-947178`:
+green (73269 jobs). `etc/gates.sh` there: all passed (trust base 325 axioms, 0 sorries, 64 opaques, equal to the baseline; collections 77 match; tier 204 known, bounds 384, mode 462; the first run failed only bgcancel, `LAKE_PACKAGES` unset: rerun with it). (ROW-2's earlier build at e50b: `20261204-162446-740745`,
+commit `64d368b513`, two fixes: the no-snapshot `Advance` passes the row on; `dvView_cc` proves the row and
+the delivered log as one frame goal.)
