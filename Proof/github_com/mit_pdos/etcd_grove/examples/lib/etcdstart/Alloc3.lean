@@ -204,9 +204,9 @@ private theorem alloc3Http (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id�
     (cmp : Bool := false) (cret : Nat := 0) :
     -- (2026-10-24, rafthttp stage 6d) the program start's HTTP rights of the peer addresses
     ⊢ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) -∗
-      (netAddrFree (GF := GF) a₁ ∗ httpProtoFree (GF := GF) a₁) -∗
-      (netAddrFree (GF := GF) a₂ ∗ httpProtoFree (GF := GF) a₂) -∗
-      (netAddrFree (GF := GF) a₃ ∗ httpProtoFree (GF := GF) a₃) ={⊤}=∗
+      (netAddrFree (GF := GF) a₁ ∗ http.proxyOk (GF := GF) a₁) -∗
+      (netAddrFree (GF := GF) a₂ ∗ http.proxyOk (GF := GF) a₂) -∗
+      (netAddrFree (GF := GF) a₃ ∗ http.proxyOk (GF := GF) a₃) ={⊤}=∗
       ∃ (γ : SrvRaft) (reg₁ reg₂ reg₃ : GName) (ρ₁ ρ₂ ρ₃ : ReqNames)
         (E₁ E₂ E₃ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF)
         (γn : NetNames GF),
@@ -218,11 +218,11 @@ private theorem alloc3Http (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id�
         kvSame ρ₂.rd.kv ρ₁.rd.kv ∧ kvSame ρ₃.rd.kv ρ₁.rd.kv ∧
         ρ₁.rd.kv.cmp = cmp ∧ ρ₁.rd.kv.cret = cret⌝ ∗
       memberBoot { γ with reg := reg₁ } ctxs ρ₁ E₁ Φs id₁ cmp lm ∗
-      (netHttpOk γn id₁ ∗ (http.httpAddrFree a₁ ∗ http.httpProtoOwn a₁ (raftProto (netRh γn)))) ∗
+      (netHttpOk γn id₁ ∗ (http.httpAddrFree a₁ ∗ http.httpProtoAtG a₁ (raftProto (netRh γn)))) ∗
       memberBoot { γ with reg := reg₂ } ctxs ρ₂ E₂ Φs id₂ cmp lm ∗
-      (netHttpOk γn id₂ ∗ (http.httpAddrFree a₂ ∗ http.httpProtoOwn a₂ (raftProto (netRh γn)))) ∗
+      (netHttpOk γn id₂ ∗ (http.httpAddrFree a₂ ∗ http.httpProtoAtG a₂ (raftProto (netRh γn)))) ∗
       memberBoot { γ with reg := reg₃ } ctxs ρ₃ E₃ Φs id₃ cmp lm ∗
-      (netHttpOk γn id₃ ∗ (http.httpAddrFree a₃ ∗ http.httpProtoOwn a₃ (raftProto (netRh γn)))) ∗
+      (netHttpOk γn id₃ ∗ (http.httpAddrFree a₃ ∗ http.httpProtoAtG a₃ (raftProto (netRh γn)))) ∗
       (if decide (lm ≠ .none) then iprop(True) else
         etcdKV ρ₁.rd.kv (kvModelSt ρ₁.rd.kv (bootEntries (LogEntry.toEntries boot 0)))) := by
   have Hlow : ([id₁, id₂, id₃].map (fun id => uint.Z id % 2 ^ 16)).Nodup :=

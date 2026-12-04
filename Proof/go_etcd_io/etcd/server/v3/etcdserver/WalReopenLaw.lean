@@ -27,6 +27,10 @@ handle is built over `a` (its instances, ghost state and roots are `a`'s, so `h.
 root's path claim and reservation, the half call permission `walReopened` keeps, the persistent `walAreaOk` it
 holds) are lent to the reopen and returned; nothing in the running WAL uses them (`WAL.Close` neither takes nor
 returns them).
+
+(AR-10 graceful rows, step 3, 2026-12-03) `wal.restartOk`'s history (`walHistH`) now also says nothing is purged
+(`d.cut = 0`), and so does the premise `walReopened` (its files' `d.cut = 0`, from `walFilesSnapT`, from the restart's
+`walFilesRT`; the reopened state's `d'.cut = d.cut`): the post's new claim is the premise's, passed through.
 -/
 module
 

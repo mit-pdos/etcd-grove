@@ -26,7 +26,9 @@ steps, and in particular it does not say that a complete run of `Main` returns.
 a root `r` of the file system's model (`Main`'s prefix `mvccfull` is relative, and the file extension
 gives meaning only to paths in its roots' trees; until then the theorem was about `Main()` over the
 trivial extension, where bbolt's file operations are stuck). As `mvccrand_adequate`
-(`examples/mvccrand/Adequacy.lean`): from `goose_adequacy_start` (`Proof/runtime/Start.lean`) over
+(`examples/mvccrand/Adequacy.lean`): from Perennial's `goose_adequacy_below` (`AdequacyAlong.lean`;
+until 2026-12-03 the axiom `goose_adequacy_start`, `Proof/runtime/Start.lean`, with no addresses and no
+data directories, so its start rights were `emp`: the program claims no address and no directory) over
 the etcd examples' extensions with the no-file-error semantics (`etcdstart/FsExts.lean`), the fresh
 files from the tree at start (`start_fileHolds`, `Proof/runtime/StartFiles.lean`), a ghost-state
 bundle `mvccfullGF`, `mvccfull`'s `wp_initialize'` (`Init.lean`, over the
@@ -145,7 +147,7 @@ variable [go_gctx : GoGlobalContext]
 /-- **`mvccfull_adequate` along executions with fewer than `T ≤ 2 ^ 28` live threads**: the
 same conclusion for every execution of `n` steps, `n + 1 ≤ 2 ^ 48` (the receipt bound the proof
 needs), along which fewer than `T` threads are ever live at once (`RealNstepsBelow`): the thread
-bound is a premise on the execution, not a consequence of its length (`goose_adequacy_start`). -/
+bound is a premise on the execution, not a consequence of its length (Perennial's `goose_adequacy_below`). -/
 theorem mvccfull_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.mvccfull.Assumptions]
     [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
@@ -165,11 +167,9 @@ theorem mvccfull_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ v t2', t2 = Val v :: t2' → v = #()) ∧
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
-  refine goose_adequacy_start (GF := mvccfullGF) (n + 1) T (mvccfullProgram r) σ g
+  refine goose_adequacy_below (GF := mvccfullGF) (n + 1) T (mvccfullProgram r) σ g
     (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) ⟨trivial, trivial, trivial, trivial⟩
-    ⟨trivial, Hfs, trivial, trivial⟩ [] [] List.nodup_nil List.nodup_nil
-    (fun _ h => absurd h List.not_mem_nil) (fun _ h => absurd h List.not_mem_nil)
-    ⟨fun _ h => absurd h List.not_mem_nil, List.Pairwise.nil⟩
+    ⟨trivial, Hfs, trivial, trivial⟩
     ?_ n κs t2 σ2 Hsteps (Nat.lt_succ_self n) Hthreads
   intro hG HN HT HL HE
   obtain ⟨G, ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
@@ -180,8 +180,7 @@ theorem mvccfull_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
   rw [Hinit]
   haveI : ThreadBoundLe mvccfullGF (2 ^ 28) := ⟨by rw [HT]; omega⟩
   haveI : ReceiptBoundLe mvccfullGF (2 ^ 48) := ⟨by rw [HN]; omega⟩
-  iintro - Hl Hgs Htok Hrights
-  iclear Hrights
+  iintro - Hl Hgs Htok
   ihave #Hvoff : ⌜EtcdVerifyOff⌝ $$ []
   · ipureintro; exact etcdVerifyOff_of_env ((congrFun HE _).trans HEnv)
   -- (prom-registry, route (b)) the run's registration rights: a fresh ghost map of its packages' IDs,
