@@ -256,6 +256,7 @@ theorem memberAreas_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bo
   isplitl [Hw Hd]
   · unfold memberAreasLeft0
     iexists { h.toWalA with W := W' }
+    isplitr; · ipureintro; exact hr
     icases Hw with (⟨%hb, Hw⟩ | ⟨%hb, Hw⟩ | ⟨%hb, Hw⟩) <;> subst hb
     · ileft; iframe Hw Hd
     · iright; ileft; iframe Hw Hd

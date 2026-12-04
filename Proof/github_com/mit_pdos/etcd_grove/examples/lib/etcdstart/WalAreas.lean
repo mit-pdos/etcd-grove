@@ -230,6 +230,8 @@ theorem walAreasFresh_boot [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
     iframe Hrest
     unfold memberAreasFresh0
     iexists etcdWalArea W hsat hsatL R j (walAreaOf d) (srvWalDirOf d) (hF d List.mem_cons_self)
+    isplitr
+    · ipureintro; exact hrj
     isplitl [Hres Hu Hc Hsp Hpd Hown HIq]
     · unfold walAreaFreshA
       isplitr

@@ -202,13 +202,14 @@ row's WAL named, `walNamed`), false in case (C) (B4 S17: the row's unnamed arm, 
 theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (E : CoPset) :
     wal.bootResLeftD0 (GF := GF) cfg ⊢ |={E}=>
       wal.bootResLeftK cfg ∗
-        ∃ (h : WalH GF) (blank : Bool), ⌜h.dir = srvWalDirOf cfg.DataDir'⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗
+        ∃ (h : WalH GF) (blank : Bool), ⌜h.dir = srvWalDirOf cfg.DataDir' ∧ WalFs.InArea h.r h.dir go!"wal" ∧
+          cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗
           dataKeepF h cfg.DataDir' blank false := by
   iintro Hb
   iunfold wal.bootResLeftD0 at Hb
   icases Hb with ⟨%hw, Ha⟩
   iunfold memberAreasLeft0 at Ha
-  icases Ha with ⟨%a, (⟨Hf, Hd⟩ | ⟨Hf, Hd⟩ | ⟨Hf, Hd⟩)⟩
+  icases Ha with ⟨%a, %har, (⟨Hf, Hd⟩ | ⟨Hf, Hd⟩ | ⟨Hf, Hd⟩)⟩
   · -- (A) the WAL area fresh
     iunfold walAreaFreshA at Hf
     icases Hf with ⟨%hf, #Hok, #Hdur, Hp, Hres, Hcp, Hut, Hct, Hab⟩
@@ -236,7 +237,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         ipureintro; exact ⟨hd.2.2.1, hd.2.2.2.1⟩
     · iexists (WalH.mk a inferInstance default ⟨default, default, 0⟩ [] default : WalH GF), false
       isplitr
-      · ipureintro; exact hf.1
+      · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2, har⟩
       isplitl [Hct]
       · iunfold srvWalKeep
         letI := a.W
@@ -297,7 +298,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         ipureintro; exact ⟨hd.2.2.1, hd.2.2.2.1⟩
     · iexists (WalH.mk a inferInstance default ⟨default, default, 0⟩ [] default : WalH GF), true
       isplitr
-      · ipureintro; exact hf.1
+      · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2, har⟩
       isplitl [Hct]
       · iunfold srvWalKeep
         letI := a.W
@@ -363,7 +364,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         ipureintro; exact ⟨hd.2.2.1, hd.2.2.2.1⟩
     · iexists (WalH.mk a inferInstance default ⟨default, default, 0⟩ [] default : WalH GF), false
       isplitr
-      · ipureintro; exact hf.1
+      · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2, har⟩
       isplitl [Hct]
       · iunfold srvWalKeep
         letI := a.W

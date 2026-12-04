@@ -338,12 +338,15 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
   -- case is the restart crash law, route 2); before it, the WAL area's keep with no save yet (`walNoSaveF`, route
   -- 3; B4 S10: with the data directory's claims, `dataKeepF`, at the WAL row's flag `blank`), raft's initial state
   -- with the vacancy's crash token, the empty snapshot map, and (G3) from the backend's
-  -- move on the backend's crash keep and the durable spine, at a witness agreeing with the WAL arm.
+  -- move on the backend's crash keep and the durable spine, at a witness agreeing with the WAL arm. (B4 S24) The WAL
+  -- area's pure facts at allocation (`walAreaFreshA`'s, and its root a root of the area's roots), which a crash
+  -- before raft's durability needs to give the leftovers back (`memberAreas_crashLeft`'s `hp`, `hr`).
   | .first n s e => iprop(⌜s = n ∧ (n = true → e = true)⌝ ∗
       if n then iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k⌝ ∗
         (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗ srvSnapKeepK k dd ∗
         osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k)
-      else iprop(∃ (h : WalH GF) (blank : Bool), ⌜h.dir = srvWalDirOf dd⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗
+      else iprop(∃ (h : WalH GF) (blank : Bool), ⌜h.dir = srvWalDirOf dd ∧ WalFs.InArea h.r h.dir go!"wal" ∧
+          cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗
         dataKeepF h dd blank e ∗
         raftState γ.cl id RaftState.init ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
         ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
