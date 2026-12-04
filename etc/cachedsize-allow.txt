@@ -773,6 +773,14 @@ spec QuePaxa/Spec/raxos/replica/src/RecorderResponse_Proposal__PbModelSize.lean 
 spec QuePaxa/Spec/raxos/replica/src/RecorderResponse__PbModelAppend.lean QpxRecorderResponse.PbModelAppend.spec 1
 spec QuePaxa/Spec/raxos/replica/src/RecorderResponse__PbModelSize.lean QpxRecorderResponse.PbModelSize.spec 1
 spec QuePaxa/Spec/raxos/replica/src/RecorderResponse__PbModelSize.lean QpxRecorderResponse.PbModelSize.specOwned 1
+# ProposerMessage.Proposal (three int64s, a repeated string and a repeated ProposerMessage.ClientBatch: pb37-qpx4):
+# DecideResponse's nested argument, unchanged (the scalars and strings read no cache): Size.spec refuses
+# cached = true without the witness, whose element witnesses (qpPmPropSubFresh) cover every cache a cached
+# recompute reads; specOwned's cached calls read the owned level and frozen elements under their witnesses;
+# Append's cached calls are the elements' Size/Append under their witnesses (qpPmBatchFresh_subIf).
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_Proposal__PbModelAppend.lean QpxProposerMessage_Proposal.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_Proposal__PbModelSize.lean QpxProposerMessage_Proposal.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_Proposal__PbModelSize.lean QpxProposerMessage_Proposal.PbModelSize.specOwned 1
 # (#37 S4.3 batch G, branch pb37-s43g) mvccpb.Event (an int32 enum and two KeyValue sub-messages, PutResponse's
 # files with the enum added): PutResponse's nested argument, unchanged: Size.spec refuses cached = true without
 # the witness, whose sub-message witnesses cover every cache it reads (the enum reads none); specOwned's cached
