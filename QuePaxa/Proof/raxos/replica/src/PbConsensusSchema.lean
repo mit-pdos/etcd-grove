@@ -69,6 +69,14 @@ def qpPmSlotSchema : FieldSchema := [(1, [0]), (2, [2]), (3, [0])]
 `decidedSlots` (repeated `ProposerMessage.DecidedSlot`). -/
 def qpPmSchema : FieldSchema := [(1, [0]), (2, [0]), (3, [2]), (4, [0]), (5, [2])]
 
+/-- `ufWire` at any schema implies it at the empty one (every record routed; `PbRespHeader.lean`'s
+`ufWire_nilSchema`, whose module imports etcd's translation). -/
+theorem qpUfWire_nilSchema {s : FieldSchema} {uf : List w8} (h : ufWire s uf) : ufWire [] uf := by
+  induction h with
+  | nil => exact .nil
+  | cons num wt tag v rest ht hv _ _ ih =>
+    exact .cons num wt tag v rest ht hv (fun p hp => by simp at hp) ih
+
 end QpxPb
 end EtcdGrove
 end Perennial
