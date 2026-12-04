@@ -8,6 +8,34 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `raft.Step.spec`'s dynamic premise must carry the configuration tie, which a step cannot keep in `ownStepGhost` at a boot-pending node (raft-bootpend, route (A))
+
+- **Spec.** `raft.Step.spec` (`Spec/go_etcd_io/raft/v3/raft__Step.lean`), internal to raft. Its pre's
+  `md.Pre m ents s` (`GMode.Pre`, `StepGhostMode.lean`) and the mode predicate `ghostRestM` (inside its
+  `ownStepGhost`). SpecPlan: no counterpart (no ghost mode).
+- **Defect.** `ghostRestM`'s dynamic case ties the ghost configuration to the struct's (`g.cfg.cfg = c`). A
+  boot-pending node breaks the tie: its tracker is the bootstrap log's prefix, its ghost configuration the whole
+  log's (entry of this date below). The tie's boot-pending disjunct cannot be re-proved where a step updates
+  `ownStepGhost` (`ghost_stepCDM`). That needs the role (`RoleUp`) and the log facts of `raft.Step`'s post, which
+  each branch builds after the ghost update (`notes/raft-bootpend.md`, "Item 1 blocked").
+- **Evidence.** `notes/raft-bootpend.md`, "Item 1 blocked" (session c, `3f0fa5e2f5`).
+- **Change.** In place (coordinator-E, route (A)).
+  - Before:
+    - `ghostRestM γ (.dyn dec c0 h0 g) c id s` holds `γ.dyn = some … ∧ g.cfg.cfg = c ∧ RInv …`.
+    - The pre's `md.Pre m ents s`.
+  - After:
+    - `ghostRestM`'s dynamic case drops `g.cfg.cfg = c`.
+    - `GMode.Pre` takes the struct's configuration, and the pre reads `md.Pre c m ents s`. The dynamic case
+      gains the conjunct `g.cfg.cfg = c ∨ BootFol s` (`BootFol`: a physical follower with a committed, unapplied
+      conf entry, `StepLemmasR.lean`).
+    - `DynHyp` and `DynHypFor` carry it the same way, and `ghost_stepCDM` reads it from them.
+    - Post unchanged.
+  - The tie moves to `ownRawNode`: `gc.cfg = rs.cfg ∨ BootPend …`, stated over the node's own state.
+    `RawNode.Step`/`Advance` re-derive it after each `raft.Step` from the post (`RoleUp`, `AppTrunc`/`LogG`,
+    `commit_mono`) and `Advance`'s premise.
+  - Callers: `RawNode`'s, from `ownRawNode`.
+- **Decision.** coordinator-E (route (A) approved, 2026-12-04).
+
 ## 2026-12-04: `node.Advance.spec` cannot advance a boot-pending node, and must not let it pass the next bootstrap entry (raft-bootpend)
 
 - **Spec.** `node.Advance.spec` (`Spec/go_etcd_io/raft/v3/node__Advance.lean`). SpecPlan: no counterpart.
