@@ -724,3 +724,7 @@ spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_ClientBatch_SingleMessage__P
 spec QuePaxa/Spec/raxos/replica/src/DecideResponse_ClientBatch__PbModelAppend.lean QpxDecideResponse_ClientBatch.PbModelAppend.spec 1
 spec QuePaxa/Spec/raxos/replica/src/DecideResponse_ClientBatch__PbModelSize.lean QpxDecideResponse_ClientBatch.PbModelSize.spec 1
 spec QuePaxa/Spec/raxos/replica/src/DecideResponse_ClientBatch__PbModelSize.lean QpxDecideResponse_ClientBatch.PbModelSize.specOwned 1
+# ProposerMessage.ClientBatch: DecideResponse.ClientBatch's files renamed (the same message): its argument.
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_ClientBatch__PbModelAppend.lean QpxProposerMessage_ClientBatch.PbModelAppend.spec 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_ClientBatch__PbModelSize.lean QpxProposerMessage_ClientBatch.PbModelSize.spec 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_ClientBatch__PbModelSize.lean QpxProposerMessage_ClientBatch.PbModelSize.specOwned 1
