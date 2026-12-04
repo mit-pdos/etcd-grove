@@ -3,7 +3,7 @@ Proofs of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/restart/newMember.l
 2026-11-15). Lean-first (no Rocq counterpart).
 
 `newMember.wp_proof`: `net.Listen` at the peer address (registered with the raft protocol,
-`http.register`), the swap allocated (`new(sync.Mutex)`, `s.RaftHandler()`, its ghost state from the
+`http.httpListenerAt_of_listener`, until #84 S3 the axiom `http.register`), the swap allocated (`new(sync.Mutex)`, `s.RaftHandler()`, its ghost state from the
 member's `httpProcSlots` serving copies, `sw_alloc`, and its mutex, `sync.init_Mutex`), `go
 http.Serve(pl, sw)` (the swap's handler contract, `swap_handlerOk`, from `raftSwap.ServeHTTP.spec`),
 `s.Start()` (the member built with its peer address served) and the record. As etcdstart's
@@ -95,7 +95,7 @@ theorem newMember.wp_proof
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hstk, #Hwb, Hsb, Hserve, Hsv, #Hoff,
     Hlgm, Hrc, #Hnm, Htokp, HServeR, #Hlr, Hkeep⟩
   -- the listener serves the peer address with the raft protocol
-  imod (http.register lis peerAddr (raftProto (netRh γn))) $$ Hlis Hpown with Hlis
+  imod (http.httpListenerAt_of_listener lis peerAddr (raftProto (netRh γn))) $$ Hlis Hpown with Hlis
   -- `&raftSwap{mu: new(sync.Mutex), h: s.RaftHandler()}`
   wp_apply (wp_RaftHandler s γn id τ peerAddr Hown) as %h #Hh
   · iframe #

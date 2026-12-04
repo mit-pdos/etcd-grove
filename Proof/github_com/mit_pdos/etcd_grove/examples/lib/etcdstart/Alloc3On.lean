@@ -228,9 +228,9 @@ private theorem alloc3OnHttp (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id
     (Hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ dir i → h = a₁ ∨ h = a₂ ∨ h = a₃)
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61) :
     ⊢ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) -∗
-      (netAddrFree (GF := GF) a₁ ∗ httpProtoFree (GF := GF) a₁) -∗
-      (netAddrFree (GF := GF) a₂ ∗ httpProtoFree (GF := GF) a₂) -∗
-      (netAddrFree (GF := GF) a₃ ∗ httpProtoFree (GF := GF) a₃) ={⊤}=∗
+      (netAddrFree (GF := GF) a₁ ∗ http.proxyOk (GF := GF) a₁) -∗
+      (netAddrFree (GF := GF) a₂ ∗ http.proxyOk (GF := GF) a₂) -∗
+      (netAddrFree (GF := GF) a₃ ∗ http.proxyOk (GF := GF) a₃) ={⊤}=∗
       ∃ (γ : SrvRaft) (reg₁ reg₂ reg₃ : GName) (ρ₁ ρ₂ ρ₃ : ReqNames)
         (E₁ E₂ E₃ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF)
         (γn : NetNames GF),
@@ -239,11 +239,11 @@ private theorem alloc3OnHttp (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ₁.rd.kv.c0 = W64 0 ∧ ρ₁.rd.kv.log0 = [[], []] ∧
         sameCluster ρ₁ ρ₂ ∧ sameCluster ρ₁ ρ₃⌝ ∗
       memberBootOn { γ with reg := reg₁ } ctxs ρ₁ E₁ Φs id₁ ∗
-      (netHttpOk γn id₁ ∗ (http.httpAddrFree a₁ ∗ http.httpProtoOwn a₁ (raftProto (netRh γn)))) ∗
+      (netHttpOk γn id₁ ∗ (http.httpAddrFree a₁ ∗ http.httpProtoAtG a₁ (raftProto (netRh γn)))) ∗
       memberBootOn { γ with reg := reg₂ } ctxs ρ₂ E₂ Φs id₂ ∗
-      (netHttpOk γn id₂ ∗ (http.httpAddrFree a₂ ∗ http.httpProtoOwn a₂ (raftProto (netRh γn)))) ∗
+      (netHttpOk γn id₂ ∗ (http.httpAddrFree a₂ ∗ http.httpProtoAtG a₂ (raftProto (netRh γn)))) ∗
       memberBootOn { γ with reg := reg₃ } ctxs ρ₃ E₃ Φs id₃ ∗
-      (netHttpOk γn id₃ ∗ (http.httpAddrFree a₃ ∗ http.httpProtoOwn a₃ (raftProto (netRh γn)))) ∗
+      (netHttpOk γn id₃ ∗ (http.httpAddrFree a₃ ∗ http.httpProtoAtG a₃ (raftProto (netRh γn)))) ∗
       etcdKV ρ₁.rd.kv (kvStateOf (kvModel ρ₁.rd.kv
         (bootEntries (LogEntry.toEntries boot 0)))) ∗
       authHistView ρ₁.rd.kv [srvAuthSt0] := by

@@ -282,16 +282,16 @@ theorem NewServer.wp_proofRG
   -- dangling snapshot records valid (`walDanglingValid`), for the restart's invariant
   -- (AR-10 graceful rows, 2026-12-03) at a named WAL area `aw`, with the area's share (lent to `bootstrap`)
   icases Hfiles with ⟨%Hs, %aw, Hfiles, Hiarea, #Hdang⟩
-  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_dataDir_len _ _ _ _ _).trans sep_elim_left) $$ Hfiles with
+  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_dataDir_len _ _ _ _ _).trans sep_elim_left) $$ Hfiles with
     ⟨Hfiles, %Hddl⟩
   -- (item 2, 2026-11-28) its indices within raft's room, for the restart's handover
-  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_idxLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_idxLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
     ⟨Hfiles, %Hidx⟩
   -- (row 3, 2026-11-29) its read's commit within its last index, for the restart's handover
-  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_commitLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_commitLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
     ⟨Hfiles, %Hcle⟩
   -- (R3-38, review F1) its saved commits monotone, for the restart's handover
-  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_commitMono _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_commitMono _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
     ⟨Hfiles, %Hcmono⟩
   rw [Hρo] at Himp
   ihave #HA0 : srvRLogLb ⟨γ, [], W64 0⟩ A₀ $$ []

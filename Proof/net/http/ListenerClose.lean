@@ -14,14 +14,15 @@ Until now an address is listened on once in a run: `net.Listen` consumes the rig
 * `registerClosable_spec`: the registration keeps a closing half, `httpListenerCloser l a P`, for
   the thread that will close the listener (the Go program keeps the listener; `http.Serve` runs on
   its own goroutine), and says the listener is an interface value with a dynamic type (`net.Listen`
-  returns one with a `nil` error), whose `Close` method the program calls. As `register` (2026-11-24) it takes
-  no `netAddrLeft a`: `httpProtoOwn a P` comes from `reserve`, which fixed `a`'s net protocols as net/http's, so no
-  program holds anything that sets them (`notes/axiom-review/http-reserve-addrproto.md`).
+  returns one with a `nil` error), whose `Close` method the program calls. It takes no `netAddrLeft a`: `a`'s
+  protocol `httpProtoAtG a P` was set from `a`'s pending set, so no program holds anything that sets them
+  (`notes/axiom-review/http-reserve-addrproto.md`). (#84 S3, 2026-12-04: `httpProtoAtG a P`, persistent, in place of
+  the exclusive right `httpProtoOwn a P`, gone with `reserve` and `register`; still a draft.)
 * `ListenerClose_spec`: `l.Close()` with the closing half gives back the right to listen at the address
   reserved for HTTP (`httpAddrFree a`: the claim, and `a`'s net protocols still net/http's; never a fresh
   `netAddrFree a`, whose unset protocols a program could set to its own and then answer `a`'s clients with raw
-  bytes, the hole of `notes/axiom-review/http-reserve-addrproto.md`) and the right to serve it with its
-  protocol (`httpProtoOwn a P`). The protocol
+  bytes, the hole of `notes/axiom-review/http-reserve-addrproto.md`) and its protocol (`httpProtoAtG a P`). The
+  protocol
   stays the address's (`httpProtoAt a P` is persistent): a later listener at `a` serves the same
   protocol. `Serve` then returns (its accept fails); the handlers it started keep running and keep
   what they borrowed, and (http-boundary-fix, second review, 2026-11-14) so do its connections: a
@@ -59,7 +60,7 @@ opaque httpListenerCloser (l : GoInterface) (a : GoString) (P : Proto GF) : IPro
 /-- **Registration with a closing half** (DRAFT; `register`'s, see the file header). -/
 def registerClosable_spec : Prop :=
   ∀ (l : GoInterface) (a : GoString) (P : Proto GF),
-    ⊢ netListenerAt (GF := GF) l a -∗ httpProtoOwn a P ==∗
+    ⊢ netListenerAt (GF := GF) l a -∗ httpProtoAtG (Gg := hG.goose_globalGS) a P ==∗
       ⌜∃ li : GoInterfaceOk, l = GoInterface.ok li⌝ ∗ httpListenerAt l a P ∗
         httpListenerCloser l a P
 
@@ -70,7 +71,7 @@ def ListenerClose_spec : Prop :=
     l = GoInterface.ok li →
     ⊢ {{ httpListenerCloser (GF := GF) l a P }}
         (App (Val #(methods li.ty go!"Close" li.v)) (Val #()))
-      {{ (err : GoInterface), RET #err; httpAddrFree (hG := hG) a ∗ httpProtoOwn a P }}
+      {{ (err : GoInterface), RET #err; httpAddrFree (hG := hG) a ∗ httpProtoAtG (Gg := hG.goose_globalGS) a P }}
 
 end defs
 

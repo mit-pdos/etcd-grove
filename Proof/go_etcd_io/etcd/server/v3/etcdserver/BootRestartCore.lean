@@ -122,7 +122,7 @@ theorem walReopened_ents [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assump
     iframe Ho Hp Hd Hn Hsy Hl Ha Hc Ht
     ipureintro; exact hf
   · ipureintro
-    exact ⟨d.H, d.cut, hf.1.2.2.2.2.2.2.2, hf.2.2.2.2.2⟩
+    exact ⟨d.H, d.cut, hf.1.2.2.2.2.2.2.2, hf.2.2.2.2.2.1⟩
 
 /-- **The backend rows' pure part** (kept): the backend value and the three membership buckets tracked. -/
 theorem bootBackendRowsRAt_pure (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)

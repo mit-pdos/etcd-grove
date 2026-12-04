@@ -43,6 +43,9 @@ apply-thread snapshot's index is bounded by) and the directory's handle (the fac
 directory's, `snapSaved`, as the revival's take needs it, `snapDir_take`): nothing of the crash image's rows covers a
 pair of the pre-crash history beyond `Hs` (`walDanglingValid` is over `Hs`). Lean-first; not proved
 (`?` in the server `Link`).
+
+(AR-10 graceful rows, step 3, 2026-12-03) `walFilesTorn` now also says nothing is purged (`d.cut = 0`), as the pre's
+`walFilesRT` does: `ValidSnapshotEntries` only reads the files (the durable state `d` unchanged).
 -/
 module
 
