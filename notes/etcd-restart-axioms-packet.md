@@ -366,6 +366,29 @@ F0 takes it as a hypothesis; to be discharged by WT-1's route (1) (`/shared/tmp/
 incarnation" ghost minted at the crash boot), scheduled after the WAL stuck-handle unit. Its premises may grow then
 (the row gains the clean ghost). Route (2) (relaxing `walAreaBlankA` to `walFilesRT`) is rejected: false of Go.
 
+**Case (C), a blank WAL whose name may not be durable (B4 S17, 2026-12-04, WN-1 Q4; internal: an unproved law's
+(`hNS`'s) fresh `Pre` and the slot's `.first false` WAL row; the trusted counterpart, `memberAreasLeft`'s third
+disjunct `walAreaUnnamedA`, is its own commit 0cc28fbe2d, `notes/etcd-crash-b4-trusted.md` §2).**
+`etcdserver/{BootLeft,BootLeftS,SrvKeep,WalNoSaveCrash}.lean`, `Spec/.../dist/NewServerDistCanonical.lean`,
+`crash/MemberSlotAlloc.lean`.
+- `wal.bootResLeftK` (`hNS`'s fresh `Pre`): before `⌜…⌝ ∗ ((walAreaFreshK wd ∗ dataAreaLeftK dd false) ∨
+  (walAreaBlankK wd ∗ dataAreaLeftK dd true))`; after `⌜…⌝ ∗ ((walAreaFreshK wd ∗ dataAreaLeftK dd false) ∨
+  (walAreaBlankK wd ∗ dataAreaLeftK dd true) ∨ (walAreaUnnamedK wd ∗ dataAreaLeftK dd false))`, `walAreaUnnamedK`
+  (new, `BootLeft.lean`) = `walAreaBlankK` with `walFilesRK`'s parts but `walNamed` (as `walAreaUnnamedA` is
+  `walAreaBlankA`'s). `wal.bootResK ⊢ wal.bootResLeftK` still holds (left disjunct). `NewServer` must start from one
+  more state (A's obligation grows).
+- `walNoSaveF h blank`'s left arm: before `⌜∀ d, o = some d → walNoSaveD d ∧ blank = true⌝`; after `⌜∀ d, o = some d
+  → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ (⌜blank = true⌝ ∗ walNamed h.dir i) ∨ ⌜blank = false⌝)`: a WAL with `blank = true`
+  is named; with `blank = false` (`Create` between its rename and its success, or its error-after-rename arm) it need
+  not be. The data row's `blank` flips at `Create`'s success, not at its rename.
+- `walFilesR_splitK` (proved) also gives `walNamed`; `memberAreasLeft0`/`dataAreaLeftA0_A` get case (C);
+  `wal_bootResLeftD_splitK` case (B) picks the middle disjunct, case (C) the third; `memberFirst_walCrash` gives
+  absent ∨ a `walNoSaveD` WAL ∗ (`blank = true ∗ ∃ i, walNamed (old W) h.dir i` ∨ `blank = false`).
+  `walNotTornBoot.law`'s text unchanged (over `walNoSaveF`, so it covers the new arm).
+- Why: a crash in `wal.Create`'s window between its rename and the parent's fsync, or its error-after-rename arm,
+  leaves a blank WAL whose name AbsDisk does not count durable (`notes/etcd-crash-b4-trusted.md`, WN-1 Q4); the
+  trusted widening admits it at boot, so the law's `Pre` and the slot must carry it.
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at
