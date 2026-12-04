@@ -15186,3 +15186,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `isNullB bs = false` (`null` takes the model's nil route, not the method); pre gains `isPkgInit membership`; post
     `memDecPost l mm` → `memDecPostT l st`.
 - **Decision.** The owner (session 94365971's brief, 2026-12-04): premise, not model change; internal specs.
+
+## 2026-12-04 — B3: `memberEnc` defined over a peer-URL nil flag, the member read's whole records over `memDecodeT`, `membersOf` the fold (recover-b3; proposed, awaiting coordinator-E)
+
+- **Specs** (trusted). `apply.MemberM` (`apply/MemberModel.lean`), `membership.memberAt` (`api/membership/Defs.lean`),
+  `apply.memberEnc` (`apply/RestModel.lean`, opaque), `membership.membersOf` (`InvRest.lean`, opaque), the axioms
+  `schema.membershipBackend.MustReadMembersFromBackend.wp_proof` (its spec's post) and, through them,
+  `MustSaveMemberToBackend.wp_proof`, `membersOfBk_empty`, `membersOf_decode`, `memberEnc_id_learner`, `ccValidOn`'s meaning.
+- **Defect.** The 2026-11-24 entry (`MustSaveMemberToBackend`'s post does not see the peer-URL slice's nil-ness: no
+  `memberEnc : MemberM → GoString` makes it true); the read's post gives only peer URLs and learner flags, where
+  `Recover` needs whole members; `memberEnc`/`membersOf` opaque, with three pure axioms on them.
+- **Evidence.** `examples/axiomcx/memberencnil`: `TestPeerURLsNilVsEmpty` (two renderings of one `MemberM`),
+  `TestMemberEncBDiff` (`membership.memberEncB` equals real `json.Marshal` of a `*Member` on 20000 random members,
+  go1.27.3); `membership.memberJson_eq_encB` (proved: the model's encoder is `memberEncB`).
+- **Change (before → after).** `notes/recover-proof.md`, "B3 (recover-b3, 2026-12-04): packet", items 1-6:
+  `MemberM` gains `peerNil`; `memberAt` gains `peerNil ↔ pu = nil`; `memberEnc mm := memberEncB mm.peerNil mm`; the
+  read's post: each record `l` at `id` with `memDecPostT l st`, `memDecodeT ⟨id,…⟩ (members[memberKey id]) = some st`;
+  `membersOf` the fold of `memDecodeT` and of `members_removed`'s keys (`membersOfBk_empty` proved; `membersOf_decode`
+  kept until the round trip over escaped strings is proved). Closes the 2026-11-24 entry with option (b) (#50 7404355989).
+- **Decision.** Option (b): coordinator-E, #50 7404355989. The exact statements: pending.

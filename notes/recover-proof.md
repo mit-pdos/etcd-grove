@@ -819,3 +819,73 @@ The total Member spec is in place (`notes/json-model.md`, "Status (json-member2)
 
 Steps 2 and 3 change trusted text (the opaque `memberEnc`, `membersOf`, two axioms). Their
 before/after packet goes to coordinator-E before they are applied.
+
+## B3 (recover-b3, 2026-12-04): packet for coordinator-E (trusted text), and what is done
+
+Branch `recover-b3/2026-12-04` (json-member2 and `lean` merged). Coordinator-E's decisions: #50 7404355989.
+
+**Done (untrusted):** `membership.memberEncB pn mm` (`Proof/.../api/membership/JsonMemberEnc.lean`): `json.Marshal`
+of a member over its record and its peer-URL slice's nil-ness; `memberJson_eq_encB`: the model's `memberJson v ps cs`
+(proved of the generated encoder) is `memberEncB (PeerURLs' = nil) ⟨ID', ps, IsLearner', Name', cs⟩`. Difference test
+against real `encoding/json`: `examples/axiomcx/memberencnil`, `TestMemberEncBDiff` (20000 random members: escapes,
+non-ASCII, invalid UTF-8, U+2028/9, nil and empty slices, learners; passes at go1.27.3). No spec or axiom names
+`memberEncB` yet.
+
+**Why `MustReadMembersFromBackend` is not proved this session.** (i) `readMembersFromBackend`,
+`MustReadMembersFromBackend`, `UnsafeReadMembers` and `mustParseMemberIDFromBytes` are names-only in `schema.toml`
+(`snapshotmeta.ReadMembers` is translated but unproved). Proving it needs a translation change plus four proofs over
+the backend's read specs (the pattern of `alarmBackend.GetAllAlarms`). (ii) Retiring `membersOf_decode` (and giving
+Recover whole records) needs a round trip:
+`memDecodeT (memberM0 ⟨id,[],false,[],[]⟩) (memberEncB pn mm) = some st` with `st.m = mm`, under `mm.utf8Ok ∧ mm.id = id`.
+Nothing exists for it beyond the plain subset (`JsonRoundTrip.lean` is plain-only, and there is no
+`unqFrom (jsonQuote s) = s` lemma). It needs three things:
+- `unqFrom` of `jsonQuote s` is `s` for valid UTF-8 `s` (escapes `\u00XX`, ` `, `\"`, `\\`, `<>&`; raw multi-byte
+  sequences through `stepF`);
+- the scanner accepts `memberEncB` (`memValid`);
+- a run of `decMember` over its five keys.
+
+Estimate: several hundred to a thousand lines. `memNoStuck` follows from the same run (each key is written once).
+`memberEnc_id_learner` also follows from the round trip; for `id` alone, a short prefix argument through `decN_inj`
+is enough.
+
+### The packet (before → after; all trusted text)
+
+1. **`apply.MemberM` gains `peerNil : Bool`** (option (b), "a flag in the record"): whether `PeerURLs` is the nil
+   slice (it matters only when `peerURLs = []`). It goes in the record, not in `memberAt` alone, because
+   `RestM.mem : GMap w64 MemberM` is what `restUpdateAttrs` re-saves (`memberEnc (m.withAttrs a)`), and `restAfter`
+   stays a function only if the flag is there. Churn: 83 files mention `MemberM` (one anonymous constructor,
+   `memberM0`), and 23 use `memberAt`.
+2. **`membership.memberAt m q mm`** gains the conjunct `⌜mm.peerNil = true ↔ pu = slice.nil⌝`. Each producer
+   establishes it:
+   - `NewMember`: `false` (`types.URLs.StringSlice` makes a non-nil slice);
+   - the conf-change context's decode: `memDecPostT`'s `st.peerNil`. This needs its converse added to `memDecPostT`
+     (`st.peerNil = false → PeerURLs ≠ nil`), which holds of `jdec_S_string`, since an array allocates;
+   - `Clone`;
+   - Recover's read.
+3. **`apply.memberEnc`**: before `opaque memberEnc : MemberM → GoString`; after
+   `def memberEnc (mm : MemberM) : GoString := membership.memberEncB mm.peerNil mm`. The text of
+   `MustSaveMemberToBackend.spec` is unchanged. Its meaning changes through 2 and 3, and it becomes true of Go: this
+   closes the defect of the 2026-11-24 ledger entry (evidence `TestPeerURLsNilVsEmpty`, `TestMemberEncBDiff`).
+4. **`MustReadMembersFromBackend.spec`'s post** gives whole records, over the proved decoder's model:
+   - Before: `membership.membersRead mp (membersOfBk bk).1 ∗ rp ↦$ (membersOfBk bk).2`.
+   - After: `∃ ml : GMap w64 Loc, mp ↦$ ml ∗ ⌜∀ id, (ml !! id).isSome = (mem.lookup (memberKey id)).isSome⌝ ∗
+     [∗map] id ↦ l ∈ ml, ∃ v st, ⌜mem.lookup (memberKey id) = some v ∧ memDecodeT ⟨id,[],false,[],[],true⟩ v = some st⌝ ∗
+     memDecPostT l st`, with `mem := (bk.lookup "members").getD ∅`, and `rp ↦$ (membersOfBk bk).2` as before.
+   - The premise is unchanged (`membersDecode bk`). `(membersOfBk bk).2 = ∅` on an empty `members_removed` is a
+     theorem of the fold (5).
+   - `memDecodeT … = some st` claims that `json.Unmarshal` of a saved member succeeds: in Go, `json.Marshal`'s output
+     of a `*Member` decodes without error. `memNoStuck` is part of that claim.
+5. **`membership.membersOf`**: before an `opaque … : Option BktData → Option BktData → GMap w64 (List GoString × Bool) ×
+   GMap w64 Bool`; after a definition, the decoder's fold:
+   - for each `id` with `memberKey id ↦ v` in `members`, `(memDecodeT ⟨id,…⟩ v).map (fun st => (st.m.peerURLs, st.m.isLearner))`
+     (keys that are not a `memberKey` are dropped: `membersDecode` excludes them);
+   - `id ↦ true` for each `memberKey id` in `members_removed`.
+
+   Then `membersOfBk_empty` is a theorem (retired). `membersOf_decode` stays an axiom, now over defined functions,
+   until the round trip is proved (then it is retired); its third conjunct (the removed map) is a theorem at once.
+6. **`ccValidOn`** (`InvRest.lean:108`): its text is unchanged; its meaning moves from the opaque to the fold (ledger
+   entry).
+
+Recover needs 4 (whole records) plus the round trip for names and client URLs. If coordinator-E prefers to unblock
+Recover first, then until the round trip is proved, `membersOf_decode` is widened to whole records: a trusted change
+to an existing axiom, not a new one.
