@@ -431,7 +431,10 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelUnmars
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.marshalWALMetadata
 public import Proof.math.Ceil
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ClusterOptions__applyOpts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ClusterOptions__applyOptsNone
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewCluster
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewClusterNone
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewClusterFromMembers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewClusterFromURLsMap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewMember
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__DowngradeInfo
@@ -461,6 +464,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jenc_Con
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jenc_Member
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jenc_S_string
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.newClusterOpts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.newClusterOptsNone
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.newMember
 public import Proof.google_golang_org.grpc.metadata.FromIncomingContext
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.monitorFileDescriptor
@@ -2137,6 +2141,22 @@ theorem membership.RaftCluster.wp_MembersOwnedVals :
 theorem wp_getRemotePeerURLs :
     getRemotePeerURLs.spec (GF := GF) (hG := hG) :=
   getRemotePeerURLs.wp_proof membership.RaftCluster.wp_MembersOwnedVals _root_.Perennial.sort.wp_Strings
+
+theorem membership.ClusterOptions.wp_applyOptsNone :
+    membership.ClusterOptions.applyOpts.specNone (GF := GF) (hG := hG) :=
+  membership.ClusterOptions.applyOpts.wp_proofNone
+
+theorem membership.wp_newClusterOptsNone :
+    membership.newClusterOpts.specNone (GF := GF) (hG := hG) :=
+  membership.newClusterOpts.wp_proofNone membership.ClusterOptions.wp_applyOptsNone
+
+theorem membership.wp_NewClusterNone :
+    membership.NewCluster.specNone (GF := GF) (hG := hG) :=
+  membership.NewCluster.wp_proofNone membership.wp_newClusterOptsNone
+
+theorem membership.wp_NewClusterFromMembers :
+    membership.NewClusterFromMembers.spec (GF := GF) (hG := hG) :=
+  membership.NewClusterFromMembers.wp_proof membership.wp_NewClusterNone
 
 theorem proto.wp_MarshalRole :
     proto.MarshalRole.spec (GF := GF) (hG := hG) :=
