@@ -4,7 +4,43 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S6, agent B4-S6, 2026-12-04; S5 and S4 below, §7 the data row, §8 what `n = false` needs)
+## START HERE (S7, agent B4-S7, 2026-12-04; S6 below, §7 the data row, §8 what `n = false` needs, §9 S7's finding)
+
+- **S7 done:** trusted `snapLeft` narrowing (own commit; Frans, Upamanyu #50): `snapLeft js hs blank` gains
+  "no name outside `snap.snapDirNames` is a directory at any `valAfter js K`"; `etcd-crash-b4-trusted.md` §1/§2
+  updated. No other user builds `snapLeft` (the fresh case uses `dataLeft`'s member-absent arm). Checked locally with
+  `lean-check` on `BootLeft.lean` only (see the commit message for the outcome); **no remote build yet**: next agent
+  runs the targeted build (`BootLeft` and its importers: `MemberGen`, `bootstrapDist`, `NewServerDistCanonical`).
+- **§8's proposal does not go through as written (§9).** Not started: `memberGenSlot`/`memberKeepFOf` additions,
+  `nodeBootG`, §7's data row, F0. A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`, `hCrashC`.
+
+## 9. S7 finding: `idPfxInv` at the cluster's `gen` is not available at the restart arm's slot allocation
+
+- `memberSliceK` at `L'` needs `idPfxTok C.gen pfx ∨ idPfxInv C.gen pfx`. The boot's `#Hpfxi` (`MemberCrashBoot.lean`
+  first arm ~l.326, restart arm ~l.702) is `idPfxInv ρ.ids.gen ρ.ids.pfx`. `memberGen_boot.law` (`MemberBoot.lean:91`)
+  relates `ρ` to the cluster only by `kvCongr ρ.rd.kv C.γk`, which has no `ids.gen` (nor `cnt`, `fs`);
+  `restartNames` (`InvRestart.lean:1080`) has no `ids.gen` either.
+- First arm: fixable locally: `memberGen_boot_law_holds` (`MemberBootHolds.lean:52`) can turn the slice's
+  `idPfxTok ∨ idPfxInv` into `#Hpi` before `memberBoot_of_sliceK` (`memberSliceK` takes either), and the law's first
+  arm can return `idPfxInv C.gen pfx` itself (a class (a) change to an internal law). `idPfxOk`: `idKeyFact_pfxOk`
+  (`etcdstart/Restart.lean:178`) on `#Hidc`, `#Hidk` at mask `⊤ \ memberGenN` (`idClusterN_sub_bootMask`);
+  `ρ.ids.key.1 = ρ.ids.pfx` by `IdNames.key`. `snapLoc`: `%Hsloc` (`{C.γ with reg := r}.snapLoc = C.γ.snapLoc`).
+- Restart arm: the slot is allocated at `.restart false false` in the same `memberGenSlot` arm, and nothing stops
+  its phase from being `.first _ _ _` at the crash (the phase is `hNS`'s to move; `srvKeepAt`'s `.first false` content
+  does not mention the key). So the facts must be in the arm unconditionally, and the restart arm has no
+  `idPfxInv C.gen _`. Options: (1) track `ids.gen = C.γk.ids.gen` through the restart chain: `memberKrOk` (add
+  `k.ρo.ids.gen = γk.ids.gen`), `memberKeepR`'s and `memberRestart`'s pure part, `memberGen_boot.law`'s two arms,
+  `memberRestartFacts_alloc` (`ρ.ids.gen = ρo.ids.gen`) and the restart crash proofs that build `memberRestart`
+  (class (a), plumbing, many sites); (2) make `.first` phases impossible under a restart key (`srvKeyR` false at
+  `.first`, `srvKeepAt`'s `.first` content stating the key admits the phase: needs a witness `SrvKN`, awkward);
+  (3) split `memberGenSlot`'s booted arm by allocation kind: does not help (2's gap remains). Recommended: (1).
+  Coordinator's decision.
+- `nodeBootG`: `memberClusterFacts C` has no member id; the boot copies it out of `memberGen`'s `clusterFacts`,
+  which has no `nodeBootG`. A per-member route: add `nodeBootG … (memberIdD d i) …` to `memberDistFacts`
+  (`ClusterStartC.lean:50`, persistent, carried by `memberPcD` to every generation) and pass it to the crash
+  handler beside `memberClusterFacts` (`memberKeepS_of_genSlot`, `memberKeepS`), filled from `clusterStartDCC`'s slices.
+
+### S6 (done and built, agent B4-S6)
 
 - **S6 done (b61fb5cbf4, targeted remote build green: `EtcdBootCOff` and its cone).** `hB4` split (packet §3 entry):
   `memberFirstCrashF.law` (keep `memberKeepFF`: facts ∗ `£ 1` ∗ slot at `.first n s e`), `memberFirstCrashF0.law`
