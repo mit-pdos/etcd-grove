@@ -212,6 +212,7 @@ local macro "oh_abort1" : tactic => `(tactic| (
     iapply (srvBlockUpd_abort_free' Svc sc γ (W32 400) a.csub (W32 13) _ (W8 110) rfl
       (by decide) (by decide) (by decide) (by decide))
   (try wp_auto)
+  icases Hrefuse with ⟨Hrefuse, -⟩
   iapply HΦ
   iframe
   ileft
@@ -244,7 +245,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
     (wp_WithTimeout : _root_.Perennial.context.WithTimeout.spec (GF := GF) (hG := hG))
     (wp_CtxErr : context.Err.spec (GF := GF) (hG := hG)) :
     grpc.serverTransport.operateHeaders.spec (GF := GF) (hG := hG) := by
-  intro t Svc Ps sc γ ctx cd fsl hs dq I E Qr
+  intro t Svc Ps sc γ ctx cd fsl hs dq I E Qr Qd
   wp_start as ⟨#Ht, Hsp, #Hctx, Hfs, %Hlow, HI, HE, #Hlaw, Hrefuse⟩
   (try wp_auto)
   wp_apply (grpc.mem.wp_slice_range_ro (V := google_golang_org.grpc.headerField) _ fsl hs dq _
@@ -546,6 +547,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
             iapply (srvBlockUpd_abort_free' Svc sc γ (W32 415) a.csub (W32 3) _ (W8 105) rfl
               (by decide) (by decide) (by decide) (by decide))
           (try wp_auto)
+          icases Hrefuse with ⟨Hrefuse, -⟩
           iapply HΦ
           iframe
           ileft
@@ -648,6 +650,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
                 iapply (srvBlockUpd_abort_free' Svc sc γ (W32 400) a.csub (W32 13) _ (W8 110) rfl
                   (by decide) (by decide) (by decide) (by decide))
               (try wp_auto)
+              icases Hrefuse with ⟨Hrefuse, -⟩
               iapply HΦ
               iframe
               ileft
@@ -939,6 +942,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
                       iframe
                       iright; iexact HH
                     (try wp_auto)
+                    icases Hrefuse with ⟨Hrefuse, -⟩
                     iapply HΦ
                     iframe Hfs
                     iright
@@ -976,6 +980,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
                     iunfold cancelFnOk at Hcf
                     wp_apply Hcf
                     (try wp_auto)
+                    icases Hrefuse with ⟨Hrefuse, -⟩
                     iapply HΦ
                     iframe
                     ileft
@@ -1022,6 +1027,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
                   iunfold cancelFnOk at Hcf
                   wp_apply Hcf
                   (try wp_auto)
+                  icases Hrefuse with ⟨Hrefuse, -⟩
                   iapply HΦ
                   iframe
                   ileft
@@ -1053,6 +1059,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
                   iframe Hrb
                   isplitl []
                   · ipureintro; show (7 : Nat) < 2 ^ 32; decide
+                  icases Hrefuse with ⟨-, Hrefuse⟩
                   iunfold srvFrameUpd at Hrefuse
                   simp only [errCodeRefusedStream]
                   iexact Hrefuse
@@ -1073,6 +1080,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
               iunfold cancelFnOk at Hcf
               wp_apply Hcf
               (try wp_auto)
+              icases Hrefuse with ⟨Hrefuse, -⟩
               iapply HΦ
               iframe
               ileft
@@ -1088,6 +1096,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
               iapply (srvBlockUpd_abort_free' Svc sc γ (W32 400) a.csub (W32 13) m (W8 109)
                 (by rw [hm]; rfl) (by decide) (by decide) (by decide) (by decide))
             (try wp_auto)
+            icases Hrefuse with ⟨Hrefuse, -⟩
             iapply HΦ
             iframe
             ileft
@@ -1114,6 +1123,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
           iunfold srvFrameUpd at Hu
           iexact Hu
         (try wp_auto)
+        icases Hrefuse with ⟨Hrefuse, -⟩
         iapply HΦ
         iframe
         ileft
