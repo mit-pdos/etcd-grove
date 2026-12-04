@@ -44958,3 +44958,41 @@ Two more of `InternalRaftRequest`'s leaves get `PbCodecOk` and `PbOwnedOk`, prov
   files with field 1 a `uint64` (as `RequestHeader`'s `ID`, no UTF-8) and `Permission` -> `Attributes` (`perm*` ->
   `attrs*`, `optPermission` -> `optAttributes`), the strings' validity taken from `MemberAddResponse`'s `member`
   pieces. Then step 2, IRR itself.
+
+## IRR step 1, the end: `ClusterMemberAttrSetRequest`; `InternalRaftRequest`'s design (2026-12-04 · #37 IRR · branch `pb37-irr3/2026-12-04`, helper pb37-h-irr3)
+
+The last of `InternalRaftRequest`'s field types gets `PbCodecOk` and `PbOwnedOk`, proved and closed over the methods'
+proofs (`PbClusterMemberAttrSetRequestCodecOkLinked.lean`, `#print axioms`: Lean's only). No trusted text touched
+(`proto.MarshalIRR`, `apply.irrDecodeRest`, `irrDecode`, `IRRModel`, `IrrWire` unchanged), nothing registered, no axiom,
+`sorry`, opaque, `TrustedCode` or premise added. All 31 types IRR's 32 sub-message fields name are now closed.
+
+- **`ClusterMemberAttrSetRequest`** (`uint64 member_ID = 1; Attributes member_attributes = 2`):
+  `AuthRoleGrantPermissionRequest`'s 24 files moved to `membershippb` and renamed (`cp2.py`), then edited by script:
+  the string `Name` became the `uint64` `Member_ID` (`RequestHeader`'s `ID` blocks: `varF`, `ofNat_uint`,
+  `varSize_ofNat_le` in the wire model; `ConsumeVarint`, `AppendVarint`, `SizeVarint` joins in the proofs), the
+  sub-message `authpb.Permission` became `membershippb.Attributes` (whose `optAttributes*`, `attrsFz`,
+  `attrsDecSt_freeze` and singular-field lemmas `PbAttributes*.lean` already has; its cells carry one slice, not two).
+  The message marshals iff the present `Attributes`' strings are UTF-8 (`clusterMemberAttrSetReqStrOk`, as
+  `MemberAddResponse`'s `member`): the premise goes to `Attributes`' `PbModelAppend` and round trip, and the decoder
+  keeps it (`attrsDecodeInto_valid`). Decoded size at most twice the bytes (the `uint64`). Built at the first attempt.
+- **`InternalRaftRequest` (step 1's end, not started in Lean).** What it needs, found here:
+  - the content record: `id : w64` and one `Option <T>C` per Go field, in field order (names as the Go fields:
+    `range`, `put`, `deleteRange`, `txn`, ..., `downgradeVersionTest`), so that the bridge to `IRRModel` (step 2) is a
+    field-by-field map: `IRRModel` has the same 32 fields, each a projection of the sub-message's content (`range :
+    Option OpFull`, `authEnable : Bool` for an empty message's presence, `authUserGrantRole : Option (GoString ×
+    GoString)`, ...);
+  - the decoder is depth-indexed, as `RequestOp`'s: field 6 (`txn`) decodes with `txnReqDecodeD (d - 1)` (the mutual
+    group's), so IRR's is `irrDecodeD d` and `irrDecodeC := irrDecodeD pbRecursionLimit irrEmpty`; the other 30
+    sub-messages use their `DecodeInto` (each fails at depth 0 too: `PbModelDecodeField`'s `depth - 1`);
+  - the marshals predicate: the conjunction, over the present sub-messages, of each one's (`reqHeaderStrOk`,
+    `authUserAddReqStrOk`, `utf8Valid m.name`, ..., `True` for the string-free ones); `ufValid` likewise over `levels`;
+  - **no `rcases` over the 32 options**: the templates split the content's options up front (`rcases c with ⟨_, _ | h,
+    u⟩`) and so would make 2^32 goals; every per-field block (`Size`'s and `Append`'s joins, `MergeFrom`'s, the
+    owned/frozen cells, `DecSt_freeze`, the round trip's fold) must case on its own field inside a `wp_join` (or a
+    per-field lemma) and leave the content a variable; `DecodeField` is a 33-way split on the field number (fine).
+  - a generator: the per-field names (C type, prefix, `Size`, `Enc`, `DecodeInto`, `Empty`, `RoC`, `Fresh`, `DecSt`,
+    `MergeC`, `Tree`, marshals, levels) were collected from the 31 types' files (scratch
+    `pb37-h-irr3/survey.jsonl`, `py/survey.py`); the irregular ones: `TxnRequest` (mutual group: `PbTxnRequestOwn.lean`
+    holds `txnReqOwnC`/`Fresh`/`DecSt`/`MergeC`/`Tree`, `PbTxnRequest.lean` `txnReqFz`/`RoC`, its decoder
+    `txnReqDecodeD`), and the nested ones whose `levels` are lists (`LeaseCheckpointRequest`, `AuthUserAddRequest`,
+    `AuthRoleGrantPermissionRequest`, `ClusterMemberAttrSetRequest`).
