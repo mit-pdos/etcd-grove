@@ -45200,3 +45200,8 @@ grpc's S6 (#81 7421090393) needs, for each reply type a server hands out and eac
   `wrapperspb/PbOwnFreeze.lean` (`StringValue`); generated (`gen.py`'s `flat`), each type's `pbSchemaOf … = []`
   proved inline (most request files have no such lemma). `ufWire_toNil` (`PbMsgAllocFrac.lean`) is
   `etcdserverpb`'s `ufWire_nilSchema` for the packages that do not import `etcdserverpb`.
+- **The requests with sub-messages** in `etcdserverpb/PbOwnFreezeTxn.lean` (`TxnRequest`, `RequestOp`, `Compare`,
+  `AuthUserAddRequest`, `AuthRoleGrantPermissionRequest`) and QuePaxa's `PbOwnFreeze.lean` (`ProposerMessage`,
+  `DecideRequest`, `Decisions`): their sub-messages are already frozen in `ownC`, as the replies'. `Compare`'s oneof
+  is held at some fractions (`cmpOwnV`'s `∃ dt db, cmpTUAt …`), frozen by `cmpTUAt_persistAny` (`cmpTUAt_persist`,
+  in `PbTxnRequest.lean`, takes it at `1`; the same proof at any fractions).
