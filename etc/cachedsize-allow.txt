@@ -877,3 +877,8 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListResponse__PbModelSize.
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateRequest__PbModelAppend.lean MemberUpdateRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateRequest__PbModelSize.lean MemberUpdateRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateRequest__PbModelSize.lean MemberUpdateRequest.PbModelSize.specOwned 1
+# Member (uint64 ID, string Name, repeated string PeerURLs and ClientURLs, bool IsLearner): flat, MemberUpdateRequest's
+# specs with the fields added, batch A's flat argument unchanged (no message field; Append reads no cache) (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Member__PbModelAppend.lean Member.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Member__PbModelSize.lean Member.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Member__PbModelSize.lean Member.PbModelSize.specOwned 1
