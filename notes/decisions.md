@@ -45125,3 +45125,38 @@ premise added. Its objects file, the ten method proofs, `PbCodecOk`/`PbOwnedOk` 
   (`irrO<F>_roC`: `= <t>RoC`), so a bridge reads each present field's frozen sub-object as its type's `roC`.
 - **Generators** (scratch `pb37-h-irr5/py/`): `gen_subo.py` (+`subo_head.lean`), `gen_obj.py` (+`obj_head.lean`),
   `gen_methods.py` (the specs and the six short proofs), `gen_merge.py`; each regenerates its committed file exactly.
+
+## IRR step 1: the methods and the instance (2026-12-04 · #37 IRR · branch `pb37-irr6/2026-12-04`, helper pb37-h-irr6)
+
+`InternalRaftRequest`'s last three `PbModel*` proofs and its `PbCodecOk`/`PbOwnedOk`, closed
+(`PbInternalRaftRequestCodecOkLinked.lean`, `#print axioms`: Lean's only). No trusted text touched, no axiom, `sorry`,
+opaque, `TrustedCode` or premise added. Every file generated (scratch `pb37-h-irr6/py/`: `gen_dfield.py`,
+`gen_size.py`, `gen_append.py`, `gen_codecok.py`, `gen_methods.py` for the specs).
+
+- **`DecodeField`, linear in the fields**: the Go code is one `if num == N && typ == T { ...; return }` per field in
+  number order. One `wp_if_destruct` on the number (its positive case substitutes `num`, so every later `if` reduces),
+  one on the wire type; the negative branch keeps `N ≠ k` (named, `Hif` cleared), so the last record's `irrStep_unknown`
+  premise is `rintro` and `contradiction`, not `omega` over 32 disequalities. A sub-message's decoding state comes out
+  of `irrOptsDec` through a per-field lens `irrOptsDec_lens_<F>` (the field's `optDecO`, and a wand back at any new
+  pointer and option): the struct stays whole (`l ↦ v`; the store gives `{ v with F' := p }`, which the lens names).
+- **`Size`, `Append`: one `wp_join ... at next` per field**, the running size (`irrSz_some_<F>`/`irrSz_none_<F>`: the
+  sum of the fields so far, a prefix of `irrSize`) or the buffer (the prefix of `irrEnc_unfold`; its bound from
+  `irrAp_prefix_le`). The local variables `m`, `cached` persisted first (the join passes only its listed hypotheses).
+  A field's fresh witness is joined as a wand under `⌜cd = false ∧ irrSize c < 2 ^ 63⌝`, `cd` a copy of `cached` made
+  before `cases cached` (the post names the literal otherwise).
+- **Each field type's frozen object appended by an adapter** `irrAp_ro_<F>` (from its `roC`: its fields at
+  `DFrac.discard`, its sub-messages' witnesses split from its `Fresh`), four shapes: the flat types (`Fields` only),
+  the two-slice ones (`Range`, `Put`, `DeleteRange`, `AuthRoleRevokePermission`), the pointer-nested ones
+  (`AuthUserAdd`, `AuthRoleGrantPermission`, `ClusterMemberAttrSet`), and `LeaseCheckpoint`, `Txn` (slices of
+  frozen elements). RequestOp's `rangeReqAppendRo` &c. live in a proof module, so they are not reused.
+- **`PbModelAppend.specRo`, the frozen message's append**: `PbCodecOk`'s `PbModelAppend(b, true)` takes `irrRoC l c ∗
+  irrFresh l c`, which the owned `spec` (`irrOwnP l c v`: `l ↦ v`) cannot serve. `specRo` is the same call over
+  `irrRoC` (`if cached then irrFresh`), proved by the owned proof's per-field blocks (`wp_proofRo`, the struct's
+  fields at `□` from `irrSubs` and `pbMsg`). A spec added, not changed; `etc/cachedsize-allow.txt` gains it and the
+  31 adapters.
+- **Lean pitfalls** (beside irr5's): `iframe` failed to frame `optRo irrORange a_Range c.range` from an identical
+  hypothesis after `unfold irrOptsRo; simp only []` on a struct literal (cause not found): an `iexact` chain does it;
+  `rw [Option.map_none]` fails on `@none RangeReqC` inside `Option.map (α := irrWRange.C)` (the decoder's result
+  retyped to `irrW<F>.C` first, `obtain ⟨c2', hc2⟩ : ∃ c2' : irrW<F>.C, c2' = c2`); `wp_if_destruct` substitutes a
+  variable compared to a closed term (`k1` in `len(b) - before != k1`), so later lemmas take it as `_`; `subst` of
+  `bs = irrEnc c₀` timed out at `whnf` (`rw` instead).
