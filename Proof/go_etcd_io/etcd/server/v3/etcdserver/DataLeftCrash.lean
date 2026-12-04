@@ -91,7 +91,7 @@ theorem file_ne_of_ne {R : List (GoString × Ino)} {m : Tree} (hw : TreeWf R m) 
   · exact hne e.2
 
 /-- The new generation's whole claim on a directory's names knows what the tree names. -/
-theorem namesOf_except_cur (V : Hist) (j : Ino) (b : GoString) :
+private theorem namesOf_except_cur (V : Hist) (j : Ino) (b : GoString) :
     (namesOf V j (.except [])).cur !! b = V.now.entry j b := by
   unfold namesOf
   simp only
