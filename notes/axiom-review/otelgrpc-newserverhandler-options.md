@@ -119,6 +119,19 @@ batcher, ParentBased(TraceIDRatioBased))`; the meter provider the global one; `F
   (`shutdown_test.go.txt`).
 - The combined handler (`InvGrpcStatsCombined.lean`) agrees with grpc-go v1.84's `internal/stats`.
 
+## Known-unsound-in-principle caveat: `HandleRPC`'s span methods (2026-12-04, #81 7401163764)
+
+`grpcStatsHandlerOk`'s `HandleRPC` triple takes any context with `statsCtxOk ci`, whose span part
+(`trace.spanCtxOk`, `trace.isSpan`) guarantees only that the span stored under otel's span key has
+`End`, `AddEvent` and `RecordError` returning. otelgrpc v0.71.0's `handleRPC` also calls `IsRecording`,
+`SetAttributes` and `SetStatus` on `trace.SpanFromContext(ctx)` (`stats_handler.go:327-385`). So the pre
+admits a context whose span panics in one of those three, on which the real handler panics: the axiom is
+false in principle. **It is latent under one condition: no spec lets a program store an arbitrary span
+under otel's span key** (`trace.ContextWithSpan` has no spec; traceutil's tracer is a no-op; otelgrpc's
+own `TagRPC` stores only its tracer's spans). Any future spec that stores a span there trips this review.
+The fix, tracked as a follow-up with the trace vocabulary's owner: strengthen `trace.isSpan` with the
+three methods (found by helper otelopt; decision (b) now, (a) later, coordinator-E #81 7401163764).
+
 ## Files
 
 `otelgrpc-newserverhandler-options/`: `go.mod.txt` (the pins), `cx_test.go.txt` (`TestNilOption`,
