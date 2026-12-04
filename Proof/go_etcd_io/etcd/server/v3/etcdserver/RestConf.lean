@@ -16,6 +16,7 @@ every boot member, each a voter, so every conf state `buildConfStateFromV3store`
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberRoundTrip
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestMemId
 
 @[expose] public section
@@ -181,9 +182,9 @@ theorem ccValidOn_promote_false (ps : List w64) {cov : List w64} (r : apply.Rest
   have hvot : ∀ mm ∈ ms, mm.isLearner = false := by
     intro mm hmm
     obtain ⟨mm', -, hv', -, hl⟩ := hf _ _ ((hb _ _).2 ⟨mm, hmm, rfl, rfl⟩)
-    obtain ⟨-, hlr⟩ := apply.memberEnc_id_learner _ _ hv'
+    obtain ⟨-, hlr⟩ := apply.memberEnc_id_learner_holds _ _ hv'
     exact hlr.trans hl
-  obtain ⟨hfl, -⟩ := membership.membersOf_decode (r.bk.lookup go!"members")
+  obtain ⟨hfl, -⟩ := membership.membersOf_decode_holds (r.bk.lookup go!"members")
     (r.bk.lookup go!"members_removed") ms [] hb hnd (fun k => by rw [hrm]; simp)
   unfold membership.ccValidOn membership.membersOfBk
   classical
@@ -304,7 +305,7 @@ theorem boot_step (ps : List w64) (P : List EntryM) (e : EntryM) (r : apply.Rest
   obtain ⟨hty0, hin, hctx, hl⟩ := hok
   have hin' : cc.nodeId ∈ ps := (GMap.elem_of_list_to_set _ _).1 hin
   -- the members read decode to the saved ones, none removed
-  obtain ⟨-, hmems⟩ := membership.membersOf_decode (r.bk.lookup go!"members")
+  obtain ⟨-, hmems⟩ := membership.membersOf_decode_holds (r.bk.lookup go!"members")
     (r.bk.lookup go!"members_removed") (bootSaved P) [] hb hndP
     (fun k => by rw [hrm]; simp)
   have hrmv := membership.membersOf_decodeRm (r.bk.lookup go!"members")
@@ -411,7 +412,7 @@ theorem confState_of_memVoters (ps : List w64) (hnd : ps.Nodup) (bk : backend.Bk
   have hmem : ∀ mm ∈ ms, mm.id ∈ ps ∧ mm.isLearner = false := by
     intro mm hmm
     obtain ⟨mm', hk, hv', hin, hl⟩ := hf _ _ ((hms _ _).2 ⟨mm, hmm, rfl, rfl⟩)
-    obtain ⟨hid, hlr⟩ := apply.memberEnc_id_learner _ _ hv'
+    obtain ⟨hid, hlr⟩ := apply.memberEnc_id_learner_holds _ _ hv'
     have := apply.memberKey_inj _ _ hk
     exact ⟨this ▸ hin, hlr.trans hl⟩
   -- every id of `ps` some member's
