@@ -31,7 +31,7 @@ theorem reflect.Value.Interface.wp_proof [HasExt reflectExt] :
   wp_start as %Hw
   subst Hw
   wp_pures
-  wp_apply (_root_.Perennial.reflect.Value.wp_Interface _ T p rfl rfl (by simp only; rfl) (by simp only; rfl))
+  wp_apply (_root_.Perennial.reflect.Value.wp_Interface.1 _ T p rfl rfl (by simp only; rfl) (by simp only; rfl))
   iapply HΦ
   itrivial
 

@@ -8,6 +8,31 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `trace.isSpan` says nothing of `IsRecording`, `SetAttributes`, `SetStatus`, which otelgrpc's `HandleRPC` calls on the context's span (#81, helper isspan of the grpc lead)
+
+- **Spec.** The definition `trace.isSpan` (`Proof/go_opentelemetry_io/otel/trace/Defs.lean`), used by
+  `trace.spanCtxOk`, `trace.spanCtxOkC` (`Proof/context/LibKeysChain.lean`), and through them by `grpcRunCtx`,
+  `statsCtxOk` and `grpcStatsHandlerOk`. SpecPlan: unchanged.
+- **Defect.** `isSpan` gave a span's `End`, `AddEvent` and `RecordError` only. otelgrpc v0.71.0's `handleRPC`
+  (`stats_handler.go:327-385`) also calls `IsRecording`, `SetAttributes` and `SetStatus` on
+  `trace.SpanFromContext(ctx)`, so `grpcStatsHandlerOk`'s `HandleRPC` triple (the post of the axiom
+  `otelgrpc.NewServerHandler.wp_proof`), whose pre `statsCtxOk` holds `spanCtxOk`, admitted a context whose span
+  panics in one of them: known-unsound-in-principle, latent (`notes/audit.md`, D2's row;
+  `notes/axiom-review/otelgrpc-newserverhandler-options.md`, the caveat).
+- **Evidence.** The review of D2 (helper otelopt), #81 7401163764; otelgrpc v0.71.0 `stats_handler.go:320-448`.
+- **Change.** `isSpan` gains three persistent triples, over the translated methods' argument types:
+  `IsRecording()` `{{ True }} .. {{ (b : Bool), RET #b; True }}`; `SetAttributes(kv : GoSlice)`
+  `{{ True }} .. {{ RET #(); True }}`; `SetStatus(c : w32 (codes.Code), d : GoString)` `{{ True }} .. {{ RET #(); True }}`.
+  What moves: the posts that give an `isSpan` claim more: `traceutil.Tracer.Start` (axiom; its span `sp`, and the
+  span of `spanCtxOk ctx'`), `grpc.Server.Serve` (axiom, through `grpcRunCtx`'s `spanCtxOk` of the run contexts it
+  makes) and `otelgrpc.NewServerHandler` (axiom, through `grpcStatsHandlerOk`'s `TagRPC` post `statsCtxOk`); the
+  pres that take one claim less (their premise is stronger): `grpcStatsHandlerOk`'s `HandleRPC` (`statsCtxOk`) and
+  `trace.SpanFromContext` (`spanCtxOk`). Proved producer: `trace.isSpan_noopSpan` (noop.go's methods, translated
+  for it: `IsRecording` returns false, `SetAttributes`/`SetStatus` do nothing). No axiom added or removed; true of
+  otel's spans (`noopSpan`, `nonRecordingSpan`, the SDK's `*recordingSpan`, whose three methods return under its
+  own mutex, `trace.otelSpan`'s list).
+- **Decision.** #81 7403066840, OK'd by coordinator-E 7404037931.
+
 ## 2026-12-04: the environment's specs over the Linux extension (#80, the process environment out of core GooseLang)
 
 - **Spec.** `Spec/os/Getenv.lean`, `Spec/syscall/Getenv.lean`, `Spec/syscall/envGet.lean`,
@@ -14950,3 +14975,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   returns `Qr ∨ Qd` (`Qr` exactly when the refusal was written). Stronger for every caller (`Qd := True` recovers
   the old reading up to the dropped update).
 - **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04.
+## 2026-12-04: `encoding/json` `Unmarshal.spec` and `unmarshalElems.spec` gain the `**T` pointer route (json-routes)
+
+- **Spec.** `_root_.Perennial.encoding.json.Unmarshal.spec` (`Spec/encoding/json/Codec/Unmarshal.lean`) and
+  `unmarshalElems.spec` (`Spec/encoding/json/Codec/unmarshalElems.lean`); new `isNull.spec`, `unmarshalPtr.spec`, and the
+  instance `EtcdGrove.encoding.json.UnmarshalMemberPtrPtr.spec` (`Spec/encoding/json/UnmarshalMemberPtrPtr.lean`).
+- **Defect.** Incomplete, not wrong: the two specs covered the method/codec route and the dispatch's no-route case only;
+  `json.Unmarshal(v, &m)` into a `**T` whose `*T` has the generated methods (`snapshotmeta.ReadMembers`) had no spec.
+- **Evidence.** The model's `unmarshalElems`/`unmarshalPtr` (`models/json`), proved over Perennial `4dcb86039`'s
+  `Value.IsNil`/`Value.Interface` of an addressable pointer.
+- **Change.** Each spec becomes a conjunction: `.1` the old triple, unchanged (its callers now apply `.1`); `.2` the
+  pointer route, pre `elemOk J F T ∗ q ↦ p0 ∗ data ↦*{dq} bs ∗ ptrDec J T bs p0 Ψ` (`Proof/encoding/json/Elems.lean`),
+  premises `*T` in `modelElem`'s type set, `identByName (*T)`, `scanNonSpace F`; post `data ↦*{dq} bs ∗
+  ptrUnmarshalRet …` (invalid bytes: an error, `*q` unchanged, the deposit back; `null`: `*q` nil; otherwise `*q` the
+  existing or a fresh `T`, with `J`'s outcome). Stronger for every caller. The slice route (`*[]*T`) will be `.3`.
+- **Decision.** Coordinator's brief (json-routes, 2026-12-04): proof work, no trusted text changed.

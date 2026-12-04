@@ -105,11 +105,16 @@ import (
 // character U+FFFD.
 //
 // MODEL: v's own model method decodes if its dynamic type has one (model.go: the method checks
-// that data is one valid JSON value first); else the program's codec decodes, after the model
-// checks that data is one valid JSON value: as the real one, a syntax error leaves *v as it was.
+// that data is one valid JSON value first); else, for a pointer to a *T or to a slice of T or *T
+// where *T has the model methods, the element dispatch (model.go, unmarshalElems); else the
+// program's codec decodes, after the model checks that data is one valid JSON value: as the real
+// one, a syntax error leaves *v as it was.
 func Unmarshal(data []byte, v any) error {
 	if u, ok := v.(modelUnmarshaler); ok {
 		return u.JSONModelUnmarshal(data, v)
+	}
+	if ok, err := unmarshalElems(data, v); ok {
+		return err
 	}
 	c := getCodec()
 	if !valid(c, data) {

@@ -44687,6 +44687,70 @@ G. A header, five scalars (`watch_id`, `created`, `canceled`, `compact_revision`
   `TrustedCode` or premise added.
 
 
+## The protobuf boundary's stage S4.3 batch I: the Maintenance service's messages (2026-12-04 · #37 S4.3 · branches `pb37-s43n/2026-12-04`, `pb37-s43q/2026-12-04`, helpers pb37-h-s43n, pb37-h-s43q)
+
+Continues batches D and H. `PbCodecOk` and `PbOwnedOk` proved and closed over the methods' proofs
+(`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only) at seventeen of the Maintenance service's messages
+(thirteen by pb37-h-s43n, four by pb37-h-s43q). Nothing
+registered; `PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text and the trusted generators unchanged; no axiom, `sorry`,
+opaque, `TrustedCode` or premise added.
+
+- **The translation.** Fifteen of the service's messages (`StatusRequest`, `StatusResponse`, `DowngradeInfo`,
+  `DefragmentRequest`/`Response`, `HashRequest`/`Response`, `MoveLeaderRequest`/`Response`, `SnapshotRequest`/`Response`,
+  `DowngradeRequest`/`Response`; `HashKVRequest`/`Response` came with #85 on `lean`) were names-only: their `PbModel*`
+  methods translated (`*.PbModel*`) but the structs opaque (`T.nonempty_type`), so no field could be named. Their names
+  are added to etcdserverpb's Goose `translate` list (nothing else); only etcdserverpb's `Code`/`GeneratedProof` change.
+  A type's `PbModel*` bodies being translated does not mean its struct is: check `opaque T.nonempty_type` in
+  `Code/.../chunk0.lean` before starting a type.
+- **Renamed** (the `PbModel*` bodies compared with the template's after renaming: equal up to the source positions):
+  `StatusRequest`, `DefragmentRequest`, `HashRequest`, `SnapshotRequest` (no field) are `AuthEnableRequest`'s files;
+  `DefragmentResponse`, `MoveLeaderResponse` (Header only) `AuthEnableResponse`'s; `DowngradeResponse` (`Header`,
+  `string version = 2`) `AuthenticateResponse`'s (`token` → `version`).
+- **Generated** by pb37-h-s43k's flat generator (`genrr.py`, fields added): `HashKVRequest` (`int64`), `MoveLeaderRequest`
+  (`uint64`), `AlarmMember` (`uint64`, the `AlarmType` enum), `AlarmRequest` (the `AlarmAction` enum, `uint64`, `AlarmType`).
+- **`HashResponse`** (`Header`, `uint32 hash = 2`): `LeaseKeepAliveResponse`'s files without `TTL`, its `int64` a
+  `uint32`, the first `uint32` field of an etcd type. Written as the varint of its zero extension
+  (`varF 2 (uint.nat (W64 (uint.Z c.hash)))`, Go's `uint64(m.Hash)`), read back as the varint's low 32 bits
+  (`BitVec.ofNat 32 n`, `uint32(v)`). Three lemmas carry the conversions: `hashResp_zext_eq_zero`,
+  `hashResp_ofNat_zext` (the round trip) and `hashResp_zextSize_le`: a decoded `uint32` re-encodes in at most its
+  varint (`varSize … ≤ 1 + varintSize x`), so the decoded-size bound keeps factor 1, unlike an enum's sign extension
+  (`rangeReq_enumSize_le`, factor 2).
+- **`HashKVResponse`** (`Header`, `uint32 hash = 2`, `int64 compact_revision = 3`, `int64 hash_revision = 4`):
+  `LeaseKeepAliveResponse`'s files, its `int64`s renamed and renumbered, with `HashResponse`'s `uint32` inserted as
+  field 2 (its wire file imports `PbHashResponseWire` for the three lemmas). In `Size` the header's part is
+  `hashKVRespPre0` and the hash's join yields `hashKVRespPre` (`Pre0` plus the hash's part), so the `int64`s' lemmas
+  and joins are the template's, unchanged.
+- **`DowngradeRequest`** (`DowngradeAction action = 1`, `string version = 2`; pb37-h-s43q): `AuthenticateRequest`'s
+  files (two strings) with the first string an `int32` enum, not a string kind in the flat generator (a Go string is
+  a value, a `bytes` field a slice: the generator's bytes pieces do not carry over). The enum's pieces are
+  `AlarmMember`'s (its wire file imported for `alarmMem_sext_eq_zero`, `alarmMem_ofNat_sext`, `alarmMem_sextSize_le`;
+  the size proof's step lemmas restated locally, a proof module importing no other proof); the decoded-size step is
+  `AlarmMember`'s factor-2 form. `Append` and `DecodeField` take `AppendVarint`/`ConsumeVarint` in place of the
+  string's calls.
+- **`DowngradeInfo`** (`bool enabled = 1`, `string targetVersion = 2`; pb37-h-s43q): `DowngradeRequest`'s files with
+  the enum a `bool`, its pieces `AuthStatusResponse`'s (`boolF`, `EncodeBool` in `Size` and `Append`, the decoder's
+  `v != 0`, `MergeFrom`'s overwrite when set); the decoded size is at most the bytes (factor 1).
+- **`AlarmResponse`** (`Header`, `repeated AlarmMember alarms = 2`; pb37-h-s43q): `LeaseLeasesResponse`'s files renamed
+  (`LeaseStatus` → `AlarmMember`; the `PbModel*` bodies equal after renaming), the element pieces (`alarmMemFz`,
+  `alarmMemDecSt_freeze`, `alarmMemFz_agree`, an empty element's `DecSt`) rewritten for `AlarmMember`'s two fields;
+  an element's enum makes the parent's decoded-size bound factor 2 (`alarmResp_memRec_le`, as `WatchResponse`'s
+  `watchResp_eventRec_le`).
+- **`SnapshotResponse`** (`Header`, `uint64 remaining_bytes = 2`, `bytes blob = 3`, `string version = 4`;
+  pb37-h-s43q): `LeaseGrantResponse`'s files with its first `int64` the `uint64` (the same `w64`, no conversion) and
+  its second the bytes `Blob`, held as `PutRequest`'s `Key`: the carrier and the frozen message hold the slice
+  `↦□` and its bytes `↦*□`, the owned one at some fraction (`∃ db, v.Blob' ↦*{db} c.blob`), the decoded one whole
+  (the old slice is dropped: `DecodeField`'s `CopyBytesOrNil` and `MergeFrom`'s `append([]byte{}, src.Blob...)` store
+  a fresh copy). The `Append` spec takes the slice and its fraction (`bl`, `db`), the owned intro law
+  `snapshotRespOwnC_intro` the blob's slice; `Size` adds the slice's length part (`snapshotResp_blobX`/`_blob0`).
+- **Not done**: `StatusResponse` (13 fields: `Header`, `string version`, `int64 dbSize`, four `uint64`s, `repeated
+  string errors`, `int64 dbSizeInUse`, `bool isLearner`, `string storageVersion`, `int64 dbSizeQuota`, the
+  `DowngradeInfo` sub-message). A route: `MemberAddResponse`'s files (`Header` and a second singular sub-message,
+  handled as the `Header`: `optMember` → an `optDowngradeInfo` over `PbDowngradeInfo.lean`), the scalars
+  `LeaseKeepAliveResponse`'s and `AuthStatusResponse`'s, the strings `LeaseGrantResponse`'s, the repeated string
+  `AuthUserGetResponse`'s (`bytesRep*`, each element UTF-8); a content marshals iff its strings, its errors and its
+  `DowngradeInfo`'s target version are UTF-8. Its schema is generated (TYPES_ETCD).
+- **The size-cache argument** (`etc/cachedsize-allow.txt`): each new spec listed with its template's argument, unchanged.
+
 ## `recoverSnapshot`'s two `proto` callees proved through the per-type model methods (2026-12-04 · #37 crash line · branch `pb37-crash/2026-12-04`, helper pb37-h-crash)
 
 `proto.CloneWalCs.spec` and `proto.SizeSnapshot.spec` (bootstrap restart S4-A's proposed hypotheses of
@@ -44766,6 +44830,23 @@ premise added. Schemas in `TYPES_ETCD` (`PbSchemaEtcd.lean` regenerated); each t
   `PbMember.lean`, as `PutResponse`'s `optKv`): decoding merges into the present member
   (`memberDecodeInto (c.member.getD memberEmpty)`, `memberDecodeInto_uf`/`_valid`), `MergeFrom` merges `src`'s into it
   (allocated empty if nil), and the content marshals iff the member (if present) and every element do.
+- **The `AuthRole` permission types** (pb37-h-s43o, branch `pb37-s43o/2026-12-04`), all three over `authpb.Permission`'s
+  shape: **`AuthRoleRevokePermissionRequest`** (`string role = 1`, `bytes key = 2`, `bytes range_end = 3`; flat) is
+  `Permission`'s files with its enum a proto3 `string` (a content marshals iff `role` is UTF-8, which `Append`'s spec and
+  the round trip take); its wire file is `AuthUserChangePasswordRequest`'s with the second and third strings `bytes`
+  (unchecked), its `Append` proof `AuthUserChangePasswordRequest`'s string with `DeleteRangeRequest`'s `bytes` fields,
+  its `Size`/`MergeFrom` `Permission`'s joins with the string's field (`wp_string_len`). **`AuthRoleGetResponse`**
+  (`Header`, `repeated authpb.Permission perm = 2`) is `LeaseLeasesResponse`'s files with `Permission` elements (no UTF-8
+  condition: a content always marshals); the element pieces (`permRep*`, `permFz`, `permDecSt_freeze`, `permsFz_agree`,
+  `permsDec_freeze`, `permFresh_acc_step`, `pbSchemaOf_perm`) are written in its own files, not moved into
+  `Permission`'s (one client so far), and `permDecSt_freeze` persists `Permission`'s two byte slices too.
+  **`AuthRoleGrantPermissionRequest`** (`string name = 1`, `authpb.Permission perm = 2`) is `AuthUserAddRequest`'s files
+  without `Password` and `HashedPassword`, the sub-message `Permission` in `UserAddOptions`' place (`optGrPerm*`,
+  `grPermDecSt_freeze`, `grPermDecodeInto_*`: names apart from `AuthRoleGetResponse`'s, since a module may one day import
+  both). A `Permission` decodes to at most twice its bytes (its enum), so both containers' step and decoded size bounds
+  carry a factor 2 (`authRoleGetResp_permRec_le`, as `WatchResponse`'s events; `optLenSize_le` at `2 * m` with
+  `varintSize_two`), still `size ≤ 2 * bytes` as `PbCodecOk` asks; `Permission`'s `Append` takes its byte slices from its
+  frozen cells (`permCells`' existential), so the containers' `Append` proofs open them.
 
 
 ## The process environment is the Linux extension's state, not core GooseLang's (2026-12-04 · Upamanyu's ruling via coordinator-E on #80 · branch `issue80-env-fsext`)
