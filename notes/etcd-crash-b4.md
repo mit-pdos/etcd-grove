@@ -4,6 +4,25 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
+## START HERE (S26, agent B4-S26, 2026-12-04; S25 below) — WIP, RED/UNVERIFIED
+
+- **Coordinator's decision applied:** F0 split by `e`. New `P/MemberFirstF0.lean` (defs tier): `memberKeepF0e`
+  (`memberKeepF0` at `.first false s true`), the named law `memberFirstCrashF0e.law` (the backend-open case, deferred
+  to the crash-aware first `NewServer`), and `memberFirstCrashF0_law_holds` (`e = true` → `hF0e`; `e = false`
+  proved: `memberAreas_crashLeft`, `nodeCrash`, `idPfxInv_crash`, `newServerNames_alloc` + reg map,
+  `idIncarnation_alloc` at `γs.slog`, slot's raftState/γd map, `memberSlotIds`' nodeBootG/idPfxOk/idPfxInv →
+  `memberFirstL` at `L'`). Hypotheses: `hQ`, `hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'`,
+  `hNT : ∀ L', walNotTornBoot.law`, `hrb : ReceiptBoundLe GF (2^62)`, `hF0e`.
+- **Theorem A (`EtcdBootCOff.lean`):** `hF0` replaced by `hF0e` (`memberFirstCrashF0e.law`) and a new `hNT`
+  (`∀ L, walNotTornBoot.law`, no `π`); `hwd` by `rfl`, `hrb62` from `hb`. Packet §3 entry for `hF0e`/`hNT`: NOT written.
+- **Build state:** targeted builds of `EtcdBootCOff` on fk-lean1: the `memberAreas_crashLeft` step now elaborates
+  (fix: destructure `h`, `Sf = ext` by `HasExt.sem_eq`, as `MemberBoot.lean`); last red error was `nodeCrash`'s
+  `crashed` instance (line ~120). Fix in the working tree (`letI : CrashGS GF := <old L>.goose_crashGS`), committed
+  UNBUILT. Steps after it (idPfxInv_crash, allocs, `memberSliceK` framing, A's call) never yet elaborated.
+- **Next:** targeted build of `Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.EtcdBootCOff`; fix the
+  rest; then full remote build, `tcb-report --check` (expect 331/0/74: no new axiom/sorry — `hF0e`, `hNT` are
+  hypotheses), `tier-check --check`; packet §3 entry; STATUS line. Last green full build: S25's (20261204-180442-1520822).
+
 ## START HERE (S25, agent B4-S25, 2026-12-04; S24 below)
 
 - **Task 1 done:** S24's `memberBackendF.law` (+ `_KeepB`/`_KeepBc`, `_hBF` in `EtcdBootCOff`) built green unchanged

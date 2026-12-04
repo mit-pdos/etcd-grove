@@ -117,6 +117,8 @@ theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
     icases Hok with ⟨Hc, -⟩
     iexact Hc
   -- raft's vacancy back
+  -- `crashed`'s instance is the old generation's (`memberFirstCrash.law`'s `hC`)
+  letI : CrashGS GF := (⟨fl, lc', ev, nh, gs, th, cr⟩ : GooseLocalGS GF).goose_crashGS
   imod nodeCrash C.γ.cl srvClusterN id x ⊤ CoPset.subseteq_top $$ Hcl Hcr Htok with Hvac
   -- the prefix's invariant at the new generation
   imod (idPfxInv_crash (Gg := G) ⟨fl, lc', ev, nh, gs, th, cr⟩ ⟨fl', lc', ev', nh', gs', th', cr'⟩
