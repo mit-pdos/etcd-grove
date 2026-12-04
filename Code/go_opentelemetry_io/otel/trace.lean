@@ -518,6 +518,45 @@ noncomputable def SpanFromContext.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad Span.ty))) (Var "$res0")))))
 
+/-- IsRecording always returns false.
+
+    go: noop.go:58:17 -/
+noncomputable def noopSpan.IsRecording.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- SetStatus does nothing.
+
+    go: noop.go:61:17 -/
+noncomputable def noopSpan.SetStatus.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Val #())))
+  (Val #())))))
+
+/-- SetAttributes does nothing.
+
+    go: noop.go:67:17 -/
+noncomputable def noopSpan.SetAttributes.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Val #())))
+  (Val #()))))
+
 /-- End does nothing.
 
     go: noop.go:70:17 -/
@@ -1155,13 +1194,22 @@ class noopSpan.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType noopSpan.ty) [(go!"AddEvent", (some (go.signature.Signature [go.string, (go.GoType.SliceType EventOption.ty)] true []))), (go!"AddLink", (some (go.signature.Signature [Link.ty] false []))), (go!"End", (some (go.signature.Signature [(go.GoType.SliceType SpanEndOption.ty)] true []))), (go!"IsRecording", (some (go.signature.Signature [] false [go.bool]))), (go!"RecordError", (some (go.signature.Signature [go.error, (go.GoType.SliceType EventOption.ty)] true []))), (go!"SetAttributes", (some (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)] true []))), (go!"SetError", (some (go.signature.Signature [go.bool] false []))), (go!"SetName", (some (go.signature.Signature [go.string] false []))), (go!"SetStatus", (some (go.signature.Signature [_root_.Perennial.go_opentelemetry_io.otel.codes.Code.ty, go.string] false []))), (go!"SpanContext", (some (go.signature.Signature [] false [SpanContext.ty]))), (go!"TracerProvider", (some (go.signature.Signature [] false [TracerProvider.ty]))), (go!"go.opentelemetry.io/otel/trace.tracerProvider", (some (go.signature.Signature [(go.GoType.PointerType go.bool)] false [TracerProvider.ty]))), (go!"go.opentelemetry.io/otel/trace/embedded.span", (some (go.signature.Signature [] false [])))]
   AddEvent_unfold : MethodUnfold noopSpan.ty go!"AddEvent" noopSpan.AddEvent.impl
   End_unfold : MethodUnfold noopSpan.ty go!"End" noopSpan.End.impl
+  IsRecording_unfold : MethodUnfold noopSpan.ty go!"IsRecording" noopSpan.IsRecording.impl
   RecordError_unfold : MethodUnfold noopSpan.ty go!"RecordError" noopSpan.RecordError.impl
+  SetAttributes_unfold : MethodUnfold noopSpan.ty go!"SetAttributes" noopSpan.SetAttributes.impl
+  SetStatus_unfold : MethodUnfold noopSpan.ty go!"SetStatus" noopSpan.SetStatus.impl
   ptr_AddEvent_unfold : MethodUnfold (go.GoType.PointerType noopSpan.ty) go!"AddEvent" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve noopSpan.ty go!"AddEvent"))) (App (Val (GoInstruction (GoLoad noopSpan.ty))) (Var "$r"))))
   ptr_End_unfold : MethodUnfold (go.GoType.PointerType noopSpan.ty) go!"End" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve noopSpan.ty go!"End"))) (App (Val (GoInstruction (GoLoad noopSpan.ty))) (Var "$r"))))
+  ptr_IsRecording_unfold : MethodUnfold (go.GoType.PointerType noopSpan.ty) go!"IsRecording" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve noopSpan.ty go!"IsRecording"))) (App (Val (GoInstruction (GoLoad noopSpan.ty))) (Var "$r"))))
   ptr_RecordError_unfold : MethodUnfold (go.GoType.PointerType noopSpan.ty) go!"RecordError" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve noopSpan.ty go!"RecordError"))) (App (Val (GoInstruction (GoLoad noopSpan.ty))) (Var "$r"))))
+  ptr_SetAttributes_unfold : MethodUnfold (go.GoType.PointerType noopSpan.ty) go!"SetAttributes" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve noopSpan.ty go!"SetAttributes"))) (App (Val (GoInstruction (GoLoad noopSpan.ty))) (Var "$r"))))
+  ptr_SetStatus_unfold : MethodUnfold (go.GoType.PointerType noopSpan.ty) go!"SetStatus" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve noopSpan.ty go!"SetStatus"))) (App (Val (GoInstruction (GoLoad noopSpan.ty))) (Var "$r"))))
 
 attribute [instance] noopSpan.TypeAssumptions.type_repr
   noopSpan.TypeAssumptions.underlying
@@ -1171,10 +1219,16 @@ attribute [instance] noopSpan.TypeAssumptions.type_repr
   noopSpan.TypeAssumptions.ptr_method_set
   noopSpan.TypeAssumptions.AddEvent_unfold
   noopSpan.TypeAssumptions.End_unfold
+  noopSpan.TypeAssumptions.IsRecording_unfold
   noopSpan.TypeAssumptions.RecordError_unfold
+  noopSpan.TypeAssumptions.SetAttributes_unfold
+  noopSpan.TypeAssumptions.SetStatus_unfold
   noopSpan.TypeAssumptions.ptr_AddEvent_unfold
   noopSpan.TypeAssumptions.ptr_End_unfold
+  noopSpan.TypeAssumptions.ptr_IsRecording_unfold
   noopSpan.TypeAssumptions.ptr_RecordError_unfold
+  noopSpan.TypeAssumptions.ptr_SetAttributes_unfold
+  noopSpan.TypeAssumptions.ptr_SetStatus_unfold
 
 abbrev TraceID [GooseExts] : Type := (GoArray w8 16)
 
@@ -1347,14 +1401,26 @@ class nonRecordingSpan.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCon
 (App (Val (GoInstruction (MethodResolve noopSpan.ty go!"AddEvent"))) (App (Val (GoInstruction (StructFieldGet nonRecordingSpan.ty go!"noopSpan"))) (Var "$r"))))
   End_unfold : MethodUnfold nonRecordingSpan.ty go!"End" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve noopSpan.ty go!"End"))) (App (Val (GoInstruction (StructFieldGet nonRecordingSpan.ty go!"noopSpan"))) (Var "$r"))))
+  IsRecording_unfold : MethodUnfold nonRecordingSpan.ty go!"IsRecording" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve noopSpan.ty go!"IsRecording"))) (App (Val (GoInstruction (StructFieldGet nonRecordingSpan.ty go!"noopSpan"))) (Var "$r"))))
   RecordError_unfold : MethodUnfold nonRecordingSpan.ty go!"RecordError" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve noopSpan.ty go!"RecordError"))) (App (Val (GoInstruction (StructFieldGet nonRecordingSpan.ty go!"noopSpan"))) (Var "$r"))))
+  SetAttributes_unfold : MethodUnfold nonRecordingSpan.ty go!"SetAttributes" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve noopSpan.ty go!"SetAttributes"))) (App (Val (GoInstruction (StructFieldGet nonRecordingSpan.ty go!"noopSpan"))) (Var "$r"))))
+  SetStatus_unfold : MethodUnfold nonRecordingSpan.ty go!"SetStatus" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve noopSpan.ty go!"SetStatus"))) (App (Val (GoInstruction (StructFieldGet nonRecordingSpan.ty go!"noopSpan"))) (Var "$r"))))
   ptr_AddEvent_unfold : MethodUnfold (go.GoType.PointerType nonRecordingSpan.ty) go!"AddEvent" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType noopSpan.ty) go!"AddEvent"))) (App (Val (GoInstruction (StructFieldRef nonRecordingSpan.ty go!"noopSpan"))) (Var "$r"))))
   ptr_End_unfold : MethodUnfold (go.GoType.PointerType nonRecordingSpan.ty) go!"End" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType noopSpan.ty) go!"End"))) (App (Val (GoInstruction (StructFieldRef nonRecordingSpan.ty go!"noopSpan"))) (Var "$r"))))
+  ptr_IsRecording_unfold : MethodUnfold (go.GoType.PointerType nonRecordingSpan.ty) go!"IsRecording" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType noopSpan.ty) go!"IsRecording"))) (App (Val (GoInstruction (StructFieldRef nonRecordingSpan.ty go!"noopSpan"))) (Var "$r"))))
   ptr_RecordError_unfold : MethodUnfold (go.GoType.PointerType nonRecordingSpan.ty) go!"RecordError" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType noopSpan.ty) go!"RecordError"))) (App (Val (GoInstruction (StructFieldRef nonRecordingSpan.ty go!"noopSpan"))) (Var "$r"))))
+  ptr_SetAttributes_unfold : MethodUnfold (go.GoType.PointerType nonRecordingSpan.ty) go!"SetAttributes" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType noopSpan.ty) go!"SetAttributes"))) (App (Val (GoInstruction (StructFieldRef nonRecordingSpan.ty go!"noopSpan"))) (Var "$r"))))
+  ptr_SetStatus_unfold : MethodUnfold (go.GoType.PointerType nonRecordingSpan.ty) go!"SetStatus" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType noopSpan.ty) go!"SetStatus"))) (App (Val (GoInstruction (StructFieldRef nonRecordingSpan.ty go!"noopSpan"))) (Var "$r"))))
 
 attribute [instance] nonRecordingSpan.TypeAssumptions.type_repr
   nonRecordingSpan.TypeAssumptions.underlying
@@ -1366,10 +1432,16 @@ attribute [instance] nonRecordingSpan.TypeAssumptions.type_repr
   nonRecordingSpan.TypeAssumptions.ptr_method_set
   nonRecordingSpan.TypeAssumptions.AddEvent_unfold
   nonRecordingSpan.TypeAssumptions.End_unfold
+  nonRecordingSpan.TypeAssumptions.IsRecording_unfold
   nonRecordingSpan.TypeAssumptions.RecordError_unfold
+  nonRecordingSpan.TypeAssumptions.SetAttributes_unfold
+  nonRecordingSpan.TypeAssumptions.SetStatus_unfold
   nonRecordingSpan.TypeAssumptions.ptr_AddEvent_unfold
   nonRecordingSpan.TypeAssumptions.ptr_End_unfold
+  nonRecordingSpan.TypeAssumptions.ptr_IsRecording_unfold
   nonRecordingSpan.TypeAssumptions.ptr_RecordError_unfold
+  nonRecordingSpan.TypeAssumptions.ptr_SetAttributes_unfold
+  nonRecordingSpan.TypeAssumptions.ptr_SetStatus_unfold
 
 structure noopTracerProvider [GooseExts] where
   mk ::
