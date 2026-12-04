@@ -44503,11 +44503,39 @@ nothing of grpc's touched; no axiom, `sorry`, opaque, `TrustedCode` or premise a
   over the running sum `A`; `qpRrPropPre` the scalars' part, whose defining equation `omega` needs as a hypothesis);
   `Append`'s likewise (`qpRrPropPreB`, the bytes before the strings: a separate name, both proof modules meet in the
   linking module).
-- **Left** (the pb37 lead's to assign): `RecorderResponse` (an `int64`, two optional `Proposal`s, a `bool`: `mvccpb.Event`'s
-  files, an enum and two optional `KeyValue`s, are the nearest template; the `bool` as `TxnResponse`'s `succeeded`,
-  `txnBoolSize`), `ProposerMessage.Proposal` (`RecorderResponse.Proposal`'s files with a repeated `ClientBatch` after the
-  strings: the element part as `DecideResponse`'s, `ProposerMessage.ClientBatch`'s files already closed) and
-  `ProposerMessage` (two `int64`s, an optional `Proposal`, an `int64`, a repeated `DecidedSlot`).
+- **`RecorderResponse`** (2026-12-04, helper pb37-h-qpx3, branch `pb37-qpx3/2026-12-04`): `mvccpb.Event`'s files (scratch
+  `pb37-h-qpx3/gen/ren.py`, a rename, then by hand) with the enum an `int64` (`S`, as `RecorderResponse.Proposal`'s scalars:
+  no sign extension, so the decoded size is bounded by the input, not twice it) and the flag `ClientBatchesNotFound` added
+  after the sub-messages (`boolF 4`, its size `qpRrBoolSize`, a named function for `omega`; decoded as `decide (n ≠ 0)`;
+  in `Size`/`Append` a `wp_if_destruct` on the flag after the sub-messages' cases, `EncodeBool` then `SizeVarint` or
+  `AppendVarint`, as `PutRequest`'s). The sub-messages are `Proposal`s where `Event`'s are `KeyValue`s: frozen
+  (`optQpRrProp`, `optQpRrPropFz`, `qpRrPropFz`), decoded in place (`optQpRrPropDec`), frozen after decoding by
+  `qpRrPropDecSt_freezeRo` (new: the `Proposal`'s own files only had the owned object). Unlike a `KeyValue`, a
+  `Proposal` can fail to decode (an element not UTF-8) and can fail to marshal: **a content marshals iff every present
+  `Proposal`'s `ids` are UTF-8** (`qpRrMarshals`), which the `Append` spec takes and passes to each `Proposal`'s; the
+  decoder's validity carries both the unknown fields and the UTF-8 (`qpRrPropOk`, `qpRrPropDecodeInto_ok`), so a decoded
+  content marshals (`qpRrDecodeC_valid`). Linked over `PbRecorderResponse_ProposalCodecOkLinked.lean`'s results.
+- **`ProposerMessage.Proposal`** (2026-12-04, helper pb37-h-qpx4, branch `pb37-qpx4/2026-12-04`): `RecorderResponse.Proposal`'s
+  scalars and strings with `DecideResponse`'s repeated element field (`client_batches = 5`, its elements
+  `ProposerMessage.ClientBatch`es), every file assembled from the two types' files (scratch `pb37-h-qpx4/gen/`: each
+  renamed, `ren_dr.py`/`ren_rrp.py`, then spliced by `asm_size*.py`, `asm_app.py` and by hand). The content holds both
+  lists (`ids`, `batches`); a content **marshals** iff every string is UTF-8 and every element's `Id` and messages are
+  (`qpPmPropMarshals`, the `Append` spec's premise and the round trip's). The objects are `DecideResponse`'s (`OwnP l c sc
+  ss ps`, the witness the level's flag and the elements' `qpPmPropSubFresh`) with the scalar fields and `Ids` added
+  (`qpPmPropFields`, as `RecorderResponse.Proposal`'s: the carrier holds them `↦□` with the strings `↦*□`, the owned
+  object `Ids` at some fraction, the decoded one `Ids` with its capacity). The proofs run the two templates in sequence:
+  `Size` the scalar joins and the `Ids` loop (`qpPmPropPre0`, then `qpPmProp_idsStep`) before the element loop, whose
+  starting sum is `qpPmPropPre` (scalars and strings); `Append` likewise, the bytes before the elements
+  `qpPmPropPreBI`, the element's size bound `qpPmBatchAppend_bound` over any prefix bounded by `qpPmPropPreBI_le`; the
+  second loop's index and element hypotheses renamed (`i1`/`e1` for the first) as `ConfState`'s. `DecodeField` and
+  `Decode` take `depth ≥ 3` (an element decoded at `depth - 1`). `PbProposerMessage_ProposalCodecOkLinked.lean` gives
+  `wp_PbModelDecode` and `wp_PbModelMergeFrom` for `ProposerMessage`'s `Link`.
+- **Left** (the pb37 lead's to assign): `ProposerMessage` (two `int64`s, an optional `Proposal` (as `RecorderResponse`'s,
+  so at `depth ≥ 4`), an `int64`, a repeated `DecidedSlot`). `RecorderResponse`'s files carry a decoded `Proposal`'s
+  UTF-8 (`qpRrPropOk`, `qpRrPropDecodeInto_ok`); if `ProposerMessage`'s need the same of a decoded
+  `ProposerMessage.Proposal`, it needs a decoded `ClientBatch`'s `Id` and messages UTF-8, which
+  `PbProposerMessage_ClientBatchWire.lean` does not state yet (its `qpPmBatchDecodeC_valid` gives the unknown fields
+  only; its decoder checks both).
 
 
 ## The protobuf boundary's stage S4.3 batch E, the response side: the leaves at every depth, `ResponseOp` and `TxnResponse` (2026-12-03 · #37 S4.3 · branch `pb37-s43e/2026-12-03`, helpers pb37-h-s43e3 and pb37-h-s43e4)

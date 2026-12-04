@@ -26,6 +26,34 @@ One entry per defect, newest first, in this format:
   `EXTS`, `etc/gen-init.py` `vars`).
 - **Decision.** Coordinator-E, #80 7401879591 (plan §§1-4, 6-8) and 7401951927 (§5).
 
+## 2026-12-04: `grpcInit` does not say what `errIllegalHeaderWrite` holds, which the server stream's `SendHeader` returns (#81 stage A11, helper sa4 of the grpc lead)
+
+- **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
+  `isPkgInit grpc`; its proof is grpc's generated initializer (`etc/gen-init.py`, main tree and QuePaxa).
+- **Defect.** `SendHeader` (the grpc model's `model_transport.go`) returns the package variable
+  `errIllegalHeaderWrite` when the header was already sent (reachable: `Write` checks `headerSent` under `hdrMu`, then
+  releases it before calling `SendHeader(nil)`); with no fact for its cell, no proof can load it.
+- **Evidence.** The stage A11 proof of `serverTransportStream.SendHeader`.
+- **Change.** `grpcInit` gains, read-only for good, `∃ e, errIllegalHeaderWrite ↦□ e` with `e` not nil, carrying a
+  gRPC status (`hasGRPCStatus`) and a `*status.Error` pointer (`status.Error(codes.Internal, …)`'s post; its translated
+  initializer, never written after it). Inserted before the `defaultServerOptions` conjunct; `NewServer`'s pattern
+  shifted. No axiom, sorry or opaque.
+- **Decision.** The grpc lead (lead 4), approval (1) of 2026-12-04 for A11-A13.
+## 2026-12-04: `srvTransIs` does not say what the served connection's stats handler is, which the server stream's `writeHeaderLocked` and `WriteStatus` call (#81 stage A11-A13, helper sa4 of the grpc lead)
+
+- **Spec.** `Proof/google_golang_org/grpc/InvGrpcSrvConn.lean` (`srvTransIs`, read by the server transport's specs:
+  `serverTransport.{write,writeHeaderBlock,Close,Drain,drainReads,Peer}`, `serverTransportStream.streamContextErr`);
+  `Spec/google_golang_org/grpc/newServerTransport.lean` (its producer). SpecPlan: no counterpart; unchanged.
+- **Defect.** `srvTransIs t … sc γ` holds the `stats` field read-only (`sc.stats`) but no fact about it, and the
+  stream's `writeHeaderLocked`/`WriteStatus` call `s.st.stats.HandleRPC(…)` when it is not nil (the model's
+  `model_transport.go`): no proof can make that call.
+- **Evidence.** The stage A11/A12 proofs (`writeHeaderLocked`).
+- **Change.** `srvTransIs` also holds `⌜sc.stats = nil⌝ ∨ grpcStatsHandlerOk sc.stats` (persistent, last conjunct);
+  `newServerTransport.spec` takes it of its `sh` argument as a premise (its caller, the server's `handleRawConn`, has
+  it from `srvStatsIs_ok`: the server's stats handler is nil, its one handler, or a `*combinedHandler` over handlers
+  with it). The other specs over `srvTransIs` are unchanged in text; no top-level statement changes.
+- **Decision.** The grpc lead (lead 4), decision (1) for A11-A13: approved as proof-internal (no axiom's statement
+  reaches `srvTransIs`: checked by grep).
 ## 2026-12-04: `otelgrpc.NewServerHandler`'s axiom puts no condition on its options: false for a nil option, and for options carrying user code (#81, review r22; helper otelopt of the grpc lead)
 
 - **Spec.** `Spec/go_opentelemetry_io/contrib/instrumentation/google_golang_org/grpc/otelgrpc/NewServerHandler.lean` (the
@@ -14777,3 +14805,30 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retired).
 - **Decision.** Approved by coordinator-E, #50 7399957543 (the restatement of
   `notes/axiom-review/semver-parse.md`, verbatim).
+## 2026-12-04: `memBucketsOk` defined (B1); `Recover.spec` takes B6′, `Recover.specFolded`'s owned case B9
+
+- **Spec.** `membership.memBucketsOk`/`clusterImageOk` (`InvRest.lean`; an opaque of the cluster `c` with no law
+  until this entry), and through it the axioms `membership.RaftCluster.Recover.wp_proof` (premise) and
+  `membership.clusterImageOk_restModel.wp_proof` (post); the pending hypothesis `Recover.specFolded`; the proved
+  specs `EtcdServer.applySnapshot.specSnapM`, `applyAll.specSnapM`, `bootstrappedCluster.Finalize.spec`.
+- **Defect.** No fact the `Recover` proof needs follows from an opaque with no law; and defined over the buckets
+  alone (as it must be), the opaque's docstring clauses about `c` (its local member among the members; the static
+  cluster's members with the directory's peer URLs) are lost, which makes `Recover.wp_proof` false at the
+  statement level: an image without the local member loads in Go and breaks `rcLocalIn`; an image with other peer
+  URLs makes `Members()` contradict `bootOk`'s persistent `Hmembers`. The ids-only premise B6 (as ruled on #50
+  7368519976) blocks the first, not the second.
+- **Evidence.** `notes/axiom-review/membuckets-def.md` (`examples/axiomcx/membucketsdef`, `TestImageFactsNotInDefinition`
+  (a), (b); `TestDefImagesRecover`, `TestKeyIdMismatch`, `TestInvalidUTF8`); `notes/recover-proof.md`, "B1 (2026-12-04)".
+- **Change.** `memBucketsOk ms mem rem cl` the packet's five clauses (`c` dropped: `clusterImageOk r ms`), with
+  `apply.clusterDowngradeKey`, `apply.MemberM.utf8Ok`. **B6′**: `Recover.spec` takes `∀ k, (mem' !! k).map
+  peerURLs = (mem !! k).map peerURLs` (the image's members the in-memory ones, by id and peer URLs), and so does
+  `specFolded`'s shared case; its docstring and `notes/membership-plan.md` name its limit (static membership:
+  `MemberUpdate` breaks it; to be generalized with the membership work). **B9**: `specFolded`'s owned case takes
+  `(mem' !! lid).isSome ∧ size mem' ≤ 2^62`. Discharges, all proved, no new trust: `applySnapshot.specSnapM`
+  gains `hpeer` (the image's members `r0`'s by peer URLs), from `snapRecv_imageR`/`snapRecv_imageOnR` (now also
+  returning it, from the model lemma `committed_peerURLs_eq`: the rest model's members' peer URLs at any committed
+  log are the boot log's), with `applyAll.specSnapM`'s members premise widened from ids to peer URLs
+  (`restReplay_memPeers`, `srvRestR_img`); `Finalize.spec`'s restart premise gains B9, from `bootClusterImageR`'s
+  premises (`restModel_local_size`). Trust: −1 opaque (`membership.memBucketsOk`).
+- **Decision.** Approved by coordinator-E, #50 7402647883 (the packet, with B6′ and B9; the limit recorded as a
+  named limit).

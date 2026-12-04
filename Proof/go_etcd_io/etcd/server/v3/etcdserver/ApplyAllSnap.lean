@@ -73,7 +73,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) := by
   intro s γ ci TM E ρ γr b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
-    sa ag r0 rtm hrtP hany hag hgi hi61 hboot hAL hcia hids hraft hc0 hch hlog0 hγn hnI hbase hns
+    sa ag r0 rtm hrtP hany hag hgi hi61 hboot hAL hcia hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
   cases hM : E.authMode with
   | any => exact absurd hM hany
@@ -155,8 +155,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     have hai0 : uint.Z ag = uint.Z γr.raft.ai0 + A.length := by
       rw [hraft]; have := hAL; word
     imod snapRecv_imageR γr.raft.raft γr E sv.Metadata'.Index' ag D d A x cl _ hraft hc0 hch hlog0
-        hai0 hgi hboot hRO r0 hids $$ Hkvi Himg Hka HRS Hrc
-      with ⟨Hka, HRS, %A', %u, #HA', %Hif, #Him0, #HCp0⟩
+        hai0 hgi hboot hRO r0 hpeers $$ Hkvi Himg Hka HRS Hrc
+      with ⟨Hka, HRS, %A', %u, #HA', %Hif, %Hpeer, #Him0, #HCp0⟩
     icases kvApplied_facts γr.raft γr.kv A x $$ Hka with ⟨Hka, %HxA⟩
     -- the auth mode off (the run's), the KV's ghost state jumps to the image's log
     imod authOn_false_of_off s γ ci TM E ρ γr ρ.wait x A $$ [$Hsrv $HKV $Hka] with ⟨%Hoff, HKV, Hka⟩
@@ -216,7 +216,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
         (by rw [Hoff]; exact Hif.nolease) hbr hlp γp
         hrb stp γd γt
         (srvImage γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm halbi hmbP
-        Hif.hmemb _ Hif.himg γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
+        Hif.hmemb _ Hif.himg Hpeer γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
         cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
         Hif.pre (by rw [Hoff]; exact Hif.hA') (by rw [Hoff, imageLeasesAtM_false]; exact Hif.hlease)
         (by rw [hraft]) Hmo (by rw [hoff]; simp) (by rw [hoff]; exact Hif.hauthb) γnc γn q hns
@@ -695,8 +695,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   have hai0 : uint.Z ag = uint.Z γr.raft.ai0 + A.length := by
     rw [hraft]; have := hAL; word
   imod snapRecv_imageOnR γr.raft.raft γr E sv.Metadata'.Index' ag D d A x cl _ _ hkb hraft hc0 hch
-      hlog0 hai0 hgi hboot hRO r0 hids $$ Hkvi Himg Hka HRS Hrc
-    with ⟨Hka, HRS, %A', %u, #HA', %Hif, #Him0, #HCp0⟩
+      hlog0 hai0 hgi hboot hRO r0 hpeers $$ Hkvi Himg Hka HRS Hrc
+    with ⟨Hka, HRS, %A', %u, #HA', %Hif, %Hpeer, #Him0, #HCp0⟩
   -- the applied log's model and compaction revision (`-1`, a mode-on log compacts nothing; the
   -- apply thread's too, `srvApplyKVOn_crev`)
   iunfold kvAppliedOn at Hka
@@ -766,7 +766,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       al ast lp cl x A r0 hRO A' u HxA Hif.hst
       (by rw [hon]; exact Hif.nolease) hbr hlp γp hrb stp γd γt
       (srvImageOn γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm
-      halbi hmbP Hif.hmemb _ Hif.himg γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
+      halbi hmbP Hif.hmemb _ Hif.himg Hpeer γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
       cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
       Hif.pre (by rw [hon]; exact Hif.hA') (by rw [hon]; exact Hif.hlease) (by rw [hraft]) Hmo hany
       (by rw [hM]; exact ⟨⟨halbi.2.1, halbi.2.2.1, halbi.2.2.2⟩, Hif.hauthI,

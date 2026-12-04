@@ -239,7 +239,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrStreamDone ⟨#_, #MerrStreamDone⟩
   -- translated initializer of errIllegalHeaderWrite))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rerrIllegalHeaderWrite -
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rerrIllegalHeaderWrite ⟨%HneIHW, -, -, %HtyIHW, %HlIHW, -, %HgsIHW⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   -- translated initializer of errTransportClosing))
   -- translated initializer of transportFailureCodes))
@@ -385,6 +385,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   ipersist HEnableTracing
   ipersist Hhttp2ErrCodeNames
   ipersist Shttp2ErrCodeNames
+  ipersist HerrIllegalHeaderWrite
   ipersist HerrStreamDone
   ipersist HerrHeaderListTooLarge
   ipersist HerrMalformedFrame
@@ -437,6 +438,8 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   · iexists _; iframe Hhttp2ErrConvTab Shttp2ErrConvTab
   isplitl []
   · iexact HgrpcStatusDetailsBinHeader
+  isplitl []
+  · iexists _; iframe HerrIllegalHeaderWrite; ipureintro; exact ⟨HneIHW, HgsIHW, fun ii h => ⟨HtyIHW ii h, HlIHW ii h⟩⟩
   isplitl []
   · iexists _; iframe Hhttp2ErrCodeNames Shttp2ErrCodeNames
   iexists _; iframe HdefaultServerOptions

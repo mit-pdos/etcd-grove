@@ -182,6 +182,9 @@ ROOTS += ['github_com.mit_pdos.etcd_grove.examples.osfs.crashlog',
 # (2026-12-03) bbolt's self-checking workload over the network (examples/bbolt/netscw): its server
 # and checker machines' package (no package variable: fact `True`)
 ROOTS.append('github_com.mit_pdos.etcd_grove.examples.bbolt.netscw')
+# (2026-12-04) bbolt's workload restricted to etcd's API (examples/bbolt/etcdapi, etcd-grove#88): its
+# server and checker machines' package (no package variable: fact `True`)
+ROOTS.append('github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi')
 # (WAL W4c, 2026-11-12, until 2026-11-15) the WAL robustness tester was a root here; it is the part
 # `WalTester/`'s now (`wt_inits`), and the WAL reaches the closure through the server
 # Packages of the closure still without a `wp_initialize'` (their facts are assumed: notes/STATUS.md,
@@ -5506,6 +5509,24 @@ _G['finish'][_i:_i] = ([l for x in ['errStreamDone', 'errHeaderListTooLarge', 'e
                         for l in ['isplitl []', f'· iexists x{x}; iframe H{x} M{x}']] +
                        ['isplitl []', '· iexists _; iframe Hhttp2ErrConvTab Shttp2ErrConvTab',
                         'isplitl []', '· iexact HgrpcStatusDetailsBinHeader'])
+
+# (#81 stage A11, helper sa4, 2026-12-04; approved by the grpc lead) and, read-only for good,
+# `errIllegalHeaderWrite`'s `*status.Error` (its `status.Error` post's pure part), which `SendHeader` returns
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 stage A11, 2026-12-04)
+`errIllegalHeaderWrite` holds a non-nil `*status.Error` with a gRPC status, read-only for good;
+`resolver`'s registry is frozen''')
+assert '(#81 stage A11, 2026-12-04)' in _G['doc']
+_G['before']['errIllegalHeaderWrite'] = [
+    'try wp_auto',
+    'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rerrIllegalHeaderWrite '
+    '⟨%HneIHW, -, -, %HtyIHW, %HlIHW, -, %HgsIHW⟩',
+    '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist HerrIllegalHeaderWrite']
+_i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
+_G['finish'][_i:_i] = ['isplitl []',
+                       '· iexists _; iframe HerrIllegalHeaderWrite; ipureintro; '
+                       'exact ⟨HneIHW, HgsIHW, fun ii h => ⟨HtyIHW ii h, HlIHW ii h⟩⟩']
 
 # (#81 group C, helper c5, 2026-12-04, third; authorized by the grpc lead) and, read-only for good,
 # `http2ErrCodeNames` (its literal's names, `grpcHttp2ErrCodeNames`), which `errCodeString` indexes
