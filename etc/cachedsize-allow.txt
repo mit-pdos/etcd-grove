@@ -8,6 +8,12 @@ code Code/go_etcd_io/etcd/server/v3/storage/wal.lean encoder.encode.impl 1
 # grpc's codecV2.Marshal: proto.Size(v), then a UseCachedSize Marshal/MarshalAppend of the same v
 # (every level it reads refreshed by that Size)
 model models/grpc/encoding/proto/proto.go Marshal 1
+# (#81 K-a1, 2026-12-04) the same codecV2.Marshal, translated with its body and proved
+# (grpc.encoding.proto.codecV2__Marshal.wp_proof: proto.SizePbOwned/SizePbFresh first, then the cached
+# marshal of the same message over ownCFresh/pbCacheFresh)
+code Code/google_golang_org/grpc/encoding/proto.lean codecV2.Marshal.impl 1
+# its proof: cachedSizeOpts is the options' value (the literal it allocates), for the cached specs it applies
+spec Proof/google_golang_org/grpc/encoding/proto/codecV2__Marshal.lean grpc.encoding.proto.codecV2__Marshal.wp_proof 4
 # the specs: the two witness consumers (pbCacheFresh), and walpb.Record's cached specs (no message field)
 spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedPb.lean proto.MarshalAppendCachedPb.spec 2
 spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedRecord.lean cachedSizeOpts 1
