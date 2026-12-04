@@ -44766,6 +44766,23 @@ premise added. Schemas in `TYPES_ETCD` (`PbSchemaEtcd.lean` regenerated); each t
   `PbMember.lean`, as `PutResponse`'s `optKv`): decoding merges into the present member
   (`memberDecodeInto (c.member.getD memberEmpty)`, `memberDecodeInto_uf`/`_valid`), `MergeFrom` merges `src`'s into it
   (allocated empty if nil), and the content marshals iff the member (if present) and every element do.
+- **The `AuthRole` permission types** (pb37-h-s43o, branch `pb37-s43o/2026-12-04`), all three over `authpb.Permission`'s
+  shape: **`AuthRoleRevokePermissionRequest`** (`string role = 1`, `bytes key = 2`, `bytes range_end = 3`; flat) is
+  `Permission`'s files with its enum a proto3 `string` (a content marshals iff `role` is UTF-8, which `Append`'s spec and
+  the round trip take); its wire file is `AuthUserChangePasswordRequest`'s with the second and third strings `bytes`
+  (unchecked), its `Append` proof `AuthUserChangePasswordRequest`'s string with `DeleteRangeRequest`'s `bytes` fields,
+  its `Size`/`MergeFrom` `Permission`'s joins with the string's field (`wp_string_len`). **`AuthRoleGetResponse`**
+  (`Header`, `repeated authpb.Permission perm = 2`) is `LeaseLeasesResponse`'s files with `Permission` elements (no UTF-8
+  condition: a content always marshals); the element pieces (`permRep*`, `permFz`, `permDecSt_freeze`, `permsFz_agree`,
+  `permsDec_freeze`, `permFresh_acc_step`, `pbSchemaOf_perm`) are written in its own files, not moved into
+  `Permission`'s (one client so far), and `permDecSt_freeze` persists `Permission`'s two byte slices too.
+  **`AuthRoleGrantPermissionRequest`** (`string name = 1`, `authpb.Permission perm = 2`) is `AuthUserAddRequest`'s files
+  without `Password` and `HashedPassword`, the sub-message `Permission` in `UserAddOptions`' place (`optGrPerm*`,
+  `grPermDecSt_freeze`, `grPermDecodeInto_*`: names apart from `AuthRoleGetResponse`'s, since a module may one day import
+  both). A `Permission` decodes to at most twice its bytes (its enum), so both containers' step and decoded size bounds
+  carry a factor 2 (`authRoleGetResp_permRec_le`, as `WatchResponse`'s events; `optLenSize_le` at `2 * m` with
+  `varintSize_two`), still `size ≤ 2 * bytes` as `PbCodecOk` asks; `Permission`'s `Append` takes its byte slices from its
+  frozen cells (`permCells`' existential), so the containers' `Append` proofs open them.
 
 
 ## The process environment is the Linux extension's state, not core GooseLang's (2026-12-04 · Upamanyu's ruling via coordinator-E on #80 · branch `issue80-env-fsext`)
