@@ -164,8 +164,8 @@ theorem memberAreasFresh_left (d : GoString) : memberAreasFresh (GF := GF) d ⊢
 /-- **The widening only weakens the precondition**: `wal.bootRes cfg ⊢ wal.bootResLeftD cfg`. -/
 theorem wal.bootRes_bootResLeftD (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     wal.bootRes (GF := GF) cfg ⊢ wal.bootResLeftD cfg := by
-  iintro H
-  icases (wal.bootRes_iff cfg).1 $$ H with ⟨%hw, Ha⟩
+  refine (wal.bootRes_iff cfg).1.trans ?_
+  iintro ⟨%hw, Ha⟩
   unfold wal.bootResLeftD
   isplitr
   · ipureintro; exact hw
