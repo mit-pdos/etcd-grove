@@ -21,11 +21,9 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **`NotFound`'s body**, `"404 page not found"` and the newline `http.Error` adds. -/
-def http.notFoundBody : List w8 := go!"404 page not found" ++ [W8 10]
-
 /-- `http.NotFound(w, r)` before any write (`server.go:2394`, go1.27.3: `Error(w, "404 page not
-found", StatusNotFound)`): the status `404` and the body `notFoundBody`, which the protocol must
+found", StatusNotFound)`): the status `404` and the body `http.notFoundBody` (`Boundary.lean`, #84's: `"404 page not found"` and
+the newline `http.Error` adds), which the protocol must
 admit; the request `r` is not read. -/
 def http.NotFound.spec (H : http.HttpNet GF) : Prop :=
   ∀ (wr : GoInterface) (r : Loc) (a : GoString) (R : http.HReq) (γk : GName),
