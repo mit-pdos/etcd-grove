@@ -42,11 +42,12 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.client.v3.concurrency.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 namespace go_etcd_io.etcd.client.v3.concurrency
 
 theorem wp_initialize'_lb [HasExt reflectExt]
-    (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.concurrency get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
@@ -123,7 +124,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [HasExt reflectExt]
-    (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.concurrency get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}

@@ -58,7 +58,13 @@ theorem fsStep_val {o : String} {v : val} {h : GMap Loc (NonAtomic val)} {st : O
     {e' : Expr} {h' : GMap Loc (NonAtomic val)} {st' : OsState} (hM : o ≠ "Mmap")
     (hF : o ≠ "Flock") (hO : o ≠ "OfdLock")
     (hs : FsStep o v h st () e' h' st' ()) : (toVal e').isSome := by
-  obtain ⟨hs, -, -⟩ := fsStepV_of_ne hM hs
+  by_cases hGe : o = "Getenv"
+  · subst hGe
+    rcases hs with ⟨hs, -, -⟩ | ⟨hm, -⟩ | ⟨-, k, -, rfl, -, -⟩
+    · simp [IsFsStep] at hs
+    · exact absurd hm (by decide)
+    · rfl
+  obtain ⟨hs, -, -⟩ := fsStepV_of_ne hM hs hGe
   unfold IsFsStep at hs
   split at hs <;> (try simp only at hs) <;>
   repeat' (first

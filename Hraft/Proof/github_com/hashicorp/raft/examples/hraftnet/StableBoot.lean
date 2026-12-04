@@ -35,18 +35,18 @@ over `G` whose Go context is `lctx` (given by its components), `e` is safe from 
 package state. -/
 theorem stableBootWp_of [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (e : Expr)
     (σ : state) (Q : IProp GF)
-    (H : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lenv : GoString → GoString) (Lheap : NaHeapGS Loc val GF)
+    (H : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
         (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
-      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
       Q ⊢ ownGoState ∅ -∗ WP e @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}) :
     StableBootWp e σ Q := by
   intro L hL
-  obtain ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩ := L
+  obtain ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩ := L
   dsimp only at hL
   subst hL
   iintro HQ - Hgs -
   imodintro
-  iapply H Lexts Lenv Lheap Lgs Lthr Lcr $$ HQ Hgs
+  iapply H Lexts Lheap Lgs Lthr Lcr $$ HQ Hgs
 
 end boot
 
