@@ -44921,3 +44921,33 @@ opaque, `TrustedCode` or premise added.
   (`AuthRoleGrantPermissionRequest`'s shape, its string a `uint64`).
 - **The size-cache argument** (`etc/cachedsize-allow.txt`): each new spec listed with its template's argument,
   unchanged; three code entries moved chunks with the retranslation.
+
+## IRR step 1, continued: `RequestHeader` and `Attributes` (2026-12-04 · #37 IRR · branch `pb37-irr2/2026-12-04`, helper pb37-h-irr2)
+
+Two more of `InternalRaftRequest`'s leaves get `PbCodecOk` and `PbOwnedOk`, proved and closed over the methods' proofs
+(`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only). As before, no trusted text touched (`proto.MarshalIRR`,
+`apply.irrDecodeRest`, `irrDecode`, `IRRModel`, `IrrWire` unchanged), nothing registered, no axiom, `sorry`, opaque,
+`TrustedCode` or premise added.
+
+- **`RequestHeader`** (`uint64 ID = 1; string username = 2; uint64 auth_revision = 3`): from `DowngradeRequest`'s files
+  (batch I, an enum and a string), not from `Member`'s (the draft of pb37-h-irr1): the enum became a `uint64`
+  (`MoveLeaderRequest`'s varint lemmas, `ofNat_uint`, `varSize_ofNat_le`) and a third field was added in every file by
+  copying the first field's blocks (wire model and decoder, objects, `Size`'s third join, `Append`'s, `DecodeField`'s
+  and `MergeFrom`'s third blocks, `CodecOk`'s struct). Edits scripted (scratch `pb37-h-irr2/py/rh_*.py`); the files
+  built at the second attempt (an `infixl` `++` in a `rcases` pattern, an extra `omega`). The decoded size bound keeps
+  the template's factor 2 (`reqHeaderDecodeC_size`; the flat generator's `uint64` types state it so too).
+- **`Attributes`** (`string name = 1; repeated string client_urls = 2`): `Member`'s files moved to `membershippb` and
+  cut down (`ID`, `ClientURLs`, `IsLearner` dropped from every file; `name` renumbered 2 -> 1, `peerURLs` renamed
+  `clientUrls`, 3 -> 2; `Fields` now carries one slice). The singular-field lemmas `Member` had for
+  `MemberAddResponse` (`attrsDecodeInto_uf`/`_valid`/`_size'`, `attrsFz`, `attrsDecSt_freeze`, `optAttributes*`) are
+  kept: they are what `ClusterMemberAttrSetRequest` needs. Its decoded size is at most its bytes (factor 1).
+  `cp2.py`'s package move renamed `membershippb` to `attrsshippb` (the prefix `member` inside the package name),
+  fixed by a sed: a tool bug to remember when the source prefix is a substring of the destination package.
+- **Not done** (READY-partial): `ClusterMemberAttrSetRequest` (`uint64 member_ID = 1; Attributes member_attributes =
+  2`). No single template fits: `AuthRoleGrantPermissionRequest` has the shape (field 1 a scalar, field 2 an optional
+  sub-message) but its `Permission` has no strings, so it marshals on its own string; here the parent marshals iff the
+  sub-message's strings are UTF-8 (`∀ a, c.memberAttributes = some a → attrsStrValid a`), as `MemberAddResponse`'s
+  `member` (`memberAddRespStrValid`, its round trip and `Append`'s premise passed down). Plan: `AuthRoleGrantPermissionRequest`'s
+  files with field 1 a `uint64` (as `RequestHeader`'s `ID`, no UTF-8) and `Permission` -> `Attributes` (`perm*` ->
+  `attrs*`, `optPermission` -> `optAttributes`), the strings' validity taken from `MemberAddResponse`'s `member`
+  pieces. Then step 2, IRR itself.
