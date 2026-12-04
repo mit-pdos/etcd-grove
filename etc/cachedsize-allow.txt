@@ -929,3 +929,9 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionRequest__P
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelAppend.lean AuthRoleGetResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelSize.lean AuthRoleGetResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelSize.lean AuthRoleGetResponse.PbModelSize.specOwned 1
+# AuthRoleGrantPermissionRequest (string Name; sub-message authpb.Permission Perm): AuthUserAddRequest's argument,
+# unchanged (its files without Password, HashedPassword; the sub-message Permission, frozen as UserAddOptions is;
+# its Size recomputes from the sub-message's cached size only under its witness) (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelAppend.lean AuthRoleGrantPermissionRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelSize.lean AuthRoleGrantPermissionRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelSize.lean AuthRoleGrantPermissionRequest.PbModelSize.specOwned 1
