@@ -54,7 +54,7 @@ section results
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
-variable [encoding.json.Assumptions] [sync.Assumptions] [reflect.Assumptions] [HasExt reflectExt]
+variable [encoding.json.Assumptions] [sync.Assumptions] [reflect.Assumptions]
 
 theorem getCodec.wp : getCodec.spec (GF := GF) (hG := hG) :=
   getCodec.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
@@ -74,18 +74,18 @@ theorem marshalAny.wp : marshalAny.spec (GF := GF) (hG := hG) := marshalAny.wp_p
 
 theorem Marshal.wp : Marshal.spec (GF := GF) (hG := hG) := Marshal.wp_proof marshalAny.wp
 
-theorem elemCodec.wp : elemCodec.spec (GF := GF) (hG := hG) :=
+theorem elemCodec.wp [HasExt reflectExt] : elemCodec.spec (GF := GF) (hG := hG) :=
   elemCodec.wp_proof reflect.wp_New reflect.Value.wp_Interface
 
-theorem ptrCodec.wp : ptrCodec.spec (GF := GF) (hG := hG) :=
+theorem ptrCodec.wp [HasExt reflectExt] : ptrCodec.spec (GF := GF) (hG := hG) :=
   ptrCodec.wp_proof reflect.wp_Zero reflect.Value.wp_Interface reflect.rtype.wp_Kind
     reflect.rtype.wp_Elem elemCodec.wp
 
-theorem unmarshalElems.wp : unmarshalElems.spec (GF := GF) (hG := hG) :=
+theorem unmarshalElems.wp [HasExt reflectExt] : unmarshalElems.spec (GF := GF) (hG := hG) :=
   unmarshalElems.wp_proof reflect.wp_ValueOf reflect.Value.wp_Kind reflect.Value.wp_Type
     reflect.rtype.wp_Kind reflect.rtype.wp_Elem ptrCodec.wp
 
-theorem Unmarshal.wp : Unmarshal.spec (GF := GF) (hG := hG) :=
+theorem Unmarshal.wp [HasExt reflectExt] : Unmarshal.spec (GF := GF) (hG := hG) :=
   Unmarshal.wp_proof getCodec.wp valid.wp unmarshalElems.wp
 
 theorem endsInNumber.wp : endsInNumber.spec (GF := GF) (hG := hG) := endsInNumber.wp_proof
