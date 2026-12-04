@@ -1,7 +1,7 @@
 /-
-`(*etcdserverpb.DeleteRangeResponse).PbModelDecodeField(b, num, typ, depth)` (#37 S4.3, by the S4.1 recipe): `delRangeRespStep` (a
-sub-message's bytes decoded into it, allocated empty if nil, by its `PbModelDecode` at `depth - 1`); at
-`depth ≥ 2`, so that the sub-message's decode is not refused for depth. Lean-first.
+`(*etcdserverpb.DeleteRangeResponse).PbModelDecodeField(b, num, typ, depth)` (#37 S4.3): one record's value decoded into a
+`DeleteRangeResponse` being decoded, at a non-zero depth (`delRangeRespStepD (depth - 1)`: a sub-message's bytes decoded into it,
+allocated empty if nil, by its `PbModelDecode` at `depth - 1`, which fails at 0). Lean-first.
 -/
 module
 
@@ -25,12 +25,12 @@ variable [sem : go.Semantics]
 /-- See the file header. -/
 abbrev DeleteRangeResponse.PbModelDecodeField.spec : Prop :=
   ∀ (l : Loc) (c : DelRangeRespC) (b : GoSlice) (dq : DFrac) (bs : List w8) (num typ depth : w64),
-  uint.nat num < 2 ^ 29 → uint.nat typ < 8 → 2 ≤ uint.nat depth →
+  uint.nat num < 2 ^ 29 → uint.nat typ < 8 → 1 ≤ uint.nat depth →
   {{ delRangeRespDecSt (GF := GF) l c ∗ b ↦*{dq} bs }}
     (App (App (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.DeleteRangeResponse.ty
       @!! go!"PbModelDecodeField")) (Val #b)) (Val #num)) (Val #typ)) (Val #depth))
   {{ (k : w64) (ok : Bool), RET (PairV #k #ok); b ↦*{dq} bs ∗
-      match delRangeRespStep c (uint.nat num) (uint.nat typ) bs with
+      match delRangeRespStepD (uint.nat depth - 1) c (uint.nat num) (uint.nat typ) bs with
       | none => ⌜ok = false⌝ ∗ ∃ c', delRangeRespDecSt l c'
       | some (c', r) => ⌜ok = true ∧ uint.nat k = bs.length - r.length⌝ ∗ delRangeRespDecSt l c' }}
 
