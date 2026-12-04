@@ -27,6 +27,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.Deployment
 public import Net.Statement.DistBridgeExts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NetExtsCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeLevels
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
 
 @[expose] public section
 
@@ -104,6 +105,7 @@ distinct by `WellFormed`), on a malformed one at none; each machine's `FsInit` f
 theorem etcd_safe_nocrash_of_boot (HS : EtcdBootNC) (HB : EtcdBootNCBad) :
     etcd_robust_nocrash.spec := by
   intro _ _ _ _ _ d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips
+  refine etcdNetExts_robust ?_
   have HI := etcdNetExts_initP g (machines d σs σc σn)
     (fun m hm => machines_fsInit Hσs.2 Hσc.2 Hσn.2 Hσs.1 hm)
   intro hfresh hg hl
@@ -204,6 +206,7 @@ machines do not; on a well-formed deployment at its addresses, on a malformed on
 machine's `FsInit` from `ServerStart`/`ClientStart`. -/
 theorem etcd_safe_of_boot (HS : EtcdBootC) (HB : EtcdBootCBad) : etcd_robust.spec := by
   intro _ _ _ _ _ d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips
+  refine etcdNetExts_robust ?_
   have Hfs : ∀ m, m ∈ servers d σs ++ (clients d σc ++ nodeMachines d σn) →
       Fs.FsInit (extLocal Fs.fsExt m.2.world) := fun m hm =>
     machines_fsInit Hσs.2 Hσc.2 Hσn.2 Hσs.1 (by simpa [machines, List.append_assoc] using hm)

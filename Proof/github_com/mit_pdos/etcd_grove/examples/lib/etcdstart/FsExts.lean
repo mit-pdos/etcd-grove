@@ -35,6 +35,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Spec.go_etcd_io.bbolt.CrashPremise
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.W1
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Codec
+public import Robustness.FsEnv
 
 @[expose] public section
 
@@ -116,6 +117,18 @@ theorem etcdCQ_exists {st st' : Fs.OsState} (hok : Fs.Tests.CacheOk st) (hc : Fs
   ⟨Fs.Tests.durCrash st st', Fs.Tests.durCrash_machine hok hc, bbolt.boltCrashWhole_durCrash _,
     w1_durCrash _ st st'⟩
 
+/-- **The environment assumptions of etcd's deployments**, on each step of an execution (their
+statements' `RobustWithAssumption etcdEnvAssumption`, over each extension's own semantics:
+`etcdNetExtsReal`, `etcdFsExtsReal`; since 2026-12-04, #50): no file operation returns an I/O error
+where it could succeed (`NoIoErr allIo`), no `flock`, `mmap` or `munmap` fails (`NoMapLockErr allIo`),
+both on every file and path (`etcdSQ`), and every crash keeps a validating meta page of bbolt's `db`
+files whole and the WAL's accepted frames as of one moment (`etcdCQ`: `bbolt.BoltCrashDb`,
+`WalFs.W1 walCodec`). Until then the statements were over the file extension's semantics restricted
+by them (`etcdFsSem`), now a proof device (`etcdstart/EnvTransfer.lean`). -/
+abbrev etcdEnvAssumption [GooseExts] [GooseSemantics] [GoGlobalContext] [ElemExt Fs.fsExt] :
+    List Expr → DistCfg → DistCfg → Prop :=
+  Robustness.FsEnvAssumption etcdSQ etcdCQ
+
 /-- The file extension's semantics here: its steps restricted by `etcdSQ`, its crashes by `etcdCQ` (C★,
 2026-11-29; until then not restricted). Until S3e the extension's own (`Fs.fs_semantics`, no premise). -/
 @[reducible] def etcdFsSem : ExtSemantics Fs.fsExt := Fs.fsSemWithS etcdSQ etcdCQ
@@ -139,6 +152,25 @@ theorem etcdFsNoErr : letI := etcdFsSem; backend.FsNoErrAll := by
 
 /-- Their ghost state: each extension's own. -/
 @[reducible] def etcdFsExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, reflect_interp, ⟨⟩)⟩
+
+/-- **The etcd examples' semantics, as their statements take it**: each extension's own (the request
+ids' issue record's, the Linux file extension's, `Fs.fs_semantics`, reflection's), no step removed; the
+statements cover the executions that satisfy `etcdEnvAssumption` (2026-12-04, #50). -/
+@[reducible] def etcdFsExtsReal : GooseSemantics :=
+  ⟨(idIssue_semantics, Fs.fs_semantics, reflect_semantics, ⟨⟩)⟩
+
+set_option linter.defProp false in
+/-- The statements' programs have the Linux file extension, at its own semantics (by computation). -/
+@[reducible] def etcdFsExtsReal_hasFs :
+    letI := etcdFsExtsReal; letI := etcdFsExtsInterp; letI : ExtSemantics Fs.fsExt := Fs.fs_semantics; HasExt Fs.fsExt :=
+  letI := etcdFsExtsReal; letI := etcdFsExtsInterp; letI : ExtSemantics Fs.fsExt := Fs.fs_semantics
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
+set_option linter.defProp false in
+/-- The statements' programs have the issue record (by computation). -/
+@[reducible] def etcdFsExtsReal_hasIdIssue : letI := etcdFsExtsReal; letI := etcdFsExtsInterp; HasExt idIssueExt :=
+  letI := etcdFsExtsReal; letI := etcdFsExtsInterp
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
 attribute [local instance] etcdFsExtsSemantics etcdFsExtsInterp etcdFsSem
 

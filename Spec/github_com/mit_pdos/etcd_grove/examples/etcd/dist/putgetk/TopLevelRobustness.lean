@@ -16,8 +16,9 @@ endpoint is valid) is putget's: a `Put` of `k` with `v`, a `Get` of `k`, a panic
 `v`; an error from any step ends it without the check. **In every execution** of Perennial's distributed
 semantics over the net extension (any interleaving of the machines' threads; every fault the net extension
 allows: bytes delayed, a direction cut at any read or write, a dial refused; a partition is such an
-execution) of fewer than `bound` steps along which each machine keeps fewer than `threads` threads, **no
-thread of any machine is stuck or has an unrecovered panic** (`Robust`). The client panics if the `Get`
+execution) of fewer than `bound` steps along which each machine keeps fewer than `threads` threads and every
+step satisfies `putget_safe`'s environment assumptions, **no thread of any machine is stuck or has an
+unrecovered panic** (`RobustWithAssumption etcdEnvAssumption`, judged against the extensions' own semantics). The client panics if the `Get`
 after an acknowledged `Put` returns another value, so it never does.
 
 **Not vacuous**: `TestNonVacuity` (`examples/etcd/dist/putgetk`) runs the deployment over seeded random
@@ -51,8 +52,8 @@ colliding id prefixes); `TestMemberIDEtcd`: `MemberID` is etcd's id on 3000.
   do not describe): the members' check also computes the ids with `crypto/sha1`, whose `Sum` panics
   under `fips140=only`.
 
-**The step bound** is `putget_safe`'s, `2 ^ 28 - 1` (until perennial#690). **What the semantics assumes**
-(not premises): `putget_safe`'s.
+**The step bound** is `putget_safe`'s, `2 ^ 28 - 1` (until perennial#690). **The environment assumptions**
+(`etcdEnvAssumption`) and what the semantics assumes: `putget_safe`'s.
 
 **Trusted gap**: the binaries (`cmd/{member,client}`) parse their arguments; the parsing is not translated,
 so member `i`'s boot program is `Member` applied to `i` and the two address lists as Go slice literals
@@ -79,8 +80,8 @@ namespace etcd_putgetk_dist
 
 open Robustness go_etcd_io.raft.v3 etcd_putget_dist
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet
 
 /-- **`putgetK_safe`** (see the file header): the deployment of one member machine per peer address and
 one client machine, none of which crashes, is robust for every configuration: no thread of any machine is
@@ -110,7 +111,8 @@ def putgetK_safe.spec : Prop :=
     -- the `fips140` GODEBUG setting unset or `off` (raft's `crypto/rand` initializer; `crypto/sha1`, the members' check)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
       crypto.fips140.godebugFips140 = go!"off"),
-    Robust [] (system peers clients σs σc) g (threads := 2 ^ 28) (bound := 2 ^ 28 - 1)
+    RobustWithAssumption etcdEnvAssumption [] (system peers clients σs σc) g (threads := 2 ^ 28)
+      (bound := 2 ^ 28 - 1)
 
 end etcd_putgetk_dist
 end EtcdGrove

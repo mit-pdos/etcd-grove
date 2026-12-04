@@ -24,6 +24,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.A
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Defs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Shares
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
 
 @[expose] public section
 
@@ -71,6 +72,7 @@ def EtcdKvBootNC : Prop :=
 `etcdBootNCBad_holds`. -/
 theorem etcd_kv_safe_nocrash_of_boot (HS : EtcdKvBootNC) : etcd_kv_safe_nocrash.spec := by
   intro _ _ _ _ _ d Hscope boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips
+  refine etcdNetExts_robust ?_
   have HI := etcdNetExts_initP g (machines d σs σc σn)
     (fun m hm => machines_fsInit Hσs.2 Hσc.2 Hσn.2 Hσs.1 hm)
   intro hfresh hg hl

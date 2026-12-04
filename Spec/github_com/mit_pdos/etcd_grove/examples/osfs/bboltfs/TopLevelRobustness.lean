@@ -13,6 +13,7 @@ states it (to audit); the proof is in
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.TopLevelDefs
+public import Robustness.FsEnv
 
 @[expose] public section
 
@@ -30,24 +31,21 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode github_com.mit_pdos.
 
 open Fs
 
-attribute [local instance] fsExts fsExtsInterp
-
-local instance : GooseSemantics := fsExtsSemanticsWithS AnyStep P1
-
-local instance : ExtSemantics fsExt := fsSemWithS AnyStep P1
-
-local instance : HasExt fsExt := fsExtsWithS_hasFs AnyStep P1
+attribute [local instance] fsExts fsExtsInterp fsExtsSemantics fsExts_hasFs
 
 section adequacy
 
 variable [GoGlobalContext] {GF : BundledGFunctors}
 
-/-- **`bootCrashSafety` as a robustness statement** (`Robustness.Robust`,
-`Robustness/Statement.lean`), under P1's semantics: the program alone on one machine that may
-crash at any step and restart, a fresh Go process (`Robust`'s premise), its files as on disk, its
-directory a root with no `db` in it: in every execution of fewer than `2 ^ 63` steps along which
+/-- **`bootCrashSafety` as a robustness statement** (`Robustness.RobustWithAssumption`,
+`Robustness/Statement.lean`), under P1 as an environment assumption on crashes (`FsEnvAssumption
+AnyStep P1`: every step of the file extension, every crash that keeps P1; until 2026-12-04 the file
+extension's semantics restricted by it, `fsSemWithS AnyStep P1`, #50): the program alone on one machine
+that may crash at any step and restart, a fresh Go process (`Robust`'s premise), its files as on disk,
+its directory a root with no `db` in it: in every execution of fewer than `2 ^ 63` steps along which
 fewer than `2 ^ 30` threads are live at once (`Robust`'s thread bound, the one minibolt's proof
-needs), no thread is stuck and none has an unrecovered panic. (Until 2026-11-24 the step bound was
+needs) and every crash keeps P1, no thread is stuck and none has an unrecovered panic, judged against
+the file extension's own semantics (`fsExtsSemantics`). (Until 2026-11-24 the step bound was
 `2 ^ 30 - 1`: the crash adequacy theorem took the thread bound of every execution, which only the
 step count bounded; Perennial's `goose_crash_adequacy_below` takes it along the execution.) -/
 def bootCrashRobust.spec : Prop :=
@@ -57,8 +55,8 @@ def bootCrashRobust.spec : Prop :=
     (Hinit : FsInit (extLocal fsExt σ.world))
     (Hdir : ∃ j, (dir, j) ∈ (extLocal fsExt σ.world).fs.roots)
     (Hnone : (extLocal fsExt σ.world).lookup (dir ++ go!"/db") = none),
-    Robustness.Robust [(boot dir, σ)] [] g (threads := 2 ^ 30)
-      (bound := 2 ^ 63)
+    Robustness.RobustWithAssumption (Robustness.FsEnvAssumption AnyStep P1) [(boot dir, σ)] [] g
+      (threads := 2 ^ 30) (bound := 2 ^ 63)
 
 end adequacy
 end osfs_bboltfs

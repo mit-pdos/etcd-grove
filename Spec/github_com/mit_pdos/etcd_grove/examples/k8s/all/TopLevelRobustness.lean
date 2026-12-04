@@ -46,6 +46,20 @@ member (as leaseexpiryN's `cluster k`, P6).
 name; against the tag the statement gains the instance argument `` (dropped since, 2026-11-24, Go-model overlays S6), and its
 semantics the net extension; the network's initial state is `Robust`'s own premise.)
 
+**The environment assumptions** (`etcdEnvAssumption`, `Proof/.../examples/lib/etcdstart/FsExts.lean`, on
+every step of the execution; the statement is over each extension's own semantics, `etcdNetExtsReal`, and
+an execution that takes a step they exclude is covered up to that step; until 2026-12-04 the file
+extension's semantics restricted by them, `etcdFsSem`, #50): no file operation returns an I/O error where
+it could succeed (`NoIoErr`; a write at ext4's largest file size may still fail with `EFBIG`, which the
+proof shows is never reached) and no `flock`/`mmap`/`munmap` error (`NoMapLockErr`); the crash conditions
+(`etcdCQ`) are vacuous: the machine does not crash. **The Iris assumptions `Hprem₁`/`Hprem₂`** (the
+clusters' `bootstrap` contracts) are triples of the program logic, and stay stated over the semantics
+the triples are proved in, the file extension restricted by the same conditions (`etcdNetExtsSemantics`,
+`letI` in their types): a triple over the restricted semantics and one over the real semantics are
+different facts, and the proof uses the former, as before 2026-12-04. So this statement alone keeps the
+restricted semantics (`Fs.fsSemWithS etcdSQ etcdCQ`) in the definitions it is written in, through these
+two hypotheses only.
+
 **The `fips140` setting** (a premise on the machines' initial state, the plain line before the
 conclusion): every process is launched with `GODEBUG`'s `fips140` setting unset or `off`
 (`crypto.fips140.godebugFips140`, Perennial's opaque text of the setting). The model has one
@@ -89,8 +103,8 @@ open Iris Iris.BI go_etcd_io.raft.v3
 
 section adequacy
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet
+attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet
 
 variable [go_gctx : GoGlobalContext]
 
@@ -98,7 +112,8 @@ variable [go_gctx : GoGlobalContext]
 the file header): the program alone on one machine that never crashes, a fresh Go process (`Robust`'s
 premise), under `k8s_safe_single_process`'s other hypotheses (its boot premises `Hprem₁`/`Hprem₂` at every `n` with
 `n + 1 ≤ 2 ^ 48`, as `etcd_robust`'s): in every execution of fewer than `2 ^ 48` steps along
-which fewer than `2 ^ 28` threads are live, no thread is stuck and none has an unrecovered panic. -/
+which fewer than `2 ^ 28` threads are live and every step satisfies etcd's environment assumptions
+(`etcdEnvAssumption`), no thread is stuck and none has an unrecovered panic. -/
 def k8s_robust_single_process.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.all.Assumptions]
@@ -120,9 +135,13 @@ def k8s_robust_single_process.spec : Prop :=
       (k8sProgAddrs k₁ k₂))
     (HDs : dataDirsAbsent (k8sProgram k₁ clients ops watchers wops n₁ k₂ n₂)
       (k8sProgDirs k₁ k₂))
+    -- (Iris, over the semantics the program logic's triples are proved in: the file extension restricted
+    -- by the environment assumptions, `etcdNetExtsSemantics`; see the file header)
     (Hprem₁ : ∀ n : Nat, n + 1 ≤ 2 ^ 48 → ∀ hG : HeapGS .hasLC k8sGF,
+      letI := etcdNetExtsSemantics;
       ⊢ k8s_etcd3N.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₁) n ids ps ctxs boot)
     (Hprem₂ : ∀ n : Nat, n + 1 ≤ 2 ^ 48 → ∀ hG : HeapGS .hasLC k8sGF,
+      letI := etcdNetExtsSemantics;
       ⊢ k8s_compactorN.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₂) n ids' ps'
           ctxs' boot')
     (σ : state) (g : GlobalState) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
@@ -138,7 +157,7 @@ def k8s_robust_single_process.spec : Prop :=
     -- redirects with `301`, which the models do not describe; `net.http.godebugHttpmuxgo121`, the
     -- setting's opaque text)
     (net.http.godebugHttpmuxgo121 ≠ go!"1") →
-    Robustness.Robust [] [(k8sProgram k₁ clients ops watchers wops n₁ k₂ n₂, σ)] g
+    Robustness.RobustWithAssumption etcdEnvAssumption [] [(k8sProgram k₁ clients ops watchers wops n₁ k₂ n₂, σ)] g
       (threads := 2 ^ 28) (bound := 2 ^ 48)
 
 end adequacy

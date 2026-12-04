@@ -4,7 +4,8 @@ Lean-first (no Rocq counterpart).
 # Satisfiability witnesses of a top-level statement's premises
 
 A top-level statement (`def X.spec : Prop`, `Spec/**/TopLevelRobustness.lean`) is
-`∀ binders, Robust crashing stable g threads bound`. If its premises, together with `Robust`'s own
+`∀ binders, Robust crashing stable g threads bound` (or `RobustWithAssumption step_assumption crashing
+stable g threads bound`, with the same antecedents). If its premises, together with `Robust`'s own
 antecedents (fresh machines in their extensions' initial states, `RobustStart`), cannot all hold,
 the statement is vacuous. `premise_sat% X.spec` is the proposition that they can:
 older examples prove it by a theorem (no gate requires one: CLAUDE.md, "Top-level results and trust")
@@ -20,7 +21,8 @@ statement. Walking `X.spec`'s `∀` binders in order:
 * data binders (`σ`, `g`, `k`, `dir`, …) become `∃`;
 * premises (binders whose type is a `Prop`) become conjuncts;
 * a `let` is substituted into what follows;
-* the conclusion `Robust crashing stable g threads bound` becomes `RobustStart crashing stable g`.
+* the conclusion `Robust crashing stable g threads bound` (or `RobustWithAssumption step_assumption
+  crashing stable g threads bound`) becomes `RobustStart crashing stable g`.
 
 Some binders are **left out** (with every binder whose type depends on one left out; a binder
 kept may not depend on one left out):
@@ -136,11 +138,18 @@ meta partial def premiseSatOf (drop : List Name) (dropped : Array FVarId) (e : E
     -- a `let` in the statement (`let addrs := …; Robust …`): substituted
     premiseSatOf drop dropped (b.instantiate1 v)
   | _ =>
-    unless e.isAppOf ``Perennial.Robustness.Robust do
-      throwError "premise_sat%: the statement's conclusion is not `Robust …`:{indentExpr e}"
     let args := e.getAppArgs
     let lvls := e.getAppFn.constLevels!
-    return (mkAppN (mkConst ``Perennial.Robustness.RobustStart lvls) (args.extract 0 (args.size - 2)), #[])
+    if e.isAppOf ``Perennial.Robustness.Robust then
+      return (mkAppN (mkConst ``Perennial.Robustness.RobustStart lvls) (args.extract 0 (args.size - 2)), #[])
+    -- `RobustWithAssumption`'s arguments are `Robust`'s with the environment assumption after the Go
+    -- context (`[GooseExts] [GooseSemantics] [GoGlobalContext] [lctx] step_assumption crashing stable g
+    -- threads bound`): its antecedents are `Robust`'s
+    if e.isAppOf ``Perennial.Robustness.RobustWithAssumption && args.size == 10 then
+      return (mkAppN (mkConst ``Perennial.Robustness.RobustStart lvls)
+        (args.extract 0 4 ++ args.extract 5 8), #[])
+    throwError "premise_sat%: the statement's conclusion is not `Robust …` or \
+      `RobustWithAssumption …`:{indentExpr e}"
 
 /-- `premise_sat% X.spec` (optionally `without [h, …]`): the premises of the statement `X.spec`
 are satisfiable together with `Robust`'s antecedents (see the file header). -/

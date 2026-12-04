@@ -11,10 +11,13 @@ stuck and none has an unrecovered panic). The tester runs alone on one machine t
 step and restart. The tester checks the WAL against its oracle and panics on a violation, so its
 robustness is the WAL's crash correctness as `Main` checks it (`notes/wal-units/tester.md`).
 
-Its semantics is the file extension's restricted by `tSQ` (no I/O error, no lock or mapping error,
-on any file or path) and `tQ` (a crash keeps no CRC collision in the WAL's images): `tExtsSem`,
-`WalTester/Proof/.../TopLevelDefs.lean`. That semantics' `initLocal` is the default (`True`), so the file
-state as on disk (`FsInit`) is a premise here, as in the osfs examples.
+Its semantics is the file extension's own (`fsExtsSemantics`), and its **environment assumptions**
+(`FsEnvAssumption tSQ tQ`, on every step of the execution; an execution that takes a step they exclude is
+covered up to that step) are `tSQ` (no I/O error where a success exists, no lock or mapping error, on any
+file or path: `NoIoErr`, `NoMapLockErr`; a write at ext4's largest file size may still fail with `EFBIG`)
+and `tQ` (a crash keeps no CRC collision in the WAL's images), `WalTester/Proof/.../TopLevelDefs.lean`.
+(Until 2026-12-04 the file extension's semantics restricted by them, `tExtsSem`, #50.) The file state as
+on disk (`FsInit`) is a premise here, as in the osfs examples.
 
 The premises, all start state: the file state as on disk (`Hinit`, `hRe`), the area and the oracle's
 directory two distinct roots of the tree (`hr`, `ho`, `hne`), and the first boot's facts (`Hfirst`). The
@@ -25,7 +28,7 @@ Go `int` and the WAL spends one receipt per step); `tThreads` (`tStepBound + 1`)
 execution within the step bound never has that many live threads).
 
 Trusted: the translations of the tester, `durable`, the WAL and the packages they call; the packages'
-`Assumptions`; the file extension's semantics with `tSQ` and `tQ`; and the axioms `#print axioms
+`Assumptions`; the file extension's semantics and the environment assumptions `tSQ` and `tQ`; and the axioms `#print axioms
 etcd_wal_safe` lists (`etc/tcb-collections/wal-safe.txt`; `proto.UnmarshalWalRecordE.wp_proof` no more
 since 2026-12-03, a theorem over the protobuf model's code).
 
@@ -44,6 +47,7 @@ module
 
 public import WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.TopLevelDefs
 public import Robustness.Statement
+public import Robustness.FsEnv
 
 @[expose] public section
 
@@ -55,7 +59,7 @@ namespace etcd_wal
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.raft.v3 Fs WalEnc WalFs
 
-attribute [local instance] fsExts fsExtsInterp tExtsSem tFsSem tFsSemOk tHasFs tSat tSatL
+attribute [local instance] fsExts fsExtsInterp fsExtsSemantics fsExts_hasFs
 
 section statement
 -- the premises are named for the reader
@@ -66,7 +70,8 @@ variable [GoGlobalContext]
 may crash at any step and restart, a fresh Go process (`Robust`'s premise), its file state as on disk,
 the area and the oracle directory two distinct roots (`e.jr`, `e.jo` of the roots `e.R`) and the first
 boot's facts (`tFirst`: no WAL in the area, no oracle file): in every execution of fewer than
-`tStepBound` steps no thread is stuck and none has an unrecovered panic. -/
+`tStepBound` steps every step of which satisfies the environment assumptions (`FsEnvAssumption tSQ tQ`),
+no thread is stuck and none has an unrecovered panic. -/
 def etcd_wal_safe.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.go_uber_org.zap.Assumptions]
@@ -88,7 +93,8 @@ def etcd_wal_safe.spec : Prop :=
     (hr : (e.area, e.jr) ∈ e.R) (ho : (e.orDir, e.jo) ∈ e.R) (hne : e.jo ≠ e.jr)
     (Hfirst : tFirst e ((extLocal fsExt σ.world).fs.treeDur, [])),
     (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
-    Robustness.Robust [(bootWal e.area e.orDir, σ)] [] g (threads := tThreads) (bound := tStepBound)
+    Robustness.RobustWithAssumption (Robustness.FsEnvAssumption tSQ tQ) [(bootWal e.area e.orDir, σ)] []
+      g (threads := tThreads) (bound := tStepBound)
 
 end statement
 

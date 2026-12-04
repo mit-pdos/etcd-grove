@@ -11,15 +11,17 @@ the member's client address, a `Put` of `k` with `v`, a `Get` of `k`, a panic un
 semantics over the net extension (any interleaving of the two machines' threads; every fault the net
 extension allows: bytes delayed, a direction cut at any read or write, a dial refused; a partition is
 such an execution) of fewer than `putgetSteps` (`2 ^ 48`) steps along which each machine keeps fewer than
-`putgetThreads` (`2 ^ 28`) threads, **no thread of either machine is stuck or has an unrecovered panic** (`Robust`). The client
-panics if the `Get` after an acknowledged `Put` returns another value, so it never does.
+`putgetThreads` (`2 ^ 28`) threads **and every step satisfies the environment assumptions below**, **no thread of
+either machine is stuck or has an unrecovered panic** (`RobustWithAssumption`, judged against the extensions' own
+semantics, `etcdNetExtsReal`). The client panics if the `Get` after an acknowledged `Put` returns another value, so it
+never does.
 
 **The premises.** The deployment's addresses are any strings that Go strings can be (`Hlp`, `Hlc`: shorter than
 `2 ^ 63 - 1` bytes, for `AddrOk`'s loop): the programs check them (`AddrOk`, the net extension's `addrOk`;
 the member also that they differ) and return at once on a bad one, so their validity is not a premise. The
 network's and the machines' net states at start (no connection, no listener) are `Robust`'s own
 `extsInitGlobal`/`extsInitLocal`, so not premises either; each machine's files as on disk (`FsInit`, in
-`MemberFiles` and `ClientFiles`: `Robust`'s own initial-state premise does not give it at `etcdFsSem`), and
+`MemberFiles` and `ClientFiles`), and
 the member machine's data directory and WAL area empty (`MemberFiles`). Carried over from the
 in-process `putget` (`Spec/.../examples/etcd/putget/Main.lean`) until discharged: `bootstrap`'s results
 (`BootFacts`, and since 2026-11-24 `BootGo1`: the member id, its peers' contexts, its directory and
@@ -56,9 +58,14 @@ bound. The step bound is `putgetSteps = 2 ^ 48`, the single-process `etcd_all`'s
 with its write-back budget at `2 ^ 48 - 1`. (Until 2026-11-24 the bound was `2 ^ 28 - 1`: `goose_dist_adequacy` bounded the threads by
 `n + 2`, so the step bound was the server specs' thread bound.)
 
-**What the semantics assumes** (not premises): the file extension at `etcdFsSem` (no file system call
-fails, on the member's machine); the request ids' issue record keyed by heap address (sound here: no
-machine crashes).
+**The environment assumptions** (`etcdEnvAssumption`, on every step of the execution, on both machines;
+an execution that takes a step they exclude is covered up to that step; until 2026-12-04 the file
+extension's semantics restricted by them, `etcdFsSem`, #50): no file operation returns an I/O error where
+it could succeed (`NoIoErr`: `EIO`, `ENOSPC`, `EDQUOT`, `EINTR` and the like; a write at ext4's largest file
+size may still fail with `EFBIG`, which the proof shows is never reached); no `flock`, `mmap` or `munmap`
+error (`NoMapLockErr`); and every crash keeps bbolt's validating meta pages whole and the WAL's accepted
+frames as of one moment (`BoltCrashDb`, `W1`; vacuous here: no machine crashes). **What the semantics
+assumes**: the request ids' issue record keyed by heap address (sound here: no machine crashes).
 
 **Trusted gap**: the binaries (`cmd/{member,client}`) pass their arguments to `Member`/`Client`; the
 parsing is not translated, so the boot programs are the functions applied to the addresses' Go strings
@@ -83,12 +90,13 @@ namespace etcd_putget_dist
 
 open Robustness go_etcd_io.raft.v3
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet
 
 /-- **`putget_safe`** (see the file header): the deployment of one member machine and one client machine,
-neither of which crashes, is robust: no thread of either machine is stuck or has an unrecovered panic, so
-the client's `Get` after an acknowledged `Put` returns the `Put`'s value. -/
+neither of which crashes, is robust under etcd's environment assumptions (`etcdEnvAssumption`): in every
+execution they cover, no thread of either machine is stuck or has an unrecovered panic, so the client's
+`Get` after an acknowledged `Put` returns the `Put`'s value. -/
 def putget_safe.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Assumptions]
@@ -115,7 +123,8 @@ def putget_safe.spec : Prop :=
     (HEnv : (extLocal Fs.fsExt σm.world).env go!"ETCD_VERIFY" = go!"")
     -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
     (Hbinlog : ∀ σ ∈ [σm, σc], (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!""),
-    Robust [] (system peer client σm σc) g (threads := putgetThreads) (bound := putgetSteps)
+    RobustWithAssumption etcdEnvAssumption [] (system peer client σm σc) g (threads := putgetThreads)
+      (bound := putgetSteps)
 
 end etcd_putget_dist
 end EtcdGrove

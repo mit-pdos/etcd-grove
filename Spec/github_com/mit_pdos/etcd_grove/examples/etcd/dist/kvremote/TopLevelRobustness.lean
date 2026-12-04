@@ -14,8 +14,10 @@ the two cannot drift apart. It is the weaker variant, so it has the longer name.
 machine of its own, and per workload (all of kind `kv`) an orchestrator machine (`client.Orchestrator`:
 `kvremote.Orch`, porcupine's check of txnlin's model) and its client machines (`client.NodeDeployment`:
 `kvremote.Node`, each a clientv3 client of the members' client addresses). No machine crashes. **In every
-execution** of Perennial's distributed semantics over `etcdNetExts` with fewer than `etcdSteps` steps,
-along which every machine keeps fewer than `etcdThreads` live threads, **no thread of any machine is stuck
+execution** of Perennial's distributed semantics over `etcdNetExts` (each extension's own semantics,
+`etcdNetExtsReal`) with fewer than `etcdSteps` steps, along which every machine keeps fewer than
+`etcdThreads` live threads and every step satisfies etcd's environment assumptions (`etcdEnvAssumption`,
+the full statement's), **no thread of any machine is stuck
 or has an unrecovered panic**. The orchestrator panics if its linearizability check fails, so the check
 never fails.
 
@@ -43,8 +45,8 @@ namespace etcd_dist
 
 open Robustness go_etcd_io.raft.v3
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet
 
 /-- **`etcd_kv_safe_nocrash`** (M1; see the file header): `etcd_robust_nocrash.spec` at the deployments
 whose workloads are all `kv` and whose members run with auth off. -/
@@ -68,7 +70,8 @@ def etcd_kv_safe_nocrash.spec : Prop :=
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
       crypto.fips140.godebugFips140 = go!"off"),
-    Robust [] (machines d σs σc σn) g (threads := etcdThreads) (bound := etcdSteps)
+    RobustWithAssumption etcdEnvAssumption [] (machines d σs σc σn) g (threads := etcdThreads)
+      (bound := etcdSteps)
 
 end etcd_dist
 end EtcdGrove

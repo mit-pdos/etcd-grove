@@ -37,10 +37,14 @@ structs, `net.FieldAssumptions`, until the Go-model overlays S6, 2026-11-24, tra
 models' gRPC and HTTP traffic does not go through the net extension, so its closed network does not
 cover it), (b) the program's own connections to them are its verified or trust-boundary clients'.
 
-**What the file semantics assumes** (`etcdNetExts`, `Proof/.../examples/lib/etcdstart/NetExts.lean` and
-`FsExts.lean`, and the file extension's `GooseLang/Ext/Fs/Impl.lean`; not premises of the statement, part
-of the semantics it is stated over): no file operation fails with an I/O error (no `ENOSPC`, no `EIO`), and at
-every `open(2)` the process holds fewer descriptors than its `RLIMIT_NOFILE`. At the bound the process
+**The environment assumptions** (`etcdEnvAssumption`, `Proof/.../examples/lib/etcdstart/FsExts.lean`, on
+every step of the execution; the statement is over each extension's own semantics, `etcdNetExtsReal`, and
+an execution that takes a step they exclude is covered up to that step; until 2026-12-04 the file
+extension's semantics restricted by them, `etcdFsSem`, #50): no file operation returns an I/O error where
+it could succeed (no `ENOSPC`, no `EIO`: `NoIoErr`; a write at ext4's largest file size may still fail with
+`EFBIG`, which the proof shows is never reached), no `flock`/`mmap`/`munmap` error (`NoMapLockErr`), and at
+every `open(2)` the process holds fewer descriptors than its `RLIMIT_NOFILE` (the crash conditions,
+`etcdCQ`, are vacuous: the machine does not crash). At the bound the process
 runs up to 301 members in one process, so a deployment the theorem describes has room for every
 member's WAL (each preallocates a 64 MB segment, `wal.SegmentSizeBytes`: about 19 GB at the bound, plus
 the members' bbolt files) and a descriptor limit above all members' files and sockets (rafthttp keeps
@@ -109,16 +113,16 @@ open Iris Iris.BI go_etcd_io.raft.v3
 
 section adequacy
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet
+attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet
 
 variable [go_gctx : GoGlobalContext]
 
 /-- **`etcd_restart_safe_single_process` as a robustness statement** (`Robustness.Robust`, `Robustness/Statement.lean`; see
 the file header): the program alone on one machine that never crashes, a fresh Go process (`Robust`'s
 premise), under `etcd_restart_safe_single_process`'s other hypotheses: in every execution of fewer than `2 ^ 48` steps
-along which fewer than `2 ^ 28` threads are live, no thread is stuck and none has an unrecovered
-panic. -/
+along which fewer than `2 ^ 28` threads are live and every step satisfies etcd's environment assumptions
+(`etcdEnvAssumption`), no thread is stuck and none has an unrecovered panic. -/
 def etcd_restart_robust_single_process.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.all.Assumptions]
@@ -157,7 +161,7 @@ def etcd_restart_robust_single_process.spec : Prop :=
     (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- (wal-link P2) the members' WAL areas exist at start and hold no WAL
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (etcdProgDirs k₅)),
-    Robustness.Robust [] [(etcdProgram k₅, σ)] g
+    Robustness.RobustWithAssumption etcdEnvAssumption [] [(etcdProgram k₅, σ)] g
       (threads := 2 ^ 28) (bound := 2 ^ 48)
 
 end adequacy

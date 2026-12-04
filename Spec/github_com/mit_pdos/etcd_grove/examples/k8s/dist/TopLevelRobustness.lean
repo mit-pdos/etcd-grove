@@ -3,7 +3,9 @@
 # `k8s/dist`: the distributed Kubernetes theorem
 
 **One statement**, `k8s_robust_nocrash.spec` (`k8s_safe_nocrash`, no machine crashing), over etcd-dist's
-fixed bundle `etcdNetExts` (`[idIssueExt, fsExt at etcdFsSem, netExt, reflectExt]`).
+fixed bundle `etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt]`, each extension's own semantics,
+`etcdNetExtsReal`), for the executions that satisfy etcd's environment assumptions
+(`RobustWithAssumption etcdEnvAssumption`, below).
 
 **For every deployment** of one etcd cluster and the two Kubernetes workloads over it (Go's
 `dist.Deployment`, `examples/k8s/dist`) -- `k ≥ 1` members, each running etcd-dist's
@@ -67,8 +69,14 @@ deployments, refuses malformed ones, and the real path runs.
 No function contract is a premise: each is a per-function axiom in the function's own file, or a
 theorem.
 
-**What the semantics assumes** (not premises): the file extension at `etcdFsSem` (no file operation fails
-with an I/O error, no `flock`/`mmap` error); the request ids' issue record of `idIssueExt` (no machine
+**The environment assumptions** (`etcdEnvAssumption`, on every step of the execution, on every machine;
+an execution that takes a step they exclude is covered up to that step; until 2026-12-04 the file
+extension's semantics restricted by them, `etcdFsSem`, #50): no file operation returns an I/O error where
+it could succeed (`NoIoErr`: `EIO`, `ENOSPC`, `EDQUOT`, `EINTR` and the like; a write at ext4's largest file
+size may still fail with `EFBIG`, which the proof shows is never reached); no `flock`, `mmap` or `munmap`
+error (`NoMapLockErr`); and every crash keeps bbolt's validating meta pages whole and the WAL's accepted
+frames as of one moment (`BoltCrashDb`, `W1`; vacuous here:
+no machine crashes). **What the semantics assumes**: the request ids' issue record of `idIssueExt` (no machine
 crashes here, so no restart's generator is in question); the feature gates' environment assumption
 (`Proof/k8s_io/apiserver/pkg/util/feature/Gate.lean`).
 
@@ -106,8 +114,8 @@ namespace k8s_dist
 
 open Robustness go_etcd_io.raft.v3
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet
 
 /-- **`k8s_safe_nocrash`** (see the file header): every deployment of an etcd cluster and of the two
 Kubernetes workloads over it (the store's and the compactor's orchestrators and client machines), no
@@ -135,7 +143,8 @@ def k8s_robust_nocrash.spec : Prop :=
     -- deployment compute the member ids, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
       crypto.fips140.godebugFips140 = go!"off"),
-    Robust [] (machines d σs σo σn) g (threads := etcd_dist.etcdThreads) (bound := etcd_dist.etcdSteps)
+    RobustWithAssumption etcdEnvAssumption [] (machines d σs σo σn) g (threads := etcd_dist.etcdThreads)
+      (bound := etcd_dist.etcdSteps)
 
 end k8s_dist
 end EtcdGrove
