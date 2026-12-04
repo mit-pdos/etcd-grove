@@ -15,8 +15,9 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   sealed `initLeft` (`Spec/go_etcd_io/bbolt/ApiInitLeft.lean`, `etc/api/bbolt.txt`: an additive API change).
 - **Narrower than the design's §3.1 on purpose:** no torn first `Save` in the blank WAL (inside `NewServer` no
   `Save` runs). The P6 split (S6) needs the torn case: widen then, after S2 settles `Unsaved`'s completeness.
-- **Review: survives** the attacks tried (by reading; table in the trusted note §4). Open: R1 (`walAbsent` admits a
-  `wal.tmp`?), R2 (does a `bootOk` row pin the backend file's txid?).
+- **Review: survives** the attacks tried (by reading; table in the trusted note §4). **R1, R2 settled (B4-3):** a
+  `wal.tmp` leftover is admitted (by `walAreaRes`, not `walAbsent`; Go's `Create`/`Discard` remove it); no `bootOk`
+  row pins the backend file's txid or bytes (only `D`'s facts, which leftovers meet). §1/§2 unchanged.
 - **(D): D2** (a restart-contract case inside t7's case-2 `mb` work), text in the trusted note §5.
 - **No new `examples/osfs/semantics` example** needed (§6).
 - **Build: NOT yet confirmed.** `BootLeft.lean`/`ApiInitLeft.lean` were sent to fk-lean1 (`remote-build.sh --pin 8ca9

@@ -174,7 +174,7 @@ branch reads nothing of the leftovers (`Finalize` with no WAL only sets the id a
 ## 4. Adversarial review (the `axiom` skill, compact: by reading, no counterexample program)
 
 **Verdict: survives the attacks tried** (2026-12-04, budget-limited: no Go test or Lean counterexample was attempted,
-since no attack produced a candidate panic). Two items are checked only as far as noted (R1, R2).
+since no attack produced a candidate panic). R1 and R2, open at S1, are settled below (B4-3): no change.
 
 | # | Attack | Why it fails |
 |---|---|---|
@@ -190,13 +190,32 @@ since no attack produced a candidate panic). Two items are checked only as far a
 | 10 | cross-world (`crossWorld` check) | no pure equation about an opaque function of a pointer: `initLeft` is a predicate on bytes, `namesIn` on a names map |
 | 11 | resources created from nothing by `bootOk` (a crash token, the directories' claims) | `walAreaBlankA` carries `walCrashTok` and the root's whole call permission (½ + `walFilesR`'s ½, one key per root); the leftover directories' whole names claims are in the precondition |
 
-- **R1 (not checked here):** that `walAreaFresh`'s `walAbsent` admits a `wal.tmp` leftover (the design's reading,
-  `notes/etcd-crash-b4.md` §3.1). If it does not, the `Discard`-then-crash state (fresh-looking area with `wal.tmp`)
-  is outside (A); that makes the crash side (S4/S6) unable to produce (A) there, not the axiom false.
-- **R2 (not checked here):** `bootOk`'s post rows that might record the backend file as newly created (a txid or size
-  fact). The post is unchanged; a meta-only or initialized leftover file has a larger txid than a fresh one. If some
-  `bootOk` row fixes the file's txid, the meta-only/`∅` disjuncts need it restated; S3's re-proof of
-  `memberGen_boot.law` over `bootOk` would show it. Not a panic either way.
+- **R1 settled (B4-3, 2026-12-04): admitted; no change to §1/§2.** Go: `Create` removes a leftover `<dir>.tmp`
+  before anything else (`wal.go:140-147`: `fileutil.Exist(tmpdirpath)` then `os.RemoveAll`, plus a deferred
+  `RemoveAll`), and so does `Discard` (`unsaved.go:105-107`) before renaming the WAL onto it. Lean: the `wal.tmp`
+  leftover is not in `walAbsent` (ghost: `walDirIs dir none`, the WAL map, `wal/Ghost.lean:553`) but in the area's
+  names claim `walAreaRes` (`wal/CreateDefs.lean:149-170`): `N` holds every `nm.<sfx>` of a WAL name
+  (`nm.tmp`, `tmpName`, `:62`), whose current entry is any (only `SubCover`: the program holds the claims of whatever is under it, and `ClRanked`:
+  those claims acyclic, so that `RemoveAll` applies; the docstring: `nm.tmp` "holding anything", explicitly "a leftover of a `Create` a crash interrupted"), and
+  `Create.spec` meets it (`Spec/.../storage/wal/Create.lean:65-70`: `Exist(dir.tmp)`/`RemoveAll(dir.tmp)` exact,
+  "whatever a crash left there", ledger 2026-11-22). `walAreaFreshA` and `walAreaBlankA` both carry `walAreaRes`,
+  so (A) and (B) both admit it: the `Discard`-then-crash state and the crash inside `Create` before its rename
+  (the rename itself, not yet synced, may also be lost: `wal.tmp` whole and no `wal`, the same state).
+- **R2 settled (B4-3, 2026-12-04): no `bootOk` row pins the backend file's txid, size or bytes; the widening
+  stands as drafted.** `bootOk` (`InvBoot.lean:310-570`) speaks of the backend only through: `Hnew`
+  (`backend.newPostK`, `backend/InvNew.lean:169-186`: `isBackend`, the stop channels, `bViewC … (vData P (D,
+  ⟨∅, W64 0⟩))`, whose `⟨∅, W64 0⟩` is the empty write buffer, not a txid (`Model2.lean:246`), the hook, the
+  reader slots, `fkCl`, claim tokens: bbolt's txid, pages and freelist are inside `isBackend`, existential);
+  `BParams` (`Model2.lean:57-65`: bucket table, hook flags, limit; no file field); `Hpath`/`Hbfile` (the path's
+  claim and name, not contents); and four facts on the data `D` at `bootstrap`'s return: `Hm0` (meta keys `γA.m0`),
+  `HD` (Key bucket empty), `HDr` (rest buckets absent-or-empty, membership's three present and empty), `HmEmpty`
+  (Meta absent or empty). Each holds of the admitted leftovers: at `blank = false` `db` is absent, `initLeft`
+  (re-`init`ed to the empty database by `Open`), `∅` or the meta bucket alone and empty, so after
+  `CreateMetaBucket` (`CreateBucketIfNotExists`) and `SetBackend`'s `MustCreateBackendBuckets` `D` is exactly the
+  fresh start's; at `blank = true` `removeBackendDurably` removes `db` before `Open`, so `D` is a fresh file's.
+  The bigger txid of a reused file is not visible in the post. (The write-back budget `N + 7 + bootWB ≤ wbInit`
+  counts the backend's sessions, which are the same: `CreateMetaBucket`'s commit runs whether or not the bucket
+  existed.) So no narrower `dbLeft` and no post change.
 
 ## 5. Case (D): recommendation
 
