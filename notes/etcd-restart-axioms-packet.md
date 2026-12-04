@@ -248,6 +248,28 @@ at `.first true true true`, from `memberKeepR_crash_law_holds`). Not yet a split
 the data-directory row (`notes/etcd-crash-b4.md` §7), and `memberKeepFOf` does not carry the cluster's facts and the
 credit the `n = true` case takes (`memberKeep` has them: the split will pass them, B4-F's statement).
 
+**`hB4` split into B4-F and B4-R; the pre-boot case leaves `memberKeepFOf` (B4 S6, 2026-12-04; internal: A's
+hypothesis list, all named `.law`s, no Go claim, no trusted text).** `MemberKeepSlot.lean`, `MemberBoot.lean`,
+`MemberCrash.lean`, `EtcdBootCOff.lean`.
+- Before: `memberKeepFOf … L := (∃ r γd Sr kr ph, ⌜ph.preRaft⌝ ∗ ⌜memberKrOk C.γk kr⌝ ∗ srvKeepAt … ph) ∨ ▷ memberGen
+  C cfg id`; `memberKeepS`'s third case `memberClusterFacts C ∗ KeepF L`; P6 (`memberGen_crash_law_holds`,
+  `memberGenS_crash_law_holds`) took `hB4 : memberFirstCrash.law C cfg id KeepF Q`; A took `hB4` at `KeepF :=
+  memberKeepFOf …`.
+- After: `memberKeepFOf … L := ∃ r γd Sr kr ph, ⌜ph.preRaft⌝ ∗ ⌜memberKrOk C.γk kr⌝ ∗ srvKeepAt … ph` (no
+  `▷ memberGen`); `memberKeepS`'s third case `memberClusterFacts C ∗ ▷ memberGen C cfg id` (the only case
+  `memberKeepS_of_genSlot` builds); P6 takes `hB4 : memberFirstCrash.law C cfg id (memberKeepFC C KeepF) Q`
+  (`memberKeepFC C KeepF L := memberClusterFacts C ∗ £ 1 ∗ KeepF L`, what `memberKeep` holds) and, in P6's stopped
+  form, `hP : memberFirstCrash.law C cfg id (memberKeepP C cfg id) Q` (`memberKeepP := memberClusterFacts C ∗
+  ▷ memberGen`, no credit). New laws: `memberFirstCrashF.law` (keep `memberKeepFF`: facts ∗ `£ 1` ∗ slot at
+  `.first n s e`), `memberFirstCrashF0.law` (`memberKeepF0`: the same at `n = false`), `memberFirstCrashR.law` (keep
+  `memberKeepRF`: facts ∗ (slot at `.restart false o` ∨ `▷ memberGen`), no credit). Proved:
+  `memberFirstCrashF_law_holds` (F from F0; `n = true` is `memberFirstCrash_firstT_law_holds`, the phase rule gives
+  `s = e = true`), `memberFirstCrash_split` (F and R give `hB4` at `memberKeepFC (memberKeepFOf …)` and `hP`).
+- A (`etcdBootCOff_holds`): `hB4` replaced by `hF0 : memberFirstCrashF0.law …` and `hR : memberFirstCrashR.law …`
+  (both at `KeepB`/`KeepBc`, `etcdCQ`). Why the pre-boot case moved: there the keep holds no second credit, and the
+  `n = true` case needs two (`memberKeepRK`'s and the law's), so `hB4` at the old `memberKeepFOf` was not provable from
+  F for a `.first` slot without its credit; the generation slot never puts a slot phase in that case.
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at
