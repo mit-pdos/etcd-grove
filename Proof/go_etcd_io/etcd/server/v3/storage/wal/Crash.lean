@@ -1232,6 +1232,29 @@ theorem walAbsent_crash_keep (dir : GoString) (i : Nat) :
   · iexists M, Iv; iframe HM HI; ipureintro; exact ⟨HMd, hi⟩
   iexists s'.wal, ∅; iframe HM' HI'; ipureintro; rw [hc.2.2.2 dir hs]; exact ⟨trivial, incOf_empty dir⟩
 
+/-- (B4 S19, 2026-12-04) **A durable WAL entry stays durable across a crash**: the WAL in `dir` at incarnation `i`
+with its entry durable (`walNamed`) survives the crash (`walCrash` drops only an unnamed WAL, and keeps `named`), so
+its entry is durable at the new generation, incarnation `0`. The crash view and the old WAL are given back. -/
+theorem walNamed_crash_keep (dir : GoString) (i : Nat) (d : WalDur) :
+    ⊢@{IProp GF} walCrashWal W W' -∗ walDiskAtI (W := W) dir i d -∗ walNamed (W := W) dir i -∗
+      walCrashWal W W' ∗ walDiskAtI (W := W) dir i d ∗ walNamed (W := W') dir 0 := by
+  unfold walCrashWal walDiskAtI walDirIsI walNamed
+  iintro ⟨%s, %s', %hc, HG, HM', HI', #Hp'⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩ ⟨%q, %Iq, #Hq, %Hdq⟩
+  icases walGhost_inc (W := W) s Iv $$ HG HI with ⟨HG, HI⟩
+  icases walPastI_ghost_le (W := W) s Iv (q, Iq) $$ HG Hq with %Hlq
+  subst hi
+  obtain ⟨he2, dq, hdq, hnq⟩ := Hdq.cur (p := (q, Iq)) Hlq
+  obtain ⟨d2, h2, -, -, hn2⟩ := Hlq.2.2.2 dir dq hdq he2.symm
+  have hnamed : d2.named = true := hn2 hnq
+  rcases hc.1.2.2.1 dir d2 h2 with ⟨hnf, -⟩ | ⟨I, k, -, -, hs'⟩
+  · rw [hnamed] at hnf; cases hnf
+  ihave HG := walGhostI_ghost (W := W) s Iv $$ HG
+  isplitl [HG HM' HI']
+  · iexists s, s'; iframe HG HM' HI' Hp'; ipureintro; exact hc
+  isplitl [HM HI]
+  · iexists M, Iv; iframe HM HI; ipureintro; exact ⟨HMd, rfl⟩
+  iexists s', ∅; iframe Hp'; ipureintro; exact Or.inl ⟨incOf_empty dir, _, hs', hnamed⟩
+
 theorem dirDurable_crash_keep (d : GoString) :
     ⊢@{IProp GF} walCrashWal W W' -∗ dirDurable (W := W) d -∗
       walCrashWal W W' ∗ dirDurable (W := W') d := by

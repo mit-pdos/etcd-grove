@@ -32,13 +32,15 @@ variable [sem : go.Semantics]
 
 /-- **A blank history across a crash**: from the crash view and `walHistH h [] true` (given back), the new
 generation `W'`'s WAL directory `h.dir` at incarnation `0`: no WAL, or a WAL with the empty history, nothing
-purged (`cut = 0`), `h`'s metadata, sized. -/
+purged (`cut = 0`), `h`'s metadata, sized, its entry durable (B4 S19: `walNamed_crash_keep`, from `walHistH`'s
+`walNamed`). -/
 theorem walHistH_crash_blank (h : WalH GF) (W' : WalFs.WalGS GF) :
     letI := h.ext; letI := h.semOk; letI := h.has
     WalFs.walCrashWal h.W W' ∗ walHistH h [] true ⊢
       walHistH h [] true ∗ (WalFs.walAbsentI (W := W') h.dir 0 ∨
         ∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗
-          ⌜d'.H = [] ∧ d'.cut = 0 ∧ d'.metadata = h.md ∧ d'.sized = true⌝) := by
+          ⌜d'.H = [] ∧ d'.cut = 0 ∧ d'.metadata = h.md ∧ d'.sized = true⌝ ∗
+          WalFs.walNamed (W := W') h.dir 0) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walHistH
   iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩⟩
@@ -47,6 +49,7 @@ theorem walHistH_crash_blank (h : WalH GF) (W' : WalFs.WalGS GF) :
     simpa [walSrvHist] using hH
   have hb : WalFs.walBlank (d.H.map WalOpG.toM) := by
     rw [hd0]; intro o ho; cases ho
+  icases WalFs.walNamed_crash_keep h.W W' h.dir h.γ.inc d $$ Hcs Hd Hn with ⟨Hcs, Hd, #Hn'⟩
   icases WalFs.walDiskAt_crash_blank_keep h.W W' h.dir h.γ.inc d hb $$ Hcs Hd with ⟨Hd, Hc⟩
   isplitl [Hd Ha]
   · iexists d
@@ -60,7 +63,7 @@ theorem walHistH_crash_blank (h : WalH GF) (W' : WalFs.WalGS GF) :
       rw [hd0] at hl
       exact List.eq_nil_of_length_eq_zero (Nat.le_zero.1 hl)
     iexists _
-    iframe Hd'
+    iframe Hd' Hn'
     ipureintro
     refine ⟨hI0, ?_, hm, hsz⟩
     subst hI0

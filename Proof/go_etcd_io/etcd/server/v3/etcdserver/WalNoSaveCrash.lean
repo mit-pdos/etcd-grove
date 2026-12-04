@@ -43,13 +43,13 @@ WAL names `W'` and the slot's WAL row `walNoSaveF h blank`, the new generation's
 incarnation `0`: no WAL; or a WAL `Create` wrote with nothing saved to it (the empty history, nothing purged, a
 server's metadata, sized), from either arm of the row, and (B4 S17, WN-1 Q4) either `blank = true` with the old
 generation's `walNamed` of the WAL (case (B)'s source: `walCrash` keeps `named`), or `blank = false` (the row's unnamed
-arm: case (C)). -/
+arm: case (C)). (B4 S19) The `walNamed` is the new generation's, at incarnation `0` (`walNamed_crash_keep`). -/
 theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) :
     letI := h.ext; letI := h.semOk; letI := h.has
     WalFs.walCrashWal h.W W' ∗ walNoSaveF h blank ⊢
       WalFs.walAbsentI (W := W') h.dir 0 ∨
       (∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗ ⌜walNoSaveD d'⌝ ∗
-        ((⌜blank = true⌝ ∗ ∃ i : Nat, WalFs.walNamed (W := h.W) h.dir i) ∨ ⌜blank = false⌝)) := by
+        ((⌜blank = true⌝ ∗ WalFs.walNamed (W := W') h.dir 0) ∨ ⌜blank = false⌝)) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walNoSaveF
   iintro ⟨Hcs, (⟨%i, %o, Hd, %ho, Hb⟩ | ⟨Hh, %hb⟩)⟩
@@ -65,31 +65,42 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
       irevert Hd; rw [e1]; iintro Hd
       have hbl : WalFs.walBlank (d.H.map WalOpG.toM) := by
         rw [hd.1]; intro o ho; cases ho
-      icases WalFs.walDiskAt_crash_blank_keep h.W W' h.dir i d hbl $$ Hcs Hd with
-        ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, ⟨%hI, -, %hk⟩, Hd'⟩)⟩
-      · ileft; iexact Ha
-      · iright
-        iexists _
-        iframe Hd'
-        isplitr
-        · ipureintro
-          have hI0 : I = [] := by
-            have hl := walImg_length_le hI
-            rw [hd.1] at hl
-            exact List.eq_nil_of_length_eq_zero (Nat.le_zero.1 hl)
-          subst hI0
-          refine ⟨rfl, ?_, hd.2.2.1, hd.2.2.2⟩
-          simpa using hk
-        icases Hb with (%hn | ⟨%hb, #Hn⟩ | %hb)
-        · cases hn
-        · ileft
+      have himg : ∀ I (k : Nat), walImg d.H 0 I → k ≤ min d.pur I.length →
+          walNoSaveD { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } := by
+        intro I k hI hk
+        have hI0 : I = [] := by
+          have hl := walImg_length_le hI
+          rw [hd.1] at hl
+          exact List.eq_nil_of_length_eq_zero (Nat.le_zero.1 hl)
+        subst hI0
+        refine ⟨rfl, ?_, hd.2.2.1, hd.2.2.2⟩
+        simpa using hk
+      icases Hb with (%hn | ⟨%hb, #Hn⟩ | %hb)
+      · cases hn
+      · icases WalFs.walNamed_crash_keep h.W W' h.dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, #Hn'⟩
+        icases WalFs.walDiskAt_crash_blank_keep h.W W' h.dir i d hbl $$ Hcs Hd with
+          ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, ⟨%hI, -, %hk⟩, Hd'⟩)⟩
+        · ileft; iexact Ha
+        · iright
+          iexists _
+          iframe Hd'
+          isplitr
+          · ipureintro; exact himg I k hI hk
+          ileft
           isplitr
           · ipureintro; exact hb
-          iexists i; iexact Hn
-        · iright; ipureintro; exact hb
+          iexact Hn'
+      · icases WalFs.walDiskAt_crash_blank_keep h.W W' h.dir i d hbl $$ Hcs Hd with
+          ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, ⟨%hI, -, %hk⟩, Hd'⟩)⟩
+        · ileft; iexact Ha
+        · iright
+          iexists _
+          iframe Hd'
+          isplitr
+          · ipureintro; exact himg I k hI hk
+          iright; ipureintro; exact hb
   · obtain ⟨hb, hmd⟩ := hb
-    icases walHistH_named h [] true $$ Hh with ⟨Hh, #Hn⟩
-    icases walHistH_crash_blank h W' $$ [Hcs Hh] with ⟨-, (Ha | ⟨%d', Hd, %hd⟩)⟩
+    icases walHistH_crash_blank h W' $$ [Hcs Hh] with ⟨-, (Ha | ⟨%d', Hd, %hd, #Hn⟩)⟩
     · iframe Hcs Hh
     · ileft; iexact Ha
     · iright
@@ -102,7 +113,7 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
       ileft
       isplitr
       · ipureintro; exact hb
-      iexists h.γ.inc; iexact Hn
+      iexact Hn
 
 end walCrash
 
