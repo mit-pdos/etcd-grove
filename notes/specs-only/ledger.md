@@ -15193,3 +15193,25 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `isNullB bs = false` (`null` takes the model's nil route, not the method); pre gains `isPkgInit membership`; post
     `memDecPost l mm` → `memDecPostT l st`.
 - **Decision.** The owner (session 94365971's brief, 2026-12-04): premise, not model change; internal specs.
+
+## 2026-12-04 — `raftProto`'s `/members` clause gains `membersElemsOk` (#85 imb leg, P1; h18)
+
+- **Spec** (trusted text: `raftProto`'s `resp`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Stream.lean`;
+  and the new definition it names, `membersElemsOk`, `.../rafthttp/MembersElems.lean`).
+- **Defect.** `getClusterFromRemotePeers` decodes a peer's `GET /members` answer with `json.Unmarshal` into
+  `[]*membership.Member`; the encoding/json model decodes each element with `*Member`'s generated
+  `JSONModelUnmarshal`, whose total spec takes `memNoStuck` (jsongen's decoder is stuck on a repeated
+  `peerURLs`/`clientURLs` key; the owner's ruling: a premise). The clause said only `membersBodyOk w` (no `null`
+  element), so no client of a peer's answer could discharge the premise: `UnmarshalMembers.spec` stayed unproved.
+- **Evidence.** True of etcd's members handler (its body is `json.NewEncoder(w).Encode(cluster.Members())`, each element
+  `memberEncB`, which does not get the decoder stuck: B3's `memNoStuck_encB`, branch `member-rt/2026-12-04`, session
+  94365971, in progress), and of the ten bodies the server makes itself (`http.srvAnswers`: none starts with `[`, so
+  `arrElems` is `none`: `membersElemsOk_srvAnswers`), Go's `404` body and redirect bodies (likewise). Review:
+  `notes/axiom-review/raftproto-members-elemsok.md`.
+- **Change (before → after).** In `raftProto.resp`:
+  - Before: `(R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w)`.
+  - After: `(R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w)`, with
+    `membersElemsOk w := ∀ es, arrElems w = some es → ∀ e ∈ es, isNullB e = false →
+    membership.memNoStuck (membership.memberM0 (zero_val Member)) e`.
+  `raftProto_membersOk`/`raftHttpNet_membersOk` lose their hypothesis `hE`.
+- **Decision.** coordinator-E, #85 7421090032 (option P1 of the lead's #85 7420803318), 2026-12-04.
