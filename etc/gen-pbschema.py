@@ -131,6 +131,8 @@ TYPES_ETCD = [
     ("etcdserverpb.LeaseCheckpointResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseCheckpointResponse", "EtcdPb.leaseCheckpointRespSchema"),
     # (#37 S4.3 batch F)
     ("etcdserverpb.LeaseTimeToLiveResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseTimeToLiveResponse", "EtcdPb.leaseTTLRespSchema"),
+    ("authpb.UserAddOptions", "go.etcd.io/etcd/api/v3/authpb.UserAddOptions", "EtcdPb.userAddOptsSchema"),
+    ("etcdserverpb.AuthUserAddRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserAddRequest", "EtcdPb.authUserAddReqSchema"),
 ]
 
 # The targets: name -> (file, types, whether it writes `pbSchemaOf`).
