@@ -2,7 +2,11 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.context
+public import GeneratedProof.go_opentelemetry_io.otel.«attribute»
+public import GeneratedProof.go_opentelemetry_io.otel.metric
 public import GeneratedProof.go_opentelemetry_io.otel.propagation
+public import GeneratedProof.go_opentelemetry_io.otel.trace
 public import GeneratedProof.google_golang_org.grpc.metadata
 public import GeneratedProof.google_golang_org.grpc.stats
 public import Perennial.Golang.Theory
@@ -28,12 +32,254 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.Assumptions]
 
 noncomputable instance config_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config where
+  typedPointstoDef l v dq := iprop(
+    "Filter" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"Filter" l) v.Filter' dq ∗
+    "InterceptorFilter" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"InterceptorFilter" l) v.InterceptorFilter' dq ∗
+    "Propagators" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"Propagators" l) v.Propagators' dq ∗
+    "TracerProvider" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"TracerProvider" l) v.TracerProvider' dq ∗
+    "MeterProvider" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MeterProvider" l) v.MeterProvider' dq ∗
+    "SpanKind" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SpanKind" l) v.SpanKind' dq ∗
+    "SpanAttributes" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SpanAttributes" l) v.SpanAttributes' dq ∗
+    "MetricAttributes" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MetricAttributes" l) v.MetricAttributes' dq ∗
+    "MetricAttributesFn" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MetricAttributesFn" l) v.MetricAttributesFn' dq ∗
+    "PublicEndpoint" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"PublicEndpoint" l) v.PublicEndpoint' dq ∗
+    "PublicEndpointFn" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"PublicEndpointFn" l) v.PublicEndpointFn' dq ∗
+    "ReceivedEvent" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"ReceivedEvent" l) v.ReceivedEvent' dq ∗
+    "SentEvent" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SentEvent" l) v.SentEvent' dq ∗
+    "semconvMode" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"semconvMode" l) v.semconvMode' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance config_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance config_access_load_Filter (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"Filter" l) v.Filter' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"Filter" l) v.Filter' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_store_Filter (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (Filter' : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.Filter) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"Filter" l) v.Filter' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"Filter" l) Filter' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Filter' := Filter' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_load_InterceptorFilter (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"InterceptorFilter" l) v.InterceptorFilter' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"InterceptorFilter" l) v.InterceptorFilter' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_store_InterceptorFilter (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (InterceptorFilter' : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.InterceptorFilter) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"InterceptorFilter" l) v.InterceptorFilter' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"InterceptorFilter" l) InterceptorFilter' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with InterceptorFilter' := InterceptorFilter' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_load_Propagators (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"Propagators" l) v.Propagators' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"Propagators" l) v.Propagators' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_store_Propagators (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (Propagators' : _root_.Perennial.go_opentelemetry_io.otel.propagation.TextMapPropagator) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"Propagators" l) v.Propagators' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"Propagators" l) Propagators' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Propagators' := Propagators' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_load_TracerProvider (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"TracerProvider" l) v.TracerProvider' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"TracerProvider" l) v.TracerProvider' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_store_TracerProvider (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (TracerProvider' : _root_.Perennial.go_opentelemetry_io.otel.trace.TracerProvider) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"TracerProvider" l) v.TracerProvider' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"TracerProvider" l) TracerProvider' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with TracerProvider' := TracerProvider' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_load_MeterProvider (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MeterProvider" l) v.MeterProvider' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MeterProvider" l) v.MeterProvider' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_store_MeterProvider (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (MeterProvider' : _root_.Perennial.go_opentelemetry_io.otel.metric.MeterProvider) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MeterProvider" l) v.MeterProvider' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MeterProvider" l) MeterProvider' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MeterProvider' := MeterProvider' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_load_SpanKind (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SpanKind" l) v.SpanKind' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SpanKind" l) v.SpanKind' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_store_SpanKind (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (SpanKind' : _root_.Perennial.go_opentelemetry_io.otel.trace.SpanKind) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SpanKind" l) v.SpanKind' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SpanKind" l) SpanKind' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with SpanKind' := SpanKind' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_load_SpanAttributes (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SpanAttributes" l) v.SpanAttributes' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SpanAttributes" l) v.SpanAttributes' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_store_SpanAttributes (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (SpanAttributes' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SpanAttributes" l) v.SpanAttributes' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SpanAttributes" l) SpanAttributes' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with SpanAttributes' := SpanAttributes' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_load_MetricAttributes (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MetricAttributes" l) v.MetricAttributes' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MetricAttributes" l) v.MetricAttributes' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_store_MetricAttributes (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (MetricAttributes' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MetricAttributes" l) v.MetricAttributes' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MetricAttributes" l) MetricAttributes' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MetricAttributes' := MetricAttributes' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_load_MetricAttributesFn (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MetricAttributesFn" l) v.MetricAttributesFn' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MetricAttributesFn" l) v.MetricAttributesFn' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_store_MetricAttributesFn (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (MetricAttributesFn' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MetricAttributesFn" l) v.MetricAttributesFn' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"MetricAttributesFn" l) MetricAttributesFn' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MetricAttributesFn' := MetricAttributesFn' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_load_PublicEndpoint (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"PublicEndpoint" l) v.PublicEndpoint' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"PublicEndpoint" l) v.PublicEndpoint' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_store_PublicEndpoint (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (PublicEndpoint' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"PublicEndpoint" l) v.PublicEndpoint' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"PublicEndpoint" l) PublicEndpoint' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with PublicEndpoint' := PublicEndpoint' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_load_PublicEndpointFn (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"PublicEndpointFn" l) v.PublicEndpointFn' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"PublicEndpointFn" l) v.PublicEndpointFn' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_store_PublicEndpointFn (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (PublicEndpointFn' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"PublicEndpointFn" l) v.PublicEndpointFn' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"PublicEndpointFn" l) PublicEndpointFn' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with PublicEndpointFn' := PublicEndpointFn' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_load_ReceivedEvent (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"ReceivedEvent" l) v.ReceivedEvent' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"ReceivedEvent" l) v.ReceivedEvent' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_store_ReceivedEvent (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (ReceivedEvent' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"ReceivedEvent" l) v.ReceivedEvent' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"ReceivedEvent" l) ReceivedEvent' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ReceivedEvent' := ReceivedEvent' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_load_SentEvent (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SentEvent" l) v.SentEvent' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SentEvent" l) v.SentEvent' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_store_SentEvent (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (SentEvent' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SentEvent" l) v.SentEvent' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"SentEvent" l) SentEvent' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with SentEvent' := SentEvent' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_load_semconvMode (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"semconvMode" l) v.semconvMode' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"semconvMode" l) v.semconvMode' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance config_access_store_semconvMode (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (semconvMode' : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.semconvMode) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"semconvMode" l) v.semconvMode' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config go!"semconvMode" l) semconvMode' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with semconvMode' := semconvMode' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end config
@@ -152,12 +398,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.Assumptions]
 
 noncomputable instance gRPCContext_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext where
+  typedPointstoDef l v dq := iprop(
+    "metricAttrs" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext go!"metricAttrs" l) v.metricAttrs' dq ∗
+    "record" ∷ typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext go!"record" l) v.record' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance gRPCContext_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance gRPCContext_access_load_metricAttrs (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext go!"metricAttrs" l) v.metricAttrs' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext go!"metricAttrs" l) v.metricAttrs' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance gRPCContext_access_store_metricAttrs (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext) (metricAttrs' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext go!"metricAttrs" l) v.metricAttrs' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext go!"metricAttrs" l) metricAttrs' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with metricAttrs' := metricAttrs' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance gRPCContext_access_load_record (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext go!"record" l) v.record' dq)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext go!"record" l) v.record' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance gRPCContext_access_store_record (l : Loc) (v : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext) (record' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext go!"record" l) v.record' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext go!"record" l) record' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with record' := record' } : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.gRPCContext) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end gRPCContext

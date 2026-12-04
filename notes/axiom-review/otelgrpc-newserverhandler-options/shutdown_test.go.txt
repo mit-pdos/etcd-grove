@@ -1,0 +1,34 @@
+package otelcx
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
+	tracesdk "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"google.golang.org/grpc/stats"
+)
+
+// etcd's provider shape (batcher) shut down (tracingExporter.Close) while calls still end spans.
+func TestEndAfterShutdown(t *testing.T) {
+	tp := tracesdk.NewTracerProvider(tracesdk.WithBatcher(tracetest.NewInMemoryExporter()))
+	h := otelgrpc.NewServerHandler(otelgrpc.WithTracerProvider(tp))
+	var ctxs []context.Context
+	for i := 0; i < 200; i++ {
+		ctxs = append(ctxs, h.TagRPC(context.Background(), &stats.RPCTagInfo{FullMethodName: "/a/b"}))
+	}
+	var wg sync.WaitGroup
+	for i, c := range ctxs {
+		wg.Add(1)
+		go func(i int, c context.Context) {
+			defer wg.Done()
+			if i == 100 { tp.Shutdown(context.Background()) }
+			h.HandleRPC(c, &stats.End{Error: errors.New("e")})
+			h.TagRPC(c, &stats.RPCTagInfo{FullMethodName: "/x"})
+		}(i, c)
+	}
+	wg.Wait()
+}

@@ -1,0 +1,7 @@
+# Types only (grpc-otelopt, 2026-12-04, #81): the interfaces `metric.MeterProvider` embeds, so that
+# Goose translates it as an interface (otelgrpc's `config`).
+translate = ["!*"]
+imports = ["!*"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true

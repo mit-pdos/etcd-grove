@@ -108,6 +108,128 @@ noncomputable def NewCombinedHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (Pair (Var "$res0") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (Var "$res0")))))
 
+/-- go: stats.go:46:28 -/
+noncomputable def combinedHandler.TagRPC.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ch"
+  (Lam "ctx"
+  (Lam "info"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.Context.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ch" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType combinedHandler.ty)))) (Var "ch"))
+  (Let "info" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.stats.RPCTagInfo.ty)))) (Var "info"))
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.stats.Handler.ty)))) (App (Val (GoInstruction (StructFieldRef combinedHandler.ty go!"handlers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType combinedHandler.ty)))) (Var "ch"))))
+  (Let "h" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (Val #())))
+  (App (App (Val (slice.forRange _root_.Perennial.google_golang_org.grpc.stats.Handler.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.stats.RPCTagInfo.ty)))) (Var "info"))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.stats.Handler.ty go!"TagRPC"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (Var "h"))) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (Pair (Var "h") (Var "$value")))))))))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0")))))))
+
+/-- go: stats.go:53:28 -/
+noncomputable def combinedHandler.HandleRPC.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ch"
+  (Lam "ctx"
+  (Lam "stats"
+  (Seq (App (Val exceptionDo)
+  (Let "ch" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType combinedHandler.ty)))) (Var "ch"))
+  (Let "stats" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.stats.RPCStats.ty))) (Var "stats"))
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.stats.Handler.ty)))) (App (Val (GoInstruction (StructFieldRef combinedHandler.ty go!"handlers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType combinedHandler.ty)))) (Var "ch"))))
+  (Let "h" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (Val #())))
+  (App (App (Val (slice.forRange _root_.Perennial.google_golang_org.grpc.stats.Handler.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.stats.RPCStats.ty))) (Var "stats"))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.stats.Handler.ty go!"HandleRPC"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (Var "h"))) (Var "$a0")) (Var "$a1")))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (Pair (Var "h") (Var "$value"))))))))))))))
+  (Val #())))))
+
+/-- go: stats.go:59:28 -/
+noncomputable def combinedHandler.TagConn.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ch"
+  (Lam "ctx"
+  (Lam "info"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.Context.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ch" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType combinedHandler.ty)))) (Var "ch"))
+  (Let "info" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.stats.ConnTagInfo.ty)))) (Var "info"))
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.stats.Handler.ty)))) (App (Val (GoInstruction (StructFieldRef combinedHandler.ty go!"handlers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType combinedHandler.ty)))) (Var "ch"))))
+  (Let "h" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (Val #())))
+  (App (App (Val (slice.forRange _root_.Perennial.google_golang_org.grpc.stats.Handler.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.stats.ConnTagInfo.ty)))) (Var "info"))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.stats.Handler.ty go!"TagConn"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (Var "h"))) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (Pair (Var "h") (Var "$value")))))))))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0")))))))
+
+/-- go: stats.go:66:28 -/
+noncomputable def combinedHandler.HandleConn.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ch"
+  (Lam "ctx"
+  (Lam "stats"
+  (Seq (App (Val exceptionDo)
+  (Let "ch" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType combinedHandler.ty)))) (Var "ch"))
+  (Let "stats" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.stats.ConnStats.ty))) (Var "stats"))
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.stats.Handler.ty)))) (App (Val (GoInstruction (StructFieldRef combinedHandler.ty go!"handlers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType combinedHandler.ty)))) (Var "ch"))))
+  (Let "h" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (Val #())))
+  (App (App (Val (slice.forRange _root_.Perennial.google_golang_org.grpc.stats.Handler.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.stats.ConnStats.ty))) (Var "stats"))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.stats.Handler.ty go!"HandleConn"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (Var "h"))) (Var "$a0")) (Var "$a1")))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.stats.Handler.ty))) (Pair (Var "h") (Var "$value"))))))))))))))
+  (Val #())))))
+
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc.internal.stats where
   pkgImportedPkgs := [pkg_id.context, pkg_id.google_golang_org.grpc.stats]
 
@@ -232,6 +354,10 @@ class combinedHandler.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   set_handlers : ∀ (x : combinedHandler) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet combinedHandler.underlying go!"handlers") (PairV #x #y) (Val #(({ x with handlers' := y } : combinedHandler)))
   method_set : go.MethodSetIs combinedHandler.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType combinedHandler.ty) [(go!"HandleConn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.google_golang_org.grpc.stats.ConnStats.ty] false []))), (go!"HandleRPC", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.google_golang_org.grpc.stats.RPCStats.ty] false []))), (go!"TagConn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.stats.ConnTagInfo.ty)] false [_root_.Perennial.context.Context.ty]))), (go!"TagRPC", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.stats.RPCTagInfo.ty)] false [_root_.Perennial.context.Context.ty])))]
+  ptr_HandleConn_unfold : MethodUnfold (go.GoType.PointerType combinedHandler.ty) go!"HandleConn" combinedHandler.HandleConn.impl
+  ptr_HandleRPC_unfold : MethodUnfold (go.GoType.PointerType combinedHandler.ty) go!"HandleRPC" combinedHandler.HandleRPC.impl
+  ptr_TagConn_unfold : MethodUnfold (go.GoType.PointerType combinedHandler.ty) go!"TagConn" combinedHandler.TagConn.impl
+  ptr_TagRPC_unfold : MethodUnfold (go.GoType.PointerType combinedHandler.ty) go!"TagRPC" combinedHandler.TagRPC.impl
 
 attribute [instance] combinedHandler.TypeAssumptions.type_repr
   combinedHandler.TypeAssumptions.underlying
@@ -239,6 +365,10 @@ attribute [instance] combinedHandler.TypeAssumptions.type_repr
   combinedHandler.TypeAssumptions.set_handlers
   combinedHandler.TypeAssumptions.method_set
   combinedHandler.TypeAssumptions.ptr_method_set
+  combinedHandler.TypeAssumptions.ptr_HandleConn_unfold
+  combinedHandler.TypeAssumptions.ptr_HandleRPC_unfold
+  combinedHandler.TypeAssumptions.ptr_TagConn_unfold
+  combinedHandler.TypeAssumptions.ptr_TagRPC_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   LabelCallback_instance : LabelCallback.TypeAssumptions
