@@ -62,7 +62,7 @@ theorem ptrCodec.wp_proof (wp_Zero : reflect.Zero.spec (GF := GF) (hG := hG))
     wp_apply wp_Zero.2 (V := Loc) (T := go.PointerType E) (u := go.PointerType E) 22 1
       (kindOf_pointer E) (directIfaceN_pointer E) (by simp [go.isInterfaceType])
       (by simp [go.isUntypedNil])
-    wp_apply wp_Interface _ E (zero_val Loc) rfl rfl
+    wp_apply wp_Interface.1 _ E (zero_val Loc) rfl rfl
       (by show W64 22 &&& W64 31 = W64 22; decide) (by show W64 22 &&& W64 736 = W64 0; decide)
     simp only [hE]
     wp_auto
@@ -79,7 +79,7 @@ theorem ptrCodec.wp_proof (wp_Zero : reflect.Zero.spec (GF := GF) (hG := hG))
     wp_apply wp_Zero.2 (V := Loc) (T := go.PointerType E) (u := go.PointerType E) 22 1
       (kindOf_pointer E) (directIfaceN_pointer E) (by simp [go.isInterfaceType])
       (by simp [go.isUntypedNil])
-    wp_apply wp_Interface _ E (zero_val Loc) rfl rfl
+    wp_apply wp_Interface.1 _ E (zero_val Loc) rfl rfl
       (by show W64 22 &&& W64 31 = W64 22; decide) (by show W64 22 &&& W64 736 = W64 0; decide)
     simp only [hE]
     wp_auto

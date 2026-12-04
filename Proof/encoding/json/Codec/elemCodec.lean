@@ -34,7 +34,7 @@ theorem elemCodec.wp_proof (wp_New : reflect.New.spec (GF := GF) (hG := hG))
   wp_start as #Hinit
   wp_auto
   wp_apply wp_New (V := V) (T := E) as %p Hp
-  wp_apply wp_Interface _ E p rfl rfl (by show W64 22 &&& W64 31 = W64 22; decide)
+  wp_apply wp_Interface.1 _ E p rfl rfl (by show W64 22 &&& W64 31 = W64 22; decide)
     (by show W64 22 &&& W64 736 = W64 0; decide)
   cases h : go.typeSetContains (go.PointerType E) encoding.json.modelElem.ty
   · simp only [h, Bool.false_eq_true, ↓reduceIte]
