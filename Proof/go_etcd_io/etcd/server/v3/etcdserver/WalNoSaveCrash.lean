@@ -130,20 +130,19 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **The never-torn wand at a new generation** (gap 3, B4 S16; the coordinator's decision 2026-12-04: a named
-hypothesis of F0, an internal obligation, not trust): across a crash of a first start before any `Save` (the slot's
-row `walNoSaveF h blank`, all given back), a WAL found at incarnation `0` of the new generation's WAL names `W'` is
-never recorded torn there. Not provable today: nothing produces such a wand (WT-1,
-`/shared/tmp/coord-03/wt1-nottorn.md`); to be proved by WT-1's route (1), a "clean incarnation" ghost minted at the
-crash boot for a WAL with nothing written past `Create`'s frames, after the WAL stuck-handle unit. Route (1) also
-strengthens the row with the clean ghost, so this statement's premises may grow then. Stated over the slot's row,
-not over any blank WAL at a new generation: a WAL whose durable history is empty may still be torn (WT-1's attack:
-unsynced `Save`s cut by a crash). -/
+hypothesis of F0, an internal obligation, not trust): at a crash of a first start before any `Save` (the crash view
+and the slot's row `walNoSaveF h blank`, both given back; to be used before `memberFirst_walCrash`, which consumes
+them), incarnation `0` of `h.dir` is never recorded torn at the new generation's WAL names `W'`. Not provable today:
+nothing produces such a wand (WT-1, `/shared/tmp/coord-03/wt1-nottorn.md`); to be proved by WT-1's route (1), a
+"clean incarnation" ghost minted at the crash boot for a WAL with nothing written past `Create`'s frames, after the
+WAL stuck-handle unit. Route (1) also strengthens the row with the clean ghost, so this statement's premises may grow
+then. Stated over the slot's row, not over any blank WAL at a new generation: a WAL whose durable history is empty
+may still be torn (WT-1's attack: unsynced `Save`s cut by a crash). -/
 abbrev walNotTornBoot.law : Prop :=
-  ∀ (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) (d : WalDur),
+  ∀ (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool),
     letI := h.ext; letI := h.semOk; letI := h.has
-    iprop(WalFs.walCrashWal h.W W' ∗ walNoSaveF h blank ∗ WalFs.walDiskAtI (W := W') h.dir 0 d) ⊢
-      iprop(WalFs.walCrashWal h.W W' ∗ walNoSaveF h blank ∗ WalFs.walDiskAtI (W := W') h.dir 0 d ∗
-        □ (WalFs.walTornI (W := W') h.dir 0 -∗ False))
+    iprop(WalFs.walCrashWal h.W W' ∗ walNoSaveF h blank) ⊢
+      iprop(WalFs.walCrashWal h.W W' ∗ walNoSaveF h blank ∗ □ (WalFs.walTornI (W := W') h.dir 0 -∗ False))
 
 /-- **`dir`, at incarnation `i`, names no WAL: `dir` names no WAL.** -/
 theorem walAbsentI_walAbsent (a : WalA GF) (dir : GoString) (i : Nat) :
