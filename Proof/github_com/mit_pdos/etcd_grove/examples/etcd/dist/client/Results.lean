@@ -91,9 +91,9 @@ theorem wp_RunLeaseRead [HasExt reflectExt] : RunLeaseRead.spec (GF := GF) (hG :
 theorem wp_RunLeaseCatchup [HasExt reflectExt] : RunLeaseCatchup.spec (GF := GF) (hG := hG) :=
   RunLeaseCatchup.wp_proof wp_newClientDist
     (leaseGrant.wp_proofMono context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
-      view.Lease_Grant_dist.wp_proof)
+      (view.Lease_Grant_dist.wp_proof client.v3.lessor.wp_Grant))
     (leaseList.wp_proofGranted context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
-      view.Lease_LeasesGranted_dist.wp_proof)
+      (view.Lease_LeasesGranted_dist.wp_proof client.v3.lessor.wp_Leases))
     listed.wp_proof checked.wp_proof ended.wp_proof time.wp_Sleep Client.Close.wp_proof
 
 /-- **`RunLeaseExpiry`, linked** (lease mode `revocable`), at `Lease_GrantLive_dist` and
@@ -101,10 +101,10 @@ theorem wp_RunLeaseCatchup [HasExt reflectExt] : RunLeaseCatchup.spec (GF := GF)
 theorem wp_RunLeaseExpiry [HasExt reflectExt] : RunLeaseExpiry.spec (GF := GF) (hG := hG) :=
   have wpL : leaseList.specLive (GF := GF) (hG := hG) :=
     leaseList.wp_proofLive context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
-      view.Lease_LeasesLive_dist.wp_proof
+      (view.Lease_LeasesLive_dist.wp_proof client.v3.lessor.wp_Leases)
   RunLeaseExpiry.wp_proof wp_newClientDist
     (leaseGrant.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
-      view.Lease_GrantLive_dist.wp_proof)
+      (view.Lease_GrantLive_dist.wp_proof client.v3.lessor.wp_Grant))
     wpL (gone.wp_proof wpL listed.wp_proof time.wp_Sleep)
     listed.wp_proof checked.wp_proof ended.wp_proof Client.Close.wp_proof
 

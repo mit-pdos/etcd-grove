@@ -17,6 +17,7 @@ public import GooseLang.Ext.Net.Proto
 public import Proof.google_golang_org.grpc.InvGrpcWire
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.go_etcd_io.etcd.client.v3.KVServiceV
+public import Proof.go_etcd_io.etcd.client.v3.InvLeaseGrant
 
 @[expose] public section
 
@@ -78,6 +79,144 @@ axiom etcdSvcRest [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [Go
     {GF : BundledGFunctors} [GooseGlobalGS .hasLC GF]
     (Γ : DistView) (mid : w64) : GrpcSvc GF
 
+/-! ## etcd's lease methods at a member's lessor (#84 part 2, group L, 2026-12-04; `notes/p2-L.md`) -/
+
+section leasewire
+variable [GooseExts] [go_gctx : GoGlobalContext]
+open go_etcd_io.etcd.api.v3
+
+/-- A `LeaseGrantRequest`'s wire part (`pbLeaseGrantRequest.wire`). -/
+abbrev leaseGrantReqWire : ProtoWire :=
+  ⟨etcdserverpb.LeaseGrantRequest.ty, w64 × w64, leaseGrantReqTree, inferInstance⟩
+/-- A `LeaseGrantResponse`'s wire part (`pbLeaseGrantResponse.wire`). -/
+abbrev leaseGrantRespWire : ProtoWire :=
+  ⟨etcdserverpb.LeaseGrantResponse.ty, LeaseGrantRespM, leaseGrantRespTree, inferInstance⟩
+/-- A `LeaseLeasesRequest`'s wire part (`pbLeaseLeasesRequest.wire`). -/
+abbrev leaseLeasesReqWire : ProtoWire :=
+  ⟨etcdserverpb.LeaseLeasesRequest.ty, Unit, leaseLeasesReqTree, inferInstance⟩
+/-- A `LeaseLeasesResponse`'s wire part (`pbLeaseLeasesResponse.wire`). -/
+abbrev leaseLeasesRespWire : ProtoWire :=
+  ⟨etcdserverpb.LeaseLeasesResponse.ty, LeaseLeasesRespM, leaseLeasesRespTree, inferInstance⟩
+/-- A `LeaseTimeToLiveRequest`'s wire part (`pbLeaseTimeToLiveRequest.wire`). -/
+abbrev leaseTTLReqWire : ProtoWire :=
+  ⟨etcdserverpb.LeaseTimeToLiveRequest.ty, w64 × Bool, leaseTTLReqTree, inferInstance⟩
+/-- A `LeaseTimeToLiveResponse`'s wire part (`pbLeaseTimeToLiveResponse.wire`). -/
+abbrev leaseTTLRespWire : ProtoWire :=
+  ⟨etcdserverpb.LeaseTimeToLiveResponse.ty, LeaseTTLRespM, leaseTTLRespTree, inferInstance⟩
+
+end leasewire
+
+section leasespecs
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] [GoLocalContext] [go.Semantics]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **`LeaseGrant` at the lessor `γl`, monotone mode, view form**: the member's `etcdLeaseGrantSpecW γl`
+without its `EtcdModel` conjunct (`etcdReached`): any request gets a reply whose id is not `NoLease`
+and was granted at some index of `γl`'s history. -/
+def etcdLeaseGrantSpecV (γl : GName) : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
+  fun (_ : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) =>
+    iprop(∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗ (∃ i : Nat, lease.leaseGrantedAt γl i m.id) -∗ Φ m)
+
+/-- **`LeaseGrant` at the lessor `γl`, revocable mode, view form**: the member's
+`etcdLeaseGrantSpecLiveW γl` without `etcdReached`: a request with no id asked gets a reply whose id is
+not `NoLease`, live in `γl`'s history from some index, with the requested TTL. -/
+def etcdLeaseGrantSpecLiveV (γl : GName) : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
+  fun (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) =>
+    iprop(⌜req.2 = W64 0⌝ ∗ ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
+      (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom γl i m.id l ∗ lease.leaseReqIs γl m.id req.1) -∗ Φ m)
+
+/-- **`LeaseLeases` at the lessor `γl`, revocable mode, view form**: either the member's
+`etcdLeaseLeasesSpecLiveW γl` (the caller hands in a lower bound of the history and gets a snapshot's
+ids no older), or, with no bound handed in, ids with no duplicate. -/
+def etcdLeaseLeasesSpecLiveV (γl : GName) : Unit → (LeaseLeasesRespM → IProp GF) → IProp GF :=
+  fun (u : Unit) (Φ : LeaseLeasesRespM → IProp GF) =>
+    iprop(etcdLeaseLeasesSpecLiveW γl u Φ ∨ ∀ m : LeaseLeasesRespM, ⌜m.ids.Nodup⌝ -∗ Φ m)
+
+/-- **`LeaseTimeToLive`, view form** (any lease mode): the reply is about the asked lease. -/
+def etcdLeaseTTLSpecV : w64 × Bool → (LeaseTTLRespM → IProp GF) → IProp GF :=
+  fun (req : w64 × Bool) (Φ : LeaseTTLRespM → IProp GF) =>
+    iprop(∀ resp : LeaseTTLRespM, ⌜resp.id = req.1⌝ -∗ Φ resp)
+
+/-- A plain view spec at every metadata, its caller giving every error's continuation (`GrpcSpec.md`'s
+body, over the wire parts' models). -/
+abbrev leaseSpecMd {Q R : Type} (S : Q → (R → IProp GF) → IProp GF) :
+    GrpcMd → Q → (R → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun _ m Φ Ψ => iprop(S m Φ ∗ □ ∀ d, Ψ d)
+
+/-- **etcd's lease methods at the lessor `γl` in the lease mode `lm`** (heap-free; `notes/p2-L.md`):
+`LeaseGrant` at the mode's view spec (monotone or revocable; no entry in mode `none`), `LeaseLeases`
+(the member's `etcdLeaseLeasesSpecW γl` in modes `none` and monotone, `etcdLeaseLeasesSpecLiveV γl` in
+the revocable mode), `LeaseTimeToLive` (`etcdLeaseTTLSpecV`, every mode); none flagged as never
+refusing; no other method. -/
+def etcdLeaseSvc (γl : GName) (lm : lease.Mode) : GrpcSvc GF := fun name =>
+  if name = go!"/etcdserverpb.Lease/LeaseGrant" then
+    match lm with
+    | .mono => some (.unary ⟨leaseGrantReqWire, leaseGrantRespWire,
+        leaseSpecMd (etcdLeaseGrantSpecV γl), false⟩)
+    | .revocable => some (.unary ⟨leaseGrantReqWire, leaseGrantRespWire,
+        leaseSpecMd (etcdLeaseGrantSpecLiveV γl), false⟩)
+    | .none => none
+  else if name = go!"/etcdserverpb.Lease/LeaseLeases" then
+    match lm with
+    | .revocable => some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire,
+        leaseSpecMd (etcdLeaseLeasesSpecLiveV γl), false⟩)
+    | _ => some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire,
+        leaseSpecMd (etcdLeaseLeasesSpecW γl), false⟩)
+  else if name = go!"/etcdserverpb.Lease/LeaseTimeToLive" then
+    some (.unary ⟨leaseTTLReqWire, leaseTTLRespWire, leaseSpecMd etcdLeaseTTLSpecV, false⟩)
+  else none
+
+/-! ### The member meets the view entries (for `Serve_dist`'s retirement) -/
+
+theorem etcdLeaseGrantSpecV_M [EM : EtcdModel GF] (γl : GName) (req : w64 × w64)
+    (Φ : LeaseGrantRespM → IProp GF) :
+    etcdLeaseGrantSpecV γl req Φ ⊢ etcdLeaseGrantSpecW γl req Φ := by
+  unfold etcdLeaseGrantSpecV etcdLeaseGrantSpecW
+  iintro H %m %hm _ Hg
+  iapply H $$ %m %hm Hg
+
+theorem etcdLeaseGrantSpecLiveV_M [EM : EtcdModel GF] (γl : GName) (req : w64 × w64)
+    (Φ : LeaseGrantRespM → IProp GF) :
+    etcdLeaseGrantSpecLiveV γl req Φ ⊢ etcdLeaseGrantSpecLiveW γl req Φ := by
+  unfold etcdLeaseGrantSpecLiveV etcdLeaseGrantSpecLiveW etcdLeaseGrantSpecGRW etcdLeaseGrantSpecGW
+  iintro ⟨%hr, H⟩
+  isplitl []
+  · ipureintro
+    exact hr
+  · iintro %m %hm _ Hg
+    iapply H $$ %m %hm Hg
+
+/-- The revocable member meets the revocable `LeaseLeases` view entry, with a lower bound of its own
+lessor (what it holds when serving). -/
+theorem etcdLeaseLeasesSpecLiveV_M (γl : GName) (n : Nat) (u : Unit) (Φ : LeaseLeasesRespM → IProp GF) :
+    lease.lessorLb γl n ∗ etcdLeaseLeasesSpecLiveV γl u Φ ⊢ etcdLeaseLeasesSpecLiveW γl u Φ := by
+  unfold etcdLeaseLeasesSpecLiveV
+  iintro ⟨Hlb, H | H⟩
+  · iexact H
+  · unfold etcdLeaseLeasesSpecLiveW
+    iexists n
+    isplitl [Hlb]
+    · iexact Hlb
+    · iintro %resp ⟨%j, -, Hids⟩
+      iunfold lease.leaseIdsAt at Hids
+      icases Hids with ⟨%σ, %Hσ, -⟩
+      iapply H $$ %resp %Hσ.1
+
+/-- The revocable member meets the `LeaseTimeToLive` view entry, with a lower bound of its own lessor. -/
+theorem etcdLeaseTTLSpecV_M (γl : GName) (R : IProp GF) (n : Nat) (req : w64 × Bool)
+    (Φ : LeaseTTLRespM → IProp GF) :
+    lease.lessorLb γl n ∗ etcdLeaseTTLSpecV req Φ ⊢ etcdLeaseTTLSpecLiveW γl R req Φ := by
+  unfold etcdLeaseTTLSpecV etcdLeaseTTLSpecLiveW
+  iintro ⟨Hlb, H⟩
+  iexists n
+  isplitl [Hlb]
+  · iexact Hlb
+  · iintro %resp %hid _
+    iapply H $$ %resp %hid
+
+end leasespecs
+
 section table
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable [GoLocalContext] [go.Semantics] [go_etcd_io.etcd.client.v3.Assumptions]
@@ -113,8 +252,27 @@ a voter for its whole life (`ServeDist.lean`; `notes/etcdsvc-b.md`).
 The guard `Γ.auth = false` is interim: there are no auth modes (one KV model, `nomode` N1-N4); once the
 KV view specs are single (N4) the guard goes and auth-on members serve the same entries. -/
 def etcdSvc (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
-  if Γ.auth = false then (etcdKvSvc (GF := GF) Γ.kv name <|> etcdSvcRest Γ mid name)
+  if Γ.auth = false then
+    (etcdKvSvc (GF := GF) Γ.kv name <|> etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv.lm name <|>
+      etcdSvcRest Γ mid name)
   else etcdSvcRest Γ mid name
+
+/-- An auth-off table's lease entries are `etcdLeaseSvc`'s at the member's lessor, for the names no KV
+entry has. -/
+theorem etcdSvc_lease (Γ : DistView) (mid : w64) (name : GoString) (e : GrpcSvcEntry GF)
+    (hauth : Γ.auth = false) (hkv : etcdKvSvc (GF := GF) Γ.kv name = none)
+    (h : etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv.lm name = some e) :
+    etcdSvc (GF := GF) Γ mid name = some e := by
+  unfold etcdSvc
+  rw [if_pos hauth, hkv, h]
+  rfl
+
+theorem etcdKvSvc_lease (γk : KVNames) (name : GoString)
+    (h : name = go!"/etcdserverpb.Lease/LeaseGrant" ∨ name = go!"/etcdserverpb.Lease/LeaseLeases" ∨
+      name = go!"/etcdserverpb.Lease/LeaseTimeToLive") :
+    etcdKvSvc (GF := GF) γk name = none := by
+  unfold etcdKvSvc
+  rcases h with rfl | rfl | rfl <;> simp (config := { decide := true })
 
 theorem etcdSvc_kv (Γ : DistView) (mid : w64) (name : GoString) (e : GrpcSvcEntry GF)
     (hauth : Γ.auth = false) (h : etcdKvSvc (GF := GF) Γ.kv name = some e) :

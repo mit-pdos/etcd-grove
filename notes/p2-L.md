@@ -1,60 +1,160 @@
-# #84 part 2, group L (the six lease-view axioms): stopped at two decisions (2026-12-04)
+# #84 part 2, group L: the six lease-view axioms become theorems (2026-12-04)
 
-Branch `p2-grpc-client/2026-12-04`. **No trusted text changed.** `etcdSvc` and the six axioms are as on `lean`
-`dd8c928a3f`. Checked in Lean: `notes/p2-spike/SpikeL2.lean`, the view specs and their member conversions
-(below).
+Branch `p2-grpc-client/2026-12-04`. Decisions (coordinator-E, 7396820619): **B1 (a)**, so the six lease specs
+gain `Γ.auth = false`, as Stage B′ did for `KV_Get_dist`/`KV_Compact_dist`. **B2 (a)**: the `LeaseLeases` and
+`LeaseTimeToLive` entries are defined in every mode. Where no member registers the method in process, the handler
+proof is a `Serve_dist` obligation (below).
 
-## What was done (untrusted, checked with `lean` on the VM)
+Two commits:
+1. `etcdSvc`'s lease entries, and `Lease_Grant_dist`, `Lease_GrantLive_dist`, `Lease_LeasesGranted_dist` and
+   `Lease_LeasesLive_dist` become theorems. Each of their modes has an in-process registration.
+2. `Client_LeaseLeases_dist` and `Client_LeaseTimeToLive_dist` become theorems.
 
-| Method, mode | Member registration (`etcdstart/ServedLease.lean`) | View entry spec | Conversion (view caller ⊢ member spec) |
-|---|---|---|---|
-| `LeaseGrant`, mono | `etcdLeaseGrantSpec (EM := …) (mvccLeases E.γ)` | `etcdLeaseGrantSpecV γl`: the member's without `etcdReached` | `etcdLeaseGrantSpecV_M`, any `EM` |
-| `LeaseGrant`, revocable | `etcdLeaseGrantSpecLive` | `etcdLeaseGrantSpecLiveV γl`: the same, keeping `req.2 = 0`, `leaseLiveFrom`, `leaseReqIs` | `etcdLeaseGrantSpecLiveV_M`, any `EM` |
-| `LeaseLeases`, mono | `etcdLeaseLeasesSpec` = `etcdLeaseLeasesSpecW γl` | the same text: it names no `EtcdModel` and no heap | identity |
-| `LeaseLeases`, revocable | `etcdLeaseLeasesSpecLive` = `…LiveW γl` | the same text | identity |
-| `LeaseTimeToLive`, revocable | `etcdLeaseTTLSpecLive γl (leaseTTLRow s γl)` | `etcdLeaseTTLSpecV`: the reply's `id` is the asked one (all `Client_LeaseTimeToLive_dist` says) | `etcdLeaseTTLSpecV_M`, given the member's own `lessorLb γl n` (the server supplies it when serving) |
+## Axiom delta
 
-Each entry gives its axiom's success post. Checked for monotone Grant (`etcdLeaseGrantSpecV_post`, `SpikeL.lean`);
-the others are the same shape.
+**−6 axioms** (`etc/tcb-baseline.txt`: 331 → 325). No `axiom`, `opaque` or `sorry` was added.
+`etcdSvcRest` (opaque) is unchanged; the lease names no longer reach it in an auth-off view, except
+`LeaseGrant` in mode `.none`, which still falls through.
 
-## Why the axioms were not converted: two blockers, both trusted-statement decisions
+Per collection, the in-process `lessor` proofs bring client v3's six existing registration axioms into the
+etcd/k8s dist closures:
+- they are `pb{LeaseGrant,LeaseLeases,LeaseTimeToLive}{Request,Response}T_reg` (`PerTypeLease.lean`, stage A),
+  already in the global baseline;
+- so `etcd-dist`, `etcd-dist-lease` and `k8s-dist` are −6 view axioms, +6 registrations;
+- `etcd-safe-criterion` loses 12 `mention` failures (each of the six mentioned `etcdSvc` and `srvRaftLogInv`).
 
-**B1. Every one of the six statements quantifies over every `Γ`, auth on included.** The plan (and the directive)
-defines lease entries only for `Γ.auth = false`. With auth on, `etcdSvc Γ mid = etcdSvcRest Γ mid`, so no theorem
-reaches an entry. The options:
-- (a) Stage B′'s precedent for `KV_Get_dist`/`KV_Compact_dist`: the specs gain `Γ.auth = false` when they become
-  theorems, and the callers supply it. The users are `client/Results.lean`'s `wp_RunLeaseRead`/`Catchup`/`Expiry`,
-  through `leaseList`, `leaseGrant` and `leaseReadCheck`, and so `DispatchLinked`. Not yet checked: that those
-  runs' views are auth-off.
-- (b) Define the lease entries for auth-on views too. That collides with group O (`Lease_*On_dist` call the same
-  method names, nomode N4).
+The allow lists drop the stale entries for the six:
+- `axiom-tok-allow.txt`: 12 lines;
+- `model-param-allow.txt`: 132 lines;
+- `dist-axiom-diff-allow.txt`: 134 lines.
 
-**B2. Mode `.none`, and `TimeToLive` in mode `.mono`, have no member registration.**
-- `wp_RunLeaseRead` runs in lease mode `none`, with `Client_LeaseLeases_dist` and `Client_LeaseTimeToLive_dist`.
-  An auth-off member in mode `none` registers only the KV calls (`etcdLeaseServedAt .none = etcdKVAt`), and in
-  mode `mono` no `LeaseTimeToLive`.
-- So entries for those (mode, method) pairs would grow `Serve_dist`'s claim past anything proved in process: the
-  member's `LeaseLeases`/`LeaseTimeToLive` handlers in mode `none` (and `TimeToLive` in `mono`). `Serve_dist`'s
-  retirement would then need new handler proofs.
-- True of Go: etcd serves both methods in every mode. `Leases` of a lessor that never granted is empty, so `Nodup`
-  holds. `TimeToLive` replies with the asked ID, or the error arm.
-- The options:
-  - (a) Define them, and add those handler proofs to `Serve_dist`'s retirement (the `.none` lessor's
-    `Leases`/`TimeToLive` specs, in process).
-  - (b) Keep `Client_LeaseLeases_dist`/`Client_LeaseTimeToLive_dist` as axioms for now, narrowed to the modes
-    without an entry.
-  - (c) Restate them per mode.
+`etc/lease-order-check.py` now finds none of its six axioms, so it passes vacuously. The P-L1 tie it guarded
+still holds where it is needed: `Serve_dist` serves `etcdSvc`, whose lease entries are at `Γ.ls mid`, with
+`memberUpL … (Γ.ls mid)`.
 
-**Decision needed (coordinator-E / Upamanyu):** B1 (a) or (b), and B2 (a), (b) or (c). With B1 (a) and B2 (a),
-the six become theorems as planned, and `etcdSvc`'s auth-off arm gains:
-- mono: Grant (`etcdLeaseGrantSpecV`) and Leases (`etcdLeaseLeasesSpecW`);
-- revocable: Grant (`etcdLeaseGrantSpecLiveV`), TTL (`etcdLeaseTTLSpecV`) and Leases (`etcdLeaseLeasesSpecLiveW`);
-- the mode-`none` entries: Leases (`etcdLeaseLeasesSpecW`), TTL (`etcdLeaseTTLSpecV`);
-- mono TTL: `etcdLeaseTTLSpecV`.
+## For Upamanyu: the trusted text that changed
 
-All at `Γ.ls mid`, `nr = false`.
+### `etcdSvc` (`Proof/.../etcd/dist/S2Interim.lean`)
 
-## Note for the `none`-entry argument (plan §4)
+Before:
+```lean
+def etcdSvc (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
+  if Γ.auth = false then (etcdKvSvc (GF := GF) Γ.kv name <|> etcdSvcRest Γ mid name)
+  else etcdSvcRest Γ mid name
+```
+After:
+```lean
+def etcdSvc (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
+  if Γ.auth = false then
+    (etcdKvSvc (GF := GF) Γ.kv name <|> etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv.lm name <|>
+      etcdSvcRest Γ mid name)
+  else etcdSvcRest Γ mid name
+```
+New in the same file, read as part of the table:
+```lean
+def etcdLeaseSvc (γl : GName) (lm : lease.Mode) : GrpcSvc GF := fun name =>
+  if name = go!"/etcdserverpb.Lease/LeaseGrant" then
+    match lm with
+    | .mono => some (.unary ⟨leaseGrantReqWire, leaseGrantRespWire, leaseSpecMd (etcdLeaseGrantSpecV γl), false⟩)
+    | .revocable => some (.unary ⟨leaseGrantReqWire, leaseGrantRespWire, leaseSpecMd (etcdLeaseGrantSpecLiveV γl), false⟩)
+    | .none => none
+  else if name = go!"/etcdserverpb.Lease/LeaseLeases" then
+    match lm with
+    | .revocable => some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire, leaseSpecMd (etcdLeaseLeasesSpecLiveV γl), false⟩)
+    | _ => some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire, leaseSpecMd (etcdLeaseLeasesSpecW γl), false⟩)
+  else if name = go!"/etcdserverpb.Lease/LeaseTimeToLive" then
+    some (.unary ⟨leaseTTLReqWire, leaseTTLRespWire, leaseSpecMd etcdLeaseTTLSpecV, false⟩)
+  else none
+```
+The view specs it uses (`leaseSpecMd S := fun _ m Φ Ψ => S m Φ ∗ □ ∀ d, Ψ d`, as `GrpcSpec.md`):
 
-The revocable TTL registration carries `leaseTTLRow s γl`, a one-member, first-start row. The view entry drops it
-(`R` unused). So the cross-machine TTL claim is weaker than the in-process one, and needs nothing about `s`.
+- `etcdLeaseGrantSpecV γl m Φ := ∀ r, ⌜r.id ≠ 0⌝ -∗ (∃ i, leaseGrantedAt γl i r.id) -∗ Φ r`. This is the member's
+  `etcdLeaseGrantSpec` without `etcdReached`, so it names no `EtcdModel`.
+- `etcdLeaseGrantSpecLiveV γl req Φ := ⌜req.2 = 0⌝ ∗ ∀ r, ⌜r.id ≠ 0⌝ -∗ (∃ i l, leaseLiveFrom γl i r.id l ∗
+  leaseReqIs γl r.id req.1) -∗ Φ r`.
+- `etcdLeaseLeasesSpecLiveV γl u Φ := etcdLeaseLeasesSpecLiveW γl u Φ ∨ ∀ r, ⌜r.ids.Nodup⌝ -∗ Φ r`.
+  - The first arm is the member's text. The second lets a caller holding no `lessorLb` (`Client_LeaseLeases_dist`)
+    ask.
+- `etcdLeaseLeasesSpecW γl` is the member's text, unchanged.
+- `etcdLeaseTTLSpecV req Φ := ∀ r, ⌜r.id = req.1⌝ -∗ Φ r`. This is all `Client_LeaseTimeToLive_dist` says.
+  - It is weaker than the revocable member's `etcdLeaseTTLSpecLive γl (leaseTTLRow s γl)`: the row is dropped.
+
+The wire parts (`leaseGrantReqWire`, …) are the generated `ProtoWire`s of the six message types.
+
+Conversions to the member registrations, all checked in `S2Interim.lean`:
+- `etcdLeaseGrantSpecV_M` and `etcdLeaseGrantSpecLiveV_M`, at any `EtcdModel`;
+- `etcdLeaseLeasesSpecLiveV_M` and `etcdLeaseTTLSpecV_M`, given the member's own `lessorLb γl n`.
+
+### The six statements (`Spec/.../etcd/dist/`)
+
+The only change in each is one premise, `Γ.auth = false →`, with a comment line:
+
+| Spec | Inserted after |
+|---|---|
+| `Lease_Grant_dist` (`LeaseGrantDist.lean`) | `Γ.kv.lm = .mono →` |
+| `Lease_GrantLive_dist` (`LeaseGrantLiveDist.lean`) | `Γ.kv.lm = .revocable →` |
+| `Lease_LeasesGranted_dist` (`LeaseLeasesGrantedDist.lean`) | `Γ.kv.lm = .mono →` |
+| `Lease_LeasesLive_dist` (`LeaseLeasesLiveDist.lean`) | `Γ.kv.lm = .revocable →` |
+| `Client_LeaseLeases_dist` (`ClientLeaseLeasesDist.lean`) | the binders (first premise) |
+| `Client_LeaseTimeToLive_dist` (`ClientLeaseTTLDist.lean`) | the binders (first premise) |
+
+For example, `Lease_Grant_dist.spec`, before:
+```lean
+  Γ.kv.lm = .mono →
+  -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (see the docstring)
+```
+After:
+```lean
+  Γ.kv.lm = .mono →
+  -- (#84 part 2, group L, 2026-12-04) an auth-off view: its lease entries are defined (`etcdLeaseSvc`)
+  Γ.auth = false →
+  -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (see the docstring)
+```
+Each `axiom X.wp_proof : X.spec` became a theorem, `theorem X.wp_proof (wp_M : lessor.M.spec) : X.spec`, over
+the in-process `lessor` spec. It is linked in `client/Results.lean` with `client.v3.lessor.wp_{Grant,Leases,
+TimeToLive}`.
+
+### Client-side specs that gained the same premise (after `errors.AsTarget … →`)
+
+These are untrusted intermediate specs; no top-level statement changed:
+- `client/leaseGrant` (`spec`, `specMono`);
+- `client/leaseList` (`spec`, `specLive`, `specGranted`);
+- `client/leaseReadCheck`, `client/gone`;
+- `client/RunLeaseRead`, `RunLeaseCatchup`, `RunLeaseExpiry`.
+
+Where the premise is discharged: `leaseShare` (`client/Shares.lean`) now carries `⌜Γ.auth = false ∧ P Γ⌝`.
+`Start.lean`'s `lease_arm` takes `hauth`, and its caller passes `rfl`, since the boot's `c.view` has auth off.
+`MainReady` hands the premise to the three runs.
+
+## `Serve_dist` obligations (B2 (a))
+
+When `Serve_dist` is retired, these entries are claimed but have no in-process registration
+(`etcdLeaseServedAt`):
+
+1. `LeaseLeases` in mode `.none`, at `etcdLeaseLeasesSpecW γl`. Needs the mode-`none` lessor's `Leases`
+   handler. Go: a lessor that never granted lists nothing, so the list is trivially `Nodup` and holds every handed-in
+   grant (there are none).
+2. `LeaseTimeToLive` in mode `.none`, at `etcdLeaseTTLSpecV`. Go: the reply carries the asked ID, or it errors.
+3. `LeaseTimeToLive` in mode `.mono`, at `etcdLeaseTTLSpecV` (same).
+
+Also needed: the revocable `LeaseLeases`/`LeaseTimeToLive` conversions take the serving member's
+`lessorLb γl n`, which the server must supply when serving. `LeaseGrant` in mode `.none` has no entry and still
+falls through to `etcdSvcRest`.
+
+## Checks
+
+The VM build is clean (rc=0) for:
+- etcd dist `TopLevelRobustness`, `TopLevelWitness`, `TopLevelDefs`;
+- k8s dist `TopLevelRobustness`, `TopLevelWitness`, `BootBadLinked`;
+- k8s `etcd3.Link`, `etcd3.SharedLand` and `compactor.DistLinked`.
+
+The only `sorry` warnings are the pre-existing ones in `GeneratedProof/google_golang_org/grpc/balancer.lean`.
+
+On the VM, with a full `lake build` (68789 jobs) succeeding, these all pass:
+- `tcb-report --check` and every collection;
+- `axiom-tok-check --check`;
+- `dist-axiom-diff --check` and its selftest;
+- `lease-order-check` and its selftest;
+- `model-param-check`, `heapfree-check` and `auth-mediation-check --check`.
+
+The whole `etc/gates.sh` was not run: no Go tests or k8s cluster.

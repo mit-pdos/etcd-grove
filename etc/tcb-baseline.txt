@@ -124,10 +124,6 @@ axiom etcd_dist.authd.WatchOn_dist.wp_proof
 axiom etcd_dist.etcdSvcRest
 axiom etcd_dist.view.Client_LeaseLeases_dist.wp_proof
 axiom etcd_dist.view.Client_LeaseTimeToLive_dist.wp_proof
-axiom etcd_dist.view.Lease_GrantLive_dist.wp_proof
-axiom etcd_dist.view.Lease_Grant_dist.wp_proof
-axiom etcd_dist.view.Lease_LeasesGranted_dist.wp_proof
-axiom etcd_dist.view.Lease_LeasesLive_dist.wp_proof
 axiom etcd_noRefusal
 axiom fmt.ErrorfStrs.wp_proof
 axiom fmt.Sscanf.wp_proof
