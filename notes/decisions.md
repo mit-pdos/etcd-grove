@@ -44723,3 +44723,12 @@ premise added. Schemas in `TYPES_ETCD` (`PbSchemaEtcd.lean` regenerated); each t
 - **`AuthStatusResponse`** (`Header`, `bool enabled = 2`, `uint64 authRevision = 3`): `LeaseKeepAliveResponse`'s files with
   its first `int64` a `bool` as `RangeResponse`'s `more` (`boolF`, `EncodeBool` in `Size` and `Append`, the decoder's
   `v != 0` as `decide (n ≠ 0)`, `MergeFrom`'s `||`) and its second a `uint64` (no conversion: the same `w64`).
+- **The repeated-`string` responses** (pb37-h-s43l, branch `pb37-s43l/2026-12-04`): **`AuthUserGetResponse`** (`Header`,
+  `repeated string roles = 2`): its wire and objects files are `AuthenticateResponse`'s, its string a repeated string as
+  QuePaxa's `DecideRequest`'s (`bytesRep*` of `PbLeaseTimeToLiveResponseWire.lean`, each element checked UTF-8 by the
+  decoder's `ApplyK`; a content marshals iff every role is UTF-8, which `Append`'s spec and the round trip take); its
+  method proofs are `LeaseTimeToLiveResponse`'s without the three `int64`s, the elements Go strings (`AppendString` +
+  `ValidString`, a string's length in `Size`, `ValidUTF8` + the bytes-to-string conversion in `DecodeField`, one
+  `append` of the whole slice in `MergeFrom`). The roles are plain values: the carrier freezes the slice (`rs ↦*□`), the
+  owned object holds it at some fraction (`authUserGetRespOwnP l c sc ph rs`), the decoded one with its capacity.
+  **`AuthUserListResponse`** (`users`) and **`AuthRoleListResponse`** (`roles`) are its files renamed.
