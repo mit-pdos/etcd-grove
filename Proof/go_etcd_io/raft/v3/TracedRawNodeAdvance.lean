@@ -1665,7 +1665,7 @@ theorem RawNode.Advance.tracedSpec_proof
       exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
     -- (2026-10-28, stage U4a) the storage at the snapshot: no record of its terms after it
     have Hsd0 : s0.logst.sdt = [] := by rw [← Hs0]; rfl
-    ihave Hghost := ownStepGhost_congr γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf id (s := s) (s' := s0)
+    ihave Hghost := ownStepGhost_congr γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf id (s := s) (s' := s0)
       (by rw [← Hs0] <;> rfl) (by rw [← Hs0] <;> rfl) (by rw [← Hs0] <;> rfl) (by rw [← Hs0] <;> rfl) (by rw [← Hs0] <;> rfl)
       (by rw [← Hs0] <;> rfl) (by rw [← Hs0] <;> rfl) (by rw [← Hs0] <;> rfl) (hxt := by rw [← Hs0]) (hak := by rw [← Hs0])
       (by rw [← Hs0]) $$ Hghost
@@ -1701,7 +1701,7 @@ theorem RawNode.Advance.tracedSpec_proof
         "Hghost" ∷ ownStepGhost γ md1 cf1 id s1 ∗
         -- (2026-10-28, stage U3c) the mode at the `RawNode`'s ghost part until the snapshot's
         -- acknowledgement, at the snapshot's index and the fold of its committed log after it
-        "%Hmd1" ∷ ⌜(sint.nat n ≤ pre.length → md1 = rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) ∧
+        "%Hmd1" ∷ ⌜(sint.nat n ≤ pre.length → md1 = rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) ∧
           (pre.length < sint.nat n → md1 = rs.mode.toG
             ⟨uint.nat l.snap.Metadata'.Index', rs.mode.foldCfg l.decs l.dlv rs.cfg, fp, ds ∪ l.decs⟩ ∧
             -- (2026-12-04, raft boot-pending route (A)) and the configuration tie at `cf1`
@@ -1743,7 +1743,7 @@ theorem RawNode.Advance.tracedSpec_proof
         "%Hsf1" ∷ ⌜SnapFol s1⌝ ∗
         "Hpend" ∷ pendList γ id rs.bw (steps.drop (sint.nat n)) (rs.steps.drop (sint.nat n)))
       $$ [i m ib Hphys Hghost Hsteps Hpend]
-    · iexists W64 0, s0, steps, null, zero_val w64, cf, rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩
+    · iexists W64 0, s0, steps, null, zero_val w64, cf, rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩
       have H0 : sint.nat (W64 0) = 0 := rfl
       rw [H0, List.drop_zero, List.drop_zero]
       simp only [named]
@@ -1830,7 +1830,7 @@ theorem RawNode.Advance.tracedSpec_proof
         wp_for_post
         iframe
         iexists n + W64 1, s2, steps1.set (sint.Z n).toNat (null : Loc), mm, n, cf,
-          rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩
+          rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩
         iframe
         ipureintro
         have Hle : sint.nat (n + W64 1) ≤ pre.length := by rw [← HnS]; omega
@@ -1902,12 +1902,12 @@ theorem RawNode.Advance.tracedSpec_proof
           icases stableOk_of_stored_ls γ id s1 (ackLog s1.logst (some l.snap)) _
               (by rw [Hak]; exact ⟨rfl, rfl, rfl⟩) rfl (.inr (by rw [Hak])) (by rw [Hak]; exact Hs1.1)
             $$ Hstr2 Hg with ⟨%Hsok, Hg⟩
-          ihave Hghost : ownStepGhost γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf id s1 $$ [Hg Hgr]
+          ihave Hghost : ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf id s1 $$ [Hg Hgr]
           · iunfold ownStepGhost; iframe Hg Hgr
           -- (2026-10-28, the decision switch) the loan's decisions join the ghost part
-          icases ownStepGhost_absorbM γ rs.mode ⟨rs.capplied, rs.cfg, fp, ds⟩ cf id s1 l.decs
+          icases ownStepGhost_absorbM γ rs.mode ⟨rs.capplied, gc, fp, ds⟩ cf id s1 l.decs
             $$ [$HlD $Hghost] with ⟨%Hsub, Hghost⟩
-          wp_apply wp_step_snapack wp_raft_Step γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds ∪ l.decs⟩) cf rnv.raft'
+          wp_apply wp_step_snapack wp_raft_Step γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds ∪ l.decs⟩) cf rnv.raft'
             id s1 mm tA (snapId l.snap) eA l.snap l.dlv
             Hwf1 Hpok (by rw [Hsn1', Hsat1]; simp [snapHit, snapId])
             (by rw [Hpv1]; exact Int.le_refl _)
@@ -2015,7 +2015,7 @@ theorem RawNode.Advance.tracedSpec_proof
               · ipureintro; exact fun h => absurd h hc
           ihave ⟨%Hmiss0, Hg⟩ : ⌜eA ≠ none ∧ s.term = tA →
               ¬ StableHit s1.logst (plogLast (snapId l.snap) s1.logst.stored)⌝ ∗
-              ownRaftGhost γ id (toPState s1) (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩).isDyn $$ [Hg]
+              ownRaftGhost γ id (toPState s1) (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩).isDyn $$ [Hg]
           · by_cases hc : eA ≠ none ∧ s.term = tA
             · icases stableHit_restored γ id s1 (snapId l.snap) Hbp1 (Hnb hc) $$ Hstr1 Hg
                 with ⟨%Hm, Hg⟩
@@ -2043,10 +2043,10 @@ theorem RawNode.Advance.tracedSpec_proof
                 simp only [hx, Option.getD_some, appendAckM] at hc ⊢
                 exact Hnh x hx hc.1
             · cases h
-          ihave Hghost : ownStepGhost γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf id s1 $$ [Hg Hgr]
+          ihave Hghost : ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf id s1 $$ [Hg Hgr]
           · iunfold ownStepGhost; iframe Hg Hgr
           -- (2026-10-28, the decision switch) the loan's decisions join the ghost part
-          icases ownStepGhost_absorbM γ rs.mode ⟨rs.capplied, rs.cfg, fp, ds⟩ cf id s1 l.decs
+          icases ownStepGhost_absorbM γ rs.mode ⟨rs.capplied, gc, fp, ds⟩ cf id s1 l.decs
             $$ [$HlD $Hghost] with ⟨%Hsub, Hghost⟩
           have Hhit1 : snapHit s1.logst.snap l.snap.Metadata'.Index' = false := by
             rw [Hsn1']
@@ -2058,7 +2058,7 @@ theorem RawNode.Advance.tracedSpec_proof
             rcases h with h | h
             · rw [Hsn1'] at h; cases h
             · rw [Hhit1] at h; cases h
-          wp_apply wp_step_snapack wp_raft_Step γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds ∪ l.decs⟩) cf rnv.raft'
+          wp_apply wp_step_snapack wp_raft_Step γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds ∪ l.decs⟩) cf rnv.raft'
             id s1 mm tA (snapId l.snap) eA l.snap l.dlv
             Hwf1 Hpok (by rw [Hhit1, Hsat1])
             (by rw [Hpv1]; exact Int.le_of_lt Hl2)
@@ -2326,7 +2326,7 @@ theorem RawNode.Advance.tracedSpec_proof
   ihave #HA1n := HA1 $$ %hsl
   iunfold cfgKeepIn at HA1n
   icases HA1n with ⟨%Ma, #HMa, %HMa⟩
-  icases ownStepGhost_absorbM γ rs.mode ⟨rs.capplied, rs.cfg, fp, ds⟩ cf id s Ma
+  icases ownStepGhost_absorbM γ rs.mode ⟨rs.capplied, gc, fp, ds⟩ cf id s Ma
     $$ [$HMa $Hghost] with ⟨%Hsuba, Hghost⟩
   have Ha1 : ∀ dec c0 h0 h1, rs.mode = .dyn dec c0 h0 h1 →
       CfgKeep (effDec dec (ds ∪ Ma)) rs.delivered rs.capplied rs.delivered.length rs.cfg := by
@@ -2358,24 +2358,24 @@ theorem RawNode.Advance.tracedSpec_proof
       iExactEq Hghost; rw [e]
     | dyn dec c0 h0 h1 =>
       rw [hm] at Hcj5
-      ihave Hghost : ownStepGhost γ (.dyn dec c0 h0 ⟨rs.capplied, rs.cfg, fp, ds⟩) cf id s
+      ihave Hghost : ownStepGhost γ (.dyn dec c0 h0 ⟨rs.capplied, gc, fp, ds⟩) cf id s
         $$ [Hghost]
       · iExactEq Hghost; rfl
       simp only [RNMode.toG]
-      icases ownStepGhost_deliv γ dec c0 h0 ⟨rs.capplied, rs.cfg, fp, ds⟩ cf id s rs.delivered
+      icases ownStepGhost_deliv γ dec c0 h0 ⟨rs.capplied, gc, fp, ds⟩ cf id s rs.delivered
         (by have := uint_nat_eq s.logst.committed; omega)
         $$ Hdeliv Hghost with ⟨%Hpre, Hghost⟩
       rw [Hcj5 rfl]
       icases ownStepGhost_rinv γ dec c0 h0 _ cf id s $$ Hghost with ⟨%HI, Hghost⟩
       have Hb2 : max rs.capplied rs.delivered.length ≤ uint.nat s.logst.committed :=
         Nat.max_le.2 ⟨HI.cidx_commit, Hdc⟩
-      have Hk : CfgKeep (effDec dec ds) (rOf s ⟨rs.capplied, rs.cfg, fp, ds⟩).full rs.capplied
+      have Hk : CfgKeep (effDec dec ds) (rOf s ⟨rs.capplied, gc, fp, ds⟩).full rs.capplied
           (max rs.capplied rs.delivered.length) rs.cfg := by
         rcases Nat.le_total rs.delivered.length rs.capplied with h | h
         · rw [Nat.max_eq_left h]; exact CfgKeep.of_le (Nat.le_refl _)
         · rw [Nat.max_eq_right h]
           exact (Ha1 dec c0 h0 h1 hm).prefix Hpre (Nat.le_refl _)
-      iapply ownStepGhost_cidxJump γ dec c0 h0 ⟨rs.capplied, rs.cfg, fp, ds⟩ cf id s _
+      iapply ownStepGhost_cidxJump γ dec c0 h0 ⟨rs.capplied, gc, fp, ds⟩ cf id s _
         (Nat.le_max_left _ _) Hb2 Hk
       iexact Hghost
   ihave Hpend := lentPend_none_elim hsl _ $$ Hpend

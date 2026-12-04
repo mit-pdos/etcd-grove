@@ -107,27 +107,27 @@ a leader; design §1.1 has `s.pci`, which would need the code invariant "a non-l
 `pendingConfIndex` is `0`"), whether a restored snapshot is pending, and the `RawNode`'s configuration
 index and configuration (`rs.capplied`, `rs.cfg`) with the ghost prefix `fp`. It is `rOf` at the
 `RawNode`'s ghost part (`toRState_eq_rOf`). -/
-def toRState (rs : RNState) (fp : List EntryM) (s : NState) : RState :=
+def toRState (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState := rs.cfg) : RState :=
   { p := toPState s, applied := s.logst.applied, pci := pciR s, snap := s.logst.snap.isSome,
-    cidx := rs.capplied, cfg := rs.cfg, fp := fp }
+    cidx := rs.capplied, cfg := gc, fp := fp }
 
-theorem toRState_eq_rOf (rs : RNState) (fp : List EntryM) (s : NState) (ds : DecMap) :
-    toRState rs fp s = rOf s ⟨rs.capplied, rs.cfg, fp, ds⟩ := rfl
+theorem toRState_eq_rOf (rs : RNState) (fp : List EntryM) (s : NState) (ds : DecMap) (gc : CCState) :
+    toRState rs fp s gc = rOf s ⟨rs.capplied, gc, fp, ds⟩ := rfl
 
-@[simp] theorem toRState_p (rs : RNState) (fp : List EntryM) (s : NState) :
-    (toRState rs fp s).p = toPState s := rfl
-@[simp] theorem toRState_applied (rs : RNState) (fp : List EntryM) (s : NState) :
-    (toRState rs fp s).applied = s.logst.applied := rfl
-@[simp] theorem toRState_pci (rs : RNState) (fp : List EntryM) (s : NState) :
-    (toRState rs fp s).pci = pciR s := rfl
-@[simp] theorem toRState_snap (rs : RNState) (fp : List EntryM) (s : NState) :
-    (toRState rs fp s).snap = s.logst.snap.isSome := rfl
-@[simp] theorem toRState_cidx (rs : RNState) (fp : List EntryM) (s : NState) :
-    (toRState rs fp s).cidx = rs.capplied := rfl
-@[simp] theorem toRState_cfg (rs : RNState) (fp : List EntryM) (s : NState) :
-    (toRState rs fp s).cfg = rs.cfg := rfl
-@[simp] theorem toRState_fp (rs : RNState) (fp : List EntryM) (s : NState) :
-    (toRState rs fp s).fp = fp := rfl
+@[simp] theorem toRState_p (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState) :
+    (toRState rs fp s gc).p = toPState s := rfl
+@[simp] theorem toRState_applied (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState) :
+    (toRState rs fp s gc).applied = s.logst.applied := rfl
+@[simp] theorem toRState_pci (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState) :
+    (toRState rs fp s gc).pci = pciR s := rfl
+@[simp] theorem toRState_snap (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState) :
+    (toRState rs fp s gc).snap = s.logst.snap.isSome := rfl
+@[simp] theorem toRState_cidx (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState) :
+    (toRState rs fp s gc).cidx = rs.capplied := rfl
+@[simp] theorem toRState_cfg (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState) :
+    (toRState rs fp s gc).cfg = gc := rfl
+@[simp] theorem toRState_fp (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState) :
+    (toRState rs fp s gc).fp = fp := rfl
 
 /-- **The node constant tied to the raft state** (antithesis parity B1, 2026-11-25; the lead's
 decision): the `RawNode`'s `rs.k` is its raft state's `Config` flags (`preVote`, `checkQuorum`,
@@ -342,10 +342,10 @@ harness's scope at `sc` (`rnScopeAt`). -/
 def ownRawNodeAt (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg)
     (ip : Nat) (sc : Option RnMode) : IProp GF :=
   iprop(∃ (s : NState) (cf : CfgM) (fp : List EntryM) (ds : DecMap) (rnv : RawNode) (sv : SoftState)
-      (hprev : HardStateM) (steps : List Loc),
+      (hprev : HardStateM) (steps : List Loc) (gc : CCState),
   "Hrn" ∷ rawNodeOwn rn rnv ∗
   "Hphys" ∷ ownRaftPhysCV cf cf.voters rnv.raft' id s ∗
-  "Hghost" ∷ ownStepGhost γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf id s ∗
+  "Hghost" ∷ ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf id s ∗
   "#Hsdrf" ∷ sdrOk rnv.raft' rs.mode ∗
   "%Hwf" ∷ ⌜NStateWf s⌝ ∗
   "%Hin" ∷ ⌜rs.mode = .static → id ∈ γ.reCfg⌝ ∗
@@ -384,10 +384,10 @@ def ownRawNodeAt (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RSta
   "%Hgtr" ∷ ⌜s.gh.tr = γ.reTrace⌝ ∗
   "%Hglq" ∷ ⌜s.gh.lq = []⌝ ∗
   -- (2026-12-04, raft boot-pending route (A)) as `ownRawNode`'s
-  "%Hcftie" ∷ ⌜rs.mode.isDyn = true → rs.cfg.cfg = cf⌝ ∗
+  "%Hcftie" ∷ ⌜RNTie γ rs gc cf s⌝ ∗
   "Hrntr" ∷ rnTrace γ rnv.raft' id cf rs.delivered s ∗
   -- (#33 S3c) the protocol reading, and the harness's scope at `sc`
-  "%Hps" ∷ ⌜toRState rs fp s = r⌝ ∗
+  "%Hps" ∷ ⌜toRState rs fp s gc = r⌝ ∗
   "%Hip" ∷ ⌜uint.nat s.logst.inprogress = ip + 1⌝ ∗
   "Hsc" ∷ rnScopeAt γ id sc rs s)
 

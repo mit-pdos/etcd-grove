@@ -830,7 +830,7 @@ theorem RawNode.readyWithoutAccept.wp_proof
       isplitr
       · ipureintro; exact ⟨by subst Hps; rfl, Hip, Hmsperm, Hto, rfl, Hprecand, Hscf⟩
       · iexact Hssr
-    iexists cf, fp, ds, rnv, sv, hprev
+    iexists cf, fp, ds, rnv, sv, hprev, gc
     simp only [named, Bool.false_eq_true, ↓reduceIte]
     rw [show s.outbox = (toPState s).outbox from rfl]
     iframe Hrn Hphys Hsdrf Hout Hsoft Hhard Hsteps Hsteps_cap Hdeliv' Hstrecs Hrdsoft Hrdrs' Hce

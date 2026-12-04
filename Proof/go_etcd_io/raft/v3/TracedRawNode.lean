@@ -188,7 +188,7 @@ theorem RawNode.Step.traced
       icases ownStepGhost_term0 γ _ cf id s $$ Hghost
         with ⟨%Hb1, Hghost⟩
       icases ownRaftPhysC_sn cf rnv.raft' id s $$ Hphys with ⟨%Hns0, Hphys⟩
-      icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+      icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied gc (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
       icases ownRaftPhysC_persistRel cf rnv.raft' id s $$ Hphys with ⟨%Hpr, Hphys⟩
       icases ownRaftPhysC_snapPrev cf rnv.raft' id s $$ Hphys with ⟨%Hspv, Hphys⟩
       icases ownRaftPhysC_gh cf rnv.raft' id s $$ Hphys with ⟨%Hgh0, Hphys⟩
@@ -216,7 +216,7 @@ theorem RawNode.Step.traced
               isMessageC γ (absMsg ty m ents ctx))) ∗
           TrNoSnap s.gh.tr s.logst : IProp GF) $$ [Hcap Htok]
       · iframe Hcap Htok Hmc Hnosnap
-      imod hb γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf rnv.raft' id s m ents sn ctx rsp γd
+      imod hb γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf rnv.raft' id s m ents sn ctx rsp γd
           (fun _ => True) bt Hnt (RNMode.toG_tie Hcftie) Htr Hscope.1 Hcqe.symm Hnt.stepEndTy Hwf
           (fun h => by rcases h with h | h | h <;> exact absurd h (by trnet_ne Hnt))
           (fun h => absurd h (by trnet_ne Hnt))
@@ -449,7 +449,7 @@ theorem wp_rn_raft_Step_prop_traced (wp_raft_Step : raft.Step.spec (GF := GF) (h
     iexact Hed
   icases propData_ccEnts γ ents $$ Hed with ⟨%cs, #Hcc⟩
   imod rdCred_zero_upd (GF := GF) γ with Hcr
-  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied gc (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
   -- (out_size C3) the node's flag is the cluster's (`certLink`)
   icases ownStepGhost_certLink γ _ cf id s $$ Hghost with ⟨#Hlink, Hghost⟩
   iunfold certLink at Hlink
@@ -481,7 +481,7 @@ theorem wp_rn_raft_Step_prop_traced (wp_raft_Step : raft.Step.spec (GF := GF) (h
     imodintro
     iintro %ty %h
     exact absurd h.2 (by rw [Hpu ty h.1]; simp)
-  imod hb γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf rnv.raft' id s m ents sn ctx rsp γd
+  imod hb γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf rnv.raft' id s m ents sn ctx rsp γd
       (fun _ => True) bt ⟨⟨Hty, Hne, Hnorm, Hboot⟩, Hsno.1, Hsno.2, fun h => absurd h (by prop_ne)⟩
       (RNMode.toG_tie Hcftie) Htr Hscope.1 Hcqe.symm
       (by unfold TrStepTy; simp [Hty]) Hwf (fun _ => Hterm) (fun h => absurd h (by prop_ne))

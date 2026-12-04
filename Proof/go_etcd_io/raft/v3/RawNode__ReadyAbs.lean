@@ -242,7 +242,7 @@ theorem ownRawNodeAt_fp_nilOpt (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSt
     · ipureintro; intro _ _; subst Hps Hfp
       exact ⟨rfl, Hsn.2.1⟩
     unfold ownRawNodeAt
-    iexists s, cf, fp, ds, rnv, sv, hprev, steps
+    iexists s, cf, fp, ds, rnv, sv, hprev, steps, gc
     iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist
       Hledger Hdur Hrntr Hsc Hdd
     ipureintro

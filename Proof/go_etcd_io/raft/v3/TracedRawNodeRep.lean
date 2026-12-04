@@ -77,7 +77,7 @@ theorem RawNode.ReportUnreachable.traced
     msg_nulls
   ihave Hm := msgOwn_to_msgIn _ _ (by simp [MsgApp]) $$ Hm
   imod rdCred_zero_upd (GF := GF) γ with Hcr
-  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied gc (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
   icases ownRaftPhysC_sn cf rnv.raft' id s $$ Hphys with ⟨%Hns0, Hphys⟩
   -- the capability, open; the bundle's premises from the node's state
   have Htr : s.gh.tr = some γd := Hgtr.trans HtrG
@@ -104,7 +104,7 @@ theorem RawNode.ReportUnreachable.traced
     imodintro
     iintro %ty %h
     rw [Hmt] at h; cases h.1
-  imod hb γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf rnv.raft' id s
+  imod hb γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf rnv.raft' id s
       ({ (zero_val MessageM) with Type' := W32 10, From' := to } : MessageM) [] none [] [] γd
       (fun _ => True) bt ⟨rfl, rfl⟩ (RNMode.toG_tie Hcftie) Htr Hscope.1 Hcqe.symm
       (by unfold TrStepTy; simp [MsgUnreachable]) Hwf (fun _ => rfl) (fun h => absurd h (by msg_ne))

@@ -486,7 +486,7 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
   ihave #HA1n := HA1 $$ %hsl
   iunfold cfgKeepIn at HA1n
   icases HA1n with ⟨%Ma, #HMa, %HMa⟩
-  icases ownStepGhost_absorbM γ rs.mode ⟨rs.capplied, rs.cfg, fp, ds⟩ cf id s Ma
+  icases ownStepGhost_absorbM γ rs.mode ⟨rs.capplied, gc, fp, ds⟩ cf id s Ma
     $$ [$HMa $Hghost] with ⟨%Hsuba, Hghost⟩
   have Ha1 : ∀ dec c0 h0 h1, rs.mode = .dyn dec c0 h0 h1 →
       CfgKeep (effDec dec (ds ∪ Ma)) rs.delivered rs.capplied rs.delivered.length rs.cfg := by
@@ -518,24 +518,24 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
       iExactEq Hghost; rw [e]
     | dyn dec c0 h0 h1 =>
       rw [hm] at Hcj5
-      ihave Hghost : ownStepGhost γ (.dyn dec c0 h0 ⟨rs.capplied, rs.cfg, fp, ds⟩) cf id s
+      ihave Hghost : ownStepGhost γ (.dyn dec c0 h0 ⟨rs.capplied, gc, fp, ds⟩) cf id s
         $$ [Hghost]
       · iExactEq Hghost; rfl
       simp only [RNMode.toG]
-      icases ownStepGhost_deliv γ dec c0 h0 ⟨rs.capplied, rs.cfg, fp, ds⟩ cf id s rs.delivered
+      icases ownStepGhost_deliv γ dec c0 h0 ⟨rs.capplied, gc, fp, ds⟩ cf id s rs.delivered
         (by have := uint_nat_eq s.logst.committed; omega)
         $$ Hdeliv Hghost with ⟨%Hpre, Hghost⟩
       rw [Hcj5 rfl]
       icases AdvAbs.ownStepGhost_rinv γ dec c0 h0 _ cf id s $$ Hghost with ⟨%HI, Hghost⟩
       have Hb2 : max rs.capplied rs.delivered.length ≤ uint.nat s.logst.committed :=
         Nat.max_le.2 ⟨HI.cidx_commit, Hdc⟩
-      have Hk : CfgKeep (effDec dec ds) (rOf s ⟨rs.capplied, rs.cfg, fp, ds⟩).full rs.capplied
+      have Hk : CfgKeep (effDec dec ds) (rOf s ⟨rs.capplied, gc, fp, ds⟩).full rs.capplied
           (max rs.capplied rs.delivered.length) rs.cfg := by
         rcases Nat.le_total rs.delivered.length rs.capplied with h | h
         · rw [Nat.max_eq_left h]; exact CfgKeep.of_le (Nat.le_refl _)
         · rw [Nat.max_eq_right h]
           exact (Ha1 dec c0 h0 h1 hm).prefix Hpre (Nat.le_refl _)
-      iapply ownStepGhost_cidxJump γ dec c0 h0 ⟨rs.capplied, rs.cfg, fp, ds⟩ cf id s _
+      iapply ownStepGhost_cidxJump γ dec c0 h0 ⟨rs.capplied, gc, fp, ds⟩ cf id s _
         (Nat.le_max_left _ _) Hb2 Hk
       iexact Hghost
   ihave Hpend := pendAt_none_elim γ id rs.bw hsl steps rs.steps qs $$ Hpend

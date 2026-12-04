@@ -372,11 +372,11 @@ theorem ownStepGhost_cfgStatic (γ : RaftNames) (md : GMode) (c : CfgM) (id : w6
 /-- (2026-11-24) **The configuration, by mode**: statically `CfgStatic`; dynamically the ghost
 state's (`g.cfg` the node's `rs.cfg`: (2026-12-04, route (A)) the `RawNode`'s tie `Ht`, until then
 `ghostRestM`'s `g.cfg.cfg = c`). -/
-theorem ownStepGhost_cfgScope (γ : RaftNames) (rs : RNState) (fp : List EntryM) (ds : DecMap)
-    (c : CfgM) (id : w64) (s : NState) (Ht : rs.mode.isDyn = true → rs.cfg.cfg = c) :
-    ownStepGhost (GF := GF) γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) c id s ⊢
+theorem ownStepGhost_cfgScope (γ : RaftNames) (rs : RNState) {gc : CCState} (fp : List EntryM) (ds : DecMap)
+    (c : CfgM) (id : w64) (s : NState) (Ht : RNTie γ rs gc c s) :
+    ownStepGhost (GF := GF) γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) c id s ⊢
       ⌜(rs.mode.isDyn = false → CfgStatic γ c) ∧ (rs.mode.isDyn = true → rs.cfg.cfg = c)⌝ ∗
-      ownStepGhost γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) c id s := by
+      ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) c id s := by
   cases hm : rs.mode with
   | static =>
     iintro H
@@ -387,7 +387,7 @@ theorem ownStepGhost_cfgScope (γ : RaftNames) (rs : RNState) (fp : List EntryM)
   | dyn dec c0 h0 h1 =>
     iintro H
     iframe H
-    ipureintro; exact ⟨fun h => (by cases h), fun _ => Ht (by rw [hm]; rfl)⟩
+    ipureintro; exact ⟨fun h => (by cases h), fun _ => (Ht (by rw [hm]; rfl)).1⟩
 
 /-- The progress map's halves agree, and track the configuration's ids. -/
 theorem ownRaftPhysC_trkDoms (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) :
@@ -406,8 +406,8 @@ theorem ownRaftPhysC_trkDoms (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s :
 (the dynamic model's invariant `RInv`, `full`: `FullOk base0 fp`). -/
 theorem ownStepGhost_fp_nil (γ : RaftNames) (rs : RNState) (fp : List EntryM) (ds : DecMap)
     (c : CfgM) (id : w64) (s : NState) (hd : rs.mode.isDyn = true) (hb : s.logst.prev = base0) :
-    ownStepGhost (GF := GF) γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) c id s ⊢
-      ⌜fp = []⌝ ∗ ownStepGhost γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) c id s := by
+    ownStepGhost (GF := GF) γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) c id s ⊢
+      ⌜fp = []⌝ ∗ ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) c id s := by
   cases hm : rs.mode with
   | static => rw [hm] at hd; cases hd
   | dyn dec c0 h0 h1 =>
@@ -452,7 +452,7 @@ theorem ownRawNodeAt_fp_nil (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState
     · ipureintro; intro _; subst Hps Hfp
       exact ⟨rfl, (Hscope rfl).2.2.2.2.2.1⟩
     unfold ownRawNodeAt
-    iexists s, cf, fp, ds, rnv, sv, hprev, steps
+    iexists s, cf, fp, ds, rnv, sv, hprev, steps, gc
     iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist
       Hledger Hdur Hrntr Hsc Hdd
     ipureintro
