@@ -1234,5 +1234,6 @@ Item 2's fresh review survives (`9eda321a37`, merged here).
 `etc/tcb-collections/snapshot.txt`'s roots reached `Recover`'s axiom, and now reach two of its callees' axioms
 instead: `prometheus.GaugeVec.With.wp_proof` and `schema.membershipBackend.MustReadMembersFromBackend.wp_proof`.
 Both are already in `etc/tcb-baseline.txt` and in `server.txt`, so the global trust base has one axiom fewer and
-none new. The collection would still gain two lines, which the brief's "removals only" rules out, so it is left
-for coordinator-E to decide.
+none new. The collection would still gain two lines, which the brief's "removals only" rules out.
+**Decided (coordinator, 2026-12-04):** OK, since a callee axiom already in the baseline is not new trust. Both lines
+were added to `snapshot.txt` (`--check --update`), and every collection now matches.
