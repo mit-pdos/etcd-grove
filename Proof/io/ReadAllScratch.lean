@@ -20,7 +20,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : io.Assumptions]
 
@@ -30,10 +30,10 @@ def io.readAllChunksS (cd : List (GoSlice × List w8)) : IProp GF :=
 
 instance io.readAllChunksS_persistent (cd : List (GoSlice × List w8)) :
     Persistent (io.readAllChunksS (GF := GF) cd) := by
-  unfold io.readAllChunks; infer_instance
+  unfold io.readAllChunksS; infer_instance
 
 theorem io.readAllChunksS_nil : ⊢ io.readAllChunksS (GF := GF) [] := by
-  unfold io.readAllChunks
+  unfold io.readAllChunksS
   exact BigSepL.bigSepL_nil_intro (Φ := fun _ (x : GoSlice × List w8) => iprop(x.1 ↦*□ x.2))
 
 theorem io.readAllS_bound {S : List w8 → IProp GF} (hS : ∀ r, S r ⊢ ⌜r.length < 2 ^ 60⌝)
@@ -179,7 +179,7 @@ theorem io.ReadAllScratch.wp_proof :
         List.append_assoc]
       iframe
       isplitl []
-      · unfold io.readAllChunks
+      · unfold io.readAllChunksS
         iapply BigSepL.bigSepL_snoc.2
         iframe Hcd Hbn
       ipureintro
@@ -350,7 +350,7 @@ theorem io.ReadAllScratch.wp_proof :
       · iframe; ipureintro; exact Hxf
       try wp_auto
       ihave #Hx1 := (show io.readAllChunksS (GF := GF) cd ⊢ x.1 ↦*□ x.2 from by
-        unfold io.readAllChunks
+        unfold io.readAllChunksS
         exact BigSepL.bigSepL_lookup (Φ := fun _ (y : GoSlice × List w8) => iprop(y.1 ↦*□ y.2)) Hx)
         $$ Hcd
       wp_apply wp_slice_append (V := w8) fsl _ x.1 x.2 DFrac.discard $$ [Hfin Hfincap]

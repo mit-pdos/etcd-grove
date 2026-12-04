@@ -22,12 +22,14 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions]
 
 theorem leasehttp.NewHandler.wp_proof : leasehttp.NewHandler.spec (GF := GF) (hG := hG) := by
   intro lp γl wc
   wp_start as ⟨#Hinv, #Hpool, #Hwc, %Hb⟩
   wp_auto
-  ipersist «$r0»
+  wp_alloc hp as Hh
+  ipersist Hh
   wp_auto
   iapply HΦ
   iunfold leasehttp.leaseHandlerOk

@@ -81,6 +81,9 @@ instance leaseHandlerOk_persistent (h : Loc) (γl : GName) :
     Persistent (leaseHandlerOk (GF := GF) h γl) := by
   unfold leaseHandlerOk; infer_instance
 
+section lemmas
+variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
+
 /-- **A lease found in the history has its `ttl` field read-only**: what `l.TTL()` reads, for the
 handler's `GrantedTTL` (as `lease.leaseLiveFrom_ttl`, without the value's tie to the history). -/
 theorem leaseLiveFrom_ttlField (γl : GName) (m : Nat) (id : w64) (l : Loc) (E : CoPset)
@@ -107,6 +110,8 @@ theorem leaseLiveFrom_ttlField (γl : GName) (m : Nat) (id : w64) (l : Loc) (E :
   imodintro
   iexists t'
   iexact Ht2
+
+end lemmas
 
 /-- **Raft's peer protocol admits the lease handler's answers**: no `403` or `410` among them, a
 lease path is neither `/raft` nor the snapshot path (so not streamed) nor under the stream prefix,

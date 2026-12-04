@@ -51,16 +51,22 @@ theorem lease.Lease.Demoted.wp_proof :
   iunfold leaseExpiry at HR
   icases HR with ⟨%e, He⟩
   wp_auto
-  iapply wp_fupd
-  wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
-  · inext; iunfold leaseExpiry; iexists e; iexact He
-  imod threadPool.giveBackL leaseExpPoolN leaseLvl γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))
-    ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpe Hloan Hslot] with Htt
-  · iframe #; iframe
-  imodintro
-  (try wp_auto)
-  iapply HΦ
-  iexact Htt
+  -- `l.expiry == forever`: `time.Time`'s `==`, field by field (`wall`, then `ext`, then `loc`)
+  all_goals (try wp_if_destruct)
+  all_goals (try wp_auto)
+  all_goals (try wp_if_destruct)
+  all_goals (try wp_auto)
+  all_goals
+    iapply wp_fupd
+    wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
+    · inext; iunfold leaseExpiry; iexists e; iexact He
+    imod threadPool.giveBackL leaseExpPoolN leaseLvl γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))
+      ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpe Hloan Hslot] with Htt
+    · iframe #; iframe
+    imodintro
+    (try wp_auto)
+    iapply HΦ
+    iexact Htt
 
 end proof
 

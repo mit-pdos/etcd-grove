@@ -25,7 +25,7 @@ with its invariant and reader pool) and a `waitch` keeping `waitchOk`, with at m
 threads: a `*leaseHandler` `h`, as an `http.Handler`, keeping `leaseHandlerOk`. -/
 abbrev leasehttp.NewHandler.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (wc : GoFunc),
-  {{ lease.lessorInv lp γl ∗ lease.lessorRdPool γl ∗ leasehttp.waitchOk wc ∗
+  {{ lease.lessorInv (GF := GF) lp γl ∗ lease.lessorRdPool γl ∗ leasehttp.waitchOk wc ∗
       ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.lease.leasehttp.NewHandler))
       (Val #(lease.lessorIface lp))) (Val #wc))

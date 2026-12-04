@@ -14,6 +14,10 @@ public import Code.go_etcd_io.etcd.server.v3.lease.leasehttp
 public import GeneratedProof.go_etcd_io.etcd.server.v3.lease.leasehttp
 public import Proof.go_etcd_io.etcd.server.v3.lease.Base
 public import Proof.errors.NewVar
+public import Proof.net.http.Base
+public import Proof.google_golang_org.protobuf.PkgInit
+public import Perennial.Proof.fmt.Base
+public import Perennial.Proof.io.Base
 
 @[expose] public section
 
@@ -43,7 +47,7 @@ abbrev leasehttpInit : IProp GF :=
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp :=
   define_is_pkg_init leasehttpInit
-instance get_isPkgInit_wf_inst :
+instance get_isPkgInit_wf_inst [EtcdGrove.prometheus.PromRegGS GF] :
     GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp :=
   build_get_is_pkg_init_wf
 
