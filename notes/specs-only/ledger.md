@@ -8,6 +8,24 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `node.Advance.spec` cannot advance a boot-pending node, and must not let it pass the next bootstrap entry (raft-bootpend)
+
+- **Spec.** `node.Advance.spec` (`Spec/go_etcd_io/raft/v3/node__Advance.lean`). SpecPlan: no counterpart.
+- **Defect.** With the boot-pending view of the entry below (`nodeConfig n γ N ⟨k, bootPfx γ k⟩`), the pre's
+  `confAt γ (max v.applied st.delivered.length) v.membership` never holds (the cluster's membership is the whole
+  bootstrap log's), so a restarted boot-pending node could not `Advance` at all. And a weaker pre that let
+  `applied` pass the bootstrap entry `k+1` would lose the campaign gate (`hasUnappliedConfChanges`) while the
+  tracker is still the prefix: `DynHyp`'s `CfgKeep` admits passing a conf entry whose decision keeps the ghost
+  configuration, which a bootstrap re-add does.
+- **Evidence.** The proof of the boot-pending generalization (`notes/raft-bootpend.md`, finding 3); #50 7411186835.
+  Go is correct: etcd applies every conf entry (`ApplyConfChange`) before `Advance` passes it.
+- **Change.** In place: the `L = none` case of the pre becomes
+  `confAt γ (max v.applied st.delivered.length) v.membership ∨ ⌜st.delivered.length ≤ v.applied ∧ bootPend γ v.applied v.membership⌝`.
+  Post unchanged (in the new case `max v.applied st.delivered.length = v.applied`: the view stays boot-pending).
+  Callers: the `confAt` disjunct.
+- **Decision.** Proposed on #50 7411186835 (coordinator-E's go-ahead to draft and prove toward it); pending
+  objections from coordinator-E or etcd-grove-03.
+
 ## 2026-12-04: raft's restart and `node.ApplyConfChange` cannot express a restart part-way through the bootstrap log (boot-pending; raft-bootpend)
 
 - **Spec.** `RestartNode.spec` (`Spec/go_etcd_io/raft/v3/RestartNode.lean`), `NewRawNode.restartSpec`

@@ -111,11 +111,70 @@ def confView (γ : Cluster) (a : Nat) (m : Membership) : IProp GF :=
 /-- (2026-12-04, boot-pending) **The bootstrap log's voters are its peers**: a committed log of the
 bootstrap log's length that is a bootstrap log of the peers `ps` (`BootLog`, `cluster_alloc`'s
 premise) is the cluster's, whose voters are `ps`. -/
-theorem bootVoters_bootLog (γ : Cluster) (N : Namespace) (ps : List w64) (ctxs : List (List w8))
-    (boot : List LogEntry) :
+private theorem bootVoters_of_strip (γ : Cluster) {ps : List w64} {ctxs : List (List w8)}
+    {boot : List LogEntry} (hB : BootLog ps ctxs boot) (hs : strip γ.raft.reBoot = boot) :
+    γ.bootVoters = ps := by
+  obtain ⟨hl, -, hk⟩ := hB
+  unfold Cluster.bootVoters
+  apply List.ext_getElem?
+  intro k
+  rw [List.getElem?_map]
+  cases hr : γ.raft.reBoot[k]? with
+  | none =>
+    have h1 : γ.raft.reBoot.length ≤ k := List.getElem?_eq_none_iff.mp hr
+    have h2 : γ.raft.reBoot.length = ps.length := by rw [← ApiImpl.strip_length, hs, hl]
+    exact (List.getElem?_eq_none_iff.mpr (by omega)).symm
+  | some e =>
+    have hb : boot[k]? = some (LogEntry.ofEntryM e) := by
+      rw [← hs]; unfold strip; rw [List.getElem?_map, hr]; rfl
+    obtain ⟨id, ctx, hp, -, -, -, hm⟩ := hk k _ hb
+    have hd : ccDecodeV1 e.Data' = some ⟨W32 0, id, ctx, W64 0⟩ := hm
+    rw [hp]
+    show some (((ccDecodeV1 e.Data').map (·.nodeId)).getD (W64 0)) = some id
+    rw [hd]
+    rfl
+
+theorem bootVoters_bootLog (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w64)
+    (ctxs : List (List w8)) (boot : List LogEntry) (HE : ↑N ⊆ E) :
     BootLog ps ctxs boot → boot.length = γ.bootLen →
-    isCluster (GF := GF) γ N ∗ isCommittedLogLb γ boot ⊢ ⌜γ.bootVoters = ps⌝ := by
-  sorry
+    ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ boot ={E}=∗ ⌜γ.bootVoters = ps⌝ := by
+  intro hB hlen
+  unfold Cluster.bootLen at hlen
+  unfold isCluster ApiImpl.isClusterU isCommittedLogLb
+  haveI := ApiImpl.clusterInv_persistent (GF := GF) γ N
+  haveI := ApiImpl.isCommittedLogLb_persistent (GF := GF) γ boot
+  iintro ⟨-, #Hci, -⟩ #Hlb
+  ihave Hc := ApiImpl.api_committed_cert γ N E HE boot $$ Hci Hlb
+  imod Hc with (%Hnil | ⟨%P, %HP, -, Hj⟩)
+  · imodintro; ipureintro
+    apply bootVoters_of_strip γ hB
+    subst Hnil
+    have h0 : γ.raft.reBoot = [] := by
+      cases h : γ.raft.reBoot with
+      | nil => rfl
+      | cons _ _ => rw [h] at hlen; simp at hlen
+    rw [h0]; rfl
+  · icases Hj with (%Hb | ⟨%t, %n, %G, %ldr, #Hcq, %HG, -⟩)
+    · imodintro; ipureintro
+      apply bootVoters_of_strip γ hB
+      obtain ⟨Hpre, -⟩ := HP
+      rw [Hb.1] at Hpre
+      exact (Hpre.eq_of_length (by rw [ApiImpl.strip_length]; exact hlen)).symm
+    · ihave %Hbt := cq_boot γ.raft t n G $$ Hcq
+      imodintro; ipureintro
+      apply bootVoters_of_strip γ hB
+      obtain ⟨Hpre, -⟩ := HP
+      subst HG
+      have hle := Hpre.length_le
+      rw [ApiImpl.strip_length, List.length_take] at hle
+      have hbg := Hbt.1.length_le
+      have h2 : γ.raft.reBoot <+: G.take (uint.Z n).toNat :=
+        List.prefix_of_prefix_length_le Hbt.1 (List.take_prefix _ _)
+          (by rw [List.length_take]; omega)
+      have h3 := ApiImpl.strip_prefix h2
+      have h4 : strip γ.raft.reBoot <+: boot :=
+        List.prefix_of_prefix_length_le h3 Hpre (by rw [ApiImpl.strip_length]; omega)
+      exact h4.eq_of_length (by rw [ApiImpl.strip_length]; omega)
 
 instance confView_persistent (γ : Cluster) (a : Nat) (m : Membership) :
     Persistent (confView (GF := GF) γ a m) := by

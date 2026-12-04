@@ -63,8 +63,12 @@ abbrev node.Advance.spec : Prop :=
       -- (raft-final, 2026-10-29, the design's A1, review 1's H1) the conf entries skipped only after a
       -- `Ready` without a snapshot (after one, the configuration is the snapshot's, `confAt`); until
       -- then after both; (2026-11-24, option D) the membership at the committed log delivered
+      -- ((2026-12-04, boot-pending; ledger entry of that date) or the view boot-pending
+      -- (`bootPend`) and the committed log delivered within it: a boot-pending node's `applied`
+      -- passes the bootstrap log's next entry only through `node.ApplyConfChange`)
       (match L with
-       | none => confAt γ (max v.applied st.delivered.length) v.membership
+       | none => confAt γ (max v.applied st.delivered.length) v.membership ∨
+           ⌜st.delivered.length ≤ v.applied ∧ bootPend γ v.applied v.membership⌝
        | some l => snapshotCert γ N (snapTrip l.snap l.snap.Metadata'.ConfState'.lists)) }}
     (App (Val (n.loc @!! go.GoType.PointerType node.ty @!! go!"Advance")) (Val #()))
   {{ RET #(); (nodeDriver n γ N { st with handling := none } ∗
