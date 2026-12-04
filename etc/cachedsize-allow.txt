@@ -822,3 +822,8 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteRequest__PbModelSize.
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListRequest__PbModelAppend.lean MemberListRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListRequest__PbModelSize.lean MemberListRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListRequest__PbModelSize.lean MemberListRequest.PbModelSize.specOwned 1
+# AuthStatusResponse (Header, bool Enabled, uint64 AuthRevision): LeaseKeepAliveResponse's files, its argument, unchanged
+# (one sub-message, Header; batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusResponse__PbModelAppend.lean AuthStatusResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusResponse__PbModelSize.lean AuthStatusResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusResponse__PbModelSize.lean AuthStatusResponse.PbModelSize.specOwned 1
