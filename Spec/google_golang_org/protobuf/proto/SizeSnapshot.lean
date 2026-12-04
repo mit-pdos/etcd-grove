@@ -1,13 +1,16 @@
 /-
 `proto.Size` of an owned `*raftpb.Snapshot` (`recoverSnapshot`'s log line, `bootstrap.go`:
-`zap.Int("snapshot-size", proto.Size(snapshot))`): **a PROPOSED hypothesis** of `recoverSnapshot`'s proof
-(bootstrap restart S4-A, 2026-12-02), not proved here and not an axiom, pending review. `proto.Size` only reads
+`zap.Int("snapshot-size", proto.Size(snapshot))`): a hypothesis of `recoverSnapshot`'s proof (bootstrap
+restart S4-A, 2026-12-02), **proved** since 2026-12-04 (#37 crash line): `proto.SizeSnapshot.wp_proof`
+(`Proof/.../proto/SizeSnapshot.lean`, over raftpb `Snapshot`'s `PbModelSize`), linked closed as
+`proto.SizeSnapshot.wp_proof_linked` (`Proof/.../proto/ProtoWalSnapLinked.lean`). `proto.Size` only reads
 the message (protobuf-go v1.36.12, `proto/size.go`), and `recoverSnapshot` logs the number only, so the spec says
 nothing of it: some `int`, the snapshot given back. (2026-12-02, the coordinator's decision) Stated at the
 snapshot's wire content (`ownSnapCC`, `PbContentOwn.lean`), whose conf state may carry unknown fields (a clone
 of a WAL record's, `proto.CloneWalCs.spec`); until then over `ownSnapM`'s parts at a named metadata pointer
-(`ownSnapAt`), which admit none. To become an instance of `proto.SizePb.spec` once
-`raftpb.Snapshot` is a registered type (`pbModelOf`). Lean-first.
+(`ownSnapAt`), which admit none. Proved through the per-type model method (`PbModelSize` at any fraction,
+the size caches inside each level's `pbMsg`), as `proto.SizeMessage`, not as an instance of `proto.SizePb.spec`
+(whose frozen `roC` would not give an owned snapshot back). Lean-first.
 -/
 module
 
