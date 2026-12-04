@@ -421,9 +421,9 @@ theorem dvView_cc (s : Loc) (γs : ServerRaftNames) (dv : Option NodeH) (kc0 lid
     dsimp only
     iframe Hn Hc Hrun
     isplitr
-    · ipureintro; exact Hok.2.1
-    isplitr
-    · rw [hlog]; iexact Hd
+    · isplitr
+      · ipureintro; exact Hok.2.1
+      rw [hlog]; iexact Hd
     isplitr
     · ipureintro
       intro n' h
