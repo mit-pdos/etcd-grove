@@ -27,7 +27,7 @@ entry's `Replicate` line (`appendEntry`, before the append), the self-acknowledg
   capability at the end state (`trFam_idle`; the idle relation reads the `Progress` values only through
   their `Match` values).
 
-The bundle `stepBundle_traced_candVoteRespWon` is over `stepBundle_traced.onC` (the path reads the
+The bundle `stepBundle_traced_candVoteRespWon` is over `stepBundle_traced.onCT` (the path reads the
 step's configuration, `JQuorum`).
 -/
 module
@@ -161,7 +161,8 @@ theorem wonGate_bl (γd : GName) (γ : RaftNames) (md : GMode) (c : CfgM) (r : L
     (hto : m.To' = id) (hterm : m.Term' = s.term) (hrole : s.role = .candidate)
     (hq : JQuorum c (granted (recordVote s.votes m.From' (!m.Reject'))))
     (hb0 : s.logst.prev = base0) (hidC : id ∈ C0) (hfitC : C0.length ≤ γ.reBoot.length)
-    (hT : uint.Z s.term + 1 < traceNumBound) (hfit : receiptBound GF + γ.reBoot.length ≤ traceNumBound) :
+    (hT : uint.Z s.term + 1 < traceNumBound) (hfit : receiptBound GF + γ.reBoot.length ≤ traceNumBound)
+    (ht : md.Tie c s) :
     (isMessage γ (absMsg .voteResp m ents) ∗ ownStepGhost γ md c id s ∗
         trCapB (some γd) γ r id c true (WonRecvPin (votedState s m) C0 cs1 P0) (fun o => o.isSome = true) :
         IProp GF) ⊢
@@ -180,7 +181,7 @@ theorem wonGate_bl (γd : GName) (γ : RaftNames) (md : GMode) (c : CfgM) (r : L
   ihave Hgh : ownStepGhost γ md c id s $$ [Hg Hrest]
   · iunfold ownStepGhost; iframe Hg Hrest
   -- the registration
-  imod ghost_stepWin_reg γ md c id s m ents hto hterm hrole hq $$ Hnc Hm Hgh
+  imod ghost_stepWin_reg γ md c id s m ents hto hterm hrole hq ht $$ Hnc Hm Hgh
     with ⟨Hnc, #Hl, %fp, %Hfp, #Hcp, -, %γm, %terms, %Hfree, Ha, Hw⟩
   have hfp : fp = [] := by
     have h := Hfp.1; rw [show (toPState s).base = base0 from hb0, base0_index] at h
@@ -229,7 +230,7 @@ theorem wonGate_rep (γd : GName) (γ : RaftNames) (md : GMode) (c : CfgM) (r : 
     (htr : s.gh.tr = some γd) (hTy : m.Type' = MsgVoteResp) (hto : m.To' = id) (hterm : m.Term' = s.term)
     (hrole : s.role = .candidate) (hq : JQuorum c (granted (recordVote s.votes m.From' (!m.Reject'))))
     (hidC : id ∈ C0) (hT : uint.Z s.term + 1 < traceNumBound)
-    (hfit : receiptBound GF + γ.reBoot.length ≤ traceNumBound) :
+    (hfit : receiptBound GF + γ.reBoot.length ≤ traceNumBound) (ht : md.Tie c s) :
     (winLend γ id s ∗ isMessage γ (absMsg .voteResp m ents) ∗ wonB1 γ md c r id s m γd C0 cs1 P0 : IProp GF) ⊢
       HookGateN (some γd) r (NodeEvOf (W64 5) id (becomeLeaderPre id (votedState s m)) c) 1
         (wonB2 γ md c r id s m γd C0 cs1 P0) := by
@@ -252,7 +253,7 @@ theorem wonGate_rep (γd : GName) (γ : RaftNames) (md : GMode) (c : CfgM) (r : 
   iapply hookGateN_nc
   iintro Hnc
   imod ghost_stepWin_entry γ md c id s m ents (wonPvs id (logLast s.logst) s.prvals) hTy hto hterm hrole Hid hq
-    (wonPvs_reset _ _ _ Hid) Hnw hsa $$ Hnc Hm Hrc Hwg with ⟨Hnc, Hgh⟩
+    (wonPvs_reset _ _ _ Hid) Hnw hsa ht $$ Hnc Hm Hrc Hwg with ⟨Hnc, Hgh⟩
   icases trCapB_logger γd γ r id c true _ _ $$ Hc with ⟨%tl, #Htl, Hc⟩
   ihave Hc := trCapB_mono (some γd) γ r id c true _
     (RepPin (wonL id s m) [zero_val EntryM] s.outbox C0 (leaderC (confAbs C0) (idAbs id) cs1) P0 0) _
@@ -520,8 +521,8 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 self-acknowledgement and the broadcast's lines; the end state is raft's after `becomeLeader` and the
 broadcast (`wonEnd`), raft's ghost state given back at the won state (`CloseMid`). -/
 theorem stepBundle_traced_candVoteRespWon :
-    stepBundle_traced.onC (GF := GF) (hG := hG) CandVoteRespWon := by
-  intro γ md c r id s m ents sn ctx rs γd Λ bfl hp htr hpv hcq hty hwf hloc hhup hto hT hmT hok hfit hlrn hdom
+    stepBundle_traced.onCT (GF := GF) (hG := hG) CandVoteRespWon := by
+  intro γ md c r id s m ents sn ctx rs γd Λ bfl hp htie htr hpv hcq hty hwf hloc hhup hto hT hmT hok hfit hlrn hdom
     hnpc hsh hboot
   obtain ⟨hTy, hterm, hrole, hq⟩ := hp
   have hmty : mtypeOf m.Type' = some .voteResp := by rw [hTy]; rfl
@@ -633,13 +634,13 @@ theorem stepBundle_traced_candVoteRespWon :
         · -- `"Hgbl"`: the registration and the `BecomeLeader` line
           iintro %_ ⟨Hgh, Hc⟩
           rw [htr]
-          iapply wonGate_bl γd γ md c r id s m ents tn.voters _ P0 hto' hterm hrole hq hb0 hidC hfitC hT hfit
+          iapply wonGate_bl γd γ md c r id s m ents tn.voters _ P0 hto' hterm hrole hq hb0 hidC hfitC hT hfit htie
           iframe Hm Hgh Hc
         isplitr
         · -- `"Hgrep"`: the win's last phase and the empty entry's `Replicate` line
           iintro %_ HTw HB1
           rw [htr]
-          iapply wonGate_rep γd γ md c r id s m ents tn.voters _ P0 htr hTy hto' hterm hrole hq hidC hT hfit
+          iapply wonGate_rep γd γ md c r id s m ents tn.voters _ P0 htr hTy hto' hterm hrole hq hidC hT hfit htie
           iframe HTw Hm HB1
         isplitr
         · -- `"Hgack"`: the self-acknowledgement

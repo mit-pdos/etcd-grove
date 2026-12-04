@@ -801,6 +801,9 @@ abbrev RawNode.Advance.form (R : RaftNames → Loc → w64 → RNState → RStat
     (rd : Ready),
   (rs.slent = none → rs.unpersisted = []) →
   rs.unst = false →
+  -- (2026-12-04, raft boot-pending, session bp7) outside the scope (where `RnCfgIn` excludes
+  -- boot-pending), `RawNode.Advance.spec`'s boot premise
+  ((∀ md, ¬ S md) → rs.bpend = true → rs.slent = none → rs.delivered.length ≤ rs.capplied) →
   (γ.reTrace ≠ none → uint.Z rs.tc + 1 < traceNumBound ∧ traceReadyFits GF γ ∧ rs.slent = none) →
   -- (#33 S4, 2026-11-24) in the scope, no queued pre-vote response: a self `MsgPreVoteResp` of the
   -- next term has no `RecvEnd` (ledger); the harness's queue is `QsOk`'s. (antithesis parity B1, step
