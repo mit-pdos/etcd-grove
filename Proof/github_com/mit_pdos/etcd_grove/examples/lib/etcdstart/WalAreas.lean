@@ -15,6 +15,7 @@ Untrusted, but for `etcdWalAreasInit`, a premise of the closed theorems (a world
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalAreaFresh
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftS
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Boot0
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.FsExts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WalAreasInit
@@ -139,7 +140,7 @@ theorem walAreasFresh_boot [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
       ([∗list] j ∈ Js, Fs.osNames (L := hG.goose_localGS) j (.except []) (DFrac.own 1)
         (Fs.namesOf V j (.except []))) -∗
       ([∗map] r ↦ _u ∈ M, Fs.osCallPerm (L := hG.goose_localGS) r 1) ={⊤}=∗
-      [∗list] d ∈ Ds, memberAreasFresh (GF := GF) d := by
+      [∗list] d ∈ Ds, memberAreasFresh0 (GF := GF) d := by
   intro Ds
   induction Ds with
   | nil =>
@@ -227,7 +228,7 @@ theorem walAreasFresh_boot [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
     imodintro
     iapply BigSepL.bigSepL_cons.2
     iframe Hrest
-    unfold memberAreasFresh
+    unfold memberAreasFresh0
     iexists etcdWalArea W hsat hsatL R j (walAreaOf d) (srvWalDirOf d) (hF d List.mem_cons_self)
     isplitl [Hres Hu Hc Hsp Hpd Hown HIq]
     · unfold walAreaFreshA
@@ -248,7 +249,8 @@ theorem walAreasFresh_boot [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
       isplitr
       · ipureintro
         exact ⟨hrjd, fun h => hdw h.symm, cleanAbsPath_of_rootForm ((hR.2.2 _ hrjd).1), memberDataDir_length_lt hNd
-            (hF d List.mem_cons_self), fun b => by rw [namesOf_except_cur]; exact hemp b⟩
+            (hF d List.mem_cons_self), fun b => by rw [namesOf_except_cur]; exact hemp b,
+          namesOf_nil_settled V hV jd _⟩
       rw [Fs.callKey_eq hR hrjd (.inl rfl)]
       iframe Hos Hsh Hab Hspd Hpdd Hjd
 
@@ -309,7 +311,8 @@ theorem wp_walAreas [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
       obtain ⟨j, hrj, -⟩ := (hW d hd).2.2
       exact hmemM _ j hrj)
     $$ Hinv Hsh Hab Hall Hperms with Hw
-  iapply Hk $$ Hw
+  iapply Hk
+  iapply (BigSepL.bigSepL_mono_of_forall (fun {_ x} => memberAreasFresh0_fresh (GF := GF) x)) $$ Hw
 
 end boot
 

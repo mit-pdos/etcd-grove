@@ -18,6 +18,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDistCanonical
 public import Proof.go_etcd_io.raft.v3.InvNodeRule
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftS
 
 @[expose] public section
 
@@ -146,13 +147,14 @@ WAL's `wal.bootResLeftK`, the armed vacancy `nodeVacantA`), the slot at `.first 
 phase, and the slot's crash token (the crash handler's: `memberKeepS_of_srvKeepInv`). -/
 theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (γd : GName) (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (E : CoPset) :
-    £ 2 ∗ wal.bootResLeftD (GF := GF) cfg ∗ raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id ∗
+    £ 2 ∗ wal.bootResLeftD0 (GF := GF) cfg ∗ raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id ∗
       ghostMapAuth γd 1 (∅ : GMap w64 Unit) ⊢ |={E}=>
       wal.bootResLeftK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗
       ∃ γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc kr γph γt
           hG.goose_localGS ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗ token (GF := GF) γt := by
   iintro ⟨Hlc, Hb, Hrs, Hv, Hm⟩
+  ihave Hb := wal.bootResLeftD0_D cfg $$ Hb
   icases wal_bootResLeftD_splitK cfg $$ Hb with ⟨Hb, %h, %hdir, Hwk, Hns⟩
   imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩
   imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc kr

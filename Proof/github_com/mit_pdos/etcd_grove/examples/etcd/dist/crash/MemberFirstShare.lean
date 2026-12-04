@@ -51,7 +51,7 @@ theorem walAreas_upd [GoGlobalContext] [go.BasicIntoValInj] {GF : BundledGFuncto
     (hrb : ReceiptBoundLe GF (2 ^ 62)) :
     ⊢ Fs.osInv (L := hG.goose_localGS) -∗
       Fs.osShared (L := hG.goose_localGS) st.fs.roots (st.fs.treeDur, []) ={⊤}=∗
-      [∗list] d ∈ Ds, memberAreasFresh (GF := GF) d := by
+      [∗list] d ∈ Ds, memberAreasFresh0 (GF := GF) d := by
   have hR : Fs.RootsOk st.fs.roots := hfs.2.2.2.1
   have htw : Fs.TreeWf st.fs.roots st.fs.treeDur := hfs.2.2.2.2.1
   iintro #Hinv Ht
@@ -132,8 +132,16 @@ theorem memberFirst_of_share_law_holds [GoGlobalContext] [lctx : GoLocalContext]
       rw [List.mem_singleton.1 hdd]
       exact dirFits_srvWalDirOf_memberDataDir m.name hnl) hrb) $$ Hos Htree with Hareas
   icases BigSepL.bigSepL_cons.1 $$ Hareas with ⟨Hwa, -⟩
-  ihave Hboot := wal.bootRes_intro (GF := etcdDistGF) (memberCfgD d i) (memberDataDir m.name)
-    (by simp only [memberCfgD, memberDirCfg, hgetD]) (by simp only [memberCfgD, memberDirCfg, hgetD]) $$ Hwa
+  -- (B4 S10) the areas settled: `wal.bootRes0`
+  ihave Hboot : wal.bootRes0 (GF := etcdDistGF) (memberCfgD d i) $$ [Hwa]
+  · iunfold wal.bootRes0
+    have hdd : (memberCfgD d i).DataDir' = memberDataDir m.name := by simp only [memberCfgD, memberDirCfg, hgetD]
+    have hww : (memberCfgD d i).DedicatedWALDir' = srvWalDirOf (memberCfgD d i).DataDir' := by
+      simp only [memberCfgD, memberDirCfg, hgetD]
+    rw [hdd]; rw [hdd] at hww
+    isplitr
+    · ipureintro; exact hww
+    iexact Hwa
   imodintro
   simp only [memberClD, memberClOf, memberIdD, clusterFactsOf, memberSliceOf]
   -- (B4 S8) the node's boot token, copied out of the slice for `memberDistFacts`
