@@ -1756,7 +1756,7 @@ theorem config.ServerConfig.wp_ElectionTimeout :
 
 theorem pbutil.wp_MustUnmarshalMessage :
     pbutil.MustUnmarshalMessage.spec (GF := GF) (hG := hG) :=
-  pbutil.MustUnmarshalMessage.wp_proof
+  pbutil.MustUnmarshalMessage.wp_proof proto.wp_UnmarshalConfChange
 
 theorem prometheus.gauge.wp_Set :
     prometheus.gauge.Set.spec (GF := GF) (hG := hG) :=

@@ -44,8 +44,11 @@ few megabytes; the encoding is `2^48` bytes, and `proto.Marshal` panics as in at
   it: the size depends on heap contents the model forgets.
 - The same gap would let malformed unknown fields through (`Marshal` copies them verbatim, so the
   bytes would not decode). We found no way to build those in Go: unknown fields are unexported, the
-  decoder keeps only well-formed ones, and `ProtoReflect().SetUnknown` is stuck in the model. So the
-  decoding claim stands for every heap we could reach; only the size does not.
+  decoder keeps only well-formed ones, and `ProtoReflect().SetUnknown` is stuck in the model. Real Go
+  reaches such heaps through the public `ProtoReflect().SetUnknown`, and then the decoding differs, not only the size
+  (`irr2a-gotest/`, `TestUnknownKnownField`: an unknown field 1 = `"b"` on `PutRequest{Key: "a"}` decodes as key
+  `"b"`; `TestUnknownGarbage`: `[0xff]` makes `Unmarshal` fail). No operation with a spec builds such a heap, and
+  etcd marshals only requests gRPC decoded, so this is the same latent gap, fixed by step 2b's `roC`.
 
 ## Why it is latent in etcd
 

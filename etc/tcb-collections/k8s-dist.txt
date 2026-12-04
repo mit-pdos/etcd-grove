@@ -121,7 +121,7 @@ axiom pbRangeRequestT_reg
 axiom pbRangeResponseT_reg
 axiom pbTxnRequestT_reg
 axiom pbTxnResponseT_reg
-axiom pbutil.MustUnmarshalMessage.wp_proof
+axiom pbutil.MustUnmarshalMessage.wp_proofIRR
 axiom probing.NewProber.wp_proof
 axiom promSrvMetrics
 axiom prometheus.CounterVec.WithLabelValues.wp_proof
@@ -183,7 +183,6 @@ axiom withVersion.wp_proof
 axiom zap.Stack.wp_proof
 opaque Perennial.encoding.json.tokJson
 opaque apply.backendUnderQuota
-opaque apply.irrDecodeRest
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
