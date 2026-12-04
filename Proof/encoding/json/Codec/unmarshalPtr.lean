@@ -35,6 +35,33 @@ variable [package_sem : encoding.json.Assumptions] [reflect.Assumptions]
 
 theorem unmarshalPtr.wp_proof [HasExt reflectExt] (wp_isNull : isNull.spec (GF := GF) (hG := hG)) :
     unmarshalPtr.spec (GF := GF) (hG := hG) := by
+  refine ⟨?main, ?null⟩
+  case null =>
+    intro T pv q p0 data dq bs hpv hid hlt hn
+    have hv := reflect.reflElem_ptr_eq hpv
+    have htyp : pv.typ_' = go.tok (go.PointerType T) := by rw [hv]
+    have hflag : pv.flag' = W64 22 ||| W64 128 ||| W64 256 := by rw [hv]
+    wp_start as ⟨Hq, Hs⟩
+    wp_auto
+    wp_apply wp_isNull data dq bs hlt $$ Hs as Hs
+    rw [hn]
+    try simp only [↓reduceIte]
+    wp_auto
+    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Type")]
+    wp_call
+    try wp_auto
+    wp_apply reflect.Value.wp_Type pv (by rw [hflag]; exact indirFlag_ne) (by rw [hflag]; exact indirFlag_512)
+    rw [htyp]
+    wp_apply reflect.wp_Zero.2 (V := Loc) (T := go.PointerType T) (u := go.PointerType T) 22 1
+      (kindOf_pointer T) (directIfaceN_pointer T) (by simp [go.isInterfaceType])
+      (by simp [go.isUntypedNil])
+    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Set")]
+    wp_call
+    try wp_auto
+    wp_apply reflect.Value.wp_Set_reflElem_ptr pv T q p0 null _ hpv rfl hid $$ [$Hq] as Hq
+    try wp_auto
+    iapply HΦ
+    iframe
   intro J F V _ _ T _ pv q p0 data dq bs Ψ hpv hid hT hlt
   have hv := reflect.reflElem_ptr_eq hpv
   have htyp : pv.typ_' = go.tok (go.PointerType T) := by rw [hv]
