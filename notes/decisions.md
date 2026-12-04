@@ -45274,3 +45274,29 @@ grpc's S6 (#81 7421090393) needs, for each reply type a server hands out and eac
   retargeted to `<t>DecC`, and the decoding state carrying the nil facts through `Reset` and each `DecodeField` case
   (re-proving `DecodeField`, `Decode`, `Unmarshal`, the `CodecOk` closure, and `MergeFrom` where its post is `decC`).
   The client then reads the facts by a law over `decC` (`decC l c ⊢ …`). Steps and files: `pb37-h-frz/READY-4.txt`.
+
+## Intro and freeze laws for grpc's K-a S6: TxnRequest, WatchRequest, QuePaxa's sub-messages (2026-12-04 · #37 for #81 · branch `pb37-intro/2026-12-04`, helper pb37-h-intro)
+
+grpc's switch (#81 7424210101, 7424970976) needs a producer to build every request it sends from struct literals and
+freeze it, over the instances' exported predicates only (`ownC`, `roC`, and, for an intro law, the struct's points-to
+and its sub-messages' own exported predicates). What existed: the flat types' `<t>OwnC_intro` (their own files), the
+oneof wrappers' intros of `Compare` (`cmpTUAt_<member>_intro`, `PbCompare.lean`), the freeze laws of the top-level
+messages (`PbOwnFreeze*.lean`, pb37-h-frz). Added, each in a new module (the types' own files are imported by many
+modules, which a new public theorem would rebuild; and another helper is changing some of them, the decoded states):
+- `etcdserverpb/PbTxnRequestIntro.lean`: `reqOpURo_{none,range,put,delRange,txn}_intro` (a wrapper literal, its
+  member's `roC`, to the oneof frozen: `|==>`, the wrapper's field persisted), `reqOpOwnC_intro`/`reqOpRoC_intro`,
+  `txnReqOwnC_intro`/`txnReqRoC_intro` (the three slices at any fractions holding frozen elements, as `txnReqOwnP`
+  holds them), `cmpRoC_intro` (`cmpOwnC_intro` then `cmpOwnC_freeze`), `cmpTUAt_none_intro`,
+  `cmpTUAt_value_intro_frac` (the value's bytes at any fraction; `PbCompare.lean`'s takes them at `1`). The mirror of
+  `PbTxnResponseIntro.lean`.
+- `etcdserverpb/PbWatchRequestIntro.lean`: the freeze laws `watchCreateReqOwnC_freeze`, `watchCancelReqOwnC_freeze`,
+  `watchProgressReqOwnC_freeze`, `watchReqOwnC_freeze`, and `watchReqURo_{none,create,cancel,progress}_intro`,
+  `watchReqOwnC_intro`/`watchReqRoC_intro`, as `RequestOp`'s.
+- QuePaxa's `replica/src/PbOwnFreezeSub.lean`: the freeze laws of the eight sub-message types
+  (`qpRrProp`, `qpDrBatch`, `qpDrSingle`, `qpPmProp`, `qpPmBatch`, `qpPmSingle`, `qpPmSlot`, `qpDecSlot`
+  `OwnC_freeze`). Each parent's owned form holds its children at their `roC` (`optQpRrProp`, `qpDrBatchOwnP`'s
+  `[∗list] qpDrSingleRoC`, ...), which is what these laws give, and every parent already has its literal intro
+  (`<t>OwnC_intro` in its own file), so no new intro law was needed there.
+The freeze proofs are generated (pb37-h-frz's `gen.py`, adapted: scratch `pb37-h-intro/gen/gen.py`), except the two
+with a second pure conjunct or a oneof (`qpPmPropOwnC_freeze`, `watchReqOwnC_freeze`). No field-read laws of the
+QuePaxa `roC`s: no consumer on lean or `grpc-ka3` unfolds them yet.
