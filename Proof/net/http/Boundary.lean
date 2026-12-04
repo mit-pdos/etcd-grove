@@ -1061,8 +1061,10 @@ def handlerOk (H : HttpNet GF) (a : GoString) (Rs : IProp GF) (h : GoInterface) 
 
 /-- **Before a response's commit, its headers are ready** (2026-10-23, rafthttp stage 5e): the
 header map not yet committed, holding headers of the protocol (`rhdr`), (http-boundary-fix,
-independent review, 2026-11-14) which Go carries to the client unchanged (`respHdrsOk`); nothing
-once committed. -/
+independent review, 2026-11-14) which Go carries to the client unchanged (`respHdrsOk`) but for the
+keys Go's server sets itself (`srvKeys`, of which the client's view, `srvView`, says nothing: Go's
+client deletes a `Connection: close`, `notes/axiom-review/http-connclose.md`); nothing once
+committed. -/
 def hdrsReady (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) :
     Option w64 → IProp GF
   | none => iprop(∃ hs, respHdrs wr hs ∗ ⌜(H.proto a).rhdr R hs ∧ respHdrsOk hs⌝)
@@ -1081,10 +1083,29 @@ def Serve_spec (H : HttpNet GF) : Prop :=
         (App (App (Val (@! _root_.Perennial.net.http.Serve)) (Val #l)) (Val #h))
       {{ (err : GoInterface), RET #err; True }}
 
+/-- **An error `errors.AsType[*http.MaxBytesError]` can walk** (persistent; #85 R4, pending
+Upamanyu's approval): a tree of errors containing it, each with its typing and its `Unwrap`/`As`
+methods' specs for that target (Perennial's `errors.isErrorTree`). What the lease handler asks of
+the errors of its request body's limited reader (`leasehttp.leaseHandler.ServeHTTP`). -/
+def mbErrTree (err : GoInterface) : IProp GF :=
+  iprop(∃ S : GoInterface → Prop, ⌜S err⌝ ∗
+    _root_.Perennial.errors.isErrorTree S Loc
+      (go.GoType.PointerType _root_.Perennial.net.http.MaxBytesError.ty))
+
+instance mbErrTree_persistent (err : GoInterface) : Persistent (mbErrTree (GF := GF) err) := by
+  unfold mbErrTree; infer_instance
+
 /-- A request body's `Read(p)`: some `n` bytes `ys` (into `p`'s first `n`), still a prefix of the
 body; `EOF` only at the end. (prove-http, 2026-11-20: `n` is `ys`'s length as an integer, not
 negative, as `prefixReaderOk` now asks; Go's body reader returns `0 ≤ n ≤ len(p)`, `io.Reader`'s
-contract.) -/
+contract.) (#85 R4, pending Upamanyu's approval) `n ≤ len(p)`, and the error's typing (`io.ptrTyped`)
+and tree (`mbErrTree`): the errors of Go's server body readers, HTTP/1's and HTTP/2's (`io.EOF`,
+`io.ErrUnexpectedEOF`, `ErrBodyReadAfterClose`, other `*errors.errorString`s, `badStringError`s,
+`textproto.ProtocolError`, `*fmt.wrapError`, the connection's `*net.OpError` over an
+`*os.SyscallError` and a `syscall.Errno` or `os.ErrDeadlineExceeded`, TLS's, HTTP/2's `StreamError`,
+whose `As` returns `false` on a `**MaxBytesError` target), each a tree that `mbErrTree` admits
+(`notes/axiom-review/http-maxbytes.md`): with it the reader keeps Perennial's `io.readerOk`
+(`bodyReader_readerOk`), which Perennial's `io.ReadAll` takes. -/
 def bodyRead_spec : Prop :=
   ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (r : List w8) (p : GoSlice)
     (xs : List w8) (e : GoInterface),
@@ -1092,9 +1113,53 @@ def bodyRead_spec : Prop :=
     ⊢ {{ bodyReader (GF := GF) rd R r ∗ p ↦* xs ∗ ioEOF e }}
         (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
       {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ r ++ ys <+: R.body ∧
+          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length ∧ r ++ ys <+: R.body ∧
             (err = e → r ++ ys = R.body)⌝ ∗
-          p ↦* (ys ++ xs.drop ys.length) ∗ bodyReader rd R (r ++ ys) }}
+          p ↦* (ys ++ xs.drop ys.length) ∗ bodyReader rd R (r ++ ys) ∗
+          io.errAt (fun _ err' => mbErrTree err') (r ++ ys) err ∗ ⌜io.ptrTyped err⌝ }}
+
+/-- **`http.MaxBytesReader(w, rd, n)`** (#85 R4, pending Upamanyu's approval; go1.27.3
+`net/http/request.go:1209`) of a reader `ri` keeping Go's reader contract (`io.readerOkOut
+io.scratchOut`: the bytes of `p` past `n` arbitrary, `io/io.go`, "may use all of p as scratch space")
+from the state `S []`, its errors with `mbErrTree`s, with the response's header map `hs`: a reader
+keeping that contract from its own state `S' []` (not `io.readerOk`: past its limit `Read` passes
+`p[:n+1]` to the wrapped reader and returns `n`, `p[n]` holding the extra byte,
+`examples/axiomcx/maxbytes`), delivering at most `sint.nat n` bytes, its errors the wrapped reader's
+or a fresh `*MaxBytesError` (a leaf); its state gives back the wrapped reader's (at some point past
+what it delivered) and the header map, unchanged or with `Connection: close` set: past the limit,
+`Read` calls the server writer's `requestTooLarge()` (`request.go:1269`, `server.go:566`), which sets
+it if nothing was written yet (`examples/premisefix/httpconnclose`), and the connection's
+`closeAfterReply`, which the response's status and bytes (`respWriter`) do not see. A reader keeping
+`io.readerOk` keeps the pre's contract (`io.readerOkOut_of_readerOk`, `io.readerOkOut_mono`,
+`io.keepOut_scratchOut`). Reviewed: `notes/axiom-review/http-maxbytes.md` (its first form refuted,
+this one, revision 2, not). -/
+def MaxBytesReader_spec : Prop :=
+  ∀ (wr : GoInterface) (ri : GoInterfaceOk) (S : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF) (n : w64) (hs : List (GoString × GoString)),
+    ⊢ {{ io.readerOkOut (GF := GF) io.scratchOut ri S E ∗ □ (∀ r e, E r e -∗ mbErrTree e) ∗ S [] ∗
+          respHdrs wr hs }}
+        (App (App (App (Val (@! _root_.Perennial.net.http.MaxBytesReader)) (Val #wr))
+          (Val #(GoInterface.ok ri))) (Val #n))
+      {{ (lr : GoInterfaceOk), RET #(GoInterface.ok lr);
+          ∃ S' : List w8 → IProp GF,
+            ⌜∀ r, S' r ⊢ ⌜r.length ≤ sint.nat n⌝⌝ ∗
+            io.readerOkOut io.scratchOut lr S' (fun _ e => mbErrTree e) ∗ S' [] ∗
+            □ (∀ r, S' r -∗ ∃ (r' : List w8) (hs' : List (GoString × GoString)),
+              ⌜r <+: r'⌝ ∗ S r' ∗ respHdrs wr hs' ∗
+              ⌜hs' = hs ∨ hs' = hdrSet hs go!"Connection" go!"close"⌝) }}
+
+/-- **A request body's `Close()`** (#85 R4, pending Upamanyu's approval: a handler's
+`defer r.Body.Close()`) from its reader's state, at any point of the body: an error whose `Error()`
+returns. HTTP/1's (`transfer.go`'s `(*body).Close`) reads and discards at most 256 KiB of the rest
+or marks the connection to close after the response, HTTP/2's (`(*requestBody).Close`) returns `nil`:
+neither changes the response (`respWriter`). Reviewed: `notes/axiom-review/http-maxbytes.md`,
+"Revision 3" (`examples/axiomcx/maxbytes/close_test.go`). -/
+def ReqBodyClose_spec : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (r : List w8),
+    rd = GoInterface.ok ri →
+    ⊢ {{ bodyReader (GF := GF) rd R r }}
+        (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; errStrOk err }}
 
 /-- (D42) A streamed request body's `Read(p)`: some `n` bytes `ys` (into `p`'s first `n`), with
 what has been read in `Pre`; `EOF` only at a complete stream, in `Φ`. The physical assumption of
@@ -1616,7 +1681,34 @@ theorem bodyReader_prefixOk (hR : bodyRead_spec (GF := GF)) (rd : GoInterface) (
     · ipureintro; rfl
     iintro !> %r %p %xs %Φ !> ⟨Hs, Hp, #He⟩ HΦ
     iapply (hR _ ri R r p xs e rfl) $$ [$Hs $Hp $He]
-    iexact HΦ
+    inext
+    iintro %n %err ⟨%ys, %Hys, Hp, Hs, -, -⟩
+    iapply HΦ
+    iexists ys
+    iframe Hp Hs
+    ipureintro; exact ⟨Hys.1, Hys.2.2⟩
+
+/-- **A request body's reader keeps Perennial's reader contract** (`io.readerOk`, any call, the
+state `bodyReader rd R`, its errors with `mbErrTree`s; #85 R4): what Perennial's `io.ReadAll.spec`
+takes. -/
+theorem bodyReader_readerOk (hR : bodyRead_spec (GF := GF)) (ri : GoInterfaceOk) (R : HReq)
+    (e : GoInterface) :
+    ioEOF e ⊢ io.readerOk (GF := GF) ri (fun _ _ => True) (bodyReader (GoInterface.ok ri) R)
+      (fun _ err => mbErrTree err) := by
+  iintro #He
+  unfold io.readerOk
+  imodintro
+  iintro %r %p %xs %Φ
+  imodintro
+  iintro ⟨-, Hs, Hp⟩ HΦ
+  iapply (hR _ ri R r p xs e rfl) $$ [$Hs $Hp $He]
+  inext
+  iintro %n %err ⟨%ys, %Hys, Hp, Hs, #Herr, %Hty⟩
+  iapply HΦ
+  iexists ys
+  iframe Hp Hs Herr
+  ipureintro
+  exact ⟨⟨Hys.1, Hys.2.1⟩, Hty⟩
 
 /-- A streamed request body's reader keeps the stream contract (`bodyStreamRead_spec`; D42). -/
 theorem bodyStream_streamReaderOk (hR : bodyStreamRead_spec (GF := GF)) (rd : GoInterface)
