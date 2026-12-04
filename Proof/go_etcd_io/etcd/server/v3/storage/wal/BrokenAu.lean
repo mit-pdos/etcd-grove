@@ -57,9 +57,10 @@ private theorem crEnt_writes {j j' : Ino} {b b' : GoString} {i : Ino} {s : Nat}
     exact h
   · cases h
 
-/-- **The pure facts after the create of the `.wal.broken` name `bt` in a keyed WAL directory's
-claim** (`brokenHist_pure` with the create's entry): the key gives the claim (once, exclusive on all
-its names: `DirClaimsOk`), so `bt` is in it and in no other claim of `j`. -/
+/-- **The pure facts after the create of a non-`.wal` name `bt` (not left out, `hbX`) in a keyed WAL
+directory's claim** (`brokenHist_pure` with the create's entry): the key gives the claim (once, exclusive
+on all its names: `DirClaimsOk`), so `bt` is in it and in no other claim of `j`. (Until 2026-12-04 for a
+`.wal.broken` name only; `IsDirWriteable.specWal`'s `.touch` is the other.) -/
 theorem brokenCommit_pure {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : Ino} {s : AbsDiskState}
     {Ls : GMap GoString WalLay} {cl : List Claim} {n : Nat}
     {CR : GMap GoString (NameSet × NamesH × Ino)} {K : GMap GoString (Ino × List GoString)}
@@ -69,7 +70,7 @@ theorem brokenCommit_pure {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : Ino
     (hAN : AbsentNone s jr cl n) (hNm : WalsNamed Ls cl n)
     (hDK : DirKeysOk C Mr jr s Ls cl n K cp) (hAt : WalsAt jr Ls cl)
     (hK : K !! dir = some (j, X)) (hcl : (j, NameSet.except X, hj) ∈ cl)
-    (hbt : go!".wal.broken" <:+ bt) (hcur : hj.cur !! bt = none) (hs : hj.next ≤ s0)
+    (hbX : bt ∉ X) (hbtw : walNameP bt = false) (hcur : hj.cur !! bt = none) (hs : hj.next ≤ s0)
     (hsx : s0 ≤ x) :
     let cl' := replClaim (j, .except X, hj)
       (j, .except X, hj.log x (crEnt j bt i s0) (<[bt := .file i]> hj.cur)) cl
@@ -85,8 +86,6 @@ theorem brokenCommit_pure {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : Ino
   obtain ⟨X2, hj2, hD2, hx2⟩ := hDK.2.2 dir lay hl
   obtain ⟨hXe, hje2⟩ := hD2.eq_of_mem hX hcl
   rw [← hXe, ← hje2] at hx2
-  have hbX : bt ∉ X := fun hm => hx2.not_broken bt hm hbt
-  have hbtw := walNameP_broken hbt
   have hcoh' : ClaimCoh (hj.log x (crEnt lay.j bt i s0) (<[bt := .file i]> hj.cur)) lay.j
       (.except X) :=
     claimCoh_log hj lay.j _ x _ _ hcoh (Nat.le_trans hs hsx) (fun b _ hnw => by
@@ -193,11 +192,12 @@ def walBrokenQ (dir : GoString) (I : GMap GoString Nat) (j : Ino) (X : List GoSt
       osNames j (.except X) (DFrac.own qQuarter) (hj.log x (crEnt j bt i s0) (<[bt := .file i]> hj.cur)) ∗
       walOutFrag (W := W) (o.addClaim (lendKey j bt)))
 
-/-- **`Repair`'s update for `os.OpenFile.specCreateTruncSncN`** (see the file header): the name `bt`
-a `.wal.broken` name, the claim out (`hoD`). -/
-theorem walBroken_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
+/-- **The update for `os.OpenFile.specCreateTruncSncN` of a non-`.wal` name** (see the file header):
+the name `bt` not left out of the claim (`hbX`), the claim out (`hoD`). `Repair`'s `.broken` file
+(`walBroken_osAUnc`) and `IsDirWriteable.specWal`'s `.touch` (2026-12-04). -/
+theorem walCreateOther_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir : GoString) (I : GMap GoString Nat) (j : Ino) (X : List GoString) (hj : NamesH) (o : WalOut)
-    (bt : GoString) (hoD : (j, NameSet.except X) ∈ o.D) (hbt : go!".wal.broken" <:+ bt) :
+    (bt : GoString) (hoD : (j, NameSet.except X) ∈ o.D) (hbX : bt ∉ X) (hbtw : walNameP bt = false) :
     ⊢ walInv (W := W) C Mr R jr r -∗ walBrokenP (W := W) dir I j X hj o -∗
       osAUnc (osNames j (.except X) (DFrac.own ((1 : Qp).half + qQuarter)) hj)
         (crOutN j (.except X) bt hj (DFrac.own ((1 : Qp).half + qQuarter)))
@@ -306,7 +306,7 @@ theorem walBroken_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       icases (osNames_frac j (.except X) (1 : Qp).half qQuarter _).1 $$ Hwn with ⟨Hαn, Hqn⟩
       have hcl : (j, NameSet.except X, hj1) ∈ l1 ++ (j, NameSet.except X, hj1) :: l2 := by simp
       obtain ⟨hok', hwc', hco', han', hnm', hdko', hat'⟩ := brokenCommit_pure (i := i)
-        Hok Hco Hcro Han.1 Hnm Hdko HAt HK hcl hbt hcs.1 hcs.2 hsx
+        Hok Hco Hcro Han.1 Hnm Hdko HAt HK hcl hbX hbtw hcs.1 hcs.2 hsx
       have hoth : ∀ c1 ∈ l1 ++ l2, WalDirClaimOf Ls c1 → c1.1 ≠ j := by
         rintro c1 hc1 ⟨-, -, -, -, X1, hX1, hX1w⟩ hj
         have hne : c1 ≠ (j, NameSet.except X, hj1) := by
@@ -356,6 +356,25 @@ theorem walBroken_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       imodintro
       dsimp only [walBrokenQ]
       iframe Hkey HlI Hqn Ho
+
+/-- **`Repair`'s update for `os.OpenFile.specCreateTruncSncN`** (see the file header): the name `bt`
+a `.wal.broken` name, the claim out (`hoD`); the key's left-out names are the pipeline's
+(`walDirKey_tmps`), no `.wal.broken` name. -/
+theorem walBroken_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
+    (dir : GoString) (I : GMap GoString Nat) (j : Ino) (X : List GoString) (hj : NamesH) (o : WalOut)
+    (bt : GoString) (hoD : (j, NameSet.except X) ∈ o.D) (hbt : go!".wal.broken" <:+ bt) :
+    ⊢ walInv (W := W) C Mr R jr r -∗ walBrokenP (W := W) dir I j X hj o -∗
+      osAUnc (osNames j (.except X) (DFrac.own ((1 : Qp).half + qQuarter)) hj)
+        (crOutN j (.except X) bt hj (DFrac.own ((1 : Qp).half + qQuarter)))
+        (walBrokenQ (W := W) dir I j X hj o bt) := by
+  iintro #Hinv HP
+  unfold walBrokenP
+  icases HP with ⟨#Hkey, HlI, Hq, Ho⟩
+  icases walDirKey_tmps (W := W) dir _ j X $$ Hkey with %hX
+  have hbX : bt ∉ X := fun hm => walTmps_not_broken bt (hX ▸ hm) hbt
+  iapply walCreateOther_osAUnc C Mr R jr r dir I j X hj o bt hoD hbX (walNameP_broken hbt) $$ Hinv
+  unfold walBrokenP
+  iframe Hkey HlI Hq Ho
 
 end au
 
