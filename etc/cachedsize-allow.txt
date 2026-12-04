@@ -514,6 +514,32 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Compare__PbModelSize.lean Compare.
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCancelRequest__PbModelAppend.lean WatchCancelRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCancelRequest__PbModelSize.lean WatchCancelRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCancelRequest__PbModelSize.lean WatchCancelRequest.PbModelSize.specOwned 1
+# RequestOp, TxnRequest (#37 S4.3 batch E: mutually recursive, a oneof of message members and repeated message
+# fields): DeleteRangeResponse's nested argument, by induction on the content: the frozen Size.spec refuses
+# cached = true without the witness (cached = true -> fr = true), which covers the member's cache (reqOpFresh:
+# reqOpUFresh) and every element's (txnReqFresh: txnReqSubFresh), recursively; a recompute stores the exact size
+# computed from the frozen fields and the sub-messages' carriers (reqOpCells, txnReqCells); Append's cached calls
+# take the sub-messages' witnesses; specOwned's cached calls read the owned level (sc = cacheStore of the size)
+# and the frozen sub-messages under their witnesses. The proof files' abbreviations restate these specs at one
+# content (reqOpSizeT, txnReqSizeT, reqOpAppendT, txnReqAppendT) or derive them for a frozen message under its
+# witness (reqOpAppendRo, txnReqAppendRo; the leaves' rangeReqAppendRo, putReqAppendRo, delRangeReqAppendRo,
+# cmpAppendRo, over their own Append specs, whose cached flag reads no cache).
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean cmpAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean delRangeReqAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean putReqAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean rangeReqAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean reqOpAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean reqOpAppendT 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean txnReqAppendRo 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean txnReqAppendT 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelSize.lean reqOpSizeT 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelSize.lean txnReqSizeT 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean RequestOp.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelSize.lean RequestOp.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelSize.lean RequestOp.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnRequest__PbModelAppend.lean TxnRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnRequest__PbModelSize.lean TxnRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnRequest__PbModelSize.lean TxnRequest.PbModelSize.specOwned 1
 # LeaseTimeToLiveRequest, LeaseKeepAliveRequest (flat) and AuthUserAddResponse, AuthRoleAddResponse,
 # LeaseKeepAliveResponse (Header and scalars): batch A's flat and one-sub-message arguments, unchanged.
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveRequest__PbModelAppend.lean LeaseTimeToLiveRequest.PbModelAppend.spec 1
