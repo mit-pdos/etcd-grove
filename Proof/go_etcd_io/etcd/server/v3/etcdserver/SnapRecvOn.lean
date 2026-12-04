@@ -255,11 +255,11 @@ theorem image_membBucketsNA [GooseExts] (d : mvcc.KBReal) {c0 : w64} {bootLog : 
     simp [restBoot, restBootBk]
 
 /-- `clusterImageOk_of_bkRestAt` but the auth buckets. -/
-theorem clusterImageOk_of_bkRestAtNA [GooseExts] (d : mvcc.KBReal) (c : Loc)
+theorem clusterImageOk_of_bkRestAtNA [GooseExts] (d : mvcc.KBReal)
     (mem : GMap w64 apply.MemberM) {c0 : w64} {bootLog : List EntryM} {L : List EntryModel}
     {D : backend.Data} (h : bkRestAtNA c0 bootLog L D)
-    (hc : membership.clusterImageOk c (restModel c0 bootLog L).bk mem) :
-    membership.clusterImageOk c (backend.rbData d.P D) mem := by
+    (hc : membership.clusterImageOk (restModel c0 bootLog L).bk mem) :
+    membership.clusterImageOk (backend.rbData d.P D) mem := by
   unfold membership.clusterImageOk at hc ⊢
   rw [rbData_real_lookup d D go!"members" (by decide),
     rbData_real_lookup d D go!"members_removed" (by decide),
@@ -342,11 +342,11 @@ theorem image_membBucketsNAL [GooseExts] (d : mvcc.KBReal) {T : LeaseTable} {c0 
     simp [restBoot, restBootBk]
 
 /-- `clusterImageOk_of_bkRestAtNA` for a leased image. -/
-theorem clusterImageOk_of_NAL [GooseExts] (d : mvcc.KBReal) (c : Loc)
+theorem clusterImageOk_of_NAL [GooseExts] (d : mvcc.KBReal)
     (mem : GMap w64 apply.MemberM) {T : LeaseTable} {c0 : w64} {bootLog : List EntryM}
     {L : List EntryModel} {D : backend.Data} (h : bkRestAtNAL T c0 bootLog L D)
-    (hc : membership.clusterImageOk c (restModel c0 bootLog L).bk mem) :
-    membership.clusterImageOk c (backend.rbData d.P D) mem := by
+    (hc : membership.clusterImageOk (restModel c0 bootLog L).bk mem) :
+    membership.clusterImageOk (backend.rbData d.P D) mem := by
   have ho := bkRestAtNAL_other h
   unfold membership.clusterImageOk at hc ⊢
   rw [rbData_real_lookup d D go!"members" (by decide),
@@ -404,7 +404,7 @@ structure SnapImageFactsOn [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : 
     ((backend.rbData d.P D).lookup go!"members_removed").isSome ∧
     ((backend.rbData d.P D).lookup go!"cluster").isSome
   /-- the image's membership buckets the model's (review round 2's F5, as `SnapImageFacts`') -/
-  himg : membership.clusterImageOk cl (backend.rbData d.P D) memI
+  himg : membership.clusterImageOk (backend.rbData d.P D) memI
   /-- the rest model's buckets the image's but the auth ones, its members `memI` (`specSnapM`'s
   `hA'`) -/
   hA' : (∀ n, ¬ auth.authBkts n →
@@ -708,7 +708,7 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
     halarm := image_alarmNAL d hrest'
     hauthI := authBucketsAt_rbData d D _ hauth
     hmemb := image_membBucketsNAL d hrest'
-    himg := clusterImageOk_of_NAL d cl _ hrest' Himg
+    himg := clusterImageOk_of_NAL d _ hrest' Himg
     hA' := ⟨restModel_bk_of_NAL d hrest', rfl⟩ }
   isplitr
   · ipureintro; exact hfacts

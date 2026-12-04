@@ -26,6 +26,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MergedImageOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapAuthRecover
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRecvOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestPeers
 
 @[expose] public section
 
@@ -106,18 +107,25 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
     (hboot : (γ.boot.length : Int) ≤ uint.Z i)
     (hRO : E.RO = srvRestOwnH E.authMode d.γB cl H)
     (r0 : apply.RestM)
-    (hids : ∀ k, (r0.mem !! k).isSome =
-      ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).isSome) :
+    -- (B6′, 2026-12-04: until then the ids only) the image's members the model's, by id and peer URLs
+    (hpeers : ∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
+      ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs) :
     ⊢ srvKVInvs E γr -∗ srvImage γ i D -∗ kvApplied γr.raft γr.kv A x -∗ srvRestRp E γr A r0 -∗
       membership.isRaftCluster cl ={⊤}=∗
       kvApplied γr.raft γr.kv A x ∗ srvRestRp E γr A r0 ∗
       ∃ (A' : List EntryModel) (u : Bool), srvRLogLb γr.raft A' ∗
         ⌜SnapImageFacts γr d D cl i A A'
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem⌝ ∗
+        -- (B6′, 2026-12-04) the image's members `r0`'s by id and peer URLs (`Recover.spec`'s premise)
+        ⌜∀ k, ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem !! k).map
+            apply.MemberM.peerURLs = (r0.mem !! k).map apply.MemberM.peerURLs⌝ ∗
         mvcc.api.mvccImage D (kvModel γr.kv A') (crevOf γr.kv A') u ∗ E.Cp (crevOf γr.kv A') := by
   have hpre0 : γr.raft.pre = [] := by rw [hraft]
   have hai0 : γr.raft.ai0 = W64 0 := by rw [hraft]
   have hrr : γr.raft.raft = γ := by rw [hraft]
+  have hids : ∀ k, (r0.mem !! k).isSome =
+      ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).isSome := fun k => by
+    have := congrArg Option.isSome (hpeers k); simpa only [Option.isSome_map] using this
   iintro #Hinvs #Himg Hka Hrest #Hrc
   iunfold srvKVInvs at Hinvs
   icases Hinvs with ⟨#HkI, -, #HrI, -, %Hcm, -⟩
@@ -183,6 +191,15 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
     (γr.raft.pre ++ A) (γr.raft.pre ++ A') hpre0 hc0 hLL hbl hcc' hbcc'
     (by rw [hpre0, List.nil_append]; exact Hver) _ hids $$ Hrc HA'' Hmem
   icases Hax with ⟨Hmem, %Himg⟩
+  -- (B6′) the members' peer URLs at `A'` are those at `A` (`committed_peerURLs_eq`), so `r0`'s
+  imod committed_peerURLs_eq γr.raft _ _ hpre0 $$ HrI HA HA' with %Hpe
+  have hpeerI : ∀ k, ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem !! k).map
+      apply.MemberM.peerURLs = (r0.mem !! k).map apply.MemberM.peerURLs := by
+    intro k
+    have e1 := Hpe k
+    have e2 := hpeers k
+    simp only [hc0, hpre0, List.nil_append] at e1 e2 ⊢
+    exact e1.trans e2.symm
   imodintro
   isplitl [Hhi]
   · iunfold kvApplied
@@ -218,8 +235,10 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
       halarm := hb.1
       hauthb := hb.2
       hmemb := image_membBucketsNL d hrest
-      himg := clusterImageOk_of_NL d cl _ hrest Himg
+      himg := clusterImageOk_of_NL d _ hrest Himg
       hA' := ⟨restModel_bk_of_NL d hrest, rfl⟩ }
+  isplitr
+  · ipureintro; exact hpeerI
   rw [Hcm.2.2.2]
   iunfold kvCpOk
   iframe Hp
@@ -235,8 +254,9 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     (hboot : (γ.boot.length : Int) ≤ uint.Z i)
     (hRO : E.RO = srvRestOwnH E.authMode d.γB cl H)
     (r0 : apply.RestM)
-    (hids : ∀ k, (r0.mem !! k).isSome =
-      ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).isSome) :
+    -- (B6′, 2026-12-04: until then the ids only) the image's members the model's, by id and peer URLs
+    (hpeers : ∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
+      ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs) :
     ⊢ srvKVInvsOn E γr -∗ srvImageOn γ i D -∗
       kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) -∗ srvRestRpM true E γr A r0 -∗
       membership.isRaftCluster cl ={⊤}=∗
@@ -244,11 +264,17 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
       ∃ (A' : List EntryModel) (u : Bool), srvRLogLb γr.raft A' ∗
         ⌜SnapImageFactsOn γr d D cl i A A'
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem⌝ ∗
+        -- (B6′, 2026-12-04) the image's members `r0`'s by id and peer URLs (`Recover.spec`'s premise)
+        ⌜∀ k, ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem !! k).map
+            apply.MemberM.peerURLs = (r0.mem !! k).map apply.MemberM.peerURLs⌝ ∗
         mvcc.api.mvccImage D (kvModel γr.kv A') (crevOf γr.kv A') u ∗
         E.Cp (crevOf γr.kv A') := by
   have hpre0 : γr.raft.pre = [] := by rw [hraft]
   have hai0 : γr.raft.ai0 = W64 0 := by rw [hraft]
   have hrr : γr.raft.raft = γ := by rw [hraft]
+  have hids : ∀ k, (r0.mem !! k).isSome =
+      ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).isSome := fun k => by
+    have := congrArg Option.isSome (hpeers k); simpa only [Option.isSome_map] using this
   have hz : uint.Z (W64 0) = 0 := rfl
   iintro #Hinvs #Himg Hka Hrest #Hrc
   ihave ⟨%f0, %Hf0, Hrest, HrL, HrG, HrQ, HrE⟩ := srvRestRpM_open true E γr A r0 $$ Hrest
@@ -314,6 +340,15 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     (by rw [hpre0, List.nil_append]; exact Hver) _ (fun k => by rw [apply.restLeasesWith_mem]; exact hids k)
     $$ Hrc HA'' Hmem
   icases Hax with ⟨Hmem, %Himg⟩
+  -- (B6′) the members' peer URLs at `A'` are those at `A` (`committed_peerURLs_eq`), so `r0`'s
+  imod committed_peerURLs_eq γr.raft _ _ hpre0 $$ HrI HA HA' with %Hpe
+  have hpeerI : ∀ k, ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem !! k).map
+      apply.MemberM.peerURLs = (r0.mem !! k).map apply.MemberM.peerURLs := by
+    intro k
+    have e1 := Hpe k
+    have e2 := hpeers k
+    simp only [hc0, hpre0, List.nil_append] at e1 e2 ⊢
+    exact e1.trans e2.symm
   -- the image's clauses at the member's names
   obtain ⟨hci, htm, hrest, hauth⟩ := himA
   rw [hsa] at hauth
@@ -365,10 +400,12 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     halarm := image_alarmNAL d hrest'
     hauthI := authBucketsAt_rbData d D _ hauth
     hmemb := image_membBucketsNAL d hrest'
-    himg := clusterImageOk_of_NAL d cl _ hrest' Himg
+    himg := clusterImageOk_of_NAL d _ hrest' Himg
     hA' := ⟨restModel_bk_of_NAL d hrest', rfl⟩ }
   isplitr
   · ipureintro; exact hfacts
+  isplitr
+  · ipureintro; exact hpeerI
   isplitr
   · rw [← hk, ← hcr]; iexact Him0
   -- the compaction revision's permit: `-1`

@@ -118,6 +118,7 @@ axiom txn.WarnOfFailedRequest.wp_proof
 axiom types.NewURLs.wp_proof
 axiom v3alarm.NewAlarmStore.wp_proof
 axiom zap.Stack.wp_proof
+opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
 opaque apply.irrDecodeRest
 opaque apply.memberEnc
@@ -143,7 +144,6 @@ opaque http.urlHostOk
 opaque http.urlOf
 opaque io.pipeW
 opaque lease.leasesNoExpiry
-opaque membership.memBucketsOk
 opaque membership.membersOf
 opaque membership.peerURLsOk
 opaque mvcc.kvEncode

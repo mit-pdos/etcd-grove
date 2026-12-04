@@ -102,7 +102,7 @@ set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 200000 in
 theorem wp_initialize'_res [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
-    (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc get_is_pkg_init) :
     {{ EtcdGrove.ownInitResL get_is_pkg_init (EtcdGrove.regResL (GF := GF) regQs) }}
@@ -1234,7 +1234,7 @@ theorem wp_initialize'_res [HasExt reflectExt]
 from `wp_initialize'_res`. -/
 theorem wp_initialize' [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
-    (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init ∗ EtcdGrove.prometheus.regsFree (GF := GF) regQs }}

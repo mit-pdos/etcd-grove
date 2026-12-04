@@ -167,7 +167,8 @@ otelgrpc's server handler (v0.71.0 `stats_handler.go`): `TagConn` returns its co
 does nothing; `TagRPC` extracts the propagated span context and baggage, starts a span with its
 tracer (etcd's provider) and stores it and its `*gRPCContext` with `WithValue` at otel's and
 otelgrpc's keys; `HandleRPC` reads the event and the context and records span attributes, status and
-end, and the call duration (the trust-boundary axiom `otelgrpc.NewServerHandler.wp_proof` claims
+end (`IsRecording`, `SetAttributes`, `SetStatus`, `AddEvent`, `End` on the context's span: `statsCtxOk`'s
+`trace.spanCtxOk`, whose span is a `trace.isSpan`, which gives them all since 2026-12-04), and the call duration (the trust-boundary axiom `otelgrpc.NewServerHandler.wp_proof` claims
 this). -/
 def grpcStatsHandlerOk (h : GoInterface) : IProp GF :=
   iprop(∃ hi : GoInterfaceOk, ⌜h = GoInterface.ok hi⌝ ∗ □ (

@@ -5,7 +5,8 @@
 `grpcdriver_robust`, stated in
 `Spec/github_com/mit_pdos/etcd_grove/examples/lib/grpcdriver/TopLevelRobustness.lean`, through the
 all-stable bridge with the main thread's token and `Robust`'s thread bound (`robust_of_distBootIT`,
-`Net/Statement/DistBridgeExts.lean`, at `netExts`). The start: the net protocol library's registry
+`Net/Statement/DistBridgeExts.lean`, at `NetFs.kvraftExts`, #80: gRPC's initialization reads the environment,
+the Linux file extension's; `GRPC_BINARY_LOG_FILTER` from the start resources, `Net.localStart_fsEnv`). The start: the net protocol library's registry
 (`netProto_alloc`), the slot map (`depSlots_alloc`), the ids' ghost map (`γid`), the server address's
 listening token in its invariant and the address set to serve the driver's table (`addr_set_proto_tok`,
 `grpcAddrAt`, at the table over the global ghost state, `drvSvcG`, which is each machine's `drvSvc`:
@@ -26,6 +27,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.cmd.s
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.cmd.client.PkgTable
 public import Proof.runtime.InitEmpty
 public import Net.Statement.DistBridgeExts
+public import Net.Statement.DistCrashAdequacy
 
 @[expose] public section
 
@@ -39,21 +41,21 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Robustness EtcdG
 
 namespace github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
-  GooseGlobalGS.gooseInvGS
+attribute [local instance] NetFs.kvraftExts NetFs.kvraftExtsSemantics NetFs.kvraftExtsInterp
+  NetFs.kvraftExts_hasNet NetFs.kvraftExts_hasFs NetFs.kvraftExts_hasReflect GooseGlobalGS.gooseInvGS
 
 theorem grpcdriver_robust : grpcdriver_robust.spec := by
   intro _ lctx sem srv_sem cli_sem _ σs σc g hd Hbinlog
-  refine robust_of_distBootIT (GF := netGF) grpcAddrs (system σs σc) g grpcThreads grpcSteps
-    (fun hg hl => ⟨extsInitgP_of_init ⟨net_init_compat, reflect_init_compat, trivial⟩ hg,
-      fun m hm => extsInitP_of_init ⟨net_init_compat, reflect_init_compat, trivial⟩ (hl m hm)⟩) ?_ hd.1 hd.2.1
+  refine robust_of_distBootIT (GF := NetFs.kvraftGF) grpcAddrs (system σs σc) g grpcThreads grpcSteps
+    (fun hg hl => ⟨extsInitgP_of_init NetFs.kvraftInitCompat hg,
+      fun m hm => extsInitP_of_init NetFs.kvraftInitCompat (hl m hm)⟩) ?_ hd.1 hd.2.1
   intro G hrb
   iintro Hs
   rw [show grpcAddrs = [drvAddr] from rfl]
   icases BigSepL.bigSepL_cons.1 $$ Hs with ⟨Ha, -⟩
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   imod depSlots_alloc (π := π) ⊤ with ⟨%σ, #Hsl⟩
-  imod ghost_map_alloc_empty (GF := netGF) (K := w64) (V := Unit) with ⟨%γid, Hids⟩
+  imod ghost_map_alloc_empty (GF := NetFs.kvraftGF) (K := w64) (V := Unit) with ⟨%γid, Hids⟩
   iunfold addrUnset at Ha
   icases Ha with ⟨Hp, #Ht, Htk⟩
   imod inv_alloc (lisTokN drvAddr) ⊤ (netLisTok (NG (Gg := G)) drvAddr) $$ [Htk] with #Htok
@@ -62,34 +64,35 @@ theorem grpcdriver_robust : grpcdriver_robust.spec := by
       $$ Hreg Hsl Hp Ht [] with #Haddr
   · unfold lisTokInv; ileft; iexact Htok
   imodintro
-  let Pl : IProp netGF := iprop(inv (lisTokN drvAddr) (netLisTok (NG (Gg := G)) drvAddr) ∗
+  let Pl : IProp NetFs.kvraftGF := iprop(inv (lisTokN drvAddr) (netLisTok (NG (Gg := G)) drvAddr) ∗
     grpcAddrAt (Gg := G) (π := π) (σ := σ) drvAddr (drvSvcG (Gg := G) γid))
   iexists fun i => if i = 0 then Pl else iprop(Pl ∗ ghostMapAuth (K := w64) (V := Unit) γid 1 ∅)
   isplitr
   · ipureintro
-    intro i m hm hG hGG hctx henv hrb' hT
-    have hbl : hG.goose_localGS.goose_env go!"GRPC_BINARY_LOG_FILTER" = go!"" :=
-      (congrFun henv _).trans (Hbinlog m (List.mem_of_getElem? hm))
+    intro i m hm hG hGG hctx hrb' hT
+    have Hb := Hbinlog m (List.mem_of_getElem? hm)
     obtain ⟨G', L⟩ := hG
-    dsimp only at hGG hctx hbl
+    dsimp only at hGG hctx
     subst hGG hctx
-    letI hG : HeapGS .hasLC netGF := ⟨G', L⟩
-    have hTb : threadBound netGF ≤ 2 ^ 30 := by unfold grpcThreads at hT; omega
-    haveI : ThreadBoundLe netGF (2 ^ 30) := ⟨hTb⟩
+    letI hG : HeapGS .hasLC NetFs.kvraftGF := ⟨G', L⟩
+    have hTb : threadBound NetFs.kvraftGF ≤ 2 ^ 30 := by unfold grpcThreads at hT; omega
+    haveI : ThreadBoundLe NetFs.kvraftGF (2 ^ 30) := ⟨hTb⟩
     match i, hm with
     | 0, hm =>
       cases hm
       dsimp only
       rw [if_pos rfl]
-      iintro ⟨#Htok, #Haddr⟩ - Hgs -
+      iintro ⟨#Htok, #Haddr⟩ Hls Hgs -
+      icases Net.localStart_fsEnv _ $$ Hls with ⟨%hE, -⟩
+      have hbl : Fs.fsEnv (L := L) go!"GRPC_BINARY_LOG_FILTER" = go!"" := (congrFun hE _).trans Hb
       imodintro
       unfold boot_server boot
       ihave Hown := ownInitializing_of_empty
-        (cmd.server.getIsPkgInit (GF := netGF)) $$ Hgs
+        (cmd.server.getIsPkgInit (GF := NetFs.kvraftGF)) $$ Hgs
       wp_apply cmd.server.wp_initialize' hbl _ cmd.server.getIsPkgInit_wf $$ Hown as ⟨-, #Hpkg⟩
       try wp_auto
       ihave #Haddr' : grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) drvAddr
-          (drvSvc (GF := netGF) γid) $$ []
+          (drvSvc (GF := NetFs.kvraftGF) γid) $$ []
       · rw [drvSvc_eq_G]; iexact Haddr
       wp_apply (cmd.server.wp_main grpcdriver.wp_Server π σ γid) $$ []
       · iframe #
@@ -99,15 +102,17 @@ theorem grpcdriver_robust : grpcdriver_robust.spec := by
       cases hm
       dsimp only
       rw [if_neg (by decide)]
-      iintro ⟨⟨#Htok, #Haddr⟩, Hids⟩ - Hgs Hth
+      iintro ⟨⟨#Htok, #Haddr⟩, Hids⟩ Hls Hgs Hth
+      icases Net.localStart_fsEnv _ $$ Hls with ⟨%hE, -⟩
+      have hbl : Fs.fsEnv (L := L) go!"GRPC_BINARY_LOG_FILTER" = go!"" := (congrFun hE _).trans Hb
       imodintro
       unfold boot_client boot
       ihave Hown := ownInitializing_of_empty
-        (cmd.client.getIsPkgInit (GF := netGF)) $$ Hgs
+        (cmd.client.getIsPkgInit (GF := NetFs.kvraftGF)) $$ Hgs
       wp_apply cmd.client.wp_initialize' hbl _ cmd.client.getIsPkgInit_wf $$ Hown as ⟨-, #Hpkg⟩
       try wp_auto
       ihave #Haddr' : grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) drvAddr
-          (drvSvc (GF := netGF) γid) $$ []
+          (drvSvc (GF := NetFs.kvraftGF) γid) $$ []
       · rw [drvSvc_eq_G]; iexact Haddr
       wp_apply (cmd.client.wp_main grpcdriver.wp_Client π σ γid) $$ [Hth Hids] as -
       · iframe #

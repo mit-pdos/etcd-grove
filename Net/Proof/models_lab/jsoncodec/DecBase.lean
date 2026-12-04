@@ -38,6 +38,28 @@ theorem w64_finish (Φ : val → IProp GF) (P : IProp GF) (a b : w64) (h : a = b
     (P -∗ Φ #a) ⊢ P -∗ Φ #b := by
   subst h; iintro H; iexact H
 
+/-- Return `#b` where the postcondition says `#a`, `a = b` (closes `Φ #b` from `True -∗ Φ #a`). -/
+theorem ret_w64 (Φ : val → IProp GF) (a b : w64) (h : a = b) : (True -∗ Φ #a) ⊢ Φ #b := by
+  subst h; iintro H; iapply H; itrivial
+
+/-- `j + 1` as a word, for `j` below `2^63`. -/
+theorem w64_succ (j : w64) (h : uint.nat j < 2 ^ 63) : j + W64 1 = W64 ((uint.nat j + 1 : Nat) : Int) := by
+  word
+
+/-- `j + n` as a word, for `j` below `2^63` and `n` below `2^62`. -/
+theorem w64_addn (j : w64) (n : Nat) (h : uint.nat j < 2 ^ 63) (hn : n < 2 ^ 62) :
+    j + W64 (n : Int) = W64 ((uint.nat j + n : Nat) : Int) := by
+  word
+
+theorem w64_add2 (j : w64) (h : uint.nat j < 2 ^ 63) : j + W64 2 = W64 ((uint.nat j + 2 : Nat) : Int) := by
+  word
+
+theorem w64_add6 (j : w64) (h : uint.nat j < 2 ^ 63) : j + W64 6 = W64 ((uint.nat j + 6 : Nat) : Int) := by
+  word
+
+theorem w64_add12 (j : w64) (h : uint.nat j < 2 ^ 63) : j + W64 12 = W64 ((uint.nat j + 12 : Nat) : Int) := by
+  word
+
 theorem skipEnd_ns' (bs : List w8) (i : Nat) (c : w8) (h : bs[i]? = some c)
     (hc : JsonScan.spB c = false) : JsonScan.skipEnd bs i = i := by
   simp only [JsonScan.skipEnd, JsonScan.drop_cons_of bs i c h, List.takeWhile_cons, hc]

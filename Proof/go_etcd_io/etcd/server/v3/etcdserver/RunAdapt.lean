@@ -13,7 +13,8 @@ loop's lock and one of `bemu`) at level 3.
   stream handler lends a weak context's `Err()` (k8s 7f-4, Freeze addendum T-f').
 * `srvRunOk_of_pools`, `srvStreamRunOk_of_pools`: a handler proved at the bundle meets grpc's run
   contract, from the built part (`srvRevokeBuilt`: levels 1 and 2) and the run pool (`srvRunPool`,
-  level 3), given `srvLevels` (levels 0-4 of a token exist).
+  level 3), given `srvLevels` (levels 0-4 of a token exist below its top level, which grpc's
+  `handlersWG` holds for the run's goroutine: F4, `srvLevelK = 6`).
 -/
 module
 

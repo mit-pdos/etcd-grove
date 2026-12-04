@@ -1,13 +1,14 @@
 /-
 Shared definitions of the proofs of `models.lab/jsoncodec` (JSON's syntax, which the codecs
 `models/json/jsongen.py` generates and a model of `encoding/json` share): its package fact (`True`: no
-variables, no imports), and `spaceB`, JSON's whitespace. Ported from dsverify-lab's
+variables; its one import, `strings`, is for `FoldEq`), and `spaceB`, JSON's whitespace. Ported from dsverify-lab's
 `Harness/Proof/jsoncodec/Base.lean` (`348a866`), whose `initialize'` proof is `Init.lean` here
 (`etc/gen-init.py`).
 -/
 module
 
 public import Net.GeneratedProof.models_lab.jsoncodec
+public import Perennial.Proof.strings.Base
 
 @[expose] public section
 

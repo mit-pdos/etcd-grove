@@ -12,6 +12,7 @@ public import Net.Proof.models_lab.jsoncodec.seqLenOf
 public import Net.Proof.models_lab.jsoncodec.seqLen
 public import Net.Proof.models_lab.jsoncodec.AppendString
 public import Net.Proof.models_lab.jsoncodec.AppendUint
+public import Net.Proof.models_lab.jsoncodec.AppendInt
 public import Net.Proof.models_lab.jsoncodec.AppendRaw
 public import Net.Proof.models_lab.jsoncodec.AppendBool
 public import Net.Proof.models_lab.jsoncodec.IsSpace
@@ -26,6 +27,14 @@ public import Net.Proof.models_lab.jsoncodec.ValueEnd
 public import Net.Proof.models_lab.jsoncodec.At
 public import Net.Proof.models_lab.jsoncodec.Next
 public import Net.Proof.models_lab.jsoncodec.Empty
+public import Net.Proof.models_lab.jsoncodec.byteAt
+public import Net.Proof.models_lab.jsoncodec.hexVal
+public import Net.Proof.models_lab.jsoncodec.hex4
+public import Net.Proof.models_lab.jsoncodec.appendRune
+public import Net.Proof.models_lab.jsoncodec.seqLenBytes
+public import Net.Proof.models_lab.jsoncodec.unqEsc
+public import Net.Proof.models_lab.jsoncodec.unqStep
+public import Net.Proof.models_lab.jsoncodec.unquote
 public import Net.Proof.models_lab.jsoncodec.Str
 public import Net.Proof.models_lab.jsoncodec.Member
 public import Net.Proof.models_lab.jsoncodec.Digits
@@ -33,6 +42,8 @@ public import Net.Proof.models_lab.jsoncodec.Uint
 public import Net.Proof.models_lab.jsoncodec.QuotedUint
 public import Net.Proof.models_lab.jsoncodec.String
 public import Net.Proof.models_lab.jsoncodec.Bool
+public import Net.Proof.models_lab.jsoncodec.FoldEq
+public import Perennial.Proof.strings.Link
 
 @[expose] public section
 
@@ -76,6 +87,11 @@ theorem jsoncodec.AppendUint.wp [jsoncodec.Assumptions] :
     jsoncodec.AppendUint.spec (GF := GF) (hG := hG) :=
   jsoncodec.AppendUint.wp_proof
 
+-- (#85, 2026-12-04) `AppendInt`, over `AppendUint` (etcdserverpb's `HashKVResponse` codec)
+theorem jsoncodec.AppendInt.wp [jsoncodec.Assumptions] :
+    jsoncodec.AppendInt.spec (GF := GF) (hG := hG) :=
+  jsoncodec.AppendInt.wp_proof jsoncodec.AppendUint.wp
+
 theorem jsoncodec.AppendRaw.wp [jsoncodec.Assumptions] :
     jsoncodec.AppendRaw.spec (GF := GF) (hG := hG) :=
   jsoncodec.AppendRaw.wp_proof
@@ -108,9 +124,41 @@ theorem jsoncodec.Empty.wp [jsoncodec.Assumptions] :
     jsoncodec.Empty.spec (GF := GF) (hG := hG) :=
   jsoncodec.Empty.wp_proof jsoncodec.SkipSpace.wp
 
+theorem jsoncodec.byteAt.wp [jsoncodec.Assumptions] :
+    jsoncodec.byteAt.spec (GF := GF) (hG := hG) :=
+  jsoncodec.byteAt.wp_proof
+
+theorem jsoncodec.hexVal.wp [jsoncodec.Assumptions] :
+    jsoncodec.hexVal.spec (GF := GF) (hG := hG) :=
+  jsoncodec.hexVal.wp_proof
+
+theorem jsoncodec.hex4.wp [jsoncodec.Assumptions] :
+    jsoncodec.hex4.spec (GF := GF) (hG := hG) :=
+  jsoncodec.hex4.wp_proof jsoncodec.byteAt.wp jsoncodec.hexVal.wp
+
+theorem jsoncodec.appendRune.wp [jsoncodec.Assumptions] :
+    jsoncodec.appendRune.spec (GF := GF) (hG := hG) :=
+  jsoncodec.appendRune.wp_proof
+
+theorem jsoncodec.seqLenBytes.wp [jsoncodec.Assumptions] :
+    jsoncodec.seqLenBytes.spec (GF := GF) (hG := hG) :=
+  jsoncodec.seqLenBytes.wp_proof jsoncodec.seqLenOf.wp jsoncodec.byteAt.wp
+
+theorem jsoncodec.unqEsc.wp [jsoncodec.Assumptions] :
+    jsoncodec.unqEsc.spec (GF := GF) (hG := hG) :=
+  jsoncodec.unqEsc.wp_proof jsoncodec.byteAt.wp jsoncodec.hex4.wp jsoncodec.appendRune.wp
+
+theorem jsoncodec.unqStep.wp [jsoncodec.Assumptions] :
+    jsoncodec.unqStep.spec (GF := GF) (hG := hG) :=
+  jsoncodec.unqStep.wp_proof jsoncodec.byteAt.wp jsoncodec.unqEsc.wp jsoncodec.seqLenBytes.wp
+
+theorem jsoncodec.unquote.wp [jsoncodec.Assumptions] :
+    jsoncodec.unquote.spec (GF := GF) (hG := hG) :=
+  jsoncodec.unquote.wp_proof jsoncodec.byteAt.wp jsoncodec.unqStep.wp
+
 theorem jsoncodec.Str.wp [jsoncodec.Assumptions] :
     jsoncodec.Str.spec (GF := GF) (hG := hG) :=
-  jsoncodec.Str.wp_proof
+  jsoncodec.Str.wp_proof jsoncodec.byteAt.wp jsoncodec.unquote.wp
 
 theorem jsoncodec.Member.wp [jsoncodec.Assumptions] :
     jsoncodec.Member.spec (GF := GF) (hG := hG) :=
@@ -130,7 +178,7 @@ theorem jsoncodec.QuotedUint.wp [jsoncodec.Assumptions] :
 
 theorem jsoncodec.String.wp [jsoncodec.Assumptions] :
     jsoncodec.String.spec (GF := GF) (hG := hG) :=
-  jsoncodec.String.wp_proof jsoncodec.At.wp jsoncodec.Str.wp
+  jsoncodec.String.wp_proof jsoncodec.At.wp jsoncodec.Str.wp jsoncodec.ValueEnd.wp
 
 theorem jsoncodec.Bool.wp [jsoncodec.Assumptions] :
     jsoncodec.Bool.spec (GF := GF) (hG := hG) :=
@@ -157,6 +205,11 @@ theorem jsoncodec.AppendCompact.wp [jsoncodec.Assumptions] :
     jsoncodec.AppendCompact.spec (GF := GF) (hG := hG) :=
   jsoncodec.AppendCompact.wp_proof jsoncodec.Valid.wp jsoncodec.IsSpace.wp_proof
     jsoncodec.htmlByte.wp
+
+-- (json-member, 2026-12-04) `FoldEq`, over Perennial's `strings.EqualFold`
+theorem jsoncodec.FoldEq.wp [jsoncodec.Assumptions] :
+    jsoncodec.FoldEq.spec (GF := GF) (hG := hG) :=
+  jsoncodec.FoldEq.wp_proof strings.wp_EqualFold
 
 end results
 

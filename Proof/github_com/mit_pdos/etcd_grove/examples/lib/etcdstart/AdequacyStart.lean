@@ -57,12 +57,12 @@ theorem init_adequate_start [hPre : GooseGpreS GF] [lctx : GoLocalContext]
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine goose_adequacy (GF := GF) (n + 1) (n + 2) _ σ g φ hφ Hinitg Hinitw ?_
     n κs t2 σ2 Hsteps (Nat.lt_succ_self n) Hthreads (realThreadsBelow_of_one Hthreads)
-  intro hG HN HT HL HE
+  intro hG HN HT HL
   have Hp := Hprog hG HN HT
-  obtain ⟨G, ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
+  obtain ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   subst Hlctx
   subst HL
-  letI : HeapGS .hasLC GF := ⟨G, ⟨fl, σ.goState.goLctx, ev, nh, gs, th, cr⟩⟩
+  letI : HeapGS .hasLC GF := ⟨G, ⟨fl, σ.goState.goLctx, nh, gs, th, cr⟩⟩
   unfold IsInit at Hinit
   rw [Hinit]
   obtain ⟨getInit, I, Hinitwp, Hbody⟩ := Hp

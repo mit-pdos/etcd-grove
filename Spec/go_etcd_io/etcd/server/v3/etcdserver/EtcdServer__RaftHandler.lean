@@ -32,8 +32,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 URLs' hosts): a handler of `a` for the raft protocol (`raftProto`, `http.handlerOk`), each request
 it serves borrowing `srvServeRes γn τ` (an `R` of the transport's and one of its reader tokens).
 `s.r.transport` is `τ.t`, frozen with every other member added as a peer: its `Handler()`
-(`rafthttp.Transport.Handler`). -/
+(`rafthttp.Transport.Handler`). For a run whose `httpmuxgo121` GODEBUG setting is not `"1"`
+(`net.http.godebugHttpmuxgo121`, #85 7401319480: `http.mux_handlerOk_spec`'s hypothesis). -/
 abbrev EtcdServer.RaftHandler.spec : Prop :=
+  net.http.godebugHttpmuxgo121 ≠ go!"1" →
   ∀ (s : Loc) (γn : NetNames GF) (id : w64) (τ : SrvTr GF) (a : GoString),
   (netRh γn).owner a = id →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗

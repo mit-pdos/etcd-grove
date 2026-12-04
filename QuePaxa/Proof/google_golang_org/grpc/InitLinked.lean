@@ -84,12 +84,13 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.google_golang_org.grpc.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 namespace google_golang_org.grpc
 
 set_option maxHeartbeats 8000000 in
 theorem wp_initialize'_lb [HasExt reflectExt]
-    (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.google_golang_org.grpc get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
@@ -204,14 +205,14 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   -- translated initializer of unaryStreamDesc))
   -- translated initializer of ErrClientConnClosing))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrClientConnClosing -
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrClientConnClosing ⟨%HneCCC, -, -, %HtyCCC, %HlCCC, -, %HgsCCC⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   -- translated initializer of errConnDrain))
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrConnDrain ⟨#_, #MerrConnDrain⟩
   -- translated initializer of errConnClosing))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrConnClosing ⟨#_, #MerrConnClosing⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrConnClosing ⟨#FerrConnClosing, #MerrConnClosing⟩
   -- translated initializer of errConnIdling))
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrConnIdling ⟨#_, #MerrConnIdling⟩
@@ -238,7 +239,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrStreamDone ⟨#_, #MerrStreamDone⟩
   -- translated initializer of errIllegalHeaderWrite))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rerrIllegalHeaderWrite -
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rerrIllegalHeaderWrite ⟨%HneIHW, -, -, %HtyIHW, %HlIHW, -, %HgsIHW⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   -- translated initializer of errTransportClosing))
   -- translated initializer of transportFailureCodes))
@@ -253,7 +254,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrHeaderListTooLarge ⟨#_, #MerrHeaderListTooLarge⟩
   -- translated initializer of http2ErrCodeNames))
   try wp_auto
-  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %shttp2ErrCodeNames ⟨Shttp2ErrCodeNames, -⟩
+  wp_apply (wp_slice_literal (l := _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcHttp2ErrCodeNames)); isplitr; (· ipureintro; rfl); iintro %shttp2ErrCodeNames ⟨Shttp2ErrCodeNames, -⟩
   try wp_auto
   -- translated initializer of http2ErrConvTab))
   try wp_auto
@@ -382,6 +383,11 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   · iapply isPkgInit_access $$ Hd17
   imod (EtcdGrove.grpcResolver.resolver_freeze _ _) $$ Hptf Hlb17 Hlb18 Hown with ⟨Hown, #Hreg⟩
   ipersist HEnableTracing
+  ipersist HerrConnClosing
+  ipersist HErrClientConnClosing
+  ipersist Hhttp2ErrCodeNames
+  ipersist Shttp2ErrCodeNames
+  ipersist HerrIllegalHeaderWrite
   ipersist HerrStreamDone
   ipersist HerrHeaderListTooLarge
   ipersist HerrMalformedFrame
@@ -434,6 +440,14 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   · iexists _; iframe Hhttp2ErrConvTab Shttp2ErrConvTab
   isplitl []
   · iexact HgrpcStatusDetailsBinHeader
+  isplitl []
+  · iexists _; iframe HerrIllegalHeaderWrite; ipureintro; exact ⟨HneIHW, HgsIHW, fun ii h => ⟨HtyIHW ii h, HlIHW ii h⟩⟩
+  isplitl []
+  · iexists _; iframe Hhttp2ErrCodeNames Shttp2ErrCodeNames
+  isplitl []
+  · iexists xerrConnClosing; iframe HerrConnClosing FerrConnClosing
+  isplitl []
+  · iexists _; iframe HErrClientConnClosing; ipureintro; exact ⟨HneCCC, HgsCCC, fun ii h => ⟨HtyCCC ii h, HlCCC ii h⟩⟩
   iexists _; iframe HdefaultServerOptions
   ipureintro
   unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcDefaultSrvOpts
@@ -441,7 +455,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [HasExt reflectExt]
-    (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.google_golang_org.grpc get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}

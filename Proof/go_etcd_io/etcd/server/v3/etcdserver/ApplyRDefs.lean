@@ -28,7 +28,7 @@ the ghost log `ghostOf rp G` (`RestReplay.lean`) while Go's rows walk `G`.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestReplay
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestPeers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvGoAttach
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApRes
@@ -257,6 +257,17 @@ theorem restReplay_memKeys (γr : ReadNames) (rp : RestartPt) (G : List EntryMod
   show ((foldMem _ _).lookup k).isSome = (GMap.lookup _ k).isSome
   rw [foldMem_lookup]
   cases (GMap.lookup _ k) <;> rfl
+
+/-- (B6′, 2026-12-04) The replay keeps the members' peer URLs (attribute writes only,
+`foldMem_peerURLs`). -/
+theorem restReplay_memPeers (γr : ReadNames) (rp : RestartPt) (G : List EntryModel) (k : w64) :
+    ((restReplay γr rp G).mem !! k).map apply.MemberM.peerURLs =
+      ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀)).mem !! k).map
+        apply.MemberM.peerURLs := by
+  unfold restReplay
+  rw [fold_restEntryV2]
+  show ((foldMem _ _).lookup k).map _ = (GMap.lookup _ k).map _
+  exact foldMem_peerURLs _ _ k
 
 /-- **The window closes on the model** (R2d' A2; `restReplay_close` over the server's facts):
 once Go's log reaches the backend's (`G = A₀`), the replayed image is the rest model of `A₀`. The

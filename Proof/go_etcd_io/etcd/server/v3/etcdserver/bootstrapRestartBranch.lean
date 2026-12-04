@@ -22,6 +22,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaft
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedBackend__Close
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWalDirWriteable
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootClusterImageR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestPeers
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__MemberDir
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__WALDir
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__PeerDialTimeout
@@ -500,7 +501,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N D (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok⟩)
+      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, restModel_local_size ps γ.boot L id Hst Hlog Hidps⟩)
       Hbe1 HbeM HbeR HbeC
   simp only [↓reduceIte] at hFinT
   wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, Hfin⟩
@@ -991,7 +992,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N Ds (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok⟩)
+      (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, restModel_local_size ps γ.boot Ls id Hst Hlog Hidps⟩)
       Hbe1 HbeM HbeR HbeC
   simp only [↓reduceIte] at hFinT
   wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, Hfin⟩

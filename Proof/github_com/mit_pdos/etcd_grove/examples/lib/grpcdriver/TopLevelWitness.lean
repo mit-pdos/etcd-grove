@@ -3,13 +3,15 @@
 # `lib/grpcdriver`: its top-level statement's premises can hold
 
 `grpcdriver_robust.premisesSat` (`Robustness/PremiseSat.lean`): two fresh machines with the net
-extension's initial local state, the empty global state, and the deployment's address valid and
+extension's initial local state and the root `/tmp` (`fsOneRoot`, #80: the machines run over
+`NetFs.kvraftExts`), the empty global state, and the deployment's address valid and
 distinct (by `decide`), as net/rpc's driver's witness.
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.TopLevelRobustness
 public import Robustness.PremiseSat
+public import Robustness.FsStart
 
 @[expose] public section
 
@@ -19,22 +21,30 @@ namespace Perennial
 namespace github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver
 
 open Iris Iris.BI Net
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] NetFs.kvraftExts NetFs.kvraftExtsSemantics NetFs.kvraftExtsInterp
+  NetFs.kvraftExts_hasNet NetFs.kvraftExts_hasFs
 
-open Robustness
+open Robustness Fs
+
+/-- The witness machines' root, a root's form. -/
+theorem tmpDir_rootForm : RootForm go!"/tmp" :=
+  ⟨[go!"tmp"], by simp, by decide, by decide⟩
 
 theorem grpcdriver_robust.premisesSat : premise_sat% grpcdriver_robust.spec := by
   intros
-  have hs : ∀ m, m ∈ [] ++ system (freshState ((default : Net.NetLocal), ((), ())))
-      (freshState ((default : Net.NetLocal), ((), ()))) → m.2 = freshState ((default : Net.NetLocal), ((), ())) := by
+  have hs : ∀ m, m ∈ [] ++ system (freshState ((default : Net.NetLocal), (fsOneRoot go!"/tmp", ((), ()))))
+      (freshState ((default : Net.NetLocal), (fsOneRoot go!"/tmp", ((), ())))) →
+      m.2 = freshState ((default : Net.NetLocal), (fsOneRoot go!"/tmp", ((), ()))) := by
     simp [system]
-  refine ⟨freshState ((default : Net.NetLocal), ((), ())), freshState ((default : Net.NetLocal), ((), ())),
-    (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState),
+  refine ⟨freshState ((default : Net.NetLocal), (fsOneRoot go!"/tmp", ((), ()))),
+    freshState ((default : Net.NetLocal), (fsOneRoot go!"/tmp", ((), ()))),
+    (⟨((default : Net.NetGlobal), ((), ((), ()))), ∅⟩ : GlobalState),
     ⟨by unfold grpcAddrs; decide, by unfold grpcAddrs; decide, rfl,
       fun m hm => by rw [hs m (by simpa using hm)]; rfl⟩,
-    -- (env80) every machine is a `freshState`, whose environment is empty
+    -- (env80; #80: the Linux extension's) every machine's files start as `fsOneRoot`, whose environment is empty
     fun m hm => by rw [hs m (by simpa using hm)]; rfl,
-    robustStart_same hs (fresh_freshState _) (by exts_init) (by exts_init)⟩
+    robustStart_same hs (fresh_freshState _) (by exts_init)
+      ⟨rfl, fsInit_fsOneRoot _ tmpDir_rootForm, trivial, trivial⟩⟩
 
 end github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver
 end Perennial

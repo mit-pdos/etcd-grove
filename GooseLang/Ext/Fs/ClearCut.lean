@@ -93,7 +93,7 @@ theorem wp_osClearCut (e : Expr) (Φ : val → IProp GF) (h : toVal e = none) (i
   iintro ⟨Hm, Hb, Hk⟩
   iapply wp_ext_acc (X := fsExt) e Φ h
   iintro %σ %g Hl Hg
-  icases (os_local_ctx_eq σ).mp $$ Hl with Hl
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof⟩
   unfold osMeta osBytes
@@ -115,6 +115,8 @@ theorem wp_osClearCut (e : Expr) (Φ : val → IProp GF) (h : toVal e = none) (i
   imodintro
   iframe Hg Hwp
   iapply (os_local_ctx_eq σ).mpr
+  isplitl []
+  · ipureintro; first | exact HenvL | (rw [fsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (‹FsStepV _ _ _ _ _ _ _ _ _›).1]; exact HenvL)
   unfold osCtx osCtxF
   iframe Hns Hof
   iexists Γb, _, Γf, Γt

@@ -22,9 +22,9 @@ frames (`SrvFrame`).
 last value of `k`; `fieldVals fs k`, all of `k`'s values in order. `grpcFieldsMd fs md`: the
 incoming metadata `md` the server's `operateHeaders` makes of `fs`, on every key grpc does not set
 itself (`grpcReservedKey`), as `grpcAttemptMd` states it on the client's side: the values of the
-key's fields, base64-decoded for a `-bin` key (stated through the encoder: the field values are the
-raw standard encodings `b64Raw` of the metadata's, which is what grpc's client writes,
-`encodeBinHeader`); and no key with no values. `grpcMsgDecode` is `decodeGrpcMessage` (the
+key's fields, base64-decoded for a `-bin` key as the server decodes them (`grpcHdr.binHdrDec`; grpc's
+client writes the raw standard encodings `b64Raw`, which it decodes back, `binHdrDec_b64Raw`); and no
+key with no values. `grpcMsgDecode` is `decodeGrpcMessage` (the
 `grpc-message` field's percent-decoding, `model_http_util.go`).
 
 **Addresses.** `grpcAddrAt a Svc` (persistent): `a`'s protocols are grpc's for `Svc` as the S2
@@ -185,11 +185,25 @@ def pathOf (fs : List (GoString × GoString)) : Option GoString := fieldLast fs 
 base64's package fact gives `RawStdEncoding.EncodeToString`. -/
 abbrev b64Raw (d : List w8) : List w8 := _root_.Perennial.encoding.base64.rawStdEnc d
 
+namespace grpcHdr
+
+/-- **`decodeBinHeader(v)`** (#81 group S, 2026-12-03): a `-bin` header's value decoded as base64, by
+`StdEncoding` when its length is a multiple of four (padded, or needing none), else by
+`RawStdEncoding` (without padding); newlines skipped (`dropNL`); `none` (an error) when it is not
+base64 text. (In `HeaderFields.lean` until 2026-12-04.) -/
+def binHdrDec (v : GoString) : Option (List w8) :=
+  if v.length % 4 = 0 then _root_.Perennial.encoding.base64.stdDec v
+  else _root_.Perennial.encoding.base64.rawStdDec v
+
+end grpcHdr
+
 /-- **The incoming metadata `md` the server makes of the head `fs`** (`operateHeaders`), on every key
-grpc does not set itself (see the file header). -/
+grpc does not set itself (see the file header): a `-bin` key's values those of its fields, each
+decoded as the server decodes it (`grpcHdr.binHdrDec`; 2026-12-04, H2: stated through the encoder,
+`b64Raw`, until then, which a padded value does not meet); any other key's, its fields'. -/
 def grpcFieldsMd (fs : List (GoString × GoString)) (md : GrpcMd) : Prop :=
   (∀ k, ¬ grpcReservedKey k →
-    if go!"-bin" <:+ k then fieldVals fs k = (metadata.mdVals md k).map b64Raw
+    if go!"-bin" <:+ k then (fieldVals fs k).map grpcHdr.binHdrDec = (metadata.mdVals md k).map some
     else metadata.mdVals md k = fieldVals fs k) ∧
   ∀ k, mdGet md k ≠ some []
 

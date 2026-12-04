@@ -11,6 +11,7 @@ public import Net.Spec.models_lab.jsoncodec.Uint
 public import Net.Spec.models_lab.jsoncodec.String
 public import Net.Spec.models_lab.jsoncodec.Bool
 public import Net.Proof.models_lab.jsoncodec.DecBase
+public import Net.Proof.models_lab.jsoncodec.DecPlain
 
 @[expose] public section
 
@@ -65,8 +66,8 @@ theorem membership.jdecMember_ConfigChangeContext.wp_proof
       cases hset
       wp_if_destruct
       all_goals try (exact absurd rfl Hif)
-      wp_apply (wp_Uint b dq bs i (W64 18446744073709551615) n c rest hcE
-        (by simpa [membership.JVal.json] using hb) (by word)) $$ Hb as Hb
+      wp_apply (models_lab.jsoncodec.Uint.spec_plain wp_Uint b dq bs i (W64 18446744073709551615) n c rest hcE
+        (by simpa [membership.JVal.json] using hb) (by word) (by word)) $$ Hb as Hb
       try wp_auto
       simp only [membership.JVal.json]
       iapply HΦ
@@ -91,7 +92,7 @@ theorem membership.jdecMember_ConfigChangeContext.wp_proof
       subst hsp
       wp_if_destruct
       all_goals try (exact absurd rfl Hif)
-      wp_apply (wp_jdec_S_string b dq bs i _ e v xs (c :: rest) hs hb) $$ [$Hb $Hpu] as ⟨Hb, %s', Hpu, Hs'⟩
+      wp_apply (wp_jdec_S_string.1 b dq bs i _ e v xs (c :: rest) hs hb) $$ [$Hb $Hpu] as ⟨Hb, %s', Hpu, Hs'⟩
       try wp_auto
       iapply HΦ
       iframe
@@ -113,7 +114,7 @@ theorem membership.jdecMember_ConfigChangeContext.wp_proof
       wp_if_destruct
       all_goals try (exact absurd rfl Hif)
       have hjb : (membership.JVal.bool x).json = boolLit x := by cases x <;> rfl
-      wp_apply (wp_Bool b dq bs i x (c :: rest) (by rw [hb, hjb])) $$ Hb as Hb
+      wp_apply (models_lab.jsoncodec.Bool.spec_plain wp_Bool b dq bs i x (c :: rest) (by rw [hb, hjb])) $$ Hb as Hb
       try wp_auto
       rw [← hjb]
       iapply HΦ
@@ -138,7 +139,7 @@ theorem membership.jdecMember_ConfigChangeContext.wp_proof
       cases hset
       wp_if_destruct
       all_goals try (exact absurd rfl Hif)
-      wp_apply (wp_String b dq bs i sv (c :: rest) hpl
+      wp_apply (models_lab.jsoncodec.String.spec_plain wp_String b dq bs i sv (c :: rest) hpl
         (by rw [hb]; simp [membership.JVal.json, membership.jquoted])) $$ Hb as Hb
       try wp_auto
       rw [show W64 ((uint.nat i + 1 + sv.length + 1 : Nat) : Int) =
@@ -166,7 +167,7 @@ theorem membership.jdecMember_ConfigChangeContext.wp_proof
       subst hsc
       wp_if_destruct
       all_goals try (exact absurd rfl Hif)
-      wp_apply (wp_jdec_S_string b dq bs i _ e v xs (c :: rest) hs hb) $$ [$Hb $Hcu] as ⟨Hb, %s', Hcu, Hs'⟩
+      wp_apply (wp_jdec_S_string.1 b dq bs i _ e v xs (c :: rest) hs hb) $$ [$Hb $Hcu] as ⟨Hb, %s', Hcu, Hs'⟩
       try wp_auto
       iapply HΦ
       iframe
@@ -188,7 +189,7 @@ theorem membership.jdecMember_ConfigChangeContext.wp_proof
       wp_if_destruct
       all_goals try (exact absurd rfl Hif)
       have hjb : (membership.JVal.bool x).json = boolLit x := by cases x <;> rfl
-      wp_apply (wp_Bool b dq bs i x (c :: rest) (by rw [hb, hjb])) $$ Hb as Hb
+      wp_apply (models_lab.jsoncodec.Bool.spec_plain wp_Bool b dq bs i x (c :: rest) (by rw [hb, hjb])) $$ Hb as Hb
       try wp_auto
       rw [← hjb]
       iapply HΦ

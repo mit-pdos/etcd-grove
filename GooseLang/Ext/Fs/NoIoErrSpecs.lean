@@ -181,7 +181,7 @@ theorem pwTok_inflight (t : Nat) (p : Ino) (off : Nat) (data : List w8) (m : OsM
     iprop(pwTok (L := L) t p off data m xs n ∗ ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st)
       ⊢ ⌜∃ c, st.proc.inflight !! t = some c ∧ c.kind = .write off data⌝ := by
   iintro ⟨Ht, Hc⟩
-  icases (os_local_ctx_eq st).mp $$ Hc with Hc
+  icases (os_local_ctx_eq st).mp $$ Hc with ⟨%HenvL, Hc⟩
   unfold pwTok osTok osCtx osCtxF
   icases Ht with ⟨Ht, -⟩
   icases Hc with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, -, -, -, HAt, -⟩, -⟩
