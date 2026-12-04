@@ -1,0 +1,241 @@
+# B4: a crash inside a member's first `NewServer` (design, 2026-12-04)
+
+Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean `2c2543cd3f`). **Design only, no Lean.**
+Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
+`server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
+
+## START HERE
+
+- **Most of option (i) is already on lean.** P4 put the first call's exclusive rows in the keep slot `srvKeepInv`
+  (`SrvKeep.lean`), and the slot is never consumed. So a crash mid-call and an error return (whose post is
+  `∃ ph, srvKeepPh ½ ph`) both reach the same obligation: B4's `memberFirstCrash.law` (`P/MemberCrash.lean:789`) at
+  `KeepF = memberKeepFOf`, i.e. at the slot's `.first n s e` and `.restart false _` contents. Option (ii) adds nothing.
+  Option (iii) is not needed: Go handles every crash point (below).
+- **Finding F1 (our statement, not Go): the law is false as stated.** Its first-start target `memberFirst` requires
+  `wal.bootRes cfg`: a data directory with no names (`dataAreaFresh`'s `∀ b, h.cur !! b = none`) and no WAL. After
+  any crash past the first `TouchDirAll` that is no longer true. `memberSlice` also fixes the id key `(pfx, 0)` and
+  the prefix token `idPfxTok`, which the first generation used up.
+- **Finding F2 (our statement): the `.restart false _` case is false as stated too.** The slot comment says a crash
+  before `newRaftNode` "restarts from the image". But in that phase `bootstrap` changes the image: the WAL's torn
+  tail is cut, the `SnapDrop` record is written, `catchUpWithBackend` may `Save`, `<k>.snap.db` may be renamed onto
+  `db`. Meanwhile the slot holds neither the WAL files nor `walInv` (`srvKeepAt`'s own note). This is the restart
+  side, not the first call; split it off as **B4-R** (§3.4).
+- **Go: no bug found.** The next boot sees one of four disk states (§1). (A) no WAL: the first-start branch over
+  leftovers. (B) a WAL with nothing saved: `Unsaved` is true, the fork removes `db` durably and `Discard`s the WAL,
+  then the first-start branch. (C) a WAL past its first `Save`: a restart with `σ.commit ≥ bootLen`. (D) a WAL with a
+  snapshot record but no state record: Go restarts on an empty log. (D) only arises after `NewServer` has returned,
+  and needs a snapshot in the member's first `Ready`, which raft's protocol excludes. Inside `NewServer` only (A)
+  and (B) arise. Go handles each without a panic, given etcdSQ, the bbolt init fix and W1. No `issues/` file.
+- **Recommendation, (i′): one target, "a first start over leftovers", reached from both sides.**
+  1. Define `memberFirstL` (§3.1): `memberFirst` with any incarnation key, the prefix's invariant in place of its
+     token, and `wal.bootResLeftD`: the WAL area fresh or holding a blank WAL, the data area holding a first
+     start's leftovers.
+  2. **B4-F** (`memberFirstCrash.law`'s first case): `.first` phases go to `memberFirstL`. This needs two new
+     slot rows: the WAL history is Create's, and the snapshot map is `∅`.
+  3. **The crash law (P6, t7) splits on the crash image's WAL.** A blank WAL goes to `memberFirstL`; anything else
+     goes to `memberRestart`, with `bootLen ≤ σ.commit` added. So t7's CS-26 (3) gets no new restart-contract case.
+  4. The fresh arm and `bootstrap`'s fresh contract accept `wal.bootResLeftD`.
+- **Classified changes (§3):**
+  - (a) internal: `memberFirstL` and the re-proof of `memberGen_boot.law`; the slot rows; the B4-F and P6 split
+    proofs; `wal.Unsaved.spec`'s completeness clause; a raft law that a saved hard state's commit is at least
+    `bootLen`.
+  - (c) needs the user, with a Go claim to post on #50 (b): widening the precondition of the trusted axiom
+    `bootstrap.wp_proof_dist` (and of `hNS`'s fresh arm) from `wal.bootRes` to `wal.bootResLeftD`, with C-I3
+    extended to data leftovers; or retiring that axiom's fresh branch by proof first.
+  - (a) or (b), undecided: case (D), by a raft protocol law (hard) or a restart-contract case.
+- **Estimate:** 9–13 sessions for B4-F with the P6 split and the trusted widening. B4-R is extra, 4–6 sessions.
+  Riskiest step first: the data-leftover predicate and the trusted widening (§5, S1).
+
+## 1. Crash points inside the first `NewServer`, and what the next boot does
+
+Call order (first start, `haveWAL = false`): `NewServer` `etcdserver/server.go:296` → `bootstrap` `bootstrap.go:52`.
+
+| # | Step (file:line) | Disk effect | Disk after a crash here | Next boot's branch |
+|---|---|---|---|---|
+| 1 | `TouchDirAll(DataDir)`, `(MemberDir)` `bootstrap.go:63,67` | dirs, parent synced | maybe `dd/`, `dd/member/` | (A): `TouchDirAll` accepts existing dirs |
+| 2 | `bootstrapSnapshot` `:242-282`: `TouchDirAll(SnapDir)`, removes `tmp*`, `db.tmp*`, `*.snap` | `member/snap` | + `member/snap` (empty) | (A); its removals clear any such leftover |
+| 3 | `wal.Exist` `:76` (false) | none | | |
+| 4 | `bootstrapBackend` `:102` → `OpenBackend` (`storage/backend.go:35`, `backend/backend.go:218`) → bbolt `Open`/`init`; `CreateMetaBucket` `:319` | `member/snap/db` created; the meta bucket committed by the backend's batch timer (100 ms) at any later point | `db` absent, init-partial, or committed with the meta bucket only (bootstrap defrag is off: `bootCfgFresh`) | (A). The fork's `needsInit` re-initializes an init-partial file (`issues/bbolt-init-not-crash-safe.md`, fixed in the fork; `Open/InitPartial.lean`). `beExist` → `schema.Validate` (`storage/schema/schema.go:35`): no storage version and term 0 gives a warning, `nil` |
+| 5 | `bootstrapCluster` → `bootstrapNewClusterNoWAL` `:379,425`: `isMemberBootstrapped` (network) | none | as 4 | (A). `isMemberBootstrapped` is false: the member publishes only after `Start`, past its first `Save` |
+| 6 | `bootstrapStorage` → `bootstrapNewWAL` `:229,869` → `wal.Create` (`storage/wal/wal.go:131`): removes `wal.tmp` `:141-147`, writes `0-0.wal` (metadata, CRC and snapshot index 0 records), syncs `wal.tmp` `:217`, `renameWAL` `:360` (removes `wal`, renames), syncs the parent `:269` | `member/wal` | before the rename is durable: a `wal.tmp` leftover; after: a **blank** WAL | before: (A), and `Create` removes `wal.tmp`. After: (B) |
+| 7 | `cluster.Finalize` `:560`: `SetBackend` → `MustCreateBackendBuckets` (`api/membership/cluster.go:247`) | membership buckets, batched | (B) with more in `db` | (B): the fork removes `db` |
+| 8 | `bootstrapRaft` `:580` → `newRaftNode` `:615` → `raft.StartNode` | no disk effect; raft's state is read through the AU | | (B) |
+| 9 | lessor, `mvcc.New`, `NewAuthStore`, `restoreAlarms`, transport `tr.Start` (`server.go` ~345-440) | buckets created, batched | (B) | (B) |
+| err | any error after `bootstrap`: the `defer` calls `b.Close()` (`server.go:304`), which closes the backend (a final commit); `MainLogger` returns (`examples/etcd/dist/server/server.go:178`) | | as at the failing step | (A) or (B) |
+| — | after the return: `Start` → the raft loop `raft.go:179`. The apply thread gets the first `Ready`'s committed entries (`raft.go:252`) **before** `Save` (`:276`). A snapshot `Ready` calls `SaveSnap` (`:269`, `storage/storage.go:59`: snap file, then WAL `SaveSnapshot`, synced) before `Save` | the backend may hold the applied boot entries (ci ≤ bootLen) while the WAL is blank | (B), or past `Save` (C), or (D) | §2 |
+
+**The next boot's probe** (`bootstrap.go:76-100`). If `wal.Exist`, it calls `wal.Unsaved` (`storage/wal/unsaved.go:36`).
+`Unsaved` is true iff the first segment is `0-0` and holds no state or `SnapDrop` record, no snapshot record above 0,
+and no entry record followed by another record. When true, Go calls `removeBackendDurably` (`:285`: removes `db`,
+syncs `member/snap`) and then `wal.Discard` (`unsaved.go:103`: renames `wal` to `wal.tmp`, syncs the parent), so
+`haveWAL = false`. Either order of crash between the two steps leaves (B) again, or (A) with no `db`. If `Unsaved`
+returns an error, Go **keeps** the WAL (`:90-91`) and restarts on it (see §2, "Unsaved's other arms").
+
+**Why (B) comes back cleanly** (the comment at `bootstrap.go:79-88`, checked). Before its first durable `Save` the
+member has sent nothing: a follower sends after `Save`, and its first `Ready` precedes every tick, since ticks come
+only from the raft loop. So peers never saw this incarnation. What the backend applied (the boot entries) is fetched
+again. No `Save` happens inside `NewServer`.
+
+**Why (D) does not arise in Go.** A `Ready` carries a snapshot only after the leader has sent `MsgSnap`. The leader
+sends it only after the follower rejected a `MsgApp`, and that rejection was sent after a `Save`, which makes the WAL
+non-blank (a state record). A non-blank WAL is never discarded. So a first-start incarnation's first `Ready` has no
+snapshot. This is a protocol argument; the raft proof's model of incoming messages may not have it (§4).
+
+## 2. Each next-boot case: which contract covers it today
+
+| Case | Arises | Covered today by | Gap |
+|---|---|---|---|
+| (A) no WAL, data leftovers | crash in `.first` (steps 1–6), or an error before `Create` | nothing. `memberFirst`/`specArmF_distK` take `wal.bootRes` (fresh). C-I3's `wal.bootResLeft` (`CrashInterim.lean`, a `.law` used by nothing) still requires `dataAreaFresh` and leaves data leftovers undefined | the data-leftover predicate; the fresh contract over it |
+| (B) blank WAL (± a torn first `Save`'s entries), any `db` | crash in `.first` after step 6; an error after step 6; crash at `.restart true true` before the first durable `Save` | C-I3's `walAreaUnsaved` (stated over `walFiles … walFresh`, which its own docstring calls too wide), unused; on the restart side nothing: both restart cases ask `bootLen ≤ σ.commit` (CS-26's second gap) | the same as (A), plus `Unsaved`'s completeness |
+| (C) WAL with a state record | crash after the first durable `Save` | the restart contract: case 1 (`bootLen ≤ i`, restored on lean) and t7's case 2 (`i < bootLen ≤ σ.commit`, CS-26 (2), GC-1: Go correct) | `bootLen ≤ σ.commit` is not in `wal.crashImageR`; it follows from a raft law (§3.3) |
+| (D) snapshot record (index > 0), no state record | only if the first `Ready` carries a snapshot (not in Go, §1) | nothing. Go: `Unsaved` false, restart, `ReadAll` drops the snapshot (commit 0; the fork records `SnapDrop`), `RestartNode` on an empty log with the backend's ConfState | exclude it by a raft law, or add a restart case (§4) |
+| `.restart false _` crash | a restart's `NewServer` before `newRaftNode` | B4's restart disjunct, which assumes the image unchanged: false (F2) | B4-R (§3.4) |
+
+**`Unsaved`'s other arms.** `wal.Unsaved.spec` (`Spec/.../wal/Unsaved.lean:47`) claims only `true → walBlank`.
+Restart's probes have the converse for commit > 0 (`bootstrapRestartBranch.lean`, G13). Nothing yet says a blank WAL
+gets `(true, nil)`. Without that, the proof of (B) would have to follow Go's "keep it" arm: a restart on a blank WAL,
+where `ReadAll` would meet the same records. Needed: the completeness clause (a). It holds if the decoder reads a
+torn first `Save` as `io.EOF`/`ErrUnexpectedEOF` (`isTornEntry`), which is the same fact restart's `ReadAll` already
+relies on for torn tails (W1 and the extension's write granularity). If it does not hold, that is a Go finding to
+file (a member that never restarts after a torn first `Save`).
+
+## 3. Design (i′): the proposed statements
+
+### 3.1 `memberFirstL` (a, defs tier, `P/MemberGen.lean`)
+
+```lean
+/-- A first start's data area after crashes of earlier first starts (T3). -/
+def dataAreaLeft (d : GoString) (blankWal : Bool) : IProp GF := …
+--   dataAreaFresh's instances, roots and ownership of `d`'s names, but the names may hold:
+--   `member/`, `member/snap/` (any files: bootstrapSnapshot removes `tmp*`, `db.tmp*`, `*.snap`; no `<k>.snap.db`,
+--   no `<k>.snap`, since no snapshot was received before a Save), and `member/snap/db`:
+--     if ¬blankWal: absent, init-partial (`bbolt.initPartial`), or a committed bbolt file holding the meta bucket only
+--       (no consistent index, no storage version, no other bucket);
+--     if blankWal: any bbolt-shaped file (Go removes it: `removeBackendDurably`).
+def wal.bootResLeftD (cfg) : IProp GF :=
+  ⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
+  ((walAreaFresh (srvWalDirOf cfg.DataDir') ∗ dataAreaLeft cfg.DataDir' false) ∨
+   (walAreaBlank (srvWalDirOf cfg.DataDir') ∗ dataAreaLeft cfg.DataDir' true))
+-- walAreaBlank: C-I3's walAreaUnsaved restated over the history, as its docstring asks: Create's records, then
+-- at most a torn first Save (entry records only, no record after them); `walAreaFresh` allows a `wal.tmp` leftover.
+
+def memberFirstL (C) (cfg) (id) : IProp GF :=
+  ∃ (key : IdKey) (x : GName) (γs …) (cok rev reg : GName), ⌜key.1 = idPfxOf (W16 (uint.Z id)) ∧ x = γs.slog⌝ ∗
+    memberSliceK C.γ C.ps C.ctxs C.bl C.cnt C.wn C.fs C.gen key x γs cok rev reg id ∗   -- the key generic,
+    (idPfxTok C.gen key.1 ∨ idPfxInv C.gen key.1) ∗                                   -- token or invariant
+    wal.bootResLeftD cfg
+```
+
+`memberFirst` is the instance at key `(pfx, 0)`, `idPfxTok` and `wal.bootRes` (`wal.bootRes ⊢ wal.bootResLeftD`).
+`memberGen`'s first disjunct becomes `memberFirstL`. The fresh arm already takes a generic key (`ρ.ids.key`,
+`idShare ρ.ids`, `#Hpfxi` persistent: `NewServerDistCanonical.lean:212-221`), so only `memberBoot_of_slice` and
+`memberGen_boot.law`'s proof (P3) change. Its `wal.bootResK` becomes `wal.bootResLeftK`.
+
+### 3.2 B4-F: `memberFirstCrash.law`, first case (a, proof, after the slot rows)
+
+Statement: the current text restricted to the `.first` phases and `▷ memberGen`, with target `memberFirstL`:
+
+```lean
+abbrev memberFirstCrashF.law C cfg id KeepB KeepBc Q : Prop :=
+  ∀ L L' V', … ⊢ memberKeepFOfF C cfg id KeepB KeepBc L -∗ £ 1 -∗ crashed -∗ crashRest Q … [] false V' -∗
+      idIssueCrashStart … -∗ osInv (L := L') ={⊤}=∗ memberFirstL (hG := ⟨G, atCtx L'⟩) C cfg id
+```
+
+where `memberKeepFOfF` is `memberKeepFOf`'s `.first` part (`.restart false _` goes to B4-R; `▷ memberGen` is kept,
+since a crash before the slot gives `memberGen` back: `memberFirst ⊢ memberFirstL` and `memberRestart` unchanged, so
+the target stays `memberGen` with its first disjunct widened). Proof route, row by row:
+- **WAL**: `srvWalKeep h` → T5's `walInv_crash` → the area at `L'`. A WAL in it has history Create's (new slot row
+  `walNoSave h`, a fragment the callee holds at `.first` and drops when it moves the phase to `.restart`), so the
+  crash image is blank or absent → `walAreaBlank ∨ walAreaFresh`.
+- **raft**: `n = false`: `raftState init ∗ nodeCrashTok` → raft's `nodeCrash` gives `nodeVacant`. `n = true`:
+  `srvDurKeep` → T2's `rnDurK_crash.law` at a blank history gives `raftState init` and the vacancy.
+  `nodeBootG` is persistent: keep it in `memberClusterFacts` (a, defs).
+- **snapshot map**: `s = false`: `ghostMapAuth γd 1 ∅`. `s = true`: T6's `snapDir_crash.law` in a first-start form
+  that returns the map at `∅` (the old B4 note's T6 item). Its premise is a new slot row: no snapshot saved in a
+  `.first` phase.
+- **data**: the `TouchDirAll` names (durable or not) and, at `e = true`, `Kb k`'s crash (T10's
+  `memberBackend.law` at `KeepB`, proved) give `db`'s image. Before `Create` that image is init-partial or the meta
+  bucket only; after it, any image. This is `dataAreaLeft`. The slot must record whether the WAL exists, through
+  `walNoSave`'s area state.
+- **ids**: `idPfxInv_crash` (`idutil/PfxCrash.lean:34`) consumes `idIssueCrashStart`; `idIncarnation_alloc`
+  (`idutil/Defs.lean:1069`) gives a fresh key with its entry, wait token and key fact; the store's fresh names are
+  allocated again.
+
+### 3.3 The P6 split, and the fresh contract (composition with t7: §4)
+
+- `memberGen_crash.law` is unchanged in text (its target is `memberGen`). Its proof `memberGenS_crash_law_holds`,
+  at `memberKeepR`, splits on the crash image's WAL history. If blank: as B4-F's rows (`rnDurK_crash` at a blank
+  history, `nodeCrash`, `snapDir_crash` at `∅` (no snapshot without a state record, given (D) excluded), the
+  backend's image any) → `memberFirstL` at `blankWal = true`. Otherwise → `memberRestart` as today.
+- **Raft law** (a, raft API, sealed, a law of `Api.lean`): a WAL history holding a state record has
+  `bootLen ≤ σ.commit`. `StartNode`'s first `HardState` commits the boot entries, and the commit is monotone. Add
+  it to `wal.crashImageR` or to `srvCrashImageRest` as a pure row. This closes CS-26's second gap.
+- **`wal.Unsaved.spec` completeness** (a): `walBlank` on the history and its torn-first-`Save` extension give
+  `b = true`. Prove it in the WAL tree, with the decoder's torn-frame facts.
+- **The fresh contract** (c, with a Go claim for #50): `bootstrap.wp_proof_dist`'s (and `bootstrapContract`'s)
+  `wal.bootRes cfg` becomes `wal.bootResLeftD cfg`, post unchanged (`bootOk`). This is C-I3 extended. The Go claim:
+  on (A) Go takes the fresh branch, and `bootstrapBackend` opens the leftover `db` as an empty backend (validated
+  `nil`); on (B) Go removes `db` durably, `Discard`s, then does as on (A). `hNS`'s fresh arm (A's hypothesis, a
+  `.law`) widens the same way: its `Pre` becomes `wal.bootResLeftK`. Alternative that keeps the trusted text: prove
+  the dist fresh branch from code (#34's in-process `bootstrap` proof plus the network part), then widen only
+  proved specs (all (a)). That costs more sessions; the coordinator's call.
+
+### 3.4 B4-R (the `.restart false _` case), separate
+
+As stated it needs `memberRestart`'s `srvCrashImage` of files that `bootstrap` has changed, with no `walInv` in the
+slot. Two routes:
+- (R1) the restart's WAL and backend rows join the slot at the boot. P3 runs T5's `walBootCrash` on `walFilesC`, so
+  every `bootstrap` repair (`ReadAll`'s cut, `SnapDrop`, `catchUpWithBackend`'s `Save`) is a `walInv` step, as in
+  the old B4 note's D-B4-5. The `.restart false` content gains `srvWalKeep` and `Kbc`.
+- (R2) the restart crash contract states that a crash inside the restart branch leaves an image satisfying
+  `srvCrashImage` again. This is a Go claim about `bootstrap` (b).
+
+R1 is internal (a), but it changes `NewServer.crashAware_dist.law`'s `.crash` pre (`srvCrashImageRest` loses the WAL
+rows). That pre is a `.law`, (a). Estimate 4–6 sessions. Not designed further here.
+
+## 4. Composition with t7 (`σ.commit < bootLen`, partial membership)
+
+- **t7 keeps case 2** (`i < bootLen ≤ σ.commit`, CS-26 (2), GC-1: in-memory membership a prefix, raft restarted
+  from the backend's voters). B4 does not touch it.
+- **CS-26 (3) (`σ.commit < bootLen`) is resolved by B4, not by a third restart-contract case.** Under the fork and
+  with (D) excluded, `σ.commit < bootLen` holds exactly when the WAL is blank (raft law, §3.3). Blank images go to
+  `memberFirstL` in the crash law, and Go's discard branch runs under the fresh contract over leftovers. That is the
+  same contract B4-F needs, so the case is designed once. t7's `specRAtK` then never sees a blank WAL.
+- **(D) is the residue** (a snapshot record without a state record: the first `Ready` carries a snapshot). Pick one:
+  - (D1) a raft protocol law: a node's first durable record after `StartNode` is a state record. This rests on "no
+    `MsgSnap` to a node before its first ack". It is probably not provable in raft's current model, which steps
+    arbitrary messages, so it would become a trusted protocol claim (b).
+  - (D2) a fourth restart-contract case: `Unsaved` false, the snapshot dropped, `RestartNode` on an empty log with
+    the backend's ConfState (possibly empty, as GC-1's empty prefix). This is the restart contract's text (S5's
+    worker; a statement change). It is close to case 2's generalization (`mb ⊆ memBoot` with `mb = ∅` and
+    `σ.commit = 0`), so t7 could design it inside case 2's `mb` work.
+
+  Recommended: D2, folded into t7's case-2 generalization. Decide before t7 restates `specRAtK`.
+- **The slot's move to `.restart true true`** at `NewServer`'s return stays. Blank images after it are handled by
+  the P6 split, so the first call's phases need no extension past the return.
+
+## 5. Staged plan (riskiest first)
+
+| Stage | Content | Class | Sessions |
+|---|---|---|---|
+| S1 | `dataAreaLeft`/`walAreaBlank`/`wal.bootResLeftD` texts; the Go claim for `bootstrap.wp_proof_dist`'s widening, with an `axiom`-skill review (the `examples/osfs/semantics` example for "leftover `db` with the meta bucket only" if the extension needs one); decide (D) (D1/D2) and the trusted route vs the prove-from-code route | (c)+(b): user, #50 | 1–2 |
+| S2 | `wal.Unsaved.spec` completeness (prove it, or file the Go finding); the raft law `bootLen ≤ σ.commit` for saved histories | (a) | 1–2 |
+| S3 | `memberFirstL` and `memberSliceK`; `memberBoot_of_slice` and `memberGen_boot.law` (P3) re-proved over leftovers and a generic key; `hNS`'s fresh `Pre` widened | (a) | 2 |
+| S4 | slot rows `walNoSave` and "no snapshot in `.first`" in `srvKeepAt .first`; the slot allocation (`srvKeepFirst_alloc`) and P4's slot uses updated; T6's first-start `snapDir_crash` form | (a) | 1–2 |
+| S5 | B4-F proved (`memberFirstCrashF.law`), `hB4` split into B4-F (discharged) and B4-R (still a hypothesis of A) | (a) | 2 |
+| S6 | P6 split (blank → `memberFirstL`) in `memberGenS_crash_law_holds`; `bootLen ≤ σ.commit` passed to t7's restart arm | (a) | 1–2 |
+| S7 | `bootstrapLeftContract` proved for the in-process `bootstrap` over leftovers (retires C-I3), if the prove-from-code route is taken | (a) | 2–3 |
+| later | B4-R (R1) | (a) | 4–6 |
+
+Total for B4-F and the split: 9–13 sessions (S7 included if taken). A's `hB4` shrinks to B4-R.
+
+## Findings for the coordinator
+
+- F1, F2 (above): our statements, not Go. `memberFirstCrash.law` cannot be proved as written: its first-start
+  target needs a fresh data area, and its restart case assumes an image `bootstrap` has changed.
+- No Go bug. Two things to watch. First, `wal.Unsaved`'s error arm keeps a WAL; it is harmless iff the decoder reads
+  a torn first `Save` as EOF (S2 settles it). Second, case (D) is excluded only by raft's protocol, not by etcd's
+  code.
+- `CrashInterim.lean`'s header still says the pin lacks the torn-`Save` fix (it cites pin `bc2b5f4d0`). The pin is
+  now `d60ae0595`, which has `Unsaved`/`Discard` and `removeBackendDurably`, so the "backend holding applied entries
+  beside an unsaved WAL" concern in C-I3's docstring is answered by the fork. Restate both when S1 lands.
