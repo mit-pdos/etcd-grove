@@ -498,3 +498,22 @@ now takes the arms disjunction; the run loop's regular arm `Hp'` needs `rs.bpend
   so they need `apply-viewrow`'s row), and raft's trace check in `RaftTla/` (`tracecheck/Cluster__app.lean:223`,
   `Cluster__handleReady.lean:347`: `nodeConfig_confAt`; `ProbeALinked.lean:81`: `node.Advance`'s boot premise), which
   need the harness to carry `bootLen ≤ v.applied` for its views (its nodes start past the bootstrap log).
+
+**Session bp9 (2026-12-04).** Branch `raft-bootpend-wip/2026-12-04`, `origin/lean` (`9dc03461a6`) and
+`apply-viewrow/2026-12-04` (`dd93e07c6b`) merged; lands after `apply-viewrow`.
+
+- **Raft laws** (`InvNodeRule.lean`, proved): `nodeConfig_confAt_notPend` (a view not boot-pending is `confAt`:
+  `nodeConfig_confView`'s second case refuted), `bootPend_not_full` (the whole bootstrap log's simple membership,
+  voters distinct, is not boot-pending; from `bootPend_ne_full`), `BootIds`/`bootVoters_ids` (the bootstrap voters
+  from a committed log adding the peers, no contexts: the server's `srvBootLogOk` has none; `bootVoters_bootLog`
+  now its corollary).
+- **The trace check** (`RaftTla/.../tracecheck/`): `tcWorld`'s pure part gains `W.cl.bootLen = W.boot.length`
+  (from `probeA_alloc`); `tcWorld_notBootPend` refutes every boot-pending view at `tcMem`; `Cluster.app` and
+  `Cluster.handleReady` use it for `nodeConfig_confAt_notPend`, `node.Advance`'s and `node.ApplyConfChange`'s boot
+  premises, and their disjunctive preconditions; `probeA_round`'s work hands back `¬ bootPend` with its view.
+- **The etcd server** (on apply-viewrow's row `v.membership = simple cfg`): `srv_notBootPend` (`SrvRaftLog.lean`,
+  from `srvRaftLogInv`: the boot log committed, of the bootstrap log's length); `NodeBridge`'s
+  `raftApplyCC_of_isNode` (the boot premise, the `confAt` disjunct), both `Advance` sites (the boot premise; the
+  no-snapshot one's view-index `confAt` by `nodeConfig_confAt_notPend`); `bootstrappedRaft__newRaftNode`'s
+  `RestartNode` call (`confView`'s `confAt` side from the boot's `confAt`). `EtcdServer__applyConfChange` needed
+  nothing past apply-viewrow.
