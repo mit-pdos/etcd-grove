@@ -50,7 +50,7 @@ theorem stepOut_of_stepCD_vote {md : GMode} {c : CfgM} {id : w64} {m : MessageM}
   | static => exact ⟨rfl, B, recv, Hstep.1⟩
   | dyn dec c0 h0 g =>
     obtain ⟨hc, hd⟩ := Hdyn dec c0 h0 g rfl
-    obtain ⟨cidx', Hcm, HR⟩ := Hstep.2 (AdmFold (effDec dec g.decs) c0) (effDec dec g.decs) g hc hd
+    obtain ⟨cidx', Hcm, HR⟩ := Hstep.2 (AdmFold (effDec dec g.decs) c0) (effDec dec g.decs) g (.inl hc) hd
     have hci : cidx' = g.cidx := by
       rcases Hcm with h | ⟨h, -⟩
       · exact h

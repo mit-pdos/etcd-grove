@@ -89,6 +89,7 @@ private theorem stepCD_propDrop (c : CfgM) (id : w64) (m : MessageM) (s : NState
     (rOf { s with pci := (leaderPropConf s ents cs c.joint).2 } g)
   have Hnw := hd.2.2.2.2 Hty
   have Hrl : (rOf s g).p.role = .leader := by simp [rOf, toPState, Hr, proleRole]
+  have hc : g.cfg.cfg = c := BootFol.cfg_of hc (by rw [Hr]; decide)
   have Hpb : propBatch (rOf s g) ents cs = leaderPropConf s ents cs c.joint := by
     show propConf s.logst.applied (plastIndex (toPState s)) (pciR s) ents cs
         (CfgM.joint g.cfg.cfg) = propConf s.logst.applied (logLast s.logst) s.pci ents cs c.joint
@@ -158,7 +159,8 @@ theorem stepCD_sendApps [GoSemanticsFunctions] (c : CfgM) (id : w64) (B : Int) (
   · rw [HP]
     exact StepC.sendApps _ _ Hrl (fun m hm => (Hms m hm).1)
       (fun m hm _ => (GMap.elem_of_subseteq _ _).1 Hpc _ ((Hms m hm).2.2.1))
-  · have Hr : rOf { sendMsgs s1 ms with prvals := pvs } { g with cidx := g.cidx } =
+  · have hc : g.cfg.cfg = c := BootFol.cfg_of hc (by rw [hrole]; decide)
+    have Hr : rOf { sendMsgs s1 ms with prvals := pvs } { g with cidx := g.cidx } =
         { rOf s1 g with p := psendMsgs (rOf s1 g).p ms } := by
       unfold rOf pciR
       rw [HP]
@@ -221,7 +223,7 @@ theorem stepOut_of_stepCD_prop {md : GMode} {c : CfgM} {id : w64} {m : MessageM}
   | static => exact ⟨rfl, B, recv, Hstep.1⟩
   | dyn dec c0 h0 g =>
     obtain ⟨hc, hd⟩ := Hdyn dec c0 h0 g rfl
-    obtain ⟨cidx', Hcm, HR⟩ := Hstep.2 (AdmFold (effDec dec g.decs) c0) (effDec dec g.decs) g hc hd
+    obtain ⟨cidx', Hcm, HR⟩ := Hstep.2 (AdmFold (effDec dec g.decs) c0) (effDec dec g.decs) g (.inl hc) hd
     have hci : cidx' = g.cidx := by
       rcases Hcm with h | ⟨h, -⟩
       · exact h
@@ -663,6 +665,7 @@ theorem wp_Step_MsgProp {nc : Bool}
           change StepR Adm dec id _ (rOf s g) ([absMsg .propose m ents ctx] ++ [])
             (rOf { sendMsgs (proposed id sp (leaderPropConf s ents cs' c.joint).1) ms with
               prvals := pvs } g)
+          have hc : g.cfg.cfg = c := BootFol.cfg_of hc (by rw [Hrole]; decide)
           have Hpb : propBatch (rOf s g) ents cs' = leaderPropConf s ents cs' c.joint := by
             show propConf s.logst.applied (plastIndex (toPState s)) (pciR s) ents cs'
                 (CfgM.joint g.cfg.cfg) =

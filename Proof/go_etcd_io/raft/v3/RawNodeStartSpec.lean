@@ -243,6 +243,10 @@ abbrev NewRawNode.restartSpec : Prop :=
   (uint.nat cv.Applied' = 0 ∨ σ.b ≤ uint.nat cv.Applied' ∧ uint.nat cv.Applied' ≤ σ.rcommit) →
   max σ.b (uint.nat cv.Applied') ≤ a → a ≤ σ.rcommit →
   γ.bootLen ≤ σ.last →
+  -- ((2026-12-04, boot-pending; etcd-grove-03's review (A)) a boot-pending view only with the
+  -- bootstrap log committed: its entries past `a` count as unapplied conf changes only up to the
+  -- commit index, fab00c0's campaign gate)
+  (bootPend γ a m → γ.bootLen ≤ σ.rcommit) →
   confStateIs csm m →
   ¬ clusterNoSnap γ →
   TraceLoggerOk cv.TraceLogger' →

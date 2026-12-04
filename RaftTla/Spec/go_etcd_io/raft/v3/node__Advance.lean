@@ -59,13 +59,17 @@ abbrev node.Advance.spec : Prop :=
     (L : Option SnapLoan) (v : ConfigView),
   st.handling = some (es, L) →
   (∀ l, L = some l → l.dlv.length = uint.nat l.snap.Metadata'.Index') →
+  -- ((2026-12-04, boot-pending; ledger entry of that date) a boot-pending node's `applied` passes
+  -- the bootstrap log's next entry only through `node.ApplyConfChange`)
+  (bootPend γ v.applied v.membership → st.delivered.length ≤ v.applied) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ isCluster γ N ∗ isNode n γ N id ∗
       nodeDriver n γ N st ∗ advReceipt st.storage st.delivered.length es L ∗ nodeConfig n γ N v ∗
       -- (raft-final, 2026-10-29, the design's A1, review 1's H1) the conf entries skipped only after a
       -- `Ready` without a snapshot (after one, the configuration is the snapshot's, `confAt`); until
       -- then after both; (2026-11-24, option D) the membership at the committed log delivered
+      -- ((2026-12-04, boot-pending) a configuration view: `confAt`, or boot-pending, `confView`)
       (match L with
-       | none => confAt γ (max v.applied st.delivered.length) v.membership
+       | none => confView γ (max v.applied st.delivered.length) v.membership
        | some l => snapshotCert γ N (snapTrip l.snap l.snap.Metadata'.ConfState'.lists)) }}
     (App (Val (n.loc @!! go.GoType.PointerType node.ty @!! go!"Advance")) (Val #()))
   {{ RET #(); (nodeDriver n γ N { st with handling := none } ∗

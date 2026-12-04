@@ -176,6 +176,27 @@ theorem bootVoters_bootLog (γ : Cluster) (N : Namespace) (E : CoPset) (ps : Lis
         List.prefix_of_prefix_length_le h3 Hpre (by rw [ApiImpl.strip_length]; omega)
       exact h4.eq_of_length (by rw [ApiImpl.strip_length]; omega)
 
+/-- (2026-12-04, boot-pending; etcd-grove-03's review (D)) **A boot-pending membership is not the
+whole bootstrap log's**, the bootstrap log's voters distinct: the voter at position `k` is missing. -/
+theorem bootPend_ne_full (γ : Cluster) (k : Nat) (m : Membership) :
+    γ.bootVoters.Nodup → bootPend γ k m → m ≠ bootPfx γ γ.bootLen := by
+  intro hnd ⟨hk, hm⟩ heq
+  subst hm
+  have hl := γ.bootVoters_length
+  have hk' : k < γ.bootVoters.length := by omega
+  have hin : γ.bootVoters[k] ∈ GMap.listToSet (γ.bootVoters.take γ.bootLen) := by
+    rw [← hl, List.take_length]
+    exact (GMap.elem_of_list_to_set _ _).2 (List.getElem_mem hk')
+  have hv := congrArg Membership.voters heq
+  unfold bootPfx Membership.simple at hv
+  simp only at hv
+  rw [← hv] at hin
+  have hin' := (GMap.elem_of_list_to_set _ _).1 hin
+  have hd : γ.bootVoters[k] ∈ γ.bootVoters.drop k := by
+    rw [List.drop_eq_getElem_cons hk']; exact List.mem_cons_self
+  rw [← List.take_append_drop k γ.bootVoters] at hnd
+  exact (List.nodup_append.1 hnd).2.2 _ hin' _ hd rfl
+
 instance confView_persistent (γ : Cluster) (a : Nat) (m : Membership) :
     Persistent (confView (GF := GF) γ a m) := by
   unfold confView; infer_instance

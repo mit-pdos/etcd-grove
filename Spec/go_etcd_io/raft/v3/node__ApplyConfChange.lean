@@ -49,7 +49,6 @@ abbrev node.ApplyConfChange.spec : Prop :=
   ∀ (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (c : GoInterface) (o o' : ConfChangeIM)
     (l : List LogEntry) (k : Nat) (e : LogEntry) (v : ConfigView) (m' : Membership),
   v.applied ≤ k → l[k]? = some e → e.isConfChange →
-  Membership.applyChange o v.membership = some m' →
   -- (2026-11-12, trace-check step 4) at a traced cluster the change keeps the membership: the
   -- specification's `ApplySimpleConfChange` reapplies the log's configuration (its bootstrap
   -- `AddNode`s), so raft must stay at it; the recorded decision (`confDecided`) may be any
@@ -57,13 +56,16 @@ abbrev node.ApplyConfChange.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ isNode n γ N id ∗
       isCluster γ N ∗ confDecided γ k (.apply o') ∗ ownConfChangeI c DFrac.discard (some o) ∗
       nodeConfig n γ N v ∗ deliveredLogLb n γ N l ∗
-      -- the membership just before the entry: the view's (`confAt`), the decision's effect the
-      -- change's; or ((2026-12-04, boot-pending) ledger entry of that date) the view boot-pending
-      -- at the entry (`bootPend`: the bootstrap log's first `k` voters), the change adding the
-      -- next one (`bootPfx γ (k + 1)`), and the cluster's membership after the entry once it is the
-      -- bootstrap log's last
-      ((confAt γ k v.membership ∗ ⌜Membership.applyChange o' v.membership = some m'⌝) ∨
-       (⌜v.applied = k ∧ bootPend γ k v.membership ∧ m' = bootPfx γ (k + 1)⌝ ∗
+      -- the membership just before the entry: the view's (`confAt`), the change's effect and the
+      -- decision's `m'`; or ((2026-12-04, boot-pending) ledger entry of that date) the view
+      -- boot-pending at the entry (`bootPend`: the bootstrap log's first `k` voters), the change the
+      -- bootstrap log's `AddNode` of its next voter, `m'` the next prefix (`bootPfx γ (k + 1)`), and
+      -- the cluster's membership after the entry once it is the bootstrap log's last
+      ((confAt γ k v.membership ∗ ⌜Membership.applyChange o v.membership = some m' ∧
+          Membership.applyChange o' v.membership = some m'⌝) ∨
+       (⌜v.applied = k ∧ bootPend γ k v.membership ∧ m' = bootPfx γ (k + 1) ∧
+          ∃ cm : ConfChangeM, o = .v1 cm ∧ cm.type = W32 0 ∧ γ.bootVoters[k]? = some cm.nodeId ∧
+            cm.nodeId ≠ W64 0⌝ ∗
          (⌜k + 1 < γ.bootLen⌝ ∨ confAt γ (k + 1) m'))) }}
     (App (Val (n.loc @!! go.GoType.PointerType node.ty @!! go!"ApplyConfChange")) (Val #c))
   {{ (csp : Loc) (cs : ConfStateM), RET #csp; (csPts csp (DFrac.own 1) cs true ∗

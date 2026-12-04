@@ -63,6 +63,13 @@ them, and `node.ApplyConfChange` applies only a conf entry at or past the view's
 `v.applied ≤ k`): the client skips them, as a storage whose `ConfState` is its snapshot's does (its
 `Applied` below the snapshot's index, after a compaction short of it).
 
+(2026-12-04, boot-pending; ledger entry of that date) The configuration view `(a, m)` may also be
+boot-pending (`confView`): `m` the bootstrap log's first `a < γ.bootLen` voters (`bootPend`; none at
+`a = 0`), etcd's restart from a backend whose consistent index `a` stops inside the bootstrap log
+(`buildConfStateFromV3store`). The node then cannot campaign until it has applied the bootstrap log
+(`hasUnappliedConfChanges`: its entries past `a` are committed and unapplied), and its client replays
+them through `node.ApplyConfChange`. Until then the view was the cluster's membership (`confAt γ a m`).
+
 (2026-11-02, stage II (u)) The configuration point `a` is back (candidate 12's form). From stage II
 (r) to II (u) it was the applied index `max σ.b Applied` only (`confAt γ (max σ.b Applied) m`,
 `nodeConfig ⟨max σ.b Applied, m⟩`), on the argument that a client re-applies the conf changes in
@@ -129,7 +136,12 @@ abbrev RestartNode.spec : Prop :=
       (notCrashed -∗
         AU <{ ∃∃ (S : RaftState), ▷ raftState γ cv.ID' S ∗ ⌜StorageHolds S σ⌝ }> @ ⊤ \ ↑N, ∅
            <{ raftState γ cv.ID' S, COMM notCrashed ∗ Q S }>) ∗
-      confAt γ a m ∗
+      -- ((2026-12-04, boot-pending; ledger entry of that date) the configuration view: the
+      -- membership after the first `a` committed entries (`confAt`; until then the only case), or
+      -- the bootstrap log's first `a < γ.bootLen` voters (`bootPend`), a conf state recorded
+      -- part-way through the bootstrap log, whose entries past `a` are committed (`γ.bootLen ≤
+      -- σ.rcommit`) and unapplied (`max σ.b Applied ≤ a`))
+      confView γ a m ∗
       restartStorage γ (interface.ok si) σ csm (uint.nat cv.Applied') F SV }}
     (App (Val #(functions RestartNode [])) (Val #c))
   {{ (nd : GoInterface), RET #nd;

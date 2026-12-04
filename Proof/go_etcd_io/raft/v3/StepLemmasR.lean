@@ -634,12 +634,31 @@ def CidxMove (m : MessageM) (s' : NState) (g : RGh) (cidx' : Nat) : Prop :=
   cidx' = g.cidx ∨
     (m.Type' = MsgStorageApplyResp ∧ cidx' = max g.cidx (uint.nat s'.logst.applied))
 
+/-- (2026-12-04, raft boot-pending, `notes/raft-bootpend.md`) **A boot-pending follower** at a step's
+start: a follower of the protocol (a follower or a pre-candidate) with a conf entry committed and
+unapplied (`hasUnappliedConfChanges`): it campaigns at no configuration, so the ghost part's
+configuration may differ from the struct's (the bootstrap log's prefix). -/
+def BootFol (s : NState) : Prop :=
+  s.role = .follower ∧ ∃ e ∈ unappliedEnts s.logst, IsConfEnt e
+
+/-- A boot-pending follower is a follower of the protocol. -/
+theorem BootFol.pfol {s : NState} (h : BootFol s) : (toPState s).role = .follower := by
+  rw [toPState_role, h.1]; rfl
+
+omit [GoGlobalContext] [GoSemanticsFunctions] in
+/-- A step's ghost part over the struct's configuration, at a node that is no follower (a leader,
+a candidate, a pre-candidate): it is not boot-pending. -/
+theorem BootFol.cfg_of {g : RGh} {c : CfgM} {s : NState} (hc : g.cfg.cfg = c ∨ BootFol s)
+    (h : s.role ≠ .follower) : g.cfg.cfg = c :=
+  hc.resolve_right fun hb => h hb.1
+
 /-- What a branch of `raft.Step` delivers (see the file header): the `StepC c` witness, and the
-`StepR` one at every ghost part over `c`, under the dynamic model's premises. -/
+`StepR` one at every ghost part over `c`, under the dynamic model's premises. (2026-12-04, boot-pending)
+Also at every ghost part when the node is a boot-pending follower (`BootFol`). -/
 def StepCD (c : CfgM) (id : w64) (B : Int) (m : MessageM) (s : NState) (recv : List Msg)
     (s' : NState) : Prop :=
   StepC c id B (toPState s) recv (toPState s') ∧
-  ∀ (Adm : List EntryM → CCState → Prop) (dec : CCDec) (g : RGh), g.cfg.cfg = c →
+  ∀ (Adm : List EntryM → CCState → Prop) (dec : CCDec) (g : RGh), (g.cfg.cfg = c ∨ BootFol s) →
     DynHyp dec m s s' g → ∃ cidx', CidxMove m s' g cidx' ∧
       StepR Adm dec id B (rOf s g) recv (rOf s' { g with cidx := cidx' })
 
@@ -650,7 +669,9 @@ theorem StepCD.frame {c : CfgM} {id : w64} {m : MessageM} {s : NState}
     StepCD c id B m s recv s' := by
   refine ⟨h.toC, fun Adm dec g hc _ => ⟨g.cidx, .inl rfl, ?_⟩⟩
   rw [show ({ g with cidx := g.cidx } : RGh) = g from rfl, rOf_frame s s' g hf]
-  exact h.toR (rOf s g) rfl hc (rOf_pci_zero s g)
+  rcases hc with hc | hfol
+  · exact h.toR (rOf s g) rfl hc (rOf_pci_zero s g)
+  · exact (h.recfg (c' := g.cfg.cfg) hfol.pfol).toR (rOf s g) rfl rfl (rOf_pci_zero s g)
 
 /-- A `StepCD` step that the dynamic model's premises exclude (a `MsgSnap`; until 2026-10-25, T-M
 M2b, also a pre-candidate's): only the `StepC` witness is needed. -/
@@ -662,13 +683,17 @@ theorem StepCD.of_excluded {c : CfgM} {id : w64} {m : MessageM} {s : NState}
 /-- A frame step, then a `StepCD` one (2026-10-14, stage B7). -/
 theorem StepCD.trans_frame {c : CfgM} {id : w64} {m : MessageM} {s s1 s' : NState}
     {r1 r2 : List Msg} (h1 : StepCF c id (toPState s) r1 (toPState s1)) (hf : RFrame s s1)
-    (h2 : StepCD c id B m s1 r2 s') (hd : ∀ dec g, DynHyp dec m s s' g → DynHyp dec m s1 s' g) :
+    (h2 : StepCD c id B m s1 r2 s') (hd : ∀ dec g, DynHyp dec m s s' g → DynHyp dec m s1 s' g)
+    -- (2026-12-04, boot-pending) the frame step keeps a boot-pending follower
+    (hb : BootFol s → BootFol s1) :
     StepCD c id B m s (r1 ++ r2) s' := by
   refine ⟨.trans _ _ _ _ _ h1.toC h2.1, fun Adm dec g hc hdy => ?_⟩
-  obtain ⟨cidx', Hcm, H2⟩ := h2.2 Adm dec g hc (hd dec g hdy)
+  obtain ⟨cidx', Hcm, H2⟩ := h2.2 Adm dec g (hc.imp (fun h => h) hb) (hd dec g hdy)
   refine ⟨cidx', Hcm, .trans _ _ _ _ _ ?_ H2⟩
   rw [rOf_frame s s1 g hf]
-  exact h1.toR (rOf s g) rfl hc (rOf_pci_zero s g)
+  rcases hc with hc | hfol
+  · exact h1.toR (rOf s g) rfl hc (rOf_pci_zero s g)
+  · exact (h1.recfg (c' := g.cfg.cfg) hfol.pfol).toR (rOf s g) rfl rfl (rOf_pci_zero s g)
 
 /-- An id `restore`'s `found` search finds is an id of the configuration the `ConfState`
 denotes. -/
@@ -710,33 +735,39 @@ def StepCDS (c c' cn : CfgM) (hid : Prop) (id : w64) (B : Int) (sid : entryID) (
     (recv : List Msg) (s' : NState) : Prop :=
   StepC c id B (toPState s) recv (toPState s') ∧
   ∀ (Adm : List EntryM → CCState → Prop) (dec : CCDec) (g : RGh) (fp' : List EntryM)
-    (cs' : CCState), g.cfg.cfg = c → FullOk sid fp' → SnapAgree s g fp' →
+    (cs' : CCState), (g.cfg.cfg = c ∨ BootFol s) → FullOk sid fp' → SnapAgree s g fp' →
     (hid → cs'.cfg = cn ∧ Adm fp' cs') →
-    ∃ g', g'.cfg.cfg = c' ∧ g'.cidx = g.cidx ∧ g'.cfg = g.cfg ∧ (s'.role = .preCandidate → g' = g) ∧
+    ∃ g', (g.cfg.cfg = c → g'.cfg.cfg = c') ∧ g'.cidx = g.cidx ∧ g'.cfg = g.cfg ∧ (s'.role = .preCandidate → g' = g) ∧
       StepR Adm dec id B (rOf s g) recv (rOf s' g')
 
 /-- A frame step (with no configuration change), as `StepCDS`. -/
 theorem StepCDS.frame {c cn : CfgM} {hid : Prop} {id : w64} {sid : entryID} {s : NState} {recv : List Msg}
     {s' : NState} (h : StepCF c id (toPState s) recv (toPState s')) (hf : RFrame s s') :
     StepCDS c c cn hid id B sid s recv s' := by
-  refine ⟨h.toC, fun Adm dec g _ _ hc _ _ _ => ⟨g, hc, rfl, rfl, fun _ => rfl, ?_⟩⟩
+  refine ⟨h.toC, fun Adm dec g _ _ hc _ _ _ => ⟨g, fun h => h, rfl, rfl, fun _ => rfl, ?_⟩⟩
   rw [rOf_frame s s' g hf]
-  exact h.toR (rOf s g) rfl hc (rOf_pci_zero s g)
+  rcases hc with hc | hfol
+  · exact h.toR (rOf s g) rfl hc (rOf_pci_zero s g)
+  · exact (h.recfg (c' := g.cfg.cfg) hfol.pfol).toR (rOf s g) rfl rfl (rOf_pci_zero s g)
 
 /-- A frame step, then a `StepCDS` one. -/
 theorem StepCDS.trans_frame {c c' cn : CfgM} {hid : Prop} {id : w64} {sid : entryID} {s s1 s' : NState}
     {r1 r2 : List Msg} (h1 : StepCF c id (toPState s) r1 (toPState s1)) (hf : RFrame s s1)
     (hlc : (toPState s1).log = (toPState s).log ∧ (toPState s1).commit = (toPState s).commit)
-    (h2 : StepCDS c c' cn hid id B sid s1 r2 s') : StepCDS c c' cn hid id B sid s (r1 ++ r2) s' := by
+    (h2 : StepCDS c c' cn hid id B sid s1 r2 s')
+    -- (2026-12-04, boot-pending) the frame step keeps a boot-pending follower
+    (hb : BootFol s → BootFol s1) : StepCDS c c' cn hid id B sid s (r1 ++ r2) s' := by
   refine ⟨.trans _ _ _ _ _ h1.toC h2.1, fun Adm dec g fp' cs' hc hfp hag hA => ?_⟩
   have hag1 : SnapAgree s1 g fp' := by
     have e1 : (rOf s1 g).full = (rOf s g).full := by
       unfold RState.full rOf; rw [hlc.1]
     unfold SnapAgree; rw [e1, hlc.2]; exact hag
-  obtain ⟨g', hc', hci, hcf, hpc, H2⟩ := h2.2 Adm dec g fp' cs' hc hfp hag1 hA
+  obtain ⟨g', hc', hci, hcf, hpc, H2⟩ := h2.2 Adm dec g fp' cs' (hc.imp (fun h => h) hb) hfp hag1 hA
   refine ⟨g', hc', hci, hcf, hpc, .trans _ _ _ _ _ ?_ H2⟩
   rw [rOf_frame s s1 g hf]
-  exact h1.toR (rOf s g) rfl hc (rOf_pci_zero s g)
+  rcases hc with hc | hfol
+  · exact h1.toR (rOf s g) rfl hc (rOf_pci_zero s g)
+  · exact (h1.recfg (c' := g.cfg.cfg) hfol.pfol).toR (rOf s g) rfl rfl (rOf_pci_zero s g)
 
 /-- A restore (`handleSnapshot`'s third exit) as `StepR.snapRestore`: the node takes the
 snapshot's prefix `fp'`, at the snapshot's index, with the snapshot pending (`applied` unchanged,
@@ -920,6 +951,11 @@ theorem stepCD_hup {c : CfgM} {id : w64} {m : MessageM} {t : CampaignType} {s s'
   rw [toPState_prvals_nl (campaignState id s pre peers cl) pvs Hrole]
   have Hnl' : (rOf s g).p.role ≠ .leader := by
     simp only [rOf, toPState_role]; exact proleRole_not_leader _ Hnl
+  -- (2026-12-04, boot-pending) a boot-pending follower does not campaign (`hasUnappliedConfChanges`)
+  have hc : g.cfg.cfg = c := by
+    rcases hc with hc | ⟨-, hb⟩
+    · exact hc
+    · exact absurd hb (fun h => Hno (.inl h))
   cases pre
   · -- an election: `StepR.campaign`, with the guard
     show StepR Adm dec id B (rOf s g) []

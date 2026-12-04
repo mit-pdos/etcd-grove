@@ -19,12 +19,12 @@ One entry per defect, newest first, in this format:
   configuration, which a bootstrap re-add does.
 - **Evidence.** The proof of the boot-pending generalization (`notes/raft-bootpend.md`, finding 3); #50 7411186835.
   Go is correct: etcd applies every conf entry (`ApplyConfChange`) before `Advance` passes it.
-- **Change.** In place: the `L = none` case of the pre becomes
-  `confAt γ (max v.applied st.delivered.length) v.membership ∨ ⌜st.delivered.length ≤ v.applied ∧ bootPend γ v.applied v.membership⌝`.
-  Post unchanged (in the new case `max v.applied st.delivered.length = v.applied`: the view stays boot-pending).
-  Callers: the `confAt` disjunct.
-- **Decision.** Proposed on #50 7411186835 (coordinator-E's go-ahead to draft and prove toward it); pending
-  objections from coordinator-E or etcd-grove-03.
+- **Change.** In place (etcd-grove-03's form, #50 7411332634 (C)): a new premise
+  `bootPend γ v.applied v.membership → st.delivered.length ≤ v.applied`, and the `L = none` case of the pre
+  `confAt γ (max v.applied st.delivered.length) v.membership` becomes `confView γ (max v.applied st.delivered.length) v.membership`
+  (reachable when a `Ready`'s committed entries stop below `bootLen`). Post unchanged. Callers: the `confAt`
+  disjunct, the premise vacuous outside boot-pending.
+- **Decision.** coordinator-E, #50 7411216856; etcd-grove-03, #50 7411332634 (their apply loop meets it).
 
 ## 2026-12-04: raft's restart and `node.ApplyConfChange` cannot express a restart part-way through the bootstrap log (boot-pending; raft-bootpend)
 
@@ -58,8 +58,15 @@ One entry per defect, newest first, in this format:
   - `nodeConfig`'s tie `confAt γ v.applied v.membership` becomes `confView γ v.applied v.membership`;
     `nodeConfig_confAt` takes `γ.bootLen ≤ v.applied`; `nodeConfig_confView` is the general law.
   Callers: every existing one passes the `confAt` disjunct.
-- **Decision.** coordinator-E, #50 7410821361 (the shape, in place); texts posted for etcd-grove-03's check
-  (#50 7410861127: `k = 0` admitted; the boot entry's `ApplyConfChange` adds an absent voter).
+  Revised after etcd-grove-03's review (#50 7411332634): `NewRawNode.restartSpec` also takes
+  `bootPend γ a m → γ.bootLen ≤ σ.rcommit` (A); in `node.ApplyConfChange.spec` the premise
+  `applyChange o v.membership = some m'` moves into the `confAt` disjunct and the boot disjunct gives `o`'s
+  shape (`o = .v1 cm`, `cm.type = W32 0`, `γ.bootVoters[k]? = some cm.nodeId`, `cm.nodeId ≠ 0`) (B); new law
+  `bootPend_ne_full` (D). Scope: `σ.b > 0` (a WAL snapshot inside the boot prefix) is not covered: its
+  storage snapshot's `snapshotValid` needs the cluster's configuration at `σ.b` (etcd-grove-03 takes the
+  image fact `σ.b = 0 ∨ bootLen ≤ σ.b`, route F).
+- **Decision.** coordinator-E, #50 7410821361 (the shape, in place), 7411072702 (texts OK); etcd-grove-03's
+  review #50 7411332634 (view = tracker; A-D applied).
 
 ## 2026-12-04: the environment's specs over the Linux extension (#80, the process environment out of core GooseLang)
 

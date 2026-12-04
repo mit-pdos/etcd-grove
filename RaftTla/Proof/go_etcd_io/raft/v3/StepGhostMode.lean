@@ -1503,7 +1503,7 @@ theorem ghost_stepCDM (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : M
     iintro Hnc #Hrc Hrecv Hcr Htk Hlc Hg ⟨%Hdc, #HM, #Hfr⟩
     obtain ⟨HD, hc, HI⟩ := Hdc
     obtain ⟨cidx', Hcm, HR⟩ := Hstep.2 (AdmS (effDec dec (g.decs)) c0 (fun _ => False)) (effDec dec (g.decs))
-      g hc (Hdh dec c0 h0 g rfl _ HI)
+      g (.inl hc) (Hdh dec c0 h0 g rfl _ HI)
     ihave Hown : ownRaftGhostR γ (effDec dec (g.decs)) c0 id (rOf s g) $$ [Hg]
     · simp only [ownRaftGhostR, rOf.proj_p, rOf.proj_fp]
       iframe Hg Hfr
@@ -1840,7 +1840,7 @@ theorem ghost_stepCDSM (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m
       rw [show (rOf s g).full = g.fp ++ (toPState s).log from rfl, ← toNat_uZ]; exact Hag0
     obtain ⟨g', hg', hgc', hgf', hgp', HR⟩ := Hstep.2 (AdmS (effDec dec ((g.decs) ∪ Ms)) c0
       (fun fp => fp = fp0)) (effDec dec ((g.decs) ∪ Ms)) g fp0 cs
-      hc Hfp0 Hag (fun hid => ⟨(Hcs0 hid).2, ⟨(Hcs0 hid).1, rfl⟩⟩)
+      (.inl hc) Hfp0 Hag (fun hid => ⟨(Hcs0 hid).2, ⟨(Hcs0 hid).1, rfl⟩⟩)
     ihave Hown : ownRaftGhostR γ (effDec dec ((g.decs) ∪ Ms)) c0 id (rOf s g) $$ [Hg]
     · simp only [ownRaftGhostR, rOf.proj_p, rOf.proj_fp]
       iframe Hg Hfr
@@ -1866,7 +1866,7 @@ theorem ghost_stepCDSM (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m
       · intro hp; show g'.fp = g.fp; rw [hgp' hp]
     iframe Hfr' HM
     rw [show rOf s' { g' with decs := (g.decs) ∪ Ms } = rOf s' g' from rfl]
-    ipureintro; exact ⟨HD, hg', HI'⟩
+    ipureintro; exact ⟨HD, hg' hc, HI'⟩
 
 variable [CrashGS GF] in
 /-- `ghost_stepCDSM` with (D21 M3) `NsLink` kept. -/

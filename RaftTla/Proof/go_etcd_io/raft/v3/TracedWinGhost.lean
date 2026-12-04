@@ -85,7 +85,7 @@ theorem stepCD_wonW (c : CfgM) (id : w64) (s : NState) (m : MessageM) (ents : Li
     rw [Hr, toPState_voteRespResult _ _ _ _ _ _ _ _ Hrole]
     unfold pvoteRespResult
     simp only [↓reduceIte]
-    have Hrc : (rOf s g).cfg.cfg = c := hc
+    have Hrc : (rOf s g).cfg.cfg = c := BootFol.cfg_of hc (by rw [Hrole]; decide)
     refine .trans _ _ _ _ _ (StepR.recordVote (absMsg .voteResp m ents) (rOf s g) rfl Hto
       Hteq Hpr) ?_
     exact StepR.win _ (prvalsMatch pvs) [] Hpr (by rw [Hrc]; exact Hq) (Int.le_refl _) Hmt'
@@ -304,7 +304,7 @@ theorem ghost_stepWin_entry (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) 
       ⟨by rw [Hty]; simp only [MsgVoteResp, MsgSnap]; exact of_decide_eq_true rfl, fun hp => absurd hp Hnp, HI.full,
         fun h => absurd (Hty.symm.trans h) (by simp only [MsgVoteResp, MsgStorageApplyResp]; exact of_decide_eq_true rfl),
         fun h => absurd (Hty.symm.trans h) (by simp only [MsgVoteResp, MsgProp]; exact of_decide_eq_true rfl)⟩
-    obtain ⟨cidx', Hcm, HR⟩ := Hstep.2 (AdmFold (effDec dec g.decs) c0) (effDec dec g.decs) g hc Hdh
+    obtain ⟨cidx', Hcm, HR⟩ := Hstep.2 (AdmFold (effDec dec g.decs) c0) (effDec dec g.decs) g (.inl hc) Hdh
     have hci : cidx' = g.cidx := Hcm.elim (fun h => h) (fun h => absurd (Hty.symm.trans h.1)
       (by simp only [MsgVoteResp, MsgStorageApplyResp]; exact of_decide_eq_true rfl))
     subst hci
