@@ -345,10 +345,41 @@ noncomputable def Frame.JSONModelUnmarshal.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Frame.ty)))) (Pair (Var "p") (Var "$r0"))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
+/-- JSONModelScan is jsoncodec.Scan, for the encoding/json model's element dispatch through a *Frame
+    (model.go: a **T, a []*T, a []T), which a standard-library package cannot import itself.
+
+    go: json_model_gen.go:63:18 -/
+noncomputable def Frame.JSONModelScan.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "jr"
+  (Lam "b"
+  (Lam "eof"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "jr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Frame.ty)))) (Var "jr"))
+  (Let "eof" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "eof"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "eof"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.jsoncodec.Scan []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res1")))))))))
+
 /-- jencAny appends the encoding of v by its dynamic type (nil: null) inside d arrays and
     objects; a type the codec does not know is stuck (not modelled: jsoncodec.Stuck).
 
-    go: json_model_gen.go:63:6 -/
+    go: json_model_gen.go:69:6 -/
 noncomputable def jencAny.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -1110,7 +1141,7 @@ noncomputable def jencAny.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: json_model_gen.go:171:6 -/
+/-- go: json_model_gen.go:177:6 -/
 noncomputable def jencBoolPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -1128,7 +1159,7 @@ noncomputable def jencBoolPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:175:6 -/
+/-- go: json_model_gen.go:181:6 -/
 noncomputable def jencStringPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -1146,7 +1177,7 @@ noncomputable def jencStringPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:179:6 -/
+/-- go: json_model_gen.go:185:6 -/
 noncomputable def jencIntPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -1164,7 +1195,7 @@ noncomputable def jencIntPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:183:6 -/
+/-- go: json_model_gen.go:189:6 -/
 noncomputable def jencInt8Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -1182,7 +1213,7 @@ noncomputable def jencInt8Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:187:6 -/
+/-- go: json_model_gen.go:193:6 -/
 noncomputable def jencInt16Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -1200,7 +1231,7 @@ noncomputable def jencInt16Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:191:6 -/
+/-- go: json_model_gen.go:197:6 -/
 noncomputable def jencInt32Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -1218,7 +1249,7 @@ noncomputable def jencInt32Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:195:6 -/
+/-- go: json_model_gen.go:201:6 -/
 noncomputable def jencInt64Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -1236,7 +1267,7 @@ noncomputable def jencInt64Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:199:6 -/
+/-- go: json_model_gen.go:205:6 -/
 noncomputable def jencUintPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -1254,7 +1285,7 @@ noncomputable def jencUintPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:203:6 -/
+/-- go: json_model_gen.go:209:6 -/
 noncomputable def jencUint8Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -1272,7 +1303,7 @@ noncomputable def jencUint8Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:207:6 -/
+/-- go: json_model_gen.go:213:6 -/
 noncomputable def jencUint16Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -1290,7 +1321,7 @@ noncomputable def jencUint16Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:211:6 -/
+/-- go: json_model_gen.go:217:6 -/
 noncomputable def jencUint32Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -1308,7 +1339,7 @@ noncomputable def jencUint32Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:215:6 -/
+/-- go: json_model_gen.go:221:6 -/
 noncomputable def jencUint64Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -1329,7 +1360,7 @@ noncomputable def jencUint64Ptr.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jsonSetErr records a decoding error (real encoding/json keeps decoding and returns the
     first error).
 
-    go: json_model_gen.go:221:6 -/
+    go: json_model_gen.go:227:6 -/
 noncomputable def jsonSetErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Seq (App (Val exceptionDo)
@@ -1345,7 +1376,7 @@ noncomputable def jsonSetErr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- jsonDepthErr is the error of a value nested deeper than encoding/json's encoder allows.
 
-    go: json_model_gen.go:233:6 -/
+    go: json_model_gen.go:239:6 -/
 noncomputable def jsonDepthErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -1363,7 +1394,7 @@ noncomputable def jsonDepthErr.impl [GooseExts] [GoGlobalContext] : val :=
     it is not one valid JSON value (nil and empty among them) or nests too deep inside d arrays
     and objects, else the value compacted (jsoncodec.AppendCompact).
 
-    go: json_model_gen.go:240:6 -/
+    go: json_model_gen.go:246:6 -/
 noncomputable def jencValue.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -1434,7 +1465,7 @@ noncomputable def jencValue.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jencRaw appends a RawMessage as real encoding/json does (its MarshalJSON: null if nil,
     else the value, through jencValue).
 
-    go: json_model_gen.go:253:6 -/
+    go: json_model_gen.go:259:6 -/
 noncomputable def jencRaw.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -1482,7 +1513,7 @@ noncomputable def jencRaw.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdecRaw decodes the value at b[i:] into a RawMessage: a copy of its bytes, without the
     whitespace around it, in *p's storage (its UnmarshalJSON); also for null.
 
-    go: json_model_gen.go:262:6 -/
+    go: json_model_gen.go:268:6 -/
 noncomputable def jdecRaw.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -1524,7 +1555,7 @@ noncomputable def jdecRaw.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- jenc_uint8 appends the encoding of a uint8 inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:270:6 -/
+    go: json_model_gen.go:276:6 -/
 noncomputable def jenc_uint8.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -1556,7 +1587,7 @@ noncomputable def jenc_uint8.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdec_uint8 decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:277:6 -/
+    go: json_model_gen.go:283:6 -/
 noncomputable def jdec_uint8.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -1616,7 +1647,7 @@ noncomputable def jdec_uint8.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- jenc_RawMessage appends the encoding of a json.RawMessage inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:290:6 -/
+    go: json_model_gen.go:296:6 -/
 noncomputable def jenc_RawMessage.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -1648,7 +1679,7 @@ noncomputable def jenc_RawMessage.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdec_RawMessage decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:296:6 -/
+    go: json_model_gen.go:302:6 -/
 noncomputable def jdec_RawMessage.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -1673,7 +1704,7 @@ noncomputable def jdec_RawMessage.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- jenc_Frame appends the encoding of a Frame inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:301:6 -/
+    go: json_model_gen.go:307:6 -/
 noncomputable def jenc_Frame.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -1774,7 +1805,7 @@ noncomputable def jenc_Frame.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdec_Frame decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:320:6 -/
+    go: json_model_gen.go:326:6 -/
 noncomputable def jdec_Frame.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -1915,7 +1946,7 @@ noncomputable def jdec_Frame.impl [GooseExts] [GoGlobalContext] : val :=
     case; else the value is skipped), as real encoding/json does, allocating the nil
     embedded pointers on the field's path first; it returns the index after the value.
 
-    go: json_model_gen.go:348:6 -/
+    go: json_model_gen.go:354:6 -/
 noncomputable def jdecMember_Frame.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -2190,11 +2221,12 @@ class Frame.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   get_Data : ∀ (x : Frame), go.IsGoStepPureDetTagged under (StructFieldGet Frame.underlying go!"Data") #x (Val #(x.Data'))
   set_Data : ∀ (x : Frame) (y : _root_.Perennial.encoding.json.RawMessage), go.IsGoStepPureDetTagged under (StructFieldSet Frame.underlying go!"Data") (PairV #x #y) (Val #(({ x with Data' := y } : Frame)))
   method_set : go.MethodSetIs Frame.ty [(go!"JSONModelMarshal", (some (go.signature.Signature [go.any] false [(go.GoType.SliceType go.byte), go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Frame.ty) [(go!"JSONModelMarshal", (some (go.signature.Signature [go.any] false [(go.GoType.SliceType go.byte), go.error]))), (go!"JSONModelMarshalPtr", (some (go.signature.Signature [go.any] false [(go.GoType.SliceType go.byte), go.error]))), (go!"JSONModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.any] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Frame.ty) [(go!"JSONModelMarshal", (some (go.signature.Signature [go.any] false [(go.GoType.SliceType go.byte), go.error]))), (go!"JSONModelMarshalPtr", (some (go.signature.Signature [go.any] false [(go.GoType.SliceType go.byte), go.error]))), (go!"JSONModelScan", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [go.uint64, go.uint64]))), (go!"JSONModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.any] false [go.error])))]
   JSONModelMarshal_unfold : MethodUnfold Frame.ty go!"JSONModelMarshal" Frame.JSONModelMarshal.impl
   ptr_JSONModelMarshal_unfold : MethodUnfold (go.GoType.PointerType Frame.ty) go!"JSONModelMarshal" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Frame.ty go!"JSONModelMarshal"))) (App (Val (GoInstruction (GoLoad Frame.ty))) (Var "$r"))))
   ptr_JSONModelMarshalPtr_unfold : MethodUnfold (go.GoType.PointerType Frame.ty) go!"JSONModelMarshalPtr" Frame.JSONModelMarshalPtr.impl
+  ptr_JSONModelScan_unfold : MethodUnfold (go.GoType.PointerType Frame.ty) go!"JSONModelScan" Frame.JSONModelScan.impl
   ptr_JSONModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType Frame.ty) go!"JSONModelUnmarshal" Frame.JSONModelUnmarshal.impl
 
 attribute [instance] Frame.TypeAssumptions.type_repr
@@ -2208,6 +2240,7 @@ attribute [instance] Frame.TypeAssumptions.type_repr
   Frame.TypeAssumptions.JSONModelMarshal_unfold
   Frame.TypeAssumptions.ptr_JSONModelMarshal_unfold
   Frame.TypeAssumptions.ptr_JSONModelMarshalPtr_unfold
+  Frame.TypeAssumptions.ptr_JSONModelScan_unfold
   Frame.TypeAssumptions.ptr_JSONModelUnmarshal_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where

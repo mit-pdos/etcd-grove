@@ -262,6 +262,9 @@ abbrev NewServer.specG_distK [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
       -- authority only; the directory itself is `bootOk`'s `Hsfree` (its snapshot names, free) and
       -- `Hsdo` (`snap.snapDirOwn`, restart S6a M1; claim #34, 2026-11-23: the claim on its other names),
       -- which the directory's invariant keeps with this map (`snapDir_init`); `snapDir_alloc` is deleted.
+      -- (F1, 2026-12-04, coordinator-E's OK on #50 7402337024) It carries the no-directory fact (no name of the claim
+      -- but `.touch` a directory, in every crash keeping its committed entries), which the constructor keeps: it makes
+      -- no directory under `member/snap` (`snap.New` and the invariant take the claim as it is).
       "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
       -- the named premises of the constructors' axioms (D14e, unit N4): the auth store's record
       -- bound (until 2026-11-12 also the lessor's checkpointer's effects, through `lease.bootCfg`)

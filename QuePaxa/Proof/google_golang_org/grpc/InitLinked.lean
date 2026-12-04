@@ -205,14 +205,14 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   -- translated initializer of unaryStreamDesc))
   -- translated initializer of ErrClientConnClosing))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrClientConnClosing -
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrClientConnClosing ⟨%HneCCC, -, -, %HtyCCC, %HlCCC, -, %HgsCCC⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   -- translated initializer of errConnDrain))
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrConnDrain ⟨#_, #MerrConnDrain⟩
   -- translated initializer of errConnClosing))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrConnClosing ⟨#_, #MerrConnClosing⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrConnClosing ⟨#FerrConnClosing, #MerrConnClosing⟩
   -- translated initializer of errConnIdling))
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrConnIdling ⟨#_, #MerrConnIdling⟩
@@ -383,6 +383,8 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   · iapply isPkgInit_access $$ Hd17
   imod (EtcdGrove.grpcResolver.resolver_freeze _ _) $$ Hptf Hlb17 Hlb18 Hown with ⟨Hown, #Hreg⟩
   ipersist HEnableTracing
+  ipersist HerrConnClosing
+  ipersist HErrClientConnClosing
   ipersist Hhttp2ErrCodeNames
   ipersist Shttp2ErrCodeNames
   ipersist HerrIllegalHeaderWrite
@@ -442,6 +444,10 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   · iexists _; iframe HerrIllegalHeaderWrite; ipureintro; exact ⟨HneIHW, HgsIHW, fun ii h => ⟨HtyIHW ii h, HlIHW ii h⟩⟩
   isplitl []
   · iexists _; iframe Hhttp2ErrCodeNames Shttp2ErrCodeNames
+  isplitl []
+  · iexists xerrConnClosing; iframe HerrConnClosing FerrConnClosing
+  isplitl []
+  · iexists _; iframe HErrClientConnClosing; ipureintro; exact ⟨HneCCC, HgsCCC, fun ii h => ⟨HtyCCC ii h, HlCCC ii h⟩⟩
   iexists _; iframe HdefaultServerOptions
   ipureintro
   unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcDefaultSrvOpts

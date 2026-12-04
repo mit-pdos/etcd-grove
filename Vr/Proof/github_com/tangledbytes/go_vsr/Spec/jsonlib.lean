@@ -97,14 +97,15 @@ theorem marshalVia_codec (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 �
   · simp only [marshalVia]
     iintro H; iexact H
 
-/-- A pointer the dispatch sends to the codec: `unmarshalVia` is the codec's route. -/
+/-- A pointer the dispatch sends to the codec (no `JSONModelUnmarshal`, and no element route:
+`elemsNone`): `unmarshalVia` is the codec's route. -/
 theorem unmarshalVia_codec (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool → w64 × w64)
-    (ptr : GoInterface) (h : unmarshalsByCodec ptr) :
+    (ptr : GoInterface) (h : unmarshalsByCodec ptr) (hn : elemsNone (GF := GF) ptr) :
     codecRoute J F ⊢ unmarshalVia J F ptr := by
   rcases ptr with ii | _
   · simp only [unmarshalsByCodec] at h
     simp only [unmarshalVia, h, Bool.false_eq_true, ↓reduceIte]
-    iintro H; iexact H
+    iintro H; iframe H; ipureintro; exact hn
   · simp only [unmarshalVia]
     iintro H; iexact H
 

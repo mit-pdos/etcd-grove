@@ -121,8 +121,10 @@ theorem bootstrapSnapshot.wp_proof
       (try wp_auto)
       iapply HΦ'
       ipureintro
-      intro hd hs
-      exact bootSnap.snapDirNames_not_tmp hs (of_decide_eq_true hd)
+      intro hd
+      refine ⟨fun hs => bootSnap.snapDirNames_not_tmp hs (of_decide_eq_true hd), ?_⟩
+      rintro rfl
+      exact absurd (of_decide_eq_true hd) (by decide)
     (try wp_auto)
     wp_join (iprop(True) : IProp GF) with [err] as -
     all_goals try (ipureintro; trivial)
@@ -153,11 +155,17 @@ theorem bootstrapSnapshot.wp_proof
       (try wp_auto)
       iapply HΦ'
       ipureintro
-      intro hd hs
-      have hl := bootSnap.snapDirNames_lower hs
-      have hrs := (hr s hl).2 (bootSnap.lowersTo_self s hl)
-      subst hrs
-      exact bootSnap.snapDirNames_not_dbtmp hs (of_decide_eq_true hd)
+      intro hd
+      refine ⟨fun hs => ?_, ?_⟩
+      · have hl := bootSnap.snapDirNames_lower hs
+        have hrs := (hr s hl).2 (bootSnap.lowersTo_self s hl)
+        subst hrs
+        exact bootSnap.snapDirNames_not_dbtmp hs (of_decide_eq_true hd)
+      · rintro rfl
+        have hl : strings.lowerWord go!".touch" := by decide
+        have hrs := (hr _ hl).2 (bootSnap.lowersTo_self _ hl)
+        subst hrs
+        exact absurd (of_decide_eq_true hd) (by decide)
     (try wp_auto)
     wp_join (iprop(True) : IProp GF) with [err] as -
     all_goals try (ipureintro; trivial)
@@ -188,11 +196,17 @@ theorem bootstrapSnapshot.wp_proof
       (try wp_auto)
       iapply HΦ'
       ipureintro
-      intro hd hs
-      have hl := bootSnap.snapDirNames_lower hs
-      have hrs := (hr s hl).2 (bootSnap.lowersTo_self s hl)
-      subst hrs
-      exact bootSnap.snapDirNames_not_snap hs (of_decide_eq_true hd)
+      intro hd
+      refine ⟨fun hs => ?_, ?_⟩
+      · have hl := bootSnap.snapDirNames_lower hs
+        have hrs := (hr s hl).2 (bootSnap.lowersTo_self s hl)
+        subst hrs
+        exact bootSnap.snapDirNames_not_snap hs (of_decide_eq_true hd)
+      · rintro rfl
+        have hl : strings.lowerWord go!".touch" := by decide
+        have hrs := (hr _ hl).2 (bootSnap.lowersTo_self _ hl)
+        subst hrs
+        exact absurd (of_decide_eq_true hd) (by decide)
     (try wp_auto)
     wp_join (iprop(True) : IProp GF) with [err] as -
     · wp_apply hInfo
@@ -385,7 +399,7 @@ theorem bootstrapSnapshot.wp_proof
     try (ipureintro; trivial)
   -- the snapshot directory's claims
   imod bootSnap.snapDir_carve R cfg.DataDir' J (1 : Qp).half (1 : Qp).half hJ n Hfits hJn hJ4
-    $$ Hinv Hsh Hcm HpJ Hc HJ with ⟨Hdb, ⟨%F, %hF, HF⟩, %q', %qc', %h', Hp', Hc', Hrest⟩
+    $$ Hinv Hsh Hcm HpJ Hc HJ with ⟨Hdb, ⟨%F, %hF, HF⟩, %q', %qc', %h', Hp', Hc', Hrest, %hcur', %hnd'⟩
   -- (AR-10 graceful rows, 2026-12-03) the two directories' `bootFs.restartDir`s: the data directory's leftover is at
   -- the member directory's roots (the shared invariants agree, at the next step), and the kept call permission is
   -- split between them (the data directory's key is the member directory's: one root)
@@ -415,9 +429,9 @@ theorem bootstrapSnapshot.wp_proof
     ipureintro
     exact hF
   isplitl [Hp' Hc' Hrest]
-  · iexists config.snapDirOf cfg.DataDir', R, J, q', qc', h'
-    iframe Hinv Hsh Hp' Hc' Hrest
-    ipureintro; rfl
+  · iexists config.snapDirOf cfg.DataDir', R, J, q', qc', h', n
+    iframe Hinv Hsh Hp' Hc' Hrest Hcm
+    ipureintro; exact ⟨rfl, fun b hb ht K hK J' h => by rw [hnd' b hb ht K hK] at h; cases h⟩
   isplitl [Hpd Hckd Hnd]
   · iexists R, Jd, dqd, hJd, (1 : Qp).half.half
     iframe Hpd Hckd Hnd; iframe #

@@ -251,6 +251,14 @@ schema_alarmBackend__GetAllAlarms: backend__ReadTx readTx__RLock readTx__RUnlock
 # axiom (notes/recover-proof.md)
 schema_membershipBackend__ClusterVersionFromBackend: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket v3_MustParse
 schema_membershipBackend__DowngradeInfoFromBackend: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+# (recover-b7l, 2026-12-04) `Recover`'s two other callees with bodies, `version.MustDetectDowngrade` and
+# `api.UpdateCapability` (onSet), and the latter's version checks, proved since recover-proof's first and second
+# sessions (notes/recover-proof.md), linked ahead of `Recover`'s proof
+version_allowedDowngradeVersion: v3_Version__Major v3_Version__Minor semver_v3_New
+version_isValidDowngrade: version_allowedDowngradeVersion v3_Version__Equal
+version_IsValidClusterVersionChange: v3_Version__Major v3_Version__Minor semver_v3_New v3_Version__LessThan version_isValidDowngrade
+version_MustDetectDowngrade: v3_Version__Major v3_Version__Minor semver_v3_New v3_Version__LessThan
+api_UpdateCapability: version_IsValidClusterVersionChange Version__String version_Cluster zap_String zap_Logger__Info
 schema_alarmBackend__ForceCommit: backend__ForceCommit
 AlarmStore__restore: schema_alarmBackend__CreateAlarmBucket schema_alarmBackend__GetAllAlarms schema_alarmBackend__ForceCommit
 AlarmStore__Recover: AlarmStore__restore
@@ -952,6 +960,15 @@ membership_jdec_ConfigChangeContext: =_root_.Perennial.models_lab.jsoncodec.At.w
 ConfigChangeContext__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp membership_jdec_ConfigChangeContext
 json_Unmarshal: =_root_.Perennial.encoding.json.Unmarshal.wp ConfigChangeContext__JSONModelUnmarshal =_root_.Perennial.models_lab.jsoncodec.scanOk_scanF
 RaftCluster__ValidateConfigurationChange: json_Unmarshal raftpb_ConfChange__GetNodeId raftpb_ConfChange__GetType
+# (json-routes, 2026-12-04) membership's generated scanner method (`JSONModelScan`, `json_model_gen.go`),
+# which the encoding/json model's element dispatch calls for a `**Member` or a slice of `*Member`
+Member__JSONModelScan: =_root_.Perennial.models_lab.jsoncodec.Scan.wp
+# and its `JSONModelUnmarshal` (the decoder of a `Member`'s JSON, as a `ConfigChangeContext`'s above)
+membership_jdecMember_Member: =_root_.Perennial.models_lab.jsoncodec.Uint.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.Bool.wp membership_jdec_S_string
+membership_jdec_Member: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp membership_jdecMember_Member
+Member__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp membership_jdec_Member
+# `json.Unmarshal` into a `**Member` (`snapshotmeta.ReadMembers`), over the model's element dispatch
+json_UnmarshalMemberPtrPtr: =_root_.Perennial.encoding.json.Unmarshal.wp Member__JSONModelUnmarshal Member__JSONModelScan
 # (2026-10-26) the interceptors' membership checks (the trust boundary of unit P3b until then),
 # over the cluster's lock invariant (`rcLockInv`; D43 M4: `IsLocalMemberLearner` at any side
 # condition, `rcLockInvG`, the fork's: no panic for a removed local member)

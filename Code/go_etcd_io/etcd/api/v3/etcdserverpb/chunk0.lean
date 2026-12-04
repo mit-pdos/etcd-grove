@@ -862,42 +862,6 @@ attribute [irreducible] UnsafeAuthServer.ty
 
 opaque EmptyResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque HashRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque HashResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque SnapshotRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque SnapshotResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque DefragmentRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque DefragmentResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque MoveLeaderRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque MoveLeaderResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque DowngradeRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque DowngradeResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque DowngradeVersionTestRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque StatusRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque StatusResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque DowngradeInfo.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque AuthDisableRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque AuthStatusRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque AuthUserListRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque AuthRoleListRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 @[reducible] noncomputable def KV_RangeStreamClient.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (_root_.Perennial.google_golang_org.grpc.ServerStreamingClient.ty RangeStreamResponse.ty)
 
@@ -1765,7 +1729,7 @@ noncomputable def HashKVRequest.JSONModelUnmarshal.impl [GooseExts] [GoGlobalCon
 /-- JSONModelMarshal is encoding/json's Marshal of a HashKVResponse (the encoding/json model's per-type
     dispatch, model.go; a model build only).
 
-    go: json_model_gen.go:62:26 -/
+    go: json_model_gen.go:68:26 -/
 noncomputable def HashKVResponse.JSONModelMarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "jr"
   (Lam "v"
@@ -1837,7 +1801,7 @@ noncomputable def HashKVResponse.JSONModelMarshal.impl [GooseExts] [GoGlobalCont
 
 /-- JSONModelMarshalPtr is encoding/json's Marshal of a *HashKVResponse (nil: null).
 
-    go: json_model_gen.go:75:27 -/
+    go: json_model_gen.go:81:27 -/
 noncomputable def HashKVResponse.JSONModelMarshalPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "jr"
   (Lam "v"
@@ -1927,7 +1891,7 @@ noncomputable def HashKVResponse.JSONModelMarshalPtr.impl [GooseExts] [GoGlobalC
     unless data is one valid JSON value with whitespace around it (as the model's Unmarshal
     checks before a codec); an error for a nil pointer; else the decoding.
 
-    go: json_model_gen.go:93:27 -/
+    go: json_model_gen.go:99:27 -/
 noncomputable def HashKVResponse.JSONModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "jr"
   (Lam "data"
@@ -1998,7 +1962,7 @@ noncomputable def HashKVResponse.JSONModelUnmarshal.impl [GooseExts] [GoGlobalCo
 /-- jencAny appends the encoding of v by its dynamic type (nil: null) inside d arrays and
     objects; a type the codec does not know is stuck (not modelled: jsoncodec.Stuck).
 
-    go: json_model_gen.go:111:6 -/
+    go: json_model_gen.go:123:6 -/
 noncomputable def jencAny.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -2855,7 +2819,7 @@ noncomputable def jencAny.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: json_model_gen.go:231:6 -/
+/-- go: json_model_gen.go:243:6 -/
 noncomputable def jencBoolPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -2873,7 +2837,7 @@ noncomputable def jencBoolPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:235:6 -/
+/-- go: json_model_gen.go:247:6 -/
 noncomputable def jencStringPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -2891,7 +2855,7 @@ noncomputable def jencStringPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:239:6 -/
+/-- go: json_model_gen.go:251:6 -/
 noncomputable def jencIntPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -2909,7 +2873,7 @@ noncomputable def jencIntPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:243:6 -/
+/-- go: json_model_gen.go:255:6 -/
 noncomputable def jencInt8Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -2927,7 +2891,7 @@ noncomputable def jencInt8Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:247:6 -/
+/-- go: json_model_gen.go:259:6 -/
 noncomputable def jencInt16Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -2945,7 +2909,7 @@ noncomputable def jencInt16Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:251:6 -/
+/-- go: json_model_gen.go:263:6 -/
 noncomputable def jencInt32Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -2963,7 +2927,7 @@ noncomputable def jencInt32Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:255:6 -/
+/-- go: json_model_gen.go:267:6 -/
 noncomputable def jencInt64Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -2981,7 +2945,7 @@ noncomputable def jencInt64Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:259:6 -/
+/-- go: json_model_gen.go:271:6 -/
 noncomputable def jencUintPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -2999,7 +2963,7 @@ noncomputable def jencUintPtr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:263:6 -/
+/-- go: json_model_gen.go:275:6 -/
 noncomputable def jencUint8Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -3017,7 +2981,7 @@ noncomputable def jencUint8Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:267:6 -/
+/-- go: json_model_gen.go:279:6 -/
 noncomputable def jencUint16Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -3035,7 +2999,7 @@ noncomputable def jencUint16Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:271:6 -/
+/-- go: json_model_gen.go:283:6 -/
 noncomputable def jencUint32Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -3053,7 +3017,7 @@ noncomputable def jencUint32Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: json_model_gen.go:275:6 -/
+/-- go: json_model_gen.go:287:6 -/
 noncomputable def jencUint64Ptr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -3074,7 +3038,7 @@ noncomputable def jencUint64Ptr.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jsonSetErr records a decoding error (real encoding/json keeps decoding and returns the
     first error).
 
-    go: json_model_gen.go:281:6 -/
+    go: json_model_gen.go:293:6 -/
 noncomputable def jsonSetErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Seq (App (Val exceptionDo)
@@ -3090,7 +3054,7 @@ noncomputable def jsonSetErr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- jsonDepthErr is the error of a value nested deeper than encoding/json's encoder allows.
 
-    go: json_model_gen.go:293:6 -/
+    go: json_model_gen.go:305:6 -/
 noncomputable def jsonDepthErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -3106,7 +3070,7 @@ noncomputable def jsonDepthErr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- jenc_int64 appends the encoding of a int64 inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:298:6 -/
+    go: json_model_gen.go:310:6 -/
 noncomputable def jenc_int64.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -3138,7 +3102,7 @@ noncomputable def jenc_int64.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdec_int64 decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:305:6 -/
+    go: json_model_gen.go:317:6 -/
 noncomputable def jdec_int64.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3198,7 +3162,7 @@ noncomputable def jdec_int64.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- jenc_HashKVRequest appends the encoding of a HashKVRequest inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:318:6 -/
+    go: json_model_gen.go:330:6 -/
 noncomputable def jenc_HashKVRequest.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -3290,7 +3254,7 @@ noncomputable def jenc_HashKVRequest.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- jencA_HashKVRequest appends the encoding of the HashKVRequest at *p (addressable: only its encoded fields are read, in place; their pointer-receiver MarshalJSON methods are called).
 
-    go: json_model_gen.go:339:6 -/
+    go: json_model_gen.go:351:6 -/
 noncomputable def jencA_HashKVRequest.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -3383,7 +3347,7 @@ noncomputable def jencA_HashKVRequest.impl [GooseExts] [GoGlobalContext] : val :
 /-- jdec_HashKVRequest decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:361:6 -/
+    go: json_model_gen.go:373:6 -/
 noncomputable def jdec_HashKVRequest.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3524,7 +3488,7 @@ noncomputable def jdec_HashKVRequest.impl [GooseExts] [GoGlobalContext] : val :=
     case; else the value is skipped), as real encoding/json does, allocating the nil
     embedded pointers on the field's path first; it returns the index after the value.
 
-    go: json_model_gen.go:389:6 -/
+    go: json_model_gen.go:401:6 -/
 noncomputable def jdecMember_HashKVRequest.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3650,7 +3614,7 @@ noncomputable def jdecMember_HashKVRequest.impl [GooseExts] [GoGlobalContext] : 
 
 /-- jenc_uint64 appends the encoding of a uint64 inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:416:6 -/
+    go: json_model_gen.go:428:6 -/
 noncomputable def jenc_uint64.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -3682,7 +3646,7 @@ noncomputable def jenc_uint64.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdec_uint64 decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:423:6 -/
+    go: json_model_gen.go:435:6 -/
 noncomputable def jdec_uint64.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3742,7 +3706,7 @@ noncomputable def jdec_uint64.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- jenc_ResponseHeader appends the encoding of a ResponseHeader inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:436:6 -/
+    go: json_model_gen.go:448:6 -/
 noncomputable def jenc_ResponseHeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -3950,7 +3914,7 @@ noncomputable def jenc_ResponseHeader.impl [GooseExts] [GoGlobalContext] : val :
 
 /-- jencA_ResponseHeader appends the encoding of the ResponseHeader at *p (addressable: only its encoded fields are read, in place; their pointer-receiver MarshalJSON methods are called).
 
-    go: json_model_gen.go:489:6 -/
+    go: json_model_gen.go:501:6 -/
 noncomputable def jencA_ResponseHeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -4159,7 +4123,7 @@ noncomputable def jencA_ResponseHeader.impl [GooseExts] [GoGlobalContext] : val 
 /-- jdec_ResponseHeader decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:543:6 -/
+    go: json_model_gen.go:555:6 -/
 noncomputable def jdec_ResponseHeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -4300,7 +4264,7 @@ noncomputable def jdec_ResponseHeader.impl [GooseExts] [GoGlobalContext] : val :
     case; else the value is skipped), as real encoding/json does, allocating the nil
     embedded pointers on the field's path first; it returns the index after the value.
 
-    go: json_model_gen.go:571:6 -/
+    go: json_model_gen.go:583:6 -/
 noncomputable def jdecMember_ResponseHeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -4818,7 +4782,7 @@ noncomputable def jdecMember_ResponseHeader.impl [GooseExts] [GoGlobalContext] :
 
 /-- jenc_P_ResponseHeader appends the encoding of a *ResponseHeader inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:686:6 -/
+    go: json_model_gen.go:698:6 -/
 noncomputable def jenc_P_ResponseHeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -4899,7 +4863,7 @@ noncomputable def jenc_P_ResponseHeader.impl [GooseExts] [GoGlobalContext] : val
 /-- jdec_P_ResponseHeader decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:704:6 -/
+    go: json_model_gen.go:716:6 -/
 noncomputable def jdec_P_ResponseHeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -4971,7 +4935,7 @@ noncomputable def jdec_P_ResponseHeader.impl [GooseExts] [GoGlobalContext] : val
 
 /-- jenc_uint32 appends the encoding of a uint32 inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:720:6 -/
+    go: json_model_gen.go:732:6 -/
 noncomputable def jenc_uint32.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -5003,7 +4967,7 @@ noncomputable def jenc_uint32.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdec_uint32 decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:727:6 -/
+    go: json_model_gen.go:739:6 -/
 noncomputable def jdec_uint32.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -5063,7 +5027,7 @@ noncomputable def jdec_uint32.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- jenc_HashKVResponse appends the encoding of a HashKVResponse inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:740:6 -/
+    go: json_model_gen.go:752:6 -/
 noncomputable def jenc_HashKVResponse.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -5264,7 +5228,7 @@ noncomputable def jenc_HashKVResponse.impl [GooseExts] [GoGlobalContext] : val :
 
 /-- jencA_HashKVResponse appends the encoding of the HashKVResponse at *p (addressable: only its encoded fields are read, in place; their pointer-receiver MarshalJSON methods are called).
 
-    go: json_model_gen.go:788:6 -/
+    go: json_model_gen.go:800:6 -/
 noncomputable def jencA_HashKVResponse.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "p"
@@ -5466,7 +5430,7 @@ noncomputable def jencA_HashKVResponse.impl [GooseExts] [GoGlobalContext] : val 
 /-- jdec_HashKVResponse decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:837:6 -/
+    go: json_model_gen.go:849:6 -/
 noncomputable def jdec_HashKVResponse.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -5607,7 +5571,7 @@ noncomputable def jdec_HashKVResponse.impl [GooseExts] [GoGlobalContext] : val :
     case; else the value is skipped), as real encoding/json does, allocating the nil
     embedded pointers on the field's path first; it returns the index after the value.
 
-    go: json_model_gen.go:865:6 -/
+    go: json_model_gen.go:877:6 -/
 noncomputable def jdecMember_HashKVResponse.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -104176,11 +104140,29 @@ noncomputable instance equals_unfold_CompactionResponse [GooseExts] [GoGlobalCon
 @[reducible] noncomputable def CompactionResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType CompactionResponse.fields)
 
-opaque HashRequest.nonempty_type : NonemptyType.{0}
-def HashRequest : Type := HashRequest.nonempty_type.type
-instance HashRequest.nonempty : Nonempty HashRequest := HashRequest.nonempty_type.property
-opaque HashRequest.zero_val : ZeroVal HashRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] HashRequest.zero_val
+structure HashRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance HashRequest.zero_val [GooseExts] : ZeroVal HashRequest :=
+  ⟨HashRequest.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def HashRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def HashRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  HashRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_HashRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold HashRequest.fields HashRequest.fieldsUnsealed :=
+  ⟨by unfold HashRequest.fields; rfl⟩
+
+@[reducible] noncomputable def HashRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType HashRequest.fields)
 
 structure HashKVRequest [GooseExts] where
   mk ::
@@ -104240,23 +104222,89 @@ noncomputable instance equals_unfold_HashKVResponse [GooseExts] [GoGlobalContext
 @[reducible] noncomputable def HashKVResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType HashKVResponse.fields)
 
-opaque HashResponse.nonempty_type : NonemptyType.{0}
-def HashResponse : Type := HashResponse.nonempty_type.type
-instance HashResponse.nonempty : Nonempty HashResponse := HashResponse.nonempty_type.property
-opaque HashResponse.zero_val : ZeroVal HashResponse := ⟨Classical.ofNonempty⟩
-attribute [instance] HashResponse.zero_val
+structure HashResponse [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  Header' : Loc
+  Hash' : w32
+  unknownFields' : GoSlice
+  sizeCache' : w32
 
-opaque SnapshotRequest.nonempty_type : NonemptyType.{0}
-def SnapshotRequest : Type := SnapshotRequest.nonempty_type.type
-instance SnapshotRequest.nonempty : Nonempty SnapshotRequest := SnapshotRequest.nonempty_type.property
-opaque SnapshotRequest.zero_val : ZeroVal SnapshotRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] SnapshotRequest.zero_val
+noncomputable instance HashResponse.zero_val [GooseExts] : ZeroVal HashResponse :=
+  ⟨HashResponse.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
-opaque SnapshotResponse.nonempty_type : NonemptyType.{0}
-def SnapshotResponse : Type := SnapshotResponse.nonempty_type.type
-instance SnapshotResponse.nonempty : Nonempty SnapshotResponse := SnapshotResponse.nonempty_type.property
-opaque SnapshotResponse.zero_val : ZeroVal SnapshotResponse := ⟨Classical.ofNonempty⟩
-attribute [instance] SnapshotResponse.zero_val
+@[reducible] noncomputable def HashResponse.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"Header" (go.GoType.PointerType ResponseHeader.ty)),
+(go.field_decl.FieldDecl go!"Hash" go.uint32),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def HashResponse.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  HashResponse.fieldsUnsealed
+
+noncomputable instance equals_unfold_HashResponse [GooseExts] [GoGlobalContext] :
+    EqualsUnfold HashResponse.fields HashResponse.fieldsUnsealed :=
+  ⟨by unfold HashResponse.fields; rfl⟩
+
+@[reducible] noncomputable def HashResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType HashResponse.fields)
+
+structure SnapshotRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance SnapshotRequest.zero_val [GooseExts] : ZeroVal SnapshotRequest :=
+  ⟨SnapshotRequest.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def SnapshotRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def SnapshotRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  SnapshotRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_SnapshotRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold SnapshotRequest.fields SnapshotRequest.fieldsUnsealed :=
+  ⟨by unfold SnapshotRequest.fields; rfl⟩
+
+@[reducible] noncomputable def SnapshotRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType SnapshotRequest.fields)
+
+structure SnapshotResponse [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  Header' : Loc
+  RemainingBytes' : w64
+  Blob' : GoSlice
+  Version' : GoString
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance SnapshotResponse.zero_val [GooseExts] : ZeroVal SnapshotResponse :=
+  ⟨SnapshotResponse.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def SnapshotResponse.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"Header" (go.GoType.PointerType ResponseHeader.ty)),
+(go.field_decl.FieldDecl go!"RemainingBytes" go.uint64),
+(go.field_decl.FieldDecl go!"Blob" (go.GoType.SliceType go.byte)),
+(go.field_decl.FieldDecl go!"Version" go.string),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def SnapshotResponse.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  SnapshotResponse.fieldsUnsealed
+
+noncomputable instance equals_unfold_SnapshotResponse [GooseExts] [GoGlobalContext] :
+    EqualsUnfold SnapshotResponse.fields SnapshotResponse.fieldsUnsealed :=
+  ⟨by unfold SnapshotResponse.fields; rfl⟩
+
+@[reducible] noncomputable def SnapshotResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType SnapshotResponse.fields)
 
 abbrev isWatchRequest_RequestUnion [GooseExts] : Type := GoInterface
 
@@ -105177,29 +105225,107 @@ noncomputable instance equals_unfold_MemberPromoteResponse [GooseExts] [GoGlobal
 @[reducible] noncomputable def MemberPromoteResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType MemberPromoteResponse.fields)
 
-opaque DefragmentRequest.nonempty_type : NonemptyType.{0}
-def DefragmentRequest : Type := DefragmentRequest.nonempty_type.type
-instance DefragmentRequest.nonempty : Nonempty DefragmentRequest := DefragmentRequest.nonempty_type.property
-opaque DefragmentRequest.zero_val : ZeroVal DefragmentRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] DefragmentRequest.zero_val
+structure DefragmentRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  unknownFields' : GoSlice
+  sizeCache' : w32
 
-opaque DefragmentResponse.nonempty_type : NonemptyType.{0}
-def DefragmentResponse : Type := DefragmentResponse.nonempty_type.type
-instance DefragmentResponse.nonempty : Nonempty DefragmentResponse := DefragmentResponse.nonempty_type.property
-opaque DefragmentResponse.zero_val : ZeroVal DefragmentResponse := ⟨Classical.ofNonempty⟩
-attribute [instance] DefragmentResponse.zero_val
+noncomputable instance DefragmentRequest.zero_val [GooseExts] : ZeroVal DefragmentRequest :=
+  ⟨DefragmentRequest.mk zeroValDef zeroValDef zeroValDef⟩
 
-opaque MoveLeaderRequest.nonempty_type : NonemptyType.{0}
-def MoveLeaderRequest : Type := MoveLeaderRequest.nonempty_type.type
-instance MoveLeaderRequest.nonempty : Nonempty MoveLeaderRequest := MoveLeaderRequest.nonempty_type.property
-opaque MoveLeaderRequest.zero_val : ZeroVal MoveLeaderRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] MoveLeaderRequest.zero_val
+@[reducible] noncomputable def DefragmentRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
 
-opaque MoveLeaderResponse.nonempty_type : NonemptyType.{0}
-def MoveLeaderResponse : Type := MoveLeaderResponse.nonempty_type.type
-instance MoveLeaderResponse.nonempty : Nonempty MoveLeaderResponse := MoveLeaderResponse.nonempty_type.property
-opaque MoveLeaderResponse.zero_val : ZeroVal MoveLeaderResponse := ⟨Classical.ofNonempty⟩
-attribute [instance] MoveLeaderResponse.zero_val
+@[irreducible] noncomputable def DefragmentRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  DefragmentRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_DefragmentRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold DefragmentRequest.fields DefragmentRequest.fieldsUnsealed :=
+  ⟨by unfold DefragmentRequest.fields; rfl⟩
+
+@[reducible] noncomputable def DefragmentRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType DefragmentRequest.fields)
+
+structure DefragmentResponse [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  Header' : Loc
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance DefragmentResponse.zero_val [GooseExts] : ZeroVal DefragmentResponse :=
+  ⟨DefragmentResponse.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def DefragmentResponse.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"Header" (go.GoType.PointerType ResponseHeader.ty)),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def DefragmentResponse.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  DefragmentResponse.fieldsUnsealed
+
+noncomputable instance equals_unfold_DefragmentResponse [GooseExts] [GoGlobalContext] :
+    EqualsUnfold DefragmentResponse.fields DefragmentResponse.fieldsUnsealed :=
+  ⟨by unfold DefragmentResponse.fields; rfl⟩
+
+@[reducible] noncomputable def DefragmentResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType DefragmentResponse.fields)
+
+structure MoveLeaderRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  TargetID' : w64
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance MoveLeaderRequest.zero_val [GooseExts] : ZeroVal MoveLeaderRequest :=
+  ⟨MoveLeaderRequest.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def MoveLeaderRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"TargetID" go.uint64),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def MoveLeaderRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  MoveLeaderRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_MoveLeaderRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold MoveLeaderRequest.fields MoveLeaderRequest.fieldsUnsealed :=
+  ⟨by unfold MoveLeaderRequest.fields; rfl⟩
+
+@[reducible] noncomputable def MoveLeaderRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType MoveLeaderRequest.fields)
+
+structure MoveLeaderResponse [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  Header' : Loc
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance MoveLeaderResponse.zero_val [GooseExts] : ZeroVal MoveLeaderResponse :=
+  ⟨MoveLeaderResponse.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def MoveLeaderResponse.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"Header" (go.GoType.PointerType ResponseHeader.ty)),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def MoveLeaderResponse.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  MoveLeaderResponse.fieldsUnsealed
+
+noncomputable instance equals_unfold_MoveLeaderResponse [GooseExts] [GoGlobalContext] :
+    EqualsUnfold MoveLeaderResponse.fields MoveLeaderResponse.fieldsUnsealed :=
+  ⟨by unfold MoveLeaderResponse.fields; rfl⟩
+
+@[reducible] noncomputable def MoveLeaderResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType MoveLeaderResponse.fields)
 
 structure AlarmRequest [GooseExts] where
   mk ::
@@ -105287,41 +105413,189 @@ noncomputable instance equals_unfold_AlarmResponse [GooseExts] [GoGlobalContext]
 @[reducible] noncomputable def AlarmResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType AlarmResponse.fields)
 
-opaque DowngradeRequest.nonempty_type : NonemptyType.{0}
-def DowngradeRequest : Type := DowngradeRequest.nonempty_type.type
-instance DowngradeRequest.nonempty : Nonempty DowngradeRequest := DowngradeRequest.nonempty_type.property
-opaque DowngradeRequest.zero_val : ZeroVal DowngradeRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] DowngradeRequest.zero_val
+structure DowngradeRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  Action' : DowngradeRequest_DowngradeAction
+  Version' : GoString
+  unknownFields' : GoSlice
+  sizeCache' : w32
 
-opaque DowngradeResponse.nonempty_type : NonemptyType.{0}
-def DowngradeResponse : Type := DowngradeResponse.nonempty_type.type
-instance DowngradeResponse.nonempty : Nonempty DowngradeResponse := DowngradeResponse.nonempty_type.property
-opaque DowngradeResponse.zero_val : ZeroVal DowngradeResponse := ⟨Classical.ofNonempty⟩
-attribute [instance] DowngradeResponse.zero_val
+noncomputable instance DowngradeRequest.zero_val [GooseExts] : ZeroVal DowngradeRequest :=
+  ⟨DowngradeRequest.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
-opaque DowngradeVersionTestRequest.nonempty_type : NonemptyType.{0}
-def DowngradeVersionTestRequest : Type := DowngradeVersionTestRequest.nonempty_type.type
-instance DowngradeVersionTestRequest.nonempty : Nonempty DowngradeVersionTestRequest := DowngradeVersionTestRequest.nonempty_type.property
-opaque DowngradeVersionTestRequest.zero_val : ZeroVal DowngradeVersionTestRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] DowngradeVersionTestRequest.zero_val
+@[reducible] noncomputable def DowngradeRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"Action" DowngradeRequest_DowngradeAction.ty),
+(go.field_decl.FieldDecl go!"Version" go.string),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
 
-opaque StatusRequest.nonempty_type : NonemptyType.{0}
-def StatusRequest : Type := StatusRequest.nonempty_type.type
-instance StatusRequest.nonempty : Nonempty StatusRequest := StatusRequest.nonempty_type.property
-opaque StatusRequest.zero_val : ZeroVal StatusRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] StatusRequest.zero_val
+@[irreducible] noncomputable def DowngradeRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  DowngradeRequest.fieldsUnsealed
 
-opaque StatusResponse.nonempty_type : NonemptyType.{0}
-def StatusResponse : Type := StatusResponse.nonempty_type.type
-instance StatusResponse.nonempty : Nonempty StatusResponse := StatusResponse.nonempty_type.property
-opaque StatusResponse.zero_val : ZeroVal StatusResponse := ⟨Classical.ofNonempty⟩
-attribute [instance] StatusResponse.zero_val
+noncomputable instance equals_unfold_DowngradeRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold DowngradeRequest.fields DowngradeRequest.fieldsUnsealed :=
+  ⟨by unfold DowngradeRequest.fields; rfl⟩
 
-opaque DowngradeInfo.nonempty_type : NonemptyType.{0}
-def DowngradeInfo : Type := DowngradeInfo.nonempty_type.type
-instance DowngradeInfo.nonempty : Nonempty DowngradeInfo := DowngradeInfo.nonempty_type.property
-opaque DowngradeInfo.zero_val : ZeroVal DowngradeInfo := ⟨Classical.ofNonempty⟩
-attribute [instance] DowngradeInfo.zero_val
+@[reducible] noncomputable def DowngradeRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType DowngradeRequest.fields)
+
+structure DowngradeResponse [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  Header' : Loc
+  Version' : GoString
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance DowngradeResponse.zero_val [GooseExts] : ZeroVal DowngradeResponse :=
+  ⟨DowngradeResponse.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def DowngradeResponse.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"Header" (go.GoType.PointerType ResponseHeader.ty)),
+(go.field_decl.FieldDecl go!"Version" go.string),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def DowngradeResponse.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  DowngradeResponse.fieldsUnsealed
+
+noncomputable instance equals_unfold_DowngradeResponse [GooseExts] [GoGlobalContext] :
+    EqualsUnfold DowngradeResponse.fields DowngradeResponse.fieldsUnsealed :=
+  ⟨by unfold DowngradeResponse.fields; rfl⟩
+
+@[reducible] noncomputable def DowngradeResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType DowngradeResponse.fields)
+
+structure DowngradeVersionTestRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  Ver' : GoString
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance DowngradeVersionTestRequest.zero_val [GooseExts] : ZeroVal DowngradeVersionTestRequest :=
+  ⟨DowngradeVersionTestRequest.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def DowngradeVersionTestRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"Ver" go.string),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def DowngradeVersionTestRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  DowngradeVersionTestRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_DowngradeVersionTestRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold DowngradeVersionTestRequest.fields DowngradeVersionTestRequest.fieldsUnsealed :=
+  ⟨by unfold DowngradeVersionTestRequest.fields; rfl⟩
+
+@[reducible] noncomputable def DowngradeVersionTestRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType DowngradeVersionTestRequest.fields)
+
+structure StatusRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance StatusRequest.zero_val [GooseExts] : ZeroVal StatusRequest :=
+  ⟨StatusRequest.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def StatusRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def StatusRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  StatusRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_StatusRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold StatusRequest.fields StatusRequest.fieldsUnsealed :=
+  ⟨by unfold StatusRequest.fields; rfl⟩
+
+@[reducible] noncomputable def StatusRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType StatusRequest.fields)
+
+structure StatusResponse [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  Header' : Loc
+  Version' : GoString
+  DbSize' : w64
+  Leader' : w64
+  RaftIndex' : w64
+  RaftTerm' : w64
+  RaftAppliedIndex' : w64
+  Errors' : GoSlice
+  DbSizeInUse' : w64
+  IsLearner' : Bool
+  StorageVersion' : GoString
+  DbSizeQuota' : w64
+  DowngradeInfo' : Loc
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance StatusResponse.zero_val [GooseExts] : ZeroVal StatusResponse :=
+  ⟨StatusResponse.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def StatusResponse.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"Header" (go.GoType.PointerType ResponseHeader.ty)),
+(go.field_decl.FieldDecl go!"Version" go.string),
+(go.field_decl.FieldDecl go!"DbSize" go.int64),
+(go.field_decl.FieldDecl go!"Leader" go.uint64),
+(go.field_decl.FieldDecl go!"RaftIndex" go.uint64),
+(go.field_decl.FieldDecl go!"RaftTerm" go.uint64),
+(go.field_decl.FieldDecl go!"RaftAppliedIndex" go.uint64),
+(go.field_decl.FieldDecl go!"Errors" (go.GoType.SliceType go.string)),
+(go.field_decl.FieldDecl go!"DbSizeInUse" go.int64),
+(go.field_decl.FieldDecl go!"IsLearner" go.bool),
+(go.field_decl.FieldDecl go!"StorageVersion" go.string),
+(go.field_decl.FieldDecl go!"DbSizeQuota" go.int64),
+(go.field_decl.FieldDecl go!"DowngradeInfo" (go.GoType.PointerType DowngradeInfo.ty)),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def StatusResponse.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  StatusResponse.fieldsUnsealed
+
+noncomputable instance equals_unfold_StatusResponse [GooseExts] [GoGlobalContext] :
+    EqualsUnfold StatusResponse.fields StatusResponse.fieldsUnsealed :=
+  ⟨by unfold StatusResponse.fields; rfl⟩
+
+@[reducible] noncomputable def StatusResponse.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType StatusResponse.fields)
+
+structure DowngradeInfo [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  Enabled' : Bool
+  TargetVersion' : GoString
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance DowngradeInfo.zero_val [GooseExts] : ZeroVal DowngradeInfo :=
+  ⟨DowngradeInfo.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def DowngradeInfo.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"Enabled" go.bool),
+(go.field_decl.FieldDecl go!"TargetVersion" go.string),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def DowngradeInfo.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  DowngradeInfo.fieldsUnsealed
+
+noncomputable instance equals_unfold_DowngradeInfo [GooseExts] [GoGlobalContext] :
+    EqualsUnfold DowngradeInfo.fields DowngradeInfo.fieldsUnsealed :=
+  ⟨by unfold DowngradeInfo.fields; rfl⟩
+
+@[reducible] noncomputable def DowngradeInfo.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType DowngradeInfo.fields)
 
 structure AuthEnableRequest [GooseExts] where
   mk ::
@@ -105347,17 +105621,53 @@ noncomputable instance equals_unfold_AuthEnableRequest [GooseExts] [GoGlobalCont
 @[reducible] noncomputable def AuthEnableRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType AuthEnableRequest.fields)
 
-opaque AuthDisableRequest.nonempty_type : NonemptyType.{0}
-def AuthDisableRequest : Type := AuthDisableRequest.nonempty_type.type
-instance AuthDisableRequest.nonempty : Nonempty AuthDisableRequest := AuthDisableRequest.nonempty_type.property
-opaque AuthDisableRequest.zero_val : ZeroVal AuthDisableRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] AuthDisableRequest.zero_val
+structure AuthDisableRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  unknownFields' : GoSlice
+  sizeCache' : w32
 
-opaque AuthStatusRequest.nonempty_type : NonemptyType.{0}
-def AuthStatusRequest : Type := AuthStatusRequest.nonempty_type.type
-instance AuthStatusRequest.nonempty : Nonempty AuthStatusRequest := AuthStatusRequest.nonempty_type.property
-opaque AuthStatusRequest.zero_val : ZeroVal AuthStatusRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] AuthStatusRequest.zero_val
+noncomputable instance AuthDisableRequest.zero_val [GooseExts] : ZeroVal AuthDisableRequest :=
+  ⟨AuthDisableRequest.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def AuthDisableRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def AuthDisableRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  AuthDisableRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_AuthDisableRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold AuthDisableRequest.fields AuthDisableRequest.fieldsUnsealed :=
+  ⟨by unfold AuthDisableRequest.fields; rfl⟩
+
+@[reducible] noncomputable def AuthDisableRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType AuthDisableRequest.fields)
+
+structure AuthStatusRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance AuthStatusRequest.zero_val [GooseExts] : ZeroVal AuthStatusRequest :=
+  ⟨AuthStatusRequest.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def AuthStatusRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def AuthStatusRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  AuthStatusRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_AuthStatusRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold AuthStatusRequest.fields AuthStatusRequest.fieldsUnsealed :=
+  ⟨by unfold AuthStatusRequest.fields; rfl⟩
+
+@[reducible] noncomputable def AuthStatusRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType AuthStatusRequest.fields)
 
 structure AuthenticateRequest [GooseExts] where
   mk ::
@@ -105609,17 +105919,53 @@ noncomputable instance equals_unfold_AuthRoleGetRequest [GooseExts] [GoGlobalCon
 @[reducible] noncomputable def AuthRoleGetRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType AuthRoleGetRequest.fields)
 
-opaque AuthUserListRequest.nonempty_type : NonemptyType.{0}
-def AuthUserListRequest : Type := AuthUserListRequest.nonempty_type.type
-instance AuthUserListRequest.nonempty : Nonempty AuthUserListRequest := AuthUserListRequest.nonempty_type.property
-opaque AuthUserListRequest.zero_val : ZeroVal AuthUserListRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] AuthUserListRequest.zero_val
+structure AuthUserListRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  unknownFields' : GoSlice
+  sizeCache' : w32
 
-opaque AuthRoleListRequest.nonempty_type : NonemptyType.{0}
-def AuthRoleListRequest : Type := AuthRoleListRequest.nonempty_type.type
-instance AuthRoleListRequest.nonempty : Nonempty AuthRoleListRequest := AuthRoleListRequest.nonempty_type.property
-opaque AuthRoleListRequest.zero_val : ZeroVal AuthRoleListRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] AuthRoleListRequest.zero_val
+noncomputable instance AuthUserListRequest.zero_val [GooseExts] : ZeroVal AuthUserListRequest :=
+  ⟨AuthUserListRequest.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def AuthUserListRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def AuthUserListRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  AuthUserListRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_AuthUserListRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold AuthUserListRequest.fields AuthUserListRequest.fieldsUnsealed :=
+  ⟨by unfold AuthUserListRequest.fields; rfl⟩
+
+@[reducible] noncomputable def AuthUserListRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType AuthUserListRequest.fields)
+
+structure AuthRoleListRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance AuthRoleListRequest.zero_val [GooseExts] : ZeroVal AuthRoleListRequest :=
+  ⟨AuthRoleListRequest.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def AuthRoleListRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def AuthRoleListRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  AuthRoleListRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_AuthRoleListRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold AuthRoleListRequest.fields AuthRoleListRequest.fieldsUnsealed :=
+  ⟨by unfold AuthRoleListRequest.fields; rfl⟩
+
+@[reducible] noncomputable def AuthRoleListRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType AuthRoleListRequest.fields)
 
 structure AuthRoleDeleteRequest [GooseExts] where
   mk ::
