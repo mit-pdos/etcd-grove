@@ -44530,12 +44530,27 @@ nothing of grpc's touched; no axiom, `sorry`, opaque, `TrustedCode` or premise a
   second loop's index and element hypotheses renamed (`i1`/`e1` for the first) as `ConfState`'s. `DecodeField` and
   `Decode` take `depth ≥ 3` (an element decoded at `depth - 1`). `PbProposerMessage_ProposalCodecOkLinked.lean` gives
   `wp_PbModelDecode` and `wp_PbModelMergeFrom` for `ProposerMessage`'s `Link`.
-- **Left** (the pb37 lead's to assign): `ProposerMessage` (two `int64`s, an optional `Proposal` (as `RecorderResponse`'s,
-  so at `depth ≥ 4`), an `int64`, a repeated `DecidedSlot`). `RecorderResponse`'s files carry a decoded `Proposal`'s
-  UTF-8 (`qpRrPropOk`, `qpRrPropDecodeInto_ok`); if `ProposerMessage`'s need the same of a decoded
-  `ProposerMessage.Proposal`, it needs a decoded `ClientBatch`'s `Id` and messages UTF-8, which
-  `PbProposerMessage_ClientBatchWire.lean` does not state yet (its `qpPmBatchDecodeC_valid` gives the unknown fields
-  only; its decoder checks both).
+- **`ProposerMessage`** (2026-12-04, helper pb37-h-qpx5, branch `pb37-qpx5/2026-12-04`): `RecorderResponse`'s files with
+  one optional sub-message (`P`, a `ProposerMessage.Proposal`) and three `int64`s (`sender`, `index`, `S`), and
+  `Decisions`' repeated element field (`decidedSlots = 5`, its elements `ProposerMessage.DecidedSlot`s), each file
+  assembled from the two types' and `ProposerMessage.Proposal`'s (scratch `pb37-h-qpx5/gen/`: `mksize.py`, `mkapp.py`,
+  `mkcok.py` and Python splices). The `Proposal` is frozen as `DecideResponse` freezes its elements: its
+  `ClientBatch`es first (`qpPmBatchesDec_freeze`), then its fields (`qpPmPropDecSt_freezeRo`); the carrier holds its
+  `qpPmPropFz` (its `Cells`, its elements' `Fz` included). A content **marshals** iff its `Proposal` marshals and every
+  `DecidedSlot`'s strings are UTF-8 (`qpPmMarshals`). The decoder's validity carries the `Proposal`'s unknown fields at
+  every level and its strings' UTF-8 (`qpPmPropOk`, `qpPmPropDecodeInto_ok`, from `qpPmPropFold_valid`): no lemma that
+  a decoded `ClientBatch`'s `Id` and messages are UTF-8 was needed, since `Unmarshal` and the `PbCodecOk` proof use only
+  the decoded content's `qpPmUfValid` (`qpPmDecodeC_valid`), as `RecorderResponse`'s use only its `.1`. The proofs:
+  `Size` joins the two first `int64`s (`wp_join`), splits on the `Proposal` (its `PbModelSize(cached)` under its
+  witness, `qpPm_pStep`; uncached, its witness kept as `HPw` until the post), joins `S`, then runs `Decisions`' element
+  loop from `qpPmPre`; `Append` normalises the bytes before the `Proposal` (`qpPmB2`), gives the `Proposal`'s
+  `PbModelAppend` its elements' witnesses (`qpPm_propFresh_sub`) and its size bound (`qpPmPAppend_bound`), then
+  `Decisions`' loop from `qpPmPreB` (`qpPmEnc_preB`); `MergeFrom` is `RecorderResponse`'s for the scalars and the
+  `Proposal` (32 goals into the loop, 70 s), then `Decisions`' loop over the content so far (`qpPmMergeAt`).
+  `DecodeField` and `Decode` take `depth ≥ 4` (the `Proposal` decoded at `depth - 1`, which needs 3).
+- **Stage S4 at QuePaxa is complete**: every `Consensus` message and nested type (all 14 of `PbConsensusSchema.lean`)
+  has `PbCodecOk` and `PbOwnedOk` proved and closed in its `…CodecOkLinked.lean` (`#print axioms`: Lean's three).
+  Nothing is registered (`pbModelOf`); wiring them into `PerTypeConsensus.lean`/`Msg.lean` is the pb37 lead's.
 
 
 ## The protobuf boundary's stage S4.3 batch E, the response side: the leaves at every depth, `ResponseOp` and `TxnResponse` (2026-12-03 · #37 S4.3 · branch `pb37-s43e/2026-12-03`, helpers pb37-h-s43e3 and pb37-h-s43e4)
