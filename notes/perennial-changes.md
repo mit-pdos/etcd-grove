@@ -5491,3 +5491,32 @@ Perennial's `GooseLang/NotCrashed.lean` beside `wp_atomic_nc`.
   #80 7402175805).
 - **Needed by.** Upamanyu's ruling (#80): the environment is OS-specific, not core. etcd-grove side: `notes/decisions.md`,
   "The process environment is the Linux extension's state".
+
+## A slice's new capacity is zero: `make3`, `append`, `sliceGrow`, `Value.Grow` (2026-12-04, json-slice)
+
+**Needed by** the encoding/json model's slice route (`unmarshalSlice`, `Unmarshal.spec.3`, posted on
+#85 7411780165): into a nil `*[]*T` it calls `sv.Grow(1)` at the capacity, then `sv.SetLen(sv.Cap())`,
+and decodes element `n` through `unmarshalPtr(sv.Index(n), …)`, which decodes INTO the element if it is
+a non-nil pointer. The spec says each element is a fresh `T`; that needs every element in the grown
+capacity to be nil. Go zeroes it (`growslice` allocates zeroed memory for pointer types), and so does
+Perennial's semantics (`append_slice`'s growth branch is `make3 new_len new_cap`), but no spec says so:
+
+- `wp_slice_make3`'s post has `ownSliceCap V sl` (the capacity past `len` with arbitrary values),
+  where the semantics gives zeros;
+- `wp_slice_append` likewise for the capacity of the new array when `append` grows;
+- `internal.reflectcore.sliceGrow` (`append(s[:cap(s)], make(n-(cap-len))...)[:len]`) and so
+  `SliceGrow`, `reflect.Value.grow`, `reflect.Value.Grow` return `ownSliceCap V s'` only.
+
+So after `Grow(1)` and `SetLen(cap)` the elements past the first are unknown pointers, and the route's
+spec is unprovable at `fce958def`. **The general fix** (a Perennial change on its own, not shaped by
+this proof): a capacity predicate with known contents, `ownSliceCapVals V s vs dq` (`ownSliceCap` is
+`∃ vs`), and posts that give `List.replicate _ (zero_val V)` where the semantics allocates (`make3`;
+`append`'s growth branch; `sliceGrow`'s new part, the old capacity region keeping its values;
+`Value.Grow` when `len + n > cap`). Status: not started; no workaround here (an axiom would be
+trust; the spec cannot be weakened to stale elements without losing what both callers need).
+
+Status (2026-12-04, js2): **done** as Perennial `slice-cap-zero` (`e52e4905b`, queued to land): the
+predicates `ownSliceCapZero V s dq` and `ownSliceCapZeroFrom V s k dq` (`Golang/Theory/Slice.lean`),
+`make3`/`MakeSlice` give the former, `Value.Grow` the latter from the old capacity on. The pin is at it
+on `json-slice/2026-12-04`; the only break here was a name clash (bbolt's `slice_prefix_len`, renamed
+`bbolt_slice_prefix_len`).
