@@ -41,13 +41,13 @@ local macro "fold_member" : tactic => `(tactic| (
   ihave Hm : membership.memberAt m 1 mm $$ [Hid Hpu Hil Hnm Hcu Hpus Hcus]
   · iunfold membership.memberAt
     isplitr; (ipureintro; exact Hmnn)
-    iexists pu, cu; iframe))
+    iexists pu, cu; iframe; try (ipureintro; exact Hpn)))
 
 set_option hygiene false in
 /-- `memberAt m 1 mm` opened into its fields. -/
 local macro "open_member" : tactic => `(tactic| (
   iunfold membership.memberAt at Hm
-  icases Hm with ⟨-, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩))
+  icases Hm with ⟨-, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus, %Hpn⟩))
 
 set_option hygiene false in
 /-- A log line of the added member: the field strings, the slice literal, `Info`. -/
