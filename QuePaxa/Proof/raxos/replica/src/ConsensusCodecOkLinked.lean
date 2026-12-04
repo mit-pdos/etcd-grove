@@ -3,7 +3,7 @@
 step S6 preparation, 2026-12-04; survey rows 39-44): each `*_codecAt` (`EmptyCodec.lean`, `DecideRequestCodec`,
 `DecisionsCodec`, `RecorderResponseCodec`, `DecideResponseCodec`, `ProposerMessageCodec`) with its instance's
 linked contracts (`Pb*CodecOkLinked.lean`). The three replies are closed (#37's freeze laws, or none needed);
-the three requests take their instance's freeze law, #37's to come. A linking module; nothing imports it.
+the three requests use their instance's freeze law (#37's, `PbOwnFreeze.lean`): all six closed. A linking module; nothing imports it.
 -/
 module
 
@@ -19,6 +19,7 @@ public import QuePaxa.Proof.raxos.replica.src.PbDecisionsCodecOkLinked
 public import QuePaxa.Proof.raxos.replica.src.PbRecorderResponseCodecOkLinked
 public import QuePaxa.Proof.raxos.replica.src.PbDecideResponseCodecOkLinked
 public import QuePaxa.Proof.raxos.replica.src.PbProposerMessageCodecOkLinked
+public import QuePaxa.Proof.raxos.replica.src.PbOwnFreeze
 
 @[expose] public section
 
@@ -48,20 +49,20 @@ theorem pbRecorderResponseTU_codecOkE : (pbRecorderResponseTU (GF := GF)).CodecO
 theorem pbDecideResponseTU_codecOkE : (pbDecideResponseTU (GF := GF)).CodecOkE dRespRepEnc :=
   ProtoMsg.codecOkE_of pbQpDecRespC_codecOk_linked pbQpDecRespC_ownedOk_linked pbDecideResponseTU_codecAt
 
-/-- **`DecideRequest`'s request model, restated, is protobuf's codec** (given the instance's freeze law). -/
-theorem pbDecideRequestTU_codecOkE (hfz : qpDecReqFreezeLaw (GF := GF)) :
+/-- **`DecideRequest`'s request model, restated, is protobuf's codec** (closed). -/
+theorem pbDecideRequestTU_codecOkE :
     (pbDecideRequestTU (GF := GF)).CodecOkE dReqReqEnc :=
-  ProtoMsg.codecOkE_of pbQpDecReqC_codecOk_linked pbQpDecReqC_ownedOk_linked (pbDecideRequestTU_codecAt hfz)
+  ProtoMsg.codecOkE_of pbQpDecReqC_codecOk_linked pbQpDecReqC_ownedOk_linked (pbDecideRequestTU_codecAt (fun l c => qpDecReqOwnC_freeze l c ⊤))
 
-/-- **`Decisions`' request model, restated, is protobuf's codec** (given the instance's freeze law). -/
-theorem pbDecisionsTU_codecOkE (hfz : qpDecsFreezeLaw (GF := GF)) :
+/-- **`Decisions`' request model, restated, is protobuf's codec** (closed). -/
+theorem pbDecisionsTU_codecOkE :
     (pbDecisionsTU (GF := GF)).CodecOkE decsReqEnc :=
-  ProtoMsg.codecOkE_of pbQpDecsC_codecOk_linked pbQpDecsC_ownedOk_linked (pbDecisionsTU_codecAt hfz)
+  ProtoMsg.codecOkE_of pbQpDecsC_codecOk_linked pbQpDecsC_ownedOk_linked (pbDecisionsTU_codecAt (fun l c => qpDecsOwnC_freeze l c ⊤))
 
-/-- **`ProposerMessage`'s request model, restated, is protobuf's codec** (given the instance's freeze law). -/
-theorem pbProposerMessageTU_codecOkE (hfz : qpPmFreezeLaw (GF := GF)) :
+/-- **`ProposerMessage`'s request model, restated, is protobuf's codec** (closed). -/
+theorem pbProposerMessageTU_codecOkE :
     (pbProposerMessageTU (GF := GF)).CodecOkE pmReqEnc :=
-  ProtoMsg.codecOkE_of pbQpPmC_codecOk_linked pbQpPmC_ownedOk_linked (pbProposerMessageTU_codecAt hfz)
+  ProtoMsg.codecOkE_of pbQpPmC_codecOk_linked pbQpPmC_ownedOk_linked (pbProposerMessageTU_codecAt (fun l c => qpPmOwnC_freeze l c ⊤))
 
 end linked
 
