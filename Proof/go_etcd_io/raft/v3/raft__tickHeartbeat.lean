@@ -60,7 +60,9 @@ theorem raft.tickHeartbeat.wp_proof
         (TickProgress s s2) ∧
         (∀ s', TickStep s2 s' → TickStep s s')) ∧
         -- (Q8 stage 1 slice 12) the trace mode kept, and the abort
-        s2.gh = s.gh ∧ (s2 = s1 ∨ s2 = { s1 with lt := W64 0 })⌝ ∗
+        s2.gh = s.gh ∧ (s2 = s1 ∨ s2 = { s1 with lt := W64 0 }) ∧
+        -- (session bp6) no follower becomes a non-follower (the tie at the heartbeat's step)
+        (s2.role ≠ .follower → s.role ≠ .follower)⌝ ∗
       "HG" ∷ ((⌜s1 = s⌝ ∗ R.G) ∨ Gm s1) ∗
       "r" ∷ r_ptr ↦ r) with [Hphys Hghost r Hlc2 HG Hgcq]
     as ⟨%s1, %s2, Hphys, Hghost, %Hs1, HG, r⟩
@@ -85,7 +87,7 @@ theorem raft.tickHeartbeat.wp_proof
           iframe Hphys Hghost r
           isplitr
           · ipureintro
-            exact ⟨⟨Hwf, TickProgress.refl _, fun _ h => h⟩, rfl, .inl rfl⟩
+            exact ⟨⟨Hwf, TickProgress.refl _, fun _ h => h⟩, rfl, .inl rfl, fun h => h⟩
           ileft; iframe HG; ipureintro; rfl
         · rw [decide_eq_false Hlt]
           try wp_auto
@@ -97,7 +99,7 @@ theorem raft.tickHeartbeat.wp_proof
           iframe Hphys Hghost r
           isplitr
           · ipureintro
-            exact ⟨⟨Hwf, ⟨Int.le_refl _, PVoteLe.refl _, fun _ h _ => .inl h⟩, fun _ h => h⟩, rfl, .inr rfl⟩
+            exact ⟨⟨Hwf, ⟨Int.le_refl _, PVoteLe.refl _, fun _ h _ => .inl h⟩, fun _ h => h⟩, rfl, .inr rfl, fun h => h⟩
           ileft; iframe HG; ipureintro; rfl
       all_goals
         wp_join_done
@@ -105,7 +107,7 @@ theorem raft.tickHeartbeat.wp_proof
         iframe Hphys Hghost r
         isplitr
         · ipureintro
-          exact ⟨⟨Hwf, TickProgress.refl _, fun _ h => h⟩, rfl, .inl rfl⟩
+          exact ⟨⟨Hwf, TickProgress.refl _, fun _ h => h⟩, rfl, .inl rfl, fun h => h⟩
         ileft; iframe HG; ipureintro; rfl
     · -- (2026-10-17) `checkQuorum` on: `r.Step(&pb.Message{From: new(r.id), Type:
       -- pb.MsgCheckQuorum.Enum()})`, built as the `MsgBeat` below; the leader may step down
@@ -150,7 +152,7 @@ theorem raft.tickHeartbeat.wp_proof
           (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (fun _ => rfl) (by msg_ne)
           (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
           (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
-          (GMode.Pre.of_other (by msg_ne) Hpc (by msg_ne) (by msg_ne) (GMode.Tie.of_eq Htie))
+          (GMode.Pre.of_other (by msg_ne) Hpc (by msg_ne) (by msg_ne) Htie)
           (fun h => absurd h (by msg_ne))
           (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
           (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
@@ -224,7 +226,7 @@ theorem raft.tickHeartbeat.wp_proof
           isplitr
           · ipureintro
             exact ⟨⟨Hwf0, Hcm0, Htr0⟩,
-              NetFrame.ns (NetFrameAk.of_ne (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun _ => trivial) (fun h => absurd h (by msg_ne))) (by msg_ne)), .inl rfl⟩
+              NetFrame.ns (NetFrameAk.of_ne (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun _ => trivial) (fun h => absurd h (by msg_ne))) (by msg_ne)), .inl rfl, fun h hf => ((Htm (by msg_ne)).2.2.2.2.2.2.2 h hf).1.elim (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))⟩
           iright; iexact HG
         · rw [decide_eq_false Hlt]
           try wp_auto
@@ -237,7 +239,7 @@ theorem raft.tickHeartbeat.wp_proof
           isplitr
           · ipureintro
             exact ⟨⟨Hwf0, ⟨Hcm0.commit, Hcm0.vote, Hcm0.queue⟩, Htr0⟩,
-              NetFrame.ns (NetFrameAk.of_ne (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun _ => trivial) (fun h => absurd h (by msg_ne))) (by msg_ne)), .inr rfl⟩
+              NetFrame.ns (NetFrameAk.of_ne (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun _ => trivial) (fun h => absurd h (by msg_ne))) (by msg_ne)), .inr rfl, fun h hf => ((Htm (by msg_ne)).2.2.2.2.2.2.2 h hf).1.elim (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))⟩
           iright; iexact HG
       all_goals
         wp_join_done
@@ -246,16 +248,16 @@ theorem raft.tickHeartbeat.wp_proof
         isplitr
         · ipureintro
           exact ⟨⟨Hwf0, Hcm0, Htr0⟩,
-            NetFrame.ns (NetFrameAk.of_ne (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun _ => trivial) (fun h => absurd h (by msg_ne))) (by msg_ne)), .inl rfl⟩
+            NetFrame.ns (NetFrameAk.of_ne (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun _ => trivial) (fun h => absurd h (by msg_ne))) (by msg_ne)), .inl rfl, fun h hf => ((Htm (by msg_ne)).2.2.2.2.2.2.2 h hf).1.elim (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))⟩
         iright; iexact HG
   · -- the election timeout not passed: the caller's `R.G` kept
     iexists s, s
     iframe Hphys Hghost r
     isplitr
     · ipureintro
-      exact ⟨⟨Hwf, TickProgress.refl _, fun _ h => h⟩, rfl, .inl rfl⟩
+      exact ⟨⟨Hwf, TickProgress.refl _, fun _ h => h⟩, rfl, .inl rfl, fun h => h⟩
     ileft; iframe HG; ipureintro; rfl
-  obtain ⟨⟨Hwf1, Hcm1, Htr⟩, Hgh2, Hs12⟩ := Hs1
+  obtain ⟨⟨Hwf1, Hcm1, Htr⟩, Hgh2, Hs12, Hs1r⟩ := Hs1
   -- no quorum check: the caller's `Gm s` (`"Hskip"`)
   have Hm : ∀ (A : IProp GF) (B : NState → IProp GF) (s s1 : NState),
       (((⌜s1 = s⌝ ∗ A) ∨ B s1) ∗ (A ={⊤}=∗ B s) : IProp GF) ⊢ |={⊤}=> B s1 := by
@@ -339,7 +341,10 @@ theorem raft.tickHeartbeat.wp_proof
         (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
         (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf1
         (GMode.Pre.of_other (by msg_ne) (GMode.Guard.of_nonpre (fun _ => by rw [Hrole]; decide))
-          (by msg_ne) (by msg_ne) (GMode.Tie.of_eq Htie))
+          (by msg_ne) (by msg_ne) (GMode.Tie.of_eq fun dec c0 h0 g hm => by
+            subst hm
+            exact (Htie : g.cfg.cfg = c ∨ BootFol s).resolve_right fun hb =>
+              Hs1r (by rw [Hrole]; decide) hb.1))
         (fun h => absurd h (by msg_ne))
         (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
         (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))

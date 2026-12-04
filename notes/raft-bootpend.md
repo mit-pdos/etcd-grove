@@ -344,3 +344,57 @@ Done in bp5 (all building):
 5. `RawNode__Bootstrap:899`, `RawNode__acceptReady:1433`, `RawNode__readyWithoutAccept:831` (the `toRState … gc`/`iexists`
    plumbing), and the specs `RawNode__readyWithoutAccept`/`__acceptReady` reading `toRState` (`r.cfg` / an `∃ gc`).
 6. Then the three `sorry`s, the regenerations (bp4's step 6) and the gates.
+
+**Session bp6 (2026-12-04; supersedes bp5's plan where they differ).** Branch `raft-bootpend-wip/2026-12-04`.
+
+Done in bp6 (build status at the end of this section):
+- `RoleUp.of_role`, `BootPendR.local_step` (a step keeping the role: `LocalFrame`), `RNTie.bpend_of_nonfol`,
+  `RNTie.gc_eq_nonfol`, `RNTie.of_nb` (the tie at a node not boot-pending), `RNState.with_bpend_false`.
+- **`wp_applyConf_dyn` (and `wp_applyConf_dyn_g`, `TracedNodeRun.lean`) take both arms** (`Hpre`, a disjunction):
+  the regular one (`rs.bpend = false ∧ DynCCPreOp … rs.cfg …`) and the boot one (`rs.bpend = true ∧ rs.capplied = k ∧
+  CCGood rs.cfg ∧ ccStepB op rs.cfg = some cs' ∧ k < D.length ∧ D[k]? = some e ∧ IsConfEnt e ∧ ∃ op' G',
+  effDec dec ds (D.take k) e = some (.apply op') ∧ cfgFold (effDec dec ds) c0 (D.take (k+1)) = some G' ∧
+  (k+1 < bootLen ∨ G' = cs')`). `applyConf_arms` reads them at the ghost part: the ghost configuration `gc` (the
+  decided fold at `capplied`, `RInv.cfg`) steps by the decision to `gc'`, the tracker by the change to `cs'`;
+  `applyConf_arms_mono` adds decisions (the wrappers' `ownStepGhost_absorbM`). The post is
+  `{ rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && decide (k + 1 < bootLen) }`, re-sealed with
+  `ownRawNode_bootPendR` (a follower stays one, `applyCCOkC_frame`). `applyCCOkC_stepR`'s `hc` is needed only at a
+  leader (`s.role = .leader → g.cfg.cfg = c'`). The wrappers `wp_rn_raft_applyConfChange_dyn(_g)` take both arms.
+- `RawNode.ApplyConfChange.spec`'s regular arm takes `rs.bpend = false` (pre-approved; ledger).
+- **The harness scope excludes boot-pending**: `RnCfgIn … ∧ rs.mode.isDyn = true ∧ rs.bpend = false` (ledger entry;
+  new internal premise, reported). In the scoped (`sc = some md`) parts of the `…Abs` proofs `gc = rs.cfg`
+  (`Hgcs`), so the lifted facts (`RecvEndR`, `TransferEndR`, …) stay at the tracker; the reading handed out is
+  `toRState rs' fp s' gc` (`ownRawNodeAt`'s `Hps`). `RnCfgIn.keep`'s `hcf` (and the `rnScopeAt_keep*` lemmas') carries
+  `rs.bpend = false → rs'.bpend = false` (default `⟨rfl, rfl, id⟩`).
+- Moved: `ProposeConfChange`, `InvNodeRun` (net, snapshot and propose branches), `TransferLeaderAbs` (its
+  `transferEndR_of`/`transferRecvEndR_of_*` take `gc`, `hc` at a leader only), `ReadIndexAbs`, `ReportUnreachableAbs`,
+  `CampaignAbs`, `ProposeAbs`.
+
+**Left (bp6's plan, in order).**
+1. **`TickAbs`.** The heartbeat (`wp_tickHeartbeat … (RNMode.toG_cfgEq Hcftie)`) needs the ghost configuration the
+   struct's, and nothing ties the tick function to the role (`TickFnOk`: either function), so at a boot-pending
+   follower the premise cannot be given. Options: (a) `raft.tickHeartbeat.spec` takes `md.Tie c s` (its proof uses
+   the configuration only at a leader: `tickHeartbeat` returns at a non-leader after the check-quorum step, which a
+   follower ignores); (b) a physical invariant `tick = tickHeartbeat → role = leader` (`becomeLeader`/`becomeFollower`
+   set it). (a) is local to two files. The post: `Htk`'s role conjunct (the untraced branch drops it, `-`) gives
+   `BootPendR` through a variant of `BootPendR.pre_step` taking `HupFact s0 s'` (the tick keeps the log). The scoped
+   parts as in `CampaignAbs` (`Hgcs`, `toRState … gc`).
+2. **`StepAbs`** (several branches): `Hgcs`; `toRState … gc` in `HX`/`Hlifted` and the posts (`rw [← Hps, Hgcs md h]`
+   at the lifted proofs); the `BootPendR` pattern at each `ownRawNodeAt_intro` (the `MsgSnap` branch through
+   `SnapStep`'s `PreCandStep`; the pending snapshot gives `BootFol` by itself).
+3. **`RawNode.Advance`** (`RawNode__AdvanceAbs`, `TracedRawNodeAdvance`, `AdvanceAbsStep`): bp5's item 2 unchanged
+   (ledger entry for the pre-approved premise first).
+4. **`node.ApplyConfChange`'s boot arm** (the `sorry` in `node__ApplyConfChange.lean`). The raft level is ready
+   (`wp_rn_raft_applyConfChange_dyn_g` takes both arms). Left: `specRaw`'s dynamic premise and `confcP` become the
+   two arms over `(ds, ca, cfg)` (the boot one with the fold `cfgFold … (ds.take (k+1)) = some G'`, from
+   `confAt γ (k+1) _` by `confAt_decided` and `cfgFold_decs`); `runCfg` gains `rs.bpend = true → rs.capplied = ca`
+   (kept: `runCfg_confc` sets both to `k+1`; `Advance` moves neither in boot-pending by the new premise; the restart
+   starts them equal), which `runCfg_confc`'s boot arm needs for `rs.capplied = k`. **A boot-pending node may take the
+   node API's regular arm** (when the cluster's membership at `k` is the prefix, `confAt γ k (bootPfx k)`: the common
+   case), so `rs.bpend = true` does not exclude it: route it through the raft boot arm, whose `G' = cs'` disjunct it
+   meets (`confAt γ (k+1) m'`, `cs' = stOf m'`); `runCfg_confc` then passes the boot arm whenever `rs.bpend = true`.
+5. **The restart** (bp5's item 4): `rawNodeRestarted` sets `bpend := decide (bootPend …)`; then
+   `NewRawNode_restartAt_impl`'s scoped `HcinR` (`RawNodeStart.lean`, now `rfl` for `bpend = false`) needs
+   `sc = some md → ¬ bootPend …` (a premise of `restartAtSpec`'s scope, ledger) or the harness's own facts.
+6. bp5's item 5 (`Bootstrap`, `acceptReady`, `readyWithoutAccept`: `toRState … gc`/`iexists`), then the three
+   `sorry`s, the regenerations and the gates.

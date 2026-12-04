@@ -375,7 +375,7 @@ abbrev raft.tickHeartbeat.tracedTriple : Prop :=
     (Λ : Option TraceEv → Prop) (bt : Bool),
   NStateWf s → md.Guard s →
   -- (2026-12-04, raft boot-pending route (A)) the configuration tie
-  (∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c) →
+  md.Tie c s →
   s.gh.tr = some γd → s.prevote = false → s.cq = false →
   uint.Z s.term + 1 < traceNumBound → receiptBound GF + γ.reBoot.length ≤ traceNumBound →
   c.learners = ∅ →

@@ -213,7 +213,12 @@ theorem RawNode.ReportUnreachable.traced
       (by first | exact Href.voteLe.1 | exact Hcv.1.voteLe.1 | exact Hvr.1 | omega)
       (logStoreRec_ksn Hsd) (by first | exact Href.commit_mono | exact Hcv.commit | exact Hc) (by first | exact Href.snapQueue | exact Hcv.queue | exact Hcv.1.snapQueue) $$ Hledger
     ihave #Hsloc' := snapLocOk_keep γ id (.inl Hsn) $$ Hsloc
-    iapply ownRawNode_intro_tr γ rn id rs s' cf fp rnv sv hprev steps Hwf' Hin
+    -- (session bp6) a boot-pending node stays one (`RoleUp`)
+    icases ownRawNode_bootPendR γ rs gc fp _ cf rnv.raft' id s'
+        (fun hd hb => BootPendR.pre_step ((Hcftie hd).2.2 hb) rfl Hpcs.2.2 Hc) $$ Hphys Hghost
+      with ⟨%Hbpd, Hphys, Hghost⟩
+    iapply ownRawNode_intro_tr γ rn id rs s' cf fp rnv sv hprev steps
+      (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbpd hd hb) Hwf' Hin
       Hasync (by rw [Ha]; exact Hdlen) (by rw [Hu]; exact Hunp) (by rw [Hsn]; exact Hsnap)
       (stepsOk_mono_le s s' _ Ht1 ⟨Hpv, (logStoreRec_stored Hsd)⟩ Hc Ha (tc_le_of_gh Hgh) Hstok) Htrm' (by rw [Hsg]; exact ⟨Hstor.1, by rw [Hsn1.2, Hgh, ← Hns0.2]; exact Hstor.2⟩)
       (Hpvoff.step rfl rfl Hpre Hgh (by rw [← Htrm', Htrm]; exact Hpvoff.2.2.1) Hpcs

@@ -141,7 +141,7 @@ abbrev raft.tickHeartbeat.untracedEndTriple : Prop :=
   NStateWf s →
   md.Guard s →
   -- (2026-12-04, raft boot-pending route (A)) the configuration tie
-  (∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c) →
+  md.Tie c s →
   s.gh.tr = none →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗

@@ -280,7 +280,7 @@ mode's configuration has none). -/
 theorem RnCfgInBasic.learners {γ : RaftNames} {id : w64} {rs : RNState} {c : CfgM} (Hc : RnCfgInBasic γ id rs)
     (Hm : (rs.mode.isDyn = false → CfgStatic γ c) ∧ (rs.mode.isDyn = true → rs.cfg.cfg = c)) :
     c.learners = ∅ := by
-  rw [← Hm.2 Hc.2.2.2.1]; exact Hc.2.2.2.2
+  rw [← Hm.2 Hc.2.2.2.1]; exact Hc.2.2.2.2.1
 
 /-- A tick's end relation keeps the read-index requests and queues no `MsgSnap`: a campaign's votes,
 a leader's heartbeats. -/
@@ -472,7 +472,7 @@ theorem rnScopeAt_keepIf {γ : RaftNames} {id : w64} (sc : Bool) (rs rs' : RNSta
     (H : sc = true → RnScopeBasic rs s → RnScopeBasic rs' s') (hst : s'.logst.storage = s.logst.storage)
     (hsdr : sc = true → s'.sdr = s.sdr)
     (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg ∧ (rs.bpend = false → rs'.bpend = false) :=
-      by exact ⟨rfl, rfl, id⟩)
+      by exact ⟨rfl, rfl, fun h => h⟩)
     (hk : rs'.k = rs.k := by rfl) :
     rnScopeAt (GF := GF) γ id (basicScope sc) rs s ⊢ rnScopeAt γ id (basicScope sc) rs' s' := by
   cases sc with

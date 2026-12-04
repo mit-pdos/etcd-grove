@@ -818,10 +818,13 @@ theorem RawNode.readyWithoutAccept.wp_proof
   -- scope (`RnScopeBasic`'s `NGhost.xs`), so `XfOk`'s last clause
   have Hscf : ∀ md, sc = some md → rs.delivered ++ ce <+: ps.p.log ∧
       (rs.delivered ++ ce).length ≤ uint.nat ps.p.commit ∧
-      (md.transfer = false → ∀ q ∈ ms1 ++ nonself id ms2, (absMsgOf q.st).isSome) := fun md hsc =>
+      (md.transfer = false → ∀ q ∈ ms1 ++ nonself id ms2, (absMsgOf q.st).isSome) ∧
+      ps.cfg = rs.cfg := fun md hsc =>
     ⟨(Hscf0 md hsc).1, (Hscf0 md hsc).2,
       fun ht q hq => absMsgOf_isSome_of_rel Houtbox q (Hsub q hq)
-        (Hxf.typed_xs ((Hscope md hsc).1.2.2.2.2.2.1 ht) q (Hsub q hq))⟩
+        (Hxf.typed_xs ((Hscope md hsc).1.2.2.2.2.2.1 ht) q (Hsub q hq)),
+      -- (session bp6) the scope's node is not boot-pending: the ghost configuration the tracker
+      by rw [← Hps]; exact RNTie.gc_eq Hcftie (Hscope md hsc).2.1.2.2.2.2 (Hscope md hsc).2.1.2.2.2.1⟩
   isplitl [Hrn Hphys Hghost Hrest Hsteps Hsteps_cap Hce_cap Hrdz Hrntr Hledger Hsc Hdd]
   · iexists s
     isplitl [Hrn Hphys Hghost Hrest Hsteps Hsteps_cap Hce_cap Hrdz Hrntr Hledger Hdd]

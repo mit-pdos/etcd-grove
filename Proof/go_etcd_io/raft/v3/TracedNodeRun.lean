@@ -950,7 +950,7 @@ theorem wp_applyConf_dyn_g
     (dec := effDec dec ds) cs'.cfg id s s' g' Hok (fun hl => by
       show gc'.cfg = cs'.cfg
       cases hb : rs.bpend
-      · rw [Hbp1 (by rw [hb]; rfl)]
+      · rw [Hbp1 (by rw [hb])]
       · have := ((Hcftie hdy).2.2 hb).2.2.2.2.1; rw [hl] at this; cases this)
   have HR := StepR.trans _ _ _ _ _ HR1 HR2
   ihave #Hrecs : □ ∀ (fp' : List EntryM), ⌜fp' = (rOf s g).full.take (k + 1)⌝ -∗

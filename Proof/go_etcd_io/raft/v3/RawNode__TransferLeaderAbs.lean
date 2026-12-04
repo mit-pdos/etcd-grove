@@ -361,8 +361,8 @@ theorem RawNode.TransferLeader.wp_absProof
   have Hip' : uint.nat s'.logst.inprogress = ip + 1 := by rw [Hse]; exact Hip
   have HendR : TransferEndR id ps transferee (toRState rs fp s' gc) := by
     rw [← Hps, Hse]
-    exact transferEndR_of (fun hl => by
-        rw [← Hcfe, RNTie.gc_eq Hcftie Hcin.2.2.2.2 Hcin.2.2.2.1]) (by rw [← Hse]; exact Hpe)
+    exact transferEndR_of (c := cf) (fun hl => by
+        rw [RNTie.gc_eq Hcftie Hcin.2.2.2.2 Hcin.2.2.2.1]; exact Hcfe) (by rw [← Hse]; exact Hpe)
   icases Herr with (%Herr | ⟨%Hc', -⟩)
   · iapply HΦ
     simp only [named]

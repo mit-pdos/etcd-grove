@@ -85,7 +85,7 @@ abbrev raft.tickHeartbeat.untracedTriple : Prop :=
   -- (2026-10-25, T-M M2b) a pre-candidate's campaign guard (until then no pre-candidate)
   md.Guard s →
   -- (2026-12-04, raft boot-pending route (A)) the configuration tie (`raft.tickHeartbeat.spec`'s)
-  (∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c) →
+  md.Tie c s →
   -- (2026-11-09, Q8 stage 0 of `notes/trace-validation-plan.md`) an untraced node: its trace
   -- hooks see a nil logger (`TraceLoggerOkS`)
   s.gh.tr = none →

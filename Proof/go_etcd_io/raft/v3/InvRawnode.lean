@@ -3891,6 +3891,12 @@ theorem RNTie.mono {γ : RaftNames} {rs rs' : RNState} {gc : CCState} {cf cf' : 
   obtain ⟨h1, h2, h3⟩ := h hd
   refine ⟨hc ▸ hcf ▸ h1, fun hb' => hc ▸ h2 (hb ▸ hb'), fun hb' => hbp hd (hb ▸ hb') (h3 (hb ▸ hb'))⟩
 
+/-- (session bp6) The tie carried at a node not boot-pending (the harness scope's `RnCfgIn`). -/
+theorem RNTie.of_nb {γ : RaftNames} {rs rs' : RNState} {gc : CCState} {cf : CfgM} {s s' : NState}
+    (h : RNTie γ rs gc cf s) (hb : rs.bpend = false) (hm : rs'.mode = rs.mode := by rfl)
+    (hc : rs'.cfg = rs.cfg := by rfl) (hb' : rs'.bpend = rs.bpend := by rfl) : RNTie γ rs' gc cf s' :=
+  RNTie.mono h hm hc hb' rfl (fun _ hb2 _ => absurd (hb.symm.trans hb2) Bool.false_ne_true)
+
 /-- `BootPendR` carried to another state with the same configuration index, `applied` at most it,
 the commit index not lower, and a boot-pending follower kept. -/
 theorem BootPendR.mono {γ : RaftNames} {rs rs' : RNState} {s s' : NState} (h : BootPendR γ rs s)
@@ -4338,12 +4344,13 @@ theorem ownStepGhost_bootFull (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64
 /-- (2026-12-04, raft boot-pending session bp5) **A boot-pending follower, from the log**: a follower
 whose `applied` is at most `ca`, short of the bootstrap log, which is committed and all conf entries,
 has a committed conf entry not applied (the bootstrap log's at `ca`), or a snapshot pending. -/
-theorem ownRawNode_bootFol (γ : RaftNames) (md : GMode) (c : CfgM) {V : GSet w64} (r : Loc) (id : w64)
-    (s : NState) (ca : Nat) (hf : s.role = .follower) (hap : uint.nat s.logst.applied ≤ ca)
+theorem ownRawNode_bootUnap (γ : RaftNames) (md : GMode) (c : CfgM) {V : GSet w64} (r : Loc) (id : w64)
+    (s : NState) (ca : Nat) (hap : uint.nat s.logst.applied ≤ ca)
     (hlt : ca < γ.reBoot.length) (hcm : γ.reBoot.length ≤ uint.nat s.logst.committed)
     (hconf : ∀ e ∈ γ.reBoot, IsConfEnt e) :
     ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗ ownStepGhost γ md c id s -∗
-      ⌜BootFol s⌝ ∗ ownRaftPhysCV c V r id s ∗ ownStepGhost γ md c id s := by
+      ⌜(∃ e ∈ unappliedEnts s.logst, IsConfEnt e) ∨ s.logst.snap ≠ none⌝ ∗ ownRaftPhysCV c V r id s ∗
+        ownStepGhost γ md c id s := by
   iintro Hphys Hghost
   icases ownRaftPhysC_log_same c r id s $$ Hphys with ⟨Hlog, Hback⟩
   icases ownRaftLog_committed _ _ $$ Hlog with ⟨%Hcm, Hlog⟩
@@ -4354,7 +4361,7 @@ theorem ownRawNode_bootFol (γ : RaftNames) (md : GMode) (c : CfgM) {V : GSet w6
   ipureintro
   obtain ⟨fp, hlen, tl, htl⟩ := Hx
   by_cases hsn : s.logst.snap = none
-  · refine ⟨hf, .inl ?_⟩
+  · refine .inl ?_
     apply Classical.byContradiction
     intro hno
     have hnc := noConfIn_of_unapplied s.logst fp hlen (Hcm.2 hsn) Hcm.1.2.1
@@ -4362,7 +4369,19 @@ theorem ownRawNode_bootFol (γ : RaftNames) (md : GMode) (c : CfgM) {V : GSet w6
     have he : (fp ++ (s.logst.sents ++ s.logst.uents))[ca]? = some γ.reBoot[ca] := by
       rw [← htl, List.getElem?_append_left hlt]; exact List.getElem?_eq_getElem hlt
     exact hnc ca _ hap (by omega) he (hconf _ (List.getElem_mem hlt))
-  · exact ⟨hf, .inr hsn⟩
+  · exact .inr hsn
+
+theorem ownRawNode_bootFol (γ : RaftNames) (md : GMode) (c : CfgM) {V : GSet w64} (r : Loc) (id : w64)
+    (s : NState) (ca : Nat) (hf : s.role = .follower) (hap : uint.nat s.logst.applied ≤ ca)
+    (hlt : ca < γ.reBoot.length) (hcm : γ.reBoot.length ≤ uint.nat s.logst.committed)
+    (hconf : ∀ e ∈ γ.reBoot, IsConfEnt e) :
+    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗ ownStepGhost γ md c id s -∗
+      ⌜BootFol s⌝ ∗ ownRaftPhysCV c V r id s ∗ ownStepGhost γ md c id s := by
+  iintro Hphys Hghost
+  icases ownRawNode_bootUnap γ md c r id s ca hap hlt hcm hconf $$ Hphys Hghost with ⟨%Hu, Hphys, Hghost⟩
+  iframe Hphys Hghost
+  ipureintro
+  exact ⟨hf, Hu⟩
 
 /-- (session bp5) **`BootPendR` at a step's end**, from the ghost state and the struct there: the
 tracked facts (a follower, the configuration index short of the bootstrap log, which is committed and
@@ -4389,6 +4408,50 @@ theorem ownRawNode_bootPendR (γ : RaftNames) (rs : RNState) (gc : CCState) (fp 
   ipureintro
   intro _ _
   exact ⟨Hapc hd, hlt, hcm, hconf, Hbf⟩
+
+/-- (session bp6) `ownRawNode_bootPendR` after a tick: a non-follower at the end only by `hup`'s
+campaign (`TickStep`'s role clause), which the end state's unapplied conf entry or pending snapshot
+refutes (`ownRawNode_bootUnap`), so the node is still a follower. -/
+theorem ownRawNode_bootPendR_hup (γ : RaftNames) (rs : RNState) (gc : CCState) (fp : List EntryM)
+    (ds : DecMap) (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState)
+    (h : rs.mode.isDyn = true → rs.bpend = true → (s.role ≠ .follower → ∃ s0 : NState, HupFact s0 s) ∧
+      rs.capplied < γ.reBoot.length ∧ γ.reBoot.length ≤ uint.nat s.logst.committed ∧
+      ∀ e ∈ γ.reBoot, IsConfEnt e) :
+    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗ ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) c id s -∗
+      ⌜rs.mode.isDyn = true → rs.bpend = true → BootPendR γ rs s⌝ ∗ ownRaftPhysCV c V r id s ∗
+        ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) c id s := by
+  iintro Hphys Hghost
+  icases ownStepGhost_applied_capplied γ rs.mode rs.capplied gc fp ds c id s $$ Hghost with ⟨%Hapc, Hghost⟩
+  cases hd : rs.mode.isDyn
+  · iframe Hphys Hghost; ipureintro; intro h'; cases h'
+  cases hb : rs.bpend
+  · iframe Hphys Hghost; ipureintro; intro _ h'; cases h'
+  obtain ⟨hr, hlt, hcm, hconf⟩ := h hd hb
+  icases ownRawNode_bootUnap γ _ c r id s rs.capplied (Hapc hd) hlt hcm hconf $$ Hphys Hghost
+    with ⟨%Hu, Hphys, Hghost⟩
+  iframe Hphys Hghost
+  ipureintro
+  intro _ _
+  have hf : s.role = .follower := by
+    apply Classical.byContradiction
+    intro hne
+    obtain ⟨s0, hl, hsn, hcu, -⟩ := hr hne
+    rcases Hu with hu | hs
+    · exact hcu (.inl (by rw [← hl]; exact hu))
+    · exact hs (by rw [hl]; exact hsn)
+  exact ⟨Hapc hd, hlt, hcm, hconf, hf, Hu⟩
+
+/-- (session bp6) The tracked facts for `ownRawNode_bootPendR_hup` after a tick (`TickStep`'s role
+clause, from a boot-pending follower). -/
+theorem BootPendR.tick_step {γ : RaftNames} {rs rs' : RNState} {s s' : NState}
+    (h : BootPendR γ rs s) (hca : rs'.capplied = rs.capplied)
+    (hru : s'.role ≠ .follower → s.role = .follower → ∃ s0 : NState, HupFact s0 s')
+    (hcm : uint.Z s.logst.committed ≤ uint.Z s'.logst.committed) :
+    (s'.role ≠ .follower → ∃ s0 : NState, HupFact s0 s') ∧ rs'.capplied < γ.reBoot.length ∧
+      γ.reBoot.length ≤ uint.nat s'.logst.committed ∧ ∀ e ∈ γ.reBoot, IsConfEnt e := by
+  obtain ⟨-, h2, h3, h4, hf, -⟩ := h
+  refine ⟨fun hne => hru hne hf, hca ▸ h2, ?_, h4⟩
+  have := uint_nat_eq s.logst.committed; have := uint_nat_eq s'.logst.committed; omega
 
 /-- (session bp5) The tracked facts of `BootPendR` after a step that keeps the configuration index:
 a follower stays one (`RoleUp`: it leaves the role only by `hup`, which a boot-pending follower's

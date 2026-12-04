@@ -1517,7 +1517,7 @@ theorem applyConf_arms (γ : RaftNames) (rs : RNState) (dec : CCDec) (c0 : CCSta
     rw [ite_eq_left h4', hd', Option.bind_some] at hf'
     refine ⟨G', by omega, h2', h3', h4', ?_, op', hd', hf', htr, hgd, fun h => ?_, fun _ => hk⟩
     · unfold CfgKeep
-      rw [hk, List.drop_eq_nil_of_le (by simp)]
+      rw [hk, List.drop_eq_nil_of_le (by simp; omega)]
       rfl
     · rw [hb] at h
       simp only [Bool.true_and, decide_eq_false_iff_not] at h
@@ -1692,7 +1692,7 @@ theorem wp_applyConf_dyn
     (dec := effDec dec ds) cs'.cfg id s s' g' Hok (fun hl => by
       show gc'.cfg = cs'.cfg
       cases hb : rs.bpend
-      · rw [Hbp1 (by rw [hb]; rfl)]
+      · rw [Hbp1 (by rw [hb])]
       · have := ((Hcftie hdy).2.2 hb).2.2.2.2.1; rw [hl] at this; cases this)
   have HR := StepR.trans _ _ _ _ _ HR1 HR2
   ihave #Hrecs : □ ∀ (fp' : List EntryM), ⌜fp' = (rOf s g).full.take (k + 1)⌝ -∗
@@ -3000,7 +3000,7 @@ theorem runCfg_advance (γ : NodeNames) (rs : RNState) (t : w64) (ca : Nat)
         { rs with
           steps := [], term := t, capplied := ca, flw := false,
           slent := none, unpersisted := [], delivered := l.dlv,
-          cfg := rs.mode.foldCfg l.decs l.dlv rs.cfg } := by
+          cfg := rs.mode.foldCfg l.decs l.dlv rs.cfg, bpend := false } := by
       unfold advRS; rw [hsl]
     rw [Hadv]
     cases hd : rs.mode.isDyn with
