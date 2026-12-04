@@ -23,6 +23,7 @@ module
 
 public import Proof.google_golang_org.grpc.InvGrpcSrvConn
 public import Proof.google_golang_org.grpc.InvDial
+public import Proof.google_golang_org.grpc.internal.status.Methods
 import all Proof.google_golang_org.grpc.InvGrpcCallLib
 
 @[expose] public section
@@ -459,6 +460,37 @@ theorem cliMdOk_nil : ⊢ cliMdOk (GF := GF) map.nil (∅ : GMap GoString GoSlic
   ileft
   ipureintro
   exact ⟨rfl, GMap.map_size_empty⟩
+
+/-- **`st.Err()` of a read-only status of a code other than `OK`** (`internal/status/status.go:125`:
+`&Error{s: s}`): a fresh `*status.Error` holding it (`status.grpcStatusIs`). What `closeStream`'s
+callers pass after `transportFailure`, `status.New`, `status.Newf`. -/
+theorem status.wp_Status_Err_ro [google_golang_org.grpc.internal.status.Assumptions]
+    (st : Loc) (c : w32) (m : GoString) (hc : c ≠ W32 0) :
+    {{ status.statusAt (GF := GF) st c m }}
+      (App (Val (st @!! go.GoType.PointerType google_golang_org.grpc.internal.status.Status.ty @!!
+        go!"Err")) (Val #()))
+    {{ (e : GoInterface), RET #e; ∃ ei : GoInterfaceOk, ⌜e = GoInterface.ok ei⌝ ∗
+        status.grpcStatusIs ei st c m }} := by
+  wp_start as #Hs
+  (try wp_auto)
+  wp_apply wp_Status_Code_ro st c m $$ Hs
+  (try wp_auto)
+  rw [decide_eq_false hc]
+  (try wp_auto)
+  wp_alloc l as Hl
+  iStructNamed Hl
+  ipersist s
+  (try wp_auto)
+  iapply HΦ
+  iexists ⟨go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty, #l⟩
+  isplitr
+  · ipureintro; rfl
+  unfold status.grpcStatusIs
+  isplitr
+  · ipureintro; rfl
+  iexists l
+  iframe s Hs
+  ipureintro; rfl
 
 end wire
 
