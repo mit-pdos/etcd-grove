@@ -244,3 +244,51 @@ their proofs, and `Results` linking `unmarshalSlice.wp`. No axiom, no linked `so
 
 Left: into a non-nil slice (the model decodes into the old elements in place) is not stated; the total
 `Member.JSONModelUnmarshal` spec and B3 (another session's).
+
+## Status (json-member, 2026-12-04, branch `json-member/2026-12-04`)
+
+**Done (step 1 of the total `Member` decoder; proved, linked in `Net/Proof/models_lab/jsoncodec/Linked.lean`,
+no axiom, `sorry` or trusted text added):** the `jsoncodec` helper statements of #85 7413735027, generalized in
+place to any bytes (ledger 2026-12-04, "`jsoncodec`'s decoding helpers over any bytes"): `Valid` (both
+outcomes, `validL`), `Member`, `String`, `Bool`, `Uint` (`uintRes`), `Digits` (`digitsT`; premise `9 ≤ max` or
+digits in range), and `FoldEq` (new, over Perennial's `strings.EqualFold.spec`, precondition `isPkgInit strings`).
+The old subset forms are corollaries (`DecPlain.lean`: `Valid.spec_ok`, `{Member,String,Bool,Uint,Digits}.spec_plain`)
+that membership's `ConfigChangeContext`/`Member` subset proofs, `QuotedUint` and vr's frame decoders apply.
+Departures from the proposal: `Member` also takes `unqEnd bs (j+1) < len` (the key's string closes, so the
+`SkipSpace` after it is in range); `Digits`/`Uint` take `9 ≤ max` (`Digits`' overflow test `x > (max-d)/10`
+wraps below 9: the model's documented `max >= 9`); `Valid`'s first conjunct is on `scanF` (the word compared).
+
+**Not done: the total `Member.JSONModelUnmarshal` spec.** `Member__JSONModelUnmarshal.spec` is still the
+`memDecode` subset spec. Findings that shape it:
+
+1. **The model is not total on valid JSON** (so no spec can be "an error or a member for any bytes"):
+   jsongen's `jdec_S_string` is `jsoncodec.Stuck()` on a non-empty array decoded into a non-nil slice
+   ("decoding a non-empty array into a non-nil slice"). A repeated URL key reaches it, exact or case-folded:
+   `{"peerURLs":[],"peerURLs":["a"]}`, `{"peerURLs":["a"],"PeerURLs":["b"]}` (real Go decodes these: it reuses
+   the slice). So the total spec needs a premise (the decoding does not reach that point), or a model change
+   (jsongen: decode into a non-nil slice as Go does), which is trusted text and needs a ruling. Go's encoder never
+   repeats a key, so B3 (`memberJson`'s bytes) meets such a premise; #85's `isMemberBootstrapped` (a remote
+   peer's body) would carry it as an assumption about the peer.
+2. `FoldEq` needs `isPkgInit strings`: the `Member` spec (and `UnmarshalMemberPtrPtr.spec`, the slice route's
+   `elemOk`) gain an `isPkgInit` precondition (membership's, which implies `jsoncodec`'s and `strings`').
+
+**Plan (next session).**
+- *Pure decoder* (`Proof/.../membership/JsonDecMemberT.lean`, defs): a transcription of `jdec_Member` over the
+  helpers' pure forms, positions as `Nat`, fuel `bs.length + 1` (each step advances): `memRunT m0 bs : MemOut`,
+  `MemOut := done (st : MemSt) (err : Bool) | stuck`, `MemSt := ⟨m : MemberM, peerNil clientNil : Bool⟩`;
+  `invalid` (`¬ validL bs`) is `done ⟨m0, true, true⟩ true`. Steps: `At` (`skipEnd`, byte), `null` keeps, a
+  non-object sets `err`, `Empty`, then per member `Member` (key `unqFrom`), the exact names, then `FoldEq` in the
+  same order (`strings.equalFold`, classical `if`), the field decoders by `String`/`Bool`/`uintRes`/the array
+  loop (`jdec_S_string`: `null` → nil, `[]` → empty non-nil, non-empty into a non-nil slice → `stuck`, elements
+  `String`'s: `null` keeps `""`, other kinds `TypeErr`), unknown keys skipped by `ValueEnd`, `Next`. Out of range
+  positions or a scan not Done where a helper needs it are `stuck` too (valid input never gets there; a lemma
+  `validL bs → no out-of-range` can come later and shrink the premise to finding 1's case).
+  `memDecodeT m0 bs : Option MemberM := match memRunT … with | done st false => some st.m | _ => none`.
+  `memDecodeT_of_memDecode`: on `memDecode`'s subset they agree (keeps `UnmarshalMemberPtrPtr`'s current users).
+- *Specs/proofs* (each `@` callees: the helper specs above): `jdec_S_string` (array loop invariant: decoded
+  prefix, first error), `jdecMember_Member` (key dispatch, 5 exact + 5 `FoldEq` + skip), `jdec_Member` (member
+  loop with fuel), then the total `Member.JSONModelUnmarshal.spec`, in place: premise `memRunT (memberM0 v) bs ≠
+  stuck` (with the URL lists of `v` nil as now), post `data ↦* bs ∗ ∃ st e, ⌜memRunT … = done st e⌝ ∗
+  memDecPost' p st ∗ ⌜(err = nil) ↔ e = false⌝`, where `memDecPost'` adds the URL lists' nil-ness
+  (`st.peerNil → PeerURLs = nil`, B3 option (b)). Callers: `UnmarshalMemberPtrPtr` (premise `memDecode … = some mm`
+  implies the new premise and `e = false` via `memDecodeT_of_memDecode`), `member_elemOk`.

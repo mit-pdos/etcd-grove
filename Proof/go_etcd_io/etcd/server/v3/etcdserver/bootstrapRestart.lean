@@ -80,7 +80,7 @@ share** (AR-10 graceful rows, 2026-12-03; coordinator-E's OKs #50 7391515618, 73
 `notes/axiom-review/walarea-share-laws.md`, `restartdirs-bootstrap-posts.md`): the contract's pre lends the files at a
 named area with its share (`walAreaHeld`) and the two directories' claims (`srvRestartDirs`), and its post (`bootOkR`,
 whose WAL slot carries the share) gives them back: `bootstrap` only probes the directories (`TouchDirAll`,
-`IsDirWriteable`, which removes its `.touch`) and lends the area to `Reopen`. A stronger pre, so the axiom claims less. -/
+`IsDirWriteable`, which removes its `.touch`) and lends the area to `Reopen`. A stronger pre, so the axiom claims less. (F1, 2026-12-04) The body's steps on the snapshot directory's claim (`snap.snapDirOwn`, inside the invariant `snapDirInvH` the contract lends) are `bootstrapSnapshot`'s (`bootstrap.go:242-285`): `TouchDirAll`'s probe, a regular file's create and remove at `.touch` (`fileutil.go:41,44`, the one name the fact leaves out), and three `RemoveMatchFile`s (`bootstrap.go:251,261,272`; `fileutil.go:178-200`), which only remove. None makes a directory, so the claim's no-directory fact holds after the call as before (`notes/axiom-review/snapdirown-nodir.md`). -/
 -- (AR-10 graceful rows, step 3, 2026-12-03: `walHistH` says nothing is purged, `d.cut = 0`; step 4, the same day) The
 -- contract's pre takes the files nothing purged, maybe torn (`srvFilesRTA`, `walFilesRT`'s `d.cut = 0`; until then
 -- `srvFilesCHA`, no cut), so `bootOkR`'s `wal.restartOk` (the reopened WAL's history purge-free, `walReopened`'s
