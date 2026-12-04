@@ -208,8 +208,8 @@ theorem memberData_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (W' : WalFs.
 variable [go.BasicIntoValInj] in
 /-- (B4 S23, 2026-12-04) **Both areas at a first start's crash, in `memberAreasLeft0`'s form**: `memberWal_crashLeft`
 then `memberData_crashLeft`, joined case by case (each WAL arm fixes `blank`, which the data row shares). From the
-slot's `srvWalKeep`, WAL row `walNoSaveF h blank` and data row before the backend's move `dataKeepF h dd blank false`
-at the old generation `L`, its shared mode and `crashed`, the new generation's `osInv` and the crash rest (nothing
+slot's `srvWalKeep` (whose shared mode the data half reads too), WAL row `walNoSaveF h blank` and data row before the
+backend's move `dataKeepF h dd blank false` at the old generation `L`, its `crashed`, the new generation's `osInv` and the crash rest (nothing
 taken yet): at the new generation, the settled areas of the data directory `dd`; and back, the WAL root's claim on its
 other names, the call permissions of every root but the two areas', and the crash rest with both areas' files taken,
 switched. -/
@@ -223,7 +223,6 @@ theorem memberAreas_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bo
     letI := h.ext; letI := h.semOk; letI := h.has;
     ⊢ srvWalKeep (hG := ⟨G, etcd_dist.atCtx L⟩) h -∗ walNoSaveF (hG := ⟨G, etcd_dist.atCtx L⟩) h blank -∗
       dataKeepF (hG := ⟨G, etcd_dist.atCtx L⟩) h dd blank false -∗
-      Fs.osSharedInv (L := etcd_dist.atCtx L) h.R -∗
       crashed (hC := (etcd_dist.atCtx L).goose_crashGS) -∗
       Fs.osInv (L := etcd_dist.atCtx L') -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
@@ -239,7 +238,11 @@ theorem memberAreas_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bo
         Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
           D1 true V' := by
   letI := h.ext; letI := h.semOk; letI := h.has
-  iintro Hk Hrow Hdk #Hsi Hcr #Hos Hrest
+  iintro Hk Hrow Hdk Hcr #Hos Hrest
+  iunfold srvWalKeep at Hk
+  icases Hk with ⟨Hi, Hc, #Hsi⟩
+  ihave Hk : srvWalKeep (hG := ⟨G, etcd_dist.atCtx L⟩) h $$ [Hi Hc]
+  · iunfold srvWalKeep; iframe Hi Hc Hsi
   imod memberWal_crashLeft L L' h blank (srvWalDirOf dd) hNT hp Q hQ V' [] (by simp) hr hrb henc E hE hE' $$
     Hk Hrow Hcr Hos Hrest
     with ⟨%W', %D', Hw, Hjr, Hall, #Hsh, #Hab, Hperms, %hfs, Hrest⟩
