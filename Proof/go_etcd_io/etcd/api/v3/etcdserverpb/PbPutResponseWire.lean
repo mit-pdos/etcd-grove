@@ -792,6 +792,110 @@ theorem putRespDecodeC_valid {bs : List w8} {c : PutRespC} (h : putRespDecodeC b
       refine ⟨?_, hv.1, hv.2⟩
       simpa [putRespEmpty] using Wire.decode_ufWire (ks := p.1) (uf := p.2) (by rw [hd])
 
+
+theorem putRespFoldD_some (d : Nat) (ks : List (Nat × Wire.FVal)) :
+    ∀ oc x, putRespFoldD d oc ks = some x → putRespFold oc ks = some x := by
+  induction ks with
+  | nil => intro oc x h; exact h
+  | cons p ks ih =>
+    intro oc x h
+    simp only [putRespFoldD, putRespFold, List.foldl_cons] at h ⊢
+    cases oc with
+    | none =>
+      have := putRespFoldD_none d ks
+      simp only [putRespFoldD] at this
+      simp [this] at h
+    | some c =>
+      simp only [Option.bind_some] at h ⊢
+      cases ha : putRespApplyKD d c p with
+      | none =>
+        rw [ha] at h
+        have := putRespFoldD_none d ks
+        simp only [putRespFoldD] at this
+        rw [this] at h; cases h
+      | some c1 =>
+        rw [ha] at h
+        rw [putRespApplyKD_some ha]
+        exact ih _ _ h
+
+/-- **What `PbModelDecode` at a depth decodes, the depth-free decoder decodes** (it fails more, never
+differently). -/
+theorem putRespDecodeD_some {d : Nat} {c x : _} {bs : List w8} (h : putRespDecodeD d c bs = some x) :
+    putRespDecodeInto c bs = some x := by
+  rcases d with _ | d
+  · simp [putRespDecodeD] at h
+  simp only [putRespDecodeD, putRespDecodeW] at h
+  unfold putRespDecodeInto
+  cases hd : Wire.decode putRespSchema bs with
+  | none => simp [hd] at h
+  | some p =>
+    simp only [hd, Option.bind_some] at h ⊢
+    cases hf : putRespFoldD d (some c) p.1 with
+    | none => simp [hf] at h
+    | some y =>
+      rw [hf] at h
+      rw [putRespFoldD_some d p.1 _ _ hf]
+      exact h
+
+/-! ## The depth a `PutResponse` needs -/
+
+/-- **The nesting of a `PutResponse`**, itself included: 2 if it holds a sub-message, else 1 (the decoder's depth it
+needs, `putRespDecodeD_enc`). -/
+def putRespDepth (c : PutRespC) : Nat := if c.header.isSome || c.prevKv.isSome then 2 else 1
+
+theorem putRespFoldD_other (d : Nat) (ks : List (Nat × Wire.FVal))
+    (hn : ∀ p ∈ ks, ¬ ((p.1 = 1 ∨ p.1 = 2) ∧ p.2.wt = 2)) :
+    ∀ oc, putRespFoldD d oc ks = putRespFold oc ks := by
+  induction ks with
+  | nil => intro oc; rfl
+  | cons p ks ih =>
+    intro oc
+    simp only [putRespFoldD, putRespFold, List.foldl_cons] at ih ⊢
+    have e : (fun c => putRespApplyKD d c p) = (fun c => putRespApplyK c p) := by
+      funext c
+      obtain ⟨n, v⟩ := p
+      exact putRespApplyKD_other d c n v (hn _ (List.mem_cons_self ..))
+    rw [show oc.bind (putRespApplyKD d · p) = oc.bind (putRespApplyK · p) from congrArg _ e]
+    exact ih (fun q hq => hn q (List.mem_cons_of_mem _ hq)) _
+
+theorem mem_boolF_fst {n : Nat} {b : Bool} {p : Nat × Wire.FVal} (h : p ∈ boolF n b) : p.1 = n := by
+  unfold boolF at h; split at h <;> simp_all
+
+theorem mem_varF_fst {n v : Nat} {p : Nat × Wire.FVal} (h : p ∈ varF n v) : p.1 = n := by
+  unfold varF at h; split at h <;> simp_all
+
+theorem putRespRecs_other (c : PutRespC) (h : (c.header.isSome || c.prevKv.isSome) = false) :
+    ∀ p ∈ putRespRecs c, ¬ ((p.1 = 1 ∨ p.1 = 2) ∧ p.2.wt = 2) := by
+  simp only [Bool.or_eq_false_iff, Option.isSome_eq_false_iff, Option.isNone_iff_eq_none, Bool.not_eq_false',
+    List.isEmpty_iff] at h
+  obtain ⟨h1, h2⟩ := h
+  intro p hp
+  simp only [putRespRecs, h1, h2, Wire.optF, List.map_nil, List.nil_append, List.append_nil,
+    List.mem_append] at hp
+  first
+    | (simp at hp)
+    | (have := mem_varF_fst hp; omega)
+    | (rcases hp with hp | hp <;> first | (have := mem_boolF_fst hp; omega) | (have := mem_varF_fst hp; omega))
+
+/-- **`PbModelDecode` at a depth its nesting allows decodes the encoding back.** -/
+theorem putRespDecodeD_enc (d : Nat) (c : PutRespC) (hu : putRespUfValid c) (hs : putRespSize c < 2 ^ 63) (hd : putRespDepth c ≤ d) :
+    putRespDecodeD d putRespEmpty (putRespEnc c) = some c := by
+  obtain ⟨d, rfl⟩ : ∃ d', d = d' + 1 := ⟨d - 1, by unfold putRespDepth at hd; split at hd <;> omega⟩
+  rcases d with _ | d
+  · have hh : (c.header.isSome || c.prevKv.isSome) = false := by
+      unfold putRespDepth at hd
+      cases hx : (c.header.isSome || c.prevKv.isSome) <;> simp_all
+    have e := putRespDecodeC_enc c hu hs
+    simp only [putRespDecodeC, putRespDecodeInto] at e
+    simp only [putRespDecodeD, putRespDecodeW]
+    rw [← e]
+    unfold putRespEnc
+    rw [Wire.decode_encode (putRespRecs_ok c hs) hu.1]
+    simp only [Option.bind_some]
+    rw [putRespFoldD_other 0 _ (putRespRecs_other c hh)]
+  · rw [show d + 1 + 1 = d + 2 from rfl, putRespDecodeD_succ_succ]
+    exact putRespDecodeC_enc c hu hs
+
 end EtcdPb
 end EtcdGrove
 end Perennial

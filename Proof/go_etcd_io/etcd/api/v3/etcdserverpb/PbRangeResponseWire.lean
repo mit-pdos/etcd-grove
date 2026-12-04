@@ -836,6 +836,104 @@ theorem rangeRespDecodeC_valid {bs : List w8} {c : RangeRespC} (h : rangeRespDec
       refine ⟨?_, hv.1, hv.2⟩
       simpa [rangeRespEmpty] using Wire.decode_ufWire (ks := p.1) (uf := p.2) (by rw [hd])
 
+
+theorem rangeRespFoldD_some (d : Nat) (ks : List (Nat × Wire.FVal)) :
+    ∀ oc x, rangeRespFoldD d oc ks = some x → rangeRespFold oc ks = some x := by
+  induction ks with
+  | nil => intro oc x h; exact h
+  | cons p ks ih =>
+    intro oc x h
+    simp only [rangeRespFoldD, rangeRespFold, List.foldl_cons] at h ⊢
+    cases oc with
+    | none =>
+      have := rangeRespFoldD_none d ks
+      simp only [rangeRespFoldD] at this
+      simp [this] at h
+    | some c =>
+      simp only [Option.bind_some] at h ⊢
+      cases ha : rangeRespApplyKD d c p with
+      | none =>
+        rw [ha] at h
+        have := rangeRespFoldD_none d ks
+        simp only [rangeRespFoldD] at this
+        rw [this] at h; cases h
+      | some c1 =>
+        rw [ha] at h
+        rw [rangeRespApplyKD_some ha]
+        exact ih _ _ h
+
+/-- **What `PbModelDecode` at a depth decodes, the depth-free decoder decodes** (it fails more, never
+differently). -/
+theorem rangeRespDecodeD_some {d : Nat} {c x : _} {bs : List w8} (h : rangeRespDecodeD d c bs = some x) :
+    rangeRespDecodeInto c bs = some x := by
+  rcases d with _ | d
+  · simp [rangeRespDecodeD] at h
+  simp only [rangeRespDecodeD, rangeRespDecodeW] at h
+  unfold rangeRespDecodeInto
+  cases hd : Wire.decode rangeRespSchema bs with
+  | none => simp [hd] at h
+  | some p =>
+    simp only [hd, Option.bind_some] at h ⊢
+    cases hf : rangeRespFoldD d (some c) p.1 with
+    | none => simp [hf] at h
+    | some y =>
+      rw [hf] at h
+      rw [rangeRespFoldD_some d p.1 _ _ hf]
+      exact h
+
+/-! ## The depth a `RangeResponse` needs -/
+
+/-- **The nesting of a `RangeResponse`**, itself included: 2 if it holds a sub-message, else 1 (the decoder's depth it
+needs, `rangeRespDecodeD_enc`). -/
+def rangeRespDepth (c : RangeRespC) : Nat := if c.header.isSome || !c.kvs.isEmpty then 2 else 1
+
+theorem rangeRespFoldD_other (d : Nat) (ks : List (Nat × Wire.FVal))
+    (hn : ∀ p ∈ ks, ¬ ((p.1 = 1 ∨ p.1 = 2) ∧ p.2.wt = 2)) :
+    ∀ oc, rangeRespFoldD d oc ks = rangeRespFold oc ks := by
+  induction ks with
+  | nil => intro oc; rfl
+  | cons p ks ih =>
+    intro oc
+    simp only [rangeRespFoldD, rangeRespFold, List.foldl_cons] at ih ⊢
+    have e : (fun c => rangeRespApplyKD d c p) = (fun c => rangeRespApplyK c p) := by
+      funext c
+      obtain ⟨n, v⟩ := p
+      exact rangeRespApplyKD_other d c n v (hn _ (List.mem_cons_self ..))
+    rw [show oc.bind (rangeRespApplyKD d · p) = oc.bind (rangeRespApplyK · p) from congrArg _ e]
+    exact ih (fun q hq => hn q (List.mem_cons_of_mem _ hq)) _
+
+theorem rangeRespRecs_other (c : RangeRespC) (h : (c.header.isSome || !c.kvs.isEmpty) = false) :
+    ∀ p ∈ rangeRespRecs c, ¬ ((p.1 = 1 ∨ p.1 = 2) ∧ p.2.wt = 2) := by
+  simp only [Bool.or_eq_false_iff, Option.isSome_eq_false_iff, Option.isNone_iff_eq_none, Bool.not_eq_false',
+    List.isEmpty_iff] at h
+  obtain ⟨h1, h2⟩ := h
+  intro p hp
+  simp only [rangeRespRecs, h1, h2, Wire.optF, kvRepF, List.map_nil, List.nil_append, List.append_nil,
+    List.mem_append] at hp
+  first
+    | (simp at hp)
+    | (have := mem_varF_fst hp; omega)
+    | (rcases hp with hp | hp <;> first | (have := mem_boolF_fst hp; omega) | (have := mem_varF_fst hp; omega))
+
+/-- **`PbModelDecode` at a depth its nesting allows decodes the encoding back.** -/
+theorem rangeRespDecodeD_enc (d : Nat) (c : RangeRespC) (hu : rangeRespUfValid c) (hs : rangeRespSize c < 2 ^ 63) (hd : rangeRespDepth c ≤ d) :
+    rangeRespDecodeD d rangeRespEmpty (rangeRespEnc c) = some c := by
+  obtain ⟨d, rfl⟩ : ∃ d', d = d' + 1 := ⟨d - 1, by unfold rangeRespDepth at hd; split at hd <;> omega⟩
+  rcases d with _ | d
+  · have hh : (c.header.isSome || !c.kvs.isEmpty) = false := by
+      unfold rangeRespDepth at hd
+      cases hx : (c.header.isSome || !c.kvs.isEmpty) <;> simp_all
+    have e := rangeRespDecodeC_enc c hu hs
+    simp only [rangeRespDecodeC, rangeRespDecodeInto] at e
+    simp only [rangeRespDecodeD, rangeRespDecodeW]
+    rw [← e]
+    unfold rangeRespEnc
+    rw [Wire.decode_encode (rangeRespRecs_ok c hs) hu.1]
+    simp only [Option.bind_some]
+    rw [rangeRespFoldD_other 0 _ (rangeRespRecs_other c hh)]
+  · rw [show d + 1 + 1 = d + 2 from rfl, rangeRespDecodeD_succ_succ]
+    exact rangeRespDecodeC_enc c hu hs
+
 end EtcdPb
 end EtcdGrove
 end Perennial

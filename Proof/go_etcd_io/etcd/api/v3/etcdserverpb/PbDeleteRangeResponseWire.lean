@@ -873,6 +873,104 @@ theorem delRangeRespDecodeC_valid {bs : List w8} {c : DelRangeRespC} (h : delRan
       refine ⟨?_, hv.1, hv.2⟩
       simpa [delRangeRespEmpty] using Wire.decode_ufWire (ks := p.1) (uf := p.2) (by rw [hd])
 
+
+theorem delRangeRespFoldD_some (d : Nat) (ks : List (Nat × Wire.FVal)) :
+    ∀ oc x, delRangeRespFoldD d oc ks = some x → delRangeRespFold oc ks = some x := by
+  induction ks with
+  | nil => intro oc x h; exact h
+  | cons p ks ih =>
+    intro oc x h
+    simp only [delRangeRespFoldD, delRangeRespFold, List.foldl_cons] at h ⊢
+    cases oc with
+    | none =>
+      have := delRangeRespFoldD_none d ks
+      simp only [delRangeRespFoldD] at this
+      simp [this] at h
+    | some c =>
+      simp only [Option.bind_some] at h ⊢
+      cases ha : delRangeRespApplyKD d c p with
+      | none =>
+        rw [ha] at h
+        have := delRangeRespFoldD_none d ks
+        simp only [delRangeRespFoldD] at this
+        rw [this] at h; cases h
+      | some c1 =>
+        rw [ha] at h
+        rw [delRangeRespApplyKD_some ha]
+        exact ih _ _ h
+
+/-- **What `PbModelDecode` at a depth decodes, the depth-free decoder decodes** (it fails more, never
+differently). -/
+theorem delRangeRespDecodeD_some {d : Nat} {c x : _} {bs : List w8} (h : delRangeRespDecodeD d c bs = some x) :
+    delRangeRespDecodeInto c bs = some x := by
+  rcases d with _ | d
+  · simp [delRangeRespDecodeD] at h
+  simp only [delRangeRespDecodeD, delRangeRespDecodeW] at h
+  unfold delRangeRespDecodeInto
+  cases hd : Wire.decode delRangeRespSchema bs with
+  | none => simp [hd] at h
+  | some p =>
+    simp only [hd, Option.bind_some] at h ⊢
+    cases hf : delRangeRespFoldD d (some c) p.1 with
+    | none => simp [hf] at h
+    | some y =>
+      rw [hf] at h
+      rw [delRangeRespFoldD_some d p.1 _ _ hf]
+      exact h
+
+/-! ## The depth a `DeleteRangeResponse` needs -/
+
+/-- **The nesting of a `DeleteRangeResponse`**, itself included: 2 if it holds a sub-message, else 1 (the decoder's depth it
+needs, `delRangeRespDecodeD_enc`). -/
+def delRangeRespDepth (c : DelRangeRespC) : Nat := if c.header.isSome || !c.prevKvs.isEmpty then 2 else 1
+
+theorem delRangeRespFoldD_other (d : Nat) (ks : List (Nat × Wire.FVal))
+    (hn : ∀ p ∈ ks, ¬ ((p.1 = 1 ∨ p.1 = 3) ∧ p.2.wt = 2)) :
+    ∀ oc, delRangeRespFoldD d oc ks = delRangeRespFold oc ks := by
+  induction ks with
+  | nil => intro oc; rfl
+  | cons p ks ih =>
+    intro oc
+    simp only [delRangeRespFoldD, delRangeRespFold, List.foldl_cons] at ih ⊢
+    have e : (fun c => delRangeRespApplyKD d c p) = (fun c => delRangeRespApplyK c p) := by
+      funext c
+      obtain ⟨n, v⟩ := p
+      exact delRangeRespApplyKD_other d c n v (hn _ (List.mem_cons_self ..))
+    rw [show oc.bind (delRangeRespApplyKD d · p) = oc.bind (delRangeRespApplyK · p) from congrArg _ e]
+    exact ih (fun q hq => hn q (List.mem_cons_of_mem _ hq)) _
+
+theorem delRangeRespRecs_other (c : DelRangeRespC) (h : (c.header.isSome || !c.prevKvs.isEmpty) = false) :
+    ∀ p ∈ delRangeRespRecs c, ¬ ((p.1 = 1 ∨ p.1 = 3) ∧ p.2.wt = 2) := by
+  simp only [Bool.or_eq_false_iff, Option.isSome_eq_false_iff, Option.isNone_iff_eq_none, Bool.not_eq_false',
+    List.isEmpty_iff] at h
+  obtain ⟨h1, h2⟩ := h
+  intro p hp
+  simp only [delRangeRespRecs, h1, h2, Wire.optF, kvRepF, List.map_nil, List.nil_append, List.append_nil,
+    List.mem_append] at hp
+  first
+    | (simp at hp)
+    | (have := mem_varF_fst hp; omega)
+    | (rcases hp with hp | hp <;> first | (have := mem_boolF_fst hp; omega) | (have := mem_varF_fst hp; omega))
+
+/-- **`PbModelDecode` at a depth its nesting allows decodes the encoding back.** -/
+theorem delRangeRespDecodeD_enc (d : Nat) (c : DelRangeRespC) (hu : delRangeRespUfValid c) (hs : delRangeRespSize c < 2 ^ 63) (hd : delRangeRespDepth c ≤ d) :
+    delRangeRespDecodeD d delRangeRespEmpty (delRangeRespEnc c) = some c := by
+  obtain ⟨d, rfl⟩ : ∃ d', d = d' + 1 := ⟨d - 1, by unfold delRangeRespDepth at hd; split at hd <;> omega⟩
+  rcases d with _ | d
+  · have hh : (c.header.isSome || !c.prevKvs.isEmpty) = false := by
+      unfold delRangeRespDepth at hd
+      cases hx : (c.header.isSome || !c.prevKvs.isEmpty) <;> simp_all
+    have e := delRangeRespDecodeC_enc c hu hs
+    simp only [delRangeRespDecodeC, delRangeRespDecodeInto] at e
+    simp only [delRangeRespDecodeD, delRangeRespDecodeW]
+    rw [← e]
+    unfold delRangeRespEnc
+    rw [Wire.decode_encode (delRangeRespRecs_ok c hs) hu.1]
+    simp only [Option.bind_some]
+    rw [delRangeRespFoldD_other 0 _ (delRangeRespRecs_other c hh)]
+  · rw [show d + 1 + 1 = d + 2 from rfl, delRangeRespDecodeD_succ_succ]
+    exact delRangeRespDecodeC_enc c hu hs
+
 end EtcdPb
 end EtcdGrove
 end Perennial
