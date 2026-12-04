@@ -8,6 +8,19 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `grpcInit` does not say what `errIllegalHeaderWrite` holds, which the server stream's `SendHeader` returns (#81 stage A11, helper sa4 of the grpc lead)
+
+- **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
+  `isPkgInit grpc`; its proof is grpc's generated initializer (`etc/gen-init.py`, main tree and QuePaxa).
+- **Defect.** `SendHeader` (the grpc model's `model_transport.go`) returns the package variable
+  `errIllegalHeaderWrite` when the header was already sent (reachable: `Write` checks `headerSent` under `hdrMu`, then
+  releases it before calling `SendHeader(nil)`); with no fact for its cell, no proof can load it.
+- **Evidence.** The stage A11 proof of `serverTransportStream.SendHeader`.
+- **Change.** `grpcInit` gains, read-only for good, `∃ e, errIllegalHeaderWrite ↦□ e` with `e` not nil, carrying a
+  gRPC status (`hasGRPCStatus`) and a `*status.Error` pointer (`status.Error(codes.Internal, …)`'s post; its translated
+  initializer, never written after it). Inserted before the `defaultServerOptions` conjunct; `NewServer`'s pattern
+  shifted. No axiom, sorry or opaque.
+- **Decision.** The grpc lead (lead 4), approval (1) of 2026-12-04 for A11-A13.
 ## 2026-12-04: `srvTransIs` does not say what the served connection's stats handler is, which the server stream's `writeHeaderLocked` and `WriteStatus` call (#81 stage A11-A13, helper sa4 of the grpc lead)
 
 - **Spec.** `Proof/google_golang_org/grpc/InvGrpcSrvConn.lean` (`srvTransIs`, read by the server transport's specs:

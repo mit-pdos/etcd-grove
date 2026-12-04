@@ -5488,6 +5488,24 @@ _G['finish'][_i:_i] = ([l for x in ['errStreamDone', 'errHeaderListTooLarge', 'e
                        ['isplitl []', '· iexists _; iframe Hhttp2ErrConvTab Shttp2ErrConvTab',
                         'isplitl []', '· iexact HgrpcStatusDetailsBinHeader'])
 
+# (#81 stage A11, helper sa4, 2026-12-04; approved by the grpc lead) and, read-only for good,
+# `errIllegalHeaderWrite`'s `*status.Error` (its `status.Error` post's pure part), which `SendHeader` returns
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 stage A11, 2026-12-04)
+`errIllegalHeaderWrite` holds a non-nil `*status.Error` with a gRPC status, read-only for good;
+`resolver`'s registry is frozen''')
+assert '(#81 stage A11, 2026-12-04)' in _G['doc']
+_G['before']['errIllegalHeaderWrite'] = [
+    'try wp_auto',
+    'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rerrIllegalHeaderWrite '
+    '⟨%HneIHW, -, -, %HtyIHW, %HlIHW, -, %HgsIHW⟩',
+    '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist HerrIllegalHeaderWrite']
+_i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
+_G['finish'][_i:_i] = ['isplitl []',
+                       '· iexists _; iframe HerrIllegalHeaderWrite; ipureintro; '
+                       'exact ⟨HneIHW, HgsIHW, fun ii h => ⟨HtyIHW ii h, HlIHW ii h⟩⟩']
+
 _GIC = SPECIAL['google_golang_org.grpc.internal']
 _GIC['alloc_types'].update({'KeepaliveMinPingTime': 'w64', 'KeepaliveMinServerPingTime': 'w64',
                             'GRPCResolverSchemeExtraMetadata': 'GoString', 'UserSetDefaultScheme': 'Bool',

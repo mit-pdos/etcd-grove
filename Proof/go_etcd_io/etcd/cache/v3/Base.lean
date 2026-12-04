@@ -830,7 +830,10 @@ codes (`grpcTransportFailureCodes`, none `OK`), which `transportFailure` indexes
 translated initializers, never written after them). (#81 group C, 2026-12-04, second) And
 `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame` hold their `*errorString`s (with their
 messages), `http2ErrConvTab` its literal's codes (`grpcHttp2ErrConvTab`) and `grpcStatusDetailsBinHeader`
-its constant, read by the client stream's `Write`, reader, `handleRSTStream` and `operateHeaders`. -/
+its constant, read by the client stream's `Write`, reader, `handleRSTStream` and `operateHeaders`. (#81 stage A11,
+2026-12-04) And `errIllegalHeaderWrite` holds a non-nil `*status.Error` carrying a gRPC status
+(`status.Error(codes.Internal, …)`, its translated initializer, never written after it), which the server
+stream's `SendHeader` returns. -/
 abbrev grpcInit : IProp GF :=
   iprop(globalAddr google_golang_org.grpc.EnableTracing ↦□ false ∗
     globalAddr google_golang_org.grpc.metadataFromOutgoingContextRaw ↦□
@@ -873,6 +876,9 @@ abbrev grpcInit : IProp GF :=
     (∃ sl : GoSlice, globalAddr google_golang_org.grpc.http2ErrConvTab ↦□ sl ∗
       sl ↦*□ grpcHttp2ErrConvTab) ∗
     globalAddr google_golang_org.grpc.grpcStatusDetailsBinHeader ↦□ (go!"grpc-status-details-bin" : GoString) ∗
+    (∃ e : GoInterface, globalAddr google_golang_org.grpc.errIllegalHeaderWrite ↦□ e ∗
+      ⌜e ≠ GoInterface.nil ∧ hasGRPCStatus e ∧ ∀ ii, e = GoInterface.ok ii →
+        ii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty ∧ ∃ l : Loc, ii.v = #l⌝) ∗
     ∃ dso : google_golang_org.grpc.serverOptions,
       globalAddr google_golang_org.grpc.defaultServerOptions ↦□ dso ∗ ⌜grpcDefaultSrvOpts dso⌝)
 
