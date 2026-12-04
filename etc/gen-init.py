@@ -6939,8 +6939,13 @@ def gen_table(p, path):
     L += ['',
           '/-- `get_is_pkg_init` for the program: a package\'s entry in `pkgInitTable`. -/',
           'def getIsPkgInit (s : GoString) : IProp GF :=',
-          '  ((pkgInitTable (GF := GF)).lookup s).getD iprop(True)', '',
-          f'theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.{p} (getIsPkgInit (GF := GF)) := by']
+          '  ((pkgInitTable (GF := GF)).lookup s).getD iprop(True)', '']
+    # (#81 K-a1, 2026-12-04) each entry's `rfl` is a lookup in the table, so the proof is quadratic in
+    # its size: k8s/all's 280 packages pass the default heartbeats, k8s/dist's 289 (since
+    # `encoding/proto` imports `protoadapt`) did not
+    if len(order) > 250:
+        L.append('set_option maxHeartbeats 1000000 in')
+    L += [f'theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.{p} (getIsPkgInit (GF := GF)) := by']
     names = {q: f'h{i}' for i, q in enumerate(order)}
     for q in order:
         deps = pkginfo_imports(q)

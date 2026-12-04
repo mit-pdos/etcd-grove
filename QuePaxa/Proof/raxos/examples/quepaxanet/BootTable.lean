@@ -160,6 +160,8 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_google_golang_org_grpc_internal_mem : G pkg_id.google_golang_org.grpc.internal.mem = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.mem
   e_google_golang_org_grpc_mem : G pkg_id.google_golang_org.grpc.mem = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.mem
   e_google_golang_org_grpc_encoding : G pkg_id.google_golang_org.grpc.encoding = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.encoding
+  e_google_golang_org_protobuf_runtime_protoiface : G pkg_id.google_golang_org.protobuf.runtime.protoiface = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.runtime.protoiface
+  e_google_golang_org_protobuf_protoadapt : G pkg_id.google_golang_org.protobuf.protoadapt = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.protoadapt
   e_google_golang_org_grpc_encoding_proto : G pkg_id.google_golang_org.grpc.encoding.proto = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.encoding.proto
   e_google_golang_org_grpc_channelz : G pkg_id.google_golang_org.grpc.channelz = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.channelz
   e_google_golang_org_grpc_credentials_insecure : G pkg_id.google_golang_org.grpc.credentials.insecure = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.credentials.insecure
@@ -539,9 +541,17 @@ theorem wf_google_golang_org_grpc_encoding {G : GoString → IProp GF} (h : Boot
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.encoding G :=
   And.intro h.e_google_golang_org_grpc_encoding ⟨wf_io h, wf_slices h, wf_strings h, wf_google_golang_org_grpc_encoding_internal h, wf_google_golang_org_grpc_internal_grpcutil h, wf_google_golang_org_grpc_mem h, True.intro⟩
 
+theorem wf_google_golang_org_protobuf_runtime_protoiface {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.google_golang_org.protobuf.runtime.protoiface G :=
+  And.intro h.e_google_golang_org_protobuf_runtime_protoiface True.intro
+
+theorem wf_google_golang_org_protobuf_protoadapt {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.google_golang_org.protobuf.protoadapt G :=
+  And.intro h.e_google_golang_org_protobuf_protoadapt ⟨wf_google_golang_org_protobuf_proto h, wf_google_golang_org_protobuf_runtime_protoiface h, True.intro⟩
+
 theorem wf_google_golang_org_grpc_encoding_proto {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.encoding.proto G :=
-  And.intro h.e_google_golang_org_grpc_encoding_proto ⟨wf_google_golang_org_grpc_encoding h, True.intro⟩
+  And.intro h.e_google_golang_org_grpc_encoding_proto ⟨wf_fmt h, wf_google_golang_org_grpc_encoding h, wf_google_golang_org_grpc_mem h, wf_google_golang_org_protobuf_proto h, wf_google_golang_org_protobuf_protoadapt h, True.intro⟩
 
 theorem wf_google_golang_org_grpc_channelz {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.channelz G :=
@@ -1072,10 +1082,20 @@ theorem wfO_google_golang_org_grpc_encoding {G : GoString → IProp GF} (h : Boo
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.encoding ∉ ownedPkgs) (hS _ hm))).trans
     h.e_google_golang_org_grpc_encoding) ⟨wfO_io h S hS, wfO_slices h S hS, wfO_strings h S hS, wfO_google_golang_org_grpc_encoding_internal h S hS, wfO_google_golang_org_grpc_internal_grpcutil h S hS, wfO_google_golang_org_grpc_mem h S hS, True.intro⟩
 
+theorem wfO_google_golang_org_protobuf_runtime_protoiface {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.runtime.protoiface (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.protobuf.runtime.protoiface ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_google_golang_org_protobuf_runtime_protoiface) True.intro
+
+theorem wfO_google_golang_org_protobuf_protoadapt {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.protoadapt (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.protobuf.protoadapt ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_google_golang_org_protobuf_protoadapt) ⟨wfO_google_golang_org_protobuf_proto h S hS, wfO_google_golang_org_protobuf_runtime_protoiface h S hS, True.intro⟩
+
 theorem wfO_google_golang_org_grpc_encoding_proto {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.encoding.proto (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.encoding.proto ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc_encoding_proto) ⟨wfO_google_golang_org_grpc_encoding h S hS, True.intro⟩
+    h.e_google_golang_org_grpc_encoding_proto) ⟨wfO_fmt h S hS, wfO_google_golang_org_grpc_encoding h S hS, wfO_google_golang_org_grpc_mem h S hS, wfO_google_golang_org_protobuf_proto h S hS, wfO_google_golang_org_protobuf_protoadapt h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_grpc_channelz {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.channelz (gOff S G) :=

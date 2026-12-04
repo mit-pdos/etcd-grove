@@ -43,6 +43,8 @@ public import Proof.google_golang_org.grpc.status.StatusRO
 public import Proof.google_golang_org.genproto.googleapis.rpc.status.Base
 public import Proof.crypto.tls.PkgInit
 public import Proof.google_golang_org.protobuf.PkgInit
+-- (#81 K-a1) grpc's `encoding/proto` codec imports `protoadapt` (`messageV2Of`): its package facts
+public import Proof.google_golang_org.protobuf.protoadapt.Base
 -- (#85, 2026-12-04) etcdserverpb's `HashKV*.JSONModel*` (jsongen's same-package methods) call jsoncodec
 public import Net.Proof.models_lab.jsoncodec.Base
 -- (phase 7 S2 core) grpc imports `encoding/base64` (`encodeMetadataHeader`): its package fact
