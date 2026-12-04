@@ -881,3 +881,105 @@ spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean WatchResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelSize.lean WatchResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelSize.lean WatchResponse.PbModelSize.specOwned 1
+# (#37 S4.3 batch H, 2026-12-04) AuthDisableRequest, AuthStatusRequest, AuthUserListRequest, AuthRoleListRequest (no
+# field): AuthEnableRequest's files renamed, its argument.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthDisableRequest__PbModelAppend.lean AuthDisableRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthDisableRequest__PbModelSize.lean AuthDisableRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthDisableRequest__PbModelSize.lean AuthDisableRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusRequest__PbModelAppend.lean AuthStatusRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusRequest__PbModelSize.lean AuthStatusRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusRequest__PbModelSize.lean AuthStatusRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListRequest__PbModelAppend.lean AuthUserListRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListRequest__PbModelSize.lean AuthUserListRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListRequest__PbModelSize.lean AuthUserListRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListRequest__PbModelAppend.lean AuthRoleListRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListRequest__PbModelSize.lean AuthRoleListRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListRequest__PbModelSize.lean AuthRoleListRequest.PbModelSize.specOwned 1
+# authpb.Permission (enum PermType, bytes Key, RangeEnd; flat: no message field), MemberRemoveRequest, MemberPromoteRequest
+# (uint64 ID), MemberListRequest (bool Linearizable): RangeRequest's generator's files (genrr), batch A's flat argument,
+# unchanged (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/authpb/Permission__PbModelAppend.lean Permission.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/authpb/Permission__PbModelSize.lean Permission.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/authpb/Permission__PbModelSize.lean Permission.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveRequest__PbModelAppend.lean MemberRemoveRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveRequest__PbModelSize.lean MemberRemoveRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveRequest__PbModelSize.lean MemberRemoveRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteRequest__PbModelAppend.lean MemberPromoteRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteRequest__PbModelSize.lean MemberPromoteRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteRequest__PbModelSize.lean MemberPromoteRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListRequest__PbModelAppend.lean MemberListRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListRequest__PbModelSize.lean MemberListRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListRequest__PbModelSize.lean MemberListRequest.PbModelSize.specOwned 1
+# AuthStatusResponse (Header, bool Enabled, uint64 AuthRevision): LeaseKeepAliveResponse's files, its argument, unchanged
+# (one sub-message, Header; batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusResponse__PbModelAppend.lean AuthStatusResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusResponse__PbModelSize.lean AuthStatusResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusResponse__PbModelSize.lean AuthStatusResponse.PbModelSize.specOwned 1
+# AuthUserGetResponse (Header, repeated string Roles): LeaseTimeToLiveResponse's argument, unchanged (its files without
+# the int64s); the roles are Go strings with no size cache of their own (their lengths are the strings'), so the
+# witness is the level's flag and its Header's (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGetResponse__PbModelAppend.lean AuthUserGetResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGetResponse__PbModelSize.lean AuthUserGetResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGetResponse__PbModelSize.lean AuthUserGetResponse.PbModelSize.specOwned 1
+# AuthUserListResponse (Header, repeated string Users): AuthUserGetResponse's files renamed, its argument, unchanged (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListResponse__PbModelAppend.lean AuthUserListResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListResponse__PbModelSize.lean AuthUserListResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListResponse__PbModelSize.lean AuthUserListResponse.PbModelSize.specOwned 1
+# AuthRoleListResponse (Header, repeated string Roles): AuthUserGetResponse's files renamed, its argument, unchanged (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListResponse__PbModelAppend.lean AuthRoleListResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListResponse__PbModelSize.lean AuthRoleListResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListResponse__PbModelSize.lean AuthRoleListResponse.PbModelSize.specOwned 1
+# MemberUpdateRequest (uint64 ID, repeated string PeerURLs): flat, QuePaxa's Decisions.DecidedSlot's specs without its
+# second int64, batch A's flat argument unchanged (the frozen Size.spec claims nothing of a cached result without its
+# witness, a flat recompute stores the exact size, Append reads no cache; no caller but PbCodecOk/PbOwnedOk) (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateRequest__PbModelAppend.lean MemberUpdateRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateRequest__PbModelSize.lean MemberUpdateRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateRequest__PbModelSize.lean MemberUpdateRequest.PbModelSize.specOwned 1
+# Member (uint64 ID, string Name, repeated string PeerURLs and ClientURLs, bool IsLearner): flat, MemberUpdateRequest's
+# specs with the fields added, batch A's flat argument unchanged (no message field; Append reads no cache) (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Member__PbModelAppend.lean Member.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Member__PbModelSize.lean Member.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Member__PbModelSize.lean Member.PbModelSize.specOwned 1
+# MemberAddRequest (repeated string PeerURLs, bool IsLearner): flat, Member's specs without ID, Name, ClientURLs; batch
+# A's flat argument unchanged (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddRequest__PbModelAppend.lean MemberAddRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddRequest__PbModelSize.lean MemberAddRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddRequest__PbModelSize.lean MemberAddRequest.PbModelSize.specOwned 1
+# MemberRemoveResponse (Header, repeated Member): LeaseLeasesResponse's nested argument, unchanged (its files with the
+# elements Member, frozen as LeaseStatus's are; Member's strings are Go strings with no size cache) (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveResponse__PbModelAppend.lean MemberRemoveResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveResponse__PbModelSize.lean MemberRemoveResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberRemoveResponse__PbModelSize.lean MemberRemoveResponse.PbModelSize.specOwned 1
+# MemberUpdateResponse, MemberListResponse, MemberPromoteResponse: MemberRemoveResponse's files renamed (the same
+# shape: Header, repeated Member), its argument unchanged (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateResponse__PbModelAppend.lean MemberUpdateResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateResponse__PbModelSize.lean MemberUpdateResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberUpdateResponse__PbModelSize.lean MemberUpdateResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListResponse__PbModelAppend.lean MemberListResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListResponse__PbModelSize.lean MemberListResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberListResponse__PbModelSize.lean MemberListResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteResponse__PbModelAppend.lean MemberPromoteResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteResponse__PbModelSize.lean MemberPromoteResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteResponse__PbModelSize.lean MemberPromoteResponse.PbModelSize.specOwned 1
+# MemberAddResponse (Header, Member, repeated Member): MemberRemoveResponse's argument with a second singular
+# sub-message (the Member, frozen as the Header is, as PutResponse's prev_kv): its Size recomputes from the
+# sub-messages' cached sizes only under their witnesses (memberAddRespSubFresh) (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddResponse__PbModelAppend.lean MemberAddResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddResponse__PbModelSize.lean MemberAddResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddResponse__PbModelSize.lean MemberAddResponse.PbModelSize.specOwned 1
+# AuthRoleRevokePermissionRequest (string Role, bytes Key, RangeEnd): flat, authpb.Permission's specs with its enum a
+# string (Append under the string's UTF-8 premise), batch A's flat argument unchanged (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionRequest__PbModelAppend.lean AuthRoleRevokePermissionRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionRequest__PbModelSize.lean AuthRoleRevokePermissionRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionRequest__PbModelSize.lean AuthRoleRevokePermissionRequest.PbModelSize.specOwned 1
+# AuthRoleGetResponse (Header, repeated authpb.Permission): LeaseLeasesResponse's nested argument, unchanged (its
+# files with the elements Permission, frozen as LeaseStatus's are) (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelAppend.lean AuthRoleGetResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelSize.lean AuthRoleGetResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelSize.lean AuthRoleGetResponse.PbModelSize.specOwned 1
+# AuthRoleGrantPermissionRequest (string Name; sub-message authpb.Permission Perm): AuthUserAddRequest's argument,
+# unchanged (its files without Password, HashedPassword; the sub-message Permission, frozen as UserAddOptions is;
+# its Size recomputes from the sub-message's cached size only under its witness) (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelAppend.lean AuthRoleGrantPermissionRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelSize.lean AuthRoleGrantPermissionRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelSize.lean AuthRoleGrantPermissionRequest.PbModelSize.specOwned 1

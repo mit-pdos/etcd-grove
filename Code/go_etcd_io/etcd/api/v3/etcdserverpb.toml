@@ -156,6 +156,9 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "Member", "MemberAddRequest", "MemberAddResponse", "MemberRemoveRequest", "MemberRemoveResponse",
   "MemberUpdateRequest", "MemberUpdateResponse", "MemberListResponse", "MemberPromoteRequest",
   "MemberPromoteResponse",
+  # (#37 S4.3 batch H, 2026-12-04) the four no-field Auth requests, for their `PbModel*` methods' proofs
+  # (were axiomatized types: no proof could read them)
+  "AuthDisableRequest", "AuthStatusRequest", "AuthUserListRequest", "AuthRoleListRequest",
   # (etcd-small-3, 2026-11-23) `AlarmType.String`'s trusted model reads the enum's name table
   "AlarmType_name",
   # (#37 S4.3 batch I, 2026-12-04) the Maintenance service's messages, for their PbCodecOk/PbOwnedOk
