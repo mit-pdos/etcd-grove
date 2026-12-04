@@ -1006,3 +1006,41 @@ The plan below is done, except the round trip (R1-R3, `member-rt/2026-12-04`, an
   - `memberEnc_id_learner` becomes a theorem (equal encodings decode to equal records);
   - `membersOf_decode`'s first two conjuncts become theorems over the fold, which retires the axiom;
   - Recover gets whole records from item 4 and R3.
+
+## member-rt (2026-12-04): the member encode–decode round trip (pure), done; the two axioms retired
+
+Branch `member-rt/2026-12-04` (recover-b3 `2deca962ff` and json-member2 merged in; MemberM has `peerNil`).
+
+- **R1, done** (`f246dbe938`): `api/membership/JsonQuoteRT.lean`. `unq_jsonQuote`: `unqFrom`/`unqEnd`
+  of `pre ++ jsonQuote s ++ rest` at `pre.length + 1` give `quoteDec s 0` and the closing quote;
+  `quoteDec_utf8_0 : utf8Valid s → quoteDec s 0 = s`; `strL_jsonQuote`: the scanner's string loop reads
+  `quoteFrom s 0 ++ "\"" :: rest` through, for every `s`.
+- **R2, done** (`6097151c8f`): `api/membership/JsonMemberScan.lean`. `scanL_encB`, `memValid_encB`: the
+  object scanner accepts `memberEncB pn mm` for every member.
+- **R3, done** (`e81b83668a`): `api/membership/JsonMemberRT.lean`. The draft's 31 errors were mechanical
+  (as listed before); the run's cursor bookkeeping was redone with `drop_eq` (a suffix by its prefix, the
+  prefix a sub-list of `memberEncB_split`) instead of chained `drop_app`, and each member step states its
+  `memMember` result as a `have` (no implicit `st'`/`k2` left to unification). The run is proved from **any**
+  initial member `m0`: `memRunT_encB_any : memRunT m0 (memberEncB pn mm) = some (tailSt mm (encSt2 m0 pn mm))`
+  (`jdec_Member` overwrites the id, sets the peer URLs from `null`/the array, and sets a flag, name or client
+  URLs only when written), so `memNoStuck_encB_any m0`; instances `memNoStuck_encB` (at `Member{ID: id0}`,
+  `MustReadMembersFromBackend`'s) and `memNoStuck_encB_zero` (at `memberM0 (zero_val Member)`, #85's
+  `membersElemsOk`, coordinator-E's D2 option P1). From `Member{ID: id0}`: `memRunT_encB`, `memDecodeT_encB`
+  (`encSt pn mm`), `encSt_m`, `memberEncB_id_learner`.
+  **`peerNil`:** the decoded record's `m.peerNil` is always `true` because the decoder never writes that
+  field: it is the initial member's (`⟨id0,[],false,[],[],true⟩`), and the decoder tracks the slice's
+  nil-ness in `MemSt.peerNil`, which `encSt` sets to `pn && decide (mm.peerURLs = [])`: `null` decodes to
+  a nil slice, `[]` or an array to a non-nil one, as Go does. So `encSt_m`'s `{ mm with peerNil := true }`
+  is right, and no encoder/decoder mismatch: `membersOf` reads only the peer URLs and the learner flag.
+- **The axioms' statements proved** (`e81b83668a`): `etcdserver/MemberRoundTrip.lean` (defs tier):
+  `apply.memberEnc_id_learner_holds` (from `memberEncB_id_learner a.peerNil b.peerNil`) and
+  `membership.membersOf_decode_holds` (the bucket's lookup at `memberKey id` is `memberEnc` of `ms.find?`'s
+  member, by `hm` and `memberKey_inj`; its decoding by `memDecodeT_encB`; peer URLs by `quoteDec_utf8_0`;
+  `hnd`, `br`, `rs`, `hr` unused, kept from the axiom's statement).
+- **The axioms retired** (the next commit): `apply.memberEnc_id_learner` (`RestModel.lean`) and
+  `membership.membersOf_decode` (`InvRest.lean`) deleted, their uses (`RestConf`, `RestReplay`,
+  `BootRestartR`) on the `_holds` theorems; `etc/tcb-baseline.txt` and the six collections naming them
+  (`server`, `etcd-dist`, `putget-dist`, `k8s-dist`, `etcd-all-single-process`, `k8s-all-single-process`,
+  plus `apply`, `client`, `server-raft`, `snapshot`, `v3rpc`) updated, removals only: the two axioms, and
+  B3's stale entries (`axiom membership.membersOfBk_empty`, `opaque apply.memberEnc`, `opaque
+  membership.membersOf`, all defined or proved since B3 but still listed).
