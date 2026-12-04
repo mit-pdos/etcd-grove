@@ -349,6 +349,9 @@ open Classical in
 /-- **The request a committed normal entry's bytes decode to**: `proto.Unmarshal` into an
 `InternalRaftRequest` (`pbutil.MustUnmarshalMessage`), read as `IRRModel` (`irrOfC`); `none`: they do
 not decode (`MustUnmarshalMessage` panics), or the request is not one the model holds (`irrRepr`).
+The latter is `none` only on contents `MarshalIRR` never produces: every committed normal entry's data comes
+from `proto.MarshalIRR`, whose post is `irrDecode bs = some rq`, so no statement says less of an entry that can
+occur (coordinator-E, #37 7421752161).
 The decoding is the message's wire model's (`EtcdPb.irrDecodeC`: protobuf-go's `Unmarshal` on every
 input, its `PbModelUnmarshal` spec), trusted only through the generated model of the message. -/
 def irrDecode (bs : List w8) : Option IRRModel :=

@@ -24,13 +24,14 @@ One entry per defect, newest first, in this format:
     or `Target` or a mismatched union, a `RequestOp` with no request, a `ClusterMemberAttrSet` without attributes, and
     keys of `2^63-1` bytes or more.
   - On those inputs `irrDecode` is `none` although Go decodes them. Every committed entry comes from `MarshalIRR`'s
-    post, which says its bytes decode to a request in the model.
+    post, which says its bytes decode to a request in the model. So `irrDecode` is `none` only on contents `MarshalIRR` never produces, and no
+    statement says less of an entry that can occur. The opaque left those contents unspecified; it did not describe
+    them (coordinator-E's reading, #37 7421752161).
   - `irrDecode_utf8` is re-proved from the decoder.
   - `pbutil.MustUnmarshalMessage.spec` becomes `specCC ∧ specIRR`. `specCC` is proved (over the proved
     `proto.UnmarshalConfChange`); `specIRR` stays an axiom, renamed `wp_proofIRR`.
   - Trust base: −1 opaque, ±0 axioms.
-- **Decision.** coordinator-E, #37 7410469998, 7414013505, 7414077260. The exact text, the `irrRepr` restriction and
-  the review went to coordinator-E before queueing (packet on #37).
+- **Decision.** coordinator-E, #37 7410469998, 7414013505, 7414077260; packet 7421728760, OK to queue 7421752161.
 
 ## 2026-12-04: `proto.MarshalIRR` has no size premise, and its pre does not own the unknown fields `Marshal` reads (#37 IRR step 2, pb37 lead 5)
 
