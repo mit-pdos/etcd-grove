@@ -1110,9 +1110,11 @@ etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstr
 ?(h_tornLaw : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
 etcdserver_recoverSnapshot+T: config_ServerConfig__WALDir =h_tornLaw newestSnapshotEntry =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof =proto.CloneWalCs.wp_proof_linked SnapshotMetadata__GetIndex+CC =proto.SizeSnapshot.wp_proof_linked ConfState__String zap_Uint64 zap_Int zap_String zap_Logger__Info storage_RecoverSnapshotBackend consistentIndex__SetBackend consistentIndex__ConsistentIndex
 etcdserver_bootstrapBackend+RestartT: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap etcdserver_bootstrapBackendExistHolds etcdserver_recoverSnapshot+T backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String schema_Validate zap_Logger__Error zap_Error backend__Close
-etcdserver_bootFsTouchData: ?
+# (B1, 2026-12-04) the fresh boot's two file-system laws, proved over the WAL Link's results (`bootFsTouchData.lean`,
+# `bootFsWalExist.lean`)
+etcdserver_bootFsTouchData: =_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting
 etcdserver_bootFsTouchMember: ?
-etcdserver_bootFsWalExist: ?
+etcdserver_bootFsWalExist: =_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist~walCodec~walSrvMr
 config_ServerConfig__MemberDir: datadir_ToMemberDir
 zap_Uint:
 fmt_ErrorfWrap:
