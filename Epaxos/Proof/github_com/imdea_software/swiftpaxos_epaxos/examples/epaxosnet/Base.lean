@@ -18,7 +18,7 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.master.In
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.defs.Init
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.state.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Init
-public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
 public import Proof.net.Init
 public import Net.Proof.net.http.PkgInit
 public import Net.Proof.net.rpc.PkgInit

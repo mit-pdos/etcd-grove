@@ -1,6 +1,6 @@
 ---
 upstream: none
-checked: 2026-11-09
+checked: 2026-12-04
 links: []
 blocks-proof: no
 ---
@@ -41,3 +41,28 @@ takes it, `named = true`; A11-provability F1, `notes/specs-only/verify/repair-bb
 A fix in bbolt would be an `fsync` of the parent directory after `Open` creates the file (or
 after `init` lays it out), as etcd's WAL does for its own files (`fileutil.Fsync` of the
 directory in `wal.Create`).
+
+**Measured on configuration C** (2026-12-04, `TestNewFileNameSurvivesPowerLoss` in
+[`bbolt-create-dir-not-synced/name_test.go`](bbolt-create-dir-not-synced/name_test.go), a module of
+its own at the goosed fork `upamanyus/bbolt@c7bf5a9`, go1.27.3, Linux 7.0, run as root): ext4 with
+mkfs's and mount's defaults on dm-flakey over a loop device; a fresh directory made durable, a child
+process creates `dir/db` by `bolt.Open` (default options) and commits one `Update`, then the power is
+cut at once (dm-flakey drops every later write, the child is killed, the filesystem unmounted and
+remounted), and the directory is never synced. The file and its commit survived in **100 of 100**
+trials (`BOLTNAME_MODE=commit`); after `Open` alone the file survived in 100 of 100 (`open`); the
+control, a plain file written with no sync at all, was gone in 100 of 100 (`unsynced`), so the power
+loss is real. ext4's `fdatasync` of the new file commits the journal transaction that created its
+name, as the paragraph above says: on C this is not a bug. It was a gap between C and the Linux file
+extension's model, whose `Fsync` of a file "committed no name", which made `netscw_robust`
+unprovable over the model without the program syncing the directory itself
+(`notes/bbolt-netscw-proof-plan.md`, F2).
+
+**The model now matches C** (decided by Upamanyu, 2026-12-04; pending the review of the trusted
+change): a successful `fsync`/`fdatasync` of a file commits the file's own creation (`Fsync`'s
+`OsState.commitCreated` in `GooseLang/Ext/Fs/Impl.lean`; `examples/osfs/semantics/meta_file_fsync.go`),
+measured at every crash point under dm-log-writes (`notes/axiom-review/fs-newname/results.md`: the
+new name with all its bytes at the sync's own flush, 5 runs each of `fsync`, `fdatasync`, an empty
+file and a file in an unsynced new directory; never without a sync). So bbolt's `Open` of a new file,
+whose first `fdatasync` follows the create, makes the name durable in the model too; the statement
+of the "Proof" section above (`named = false` until the client syncs the directory) is now weaker
+than the model allows, and the netscw proof may use the creation's commit instead.
