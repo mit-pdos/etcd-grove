@@ -233,6 +233,19 @@ branch reads nothing of the leftovers (`Finalize` with no WAL only sets the id a
 `databaseFileMissing` runs only with a WAL). `Create` removes a `wal.tmp` (`wal.go:141-147`). So the backend after
 `bootstrap` holds the same data as on a fresh start, and the WAL is a new one.
 
+**B4 S20 (2026-12-04), the slot row's pairing (internal; no trusted text changes).** `memberAreasLeft` pairs a fresh
+WAL area only with `dataLeft _ false`. Choice (i) of the two: the slot's WAL row `walNoSaveF h blank` (`SrvKeep.lean`)
+now says (1) no WAL in the directory only at `blank = false` (`⌜o = none ∧ blank = false⌝`), (2) its named arm holds
+a WAL (`⌜o.isSome ∧ blank = true⌝ ∗ walNamed`), (3) the area root's `dirDurable h.r` (persistent). Go meets (1):
+`removeBackendDurably` (`bootstrap.go:285`, `db` removed, `member/snap` synced) runs before `Discard`'s rename
+(`unsaved.go:103`), so at the rename `db` is durably gone and the data row's flag can flip back to false. (2) is what
+the arm meant (a named WAL is in the directory), and a named WAL survives a crash (`walDiskAt_crash_named_keep`), so
+the named arms give no fresh area; (3) holds from the slot's allocation (every area case carries it) and is
+persistent. The unproved named laws whose meaning this changes, statements untouched: `memberFirstCrashF0.law`
+(its proof must keep the row: the flip at `Discard` is new work, against `dbKeepF`), `walNotTornBoot.law` (over the
+row; weaker premises are not involved: the row only gains facts). Choice (ii) (`dataLeft _ true` with `db` gone ⊢
+`dataLeft _ false`) needed the same row fact, `db` gone when the WAL is absent, and a lemma besides.
+
 ## 4. Adversarial review (the `axiom` skill, compact: by reading, no counterexample program)
 
 **Verdict: survives the attacks tried** (2026-12-04, budget-limited: no Go test or Lean counterexample was attempted,
