@@ -6,8 +6,8 @@ message (its own `PbModelSize(false)` gives the contract's witness), cached on a
 `pbFailFresh` (`PbFailFresh.lean`), and cached on a fresh owned message (`O.ownCFresh`, whose cached size
 `PbOwnedOk` gives). The size pass and the buffer's growth are `wp_modelMarshal_pb`'s
 (`PbCodecOkWp.lean`); the fresh append then returns `nil` only for an `appendOk` content, which marshals,
-so it returns an error and `modelMarshal` returns it (its `PbModelIsInit` check is never reached). The
-buffer is not given back: the contract's failing append keeps it.
+so it returns an error and `modelMarshal` returns it (its `PbModelIsInit` check is never reached), with
+the buffer the append gives back.
 -/
 module
 
@@ -44,7 +44,9 @@ theorem wp_modelMarshalFail_pb (I : PbTypeC GF) (O : PbOwned I) (hfo : PbMarshal
       (App (App (Val (o @!! google_golang_org.protobuf.proto.MarshalOptions.ty
         @!! go!"modelMarshal")) (Val #b))
         (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
-    {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err); ⌜err ≠ GoInterface.nil⌝ }} := by
+    {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+        (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
+        ⌜err ≠ GoInterface.nil⌝ }} := by
   obtain ⟨fresh, ⟨appendOk, hok, hpers, -, wp_Append⟩, wp_Size⟩ := pbMarshalFailOk_fresh I O hfo
   obtain ⟨nu, ap, de, uc⟩ := o
   simp only at ho1 ho2
@@ -70,7 +72,7 @@ theorem wp_modelMarshalFail_pb (I : PbTypeC GF) (O : PbOwned I) (hfo : PbMarshal
         List.drop xs.length (List.replicate (sint.nat b.len) (zero_val w8)) = xs := by
       rw [List.length_replicate, ← Hlen.1]; simp
     rw [hx]
-    wp_apply (wp_Append l c nb xs (by omega)) $$ [$Hat $Hro $Hfr $Hnb $Hnbcap] as %b' %err %Herr
+    wp_apply (wp_Append l c nb xs (by omega)) $$ [$Hat $Hro $Hfr $Hnb $Hnbcap] as %b' %err ⟨Hbuf, %Herr⟩
     by_cases he : err = GoInterface.nil
     · exact (hm (hok c (Herr he))).elim
     obtain ⟨i, rfl⟩ : ∃ i, err = GoInterface.ok i := by
@@ -79,10 +81,12 @@ theorem wp_modelMarshalFail_pb (I : PbTypeC GF) (O : PbOwned I) (hfo : PbMarshal
       | ok i => exact ⟨i, rfl⟩
     wp_auto
     iapply HΦ
+    isplitl [Hbuf]
+    · iexact Hbuf
     ipureintro; exact he
   · rw [decide_eq_false hg]
     wp_auto
-    wp_apply (wp_Append l c b xs (by omega)) $$ [$Hat $Hro $Hfr $Hb $Hcap] as %b' %err %Herr
+    wp_apply (wp_Append l c b xs (by omega)) $$ [$Hat $Hro $Hfr $Hb $Hcap] as %b' %err ⟨Hbuf, %Herr⟩
     by_cases he : err = GoInterface.nil
     · exact (hm (hok c (Herr he))).elim
     obtain ⟨i, rfl⟩ : ∃ i, err = GoInterface.ok i := by
@@ -91,6 +95,8 @@ theorem wp_modelMarshalFail_pb (I : PbTypeC GF) (O : PbOwned I) (hfo : PbMarshal
       | ok i => exact ⟨i, rfl⟩
     wp_auto
     iapply HΦ
+    isplitl [Hbuf]
+    · iexact Hbuf
     ipureintro; exact he
 
 /-- **`o.modelMarshal(b, x)` with `UseCachedSize` set and `AllowPartial` unset, at a `PbMarshalFailOk`
@@ -106,7 +112,9 @@ theorem wp_modelMarshalCachedFail_pb (I : PbTypeC GF)
       (App (App (Val (o @!! google_golang_org.protobuf.proto.MarshalOptions.ty
         @!! go!"modelMarshal")) (Val #b))
         (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
-    {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err); ⌜err ≠ GoInterface.nil⌝ }} := by
+    {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+        (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
+        ⌜err ≠ GoInterface.nil⌝ }} := by
   obtain ⟨nu, ap, de, uc⟩ := o
   simp only at ho1 ho2
   subst ho1 ho2
@@ -132,7 +140,7 @@ theorem wp_modelMarshalCachedFail_pb (I : PbTypeC GF)
         List.drop xs.length (List.replicate (sint.nat b.len) (zero_val w8)) = xs := by
       rw [List.length_replicate, ← Hlen.1]; simp
     rw [hx]
-    wp_apply (wp_Append l c nb xs (by omega)) $$ [$Hat $Hro $Hfr $Hnb $Hnbcap] as %b' %err %Herr
+    wp_apply (wp_Append l c nb xs (by omega)) $$ [$Hat $Hro $Hfr $Hnb $Hnbcap] as %b' %err ⟨Hbuf, %Herr⟩
     by_cases he : err = GoInterface.nil
     · exact (hm (hok c (Herr he))).elim
     obtain ⟨i, rfl⟩ : ∃ i, err = GoInterface.ok i := by
@@ -141,10 +149,12 @@ theorem wp_modelMarshalCachedFail_pb (I : PbTypeC GF)
       | ok i => exact ⟨i, rfl⟩
     wp_auto
     iapply HΦ
+    isplitl [Hbuf]
+    · iexact Hbuf
     ipureintro; exact he
   · rw [decide_eq_false hg]
     wp_auto
-    wp_apply (wp_Append l c b xs (by omega)) $$ [$Hat $Hro $Hfr $Hb $Hcap] as %b' %err %Herr
+    wp_apply (wp_Append l c b xs (by omega)) $$ [$Hat $Hro $Hfr $Hb $Hcap] as %b' %err ⟨Hbuf, %Herr⟩
     by_cases he : err = GoInterface.nil
     · exact (hm (hok c (Herr he))).elim
     obtain ⟨i, rfl⟩ : ∃ i, err = GoInterface.ok i := by
@@ -153,6 +163,8 @@ theorem wp_modelMarshalCachedFail_pb (I : PbTypeC GF)
       | ok i => exact ⟨i, rfl⟩
     wp_auto
     iapply HΦ
+    isplitl [Hbuf]
+    · iexact Hbuf
     ipureintro; exact he
 
 /-- **`o.modelMarshal(b, x)` with `UseCachedSize` set and `AllowPartial` unset, of a fresh owned message
@@ -169,7 +181,8 @@ theorem wp_modelMarshalCachedFail_owned (I : PbTypeC GF) (O : PbOwned I) (hown :
         @!! go!"modelMarshal")) (Val #b))
         (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
     {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
-        O.ownCFresh l c ∗ ⌜err ≠ GoInterface.nil⌝ }} := by
+        O.ownCFresh l c ∗ (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
+        ⌜err ≠ GoInterface.nil⌝ }} := by
   obtain ⟨-, -, -, -, -, -, wp_Size, -, -, -, -, -⟩ := hown
   obtain ⟨appendOk, _fresh, hok, -, -, -, -, wp_Append, -, -⟩ := hfo
   obtain ⟨nu, ap, de, uc⟩ := o
@@ -192,7 +205,7 @@ theorem wp_modelMarshalCachedFail_owned (I : PbTypeC GF) (O : PbOwned I) (hown :
         List.drop xs.length (List.replicate (sint.nat b.len) (zero_val w8)) = xs := by
       rw [List.length_replicate, ← Hlen.1]; simp
     rw [hx]
-    wp_apply (wp_Append l c nb xs (by omega)) $$ [$Hat $Hown $Hnb $Hnbcap] as %b' %err ⟨Hown, %Herr⟩
+    wp_apply (wp_Append l c nb xs (by omega)) $$ [$Hat $Hown $Hnb $Hnbcap] as %b' %err ⟨Hown, Hbuf, %Herr⟩
     by_cases he : err = GoInterface.nil
     · exact (hm (hok c (Herr he))).elim
     obtain ⟨i, rfl⟩ : ∃ i, err = GoInterface.ok i := by
@@ -202,10 +215,12 @@ theorem wp_modelMarshalCachedFail_owned (I : PbTypeC GF) (O : PbOwned I) (hown :
     wp_auto
     iapply HΦ
     iframe Hown
+    isplitl [Hbuf]
+    · iexact Hbuf
     ipureintro; exact he
   · rw [decide_eq_false hg]
     wp_auto
-    wp_apply (wp_Append l c b xs (by omega)) $$ [$Hat $Hown $Hb $Hcap] as %b' %err ⟨Hown, %Herr⟩
+    wp_apply (wp_Append l c b xs (by omega)) $$ [$Hat $Hown $Hb $Hcap] as %b' %err ⟨Hown, Hbuf, %Herr⟩
     by_cases he : err = GoInterface.nil
     · exact (hm (hok c (Herr he))).elim
     obtain ⟨i, rfl⟩ : ∃ i, err = GoInterface.ok i := by
@@ -215,6 +230,8 @@ theorem wp_modelMarshalCachedFail_owned (I : PbTypeC GF) (O : PbOwned I) (hown :
     wp_auto
     iapply HΦ
     iframe Hown
+    isplitl [Hbuf]
+    · iexact Hbuf
     ipureintro; exact he
 
 end proof

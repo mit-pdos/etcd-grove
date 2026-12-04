@@ -78,8 +78,10 @@ theorem pbStrValC_marshalFailOk
     iunfold pbMsg at Hpb
     icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
     wp_apply (wp_AppendFail l DFrac.discard DFrac.discard us c b bs true Hl)
-      $$ [$Hf $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, %Herr⟩
+      $$ [$Hf $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, Hbuf, %Herr⟩
     iapply HΦ
+    isplitl [Hbuf]
+    · iexact Hbuf
     ipureintro; exact Herr
   -- PbModelAppend(b, true), owned and fresh: its struct split into its fields, then put back
   · intro l (c : StrValC) b bs _
@@ -98,11 +100,11 @@ theorem pbStrValC_marshalFailOk
     ihave Hf : strValFields (GF := GF) l (DFrac.own 1) c $$ [Value]
     · unfold strValFields; iframe
     wp_apply (wp_AppendFail l (DFrac.own 1) du us c b bs true Hl0)
-      $$ [$Hf $unknownFields $HUs $Hb $Hcap] as %b' %err ⟨Hf, HU, HUs, %Herr⟩
+      $$ [$Hf $unknownFields $HUs $Hb $Hcap] as %b' %err ⟨Hf, HU, HUs, Hbuf, %Herr⟩
     iapply HΦ
     iunfold strValFields at Hf
     icases Hf with Value
-    isplitl
+    isplitr [Hbuf]
     · unfold strValOwnAt strValOwnV
       iexists (wrapperspb.StringValue.mk st c.value us (cacheStore (strValSize c)))
       isplitl [state Value HU sizeCache]
@@ -114,6 +116,8 @@ theorem pbStrValC_marshalFailOk
         · iexists du; iexact HUs
         ipureintro; exact ⟨rfl, Huf⟩
       ipureintro; rfl
+    isplitl [Hbuf]
+    · iexact Hbuf
     ipureintro; exact Herr
   -- PbModelIsInit(), frozen: the constant `true`
   · intro l (c : StrValC)

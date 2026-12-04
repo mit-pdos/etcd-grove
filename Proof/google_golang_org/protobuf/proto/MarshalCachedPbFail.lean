@@ -40,7 +40,7 @@ theorem proto.MarshalCachedPbFail.wp_proof : proto.MarshalCachedPbFail.spec (GF 
   wp_call
   wp_auto
   wp_apply (wp_modelMarshalCachedFail_pb I _ rfl rfl l c slice.nil [] hm (by simpa using hs))
-    $$ [$Hro $Hpf $Hnil $Hnilc] as %out %err %Herr
+    $$ [$Hro $Hpf $Hnil $Hnilc] as %out %err ⟨-, %Herr⟩
   obtain ⟨i, rfl⟩ : ∃ i, err = GoInterface.ok i := by
     cases err with
     | nil => exact absurd rfl Herr

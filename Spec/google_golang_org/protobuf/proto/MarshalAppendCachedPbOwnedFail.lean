@@ -28,7 +28,7 @@ variable [sem : go.Semantics]
 
 /-- **`o.MarshalAppend(b, m)`, `o` holding `{UseCachedSize: true}`, of an owned `*T` holding a wire content
 `c` that does not marshal, with every cache fresh** (`ownCFresh`, taken and given back): a non-`nil`
-error. As `proto.MarshalCachedPbOwnedFail.spec`, appending to `b`; the buffer is not given back
+error. As `proto.MarshalCachedPbOwnedFail.spec`, appending to `b`; the buffer comes back
 (`proto.MarshalAppendCachedPbFail.spec`'s reason). The size bound is
 `proto.MarshalAppendCachedPbOwned.spec`'s. -/
 abbrev proto.MarshalAppendCachedPbOwnedFail.spec : Prop :=
@@ -43,7 +43,8 @@ abbrev proto.MarshalAppendCachedPbOwnedFail.spec : Prop :=
       @!! go!"MarshalAppend")) (Val #b))
       (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
   {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
-      o ↦{dq} cachedSizeOpts ∗ O.ownCFresh l c ∗ ⌜err ≠ GoInterface.nil⌝ }}
+      o ↦{dq} cachedSizeOpts ∗ O.ownCFresh l c ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ ⌜err ≠ GoInterface.nil⌝ }}
 
 end spec
 

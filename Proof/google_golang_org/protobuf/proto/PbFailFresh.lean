@@ -55,6 +55,7 @@ def PbFailFreshOk (I : PbTypeC GF) (fresh : Loc → I.data.C → IProp GF) : Pro
       (App (App (Val (l @!! go.GoType.PointerType I.data.ty @!! go!"PbModelAppend")) (Val #b))
         (Val #true))
     {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+        (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
         ⌜err = GoInterface.nil → appendOk c⌝ }})
 
 /-- **Some witness meeting `PbFailFreshOk I` holds of the message at `l` holding `c`** (see the file

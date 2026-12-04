@@ -38,9 +38,11 @@ theorem proto.MarshalAppendCachedPbFail.wp_proof : proto.MarshalAppendCachedPbFa
   wp_call
   wp_auto
   wp_apply (wp_modelMarshalCachedFail_pb I _ rfl rfl l c b xs hm (by omega))
-    $$ [$Hro $Hpf $Hb $Hcap] as %b' %err %Herr
+    $$ [$Hro $Hpf $Hb $Hcap] as %b' %err ⟨Hbuf, %Herr⟩
   iapply HΦ
   iframe Ho
+  isplitl [Hbuf]
+  · iexact Hbuf
   ipureintro; exact Herr
 
 end proof

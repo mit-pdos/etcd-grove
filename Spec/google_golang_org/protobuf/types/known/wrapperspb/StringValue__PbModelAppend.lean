@@ -6,7 +6,7 @@ fits (`sliceKeep`). Stated over the visible fields and the unknown fields at any
 (its `Value` valid UTF-8: else the method appends it and returns an error, `ValidString`). Lean-first.
 
 `specFail` (#37, `PbMarshalFailOk`, 2026-12-04): the same call at any content, its `Value` UTF-8 or not:
-the method returns `nil` only if `Value` is valid UTF-8 (the buffer may be dropped; the fields come back).
+the method returns `nil` only if `Value` is valid UTF-8 (the fields and the buffer come back).
 -/
 module
 
@@ -55,6 +55,7 @@ abbrev StringValue.PbModelAppend.specFail : Prop :=
   {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
       strValFields l dq c ∗
       l.[wrapperspb.StringValue, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
       ⌜err = GoInterface.nil → models_lab.pbcodec.utf8Valid c.value = true⌝ }}
 
 end spec

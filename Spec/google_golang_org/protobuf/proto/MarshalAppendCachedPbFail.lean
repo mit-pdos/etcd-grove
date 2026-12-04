@@ -27,9 +27,9 @@ variable [sem : go.Semantics]
 
 /-- **`o.MarshalAppend(b, m)`, `o` holding `{UseCachedSize: true}`, of a frozen `*T` of a `PbCodecOk` type
 holding a wire content `c` that does not marshal, with `pbFailFresh`**: a non-`nil` error. As
-`proto.MarshalCachedPbFail.spec`, appending to `b`. **The buffer is not given back**: `modelMarshal`
-appends into `b`'s array when the size fits its capacity, and `PbMarshalFailOk`'s failing append keeps
-the buffer. The size bound is `proto.MarshalAppendCachedPb.spec`'s. -/
+`proto.MarshalCachedPbFail.spec`, appending to `b`. **The buffer comes back** (`b'`, owned with its
+capacity: `PbMarshalFailOk`'s failing append gives it back), for grpc's `codecV2.Marshal`, which returns
+its pooled buffer on error. The size bound is `proto.MarshalAppendCachedPb.spec`'s. -/
 abbrev proto.MarshalAppendCachedPbFail.spec : Prop :=
 
   ∀ (I : PbTypeC GF), PbCodecOk I →
@@ -42,7 +42,8 @@ abbrev proto.MarshalAppendCachedPbFail.spec : Prop :=
       @!! go!"MarshalAppend")) (Val #b))
       (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
   {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
-      o ↦{dq} cachedSizeOpts ∗ ⌜err ≠ GoInterface.nil⌝ }}
+      o ↦{dq} cachedSizeOpts ∗ (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
+      ⌜err ≠ GoInterface.nil⌝ }}
 
 end spec
 
