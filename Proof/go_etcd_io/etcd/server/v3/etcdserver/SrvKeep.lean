@@ -132,15 +132,17 @@ WN-1 Q4) A WAL in the directory with `blank = true` is named (`walNamed`, the so
 error-after-rename arm) it need not be, and the crash law finds case (C)'s `walAreaUnnamedA`: the data row's `blank`
 flips at `Create`'s success, not at its rename. (B4 S20, 2026-12-04, the pairing gap) No WAL in the directory only with
 `blank = false`: before `Create`, and after `Discard`'s rename, which runs after `removeBackendDurably` (`db` gone
-durably), so that the flag flips back to false there (and the named arm holds a WAL); a crash then finds a fresh WAL area only beside `dataLeft _
-false`, as `memberAreasLeft` pairs them. -/
+durably), so that the flag flips back to false there (and the named arm holds a WAL); a crash then finds a fresh
+WAL area only beside `dataLeft _ false`, as `memberAreasLeft` pairs them. (B4 S20) And the area root's durability
+(`dirDurable h.r`, persistent, from the area at the slot's allocation), which the crash keeps
+(`dirDurable_crash_keep`) for the next generation's area. -/
 def walNoSaveF (h : WalH GF) (blank : Bool) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
-  iprop((∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
+  iprop(WalFs.dirDurable (W := h.W) h.r ∗ ((∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
       ⌜∀ d, o = some d → walNoSaveD d⌝ ∗
       (⌜o = none ∧ blank = false⌝ ∨ (⌜o.isSome ∧ blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨
         ⌜blank = false⌝)) ∨
-    (walHistH h [] true ∗ ⌜blank = true ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝))
+    (walHistH h [] true ∗ ⌜blank = true ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝)))
 
 /-- (B4 S9, 2026-12-04, `notes/etcd-crash-b4.md` §7 option (b)) **The data directory's claims below the directory
 `jd`**: the member directory `jm`'s claim and, below it, the snapshot directory `js`'s, each once the first start made

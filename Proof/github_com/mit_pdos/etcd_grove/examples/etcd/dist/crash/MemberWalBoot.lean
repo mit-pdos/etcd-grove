@@ -13,6 +13,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrash
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.BootCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalNoSaveCrash
 
 @[expose] public section
 
@@ -82,6 +83,73 @@ theorem memberWal_crashBoot (L L' : GooseLocalGS GF) (h : WalH GF) (Q : Fs.OsSta
   iexists W', D'
   iframe Hcw Hu Hct' Hok Hres Hjr Hrest' Hsh1 Hab Hperms Hrest
   ipureintro; exact ⟨hWR, hwf, hV2, hD'⟩
+
+/-- (B4 S20) **The WAL directory's call key is the area root's**: the directory `r/wal` is under the root `r`. -/
+theorem walDir_callKey (R : Fs.Roots) (r dir : GoString) (jr : Fs.Ino) (hR : Fs.RootsOk R) (hr : (r, jr) ∈ R)
+    (hia : WalFs.InArea r dir go!"wal") : Fs.callKey R dir = Fs.callKey R r := by
+  have hu : Fs.IsUnder r dir := by
+    right
+    obtain ⟨-, hd⟩ := hia
+    refine ⟨go!"wal", ?_⟩
+    rw [hd]; simp [slashB, List.append_assoc]
+  rw [Fs.callKey_eq (rj := (r, jr)) hR hr hu, Fs.callKey_eq (rj := (r, jr)) hR hr (.inl rfl)]
+
+/-- (B4 S20) **The slot's WAL row does not depend on the generation's local state**. -/
+theorem walNoSaveF_gen (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bool) :
+    walNoSaveF (hG := ⟨G, L⟩) h blank = walNoSaveF (hG := ⟨G, L'⟩) h blank := rfl
+
+/-- (B4 S20, 2026-12-04) **The WAL area at a first start's crash, in `wal.bootResLeftD`'s three-case form**:
+`memberWal_crashBoot` joined with `memberWalArea_left`. From the slot's `srvWalKeep` and WAL row `walNoSaveF h blank`
+at the old generation `L`, its `crashed`, the new generation's `osInv` and the crash rest: at a new generation `W'` of
+the WAL's names, (A) at `blank = false` the area fresh, (B) at `blank = true` the area holding a blank named WAL, or
+(C) at `blank = false` the area holding a blank WAL whose name may not be durable, all at `L'`; and back, the area root's
+claim on its other names, every directory's whole claim but the area's, the new generation's shared mode, the call
+permissions of every root but the area's, and the crash rest with the area's files taken, switched. The never-torn
+wand is the named hypothesis `walNotTornBoot.law` (at `L'`). -/
+theorem memberWal_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bool) (dir : GoString)
+    (hNT : walNotTornBoot.law (GF := GF) (hG := ⟨G, etcd_dist.atCtx L'⟩))
+    (hp : h.dir = dir ∧ WalFs.InArea h.r h.dir go!"wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir)
+    (Q : Fs.OsState → Fs.OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (D : List Fs.Ino)
+    (hD : ∀ i ∈ D, ¬ WalFs.InAreaDir V'.now h.jr i) (hr : (h.r, h.jr) ∈ h.R)
+    (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32)
+    (E : CoPset) (hE : ↑WalFs.walN ⊆ E) (hE' : ↑Fs.osShN ⊆ E) :
+    letI := h.ext; letI := h.semOk; letI := h.has;
+    ⊢ srvWalKeep (hG := ⟨G, etcd_dist.atCtx L⟩) h -∗ walNoSaveF (hG := ⟨G, etcd_dist.atCtx L⟩) h blank -∗
+      crashed (hC := (etcd_dist.atCtx L).goose_crashGS) -∗
+      Fs.osInv (L := etcd_dist.atCtx L') -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
+        D false V' ={E}=∗
+      ∃ (W' : WalFs.WalGS GF) (D' : List Fs.Ino),
+        ((⌜blank = false⌝ ∗ walAreaFreshA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir) ∨
+          (⌜blank = true⌝ ∗ walAreaBlankA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir) ∨
+          (⌜blank = false⌝ ∗ walAreaUnnamedA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir)) ∗
+        Fs.osNames (L := etcd_dist.atCtx L') h.jr ((Fs.NameSet.except []).inter (WalFs.bootOthers V'.now h.jr))
+          (DFrac.own 1) (Fs.namesOf V' h.jr ((Fs.NameSet.except []).inter (WalFs.bootOthers V'.now h.jr))) ∗
+        ([∗list] j ∈ WalFs.bootRest V'.now h.jr,
+          Fs.osNames (L := etcd_dist.atCtx L') j (.except []) (DFrac.own 1) (Fs.namesOf V' j (.except []))) ∗
+        Fs.osSharedInv (L := etcd_dist.atCtx L') h.R ∗ Fs.osAboveInv (L := etcd_dist.atCtx L') ∗
+        ([∗map] r' ↦ _u ∈ GMap.delete h.r (GMap.delete [] (Fs.permMap h.R)),
+          Fs.osCallPerm (L := etcd_dist.atCtx L') r' 1) ∗
+        ⌜W'.roots = h.R ∧ Fs.TreeWf h.R V'.now ∧ V'.2 = [] ∧ ∀ i ∈ D', WalFs.InAreaDir V'.now h.jr i⌝ ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
+          (D' ++ D) true V' := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iintro Hk Hrow Hcr #Hos Hrest
+  imod memberWal_crashBoot L L' h Q hQ V' D hD hr hrb henc E hE hE' $$ Hk Hcr Hos Hrest
+    with ⟨%W', %D', Hcw, Hu, Hct, Hok, Hres, Hjr, Hall, #Hsh, #Hab, Hperms, %hfs, Hrest⟩
+  imod Fs.osSharedInv_rootsOk (L := etcd_dist.atCtx L') h.R (E := E) hE' $$ Hsh with %hRok
+  imod Fs.osPathS_root (L := etcd_dist.atCtx L') h.R h.r h.jr (DFrac.own 1) hr hE' $$ Hsh with Hp
+  icases Fs.osCallPerms_root (L := etcd_dist.atCtx L') h.R h.r h.jr hRok hr $$ Hperms with ⟨Hcp, Hperms⟩
+  have hkey := walDir_callKey h.R h.r h.dir h.jr hRok hr hp.2.1
+  irevert Hrow; rw [walNoSaveF_gen (etcd_dist.atCtx L) (etcd_dist.atCtx L') h blank]; iintro Hrow
+  ihave Hleft := memberWalArea_left (hG := ⟨G, etcd_dist.atCtx L'⟩) hNT h W' blank dir hp hkey $$
+    [Hcw Hrow Hok Hp Hres Hcp Hu Hct]
+  · iframe Hcw Hrow Hok Hp Hres Hcp Hu Hct
+  imodintro
+  iexists W', D'
+  iframe Hleft Hjr Hall Hsh Hab Hperms Hrest
+  ipureintro; exact hfs
 
 end walBoot
 

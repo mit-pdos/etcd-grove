@@ -211,7 +211,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   icases Ha with ⟨%a, (⟨Hf, Hd⟩ | ⟨Hf, Hd⟩ | ⟨Hf, Hd⟩)⟩
   · -- (A) the WAL area fresh
     iunfold walAreaFreshA at Hf
-    icases Hf with ⟨%hf, #Hok, Hdur, Hp, Hres, Hcp, Hut, Hct, Hab⟩
+    icases Hf with ⟨%hf, #Hok, #Hdur, Hp, Hres, Hcp, Hut, Hct, Hab⟩
     iunfold dataAreaLeftA0 at Hd
     icases Hd with ⟨%jd, %nh, %hd, Hd⟩
     letI := a.ext; letI := a.semOk; letI := a.has
@@ -247,6 +247,8 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       · -- (B4 S4) the slot's no-save row: the area's `walAbsent`, at its incarnation
         letI := a.W
         iunfold walNoSaveF
+        isplitr
+        · iexact Hdur
         ileft
         iunfold WalFs.walAbsent at Hab
         iunfold WalFs.walDirIs at Hab
@@ -267,7 +269,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
   · -- (B) the WAL area holding a blank WAL
     iunfold walAreaBlankA at Hf
-    icases Hf with ⟨%hf, ⟨#Hok, Hdur, Hp, Hres, Hcp, Hct⟩, %wid, %wcid, Hfl⟩
+    icases Hf with ⟨%hf, ⟨#Hok, #Hdur, Hp, Hres, Hcp, Hct⟩, %wid, %wcid, Hfl⟩
     icases walFilesR_splitK a wid wcid walFresh [] $$ Hfl with ⟨Hfl, %wi, %wd, Hwd, #Hwn, %hwd⟩
     iunfold dataAreaLeftA0 at Hd
     icases Hd with ⟨%jd, %nh, %hd, Hd⟩
@@ -306,6 +308,8 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       · -- (B4 S4) the slot's no-save row: the blank WAL's disk fragment (`Create`'s history: blank)
         letI := a.W
         iunfold walNoSaveF
+        isplitr
+        · iexact Hdur
         ileft
         iexists wi, some wd
         isplitl [Hwd]
@@ -330,7 +334,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
   · -- (C) (B4 S17) the WAL area holding a blank WAL whose name may not be durable
     iunfold walAreaUnnamedA at Hf
-    icases Hf with ⟨%hf, ⟨#Hok, Hdur, Hp, Hres, Hcp, Hct⟩, %wid, %wcid, %wi, %wd, Hwd, Hu, Hc, %hwd, #Ht⟩
+    icases Hf with ⟨%hf, ⟨#Hok, #Hdur, Hp, Hres, Hcp, Hct⟩, %wid, %wcid, %wi, %wd, Hwd, Hu, Hc, %hwd, #Ht⟩
     iunfold dataAreaLeftA0 at Hd
     icases Hd with ⟨%jd, %nh, %hd, Hd⟩
     letI := a.ext; letI := a.semOk; letI := a.has
@@ -370,6 +374,8 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       · -- the slot's no-save row, its unnamed arm: the blank WAL's disk fragment at `blank = false`
         letI := a.W
         iunfold walNoSaveF
+        isplitr
+        · iexact Hdur
         ileft
         iexists wi, some wd
         isplitl [Hwd]

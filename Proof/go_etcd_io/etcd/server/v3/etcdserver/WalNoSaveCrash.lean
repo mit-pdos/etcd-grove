@@ -53,7 +53,7 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
         ((⌜blank = true⌝ ∗ WalFs.walNamed (W := W') h.dir 0) ∨ ⌜blank = false⌝)) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walNoSaveF
-  iintro ⟨Hcs, (⟨%i, %o, Hd, %ho, Hb⟩ | ⟨Hh, %hb⟩)⟩
+  iintro ⟨Hcs, -, (⟨%i, %o, Hd, %ho, Hb⟩ | ⟨Hh, %hb⟩)⟩
   · cases o with
     | none =>
       have e1 : WalFs.walDirIsI (W := h.W) h.dir i none = WalFs.walAbsentI (W := h.W) h.dir i := rfl
@@ -252,9 +252,21 @@ theorem walAreaUnnamedA_intro (a : WalA GF) (dir : GoString) (d : WalDur)
   iframe Hd Hu Hc Ht
   ipureintro; exact ⟨hf, hc⟩
 
+/-- (B4 S20, 2026-12-04) **The slot's row holds the area root's durability** (persistent). -/
+theorem walNoSaveF_dirDurable (h : WalH GF) (blank : Bool) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    walNoSaveF h blank ⊢ walNoSaveF h blank ∗ WalFs.dirDurable (W := h.W) h.r := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold walNoSaveF
+  iintro ⟨#Hd, Hr⟩
+  isplitl [Hr]
+  · iframe Hd Hr
+  · iexact Hd
+
 /-- (B4 S19, 2026-12-04) **The new generation's WAL area in `wal.bootResLeftD`'s three-case form**, from the crash view,
 the slot's WAL row `walNoSaveF h blank` and the area's pieces at the new generation's WAL names `W'` (what
-`walBootCrash` and the tree's crash give: the area's invariant and resources, the root's spine and whole call
+`walBootCrash` and the tree's crash give: the area's invariant and resources (B4 S20: the root's `dirDurable` from
+the row, across the crash), the root's spine and whole call
 permission, the lock and crash tokens): (A) at `blank = false` (B4 S20) the area fresh (no WAL), (B) at `blank = true` the area holding a blank
 named WAL, or (C) at `blank = false` the area holding a blank WAL whose name may not be durable. The never-torn wand
 is the named hypothesis `walNotTornBoot.law`; the call permission's halves are the area's and the WAL directory's
@@ -264,7 +276,7 @@ theorem memberWalArea_left [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (h
     (hkey : Fs.callKey h.R h.dir = Fs.callKey h.R h.r) :
     letI := h.ext; letI := h.semOk; letI := h.has
     iprop(WalFs.walCrashWal h.W W' ∗ walNoSaveF h blank ∗
-      WalFs.walAreaOk (W := W') walCodec walSrvMr h.R h.jr h.r ∗ WalFs.dirDurable (W := W') h.r ∗
+      WalFs.walAreaOk (W := W') walCodec walSrvMr h.R h.jr h.r ∗
       Fs.osPathS h.R h.r (DFrac.own 1) h.jr ∗ WalFs.walAreaRes (W := W') h.jr ∗
       Fs.osCallPerm (Fs.callKey h.R h.r) 1 ∗ WalFs.walUnlockedTok (W := W') ∗ WalFs.walCrashTok (W := W')) ⊢
     (⌜blank = false⌝ ∗ walAreaFreshA { h.toWalA with W := W' } dir) ∨
@@ -277,7 +289,9 @@ theorem memberWalArea_left [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (h
     rw [hkey]
     have h2 := (Fs.osCallPerm_split (L := hG.goose_localGS) (Fs.callKey h.R h.r) (1 : Qp).half (1 : Qp).half).1
     rwa [Qp.half_add_half] at h2
-  iintro ⟨Hcs, Hrow, Hok, Hdur, Hp, Hres, Hcp, Hu, Hct⟩
+  iintro ⟨Hcs, Hrow, Hok, Hp, Hres, Hcp, Hu, Hct⟩
+  icases walNoSaveF_dirDurable h blank $$ Hrow with ⟨Hrow, #Hd0⟩
+  icases WalFs.dirDurable_crash_keep h.W W' h.r $$ Hcs Hd0 with ⟨Hcs, #Hdur⟩
   icases hNT h W' blank $$ [Hcs Hrow] with ⟨Hcs, Hrow, #Ht⟩
   · iframe Hcs Hrow
   icases memberFirst_walCrash h W' blank $$ [Hcs Hrow] with (⟨Ha, %hb⟩ | ⟨%d', Hd, %hd, (⟨%hb, #Hn⟩ | %hb)⟩)
