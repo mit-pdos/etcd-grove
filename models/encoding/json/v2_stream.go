@@ -69,7 +69,7 @@ func (dec *Decoder) DisallowUnknownFields() {
 // the conversion of JSON into a Go value.
 //
 // MODEL: the value is read by readValue (jsontext's ReadValue at the top level) and decoded by
-// v's own model method (model.go) or the program's codec; an error reading it is sticky, an error decoding it is not (Go's).
+// v's own model method (model.go), the element dispatch (model.go, unmarshalElems) or the program's codec; an error reading it is sticky, an error decoding it is not (Go's).
 func (dec *Decoder) Decode(v any) error {
 	if dec.err != nil {
 		return dec.err
@@ -82,6 +82,9 @@ func (dec *Decoder) Decode(v any) error {
 	}
 	if u, ok := v.(modelUnmarshaler); ok {
 		return u.JSONModelUnmarshal(b, v)
+	}
+	if ok, err := unmarshalElems(b, v); ok {
+		return err
 	}
 	return c.Unmarshal(b, v)
 }

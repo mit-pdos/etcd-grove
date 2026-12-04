@@ -4,6 +4,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.encoding.json
 public import Perennial.GeneratedProof.io
+public import Perennial.GeneratedProof.reflect
 public import Perennial.GeneratedProof.sync
 public import Perennial.Golang.Theory
 public import Code.encoding.json
@@ -102,12 +103,118 @@ variable [sem : go.Semantics]
 variable [package_sem' : encoding.json.Assumptions]
 
 noncomputable instance UnmarshalTypeError_typed_pointsto :
-    TypedPointsto (GF := GF) encoding.json.UnmarshalTypeError :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) encoding.json.UnmarshalTypeError where
+  typedPointstoDef l v dq := iprop(
+    "Value" ∷ typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Value" l) v.Value' dq ∗
+    "Type'" ∷ typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Type" l) v.Type' dq ∗
+    "Offset" ∷ typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Offset" l) v.Offset' dq ∗
+    "Struct" ∷ typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Struct" l) v.Struct' dq ∗
+    "Field" ∷ typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Field" l) v.Field' dq ∗
+    "Err" ∷ typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Err" l) v.Err' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance UnmarshalTypeError_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) encoding.json.UnmarshalTypeError encoding.json.UnmarshalTypeError.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) encoding.json.UnmarshalTypeError encoding.json.UnmarshalTypeError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance UnmarshalTypeError_access_load_Value (l : Loc) (v : encoding.json.UnmarshalTypeError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Value" l) v.Value' dq)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Value" l) v.Value' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalTypeError_access_store_Value (l : Loc) (v : encoding.json.UnmarshalTypeError) (Value' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Value" l) v.Value' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Value" l) Value' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Value' := Value' } : encoding.json.UnmarshalTypeError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalTypeError_access_load_Type (l : Loc) (v : encoding.json.UnmarshalTypeError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Type" l) v.Type' dq)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Type" l) v.Type' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalTypeError_access_store_Type (l : Loc) (v : encoding.json.UnmarshalTypeError) (Type' : _root_.Perennial.reflect.Type') :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Type" l) v.Type' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Type" l) Type' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Type' := Type' } : encoding.json.UnmarshalTypeError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalTypeError_access_load_Offset (l : Loc) (v : encoding.json.UnmarshalTypeError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Offset" l) v.Offset' dq)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Offset" l) v.Offset' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalTypeError_access_store_Offset (l : Loc) (v : encoding.json.UnmarshalTypeError) (Offset' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Offset" l) v.Offset' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Offset" l) Offset' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Offset' := Offset' } : encoding.json.UnmarshalTypeError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalTypeError_access_load_Struct (l : Loc) (v : encoding.json.UnmarshalTypeError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Struct" l) v.Struct' dq)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Struct" l) v.Struct' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalTypeError_access_store_Struct (l : Loc) (v : encoding.json.UnmarshalTypeError) (Struct' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Struct" l) v.Struct' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Struct" l) Struct' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Struct' := Struct' } : encoding.json.UnmarshalTypeError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalTypeError_access_load_Field (l : Loc) (v : encoding.json.UnmarshalTypeError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Field" l) v.Field' dq)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Field" l) v.Field' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalTypeError_access_store_Field (l : Loc) (v : encoding.json.UnmarshalTypeError) (Field' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Field" l) v.Field' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Field" l) Field' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Field' := Field' } : encoding.json.UnmarshalTypeError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalTypeError_access_load_Err (l : Loc) (v : encoding.json.UnmarshalTypeError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Err" l) v.Err' dq)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Err" l) v.Err' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalTypeError_access_store_Err (l : Loc) (v : encoding.json.UnmarshalTypeError) (Err' : GoError) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Err" l) v.Err' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.UnmarshalTypeError go!"Err" l) Err' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Err' := Err' } : encoding.json.UnmarshalTypeError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end UnmarshalTypeError
@@ -121,12 +228,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : encoding.json.Assumptions]
 
 noncomputable instance UnmarshalFieldError_typed_pointsto :
-    TypedPointsto (GF := GF) encoding.json.UnmarshalFieldError :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) encoding.json.UnmarshalFieldError where
+  typedPointstoDef l v dq := iprop(
+    "Key" ∷ typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Key" l) v.Key' dq ∗
+    "Type'" ∷ typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Type" l) v.Type' dq ∗
+    "Field" ∷ typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Field" l) v.Field' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance UnmarshalFieldError_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) encoding.json.UnmarshalFieldError encoding.json.UnmarshalFieldError.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) encoding.json.UnmarshalFieldError encoding.json.UnmarshalFieldError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance UnmarshalFieldError_access_load_Key (l : Loc) (v : encoding.json.UnmarshalFieldError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Key" l) v.Key' dq)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Key" l) v.Key' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalFieldError_access_store_Key (l : Loc) (v : encoding.json.UnmarshalFieldError) (Key' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Key" l) v.Key' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Key" l) Key' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Key' := Key' } : encoding.json.UnmarshalFieldError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalFieldError_access_load_Type (l : Loc) (v : encoding.json.UnmarshalFieldError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Type" l) v.Type' dq)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Type" l) v.Type' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalFieldError_access_store_Type (l : Loc) (v : encoding.json.UnmarshalFieldError) (Type' : _root_.Perennial.reflect.Type') :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Type" l) v.Type' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Type" l) Type' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Type' := Type' } : encoding.json.UnmarshalFieldError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalFieldError_access_load_Field (l : Loc) (v : encoding.json.UnmarshalFieldError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Field" l) v.Field' dq)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Field" l) v.Field' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnmarshalFieldError_access_store_Field (l : Loc) (v : encoding.json.UnmarshalFieldError) (Field' : _root_.Perennial.reflect.StructField) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Field" l) v.Field' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.UnmarshalFieldError go!"Field" l) Field' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Field' := Field' } : encoding.json.UnmarshalFieldError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end UnmarshalFieldError
@@ -140,12 +302,33 @@ variable [sem : go.Semantics]
 variable [package_sem' : encoding.json.Assumptions]
 
 noncomputable instance InvalidUnmarshalError_typed_pointsto :
-    TypedPointsto (GF := GF) encoding.json.InvalidUnmarshalError :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) encoding.json.InvalidUnmarshalError where
+  typedPointstoDef l v dq := iprop(
+    "Type'" ∷ typedPointsto (structFieldRef encoding.json.InvalidUnmarshalError go!"Type" l) v.Type' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance InvalidUnmarshalError_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) encoding.json.InvalidUnmarshalError encoding.json.InvalidUnmarshalError.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) encoding.json.InvalidUnmarshalError encoding.json.InvalidUnmarshalError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance InvalidUnmarshalError_access_load_Type (l : Loc) (v : encoding.json.InvalidUnmarshalError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.InvalidUnmarshalError go!"Type" l) v.Type' dq)
+      (typedPointsto (structFieldRef encoding.json.InvalidUnmarshalError go!"Type" l) v.Type' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance InvalidUnmarshalError_access_store_Type (l : Loc) (v : encoding.json.InvalidUnmarshalError) (Type' : _root_.Perennial.reflect.Type') :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.InvalidUnmarshalError go!"Type" l) v.Type' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.InvalidUnmarshalError go!"Type" l) Type' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Type' := Type' } : encoding.json.InvalidUnmarshalError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end InvalidUnmarshalError
@@ -159,12 +342,33 @@ variable [sem : go.Semantics]
 variable [package_sem' : encoding.json.Assumptions]
 
 noncomputable instance UnsupportedTypeError_typed_pointsto :
-    TypedPointsto (GF := GF) encoding.json.UnsupportedTypeError :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) encoding.json.UnsupportedTypeError where
+  typedPointstoDef l v dq := iprop(
+    "Type'" ∷ typedPointsto (structFieldRef encoding.json.UnsupportedTypeError go!"Type" l) v.Type' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance UnsupportedTypeError_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) encoding.json.UnsupportedTypeError encoding.json.UnsupportedTypeError.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) encoding.json.UnsupportedTypeError encoding.json.UnsupportedTypeError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance UnsupportedTypeError_access_load_Type (l : Loc) (v : encoding.json.UnsupportedTypeError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnsupportedTypeError go!"Type" l) v.Type' dq)
+      (typedPointsto (structFieldRef encoding.json.UnsupportedTypeError go!"Type" l) v.Type' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnsupportedTypeError_access_store_Type (l : Loc) (v : encoding.json.UnsupportedTypeError) (Type' : _root_.Perennial.reflect.Type') :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnsupportedTypeError go!"Type" l) v.Type' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.UnsupportedTypeError go!"Type" l) Type' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Type' := Type' } : encoding.json.UnsupportedTypeError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end UnsupportedTypeError
@@ -178,12 +382,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : encoding.json.Assumptions]
 
 noncomputable instance UnsupportedValueError_typed_pointsto :
-    TypedPointsto (GF := GF) encoding.json.UnsupportedValueError :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) encoding.json.UnsupportedValueError where
+  typedPointstoDef l v dq := iprop(
+    "Value" ∷ typedPointsto (structFieldRef encoding.json.UnsupportedValueError go!"Value" l) v.Value' dq ∗
+    "Str" ∷ typedPointsto (structFieldRef encoding.json.UnsupportedValueError go!"Str" l) v.Str' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance UnsupportedValueError_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) encoding.json.UnsupportedValueError encoding.json.UnsupportedValueError.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) encoding.json.UnsupportedValueError encoding.json.UnsupportedValueError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance UnsupportedValueError_access_load_Value (l : Loc) (v : encoding.json.UnsupportedValueError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnsupportedValueError go!"Value" l) v.Value' dq)
+      (typedPointsto (structFieldRef encoding.json.UnsupportedValueError go!"Value" l) v.Value' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnsupportedValueError_access_store_Value (l : Loc) (v : encoding.json.UnsupportedValueError) (Value' : _root_.Perennial.reflect.Value) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnsupportedValueError go!"Value" l) v.Value' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.UnsupportedValueError go!"Value" l) Value' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Value' := Value' } : encoding.json.UnsupportedValueError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnsupportedValueError_access_load_Str (l : Loc) (v : encoding.json.UnsupportedValueError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnsupportedValueError go!"Str" l) v.Str' dq)
+      (typedPointsto (structFieldRef encoding.json.UnsupportedValueError go!"Str" l) v.Str' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance UnsupportedValueError_access_store_Str (l : Loc) (v : encoding.json.UnsupportedValueError) (Str' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.UnsupportedValueError go!"Str" l) v.Str' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.UnsupportedValueError go!"Str" l) Str' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Str' := Str' } : encoding.json.UnsupportedValueError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end UnsupportedValueError
@@ -237,12 +479,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : encoding.json.Assumptions]
 
 noncomputable instance MarshalerError_typed_pointsto :
-    TypedPointsto (GF := GF) encoding.json.MarshalerError :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) encoding.json.MarshalerError where
+  typedPointstoDef l v dq := iprop(
+    "Type'" ∷ typedPointsto (structFieldRef encoding.json.MarshalerError go!"Type" l) v.Type' dq ∗
+    "Err" ∷ typedPointsto (structFieldRef encoding.json.MarshalerError go!"Err" l) v.Err' dq ∗
+    "sourceFunc" ∷ typedPointsto (structFieldRef encoding.json.MarshalerError go!"sourceFunc" l) v.sourceFunc' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance MarshalerError_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) encoding.json.MarshalerError encoding.json.MarshalerError.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) encoding.json.MarshalerError encoding.json.MarshalerError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance MarshalerError_access_load_Type (l : Loc) (v : encoding.json.MarshalerError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.MarshalerError go!"Type" l) v.Type' dq)
+      (typedPointsto (structFieldRef encoding.json.MarshalerError go!"Type" l) v.Type' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance MarshalerError_access_store_Type (l : Loc) (v : encoding.json.MarshalerError) (Type' : _root_.Perennial.reflect.Type') :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.MarshalerError go!"Type" l) v.Type' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.MarshalerError go!"Type" l) Type' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Type' := Type' } : encoding.json.MarshalerError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance MarshalerError_access_load_Err (l : Loc) (v : encoding.json.MarshalerError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.MarshalerError go!"Err" l) v.Err' dq)
+      (typedPointsto (structFieldRef encoding.json.MarshalerError go!"Err" l) v.Err' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance MarshalerError_access_store_Err (l : Loc) (v : encoding.json.MarshalerError) (Err' : GoError) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.MarshalerError go!"Err" l) v.Err' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.MarshalerError go!"Err" l) Err' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Err' := Err' } : encoding.json.MarshalerError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance MarshalerError_access_load_sourceFunc (l : Loc) (v : encoding.json.MarshalerError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.MarshalerError go!"sourceFunc" l) v.sourceFunc' dq)
+      (typedPointsto (structFieldRef encoding.json.MarshalerError go!"sourceFunc" l) v.sourceFunc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance MarshalerError_access_store_sourceFunc (l : Loc) (v : encoding.json.MarshalerError) (sourceFunc' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef encoding.json.MarshalerError go!"sourceFunc" l) v.sourceFunc' (DFrac.own 1))
+      (typedPointsto (structFieldRef encoding.json.MarshalerError go!"sourceFunc" l) sourceFunc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with sourceFunc' := sourceFunc' } : encoding.json.MarshalerError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end MarshalerError
