@@ -49,6 +49,20 @@ abbrev os.Remove.specFileSncN : Prop :=
   {{ (err : GoInterface), RET #err; osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ rmFileOutN j N b i h (DFrac.own q) o }}
 
+/-- `specFileSncN` with `os`'s package fact and, in the post, the error one `fmt` formats
+(`fmtErrorOkOrNil`, as `Spec/os/Remove.lean`'s `specFileSnc`): what a caller returning `Remove`'s error
+needs (`fileutil.IsDirWriteable`'s probe of a WAL directory, `IsDirWriteable.specWal`, 2026-12-04). -/
+abbrev os.Remove.specFileSncNFmt : Prop :=
+  ∀ (d b : GoString) (j i : Ino) (N : NameSet) (R : Roots) (dq : DFrac) (h : NamesH) (q r qc : Qp)
+    (Q : Option (Nat × Nat) → IProp GF),
+  NameOk b → N.Mem b → h.cur !! b = some (.file i) → q + r = 1 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗
+      osCallPerm (callKey R d) qc ∗ osNames j N (DFrac.own q) h ∗
+      osAUnc (osNames j N (DFrac.own r) h) (rmFileOutN j N b i h (DFrac.own r)) Q }}
+    (App (Val (@! os.Remove)) (Val #(child d b)))
+  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
+      ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ rmFileOutN j N b i h (DFrac.own q) o }}
+
 end spec
 
 end EtcdGrove
