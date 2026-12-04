@@ -39,12 +39,16 @@ change that keeps the view's membership (`m' = v.membership`); vacuous at every 
 (2026-11-24, option D of `notes/raft-restart-confpoint.md`; ledger entry of that date) The membership just
 before the entry is the view's (`confAt γ k v.membership`), in place of the skips between the view and
 `k` (`skippedIn γ l v.applied k`, which gives it by `confAt_skipped`): etcd skips the conf entries it
-replays after a restart, which were decided to apply. -/
+replays after a restart, which were decided to apply. (2026-12-04, boot-pending; ledger entry of
+that date) Or the view boot-pending at the entry (`bootPend γ k v.membership`, a `RestartNode` from a
+conf state recorded part-way through the bootstrap log): the entry is the bootstrap log's `k+1`-th, the
+change adds its voter (`m' = bootPfx γ (k + 1)`), and at the bootstrap log's last entry the client
+gives the cluster's membership after it (`confAt γ (k + 1) m'`), which the view then is; the
+decision's effect is not asked (the tracker is not the cluster's membership). -/
 abbrev node.ApplyConfChange.spec : Prop :=
   ∀ (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (c : GoInterface) (o o' : ConfChangeIM)
     (l : List LogEntry) (k : Nat) (e : LogEntry) (v : ConfigView) (m' : Membership),
   v.applied ≤ k → l[k]? = some e → e.isConfChange →
-  Membership.applyChange o' v.membership = some m' →
   Membership.applyChange o v.membership = some m' →
   -- (2026-11-12, trace-check step 4) at a traced cluster the change keeps the membership: the
   -- specification's `ApplySimpleConfChange` reapplies the log's configuration (its bootstrap
@@ -52,7 +56,15 @@ abbrev node.ApplyConfChange.spec : Prop :=
   (Cluster.trace γ ≠ none → m' = v.membership) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ isNode n γ N id ∗
       isCluster γ N ∗ confDecided γ k (.apply o') ∗ ownConfChangeI c DFrac.discard (some o) ∗
-      nodeConfig n γ N v ∗ deliveredLogLb n γ N l ∗ confAt γ k v.membership }}
+      nodeConfig n γ N v ∗ deliveredLogLb n γ N l ∗
+      -- the membership just before the entry: the view's (`confAt`), the decision's effect the
+      -- change's; or ((2026-12-04, boot-pending) ledger entry of that date) the view boot-pending
+      -- at the entry (`bootPend`: the bootstrap log's first `k` voters), the change adding the
+      -- next one (`bootPfx γ (k + 1)`), and the cluster's membership after the entry once it is the
+      -- bootstrap log's last
+      ((confAt γ k v.membership ∗ ⌜Membership.applyChange o' v.membership = some m'⌝) ∨
+       (⌜v.applied = k ∧ bootPend γ k v.membership ∧ m' = bootPfx γ (k + 1)⌝ ∗
+         (⌜k + 1 < γ.bootLen⌝ ∨ confAt γ (k + 1) m'))) }}
     (App (Val (n.loc @!! go.GoType.PointerType node.ty @!! go!"ApplyConfChange")) (Val #c))
   {{ (csp : Loc) (cs : ConfStateM), RET #csp; (csPts csp (DFrac.own 1) cs true ∗
       nodeConfig n γ N ⟨k + 1, m'⟩ ∗ ⌜confStateIs cs m'⌝) ∨

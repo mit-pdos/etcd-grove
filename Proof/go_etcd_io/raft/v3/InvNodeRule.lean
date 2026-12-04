@@ -84,6 +84,43 @@ instance confAt_timeless (γ : Cluster) (k : Nat) (m : Membership) :
     Timeless (confAt (GF := GF) γ k m) := by
   unfold confAt; exact ApiImpl.confAtU_timeless γ k m
 
+/-! ## Boot-pending (2026-12-04, `notes/raft-bootpend.md`; ledger entry of that date)
+
+A node restarted from a conf state recorded part-way through the bootstrap log (etcd's
+`buildConfStateFromV3store` after a crash with the backend's consistent index `k` below the bootstrap
+log's length): its tracker the first `k` voters of the bootstrap log, none at `k = 0`, while the
+cluster's membership at `k` is the whole log's. The node cannot campaign (the bootstrap entries past
+`k` are committed and unapplied: `hasUnappliedConfChanges`), and its client replays the bootstrap
+entries `k+1, …` through `node.ApplyConfChange`, each adding its voter, the last reaching the cluster's
+membership. -/
+
+/-- **The bootstrap log's first `k` voters**, as a simple membership. -/
+def bootPfx (γ : Cluster) (k : Nat) : Membership :=
+  Membership.simple (GMap.listToSet (γ.bootVoters.take k))
+
+/-- **Boot-pending at `k`** (pure): the membership `m` is the bootstrap log's first `k` voters, short of
+the whole log. -/
+def bootPend (γ : Cluster) (k : Nat) (m : Membership) : Prop :=
+  k < γ.bootLen ∧ m = bootPfx γ k
+
+/-- **A configuration view a node may hold at `(a, m)`** (persistent): the membership after the first
+`a` committed entries (`confAt`), or boot-pending at `a` (`bootPend`). -/
+def confView (γ : Cluster) (a : Nat) (m : Membership) : IProp GF :=
+  iprop(confAt γ a m ∨ ⌜bootPend γ a m⌝)
+
+/-- (2026-12-04, boot-pending) **The bootstrap log's voters are its peers**: a committed log of the
+bootstrap log's length that is a bootstrap log of the peers `ps` (`BootLog`, `cluster_alloc`'s
+premise) is the cluster's, whose voters are `ps`. -/
+theorem bootVoters_bootLog (γ : Cluster) (N : Namespace) (ps : List w64) (ctxs : List (List w8))
+    (boot : List LogEntry) :
+    BootLog ps ctxs boot → boot.length = γ.bootLen →
+    isCluster (GF := GF) γ N ∗ isCommittedLogLb γ boot ⊢ ⌜γ.bootVoters = ps⌝ := by
+  sorry
+
+instance confView_persistent (γ : Cluster) (a : Nat) (m : Membership) :
+    Persistent (confView (GF := GF) γ a m) := by
+  unfold confView; infer_instance
+
 end api
 
 section apiHeap
@@ -96,17 +133,33 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 moves and `node.Advance` checks. Separate from the `Ready` loop's token (`nodeDriver`): an application
 may apply the conf changes on another goroutine than its `Ready` loop (etcd's server applies them on
 its apply goroutine, and hands the view back before `Advance`). (2026-10-30, stage R3: moved here
-from `InvNode.lean`, with the configuration it names, `confAt`, `nodeConfig_confAt`.) -/
+from `InvNode.lean`, with the configuration it names, `confAt`, `nodeConfig_confAt`.) (2026-12-04,
+boot-pending) The view's membership is the node's tracker: the cluster's at the view's index, or
+boot-pending there (`confView`). -/
 @[no_expose] def nodeConfig (n : NodeH) (γ : Cluster) (N : Namespace) (v : ConfigView) : IProp GF :=
-  iprop(ApiImpl.nodeConfig n γ N v ∗ ApiImpl.confAtU γ v.applied v.membership)
+  iprop(ApiImpl.nodeConfig n γ N v ∗ confView γ v.applied v.membership)
 
-/-- (2026-10-30, stage R3) **A node's view is the cluster's configuration** at its applied index. -/
-theorem nodeConfig_confAt (n : NodeH) (γ : Cluster) (N : Namespace) (v : ConfigView) :
-    nodeConfig (GF := GF) n γ N v ⊢ nodeConfig n γ N v ∗ confAt γ v.applied v.membership := by
-  haveI := ApiImpl.confAtU_persistent (GF := GF) γ v.applied v.membership
-  unfold nodeConfig confAt
+/-- (2026-12-04, boot-pending; until then `nodeConfig_confAt`, every view the cluster's) **A node's
+view is a configuration view** at its applied index (`confView`). -/
+theorem nodeConfig_confView (n : NodeH) (γ : Cluster) (N : Namespace) (v : ConfigView) :
+    nodeConfig (GF := GF) n γ N v ⊢ nodeConfig n γ N v ∗ confView γ v.applied v.membership := by
+  unfold nodeConfig
   iintro ⟨H, #Hc⟩
   iframe H Hc
+
+/-- (2026-10-30, stage R3; 2026-12-04, past the bootstrap log) **A node's view past the bootstrap log
+is the cluster's configuration** at its applied index. -/
+theorem nodeConfig_confAt (n : NodeH) (γ : Cluster) (N : Namespace) (v : ConfigView) :
+    γ.bootLen ≤ v.applied →
+    nodeConfig (GF := GF) n γ N v ⊢ nodeConfig n γ N v ∗ confAt γ v.applied v.membership := by
+  intro hb
+  unfold nodeConfig confView
+  iintro ⟨H, #Hc⟩
+  icases Hc with (#Hc | %Hp)
+  · isplitl [H]
+    · iframe H; ileft; iexact Hc
+    · iexact Hc
+  · exact absurd Hp.1 (by omega)
 
 end apiHeap
 

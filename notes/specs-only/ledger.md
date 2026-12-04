@@ -8,6 +8,41 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: raft's restart and `node.ApplyConfChange` cannot express a restart part-way through the bootstrap log (boot-pending; raft-bootpend)
+
+- **Spec.** `RestartNode.spec` (`Spec/go_etcd_io/raft/v3/RestartNode.lean`), `NewRawNode.restartSpec`
+  (`Proof/go_etcd_io/raft/v3/RawNodeStartSpec.lean`), `node.ApplyConfChange.spec`
+  (`Spec/go_etcd_io/raft/v3/node__ApplyConfChange.lean`); the API predicate `nodeConfig` and its law
+  `nodeConfig_confAt` (`InvNodeRule.lean`). New vocabulary: `Cluster.bootVoters` (sealed, `InvNode.lean`),
+  `bootPfx`, `bootPend`, `confView` (`InvNodeRule.lean`), with the laws `Cluster.bootVoters_length`,
+  `bootVoters_bootLog`, `nodeConfig_confView`. SpecPlan: no counterpart (its raft node API has no
+  configuration view).
+- **Defect.** The three specs tie the node's tracker to the cluster's membership at the view's index
+  (`confAt γ a m ∗ ⌜confStateIs csm m⌝`; `confAt γ k v.membership`), which is the whole bootstrap log's
+  voters at every index (`srv_confAt_simple`). After a crash with etcd's consistent index `i < bootLen`,
+  Go restarts raft with `buildConfStateFromV3store`'s conf state, the voters of the first `i` bootstrap
+  `ConfChange`s (none at `i = 0`), and replays the bootstrap entries `i+1..bootLen`, each adding a voter
+  that is absent. Go is correct (the node cannot campaign meanwhile: `hasUnappliedConfChanges`), but no
+  spec states the restart, nor the `ApplyConfChange` that adds an absent bootstrap voter.
+- **Evidence.** `notes/etcd-crash-pm.md` §2.4 and the probe `notes/etcd-crash-pm-r0.md` (branch
+  `etcd-crash-pm/2026-12-04` @ `d8ce08d22c`): CS-26's reachable `i = 0`; the protocol layer reads a
+  follower's configuration in no rule, so only the code-to-protocol bridge changes.
+- **Change.** In place, no variants (coordinator-E, #50 7410821361):
+  - `RestartNode.spec`, `NewRawNode.restartSpec`: the pre's `confAt γ a m` becomes `confView γ a m`
+    (`confAt γ a m ∨ ⌜bootPend γ a m⌝`; `bootPend γ a m := a < γ.bootLen ∧ m = bootPfx γ a`, `bootPfx γ a`
+    the simple membership of `γ.bootVoters.take a`). Everything else, the post included, unchanged: the
+    view `nodeConfig n γ N ⟨a, m⟩` is the tracker's (`confStateIs csm m`).
+  - `node.ApplyConfChange.spec`: the premise `applyChange o' v.membership = some m'` and the pre's
+    `confAt γ k v.membership` become the disjunction
+    `(confAt γ k v.membership ∗ ⌜applyChange o' v.membership = some m'⌝) ∨
+     (⌜v.applied = k ∧ bootPend γ k v.membership ∧ m' = bootPfx γ (k + 1)⌝ ∗ (⌜k + 1 < γ.bootLen⌝ ∨ confAt γ (k + 1) m'))`;
+    the post unchanged (`nodeConfig n γ N ⟨k + 1, m'⟩`, `confStateIs cs m'`).
+  - `nodeConfig`'s tie `confAt γ v.applied v.membership` becomes `confView γ v.applied v.membership`;
+    `nodeConfig_confAt` takes `γ.bootLen ≤ v.applied`; `nodeConfig_confView` is the general law.
+  Callers: every existing one passes the `confAt` disjunct.
+- **Decision.** coordinator-E, #50 7410821361 (the shape, in place); texts posted for etcd-grove-03's check
+  (#50 7410861127: `k = 0` admitted; the boot entry's `ApplyConfChange` adds an absent voter).
+
 ## 2026-12-04: the environment's specs over the Linux extension (#80, the process environment out of core GooseLang)
 
 - **Spec.** `Spec/os/Getenv.lean`, `Spec/syscall/Getenv.lean`, `Spec/syscall/envGet.lean`,
