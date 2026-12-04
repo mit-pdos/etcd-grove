@@ -188,6 +188,60 @@ Done in bp3:
 - The etcd server's importers (the four sites, and `NodeBridge.lean:543,635`'s `wp_Advance` with the new premise and
   arm) wait for `apply-viewrow` on `lean`.
 
+**Session bp4 (2026-12-04; supersedes the bp3 plan below where they differ).** Branch `raft-bootpend-wip/2026-12-04`.
+
+Done in bp4:
+- `lean` merged (pin `4dcb86039`): clean; raft's `Link`/`Linked`/`TracedLinked` build.
+- KvRaft's example files at the new texts (no `sorry`): `appNode_open` and both `wp_conf_apply`s take `bootLen = 0`
+  (`HbootL`, from `isReplica`); the `wp_ACC` calls pass the `confAt` disjunct (an `ihave #Hpre`) and the premise
+  `bootPend → v.applied = k` by absurdity; the two `wp_Advance` calls in `Replica__run` take the boot-pending premise
+  likewise and the `none` arm's `confAt` disjunct (`ileft`).
+- **The gap the bp3 plan missed, and its fix.** Raft's ghost part at the restart needs `RInv.cfg`, the fold of the
+  node's decisions up to `cidx = capplied = a`. That fold is undefined at an undecided conf entry (`decStep`), and the
+  decision map is the client's (`ownConfDecisions`: `cluster_alloc_boot` records no boot decisions; the policy may
+  decide anything there). The pure `⌜bootPend γ a m⌝` disjunct gave neither the decisions nor their value. Fix (owner's
+  approval; etcd-grove-03 confirmed the server supplies it, #50 7413554658, `srv_confAt_simple`; coordinator-E's OK
+  pending; ledger entry): `confView γ a m := confAt γ a m ∨ (⌜bootPend γ a m⌝ ∗ ∃ M, confAt γ a M)`. The API texts are
+  unchanged. `node.ApplyConfChange.spec` needs nothing: its `confDecided γ k (.apply o')` carries `confAt γ k M0`, so
+  `confAt_decided` gives the ghost's step to `k+1`. With the ghost at `cidx = capplied`, `Advance` in boot-pending
+  (`applied ≤ capplied`) needs no new decision.
+- Consumers moved (`nodeConfig_confAt`, `NodeAdvanceTraced`); the two restart `sorry` branches now hold
+  `Hbp : bootPend γ a m`, `M`, `#HcM : confAt γ a M`. Copies regenerated (`gen-raft-tla`; `copy-part` with the old
+  Perennial clone `ce844c5f4` symlinked: its git cannot be moved from this sandbox, and the diff was only the expected
+  four files per part); `gen-link --raft/--raft-tla/--raft-noax/--tracecheck` unchanged; `gen-init --check` clean.
+
+**Why the bp3 plan's `RNState.gcfg` field does not work as planned.** `NewRawNode.restartSpec`'s final post is
+`ownRawNode … (rawNodeRestarted γ l st sn hs S m a)`, so every `RNState` field is a function of those arguments. In
+boot-pending the ghost configuration is `stOf M` for the `M` of `confAt γ a M`, which is no function of them (unique
+only up to `confAt_agree`). So the ghost configuration must be **an existential of `ownRawNode`** (and of
+`ownRawNodeAt`/`ownRawNodeReadyS`/`ownRawNodeIdle`), beside `s cf fp ds`:
+- `∃ … (gc : CCState) …`, `"Hghost" ∷ ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf id s`.
+- `"%Hcftie" ∷ ⌜rs.mode.isDyn = true → rs.cfg.cfg = cf ∧ (gc = rs.cfg ∨ BootPendR γ rs s)⌝`. `rs.cfg` stays the
+  tracker (the API's reading: `RawNode.ApplyConfChange`'s returned `ConfState` is `cs'`). `BootPendR γ rs s` (pure,
+  over `RaftNames`: `bootLen = γ.reBoot.length`): `s.role = .follower`, `applied ≤ capplied < reBoot.length ≤
+  committed`, `s.logst.snap = none`, `rs.cfg = stOf (bootPfx' γ rs.capplied)`, and `BootFol s` (the boot entry at
+  `capplied` is a conf entry in `unappliedEnts`: carry `IsConfEnt` of `γ.reBoot[capplied]` and `γ.reBoot <+: fp ++ log`
+  from `ownLogGhost_boot`).
+- Openers use `iNamed`, which introduces the new binder as `gc` with no edit. The 58 sites naming the ghost part
+  `⟨rs.capplied, rs.cfg, fp, ds⟩` (list: `grep -rn 'rs\.capplied, rs\.cfg' Proof/go_etcd_io/raft/v3`; 16 in
+  `TracedRawNodeAdvance`) become `⟨rs.capplied, gc, fp, ds⟩`; the closers (`ownRawNode_intro*`, `ownRawNodeAt_intro`)
+  take `gc`, and `cftie_tac` proves `rs.cfg.cfg = cf ∧ (gc = rs.cfg ∨ _)` (add `⟨_, .inl rfl⟩` cases).
+- `toRState rs fp s` (`cfg := rs.cfg`) must take the ghost configuration (`toRState rs gc fp s`) or `ownRawNodeAt`'s
+  `r` is wrong in boot-pending; `restartR … cs fp` already takes it as an argument (the restart passes `stOf M`).
+  The antithesis harness reads `r.cfg` (`Sim/LdCtx.lean`'s `hconf`); check its callers stay in the `gc = rs.cfg` case.
+- The API specs that read `rs.cfg` as the ghost configuration exclude boot-pending, or read it from the visible state:
+  `RawNode.ApplyConfChange.spec`'s `DynCCPre dec rs …` and `RawNode.Advance.spec`'s `cfgKeepIn … rs.cfg`. Either add a
+  visible flag (`RNState.bpend : Bool`, set by `rawNodeRestarted` from `decide (bootPend γ a m)`, classical, cleared by
+  the boot arm's last step), the tie `bpend = false → gc = rs.cfg` and the regular arms taking `rs.bpend = false`, or
+  keep the disjunction and give the regular arms a premise excluding `BootPendR` (can their clients refute it from their `confAt`? Not obviously: for a generic policy the cluster's membership at `capplied < bootLen` may equal the prefix; check). The flag is simpler to state; decide before the edit. `node.ApplyConfChange.specRaw` gets the boot arm (tracker steps
+  by `o` to `bootPfx (k+1)`, ghost from `confAt γ k M0` to `confAt γ (k+1) M0'` via `confDecided`; at `k+1 = bootLen`
+  the tail's `confAt γ (k+1) m'` gives `M0' = m'` by `confAt_agree`, ending boot-pending).
+- After every `raft.Step` the `RawNode` callers re-derive `BootPendR` (bp3 plan, step 2 below, unchanged), and a
+  `MsgSnap` restore ends it (step 4).
+- The restart's boot branch (`RawNodeStart.lean`, `NewRawNode_restartAt_impl`): generalize it by the ghost membership
+  `M` (`confAt γ a M`, `HfoldA` from it) apart from the tracker `m` (`confStateIs csm m`, `restore_of_confStateIs`), with
+  `m = M ∨ bootPend γ a m`; `k = 0` needs `confchange.Restore.spec_empty` (`newRaft.lean:84`).
+
 **Item 2, the refactor the three `sorry`s need (plan):**
 1. **The ghost configuration apart from the tracker.** Add `gcfg : CCState` to `RNState`, so as not to existentially
    quantify inside `ownRawNode` (every opener would meet a new binder).
