@@ -315,6 +315,135 @@ theorem txnReqDecSt_zero (p : Loc) :
   · iapply ownSlice_nil
   · iapply ownSliceCap_nil
 
+/-! ## The member while decoded or merged -/
+
+theorem reqOpUDec_range_elim (iv : GoInterface) (r : RangeReqC) :
+    reqOpUDec (GF := GF) iv (some (.range r)) ⊢ ∃ w q : Loc, ⌜iv = interface.mkOk reqOpTyR #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.RequestOp_RequestRange, go!"RequestRange"] ↦ q ∗ rangeReqDecSt q r := by
+  simp only [reqOpUDec]; exact .rfl
+
+theorem reqOpUDec_range_field (w q : Loc) (r : RangeReqC) (hw : w ≠ null) :
+    w.[etcdserverpb.RequestOp_RequestRange, go!"RequestRange"] ↦ q ∗ rangeReqDecSt (GF := GF) q r ⊢
+      reqOpUDec (interface.mkOk reqOpTyR #w) (some (.range r)) := by
+  simp only [reqOpUDec]
+  iintro ⟨HW, HQ⟩
+  iexists w, q
+  iframe HW HQ
+  ipureintro; exact ⟨rfl, hw⟩
+
+theorem reqOpUDec_range_intro (w q : Loc) (r : RangeReqC) :
+    w ↦ (etcdserverpb.RequestOp_RequestRange.mk q) ∗ rangeReqDecSt (GF := GF) q r ⊢
+      reqOpUDec (interface.mkOk reqOpTyR #w) (some (.range r)) := by
+  iintro ⟨HW, HQ⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ HW with ⟨HW, %hw⟩
+  iStructNamed HW
+  iapply reqOpUDec_range_field w q r hw
+  iframe
+
+theorem rangeReqDecSt_nn (p : Loc) (r : RangeReqC) : rangeReqDecSt (GF := GF) p r ⊢ ⌜p ≠ null⌝ ∗ rangeReqDecSt p r := by
+  unfold rangeReqDecSt
+  iintro ⟨%v, Hl, Hr⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hn⟩
+  isplitr
+  · ipureintro; exact Hn
+  iexists v; iframe
+
+theorem reqOpUDec_put_elim (iv : GoInterface) (r : PutReqC) :
+    reqOpUDec (GF := GF) iv (some (.put r)) ⊢ ∃ w q : Loc, ⌜iv = interface.mkOk reqOpTyP #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.RequestOp_RequestPut, go!"RequestPut"] ↦ q ∗ putReqDecSt q r := by
+  simp only [reqOpUDec]; exact .rfl
+
+theorem reqOpUDec_put_field (w q : Loc) (r : PutReqC) (hw : w ≠ null) :
+    w.[etcdserverpb.RequestOp_RequestPut, go!"RequestPut"] ↦ q ∗ putReqDecSt (GF := GF) q r ⊢
+      reqOpUDec (interface.mkOk reqOpTyP #w) (some (.put r)) := by
+  simp only [reqOpUDec]
+  iintro ⟨HW, HQ⟩
+  iexists w, q
+  iframe HW HQ
+  ipureintro; exact ⟨rfl, hw⟩
+
+theorem reqOpUDec_put_intro (w q : Loc) (r : PutReqC) :
+    w ↦ (etcdserverpb.RequestOp_RequestPut.mk q) ∗ putReqDecSt (GF := GF) q r ⊢
+      reqOpUDec (interface.mkOk reqOpTyP #w) (some (.put r)) := by
+  iintro ⟨HW, HQ⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ HW with ⟨HW, %hw⟩
+  iStructNamed HW
+  iapply reqOpUDec_put_field w q r hw
+  iframe
+
+theorem putReqDecSt_nn (p : Loc) (r : PutReqC) : putReqDecSt (GF := GF) p r ⊢ ⌜p ≠ null⌝ ∗ putReqDecSt p r := by
+  unfold putReqDecSt
+  iintro ⟨%v, Hl, Hr⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hn⟩
+  isplitr
+  · ipureintro; exact Hn
+  iexists v; iframe
+
+theorem reqOpUDec_delRange_elim (iv : GoInterface) (r : DelRangeReqC) :
+    reqOpUDec (GF := GF) iv (some (.delRange r)) ⊢ ∃ w q : Loc, ⌜iv = interface.mkOk reqOpTyD #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.RequestOp_RequestDeleteRange, go!"RequestDeleteRange"] ↦ q ∗ delRangeReqDecSt q r := by
+  simp only [reqOpUDec]; exact .rfl
+
+theorem reqOpUDec_delRange_field (w q : Loc) (r : DelRangeReqC) (hw : w ≠ null) :
+    w.[etcdserverpb.RequestOp_RequestDeleteRange, go!"RequestDeleteRange"] ↦ q ∗ delRangeReqDecSt (GF := GF) q r ⊢
+      reqOpUDec (interface.mkOk reqOpTyD #w) (some (.delRange r)) := by
+  simp only [reqOpUDec]
+  iintro ⟨HW, HQ⟩
+  iexists w, q
+  iframe HW HQ
+  ipureintro; exact ⟨rfl, hw⟩
+
+theorem reqOpUDec_delRange_intro (w q : Loc) (r : DelRangeReqC) :
+    w ↦ (etcdserverpb.RequestOp_RequestDeleteRange.mk q) ∗ delRangeReqDecSt (GF := GF) q r ⊢
+      reqOpUDec (interface.mkOk reqOpTyD #w) (some (.delRange r)) := by
+  iintro ⟨HW, HQ⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ HW with ⟨HW, %hw⟩
+  iStructNamed HW
+  iapply reqOpUDec_delRange_field w q r hw
+  iframe
+
+theorem delRangeReqDecSt_nn (p : Loc) (r : DelRangeReqC) : delRangeReqDecSt (GF := GF) p r ⊢ ⌜p ≠ null⌝ ∗ delRangeReqDecSt p r := by
+  unfold delRangeReqDecSt
+  iintro ⟨%v, Hl, Hr⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hn⟩
+  isplitr
+  · ipureintro; exact Hn
+  iexists v; iframe
+
+theorem reqOpUDec_txn_elim (iv : GoInterface) (t : TxnReqC) :
+    reqOpUDec (GF := GF) iv (some (.txn t)) ⊢ ∃ w q : Loc, ⌜iv = interface.mkOk reqOpTyT #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.RequestOp_RequestTxn, go!"RequestTxn"] ↦ q ∗ txnReqDecSt q t := by
+  simp only [reqOpUDec]; exact .rfl
+
+theorem reqOpUDec_txn_field (w q : Loc) (t : TxnReqC) (hw : w ≠ null) :
+    w.[etcdserverpb.RequestOp_RequestTxn, go!"RequestTxn"] ↦ q ∗ txnReqDecSt (GF := GF) q t ⊢
+      reqOpUDec (interface.mkOk reqOpTyT #w) (some (.txn t)) := by
+  simp only [reqOpUDec]
+  iintro ⟨HW, HQ⟩
+  iexists w, q
+  iframe HW HQ
+  ipureintro; exact ⟨rfl, hw⟩
+
+theorem reqOpUDec_txn_intro (w q : Loc) (t : TxnReqC) :
+    w ↦ (etcdserverpb.RequestOp_RequestTxn.mk q) ∗ txnReqDecSt (GF := GF) q t ⊢
+      reqOpUDec (interface.mkOk reqOpTyT #w) (some (.txn t)) := by
+  iintro ⟨HW, HQ⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ HW with ⟨HW, %hw⟩
+  iStructNamed HW
+  iapply reqOpUDec_txn_field w q t hw
+  iframe
+
+theorem txnReqDecSt_nn (p : Loc) (t : TxnReqC) : txnReqDecSt (GF := GF) p t ⊢ ⌜p ≠ null⌝ ∗ txnReqDecSt p t := by
+  rw [txnReqDecSt_eq]
+  iintro ⟨%v, Hl, Hr⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hn⟩
+  isplitr
+  · ipureintro; exact Hn
+  iexists v; iframe
+
+theorem reqOpUDec_none_elim (iv : GoInterface) : reqOpUDec (GF := GF) iv none ⊢ ⌜iv = interface.nil⌝ := by
+  simp only [reqOpUDec]; exact .rfl
+
 end lemmas
 
 end EtcdGrove
