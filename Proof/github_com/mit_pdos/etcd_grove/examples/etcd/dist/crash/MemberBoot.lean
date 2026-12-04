@@ -133,15 +133,17 @@ def memberKeepRK (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.confi
 
 /-- **What the run of generation `L` keeps for its crash, the stopped case included**: T7's `memberKeep` (a first
 generation's `KeepF L`, or a running restartable run's `memberKeepR` with the open backend keep `KeepB L`), or a
-stopped run's (`memberKeepRK` at the closed backend keep `KeepBc`); or (P4-16, the pre-boot case) a bare first keep `KeepF L` with the cluster's
-facts and no credit: a crash before the slot is allocated, whose crash law is B4 at the law's own credit. -/
+stopped run's (`memberKeepRK` at the closed backend keep `KeepBc`); or (P4-16, the pre-boot case) the generation's untouched
+`memberGen` with the cluster's facts and no credit: a crash before the slot is allocated, whose crash law is B4's at
+`memberKeepP` (B4 S6, 2026-12-04: until then a bare first keep `KeepF L`, which held the slot's phases too, whose
+`n = true` case needs a second credit). -/
 def memberKeepS (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepF : GooseLocalGS GF → IProp GF) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iprop(memberKeep C cfg id KeepF KeepB L ∨
     memberKeepRK C cfg id KeepBc L ∨
-    (memberClusterFacts C ∗ KeepF L))
+    (memberClusterFacts C ∗ ▷ etcd_dist.memberGen C cfg id))
 
 /-- The namespace of a generation's keep slot. -/
 def memberKeepN : Namespace := nroot.@"memberKeep"
@@ -387,7 +389,7 @@ theorem memberGen_crash_law_holds (C : etcd_dist.MemberCl)
     (Q : OsState → OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
     (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
-    (hB4 : memberFirstCrash.law C cfg id KeepF Q) (hB : bkImage.memberBackend.law cfg id KeepB) :
+    (hB4 : memberFirstCrash.law C cfg id (memberKeepFC C KeepF) Q) (hB : bkImage.memberBackend.law cfg id KeepB) :
     etcd_dist.memberGen_crash.law C cfg id (memberKeep C cfg id KeepF KeepB) Q := by
   intro L L' V' hL hL'
   have hR := memberKeepR_crash_law_holds C cfg id KeepB Q hQ hA1 hB L L' V' hL hL'
@@ -398,9 +400,10 @@ theorem memberGen_crash_law_holds (C : etcd_dist.MemberCl)
   letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', ev, nh, gs, th, cr⟩⟩
   iintro Hk Hlc #Hcr Hrest Hic #Hosi
   iunfold memberKeep at Hk
-  icases Hk with ⟨Hcf, Hlc2, (HF | HR)⟩
-  · imod hB4 ⟨fl, lc', ev, nh, gs, th, cr⟩ ⟨fl', lc', ev', nh', gs', th', cr'⟩ V' rfl rfl $$ HF Hlc Hcr Hrest Hic Hosi
+  icases Hk with ⟨#Hcf, Hlc2, (HF | HR)⟩
+  · imod hB4 ⟨fl, lc', ev, nh, gs, th, cr⟩ ⟨fl', lc', ev', nh', gs', th', cr'⟩ V' rfl rfl $$ [Hlc2 HF] Hlc Hcr Hrest Hic Hosi
       with Hm
+    · iunfold memberKeepFC; iframe Hcf Hlc2 HF
     imodintro
     iunfold etcd_dist.memberGen
     isplitl [Hcf]
@@ -413,7 +416,7 @@ theorem memberGen_crash_law_holds (C : etcd_dist.MemberCl)
   iapply hR $$ Hk Hlc Hcr Hrest Hic Hosi
 
 /-- **P6: T7's crash law with the stopped case**: `memberGen_crash.law` at `memberKeepS`, from
-`memberGen_crash_law_holds`'s hypotheses (the crash premise's W1 `hQ` and bbolt's `hA1`, B4 `hB4`, T10's
+`memberGen_crash_law_holds`'s hypotheses (the crash premise's W1 `hQ` and bbolt's `hA1`, B4 `hB4`, B4's pre-boot law `hP`, T10's
 `memberBackend.law` at the open backend keep `hB`) and the same law at the closed backend keep `KeepBc` (`hBc`: the
 closed-backend case of design §4.4, to be proved at `KeepBc`'s instance through the proved `fileHoldsMDur_crash`,
 `FileDur.lean:244`: no axiom). The running cases are `memberGen_crash_law_holds`, the stopped case
@@ -424,7 +427,8 @@ theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
     (Q : OsState → OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
     (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
-    (hB4 : memberFirstCrash.law C cfg id KeepF Q) (hB : bkImage.memberBackend.law cfg id KeepB)
+    (hB4 : memberFirstCrash.law C cfg id (memberKeepFC C KeepF) Q) (hP : memberFirstCrash.law C cfg id (memberKeepP C cfg id) Q)
+    (hB : bkImage.memberBackend.law cfg id KeepB)
     (hBc : bkImage.memberBackend.law cfg id KeepBc) :
     etcd_dist.memberGen_crash.law C cfg id (memberKeepS C cfg id KeepF KeepB KeepBc) Q := by
   intro L L' V' hL hL'
@@ -437,14 +441,15 @@ theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
   letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', ev, nh, gs, th, cr⟩⟩
   iintro Hk Hlc #Hcr Hrest Hic #Hosi
   iunfold memberKeepS at Hk
-  icases Hk with (Hk | Hk | ⟨Hcf, HF⟩)
+  icases Hk with (Hk | Hk | ⟨#Hcf, HF⟩)
   · -- a running generation: T7's restart case and the first generation's
     iapply hR $$ Hk Hlc Hcr Hrest Hic Hosi
   · -- a stopped generation: the restart case at the closed backend keep
     iapply hRc $$ Hk Hlc Hcr Hrest Hic Hosi
-  -- the pre-boot case (P4-16): B4 at the law's own credit
-  imod hB4 ⟨fl, lc', ev, nh, gs, th, cr⟩ ⟨fl', lc', ev', nh', gs', th', cr'⟩ V' rfl rfl $$ HF Hlc Hcr Hrest Hic Hosi
+  -- the pre-boot case (P4-16): B4's pre-boot law at the law's own credit
+  imod hP ⟨fl, lc', ev, nh, gs, th, cr⟩ ⟨fl', lc', ev', nh', gs', th', cr'⟩ V' rfl rfl $$ [HF] Hlc Hcr Hrest Hic Hosi
     with Hm
+  · iunfold memberKeepP; iframe Hcf HF
   imodintro
   iunfold etcd_dist.memberGen
   isplitl [Hcf]

@@ -330,6 +330,9 @@ def memberDurOut (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (S : RaftState)
 def memberClusterFacts (C : etcd_dist.MemberCl) : IProp GF :=
   etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen
 
+instance memberClusterFacts_persistent (C : etcd_dist.MemberCl) : Persistent (memberClusterFacts (GF := GF) C) := by
+  unfold memberClusterFacts; infer_instance
+
 end durDefs
 
 section dur
@@ -779,6 +782,20 @@ def memberKeep (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iprop(memberClusterFacts C ∗ £ 1 ∗ (KeepF L ∨ memberKeepR C cfg id (KeepB L)))
+
+/-- **B4's keep in a running first generation** (B4 S6): the cluster's facts, `memberKeep`'s later credit and the
+first generation's keep `KeepF L`: what `memberKeep`'s first case gives the crash law `hB4`. -/
+def memberKeepFC (C : etcd_dist.MemberCl) (KeepF : GooseLocalGS GF → IProp GF) (L : GooseLocalGS GF) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+  iprop(memberClusterFacts C ∗ £ 1 ∗ KeepF L)
+
+/-- **B4's keep before the boot** (B4 S6; P4-15, the pre-boot case): the cluster's facts and the generation's
+untouched `memberGen` (a crash before the keep slot exists: package init, `MainDeployment`, `serverConfig`, before
+`NewServer`), with no credit. -/
+def memberKeepP (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+    (L : GooseLocalGS GF) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+  iprop(memberClusterFacts C ∗ ▷ etcd_dist.memberGen C cfg id)
 
 /-- **B4, the boot phases before raft's durability** (named hypothesis): a crash of a first generation (before
 `newRaftNode` allocates raft's durability, or with an unsaved first `Save`) leaves a data directory from
