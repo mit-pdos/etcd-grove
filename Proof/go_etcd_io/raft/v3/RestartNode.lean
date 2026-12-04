@@ -1167,7 +1167,9 @@ private theorem wp_RestartNode_impl
         iframe Hcap1 Hcam
         isplitr
         · ipureintro; exact ⟨Nat.le_refl _, fun h => absurd h (Nat.lt_irrefl _)⟩
-        iapply cfgKeepIn_le _ _ _ _ (Nat.le_refl _)
+        isplitl []
+        · iapply cfgKeepIn_le _ _ _ _ (Nat.le_refl _)
+        ipureintro; intro h; cases h
       iexists _; iexact Hbw
     itrivial
   -- (2026-11-24, the lifetime law) the node's start term: the stored term, its durable state's

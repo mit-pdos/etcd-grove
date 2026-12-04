@@ -8,6 +8,59 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `node.ApplyConfChange.spec`'s boot case does not tie the decision to the change, so a node that is not boot-pending can take it (raft-bootpend, session bp7)
+
+- **Spec.** `node.ApplyConfChange.spec` (`Spec/go_etcd_io/raft/v3/node__ApplyConfChange.lean`), the boot case. SpecPlan:
+  no counterpart.
+- **Defect.** The boot case (`bootPend γ k v.membership`, the change the bootstrap log's `AddNode`) leaves the decision
+  `o'` at `k` free. A node whose raft is not boot-pending (`RNState.bpend = false`: tracker = the decided configuration)
+  can hold a boot-pending view: the regular case moves the view to `(k+1, m')`, `m'` the cluster's membership, which can
+  be `bootPfx γ (k+1)` with `k+1 < bootLen` (decisions in the bootstrap range are the client's: with `c0 = {v0,v1,v2}`,
+  a decision at `0` removing `v1, v2` gives the view `(1, {v0}) = bootPfx 1`). Its next `ApplyConfChange` in the boot
+  case then steps the tracker by `o` and the ghost configuration by an unrelated `o'`, and the node cannot become
+  boot-pending (it need not be a follower; its applied index may exceed `capplied`).
+- **Evidence.** `node__ApplyConfChange.lean`'s boot case: the run loop's regular arm (`runCfg_confc`,
+  `wp_rn_raft_applyConfChange_dyn_g` at `bpend = false`) needs `ccStepB op' cfg = some cs'` (`DynCCPreOp`).
+- **Change.** The boot case also takes `Membership.applyChange o' v.membership = some m'` (the `o` half,
+  `applyChange o v.membership = some m'`, follows from the `AddNode` facts: `memApply_addNew`, `listToSet_take_succ`).
+  - Before: `⌜v.applied = k ∧ bootPend γ k v.membership ∧ m' = bootPfx γ (k + 1) ∧ ∃ cm, …⌝`.
+  - After: `⌜v.applied = k ∧ bootPend γ k v.membership ∧ m' = bootPfx γ (k + 1) ∧
+    Membership.applyChange o' v.membership = some m' ∧ ∃ cm, …⌝`.
+- **Decision.** The owner (approved 2026-12-04, session bp7; posted on #50 for etcd-grove-03 and coordinator-E). etcd
+  meets it: its decision is the entry's decoded `AddNode`, which maps `bootPfx γ k` to `bootPfx γ (k+1)`.
+
+## 2026-12-04: `RawNode.Advance` at a boot-pending node hands out nothing past the configuration index (raft-bootpend, session bp7)
+
+- **Spec.** `RawNode.Advance.spec` (`Spec/go_etcd_io/raft/v3/RawNode__Advance.lean`) and its scoped form
+  `RawNode.Advance.form` (`RawNodeAbsSpecs.lean`, internal). SpecPlan: no counterpart.
+- **Defect.** At a boot-pending node (`BootPendR`: `applied ≤ capplied`) the apply responses of a `Ready` without a
+  snapshot move `applied` to the committed log handed out, which may pass the configuration index.
+- **Evidence.** `TracedRawNodeAdvance.lean`'s apply-response loop re-derives `BootPendR` per step from
+  `applied ≤ applying = delivered.length ≤ capplied`.
+- **Change.** After `rs.unst = false →`: `(rs.bpend = true → rs.slent = none → rs.delivered.length ≤ rs.capplied) →`
+  (in `form`, guarded by the scope: `((∀ md, ¬ S md) → …)`; the harness's scope excludes boot-pending).
+  - Before: none. After: the premise above.
+- **Decision.** Pre-approved by the owner (session bp6's plan); `form`'s guard is proof work, reported. `node.run`
+  supplies it from `node.Advance`'s boot premise through the advance channel (`advanceP`'s
+  `L = none → bootPendV … → n ≤ x.1`) and `runCfg`'s new conjunct (`bpend → isDyn ∧ capplied = ca ∧ bootPendV γ.raft
+  ca rs.cfg`, `runCfgR_bpend`); `NodeAdvanceTraced`'s `specRaw` takes `(L = none → bootPendV γ.raft ca cfg →
+  ds.length ≤ ca)`.
+
+## 2026-12-04: `applyConfChange`'s boot arm takes the flag whether the node stays boot-pending (raft-bootpend, session bp7)
+
+- **Spec.** Internal: `applyConf_arms(_mono)`, `wp_applyConf_dyn(_g)`, `wp_rn_raft_applyConfChange_dyn(_g)`
+  (`InvNodeRun.lean`, `TracedNodeRun.lean`); `confcP`'s dynamic payload and `runCfg_confc` (`InvNodeChan.lean`,
+  `InvNodeRun.lean`); `node.ApplyConfChange`'s `specRaw`. SpecPlan: no counterpart.
+- **Defect.** bp6's boot arm ended in `(k + 1 < bootLen ∨ G' = cs')` and set `bpend := rs.bpend && decide (k + 1 <
+  bootLen)`. A boot-pending node applying the node API's regular case (the cluster's membership at `k` the prefix) has
+  `G' = cs'` but no boot-pending view after, so it must leave boot-pending even when `k + 1 < bootLen`.
+- **Evidence.** `runCfg`'s conjunct `bpend → bootPendV γ.raft ca rs.cfg` after the regular case.
+- **Change.** The boot arm takes `(b' : Bool)` with `(b' = true → k + 1 < bootLen) ∧ (b' = false → G' = cs')`, the post
+  `bpend := rs.bpend && b'`. `confcP`'s dynamic payload adds `DynCCBoot γ.raft (effDec dec M) c0 ds ca cfg k cs'` (at a
+  boot-pending view: `ca = k`, the decided fold through the entry `G'`, a flag `b'` that set leaves the view after
+  boot-pending, unset makes `G' = cs'`); `runCfg_confc` returns the arm and `b'`.
+- **Decision.** Proof work (session bp7), reported to the owner.
+
 ## 2026-12-04: `confView`'s boot-pending disjunct carries no decisions, so raft's restart cannot build its ghost configuration (raft-bootpend, session bp4)
 
 - **Spec.** `confView` (`Proof/go_etcd_io/raft/v3/InvNodeRule.lean`, API vocabulary), read by `RestartNode.spec`,

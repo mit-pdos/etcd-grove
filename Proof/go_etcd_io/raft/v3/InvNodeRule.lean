@@ -41,6 +41,9 @@ import Proof.go_etcd_io.raft.v3.InvApiDecAlloc
 import Proof.go_etcd_io.raft.v3.InvApiJoin
 import Proof.go_etcd_io.raft.v3.InvApiBoot
 import all Proof.go_etcd_io.raft.v3.InvNode
+import Proof.go_etcd_io.raft.v3.InvNodeChan
+import Proof.go_etcd_io.raft.v3.InvApi
+import Proof.go_etcd_io.raft.v3.InvApiView
 
 @[expose] public section
 
@@ -102,6 +105,25 @@ def bootPfx (γ : Cluster) (k : Nat) : Membership :=
 the whole log. -/
 def bootPend (γ : Cluster) (k : Nat) (m : Membership) : Prop :=
   k < γ.bootLen ∧ m = bootPfx γ k
+
+/-- (session bp7) `bootPend` at raft's names (`bootPendV`, `run`'s side of the view). -/
+private theorem bootPend_V {γ : Cluster} {k : Nat} {m : Membership} (h : bootPend γ k m) :
+    bootPendV γ.raft k (ApiImpl.stOf m) := by
+  obtain ⟨h1, rfl⟩ := h
+  refine ⟨by unfold Cluster.bootLen at h1; exact h1, ?_⟩
+  unfold bootPfx Cluster.bootVoters
+  rw [ApiImpl.stOf_simple]
+
+/-- (session bp7) `bootPendV` of a membership's configuration is `bootPend` (`stOf` is injective). -/
+private theorem bootPend_of_V {γ : Cluster} {k : Nat} {m : Membership} (h : bootPendV γ.raft k (ApiImpl.stOf m)) :
+    bootPend γ k m := by
+  obtain ⟨h1, h2⟩ := h
+  refine ⟨by unfold Cluster.bootLen; exact h1, ?_⟩
+  unfold bootPfx Cluster.bootVoters
+  apply ApiImpl.cfgOf_inj
+  have h3 := congrArg CCState.cfg h2
+  rw [ApiImpl.stOf_cfg, ← ApiImpl.stOf_simple, ApiImpl.stOf_cfg] at h3
+  exact h3
 
 /-- **A configuration view a node may hold at `(a, m)`** (persistent): the membership after the first
 `a` committed entries (`confAt`), or boot-pending at `a` (`bootPend`) with the cluster's membership at

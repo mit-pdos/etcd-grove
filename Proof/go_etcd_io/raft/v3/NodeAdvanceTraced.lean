@@ -72,6 +72,9 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 private abbrev node.Advance.specRaw : Prop :=
   ∀ (γ : NodeNames) (id : w64) (n : NodeH) (ds es : List EntryM) (ca : Nat)
     (cfg : CCState) (p : HardStateM) (L : Option SnapLoan) (ms : List QMsg),
+  -- (2026-12-04, raft boot-pending, session bp7) at a boot-pending view, the committed log handed
+  -- out not past the view (`node.Advance.spec`'s boot premise, at raft's names: `bootPendV`)
+  (L = none → bootPendV γ.raft ca cfg → ds.length ≤ ca) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       -- (2026-11-12, trace-check implementation step 1) at a traced node, the driver's claim
       gateTr γ.raft.reTrace (rtkClaim γ.esc ms) ∗
@@ -119,7 +122,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 /-- The `dlv` halves move on past the `Ready` (`run` will recognize its record), one goes
 with the receipt on `advancec`; (2026-10-29, stage U9a) or `n.done` fires: the node stopped. -/
 private theorem node.Advance.wp_raw : node.Advance.specRaw (GF := GF) (hG := hG) := by
-  intro γ id n ds es ca cfg p' L ms
+  intro γ id n ds es ca cfg p' L ms Hbv
   wp_start as ⟨Hcl, Hbusy, Hrcpt, Hcfg, #HA1, Hback0⟩
   unfold nodeDriverBusy
   icases Hbusy with ⟨#Hnode, #Hdlb, -, Hesc, %d, %ce, %p, Hd1, Hd2, Hrof, %Hds, %q0, Hr1, Hr2⟩
@@ -179,7 +182,7 @@ private theorem node.Advance.wp_raw : node.Advance.specRaw (GF := GF) (hG := hG)
       iexists d, ce, es, p'
       iframe Hd1 Hrof Hrcpt Hpay Hback0
       isplitr
-      · ipureintro; rfl
+      · ipureintro; exact ⟨rfl, Hbv⟩
       iexact HA1
     inext
     iintro Hfl Hans Hreq Hesc Ht
@@ -380,7 +383,11 @@ private theorem node.wp_Advance_impl
   subst Hid
   icases nodeTabOk_agree γ n γn γn2 $$ Htb Htab2 with %Hnm
   ihave Hcf := nodeCfg_names γn2 γn Hnm.symm _ _ $$ Hcf
-  iapply (hA γn id n ds es v.applied (stOf v.membership) st.hardState L ms)
+  iapply (hA γn id n ds es v.applied (stOf v.membership) st.hardState L ms
+      (fun _ hv => by
+        have h := Hbp (bootPend_of_V (by rw [← Hnok.1]; exact hv))
+        rw [← Hds, strip_length] at h
+        exact h))
       $$ [Hclaim Htok Hrc Hcf Hdur2 Hbw Hfree]
   · iframe Hinit Hclaim Htok Hcf HA1
     isplitl [Hrc]
