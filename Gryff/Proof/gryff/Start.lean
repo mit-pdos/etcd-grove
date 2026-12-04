@@ -50,21 +50,6 @@ def gryffLas : List GoString :=
   masterRpcLis :: ((List.range model.nR).map (fun k => lisAddrOf (portAddr k)) ++
     (List.range model.nR).map replicaRpcLis)
 
-/-- Two wildcard listeners with different ports take no address in common. -/
-theorem lisAccepts_disj (l1 l2 : GoString)
-    (h1 : (wildPort l1).isSome = true ∧ wildPort l1 = portOf l1)
-    (h2 : (wildPort l2).isSome = true ∧ wildPort l2 = portOf l2)
-    (hne : portOf l1 ≠ portOf l2) :
-    ∀ a, lisAccepts l1 a → ¬ lisAccepts l2 a := by
-  intro a ha hb
-  have port : ∀ l, (wildPort l).isSome = true ∧ wildPort l = portOf l → lisAccepts l a →
-      portOf a = portOf l := by
-    intro l ⟨hs, he⟩ h
-    rcases h with rfl | ⟨p, hw, hp⟩
-    · rfl
-    · rw [hp, ← he, hw]
-  exact hne ((port l1 h1 ha).symm.trans (port l2 h2 hb))
-
 /-- The addresses whose port the listeners `gryffLas` listen at, in their order. -/
 def gryffWild : List GoString :=
   masterRpcAddr :: ((List.range model.nR).map portAddr ++ (List.range model.nR).map replicaRpcAddr)

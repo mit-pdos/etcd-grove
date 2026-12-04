@@ -84,16 +84,6 @@ theorem kvB_step_put (i : KIn) (k v : GoString) (h : i.1 = .put k v) (σ : KSt) 
 theorem clampO_of (o : KvOutput GoString) (h : outB o) : clampO o = ⟨o, h⟩ := by
   unfold clampO; rw [dif_pos h]
 
-/-- The store's step is `kv`'s (for the outputs a reachable state gives). -/
-theorem kvB_kv (i : KIn) (σ : KSt) :
-    (kv GoString GoString).step σ i.1 (kvB.step i σ).1 (kvB.step i σ).2.1 ∨
-    ∃ o, (kv GoString GoString).step σ i.1 (kvB.step i σ).1 o ∧ clampO o = (kvB.step i σ).2 := by
-  right
-  rcases i with ⟨i, hi⟩
-  cases i with
-  | get k => exact ⟨.got (σ k), ⟨rfl, rfl⟩, by simp [kvB]⟩
-  | put k v => exact ⟨.done, ⟨by funext k'; simp [kvB, upd], rfl⟩, by simp [kvB]⟩
-
 /-! ## The model's state -/
 
 /-- One key's entry (rabianet.go's `Entry`): its key, value (`[]`: none), old and new pending puts. -/
@@ -194,8 +184,6 @@ theorem valAt_inj {k v : GoString} {i j : KIn} (hi : valAt k i = some v) (hj : v
 theorem valAt_put (i : KIn) (k v : GoString) (h : i.1 = .put k v) (k' : GoString) :
     valAt k' i = if k = k' then some v else none := by
   simp only [valAt, h]
-
-theorem vals_nil (k : GoString) : vals k [] = [] := rfl
 
 theorem vals_cons (k : GoString) (i : KIn) (l : List KIn) :
     vals k (i :: l) = (match valAt k i with | some v => v :: vals k l | none => vals k l) := by
@@ -368,12 +356,6 @@ theorem keyOk_perm {cur : Option GoString} {O N : List GoString} {a : Option GoS
   rcases h with ⟨h1, O', hO', h2⟩ | ⟨x, hx, h1, h2⟩
   · exact .inl ⟨h1, O', hO', hp.symm.trans h2⟩
   · exact .inr ⟨x, hx, h1, hp.symm.subperm.trans h2⟩
-
-theorem keyOk_lreach {cur : Option GoString} {O N : List GoString} {s t : Option GoString × List GoString}
-    (r : LReach s t) (h : keyOk cur O N s.1 s.2) : keyOk cur O N t.1 t.2 := by
-  induction r with
-  | perm a hp => exact keyOk_perm h hp
-  | step a t hv _ ih => exact ih (keyOk_apply h hv)
 
 /-- A base configuration: the value, all pending. -/
 theorem keyOk_base (cur : Option GoString) (O N : List GoString) : keyOk cur O N cur (O ++ N) :=
@@ -633,17 +615,6 @@ theorem modK_put (c : Cfg) (k0 : GoString) (a0 : Option GoString) (L : List GoSt
   rcases hi with ⟨hi, -⟩ | hi
   · exact hput i hi
   · exact mkPuts_put k0 L i hi
-
-/-- A configuration of `kvSet es` changed at one key into another of that key's: in
-`kvSet es`. -/
-theorem kvSet_modK {es : List EntV} {c : Cfg} (hc : kvSet es c) (k0 : GoString) (a0 : Option GoString)
-    (L : List GoString) (hL : ∀ v ∈ L, inB (.put k0 v)) (hk0 : entOk (findE es k0) a0 L) :
-    kvSet es (modK c k0 a0 L) := by
-  refine ⟨modK_put c k0 a0 L hc.1, fun k => ?_⟩
-  rw [modK_st, modK_vals c k0 a0 L hL]
-  by_cases h : k = k0
-  · subst h; simpa using hk0
-  · simp only [h, ↓reduceIte]; exact hc.2 k
 
 /-- Every state's configurations are values at most bounded: none, or a bounded value. -/
 theorem kvSet_st {es : List EntV} (hwf : WF es) {c : Cfg} (hc : kvSet es c) (k : GoString) :

@@ -125,9 +125,6 @@ theorem idxOf?_of_nodup {l : List GoString} (hn : l.Nodup) {k : Nat} {a : GoStri
 theorem clientConfAddrs_nodup : clientConfAddrs.Nodup :=
   List.nodup_iff_count.2 fun x => by have := count_plain x; omega
 
-theorem clientStartAddrs_nodup : clientStartAddrs.Nodup :=
-  List.nodup_iff_count.2 fun x => by have := count_plain x; omega
-
 theorem confAddrs_nodup : confAddrs.Nodup :=
   List.nodup_iff_count.2 fun x => by have := count_plain x; omega
 
@@ -139,10 +136,6 @@ theorem conf_not_clientStart {a : GoString} (h : a ∈ confAddrs) : a ∉ client
   not_mem_of_count (by have := count_plain a; omega) h
 
 theorem clientConf_not_conf {a : GoString} (h : a ∈ clientConfAddrs) : a ∉ confAddrs :=
-  not_mem_of_count (by have := count_plain a; omega) h
-
-theorem clientConf_not_clientStart {a : GoString} (h : a ∈ clientConfAddrs) :
-    a ∉ clientStartAddrs :=
   not_mem_of_count (by have := count_plain a; omega) h
 
 theorem clientStart_not_conf {a : GoString} (h : a ∈ clientStartAddrs) : a ∉ confAddrs :=

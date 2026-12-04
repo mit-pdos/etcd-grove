@@ -156,6 +156,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__JSONModelUnmarshal
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MembersByID__Len
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MembersByID__Less
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MembersByID__LessVals
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MembersByID__Swap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.cindex.NewConsistentIndex
 public import Proof.go_etcd_io.etcd.pkg.v3.notify.NewNotifier
@@ -326,6 +327,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapsho
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWalDirWriteable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isConnectedSince
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isConnectedToQuorumSince
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isMemberBootstrappedNet
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.openWALFromSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.tickToDur
@@ -357,6 +359,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpType
 public import Proof.fmt.ErrorfPlain
 public import Proof.fmt.SprintfArgs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getClusterFromRemotePeers
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRemotePeerURLs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRequestType
 public import Proof.container.heap.Fix
 public import Proof.container.heap.Init_
@@ -382,6 +386,7 @@ public import Proof.encoding.json.MarshalVersionsPtr
 public import Proof.encoding.json.Unmarshal
 public import Proof.encoding.json.UnmarshalHashKVRequestPtr
 public import Proof.encoding.json.UnmarshalMemberPtrPtr
+public import Proof.encoding.json.UnmarshalMembers
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Init
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Len
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__Peek
@@ -448,7 +453,10 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelUnmars
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.marshalWALMetadata
 public import Proof.math.Ceil
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ClusterOptions__applyOpts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ClusterOptions__applyOptsNone
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewCluster
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewClusterNone
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewClusterFromMembers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewClusterFromURLsMap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewMember
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__DowngradeInfo
@@ -456,10 +464,12 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftClus
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__IDFrac
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Member
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberMem
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberOwned
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberByName
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberByNameMem
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberIDs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MembersOwned
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MembersOwnedVals
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Recover
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__SetBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__SetID
@@ -480,6 +490,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jenc_Mem
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jenc_S_string
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jsonSetErr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.newClusterOpts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.newClusterOptsNone
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.newMember
 public import Proof.google_golang_org.grpc.metadata.FromIncomingContext
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.monitorFileDescriptor
@@ -1750,7 +1761,7 @@ theorem config.ServerConfig.wp_ElectionTimeout :
 
 theorem pbutil.wp_MustUnmarshalMessage :
     pbutil.MustUnmarshalMessage.spec (GF := GF) (hG := hG) :=
-  pbutil.MustUnmarshalMessage.wp_proof
+  pbutil.MustUnmarshalMessage.wp_proof proto.wp_UnmarshalConfChange
 
 theorem prometheus.gauge.wp_Set :
     prometheus.gauge.Set.spec (GF := GF) (hG := hG) :=
@@ -1911,6 +1922,10 @@ theorem membership.wp_jdec_Member :
 theorem membership.Member.wp_JSONModelUnmarshal :
     membership.Member.JSONModelUnmarshal.spec (GF := GF) (hG := hG) :=
   membership.Member.JSONModelUnmarshal.wp_proof _root_.Perennial.models_lab.jsoncodec.Valid.wp membership.wp_jdec_Member
+
+theorem membership.MembersByID.wp_LessVals :
+    membership.MembersByID.Less.specVals (GF := GF) (hG := hG) :=
+  membership.MembersByID.Less.wp_proofVals
 
 theorem wp_NewConsistentIndex :
     NewConsistentIndex.spec (GF := GF) (hG := hG) :=
@@ -2211,6 +2226,34 @@ theorem membership.RaftCluster.wp_MembersOwned :
 theorem zap.wp_Uint :
     zap.Uint.spec (GF := GF) (hG := hG) :=
   zap.Uint.wp_proof
+
+theorem membership.RaftCluster.wp_MembersOwnedVals :
+    membership.RaftCluster.Members.specOwnedVals (GF := GF) (hG := hG) :=
+  membership.RaftCluster.Members.wp_proofOwnedVals membership.Member.wp_CloneVals sort.wp_Sort membership.MembersByID.wp_Len membership.MembersByID.wp_LessVals membership.MembersByID.wp_Swap
+
+theorem wp_getRemotePeerURLs :
+    getRemotePeerURLs.spec (GF := GF) (hG := hG) :=
+  getRemotePeerURLs.wp_proof membership.RaftCluster.wp_MembersOwnedVals _root_.Perennial.sort.wp_Strings
+
+theorem membership.ClusterOptions.wp_applyOptsNone :
+    membership.ClusterOptions.applyOpts.specNone (GF := GF) (hG := hG) :=
+  membership.ClusterOptions.applyOpts.wp_proofNone
+
+theorem membership.wp_newClusterOptsNone :
+    membership.newClusterOpts.specNone (GF := GF) (hG := hG) :=
+  membership.newClusterOpts.wp_proofNone membership.ClusterOptions.wp_applyOptsNone
+
+theorem membership.wp_NewClusterNone :
+    membership.NewCluster.specNone (GF := GF) (hG := hG) :=
+  membership.NewCluster.wp_proofNone membership.wp_newClusterOptsNone
+
+theorem membership.wp_NewClusterFromMembers :
+    membership.NewClusterFromMembers.spec (GF := GF) (hG := hG) :=
+  membership.NewClusterFromMembers.wp_proof membership.wp_NewClusterNone
+
+theorem membership.RaftCluster.wp_MemberOwned :
+    membership.RaftCluster.Member.specOwned (GF := GF) (hG := hG) :=
+  membership.RaftCluster.Member.wp_proofOwned membership.Member.wp_Clone
 
 theorem encoding.json.wp_UnmarshalHashKVRequestPtr [HasExt reflectExt] :
     encoding.json.UnmarshalHashKVRequestPtr.spec (GF := GF) (hG := hG) :=
@@ -4266,6 +4309,18 @@ theorem wp_bootstrapWALFromSnapshot :
 theorem wp_bootstrapWALFromSnapshotTorn :
     bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG) :=
   bootstrapWALFromSnapshot.wp_proofTorn wp_openWALFromSnapshot
+
+theorem encoding.json.wp_UnmarshalMembers [HasExt reflectExt] :
+    encoding.json.UnmarshalMembers.spec (GF := GF) (hG := hG) :=
+  encoding.json.UnmarshalMembers.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp membership.Member.wp_JSONModelUnmarshal membership.Member.wp_JSONModelScan
+
+theorem wp_getClusterFromRemotePeers [HasExt reflectExt] :
+    getClusterFromRemotePeers.spec (GF := GF) (hG := hG) :=
+  getClusterFromRemotePeers.wp_proof http.ClientGet_ok http.ReadAll_resp_ok http.RespClose_ok encoding.json.wp_UnmarshalMembers http.HeaderGetPtr_ok types.wp_IDFromString membership.wp_NewClusterFromMembers fmt.wp_Errorf
+
+theorem wp_isMemberBootstrappedNet [HasExt reflectExt] :
+    isMemberBootstrapped.specNet (GF := GF) (hG := hG) :=
+  isMemberBootstrapped.wp_proofNet wp_getRemotePeerURLs wp_getClusterFromRemotePeers membership.RaftCluster.wp_MemberByName membership.RaftCluster.wp_MemberOwned
 
 theorem encoding.json.wp_MarshalHashKVResponsePtr :
     encoding.json.MarshalHashKVResponsePtr.spec (GF := GF) (hG := hG) :=

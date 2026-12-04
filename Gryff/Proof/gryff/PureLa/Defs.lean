@@ -121,8 +121,6 @@ theorem TB_tag0 {T E : Int} (hT : 0 ≤ T) (hE : 0 ≤ E) : TB T E tag0 := by
   exact ⟨by simp only [tag0, this]; omega, by simp only [tag0, this]; omega,
     by simp only [tag0, this]; omega, by simp only [tag0, this]; omega⟩
 
-theorem TB_vt0 {T E : Int} (hT : 0 ≤ T) (hE : 0 ≤ E) : TB T E vt0.t := TB_tag0 hT hE
-
 /-! ## Outputs -/
 
 theorem OB_nil {T E : Int} : OB T E [] := by simp [OB]

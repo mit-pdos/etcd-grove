@@ -3,6 +3,8 @@ module
 
 public import GeneratedProof.net.http
 public import SpecPlan.Spec.PkgInit.Base
+public import SpecPlan.Spec.PkgInit.net.url
+public import Perennial.Proof.time.Base
 public import SpecPlan.Spec.PkgInit.net.textproto
 
 @[expose] public section

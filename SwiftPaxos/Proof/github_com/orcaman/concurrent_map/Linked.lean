@@ -58,8 +58,6 @@ theorem ConcurrentMap.wp_IterCbV : ConcurrentMap.IterCbV.spec (GF := GF) :=
   ConcurrentMap.IterCbV.wp_proof
 
 /-! The old specs (over `isCMap m R`, `reader m R`), corollaries of the strong ones. -/
-theorem ConcurrentMap.wp_GetShard : ConcurrentMap.GetShard.spec (GF := GF) :=
-  ConcurrentMap.GetShard.wp_proof ConcurrentMap.wp_GetShardV
 theorem wp_New : New.spec (GF := GF) := New.wp_proof wp_NewV
 theorem ConcurrentMap.wp_Set : ConcurrentMap.Set.spec (GF := GF) :=
   ConcurrentMap.Set.wp_proof ConcurrentMap.wp_SetV
@@ -75,8 +73,6 @@ theorem ConcurrentMap.wp_Count : ConcurrentMap.Count.spec (GF := GF) :=
   ConcurrentMap.Count.wp_proof ConcurrentMap.wp_CountV
 theorem ConcurrentMap.wp_IsEmpty : ConcurrentMap.IsEmpty.spec (GF := GF) :=
   ConcurrentMap.IsEmpty.wp_proof ConcurrentMap.wp_IsEmptyV
-theorem ConcurrentMap.wp_IterCb : ConcurrentMap.IterCb.spec (GF := GF) :=
-  ConcurrentMap.IterCb.wp_proof ConcurrentMap.wp_IterCbV
 theorem ConcurrentMap.wp_UpsertVL : ConcurrentMap.UpsertVL.spec (GF := GF) :=
   ConcurrentMap.UpsertVL.wp_proof ConcurrentMap.wp_GetShardV
 theorem ConcurrentMap.wp_RemoveL : ConcurrentMap.RemoveL.spec (GF := GF) :=

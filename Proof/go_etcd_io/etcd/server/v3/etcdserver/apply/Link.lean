@@ -142,9 +142,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
-theorem pbutil.wp_MustUnmarshalMessage :
-    EtcdGrove.pbutil.MustUnmarshalMessage.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.pbutil.MustUnmarshalMessage.wp_proof
+theorem pbutil.wp_MustUnmarshalMessageIRR :
+    EtcdGrove.pbutil.MustUnmarshalMessage.specIRR (GF := GF) (hG := hG) :=
+  EtcdGrove.pbutil.MustUnmarshalMessage.wp_proofIRR
 
 theorem zap.wp_Stringer :
     EtcdGrove.zap.Stringer.spec (GF := GF) (hG := hG) :=
@@ -315,7 +315,7 @@ theorem wp_noSideEffect :
 
 theorem wp_Apply :
     EtcdGrove.apply.Apply.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.Apply.wp_proof pbutil.wp_MustUnmarshalMessage zap.wp_Stringer zap.Logger.wp_Debug wp_noSideEffect
+  EtcdGrove.apply.Apply.wp_proof pbutil.wp_MustUnmarshalMessageIRR zap.wp_Stringer zap.Logger.wp_Debug wp_noSideEffect
 
 theorem wp_checkLeasePutsKeys :
     EtcdGrove.apply.checkLeasePutsKeys.spec (GF := GF) (hG := hG) :=

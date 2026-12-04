@@ -416,9 +416,9 @@ theorem rafthttp.Transport.Handler_core
     isplitr
     · iintro %hw
       subst hw
-      iapply raftProto_resp_of' <;> first | decide | exact fun _ => membersBodyOk_notFound
+      iapply raftProto_resp_of' <;> first | decide | exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩
     · iintro %hw
-      iapply raftProto_resp_of' <;> first | decide | exact fun _ => membersBodyOk_redir w hw
+      iapply raftProto_resp_of' <;> first | decide | exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩
   · ipureintro
     intro R' loc _
     exact ⟨verHdrOk_nil, verHdrOk_set _ _ _ (by decide) verHdrOk_nil⟩

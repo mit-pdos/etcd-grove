@@ -174,7 +174,7 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
       (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
     iintro
     isplitr
-    · ipureintro; exact ⟨fun _ => h403, h410, fun h => absurd h.2.1 hmem, hl⟩
+    · ipureintro; exact ⟨fun _ => h403, h410, fun h => absurd h.2 hmem, hl⟩
     · iintro %h
       exfalso
       exact hstr h.2

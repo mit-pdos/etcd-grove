@@ -53,10 +53,6 @@ theorem stateOf_putOf (ps : List (GoString × GoString)) (c : Cmd) :
   · simp only [h, ite_true]; rw [stateOf_snoc]
   · rw [if_neg h, if_neg h, List.append_nil]
 
-theorem w8_toNat_lt (n : Nat) (h : n < 256) : (W8 n).toNat = n := by
-  simp only [W8, BitVec.toNat_ofInt]
-  omega
-
 theorem keyName_inj {k k' : w64} (h : lin.keyName k = lin.keyName k') : k = k' := by
   unfold lin.keyName at h
   simp only [List.range, List.range.loop, List.map_cons, List.map_nil, List.cons.injEq] at h
@@ -157,13 +153,6 @@ theorem map_valW_enc (ws : List w64) : (ws.map (fun w => (#w : val))).map valW =
   induction ws with
   | nil => rfl
   | cons w ws ih => simp only [List.map_cons, valW_enc, ih]
-
-/-- Resolving an event's words: the prophecy's decoding loses its head. -/
-theorem decodeV_enc {e : PEv} (he : PEvWf e) (vs : List val) :
-    decodeV (encV e ++ vs) = e :: decodeV vs := by
-  unfold decodeV encV
-  rw [List.map_append, map_valW_enc]
-  exact decodeP_enc he _
 
 end vals
 
