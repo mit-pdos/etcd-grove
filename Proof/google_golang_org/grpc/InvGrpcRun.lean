@@ -826,6 +826,40 @@ theorem grpcRunOkMdC_old {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
   iapply (threadTok_top (GF := GF)).2
   iframe
 
+/-- `grpcRunNRMd`'s text before F4: the run is given, and returns, the whole `threadTok`. -/
+def grpcRunNRMdWhole {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface) (ics : List GoFunc)
+    (Spec : GrpcSpecMd Req Rep) : IProp GF :=
+  iprop(∀ (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ci : GoInterfaceOk)
+      (cd : context.ContextDesc (IProp GF)) (dec ui : GoFunc),
+    {{ threadTok ∗ £ 1 ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗ grpcDecOk dec Req m ∗
+        grpcSrvChainAll ics ui ∗ grpcSpecAt Spec ci m Φ Ψe }}
+      (methodHandlerCall mh #srv #(GoInterface.ok ci) dec ui)
+    {{ (resp err : GoInterface), RET (PairV #resp #err); threadTok ∗
+        (⌜err = GoInterface.nil⌝ -∗ ∃ (l : Loc) (m' : Rep.M),
+          ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
+        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+        (⌜err = GoInterface.nil⌝ ∨
+          go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err) }})
+
+/-- **The never-refusing run contract implies its text before F4** (`grpcRunNRMdWhole`), as
+`grpcRunOkMdC_old` (review r24's C1). -/
+theorem grpcRunNRMdC_old {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
+    (ics : List GoFunc) (Spec : GrpcSpecMd Req Rep) :
+    grpcRunNRMd mh srv ics Spec ⊢ grpcRunNRMdWhole mh srv ics Spec := by
+  iintro #Hm
+  unfold grpcRunNRMdWhole
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, Hctx, Hrc, Hd, Hch, HSpec⟩ HΨ
+  icases (threadTok_top (GF := GF)).1 $$ HT with ⟨HB, Htop⟩
+  iunfold grpcRunNRMd at Hm
+  iapply Hm $$ %m %Φ %Ψe %ci %cd %dec %ui [HB Hlc Hctx Hrc Hd Hch HSpec]
+  · iframe
+  inext
+  iintro %resp %err ⟨HB, Hok, Ho, #Hse, Hnr⟩
+  iapply HΨ
+  iframe Hok Ho Hse Hnr
+  iapply (threadTok_top (GF := GF)).2
+  iframe
+
 /-- `grpcStreamRunOk`'s text before F4: the run is given, and returns, the whole `threadTok`. -/
 def grpcStreamRunOkWhole {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface) (sics : List GoFunc)
     (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep) : IProp GF :=
