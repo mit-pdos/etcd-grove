@@ -919,3 +919,19 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberPromoteResponse__PbModelSize
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddResponse__PbModelAppend.lean MemberAddResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddResponse__PbModelSize.lean MemberAddResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MemberAddResponse__PbModelSize.lean MemberAddResponse.PbModelSize.specOwned 1
+# AuthRoleRevokePermissionRequest (string Role, bytes Key, RangeEnd): flat, authpb.Permission's specs with its enum a
+# string (Append under the string's UTF-8 premise), batch A's flat argument unchanged (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionRequest__PbModelAppend.lean AuthRoleRevokePermissionRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionRequest__PbModelSize.lean AuthRoleRevokePermissionRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionRequest__PbModelSize.lean AuthRoleRevokePermissionRequest.PbModelSize.specOwned 1
+# AuthRoleGetResponse (Header, repeated authpb.Permission): LeaseLeasesResponse's nested argument, unchanged (its
+# files with the elements Permission, frozen as LeaseStatus's are) (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelAppend.lean AuthRoleGetResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelSize.lean AuthRoleGetResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelSize.lean AuthRoleGetResponse.PbModelSize.specOwned 1
+# AuthRoleGrantPermissionRequest (string Name; sub-message authpb.Permission Perm): AuthUserAddRequest's argument,
+# unchanged (its files without Password, HashedPassword; the sub-message Permission, frozen as UserAddOptions is;
+# its Size recomputes from the sub-message's cached size only under its witness) (batch H).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelAppend.lean AuthRoleGrantPermissionRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelSize.lean AuthRoleGrantPermissionRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelSize.lean AuthRoleGrantPermissionRequest.PbModelSize.specOwned 1

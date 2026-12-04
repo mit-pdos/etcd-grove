@@ -360,6 +360,18 @@ etcdserverpb.ResponseHeader), 2 `member` (optional etcdserverpb.Member), 3 `memb
 etcdserverpb.Member). -/
 def EtcdPb.memberAddRespSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2])]
 
+/-- `etcdserverpb.AuthRoleRevokePermissionRequest` (`rpc.proto`, proto3): 1 `role` (optional
+string), 2 `key` (optional bytes), 3 `range_end` (optional bytes). -/
+def EtcdPb.authRoleRevokePermissionReqSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2])]
+
+/-- `etcdserverpb.AuthRoleGetResponse` (`rpc.proto`, proto3): 1 `header` (optional
+etcdserverpb.ResponseHeader), 2 `perm` (repeated authpb.Permission). -/
+def EtcdPb.authRoleGetRespSchema : FieldSchema := [(1, [2]), (2, [2])]
+
+/-- `etcdserverpb.AuthRoleGrantPermissionRequest` (`rpc.proto`, proto3): 1 `name` (optional string),
+2 `perm` (optional authpb.Permission). -/
+def EtcdPb.authRoleGrantPermissionReqSchema : FieldSchema := [(1, [2]), (2, [2])]
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove
