@@ -312,9 +312,9 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
   iStructNamed Hhv
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  have Hresp : ∀ st w, st ∈ leasehttp.leaseStatuses → ⊢ (H.proto a).resp R γk st w :=
+  have Hresp : ∀ st w, st ∈ leasehttp.leaseErrStatuses → ⊢ (H.proto a).resp R γk st w :=
     fun st w hst => (Hproto R Hpath).2.1 γk st w hst
-  have Hrh0 : (H.proto a).rhdr R [] := (Hproto R Hpath).2.2.1
+  have Hrh0 : (H.proto a).rhdr R [] := (Hproto R Hpath).2.2.2.2.1
   cases rd with
   | nil => exact absurd rfl Hrdnn
   | ok ri =>
@@ -345,14 +345,14 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
     have Hrdy : (H.proto a).rhdr R hs' ∧ http.respHdrsOk hs' := by
       rcases Hhs' with rfl | rfl
       · exact ⟨Hrh0, http.respHdrsOk_nil⟩
-      · refine ⟨(Hproto R Hpath).2.2.2.2 _ Hrh0, ?_⟩
+      · refine ⟨(Hproto R Hpath).2.2.2.2.2.2 _ Hrh0, ?_⟩
         exact http.respHdrsOk_hdrSet _ _ _ http.respHdrsOk_nil (by decide) (by decide)
     icases Hres with (⟨%Herr, #HEe⟩ | ⟨%Herr, #HEe⟩)
     · -- the body read whole: the `switch` on the path
       subst Herr
       ihave Hlh : (go_etcd_io.etcd.server.v3.lease.leasehttp.leasehttpInit : IProp GF) $$ []
       · iapply isPkgInit_access $$ Hpkg
-      icases Hlh with ⟨⟨%pLP, #HLP⟩, ⟨%pLIP, #HLIP⟩, ⟨%dT, #HdT⟩, #HErrT⟩
+      icases Hlh with ⟨#HLP, #HLIP, ⟨%dT, #HdT⟩, #HErrT⟩
       wp_auto
       wp_if_destruct
       · -- `LeasePrefix`: a keep-alive
@@ -368,7 +368,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
           wp_auto
           wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
           · isplitr
-            · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+            · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
             isplitr
             · ipureintro; decide
             simp only [http.hdrsReady]
@@ -458,10 +458,12 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
             try wp_auto
             wp_apply hWrite H _ wi a R γk none [] d _ _ rfl $$ [$Hw $Hd Hhd] as %n %werr ⟨%k, Hd, Hw, -, -⟩
             · isplitr
-              · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+              · -- a `200` at `LeasePrefix`, not the time-to-live path
+                imodintro; simp only [Option.getD_none, List.nil_append]; iapply (Hproto R Hpath).2.2.1
+                first | assumption | exact Eq.symm ‹_›
               simp only [http.hdrsReady]
               iexists _; iframe; ipureintro
-              exact ⟨(Hproto R Hpath).2.2.2.1 _ _ Hrdy.1,
+              exact ⟨(Hproto R Hpath).2.2.2.2.2.1 _ _ Hrdy.1,
                 http.respHdrsOk_hdrSet _ _ _ Hrdy.2 (by decide) (by decide)⟩
             try wp_auto
             wp_apply hClose (GoInterface.ok ri) ri R r' rfl $$ [$Hbody] as %cerr -
@@ -488,7 +490,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
               wp_apply Hm
               wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
               · isplitr
-                · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+                · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
                 isplitr
                 · ipureintro; decide
                 simp only [http.hdrsReady]
@@ -502,7 +504,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
               wp_apply Hm
               wp_apply hError H _ a R γk _ (W64 404) $$ [$Hw Hhd] as Hw
               · isplitr
-                · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+                · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
                 isplitr
                 · ipureintro; decide
                 simp only [http.hdrsReady]
@@ -530,7 +532,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
           wp_apply HET
           wp_apply hError H _ a R γk _ (W64 408) $$ [$Hw Hhd] as Hw
           · isplitr
-            · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+            · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
             isplitr
             · ipureintro; decide
             simp only [http.hdrsReady]
@@ -555,7 +557,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
             wp_auto
             wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
             · isplitr
-              · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+              · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
               isplitr
               · ipureintro; decide
               simp only [http.hdrsReady]
@@ -640,7 +642,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
               wp_apply HmNF
               wp_apply hError H _ a R γk _ (W64 404) $$ [$Hw Hhd] as Hw
               · isplitr
-                · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+                · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
                 isplitr
                 · ipureintro; decide
                 simp only [http.hdrsReady]
@@ -809,10 +811,12 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
               try wp_auto
               wp_apply hWrite H _ wi a R γk none [] d _ _ rfl $$ [$Hw $Hd Hhd] as %n %werr ⟨%k, Hd, Hw, -, -⟩
               · isplitr
-                · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+                · -- a `200` whose body is the encoded response, its time-to-live response and header set
+                  imodintro; simp only [Option.getD_none, List.nil_append]; iapply (Hproto R Hpath).2.2.2.1
+                  exact ⟨_, rfl, _, _, rfl, rfl⟩
                 simp only [http.hdrsReady]
                 iexists _; iframe; ipureintro
-                exact ⟨(Hproto R Hpath).2.2.2.1 _ _ Hrdy.1,
+                exact ⟨(Hproto R Hpath).2.2.2.2.2.1 _ _ Hrdy.1,
                   http.respHdrsOk_hdrSet _ _ _ Hrdy.2 (by decide) (by decide)⟩
               try wp_auto
               wp_apply hClose (GoInterface.ok ri) ri R r' rfl $$ [$Hbody] as %cerr -
@@ -825,7 +829,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
               wp_apply HmNP
               wp_apply hError H _ a R γk _ (W64 500) $$ [$Hw Hhd] as Hw
               · isplitr
-                · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+                · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
                 isplitr
                 · ipureintro; decide
                 simp only [http.hdrsReady]
@@ -853,7 +857,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
             wp_apply HET
             wp_apply hError H _ a R γk _ (W64 408) $$ [$Hw Hhd] as Hw
             · isplitr
-              · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+              · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
               isplitr
               · ipureintro; decide
               simp only [http.hdrsReady]
@@ -875,7 +879,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
             as %msg -
           wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
           · isplitr
-            · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+            · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
             isplitr
             · ipureintro; decide
             simp only [http.hdrsReady]
@@ -896,7 +900,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
       wp_if_destruct
       · wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
         · isplitr
-          · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+          · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
           isplitr
           · ipureintro; decide
           simp only [http.hdrsReady]
@@ -907,7 +911,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
         unfold http.handlerDone; ileft; iexists _, _; iexact Hw
       · wp_apply hError H _ a R γk _ (W64 413) $$ [$Hw Hhd] as Hw
         · isplitr
-          · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+          · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
           isplitr
           · ipureintro; decide
           simp only [http.hdrsReady]
@@ -919,7 +923,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
   · -- not a `POST`: `405`
     wp_apply hError H _ a R γk _ (W64 405) $$ [$Hw Hhd] as Hw
     · isplitr
-      · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+      · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
       isplitr
       · ipureintro; decide
       simp only [http.hdrsReady]
