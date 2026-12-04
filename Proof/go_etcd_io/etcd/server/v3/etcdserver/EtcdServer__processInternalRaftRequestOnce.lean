@@ -208,7 +208,7 @@ local macro "piro_tail" : tactic => `(tactic| (
     · iframe #
     (try wp_auto)
     iunfold trace.isSpan at Hsp
-    icases Hsp with ⟨%si, %Hsi, #HEnd, #HAddEv, #HRecErr⟩
+    icases Hsp with ⟨%si, %Hsi, #HEnd, #HAddEv, #HRecErr, -⟩
     subst Hsi
     (try wp_auto)
     wp_apply HAddEv

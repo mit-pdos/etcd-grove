@@ -18,8 +18,9 @@ root google_golang_org.grpc
 ## The root package: the per-function specs, and the vocabulary they are written in
 importable Spec.google_golang_org.grpc.*
 # ... but the server transport's specs (#81 S3.2 stage A) are internal: they are written in the sealed
-# per-connection invariant (`InvGrpcSrvConn`, over the call library) and only grpc's own `Serve` proof uses them
-internal ^Spec\.google_golang_org\.grpc\.(serverTransport(Stream)?__\w+|newServerTransport|contextErr|appendHeaderFieldsFromMD)$
+# per-connection invariant (`InvGrpcSrvConn`, over the call library) and only grpc's own `Serve` proof uses them;
+# so are the server's own stage B specs (#81 S3.2 stage B7, `addConn`/`removeConn`: the `s.mu` overlay, `InvGrpcSrvMu`)
+internal ^Spec\.google_golang_org\.grpc\.(serverTransport(Stream)?__\w+|newServerTransport|contextErr|appendHeaderFieldsFromMD|Server__(addConn|removeConn))$
 # ... and so are the client transport's (#81 group C step 1, grpc-c2): written in the per-stream state lock
 # (`InvGrpcCliConn`) or in the ClientConn's internals (`InvDial`'s `grpcConnCore`), used only by grpc's own proofs
 internal ^Spec\.google_golang_org\.grpc\.(clientTransportStream__\w+|ClientConn__(addStream|removeStream|updateConnectionError|connectionError|getServerName|dialAddr)|abandonDial|ccResolverWrapper__eagerDial|modelChoose)$
