@@ -70,7 +70,9 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
         -- (AR-10 graceful rows, option A, 2026-12-03) as `bootstrapRestartContract`'s
-        srvFilesCHA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗ threadTok }}
+        srvFilesCHA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
+        -- (AR-10 graceful rows, 2026-12-03) the data and member directories, lent (`bootOkR`'s `HrDirs` gives them back)
+        srvRestartDirs cfg.DataDir' ∗ threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b) }})) ∗
@@ -96,6 +98,8 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
         srvFilesCHA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗
+        -- (AR-10 graceful rows, 2026-12-03) the data and member directories, lent (`bootOkR`'s `HrDirs` gives them back)
+        srvRestartDirs cfg.DataDir' ∗
         storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗ threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
@@ -177,14 +181,18 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
       -- the crash image's files' area, which the crash image does not carry yet (etcd-grove-03's
       -- `srvCrashRows_areaHeld` supplies it once it does): the caller's
       (∀ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd id σ Hs D a -∗
-        |={E}=> srvFilesCHA dd id σ Hs D a ∗ ∃ qp, walAreaHeld a qp) ⊢
+        |={E}=> srvFilesCHA dd id σ Hs D a ∗ ∃ qp, walAreaHeld a qp) ∗
+      -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a
+      -- restart's `TouchDirAll`s take them, which the crash image does not carry yet either (etcd-grove-03's
+      -- `srvCrashRows_restartDirs` supplies them once it does): the caller's
+      (|={E}=> srvRestartDirs dd) ⊢
       |={E}=> (srvDiskImageAt γ ρ id dd S σ i A D m M ∗ ⌜walReadFacts σ⌝ ∗
         (∃ x, nodeCrashTok γ.cl id x) ∗ srvSnapKeep γ id dd) ∨
       (srvCrashImageAt γ ρ id dd S σ i A D m M ∗
         ⌜¬ (uint.nat i ≤ σ.commit ∧ σ.b ≤ uint.nat i ∧ γ.cl.bootLen ≤ uint.nat i)⌝) := by
   by_cases hg : uint.nat i ≤ σ.commit ∧ σ.b ≤ uint.nat i ∧ γ.cl.bootLen ≤ uint.nat i
   rotate_left
-  · iintro ⟨-, Himg, -⟩
+  · iintro ⟨-, Himg, -, -⟩
     imodintro
     iright
     iframe Himg
@@ -192,7 +200,7 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   obtain ⟨hc, hb, hbl⟩ := hg
   unfold srvCrashImageAt srvDiskImageAt wal.crashImageR snapRowB2
   iintro ⟨#Hsrl, ⟨Hvac, HrS, %Hρ, #HA, %Himp, Hmv, #Hpair, #Hconf, Hcrow, ⟨%Hw, #Hcert, Hl⟩, Hreg, Hfiles,
-    ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hmn⟩⟩, Hsh⟩
+    ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hmn⟩⟩, Hsh, Hrd⟩
   -- (T10s3b B8) the stored `confState` is the index's in both cases of `confRowW`: the configurations
   -- at `i` and `i + 1` are both the boot one
   ihave Hcs : |={E}=> ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m⌝ $$ [Hcrow]
@@ -223,10 +231,12 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   ihave Hfiles : iprop(∃ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd id σ Hs D a ∗
       (∃ qp, walAreaHeld a qp) ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) $$ [Hfa Harea]
   · iexists Hs, a; iframe Hfa Harea Hdg
+  -- (AR-10 graceful rows) the data and member directories (the premise's)
+  imod Hrd
   imodintro
   ileft
-  isplitl [Hvac HrS Hmv Hws Hreg HMc Hfiles Hmn]
-  · iframe Hvac HrS HA Hmv Hpair Hconf Hws Hreg HMc Hfiles
+  isplitl [Hvac HrS Hmv Hws Hreg HMc Hfiles Hrd Hmn]
+  · iframe Hvac HrS HA Hmv Hpair Hconf Hws Hreg HMc Hfiles Hrd
     isplitr
     · ipureintro; exact Hρ
     isplitr

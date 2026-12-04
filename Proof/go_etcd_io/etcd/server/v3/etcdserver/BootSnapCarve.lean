@@ -112,6 +112,12 @@ theorem snapDirOf_child {dd : GoString} (hm : cleanAbsPath (path.joinModel [dd, 
     filepath.joinModel_name _ _ (cleanAbs_of_cleanAbsPath hm) (by unfold path.cleanSeg; decide)]
   simp [child, slashB]
 
+/-- (AR-10 graceful rows, 2026-12-03) The member directory is the data directory's child `member`. -/
+theorem memberDir_child {dd : GoString} (hd : cleanAbsPath dd) :
+    path.joinModel [dd, go!"member"] = child dd go!"member" := by
+  rw [filepath.joinModel_name _ _ (cleanAbs_of_cleanAbsPath hd) (by unfold path.cleanSeg; decide)]
+  simp [child, slashB]
+
 theorem nameOk_snap : NameOk go!"snap" := by unfold NameOk; decide
 
 theorem nameOk_db : NameOk go!"db" := by unfold NameOk; decide

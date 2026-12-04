@@ -259,6 +259,11 @@ theorem Client.dial.wp_proof
       · iexact Hdo2
       isplitr
       · ipureintro; exact Hci [] rfl
+      isplitr
+      · ipureintro
+        intro s hs
+        unfold kaOpts at hs
+        split at hs <;> simp [List.mem_replicate] at hs
       isplitl [Hrb]
       · iunfold dialTargetOk
         ileft
@@ -311,6 +316,11 @@ theorem Client.dial.wp_proof
       · iexact Hdo2
       isplitr
       · ipureintro; exact Hci [GrpcDialOpt.perRPCCreds pc] rfl
+      isplitr
+      · ipureintro
+        intro s hs
+        unfold kaOpts at hs
+        split at hs <;> simp [List.mem_replicate] at hs
       isplitl [Hrb]
       · iunfold dialTargetOk
         ileft

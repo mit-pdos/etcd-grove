@@ -166,7 +166,7 @@ theorem bootstrap.wp_proof
   · iframe DataDirF
   wp_apply (hTouchM cfg cfg.Logger') $$ [Hres] as %terr Ht
   · iframe Hres; iframe #
-  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hmd⟩)
+  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hmd, Hdl⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
       cases terr with
       | nil => exact absurd rfl Hne
@@ -190,8 +190,10 @@ theorem bootstrap.wp_proof
   -- `bootstrapSnapshot(cfg)`
   have hSnapT := hSnap cfg true (fun _ => Hfits) Hlen
   simp only [↓reduceIte] at hSnapT
-  wp_apply hSnapT $$ [Hdf] as %ss ⟨#Hss, Hsfree, Hff, Hsdo⟩
-  · iframe Hdf; iframe #
+  -- (AR-10 graceful rows, 2026-12-03) with the data directory's leftover (`bootFs.dataLeft`), lent: the two
+  -- directories come back as a restart takes them (`srvRestartDirs`, `bootOk`'s `HrDirs`)
+  wp_apply hSnapT $$ [Hdf Hdl] as %ss ⟨#Hss, Hsfree, Hff, Hsdo, HrDirs⟩
+  · iframe Hdf Hdl; iframe #
   -- `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
   · iframe #
@@ -343,8 +345,12 @@ theorem bootstrap.wp_proof
   · iunfold bootBackendRows
     iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
+  isplitl [Hnew]
   · iunfold bootBackendNew
     iexact Hnew
+  -- (AR-10 graceful rows, 2026-12-03) the data and member directories (`bootstrapSnapshot`'s, of
+  -- `bootFs.touchMember.law`'s data directory's leftover)
+  iexact HrDirs
 
 end proof
 
