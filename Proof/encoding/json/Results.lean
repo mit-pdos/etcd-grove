@@ -9,7 +9,9 @@ plugged in (Perennial's `sync.Mutex`), restated, with `#print axioms` of each.
 * the stream decoder's pieces: `endsInNumber`, and `NewDecoder` at the model's decoder
   `decRepModel` (`DecoderModel.lean`);
 * the per-type dispatch and the entry points: `marshalAny`, `Marshal` (`marshalVia J F v`), and
-  `Unmarshal` (`unmarshalVia J F ptr`).
+  `Unmarshal` (`unmarshalVia J F ptr`);
+* the element dispatch (2026-12-04, `notes/json-model.md`) where it takes no route: `elemCodec`,
+  `ptrCodec`, `unmarshalElems` (`elemsNone`), over Perennial's `reflect` model.
 
 Proved elsewhere: `NewEncoder` and `Encoder.Encode` on a connection, at the model's encoder
 `encRepModel` (`Codec/NewEncoder.lean`, `Codec/Encoder__Encode_conn.lean`: linked by their user,
@@ -29,7 +31,11 @@ public import Proof.encoding.json.Codec.Marshal
 public import Proof.encoding.json.Codec.Unmarshal
 public import Proof.encoding.json.Codec.endsInNumber
 public import Proof.encoding.json.Codec.NewDecoder
+public import Proof.encoding.json.Codec.elemCodec
+public import Proof.encoding.json.Codec.ptrCodec
+public import Proof.encoding.json.Codec.unmarshalElems
 public import Perennial.Proof.sync.Link
+public import Perennial.Proof.reflect.Link
 
 @[expose] public section
 
@@ -47,7 +53,7 @@ section results
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
-variable [encoding.json.Assumptions] [sync.Assumptions]
+variable [encoding.json.Assumptions] [sync.Assumptions] [reflect.Assumptions] [HasExt reflectExt]
 
 theorem getCodec.wp : getCodec.spec (GF := GF) (hG := hG) :=
   getCodec.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
@@ -65,8 +71,19 @@ theorem marshalAny.wp : marshalAny.spec (GF := GF) (hG := hG) := marshalAny.wp_p
 
 theorem Marshal.wp : Marshal.spec (GF := GF) (hG := hG) := Marshal.wp_proof marshalAny.wp
 
+theorem elemCodec.wp : elemCodec.spec (GF := GF) (hG := hG) :=
+  elemCodec.wp_proof reflect.wp_New reflect.Value.wp_Interface
+
+theorem ptrCodec.wp : ptrCodec.spec (GF := GF) (hG := hG) :=
+  ptrCodec.wp_proof reflect.wp_Zero reflect.Value.wp_Interface reflect.rtype.wp_Kind
+    reflect.rtype.wp_Elem elemCodec.wp
+
+theorem unmarshalElems.wp : unmarshalElems.spec (GF := GF) (hG := hG) :=
+  unmarshalElems.wp_proof reflect.wp_ValueOf reflect.Value.wp_Kind reflect.Value.wp_Type
+    reflect.rtype.wp_Kind reflect.rtype.wp_Elem ptrCodec.wp elemCodec.wp
+
 theorem Unmarshal.wp : Unmarshal.spec (GF := GF) (hG := hG) :=
-  Unmarshal.wp_proof getCodec.wp valid.wp
+  Unmarshal.wp_proof getCodec.wp valid.wp unmarshalElems.wp
 
 theorem endsInNumber.wp : endsInNumber.spec (GF := GF) (hG := hG) := endsInNumber.wp_proof
 
@@ -82,6 +99,9 @@ end Perennial
 #print axioms Perennial.encoding.json.valid.wp
 #print axioms Perennial.encoding.json.marshalAny.wp
 #print axioms Perennial.encoding.json.Marshal.wp
+#print axioms Perennial.encoding.json.elemCodec.wp
+#print axioms Perennial.encoding.json.ptrCodec.wp
+#print axioms Perennial.encoding.json.unmarshalElems.wp
 #print axioms Perennial.encoding.json.Unmarshal.wp
 #print axioms Perennial.encoding.json.endsInNumber.wp
 #print axioms Perennial.encoding.json.NewDecoder.wp_proof

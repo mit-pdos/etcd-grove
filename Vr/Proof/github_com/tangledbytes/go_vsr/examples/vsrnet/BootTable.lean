@@ -90,12 +90,12 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_io : G pkg_id.io = isPkgInit (PROP := IProp GF) pkg_id.io
   e_strings : G pkg_id.strings = isPkgInit (PROP := IProp GF) pkg_id.strings
   e_models_lab_jsoncodec : G pkg_id.models_lab.jsoncodec = isPkgInit (PROP := IProp GF) pkg_id.models_lab.jsoncodec
-  e_encoding_json : G pkg_id.encoding.json = isPkgInit (PROP := IProp GF) pkg_id.encoding.json
+  e_iter : G pkg_id.iter = isPkgInit (PROP := IProp GF) pkg_id.iter
   e_math_bits : G pkg_id.math.bits = isPkgInit (PROP := IProp GF) pkg_id.math.bits
   e_internal_strconv : G pkg_id.internal.strconv = isPkgInit (PROP := IProp GF) pkg_id.internal.strconv
   e_strconv : G pkg_id.strconv = isPkgInit (PROP := IProp GF) pkg_id.strconv
-  e_iter : G pkg_id.iter = isPkgInit (PROP := IProp GF) pkg_id.iter
   e_reflect : G pkg_id.reflect = isPkgInit (PROP := IProp GF) pkg_id.reflect
+  e_encoding_json : G pkg_id.encoding.json = isPkgInit (PROP := IProp GF) pkg_id.encoding.json
   e_fmt : G pkg_id.fmt = isPkgInit (PROP := IProp GF) pkg_id.fmt
   e_time : G pkg_id.time = isPkgInit (PROP := IProp GF) pkg_id.time
   e_context : G pkg_id.context = isPkgInit (PROP := IProp GF) pkg_id.context
@@ -208,9 +208,9 @@ theorem wf_models_lab_jsoncodec {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.models_lab.jsoncodec G :=
   And.intro h.e_models_lab_jsoncodec ⟨wf_strings h, True.intro⟩
 
-theorem wf_encoding_json {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.encoding.json G :=
-  And.intro h.e_encoding_json ⟨wf_sync h, wf_io h, True.intro⟩
+theorem wf_iter {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.iter G :=
+  And.intro h.e_iter True.intro
 
 theorem wf_math_bits {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.math.bits G :=
@@ -224,13 +224,13 @@ theorem wf_strconv {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.strconv G :=
   And.intro h.e_strconv ⟨wf_errors h, wf_internal_strconv h, wf_internal_stringslite h, wf_unicode_utf8 h, True.intro⟩
 
-theorem wf_iter {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.iter G :=
-  And.intro h.e_iter True.intro
-
 theorem wf_reflect {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.reflect G :=
   And.intro h.e_reflect ⟨wf_internal_gomodel h, wf_internal_reflectcore h, wf_iter h, wf_strconv h, wf_unsafe h, True.intro⟩
+
+theorem wf_encoding_json {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.encoding.json G :=
+  And.intro h.e_encoding_json ⟨wf_reflect h, wf_sync h, wf_io h, True.intro⟩
 
 theorem wf_fmt {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.fmt G :=
@@ -467,6 +467,11 @@ theorem wfO_models_lab_jsoncodec {G : GoString → IProp GF} (h : BootG G) (S : 
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.models_lab.jsoncodec ∉ ownedPkgs) (hS _ hm))).trans
     h.e_models_lab_jsoncodec) ⟨wfO_strings h S hS, True.intro⟩
 
+theorem wfO_iter {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.iter (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.iter ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_iter) True.intro
+
 theorem wfO_math_bits {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.math.bits (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.math.bits ∉ ownedPkgs) (hS _ hm))).trans
@@ -481,11 +486,6 @@ theorem wfO_strconv {G : GoString → IProp GF} (h : BootG G) (S : List GoString
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.strconv (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.strconv ∉ ownedPkgs) (hS _ hm))).trans
     h.e_strconv) ⟨wfO_errors h S hS, wfO_internal_strconv h S hS, wfO_internal_stringslite h S hS, wfO_unicode_utf8 h S hS, True.intro⟩
-
-theorem wfO_iter {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.iter (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.iter ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_iter) True.intro
 
 theorem wfO_reflect {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.reflect (gOff S G) :=

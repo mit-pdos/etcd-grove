@@ -15,6 +15,7 @@ module
 public import Proof.encoding.json.Base
 public import Net.Proof.models_lab.jsoncodec.Codec
 public import Perennial.Proof.sync.Base
+public import Perennial.Proof.reflect.Base
 
 @[expose] public section
 
@@ -191,9 +192,45 @@ def marshalVia (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool →
     else codecRoute J F
   | .nil => codecRoute J F
 
+/-- **The element dispatch takes no route** for a target of dynamic type `P` (`model.go`,
+`unmarshalElems`, 2026-12-04: `notes/json-model.md`): `P` is an unnamed pointer `*T`, and by
+reflection `unmarshalElems` finds no `*E` with the generated methods (`modelElem`) to decode
+through, so it returns `false` having done nothing and the codec decodes: `T` neither a pointer
+nor a slice (a pointer to a struct: every target before the dispatch), an unnamed `*E` whose `*E`
+lacks them, or a slice of an unnamed `*E` or of a non-pointer `E` whose `*E` lacks them (`New(E)`:
+`E`'s Lean representation `V`). The shapes the dispatch decodes, and the ones not stated here
+(a named pointer type `T` or element, whose `Interface` the reflect model's specs do not cover),
+are not in it. -/
+inductive ElemsNone : go.GoType → Prop
+  | other (T uT : go.GoType) [T ↓u uT] [go.NotLayoutModelled T] (k : Nat) :
+      go.kindOf uT = some k → k ≠ 22 → k ≠ 23 → ElemsNone (go.PointerType T)
+  | ptr (E : go.GoType) :
+      go.typeSetContains (go.PointerType E) encoding.json.modelElem.ty = false →
+      ElemsNone (go.PointerType (go.PointerType E))
+  | slicePtr (T E : go.GoType) [T ↓u go.SliceType (go.PointerType E)] [go.NotLayoutModelled T] :
+      go.typeSetContains (go.PointerType E) encoding.json.modelElem.ty = false →
+      ElemsNone (go.PointerType T)
+  | slice (T E uE : go.GoType) [T ↓u go.SliceType E] [E ↓u uE] [go.NotLayoutModelled T]
+      [go.NotLayoutModelled E] (kE : Nat) (V : Type) [ZeroVal V] [TypedPointsto (GF := GF) V]
+      [IntoValTyped (GF := GF) V E] :
+      go.kindOf uE = some kE → kE ≠ 22 →
+      go.typeSetContains (go.PointerType E) encoding.json.modelElem.ty = false →
+      ElemsNone (go.PointerType T)
+
+/-- `ElemsNone` of a target (`nil`: `unmarshalElems` returns `false` at once). -/
+def elemsNone : GoInterface → Prop
+  | .ok ii => ElemsNone (GF := GF) ii.ty
+  | .nil => True
+
+/-- A pointer to a type of a kind other than pointer and slice (a struct, ...): no element route. -/
+theorem elemsNone_other (T uT : go.GoType) [T ↓u uT] [go.NotLayoutModelled T] (k : Nat)
+    (hk : go.kindOf uT = some k) (h22 : k ≠ 22) (h23 : k ≠ 23) (x : val) :
+    elemsNone (GF := GF) (interface.mkOk (go.PointerType T) x) :=
+  ElemsNone.other T uT k hk h22 h23
+
 /-- **Dispatch of `Unmarshal(data, ptr)`**: by `ptr`'s dynamic type's method set, its
-`JSONModelUnmarshal` (which checks validity with `jsoncodec.Scan`, computing `F`), else the
-registered codec. -/
+`JSONModelUnmarshal` (which checks validity with `jsoncodec.Scan`, computing `F`), else, when the
+element dispatch takes no route (`elemsNone`), the registered codec. -/
 def unmarshalVia (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool → w64 × w64)
     (ptr : GoInterface) : IProp GF :=
   match ptr with
@@ -201,7 +238,7 @@ def unmarshalVia (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool �
     if go.typeSetContains ii.ty encoding.json.modelUnmarshaler.ty then
       iprop(models_lab.jsoncodec.scanOk F models_lab.jsoncodec.scanFn ∗
         unmarshalAt J F #(methods ii.ty go!"JSONModelUnmarshal" ii.v) ptr)
-    else codecRoute J F
+    else iprop(⌜elemsNone (GF := GF) ptr⌝ ∗ codecRoute J F)
   | .nil => codecRoute J F
 
 end dispatch

@@ -16,7 +16,7 @@ weakLeanArgs = ["-j4"]
 [[require]]
 name = "perennial"
 git = "https://github.com/mit-pdos/perennial"
-rev = "a399ff585a7886e5e2c5dbde7b4e5f8fa8bdc2ab"
+rev = "ce844c5f48b3122eaf8add96e19b6f7a278ecc82"
 
 # Everything here, laid out by kind and then by Go package path:
 #   Code/<pkg>, GeneratedProof/<pkg>  the Goose translations of raft and of etcd's
