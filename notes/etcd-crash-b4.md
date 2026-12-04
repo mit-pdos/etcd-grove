@@ -4,7 +4,27 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE
+## START HERE (S1 done, agent B4-2, 2026-12-04)
+
+- **S1 decided the leftovers' text and drafted the trusted widening; nothing trusted changed.** Read
+  `notes/etcd-crash-b4-trusted.md` (the definition, the exact before/after, the Go claim, the review, (D)).
+- **Defined** (`Proof/.../etcdserver/BootLeft.lean`, defs, used by nothing): `dataLeft` (names in `d`/`member`/
+  `member/snap` only `.touch`, `member`, `snap`, `db`; `db` absent, `bbolt.initLeft` bytes, `∅` or the meta bucket
+  alone before `wal.Create`, any database after), `walAreaBlankA` (Create's WAL, history `[]`, not torn, with the
+  crash token), `memberAreasLeft`, `wal.bootResLeftD`; proved `wal.bootRes_bootResLeftD`. bbolt's API gains the
+  sealed `initLeft` (`Spec/go_etcd_io/bbolt/ApiInitLeft.lean`, `etc/api/bbolt.txt`: an additive API change).
+- **Narrower than the design's §3.1 on purpose:** no torn first `Save` in the blank WAL (inside `NewServer` no
+  `Save` runs). The P6 split (S6) needs the torn case: widen then, after S2 settles `Unsaved`'s completeness.
+- **Review: survives** the attacks tried (by reading; table in the trusted note §4). Open: R1 (`walAbsent` admits a
+  `wal.tmp`?), R2 (does a `bootOk` row pin the backend file's txid?).
+- **(D): D2** (a restart-contract case inside t7's case-2 `mb` work), text in the trusted note §5.
+- **No new `examples/osfs/semantics` example** needed (§6).
+- **Next:** the user reviews the trusted note's §2; the Go claim (§3) to Upamanyu on #50. Then S2 (the
+  `Unsaved` completeness, the raft law `bootLen ≤ σ.commit`), S3 (`memberFirstL`, `wal.bootResLeftK`).
+- The predecessor's design (B4-1) follows unchanged; §3.1's `dataAreaLeft` sketch is superseded by `BootLeft.lean`.
+
+## The design (B4-1)
+
 
 - **Most of option (i) is already on lean.** P4 put the first call's exclusive rows in the keep slot `srvKeepInv`
   (`SrvKeep.lean`), and the slot is never consumed. So a crash mid-call and an error return (whose post is
