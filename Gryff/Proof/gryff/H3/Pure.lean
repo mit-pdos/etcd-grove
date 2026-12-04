@@ -305,7 +305,6 @@ theorem setInst_crt (x : w32) : (s.setInst q i c).crt x = s.crt x := rfl
 theorem setInst_confAt (x : Nat) : (s.setInst q i c).confAt x = s.confAt x := rfl
 theorem setInst_maxSeqK0 : (s.setInst q i c).maxSeqK0 = s.maxSeqK0 := rfl
 theorem setInst_committedUpTo : (s.setInst q i c).committedUpTo = s.committedUpTo := rfl
-theorem setInst_prevValTag : (s.setInst q i c).prevValTag = s.prevValTag := rfl
 theorem setInst_tag : (s.setInst q i c).tag = s.tag := rfl
 theorem setInst_ongoing : (s.setInst q i c).ongoing = s.ongoing := rfl
 theorem setInst_val : (s.setInst q i c).val = s.val := rfl

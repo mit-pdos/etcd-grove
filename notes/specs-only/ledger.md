@@ -8,6 +8,82 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: net/http's server-made answers admitted any body; no `Client.Get` spec; `ErrUseLastResponse` skipped (#85 T0, T1, T4: `bootstrap`'s network leg)
+
+- **Spec.** T4: `http.Proto.srvOk` (`Proof/net/http/Boundary.lean`; reached by the trust-boundary axiom
+  `http.Serve_ok` through `httpProtoAtG`/`reserve`), with the new list `http.srvAnswers`; rafthttp's
+  `raftProto` (`Stream.lean`: its `/members` clause), `raftProto_resp_members`, `raftProto_srvOk`. T1: the new
+  `http.ClientGet_spec` (`axiom http.ClientGet_ok`, `Axioms.lean`) with `clientAt`, `redirLastOk`, `urlPathPlain`,
+  `getReq`. T0: net/http's translation (`Code/net/http.toml`) and its package fact (`httpInit`, was `True`).
+  SpecPlan: unchanged.
+- **Defect.** T4: `srvOk` admitted every body at a status of `srvStatuses`, so a `400` whose body is `[null]` was
+  in every protocol, and `raftProto`'s members clause had to exclude those statuses, leaving
+  `getClusterFromRemotePeers` (which never reads the status) open to `NewClusterFromMembers`' nil-member panic
+  (`nonissues/etcd-bootstrap-members-null-panic.md`); the draft's `srvBody st w := ∃ t, w = decimal st ++ t` is
+  false of Go at `417` (empty body) and `501` (`Unsupported transfer encoding`), and missed `ServeMux`'s `400` with
+  an empty body for `*`. T1: net/http's client has no spec (`isMemberBootstrapped`'s `cc.Get` cannot be verified).
+  T0: `ErrUseLastResponse` is a `[[skip]]` variable, so `getClusterFromRemotePeers` cannot be translated.
+- **Evidence.** `notes/bootstrap-imb-leg.md` §2; `notes/axiom-review/t1-t4-draft.md`; Go tests
+  `examples/axiomcx/srvbody/` (every server-made answer, measured, go1.27.3) and `examples/axiomcx/clientget/`
+  (`Client.Get` against a real server: redirects, timeouts, path fidelity, `CheckRedirect`'s value); `axiom`
+  reviews `notes/axiom-review/http-srvbody.md`, `notes/axiom-review/http-clientget.md`.
+- **Change.** T4 exactly as the draft: `srvOk P := (∀ R γk st w, (st, w) ∈ srvAnswers → ⊢ P.resp R γk st w) ∧ ∀ R,
+  P.rhdr R []`, `srvAnswers` the ten measured (status, body) pairs, `raftProto`'s members clause without
+  `st ∉ srvStatuses` (`raftProto_srvOk` over `membersBodyOk_srvAnswers`; `raftProto_resp_members` loses its
+  status premise). T1 the draft's `ClientGet_spec`, narrowed: `clientAt c rt tmo cr := c ↦□ Client.mk rt cr
+  (zero_val CookieJar) tmo` (every field pinned, `Jar` the zero value), `redirLastOk cr` (returns
+  `ErrUseLastResponse`'s value, nothing else), `rt` exactly what `rafthttp.NewRoundTripper.spec` gives
+  (`roundTripperOk H rt`, dynamic type `*http.Transport`). T0: `ErrUseLastResponse` translated (its `errors.New`
+  initializer proved by `etc/gen-init.py`; `httpInit := errorsNewVar ErrUseLastResponse "net/http: use last
+  response"`). Caveat 2 (how a program gets `clientAt`): `http.Client`'s type was axiomatized only because
+  net/http's configuration did not import `time` (`Timeout`) and `net/url` (`Jar`'s `CookieJar`), and an
+  axiomatized type's points-to is a `sorry`; both are imported, so `Client`'s struct is translated and the
+  program's `&http.Client{...}` is a plain points-to of the struct value: no trusted text added. This also
+  translates `Cookie`, `HTTP2Config`, `connOrError`, `connectMethod` (types only; no axiom or spec names them).
+- **Decision.** Coordinator-E for Upamanyu, #85 7404301648, 7406929024 (T0, T4 verbatim, T1 narrowed). The
+  `time`/`net/url` imports (no trusted text) are reported to the coordinator with this change.
+## 2026-12-04: `http.ReadAll_resp_spec` says nothing of the bytes read, so no client learns the protocol from a body read with `io.ReadAll` (#85 D1, helper h19)
+
+- **Spec.** `http.ReadAll_resp_spec` (`Proof/net/http/Boundary.lean`), the axiom `http.ReadAll_resp_ok`
+  (`Proof/net/http/Axioms.lean`); users `rafthttp.pipeline.post`, `rafthttp.streamReader.dial`. No SpecPlan counterpart.
+- **Defect.** Its post gives the bytes read `bs` and `respReader … bs` but no fact relating them to the protocol: no
+  `□ ∃ w, ⌜bs <+: w⌝ ∗ resp R γk st w`, which `respRead_spec` and `ReadFull_resp_spec` state of every read. A client
+  reading a whole body with `io.ReadAll` (etcd's `getClusterFromRemotePeers`, `getVersion`, ... in #85) can therefore
+  conclude nothing of what it read, so its proof cannot decode the peer's answer. The docstring claims the prefix
+  ("a prefix of what the handler wrote, `respRead_spec`'s") that the statement omits.
+- **Evidence.** `io.ReadAll` is a loop of the body's `Read`s appending what each returns (go1.27.3 `io/io.go`), so the
+  fact follows from `respRead_spec`'s per-read prefix; the docstring already says so. Go check
+  `examples/axiomcx/readallresp` (complete, aborted, connection-closed, large and timed-out bodies, Content-Length and
+  chunked); review `notes/axiom-review/http-readall-prefix.md`.
+- **Change.** Before: `{{ respReader H rd R γk st [] }} io.ReadAll(rd) {{ sl err, RET (sl, err); ∃ bs, sl ↦* bs ∗
+  respReader H rd R γk st bs ∗ errStrOk err }}`. After: the post gains `∗ □ ∃ w, ⌜bs <+: w⌝ ∗
+  (H.proto R.host).resp R γk st w` (the docstring fixed to match). Users only gain a conjunct.
+- **Decision.** coordinator-E, #85 7421090032 ("D1").
+## 2026-12-04: `apply.irrDecode` defined from `InternalRaftRequest`'s protobuf instance; the opaque `irrDecodeRest` deleted (#37 IRR step 2a, pb37 lead 5)
+
+- **Spec.** `apply.irrDecode` (now `apply/IrrModel.lean`), which `proto.MarshalIRR`'s post and
+  `pbutil.MustUnmarshalMessage`'s IRR conjunct name, as do the server's top-level results (`Results.lean`,
+  `KVModelDefs`, `KVAuthModelDefs`, `WorkloadDefs`). SpecPlan: unchanged.
+- **Defect.** Not a defect: a trust reduction. `irrDecode` rested on the opaque `irrDecodeRest`, known only through
+  the axioms that mention it.
+- **Evidence.** The instance's total decoder `EtcdPb.irrDecodeC` is the model of protobuf-go's `Unmarshal` on every
+  input (its proved `InternalRaftRequest.PbModelUnmarshal` spec, over the generated model), linked closed in
+  `PbInternalRaftRequestCodecOkLinked.lean`.
+- **Change.** `irrDecode bs := (irrDecodeC bs).bind fun c => if irrRepr c then some (irrOfC c) else none`.
+  - `irrOfC` is a pure, total bridge.
+  - `irrRepr` excludes the contents `internalRaftRequestIs` cannot describe: a `Compare` with an out-of-enum `Result`
+    or `Target` or a mismatched union, a `RequestOp` with no request, a `ClusterMemberAttrSet` without attributes, and
+    keys of `2^63-1` bytes or more.
+  - On those inputs `irrDecode` is `none` although Go decodes them. Every committed entry comes from `MarshalIRR`'s
+    post, which says its bytes decode to a request in the model. So `irrDecode` is `none` only on contents `MarshalIRR` never produces, and no
+    statement says less of an entry that can occur. The opaque left those contents unspecified; it did not describe
+    them (coordinator-E's reading, #37 7421752161).
+  - `irrDecode_utf8` is re-proved from the decoder.
+  - `pbutil.MustUnmarshalMessage.spec` becomes `specCC ∧ specIRR`. `specCC` is proved (over the proved
+    `proto.UnmarshalConfChange`); `specIRR` stays an axiom, renamed `wp_proofIRR`.
+  - Trust base: −1 opaque, ±0 axioms.
+- **Decision.** coordinator-E, #37 7410469998, 7414013505, 7414077260; packet 7421728760, OK to queue 7421752161.
+
 ## 2026-12-04: `raftProto` says nothing of a `/leases/internal` answer's body, so a forwarding member's `leaseTimeToLive` cannot know its decode has a response (#89 Q1, #85 7420890644)
 
 - **Spec.** `raftProto.resp` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Stream.lean`), trusted text while
@@ -15530,6 +15606,27 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `memDecPost l mm` → `memDecPostT l st`.
 - **Decision.** The owner (session 94365971's brief, 2026-12-04): premise, not model change; internal specs.
 
+## 2026-12-04 — `raftProto`'s `/members` clause gains `membersElemsOk` (#85 imb leg, P1; h18)
+
+- **Spec** (trusted text: `raftProto`'s `resp`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Stream.lean`;
+  and the new definition it names, `membersElemsOk`, `.../rafthttp/MembersElems.lean`).
+- **Defect.** `getClusterFromRemotePeers` decodes a peer's `GET /members` answer with `json.Unmarshal` into
+  `[]*membership.Member`; the encoding/json model decodes each element with `*Member`'s generated
+  `JSONModelUnmarshal`, whose total spec takes `memNoStuck` (jsongen's decoder is stuck on a repeated
+  `peerURLs`/`clientURLs` key; the owner's ruling: a premise). The clause said only `membersBodyOk w` (no `null`
+  element), so no client of a peer's answer could discharge the premise: `UnmarshalMembers.spec` stayed unproved.
+- **Evidence.** True of etcd's members handler (its body is `json.NewEncoder(w).Encode(cluster.Members())`, each element
+  `memberEncB`, which does not get the decoder stuck: B3's `memNoStuck_encB`, branch `member-rt/2026-12-04`, session
+  94365971, in progress), and of the ten bodies the server makes itself (`http.srvAnswers`: none starts with `[`, so
+  `arrElems` is `none`: `membersElemsOk_srvAnswers`), Go's `404` body and redirect bodies (likewise). Review:
+  `notes/axiom-review/raftproto-members-elemsok.md`.
+- **Change (before → after).** In `raftProto.resp`:
+  - Before: `(R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w)`.
+  - After: `(R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w)`, with
+    `membersElemsOk w := ∀ es, arrElems w = some es → ∀ e ∈ es, isNullB e = false →
+    membership.memNoStuck (membership.memberM0 (zero_val Member)) e`.
+  `raftProto_membersOk`/`raftHttpNet_membersOk` lose their hypothesis `hE`.
+- **Decision.** coordinator-E, #85 7421090032 (option P1 of the lead's #85 7420803318), 2026-12-04.
 ## 2026-12-04 — B3: `memberEnc` defined over a peer-URL nil flag, the member read's whole records over `memDecodeT`, `membersOf` the fold (recover-b3; decided, coordinator-E #50 7419009237)
 
 - **Specs** (trusted). `apply.MemberM` (`apply/MemberModel.lean`), `membership.memberAt` (`api/membership/Defs.lean`),

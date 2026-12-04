@@ -770,19 +770,6 @@ theorem cfg_conf (N : Nat) (fr : Bool) (l : List GoString) (c : Conf) :
   subst Hcc
   exact ⟨H.1, H.2.1⟩
 
-/-- The view's membership is the membership, with `N` addresses. -/
-theorem cfg_mem (N : Nat) (fr : Bool) (l l' : List GoString) :
-    cfg γc γm N fr l ∗ memIs γm l' ⊢ ⌜l = l' ∧ l.length = N⌝ := by
-  unfold cfg
-  iintro ⟨⟨%c, -, #Hm, %H⟩, #Hm'⟩
-  ihave %Hll : ⌜l = l'⌝ $$ []
-  · iapply memIs_agree
-    isplitl []
-    · iexact Hm
-    · iexact Hm'
-  ipureintro
-  exact ⟨Hll, H.2.2⟩
-
 /-- The view gives the configuration's fact. -/
 theorem cfg_confIs (N : Nat) (fr : Bool) (l : List GoString) :
     cfg γc γm N fr l ⊢ ∃ c, confIs γc c ∗ ⌜c.n = N ∧ fr = (c.fastRead == 1)⌝ := by
@@ -896,13 +883,6 @@ theorem masterSpec_getLeader (args : List w8) (Φ : List w8 → List w8 → IPro
       ⌜args = KitVal.getLeaderArgs.encode⌝ ∗ ∀ id : w64, Φ (KitVal.getLeaderReply id).encode [] := by
   unfold masterSpec; rw [if_neg (by decide), if_neg (by decide), if_pos rfl]; exact .rfl
 
-/-- No other method of the master is called. -/
-theorem masterSpec_other (m : GoString) (args : List w8)
-    (Φ : List w8 → List w8 → IProp netDistGF)
-    (h : m ≠ go!"Register" ∧ m ≠ go!"GetReplicaList" ∧ m ≠ go!"GetLeader") :
-    masterSpec γc γm m args Φ ⊢ False := by
-  unfold masterSpec; rw [if_neg h.1, if_neg h.2.1, if_neg h.2.2]
-
 /-- A replica's `BeTheLeader`. -/
 theorem replicaRpcSpec_beTheLeader (args : List w8) (Φ : List w8 → List w8 → IProp netDistGF) :
     replicaRpcSpec γc γm go!"BeTheLeader" args Φ ⊣⊢
@@ -917,12 +897,6 @@ theorem replicaRpcSpec_ping (args : List w8) (Φ : List w8 → List w8 → IProp
       ∃ a : w8, ⌜args = (KitVal.pingArgs a).encode⌝ ∗ Φ KitVal.pingReply.encode [] := by
   unfold replicaRpcSpec; rw [if_neg (by decide), if_pos rfl]; exact .rfl
 
-/-- No other method of a replica is called. -/
-theorem replicaRpcSpec_other (m : GoString) (args : List w8)
-    (Φ : List w8 → List w8 → IProp netDistGF) (h : m ≠ go!"BeTheLeader" ∧ m ≠ go!"Ping") :
-    replicaRpcSpec γc γm m args Φ ⊢ False := by
-  unfold replicaRpcSpec; rw [if_neg h.1, if_neg h.2]
-
 /-- Client `c`'s share: its next sequence number, 0. -/
 theorem clientStart_elim (c : Nat) :
     clientStart γ c ⊢ clientSeq γ (W32 (((c : Nat) + 1 : Nat) : Int)) 0 := by
@@ -934,11 +908,6 @@ theorem clientsStart_split :
     clientsStart γ ⊢ [∗list] c ∈ (List.range SwCounts.nc : List Nat), clientStart γ c := by
   unfold clientsStart clientStart
   exact .rfl
-
-/-- Replica node `k`'s share: its protocol state's half, initially. -/
-theorem replicaStart_elim (k : Nat) :
-    replicaStart γ k ⊢ nodeSt γ k (1 : Qp).half RState.init := by
-  unfold replicaStart; iintro ⟨H, -⟩; iexact H
 
 /-- Replica node `k`'s share with its numbering's (change log C22). -/
 theorem replicaStart_num (k : Nat) :
@@ -1651,13 +1620,6 @@ theorem doneRes_put (E : CoPset) (hE : ↑spN ⊆ E) (x : CmdId) (c : Cmd) (o : 
   imodintro
   ipureintro
   rw [← hres, h0]
-
-/-- A decided command's result is unique. -/
-theorem doneRes_agree (x : CmdId) (o1 o2 : List w8) :
-    doneRes γ x o1 ∗ doneRes γ x o2 ⊢ ⌜o1 = o2⌝ := by
-  unfold doneRes
-  iintro ⟨H1, H2⟩
-  iapply ghostMapElem_agree $$ H1 H2
 
 /-- **The registered commands are fewer than `2 ^ 31`** (decision D13, GAP M-c of the swift
 group): from `invBody`'s client facts (ids `1 .. nc`, `nc ≤ 130`, sequence numbers below `MaxOps` = 1000), any

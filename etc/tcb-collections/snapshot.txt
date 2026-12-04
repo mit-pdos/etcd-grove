@@ -63,7 +63,6 @@ axiom strings.ToLower.wp_proof
 axiom types.NewURLs.wp_proof
 axiom zap.Stack.wp_proof
 opaque apply.backendUnderQuota
-opaque apply.irrDecodeRest
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque backend.readerStreams

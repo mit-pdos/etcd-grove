@@ -62,14 +62,6 @@ instance cmpOn_persistent (cmp_code : GoFunc) :
     Persistent (cmpOn (GF := GF) R φ cmp_code) := by
   unfold cmpOn; infer_instance
 
-/-- `cmpImplements` gives `cmpOn` for every `φ`. -/
-theorem cmpImplements_on (cmp_code : GoFunc) :
-    cmpImplements (GF := GF) R cmp_code ⊢ cmpOn R φ cmp_code := by
-  unfold cmpImplements cmpOn
-  iintro #H %x %y %Φ !> - HΦ
-  iapply H $$ [] HΦ
-  itrivial
-
 omit [ZeroVal E] [TypedPointsto (GF := GF) E] [IntoValTyped (GF := GF) E Et] sem in
 /-- A call of the comparison function on two values satisfying `φ`, with `cmpOn` kept folded. -/
 theorem cmpOn_wp (cmp_code : GoFunc) (x y : E) (hx : φ x) (hy : φ y) :

@@ -28,10 +28,6 @@ variable [swift.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem dropIf_cons (x y : swift.CommandId) (L : List swift.CommandId) :
-    dropIf x (y :: L) = if y = x then [] else y :: L := by
-  unfold dropIf; simp
-
 theorem dropIf_cons_eq (x y : swift.CommandId) (L : List swift.CommandId) (h : y = x) :
     dropIf x (y :: L) = [] := by
   subst h; unfold dropIf; simp

@@ -37,10 +37,6 @@ variable (s : RState) (q i x seq : w32) (c : Copy) (cmds : List Cmd)
   obtain ⟨cf, ms, he, -⟩ := updateConflicts_eq s cmds q i seq; rw [he]
 end
 
-theorem ghost_updCommitted {s s' : RState} {q : w32} (h : updateCommitted s q = some s') :
-    GhostEq s s' := by
-  obtain ⟨cu, rfl⟩ := updateCommitted_form h; exact ⟨rfl, rfl⟩
-
 set_option hygiene false in
 /-- Closes a leaf `h : <result> = .ok res ⊢ GhostEq s res.1`. -/
 macro "gleaf" : tactic => `(tactic| first

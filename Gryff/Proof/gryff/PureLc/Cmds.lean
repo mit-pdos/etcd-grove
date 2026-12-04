@@ -138,9 +138,6 @@ theorem shortCircuit_ite_cok {s s' : RState} {c : Prop} [Decidable c] {n : w32} 
   · exact shortCircuit_cok h
   · cases h; exact ⟨rfl, COOk.nil⟩
 
-theorem COOk.noEP {r : List Out} (h : ∀ x ∈ r, match x with | .send _ m => CMOk P m | .ext _ => True) :
-    COOk P r := h
-
 end
 
 /-! ## The handlers -/

@@ -563,6 +563,18 @@ FIN_PRE = ['iframe Hown', 'imodintro', 'isplitr', '· ipureintro', '  exact isPa
 # an array literal of 86 keyed constants (what `shouldEscape`/`ishex` read, for the ServeMux's
 # `EscapedPath`/`PathUnescape`); its value is `encTableList` (`Proof/net/url/Escape.lean`: Go's
 # generator's reference functions), by evaluation
+# (#85 T0, 2026-12-04) net/http's `ErrUseLastResponse` (`client.go`: `errors.New`), translated: etcd's
+# `getClusterFromRemotePeers` returns it from its `CheckRedirect`
+SPECIAL['net.http'] = newvars_cfg(dict(
+    doc='''Its fact (`httpInit`, `http/Base.lean`): `ErrUseLastResponse` holds its `errors.New` error
+(`errorsNewVar`). Its initializer allocates it, initializes its imports (`time`, `net/textproto`), runs its
+translated initializer (an `errors.New` call, #85 T0, 2026-12-04) and its untranslated `init` functions,
+which the trust-boundary axiom `initFuncsOk` says return.''',
+    finish=['ipersist HErrUseLastResponse'] + FIN_PRE + [
+            'unfold net.http.httpInit EtcdGrove.errorsNewVar',
+            'iexists _', 'iframe HErrUseLastResponse', 'iexact MErrUseLastResponse'],
+), ['ErrUseLastResponse'])
+
 SPECIAL['net.url'] = dict(
     doc='''Its fact (`urlInit`, `url/PkgInit.lean`): `table` holds `encTableList`, the entries
 `gen_encoding_table.go` computes, read-only for good. Its initializer allocates `table`, initializes
