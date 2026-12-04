@@ -142,13 +142,28 @@ ghost configuration at `a` needs.) -/
 def confView (γ : Cluster) (a : Nat) (m : Membership) : IProp GF :=
   iprop(confAt γ a m ∨ (⌜bootPend γ a m⌝ ∗ ∃ M, confAt γ a M))
 
-/-- (2026-12-04, boot-pending) **The bootstrap log's voters are its peers**: a committed log of the
-bootstrap log's length that is a bootstrap log of the peers `ps` (`BootLog`, `cluster_alloc`'s
-premise) is the cluster's, whose voters are `ps`. -/
-private theorem bootVoters_of_strip (γ : Cluster) {ps : List w64} {ctxs : List (List w8)}
-    {boot : List LogEntry} (hB : BootLog ps ctxs boot) (hs : strip γ.raft.reBoot = boot) :
-    γ.bootVoters = ps := by
+/-- (2026-12-04, session bp9) **A log whose entries add the peers `ps`**, one per entry, in order (each
+entry's data decodes to a v1 change of node `ps[k]`): what `bootVoters_ids` needs of the bootstrap
+log; `BootLog`'s, and the etcd server's (`srvBootLogOk`, no contexts). -/
+def BootIds (ps : List w64) (boot : List LogEntry) : Prop :=
+  boot.length = ps.length ∧
+  ∀ (k : Nat) (e : LogEntry), boot[k]? = some e →
+    ∃ m : ConfChangeM, ccDecodeV1 e.data = some m ∧ ps[k]? = some m.nodeId
+
+theorem BootLog.bootIds {ps : List w64} {ctxs : List (List w8)} {boot : List LogEntry}
+    (hB : BootLog ps ctxs boot) : BootIds ps boot := by
   obtain ⟨hl, -, hk⟩ := hB
+  refine ⟨hl, fun k e hb => ?_⟩
+  obtain ⟨id, ctx, hp, -, -, -, hm⟩ := hk k e hb
+  exact ⟨⟨W32 0, id, ctx, W64 0⟩, hm, hp⟩
+
+/-- (2026-12-04, boot-pending) **The bootstrap log's voters are its peers**: a committed log of the
+bootstrap log's length whose entries add the peers `ps` (`BootIds`; until session bp9 `BootLog`,
+`cluster_alloc`'s premise) is the cluster's, whose voters are `ps`. -/
+private theorem bootVoters_of_strip (γ : Cluster) {ps : List w64}
+    {boot : List LogEntry} (hB : BootIds ps boot) (hs : strip γ.raft.reBoot = boot) :
+    γ.bootVoters = ps := by
+  obtain ⟨hl, hk⟩ := hB
   unfold Cluster.bootVoters
   apply List.ext_getElem?
   intro k
@@ -161,16 +176,18 @@ private theorem bootVoters_of_strip (γ : Cluster) {ps : List w64} {ctxs : List 
   | some e =>
     have hb : boot[k]? = some (LogEntry.ofEntryM e) := by
       rw [← hs]; unfold strip; rw [List.getElem?_map, hr]; rfl
-    obtain ⟨id, ctx, hp, -, -, -, hm⟩ := hk k _ hb
-    have hd : ccDecodeV1 e.Data' = some ⟨W32 0, id, ctx, W64 0⟩ := hm
+    obtain ⟨m, hm, hp⟩ := hk k _ hb
+    have hd : ccDecodeV1 e.Data' = some m := hm
     rw [hp]
-    show some (((ccDecodeV1 e.Data').map (·.nodeId)).getD (W64 0)) = some id
+    show some (((ccDecodeV1 e.Data').map (·.nodeId)).getD (W64 0)) = some m.nodeId
     rw [hd]
     rfl
 
-theorem bootVoters_bootLog (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w64)
-    (ctxs : List (List w8)) (boot : List LogEntry) (HE : ↑N ⊆ E) :
-    BootLog ps ctxs boot → boot.length = γ.bootLen →
+/-- (2026-12-04, session bp9: `bootVoters_bootLog` over `BootIds`) **The cluster's bootstrap voters
+are the peers** a committed log of the bootstrap log's length adds. -/
+theorem bootVoters_ids (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w64)
+    (boot : List LogEntry) (HE : ↑N ⊆ E) :
+    BootIds ps boot → boot.length = γ.bootLen →
     ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ boot ={E}=∗ ⌜γ.bootVoters = ps⌝ := by
   intro hB hlen
   unfold Cluster.bootLen at hlen
@@ -209,6 +226,12 @@ theorem bootVoters_bootLog (γ : Cluster) (N : Namespace) (E : CoPset) (ps : Lis
       have h4 : strip γ.raft.reBoot <+: boot :=
         List.prefix_of_prefix_length_le h3 Hpre (by rw [ApiImpl.strip_length]; omega)
       exact h4.eq_of_length (by rw [ApiImpl.strip_length]; omega)
+
+theorem bootVoters_bootLog (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w64)
+    (ctxs : List (List w8)) (boot : List LogEntry) (HE : ↑N ⊆ E) :
+    BootLog ps ctxs boot → boot.length = γ.bootLen →
+    ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ boot ={E}=∗ ⌜γ.bootVoters = ps⌝ :=
+  fun hB hlen => bootVoters_ids γ N E ps boot HE hB.bootIds hlen
 
 /-- (2026-12-04, boot-pending; etcd-grove-03's review (D)) **A boot-pending membership is not the
 whole bootstrap log's**, the bootstrap log's voters distinct: the voter at position `k` is missing. -/

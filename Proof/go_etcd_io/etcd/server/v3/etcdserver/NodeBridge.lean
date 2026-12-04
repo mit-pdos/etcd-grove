@@ -404,6 +404,9 @@ theorem raftApplyCC_of_isNode (γr : ServerRaftNames) (γ : RNNames GF) (Hraft :
   -- (2026-12-04, apply-viewrow) the view's membership: the row (`Hrow`); until then from
   -- `nodeConfig_confAt` at `v.applied`, `srv_confAt_simple` there and `confAt_agree`
   have Hrow0 : v.membership = Membership.simple γ.node.cfg := Hrow
+  -- (2026-12-04, raft-bootpend) not boot-pending: the voters' membership (`srv_notBootPend`)
+  imod srv_notBootPend γr ⊤ (by simp) $$ Hinv with %Hnb
+  have Hnb' : ¬ bootPend γ.node.cl v.applied v.membership := by rw [Hrow0, ← Hraft]; exact Hnb _
   ihave #Hck : confAt γ.node.cl k v.membership $$ []
   · rw [Hrow0]; iexact Hsk
   have hstep : (ConfDecision.ofRule (γ.node.rule (List.take k l) v.membership e)).step
@@ -426,9 +429,11 @@ theorem raftApplyCC_of_isNode (γr : ServerRaftNames) (γ : RNNames GF) (Hraft :
   have Hrow' : m' = Membership.simple γ.node.cfg :=
     (Option.some.inj (Hstep1.symm.trans h6')).symm.trans Hm1
   wp_apply (wp_ApplyConfChange γ.nl γ.node.cl srvClusterN γ.id c (.v1 cm) o' l k e v m'
-      h1 h2 h3 h6 h7 (fun h => absurd Huntr h)) $$ [Hc Hcfg] as %csp %cs Hres
+      h1 (fun hb => absurd hb Hnb') h2 h3 (fun h => absurd Huntr h)) $$ [Hc Hcfg] as %csp %cs Hres
   · iframe #
     iframe Hc Hcfg
+    ileft
+    ipureintro; exact ⟨by assumption, by assumption⟩
   icases Hres with (⟨Hcs, Hcfg, %Hcsi⟩ | ⟨%-, #Hst⟩)
   · iapply HΦ
     iframe Hcfg Hrun
@@ -528,7 +533,9 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     -- (the view's own index beyond the log handed out: `Advance`'s `confAt` there is the view's,
     -- `nodeConfig_confAt`; raft-bootpend: `confView`, `nodeConfig_confView`)
     have Hrow : v.membership = Membership.simple γ.node.cfg := Hok.2.1
-    ihave ⟨Hcfg, #Hca⟩ := nodeConfig_confAt γ.nl γ.node.cl srvClusterN v $$ Hcfg
+    imod srv_notBootPend E.γr.raft ⊤ (by simp) $$ Hinv with %Hnb
+    have Hnb' : ¬ bootPend γ.node.cl v.applied v.membership := by rw [Hrow, ← Hraft]; exact Hnb _
+    ihave ⟨Hcfg, #Hca⟩ := nodeConfig_confAt_notPend γ.nl γ.node.cl srvClusterN v Hnb' $$ Hcfg
     ihave ⟨Hbusy, #Hdl⟩ := nodeDriver_deliveredLogLb _ _ _ _ $$ Hbusy
     ihave #Hcom := deliveredLogLb_committed γ.nl γ.node.cl srvClusterN _ $$ Hdl
     -- the delivered log's end: the voters' membership there and at the view's index, if within
@@ -548,10 +555,11 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
       · rw [Nat.max_eq_left h]; iexact Hca
     wp_apply (wp_Advance γ.nl γ.node.cl srvClusterN γ.id
         ⟨memStorIface γ.ms, srvLE γ.srv (d ++ ce), p, some (es.map EntryModel.toM, none), γ.key, S, r⟩
-        (es.map EntryModel.toM) none v rfl (fun _ h => by cases h)) $$ [Hbusy Hrcpt Hcfg]
-      as Hres
+        (es.map EntryModel.toM) none v rfl (fun _ h => by cases h) (fun hb => absurd hb Hnb'))
+      $$ [Hbusy Hrcpt Hcfg] as Hres
     · iframe #
       iframe Hbusy Hrcpt Hcfg
+      try (ileft; iexact Hsk)
     icases Hres with (⟨Hdrv, #Hal, Hcfg⟩ | ⟨#Hst, -⟩)
     · iapply HΦ
       iframe Hrun
@@ -589,6 +597,8 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     icases Hcv with ⟨%v, Hcfg, %Hok⟩
     obtain ⟨hva, Hrow0, W, hW, -, -, hW0, hWs⟩ := Hok
     have Hrow : v.membership = Membership.simple γ.node.cfg := Hrow0
+    imod srv_notBootPend E.γr.raft ⊤ (by simp) $$ Hinv with %Hnb
+    have Hnb' : ¬ bootPend γ.node.cl v.applied v.membership := by rw [Hrow, ← Hraft]; exact Hnb _
     ihave #Hsv := snapshotCert_valid γ.node.cl srvClusterN l.snap hpos h61 $$ [Hisc Hcert]
     · iframe Hisc Hcert
     iunfold snapshotValid at Hsv
@@ -636,7 +646,8 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     -- the old view's voters are the cluster's (its membership the voters' at `v.applied` too)
     wp_apply (wp_Advance γ.nl γ.node.cl srvClusterN γ.id
         ⟨memStorIface γ.ms, srvLE γ.srv A', p, some (es.map EntryModel.toM, some l), γ.key, S, r⟩
-        (es.map EntryModel.toM) (some l) v rfl (fun l' h => by cases h; exact hdl))
+        (es.map EntryModel.toM) (some l) v rfl (fun l' h => by cases h; exact hdl)
+        (fun hb => absurd hb Hnb'))
       $$ [Hdrv Hrc Hcfg] as Hres
     · iframe #
       simp only [advReceipt]
