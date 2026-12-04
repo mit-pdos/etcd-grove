@@ -1195,3 +1195,37 @@ hold `membership.rcCidAddr cl ↦□ cid` (`InvApRes.lean:434`, `ApplyRDefs.lean
      `AddMember`'s `log_line` macro, `setIsLearnerMetric` at `memberAt m ½`.
 3. Link (`etc/link-lean-first-server.txt`, `membership_RaftCluster__Recover:` with the callees above), retire the
    axiom from `etc/tcb-baseline.txt` and the seven collections (`--check --update`, removals only), gates.
+
+## recover-proof, done (2026-12-04): `Recover.wp_proof` proved, linked, the axiom retired
+
+coordinator-E OK'd the cid change (#50 7424945860; ledger entry `84d27ece69`), on its conditions: the
+ledger entry came first, `applySnapshot` takes the id from `InvApRes`'s `rcCidAddr` and needs no new predicate,
+and the change lands with the proof. Applied in `bf9561111a`. The pre now has the persistent `∃ cid, clusterCid c cid`. It is
+discharged in `ApplyAllSnap` (both `hS` calls, from `Hcidf`), threaded through `applySnapshot.specSnapM` and the walk,
+and in `specFolded_shared` from the owned case's.
+
+**A third pre defect, applied, decision pending.** `Recover`'s pre did not take `isPkgInit schema`. `UnsafeLoad`
+calls `schema.membershipBackend`'s three readers, whose specs need it. Ledger entry `42b0a2e244` ("PENDING
+(coordinator-E)"). It is applied in `bf9561111a` beside the cid, and the callers discharge it trivially (`iframe #`
+from the schema init they already hold). It needs coordinator-E's OK before landing.
+
+**The proofs** (one commit, `ed3f3838ea`):
+- `Spec/.../membership/RaftCluster__UnsafeLoad.lean` (new): the four loaded fields from the image: the version
+  (nil, or a fresh read-only parse of the stored string), the members whole (`memAt c 1`), removed `∅`,
+  downgrade nil.
+- `UnsafeLoad.wp_proof`: split the cluster buckets into the members' and `cluster`'s. Each `cluster` read borrows
+  a reader slot (`rdTok_borrow`, a later credit for its later). `clusterImageOk`'s clause 3 gives removed `∅`.
+- `Recover.wp_proof`, over `UnsafeLoad`:
+  - the lock, both halves of the members joined;
+  - `clusterVersion_loaded` (`RecoverLoad.lean`, new), and the version slot's ghost variable updated at once to
+    `decide (v ≠ null)`;
+  - `buildMembershipMetric`, `MustParse` (panic refuted), `MustDetectDowngrade`, `UpdateCapability` (`onSet`'s
+    function generalized to a variable so its local's allocation steps);
+  - the member loop (`wp_map_for_range`, the learner metric under `if`, the log line);
+  - the version block (log line, metric, as `start`'s);
+  - the deferred `Unlock` re-closing `rcLockInv` at the image's members.
+- Link: `UnsafeLoad`, then `Recover` with its 14 callees (`etc/link-lean-first-server.txt`).
+- The axiom's line is removed from `etc/tcb-baseline.txt` and the seven collections. Its three `axiom-tok`
+  allowlist lines (two `entry`, one `trunc`) are removed too.
+
+Item 2's fresh review survives (`9eda321a37`, merged here).
