@@ -15586,6 +15586,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   returns `snapDirPre` at the new history.
 - **Decision.** The coordinator's approval (2026-12-04, to the worker of session fd2397cc), in its packet to
   coordinator-E; implemented by that worker.
+## 2026-12-04 — F1 option 2, phase B: the crash route's prefix law bounds the snapshot directory's length (snapdir-pin, session fd2397cc)
+
+- **Specs.** `bootstrapSnapDirClean.spec` (`Spec/.../etcdserver/bootstrapSnapDirClean.lean`): its handle becomes
+  `snapDirPre sd γd img Rm ∗ ⌜sd.length + 2 ^ 9 ≤ strings.joinMax⌝`; its caller `bootstrapSnapshot.wp_proof`'s restart
+  arm. Not trusted: the law is a `?` hypothesis of the server's link (now proved), no axiom reaches it;
+  `bootstrapSnapDirCleanOpen.spec` (the graceful route's `?` law) and `specAt` unchanged. SpecPlan: no counterpart.
+- **Defect.** The law quantifies over every `sd`, but the prefix's `filepath.Join(sd, ".touch")` (`IsDirWriteable`) and
+  `filepath.Join(sd, name)` (`RemoveMatchFile`'s loop) are specified only when the joined lengths fit
+  (`filepath.Join.spec`: `(es.map length).sum + es.length ≤ strings.joinMax`, 2^61; the model's bound on a string it
+  builds), and nothing in `snapDirPre` bounds `sd`.
+- **Evidence.** `Spec/path/filepath/Join.lean`; the existing probe's spec takes the same kind of bound
+  (`IsDirWriteable.spec`'s `dir.length < 2 ^ 60`). The caller has it: `cfg.DataDir'.length < 2 ^ 60` (its spec's
+  premise) and `config.snapDirOf d`'s length is at most `d.length + 14` (`path.joinModel_triple_length`).
+- **Change.** The handle carries the bound (so the shared `specAt` and the graceful law stay as they are); the caller
+  adds it from `Hlen0` and drops it before `snapDirPre_open`.
+- **Decision.** Implemented by the worker of session fd2397cc, to be reported to the coordinator (the bound is the
+  model's, not Go's: Go's `Join` has none).
 ## 2026-12-04 — B3: `memberEnc` defined over a peer-URL nil flag, the member read's whole records over `memDecodeT`, `membersOf` the fold (recover-b3; decided, coordinator-E #50 7419009237)
 
 - **Specs** (trusted). `apply.MemberM` (`apply/MemberModel.lean`), `membership.memberAt` (`api/membership/Defs.lean`),
