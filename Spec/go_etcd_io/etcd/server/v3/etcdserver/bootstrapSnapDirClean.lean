@@ -32,11 +32,14 @@ touched. `os.Remove` (this repository's model, `TrustedCode/os.lean`: `unlink(2)
 retried on `EINTR`) of such a name: a file is unlinked; a directory is removed if empty (else `ENOTEMPTY`, an error);
 a name gone meanwhile fails with `ENOENT`. Each step is atomic on the claim inside the invariant.
 
-Phase B of F1 option 2 (2026-12-04, session fd2397cc): the first triple is proved
-(`snapSteps.bootstrapSnapDirClean.touch_holds`, `Proof/.../etcdserver/SnapDirCleanTouch.lean`, over the pinned steps of
-`SnapDirSteps.lean`, `SnapDirTouch.lean`, `SnapDirRemove.lean`, `SnapDirProbe.lean`); the second is not: `RemoveMatchFile`'s
-`filepath.Join(sd, name)` of a name `ReadDir` returns needs `name`'s length bounded (`filepath.Join.spec`), and nothing
-bounds it (the file extension lets a name of any length exist). The law stays a `?` hypothesis. Over the open handle (`snapDirInvH`, the graceful route's
+Phase B of F1 option 2 (2026-12-04, session fd2397cc): **proved** (`bootstrapSnapDirClean.wp_proof`,
+`Proof/.../etcdserver/bootstrapSnapDirClean.lean`): the first triple is `snapSteps.bootstrapSnapDirClean.touch_holds`
+(`SnapDirCleanTouch.lean`, over the pinned steps of `SnapDirSteps.lean`, `SnapDirTouch.lean`, `SnapDirRemove.lean`,
+`SnapDirProbe.lean`), the second `snapSteps.bootstrapSnapDirClean.remove_holds` (`SnapDirRemoveMatch.lean`, over the
+pinned `ReadDir` of `SnapDirReadDir.lean`): `RemoveMatchFile`'s `filepath.Join(sd, name)` of a name `ReadDir` returns fits
+`filepath.Join.spec`'s bound because every name of the claim is at most 255 bytes (`snap.snapDirOwnAt`'s name-length
+fact, coordinator-E #50 7426054433; ledger 2026-12-04). Not linked: its caller `bootstrapSnapshot` is `?` in
+`etc/link-lean-first-server.txt` (its `TouchDirAll`/`RemoveMatchFile` callees are linked in the WAL Link only). Over the open handle (`snapDirInvH`, the graceful route's
 `bootstrapSnapDirCleanOpen.spec`) it is not provable over today's file extension (#50 7417929881, coordinator-E's
 decision 7420228192: a named `?` law in the server's link). The steps that change nothing (`Stat`, the sync,
 `ReadDir` at a split-off `.only []`, an `unlink`/`rmdir` of an absent name) go through inside one opening each; a
