@@ -4,7 +4,39 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S10, agent B4-S10, 2026-12-04; S9/S8 below, §10 S9's findings)
+## START HERE (S11, agent B4-S11, 2026-12-04; S10/S9 below, §11 the hard stop, §10 S9's findings)
+
+- **Done:** `MemberSlotAlloc` checks (fk-lean1 `lean-check -a --fast`, 0 errors; b51b76e231): S10's WIP fixed
+  (`wal_bootResLeftD_splitK` now `|={E}=>`, a `|==>` in its statement was not a modality for imod; `osCommitLb_zero`
+  needs `(L := hG.goose_localGS)`; `dataSubClaims`' match by `simp only`; `rw [e2]` after the refine). A remote build
+  of the 35 leaves of `etc/importers.py --leaves --git c57a523e0c` (`/shared/tmp/b4s11-leaves.txt`, log
+  `/shared/tmp/b4s11-leaves-build.log`) was started on b51b76e231; read its result first.
+- **Hard stop (§11), decided by the coordinator: option 2.** Narrowing `wal.bootRes` in place is false
+  (`bootFs.touchData.law`'s post after `TouchDirAll`'s probe is not settled). Plan, not started:
+  1. In `BootLeft.lean` put `namesSettled` (move it and `namesSettled_of_nil`, `namesOf_nil_settled` from
+     `BootLeftS.lean` into `BootLeft.lean`) at the claim binders of `memberLeft` (`js, hs`), `dataLeft` (`jm, hm`)
+     and `dataAreaLeftA` (`jd, h`): exactly S10's `memberLeft0`/`dataLeft0`/`dataAreaLeftA0` texts. Leave
+     `wal.bootRes`/`memberAreasFresh`/`dataAreaLeft`/`dataAreaFresh` unchanged.
+  2. Replace `wal.bootRes_bootResLeftD`/`memberAreasFresh_left` by the honest form: the fresh areas' body with the
+     data claim settled `⊢ memberAreasLeft` (S10's `memberAreasFresh0_left0`'s proof), stated with the components
+     (no new predicate). Fix `dataAreaFresh_left` (dataLeft_empty has no nested claim: unchanged).
+  3. Delete `BootLeftS.lean`'s copies (`memberLeft0`, `dataLeft0`, `dataAreaLeftA0`, `memberAreasLeft0`,
+     `wal.bootResLeftD0`, `memberAreasFresh0`, `wal.bootRes0` and their lemmas); keep `memberLeftK`/`dataLeftK`/
+     `dataAreaLeftK`/`osNames_halves` (move to BootLeft or keep the file for them). Users: `WalAreas.lean`
+     (`walAreasFresh_boot`: give `memberAreasLeft`/`wal.bootResLeftD` directly from the fresh facts and
+     `namesOf_nil_settled V hV`), `MemberFirstShare.lean:54,136`, `MemberGen.lean:98,112,124` (`memberFirst` carries
+     `wal.bootResLeftD`), `MemberBoot.lean:109`, `MemberSlotAlloc.lean` (`dataLeft0_splitK` → `dataLeft_splitK`,
+     `wal.bootResLeftD0` → `wal.bootResLeftD`).
+  4. The axiom docstring (`bootstrapDist.lean:119-121`, `Spec/.../bootstrapDist.lean:12-21,62`): "`wal.bootRes` is
+     an instance" → "the deployment's fresh areas (claims with empty logs) are an instance, proved at the start".
+  5. `notes/etcd-crash-b4-trusted.md` new section "Settled narrowing, 2026-12-04": exact before/after of
+     `memberLeft`, `dataLeft`, `dataAreaLeftA` and the docstring, plus why; one separate commit "trusted: settled
+     narrowing of wal.bootResLeftD (Frans 2026-12-04; Upamanyu pending, #50)".
+  6. Rebuild `MemberSlotAlloc`, then the leaves, full build, `tcb-report --check` (331/0/74), `tier-check --check`,
+     `dist-axiom-diff.py --check` (update the B4 line of `etc/dist-axiom-diff-allow.txt` if the axiom's text moves).
+- **Not started:** F0 (as S10 below).
+
+### S10 (agent B4-S10, 2026-12-04)
 
 - **Done, built green:** §10.1's settled variant (commit after c57a523e0c; fk-lean1 targeted build of the 35-module
   cone, exit 0, 12:34 UTC). `etcdserver/BootLeftS.lean`: `namesSettled`, `namesOf_nil_settled`, derived
