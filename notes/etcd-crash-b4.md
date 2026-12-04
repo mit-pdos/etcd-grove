@@ -33,7 +33,7 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   pure facts at allocation: `walAreaFreshA` has them, `srvKeepFirst_alloc` drops them), as it lacks §3.4's `snapLoc`,
   `idPfxOk`/`idPfxInv`, `nodeBootG` (S8 added `memberSlotIds`; check which remain). Next: add those pure facts to
   the row (internal), then F0 at `e = false` from `memberAreas_crashLeft` + `memberFirstL`'s slice rebuild.
-- **Green:** see STATUS's S23 entry for the full build.
+- **Green:** full build of 5e73f1accc = 20261204-173830-1515360 (fk-lean1, pin 8ca9); `tcb-report --check` 331/0/74; `tier-check --check` ok (204 known).
 
 ## START HERE (S22, agent B4-S22, 2026-12-04; S21 below)
 
