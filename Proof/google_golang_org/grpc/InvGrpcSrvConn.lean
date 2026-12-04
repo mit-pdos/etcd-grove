@@ -207,6 +207,10 @@ theorem srvEndErr_of_statusErr (e : GoInterface) (hne : e ≠ interface.nil)
     cases ii
     simp_all [interface.mkOk]
 
+/-- An end error is not `nil`. -/
+theorem srvEndErr_ne_nil {e : GoInterface} (h : srvEndErr e) : e ≠ interface.nil := by
+  rcases h with ⟨d, rfl⟩ | ⟨l, rfl⟩ <;> (intro h; cases h)
+
 /-- The queue item of a stream's end with the error `err` (`recvMsg{err: err}`). -/
 abbrev endItem (err : GoInterface) : google_golang_org.grpc.recvMsg :=
   google_golang_org.grpc.recvMsg.mk zeroValDef slice.nil err
@@ -398,6 +402,15 @@ def srvBlockUpd (Svc : GrpcSvc GF) (sc : SrvConn) (γ : SrvConnNames) (kind : w8
     dghostVar γ.dn (DFrac.own (1 : Qp).half) dn ={⊤}=∗
       srvFrameOkOpt Svc sc.cn o f ∗
       dghostVar γ.dn (DFrac.own (1 : Qp).half) (dn + srvDataCount f) ∗ Q f)
+
+/-- **The frame update a writer takes for the one frame `f`** (`write`'s premise): at the position `o`
+the response counter agrees with, the frame's fact, the counter advanced, and the caller's `Q`. -/
+def srvFrameUpd (Svc : GrpcSvc GF) (sc : SrvConn) (γ : SrvConnNames) (f : SrvFrame) (Q : IProp GF) :
+    IProp GF :=
+  iprop(∀ (o : Option Nat) (dn : Nat), ⌜∀ j, o = some j → j = dn⌝ -∗
+    dghostVar γ.dn (DFrac.own (1 : Qp).half) dn ={⊤}=∗
+      srvFrameOkOpt Svc sc.cn o f ∗
+      dghostVar γ.dn (DFrac.own (1 : Qp).half) (dn + srvDataCount f) ∗ Q)
 
 end defs
 
