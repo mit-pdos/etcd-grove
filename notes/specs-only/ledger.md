@@ -8,6 +8,29 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: grpc's resolver wrapper connects eagerly: `ccResolverWrapper.update`/`UpdateState` take `ccrDialOk`, `ClientConn.exitIdleMode` takes the addresses' `ccDialOk` and `errMalformedFrame`'s value (#81's F1, helper f1)
+
+- **Spec.** `Spec/google_golang_org/grpc/ccResolverWrapper__update.lean`, `ccResolverWrapper__UpdateState.lean`,
+  `ClientConn__exitIdleMode.lean` (premises added); new: `Proof/google_golang_org/grpc/InvGrpcDialOk.lean`
+  (`ccDialOk`, `ccrDialOk`), `Spec/.../ccResolverWrapper__eagerDial.lean`, `Spec/.../modelChoose.lean`. SpecPlan:
+  grpc's connection management is not in it; unchanged.
+- **Defect.** The grpc model connected only for an RPC's attempt, where grpc-go v1.84.0 connects as soon as the
+  ClientConn leaves idleness (`DialContext`, an RPC's `exitIdleMode`): its balancer's pick_first `SubConn.Connect()`
+  writes the client preface with no RPC. So `grpc.DialContext.spec`, proved over the model, admitted programs that
+  panic in real Go (a raw listener at the target whose dialers' protocol admits no bytes reads 33).
+- **Evidence.** `notes/grpc-model-eager-dial.md`; `models/internal/grpcdifftest`'s `TestDialContextConnects` (passes on
+  grpc-go and the new model, fails on the old).
+- **Change.** The model's `update` starts `go ccr.eagerDial(a)` for each address it adds (`dialAddr`, then `Close`;
+  again at the model's choice while the wrapper is open). `update` and `UpdateState` take `ccrDialOk cc addrs` (the
+  connection's `grpcConnCore`, `errMalformedFrame`'s `errors.newVar`, and `ccDialOk a` of every `a ∈ addrs`:
+  `∃ Pc Ps, addrProto a Pc Ps ∗ □ ∀ cn, Pc cn clientPrefaceBytes`), and gain `[HasExt netExt] [NetProtoGS]`.
+  `exitIdleMode` takes `errors.newVar errMalformedFrame mm` and `□ ∀ γ addrs ics dopts Ok, grpcConnCore conn γ addrs
+  ics dopts Ok -∗ [∗list] a ∈ addrs, ccDialOk a`: interim form, as `grpcConnFresh` names no address list (with it
+  exposing `addrs`, the premise is `[∗list] a ∈ addrs, ccDialOk a`). Posts unchanged.
+- **Decision.** Coordinator-E, #81 7397069790 (F1's design, option (a)). The interim form of `exitIdleMode`'s premise
+  and what `DialContext`/`Dial` need beyond it (`grpcConnFresh`'s address list; `errMalformedFrame` in `grpcInit`) are
+  reported to the grpc lead (helper f1's report); `DialContext`/`Dial`'s specs not yet changed.
+
 ## 2026-12-03: `http.reserve` registers protocols that exclude etcd's names-only peer clients' requests; `raftProto`'s premises fire on method and path alone (renewhttp-fix, #84)
 
 - **Spec.** `Proof/net/http/Axioms.lean` (`http.reserve`, axiom; `reserveAddr`), `Proof/net/http/Boundary.lean`

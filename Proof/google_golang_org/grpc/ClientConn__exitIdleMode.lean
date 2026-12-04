@@ -27,7 +27,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProofMode
+open Iris Iris.BI Iris.ProofMode Net
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -94,6 +94,8 @@ theorem connMu_give (γ : GrpcConnNames) (conn : Loc) (addrs : List GoString) :
     iapply loc_pointsto_excl $$ [Hrw1 Hrw2]
     iframe
 
+variable [HasExt netExt] [π : NetProtoGS]
+
 /-- `exitIdleMode` over its callees' specs (the model's `exitIdleMode`, `model_clientconn.go:158-192`). -/
 theorem grpc.ClientConn.exitIdleMode.wp_proof
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
@@ -108,11 +110,16 @@ theorem grpc.ClientConn.exitIdleMode.wp_proof
     (wp_ptBuild : grpc.internal.resolver.passthrough.passthroughBuilder.Build.spec (GF := GF) (hG := hG))
     (wp_New : _root_.Perennial.errors.New.spec (GF := GF) (hG := hG)) :
     grpc.ClientConn.exitIdleMode.spec (GF := GF) (hG := hG) := by
-  intro conn noErr
-  wp_start as Hfr
+  intro conn noErr mm
+  wp_start as ⟨Hfr, #Hmf, #Hdial⟩
   iunfold grpcConnFresh at Hfr
   icases Hfr with ⟨%γ, %addrs, %ics, %dopts, %Ok, #Hcore, Htok, #Hne⟩
   ihave #Hcore0 := Hcore
+  ihave #Hall := Hdial $$ Hcore
+  ihave #Hdok : ccrDialOk (GF := GF) conn addrs $$ []
+  · iunfold ccrDialOk
+    iexists γ, ics, dopts, Ok, mm
+    iframe #
   iunfold grpcConnCore at Hcore
   icases Hcore with ⟨%t, %pt, %au, %d, %rb, %ctx, %cancel, %csm, %kp, %pcs, %S, #Ht, #Hpt, #Hau, #Hd,
     #Hrb, #Hctx, #Hcancel, #Hcsm, #Hkp, %Hics, #Hdopts, #Hpcs, #Hcreds, #Hpin, #Hbld, #HcsmOk,
@@ -214,7 +221,7 @@ theorem grpc.ClientConn.exitIdleMode.wp_proof
     · ipureintro; rfl
     isplitr
     · iintro !> %st !> %Ψ #Hst HΨ
-      wp_apply wp_UpdateState $$ [$Hccr $Hst]
+      wp_apply wp_UpdateState $$ [$Hccr $Hdok $Hst]
       iapply HΨ; itrivial
     · iintro !> %js !> %Ψ %Hjs HΨ
       ihave #Hccr2 := Hccr
@@ -290,7 +297,7 @@ theorem grpc.ClientConn.exitIdleMode.wp_proof
       wp_apply wp_updateState $$ [$HcsmOk]
       try wp_auto
       ihave Hnil := ownSlice_nil (V := google_golang_org.grpc.resolver.Address) (GF := GF) (DFrac.own 1)
-      wp_apply wp_update ccr conn addrs slice.nil (DFrac.own 1) [] $$ [$Hccr $Hnil] as -
+      wp_apply wp_update ccr conn addrs slice.nil (DFrac.own 1) [] $$ [$Hccr $Hdok $Hnil] as -
       · ipureintro; intro a ha; cases ha
       try wp_auto
       iunfold fmt.stringMethodSpec at Herrs
