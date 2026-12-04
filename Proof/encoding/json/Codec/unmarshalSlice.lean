@@ -290,6 +290,87 @@ theorem unmarshalSlice.wp_proof [HasExt reflectExt]
     -- WIP (json-slice, 2026-12-04): the rest of the loop body, planned in `notes/json-model.md`,
     -- "Status (js2)": the `n == capacity` join (`Grow`, `Cap`, `SetLen`), `Index(n)`,
     -- `unmarshalPtr_elem`, the `first` join, the `]`/`,` step and `SetLen(n)` after the loop.
+    have hbl : bs.length < 2 ^ 63 := by have := hdl; word
+    have hlZ : sint.Z (W64 (los.length : Int)) = los.length := by word
+    wp_bind (If _ _ _)
+    iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ sv_ptr ↦ reflect.Value.mk (go.tok (go.SliceType (go.PointerType T)))
+          (interface.mkOk (go.PointerType (go.SliceType (go.PointerType T))) #q)
+          (W64 23 ||| W64 128 ||| W64 256) ∗
+        ∃ s2 : GoSlice, capacity_ptr ↦ s2.cap ∗
+        q ↦ s2 ∗ s2 ↦* (los.map Prod.fst ++ List.replicate (sint.nat s2.cap - los.length) (null : Loc)) ∗
+        ownSliceCapZero Loc s2 (DFrac.own 1) ∗
+        ⌜s2.len = s2.cap ∧ los.length < sint.nat s2.cap ∧ 0 ≤ sint.Z s2.cap⌝))) $$ [sv capacity Hq Hsl Hz]
+    · wp_if_destruct
+      · -- full: `Grow(1)`, `capacity = Cap()`, `SetLen(capacity)`
+        have hcZ : sint.Z s.cap = los.length := by rw [← Hif, hlZ]
+        have hcN : sint.nat s.cap = los.length := by
+          have h := hcZ; simp only [sint.nat, sint.Z] at h ⊢; omega
+        rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Grow")]
+        wp_call
+        try wp_auto
+        ihave Hcap := ownSliceCapZero_ownSliceCap _ $$ Hz
+        wp_apply reflect.Value.wp_Grow (V := Loc) (S := go.SliceType (go.PointerType T))
+          (E := go.PointerType T) _ q s _ (W64 1) rfl rfl rfl (by decide)
+          (by rw [hsc, hcZ]; have : sint.Z (W64 1) = 1 := rfl; omega) $$ [$Hq $Hsl $Hcap]
+          as %s' ⟨Hq, Hsl, Hz, %Hs'⟩
+        try wp_auto
+        rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Cap")]
+        wp_call
+        try wp_auto
+        wp_apply reflect.Value.wp_Cap (S := go.SliceType (go.PointerType T)) (E := go.PointerType T)
+          _ q (DFrac.own 1) s' rfl rfl sliceFlag_31 $$ [$Hq] as Hq
+        try wp_auto
+        ihave %Hwf' := ownSlice_wf _ _ _ $$ Hsl
+        rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"SetLen")]
+        wp_call
+        try wp_auto
+        wp_apply reflect.Value.wp_SetLen (V := Loc) (S := go.SliceType (go.PointerType T))
+          (E := go.PointerType T) _ q s' s'.cap rfl rfl rfl (by omega) (Int.le_refl _) $$ [$Hq] as Hq
+        try wp_auto
+        icases ownSliceCapZeroFrom_extend s' s.cap (DFrac.own 1) _ $$ [$Hsl $Hz]
+          with ⟨%ys, %Hys, Hsl, Hz⟩
+        have ht := slice_prefix_len (V := Loc) s' s.cap
+        have ht2 := slice_prefix_len (V := Loc) s' s'.cap
+        icases ownSlice_extend_zero s'.cap _ (DFrac.own 1) _
+          ⟨by rw [ht.1]; have := Hs'.2; have : sint.Z (W64 1) = 1 := rfl; rw [hsc] at *; omega,
+            by rw [ht.2]; exact Int.le_refl _⟩ $$ [$Hsl $Hz] with ⟨Hsl, Hz⟩
+        rw [slice_slice_zero s' s.cap (W64 0) s'.cap (by decide)]
+        have hys0 : ys = [] := List.eq_nil_of_length_eq_zero (by
+          rw [Hys, Hs'.1, hsc]; omega)
+        subst hys0
+        have hc1 : sint.Z s.cap + 1 ≤ sint.Z s'.cap := by
+          have h := Hs'.2; have : sint.Z (W64 1) = 1 := rfl; rw [hsc] at h; omega
+        have hL : (List.map Prod.fst los ++ List.replicate (sint.nat s.cap - los.length) (null : Loc) ++
+            []) ++ List.replicate (sint.nat (s'.cap - (slice.slice s' Loc (W64 0) s.cap).len))
+              (zero_val Loc) =
+            List.map Prod.fst los ++ List.replicate (sint.nat s'.cap - los.length) (null : Loc) := by
+          rw [ht.1, hcN, Nat.sub_self, List.replicate_zero, List.append_nil, List.append_nil]
+          congr 2
+          rw [← hcN]; simp only [sint.nat, sint.Z] at hcZ hc1 ⊢; word
+        rw [hL]
+        isplitr
+        · ipureintro; rfl
+        iframe sv
+        iexists slice.slice s' Loc (W64 0) s'.cap
+        rw [ht2.2]
+        iframe capacity Hq Hz Hsl
+        ipureintro
+        refine ⟨ht2.1, ?_, by omega⟩
+        rw [← hcN]; simp only [sint.nat, sint.Z] at hcZ hc1 ⊢; omega
+      · try wp_auto
+        iframe
+        ipureintro
+        refine ⟨hsc, ?_, hc0⟩
+        rcases Nat.lt_or_eq_of_le hlc with h | h
+        · exact h
+        · exfalso; apply Hif
+          have h1 : sint.Z s.cap = los.length := by
+            have h0 := hc0; simp only [sint.nat, sint.Z] at h h0 ⊢; omega
+          apply BitVec.eq_of_toInt_eq; rw [← sint.Z, ← sint.Z, hlZ, h1]
+    iintro %v ⟨%hv, sv, %s2, capacity, Hq, Hsl, Hz, %Hs2⟩
+    subst hv
+    try wp_auto
+    trace_state
     sorry
   case _ =>
     -- not an array: an `UnmarshalTypeError`
