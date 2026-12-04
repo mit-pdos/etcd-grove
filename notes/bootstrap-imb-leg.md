@@ -200,3 +200,30 @@ shape only for `bootstrapOne`/`bootstrapUnserved` (no other member: `getRemotePe
   T4 is about: today's `raftProto` does not exclude it at the server's own statuses.
 * `isMemberBootstrapped.spec` as stated is false with two or more members (the GETs use a round tripper of an
   arbitrary `H`, with no protocol right for the peers' addresses; a `[null]` answer panics), as recorded.
+
+## 6. P2-P4 done (h17, 2026-12-04): what is proved, what is pending
+
+* **Translated** (`Code/.../etcdserver.toml`): `getClusterFromRemotePeers`, `isMemberBootstrapped` (gen-init: no change).
+* **Proved and linked** (server `Link.lean`): `membership.RaftCluster.Member.specOwned` (P2: `c.Member(id)` of an owned
+  cluster: `nil` iff no member `id`, else an owned clone with its id).
+* **Proved, NOT linked** (each over the two pending specs below):
+  - `getClusterFromRemotePeers.wp_proof` (`Proof/.../getClusterFromRemotePeers.lean`) of the spec drafted in §4/P4
+    (`logerr = false`; an error, or an owned fresh cluster `clusterOwned rcl 0 ms mem cid`), over `ClientGet_spec` (T1),
+    `RespClose_spec`, `HeaderGetPtr_spec`, `types.IDFromString.spec`, `NewClusterFromMembers.spec`, `fmt.Errorf.spec`. The
+    client literal gives `clientAt` and its `CheckRedirect` closure `redirLastOk` (over `httpInit`'s `ErrUseLastResponse`).
+  - `isMemberBootstrapped.wp_proofNet` of a NEW `isMemberBootstrapped.specNet` (`Spec/.../isMemberBootstrappedNet.lean`;
+    `isMemberBootstrapped.spec` untouched): §4's draft without the codec premise (T2 is now the model's element dispatch,
+    a callee), over any network `H` with `∀ a, (H.proto a).membersOk` for the remote peers' hosts; `raftHttpNet_membersOk`
+    discharges it at `raftHttpNet (netRh γn)`. The `bootRTOk` restatement (γn outside) is still the lead's.
+* **Pending callee specs** (neither proved nor assumed):
+  1. `encoding.json.UnmarshalMembers.spec` (`Spec/encoding/json/UnmarshalMembers.lean`), per the #85 lead: of ANY bytes;
+     an error (`*p` some slice), or a slice each of whose elements is `nil` or an owned member, with `null ∈ ls →
+     membersNullElem bs` (a nil `*Member` only from a depth-1 `null` element: needed, else `NewClusterFromMembers` may
+     get a nil). Implied by the model's slice route's `sliceRet` shape (error: `slice.nil`; `[]`/`null`: an empty list)
+     once the element codec's post says a nil element comes from `null`. Proof waits for Perennial `reflect-indir-ptr`.
+  2. `http.ReadAll_respPfx_spec` (`RemoteCluster.lean`): `ReadAll_resp_spec` (assumed, `ReadAll_resp_ok`) plus `□ ∃ w,
+     bs <+: w ∗ resp R γk st w` of the bytes read. **A gap of the trusted net/http boundary**: `ReadAll_resp_spec`'s post
+     says nothing of the bytes, so no client can learn the protocol from a body it reads with `io.ReadAll`. Either its
+     post is strengthened (trusted text, true of Go: `io.ReadAll` appends what each `Read` returns, and each `Read` is a
+     prefix, `respRead_spec`), or `respRead_spec` is assumed with a length bound (Perennial's `io.ReadAll.spec` needs
+     `r.length < 2^60`). The lead's call. With it, `membersBodyOk_prefix` (proved) carries `membersOk` to the bytes.

@@ -120,6 +120,10 @@ translate = ["!*",
   # (#85 imb leg, 2026-12-04, notes/bootstrap-imb-leg.md P1) the other members' peer URLs that
   # `isMemberBootstrapped` asks, over the owned cluster's `Members` and `sort.Strings`
   "getRemotePeerURLs",
+  # (#85 imb leg, 2026-12-04, P4) the network leg itself: a `GET /members` to each peer through
+  # `http.Client.Get` (T1), the body decoded (`json.Unmarshal` into `*[]*Member`), the remote cluster
+  # built (`membership.NewClusterFromMembers`), and whether this member already has client URLs there
+  "getClusterFromRemotePeers", "isMemberBootstrapped",
   # (claim #34 stage 4, 2026-11-25) the WAL's and the raft record's bootstrap at a first start, over
   # `wal.Create` (its no-error spec), `MustMarshalMessage`, the cluster's `MemberIDs`/`MemberByName`/
   # `Member`, `json.Marshal`, `MemoryStorage` and `NewRaftLoggerZap`

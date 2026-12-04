@@ -76,6 +76,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   bootstrapWALFromSnapshot_unfold : FuncUnfold bootstrapWALFromSnapshot [] bootstrapWALFromSnapshot.impl
   openWALFromSnapshot_unfold : FuncUnfold openWALFromSnapshot [] openWALFromSnapshot.impl
   bootstrapNewWAL_unfold : FuncUnfold bootstrapNewWAL [] bootstrapNewWAL.impl
+  isMemberBootstrapped_unfold : FuncUnfold isMemberBootstrapped [] isMemberBootstrapped.impl
+  getClusterFromRemotePeers_unfold : FuncUnfold getClusterFromRemotePeers [] getClusterFromRemotePeers.impl
   getRemotePeerURLs_unfold : FuncUnfold getRemotePeerURLs [] getRemotePeerURLs.impl
   newCorruptionChecker_unfold : FuncUnfold newCorruptionChecker [] newCorruptionChecker.impl
   monitorFileDescriptor_unfold : FuncUnfold monitorFileDescriptor [] monitorFileDescriptor.impl
@@ -229,6 +231,8 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.bootstrapWALFromSnapshot_unfold
   Assumptions.openWALFromSnapshot_unfold
   Assumptions.bootstrapNewWAL_unfold
+  Assumptions.isMemberBootstrapped_unfold
+  Assumptions.getClusterFromRemotePeers_unfold
   Assumptions.getRemotePeerURLs_unfold
   Assumptions.newCorruptionChecker_unfold
   Assumptions.monitorFileDescriptor_unfold

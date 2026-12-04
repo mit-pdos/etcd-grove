@@ -452,6 +452,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftClus
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__IDFrac
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Member
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberMem
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberOwned
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberByName
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberByNameMem
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberIDs
@@ -2198,6 +2199,10 @@ theorem membership.wp_NewClusterNone :
 theorem membership.wp_NewClusterFromMembers :
     membership.NewClusterFromMembers.spec (GF := GF) (hG := hG) :=
   membership.NewClusterFromMembers.wp_proof membership.wp_NewClusterNone
+
+theorem membership.RaftCluster.wp_MemberOwned :
+    membership.RaftCluster.Member.specOwned (GF := GF) (hG := hG) :=
+  membership.RaftCluster.Member.wp_proofOwned membership.Member.wp_Clone
 
 theorem proto.wp_MarshalRole :
     proto.MarshalRole.spec (GF := GF) (hG := hG) :=
