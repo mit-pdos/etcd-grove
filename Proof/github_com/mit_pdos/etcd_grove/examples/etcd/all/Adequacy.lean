@@ -131,7 +131,8 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     (Hfips : crypto.fips140.GodebugFips140Off)
     (n : Nat)
     (σ : state) (g : GlobalState) (Hg : extsInitGlobal g)
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"") (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (etcdProgDirs k₅))
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)
@@ -167,7 +168,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     letI : HeapGS .hasLC etcdGF := etcdHeapAt hG lctx
     unfold progOk
     refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.etcd.all.wp_initialize' Hfips
-      (show goEnv (hG := this) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
+      (show Fs.fsEnv (L := this.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
       github_com.mit_pdos.etcd_grove.examples.etcd.all.getIsPkgInit_wf, ?_⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 28) := ⟨by rw [HT]; word⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 29) := ⟨by rw [HT]; word⟩
@@ -216,7 +217,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     letI : HeapGS .hasLC etcdGF := etcdHeapAt hG lctx
     unfold progOk
     refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.etcd.all.wp_initialize' Hfips
-      (show goEnv (hG := this) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
+      (show Fs.fsEnv (L := this.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
       github_com.mit_pdos.etcd_grove.examples.etcd.all.getIsPkgInit_wf, ?_⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 28) := ⟨by rw [HT]; word⟩
     haveI : ThreadBoundLe etcdGF (2 ^ 29) := ⟨by rw [HT]; word⟩

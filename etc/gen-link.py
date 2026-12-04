@@ -651,6 +651,15 @@ EXT_OPENS = {"--bboltfs": "\nopen Fs\n"}
 for _m in ["--server", "--v3rpc", "--common", "--cluster3", "--linkv3p", "--linkvtxn", "--linkvtxn-main", "--watchkv", "--authkv", "--authkv-main",
            "--cachekv", "--k8setcd3", "--k8s", "--k8s-etcd3"]:
     EXTS[_m] = "[HasExt idIssueExt]"
+# (#80, 2026-12-04) The process environment is the Linux file extension's (`Fs.OsState.env`): `os.Getenv`'s
+# spec, and those of `verify.IsVerificationEnabled`, `verify.Verify` and the backend's `ValidateCalled*`
+# over it, hold under a registration of the extension, which their proofs take as binders; so every mode
+# whose links reach them (the backend's, mvcc's (and its API results'), the server's, and those linking over
+# them) takes it.
+for _m in ["--backend", "--mvcc", "--mvccfull", "--txn", "--apply", "--server", "--v3rpc", "--common", "--cluster3", "--linkv3p",
+           "--linkvtxn", "--linkvtxn-main", "--watchkv", "--authkv", "--authkv-main", "--cachekv", "--k8setcd3",
+           "--k8s", "--k8s-etcd3"]:
+    EXTS[_m] = " ".join(x for x in ["[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]", EXTS.get(_m)] if x)
 # The mode whose results are put in a namespace of their own (see the docstring).
 NAMESPACED = {"--backend": "backend", "--client": "client", "--concurrency": "concurrency", "--leasing": "leasing", "--recipes": "recipes", "--v3lock": "v3lock", "--v3election": "v3election",
               "--txn": "txn", "--porcupine": "porcupine", "--porcupine-dag": "porcupine", "--lintest": "lintest", "--perclient": "perclient",

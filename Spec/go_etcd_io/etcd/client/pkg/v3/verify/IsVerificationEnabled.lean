@@ -25,9 +25,10 @@ variable [package_sem : go_etcd_io.etcd.client.pkg.v3.verify.Assumptions]
 
 /-- `IsVerificationEnabled(t)` returns; with `ETCD_VERIFY` off for the run (`EtcdVerifyOff`), it
 returns `false` for the checks etcd's code asks about, `assert` (`Verify`) and `lock` (the backend's
-lock checks). -/
+lock checks). It reads the environment (`os.Getenv`), so it runs with the Linux extension (for every
+registration of it: binder-free). -/
 abbrev verify.IsVerificationEnabled.spec : Prop :=
-  ∀ (t : GoString),
+  ∀ [_S : ExtSemantics Fs.fsExt] [_ok : Fs.FsSemOk] [_hX : HasExt Fs.fsExt] (t : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.verify }}
     (App (Val (@! verify.IsVerificationEnabled)) (Val #t))
   {{ (b : Bool), RET #b;

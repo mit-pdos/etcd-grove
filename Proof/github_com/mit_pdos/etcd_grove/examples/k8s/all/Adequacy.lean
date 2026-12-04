@@ -141,7 +141,8 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
       ⊢ k8s_compactorN.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₂) n ids' ps'
           ctxs' boot')
     (σ : state) (g : GlobalState) (Hg : extsInitGlobal g) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"") (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- (wal-link P2) the members' WAL areas exist at start and hold no WAL
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (k8sProgDirs k₁ k₂))
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)
@@ -191,7 +192,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     letI : EtcdGrove.k8s.CompactorRegistry := ⟨γ⟩
     unfold progOk
     refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.k8s.all.wp_initialize' hfips
-      (show goEnv (hG := k8sHeapAt hG lctx) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
+      (show Fs.fsEnv (L := (k8sHeapAt hG lctx).goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
       github_com.mit_pdos.etcd_grove.examples.k8s.all.getIsPkgInit_wf, ?_⟩
     ihave #Hp1 := Hprem₁ hG
     ihave #Hp2 := Hprem₂ hG
@@ -237,7 +238,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     letI : EtcdGrove.k8s.CompactorRegistry := ⟨γ⟩
     unfold progOk
     refine ⟨_, _, github_com.mit_pdos.etcd_grove.examples.k8s.all.wp_initialize' hfips
-      (show goEnv (hG := k8sHeapAt hG lctx) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
+      (show Fs.fsEnv (L := (k8sHeapAt hG lctx).goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"" from (congrFun HE _).trans Hbinlog) _
       github_com.mit_pdos.etcd_grove.examples.k8s.all.getIsPkgInit_wf, ?_⟩
     ihave #Hp1 := Hprem₁ hG
     ihave #Hp2 := Hprem₂ hG
@@ -289,7 +290,8 @@ theorem k8s_adequate [lctx : GoLocalContext] [sem : go.Semantics]
       ⊢ k8s_compactorN.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₂) n ids' ps'
           ctxs' boot')
     (σ : state) (g : GlobalState) (Hg : extsInitGlobal g) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"") (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- (wal-link P2) the members' WAL areas exist at start and hold no WAL
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (k8sProgDirs k₁ k₂))
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)

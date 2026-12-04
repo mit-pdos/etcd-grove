@@ -9,6 +9,7 @@ definitions the statement (`Spec/.../grpcdriver/TopLevelRobustness.lean`) names.
 module
 
 public import GooseLang.Ext.Net.Adequacy
+public import GooseLang.Ext.NetFs.Adequacy
 public import GooseLang.Ext.Net.Deploy
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.cmd.server.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.cmd.client.Base
@@ -27,7 +28,10 @@ open Iris Iris.BI Net
 
 namespace github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+-- (#80, 2026-12-04) over `[netExt, fsExt, reflectExt]`: gRPC's initialization reads the environment
+-- (`GRPC_BINARY_LOG_FILTER`), which is the Linux file extension's (`Fs.OsState.env`)
+attribute [local instance] NetFs.kvraftExts NetFs.kvraftExtsSemantics NetFs.kvraftExtsInterp
+  NetFs.kvraftExts_hasNet
 
 /-- The boot program of a command: run its package's initializer `init`, then call its `main`
 (as goose calls a function: resolve it, then apply it). -/

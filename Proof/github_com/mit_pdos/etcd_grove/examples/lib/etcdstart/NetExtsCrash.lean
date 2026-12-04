@@ -58,12 +58,12 @@ theorem etcdNet_crashStart_split (C : @ExtCrashInterp idIssueExt idIssue_semanti
     {GF : BundledGFunctors} (L L' : GooseLocalGS GF) :
     letI := etcdNetExtsCrashInterp C
     extsCrashStart L L' ⊢
-      Fs.osCrashStart etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗
+      Fs.osLocalCrashStart etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗
         etcdIdCrashRest C L L' :=
   by
     letI := etcdNetExtsCrashInterp C
     show iprop(etcdIdCrashRest C L L' ∗
-      (Fs.osCrashStart etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗
+      (Fs.osLocalCrashStart etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗
         (iprop(emp) ∗ (iprop(emp) ∗ iprop(emp))))) ⊢ _
     iintro ⟨Hi, Hf, -⟩
     isplitl [Hf]
@@ -102,7 +102,7 @@ theorem robust_of_dist_crash_adequacy_etcdNet (C : @ExtCrashInterp idIssueExt id
       ⊢ ([∗list] a ∈ addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS GF → IProp GF) (Ps : Nat → IProp GF),
           ⌜∀ (i : Nat) (m : Expr × state), crashing[i]? = some m →
-            Net.CrashBootWpGT etcdCQ (etcdIdCrashRest C) threads lo bound m.1 m.2.env (Pc i)⌝ ∗
+            Net.CrashBootWpGT etcdCQ (etcdIdCrashRest C) threads lo bound m.1 (extLocal Fs.fsExt m.2.world).env (Pc i)⌝ ∗
           ⌜∀ (j : Nat) (m : Expr × state), stable[j]? = some m →
             Net.DistBootWpSLT threads lo bound m.1 m.2 (Ps j)⌝ ∗
           ([∗list] i ↦ m ∈ crashing, ∀ L : GooseLocalGS GF,

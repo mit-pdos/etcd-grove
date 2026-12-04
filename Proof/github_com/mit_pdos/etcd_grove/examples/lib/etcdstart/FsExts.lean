@@ -184,7 +184,7 @@ variable [GoGlobalContext] {GF : BundledGFunctors}
 /-- The local start resources of `[idIssueExt, fsExt]`: the file extension's (`osStart`). -/
 theorem etcdFsExts_localStart [L : GooseLocalGS GF] (w : ExtsLocalState etcdFsExts.exts) :
     extsLocalStart (GF := GF) w ⊢ Fs.osStart (Fs.gooseOsGS (L := L)) (extLocal Fs.fsExt w) :=
-  (sep_elim_right (P := iprop(True))).trans sep_elim_left
+  (sep_elim_right (P := iprop(True))).trans (sep_elim_left.trans sep_elim_right)
 
 /-- **The start resources of the file extension** (`fs_start` for `[idIssueExt, fsExt]`): the
 invariant of the mapped cells, every file, and the tree's shared view (`osShared`), nothing logged. -/
