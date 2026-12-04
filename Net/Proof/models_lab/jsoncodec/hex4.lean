@@ -31,6 +31,7 @@ variable [package_sem' : models_lab.jsoncodec.Assumptions]
 
 set_option goose.wp.extras true
 
+set_option maxHeartbeats 2000000 in
 theorem hex4.wp_proof (wp_byteAt : byteAt.spec (GF := GF) (hG := hG))
     (wp_hexVal : hexVal.spec (GF := GF) (hG := hG)) :
     hex4.spec (GF := GF) (hG := hG) := by
