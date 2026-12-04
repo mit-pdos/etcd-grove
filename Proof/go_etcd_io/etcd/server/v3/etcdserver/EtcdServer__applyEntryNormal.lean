@@ -167,6 +167,425 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+-- The tactic macros come before the proofs: a `macro` command waits for every proof above it
+-- in the file (it compiles its expansion), so one placed between two proofs serializes them.
+
+set_option hygiene false in
+/-- The deferred update after an entry processed with no writes (state `{st with p := i}`):
+`ci` is below `i`, so it is advanced to `i`; then the postcondition. -/
+local macro "tail_skip" : tactic => `(tactic| (
+  wp_apply_core (wp_ci_get (Rw := TRow.triv) hC _ γ ci b rt { st with p := m.index } Hp) $$ [Hst Hbe Hrtm] [-]
+  · iframe Pci Hci Hinv Hst Hbe Hrtm
+    ileft; ipureintro; exact stLoaded_self_k0 γ st hld
+  iintro ⟨Hst, Hbe, Hrtm⟩
+  (try wp_auto)
+  wp_apply hGI e m
+  · iexact He
+  (try wp_auto)
+  rw [decide_eq_true hce]
+  (try wp_auto)
+  wp_apply hGI e m
+  · iexact He
+  wp_apply hGT e m
+  · iexact He
+  (try wp_auto)
+  obtain ⟨hlp, hle, hlpend⟩ := stLoaded_fields γ { st with p := m.index }
+  wp_apply_core (wp_ci_advance (Rw := TRow.triv) hS _ γ ci (stLoaded γ { st with p := m.index }) m.index m.term rt
+      (by rw [hlpend]; exact Hp) (by rw [hlp]; exact Int.le_refl _)
+      (by rw [ciEff_stLoaded]; exact hce)) $$ [Hst Hrtm] [-]
+  · iframe Pci Hci Hinv Hst Hrtm
+    iright; imodintro; iapply srvCIP_of_triple0; iexact HcpT
+  iintro Hst Hrtm
+  (try wp_auto)
+  iapply HΦ
+  iframe Hbe Hrtm Hlr Hgr Hmr HFS HKV
+  (try simp only [↓reduceIte])
+  iframe Happ
+  (try iframe Htok)
+  iexists st.eff
+  have hfin : { stLoaded γ { st with p := m.index } with k := m.index } =
+      ({ k := m.index, p := m.index, eff := st.eff, pending := false } : ApplyState) := by
+    unfold stLoaded; split <;> simp [Hp]
+  rw [hfin] at *
+  iexact Hst))
+
+set_option hygiene false in
+/-- The deferred update after an entry whose writes went through the hook (state
+`⟨i, i, i, false⟩`): `ci` is `i`, nothing to do; then the postcondition. -/
+local macro "tail_done" : tactic => `(tactic| (
+  wp_apply_core (wp_ci_get (Rw := TRow.triv) hC _ γ ci b rt ⟨m.index, m.index, m.index, false⟩ rfl) $$ [Hst Hbe Hrtm] [-]
+  · iframe Pci Hci Hinv Hst Hbe Hrtm
+    ileft; ipureintro; intro h; exact absurd h hi0
+  iintro ⟨Hst, Hbe, Hrtm⟩
+  (try wp_auto)
+  wp_apply hGI e m
+  · iexact He
+  (try wp_auto)
+  rw [decide_eq_false (by unfold ciEff; rw [ite_eq_right hi0]; exact Int.lt_irrefl _)]
+  (try wp_auto)
+  iapply HΦ
+  iframe Hbe Hrtm Hlr Hgr Hmr HFS HKV
+  (try simp only [↓reduceIte])
+  iframe Happ
+  (try iframe Htok)
+  iexists m.index
+  have hfin : stLoaded γ ⟨m.index, m.index, m.index, false⟩ =
+      ({ k := m.index, p := m.index, eff := m.index, pending := false } : ApplyState) := by
+    unfold stLoaded; rw [ite_eq_right hi0]
+  rw [hfin] at *
+  iexact Hst))
+
+set_option hygiene false in
+/-- `Trigger(id, ar)`'s premise: every expectation registered under the entry's id is the
+proposer's `resultΨ` of the entry's request (the claims agree), which the result meets. -/
+local macro "trig" : tactic => `(tactic| (
+  iright; iright
+  iunfold waitTrig
+  iintro %Ψ HR
+  iunfold reqWaitR at HR
+  icases HR with ⟨%d', %rq', %γf', %F', #Hcl', #Hfl', %Hp'⟩
+  obtain ⟨hd', hΨ, -⟩ := Hp'
+  subst hΨ
+  -- (R2c) a waiter's claim is the incarnation's: the entry's claim is of its key
+  ihave %Hdd := idClaim_agree_entry ρ.ids id d' m.data γf' γf k0 $$ Hcl' Hcl0
+  obtain ⟨Hdd, Hγ, hpx⟩ := Hdd
+  replace hpx := hpx.symm
+  subst Hdd Hγ
+  -- (D21e (A)) a registered id is of the member's prefix: the floor its claim recorded
+  ihave #HfF := HfFo $$ %hpx
+  ihave %HFF := floorAt_agree γf' F' F $$ Hfl' HfF
+  subst HFF
+  rw [hdec] at hd'
+  cases hd'
+  iunfold resultΨ
+  iexists ar, x.log
+  isplitr
+  · ipureintro; rfl
+  isplitl [HTr]
+  · iexact HTr
+  isplitl
+  rotate_left
+  · iexact HeW
+  iunfold resultIsW
+  isplitr
+  · ipureintro; exact Har0
+  iexists x, x', out
+  iframe HRes Hcert HMint Hcx' Hrcx' HGA HVA
+  isplitr
+  · ipureintro; exact ⟨Hstep0.1, Hstep0.2, rfl, Hwvf hpx⟩
+  isplitl [Hcm HLpre Hmono]
+  · iunfold appliedWit
+    iexists m.index
+    rw [Hrd]
+    iframe Hcm HLpre Hmono
+  ipureintro; exact Hwfl))
+
+set_option hygiene false in
+/-- The deferred update in either state. -/
+local macro "tail_any" : tactic => `(tactic| (
+  rcases hst1 with rfl | rfl
+  · tail_done
+  · tail_skip))
+
+set_option hygiene false in
+/-- The uber-applier's row put back (`srvApplyKVOn`) at the names of the call. -/
+local macro "repack" : tactic => `(tactic| (
+  iunfold srvApplyKVOn
+  iexists ua
+  isplitl [Hua]
+  · iexact Hua
+  isplitr
+  · iexact Hb
+  isplitr
+  · iexact Happl
+  isplitl [HKV]
+  · iexact HKV
+  isplitl [Hbo]
+  · iexact Hbo
+  isplitl [HRA]
+  · iexact HRA
+  isplitl [HAR]
+  · iexact HAR
+  isplitr [Hrdat]
+  · iexists fv.w, RD
+    iframe Hw Hwok' HRD
+  iexact Hrdat))
+
+set_option hygiene false in
+/-- The hook's triple and the closing of `Q` (the premise `apply.Apply`'s triples take with `v3`). -/
+local macro "hook_pre" : tactic => `(tactic| (
+  icases srvBeOwn_pool s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hpl, Hrt, Hbo⟩
+  ihave Hwt := srvWT_at E dB Hd $$ Hwt
+  ihave Hhk := bkToks_srv true E dB Hd
+    iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
+      ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+        uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
+            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt)
+    iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b)
+    iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
+      applyBackend γ ci b) $$ [Hwt Hrt]
+  · iframe Hwt Hrt
+    simp only [↓reduceIte, mvcc.api.hookRun, if_neg HEnn]
+    rw [HEP, ← HEf]
+    isplitr
+    · iunfold hookSpec at Hhook
+      ihave #Hh := Hhook $$ %st %m.index %m.term %rt %b
+      imodintro
+      iexact Hh
+    · iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe⟩
+      imod writes_done γ { st with k := m.index, pending := true } rfl $$ Hinv Hst
+        with ⟨Hst, Htok⟩
+      iunfold hookDone at Hdone
+      icases Hdone with ⟨%mm, Hmt, HTM, #Hreg⟩
+      imodintro
+      iframe Happ Hrtm Hbe
+      isplitl [Hmt HTM Htok]
+      · iunfold batchLockInv; iexists mm; iframe; iexact Hreg
+      iexact Hst
+  ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
+  · iunfold apply.applyTok; iexact Hmr))
+
+set_option hygiene false in
+/-- A replayed entry's application (`v3` false) to the postcondition: the log and the chain kept
+(`hkeep`), the auth state too (`HAR` at `sa`), the rest buckets one entry later (`HRS`). -/
+local macro "tail_off" : tactic => `(tactic| (
+  ihave HFS : srvFS s $$ [HFS]
+  · rw [← HEo.1]; iexact HFS
+  ihave Hrt := bkRTOf_srv E dB Hd $$ Hrt
+  ihave Hbo := Hbo $$ Hpl Hrt
+  iunfold apply.applyTok at Htt
+  irename Htt => Hmr
+  imod applyKV_writer hPers hReach E HwOk ua x' $$ HsI HKV with ⟨HKV, #Hcert, #Hcx', #Hrcx', %Hwf'⟩
+  have Hlen : x'.log.length < 2 ^ 63 := by obtain ⟨_, -, h⟩ := Hwf'; omega
+  have Hwfl : mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63 := by
+    obtain ⟨_, hr, h⟩ := Hwf'; exact ⟨(mvcc.api.reach_logWf _ hr).1, h⟩
+  imod revAuth_step E x.log x'.log (applyStep_grow Hstep) Hlen ⊤ $$ HRA with ⟨HRA, -⟩
+  (try wp_auto)
+  ihave Hka : kvAppliedLOn γr.raft γr.kv (A ++ [m]) (sa, x'.log, kvLeases γr.kv A) $$ [Hka]
+  · irevert Hka; rw [kvEntryOn_below _ _ _ m hv, hkeep.1]; iintro Hka; iexact Hka
+  ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr A m x' sa _ m.index hiA (hkeep.2.trans Hxch) $$ Hka
+  imod applied_predepositM true s E γr v m.index x.log x'.log Hvi
+    (applyStep_prefix rq false x x' out Hstep) $$ Hainv Hao HLv HkL with Hpre
+  imodintro
+  first | iapply HΦ | (wp_pure; wp_pure; iapply HΦ)
+  iframe Hbe Hrtm Hst Hlr Hgr Hmr HFS
+  (try iframe Htok)
+  iexists x', out, sa
+  iframe Hpre Hka HRS
+  isplitl
+  · repack
+  isplitr
+  · ipureintro; unfold entryStep; rw [ite_eq_right hdata]; exact ⟨rq, id0, hdec, hid, Hstep⟩
+  iunfold entryDelivered
+  icases Hdel with (%Hwv | #Hg)
+  · ileft; ipureintro; right; exact Hwv
+  · iright; iexists rq, id0; iframe Hg; ipureintro; exact ⟨hdec, hid⟩))
+
+set_option hygiene false in
+/-- `Trigger(id, ar)`'s premise in the mode `on`: every expectation registered under the entry's
+id is the proposer's `resultΨOn` of the entry's request, which the result meets. -/
+local macro "trig_on" : tactic => `(tactic| (
+  iright; iright
+  iunfold waitTrig
+  iintro %Ψ HR
+  iunfold reqWaitRM at HR
+  icases HR with ⟨%d', %rq', %γf', %F', #Hcl', #Hfl', %Hp'⟩
+  obtain ⟨hd', hΨ, -⟩ := Hp'
+  subst hΨ
+  -- (R2c) a waiter's claim is the incarnation's: the entry's claim is of its key
+  ihave %Hdd := idClaim_agree_entry ρ.ids id d' m.data γf' γf k0 $$ Hcl' Hcl0
+  obtain ⟨Hdd, Hγ, hpx⟩ := Hdd
+  replace hpx := hpx.symm
+  subst Hdd Hγ
+  ihave #HfF := HfFo $$ %hpx
+  ihave %HFF := floorAt_agree γf' F' F $$ Hfl' HfF
+  subst HFF
+  rw [hdec] at hd'
+  cases hd'
+  rw [resultΨM_true]
+  iunfold resultΨOn
+  iexists ar, x.log, sa, (kvLeases γr.kv A)
+  isplitr
+  · ipureintro; rfl
+  isplitl [HTr]
+  · iexact HTr
+  isplitl
+  rotate_left
+  · iexact HeW
+  iunfold resultIsWOn
+  isplitr
+  · ipureintro; exact Har0
+  iexists x, x', out
+  iframe HRes Hcert HMint Hcx' Hrcx' HGA HVA
+  isplitr
+  · ipureintro; exact ⟨Hstep0.1, Hstep0.2, rfl, Hwvf hpx, Htie⟩
+  isplitr [HAu]; rotate_left
+  · isplitr
+    · iexact HtA
+    iframe HAu
+    ipureintro; exact Hwfl
+  iunfold appliedWit
+  iexists m.index
+  rw [Hrd]
+  iframe Hcm HLpre Hmono))
+
+set_option hygiene false in
+/-- An entry's application above the start (`v3` true) to the postcondition: the deferred update,
+the result handed to the waiter (the NOSPACE branch dead, `Hnn`), at the call's names: the step
+and floor (`Hstep0`), the auth layer's verdict tied (`Htie`), the model's state after it
+(`hmod`, `hc'`) at the table `lt'`, the auth row at `sa'` (`HAR`), the rest buckets one entry later (`HRS`). -/
+local macro "tail_on" sa':term:max lt':term:max : tactic => `(tactic| (
+  ihave Hj : iprop(|={⊤}=> ∃ st1 : ApplyState, applyThread γ st1 ∗
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
+      ⌜st1 = ⟨m.index, m.index, m.index, false⟩ ∨ st1 = { st with p := m.index }⌝) $$ [Hout]
+  · ihave Hout := cPost_true_orPre _ _ _ $$ Hout
+    icases Hout with (⟨Hst, Happ, Hrtm, Hbe⟩ | ⟨Hst, Happ, Hrtm, Hbe, -, -⟩)
+    · imodintro; iexists _; iframe Hst Happ Hrtm Hbe; ipureintro; left; rfl
+    · imod skip_done γ st m.index Hp hi hlt $$ Hinv Hst with Hst
+      imodintro; iexists _; iframe Hst Happ Hrtm Hbe; ipureintro; right; rfl
+  imod Hj with ⟨%st1, Hst, Happ, Hrtm, Hbe, %hst1⟩
+  ihave Hrt := bkRTOf_srv E dB Hd $$ Hrt
+  ihave Hbo := Hbo $$ Hpl Hrt
+  iunfold apply.applyTok at Htt
+  irename Htt => Hmr
+  imod applyKV_writer hPers hReach E HwOk ua x' $$ HsI HKV with ⟨HKV, #Hcert, #Hcx', #Hrcx', %Hwf'⟩
+  have Hlen : x'.log.length < 2 ^ 63 := by obtain ⟨_, -, h⟩ := Hwf'; omega
+  have Hwfl : mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63 := by
+    obtain ⟨_, hr, h⟩ := Hwf'; exact ⟨(mvcc.api.reach_logWf _ hr).1, h⟩
+  imod revAuth_step E x.log x'.log (applyStep_grow Hstep0.1) Hlen ⊤ $$ HRA with ⟨HRA, HMint⟩
+  ihave Hka : kvAppliedLOn γr.raft γr.kv (A ++ [m]) ($sa', x'.log, $lt') $$ [Hka]
+  · rw [hmod]; iexact Hka
+  ihave ⟨Hka, -, %Hafter⟩ := kvAppliedLOn_cert _ _ _ _ $$ Hka
+  ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr A m x' $sa' _ m.index hiA (hc'.trans Hxch) $$ Hka
+  -- (E3t) the auth state after the entry published, for the waiter
+  imod srvAuthApplyResB_publish s ua E γa $sa' hM $$ Hb HAR with ⟨HAR, #HpA⟩
+  imod applied_predepositM true s E γr v m.index x.log x'.log Hvi
+    (applyStep_prefix rq true x x' out Hstep0.1) $$ Hainv Hao HLv HkL with Hpre
+  icases srvAppliedPre_log γr v m.index x'.log $$ Hpre with ⟨Hpre, #HLpre⟩
+  ihave HKV : iprop(∃ (x'' : apply.ApplyKV) (out' : apply.ApplyOut) (sa'' : auth.AuthState),
+      srvApplyKVOn s E ρ.wait x'' sa'' ∗ ⌜entryStep m true x x'' out'⌝ ∗
+      entryDelivered ρ.wait m ot out' ∗ srvAppliedPre γr v m.index x''.log ∗
+      kvAppliedOn γr.raft γr.kv (A ++ [m]) x'' sa'' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM true E γr (A ++ [m]))
+      $$ [HKV Hua Hbo HRD HRA HAR Hrdat Hpre Hka HRS]
+  · iexists x', out, $sa'
+    iframe Hpre Hka HRS
+    isplitl
+    · repack
+    isplitr
+    · ipureintro; unfold entryStep; rw [ite_eq_right hdata]
+      exact ⟨rq, id0, hdec, hid, Hstep0.1⟩
+    iunfold entryDelivered
+    icases Hdel with (%Hwv | #Hg)
+    · ileft; ipureintro; right; exact Hwv
+    · iright; iexists rq, id0; iframe Hg; ipureintro; exact ⟨hdec, hid⟩
+  (try wp_auto)
+  wp_if_destruct
+  · (try wp_auto)
+    tail_any
+  iunfold apply.resultErrOk at Har
+  icases Har with (%Hnull | ⟨%err, #Herr, #HerrIs⟩)
+  · exact absurd Hnull Hif
+  have Har0 : ar ≠ null := Hif
+  ihave HGA := HGA0 $$ %Har0
+  ihave HVA := HVA0 $$ %Har0
+  ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Perrs
+  icases Hei with ⟨⟨%ens, #Hens, %Hensp⟩, -⟩
+  icases Hnn with (%Hn0 | ⟨%err', #Herr', #Hnn⟩)
+  · exact absurd Hn0 Har0
+  icombine Herr Herr' gives %Heq
+  subst Heq
+  (try wp_auto)
+  wp_apply (wp_Is_notNoSpace hIs err ens Hensp) $$ []
+  · iframe #
+  iunfold waitInvM at Hwok
+  icases Hwok with ⟨⟨%RD0, Hwok⟩, #Hwn⟩
+  iunfold isWait at Hwok
+  icases Hwok with ⟨%wi, %Hwi, -, #HTrig, -⟩
+  subst Hid
+  -- the entry at its position after the applied raft log `A`, whose mode-`on` model is the
+  -- auth state and the log the entry met
+  ihave #Hcl0a : idClaimAny ρ.ids id m.data γf $$ []
+  · iunfold idClaimAny; iexists k0; iexact Hcl0
+  ihave #HeW : iprop(entryWitOn E.authMode ρ rq x.log sa (kvLeases γr.kv A)) $$ []
+  · iunfold entryWitOn
+    iexists A ++ [m], A.length, m, id, γf
+    simp only [ReqNames.raft, ReqNames.kv, Hrd]
+    iframe HAm Hcl0a
+    isplitr
+    · ipureintro
+      refine ⟨by simp, Htyp, hdec, hid, ?_⟩
+      rw [List.take_left' rfl, ← Hxl]
+    have htk : (A ++ [m]).take (A.length + 1) = A ++ [m] := List.take_of_length_le (by simp)
+    rw [htk, ← Hafter]
+    iexact HpA
+  (try wp_auto)
+  rw [Hwi]
+  (try wp_auto)
+  (try dsimp only)
+  ihave #HT := HTrig $$ %id %(interface.mkOk (go.GoType.PointerType
+    go_etcd_io.etcd.server.v3.etcdserver.apply.Result.ty) #ar)
+  ihave %Hot := entryRegd_none_key ρ.wait ρ.ids m ot rq id γf k0 ⟨hdec, hid⟩ $$ Hreg Hcl0
+  icases Hdel with (%Hwv | #Hg)
+  · have Hwvf : k0 = ρ.ids.key → out.waived = false := fun _ => Hwv
+    wp_apply HT $$ [HRes HTr HMint HAu HGA HVA]
+    · trig_on
+    (try wp_auto)
+    tail_any
+  · cases ot with
+    | some t =>
+      wp_apply HT $$ []
+      · ileft; iexists t; iunfold waitGoneOpt at Hg; iexact Hg
+      (try wp_auto)
+      tail_any
+    | none =>
+      have Hwvf : k0 = ρ.ids.key → out.waived = false := fun h => absurd h (Hot rfl hdata)
+      wp_apply HT $$ [HRes HTr HMint HAu HGA HVA]
+      · trig_on
+      (try wp_auto)
+      tail_any))
+
+set_option hygiene false in
+/-- The uber-applier's row put back (`srvApplyKVOn`), as `EtcdServer__applyEntryNormal.lean`'s. -/
+local macro "repackR" : tactic => `(tactic| (
+  iunfold srvApplyKVOn
+  iexists ua
+  isplitl [Hua]
+  · iexact Hua
+  isplitr
+  · iexact Hb
+  isplitr
+  · iexact Happl
+  isplitl [HKV]
+  · iexact HKV
+  isplitl [Hbo]
+  · iexact Hbo
+  isplitl [HRA]
+  · iexact HRA
+  isplitl [HAR]
+  · iexact HAR
+  isplitr [Hrdat]
+  · iexists fv.w, RD; iframe Hw Hwok' HRD
+  iexact Hrdat))
+
+set_option hygiene false in
+/-- After `apply.Apply`: the KV row's certificate, its revision authority, the return. -/
+local macro "tailR" : tactic => `(tactic| (
+  ihave HFS : srvFS s $$ [HFS]
+  · rw [← HEo.1]; iexact HFS
+  imod applyKV_writer hPers hReach E HwOk ua x' $$ HsI HKV with ⟨HKV, -, -, -, %Hwf'⟩
+  have Hlen : x'.log.length < 2 ^ 63 := by obtain ⟨_, -, h⟩ := Hwf'; omega
+  imod revAuth_step E x.log x'.log (applyStep_grow Hstep) Hlen ⊤ $$ HRA with ⟨HRA, -⟩
+  (try wp_auto)
+  imodintro
+  first | iapply HΦ | (wp_pures; iapply HΦ)
+  iframe Hbe Hrtm Hst Hlr Hgr Hmr HFS HRS
+  iexists x', out
+  isplitl
+  · repackR
+  ipureintro; unfold entryStep; rw [ite_eq_right hdata]; exact ⟨rq, id0, hdec, hid, Hstep⟩))
+
 theorem ciEff_stLoaded (γ : ApplyNames) (st : ApplyState) :
     ciEff γ (stLoaded γ st).k = ciEff γ st.k := by
   unfold stLoaded; split <;> simp_all [ciEff]
@@ -318,123 +737,6 @@ theorem applyKV_kvOwnPre (v3 : Bool) (E : apply.AEnv GF) (wn : Option lease.LWin
   · ipureintro; exact Hp
   iapply apply.kvOwnPre_of_toks
   iframe Hk Ht HP
-
-set_option hygiene false in
-/-- The deferred update after an entry processed with no writes (state `{st with p := i}`):
-`ci` is below `i`, so it is advanced to `i`; then the postcondition. -/
-local macro "tail_skip" : tactic => `(tactic| (
-  wp_apply_core (wp_ci_get (Rw := TRow.triv) hC _ γ ci b rt { st with p := m.index } Hp) $$ [Hst Hbe Hrtm] [-]
-  · iframe Pci Hci Hinv Hst Hbe Hrtm
-    ileft; ipureintro; exact stLoaded_self_k0 γ st hld
-  iintro ⟨Hst, Hbe, Hrtm⟩
-  (try wp_auto)
-  wp_apply hGI e m
-  · iexact He
-  (try wp_auto)
-  rw [decide_eq_true hce]
-  (try wp_auto)
-  wp_apply hGI e m
-  · iexact He
-  wp_apply hGT e m
-  · iexact He
-  (try wp_auto)
-  obtain ⟨hlp, hle, hlpend⟩ := stLoaded_fields γ { st with p := m.index }
-  wp_apply_core (wp_ci_advance (Rw := TRow.triv) hS _ γ ci (stLoaded γ { st with p := m.index }) m.index m.term rt
-      (by rw [hlpend]; exact Hp) (by rw [hlp]; exact Int.le_refl _)
-      (by rw [ciEff_stLoaded]; exact hce)) $$ [Hst Hrtm] [-]
-  · iframe Pci Hci Hinv Hst Hrtm
-    iright; imodintro; iapply srvCIP_of_triple0; iexact HcpT
-  iintro Hst Hrtm
-  (try wp_auto)
-  iapply HΦ
-  iframe Hbe Hrtm Hlr Hgr Hmr HFS HKV
-  (try simp only [↓reduceIte])
-  iframe Happ
-  (try iframe Htok)
-  iexists st.eff
-  have hfin : { stLoaded γ { st with p := m.index } with k := m.index } =
-      ({ k := m.index, p := m.index, eff := st.eff, pending := false } : ApplyState) := by
-    unfold stLoaded; split <;> simp [Hp]
-  rw [hfin] at *
-  iexact Hst))
-
-set_option hygiene false in
-/-- The deferred update after an entry whose writes went through the hook (state
-`⟨i, i, i, false⟩`): `ci` is `i`, nothing to do; then the postcondition. -/
-local macro "tail_done" : tactic => `(tactic| (
-  wp_apply_core (wp_ci_get (Rw := TRow.triv) hC _ γ ci b rt ⟨m.index, m.index, m.index, false⟩ rfl) $$ [Hst Hbe Hrtm] [-]
-  · iframe Pci Hci Hinv Hst Hbe Hrtm
-    ileft; ipureintro; intro h; exact absurd h hi0
-  iintro ⟨Hst, Hbe, Hrtm⟩
-  (try wp_auto)
-  wp_apply hGI e m
-  · iexact He
-  (try wp_auto)
-  rw [decide_eq_false (by unfold ciEff; rw [ite_eq_right hi0]; exact Int.lt_irrefl _)]
-  (try wp_auto)
-  iapply HΦ
-  iframe Hbe Hrtm Hlr Hgr Hmr HFS HKV
-  (try simp only [↓reduceIte])
-  iframe Happ
-  (try iframe Htok)
-  iexists m.index
-  have hfin : stLoaded γ ⟨m.index, m.index, m.index, false⟩ =
-      ({ k := m.index, p := m.index, eff := m.index, pending := false } : ApplyState) := by
-    unfold stLoaded; rw [ite_eq_right hi0]
-  rw [hfin] at *
-  iexact Hst))
-
-set_option hygiene false in
-/-- `Trigger(id, ar)`'s premise: every expectation registered under the entry's id is the
-proposer's `resultΨ` of the entry's request (the claims agree), which the result meets. -/
-local macro "trig" : tactic => `(tactic| (
-  iright; iright
-  iunfold waitTrig
-  iintro %Ψ HR
-  iunfold reqWaitR at HR
-  icases HR with ⟨%d', %rq', %γf', %F', #Hcl', #Hfl', %Hp'⟩
-  obtain ⟨hd', hΨ, -⟩ := Hp'
-  subst hΨ
-  -- (R2c) a waiter's claim is the incarnation's: the entry's claim is of its key
-  ihave %Hdd := idClaim_agree_entry ρ.ids id d' m.data γf' γf k0 $$ Hcl' Hcl0
-  obtain ⟨Hdd, Hγ, hpx⟩ := Hdd
-  replace hpx := hpx.symm
-  subst Hdd Hγ
-  -- (D21e (A)) a registered id is of the member's prefix: the floor its claim recorded
-  ihave #HfF := HfFo $$ %hpx
-  ihave %HFF := floorAt_agree γf' F' F $$ Hfl' HfF
-  subst HFF
-  rw [hdec] at hd'
-  cases hd'
-  iunfold resultΨ
-  iexists ar, x.log
-  isplitr
-  · ipureintro; rfl
-  isplitl [HTr]
-  · iexact HTr
-  isplitl
-  rotate_left
-  · iexact HeW
-  iunfold resultIsW
-  isplitr
-  · ipureintro; exact Har0
-  iexists x, x', out
-  iframe HRes Hcert HMint Hcx' Hrcx' HGA HVA
-  isplitr
-  · ipureintro; exact ⟨Hstep0.1, Hstep0.2, rfl, Hwvf hpx⟩
-  isplitl [Hcm HLpre Hmono]
-  · iunfold appliedWit
-    iexists m.index
-    rw [Hrd]
-    iframe Hcm HLpre Hmono
-  ipureintro; exact Hwfl))
-
-set_option hygiene false in
-/-- The deferred update in either state. -/
-local macro "tail_any" : tactic => `(tactic| (
-  rcases hst1 with rfl | rfl
-  · tail_done
-  · tail_skip))
 
 /-- (T10 step 2) The `v3` post without its no-lock fact (step 3 reads it). -/
 theorem cPost_true_orPre (Pre Post : IProp GF) (φ : Prop) :
@@ -1144,305 +1446,6 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
           tail_any
 
 variable [apkg_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
-
-set_option hygiene false in
-/-- The uber-applier's row put back (`srvApplyKVOn`) at the names of the call. -/
-local macro "repack" : tactic => `(tactic| (
-  iunfold srvApplyKVOn
-  iexists ua
-  isplitl [Hua]
-  · iexact Hua
-  isplitr
-  · iexact Hb
-  isplitr
-  · iexact Happl
-  isplitl [HKV]
-  · iexact HKV
-  isplitl [Hbo]
-  · iexact Hbo
-  isplitl [HRA]
-  · iexact HRA
-  isplitl [HAR]
-  · iexact HAR
-  isplitr [Hrdat]
-  · iexists fv.w, RD
-    iframe Hw Hwok' HRD
-  iexact Hrdat))
-
-set_option hygiene false in
-/-- The hook's triple and the closing of `Q` (the premise `apply.Apply`'s triples take with `v3`). -/
-local macro "hook_pre" : tactic => `(tactic| (
-  icases srvBeOwn_pool s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hpl, Hrt, Hbo⟩
-  ihave Hwt := srvWT_at E dB Hd $$ Hwt
-  ihave Hhk := bkToks_srv true E dB Hd
-    iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
-      ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
-        uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
-            □ srvCITriple0 γr.raft.raft.cl m.index m.term rt)
-    iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
-      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b)
-    iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-      applyBackend γ ci b) $$ [Hwt Hrt]
-  · iframe Hwt Hrt
-    simp only [↓reduceIte, mvcc.api.hookRun, if_neg HEnn]
-    rw [HEP, ← HEf]
-    isplitr
-    · iunfold hookSpec at Hhook
-      ihave #Hh := Hhook $$ %st %m.index %m.term %rt %b
-      imodintro
-      iexact Hh
-    · iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe⟩
-      imod writes_done γ { st with k := m.index, pending := true } rfl $$ Hinv Hst
-        with ⟨Hst, Htok⟩
-      iunfold hookDone at Hdone
-      icases Hdone with ⟨%mm, Hmt, HTM, #Hreg⟩
-      imodintro
-      iframe Happ Hrtm Hbe
-      isplitl [Hmt HTM Htok]
-      · iunfold batchLockInv; iexists mm; iframe; iexact Hreg
-      iexact Hst
-  ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
-  · iunfold apply.applyTok; iexact Hmr))
-
-set_option hygiene false in
-/-- A replayed entry's application (`v3` false) to the postcondition: the log and the chain kept
-(`hkeep`), the auth state too (`HAR` at `sa`), the rest buckets one entry later (`HRS`). -/
-local macro "tail_off" : tactic => `(tactic| (
-  ihave HFS : srvFS s $$ [HFS]
-  · rw [← HEo.1]; iexact HFS
-  ihave Hrt := bkRTOf_srv E dB Hd $$ Hrt
-  ihave Hbo := Hbo $$ Hpl Hrt
-  iunfold apply.applyTok at Htt
-  irename Htt => Hmr
-  imod applyKV_writer hPers hReach E HwOk ua x' $$ HsI HKV with ⟨HKV, #Hcert, #Hcx', #Hrcx', %Hwf'⟩
-  have Hlen : x'.log.length < 2 ^ 63 := by obtain ⟨_, -, h⟩ := Hwf'; omega
-  have Hwfl : mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63 := by
-    obtain ⟨_, hr, h⟩ := Hwf'; exact ⟨(mvcc.api.reach_logWf _ hr).1, h⟩
-  imod revAuth_step E x.log x'.log (applyStep_grow Hstep) Hlen ⊤ $$ HRA with ⟨HRA, -⟩
-  (try wp_auto)
-  ihave Hka : kvAppliedLOn γr.raft γr.kv (A ++ [m]) (sa, x'.log, kvLeases γr.kv A) $$ [Hka]
-  · irevert Hka; rw [kvEntryOn_below _ _ _ m hv, hkeep.1]; iintro Hka; iexact Hka
-  ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr A m x' sa _ m.index hiA (hkeep.2.trans Hxch) $$ Hka
-  imod applied_predepositM true s E γr v m.index x.log x'.log Hvi
-    (applyStep_prefix rq false x x' out Hstep) $$ Hainv Hao HLv HkL with Hpre
-  imodintro
-  first | iapply HΦ | (wp_pure; wp_pure; iapply HΦ)
-  iframe Hbe Hrtm Hst Hlr Hgr Hmr HFS
-  (try iframe Htok)
-  iexists x', out, sa
-  iframe Hpre Hka HRS
-  isplitl
-  · repack
-  isplitr
-  · ipureintro; unfold entryStep; rw [ite_eq_right hdata]; exact ⟨rq, id0, hdec, hid, Hstep⟩
-  iunfold entryDelivered
-  icases Hdel with (%Hwv | #Hg)
-  · ileft; ipureintro; right; exact Hwv
-  · iright; iexists rq, id0; iframe Hg; ipureintro; exact ⟨hdec, hid⟩))
-
-set_option hygiene false in
-/-- `Trigger(id, ar)`'s premise in the mode `on`: every expectation registered under the entry's
-id is the proposer's `resultΨOn` of the entry's request, which the result meets. -/
-local macro "trig_on" : tactic => `(tactic| (
-  iright; iright
-  iunfold waitTrig
-  iintro %Ψ HR
-  iunfold reqWaitRM at HR
-  icases HR with ⟨%d', %rq', %γf', %F', #Hcl', #Hfl', %Hp'⟩
-  obtain ⟨hd', hΨ, -⟩ := Hp'
-  subst hΨ
-  -- (R2c) a waiter's claim is the incarnation's: the entry's claim is of its key
-  ihave %Hdd := idClaim_agree_entry ρ.ids id d' m.data γf' γf k0 $$ Hcl' Hcl0
-  obtain ⟨Hdd, Hγ, hpx⟩ := Hdd
-  replace hpx := hpx.symm
-  subst Hdd Hγ
-  ihave #HfF := HfFo $$ %hpx
-  ihave %HFF := floorAt_agree γf' F' F $$ Hfl' HfF
-  subst HFF
-  rw [hdec] at hd'
-  cases hd'
-  rw [resultΨM_true]
-  iunfold resultΨOn
-  iexists ar, x.log, sa, (kvLeases γr.kv A)
-  isplitr
-  · ipureintro; rfl
-  isplitl [HTr]
-  · iexact HTr
-  isplitl
-  rotate_left
-  · iexact HeW
-  iunfold resultIsWOn
-  isplitr
-  · ipureintro; exact Har0
-  iexists x, x', out
-  iframe HRes Hcert HMint Hcx' Hrcx' HGA HVA
-  isplitr
-  · ipureintro; exact ⟨Hstep0.1, Hstep0.2, rfl, Hwvf hpx, Htie⟩
-  isplitr [HAu]; rotate_left
-  · isplitr
-    · iexact HtA
-    iframe HAu
-    ipureintro; exact Hwfl
-  iunfold appliedWit
-  iexists m.index
-  rw [Hrd]
-  iframe Hcm HLpre Hmono))
-
-set_option hygiene false in
-/-- An entry's application above the start (`v3` true) to the postcondition: the deferred update,
-the result handed to the waiter (the NOSPACE branch dead, `Hnn`), at the call's names: the step
-and floor (`Hstep0`), the auth layer's verdict tied (`Htie`), the model's state after it
-(`hmod`, `hc'`) at the table `lt'`, the auth row at `sa'` (`HAR`), the rest buckets one entry later (`HRS`). -/
-local macro "tail_on" sa':term:max lt':term:max : tactic => `(tactic| (
-  ihave Hj : iprop(|={⊤}=> ∃ st1 : ApplyState, applyThread γ st1 ∗
-      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
-      ⌜st1 = ⟨m.index, m.index, m.index, false⟩ ∨ st1 = { st with p := m.index }⌝) $$ [Hout]
-  · ihave Hout := cPost_true_orPre _ _ _ $$ Hout
-    icases Hout with (⟨Hst, Happ, Hrtm, Hbe⟩ | ⟨Hst, Happ, Hrtm, Hbe, -, -⟩)
-    · imodintro; iexists _; iframe Hst Happ Hrtm Hbe; ipureintro; left; rfl
-    · imod skip_done γ st m.index Hp hi hlt $$ Hinv Hst with Hst
-      imodintro; iexists _; iframe Hst Happ Hrtm Hbe; ipureintro; right; rfl
-  imod Hj with ⟨%st1, Hst, Happ, Hrtm, Hbe, %hst1⟩
-  ihave Hrt := bkRTOf_srv E dB Hd $$ Hrt
-  ihave Hbo := Hbo $$ Hpl Hrt
-  iunfold apply.applyTok at Htt
-  irename Htt => Hmr
-  imod applyKV_writer hPers hReach E HwOk ua x' $$ HsI HKV with ⟨HKV, #Hcert, #Hcx', #Hrcx', %Hwf'⟩
-  have Hlen : x'.log.length < 2 ^ 63 := by obtain ⟨_, -, h⟩ := Hwf'; omega
-  have Hwfl : mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63 := by
-    obtain ⟨_, hr, h⟩ := Hwf'; exact ⟨(mvcc.api.reach_logWf _ hr).1, h⟩
-  imod revAuth_step E x.log x'.log (applyStep_grow Hstep0.1) Hlen ⊤ $$ HRA with ⟨HRA, HMint⟩
-  ihave Hka : kvAppliedLOn γr.raft γr.kv (A ++ [m]) ($sa', x'.log, $lt') $$ [Hka]
-  · rw [hmod]; iexact Hka
-  ihave ⟨Hka, -, %Hafter⟩ := kvAppliedLOn_cert _ _ _ _ $$ Hka
-  ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr A m x' $sa' _ m.index hiA (hc'.trans Hxch) $$ Hka
-  -- (E3t) the auth state after the entry published, for the waiter
-  imod srvAuthApplyResB_publish s ua E γa $sa' hM $$ Hb HAR with ⟨HAR, #HpA⟩
-  imod applied_predepositM true s E γr v m.index x.log x'.log Hvi
-    (applyStep_prefix rq true x x' out Hstep0.1) $$ Hainv Hao HLv HkL with Hpre
-  icases srvAppliedPre_log γr v m.index x'.log $$ Hpre with ⟨Hpre, #HLpre⟩
-  ihave HKV : iprop(∃ (x'' : apply.ApplyKV) (out' : apply.ApplyOut) (sa'' : auth.AuthState),
-      srvApplyKVOn s E ρ.wait x'' sa'' ∗ ⌜entryStep m true x x'' out'⌝ ∗
-      entryDelivered ρ.wait m ot out' ∗ srvAppliedPre γr v m.index x''.log ∗
-      kvAppliedOn γr.raft γr.kv (A ++ [m]) x'' sa'' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM true E γr (A ++ [m]))
-      $$ [HKV Hua Hbo HRD HRA HAR Hrdat Hpre Hka HRS]
-  · iexists x', out, $sa'
-    iframe Hpre Hka HRS
-    isplitl
-    · repack
-    isplitr
-    · ipureintro; unfold entryStep; rw [ite_eq_right hdata]
-      exact ⟨rq, id0, hdec, hid, Hstep0.1⟩
-    iunfold entryDelivered
-    icases Hdel with (%Hwv | #Hg)
-    · ileft; ipureintro; right; exact Hwv
-    · iright; iexists rq, id0; iframe Hg; ipureintro; exact ⟨hdec, hid⟩
-  (try wp_auto)
-  wp_if_destruct
-  · (try wp_auto)
-    tail_any
-  iunfold apply.resultErrOk at Har
-  icases Har with (%Hnull | ⟨%err, #Herr, #HerrIs⟩)
-  · exact absurd Hnull Hif
-  have Har0 : ar ≠ null := Hif
-  ihave HGA := HGA0 $$ %Har0
-  ihave HVA := HVA0 $$ %Har0
-  ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
-  · iapply isPkgInit_access $$ Perrs
-  icases Hei with ⟨⟨%ens, #Hens, %Hensp⟩, -⟩
-  icases Hnn with (%Hn0 | ⟨%err', #Herr', #Hnn⟩)
-  · exact absurd Hn0 Har0
-  icombine Herr Herr' gives %Heq
-  subst Heq
-  (try wp_auto)
-  wp_apply (wp_Is_notNoSpace hIs err ens Hensp) $$ []
-  · iframe #
-  iunfold waitInvM at Hwok
-  icases Hwok with ⟨⟨%RD0, Hwok⟩, #Hwn⟩
-  iunfold isWait at Hwok
-  icases Hwok with ⟨%wi, %Hwi, -, #HTrig, -⟩
-  subst Hid
-  -- the entry at its position after the applied raft log `A`, whose mode-`on` model is the
-  -- auth state and the log the entry met
-  ihave #Hcl0a : idClaimAny ρ.ids id m.data γf $$ []
-  · iunfold idClaimAny; iexists k0; iexact Hcl0
-  ihave #HeW : iprop(entryWitOn E.authMode ρ rq x.log sa (kvLeases γr.kv A)) $$ []
-  · iunfold entryWitOn
-    iexists A ++ [m], A.length, m, id, γf
-    simp only [ReqNames.raft, ReqNames.kv, Hrd]
-    iframe HAm Hcl0a
-    isplitr
-    · ipureintro
-      refine ⟨by simp, Htyp, hdec, hid, ?_⟩
-      rw [List.take_left' rfl, ← Hxl]
-    have htk : (A ++ [m]).take (A.length + 1) = A ++ [m] := List.take_of_length_le (by simp)
-    rw [htk, ← Hafter]
-    iexact HpA
-  (try wp_auto)
-  rw [Hwi]
-  (try wp_auto)
-  (try dsimp only)
-  ihave #HT := HTrig $$ %id %(interface.mkOk (go.GoType.PointerType
-    go_etcd_io.etcd.server.v3.etcdserver.apply.Result.ty) #ar)
-  ihave %Hot := entryRegd_none_key ρ.wait ρ.ids m ot rq id γf k0 ⟨hdec, hid⟩ $$ Hreg Hcl0
-  icases Hdel with (%Hwv | #Hg)
-  · have Hwvf : k0 = ρ.ids.key → out.waived = false := fun _ => Hwv
-    wp_apply HT $$ [HRes HTr HMint HAu HGA HVA]
-    · trig_on
-    (try wp_auto)
-    tail_any
-  · cases ot with
-    | some t =>
-      wp_apply HT $$ []
-      · ileft; iexists t; iunfold waitGoneOpt at Hg; iexact Hg
-      (try wp_auto)
-      tail_any
-    | none =>
-      have Hwvf : k0 = ρ.ids.key → out.waived = false := fun h => absurd h (Hot rfl hdata)
-      wp_apply HT $$ [HRes HTr HMint HAu HGA HVA]
-      · trig_on
-      (try wp_auto)
-      tail_any))
-
-set_option hygiene false in
-/-- The uber-applier's row put back (`srvApplyKVOn`), as `EtcdServer__applyEntryNormal.lean`'s. -/
-local macro "repackR" : tactic => `(tactic| (
-  iunfold srvApplyKVOn
-  iexists ua
-  isplitl [Hua]
-  · iexact Hua
-  isplitr
-  · iexact Hb
-  isplitr
-  · iexact Happl
-  isplitl [HKV]
-  · iexact HKV
-  isplitl [Hbo]
-  · iexact Hbo
-  isplitl [HRA]
-  · iexact HRA
-  isplitl [HAR]
-  · iexact HAR
-  isplitr [Hrdat]
-  · iexists fv.w, RD; iframe Hw Hwok' HRD
-  iexact Hrdat))
-
-set_option hygiene false in
-/-- After `apply.Apply`: the KV row's certificate, its revision authority, the return. -/
-local macro "tailR" : tactic => `(tactic| (
-  ihave HFS : srvFS s $$ [HFS]
-  · rw [← HEo.1]; iexact HFS
-  imod applyKV_writer hPers hReach E HwOk ua x' $$ HsI HKV with ⟨HKV, -, -, -, %Hwf'⟩
-  have Hlen : x'.log.length < 2 ^ 63 := by obtain ⟨_, -, h⟩ := Hwf'; omega
-  imod revAuth_step E x.log x'.log (applyStep_grow Hstep) Hlen ⊤ $$ HRA with ⟨HRA, -⟩
-  (try wp_auto)
-  imodintro
-  first | iapply HΦ | (wp_pures; iapply HΦ)
-  iframe Hbe Hrtm Hst Hlr Hgr Hmr HFS HRS
-  iexists x', out
-  isplitl
-  · repackR
-  ipureintro; unfold entryStep; rw [ite_eq_right hdata]; exact ⟨rq, id0, hdec, hid, Hstep⟩))
 
 /-- `srvUberOn_kv` at the apply thread's window `wn` (auth-lease S4 item 7b): the row's KV contract at
 `{ E with win := wn }` (the base's resources do not read the window). -/
