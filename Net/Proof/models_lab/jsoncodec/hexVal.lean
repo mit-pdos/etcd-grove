@@ -32,19 +32,55 @@ set_option goose.wp.extras true
 theorem hexVal.wp_proof : hexVal.spec (GF := GF) (hG := hG) := by
   intro c
   wp_start
-  wp_auto
+  try wp_auto
   wp_apply wp_isDigit c
-  have hc := c.isLt
-  wp_if_destruct
-  · have e : W64 ((hexN c : Nat) : Int) = W64 (uint.Z (c - W8 48)) := by
-      unfold hexN
-      rw [if_pos Hif]
-      simp only [JsonScan.isDig, Bool.and_eq_true, decide_eq_true_eq] at Hif
-      bv_omega
-    rw [e]
+  unfold hexW
+  by_cases hd : JsonScan.isDig c = true
+  · simp only [hd, ↓reduceIte]
+    try wp_auto
     iapply HΦ
     itrivial
-  · sorry
+  · simp only [Bool.not_eq_true] at hd
+    simp only [hd, Bool.false_eq_true, ↓reduceIte]
+    try wp_auto
+    wp_if_destruct
+    · have a1 := Hif
+      wp_if_destruct
+      · rw [if_pos ⟨a1, Hif⟩]
+        iapply HΦ
+        itrivial
+      have n1 : ¬ (uint.Z (W8 97) ≤ uint.Z c ∧ uint.Z c ≤ uint.Z (W8 102)) := fun h => Hif h.2
+      rw [if_neg n1]
+      wp_if_destruct
+      · have a2 := Hif
+        wp_if_destruct
+        · rw [if_pos ⟨a2, Hif⟩]
+          iapply HΦ
+          itrivial
+        · have n2 : ¬ (uint.Z (W8 65) ≤ uint.Z c ∧ uint.Z c ≤ uint.Z (W8 70)) := fun h => Hif h.2
+          rw [if_neg n2]
+          iapply HΦ
+          itrivial
+      · have n2 : ¬ (uint.Z (W8 65) ≤ uint.Z c ∧ uint.Z c ≤ uint.Z (W8 70)) := fun h => Hif h.1
+        rw [if_neg n2]
+        iapply HΦ
+        itrivial
+    have n1 : ¬ (uint.Z (W8 97) ≤ uint.Z c ∧ uint.Z c ≤ uint.Z (W8 102)) := fun h => Hif h.1
+    rw [if_neg n1]
+    wp_if_destruct
+    · have a2 := Hif
+      wp_if_destruct
+      · rw [if_pos ⟨a2, Hif⟩]
+        iapply HΦ
+        itrivial
+      · have n2 : ¬ (uint.Z (W8 65) ≤ uint.Z c ∧ uint.Z c ≤ uint.Z (W8 70)) := fun h => Hif h.2
+        rw [if_neg n2]
+        iapply HΦ
+        itrivial
+    · have n2 : ¬ (uint.Z (W8 65) ≤ uint.Z c ∧ uint.Z c ≤ uint.Z (W8 70)) := fun h => Hif h.1
+      rw [if_neg n2]
+      iapply HΦ
+      itrivial
 
 end proof
 

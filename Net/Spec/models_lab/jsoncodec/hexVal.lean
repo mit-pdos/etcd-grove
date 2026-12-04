@@ -1,5 +1,5 @@
 /-
-`jsoncodec.hexVal(c)`: the value of the hexadecimal digit `c` (`hexN`, `0` if it is not one).
+`jsoncodec.hexVal(c)`: the value of the hexadecimal digit `c` (`hexW`, `0` if it is not one).
 Proved in `Net/Proof/models_lab/jsoncodec/hexVal.lean`.
 -/
 module
@@ -28,7 +28,7 @@ abbrev hexVal.spec : Prop :=
   ∀ (c : w8),
   {{ (True : IProp GF) }}
     (App (Val (@! models_lab.jsoncodec.hexVal)) (Val #c))
-  {{ RET #(W64 ((hexN c : Nat) : Int)); True }}
+  {{ RET #(hexW c); True }}
 
 end spec
 

@@ -39,10 +39,10 @@ theorem unquote.wp_proof (wp_byteAt : byteAt.spec (GF := GF) (hG := hG))
   wp_start as Hs
   ihave %Hlen := ownSlice_len $$ Hs
   have hl63 := len_lt b bs Hlen
-  wp_auto
+  try wp_auto
   wp_apply (wp_slice_make2 (V := w8) (W64 0)) as %o0 ⟨Ho, Hocap⟩
-  · ipureintro; word
-  wp_auto
+  all_goals (first | (ipureintro; word) | skip)
+  try wp_auto
   ihave IH : iprop(∃ (jw : w64) (o : GoSlice) (pre : List w8),
       "j" ∷ j_ptr ↦ jw ∗ "out" ∷ out_ptr ↦ o ∗ "Ho" ∷ o ↦* pre ∗
       "Hocap" ∷ ownSliceCap w8 o (DFrac.own 1) ∗
@@ -51,21 +51,18 @@ theorem unquote.wp_proof (wp_byteAt : byteAt.spec (GF := GF) (hG := hG))
         unqEnd bs (uint.nat jw) = unqEnd bs (uint.nat i + 1)⌝) $$ [j out Ho Hocap]
   · iexists (i + W64 1), o0, []
     iframe
-    isplitl [Ho]
-    · iapply (slice_pts_eq _ _ _ ?_) $$ Ho
-      simp
-    · ipureintro
-      have e : uint.nat (i + W64 1) = uint.nat i + 1 := by word
-      rw [e]
-      exact ⟨le_refl _, by omega, by simp, rfl⟩
+    ipureintro
+    have e : uint.nat (i + W64 1) = uint.nat i + 1 := by word
+    rw [e]
+    exact ⟨Nat.le_refl _, by omega, by simp, rfl⟩
   wp_for IH
   wp_if_destruct
   · have hjl : uint.nat jw < bs.length := by word
     wp_apply wp_byteAt $$ Hs as Hs
-    wp_auto
+    try wp_auto
     wp_if_destruct
     · have hq : bs.getD (uint.nat jw) (W8 0) ≠ W8 34 := by
-        intro h; apply Hif_1; rw [h]
+        intro h; rw [h] at Hif; have := go.intoVal_inj Hif; simp at this
       wp_apply wp_unqStep o pre b dq bs jw hjl $$ [$Ho $Hocap $Hs] as %o' ⟨Ho, Hocap, Hs⟩
       try wp_auto
       wp_for_post
@@ -81,11 +78,34 @@ theorem unquote.wp_proof (wp_byteAt : byteAt.spec (GF := GF) (hG := hG))
       · rw [List.append_assoc, ← unqFrom_step bs _ hjl hq]; exact Hj.2.2.1
       · rw [← unqEnd_step bs _ hjl hq]; exact Hj.2.2.2
     · have hq : ¬ (uint.nat jw < bs.length ∧ bs.getD (uint.nat jw) (W8 0) ≠ W8 34) := by
-        intro ⟨_, h⟩; apply h; simpa using Hif_1
-      sorry
+        intro ⟨_, h⟩; apply Hif; simp only [h, decide_false, Bool.not_false]
+      have hend : bs.getD (uint.nat jw) (W8 0) = W8 34 := by
+        by_cases h : bs.getD (uint.nat jw) (W8 0) = W8 34
+        · exact h
+        · exfalso; apply Hif; simp only [h, decide_false, Bool.not_false]
+      rw [if_pos (by rw [hend]; simp)]
+      try wp_auto
+      wp_apply wp_bytes_to_string _ pre _ $$ Ho as Ho
+      try wp_auto
+      have h1 := Hj.2.2.1
+      rw [unqFrom_stop bs _ hq, List.append_nil] at h1
+      have h2 := Hj.2.2.2
+      rw [unqEnd_stop bs _ hq] at h2
+      rw [← h1, ← h2, w64_succ jw (by omega)]
+      iapply HΦ
+      iexact Hs
   · have hq : ¬ (uint.nat jw < bs.length ∧ bs.getD (uint.nat jw) (W8 0) ≠ W8 34) := by
       intro ⟨h, _⟩; word
-    sorry
+    try wp_auto
+    wp_apply wp_bytes_to_string _ pre _ $$ Ho as Ho
+    try wp_auto
+    have h1 := Hj.2.2.1
+    rw [unqFrom_stop bs _ hq, List.append_nil] at h1
+    have h2 := Hj.2.2.2
+    rw [unqEnd_stop bs _ hq] at h2
+    rw [← h1, ← h2, w64_succ jw (by omega)]
+    iapply HΦ
+    iexact Hs
 
 end proof
 

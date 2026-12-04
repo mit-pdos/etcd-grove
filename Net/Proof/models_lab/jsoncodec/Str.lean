@@ -37,8 +37,9 @@ theorem Str.wp_proof (wp_byteAt : byteAt.spec (GF := GF) (hG := hG))
   intro b dq bs i hi
   wp_start as Hs
   ihave %Hlen := ownSlice_len $$ Hs
+  ihave %Hwf := ownSlice_wf $$ Hs
   have hl63 := len_lt b bs Hlen
-  wp_auto
+  try wp_auto
   ihave IH : iprop(∃ (jw : w64),
       "j" ∷ j_ptr ↦ jw ∗
       "%Hj" ∷ ⌜uint.nat i + 1 ≤ uint.nat jw ∧ uint.nat jw ≤ bs.length ∧
@@ -53,18 +54,19 @@ theorem Str.wp_proof (wp_byteAt : byteAt.spec (GF := GF) (hG := hG))
   wp_if_destruct
   · have hjl : uint.nat jw < bs.length := by word
     wp_apply wp_byteAt $$ Hs as Hs
-    wp_auto
+    try wp_auto
     wp_if_destruct
     · have hq : bs.getD (uint.nat jw) (W8 0) ≠ W8 34 := by
-        intro h; apply Hif_1; rw [h]
+        intro h; rw [h] at Hif; have := go.intoVal_inj Hif; simp at this
       wp_apply wp_byteAt $$ Hs as Hs
-      wp_auto
+      try wp_auto
       wp_if_destruct
       · wp_apply (wp_unquote b dq bs i hi) $$ Hs as Hs
         try wp_auto
         wp_for_post
         iapply HΦ
         iexact Hs
+      have nb := Hif
       wp_if_destruct
       · wp_apply (wp_unquote b dq bs i hi) $$ Hs as Hs
         try wp_auto
@@ -78,17 +80,57 @@ theorem Str.wp_proof (wp_byteAt : byteAt.spec (GF := GF) (hG := hG))
       ipureintro
       have e : uint.nat (jw + W64 1) = uint.nat jw + 1 := by word
       rw [e]
-      have hc := lt128_of_uintZ _ (by simpa using Hif_3)
+      have hc := lt128_of_uintZ _ (by simpa using Hif)
       refine ⟨by omega, by omega, fun k h1 h2 => ?_⟩
       rcases Nat.lt_or_ge k (uint.nat jw) with h | h
       · exact Hj.2.2 k h1 h
       · have : k = uint.nat jw := by omega
         subst this
-        exact ⟨hq, Hif_2, hc⟩
-    · have hend : bs.getD (uint.nat jw) (W8 0) = W8 34 := by simpa using Hif_1
-      sorry
+        exact ⟨hq, nb, hc⟩
+    · have hend : bs.getD (uint.nat jw) (W8 0) = W8 34 := by
+        by_cases h : bs.getD (uint.nat jw) (W8 0) = W8 34
+        · exact h
+        · exfalso; apply Hif; simp only [h, decide_false, Bool.not_false]
+      rw [if_pos (by rw [hend]; simp)]
+      have hu := unq_plain bs (uint.nat i + 1) (uint.nat jw) Hj.1 Hj.2.1 Hj.2.2 (Or.inr hend)
+      try wp_auto
+      have hb1 : 0 ≤ sint.Z (i + W64 1) ∧ sint.Z (i + W64 1) ≤ sint.Z jw ∧ sint.Z jw ≤ sint.Z b.cap := by
+        word
+      rw [if_pos hb1]
+      have hb2 : 0 ≤ sint.Z (i + W64 1) ∧ sint.Z (i + W64 1) ≤ sint.Z jw ∧ sint.Z jw ≤ sint.Z b.len := by
+        word
+      have hsub : subslice (sint.nat (i + W64 1)) (sint.nat jw) bs = unqFrom bs (uint.nat i + 1) := by
+        rw [hu.1, show sint.nat (i + W64 1) = uint.nat i + 1 by word, show sint.nat jw = uint.nat jw by word,
+          subslice_def, List.drop_take]
+      icases (ownSlice_slice (i + W64 1) jw b dq bs hb2).1 $$ Hs with ⟨H1, H2, H3⟩
+      rw [hsub]
+      wp_apply wp_bytes_to_string _ _ dq $$ H2 as H2
+      ihave Hs := (ownSlice_slice (i + W64 1) jw b dq bs hb2).2 $$ [H1 H2 H3]
+      · rw [hsub]; iframe
+      try wp_auto
+      rw [hu.2, w64_succ jw (by omega)]
+      iapply HΦ
+      iexact Hs
   · have hend : uint.nat jw = bs.length := by word
-    sorry
+    have hu := unq_plain bs (uint.nat i + 1) (uint.nat jw) Hj.1 Hj.2.1 Hj.2.2 (Or.inl hend)
+    try wp_auto
+    have hb1 : 0 ≤ sint.Z (i + W64 1) ∧ sint.Z (i + W64 1) ≤ sint.Z jw ∧ sint.Z jw ≤ sint.Z b.cap := by
+      word
+    rw [if_pos hb1]
+    have hb2 : 0 ≤ sint.Z (i + W64 1) ∧ sint.Z (i + W64 1) ≤ sint.Z jw ∧ sint.Z jw ≤ sint.Z b.len := by
+      word
+    have hsub : subslice (sint.nat (i + W64 1)) (sint.nat jw) bs = unqFrom bs (uint.nat i + 1) := by
+      rw [hu.1, show sint.nat (i + W64 1) = uint.nat i + 1 by word, show sint.nat jw = uint.nat jw by word,
+        subslice_def, List.drop_take]
+    icases (ownSlice_slice (i + W64 1) jw b dq bs hb2).1 $$ Hs with ⟨H1, H2, H3⟩
+    rw [hsub]
+    wp_apply wp_bytes_to_string _ _ dq $$ H2 as H2
+    ihave Hs := (ownSlice_slice (i + W64 1) jw b dq bs hb2).2 $$ [H1 H2 H3]
+    · rw [hsub]; iframe
+    try wp_auto
+    rw [hu.2, w64_succ jw (by omega)]
+    iapply HΦ
+    iexact Hs
 
 end proof
 

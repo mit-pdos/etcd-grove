@@ -18,39 +18,26 @@ namespace Perennial
 
 namespace models_lab.jsoncodec
 
-/-- `hexVal(c)`: the value of the hexadecimal digit `c` (`0` if it is not one). -/
-def hexN (c : w8) : Nat :=
-  if JsonScan.isDig c then c.toNat - 48
-  else if 97 ≤ c.toNat ∧ c.toNat ≤ 102 then c.toNat - 97 + 10
-  else if 65 ≤ c.toNat ∧ c.toNat ≤ 70 then c.toNat - 65 + 10
-  else 0
-
-theorem hexN_lt (c : w8) : hexN c < 16 := by
-  unfold hexN JsonScan.isDig
-  have := c.isLt
-  repeat' split
-  all_goals (try simp_all) <;> (try bv_omega) <;> omega
+/-- `hexVal(c)`: the value of the hexadecimal digit `c` (`0` if it is not one), over the Go code's
+operations. -/
+def hexW (c : w8) : w64 :=
+  if JsonScan.isDig c then W64 (uint.Z (c - W8 48))
+  else if uint.Z (W8 97) ≤ uint.Z c ∧ uint.Z c ≤ uint.Z (W8 102) then W64 (uint.Z (c - W8 97)) + W64 10
+  else if uint.Z (W8 65) ≤ uint.Z c ∧ uint.Z c ≤ uint.Z (W8 70) then W64 (uint.Z (c - W8 65)) + W64 10
+  else W64 0
 
 /-- `hex4(b, k)`'s value: the four hexadecimal digits at `bs[k:k+4]` (`0` if they are not in `bs`). -/
-def hex4N (bs : List w8) (k : Nat) : Nat :=
+def hex4V (bs : List w8) (k : Nat) : w64 :=
   if k + 4 ≤ bs.length then
-    hexN (bs.getD k (W8 0)) * 4096 + hexN (bs.getD (k + 1) (W8 0)) * 256 +
-      hexN (bs.getD (k + 2) (W8 0)) * 16 + hexN (bs.getD (k + 3) (W8 0))
-  else 0
+    hexW (bs.getD k (W8 0)) * W64 4096 + hexW (bs.getD (k + 1) (W8 0)) * W64 256 +
+      hexW (bs.getD (k + 2) (W8 0)) * W64 16 + hexW (bs.getD (k + 3) (W8 0))
+  else W64 0
 
 /-- `hex4(b, k)`'s flag: four hexadecimal digits at `bs[k:k+4]`, in `bs`. -/
 def hex4Ok (bs : List w8) (k : Nat) : Bool :=
   decide (k + 4 ≤ bs.length) && JsonScan.isHexB (bs.getD k (W8 0)) &&
     JsonScan.isHexB (bs.getD (k + 1) (W8 0)) && JsonScan.isHexB (bs.getD (k + 2) (W8 0)) &&
     JsonScan.isHexB (bs.getD (k + 3) (W8 0))
-
-theorem hex4N_lt (bs : List w8) (k : Nat) : hex4N bs k < 65536 := by
-  unfold hex4N
-  have h0 := hexN_lt (bs.getD k (W8 0))
-  have h1 := hexN_lt (bs.getD (k + 1) (W8 0))
-  have h2 := hexN_lt (bs.getD (k + 2) (W8 0))
-  have h3 := hexN_lt (bs.getD (k + 3) (W8 0))
-  split <;> omega
 
 theorem hex4Ok_le (bs : List w8) (k : Nat) (h : hex4Ok bs k = true) : k + 4 ≤ bs.length := by
   unfold hex4Ok at h
@@ -76,8 +63,9 @@ def encR (r : w64) : List w8 :=
 /-- U+FFFD's UTF-8 (`EF BF BD`). -/
 def fffd : List w8 := [W8 0xef, W8 0xbf, W8 0xbd]
 
-/-- The code point of the surrogate pair `v1`, `v2` (`0x10000 + (v1-0xd800)<<10 + (v2-0xdc00)`). -/
-def pairCP (v1 v2 : Nat) : Nat := 0x10000 + (v1 - 0xd800) * 1024 + (v2 - 0xdc00)
+/-- The code point of the surrogate pair `v1`, `v2`, as the Go code computes it
+(`0x10000 + (v1-0xd800)*1024 + (v2-0xdc00)`). -/
+def pairCP (v1 v2 : w64) : w64 := W64 65536 + (v1 - W64 55296) * W64 1024 + (v2 - W64 56320)
 
 /-- The byte a one-character escape `\e` stands for (`\" \\ \/ \b \f \n \r \t`), or none. -/
 def escSimple (e : w8) : Option w8 :=
@@ -91,22 +79,40 @@ def escSimple (e : w8) : Option w8 :=
 
 /-- A high surrogate escape at `bs[j]` followed by `\u` and a low surrogate. -/
 def surPair (bs : List w8) (j : Nat) : Bool :=
-  decide (hex4N bs (j + 2) ≤ 0xdbff) && decide (j + 7 < bs.length) &&
+  decide (uint.Z (hex4V bs (j + 2)) ≤ uint.Z (W64 56319)) && decide (j + 7 < bs.length) &&
     decide (bs.getD (j + 6) (W8 0) = W8 92) && decide (bs.getD (j + 7) (W8 0) = W8 117) &&
-    hex4Ok bs (j + 8) && decide (0xdc00 ≤ hex4N bs (j + 8)) && decide (hex4N bs (j + 8) ≤ 0xdfff)
+    hex4Ok bs (j + 8) && decide (uint.Z (W64 56320) ≤ uint.Z (hex4V bs (j + 8))) &&
+    decide (uint.Z (hex4V bs (j + 8)) ≤ uint.Z (W64 57343))
 
 theorem surPair_ok (bs : List w8) (j : Nat) (h : surPair bs j = true) : hex4Ok bs (j + 8) = true := by
   unfold surPair at h
   simp only [Bool.and_eq_true] at h
   exact h.1.1.2
 
+theorem surPair_eq (bs : List w8) (j : Nat) : surPair bs j = true ↔
+    (uint.Z (hex4V bs (j + 2)) ≤ uint.Z (W64 56319) ∧ j + 7 < bs.length ∧
+      bs.getD (j + 6) (W8 0) = W8 92 ∧ bs.getD (j + 7) (W8 0) = W8 117 ∧ hex4Ok bs (j + 8) = true ∧
+      uint.Z (W64 56320) ≤ uint.Z (hex4V bs (j + 8)) ∧ uint.Z (hex4V bs (j + 8)) ≤ uint.Z (W64 57343)) := by
+  unfold surPair
+  simp only [Bool.and_eq_true, decide_eq_true_eq]
+  constructor
+  · rintro ⟨⟨⟨⟨⟨⟨a, b⟩, c⟩, d⟩, e⟩, f⟩, g⟩; exact ⟨a, b, c, d, e, f, g⟩
+  · rintro ⟨a, b, c, d, e, f, g⟩; exact ⟨⟨⟨⟨⟨⟨a, b⟩, c⟩, d⟩, e⟩, f⟩, g⟩
+
+theorem surPair_false (bs : List w8) (j : Nat)
+    (h : ¬ (uint.Z (hex4V bs (j + 2)) ≤ uint.Z (W64 56319) ∧ j + 7 < bs.length ∧
+      bs.getD (j + 6) (W8 0) = W8 92 ∧ bs.getD (j + 7) (W8 0) = W8 117 ∧ hex4Ok bs (j + 8) = true ∧
+      uint.Z (W64 56320) ≤ uint.Z (hex4V bs (j + 8)) ∧ uint.Z (hex4V bs (j + 8)) ≤ uint.Z (W64 57343))) :
+    ¬ surPair bs j = true := fun h' => h ((surPair_eq bs j).1 h')
+
 /-- `unqEsc` at a `\u` escape at `bs[j]`: the bytes it appends and the index after it. -/
 def escU (bs : List w8) (j : Nat) : List w8 × Nat :=
   if hex4Ok bs (j + 2) = false then ([W8 92], j + 1)
-  else if hex4N bs (j + 2) < 0xd800 ∨ 0xdfff < hex4N bs (j + 2) then
-    (encR (W64 (hex4N bs (j + 2) : Int)), j + 6)
+  else if uint.Z (hex4V bs (j + 2)) < uint.Z (W64 55296) ∨
+      uint.Z (W64 57343) < uint.Z (hex4V bs (j + 2)) then
+    (encR (hex4V bs (j + 2)), j + 6)
   else if surPair bs j = true then
-    (encR (W64 (pairCP (hex4N bs (j + 2)) (hex4N bs (j + 8)) : Int)), j + 12)
+    (encR (pairCP (hex4V bs (j + 2)) (hex4V bs (j + 8))), j + 12)
   else (fffd, j + 6)
 
 /-- `unqEsc(out, b, j)` at a backslash `bs[j]`: the bytes it appends and the index after the
@@ -131,7 +137,8 @@ theorem escU_bd (bs : List w8) (j : Nat) :
   · rw [if_pos c1]; dsimp only; omega
   rw [if_neg c1]
   have h6 := hex4Ok_le bs (j + 2) (by simpa using c1)
-  by_cases c2 : hex4N bs (j + 2) < 0xd800 ∨ 0xdfff < hex4N bs (j + 2)
+  by_cases c2 : uint.Z (hex4V bs (j + 2)) < uint.Z (W64 55296) ∨
+      uint.Z (W64 57343) < uint.Z (hex4V bs (j + 2))
   · rw [if_pos c2]; dsimp only; omega
   rw [if_neg c2]
   by_cases c3 : surPair bs j = true

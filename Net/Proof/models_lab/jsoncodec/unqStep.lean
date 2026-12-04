@@ -32,23 +32,6 @@ variable [package_sem' : models_lab.jsoncodec.Assumptions]
 
 set_option goose.wp.extras true
 
-set_option hygiene false in
-/-- Append the slice literal the Go code builds to `out` (`Ho`, `Hocap`), giving `o'`. -/
-local macro "app_lit" : tactic => `(tactic| (
-  wp_apply wp_slice_literal (V := w8)
-  isplitr
-  · ipureintro; rfl
-  iintro %lsl ⟨Hlsl, -⟩
-  wp_apply wp_slice_append (V := w8) _ _ _ _ _ $$ [$Ho $Hocap $Hlsl] as %o' ⟨Ho, Hocap, -⟩
-  try wp_auto))
-
-set_option hygiene false in
-/-- Return `(o', j')` where `stepF`/`escF` is `(piece, n)` by `h`. -/
-local macro "fin_step " h:term : tactic => `(tactic| (
-  rw [$h:term]
-  iapply HΦ
-  iframe))
-
 theorem unqStep.wp_proof (wp_byteAt : byteAt.spec (GF := GF) (hG := hG))
     (wp_unqEsc : unqEsc.spec (GF := GF) (hG := hG))
     (wp_seqLenBytes : seqLenBytes.spec (GF := GF) (hG := hG)) :
@@ -56,10 +39,11 @@ theorem unqStep.wp_proof (wp_byteAt : byteAt.spec (GF := GF) (hG := hG))
   intro out os b dq bs j hj
   wp_start as ⟨Ho, Hocap, Hs⟩
   ihave %Hlen := ownSlice_len $$ Hs
+  ihave %Hwf := ownSlice_wf $$ Hs
   have hl63 := len_lt b bs Hlen
-  wp_auto
+  try wp_auto
   wp_apply wp_byteAt $$ Hs as Hs
-  wp_auto
+  try wp_auto
   wp_if_destruct
   · have hst : stepF bs (uint.nat j) = escF bs (uint.nat j) := by unfold stepF; rw [if_pos Hif]
     wp_apply wp_unqEsc out os b dq bs j hj $$ [$Ho $Hocap $Hs] as %o' ⟨Ho, Hocap, Hs⟩
@@ -67,18 +51,25 @@ theorem unqStep.wp_proof (wp_byteAt : byteAt.spec (GF := GF) (hG := hG))
     rw [hst]
     iapply HΦ
     iframe
+  have nb := Hif
   wp_if_destruct
   · have hc := lt128_of_uintZ _ Hif
     have hst : stepF bs (uint.nat j) = ([bs.getD (uint.nat j) (W8 0)], uint.nat j + 1) := by
-      unfold stepF; rw [if_neg Hif_1, if_pos hc]
-    app_lit
-    rw [hst, show j + W64 1 = W64 ((uint.nat j + 1 : Nat) : Int) by word]
+      unfold stepF; rw [if_neg nb, if_pos hc]
+    wp_apply wp_slice_literal (V := w8)
+    isplitr
+    · ipureintro; rfl
+    iintro %lsl ⟨Hlsl, -⟩
+    wp_apply wp_slice_append (V := w8) _ _ _ _ _ $$ [$Ho $Hocap $Hlsl] as %o' ⟨Ho, Hocap, -⟩
+    try wp_auto
+    rw [hst, w64_succ j (by omega)]
     iapply HΦ
     iframe
+  have na := Hif
   have hc : ¬ (bs.getD (uint.nat j) (W8 0)).toNat < 0x80 := by
-    intro h; apply Hif; rw [uintZ_w8, uintZ_w8]; have : (W8 128 : w8).toNat = 128 := rfl; omega
+    intro h; apply na; rw [uintZ_w8, uintZ_w8]; have : (W8 128 : w8).toNat = 128 := rfl; omega
   wp_apply wp_seqLenBytes b dq bs j hj $$ Hs as Hs
-  wp_auto
+  try wp_auto
   have hk := seqLenAt_le bs (uint.nat j) hj
   have hk1 := seqLenAt_pos bs (uint.nat j)
   have hk4 : seqLenAt bs (uint.nat j) ≤ 4 := seqLenB_le4 _ _ _ _
@@ -87,17 +78,22 @@ theorem unqStep.wp_proof (wp_byteAt : byteAt.spec (GF := GF) (hG := hG))
     · intro h; word
     · intro h; rw [h]; rfl
   wp_if_destruct
-  · have h1 := k1.1 Hif_2
+  · have h1 := k1.1 Hif
     have hst : stepF bs (uint.nat j) = (fffd, uint.nat j + 1) := by
-      unfold stepF; rw [if_neg Hif_1, if_neg hc, if_pos h1]
-    app_lit
-    rw [hst, show j + W64 1 = W64 ((uint.nat j + 1 : Nat) : Int) by word]
+      unfold stepF; rw [if_neg nb, if_neg hc, if_pos h1]
+    wp_apply wp_slice_literal (V := w8)
+    isplitr
+    · ipureintro; rfl
+    iintro %lsl ⟨Hlsl, -⟩
+    wp_apply wp_slice_append (V := w8) _ _ _ _ _ $$ [$Ho $Hocap $Hlsl] as %o' ⟨Ho, Hocap, -⟩
+    try wp_auto
+    rw [hst, w64_succ j (by omega)]
     iapply HΦ
     iframe
-  · have h1 : ¬ seqLenAt bs (uint.nat j) = 1 := fun h => Hif_2 (k1.2 h)
+  · have h1 : ¬ seqLenAt bs (uint.nat j) = 1 := fun h => Hif (k1.2 h)
     have hst : stepF bs (uint.nat j) =
         ((bs.drop (uint.nat j)).take (seqLenAt bs (uint.nat j)), uint.nat j + seqLenAt bs (uint.nat j)) := by
-      unfold stepF; rw [if_neg Hif_1, if_neg hc, if_neg h1]
+      unfold stepF; rw [if_neg nb, if_neg hc, if_neg h1]
     have hb1 : 0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z (j + W64 ((seqLenAt bs (uint.nat j) : Nat) : Int)) ∧
         sint.Z (j + W64 ((seqLenAt bs (uint.nat j) : Nat) : Int)) ≤ sint.Z b.cap := by word
     rw [if_pos hb1]
@@ -110,13 +106,11 @@ theorem unqStep.wp_proof (wp_byteAt : byteAt.spec (GF := GF) (hG := hG))
     try wp_auto
     have hsub : subslice (sint.nat j) (sint.nat (j + W64 ((seqLenAt bs (uint.nat j) : Nat) : Int))) bs =
         (bs.drop (uint.nat j)).take (seqLenAt bs (uint.nat j)) := by
-      rw [show sint.nat j = uint.nat j by word,
-        show sint.nat (j + W64 ((seqLenAt bs (uint.nat j) : Nat) : Int)) =
-          uint.nat j + seqLenAt bs (uint.nat j) by word]
-      simp only [subslice, List.drop_take]
-      congr 1; omega
-    rw [hsub, hst, show j + W64 ((seqLenAt bs (uint.nat j) : Nat) : Int) =
-      W64 ((uint.nat j + seqLenAt bs (uint.nat j) : Nat) : Int) by word]
+      have s1 : sint.nat j = uint.nat j := by word
+      have s2 : sint.nat (j + W64 ((seqLenAt bs (uint.nat j) : Nat) : Int)) =
+          uint.nat j + seqLenAt bs (uint.nat j) := by word
+      rw [s1, s2, subslice_def, List.drop_take, Nat.add_sub_cancel_left]
+    rw [hsub, hst, w64_addn j _ (by omega) (by omega)]
     iapply HΦ
     iframe
 

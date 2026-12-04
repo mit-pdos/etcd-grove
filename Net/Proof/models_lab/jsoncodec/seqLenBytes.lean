@@ -46,6 +46,7 @@ theorem seqLenBytes.wp_proof (wp_seqLenOf : seqLenOf.spec (GF := GF) (hG := hG))
   wp_apply wp_seqLenOf
   try wp_auto
   rw [e1, e2, e3]
+  unfold seqLenAt
   iapply HΦ
   iexact Hs
 

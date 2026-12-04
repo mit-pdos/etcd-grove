@@ -29,34 +29,64 @@ variable [package_sem' : models_lab.jsoncodec.Assumptions]
 
 set_option goose.wp.extras true
 
-set_option hygiene false in
-/-- Append the slice literal the Go code builds, then return it. -/
-local macro "app_lit" : tactic => `(tactic| (
-  wp_apply wp_slice_literal (V := w8)
-  isplitr
-  · ipureintro; rfl
-  iintro %lsl ⟨Hlsl, -⟩
-  wp_apply wp_slice_append (V := w8) _ _ _ _ _ $$ [$Hb $Hcap $Hlsl] as %o' ⟨Hb, Hcap, -⟩
-  try wp_auto
-  iapply HΦ
-  iframe Hcap
-  iapply (slice_pts_eq _ _ _ ?_) $$ Hb))
-
 theorem appendRune.wp_proof : appendRune.spec (GF := GF) (hG := hG) := by
   intro out os r
   wp_start as ⟨Hb, Hcap⟩
   wp_auto
   wp_if_destruct
-  · app_lit
-    unfold encR; simp only [Hif, ↓reduceIte]
+  · wp_apply wp_slice_literal (V := w8)
+    isplitr
+    · ipureintro; rfl
+    iintro %lsl ⟨Hlsl, -⟩
+    wp_apply wp_slice_append (V := w8) _ _ _ _ _ $$ [$Hb $Hcap $Hlsl] as %o' ⟨Hb, Hcap, -⟩
+    try wp_auto
+    iapply HΦ
+    iframe Hcap
+    iapply (slice_pts_eq _ _ _ ?_) $$ Hb
+    unfold encR
+    rw [if_pos Hif]
+    try rfl
+  have n1 := Hif
   wp_if_destruct
-  · app_lit
-    unfold encR; simp only [Hif, ↓reduceIte]
+  · wp_apply wp_slice_literal (V := w8)
+    isplitr
+    · ipureintro; rfl
+    iintro %lsl ⟨Hlsl, -⟩
+    wp_apply wp_slice_append (V := w8) _ _ _ _ _ $$ [$Hb $Hcap $Hlsl] as %o' ⟨Hb, Hcap, -⟩
+    try wp_auto
+    iapply HΦ
+    iframe Hcap
+    iapply (slice_pts_eq _ _ _ ?_) $$ Hb
+    unfold encR
+    rw [if_neg n1, if_pos Hif]
+    try rfl
+  have n2 := Hif
   wp_if_destruct
-  · app_lit
-    unfold encR; simp only [Hif, ↓reduceIte]
-  · app_lit
-    unfold encR; simp only [Hif, ↓reduceIte]
+  · wp_apply wp_slice_literal (V := w8)
+    isplitr
+    · ipureintro; rfl
+    iintro %lsl ⟨Hlsl, -⟩
+    wp_apply wp_slice_append (V := w8) _ _ _ _ _ $$ [$Hb $Hcap $Hlsl] as %o' ⟨Hb, Hcap, -⟩
+    try wp_auto
+    iapply HΦ
+    iframe Hcap
+    iapply (slice_pts_eq _ _ _ ?_) $$ Hb
+    unfold encR
+    rw [if_neg n1, if_neg n2, if_pos Hif]
+    try rfl
+  · have n3 := Hif
+    wp_apply wp_slice_literal (V := w8)
+    isplitr
+    · ipureintro; rfl
+    iintro %lsl ⟨Hlsl, -⟩
+    wp_apply wp_slice_append (V := w8) _ _ _ _ _ $$ [$Hb $Hcap $Hlsl] as %o' ⟨Hb, Hcap, -⟩
+    try wp_auto
+    iapply HΦ
+    iframe Hcap
+    iapply (slice_pts_eq _ _ _ ?_) $$ Hb
+    unfold encR
+    rw [if_neg n1, if_neg n2, if_neg n3]
+    try rfl
 
 end proof
 
