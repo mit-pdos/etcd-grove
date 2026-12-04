@@ -44089,6 +44089,31 @@ Continues batch B (above). `PbCodecOk` and `PbOwnedOk` proved and closed over th
 - **The size-cache argument** (`etc/cachedsize-allow.txt`): each new spec listed with its template's argument
   (batch A's flat and one-sub-message ones, `DeleteRangeResponse`'s nested one, `LeaseGrantResponse`'s), unchanged.
 
+## The protobuf boundary's stage S4.3 batch F: `LeaseTimeToLiveResponse`, the first repeated `bytes` field (2026-12-03 · #37 S4.3 · branch `pb37-s43f/2026-12-03`, helpers pb37-h-s43f, pb37-h-s43f2)
+
+Continues batch D (above). `PbCodecOk` and `PbOwnedOk` proved and closed over the methods' proofs
+(`PbLeaseTimeToLiveResponseCodecOkLinked.lean`, `#print axioms`: Lean's only). Not registered in `pbModelOf`; nothing of
+grpc's touched; `PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text unchanged; no axiom, `sorry`, opaque, `TrustedCode`
+or premise added.
+
+- **`LeaseTimeToLiveResponse`** (`Header`, `int64 ID/TTL/grantedTTL`, `repeated bytes keys = 5`): `LeaseGrantResponse`'s
+  files with its string a third `int64` (no UTF-8 premise: `marshals` is `True`), and `LeaseLeasesResponse`'s repeated
+  field with `bytes` elements. The content holds the keys in order (`keys : List (List w8)`); a repeated `bytes` field
+  is one record per element, an empty one included (`bytesRepF`, `bytesRec`, `bytesRepSize`), decoded by appending
+  (no UTF-8 check: `bytes`).
+- **The keys are frozen** in every state (`keysFz ss ks`: each element slice `↦*□` its key), the slice of slices at
+  `↦□` (frozen), at some fraction (owned) or whole with its capacity (decoded: the decoder appends to it). The decoder
+  appends a `CopyBytes` copy frozen with `ownSlice_persist`; `MergeFrom` copies each key (`append([]byte{}, e...)`,
+  a fresh slice literal appended to), freezes the copy and appends it (`leaseTTLRespMergeAt`: the merged content with
+  the first `j` of `src`'s keys). So no key needs an owned predicate of its own, as `LeaseLeasesResponse`'s elements.
+- **The loops**: `Size` adds each key's `1 + SizeVarint(len) + len`, its length read off its frozen slice
+  (`ownSlice_len`), into the running sum (`leaseTTLResp_loopStep` over `bytesRepSize (keys.take j)`); `Append` writes
+  `AppendTag` and `AppendBytes` (the buffer holds `leaseTTLRespPrefix ++ (keys.take j).flatMap (bytesRec 5)`). The
+  scalars before the loop are joined (`wp_join`) as `LeaseGrantResponse`'s. In the owned size proof, the struct's
+  `iStructNamed` leaves a `"_" ∷ True` that `wp_for`'s framing cannot name (`"?"`): cleared first, as
+  `LeaseLeasesResponse`'s.
+- **The size-cache argument** (`etc/cachedsize-allow.txt`): `LeaseGrantResponse`'s, unchanged; the keys have no cache.
+
 ## The protobuf boundary: `PbCodecOk` at QuePaxa's `ClientBatch` (2026-12-03 · #37 S5 · branch `pb37-cb/2026-12-03`, helper pb37-h-cb)
 
 The last registered type `pbRegistryOk` claimed `PbCodecOk` of without a proof: QuePaxa's `client.ClientBatch`
