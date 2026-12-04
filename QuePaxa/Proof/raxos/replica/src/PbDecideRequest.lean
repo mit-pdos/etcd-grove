@@ -3,7 +3,7 @@
 2026-12-04, pb37-h-qpx; by the S4.1 recipe: `etcdserverpb.DeleteRangeRequest`'s files (a flat type with a
 slice field) with its `Key` a `repeated string`, the elements' UTF-8 as `AuthRoleAddRequest`'s string): its
 frozen, owned and decoded objects, its `PbModelC` data (its model its content), encoder and `PbTypeC`
-instance `pbQpDecReqC`, and its owned predicates `pbQpDecReqO` (`PbOwned`). Not registered (`pbModelOf`);
+instance `pbQpDecReqC`, and its owned predicates `pbQpDecReqO` (`PbOwned`). Nothing is registered (there is no registry since #37 S5);
 `PbCodecOk pbQpDecReqC` and `PbOwnedOk pbQpDecReqC pbQpDecReqO` are proved (`PbDecideRequestCodecOk.lean`).
 A content **marshals** iff every element is valid UTF-8.
 

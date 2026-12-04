@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for a nested type. The size-cache witness is `qpPmBatchFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `qpPmBatchDecodeC_enc`, the decoded size bound `qpPmBatchDecodeC_size`
-(`PbProposerMessage_ClientBatchWire.lean`). Closed in `PbProposerMessage_ClientBatchCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbProposerMessage_ClientBatchWire.lean`). Closed in `PbProposerMessage_ClientBatchCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 

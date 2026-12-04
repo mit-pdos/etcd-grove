@@ -2,7 +2,7 @@
 **`PbCodecOk` and `PbOwnedOk` at `etcdserverpb.LeaseKeepAliveResponse`** (#37 S4.3 batch B, by the S4.1 recipe, 2026-12-03): as `PutRequest`'s
 (`PbPutRequestCodecOk.lean`), as `LeaseGrantResponse`'s without its string. The size-cache witness is `leaseKeepAliveRespFresh` (the level's flag and its sub-message's witness); the
 owned message holds a frozen sub-message (s4-design amendment 1); the round trip `leaseKeepAliveRespDecodeC_enc`,
-the decoded size bound `leaseKeepAliveRespDecodeC_size` (`PbLeaseKeepAliveResponseWire.lean`). Closed in `PbLeaseKeepAliveResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+the decoded size bound `leaseKeepAliveRespDecodeC_size` (`PbLeaseKeepAliveResponseWire.lean`). Closed in `PbLeaseKeepAliveResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 

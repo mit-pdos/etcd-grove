@@ -2,7 +2,7 @@
 **`etcdserverpb.LeaseGrantRequest` as a protobuf message type at its wire content** (#37 S4.3, 2026-12-03; by the
 S4.1 recipe from `PbPutRequest.lean`, a proto3 type without message fields): its frozen, owned and
 decoded objects, its `PbModelC` data (its model its content, as `PutResponse`'s), encoder and `PbTypeC`
-instance `pbLeaseGrantReqC`, and its owned predicates `pbLeaseGrantReqO` (`PbOwned`). Not registered (`pbModelOf`);
+instance `pbLeaseGrantReqC`, and its owned predicates `pbLeaseGrantReqO` (`PbOwned`). Nothing is registered (there is no registry since #37 S5);
 `PbCodecOk pbLeaseGrantReqC` and `PbOwnedOk pbLeaseGrantReqC pbLeaseGrantReqO` are proved (`PbLeaseGrantRequestCodecOk.lean`).
 
 - **Frozen** (`leaseGrantReqRoC l c`): the visible fields `↦□` (`leaseGrantReqCells`, the carrier of the size cache's
