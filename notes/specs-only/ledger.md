@@ -242,6 +242,22 @@ One entry per defect, newest first, in this format:
   (its spec now: `nil` only with the cluster's id) and `createPostRequest` sets (its spec now says so).
 - **Decision.** Coordinator-E, #84 7395739127 (the interim fix; the proper fix, `RenewHTTP` taking `httpProtoAt`,
   waits on `notes/etcd-dist-plan.md` §17.3).
+## 2026-12-04: `grpcInit` does not say what grpc's `http2ErrCodeNames` holds, which `errCodeString` indexes (#81 group C, helper c5 of the grpc lead)
+
+- **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
+  `isPkgInit` of grpc. A defect of this repository's own text (a missing fact).
+- **Defect.** The client stream's `handleRSTStream` formats its `RST_STREAM`'s error code by `errCodeString`
+  (`models/grpc/model_wire.go`), which loads `http2ErrCodeNames` and indexes it. No fact gave the cell, so
+  neither can be proved.
+- **Evidence.** Helper c4's stop at `handleRSTStream` (row 14 of the group C design), 2026-12-04
+  (`/shared/tmp/zeldovich-proving-3/grpc/c4/STATE.md`).
+- **Change.** `grpcInit` gains, after its `grpcStatusDetailsBinHeader` conjunct, read-only for good:
+  `http2ErrCodeNames` holds its literal's names (`grpcHttp2ErrCodeNames`, `http2.ErrCode`'s `String()` values).
+  Proved by grpc's generated initializer (`etc/gen-init.py`: its translated initializer, never written after it).
+  Stronger; no spec's text changes (`NewServer`'s pattern of `grpcInit`'s conjuncts shifted).
+- **Decision.** Authorized by the grpc lead (lead 4, 2026-12-04, helper c5's brief: one more read-only `grpcInit`
+  fact for `handleRSTStream`).
+
 ## 2026-12-04: `grpcInit` does not say what the client transport's other package variables hold: `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame`, `http2ErrConvTab`, `grpcStatusDetailsBinHeader` (#81 group C, helper c4 of the grpc lead)
 
 - **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with

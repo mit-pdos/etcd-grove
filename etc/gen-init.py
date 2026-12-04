@@ -5522,6 +5522,22 @@ _G['finish'][_i:_i] = ['isplitl []',
                        '· iexists _; iframe HerrIllegalHeaderWrite; ipureintro; '
                        'exact ⟨HneIHW, HgsIHW, fun ii h => ⟨HtyIHW ii h, HlIHW ii h⟩⟩']
 
+# (#81 group C, helper c5, 2026-12-04, third; authorized by the grpc lead) and, read-only for good,
+# `http2ErrCodeNames` (its literal's names, `grpcHttp2ErrCodeNames`), which `errCodeString` indexes
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 group C, 2026-12-04,
+third) `http2ErrCodeNames` holds its literal's names (`grpcHttp2ErrCodeNames`), read-only for good;
+`resolver`'s registry is frozen''')
+assert '(#81 group C, 2026-12-04,\nthird)' in _G['doc']
+_G['before']['http2ErrCodeNames'] = [
+    'try wp_auto',
+    f'wp_apply (wp_slice_literal (l := {_CB}.grpcHttp2ErrCodeNames)); isplitr; (· ipureintro; rfl); '
+    'iintro %shttp2ErrCodeNames ⟨Shttp2ErrCodeNames, -⟩',
+    'try wp_auto']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist Hhttp2ErrCodeNames', 'ipersist Shttp2ErrCodeNames']
+_i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
+_G['finish'][_i:_i] = ['isplitl []', '· iexists _; iframe Hhttp2ErrCodeNames Shttp2ErrCodeNames']
+
 _GIC = SPECIAL['google_golang_org.grpc.internal']
 _GIC['alloc_types'].update({'KeepaliveMinPingTime': 'w64', 'KeepaliveMinServerPingTime': 'w64',
                             'GRPCResolverSchemeExtraMetadata': 'GoString', 'UserSetDefaultScheme': 'Bool',

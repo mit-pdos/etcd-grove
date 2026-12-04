@@ -796,6 +796,15 @@ def grpcHttp2ErrConvTab : List w32 :=
 
 theorem grpcHttp2ErrConvTab_length : grpcHttp2ErrConvTab.length = 14 := rfl
 
+/-- The names of grpc's `http2ErrCodeNames` literal (`models/grpc/model_wire.go`), in order: `http2.ErrCode`'s
+`String()` values, which `errCodeString` returns. -/
+def grpcHttp2ErrCodeNames : List GoString :=
+  [go!"NO_ERROR", go!"PROTOCOL_ERROR", go!"INTERNAL_ERROR", go!"FLOW_CONTROL_ERROR", go!"SETTINGS_TIMEOUT",
+   go!"STREAM_CLOSED", go!"FRAME_SIZE_ERROR", go!"REFUSED_STREAM", go!"CANCEL", go!"COMPRESSION_ERROR",
+   go!"CONNECT_ERROR", go!"ENHANCE_YOUR_CALM", go!"INADEQUATE_SECURITY", go!"HTTP_1_1_REQUIRED"]
+
+theorem grpcHttp2ErrCodeNames_length : grpcHttp2ErrCodeNames.length = 14 := rfl
+
 /-- grpc's package fact (k8s 7e-1, 2026-11-10): `EnableTracing` (`var EnableTracing bool`, `trace.go:33`
 at v1.84.0, no initializer) holds `false` for good. Go allocates it zero-valued before grpc's first
 initializer runs; grpc's generated `Init.lean` takes the cell from the trust-boundary axiom
@@ -833,7 +842,9 @@ messages), `http2ErrConvTab` its literal's codes (`grpcHttp2ErrConvTab`) and `gr
 its constant, read by the client stream's `Write`, reader, `handleRSTStream` and `operateHeaders`. (#81 stage A11,
 2026-12-04) And `errIllegalHeaderWrite` holds a non-nil `*status.Error` carrying a gRPC status
 (`status.Error(codes.Internal, …)`, its translated initializer, never written after it), which the server
-stream's `SendHeader` returns. -/
+stream's `SendHeader` returns. (#81 group
+C, 2026-12-04, third) And `http2ErrCodeNames` holds its literal's names (`grpcHttp2ErrCodeNames`), which
+`errCodeString` indexes (`handleRSTStream`). -/
 abbrev grpcInit : IProp GF :=
   iprop(globalAddr google_golang_org.grpc.EnableTracing ↦□ false ∗
     globalAddr google_golang_org.grpc.metadataFromOutgoingContextRaw ↦□
@@ -879,6 +890,8 @@ abbrev grpcInit : IProp GF :=
     (∃ e : GoInterface, globalAddr google_golang_org.grpc.errIllegalHeaderWrite ↦□ e ∗
       ⌜e ≠ GoInterface.nil ∧ hasGRPCStatus e ∧ ∀ ii, e = GoInterface.ok ii →
         ii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty ∧ ∃ l : Loc, ii.v = #l⌝) ∗
+    (∃ sl : GoSlice, globalAddr google_golang_org.grpc.http2ErrCodeNames ↦□ sl ∗
+      sl ↦*□ grpcHttp2ErrCodeNames) ∗
     ∃ dso : google_golang_org.grpc.serverOptions,
       globalAddr google_golang_org.grpc.defaultServerOptions ↦□ dso ∗ ⌜grpcDefaultSrvOpts dso⌝)
 
