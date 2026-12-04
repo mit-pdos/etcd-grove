@@ -205,6 +205,60 @@ theorem memberData_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (W' : WalFs.
   · ipureintro; exact ⟨hrd, hne, hcl, hlen, namesOf_nil_settled V' hfs.2.1 jd _⟩
   iframe Hos Hsh Hab Hp Hc Hn Hl
 
+variable [go.BasicIntoValInj] in
+/-- (B4 S23, 2026-12-04) **Both areas at a first start's crash, in `memberAreasLeft0`'s form**: `memberWal_crashLeft`
+then `memberData_crashLeft`, joined case by case (each WAL arm fixes `blank`, which the data row shares). From the
+slot's `srvWalKeep`, WAL row `walNoSaveF h blank` and data row before the backend's move `dataKeepF h dd blank false`
+at the old generation `L`, its shared mode and `crashed`, the new generation's `osInv` and the crash rest (nothing
+taken yet): at the new generation, the settled areas of the data directory `dd`; and back, the WAL root's claim on its
+other names, the call permissions of every root but the two areas', and the crash rest with both areas' files taken,
+switched. -/
+theorem memberAreas_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bool) (dd : GoString)
+    (hNT : walNotTornBoot.law (GF := GF) (hG := ⟨G, etcd_dist.atCtx L'⟩))
+    (hp : h.dir = srvWalDirOf dd ∧ WalFs.InArea h.r h.dir go!"wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir)
+    (Q : Fs.OsState → Fs.OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (hr : (h.r, h.jr) ∈ h.R)
+    (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32)
+    (E : CoPset) (hE : ↑WalFs.walN ⊆ E) (hE' : ↑Fs.osShN ⊆ E) :
+    letI := h.ext; letI := h.semOk; letI := h.has;
+    ⊢ srvWalKeep (hG := ⟨G, etcd_dist.atCtx L⟩) h -∗ walNoSaveF (hG := ⟨G, etcd_dist.atCtx L⟩) h blank -∗
+      dataKeepF (hG := ⟨G, etcd_dist.atCtx L⟩) h dd blank false -∗
+      Fs.osSharedInv (L := etcd_dist.atCtx L) h.R -∗
+      crashed (hC := (etcd_dist.atCtx L).goose_crashGS) -∗
+      Fs.osInv (L := etcd_dist.atCtx L') -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
+        [] false V' ={E}=∗
+      ∃ (D1 : List Fs.Ino),
+        memberAreasLeft0 (hG := ⟨G, etcd_dist.atCtx L'⟩) dd ∗
+        Fs.osNames (L := etcd_dist.atCtx L') h.jr ((Fs.NameSet.except []).inter (WalFs.bootOthers V'.now h.jr))
+          (DFrac.own 1) (Fs.namesOf V' h.jr ((Fs.NameSet.except []).inter (WalFs.bootOthers V'.now h.jr))) ∗
+        Fs.osSharedInv (L := etcd_dist.atCtx L') h.R ∗ Fs.osAboveInv (L := etcd_dist.atCtx L') ∗
+        ([∗map] r' ↦ _u ∈ GMap.delete dd (GMap.delete h.r (GMap.delete [] (Fs.permMap h.R))),
+          Fs.osCallPerm (L := etcd_dist.atCtx L') r' 1) ∗
+        ⌜Fs.TreeWf h.R V'.now ∧ V'.2 = []⌝ ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
+          D1 true V' := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iintro Hk Hrow Hdk #Hsi Hcr #Hos Hrest
+  imod memberWal_crashLeft L L' h blank (srvWalDirOf dd) hNT hp Q hQ V' [] (by simp) hr hrb henc E hE hE' $$
+    Hk Hrow Hcr Hos Hrest
+    with ⟨%W', %D', Hw, Hjr, Hall, #Hsh, #Hab, Hperms, %hfs, Hrest⟩
+  obtain ⟨-, hwf, hV2, hD'⟩ := hfs
+  imod memberData_crashLeft L L' h W' dd blank Q V' D' [] E hE' hr
+    ⟨hwf, hV2, by simpa using hD'⟩ $$ Hdk Hsi Hos Hsh Hab Hperms Hall Hrest
+    with ⟨%D1, Hd, Hperms, Hrest⟩
+  imodintro
+  iexists D1 ++ (D' ++ [])
+  iframe Hjr Hsh Hab Hperms Hrest
+  isplitr
+  · unfold memberAreasLeft0
+    iexists { h.toWalA with W := W' }
+    icases Hw with (⟨%hb, Hw⟩ | ⟨%hb, Hw⟩ | ⟨%hb, Hw⟩) <;> subst hb
+    · ileft; iframe Hw Hd
+    · iright; ileft; iframe Hw Hd
+    · iright; iright; iframe Hw Hd
+  · ipureintro; exact ⟨hwf, hV2⟩
+
 end walBoot
 
 end memberCrash
