@@ -134,6 +134,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     (HDs : dataDirsAbsent (k8sProgram k₁ clients ops watchers wops n₁ k₂ n₂)
       (k8sProgDirs k₁ k₂))
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (n : Nat)
     (Hprem₁ : ∀ hG : HeapGS .hasLC k8sGF,
       ⊢ k8s_etcd3N.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₁) n ids ps ctxs boot)
@@ -206,7 +207,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     haveI : ReceiptBoundLe k8sGF (n + 1) := ⟨by rw [HN]; omega⟩
     have hM := k8s_all.wp_MainChecked (GF := k8sGF) k₁ n ids ps ctxs boot k₂ ids' ps'
       ctxs' boot' clients ops watchers wops n₁ n₂ (srvLevels_of_max HT) Hlen Hbf Hlen' Hbf'
-      (by unfold bootWB backend.wbInit; omega) Haf Hbuq Hrf Hdbo inferInstance
+      (by unfold bootWB backend.wbInit; omega) Haf Hbuq Hrf Hdbo hmux inferInstance
       EtcdGrove.rpctypesEtcdError_asTarget k8s_etcd3.storageErrTyOk_holds k8s_etcd3.objTyOk_holds
     wp_apply hM $$ [Hms1 Hbs1 Hms2 Hbs2 Htok Hreg]
     · iframe; (try iframe #)
@@ -248,7 +249,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     haveI : ReceiptBoundLe k8sGF (n + 1) := ⟨by rw [HN]; omega⟩
     have hM := k8s_all.wp_MainChecked (GF := k8sGF) k₁ n ids ps ctxs boot k₂ ids' ps'
       ctxs' boot' clients ops watchers wops n₁ n₂ (srvLevels_of_max HT) Hlen Hbf Hlen' Hbf'
-      (by unfold bootWB backend.wbInit; omega) Haf Hbuq Hrf Hdbo inferInstance
+      (by unfold bootWB backend.wbInit; omega) Haf Hbuq Hrf Hdbo hmux inferInstance
       EtcdGrove.rpctypesEtcdError_asTarget k8s_etcd3.storageErrTyOk_holds k8s_etcd3.objTyOk_holds
     wp_apply hM $$ [Htok Hreg]
     · iframe; (try iframe #)
@@ -283,6 +284,7 @@ theorem k8s_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     (HDs : dataDirsAbsent (k8sProgram k₁ clients ops watchers wops n₁ k₂ n₂)
       (k8sProgDirs k₁ k₂))
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (n : Nat)
     (Hprem₁ : ∀ hG : HeapGS .hasLC k8sGF,
       ⊢ k8s_etcd3N.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₁) n ids ps ctxs boot)
@@ -303,7 +305,7 @@ theorem k8s_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
   k8s_adequate_below k₁ ids ps ctxs boot Hlen Hbf k₂ ids' ps' ctxs' boot' Hlen' Hbf'
-    Haf Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips n Hprem₁ Hprem₂ σ g Hg Hfs HEnv Hbinlog HWal
+    Haf Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips hmux n Hprem₁ Hprem₂ σ g Hg Hfs HEnv Hbinlog HWal
     Hlctx Hinit Hthreads κs t2 σ2 ((RealNstepsBelow.of_one Hsteps' Hthreads).mono (by omega)) (by omega)
 
 end adequacy

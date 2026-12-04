@@ -52,7 +52,7 @@ abbrev base64.Encoding.Decode.spec_dec : Prop :=
     (App (App (Val (e @!! go.GoType.PointerType _root_.Perennial.encoding.base64.Encoding.ty @!! go!"Decode")) (Val #dst)) (Val #src))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
       ∃ d' : List w8, e ↦{dqe} enc ∗ dst ↦* d' ∗ src ↦*{dq} s ∗
-      ⌜d'.length = d.length ∧ 0 ≤ sint.Z n ∧ sint.Z n ≤ d.length ∧
+      ⌜base64.corruptOrNil err ∧ d'.length = d.length ∧ 0 ≤ sint.Z n ∧ sint.Z n ≤ d.length ∧
         (err = GoInterface.nil ↔
           (base64.b64Dec enc.encode'.arr (base64.padded enc)
             (_root_.Perennial.encoding.base64.dropNL s)).isSome) ∧
