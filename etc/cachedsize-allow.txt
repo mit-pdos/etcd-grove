@@ -230,7 +230,7 @@ code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthRoleListRequest.Ty
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthRoleRevokePermissionRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthStatusResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserAddRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserAddResponse.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthUserAddResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserChangePasswordRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserDeleteRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthUserDeleteResponse.TypeAssumptions 4
