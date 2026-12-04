@@ -48,10 +48,6 @@ theorem FR.trans' {a b c : RState} (h1 : FR a b) (h2 : FR b c) : FR a c :=
   ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.1.trans h1.2.2.1, h2.2.2.2.trans h1.2.2.2⟩
 
 theorem noR_nil : NoR [] := by simp [NoR]
-theorem noR_append {a b : List Out} (ha : NoR a) (hb : NoR b) : NoR (a ++ b) := by
-  intro x hx; rcases List.mem_append.1 hx with h | h
-  · exact ha x h
-  · exact hb x h
 theorem noR_single {x : Out} (h : isROut x = false) : NoR [x] := by
   intro y hy; rw [List.mem_singleton.1 hy]; exact h
 

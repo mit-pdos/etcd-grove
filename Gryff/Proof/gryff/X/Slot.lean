@@ -111,13 +111,6 @@ theorem slotView_null (ρ : Repl2Names) (xs : XS) (s : RState) (q i : w32) :
   | none => rw [slotView_none hc]; iintro H; iframe; ipureintro; rfl
   | some c => rw [slotView_some hc]; iintro ⟨%H, -⟩; exact absurd rfl H
 
-theorem slotView_nn (ρ : Repl2Names) (xs : XS) (s : RState) (q i : w32) (pw : Loc)
-    (hn : pw ≠ Loc.null) :
-    slotView (GF := GF) ρ xs s q i pw ⊢ slotView ρ xs s q i pw ∗ ⌜(s.inst q i).isSome⌝ := by
-  cases hc : s.inst q i with
-  | none => rw [slotView_none hc]; iintro %H; exact absurd H hn
-  | some c => rw [slotView_some hc]; iintro H; iframe; ipureintro; rfl
-
 /-- **The slot `InstanceSpace[q][i]`** (in the box) of the EPaxos handler's heap. -/
 theorem EP_slot (xs : XS) (s : RState) (q i : w32) (hb : inBox q i = true) :
     epaxosOwnG (GF := GF) ρ h r xs s ⊢ ∃ (ispS sq : GoSlice) (isp : List GoSlice)

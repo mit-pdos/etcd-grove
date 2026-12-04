@@ -36,8 +36,6 @@ theorem sentR_sendTo {q : w32} {msg : Msg} {x : Out} (hx : sendTo q msg = some x
   · rename_i hdj; subst hdj; exact ⟨List.mem_singleton.1 h, dstOf_eq hd⟩
   · cases h
 
-theorem sentR_ext (x : Ext) (j : Fin nR) : sentR j [.ext x] = [] := rfl
-
 theorem AMap.mem_of_get? {n : Nat} {V : Type} {m : model.AMap n V} {K : BitVec n} {v : V}
     (h : m.get? K = some v) : (K, v) ∈ m := by
   induction m with

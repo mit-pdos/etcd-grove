@@ -257,12 +257,6 @@ theorem RCfg.batchSize_le10 (c : RCfg) : c.batchSize ≤ 10 := by
   match c.batch with
   | 0 => decide | 1 => decide | 2 => decide | 3 => decide | _ + 4 => simp
 
-theorem RCfg.Ok.batchSize_le [RabiaNs] {c : RCfg} (h : c.Ok) : 1 ≤ c.batchSize ∧ c.batchSize ≤ 10 := by
-  obtain ⟨-, hb, -, -⟩ := h
-  unfold RCfg.batchSize
-  have : c.batch = 0 ∨ c.batch = 1 ∨ c.batch = 2 ∨ c.batch = 3 := by omega
-  rcases this with h | h | h | h <;> simp [h]
-
 /-- What the protocol's safety needs of the numbers: `n ≥ 2f + 1` (any `f`, `0` included). -/
 theorem RCfg.Ok.nf [RabiaNs] {c : RCfg} (h : c.Ok) : 2 * c.f + 1 ≤ c.n := by
   unfold RCfg.Ok at h; omega

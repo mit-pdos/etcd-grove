@@ -24,15 +24,6 @@ theorem swift.lkOf_append1 (s : sp.Seq) (p : sp.CmdId × sp.Cmd) (k : w64) :
       else swift.lkOf s k := by
   unfold swift.lkOf; rw [List.foldl_append]; rfl
 
-/-- No command of key `k`: no `lightKeyInfo` contents. -/
-theorem swift.lkOf_absent (s : sp.Seq) (k : w64) (h : ∀ p ∈ s, p.2.key ≠ k) :
-    swift.lkOf s k = ([], []) := by
-  induction s using sp.revInd with
-  | h0 => rfl
-  | hs s p ih =>
-    rw [swift.lkOf_append1, if_neg (h p (by simp))]
-    exact ih (fun q hq => h q (by simp [hq]))
-
 /-- `C` grows by at most one per command. -/
 theorem swift.lkOf_len (s : sp.Seq) (k : w64) : (swift.lkOf s k).2.length ≤ s.length := by
   induction s using sp.revInd with

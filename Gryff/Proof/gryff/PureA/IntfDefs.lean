@@ -83,11 +83,6 @@ variable {rc : RecG} {κ : Nat}
 def Good (rc : RecG) (κ : Nat) (q i : w32) (D : Deps) (R w : Fin nR) : Prop :=
   ∃ e, Cov rc κ q i D w e ∧ e ≠ some R
 
-theorem rec_of_good {q i : w32} {D : Deps} {R w : Fin nR} (g : Good rc κ q i D R w) :
-    ∃ t, rc w q i = some t := by
-  obtain ⟨e, ⟨τ, -, ⟨t, ht, -⟩, -⟩, -⟩ := g
-  exact ⟨t, ht⟩
-
 /-- A good coverer of `x` that misses `y`: it recorded `x` strictly before `y`. -/
 theorem lt_of_good (inj : ∀ w q j q' j' t, rc w q j = some t → rc w q' j' = some t → q = q' ∧ j = j')
     {L R w : Fin nR} (hLR : L ≠ R) {ix iy : w32} {D : Deps}

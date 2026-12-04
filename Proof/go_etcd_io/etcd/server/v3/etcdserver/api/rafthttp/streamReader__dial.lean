@@ -171,7 +171,7 @@ local macro "status_switch" : tactic => `(tactic| (
   · -- a precondition failed: the body says which
     subst h412
     (try wp_auto)
-    wp_apply hReadAll (raftHttpNet Rh) _ _ γk _ $$ [Hrr] as %bsl %berr ⟨%bbs, Hbsl, Hrr, #HberrS⟩
+    wp_apply hReadAll (raftHttpNet Rh) _ _ γk _ $$ [Hrr] as %bsl %berr ⟨%bbs, Hbsl, Hrr, #HberrS, _⟩
     · iframe Hrr
     cases berr with
     | ok bei =>

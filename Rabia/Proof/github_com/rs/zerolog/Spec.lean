@@ -4,7 +4,7 @@ specs Rabia's code uses, as **hypotheses** (notes/dsv-rabia.md, "The hypotheses"
 is translated names only in the part (the lab proved these over its model,
 `harness/rpcmodel/zerolog`), so the specs are the fields of the class `Hyps` (a `Prop`), which every
 theorem that calls them takes as an instance argument, up to the kit's closed statement; a proof
-file uses the class's fields (`HypsLinked.lean` restates them as `wp_proof`s, linking tier).
+file uses the class's fields.
 
 Each is what zerolog v1.23.0 does, up to what it writes (the kit's logger writes to `os.Stdout`
 or nothing; output is not modelled):

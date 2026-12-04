@@ -792,12 +792,6 @@ theorem consRO_ledger : consRO (GF := GF) γ cf k γl γc ch c ⊢ ∃ ledger : 
   iexists ledger
   iframe HL HLro
 
-theorem consRO_e2n : consRO (GF := GF) γ cf k γl γc ch c ⊢ isSpsc γl.e2n ch.e2n (e2nP γ cf k γl)
-    (fun _ => iprop(False)) := by
-  unfold consRO srvChans
-  iintro ⟨%ledger, %ql, %wg, -, -, -, -, -, -, -, -, -, -, -, ⟨-, -, -, -, -, #He, -, -⟩, -, -, -, -⟩
-  iexact He
-
 /-- `phase0Round1BeforeWait(seq)` (needs `k < cf.n`: `Justified` of a proposal). -/
 theorem wp_phase0Round1BeforeWait_proof (hk : k < cf.n) (σ : ExSt) (x : ExSlot)
     (hx : x.pv.phase = 0 ∧ x.pv.round = 1 ∧ x.ρs = 0 ∧ x.cur = []) :
@@ -1099,23 +1093,6 @@ theorem wp_phaseNRound2BeforeWait_proof (σ : ExSt) (x : ExSlot)
   ipureintro
   exact ⟨⟨⟨HHl, hKe', by simp [Hlog.1], hlog'.1, hlog'.2⟩, ht, he, hmy, hq⟩,
     ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, trivial, trivial, trivial⟩
-
-/-- `wp_binBeforeWait`'s statement (with `hnew`). -/
-theorem wp_binBeforeWait_proof (fn : GoString) (σ : ExSt) (x : ExSlot)
-    (hfn : (fn = go!"phase0Round2BeforeWait" ∧ x.pv.phase = 0 ∧ x.pv.round = 2) ∨
-      (fn = go!"phaseNRound1BeforeWait" ∧ x.pv.phase ≠ 0 ∧ x.pv.round = 1) ∨
-      (fn = go!"phaseNRound2BeforeWait" ∧ x.pv.round = 2))
-    (hρ : x.ρs = exRound x.pv) (hp : x.pv.phase.toNat < x.pv.myBC.length)
-    (hnew : binKey k σ.t x.pv ∉ x.cur) :
-    {{ exPre (GF := GF) γ cf ∗ exRun γ cf k γl γc ch c σ x ∗ nextJust γ k σ.t x.pv }}
-      (App (Val (c @!! go.GoType.PointerType Consensus.ty @!! fn)) (Val #(W32 σ.t)))
-    {{ RET #(); ∃ σ' x', exRun γ cf k γl γc ch c σ' x' ∗
-        ⌜ExStep σ x σ' x' ∧ x'.pv = x.pv ∧ x'.ρs = x.ρs + 1 ∧
-          x'.cur = binKey k σ.t x.pv :: x.cur⌝ }} := by
-  rcases hfn with ⟨rfl, hph, hrd⟩ | ⟨rfl, hph, hrd⟩ | ⟨rfl, hrd⟩
-  · exact wp_phase0Round2BeforeWait_proof D γ k γl γc ch c σ x hph hrd hρ hp hnew
-  · exact wp_phaseNRound1BeforeWait_proof D γ k γl γc ch c σ x hph hrd hρ hp hnew
-  · exact wp_phaseNRound2BeforeWait_proof D γ k γl γc ch c σ x hrd hρ hp hnew
 
 end proof
 
