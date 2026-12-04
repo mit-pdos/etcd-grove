@@ -183,7 +183,7 @@ theorem ccValidOn_promote_false (ps : List w64) {cov : List w64} (r : apply.Rest
     obtain ⟨mm', -, hv', -, hl⟩ := hf _ _ ((hb _ _).2 ⟨mm, hmm, rfl, rfl⟩)
     obtain ⟨-, hlr⟩ := apply.memberEnc_id_learner _ _ hv'
     exact hlr.trans hl
-  obtain ⟨hfl, -, -⟩ := membership.membersOf_decode (r.bk.lookup go!"members")
+  obtain ⟨hfl, -⟩ := membership.membersOf_decode (r.bk.lookup go!"members")
     (r.bk.lookup go!"members_removed") ms [] hb hnd (fun k => by rw [hrm]; simp)
   unfold membership.ccValidOn membership.membersOfBk
   classical
@@ -304,9 +304,11 @@ theorem boot_step (ps : List w64) (P : List EntryM) (e : EntryM) (r : apply.Rest
   obtain ⟨hty0, hin, hctx, hl⟩ := hok
   have hin' : cc.nodeId ∈ ps := (GMap.elem_of_list_to_set _ _).1 hin
   -- the members read decode to the saved ones, none removed
-  obtain ⟨-, hmems, hrmv⟩ := membership.membersOf_decode (r.bk.lookup go!"members")
+  obtain ⟨-, hmems⟩ := membership.membersOf_decode (r.bk.lookup go!"members")
     (r.bk.lookup go!"members_removed") (bootSaved P) [] hb hndP
     (fun k => by rw [hrm]; simp)
+  have hrmv := membership.membersOf_decodeRm (r.bk.lookup go!"members")
+    (r.bk.lookup go!"members_removed") [] (fun k => by rw [hrm]; simp)
   have hmems := hmems hu
   have hvalid : membership.ccValidOn r.bk cc = true := by
     unfold membership.ccValidOn membership.membersOfBk

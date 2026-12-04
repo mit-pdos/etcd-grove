@@ -15202,6 +15202,33 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retired).
 - **Decision.** Approved by coordinator-E, #50 7399957543 (the restatement of
   `notes/axiom-review/semver-parse.md`, verbatim).
+## 2026-12-04: B3's approved restatements (`memberEnc`, `membersOf`, `ccValidOn`) not applied: `memberEnc := memberJson` is unsound, and the read is outside the model decoder's subset (Recover B3)
+
+- **Spec.** `apply.memberEnc` (opaque, `apply/RestModel.lean`) in `schema.membershipBackend.MustSaveMemberToBackend.spec`
+  (axiom) and `membership.membersDecode`; `membership.membersOf` (opaque, `InvRest.lean`) with the axioms
+  `membersOfBk_empty`, `membersOf_decode`, and through `membersOfBk` the definition `membership.ccValidOn`
+  (`ValidateConfigurationChange.spec`, `applyConfChange`, `buildConfStateFromV3store`);
+  `schema.membershipBackend.MustReadMembersFromBackend.spec` (axiom).
+- **Approved change (coordinator-E, #50 7404037429).** `apply.memberEnc := membership.memberJson`; `membersOf :=` the
+  decoder's fold over the `members`/`members_removed` buckets (retiring `membersOfBk_empty`, `membersOf_decode`; so
+  `ccValidOn` would become `ccValidM` of what the real decoding of the buckets gives, where today it is `ccValidM` of an
+  opaque function constrained only by the two axioms); the model's `json.Unmarshal` handling `**T`.
+- **Defect.** (1) The ledger's open entry of 2026-11-24 ("`MustSaveMemberToBackend.spec`'s post does not see the
+  peer-URL slice's nil-ness") still holds: `json.Marshal` writes `"peerURLs":null` or `"peerURLs":[]` for the same
+  `apply.MemberM`, so `memberEnc := memberJson` (any rendering) makes the writer axiom false at the triple level. (2)
+  Reading the members back over the encoding/json model is stuck on any string with an escape or a non-ASCII byte
+  (`jsoncodec.Str`'s plain subset), which `json.Marshal` produces for names and URLs the apply thread saves
+  (`ClusterMemberAttrSet`'s attributes): so neither the fold definition nor the read's proof covers the buckets
+  `membersDecode` admits, without a plain premise no caller has. (3) The `**T` dispatch (and #85's `*[]*T`) cannot be
+  written in the model with Perennial's `reflect` (no `New`, `Zero`, `Value.Set`).
+- **Evidence.** `examples/axiomcx/memberencnil` (`TestPeerURLsNilVsEmpty`, `TestNotPlainNames`, against etcd's real
+  `json.Marshal` of `*Member` and `snapshotmeta.ReadMembers`, go1.27.3: pass); `models/jsoncodec/jsoncodec.go:636-637`;
+  Perennial `c01dcf33b` `Perennial/Code/reflect.toml`; `notes/recover-proof.md`, "B3 implementation (2026-12-04)".
+- **Proposed change.** (1) Decide the 2026-11-24 entry's (a) or (b) first; then `memberEnc` is defined at that
+  entry's rendering. (2) Wait for #85's T3a (escape decoding), after which the fold is defined over the full decoder.
+  (3) A Perennial change modelling `reflect.New`/`Zero`/`Value.Set` (and a slice grow) over `reflectcore`, or jsongen
+  per-target methods (`JSONModelUnmarshalPtr` on `*T` for `**T`; nothing found for `*[]*T` without a registry).
+- **Decision.** Pending (coordinator-E). Nothing applied.
 ## 2026-12-04: `grpcFieldsMd`'s `-bin` clause stated through the server's decoder (H2)
 
 - **Spec.** `grpcFieldsMd` (`Proof/google_golang_org/grpc/InvGrpcWire.lean`), and through it `callDeposit`,
@@ -15462,3 +15489,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `isNullB bs = false` (`null` takes the model's nil route, not the method); pre gains `isPkgInit membership`; post
     `memDecPost l mm` → `memDecPostT l st`.
 - **Decision.** The owner (session 94365971's brief, 2026-12-04): premise, not model change; internal specs.
+
+## 2026-12-04 — B3: `memberEnc` defined over a peer-URL nil flag, the member read's whole records over `memDecodeT`, `membersOf` the fold (recover-b3; decided, coordinator-E #50 7419009237)
+
+- **Specs** (trusted). `apply.MemberM` (`apply/MemberModel.lean`), `membership.memberAt` (`api/membership/Defs.lean`),
+  `apply.memberEnc` (`apply/RestModel.lean`, opaque), `membership.membersOf` (`InvRest.lean`, opaque), the axioms
+  `schema.membershipBackend.MustReadMembersFromBackend.wp_proof` (its spec's post) and, through them,
+  `MustSaveMemberToBackend.wp_proof`, `membersOfBk_empty`, `membersOf_decode`, `memberEnc_id_learner`, `ccValidOn`'s meaning.
+- **Defect.** The 2026-11-24 entry (`MustSaveMemberToBackend`'s post does not see the peer-URL slice's nil-ness: no
+  `memberEnc : MemberM → GoString` makes it true); the read's post gives only peer URLs and learner flags, where
+  `Recover` needs whole members; `memberEnc`/`membersOf` opaque, with three pure axioms on them.
+- **Evidence.** `examples/axiomcx/memberencnil`: `TestPeerURLsNilVsEmpty` (two renderings of one `MemberM`),
+  `TestMemberEncBDiff` (`membership.memberEncB` equals real `json.Marshal` of a `*Member` on 20000 random members,
+  go1.27.3); `membership.memberJson_eq_encB` (proved: the model's encoder is `memberEncB`).
+- **Change (before → after).** `notes/recover-proof.md`, "B3 (recover-b3, 2026-12-04): packet", items 1-6:
+  `MemberM` gains `peerNil`; `memberAt` gains `peerNil ↔ pu = nil`; `memberEnc mm := memberEncB mm.peerNil mm`; the
+  read's post: each record `l` at `id` with `memDecPostT l st`, `memDecodeT ⟨id,…⟩ (members[memberKey id]) = some st`;
+  `membersOf` the fold of `memDecodeT` and of `members_removed`'s keys (`membersOfBk_empty` proved; `membersOf_decode`
+  kept until the round trip over escaped strings is proved). Closes the 2026-11-24 entry with option (b) (#50 7404355989).
+- **Decision.** Option (b): coordinator-E, #50 7404355989. The exact statements, items 1-6: "OK to 1-6",
+  coordinator-E #50 7419009237, on condition of fresh axiom reviews before landing (done 2026-12-04:
+  `notes/axiom-review/member-readt-b3.md`, `member-save-b3.md`, both survive, with `TestMemberSaveReadT`, real save and
+  read through a real backend against a Go mirror of `memDecodeT`); the interim widening of `membersOf_decode` refused.
+  Implemented on `recover-b3/2026-12-04` (branch `b3-impl`): the read's post is `membersReadT mp bk` (InvRest.lean),
+  `membersRead` its consequence `membersReadT_read`; the removed-map conjunct of `membersOf_decode` is the theorem
+  `membersOf_decodeRm`. Item 6, `ccValidOn`: text unchanged, its meaning now over the defined `membersOf` (the fold).

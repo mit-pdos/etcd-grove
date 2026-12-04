@@ -125,7 +125,7 @@ theorem memBoot_one (U : BootURLs) (name : GoString) (id : w64) (ctxs : List (Li
   unfold memBoot bootGo.memMap
   rw [hm]
   simp only [LogEntry.toEntries, List.mapIdx_cons, List.mapIdx_nil, List.foldl_cons, List.foldl_nil,
-    LogEntry.toEntryM, hdec', membership.ccMemberAt, bootGo.ccMemberOf_memberJSON _ hpl]
+    LogEntry.toEntryM, hdec', membership.ccMemberAt, bootGo.ccMemberOf_memberJSON _ hpl rfl]
 
 end pure
 

@@ -65,7 +65,6 @@ axiom types.NewURLs.wp_proof
 axiom zap.Stack.wp_proof
 opaque apply.backendUnderQuota
 opaque apply.irrDecodeRest
-opaque apply.memberEnc
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque backend.readerStreams
@@ -86,7 +85,6 @@ opaque http.urlHostOk
 opaque http.urlOf
 opaque io.pipeW
 opaque lease.leasesNoExpiry
-opaque membership.membersOf
 opaque membership.peerURLsOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

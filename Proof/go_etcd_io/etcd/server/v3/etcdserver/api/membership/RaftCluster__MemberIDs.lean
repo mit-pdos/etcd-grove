@@ -152,7 +152,7 @@ theorem membership.RaftCluster.MemberIDs.wp_proof
       rw [hmm]
       exact hids key mm hmm
     iunfold membership.memberAt at Hown
-    icases Hown with ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩
+    icases Hown with ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus, %Hpn⟩
     rw [hkid]
     (try wp_auto)
     wp_apply wp_slice_literal (V := w64) [key]
@@ -169,6 +169,7 @@ theorem membership.RaftCluster.MemberIDs.wp_proof
       · ipureintro; exact Hnn
       iexists pu, cu
       iframe
+      try (ipureintro; exact Hpn)
     unfold forMapPostcondition
     iright; ileft
     isplitr
