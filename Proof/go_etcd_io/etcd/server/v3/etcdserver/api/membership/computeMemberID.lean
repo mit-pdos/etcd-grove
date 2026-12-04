@@ -58,7 +58,7 @@ theorem membership.computeMemberID.wp_proof
   ihave #Hbpk : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
   · iPkgInit
   -- `peerURLs.StringSlice()`
-  wp_apply (hSS peerURLs_ptr (DFrac.own 1) sl us Hplain) $$ [peerURLs] as %out ⟨-, Hout⟩
+  wp_apply (hSS peerURLs_ptr (DFrac.own 1) sl us Hplain) $$ [peerURLs] as %out ⟨-, Hout, -⟩
   · iframe #; iframe peerURLs
   (try wp_auto)
   -- `sort.Strings(peerURLstrs)`

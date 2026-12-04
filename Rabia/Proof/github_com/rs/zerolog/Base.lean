@@ -67,9 +67,6 @@ def levelString (lv : w8) : GoString :=
 def marshalSpec (f : GoFunc) : IProp GF :=
   iprop(∀ lv : w8, {{ ⌜lv ∈ fiveLevels⌝ }} (App (Val #f) (Val #lv)) {{ RET #(levelString lv); True }})
 
-instance marshalSpec_persistent (f : GoFunc) : Persistent (marshalSpec (GF := GF) f) := by
-  unfold marshalSpec; infer_instance
-
 /-- What `eventPool` holds (and its `New` returns): an `any` holding an `*Event` at `l`, with the
 event and its buffer owned. -/
 def eventElem (x : GoAny) : IProp GF :=
@@ -89,9 +86,6 @@ def zerologInit : IProp GF :=
     (∃ (ep : Loc) (f : GoFunc), globalAddr eventPool ↦□ ep ∗ ⌜f ≠ func.nil⌝ ∗
       sync.isPool ep f iprop(True) eventElem) ∗
     (∃ w : GoInterface, globalAddr _root_.Perennial.io.ioutil.Discard ↦□ w))
-
-instance zerologInit_persistent : Persistent (zerologInit (GF := GF)) := by
-  unfold zerologInit; infer_instance
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.github_com.rs.zerolog :=
   define_is_pkg_init zerologInit

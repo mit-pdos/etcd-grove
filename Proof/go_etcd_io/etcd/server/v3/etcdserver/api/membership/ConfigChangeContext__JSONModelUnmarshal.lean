@@ -66,9 +66,9 @@ theorem membership.ConfigChangeContext.JSONModelUnmarshal.wp_proof
     · iapply ownSlice_nil
     isplitl []
     · iapply ownSlice_nil
-    ipureintro; exact ⟨fun _ => trivial, fun _ => trivial⟩
+    ipureintro; exact ⟨fun _ => trivial, fun _ => trivial, by simp⟩
   iunfold membership.ccOwn at Hown
-  icases Hown with ⟨%sp, %sc, HID, HPU, HLRN, HNM, HCU, HPROM, Hps, Hcs, -⟩
+  icases Hown with ⟨%sp, %sc, HID, HPU, HLRN, HNM, HCU, HPROM, Hps, Hcs, %Hnil⟩
   try wp_auto
   iapply HΦ
   iframe Hd
@@ -90,7 +90,7 @@ theorem membership.ConfigChangeContext.JSONModelUnmarshal.wp_proof
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       · itrivial
-  ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+  ipureintro; exact ⟨rfl, rfl, rfl, rfl, Hnil.2.2⟩
 
 end proof
 

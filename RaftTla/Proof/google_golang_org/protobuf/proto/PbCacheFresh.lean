@@ -93,6 +93,10 @@ only levels already refreshed, or no cache at all:
   frozen or owned and written between sends (grpc's `ProtoMsg.send`, `InvGrpcBase.lean`, sends an owned
   message and gets it back): an owned message's own levels are levels of no frozen root, and its frozen
   sub-messages are read only after that `Size` refreshed them. No other model calls `UseCachedSize`.
+  (#81 K-a1, 2026-12-04) The same `codecV2.Marshal` is also translated with its body
+  (`Code/google_golang_org/grpc/encoding/proto.lean`) and proved over the cached specs
+  (`grpc.encoding.proto.codecV2__Marshal.wp_proof`: `SizePbOwned`/`SizePbFresh`, then the cached marshal
+  on the `ownCFresh`/`pbCacheFresh` they leave).
 **Kept complete by a gate**: `etc/cachedsize-check.py` (in `etc/gates.sh`) refuses a `UseCachedSize`
 use in translated code (`Code/` of every part, but protobuf-go's own), the models (`models/`, but
 protobuf-go's) or the specs (`cachedSizeOpts`) that is not in `etc/cachedsize-allow.txt`: a new one is

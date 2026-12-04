@@ -134,6 +134,24 @@ theorem memApply_addVoter (vs : GSet w64) (cm : ConfChangeM) :
   simp only [Option.bind_some]
   rw [cfgState_empty_ids, ite_eq_left Hsz]
 
+/-- (2026-12-04, raft boot-pending, session bp7) A v1 `AddNode` of a new voter at a simple
+membership: the voters with it, within the ids' bound. -/
+theorem memApply_addNew (vs : GSet w64) (cm : ConfChangeM) :
+    cm.type = W32 0 → cm.nodeId ≠ W64 0 → GMap.size (<[cm.nodeId := ()]> vs : GSet w64) < 2 ^ 62 →
+    memApply (.v1 cm) (Membership.simple vs) =
+      some (Membership.simple (<[cm.nodeId := ()]> vs)) := by
+  intro Hty H0 Hsz
+  apply memApply_simple
+  unfold ccStepB ccV2Of
+  simp only
+  rw [ccApplyM_single_simple]
+  have Hc : ({ Type' := cm.type, NodeId' := cm.nodeId } : ConfChangeSingleM) = addNodeCC cm.nodeId := by
+    rw [Hty]
+  rw [Hc, simpleM_cfgState_addNode vs ∅ cm.nodeId H0 (GMap.not_elem_of_empty _)
+    (fun k hk => absurd hk (GMap.not_elem_of_empty _))]
+  simp only [Option.bind_some]
+  rw [cfgState_empty_ids, ite_eq_left Hsz]
+
 theorem memApply_removeVoter (vs : GSet w64) (cm : ConfChangeM) :
     cm.type = W32 1 → cm.nodeId ≠ W64 0 → cm.nodeId ∈ vs →
     (GMap.delete cm.nodeId vs : GSet w64) ≠ ∅ → memValid (Membership.simple vs) →

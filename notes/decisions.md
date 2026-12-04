@@ -45160,3 +45160,117 @@ opaque, `TrustedCode` or premise added. Every file generated (scratch `pb37-h-ir
   retyped to `irrW<F>.C` first, `obtain ⟨c2', hc2⟩ : ∃ c2' : irrW<F>.C, c2' = c2`); `wp_if_destruct` substitutes a
   variable compared to a closed term (`k1` in `len(b) - before != k1`), so later lemmas take it as `_`; `subst` of
   `bs = irrEnc c₀` timed out at `whnf` (`rw` instead).
+
+## IRR step 2a: `apply.irrDecode` defined from `InternalRaftRequest`'s instance (2026-12-04 · #37 IRR · branch `pb37-irr2a/2026-12-04`, helper pb37-h-irr2a)
+
+Approved by coordinator-E (#37 7410469998, 7414013505, 7414077260) as a trusted-text change.
+
+- **The definition** (`apply/IrrModel.lean`, which also takes `IRRModel` and its sub-models out of
+  `InvRequest.lean`, unchanged): `irrDecode bs := (irrDecodeC bs).bind fun c => if irrRepr c then some
+  (irrOfC c) else none`. `irrDecodeC` is the instance's decoder, exact on every input
+  (`InternalRaftRequest.PbModelUnmarshal.spec`). `irrOfC : IrrC → IRRModel` reads the content field by
+  field (the KV requests through `txn.rangeOpOf`/`putOpOf`/`deleteOpOf`, the transaction through
+  `txnOfC`, a passed-on request as its presence). The opaque `irrDecodeRest` is deleted;
+  `irrDecode_utf8` follows from `irrDecodeC_valid` (a decoded content marshals) and
+  `utf8ValidB_of_pbcodec` (pbcodec's `utf8Valid` implies the repository's `utf8ValidB`).
+- **Why partial (`irrRepr`) and not `.map irrOfC`.** `IRRModel` with `internalRaftRequestIs` cannot hold
+  every content protobuf-go decodes: a `Compare` whose `Result`/`Target` is outside the enumeration, or
+  whose `TargetUnion` is of another target's kind (`compareUnionAt` has no case for it); a `RequestOp`
+  with no request (`requestOpIsW` has none); a `ClusterMemberAttrSet` without attributes
+  (`memberAttrSetIs` requires them); a key of `2 ^ 63 - 1` bytes or more (the predicates'
+  `sint.Z ksl.len < 2 ^ 63 - 1`; vacuous for bytes in memory, as a decoded key is copied from them). On
+  such a content `irrDecode` is `none`, though Go decodes it. Nothing a statement uses is lost: every
+  normal entry's data comes from `proto.MarshalIRR`, whose request satisfies the predicates; the old
+  opaque could only be consistent with `MustUnmarshalMessage`'s axiom by being `none` there too.
+- **`pbutil.MustUnmarshalMessage` split** into `specCC` (the `ConfChange` case) and `specIRR`, `spec` their
+  conjunction. `specCC` is proved (`wp_proofCC`, over `proto.UnmarshalConfChange`, raft's Link);
+  `specIRR` stays the trust boundary (`wp_proofIRR`), its premise now the definition above. The apply
+  package's `Apply` takes `specIRR` only (`pbutil_MustUnmarshalMessage+IRR`): the package's
+  assumptions do not include raft's, which `proto.UnmarshalConfChange` is stated under.
+- **Proving `specIRR` (not done; what it needs).** `proto.Unmarshal` at the type is the
+  `UnmarshalConfChange` template over `InternalRaftRequest.PbModelUnmarshal`. The heap bridge to
+  `internalRaftRequestIs` cannot start from the spec's `irrOwnC`: it holds each present sub-message
+  frozen (`<t>RoC`, its size cache in `pbMsg`'s invariant at `pbN`), while `txn.putRequestIs`,
+  `auth.userOptsIs` and `auth.ownPermW` name invariants of their own on the same cache (at
+  `nroot.@"txn.putSizeCache"`, `pbSizeCacheN`); `pbMsg`'s invariant cannot give them (its content ties
+  the cache to the flag, and the namespaces are disjoint), and these predicates are trusted text
+  (`proto.MarshalIRR`'s pre). The way through: a variant `PbModelUnmarshal.specDec` with the decoding
+  state `irrDecSt` as its post (the existing proof without its last `irrDecSt_freeze`), from which the
+  bridge allocates those invariants. It also needs the decoding states of `RangeRequest`,
+  `DeleteRangeRequest` and `Compare` to record that `RangeEnd` is `nil` when empty
+  (`CopyBytesOrNil`; the predicates' `esl = slice.nil ∨ e ≠ []`), which they do not today: a change to
+  those instances' `DecSt` and their `DecodeField`/`MergeFrom` proofs.
+
+## The freeze laws of owned replies, for grpc's K-a S6 (2026-12-04 · #37 for #81 · branch `pb37-frz/2026-12-04`, helper pb37-h-frz)
+
+grpc's S6 (#81 7421090393) needs, for each reply type a server hands out and each sub-message a reply holds
+(`grpc/lead6/FREEZE-LIST.md`), a law turning the instance's owned message into its frozen one:
+`<t>OwnC_freeze (l) (c) (E) : O.ownC l c ⊢ |={E}=> I.data.roC l c`. No trusted text, axiom, `sorry`, opaque,
+`TrustedCode` or premise added; no existing statement changed.
+
+- **Stated over the instance's exported predicates only** (Upamanyu's principle of 2026-12-04: a pre/post reaches
+  another component only through its exported predicates): the left side is `PbOwned`'s `ownC` field of the
+  type's `pb<T>O`, the right `PbModelC`'s `roC` of `pb<T>C.data`, not the concrete `putRespOwnC`/`putRespRoC`
+  (definitionally the same: each proof starts with `show`). The simp lemmas `pb<T>C_roC` turn the right side into
+  the concrete name where a client works with it.
+- **No premise.** An owned message already carries its own level's `ufWire` (in `<t>OwnP`) and its sub-messages
+  frozen (`PbOwned.lean`, amendment 1), so unlike the decoder's `<t>DecSt_freezeRo` the law needs no
+  `<t>UfValid`: it persists the struct's visible fields (`↦□`), its slices' cells (`ownSlice_persist`) and
+  allocates the hidden fields' invariant.
+- **`pbMsg_alloc_frac`** (`Proof/google_golang_org/protobuf/proto/PbMsgAllocFrac.lean`, new): `pbMsg_alloc` takes
+  the unknown fields at `↦*` (fraction 1), but `ownC` holds them at some fraction (`∃ du, … ↦*{du} c.uf`: a
+  request literal's are shared). `pbMsg` keeps them `↦*□`, which any fraction gives, and `state`, `sizeCache`,
+  `unknownFields` are still consumed whole, so the uniqueness argument of `pbMsg` (`MsgOut.lean`, `snapUfT`)
+  holds. A new module rather than beside `pbMsg_alloc` in `InvPbCore.lean`, which most of the tree imports.
+- **New modules, one per package** (`etcdserverpb/PbOwnFreeze.lean`, `mvccpb/PbOwnFreeze.lean`, QuePaxa's
+  `PbOwnFreeze.lean`), not the types' own files: those are imported by 23 (most replies) to 1172 (`PutResponse`)
+  modules each, which a new public theorem would rebuild. A client imports the package's `PbOwnFreeze`.
+- **What the list names that has no law**: `ResponseHeader` and `mvccpb.KeyValue` have no `PbOwned` (nor `PbModelC`)
+  instance: their owned form is the decoder's (`hdrDecSt`, `kvDecSt`), frozen by `hdrDecSt_freeze`/`kvDecSt_freeze`,
+  and a reply's `ownC` holds them frozen already. `ResponseOp`'s oneof wrappers have no instance either: they are
+  frozen inside `respOpURo`, which `respOpOwnC_freeze` carries over.
+- **Generated**: the bodies by a table (`pb37-h-frz/gen.py`: per type, the struct's field order for `rcases`, the
+  number of field equations, the fields to persist, the slices); `LeaseStatus` and `Empty` (an `OwnAt`/`OwnV` shape)
+  by hand. Pitfalls: a bare `iframe` framed the spatial sub-message hypotheses but left the `↦□` cells of the
+  intuitionistic context (name them); `iStructNamed` names `Event`'s field `Type'` (`Type` is a keyword).
+- **The requests (the list extended, #81 7422283723)**: the flat ones (no sub-message; `OwnC = ∃ sc, OwnAt`, the
+  byte fields' slices at some fraction, persisted) in `etcdserverpb/PbOwnFreezeReq.lean` (`Put`, `Range`,
+  `DeleteRange`, `Compaction`, `LeaseGrant`, `LeaseRevoke`, `LeaseTimeToLive`, `LeaseLeases`, `AuthUserGrantRole`,
+  `AuthRoleAdd`, `AuthEnable`, `Authenticate`), `authpb/PbOwnFreeze.lean` (`UserAddOptions`, `Permission`),
+  `wrapperspb/PbOwnFreeze.lean` (`StringValue`); generated (`gen.py`'s `flat`), each type's `pbSchemaOf … = []`
+  proved inline (most request files have no such lemma). `ufWire_toNil` (`PbMsgAllocFrac.lean`) is
+  `etcdserverpb`'s `ufWire_nilSchema` for the packages that do not import `etcdserverpb`.
+- **The requests with sub-messages** in `etcdserverpb/PbOwnFreezeTxn.lean` (`TxnRequest`, `RequestOp`, `Compare`,
+  `AuthUserAddRequest`, `AuthRoleGrantPermissionRequest`) and QuePaxa's `PbOwnFreeze.lean` (`ProposerMessage`,
+  `DecideRequest`, `Decisions`): their sub-messages are already frozen in `ownC`, as the replies'. `Compare`'s oneof
+  is held at some fractions (`cmpOwnV`'s `∃ dt db, cmpTUAt …`), frozen by `cmpTUAt_persistAny` (`cmpTUAt_persist`,
+  in `PbTxnRequest.lean`, takes it at `1`; the same proof at any fractions).
+- **Literal intro laws for `ResponseHeader` and `KeyValue`** (#81 7422887989): neither has a `PbOwned` instance, so
+  the owned predicate used is the decoder's (`hdrDecSt`, `kvDecSt`), which `hdrDecSt_freeze`/`kvDecSt_freeze` freeze
+  to the `roC` the replies hold them at. `hdrDecSt_intro`/`hdrRoC_intro` (`etcdserverpb/PbRespHeaderIntro.lean`) and
+  `kvDecSt_intro`/`kvRoC_intro` (`mvccpb/PbKeyValueIntro.lean`): from the struct's points-to with nil unknown fields
+  (`ownSlice_nil`, `ownSliceCap_nil`), at the content `hdrOfStruct v`/`kvOfStruct v k vl`; `kvDecSt_intro` takes the
+  key and value at `1` (as `kvDecSt` holds them), `kvRoC_intro` at any fraction (frozen directly).
+- **Not done: an empty `RangeEnd` decodes to nil** (`RangeRequest`, `DeleteRangeRequest`; same ask). protobuf-go's
+  `consumeBytesNoZero` (implicit presence) appends to nil, so the decoded slice is nil exactly when the content is
+  `[]` (`pbgen_core.py`'s note), but no decoded predicate records a slice's nil-ness (`rangeReqOwnV`'s
+  `∃ d, v.RangeEnd' ↦*{d} c.rangeEnd`, which `decC` is): stating it needs a new conjunct in the decoded state
+  (`decC`, not `ownC`, which a literal with `[]byte{}` also meets) and re-proving those types' `DecodeField`,
+  `Decode`/`Unmarshal` and `MergeFrom` (mergeBytes copies into a new non-nil slice when non-nil) against it.
+  Plan in `pb37-h-frz/READY.txt`.
+- **`TxnResponse`/`ResponseOp` literals** (#81 7423546228 (D)), `etcdserverpb/PbTxnResponseIntro.lean`: a reply built
+  bottom up, each member frozen first; `respOpURo_{range,put,delRange,txn}_intro` (a wrapper literal, its member's
+  `roC`, to the oneof frozen: `|==>`, the wrapper's field persisted), `respOpOwnC_intro`/`respOpRoC_intro`,
+  `txnRespOwnC_intro`/`txnRespRoC_intro` (stated over a content `t` with `v.Succeeded' = t.succeeded`, so no projection
+  of a literal `TxnRespC.mk` appears).
+- **Planned, not done: decoded states that say more than `ownC`** (#81 7422887989 (B), 7423546228 (C); IRR step 2a-ii
+  needs (B) for `Compare` too). Today `decC` is `ownC` for `RangeRequest`, `DeleteRangeRequest`, `Compare` and
+  `RangeResponse`, and `ownC` must hold of a literal, so it records neither a bytes field's nil-ness ((B): protobuf-go's
+  `consumeBytesNoZero` appends to nil, so a decoded empty `RangeEnd`/`Key` is nil) nor a slice at fraction 1 ((C): the
+  decoder's `rangeRespDecSt` owns `Kvs` at 1 with its capacity; `rangeRespDecSt_freeze` gives it up for `∃ ds`). One
+  change serves both: per type a decoded predicate `<t>DecC` (the owned form with the extra facts: nil-ness of the
+  implicit-presence bytes fields when empty; `Kvs` at `1` with `ownSliceCap`), `decC := <t>DecC` in the instance,
+  `<t>DecC ⊢ ownC` for `PbOwnedOk`'s first law and `decC_dec`, the freeze from the decoding state (`<t>DecSt_freeze`)
+  retargeted to `<t>DecC`, and the decoding state carrying the nil facts through `Reset` and each `DecodeField` case
+  (re-proving `DecodeField`, `Decode`, `Unmarshal`, the `CodecOk` closure, and `MergeFrom` where its post is `decC`).
+  The client then reads the facts by a law over `decC` (`decC l c ⊢ …`). Steps and files: `pb37-h-frz/READY-4.txt`.

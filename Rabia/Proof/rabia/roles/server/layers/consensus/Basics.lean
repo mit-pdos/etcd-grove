@@ -98,11 +98,6 @@ instance cons_rdW_persistent (γl : SrvNames) (γc : ConsNames) (s : Nat) :
 instance cons_pendOk_persistent_objOk (γ : Names) (o : ObjV) :
     Persistent (objOk (GF := GF) γ cf o) := by unfold objOk; infer_instance
 
-/-- (A missing law of `message`: unfolds `msgRep`.) A represented message's scalar fields. -/
-theorem cons_msgRep_fields (v : Msg) (m : MsgV) :
-    msgRep (GF := GF) v m ⊢ ⌜v.Type' = m.ty ∧ v.Phase' = m.phase ∧ v.Value' = m.value⌝ := by
-  unfold msgRep; iintro ⟨%h, -⟩; ipureintro; exact h
-
 /-- (A missing law of `message`: unfolds `msgRep`.) A represented message's object. -/
 theorem cons_msgRep_obj (v : Msg) (m : MsgV) (o : ObjV) (h : m.obj = some o) :
     msgRep (GF := GF) v m ⊢ ∃ ov, v.Obj' ↦□ ov ∗ objRep ov o := by

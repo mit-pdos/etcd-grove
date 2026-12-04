@@ -57,3 +57,23 @@ key (nothing writes it). The dropped clauses (local member, static cluster) only
 A Lean proof of either attack (they need a program that writes the membership buckets through the backend's specs
 after a bootstrap). The model fact B6′'s discharge needs (ids and peer URLs of `restModel` constant over committed
 extensions) was argued from the axiom's docstring, not proved.
+
+## Addendum (recover-proof, 2026-12-04): `Recover` refuted at a non-canonical peer-URL flag; narrowed
+
+Found while checking the proof plan of `Recover.wp_proof` against B3's definitions (not by an `axiom` run):
+`memberAt` (B3 item 2) has `peerNil = true ↔ pu = nil`, so a flagged member has no peer URLs, but the members clause
+did not say so of `mem'`, and `memberEnc mm = memberEncB mm.peerNil mm` reads the flag only on an empty list. With
+`mem'` = `mem` but one member's `peerNil := true` (its peer URLs non-empty), every premise holds (the buckets of
+`mem` are an image of `mem'`, B6′ compares peer URLs only), `Recover` loads a non-nil slice for that member, and the
+post `clusterMem c mem'` asks a nil one: the axiom gives `False`. A statement-level refutation, like attack 1/2
+above: no Go panic (Go has no flag), only an unsatisfiable post.
+
+**Narrowed** (ledger 2026-12-04, "`memBucketsOk`: the members' peer-URL nil flag canonical", branch
+`membucket-peernil/2026-12-04`): the members clause's per-member conjunct gains `mm.peerNil = true → mm.peerURLs =
+[]`, so `Recover.wp_proof` covers only canonical images. What gains the claim: `clusterImageOk_restModel.wp_proof`
+(still survives: the new conjunct of its conclusion is the theorem `restModel_peerCanon`, `RestPeerCanon.lean`,
+from `ccSet`'s `peerNil := v.isNull` with `strsOf .null = some []`, `ccZero`'s `true`/`[]`, `withAttrs` keeping both
+fields), and the hypotheses `bootClusterImageR.spec`, `Finalize`'s restart premise and `Recover.specFolded` (true for
+the same reason: their images are `restModel`'s). The `peerNil = false`, empty-list case is the other half of
+`memberAt`'s iff: it needs the members read to say an encoded `[]` decodes non-nil (item 2, on
+`recover-proof/2026-12-04`, a separate addendum to `member-readt-b3.md`).

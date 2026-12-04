@@ -643,7 +643,6 @@ noncomputable def mkCtx : Ctx S N reps where
           obtain ⟨a', ha', hal⟩ := List.any_eq_true.mp h
           exact hLU ⟨a', ha', by simpa using hal⟩
 
-theorem mkCtx_ord : (mkCtx hI hrep).ord = S.ord N (recMaxC (recAcks reps)) := rfl
 /-- The fast path's paths (F2's fix): a command `R[0]` reported before the fast-chosen `x`, of
 its key, is before `x` in the leader's order. -/
 theorem F2_fast {r0 : Nat × Report} (hr0 : r0 ∈ recU (recAcks reps)) {x : CmdId}

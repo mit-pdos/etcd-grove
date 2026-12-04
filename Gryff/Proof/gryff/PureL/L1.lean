@@ -27,11 +27,6 @@ variable [GrN]
 theorem Op.rank_le (o : Op) : o.rank ≤ 1 := by
   unfold Op.rank; split <;> omega
 
-theorem Op.rank_read {o : Op} (h : o.rank ≠ 0) : o.inp = .read := by
-  unfold Op.rank at h; split at h
-  · assumption
-  · exact absurd rfl h
-
 /-- **L1 for writes**: a write's `WriteTag` is above the frontier at its creation.
 
 Proof: from the write-record invariant `WInv` (`PureL/WRec.lean`, `l1_write_of_inv`). Paper: the tag is `(ts + 1, cid, 0)` with `ts` the maximum of two `Write1Reply`s'

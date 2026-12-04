@@ -67,13 +67,14 @@ theorem advance_complete (γ : NodeNames) (rn : Loc) (id : w64) (ds : List Entry
   obtain ⟨Hstor, Hunst, Hdel⟩ := Hrs
   iunfold advanceP at HP
   icases HP with ⟨%d', %ce', %es', %p', %Hn, Hdlv, Hrof', Hrcpt, Hpay, Hback, #HA⟩
+  obtain ⟨Hn, Hnb⟩ := Hn
   icases bw_back γ rs.bw (rs.dur, rs.role) $$ Hbw Hback with ⟨Hdur, Hbw1, #Hfr, Hfree⟩
   ihave %Heq := dghostVar_agree _ _ _ _ _ $$ Hrof Hrof'
   simp only [Prod.mk.injEq] at Heq
   obtain ⟨rfl, rfl, rfl, rfl, HL⟩ := Heq
   -- the driver's lower bound, against `run`'s authority
   iunfold runCfg at Hcfg
-  icases Hcfg with ⟨%Hm0, Hdlm, #Hdk, %ca_r, Hcap_r, Hcam, %Hinv, #Hinv2⟩
+  icases Hcfg with ⟨%Hm0, Hdlm, #Hdk, %ca_r, Hcap_r, Hcam, %Hinv, #Hinv2, %Hbpc⟩
   iunfold dlvLb at Hlb
   icases Hlb with ⟨#Hlb, -⟩
   ihave %Hpfx := mono_list_auth_lb_valid _ _ _ _ $$ Hdlm Hlb
@@ -101,7 +102,7 @@ theorem advance_complete (γ : NodeNames) (rn : Loc) (id : w64) (ds : List Entry
           · ipureintro; exact ⟨Hmd, Hflw, Hpre, Hsnm⟩
           iexists ca_r
           iframe Hcap_r Hcam Hinv2
-          ipureintro; exact Hinv
+          ipureintro; exact ⟨Hinv, Hbpc⟩
         isplitr
         · ipureintro; intro h; rw [Hmd, hd] at h; cases h
         simp only [loanReq, hd, capAns, Bool.false_eq_true, ↓reduceIte]
@@ -132,13 +133,21 @@ theorem advance_complete (γ : NodeNames) (rn : Loc) (id : w64) (ds : List Entry
             rcases Nat.le_total ca_r n with h' | h'
             · rw [Nat.max_eq_right h']; omega
             · rw [Nat.max_eq_left h'] at h ⊢; exact Hinv.2 h
-          rcases Nat.le_total ca_r n with h' | h'
-          · rw [Nat.max_eq_right h', Hrd]
-            iapply cfgKeepIn_trans γ.raft γ.mode rs.delivered rs.capplied ca_r n rs.cfg Hinv.1 h'
-            isplitl []
-            · iExactEq Hinv2; rfl
-            rw [Hdel]; iExactEq HAn; rfl
-          · rw [Nat.max_eq_left h']; iexact Hinv2
+          isplitl []
+          · rcases Nat.le_total ca_r n with h' | h'
+            · rw [Nat.max_eq_right h', Hrd]
+              iapply cfgKeepIn_trans γ.raft γ.mode rs.delivered rs.capplied ca_r n rs.cfg Hinv.1 h'
+              isplitl []
+              · iExactEq Hinv2; rfl
+              rw [Hdel]; iExactEq HAn; rfl
+            · rw [Nat.max_eq_left h']; iexact Hinv2
+          -- (session bp7) a boot-pending node: the driver's view boot-pending, so not passed
+          ipureintro
+          intro hb
+          obtain ⟨hd', he, hv⟩ := Hbpc hb
+          have hn : n ≤ ca_r := Hnb rfl hv
+          rw [Nat.max_eq_left hn]
+          exact ⟨hd', he, hv⟩
         isplitr
         · ipureintro; intro _; rw [Hdn]; exact Nat.le_max_right _ _
         simp only [loanReq, loanCfg, hd, ↓reduceIte, capAns]
@@ -206,7 +215,7 @@ theorem advance_complete (γ : NodeNames) (rn : Loc) (id : w64) (ds : List Entry
         · ipureintro; exact ⟨Hmd, Hflw, by rw [← Hsl]; exact Hpre, Hsnm⟩
         iexists ca_r
         iframe Hcap_r Hcam Hinv2
-        ipureintro; exact Hinv
+        ipureintro; exact ⟨Hinv, Hbpc⟩
       rw [loanCfg_static hd]
       imodintro
       isplitl [Hrn Hcfg Hdlv Hrof Hrof' Hrcpt Hdur Hbw1 Hfree]

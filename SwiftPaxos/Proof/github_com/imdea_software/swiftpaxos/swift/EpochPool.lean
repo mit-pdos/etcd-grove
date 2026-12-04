@@ -231,14 +231,6 @@ theorem swift.epochPool_borrow (n : swift.EpN) (v : swift.EpV) (Q : Qp) (γp : G
   iintro Hs
   iframe
 
-/-- `stopDescs`' ghost step: from the run loop's pool and the shares the stopped goroutines
-handed in (one per outstanding loan), the stopped epoch. -/
-theorem swift.epochRun_stopped (n : swift.EpN) (v : swift.EpV) (Q : Qp) (γp : GName) (q0 : Qp)
-    (L : GMap Nat Qp) :
-    swift.epochPool n v Q γp q0 L ∗ ([∗map] _i ↦ q ∈ L, swift.epochShare n v q) ⊢
-      swift.epochStopped n v Q :=
-  swift.epochPool_stopped n v Q γp q0 L
-
 end laws
 
 end Perennial.github_com.imdea_software.swiftpaxos

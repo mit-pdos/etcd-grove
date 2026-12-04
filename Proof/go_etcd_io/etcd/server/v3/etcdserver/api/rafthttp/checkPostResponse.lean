@@ -116,7 +116,7 @@ theorem rafthttp.checkPostResponse.wp_proof
   iunfold http.respAt at Hresp
   icases Hresp with ⟨#Hst, ⟨%rhm, %rhs, #Hrhf, #Hrh, %Hrhd⟩, #Hbody, %Hrdnn⟩
   iunfold http.reqOwn at Hreq
-  icases Hreq with ⟨%qhm, #Hqhf, Hqh, Hqrest⟩
+  icases Hreq with ⟨%qhm, #Hqhf, Hqh, Hqrest, -⟩
   ihave #Htyp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
   ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []

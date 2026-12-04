@@ -217,7 +217,10 @@ apply_Apply: @
 apply_uberApplier__Apply: @
 # The apply thread's trust boundary (`axiom … .wp_proof`), see InvApplier.lean: names-only
 # callees (zap, the alarm store, ...).
-pbutil_MustUnmarshalMessage:
+# (#37 IRR step 2a, 2026-12-04) the `ConfChange` case proved over raft's `proto.Unmarshal` (raft's Link);
+# the `InternalRaftRequest` case the trust boundary (`wp_proofIRR`)
+proto_UnmarshalConfChange: @
+pbutil_MustUnmarshalMessage: proto_UnmarshalConfChange
 # (D43 M5e, 2026-10-26) `applyConfChange`, with its body (it was the trust boundary until
 # then); the membership backend's three writers and reader are the trust boundary (their
 # contracts over the rest model, storage/schema/membershipBackend__*.lean).
@@ -954,7 +957,8 @@ raftpb_ConfChange__GetType: @
 # (#24 J2 batch 2b, 2026-11-24) membership's generated `JSONModelUnmarshal` of a `*ConfigChangeContext`
 # (jsongen, `json_model_gen.go`), over jsoncodec's decoders (dsverify-lab's, `Net/Proof/models_lab/jsoncodec/`),
 # and `json.Unmarshal` over the model's proved `Unmarshal` (a trust boundary, D43 M4, until then).
-membership_jdec_S_string: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.String.wp
+membership_jsonSetErr:
+membership_jdec_S_string: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp membership_jsonSetErr
 membership_jdecMember_ConfigChangeContext: =_root_.Perennial.models_lab.jsoncodec.Uint.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.Bool.wp membership_jdec_S_string
 membership_jdec_ConfigChangeContext: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp membership_jdecMember_ConfigChangeContext
 ConfigChangeContext__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp membership_jdec_ConfigChangeContext
@@ -964,11 +968,14 @@ RaftCluster__ValidateConfigurationChange: json_Unmarshal raftpb_ConfChange__GetN
 # which the encoding/json model's element dispatch calls for a `**Member` or a slice of `*Member`
 Member__JSONModelScan: =_root_.Perennial.models_lab.jsoncodec.Scan.wp
 # and its `JSONModelUnmarshal` (the decoder of a `Member`'s JSON, as a `ConfigChangeContext`'s above)
-membership_jdecMember_Member: =_root_.Perennial.models_lab.jsoncodec.Uint.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.Bool.wp membership_jdec_S_string
-membership_jdec_Member: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp membership_jdecMember_Member
+membership_jdecMember_Member: =_root_.Perennial.models_lab.jsoncodec.Uint.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.Bool.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp =_root_.Perennial.models_lab.jsoncodec.SkipSpace.wp =_root_.Perennial.models_lab.jsoncodec.FoldEq.wp membership_jsonSetErr membership_jdec_S_string
+membership_jdec_Member: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp membership_jsonSetErr membership_jdecMember_Member
 Member__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp membership_jdec_Member
 # `json.Unmarshal` into a `**Member` (`snapshotmeta.ReadMembers`), over the model's element dispatch
 json_UnmarshalMemberPtrPtr: =_root_.Perennial.encoding.json.Unmarshal.wp Member__JSONModelUnmarshal Member__JSONModelScan
+# (#85 imb leg, h18, 2026-12-04) `json.Unmarshal` into a nil `*[]*Member` (`getClusterFromRemotePeers`), the slice
+# route, of bytes whose elements do not get the decoder stuck (`membersElemsOk`)
+json_UnmarshalMembers: =_root_.Perennial.encoding.json.Unmarshal.wp Member__JSONModelUnmarshal Member__JSONModelScan
 # (2026-10-26) the interceptors' membership checks (the trust boundary of unit P3b until then),
 # over the cluster's lock invariant (`rcLockInv`; D43 M4: `IsLocalMemberLearner` at any side
 # condition, `rcLockInvG`, the fork's: no panic for a removed local member)
@@ -1024,6 +1031,12 @@ membership_NewMember: membership_computeMemberID membership_newMember
 membership_RaftCluster__MemberIDs: sort_Sort types_IDSlice__Len types_IDSlice__Less types_IDSlice__Swap
 membership_RaftCluster__genID: membership_RaftCluster__MemberIDs binary_bigEndian__PutUint64 binary_bigEndian__Uint64 =_root_.Perennial.crypto.sha1.wp_Sum
 membership_NewClusterFromURLsMap: membership_NewCluster membership_NewMember membership_RaftCluster__genID
+# (#85, 2026-12-04) the cluster built from the remote peers' members (`getClusterFromRemotePeers`'s
+# `NewClusterFromMembers(lg, id, membs)`), over `NewCluster` of no option
+membership_ClusterOptions__applyOpts+None:
+membership_newClusterOpts+None: membership_ClusterOptions__applyOpts+None
+membership_NewCluster+None: membership_newClusterOpts+None
+membership_NewClusterFromMembers: membership_NewCluster+None
 membership_RaftCluster__MemberByName: Member__Clone
 etcdserver_isMemberBootstrapped: ?
 etcdserver_bootstrapNewClusterNoWAL: config_ServerConfig__VerifyBootstrap membership_WithMaxLearners membership_NewClusterFromURLsMap membership_RaftCluster__MemberByName config_ServerConfig__BootstrapTimeoutEffective etcdserver_isMemberBootstrapped config_ServerConfig__ShouldDiscover types_ID__String fmt_Errorf
@@ -1096,6 +1109,19 @@ membership_RaftCluster__MemberIDs+Mem: ?
 Member__Clone+Vals:
 membership_RaftCluster__MemberByName+Mem: Member__Clone
 membership_RaftCluster__Member+Mem: Member__Clone+Vals
+# (#85 imb leg, 2026-12-04, notes/bootstrap-imb-leg.md P1) the owned cluster's `Members()` with its clones'
+# values (over `Clone.specVals` and `Less.specVals`), and `getRemotePeerURLs` over it (`isMemberBootstrapped`'s
+# first callee; not linked into `bootstrap`: `isMemberBootstrapped` stays a pending hypothesis)
+MembersByID__Less+Vals:
+membership_RaftCluster__Members+OwnedVals: Member__Clone+Vals sort_Sort MembersByID__Len MembersByID__Less+Vals MembersByID__Swap
+getRemotePeerURLs: membership_RaftCluster__Members+OwnedVals =_root_.Perennial.sort.wp_Strings
+# (#85 imb leg P2, 2026-12-04) the owned cluster's `Member(id)` (`isMemberBootstrapped`'s `rcl.Member(id)`)
+membership_RaftCluster__Member+Owned: Member__Clone
+# (#85 imb leg, h18, 2026-12-04) `getClusterFromRemotePeers` (a `GET /members` to each peer over the approved T1
+# `ClientGet`, the body read with D1's `ReadAll_resp_spec`, decoded by the slice route) and `isMemberBootstrapped`
+# over a network contract (`specNet`); `bootstrap` still takes `isMemberBootstrapped.spec` (`?` above)
+getClusterFromRemotePeers: =http.ClientGet_ok =http.ReadAll_resp_ok =http.RespClose_ok json_UnmarshalMembers =http.HeaderGetPtr_ok types_IDFromString membership_NewClusterFromMembers fmt_Errorf
+etcdserver_isMemberBootstrapped+Net: getRemotePeerURLs getClusterFromRemotePeers membership_RaftCluster__MemberByName membership_RaftCluster__Member+Owned
 bootstrappedWAL__MemoryStorage+Fresh: =srvApi_wp_NewMemoryStorage
 bootstrapRaftFromCluster: membership_RaftCluster__MemberByName+Mem membership_RaftCluster__Member+Mem json_MarshalMemberPtr types_ID__String_ptr types_ID__String membership_RaftCluster__ID zap_String zap_Logger__Info zap_Logger__Panic zap_Error bootstrappedWAL__MemoryStorage+Fresh raftConfig
 bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bootstrapRaftFromWAL

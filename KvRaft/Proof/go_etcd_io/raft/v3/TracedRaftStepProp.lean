@@ -222,8 +222,8 @@ theorem ghost_stepProp (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s : 
     icases Hm with ⟨%Hd, #HM, #Hfr⟩
     iframe HM Hfr
     ipureintro
-    obtain ⟨HD, hc, HI⟩ := Hd
-    refine ⟨HD, hc, ?_⟩
+    obtain ⟨HD, HI⟩ := Hd
+    refine ⟨HD, ?_⟩
     have hrr : (rOf s g).p.role = .leader := hrole'
     have Hpb : propBatch (rOf s g) ents cs = (ents, pciR s) :=
       propConf_noConf' _ _ _ _ ents cs hct hnc

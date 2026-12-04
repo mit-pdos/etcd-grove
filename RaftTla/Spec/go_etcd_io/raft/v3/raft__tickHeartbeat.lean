@@ -54,6 +54,11 @@ abbrev raft.tickHeartbeat.spec : Prop :=
   -- (2026-10-14, stage B7 part 2) in either ghost mode (`raft.Step.spec`'s)
   -- (2026-10-25, T-M M2b) a pre-candidate's campaign guard (until then no pre-candidate)
   md.Guard s →
+  -- (2026-12-04, raft boot-pending route (A)) the configuration tie (`raft.Step.spec`'s, `GMode.Tie`;
+  -- until then `ownStepGhost`'s); (session bp6) the tie itself, not the struct's configuration (a
+  -- boot-pending follower ticks `tickHeartbeat` too: `TickFnOk` does not tie the function to the role).
+  -- Its `MsgBeat` step runs at a leader, where the tie gives the configuration.
+  md.Tie c s →
   -- (2026-11-09, Q8 stage 0 of `notes/trace-validation-plan.md`, until 2026-11-10, slice 12: the
   -- premise `s.gh.tr = none`) each `Step` takes the caller's resources through its gates
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗

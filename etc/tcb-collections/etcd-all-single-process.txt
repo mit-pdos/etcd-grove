@@ -26,7 +26,6 @@ axiom Perennial.runtime.initFuncsOk
 axiom RangeRequest.String.wp_proof
 axiom addrClaim
 axiom addrUnclaimed
-axiom apply.memberEnc_id_learner
 axiom auth.NewAuthStore.wp_proof
 axiom auth.newTokenProviderJWT.wp_proof
 axiom backend.newBoltLoggerZap.wp_proof
@@ -74,10 +73,8 @@ axiom lease.Lease.expired.wp_proof
 axiom membership.RaftCluster.Recover.wp_proof
 axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
-axiom membership.membersOfBk_empty
-axiom membership.membersOf_decode
 axiom os.Getpagesize.wp_proof
-axiom pbutil.MustUnmarshalMessage.wp_proof
+axiom pbutil.MustUnmarshalMessage.wp_proofIRR
 axiom probing.NewHandler.wp_proof
 axiom probing.NewProber.wp_proof
 axiom promSrvMetrics
@@ -120,8 +117,6 @@ axiom v3alarm.NewAlarmStore.wp_proof
 axiom zap.Stack.wp_proof
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
-opaque apply.irrDecodeRest
-opaque apply.memberEnc
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
@@ -144,7 +139,6 @@ opaque http.urlHostOk
 opaque http.urlOf
 opaque io.pipeW
 opaque lease.leasesNoExpiry
-opaque membership.membersOf
 opaque membership.peerURLsOk
 opaque mvcc.kvEncode
 opaque prometheus.vecLabels
