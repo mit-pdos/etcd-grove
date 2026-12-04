@@ -14806,3 +14806,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retired).
 - **Decision.** Approved by coordinator-E, #50 7399957543 (the restatement of
   `notes/axiom-review/semver-parse.md`, verbatim).
+## 2026-12-04: `grpcFieldsMd`'s `-bin` clause stated through the server's decoder (H2)
+
+- **Spec.** `grpcFieldsMd` (`Proof/google_golang_org/grpc/InvGrpcWire.lean`), and through it `callDeposit`,
+  `callHeadIs`, `grpcCliP` (`InvGrpcCallLib.lean`) and the client-transport definitions over `grpcCliP`
+  (`InvGrpcCliConn.lean`'s `cliSent`, `cliWireLk`).
+- **Defect.** At a non-reserved `-bin` key it asked `fieldVals fs k = (mdVals md k).map b64Raw`. The server
+  (`operateHeaders`' `decodeMetadataHeader`) stores `binHdrDec v` (padded `StdEncoding` when `len v % 4 = 0`, else
+  `RawStdEncoding`, lenient on trailing bits): for `v = "AA=="` (or `"AB"`) it stores `[0]` and `b64Raw [0] = "AA"`.
+  `grpcCliP` does not exclude such a head, so no metadata met `grpcFieldsMd fs _`, the deposit's `□ P.Md a md` was
+  unreachable and the server could not dispatch (`call_dispatch`, #81 stage A9). The design's H2
+  (`S32-DESIGN.md` §4.4).
+- **Evidence.** `models/grpc/model_transport.go` (`operateHeaders`, `decodeMetadataHeader`, `decodeBinHeader`);
+  `grpcHdr.binHdrDec`'s definition; `sa6/H2-PROPOSAL.md` of the grpc track.
+- **Change.** The clause becomes `(fieldVals fs k).map grpcHdr.binHdrDec = (mdVals md k).map some` (what the server
+  computes; `grpcHdr.binHdrDec` moves, unchanged, from `HeaderFields.lean` to `InvGrpcWire.lean`, which states it).
+  The server meets it (`ohRun_md`, `InvGrpcSrvRead.lean`); a client that writes `b64Raw d` meets it by
+  `binHdrDec_b64Raw` (`binHdrDec (b64Raw d) = some d`, from `Proof/encoding/base64/RoundTrip.lean`). No proof
+  unfolds `grpcFieldsMd` (`etc/importers.py --uses grpcFieldsMd`): nothing to re-prove.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), option 1 of H2-PROPOSAL.md, 2026-12-04, after the W5
+  owner (#84) was told.
