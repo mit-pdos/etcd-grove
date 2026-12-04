@@ -280,7 +280,7 @@ mode's configuration has none). -/
 theorem RnCfgInBasic.learners {γ : RaftNames} {id : w64} {rs : RNState} {c : CfgM} (Hc : RnCfgInBasic γ id rs)
     (Hm : (rs.mode.isDyn = false → CfgStatic γ c) ∧ (rs.mode.isDyn = true → rs.cfg.cfg = c)) :
     c.learners = ∅ := by
-  rw [← Hm.2 Hc.2.2.2.1]; exact Hc.2.2.2.2
+  rw [← Hm.2 Hc.2.2.2.1]; exact Hc.2.2.2.2.1
 
 /-- A tick's end relation keeps the read-index requests and queues no `MsgSnap`: a campaign's votes,
 a leader's heartbeats. -/
@@ -370,12 +370,13 @@ theorem ownStepGhost_cfgStatic (γ : RaftNames) (md : GMode) (c : CfgM) (id : w6
     ipureintro; intro h; cases h
 
 /-- (2026-11-24) **The configuration, by mode**: statically `CfgStatic`; dynamically the ghost
-state's (`ghostRestM`'s `g.cfg.cfg = c`, `g.cfg` the node's `rs.cfg`). -/
-theorem ownStepGhost_cfgScope (γ : RaftNames) (rs : RNState) (fp : List EntryM) (ds : DecMap)
-    (c : CfgM) (id : w64) (s : NState) :
-    ownStepGhost (GF := GF) γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) c id s ⊢
+state's (`g.cfg` the node's `rs.cfg`: (2026-12-04, route (A)) the `RawNode`'s tie `Ht`, until then
+`ghostRestM`'s `g.cfg.cfg = c`). -/
+theorem ownStepGhost_cfgScope (γ : RaftNames) (rs : RNState) {gc : CCState} (fp : List EntryM) (ds : DecMap)
+    (c : CfgM) (id : w64) (s : NState) (Ht : RNTie γ rs gc c s) :
+    ownStepGhost (GF := GF) γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) c id s ⊢
       ⌜(rs.mode.isDyn = false → CfgStatic γ c) ∧ (rs.mode.isDyn = true → rs.cfg.cfg = c)⌝ ∗
-      ownStepGhost γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) c id s := by
+      ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) c id s := by
   cases hm : rs.mode with
   | static =>
     iintro H
@@ -385,21 +386,8 @@ theorem ownStepGhost_cfgScope (γ : RaftNames) (rs : RNState) (fp : List EntryM)
     exact ⟨fun _ => Hcfs rfl, fun h => by cases h⟩
   | dyn dec c0 h0 h1 =>
     iintro H
-    iunfold ownStepGhost at H
-    icases H with ⟨Hg, Hr⟩
-    iunfold ghostRest at Hr
-    icases Hr with ⟨Hn, Hm, Hr⟩
-    simp only [RNMode.toG, ghostRestM]
-    icases Hm with ⟨%HC, Hm⟩
-    isplitr
-    · ipureintro; exact ⟨fun h => (by cases h), fun _ => HC.2.1⟩
-    iunfold ownStepGhost
-    iframe Hg
-    iunfold ghostRest
-    iframe Hn Hr
-    simp only [ghostRestM]
-    iframe Hm
-    ipureintro; exact HC
+    iframe H
+    ipureintro; exact ⟨fun h => (by cases h), fun _ => (Ht (by rw [hm]; rfl)).1⟩
 
 /-- The progress map's halves agree, and track the configuration's ids. -/
 theorem ownRaftPhysC_trkDoms (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) :
@@ -418,8 +406,8 @@ theorem ownRaftPhysC_trkDoms (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s :
 (the dynamic model's invariant `RInv`, `full`: `FullOk base0 fp`). -/
 theorem ownStepGhost_fp_nil (γ : RaftNames) (rs : RNState) (fp : List EntryM) (ds : DecMap)
     (c : CfgM) (id : w64) (s : NState) (hd : rs.mode.isDyn = true) (hb : s.logst.prev = base0) :
-    ownStepGhost (GF := GF) γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) c id s ⊢
-      ⌜fp = []⌝ ∗ ownStepGhost γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) c id s := by
+    ownStepGhost (GF := GF) γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) c id s ⊢
+      ⌜fp = []⌝ ∗ ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) c id s := by
   cases hm : rs.mode with
   | static => rw [hm] at hd; cases hd
   | dyn dec c0 h0 h1 =>
@@ -432,7 +420,7 @@ theorem ownStepGhost_fp_nil (γ : RaftNames) (rs : RNState) (fp : List EntryM) (
     icases Hm with ⟨%HC, Hm⟩
     isplitr
     · ipureintro
-      have Hf := HC.2.2.full
+      have Hf := HC.2.full
       have h1 := Hf.1
       simp only [rOf] at h1
       rw [show (toPState s).base = s.logst.prev from rfl, hb, base0_index] at h1
@@ -464,12 +452,12 @@ theorem ownRawNodeAt_fp_nil (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState
     · ipureintro; intro _; subst Hps Hfp
       exact ⟨rfl, (Hscope rfl).2.2.2.2.2.1⟩
     unfold ownRawNodeAt
-    iexists s, cf, fp, ds, rnv, sv, hprev, steps
+    iexists s, cf, fp, ds, rnv, sv, hprev, steps, gc
     iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist
       Hledger Hdur Hrntr Hsc Hdd
     ipureintro
     exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok, Htrm, Hstor, Hpvoff, Hrs_out,
-      Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hps, Hip⟩
+      Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hcftie, Hps, Hip⟩
 
 /-- (antithesis parity B1) The node constant's tie across a step in the basic scope: pre-vote and
 check-quorum off at both ends, `stepDownOnRemoval` kept (`hsdr`), the constant kept (`hk`). -/
@@ -483,7 +471,8 @@ the same, and (antithesis parity B1) `stepDownOnRemoval` and the node constant k
 theorem rnScopeAt_keepIf {γ : RaftNames} {id : w64} (sc : Bool) (rs rs' : RNState) (s s' : NState)
     (H : sc = true → RnScopeBasic rs s → RnScopeBasic rs' s') (hst : s'.logst.storage = s.logst.storage)
     (hsdr : sc = true → s'.sdr = s.sdr)
-    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg := by exact ⟨rfl, rfl⟩)
+    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg ∧ (rs.bpend = false → rs'.bpend = false) :=
+      by exact ⟨rfl, rfl, fun h => h⟩)
     (hk : rs'.k = rs.k := by rfl) :
     rnScopeAt (GF := GF) γ id (basicScope sc) rs s ⊢ rnScopeAt γ id (basicScope sc) rs' s' := by
   cases sc with

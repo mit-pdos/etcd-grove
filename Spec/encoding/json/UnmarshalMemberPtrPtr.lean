@@ -1,14 +1,18 @@
 /-
 `json.Unmarshal(data, &m)` into a `**membership.Member` (`snapshotmeta.ReadMembers`'s
 `json.Unmarshal(v, &m)`, `read.go:54-70` at the etcd pin: `m := &Member{ID: memberID}`), of bytes
-whose decoding the model knows (`membership.memDecode`, the subset `JsonDec.lean` describes, from the
-`Member` `*m` holds, its URL slices nil) to `mm`: no error, `m` unchanged (a non-nil `*m` is decoded
-into, merging), and `*m` holds `mm` (its URL slices fresh). Proved through the encoding/json model's
+that decode without error (`membership.memDecodeT`, the total decoder of `JsonDecMemberT.lean`, from the
+`Member` `*m` holds, its URL slices nil) to `st`, and are not `null` (which the model's pointer route
+decodes as nil, without the method): no error, `m` unchanged (a non-nil `*m` is decoded into, merging),
+and `*m` in state `st` (`memDecPostT`: its URL slices as decoded, nil where the bytes left them nil).
+(Until json-member2, 2026-12-04: `memDecode`'s subset; `isPkgInit membership` added then.) Proved through the encoding/json model's
 element dispatch, its pointer route (`Proof/encoding/json/UnmarshalMemberPtrPtr.lean`). Lean-first.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.JsonDecMember
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.JsonDecMemberT
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Init
+public import Proof.encoding.json.Elems
 public import Proof.encoding.json.Base
 
 @[expose] public section
@@ -33,15 +37,18 @@ open go_etcd_io.etcd.server.v3.etcdserver.api in
 /-- See the file header. -/
 abbrev encoding.json.UnmarshalMemberPtrPtr.spec : Prop :=
   ∀ (sl : GoSlice) (dq : DFrac) (bs : List w8) (q l : Loc) (v : membership.Member)
-    (mm : apply.MemberM),
+    (st : membership.MemSt),
   v.RaftAttributes'.PeerURLs' = slice.nil → v.Attributes'.ClientURLs' = slice.nil →
-  membership.memDecode (membership.memberM0 v) bs = some mm →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.json ∗ sl ↦*{dq} bs ∗ q ↦ l ∗ l ↦ v }}
+  membership.memDecodeT (membership.memberM0 v) bs = some st →
+  _root_.Perennial.encoding.json.isNullB bs = false →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.json ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
+      sl ↦*{dq} bs ∗ q ↦ l ∗ l ↦ v }}
     (App (App (Val (@! _root_.Perennial.encoding.json.Unmarshal)) (Val #sl))
       (Val #(interface.mkOk (go.GoType.PointerType (go.GoType.PointerType membership.Member.ty))
         #q)))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ sl ↦*{dq} bs ∗ q ↦ l ∗
-      membership.memDecPost l mm }}
+      membership.memDecPostT l st }}
 
 end spec
 

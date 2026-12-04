@@ -954,7 +954,8 @@ raftpb_ConfChange__GetType: @
 # (#24 J2 batch 2b, 2026-11-24) membership's generated `JSONModelUnmarshal` of a `*ConfigChangeContext`
 # (jsongen, `json_model_gen.go`), over jsoncodec's decoders (dsverify-lab's, `Net/Proof/models_lab/jsoncodec/`),
 # and `json.Unmarshal` over the model's proved `Unmarshal` (a trust boundary, D43 M4, until then).
-membership_jdec_S_string: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.String.wp
+membership_jsonSetErr:
+membership_jdec_S_string: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp membership_jsonSetErr
 membership_jdecMember_ConfigChangeContext: =_root_.Perennial.models_lab.jsoncodec.Uint.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.Bool.wp membership_jdec_S_string
 membership_jdec_ConfigChangeContext: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp membership_jdecMember_ConfigChangeContext
 ConfigChangeContext__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp membership_jdec_ConfigChangeContext
@@ -964,8 +965,8 @@ RaftCluster__ValidateConfigurationChange: json_Unmarshal raftpb_ConfChange__GetN
 # which the encoding/json model's element dispatch calls for a `**Member` or a slice of `*Member`
 Member__JSONModelScan: =_root_.Perennial.models_lab.jsoncodec.Scan.wp
 # and its `JSONModelUnmarshal` (the decoder of a `Member`'s JSON, as a `ConfigChangeContext`'s above)
-membership_jdecMember_Member: =_root_.Perennial.models_lab.jsoncodec.Uint.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.Bool.wp membership_jdec_S_string
-membership_jdec_Member: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp membership_jdecMember_Member
+membership_jdecMember_Member: =_root_.Perennial.models_lab.jsoncodec.Uint.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.Bool.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp =_root_.Perennial.models_lab.jsoncodec.SkipSpace.wp =_root_.Perennial.models_lab.jsoncodec.FoldEq.wp membership_jsonSetErr membership_jdec_S_string
+membership_jdec_Member: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp membership_jsonSetErr membership_jdecMember_Member
 Member__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp membership_jdec_Member
 # `json.Unmarshal` into a `**Member` (`snapshotmeta.ReadMembers`), over the model's element dispatch
 json_UnmarshalMemberPtrPtr: =_root_.Perennial.encoding.json.Unmarshal.wp Member__JSONModelUnmarshal Member__JSONModelScan

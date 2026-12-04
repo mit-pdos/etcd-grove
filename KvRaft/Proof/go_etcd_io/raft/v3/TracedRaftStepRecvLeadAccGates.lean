@@ -320,7 +320,8 @@ theorem leadAccGate_commit (γd : GName) (γ : RaftNames) (md : GMode) (c : CfgM
     (htr : s.gh.tr = some γd) (hp : LeadAcc s m) (hto : m.To' = id) (hran : AppRespRan s m.From' m.Index')
     (hpvs : prvalsMatch pvs = appRespMatch s m.From' m.Index')
     (hout : maybeCommitOut c { s with prvals := pvs } b N)
-    (hT : uint.Z s.term + 1 < traceNumBound) (hfit : receiptBound GF + γ.reBoot.length ≤ traceNumBound) :
+    (hT : uint.Z s.term + 1 < traceNumBound) (hfit : receiptBound GF + γ.reBoot.length ≤ traceNumBound)
+    (ht : md.Tie c s) :
     (£ 1 ∗ isMessage γ (absMsg .appResp m ents) ∗ ownStepGhost γ md c id s ∗
       trCapB (some γd) γ r id c true (AccPin s C0 cs1 P0 m.From' m.Index') (fun o => o.isSome = true) :
       IProp GF) ⊢
@@ -349,7 +350,7 @@ theorem leadAccGate_commit (γd : GName) (γ : RaftNames) (md : GMode) (c : CfgM
   ihave Hgh : ownStepGhost γ md c id s $$ [Hg Hrest]
   · iunfold ownStepGhost; iframe Hg Hrest
   -- raft's ghost state past the commit
-  imod ghost_stepAppCommit γ md c id s m ents pvs b N hty hto hterm hrole hrej hx hpvs hout $$ Hnc Hlc Hm Hgh
+  imod ghost_stepAppCommit γ md c id s m ents pvs b N hty hto hterm hrole hrej hx hpvs hout ht $$ Hnc Hlc Hm Hgh
     with ⟨Hnc, Hgh⟩
   imod ownStepGhost_traceBound (GF := GF) γ md c id (commitAt { s with prvals := pvs } b N) hfit $$ Hgh
     with ⟨%Hb, Hgh⟩

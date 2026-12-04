@@ -147,7 +147,9 @@ theorem ghost_stepAppCommit (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) 
     (hty : m.Type' = MsgAppResp) (hto : m.To' = id) (hterm : m.Term' = s.term) (hrole : s.role = .leader)
     (hrej : m.Reject' = false) (hx : ∃ x, prvalsMatch s.prvals !! m.From' = some x)
     (hpvs : prvalsMatch pvs = appRespMatch s m.From' m.Index')
-    (hout : maybeCommitOut c { s with prvals := pvs } b N) :
+    (hout : maybeCommitOut c { s with prvals := pvs } b N)
+    -- (2026-12-04, raft boot-pending route (A)) the configuration tie (`raft.Step`'s premise)
+    (ht : md.Tie c s) :
     ⊢ notCrashed -∗ £ 1 -∗ isMessage (GF := GF) γ (absMsg .appResp m ents) -∗ ownStepGhost γ md c id s ={⊤}=∗
       notCrashed ∗ ownStepGhost γ md c id (commitAt { s with prvals := pvs } b N) := by
   iintro Hnc Hlc #Hm Hgs
@@ -160,7 +162,7 @@ theorem ghost_stepAppCommit (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) 
     hto hterm hrole hrej hx hpvs hout
   imod ghost_stepCD γ md c id m _ HB s [absMsg .appResp m ents] _ Hstep
       (fun _ _ _ _ hmd _ HI => (StepProof.gmodePre_appResp (md := md) (ents := ents) hty
-          (by rw [hrole]; decide)).dynHyp
+          (by rw [hrole]; decide) (ht.nonfol (by rw [hrole]; decide) _)).dynHyp
         (fun h => absurd (hty.symm.trans h) (by w32_ne))
         (fun h => absurd (hty.symm.trans h) (by w32_ne)) hmd HI)
       ⟨StepProof.commitAt_gh' s pvs b N, StepProof.commitAt_storage s pvs b N⟩

@@ -97,8 +97,10 @@ abbrev RawNode.ApplyConfChange.spec : Prop :=
     (k : Nat) (e : EntryM) (cs' : CCState),
   -- the static mode (the voters fixed): the change applies at a voter
   (rs.mode = .static → CCApplies γ.reCfg id (ccV2Of o).1 (ccV2Of o).2) →
-  -- the dynamic mode: it is the next committed conf entry's decoded change, and applies
-  (∀ dec c0 h0 h1, rs.mode = .dyn dec c0 h0 h1 → DynCCPre dec rs o k e cs') →
+  -- the dynamic mode: it is the next committed conf entry's decoded change, and applies;
+  -- (2026-12-04, raft boot-pending, session bp6; ledger entry of that date) at a node not
+  -- boot-pending (`rs.bpend = false`: the tracker the ghost configuration)
+  (∀ dec c0 h0 h1, rs.mode = .dyn dec c0 h0 h1 → rs.bpend = false ∧ DynCCPre dec rs o k e cs') →
   -- (2026-11-09, Q8 stage 0 of `notes/trace-validation-plan.md`) an untraced node: its trace
   -- hooks see a nil logger (`TraceLoggerOkS`); stage 1 replaces this premise by the traced
   -- capability (`trCapB s.gh.tr …`, `TracedHooksDraft.lean`)

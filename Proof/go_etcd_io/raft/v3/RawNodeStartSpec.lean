@@ -93,12 +93,13 @@ handed out (the stored log up to the applied index it starts at), nothing to per
 the stored hard state's term, the storage `st` with raft's names `sn` for it, the term ceiling at
 the durable state's term, the cluster's mode, the configuration `m` at the configuration index `a`,
 the stored hard state as `prevHardSt`, the durable state `S`, a follower; the rest at the
-defaults (no snapshot pending or lent, nothing queued). -/
-def rawNodeRestarted (γ : Cluster) (l : List EntryM) (st : Storage) (sn : StorNames)
+defaults (no snapshot pending or lent, nothing queued); (2026-12-04, session bp8) boot-pending exactly
+when the view is (`bpend`, `bootPend γ a m`, decided classically). -/
+noncomputable def rawNodeRestarted (γ : Cluster) (l : List EntryM) (st : Storage) (sn : StorNames)
     (hs : HardStateM) (S : RaftState) (m : Membership) (a : Nat) : RNState :=
   { delivered := l, unpersisted := [], steps := [], term := hs.Term', storage := st, sn := sn,
     tc := S.term, mode := γ.rnMode, cfg := ApiImpl.stOf m, capplied := a, phs := hs, dur := S,
-    role := StateFollower }
+    role := StateFollower, bpend := @decide (bootPend γ a m) (Classical.propDecidable _) }
 
 /-- (antithesis parity B1) **The node constant of a `Config`**: its `PreVote`, `CheckQuorum` and
 `StepDownOnRemoval` flags, which `newRaft` copies (`RNState.k`). -/
@@ -214,7 +215,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 precondition with the durable state `S` owned, and the `RawNode` closed in its post. Premises and
 resources as `RestartNode.spec`'s (whose docstring explains each): the id `cv.ID'` vacant and armed
 at `x`, the receipts' bound (`readyFits`), the configuration `m` after the first `a` committed
-entries (`confAt`), which the storage's `ConfState` reports, and the storage holding `σ`
+entries (`confAt`), or (2026-12-04) boot-pending (`confView`, as `RestartNode.spec`'s), which the storage's `ConfState` reports, and the storage holding `σ`
 (`restartStorage`, with the frame `F` at raft's key `K`); the bootstrap log within the stored log
 (`γ.bootLen ≤ σ.last`; 2026-11-26, #33 parity B1: a bootstrapped node starts at commit `0`; until
 then, as `RestartNode.spec`, within the stored commit). The post: `err` nil; the `RawNode` at
@@ -243,6 +244,10 @@ abbrev NewRawNode.restartSpec : Prop :=
   (uint.nat cv.Applied' = 0 ∨ σ.b ≤ uint.nat cv.Applied' ∧ uint.nat cv.Applied' ≤ σ.rcommit) →
   max σ.b (uint.nat cv.Applied') ≤ a → a ≤ σ.rcommit →
   γ.bootLen ≤ σ.last →
+  -- ((2026-12-04, boot-pending; etcd-grove-03's review (A)) a boot-pending view only with the
+  -- bootstrap log committed: its entries past `a` count as unapplied conf changes only up to the
+  -- commit index, fab00c0's campaign gate)
+  (bootPend γ a m → γ.bootLen ≤ σ.rcommit) →
   confStateIs csm m →
   ¬ clusterNoSnap γ →
   TraceLoggerOk cv.TraceLogger' →
@@ -253,7 +258,9 @@ abbrev NewRawNode.restartSpec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ c ↦ cv ∗ isLogger lok ∗
       isCluster γ N ∗ nodeVacantA γ cv.ID' x ∗ readyFits γ N ∗
       raftState γ cv.ID' S ∗
-      confAt γ a m ∗
+      -- ((2026-12-04, boot-pending) the configuration view, as `RestartNode.spec`'s: `confAt`, or
+      -- the bootstrap log's first `a < γ.bootLen` voters, `bootPend`)
+      confView γ a m ∗
       restartStorage γ (interface.ok si) σ csm (uint.nat cv.Applied') F SV }}
     (App (Val #(functions NewRawNode [])) (Val #c))
   {{ (rn : Loc) (err : GoInterface), RET (PairV #rn #err);

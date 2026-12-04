@@ -12,7 +12,8 @@ public import Net.Spec.models_lab.jsoncodec.Empty
 public import Net.Spec.models_lab.jsoncodec.Member
 public import Net.Spec.models_lab.jsoncodec.Next
 public import Net.Proof.models_lab.jsoncodec.DecBase
-public import Net.Proof.models_lab.jsoncodec.DecPlain
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jsonSetErr
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.JsonDecMemberTSpecs
 
 @[expose] public section
 
@@ -40,177 +41,147 @@ theorem membership.jdec_Member.wp_proof
     (wp_Empty : models_lab.jsoncodec.Empty.spec (GF := GF) (hG := hG))
     (wp_Member : models_lab.jsoncodec.Member.spec (GF := GF) (hG := hG))
     (wp_Next : models_lab.jsoncodec.Next.spec (GF := GF) (hG := hG))
+    (wp_ValueEnd : models_lab.jsoncodec.ValueEnd.spec (GF := GF) (hG := hG))
+    (wp_jsonSetErr : membership.jsonSetErr.spec (GF := GF) (hG := hG))
     (wp_jdecMember : membership.jdecMember_Member.spec (GF := GF) (hG := hG)) :
     membership.jdec_Member.spec (GF := GF) (hG := hG) := by
-  intro b dq bs i p e ms r r' seen rest hnd hfresh hfold hb
-  wp_start as ⟨Hb, Hown⟩
+  intro b dq bs i p e st st' k hd
+  wp_start as ⟨Hb, Hown, He⟩
+  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
+  · iPkgInit
   ihave %Hlen := ownSlice_len $$ Hb
   have hl63 := len_lt b bs Hlen
-  have hlen : uint.nat i + (membership.jobj ms).length ≤ bs.length := by
-    have := congrArg List.length hb
-    rw [List.length_drop, List.length_append] at this
-    have : 1 ≤ (membership.jobj ms).length := by simp [membership.jobj]
-    omega
-  have h0 : bs[uint.nat i]? = some (W8 123) := by
-    have := congrArg (fun l => l[0]?) hb
-    simp only [List.getElem?_drop] at this; simpa [membership.jobj] using this
-  have hsk : JsonScan.skipEnd bs (uint.nat i) = uint.nat i := skipEnd_ns' bs _ _ h0 (by decide)
-  have hb1 : bs.drop (uint.nat i + 1) = membership.jmembers ms ++ 125#8 :: rest := by
-    have := congrArg (List.drop 1) hb
-    simpa [List.drop_drop, Nat.add_comm, membership.jobj] using this
-  wp_auto
-  wp_apply (wp_At b dq bs i (W8 123) (by omega) (by rw [hsk]; exact h0)) $$ Hb as Hb
-  rw [hsk, show W64 ((uint.nat i : Nat) : Int) = i by word]
-  try wp_auto
-  cases ms with
-  | nil =>
-    have h1 : bs[uint.nat i + 1]? = some (W8 125) := by
-      have := congrArg (fun l => l[0]?) hb1
-      simp only [List.getElem?_drop] at this; simpa [membership.jmembers] using this
-    have hsk1 : JsonScan.skipEnd bs (uint.nat i + 1) = uint.nat i + 1 :=
-      skipEnd_ns' bs _ _ h1 (by decide)
-    have hle' : uint.nat i + 2 ≤ bs.length := by simpa [membership.jobj, membership.jmembers] using hlen
-    wp_apply (wp_Empty b dq bs i (W8 125) (by omega) (by rw [hsk1]; exact h1)) $$ Hb as Hb
-    rw [hsk1]
+  unfold membership.decMember at hd
+  cases ha : membership.jAt bs (uint.nat i) with
+  | none => rw [ha] at hd; cases hd
+  | some jc =>
+    obtain ⟨j, c⟩ := jc
+    rw [ha] at hd
+    have hj := (membership.jAt_some ha).2.2.2
+    have hjw : uint.nat (W64 (j : Int)) = j := by word
+    dsimp only at hd
+    wp_auto
+    wp_apply (membership.wp_jAt wp_At b dq bs i j c ha) $$ Hb as Hb
     try wp_auto
-    simp only [membership.memFold, Option.some.injEq] at hfold
-    subst hfold
-    rw [show W64 ((uint.nat i + 1 + 1 : Nat) : Int) =
-        W64 ((uint.nat i + (membership.jobj []).length : Nat) : Int) by
-      simp [membership.jobj, membership.jmembers]; congr 1]
-    iapply HΦ
-    iframe
-  | cons m0 ms' =>
-    obtain ⟨k0, v0⟩ := m0
-    have h1 : bs[uint.nat i + 1]? = some (W8 34) := by
-      have := congrArg (fun l => l[0]?) hb1
-      simp only [List.getElem?_drop] at this
-      simpa [membership.jmembers_cons, membership.jquoted] using this
-    have hsk1 : JsonScan.skipEnd bs (uint.nat i + 1) = uint.nat i + 1 :=
-      skipEnd_ns' bs _ _ h1 (by decide)
-    have hle' : uint.nat i + 2 ≤ bs.length := by
-      have := congrArg List.length hb1
-      rw [List.length_drop] at this; simp [membership.jmembers_cons, membership.jquoted] at this; omega
-    wp_apply (wp_Empty b dq bs i (W8 34) (by omega) (by rw [hsk1]; exact h1)) $$ Hb as Hb
-    try wp_auto
-    ihave HI : (∃ (rem : List (List w8 × membership.JVal)) (rc : membership.CcM)
-        (sn : List GoString) (kw : w64),
-        "k" ∷ k_ptr ↦ kw ∗ "Hown" ∷ membership.memOwn p rc sn ∗
-        "%Hinv" ∷ ⌜rem ≠ [] ∧ (rem.map Prod.fst).Nodup ∧ (∀ k ∈ rem.map Prod.fst, k ∉ sn) ∧
-          membership.memFold rem rc = some r' ∧
-          bs.drop (uint.nat kw) = membership.jmembers rem ++ 125#8 :: rest ∧
-          uint.nat kw + (membership.jmembers rem).length + 1 =
-            uint.nat i + (membership.jobj ((k0, v0) :: ms')).length⌝ : IProp GF) $$ [k Hown]
-    · iexists (k0, v0) :: ms', r, seen, i + W64 1
-      iframe
-      ipureintro
-      have hi1 : uint.nat (i + W64 1) = uint.nat i + 1 := by word
-      refine ⟨by simp, hnd, hfresh, hfold, ?_, ?_⟩
-      · rw [hi1]; exact hb1
-      · rw [hi1]; simp [membership.jobj]; omega
-    wp_for HI
-    obtain ⟨Hrem, Hnd, Hfr, Hfd, Hdrop, Hk⟩ := Hinv
-    obtain ⟨⟨key, val⟩, rem', rfl⟩ : ∃ m rem', rem = m :: rem' := by
-      cases rem with
-      | nil => exact absurd rfl Hrem
-      | cons a l => exact ⟨a, l, rfl⟩
-    simp only [membership.memFold] at Hfd
-    obtain ⟨r1, hset, hfd'⟩ : ∃ r1, membership.memSet key val rc = some r1 ∧
-        membership.memFold rem' r1 = some r' := by
-      cases h : membership.memSet key val rc with
-      | none => rw [h] at Hfd; cases Hfd
-      | some r1 => rw [h] at Hfd; exact ⟨r1, rfl, Hfd⟩
-    have hkp := membership.memSet_key_plain hset
-    have hsep : bs.drop (uint.nat kw) = 34#8 :: (key ++ 34#8 :: 58#8 :: (val.json ++
-        (if rem' = [] then [] else 44#8 :: membership.jmembers rem') ++ 125#8 :: rest)) := by
-      rw [Hdrop, membership.jmembers_cons]; simp [membership.jquoted]
-    have hklen : uint.nat kw + key.length + 3 + val.json.length +
-        (if rem' = [] then 0 else 1 + (membership.jmembers rem').length) + 1 ≤ bs.length := by
-      have := congrArg List.length hsep
-      rw [List.length_drop] at this
-      simp only [List.length_cons, List.length_append] at this
-      by_cases hr : rem' = [] <;>
-        simp only [hr, ↓reduceIte, List.length_nil, List.length_cons] at this ⊢ <;> omega
-    wp_apply (models_lab.jsoncodec.Member.spec_plain wp_Member b dq bs kw key _ hkp hsep) $$ Hb as Hb
-    try wp_auto
-    have hv : uint.nat (W64 ((uint.nat kw + key.length + 3 : Nat) : Int)) =
-        uint.nat kw + key.length + 3 := by
-      have : uint.nat kw + key.length + 3 < 2 ^ 63 := by omega
-      word
-    have hvd : bs.drop (uint.nat kw + key.length + 3) =
-        val.json ++ (if rem' = [] then [] else 44#8 :: membership.jmembers rem') ++ 125#8 :: rest := by
-      have := congrArg (List.drop (key.length + 3)) hsep
-      rw [List.drop_drop] at this
-      rw [show uint.nat kw + key.length + 3 = uint.nat kw + (key.length + 3) by omega, this]
-      simp
-    have hnot : key ∉ sn := Hfr key (by simp)
-    have hk1 : uint.nat (W64 ((uint.nat kw + key.length + 3 + val.json.length : Nat) : Int)) =
-        uint.nat kw + key.length + 3 + val.json.length := by
-      have : uint.nat kw + key.length + 3 + val.json.length < 2 ^ 63 := by omega
-      word
-    have hsep2 : bs.drop (uint.nat kw + key.length + 3 + val.json.length) =
-        (if rem' = [] then [] else 44#8 :: membership.jmembers rem') ++ 125#8 :: rest := by
-      have := congrArg (List.drop val.json.length) hvd
-      rw [List.drop_drop] at this
-      rw [show uint.nat kw + key.length + 3 + val.json.length =
-        uint.nat kw + key.length + 3 + val.json.length by omega, this]
-      simp
-    by_cases hr : rem' = []
-    · subst hr
-      wp_apply (wp_jdecMember b dq bs _ key p e rc r1 sn val (W8 125) rest hnot hset
-        (by rw [hv, hvd]; simp) (by right; rfl)) $$ [$Hb $Hown] as ⟨Hb, Hown⟩
-      rw [hv]
+    by_cases hn : c = W8 110
+    · rw [if_pos hn] at hd
+      simp only [Option.some.injEq, Prod.mk.injEq] at hd
+      obtain ⟨rfl, rfl⟩ := hd
+      subst hn
       try wp_auto
-      have hc : bs[uint.nat kw + key.length + 3 + val.json.length]? = some (W8 125) := by
-        have := congrArg (fun l => l[0]?) hsep2
-        simp only [List.getElem?_drop] at this; simpa using this
-      have hskc := skipEnd_ns' bs _ _ hc (by decide)
-      wp_apply (wp_Next b dq bs _ (W8 125) (by rw [hk1]; omega) (by rw [hk1, hskc]; exact hc))
-        $$ Hb as Hb
-      rw [hk1, hskc]
-      try wp_auto
-      wp_for_post
-      rw [show W64 ((uint.nat kw + key.length + 3 + val.json.length + 1 : Nat) : Int) =
-          W64 ((uint.nat i + (membership.jobj ((k0, v0) :: ms')).length : Nat) : Int) by
-        congr 2; simp [membership.jmembers, membership.jquoted] at Hk; omega]
-      simp only [membership.memFold, Option.some.injEq] at hfd'
-      subst hfd'
+      rw [show W64 (j : Int) + W64 4 = W64 ((j + 4 : Nat) : Int) by word]
       iapply HΦ
       iframe
-    · wp_apply (wp_jdecMember b dq bs _ key p e rc r1 sn val (W8 44) (membership.jmembers rem' ++ 125#8 :: rest) hnot hset
-        (by rw [hv, hvd]; simp [hr]) (by left; rfl)) $$ [$Hb $Hown] as ⟨Hb, Hown⟩
-      rw [hv]
+    rw [if_neg hn] at hd
+    rw [decide_eq_false hn]
+    try wp_auto
+    wp_if_destruct
+    · simp only [ne_eq, not_true_eq_false, ↓reduceIte] at hd
       try wp_auto
-      have hc : bs[uint.nat kw + key.length + 3 + val.json.length]? = some (W8 44) := by
-        have := congrArg (fun l => l[0]?) hsep2
-        simp only [List.getElem?_drop, hr, ↓reduceIte] at this; simpa using this
-      have hskc := skipEnd_ns' bs _ _ hc (by decide)
-      wp_apply (wp_Next b dq bs _ (W8 44) (by rw [hk1]; omega) (by rw [hk1, hskc]; exact hc))
-        $$ Hb as Hb
-      rw [hk1, hskc]
-      try wp_auto
-      wp_for_post
-      iframe
-      iexists rem', r1, key :: sn, W64 ((uint.nat kw + key.length + 3 + val.json.length + 1 : Nat) : Int)
-      iframe
-      ipureintro
-      have hk2 : uint.nat (W64 ((uint.nat kw + key.length + 3 + val.json.length + 1 : Nat) : Int)) =
-          uint.nat kw + key.length + 3 + val.json.length + 1 := by
-        have : uint.nat kw + key.length + 3 + val.json.length + 1 < 2 ^ 63 := by omega
-        word
-      simp only [List.map_cons, List.nodup_cons] at Hnd
-      refine ⟨hr, Hnd.2, ?_, hfd', ?_, ?_⟩
-      · intro k hk hks
-        rcases List.mem_cons.mp hks with rfl | hks
-        · exact Hnd.1 hk
-        · exact Hfr k (List.mem_cons_of_mem _ hk) hks
-      · rw [hk2]
-        have := congrArg (List.drop 1) hsep2
-        rw [List.drop_drop] at this
-        rw [this]
-        simp [hr]
-      · rw [hk2, ← Hk, membership.jmembers_cons]
-        simp [hr, membership.jquoted]; omega
+      cases hem : membership.jEmpty bs j with
+      | none => rw [hem] at hd; cases hd
+      | some ek =>
+        obtain ⟨em, k0⟩ := ek
+        rw [hem] at hd
+        have hk0 : em = false → k0 = j + 1 := by
+          intro hf; subst hf
+          obtain ⟨-, c', -, hr⟩ := membership.jEmpty_some hem
+          by_cases hcc : c' = W8 93 ∨ c' = W8 125
+          · rw [if_pos hcc] at hr; simp at hr
+          · rw [if_neg hcc] at hr; simp only [Prod.mk.injEq] at hr; exact hr.2.symm
+        wp_apply (membership.wp_jEmpty wp_Empty b dq bs (W64 (j : Int)) em k0 (by rw [hjw]; exact hem))
+          $$ Hb as Hb
+        cases em with
+        | true =>
+          simp only [Option.some.injEq, Prod.mk.injEq] at hd
+          obtain ⟨rfl, rfl⟩ := hd
+          try wp_auto
+          iapply HΦ
+          iframe
+        | false =>
+          have hk0' := hk0 rfl
+          subst hk0'
+          dsimp only at hd
+          try wp_auto
+          ihave HI : (∃ (sc : membership.MemSt) (f : Nat) (kw : w64),
+              "k" ∷ k_ptr ↦ kw ∗ "Hown" ∷ membership.memOwnT p sc ∗ "He" ∷ membership.errOwn e sc.err ∗
+              "%Hinv" ∷ ⌜membership.memLoop bs f (uint.nat kw) sc = some (st', k)⌝ : IProp GF)
+              $$ [k Hown He]
+          · iexists st, bs.length + 1, W64 ((j + 1 : Nat) : Int)
+            iframe
+            ipureintro
+            rw [show uint.nat (W64 ((j + 1 : Nat) : Int)) = j + 1 by word]
+            exact hd
+          wp_for HI
+          obtain ⟨f, hf⟩ : ∃ f', f = f' + 1 := by
+            cases f with
+            | zero => simp [membership.memLoop] at Hinv
+            | succ f' => exact ⟨f', rfl⟩
+          subst hf
+          cases hm : membership.jMem bs (uint.nat kw) with
+          | none => simp only [membership.memLoop, hm] at Hinv; cases Hinv
+          | some kk =>
+            obtain ⟨key, k1⟩ := kk
+            cases hmm : membership.memMember bs k1 key sc with
+            | none => simp only [membership.memLoop, hm, hmm] at Hinv; cases Hinv
+            | some sk =>
+              obtain ⟨sc', k2⟩ := sk
+              cases hnx : membership.jNext bs k2 with
+              | none => simp only [membership.memLoop, hm, hmm, hnx] at Hinv; cases Hinv
+              | some mk =>
+                obtain ⟨more, k3⟩ := mk
+                simp only [membership.memLoop, hm, hmm, hnx] at Hinv
+                obtain ⟨hkw, -, hu, -, hk1⟩ := membership.jMem_some hm
+                have hk1w : uint.nat (W64 (k1 : Int)) = k1 := by
+                  have := JsonScan.skipEnd_le bs
+                    (models_lab.jsoncodec.unqEnd bs (JsonScan.skipEnd bs (uint.nat kw) + 1) + 1) (by omega)
+                  subst hk1; word
+                obtain ⟨c3, hk2le, -, -, hk3, hsk3⟩ := membership.jNext_some hnx
+                have hk2w : uint.nat (W64 (k2 : Int)) = k2 := by word
+                have hk3w : uint.nat (W64 (k3 : Int)) = k3 := by subst hk3; word
+                wp_apply (membership.wp_jMem wp_Member b dq bs kw key k1 hm) $$ Hb as Hb
+                try wp_auto
+                wp_apply (wp_jdecMember b dq bs (W64 (k1 : Int)) key p e sc sc' k2
+                    (by rw [hk1w]; exact hmm)) $$ [$Hb $Hown $He] as ⟨Hb, Hown, He⟩
+                try wp_auto
+                wp_apply (membership.wp_jNext wp_Next b dq bs (W64 (k2 : Int)) more k3
+                    (by rw [hk2w]; exact hnx)) $$ Hb as Hb
+                cases more with
+                | false =>
+                  simp only [Bool.false_eq_true, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at Hinv
+                  obtain ⟨rfl, rfl⟩ := Hinv
+                  try wp_auto
+                  wp_for_post
+                  iapply HΦ
+                  iframe
+                | true =>
+                  simp only [↓reduceIte] at Hinv
+                  try wp_auto
+                  wp_for_post
+                  iframe
+                  iexists sc', f, W64 (k3 : Int)
+                  iframe
+                  ipureintro
+                  rw [hk3w]; exact Hinv
+    · have hl : ¬ c = W8 123 := by simpa using Hif
+      rw [if_pos hl] at hd
+      cases he : membership.jEnd bs j with
+      | none => rw [he] at hd; cases hd
+      | some k' =>
+        rw [he] at hd
+        simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hd
+        obtain ⟨rfl, rfl⟩ := hd
+        try wp_auto
+        wp_apply (wp_jsonSetErr e _) $$ He as He
+        try wp_auto
+        wp_apply (membership.wp_jEnd wp_ValueEnd b dq bs (W64 (j : Int)) _ (by rw [hjw]; exact he))
+          $$ Hb as Hb
+        try wp_auto
+        iapply HΦ
+        iframe Hb
+        have hmo : membership.memOwnT (GF := GF) p { st with err := true } = membership.memOwnT p st := rfl
+        rw [hmo]
+        iframe
 
 end proof
 
