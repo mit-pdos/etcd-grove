@@ -15624,3 +15624,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** OK: coordinator-E, #50 7424945860, on condition that the entry comes first, `applySnapshot` takes the
   fact from `InvApRes`'s `rcCidAddr` (no new predicate), and it lands together with `Recover.wp_proof` and the axiom's
   retirement.
+
+## 2026-12-04 — `RaftCluster.Recover.spec` takes `schema`'s package initialization (recover-proof; PENDING coordinator-E)
+
+- **Spec** (as the entry above). `membership.RaftCluster.Recover.spec` and `Recover.specFolded` (both cases).
+- **Defect.** Too weak a precondition: `UnsafeLoad`'s three reads are `schema.membershipBackend`'s methods, whose specs
+  (`ClusterVersionFromBackend.spec`, `DowngradeInfoFromBackend.spec`, the axiom `MustReadMembersFromBackend.spec`) take
+  `isPkgInit schema`; `Recover.spec`'s precondition has `isPkgInit membership` and `isPkgInit api` only, and neither
+  package imports `schema` (`schema` imports `membership`), so `isPkgInit schema` is not derivable from it. Found while
+  writing the proof, after the `cid` entry above. Sound as an axiom (a weaker precondition only makes it claim more).
+- **Evidence.** The three specs' preconditions; `Code/go_etcd_io/etcd/server/v3/etcdserver/api/membership.lean`'s and
+  `.../api.lean`'s imports (no `storage.schema`).
+- **Change.** The precondition gains `isPkgInit schema` (persistent) beside the two package facts, in `Recover.spec` and in
+  `Recover.specFolded`'s common part. Discharged where the callers already have it (package `etcdserver` imports
+  `schema`: `applySnapshot_walk`'s `Hschpkg`, `Finalize`'s `Hspkg`), framed by `iframe #`. No new predicate.
+- **Decision.** PENDING (coordinator-E): the proof (`Recover.wp_proof`) is written over it, in commits after this entry.
