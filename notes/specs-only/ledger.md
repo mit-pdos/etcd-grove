@@ -14936,3 +14936,17 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.** Proved from the bodies (`Proof/.../schema/membershipBackend__*.lean`), linked (`etcdserver/Link.lean`).
 - **Change.** New specs; `schemaInit` (B10) gains the two key names they read.
 - **Decision.** coordinator-E, #50 7399466943.
+## 2026-12-04: `serverTransport.operateHeaders.spec` takes its refusal update as a choice with `Qd`
+
+- **Spec.** `grpc.serverTransport.operateHeaders.spec` (`Spec/google_golang_org/grpc/serverTransport__operateHeaders.lean`,
+  #81 server stage A7, landed with `grpc-sa5-land` the same day; internal, unlinked, no caller on `lean`).
+- **Defect.** The caller handed over `srvFrameUpd … (.reset errCodeRefusedStream) Qr` outright. Its only caller,
+  `HandleStreams` (A9), must put the attempt's ticket inside that update (the refusal's frame fact is
+  `callKeyOf ∗ attRefused α`, which only `att_refuse` makes, consuming the ticket), and then needs the same ticket
+  back to `att_claim` when the stream is dispatched: with the update consumed, the ticket was lost.
+- **Evidence.** helper sa6's A9 proof (`grpc-sa5/2026-12-04`, `490322b136`); a first attempt returning the unused
+  update in the `ok = true` post (`5c4d88198e`) does not give the ticket back (a wand), and was dropped.
+- **Change.** The premise becomes `Qd ∧ srvFrameUpd … Qr` (the choice idiom); `ok = true` returns `Qd`, `ok = false`
+  returns `Qr ∨ Qd` (`Qr` exactly when the refusal was written). Stronger for every caller (`Qd := True` recovers
+  the old reading up to the dropped update).
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04.
