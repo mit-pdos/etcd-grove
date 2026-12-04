@@ -33,10 +33,6 @@ theorem NR.toNRx {σ : RState} (h : NR σ) (x : InstId) : NRx σ x := fun y w _ 
 theorem NR_of_inst {σ σ' : RState} (he : σ'.inst = σ.inst) (h : NR σ) : NR σ' := by
   intro y w hw; rw [he] at hw; exact h y w hw
 
-theorem NRx_of_inst {σ σ' : RState} {x : InstId} (he : σ'.inst = σ.inst) (h : NRx σ x) :
-    NRx σ' x := by
-  intro y w hy hw; rw [he] at hw; exact h y w hy hw
-
 theorem NR_setInst {σ : RState} {x : InstId} {w : InstRec} (h : NRx σ x) (hw : recOk w) :
     NR (σ.setInst x w) := by
   intro y w' hy
@@ -76,13 +72,6 @@ theorem getOrDefault_NR {σ : RState} (h : NR σ) (x : InstId) :
   split
   · rename_i w hw; exact ⟨h, h x w hw⟩
   · exact ⟨NR_setInst (h.toNRx x) (recOk_default x), recOk_default x⟩
-
-theorem getOrDefault_NRx {σ : RState} {x : InstId} (h : NRx σ x) :
-    NRx (getOrDefault σ x).1 x := by
-  unfold getOrDefault
-  split
-  · exact h
-  · exact NRx_setInst h
 
 theorem startPhase1_NR {σ : RState} {x : InstId} (h : NRx σ x) (cmds : List WCmd)
     (replica n ballot : w32) (ps : Option (List Proposal)) :
