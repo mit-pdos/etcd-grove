@@ -8,6 +8,21 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `srvTransIs` does not say what the served connection's stats handler is, which the server stream's `writeHeaderLocked` and `WriteStatus` call (#81 stage A11-A13, helper sa4 of the grpc lead)
+
+- **Spec.** `Proof/google_golang_org/grpc/InvGrpcSrvConn.lean` (`srvTransIs`, read by the server transport's specs:
+  `serverTransport.{write,writeHeaderBlock,Close,Drain,drainReads,Peer}`, `serverTransportStream.streamContextErr`);
+  `Spec/google_golang_org/grpc/newServerTransport.lean` (its producer). SpecPlan: no counterpart; unchanged.
+- **Defect.** `srvTransIs t … sc γ` holds the `stats` field read-only (`sc.stats`) but no fact about it, and the
+  stream's `writeHeaderLocked`/`WriteStatus` call `s.st.stats.HandleRPC(…)` when it is not nil (the model's
+  `model_transport.go`): no proof can make that call.
+- **Evidence.** The stage A11/A12 proofs (`writeHeaderLocked`).
+- **Change.** `srvTransIs` also holds `⌜sc.stats = nil⌝ ∨ grpcStatsHandlerOk sc.stats` (persistent, last conjunct);
+  `newServerTransport.spec` takes it of its `sh` argument as a premise (its caller, the server's `handleRawConn`, has
+  it from `srvStatsIs_ok`: the server's stats handler is nil, its one handler, or a `*combinedHandler` over handlers
+  with it). The other specs over `srvTransIs` are unchanged in text; no top-level statement changes.
+- **Decision.** The grpc lead (lead 4), decision (1) for A11-A13: approved as proof-internal (no axiom's statement
+  reaches `srvTransIs`: checked by grep).
 ## 2026-12-04: `grpcStatsHandlerOk` is an opaque `Prop` axiom: what otelgrpc's server handler is claimed to do sits only in a docstring, and no proof can call the handler (#81 D2 §1, helper sa4 of the grpc lead)
 
 - **Spec.** `Proof/google_golang_org/grpc/InvGrpcStats.lean` (`grpcStatsHandlerOk`, an `axiom … : Prop`);
