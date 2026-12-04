@@ -19,6 +19,7 @@ valid over its pages (its proved spec, `DB.needsInit.spec`, states the converse 
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GooseLang.Ext
 import Proof.go_etcd_io.bbolt.Open.InitImage
 import Spec.go_etcd_io.bbolt.DB__validMetaOverPages
 
