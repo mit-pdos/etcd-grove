@@ -68,6 +68,12 @@ theorem qpIte0 (x : w64) : (if x = 0 then (0 : w64) else x) = x := by
   · rename_i h; exact h.symm
   · rfl
 
+/-- A proto3 string's copy (a non-empty value overwrites the empty one): the value itself. -/
+theorem qpIteNil (e : List w8) : (if e = [] then ([] : List w8) else e) = e := by
+  split
+  · rename_i h; exact h.symm
+  · rfl
+
 /-! ## The decoding -/
 
 /-- **A known record merged into the content** (`PbModelDecodeField`'s known case: the element appended if
