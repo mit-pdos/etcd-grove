@@ -223,7 +223,7 @@ theorem pbRangeRespC_ownedOk
   try dsimp only [pbRangeRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   -- decC ⊢ ownC
-  · intro l (c : RangeRespC); exact .rfl
+  · intro l (c : RangeRespC); exact rangeRespDecC_own l c
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.RangeResponse) : IProp GF) ⊢ rangeRespAny l

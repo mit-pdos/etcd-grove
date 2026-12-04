@@ -45263,3 +45263,17 @@ early by the pb37 lead (the helper slot moved to `PbMarshalFailOk`); landed: the
   it is `PbOwnedOk` text, so it goes to coordinator-E (analysis: DESIGN.md §1). Option (b), an `ownC` whose member is
   "frozen or owned", re-proves both types' `PbOwnedOk` closures. `WatchCreateRequest` needs no nil fact: etcd's
   `recvLoop` normalizes `Key`/`RangeEnd` itself.
+
+### Continued (helper pb37-h-decc2, same branch)
+
+- **(C) done: `RangeResponse`'s decoded reply holds its `Kvs` slice whole.** `decC` is `rangeRespDecC`
+  (`PbRangeResponse.lean`): `rangeRespOwnP`'s struct, header and elements, with the slice at `DFrac.own 1` (the
+  decoder's and `Clone`'s own allocation; `rangeRespDecSt_dec` is the old freeze without forgetting the fraction,
+  `rangeRespDecSt_freeze` now its composition with `rangeRespDecC_own`, the first `PbOwnedOk` law). The client's law,
+  `rangeRespDecC_split : decC ⊢ |={E}=> rangeRespRest ∗ rangeRespKvsOwn`, persists the four visible fields and
+  drops the unknown fields and the cache: `rangeRespRest` (persistent: not `null`, `Header` with the header's own
+  `hdrRoC`, `More`, `Count`) and `rangeRespKvsOwn` (`Kvs ↦□ ss ∗ ss ↦* ps ∗ [∗list] kvRoC`, mvccpb's own frozen
+  `KeyValue`). Nothing of another component but its exported predicates. No `pbMsg` in either half: once the
+  cells are owned the message is never frozen again. `RangeResponse.PbModelUnmarshal`/`Clone`'s posts are
+  `rangeRespDecC` (the instance's closure only); `client/v3/RangeRespCodec.lean`'s receive goes through
+  `rangeRespDecC_own` (its restated `recvOwn` is unchanged; switching it to the split is grpc's).
