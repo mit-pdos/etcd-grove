@@ -15707,3 +15707,40 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change.** (2) each spec's post gains `⌜err = nil ∨ err = ErrCompacted's value ∨ err = ErrFutureRev's value⌝`
   (stated over the package variables); (1) `hashStoreOk` gains a persistent `HashByRev` triple with that post.
 - **Decision.** coordinator-E, #85 7426055636 (proof-internal, the lead's item 2).
+
+## 2026-12-05 — `http.bodyRead_spec` is false after a failed `Read`: a failed state only `Close` takes (#85 hashkv3, session 5; direction decided, coordinator-E #85 7426660907; exact text pending its OK)
+
+- **Spec** (trusted). `http.bodyRead_spec`, `http.ReqBodyClose_spec`, `http.MaxBytesReader_spec`,
+  `http.ReadAll_spec` and the contract `http.prefixReaderOk` (`Proof/net/http/Boundary.lean`; axioms
+  `http.bodyRead_ok`, `ReqBodyClose_ok`, `MaxBytesReader_ok`, `ReadAll_ok`, `Proof/net/http/Axioms.lean`). Users:
+  `rafthttp.pipelineHandler.ServeHTTP` (linked: `bodyRead_ok`, `ReadAll_ok` are in the etcd-all, k8s-all, server and
+  grpc collections), `ioutil.NewLimitedBufferReader` (linked), `leasehttp.leaseHandler.ServeHTTP` (proved, unlinked),
+  `hashKVHandler.ServeHTTP` (to come). SpecPlan: unchanged (its `NewLimitedBufferReader` has its own vocabulary).
+- **Defect.** `bodyRead_spec` leaves the reader a `bodyReader rd R (r ++ ys)` after every `Read`, and a
+  `bodyReader`'s next `Read` returns `EOF` only once all of `R.body` is read. False of go1.27.3: an HTTP/1 body
+  shorter than its `Content-Length` (the client stops sending) makes the body reader return `io.ErrUnexpectedEOF`
+  once, then `(0, io.EOF)` on every later `Read`, short of `R.body` (`net/http/transfer.go:861-885`: `sawEOF` set,
+  the `LimitedReader`'s `N > 0` turned into `ErrUnexpectedEOF` only on the first). No etcd handler reads again after
+  an error, so no exported result rests on the false case; an axiom, so a proof could.
+- **Evidence.** `examples/axiomcx/bodyreadfail` (`TestReadAfterUnexpectedEOF`: 10 of 1000 declared bytes, then
+  `ErrUnexpectedEOF`, then `(0, EOF)`); first seen in `examples/premisefix/readallclose`
+  (`notes/axiom-review/http-readall-src.md`). Review of the fix: `notes/axiom-review/http-bodyread-failed.md`.
+- **Change (before → after).**
+  - New opaque `bodyFailed rd R r` (the reader after a failed `Read`; only `Close` takes it).
+  - `bodyRead_spec`'s post: `∃ ys, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length ∧ r ++ ys <+: R.body ∧ (err = e →
+    r ++ ys = R.body)⌝ ∗ p ↦* … ∗ bodyReader rd R (r ++ ys) ∗ errAt … ∗ ⌜ptrTyped err⌝` → `∃ ys, ⌜sint.Z n =
+    ys.length ∧ ys.length ≤ xs.length⌝ ∗ p ↦* … ∗ ((⌜(err = nil ∨ err = e) ∧ r ++ ys <+: R.body ∧ (err = e → r ++ ys
+    = R.body)⌝ ∗ bodyReader rd R (r ++ ys)) ∨ (⌜err ≠ nil ∧ err ≠ e⌝ ∗ bodyFailed rd R (r ++ ys))) ∗ errAt … ∗
+    ⌜ptrTyped err⌝`.
+  - `ReqBodyClose_spec`'s pre: `bodyReader rd R r` → `bodyReader rd R r ∨ bodyFailed rd R r`.
+  - `prefixReaderOk rd Src B e` → `prefixReaderOk rd Src Fail B e`: a `Read` from `Src r` with no error or `EOF`
+    keeps the prefix facts and `Src (r ++ ys)`; with another error gives `Fail (r ++ ys)` and no prefix fact.
+  - `ReadAll_spec`'s post: `(⌜err ≠ nil⌝ ∗ ∃ ys, Src ys) ∨ (⌜err = nil⌝ ∗ sl ↦* B ∗ Src B)` → `(⌜err ≠ nil⌝ ∗ ∃ ys,
+    Fail ys) ∨ (⌜err = nil⌝ ∗ sl ↦* B ∗ Src B)`, over `prefixReaderOk rd Src Fail B e`.
+  - New contract `readerOkUntil Out ri S F E` (`io.readerOkOut`'s, but a `Read` returning an error leaves `F (r ++
+    ys)`, from which nothing is read). `MaxBytesReader_spec`'s pre: `io.readerOkOut io.scratchOut ri S E` →
+    `readerOkUntil io.scratchOut ri S F E` (Go's `maxBytesReader` never reads the wrapped reader after an error, its
+    `l.err`); its give-back `S r'` → `S r' ∨ F r'`. Every `io.readerOkOut` reader keeps `readerOkUntil` with `F := S`,
+    so the old instances remain.
+- **Decision.** Direction: coordinator-E, #85 7426660907 (fold into `i85-hashkv3`; post the exact text with a fresh
+  review before queueing). Exact text: pending.
