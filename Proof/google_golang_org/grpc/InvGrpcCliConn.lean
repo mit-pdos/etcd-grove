@@ -440,6 +440,26 @@ theorem cliWire_cancel_acc (Svc : GrpcSvc GF) (Pc : Proto GF) (cn : Nat)
     iapply write_acc (Gg := hG.goose_globalGS) cn false (grpcCliP Svc) W cancelFrame $$ HP
   · iapply write_acc_closed (Gg := hG.goose_globalGS) cn false Pc W cancelFrame $$ Hcl
 
+/-- **A status of code `c` and message `m`, as `status.Convert` returns it** (persistent): its
+`Code()` and `Message()`. -/
+def convStatusIs (st : Loc) (c : w32) (m : GoString) : IProp GF :=
+  iprop(□ (∀ Φ : val → IProp GF, ▷ Φ #c -∗
+      WP (App (Val (st @!! go.GoType.PointerType google_golang_org.grpc.status.Status.ty @!! go!"Code"))
+        (Val #())) {{ Φ }}) ∗
+    □ (∀ Φ : val → IProp GF, ▷ Φ #m -∗
+      WP (App (Val (st @!! go.GoType.PointerType google_golang_org.grpc.status.Status.ty @!! go!"Message"))
+        (Val #())) {{ Φ }}))
+
+instance convStatusIs_persistent st c m : Persistent (convStatusIs (GF := GF) st c m) := by
+  unfold convStatusIs; infer_instance
+
+/-- The nil metadata (`closeStream(…, nil)`): no rows. -/
+theorem cliMdOk_nil : ⊢ cliMdOk (GF := GF) map.nil (∅ : GMap GoString GoSlice) := by
+  unfold cliMdOk
+  ileft
+  ipureintro
+  exact ⟨rfl, GMap.map_size_empty⟩
+
 end wire
 
 /-- **The state after `closeStream`** (from `σ`, not done): done, the status `st`, the trailer `trl`
