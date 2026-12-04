@@ -11,6 +11,7 @@ module
 public import Proof.net.http.MuxLemmas
 public import Spec.go_uber_org.zap.Defs
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Stream
 
 @[expose] public section
 
@@ -41,10 +42,15 @@ def peerMuxProtoOk (P : http.Proto GF) : Prop :=
 
 /-- What `peerMembersHandler.ServeHTTP` writes: `405` (`allowMethod`, `Allow`), `400` (bad path),
 `200` (the members' JSON, `Content-Type`), with `X-Etcd-Cluster-ID`. The keys are as `Header().Set` stores
-them, canonical (2026-12-04: `X-Etcd-Cluster-Id`; was `X-Etcd-Cluster-ID`, which no header list holds). -/
+them, canonical (2026-12-04: `X-Etcd-Cluster-Id`; was `X-Etcd-Cluster-ID`, which no header list holds).
+A `200` is admitted only at `/members` and at a body `raftProto`'s `/members` clause allows
+(`membersBodyOk`, `membersElemsOk`: D2, #85 7425551366; was: at any body), which the handler's
+encoding of its members meets. -/
 def peerMembersProtoOk (P : http.Proto GF) : Prop :=
-  protoAdmits P [W64 405, W64 400, W64 200]
-    [go!"Allow", go!"X-Etcd-Cluster-Id", go!"Content-Type"]
+  protoAdmits P [W64 405, W64 400]
+    [go!"Allow", go!"X-Etcd-Cluster-Id", go!"Content-Type"] ∧
+  ∀ (R : http.HReq) (γk : GName) (w : List w8), R.path = membersPath →
+    membersBodyOk w → membersElemsOk w → ⊢ P.resp R γk (W64 200) w
 
 /-- What `peerMemberPromoteHandler.ServeHTTP` writes: `405`, `400`, `404` (unparsable id, or
 `ErrIDNotFound`), `412` (not a learner, or not ready), `500` (`writeError`'s default), `200`.

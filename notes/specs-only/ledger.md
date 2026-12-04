@@ -15666,6 +15666,10 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (2) The key lists name `go!"X-Etcd-Cluster-Id"`. Neither predicate has another user (`etc/importers.py --uses`).
 - **Decision.** Spec repair inside the OK'd `peerMembersHandler` scope (#85); no trusted text, axiom or premise of a
   closed result changes (the spec is unlinked).
+- **Addendum (D2, #85 7425551366).** `peerMembersProtoOk` admits a `200` only at `/members` (`membersPath`) and at a
+  body with `membersBodyOk w` and `membersElemsOk w` (`raftRespOk`'s `/members` clause, on `lean` since `i85-boottrust`),
+  where it admitted a `200` at any body: the premise asks less of the protocol, so `raftProto` can discharge it. The
+  `405`/`400` part is unchanged.
 ## 2026-12-04 — `memBucketsOk`: the members' peer-URL nil flag canonical (recover-proof; pending coordinator-E, #50 7423479027)
 
 - **Spec** (trusted). `membership.memBucketsOk` (`InvRest.lean`), the members clause; through it
