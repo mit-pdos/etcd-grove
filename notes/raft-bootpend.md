@@ -61,3 +61,36 @@ and `node.ApplyConfChange` cannot express a restart part-way through the bootstr
    (`InvApiBoot.lean:154`), so a persistent boot token could carry it.
 8. Copies to regenerate after the proofs: `RaftTla` (`etc/gen-raft-tla.py`), `RaftNoAx`/`KvRaft`
    (`etc/copy-part.py`), the `Link`s, and `gen-init`.
+
+## Progress (2026-12-04, later)
+
+- etcd-grove-03's review (#50 7411332634) was applied, with view = tracker:
+  - (A) `NewRawNode.restartSpec` takes `bootPend γ a m → γ.bootLen ≤ σ.rcommit`.
+  - (B) In `node.ApplyConfChange.spec`, `applyChange o v.membership = some m'` moves into the `confAt`
+    disjunct. The boot disjunct gives `o`'s shape: `.v1 cm`, `AddNode`, `γ.bootVoters[k]? = some cm.nodeId`,
+    `cm.nodeId ≠ 0`.
+  - (C) `node.Advance.spec` takes `bootPend γ v.applied v.membership → st.delivered.length ≤ v.applied`, and
+    its `none` arm takes `confView`.
+  - (D) New law `bootPend_ne_full` (proved).
+- `bootVoters_bootLog` is proved, as a fancy update over `ApiImpl.api_committed_cert`.
+- `StepCD`/`StepCDS` quantify over `g.cfg.cfg = c ∨ BootFol s`. `BootFol s` means a physical follower with
+  an unapplied conf entry. `StepCDS`'s output is now `g.cfg.cfg = c → g'.cfg.cfg = c'`. The producers are
+  moved:
+  - the frame ones through `StepCF.recfg`;
+  - hup refuted by `hasUnappliedConfChanges`;
+  - leader, candidate and pre-candidate sites through `BootFol.cfg_of`;
+  - `trans_frame` takes `BootFol s → BootFol s1`.
+
+  `ghost_stepCDM` and the `MsgSnap` consumer still pass only the `confAt` side (`.inl hc`).
+- **Next:**
+  - `ghostRestM`'s disjunct `g.cfg.cfg = c ∨ BootPend γ g c s`, with `BootPend` implying `BootFol s`, plus
+    its preservation by a step. The step must keep a physical follower and the gate. The gate's
+    `applied ≤ k` comes from `Advance`'s new premise, through `DynHyp`.
+  - `ownRawNode` separating the ghost configuration from `rs.cfg`.
+  - the three specs' proofs re-proved, and their raft-internal importers moved.
+  - `etc/copy-part.py` (for `RaftNoAx`/`KvRaft`) was not run: it needs Perennial's checkout, absent in
+    this worktree.
+- **The four etcd sites (D) cannot refute `bootPend` with today's facts.** Each derives `v.membership =
+  simple cfg` from `confAt_agree`, which needs `confAt γ v.applied v.membership`: the very disjunct a
+  `bootPend` view lacks. They need etcd-grove-03's planned row carrying the view's membership (`simple cfg`
+  outside the prefix arm). With that row and `bootPend_ne_full`, they would refute it.
