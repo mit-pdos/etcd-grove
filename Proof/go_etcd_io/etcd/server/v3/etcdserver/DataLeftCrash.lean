@@ -106,8 +106,8 @@ theorem roots_snd_inj {R : List (GoString × Ino)} (h : (R.map (·.2)).Nodup) {a
     simp only [List.map_cons, List.nodup_cons] at h
     rcases List.mem_cons.1 ha with e | ha <;> rcases List.mem_cons.1 hb with e' | hb
     · rw [← e] at e'; cases e'; rfl
-    · subst e; exact absurd (List.mem_map.2 ⟨_, hb, rfl⟩) h.1
-    · subst e'; exact absurd (List.mem_map.2 ⟨_, ha, rfl⟩) h.1
+    · subst e; exact h.1 (List.mem_map_of_mem (f := fun x => x.snd) hb)
+    · subst e'; exact h.1 (List.mem_map_of_mem (f := fun x => x.snd) ha)
     · exact ih h.2 ha hb
 
 end pure
@@ -202,6 +202,7 @@ theorem touch_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) 
     · ipureintro; rw [hcur, hi]
     irevert Hf; simp only [fileStartO]; iintro Hf
     iapply WalFs.osFileStart_trFile L' i f
+    iapply (fileStart_eq (L := L') i f).1
     iexact Hf
 
 theorem bigSepL_take {Φ : Ino → IProp GF} {l : List Ino} {x : Ino} (hx : x ∈ l) :
@@ -378,6 +379,9 @@ theorem dataLeft0_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     rcases List.mem_append.1 h with h | h
     · exact file_ne_of_ne hw (hD1 i h) (.inl hjsd.symm) hent
     · exact hD i h js _ tDs hent
+  have hdbe : dataDbRow (hG := ⟨G, L⟩) false (some (jm, hm, some (js, hs))) n blank ⊢
+      dbKeepF (G := G) (L := L) js hs n blank := by unfold dataDbRow; exact .rfl
+  icases hdbe $$ Hdb with Hdb
   icases dbKeepF_crash Q L L' (D3 ++ (D2 ++ (D1 ++ D))) true V' js hs n blank K i
     (fun y e E' hy hlt => hK2 _ hjsc y e E' hy hlt) hent hdi hiD $$ Hr Hdb with ⟨Hdbl, Hr⟩
   imodintro
