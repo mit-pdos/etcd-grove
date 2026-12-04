@@ -36,6 +36,20 @@ abbrev membership.Member.Clone.spec : Prop :=
   {{ (mc : Loc), RET #mc; membership.memberAt m q mm ∗ membership.memberIs mc mm.id ∗
       ⌜membership.mRaftAttrAddr mc ≠ null ∧ membership.mAttrAddr mc ≠ null⌝ }}
 
+/-- **`m.Clone()` with the clone's values** (#85, 2026-12-04; `RaftCluster.Member.specMem`'s callee):
+as `spec`, the fresh member's fields at `mm`'s values (its id, learner flag and name, and its two URL
+slices' elements: `Clone` copies them, `member.go`), owned. `spec` is its consequence
+(`Member.Clone.wp_proof`). -/
+abbrev membership.Member.Clone.specVals : Prop :=
+  ∀ (m : Loc) (q : Qp) (mm : apply.MemberM),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗ membership.memberAt m q mm }}
+    (App (Val (m @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member.ty @!! go!"Clone")) (Val #()))
+  {{ (mc : Loc), RET #mc; membership.memberAt m q mm ∗ ⌜mc ≠ null⌝ ∗
+      (∃ (pu cu : GoSlice), membership.mIDAddr mc ↦ mm.id ∗ membership.mPeerURLsAddr mc ↦ pu ∗
+        membership.mIsLearnerAddr mc ↦ mm.isLearner ∗ membership.mNameAddr mc ↦ mm.name ∗
+        membership.mClientURLsAddr mc ↦ cu ∗ pu ↦* mm.peerURLs ∗ cu ↦* mm.clientURLs) ∗
+      ⌜membership.mRaftAttrAddr mc ≠ null ∧ membership.mAttrAddr mc ≠ null⌝ }}
+
 end spec
 
 end EtcdGrove
