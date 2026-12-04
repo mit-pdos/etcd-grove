@@ -51,6 +51,16 @@ namespace etcd_dist
 
 open Iris Iris.BI go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
+/-- The identifier cluster's namespace is inside the boot law's mask (B4 S8: moved here from `MemberBootHolds.lean`,
+for the boot's `idKeyFact_pfxOk` in `MemberCrashBoot.lean`). -/
+theorem idClusterN_sub_bootMask :
+    (↑idClusterN : CoPset) ⊆ ⊤ \ ↑memberCrash.memberGenN := by
+  unfold idClusterN memberCrash.memberGenN
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint nroot
+    (by decide : "idutil_cluster" ≠ "memberGenSlot") p ⟨hp, h'⟩⟩
+
 /-! ## The boot (P3) -/
 
 section boot
@@ -78,7 +88,9 @@ initialization gives it) and the generation's `memberGen`, an update to `NewServ
   B4 S3, 2026-12-04: until then a first start's fresh areas, `wal.bootRes cfg`, at the prefix's first key);
 * a restart (`memberRestart`): `memberRestartBoot` at the restarted names `ρ` (`restartNames ρo ρ`) of the
   incarnation `ρo` that wrote the files, and the image the crash left (`srvCrashImage`);
-in both, the KV names agree with the cluster's (`kvCongr`).
+in both, the KV names agree with the cluster's (`kvCongr`), and (B4 S8, 2026-12-04) the ids' prefixes' map is the
+cluster's (`memberNmOk`; a restart's writer's too, `ρo.ids.gen = ρ.ids.gen`), so that the boot records the prefix's
+`idPfxInv` at the cluster's map in the generation slot.
 To be proved from `memberBoot_of_sliceK` (`etcdstart/AllocN.lean`) and `memberRestartFacts_alloc`
 (`etcdstart/Restart.lean:226`); proved as `memberGen_boot_law_holds` (`MemberBootHolds.lean`, P3-2). The restart
 case's `kvCongr ρ.rd.kv C.γk` comes from `memberRestart`'s `⌜kvCongr ρo.rd.kv C.γk⌝` (`restartNames` keeps it),
@@ -93,11 +105,12 @@ abbrev memberGen_boot.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   memberClOk C →
   ⊢ bootMarshal C.ps C.ctxs C.bl -∗ memberGen C cfg id ={⊤ \ ↑memberCrash.memberGenN}=∗
     (∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (r : GName),
-        ⌜kvCongr ρ.rd.kv C.γk⌝ ∗
+        ⌜memberNmOk C.γk ρ⌝ ∗
         etcdstart.memberBoot { C.γ with reg := r } C.ctxs ρ E₀ Φs id false .none ∗ wal.bootResLeftD cfg) ∨
     (∃ (ρo ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF)
         (γ' : SrvRaft),
-        ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ restartNames ρo ρ ∧ kvCongr ρ.rd.kv C.γk⌝ ∗
+        ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ restartNames ρo ρ ∧ memberNmOk C.γk ρ ∧
+          ρo.ids.gen = ρ.ids.gen⌝ ∗
         etcdstart.memberRestartBoot γ' ρ E₀ Φs id ∗ srvCrashImage γ' ρo id cfg.DataDir')
 
 end boot

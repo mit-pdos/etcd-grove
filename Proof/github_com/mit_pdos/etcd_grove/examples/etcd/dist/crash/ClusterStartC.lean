@@ -46,13 +46,16 @@ variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [Has
 /-- **What member `i`'s generations take of the start besides `memberGen`** (persistent):
 `memberShareD`'s address facts: every member's peer address set to etcd's peer protocols of the cluster
 (`peerAddrFactsAt`) and the member's client address set to serve etcd's table at the cluster's view
-(`etcdAddrAt`). Global ghost state: every generation has them. -/
-def memberDistFacts (c : ClusterNames) (d : Deployment) (i : Nat) : IProp GF :=
+(`etcdAddrAt`). Global ghost state: every generation has them. (B4 S8, 2026-12-04) And the member's node's boot
+token at the bootstrap log `boot` (`nodeBootG`, from the start's slice): a first start's leftovers after a crash
+need it again (`memberCrash.memberSlotIds`). -/
+def memberDistFacts (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : IProp GF :=
   iprop(peerAddrFactsAt c.γ (cmsD d) ∗
-    etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
+    etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)) ∗
+    nodeBootG c.γ.cl srvClusterN (distPs d) (distCtxs d) (d.ids.getD i (W64 0)) (LogEntry.toEntries boot 0))
 
-instance memberDistFacts_persistent (c : ClusterNames) (d : Deployment) (i : Nat) :
-    Persistent (memberDistFacts (GF := GF) c d i) := by
+instance memberDistFacts_persistent (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) :
+    Persistent (memberDistFacts (GF := GF) c d boot i) := by
   unfold memberDistFacts; infer_instance
 
 /-- The member's cluster names (`MemberCl`) from the start's (`ClusterNames`), its peers `ps`, their contexts
@@ -83,7 +86,7 @@ abbrev memberIdD (d : Deployment) (i : Nat) : w64 := d.ids.getD i (W64 0)
 directory, with the start's address facts (`memberDistFacts`). -/
 def memberPcD (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (L : GooseLocalGS GF) :
     IProp GF :=
-  iprop(memberPc (memberClD c d boot) (memberCfgD d i) (memberIdD d i) L ∗ memberDistFacts c d i)
+  iprop(memberPc (memberClD c d boot) (memberCfgD d i) (memberIdD d i) L ∗ memberDistFacts c d boot i)
 
 end facts
 

@@ -72,6 +72,12 @@ theorem kvCongr_trans {a b c : KVNames} (h : kvCongr a b) (h' : kvCongr b c) : k
   exact ⟨h1.trans g1, h2.trans g2, h3.trans g3, h4.trans g4, h5.trans g5, h6.trans g6, h7.trans g7,
     h8.trans g8, h9.trans g9, h10.trans g10, h11.trans g11, h12.trans g12⟩
 
+/-- **Request names the cluster's KV names `γk` cover** (P3-2; B4 S8, 2026-12-04: with the prefixes' map): their KV
+names `kvCongr` to `γk` and their ids' prefixes' map `γk`'s (`memberRestart`'s writer, the keep slot's key
+`memberKrOk`; the generation slot's `idPfxInv` is at the cluster's map). -/
+abbrev memberNmOk [GooseExts] (γk : KVNames) (ρ : ReqNames) : Prop :=
+  kvCongr ρ.rd.kv γk ∧ ρ.ids.gen = γk.ids.gen
+
 section gen
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -122,10 +128,10 @@ log invariant, the claims, the prefix's generators' facts `idPfxInv`, the mint, 
 KV invariant, a registered key of the prefix), and the image the last crash left in the data directory
 `dd` (`srvCrashImage`), both at the member's raft names `γ'` (the cluster's with some registry name:
 open question Q4 of the note), and the writer's KV names `kvCongr` to the cluster's (P3-2: the restarted names'
-`kvCongr`, through `restartNames`). `memberRestartFacts_alloc` (with `idIncarnation_alloc`) gives the new
+`kvCongr`, through `restartNames`), its prefixes' map the cluster's (`memberNmOk`, B4 S8). `memberRestartFacts_alloc` (with `idIncarnation_alloc`) gives the new
 incarnation's names; `NewServer.specC` takes the rest. -/
 def memberRestart (C : MemberCl) (id : w64) (dd : GoString) : IProp GF :=
-  iprop(∃ (ρo : ReqNames) (γ' : SrvRaft), ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ kvCongr ρo.rd.kv C.γk⌝ ∗
+  iprop(∃ (ρo : ReqNames) (γ' : SrvRaft), ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ memberNmOk C.γk ρo⌝ ∗
     etcdstart.memberRestartFacts γ' ρo id ∗ srvCrashImage γ' ρo id dd)
 
 /-- **What a generation of member `id` starts `NewServer(cfg)` from** (D6.1; see the file header):
