@@ -1098,7 +1098,7 @@ instance mbErrTree_persistent (err : GoInterface) : Persistent (mbErrTree (GF :=
 /-- A request body's `Read(p)`: some `n` bytes `ys` (into `p`'s first `n`), still a prefix of the
 body; `EOF` only at the end. (prove-http, 2026-11-20: `n` is `ys`'s length as an integer, not
 negative, as `prefixReaderOk` now asks; Go's body reader returns `0 ≤ n ≤ len(p)`, `io.Reader`'s
-contract.) (#85 R4, pending Upamanyu's approval) `n ≤ len(p)`, and the error's typing (`io.ptrTyped`)
+contract.) (#85 R4, approved by Upamanyu, #85 7400889674) `n ≤ len(p)`, and the error's typing (`io.ptrTyped`)
 and tree (`mbErrTree`): the errors of Go's server body readers, HTTP/1's and HTTP/2's (`io.EOF`,
 `io.ErrUnexpectedEOF`, `ErrBodyReadAfterClose`, other `*errors.errorString`s, `badStringError`s,
 `textproto.ProtocolError`, `*fmt.wrapError`, the connection's `*net.OpError` over an
@@ -1118,7 +1118,7 @@ def bodyRead_spec : Prop :=
           p ↦* (ys ++ xs.drop ys.length) ∗ bodyReader rd R (r ++ ys) ∗
           io.errAt (fun _ err' => mbErrTree err') (r ++ ys) err ∗ ⌜io.ptrTyped err⌝ }}
 
-/-- **`http.MaxBytesReader(w, rd, n)`** (#85 R4, pending Upamanyu's approval; go1.27.3
+/-- **`http.MaxBytesReader(w, rd, n)`** (#85 R4, approved by Upamanyu, #85 7400889674; go1.27.3
 `net/http/request.go:1209`) of a reader `ri` keeping Go's reader contract (`io.readerOkOut
 io.scratchOut`: the bytes of `p` past `n` arbitrary, `io/io.go`, "may use all of p as scratch space")
 from the state `S []`, its errors with `mbErrTree`s, with the response's header map `hs`: a reader
@@ -1148,7 +1148,7 @@ def MaxBytesReader_spec : Prop :=
               ⌜r <+: r'⌝ ∗ S r' ∗ respHdrs wr hs' ∗
               ⌜hs' = hs ∨ hs' = hdrSet hs go!"Connection" go!"close"⌝) }}
 
-/-- **A request body's `Close()`** (#85 R4, pending Upamanyu's approval: a handler's
+/-- **A request body's `Close()`** (#85 R4, approved by Upamanyu, #85 7400889674: a handler's
 `defer r.Body.Close()`) from its reader's state, at any point of the body: an error whose `Error()`
 returns. HTTP/1's (`transfer.go`'s `(*body).Close`) reads and discards at most 256 KiB of the rest
 or marks the connection to close after the response, HTTP/2's (`(*requestBody).Close`) returns `nil`:
@@ -1556,7 +1556,7 @@ def Handle_spec : Prop :=
           go!"Handle")) (Val #pat)) (Val #h))
       {{ RET #(); muxOwn m (regs ++ [(pat, h)]) }}
 
-/-- `m.HandleFunc(pat, f)` (#85 R4, pending Upamanyu's approval): the registration of
+/-- `m.HandleFunc(pat, f)` (#85 R4, approved by Upamanyu, #85 7400889674): the registration of
 `HandlerFunc(f)` appended, for a non-nil function and a literal path pattern not yet registered.
 Go 1.27 (`server.go:2947`): `mux.register(pattern, HandlerFunc(handler))`, or under
 `GODEBUG=httpmuxgo121=1` `mux121.handleFunc`, which panics on a nil function and otherwise registers
