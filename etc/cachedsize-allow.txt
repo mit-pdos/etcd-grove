@@ -774,3 +774,9 @@ spec QuePaxa/Spec/raxos/replica/src/RecorderResponse_Proposal__PbModelSize.lean 
 spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelAppend.lean mvccpb.Event.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelSize.lean mvccpb.Event.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelSize.lean mvccpb.Event.PbModelSize.specOwned 1
+# (#37 S4.3 batch G) WatchCreateRequest (flat: seven scalar and bytes fields and the packed repeated enum
+# `filters`, no message field): batch A's flat argument, unchanged: its frozen Size claims nothing of a cached
+# result without its witness, a recompute stores the exact size, its Append reads no cache.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCreateRequest__PbModelAppend.lean WatchCreateRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCreateRequest__PbModelSize.lean WatchCreateRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchCreateRequest__PbModelSize.lean WatchCreateRequest.PbModelSize.specOwned 1
