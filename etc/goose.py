@@ -11,7 +11,7 @@ usage: etc/goose.py [--check] [--project NAME]... [--src NAME=DIR]... [--perenni
                projects' pins (GO_MOD_PINS; without --check, only a warning).
   --project    only this project (raft, bbolt, etcd, kvreconf, durable, prophkv, specreq-reflect, bboltfs, crashlog, walfs, durablekv, putget, putget-dist, putgetk-dist, putgetc, putget3, putgetN, leaseN, txnlinfaultsN, restartN, authN, authlease, auth3, etcd-wal,
                linkvtxn, porcupine, bridge, lintest, raft-witness, kvwitness, raft-noax, kvraft, raft-tla, tracecheck, antithesis, k8s-apiserver,
-               k8s-daemonset, k8s-compactor, k8s-all, k8s-dist, etcd-all, k8s-authz, k8s-authz-driver, bbolt-bank, bbolttest, bbolt-netscw or remote; repeatable; default: all).
+               k8s-daemonset, k8s-compactor, k8s-all, k8s-dist, etcd-all, k8s-authz, k8s-authz-driver, bbolt-bank, bbolttest, bbolt-netscw, bbolt-etcdapi or remote; repeatable; default: all).
   --src        translate project NAME from the local checkout DIR instead of
                cloning its pinned revision (default: $<NAME>_SRC, e.g. $ETCD_SRC,
                $ETCD_RAFT_SRC).  For a pinned revision not yet pushed, or for trying
@@ -3003,6 +3003,24 @@ PROJECTS = [
                     "os=", "io/fs=", "net=Net", "internal/poll=", "internal/syscall="],
         packages=["."],
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "bbolt", "netscw")],
+    ),
+    Project(
+        name="bbolt-etcdapi",
+        # bbolt's self-checking workload restricted to the API etcd's backend uses
+        # (`examples/bbolt/etcdapi`, etcd-grove#88): its server machine's program (`Server`: real bbolt,
+        # project bbolt's, opened with etcd's options over the Linux file extension, serving
+        # transactions, sessions, snapshots and defragmentations over the net extension) and its
+        # checker machine's (`Check`: rounds of concurrent random requests, their history checked by
+        # porcupine against bbolt's model). The same roots as bbolt-netscw.
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "bbolt", "etcdapi"),
+        lean_roots=["github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "go.etcd.io/bbolt=", "golang.org/x/sys=", "syscall=", "hash/fnv=", "encoding/hex=",
+                    "os=", "io/fs=", "net=Net", "internal/poll=", "internal/syscall="],
+        packages=["."],
+        owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "bbolt", "etcdapi")],
     ),
 ]
 
