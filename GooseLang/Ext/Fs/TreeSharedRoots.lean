@@ -64,7 +64,7 @@ theorem wp_osSharedAgree (R R' : Roots) (e : Expr) (he : toVal e = none) (hE : �
   iintro #Hsi #Hsi' HΦ
   iapply wp_ext_acc (X := fsExt) e Φ he
   iintro %σ %g Hl Hg
-  icases (os_local_ctx_eq σ).mp $$ Hl with Hl
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx
   icases Hl with ⟨HF, Ht, Hof⟩
   imod treeCtx_roots R σ hE $$ Hsi Ht with ⟨%h1, Ht⟩
@@ -72,6 +72,8 @@ theorem wp_osSharedAgree (R R' : Roots) (e : Expr) (he : toVal e = none) (hE : �
   imodintro
   isplitl [HF Ht Hof]
   · iapply (os_local_ctx_eq σ).mpr
+    isplitl []
+    · ipureintro; first | exact HenvL | (rw [fsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (‹FsStepV _ _ _ _ _ _ _ _ _›).1]; exact HenvL)
     unfold osCtx
     iframe
   iframe Hg

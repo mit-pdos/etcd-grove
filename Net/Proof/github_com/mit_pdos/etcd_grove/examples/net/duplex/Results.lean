@@ -162,7 +162,7 @@ theorem duplex_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics]
     unfold nodeStart
     isplitl []
     · -- the server: its host is `h`
-      iintro %L %_ %_ %_ - Hgs
+      iintro %L %_ %_ - Hgs
       rw [Hs.packageState]
       imodintro
       simp only []
@@ -174,7 +174,7 @@ theorem duplex_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics]
       ipureintro; exact HGp
     isplitl []
     · -- the client
-      iintro %L %_ %_ %_ - Hgs
+      iintro %L %_ %_ - Hgs
       rw [Hc.packageState]
       imodintro
       simp only []
@@ -186,8 +186,8 @@ theorem duplex_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics]
       ipureintro; exact HGp
     iempintro
   · -- every generation of every node: its program, and its next precondition
-    intro hG _ _ i e σ Hes Hlctx _
-    obtain ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+    intro hG _ _ i e σ Hes Hlctx
+    obtain ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
     have Hnode : (i = 0 ∧ e = boot_server ∧ σ = σs) ∨ (i = 1 ∧ e = boot_client ∧ σ = σc) := by
       match i, Hes with
       | 0, Hes => cases Hes; exact .inl ⟨rfl, rfl, rfl⟩
@@ -198,7 +198,7 @@ theorem duplex_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics]
       · exact Hc.goLctx
     rw [Hl] at Hlctx
     subst Hlctx
-    letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+    letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
     unfold nodePre
     iintro ⟨⟨%γm, #Hinvs⟩, #Hplan, Hgs⟩ _
     imodintro

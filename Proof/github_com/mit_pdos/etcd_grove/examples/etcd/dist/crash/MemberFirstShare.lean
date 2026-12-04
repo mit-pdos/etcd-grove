@@ -103,10 +103,10 @@ theorem memberFirst_of_share_law_holds [GoGlobalContext] [lctx : GoLocalContext]
     (Hrb : receiptBound etcdDistGF ≤ etcdSteps) (c : ClusterNames) (boot : List LogEntry) (i : Nat) :
     memberFirst_of_share.law c d boot i := by
   intro L m σ hL hm Hσ
-  obtain ⟨fl, lc, ev, nh, gs, th, cr⟩ := L
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
   subst hL
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩
   have hrb : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨by unfold etcdSteps at Hrb; omega⟩
   obtain ⟨-, -, -, -, hnames⟩ := Hd.members
   have hnl : m.name.length ≤ 200 := by

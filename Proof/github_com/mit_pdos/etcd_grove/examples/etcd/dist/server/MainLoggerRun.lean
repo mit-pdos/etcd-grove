@@ -44,6 +44,7 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]

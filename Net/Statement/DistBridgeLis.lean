@@ -107,7 +107,7 @@ theorem nodeWp_of_distBootGT [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC G
   unfold nodeWp
   iintro HP %L
   unfold nodeWpBody
-  iintro %hTb %hL %_ Hls Hgs -
+  iintro %hTb %hL Hls Hgs -
   rw [hf.2.1]
   imodintro
   iapply H ⟨G, L⟩ rfl (hL.trans hf.1) (by rw [hTb]; exact hT) $$ HP Hgs
@@ -177,7 +177,7 @@ theorem nodeWp_of_distBootGTT [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC 
   unfold nodeWp
   iintro HP %L
   unfold nodeWpBody
-  iintro %hTb %hL %_ Hls Hgs Htok
+  iintro %hTb %hL Hls Hgs Htok
   rw [hf.2.1]
   imodintro
   iapply H ⟨G, L⟩ rfl (hL.trans hf.1) (by rw [hTb]; exact hT) $$ HP Hgs Htok
@@ -231,13 +231,15 @@ theorem robust_of_distProtoLisRBTT [lctx : GoLocalContext] (addrs las : List GoS
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   iapply @Hstart G π hb $$ Hreg Hs Hl
 
-/-- `DistBootWpGT` whose program also gets the machine's environment (`DistBootWpE`'s
-`goose_env = σ.env`), for a program whose proof reads its initial environment (grpc's binary-log
-setting) and runs a spec taking a thread bound (grpc's `Serve`). -/
+/-- `DistBootWpGT` as it was stated for a program whose proof reads its initial environment (grpc's
+binary-log setting) and runs a spec taking a thread bound (grpc's `Serve`). Until #80 it also gave
+the machine's environment (core GooseLang's `goose_env = σ.env`); the environment is now the Linux
+extension's (`Fs.osLocalStart`), which a bundle without it (`netExts`) does not have, so this is
+`DistBootWpGT`'s statement again (#80: such programs move to a bundle with the file extension). -/
 def DistBootWpGTE [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (T : Nat) (e : Expr)
     (σ : state) (P : IProp GF) : Prop :=
   ∀ hG : HeapGS .hasLC GF, hG.goose_globalGS = G →
-    hG.goose_localGS.goose_go_local_context = lctx → hG.goose_localGS.goose_env = σ.env →
+    hG.goose_localGS.goose_go_local_context = lctx →
     threadBound GF ≤ T →
     P ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP e @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}
@@ -249,10 +251,10 @@ theorem nodeWp_of_distBootGTE [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC 
   unfold nodeWp
   iintro HP %L
   unfold nodeWpBody
-  iintro %hTb %hL %hE Hls Hgs -
+  iintro %hTb %hL Hls Hgs -
   rw [hf.2.1]
   imodintro
-  iapply H ⟨G, L⟩ rfl (hL.trans hf.1) hE (by rw [hTb]; exact hT) $$ HP Hgs
+  iapply H ⟨G, L⟩ rfl (hL.trans hf.1) (by rw [hTb]; exact hT) $$ HP Hgs
 
 /-- `robust_of_distBootLisRBT` whose machines' programs also get their environment. -/
 theorem robust_of_distBootLisRBTE [lctx : GoLocalContext] (addrs las : List GoString)

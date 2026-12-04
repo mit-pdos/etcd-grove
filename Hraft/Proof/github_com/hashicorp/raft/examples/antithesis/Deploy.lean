@@ -184,11 +184,11 @@ def antSrvLaws.law : Prop :=
     hraft_ant.wellFormed D → D.cluster = K.D → N.γg = K.γs K.D.ns → N.γg.cp = antCp →
     ⊢ |={⊤}=> ∃ ch : LawCh GF, ([∗list] i ∈ N.γg.srvs, chInit (hG := hG) N ch i) ∗ □ ch.ext ∗
       ⌜∀ j o, ch.elect.pvSt j o = pvStA N.γ j o⌝ ∗
-      ⌜∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lenv : GoString → GoString) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
+      ⌜∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
           (Lthr : ThreadGS GF) (Lcr : CrashGS GF) (j : Nat), 1 ≤ j → j ≤ K.D.ns →
-        (antInv (hG := heapAt (hG := hG) Lexts Lenv Lheap Lgs Lthr Lcr) (antAC (hG := hG) D N ch h.2.2.2) ∗
-          gprot.Inv (hG := heapAt (hG := hG) Lexts Lenv Lheap Lgs Lthr Lcr) N.γg ∗ □ ch.ext ⊢
-          antRcLaws (hG := heapAt (hG := hG) Lexts Lenv Lheap Lgs Lthr Lcr) (antT (hG := hG) K D N ch h.2.2.2)
+        (antInv (hG := heapAt (hG := hG) Lexts Lheap Lgs Lthr Lcr) (antAC (hG := hG) D N ch h.2.2.2) ∗
+          gprot.Inv (hG := heapAt (hG := hG) Lexts Lheap Lgs Lthr Lcr) N.γg ∗ □ ch.ext ⊢
+          antRcLaws (hG := heapAt (hG := hG) Lexts Lheap Lgs Lthr Lcr) (antT (hG := hG) K D N ch h.2.2.2)
             (W64 ((j : Nat) : Int)))⌝
 
 /-! ## Pure facts of the run -/
@@ -540,29 +540,29 @@ theorem ant_srvArmP (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N 
     (h : RunNames D N.γg) (hcp : N.γg.cp = antCp) (γc : GName) (g : hraftnet.KG) (fr : GName)
     (W : net.rpc.RpcWorld GF) (sh : GName) (j : Nat) (hj : 1 ≤ j ∧ j ≤ D.cluster.ns) :
     srvArmP (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2) (W64 (j : Int)) := by
-  intro Lexts Lenv Lheap Lgs Lthr Lcr
-  exact ant_srvArm (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) _ N.γa D hD h rfl (by with_unfolding_all rfl) j hj
+  intro Lexts Lheap Lgs Lthr Lcr
+  exact ant_srvArm (hG := heapAt Lexts Lheap Lgs Lthr Lcr) _ N.γa D hD h rfl (by with_unfolding_all rfl) j hj
 
 /-- The laws of server `j`, at every heap, of the start's choices, from the prover's (stated at the kit's names
 with the first rpc world `W0`). -/
 theorem ant_srvLawsP (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : AntNm) (ch : LawCh GF)
     (h : RunNames D N.γg) (hcp : N.γg.cp = antCp) (γc : GName) (g : hraftnet.KG) (fr : GName)
     (W0 W : net.rpc.RpcWorld GF) (sh : GName) (hpvc : ∀ j o, ch.elect.pvSt j o = pvStA N.γ j o)
-    (hrc : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lenv : GoString → GoString) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
+    (hrc : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
         (Lthr : ThreadGS GF) (Lcr : CrashGS GF) (j : Nat), 1 ≤ j → j ≤ D.cluster.ns →
-      (antInv (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) (antAC (hG := hG) D N ch h.2.2.2) ∗
-        gprot.Inv (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) N.γg ∗ □ ch.ext ⊢
-        antRcLaws (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) (antT (hG := hG) (antK D hD N.γg hcp γc g fr W0 sh) D N ch h.2.2.2)
+      (antInv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) (antAC (hG := hG) D N ch h.2.2.2) ∗
+        gprot.Inv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) N.γg ∗ □ ch.ext ⊢
+        antRcLaws (hG := heapAt Lexts Lheap Lgs Lthr Lcr) (antT (hG := hG) (antK D hD N.γg hcp γc g fr W0 sh) D N ch h.2.2.2)
           (W64 ((j : Nat) : Int))))
     (j : Nat) (hj : 1 ≤ j ∧ j ≤ D.cluster.ns) :
     srvLawsP (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2) (W64 (j : Int)) := by
-  intro Lexts Lenv Lheap Lgs Lthr Lcr
-  have h1 : (antInv (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) (antAC (hG := hG) D N ch h.2.2.2) ∗
-      gprot.Inv (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) N.γg ∗ □ ch.ext ⊢
-      antRcLaws (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) (antT (hG := hG) (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2)
-        (W64 ((j : Nat) : Int))) := (hrc Lexts Lenv Lheap Lgs Lthr Lcr j hj.1 hj.2).trans .rfl
+  intro Lexts Lheap Lgs Lthr Lcr
+  have h1 : (antInv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) (antAC (hG := hG) D N ch h.2.2.2) ∗
+      gprot.Inv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) N.γg ∗ □ ch.ext ⊢
+      antRcLaws (hG := heapAt Lexts Lheap Lgs Lthr Lcr) (antT (hG := hG) (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2)
+        (W64 ((j : Nat) : Int))) := (hrc Lexts Lheap Lgs Lthr Lcr j hj.1 hj.2).trans .rfl
   iintro ⟨#Hai, #HI, #Hext⟩
-  iapply (ant_srvLaws (hG := heapAt Lexts Lenv Lheap Lgs Lthr Lcr) _ N.γa rfl (by with_unfolding_all rfl) rfl (by with_unfolding_all rfl)
+  iapply (ant_srvLaws (hG := heapAt Lexts Lheap Lgs Lthr Lcr) _ N.γa rfl (by with_unfolding_all rfl) rfl (by with_unfolding_all rfl)
     (by with_unfolding_all rfl) (by with_unfolding_all rfl) (fun j o => by have := hpvc j o; with_unfolding_all exact this) (j - 1) (W64 (j : Int))
     (by show N.γg.srvs[j - 1]? = _; rw [h.1]; exact sidsUpTo_get _ j hj))
   iframe Hai HI

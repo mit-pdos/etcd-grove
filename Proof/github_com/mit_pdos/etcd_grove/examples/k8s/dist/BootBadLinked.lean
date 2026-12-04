@@ -118,14 +118,14 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 thread's token, under any ghost state over the statement's local context. -/
 theorem orchBadWp (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] (L : GooseLocalGS etcd_dist.etcdDistGF)
-    (hL : L.goose_go_local_context = lctx) (hE : L.goose_env go!"GRPC_BINARY_LOG_FILTER" = go!"") :
+    (hL : L.goose_go_local_context = lctx) (hE : Fs.fsEnv (L := L) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     letI : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, L⟩
     (⊢ ownGoState (hG := L.goose_go_stateGS) ∅ -∗ threadTok ={⊤}=∗
       WP (orchProg d j) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}) := by
-  obtain ⟨fl, lc, ev, nh, gs, th, cr⟩ := L
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   try simp only at hL
   subst hL
-  letI hG : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩
   iintro Hgs Htok
   imod (prometheus.regKeys_alloc (GF := etcd_dist.etcdDistGF) dist.regQs dist_regQsOk) with ⟨%γreg, Hregs⟩
   letI : prometheus.PromRegGS etcd_dist.etcdDistGF := ⟨γreg⟩
@@ -166,14 +166,14 @@ theorem orchBadWp (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips14
 thread's token, under any ghost state over the statement's local context. -/
 theorem nodeBadWp (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] (L : GooseLocalGS etcd_dist.etcdDistGF)
-    (hL : L.goose_go_local_context = lctx) (hE : L.goose_env go!"GRPC_BINARY_LOG_FILTER" = go!"") :
+    (hL : L.goose_go_local_context = lctx) (hE : Fs.fsEnv (L := L) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     letI : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, L⟩
     (⊢ ownGoState (hG := L.goose_go_stateGS) ∅ -∗ threadTok ={⊤}=∗
       WP (nodeProg d n) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}) := by
-  obtain ⟨fl, lc, ev, nh, gs, th, cr⟩ := L
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   try simp only at hL
   subst hL
-  letI hG : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩
   iintro Hgs Htok
   imod (prometheus.regKeys_alloc (GF := etcd_dist.etcdDistGF) dist.regQs dist_regQsOk) with ⟨%γreg, Hregs⟩
   letI : prometheus.PromRegGS etcd_dist.etcdDistGF := ⟨γreg⟩
@@ -206,26 +206,28 @@ theorem nodeBadWp (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips14
 
 /-- **An orchestrator machine on a malformed deployment** (see the file header). -/
 theorem orchBootBad (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
-    (σ : state) (Hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] :
+    (σ : state) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (orchProg d j) σ
       (iprop(True) : IProp etcd_dist.etcdDistGF) := by
-  intro hG hGG hL hE hlo hrb hT
+  intro hG hGG hL hlo hrb hT
   obtain ⟨G', L⟩ := hG
   simp only at hGG
   subst hGG
-  iintro - - Hgs Htok
+  iintro - Hls Hgs Htok
+  icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, -⟩
   iapply orchBadWp d Hd Hfips j L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
 
 /-- **A client machine on a malformed deployment** (see the file header). -/
 theorem nodeBootBad (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
-    (σ : state) (Hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] :
+    (σ : state) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (nodeProg d n) σ
       (iprop(True) : IProp etcd_dist.etcdDistGF) := by
-  intro hG hGG hL hE hlo hrb hT
+  intro hG hGG hL hlo hrb hT
   obtain ⟨G', L⟩ := hG
   simp only at hGG
   subst hGG
-  iintro - - Hgs Htok
+  iintro - Hls Hgs Htok
+  icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, -⟩
   iapply nodeBadWp d Hd Hfips n L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
 
 end boot
@@ -241,7 +243,7 @@ in copies of the first orchestrator's state, their shares dropped), by `etcdBoot
 theorem k8sBootNCBad_holds : K8sBootNCBad := by
   intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩ := Hp
-  have Hk : ∀ m : Expr × state, m.2.env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
+  have Hk : ∀ m : Expr × state, (extLocal Fs.fsExt m.2.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
       ((∃ j σ, m = (orchProg d j, σ)) ∨ (∃ n σ, m = (nodeProg d n, σ))) →
       Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps m.1 m.2
         (iprop(True) : IProp etcd_dist.etcdDistGF) := by

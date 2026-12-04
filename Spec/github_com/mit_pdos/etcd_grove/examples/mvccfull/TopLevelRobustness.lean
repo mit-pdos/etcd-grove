@@ -80,9 +80,9 @@ def mvccfull_robust.spec : Prop :=
      (r : GoString)
     (σ : state) (g : GlobalState) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     -- initial-state assumption: `ETCD_VERIFY` unset or empty (its value enables no check)
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     -- initial-state assumption: the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
-    (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"") (j0 : Fs.Ino)
+    (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") (j0 : Fs.Ino)
     (Hr : (r, j0) ∈ (extLocal Fs.fsExt σ.world).fs.roots),
     (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
     Robustness.Robust [] [(mvccfullProgram r, σ)] g (threads := mvccfullThreads)

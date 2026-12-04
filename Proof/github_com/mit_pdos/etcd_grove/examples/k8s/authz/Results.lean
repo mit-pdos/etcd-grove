@@ -110,11 +110,11 @@ theorem k8s_authz_safe [lctx : GoLocalContext] [sem : go.Semantics]
   refine goose_adequacy (GF := authzGF) (n + 1) (n + 2) _ σ g (fun v => v = #())
     (fun p h => intoVal_ne_PanicV () p h.symm) ⟨trivial, trivial, trivial⟩ ⟨trivial, trivial, trivial⟩ ?_
     n κs t2 σ2 Hsteps (by omega) Hthreads (realThreadsBelow_single Hthreads)
-  intro hG _ _ Hlctx' _
+  intro hG _ _ Hlctx'
   rw [Hlctx] at Hlctx'
-  obtain ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
+  obtain ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩ := hG
   subst Hlctx'
-  letI hG : HeapGS .hasLC authzGF := ⟨G, ⟨Lexts, Llctx, Lenv, Lheap, Lgs, Lthr, Lcr⟩⟩
+  letI hG : HeapGS .hasLC authzGF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
   unfold IsInit at Hinit
   rw [Hinit]
   iintro - - Hgs -

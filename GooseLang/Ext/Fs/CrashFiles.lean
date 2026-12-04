@@ -43,7 +43,7 @@ theorem machineCrash_initS {Γdf : GMap w64 (Ino × DirPhS)} (htw : FsTreeWf st)
     FsInit st' ∧ ∃ S, (∀ x, S x → x < st.fs.metaLog.length) ∧ Closed st.fs.metaLog S ∧
       (∀ y, st.fs.committed y → S y) ∧
       ∀ j b, st'.fs.treeDur.entry j b = slotAfter st.fs.treeDur st.fs.metaLog S j b := by
-  obtain ⟨hp, hr, hlog, hcom, hino, -, ⟨S, hSlt, hSc, hcl, htr⟩, hfiles⟩ := hc
+  obtain ⟨hp, hr, hlog, hcom, hino, -, ⟨S, hSlt, hSc, hcl, htr⟩, hfiles, -⟩ := hc
   obtain ⟨ρ, hrc, -⟩ := htc.rc
   obtain ⟨hwf, hslot, hnamed, hkeys⟩ := closed_cut htc.starts htc.pss
     hrc.dox hrc.tags htc.valid (fun t ht => (htw.hist t ht).1) hSlt hcl
@@ -82,7 +82,7 @@ theorem osCrash_relS {Γdf : GMap w64 (Ino × DirPhS)} (htw : FsTreeWf st)
         (∀ y, st.fs.committed y → S y) ∧
         ∀ j b, st'.fs.treeDur.entry j b = slotAfter st.fs.treeDur st.fs.metaLog S j b := by
   obtain ⟨hinit, hS⟩ := machineCrash_initS htw htc hc
-  have hfiles := hc.2.2.2.2.2.2.2
+  have hfiles := hc.2.2.2.2.2.2.2.1
   refine ⟨hinit, hc.2.1, fun i hi => ?_, hS⟩
   obtain ⟨f, f', -, -, hf'⟩ := (hfiles i).1 hi
   rw [hf']; rfl
@@ -131,8 +131,8 @@ theorem crashSeen_crashed {Q : OsState → OsState → Prop} {i : Ino} {m : OsMe
   obtain ⟨f, hf, hok⟩ := hcoh.meta_some i m hm
   have hn : Named st'.fs.treeDur i := by
     apply Classical.byContradiction; intro hn
-    rw [(hc.2.2.2.2.2.2.2 i).2 hn] at hf'; cases hf'
-  obtain ⟨f0, f1, hf0, ⟨sz, img, hsz, -, hcand, rfl⟩, hf1⟩ := (hc.2.2.2.2.2.2.2 i).1 hn
+    rw [(hc.2.2.2.2.2.2.2.1 i).2 hn] at hf'; cases hf'
+  obtain ⟨f0, f1, hf0, ⟨sz, img, hsz, -, hcand, rfl⟩, hf1⟩ := (hc.2.2.2.2.2.2.2.1 i).1 hn
   rw [hf] at hf0; cases hf0
   rw [hf'] at hf1; cases hf1
   have hb : ∀ b, b < sz → (OsFile.ofDisk img sz).cache b = img b := fun b hb => by
@@ -183,8 +183,8 @@ theorem crashSeen_max {Q : OsState → OsState → Prop} {i : Ino} {m : OsMeta}
   subst hfo
   have hn : Named st'.fs.treeDur i := by
     apply Classical.byContradiction; intro hn
-    rw [(hc.2.2.2.2.2.2.2 i).2 hn] at hf'; cases hf'
-  obtain ⟨f0, f1, -, hcf, hf1⟩ := (hc.2.2.2.2.2.2.2 i).1 hn
+    rw [(hc.2.2.2.2.2.2.2.1 i).2 hn] at hf'; cases hf'
+  obtain ⟨f0, f1, -, hcf, hf1⟩ := (hc.2.2.2.2.2.2.2.1 i).1 hn
   rw [hf'] at hf1; cases hf1
   obtain ⟨sz, img, -, hmx, -, rfl⟩ := hcf
   exact hmx
@@ -205,8 +205,8 @@ theorem crashSeen_xs {Q : OsState → OsState → Prop} {i : Ino} {m : OsMeta}
   obtain ⟨f, hf, hok⟩ := hcoh.meta_some i m hm
   have hn : Named st'.fs.treeDur i := by
     apply Classical.byContradiction; intro hn
-    rw [(hc.2.2.2.2.2.2.2 i).2 hn] at hf'; cases hf'
-  obtain ⟨f0, f1, hf0, ⟨sz, img, hsz, -, -, rfl⟩, hf1⟩ := (hc.2.2.2.2.2.2.2 i).1 hn
+    rw [(hc.2.2.2.2.2.2.2.1 i).2 hn] at hf'; cases hf'
+  obtain ⟨f0, f1, hf0, ⟨sz, img, hsz, -, -, rfl⟩, hf1⟩ := (hc.2.2.2.2.2.2.2.1 i).1 hn
   rw [hf] at hf0; cases hf0
   rw [hf'] at hf1; cases hf1
   show sz ∈ l ∨ ∃ x ∈ ts, (x.2.kind.isTrunc = true → sz = x.2.target) ∧

@@ -140,9 +140,9 @@ def etcd_restart_robust_single_process.spec : Prop :=
       crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     -- initial-state assumption: `ETCD_VERIFY` unset or empty (its value enables no check)
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     -- initial-state assumption: the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
-    (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- (wal-link P2) the members' WAL areas exist at start and hold no WAL
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (etcdProgDirs k₅)),
     Robustness.Robust [] [(etcdProgram k₅, σ)] g

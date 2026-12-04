@@ -212,6 +212,15 @@ def osCrashStart (Q : OsState → OsState → Prop) (hL hL' : OsGS GF) : IProp G
   iprop(gVar hL' (1 : Qp).half ((∅ : GMap Loc (Option w8 × Bool)), 0) ∗
     ∃ V', crashRest Q hL hL' [] false V')
 
+/-- The restart's resources: the files' and the tree's (`osCrashStart`), and the environment, the
+previous generation's (a crash keeps it, `MachineCrash`). -/
+def osLocalCrashStart (Q : OsState → OsState → Prop) (hL hL' : OsGS GF) : IProp GF :=
+  iprop(⌜hL'.env = hL.env⌝ ∗ osCrashStart Q hL hL')
+
+/-- A crash keeps the environment. -/
+theorem machineCrash_env {st st' : OsState} (hc : MachineCrash st st') : st'.env = st.env :=
+  hc.2.2.2.2.2.2.2.2
+
 variable (hL : OsGS GF)
 
 theorem crashRest_files_delete {F : GMap Ino OsFile} {st' : OsState} {D : List Ino} {i : Ino}
@@ -342,14 +351,15 @@ the crash left (one a program may start in), and the restart's resources. Nothin
 generation is updated. -/
 theorem os_local_crash (Q : OsState → OsState → Prop) (hPre : OsGpreS GF) (st st' : OsState)
     (hc : OsCrash st st') (hQ : Q st st') :
-    ⊢@{IProp GF} osCtx hL st ==∗ ∃ hL' : OsGS GF, osCtx hL' st' ∗ osCrashStart Q hL hL' := by
-  unfold osCtx osCtxF treeCtx
-  iintro ⟨⟨%Γb, %Γm, %Γf, %Γt, %hwc, Hab, Ham, -, HAt, Htok, -⟩,
+    ⊢@{IProp GF} osLocalCtx hL st ==∗ ∃ hL' : OsGS GF, osLocalCtx hL' st' ∗
+      osLocalCrashStart Q hL hL' := by
+  unfold osLocalCtx osCtx osCtxF treeCtx
+  iintro ⟨%henv, ⟨%Γb, %Γm, %Γf, %Γt, %hwc, Hab, Ham, -, HAt, Htok, -⟩,
     ⟨%Γdf, %Γc, %Γg, %htw, Has, -, -, -, -, -, Hcm⟩, -⟩
   obtain ⟨hinit, hroots, hnamed, hS⟩ := osCrash_relS htw.1 htw.2 hc
   have hdisk : ∀ i f, st'.fs.files !! i = some f → ∃ img sz, f = OsFile.ofDisk img sz :=
     fun i f hf => let ⟨img, sz, _, h⟩ := (hinit.2.2.2.2.2.2.1 i f hf).2; ⟨img, sz, h⟩
-  imod os_local_init hPre st' hinit with ⟨%hL', Hctx, Hst⟩
+  imod os_local_init hPre st' hinit with ⟨%hL', %henv', Hctx, Hst⟩
   unfold osStart osStartF bytesMap metaMap
   icases Hst with ⟨⟨Hb, Hm, Hv⟩, Hd⟩
   ihave Hfs := start_files hL' hdisk $$ [Hb Hm]
@@ -357,7 +367,12 @@ theorem os_local_crash (Q : OsState → OsState → Prop) (hPre : OsGpreS GF) (s
   imodintro
   iexists hL'
   isplitl [Hctx]
-  · unfold osCtx osCtxF treeCtx; iexact Hctx
+  · isplitl []
+    · ipureintro; exact henv'
+    unfold osCtx osCtxF treeCtx; iexact Hctx
+  unfold osLocalCrashStart
+  isplitl []
+  · ipureintro; rw [henv', machineCrash_env hc, henv]
   unfold osCrashStart crashRest treeLeft crashShared
   iframe Hv
   iexists (st'.fs.treeDur, []), Γb, Γm, st'.fs.files, st, st', Γf, Γt
@@ -370,7 +385,7 @@ theorem os_local_crash (Q : OsState → OsState → Prop) (hPre : OsGpreS GF) (s
 
 /-- The crash interpretation of the Linux file extension. -/
 instance fs_crash_interp : ExtCrashInterp fsExt where
-  crashStart hL hL' := osCrashStart (fun _ _ => True) hL hL'
+  crashStart hL hL' := osLocalCrashStart (fun _ _ => True) hL hL'
   local_crash _ hPre hL st st' hc := os_local_crash hL (fun _ _ => True) hPre st st' hc trivial
 
 /-- The Linux file extension's semantics with crashes restricted by the premise `Q`. -/
@@ -381,7 +396,7 @@ instance fs_crash_interp : ExtCrashInterp fsExt where
 /-- The crash interpretation under the premise `Q`. -/
 @[instance_reducible] def fs_crash_interpQ (Q : OsState → OsState → Prop) :
     @ExtCrashInterp fsExt (fsSemWith Q) fs_interp :=
-  @ExtCrashInterp.mk fsExt (fsSemWith Q) fs_interp (fun hL hL' => osCrashStart Q hL hL')
+  @ExtCrashInterp.mk fsExt (fsSemWith Q) fs_interp (fun hL hL' => osLocalCrashStart Q hL hL')
     (fun _ hPre hL st st' (hc : OsCrash st st' ∧ Q st st') =>
       os_local_crash hL Q hPre st st' hc.1 hc.2)
 

@@ -538,7 +538,7 @@ end top
 def exampleFs : Fs.OsState :=
   { fs := { roots := [(go!"/var/lib/kvraft", 0)], treeDur := <[0 := (∅ : Fs.Dir)]> (∅ : Fs.Tree),
             metaLog := [], committed := fun _ => False, files := ∅, nextIno := 1, stamp := 0 }
-    proc := Fs.ProcState.empty }
+    proc := Fs.ProcState.empty, env := fun _ => go!"" }
 
 theorem exampleFs_entry (j : Fs.Ino) (b : GoString) : exampleFs.fs.treeDur.entry j b = none := by
   simp only [exampleFs, Fs.Tree.entry, GMap.lookup_insert_eq_iff]
