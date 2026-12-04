@@ -56,13 +56,13 @@ theorem base64.Encoding.DecodeString.wp_proof_dec
   try wp_auto
   ihave %Hbl := ownSlice_len _ _ _ $$ Hbuf
   ihave %Hbwf := ownSlice_wf _ _ _ $$ Hbuf
-  obtain ⟨hd1, hn0, hn1, hiff, hout⟩ := Hd
+  obtain ⟨hce, hd1, hn0, hn1, hiff, hout⟩ := Hd
   rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
   try wp_auto
   ihave ⟨-, Hb, -⟩ := (ownSlice_slice (W64 0) n buf (DFrac.own 1) d' ⟨by word, by word, by word⟩).1 $$ Hbuf
   iapply HΦ
   iexists _; iframe; ipureintro
-  refine ⟨hiff, fun out h => ?_⟩
+  refine ⟨hce, hiff, fun out h => ?_⟩
   rw [← hout out h, show sint.nat (W64 0) = 0 from rfl]
   simp [subslice]
 

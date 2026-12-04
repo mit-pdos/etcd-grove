@@ -82,7 +82,7 @@ theorem rsTok_inflight (tr : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : OsMeta) (
     iprop(rsTok (L := L) tr t p tg m xs n ∗ ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st)
       ⊢ ⌜∃ c, st.proc.inflight !! t = some c ∧ c.kind = rsKind tr tg ∧ c.target = tg⌝ := by
   iintro ⟨Ht, Hc⟩
-  icases (os_local_ctx_eq st).mp $$ Hc with Hc
+  icases (os_local_ctx_eq st).mp $$ Hc with ⟨%HenvL, Hc⟩
   unfold rsTok osTok osCtx osCtxF
   icases Ht with ⟨Ht, -⟩
   icases Hc with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, -, -, -, HAt, -⟩, -⟩

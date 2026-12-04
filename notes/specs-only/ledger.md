@@ -8,6 +8,193 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `proto.MarshalIRR` has no size premise, and its pre does not own the unknown fields `Marshal` reads (#37 IRR step 2, pb37 lead 5)
+
+- **Spec.** `proto.MarshalIRR.spec` (`Spec/google_golang_org/protobuf/proto/MarshalIRR.lean`), the axiom
+  `proto.MarshalIRR.wp_proof`; its pre `apply.internalRaftRequestIs` (`apply/InvRequest.lean`). SpecPlan: unchanged.
+- **Defect.** It is false of Go for a request whose encoding exceeds `2^48` bytes: `proto.Marshal` panics allocating
+  the buffer (`makeslice: cap out of range`). Both premises admit such a request through aliasing: a shared value
+  slice, or shared unknown fields, which `IRRModel` does not record and `internalRaftRequestIs` does not own. It is
+  latent: etcd's requests come from gRPC's bounded decode, which allocates every field afresh.
+- **Evidence.** Two Go witnesses, `notes/axiom-review/marshalirr-size.md` and `marshalirr-size-gotest/`.
+- **Change.** None now. Kept, recorded as known unsound in principle (`notes/audit.md`): no precondition on `IRRModel`
+  can exclude attack 2. The fix is #37 IRR step 2b, parked: prove the axiom from `proto.MarshalPb` over the
+  instance's `roC` with a size premise.
+- **Decision.** coordinator-E, #37 7414013505 (option (ii)), 7414077260.
+## 2026-12-04: grpc's run contracts hand the run its whole thread token, so `Serve`'s `handlersWG` units cannot be backed by tokens; the runs now hold the token without its top level (#81, S3.2 design F4, helpers f4 and f4i of the grpc lead)
+
+- **Spec.** The run contracts `grpcRunOkMd`, `grpcRunNRMd` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and
+  `grpcStreamRunOk` (`InvGrpcStream.lean`), which `grpc.Server.Serve.spec` (an axiom) reaches through
+  `grpcServeTok` → `grpcServes`/`grpcServesEnt`; the adapters `grpcRunOkMd_of_pools`/`grpcStreamRunOk_of_pools`
+  (`InvGrpcRun.lean`); etcd's `srvLevelK` (`RevokeLevels.lean`, 5 → 6), so `srvLevels` in the premises of
+  `Serve_dist`, the other dist serve specs and the etcd examples' specs. No SpecPlan counterpart.
+- **Defect.** `Serve` runs `handlersWG.Add(1)` once per stream (`models/grpc/server.go:1008`) and forks the handler
+  goroutine, which runs the call and `Done`s at its end (`:1009-1011`). With `[ThreadBoundLe GF (2 ^ 30)]` (F3) the
+  counter is bounded only if each live handler's unit is backed by a token of the handler goroutine itself (it
+  outlives `serveStreams`, which forked it). The run contracts gave the run the goroutine's whole `threadTok` from its
+  start to its end, so no level was left to back the unit, and `Serve`'s axiom could not be proved over the model.
+- **Evidence.** S3.2 design §4.2 F4 (`/shared/tmp/zeldovich-proving-3/grpc/s6/S32-DESIGN.md`); sb1's B6 survey (the
+  `handlersWG` unit, `B6-B8-PROPOSAL.md`); the F4 design (`/shared/tmp/zeldovich-proving-3/grpc/f4/DESIGN.md`) and its
+  prototype (branch `grpc-f4/2026-12-04`, `7f9206c239`); the implementation (branch `grpc-f4i/2026-12-04`): the
+  protocol `InvGrpcHandlersWG.lean`, the new contracts implying the old ones (`grpcRunOkMdC_old`,
+  `grpcStreamRunOkC_old`, proved against the old text kept as `grpcRunOkMdWhole`/`grpcStreamRunOkWhole` in
+  `InvGrpcRun.lean`), and the adapters at the unchanged bundles.
+- **Change.** In the three run contracts, `threadTok` becomes `threadTokBelowTop` (`levelsToks 0 (T - 1) 1`, the
+  levels `0 … T - 2`; `threadTok_top : threadTok ⊣⊢ threadTokBelowTop ∗ levelTok (T - 1)`) in the precondition and the
+  postcondition; nothing else in their text. The top level, which exists for every `T` and is not level 0, is held by
+  `handlersWG`'s protocol (a shared-adder leveled join, started and pending level `T - 1`, no `Wait`:
+  `InvGrpcHandlersWG.lean`), owned by the serving server's invariant. The new contract implies the old (a run given
+  a whole token frames its top level), so `Serve`'s precondition is stronger and the axiom weaker. The adapters keep
+  the handlers' bundles (`levelTok 0 ∗ R₁ ∗ R₂ ∗ R₃`; streams also `levelTok 4`) and need `5 ≤ T` (unary) and `6 ≤ T`
+  (stream), so etcd's `srvLevelK` becomes `srvRevokeK + 2` (premises `srvLevels` stronger by one level; every
+  discharge is from `etcdThreads = 2^28` or `max m srvLevelK`, unchanged). No handler proof, no bundle and no
+  Spec file's statement changes; no top-level statement changes (their thread bounds are `2^28` or `max (n+2)
+  srvLevelK`, never smaller). Considered and not taken: `threadTokFrom 1` (the group at level 0, Perennial's
+  `tokJoinL` convention): level 0 is the run's own level in etcd (the capability interceptor's `capPool`, the
+  lessor's `lessorLvl`), so it would move those pools and change about 13 Spec statements, and would leave a future
+  handler that calls the etcd client (`clientRes = levelTok 0`) without level 0; backing units by receipts (caps the
+  covered executions at `2^31` steps); a fixed level `k ≥ 1` (a new `k < T` premise on `Serve`). SW2's single-mode
+  rework is not needed: the substitution is the same in SW2's dec-shaped text.
+- **Decision.** Design C approved by coordinator-E (#81 7411669455); an axiom review of `grpc.Server.Serve.wp_proof`
+  at the new contract is pending before landing.
+
+## 2026-12-04: `trace.isSpan` says nothing of `IsRecording`, `SetAttributes`, `SetStatus`, which otelgrpc's `HandleRPC` calls on the context's span (#81, helper isspan of the grpc lead)
+
+- **Spec.** The definition `trace.isSpan` (`Proof/go_opentelemetry_io/otel/trace/Defs.lean`), used by
+  `trace.spanCtxOk`, `trace.spanCtxOkC` (`Proof/context/LibKeysChain.lean`), and through them by `grpcRunCtx`,
+  `statsCtxOk` and `grpcStatsHandlerOk`. SpecPlan: unchanged.
+- **Defect.** `isSpan` gave a span's `End`, `AddEvent` and `RecordError` only. otelgrpc v0.71.0's `handleRPC`
+  (`stats_handler.go:327-385`) also calls `IsRecording`, `SetAttributes` and `SetStatus` on
+  `trace.SpanFromContext(ctx)`, so `grpcStatsHandlerOk`'s `HandleRPC` triple (the post of the axiom
+  `otelgrpc.NewServerHandler.wp_proof`), whose pre `statsCtxOk` holds `spanCtxOk`, admitted a context whose span
+  panics in one of them: known-unsound-in-principle, latent (`notes/audit.md`, D2's row;
+  `notes/axiom-review/otelgrpc-newserverhandler-options.md`, the caveat).
+- **Evidence.** The review of D2 (helper otelopt), #81 7401163764; otelgrpc v0.71.0 `stats_handler.go:320-448`.
+- **Change.** `isSpan` gains three persistent triples, over the translated methods' argument types:
+  `IsRecording()` `{{ True }} .. {{ (b : Bool), RET #b; True }}`; `SetAttributes(kv : GoSlice)`
+  `{{ True }} .. {{ RET #(); True }}`; `SetStatus(c : w32 (codes.Code), d : GoString)` `{{ True }} .. {{ RET #(); True }}`.
+  What moves: the posts that give an `isSpan` claim more: `traceutil.Tracer.Start` (axiom; its span `sp`, and the
+  span of `spanCtxOk ctx'`), `grpc.Server.Serve` (axiom, through `grpcRunCtx`'s `spanCtxOk` of the run contexts it
+  makes) and `otelgrpc.NewServerHandler` (axiom, through `grpcStatsHandlerOk`'s `TagRPC` post `statsCtxOk`); the
+  pres that take one claim less (their premise is stronger): `grpcStatsHandlerOk`'s `HandleRPC` (`statsCtxOk`) and
+  `trace.SpanFromContext` (`spanCtxOk`). Proved producer: `trace.isSpan_noopSpan` (noop.go's methods, translated
+  for it: `IsRecording` returns false, `SetAttributes`/`SetStatus` do nothing). No axiom added or removed; true of
+  otel's spans (`noopSpan`, `nonRecordingSpan`, the SDK's `*recordingSpan`, whose three methods return under its
+  own mutex, `trace.otelSpan`'s list).
+- **Decision.** #81 7403066840, OK'd by coordinator-E 7404037931.
+
+## 2026-12-04: the environment's specs over the Linux extension (#80, the process environment out of core GooseLang)
+
+- **Spec.** `Spec/os/Getenv.lean`, `Spec/syscall/Getenv.lean`, `Spec/syscall/envGet.lean`,
+  `Spec/go_etcd_io/etcd/client/pkg/v3/verify/IsVerificationEnabled.lean`,
+  `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/proxyEnvSet.lean` (each now quantifies
+  `∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]` inside; the value read is `Fs.fsEnv k` for
+  `goEnv k`); the predicates `EtcdVerifyOff` and `noProxyEnv` (over `Fs.EnvAll`, every registration). SpecPlan:
+  unchanged.
+- **Defect.** None in the specs' meaning: the environment they read moved from core GooseLang (`state.env`,
+  `goEnv`, gone) to `fsExt` (`OsState.env`), so `Getenv` steps only with the extension; a spec that runs it must
+  name the extension.
+- **Evidence.** Upamanyu's ruling (#80, coordinator-E 7401702959, 7401730207); `notes/decisions.md`, "The process
+  environment is the Linux extension's state".
+- **Change.** As above; pre- and postconditions otherwise unchanged. Callers in a fixed bundle (`etcdNetExts`,
+  `etcdFsExts`, `NetFs.kvraftExts`) supply the instances; linking modules take them as binders (`etc/gen-link.py`
+  `EXTS`, `etc/gen-init.py` `vars`).
+- **Decision.** Coordinator-E, #80 7401879591 (plan §§1-4, 6-8) and 7401951927 (§5).
+
+## 2026-12-04: `grpcInit` does not say what `errIllegalHeaderWrite` holds, which the server stream's `SendHeader` returns (#81 stage A11, helper sa4 of the grpc lead)
+
+- **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
+  `isPkgInit grpc`; its proof is grpc's generated initializer (`etc/gen-init.py`, main tree and QuePaxa).
+- **Defect.** `SendHeader` (the grpc model's `model_transport.go`) returns the package variable
+  `errIllegalHeaderWrite` when the header was already sent (reachable: `Write` checks `headerSent` under `hdrMu`, then
+  releases it before calling `SendHeader(nil)`); with no fact for its cell, no proof can load it.
+- **Evidence.** The stage A11 proof of `serverTransportStream.SendHeader`.
+- **Change.** `grpcInit` gains, read-only for good, `∃ e, errIllegalHeaderWrite ↦□ e` with `e` not nil, carrying a
+  gRPC status (`hasGRPCStatus`) and a `*status.Error` pointer (`status.Error(codes.Internal, …)`'s post; its translated
+  initializer, never written after it). Inserted before the `defaultServerOptions` conjunct; `NewServer`'s pattern
+  shifted. No axiom, sorry or opaque.
+- **Decision.** The grpc lead (lead 4), approval (1) of 2026-12-04 for A11-A13.
+## 2026-12-04: `srvTransIs` does not say what the served connection's stats handler is, which the server stream's `writeHeaderLocked` and `WriteStatus` call (#81 stage A11-A13, helper sa4 of the grpc lead)
+
+- **Spec.** `Proof/google_golang_org/grpc/InvGrpcSrvConn.lean` (`srvTransIs`, read by the server transport's specs:
+  `serverTransport.{write,writeHeaderBlock,Close,Drain,drainReads,Peer}`, `serverTransportStream.streamContextErr`);
+  `Spec/google_golang_org/grpc/newServerTransport.lean` (its producer). SpecPlan: no counterpart; unchanged.
+- **Defect.** `srvTransIs t … sc γ` holds the `stats` field read-only (`sc.stats`) but no fact about it, and the
+  stream's `writeHeaderLocked`/`WriteStatus` call `s.st.stats.HandleRPC(…)` when it is not nil (the model's
+  `model_transport.go`): no proof can make that call.
+- **Evidence.** The stage A11/A12 proofs (`writeHeaderLocked`).
+- **Change.** `srvTransIs` also holds `⌜sc.stats = nil⌝ ∨ grpcStatsHandlerOk sc.stats` (persistent, last conjunct);
+  `newServerTransport.spec` takes it of its `sh` argument as a premise (its caller, the server's `handleRawConn`, has
+  it from `srvStatsIs_ok`: the server's stats handler is nil, its one handler, or a `*combinedHandler` over handlers
+  with it). The other specs over `srvTransIs` are unchanged in text; no top-level statement changes.
+- **Decision.** The grpc lead (lead 4), decision (1) for A11-A13: approved as proof-internal (no axiom's statement
+  reaches `srvTransIs`: checked by grep).
+## 2026-12-04: `otelgrpc.NewServerHandler`'s axiom puts no condition on its options: false for a nil option, and for options carrying user code (#81, review r22; helper otelopt of the grpc lead)
+
+- **Spec.** `Spec/go_opentelemetry_io/contrib/instrumentation/google_golang_org/grpc/otelgrpc/NewServerHandler.lean` (the
+  pre of the trust-boundary axiom `otelgrpc.NewServerHandler.wp_proof`, `sl ↦*□ os`); `Proof/go_etcd_io/etcd/server/v3/
+  etcdserver/api/v3rpc/InvGrpcStart.lean` (`v3rpc.grpcCfgOk`, the server-config premise of `v3rpc.Server.spec`, whose
+  `TracerOptions` slice `C.tsl ↦*□ C.tos` the proof hands to the axiom); `Proof/go_etcd_io/etcd/client/v3/ServeLaws.lean`
+  (`grpcCfgOk_of_startedM.law`) and `ServeFromStart.lean` (`grpcCfgOk_of_started`, `grpcCfgOk_of_startedM`), which build
+  `grpcCfgOk`. SpecPlan: `SpecPlan/Spec/go_opentelemetry_io/contrib/instrumentation/google_golang_org/grpc/otelgrpc/
+  NewServerHandler.lean`, the same gap (`opts ↦*□ vs` only).
+- **Defect.** The axiom admits every `os : List GoInterface`. otelgrpc v0.71.0's `newConfig` runs `o.apply(c)` on each
+  option (`config.go:82-84`): `NewServerHandler(nil)` panics (a nil interface's method), yet the axiom gives
+  `grpcStatsHandlerOk h` and no panic. Options carrying user code also break the handler's triples: `WithFilter` and
+  `WithMetricAttributesFn` with a panicking function (`TagRPC`, `stats_handler.go:127,158`), `WithTracerProvider(p)` with
+  a `p.Tracer` returning nil (`TagRPC` `:145`). `v3rpc.Server.wp_proof` applies the axiom to any
+  `ServerConfig.TracerOptions`, so its proved spec was false too. No top-level result is affected: every caller's
+  `TracerOptions` is nil (etcd's `embed` passes its two non-nil tracing options).
+- **Evidence.** Review r22 (`notes/axiom-review/otelgrpc-newserverhandler-options.md`): `NewServerHandler(nil)` run at
+  otelgrpc v0.71.0 panics at `config.go:83`; the Lean proof of `{{ True }} Main #() {{ True }}` from the axiom is three
+  existing lemmas; the callback options panic under `go test`.
+- **Change.** otelgrpc's option machinery is translated with its bodies (`optionFunc.apply`, `WithPropagators`,
+  `WithTracerProvider`, the struct `config`; otel's `metric` types only, for `config`'s field). `otelSrvOptOk o`
+  (`Proof/.../otelgrpc/Defs.lean`) is a persistent definition: `o` is an `optionFunc` `f` whose call on any `*config`
+  leaves it unchanged, sets `Propagators` to W3C trace context and baggage (`otelPropagatorOk`: `TraceContext{}`,
+  `Baggage{}`, or a composite of them), or sets `TracerProvider` to a provider whose tracers' `Start` only adds
+  OpenTelemetry's context values (`otelTracerProviderOk`, a definition premise: otel's SDK is not translated, so it is
+  discharged where the provider is built). `NewServerHandler.spec`'s pre becomes `sl ↦*□ os ∗ [∗list] o ∈ os,
+  otelSrvOptOk o` (stronger: the axiom claims less). `WithPropagators.spec` (`p` nil or `otelPropagatorOk p`) and
+  `WithTracerProvider.spec` (`tp` nil or `otelTracerProviderOk tp`) give `otelSrvOptOk` and are proved over the bodies.
+  `grpcCfgOk s C` gains `[∗list] o ∈ C.tos, otelSrvOptOk o` beside `C.tsl ↦*□ C.tos`; `grpcCfgOk_of_started(M)` and the
+  law take `[∗list] o ∈ tos, otelSrvOptOk o`, discharged by their callers (etcdstart's `Serve`, cluster3's
+  `StartMember`) at `tos = []`. SpecPlan's copy takes `[∗list] v ∈ vs, srvOptOk v` (an opaque of the plan, with
+  `otelSrvOptOk`'s meaning). No top-level statement changes; no axiom, `sorry` or opaque added to the trust base.
+  (SpecPlan's `NewClientHandler.spec` has the same gap; no real spec or caller uses it: left.)
+- **Decision.** Coordinator-E, #81 7399903439 (the shape: an option premise on `NewServerHandler`, carried by
+  `v3rpc.Server`'s server-config premise; `otelSrvOptOk` preferably a definition over the translated `config.go`).
+## 2026-12-04: `grpcStatsHandlerOk` is an opaque `Prop` axiom: what otelgrpc's server handler is claimed to do sits only in a docstring, and no proof can call the handler (#81 D2 §1, helper sa4 of the grpc lead)
+
+- **Spec.** `Proof/google_golang_org/grpc/InvGrpcStats.lean` (`grpcStatsHandlerOk`, an `axiom … : Prop`);
+  `Spec/google_golang_org/grpc/StatsHandler.lean` (pre `⌜h ≠ nil ∧ grpcStatsHandlerOk h⌝`);
+  `Spec/go_opentelemetry_io/contrib/instrumentation/google_golang_org/grpc/otelgrpc/NewServerHandler.lean` (post of the
+  trust-boundary axiom `otelgrpc.NewServerHandler.wp_proof`, the same conjunction); internally `InvGrpcServer.lean`
+  (`srvOptFnOk`'s `.stats` clause, `srvStatsIs`) and `NewServer.lean` (its option loop). SpecPlan: its `Grpc.statsOk` is
+  opaque; unchanged.
+- **Defect.** `grpcStatsHandlerOk h` is a `Prop` with no law: the server's stream methods (stage A: `SendHeader`,
+  `WriteStatus`, `Write`, through `writeHeaderLocked`) call `h.HandleRPC`, the server's `serveStreams`/`handleStream`
+  call `TagConn`, `HandleConn`, `TagRPC`, and nothing lets a proof call them. Its meaning, and so the claim the
+  otelgrpc axiom makes, was a docstring only (D2 of `notes/grpc-tcb-end-state.md`).
+- **Evidence.** The stage A drafts (`writeHeaderLocked`, `WriteStatus`: `s.st.stats.HandleRPC(…)`); the design
+  `D2-DESIGN.md` of the grpc track.
+- **Change.** `grpcStatsHandlerOk h` is a persistent definition (one axiom fewer): `h` is a non-nil interface `ok hi`
+  with four persistent triples on `hi`'s methods: `TagConn(ctx, info)` and `TagRPC(ctx, info)` (`info` a read-only
+  `*ConnTagInfo`/`*RPCTagInfo`), from a context `ci` with `isContext ci cd` and `statsCtxOk ci`, return a context
+  `ci'` with `isContext ci' {cd with Values := vs}` (done, deadline and cancellation kept), `statsCtxOk ci'` and
+  `statsCtxFrom ci ci'` (every key of a named type outside `go.opentelemetry.io/` answered as by `ci`);
+  `HandleConn(ctx, ev)` (`connEvIs`: a read-only `*ConnBegin`/`*ConnEnd`, `Client` false) and `HandleRPC(ctx, ev)`
+  (`rpcEvIs`: a read-only `*Begin`, `*InHeader`, `*InPayload`, `*OutHeader`, `*OutPayload`, `*OutTrailer` or `*End`
+  of the server (`Client` false), its metadata maps read-only, `InHeader`'s `LocalAddr` nil or a `*net.TCPAddr`,
+  `End`'s error nil or one `status.FromError` takes, `statusErrOk`) return. `statsCtxOk ci` is `grpcRunCtx ci`, the
+  chain forms `libCtxOkC`, `spanCtxOkC`, `netCtxOkC`, and `ctx.Value(k)` returning at every key of an otel package's
+  named type (otelgrpc's `handleRPC` reads `ctx.Value(gRPCContextKey{})`: without that clause a context whose `Value`
+  panics at that key would satisfy the pre). `StatsHandler.spec`'s pre and `NewServerHandler.spec`'s post become
+  `grpcStatsHandlerOk h` (it implies `h ≠ nil`); `srvOptFnOk`'s `.stats h` clause carries `grpcStatsHandlerOk h`,
+  `srvStatsIs` a `[∗list]` of it. No top-level statement changes.
+- **Decision.** Coordinator-E, #81 7396581241 (D2 §1 approved, with a fresh axiom review of the new
+  `NewServerHandler` post against otelgrpc v0.71.0 `stats_handler.go` with etcd's tracer provider, including the
+  model's `combinedHandler`, before landing). §2 (`grpcSrvAtLis`) deferred.
 ## 2026-12-04: `grpc.DialContext.spec` and `grpc.Dial.spec` take `ccDialOk target` (#81's F1, helper f1)
 
 - **Spec.** `Spec/google_golang_org/grpc/DialContext.lean`, `Spec/google_golang_org/grpc/Dial.lean` (premise added;
@@ -59,6 +246,26 @@ One entry per defect, newest first, in this format:
   fact holds the variable's value (`grpcInit`, helper c4's ccafb5dec6). Posts unchanged.
 - **Decision.** Coordinator-E, #81 7397069790 (F1's design, option (a)); the address list of `grpcConnFresh` and
   `errMalformedFrame` from `grpcInit` decided by the grpc lead (F1-BLOCKER's B1, B2).
+## 2026-12-04: `http.mux_handlerOk_spec` and `http.HandleFunc_spec` are false under `GODEBUG=httpmuxgo121=1` (#85 part B, helper h10 of the #85 lead)
+
+- **Spec.** `http.mux_handlerOk_spec`, `http.HandleFunc_spec` (`Proof/net/http/Boundary.lean`; axioms
+  `http.mux_handlerOk_ok`, `http.HandleFunc_ok`, trusted text), and through `mux_handlerOk_ok`'s one use
+  `rafthttp.Transport.Handler.spec`, `EtcdServer.RaftHandler.spec`, the examples' member starts
+  (`etcdstart.NewMember`/`StartMember(s)`/`StartMember(s)Auth`, `cluster3.StartMember`/`StartCluster`, restart's and
+  restartN's `newMember`/`restartMember`/`startMembers`/`Run`, ...), their `Main`s, and the single-process top-level
+  statements of `examples/etcd/all` and `examples/k8s/all`. SpecPlan: net/http's mux is not in it; unchanged.
+- **Defect.** With the setting `httpmuxgo121=1` (from the process's `GODEBUG` or the binary's default GODEBUG),
+  net/http's `init` sets `use121`, and `ServeMux` routes by Go 1.21's rules and redirects with `301`
+  (`servemux121.go`), a status `mux_handlerOk_spec`'s premise does not put in the protocol: `RoundTrip` can return a
+  `301` no `resp` admits. The axiom is false of such a run; the top-level statements did not exclude it.
+- **Evidence.** `notes/axiom-review/http-handlefunc.md`, "Pre-existing finding"; `examples/axiomcx/httphandlefunc`
+  (both mux modes, `redirect /x -> /x/: code=301` under `GODEBUG=httpmuxgo121=1`).
+- **Change.** The opaque `net.http.godebugHttpmuxgo121 : GoString` (no laws; the run's setting as net/http's `init`
+  reads it, as the `Net/` part's of the same name), and both specs take `net.http.godebugHttpmuxgo121 ≠ go!"1" →`;
+  the hypothesis is threaded as a plain premise (beside `storage.diskOk`) through the specs above to the top-level
+  statements, which gain it as an initial-state assumption of the launch beside `Hfips`. Nothing else weakened.
+- **Decision.** Upamanyu via coordinator-E, #85 7400889674 and 7401319480.
+
 ## 2026-12-04: `membership.RaftCluster.Recover.specFolded` (PROPOSED, a `?` of the server's Link) is under-premised: its owned case claims the local member among the loaded ones with no basis, reads with an owned slot where the members' read wants the pool, and neither case has the schema package's init, the cluster buckets' claim tokens or `P.has clusterBI` (b1-recover)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__RecoverFolded.lean`
@@ -148,6 +355,22 @@ One entry per defect, newest first, in this format:
   (its spec now: `nil` only with the cluster's id) and `createPostRequest` sets (its spec now says so).
 - **Decision.** Coordinator-E, #84 7395739127 (the interim fix; the proper fix, `RenewHTTP` taking `httpProtoAt`,
   waits on `notes/etcd-dist-plan.md` §17.3).
+## 2026-12-04: `grpcInit` does not say what grpc's `http2ErrCodeNames` holds, which `errCodeString` indexes (#81 group C, helper c5 of the grpc lead)
+
+- **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
+  `isPkgInit` of grpc. A defect of this repository's own text (a missing fact).
+- **Defect.** The client stream's `handleRSTStream` formats its `RST_STREAM`'s error code by `errCodeString`
+  (`models/grpc/model_wire.go`), which loads `http2ErrCodeNames` and indexes it. No fact gave the cell, so
+  neither can be proved.
+- **Evidence.** Helper c4's stop at `handleRSTStream` (row 14 of the group C design), 2026-12-04
+  (`/shared/tmp/zeldovich-proving-3/grpc/c4/STATE.md`).
+- **Change.** `grpcInit` gains, after its `grpcStatusDetailsBinHeader` conjunct, read-only for good:
+  `http2ErrCodeNames` holds its literal's names (`grpcHttp2ErrCodeNames`, `http2.ErrCode`'s `String()` values).
+  Proved by grpc's generated initializer (`etc/gen-init.py`: its translated initializer, never written after it).
+  Stronger; no spec's text changes (`NewServer`'s pattern of `grpcInit`'s conjuncts shifted).
+- **Decision.** Authorized by the grpc lead (lead 4, 2026-12-04, helper c5's brief: one more read-only `grpcInit`
+  fact for `handleRSTStream`).
+
 ## 2026-12-04: `grpcInit` does not say what the client transport's other package variables hold: `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame`, `http2ErrConvTab`, `grpcStatusDetailsBinHeader` (#81 group C, helper c4 of the grpc lead)
 
 - **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
@@ -14682,3 +14905,204 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   claim's committed bound (`∃ n, osCommitLb n ∗ …`), over every name but `.touch`. `.touch` is left out because
   `RemoveMatchFile`'s matchers never remove it, and `bootstrapSnapDirClean.spec`'s matcher premise now says so
   (#50 7402686018). What it means to an axiom is unchanged.
+## 2026-12-04: base64's decoders give `DecodeString`'s error shape; the `spec_dec` chain says so (#81 stage A7, helper sa5)
+
+- **Spec.** `encoding.base64`'s package fact, its parts `stdDecBInit` and `rawStdDecInit`
+  (`Proof/encoding/base64/Base.lean`); the posts of `base64.Encoding.{decodeQuantum,Decode,DecodeString}.spec_dec`
+  (`Spec/encoding/base64/`), from which the two parts are proved.
+- **Defect.** Nothing says what `DecodeString`'s non-nil error is, so no caller can format it: grpc's server transport
+  (`operateHeaders`) does, `status.Newf(codes.Internal, "malformed binary metadata %q in header %q: %v", ..., err)`
+  with `err` from `decodeMetadataHeader` → `decodeBinHeader` → `DecodeString`, reachable from any peer (a `-bin`
+  header that is not base64). `fmt`'s `%v` of an error needs its `Error()` spec (`fmtErrorOk`).
+- **Evidence.** `/shared/tmp/zeldovich-proving-3/grpc/sa5/A7-PROPOSAL.md`; Go's `encoding/base64`: every error
+  `decodeQuantum` returns is a `CorruptInputError(n)`, `Decode` and `DecodeString` return it unchanged;
+  `CorruptInputError.Error` is `"illegal base64 data at input byte " + strconv.FormatInt(int64(e), 10)` (translated
+  with its body since `95b9a35f3d`).
+- **Proposed change.** The three `spec_dec` posts gain `base64.corruptOrNil err` (`nil`, or a `CorruptInputError`
+  value); `stdDecBInit`/`rawStdDecInit` gain `fmtErrorOkOrNil err` (proved in `InitFacts.lean` from the translated
+  `Error` and Perennial's `FormatInt`). Posts only grow; the one proof outside base64 that opens the parts
+  (`grpc.decodeBinHeader`) drops the new conjunct. `stdDecInit` (the auth store's) is unchanged. New variant specs
+  `grpc.decodeBinHeaderE`/`grpc.decodeMetadataHeaderE` carry it to `operateHeaders`; the existing two are unchanged.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), option (A) of A7-PROPOSAL.md, 2026-12-04.
+## 2026-12-04: `etcdhttp.versionHandler.spec` (draft) narrowed to `/version` and the server (#85)
+
+- **Spec.** `etcdhttp.versionHandler.spec` (the #85 draft, unlinked: generic in `srvOk`, `handlerFnFor` at any `pat`,
+  premise `peerVersionProtoOk`, its statuses admitted at any request).
+- **Defect.** As `dgProtoOk` found for the downgrade handler, a protocol that admits `405`/`200` at any request is
+  not the raft member's (`raftProto`: a `GET` under the stream prefix must answer a stream's `200`); and `srvOk`
+  left open what `ClusterVersion()`/`StorageVersion()` need (the cluster field and `clusterVersionMono`; a reader
+  slot of `s.bemu`, which is exclusive, so a per-request resource, not part of a persistent `srvOk`).
+- **Evidence.** The proof on `i85-json/2026-12-04` (`Proof/.../etcdhttp/versionHandler.lean`), and
+  `PeerHandlerDefs.lean`'s `protoAdmitsAt` reasoning.
+- **Proposed change.** At `s` a `*EtcdServer` `sp`: `□ verSrvOk sp` (its cluster and `clusterVersionMono`), premise
+  `verProtoOk` (`protoAdmitsAt` at `/version`), `handlerFnFor` at `verPath` for any patterns, each request borrowing
+  `srvBemuReader sp`. Done on that branch.
+- **Decision.** #85 helper (proof-internal: an unlinked draft), for the #85 lead to confirm.
+## 2026-12-04: `monitorReq` and `semverAtMostServer` gain the rendering's length bound (B7, `semver.NewVersion` restated)
+
+- **Spec.** `apply.semverAtMostServer` (`apply/InvRequest.lean`; an opaque until this entry, now a definition over
+  the model `semver.parse`), and through it `monitorReq` (`InvMonitors.lean`, inside the axiom
+  `EtcdServer.monitorClusterVersions.wp_proof`), `clusterVerEntryOk`/`clusterVerLogOk` (`InvRest.lean`) and the
+  `SetVersion` row of `isCluster`/`isClusterRest` (`apply/Contracts.lean`).
+- **Defect.** A version that parses can render longer than it was: `String()` drops a `v` and adds a missing
+  `.0` minor and patch, so a valid 256-byte version (`"v1-" + 253×"a"`, below the server's version) is saved as
+  259 bytes, which `NewVersion` refuses: every later `Recover` panics (`ClusterVersionFromBackend`'s
+  `MustParse`). The opaque's docstring meaning admitted it, so `clusterImageOk_restModel` with `Recover` was false
+  at the statement level (no program reaches it: only the monitor proposes, `Major.Minor.0`).
+- **Evidence.** `nonissues/etcd-cluster-version-string-reload-too-long.md`; `examples/axiomcx/semverparse`
+  (`TestAtMostServerChain`, `TestNotRenderIdempotentPastLimit`, on etcd's real functions);
+  `notes/axiom-review/semver-parse.md`, section 6, item 3.
+- **Change.** `semverAtMostServer s := ∃ x xs, semver.parse s = some x ∧ semver.parse serverVersionStr = some xs ∧
+  version.svAccepts xs x ∧ (semver.render x).length ≤ 256`: the bound `(render x).length ≤ 256` is new, in
+  `monitorReq` (through `semverAtMostServer`) and `semverAtMostServer` alike. The monitor meets it (its proposals
+  render in at most 43 bytes). Applied with the rest of B7 (`semver.NewVersion`'s post pinned to `semver.parse`;
+  `semverValid`, `semverNorm` definitions; `semverIsCore`/`semverIs` and the axiom `semver.semverValid_simple`
+  retired).
+- **Decision.** Approved by coordinator-E, #50 7399957543 (the restatement of
+  `notes/axiom-review/semver-parse.md`, verbatim).
+## 2026-12-04: `grpcFieldsMd`'s `-bin` clause stated through the server's decoder (H2)
+
+- **Spec.** `grpcFieldsMd` (`Proof/google_golang_org/grpc/InvGrpcWire.lean`), and through it `callDeposit`,
+  `callHeadIs`, `grpcCliP` (`InvGrpcCallLib.lean`) and the client-transport definitions over `grpcCliP`
+  (`InvGrpcCliConn.lean`'s `cliSent`, `cliWireLk`).
+- **Defect.** At a non-reserved `-bin` key it asked `fieldVals fs k = (mdVals md k).map b64Raw`. The server
+  (`operateHeaders`' `decodeMetadataHeader`) stores `binHdrDec v` (padded `StdEncoding` when `len v % 4 = 0`, else
+  `RawStdEncoding`, lenient on trailing bits): for `v = "AA=="` (or `"AB"`) it stores `[0]` and `b64Raw [0] = "AA"`.
+  `grpcCliP` does not exclude such a head, so no metadata met `grpcFieldsMd fs _`, the deposit's `□ P.Md a md` was
+  unreachable and the server could not dispatch (`call_dispatch`, #81 stage A9). The design's H2
+  (`S32-DESIGN.md` §4.4).
+- **Evidence.** `models/grpc/model_transport.go` (`operateHeaders`, `decodeMetadataHeader`, `decodeBinHeader`);
+  `grpcHdr.binHdrDec`'s definition; `sa6/H2-PROPOSAL.md` of the grpc track.
+- **Change.** The clause becomes `(fieldVals fs k).map grpcHdr.binHdrDec = (mdVals md k).map some` (what the server
+  computes; `grpcHdr.binHdrDec` moves, unchanged, from `HeaderFields.lean` to `InvGrpcWire.lean`, which states it).
+  The server meets it (`ohRun_md`, `InvGrpcSrvRead.lean`); a client that writes `b64Raw d` meets it by
+  `binHdrDec_b64Raw` (`binHdrDec (b64Raw d) = some d`, from `Proof/encoding/base64/RoundTrip.lean`). No proof
+  unfolds `grpcFieldsMd` (`etc/importers.py --uses grpcFieldsMd`): nothing to re-prove.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), option 1 of H2-PROPOSAL.md, 2026-12-04, after the W5
+  owner (#84) was told.
+## 2026-12-04: `memBucketsOk` defined (B1); `Recover.spec` takes B6′, `Recover.specFolded`'s owned case B9
+
+- **Spec.** `membership.memBucketsOk`/`clusterImageOk` (`InvRest.lean`; an opaque of the cluster `c` with no law
+  until this entry), and through it the axioms `membership.RaftCluster.Recover.wp_proof` (premise) and
+  `membership.clusterImageOk_restModel.wp_proof` (post); the pending hypothesis `Recover.specFolded`; the proved
+  specs `EtcdServer.applySnapshot.specSnapM`, `applyAll.specSnapM`, `bootstrappedCluster.Finalize.spec`.
+- **Defect.** No fact the `Recover` proof needs follows from an opaque with no law; and defined over the buckets
+  alone (as it must be), the opaque's docstring clauses about `c` (its local member among the members; the static
+  cluster's members with the directory's peer URLs) are lost, which makes `Recover.wp_proof` false at the
+  statement level: an image without the local member loads in Go and breaks `rcLocalIn`; an image with other peer
+  URLs makes `Members()` contradict `bootOk`'s persistent `Hmembers`. The ids-only premise B6 (as ruled on #50
+  7368519976) blocks the first, not the second.
+- **Evidence.** `notes/axiom-review/membuckets-def.md` (`examples/axiomcx/membucketsdef`, `TestImageFactsNotInDefinition`
+  (a), (b); `TestDefImagesRecover`, `TestKeyIdMismatch`, `TestInvalidUTF8`); `notes/recover-proof.md`, "B1 (2026-12-04)".
+- **Change.** `memBucketsOk ms mem rem cl` the packet's five clauses (`c` dropped: `clusterImageOk r ms`), with
+  `apply.clusterDowngradeKey`, `apply.MemberM.utf8Ok`. **B6′**: `Recover.spec` takes `∀ k, (mem' !! k).map
+  peerURLs = (mem !! k).map peerURLs` (the image's members the in-memory ones, by id and peer URLs), and so does
+  `specFolded`'s shared case; its docstring and `notes/membership-plan.md` name its limit (static membership:
+  `MemberUpdate` breaks it; to be generalized with the membership work). **B9**: `specFolded`'s owned case takes
+  `(mem' !! lid).isSome ∧ size mem' ≤ 2^62`. Discharges, all proved, no new trust: `applySnapshot.specSnapM`
+  gains `hpeer` (the image's members `r0`'s by peer URLs), from `snapRecv_imageR`/`snapRecv_imageOnR` (now also
+  returning it, from the model lemma `committed_peerURLs_eq`: the rest model's members' peer URLs at any committed
+  log are the boot log's), with `applyAll.specSnapM`'s members premise widened from ids to peer URLs
+  (`restReplay_memPeers`, `srvRestR_img`); `Finalize.spec`'s restart premise gains B9, from `bootClusterImageR`'s
+  premises (`restModel_local_size`). Trust: −1 opaque (`membership.memBucketsOk`).
+- **Decision.** Approved by coordinator-E, #50 7402647883 (the packet, with B6′ and B9; the limit recorded as a
+  named limit).
+## 2026-12-04: `Recover.spec`/`specFolded` take the cluster buckets' claim tokens and `d.P.has clusterBI` (B5, B8)
+
+- **Spec.** `membership.RaftCluster.Recover.spec` (the statement of the axiom `Recover.wp_proof`) and the pending
+  hypothesis `Recover.specFolded` (both cases), `Spec/.../api/membership/RaftCluster__Recover{,Folded}.lean`.
+- **Defect.** The two reads of the `cluster` bucket in `UnsafeLoad`, once proved (`ClusterVersionFromBackend`,
+  `DowngradeInfoFromBackend`), go through the idle-read law `backend.rtHeld_rbOwnIn_idle`, which takes the bucket's
+  claim token with its idle part, and `readTx.UnsafeRange.spec`, which takes `P.has bi`: `Recover.spec` takes neither,
+  so `Recover.wp_proof` could not be proved from those reads.
+- **Evidence.** `notes/recover-proof.md`, B5 and B8; the proofs `schema.membershipBackend.{ClusterVersionFromBackend,
+  DowngradeInfoFromBackend}.wp_proof` (this branch) use exactly these.
+- **Change.** Both specs take `d.P.has mvcc.clusterBI` (a premise) and `backend.rbClaimToks d.γB d.P
+  membership.clusterBkts` (in the pre, given back in the post). Callers: `applySnapshot` (`SnapApplyWalk.lean`) keeps the
+  new backend's cluster buckets' tokens apart from the alarm and auth buckets' (where it dropped them), and `hmbP.2.2`;
+  `Finalize`'s restart arm splits them off `newPostKM`'s `rbClaimToks (fun _ => True)` and rejoins them after, and its
+  premise `d.P.has clusterBI`. A precondition strengthening of the axiom being retired; no axiom or premise of a
+  top-level statement added.
+- **Decision.** coordinator-E, #50 7399466943 ("B5/B8/B10 and the ledger's premise fixes: proof work").
+## 2026-12-04: `schema.membershipBackend.ClusterVersionFromBackend`/`DowngradeInfoFromBackend` specified (recover-b5)
+
+- **Spec.** New: `Spec/.../storage/schema/membershipBackend__{ClusterVersionFromBackend,DowngradeInfoFromBackend}.lean`
+  (the SpecPlan's `SpecPlan/Spec/.../schema/membershipBackend__*.lean` are their targets).
+- **Defect.** None (new specs). Differences from the SpecPlan's: over the real backend's ghost names (`rbOwnIn`/
+  `rbClaimToks` of the `cluster` bucket, a reader slot `rdTok` with an open share, as the owned case of
+  `Recover.specFolded` holds them; a pooled caller borrows a slot with `rdTok_borrow`) instead of `memberBkts`; the
+  version's premise is that the stored string parses (`semver.parse s`), the SpecPlan's that a modelled version
+  renders and parses back; `DowngradeInfoFromBackend` only the case of no stored record (the SpecPlan's `cb.dg = none`),
+  the case `Recover` needs (`memBucketsOk`: "no downgrade record"), so that the `json.Unmarshal` of the record is never
+  reached.
+- **Evidence.** Proved from the bodies (`Proof/.../schema/membershipBackend__*.lean`), linked (`etcdserver/Link.lean`).
+- **Change.** New specs; `schemaInit` (B10) gains the two key names they read.
+- **Decision.** coordinator-E, #50 7399466943.
+## 2026-12-04: `serverTransport.operateHeaders.spec` takes its refusal update as a choice with `Qd`
+
+- **Spec.** `grpc.serverTransport.operateHeaders.spec` (`Spec/google_golang_org/grpc/serverTransport__operateHeaders.lean`,
+  #81 server stage A7, landed with `grpc-sa5-land` the same day; internal, unlinked, no caller on `lean`).
+- **Defect.** The caller handed over `srvFrameUpd … (.reset errCodeRefusedStream) Qr` outright. Its only caller,
+  `HandleStreams` (A9), must put the attempt's ticket inside that update (the refusal's frame fact is
+  `callKeyOf ∗ attRefused α`, which only `att_refuse` makes, consuming the ticket), and then needs the same ticket
+  back to `att_claim` when the stream is dispatched: with the update consumed, the ticket was lost.
+- **Evidence.** helper sa6's A9 proof (`grpc-sa5/2026-12-04`, `490322b136`); a first attempt returning the unused
+  update in the `ok = true` post (`5c4d88198e`) does not give the ticket back (a wand), and was dropped.
+- **Change.** The premise becomes `Qd ∧ srvFrameUpd … Qr` (the choice idiom); `ok = true` returns `Qd`, `ok = false`
+  returns `Qr ∨ Qd` (`Qr` exactly when the refusal was written). Stronger for every caller (`Qd := True` recovers
+  the old reading up to the dropped update).
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04.
+## 2026-12-04: `metadata.MD.Copy.spec` stated for the value receiver
+
+- **Spec.** `metadata.MD.Copy.spec` (`Spec/google_golang_org/grpc/metadata/MD__Copy.lean`, #81 stage A11; proved
+  over the real body, internal, unlinked; its callers `serverTransportStream.writeHeaderLocked` and `.WriteStatus`
+  are unlinked too; no axiom states or takes it).
+- **Defect.** Stated only for the pointer form, `l @!! *MD @!! "Copy"` with `l ↦{dl} md`: the call Goose emits for
+  an addressable `s.header.Copy()`. The client stream's `Header` and `Trailer` (`model_transport.go:756, 771`) call
+  `metadata.MD(s.header).Copy()`: the conversion is not addressable, so Goose emits the value form
+  (`MethodResolve MD.ty "Copy"` on the loaded map). The pointer form reduces to the value form by pure steps
+  (`ptr_Copy_unfold`: load, then the value method), not the other way, so the spec could not be used there.
+- **Evidence.** helper c6's survey (`grpc/c6/SURVEY.md`, row 17's rest), the translation (`Code/google_golang_org/
+  grpc/chunk0.lean`, `clientTransportStream.Header.impl`/`Trailer.impl`).
+- **Change.** The spec is the value form, `md @!! MD.ty @!! "Copy"`, the same pre and post less `l ↦{dl} md`
+  (as the SpecPlan's `MD.Copy.spec`, which is the value form). The pointer form is a lemma of it,
+  `metadata.MD.Copy.wp_ptr` (`Proof/google_golang_org/grpc/metadata/CopyPtr.lean`, a defs module: the
+  method's unfolding and the load), with exactly the old statement; the two server callers apply it to the
+  spec they take, their statements unchanged.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (c7's brief).
+## 2026-12-04: `encoding/json` `Unmarshal.spec` and `unmarshalElems.spec` gain the `**T` pointer route (json-routes)
+
+- **Spec.** `_root_.Perennial.encoding.json.Unmarshal.spec` (`Spec/encoding/json/Codec/Unmarshal.lean`) and
+  `unmarshalElems.spec` (`Spec/encoding/json/Codec/unmarshalElems.lean`); new `isNull.spec`, `unmarshalPtr.spec`, and the
+  instance `EtcdGrove.encoding.json.UnmarshalMemberPtrPtr.spec` (`Spec/encoding/json/UnmarshalMemberPtrPtr.lean`).
+- **Defect.** Incomplete, not wrong: the two specs covered the method/codec route and the dispatch's no-route case only;
+  `json.Unmarshal(v, &m)` into a `**T` whose `*T` has the generated methods (`snapshotmeta.ReadMembers`) had no spec.
+- **Evidence.** The model's `unmarshalElems`/`unmarshalPtr` (`models/json`), proved over Perennial `4dcb86039`'s
+  `Value.IsNil`/`Value.Interface` of an addressable pointer.
+- **Change.** Each spec becomes a conjunction: `.1` the old triple, unchanged (its callers now apply `.1`); `.2` the
+  pointer route, pre `elemOk J F T ∗ q ↦ p0 ∗ data ↦*{dq} bs ∗ ptrDec J T bs p0 Ψ` (`Proof/encoding/json/Elems.lean`),
+  premises `*T` in `modelElem`'s type set, `identByName (*T)`, `scanNonSpace F`; post `data ↦*{dq} bs ∗
+  ptrUnmarshalRet …` (invalid bytes: an error, `*q` unchanged, the deposit back; `null`: `*q` nil; otherwise `*q` the
+  existing or a fresh `T`, with `J`'s outcome). Stronger for every caller. The slice route (`*[]*T`) will be `.3`.
+- **Decision.** Coordinator's brief (json-routes, 2026-12-04): proof work, no trusted text changed.
+## 2026-12-04: `grpcInit` gains `errConnClosing` and `ErrClientConnClosing`
+
+- **Spec.** `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), grpc's package fact (`isPkgInit` of
+  `google.golang.org/grpc`), which every grpc spec's `isPkgInit` carries.
+- **Defect.** It held no fact of `errConnClosing` (`errors.New("grpc: the connection is closing")`) or
+  `ErrClientConnClosing` (`status.Error(codes.Canceled, "grpc: the client connection is closing")`), so no
+  proof could load them: `ClientConn.exitIdleMode` returns `errConnClosing` on a closed connection, and
+  `onCallBegin` returns `ErrClientConnClosing` and compares `exitIdleMode`'s error with `errConnClosing`
+  (`model_clientconn.go:203-209, 276-288`). The fresh-connection `exitIdleMode` spec never reaches the
+  closed arm; a general one does.
+- **Evidence.** helper c7 (`grpc/c7/ITEM2-STOP.md`): the translations of both functions load the two
+  globals; nothing in `Proof/`/`Spec/` mentioned them.
+- **Change.** Two read-only conjuncts, just before `defaultServerOptions`': `errConnClosing` holds its
+  `*errorString` `x` for good, with `x`'s message field `↦□` (as `errStreamDone`'s, plus the field, which
+  tells it apart from a fresh `errors.New`); `ErrClientConnClosing` holds a non-nil `*status.Error` value
+  for good with a gRPC status (exactly `errIllegalHeaderWrite`'s pure facts, from `status.Error.wp_linked`'s
+  post; its code `Canceled` is left out: `statusCodeIs` is defined after `grpcInit` in `Base.lean`, and
+  `onCallBegin`'s proof does not need it; a caller that does adds it then). Both proved from
+  their translated initializers (`etc/gen-init.py`; `Init`/`InitLinked` regenerated for the main tree and
+  QuePaxa). Stronger for every user of the fact; the users' `icases` patterns shifted accordingly.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (on c7's ITEM2-STOP).

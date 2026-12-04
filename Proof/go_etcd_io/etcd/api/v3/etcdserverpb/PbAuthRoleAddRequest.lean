@@ -3,7 +3,7 @@
 S4.1 recipe: `LeaseStatus`'s files with its `int64` a proto3 `string`, whose content **marshals** iff valid
 UTF-8, as `LeaseGrantResponse`'s; batch D): its frozen, owned and
 decoded objects, its `PbModelC` data (its model its content, as `PutResponse`'s), encoder and `PbTypeC`
-instance `pbAuthRoleAddReqC`, and its owned predicates `pbAuthRoleAddReqO` (`PbOwned`). Not registered (`pbModelOf`);
+instance `pbAuthRoleAddReqC`, and its owned predicates `pbAuthRoleAddReqO` (`PbOwned`). Nothing is registered (there is no registry since #37 S5);
 `PbCodecOk pbAuthRoleAddReqC` and `PbOwnedOk pbAuthRoleAddReqC pbAuthRoleAddReqO` are proved (`PbAuthRoleAddRequestCodecOk.lean`).
 
 - **Frozen** (`authRoleAddReqRoC l c`): the visible fields `↦□` (`authRoleAddReqCells`, the carrier of the size cache's

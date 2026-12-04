@@ -398,6 +398,23 @@ noncomputable def Encoding.EncodedLen.impl [GooseExts] [GoGlobalContext] : val :
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
+/-- go: base64.go:298:28 -/
+noncomputable def CorruptInputError.Error.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc CorruptInputError.ty))) (Var "e"))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"illegal base64 data at input byte ")) (Let "$a0" (App (Val (GoInstruction (GoLoad CorruptInputError.ty))) (Var "e"))
+  (Let "$a1" (Val #(W64 10))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strconv.FormatInt []))) (Val #())) (Var "$a0")) (Var "$a1"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
 /-- decodeQuantum decodes up to 4 base64 bytes. The received parameters are
     the destination buffer dst, the source buffer src and an index in the
     source buffer si.
@@ -1390,10 +1407,15 @@ class CorruptInputError.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCo
   underlying : go.UnderlyingDirectedEq CorruptInputError.ty CorruptInputError.underlying
   method_set : go.MethodSetIs CorruptInputError.ty [(go!"Error", (some (go.signature.Signature [] false [go.string])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType CorruptInputError.ty) [(go!"Error", (some (go.signature.Signature [] false [go.string])))]
+  Error_unfold : MethodUnfold CorruptInputError.ty go!"Error" CorruptInputError.Error.impl
+  ptr_Error_unfold : MethodUnfold (go.GoType.PointerType CorruptInputError.ty) go!"Error" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve CorruptInputError.ty go!"Error"))) (App (Val (GoInstruction (GoLoad CorruptInputError.ty))) (Var "$r"))))
 
 attribute [instance] CorruptInputError.TypeAssumptions.underlying
   CorruptInputError.TypeAssumptions.method_set
   CorruptInputError.TypeAssumptions.ptr_method_set
+  CorruptInputError.TypeAssumptions.Error_unfold
+  CorruptInputError.TypeAssumptions.ptr_Error_unfold
 
 opaque decoder.nonempty_type : NonemptyType.{0}
 def decoder : Type := decoder.nonempty_type.type

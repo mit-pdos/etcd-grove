@@ -22,6 +22,7 @@ module
 public import GeneratedProof.encoding.base64
 public import Perennial.Proof.internal.byteorder.Base
 public import Perennial.Proof.strconv.Base
+public import Spec.fmt.ErrorOk
 
 @[expose] public section
 
@@ -203,26 +204,28 @@ abbrev stdDecInit : IProp GF :=
 /-- **`encoding/base64`'s fact, `StdEncoding`'s decoder with its bytes** (#81 group S, 2026-12-03:
 grpc's `decodeBinHeader`): on `StdEncoding`'s fixed pointer, `DecodeString(s)` returns a fresh slice and
 an error, the error `nil` exactly when `s` decodes (`stdDec s` is some bytes), and then the slice holds
-those bytes. -/
+those bytes; (#81 stage A7, 2026-12-04, ledger) the error is `nil` or one `fmt` formats by its `Error()`
+(`fmtErrorOkOrNil`: a `CorruptInputError`). -/
 abbrev stdDecBInit : IProp GF :=
   iprop(∃ e : Loc, globalAddr StdEncoding ↦□ e ∗
     □ ∀ (s : GoString) (Φ : val → IProp GF),
       ▷ (∀ (b : GoSlice) (err : GoInterface) (bs : List w8), b ↦* bs -∗
           ⌜(err = GoInterface.nil ↔ (stdDec s).isSome) ∧ ∀ out, stdDec s = some out → bs = out⌝ -∗
-          Φ (PairV #b #err)) -∗
+          EtcdGrove.fmtErrorOkOrNil err -∗ Φ (PairV #b #err)) -∗
       WP (App (Val #(methods (go.GoType.PointerType Encoding.ty) go!"DecodeString" #e)) (Val #s))
         {{ Φ }})
 
 /-- **`encoding/base64`'s fact, `RawStdEncoding`'s decoder** (#81 group S, 2026-12-03: grpc's
 `decodeBinHeader`): on `RawStdEncoding`'s fixed pointer, `DecodeString(s)` returns a fresh slice and
 an error, the error `nil` exactly when `s` decodes without padding (`rawStdDec s` is some bytes), and
-then the slice holds those bytes. -/
+then the slice holds those bytes; (#81 stage A7, 2026-12-04, ledger) the error is `nil` or one `fmt` formats
+by its `Error()` (`fmtErrorOkOrNil`: a `CorruptInputError`). -/
 abbrev rawStdDecInit : IProp GF :=
   iprop(∃ e : Loc, globalAddr RawStdEncoding ↦□ e ∗
     □ ∀ (s : GoString) (Φ : val → IProp GF),
       ▷ (∀ (b : GoSlice) (err : GoInterface) (bs : List w8), b ↦* bs -∗
           ⌜(err = GoInterface.nil ↔ (rawStdDec s).isSome) ∧ ∀ out, rawStdDec s = some out → bs = out⌝ -∗
-          Φ (PairV #b #err)) -∗
+          EtcdGrove.fmtErrorOkOrNil err -∗ Φ (PairV #b #err)) -∗
       WP (App (Val #(methods (go.GoType.PointerType Encoding.ty) go!"DecodeString" #e)) (Val #s))
         {{ Φ }})
 

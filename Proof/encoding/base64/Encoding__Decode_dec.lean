@@ -172,7 +172,8 @@ theorem base64.Encoding.Decode.wp_proof_dec
       have := Hsl.1
       first | word | (have := of_decide_eq_true Hif.symm; word) | (have := of_decide_eq_true Hif; word))
     subst hs0
-    refine ⟨rfl, by word, by word, ⟨fun _ => by simp [dropNL, base64.b64Dec], fun _ => rfl⟩, fun out hout => ?_⟩
+    refine ⟨Or.inl rfl, rfl, by word, by word, ⟨fun _ => by simp [dropNL, base64.b64Dec], fun _ => rfl⟩,
+      fun out hout => ?_⟩
     simp [dropNL, base64.b64Dec] at hout
     rw [hout]; rfl
   · icases base64.enc_open e enc dqe $$ He with ⟨%Hnn, Hf⟩
@@ -196,7 +197,7 @@ theorem base64.Encoding.Decode.wp_proof_dec
           "%Hv" ∷ ⌜v = executeVal⌝ ∗ "%Hinv'" ∷ ⌜base64.decInv enc s d d' n si⌝) ∨
         (∃ (n : w64) (err : GoInterface) (d' : List w8), "He" ∷ e ↦{dqe} enc ∗ "n" ∷ n_ptr ↦ n ∗
           "err" ∷ err_ptr ↦ err ∗ "Hdst" ∷ dst ↦* d' ∗ "Hsrc" ∷ src ↦*{dq} s ∗
-          "%Hret" ∷ ⌜v = returnVal #() ∧ d'.length = d.length ∧ 0 ≤ sint.Z n ∧ sint.Z n ≤ d.length ∧
+          "%Hret" ∷ ⌜v = returnVal #() ∧ base64.corruptOrNil err ∧ d'.length = d.length ∧ 0 ≤ sint.Z n ∧ sint.Z n ≤ d.length ∧
             (err = GoInterface.nil ↔
                 (base64.b64Dec enc.encode'.arr (base64.padded enc) (dropNL s)).isSome) ∧
               ∀ out, base64.b64Dec enc.encode'.arr (base64.padded enc) (dropNL s) = some out →
@@ -352,7 +353,7 @@ theorem base64.Encoding.Decode.wp_proof_dec
             · iframe
             inext
             iintro %si' %ninc %qerr ⟨%d2, He, Hd2, Hsrc, %Hq⟩
-            obtain ⟨hq1, hq2, hq3, hq4, hq5, hq6, hq7⟩ := Hq
+            obtain ⟨hq0, hq1, hq2, hq3, hq4, hq5, hq6, hq7⟩ := Hq
             ihave Hdst := base64.dd_combine dst (d'.take (sint.nat n)) d2 n hcomb hsp $$ [Hd1 Hd2]
             · iframe
             icases base64.enc_open e enc dqe $$ He with ⟨-, Hf⟩
@@ -380,7 +381,7 @@ theorem base64.Encoding.Decode.wp_proof_dec
               isplitl [Henc Hdm Hpad Hstrict]
               · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; iframe
               iframe; ipureintro
-              refine ⟨rfl, hlen', by word, by word, ⟨fun h => absurd h (by intro h'; cases h'), fun hb => ?_⟩,
+              refine ⟨rfl, hq0, hlen', by word, by word, ⟨fun h => absurd h (by intro h'; cases h'), fun hb => ?_⟩,
                 fun out hout => ?_⟩
               · rw [hnone] at hb; cases hb
               · rw [hnone] at hout; cases hout
@@ -513,7 +514,7 @@ theorem base64.Encoding.Decode.wp_proof_dec
               "%Hv" ∷ ⌜v = executeVal⌝ ∗ "%Hinv'" ∷ ⌜base64.decInv enc s d d' n si⌝) ∨
             (∃ (n : w64) (err : GoInterface) (d' : List w8), "He" ∷ e ↦{dqe} enc ∗ "n" ∷ n_ptr ↦ n ∗
               "err" ∷ err_ptr ↦ err ∗ "Hdst" ∷ dst ↦* d' ∗ "Hsrc" ∷ src ↦*{dq} s ∗
-              "%Hret" ∷ ⌜v = returnVal #() ∧ d'.length = d.length ∧ 0 ≤ sint.Z n ∧ sint.Z n ≤ d.length ∧
+              "%Hret" ∷ ⌜v = returnVal #() ∧ base64.corruptOrNil err ∧ d'.length = d.length ∧ 0 ≤ sint.Z n ∧ sint.Z n ≤ d.length ∧
                 (err = GoInterface.nil ↔
                 (base64.b64Dec enc.encode'.arr (base64.padded enc) (dropNL s)).isSome) ∧
               ∀ out, base64.b64Dec enc.encode'.arr (base64.padded enc) (dropNL s) = some out →
@@ -621,7 +622,7 @@ theorem base64.Encoding.Decode.wp_proof_dec
                 · iframe
                 inext
                 iintro %si' %ninc %qerr ⟨%d2, He, Hd2, Hsrc, %Hq⟩
-                obtain ⟨hq1, hq2, hq3, hq4, hq5, hq6, hq7⟩ := Hq
+                obtain ⟨hq0, hq1, hq2, hq3, hq4, hq5, hq6, hq7⟩ := Hq
                 ihave Hdst := base64.dd_combine dst (d'.take (sint.nat n)) d2 n hcomb hsp $$ [Hd1 Hd2]
                 · iframe
                 icases base64.enc_open e enc dqe $$ He with ⟨-, Hf⟩
@@ -649,7 +650,7 @@ theorem base64.Encoding.Decode.wp_proof_dec
                   isplitl [Henc Hdm Hpad Hstrict]
                   · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; iframe
                   iframe; ipureintro
-                  refine ⟨rfl, hlen', by word, by word, ⟨fun h => absurd h (by intro h'; cases h'), fun hb => ?_⟩,
+                  refine ⟨rfl, hq0, hlen', by word, by word, ⟨fun h => absurd h (by intro h'; cases h'), fun hb => ?_⟩,
                     fun out hout => ?_⟩
                   · rw [hnone] at hb; cases hb
                   · rw [hnone] at hout; cases hout
@@ -792,7 +793,7 @@ theorem base64.Encoding.Decode.wp_proof_dec
               · iframe
               inext
               iintro %si' %ninc %qerr ⟨%d2, He, Hd2, Hsrc, %Hq⟩
-              obtain ⟨hq1, hq2, hq3, hq4, hq5, hq6, hq7⟩ := Hq
+              obtain ⟨hq0, hq1, hq2, hq3, hq4, hq5, hq6, hq7⟩ := Hq
               ihave Hdst := base64.dd_combine dst (d'.take (sint.nat n)) d2 n hcomb hsp $$ [Hd1 Hd2]
               · iframe
               icases base64.enc_open e enc dqe $$ He with ⟨-, Hf⟩
@@ -821,7 +822,7 @@ theorem base64.Encoding.Decode.wp_proof_dec
                 isplitl [Henc Hdm Hpad Hstrict]
                 · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; iframe
                 iframe; ipureintro
-                refine ⟨hlen', by word, by word, ⟨fun h => absurd h (by intro h'; cases h'), fun hb => ?_⟩,
+                refine ⟨hq0, hlen', by word, by word, ⟨fun h => absurd h (by intro h'; cases h'), fun hb => ?_⟩,
                   fun out hout => ?_⟩
                 · rw [hnone] at hb; cases hb
                 · rw [hnone] at hout; cases hout
@@ -856,7 +857,7 @@ theorem base64.Encoding.Decode.wp_proof_dec
                 have h0 := Hinv'.2.2.2.1
                 have h2 : ((sint.nat n : Nat) : Int) = sint.Z n := by word
                 omega
-              refine ⟨Hinv'.1, Hinv'.2.2.2.1, hnd', ⟨fun _ => by rw [hsome]; rfl, fun _ => rfl⟩,
+              refine ⟨Or.inl rfl, Hinv'.1, Hinv'.2.2.2.1, hnd', ⟨fun _ => by rw [hsome]; rfl, fun _ => rfl⟩,
                 fun out hout => ?_⟩
               rw [hsome] at hout; exact Option.some.inj hout
           · obtain ⟨hv, Hret⟩ := Hret

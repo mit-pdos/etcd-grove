@@ -305,6 +305,7 @@ theorem rafthttp.Transport.Handler_core
     (hPServe : rafthttp.pipelineHandler.ServeHTTP.spec (GF := GF) (hG := hG))
     (hSServe : rafthttp.streamHandler.ServeHTTP.spec (GF := GF) (hG := hG))
     (hSnServe : rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG))
+    (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (Rh : RaftHttp GF) (t : Loc) (lid : w64) (γd : GName) (R : IProp GF) (γs γr : GName)
     (a : GoString) (ss : Loc) (sd : GoString) (Rm : w64 → IProp GF) (Hown : Rh.owner a = lid) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
@@ -381,7 +382,7 @@ theorem rafthttp.Transport.Handler_core
   (try wp_auto)
   subst Hhp Hhs Hhsn
   iapply HΦ
-  ihave Hmux := http.mux_handlerOk_ok (raftHttpNet Rh) m _ a
+  ihave Hmux := http.mux_handlerOk_ok (raftHttpNet Rh) hmux m _ a
     iprop(R ∗ trReadTok Rh t lid γd R γs γr) $$ Hm
   iapply Hmux
   · -- each registered handler handles what is routed to it

@@ -17,6 +17,38 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### reflect: `Value.Set` of an unnamed slice type; a model of `Value.Addr` (2026-12-04, json-model-lean, json-routes)
+### A thread token without its top level, and a shared-adder leveled join (2026-12-04, grpc F4, helper f4i)
+
+- **Limitation.** Perennial's leveled join (`sync.tokJoinL`) has one exclusive adder (`ownAdder`) and its started
+  level fixed at 0; `GooseLang/Threads.lean` splits a thread token from the bottom (`threadTok_level0`,
+  `threadTokFrom_succ`) but not from the top. grpc's `Server.handlersWG` is added to by every connection's
+  `serveStreams` concurrently, and each live handler goroutine's unit must be backed by a level that every `T`
+  has and that is not level 0 (which etcd's runs use as their own): the top level `T - 1`.
+- **Workaround.** `Proof/google_golang_org/grpc/ThreadTokTop.lean` (`levelsToks_snoc`, `threadTokBelowTop`,
+  `threadTok_top`) and `InvGrpcHandlersWG.lean` (the shared-adder join `EtcdGrove.hwg`: started level `s`, pending
+  level `p`, no `Wait`; its specs proved from `WaitGroup`'s), owned by grpc's server.
+- **Proposed change.** `threadTokBelowTop`/`threadTok_top` and `levelsToks_snoc` in `GooseLang/Threads.lean`;
+  a `sync.tokJoinSL` beside `tokJoinL` (shared adders, started level a parameter). Not needed to land F4.
+- **Status.** Proposed; not started.
+
+### reflect: `Value.IsNil` and `Value.Interface` of an addressable pointer; a model of `Value.Addr` (2026-12-04, json-model-lean)
+
+- **Limitation.** (1) The element dispatch's slice route (`unmarshalSlice`, `notes/json-model.md`) calls
+  `sv.Set(reflect.Zero(sv.Type()))` (for `null`) and `sv.Set(reflect.MakeSlice(sv.Type(), 0, 0))` (for `[]`)
+  on `sv` of an unnamed slice type (`[]*Member`, etcd's `getClusterFromRemotePeers`). Perennial's `Value.Set`
+  spec (and `assignTo`'s, `directlyAssignable`'s, `tokIdent`'s under it, `4dcb86039`) holds only for a type
+  `go.identByName` holds of (a defined type or a pointer to one); the model's `tokIdent` (`type.go`) also takes
+  an unnamed pointer, slice or array type whose element it takes (`[]*Member`: yes), but no spec says so.
+  (2) `Value.Addr` is still `gomodel.Stuck()`, so an element `T` of a `*[]T` cannot be decoded at its own address.
+  (Done: `Value.IsNil` and `Value.Interface` of an addressable pointer `Value`, Perennial `reflect-indir-ptr`,
+  `4dcb86039`, the pin since json-routes 2026-12-04: the pointer route `unmarshalPtr` is proved over them.)
+- **Workaround.** (1) The slice route is not stated yet (`notes/json-model.md`, status). (2) A `*[]T` of values is
+  not decoded by the dispatch (decoding at a copy differs from Go: `notes/axiom-review/json-model-2026-12-04.md`, CX2).
+- **Proposed change.** (1) `tokIdent`'s spec for its recursive case (an unnamed pointer, slice or array type
+  whose element `tokIdent` takes), carried to `directlyAssignable`, `assignTo` and `Set` (a predicate
+  `tokIdentL t` in place of `identByName t`). (2) `Value.Addr` for an addressable `Value`.
+- **Status.** Open (to propose on a branch off Perennial's `lean`).
 ### Goose: a struct field named as its own type fails to compile (2026-12-03, bbolt-netscw)
 
 - **Limitation.** A struct with a field whose name is the name of its type (`type Entry struct { Path []string;
@@ -2599,6 +2631,36 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ## Landed
 
+### reflect: specs of `Value.Cap`, `Value.Grow`, `MakeSlice` (2026-12-04, json-model)
+
+- **Limitation.** The element dispatch's slice route calls `Value.Cap`, `Value.Grow` and `MakeSlice(t, 0, 0)`,
+  which `reflect-new-set` modelled without specs.
+- **Status.** Landed: Perennial `reflect-cap-grow` @ `ce844c5f4` (#8 7408849674): `reflect.Value.wp_Cap`,
+  `wp_Grow`, `reflect.wp_MakeSlice`; the pin is `ce844c5f4` since json-model-lean (2026-12-04). `Value.Addr`:
+  the open entry above.
+
+### `reflect` cannot allocate or assign: `New`, `Zero`, `Value.Set`, slice growth (2026-12-04, #50, B3/T2)
+
+- **Limitation.** Perennial's `reflect` model (the Go model overlay over `internal/reflectcore`, pin
+  `c01dcf33b`) proves `ValueOf`/`Kind`/`IsNil`/`Elem`/`Interface`, but has no `reflect.New`, `Zero`,
+  `Value.Set` or a way to grow a slice (`Append`/`MakeSlice`/`SetLen`), and `reflectcore`'s versions of
+  them panic in a real Go build, so no difference test can run on them. A reflection-based decoder
+  cannot allocate through a nil `**T`, nor append decoded elements to a `*[]*T` (an empty slice has no
+  element to dispatch on): `models/json`'s `Unmarshal` into `**T` (B3, `Recover`) and `*[]*T` (T2,
+  `isMemberBootstrapped`).
+- **Workaround.** None taken: the generator workaround (`JSONModelUnmarshalPtr`) was rejected, so the
+  model changes once (#50, 7404355989). `Recover` and `isMemberBootstrapped` wait on it.
+- **Proposed change.** Model `reflect.New`, `Zero`, `Value.Set` and slice growth over `reflectcore`,
+  general for any reflection-based decoder (not shaped by json): exactly Go's behaviour on the supported
+  types, stuck (never a wrong value) outside them; Go tests against real `reflect`, a semantics
+  witness, Lean specs and proofs, `/review-trusted`; land request on #8 (nobody lands it themselves).
+  Then `models/json`'s `**T`/`*[]*T` dispatch on top of the pin bump. Decided in
+  https://github.com/mit-pdos/etcd-grove/issues/50#issuecomment-7404355989 (on 7404346084, item 3).
+- **Status.** Landed: Perennial `reflect-new-set`, merged into `lean` at `a399ff585` (2026-12-04); pinned since
+  json-model-lean (`ce844c5f4`). Proved: `New`, `Zero`, `Value.Set` (identical `go.identByName` types), `Value.{Len,Index,SetLen}` on
+  slices, the six reflectcore slice stubs; `Append`, `MakeSlice`, `Grow`, `Cap` modelled and difference-tested, no specs yet.
+
+
 ### No `^` (bitwise complement) on an untyped integer constant (landed `547c21084`, pin `grpc-pin-ucomp/2026-12-03`; found 2026-12-03, grpc-mem, helper mb)
 
 - **Limitation.** Goose translates `^c` on an untyped constant as `GoUnOp GoComplement go.untypedInt #c`, and
@@ -5046,7 +5108,8 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `String()` values, `[]byte`. Verified call sites outside it: `%p` (etcd `Client.dial`, bbolt `Options.String`),
   `%t` (bbolt `Options.String`), `%.2X` (otel `propagation`'s init), `%q` (k8s `NewNotFound`, `NewAlreadyExists`,
   `NewConflict`, `conditionsToAppliedErroredUnevaluated`, `field.ErrorType.String`; net/http
-  `modelReadMIMEHeader`), `%#v` (k8s `field.Error.ErrorBody`), a method-less named string `%v` (k8s
+  `modelReadMIMEHeader`; grpc's `Server.handleMalformedMethodName`, `%q` of a string, #81 stage B5,
+  2026-12-04: the caller needs only some string), `%#v` (k8s `field.Error.ErrorBody`), a method-less named string `%v` (k8s
   `Preconditions.Check`'s `types.UID`).
 - **Also missing.** Bridge lemmas from the trusted model's premise `fmt.argOk` (method-set facts and
   `stringMethodSpec`) to `fmt.isArg … (.method _)`: written here (`Proof/fmt/SprintfPure.lean`:
@@ -5412,3 +5475,19 @@ Perennial's `GooseLang/NotCrashed.lean` beside `wp_atomic_nc`.
   - an import's `wp_initialize'_lb` preserves the entries of the packages it does not reach, and returns its own
     entry `true`.
   Then an importer's initializer (grpc's) can freeze a registry its imports filled.
+
+## The process environment out of core GooseLang (2026-12-04, #80; Perennial branch `issue80-env-out-of-core`, `e50b44ef2`)
+
+- **What.** Removes the core `state.env`, `GetEnvOp`/`GetEnvS`, `Crash.env`, `goose_env`/`goEnv`, `wp_GetEnv` and the
+  adequacy theorems' `goose_env = σ.env` (the core half of `3d7ac3016`, reverted); `syscall.envGet.impl` becomes
+  `ExternalOp "os" "Getenv"`, stuck without an extension named `os` (etcd-grove's `fsExt` provides it). Docstring of
+  `crypto.fips140.godebugFips140`: why it stays opaque (GODEBUG combines the binary's default with the launch
+  environment, which lives in an OS extension).
+- **Cost in Perennial.** The specs and proofs of `syscall.envGet`, `syscall.Getenv` and `os.Getenv` (and their linked
+  results) are deleted: in Perennial the `syscall.Getenv` Go model and `os.Getenv` go from proved to translated-only.
+  Why: `envGet` is an extension operation Perennial cannot prove a spec of, and Perennial's `etc/gen-link.py` has no
+  notion of a callee spec without a result there (a parametric `envGet.spec` would need a special case for this one
+  stub); nothing in Perennial used them, and etcd-grove proves its own copies over `fsExt` (coordinator-E's OK,
+  #80 7402175805).
+- **Needed by.** Upamanyu's ruling (#80): the environment is OS-specific, not core. etcd-grove side: `notes/decisions.md`,
+  "The process environment is the Linux extension's state".

@@ -21,7 +21,8 @@ listed too (else `pbSchemaOf` would give it `[]`): the script refuses a dump whe
 
     etc/gen-pbschema.py            rewrite the region (runs `go run` in examples/, GOWORK=off)
     etc/gen-pbschema.py --check    write nothing; exit 1 if the region differs
-    etc/gen-pbschema.py --target raft|etcd   only that target (`PbSchema.lean` or `PbSchemaEtcd.lean`)
+    etc/gen-pbschema.py --target raft|etcd|wrapperspb   only that target (`PbSchema.lean`,
+                                   `PbSchemaEtcd.lean` or `wrapperspb/PbSchema.lean`)
     etc/gen-pbschema.py --print-dump        print the dumps instead: one JSON object, a target's name
                                             to its pbdesc dump (`--target`: that one only)
     etc/gen-pbschema.py --dump F   read saved dumps instead of running Go: `--print-dump`'s object (each
@@ -133,13 +134,77 @@ TYPES_ETCD = [
     ("etcdserverpb.LeaseTimeToLiveResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseTimeToLiveResponse", "EtcdPb.leaseTTLRespSchema"),
     ("authpb.UserAddOptions", "go.etcd.io/etcd/api/v3/authpb.UserAddOptions", "EtcdPb.userAddOptsSchema"),
     ("etcdserverpb.AuthUserAddRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserAddRequest", "EtcdPb.authUserAddReqSchema"),
+    # (#37 S4.3 batch I) the Maintenance service's messages
+    ("etcdserverpb.AlarmRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AlarmRequest", "EtcdPb.alarmReqSchema"),
+    ("etcdserverpb.AlarmMember", "go.etcd.io/etcd/api/v3/etcdserverpb.AlarmMember", "EtcdPb.alarmMemSchema"),
+    ("etcdserverpb.AlarmResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AlarmResponse", "EtcdPb.alarmRespSchema"),
+    ("etcdserverpb.StatusRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.StatusRequest", "EtcdPb.statusReqSchema"),
+    ("etcdserverpb.DowngradeInfo", "go.etcd.io/etcd/api/v3/etcdserverpb.DowngradeInfo", "EtcdPb.downgradeInfoSchema"),
+    ("etcdserverpb.StatusResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.StatusResponse", "EtcdPb.statusRespSchema"),
+    ("etcdserverpb.DefragmentRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.DefragmentRequest", "EtcdPb.defragReqSchema"),
+    ("etcdserverpb.DefragmentResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.DefragmentResponse", "EtcdPb.defragRespSchema"),
+    ("etcdserverpb.HashRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.HashRequest", "EtcdPb.hashReqSchema"),
+    ("etcdserverpb.HashResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.HashResponse", "EtcdPb.hashRespSchema"),
+    ("etcdserverpb.HashKVRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.HashKVRequest", "EtcdPb.hashKVReqSchema"),
+    ("etcdserverpb.HashKVResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.HashKVResponse", "EtcdPb.hashKVRespSchema"),
+    ("etcdserverpb.MoveLeaderRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.MoveLeaderRequest", "EtcdPb.moveLeaderReqSchema"),
+    ("etcdserverpb.MoveLeaderResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.MoveLeaderResponse", "EtcdPb.moveLeaderRespSchema"),
+    ("etcdserverpb.SnapshotRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.SnapshotRequest", "EtcdPb.snapshotReqSchema"),
+    ("etcdserverpb.SnapshotResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.SnapshotResponse", "EtcdPb.snapshotRespSchema"),
+    ("etcdserverpb.DowngradeRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.DowngradeRequest", "EtcdPb.downgradeReqSchema"),
+    ("etcdserverpb.DowngradeResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.DowngradeResponse", "EtcdPb.downgradeRespSchema"),
     # (#37 S4.3 batch F, 2026-12-04) the lease HTTP handler's carriers (leasepb)
     ("leasepb.LeaseInternalRequest", "go.etcd.io/etcd/server/v3/lease/leasepb.LeaseInternalRequest", "EtcdPb.leaseInternalReqSchema"),
     ("leasepb.LeaseInternalResponse", "go.etcd.io/etcd/server/v3/lease/leasepb.LeaseInternalResponse", "EtcdPb.leaseInternalRespSchema"),
+    # (#37 S4.3 batch H, 2026-12-04) the remaining Auth and the Cluster (Member) types
+    ("etcdserverpb.AuthDisableRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthDisableRequest", "EtcdPb.authDisableReqSchema"),
+    ("etcdserverpb.AuthStatusRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthStatusRequest", "EtcdPb.authStatusReqSchema"),
+    ("etcdserverpb.AuthUserListRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserListRequest", "EtcdPb.authUserListReqSchema"),
+    ("etcdserverpb.AuthRoleListRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleListRequest", "EtcdPb.authRoleListReqSchema"),
+    ("authpb.Permission", "go.etcd.io/etcd/api/v3/authpb.Permission", "EtcdPb.permSchema"),
+    ("etcdserverpb.MemberRemoveRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberRemoveRequest", "EtcdPb.memberRemoveReqSchema"),
+    ("etcdserverpb.MemberPromoteRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberPromoteRequest", "EtcdPb.memberPromoteReqSchema"),
+    ("etcdserverpb.MemberListRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberListRequest", "EtcdPb.memberListReqSchema"),
+    ("etcdserverpb.AuthStatusResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthStatusResponse", "EtcdPb.authStatusRespSchema"),
+    ("etcdserverpb.AuthUserGetResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserGetResponse", "EtcdPb.authUserGetRespSchema"),
+    ("etcdserverpb.AuthUserListResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthUserListResponse", "EtcdPb.authUserListRespSchema"),
+    ("etcdserverpb.AuthRoleListResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleListResponse", "EtcdPb.authRoleListRespSchema"),
+    ("etcdserverpb.Member", "go.etcd.io/etcd/api/v3/etcdserverpb.Member", "EtcdPb.memberSchema"),
+    ("etcdserverpb.MemberAddRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberAddRequest", "EtcdPb.memberAddReqSchema"),
+    ("etcdserverpb.MemberUpdateRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberUpdateRequest", "EtcdPb.memberUpdReqSchema"),
+    ("etcdserverpb.MemberRemoveResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberRemoveResponse", "EtcdPb.memberRemoveRespSchema"),
+    ("etcdserverpb.MemberUpdateResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberUpdateResponse", "EtcdPb.memberUpdRespSchema"),
+    ("etcdserverpb.MemberListResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberListResponse", "EtcdPb.memberListRespSchema"),
+    ("etcdserverpb.MemberPromoteResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberPromoteResponse", "EtcdPb.memberPromoteRespSchema"),
+    ("etcdserverpb.MemberAddResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.MemberAddResponse", "EtcdPb.memberAddRespSchema"),
+    ("etcdserverpb.AuthRoleRevokePermissionRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleRevokePermissionRequest", "EtcdPb.authRoleRevokePermissionReqSchema"),
+    ("etcdserverpb.AuthRoleGetResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleGetResponse", "EtcdPb.authRoleGetRespSchema"),
+    ("etcdserverpb.AuthRoleGrantPermissionRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.AuthRoleGrantPermissionRequest", "EtcdPb.authRoleGrantPermissionReqSchema"),
+    # (#37 IRR step 1, 2026-12-04) InternalRaftRequest and its leaves (membershippb's three and Attributes)
+    ("etcdserverpb.RequestHeader", "go.etcd.io/etcd/api/v3/etcdserverpb.RequestHeader", "EtcdPb.reqHeaderSchema"),
+    ("etcdserverpb.InternalAuthenticateRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.InternalAuthenticateRequest", "EtcdPb.internalAuthReqSchema"),
+    ("etcdserverpb.LeaseCheckpoint", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseCheckpoint", "EtcdPb.leaseCheckpointSchema"),
+    ("etcdserverpb.LeaseCheckpointRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseCheckpointRequest", "EtcdPb.leaseCheckpointReqSchema"),
+    ("etcdserverpb.DowngradeVersionTestRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.DowngradeVersionTestRequest", "EtcdPb.downgradeVersionTestReqSchema"),
+    ("membershippb.Attributes", "go.etcd.io/etcd/api/v3/membershippb.Attributes", "EtcdPb.attrsSchema"),
+    ("membershippb.ClusterVersionSetRequest", "go.etcd.io/etcd/api/v3/membershippb.ClusterVersionSetRequest", "EtcdPb.clusterVersionSetReqSchema"),
+    ("membershippb.ClusterMemberAttrSetRequest", "go.etcd.io/etcd/api/v3/membershippb.ClusterMemberAttrSetRequest", "EtcdPb.clusterMemberAttrSetReqSchema"),
+    ("membershippb.DowngradeInfoSetRequest", "go.etcd.io/etcd/api/v3/membershippb.DowngradeInfoSetRequest", "EtcdPb.downgradeInfoSetReqSchema"),
+    ("etcdserverpb.InternalRaftRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.InternalRaftRequest", "EtcdPb.irrSchema"),
+]
+
+# (#37 S4.3, 2026-12-04) protobuf's own well-known `wrapperspb` types: their schemas only (as TYPES_ETCD's, no
+# `pbSchemaOf` arm), in a file of their own in the package's proof directory (a google type has no place
+# among etcd's). (protobuf full name, Go root, Lean name), as TYPES.
+TARGET_WRAPPERSPB = "Proof/google_golang_org/protobuf/types/known/wrapperspb/PbSchema.lean"
+TYPES_WRAPPERSPB = [
+    ("google.protobuf.StringValue", "google.golang.org/protobuf/types/known/wrapperspb.StringValue",
+     "WrappersPb.strValSchema"),
 ]
 
 # The targets: name -> (file, types, whether it writes `pbSchemaOf`).
-TARGETS = {"raft": (TARGET, TYPES, True), "etcd": (TARGET_ETCD, TYPES_ETCD, False)}
+TARGETS = {"raft": (TARGET, TYPES, True), "etcd": (TARGET_ETCD, TYPES_ETCD, False),
+           "wrapperspb": (TARGET_WRAPPERSPB, TYPES_WRAPPERSPB, False)}
 
 VARINT = {"bool", "enum", "int32", "sint32", "uint32", "int64", "sint64", "uint64"}
 FIXED64 = {"fixed64", "sfixed64", "double"}

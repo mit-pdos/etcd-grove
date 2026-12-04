@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `leaseIntReqFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `leaseIntReqDecodeC_enc`, the decoded size bound `leaseIntReqDecodeC_size`
-(`PbLeaseInternalRequestWire.lean`). Closed in `PbLeaseInternalRequestCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbLeaseInternalRequestWire.lean`). Closed in `PbLeaseInternalRequestCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 

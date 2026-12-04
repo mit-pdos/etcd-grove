@@ -61,8 +61,8 @@ func fsRmdir(path string) uintptr { return modelGcErrno(unlinkat(_AT_FDCWD, path
 func fsPathKind(path string) uintptr { return 1 }
 
 // envGet is the value of key in the environment the process was launched with: a primitive stub
-// (trusted, TrustedCode/syscall.lean: the GooseLang step GetEnv, which reads the machine's
-// state.env), as Perennial's (goose/model/overlay/syscall/env.go, its Go evidence
+// (trusted, TrustedCode/syscall.lean: the Linux extension's operation Getenv, which reads the
+// machine's OsState.env, GooseLang/Ext/Fs/Impl.lean), as Perennial's (goose/model/overlay/syscall/env.go, its Go evidence
 // goose/model/runtime/env_test.go). This Go body is for gc builds and difftests only: the value
 // Go's Getenv reads, the text after the first '=' of the first entry of runtime_envs() that
 // contains '=' and whose text before its first '=' is key (copyenv keeps the first of duplicate

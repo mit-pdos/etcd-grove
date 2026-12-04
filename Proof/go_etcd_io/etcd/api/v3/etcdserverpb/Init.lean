@@ -24,6 +24,7 @@ public import Proof.go_etcd_io.etcd.api.v3.membershippb.Init
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Init
 public import Proof.google_golang_org.grpc.Init
 public import Proof.google_golang_org.protobuf.runtime.protoimpl.Init
+public import Proof.models_lab.jsoncodec.Init
 public import Proof.models_lab.pbcodec.Init
 
 @[expose] public section

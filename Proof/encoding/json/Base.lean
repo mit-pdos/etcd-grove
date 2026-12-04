@@ -9,6 +9,7 @@ module
 public import GeneratedProof.encoding.json
 public import Perennial.Proof.io.Base
 public import Perennial.Proof.sync.Base
+public import Perennial.Proof.reflect.Base
 
 @[expose] public section
 

@@ -104,7 +104,6 @@ axiom reflect.DeepEqual.wp_proof_pgidSet
 axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
-axiom semver.semverValid_simple
 axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof
 axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof
@@ -119,13 +118,10 @@ axiom txn.WarnOfFailedRequest.wp_proof
 axiom types.NewURLs.wp_proof
 axiom v3alarm.NewAlarmStore.wp_proof
 axiom zap.Stack.wp_proof
+opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
 opaque apply.irrDecodeRest
 opaque apply.memberEnc
-opaque apply.semverAtMostServer
-opaque apply.semverIsCore
-opaque apply.semverNorm
-opaque apply.semverValid
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
@@ -148,7 +144,6 @@ opaque http.urlHostOk
 opaque http.urlOf
 opaque io.pipeW
 opaque lease.leasesNoExpiry
-opaque membership.memBucketsOk
 opaque membership.membersOf
 opaque membership.peerURLsOk
 opaque mvcc.kvEncode

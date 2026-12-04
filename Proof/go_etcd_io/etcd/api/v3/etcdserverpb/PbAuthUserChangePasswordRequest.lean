@@ -3,7 +3,7 @@
 S4.1 recipe: `AuthenticateRequest`'s files with a third proto3 `string`; a content **marshals** iff they are
 valid UTF-8, `authUserChangePasswordReqStrOk`; batch D): its frozen, owned and
 decoded objects, its `PbModelC` data (its model its content, as `PutResponse`'s), encoder and `PbTypeC`
-instance `pbAuthUserChangePasswordReqC`, and its owned predicates `pbAuthUserChangePasswordReqO` (`PbOwned`). Not registered (`pbModelOf`);
+instance `pbAuthUserChangePasswordReqC`, and its owned predicates `pbAuthUserChangePasswordReqO` (`PbOwned`). Nothing is registered (there is no registry since #37 S5);
 `PbCodecOk pbAuthUserChangePasswordReqC` and `PbOwnedOk pbAuthUserChangePasswordReqC pbAuthUserChangePasswordReqO` are proved (`PbAuthUserChangePasswordRequestCodecOk.lean`).
 
 - **Frozen** (`authUserChangePasswordReqRoC l c`): the visible fields `↦□` (`authUserChangePasswordReqCells`, the carrier of the size cache's

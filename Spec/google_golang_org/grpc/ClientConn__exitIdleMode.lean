@@ -37,6 +37,24 @@ abbrev grpc.ClientConn.exitIdleMode.spec : Prop :=
       go!"exitIdleMode")) (Val #()))
   {{ (err : GoInterface), RET #err; ⌜noErr → err = GoInterface.nil⌝ ∗ grpcConnFresh conn addrs noErr }}
 
+/-- **`conn.exitIdleMode()`** on any connection at the names `γ` (`grpcConnCore`; c7, 2026-12-04: beside the
+fresh-connection spec above, for `onCallBegin`, whose connection may have been closed since): returns `nil`,
+the value of `errConnClosing` (a closed connection: `cc.streams` is `nil`), or a fresh `*errorString`
+whose message is not `errConnClosing`'s (the resolver's `Build` failed: `"failed to start resolver: "`
+and its error's message). The addresses must admit the client preface (`ccDialOk`), as above. -/
+abbrev grpc.ClientConn.exitIdleMode.specCore : Prop :=
+  ∀ (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) (ics : List GoFunc)
+    (dopts : List GoInterface) (Ok : IProp GF → Prop),
+  {{ grpcConnCore conn γ addrs ics dopts Ok ∗ [∗list] a ∈ addrs, ccDialOk a }}
+    (App (Val (conn @!! go.GoType.PointerType google_golang_org.grpc.ClientConn.ty @!!
+      go!"exitIdleMode")) (Val #()))
+  {{ (err : GoInterface), RET #err; ⌜err = interface.nil⌝ ∨
+      globalAddr google_golang_org.grpc.errConnClosing ↦□ err ∨
+      ∃ (x : Loc) (msg : GoString), ⌜err = interface.mkOk
+          (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x ∧
+        msg ≠ (go!"grpc: the connection is closing" : GoString)⌝ ∗
+        x.[_root_.Perennial.errors.errorString, go!"s"] ↦□ msg }}
+
 end spec
 
 end EtcdGrove

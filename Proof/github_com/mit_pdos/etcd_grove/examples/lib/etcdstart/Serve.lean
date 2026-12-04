@@ -70,7 +70,9 @@ theorem Serve.wp_proof
     with ⟨%C, #Hgc, %HC⟩
   · iframe; iframe #
     rw [Htos]
-    iapply ownSlice_nil
+    isplitr
+    · iapply ownSlice_nil
+    · iapply BigSepL.bigSepL_nil.2; itrivial
   -- the server option: the keepalive policy, neutral (D28; D-T5)
   wp_apply wp_KEP as %kv #Hkv
   wp_apply wp_slice_literal (V := GoInterface) [kv]
