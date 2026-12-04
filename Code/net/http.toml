@@ -5,8 +5,17 @@
 # `http.HeaderSet_ok`, `HeaderSetPtr_ok`, `HeaderGetPtr_ok`, `HeaderGetOwnPtr_ok` proved).
 # (#85, 2026-12-04) `NotFound` (`Error` at 404) and `HandlerFunc.ServeHTTP` (`f(w, r)`) with their bodies:
 # etcd's peer mux registers `NotFound` and a `HandlerFunc` (`HandleFunc`).
-translate = ["!*", "Method*", "Status*", "Header.Set", "Header.Get", "NotFound", "HandlerFunc.ServeHTTP"]
-imports = ["!*", "net/textproto"]
+# (#85 T0, 2026-12-04) `ErrUseLastResponse` (`errors.New` of a constant), which etcd's
+# `getClusterFromRemotePeers` returns from its `CheckRedirect`: out of the `[[skip]]` below.
+# (#85 T1, 2026-12-04) `time` and `net/url` imported, so that `Client`'s struct type is translated (its
+# `Timeout` is a `time.Duration`, its `Jar` a `CookieJar`, whose methods take a `*url.URL`; until then both
+# axiomatized, "needs import time"/"needs import net/url", and an axiomatized type's points-to is a `sorry`):
+# a program's `&http.Client{...}` is then a points-to of the struct value, with no trusted text
+# (`http.clientAt`). Also translates `Cookie`, `HTTP2Config`, `connOrError`, `connectMethod` (the only
+# other types whose reasons were only these imports).
+translate = ["!*", "Method*", "Status*", "Header.Set", "Header.Get", "NotFound", "HandlerFunc.ServeHTTP",
+  "ErrUseLastResponse"]
+imports = ["!*", "net/textproto", "time", "net/url"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
@@ -36,7 +45,7 @@ Each terminates, cannot panic (its sizes, indices and keys are constants the com
 has no effect beyond its variable."""
 
 [[skip]]
-names = ["ErrSchemeMismatch", "ErrUseLastResponse", "errBlankCookie", "errEqualNotFoundInCookie",
+names = ["ErrSchemeMismatch", "errBlankCookie", "errEqualNotFoundInCookie",
   "errInvalidCookieName", "errInvalidCookieValue", "errCookieNumLimitExceeded",
   "errCrossOriginRequest", "errCrossOriginRequestFromOldBrowser", "errInvalidUnsafePath",
   "errSeeker", "errNoOverlap", "errMissingSeek", "errMissingReadDir", "ErrMissingFile",
