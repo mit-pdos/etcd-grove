@@ -50,7 +50,7 @@ namespace EtcdGrove
 open Iris Iris.BI Net
 
 section linked
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -58,13 +58,15 @@ variable [package_sem : google_golang_org.grpc.Assumptions]
 variable [resolver_sem : google_golang_org.grpc.resolver.Assumptions]
 variable [attributes_sem : google_golang_org.grpc.attributes.Assumptions]
 variable [passthrough_sem : google_golang_org.grpc.internal.resolver.passthrough.Assumptions]
-variable [networktype_sem : google_golang_org.grpc.internal.transport.networktype.Assumptions]
-variable [net.Assumptions] [_root_.Perennial.io.Assumptions] [go.BasicIntoValInj]
-variable [π : NetProtoGS]
 
 /-- `(*resolver.Target).Endpoint` linked. -/
 theorem resolver.Target.wp_Endpoint : resolver.Target.Endpoint.spec (GF := GF) (hG := hG) :=
   resolver.Target.Endpoint.wp_proof _root_.Perennial.strings.wp_TrimPrefix
+
+-- The eager dial's (#81's F1) instances: only the theorems below take them.
+variable [HasExt netExt] [π : NetProtoGS]
+variable [networktype_sem : google_golang_org.grpc.internal.transport.networktype.Assumptions]
+variable [net.Assumptions] [_root_.Perennial.io.Assumptions] [go.BasicIntoValInj]
 
 /-- `(*ClientConn).dialAddr` linked (#81's F1: the eager dial's). -/
 theorem grpc.ClientConn.wp_dialAddr : grpc.ClientConn.dialAddr.spec (GF := GF) (hG := hG) :=
