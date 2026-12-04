@@ -44747,6 +44747,25 @@ premise added. Schemas in `TYPES_ETCD` (`PbSchemaEtcd.lean` regenerated); each t
   `append` of the whole slice in `MergeFrom`). The roles are plain values: the carrier freezes the slice (`rs ↦*□`), the
   owned object holds it at some fraction (`authUserGetRespOwnP l c sc ph rs`), the decoded one with its capacity.
   **`AuthUserListResponse`** (`users`) and **`AuthRoleListResponse`** (`roles`) are its files renamed.
+- **The Cluster (`Member`) types** (pb37-h-s43m, branch `pb37-s43m/2026-12-04`): **`MemberUpdateRequest`** (`uint64 ID`,
+  `repeated string peerURLs`) is QuePaxa's `Decisions_DecidedSlot`'s files carried into the etcd tree (names,
+  namespaces, imports, the struct's field order) without their second `int64`. **`Member`** (`uint64 ID`, `string name`,
+  `repeated string peerURLs`, `clientURLs`, `bool isLearner`) is `MemberUpdateRequest`'s files with the string
+  (`AuthRoleAddRequest`'s pieces), a second string slice and the bool (`AuthStatusResponse`'s `Enabled`) added; a
+  content marshals iff its strings are UTF-8 (`memberStrValid`), which `Append`'s spec and the round trip take; its
+  `Size` proof's five joins and two range loops are generated (scratch `py/gensize.py`). **`MemberAddRequest`**
+  (`repeated string peerURLs = 1`, `bool isLearner = 2`) is `Member`'s files with the other fields removed.
+  **`MemberRemoveResponse`** (`Header`, `repeated Member members = 2`) is `LeaseLeasesResponse`'s files with `Member`
+  elements, their UTF-8 condition as QuePaxa's `Decisions`' (a content marshals iff every element does); the
+  repeated-`Member` pieces (`memberRep*`, `memberFz`, `memberDecSt_freeze`, `membersFz_agree`, `membersDec_freeze`,
+  `memberFresh_acc_step`, ...) live in `PbMemberWire.lean`/`PbMember.lean`, so that the five responses share one copy.
+  **`MemberUpdateResponse`**, **`MemberListResponse`**, **`MemberPromoteResponse`** are its files renamed (the same shape
+  and struct layout). **`MemberAddResponse`** (`Header`, `Member member = 2`, `repeated Member members = 3`) is
+  `MemberRemoveResponse`'s files with the singular `Member` handled exactly as the `Header` is (a second pointer `pm` in the
+  carrier, the owned object, the witness and the specs; `optMember`/`optMemberFz`/`optMemberDec`/`optMemberTree` in
+  `PbMember.lean`, as `PutResponse`'s `optKv`): decoding merges into the present member
+  (`memberDecodeInto (c.member.getD memberEmpty)`, `memberDecodeInto_uf`/`_valid`), `MergeFrom` merges `src`'s into it
+  (allocated empty if nil), and the content marshals iff the member (if present) and every element do.
 
 ## The process environment is the Linux extension's state, not core GooseLang's (2026-12-04 · Upamanyu's ruling via coordinator-E on #80 · branch `issue80-env-fsext`)
 
