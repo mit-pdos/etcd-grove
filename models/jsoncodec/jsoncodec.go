@@ -12,17 +12,20 @@
 // syntax error. It never panics.
 //
 // The encoders write every string as real encoding/json does (AppendString: its escapes, U+FFFD for
-// invalid UTF-8). The decoding of strings covers "plain" strings: no escape sequences, no non-ASCII
-// bytes. Where a decoded string leaves the subset (an escape sequence or a non-ASCII byte, which
-// real encoding/json would unescape or replace), these functions call Stuck (not modelled: no
-// behavior, below): the model is then stricter
-// than Go, never more permissive, and a proof must show such strings never reach them. A string
-// that is only skipped (an unknown member's, or inside a value decoded raw) may be any string.
+// invalid UTF-8). The decoders decode every string as real encoding/json does (Str, unquote: its
+// escape sequences, UTF-16 surrogate pairs, U+FFFD for an unpaired surrogate and for each byte of
+// invalid UTF-8), and match a member's key with a struct field's name as it does (exact, then
+// FoldEq: strings.EqualFold). Where a function leaves what is modelled (a ",string" field's string
+// with an escape sequence; a MarshalJSON output with an escape, a non-ASCII byte or '<', '>', '&')
+// it calls Stuck (not modelled: no behavior, below): the model is then stricter than Go, never
+// more permissive, and a proof must show such inputs never reach them.
 //
-// The trusted claim: these functions are real encoding/json's (Go 1.27.3) within the subset;
+// The trusted claim: these functions are real encoding/json's (Go 1.27.3) where they return;
 // tested against real encoding/json by jsoncodec_test.go and by each generated codec's test
 // (json_gen_test.go).
 package jsoncodec
+
+import "strings"
 
 // Scan's results.
 const (
@@ -620,7 +623,7 @@ func AppendCompact(b []byte, raw []byte) ([]byte, bool) {
 // ---------------------------------------------------------------------------------------------
 // Decoding (the generated decoders' helpers). Their input b is valid JSON (the model's
 // Unmarshal and Decode validate it with Scan first), and i is at a value or at whitespace before
-// one. A string they decode (a member's key, a string value) must be plain (they are stuck otherwise: Stuck).
+// one. A string they decode (a member's key, a string value) may be any (Str).
 
 // At returns the index of the value at or after i (after whitespace) and its first byte.
 func At(b []byte, i uint64) (uint64, byte) {
@@ -628,17 +631,161 @@ func At(b []byte, i uint64) (uint64, byte) {
 	return j, b[j]
 }
 
-// Str returns the contents of the string whose opening quote is at b[i], and the index after
-// its closing quote.
+// Str returns the contents of the string whose opening quote is at b[i], decoded as real
+// encoding/json decodes a string (unquote), and the index after its closing quote. A plain string
+// (no escape sequence, no non-ASCII byte) is its bytes; any other goes to unquote. Every index it
+// reads is checked (i < len(b)): it never panics, also on a string cut short (its contents up to
+// the end of b, and len(b)+1).
 func Str(b []byte, i uint64) (string, uint64) {
 	j := i + 1
-	for b[j] != '"' {
+	for j < uint64(len(b)) && b[j] != '"' {
 		if b[j] == '\\' || b[j] >= 0x80 {
-			Stuck() // MODEL: not modelled (stuck): json model: decoding a string with an escape or a non-ASCII byte (outside the model's plain subset)
+			return unquote(b, i)
 		}
 		j++
 	}
 	return string(b[i+1 : j]), j + 1
+}
+
+// unquote decodes the string whose opening quote is at b[i] as real encoding/json does
+// (jsonwire.AppendUnquote, with v1's AllowInvalidUTF8: Go 1.27.3's encoding/json is v2's with v1's
+// options): each piece by unqStep, up to the closing quote; the decoded bytes and the index after
+// the quote. Never panics (unqStep checks its indices).
+func unquote(b []byte, i uint64) (string, uint64) {
+	out := make([]byte, 0)
+	j := i + 1
+	for j < uint64(len(b)) && b[j] != '"' {
+		out, j = unqStep(out, b, j)
+	}
+	return string(out), j + 1
+}
+
+// unqStep appends the decoding of the piece of a string's contents at b[j] (j < len(b), b[j] not
+// the closing quote) to out, and returns the index after the piece: an escape sequence (unqEsc), an
+// ASCII byte as it is, a valid UTF-8 sequence as it is, a byte that starts none (seqLenAt) as
+// U+FFFD (EF BF BD).
+func unqStep(out []byte, b []byte, j uint64) ([]byte, uint64) {
+	c := b[j]
+	if c == '\\' {
+		return unqEsc(out, b, j)
+	}
+	if c < 0x80 {
+		return append(out, c), j + 1
+	}
+	k := seqLenAt(b, j)
+	if k == 1 {
+		return append(out, 0xef, 0xbf, 0xbd), j + 1
+	}
+	return append(out, b[j:j+k]...), j + k
+}
+
+// unqEsc decodes the escape sequence at b[j] (a backslash): \" \\ \/ as the byte, \b \f \n \r \t
+// as the control byte, \uXXXX as the UTF-8 of its code point (appendRune), a high surrogate followed
+// by \u and a low surrogate as the UTF-8 of the pair's code point, and any other surrogate escape
+// (unpaired, or a high one followed by anything else) as U+FFFD, the escape after it decoded on
+// its own (jsonwire.AppendUnquote: utf16.DecodeRune's RuneError, AllowInvalidUTF8). On what is not
+// an escape sequence of JSON (not met in valid JSON; the scanner rejects it) it appends the
+// backslash and goes on after it.
+func unqEsc(out []byte, b []byte, j uint64) ([]byte, uint64) {
+	if j+1 >= uint64(len(b)) {
+		return append(out, '\\'), j + 1
+	}
+	e := b[j+1]
+	if e == '"' || e == '\\' || e == '/' {
+		return append(out, e), j + 2
+	}
+	if e == 'b' {
+		return append(out, '\b'), j + 2
+	}
+	if e == 'f' {
+		return append(out, '\f'), j + 2
+	}
+	if e == 'n' {
+		return append(out, '\n'), j + 2
+	}
+	if e == 'r' {
+		return append(out, '\r'), j + 2
+	}
+	if e == 't' {
+		return append(out, '\t'), j + 2
+	}
+	if e != 'u' {
+		return append(out, '\\'), j + 1
+	}
+	v1, ok1 := hex4(b, j+2)
+	if !ok1 {
+		return append(out, '\\'), j + 1
+	}
+	if v1 < 0xd800 || v1 > 0xdfff {
+		return appendRune(out, v1), j + 6
+	}
+	if v1 <= 0xdbff && j+7 < uint64(len(b)) && b[j+6] == '\\' && b[j+7] == 'u' {
+		v2, ok2 := hex4(b, j+8)
+		if ok2 && 0xdc00 <= v2 && v2 <= 0xdfff {
+			return appendRune(out, 0x10000+((v1-0xd800)<<10)+(v2-0xdc00)), j + 12
+		}
+	}
+	return append(out, 0xef, 0xbf, 0xbd), j + 6
+}
+
+// hexVal is the value of the hexadecimal digit c (0 if c is not one).
+func hexVal(c byte) uint64 {
+	if isDigit(c) {
+		return uint64(c - '0')
+	}
+	if 'a' <= c && c <= 'f' {
+		return uint64(c-'a') + 10
+	}
+	if 'A' <= c && c <= 'F' {
+		return uint64(c-'A') + 10
+	}
+	return 0
+}
+
+// hex4 is the value of the four hexadecimal digits at b[k:k+4], and whether there are four
+// hexadecimal digits there (in b).
+func hex4(b []byte, k uint64) (uint64, bool) {
+	if k+4 > uint64(len(b)) {
+		return 0, false
+	}
+	ok := isHex(b[k]) && isHex(b[k+1]) && isHex(b[k+2]) && isHex(b[k+3])
+	v := (hexVal(b[k]) << 12) + (hexVal(b[k+1]) << 8) + (hexVal(b[k+2]) << 4) + hexVal(b[k+3])
+	return v, ok
+}
+
+// appendRune appends the UTF-8 encoding of the code point r (below 0x110000, not a surrogate) to
+// out (utf8.AppendRune): one byte below 0x80, two below 0x800, three below 0x10000, else four.
+func appendRune(out []byte, r uint64) []byte {
+	if r < 0x80 {
+		return append(out, byte(r))
+	}
+	if r < 0x800 {
+		return append(out, byte(0xc0|(r>>6)), byte(0x80|(r&0x3f)))
+	}
+	if r < 0x10000 {
+		return append(out, byte(0xe0|(r>>12)), byte(0x80|((r>>6)&0x3f)), byte(0x80|(r&0x3f)))
+	}
+	return append(out, byte(0xf0|(r>>18)), byte(0x80|((r>>12)&0x3f)), byte(0x80|((r>>6)&0x3f)),
+		byte(0x80|(r&0x3f)))
+}
+
+// seqLenAt is seqLen on bytes: the length of the valid UTF-8 sequence starting at b[i] (a byte
+// of 0x80 or above), 2, 3 or 4, or 1 if none does (seqLenOf; a byte past the end of b is 0).
+func seqLenAt(b []byte, i uint64) uint64 {
+	n := uint64(len(b))
+	c1 := byte(0)
+	c2 := byte(0)
+	c3 := byte(0)
+	if i+1 < n {
+		c1 = b[i+1]
+	}
+	if i+2 < n {
+		c2 = b[i+2]
+	}
+	if i+3 < n {
+		c3 = b[i+3]
+	}
+	return seqLenOf(b[i], c1, c2, c3)
 }
 
 // Member reads an object member's key at or after i (after whitespace; b[i..] is `"key" :`):
@@ -668,29 +815,13 @@ func Empty(b []byte, i uint64) (bool, uint64) {
 	return false, i + 1
 }
 
-// lower is c in lower case (ASCII).
-func lower(c byte) byte {
-	if 'A' <= c && c <= 'Z' {
-		return c + ('a' - 'A')
-	}
-	return c
-}
-
-// FoldEq reports whether k and name are equal ignoring ASCII case: how real encoding/json
-// matches an object key with a struct field's name when no field's name is exactly the key (k
-// and name are plain, so no other case folding applies).
+// FoldEq reports whether k and name are equal under Unicode simple case folding
+// (strings.EqualFold): how real encoding/json matches an object key with a struct field's name
+// when no field's name is exactly the key (Go 1.27.3: v2's structField.matchFoldedName with v1's
+// MatchCaseSensitiveDelimiter, i.e. strings.EqualFold; the generated decoders try the fields
+// breadth-first, as its byFoldedName lists them).
 func FoldEq(k string, name string) bool {
-	if len(k) != len(name) {
-		return false
-	}
-	i := 0
-	for i < len(k) {
-		if lower(k[i]) != lower(name[i]) {
-			return false
-		}
-		i++
-	}
-	return true
+	return strings.EqualFold(k, name)
 }
 
 // Digits parses b[i:j] as a decimal unsigned integer of at most max: (x, true), or false if it
