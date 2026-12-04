@@ -8,6 +8,41 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: net/http's server-made answers admitted any body; no `Client.Get` spec; `ErrUseLastResponse` skipped (#85 T0, T1, T4: `bootstrap`'s network leg)
+
+- **Spec.** T4: `http.Proto.srvOk` (`Proof/net/http/Boundary.lean`; reached by the trust-boundary axiom
+  `http.Serve_ok` through `httpProtoAtG`/`reserve`), with the new list `http.srvAnswers`; rafthttp's
+  `raftProto` (`Stream.lean`: its `/members` clause), `raftProto_resp_members`, `raftProto_srvOk`. T1: the new
+  `http.ClientGet_spec` (`axiom http.ClientGet_ok`, `Axioms.lean`) with `clientAt`, `redirLastOk`, `urlPathPlain`,
+  `getReq`. T0: net/http's translation (`Code/net/http.toml`) and its package fact (`httpInit`, was `True`).
+  SpecPlan: unchanged.
+- **Defect.** T4: `srvOk` admitted every body at a status of `srvStatuses`, so a `400` whose body is `[null]` was
+  in every protocol, and `raftProto`'s members clause had to exclude those statuses, leaving
+  `getClusterFromRemotePeers` (which never reads the status) open to `NewClusterFromMembers`' nil-member panic
+  (`nonissues/etcd-bootstrap-members-null-panic.md`); the draft's `srvBody st w := ∃ t, w = decimal st ++ t` is
+  false of Go at `417` (empty body) and `501` (`Unsupported transfer encoding`), and missed `ServeMux`'s `400` with
+  an empty body for `*`. T1: net/http's client has no spec (`isMemberBootstrapped`'s `cc.Get` cannot be verified).
+  T0: `ErrUseLastResponse` is a `[[skip]]` variable, so `getClusterFromRemotePeers` cannot be translated.
+- **Evidence.** `notes/bootstrap-imb-leg.md` §2; `notes/axiom-review/t1-t4-draft.md`; Go tests
+  `examples/axiomcx/srvbody/` (every server-made answer, measured, go1.27.3) and `examples/axiomcx/clientget/`
+  (`Client.Get` against a real server: redirects, timeouts, path fidelity, `CheckRedirect`'s value); `axiom`
+  reviews `notes/axiom-review/http-srvbody.md`, `notes/axiom-review/http-clientget.md`.
+- **Change.** T4 exactly as the draft: `srvOk P := (∀ R γk st w, (st, w) ∈ srvAnswers → ⊢ P.resp R γk st w) ∧ ∀ R,
+  P.rhdr R []`, `srvAnswers` the ten measured (status, body) pairs, `raftProto`'s members clause without
+  `st ∉ srvStatuses` (`raftProto_srvOk` over `membersBodyOk_srvAnswers`; `raftProto_resp_members` loses its
+  status premise). T1 the draft's `ClientGet_spec`, narrowed: `clientAt c rt tmo cr := c ↦□ Client.mk rt cr
+  (zero_val CookieJar) tmo` (every field pinned, `Jar` the zero value), `redirLastOk cr` (returns
+  `ErrUseLastResponse`'s value, nothing else), `rt` exactly what `rafthttp.NewRoundTripper.spec` gives
+  (`roundTripperOk H rt`, dynamic type `*http.Transport`). T0: `ErrUseLastResponse` translated (its `errors.New`
+  initializer proved by `etc/gen-init.py`; `httpInit := errorsNewVar ErrUseLastResponse "net/http: use last
+  response"`). Caveat 2 (how a program gets `clientAt`): `http.Client`'s type was axiomatized only because
+  net/http's configuration did not import `time` (`Timeout`) and `net/url` (`Jar`'s `CookieJar`), and an
+  axiomatized type's points-to is a `sorry`; both are imported, so `Client`'s struct is translated and the
+  program's `&http.Client{...}` is a plain points-to of the struct value: no trusted text added. This also
+  translates `Cookie`, `HTTP2Config`, `connOrError`, `connectMethod` (types only; no axiom or spec names them).
+- **Decision.** Coordinator-E for Upamanyu, #85 7404301648, 7406929024 (T0, T4 verbatim, T1 narrowed). The
+  `time`/`net/url` imports (no trusted text) are reported to the coordinator with this change.
+
 ## 2026-12-04: the environment's specs over the Linux extension (#80, the process environment out of core GooseLang)
 
 - **Spec.** `Spec/os/Getenv.lean`, `Spec/syscall/Getenv.lean`, `Spec/syscall/envGet.lean`,

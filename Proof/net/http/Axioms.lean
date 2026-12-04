@@ -135,6 +135,11 @@ axiom RespClose_ok (H : HttpNet GF) : RespClose_spec H
 /-- (2026-10-23, stage 5e-3: the stream reader's `dial`) `http.NewRequest` (`NewRequest_spec`). -/
 axiom NewRequest_ok : NewRequest_spec (GF := GF)
 
+/-- (T1 of #85, 2026-12-04; approved, narrowed, by coordinator-E for Upamanyu, #85 7404301648, 7406929024)
+`c.Get(url)` of a client built exactly as etcd's `getClusterFromRemotePeers` builds it (`ClientGet_spec`'s docstring;
+evidence `examples/axiomcx/clientget/`, review `notes/axiom-review/http-clientget.md`). -/
+axiom ClientGet_ok (H : HttpNet GF) : ClientGet_spec H
+
 /-- (stage 5e-3) `url.URL.String` of a plain URL (`URLString_spec`). -/
 axiom URLString_ok : URLString_spec (GF := GF)
 
