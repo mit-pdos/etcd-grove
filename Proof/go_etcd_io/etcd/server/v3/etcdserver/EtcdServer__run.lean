@@ -502,16 +502,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The rest buckets at an image of the ghost log**: inside the window (Go's log a prefix
 of the backend's) the replay's image of `A₀`, past it the model of Go's log; either way its members
-have the model's ids. -/
+have the model's ids and (B6′, 2026-12-04) peer URLs. -/
 theorem srvRestR_img (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (A : List EntryModel)
     (h : A <+: rp.A₀ ∨ rp.A₀ <+: A) :
-    ∃ r0 : apply.RestM, (∀ k, (r0.mem !! k).isSome =
-        ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ ghostOf rp A)).mem !! k).isSome) ∧
+    ∃ r0 : apply.RestM, (∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
+        ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ ghostOf rp A)).mem !! k).map
+          apply.MemberM.peerURLs) ∧
       srvRestRM on E γr rp A = srvRestRpM on E γr (ghostOf rp A) r0 := by
   by_cases hl : A.length < rp.A₀.length
   · have hp : A <+: rp.A₀ := h.resolve_right (fun h' => by have := h'.length_le; omega)
     refine ⟨restReplay γr rp A, ?_, ?_⟩
-    · intro k; rw [ghostOf_in rp A hp]; exact restReplay_memKeys γr rp A k
+    · intro k; rw [ghostOf_in rp A hp]; exact restReplay_memPeers γr rp A k
     · rw [srvRestRM_in on E γr rp A hl, ghostOf_in rp A hp]
   · have hp : rp.A₀.length ≤ A.length := by omega
     refine ⟨restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ ghostOf rp A), fun _ => rfl, ?_⟩
