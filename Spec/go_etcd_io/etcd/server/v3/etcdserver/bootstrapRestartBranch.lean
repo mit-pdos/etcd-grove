@@ -439,10 +439,8 @@ theorem bootstrapRestartContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   ihave Hc2 := Hc $$ Himg Hpair %Φ
   icases Hc2 with #Hc2
   iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, HMc, Hfiles, Harea, Htp, Hdirs, ⟨%hsd, #Hh, Hγm⟩, Htok⟩ HΦ
-  ihave HKw : (emp : IProp GF) $$ []
-  · iempintro
-  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok HKw Hγm]
-  · iframe Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok HKw
+  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok Hγm]
+  · iframe Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok
     isplitr
     · iexists γd, _, _
       iexact Hh
@@ -522,10 +520,8 @@ theorem bootstrapRestartContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   icases Hc2 with #Hc2
   iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, HMc, Hfiles, Harea, Htp, Hsh, Hdirs, ⟨%hsd, #Hh, Hγm⟩, Htok⟩ HΦ
   have hc' : c ≤ uint.nat σ.base.index' + 1 := hsd.2
-  ihave HKw : (emp : IProp GF) $$ []
-  · iempintro
-  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok HKw Hγm]
-  · iframe Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok HKw
+  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok Hγm]
+  · iframe Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok
     isplitr
     · iexists γd, _, _
       iexact Hh
