@@ -1088,7 +1088,7 @@ theorem Replica.run.wp_proof
         · rw [Hfull]
           icases Hview with (⟨%Heq, Hv⟩ | ⟨%Hlt, Hc⟩)
           · rw [show (D ++ ce).length = ap'.length by omega]
-            icases appNode_open γ n (D ++ ce) ap'.length m' (by omega) $$ Hv
+            icases appNode_open γ n (D ++ ce) ap'.length m' (by omega) HbootL $$ Hv
               with ⟨%v, Hcfg, #Hsk, Hback⟩
             iexists v
             iframe Hcfg Hsk
@@ -1098,7 +1098,7 @@ theorem Replica.run.wp_proof
             · ipureintro; rfl
             iapply Hback $$ Hc
           · -- (2026-11-24, option D) the view ahead of the committed log delivered: it stays
-            icases nodeConfig_confAt n γ.r.cluster kdRaftN ⟨ap'.length, m'⟩ $$ Hc with ⟨Hc, #Hca⟩
+            icases nodeConfig_confAt n γ.r.cluster kdRaftN ⟨ap'.length, m'⟩ (by rw [HbootL]; exact Nat.zero_le _) $$ Hc with ⟨Hc, #Hca⟩
             iexists ⟨ap'.length, m'⟩
             simp only
             rw [Nat.max_eq_left (show (D ++ ce).length ≤ ap'.length by omega)]
@@ -1108,7 +1108,9 @@ theorem Replica.run.wp_proof
             iframe Hc Hdl
             ipureintro; omega
         wp_apply wp_Advance n γ.r.cluster kdRaftN id _ es none v rfl (fun _ h => by cases h)
-          $$ [$HrP $Hic $HisNode $Hdrv $Hrcpt $Hcfg $Hsk] as Hadv
+            (fun hp => by have h1 := hp.1; rw [HbootL] at h1; omega)
+          $$ [$HrP $Hic $HisNode $Hdrv $Hrcpt $Hcfg Hsk] as Hadv
+        · ileft; iexact Hsk
         icases Hadv with (⟨Hdrv, #Hal', Hcfg⟩ | ⟨#Hstop, -⟩)
         rotate_left
         · iexfalso
@@ -1749,6 +1751,7 @@ theorem Replica.run.wp_proof
       ihave Hrcpt := kd_snapReceipt st ρ.ms ρ.γs lo es $$ Hrec Hs HcpS Hdum Hb HendB
       wp_apply wp_Advance n γ.r.cluster kdRaftN id _ es (some lo) v rfl
           (fun l' h => by cases h; exact Hdlen)
+          (fun hp => by have h1 := hp.1; rw [HbootL] at h1; omega)
         $$ [$HrP $Hic $HisNode $Hdrv Hrcpt $Hcfg] as Hadv
       · simp only [advReceipt]
         iframe Hrcpt Hcert

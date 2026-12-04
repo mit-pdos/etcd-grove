@@ -186,17 +186,20 @@ theorem RawNode.Tick.wp_absProof
   icases ownRaftPhysC_trkDoms cf rnv.raft' id s $$ Hphys with ⟨%Hdom, Hphys⟩
   icases ownRaftPhysC_cq cf rnv.raft' id s $$ Hphys with ⟨#Hcq0, Hphys⟩
   icases ownRaftPhysC_sdr cf rnv.raft' id s $$ Hphys with ⟨#Hsd0, Hphys⟩
-  icases ownStepGhost_cfgScope γ rs fp _ cf id s $$ Hghost with ⟨%Hcfm, Hghost⟩
+  icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
   -- in the scope: the configuration the harness's, the in-progress boundary within the log
   have HCf : ∀ md, sc = some md → CfgScope γ cf ∧ cf.learners = ∅ ∧ rs.cfg.cfg = cf := fun md h =>
     cfgScope_ofMd (hsc0 md h).2.1 (Hscope md h).1 (Hscope md h).2.1 Hcfm
+  -- (session bp6) in the scope the node is not boot-pending (`RnCfgIn`): the ghost configuration the tracker
+  have Hgcs : ∀ md, sc = some md → gc = rs.cfg := fun md h =>
+    RNTie.gc_eq Hcftie (Hscope md h).2.1.2.2.2.2 (Hscope md h).2.1.2.2.2.1
   have Hipl : ∀ md, sc = some md → ip ≤ ps.p.log.length := fun md h => by
     rw [← Hps]
     exact ip_le_log Hip (by rw [((Hscope md h).1.2.2.2.2.1 (hsc0 md h).1).2.1]; rfl) Hipf.1.2
   wp_auto
   have Htc1 : uint.Z s.term + 1 ≤ uint.Z s.gh.tc := by rw [← Htrm, ← Hpvoff.2.1]; exact Hterm
   wp_apply raft.wp_load_tickC cf rnv.raft' id s Hwf.2 $$ Hphys as %f ⟨Hphys, %Hf⟩
-  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied gc (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
   icases ownRaftPhysC_sn cf rnv.raft' id s $$ Hphys with ⟨%Hns0, Hphys⟩
   obtain HtrG | ⟨γd, HtrG⟩ : γ.reTrace = none ∨ ∃ γd, γ.reTrace = some γd := by
     cases γ.reTrace <;> simp
@@ -211,13 +214,13 @@ theorem RawNode.Tick.wp_absProof
     all_goals first
       | wp_apply wp_tickElection cf _ γ rnv.raft' id s
           Hnw (fun _ => Htc1) Hwf (Hrnfl.1 Hflw)
-          Hpf.1
+          Hpf.1 (RNMode.toG_tie Hcftie)
           (by tr_none) $$ [$Hphys $Hghost] as %s' ⟨Hphys, Hghost, %Hwf', %Hcv, %Htk, %Hend⟩
-      | wp_apply wp_tickHeartbeat cf _ γ rnv.raft' id s Hwf Hpf.1
+      | wp_apply wp_tickHeartbeat cf _ γ rnv.raft' id s Hwf Hpf.1 (RNMode.toG_tie Hcftie)
           (by tr_none) $$ [$Hphys $Hghost] as %s' ⟨Hphys, Hghost, %Hwf', %Hcv, %Htk, %Hend⟩
     all_goals (
       have Hc := Hcv.1
-      obtain ⟨⟨Ha, Hsn, Hu, Hpv, Hsd, Hsg, Hpre, Hgh, Hfl', Hap'⟩, Ht1, Ht2, Hip4, Htpc, Hgd, Hsrb, -, Htlg⟩ := Htk
+      obtain ⟨⟨Ha, Hsn, Hu, Hpv, Hsd, Hsg, Hpre, Hgh, Hfl', Hap'⟩, Ht1, Ht2, Hip4, Htpc, Hgd, Hsrb, Hru, Htlg⟩ := Htk
       icases ownRaftPhysC_sn cf rnv.raft' id s' $$ Hphys with ⟨%Hsn1, Hphys⟩
       icases ownRaftPhysC_inprogress_pos cf rnv.raft' id s' $$ Hphys with ⟨%Hip1, Hphys⟩
       icases ownRaftPhysC_cq cf rnv.raft' id s' $$ Hphys with ⟨#Hcq1, Hphys⟩
@@ -263,16 +266,20 @@ theorem RawNode.Tick.wp_absProof
           fun f hf => hs0 f (by rw [Hgh] at hf; exact hf)⟩) $$ Hsc
       ihave Hrntr := rnTrace_none (GF := GF) γ rnv.raft' id cf rs.delivered s'
         (by rw [Hgh]; exact Hgtr.trans HtrG)
-      iapply HΦ $$ %s'.term %(toRState { rs with term := s'.term } fp s') %(uint.nat s'.logst.inprogress - 1)
+      iapply HΦ $$ %s'.term %(toRState { rs with term := s'.term } fp s' gc) %(uint.nat s'.logst.inprogress - 1)
       isplitl
       ihave #Hhist' := restoredSnapHistory_keep γ id Hsd $$ Hhist
       ihave Hledger' := restoreLedger_keep γ id rs.sn (s := s) (s' := s')
         (by first | exact Href.voteLe.1 | exact Hcv.1.voteLe.1 | exact Hvr.1 | omega)
         (logStoreRec_ksn Hsd) Hcv.commit Hcv.queue $$ Hledger
       ihave #Hsloc' := snapLocOk_keep γ id (.inl Hsn) $$ Hsloc
-      · iapply ownRawNodeAt_intro γ rn id { rs with term := s'.term } (toRState { rs with term := s'.term } fp s') qs
+      -- (session bp6) a boot-pending node stays one (`ownRawNode_bootPendR_hup`)
+      icases ownRawNode_bootPendR_hup γ rs gc fp _ cf rnv.raft' id s'
+          (fun hd hb => BootPendR.tick_step ((Hcftie hd).2.2 hb) rfl Hru Hc) $$ Hphys Hghost
+        with ⟨%Hbpd, Hphys, Hghost⟩
+      · iapply ownRawNodeAt_intro γ rn id { rs with term := s'.term } (toRState { rs with term := s'.term } fp s' gc) qs
           (uint.nat s'.logst.inprogress - 1) sc s' cf fp rnv sv hprev steps
-          Hwf' Hin
+          (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbpd hd hb) Hwf' Hin
           Hasync (by rw [Ha]; exact Hdlen) (by rw [Hu]; exact Hunp) (by rw [Hsn]; exact Hsnap)
           (stepsOk_mono_le s s' _ Ht1 ⟨Hpv, (logStoreRec_stored Hsd)⟩ Hc Ha (tc_le_of_gh Hgh) Hstok) rfl (by rw [Hsg]; exact ⟨Hstor.1, by rw [Hsn1.2, Hgh, ← Hns0.2]; exact Hstor.2⟩) ⟨fun h => Hgd fp (Hpvoff.1 h), by rw [Hgh]; exact Hpvoff.2.1,
             by rw [Hgh]; omega, fun hp => by rw [Hgh, Htpc hp]; exact Htc1, Hpvoff.2.2.2.2.step Hsrb⟩
@@ -297,7 +304,7 @@ theorem RawNode.Tick.wp_absProof
         show s'.logst.sents ++ s'.logst.uents = s.logst.sents ++ s.logst.uents
         rw [hl]
       refine ⟨by
-        rw [← Hps]
+        rw [← Hps, Hgcs md hmd]
         exact tickEndR_of_bk (by rw [(HCf md hmd).2.2]; exact (Hlifted md hmd).1) (Hlifted md hmd).2.2
           Hsn ⟨rfl, rfl⟩, ?_⟩
       show uint.nat s'.logst.inprogress - 1 = min ip (lcpLen ps.p.log (toPState s').log)
@@ -324,10 +331,10 @@ theorem RawNode.Tick.wp_absProof
     rcases Hf with rfl | rfl
     all_goals first
       | wp_apply wp_tickElection cf _ γ rnv.raft' id s γd (fun _ => True) bt Hwf Hpf.1 (Hrnfl.1 Hflw)
-          Htr Hscope.1 Hcqe.symm HT Hfit Hscope.2
+          (RNMode.toG_tie Hcftie) Htr Hscope.1 Hcqe.symm HT Hfit Hscope.2
           $$ [$Hphys $Hghost $Hcap $Hnosnap] as %s' ⟨Hphys, Hghost, %Hwf', %Hcv, %Htk, %Houtty, Hcap⟩
       | wp_apply wp_tickHeartbeat cf _ γ rnv.raft' id s γd (fun _ => True) bt Hwf Hpf.1
-          Htr Hscope.1 Hcqe.symm HT Hfit Hscope.2
+          (RNMode.toG_tie Hcftie) Htr Hscope.1 Hcqe.symm HT Hfit Hscope.2
           $$ [$Hphys $Hghost $Hcap $Hnosnap] as %s' ⟨Hphys, Hghost, %Hwf', %Hcv, %Htk, %Houtty, Hcap⟩
     all_goals (
       have Hc := Hcv.1
@@ -368,16 +375,20 @@ theorem RawNode.Tick.wp_absProof
         · ipureintro; exact fun h => Hmono (Hbt h)
         rw [show s'.gh.tr = s.gh.tr by rw [Htr', Htr]]
         iapply trCapB_monoΛ _ γ rnv.raft' id cf bt' _ _ _ (fun _ _ => trivial) $$ Hcap
-      iapply HΦ $$ %s'.term %(toRState { rs with term := s'.term } fp s') %(uint.nat s'.logst.inprogress - 1)
+      iapply HΦ $$ %s'.term %(toRState { rs with term := s'.term } fp s' gc) %(uint.nat s'.logst.inprogress - 1)
       isplitl
       ihave #Hhist' := restoredSnapHistory_keep γ id Hsd $$ Hhist
       ihave Hledger' := restoreLedger_keep γ id rs.sn (s := s) (s' := s')
         (by first | exact Href.voteLe.1 | exact Hcv.1.voteLe.1 | exact Hvr.1 | omega)
         (logStoreRec_ksn Hsd) Hcv.commit Hcv.queue $$ Hledger
       ihave #Hsloc' := snapLocOk_keep γ id (.inl Hsn) $$ Hsloc
-      · iapply ownRawNodeAt_intro γ rn id { rs with term := s'.term } (toRState { rs with term := s'.term } fp s') qs
+      -- (session bp6) a boot-pending node stays one (`ownRawNode_bootPendR_hup`)
+      icases ownRawNode_bootPendR_hup γ rs gc fp _ cf rnv.raft' id s'
+          (fun hd hb => BootPendR.tick_step ((Hcftie hd).2.2 hb) rfl Hru Hc) $$ Hphys Hghost
+        with ⟨%Hbpd, Hphys, Hghost⟩
+      · iapply ownRawNodeAt_intro γ rn id { rs with term := s'.term } (toRState { rs with term := s'.term } fp s' gc) qs
           (uint.nat s'.logst.inprogress - 1) none s' cf fp rnv sv hprev steps
-          Hwf' Hin
+          (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbpd hd hb) Hwf' Hin
           Hasync (by rw [Ha]; exact Hdlen) (by rw [Hu]; exact Hunp) (by rw [Hsn]; exact Hsnap)
           (stepsOk_mono_le s s' _ Ht1 ⟨Hpv, (logStoreRec_stored Hsd)⟩ Hc Ha (tc_le_of_gh Hgh) Hstok) rfl
           (by rw [Hsg]; exact ⟨Hstor.1, by rw [Hsn1.2, Hgh, ← Hns0.2]; exact Hstor.2⟩)

@@ -38,8 +38,8 @@ theorem advance_spec_of_traced : node.Advance.spec (GF := GF) (hG := hG) :=
 /-- **One round of `app`, from the `Ready` to `Advance`'s return** (§2.3): the received `Ready`
 (`readyGotT`), *enter* run with the driver's durable state and its share of `nodeRunning`, the snapshot
 loan refuted (`probeA_noSnap`), `handleReady`'s storage and apply work (abstracted: `Hwork`, from the
-`Ready`'s storage part, the batch's receipt and the view with the skipped conf entries: not on the
-probe's list), then the linked `node.Advance.tracedSpec` with the claim. Its post: for each message,
+`Ready`'s storage part, the batch's receipt and the view with the skipped conf entries, not boot-pending
+(2026-12-04, session bp9): not on the probe's list), then the linked `node.Advance.tracedSpec` with the claim. Its post: for each message,
 what `send` takes (`probeA_msgs`), or the node stopped. -/
 theorem probeA_round (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
     (st : NodeDriverState) (rd : Ready) (qr : Qp) (hN : ↑N ⊆ (⊤ : CoPset)) :
@@ -49,7 +49,8 @@ theorem probeA_round (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
       (∀ (ce : List LogEntry) (es : List EntryM), readySnap γ N id rd st ce es none -∗
         advReceipt st.storage (st.delivered ++ ce).length es none ∗
         ∃ v : ConfigView, nodeConfig n γ N v ∗
-          confAt γ (max v.applied (st.delivered ++ ce).length) v.membership) -∗
+          confAt γ (max v.applied (st.delivered ++ ce).length) v.membership ∗
+          ⌜¬ bootPend γ v.applied v.membership⌝) -∗
       |={⊤}=> notCrashed ∗ ∃ (ms : List QMsg) (S : RaftState), rd.Messages' ↦* ms.map QMsg.loc ∗ raftState γ id S ∗
         nodeRunning n γ N qr ∗
         WP (App (Val (n.loc @!! go.GoType.PointerType node.ty @!! go!"Advance")) (Val #()))
@@ -71,16 +72,17 @@ theorem probeA_round (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
   iunfold readyEnterLive at Hent
   imod Hent $$ %⊤ %qr %hN Hnc [Hrs Hrun] with ⟨Hnc, Hrs, Hrun, Hdrv, #Hsent⟩
   · iframe Hrs Hrun
-  ihave ⟨Hrec, %v, Hv, #Hsk⟩ := Hwork $$ %ce %es Hsnap
+  ihave ⟨Hrec, %v, Hv, #Hsk, %Hnb⟩ := Hwork $$ %ce %es Hsnap
   imodintro
   iframe Hnc
   iexists ms, _
   iframe Hmsl Hrs Hrun
   iapply (RaftLink.node.wp_Advance_traced n γ N id (st.afterReady ce es h none ss) es none v ms Hh
-    (fun _ h => by cases h)) $$ [Hdrv Hrec Hv Hcl] [Hms]
+    (fun _ h => by cases h) (fun hb => absurd hb Hnb)) $$ [Hdrv Hrec Hv Hcl] [Hms]
   · iframe Hi Hc Hn Hdrv Hv Hcl
     simp only [NodeDriverState.afterReady]
-    iframe Hrec Hsk
+    iframe Hrec
+    ileft; iexact Hsk
   · inext
     iintro Hpost
     isplitr

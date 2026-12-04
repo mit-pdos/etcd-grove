@@ -275,7 +275,7 @@ local macro "step_tail" : tactic => `(tactic| (
               rw [Hbt0 _ hcm (by omega)]; exact Hl2 Hge
             iexact Hincoming
         obtain ⟨fp', ds', Hmd, Hfp'⟩ := RNMode.stepOut_snap Href Hs
-        ihave Hghost : ownStepGhost γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp', ds'⟩) cf id s' $$ [Hghost]
+        ihave Hghost : ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp', ds'⟩) cf id s' $$ [Hghost]
         · rw [← Hmd]; iexact Hghost
         have HnT : m.Type' ≠ MsgTimeoutNow := by rw [Hs]; simp [MsgSnap, MsgTimeoutNow]
         have Ht3' : m.Type' ≠ MsgPreVoteResp → uint.Z s'.term ≤ max (uint.Z s.term) (uint.Z m.Term') +
@@ -296,15 +296,19 @@ local macro "step_tail" : tactic => `(tactic| (
             { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } s' $$ []
         · unfold rnScopeAt; iempintro
         wp_auto
+        -- (session bp6) a boot-pending node stays one (`RoleUp`; a pending snapshot is `BootFol`'s)
+        icases ownRawNode_bootPendR γ rs gc fp' ds' cf rnv.raft' id s'
+            (fun hd hb => BootPendR.pre_step ((Hcftie hd).2.2 hb) rfl Hpcs.2.2 Hc) $$ Hphys Hghost
+          with ⟨%Hbpd, Hphys, Hghost⟩
         iapply HΦ $$ %err %s'.term
-          %(toRState { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } fp' s')
+          %(toRState { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } fp' s' gc)
           %(uint.nat s'.logst.inprogress - 1)
         isplitl
         · iapply ownRawNodeAt_intro γ rn id
               { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) }
-              (toRState { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } fp' s')
+              (toRState { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } fp' s' gc)
               qs (uint.nat s'.logst.inprogress - 1) none s' cf fp'
-              rnv sv hprev steps Hwf' Hin
+              rnv sv hprev steps (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbpd hd hb) Hwf' Hin
               Hasync (by rw [Ha]; exact Hdlen) (by rw [Hu]; exact Hunp)
               (fun h => by have h1 := h.1; simp [Hs] at h1)
               (stepsOk_mono_st s s' _ Ht1 Hsd Hc Ha (tc_le_of_gh Hgh) Hstok) rfl
@@ -403,11 +407,12 @@ local macro "step_tail" : tactic => `(tactic| (
       icases ownRaftPhysC_trkDoms cf rnv.raft' id s' $$ Hphys with ⟨%Hdom1, Hphys⟩
       icases ownStepGhost_leadNz γ _ cf id s' $$ Hghost with ⟨%Hlt', Hghost⟩
       have HX : ∀ md, sc = some md → ∀ x, xmsgOf ⟨m, ents, sn, ctx, rsp⟩ = some x →
-          (x.ty = .timeoutNow ∧ TimeoutNowEndR id (toRState rs fp s) x
-            (toRState { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } fp s')) ∨
-          (x.ty = .transferLeader ∧ TransferRecvEndR id (toRState rs fp s) x
-            (toRState { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } fp s')) := by
+          (x.ty = .timeoutNow ∧ TimeoutNowEndR id (toRState rs fp s gc) x
+            (toRState { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } fp s' gc)) ∨
+          (x.ty = .transferLeader ∧ TransferRecvEndR id (toRState rs fp s gc) x
+            (toRState { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } fp s' gc)) := by
         intro md h x hx
+        rw [Hgcs md h]
         obtain ⟨Hl, -⟩ := Hlift md h
         have Hcfe := (HCf md h).2.2
         unfold xmsgOf at hx
@@ -421,17 +426,18 @@ local macro "step_tail" : tactic => `(tactic| (
           by_cases e2 : m.Type' = MsgTransferLeader
           · rw [if_pos e2] at hx
             obtain rfl := Option.some.inj hx
-            exact .inr ⟨rfl, transferRecvEndR_of_stepEnd Hcfe e2 Hdom0.2 (Hx md h).2 rfl rfl (Hx md h).1⟩
+            exact .inr ⟨rfl, transferRecvEndR_of_stepEnd (fun _ => Hcfe) e2 Hdom0.2 (Hx md h).2 rfl rfl (Hx md h).1⟩
           · rw [if_neg e2] at hx; cases hx
       have Hlifted : ∀ md, sc = some md →
           (∀ ty, mtypeOf m.Type' = some ty → ∀ Adm,
-            RecvEndR Adm rs.k id (toRState rs fp s) (absMsg ty m ents ctx)
-              (toRState { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } fp s')) ∧
+            RecvEndR Adm rs.k id (toRState rs fp s gc) (absMsg ty m ents ctx)
+              (toRState { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } fp s' gc)) ∧
           uint.nat s'.logst.inprogress - 1 = min ip (lcpLen (toPState s).log (toPState s').log) ∧
           (md.reads = false → s'.rd.pend = s.rd.pend ∧ (toPState s').rd.ro.pending = []) ∧
           ((toPState s').lead = (toPState s).lead ∨ (toPState s').lead = W64 0 ∨
             (toPState s').lead = m.From' ∨ ((toPState s').lead = id ∧ (toPState s').role = .leader)) := by
         intro md h
+        rw [Hgcs md h]
         obtain ⟨Hl, -⟩ := Hlift md h
         obtain ⟨hnk, hst, -⟩ := Hscp md h
         obtain ⟨Hs0, -, -, -⟩ := Hscope md h
@@ -543,15 +549,19 @@ local macro "step_tail" : tactic => `(tactic| (
       ihave Hrntr := rnTrace_none (GF := GF) γ rnv.raft' id cf rs.delivered s'
         (by rw [Hgx]; exact Hgtr.trans HtrG)
       wp_auto
+      -- (session bp6) a boot-pending node stays one (`RoleUp`)
+      icases ownRawNode_bootPendR γ rs gc fp _ cf rnv.raft' id s'
+          (fun hd hb => BootPendR.pre_step ((Hcftie hd).2.2 hb) rfl Hpcs.2.2 Hc) $$ Hphys Hghost
+        with ⟨%Hbpd, Hphys, Hghost⟩
       iapply HΦ $$ %err %s'.term
-        %(toRState { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } fp s')
+        %(toRState { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } fp s' gc)
         %(uint.nat s'.logst.inprogress - 1)
       isplitl
       · iapply ownRawNodeAt_intro γ rn id
             { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) }
-            (toRState { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } fp s')
+            (toRState { rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } fp s' gc)
             qs (uint.nat s'.logst.inprogress - 1) sc s' cf fp
-            rnv sv hprev steps Hwf' Hin
+            rnv sv hprev steps (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbpd hd hb) Hwf' Hin
             Hasync (by rw [Ha]; exact Hdlen) (by rw [Hu]; exact Hunp)
             (fun h => by rw [Hsn]; exact Hsnap ⟨Hps' h.1, h.2⟩)
             Hstok' rfl (by rw [Hsg]; exact ⟨Hstor.1, by rw [Hsn1.2, Hsneq, ← Hns0.2]; exact Hstor.2⟩)
@@ -644,9 +654,12 @@ theorem RawNode.Step.wp_absProof
     icases ownRaftPhysC_cq cf rnv.raft' id s $$ Hphys with ⟨#Hcq0, Hphys⟩
     icases ownRaftPhysC_sdr cf rnv.raft' id s $$ Hphys with ⟨#Hsd0, Hphys⟩
     icases ownStepGhost_followerVotes γ _ cf id s $$ Hghost with ⟨%Hfv, Hghost⟩
-    icases ownStepGhost_cfgScope γ rs fp _ cf id s $$ Hghost with ⟨%Hcfm, Hghost⟩
+    icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
     have HCf : ∀ md, sc = some md → CfgScope γ cf ∧ cf.learners = ∅ ∧ rs.cfg.cfg = cf :=
       fun md h => cfgScope_ofMd (hsc0 md h).2.1 (Hscope md h).1 (Hscope md h).2.1 Hcfm
+    -- (session bp6) in the scope the node is not boot-pending (`RnCfgIn`): the ghost configuration the tracker
+    have Hgcs : ∀ md, sc = some md → gc = rs.cfg := fun md h =>
+      RNTie.gc_eq Hcftie (Hscope md h).2.1.2.2.2.2 (Hscope md h).2.1.2.2.2.1
     have Hlift : ∀ md, sc = some md → LiftScopeK rs.k cf id s ∧ AckScope cf := fun md h => by
       obtain ⟨Hs, Hc, Hk, -⟩ := Hscope md h
       obtain ⟨HC, -, -⟩ := HCf md h
@@ -678,7 +691,7 @@ theorem RawNode.Step.wp_absProof
     -- `rn.raft.Step(m)`, in the scope at the no-snapshot flag
     all_goals (
       try wp_auto
-      icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+      icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied gc (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
       icases ownRaftPhysC_sn cf rnv.raft' id s $$ Hphys with ⟨%Hns0, Hphys⟩
       icases ownStepGhost_certLink γ _ cf id s $$ Hghost with ⟨#Hlink, Hghost⟩
       iunfold certLink at Hlink
@@ -694,7 +707,7 @@ theorem RawNode.Step.wp_absProof
         (by prop_ne)
         (fun _ => Ht0) (by prop_ne) (by prop_ne) (by prop_ne) (by prop_ne)
         (RestMsgOk.of_ne ⟨by prop_ne, by prop_ne, by prop_ne, by prop_ne, by prop_ne⟩) Hwf
-        (GMode.Pre.of_facts Hpf (by prop_ne) (by prop_ne)) (fun h => absurd h (by prop_ne))
+        (GMode.Pre.of_facts Hpf (by prop_ne) (by prop_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by prop_ne))
         (by tr_none) (Hlift md1 hmd1).2 $$ [$Hphys $Hghost $Hlc1 Hm Hmb Htks Hcred]
       · simp only [named, if_pos Hty, if_neg HnRI]
         isplitr
@@ -790,7 +803,12 @@ theorem RawNode.Step.wp_absProof
       have Hrs : ({ rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } : RNState) =
           rs := by
         rw [Hfr.1, ← Htrm, decide_eq_false HnS, Bool.or_false]
-      iapply HΦ $$ %err %s'.term %(toRState rs fp s') %(uint.nat s'.logst.inprogress - 1)
+      -- (session bp6) a boot-pending node stays one (the role kept: `LocalFrame`)
+      icases ownRawNode_bootPendR γ rs gc fp _ cf rnv.raft' id s'
+          (fun hd hb => BootPendR.local_step ((Hcftie hd).2.2 hb) rfl Hfr.2.2.2.2.2.2.2.2.2.1 Hc)
+          $$ Hphys Hghost
+        with ⟨%Hbpd, Hphys, Hghost⟩
+      iapply HΦ $$ %err %s'.term %(toRState rs fp s' gc) %(uint.nat s'.logst.inprogress - 1)
       rw [Hrs]
       simp only [named]
       isplitl [Hrn Hphys Hghost Hsteps Hsteps_cap Hpend Hledger Hrntr Hsc Hdd]
@@ -799,8 +817,9 @@ theorem RawNode.Step.wp_absProof
         (by first | exact Href.voteLe.1 | exact Hcv.1.voteLe.1 | exact Hvr.1 | omega)
         (logStoreRec_ksn Hfr.2.2.2.2.2.1) (by first | exact Href.commit_mono | exact Hcv.commit | exact Hc) (by first | exact Href.snapQueue | exact Hcv.queue | exact Hcv.1.snapQueue) $$ Hledger
       ihave #Hsloc' := snapLocOk_keep γ id (.inl Hfr.2.2.2.1) $$ Hsloc
-      · iapply ownRawNodeAt_intro γ rn id rs (toRState rs fp s') qs (uint.nat s'.logst.inprogress - 1) sc
-          s' cf fp rnv sv hprev steps Hwf' Hin Hasync
+      · iapply ownRawNodeAt_intro γ rn id rs (toRState rs fp s' gc) qs (uint.nat s'.logst.inprogress - 1) sc
+          s' cf fp rnv sv hprev steps (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbpd hd hb)
+          Hwf' Hin Hasync
           (by rw [Hap']; exact Hdlen) (by rw [Hfr.2.2.1]; exact Hunp)
           (by rw [Hfr.2.2.2.1]; exact Hsnap)
           (stepsOk_mono s s' _ Hfr.1 ⟨Hfr.2.2.2.2.1, (logStoreRec_stored Hfr.2.2.2.2.2.1)⟩ Hc Hap'
@@ -831,7 +850,7 @@ theorem RawNode.Step.wp_absProof
           rw [Hty, show mtypeOf MsgProp = some .propose from rfl] at hty
           exact (Option.some.inj hty).symm
         subst hty'
-        rw [← Hps]
+        rw [← Hps, Hgcs md hmd]
         exact recvEndR_of_prop (by simp [absMsg, absMsgFrom, Msg.mkV])
           (by simp [absMsg, absMsgFrom, Msg.mkV, Ht0])
           (by rw [(HCf md hmd).2.2]; exact (Hlifted md hmd).1) (Hlifted md hmd).2.2 Hfr.2.2.2.1
@@ -886,9 +905,12 @@ theorem RawNode.Step.wp_absProof
   icases ownRaftPhysC_cq cf rnv.raft' id s $$ Hphys with ⟨#Hcq0, Hphys⟩
   icases ownRaftPhysC_sdr cf rnv.raft' id s $$ Hphys with ⟨#Hsd0, Hphys⟩
   icases ownStepGhost_followerVotes γ _ cf id s $$ Hghost with ⟨%Hfv, Hghost⟩
-  icases ownStepGhost_cfgScope γ rs fp _ cf id s $$ Hghost with ⟨%Hcfm, Hghost⟩
+  icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
   have HCf : ∀ md, sc = some md → CfgScope γ cf ∧ cf.learners = ∅ ∧ rs.cfg.cfg = cf := fun md h =>
     cfgScope_ofMd (hsc0 md h).2.1 (Hscope md h).1 (Hscope md h).2.1 Hcfm
+  -- (session bp6) in the scope the node is not boot-pending (`RnCfgIn`): the ghost configuration the tracker
+  have Hgcs : ∀ md, sc = some md → gc = rs.cfg := fun md h =>
+    RNTie.gc_eq Hcftie (Hscope md h).2.1.2.2.2.2 (Hscope md h).2.1.2.2.2.1
   have Hlift : ∀ md, sc = some md → LiftScopeK rs.k cf id s ∧ AckScope cf := fun md h => by
     obtain ⟨Hs, Hc, Hk, -⟩ := Hscope md h
     obtain ⟨HC, -, -⟩ := HCf md h
@@ -940,7 +962,7 @@ theorem RawNode.Step.wp_absProof
       have Hnsm : m.Type' = MsgSnap → s.gh.ns = false := fun h => by
         rw [Hnl.1]; exact Hsnp h
       have HnP : m.Type' ≠ MsgProp := by not_net
-      icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+      icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied gc (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
       icases ownRaftPhysC_persistRel cf rnv.raft' id s $$ Hphys with ⟨%Hpr, Hphys⟩
       icases ownRaftPhysC_snapPrev cf rnv.raft' id s $$ Hphys with ⟨%Hspv, Hphys⟩
       icases ownRaftPhysC_gh cf rnv.raft' id s $$ Hphys with ⟨%Hgh0, Hphys⟩
@@ -958,7 +980,7 @@ theorem RawNode.Step.wp_absProof
         icases rnScopeAt_capOpt hmd0 (hsc0 md0 hmd0).1 rs s $$ Hsc with ⟨#Hcap, Hsc⟩
         wp_apply Hok.raftStep Hpvoff Htrm Hmtc Htn Hb1t (Hrnfl.1 Hflw)
             (wp_raft_StepNs cf _ γ _ id s ml m ents ctx sn rsp) Hwf
-          (RNMode.pre_net Hpf (by not_net)) Hnsm
+          (RNMode.pre_net Hpf (by not_net) (RNMode.toG_tie Hcftie)) Hnsm
           (by tr_none) (Hlift md0 hmd0).2 $$ [$Hphys $Hghost $Hlc1 Hm Hmb Hcred]
         · step_frame
           isplitr
@@ -978,7 +1000,7 @@ theorem RawNode.Step.wp_absProof
         step_tail
       · wp_apply Hok.raftStep Hpvoff Htrm Hmtc Htn Hb1t (Hrnfl.1 Hflw)
             (wp_raft_Step cf _ γ _ id s ml m ents ctx sn rsp) Hwf
-          (RNMode.pre_net Hpf (by not_net)) Hnsm
+          (RNMode.pre_net Hpf (by not_net) (RNMode.toG_tie Hcftie)) Hnsm
           (by tr_none) $$ [$Hphys $Hghost $Hlc1 Hm Hmb Hcred]
         · step_frame
           imodintro

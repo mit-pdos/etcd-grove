@@ -116,13 +116,13 @@ theorem appNode_extend (γr : KdNames) (n : NodeH) (l l' : List LogEntry) (k : N
 of `notes/raft-restart-confpoint.md`) the membership at `k` its membership (`confAt_skipped`: every
 conf entry from its index skipped); back at `k` (where `Advance` moves the view). -/
 theorem appNode_open (γr : KdNames) (n : NodeH) (l : List LogEntry) (k : Nat) (m : Membership)
-    (hk : k ≤ l.length) :
+    (hk : k ≤ l.length) (hb : γr.r.cluster.bootLen = 0) :
     appNode (GF := GF) γr n l k m ⊢ ∃ v : ConfigView, nodeConfig n γr.r.cluster kdRaftN v ∗
       confAt γr.r.cluster (max v.applied k) v.membership ∗
       (nodeConfig n γr.r.cluster kdRaftN ⟨max v.applied k, v.membership⟩ -∗ appNode γr n l k m) := by
   unfold appNode
   iintro ⟨%v, Hc, #Hd, #Hs, %Hv⟩
-  icases nodeConfig_confAt n γr.r.cluster kdRaftN v $$ Hc with ⟨Hc, #Hca⟩
+  icases nodeConfig_confAt n γr.r.cluster kdRaftN v (by rw [hb]; exact Nat.zero_le _) $$ Hc with ⟨Hc, #Hca⟩
   ihave #Hcl := deliveredLogLb_committed n γr.r.cluster kdRaftN l $$ Hd
   iexists v
   rw [Nat.max_eq_right Hv.2]
