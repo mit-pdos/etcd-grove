@@ -289,7 +289,7 @@ theorem os.File.writerStream (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (
   have hxw : ((ys.drop out.length).take xs.length).length =
       min (o0 + out.length + xs.length) m.size - (o0 + out.length) := by
     simp only [List.length_take, List.length_drop]; omega
-  wp_apply (os.File.Write.wp_long wp_WriteAt f fd name dqf p xs dqp (W64 ((o0 + out.length : Nat) : Int))
+  wp_apply (os.File.Write.wp_long f fd name dqf p xs dqp (W64 ((o0 + out.length : Nat) : Int))
       dq d m ((ys.drop out.length).take xs.length) hfd hwr (by rw [hoI]; omega) (by rw [hoN]; omega)
       hlo hn (by rw [hoN]; exact hxw) (by rw [hoI]; omega))
     $$ [Hinv Hf Ho Hp Hfd Hm Hb2 Hmc] as %n %err ⟨Hf, Hp, Hfd, -, Hres, #Hek⟩
@@ -298,7 +298,7 @@ theorem os.File.writerStream (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (
   iapply HΦ
   iframe Hp
   icases Hres with (⟨%ys2, ⟨%herr, %hnn, %hpw⟩, Hm, Hb2, Ho⟩ |
-    ⟨%j, %A, %E, %zs, ⟨%herr, %hjA, %hAn, %hpa, %hcut, %hW⟩, Hm, Hb2, Ho⟩)
+    ⟨%j, %A, %E, %zs, ⟨%herr, %hjA, %hAn, -, -, %hpa, %hcut, %hW⟩, Hm, Hb2, Ho⟩)
   · ileft
     isplitr
     · ipureintro
