@@ -91,23 +91,11 @@ OsFs-backed `os`/`syscall` calls, design §5 item 5). The frozen `Tx.Commit.spec
 weakening. U11i: the update comes in a carrier `P` of the caller's choice (`P ⊢` the update),
 returned whole when the update did not fire: `Open` passes `boltState γ 1 D` itself, which it
 needs back on every exit (its last write of its named result `db` excludes the page pool's `New`
-by holding all of `boltState`); the frozen `Tx.Commit.spec` takes `P :=` the update. -/
+by holding all of `boltState`); the frozen `Tx.Commit.spec` takes `P :=` the update.
+B8 (`notes/bbolt-durability-core.md`): the update's commit is a family over the version it makes
+(`ncAUd`, `COMM Q' (ν + 1)`), and on success the synced mark of that version (`syncedB`: `writeMeta`'s
+second `fdatasync` done, its `bMeta` at the new state, `bMeta_syncedB`). -/
 abbrev Tx.Commit_err.spec : Prop :=
-  ∀ (nc : Bool) (tx : Loc) (γ : BoltName) (T : TxView) (Q P : IProp GF),
-  (P ⊢ ncAU nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' }>)) Q) →
-  {{ boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗ P }}
-    (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Commit")) (Val #()))
-  {{ (err : GoInterface), RET #err; txDone tx ∗
-      ((⌜err = GoInterface.nil⌝ ∗ Q) ∨
-       (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ (Q ∨ P))) }}
-
-/-- **The internal `Tx.Commit`, versioned** (B8 of `notes/bbolt-durability-core.md`): `Tx.Commit_err.spec`
-with the update's commit a family over the new version (`ncAUd`, `COMM Q' (ν + 1)`), and on success the
-synced mark of the version committed (`syncedB`: `writeMeta`'s second `fdatasync` done, its `bMeta` at
-the new state, `bMeta_syncedB`). `Tx.Commit_err.spec` is its instance at a constant `Q`
-(`Tx.Commit_err.wp_proof`); `Tx.Commit.specV` its weakening. -/
-abbrev Tx.Commit_err.specV : Prop :=
   ∀ (nc : Bool) (tx : Loc) (γ : BoltName) (T : TxView) (Q : Nat → IProp GF) (P : IProp GF),
   (P ⊢ ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
         <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q) →
@@ -222,7 +210,7 @@ private theorem cm_keep_pure {Q : IProp GF} {P : Prop} (h : Q ⊢ ⌜P⌝) : Q �
   ipureintro; exact HP
 
 set_option maxHeartbeats 1600000 in
-theorem Tx.Commit_err.wp_proofV
+theorem Tx.Commit_err.wp_proof'
     (wp_Assert : internal.common.Assert.spec (GF := GF) (hG := hG))
     (wp_ID : Tx.ID.spec (GF := GF) (hG := hG))
     (wp_rebalance : Bucket.rebalance.spec (GF := GF) (hG := hG))
@@ -246,7 +234,7 @@ theorem Tx.Commit_err.wp_proofV
     (wp_RootPage : internal.common.InBucket.RootPage.spec (GF := GF) (hG := hG))
     (wp_SetRootPage : internal.common.InBucket.SetRootPage.spec (GF := GF) (hG := hG))
     (wp_FlFree : internal.freelist.Interface.Free.spec (GF := GF) (hG := hG)) :
-    Tx.Commit_err.specV (GF := GF) (hG := hG) := by
+    Tx.Commit_err.spec (GF := GF) (hG := hG) := by
   have wp_rollback := Tx.rollback.spec_of_f wp_rollback_f
   intro nc tx γ T Q P hP
   wp_start as ⟨Ht, %hrw, Hau⟩
@@ -1376,30 +1364,6 @@ theorem Tx.Commit_err.wp_proofV
         $$ [Hend] as Hdone
       · iexact Hend
       cm_return
-
-/-- **`Tx.Commit_err.spec` from the versioned one** (B8): the update's commit constant, the synced mark
-dropped. -/
-theorem Tx.Commit_err.wp_proof (wp_V : Tx.Commit_err.specV (GF := GF) (hG := hG)) :
-    Tx.Commit_err.spec (GF := GF) (hG := hG) := by
-  intro nc tx γ T Q P hP
-  have hP' : P ⊢ ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV (GF := GF) γ 1 D' ν }>
-      @ ⊤ \ ↑γ.ns, ∅ <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) (fun _ => Q) := by
-    cases nc <;> exact hP
-  wp_start_folded as Hpre
-  wp_apply wp_V nc tx γ T (fun _ => Q) P hP' $$ [Hpre] as %err ⟨Hdone, Hpost⟩
-  · iexact Hpre
-  iapply HΦ
-  iframe Hdone
-  icases Hpost with (⟨%He, %ν, HQ, -⟩ | ⟨%Hne, Hfe, (⟨%ν, HQ⟩ | HP)⟩)
-  · ileft; isplitr
-    · ipureintro; exact He
-    iexact HQ
-  · iright; isplitr
-    · ipureintro; exact Hne
-    iframe Hfe; ileft; iexact HQ
-  · iright; isplitr
-    · ipureintro; exact Hne
-    iframe Hfe; iright; iexact HP
 
 end proof
 

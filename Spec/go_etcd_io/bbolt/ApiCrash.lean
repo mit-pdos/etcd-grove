@@ -75,7 +75,7 @@ variable [sem : go.Semantics]
 
 /-- **Version `ν` of `γ` finished its commit's second `fdatasync`** (persistent; `True` outside crash
 mode, B8 of `notes/bbolt-durability-core.md`): the synced mark's lower bound at `γ`'s registered crash
-names. What `Tx.Commit.specV`'s success post gives; `boltCrashRec_synced` drops the record's fallback
+names. What `Tx.Commit.spec`'s success post gives; `boltCrashRec_synced` drops the record's fallback
 with it. -/
 @[no_expose] def boltSynced (γ : BoltName) (ν : Nat) : IProp GF :=
   syncedB (bnsOf γ.gs) ν

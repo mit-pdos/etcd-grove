@@ -14751,14 +14751,16 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   a commit before beginning again, such as `examples/bbolt/etcdapi`'s server, cannot show the acknowledged data
   survives a crash. That data is durable in Go: with syncing options, `Commit` returns after `writeMeta`'s `fdatasync`.
 - **Evidence.** `notes/bbolt-netscw-proof-plan.md` B8; `notes/bbolt-durability-core.md`, "B8".
-- **Proposed change.** No frozen text changes. Add a new variant `Tx.Commit.specV`: the update is the family `ncAUd`
-  with `COMM Q' (ν+1)`, and the success post is `∃ ν, Q ν ∗ boltSynced γ ν`. `Tx.Commit.spec` becomes its corollary.
-  Add `boltSynced` (sealed: `syncedB` at γ's names) and the law `boltCrashRec_synced`.
-- **Decision.** Posted for review, #88 7404187727; proof before landing, no axiom. Proved as proposed on
-  `i88-b8/2026-12-04` (statements unchanged from the proposal; no axiom, no `sorry`): the commit point's machinery
-  (`Commit/Fire`, `Step`, `TailMeta`, `PoolR`) carries the family, `cm_meta_step` mints `syncedB` of the new version
-  after `writeMeta` (`bMeta_syncedB`), and `Tx.Commit_err.specV`/`Tx.Commit.specV` give it; the frozen specs are
-  their constant-`Q` instances.
+- **Proposed change.** The canonical `Tx.Commit.spec` is generalized (one spec per function, no variant, no adapter
+  corollary; coordinator-E, #88 7410821635, Upamanyu's rule): the update is the family `ncAUd` with `COMM Q' (ν+1)`,
+  the success post `∃ ν, Q ν ∗ boltSynced γ ν`, the error post `(∃ ν, Q ν) ∨` the update. Its callers move to
+  `Q := fun _ => Q₀` and drop the mark (etcd's backend, `batchTx__commit.lean`'s four commits). The internal
+  `Tx.Commit_err.spec` is generalized the same way (its mark `syncedB`). Add `boltSynced` (sealed: `syncedB` at γ's
+  names) and the law `boltCrashRec_synced`.
+- **Decision.** Posted for review, #88 7404187727; proof before landing, no axiom. Proved on `i88-b8/2026-12-04`
+  (no axiom, no `sorry`): the commit point's machinery (`Commit/Fire`, `Step`, `TailMeta`, `PoolR`) carries the
+  family, `cm_meta_step` mints `syncedB` of the new version after `writeMeta` (`bMeta_syncedB`). First written as a
+  variant `Tx.Commit.specV` beside the frozen spec; reworked into the canonical spec per #88 7410821635.
 ## 2026-12-04: `DB.Begin.spec`'s read update gives no durability of the version read (B9, #88)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/DB__Begin.lean` (`DB.Begin.spec`'s read arm).

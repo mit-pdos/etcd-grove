@@ -36,8 +36,10 @@ Design rules:
 
 ## B8: `Commit`'s synced mark
 
-**Status (2026-12-04): proved** on `i88-b8/2026-12-04`, statements as below (`Tx.wp_CommitV` in bbolt's
-`Link.lean`; the internal `Tx.Commit_err.specV` carries the family and the mark, minted in `cm_meta_step`).
+**Status (2026-12-04): proved** on `i88-b8/2026-12-04`, with one change (#88 7410821635, one spec per
+function): the statement below is not a variant `Tx.Commit.specV` but `Tx.Commit.spec` itself, generalized; its
+callers (the backend's `batchTx` commits) take `Q := fun _ => Q₀`. The internal `Tx.Commit_err.spec` carries the
+family and the mark, minted in `cm_meta_step`.
 
 **Vocabulary** (`ApiCrash.lean`):
 ```lean

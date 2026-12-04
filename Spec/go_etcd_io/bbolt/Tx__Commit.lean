@@ -58,27 +58,13 @@ writes all-or-nothing in-process, so after a failed `writeMeta` the page holds t
 whole new one, never a mix; the fork's `rollback` keeps the new one if it became current.
 **Crash-aware updates** (K-8c, `ncAU`): with `nc = true` the update opens only given the
 generation's `notCrashed` (a caller over a crash-aware invariant), which `Commit` holds at its
-commit point; `nc = false` is the plain update. -/
+commit point; `nc = false` is the plain update.
+**The synced mark** (B8 of `notes/bbolt-durability-core.md`, ledger 2026-12-04 "`Tx.Commit.spec` gives no
+synced mark"): the update's commit is a family over the version it makes (`ncAUd`, `COMM Q' (ν + 1)`), and on
+success the post holds the synced mark of that version (`boltSynced`: the commit's second `fdatasync`, the meta
+page's, is done), with which `boltCrashRec_synced` drops the crash record's fallback: an acknowledged commit
+survives a crash. A caller with a constant update takes `Q := fun _ => Q₀` and drops the mark. -/
 abbrev Tx.Commit.spec : Prop :=
-  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (nc : Bool) (tx : Loc) (γ : BoltName) (T : TxView)
-    (Q : IProp GF),
-  {{ boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗
-      ncAU nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' }>)) Q }}
-    (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Commit")) (Val #()))
-  {{ (err : GoInterface), RET #err; txDone tx ∗
-      ((⌜err = GoInterface.nil⌝ ∗ Q) ∨
-       (⌜err ≠ GoInterface.nil⌝ ∗
-         (Q ∨ ncAU nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-                <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' }>)) Q))) }}
-
-/-- **`tx.Commit()` with the synced mark** (B8 of `notes/bbolt-durability-core.md`, ledger
-2026-12-04 "`Tx.Commit.spec` gives no synced mark"): `Tx.Commit.spec` with the update's commit a family
-over the version it makes (`ncAUd`, `COMM Q' (ν + 1)`), and on success the synced mark of that version
-(`boltSynced`: the commit's second `fdatasync`, the meta page's, is done), with which
-`boltCrashRec_synced` drops the crash record's fallback: an acknowledged commit survives a crash.
-`Tx.Commit.spec` is its instance at a constant `Q`, the mark dropped. -/
-abbrev Tx.Commit.specV : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (nc : Bool) (tx : Loc) (γ : BoltName) (T : TxView)
     (Q : Nat → IProp GF),
   {{ boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗
