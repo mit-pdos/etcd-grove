@@ -35,7 +35,7 @@ theorem grpc.newServerTransport.wp_proof
     (wp_LocalAddr : net.Conn.LocalAddr.spec (GF := GF) (hG := hG)) :
     grpc.newServerTransport.spec (GF := GF) (hG := hG) := by
   intro Svc Ps c cn a la ra mx sh W
-  wp_start as ⟨#Hca, #Hcis, Hsend, Hw⟩
+  wp_start as ⟨#Hca, #Hcis, Hsend, Hw, #Hsh⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iapply wp_fupd
