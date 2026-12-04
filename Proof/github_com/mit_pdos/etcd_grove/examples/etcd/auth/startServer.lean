@@ -138,7 +138,6 @@ theorem startServer.wp_proof
     · iapply etcdstart.memberFreshRes_boot go!"authkv" _ _ rfl (srvWalDirOf_lit go!"authkv"); iexact Hfresh
     isplitr; · ipureintro; exact ⟨Hγn1, Hγn2⟩
     isplitr; · ipureintro; exact Hsloc
-    isplitr; · ipureintro; exact Haf
     isplitr; · ipureintro; exact Hbuq
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl

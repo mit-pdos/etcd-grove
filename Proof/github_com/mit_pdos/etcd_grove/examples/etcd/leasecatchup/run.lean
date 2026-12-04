@@ -66,7 +66,7 @@ theorem run.wp_proof
   wp_start as ⟨Hstart, Htok, #Hprem, %Hbf, #Hzlg, %Hp₂, %Hp₃, %Hp₄, %Hp₅⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   obtain ⟨Htb, HLv, Hrb48, HrbN, HwbN⟩ := Hp₂
-  obtain ⟨Haf, Hbuq, Hrf, Hdbo, Hmux⟩ := Hp₃
+  obtain ⟨Hbuq, Hrf, Hdbo, Hmux⟩ := Hp₃
   obtain ⟨HlP, HnE⟩ := Hp₄
   obtain ⟨Hms, hAs⟩ := Hp₅
   ihave #Pc3 : isPkgInit (PROP := IProp GF)

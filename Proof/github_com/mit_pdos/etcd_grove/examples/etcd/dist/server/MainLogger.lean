@@ -343,8 +343,6 @@ theorem MainLogger.wp_proof
         isplitr
         · ipureintro; exact Hsloc
         isplitr
-        · ipureintro; exact Haf
-        isplitr
         · ipureintro; exact Hbuq
         isplitr
         · ipureintro; exact Hdbo
@@ -593,8 +591,6 @@ theorem MainLogger.wp_proof
         iExactEq Hwa; rfl
       isplitr
       · ipureintro; exact Hsloc
-      isplitr
-      · ipureintro; exact Haf
       isplitr
       · ipureintro; exact Hbuq
       isplitr
