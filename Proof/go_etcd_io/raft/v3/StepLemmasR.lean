@@ -319,6 +319,65 @@ theorem StepCF.leader_back {c : CfgM} {id : w64} {s : PState} {ms : List Msg} {s
     | (intro h; first | exact h | assumption)
     | (intro _; assumption)
 
+/-- (2026-12-04, raft boot-pending) **No `StepCF` rule takes a follower elsewhere**: `StepCF` has no
+campaign, and its rules that set the role make a follower. -/
+theorem StepCF.follower_fwd {c : CfgM} {id : w64} {s : PState} {ms : List Msg} {s' : PState}
+    (h : StepCF c id s ms s') : s.role = .follower → s'.role = .follower := by
+  induction h with
+  | refl s => exact fun h => h
+  | trans _ _ _ _ _ _ _ ih1 ih2 => exact fun h => ih2 (ih1 h)
+  | readAck m s N _ _ _ h4 _ _ => intro h; rw [h] at h4; cases h4
+  | readSingle m s _ h2 _ _ => intro h; rw [h] at h2; cases h2
+  | readReleaseSingle s h1 _ _ => intro h; rw [h] at h1; cases h1
+  | _ =>
+    first
+    | (intro h; simp_all [psendMsgs, padoptLeader, pbecomeFollower]; done)
+    | (intro h; exact h)
+
+/-- (2026-12-04, raft boot-pending) **A `StepCF` derivation from a follower is one at any
+configuration** (`notes/raft-bootpend.md`): the rules that read the configuration (`lose`, `commit`,
+`sendApps`, `readSingle`, `readReleaseSingle`, `readAck`) are a candidate's or a leader's, which a
+follower never becomes by `StepCF` (`StepCF.follower_fwd`). -/
+theorem StepCF.recfg {c c' : CfgM} {id : w64} {s : PState} {ms : List Msg} {s' : PState}
+    (h : StepCF c id s ms s') : s.role = .follower → StepCF c' id s ms s' := by
+  induction h with
+  | refl s => exact fun _ => .refl s
+  | trans _ _ _ _ _ h1 _ ih1 ih2 =>
+    exact fun hf => .trans _ _ _ _ _ (ih1 hf) (ih2 (h1.follower_fwd hf))
+  | lose s h1 _ => intro hf; rw [hf] at h1; cases h1
+  | commit s n h1 _ _ _ _ => intro hf; rw [hf] at h1; cases h1
+  | sendApps s ms h1 _ _ _ => intro hf; rw [hf] at h1; cases h1
+  | readAck m s N _ _ _ h4 _ _ => intro hf; rw [hf] at h4; cases h4
+  | readSingle m s _ h2 _ _ => intro hf; rw [hf] at h2; cases h2
+  | readReleaseSingle s h1 _ _ => intro hf; rw [hf] at h1; cases h1
+  | _ =>
+    intro _
+    first
+    | (apply StepCF.higherTerm <;> assumption)
+    | (apply StepCF.grantVote <;> assumption)
+    | (apply StepCF.rejectVote <;> assumption)
+    | (apply StepCF.recordVote <;> assumption)
+    | (apply StepCF.drain <;> assumption)
+    | (apply StepCF.appAccept <;> assumption)
+    | (apply StepCF.appStale <;> assumption)
+    | (apply StepCF.appReject <;> assumption)
+    | (apply StepCF.heartbeat <;> assumption)
+    | (apply StepCF.beat <;> assumption)
+    | (apply StepCF.appResp <;> assumption)
+    | (apply StepCF.propForward <;> assumption)
+    | (apply StepCF.snapFastfwd <;> assumption)
+    | (apply StepCF.snapStale <;> assumption)
+    | (apply StepCF.takeReads <;> assumption)
+    | (apply StepCF.readFwd <;> assumption)
+    | (apply StepCF.readPend <;> assumption)
+    | (apply StepCF.readArrive <;> assumption)
+    | (apply StepCF.readRelease <;> assumption)
+    | (apply StepCF.readState <;> assumption)
+    | (apply StepCF.sendFree <;> assumption)
+    | (apply StepCF.abandon <;> assumption)
+    | (apply StepCF.zeroAck <;> assumption)
+    | (apply StepCF.reMatch <;> assumption)
+
 /-- An `RState` whose protocol state moved to `p'` by a step that keeps leadership: the `pci`
 it keeps at a leader, `0` elsewhere, is its own. -/
 theorem RState.with_p_pci (r : RState) (p' : PState)
