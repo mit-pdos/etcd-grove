@@ -35,7 +35,7 @@ theorem grpc.errCodeString.wp_proof
   · iPkgInit
   ihave #Hi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.grpcInit (hG := hG) : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%sl, #Hg, #Hsl⟩, -⟩
+  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%sl, #Hg, #Hsl⟩, -⟩
   ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
   obtain ⟨Hl1, Hl2⟩ := Hsll
   have hlen : sint.Z sl.len = 14 := by

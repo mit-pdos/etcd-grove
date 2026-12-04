@@ -6,7 +6,8 @@ whose writer has written `W`: the preface, with the frames' protocol `Ps` the ca
 `srvTransIs t Svc Ps sc γ` (`InvGrpcSrvConn.lean`) for `sc` its arguments and the peer `p` it
 allocated, owned by the caller (`handleRawConn` sets its `AuthInfo`), holding the connection's
 remote and local addresses, and the other halves of the response counter (at `0`) and of the
-dispatched stream (`nil`).
+dispatched stream (`nil`). Its stats handler `sh` is `nil` or has `grpcStatsHandlerOk` (2026-12-04, ledger:
+`srvTransIs` carries it; the server's handler has it, `srvStatsIs_ok`).
 -/
 module
 
@@ -34,7 +35,8 @@ abbrev grpc.newServerTransport.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗
       net.connAt (GF := GF) c cn true a la ra ∗ connIs (Gg := hG.goose_globalGS) cn ∗
       sendTok (Gg := hG.goose_globalGS) cn true Ps W ∗
-      (⌜Ps = grpcSrvP Svc ∧ W = settingsBytes⌝ ∨ endClosedLb (Gg := hG.goose_globalGS) cn true) }}
+      (⌜Ps = grpcSrvP Svc ∧ W = settingsBytes⌝ ∨ endClosedLb (Gg := hG.goose_globalGS) cn true) ∗
+      (⌜sh = interface.nil⌝ ∨ grpcStatsHandlerOk sh) }}
     (App (App (App (Val (@! google_golang_org.grpc.newServerTransport))
       (Val #(interface.mkOk (go.GoType.PointerType net.TCPConn.ty) #c))) (Val #mx)) (Val #sh))
   {{ (t : Loc), RET #t; ∃ (p : Loc) (γ : SrvConnNames),
