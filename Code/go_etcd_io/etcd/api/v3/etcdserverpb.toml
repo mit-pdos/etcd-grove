@@ -161,6 +161,10 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "AuthDisableRequest", "AuthStatusRequest", "AuthUserListRequest", "AuthRoleListRequest",
   # (etcd-small-3, 2026-11-23) `AlarmType.String`'s trusted model reads the enum's name table
   "AlarmType_name",
+  # (#37 S4.3 batch I, 2026-12-04) the Maintenance service's messages, for their PbCodecOk/PbOwnedOk
+  "StatusRequest", "StatusResponse", "DowngradeInfo", "DefragmentRequest", "DefragmentResponse",
+  "HashRequest", "HashResponse", "MoveLeaderRequest",
+  "MoveLeaderResponse", "SnapshotRequest", "SnapshotResponse", "DowngradeRequest", "DowngradeResponse",
   # (#37 stage S3b, 2026-12-02) the protobuf model's same-package methods (`PbModel*`, pbmodel_gen.go:
   # etc/goose.py's pbmodel_roots and overlay), with their bodies, and what they call
   "*.PbModel*",
