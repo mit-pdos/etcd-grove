@@ -5,7 +5,6 @@ KvRaft.Proof.go_etcd_io.raft.v3.raftpb.UnmarshalConfChangeV1 KvRaft.Proof.go_etc
 KvRaft.Proof.go_etcd_io.raft.v3.raftpb.UnmarshalConfChangeV2 KvRaft.Proof.go_etcd_io.raft.v3.raftpb.UnmarshalConfChangeV1  # proof->proof
 ManualProof.github_com.mit_pdos.etcd_grove.examples.lib.durable Proof.DurablePrelude  # base->defs
 Net.Proof.net.OpError__Temporary Net.Proof.net.OpError__Timeout  # proof->proof
-Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.SetupWrite Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Writer  # proof->proof
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.absent Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.ClientOn  # proof->linking
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.barrier Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.ClientOn  # proof->linking
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.barrier Proof.go_etcd_io.etcd.client.v3.AuthnServedOn  # proof->linking
@@ -21,6 +20,7 @@ Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart.check Proof.github_co
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.check Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.put  # proof->proof
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.check Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.put  # proof->proof
 Proof.github_com.mit_pdos.etcd_grove.examples.k8s.daemonset.apimodel.Server__watch Proof.github_com.mit_pdos.etcd_grove.examples.k8s.daemonset.apimodel.Server__list  # proof->proof
+Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.SetupWrite Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Writer  # proof->proof
 Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.pick Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.pickW  # proof->proof
 Proof.github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.DB__commitCrash Proof.github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.DB__commit  # proof->proof
 Proof.github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.DB__commitCrash Proof.github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.DB__mmapCrash  # proof->proof
@@ -198,7 +198,6 @@ Proof.os.NsS Proof.os.File__Close  # defs->proof
 Proof.os.RemoveAllAbsentN Proof.os.RemoveAll  # proof->proof
 Proof.os.RenameAbsentSrc Proof.os.RenameS  # proof->proof
 Proof.os.RenameAny Proof.os.RenameS  # proof->proof
-Proof.os.WriteLongStep Proof.os.File__WriteAt  # defs->proof
 RaftNoAx.Proof.go_etcd_io.raft.v3.raftpb.UnmarshalConfChangeV1 RaftNoAx.Proof.go_etcd_io.raft.v3.raftpb.unmarshalConfChangeSingle  # proof->proof
 RaftNoAx.Proof.go_etcd_io.raft.v3.raftpb.UnmarshalConfChangeV2 RaftNoAx.Proof.go_etcd_io.raft.v3.raftpb.UnmarshalConfChangeV1  # proof->proof
 RaftWitness.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Base RaftWitness.Proof.go_etcd_io.raft.v3.Link  # defs->linking
