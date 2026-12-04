@@ -3,9 +3,11 @@
 # A first start's leftovers: what a crash inside a member's first `NewServer` leaves (B4 S1, 2026-12-04)
 
 `notes/etcd-crash-b4.md` §1 (the crash points) and S1; the trusted widening it is for: `notes/etcd-crash-b4-trusted.md`.
-Definitions only (and the sanity lemma `wal.bootRes_bootResLeftD`): **no axiom or proof uses them yet**. The trusted
-text (`bootstrap.wp_proof_dist`'s precondition, `NewServer.crashAware_dist.law`'s fresh arm) is to take
-`wal.bootResLeftD` in place of `wal.bootRes` once the user approves (§2 of the trusted note).
+Definitions (and the sanity lemmas `wal.bootRes_bootResLeftD`, `dataAreaFresh_left`). Used (B4 S3, 2026-12-04) by
+`memberFirstL` (`etcd/dist/crash/MemberGen.lean`), P3's boot law and, in the keep slot's form (`walAreaBlankK`,
+`dataAreaLeft`), by `wal.bootResLeftK`, the fresh `Pre` of `NewServer.crashAware_dist.law` (an internal `.law`). The
+trusted text (`bootstrap.wp_proof_dist`'s precondition) is to take `wal.bootResLeftD` in place of `wal.bootRes` once
+approved (§2.1 of the trusted note); not applied.
 
 Go at the etcd pin (`d60ae0595`, `etc/goose.py`), dedicated WAL directory `srvWalDirOf d` (a root of its own, so the
 data directory `d` holds only `member/`): a first start's `bootstrap` (`server/etcdserver/bootstrap.go:52`) runs
@@ -117,6 +119,40 @@ def walAreaBlankA (a : WalA GF) (dir : GoString) : IProp GF :=
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
       Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ WalFs.walCrashTok)) ∗
     ∃ (id cid : w64), walFilesR a id cid walFresh [])
+
+/-- **The WAL area holding a blank WAL, without its crash token** (B4 S3, `notes/etcd-crash-b4-trusted.md` §2.2):
+`walAreaBlankA`'s body at some area but `WalFs.walCrashTok`, which a run over the keep slot finds in the slot's
+`srvWalKeep` (as `walAreaFreshK` of `walAreaFreshA`). -/
+def walAreaBlankK (dir : GoString) : IProp GF :=
+  iprop(∃ a : WalA GF, ⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+      Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) ∗
+    ∃ (id cid : w64), walFilesR a id cid walFresh [])
+
+/-- **The data directory `d` with a first start's leftovers, at instances and roots of its own** (B4 S3,
+`notes/etcd-crash-b4-trusted.md` §2.2): `dataAreaFresh` with `dataLeft h blank` in place of "no name" (the keep
+slot's form, `wal.bootResLeftK`, as `dataAreaFresh` is `wal.bootResK`'s). -/
+def dataAreaLeft (d : GoString) (blank : Bool) : IProp GF :=
+  iprop(∃ (S : ExtSemantics Fs.fsExt) (ok : Fs.FsSemOk (S := S)) (has : HasExt Fs.fsExt) (R : Fs.Roots)
+      (j : Fs.Ino) (h : Fs.NamesH),
+    ⌜cleanAbsPath d ∧ d.length < 4096⌝ ∗
+    (letI := S; letI := ok; letI := has
+     iprop(Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R d (DFrac.own 1) j ∗
+      Fs.osCallPerm (Fs.callKey R d) 1 ∗ Fs.osNames j (.except []) (DFrac.own 1) h ∗ dataLeft h blank)))
+
+/-- A fresh data directory has no leftovers. -/
+theorem dataAreaFresh_left (d : GoString) : dataAreaFresh (GF := GF) d ⊢ dataAreaLeft d false := by
+  unfold dataAreaFresh dataAreaLeft
+  iintro ⟨%S, %ok, %has, %R, %j, %h, %hp, Hd⟩
+  iexists S, ok, has, R, j, h
+  isplitr [Hd]
+  · ipureintro; exact ⟨hp.1, hp.2.1⟩
+  letI := S; letI := ok; letI := has
+  icases Hd with ⟨Hinv, Hsh, Hab, Hp, Hc, Hn⟩
+  iframe Hinv Hsh Hab Hp Hc Hn
+  iapply dataLeft_empty h hp.2.2
 
 /-- **The data directory `d` with a first start's leftovers, at the WAL area `a`'s instances and roots**:
 `memberAreasFresh`'s data part (a root `(d, jd)` of `a.R` other than the WAL area's root, the invariants, the spine

@@ -227,6 +227,33 @@ def memberSlice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : Lis
       ghostMapAuth rev 1 (∅ : GMap w64 Unit) ∗ ghostMapAuth reg 1 (∅ : GMap Loc MemStorNamesRec)) ∗
     idPfxTok gen (idPfxOf (W16 (uint.Z id))))
 
+/-- **Member `id`'s slice at any incarnation key** (B4 S3, `notes/etcd-crash-b4.md` §3.1): `memberSlice` at the
+key `(pfx, n)` of its prefix `pfx` (a first start's `n = 0`; a first start after crashes of earlier first starts, a
+fresh key `idIncarnation_alloc` gave), and its prefix's names or its prefix's facts' invariant (`idPfxInv`, once an
+earlier generation allocated it from the token). -/
+def memberSliceK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
+    (cnt wn fs gen : GName) (n : Nat) (x : GName) (γs : srvApi.KVSNames) (cok rev reg : GName) (id : w64) :
+    IProp GF :=
+  iprop(((idPfxOf (W16 (uint.Z id)), n) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
+      idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), n) x ∗
+      (nodeBootG γ.cl srvClusterN ps ctxs id bl ∗ raftState γ.cl id RaftState.init ∗
+        nodeVacant γ.cl id) ∗
+      ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit)) ∗
+    idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), n) ∗
+    (srvApi.newServerStoreFreshA (GF := GF) γs ∗ ghostMapAuth cok 1 (∅ : GMap w64 mvcc.Log) ∗
+      ghostMapAuth rev 1 (∅ : GMap w64 Unit) ∗ ghostMapAuth reg 1 (∅ : GMap Loc MemStorNamesRec)) ∗
+    (idPfxTok gen (idPfxOf (W16 (uint.Z id))) ∨ idPfxInv gen (idPfxOf (W16 (uint.Z id)))))
+
+/-- `memberSlice` is `memberSliceK` at the first key, with the prefix's token. -/
+theorem memberSlice_K (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
+    (cnt wn fs gen : GName) (x : GName) (γs : srvApi.KVSNames) (cok rev reg : GName) (id : w64) :
+    memberSlice (GF := GF) γ ps ctxs bl cnt wn fs gen x γs cok rev reg id ⊢
+      memberSliceK γ ps ctxs bl cnt wn fs gen 0 x γs cok rev reg id := by
+  unfold memberSlice memberSliceK
+  iintro ⟨Ha, Hw, Hs, Ht⟩
+  iframe Ha Hw Hs
+  ileft; iexact Ht
+
 /-- **The cluster's part of the allocation, for a cluster of any size, over the global ghost state**
 (D7, `notes/etcd-dist-plan.md`: what the deployment's start allocates once; no heap): each member's
 store names, certificate and revisions' maps and storage registry (`newServerNames_allocL`), then the
@@ -357,10 +384,53 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
+/-- **A prefix's facts' invariant, from its names or itself** (B4 S3: `memberSliceK`'s prefix row). -/
+theorem idPfxInv_of_tokOrInv (gen : GName) (p : w64) (E : CoPset) :
+    ⊢ idPfxTok (GF := GF) gen p ∨ idPfxInv gen p ={E}=∗ idPfxInv gen p := by
+  iintro (Ht | #Hpi)
+  · iapply (idPfxInv_alloc gen p E) $$ Ht
+  · imodintro; iexact Hpi
+
 /-- **A member's `memberBoot` from the cluster's facts and its slice** (D7: a member's boot, on its own
 machine; `memberBoot_of` over `clusterFacts` and `memberSlice`): with `proto.Marshal`'s contract at its
 heap (`nodeBoot_of_G`), its prefix's facts' invariant allocated here (`idPfxInv_alloc`). At any mask `E`
 (P4-20): it only allocates. -/
+theorem memberBoot_of_sliceK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
+    (reg : GName) (issued cnt wn fs gen : GName) (γk : KVNames)
+    (Φs : w64 → w64 → List w8 → GName → IProp GF)
+    (id : w64) (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (cok rev : GName) (x : GName)
+    (Hx : x = γs.slog)
+    (Hiss : γk.ids.issued = issued) (Hwn : γk.ids.wn = wn) (Hfs : γk.ids.fs = fs)
+    (Hgen : γk.ids.gen = gen) (Hc0 : γk.c0 = W64 0)
+    (Hch : γk.ch0 = apply.alarmChain false false false) (Hlog : γk.log0 = [[], []])
+    (Hvs : γ.vs = ps) (cmp : Bool) (Hkc : γk.cmp = cmp)
+    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
+    (Hklg : γk.lm = lm) (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps)
+    (hpo : kvPfxOk γk)
+    (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
+    (Hns : ¬ clusterNoSnap γ.cl) (n : Nat) (E : CoPset := ⊤) :
+    ⊢ bootMarshal ps ctxs bl -∗ clusterFacts γ γk issued cnt wn fs gen -∗
+      memberSliceK γ ps ctxs bl cnt wn fs gen n x γs cok rev reg id ={E}=∗
+      ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
+        ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
+        memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd false) cmp) Φs id cmp
+          lm := by
+  letI := srvAnyStor (GF := GF)
+  rw [clusterFacts, kvInvM_false]
+  iintro #Hm #Hf Hs
+  icases Hf with ⟨#Hsrl, #Hcl, #H0, #Hpm, #Hrc, #Hkv⟩
+  iunfold memberSliceK at Hs
+  icases Hs with ⟨⟨Hp, Hkf, ⟨Hnb, Hrs⟩, Hsd⟩, Hw, ⟨Hi, Hc, Hr, Hg⟩, Ht⟩
+  imod (idPfxInv_of_tokOrInv gen (idPfxOf (W16 (uint.Z id))) E) $$ Ht with #Hpi
+  ihave Hnb' : nodeBoot γ.cl srvClusterN ps ctxs id $$ [Hnb]
+  · iapply (nodeBoot_of_G γ.cl srvClusterN ps ctxs id bl)
+    iframe Hnb Hm
+  iapply (memberBoot_ofK γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen
+    Hc0 Hch Hlog Hvs cmp Hkc lm hrun Hklg hpfx hpo HΦ Hns n) $$ Hsrl Hcl H0 Hpm Hrc Hkv [Hp Hkf Hnb' Hrs Hsd]
+    Hw Hg Hi Hc Hr Hpi
+  iframe Hp Hkf Hnb' Hrs Hsd
+
+/-- **A member's `memberBoot` from its first slice** (`memberBoot_of_sliceK` at the first key). -/
 theorem memberBoot_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
     (reg : GName) (issued cnt wn fs gen : GName) (γk : KVNames)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -381,20 +451,10 @@ theorem memberBoot_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
         memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd false) cmp) Φs id cmp
           lm := by
-  letI := srvAnyStor (GF := GF)
-  rw [clusterFacts, kvInvM_false]
   iintro #Hm #Hf Hs
-  icases Hf with ⟨#Hsrl, #Hcl, #H0, #Hpm, #Hrc, #Hkv⟩
-  iunfold memberSlice at Hs
-  icases Hs with ⟨⟨Hp, Hkf, ⟨Hnb, Hrs⟩, Hsd⟩, Hw, ⟨Hi, Hc, Hr, Hg⟩, Ht⟩
-  imod (idPfxInv_alloc gen (idPfxOf (W16 (uint.Z id))) E) $$ Ht with #Hpi
-  ihave Hnb' : nodeBoot γ.cl srvClusterN ps ctxs id $$ [Hnb]
-  · iapply (nodeBoot_of_G γ.cl srvClusterN ps ctxs id bl)
-    iframe Hnb Hm
-  iapply (memberBoot_of γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen
-    Hc0 Hch Hlog Hvs cmp Hkc lm hrun Hklg hpfx hpo HΦ Hns) $$ Hsrl Hcl H0 Hpm Hrc Hkv [Hp Hkf Hnb' Hrs Hsd]
-    Hw Hg Hi Hc Hr Hpi
-  iframe Hp Hkf Hnb' Hrs Hsd
+  iapply (memberBoot_of_sliceK γ ps ctxs bl reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen
+    Hc0 Hch Hlog Hvs cmp Hkc lm hrun Hklg hpfx hpo HΦ Hns 0 E) $$ Hm Hf
+  iapply memberSlice_K $$ Hs
 
 /-- **A member's `memberBootOn` from the cluster's facts and its slice, auth on** (F7 S2, 2026-11-26;
 `memberBoot_of_slice`'s, over `memberBootOn_ofMC`): the facts at `on = true` (`kvInvOn`), no compactor

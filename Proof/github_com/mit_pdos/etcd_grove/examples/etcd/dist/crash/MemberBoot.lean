@@ -73,12 +73,13 @@ def memberClOk (C : MemberCl) : Prop :=
 /-- **P3: a generation's boot** (design §4.3, row "boot of any gen"; kvnet's `kvGen_boot` without the keep, which
 the run fills: `memberKeepInv`). From the boot log's marshalling (`bootMarshal`, per heap: the program's package
 initialization gives it) and the generation's `memberGen`, an update to `NewServer`'s ghost rows:
-* a first start (`memberFirst`): `memberBoot` at the member's raft names with its registry name `r`, auth off,
-  no compaction, lease mode `.none`, and the WAL area fresh (`wal.bootRes cfg`);
+* a first start (`memberFirstL`): `memberBoot` at the member's raft names with its registry name `r`, auth off,
+  no compaction, lease mode `.none`, and the member's areas with a first start's leftovers (`wal.bootResLeftD cfg`;
+  B4 S3, 2026-12-04: until then a first start's fresh areas, `wal.bootRes cfg`, at the prefix's first key);
 * a restart (`memberRestart`): `memberRestartBoot` at the restarted names `ρ` (`restartNames ρo ρ`) of the
   incarnation `ρo` that wrote the files, and the image the crash left (`srvCrashImage`);
 in both, the KV names agree with the cluster's (`kvCongr`).
-To be proved from `memberBoot_of_slice` (`etcdstart/AllocN.lean:360`) and `memberRestartFacts_alloc`
+To be proved from `memberBoot_of_sliceK` (`etcdstart/AllocN.lean`) and `memberRestartFacts_alloc`
 (`etcdstart/Restart.lean:226`); proved as `memberGen_boot_law_holds` (`MemberBootHolds.lean`, P3-2). The restart
 case's `kvCongr ρ.rd.kv C.γk` comes from `memberRestart`'s `⌜kvCongr ρo.rd.kv C.γk⌝` (`restartNames` keeps it),
 which the crash laws give from the keeps' `kvCongr k.ρo.rd.kv C.γk` (`memberKeepR`), which the keep
@@ -93,7 +94,7 @@ abbrev memberGen_boot.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   ⊢ bootMarshal C.ps C.ctxs C.bl -∗ memberGen C cfg id ={⊤ \ ↑memberCrash.memberGenN}=∗
     (∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (r : GName),
         ⌜kvCongr ρ.rd.kv C.γk⌝ ∗
-        etcdstart.memberBoot { C.γ with reg := r } C.ctxs ρ E₀ Φs id false .none ∗ wal.bootRes cfg) ∨
+        etcdstart.memberBoot { C.γ with reg := r } C.ctxs ρ E₀ Φs id false .none ∗ wal.bootResLeftD cfg) ∨
     (∃ (ρo ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF)
         (γ' : SrvRaft),
         ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ restartNames ρo ρ ∧ kvCongr ρ.rd.kv C.γk⌝ ∗

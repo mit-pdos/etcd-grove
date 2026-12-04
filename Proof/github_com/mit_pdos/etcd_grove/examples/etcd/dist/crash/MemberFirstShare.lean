@@ -141,6 +141,7 @@ theorem memberFirst_of_share_law_holds [GoGlobalContext] [lctx : GoLocalContext]
   · isplitl []
     · iexact Hcf
     ileft
+    iapply memberFirst_L
     unfold memberFirst
     iexists xsOf d.ids c.idx (idPfxOf (W16 (uint.Z (d.ids.getD i (W64 0))))), c.idx (d.ids.getD i (W64 0)),
       c.cok (d.ids.getD i (W64 0)), c.rev (d.ids.getD i (W64 0)), c.reg (d.ids.getD i (W64 0))

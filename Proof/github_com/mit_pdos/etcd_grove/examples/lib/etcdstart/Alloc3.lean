@@ -104,7 +104,7 @@ theorem srvRdCtxInv_reg (γ : SrvRaft) (r : GName) (issued : GName) :
 cluster's names `γ` with the member's own storage registry `reg` (2026-10-27, the server port: the
 server's `SrvRaft` names one registry, and each member's `bootstrap` joins its own; the cluster's
 invariants do not read it, so they hold at `{γ with reg}` as at `γ`). -/
-theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (reg : GName)
+theorem memberBoot_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (reg : GName)
     (issued cnt wn fs gen : GName) (γk : KVNames) (Φs : w64 → w64 → List w8 → GName → IProp GF)
     (id : w64) (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (cok rev : GName) (x : GName)
     (Hx : x = γs.slog)
@@ -121,17 +121,17 @@ theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (re
     (hpo : kvPfxOk γk)
     (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
     -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode
-    (Hns : ¬ clusterNoSnap γ.cl) :
+    (Hns : ¬ clusterNoSnap γ.cl) (n : Nat) :
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
       kvInv ⟨γ, [], W64 0⟩ γk -∗
-      ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
-        idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
+      ((idPfxOf (W16 (uint.Z id)), n) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
+        idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), n) x ∗
         (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
           nodeVacant γ.cl id) ∗
         ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit)) -∗
-      idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), 0) -∗
+      idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), n) -∗
       ghostMapAuth reg 1 (∅ : GMap Loc MemStorNamesRec) -∗
       srvApi.newServerStoreFreshA γs -∗ ghostMapAuth cok 1 (∅ : GMap w64 mvcc.Log) -∗
       ghostMapAuth rev 1 (∅ : GMap w64 Unit) -∗
@@ -144,7 +144,7 @@ theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (re
   subst Hx
   iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv ⟨Hp, #Hkf, Hnb, Hsd⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi
   ihave #Hkv' := kvInv_reg γ reg γk $$ Hkv
-  imod (srvMemberBoot_alloc (GF := GF) { γ with reg := reg } cnt γk id cok
+  imod (srvMemberBoot_allocK (GF := GF) { γ with reg := reg } cnt γk id cok n
     (fun h => hpfx (Hklg.symm.trans h)) hpo) $$ Hkv' Hp
     [Hwt0] with ⟨%ρ, %Hρ, #Hkvρ, Hsh, Hnk, Hwt⟩
   · rw [Hwn]; iexact Hwt0
@@ -183,6 +183,47 @@ theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (re
   iunfold idNoZero
   rw [hiss', Hiss]
   iexact H0
+
+/-- **`memberBoot` from the allocations, at the prefix's first key** (`memberBoot_ofK` at the incarnation `0`). -/
+theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (reg : GName)
+    (issued cnt wn fs gen : GName) (γk : KVNames) (Φs : w64 → w64 → List w8 → GName → IProp GF)
+    (id : w64) (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (cok rev : GName) (x : GName)
+    (Hx : x = γs.slog)
+    (Hiss : γk.ids.issued = issued) (Hwn : γk.ids.wn = wn) (Hfs : γk.ids.fs = fs)
+    (Hgen : γk.ids.gen = gen)
+    (Hc0 : γk.c0 = W64 0)
+    (Hch : γk.ch0 = apply.alarmChain false false false) (Hlog : γk.log0 = [[], []])
+    (Hvs : γ.vs = ps) (cmp : Bool) (Hkc : γk.cmp = cmp)
+    -- (lease-mono3, 2026-11-06, Scope §1) the cluster's lease mode `lm`; (step 2, 2026-11-14;
+    -- until then `lm ≠ .revocable`) in the revocable mode the member's prefix one of the cluster's
+    -- grant prefixes, which meet their condition (`kvPfxOk`)
+    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
+    (Hklg : γk.lm = lm) (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps)
+    (hpo : kvPfxOk γk)
+    (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
+    -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode
+    (Hns : ¬ clusterNoSnap γ.cl) :
+    ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
+      idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
+      srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
+      kvInv ⟨γ, [], W64 0⟩ γk -∗
+      ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
+        idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
+        (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
+          nodeVacant γ.cl id) ∗
+        ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit)) -∗
+      idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), 0) -∗
+      ghostMapAuth reg 1 (∅ : GMap Loc MemStorNamesRec) -∗
+      srvApi.newServerStoreFreshA γs -∗ ghostMapAuth cok 1 (∅ : GMap w64 mvcc.Log) -∗
+      ghostMapAuth rev 1 (∅ : GMap w64 Unit) -∗
+      -- (etcd-dist D7) its prefix's generators' facts, on its machine
+      idPfxInv gen (idPfxOf (W16 (uint.Z id))) ==∗
+      ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
+        ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
+        memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd false) cmp) Φs id cmp
+          lm :=
+  memberBoot_ofK γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen Hc0 Hch Hlog
+    Hvs cmp Hkc lm hrun Hklg hpfx hpo HΦ Hns 0
 
 /-- **The cluster's ghost state, from the peers' unregistered HTTP protocols** (`alloc3`'s
 allocation, on the start bundles' pieces; until hub step 7's steps 7-8 also used directly by the

@@ -782,7 +782,8 @@ def memberKeep (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
 
 /-- **B4, the boot phases before raft's durability** (named hypothesis): a crash of a first generation (before
 `newRaftNode` allocates raft's durability, or with an unsaved first `Save`) leaves a data directory from
-which the next generation starts as a first one (`memberFirst`, with T3's leftovers); (P4-5) a crash of a
+which the next generation starts as a first one (`memberFirstL`, with T3's leftovers; B4 S3, 2026-12-04: until
+then `memberFirst`, which a crash past `TouchDirAll` falsifies, F1 of `notes/etcd-crash-b4.md`); (P4-5) a crash of a
 restart before `newRaftNode` (the keep slot's `.restart false _`: raft's state not yet in `rnDurInvK`) leaves the
 image it started from, from which the next generation restarts (`memberRestart`; the issue record's crash rest
 for the restart's prefix generators, as T7's restart case). Needs T3 and T8's boot (kvnet's `kd_boot_choose`). -/
@@ -796,7 +797,7 @@ abbrev memberFirstCrash.law [HasExt idIssueExt] (C : etcd_dist.MemberCl)
       crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
       osInv (L := L') ={⊤}=∗
-      iprop(etcd_dist.memberFirst (hG := ⟨G, etcd_dist.atCtx L'⟩) C cfg id ∨
+      iprop(etcd_dist.memberFirstL (hG := ⟨G, etcd_dist.atCtx L'⟩) C cfg id ∨
         etcd_dist.memberRestart (hG := ⟨G, etcd_dist.atCtx L'⟩) C id cfg.DataDir'))
 
 end keep

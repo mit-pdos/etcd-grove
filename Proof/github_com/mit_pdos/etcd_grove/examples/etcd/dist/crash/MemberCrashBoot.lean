@@ -317,7 +317,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           imod lc_fupd_elim_later (E := ⊤ \ ↑memberCrash.memberGenN) $$ Hl1 Hg with Hg
           imod (hboot ⟨fl, lctx, ev, nh, gs, th, cr⟩ Hcok) $$ Hmarsh Hg with Hb
           -- P4's remaining goal (P4-21): per arm of P3's boot, the keep slot (first start: `srvKeepFirst_alloc`
-          -- from `memberBoot`'s raft state, vacancy and snapshot map and `wal.bootRes`; restart:
+          -- from `memberBoot`'s raft state, vacancy and snapshot map and `wal.bootResLeftD`; restart:
           -- `srvCrashImage_splitK` then `srvKeepRestart_alloc` at the key `srvKeyR ρo γm D`, `srvKeyR_at`), the
           -- slot closed at its booted arm (`£ 1 ∗ token γb`), then `hNS` at the arm and `isServerBuiltC_of_gapK`
           icases Hb with (⟨%ρ, %E₀, %Φs, %r, %Hkc, Hmb, Hwb⟩ | Hb)
@@ -428,8 +428,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             · iapply context.isClosedchanInit_of_init
               iPkgInit
             -- the WAL's fresh slot and the keep slot at the configuration's data directory
-            iunfold wal.bootResK at Hwbk
-            icases Hwbk with ⟨-, Hwa, Hda⟩
+            iunfold wal.bootResLeftK at Hwbk
+            icases Hwbk with ⟨-, Hwa⟩
             rw [← hdd]
             -- `NewServer` by the crash-aware law's fresh arm, at auth off and no compaction, the key `srvKeyF ρ`
             -- (P4-31) the law at the ambient instance `hG` (`atCtx ⟨fl, lctx, …⟩` is it only up to unfolding, which the
@@ -484,7 +484,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                       Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
                       CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
                     (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
-            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hreg Hwa Hda Hva Hph Hlh Hls]
+            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hreg Hwa Hva Hph Hlh Hls]
             · iunfold bootPremiseDist at Hbp
               subst hcfgv
               -- (P4-30) framed one by one (a bare `iframe` on this context does not finish)
@@ -520,16 +520,14 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 iExactEq Hsls'; rfl
               isplitl [Hreg]
               · iunfold memStorRegAuth; iExactEq Hreg; rfl
-              isplitl [Hwa Hda Hva Hph]
+              isplitl [Hwa Hva Hph]
               · isplitr
                 · ipureintro; rfl
-                isplitl [Hwa Hda]
-                · iunfold wal.bootResK
+                isplitl [Hwa]
+                · iunfold wal.bootResLeftK
                   isplitr
                   · ipureintro; exact hwd
-                  isplitl [Hwa]
-                  · iExactEq Hwa; rfl
-                  iExactEq Hda; rfl
+                  iExactEq Hwa; rfl
                 isplitl [Hva]
                 · iexact Hva
                 isplitr
