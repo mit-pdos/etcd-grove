@@ -230,6 +230,16 @@ theorem bootPend_ne_full (γ : Cluster) (k : Nat) (m : Membership) :
   rw [← List.take_append_drop k γ.bootVoters] at hnd
   exact (List.nodup_append.1 hnd).2.2 _ hin' _ hd rfl
 
+/-- (2026-12-04, session bp9) **The whole bootstrap log's simple membership is not boot-pending**, its
+voters distinct: `bootPend_ne_full` at a membership given by its voters (the trace check's `tcMem`). -/
+theorem bootPend_not_full (γ : Cluster) (k : Nat) (vs : List w64) :
+    γ.bootVoters = vs → vs.Nodup → ¬ bootPend γ k (Membership.simple (GMap.listToSet vs)) := by
+  intro hv hnd hp
+  subst hv
+  apply bootPend_ne_full γ k _ hnd hp
+  unfold bootPfx
+  rw [← γ.bootVoters_length, List.take_length]
+
 instance confView_persistent (γ : Cluster) (a : Nat) (m : Membership) :
     Persistent (confView (GF := GF) γ a m) := by
   unfold confView; infer_instance
@@ -273,6 +283,20 @@ theorem nodeConfig_confAt (n : NodeH) (γ : Cluster) (N : Namespace) (v : Config
     · iframe H; ileft; iexact Hc
     · iexact Hc
   · exact absurd Hp.1 (by omega)
+
+/-- (2026-12-04, session bp9) **A node's view that is not boot-pending is the cluster's configuration**
+at its applied index (`nodeConfig_confView`, its second case refuted). -/
+theorem nodeConfig_confAt_notPend (n : NodeH) (γ : Cluster) (N : Namespace) (v : ConfigView) :
+    ¬ bootPend γ v.applied v.membership →
+    nodeConfig (GF := GF) n γ N v ⊢ nodeConfig n γ N v ∗ confAt γ v.applied v.membership := by
+  intro hb
+  unfold nodeConfig confView
+  iintro ⟨H, #Hc⟩
+  icases Hc with (#Hc | ⟨%Hp, -⟩)
+  · isplitl [H]
+    · iframe H; ileft; iexact Hc
+    · iexact Hc
+  · exact absurd Hp hb
 
 end apiHeap
 
