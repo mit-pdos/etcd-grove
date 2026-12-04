@@ -154,7 +154,10 @@ dropped; `walFilesR` and `walAreaBlankA` are unchanged.) Docstring sentence adde
 crash in `Create`'s rename-to-fsync window or its error-after-rename arm) with the data directory's pre-`Create`
 leftovers: `Exist` true takes the blank-WAL path above (`Discard` needs no durable name), `Exist` false the fresh one
 over a pre-`Create` `db`, whose `Create` removes a `wal.tmp` (a `wal.broken.*` stays, as after a fresh start's
-`cleanupWAL`)."
+`cleanupWAL`)." (B4 S18, 2026-12-04, docstring only, caveat 3 of `notes/axiom-review/b4-bootstrap-dist-three-case.md`,
+verdict SOUND WITH CAVEATS) "or its error-after-rename arm" became "or after one of its two error-after-rename arms:
+`cleanupWAL`'s, which moves the WAL aside to `wal.broken.*`, and `renameWAL`'s `OpenDir` failure after a successful
+rename (`wal.go:376-379`), which `Create` returns before the `cleanupWAL` defer is installed, leaving the WAL at `dir`".
 
 ### 2.1 `bootstrap.wp_proof_dist` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean:77`)
 
