@@ -310,6 +310,25 @@ abbrev memberBackend.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
             memberCrash.memberDurOut (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ id k.νk S σ l ∗
             memberImageRowsR (hG := ⟨G, etcd_dist.atCtx L'⟩) k cfg.DataDir' σ i A D m
 
+/-- (B4 S24, 2026-12-04, etcd-grove-03's decision 2) **T10's law at a first start's crash, first phase only**
+(`memberBackend.law`'s first phase, without the second, which needs raft's durable outputs a crash before raft's
+durability moved does not have): from the backend keep `KeepB` at the old generation `L`, its `crashed` and the crash
+rest before any file was taken, the inode `i0` the crashed tree names `db` in the snapshot directory `k.J`, taken
+out of the crash rest; the file at the new generation durable at some data `D'`; and
+back, the old generation's shared mode on the run's roots and its claim on the name `db` (for the data directory's
+crash, which reads `k.J`'s other names). Proved for both backend keeps (`BackendKeep.lean`: `memberBackendF_law_KeepB`,
+`memberBackendF_law_KeepBc`). -/
+abbrev memberBackendF.law (KeepB : GooseLocalGS GF → SrvKN GF → IProp GF) : Prop :=
+  ∀ (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q : OsState → OsState → Prop),
+    (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
+    ⊢ KeepB L k -∗ crashed (hC := L.goose_crashGS) -∗
+      crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
+      ∃ (i0 : Ino) (D' : Data), ⌜V'.now.entry k.J go!"db" = some (.file i0)⌝ ∗
+        crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [i0] false V' ∗
+        fileHoldsMDur (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 D' ∗
+        osSharedInv (L := etcd_dist.atCtx L) k.h.R ∗
+        ∃ h : NamesH, osNames (L := etcd_dist.atCtx L) k.J (.only [go!"db"]) (DFrac.own 1) h
+
 end keep
 
 end bkImage

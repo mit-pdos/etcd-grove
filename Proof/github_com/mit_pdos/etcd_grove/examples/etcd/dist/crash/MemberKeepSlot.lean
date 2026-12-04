@@ -404,13 +404,15 @@ abbrev memberFirstCrashR.law (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.ser
   memberFirstCrash.law C cfg id (memberKeepRF C cfg id KeepB KeepBc) Q
 
 /-- **B4-F from its `n = false` case** (B4 S6): the `n = true` case is `memberFirstCrash_firstT_law_holds` (the
-phase rule gives `s = e = true`). -/
+phase rule gives `s = e = true`). (B4 S24) With the backend's first-phase law `memberBackendF.law` (proved for both
+keeps), which F0's case `e = true` is to take the `db` file from (unused until F0 is proved). -/
 theorem memberFirstCrashF_law_holds (C : etcd_dist.MemberCl)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (Q : OsState → OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
     (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (hB : bkImage.memberBackend.law cfg id KeepB)
+    (_hBF : bkImage.memberBackendF.law KeepB)
     (hF0 : memberFirstCrashF0.law C cfg id KeepB KeepBc Q) :
     memberFirstCrashF.law C cfg id KeepB KeepBc Q := by
   intro L L' V' hL hL'

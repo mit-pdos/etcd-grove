@@ -4,6 +4,27 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
+## START HERE (S24, agent B4-S24, 2026-12-04; S23 below)
+
+- **Task 3 (done, built in targeted build of c2c855e231, see last commit):** the slot's `.first false` row (`SrvKeep.lean`)
+  now holds `h.dir = srvWalDirOf dd ∧ InArea h.r h.dir "wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R`.
+  The root membership had no source in `walAreaFreshA`: `memberAreasLeft0`/`memberAreasFresh0` (`BootLeftS.lean`) now
+  carry `⌜(a.r, a.jr) ∈ a.R⌝` (from `etcdWalAreas`' `hrj`, `WalAreas.lean`; re-given by `memberAreas_crashLeft` from its
+  `hr`); `wal_bootResLeftD_splitK` gives the five facts. `memberSlotIds` already had snapLoc/idPfxOk/idPfxInv/nodeBootG.
+- **Task 1 (done, same build):** `dataSubRow e q ms` (`SrvKeep.lean`): `dataSubClaims` at `e = false`; at `e = true` the
+  `js` claim is `.except ["db"]`. `dataKeepF` uses it; `e = false` sites rewrite with `dataSubRow_false`. Packet §3
+  entry still to write (statement of `hNS`'s obligation at `.first false _ true` changed).
+- **Task 2 (written, NOT BUILT, WIP commit):** `bkImage.memberBackendF.law KeepB` (`BackendImage.lean`, after
+  `memberBackend.law`): `KeepB L k ∗ crashed ∗ crashRest [] false ⊢ ∃ i0 D', ⌜V'.now.entry k.J "db" = file i0⌝ ∗
+  crashRest [i0] false ∗ fileHoldsMDur (L') i0 D' ∗ osSharedInv (L) k.h.R ∗ ∃ h, osNames (L) k.J (.only ["db"]) 1 h`;
+  proofs `memberBackendF_law_KeepB`/`_KeepBc` (`BackendKeep.lean`, copies of the first phases); new unused hypothesis
+  `_hBF` of `memberFirstCrashF_law_holds`, passed in `EtcdBootCOff.lean`. Next: targeted build of `EtcdBootCOff`.
+- **Decision 2's `k.Dn` bound looks false in Lean:** `KeepB`'s crash gives `D' ∈ {Dl, Dn}` of `cmtInvKc`'s own body,
+  unrelated to `k.Dn`, so a row bound on `k.Dn` does not bound `D'` (for `dbLeft`'s `blank = false` arm). Also check in
+  Go whether the backend gets buckets (membership) committed before `wal.Create` (would make `dbLeft`'s ∅/meta-only
+  arm false of Go). For the coordinator.
+- **Not started:** F0 at `e = false`; no full build, no tcb/tier check this session. Last full build: S23's.
+
 ## START HERE (S23, agent B4-S23, 2026-12-04; S22 below)
 
 - **Built (targeted, fk-lean1 pin 8ca9):** `memberAreas_crashLeft` (`P/MemberWalBoot.lean`, no sorry): from the slot's
