@@ -998,3 +998,9 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmResponse__PbModelSize.lean Al
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeInfo__PbModelAppend.lean DowngradeInfo.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeInfo__PbModelSize.lean DowngradeInfo.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeInfo__PbModelSize.lean DowngradeInfo.PbModelSize.specOwned 1
+# SnapshotResponse (Header, uint64 RemainingBytes, bytes Blob, string Version): LeaseGrantResponse's nested argument,
+# unchanged (its files with TTL the bytes Blob, held as PutRequest's Key: Append takes its slice; the Header frozen,
+# its Size recomputing from the sub-message's cached size only under its witness) (batch I).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotResponse__PbModelAppend.lean SnapshotResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotResponse__PbModelSize.lean SnapshotResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotResponse__PbModelSize.lean SnapshotResponse.PbModelSize.specOwned 1
