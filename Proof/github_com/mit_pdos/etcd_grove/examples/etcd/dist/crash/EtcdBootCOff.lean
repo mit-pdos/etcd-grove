@@ -101,7 +101,7 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
         etcdCQ := fun boot c i =>
     memberCrash.memberGenS_crash_law_holds _ _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) (hB4 boot c i)
       (bkImage.memberBackend_law_KeepB _ _) (bkImage.memberBackend_law_KeepBc _ _)
-  obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
+  obtain ⟨boot, Hbf, Henv, Hexp, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   obtain ⟨ha, hlm, hcmp⟩ := Hcls
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hV := etcd_putget_dist.wenv_nonempty (GF := etcdDistGF) mvcc.api.mvccApi_names_nonempty_law_holds

@@ -44,12 +44,19 @@ open github_com.mit_pdos.etcd_grove.examples.lib.remote
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk GooseGlobalGS.gooseInvGS
 
+/-- (#89 step 3) **M1's workloads need no lease to survive**: KV workloads only (kind `0`), none of which
+`needsNoExpiry` (kinds `6`, `8`), so the full statement's interim premise `Hexp` holds vacuously. -/
+theorem kvOnly_noExpiry {d : Deployment} (h : KvOnly d) :
+    (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry := by
+  rintro ⟨w, hw, hn⟩
+  simp [Workload.needsNoExpiry, h w hw] at hn
+
 /-- **M1 is the full statement with one more premise**: `etcd_safe_nocrash` implies
 `etcd_kv_safe_nocrash`. The proof applies the full statement to M1's arguments and drops the scope, so it
 fails to compile if the two statements differ in anything but `Hscope`. -/
 theorem etcd_kv_safe_nocrash_of_full (H : etcd_robust_nocrash.spec) : etcd_kv_safe_nocrash.spec := by
   intro _ _ _ _ _ d _Hscope boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips
-  exact H d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips
+  exact H d boot Hbf Henv (kvOnly_noExpiry _Hscope.1) σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips
 
 /-- **The machines' boot WPs, for a well-formed deployment of M1's scope**: `EtcdBootNC` with the scope
 `KvOnly d ∧ d.cfg.auth = false` as one more hypothesis. -/
@@ -80,7 +87,7 @@ theorem etcd_kv_safe_nocrash_of_boot (HS : EtcdKvBootNC) : etcd_kv_safe_nocrash.
   by_cases Hd : d.WellFormed
   · exact Net.robust_of_distBootILT (GF := etcdDistGF) d.addrs (machines d σs σc σn) g
       etcdThreads etcdSteps 0 (Nat.zero_le _) HI
-      (fun _ hb => HS d Hd Hscope σs σc σn ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips hb)
+      (fun _ hb => HS d Hd Hscope σs σc σn ⟨boot, Hbf, Henv, kvOnly_noExpiry Hscope.1, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips hb)
       ⟨Hd.addrs.1, Hd.addrs.2, Hnet.1, Hnet.2⟩ hfresh hg hl
   · refine Net.robust_of_distBootILT (GF := etcdDistGF) [] (machines d σs σc σn) g
       etcdThreads etcdSteps 0 (Nat.zero_le _) HI
@@ -310,7 +317,7 @@ end shares
   `kvNodePre` (`kvNodeBoot`), built from the members' address facts and its address's `remoteAddr`. -/
 theorem etcdKvBootNC_holds : EtcdKvBootNC := by
   intro gctx lctx sem srvA clA d Hd Hscope σs σc σn Hp Hfips G hb
-  obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
+  obtain ⟨boot, Hbf, Henv, -, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hsl : (servers d σs).length = d.members.length := by simp [servers, Hσs.1]
   iintro Hs

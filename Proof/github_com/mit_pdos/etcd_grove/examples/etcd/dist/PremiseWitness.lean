@@ -26,8 +26,8 @@ P12's lemmas, for every deployment or the run's environment (#50):
   (Go's `WellFormed` checks it); `witnessMemberσ` is `memberState`'s (`witnessMemberσ_eq`).
 - `clientStates n`, `clientStates_start`: `ClientStart` of any number of `witnessClientσ` machines.
 - `initGlobal`, `robustStart_nocrash`, `robustStart_crash`: `Robust`'s antecedents at those start states.
-- `etcdEnv_iff`, `etcdEnv_of`: at a deployment with no `AuthLease`/`LeaseCatchup` workload, `EtcdEnv` is
-  exactly the opaque environment propositions below (its `noExpiry` and `peerRequests` hold).
+- `etcdEnv_iff`, `etcdEnv_of`: `EtcdEnv` is exactly the opaque environment propositions below (its
+  `peerRequests` holds).
 - `godebugFips140Off_unset`: `Hfips` holds when the variable is unset; `fsRoots_env_unset`: `HEnv` (and
   the `GRPC_BINARY_LOG_FILTER` premise) hold of machines whose files start as `fsRoots`, whose environment is empty.
 - `witnessDeployment` (the witness member, one KV workload, two client machines; its `BootFacts`
@@ -332,23 +332,21 @@ theorem robustStart_crash [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctio
 
 /-! ## `EtcdEnv` -/
 
-/-- **`EtcdEnv` is the opaque environment propositions**, at a deployment with no workload that needs
-no lease to expire: its `noExpiry` and `peerRequests` fields hold. -/
-theorem etcdEnv_iff (d : Deployment) (h : ∀ w ∈ d.workloads, w.needsNoExpiry = false) :
+/-- **`EtcdEnv` is the opaque environment propositions** (its `peerRequests` field holds; #89 step 3,
+2026-12-04: until then at a deployment with no workload that needs no lease to expire, for its
+`noExpiry` field, now the statements' separate premise `Hexp`). -/
+theorem etcdEnv_iff (d : Deployment) :
     EtcdEnv d ↔ (authRecordsFit ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ storage.diskOk ∧
       leasePeersOk) := by
   constructor
   · intro he; exact ⟨he.authRecords, he.underQuota, he.repliesFit, he.disk, he.leasePeers⟩
   · rintro ⟨h1, h2, h3, h4, h5⟩
-    refine ⟨h1, h2, h3, h4, h5, ?_, trivial⟩
-    rintro ⟨w, hw, hn⟩
-    rw [h w hw] at hn
-    exact absurd hn (by decide)
+    exact ⟨h1, h2, h3, h4, h5, trivial⟩
 
-theorem etcdEnv_of (d : Deployment) (h : ∀ w ∈ d.workloads, w.needsNoExpiry = false)
+theorem etcdEnv_of (d : Deployment)
     (h1 : authRecordsFit) (h2 : apply.backendUnderQuota) (h3 : grpcRepliesFit) (h4 : storage.diskOk)
     (h5 : leasePeersOk) : EtcdEnv d :=
-  (etcdEnv_iff d h).2 ⟨h1, h2, h3, h4, h5⟩
+  (etcdEnv_iff d).2 ⟨h1, h2, h3, h4, h5⟩
 
 /-! ## The run's environment variables -/
 

@@ -13,7 +13,7 @@ workload is `auth` or `authLease`):
   (the orchestrator's arm `MainReadyAuth`, the principal machines' `NodeMainAuth`);
 - `[authLease]` (F7, option "(fork)"): `etcdAuthLeaseBootNC_holds`, by its start `etcd_startAuthLease` (auth on at
   the revocable lease mode) and the same machines' boots (the orchestrator's arm `RunAuthLease`; the members' at
-  `.revocable`, whose premise `EtcdEnv`'s `noExpiry` gives: `lmOf_auth_revocable`).
+  `.revocable`, whose premise the interim `Hexp` gives: `lmOf_auth_revocable`).
 -/
 module
 
@@ -82,15 +82,15 @@ theorem etcdBootNC_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = false))
 /-- **The well-formed deployments boot**, by class (§27.2-27.4): the net extension's registry (`netProto_alloc`),
 then the full start (`etcd_start` with auth off, `etcd_startAuth` for `[auth]`, F7 S14, `etcd_startAuthLease` for
 `[authLease]`, F7 fork: the remote names `ρ` and every machine's share `startShares`), then each machine's boot WP
-from its share: a member's by `server.member_boot_dist` at the lease mode `lmOf d` (its premises from `EtcdEnv`'s
-`noExpiry`, `lmOf_mono_noExpiry`, and `lmOf_auth_revocable`), an orchestrator's by `orchBoot` and a client machine's by
+from its share: a member's by `server.member_boot_dist` at the lease mode `lmOf d` (its premises from the interim
+premise `Hexp`, `lmOf_mono_noExpiry`, and `lmOf_auth_revocable`), an orchestrator's by `orchBoot` and a client machine's by
 `nodeBoot` (the dispatch's shares at the Go index, `orchShareF_at`/`nodeShareF_at`; the indices below `2 ^ 63` by
 `workloads_length_le`/`nodeList_length_lt`). No hypothesis. -/
 theorem etcdBootNCOffAuth_holds :
     EtcdBootNCAt (fun d => d.cfg.auth = false ∨ d.workloads.map (·.kind) = [W64 5] ∨
       d.workloads.map (·.kind) = [W64 6]) := by
   intro gctx lctx sem srvA clA d Hd HP σs σc σn Hp Hfips G hb
-  obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
+  obtain ⟨boot, Hbf, Henv, Hexp, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hsl : (servers d σs).length = d.members.length := by simp [servers, Hσs.1]
   have hcl : (clients d σc).length = d.workloads.length := by simp [clients, Hσc.1]
@@ -122,8 +122,8 @@ theorem etcdBootNCOffAuth_holds :
       obtain ⟨hiσ, rfl⟩ := List.getElem?_eq_some_iff.1 hσ
       have Hst := Hσs.2 (d.members[i], σs[i]) (List.mem_iff_getElem.mpr
         ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
-      exact server.member_boot_dist d Hd boot Hbf Henv Hfips (lmOf d) (lmOf_mono_noExpiry Henv.noExpiry)
-        (lmOf_auth_revocable Hd Henv.noExpiry) i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst
+      exact server.member_boot_dist d Hd boot Hbf Henv Hfips (lmOf d) (lmOf_mono_noExpiry Hexp)
+        (lmOf_auth_revocable Hd Hexp) i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst
         (HEnv σs[i] (List.getElem_mem hiσ)) hbl
     · rcases Nat.lt_or_ge i (d.members.length + d.workloads.length) with hi2 | hi2
       · obtain ⟨j, rfl⟩ : ∃ j, i = d.members.length + j := ⟨i - d.members.length, by omega⟩
