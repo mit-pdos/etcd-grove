@@ -17,6 +17,7 @@ module
 public import Proof.google_golang_org.grpc.InvGrpcSrvHead
 public import Proof.google_golang_org.grpc.InvGrpcRead
 public import Proof.encoding.base64.RoundTrip
+public import Spec.google_golang_org.grpc.serverTransport__operateHeaders
 import all Proof.google_golang_org.grpc.InvGrpcCallLib
 
 @[expose] public section
@@ -315,6 +316,84 @@ theorem next_kind_ok (k : w8) (A ds : List (List w8)) (c x c' x' y : List w8)
       simp_all (config := { decide := true }) [List.cons_prefix_cons, closeFrame, cancelFrame,
         frameClose, frameCancel, frameData]
 
+/-- `operateHeaders`' loop keeps every key's values non-empty. -/
+theorem ohFold_nonempty : ∀ (fs : List (GoString × GoString)) (a : OHAcc),
+    (∀ k vs, a.md k = some vs → vs ≠ []) →
+    ∀ k vs, (fs.foldl ohStep a).md k = some vs → vs ≠ []
+  | [], _, h => h
+  | f :: fs, a, h => by
+    apply ohFold_nonempty fs (ohStep a f)
+    intro k vs hv
+    by_cases e : f.1 = k
+    · have hmd : ∀ (md : GoString → Option (List GoString)) (v : GoString),
+          (∀ k vs, md k = some vs → vs ≠ []) → ∀ k vs, mdApp md f.1 v k = some vs → vs ≠ [] := by
+        intro md v hmd k vs hv
+        unfold mdApp at hv
+        split at hv
+        · cases hv; simp
+        · exact hmd k vs hv
+      unfold ohStep at hv
+      repeat' split at hv
+      all_goals first
+        | exact hmd _ _ h k vs hv
+        | exact h k vs hv
+    · rw [ohStep_md_ne a f k e] at hv
+      exact h k vs hv
+
+/-- The `:authority`/`host` fix-up keeps every key's values non-empty. -/
+theorem ohFinalMd_nonempty (md : GoString → Option (List GoString))
+    (h : ∀ k vs, md k = some vs → vs ≠ []) : ∀ k vs, ohFinalMd md k = some vs → vs ≠ [] := by
+  intro k vs hv
+  unfold ohFinalMd at hv
+  split at hv
+  · cases hh : md go!"host" with
+    | none => rw [hh] at hv; exact h k vs hv
+    | some hl =>
+      rw [hh] at hv
+      dsimp only at hv
+      split at hv
+      · cases hv; exact h _ _ hh
+      · split at hv
+        · cases hv
+        · exact h k vs hv
+  · dsimp only at hv
+    split at hv
+    · cases hv
+    · exact h k vs hv
+
+/-- **The metadata a dispatched stream carries meets the head** (`grpcFieldsMd`, the deposit's
+condition): `operateHeaders`' final metadata, when it dispatched (no header or protocol error). -/
+theorem ohRun_fieldsMd (fs : List (GoString × GoString)) (he : (ohRun fs).herr = false)
+    (hp : (ohRun fs).perr = false) : grpcFieldsMd fs (some (ohFinalMd (ohRun fs).md)) := by
+  refine ⟨fun k hk => ?_, fun k => ?_⟩
+  · have h := ohRun_md fs k hk he hp
+    have hv : metadata.mdVals (some (ohFinalMd (ohRun fs).md)) k = (ohFinalMd (ohRun fs).md k).getD [] := by
+      simp [metadata.mdVals]
+    rw [hv]
+    split
+    · rename_i hb
+      have : (fieldVals fs k).map (grpcHdr.mdHdrDec k) = (fieldVals fs k).map grpcHdr.binHdrDec := by
+        apply List.map_congr_left; intro v _; simp [grpcHdr.mdHdrDec, hb]
+      rw [← this, h]
+    · rename_i hb
+      have : (fieldVals fs k).map (grpcHdr.mdHdrDec k) = (fieldVals fs k).map some := by
+        apply List.map_congr_left; intro v _; simp [grpcHdr.mdHdrDec, hb]
+      rw [this] at h
+      have h2 := congrArg (List.map (fun o : Option GoString => o.getD [])) h
+      simpa [List.map_map, Function.comp_def] using h2
+  · have hne := ohFinalMd_nonempty _ (ohFold_nonempty fs OHAcc.init (by simp [OHAcc.init])) k
+    simp only [mdGet, Option.bind_some]
+    intro h
+    exact hne [] h rfl
+
+/-- The code of the server's final metadata (`mdCodeOf`), which denotes it. -/
+def ohMdCode (fs : List (GoString × GoString)) : GrpcMdCode :=
+  some (mdCodeOf (go!":authority" :: fs.map Prod.fst) (ohFinalMd (ohRun fs).md))
+
+theorem ohMdCode_md (fs : List (GoString × GoString)) :
+    (ohMdCode fs).md = some (ohFinalMd (ohRun fs).md) :=
+  mdCodeOf_md _ _ (fun k h => ohRun_keys fs k h)
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -425,11 +504,13 @@ def srvItemsOk (κ : CallNames) (Wq : ProtoWire) (mx : w64) :
 
 /-- **A dispatched stream's queue and state ghost names**: the requests taken (`r`, halves: the queue's
 meaning and the stream's receive side), the data items put (`c`, halves: the queue's meaning and the
-reader), the stream done (`d`, in the state's meaning). -/
+reader), the stream done (`d`, in the state's meaning), the client's close queued (`rd`, halves: the
+state's meaning and the reader). -/
 structure SrvRecvNames where
   r : GName
   c : GName
   d : GName
+  rd : GName
 
 /-- **The queue's meaning** (`srvStreamHIE`'s `I`): the requests taken `k`, the data items put `c`, and
 the items from `k` on. -/
@@ -438,9 +519,14 @@ def srvRecvI (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : SrvRecvNames)
   iprop(∃ k c : Nat, dghostVar γ.r (DFrac.own (1 : Qp).half) k ∗
     dghostVar γ.c (DFrac.own (1 : Qp).half) c ∗ srvItemsOk κ Wq mx k c items)
 
-/-- **The state's meaning** (`srvStreamHIE`'s `E`): `streamDone` for good once reached. -/
-def srvStE (γ : SrvRecvNames) (st : w32) : IProp GF :=
+/-- `streamDone` for good once reached. -/
+def srvStD (γ : SrvRecvNames) (st : w32) : IProp GF :=
   if st = W32 3 then dghostVar γ.d DFrac.discard true else dghostVar γ.d (DFrac.own 1) false
+
+/-- **The state's meaning** (`srvStreamHIE`'s `E`): `streamDone` for good once reached (`srvStD`), and
+`streamReadDone` only once the reader queued the client's close (`γ.rd`, the state's half). -/
+def srvStE (γ : SrvRecvNames) (st : w32) : IProp GF :=
+  iprop(srvStD γ st ∗ ∃ b : Bool, dghostVar γ.rd (DFrac.own (1 : Qp).half) b ∗ ⌜st = W32 2 → b = true⌝)
 
 theorem srvItemsOk_snoc_data (κ : CallNames) (Wq : ProtoWire) (mx : w64)
     (it : google_golang_org.grpc.recvMsg) :
@@ -533,11 +619,17 @@ theorem srvRecvI_close_law (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : Sr
   iintro !>
   iintro %st %err ⟨%hst, %herr⟩ HE
   unfold srvStE
+  icases HE with ⟨HE, %b, Hb, -⟩
+  unfold srvStD
   simp only [hst, ↓reduceIte]
   imod dghostVar_update true γ.d false $$ HE with HE
   imod dghostVar_persist γ.d 1 true $$ HE with HE
   imodintro
-  iframe HE
+  isplitl [HE Hb]
+  · iframe HE
+    iexists b
+    iframe Hb
+    ipureintro; intro h; exact absurd h (by decide)
   iintro %items HI
   unfold srvRecvI
   icases HI with ⟨%k, %c, Hr, Hc, Hi⟩
@@ -554,42 +646,122 @@ theorem srvRecvI_close_law (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : Sr
 queue empty, the state `streamActive`, and the two counters' other halves at `0`. -/
 theorem srvRecv_alloc (κ : CallNames) (Wq : ProtoWire) (mx : w64) :
     ⊢ |==> ∃ γ : SrvRecvNames, srvRecvI (GF := GF) κ Wq mx γ [] ∗ srvStE γ (W32 0) ∗
-      dghostVar γ.r (DFrac.own (1 : Qp).half) 0 ∗ dghostVar γ.c (DFrac.own (1 : Qp).half) 0 := by
+      dghostVar γ.r (DFrac.own (1 : Qp).half) 0 ∗ dghostVar γ.c (DFrac.own (1 : Qp).half) 0 ∗
+      dghostVar γ.rd (DFrac.own (1 : Qp).half) false := by
   imod dghostVar_alloc (GF := GF) (0 : Nat) with ⟨%γr, Hr⟩
   imod dghostVar_alloc (GF := GF) (0 : Nat) with ⟨%γc, Hc⟩
   imod dghostVar_alloc (GF := GF) false with ⟨%γd, Hd⟩
-  iexists ⟨γr, γc, γd⟩
+  imod dghostVar_alloc (GF := GF) false with ⟨%γrd, Hrd⟩
+  iexists ⟨γr, γc, γd, γrd⟩
   icases (cl_dgv_halves γr (0 : Nat)).1 $$ Hr with ⟨Hr1, Hr2⟩
   icases (cl_dgv_halves γc (0 : Nat)).1 $$ Hc with ⟨Hc1, Hc2⟩
+  icases (cl_dgv_halves γrd false).1 $$ Hrd with ⟨Hrd1, Hrd2⟩
   imodintro
-  iframe Hr2 Hc2
+  iframe Hr2 Hc2 Hrd2
   isplitl [Hr1 Hc1]
   · unfold srvRecvI
     iexists 0, 0
     iframe Hr1 Hc1
     simp only [srvItemsOk]
     itrivial
-  · unfold srvStE
+  · unfold srvStE srvStD
     simp only [show W32 0 ≠ W32 3 by decide, ↓reduceIte]
-    iexact Hd
+    iframe Hd
+    iexists false
+    iframe Hrd1
+    ipureintro; intro h; exact absurd h (by decide)
 
 /-- `streamDone` stays: a state other than it is not after it. -/
 theorem srvStE_done (γ : SrvRecvNames) (st : w32) :
     srvStE (GF := GF) γ st ∗ dghostVar γ.d DFrac.discard true ⊢ ⌜st = W32 3⌝ := by
-  unfold srvStE
+  unfold srvStE srvStD
   by_cases h : st = W32 3
   · iintro -; ipureintro; exact h
   · simp only [h, ↓reduceIte]
-    iintro ⟨H1, H2⟩
+    iintro ⟨⟨H1, -⟩, H2⟩
     icases dghostVar_agree γ.d false (DFrac.own 1) true DFrac.discard $$ H1 H2 with %h
     cases h
 
 /-- `streamDone`'s witness. -/
 theorem srvStE_done_lb (γ : SrvRecvNames) :
-    srvStE (GF := GF) γ (W32 3) ⊢ dghostVar γ.d DFrac.discard true := by
-  unfold srvStE
+    srvStE (GF := GF) γ (W32 3) ⊢ dghostVar γ.d DFrac.discard true ∗ srvStE γ (W32 3) := by
+  unfold srvStE srvStD
   simp only [↓reduceIte]
-  iintro H; iexact H
+  iintro ⟨#H, Hrd⟩
+  iframe H Hrd
+
+/-- `streamReadDone` only after the reader queued the client's close. -/
+theorem srvStE_readDone (γ : SrvRecvNames) (st : w32) (b : Bool) (hst : st = W32 2) :
+    srvStE (GF := GF) γ st ∗ dghostVar γ.rd (DFrac.own (1 : Qp).half) b ⊢ ⌜b = true⌝ := by
+  unfold srvStE
+  iintro ⟨⟨-, %b', Hb', %hb'⟩, Hb⟩
+  icombine Hb Hb' gives %h
+  obtain ⟨-, rfl⟩ := h
+  ipureintro; exact hb' hst
+
+/-- **The reader queues the client's close** from `streamActive`: the state `streamReadDone`, both
+halves of `γ.rd` at `true`. -/
+theorem srvStE_setReadDone (γ : SrvRecvNames) (b : Bool) :
+    srvStE (GF := GF) γ (W32 0) ∗ dghostVar γ.rd (DFrac.own (1 : Qp).half) b ⊢
+      |={⊤}=> srvStE γ (W32 2) ∗ dghostVar γ.rd (DFrac.own (1 : Qp).half) true := by
+  unfold srvStE srvStD
+  simp only [show W32 0 ≠ W32 3 by decide, show W32 2 ≠ W32 3 by decide, ↓reduceIte]
+  iintro ⟨⟨HD, %b', Hb', -⟩, Hb⟩
+  imod dghostVar_update_halves true γ.rd b' b $$ Hb' Hb with ⟨Hb', Hb⟩
+  imodintro
+  iframe HD
+  isplitl [Hb']
+  · iexists true
+    iframe Hb'
+    ipureintro; intro _; rfl
+  · iexact Hb
+
+/-! ## The dispatch -/
+
+/-- The server's share of a call without its right to dispatch: what the handler keeps. -/
+def callSrvRest (κ : CallNames) (P : CallParams GF) : IProp GF :=
+  iprop(srvRecvTok (Req := P.req) κ.s [] ∗ srvSendTok (Rep := P.rep) κ.s [] ∗ streamAuxTok κ.s ∗
+    callEndTok κ)
+
+/-- **Dispatch a claimed attempt** (`HandleStreams`, once `operateHeaders` dispatched the stream): the
+call dispatched at the server's final metadata (`streamDispIs`, by the deposit's metadata fact and
+`ohRun_fieldsMd`), and the rest of the deposit. -/
+theorem srv_dispatch (ent : GrpcSvcEntry GF) (fs : List (GoString × GoString)) (κ : CallNames)
+    (a : GoString) (P : CallParams GF) (he : (ohRun fs).herr = false) (hp : (ohRun fs).perr = false) :
+    callDeposit ent fs κ a P ∗ £ 1 ⊢ |={⊤}=>
+      callInv κ P ∗ callFacts ent κ a P ∗ callSrvRest κ P ∗
+      streamDispIs (GF := GF) κ.s a (some (ohFinalMd (ohRun fs).md)) ∗
+      □ P.Md a (some (ohFinalMd (ohRun fs).md)) := by
+  iintro ⟨HD, Hlc⟩
+  unfold callDeposit callSrvShare
+  icases HD with ⟨⟨Hr, Hs, Hx, Hm, He⟩, #Hi, #HMd, Hf⟩
+  ihave #HP := HMd $$ %(some (ohFinalMd (ohRun fs).md)) %(ohRun_fieldsMd fs he hp)
+  have hc := ohMdCode_md fs
+  ihave #HP' : □ P.Md a (ohMdCode fs).md $$ [HP]
+  · rw [hc]; iexact HP
+  imod call_dispatch ⊤ κ P (by simp) a (ohMdCode fs) $$ Hi Hm HP' Hlc with #Hd
+  rw [hc] at *
+  imodintro
+  iframe Hi Hf HP Hd
+  unfold callSrvRest
+  iframe Hr Hs Hx He
+
+/-- **What `HandleStreams` gives its callback for the dispatched stream `s`** of the served connection
+`t` (whose `ctx` the stream's context was made of): the head `fs` (its checks passed, `ohDispOk`), the
+call `κ` it opened on the connection (`callKeyOf`), dispatched to `a` at the server's final metadata
+(`streamDispIs`, the call's metadata fact there), the stream's handle at the queue's and state's
+meanings `HandleStreams` keeps (`srvRecvI`, `srvStE`), its other fields and context
+(`srvStreamOwn`), the receive side's half of the requests taken (`γq.r`, at `0`), and the call's
+invariant, facts and the server's share of it but the right to dispatch (`callSrvRest`). -/
+def srvDispatched (Svc : GrpcSvc GF) (sc : SrvConn) (t s : Loc) (ctx : GoInterfaceOk) : IProp GF :=
+  iprop(∃ (fs : List (GoString × GoString)) (κ : CallNames) (α : AttNames) (ent : GrpcSvcEntry GF)
+      (a : GoString) (P : CallParams GF) (γq : SrvRecvNames),
+    ⌜ohDispOk (ohRun fs) ∧ headKeysLower fs⌝ ∗ callKeyOf Svc sc.cn fs κ α ent ∗
+    srvStreamHIE s (srvRecvI κ ent.wq sc.maxRecv γq) (srvStE γq) ∗ srvStreamOwn s t ctx (ohRun fs) ∗
+    dghostVar γq.r (DFrac.own (1 : Qp).half) 0 ∗
+    callInv κ P ∗ callFacts ent κ a P ∗ callSrvRest κ P ∗
+    streamDispIs (GF := GF) κ.s a (some (ohFinalMd (ohRun fs).md)) ∗
+    □ P.Md a (some (ohFinalMd (ohRun fs).md)))
 
 end defs
 
