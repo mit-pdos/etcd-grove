@@ -14783,6 +14783,20 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   excluded; docstrings and `audit.md` corrected now; M7 (`notes/membership-plan.md`) stays the route to covering it.
 - **Decision.** Upamanyu via coordinator-E, #85 7398355843 (option 2 + 3). Docstring and audit row: this branch; the
   statement restatement: #84's dist step (`s4a-peer`); #85 drops the promote handler from its scope.
+## 2026-12-04: `etcdhttp.versionHandler.spec` (draft) narrowed to `/version` and the server (#85)
+
+- **Spec.** `etcdhttp.versionHandler.spec` (the #85 draft, unlinked: generic in `srvOk`, `handlerFnFor` at any `pat`,
+  premise `peerVersionProtoOk`, its statuses admitted at any request).
+- **Defect.** As `dgProtoOk` found for the downgrade handler, a protocol that admits `405`/`200` at any request is
+  not the raft member's (`raftProto`: a `GET` under the stream prefix must answer a stream's `200`); and `srvOk`
+  left open what `ClusterVersion()`/`StorageVersion()` need (the cluster field and `clusterVersionMono`; a reader
+  slot of `s.bemu`, which is exclusive, so a per-request resource, not part of a persistent `srvOk`).
+- **Evidence.** The proof on `i85-json/2026-12-04` (`Proof/.../etcdhttp/versionHandler.lean`), and
+  `PeerHandlerDefs.lean`'s `protoAdmitsAt` reasoning.
+- **Proposed change.** At `s` a `*EtcdServer` `sp`: `□ verSrvOk sp` (its cluster and `clusterVersionMono`), premise
+  `verProtoOk` (`protoAdmitsAt` at `/version`), `handlerFnFor` at `verPath` for any patterns, each request borrowing
+  `srvBemuReader sp`. Done on that branch.
+- **Decision.** #85 helper (proof-internal: an unlinked draft), for the #85 lead to confirm.
 ## 2026-12-04: `monitorReq` and `semverAtMostServer` gain the rendering's length bound (B7, `semver.NewVersion` restated)
 
 - **Spec.** `apply.semverAtMostServer` (`apply/InvRequest.lean`; an opaque until this entry, now a definition over
