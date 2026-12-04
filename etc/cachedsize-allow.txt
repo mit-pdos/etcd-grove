@@ -174,7 +174,7 @@ code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk2.lean SnapshotRequest.TypeAs
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk2.lean SnapshotResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk2.lean TxnRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk2.lean TxnResponse.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk2.lean WatchCancelRequest.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean WatchCancelRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk2.lean WatchCreateRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk2.lean WatchRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean LeaseCheckpoint.TypeAssumptions 4
@@ -193,18 +193,18 @@ code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean LeaseTimeToLiveRequest
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean LeaseTimeToLiveResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean Member.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean MemberAddRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean MemberAddResponse.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean MemberAddResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean WatchProgressRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk3.lean WatchResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean AlarmMember.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean AlarmRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean AlarmResponse.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean AuthDisableRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean AuthEnableRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean AuthStatusRequest.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthDisableRequest.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthEnableRequest.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthStatusRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean DefragmentRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean DefragmentResponse.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean DowngradeInfo.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean DowngradeInfo.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean DowngradeRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean DowngradeResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk4.lean DowngradeVersionTestRequest.TypeAssumptions 4
@@ -230,17 +230,17 @@ code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthRoleListRequest.Ty
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthRoleRevokePermissionRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthStatusResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserAddRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserAddResponse.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthUserAddResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserChangePasswordRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserDeleteRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserDeleteResponse.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthUserDeleteResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserGetRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserGetResponse.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthUserGetResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserGrantRoleRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserListRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthUserRevokeRoleRequest.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthenticateRequest.TypeAssumptions 4
-code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk5.lean AuthenticateResponse.TypeAssumptions 4
+code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthenticateResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthRoleAddResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthRoleDeleteResponse.TypeAssumptions 4
 code Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk6.lean AuthRoleGetResponse.TypeAssumptions 4
@@ -699,6 +699,44 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserRevokeRoleRequest__PbModel
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserChangePasswordRequest__PbModelAppend.lean AuthUserChangePasswordRequest.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserChangePasswordRequest__PbModelSize.lean AuthUserChangePasswordRequest.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserChangePasswordRequest__PbModelSize.lean AuthUserChangePasswordRequest.PbModelSize.specOwned 1
+# (#37 S4.3 batch I, 2026-12-04) the Maintenance messages: StatusRequest, DefragmentRequest, HashRequest,
+# SnapshotRequest (no field): AuthEnableRequest's; DefragmentResponse, MoveLeaderResponse (Header only):
+# AuthEnableResponse's; DowngradeResponse (Header, string): AuthenticateResponse's; HashKVRequest, MoveLeaderRequest,
+# AlarmMember, AlarmRequest (flat scalars): the flat generator's (RangeRequest's argument). The files renamed or
+# generated, so the templates' arguments, unchanged.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmMember__PbModelAppend.lean AlarmMember.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmMember__PbModelSize.lean AlarmMember.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmMember__PbModelSize.lean AlarmMember.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmRequest__PbModelAppend.lean AlarmRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmRequest__PbModelSize.lean AlarmRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmRequest__PbModelSize.lean AlarmRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DefragmentRequest__PbModelAppend.lean DefragmentRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DefragmentRequest__PbModelSize.lean DefragmentRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DefragmentRequest__PbModelSize.lean DefragmentRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DefragmentResponse__PbModelAppend.lean DefragmentResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DefragmentResponse__PbModelSize.lean DefragmentResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DefragmentResponse__PbModelSize.lean DefragmentResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeResponse__PbModelAppend.lean DowngradeResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeResponse__PbModelSize.lean DowngradeResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeResponse__PbModelSize.lean DowngradeResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/HashKVRequest__PbModelAppend.lean HashKVRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/HashKVRequest__PbModelSize.lean HashKVRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/HashKVRequest__PbModelSize.lean HashKVRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/HashRequest__PbModelAppend.lean HashRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/HashRequest__PbModelSize.lean HashRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/HashRequest__PbModelSize.lean HashRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MoveLeaderRequest__PbModelAppend.lean MoveLeaderRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MoveLeaderRequest__PbModelSize.lean MoveLeaderRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MoveLeaderRequest__PbModelSize.lean MoveLeaderRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MoveLeaderResponse__PbModelAppend.lean MoveLeaderResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MoveLeaderResponse__PbModelSize.lean MoveLeaderResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MoveLeaderResponse__PbModelSize.lean MoveLeaderResponse.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotRequest__PbModelAppend.lean SnapshotRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotRequest__PbModelSize.lean SnapshotRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotRequest__PbModelSize.lean SnapshotRequest.PbModelSize.specOwned 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusRequest__PbModelAppend.lean StatusRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusRequest__PbModelSize.lean StatusRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusRequest__PbModelSize.lean StatusRequest.PbModelSize.specOwned 1
 # (#37 S5, branch pb37-cb) the specs of QuePaxa's client.ClientBatch and ClientBatch_SingleMessage generated
 # PbModelSize/PbModelAppend: specs of the methods (proved), no other caller but pbClientBatchC_codecOk and each other.
 # Both size specs refuse cached = true without the witness (`cached = true -> fr = true`), which covers the level's

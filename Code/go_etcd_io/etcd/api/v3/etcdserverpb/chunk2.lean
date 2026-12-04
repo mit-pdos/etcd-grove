@@ -672,7 +672,12 @@ attribute [instance] CompactionResponse.TypeAssumptions.type_repr
 class HashRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying HashRequest.underlying HashRequest
   underlying : go.UnderlyingDirectedEq HashRequest.ty HashRequest.underlying
-  isUnderlying : go.IsUnderlying HashRequest.underlying HashRequest.underlying
+  get_state : ∀ (x : HashRequest), go.IsGoStepPureDetTagged under (StructFieldGet HashRequest.underlying go!"state") #x (Val #(x.state'))
+  set_state : ∀ (x : HashRequest) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet HashRequest.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : HashRequest)))
+  get_unknownFields : ∀ (x : HashRequest), go.IsGoStepPureDetTagged under (StructFieldGet HashRequest.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
+  set_unknownFields : ∀ (x : HashRequest) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet HashRequest.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : HashRequest)))
+  get_sizeCache : ∀ (x : HashRequest), go.IsGoStepPureDetTagged under (StructFieldGet HashRequest.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
+  set_sizeCache : ∀ (x : HashRequest) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet HashRequest.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : HashRequest)))
   method_set : go.MethodSetIs HashRequest.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType HashRequest.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType HashRequest.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType HashRequest.ty) go!"PbModelAppend" HashRequest.PbModelAppend.impl
@@ -690,7 +695,12 @@ class HashRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
 
 attribute [instance] HashRequest.TypeAssumptions.type_repr
   HashRequest.TypeAssumptions.underlying
-  HashRequest.TypeAssumptions.isUnderlying
+  HashRequest.TypeAssumptions.get_state
+  HashRequest.TypeAssumptions.set_state
+  HashRequest.TypeAssumptions.get_unknownFields
+  HashRequest.TypeAssumptions.set_unknownFields
+  HashRequest.TypeAssumptions.get_sizeCache
+  HashRequest.TypeAssumptions.set_sizeCache
   HashRequest.TypeAssumptions.method_set
   HashRequest.TypeAssumptions.ptr_method_set
   HashRequest.TypeAssumptions.ptr_PbModelAppend_unfold
@@ -709,7 +719,14 @@ attribute [instance] HashRequest.TypeAssumptions.type_repr
 class HashKVRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying HashKVRequest.underlying HashKVRequest
   underlying : go.UnderlyingDirectedEq HashKVRequest.ty HashKVRequest.underlying
-  isUnderlying : go.IsUnderlying HashKVRequest.underlying HashKVRequest.underlying
+  get_state : ∀ (x : HashKVRequest), go.IsGoStepPureDetTagged under (StructFieldGet HashKVRequest.underlying go!"state") #x (Val #(x.state'))
+  set_state : ∀ (x : HashKVRequest) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet HashKVRequest.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : HashKVRequest)))
+  get_Revision : ∀ (x : HashKVRequest), go.IsGoStepPureDetTagged under (StructFieldGet HashKVRequest.underlying go!"Revision") #x (Val #(x.Revision'))
+  set_Revision : ∀ (x : HashKVRequest) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet HashKVRequest.underlying go!"Revision") (PairV #x #y) (Val #(({ x with Revision' := y } : HashKVRequest)))
+  get_unknownFields : ∀ (x : HashKVRequest), go.IsGoStepPureDetTagged under (StructFieldGet HashKVRequest.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
+  set_unknownFields : ∀ (x : HashKVRequest) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet HashKVRequest.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : HashKVRequest)))
+  get_sizeCache : ∀ (x : HashKVRequest), go.IsGoStepPureDetTagged under (StructFieldGet HashKVRequest.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
+  set_sizeCache : ∀ (x : HashKVRequest) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet HashKVRequest.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : HashKVRequest)))
   method_set : go.MethodSetIs HashKVRequest.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType HashKVRequest.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetRevision", (some (go.signature.Signature [] false [go.int64]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType HashKVRequest.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType HashKVRequest.ty) go!"PbModelAppend" HashKVRequest.PbModelAppend.impl
@@ -727,7 +744,14 @@ class HashKVRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 
 attribute [instance] HashKVRequest.TypeAssumptions.type_repr
   HashKVRequest.TypeAssumptions.underlying
-  HashKVRequest.TypeAssumptions.isUnderlying
+  HashKVRequest.TypeAssumptions.get_state
+  HashKVRequest.TypeAssumptions.set_state
+  HashKVRequest.TypeAssumptions.get_Revision
+  HashKVRequest.TypeAssumptions.set_Revision
+  HashKVRequest.TypeAssumptions.get_unknownFields
+  HashKVRequest.TypeAssumptions.set_unknownFields
+  HashKVRequest.TypeAssumptions.get_sizeCache
+  HashKVRequest.TypeAssumptions.set_sizeCache
   HashKVRequest.TypeAssumptions.method_set
   HashKVRequest.TypeAssumptions.ptr_method_set
   HashKVRequest.TypeAssumptions.ptr_PbModelAppend_unfold
@@ -746,7 +770,20 @@ attribute [instance] HashKVRequest.TypeAssumptions.type_repr
 class HashKVResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying HashKVResponse.underlying HashKVResponse
   underlying : go.UnderlyingDirectedEq HashKVResponse.ty HashKVResponse.underlying
-  isUnderlying : go.IsUnderlying HashKVResponse.underlying HashKVResponse.underlying
+  get_state : ∀ (x : HashKVResponse), go.IsGoStepPureDetTagged under (StructFieldGet HashKVResponse.underlying go!"state") #x (Val #(x.state'))
+  set_state : ∀ (x : HashKVResponse) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet HashKVResponse.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : HashKVResponse)))
+  get_Header : ∀ (x : HashKVResponse), go.IsGoStepPureDetTagged under (StructFieldGet HashKVResponse.underlying go!"Header") #x (Val #(x.Header'))
+  set_Header : ∀ (x : HashKVResponse) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet HashKVResponse.underlying go!"Header") (PairV #x #y) (Val #(({ x with Header' := y } : HashKVResponse)))
+  get_Hash : ∀ (x : HashKVResponse), go.IsGoStepPureDetTagged under (StructFieldGet HashKVResponse.underlying go!"Hash") #x (Val #(x.Hash'))
+  set_Hash : ∀ (x : HashKVResponse) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet HashKVResponse.underlying go!"Hash") (PairV #x #y) (Val #(({ x with Hash' := y } : HashKVResponse)))
+  get_CompactRevision : ∀ (x : HashKVResponse), go.IsGoStepPureDetTagged under (StructFieldGet HashKVResponse.underlying go!"CompactRevision") #x (Val #(x.CompactRevision'))
+  set_CompactRevision : ∀ (x : HashKVResponse) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet HashKVResponse.underlying go!"CompactRevision") (PairV #x #y) (Val #(({ x with CompactRevision' := y } : HashKVResponse)))
+  get_HashRevision : ∀ (x : HashKVResponse), go.IsGoStepPureDetTagged under (StructFieldGet HashKVResponse.underlying go!"HashRevision") #x (Val #(x.HashRevision'))
+  set_HashRevision : ∀ (x : HashKVResponse) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet HashKVResponse.underlying go!"HashRevision") (PairV #x #y) (Val #(({ x with HashRevision' := y } : HashKVResponse)))
+  get_unknownFields : ∀ (x : HashKVResponse), go.IsGoStepPureDetTagged under (StructFieldGet HashKVResponse.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
+  set_unknownFields : ∀ (x : HashKVResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet HashKVResponse.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : HashKVResponse)))
+  get_sizeCache : ∀ (x : HashKVResponse), go.IsGoStepPureDetTagged under (StructFieldGet HashKVResponse.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
+  set_sizeCache : ∀ (x : HashKVResponse) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet HashKVResponse.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : HashKVResponse)))
   method_set : go.MethodSetIs HashKVResponse.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType HashKVResponse.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCompactRevision", (some (go.signature.Signature [] false [go.int64]))), (go!"GetHash", (some (go.signature.Signature [] false [go.uint32]))), (go!"GetHashRevision", (some (go.signature.Signature [] false [go.int64]))), (go!"GetHeader", (some (go.signature.Signature [] false [(go.GoType.PointerType ResponseHeader.ty)]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType HashKVResponse.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType HashKVResponse.ty) go!"PbModelAppend" HashKVResponse.PbModelAppend.impl
@@ -764,7 +801,20 @@ class HashKVResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
 
 attribute [instance] HashKVResponse.TypeAssumptions.type_repr
   HashKVResponse.TypeAssumptions.underlying
-  HashKVResponse.TypeAssumptions.isUnderlying
+  HashKVResponse.TypeAssumptions.get_state
+  HashKVResponse.TypeAssumptions.set_state
+  HashKVResponse.TypeAssumptions.get_Header
+  HashKVResponse.TypeAssumptions.set_Header
+  HashKVResponse.TypeAssumptions.get_Hash
+  HashKVResponse.TypeAssumptions.set_Hash
+  HashKVResponse.TypeAssumptions.get_CompactRevision
+  HashKVResponse.TypeAssumptions.set_CompactRevision
+  HashKVResponse.TypeAssumptions.get_HashRevision
+  HashKVResponse.TypeAssumptions.set_HashRevision
+  HashKVResponse.TypeAssumptions.get_unknownFields
+  HashKVResponse.TypeAssumptions.set_unknownFields
+  HashKVResponse.TypeAssumptions.get_sizeCache
+  HashKVResponse.TypeAssumptions.set_sizeCache
   HashKVResponse.TypeAssumptions.method_set
   HashKVResponse.TypeAssumptions.ptr_method_set
   HashKVResponse.TypeAssumptions.ptr_PbModelAppend_unfold
@@ -783,7 +833,16 @@ attribute [instance] HashKVResponse.TypeAssumptions.type_repr
 class HashResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying HashResponse.underlying HashResponse
   underlying : go.UnderlyingDirectedEq HashResponse.ty HashResponse.underlying
-  isUnderlying : go.IsUnderlying HashResponse.underlying HashResponse.underlying
+  get_state : ∀ (x : HashResponse), go.IsGoStepPureDetTagged under (StructFieldGet HashResponse.underlying go!"state") #x (Val #(x.state'))
+  set_state : ∀ (x : HashResponse) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet HashResponse.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : HashResponse)))
+  get_Header : ∀ (x : HashResponse), go.IsGoStepPureDetTagged under (StructFieldGet HashResponse.underlying go!"Header") #x (Val #(x.Header'))
+  set_Header : ∀ (x : HashResponse) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet HashResponse.underlying go!"Header") (PairV #x #y) (Val #(({ x with Header' := y } : HashResponse)))
+  get_Hash : ∀ (x : HashResponse), go.IsGoStepPureDetTagged under (StructFieldGet HashResponse.underlying go!"Hash") #x (Val #(x.Hash'))
+  set_Hash : ∀ (x : HashResponse) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet HashResponse.underlying go!"Hash") (PairV #x #y) (Val #(({ x with Hash' := y } : HashResponse)))
+  get_unknownFields : ∀ (x : HashResponse), go.IsGoStepPureDetTagged under (StructFieldGet HashResponse.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
+  set_unknownFields : ∀ (x : HashResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet HashResponse.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : HashResponse)))
+  get_sizeCache : ∀ (x : HashResponse), go.IsGoStepPureDetTagged under (StructFieldGet HashResponse.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
+  set_sizeCache : ∀ (x : HashResponse) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet HashResponse.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : HashResponse)))
   method_set : go.MethodSetIs HashResponse.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType HashResponse.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetHash", (some (go.signature.Signature [] false [go.uint32]))), (go!"GetHeader", (some (go.signature.Signature [] false [(go.GoType.PointerType ResponseHeader.ty)]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType HashResponse.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType HashResponse.ty) go!"PbModelAppend" HashResponse.PbModelAppend.impl
@@ -801,7 +860,16 @@ class HashResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
 
 attribute [instance] HashResponse.TypeAssumptions.type_repr
   HashResponse.TypeAssumptions.underlying
-  HashResponse.TypeAssumptions.isUnderlying
+  HashResponse.TypeAssumptions.get_state
+  HashResponse.TypeAssumptions.set_state
+  HashResponse.TypeAssumptions.get_Header
+  HashResponse.TypeAssumptions.set_Header
+  HashResponse.TypeAssumptions.get_Hash
+  HashResponse.TypeAssumptions.set_Hash
+  HashResponse.TypeAssumptions.get_unknownFields
+  HashResponse.TypeAssumptions.set_unknownFields
+  HashResponse.TypeAssumptions.get_sizeCache
+  HashResponse.TypeAssumptions.set_sizeCache
   HashResponse.TypeAssumptions.method_set
   HashResponse.TypeAssumptions.ptr_method_set
   HashResponse.TypeAssumptions.ptr_PbModelAppend_unfold
@@ -820,7 +888,12 @@ attribute [instance] HashResponse.TypeAssumptions.type_repr
 class SnapshotRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying SnapshotRequest.underlying SnapshotRequest
   underlying : go.UnderlyingDirectedEq SnapshotRequest.ty SnapshotRequest.underlying
-  isUnderlying : go.IsUnderlying SnapshotRequest.underlying SnapshotRequest.underlying
+  get_state : ∀ (x : SnapshotRequest), go.IsGoStepPureDetTagged under (StructFieldGet SnapshotRequest.underlying go!"state") #x (Val #(x.state'))
+  set_state : ∀ (x : SnapshotRequest) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet SnapshotRequest.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : SnapshotRequest)))
+  get_unknownFields : ∀ (x : SnapshotRequest), go.IsGoStepPureDetTagged under (StructFieldGet SnapshotRequest.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
+  set_unknownFields : ∀ (x : SnapshotRequest) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet SnapshotRequest.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : SnapshotRequest)))
+  get_sizeCache : ∀ (x : SnapshotRequest), go.IsGoStepPureDetTagged under (StructFieldGet SnapshotRequest.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
+  set_sizeCache : ∀ (x : SnapshotRequest) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet SnapshotRequest.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : SnapshotRequest)))
   method_set : go.MethodSetIs SnapshotRequest.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType SnapshotRequest.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType SnapshotRequest.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType SnapshotRequest.ty) go!"PbModelAppend" SnapshotRequest.PbModelAppend.impl
@@ -838,7 +911,12 @@ class SnapshotRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
 
 attribute [instance] SnapshotRequest.TypeAssumptions.type_repr
   SnapshotRequest.TypeAssumptions.underlying
-  SnapshotRequest.TypeAssumptions.isUnderlying
+  SnapshotRequest.TypeAssumptions.get_state
+  SnapshotRequest.TypeAssumptions.set_state
+  SnapshotRequest.TypeAssumptions.get_unknownFields
+  SnapshotRequest.TypeAssumptions.set_unknownFields
+  SnapshotRequest.TypeAssumptions.get_sizeCache
+  SnapshotRequest.TypeAssumptions.set_sizeCache
   SnapshotRequest.TypeAssumptions.method_set
   SnapshotRequest.TypeAssumptions.ptr_method_set
   SnapshotRequest.TypeAssumptions.ptr_PbModelAppend_unfold
@@ -857,7 +935,20 @@ attribute [instance] SnapshotRequest.TypeAssumptions.type_repr
 class SnapshotResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying SnapshotResponse.underlying SnapshotResponse
   underlying : go.UnderlyingDirectedEq SnapshotResponse.ty SnapshotResponse.underlying
-  isUnderlying : go.IsUnderlying SnapshotResponse.underlying SnapshotResponse.underlying
+  get_state : ∀ (x : SnapshotResponse), go.IsGoStepPureDetTagged under (StructFieldGet SnapshotResponse.underlying go!"state") #x (Val #(x.state'))
+  set_state : ∀ (x : SnapshotResponse) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet SnapshotResponse.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : SnapshotResponse)))
+  get_Header : ∀ (x : SnapshotResponse), go.IsGoStepPureDetTagged under (StructFieldGet SnapshotResponse.underlying go!"Header") #x (Val #(x.Header'))
+  set_Header : ∀ (x : SnapshotResponse) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet SnapshotResponse.underlying go!"Header") (PairV #x #y) (Val #(({ x with Header' := y } : SnapshotResponse)))
+  get_RemainingBytes : ∀ (x : SnapshotResponse), go.IsGoStepPureDetTagged under (StructFieldGet SnapshotResponse.underlying go!"RemainingBytes") #x (Val #(x.RemainingBytes'))
+  set_RemainingBytes : ∀ (x : SnapshotResponse) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet SnapshotResponse.underlying go!"RemainingBytes") (PairV #x #y) (Val #(({ x with RemainingBytes' := y } : SnapshotResponse)))
+  get_Blob : ∀ (x : SnapshotResponse), go.IsGoStepPureDetTagged under (StructFieldGet SnapshotResponse.underlying go!"Blob") #x (Val #(x.Blob'))
+  set_Blob : ∀ (x : SnapshotResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet SnapshotResponse.underlying go!"Blob") (PairV #x #y) (Val #(({ x with Blob' := y } : SnapshotResponse)))
+  get_Version : ∀ (x : SnapshotResponse), go.IsGoStepPureDetTagged under (StructFieldGet SnapshotResponse.underlying go!"Version") #x (Val #(x.Version'))
+  set_Version : ∀ (x : SnapshotResponse) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet SnapshotResponse.underlying go!"Version") (PairV #x #y) (Val #(({ x with Version' := y } : SnapshotResponse)))
+  get_unknownFields : ∀ (x : SnapshotResponse), go.IsGoStepPureDetTagged under (StructFieldGet SnapshotResponse.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
+  set_unknownFields : ∀ (x : SnapshotResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet SnapshotResponse.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : SnapshotResponse)))
+  get_sizeCache : ∀ (x : SnapshotResponse), go.IsGoStepPureDetTagged under (StructFieldGet SnapshotResponse.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
+  set_sizeCache : ∀ (x : SnapshotResponse) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet SnapshotResponse.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : SnapshotResponse)))
   method_set : go.MethodSetIs SnapshotResponse.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType SnapshotResponse.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetBlob", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"GetHeader", (some (go.signature.Signature [] false [(go.GoType.PointerType ResponseHeader.ty)]))), (go!"GetRemainingBytes", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetVersion", (some (go.signature.Signature [] false [go.string]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType SnapshotResponse.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType SnapshotResponse.ty) go!"PbModelAppend" SnapshotResponse.PbModelAppend.impl
@@ -875,7 +966,20 @@ class SnapshotResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCon
 
 attribute [instance] SnapshotResponse.TypeAssumptions.type_repr
   SnapshotResponse.TypeAssumptions.underlying
-  SnapshotResponse.TypeAssumptions.isUnderlying
+  SnapshotResponse.TypeAssumptions.get_state
+  SnapshotResponse.TypeAssumptions.set_state
+  SnapshotResponse.TypeAssumptions.get_Header
+  SnapshotResponse.TypeAssumptions.set_Header
+  SnapshotResponse.TypeAssumptions.get_RemainingBytes
+  SnapshotResponse.TypeAssumptions.set_RemainingBytes
+  SnapshotResponse.TypeAssumptions.get_Blob
+  SnapshotResponse.TypeAssumptions.set_Blob
+  SnapshotResponse.TypeAssumptions.get_Version
+  SnapshotResponse.TypeAssumptions.set_Version
+  SnapshotResponse.TypeAssumptions.get_unknownFields
+  SnapshotResponse.TypeAssumptions.set_unknownFields
+  SnapshotResponse.TypeAssumptions.get_sizeCache
+  SnapshotResponse.TypeAssumptions.set_sizeCache
   SnapshotResponse.TypeAssumptions.method_set
   SnapshotResponse.TypeAssumptions.ptr_method_set
   SnapshotResponse.TypeAssumptions.ptr_PbModelAppend_unfold
@@ -1074,57 +1178,6 @@ attribute [instance] WatchCreateRequest.TypeAssumptions.type_repr
   WatchCreateRequest.TypeAssumptions.ptr_PbModelSelf_unfold
   WatchCreateRequest.TypeAssumptions.ptr_PbModelSize_unfold
   WatchCreateRequest.TypeAssumptions.ptr_PbModelUnmarshal_unfold
-
-class WatchCancelRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying WatchCancelRequest.underlying WatchCancelRequest
-  underlying : go.UnderlyingDirectedEq WatchCancelRequest.ty WatchCancelRequest.underlying
-  get_state : ∀ (x : WatchCancelRequest), go.IsGoStepPureDetTagged under (StructFieldGet WatchCancelRequest.underlying go!"state") #x (Val #(x.state'))
-  set_state : ∀ (x : WatchCancelRequest) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet WatchCancelRequest.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : WatchCancelRequest)))
-  get_WatchId : ∀ (x : WatchCancelRequest), go.IsGoStepPureDetTagged under (StructFieldGet WatchCancelRequest.underlying go!"WatchId") #x (Val #(x.WatchId'))
-  set_WatchId : ∀ (x : WatchCancelRequest) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet WatchCancelRequest.underlying go!"WatchId") (PairV #x #y) (Val #(({ x with WatchId' := y } : WatchCancelRequest)))
-  get_unknownFields : ∀ (x : WatchCancelRequest), go.IsGoStepPureDetTagged under (StructFieldGet WatchCancelRequest.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
-  set_unknownFields : ∀ (x : WatchCancelRequest) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet WatchCancelRequest.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : WatchCancelRequest)))
-  get_sizeCache : ∀ (x : WatchCancelRequest), go.IsGoStepPureDetTagged under (StructFieldGet WatchCancelRequest.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
-  set_sizeCache : ∀ (x : WatchCancelRequest) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet WatchCancelRequest.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : WatchCancelRequest)))
-  method_set : go.MethodSetIs WatchCancelRequest.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType WatchCancelRequest.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetWatchId", (some (go.signature.Signature [] false [go.int64]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType WatchCancelRequest.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
-  ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelAppend" WatchCancelRequest.PbModelAppend.impl
-  ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelClone" WatchCancelRequest.PbModelClone.impl
-  ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelDecode" WatchCancelRequest.PbModelDecode.impl
-  ptr_PbModelDecodeField_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelDecodeField" WatchCancelRequest.PbModelDecodeField.impl
-  ptr_PbModelIsInit_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelIsInit" WatchCancelRequest.PbModelIsInit.impl
-  ptr_PbModelIsNil_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelIsNil" WatchCancelRequest.PbModelIsNil.impl
-  ptr_PbModelMerge_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelMerge" WatchCancelRequest.PbModelMerge.impl
-  ptr_PbModelMergeFrom_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelMergeFrom" WatchCancelRequest.PbModelMergeFrom.impl
-  ptr_PbModelReset_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelReset" WatchCancelRequest.PbModelReset.impl
-  ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelSelf" WatchCancelRequest.PbModelSelf.impl
-  ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelSize" WatchCancelRequest.PbModelSize.impl
-  ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType WatchCancelRequest.ty) go!"PbModelUnmarshal" WatchCancelRequest.PbModelUnmarshal.impl
-
-attribute [instance] WatchCancelRequest.TypeAssumptions.type_repr
-  WatchCancelRequest.TypeAssumptions.underlying
-  WatchCancelRequest.TypeAssumptions.get_state
-  WatchCancelRequest.TypeAssumptions.set_state
-  WatchCancelRequest.TypeAssumptions.get_WatchId
-  WatchCancelRequest.TypeAssumptions.set_WatchId
-  WatchCancelRequest.TypeAssumptions.get_unknownFields
-  WatchCancelRequest.TypeAssumptions.set_unknownFields
-  WatchCancelRequest.TypeAssumptions.get_sizeCache
-  WatchCancelRequest.TypeAssumptions.set_sizeCache
-  WatchCancelRequest.TypeAssumptions.method_set
-  WatchCancelRequest.TypeAssumptions.ptr_method_set
-  WatchCancelRequest.TypeAssumptions.ptr_PbModelAppend_unfold
-  WatchCancelRequest.TypeAssumptions.ptr_PbModelClone_unfold
-  WatchCancelRequest.TypeAssumptions.ptr_PbModelDecode_unfold
-  WatchCancelRequest.TypeAssumptions.ptr_PbModelDecodeField_unfold
-  WatchCancelRequest.TypeAssumptions.ptr_PbModelIsInit_unfold
-  WatchCancelRequest.TypeAssumptions.ptr_PbModelIsNil_unfold
-  WatchCancelRequest.TypeAssumptions.ptr_PbModelMerge_unfold
-  WatchCancelRequest.TypeAssumptions.ptr_PbModelMergeFrom_unfold
-  WatchCancelRequest.TypeAssumptions.ptr_PbModelReset_unfold
-  WatchCancelRequest.TypeAssumptions.ptr_PbModelSelf_unfold
-  WatchCancelRequest.TypeAssumptions.ptr_PbModelSize_unfold
-  WatchCancelRequest.TypeAssumptions.ptr_PbModelUnmarshal_unfold
 
 end go_etcd_io.etcd.api.v3.etcdserverpb
 
