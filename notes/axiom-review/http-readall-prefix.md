@@ -59,7 +59,10 @@ that assigns the raw key and writes `G = gzip("hello")` under a protocol with `r
 `serveVersion`'s), whose keys are canonical, and none sets `Content-Encoding`. The axioms are false
 only for a handler the proofs never build; but they are axioms, so a proof could.
 
-## Proposed fix (not applied: a trusted-text change, for the owner)
+## The fix (applied: `i85-rawkeys/2026-12-04`, landed `e925146bd1`; coordinator-E #85 7421864836; review `http-hdr-canonical.md`)
+
+**Status:** fixed before D1 landed. `respHdrsOk` requires canonical keys and `reqOwn` carries `hdrsCanon`
+(the request side had the same gap, folded into that item). What follows is the proposal as written.
 
 `respHdrsOk` also requires every key canonical: `canonKey p.1 = p.1` (or, equivalently for these
 attacks, test `canonKey p.1 ∉ respNoKeys` and add the canonical-key requirement for `srvView`'s sake).

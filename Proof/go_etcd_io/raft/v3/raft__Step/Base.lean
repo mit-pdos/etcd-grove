@@ -544,10 +544,13 @@ def snapPost (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w64) (s : 
      "HG" ∷ Gq s') -∗ Φ #err)
 
 /-- What the dynamic mode's update needs of a step from `s` to `s'` (`DynHyp`), given the
-invariant: from `raft.Step`'s premises (`GMode.Pre.dynHyp`). -/
-def DynHypFor (md : GMode) (m : MessageM) (s s' : NState) : Prop :=
+invariant: from `raft.Step`'s premises (`GMode.Pre.dynHyp`). (2026-12-04, raft boot-pending route
+(A)) With the configuration tie at the struct's configuration `c` (`GMode.Tie`; until then
+`ghostRestM`'s). -/
+def DynHypFor (md : GMode) (c : CfgM) (m : MessageM) (s s' : NState) : Prop :=
   ∀ (dec : CCDec) (c0 : CCState) (h0 : CfgOk c0) (g : RGh), md = .dyn dec c0 h0 g →
-    ∀ d' : CCDec, RInv d' c0 (rOf s g) → DynHyp (effDec dec g.decs) m s s' g
+    ∀ d' : CCDec, RInv d' c0 (rOf s g) →
+      (g.cfg.cfg = c ∨ BootFol s) ∧ DynHyp (effDec dec g.decs) m s s' g
 
 section u0
 variable [GooseExts]
@@ -737,7 +740,7 @@ theorem ghost_hbResp_ctx (γ : RaftNames) (id : w64) (s : NState) (m : MessageM)
 automatic leave, whose message is legitimately sent only at an untraced node.) -/
 theorem ghost_step_mdL (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : MessageM)
     (s s' : NState) (recv : List Msg) (n : Nat) (B : Int) (HB : B < 2 ^ 64)
-    (Hstep : StepCD c id B m s recv s') (Hdh : DynHypFor md m s s')
+    (Hstep : StepCD c id B m s recv s') (Hdh : DynHypFor md c m s s')
     (Hn : rdCount recv ≤ n) (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
     (Hot : OutTrStep s s' := by outtr_tac) :
     ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ ([∗list] m ∈ recv, recvMsg (GF := GF) γ m) -∗
@@ -762,7 +765,7 @@ theorem ghost_step_mdL (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : 
 /-- `ghost_step_mdL` for messages all of one abstraction `a`. -/
 theorem ghost_step_md (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : MessageM)
     (s s' : NState) (a : Msg) (recv : List Msg) (n : Nat) (B : Int) (HB : B < 2 ^ 64)
-    (Hrecv : ∀ m' ∈ recv, m' = a) (Hstep : StepCD c id B m s recv s') (Hdh : DynHypFor md m s s')
+    (Hrecv : ∀ m' ∈ recv, m' = a) (Hstep : StepCD c id B m s recv s') (Hdh : DynHypFor md c m s s')
     (Hn : rdCount recv ≤ n) (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
     -- (Q8 stage 1 slice 10) the new outbox's messages, traced (`NsLink`'s `OutTr`)
     (Hot : OutTrStep s s' := by outtr_tac) :
@@ -792,7 +795,7 @@ theorem msgF3_absMsg_ctx (γ : RaftNames) (ty : MsgType) (m : MessageM) (ents : 
 snapshot (its F3 `True`). -/
 theorem ghost_step_mdN (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : MessageM)
     (s s' : NState) (a : Msg) (recv : List Msg) (n : Nat) (B : Int) (HB : B < 2 ^ 64)
-    (Hrecv : ∀ m' ∈ recv, m' = a) (Hstep : StepCD c id B m s recv s') (Hdh : DynHypFor md m s s')
+    (Hrecv : ∀ m' ∈ recv, m' = a) (Hstep : StepCD c id B m s recv s') (Hdh : DynHypFor md c m s s')
     (Hn : rdCount recv ≤ n) (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
     (Hot : OutTrStep s s' := by outtr_tac)
     (Hn3 : a.ty ≠ .app ∧ a.ty ≠ .snap := by simp [absMsg, absMsgFrom]) :
@@ -808,7 +811,7 @@ theorem ghost_step_mdN (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : 
 /-- The same, for a branch that receives nothing. -/
 theorem ghost_step_md0 (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : MessageM)
     (s s' : NState) (Hstep : StepCD c id (plogLastIndexZ (toPState s).base (toPState s).log) m s [] s')
-    (Hdh : DynHypFor md m s s') (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
+    (Hdh : DynHypFor md c m s s') (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
     -- (Q8 stage 1 slice 10) the new outbox's messages, traced (`NsLink`'s `OutTr`)
     (Hot : OutTrStep s s' := by outtr_tac) :
     ⊢ notCrashed -∗ £ 1 -∗ ownRaftGhost (GF := GF) γ id (toPState s) md.isDyn -∗ ghostRest γ md c id s ={⊤}=∗
@@ -955,7 +958,7 @@ theorem ghost_step_snapack (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64
     obtain ⟨Hrole, Hap, Hlt, Hjb, Hsn, cs', Hfold, Hcs'⟩ := Hd
     simp only [ghostRest, ghostRestM, ownStepGhost, GMode.isDyn]
     iintro Hnc Hlc Hg ⟨%Hnl, ⟨%Hdc, #HM, #Hfr⟩, #Hcl⟩
-    obtain ⟨HD, hc, HI⟩ := Hdc
+    obtain ⟨HD, HI⟩ := Hdc
     ihave ⟨#Hlr, %HB⟩ := ownRaftGhost_lastRec γ id (toPState s) $$ Hg
     imod lastRec_receipt γ _ $$ Hlr with #Hrc
     imod rdCred_zero (GF := GF) γ with Hcr
@@ -1007,7 +1010,7 @@ theorem ghost_step_snapack (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64
     · ipureintro; exact Hnl.step Hng.1 Hot
     isplitr
     · isplitr
-      · ipureintro; exact ⟨HD, Hcs', HI'⟩
+      · ipureintro; exact ⟨HD, HI'⟩
       iframe Hfr' HM
     rw [show xfW (GF := GF) γ s' = xfW γ s by unfold xfW xtW akW; rw [Hng.1], Hps, Hng.1]
     iexact Hcl
@@ -1016,7 +1019,7 @@ theorem ghost_step_snapack (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64
 theorem finish_branch (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w64)
     (s s' : NState) (m : MessageM) (a : Msg) (recv : List Msg) (err : GoInterface)
     (Gq : NState → IProp GF) (Φ : val → IProp GF)
-    (Hdh : DynHypFor md m s s') (Hwf' : NStateWf s') (Hrecv : ∀ m' ∈ recv, m' = a)
+    (Hdh : DynHypFor md c m s s') (Hwf' : NStateWf s') (Hrecv : ∀ m' ∈ recv, m' = a)
     (Hstep : StepCD c id (plogLastIndexZ (toPState s).base (toPState s).log) m s recv s')
     (Hfr : m.Type' ≠ MsgSnap → NetFrame s s') (Htm : m.Type' ≠ MsgSnap → TermStep m s s')
     (Hresp : RespStep m s s') (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
@@ -1060,7 +1063,7 @@ theorem finish_branch (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w
 theorem finish_branchT (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w64)
     (s s' : NState) (m : MessageM) (a : Msg) (recv : List Msg) (err : GoInterface)
     (Gq : NState → IProp GF) (Φ : val → IProp GF) (P : NState → Prop) (HP : P s')
-    (Hdh : DynHypFor md m s s') (Hwf' : NStateWf s') (Hrecv : ∀ m' ∈ recv, m' = a)
+    (Hdh : DynHypFor md c m s s') (Hwf' : NStateWf s') (Hrecv : ∀ m' ∈ recv, m' = a)
     (Hstep : StepCD c id (plogLastIndexZ (toPState s).base (toPState s).log) m s recv s')
     (Hfr : m.Type' ≠ MsgSnap → NetFrame s s') (Htm : m.Type' ≠ MsgSnap → TermStep m s s')
     (Hresp : RespStep m s s') (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
@@ -1100,7 +1103,7 @@ theorem finish_branchT (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : 
 theorem finish_branchB (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w64)
     (s s' : NState) (m : MessageM) (a : Msg) (recv : List Msg) (err : GoInterface)
     (Gq : NState → IProp GF) (Φ : val → IProp GF) (B : Int) (HB : B < 2 ^ 64)
-    (Hdh : DynHypFor md m s s') (Hwf' : NStateWf s') (Hrecv : ∀ m' ∈ recv, m' = a)
+    (Hdh : DynHypFor md c m s s') (Hwf' : NStateWf s') (Hrecv : ∀ m' ∈ recv, m' = a)
     (Hstep : StepCD c id B m s recv s')
     (Hfr : m.Type' ≠ MsgSnap → NetFrame s s') (Htm : m.Type' ≠ MsgSnap → TermStep m s s')
     (Hresp : RespStep m s s') (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
@@ -1139,7 +1142,7 @@ theorem finish_branchB (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : 
 /-- The same, for a branch that consumed nothing. -/
 theorem finish_branch0 (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w64)
     (s s' : NState) (m : MessageM) (err : GoInterface) (Gq : NState → IProp GF) (Φ : val → IProp GF)
-    (Hdh : DynHypFor md m s s') (Hwf' : NStateWf s')
+    (Hdh : DynHypFor md c m s s') (Hwf' : NStateWf s')
     (Hstep : StepCD c id (plogLastIndexZ (toPState s).base (toPState s).log) m s [] s')
     (Hfr : m.Type' ≠ MsgSnap → NetFrame s s') (Htm : m.Type' ≠ MsgSnap → TermStep m s s')
     (Hresp : RespStep m s s') (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)

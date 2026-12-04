@@ -575,7 +575,16 @@ theorem node.start.wp_proofB2
         memStorInvP ms γs (antJ γ.raft K))) (snapshotValid γ.raft)
       (fun _ => .rfl) Hcv rfl rfl (inflight_lt Hmi) rfl rfl rfl
       (Or.inl (by show W64 1048576 ≠ W64 0; decide)) (has.trans Hasy.symm) (fun h => absurd Hmd h) (Or.inl rfl)
-      Hb0 (Nat.zero_le _) Hbl' Hcsi Hns TraceLoggerOk_nil Htr Hsh.holds Hrso x
+      Hb0 (Nat.zero_le _) Hbl' Hcsi Hns TraceLoggerOk_nil Htr Hsh.holds Hrso
+      -- (2026-12-04, raft boot-pending bp8) not boot-pending: the voters are not the empty prefix
+      (fun h => by
+        have hv : γ.R.voters0 = (bootPfx γ.raft 0).voters := congrArg Membership.voters h.2.1
+        have hm := (GMap.elem_of_list_to_set (W64 (((0 : Nat) : Int) + 1)) _).2
+          (List.mem_map_of_mem (f := fun (i : Nat) => W64 ((i : Int) + 1))
+            (List.mem_range.2 (show 0 < γ.R.K by have := γ.R.hK.1; omega)))
+        change W64 (((0 : Nat) : Int) + 1) ∈ γ.R.voters0 at hm
+        rw [hv] at hm
+        exact GMap.not_elem_of_empty _ hm) x
   wp_apply HNR
     $$ [«$a0» Hrst Hvac Hrs] as %rn' %err ⟨%Herr, %l, %sn, %g, %K, Hrn, Hcmt, %Hl, Hgv,
       Hsf, Hrs, HF⟩

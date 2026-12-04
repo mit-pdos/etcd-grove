@@ -76,7 +76,11 @@ theorem bootRestart.confState_wp (hBCS : buildConfStateFromV3store.spec (GF := G
     · iapply backend.rbOwnIn_part $$ HRo
   imodintro
   iapply HΦ
-  iframe Htok Hcs
+  iframe Htok
+  isplitr [Hcs]
+  rotate_left
+  · iExactEq Hcs
+    rfl
   iunfold bootNewPool
   iframe HB HSC HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl
   iunfold bootLeft

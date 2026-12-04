@@ -372,7 +372,7 @@ theorem rafthttp.streamReader.dial.wp_proof
   (try wp_auto)
   -- the headers
   iunfold http.reqOwn at Hreq
-  icases Hreq with ⟨%hm, #HHm, Hho, Hrest⟩
+  icases Hreq with ⟨%hm, #HHm, Hho, Hrest, %Hcan0⟩
   req_set
   req_set
   req_set
@@ -382,8 +382,11 @@ theorem rafthttp.streamReader.dial.wp_proof
   · iunfold http.reqOwn
     iexists hm
     iframe #; iframe Hho
-    unfold http.reqRest
-    iexact Hrest
+    isplitl [Hrest]
+    · unfold http.reqRest
+      iexact Hrest
+    · ipureintro
+      repeat' first | exact http.hdrsCanon_nil | refine http.hdrsCanon_hdrSet _ _ _ ?_ (by decide)
   (try wp_auto)
   wp_apply hSetPeer req _ urls uvs Hturls.fit $$ [$Hreq] as ⟨%hs, -, %Hpu, -, Hreq⟩
   · iframe #

@@ -343,7 +343,9 @@ theorem Cluster.handleReady.wp_proof
       have Hpos : (D ++ ce)[D.length + sint.nat j]? = some en := by
         rw [List.getElem?_append_right (by omega)]; rw [show D.length + sint.nat j - D.length = sint.nat j by omega]; exact Hen
       obtain ⟨Hvm, Hva, Hvn⟩ := Hj.2.2
-      icases nodeConfig_confAt n W.cl tcRaftN v' $$ Hcfg with ⟨Hcfg, #Hca⟩
+      imod tcWorld_notBootPend c W $$ Hw with %Hnb
+      icases nodeConfig_confAt_notPend n W.cl tcRaftN v' (by rw [Hvm]; exact Hnb _) $$ Hcfg
+        with ⟨Hcfg, #Hca⟩
       ihave #Hca' : confAt W.cl v'.applied (tcMem W.nv) $$ []
       · rw [← Hvm]; iexact Hca
       ihave #Hcap := confAt_noConf W.cl (D ++ ce) v'.applied (D.length + sint.nat j) (tcMem W.nv) Hvn Hva
@@ -381,9 +383,13 @@ theorem Cluster.handleReady.wp_proof
         · rw [Hvm]; iexact Hcap
         try wp_auto
         wp_apply wp_ACC n W.cl tcRaftN id _ (.v1 cm) (.v1 cm) (D ++ ce) (D.length + sint.nat j) en v'
-            (tcMem W.nv) Hva Hpos (.inl Ht1) (by rw [Hvm]; exact Hap) (by rw [Hvm]; exact Hap)
-            (fun _ => Hvm.symm)
-          $$ [$Hraft $Hnode $Hclu $Hdec $Hci $Hcfg $Hdl $Hsk'] as %csp %csm Hres
+            (tcMem W.nv) Hva
+            (fun hb => absurd hb (by rw [Hvm]; exact Hnb _)) Hpos (.inl Ht1) (fun _ => Hvm.symm)
+          $$ [Hci Hcfg] as %csp %csm Hres
+        · iframe Hnode Hclu Hdec Hci Hcfg Hdl
+          ileft
+          iframe Hsk'
+          ipureintro; rw [Hvm]; exact ⟨Hap, Hap⟩
         icases Hres with (⟨Hcsp, Hcfg, -⟩ | ⟨-, Hstop⟩)
         · try wp_auto
           wp_apply wp_GetIndex.1 ln DFrac.discard _ $$ [$Hpb $Hent] as -

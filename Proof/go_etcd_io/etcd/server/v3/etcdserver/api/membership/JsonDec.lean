@@ -73,10 +73,15 @@ structure membership.CcM where
 
 /-- The zero `ConfigChangeContext` (what `new(ConfigChangeContext)` holds). -/
 def membership.ccZero : membership.CcM :=
-  ⟨⟨W64 0, [], false, [], []⟩, false⟩
+  ⟨⟨W64 0, [], false, [], [], true⟩, false⟩
 
 /-- Plain strings (`JsonScan.okB` bytes). -/
 def membership.plainStr (s : List w8) : Prop := ∀ c ∈ s, JsonScan.okB c
+
+/-- The value `null` (a URL list decoded from it is the nil slice). -/
+def membership.JVal.isNull : membership.JVal → Bool
+  | .null => true
+  | _ => false
 
 /-- A URL list's value: an array of plain strings, or `null` (the nil slice). -/
 def membership.strsOf : membership.JVal → Option (List (List w8))
@@ -93,7 +98,7 @@ def membership.ccSet (k : List w8) (v : membership.JVal) (r : membership.CcM) :
     | .num n => if n < 2 ^ 64 then some { r with m := { r.m with id := W64 (n : Int) } } else none
     | _ => none
   else if k = go!"peerURLs" then
-    (membership.strsOf v).map fun xs => { r with m := { r.m with peerURLs := xs } }
+    (membership.strsOf v).map fun xs => { r with m := { r.m with peerURLs := xs, peerNil := v.isNull } }
   else if k = go!"isLearner" then
     match v with
     | .bool b => some { r with m := { r.m with isLearner := b } }

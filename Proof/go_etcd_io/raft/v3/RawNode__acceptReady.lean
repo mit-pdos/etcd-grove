@@ -203,16 +203,17 @@ theorem toPState_ready (s : NState) (L : Option SnapLoan) (ce : List EntryM) (sz
 /-- (antithesis parity B1) `Ready` over `RState`: the protocol reading as `toPState_ready`, the
 bookkeeping (`applied`, `pendingConfIndex`, the pending snapshot) kept. -/
 theorem toRState_ready (rs rs' : RNState) (fp : List EntryM) (s : NState) (L : Option SnapLoan)
-    (ce : List EntryM) (sz : w64) {dk : Nat} (hc : rs'.capplied = rs.capplied ∧ rs'.cfg = rs.cfg) :
-    toRState rs' fp (readyNstate s L ce sz dk) =
-      { toRState rs fp s with
+    (ce : List EntryM) (sz : w64) {dk : Nat} (hc : rs'.capplied = rs.capplied ∧ rs'.cfg = rs.cfg)
+    {gc : CCState} :
+    toRState rs' fp (readyNstate s L ce sz dk) gc =
+      { toRState rs fp s gc with
           p := { toPState s with outbox := [], rd := { (toPState s).rd with states := [] } } } := by
   have e : (readyNstate s L ce sz dk).logst.applied = s.logst.applied ∧
       (readyNstate s L ce sz dk).logst.snap = s.logst.snap := by
     unfold readyNstate logAcceptApplying logAcceptUnstable rdyLs lendLog
     split <;> split <;> exact ⟨rfl, rfl⟩
   unfold toRState
-  rw [toPState_ready, e.1, e.2, hc.1, hc.2]
+  rw [toPState_ready, e.1, e.2, hc.1]
   rfl
 
 end helpers
@@ -1009,7 +1010,7 @@ theorem RawNode.acceptReady.wp_proof
     (s' := readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length)) (by rw [toPState_ready]; rfl) (by rw [toPState_ready]; rfl)
     (by rw [toPState_ready]; rfl) (by rw [toPState_ready]; rfl) (by rw [toPState_ready]; rfl)
     Hrapp (by rw [Hlogst, Haf2, Hf_snap]) rfl $$ Hrest
-  ihave Hghost : ownStepGhost γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf id
+  ihave Hghost : ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf id
       (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length)) $$ [Hghost Hrest]
   · iunfold ownStepGhost
     iframe Hrest
@@ -1405,9 +1406,19 @@ theorem RawNode.acceptReady.wp_proof
   isplitl
   rotate_left
   · ipureintro; exact Hfacts
-  iexists fp
+  -- (session bp6) a boot-pending node stays one (the hand-out keeps the role and the commit index)
+  icases ownRawNode_bootPendR γ rsN gc fp _ cf _ id
+      (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length))
+      (fun hd hb => BootPendR.local_step ((Hcftie hd).2.2 hb) rfl rfl
+        (by rw [Hlogst, Haf4, Hf_cm]; all_goals exact Int.le_refl _)) $$ Hphys Hghost
+    with ⟨%Hbpd, Hphys, Hghost⟩
+  iexists fp, gc
+  isplitl
+  rotate_left
+  · ipureintro
+    exact fun md h => RNTie.gc_eq Hcftie (Hscope md h).2.1.2.2.2.2 (Hscope md h).2.1.2.2.2.1
   iapply ownRawNodeAt_intro γ rn id rsN
-    { toRState rs fp s with
+    { toRState rs fp s gc with
         p := { toPState s with outbox := [], rd := { (toPState s).rd with states := [] } } }
     ((selfmsgs id ms2).filterMap (fun q => absMsgOf q.st))
     (uint.nat (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length)).logst.inprogress - 1)
@@ -1430,7 +1441,8 @@ theorem RawNode.acceptReady.wp_proof
     ⟨fun h => readyNstate_guard (Hpvoff.1 h), Hpvoff.2.1, Hpvoff.2.2.1, Hpvoff.2.2.2.1,
       readyNstate_snapFol Hpvoff.2.2.2.2⟩ rfl rfl
     (by rw [Hlogst, Haf4, Hf_cm]; exact Hrs_clb) HrnflN HloanN
-    HsdtN HroleN HphsN (toRState_ready rs rsN fp s L ce sz ⟨rfl, rfl⟩) (by omega) $$ Hrn Hphys Hghost Hsdrf Hpsp Hph Hsteps Hsteps_cap Hpend Hcommitted Hstrecs' Hloanc Hsloc' Hhist' Hledger' HdurN Hrntr Hsc [Hdd]
+    HsdtN HroleN HphsN (toRState_ready rs rsN fp s L ce sz ⟨rfl, rfl⟩) (by omega)
+    (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbpd hd hb) $$ Hrn Hphys Hghost Hsdrf Hpsp Hph Hsteps Hsteps_cap Hpend Hcommitted Hstrecs' Hloanc Hsloc' Hhist' Hledger' HdurN Hrntr Hsc [Hdd]
   -- (2026-11-30, T2 step 2b) the view of the last cut state: the cut set it to the batch's state
   · iExactEq Hdd
     simp only [rsN, Hhseq, ↓reduceIte]

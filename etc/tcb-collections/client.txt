@@ -77,7 +77,6 @@ axiom withVersion.wp_proof
 axiom zap.Stack.wp_proof
 opaque apply.backendUnderQuota
 opaque apply.irrDecodeRest
-opaque apply.memberEnc
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcRepliesFit

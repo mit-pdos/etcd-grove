@@ -86,6 +86,9 @@ abbrev NewRawNode.restartAtApiSpec : Prop :=
   Cluster.trace γ = none →
   StorageHolds S σ →
   RestartScopeOk γ cv σ m md →
+  -- ((2026-12-04, session bp8; ledger entry of that date) not at a boot-pending view: the scope's node
+  -- applies no conf change, a boot-pending one replays the bootstrap log's)
+  ¬ bootPend γ a m →
   ∀ (x : CrashNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ c ↦ cv ∗ isLogger lok ∗
       isCluster γ N ∗ nodeVacantA γ cv.ID' x ∗ readyFits γ N ∗

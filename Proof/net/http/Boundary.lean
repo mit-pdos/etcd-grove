@@ -445,6 +445,27 @@ replaced by `v`. -/
 def hdrSet (hs : List (GoString × GoString)) (k v : GoString) : List (GoString × GoString) :=
   hs.filter (fun kv => kv.1 ≠ canonKey k) ++ [(canonKey k, v)]
 
+/-- **Headers whose keys are all canonical** (#85, 2026-12-04, `notes/axiom-review/http-hdr-canonical.md`):
+what `Header.Set` and `Header.Add` store. A header map is a plain Go map, so a program may also store a
+key as it likes (`h["content-encoding"] = ...`); Go's server and client write such a key as stored and
+canonicalize it on reading, while their own lookups (and `hdrGet`, `respNoKeys`, `reqTpKeys`) are by
+the canonical key: a raw `"content-encoding"` or `"transfer-encoding"` changes the body the peer reads,
+and a raw `"x-foo"` is seen at `X-Foo` where `hdrGet` sees nothing (`examples/premisefix/httphdrcanon`). -/
+def hdrsCanon (hs : List (GoString × GoString)) : Prop := ∀ p ∈ hs, canonKey p.1 = p.1
+
+theorem hdrsCanon_nil : hdrsCanon [] := by
+  intro p hp; cases hp
+
+/-- `Set` of a key whose canonical form is canonical (`decide` for a literal key) keeps `hdrsCanon`. -/
+theorem hdrsCanon_hdrSet (hs : List (GoString × GoString)) (k v : GoString) (h : hdrsCanon hs)
+    (hk : canonKey (canonKey k) = canonKey k) : hdrsCanon (hdrSet hs k v) := by
+  intro p hp
+  unfold hdrSet at hp
+  rcases List.mem_append.1 hp with hp | hp
+  · exact h p (List.mem_filter.1 hp).1
+  · rw [List.mem_singleton.1 hp]
+    exact hk
+
 /-- `Header.Get(k)`: the first value of `k` (canonical), or `""`. -/
 def hdrGet (hs : List (GoString × GoString)) (k : GoString) : GoString :=
   ((hs.find? (fun kv => kv.1 = canonKey k)).map Prod.snd).getD ""
@@ -612,24 +633,29 @@ each key non-empty, of token bytes (Go's server drops a header of another key,
 transparently decompresses a `gzip` body it asked for, `transport.go`'s `DisableCompression`
 false, so the reads would not be a prefix of what the handler wrote, `examples/premisefix/httpgzip`)
 nor the other keys of `respNoKeys`. Then the client sees the handler's value at every key but Go's
-own (`srvView`). -/
+own (`srvView`). (#85, 2026-12-04) And each key canonical (`hdrsCanon`): until then the keys were
+tested as stored, so a raw `"content-encoding"` passed and the client read the decompressed body, a raw
+`"transfer-encoding"` the dechunked one, and a raw `"x-foo"` falsified `srvView`
+(`notes/axiom-review/http-readall-prefix.md`, `http-hdr-canonical.md`). -/
 def respHdrsOk (hs : List (GoString × GoString)) : Prop :=
-  ∀ p ∈ hs, p.1 ≠ [] ∧ p.1.all hdrTokenByte = true ∧ hdrValOk p.2 ∧ p.1 ∉ respNoKeys
+  ∀ p ∈ hs, p.1 ≠ [] ∧ p.1.all hdrTokenByte = true ∧ hdrValOk p.2 ∧ p.1 ∉ respNoKeys ∧
+    canonKey p.1 = p.1
 
 theorem respHdrsOk_nil : respHdrsOk [] := by
   intro p hp; cases hp
 
-/-- `Set` of a key whose canonical form is of token bytes and not in `respNoKeys` to a `hdrValOk`
-value keeps `respHdrsOk`. -/
+/-- `Set` of a key whose canonical form is of token bytes, not in `respNoKeys` and canonical to a
+`hdrValOk` value keeps `respHdrsOk` (`decide` proves `hk` for a literal key). -/
 theorem respHdrsOk_hdrSet (hs : List (GoString × GoString)) (k v : GoString) (h : respHdrsOk hs)
-    (hk : canonKey k ∉ respNoKeys ∧ (canonKey k).all hdrTokenByte = true ∧ canonKey k ≠ [])
+    (hk : canonKey k ∉ respNoKeys ∧ (canonKey k).all hdrTokenByte = true ∧ canonKey k ≠ [] ∧
+      canonKey (canonKey k) = canonKey k)
     (hv : hdrValOk v) : respHdrsOk (hdrSet hs k v) := by
   intro p hp
   unfold hdrSet at hp
   rcases List.mem_append.1 hp with hp | hp
   · exact h p (List.mem_filter.1 hp).1
   · rw [List.mem_singleton.1 hp]
-    exact ⟨hk.2.2, hk.2.1, hv, hk.1⟩
+    exact ⟨hk.2.2.1, hk.2.1, hv, hk.1, hk.2.2.2⟩
 
 /-- A value of hexadecimal digits Go carries unchanged. -/
 theorem hdrValOk_of_bytes (v : GoString)
@@ -742,9 +768,12 @@ stage 5e-3: stated over those fields only, so that setting a header leaves it as
 def reqRest (r : Loc) (R : HReq) : IProp GF := reqRestRaw r R.meth R.host R.path R.body
 
 /-- **A request being built** at `r` (exclusive): `NewRequest`'s result; its `Header` field holds
-the map `hm`, whose `Set`s before `RoundTrip` build `R.hdr`. -/
+the map `hm`, whose `Set`s before `RoundTrip` build `R.hdr`. (#85, 2026-12-04) Its keys canonical
+(`hdrsCanon`, which `Set` keeps): a raw key stored in the map (`h["x-foo"] = ...`) reaches the handler
+canonicalized, where `reqHdrView` did not see it, and a raw `"transfer-encoding": "chunked"` makes Go's
+server dechunk the body (`notes/axiom-review/http-hdr-canonical.md`, `examples/premisefix/httphdrcanon`). -/
 def reqOwn (r : Loc) (R : HReq) : IProp GF :=
-  iprop(∃ hm : Loc, reqF go!"Header" r ↦□ hm ∗ hdrOwn hm R.hdr ∗ reqRest r R)
+  iprop(∃ hm : Loc, reqF go!"Header" r ↦□ hm ∗ hdrOwn hm R.hdr ∗ reqRest r R ∗ ⌜hdrsCanon R.hdr⌝)
 
 /-- `reqCtx`'s fact, raw (opaque). -/
 opaque reqCtxRaw (r : Loc) (ctx : GoInterfaceOk) : IProp GF
