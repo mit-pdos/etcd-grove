@@ -59,7 +59,10 @@ all in `examples/axiomcx/backend-auth-split/`.) (B3, 2026-12-04, coordinator-E #
 records** over the proved decoder's model, `membersReadT`: every value decodes without error
 (`memDecodeT` from `Member{ID: id}`: `json.Marshal` of a `*Member` unmarshals back), and each record
 holds what decoding leaves, `memDecPostT`, every field with its URL slices' nil-ness, its `ID` the
-key; until then `membersRead` of `(membersOfBk bk).1`, its consequence `membersReadT_read`.) -/
+key; until then `membersRead` of `(membersOfBk bk).1`, its consequence `membersReadT_read`.) (recover-proof item 2,
+2026-12-04, ledger, pending coordinator-E: `memDecPostT` also says the peer URLs are non-nil when the decoder says so,
+an array, `[]` included, decoding to a fresh slice, as Go's `encoding/json` does: `TestMemberSaveReadT`'s
+`sameRecord` compares the nil-ness both ways; `notes/axiom-review/member-readt-b3.md`, addendum.) -/
 abbrev schema.membershipBackend.MustReadMembersFromBackend.spec : Prop :=
   ∀ (mb lg : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (bk : GMap GoString backend.BktData),
   membership.membersDecode bk →

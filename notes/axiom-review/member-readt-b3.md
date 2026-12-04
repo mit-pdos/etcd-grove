@@ -90,3 +90,23 @@
 - The mirror is a hand transcription, and the helpers' Go code is trusted to equal their translations.
 - No Lean counterexample was attempted. The lock and read-buffer part of the triple (`rbOwnIn`, `bkRPool`) is
   unchanged by B3 and was reviewed in `members-save-delete-api.md` and `members-of-bk.md`.
+
+## Addendum (recover-proof item 2, 2026-12-04): the converse nil-ness, claimed (survives)
+
+The first caveat above is closed by a stronger post (ledger 2026-12-04, "the members read's records: a peer-URL slice
+decoded from an array is non-nil"; pending coordinator-E, #50 7423479027): `memDecPostT` gains `st.peerNil = false →
+PeerURLs ≠ nil`, so the axiom `MustReadMembersFromBackend.wp_proof` now claims each record's peer-URL slice is nil
+exactly when the decoder says so (`RaftCluster.Recover` re-saves the records under `memberAt`, which needs the `↔`).
+
+- **Go.** `st.peerNil` is `false` only after an array (`decStrs`' `arr`, `[]` included); `encoding/json` decodes `[]`
+  into a non-nil `[]string{}` and a non-empty array into a fresh non-empty slice. `TestMemberSaveReadT` checks it on
+  the real read: `sameRecord` compares `(m.PeerURLs == nil) == st.peerNil` (both directions), and its generator
+  (`randSlice`) makes a third of the members' peer URLs `[]string{}`, which `json.Marshal` writes `[]` (checked
+  against `memberEncB` byte for byte) and the mirror decodes with `peerNil = false`: a nil read-back would fail the
+  test. Rerun 2026-12-04 (go1.27.3, `TestMemberSaveReadT`, `TestMemDecodeTMirror`): pass.
+- **Model.** The claim is also a theorem of the model's decoder under the axiom (untrusted): `memOwnT`'s peer clause is
+  now `peerNil = true ↔ sp = nil` from the initial `Member{ID: id}` (nil slices, `peerNil = true`) through
+  `jdecMember_Member`, from `jdec_S_string.spec.2`'s new conjunct (a fresh slice for an array: `make` for `[]`, via the
+  local `wp_slice_make2_nn`, and `append` for a non-empty one, its length positive; the kept slice otherwise), to
+  `Member.JSONModelUnmarshal`'s `memDecPostT`.
+- **Verdict.** Survives: the claim adds only what Go and the model both do. The other caveats stand.
