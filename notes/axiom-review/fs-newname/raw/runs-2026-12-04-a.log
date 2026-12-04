@@ -1,0 +1,346 @@
+=== run 1 fsync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+fsync: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 15 (after mark write:f): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x f(data)
+  after umount: 9 points
+    9 x f(data)
+EXIT 0
+=== run 1 fdatasync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+fdatasync: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 15 (after mark write:f): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x f(data)
+  after umount: 9 points
+    9 x f(data)
+EXIT 0
+=== run 1 empty
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+empty: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 12 (after mark create:f): f(0 zero bytes)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after create:f: 2 points
+    1 x empty
+    1 x f(0 zero bytes)
+  after umount: 9 points
+    9 x f(0 zero bytes)
+EXIT 0
+=== run 1 newdir
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+newdir: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 18 (after mark write:f): d(dir) d/f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x d(dir) d/f(data)
+  after umount: 9 points
+    9 x d(dir) d/f(data)
+EXIT 0
+=== run 1 nosync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+nosync: 12 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 16 (after mark umount): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after umount: 10 points
+    1 x empty
+    9 x f(data)
+EXIT 0
+=== run 2 fsync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+fsync: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 15 (after mark write:f): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x f(data)
+  after umount: 9 points
+    9 x f(data)
+EXIT 0
+=== run 2 fdatasync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+fdatasync: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 15 (after mark write:f): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x f(data)
+  after umount: 9 points
+    9 x f(data)
+EXIT 0
+=== run 2 empty
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+empty: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 12 (after mark create:f): f(0 zero bytes)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after create:f: 2 points
+    1 x empty
+    1 x f(0 zero bytes)
+  after umount: 9 points
+    9 x f(0 zero bytes)
+EXIT 0
+=== run 2 newdir
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+newdir: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 18 (after mark write:f): d(dir) d/f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x d(dir) d/f(data)
+  after umount: 9 points
+    9 x d(dir) d/f(data)
+EXIT 0
+=== run 2 nosync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+nosync: 17 crash points (flush/FUA entries), 3 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 33 (after mark umount): f(65536 zero bytes)
+  from entry 37 (after mark umount): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after start: 1 points
+    1 x empty
+  after umount: 14 points
+    1 x empty
+    2 x f(65536 zero bytes)
+    11 x f(data)
+EXIT 0
+=== run 3 fsync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+fsync: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 15 (after mark write:f): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x f(data)
+  after umount: 9 points
+    9 x f(data)
+EXIT 0
+=== run 3 fdatasync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+fdatasync: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 15 (after mark write:f): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x f(data)
+  after umount: 9 points
+    9 x f(data)
+EXIT 0
+=== run 3 empty
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+empty: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 12 (after mark create:f): f(0 zero bytes)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after create:f: 2 points
+    1 x empty
+    1 x f(0 zero bytes)
+  after umount: 9 points
+    9 x f(0 zero bytes)
+EXIT 0
+=== run 3 newdir
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+newdir: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 18 (after mark write:f): d(dir) d/f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x d(dir) d/f(data)
+  after umount: 9 points
+    9 x d(dir) d/f(data)
+EXIT 0
+=== run 3 nosync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+nosync: 12 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 16 (after mark umount): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after umount: 10 points
+    1 x empty
+    9 x f(data)
+EXIT 0
+=== run 4 fsync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+fsync: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 15 (after mark write:f): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x f(data)
+  after umount: 9 points
+    9 x f(data)
+EXIT 0
+=== run 4 fdatasync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+fdatasync: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 15 (after mark write:f): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x f(data)
+  after umount: 9 points
+    9 x f(data)
+EXIT 0
+=== run 4 empty
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+empty: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 12 (after mark create:f): f(0 zero bytes)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after create:f: 2 points
+    1 x empty
+    1 x f(0 zero bytes)
+  after umount: 9 points
+    9 x f(0 zero bytes)
+EXIT 0
+=== run 4 newdir
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+newdir: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 18 (after mark write:f): d(dir) d/f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x d(dir) d/f(data)
+  after umount: 9 points
+    9 x d(dir) d/f(data)
+EXIT 0
+=== run 4 nosync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+nosync: 12 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 16 (after mark umount): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after umount: 10 points
+    1 x empty
+    9 x f(data)
+EXIT 0
+=== run 5 fsync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+fsync: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 15 (after mark write:f): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x f(data)
+  after umount: 9 points
+    9 x f(data)
+EXIT 0
+=== run 5 fdatasync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+fdatasync: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 15 (after mark write:f): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x f(data)
+  after umount: 9 points
+    9 x f(data)
+EXIT 0
+=== run 5 empty
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+empty: 17 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 12 (after mark create:f): f(0 zero bytes)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after create:f: 2 points
+    1 x empty
+    1 x f(0 zero bytes)
+  after fsync:f: 1 points
+    1 x f(0 zero bytes)
+  after umount: 12 points
+    12 x f(0 zero bytes)
+EXIT 0
+=== run 5 newdir
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+newdir: 13 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 18 (after mark write:f): d(dir) d/f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after write:f: 2 points
+    1 x empty
+    1 x d(dir) d/f(data)
+  after umount: 9 points
+    9 x d(dir) d/f(data)
+EXIT 0
+=== run 5 nosync
+check: /home/ubuntu/tmp/f1f2/nn2/w/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=60,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+nosync: 12 crash points (flush/FUA entries), 2 distinct images, 0 violations
+  from entry 0 (after mark -): empty
+  from entry 16 (after mark umount): f(data)
+crash points by the last mark before them (image: count):
+  after -: 2 points
+    2 x empty
+  after umount: 10 points
+    1 x empty
+    9 x f(data)
+EXIT 0

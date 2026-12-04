@@ -10,6 +10,7 @@
 //	fsync      create f; write 64 KiB; fsync f (File.Sync)
 //	fdatasync  create f; write 64 KiB; fdatasync f (syscall.Fdatasync, bbolt's)
 //	empty      create f; fsync f (nothing written)
+//	empty-fdatasync  create f; fdatasync f (nothing written: only the creation's i_datasync_tid)
 //	newdir     mkdir d; create d/f; write 64 KiB; fsync d/f (neither directory synced)
 //	nosync     create f; write 64 KiB; no sync (the control)
 //
@@ -69,14 +70,14 @@ func main() {
 		return
 	})
 	pause()
-	if sc != "empty" {
+	if sc != "empty" && sc != "empty-fdatasync" {
 		op("write:f", func() error { _, err := f.Write(Data()); return err })
 		pause()
 	}
 	switch sc {
 	case "fsync", "empty", "newdir":
 		op("fsync:f", func() error { return f.Sync() })
-	case "fdatasync":
+	case "fdatasync", "empty-fdatasync":
 		op("fsync:f", func() error { return syscall.Fdatasync(int(f.Fd())) })
 	case "nosync":
 	default:

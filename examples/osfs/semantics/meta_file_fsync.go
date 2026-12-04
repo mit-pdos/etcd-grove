@@ -13,9 +13,11 @@ import (
 // durable and, if the file was created since the boot, its creation: the
 // log entry that named it in its directory (and, by the journal's order, every
 // entry that took effect before the create's call began, env_journal_order.go).
-// They commit no other metadata operation: not a later rename or removal of
-// the file, not another file's creation, not a directory's entries in
-// general; only a directory fsync commits those (meta_dir_fds.go). A failed
+// The model commits no other metadata operation (not a later rename or removal
+// of the file, not another file's creation): a conservative model choice, as
+// ext4 commits everything up to the inode's last transaction (i_sync_tid for
+// fsync), which may hold them, but nothing the program can rely on promises
+// it; a directory fsync commits them all (meta_dir_fds.go). A failed
 // fsync commits nothing (data_failed_fsync.go). fdatasync is treated as fsync.
 //
 // Lean: Impl.lean: the Fsync step (OsFile.synced, then
@@ -28,7 +30,7 @@ import (
 // Allowed: after the crash below, f = "data" (the create and the data were
 // synced); in the renamed variant, f = "data" or g = "data".
 // Excluded: no f after its fsync returned; f with lost data once it is named.
-// Not claimed: g after f's rename (only a directory fsync commits a rename).
+// Not claimed: g after f's rename (the model commits no rename at a file fsync).
 //
 // Why (before 2026-12-04 the model committed no name at a file fsync, which
 // was sound but weaker than C: a program that relies on ext4 keeping the name
@@ -37,7 +39,9 @@ import (
 //   - Measured on C (notes/axiom-review/fs-newname/results.md, 2026-12-04):
 //     dm-log-writes, every flush/FUA point replayed and recovered by a kernel
 //     mount, commit=60; create, write 64 KiB, fsync (or fdatasync, or no
-//     write, or the create in a new unsynced directory): 5 runs each, the
+//     write, or the create in a new unsynced directory, or fdatasync with
+//     nothing written, which only the creation's i_datasync_tid commits): 5
+//     runs each, the
 //     name with all its bytes at the sync's own flush and at every point
 //     after it returned; the control (no sync) has no name at any point
 //     before the unmount. Also bbolt's Open plus one Update, then a power cut
@@ -55,8 +59,10 @@ import (
 //     before it. It needs the journal (no error or shutdown event: the
 //     header's environment) and C's options (no fast_commit, data=ordered).
 //
-// Self-review (2026-12-04; an independent review is still to be done, listed
-// for the coordinator): (1) only the synced inode's creation is committed, so
+// Reviewed independently 2026-12-04: sound with caveats, no counterexample
+// (notes/axiom-review/fs-fsync-newname-review.md; its caveats addressed:
+// fdatasync without data measured, the wording above, CreatesFile's guard for
+// link/O_TMPFILE, the raw replay output kept). The author's self-review: (1) only the synced inode's creation is committed, so
 // a later rename of f, which ext4 may or may not have committed, stays
 // optional (its entry is after the create's and is not forced: Follows
 // forces only earlier entries, those logged before the create's call began);

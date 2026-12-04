@@ -88,7 +88,7 @@ def check(tree, marks):
     if 'fsync:f' in marks:
         if FN not in tree:
             return 'after the returned fsync of the new file: no %s' % FN
-        want = b'' if sc == 'empty' else DATA
+        want = b'' if sc in ('empty', 'empty-fdatasync') else DATA
         if f != want:
             return 'after the returned fsync: %s holds %d bytes, not %d' % (FN, len(f), len(want))
     return None

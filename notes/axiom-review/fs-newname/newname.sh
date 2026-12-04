@@ -6,7 +6,7 @@
 # fs-link/link.sh's (and fs-v2-r5/meta/meta.sh's), with these scenarios.
 # Needs: sudo, a loop device, device-mapper with the log-writes target (dm-log-writes), go.
 # Usage: newname.sh WORKDIR SCENARIO [MOUNTOPTS (default commit=60)] [SLEEP_MS]
-#   SCENARIO: fsync | fdatasync | empty | newdir | nosync (newnameops.go)
+#   SCENARIO: fsync | fdatasync | empty | empty-fdatasync | newdir | nosync (newnameops.go)
 set -u
 H=$(cd "$(dirname "$0")" && pwd)
 . "$H/../fs-config/mkfs-mount.sh"

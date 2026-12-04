@@ -708,7 +708,12 @@ def OsState.takeIno (st : OsState) : OsState :=
 def OsState.commitAll (st : OsState) : OsState :=
   { st with fs := { st.fs with committed := fun y => st.fs.committed y ∨ y < st.fs.metaLog.length } }
 
-/-- The entry `y` of the log created the file of inode `i` (named it in some directory). -/
+/-- The entry `y` of the log created the file of inode `i` (named it in some directory). Only
+`open(O_CREAT)` makes a `.create` entry, always of a fresh inode, so it is the inode's creation, in
+the transaction whose id `__ext4_new_inode` gives both `i_sync_tid` and `i_datasync_tid`. **Guard**:
+if `link`/`linkat` or `O_TMPFILE` is ever modelled as a `.create` of an existing inode, this must
+match only the entry that created the inode, not one that added a name later: `ext4_link` raises
+only `i_sync_tid`, so `fdatasync` does not commit such a name (`commitCreated` would over-commit). -/
 def CreatesFile (log : List LogEntry) (i : Ino) (y : Nat) : Prop :=
   ∃ ey j b, log[y]? = some ey ∧ ey.op = .create j b i
 
@@ -1001,8 +1006,9 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
   created since the boot (its log entry, `commitCreated`; a crash then keeps it with every entry it
   follows): on C, ext4 commits the journal transaction that last changed the inode, no earlier than
   the one that created it with its name (`ext4_fsync_journal` waits for `i_datasync_tid`, which
-  `__ext4_new_inode` sets; jbd2 commits in order); it commits no other name (a later rename or
-  removal of the file, another file's creation: those only a directory `fsync` commits). A failure
+  `__ext4_new_inode` sets; jbd2 commits in order). The model commits no other name (a later rename
+  or removal of the file, another file's creation), a conservative choice: ext4 commits everything
+  up to the inode's last transaction, which may hold them, but nothing promises it. A failure
   changes nothing (no failed writeback, the header: whatever it wrote, a crash may keep anyway). A
   failure is never `EINTR`: `fsync(2)` on a local ext4 file does not return it, and Go's
   `File.Sync` retries `EINTR`, so a hidden failed attempt behind a successful `Sync` would be a run

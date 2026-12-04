@@ -19,7 +19,10 @@ under dm-log-writes with a mark after each returned call (and before the unmount
 `nreplay.py` replays the log onto the base image, stops at every flush/FUA entry, recovers the image
 by a kernel mount (journal replay, as a boot) and lists the tree. Scenarios (`newnameops.go`, 200 ms
 between calls): `fsync` (create `f`, write 64 KiB, `File.Sync`), `fdatasync` (the same with
-`syscall.Fdatasync`, bbolt's sync), `empty` (create `f`, `File.Sync`, nothing written), `newdir`
+`syscall.Fdatasync`, bbolt's sync), `empty` (create `f`, `File.Sync`, nothing written),
+`empty-fdatasync` (create `f`, `syscall.Fdatasync`, nothing written: no data or size change, so only
+the creation's `i_datasync_tid` makes `fdatasync` commit anything; added 2026-12-04 after the
+independent review, `../fs-fsync-newname-review.md`, caveat 1), `newdir`
 (`mkdir d`, create `d/f`, write, `File.Sync`: neither directory synced), `nosync` (create, write, no
 sync: the control).
 
@@ -32,6 +35,7 @@ without `d`, never bytes other than the data's or zeros):
 | `fsync` | empty (5/5) | `f` with the 64 KiB (5/5) | `f` with the data (every point) |
 | `fdatasync` | empty (5/5) | `f` with the 64 KiB (5/5) | `f` with the data (every point) |
 | `empty` | empty (5/5) | `f`, 0 bytes (5/5) | `f`, 0 bytes (every point) |
+| `empty-fdatasync` | empty (5/5) | `f`, 0 bytes (5/5) | `f`, 0 bytes (every point) |
 | `newdir` | empty (5/5) | `d` and `d/f` with the data (5/5) | both (every point) |
 | `nosync` | empty at every point before the unmount (5/5) | - | the name appears only at the unmount's commit |
 
@@ -56,3 +60,9 @@ metadata operation that returned before the create began (round 5, B1).
 recovery is the kernel's mount, not `e2fsck`). Measured for files created by `open(O_CREAT)` and
 synced through the fd that created them, one thread (ext4's rule is per inode, so the model takes any fd of the file); the model's claim is no wider (the creation entry of the
 synced inode; nothing for a later rename or removal, or for another file's creation).
+
+**Raw output kept**: `raw/runs-2026-12-04-a.log` (the 25 runs of `fsync`, `fdatasync`, `empty`,
+`newdir`, `nosync`: `check.sh`'s line, every distinct image with the entry and mark it was first seen
+after, and the crash points by mark) and `raw/runs-2026-12-04-empty-fdatasync.log` (the 5
+`empty-fdatasync` runs), as `newname.sh` printed them. The logs and images themselves are not kept
+(1 GiB images, 2 GiB logs per run).
