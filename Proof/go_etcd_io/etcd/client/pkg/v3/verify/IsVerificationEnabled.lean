@@ -1,6 +1,6 @@
 /-
 `verify.IsVerificationEnabled`'s proof (`client/pkg/verify/verify.go`; etcdstorage, 2026-11-20), over
-`os.Getenv`'s spec (`ETCD_VERIFY`'s value is the process's `goEnv`, which `EtcdVerifyOff` says
+`os.Getenv`'s spec (`ETCD_VERIFY`'s value is the process's `Fs.fsEnv`, which `EtcdVerifyOff` says
 is `etcdVerifyOffValue`; `internal/testlog`'s `isPkgInit` from `os`'s, a dependency of `verify`'s) and
 `strings.ToLower`'s (`strings.lowersTo`).
 -/
