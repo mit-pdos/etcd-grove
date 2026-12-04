@@ -511,7 +511,9 @@ the prober's (`probingPath`) a stream request; a `/raft` response is not a `403`
 `errMemberRemoved` is reported for, which no member of a static cluster answers; 2026-10-24,
 stage 7d: nor a snapshot response, whose handler's statuses are `204`, `400`, `405`, `412`, `500`
 and a `writerToResponse`'s, none here), and a `200` of
-another path than the prober's is a stream's (`streamResp`; the pipeline answers `204`), a
+a `GET` under the stream handler's pattern (`streamPfx`) is a stream's (`streamResp`; was: of any
+path but the prober's, which etcd's other peer handlers' `200`s, `/members`, `/version`, the
+leasehttp handlers', did not meet: #84 O-4, 2026-12-04), a
 `POST` to the snapshot path a snapshot sender's (`snapReq`), (D42) with a streamed body
 (`snapStreamed`, its contract `snapSReq`); its response headers are `verHdrOk`. The prober's `GET`s (`addPeerToProber`'s axiom) and their
 answers (`probing.NewHandler`'s) are anything else. (http-boundary-fix, independent review,
@@ -528,7 +530,7 @@ def raftProto (Rh : RaftHttp GF) : http.Proto GF where
     (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk))
   req_pers R γk := by infer_instance
   resp R γk st w := iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410⌝ ∗
-    (⌜R.path ≠ probingPath⌝ → streamResp Rh R γk st w))
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
   resp_pers R γk st w := by infer_instance
   rhdr _ hs := verHdrOk hs
   streamed R := snapStreamed R
@@ -546,7 +548,7 @@ theorem raftProto_srvOk (Rh : RaftHttp GF) : (raftProto Rh).srvOk := by
   have h410 : st ≠ W64 410 := by
     intro h; subst h; simp [http.srvStatuses] at hst
   show ⊢ iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410⌝ ∗
-    (⌜R.path ≠ probingPath⌝ → streamResp Rh R γk st w))
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
   iintro
   isplitr
   · ipureintro; exact ⟨fun _ => h403, h410⟩
@@ -602,7 +604,7 @@ theorem raftProto_resp_of (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st :
     (w : List w8) (h403 : st ≠ W64 403) (h200 : st ≠ W64 200) (h410 : st ≠ W64 410) :
     ⊢ (raftProto Rh).resp R γk st w := by
   show ⊢ iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410⌝ ∗
-    (⌜R.path ≠ probingPath⌝ → streamResp Rh R γk st w))
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
   isplitr
   · ipureintro; exact ⟨fun _ => h403, h410⟩
   · iintro -; iapply streamResp_not200 Rh R γk st w h200
@@ -651,7 +653,7 @@ theorem raftProto_resp_403 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
     (w : List w8) :
     (raftProto Rh).resp R γk st w ⊢ ⌜R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403⌝ := by
   show iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410⌝ ∗
-    (⌜R.path ≠ probingPath⌝ → streamResp Rh R γk st w)) ⊢ _
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
   iintro ⟨%h, -⟩
   ipureintro; exact h.1
 
@@ -660,7 +662,7 @@ theorem raftProto_resp_403 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
 theorem raftProto_resp_410 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
     (w : List w8) : (raftProto Rh).resp R γk st w ⊢ ⌜st ≠ W64 410⌝ := by
   show iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410⌝ ∗
-    (⌜R.path ≠ probingPath⌝ → streamResp Rh R γk st w)) ⊢ _
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
   iintro ⟨%h, -⟩
   ipureintro; exact h.2
 
@@ -737,6 +739,12 @@ theorem raftProto_req_of_stream (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
     rw [h] at hp
     exact absurd hp.1 (by decide)
 
+/-- A stream's path is under the stream handler's pattern. -/
+theorem streamPfx_streamPath (t : StreamTy) (rid : w64) : streamPfx <+: streamPath t rid := by
+  cases t
+  · exact ⟨go!"msgapp/" ++ types.idStr rid, rfl⟩
+  · exact ⟨go!"message/" ++ types.idStr rid, rfl⟩
+
 /-- A stream's path is not the prober's. -/
 theorem streamPath_ne_probing (t : StreamTy) (rid : w64) : streamPath t rid ≠ probingPath := by
   intro h
@@ -754,7 +762,7 @@ theorem raftProto_resp_probing (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) 
     rw [hp] at h
     exact absurd h (by simp [probingPath, snapPath])
   iintro %h
-  exact absurd hp h
+  exact absurd hp (streamPfx_ne_probing _ h.2)
 
 /-- **Allocate a stream request's ticket**, registered with the connection of a fresh `γw`, of
 type `t` and reader `rid`; the reader's tokens at `0`. -/
