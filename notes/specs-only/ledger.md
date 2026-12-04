@@ -15513,7 +15513,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     (`restModel_peerCanon`, `RestPeerCanon.lean`: the boot's `ccMemberAt`, `ccSet`'s `peerURLs` case setting
     `peerNil := v.isNull` with `strsOf .null = some []`, `withAttrs` keeping both fields). No consumer reads the
     clause's conjuncts by position.
-- **Decision.** Pending: coordinator-E (#50 7423479027; the land queue supports landing it first, 7423521438).
+- **Decision.** OK: coordinator-E, #50 7424510827 (posted #50 7423479027; landing first as a soundness fix, 7423521438).
 
 ## 2026-12-04 — the members read's records: a peer-URL slice decoded from an array is non-nil (recover-proof item 2; pending coordinator-E, #50 7423479027)
 
@@ -15533,4 +15533,6 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   v'.RaftAttributes'.PeerURLs' ≠ slice.nil)`. Under it (untrusted): `memOwnT`'s peer clause becomes `st.peerNil =
   true ↔ sp = slice.nil`; `jdec_S_string.spec.2`'s post gains `⌜(r.apply xs isNil).2 = false → (isNil = false → sp ≠
   slice.nil) → s ≠ slice.nil⌝` (an array gives a fresh non-nil slice: `make` then `append`, or `make` for `[]`).
-- **Decision.** Pending: coordinator-E (#50 7423479027). Kept in its own commits on `recover-proof/2026-12-04`.
+- **Decision.** OK: coordinator-E, #50 7424510827, on condition of a fresh `axiom` review of the strengthened post
+  (an addendum to `notes/axiom-review/member-readt-b3.md`, by a reviewer other than the author). Kept in its own
+  commits on `recover-proof/2026-12-04`.
