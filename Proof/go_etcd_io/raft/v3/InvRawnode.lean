@@ -3752,6 +3752,10 @@ theorem RoleUp.hup {m : MessageM} {s s' : NState} (h : RoleUp m s s') :
     s'.role ≠ .follower → s.role = .follower → ∃ s0 : NState, HupFact s0 s' :=
   fun h1 h2 => ⟨s, (h h1 h2).2⟩
 
+/-- (session bp6) A step that keeps the role (`LocalFrame`) is a `RoleUp`. -/
+theorem RoleUp.of_role {m : MessageM} {s s' : NState} (h : s'.role = s.role) : RoleUp m s s' :=
+  fun h1 h2 => absurd (h ▸ h2) h1
+
 /-- (2026-11-12, trace-check implementation step 3; design §3.2 item 1) **The traced node's pure
 clauses** beyond its configuration's scope: (b) in the traced scope (`TrScope`: no transferee, no read
 pending) with every message of its outbox of a type a traced node hands out (`TrOutMsg`), kept by a
@@ -3857,6 +3861,19 @@ theorem RNTie.cfg {γ : RaftNames} {rs : RNState} {gc : CCState} {cf : CfgM} {s 
 theorem RNTie.gc_eq {γ : RaftNames} {rs : RNState} {gc : CCState} {cf : CfgM} {s : NState}
     (h : RNTie γ rs gc cf s) (hb : rs.bpend = false) (hd : rs.mode.isDyn = true) : gc = rs.cfg :=
   (h hd).2.1 hb
+
+/-- (session bp6) A node that is no follower is not boot-pending. -/
+theorem RNTie.bpend_of_nonfol {γ : RaftNames} {rs : RNState} {gc : CCState} {cf : CfgM} {s : NState}
+    (h : RNTie γ rs gc cf s) (hd : rs.mode.isDyn = true) (hr : s.role ≠ .follower) :
+    rs.bpend = false := by
+  cases hb : rs.bpend
+  · rfl
+  · exact absurd ((h hd).2.2 hb).2.2.2.2.1 hr
+
+/-- (session bp6) At a node that is no follower the ghost configuration is the tracker. -/
+theorem RNTie.gc_eq_nonfol {γ : RaftNames} {rs : RNState} {gc : CCState} {cf : CfgM} {s : NState}
+    (h : RNTie γ rs gc cf s) (hd : rs.mode.isDyn = true) (hr : s.role ≠ .follower) : gc = rs.cfg :=
+  h.gc_eq (h.bpend_of_nonfol hd hr) hd
 
 /-- The tie at the tracker, outside boot-pending. -/
 theorem RNTie.of_eq {γ : RaftNames} {rs : RNState} {cf : CfgM} {s : NState}
@@ -4391,6 +4408,16 @@ theorem BootPendR.pre_step {γ : RaftNames} {rs rs' : RNState} {s s' : NState} {
     · exact hcu (.inl hbf)
     · exact hbf hsn
   · have := uint_nat_eq s.logst.committed; have := uint_nat_eq s'.logst.committed; omega
+
+/-- (session bp6) `BootPendR.pre_step` for a step that keeps the role (`LocalFrame`). -/
+theorem BootPendR.local_step {γ : RaftNames} {rs rs' : RNState} {s s' : NState}
+    (h : BootPendR γ rs s) (hca : rs'.capplied = rs.capplied) (hr : s'.role = s.role)
+    (hcm : uint.Z s.logst.committed ≤ uint.Z s'.logst.committed) :
+    s'.role = .follower ∧ rs'.capplied < γ.reBoot.length ∧
+      γ.reBoot.length ≤ uint.nat s'.logst.committed ∧ ∀ e ∈ γ.reBoot, IsConfEnt e := by
+  obtain ⟨-, h2, h3, h4, hf, -⟩ := h
+  refine ⟨hr.trans hf, hca ▸ h2, ?_, h4⟩
+  have := uint_nat_eq s.logst.committed; have := uint_nat_eq s'.logst.committed; omega
 
 /-- (2026-11-01, J8b) **The commit index is past the bootstrap log** (`ownLogGhost`'s `%Hboot`):
 what makes a restored snapshot's index past it (`snapLocOk`). 2026-11-26 (#33 parity B1): at a

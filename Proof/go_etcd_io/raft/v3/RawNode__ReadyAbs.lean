@@ -236,7 +236,7 @@ theorem ownRawNodeAt_fp_nilOpt (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSt
     iNamed H
     icases rnScopeAt_pureOpt (some md0) rs s $$ Hsc with ⟨%Hscope, Hsc⟩
     have Hsn := (Hscope md0 rfl).1.2.2.2.2.1 (hs md0 rfl)
-    icases ownStepGhost_fp_nil γ rs fp ds cf id s (Hscope md0 rfl).2.1.2.2.2 Hsn.2.1
+    icases ownStepGhost_fp_nil γ rs fp ds cf id s (Hscope md0 rfl).2.1.2.2.2.1 Hsn.2.1
       $$ Hghost with ⟨%Hfp, Hghost⟩
     isplitr
     · ipureintro; intro _ _; subst Hps Hfp

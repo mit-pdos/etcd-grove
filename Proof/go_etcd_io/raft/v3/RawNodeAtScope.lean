@@ -471,7 +471,8 @@ the same, and (antithesis parity B1) `stepDownOnRemoval` and the node constant k
 theorem rnScopeAt_keepIf {γ : RaftNames} {id : w64} (sc : Bool) (rs rs' : RNState) (s s' : NState)
     (H : sc = true → RnScopeBasic rs s → RnScopeBasic rs' s') (hst : s'.logst.storage = s.logst.storage)
     (hsdr : sc = true → s'.sdr = s.sdr)
-    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg := by exact ⟨rfl, rfl⟩)
+    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg ∧ (rs.bpend = false → rs'.bpend = false) :=
+      by exact ⟨rfl, rfl, id⟩)
     (hk : rs'.k = rs.k := by rfl) :
     rnScopeAt (GF := GF) γ id (basicScope sc) rs s ⊢ rnScopeAt γ id (basicScope sc) rs' s' := by
   cases sc with

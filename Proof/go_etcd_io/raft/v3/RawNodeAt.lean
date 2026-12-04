@@ -255,30 +255,35 @@ def pendAt (γ : RaftNames) (id : w64) (W : DurMaps) :
 the names' voters; without `confChanges`, in the dynamic mode the configuration's incoming voters
 the names' and no learners (so the progress map's ids, `ownTrackerC`'s `CfgM.ids`, are the voters and
 a leader's sends go to voters); the cluster untraced (the harness's, `NewRawNode.emptyStartForm`'s
-`Cluster.trace γ = none`) and the dynamic mode (`NewRawNode.restartAtSpec`'s). -/
+`Cluster.trace γ = none`) and the dynamic mode (`NewRawNode.restartAtSpec`'s); (2026-12-04, raft boot-pending,
+session bp6; ledger entry of that date) not boot-pending (`rs.bpend = false`: the protocol reading's
+configuration, the ghost one, is the tracker). -/
 def RnCfgIn (md : RnMode) (γ : RaftNames) (id : w64) (rs : RNState) : Prop :=
   (md.nonVoters = false → id ∈ γ.reCfg) ∧
   (md.confChanges = false → (rs.mode.isDyn = true → rs.cfg.cfg.incoming = γ.reCfg) ∧
      rs.cfg.cfg.learners = ∅) ∧
-  γ.reTrace = none ∧ rs.mode.isDyn = true
+  γ.reTrace = none ∧ rs.mode.isDyn = true ∧ rs.bpend = false
 
 /-- **The node in the first harness's configuration, flat** (`RnCfgIn {}`, `RnCfgIn_empty`). -/
 def RnCfgInBasic (γ : RaftNames) (id : w64) (rs : RNState) : Prop :=
   id ∈ γ.reCfg ∧ (rs.mode.isDyn = true → rs.cfg.cfg.incoming = γ.reCfg) ∧ γ.reTrace = none ∧
-  rs.mode.isDyn = true ∧ rs.cfg.cfg.learners = ∅
+  rs.mode.isDyn = true ∧ rs.cfg.cfg.learners = ∅ ∧ rs.bpend = false
 
 theorem RnCfgIn_empty (γ : RaftNames) (id : w64) (rs : RNState) :
     RnCfgIn {} γ id rs ↔ RnCfgInBasic γ id rs := by
   unfold RnCfgIn RnCfgInBasic
   simp only [forall_const]
   constructor
-  · rintro ⟨h1, ⟨h2, h5⟩, h3, h4⟩; exact ⟨h1, h2, h3, h4, h5⟩
-  · rintro ⟨h1, h2, h3, h4, h5⟩; exact ⟨h1, ⟨h2, h5⟩, h3, h4⟩
+  · rintro ⟨h1, ⟨h2, h5⟩, h3, h4, h6⟩; exact ⟨h1, h2, h3, h4, h5, h6⟩
+  · rintro ⟨h1, h2, h3, h4, h5, h6⟩; exact ⟨h1, ⟨h2, h5⟩, h3, h4, h6⟩
 
 /-- `RnCfgIn` reads only the mode and the configuration of the `RNState`. -/
 theorem RnCfgIn.keep {md : RnMode} {γ : RaftNames} {id : w64} {rs rs' : RNState}
-    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg) (H : RnCfgIn md γ id rs) : RnCfgIn md γ id rs' := by
-  unfold RnCfgIn at *; rw [hcf.1, hcf.2]; exact H
+    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg ∧ (rs.bpend = false → rs'.bpend = false))
+    (H : RnCfgIn md γ id rs) : RnCfgIn md γ id rs' := by
+  unfold RnCfgIn at *
+  obtain ⟨h1, h2, h3, h4, h5⟩ := H
+  exact ⟨h1, by rw [hcf.1, hcf.2.1]; exact h2, h3, by rw [hcf.1]; exact h4, hcf.2.2 h5⟩
 
 /-- (antithesis parity B1, Q3 item 2) **The transfer scope's facts**: with non-voters off, the
 leader the node knows (`toPState`'s, a pre-candidate's none) none or a member of the names'

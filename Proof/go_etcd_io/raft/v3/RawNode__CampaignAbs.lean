@@ -224,7 +224,7 @@ theorem RawNode.Campaign.wp_absProof
   by_cases hsc : ∃ md, sc = some md
   · obtain ⟨md0, hmd0⟩ := hsc
     icases rnScopeAt_capOpt hmd0 (hsc0 md0 hmd0).1 rs s $$ Hsc with ⟨#Hcap, Hsc⟩
-    icases ownStepGhost_fp_nil γ rs fp ds cf id s (Hscope md0 hmd0).2.1.2.2.2
+    icases ownStepGhost_fp_nil γ rs fp ds cf id s (Hscope md0 hmd0).2.1.2.2.2.1
       ((Hscope md0 hmd0).1.2.2.2.2.1 (hsc0 md0 hmd0).1).2.1 $$ Hghost with ⟨%Hfp0, Hghost⟩
     wp_apply wp_raft_StepNs cf _ γ _ id s «$a0_ptr» ({ (zero_val MessageM) with Type' := W32 0 } : MessageM)
       [] [] none []

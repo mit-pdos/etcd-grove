@@ -213,9 +213,9 @@ theorem RawNode.ReadIndex.wp_absProof
   icases ownRaftPhysC_ackScope cf rnv.raft' id s $$ Hphys with ⟨%Hal0, Hphys⟩
   icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
   icases ownRaftPhysC_trkDoms cf rnv.raft' id s $$ Hphys with ⟨%Htd, Hphys⟩
-  have Hcfe : rs.cfg.cfg = cf := Hcfm.2 Hcin.2.2.2
+  have Hcfe : rs.cfg.cfg = cf := Hcfm.2 Hcin.2.2.2.1
   have Hal : AckScope cf := by
-    have ho := Hrsc.1 hcc Hcin.2.2.2
+    have ho := Hrsc.1 hcc Hcin.2.2.2.1
     rw [Hcfe] at ho
     exact Hal0 ho
   have Hp0 : uint.Z s.logst.prev.index' = 0 := by rw [Hprev]; rfl

@@ -136,7 +136,7 @@ theorem RawNode.ReportUnreachable.wp_absProof
   icases ownRaftPhysC_ackScope cf rnv.raft' id s $$ Hphys with ⟨%Hal0, Hphys⟩
   icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
   have Hal : AckScope cf := by
-    have hd := Hcin.2.2.2
+    have hd := Hcin.2.2.2.1
     have ho := Hrsc.1 hcc hd
     rw [Hcfm.2 hd] at ho
     exact Hal0 ho

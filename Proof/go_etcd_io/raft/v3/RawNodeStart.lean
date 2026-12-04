@@ -1029,7 +1029,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
     intro md hsc
     obtain ⟨-, -, Hid, Hmv, -⟩ := Hsc md hsc
     exact ⟨Hid, fun h => ⟨fun _ => (Hmv h).1, (Hmv h).2.2⟩, HtrG,
-      by show (γ.mode inferInstance).isDyn = true; rw [Hmd]; rfl⟩
+      by show (γ.mode inferInstance).isDyn = true; rw [Hmd]; rfl, rfl⟩
   have HkR : KTie rsK s1 := by
     show NodeK.mk s.prevote s.cq s.sdr = cfgK cv
     rw [Hpvoff, Hcq, Hsdr]; rfl

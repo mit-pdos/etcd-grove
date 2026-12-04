@@ -769,8 +769,17 @@ theorem wp_applyConf_dyn_g
     -- (2026-10-28, stage U3d) of a committed log `D` within the commit index: the committed log
     -- handed out (while a snapshot `Ready` is lent, the loan's)
     (D : List EntryM)
-    (ds : DecMap) (Hpre : DynCCPreOp (effDec dec ds) D rs.capplied rs.cfg (ccm.transition, ccm.changes) k e cs')
-    (s : NState) (cf : CfgM) (fp : List EntryM) (rnv : RawNode) (sv : SoftState)
+    (ds : DecMap)
+    -- (session bp6) the regular arm, or the boot arm (`wp_applyConf_dyn`'s)
+    (Hpre : (rs.bpend = false ∧
+        DynCCPreOp (effDec dec ds) D rs.capplied rs.cfg (ccm.transition, ccm.changes) k e cs') ∨
+      (rs.bpend = true ∧ rs.capplied = k ∧ CCGood rs.cfg ∧
+        ccStepB (ccm.transition, ccm.changes) rs.cfg = some cs' ∧ k < D.length ∧ D[k]? = some e ∧
+        IsConfEnt e ∧ ∃ (op' : CCOp) (G' : CCState),
+          effDec dec ds (D.take k) e = some (.apply op') ∧
+          cfgFold (effDec dec ds) c0 (D.take (k + 1)) = some G' ∧
+          (k + 1 < γ.reBoot.length ∨ G' = cs')))
+    (s : NState) (cf : CfgM) (fp : List EntryM) (rnv : RawNode) (sv : SoftState) {gc : CCState}
     (hprev : HardStateM) (steps : List Loc)
     (Hwf : NStateWf s) (Hin : rs.mode = .static → id ∈ γ.reCfg) (Hasync : rnv.asyncStorageWrites' = false)
     (Hdlen : rs.delivered.length = (uint.Z s.logst.applying).toNat)
@@ -795,7 +804,7 @@ theorem wp_applyConf_dyn_g
     -- (2026-11-09, Q8 stage 1 slice 5) no message recorded as just queued (`NGhost.lq`)
     (Hglq : s.gh.lq = [] := by tr_keep)
     -- (2026-12-04, raft boot-pending route (A)) `ownRawNode`'s configuration tie
-    (Hcftie : rs.mode.isDyn = true → rs.cfg.cfg = cf := by cftie_tac) :
+    (Hcftie : RNTie γ rs gc cf s) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
         rawNodeOwn rn rnv ∗ ownRaftPhysCV cf cf.voters rnv.raft' id s ∗
         ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf id s ∗
@@ -810,17 +819,17 @@ theorem wp_applyConf_dyn_g
         cview γ id CrashNames.d (1 : Qp).half rs.dur }}
       (App (Val (rnv.raft' @!! go.GoType.PointerType raft.ty @!! go!"applyConfChange")) (Val #cc))
     {{ (cs : Loc) (xs os ls lns : List w64), RET #cs;
-        ownRawNode γ rn id { rs with cfg := cs', capplied := k + 1 } ∗
+        ownRawNode γ rn id
+          { rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && decide (k + 1 < γ.reBoot.length) } ∗
         ownConfChangeV2 cc dq ccm ∗
         csPts cs (DFrac.own 1) (ConfStateM.mk xs ls os lns cs'.cfg.autoLeave) true ∗
         ⌜xs ≡ₚ elements cs'.cfg.incoming ∧ os ≡ₚ elements cs'.cfg.outgoing ∧
           ls ≡ₚ elements cs'.cfg.learners ∧ lns ≡ₚ elements cs'.cfg.learnersNext⌝ }} := by
-  obtain ⟨Hk1, Hk2, Hke, Hconf, Hnoc, ⟨op', Hdec, Hstep'⟩, Hstep⟩ := Hpre
   iintro %Φ ⟨#Hpkg, Hrn, Hphys, Hghost, #Hsdrf, #Hsoft, #Hhard, Hsteps, Hcap0, Hpend, #Hdeliv,
     #Hstrecs, #Hloanc, #Hsloc, #Hhist, Hledger, Hch, Hlc, #HDd, #Hdur, Hrntr, Hdd⟩ HΦ
   -- (step 4) the traced facts, while the ghost state is whole
   icases ownStepGhost_bootCommit γ _ cf id s $$ Hghost with ⟨%Hbc0, Hghost⟩
-  icases ownStepGhost_applied_capplied γ rs.mode rs.capplied rs.cfg fp ds cf id s $$ Hghost with ⟨%Hapc, Hghost⟩
+  icases ownStepGhost_applied_capplied γ rs.mode rs.capplied gc fp ds cf id s $$ Hghost with ⟨%Hapc, Hghost⟩
   imod ownStepGhost_ccNums γ _ cf id s (fun h => (Htr h).2.1.le) $$ Hghost with ⟨%Hnums, Hghost⟩
   icases (entails_wand (persistent_entails_left (ownStepGhost_inv γ _ cf id s))) $$ Hghost with ⟨Hghost, #Hci⟩
   imod isCommitted_trNoConfG γ ⊤ D (fun _ _ => CoPset.mem_full) $$ Hci HDd with %Hg3
@@ -841,12 +850,22 @@ theorem wp_applyConf_dyn_g
   ihave %Hltz := ownStepGhost_leader_tnz γ _ cf id s $$ Hghost
   icases (ownStepGhost_dyn γ dec c0 h0 g cf id s).1 $$ Hghost with ⟨%HDc, #HM, Hgr, #Hcl⟩
   obtain ⟨HD, Hnl⟩ := HDc
-  have Hgc : g.cfg.cfg = cf := Hcftie (by rw [hm]; rfl)
   iunfold ownRaftGhostR at Hgr
   icases Hgr with ⟨Hg, %HI, #Hfr⟩
   icases (entails_wand (persistent_entails_left (wand_entails
     (ownRaftGhost_logRecs (GF := GF) γ id (rOf s g).p true)))) $$ Hg with ⟨Hg, %-, #Hlr⟩
   icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied gc (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+  -- (session bp6) the two arms: the ghost configuration `gc` steps by the decision at `k` to `gc'`,
+  -- the tracker by the change handed in to `cs'`
+  have hdy : rs.mode.isDyn = true := by rw [hm]; rfl
+  obtain ⟨gc', Hk1, Hk2, Hke, Hconf, Hnoc, op', Hdec, Hstep', Hstep, Hgood, Hbp1, Hbp2⟩ :
+      ∃ gc', rs.capplied ≤ k ∧ k < D.length ∧ D[k]? = some e ∧ IsConfEnt e ∧
+        CfgKeep (effDec dec ds) D rs.capplied k gc ∧ ∃ op' : CCOp,
+        effDec dec ds (D.take k) e = some (.apply op') ∧ ccStepB op' gc = some gc' ∧
+        ccStepB (ccm.transition, ccm.changes) rs.cfg = some cs' ∧ CCGood rs.cfg ∧
+        ((rs.bpend && decide (k + 1 < γ.reBoot.length)) = false → gc' = cs') ∧
+        (rs.bpend = true → rs.capplied = k) :=
+    applyConf_arms γ rs dec c0 h1 hm k e cs' ccm D ds gc (rOf s g) Hcftie HI.cfg (by exact Hdp) Hpre
   -- the entry, in the node's full log
   have Hfull_k : (rOf s g).full[k]? = some e := by
     obtain ⟨t, ht⟩ := Hdp
@@ -859,8 +878,7 @@ theorem wp_applyConf_dyn_g
   have Hnoc' : CfgKeep (effDec dec ds) (rOf s g).full g.cidx k (rOf s g).cfg :=
     Hnoc.prefix Hdp (Nat.le_of_lt Hk2)
   -- the configuration the code sees is the model's
-  have Hgood : CCGood rs.cfg := cfgFold_good h1 HI.cfg
-  have Hcfg : cfgStateC cf = rs.cfg := by rw [← Hgc]; exact cfgStateC_of_good Hgood
+  have Hcfg : cfgStateC cf = rs.cfg := by rw [← Hcftie.cfg hdy]; exact cfgStateC_of_good Hgood
   obtain ⟨Happ, Hsz⟩ := ccStepB_some Hstep
   -- no candidate: a candidate has no conf entry past `applied` (`RInv.cand`)
   have Hnc : s.role ≠ .candidate := by
@@ -913,9 +931,9 @@ theorem wp_applyConf_dyn_g
   unfold ncfupd
   iintro Hnc
   -- the ghost step
-  let g' : RGh := ⟨k + 1, cs', fp, ds⟩
+  let g' : RGh := ⟨k + 1, gc', fp, ds⟩
   have Hadm : AdmS (effDec dec ds) c0 (fun l => l = (rOf s g).full.take (k + 1)) ((rOf s g).full.take (k + 1))
-      cs' := by
+      gc' := by
     refine ⟨?_, rfl⟩
     unfold AdmFold
     have H0 := Hnoc'.fold Hk1 HI.cfg
@@ -926,10 +944,14 @@ theorem wp_applyConf_dyn_g
     exact Hstep'
   have HR1 : StepR (AdmS (effDec dec ds) c0 (fun l => l = (rOf s g).full.take (k + 1))) (effDec dec ds) id 0 (rOf s g) []
       (rOf s g') :=
-    StepR.applyConf (rOf s g) k e op' cs' Hk1 Hkc Hfull_k Hconf
+    StepR.applyConf (rOf s g) k e op' gc' Hk1 Hkc Hfull_k Hconf
       Hnoc' (by rw [Htake]; exact Hdec) Hstep' Hadm
   have HR2 := applyCCOkC_stepR (B := 0) (Adm := AdmS (effDec dec ds) c0 (fun l => l = (rOf s g).full.take (k + 1)))
-    (dec := effDec dec ds) cs'.cfg id s s' g' Hok rfl
+    (dec := effDec dec ds) cs'.cfg id s s' g' Hok (fun hl => by
+      show gc'.cfg = cs'.cfg
+      cases hb : rs.bpend
+      · rw [Hbp1 (by rw [hb]; rfl)]
+      · have := ((Hcftie hdy).2.2 hb).2.2.2.2.1; rw [hl] at this; cases this)
   have HR := StepR.trans _ _ _ _ _ HR1 HR2
   ihave #Hrecs : □ ∀ (fp' : List EntryM), ⌜fp' = (rOf s g).full.take (k + 1)⌝ -∗
       logRecs (GF := GF) γ base0 fp' $$ []
@@ -973,17 +995,17 @@ theorem wp_applyConf_dyn_g
       iunfold xfW
       unfold xtW akW
       rw [Hok.gh]; iexact Hxw
-  ihave Hghost : ownStepGhost γ (({ rs with cfg := cs', capplied := k + 1 } : RNState).mode.toG
-      ⟨({ rs with cfg := cs', capplied := k + 1 } : RNState).capplied,
-       ({ rs with cfg := cs', capplied := k + 1 } : RNState).cfg, fp, ds⟩) cs'.cfg id s' $$ [Hghost]
-  · rw [show (({ rs with cfg := cs', capplied := k + 1 } : RNState).mode.toG
-        ⟨({ rs with cfg := cs', capplied := k + 1 } : RNState).capplied,
-         ({ rs with cfg := cs', capplied := k + 1 } : RNState).cfg, fp, ds⟩) = GMode.dyn dec c0 h0 g' by
+  ihave Hghost : ownStepGhost γ (({ rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && decide (k + 1 < γ.reBoot.length) } : RNState).mode.toG
+      ⟨({ rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && decide (k + 1 < γ.reBoot.length) } : RNState).capplied,
+       gc', fp, ds⟩) cs'.cfg id s' $$ [Hghost]
+  · rw [show (({ rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && decide (k + 1 < γ.reBoot.length) } : RNState).mode.toG
+        ⟨({ rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && decide (k + 1 < γ.reBoot.length) } : RNState).capplied,
+         gc', fp, ds⟩) = GMode.dyn dec c0 h0 g' by
       simp only; rw [hm]; rfl]
     iexact Hghost
   obtain ⟨Hwf', Ht', Hpv', Hgh', Hls', Hc', Hrl', Hfol'⟩ := applyCCOkC_frame Hok Hwf
   -- (2026-11-02, stage II (u)) the configuration index up to the entry applied, within `D`
-  have Hcap' : CapOk { rs with cfg := cs', capplied := k + 1 } s' := by
+  have Hcap' : CapOk { rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && decide (k + 1 < γ.reBoot.length) } s' := by
     have H3 := Hloan.2.2.2.2.2
     refine ⟨?_, fun l hl => ?_, fun hl p hp => ?_⟩
     · show ((k + 1 : Nat) : Int) ≤ _; omega
@@ -1007,12 +1029,25 @@ theorem wp_applyConf_dyn_g
       refine ⟨by rw [Hkeep (Hgtr ▸ hs), ← Hcfg]; rfl, ?_⟩
       obtain ⟨prs, pvs, b, rfl⟩ := applyCCOkC_follower Hok (Hfol hs)
       exact (HrtP hs).congr rfl rfl rfl rfl rfl (Int.le_refl _)⟩) Hcap
+  -- (session bp6) a node still boot-pending stays one: a follower stays one (`applyCCOkC_frame`)
+  have Hh : ∀ _ : ({ rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && decide (k + 1 < γ.reBoot.length) } : RNState).mode.isDyn = true,
+      ({ rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && decide (k + 1 < γ.reBoot.length) } : RNState).bpend = true →
+      s'.role = .follower ∧ ({ rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && decide (k + 1 < γ.reBoot.length) } : RNState).capplied < γ.reBoot.length ∧
+        γ.reBoot.length ≤ uint.nat s'.logst.committed ∧ ∀ e ∈ γ.reBoot, IsConfEnt e := by
+    intro _ hb'
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb'
+    obtain ⟨-, -, h3, h4, hf, -⟩ := (Hcftie hdy).2.2 hb'.1
+    refine ⟨Hfol' hf, hb'.2, ?_, h4⟩
+    have := uint_nat_eq s.logst.committed; have := uint_nat_eq s'.logst.committed; omega
+  icases ownRawNode_bootPendR γ { rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && decide (k + 1 < γ.reBoot.length) } gc' fp ds cs'.cfg rnv.raft' id s' Hh $$ Hphys Hghost
+    with ⟨%Hbp', Hphys, Hghost⟩
   imodintro
   iapply HΦ $$ %cs %xs %os %ls %lns
   iframe Hch Hcs
   isplitl
-  · iapply ownRawNode_intro_tr γ rn id { rs with cfg := cs', capplied := k + 1 } s' cs'.cfg fp rnv sv
-      hprev steps Hwf' (fun h => by simp only at h; rw [hm] at h; cases h) Hasync
+  · iapply ownRawNode_intro_tr γ rn id
+      { rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && decide (k + 1 < γ.reBoot.length) } s' cs'.cfg fp rnv sv
+      hprev steps (Hcftie := fun hd => ⟨rfl, fun hb => Hbp1 hb, fun hb => Hbp' hd hb⟩) Hwf' (fun h => by simp only at h; rw [hm] at h; cases h) Hasync
       (by rw [Hls']; exact Hdlen) (by rw [Hls']; exact Hunp) (by rw [Hls']; exact Hsnap)
       (Hgtr := by rw [Hgh']; exact Hgtr) (Hglq := by rw [Hgh']; exact Hglq)
       (stepsOk_mono s s' _ Ht' ⟨by rw [Hls'], by rw [Hls']⟩ Hc' (by rw [Hls']) (tc_le_of_gh Hgh') Hstok)
@@ -1041,8 +1076,15 @@ theorem wp_rn_raft_applyConfChange_dyn_g
     -- (2026-10-28, stage U3d) of the committed log handed out (while a snapshot `Ready` is lent,
     -- the loan's: `rsDlv`); (2026-10-28, the decision switch) over the decisions `M`, which the
     -- node's ghost part absorbs
-    (Hpre : DynCCPreOp (effDec dec M) (rsDlv rs) rs.capplied rs.cfg (ccm.transition, ccm.changes)
-      k e cs')
+    -- (session bp6) or, boot-pending at `k`, the boot arm (`wp_applyConf_dyn`)
+    (Hpre : (rs.bpend = false ∧ DynCCPreOp (effDec dec M) (rsDlv rs) rs.capplied rs.cfg
+        (ccm.transition, ccm.changes) k e cs') ∨
+      (rs.bpend = true ∧ rs.capplied = k ∧ CCGood rs.cfg ∧
+        ccStepB (ccm.transition, ccm.changes) rs.cfg = some cs' ∧ k < (rsDlv rs).length ∧
+        (rsDlv rs)[k]? = some e ∧ IsConfEnt e ∧ ∃ (op' : CCOp) (G' : CCState),
+          effDec dec M ((rsDlv rs).take k) e = some (.apply op') ∧
+          cfgFold (effDec dec M) c0 ((rsDlv rs).take (k + 1)) = some G' ∧
+          (k + 1 < γ.reBoot.length ∨ G' = cs')))
     (Hkeep : γ.reTrace ≠ none → cs'.cfg = rs.cfg.cfg)
     (Htr : γ.reTrace ≠ none → uint.Z rs.tc + 1 < traceNumBound ∧ traceReadyFits GF γ ∧ rs.slent = none) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
@@ -1050,7 +1092,8 @@ theorem wp_rn_raft_applyConfChange_dyn_g
         £ 1 ∗ decLb γ M }}
       (App (Val (r @!! go.GoType.PointerType raft.ty @!! go!"applyConfChange")) (Val #cc))
     {{ (cs : Loc) (xs os ls lns : List w64), RET #cs;
-        ownRawNode γ rn id { rs with cfg := cs', capplied := k + 1 } ∗
+        ownRawNode γ rn id
+          { rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && decide (k + 1 < γ.reBoot.length) } ∗
         ownConfChangeV2 cc DFrac.discard ccm ∗
         csPts cs (DFrac.own 1) (ConfStateM.mk xs ls os lns cs'.cfg.autoLeave) true ∗
         ⌜xs ≡ₚ elements cs'.cfg.incoming ∧ os ≡ₚ elements cs'.cfg.outgoing ∧
@@ -1060,11 +1103,10 @@ theorem wp_rn_raft_applyConfChange_dyn_g
   -- (2026-10-28, the decision switch) the decisions join the ghost part
   icases ownStepGhost_absorbM γ rs.mode ⟨rs.capplied, gc, fp, ds⟩ cf id s M
     $$ [$HM $Hghost] with ⟨%Hsub, Hghost⟩
-  have Hpre' : DynCCPreOp (effDec dec (ds ∪ M)) (rsDlv rs) rs.capplied rs.cfg
-      (ccm.transition, ccm.changes) k e cs' := by
+  have Hpre' := applyConf_arms_mono γ rs dec c0 k e cs' ccm (rsDlv rs) M (ds ∪ M) Hpre (by
     rcases Hsub with h | h
-    · exact Hpre.mono_dec (effDec_mono dec h)
-    · rw [hm] at h; cases h
+    · exact h
+    · rw [hm] at h; cases h)
   generalize ds ∪ M = ds at Hpre' ⊢
   ihave #Hr' := rawNodeOwn_raft rn rnv $$ Hrn
   icombine Hr Hr' gives %Heq
@@ -1087,7 +1129,7 @@ theorem wp_rn_raft_applyConfChange_dyn_g
       DFrac.discard (rsDlv rs) ds Hpre' s cf fp rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp Hsnap Hstok
       Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs HDc
       (fun l hl => by simp [rsDlv, hl])
-      (fun hl => by simp [rsDlv, hl]) Hgtr Hkeep Htr
+      (fun hl => by simp [rsDlv, hl]) Hgtr Hkeep Htr (Hcftie := Hcftie)
     $$ [$Hpkg $Hrn $Hphys $Hghost $Hsdrf $Hsoft $Hhard $Hsteps $Hsteps_cap $Hpend $Hdeliv
       $Hstrecs $Hloanc $Hsloc $Hhist $Hledger $Hccs $Hlc $HDd $Hdur $Hrntr $Hdd]
   inext

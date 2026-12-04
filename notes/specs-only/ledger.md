@@ -15135,3 +15135,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   ptrUnmarshalRet …` (invalid bytes: an error, `*q` unchanged, the deposit back; `null`: `*q` nil; otherwise `*q` the
   existing or a fresh `T`, with `J`'s outcome). Stronger for every caller. The slice route (`*[]*T`) will be `.3`.
 - **Decision.** Coordinator's brief (json-routes, 2026-12-04): proof work, no trusted text changed.
+## 2026-12-04: raft boot-pending, session bp6: `RawNode.ApplyConfChange.spec`'s regular arm, the harness scope (`RnCfgIn`)
+
+- **Spec.** (1) `RawNode.ApplyConfChange.spec` (`Spec/go_etcd_io/raft/v3/RawNode__ApplyConfChange.lean`), its dynamic
+  premise. (2) `RnCfgIn` (`Proof/go_etcd_io/raft/v3/RawNodeAt.lean`), the harness scope of the `…Abs` specs
+  (`rnScopeAt`), and its flat form `RnCfgInBasic`.
+- **Defect.** Since `RNState.bpend` (session bp5) the ghost configuration `gc` is the tracker `rs.cfg` only outside
+  boot-pending (`RNTie`). (1) The dynamic premise `DynCCPre dec rs o k e cs'` reads the decision's effect at `rs.cfg`,
+  which at a boot-pending node is not the ghost configuration the step must move. (2) The scoped specs read the protocol
+  state `toRState rs fp s gc` and lift the struct's step to it at `rs.cfg` (`RecvEndR`, `TransferEndR`, ...): at a
+  boot-pending node the two differ.
+- **Evidence.** `wp_applyConf_dyn` (`InvNodeRun.lean`) needs `gc = rs.cfg` for the regular arm's ghost step;
+  `RawNode.TransferLeader.wp_absProof`'s `TransferEndR` (leader arm) needs `gc.cfg = cf`.
+- **Change.** (1) Before: `(∀ dec c0 h0 h1, rs.mode = .dyn dec c0 h0 h1 → DynCCPre dec rs o k e cs')`. After:
+  `(∀ dec c0 h0 h1, rs.mode = .dyn dec c0 h0 h1 → rs.bpend = false ∧ DynCCPre dec rs o k e cs')` (the owner's
+  pre-approval, 2026-12-04). (2) Before: `RnCfgIn md γ id rs := … ∧ γ.reTrace = none ∧ rs.mode.isDyn = true`. After:
+  `… ∧ γ.reTrace = none ∧ rs.mode.isDyn = true ∧ rs.bpend = false` (and `RnCfgInBasic … ∧ rs.bpend = false`): the
+  harness (bootstrapped nodes, `NewRawNode`'s empty start) never holds a boot-pending node; `RnCfgIn.keep` takes
+  `rs.bpend = false → rs'.bpend = false`.
+- **Decision.** (1) The owner, 2026-12-04 (pre-approved). (2) New internal premise, reported to the owner (session bp6).

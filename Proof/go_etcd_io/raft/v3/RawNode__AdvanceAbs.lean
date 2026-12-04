@@ -980,7 +980,7 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
       -- index at the entries handed out, which `applied` reached
       rw [Hdrop, Hdrop', advQ_nil_left]
       have Hcae : ca = max rs.capplied (uint.nat s1.logst.applied) := by
-        rw [Hcmax Hcin.2.2.2]
+        rw [Hcmax Hcin.2.2.2.1]
         congr 1
         have h1 : uint.Z s1.logst.applied = uint.Z s.logst.applying :=
           Int.le_antisymm (by rw [← Hs1.1]; exact HlwE.1) Hge
