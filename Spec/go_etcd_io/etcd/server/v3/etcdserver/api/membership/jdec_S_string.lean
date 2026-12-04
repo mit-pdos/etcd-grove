@@ -42,7 +42,7 @@ abbrev membership.jdec_S_string.spec : Prop :=
   {{ (b ↦*{dq} bs ∗ p ↦ slice.nil : IProp GF) }}
     (App (App (App (App (Val (@! membership.jdec_S_string)) (Val #b)) (Val #i)) (Val #p)) (Val #e))
   {{ RET #(W64 ((uint.nat i + v.json.length : Nat) : Int));
-      b ↦*{dq} bs ∗ ∃ s : GoSlice, p ↦ s ∗ s ↦* xs }}) ∧
+      b ↦*{dq} bs ∗ ∃ s : GoSlice, p ↦ s ∗ s ↦* xs ∗ ⌜v.isNull = true ↔ s = slice.nil⌝ }}) ∧
   (∀ (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc) (sp : GoSlice)
     (xs : List GoString) (isNil er : Bool) (r : membership.SRes) (er' : Bool) (k : Nat),
   membership.decStrs bs (uint.nat i) isNil = some (r, er', k) →

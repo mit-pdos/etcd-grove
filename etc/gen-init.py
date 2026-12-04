@@ -4361,7 +4361,10 @@ _GMEM_POOL = ('(EtcdGrove.grpc.mem.NewBinaryTieredBufferPool.wp_proof (hG := hG)
               '          EtcdGrove.grpc.internal.mem.NopBufferPool__Put.wp_proof)))')
 SPECIAL[_GMEM] = dict(
     doc='''Its fact (`memInit`, `cache/v3/Base.lean`; grpc-mem, 2026-12-03, `True` until then): `bufferObjectPool`
-is a `sync.Pool` of owned `*buffer`s, whose `New` (`new(buffer)`) needs nothing. Its initializer allocates
+is a `sync.Pool` of owned `*buffer`s, whose `New` (`new(buffer)`) needs nothing; and (#81 K-a1, 2026-12-04)
+`defaultBufferPool` holds the default pool for good (`isPoolUpTo` at `fallbackMax`: the cell persisted after
+`init`'s store; its only other writer, the closure stored in the write-only hook `internal.SetDefaultBufferPool`,
+no proof can call). Its initializer allocates
 `defaultBufferPoolSizeExponents`, `defaultBufferPool` and `bufferObjectPool`, initializes its imports, runs
 the translated initializers of the first and the third (grpc-mem, 2026-11-26: a slice literal of the exponents
 `8, 12, 14, 15, 20`; a `sync.Pool` literal of a function literal) and its translated `init` function
@@ -4393,11 +4396,12 @@ and stores a closure in `internal.SetDefaultBufferPool`, through `internal`'s in
              'Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__Put',
              'Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__poolForPut',
              'Proof.google_golang_org.grpc.internal.mem.NopBufferPool__Get',
-             'Proof.google_golang_org.grpc.internal.mem.NopBufferPool__Put', 'Perennial.Proof.slices.Link'],
+             'Proof.google_golang_org.grpc.internal.mem.NopBufferPool__Put', 'Perennial.Proof.slices.Link',
+             'Proof.google_golang_org.grpc.mem.BufDefs'],
     after={'init.«0»': ['try wp_auto',
                         f'wp_apply {_GMEM_POOL} _ [W8 8, W8 12, W8 14, W8 15, W8 20] EtcdGrove.grpc.internal.mem.fallbackMax'
                         ' (by decide) (by decide) (Or.inr ⟨Int.le_refl _,'
-                        ' EtcdGrove.grpc.internal.mem.SimpleBufferPool__Get.wp_proof⟩) $$ [SExp] as %lpool -',
+                        ' EtcdGrove.grpc.internal.mem.SimpleBufferPool__Get.wp_proof⟩) $$ [SExp] as %lpool #Hdpool',
                         '· iframe SExp; try iexact {Hd:google_golang_org.grpc.internal.mem}',
                         'try wp_auto'] + hook_fact_steps() + hook_store_steps(['SetDefaultBufferPool'])},
     # (grpc-mem, 2026-12-03) the fact: `bufferObjectPool`'s `isPool`, its `New` returning an owned `*buffer`
@@ -4416,8 +4420,15 @@ and stores a closure in `internal.SetDefaultBufferPool`, through `internal`'s in
             '    iexists _, _',
             '    iframe',
             '    ipureintro; rfl',
-            '  · ipureintro; rfl'] + FIN_PRE[:6] + ['try imodintro', 'unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.memInit',
-                                                 'iexists _', 'iframe Hbop', 'ipureintro', 'intro h; cases h'],
+            '  · ipureintro; rfl',
+            # (#81 K-a1, 2026-12-04) `defaultBufferPool` holds the default pool for good
+            'ipersist HdefaultBufferPool'] + FIN_PRE[:6] + [
+            'try imodintro', 'unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.memInit',
+            'isplitl []',
+            '· iexists _', '  iframe Hbop', '  ipureintro', '  intro h; cases h',
+            '· iexists _', '  iframe HdefaultBufferPool',
+            '  iapply (EtcdGrove.grpc.mem.isBufferPool_iff_defaultPoolOk _).1',
+            '  unfold EtcdGrove.grpc.mem.isBufferPool', '  iexact Hdpool'],
 )
 _GC = 'google_golang_org.grpc.codes'
 SPECIAL[_GC] = dict(
@@ -6937,8 +6948,13 @@ def gen_table(p, path):
     L += ['',
           '/-- `get_is_pkg_init` for the program: a package\'s entry in `pkgInitTable`. -/',
           'def getIsPkgInit (s : GoString) : IProp GF :=',
-          '  ((pkgInitTable (GF := GF)).lookup s).getD iprop(True)', '',
-          f'theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.{p} (getIsPkgInit (GF := GF)) := by']
+          '  ((pkgInitTable (GF := GF)).lookup s).getD iprop(True)', '']
+    # (#81 K-a1, 2026-12-04) each entry's `rfl` is a lookup in the table, so the proof is quadratic in
+    # its size: k8s/all's 280 packages pass the default heartbeats, k8s/dist's 289 (since
+    # `encoding/proto` imports `protoadapt`) did not
+    if len(order) > 250:
+        L.append('set_option maxHeartbeats 1000000 in')
+    L += [f'theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.{p} (getIsPkgInit (GF := GF)) := by']
     names = {q: f'h{i}' for i, q in enumerate(order)}
     for q in order:
         deps = pkginfo_imports(q)

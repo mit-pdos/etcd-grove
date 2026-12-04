@@ -104,6 +104,14 @@ instance grpc.mem.isBufferPool_persistent (p : GoInterfaceOk) :
     Persistent (grpc.mem.isBufferPool (GF := GF) p) := by
   unfold grpc.mem.isBufferPool; infer_instance
 
+/-- `isBufferPool` is `mem`'s package fact's `defaultPoolOk` (#81 K-a1, 2026-12-04). -/
+theorem grpc.mem.isBufferPool_iff_defaultPoolOk (p : GoInterfaceOk) :
+    grpc.mem.isBufferPool (GF := GF) p ⊣⊢
+      _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.defaultPoolOk p := by
+  unfold grpc.mem.isBufferPool grpc.internal.mem.isPoolUpTo grpc.internal.mem.ownBuf
+    _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.defaultPoolOk
+  exact .rfl
+
 /-- A reference's (or the invariant's) share `q` of a live `*buffer` at `l` holding `bs` in `sl`. -/
 def grpc.mem.memShare (γa : GName) (l : Loc) (sl : GoSlice) (bs : List w8) (q : Qp) : IProp GF :=
   iprop(ghostVar γa q () ∗

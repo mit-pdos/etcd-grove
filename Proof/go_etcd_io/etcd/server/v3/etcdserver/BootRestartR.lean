@@ -142,7 +142,7 @@ theorem v3ConfStateIs_of_keys (D : backend.Data) (bk : GMap GoString backend.Bkt
   obtain ⟨hm, hr⟩ := hdec
   obtain ⟨ms, hms, hndms⟩ := bootR_members_list _ hm
   obtain ⟨rs, hrs⟩ := bootR_removed_list _ hr
-  obtain ⟨h1, -, -⟩ := membership.membersOf_decode (bk.lookup go!"members")
+  obtain ⟨h1, -⟩ := membership.membersOf_decode (bk.lookup go!"members")
     (bk.lookup go!"members_removed") ms rs hms hndms hrs
   have hdecE : membership.membersOfBk bk =
       membership.membersOf (bk.lookup go!"members") (bk.lookup go!"members_removed") := rfl

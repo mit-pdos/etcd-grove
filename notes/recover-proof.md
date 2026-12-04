@@ -487,6 +487,170 @@ importing only the callees' `Spec` files; the server Link entry comes from
 from `etc/tcb-baseline.txt` and the seven collections above, and whatever new axioms B1/B3/B4 bring
 are added to them by `--check --update` with the decision recorded.
 
+## B3 (2026-12-04): proving `MustReadMembersFromBackend` over a jsongen codec — plan, STOPPED (needs trusted text)
+
+Direction: coordinator-E, #50 7399466943 ("prove it over the backend read plus a `jsongen` codec for
+`membership.Member`, the codec approval in #85 7399234737 covers it; don't widen the trusted restatement").
+Branch `recover-b3/2026-12-04` (notes only; to be rebased onto `recover-b1v2/2026-12-04` once it exists).
+**Result: the plan finds that the proof needs trusted text the codec approval does not cover, so per the task
+nothing was implemented.** The R-B3 blocker of the second session still stands.
+
+### 1. The Go at the pin (etcd fork `d60ae0595`)
+
+`schema/membership.go:84-117`: `MustReadMembersFromBackend` → `readMembersFromBackend` (`be.ReadTx()`, `RLock`,
+deferred `RUnlock`, `UnsafeReadMembers(lg, tx)`, then `UnsafeForEach(MembersRemoved, …)` with
+`mustParseMemberIDFromBytes`) → `snapshotmeta.ReadMembers` (`schema/snapshotmeta/read.go:54-70`):
+`UnsafeForEach(Members, …)`, per entry `MustParseMemberID(k)` (`types.IDFromString`), `m :=
+&membership.Member{ID: memberID}; json.Unmarshal(v, &m)`, `members[memberID] = m`.
+
+| callee | translated | spec |
+|---|---|---|
+| `MustReadMembersFromBackend`, `readMembersFromBackend`, `UnsafeReadMembers`, `mustParseMemberIDFromBytes` | **names only** (`schema.toml`) | the axiom (B3) |
+| `snapshotmeta.ReadMembers`, `MustParseMemberID` | **with bodies** (`snapshotmeta.toml`: `*`) | none |
+| `backend.ReadTx`, `readTx.RLock/RUnlock` | yes | proved (the `GetAllAlarms` pattern) |
+| `readTx.UnsafeForEach` | yes | `backend.readTx.UnsafeForEach.spec` (proved) |
+| idle read of a tracked bucket | — | `backend.rtHeld_rbOwnIn_idle`, needs `rbClaimToks` and `P.has bi` (B5/B8's class) |
+| `types.IDFromString` | yes | `Spec/.../client/pkg/v3/types/IDFromString.lean` |
+| `json.Unmarshal(v, &m)`, target **`**Member`** | the model's (`models/encoding/json`) | `encoding.json.Unmarshal.spec` covers `*ConfigChangeContext` only |
+| `Member.JSONModelUnmarshal` (same-package mode, on `*Member`) | yes (`membership.lean:2094`) | none standalone (`jdecMember` pieces exist, `jdecMember_ConfigChangeContext`) |
+
+### 2. The codec, and the registration blocker (still standing)
+
+- What jsongen gives `Member`: in the same-package mode (`etc/goose.py`'s `jsonmodel_roots`, #24 J3) the methods
+  `JSONModelMarshal` on `Member`, `JSONModelMarshalPtr`/`JSONModelUnmarshal` on `*Member`, already translated; in
+  the regular (codec) mode a `jsonUnmarshal` with `case *membership.Member` and `case **membership.Member`
+  (`examples/models/jsonetcd/json_gen.go:65,97`; the `**T` case is the closure type `*T`'s). The fields: `id`
+  (number), embedded `RaftAttributes` (`peerURLs`, `isLearner,omitempty`), embedded `Attributes` (`name,omitempty`,
+  `clientURLs,omitempty`).
+- The model's dispatch is unchanged since the second session (`git log` of `models/encoding/json/` and
+  `jsongen_core.py`: only the READS precondition work since): `Unmarshal(data, v)` (`v2_decode.go:110`) calls `v`'s
+  `JSONModelUnmarshal` if `v`'s dynamic type has it, else `getCodec()`, which is `stuck` when no codec is registered
+  (`model.go:128-133`). `**Member` has no methods and none can be declared on it.
+- A regular-mode codec is used only once a program runs its `RegisterJSON` (`json.SetCodec`). In the main tree no
+  etcd program does (`RegisterJSON` occurs only in `vsrnet` and in the tests of `examples/models/jsonetcd`, `models/
+  internal/jsonvsr`); no etcd proof holds `codecSetWith`/`codecUnset` (only `Proof/encoding/json`, `Net/`'s rpc
+  driver, `Vr/`, `Hraft/`, `Epaxos/`).
+- So **the codec the approval covers exists but cannot be reached** from `ReadMembers`: a proof of
+  `MustReadMembersFromBackend` over the model's `json.Unmarshal` reaches `stuck`. Translating
+  `readMembersFromBackend` with bodies today would make the axiom false of the model (as found 2026-12-03).
+
+### 3. The target post, and the callers
+
+- `Recover` needs, per record, `membership.memberAt l 1 mm` with `mm` the decoded member (`ID`, `PeerURLs` and
+  elements, `IsLearner`, `Name`, `ClientURLs` and elements), i.e. the records equal to `memBucketsOk`'s `ms`, and
+  the removed map empty; this holds only under `memBucketsOk`'s UTF-8 clause (`mm.utf8Ok`, `json.Marshal`'s
+  coercion: `notes/axiom-review/members-decode.md`). The new spec's pre is the old one's with the claim tokens
+  and the table entries below; the post `membersRead … (membersOfBk bk).1` stays (`ccValidOn`,
+  `ValidateConfigurationChange.spec` are stated over `membersOfBk`) plus, under a UTF-8 premise on the decoded
+  members, the whole records (`memberAt l 1 mm`, which implies `memberReadAt`).
+- Callers of the current post: `EtcdServer.applyConfChange` (through `ValidateConfigurationChange`, which calls
+  the read: `RaftCluster__ValidateConfigurationChange.lean`, 3 uses of `membersRead`), `buildConfStateFromV3store`
+  (5 uses), and `Recover` (axiom). With the old conjunct kept, the first two need no change to their reasoning,
+  only to the pre (below).
+- A proof also needs, at every caller: **`rbClaimToks d.γB d.P membership.memberBkts`** and **`d.P.has` of both
+  buckets' infos** (`rtHeld_rbOwnIn_idle`'s premises; the axiom never needed them): B5/B8 again, now for
+  `applyConfChange`'s and `buildConfStateFromV3store`'s specs too. Whether the apply thread holds the
+  `members`/`members_removed` tokens at `applyConfChange` is unchecked.
+
+### 4. Feasibility, and what needs trusted text
+
+Not covered by the codec approval (each needs coordinator-E first):
+
+1. **Reaching a decoder for the `**Member` target** — one of:
+   - (a) **a fork rewrite of `snapshotmeta.ReadMembers`** (the code under test; the CLAUDE.md rule "maybe if a
+     self-contained part uses Go semantics Perennial does not support (marshalling)"), decoding into `m` (`*Member`,
+     dispatched to the translated `JSONModelUnmarshal`) instead of `&m`, with the JSON `null` case kept (`&m` sets
+     `m = nil` on `null`; into `m` it is a no-op): e.g. `err := json.Unmarshal(v, m)` then `m = nil` when `v` is
+     `null` up to JSON whitespace. A Go test against the original on objects, `null`, whitespace, and invalid input.
+     Smallest Lean side (no codec registration, no init resource); a fork commit and a pin bump of project etcd;
+   - (b′) the same-package mode also registering a codec at init (a change to the trusted `jsongen_core.py`, a new
+     init resource `codecUnset` through every etcd importer's `InitLinked`, and a stuck second `SetCodec` in any
+     program that registers its own);
+   - (c) a model change (`model.go`, trusted text) dispatching `**T` without a registered codec;
+   - (d) every etcd driver calling `RegisterJSON` (a driver and top-level statement change: "the driver stays
+     fixed").
+2. **`apply.memberEnc` is an opaque** (`apply/RestModel.lean:67`; with the axiom `apply.memberEnc_id_learner`), and
+   the writer `MustSaveMemberToBackend.wp_proof` (an axiom) writes `memberEnc mm`. Decoding the stored bytes needs
+   them to be the codec's encoding: `memberEnc mm := membership.memberJson …` (the definition
+   `MarshalMemberPtr.spec` already uses). That changes what the writer axiom claims (true of Go by jsongen's
+   claim, but an axiom's meaning: an `axiom`-skill entry), and makes `memberEnc_id_learner` a lemma to prove or
+   keep. (−1 opaque, possibly −1 axiom.)
+3. `membership.membersOf` (opaque, axioms `membersOfBk_empty`, `membersOf_decode`) stays as is if the post keeps
+   its `membersOfBk` conjunct, but then the proved read must still show `membersRead mp (membersOfBk bk).1`, which
+   no proof can do of an opaque beyond its two laws: `membersOfBk` would have to become the definition (the
+   decoder's fold over the bucket), retiring the opaque and both axioms but changing `ccValidOn`'s meaning and the
+   statements that use it. Without that, the old conjunct can only be given under `membersOf_decode`'s premises
+   (`membersDecode`'s witnesses distinct, UTF-8), which `applyConfChange`'s callers do not all have.
+
+Untrusted work once 1-3 are decided (estimate 1500-2500 lines): `Member.JSONModelUnmarshal`'s standalone spec
+from the `jdecMember` pieces, with a round-trip lemma `decode (memberJson mm) = mm` under `utf8Ok`; specs and
+proofs of `ReadMembers` (the `UnsafeForEach` invariant: the map so far, one fresh record per visited entry),
+`MustParseMemberID`/`mustParseMemberIDFromBytes` (over `IDFromString` and `memberKey`'s hex), `UnsafeReadMembers`,
+`readMembersFromBackend` (the `GetAllAlarms` pattern, two idle reads), `MustReadMembersFromBackend` (the `lg.Panic`
+branch unreachable); `schema.toml` translating the four; the callers' pre (claim tokens, `P.has`); Link entries.
+
+## B3 implementation (2026-12-04, after coordinator-E's approval #50 7404037429): STOPPED before any trusted or Lean change
+
+Approved: (c) the `encoding/json` model's `Unmarshal` handling a `**T` target as Go does; `apply.memberEnc :=
+membership.memberJson`; `membersOf` the decoder's fold. Branch `recover-b3/2026-12-04` (on `9a87aa3258` with `lean`
+merged; no `recover-b1v2/2026-12-04` exists yet). The implementation stopped at three findings, two of which make an
+approved step unsound or unprovable as stated. Nothing in `models/`, `Spec/`, `Proof/` or `Code/` changed; the Go
+evidence is `examples/axiomcx/memberencnil` (`go test` passes at go1.27.3, the examples' etcd pin).
+
+1. **`apply.memberEnc := memberJson` makes `MustSaveMemberToBackend.wp_proof` false** (the ledger's open entry of
+   2026-11-24, "`MustSaveMemberToBackend.spec`'s post does not see the peer-URL slice's nil-ness", and
+   `notes/axiom-review/member-save-nil-peerurls.md`, both still open; the B3 plan above missed them). `memberJson`
+   reads the `PeerURLs` slice's nil-ness off the Go value; `apply.MemberM` and `membership.memberAt` do not keep it.
+   `json.Marshal` writes `"peerURLs":null` for a nil slice and `"peerURLs":[]` for an empty non-nil one
+   (`TestPeerURLsNilVsEmpty`), and `applyConfChange` saves both kinds (a context `{"id":5}` or `"peerURLs":null`
+   leaves the decoded slice nil, `"peerURLs":[]` makes it empty). Any definition of `memberEnc : MemberM → GoString`
+   picks one rendering, so the defined axiom proves a no-panic triple for a program that saves both kinds under one id
+   and panics when the two bucket reads differ (the bucket's bytes are readable through the proved
+   `readTx.UnsafeForEach`). Needs a decision between the ledger entry's (a) (the premise `mm.peerURLs ≠ []` on the
+   writer, `memberEnc mm := memberJsonM mm`, the non-nil rendering; `ccApplyOk` gains `(ccMemberOf ctx).peerURLs ≠ []`
+   and the cluster's members keep non-empty peer URLs for `UpdateAttributes`' save) and (b) (`memberAt` records the
+   nil-ness and `memberEnc` takes it).
+2. **The model's decoder cannot read back every member the apply thread saves.** The read would run the members'
+   `JSONModelUnmarshal` over `models.lab/jsoncodec`'s decoders, which are stuck (not modelled) on a string with an
+   escape or a non-ASCII byte (`jsoncodec.go:636-637`, the plain subset; #85's `notes/json-codecs-85.md`, "Decoding:
+   the plain subset"). `json.Marshal` escapes `&`, `<`, `>`, `"`, `\` and control bytes and writes non-ASCII UTF-8 raw,
+   and `ClusterMemberAttrSet`'s name and client URLs are any strings (`TestNotPlainNames`: a name `a&b<c"é` and a
+   client URL with `&`, read back by the real `snapshotmeta.ReadMembers`). So `MustReadMembersFromBackend` over the
+   model is stuck on such a bucket: a proof needs every stored member plain (`membership.memberPlain`), which
+   `membersDecode` would have to carry and `restUpdateAttrs`' save cannot establish. The proof waits on #85's escape
+   decoding in `jsoncodec.Str` (the "decoder escapes" coordinator-E names; on no pushed branch yet: no `origin/i85-*`
+   branch touches `models/jsoncodec`, `models/json` or `models/encoding`), or on a plain premise no caller can supply.
+3. **(c)'s mechanism needs more than `model.go`.** Go cannot dereference a `**T` held in an `any` without reflection.
+   Perennial's `reflect` model proves `ValueOf`, `Kind`, `IsNil`, `Elem` and `Interface`, but `Value.Set`, `New` and
+   `Zero` are not modelled (`Perennial/Code/reflect.toml` at the pin `c01dcf33b`), and `internal/reflectcore`'s
+   `Alloc`/`Store` panic in a Go build (so the model would not run in its difftests). So the model cannot allocate
+   through the outer pointer or set it to nil itself. A design that works: jsongen's same-package mode emits, for a
+   root `*T`, a method `(*T).JSONModelUnmarshalPtr(data []byte, v any) error` that is the codec mode's `case **T`
+   (`jdec_P_T`: `null` sets `*p = nil`, a nil `*p` gets `new(T)`, then `jdec_T`; validity checked first); the model's
+   `Unmarshal` asks, after `v`'s own method and before the codec, whether `v` is a non-nil pointer to a pointer whose
+   pointee (`reflect.ValueOf(v).Elem().Interface()`, a `*T`, nil or not) has that method. Costs: a change to the trusted
+   generator (`jsongen_core.py`, a new same-package method and a pointer-root form of `jsonmodel_roots`), `reflect` in
+   the model's imports (json's init then needs reflect's), and the codec route's proof (`Proof/encoding/json/Codec/
+   Unmarshal.lean`) passing the reflection check, which needs `[HasExt reflectExt]` and a type-shape premise in
+   `unmarshalVia`'s codec case: both reach `Vr/`'s json lemmas (`Spec/jsonlib.lean`'s `unmarshalVia_codec`,
+   `LogsJson.lean`). Not started: the design changes trusted generator text beyond what (c) described, and findings 1
+   and 2 block the proof that would use it.
+   **The combined change** (coordinator-E #85 7404301648, the worker's proposal 7404308584: one `models/json` change,
+   its dispatch half on a branch `json-model/2026-12-04` off `lean`, #85's T3a escapes added by the #85 lead, one
+   `axiom` review of the whole, pending until T3a is in): T2 (a `*[]*T` or `*[]T` target decoded element-wise, as
+   `isMemberBootstrapped`'s `json.Unmarshal` into `[]*Member` needs) is harder than `**T`: an empty or nil slice holds
+   no element value whose method set could be asked, and growing the slice needs `reflect.MakeSlice`/`Append`/
+   `Value.Set`, none of which Perennial's `reflect` models. So the dispatch half needs either a Perennial change
+   (`reflect.New`, `Zero`, `Value.Set` and a slice grow modelled over `reflectcore`'s `Alloc`/`Store`: a general
+   change, designed and landed on its own, CLAUDE.md "Changes to Perennial") with the model written over `reflect`,
+   or jsongen methods for each unnamed target type on a named root's pointer (`JSONModelUnmarshalPtr` for `**T`; for
+   `*[]*T` a method found only when the model can reach a `*T` value, which a nil slice does not give: a registry,
+   i.e. (b′)'s init resource). `json-model/2026-12-04` was not created: the mechanism is the decision.
+
+What is left for B3 once 1-3 are decided: everything in the plan above (the model change and its evidence, the ledger
+entry's three changes, the translation of `readMembersFromBackend`'s four functions, their proofs, the callers' claim
+tokens and `P.has`, Link entries).
+
 ## B1 (2026-12-04): `memBucketsOk` defined (packet; applied the same day, with B6′ and B9: see the head)
 
 Branch `recover-b1/2026-12-04` (off `b7-semver/2026-12-04`, with `i85-dgver/2026-12-04` and `lean` merged).
@@ -655,3 +819,190 @@ The total Member spec is in place (`notes/json-model.md`, "Status (json-member2)
 
 Steps 2 and 3 change trusted text (the opaque `memberEnc`, `membersOf`, two axioms). Their
 before/after packet goes to coordinator-E before they are applied.
+
+## B3 (recover-b3, 2026-12-04): packet for coordinator-E (trusted text), and what is done
+
+Branch `recover-b3/2026-12-04` (json-member2 and `lean` merged). Coordinator-E's decisions: #50 7404355989.
+
+**Done (untrusted):** `membership.memberEncB pn mm` (`Proof/.../api/membership/JsonMemberEnc.lean`): `json.Marshal`
+of a member over its record and its peer-URL slice's nil-ness; `memberJson_eq_encB`: the model's `memberJson v ps cs`
+(proved of the generated encoder) is `memberEncB (PeerURLs' = nil) ⟨ID', ps, IsLearner', Name', cs⟩`. Difference test
+against real `encoding/json`: `examples/axiomcx/memberencnil`, `TestMemberEncBDiff` (20000 random members: escapes,
+non-ASCII, invalid UTF-8, U+2028/9, nil and empty slices, learners; passes at go1.27.3). No spec or axiom names
+`memberEncB` yet.
+
+**Why `MustReadMembersFromBackend` is not proved this session.** (i) `readMembersFromBackend`,
+`MustReadMembersFromBackend`, `UnsafeReadMembers` and `mustParseMemberIDFromBytes` are names-only in `schema.toml`
+(`snapshotmeta.ReadMembers` is translated but unproved). Proving it needs a translation change plus four proofs over
+the backend's read specs (the pattern of `alarmBackend.GetAllAlarms`). (ii) Retiring `membersOf_decode` (and giving
+Recover whole records) needs a round trip:
+`memDecodeT (memberM0 ⟨id,[],false,[],[]⟩) (memberEncB pn mm) = some st` with `st.m = mm`, under `mm.utf8Ok ∧ mm.id = id`.
+Nothing exists for it beyond the plain subset (`JsonRoundTrip.lean` is plain-only, and there is no
+`unqFrom (jsonQuote s) = s` lemma). It needs three things:
+- `unqFrom` of `jsonQuote s` is `s` for valid UTF-8 `s` (escapes `\u00XX`, ` `, `\"`, `\\`, `<>&`; raw multi-byte
+  sequences through `stepF`);
+- the scanner accepts `memberEncB` (`memValid`);
+- a run of `decMember` over its five keys.
+
+Estimate: several hundred to a thousand lines. `memNoStuck` follows from the same run (each key is written once).
+`memberEnc_id_learner` also follows from the round trip; for `id` alone, a short prefix argument through `decN_inj`
+is enough.
+
+### The packet (before → after; all trusted text)
+
+1. **`apply.MemberM` gains `peerNil : Bool`** (option (b), "a flag in the record"): whether `PeerURLs` is the nil
+   slice (it matters only when `peerURLs = []`). It goes in the record, not in `memberAt` alone, because
+   `RestM.mem : GMap w64 MemberM` is what `restUpdateAttrs` re-saves (`memberEnc (m.withAttrs a)`), and `restAfter`
+   stays a function only if the flag is there. Churn: 83 files mention `MemberM` (one anonymous constructor,
+   `memberM0`), and 23 use `memberAt`.
+2. **`membership.memberAt m q mm`** gains the conjunct `⌜mm.peerNil = true ↔ pu = slice.nil⌝`. Each producer
+   establishes it:
+   - `NewMember`: `false` (`types.URLs.StringSlice` makes a non-nil slice);
+   - the conf-change context's decode: `memDecPostT`'s `st.peerNil`. This needs its converse added to `memDecPostT`
+     (`st.peerNil = false → PeerURLs ≠ nil`), which holds of `jdec_S_string`, since an array allocates;
+   - `Clone`;
+   - Recover's read.
+3. **`apply.memberEnc`**: before `opaque memberEnc : MemberM → GoString`; after
+   `def memberEnc (mm : MemberM) : GoString := membership.memberEncB mm.peerNil mm`. The text of
+   `MustSaveMemberToBackend.spec` is unchanged. Its meaning changes through 2 and 3, and it becomes true of Go: this
+   closes the defect of the 2026-11-24 ledger entry (evidence `TestPeerURLsNilVsEmpty`, `TestMemberEncBDiff`).
+4. **`MustReadMembersFromBackend.spec`'s post** gives whole records, over the proved decoder's model:
+   - Before: `membership.membersRead mp (membersOfBk bk).1 ∗ rp ↦$ (membersOfBk bk).2`.
+   - After: `∃ ml : GMap w64 Loc, mp ↦$ ml ∗ ⌜∀ id, (ml !! id).isSome = (mem.lookup (memberKey id)).isSome⌝ ∗
+     [∗map] id ↦ l ∈ ml, ∃ v st, ⌜mem.lookup (memberKey id) = some v ∧ memDecodeT ⟨id,[],false,[],[],true⟩ v = some st⌝ ∗
+     memDecPostT l st`, with `mem := (bk.lookup "members").getD ∅`, and `rp ↦$ (membersOfBk bk).2` as before.
+   - The premise is unchanged (`membersDecode bk`). `(membersOfBk bk).2 = ∅` on an empty `members_removed` is a
+     theorem of the fold (5).
+   - `memDecodeT … = some st` claims that `json.Unmarshal` of a saved member succeeds: in Go, `json.Marshal`'s output
+     of a `*Member` decodes without error. `memNoStuck` is part of that claim.
+5. **`membership.membersOf`**: before an `opaque … : Option BktData → Option BktData → GMap w64 (List GoString × Bool) ×
+   GMap w64 Bool`; after a definition, the decoder's fold:
+   - for each `id` with `memberKey id ↦ v` in `members`, `(memDecodeT ⟨id,…⟩ v).map (fun st => (st.m.peerURLs, st.m.isLearner))`
+     (keys that are not a `memberKey` are dropped: `membersDecode` excludes them);
+   - `id ↦ true` for each `memberKey id` in `members_removed`.
+
+   Then `membersOfBk_empty` is a theorem (retired). `membersOf_decode` stays an axiom, now over defined functions,
+   until the round trip is proved (then it is retired); its third conjunct (the removed map) is a theorem at once.
+6. **`ccValidOn`** (`InvRest.lean:108`): its text is unchanged; its meaning moves from the opaque to the fold (ledger
+   entry).
+
+Recover needs 4 (whole records) plus the round trip for names and client URLs. If coordinator-E prefers to unblock
+Recover first, then until the round trip is proved, `membersOf_decode` is widened to whole records: a trusted change
+to an existing axiom, not a new one.
+
+### B3 items 1-6 (implemented, 2026-12-04; coordinator-E's "OK to 1-6", #50 7419009237)
+
+The plan below is done, except the round trip (R1-R3, `member-rt/2026-12-04`, another session) and the
+`memDecPostT` converse noted here. Branch `recover-b3/2026-12-04` (local `b3-impl`), with `origin/lean` merged.
+
+- **Item 1.** `apply.MemberM.peerNil : Bool` is its last field. `memberM0` and `ccZero` set it to `true` (the preset
+  `Member{ID: id}`), and the boot, Build and `newMember` literals set it to `false`. `ccSet`'s `peerURLs` case sets it to
+  `v.isNull` (new `membership.JVal.isNull`). `ccFold_memberMs`, `ccDecode_memberJsonM`, `ccMemberOf_memberJsonM`,
+  `memberJSON_ccDecode` and `ccMemberOf_memberJSON` take `(hpn : m.peerNil = false)`.
+- **Item 2.** `memberAt` gains `⌜mm.peerNil = true ↔ pu = slice.nil⌝`, and every destructure and rebuild carries it.
+  The producers:
+  - `newMember` gets it from `URLs.StringSlice`'s post, which now has `out ≠ slice.nil`, through `make`;
+  - the conf-change decode gets it from `jdec_S_string` part 1's post (`v.isNull ↔ s = nil`), then `ccOwn`'s third
+    conjunct, then `JSONModelUnmarshal`'s and `json.Unmarshal`'s posts;
+  - `applyConfChange` gets it from `memberAt_of_owned`, which takes `hpn`.
+
+  `make`'s non-nil slice comes from `Proof/SliceMakeNN.lean`: `wp_slice_make3_nn` and `wp_slice_make2_nn` are local
+  copies of Perennial's specs with the post the open `notes/perennial-changes.md` entry proposes, proved from the body.
+- **Item 3.** `def apply.memberEnc [GooseExts] mm := membership.memberEncB mm.peerNil mm`. The opaque is retired, and
+  `memberEnc_id_learner` stays an axiom until R3.
+- **Item 4.** `MustReadMembersFromBackend`'s post is `membership.membersReadT mp bk ∗ rp ↦$ (membersOfBk bk).2`
+  (`InvRest.lean`, section `readT`). It says:
+  - one record per `members` key;
+  - every value decodes without error under `memDecodeT ⟨id,[],false,[],[],true⟩`;
+  - each record is `memDecPostT l st`, with `st.m.id = id`.
+
+  The theorem `membersReadT_read` gives the old `membersRead mp (membersOfBk bk).1`. Its users are
+  `buildConfStateFromV3store` and `applyConfChange`; `ValidateConfigurationChange` reads through the latter. The
+  converse (`¬ st.peerNil → PeerURLs ≠ nil`, `jdec_S_string` part 2) is not proved. Nothing needs it until
+  `RaftCluster.Recover` (still an axiom) re-saves a read member under `memberAt`; the review notes that gap
+  (`member-readt-b3.md`).
+- **Item 5.** `def membership.membersOf bm br := (membersMap (bm.getD ∅), removedMap (br.getD ∅))`:
+  - `membersMap` is the fold of `memDecodeT` at `memberKey id`;
+  - `removedMap` is `true` at the removed keys.
+
+  The opaque is retired. `membersOfBk_empty` is a theorem (the axiom is removed).
+  `membersOf_decode` keeps its first two conjuncts as an axiom, and its third is the theorem `membersOf_decodeRm`.
+- **Item 6.** `ccValidOn`'s text is unchanged; the ledger's B3 entry records its new meaning and is marked decided.
+- **Landing condition.** Fresh `axiom` reviews of the read (`notes/axiom-review/member-readt-b3.md`) and of the save
+  (`member-save-b3.md`): both **survive**. The evidence:
+  - `TestMemberSaveReadT` (`examples/axiomcx/memberencnil/memberreadt_test.go`) runs 20000 random members through the
+    real `MustSaveMemberToBackend` into a real backend. It checks the raw bytes against `memberEncB`, reads them back
+    through the real `MustReadMembersFromBackend`, and compares them with a Go mirror of `memDecodeT`;
+  - `TestMemDecodeTMirror` checks the mirror against `json.Unmarshal` on 30 hand-written values.
+
+  No mismatch was found.
+
+### Next session: implementing items 1-6 and the round trip (plan; recover-b3, stopped at the context limit)
+
+**State at the stop.**
+- The packet is sent. `main` posted it on #50 and recommends against widening `membersOf_decode` in the meantime.
+- `MustSaveMemberToBackend` at the defined encoder: a brief review says it **survives**
+  (`notes/axiom-review/member-save-defined-enc.md`).
+- Items 1-6 are not started in Lean.
+- json-member2's merge with `json-slice` waits for `json-slice` to reach `origin/lean`. When it does:
+  1. merge `lean` into `origin/json-member2/2026-12-04` on a temporary branch;
+  2. resolve `Proof/encoding/json/UnmarshalMemberPtrPtr.lean`, keeping both sides (json-slice's `wp_Unmarshal.2.1`
+     and json-member2's `memDecodeT` restatement);
+  3. build it on the VM;
+  4. push it as a fast-forward of `json-member2/2026-12-04` and send `main` the SHA;
+  5. merge it into `recover-b3`.
+
+**Items 1-6, in order** (WIP on `recover-b3`; it lands only after coordinator-E's OK):
+
+1. **`MemberM`** (`apply/MemberModel.lean`): add `peerNil : Bool` as its last field.
+   - Fix the anonymous constructors: `membership.memberM0` (`JsonDecMember.lean:100`; `peerNil := true`, since the
+     preset `Member{ID: id}` has nil URL slices), `Member__JSONModelUnmarshal.lean:74`, and whatever the build reports.
+   - `MemberM.withAttrs` keeps `peerNil`.
+2. **`memberAt`** (`api/membership/Defs.lean:111`): add `⌜mm.peerNil = true ↔ pu = slice.nil⌝`. Follow the build
+   (`etc/importers.py --uses memberAt`: 23 files). The producers:
+   - `NewMember`/`newMember`: `StringSlice` uses `make`, so the slice is non-nil (needs `pu ≠ nil` from `make`'s spec);
+   - `Member__Clone`: check the Go first (`make`+`copy` when non-nil, nil kept?);
+   - the conf-change context's decode: `memDecPostT` gains `st.peerNil = false → PeerURLs ≠ nil`. Check that the
+     generated `jdec_S_string` gives a non-nil slice for `[]` (Go's decoder gives `[]string{}`);
+   - Recover.
+
+   Consumers only drop the new conjunct.
+3. **`memberEnc`** (`apply/RestModel.lean`): `def memberEnc (mm : MemberM) : GoString :=
+   membership.memberEncB mm.peerNil mm`, importing `JsonMemberEnc`.
+   - Drop `opaque apply.memberEnc` from `etc/tcb-baseline.txt` and the collections.
+   - `memberEnc_id_learner` stays an axiom until R3 below. Alternatively, prove `id` now by a prefix argument
+     through `decN_inj`.
+4. **The reader's post**: packet item 4.
+   - Define `membership.membersReadT mp mem` in a defs module that imports `JsonDecMemberT`.
+   - Callers to update: `buildConfStateFromV3store` (give it a lemma from `membersReadT` plus the fold to the old
+     `membersRead`), `RaftCluster__ValidateConfigurationChange`, `RaftCluster__Recover`, `InvRestart`,
+     `InvCrashImage` (grep `MustReadMembersFromBackend` for any others).
+5. **`membersOf`** (`InvRest.lean:93`): define it as the fold.
+   - Build a `GMap w64` from the `BktData` with `GMap`'s fold/`toList` API. Map each key `k` to its `id` by
+     `Classical.choose` of `∃ id, k = memberKey id` (`memberKey_inj` makes it unique).
+   - Prove `membersOfBk_empty` and `membersOf_decode`'s removed-map conjunct.
+   - Remove the `membersOfBk_empty` axiom from the baseline and the collections (`--check --update`, removals only).
+6. **Ledger**: one line for `ccValidOn`'s new meaning, in the B3 entry.
+
+**The round trip (ii)**, as pure lemmas in a new defs module `api/membership/JsonMemberRoundTrip.lean`:
+
+- **(R1) The unquoter inverts `jsonQuote`.** `unqFrom (pre ++ jsonQuote s ++ rest) (pre.length + 1) = s`, and
+  `unqEnd` at its closing quote, for `utf8Valid s`. This lemma is general, so it goes in a `Net/` defs module beside
+  `Net/Proof/models_lab/jsoncodec/Unquote.lean`. Induct over `s`'s UTF-8 sequences, following `jsonQuote`
+  (`Quote.lean`):
+  - a plain byte: `stepF_plain`;
+  - `\"` and `\\`: `escSimple`;
+  - `\u00XX` (control bytes and `<>&`): `escU`/`hex4V`, with `encR` of a code point below 0x80 giving the byte;
+  - ` `/` `: `encR` gives back the 3 bytes;
+  - raw multi-byte sequences: `stepF` passes bytes ≥ 0x80 through (check this).
+- **(R2) The scanner accepts `memberEncB pn mm`** (`memValid`). The existing `full_v`/`scanL_jobj` cover plain strings
+  only: generalize `JVal.ok`'s `plainStr` to "the bytes of a `jsonQuote`", with a scanner lemma for `jsonQuote s`.
+- **(R3) `decMember` decodes `memberEncB pn mm`.** Run it over the bytes, one `memMember` step per key: `id`, then
+  `peerURLs` (`decStrs` over `jsonStrSlice`), then `isLearner`, `name` and `clientURLs` when present. Each key is
+  written once, so no step gets stuck (`memNoStuck`). This gives `memDecodeT … = some st` with:
+  - `st.m` equal to `mm` (its `id` is the key's), and no error;
+  - `st.peerNil = (pn ∧ peerURLs = [])`.
+- **After R1-R3:**
+  - `memberEnc_id_learner` becomes a theorem (equal encodings decode to equal records);
+  - `membersOf_decode`'s first two conjuncts become theorems over the fold, which retires the axiom;
+  - Recover gets whole records from item 4 and R3.

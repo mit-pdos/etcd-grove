@@ -246,7 +246,7 @@ local macro "succ_tail" : tactic => `(tactic| (
     -- a fresh `ConfigChangeContext`: zero
     ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   subst Herr
-  obtain ⟨Hvid, Hvprom, Hpus, Hvlrn, Hvnm⟩ := Hv'
+  obtain ⟨Hvid, Hvprom, Hpus, Hvlrn, Hvnm, Hvpn⟩ := Hv'
   ihave #Hcc := Hcc' $$ HC
   wsteps
   iStructNamed Hcv
@@ -263,7 +263,7 @@ local macro "succ_tail" : tactic => `(tactic| (
   wsteps
   rw [Hvlrn, Hvnm]
   subst Hpus
-  imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
+  imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
   · simp only [membership.ccMemberAt]
     iframe
   ihave #HbeSave : membership.beSaveOk
@@ -314,7 +314,7 @@ local macro "succ_tail" : tactic => `(tactic| (
   · iExactEq Hmh
     rw [GMap.lookup_insert]; rfl
   iunfold membership.memberAt at Hmh
-  icases Hmh with ⟨%Hmhnn, %pu, %cu, ID, PeerURLs, IsLearner, Name, ClientURLs, Hpus, Hcus⟩
+  icases Hmh with ⟨%Hmhnn, %pu, %cu, ID, PeerURLs, IsLearner, Name, ClientURLs, Hpus, Hcus, %Hmpn⟩
   wsteps
   wp_apply (hMID s lid) $$ []
   · iframe #
@@ -331,6 +331,7 @@ local macro "succ_tail" : tactic => `(tactic| (
       iexists _, _
       simp only [membership.ccMemberAt]
       iframe
+      try (ipureintro; exact Hmpn)
     ihave Hcm := Hcmb $$ [Hmh]
     · iExactEq Hmh
       rw [GMap.lookup_insert]; rfl
@@ -410,6 +411,7 @@ local macro "succ_tail" : tactic => `(tactic| (
       iexists _, _
       simp only [membership.ccMemberAt]
       iframe
+      try (ipureintro; exact Hmpn)
     ihave Hcm := Hcmb $$ [Hmh]
     · iExactEq Hmh
       rw [GMap.lookup_insert]; rfl
@@ -567,7 +569,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       -- a fresh `ConfigChangeContext`: zero
       ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
     subst Herr
-    obtain ⟨Hvid, Hvprom, Hpus, Hvlrn, Hvnm⟩ := Hv'
+    obtain ⟨Hvid, Hvprom, Hpus, Hvlrn, Hvnm, Hvpn⟩ := Hv'
     ihave #Hcc := Hcc' $$ HC
     wsteps
     iStructNamed Hcv
@@ -614,7 +616,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     wsteps
     rw [Hvlrn, Hvnm]
     subst Hpus
-    imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
+    imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
     · simp only [membership.ccMemberAt]
       iframe
     simp only [ccMembRes]
@@ -631,7 +633,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     try simp only [Bool.false_eq_true, ↓reduceIte]
     icases Hpost with ⟨Hcm, Hmh⟩
     iunfold membership.memberAt at Hmh
-    icases Hmh with ⟨%Hmhnn, %pu, %cu, ID, PeerURLs, IsLearner, Name, ClientURLs, Hpus, Hcus⟩
+    icases Hmh with ⟨%Hmhnn, %pu, %cu, ID, PeerURLs, IsLearner, Name, ClientURLs, Hpus, Hcus, %Hmpn⟩
     wsteps
     wp_apply (hMID s lid) $$ []
     · iframe #
@@ -738,6 +740,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     wp_apply (hRead mbl lgm d (mvcc.api.mvccW gx) Pk rs.bk HmD) $$ [Hmb Hpl Htk]
       as %mp %rp ⟨Hpl, Htk, Hmb, Hmr, Hrm⟩
     · iframe #; iframe; ipureintro; exact Hlgmnn
+    ihave Hmr := membership.membersReadT_read mp rs.bk $$ Hmr
     iapply HΦ'
     iframe
   have Hty : m.type = W32 0 ∨ m.type = W32 1 := .inl hty0
@@ -763,7 +766,7 @@ theorem EtcdServer.applyConfChange.wp_proof
   try simp only [↓reduceIte]
   icases Hres with ⟨⟨Hmb, Hpl, Htk⟩, %Herr⟩
   have Herr' : err = GoInterface.nil ↔ membership.ccValidOn rs.bk m = true := by
-    rw [Herr]; unfold membership.ccValidOn; simp
+    rw [Herr]; unfold membership.ccValidOn; simp only [decide_eq_true_eq]; try exact Iff.rfl
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   by_cases hv : membership.ccValidOn rs.bk m = true

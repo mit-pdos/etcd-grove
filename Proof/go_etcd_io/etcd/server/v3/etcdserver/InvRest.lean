@@ -38,6 +38,7 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Defs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.JsonDecMemberT
 
 @[expose] public section
 
@@ -82,17 +83,60 @@ def membership.ccValidM [GooseExts] (mems : GMap w64 (List GoString × Bool)) (r
         ∀ u, u ∈ (membership.ccMemberOf m.context).peerURLs → ¬ membership.urlTaken mems u)
     else (mems !! m.nodeId).isSome = true)
 
+/-- The ids whose keys (`memberKey`) are among `ks` (each key a member's key at most once:
+`memberKey_inj`). -/
+def membership.keyIds (ks : List GoString) : List w64 :=
+  ks.filterMap fun k => if h : ∃ id, apply.memberKey id = k then some (Classical.choose h) else none
+
+theorem membership.mem_keyIds (ks : List GoString) (id : w64) (h : apply.memberKey id ∈ ks) :
+    id ∈ membership.keyIds ks := by
+  unfold membership.keyIds
+  rw [List.mem_filterMap]
+  have he : ∃ id', apply.memberKey id' = apply.memberKey id := ⟨id, rfl⟩
+  refine ⟨apply.memberKey id, h, ?_⟩
+  rw [dif_pos he]
+  exact congrArg some (apply.memberKey_inj _ _ (Classical.choose_spec he))
+
+/-- **A members bucket's records, decoded** (B3, 2026-12-04): each id whose key (`memberKey id`)
+holds a value, with the peer URLs and learner flag `memDecodeT` decodes the value to from the member
+`Member{ID: id}` (`readMembersFromBackend`'s `&Member{ID: memberID}`, URL slices nil); no entry where
+the value does not decode. Keys that are no member's key are dropped (`membersDecode` excludes them). -/
+def membership.membersMap (mem : backend.BktData) : GMap w64 (List GoString × Bool) :=
+  ⟨fun id => (mem.lookup (apply.memberKey id)).bind fun v =>
+      (membership.memDecodeT ⟨id, [], false, [], [], true⟩ v).map fun st =>
+        (st.m.peerURLs, st.m.isLearner),
+   by
+    obtain ⟨l, hl⟩ := mem.finite
+    refine ⟨membership.keyIds l, fun id h => membership.mem_keyIds l id (hl _ ?_)⟩
+    cases e : mem.lookup (apply.memberKey id) with
+    | none => rw [e] at h; simp at h
+    | some _ => rfl⟩
+
+/-- **A removed-members bucket's ids** (B3, 2026-12-04): `true` at each id whose key it holds. -/
+def membership.removedMap (rm : backend.BktData) : GMap w64 Bool :=
+  ⟨fun id => if (rm.lookup (apply.memberKey id)).isSome then some true else none,
+   by
+    obtain ⟨l, hl⟩ := rm.finite
+    refine ⟨membership.keyIds l, fun id h => membership.mem_keyIds l id (hl _ ?_)⟩
+    by_cases e : (rm.lookup (apply.memberKey id)).isSome = true
+    · exact e
+    · rw [if_neg e] at h; simp at h⟩
+
 /-- **The members and the removed members the `members` and `members_removed` buckets decode to**
-(opaque, a function of those two buckets' contents, `none` for an absent bucket; D43 M5b′,
-2026-10-26, the user's decision; a function of the two buckets only since 2026-11-03, the user's
-(A), `notes/lease-grant-plan.md`, "Plumbing": `readMembersFromBackend`,
-`server/storage/schema/membership.go:97-117` at the pin `6b942d23f`, reads no other bucket): `MustReadMembersFromBackend`'s
-answer -- each member's id (its key, `snapshotmeta.MustParseMemberID`) with the peer URLs and (route B,
-2026-11-25) the `IsLearner` flag its JSON value unmarshals to, and the ids under `members_removed` --
-as its read contract states it (`schema.membershipBackend.MustReadMembersFromBackend.spec`). -/
-opaque membership.membersOf [GooseExts] :
-    Option backend.BktData → Option backend.BktData →
-      GMap w64 (List GoString × Bool) × GMap w64 Bool
+(D43 M5b′, 2026-10-26, the user's decision; a function of the two buckets only since 2026-11-03, the
+user's (A), `notes/lease-grant-plan.md`, "Plumbing": `readMembersFromBackend`,
+`server/storage/schema/membership.go:97-117` at the pin `6b942d23f`, reads no other bucket; an absent
+bucket reads empty): `MustReadMembersFromBackend`'s answer -- each member's id (its key,
+`snapshotmeta.MustParseMemberID`) with the peer URLs and (route B, 2026-11-25) the `IsLearner` flag
+its JSON value unmarshals to (`membersMap`), and the ids under `members_removed` (`removedMap`) -- as
+its read contract states it (`schema.membershipBackend.MustReadMembersFromBackend.spec`). Opaque until
+B3 (2026-12-04, coordinator-E #50 7419009237): now the decoder's fold, so `membersOfBk_empty` and the
+removed-map part of `membersOf_decode` are theorems. It is meant only for buckets `membersDecode`
+admits (every key a member's canonical key), the read's premise: `MustParseMemberID` would also parse
+a non-canonical hex key, which this drops. -/
+def membership.membersOf [GooseExts] (bm br : Option backend.BktData) :
+    GMap w64 (List GoString × Bool) × GMap w64 Bool :=
+  (membership.membersMap (bm.getD ∅), membership.removedMap (br.getD ∅))
 
 /-- **What the tracked buckets `bk` decode to** (`membersOf` of their `members` and
 `members_removed` buckets; until 2026-11-03 itself opaque over the whole map). -/
@@ -108,19 +152,24 @@ def membership.ccValidOn [GooseExts] (bk : GMap GoString backend.BktData) (m : C
   decide (membership.ccValidM (membership.membersOfBk bk).1 (membership.membersOfBk bk).2 m)
 
 /-- **Buckets with no records decode to no members** (2026-10-31, the user's decision; a trust-boundary
-axiom on the opaque `membersOf`, `notes/axiom-review/members-empty.md`: survives; restated
-2026-11-03 over `membersOf`, the user's (A), axiom review pending). `readMembersFromBackend`
-(`server/storage/schema/membership.go:97-117` at the pin `6b942d23f`) makes both maps and writes them only in the
-`UnsafeForEach` callbacks over the `members` and `members_removed` buckets, so over buckets with no
-keys (or absent ones, which read empty) it returns two empty maps and no error. What makes a fresh
-backend's first boot `AddNode` validate (`ccValidOn_boot`). -/
-axiom membership.membersOfBk_empty [GooseExts] (bm br : Option backend.BktData)
+axiom on the opaque `membersOf` until B3, 2026-12-04, now a theorem of the fold).
+`readMembersFromBackend` (`server/storage/schema/membership.go:97-117` at the pin `6b942d23f`) makes
+both maps and writes them only in the `UnsafeForEach` callbacks over the `members` and
+`members_removed` buckets, so over buckets with no keys (or absent ones, which read empty) it returns
+two empty maps and no error. What makes a fresh backend's first boot `AddNode` validate
+(`ccValidOn_boot`). -/
+theorem membership.membersOfBk_empty [GooseExts] (bm br : Option backend.BktData)
     (hm : bm.getD ∅ = ∅) (hr : br.getD ∅ = ∅) :
-    membership.membersOf bm br = (∅, ∅)
+    membership.membersOf bm br = (∅, ∅) := by
+  unfold membership.membersOf
+  rw [hm, hr]
+  exact Prod.ext (GMap.ext fun _ => rfl) (GMap.ext fun _ => rfl)
 
 /-- **Buckets the apply thread wrote decode to the members it wrote** (2026-11-04, the restart
 plan's R2b-3d gap 3, the user's approval; a trust-boundary axiom on the opaque `membersOf`; route B,
-2026-11-25: with the learner flag). Suppose the `members` bucket's entries are exactly some members'
+2026-11-25: with the learner flag; B3, 2026-12-04: over the defined `membersOf` and `memberEnc`, a
+claim about Lean functions the round trip `memDecodeT (memberEncB …)` will prove, its removed-map part
+proved now, `membersOf_decodeRm`). Suppose the `members` bucket's entries are exactly some members'
 records under their own ids (`memberKey mm.id ↦ memberEnc mm`, ids distinct), and the
 `members_removed` bucket's keys are exactly the ids `rs`'s keys. Then the members read are those
 members, by id, with their learner flags; with their peer URLs too when those are valid UTF-8 (`hu`);
@@ -136,7 +185,8 @@ is not valid reads back changed (`notes/axiom-review/members-decode.md`, the rev
 draft without `hu`); the learner flag is a boolean and the id a key, which no coercion touches (as
 `apply.memberEnc_id_learner`), so they need no `hu` (`examples/axiomcx/memberslearner`: an
 `IsLearner` saved `true` or `false` reads back the same, beside a peer URL that is not valid UTF-8).
-Each removed key gives `removed[id] = true`. -/
+(Each removed key gives `removed[id] = true`: `membersOf_decodeRm`, a theorem; until B3 the axiom's
+third conjunct.) Its `br`, `rs` and `hr` are kept from the three-conjunct statement. -/
 axiom membership.membersOf_decode [GooseExts] (bm br : Option backend.BktData)
     (ms : List apply.MemberM) (rs : List w64)
     (hm : ∀ k v, (bm.getD ∅).lookup k = some v ↔
@@ -146,8 +196,25 @@ axiom membership.membersOf_decode [GooseExts] (bm br : Option backend.BktData)
     (∀ id, ((membership.membersOf bm br).1 !! id).map (·.2) =
       (ms.find? (·.id = id)).map (·.isLearner)) ∧
     ((∀ mm ∈ ms, ∀ u ∈ mm.peerURLs, utf8Valid u) → ∀ id, (membership.membersOf bm br).1 !! id =
-      (ms.find? (·.id = id)).map (fun mm => (mm.peerURLs, mm.isLearner))) ∧
-    (∀ id, (membership.membersOf bm br).2 !! id = if id ∈ rs then some true else none)
+      (ms.find? (·.id = id)).map (fun mm => (mm.peerURLs, mm.isLearner)))
+
+/-- **The removed members read are the removed keys' ids** (B3, 2026-12-04: `membersOf_decode`'s third
+conjunct until then, a theorem of the fold): `readMembersFromBackend` sets `removed[id] = true` for
+each key of `members_removed`. -/
+theorem membership.membersOf_decodeRm [GooseExts] (bm br : Option backend.BktData) (rs : List w64)
+    (hr : ∀ k, ((br.getD ∅).lookup k).isSome = true ↔ ∃ id ∈ rs, k = apply.memberKey id) :
+    ∀ id, (membership.membersOf bm br).2 !! id = if id ∈ rs then some true else none := by
+  intro id
+  show (if ((br.getD ∅).lookup (apply.memberKey id)).isSome then some true else none) = _
+  have hiff : ((br.getD ∅).lookup (apply.memberKey id)).isSome = true ↔ id ∈ rs := by
+    rw [hr]
+    constructor
+    · rintro ⟨id', hid', he⟩
+      rw [apply.memberKey_inj _ _ he]; exact hid'
+    · intro h; exact ⟨id, h, rfl⟩
+  by_cases h : id ∈ rs
+  · rw [if_pos (hiff.mpr h), if_pos h]
+  · rw [if_neg (fun e => h (hiff.mp e)), if_neg h]
 
 /-- The membership buckets `MustReadMembersFromBackend` reads: `members`, `members_removed`. -/
 def membership.memberBkts [GooseExts] (n : GoString) : Prop :=
@@ -1289,6 +1356,83 @@ theorem srvRest_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
     iframe Hrq Hgr
 
 end defs
+
+section readT
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [mem_sem : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions]
+
+open go_etcd_io.etcd.server.v3.etcdserver.api in
+/-- **The members map `mp` `MustReadMembersFromBackend` returns, whole records** (B3, 2026-12-04,
+coordinator-E #50 7419009237): a key for each key of the `members` bucket of `bk` (`memberKey id`),
+every value of it decoding (`memDecodeT`, from `Member{ID: id}` with nil URL slices: `ReadMembers`'
+`&Member{ID: memberID}` and `json.Unmarshal`), and each record `l` what decoding its value leaves
+(`memDecPostT`: every field, the URL slices' nil-ness as decoded), with its `ID` the key (the value's
+`"id"`, which `membersDecode` makes the key's). `membersRead` of `membersOfBk bk` follows
+(`membersReadT_read`). -/
+def membership.membersReadT (mp : Loc) (bk : GMap GoString backend.BktData) : IProp GF :=
+  iprop(∃ ml : GMap w64 Loc, mp ↦$ ml ∗
+    ⌜∀ id, (ml !! id).isSome = (((bk.lookup go!"members").getD ∅).lookup (apply.memberKey id)).isSome⌝ ∗
+    ⌜∀ id (v : GoString), ((bk.lookup go!"members").getD ∅).lookup (apply.memberKey id) = some v →
+      (membership.memDecodeT ⟨id, [], false, [], [], true⟩ v).isSome⌝ ∗
+    [∗map] id ↦ l ∈ ml, ∃ (v : GoString) (st : membership.MemSt),
+      ⌜((bk.lookup go!"members").getD ∅).lookup (apply.memberKey id) = some v ∧
+        membership.memDecodeT ⟨id, [], false, [], [], true⟩ v = some st ∧ st.m.id = id⌝ ∗
+      membership.memDecPostT l st)
+
+open go_etcd_io.etcd.server.v3.etcdserver.api in
+/-- A record of `membersReadT` is one of `membersRead`: its ID, peer URLs and learner flag. -/
+theorem membership.memDecPostT_readAt (bk : GMap GoString backend.BktData) (k : w64) (l : Loc) :
+    (∃ (v : GoString) (st : membership.MemSt),
+      ⌜((bk.lookup go!"members").getD ∅).lookup (apply.memberKey k) = some v ∧
+        membership.memDecodeT ⟨k, [], false, [], [], true⟩ v = some st ∧ st.m.id = k⌝ ∗
+      membership.memDecPostT (GF := GF) l st) ⊢
+    ∃ (pus : List GoString) (il : Bool),
+      ⌜(membership.membersOfBk bk).1 !! k = some (pus, il)⌝ ∗ membership.memberReadAt l k pus il := by
+  iintro ⟨%v, %st, %Hst, Hpost⟩
+  obtain ⟨h1, h2, h3⟩ := Hst
+  iunfold membership.memDecPostT at Hpost
+  icases Hpost with ⟨%v', Hl, Hpus, -, %Hv⟩
+  obtain ⟨hid, hil, -, -, -⟩ := Hv
+  iexists st.m.peerURLs, st.m.isLearner
+  isplitr
+  · ipureintro
+    show ((((bk.lookup go!"members").getD ∅).lookup (apply.memberKey k)).bind _) = _
+    rw [h1]; simp [h2]
+  iunfold membership.memberReadAt
+  ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hl
+  iStructNamed Hl
+  iStructNamed RaftAttributes
+  iexists v'.RaftAttributes'.PeerURLs'
+  rw [show k = v'.ID' by rw [hid, h3], ← hil]
+  iframe
+  try (ipureintro; exact Hnn)
+
+/-- **`membersReadT` gives `membersRead` of `membersOfBk bk`**: the IDs, peer URLs and learner flags of
+the records (what `buildConfStateFromV3store` and `ValidateConfigurationChange` read). -/
+theorem membership.membersReadT_read (mp : Loc) (bk : GMap GoString backend.BktData) :
+    membership.membersReadT (GF := GF) mp bk ⊢ membership.membersRead mp (membership.membersOfBk bk).1 := by
+  iintro Hr
+  iunfold membership.membersReadT at Hr
+  icases Hr with ⟨%ml, Hmp, %Hdom, %Hdec, Hb⟩
+  iunfold membership.membersRead
+  iexists ml
+  iframe Hmp
+  isplitr
+  · ipureintro
+    intro k
+    rw [Hdom k]
+    show _ = ((((bk.lookup go!"members").getD ∅).lookup (apply.memberKey k)).bind _).isSome
+    cases e : ((bk.lookup go!"members").getD ∅).lookup (apply.memberKey k) with
+    | none => rfl
+    | some v =>
+      obtain ⟨st, hst⟩ := Option.isSome_iff_exists.mp (Hdec k v e)
+      simp [hst]
+  iapply (BigSepM.bigSepM_mono (fun {k l} _ => membership.memDecPostT_readAt bk k l)) $$ Hb
+
+end readT
 
 end EtcdGrove
 end Perennial
