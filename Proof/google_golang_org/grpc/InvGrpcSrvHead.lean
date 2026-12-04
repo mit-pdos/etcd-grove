@@ -302,6 +302,10 @@ def srvCtxIs (ctx ci : GoInterfaceOk) (f : GoString → Option (List GoString)) 
        structFieldRef _root_.Perennial.context.valueCtx go!"val" q ↦□ v ∗
        metadata.transportMDRaw v f))
 
+instance srvCtxIs_persistent (ctx ci : GoInterfaceOk) (f : GoString → Option (List GoString)) :
+    Persistent (srvCtxIs (GF := GF) ctx ci f) := by
+  unfold srvCtxIs; infer_instance
+
 /-- **The dispatched stream's other fields** (exclusive: the handler's), as the loop `a` left them, its
 context `srvCtxIs` of the connection's `ctx` at `a`'s final metadata, and its header lock. -/
 def srvStreamOwn (s t : Loc) (ctx : GoInterfaceOk) (a : OHAcc) : IProp GF :=
