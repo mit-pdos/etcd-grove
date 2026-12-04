@@ -37,8 +37,8 @@ committed log `L` (`imageRestAt γk boot i L D`, at `γk.c0 = 0`) whose members 
 the rest model `restModel 0 boot L` are the boot log's, with their peer URLs), `id` one of the boot log's ids `ps`
 (`srvBootLogOk ps boot`) and the log's cluster requests accepted (`clusterVerLogOk L`): the tracked membership buckets
 of `D` (`rbData P D`, `P` tracking the three membership buckets, with the buckets `Finalize` creates,
-`schema.withMemBkts`) hold an image good for `c` (`membership.clusterImageOk`, the opaque `memBucketsOk`) of the
-rest model's members. What `Finalize`'s restart arm takes (`bootstrappedCluster.Finalize.spec`, `haveWAL`).
+`schema.withMemBkts`) hold an image (`membership.clusterImageOk`; B1, 2026-12-04: `memBucketsOk` defined, until then an opaque of `c`)
+of the rest model's members. What `Finalize`'s restart arm takes (`bootstrappedCluster.Finalize.spec`, `haveWAL`).
 
 Why Go meets it (as `membership.clusterImageOk_restModel`'s argument, at the restart's freshly built cluster): the
 buckets are the rest model's (`imageRestAt`'s `bkRestAtL` on the membership buckets), which decode to the rest
@@ -72,7 +72,7 @@ abbrev bootClusterImageR.spec : Prop :=
   P.has mvcc.membersBI → P.has mvcc.membersRemovedBI → P.has mvcc.clusterBI →
   clusterBuiltR (GF := GF) c cfg id cid ⊢
     clusterBuiltR c cfg id cid ∗
-    ⌜membership.clusterImageOk c (schema.withMemBkts (backend.rbData P D)) (restModel (W64 0) boot L).mem⌝
+    ⌜membership.clusterImageOk (schema.withMemBkts (backend.rbData P D)) (restModel (W64 0) boot L).mem⌝
 
 end spec
 
