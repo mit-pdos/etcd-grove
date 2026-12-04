@@ -55,31 +55,8 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- (bootstrap restart S5, 2026-12-03, G1/G2 for the crash contract: `notes/bootstrap-restart-s5.md`, Packet)
-**The files of a crashed member's data directory at the named WAL area `a`, nothing purged, maybe torn**:
-`srvFilesCHA` (etcd-grove-03's, `InvRestart.lean`) with `walFilesRT` in place of `walFilesC` (`d.cut = 0`: nothing
-purges a WAL file while `MaxWALFiles = 0`; a crash mid-`Save` may have torn the last record), what
-`bootstrapCrashContract` takes. The graceful restart's `srvFilesRA` is an instance (`srvFilesRA_RTA`). -/
-def srvFilesRTA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
-    (a : WalA GF) : IProp GF :=
-  iprop((∃ cid : w64, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesRT a id cid σ Hs) ∗
-    backend.fileHolds (config.backendPathOf dd) D)
-
-theorem srvFilesRA_RTA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
-    (a : WalA GF) : srvFilesRA (GF := GF) dd id σ Hs D a ⊢ srvFilesRTA dd id σ Hs D a := by
-  unfold srvFilesRA srvFilesRTA
-  iintro ⟨⟨%cid, Hd, Hw⟩, Hb⟩
-  iframe Hb; iexists cid; iframe Hd
-  iapply walFilesR_RT $$ Hw
-
-/-- (AR-10 graceful rows, 2026-12-03) **Nothing purged, maybe torn: the files row** (`srvFilesCHA`, forgetting
-`d.cut = 0`; `walFilesRT_walFilesC`). -/
-theorem srvFilesRTA_CHA (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
-    (a : WalA GF) : srvFilesRTA (GF := GF) dd id σ Hs D a ⊢ srvFilesCHA dd id σ Hs D a := by
-  unfold srvFilesRTA srvFilesCHA
-  iintro ⟨⟨%cid, Hd, Hw⟩, Hb⟩
-  iframe Hb; iexists cid; iframe Hd
-  iapply walFilesRT_walFilesC $$ Hw
+-- (AR-10 graceful rows, step 4, 2026-12-03) `srvFilesRTA`, `srvFilesRA_RTA` and `srvFilesRTA_CHA` moved to
+-- `InvRestart.lean`, below `srvFilesRA`: the graceful image and contract take the files in that form too.
 
 -- (AR-10 graceful rows, 2026-12-03) `bootFs.restartDir` and `srvRestartDirs` moved to `InvBoot.lean`, below
 -- `bootOk` and `bootOkR`, which carry the latter.
