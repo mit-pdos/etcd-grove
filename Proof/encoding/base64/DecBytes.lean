@@ -71,7 +71,20 @@ theorem decOkG_symVal_lt {enc : _root_.Perennial.encoding.base64.Encoding} (h : 
     (hx : x ∈ enc.encode'.arr) : (symVal enc.encode'.arr x).toNat < 64 := by
   rw [← decOkG_val h]; exact decOkG_sym h x hx
 
+/-- **`DecodeString`'s error** (#81 stage A7, 2026-12-04): `nil`, or a `CorruptInputError` (an
+`int64`, the offset of the byte that fails), the only error `decodeQuantum`, `Decode` and
+`DecodeString` return. -/
+def corruptOrNil [GoGlobalContext] (err : GoInterface) : Prop :=
+  err = GoInterface.nil ∨
+    ∃ n : w64, err = interface.mkOk _root_.Perennial.encoding.base64.CorruptInputError.ty #n
+
 end enc
+
+/-- Closes `corruptOrNil` of a literal error (`nil`, or a converted `CorruptInputError`). -/
+macro "corrupt_tac" : tactic => `(tactic| (first
+  | exact Or.inl rfl
+  | exact Or.inr ⟨_, rfl⟩
+  | (unfold EtcdGrove.base64.corruptOrNil; first | exact Or.inl rfl | exact Or.inr ⟨_, rfl⟩)))
 
 /-! ### `decodeQuantum`'s buffer -/
 

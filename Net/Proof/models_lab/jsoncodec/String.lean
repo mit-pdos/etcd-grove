@@ -8,6 +8,7 @@ public import Net.Spec.models_lab.jsoncodec.String
 public import Net.Spec.models_lab.jsoncodec.At
 public import Net.Spec.models_lab.jsoncodec.Str
 public import Net.Proof.models_lab.jsoncodec.DecBase
+public import Net.Proof.models_lab.jsoncodec.StrPlain
 
 @[expose] public section
 
@@ -49,7 +50,7 @@ theorem String.wp_proof (wp_At : At.spec (GF := GF) (hG := hG)) (wp_Str : Str.sp
   wp_auto
   wp_apply (wp_At b dq bs i _ (by omega) (by rw [hsk]; exact h0)) $$ Hs as Hs
   rw [hsk, show W64 ((uint.nat i : Nat) : Int) = i by word]
-  wp_apply (wp_Str b dq bs i str rest hs (by
+  wp_apply (wp_Str_plain wp_Str b dq bs i str rest hs (by
     have := congrArg (List.drop 1) hb; simpa [List.drop_drop, Nat.add_comm] using this)
     (by omega)) $$ Hs as Hs
   iapply HΦ; iexact Hs

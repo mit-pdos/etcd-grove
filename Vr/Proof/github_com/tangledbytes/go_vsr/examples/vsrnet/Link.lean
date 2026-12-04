@@ -84,7 +84,7 @@ theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
 end wellformed
 
 section linked
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [HasExt reflectExt] [go_gctx : GoGlobalContext]
 variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]

@@ -2022,20 +2022,21 @@ two decoders' parts with their bytes from `DecodeString`'s `spec_dec` (`stdDecBI
             '· iapply (EtcdGrove.base64.rawStdEncInit_intro (EtcdGrove.base64.Encoding.EncodeToString.wp_proof',
             '      EtcdGrove.base64.Encoding.EncodedLen.wp_proof EtcdGrove.base64.Encoding.Encode.wp_proof)',
             '    eRS { encS with padChar\' := W32 (-1) } hS.1 rfl) $$ HRawStdEncoding HeRS',
-            # (#81 group S, 2026-12-03) the two decoders with their bytes, for grpc's `decodeBinHeader`
+            # (#81 group S, 2026-12-03) the two decoders with their bytes, for grpc's `decodeBinHeader`;
+            # (#81 stage A7, 2026-12-04) with `strconv`'s fact (`Hd2`), for their error's `Error()`
             'isplitl',
             '· iapply (EtcdGrove.base64.stdDecBInit_intro (EtcdGrove.base64.Encoding.DecodeString.wp_proof_dec',
             '      (EtcdGrove.base64.Encoding.DecodedLen.wp_proof EtcdGrove.base64.decodedLen.wp_proof)',
             '      (EtcdGrove.base64.Encoding.Decode.wp_proof_dec (EtcdGrove.base64.Encoding.decodeQuantum.wp_proof_dec)',
             '        EtcdGrove.base64.assemble32.wp_proof_val EtcdGrove.base64.assemble64.wp_proof_val',
             '        _root_.Perennial.internal.byteorder.wp_BEPutUint32 _root_.Perennial.internal.byteorder.wp_BEPutUint64))',
-            '    eS encS hS.1 hS.2.1 (by rw [hS.1]; exact hS.2.2.1) hS.2.2.2) $$ HStdEncoding HeS',
+            '    eS encS hS.1 hS.2.1 (by rw [hS.1]; exact hS.2.2.1) hS.2.2.2) $$ HStdEncoding HeS Hd2',
             'iapply (EtcdGrove.base64.rawStdDecInit_intro (EtcdGrove.base64.Encoding.DecodeString.wp_proof_dec',
             '      (EtcdGrove.base64.Encoding.DecodedLen.wp_proof EtcdGrove.base64.decodedLen.wp_proof)',
             '      (EtcdGrove.base64.Encoding.Decode.wp_proof_dec (EtcdGrove.base64.Encoding.decodeQuantum.wp_proof_dec)',
             '        EtcdGrove.base64.assemble32.wp_proof_val EtcdGrove.base64.assemble64.wp_proof_val',
             '        _root_.Perennial.internal.byteorder.wp_BEPutUint32 _root_.Perennial.internal.byteorder.wp_BEPutUint64))',
-            '    eRS { encS with padChar\' := W32 (-1) } hS.1 rfl (by rw [hS.1]; exact hS.2.2.1) hS.2.2.2) $$ HRawStdEncoding HeRS'],
+            '    eRS { encS with padChar\' := W32 (-1) } hS.1 rfl (by rw [hS.1]; exact hS.2.2.1) hS.2.2.2) $$ HRawStdEncoding HeRS Hd2'],
 )
 
 # (prove-authcrypto, 2026-11-21) bcrypt's variables translated (until then `opaqueInitsOk`):
@@ -2535,8 +2536,10 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
                               'wp_apply wp_string_to_bytes go!"authRevision" as %sar ⟨Hsar, -⟩', 'try wp_auto',
                               'wp_apply wp_string_to_bytes go!"term" as %sterm ⟨Hsterm, -⟩', 'try wp_auto',
                               'wp_apply wp_string_to_bytes go!"confState" as %sconf ⟨Hsconf, -⟩', 'try wp_auto']
-                             + [l for n in ['clusterVersion', 'downgrade']
-                                for l in (f'wp_apply wp_string_to_bytes go!"{n}" as %_ ⟨-, -⟩', 'try wp_auto')]
+                             # (recover-b5 B10, 2026-12-04) the cluster version's and the downgrade record's
+                             # key names, in the fact (`ClusterVersionFromBackend`, `DowngradeInfoFromBackend`)
+                             + ['wp_apply wp_string_to_bytes go!"clusterVersion" as %scv ⟨Hscv, -⟩', 'try wp_auto',
+                                'wp_apply wp_string_to_bytes go!"downgrade" as %sdg ⟨Hsdg, -⟩', 'try wp_auto']
                              # (b1-schema, 2026-12-04) the storage version's key name, in the fact
                              + ['wp_apply wp_string_to_bytes go!"storageVersion" as %ssv ⟨Hssv, -⟩',
                                 'try wp_auto']
@@ -2591,7 +2594,10 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
             'ipersist Hssv', 'ipersist HMetaStorageVersionName', 'ipersist HschemaChanges', 'ipersist Hmsc',
             'ihave #HSC : iprop(∃ (msc : Loc) (m : GMap github_com.Masterminds.semver.v3.Version GoSlice),',
             '    globalAddr schemaChanges ↦□ msc ∗ msc ↦$□ m ∗ (schemaChangesOk m : IProp GF)) $$ []',
-            '· iexists _, _; iframe HschemaChanges Hmsc; iapply schemaChangesOk_three; iframe Hss1 Hss2 Hss3']
+            '· iexists _, _; iframe HschemaChanges Hmsc; iapply schemaChangesOk_three; iframe Hss1 Hss2 Hss3',
+            # (recover-b5 B10, 2026-12-04) the cluster version's and the downgrade record's key names
+            'ipersist Hscv', 'ipersist HClusterClusterVersionKeyName', 'ipersist Hsdg',
+            'ipersist HClusterDowngradeKeyName']
            + FIN_PRE[:6] + ['imodintro',
             'unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes',
             'iframe #', 'repeat (first | (isplitl []; · (ipureintro; rfl)) | (ipureintro; rfl))'],

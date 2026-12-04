@@ -102,6 +102,12 @@ client's reader yielded, `EOF` only where its stream ended (the file header's ph
 axiom bodyStreamRead_ok : bodyStreamRead_spec (GF := GF)
 
 
+/-- `http.MaxBytesReader` (`MaxBytesReader_spec`; #85 R4, approved by Upamanyu, #85 7400889674). -/
+axiom MaxBytesReader_ok : MaxBytesReader_spec (GF := GF)
+
+/-- A request body's `Close()` (`ReqBodyClose_spec`; #85 R4, approved by Upamanyu, #85 7400889674). -/
+axiom ReqBodyClose_ok : ReqBodyClose_spec (GF := GF)
+
 /-- `ResponseWriter.WriteHeader` of a final status (`respWriteHeader_spec`). -/
 axiom respWriteHeader_ok (H : HttpNet GF) : respWriteHeader_spec H
 
@@ -170,6 +176,11 @@ axiom NewServeMux_ok : NewServeMux_spec (GF := GF)
 
 /-- (stage 6c) `m.Handle(pat, h)` of a pattern not yet registered (`Handle_spec`). -/
 axiom Handle_ok : Handle_spec (GF := GF)
+
+/-- (#85 R4, approved by Upamanyu, #85 7400889674: `etcdhttp.newPeerHandler`) `m.HandleFunc(pat, f)` of a
+non-nil function at a literal pattern not yet registered (`HandleFunc_spec`;
+`notes/axiom-review/http-handlefunc.md`). -/
+axiom HandleFunc_ok : HandleFunc_spec (GF := GF)
 
 /-- (stage 6c) a built mux's dispatch (`mux_handlerOk_spec`). -/
 axiom mux_handlerOk_ok (H : HttpNet GF) : mux_handlerOk_spec H

@@ -90,6 +90,7 @@ theorem boot_json [HasExt reflectExt] :
   wp_apply wp_GlobalAlloc (V := _) encoding.json.codecMu _ as HcodecMu
   wp_apply io.wp_initialize' _ (wf_io hk) $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply sync.wp_initialize' _ (wf_sync hk) $$ Hown as ⟨Hown, #Hd1⟩
+  wp_apply reflect.wp_initialize' _ (wf_reflect hk) $$ Hown as ⟨Hown, #Hd0⟩
   try wp_auto
   icases (typedPointsto_half_split (globalAddr encoding.json.codec) (null : Loc) 1).1 $$ Hcodec
     with ⟨Hh1, Hh2⟩

@@ -29,7 +29,7 @@ theorem MainChecked.wp_proof
     (wp_Main : Main.spec (GF := GF) (hG := hG)) :
     MainChecked.spec (GF := GF) (hG := hG) := by
   intro N k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR TB RB48 RBN HLv
-    hlen₅ Hbf₅ HbfR Hwb Haf Hbuq Hdbo
+    hlen₅ Hbf₅ HbfR Hwb Haf Hbuq Hdbo Hmux
   wp_start as ⟨Hbundle, Htok, Hp₅, HpR⟩
   (try wp_auto)
   wp_apply wp_ParamsOk k₅ as %b %Hb
@@ -51,7 +51,7 @@ theorem MainChecked.wp_proof
   (try wp_auto)
   -- `Main`, at the member count `uint.nat k₅`
   have hM := wp_Main N (uint.nat k₅) ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR HLv (by word) hlen₅
-    Hbf₅ HbfR Hwb Haf Hbuq Hdbo
+    Hbf₅ HbfR Hwb Haf Hbuq Hdbo Hmux
   have e : ∀ k : w64, W64 ((uint.nat k : Nat) : Int) = k := fun k => by word
   simp only [e] at hM
   wp_apply hM $$ [Hms₅ HresR Htok Hp₅ HpR]

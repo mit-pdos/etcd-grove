@@ -206,6 +206,18 @@ theorem log.logs_unmarshalsByCodec (p : Loc) :
   go_type_set
 
 omit [models_lab.jsoncodec.JsonCodec GF] in
+/-- A `*[]log.Log` takes no element route (`*log.Log` has no generated methods: `log.Log` is not
+a jsongen root), so the dispatch goes on to the registered codec. -/
+theorem log.logs_elemsNone (p : Loc) :
+    encoding.json.elemsNone (GF := GF)
+      (interface.mkOk (go.GoType.PointerType (go.GoType.SliceType log.Log.ty)) #p) := by
+  haveI : go.NotLayoutModelled log.Log.ty :=
+    ⟨by simp [log.Log.ty, go.layoutModelled, go.layoutModelledNames]⟩
+  simp only [encoding.json.elemsNone]
+  exact encoding.json.ElemsNone.slice (go.GoType.SliceType log.Log.ty) log.Log.ty
+    log.Log.underlying 25 (by simp [go.kindOf, log.Log.underlying]) (by omega)
+
+omit [models_lab.jsoncodec.JsonCodec GF] in
 /-- The registered codec's route is persistent (registered for good). -/
 instance log.codecRoute_persistent (J : models_lab.jsoncodec.JsonCodec GF)
     (F : List w8 → Bool → w64 × w64) : Persistent (encoding.json.codecRoute (GF := GF) J F) := by

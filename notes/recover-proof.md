@@ -8,7 +8,36 @@ bootstrap restart S4-A translated (`Code/go_etcd_io/etcd/server/v3/etcdserver/ap
 `etc/tcb-baseline.txt` and the collections `server`, `snapshot`, `etcd-dist`, `putget-dist`, `k8s-dist`,
 `etcd-all-single-process`, `k8s-all-single-process`.
 
-**State (2026-12-04, B1 applied, coordinator-E #50 7402647883):** `memBucketsOk` is the packet's definition (`c`
+**State (2026-12-04, recover-b7l: B7's lemmas proved, `Recover`'s other callees linked; only B3 and the proof left):**
+B7's three lemmas are proved, untrusted (`Proof/github_com/Masterminds/semver/v3/ParseLemmas.lean`: L1
+`semver.parseFields_wf`/`parse_wf`, L2 `semver.parseFields_render`/`parse_render`/`parse_render_of_parse`, L3
+`semver.lessThan_original`), and assembled into what `Recover` uses, `apply.clusterVersion_load`
+(`Proof/.../etcdserver/apply/ClusterVersionLoad.lean`): from `memBucketsOk`'s cluster clause (`s = semverNorm v`,
+`semverValid v ∧ semverAtMostServer v`) the stored string parses (`ClusterVersionFromBackend`'s premise), and every `x`
+it parses to is accepted by the server version (`svAccepts xs x`, `MustDetectDowngrade.spec`'s premise) and renders to
+a string that parses (`rcVerSlot`'s `semverValid (render x)`). None was false: the definitions and the clause stand.
+`version.MustDetectDowngrade`, `api.UpdateCapability` and the latter's callees (`IsValidClusterVersionChange`,
+`isValidDowngrade`, `allowedDowngradeVersion`) are linked in the server's `Link` (all proved since the first and second
+sessions). Every callee of `Recover` now has a proved spec except `MustReadMembersFromBackend`, whose axiom's post is
+too weak (B3). The proof plan is "The proof of `Recover.wp_proof` (recover-b7l)" below; the proof is not started (B3:
+the step it needs is the lock invariant's whole re-closing, not one call). No trust change.
+
+**Earlier state (2026-12-04, recover-b5: B5, B8, B10 and the two `cluster` reads done, coordinator-E #50 7399466943):**
+`Recover.spec` and `Recover.specFolded` (both cases) take `d.P.has mvcc.clusterBI` (B8) and the cluster buckets' claim
+tokens `rbClaimToks d.γB d.P membership.clusterBkts`, given back (B5); `applySnapshot` (`SnapApplyWalk.lean`) keeps the
+new backend's cluster buckets' tokens apart from the alarm's and auth's and passes `hmbP.2.2`; `Finalize`'s restart arm
+splits them off `newPostKM`'s tokens and rejoins them, with its premise `Hcl`. B10: `schemaInit` ends with the `Cluster`
+bucket's two key names (`etc/gen-init.py`, `Base.lean`; `schemaChangesForVersion`'s pattern gained its trailing `-`).
+`schema.membershipBackend.ClusterVersionFromBackend` (nil without the key, else `v ↦□ x` with `semver.parse s = some x`,
+under "the stored string parses") and `DowngradeInfoFromBackend` (nil, under "no `downgrade` key": the `json.Unmarshal`
+branch unreachable, so no JSON-model question) are specified over a reader slot `rdTok` (as the owned case holds it; a
+pooled caller borrows one, `rdTok_borrow`) and proved from their bodies (translated since R-B4), linked in the server's
+`Link`. No trust change beyond `Recover.wp_proof`'s statement (a stronger precondition). Left for `Recover`: B3 (the
+members read's post, blocked on a model and a Perennial change), B7's lemmas (`parse_render`, `parseFields_wf`: from
+`memBucketsOk`'s cluster clause `s = semverNorm v` to the read's premise "`s` parses", and the version slot), linking
+`MustDetectDowngrade`/`UpdateCapability`, and the proof itself.
+
+**Earlier state (2026-12-04, B1 applied, coordinator-E #50 7402647883):** `memBucketsOk` is the packet's definition (`c`
 dropped: `clusterImageOk r ms`); `Recover.spec` takes B6′ (named limit: static membership, in its docstring and
 `notes/membership-plan.md`), `Recover.specFolded` B6′ (shared) / B9 (owned); discharged without new trust:
 `committed_peerURLs_eq`, `restModel_local_size` (`RestPeers.lean`), `restReplay_memPeers`; `applySnapshot.specSnapM`
@@ -404,6 +433,42 @@ backend reads, the Recover proof, link, baselines. Pieces ready for it:
   `json.Marshal` coerces invalid UTF-8, `notes/axiom-review/members-decode.md`). R-B3's strengthened post can
   hold only under that;
 - the size bound `size ms' ≤ 2^62` follows from B6's ids premise and the old lock's `memDom`. No new clause.
+
+## The proof of `Recover.wp_proof` (recover-b7l, 2026-12-04)
+
+Every callee but B3's has a proved spec:
+
+| step (Go, `cluster.go:255-302`) | spec used | resources / facts |
+|---|---|---|
+| `c.Lock()`, `defer c.Unlock()` | Perennial `sync.Mutex.Lock`/`Unlock` on `isRaftClusterV c γcv` (from `rcVerAppAt`'s copy in `clusterBeOn`, the same γcv as the `isRaftCluster` of the pre: `Version.wp_proof`'s argument that the mutex location fixes it) | opens `rcLockInv c γcv`: `memAt c ½ ms mem0`, size, `rcLocalIn c ms`, `removed ↦ rp ∗ rp ↦$ ∅`, `rcVerSlot c γcv`, `rcDgSlot c` |
+| `UnsafeLoad`: `c.be.ClusterVersionFromBackend()` | interface call on `clusterBkIface mbl` → `schema.membershipBackend.ClusterVersionFromBackend.spec` | `rdTok` borrowed from `bkRPool` with the thread token (`backend.rdTok_borrow`, given back by `rdLoan`); `rbOwnIn d.γB clusterBkts r` and `rbClaimToks … clusterBkts` narrowed to `(· = "cluster")` (`rbOwnIn`/`rbClaimToks` split, as `applySnapshot`'s alarm/auth reads); premise "the stored string parses" from `clusterImageOk`'s clause 4 by `apply.clusterVersion_load` (.1); result `v = nil` or `v ↦□ x` with `parse s = some x` |
+| `c.members, c.removed = c.be.MustReadMembersFromBackend()` | axiom `schema.membershipBackend.MustReadMembersFromBackend.spec` (premise `membersDecode`, from `memBucketsOk` clauses 1-3, the B1 sanity lemma) | **B3**: post `membersRead mp (membersOfBk bk).1 ∗ rp' ↦$ (membersOfBk bk).2`; the proof needs `memAt c ½ ms' mem'` twice (each record whole: `Name`, `ClientURLs`, values `mem'`) and `(membersOfBk bk).2 = ∅` (`membersOf` is opaque) |
+| `c.downgradeInfo = c.be.DowngradeInfoFromBackend()` | `schema.membershipBackend.DowngradeInfoFromBackend.spec` | same reader slot and narrowed bucket; premise "no `downgrade` key" from clause 5; returns nil, so `rcDgSlot` re-closes at nil |
+| field stores | `memAt`'s two halves (lock's and `clusterMem c mem`) combine to the whole `c.members`; `c.version` from `rcVerSlot` | the slot's ghost variable updated to `b' := (v ≠ nil)` with both halves (`ghostVar` update; the apply half is `rcVerAppAt`'s) |
+| `buildMembershipMetric` | `membership.RaftCluster.buildMembershipMetric.spec` | `localID ↦□`, `members ↦`, `mp ↦$`, `removed ↦`, `rp ↦$` at any fractions |
+| `sv := semver.MustParse(version.Version)` | `semver.MustParse.spec`; `api/v3/version`'s package fact `Version ↦□ "3.8.0-alpha.0"` (`serverVersionStr`) | `sv ↦□ xs` with `parse serverVersionStr = some xs` |
+| downgrade log (`downgradeInfo != nil && Enabled`) | not reached: `downgradeInfo` is nil | — |
+| `MustDetectDowngrade(c.lg, sv, c.version)` | `version.MustDetectDowngrade.spec` (linked) | `svAccepts xs x` from `apply.clusterVersion_load` (.2, first conjunct) |
+| `onSet(c.lg, c.version)` | function value `UpdateCapability` → `api.UpdateCapability.spec` (linked) | `zapLoggerOk lgc` (pre), `v ↦□ x` or nil |
+| member loop | `map.forRange` over `ms'` with `memAt`'s map; `types.ID.String`, `zap.String`/`Strings`/`Bool'`, `zap.Logger.Info`, `setIsLearnerMetric.spec` at `memberAt m ½` | reads only; needs each `memberAt m ½ (mem' !! k)` (B3) |
+| version log and metric (`c.version != nil`) | `semver.Version.String.spec`, `version.Cluster.spec`, `prometheus.GaugeVec.With`, `Gauge.Set` | as `SetVersion`'s proof |
+| re-close the lock | `rcLockInv c γcv` at `ms'`, `mem'` | size and `rcLocalIn` from B6′ (`mem'` has `mem`'s ids, so `ms'` has `ms`'s), `memDom`; `rcVerSlot` at `b'` with `semverValid (render x)` from `apply.clusterVersion_load` (.2, second conjunct); `rcDgSlot` at nil; `removed` empty (B3) |
+
+Post: `clusterBeOn c d.be` (the field unchanged, `rcVerAppAt` at `b'`), `bkRPool`, `threadTok`, `rbOwnIn`/`rbClaimToks`
+rejoined, `clusterMem c mem'` (the apply half of the new `memAt`).
+
+**What blocks it (B3).** Only `MustReadMembersFromBackend`'s post: with it strengthened to R-B3 (a)'s form (each record
+`memberAt l 1 mm` at `mem'`'s members, so the two halves, and the removed map `∅` under `memBucketsOk`'s clause 3), every
+step above has its spec. B3 is not one call that a `sorry` could stand for: its weak post feeds the field stores, the
+member loop and the lock's re-closing, so a proof with "a `sorry` for the B3 call" would be a `sorry` for the
+strengthened post, i.e. the axiom change itself, which waits for its decision (R-B3: (a) strengthen the axiom, or a
+model change for `**Member`). So the proof was not started: once B3 is decided, it is this table, in one file, with
+`RaftCluster__Recover.lean` turning from axiom to theorem and the server Link entry `membership_RaftCluster__Recover:`
+listing `schema_membershipBackend__ClusterVersionFromBackend schema_membershipBackend__MustReadMembersFromBackend
+schema_membershipBackend__DowngradeInfoFromBackend membership_RaftCluster__buildMembershipMetric v3_MustParse
+version_MustDetectDowngrade api_UpdateCapability membership_setIsLearnerMetric types_ID__String zap_String zap_Strings
+zap_Bool' zap_Logger__Info Version__String version_Cluster prometheus_GaugeVec__With prometheus_Gauge__Set` (names to
+check against the Link when written).
 
 ## If decided
 
