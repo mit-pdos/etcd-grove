@@ -44687,6 +44687,41 @@ G. A header, five scalars (`watch_id`, `created`, `canceled`, `compact_revision`
   `TrustedCode` or premise added.
 
 
+## The protobuf boundary's stage S4.3 batch I: the Maintenance service's messages (2026-12-04 · #37 S4.3 · branch `pb37-s43n/2026-12-04`, helper pb37-h-s43n)
+
+Continues batches D and H. `PbCodecOk` and `PbOwnedOk` proved and closed over the methods' proofs
+(`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only) at twelve of the Maintenance service's messages. Nothing
+registered; `PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text and the trusted generators unchanged; no axiom, `sorry`,
+opaque, `TrustedCode` or premise added.
+
+- **The translation.** Fifteen of the service's messages (`StatusRequest`, `StatusResponse`, `DowngradeInfo`,
+  `DefragmentRequest`/`Response`, `HashRequest`/`Response`, `MoveLeaderRequest`/`Response`, `SnapshotRequest`/`Response`,
+  `DowngradeRequest`/`Response`; `HashKVRequest`/`Response` came with #85 on `lean`) were names-only: their `PbModel*`
+  methods translated (`*.PbModel*`) but the structs opaque (`T.nonempty_type`), so no field could be named. Their names
+  are added to etcdserverpb's Goose `translate` list (nothing else); only etcdserverpb's `Code`/`GeneratedProof` change.
+  A type's `PbModel*` bodies being translated does not mean its struct is: check `opaque T.nonempty_type` in
+  `Code/.../chunk0.lean` before starting a type.
+- **Renamed** (the `PbModel*` bodies compared with the template's after renaming: equal up to the source positions):
+  `StatusRequest`, `DefragmentRequest`, `HashRequest`, `SnapshotRequest` (no field) are `AuthEnableRequest`'s files;
+  `DefragmentResponse`, `MoveLeaderResponse` (Header only) `AuthEnableResponse`'s; `DowngradeResponse` (`Header`,
+  `string version = 2`) `AuthenticateResponse`'s (`token` → `version`).
+- **Generated** by pb37-h-s43k's flat generator (`genrr.py`, fields added): `HashKVRequest` (`int64`), `MoveLeaderRequest`
+  (`uint64`), `AlarmMember` (`uint64`, the `AlarmType` enum), `AlarmRequest` (the `AlarmAction` enum, `uint64`, `AlarmType`).
+- **`HashResponse`** (`Header`, `uint32 hash = 2`): `LeaseKeepAliveResponse`'s files without `TTL`, its `int64` a
+  `uint32`, the first `uint32` field of an etcd type. Written as the varint of its zero extension
+  (`varF 2 (uint.nat (W64 (uint.Z c.hash)))`, Go's `uint64(m.Hash)`), read back as the varint's low 32 bits
+  (`BitVec.ofNat 32 n`, `uint32(v)`). Three lemmas carry the conversions: `hashResp_zext_eq_zero`,
+  `hashResp_ofNat_zext` (the round trip) and `hashResp_zextSize_le`: a decoded `uint32` re-encodes in at most its
+  varint (`varSize … ≤ 1 + varintSize x`), so the decoded-size bound keeps factor 1, unlike an enum's sign extension
+  (`rangeReq_enumSize_le`, factor 2).
+- **Not done**: `HashKVResponse` (`Header`, `uint32`, two `int64`s: `HashResponse`'s field with `LeaseKeepAliveResponse`'s
+  two `int64`s renumbered), `SnapshotResponse` (`Header`, `uint64`, `bytes`, `string`: a nested type with owned bytes),
+  `DowngradeRequest` (enum, `string`: the flat generator has no string kind), `AlarmResponse` (`Header`, repeated
+  `AlarmMember`: `LeaseLeasesResponse`'s files, the element pieces rewritten for `AlarmMember`'s two scalars, the
+  enum's decoded size factor 2 as `WatchResponse`'s `Event`s), `StatusResponse` (13 fields: a repeated string, two
+  strings, the `DowngradeInfo` sub-message, which needs its own wire model). Their schemas are generated (TYPES_ETCD).
+- **The size-cache argument** (`etc/cachedsize-allow.txt`): each new spec listed with its template's argument, unchanged.
+
 ## `recoverSnapshot`'s two `proto` callees proved through the per-type model methods (2026-12-04 · #37 crash line · branch `pb37-crash/2026-12-04`, helper pb37-h-crash)
 
 `proto.CloneWalCs.spec` and `proto.SizeSnapshot.spec` (bootstrap restart S4-A's proposed hypotheses of
