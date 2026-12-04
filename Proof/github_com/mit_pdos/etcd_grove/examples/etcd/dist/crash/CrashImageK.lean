@@ -29,7 +29,7 @@ namespace EtcdGrove
 namespace crashK
 
 open Iris Iris.BI Fs backend bkImage go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
-  go_etcd_io.etcd.server.v3.storage
+
 
 /-! ## c1: the `consistentIndexRaftTerm` key leaves every image row as it is -/
 
@@ -37,19 +37,19 @@ section c1
 
 /-- The backend data after the hook's put of the raft-term key (`ci.UnsafeSave` once `SetRaftTerm` ran). -/
 abbrev putRT (D : Data) (v : GoString) : Data :=
-  D.insert schema.metaName ((bktOf D schema.metaName).insert schema.raftTermKeyBytes v)
+  D.insert go_etcd_io.etcd.server.v3.storage.schema.metaName ((bktOf D go_etcd_io.etcd.server.v3.storage.schema.metaName).insert go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes v)
 
 theorem dget_putRT_other {D : Data} {v n k : GoString}
-    (h : ¬ (n = schema.metaName ∧ k = schema.raftTermKeyBytes)) : dget (putRT D v) n k = dget D n k := by
+    (h : ¬ (n = go_etcd_io.etcd.server.v3.storage.schema.metaName ∧ k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes)) : dget (putRT D v) n k = dget D n k := by
   unfold putRT; rw [dget_put, if_neg (fun h' => h ⟨h'.1.symm, h'.2.symm⟩)]
 
-theorem lookup_putRT_other {D : Data} {v n : GoString} (h : n ≠ schema.metaName) :
+theorem lookup_putRT_other {D : Data} {v n : GoString} (h : n ≠ go_etcd_io.etcd.server.v3.storage.schema.metaName) :
     (putRT D v).lookup n = D.lookup n := by
-  have := bktOf_insert_lookup D schema.metaName (fun b => b.insert schema.raftTermKeyBytes v) n
+  have := bktOf_insert_lookup D go_etcd_io.etcd.server.v3.storage.schema.metaName (fun b => b.insert go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes v) n
   simp only at this
   unfold putRT; rw [this, if_neg (Ne.symm h)]
 
-theorem meta_not_rest : schema.metaName ∉ mvcc.restBuckets := by decide
+theorem meta_not_rest : go_etcd_io.etcd.server.v3.storage.schema.metaName ∉ mvcc.restBuckets := by decide
 
 /-- **c1, the server's rows.** -/
 theorem imageRestAt_putRT [GooseExts] {γk : KVNames} {bl : List EntryM} {i : w64} {L : List EntryModel}
@@ -60,9 +60,9 @@ theorem imageRestAt_putRT [GooseExts] {γk : KVNames} {bl : List EntryM} {i : w6
   · rw [dget_putRT_other (fun h => term_ne_rt h.2)]; exact h2
   · rw [lookup_putRT_other (fun he => meta_not_rest (he ▸ hn))]; exact h3 n hn
 
-theorem key_ne_meta : mvcc.keyName ≠ schema.metaName := by decide
-theorem fin_ne_rt : mvcc.finKeyBytes ≠ schema.raftTermKeyBytes := by decide
-theorem sched_ne_rt : mvcc.schedKeyBytes ≠ schema.raftTermKeyBytes := by decide
+theorem key_ne_meta : mvcc.keyName ≠ go_etcd_io.etcd.server.v3.storage.schema.metaName := by decide
+theorem fin_ne_rt : mvcc.finKeyBytes ≠ go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes := by decide
+theorem sched_ne_rt : mvcc.schedKeyBytes ≠ go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes := by decide
 
 /-- **c1, the store's rows** (`mvccImage`'s pure part; `mvccImage D L c u = ⧖ (logCh L) ∗ ⌜imageOk D L c u⌝`, so its
 law is this lemma inside mvcc's package). -/
@@ -76,7 +76,8 @@ theorem imageOk_putRT {D : Data} {L : mvcc.Log} {c : Int} {u : Bool} {v : GoStri
 
 /-- **c1, the stored term** (`srvCIPair γ.cl i (metaTermOf D)`'s and `bkTermRow`'s). -/
 theorem metaTermOf_putRT {D : Data} {v : GoString} : metaTermOf (putRT D v) = metaTermOf D := by
-  unfold metaTermOf; rw [dget_putRT_other (fun h => term_ne_rt h.2)]
+  unfold metaTermOf
+  rw [dget_putRT_other (n := go_etcd_io.etcd.server.v3.storage.schema.metaName) (fun h => term_ne_rt h.2)]
 
 /-- **c1, the membership row** (`confRowW`'s `v3ConfStateIs`). -/
 theorem v3ConfStateIs_putRT {D : Data} {v : GoString} {cs : ConfStateM} :
@@ -185,7 +186,7 @@ def srvCrashImageK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) : I
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`memberRestart` over the keep-form image** (draft; `MemberGen.lean`'s `memberRestart` with `srvCrashImageK`). -/
-def memberRestartK (C : MemberCl) (id : w64) (dd : GoString) : IProp GF :=
+def memberRestartK (C : etcd_dist.MemberCl) (id : w64) (dd : GoString) : IProp GF :=
   iprop(∃ (ρo : ReqNames) (γ' : SrvRaft), ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ kvCongr ρo.rd.kv C.γk⌝ ∗
     etcdstart.memberRestartFacts γ' ρo id ∗ srvCrashImageK γ' ρo id dd)
 
