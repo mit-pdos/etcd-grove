@@ -8,6 +8,77 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: `grpc.DialContext.spec` and `grpc.Dial.spec` take `ccDialOk target` (#81's F1, helper f1)
+
+- **Spec.** `Spec/google_golang_org/grpc/DialContext.lean`, `Spec/google_golang_org/grpc/Dial.lean` (premise added;
+  `[HasExt netExt] [NetProtoGS]` added). SpecPlan: grpc's dial is not in it; unchanged.
+- **Defect.** Both were proved over a model that wrote nothing to the target before an RPC, while grpc-go v1.84.0
+  connects at `DialContext` and writes HTTP/2's client preface: a raw listener at the target whose dialers'
+  protocol admits no bytes panics in real Go, and the specs admitted it (`examples/axiomcx/grpcpri/` shows the HTTP
+  variant; `notes/axiom-review/grpc-preface-anyaddr.md`, finding F).
+- **Evidence.** `notes/grpc-model-eager-dial.md`; `models/internal/grpcdifftest`'s `TestDialContextConnects`.
+- **Change.** Premise `ccDialOk target` (`∃ Pc Ps, addrProto target Pc Ps ∗ □ ∀ cn, Pc cn clientPrefaceBytes`), which
+  `DialContext`'s proof gives `exitIdleMode` at `addrs = [target]`. Posts unchanged. QuePaxa's replicas, the one
+  caller, discharge it at their `grpcAddrAt` addresses (law `grpcAddrAt_dialOk`, axiom `grpcCliPI_preface`).
+- **Decision.** Coordinator-E, #81 7397069790 (F1's design, option (a)).
+
+## 2026-12-04: `grpcConnFresh` takes the connection's address list; `grpc.NewClient.spec`'s post names it (#81's F1, helper f1)
+
+- **Spec.** `Proof/google_golang_org/grpc/InvDial.lean` (`grpcConnFresh conn addrs noErr`, until then
+  `grpcConnFresh conn noErr` with `addrs` existential), `Spec/google_golang_org/grpc/NewClient.lean` (post:
+  `grpcConnFresh conn addrs (dialNoErr ds target)`, `addrs` its own argument), `ClientConn__exitIdleMode.lean`.
+  SpecPlan: no counterpart; unchanged.
+- **Defect.** `exitIdleMode` must know that every address its resolver wrapper may dial admits the client preface
+  (the model's eager dial, the entry below), but `NewClient`'s post hid the connection's addresses and tied them to
+  nothing a caller holds, so `DialContext` could not discharge it from `ccDialOk target`.
+- **Evidence.** Helper f1's F1-BLOCKER (B1): no premise on `exitIdleMode` was dischargeable from the old post (the
+  release consumes the token, and `grpcConnCore`s at one `γ` do not agree on `addrs`).
+- **Change.** The address list is a parameter of `grpcConnFresh`; `NewClient`'s post states it at its argument
+  `addrs` (a strengthening: its release already gave `grpcConn conn addrs`); `exitIdleMode` takes and gives back
+  `grpcConnFresh conn addrs noErr`. Callers that only pass the token on are unchanged.
+- **Decision.** The grpc lead (F1-BLOCKER's B1, approved).
+
+## 2026-12-04: grpc's resolver wrapper connects eagerly: `ccResolverWrapper.update`/`UpdateState` take `ccrDialOk`, `ClientConn.exitIdleMode` takes the addresses' `ccDialOk` and `errMalformedFrame`'s value (#81's F1, helper f1)
+
+- **Spec.** `Spec/google_golang_org/grpc/ccResolverWrapper__update.lean`, `ccResolverWrapper__UpdateState.lean`,
+  `ClientConn__exitIdleMode.lean` (premises added); new: `Proof/google_golang_org/grpc/InvGrpcDialOk.lean`
+  (`ccDialOk`, `ccrDialOk`), `Spec/.../ccResolverWrapper__eagerDial.lean`, `Spec/.../modelChoose.lean`. SpecPlan:
+  grpc's connection management is not in it; unchanged.
+- **Defect.** The grpc model connected only for an RPC's attempt, where grpc-go v1.84.0 connects as soon as the
+  ClientConn leaves idleness (`DialContext`, an RPC's `exitIdleMode`): its balancer's pick_first `SubConn.Connect()`
+  writes the client preface with no RPC. So `grpc.DialContext.spec`, proved over the model, admitted programs that
+  panic in real Go (a raw listener at the target whose dialers' protocol admits no bytes reads 33).
+- **Evidence.** `notes/grpc-model-eager-dial.md`; `models/internal/grpcdifftest`'s `TestDialContextConnects` (passes on
+  grpc-go and the new model, fails on the old).
+- **Change.** The model's `update` starts `go ccr.eagerDial(a)` for each address it adds (`dialAddr`, then `Close`;
+  again at the model's choice while the wrapper is open). `update` and `UpdateState` take `ccrDialOk cc addrs` (the
+  connection's `grpcConnCore` and `ccDialOk a` of every `a ∈ addrs`:
+  `∃ Pc Ps, addrProto a Pc Ps ∗ □ ∀ cn, Pc cn clientPrefaceBytes`), and gain `[HasExt netExt] [NetProtoGS]`.
+  `exitIdleMode` takes `[∗list] a ∈ addrs, ccDialOk a` for the connection's addresses (`grpcConnFresh conn addrs
+  noErr`, the entry below). `ClientConn.dialAddr` no longer takes `errors.newVar errMalformedFrame mm`: grpc's package
+  fact holds the variable's value (`grpcInit`, helper c4's ccafb5dec6). Posts unchanged.
+- **Decision.** Coordinator-E, #81 7397069790 (F1's design, option (a)); the address list of `grpcConnFresh` and
+  `errMalformedFrame` from `grpcInit` decided by the grpc lead (F1-BLOCKER's B1, B2).
+## 2026-12-04: the cluster lock's invariant does not own `c.downgradeInfo`: `RaftCluster.DowngradeInfo` is unprovable and `Recover`'s axiom writes an unowned field (#85 dgver, helper h7 of the #85 lead)
+
+- **Spec.** `membership.rcLockInv` and `membership.rcLockInvG` (`Proof/.../etcdserver/api/membership/Defs.lean`), hence
+  `membership.isRaftCluster`, in the precondition of the axiom `membership.RaftCluster.Recover.wp_proof` (trusted text);
+  `membership.RaftCluster.DowngradeInfo.spec` (written on this branch, unproved). SpecPlan: its cluster predicate is
+  opaque; unchanged.
+- **Defect.** `DowngradeInfo()` (`cluster.go:799-807`) reads `c.downgradeInfo` and, when non-nil, its two fields, under
+  `c`'s mutex; the lock invariant describes `members`, `removed`, `localID` and `version` but not `downgradeInfo`, so the
+  read has no points-to and the spec cannot be proved. The same gap makes `Recover`'s axiom write a field its
+  precondition does not own: `UnsafeLoad` stores `DowngradeInfoFromBackend()` into `c.downgradeInfo`.
+- **Evidence.** The proof attempt on `i85-dgver/2026-12-04` (`75a79d64ac`: the spec, stopped at the first load of the
+  field); `cluster.go:256-302` (`Recover`/`UnsafeLoad`), `cluster.go:799-819` (`DowngradeInfo`, `SetDowngradeInfo`),
+  `NewCluster`'s literal (`downgradeInfo: &version.DowngradeInfo{Enabled: false}`).
+- **Change.** `rcLockInv`/`rcLockInvG` also hold `membership.rcDgSlot c`: `∃ dp, c.downgradeInfo ↦ dp ∗ (dp = nil ∨ ∃ d,
+  dp ↦□ d)`. Go: every writer stores, under the lock, nil or a fresh pointer nothing writes afterwards (`NewCluster`'s
+  literal; `UnsafeLoad`'s `DowngradeInfoFromBackend`, nil or a fresh `&d` of a `json.Unmarshal`; `SetDowngradeInfo`'s
+  argument, a fresh `&DowngradeInfo{...}` built by its callers). `Recover`'s statement is unchanged; its meaning grows
+  (it keeps the slot). Its axiom is reviewed afresh (`notes/axiom-review/recover-downgradeinfo.md`).
+- **Decision.** Upamanyu via coordinator-E, #85 7398828516 ("Q1").
+
 ## 2026-12-03: `http.reserve` registers protocols that exclude etcd's names-only peer clients' requests; `raftProto`'s premises fire on method and path alone (renewhttp-fix, #84)
 
 - **Spec.** `Proof/net/http/Axioms.lean` (`http.reserve`, axiom; `reserveAddr`), `Proof/net/http/Boundary.lean`
@@ -25,6 +96,43 @@ One entry per defect, newest first, in this format:
   (its spec now: `nil` only with the cluster's id) and `createPostRequest` sets (its spec now says so).
 - **Decision.** Coordinator-E, #84 7395739127 (the interim fix; the proper fix, `RenewHTTP` taking `httpProtoAt`,
   waits on `notes/etcd-dist-plan.md` §17.3).
+## 2026-12-04: `grpcInit` does not say what the client transport's other package variables hold: `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame`, `http2ErrConvTab`, `grpcStatusDetailsBinHeader` (#81 group C, helper c4 of the grpc lead)
+
+- **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
+  `isPkgInit` of grpc. A defect of this repository's own text (a missing fact).
+- **Defect.** The client stream's `Write` returns `errStreamDone`; its reader compares with
+  `errHeaderListTooLarge` and formats it and `errMalformedFrame` (`readFailed`); `handleRSTStream` indexes
+  `http2ErrConvTab`; `operateHeaders` looks up `grpcStatusDetailsBinHeader` (`models/grpc/model_transport.go`,
+  `model_wire.go`, `model_http_util.go`). No fact gave any of the cells, so none of these can be proved.
+- **Evidence.** Helper c4's stop at `Write` (row 12 of the group C design), 2026-12-04
+  (`/shared/tmp/zeldovich-proving-3/grpc/c4/BLOCKER-grpcInit-more.md`).
+- **Change.** `grpcInit` gains, after its `errTransportClosing` conjunct, read-only for good: each of the three
+  errors holds a `*errors.errorString` whose `Error()` returns its message (`"the stream is done"`,
+  `"connection error: COMPRESSION_ERROR"`, `"grpc: malformed frame"`); `http2ErrConvTab` holds its literal's
+  codes (`grpcHttp2ErrConvTab`); `grpcStatusDetailsBinHeader` holds `"grpc-status-details-bin"`. Proved by grpc's
+  generated initializer (`etc/gen-init.py`: their translated initializers, never written after them). Stronger;
+  no spec's text changes (`NewServer`'s pattern of `grpcInit`'s conjuncts shifted).
+- **Decision.** Approved by the grpc lead (lead 4, 2026-12-04, under #81's standing rule: same class as the
+  previous entry).
+
+## 2026-12-04: `grpcInit` does not say what grpc's `transportFailureCodes` and `errTransportClosing` hold, which the client transport and `streamContextErr` read (#81 group C, helper c4 of the grpc lead)
+
+- **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
+  `isPkgInit` of grpc. A defect of this repository's own text (a missing fact).
+- **Defect.** `transportFailure` (`models/grpc/model_transport.go:163`; called by `ClientConn.Close`, the client
+  stream's `Write`, `readFailed` and `newClientTransportStream`) indexes the package variable
+  `transportFailureCodes`, and `serverTransportStream.streamContextErr` returns `errTransportClosing`; no fact gave
+  either cell's value, so no spec could say the status `transportFailure` returns has a non-OK code.
+- **Evidence.** The group C design (client transport, rows 9-12: `transportFailure`, `closeStream`, `Close`,
+  `Write`), helper c4, 2026-12-03/04.
+- **Change.** `grpcInit` gains, before its `defaultServerOptions` conjunct, `∃ sl, globalAddr
+  grpc.transportFailureCodes ↦□ sl ∗ sl ↦*□ grpcTransportFailureCodes` (the literal's sixteen codes in order, none
+  `OK`: `grpcTransportFailureCodes_ne_OK`) and `globalAddr grpc.errTransportClosing ↦□ connectionError.mk "transport
+  is closing"`, both read-only for good (their translated initializers, a slice literal of constants and a struct
+  literal; nothing writes either cell after them), proved by grpc's generated initializer (`etc/gen-init.py`).
+  Stronger; no spec's text changes (`NewServer`'s pattern of `grpcInit`'s conjuncts shifted).
+- **Decision.** Applied under the grpc lead's brief to helper c4 (lead 4, 2026-12-04: step 1, a read-only
+  package-init fact proved from the real initializer; no axiom).
 
 ## 2026-12-03: the generic `proto` specs and pbutil's take the type's proved contract `PbCodecOk I` instead of its registration `pbModelOf GF I.data.ty = some I`; `proto.MarshalAppendCachedRecord` stated at `pbRecordC` (#37 S5, helper pb37-h-s5)
 

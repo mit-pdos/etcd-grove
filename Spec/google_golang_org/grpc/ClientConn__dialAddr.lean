@@ -13,8 +13,8 @@ the connect deadline. It returns
   token (`rdlTok`, at whatever the last `SetReadDeadline` left);
 * or `nil`, `nil` and a `connectionError` (`srvWriteErr`), the connection (if any) closed.
 
-`errMalformedFrame`'s value (`errors.newVar`, the `Error()` of the failure "error reading server
-preface: grpc: malformed frame") is a premise: grpc's package fact (`grpcInit`) does not hold it yet.
+`errMalformedFrame`'s value (the `Error()` of the failure "error reading server preface: grpc: malformed
+frame") comes from grpc's package fact (`grpcInit`, since 2026-12-04; until then a premise).
 -/
 module
 
@@ -42,10 +42,9 @@ variable [π : NetProtoGS]
 abbrev grpc.ClientConn.dialAddr.spec : Prop :=
   ∀ (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) (ics : List GoFunc)
     (dopts : List GoInterface) (Ok : IProp GF → Prop) (addr : google_golang_org.grpc.resolver.Address)
-    (Pc Ps : Proto GF) (mm : GoString),
+    (Pc Ps : Proto GF),
   {{ grpcConnCore conn γ addrs ics dopts Ok ∗ ⌜grpcAddrIn addrs addr⌝ ∗
-      addrProto (Gg := hG.goose_globalGS) addr.Addr' Pc Ps ∗ (□ ∀ cn, Pc cn clientPrefaceBytes) ∗
-      errors.newVar (GF := GF) google_golang_org.grpc.errMalformedFrame mm }}
+      addrProto (Gg := hG.goose_globalGS) addr.Addr' Pc Ps ∗ (□ ∀ cn, Pc cn clientPrefaceBytes) }}
     (App (Val (conn @!! go.GoType.PointerType google_golang_org.grpc.ClientConn.ty @!! go!"dialAddr"))
       (Val #addr))
   {{ (c : GoInterface) (ai : GoInterface) (err : GoInterface), RET (PairV (PairV #c #ai) #err);

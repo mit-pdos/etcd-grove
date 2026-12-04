@@ -20,7 +20,8 @@ package grpc
 // The resolver is the program's (the builder of the target's scheme, as grpc-go chooses it), built
 // when the ClientConn leaves idleness (at its first RPC, at Connect, at DialContext) and closed
 // when it enters idleness or closes; the resolver wrapper (resolver.ClientConn) records every
-// address the resolver reports, in Addresses or Endpoints, since it was built. An attempt (a
+// address the resolver reports, in Addresses or Endpoints, since it was built, and connects to
+// each new one at once, with no RPC (eagerDial, as grpc-go's balancer does). An attempt (a
 // csAttempt's getTransport) waits until there is one, picks any (modelChooseN: grpc-go's
 // round_robin picks among the READY subchannels of the latest update, and a subchannel of an
 // address since removed may still serve a pick), dials it through the dial options' dialer (else a
@@ -88,6 +89,7 @@ func (ccr *ccResolverWrapper) update(addrs []resolver.Address, err error) {
 		}
 		if !known {
 			ccr.addrs = append(ccr.addrs, a)
+			go ccr.eagerDial(a)
 		}
 	}
 	if len(ccr.addrs) == 0 {
@@ -97,6 +99,49 @@ func (ccr *ccResolverWrapper) update(addrs []resolver.Address, err error) {
 	}
 	close(ccr.notify)
 	ccr.notify = make(chan struct{})
+}
+
+// eagerDial is the connection grpc-go's balancer makes to a newly reported address without any RPC
+// (MODEL: since 2026-12-04, #81's F1; until then the model dialed only for an RPC's attempt, so a
+// DialContext, or an RPC that failed before its pick, made no connection, where grpc-go writes its
+// preface). grpc-go v1.84.0: a resolver update (resolver_wrapper.go:129-143, UpdateState, and
+// clientconn.go:807-870, updateResolverStateAndUnlock) goes to the balancer
+// (balancer_wrapper.go:111, updateClientConnState): round_robin's endpointsharding builds a
+// pick_first child per endpoint (balancer/roundrobin/roundrobin.go:50-53,
+// balancer/endpointsharding/endpointsharding.go:137-145), and pick_first, the default policy too,
+// connects a SubConn for its first address at once (balancer/pickfirst/pickfirst.go:210-335,
+// UpdateClientConnState, startFirstPassLocked at :370-378, requestConnectionLocked at :508-535:
+// sd.subConn.Connect()), which dials and writes the client preface with no RPC
+// (clientconn.go:981-1000 connect, :1325 resetTransportAndUnlock, :1489 createTransport;
+// internal/transport/http2_client.go:431, t.conn.Write(clientPreface)). DialContext gets there
+// at once (clientconn.go:278-306: exitIdleMode, which starts the resolver). The model: one
+// connection attempt per newly reported address (dialAddr: the dial, the insecure handshake, the
+// client preface out and the server's SETTINGS in, as an attempt's), whose connection, if made,
+// is closed: the model's RPCs keep their own connections (one stream per connection), so this
+// connection only shows the network what grpc-go's subchannel shows it, a preface and nothing
+// else, held open (closing it later is a matter of timing: the goroutine may be scheduled
+// arbitrarily late) or closed. Then, at the model's choice, it dials again (grpc-go's subchannel
+// reconnects with backoff after a failure, and pick_first reconnects an idle SubConn; delays are
+// not modelled), unless the wrapper is closed (grpc-go shuts its subchannels down when the
+// ClientConn enters idleness or closes). Over-approximations: every reported address is dialed
+// (pick_first dials its next address only after a failure), and the dial may fail, so an address
+// may also see no connection. In Go the common side: one attempt.
+func (ccr *ccResolverWrapper) eagerDial(addr resolver.Address) {
+	for {
+		conn, _, err := ccr.cc.dialAddr(addr)
+		if err == nil {
+			conn.Close()
+		}
+		if !modelChoose() {
+			return
+		}
+		ccr.mu.Lock()
+		closed := ccr.closed
+		ccr.mu.Unlock()
+		if closed {
+			return
+		}
+	}
 }
 
 // UpdateState is resolver.ClientConn.UpdateState: the state's addresses, in Addresses and in

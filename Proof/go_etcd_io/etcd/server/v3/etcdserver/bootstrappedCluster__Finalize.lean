@@ -73,7 +73,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     ihave %Hlgnn := zapLoggerOk_ne_null $$ Hzlg
     iunfold clusterBuilt at Hcb
     icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
-      Hrmm, -, -, -, Hvc⟩
+      Hrmm, Hdgf, Hdgp, -, Hvc⟩
     ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
     · iPkgInit
@@ -152,7 +152,9 @@ theorem bootstrappedCluster.Finalize.wp_proof
     ipersist Hcid
     ipersist Hclg
     icases membership.memAt_halve bc.cl' ms _ $$ Hmem0 with ⟨HmemL, HmemA⟩
-    imod membership.rcLockInv_boot bc.cl' ms _ rp hsz $$ [HmemL Hrm Hrmm Hver] with ⟨%γcv, Hinv, Hhalf⟩
+    imod membership.rcDgSlot_fresh bc.cl' dp _ $$ [Hdgf Hdgp] with Hdg
+    · iframe Hdgf Hdgp
+    imod membership.rcLockInv_boot bc.cl' ms _ rp hsz $$ [HmemL Hrm Hrmm Hver Hdg] with ⟨%γcv, Hinv, Hhalf⟩
     · isplitl [HmemL]
       · iexact HmemL
       isplitr
@@ -165,7 +167,9 @@ theorem bootstrappedCluster.Finalize.wp_proof
       · iexact Hrm
       isplitl [Hrmm]
       · iexact Hrmm
-      iexact Hver
+      isplitl [Hver]
+      · iexact Hver
+      iexact Hdg
     imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv) ⊤ (membership.rcMutexAddr bc.cl')
       $$ Hmu [Hinv] with #Hmtx
     · inext; iexact Hinv
@@ -365,7 +369,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     imod membership.rcVerSlot_recovered bc.cl' vp' $$ [Hver Hvx] with ⟨%γcv, %nv, Hslot, Hhalf⟩
     · iframe Hver Hvx
     imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv) ⊤ (membership.rcMutexAddr bc.cl')
-      $$ Hmu [HmemL Hrm Hrmm Hslot] with #Hmtx
+      $$ Hmu [HmemL Hrm Hrmm Hslot Hdg] with #Hmtx
     · inext
       iunfold membership.rcLockInv
       iexists ms', mem'
@@ -381,6 +385,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
         ipureintro; exact Hms'.1
       iexists rp'
       iframe Hrm Hrmm Hslot
+      iapply membership.rcDgSlot_null
+      iexact Hdg
     ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv $$ []
     · iunfold membership.isRaftClusterV
       iexact Hmtx

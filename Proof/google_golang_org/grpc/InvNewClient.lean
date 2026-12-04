@@ -362,13 +362,13 @@ theorem grpcConn_release (conn : Loc) (γ : GrpcConnNames) (addrs : List GoStrin
       (∃ pc : GoInterface, ⌜credsOfDial ds = [pc]⌝ ∗
         savedPredOwn γ.creds DFrac.discard (fun c => Q (credsMdOf c))) ∨
       ⌜2 ≤ (credsOfDial ds).length⌝) -∗
-    (grpcConnFresh conn noErr ={↑grpcConnN}=∗
+    (grpcConnFresh conn addrs noErr ={↑grpcConnN}=∗
       grpcConn conn addrs (unaryIcsOf ds) [] Ok ∗ connCredsOk conn (credsOfDial ds) Q ∗
         grpcConnOpts conn (connOptsOf ds)) := by
   iintro #Hcore #Hd %Hu #Hpcs #Hsc #Hcr Hfr
   ihave #Hpin := grpcConnCore_pin $$ Hcore
   iunfold grpcConnFresh at Hfr
-  icases Hfr with ⟨%γ', %addrs', %ics', %dopts', %Ok', #Hcore', Htok, -⟩
+  icases Hfr with ⟨%γ', %ics', %dopts', %Ok', #Hcore', Htok, -⟩
   ihave #Hpin' := grpcConnCore_pin $$ Hcore'
   imod grpcConnPin_agree conn γ γ' $$ Hpin Hpin' with %Hag
   obtain ⟨hf, hc⟩ := Hag

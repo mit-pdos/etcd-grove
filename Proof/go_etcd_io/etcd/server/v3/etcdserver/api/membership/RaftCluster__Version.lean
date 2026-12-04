@@ -85,7 +85,7 @@ theorem membership.RaftCluster.Version.wp_proof
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$HrcV] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInv at Hinv
-  icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, #Hloc, %rp, Hrf, Hrm, Hslot⟩
+  icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, #Hloc, %rp, Hrf, Hrm, Hslot, Hdg⟩
   iunfold membership.rcVerSlot at Hslot
   icases Hslot with ⟨%vp, %b', Hvp, Ha, Hcase⟩
   ihave ⟨Ha, Htok, %Hbb⟩ := Hag $$ %b' Ha
@@ -99,7 +99,7 @@ theorem membership.RaftCluster.Version.wp_proof
       exact absurd rfl Hnn
     wp_method_call
     wp_call
-    wp_apply sync.Mutex.wp_Unlock $$ [$HrcV $Hlocked Hmem Hrf Hrm Hvp Ha]
+    wp_apply sync.Mutex.wp_Unlock $$ [$HrcV $Hlocked Hmem Hrf Hrm Hvp Ha Hdg]
     · inext
       iunfold membership.rcLockInv
       iexists mm, mem
@@ -107,7 +107,7 @@ theorem membership.RaftCluster.Version.wp_proof
       isplitr
       · ipureintro; exact Hsz
       iexists rp
-      iframe Hrf Hrm
+      iframe Hrf Hrm Hdg
       iunfold membership.rcVerSlot
       iexists null, b'
       iframe Hvp Ha
@@ -134,7 +134,7 @@ theorem membership.RaftCluster.Version.wp_proof
     wp_auto
     wp_method_call
     wp_call
-    wp_apply sync.Mutex.wp_Unlock $$ [$HrcV $Hlocked Hmem Hrf Hrm Hvp Ha]
+    wp_apply sync.Mutex.wp_Unlock $$ [$HrcV $Hlocked Hmem Hrf Hrm Hvp Ha Hdg]
     · inext
       iunfold membership.rcLockInv
       iexists mm, mem
@@ -142,7 +142,7 @@ theorem membership.RaftCluster.Version.wp_proof
       isplitr
       · ipureintro; exact Hsz
       iexists rp
-      iframe Hrf Hrm
+      iframe Hrf Hrm Hdg
       iunfold membership.rcVerSlot
       iexists vp, b'
       iframe Hvp Ha

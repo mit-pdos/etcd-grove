@@ -53,14 +53,17 @@ theorem grpc.ClientConn.dialAddr.wp_proof
     (wp_readFrameKind : grpc.readFrameKind.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG)) :
     grpc.ClientConn.dialAddr.spec (GF := GF) (hG := hG) := by
-  intro conn γ addrs ics dopts Ok addr Pc Ps mm
-  wp_start as ⟨#Hcore, %Haddr, #Hap, #Hpre, #Hmf⟩
+  intro conn γ addrs ics dopts Ok addr Pc Ps
+  wp_start as ⟨#Hcore, %Haddr, #Hap, #Hpre⟩
   ihave #Hc2 := Hcore
   iunfold grpcConnCore at Hc2
   icases Hc2 with ⟨%t, %pt, %au, %d, %rb, %ctx, %cancel, %csm, %kp, %pcs, %S, #Ht, #Hpt, #Hau, #Hd,
     #Hrb, #Hctx, #Hcancel, #Hcsm, #Hkp, %Hics, #Hdopts, #Hpcs, #Hcreds, #Hpin, #Hbld, #HcsmOk,
     #HidleMu, #HmuInv, #Hlce, #HctxOk, #Hpkg⟩
   obtain ⟨-, -, hcreds, hbundle, hdialer, -⟩ := Hics
+  ihave #Hgi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.grpcInit (hG := hG) : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hgi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, #Hmf, -⟩
   iunfold connCtxOk at HctxOk
   icases HctxOk with ⟨%c0, %γc, %hc0, #Hisc, -⟩
   subst hc0
@@ -253,7 +256,7 @@ theorem grpc.ClientConn.dialAddr.wp_proof
             iexact HrL
           iexists _
           iexact Hrdl
-        · icases Hmf with ⟨%xm, #Hxm, -, #Hwm⟩
+        · icases Hmf with ⟨%xm, #Hxm, #Hwm⟩
           have hk' : decide (k = W8 8) = false := decide_eq_false hk
           rw [hk']
           (try wp_auto)

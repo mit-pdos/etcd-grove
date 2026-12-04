@@ -18,21 +18,22 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : google_golang_org.grpc.Assumptions]
+variable [π : NetProtoGS]
 
 theorem grpc.ccResolverWrapper.UpdateState.wp_proof
     (wp_update : grpc.ccResolverWrapper.update.spec (GF := GF) (hG := hG))
     (wp_New : _root_.Perennial.errors.New.spec (GF := GF) (hG := hG)) :
     grpc.ccResolverWrapper.UpdateState.spec (GF := GF) (hG := hG) := by
   intro ccr cc addrs st
-  wp_start as ⟨Hccr, #Hst⟩
+  wp_start as ⟨Hccr, #Hdok, #Hst⟩
   ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
   · iPkgInit
   iunfold grpcStateOk at Hst
@@ -94,12 +95,12 @@ theorem grpc.ccResolverWrapper.UpdateState.wp_proof
     · wp_if_destruct
       · wp_apply wp_New as %e ⟨%_, #_⟩
         try wp_auto
-        wp_apply wp_update $$ [$Hccr $Hsl0] as Hsl0
+        wp_apply wp_update $$ [$Hccr $Hdok $Hsl0] as Hsl0
         · ipureintro; exact Hn.2.2
         try wp_auto
         iapply HΦ; itrivial
       · try wp_auto
-        wp_apply wp_update $$ [$Hccr $Hsl0] as Hsl0
+        wp_apply wp_update $$ [$Hccr $Hdok $Hsl0] as Hsl0
         · ipureintro; exact Hn.2.2
         try wp_auto
         iapply HΦ; itrivial
