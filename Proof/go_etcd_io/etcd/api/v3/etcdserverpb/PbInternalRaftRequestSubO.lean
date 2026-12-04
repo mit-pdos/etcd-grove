@@ -1573,6 +1573,11 @@ def irrORange : SubO (GF := GF) irrWRange where
   mergeC_empty := rangeReqMergeC_empty
   tree := rangeReqTree
 
+theorem irrORange_roC (p : Loc) (x : irrWRange.C) : (irrORange (GF := GF)).roC p x = rangeReqRoC p x := rfl
+theorem irrORange_decSt (p : Loc) (x : irrWRange.C) : (irrORange (GF := GF)).decSt p x = rangeReqDecSt p x := rfl
+theorem irrORange_decSt_of (p : Loc) (x : RangeReqC) : rangeReqDecSt (GF := GF) p x ⊢ (irrORange (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `put` (`etcdserverpb.PutRequest`, field 4). -/
 def irrOPut : SubO (GF := GF) irrWPut where
   ty := etcdserverpb.PutRequest.ty
@@ -1598,6 +1603,11 @@ def irrOPut : SubO (GF := GF) irrWPut where
   mergeC := putReqMergeC
   mergeC_empty := putReqMergeC_empty
   tree := fun c => putReqTree (PutReqC.model c)
+
+theorem irrOPut_roC (p : Loc) (x : irrWPut.C) : (irrOPut (GF := GF)).roC p x = putReqRoC p x := rfl
+theorem irrOPut_decSt (p : Loc) (x : irrWPut.C) : (irrOPut (GF := GF)).decSt p x = putReqDecSt p x := rfl
+theorem irrOPut_decSt_of (p : Loc) (x : PutReqC) : putReqDecSt (GF := GF) p x ⊢ (irrOPut (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
 
 /-- `deleteRange` (`etcdserverpb.DeleteRangeRequest`, field 5). -/
 def irrODeleteRange : SubO (GF := GF) irrWDeleteRange where
@@ -1625,6 +1635,11 @@ def irrODeleteRange : SubO (GF := GF) irrWDeleteRange where
   mergeC_empty := delRangeReqMergeC_empty
   tree := delRangeReqTree
 
+theorem irrODeleteRange_roC (p : Loc) (x : irrWDeleteRange.C) : (irrODeleteRange (GF := GF)).roC p x = delRangeReqRoC p x := rfl
+theorem irrODeleteRange_decSt (p : Loc) (x : irrWDeleteRange.C) : (irrODeleteRange (GF := GF)).decSt p x = delRangeReqDecSt p x := rfl
+theorem irrODeleteRange_decSt_of (p : Loc) (x : DelRangeReqC) : delRangeReqDecSt (GF := GF) p x ⊢ (irrODeleteRange (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `txn` (`etcdserverpb.TxnRequest`, field 6). -/
 def irrOTxn : SubO (GF := GF) irrWTxn where
   ty := etcdserverpb.TxnRequest.ty
@@ -1646,6 +1661,11 @@ def irrOTxn : SubO (GF := GF) irrWTxn where
   mergeC := txnReqMergeC
   mergeC_empty := txnReqMergeC_empty
   tree := txnReqTree
+
+theorem irrOTxn_roC (p : Loc) (x : irrWTxn.C) : (irrOTxn (GF := GF)).roC p x = txnReqRoC p x := rfl
+theorem irrOTxn_decSt (p : Loc) (x : irrWTxn.C) : (irrOTxn (GF := GF)).decSt p x = txnReqDecSt p x := rfl
+theorem irrOTxn_decSt_of (p : Loc) (x : TxnReqC) : txnReqDecSt (GF := GF) p x ⊢ (irrOTxn (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
 
 /-- `compaction` (`etcdserverpb.CompactionRequest`, field 7). -/
 def irrOCompaction : SubO (GF := GF) irrWCompaction where
@@ -1673,6 +1693,11 @@ def irrOCompaction : SubO (GF := GF) irrWCompaction where
   mergeC_empty := compactReqMergeC_empty
   tree := compactReqTree
 
+theorem irrOCompaction_roC (p : Loc) (x : irrWCompaction.C) : (irrOCompaction (GF := GF)).roC p x = compactReqRoC p x := rfl
+theorem irrOCompaction_decSt (p : Loc) (x : irrWCompaction.C) : (irrOCompaction (GF := GF)).decSt p x = compactReqDecSt p x := rfl
+theorem irrOCompaction_decSt_of (p : Loc) (x : CompactReqC) : compactReqDecSt (GF := GF) p x ⊢ (irrOCompaction (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `leaseGrant` (`etcdserverpb.LeaseGrantRequest`, field 8). -/
 def irrOLeaseGrant : SubO (GF := GF) irrWLeaseGrant where
   ty := etcdserverpb.LeaseGrantRequest.ty
@@ -1698,6 +1723,11 @@ def irrOLeaseGrant : SubO (GF := GF) irrWLeaseGrant where
   mergeC := leaseGrantReqMergeC
   mergeC_empty := leaseGrantReqMergeC_empty
   tree := leaseGrantReqTree
+
+theorem irrOLeaseGrant_roC (p : Loc) (x : irrWLeaseGrant.C) : (irrOLeaseGrant (GF := GF)).roC p x = leaseGrantReqRoC p x := rfl
+theorem irrOLeaseGrant_decSt (p : Loc) (x : irrWLeaseGrant.C) : (irrOLeaseGrant (GF := GF)).decSt p x = leaseGrantReqDecSt p x := rfl
+theorem irrOLeaseGrant_decSt_of (p : Loc) (x : LeaseGrantReqC) : leaseGrantReqDecSt (GF := GF) p x ⊢ (irrOLeaseGrant (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
 
 /-- `leaseRevoke` (`etcdserverpb.LeaseRevokeRequest`, field 9). -/
 def irrOLeaseRevoke : SubO (GF := GF) irrWLeaseRevoke where
@@ -1725,6 +1755,11 @@ def irrOLeaseRevoke : SubO (GF := GF) irrWLeaseRevoke where
   mergeC_empty := leaseRevokeReqMergeC_empty
   tree := leaseRevokeReqTree
 
+theorem irrOLeaseRevoke_roC (p : Loc) (x : irrWLeaseRevoke.C) : (irrOLeaseRevoke (GF := GF)).roC p x = leaseRevokeReqRoC p x := rfl
+theorem irrOLeaseRevoke_decSt (p : Loc) (x : irrWLeaseRevoke.C) : (irrOLeaseRevoke (GF := GF)).decSt p x = leaseRevokeReqDecSt p x := rfl
+theorem irrOLeaseRevoke_decSt_of (p : Loc) (x : LeaseRevokeReqC) : leaseRevokeReqDecSt (GF := GF) p x ⊢ (irrOLeaseRevoke (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `alarm` (`etcdserverpb.AlarmRequest`, field 10). -/
 def irrOAlarm : SubO (GF := GF) irrWAlarm where
   ty := etcdserverpb.AlarmRequest.ty
@@ -1751,6 +1786,11 @@ def irrOAlarm : SubO (GF := GF) irrWAlarm where
   mergeC_empty := alarmReqMergeC_empty
   tree := alarmReqTree
 
+theorem irrOAlarm_roC (p : Loc) (x : irrWAlarm.C) : (irrOAlarm (GF := GF)).roC p x = alarmReqRoC p x := rfl
+theorem irrOAlarm_decSt (p : Loc) (x : irrWAlarm.C) : (irrOAlarm (GF := GF)).decSt p x = alarmReqDecSt p x := rfl
+theorem irrOAlarm_decSt_of (p : Loc) (x : AlarmReqC) : alarmReqDecSt (GF := GF) p x ⊢ (irrOAlarm (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `leaseCheckpoint` (`etcdserverpb.LeaseCheckpointRequest`, field 11). -/
 def irrOLeaseCheckpoint : SubO (GF := GF) irrWLeaseCheckpoint where
   ty := etcdserverpb.LeaseCheckpointRequest.ty
@@ -1775,6 +1815,11 @@ def irrOLeaseCheckpoint : SubO (GF := GF) irrWLeaseCheckpoint where
   mergeC := leaseCheckpointReqMergeC
   mergeC_empty := leaseCheckpointReqMergeC_empty
   tree := leaseCheckpointReqTree
+
+theorem irrOLeaseCheckpoint_roC (p : Loc) (x : irrWLeaseCheckpoint.C) : (irrOLeaseCheckpoint (GF := GF)).roC p x = leaseCheckpointReqRoC p x := rfl
+theorem irrOLeaseCheckpoint_decSt (p : Loc) (x : irrWLeaseCheckpoint.C) : (irrOLeaseCheckpoint (GF := GF)).decSt p x = leaseCheckpointReqDecSt p x := rfl
+theorem irrOLeaseCheckpoint_decSt_of (p : Loc) (x : LeaseCheckpointReqC) : leaseCheckpointReqDecSt (GF := GF) p x ⊢ (irrOLeaseCheckpoint (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
 
 /-- `header` (`etcdserverpb.RequestHeader`, field 100). -/
 def irrOHeader : SubO (GF := GF) irrWHeader where
@@ -1802,6 +1847,11 @@ def irrOHeader : SubO (GF := GF) irrWHeader where
   mergeC_empty := reqHeaderMergeC_empty
   tree := reqHeaderTree
 
+theorem irrOHeader_roC (p : Loc) (x : irrWHeader.C) : (irrOHeader (GF := GF)).roC p x = reqHeaderRoC p x := rfl
+theorem irrOHeader_decSt (p : Loc) (x : irrWHeader.C) : (irrOHeader (GF := GF)).decSt p x = reqHeaderDecSt p x := rfl
+theorem irrOHeader_decSt_of (p : Loc) (x : ReqHeaderC) : reqHeaderDecSt (GF := GF) p x ⊢ (irrOHeader (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `authEnable` (`etcdserverpb.AuthEnableRequest`, field 1000). -/
 def irrOAuthEnable : SubO (GF := GF) irrWAuthEnable where
   ty := etcdserverpb.AuthEnableRequest.ty
@@ -1827,6 +1877,11 @@ def irrOAuthEnable : SubO (GF := GF) irrWAuthEnable where
   mergeC := authEnableReqMergeC
   mergeC_empty := authEnableReqMergeC_empty
   tree := authEnableReqTree
+
+theorem irrOAuthEnable_roC (p : Loc) (x : irrWAuthEnable.C) : (irrOAuthEnable (GF := GF)).roC p x = authEnableReqRoC p x := rfl
+theorem irrOAuthEnable_decSt (p : Loc) (x : irrWAuthEnable.C) : (irrOAuthEnable (GF := GF)).decSt p x = authEnableReqDecSt p x := rfl
+theorem irrOAuthEnable_decSt_of (p : Loc) (x : AuthEnableReqC) : authEnableReqDecSt (GF := GF) p x ⊢ (irrOAuthEnable (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
 
 /-- `authDisable` (`etcdserverpb.AuthDisableRequest`, field 1011). -/
 def irrOAuthDisable : SubO (GF := GF) irrWAuthDisable where
@@ -1854,6 +1909,11 @@ def irrOAuthDisable : SubO (GF := GF) irrWAuthDisable where
   mergeC_empty := authDisableReqMergeC_empty
   tree := authDisableReqTree
 
+theorem irrOAuthDisable_roC (p : Loc) (x : irrWAuthDisable.C) : (irrOAuthDisable (GF := GF)).roC p x = authDisableReqRoC p x := rfl
+theorem irrOAuthDisable_decSt (p : Loc) (x : irrWAuthDisable.C) : (irrOAuthDisable (GF := GF)).decSt p x = authDisableReqDecSt p x := rfl
+theorem irrOAuthDisable_decSt_of (p : Loc) (x : AuthDisableReqC) : authDisableReqDecSt (GF := GF) p x ⊢ (irrOAuthDisable (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `authenticate` (`etcdserverpb.InternalAuthenticateRequest`, field 1012). -/
 def irrOAuthenticate : SubO (GF := GF) irrWAuthenticate where
   ty := etcdserverpb.InternalAuthenticateRequest.ty
@@ -1879,6 +1939,11 @@ def irrOAuthenticate : SubO (GF := GF) irrWAuthenticate where
   mergeC := internalAuthReqMergeC
   mergeC_empty := internalAuthReqMergeC_empty
   tree := internalAuthReqTree
+
+theorem irrOAuthenticate_roC (p : Loc) (x : irrWAuthenticate.C) : (irrOAuthenticate (GF := GF)).roC p x = internalAuthReqRoC p x := rfl
+theorem irrOAuthenticate_decSt (p : Loc) (x : irrWAuthenticate.C) : (irrOAuthenticate (GF := GF)).decSt p x = internalAuthReqDecSt p x := rfl
+theorem irrOAuthenticate_decSt_of (p : Loc) (x : InternalAuthReqC) : internalAuthReqDecSt (GF := GF) p x ⊢ (irrOAuthenticate (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
 
 /-- `authStatus` (`etcdserverpb.AuthStatusRequest`, field 1013). -/
 def irrOAuthStatus : SubO (GF := GF) irrWAuthStatus where
@@ -1906,6 +1971,11 @@ def irrOAuthStatus : SubO (GF := GF) irrWAuthStatus where
   mergeC_empty := authStatusReqMergeC_empty
   tree := authStatusReqTree
 
+theorem irrOAuthStatus_roC (p : Loc) (x : irrWAuthStatus.C) : (irrOAuthStatus (GF := GF)).roC p x = authStatusReqRoC p x := rfl
+theorem irrOAuthStatus_decSt (p : Loc) (x : irrWAuthStatus.C) : (irrOAuthStatus (GF := GF)).decSt p x = authStatusReqDecSt p x := rfl
+theorem irrOAuthStatus_decSt_of (p : Loc) (x : AuthStatusReqC) : authStatusReqDecSt (GF := GF) p x ⊢ (irrOAuthStatus (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `authUserAdd` (`etcdserverpb.AuthUserAddRequest`, field 1100). -/
 def irrOAuthUserAdd : SubO (GF := GF) irrWAuthUserAdd where
   ty := etcdserverpb.AuthUserAddRequest.ty
@@ -1930,6 +2000,11 @@ def irrOAuthUserAdd : SubO (GF := GF) irrWAuthUserAdd where
   mergeC := authUserAddReqMergeC
   mergeC_empty := authUserAddReqMergeC_empty
   tree := authUserAddReqTree
+
+theorem irrOAuthUserAdd_roC (p : Loc) (x : irrWAuthUserAdd.C) : (irrOAuthUserAdd (GF := GF)).roC p x = authUserAddReqRoC p x := rfl
+theorem irrOAuthUserAdd_decSt (p : Loc) (x : irrWAuthUserAdd.C) : (irrOAuthUserAdd (GF := GF)).decSt p x = authUserAddReqDecSt p x := rfl
+theorem irrOAuthUserAdd_decSt_of (p : Loc) (x : AuthUserAddReqC) : authUserAddReqDecSt (GF := GF) p x ⊢ (irrOAuthUserAdd (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
 
 /-- `authUserDelete` (`etcdserverpb.AuthUserDeleteRequest`, field 1101). -/
 def irrOAuthUserDelete : SubO (GF := GF) irrWAuthUserDelete where
@@ -1957,6 +2032,11 @@ def irrOAuthUserDelete : SubO (GF := GF) irrWAuthUserDelete where
   mergeC_empty := authUserDeleteReqMergeC_empty
   tree := authUserDeleteReqTree
 
+theorem irrOAuthUserDelete_roC (p : Loc) (x : irrWAuthUserDelete.C) : (irrOAuthUserDelete (GF := GF)).roC p x = authUserDeleteReqRoC p x := rfl
+theorem irrOAuthUserDelete_decSt (p : Loc) (x : irrWAuthUserDelete.C) : (irrOAuthUserDelete (GF := GF)).decSt p x = authUserDeleteReqDecSt p x := rfl
+theorem irrOAuthUserDelete_decSt_of (p : Loc) (x : AuthUserDeleteReqC) : authUserDeleteReqDecSt (GF := GF) p x ⊢ (irrOAuthUserDelete (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `authUserGet` (`etcdserverpb.AuthUserGetRequest`, field 1102). -/
 def irrOAuthUserGet : SubO (GF := GF) irrWAuthUserGet where
   ty := etcdserverpb.AuthUserGetRequest.ty
@@ -1982,6 +2062,11 @@ def irrOAuthUserGet : SubO (GF := GF) irrWAuthUserGet where
   mergeC := authUserGetReqMergeC
   mergeC_empty := authUserGetReqMergeC_empty
   tree := authUserGetReqTree
+
+theorem irrOAuthUserGet_roC (p : Loc) (x : irrWAuthUserGet.C) : (irrOAuthUserGet (GF := GF)).roC p x = authUserGetReqRoC p x := rfl
+theorem irrOAuthUserGet_decSt (p : Loc) (x : irrWAuthUserGet.C) : (irrOAuthUserGet (GF := GF)).decSt p x = authUserGetReqDecSt p x := rfl
+theorem irrOAuthUserGet_decSt_of (p : Loc) (x : AuthUserGetReqC) : authUserGetReqDecSt (GF := GF) p x ⊢ (irrOAuthUserGet (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
 
 /-- `authUserChangePassword` (`etcdserverpb.AuthUserChangePasswordRequest`, field 1103). -/
 def irrOAuthUserChangePassword : SubO (GF := GF) irrWAuthUserChangePassword where
@@ -2009,6 +2094,11 @@ def irrOAuthUserChangePassword : SubO (GF := GF) irrWAuthUserChangePassword wher
   mergeC_empty := authUserChangePasswordReqMergeC_empty
   tree := authUserChangePasswordReqTree
 
+theorem irrOAuthUserChangePassword_roC (p : Loc) (x : irrWAuthUserChangePassword.C) : (irrOAuthUserChangePassword (GF := GF)).roC p x = authUserChangePasswordReqRoC p x := rfl
+theorem irrOAuthUserChangePassword_decSt (p : Loc) (x : irrWAuthUserChangePassword.C) : (irrOAuthUserChangePassword (GF := GF)).decSt p x = authUserChangePasswordReqDecSt p x := rfl
+theorem irrOAuthUserChangePassword_decSt_of (p : Loc) (x : AuthUserChangePasswordReqC) : authUserChangePasswordReqDecSt (GF := GF) p x ⊢ (irrOAuthUserChangePassword (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `authUserGrantRole` (`etcdserverpb.AuthUserGrantRoleRequest`, field 1104). -/
 def irrOAuthUserGrantRole : SubO (GF := GF) irrWAuthUserGrantRole where
   ty := etcdserverpb.AuthUserGrantRoleRequest.ty
@@ -2034,6 +2124,11 @@ def irrOAuthUserGrantRole : SubO (GF := GF) irrWAuthUserGrantRole where
   mergeC := authUserGrantRoleReqMergeC
   mergeC_empty := authUserGrantRoleReqMergeC_empty
   tree := authUserGrantRoleReqTree
+
+theorem irrOAuthUserGrantRole_roC (p : Loc) (x : irrWAuthUserGrantRole.C) : (irrOAuthUserGrantRole (GF := GF)).roC p x = authUserGrantRoleReqRoC p x := rfl
+theorem irrOAuthUserGrantRole_decSt (p : Loc) (x : irrWAuthUserGrantRole.C) : (irrOAuthUserGrantRole (GF := GF)).decSt p x = authUserGrantRoleReqDecSt p x := rfl
+theorem irrOAuthUserGrantRole_decSt_of (p : Loc) (x : AuthUserGrantRoleReqC) : authUserGrantRoleReqDecSt (GF := GF) p x ⊢ (irrOAuthUserGrantRole (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
 
 /-- `authUserRevokeRole` (`etcdserverpb.AuthUserRevokeRoleRequest`, field 1105). -/
 def irrOAuthUserRevokeRole : SubO (GF := GF) irrWAuthUserRevokeRole where
@@ -2061,6 +2156,11 @@ def irrOAuthUserRevokeRole : SubO (GF := GF) irrWAuthUserRevokeRole where
   mergeC_empty := authUserRevokeRoleReqMergeC_empty
   tree := authUserRevokeRoleReqTree
 
+theorem irrOAuthUserRevokeRole_roC (p : Loc) (x : irrWAuthUserRevokeRole.C) : (irrOAuthUserRevokeRole (GF := GF)).roC p x = authUserRevokeRoleReqRoC p x := rfl
+theorem irrOAuthUserRevokeRole_decSt (p : Loc) (x : irrWAuthUserRevokeRole.C) : (irrOAuthUserRevokeRole (GF := GF)).decSt p x = authUserRevokeRoleReqDecSt p x := rfl
+theorem irrOAuthUserRevokeRole_decSt_of (p : Loc) (x : AuthUserRevokeRoleReqC) : authUserRevokeRoleReqDecSt (GF := GF) p x ⊢ (irrOAuthUserRevokeRole (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `authUserList` (`etcdserverpb.AuthUserListRequest`, field 1106). -/
 def irrOAuthUserList : SubO (GF := GF) irrWAuthUserList where
   ty := etcdserverpb.AuthUserListRequest.ty
@@ -2086,6 +2186,11 @@ def irrOAuthUserList : SubO (GF := GF) irrWAuthUserList where
   mergeC := authUserListReqMergeC
   mergeC_empty := authUserListReqMergeC_empty
   tree := authUserListReqTree
+
+theorem irrOAuthUserList_roC (p : Loc) (x : irrWAuthUserList.C) : (irrOAuthUserList (GF := GF)).roC p x = authUserListReqRoC p x := rfl
+theorem irrOAuthUserList_decSt (p : Loc) (x : irrWAuthUserList.C) : (irrOAuthUserList (GF := GF)).decSt p x = authUserListReqDecSt p x := rfl
+theorem irrOAuthUserList_decSt_of (p : Loc) (x : AuthUserListReqC) : authUserListReqDecSt (GF := GF) p x ⊢ (irrOAuthUserList (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
 
 /-- `authRoleList` (`etcdserverpb.AuthRoleListRequest`, field 1107). -/
 def irrOAuthRoleList : SubO (GF := GF) irrWAuthRoleList where
@@ -2113,6 +2218,11 @@ def irrOAuthRoleList : SubO (GF := GF) irrWAuthRoleList where
   mergeC_empty := authRoleListReqMergeC_empty
   tree := authRoleListReqTree
 
+theorem irrOAuthRoleList_roC (p : Loc) (x : irrWAuthRoleList.C) : (irrOAuthRoleList (GF := GF)).roC p x = authRoleListReqRoC p x := rfl
+theorem irrOAuthRoleList_decSt (p : Loc) (x : irrWAuthRoleList.C) : (irrOAuthRoleList (GF := GF)).decSt p x = authRoleListReqDecSt p x := rfl
+theorem irrOAuthRoleList_decSt_of (p : Loc) (x : AuthRoleListReqC) : authRoleListReqDecSt (GF := GF) p x ⊢ (irrOAuthRoleList (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `authRoleAdd` (`etcdserverpb.AuthRoleAddRequest`, field 1200). -/
 def irrOAuthRoleAdd : SubO (GF := GF) irrWAuthRoleAdd where
   ty := etcdserverpb.AuthRoleAddRequest.ty
@@ -2138,6 +2248,11 @@ def irrOAuthRoleAdd : SubO (GF := GF) irrWAuthRoleAdd where
   mergeC := authRoleAddReqMergeC
   mergeC_empty := authRoleAddReqMergeC_empty
   tree := authRoleAddReqTree
+
+theorem irrOAuthRoleAdd_roC (p : Loc) (x : irrWAuthRoleAdd.C) : (irrOAuthRoleAdd (GF := GF)).roC p x = authRoleAddReqRoC p x := rfl
+theorem irrOAuthRoleAdd_decSt (p : Loc) (x : irrWAuthRoleAdd.C) : (irrOAuthRoleAdd (GF := GF)).decSt p x = authRoleAddReqDecSt p x := rfl
+theorem irrOAuthRoleAdd_decSt_of (p : Loc) (x : AuthRoleAddReqC) : authRoleAddReqDecSt (GF := GF) p x ⊢ (irrOAuthRoleAdd (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
 
 /-- `authRoleDelete` (`etcdserverpb.AuthRoleDeleteRequest`, field 1201). -/
 def irrOAuthRoleDelete : SubO (GF := GF) irrWAuthRoleDelete where
@@ -2165,6 +2280,11 @@ def irrOAuthRoleDelete : SubO (GF := GF) irrWAuthRoleDelete where
   mergeC_empty := authRoleDeleteReqMergeC_empty
   tree := authRoleDeleteReqTree
 
+theorem irrOAuthRoleDelete_roC (p : Loc) (x : irrWAuthRoleDelete.C) : (irrOAuthRoleDelete (GF := GF)).roC p x = authRoleDeleteReqRoC p x := rfl
+theorem irrOAuthRoleDelete_decSt (p : Loc) (x : irrWAuthRoleDelete.C) : (irrOAuthRoleDelete (GF := GF)).decSt p x = authRoleDeleteReqDecSt p x := rfl
+theorem irrOAuthRoleDelete_decSt_of (p : Loc) (x : AuthRoleDeleteReqC) : authRoleDeleteReqDecSt (GF := GF) p x ⊢ (irrOAuthRoleDelete (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `authRoleGet` (`etcdserverpb.AuthRoleGetRequest`, field 1202). -/
 def irrOAuthRoleGet : SubO (GF := GF) irrWAuthRoleGet where
   ty := etcdserverpb.AuthRoleGetRequest.ty
@@ -2191,6 +2311,11 @@ def irrOAuthRoleGet : SubO (GF := GF) irrWAuthRoleGet where
   mergeC_empty := authRoleGetReqMergeC_empty
   tree := authRoleGetReqTree
 
+theorem irrOAuthRoleGet_roC (p : Loc) (x : irrWAuthRoleGet.C) : (irrOAuthRoleGet (GF := GF)).roC p x = authRoleGetReqRoC p x := rfl
+theorem irrOAuthRoleGet_decSt (p : Loc) (x : irrWAuthRoleGet.C) : (irrOAuthRoleGet (GF := GF)).decSt p x = authRoleGetReqDecSt p x := rfl
+theorem irrOAuthRoleGet_decSt_of (p : Loc) (x : AuthRoleGetReqC) : authRoleGetReqDecSt (GF := GF) p x ⊢ (irrOAuthRoleGet (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `authRoleGrantPermission` (`etcdserverpb.AuthRoleGrantPermissionRequest`, field 1203). -/
 def irrOAuthRoleGrantPermission : SubO (GF := GF) irrWAuthRoleGrantPermission where
   ty := etcdserverpb.AuthRoleGrantPermissionRequest.ty
@@ -2215,6 +2340,11 @@ def irrOAuthRoleGrantPermission : SubO (GF := GF) irrWAuthRoleGrantPermission wh
   mergeC := authRoleGrantPermissionReqMergeC
   mergeC_empty := authRoleGrantPermissionReqMergeC_empty
   tree := authRoleGrantPermissionReqTree
+
+theorem irrOAuthRoleGrantPermission_roC (p : Loc) (x : irrWAuthRoleGrantPermission.C) : (irrOAuthRoleGrantPermission (GF := GF)).roC p x = authRoleGrantPermissionReqRoC p x := rfl
+theorem irrOAuthRoleGrantPermission_decSt (p : Loc) (x : irrWAuthRoleGrantPermission.C) : (irrOAuthRoleGrantPermission (GF := GF)).decSt p x = authRoleGrantPermissionReqDecSt p x := rfl
+theorem irrOAuthRoleGrantPermission_decSt_of (p : Loc) (x : AuthRoleGrantPermissionReqC) : authRoleGrantPermissionReqDecSt (GF := GF) p x ⊢ (irrOAuthRoleGrantPermission (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
 
 /-- `authRoleRevokePermission` (`etcdserverpb.AuthRoleRevokePermissionRequest`, field 1204). -/
 def irrOAuthRoleRevokePermission : SubO (GF := GF) irrWAuthRoleRevokePermission where
@@ -2242,6 +2372,11 @@ def irrOAuthRoleRevokePermission : SubO (GF := GF) irrWAuthRoleRevokePermission 
   mergeC_empty := authRoleRevokePermissionReqMergeC_empty
   tree := authRoleRevokePermissionReqTree
 
+theorem irrOAuthRoleRevokePermission_roC (p : Loc) (x : irrWAuthRoleRevokePermission.C) : (irrOAuthRoleRevokePermission (GF := GF)).roC p x = authRoleRevokePermissionReqRoC p x := rfl
+theorem irrOAuthRoleRevokePermission_decSt (p : Loc) (x : irrWAuthRoleRevokePermission.C) : (irrOAuthRoleRevokePermission (GF := GF)).decSt p x = authRoleRevokePermissionReqDecSt p x := rfl
+theorem irrOAuthRoleRevokePermission_decSt_of (p : Loc) (x : AuthRoleRevokePermissionReqC) : authRoleRevokePermissionReqDecSt (GF := GF) p x ⊢ (irrOAuthRoleRevokePermission (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `clusterVersionSet` (`membershippb.ClusterVersionSetRequest`, field 1300). -/
 def irrOClusterVersionSet : SubO (GF := GF) irrWClusterVersionSet where
   ty := membershippb.ClusterVersionSetRequest.ty
@@ -2268,6 +2403,11 @@ def irrOClusterVersionSet : SubO (GF := GF) irrWClusterVersionSet where
   mergeC_empty := clusterVersionSetReqMergeC_empty
   tree := clusterVersionSetReqTree
 
+theorem irrOClusterVersionSet_roC (p : Loc) (x : irrWClusterVersionSet.C) : (irrOClusterVersionSet (GF := GF)).roC p x = clusterVersionSetReqRoC p x := rfl
+theorem irrOClusterVersionSet_decSt (p : Loc) (x : irrWClusterVersionSet.C) : (irrOClusterVersionSet (GF := GF)).decSt p x = clusterVersionSetReqDecSt p x := rfl
+theorem irrOClusterVersionSet_decSt_of (p : Loc) (x : ClusterVersionSetReqC) : clusterVersionSetReqDecSt (GF := GF) p x ⊢ (irrOClusterVersionSet (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `clusterMemberAttrSet` (`membershippb.ClusterMemberAttrSetRequest`, field 1301). -/
 def irrOClusterMemberAttrSet : SubO (GF := GF) irrWClusterMemberAttrSet where
   ty := membershippb.ClusterMemberAttrSetRequest.ty
@@ -2292,6 +2432,11 @@ def irrOClusterMemberAttrSet : SubO (GF := GF) irrWClusterMemberAttrSet where
   mergeC := clusterMemberAttrSetReqMergeC
   mergeC_empty := clusterMemberAttrSetReqMergeC_empty
   tree := clusterMemberAttrSetReqTree
+
+theorem irrOClusterMemberAttrSet_roC (p : Loc) (x : irrWClusterMemberAttrSet.C) : (irrOClusterMemberAttrSet (GF := GF)).roC p x = clusterMemberAttrSetReqRoC p x := rfl
+theorem irrOClusterMemberAttrSet_decSt (p : Loc) (x : irrWClusterMemberAttrSet.C) : (irrOClusterMemberAttrSet (GF := GF)).decSt p x = clusterMemberAttrSetReqDecSt p x := rfl
+theorem irrOClusterMemberAttrSet_decSt_of (p : Loc) (x : ClusterMemberAttrSetReqC) : clusterMemberAttrSetReqDecSt (GF := GF) p x ⊢ (irrOClusterMemberAttrSet (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
 
 /-- `downgradeInfoSet` (`membershippb.DowngradeInfoSetRequest`, field 1302). -/
 def irrODowngradeInfoSet : SubO (GF := GF) irrWDowngradeInfoSet where
@@ -2319,6 +2464,11 @@ def irrODowngradeInfoSet : SubO (GF := GF) irrWDowngradeInfoSet where
   mergeC_empty := downgradeInfoSetReqMergeC_empty
   tree := downgradeInfoSetReqTree
 
+theorem irrODowngradeInfoSet_roC (p : Loc) (x : irrWDowngradeInfoSet.C) : (irrODowngradeInfoSet (GF := GF)).roC p x = downgradeInfoSetReqRoC p x := rfl
+theorem irrODowngradeInfoSet_decSt (p : Loc) (x : irrWDowngradeInfoSet.C) : (irrODowngradeInfoSet (GF := GF)).decSt p x = downgradeInfoSetReqDecSt p x := rfl
+theorem irrODowngradeInfoSet_decSt_of (p : Loc) (x : DowngradeInfoSetReqC) : downgradeInfoSetReqDecSt (GF := GF) p x ⊢ (irrODowngradeInfoSet (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
+
 /-- `downgradeVersionTest` (`etcdserverpb.DowngradeVersionTestRequest`, field 9900). -/
 def irrODowngradeVersionTest : SubO (GF := GF) irrWDowngradeVersionTest where
   ty := etcdserverpb.DowngradeVersionTestRequest.ty
@@ -2344,6 +2494,11 @@ def irrODowngradeVersionTest : SubO (GF := GF) irrWDowngradeVersionTest where
   mergeC := downgradeVersionTestReqMergeC
   mergeC_empty := downgradeVersionTestReqMergeC_empty
   tree := downgradeVersionTestReqTree
+
+theorem irrODowngradeVersionTest_roC (p : Loc) (x : irrWDowngradeVersionTest.C) : (irrODowngradeVersionTest (GF := GF)).roC p x = downgradeVersionTestReqRoC p x := rfl
+theorem irrODowngradeVersionTest_decSt (p : Loc) (x : irrWDowngradeVersionTest.C) : (irrODowngradeVersionTest (GF := GF)).decSt p x = downgradeVersionTestReqDecSt p x := rfl
+theorem irrODowngradeVersionTest_decSt_of (p : Loc) (x : DowngradeVersionTestReqC) : downgradeVersionTestReqDecSt (GF := GF) p x ⊢ (irrODowngradeVersionTest (GF := GF)).decSt p x :=
+  Iris.BI.BIBase.Entails.rfl
 
 end defs
 

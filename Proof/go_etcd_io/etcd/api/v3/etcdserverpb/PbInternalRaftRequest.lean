@@ -67,6 +67,12 @@ variable [sem : go.Semantics]
 
 variable {W : SubW}
 
+theorem mergeOptF_none_right {C : Type} (m : C → C → C) (e : C) (a : Option C) : mergeOptF m e a none = a := rfl
+theorem mergeOptF_some_none {C : Type} (m : C → C → C) (e : C) (s : C) :
+    mergeOptF m e none (some s) = some (m e s) := rfl
+theorem mergeOptF_some_some {C : Type} (m : C → C → C) (e : C) (x s : C) :
+    mergeOptF m e (some x) (some s) = some (m x s) := rfl
+
 /-- The store of an optional message field (`Store.lean`). -/
 def optTreeF {C : Type} (ty : go.GoType) (t : C → VTree) : Option C → VTree
   | none => .leaf #(null : Loc)
@@ -88,10 +94,10 @@ def optFreshO (S : SubO (GF := GF) W) (p : Loc) : Option W.C → IProp GF
   | none => iprop(True)
   | some x => S.fresh p x
 
-/-- An optional sub-message while decoded or merged into. -/
+/-- An optional sub-message while decoded or merged into (non-nil if present). -/
 def optDecO (S : SubO (GF := GF) W) (p : Loc) : Option W.C → IProp GF
   | none => iprop(⌜p = null⌝)
-  | some x => S.decSt p x
+  | some x => iprop(⌜p ≠ null⌝ ∗ S.decSt p x)
 
 instance optRo_persistent (S : SubO (GF := GF) W) (p : Loc) (o : Option W.C) : Persistent (optRo S p o) := by
   cases o <;> unfold optRo <;> infer_instance
@@ -154,7 +160,85 @@ theorem optDecO_freeze (S : SubO (GF := GF) W) (p : Loc) (o : Option W.C) (E : C
     (h : ∀ x, o = some x → lvOk (W.levels x)) : optDecO S p o ⊢ |={E}=> optRo S p o := by
   cases o with
   | none => unfold optDecO optRo; iintro H; imodintro; iexact H
-  | some x => exact S.freeze p x E (h x rfl)
+  | some x =>
+    unfold optDecO optRo
+    iintro ⟨-, H⟩
+    iapply (S.freeze p x E (h x rfl))
+    iexact H
+
+open Iris.ProofMode in
+theorem subO_roC_ne (S : SubO (GF := GF) W) (p : Loc) (x : W.C) : S.roC p x ⊢ ⌜p ≠ null⌝ := by
+  iintro H
+  ihave H := S.roC_fz p x $$ H
+  iapply S.fz_ne p x
+  iexact H
+
+open Iris.ProofMode in
+/-- An optional frozen sub-message, by cases (no split of the content). -/
+theorem optRo_cases (S : SubO (GF := GF) W) (p : Loc) (o : Option W.C) :
+    optRo S p o ⊢ ⌜o = none ∧ p = null⌝ ∨ ∃ x, ⌜o = some x ∧ p ≠ null⌝ ∗ S.roC p x := by
+  cases o with
+  | none => unfold optRo; iintro %h; ileft; ipureintro; exact ⟨rfl, h⟩
+  | some x =>
+    unfold optRo
+    iintro #H
+    ihave %hn := subO_roC_ne S p x $$ H
+    iright; iexists x
+    isplitr
+    · ipureintro; exact ⟨rfl, hn⟩
+    iexact H
+
+open Iris.ProofMode in
+/-- An optional sub-message while decoded, by cases. -/
+theorem optDecO_cases (S : SubO (GF := GF) W) (p : Loc) (o : Option W.C) :
+    optDecO S p o ⊢ ⌜o = none ∧ p = null⌝ ∨ ∃ x, ⌜o = some x ∧ p ≠ null⌝ ∗ S.decSt p x := by
+  cases o with
+  | none => unfold optDecO; iintro %h; ileft; ipureintro; exact ⟨rfl, h⟩
+  | some x =>
+    unfold optDecO
+    iintro ⟨%hn, H⟩
+    iright; iexists x
+    isplitr
+    · ipureintro; exact ⟨rfl, hn⟩
+    iexact H
+
+open Iris.ProofMode in
+theorem optDecO_some (S : SubO (GF := GF) W) (p : Loc) (x : W.C) (hn : p ≠ null) :
+    S.decSt p x ⊢ optDecO S p (some x) := by
+  unfold optDecO
+  iintro H
+  isplitr
+  · ipureintro; exact hn
+  iexact H
+
+open Iris.ProofMode in
+theorem optDecO_merge_right_none (S : SubO (GF := GF) W) (m : W.C → W.C → W.C) (e : W.C) (a : Option W.C)
+    (p : Loc) : optDecO S p a ⊢ optDecO S p (mergeOptF m e a none) := by
+  unfold mergeOptF; iintro H; iexact H
+
+open Iris.ProofMode in
+theorem optDecO_merge_none (S : SubO (GF := GF) W) (m : W.C → W.C → W.C) (e s : W.C) (p : Loc)
+    (h : p ≠ null) : S.decSt p (m e s) ⊢ optDecO S p (mergeOptF m e none (some s)) := by
+  simp only [mergeOptF, Option.getD_none]
+  unfold optDecO
+  iintro H
+  isplitr
+  · ipureintro; exact h
+  iexact H
+
+open Iris.ProofMode in
+theorem optDecO_merge_some (S : SubO (GF := GF) W) (m : W.C → W.C → W.C) (e x s : W.C) (p : Loc)
+    (h : p ≠ null) : S.decSt p (m x s) ⊢ optDecO S p (mergeOptF m e (some x) (some s)) := by
+  simp only [mergeOptF, Option.getD_some]
+  unfold optDecO
+  iintro H
+  isplitr
+  · ipureintro; exact h
+  iexact H
+
+theorem ite_neg_ent {C : Type} (P : C → IProp GF) {c : Prop} {inst : Decidable c} {a b : C} (h : ¬ c) :
+    P (@ite _ c inst a b) ⊢ P b := by
+  rw [if_neg h]; try exact Iris.BI.BIBase.Entails.rfl
 
 /-! ### The carrier -/
 
