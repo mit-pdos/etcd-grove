@@ -15104,3 +15104,31 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   stronger for every caller (the old forms are corollaries; callers changed by one lemma application).
 - **Decision.** json-member worker (session 94365971), 2026-12-04, as proposed on #85 7413735027 (no reply
   yet); no trusted text changes.
+
+## 2026-12-04 — the total `Member.JSONModelUnmarshal` spec, the stuck case a premise (json-member2)
+
+- **Specs** (internal, untrusted). `membership.Member.JSONModelUnmarshal.spec`, `membership.jdec_Member.spec`,
+  `membership.jdecMember_Member.spec` (replaced in place), `membership.jdec_S_string.spec` (now a conjunction: `.1` the
+  old subset triple, which `jdecMember_ConfigChangeContext` keeps using, `.2` the total one), the new
+  `membership.jsonSetErr.spec`, and `encoding.json.UnmarshalMemberPtrPtr.spec` (its caller).
+- **Defect.** The `Member` specs covered only `memDecode`'s subset (compact JSON, plain printable-ASCII strings, distinct
+  exact keys): the backend's bytes (`memberJson`: escapes, non-ASCII) are outside it, so B3 cannot use them.
+- **Evidence.** jsongen's `jdec_S_string` calls `jsoncodec.Stuck()` on a non-empty array into a non-nil slice: a repeated
+  URL key (`{"peerURLs":[],"peerURLs":["a"]}`, `{"peerURLs":["a"],"PeerURLs":["b"]}`) reaches it on valid JSON. So no spec
+  is "an error or a member for any bytes"; the owner's ruling (2026-12-04): the stuck case is a premise, not a model change.
+- **Change (before → after).**
+  - Before (`Member.JSONModelUnmarshal`): `v`'s URL lists nil, `memDecode (memberM0 v) bs = some m` ⇒
+    `{{ data ↦*{dq} bs ∗ p ↦ v }} … {{ RET #nil; data ↦*{dq} bs ∗ memDecPost p m }}`.
+  - After: `v`'s URL lists nil, `memNoStuck (memberM0 v) bs` (valid bytes do not get the pure decoder `memRunT` stuck) ⇒
+    `{{ isPkgInit membership ∗ data ↦*{dq} bs ∗ p ↦ v }} … {{ err, RET #err; data ↦*{dq} bs ∗
+    ((⌜¬ memValid bs ∧ err ≠ nil⌝ ∗ p ↦ v) ∨ (⌜memValid bs⌝ ∗ ∃ st, ⌜memRunT (memberM0 v) bs = some st ∧
+    (err = nil ↔ st.err = false)⌝ ∗ memDecPostT p st)) }}`. `memRunT` (`JsonDecMemberT.lean`) transcribes
+    `jdec_Member`/`jdecMember_Member`/`jdec_S_string` over the helpers' pure forms; `memDecPostT` adds the URL lists'
+    nil-ness (`st.peerNil → PeerURLs = nil`, B3 option (b)). `isPkgInit membership` is new: `jdecMember_Member` calls
+    `jsoncodec.FoldEq`, whose spec needs `isPkgInit strings`.
+  - `jdec_Member`/`jdecMember_Member`/`jdec_S_string.2`: over `decMember`/`memMember`/`decStrs` (`= some (st', k)`), from
+    `memOwnT p st ∗ errOwn e er` to `memOwnT p st' ∗ errOwn e st'.err` (the error slot owned: `jsonSetErr` writes it).
+  - `UnmarshalMemberPtrPtr`: premise `memDecode … = some mm` → `memDecodeT (memberM0 v) bs = some st` and
+    `isNullB bs = false` (`null` takes the model's nil route, not the method); pre gains `isPkgInit membership`; post
+    `memDecPost l mm` → `memDecPostT l st`.
+- **Decision.** The owner (session 94365971's brief, 2026-12-04): premise, not model change; internal specs.

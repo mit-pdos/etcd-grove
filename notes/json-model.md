@@ -206,3 +206,34 @@ wraps below 9: the model's documented `max >= 9`); `Valid`'s first conjunct is o
   memDecPost' p st ∗ ⌜(err = nil) ↔ e = false⌝`, where `memDecPost'` adds the URL lists' nil-ness
   (`st.peerNil → PeerURLs = nil`, B3 option (b)). Callers: `UnmarshalMemberPtrPtr` (premise `memDecode … = some mm`
   implies the new premise and `e = false` via `memDecodeT_of_memDecode`), `member_elemOk`.
+
+## Status (json-member2, 2026-12-04, branch `json-member2/2026-12-04`)
+
+The total `membership.Member.JSONModelUnmarshal` spec is proved (ledger 2026-12-04, "the total
+`Member.JSONModelUnmarshal` spec, the stuck case a premise"). The owner ruled that the model's one stuck
+case, `jdec_S_string` on a non-empty array into a non-nil slice (a repeated `peerURLs`/`clientURLs` key,
+exact or case-folded), is a premise (`memNoStuck`), not a model change.
+
+- `JsonDecMemberT.lean`: the pure decoder. It is fuel-based and transcribes `jdec_Member`,
+  `jdecMember_Member` and `jdec_S_string` over the helpers' pure forms (`jAt`, `jEnd`, `jEmpty`, `jNext`,
+  `jMem`, `jStr`, `jBool`, `jUint`).
+  - `memRunT m0 bs : Option MemSt` (a `MemSt` holds the member, the two URL nil flags and the error flag).
+  - `memDecodeT` adds `memValid` and no error.
+  - `memOwnT`/`memDecPostT` record the URL slices' nil-ness.
+  - `JsonDecMemberTSpecs.lean` restates the helpers' specs at the pure forms.
+- `jsonSetErr.spec` is new.
+- `jdec_S_string.spec` is `.1 ∧ .2`:
+  - `.1` is the old subset triple, which `ConfigChangeContext`'s decoder still uses.
+  - `.2` is total.
+- `jdecMember_Member`/`jdec_Member` are total, over `memMember`/`decMember`.
+- The method's post:
+  - invalid bytes give an error and `*p` untouched;
+  - otherwise `*p` is in `memRunT`'s state, with `err = nil` iff that state's flag is unset.
+- `UnmarshalMemberPtrPtr`:
+  - premises `memDecodeT (memberM0 v) bs = some st` and `isNullB bs = false`;
+  - pre `+ isPkgInit membership`;
+  - post `memDecPostT l st`;
+  - `memberJ`/`member_elemOk` follow it, and `jsonValid_of_memValid` bridges the two validity notions.
+
+Left: `ConfigChangeContext`'s decoder is still on the subset form (`jdec_S_string.1`). B3
+(`notes/recover-proof.md`, "B3 after the total spec") is next.

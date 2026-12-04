@@ -2,8 +2,8 @@
 `json.Unmarshal` into a `**membership.Member` (`Spec/encoding/json/UnmarshalMemberPtrPtr.lean`): the
 encoding/json model's `Unmarshal` (proved, `Codec/Unmarshal`) takes the element dispatch's pointer
 route for a `**Member` (`*Member` has the generated methods), under the contract `memberJ` (a `*Member`
-holding a `Member` with nil URL slices, bytes `memDecode` decodes from it), which `*Member`'s
-`JSONModelScan` and `JSONModelUnmarshal` meet (`elemOk`).
+holding a `Member` with nil URL slices, bytes `memDecodeT` decodes from it without error), which
+`*Member`'s `JSONModelScan` and total `JSONModelUnmarshal` meet (`elemOk`, given `isPkgInit membership`).
 -/
 module
 
@@ -35,31 +35,47 @@ variable [mem_sem : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumpti
 
 open go_etcd_io.etcd.server.v3.etcdserver.api in
 /-- The codec contract of decoding into a `*Member`: a `*Member` `l` holding a `Member` with nil URL
-slices, bytes that decode from it to `m`; the outcome `Ψ true` once `*l` holds `m`. -/
+slices, bytes that decode from it without error to `st`; the outcome `Ψ true` once `*l` holds `st`. -/
 def membership.memberJ : models_lab.jsoncodec.JsonCodec GF :=
   { enc := fun _ _ => iprop(False)
-    dec := fun bs ptr Ψ => iprop(∃ (l : Loc) (v : membership.Member) (m : apply.MemberM),
+    dec := fun bs ptr Ψ => iprop(∃ (l : Loc) (v : membership.Member) (st : membership.MemSt),
       ⌜ptr = interface.mkOk (go.GoType.PointerType membership.Member.ty) #l ∧
         v.RaftAttributes'.PeerURLs' = slice.nil ∧ v.Attributes'.ClientURLs' = slice.nil ∧
-        membership.memDecode (membership.memberM0 v) bs = some m⌝ ∗
-      l ↦ v ∗ (membership.memDecPost l m -∗ Ψ true)) }
+        membership.memDecodeT (membership.memberM0 v) bs = some st⌝ ∗
+      l ↦ v ∗ (membership.memDecPostT l st -∗ Ψ true)) }
 
-/-- Bytes the scanner takes whole are valid to the codec's `jsonValid`. -/
-theorem membership.memValid_of_scanL (bs : List w8) (h : JsonScan.scanL bs true = (0, bs.length))
+/-- Bytes `Valid` accepts are valid to the codec's `jsonValid`. -/
+theorem membership.jsonValid_of_memValid (bs : List w8) (h : membership.memValid bs)
     (hl : bs.length < 2 ^ 63) : models_lab.jsoncodec.jsonValid JsonScan.scanF bs := by
-  unfold models_lab.jsoncodec.jsonValid JsonScan.scanF
-  rw [h]
-  have hu : uint.nat (W64 (bs.length : Int)) = bs.length := by word
-  refine ⟨rfl, by rw [hu]; exact Nat.le_refl _, ?_⟩
-  rw [hu, List.drop_length]; intro c hc; cases hc
+  obtain ⟨h1, h2⟩ := h
+  have hle := JsonScan.scanL_le bs true
+  have hu : uint.nat (W64 ((JsonScan.scanL bs true).2 : Int)) = (JsonScan.scanL bs true).2 := by word
+  unfold models_lab.jsoncodec.jsonValid
+  refine ⟨h1, ?_, ?_⟩
+  · simp only [JsonScan.scanF]; rw [hu]; exact hle
+  · simp only [JsonScan.scanF]; rw [hu]
+    intro c hc
+    unfold JsonScan.skipEnd at h2
+    have hpre := List.takeWhile_prefix JsonScan.spB (l := bs.drop (JsonScan.scanL bs true).2)
+    have heq : (bs.drop (JsonScan.scanL bs true).2).takeWhile JsonScan.spB =
+        bs.drop (JsonScan.scanL bs true).2 :=
+      hpre.eq_of_length (by rw [List.length_drop]; omega)
+    rw [← heq] at hc
+    have := JsonScan.mem_takeWhile' JsonScan.spB _ c hc
+    revert this
+    unfold models_lab.jsoncodec.spaceB JsonScan.spB
+    intro this
+    exact this
 
 open go_etcd_io.etcd.server.v3.etcdserver.api in
 /-- `*Member`'s generated methods meet `memberJ` at every `*Member`. -/
 theorem membership.member_elemOk
     (wp_method : membership.Member.JSONModelUnmarshal.spec (GF := GF) (hG := hG))
     (wp_scan : membership.Member.JSONModelScan.spec (GF := GF) (hG := hG)) :
-    ⊢ _root_.Perennial.encoding.json.elemOk (GF := GF) membership.memberJ JsonScan.scanF
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ⊢
+      _root_.Perennial.encoding.json.elemOk (GF := GF) membership.memberJ JsonScan.scanF
       membership.Member.ty := by
+  iintro #Hpkg
   unfold _root_.Perennial.encoding.json.elemOk
   imodintro
   isplitl
@@ -75,26 +91,32 @@ theorem membership.member_elemOk
     unfold _root_.Perennial.encoding.json.unmarshalAt
     iintro %data %dq %bs %Ψ %Φ Hd Hdec Hk
     unfold membership.memberJ; dsimp only
-    icases Hdec with ⟨%l', %v, %m, %Hj, Hl, Hpost⟩
+    icases Hdec with ⟨%l', %v, %st, %Hj, Hl, Hpost⟩
     obtain ⟨hptr, hpu, hcu, hdec⟩ := Hj
     have hll : l' = l := by
       simp only [interface.mkOk] at hptr
       exact (go.IntoValInj.intoVal_inj (by simpa using hptr)).symm
     subst hll
-    have hscan := (membership.memDecode_some hdec).1
+    obtain ⟨hval, hrun, herr⟩ := membership.memDecodeT_some hdec
+    have hns : membership.memNoStuck (membership.memberM0 v) bs := fun _ => by rw [hrun]; rfl
     ihave %Hlen := ownSlice_len $$ Hd
     have hl63 : bs.length < 2 ^ 63 := by
       have := Hlen.1; have := Hlen.2
       have : sint.nat data.len < 2 ^ 63 := by word
       omega
-    wp_apply (wp_method l' data dq bs l' v m hpu hcu hdec) $$ [$Hd $Hl] as ⟨Hd, Hres⟩
+    wp_apply (wp_method l' data dq bs l' v hpu hcu hns) $$ [$Hpkg $Hd $Hl] as %err ⟨Hd, Hres⟩
+    icases Hres with (⟨%Hbad, -⟩ | ⟨-, %st', %Hst, Hres⟩)
+    · exact absurd hval Hbad.1
+    obtain ⟨hst', herr'⟩ := Hst
+    rw [hrun, Option.some.injEq] at hst'
+    subst hst'
     iapply Hk $$ Hd
     ileft
     isplitr
-    · ipureintro; exact membership.memValid_of_scanL bs hscan hl63
+    · ipureintro; exact membership.jsonValid_of_memValid bs hval hl63
     iexists true
     isplitr
-    · ipureintro; simp
+    · ipureintro; exact ⟨fun _ => rfl, fun _ => herr'.mpr herr⟩
     iapply Hpost $$ Hres
 
 open go_etcd_io.etcd.server.v3.etcdserver.api in
@@ -103,26 +125,26 @@ theorem encoding.json.UnmarshalMemberPtrPtr.wp_proof
     (wp_method : membership.Member.JSONModelUnmarshal.spec (GF := GF) (hG := hG))
     (wp_scan : membership.Member.JSONModelScan.spec (GF := GF) (hG := hG)) :
     encoding.json.UnmarshalMemberPtrPtr.spec (GF := GF) (hG := hG) := by
-  intro sl dq bs q l v mm hpu hcu hdec
-  obtain ⟨hscan, ms, r, -, hobj, -, -⟩ := membership.memDecode_some hdec
+  intro sl dq bs q l v st hpu hcu hdec hnull
+  obtain ⟨hval, -, -⟩ := membership.memDecodeT_some hdec
   wp_start_folded as ⟨Hsl, Hq, Hl⟩
+  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
+  · iPkgInit
   ihave %Hlnn := typedPointsto_not_null _ _ _ $$ Hl
   ihave %Hlen := ownSlice_len $$ Hsl
   have hl63 : bs.length < 2 ^ 63 := by
     have := Hlen.1; have := Hlen.2
     have : sint.nat sl.len < 2 ^ 63 := by word
     omega
-  have hvalid := membership.memValid_of_scanL bs hscan hl63
+  have hvalid := membership.jsonValid_of_memValid bs hval hl63
   have hT : go.typeSetContains (go.GoType.PointerType membership.Member.ty)
       _root_.Perennial.encoding.json.modelElem.ty = true := by go_type_set
   have hid : go.identByName (go.GoType.PointerType membership.Member.ty) = true := by
     simp [go.identByName, membership.Member.ty]
-  have hnull : _root_.Perennial.encoding.json.isNullB bs = false := by
-    rw [← hobj]; exact _root_.Perennial.encoding.json.isNullB_brace _
-  ihave Hok := membership.member_elemOk wp_method wp_scan
+  ihave Hok := membership.member_elemOk wp_method wp_scan $$ Hpkg
   wp_apply (wp_Unmarshal.2 membership.memberJ JsonScan.scanF (V := membership.Member)
       (T := membership.Member.ty) q l sl dq bs
-      (fun p ok => iprop(⌜p = l ∧ ok = true⌝ ∗ membership.memDecPost l mm)) hT hid
+      (fun p ok => iprop(⌜p = l ∧ ok = true⌝ ∗ membership.memDecPostT l st)) hT hid
       _root_.Perennial.encoding.json.scanNonSpace_scanF)
     $$ [Hsl Hq Hl Hok] as %err ⟨Hsl, Hret⟩
   · iframe
@@ -131,7 +153,7 @@ theorem encoding.json.UnmarshalMemberPtrPtr.wp_proof
     unfold membership.memberJ; dsimp only
     isplitl [Hok]
     · iexact Hok
-    iexists l, v, mm
+    iexists l, v, st
     iframe Hl
     isplitr
     · ipureintro; exact ⟨rfl, hpu, hcu, hdec⟩
