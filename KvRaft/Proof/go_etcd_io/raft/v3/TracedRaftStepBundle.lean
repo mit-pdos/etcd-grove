@@ -271,10 +271,17 @@ local macro "path" L:term:max hp:term:max hh:term:max : tactic => `(tactic|
   exact $L γ md c r id s m ents sn ctx rs γd Λ bt $hp htr hpv hcq hty hwf hloc' $hh hto hT hmT hok hfit hlrn
     hdom hnpc hsh (fun _ => hrb))
 
+set_option hygiene false in
+/-- (2026-12-04, raft boot-pending route (A)) `path` for a lemma over `stepBundle_traced.onMT`, with the
+step's configuration tie. -/
+local macro "pathT" L:term:max hp:term:max hh:term:max : tactic => `(tactic|
+  exact $L γ md c r id s m ents sn ctx rs γd Λ bt $hp htie htr hpv hcq hty hwf hloc' $hh hto hT hmT hok hfit
+    hlrn hdom hnpc hsh (fun _ => hrb))
+
 /-- **`raft.Step`'s resources from the capability, on every path** (see the file header). -/
 theorem stepBundle_traced : stepBundle_traced.statement (GF := GF) (hG := hG) := by
-  intro γ md c r id s m ents sn ctx rs γd Λ bt htr hpv hcq hty2 hwf hloc hapT hto hT hmT hok hfit hlrn hdom
-    hnpc hsh hbatch hnode
+  intro γ md c r id s m ents sn ctx rs γd Λ bt htie htr hpv hcq hty2 hwf hloc hapT hto hT hmT hok hfit hlrn
+    hdom hnpc hsh hbatch hnode
   rcases hty2 with hty | hack
   rotate_left
   · -- a storage acknowledgement
@@ -362,7 +369,7 @@ theorem stepBundle_traced : stepBundle_traced.statement (GF := GF) (hG := hG) :=
         cases hrej : m.Reject'
         · obtain ⟨hpok, hpdom, hfrom⟩ := hnode
           have hfp := hfrom h
-          path stepBundle_traced_leadAcc ⟨h, hrej, hteq, hr, hfp, by rw [hpdom]; exact hfp, hpok⟩ hh
+          pathT stepBundle_traced_leadAcc ⟨h, hrej, hteq, hr, hfp, by rw [hpdom]; exact hfp, hpok⟩ hh
         · path stepBundle_traced_leadRespNA ⟨hteq, hr, .inl ⟨h, hrej⟩⟩ hh
       | preCandidate => exact absurd hr hnpc
     · path stepBundle_traced_utResp ⟨.inl h, hgt⟩ hh
@@ -412,7 +419,7 @@ theorem stepBundle_traced : stepBundle_traced.statement (GF := GF) (hG := hG) :=
         path stepBundle_traced_ignResp ⟨hteq, .voteResp, hmty, .inr (.inr rfl), .inr (.inr ⟨hr, rfl⟩)⟩ hh
       | candidate =>
         by_cases hq : JQuorum c (granted (recordVote s.votes m.From' (!m.Reject')))
-        · path stepBundle_traced_candVoteRespWon ⟨h, hteq, hr, hq⟩ hh
+        · pathT stepBundle_traced_candVoteRespWon ⟨h, hteq, hr, hq⟩ hh
         · by_cases hl : JLost c (recordVote s.votes m.From' (!m.Reject'))
           · path stepBundle_traced_candVoteRespLost ⟨h, hteq, hr, hq, hl⟩ hh
           · path stepBundle_traced_candVoteRespPending ⟨h, hteq, hr, hq, hl⟩ hh
@@ -426,12 +433,12 @@ statement has neither). -/
 theorem stepBundle_traced.on_of_statement (h : stepBundle_traced.statement (GF := GF) (hG := hG))
     {Path : NState → MessageM → Prop}
     (hP : ∀ s m, Path s m → StepNodeOk s m ∧ m.Type' ≠ MsgProp ∧ (m.Type' = MsgUnreachable → m.Term' = W64 0)) :
-    stepBundle_traced.on (GF := GF) (hG := hG) Path := by
-  intro γ md c r id s m ents sn ctx rs γd Λ bt hp htr hpv hcq hty hwf hloc _ hto hT hmT hok hfit hlrn hdom
+    stepBundle_traced.onT (GF := GF) (hG := hG) Path := by
+  intro γ md c r id s m ents sn ctx rs γd Λ bt hp htie htr hpv hcq hty hwf hloc _ hto hT hmT hok hfit hlrn hdom
     hnpc hsh _
   obtain ⟨hn, hnp, hu⟩ := hP s m hp
   have hna : ¬ AckTy m.Type' := fun ha => ackTy_not_stepEndTy ha hty
-  exact h γ md c r id s m ents sn ctx rs γd Λ bt htr hpv hcq (.inl hty) hwf
+  exact h γ md c r id s m ents sn ctx rs γd Λ bt htie htr hpv hcq (.inl hty) hwf
     (fun h' => by
       rcases h' with h' | h' | h' | h' | h'
       · exact hloc (.inl h')
@@ -448,12 +455,12 @@ theorem stepBundle_traced.onG_of_statement (h : stepBundle_traced.statement (GF 
     (hP : ∀ γ ents s m, Path γ ents s m → StepNodeOk s m ∧
       (m.Type' = MsgProp → ents ≠ [] ∧ ∀ e ∈ ents, e.Type' = EntryNormal) ∧
       (m.Type' = MsgUnreachable → m.Term' = W64 0)) :
-    stepBundle_traced.onG (GF := GF) (hG := hG) Path := by
-  intro γ md c r id s m ents sn ctx rs γd Λ bt hp htr hpv hcq hty hwf hloc _ hto hT hmT hok hfit hlrn hdom
+    stepBundle_traced.onGT (GF := GF) (hG := hG) Path := by
+  intro γ md c r id s m ents sn ctx rs γd Λ bt hp htie htr hpv hcq hty hwf hloc _ hto hT hmT hok hfit hlrn hdom
     hnpc hsh _
   obtain ⟨hn, hb, hu⟩ := hP γ ents s m hp
   have hna : ¬ AckTy m.Type' := fun ha => ackTy_not_stepEndTy ha hty
-  exact h γ md c r id s m ents sn ctx rs γd Λ bt htr hpv hcq (.inl hty) hwf
+  exact h γ md c r id s m ents sn ctx rs γd Λ bt htie htr hpv hcq (.inl hty) hwf
     (fun h' => by
       rcases h' with h' | h' | h' | h' | h'
       · exact hloc (.inl h')
@@ -539,7 +546,7 @@ abbrev raft.Step.tracedTriple : Prop :=
      m.To' = id ∧ m.Term' ≠ W64 0 ∧ m.From' ≠ W64 0 ∧ m.From' ≠ id) →
   RestMsgOk s m ents ctx →
   NStateWf s →
-  md.Pre m ents s →
+  md.Pre c m ents s →
   (m.Type' = MsgSnap → s.gh.ns = false) →
   -- the traced bundle's premises (`stepBundle_traced.statement`'s but `NStateWf s`, above)
   s.gh.tr = some γd →
@@ -653,7 +660,7 @@ theorem raft.Step.traced (h : raft.Step.spec (GF := GF) (hG := hG))
           isMessageC γ (absMsg ty m ents ctx))) ∗
       TrNoSnap s.gh.tr s.logst : IProp GF) $$ [Hcap Htok]
   · iframe Hcap Htok Hmc Hnosnap
-  imod hb γ md c r id s m ents sn ctx rs γd Λ bt htr hpv hcq hty Hwf hloc hapT hto hT hmT hok hfit hlrn hdom
+  imod hb γ md c r id s m ents sn ctx rs γd Λ bt Hpre.tie htr hpv hcq hty Hwf hloc hapT hto hT hmT hok hfit hlrn hdom
     hnpc hsh hbatch hnode $$ Hb with ⟨%R, HG, Hgates, Hclose⟩
   have hne := stepTrTy_ne hty
   iapply h c md γ r id s ml m ents ctx sn rs R

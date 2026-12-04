@@ -30,7 +30,6 @@ axiom Perennial.runtime.GOARCH_amd64
 axiom Perennial.runtime.GOOS_linux
 axiom Perennial.runtime.initFuncsOk
 axiom WithRequireLeader.wp_proof
-axiom apply.memberEnc_id_learner
 axiom auth.NewAuthStore.wp_proof
 axiom auth.authStore.AuthInfoFromTLS.wp_proof
 axiom auth.newTokenProviderJWT.wp_proof
@@ -97,8 +96,6 @@ axiom lease.Lease.expired.wp_proof
 axiom membership.RaftCluster.Recover.wp_proof
 axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
-axiom membership.membersOfBk_empty
-axiom membership.membersOf_decode
 axiom os.Getpagesize.wp_proof
 axiom pbAuthenticateRequestT_reg
 axiom pbAuthenticateResponseT_reg
@@ -112,7 +109,7 @@ axiom pbRangeRequestT_reg
 axiom pbRangeResponseT_reg
 axiom pbTxnRequestT_reg
 axiom pbTxnResponseT_reg
-axiom pbutil.MustUnmarshalMessage.wp_proofIRR
+axiom pbutil.MustUnmarshalMessage.wp_proof
 axiom probing.NewProber.wp_proof
 axiom promSrvMetrics
 axiom prometheus.CounterVec.WithLabelValues.wp_proof
@@ -159,7 +156,7 @@ axiom v3alarm.NewAlarmStore.wp_proof
 axiom withVersion.wp_proof
 axiom zap.Stack.wp_proof
 opaque apply.backendUnderQuota
-opaque apply.memberEnc
+opaque apply.irrDecodeRest
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
@@ -187,7 +184,6 @@ opaque http.urlOf
 opaque io.pipeW
 opaque lease.leasesNoExpiry
 opaque leasePeersOk
-opaque membership.membersOf
 opaque membership.peerURLsOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

@@ -437,7 +437,7 @@ theorem raftNode_of_RestartNode
   have hcfgv : srvCfgOk γw.node.cfg (rnGhost γw (A₀.take σ.b))
       ⟨min A₀.length σ.commit, Membership.simple γr.cfg⟩ := by
     rw [hghost, Hwnode]
-    exact ⟨Nat.min_le_left _ _,
+    exact ⟨Nat.min_le_left _ _, rfl,
       ⟨γr.cfg, rfl, fun _ h => h, fun _ h1 h2 => absurd h1 h2, H0, Hsz⟩⟩
   ihave ⟨Hloop, Happly⟩ := rnToks_of_restart γw (A₀.take σ.b) σ.hs S
       ⟨min A₀.length σ.commit, Membership.simple γr.cfg⟩ Hwpre hidx (by rw [Hwc0]; exact Nat.le_refl _)

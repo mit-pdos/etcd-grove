@@ -39,6 +39,8 @@ abbrev raft.tickElection.untracedTriple : Prop :=
   -- (2026-10-14, stage B7 part 2) in either ghost mode (`raft.Step.spec`'s); in the dynamic one
   -- a pre-candidate's campaign guard (`GMode.Guard`; until 2026-10-25 no pre-candidate)
   md.Guard s →
+  -- (2026-12-04, raft boot-pending route (A)) the configuration tie (`raft.tickElection.spec`'s)
+  md.Tie c s →
   -- (2026-11-09, Q8 stage 0 of `notes/trace-validation-plan.md`) an untraced node: its trace
   -- hooks see a nil logger (`TraceLoggerOkS`)
   s.gh.tr = none →
@@ -58,12 +60,12 @@ abbrev raft.tickElection.untracedTriple : Prop :=
 closing wand from the struct's nil logger (`stepBundle_none`). -/
 theorem raft.tickElection.untraced (h : raft.tickElection.spec (GF := GF) (hG := hG)) :
     raft.tickElection.untracedTriple (GF := GF) (hG := hG) := by
-  intro c md γ r id s Hterm Htc Hwf Hfla Hpc htr
+  intro c md γ r id s Hterm Htc Hwf Hfla Hpc Htie htr
   iintro %Φ ⟨#Hinit, Hphys, Hghost⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
   ihave ⟨Hgates, Hclose⟩ := stepBundle_none (GF := GF) γ md c r id s (tickMsg MsgHup id) [] none [] [] tl
     htr Htlok $$ Htl
-  iapply h c md γ r id s (untracedR γ md c id s) (fun _ => iprop(emp)) Hterm Htc Hwf Hfla Hpc
+  iapply h c md γ r id s (untracedR γ md c id s) (fun _ => iprop(emp)) Hterm Htc Hwf Hfla Hpc Htie
     $$ [Hphys Hghost Hgates Hclose]
   · iframe Hinit Hphys Hghost Hgates Hclose
     iempintro
@@ -82,6 +84,8 @@ abbrev raft.tickHeartbeat.untracedTriple : Prop :=
   -- (2026-10-14, stage B7 part 2) in either ghost mode (`raft.Step.spec`'s)
   -- (2026-10-25, T-M M2b) a pre-candidate's campaign guard (until then no pre-candidate)
   md.Guard s →
+  -- (2026-12-04, raft boot-pending route (A)) the configuration tie (`raft.tickHeartbeat.spec`'s)
+  md.Tie c s →
   -- (2026-11-09, Q8 stage 0 of `notes/trace-validation-plan.md`) an untraced node: its trace
   -- hooks see a nil logger (`TraceLoggerOkS`)
   s.gh.tr = none →
@@ -102,10 +106,10 @@ heartbeat's at the state the first part left, whose trace mode is the node's: `s
 caller's `emp` throughout. -/
 theorem raft.tickHeartbeat.untraced (h : raft.tickHeartbeat.spec (GF := GF) (hG := hG)) :
     raft.tickHeartbeat.untracedTriple (GF := GF) (hG := hG) := by
-  intro c md γ r id s Hwf Hpc htr
+  intro c md γ r id s Hwf Hpc Htie htr
   iintro %Φ ⟨#Hinit, Hphys, Hghost⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
-  iapply h c md γ r id s (untracedR γ md c id s) (fun _ => iprop(emp)) (fun _ => iprop(emp)) Hwf Hpc
+  iapply h c md γ r id s (untracedR γ md c id s) (fun _ => iprop(emp)) (fun _ => iprop(emp)) Hwf Hpc Htie
     $$ [Hphys Hghost]
   · iframe Hinit Hphys Hghost
     isplitr

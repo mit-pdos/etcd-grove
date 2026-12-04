@@ -97,7 +97,7 @@ def membership.memOwn (p : Loc) (r : membership.CcM) (seen : List GoString) : IP
 open go_etcd_io.etcd.server.v3.etcdserver.api in
 /-- The start of a decoding into the `Member` `v` (its URL lists nil). -/
 def membership.memberM0 (v : membership.Member) : apply.MemberM :=
-  ⟨v.ID', [], v.RaftAttributes'.IsLearner', v.Attributes'.Name', []⟩
+  ⟨v.ID', [], v.RaftAttributes'.IsLearner', v.Attributes'.Name', [], true⟩
 
 include sem package_sem in
 open go_etcd_io.etcd.server.v3.etcdserver.api in

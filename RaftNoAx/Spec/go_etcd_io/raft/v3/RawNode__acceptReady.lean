@@ -87,14 +87,16 @@ abbrev RawNode.acceptReady.spec : Prop :=
       -- cleared
       -- (antithesis parity B1) over `RState`: `s`'s reading at some ghost prefix `fp`, the outbox and
       -- the read states cleared
-      "Hrn" ∷ (∃ fp : List EntryM, ownRawNodeAt γ rn id
+      -- (session bp6) and some ghost configuration `gc` (`toRState`'s fourth argument), the tracker's in
+      -- the scope
+      "Hrn" ∷ (∃ (fp : List EntryM) (gc : CCState), ownRawNodeAt γ rn id
         { rs with delivered := rs.delivered ++ ce, unpersisted := es, steps := steps,
                   outlb := 0, unst := false, phs := phsNext rs.phs h, psnap := false,
                   slent := L, dur := readyDurable rs.dur (phsNext rs.phs h) L es,
                   role := roleAfter rs.role ss }
-        { toRState rs fp s with
+        { toRState rs fp s gc with
             p := { toPState s with outbox := [], rd := { (toPState s).rd with states := [] } } }
-        qs' ip' sc) ∗
+        qs' ip' sc ∗ ⌜∀ md, sc = some md → gc = rs.cfg⌝) ∗
       -- (2026-11-11, slice 28n) the handed-out messages' tokens (`readyTok`: nothing untraced; the
       -- `Ready` line's `recvTokOf` traced, `trCap_fire_ready`)
       "Htoks" ∷ ([∗list] q ∈ ms, readyTok γ q.st) ∗

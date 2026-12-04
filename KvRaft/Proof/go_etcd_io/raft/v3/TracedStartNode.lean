@@ -699,7 +699,9 @@ private theorem wp_StartNode_impl
         iframe Hcap1 Hcam
         isplitr
         · ipureintro; exact ⟨Nat.le_refl _, fun h => absurd h (Nat.lt_irrefl _)⟩
-        iapply cfgKeepIn_le _ _ _ _ (Nat.le_refl _)
+        isplitl []
+        · iapply cfgKeepIn_le _ _ _ _ (Nat.le_refl _)
+        ipureintro; intro h; cases h
       iexists _; iexact Hbw
     itrivial
   iapply HΦ
@@ -774,7 +776,7 @@ private theorem wp_StartNode_impl
       iframe Hcap2 Hcamlb
       iexists _
       iframe Hccq1 Hccq2
-    unfold confAtU
+    unfold EtcdGrove.confView EtcdGrove.confAt confAtU; ileft
     iexists [], ∅
     isplitr; · ihave H := isCommittedLogLb_nil_impl (GF := GF) γ; iExactEq H; rfl
     isplitr; · iapply decLb_empty

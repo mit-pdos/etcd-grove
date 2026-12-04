@@ -63,7 +63,6 @@ axiom WithRequireLeader.wp_proof
 axiom addrClaim
 axiom addrUnclaimed
 axiom apimeta.GetItemsPtr.wp_proof
-axiom apply.memberEnc_id_learner
 axiom appslisters.wp_Errorf_labelArgs
 axiom appsv1.DaemonSet.DeepCopyObject.wp_proof
 axiom appsv1.Resource.wp_proof
@@ -185,8 +184,6 @@ axiom leasehttp.RenewHTTP.wp_proof
 axiom membership.RaftCluster.Recover.wp_proof
 axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
-axiom membership.membersOfBk_empty
-axiom membership.membersOf_decode
 axiom meta.SetList.wp_proof_objList
 axiom metrics.NewEtcdMetricsTracker.wp_proof
 axiom metrics.OperationLatencyTracker.Record.wp_proof
@@ -233,7 +230,7 @@ axiom pbStringValueST_reqReg
 axiom pbStringValueT_reqReg
 axiom pbTxnRequestT_reg
 axiom pbTxnResponseT_reg
-axiom pbutil.MustUnmarshalMessage.wp_proofIRR
+axiom pbutil.MustUnmarshalMessage.wp_proof
 axiom probing.NewHandler.wp_proof
 axiom probing.NewProber.wp_proof
 axiom promSrvMetrics
@@ -334,7 +331,7 @@ opaque Perennial.net.http.godebugHttpmuxgo121
 opaque Perennial.raxos.msg.clientMI
 opaque Perennial.raxos.msg.replicaMI
 opaque apply.backendUnderQuota
-opaque apply.memberEnc
+opaque apply.irrDecodeRest
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
@@ -369,7 +366,6 @@ opaque k8sfeature.featureOnRaw
 opaque kmetrics.vecLabels
 opaque lease.leasesNoExpiry
 opaque leasePeersOk
-opaque membership.membersOf
 opaque membership.peerURLsOk
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode

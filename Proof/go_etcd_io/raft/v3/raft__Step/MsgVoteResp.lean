@@ -484,7 +484,7 @@ theorem wp_Step_MsgVoteResp {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (h
             unfold pvoteRespResult
             simp only [↓reduceIte]
             have Hrp : (rOf s g).p = toPState s := rfl
-            have Hrc : (rOf s g).cfg.cfg = c := hc
+            have Hrc : (rOf s g).cfg.cfg = c := BootFol.cfg_of hc (by rw [Hrole]; decide)
             refine .trans _ _ _ _ _ (StepR.recordVote (absMsg .voteResp m ents) (rOf s g) rfl Hto
               Hteq Hpr) ?_
             exact StepR.win _ (prvalsMatch pvs) ms Hpr (by rw [Hrc]; exact Hq) (Int.le_refl _) Hmt' Hms'

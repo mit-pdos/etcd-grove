@@ -76,7 +76,7 @@ axiom v3rpc.pbWatchResponseT_reg
 axiom withVersion.wp_proof
 axiom zap.Stack.wp_proof
 opaque apply.backendUnderQuota
-opaque apply.memberEnc
+opaque apply.irrDecodeRest
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcRepliesFit

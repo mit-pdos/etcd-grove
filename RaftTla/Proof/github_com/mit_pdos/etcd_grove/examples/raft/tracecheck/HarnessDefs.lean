@@ -143,7 +143,8 @@ def tcWorld (c : Loc) (W : TcW) : IProp GF :=
     c.[G.Cluster, go!"cfg"].[G.CConfig, go!"SnapshotEvery"] ↦□ W.cfg.SnapshotEvery' ∗
     ⌜Workload W.nv W.cfg ∧ 0 < sint.Z W.cfg.Tick' ∧ Cluster.trace W.cl = some W.γd ∧
       W.cl.snapLoc = (fun _ => none) ∧ BootLogFacts W.nv W.boot ∧ W.rs.length = W.nv ∧
-      receiptBound GF + W.cl.bootLen ≤ 2 ^ 61 ∧ W.cl.maxData = none⌝ ∗
+      receiptBound GF + W.cl.bootLen ≤ 2 ^ 61 ∧ W.cl.maxData = none ∧
+      W.cl.bootLen = W.boot.length⌝ ∗
     c.[G.Cluster, go!"stop"] ↦□ W.sc ∗ ownBroadcastChan W.sc W.γsc iprop(True) .Unknown ∗
     replicasRO c W.rs ∗
     ([∗list] i ↦ r ∈ W.rs, repNode W.cl r (W64 (i + 1))) ∗
@@ -157,6 +158,22 @@ def tcWorld (c : Loc) (W : TcW) : IProp GF :=
 
 instance tcWorld_persistent (c : Loc) (W : TcW) : Persistent (tcWorld (GF := GF) c W) := by
   unfold tcWorld; infer_instance
+
+/-- (2026-12-04, session bp9) **The harness's views are never boot-pending**: its membership `tcMem`
+is the whole bootstrap log's (`bootVoters_bootLog`, the voters distinct), which `bootPend` is not
+(`bootPend_not_full`). -/
+theorem tcWorld_notBootPend (c : Loc) (W : TcW) :
+    ⊢ tcWorld (GF := GF) c W ={⊤}=∗ ⌜∀ a, ¬ bootPend W.cl a (tcMem W.nv)⌝ := by
+  iintro #Hw
+  iunfold tcWorld at Hw
+  icases Hw with ⟨-, -, -, -, %Hpure, -, -, -, -, -, -, -, -, -, -, -, #Hclu, -, -, -, #Hboot⟩
+  obtain ⟨Hwl, -, -, -, Hbf, -, -, -, Hbl⟩ := Hpure
+  imod bootVoters_bootLog W.cl tcRaftN ⊤ (tcVoters W.nv) _ W.boot (fun _ _ => CoPset.mem_full)
+    Hbf Hbl.symm $$ Hclu Hboot with %Hv
+  imodintro; ipureintro
+  intro a
+  exact bootPend_not_full W.cl a _ Hv
+    (tcVoters_facts W.nv Hwl.2.2.2.2.2.2.2.1 Hwl.2.2.2.2.2.2.2.2).2.1
 
 end defs
 

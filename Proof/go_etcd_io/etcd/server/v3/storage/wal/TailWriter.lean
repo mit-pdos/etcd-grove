@@ -23,21 +23,21 @@ an append is the hard part** (any image mixing the old zeros and the new frames,
 to an image of the history: the encoding layer's prefix lemma).
 
 The contract (`wal.tailWriter`): `walTailW` is an `io.writerStreamP` with the guard `tailOk` (a prefix
-of the intended stream inside the preallocated size). Its proof: `(*os.File).Write` over a
-`WriteAt` whose attempts are the two steps above (the loop of `os.File.WriteAt.wp_proof_crash`,
-`Proof/os/Crash.lean`, with these steps in place of `cfInv`'s; `os.File.Write.wp_spec`,
-`Off.lean`, generalized over its `WriteAt` contract).
+of the intended stream inside the preallocated size). Its proof: `(*os.File).Write`, the model's
+own `pwrite` loop, whose attempts are the two steps above (the loop of `os.File.WriteAt.wp_proof_crash`,
+`Proof/os/Crash.lean`, with these steps in place of `cfInv`'s, and `Write`'s error exit, as
+`os.File.Write.wp_long`, `OffLong.lean`).
 
 **Writes past the preallocated size** (`tailOk`'s second clause) are `TailWriterW.lean`'s: the steps
 `wp_tailPWriteStartW`/`wp_tailPWriteFinishW` (the tail exact or in a window, `segAnnW`/`segFinW`), the
-loop `wp_tailWriteAtW` and `wal.tailWriterW` (guard `tailOkW`, state `walTailWS`; W6 log, twenty-fifth
+loop `wp_tailWriteW` and `wal.tailWriterW` (guard `tailOkW`, state `walTailWS`; W6 log, twenty-fifth
 session). The `Save` that crosses `SegmentSizeBytes` writes there.
 
 Status: the two steps proved (over `walInvBody_tail`, `TailAcc.lean`, and the pure `walsOk_tail`,
 `walAbsD_announce`/`walAbsD_finish`, `TailStepPure.lean`); the program's tail facts `TailMeta` (no
 mappings, zeros past the size: `MetaOk`'s, which the invariant does not keep) come with `walTailW`.
-`wp_tailWriteAt` (the model's `WriteAt` loop over the two steps; its arithmetic through the small
-`Nat` lemmas `tw_*`), `wp_tailWrite` and `wal.tailWriter` proved, no `sorry`.
+`wp_tailWrite` (the model's `Write` loop over the two steps; its arithmetic through the small
+`Nat` lemmas `tw_*`) and `wal.tailWriter` proved, no `sorry`.
 -/
 module
 
@@ -350,7 +350,7 @@ theorem wp_tailPWriteFinish (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStri
   iapply HΦ $$ %k %e %zs %hpost Hk Hv Hm1
   iexact Hb1
 
-/-! The arithmetic of `wp_tailWriteAt`'s loop, as small lemmas over `Nat` (an `omega` in the loop's
+/-! The arithmetic of `wp_tailWrite`'s loop, as small lemmas over `Nat` (an `omega` in the loop's
 context, next to its `BitVec` facts, blew up past 14 GB: W6 log, sixth session). -/
 
 theorem tw_toInt (x : w64) (h : x.toNat < 2 ^ 63) : sint.Z x = (x.toNat : Int) := by
@@ -439,47 +439,65 @@ theorem tw_short (o a L wr k c w' : Nat) (h1 : a < L) (h2 : o + a ≤ wr) (h3 : 
 theorem tw_full (o a L wr k w' : Nat) (h3 : wr ≤ o + L) (hfk : a + k = L) (hw1 : wr ≤ w')
     (hw2 : o + a + k ≤ w') (hw3 : w' = wr ∨ w' = o + a + k) : w' = o + L := by omega
 
-/-- **`(*os.File).WriteAt` on the tail** (the model's loop, `TrustedCode/os.lean`'s
-`File.WriteAt.impl`): its attempts are the two steps above, in chunks of at most `maxRW`, each from
-where the bytes written so far end (after a short write) or from where the last attempt started
-(after `EINTR`: the bytes it wrote are rewritten, the record's write position staying past them).
-On success the record's write position is past `data`, the tail as the steps left it; on an error
-the handle's parts of the tail are lost (the invariant keeps the bytes as written). -/
-theorem wp_tailWriteAt (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
-    (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat)
-    (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice) (data : List w8)
-    (dqs : DFrac) (off : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (bs : List ByteG)
-    (hwr : d.writable = true) (hoff0 : 0 ≤ off.toInt) (hn : 0 < data.length)
-    (hin : off.toNat + data.length ≤ m.size) (hbig : off.toNat + data.length < 2 ^ 63)
-    (hS : data <+: (tailStream Mr H md cuts).drop off.toNat) (hm : TailMeta m bs) :
-    {{ walAreaOk walCodec Mr R jr r ∗ os.ownFile f fd name dqf ∗ sl ↦*{dqs} data ∗
-        osFd fd dq d ∗ walTailKey (W := W) dir γ ∗
-        tailVar (W := W) γ ((H, md, cuts, off.toNat, d.ino, none) : TailG) ∗
+/-- **`(*os.File).Write` on the tail** (the model's `pwrite` loop, `TrustedCode/os.lean`'s
+`File.Write.impl`, as `OffLong.lean`'s `os.File.Write.wp_long`): a non-empty `b` at the offset `o`, the
+record's write position `wr`. Its attempts are the two steps above, in chunks of at most `maxRW`, each
+from where the bytes written so far end (after a short write) or from where the last attempt started
+(after `EINTR`: the bytes it wrote are rewritten, the record's write position staying past them). On
+success `len(b)`, the offset and the write position past `b`; on an error the handle's parts of the
+tail are lost (the invariant keeps the bytes as written). -/
+theorem wp_tailWrite (Mr : WalMarshal) (R : Roots) (jr : Ino)
+    (r : GoString) (dir : GoString) (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8)
+    (cuts : List Nat) (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
+    (data : List w8) (dqs : DFrac) (o : w64) (wr : Nat) (dq : DFrac) (d : OsFd) (m : OsMeta)
+    (bs : List ByteG) (hfd : 0 ≤ fd.toInt) (hwr : d.writable = true) (h0 : 0 ≤ o.toInt)
+    (hwrn : o.toNat = wr) (hn : 0 < data.length) (hin : wr + data.length ≤ m.size)
+    (hmax : o.toInt + data.length < 2 ^ 62)
+    (hS : data <+: (tailStream Mr H md cuts).drop wr) (hm : TailMeta m bs) :
+    {{ walAreaOk walCodec Mr R jr r ∗ os.ownFile f fd name dqf ∗ os.ownOff f o ∗
+        sl ↦*{dqs} data ∗ osFd fd dq d ∗ walTailKey (W := W) dir γ ∗
+        tailVar (W := W) γ ((H, md, cuts, wr, d.ino, none) : TailG) ∗
         osMeta d.ino (DFrac.own (1 : Qp).half) m ∗ osBytes d.ino 0 (DFrac.own (1 : Qp).half) bs }}
-      (App (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"WriteAt")) (Val #sl))
-        (Val #off))
+      (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Write")) (Val #sl))
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
         os.ownFile f fd name dqf ∗ sl ↦*{dqs} data ∗
-        ((⌜err = interface.nil ∧ n = sl.len⌝ ∗ osFd fd dq d ∗ walTailKey (W := W) dir γ ∗
-            tailVar (W := W) γ ((H, md, cuts, off.toNat + data.length, d.ino, none) : TailG) ∗
+        ((⌜err = interface.nil ∧ n = W64 data.length⌝ ∗ os.ownOff f (o + W64 data.length) ∗
+            osFd fd dq d ∗ walTailKey (W := W) dir γ ∗
+            tailVar (W := W) γ ((H, md, cuts, wr + data.length, d.ino, none) : TailG) ∗
             ∃ (m' : OsMeta) (bs' : List ByteG), osMeta d.ino (DFrac.own (1 : Qp).half) m' ∗
               osBytes d.ino 0 (DFrac.own (1 : Qp).half) bs' ∗ ⌜TailMeta m' bs' ∧ m'.size = m.size⌝) ∨
          (⌜err ≠ interface.nil⌝ ∗ errOkOrNil err)) }} := by
-  unfold os.ownFile
-  wp_start as ⟨#Harea, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hsl, Hosfd, Hk, Hv, Hm, Hb⟩
-  ihave #Hf2 := Hf
+  subst hwrn
+  unfold os.ownOff
+  wp_start as ⟨#Harea, Hf, ⟨%inner, #Hfi, Ho⟩, Hsl, Hosfd, Hk, Hv, Hm, Hb⟩
+  ihave #Hf2 := Hfi
   iStructNamed Hf2
   icases ownSlice_len sl dqs data $$ Hsl with %Hlen
   icases ownSlice_wf sl dqs data $$ Hsl with %Hwfs
+  iunfold os.ownFile at Hf
+  icases Hf with ⟨%inner0, #Hf0, Hfd, #Hn, #Hn0b, #Hap0, #Hsys⟩
+  icombine Hfi Hf0 gives %hin0
+  cases hin0
   try wp_auto
-  have h0 : ¬ (sint.Z off < sint.Z (W64 0)) := by
-    rw [show sint.Z (W64 0) = 0 from rfl]; exact Int.not_lt.2 hoff0
-  rw [decide_eq_false h0]
+  have hsl0 : sl.len = W64 data.length := by
+    have h1 := Hlen.1; have h2 := Hlen.2; simp only [sint.nat, sint.Z] at h1 h2; word
+  rw [decide_eq_false (show ¬ sint.Z fd < sint.Z (W64 0) by
+    rw [show sint.Z (W64 0) = 0 from rfl]; exact Int.not_lt.2 hfd)]
   try wp_auto
-  have hl0 : sl.len ≠ W64 0 := by
-    intro h; have h1 := Hlen.1; rw [h, show sint.nat (W64 0) = 0 from rfl] at h1; omega
-  rw [decide_eq_false hl0]
+  rw [decide_eq_false (show ¬ sl.len = W64 0 by
+    rw [hsl0]; intro h; have := congrArg BitVec.toNat h; simp only [BitVec.toNat_ofInt] at this; omega)]
   try wp_auto
+  rw [decide_eq_false (show ¬ sint.Z o < sint.Z (W64 0) by
+    rw [show sint.Z (W64 0) = 0 from rfl]; simp only [sint.Z]; omega)]
+  try wp_auto
+  have hsum : sint.Z (o + sl.len) = o.toInt + data.length := by
+    rw [hsl0]; simp only [sint.Z]; word
+  rw [decide_eq_false (show ¬ sint.Z (W64 0x4000000000000000) ≤ sint.Z (o + sl.len) by
+    rw [hsum, show sint.Z (W64 0x4000000000000000) = 2 ^ 62 from rfl]; omega)]
+  try wp_auto
+  have hbig : o.toNat + data.length < 2 ^ 63 := by
+    have := BitVec.toInt_eq_toNat_cond o; split at this <;> omega
+  clear hsum hsl0
   try simp only [os.modelMaxRW]
   have hslz : sint.Z sl.len = (data.length : Int) := by
     have h1 := Hlen.1; have h2 := Hlen.2
@@ -487,7 +505,7 @@ theorem wp_tailWriteAt (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (
   have hL63 : data.length < 2 ^ 63 := by omega
   have hsln : sl.len = W64 (data.length : Int) := tw_len sl.len data.length hslz hL63
   have hcap : (data.length : Int) ≤ sint.Z sl.cap := by rw [← hslz]; exact Hwfs.2
-  clear Hlen Hwfs h0 hl0
+  clear Hlen Hwfs
   obtain ⟨nnv, hnnv⟩ : ∃ nnv : w64, nnv = W64 0 := ⟨_, rfl⟩
   ihave Hnnp : (nn_ptr ↦ nnv : IProp GF) $$ [nn]
   · rw [hnnv]; iexact nn
@@ -495,26 +513,26 @@ theorem wp_tailWriteAt (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (
   -- past them: an attempt that `EINTR` stopped may have written past `nn`), the tail `m'`, `bs'`
   obtain ⟨m', hm'⟩ : ∃ m', m' = m := ⟨_, rfl⟩
   obtain ⟨bs', hbs'⟩ : ∃ bs', bs' = bs := ⟨_, rfl⟩
-  obtain ⟨wr, hwr0⟩ : ∃ wr : Nat, wr = off.toNat := ⟨_, rfl⟩
+  obtain ⟨wr, hwr0⟩ : ∃ wr : Nat, wr = o.toNat := ⟨_, rfl⟩
   have hW0 : (W64 0).toNat = 0 := rfl
   have hnn : nnv.toNat < data.length := by subst hnnv; rw [hW0]; exact hn
-  have hwa : off.toNat + nnv.toNat ≤ wr := by subst hnnv hwr0; rw [hW0]; omega
-  have hwb : wr ≤ off.toNat + data.length := by subst hwr0; omega
-  have hwc : wr ≤ off.toNat + nnv.toNat + 1073741824 := by subst hnnv hwr0; rw [hW0]; omega
-  have hre : off.toNat + nnv.toNat = wr ∨
-      ∃ q ∈ (bs'.getD (off.toNat + nnv.toNat) (0, [])).2, 0 < q.2 := by
+  have hwa : o.toNat + nnv.toNat ≤ wr := by subst hnnv hwr0; rw [hW0]; omega
+  have hwb : wr ≤ o.toNat + data.length := by subst hwr0; omega
+  have hwc : wr ≤ o.toNat + nnv.toNat + 1073741824 := by subst hnnv hwr0; rw [hW0]; omega
+  have hre : o.toNat + nnv.toNat = wr ∨
+      ∃ q ∈ (bs'.getD (o.toNat + nnv.toNat) (0, [])).2, 0 < q.2 := by
     subst hnnv hwr0; left; rw [hW0]; rfl
   have hm2 : TailMeta m' bs' ∧ m'.size = m.size := by subst hm' hbs'; exact ⟨hm, rfl⟩
   ihave Hm := (show osMeta d.ino (DFrac.own (1 : Qp).half) m ⊢
     osMeta d.ino (DFrac.own (1 : Qp).half) m' by rw [hm']) $$ Hm
   ihave Hb := (show osBytes d.ino 0 (DFrac.own (1 : Qp).half) bs ⊢
     osBytes d.ino 0 (DFrac.own (1 : Qp).half) bs' by rw [hbs']) $$ Hb
-  ihave Hv := (show tailVar (W := W) γ ((H, md, cuts, off.toNat, d.ino, none) : TailG) ⊢
+  ihave Hv := (show tailVar (W := W) γ ((H, md, cuts, o.toNat, d.ino, none) : TailG) ⊢
     tailVar (W := W) γ ((H, md, cuts, wr, d.ino, none) : TailG) by rw [hwr0]) $$ Hv
   clear hm' hbs' hnnv hwr0 hW0
   wp_for_bind
   iloeb as IH generalizing %m' %bs' %nnv %wr %hnn %hwa %hwb %hwc %hre %hm2 Hm Hb Hv Hk Hosfd Hsl
-    Hfd HΦ
+    Hfd Ho HΦ
   wp_for_step
   -- one attempt, from `nn`
   have hnn63 : nnv.toNat < 2 ^ 63 := Nat.lt_trans hnn hL63
@@ -587,35 +605,35 @@ theorem wp_tailWriteAt (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (
   all_goals
     obtain ⟨hc0, hc1, hc2, hc3⟩ := hc
     have hcne : chunk ≠ [] := List.ne_nil_of_length_pos hc0
-    obtain ⟨hoffv, hoffv'⟩ := tw_offAdd off nnv (by omega)
-    have hin' : (off + nnv).toNat + chunk.length ≤ m'.size := by rw [hoffv, hm2.2]; omega
-    have hS' : chunk <+: (tailStream Mr H md cuts).drop (off + nnv).toNat := by
+    obtain ⟨hoffv, hoffv'⟩ := tw_offAdd o nnv (by omega)
+    have hin' : (o + nnv).toNat + chunk.length ≤ m'.size := by rw [hoffv, hm2.2]; omega
+    have hS' : chunk <+: (tailStream Mr H md cuts).drop (o + nnv).toNat := by
       obtain ⟨t, ht⟩ := hS
-      have e : (tailStream Mr H md cuts).drop (off + nnv).toNat = data.drop nnv.toNat ++ t := by
-        have e1 : ((tailStream Mr H md cuts).drop off.toNat).drop nnv.toNat =
-            (tailStream Mr H md cuts).drop (off + nnv).toNat := by
+      have e : (tailStream Mr H md cuts).drop (o + nnv).toNat = data.drop nnv.toNat ++ t := by
+        have e1 : ((tailStream Mr H md cuts).drop o.toNat).drop nnv.toNat =
+            (tailStream Mr H md cuts).drop (o + nnv).toNat := by
           rw [List.drop_drop, hoffv]; try (congr 1; omega)
         rw [← e1, ← ht, List.drop_append_of_le_length (by omega)]
       rw [e]; exact hcp.trans (List.prefix_append _ _)
     try wp_auto
     wp_stub os.fsPWrite.impl
-    wp_apply wp_tailPWriteStart Mr R jr r dir γ H md cuts wr m' bs' fd (off + nnv) chunk dq d _ hwr
+    wp_apply wp_tailPWriteStart Mr R jr r dir γ H md cuts wr m' bs' fd (o + nnv) chunk dq d _ hwr
       hoffv' (by rw [hoffv]; exact hwa) (by rw [hoffv]; exact hre) hcne hin' hS' hm2.1
       $$ Harea Hosfd Hk Hv Hm Hb as %t %nst %hfr Hosfd Hfl
     wp_apply wp_tailPWriteFinish Mr R jr r dir γ H md cuts wr d.ino
-      ⟨t, (off + nnv).toNat, chunk, nst, m', bs', none⟩ _ rfl hfr.1 hm2.1 hfr.2
-      (by show (off + nnv).toNat ≤ bs'.length; rw [hoffv, hm2.1.1, hm2.2]; omega)
-      (by show (off + nnv).toNat ≤ wr; rw [hoffv]; exact hwa) hin'
+      ⟨t, (o + nnv).toNat, chunk, nst, m', bs', none⟩ _ rfl hfr.1 hm2.1 hfr.2
+      (by show (o + nnv).toNat ≤ bs'.length; rw [hoffv, hm2.1.1, hm2.2]; omega)
+      (by show (o + nnv).toNat ≤ wr; rw [hoffv]; exact hwa) hin'
       $$ Harea Hfl as %k %e %zs %hke Hk Hv Hm Hb
     dsimp only at hke
     obtain ⟨hk, hke2, htm, hsz, hcand⟩ := hke
-    have hm2' : TailMeta (pwPost m' (off + nnv).toNat chunk.length k)
-        (finBytes m' bs' (off + nnv).toNat chunk k nst zs) ∧
-        (pwPost m' (off + nnv).toNat chunk.length k).size = m.size := ⟨htm, hsz.trans hm2.2⟩
+    have hm2' : TailMeta (pwPost m' (o + nnv).toNat chunk.length k)
+        (finBytes m' bs' (o + nnv).toNat chunk k nst zs) ∧
+        (pwPost m' (o + nnv).toNat chunk.length k).size = m.size := ⟨htm, hsz.trans hm2.2⟩
     clear htm hsz hS' hin' hfr
     rw [hoffv] at hcand hm2' ⊢
-    obtain ⟨hx1, hx2, hx3⟩ := tw_max wr (off.toNat + nnv.toNat + k)
-    generalize max wr (off.toNat + nnv.toNat + k) = w' at hx1 hx2 hx3 ⊢
+    obtain ⟨hx1, hx2, hx3⟩ := tw_max wr (o.toNat + nnv.toNat + k)
+    generalize max wr (o.toNat + nnv.toNat + k) = w' at hx1 hx2 hx3 ⊢
     try wp_auto
     by_cases he4 : e = W64 4
     · -- `EINTR`: the attempt again, from `nn`
@@ -624,180 +642,75 @@ theorem wp_tailWriteAt (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (
       wp_for_post
       inext
       obtain ⟨i1, i2, i3, i4⟩ := tw_eintr _ _ _ _ _ _ _ hwa hwb hwc hc1 hc3 hk hx1 hx2 hx3 hc0
-      have hre' : off.toNat + nnv.toNat = w' ∨
-          ∃ q ∈ ((finBytes m' bs' (off.toNat + nnv.toNat) chunk k nst zs).getD
-            (off.toNat + nnv.toNat) (0, [])).2, 0 < q.2 :=
+      have hre' : o.toNat + nnv.toNat = w' ∨
+          ∃ q ∈ ((finBytes m' bs' (o.toNat + nnv.toNat) chunk k nst zs).getD
+            (o.toNat + nnv.toNat) (0, [])).2, 0 < q.2 :=
         Or.inr (hcand _ (Nat.le_refl _) i4)
-      iapply IH $$ %(pwPost m' (off.toNat + nnv.toNat) chunk.length k)
-        %(finBytes m' bs' (off.toNat + nnv.toNat) chunk k nst zs) %nnv %w'
-        %hnn %i1 %i2 %i3 %hre' %hm2' Hm Hb Hv Hk Hosfd Hsl Hfd HΦ [$] [$] [$] [$] [$] [$] [$] [$]
-    · rw [decide_eq_false he4]
-      try wp_auto
-      have hnk := tw_addk nnv k (by omega)
-      by_cases hfull : nnv.toNat + k = data.length
-      · rw [decide_eq_true (show nnv + W64 (k : Int) = sl.len by
-          rw [hsln]; exact (tw_full_iff nnv k data.length (by omega) hL63).2 hfull)]
-        try wp_auto
-        by_cases he0 : e = W64 0
-        · rw [decide_eq_true he0]
-          try wp_auto
-          have ew := tw_full _ _ _ _ _ _ hwb hfull hx1 hx2 hx3
-          subst ew
-          wp_for_post
-          iapply HΦ
-          iframe Hsl
-          isplitl [Hfd]
-          · iexists inner; iframe; (repeat' isplitl []) <;> iassumption
-          ileft
-          iframe Hosfd Hk Hv
-          isplitr
-          · ipureintro; exact ⟨rfl, rfl⟩
-          iexists _, _
-          iframe Hm Hb
-          ipureintro; exact hm2'
-        · rw [decide_eq_false he0]
-          try wp_auto
-          simp only [decide_eq_false he0, Bool.not_false]
-          try wp_auto
-          wp_apply os.wp_wrapErrno_ok _ inner name e he0 $$ Hn Hsys as %pe #Hpe
-          wp_for_post
-          iapply HΦ
-          iframe Hsl
-          isplitl [Hfd]
-          · iexists inner; iframe; (repeat' isplitl []) <;> iassumption
-          iright
-          isplitr
-          · ipureintro; intro h; cases h
-          iapply errOkOrNil_of_fmtErrorOk; iexact Hpe
-      · rw [decide_eq_false (show ¬ nnv + W64 (k : Int) = sl.len by
-          rw [hsln]; exact mt (tw_full_iff nnv k data.length (by omega) hL63).1 hfull)]
-        try wp_auto
-        by_cases he0 : e = W64 0
-        · -- a short write: the next attempt from `nn + k`
-          rw [decide_eq_true he0]
-          simp only [Bool.not_true]
-          try wp_auto
-          wp_for_post
-          inext
-          obtain ⟨s1, s2, s3, s4, s5⟩ :=
-            tw_short _ _ _ _ _ _ _ hnn hwa hwb hwc hc1 hc2 hk hfull hx1 hx2 hx3
-          have hre' : off.toNat + (nnv + W64 (k : Int)).toNat = w' ∨
-              ∃ q ∈ ((finBytes m' bs' (off.toNat + nnv.toNat) chunk k nst zs).getD
-                (off.toNat + (nnv + W64 (k : Int)).toNat) (0, [])).2, 0 < q.2 := by
-            rw [hnk]
-            rcases s5 with h | ⟨h1, h2⟩
-            · exact Or.inl h
-            · right; rw [← Nat.add_assoc]; exact hcand _ h1 h2
-          iapply IH $$ %(pwPost m' (off.toNat + nnv.toNat) chunk.length k)
-            %(finBytes m' bs' (off.toNat + nnv.toNat) chunk k nst zs) %(nnv + W64 (k : Int)) %w'
-            %(by rw [hnk]; exact s1) %(by rw [hnk]; exact s2) %s3 %(by rw [hnk]; exact s4)
-            %hre' %hm2' Hm Hb Hv Hk Hosfd Hsl Hfd HΦ [$] [$] [$] [$] [$] [$] [$] [$]
-        · rw [decide_eq_false he0]
-          simp only [Bool.not_false]
-          try wp_auto
-          wp_apply os.wp_wrapErrno_ok _ inner name e he0 $$ Hn Hsys as %pe #Hpe
-          wp_for_post
-          iapply HΦ
-          iframe Hsl
-          isplitl [Hfd]
-          · iexists inner; iframe; (repeat' isplitl []) <;> iassumption
-          iright
-          isplitr
-          · ipureintro; intro h; cases h
-          iapply errOkOrNil_of_fmtErrorOk; iexact Hpe
-
-/-- **`(*os.File).Write` on the tail** (`Off.lean`'s `os.File.Write.wp_long` with
-`wp_tailWriteAt` for its `WriteAt`): a non-empty `b` at the offset `o`, the record's write position
-`wr`; on success `len(b)`, the offset and the write position past `b`; on an error the handle's
-parts of the tail are lost. -/
-theorem wp_tailWrite (Mr : WalMarshal) (R : Roots) (jr : Ino)
-    (r : GoString) (dir : GoString) (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8)
-    (cuts : List Nat) (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
-    (data : List w8) (dqs : DFrac) (o : w64) (wr : Nat) (dq : DFrac) (d : OsFd) (m : OsMeta)
-    (bs : List ByteG) (hfd : 0 ≤ fd.toInt) (hwr : d.writable = true) (h0 : 0 ≤ o.toInt)
-    (hwrn : o.toNat = wr) (hn : 0 < data.length) (hin : wr + data.length ≤ m.size)
-    (hmax : o.toInt + data.length < 2 ^ 62)
-    (hS : data <+: (tailStream Mr H md cuts).drop wr) (hm : TailMeta m bs) :
-    {{ walAreaOk walCodec Mr R jr r ∗ os.ownFile f fd name dqf ∗ os.ownOff f o ∗
-        sl ↦*{dqs} data ∗ osFd fd dq d ∗ walTailKey (W := W) dir γ ∗
-        tailVar (W := W) γ ((H, md, cuts, wr, d.ino, none) : TailG) ∗
-        osMeta d.ino (DFrac.own (1 : Qp).half) m ∗ osBytes d.ino 0 (DFrac.own (1 : Qp).half) bs }}
-      (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Write")) (Val #sl))
-    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-        os.ownFile f fd name dqf ∗ sl ↦*{dqs} data ∗
-        ((⌜err = interface.nil ∧ n = W64 data.length⌝ ∗ os.ownOff f (o + W64 data.length) ∗
-            osFd fd dq d ∗ walTailKey (W := W) dir γ ∗
-            tailVar (W := W) γ ((H, md, cuts, wr + data.length, d.ino, none) : TailG) ∗
-            ∃ (m' : OsMeta) (bs' : List ByteG), osMeta d.ino (DFrac.own (1 : Qp).half) m' ∗
-              osBytes d.ino 0 (DFrac.own (1 : Qp).half) bs' ∗ ⌜TailMeta m' bs' ∧ m'.size = m.size⌝) ∨
-         (⌜err ≠ interface.nil⌝ ∗ errOkOrNil err)) }} := by
-  subst hwrn
-  unfold os.ownOff
-  wp_start as ⟨#Harea, Hf, ⟨%inner, #Hfi, Ho⟩, Hsl, Hosfd, Hk, Hv, Hm, Hbs⟩
-  ihave #Hf2 := Hfi
-  iStructNamed Hf2
-  icases ownSlice_len sl _ data $$ Hsl with %Hlen
-  iunfold os.ownFile at Hf
-  icases Hf with ⟨%inner0, #Hf0, Hfd0, #Hn0, #Hn0b, #Hap0, #Hsys0⟩
-  icombine Hfi Hf0 gives %hin0
-  cases hin0
-  try wp_auto
-  have hsl : sl.len = W64 data.length := by
-    have h1 := Hlen.1; have h2 := Hlen.2; simp only [sint.nat, sint.Z] at h1 h2; word
-  rw [decide_eq_false (show ¬ sint.Z fd < sint.Z (W64 0) by
-    rw [show sint.Z (W64 0) = 0 from rfl]; exact Int.not_lt.2 hfd)]
-  try wp_auto
-  rw [decide_eq_false (show ¬ sl.len = W64 0 by
-    rw [hsl]; intro h; have := congrArg BitVec.toNat h; simp only [BitVec.toNat_ofInt] at this; omega)]
-  try wp_auto
-  ihave Hf : os.ownFile f fd name dqf $$ [Hfd0]
-  · unfold os.ownFile; iexists inner; iframe; (repeat' isplitl []) <;> iassumption
-  rw [decide_eq_false (show ¬ sint.Z o < sint.Z (W64 0) by
-    rw [show sint.Z (W64 0) = 0 from rfl]; simp only [sint.Z]; omega)]
-  try wp_auto
-  rw [hsl]
-  try wp_auto
-  have hsum : sint.Z (o + W64 (data.length : Int)) = o.toInt + data.length := by
-    simp only [sint.Z]; word
-  rw [decide_eq_false (show ¬ sint.Z (W64 0x4000000000000000) ≤ sint.Z (o + W64 (data.length : Int)) by
-    rw [hsum, show sint.Z (W64 0x4000000000000000) = 2 ^ 62 from rfl]; omega)]
-  try wp_auto
-  have h63 : o.toNat + data.length < 2 ^ 63 := by
-    have := BitVec.toInt_eq_toNat_cond o; split at this <;> omega
-  wp_apply wp_tailWriteAt Mr R jr r dir γ H md cuts f fd name dqf sl data dqs o dq d m bs hwr h0 hn
-      hin h63 hS hm
-    $$ [Harea Hf Hsl Hosfd Hk Hv Hm Hbs] as %n %err ⟨Hf, Hsl, Hres⟩
-  · iframe; iexact Harea
-  cases err with
-  | nil =>
-    icases Hres with (⟨%hres, Hosfd, Hk, Hv, %m', %bs', Hm, Hbs, %hmb⟩ | ⟨%herr, -⟩)
+      iapply IH $$ %(pwPost m' (o.toNat + nnv.toNat) chunk.length k)
+        %(finBytes m' bs' (o.toNat + nnv.toNat) chunk k nst zs) %nnv %w'
+        %hnn %i1 %i2 %i3 %hre' %hm2' Hm Hb Hv Hk Hosfd Hsl Hfd Ho HΦ [$] [$] [$] [$] [$] [$] [$] [$]
+    rw [decide_eq_false he4]
+    try wp_auto
+    by_cases he0 : e = W64 0
     rotate_left
-    · exact absurd rfl herr
-    obtain ⟨-, rfl⟩ := hres
+    · -- the attempt failed: the error, the handle's parts of the tail lost
+      simp only [decide_eq_false he0, Bool.not_false]
+      try wp_auto
+      wp_apply os.wp_wrapErrno_ok _ inner name e he0 $$ Hn Hsys as %pe #Hpe
+      try wp_auto
+      wp_for_post
+      iapply HΦ
+      iframe Hsl
+      isplitl [Hfd]
+      · unfold os.ownFile; iexists inner; iframe; (repeat' isplitl []) <;> iassumption
+      iright
+      isplitr
+      · ipureintro; intro h; cases h
+      iapply errOkOrNil_of_fmtErrorOk; iexact Hpe
+    subst he0
+    rw [show decide ((W64 0) = W64 0) = true from decide_eq_true rfl]
+    simp only [Bool.not_true]
     try wp_auto
-    iapply HΦ
-    iframe Hf Hsl
-    ileft
-    isplitr
-    · ipureintro; exact ⟨rfl, hsl⟩
-    iframe Hosfd Hk Hv
-    isplitl [Ho]
-    · iexists inner; iframe; iassumption
-    iexists m', bs'
-    iframe Hm Hbs
-    ipureintro; exact hmb
-  | ok ie =>
-    icases Hres with (⟨⟨%hres, -⟩, -⟩ | ⟨-, #Hek⟩)
-    · cases hres
-    try wp_auto
-    wp_apply internal.gomodel.wp_ChooseUint64 as %x -
-    try wp_auto
-    iapply HΦ
-    iframe Hf Hsl
-    iright
-    isplitr
-    · ipureintro; intro h; cases h
-    iexact Hek
+    have hnk := tw_addk nnv k (by omega)
+    by_cases hfull : nnv.toNat + k = data.length
+    · rw [decide_eq_true (show nnv + W64 (k : Int) = sl.len by
+        rw [hsln]; exact (tw_full_iff nnv k data.length (by omega) hL63).2 hfull)]
+      try wp_auto
+      have ew := tw_full _ _ _ _ _ _ hwb hfull hx1 hx2 hx3
+      subst ew
+      wp_for_post
+      iapply HΦ
+      iframe Hsl
+      isplitl [Hfd]
+      · unfold os.ownFile; iexists inner; iframe; (repeat' isplitl []) <;> iassumption
+      ileft
+      iframe Hosfd Hk Hv
+      isplitr
+      · ipureintro; exact ⟨rfl, hsln⟩
+      isplitl [Ho]
+      · iexists inner; rw [← hsln]; iframe; iassumption
+      iexists _, _
+      iframe Hm Hb
+      ipureintro; exact hm2'
+    · rw [decide_eq_false (show ¬ nnv + W64 (k : Int) = sl.len by
+        rw [hsln]; exact mt (tw_full_iff nnv k data.length (by omega) hL63).1 hfull)]
+      try wp_auto
+      -- a short write: the next attempt from `nn + k`
+      wp_for_post
+      inext
+      obtain ⟨s1, s2, s3, s4, s5⟩ :=
+        tw_short _ _ _ _ _ _ _ hnn hwa hwb hwc hc1 hc2 hk hfull hx1 hx2 hx3
+      have hre' : o.toNat + (nnv + W64 (k : Int)).toNat = w' ∨
+          ∃ q ∈ ((finBytes m' bs' (o.toNat + nnv.toNat) chunk k nst zs).getD
+            (o.toNat + (nnv + W64 (k : Int)).toNat) (0, [])).2, 0 < q.2 := by
+        rw [hnk]
+        rcases s5 with h | ⟨h1, h2⟩
+        · exact Or.inl h
+        · right; rw [← Nat.add_assoc]; exact hcand _ h1 h2
+      iapply IH $$ %(pwPost m' (o.toNat + nnv.toNat) chunk.length k)
+        %(finBytes m' bs' (o.toNat + nnv.toNat) chunk k nst zs) %(nnv + W64 (k : Int)) %w'
+        %(by rw [hnk]; exact s1) %(by rw [hnk]; exact s2) %s3 %(by rw [hnk]; exact s4)
+        %hre' %hm2' Hm Hb Hv Hk Hosfd Hsl Hfd Ho HΦ [$] [$] [$] [$] [$] [$] [$] [$]
 
 /-- **The tail's writer** (see the file header): the tail file `f` of inode `i`, written from the
 encoder's start `o0`, is a guarded stream of its intended bytes (`tailOk`); a failed write leaves

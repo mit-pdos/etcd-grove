@@ -17,6 +17,19 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `io.ReadAll`'s spec asks more of the reader than Go does (2026-12-04, #85 leasehttp)
+
+- **Limitation.** `io.ReadAll.spec` takes `io.readerOk`, whose `Read` leaves the bytes of `p` past `n`
+  unchanged. Go's `io.Reader` allows them to be scratch (`io/io.go`, "may use all of p as scratch space"),
+  and `http.MaxBytesReader`'s reader writes one past its limit (`notes/axiom-review/http-maxbytes.md`,
+  `examples/axiomcx/maxbytes`). Perennial already has the contract (`io.readerOkOut io.scratchOut`),
+  but no `ReadAll` spec over it.
+- **Workaround.** `Spec/io/ReadAllScratch.lean`, `Proof/io/ReadAllScratch.lean`: Perennial's proof of
+  `ReadAll` copied, with `Read`'s buffer as `scratchOut` says (`ReadAll` keeps only the delivered prefix).
+- **Proposed change.** State `io.ReadAll.spec` over `io.readerOkOut io.scratchOut` (any `io.readerOk`
+  reader meets it: `readerOkOut_of_readerOk`, `readerOkOut_mono`, `keepOut_scratchOut`); or add it beside
+  the current spec and derive the latter.
+### `reflect` cannot allocate or assign: `New`, `Zero`, `Value.Set`, slice growth (2026-12-04, #50, B3/T2)
 ### reflect: `Value.Set` of an unnamed slice type; a model of `Value.Addr` (2026-12-04, json-model-lean, json-routes)
 ### A thread token without its top level, and a shared-adder leveled join (2026-12-04, grpc F4, helper f4i)
 
@@ -97,6 +110,9 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Proposed change.** `wp_slice_make3` (and `make2`) add `⌜sl ≠ slice.nil⌝` to the post (true in both
   cases: capacity 0 by `GoPrealloc`, positive by the allocation), and `wp_slice_append` adds
   `⌜sl ≠ slice.nil → s' ≠ slice.nil⌝`.
+- **Second user** (2026-12-04, recover-b3 B3). `memberAt`'s `peerNil ↔ pu = nil` needs `URLs.StringSlice`'s and
+  `jdec_S_string`'s `make` results non-nil: `Proof/SliceMakeNN.lean`, local copies `wp_slice_make3_nn`,
+  `wp_slice_make2_nn` of the two specs with the proposed post (proved from `wp_slice_make3`'s body).
 - **Status.** Open.
 
 ### A field load's `TypeRepr` through an axiomatized field's `sorry` (2026-12-02, quepaxa-recvown)
