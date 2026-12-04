@@ -62,6 +62,43 @@ One entry per defect, newest first, in this format:
   (its spec now: `nil` only with the cluster's id) and `createPostRequest` sets (its spec now says so).
 - **Decision.** Coordinator-E, #84 7395739127 (the interim fix; the proper fix, `RenewHTTP` taking `httpProtoAt`,
   waits on `notes/etcd-dist-plan.md` §17.3).
+## 2026-12-04: `grpcInit` does not say what the client transport's other package variables hold: `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame`, `http2ErrConvTab`, `grpcStatusDetailsBinHeader` (#81 group C, helper c4 of the grpc lead)
+
+- **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
+  `isPkgInit` of grpc. A defect of this repository's own text (a missing fact).
+- **Defect.** The client stream's `Write` returns `errStreamDone`; its reader compares with
+  `errHeaderListTooLarge` and formats it and `errMalformedFrame` (`readFailed`); `handleRSTStream` indexes
+  `http2ErrConvTab`; `operateHeaders` looks up `grpcStatusDetailsBinHeader` (`models/grpc/model_transport.go`,
+  `model_wire.go`, `model_http_util.go`). No fact gave any of the cells, so none of these can be proved.
+- **Evidence.** Helper c4's stop at `Write` (row 12 of the group C design), 2026-12-04
+  (`/shared/tmp/zeldovich-proving-3/grpc/c4/BLOCKER-grpcInit-more.md`).
+- **Change.** `grpcInit` gains, after its `errTransportClosing` conjunct, read-only for good: each of the three
+  errors holds a `*errors.errorString` whose `Error()` returns its message (`"the stream is done"`,
+  `"connection error: COMPRESSION_ERROR"`, `"grpc: malformed frame"`); `http2ErrConvTab` holds its literal's
+  codes (`grpcHttp2ErrConvTab`); `grpcStatusDetailsBinHeader` holds `"grpc-status-details-bin"`. Proved by grpc's
+  generated initializer (`etc/gen-init.py`: their translated initializers, never written after them). Stronger;
+  no spec's text changes (`NewServer`'s pattern of `grpcInit`'s conjuncts shifted).
+- **Decision.** Approved by the grpc lead (lead 4, 2026-12-04, under #81's standing rule: same class as the
+  previous entry).
+
+## 2026-12-04: `grpcInit` does not say what grpc's `transportFailureCodes` and `errTransportClosing` hold, which the client transport and `streamContextErr` read (#81 group C, helper c4 of the grpc lead)
+
+- **Spec.** grpc's package fact `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), read by every spec with
+  `isPkgInit` of grpc. A defect of this repository's own text (a missing fact).
+- **Defect.** `transportFailure` (`models/grpc/model_transport.go:163`; called by `ClientConn.Close`, the client
+  stream's `Write`, `readFailed` and `newClientTransportStream`) indexes the package variable
+  `transportFailureCodes`, and `serverTransportStream.streamContextErr` returns `errTransportClosing`; no fact gave
+  either cell's value, so no spec could say the status `transportFailure` returns has a non-OK code.
+- **Evidence.** The group C design (client transport, rows 9-12: `transportFailure`, `closeStream`, `Close`,
+  `Write`), helper c4, 2026-12-03/04.
+- **Change.** `grpcInit` gains, before its `defaultServerOptions` conjunct, `∃ sl, globalAddr
+  grpc.transportFailureCodes ↦□ sl ∗ sl ↦*□ grpcTransportFailureCodes` (the literal's sixteen codes in order, none
+  `OK`: `grpcTransportFailureCodes_ne_OK`) and `globalAddr grpc.errTransportClosing ↦□ connectionError.mk "transport
+  is closing"`, both read-only for good (their translated initializers, a slice literal of constants and a struct
+  literal; nothing writes either cell after them), proved by grpc's generated initializer (`etc/gen-init.py`).
+  Stronger; no spec's text changes (`NewServer`'s pattern of `grpcInit`'s conjuncts shifted).
+- **Decision.** Applied under the grpc lead's brief to helper c4 (lead 4, 2026-12-04: step 1, a read-only
+  package-init fact proved from the real initializer; no axiom).
 
 ## 2026-12-03: the generic `proto` specs and pbutil's take the type's proved contract `PbCodecOk I` instead of its registration `pbModelOf GF I.data.ty = some I`; `proto.MarshalAppendCachedRecord` stated at `pbRecordC` (#37 S5, helper pb37-h-s5)
 

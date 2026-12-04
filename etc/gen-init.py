@@ -5432,6 +5432,51 @@ _G['before'].update({
 })
 _G['imports'].append('Proof.google_golang_org.grpc.internal.status.Methods')
 
+# (#81 group C, helper c4, 2026-12-04) grpc's fact gains, read-only for good, `transportFailureCodes`' slice
+# (its literal's codes, `grpcTransportFailureCodes`), which `transportFailure` indexes, and `errTransportClosing`'s
+# `connectionError`, which `streamContextErr` returns (both translated initializers, never written after them)
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 group C, 2026-12-04)
+`transportFailureCodes` holds its literal's codes (`grpcTransportFailureCodes`) and `errTransportClosing` its
+`connectionError`, read-only for good; `resolver`'s registry is frozen''')
+assert '(#81 group C, 2026-12-04)' in _G['doc']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist HtransportFailureCodes', 'ipersist StransportFailureCodes',
+                               'ipersist HerrTransportClosing']
+_i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
+_G['before']['transportFailureCodes'] = [
+    'try wp_auto',
+    f'wp_apply (wp_slice_literal (l := {_CB}.grpcTransportFailureCodes)); isplitr; (· ipureintro; rfl); '
+    'iintro %stransportFailureCodes ⟨StransportFailureCodes, -⟩',
+    'try wp_auto']
+_G['finish'][_i:_i] = ['isplitl []',
+                       '· iexists _; iframe HtransportFailureCodes StransportFailureCodes',
+                       'isplitl []',
+                       '· iexact HerrTransportClosing']
+
+# (#81 group C, helper c4, 2026-12-04, second; approved by the grpc lead) and, read-only for good, the client
+# transport's other variables: `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame` (errors.New: the
+# cell, the `*errorString` and its `Error()`), `http2ErrConvTab` (its literal's codes, `grpcHttp2ErrConvTab`)
+# and `grpcStatusDetailsBinHeader` (a constant)
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 group C, 2026-12-04,
+second) `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame` hold their `*errorString`s,
+`http2ErrConvTab` its literal's codes (`grpcHttp2ErrConvTab`) and `grpcStatusDetailsBinHeader` its constant,
+read-only for good; `resolver`'s registry is frozen''')
+assert '(#81 group C, 2026-12-04,\nsecond)' in _G['doc']
+_G['before']['http2ErrConvTab'] = [
+    'try wp_auto',
+    f'wp_apply (wp_slice_literal (l := {_CB}.grpcHttp2ErrConvTab)); isplitr; (· ipureintro; rfl); '
+    'iintro %shttp2ErrConvTab ⟨Shttp2ErrConvTab, -⟩',
+    'try wp_auto']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist HerrStreamDone', 'ipersist HerrHeaderListTooLarge',
+                               'ipersist HerrMalformedFrame', 'ipersist Hhttp2ErrConvTab',
+                               'ipersist Shttp2ErrConvTab', 'ipersist HgrpcStatusDetailsBinHeader']
+_i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
+_G['finish'][_i:_i] = ([l for x in ['errStreamDone', 'errHeaderListTooLarge', 'errMalformedFrame']
+                        for l in ['isplitl []', f'· iexists x{x}; iframe H{x} M{x}']] +
+                       ['isplitl []', '· iexists _; iframe Hhttp2ErrConvTab Shttp2ErrConvTab',
+                        'isplitl []', '· iexact HgrpcStatusDetailsBinHeader'])
+
 _GIC = SPECIAL['google_golang_org.grpc.internal']
 _GIC['alloc_types'].update({'KeepaliveMinPingTime': 'w64', 'KeepaliveMinServerPingTime': 'w64',
                             'GRPCResolverSchemeExtraMetadata': 'GoString', 'UserSetDefaultScheme': 'Bool',
