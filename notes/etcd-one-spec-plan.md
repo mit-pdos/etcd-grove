@@ -518,7 +518,7 @@ That is about 1–2 weeks [I], on the restart line, after m5.
 
 **Cheapest end state.** Not cheap now, but in progress. Don't add a parallel removal. The one triple binds no `on`.
 It reads it as `γ.authOn` in the bundles (`kvInvM γ.authOn`, `auth.namesFresh`'s guard, the post's auth tie), which
-is equivalent today: `kvInvM_authOn` gives `γ.raft.authOn = on`, and `ρ.rd.raft = ⟨γ, [], 0⟩`. When N3 m5 drops the
+is equivalent today: a caller's `on` can only be `γ.authOn` (`kvInvM_authOn` gives `γ.raft.authOn = on` under an update), and `ρ.rd.raft = ⟨γ, [], 0⟩`. When N3 m5 drops the
 field, only those bodies change. N3 m5's own deliverable "one `NewServer.spec`" is then the one-spec plan's triple,
 so only one of the two plans writes it.
 
@@ -645,7 +645,7 @@ NewServer.spec := ∀ κ ds cfg U γ id ρ E₀ N γn dir γl γa R,
 
 | Mode | Removal | Owner (whom to ask) |
 |---|---|---|
-| `on` | no-mode N3 m3b–m7, N4, N5 | zeldovich-coordinator (N3 lead since 2026-11-29, with dsverify-net), under coordinator-E. D1/Condition C: the etcd_safe lead (upamanyus worker 3ed02d4d). N3 m3b–6 waited on etcd-grove-03's row3 integration (row3 branches merged into lean 2026-11-30); nothing landed since m3a (11-28): ask whether it resumes |
+| `on` | no-mode N3 m3b–m7, N4, N5 | zeldovich-coordinator (N3 lead since 2026-11-29, with dsverify-net), under coordinator-E. D1/Condition C: the etcd_safe lead (upamanyus worker 3ed02d4d). N3 m3b–6 waited on etcd-grove-03's row3 integration (row3 branches are on lean since 2026-11-30, e.g. `6ea55a69ec`; whether that unblocks m3b is unconfirmed). Nothing has landed since m3a (11-28): ask whether it resumes |
 | `on` (restart) | `NewAuthStore` for any auth buckets, auth-on restore, Condition C | the restart/crash line (etcd-grove-03's B4/B4-R) after m5; an axiom review |
 | `cmp` | restore and restart in compaction mode, store always `cm`, permit-based clients | none active (M2, image-cmp and the k8s compactor were Frans's sessions) |
 | `m` | #89's expiry target; N3 m4; leased restore; one log shape | zeldovich-coordinator (#89 claimed 18:14Z; N3 m4). The auth-lease/lease-expiry stages were Frans's etcd-grove-81/82 |
