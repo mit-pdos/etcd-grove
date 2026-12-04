@@ -581,6 +581,38 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseCheckpointResponse__PbModelSi
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseLeasesResponse__PbModelAppend.lean LeaseLeasesResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseLeasesResponse__PbModelSize.lean LeaseLeasesResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseLeasesResponse__PbModelSize.lean LeaseLeasesResponse.PbModelSize.specOwned 1
+# LeaseTimeToLiveResponse (Header, three int64s, repeated bytes Keys): LeaseGrantResponse's argument, unchanged (its
+# string a third int64); the keys are frozen bytes with no size cache of their own (their lengths are read off the
+# frozen slices), so the witness is the level's flag and its Header's, as LeaseGrantResponse's (batch F).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveResponse__PbModelAppend.lean LeaseTimeToLiveResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveResponse__PbModelSize.lean LeaseTimeToLiveResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveResponse__PbModelSize.lean LeaseTimeToLiveResponse.PbModelSize.specOwned 1
+# authpb.UserAddOptions (bool no_password; flat: no message field): CompactionRequest's argument, unchanged (genflat's
+# files, its int64 dropped), in package authpb (batch F).
+spec Spec/go_etcd_io/etcd/api/v3/authpb/UserAddOptions__PbModelAppend.lean UserAddOptions.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/authpb/UserAddOptions__PbModelSize.lean UserAddOptions.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/authpb/UserAddOptions__PbModelSize.lean UserAddOptions.PbModelSize.specOwned 1
+# AuthUserAddRequest (strings Name, Password, HashedPassword; sub-message authpb.UserAddOptions Options):
+# LeaseGrantResponse's argument, unchanged (its Header the Options, its scalars strings); the witness is the
+# level's flag and its Options's (batch F).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserAddRequest__PbModelAppend.lean AuthUserAddRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserAddRequest__PbModelSize.lean AuthUserAddRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserAddRequest__PbModelSize.lean AuthUserAddRequest.PbModelSize.specOwned 1
+# WatchProgressRequest (no field): AuthEnableRequest's files renamed, its argument (batch F).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchProgressRequest__PbModelAppend.lean WatchProgressRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchProgressRequest__PbModelSize.lean WatchProgressRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchProgressRequest__PbModelSize.lean WatchProgressRequest.PbModelSize.specOwned 1
+# leasepb.LeaseInternalRequest (one sub-message, etcdserverpb.LeaseTimeToLiveRequest, flat): AuthUserAddResponse's
+# files renamed (its Header the LeaseTimeToLiveRequest), its argument (batch F).
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalRequest__PbModelAppend.lean LeaseInternalRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalRequest__PbModelSize.lean LeaseInternalRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalRequest__PbModelSize.lean LeaseInternalRequest.PbModelSize.specOwned 1
+# leasepb.LeaseInternalResponse (one nested sub-message, etcdserverpb.LeaseTimeToLiveResponse): LeaseInternalRequest's
+# files renamed, its argument: the Size spec refuses cached = true without the witness, which carries the
+# sub-message's (leaseTTLRespFresh: its own flag and its Header's); a cached Append sizes it under that witness.
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalResponse__PbModelAppend.lean LeaseInternalResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalResponse__PbModelSize.lean LeaseInternalResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/server/v3/lease/leasepb/LeaseInternalResponse__PbModelSize.lean LeaseInternalResponse.PbModelSize.specOwned 1
 # AuthenticateResponse (Header, string Token): LeaseGrantResponse's argument, unchanged (its files without the two int64s).
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthenticateResponse__PbModelAppend.lean AuthenticateResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthenticateResponse__PbModelSize.lean AuthenticateResponse.PbModelSize.spec 1

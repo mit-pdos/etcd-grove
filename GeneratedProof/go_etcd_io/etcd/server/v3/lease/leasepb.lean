@@ -155,12 +155,84 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.server.v3.lease.leasepb.Assumptions]
 
 noncomputable instance LeaseInternalRequest_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest where
+  typedPointstoDef l v dq := iprop(
+    "state" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"state" l) v.state' dq ∗
+    "LeaseTimeToLiveRequest" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"LeaseTimeToLiveRequest" l) v.LeaseTimeToLiveRequest' dq ∗
+    "unknownFields" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"unknownFields" l) v.unknownFields' dq ∗
+    "sizeCache" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"sizeCache" l) v.sizeCache' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance LeaseInternalRequest_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance LeaseInternalRequest_access_load_state (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"state" l) v.state' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"state" l) v.state' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance LeaseInternalRequest_access_store_state (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest) (state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"state" l) v.state' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"state" l) state' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with state' := state' } : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance LeaseInternalRequest_access_load_LeaseTimeToLiveRequest (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"LeaseTimeToLiveRequest" l) v.LeaseTimeToLiveRequest' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"LeaseTimeToLiveRequest" l) v.LeaseTimeToLiveRequest' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance LeaseInternalRequest_access_store_LeaseTimeToLiveRequest (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest) (LeaseTimeToLiveRequest' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"LeaseTimeToLiveRequest" l) v.LeaseTimeToLiveRequest' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"LeaseTimeToLiveRequest" l) LeaseTimeToLiveRequest' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with LeaseTimeToLiveRequest' := LeaseTimeToLiveRequest' } : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance LeaseInternalRequest_access_load_unknownFields (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"unknownFields" l) v.unknownFields' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"unknownFields" l) v.unknownFields' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance LeaseInternalRequest_access_store_unknownFields (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest) (unknownFields' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"unknownFields" l) v.unknownFields' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"unknownFields" l) unknownFields' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with unknownFields' := unknownFields' } : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance LeaseInternalRequest_access_load_sizeCache (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"sizeCache" l) v.sizeCache' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"sizeCache" l) v.sizeCache' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance LeaseInternalRequest_access_store_sizeCache (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest) (sizeCache' : w32) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"sizeCache" l) v.sizeCache' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest go!"sizeCache" l) sizeCache' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with sizeCache' := sizeCache' } : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalRequest) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end LeaseInternalRequest
@@ -174,12 +246,84 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.server.v3.lease.leasepb.Assumptions]
 
 noncomputable instance LeaseInternalResponse_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse where
+  typedPointstoDef l v dq := iprop(
+    "state" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"state" l) v.state' dq ∗
+    "LeaseTimeToLiveResponse" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"LeaseTimeToLiveResponse" l) v.LeaseTimeToLiveResponse' dq ∗
+    "unknownFields" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"unknownFields" l) v.unknownFields' dq ∗
+    "sizeCache" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"sizeCache" l) v.sizeCache' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance LeaseInternalResponse_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance LeaseInternalResponse_access_load_state (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"state" l) v.state' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"state" l) v.state' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance LeaseInternalResponse_access_store_state (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse) (state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"state" l) v.state' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"state" l) state' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with state' := state' } : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance LeaseInternalResponse_access_load_LeaseTimeToLiveResponse (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"LeaseTimeToLiveResponse" l) v.LeaseTimeToLiveResponse' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"LeaseTimeToLiveResponse" l) v.LeaseTimeToLiveResponse' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance LeaseInternalResponse_access_store_LeaseTimeToLiveResponse (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse) (LeaseTimeToLiveResponse' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"LeaseTimeToLiveResponse" l) v.LeaseTimeToLiveResponse' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"LeaseTimeToLiveResponse" l) LeaseTimeToLiveResponse' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with LeaseTimeToLiveResponse' := LeaseTimeToLiveResponse' } : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance LeaseInternalResponse_access_load_unknownFields (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"unknownFields" l) v.unknownFields' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"unknownFields" l) v.unknownFields' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance LeaseInternalResponse_access_store_unknownFields (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse) (unknownFields' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"unknownFields" l) v.unknownFields' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"unknownFields" l) unknownFields' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with unknownFields' := unknownFields' } : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance LeaseInternalResponse_access_load_sizeCache (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"sizeCache" l) v.sizeCache' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"sizeCache" l) v.sizeCache' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance LeaseInternalResponse_access_store_sizeCache (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse) (sizeCache' : w32) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"sizeCache" l) v.sizeCache' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse go!"sizeCache" l) sizeCache' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with sizeCache' := sizeCache' } : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end LeaseInternalResponse
