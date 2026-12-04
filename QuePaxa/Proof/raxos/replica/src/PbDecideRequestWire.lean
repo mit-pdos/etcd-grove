@@ -62,6 +62,12 @@ theorem qpStrRepSize_take_le (ks : List (List w8)) (j : Nat) : bytesRepSize (ks.
   conv => rhs; rw [← List.take_append_drop j ks]
   rw [List.map_append, List.sum_append]; omega
 
+/-- A proto3 scalar's copy (a non-zero value overwrites the zero one): the value itself. -/
+theorem qpIte0 (x : w64) : (if x = 0 then (0 : w64) else x) = x := by
+  split
+  · rename_i h; exact h.symm
+  · rfl
+
 /-! ## The decoding -/
 
 /-- **A known record merged into the content** (`PbModelDecodeField`'s known case: the element appended if
