@@ -57,7 +57,9 @@ One entry per defect, newest first, in this format:
   question for the coordinator: the boot window's reads are a law-backed view (`metaSnap.law`), and the raw
   `readTx` spec's `rtHeldF` and `metaReadTx`'s `Tok` are not linked today (`CindexBackend.lean`'s header: "The reads
   of `ReadTx` (`isMetaBackend`) stay a premise").
-- **Decision.** Pending (reported to the coordinator, B1 bridge item 10; the spec is unedited).
+- **Decision.** Restate view-based, coordinator-E #50 7399376491 (2026-12-04): `Validate`'s reader gives the
+  consistent-index reads at `metaReader`'s view and the raw `storageVersion` read under the same `RLock`; the
+  callers supply it. (Was: pending, reported to the coordinator, B1 bridge item 10.)
 
 ## 2026-12-03: `http.reserve` registers protocols that exclude etcd's names-only peer clients' requests; `raftProto`'s premises fire on method and path alone (renewhttp-fix, #84)
 
