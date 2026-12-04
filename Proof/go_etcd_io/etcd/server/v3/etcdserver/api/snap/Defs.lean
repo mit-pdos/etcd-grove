@@ -199,6 +199,17 @@ holds. A first start establishes it by carving the fresh, empty directory (`boot
 committed every entry of the claim but `.touch`'s), a crash from the old generation's claim (`snapDir_crash.law`:
 a crash's fresh claim has no entries, `n = 0`).
 
+**Every name of the claim is at most 255 bytes, in any crash** (F1 option 2, phase B, 2026-12-04, coordinator-E's
+OK on #50 7426054433; ledger 2026-12-04), in the no-directory fact's form: every crash keeping the claim's entries below
+`n` leaves no name longer than 255 bytes holding anything; with the claim's coherence (`HistCoh`) no current entry's
+name is. It is what lets `RemoveMatchFile`'s `filepath.Join(sd, name)` of a name `ReadDir` returns be proved
+(`filepath.Join.spec` bounds the joined length): the names outside the claim are `snapDirNames`, short. True of Go:
+the names etcd writes in this claim are `os.CreateTemp(s.dir, "tmp")`'s temporary files (`snap/db.go:40`: `tmp`
+and a decimal number) and the probe's `.touch`; the canonical `%016x.snap.db` names are not this claim's; and ext4 on
+configuration C refuses a path component over 255 bytes (`ENAMETOOLONG`, `TestNoIoErrNameTooLong`,
+`examples/osfs/semantics/premise_no_io_err.go`), so no longer name ever exists there. At the committed bound, as the
+no-directory fact, so that a first start's carve establishes it (the claim of a reused inode keeps old entries).
+
 (F1 option 2, 2026-12-04, #50 7422122844) At the claim's directory `J` and history `h`: `snapDirOwnAt p J h`, which
 the snapshot directory's invariant pins while a restart's prefix cleans the directory (`snapDirInvK`'s arm,
 `Proof/.../rafthttp/Net.lean`); `snapDirOwn p` is it at some `J h`. -/
@@ -208,7 +219,9 @@ def snapDirOwnAt (p : w64 → GoString) (J : Fs.Ino) (h : Fs.NamesH) : IProp GF 
     Fs.osCallPerm (Fs.callKey R sd) qc ∗ Fs.osNames J (.except snapDirNames) (DFrac.own 1) h ∗
     Fs.osCommitLb n ∗
     ⌜∀ (b : GoString), (Fs.NameSet.except snapDirNames).Mem b → b ≠ go!".touch" →
-      ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → ∀ J' : Fs.Ino, h.valAfter J K b ≠ some (.dir J')⌝)
+      ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → ∀ J' : Fs.Ino, h.valAfter J K b ≠ some (.dir J')⌝ ∗
+    ⌜∀ (b : GoString), (Fs.NameSet.except snapDirNames).Mem b →
+      ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → h.valAfter J K b ≠ none → b.length ≤ 255⌝)
 
 /-- **The program's right to the snapshot directory at the paths `p`** (`snapDirOwnAt`'s docstring): at some directory
 and history. -/

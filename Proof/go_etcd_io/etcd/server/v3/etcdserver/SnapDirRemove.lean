@@ -6,7 +6,8 @@ caller and an atomic update. Go (this repository's model, `TrustedCode/os.lean`)
 `syscall.Unlink(name)` (`CallBegin`, then the extension's `Unlink`); on an error, `ignoringEINTR` around
 `syscall.Rmdir(name)`, then a `*PathError`. Each attempt is a `CallBegin` (at the log's bound of the pinned history,
 `osLogLb h.next`) and a step with the invariant opened (`wp_snapPin_step`, a later credit from the attempt's pure
-steps): an unlink of a file logs the removal, which keeps the no-directory fact (`noDirAt_log_remove`); an unlink of a
+steps): an unlink of a file logs the removal, which keeps the no-directory fact (`noDirAt_log_remove`) and the
+name-length fact (`shortAt_log_remove`); an unlink of a
 name holding nothing fails (`wp_osUnlinkSN_none`); every rmdir fails, the name holding no directory
 (`wp_osRmdirSN_none`). The error is unconstrained. Lean-first; defs tier.
 -/
@@ -168,8 +169,9 @@ theorem os.Remove.wp_snapPin (sd b : GoString) (γd : GName) (img : w64 → back
       iframe Hn
       isplitr
       · ipureintro
-        refine noDirAt_log_remove hc J n x b (.file i) s0 _ hnd0 ?_
-        rw [restrictN_lookup _ _ _ hbN]; exact GMap.lookup_delete _ _
+        refine ⟨noDirAt_log_remove hc J n x b (.file i) s0 _ hnd0.1 ?_,
+          shortAt_log_remove hc J n x b (.file i) s0 _ hnd0.2 ?_⟩ <;>
+        (rw [restrictN_lookup _ _ _ hbN]; exact GMap.lookup_delete _ _)
       iintro Hpin #Hlb'
       have hok' := rmOk_log h b hc x ⟨.remove J b (.file i), s0⟩ hbN hok
       try wp_auto

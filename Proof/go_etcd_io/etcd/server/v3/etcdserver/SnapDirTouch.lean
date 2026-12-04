@@ -6,7 +6,7 @@ snapshot directory's invariant and pinned by the caller (`snapPin`, `SnapDirStep
 `CallBegin` and the `Open` step with the invariant opened (`wp_snapPin_step`); what `.touch` holds there decides the
 step (`touchOwn`, the prefix's ownership of a leftover `.touch`, `snapTouchOwn`):
 * nothing: a new file is created (`wp_osOpenCreateSN`), its `create` logged, which keeps the no-directory fact
-  (`noDirAt_log_touch`), and held whole from then on (`trFile_new`); or the open fails with no effect;
+  (`noDirAt_log_touch`) and the name-length fact (`shortAt_log_touch`), and held whole from then on (`trFile_new`); or the open fails with no effect;
 * a file, held whole (`trFile`): it is truncated (`wp_osOpenTruncS`), the claim unchanged;
 * a directory: the open fails with no effect (`wp_osOpenCreateSN_dir`, `Proof/os/OpenCreateDirN.lean`).
 Then `os.WriteFile`'s empty `Write` and `Close` (`Proof/os/WriteFileTrunc.lean`'s proof). Lean-first; defs tier.
@@ -123,7 +123,8 @@ theorem os.OpenFile.wp_snapTouch (sd : GoString) (flag : w64) (perm : w32) (γd 
       iframe Hn
       isplitr
       · ipureintro
-        exact noDirAt_log_touch hc J n x _ _ hnd0 (create_writes_touch J i s0)
+        exact ⟨noDirAt_log_touch hc J n x _ _ hnd0.1 (create_writes_touch J i s0),
+          shortAt_log_touch hc J n x _ _ hnd0.2 (create_writes_touch J i s0)⟩
       iintro Hpin #Hlb'
       have hci : (hc.log x (⟨.create J go!".touch" i, s0⟩ : LogEntry)
           (<[go!".touch" := .file i]> hc.cur)).cur !! go!".touch" = some (.file i) := by

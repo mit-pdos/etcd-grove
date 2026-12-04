@@ -462,7 +462,11 @@ theorem bootstrapSnapshot.wp_proof
   isplitl [Hp' Hc' Hrest]
   · iexists J, h', config.snapDirOf cfg.DataDir', R, q', qc', n
     iframe Hinv Hsh Hp' Hc' Hrest Hcm
-    ipureintro; exact ⟨rfl, fun b hb ht K hK J' h => by rw [hnd' b hb ht K hK] at h; cases h⟩
+    ipureintro
+    refine ⟨rfl, (fun b hb ht K hK J' h => by rw [hnd' b hb ht K hK] at h; cases h), fun b hb K hK hne => ?_⟩
+    by_cases ht : b = go!".touch"
+    · subst ht; decide
+    · exact absurd (hnd' b hb ht K hK) hne
   isplitl [Hpd Hckd Hnd]
   · iexists R, Jd, dqd, hJd, (1 : Qp).half.half
     iframe Hpd Hckd Hnd; iframe #

@@ -778,7 +778,7 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
   irevert Hown0
   unfold snap.snapDirOwnAt
   rw [onFs_some hfs]
-  iintro ⟨%sd0, %R0, %q0, %qc0, %n0, %hp0, #Hosi0, #Hsh0, Hp0, Hc0, Hn0, #Hlb0, %hnd0⟩
+  iintro ⟨%sd0, %R0, %q0, %qc0, %n0, %hp0, #Hosi0, #Hsh0, Hp0, Hc0, Hn0, #Hlb0, %hnd0, %hsh0⟩
   have hsd0 : sd0 = sd := by
     have h0' := congrFun hp0 0
     unfold snap.snapDBPath at h0'
@@ -809,6 +809,15 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
       simp
     rw [hv _ hmem b hb]
     exact hnd0 b hb ht K (fun xe hxe hlt => hK _ hmem xe.1 xe.2.1 xe.2.2 hxe hlt) J'
+  -- (F1, the name-length fact) the crash leaves no name of the claim longer than 255 bytes holding anything
+  have hshort : ∀ (b : GoString), (NameSet.except snap.snapDirNames).Mem b → V'.now.entry J b ≠ none →
+      b.length ≤ 255 := by
+    intro b hb hne
+    obtain ⟨K, -, hK, hv⟩ := hrc
+    have hmem : ((J, .except snap.snapDirNames, h0) : Claim) ∈ [((J, .except snap.snapDirNames, h0), DFrac.own 1)].map (·.1) := by
+      simp
+    rw [hv _ hmem b hb] at hne
+    exact hsh0 b hb K (fun xe hxe hlt => hK _ hmem xe.1 xe.2.1 xe.2.2 hxe hlt) hne
   ihave Hown0 : snap.snapDirOwnAt (hG := ⟨G, atC L⟩) (snap.snapDBPath sd) J h0 $$ [Hp0 Hc0 Hn0]
   · iunfold snap.snapDirOwnAt
     rw [onFs_some hfs]
@@ -817,7 +826,7 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
     isplitr; · iexact Hosi0
     isplitr; · iexact Hsh0
     iframe Hp0 Hc0 Hn0 Hlb0
-    ipureintro; exact hnd0
+    ipureintro; exact ⟨hnd0, hsh0⟩
   -- (F1) the new generation's right, with the fact at `n = 0` (its claim has nothing logged)
   imod osCommitLb_zero (L := atC L') with #H0
   ihave Hown : snap.snapDirOwnAt (hG := ⟨G, atC L'⟩) (snap.snapDBPath sd) J
@@ -830,9 +839,11 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
     isplitr; · iexact Hsh1
     iframe Hp1 Hc1 Hn1 H0
     ipureintro
-    intro b hb ht K _ J' h
-    rw [namesOf_nil_valAfterN V' hV J _ b hb K] at h
-    exact hnodir b hb ht J' h
+    refine ⟨fun b hb ht K _ J' h => ?_, fun b hb K _ hne => ?_⟩
+    · rw [namesOf_nil_valAfterN V' hV J _ b hb K] at h
+      exact hnodir b hb ht J' h
+    · rw [namesOf_nil_valAfterN V' hV J _ b hb K] at hne
+      exact hshort b hb hne
   icases Hb with (Hb | ⟨-, Ht⟩)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Htok Ht
