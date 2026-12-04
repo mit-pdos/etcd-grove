@@ -28,6 +28,8 @@ internal ^Spec\.google_golang_org\.grpc\.(clientTransportStream__\w+|ClientConn_
 # transport's `srvStatusNoDetails` (`InvGrpcSrvConn`), used only by the server transport's proofs
 internal ^(Spec|Proof)\.google_golang_org\.grpc\.status\.(NewNoDetails|NewfNoDetails)$
 importable Proof.google_golang_org.grpc.InvGrpcBase
+# a thread token without its top level (`threadTokBelowTop`, F4, 2026-12-04), in which the run contracts are written
+importable Proof.google_golang_org.grpc.ThreadTokTop
 importable Proof.google_golang_org.grpc.InvGrpcCall
 # the service table, the address facts (sealed) and their laws
 importable Proof.google_golang_org.grpc.InvGrpcWire
