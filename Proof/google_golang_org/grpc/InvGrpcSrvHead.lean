@@ -536,7 +536,8 @@ when absent) of as many elements as `k`'s values, and the map back. -/
 theorem mdOwn_lookup (mp : Loc) (md : GoString → Option (List GoString)) (k : GoString) :
     mdOwn (GF := GF) mp md ⊢ ∃ ms : GMap GoString GoSlice, mp ↦$ ms ∗
       ⌜sint.nat ((ms !! k).getD (zero_val GoSlice)).len = ((md k).getD []).length ∧
-        (ms !! k).isSome = (md k).isSome⌝ ∗ (mp ↦$ ms -∗ mdOwn mp md) := by
+        (ms !! k).isSome = (md k).isSome ∧ 0 ≤ sint.Z ((ms !! k).getD (zero_val GoSlice)).len⌝ ∗
+      (mp ↦$ ms -∗ mdOwn mp md) := by
   unfold mdOwn
   iintro ⟨%ms, Hm, Hb, %Hdom⟩
   iexists ms
@@ -550,7 +551,7 @@ theorem mdOwn_lookup (mp : Loc) (md : GoString → Option (List GoString)) (k : 
     · iframe
     isplitl []
     · ipureintro
-      refine ⟨by simp only [Option.getD_some]; omega, ?_⟩
+      refine ⟨by simp only [Option.getD_some]; omega, ?_, by simp only [Option.getD_some]; exact Hl.2⟩
       have := Hdom k; rw [hk] at this; exact this
     iintro Hm
     iexists ms
@@ -565,7 +566,7 @@ theorem mdOwn_lookup (mp : Loc) (md : GoString → Option (List GoString)) (k : 
     isplitl []
     · ipureintro
       simp only [Option.getD_none, hmd, List.length_nil, Option.isSome_none, and_true]
-      rfl
+      exact ⟨rfl, by decide⟩
     iintro Hm
     iexists ms
     iframe
@@ -707,6 +708,47 @@ theorem srvBlockUpd_abort_free' (Svc : GrpcSvc GF) (sc : SrvConn) (γ : SrvConnN
     simp only [List.head?_cons, Option.some.injEq] at hm
     subst hm
     exact srvBlockUpd_abort_free Svc sc γ http csub c b' rest h0 h1 hb he
+
+
+theorem ohFinalMd_move (md : GoString → Option (List GoString)) (h : GoString → Option (List GoString))
+    (ha : md go!":authority" = none) (hh : (md go!"host").isSome) :
+    ohFinalMd md = fun x => if x = go!":authority" then md go!"host" else if x = go!"host" then none else md x := by
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hh
+  unfold ohFinalMd; rw [ha]; simp only [Option.getD_none, List.length_nil, ↓reduceIte, hv]
+
+theorem ohFinalMd_keep (md : GoString → Option (List GoString))
+    (ha : md go!":authority" = none) (hh : md go!"host" = none) : ohFinalMd md = md := by
+  unfold ohFinalMd; rw [ha]; simp only [Option.getD_none, List.length_nil, ↓reduceIte, hh]
+
+theorem ohFinalMd_del (md : GoString → Option (List GoString))
+    (ha : ((md go!":authority").getD []).length ≠ 0) :
+    ohFinalMd md = fun x => if x = go!"host" then none else md x := by
+  unfold ohFinalMd; rw [if_neg ha]
+
+/-- The fix-up keeps the metadata's keys lower case and values non-empty. -/
+theorem ohFinalMd_ok (md : GoString → Option (List GoString))
+    (h : ∀ k vs, md k = some vs → vs ≠ [] ∧ metadata.rawKeyLower k) :
+    ∀ k vs, ohFinalMd md k = some vs → vs ≠ [] ∧ metadata.rawKeyLower k := by
+  intro k vs hv
+  unfold ohFinalMd at hv
+  by_cases ha : ((md go!":authority").getD []).length = 0
+  · rw [if_pos ha] at hv
+    cases hh : md go!"host" with
+    | none => rw [hh] at hv; exact h k vs hv
+    | some hl =>
+      rw [hh] at hv
+      dsimp only at hv
+      by_cases e1 : k = go!":authority"
+      · subst e1; simp only [↓reduceIte, Option.some.injEq] at hv; subst hv
+        exact ⟨(h _ _ hh).1, by unfold metadata.rawKeyLower; decide⟩
+      · rw [if_neg e1] at hv
+        by_cases e2 : k = go!"host"
+        · rw [if_pos e2] at hv; cases hv
+        · rw [if_neg e2] at hv; exact h k vs hv
+  · rw [if_neg ha] at hv
+    by_cases e2 : k = go!"host"
+    · rw [if_pos e2] at hv; cases hv
+    · rw [if_neg e2] at hv; exact h k vs hv
 
 end defs
 
