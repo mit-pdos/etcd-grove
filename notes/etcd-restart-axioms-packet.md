@@ -389,6 +389,43 @@ disjunct `walAreaUnnamedA`, is its own commit 0cc28fbe2d, `notes/etcd-crash-b4-t
   leaves a blank WAL whose name AbsDisk does not count durable (`notes/etcd-crash-b4-trusted.md`, WN-1 Q4); the
   trusted widening admits it at boot, so the law's `Pre` and the slot must carry it.
 
+**The slot's data row leaves `db` to the backend's keep from its move on (B4 S24, 2026-12-04, etcd-grove-03's
+decision 1; internal: an unproved law's (`hNS`'s) obligation on the slot's `.first false _ true` content; no Go claim,
+no trusted text).** `etcdserver/SrvKeep.lean` (c2c855e231).
+- `dataKeepF h dd blank e`'s sub-claims: before `dataSubClaims ½ ms` (for `ms = some (jm, hm, some (js, hs))`:
+  `osNames jm (.except []) ½ hm ∗ osNames js (.except []) ½ hs`) at every `e`; after `dataSubRow e ½ ms`: at
+  `e = false` the same (`dataSubRow_false`), at `e = true` `osNames jm (.except []) ½ hm ∗ osNames js (.except
+  ["db"]) ½ hs`.
+- Why: at `e = true` the row also holds `Kb k` = `KeepB`, whose `srvDbName k` is `osNames k.J (.only ["db"]) 1`,
+  and `k.J = js`: with both claims on `db` the row was `False` (`osNames_disj`), so `hNS` could never establish it
+  (S23's finding). The obligation is now satisfiable; it is weaker on the `js` claim.
+
+**The slot's `.first false` row carries the WAL area's pure facts (B4 S24, 2026-12-04; internal: `hNS`'s obligation
+on the row grows; `memberAreasLeft0`/`memberAreasFresh0`, internal defs, grow too; no Go claim, no trusted
+text).** `etcdserver/{SrvKeep,BootLeftS}.lean`, `crash/{MemberSlotAlloc,MemberWalBoot}.lean` (c2c855e231).
+- `srvKeepAt`'s `.first false s e`: before `∃ h blank, srvWalKeep h ∗ walNoSaveF h blank ∗ …`; after `∃ h blank,
+  ⌜h.dir = srvWalDirOf dd ∧ InArea h.r h.dir "wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R⌝ ∗
+  srvWalKeep h ∗ walNoSaveF h blank ∗ …`.
+- `memberAreasLeft0`/`memberAreasFresh0`: also `⌜(a.r, a.jr) ∈ a.R⌝` (from `etcdWalAreas`' `hrj`;
+  `memberAreas_crashLeft` gives it back); `wal_bootResLeftD_splitK` (proved) establishes the five facts.
+- Why: `memberAreas_crashLeft` (F0's WAL half) needs them at the crash; `walAreaFreshA` has them at allocation and
+  `srvKeepFirst_alloc` dropped them. True of every WAL handle `NewServer` allocates (the area's own facts).
+
+**`memberBackendF.law`, the first start's backend crash law (B4 S24, 2026-12-04; internal: a new hypothesis `_hBF` of
+the proved `memberFirstCrashF_law_holds`, discharged in `EtcdBootCOff.lean` by `memberBackendF_law_KeepB`/`_KeepBc`;
+nothing else changes).** `crash/{BackendImage,BackendKeep,MemberKeepSlot,EtcdBootCOff}.lean` (89a9a33fd7; built
+green at b8ef63bac9).
+- `bkImage.memberBackendF.law KeepB`: `KeepB L k ∗ crashed ∗ crashRest [] false ⊢ ∃ i0 D', ⌜V'.now.entry k.J "db" =
+  file i0⌝ ∗ crashRest [i0] false ∗ fileHoldsMDur (L') i0 D' ∗ osSharedInv (L) k.h.R ∗ ∃ h, osNames (L) k.J
+  (.only ["db"]) 1 h`. Unused yet (F0 at `e = true` will use it).
+- **Open (B4 S25): its `D'` does not meet `dbLeft i0 false`'s `D = ∅ ∨ D = {meta ↦ ∅}`, and cannot through `KeepB`.**
+  `D'` is one of `cmtInvKc`'s body's data, each with `srvKB k`, hence `bkImgAny` (an image), and no image is empty
+  or meta-only (`bkImgAny_not_fresh`, `BackendImage.lean`: every image has the `members` bucket, `bkRestAtL` +
+  `restModel_isSome`). So "the data is empty or meta-only while `blank = false`" (etcd-grove-03's task-2 tie, GQ-1)
+  contradicts `srvKB`, and the `.first false false true` row (`KeepB` at `srvKB` from the backend's open, which Go
+  runs before `wal.Create`) is one `hNS` cannot establish: the open's data is not an image until `NewServer`'s
+  constructors commit the rest buckets, after `Create`. Design decision pending (see `notes/etcd-crash-b4.md` S25).
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at

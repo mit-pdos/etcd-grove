@@ -95,7 +95,7 @@ database nor the meta bucket alone has it. So a payload `bkPayload` (hence `srvK
 carry "the data is empty or meta-only" (GQ-1) beside it. -/
 theorem bkImgAny_not_fresh (γ : SrvRaft) (ρ : ReqNames) (D : Data)
     (hD : D = ∅ ∨ D = (∅ : Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅) :
-    bkImgAny γ ρ D ⊢ False := by
+    bkImgAny (GF := GF) γ ρ D ⊢ False := by
   unfold bkImgAny bkImg
   iintro ⟨%i, %A, %m, _Hl, %h, _Hk, _Hc, _Hw⟩
   obtain ⟨-, ⟨-, -, hL⟩, -, -⟩ := h
