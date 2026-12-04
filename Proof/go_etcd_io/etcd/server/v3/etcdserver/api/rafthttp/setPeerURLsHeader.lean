@@ -34,7 +34,7 @@ theorem rafthttp.setPeerURLsHeader.wp_proof
   intro r R urls uvs Hfit
   wp_start as ⟨Hreq, #Hurls⟩
   iunfold http.reqOwn at Hreq
-  icases Hreq with ⟨%hm, #Hhf, Hhm, Hrest⟩
+  icases Hreq with ⟨%hm, #Hhf, Hhm, Hrest, %Hcan0⟩
   ihave %Hul := ownSlice_len _ _ _ $$ Hurls
   wp_auto
   wp_if_destruct
@@ -53,6 +53,7 @@ theorem rafthttp.setPeerURLsHeader.wp_proof
     iunfold http.reqOwn
     iexists hm
     iframe; iframe #
+    iframe %Hcan0
   wp_method_call
   wp_call
   (try wp_auto)
@@ -163,9 +164,12 @@ theorem rafthttp.setPeerURLsHeader.wp_proof
   iunfold http.reqOwn
   iexists hm
   iframe; iframe #
-  iunfold http.reqRest at Hrest
-  iunfold http.reqRest
-  iexact Hrest
+  isplitl [Hrest]
+  · iunfold http.reqRest at Hrest
+    iunfold http.reqRest
+    iexact Hrest
+  · ipureintro
+    exact http.hdrsCanon_hdrSet _ _ _ Hcan0 (by decide)
 
 end proof
 
