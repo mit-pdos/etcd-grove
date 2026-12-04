@@ -44521,3 +44521,27 @@ allow-list entries as `PutResponse`'s nested argument. Nothing registered; no ax
 premise added. Stopped early for the crash line (#50): `WatchCreateRequest` (packed repeated enum `filters`, raft's
 `packedVarints`; its DecodeField/Decode specs take `watchCreateReqFLen c + bs.length < 2^63`, as `ConfState`'s) is
 partial outside the tree (the lead's scratch `pb37-h-s43g/wip/`); `WatchRequest`, `WatchResponse` not started.
+
+## `recoverSnapshot`'s two `proto` callees proved through the per-type model methods (2026-12-04 · #37 crash line · branch `pb37-crash/2026-12-04`, helper pb37-h-crash)
+
+`proto.CloneWalCs.spec` and `proto.SizeSnapshot.spec` (bootstrap restart S4-A's proposed hypotheses of
+`recoverSnapshot`'s proof) are theorems, their statements unchanged.
+
+- **Route.** Not as instances of `proto.ClonePb.spec`/`proto.SizePb.spec` (the brief's suggested route: `PbTypeC`
+  instances at `raftpb.ConfState` and `raftpb.Snapshot` with `PbCodecOk`), but as `proto.CloneConfState`,
+  `proto.CloneSnapshot` and `proto.SizeMessage` have been proved since S3d: `Clone`/`Size` dispatch through
+  `proto.modelOfTyped` to the type's generated `PbModelClone`/`PbModelSize`, whose proved specs are stated at raft's
+  content forms (`csPtsCC`, `ownSnapCC`). Two short proofs instead of two instances with their round trips; the
+  result is the same closed statement. An instance remains possible later, if a caller needs the generic specs
+  at these types.
+- **`SizeSnapshot` at an owned snapshot.** The risk the brief named (`SizePb`'s pre is the frozen `roC`, lossy for
+  an owned object; `Size` stores the size cache) does not arise on this route: `raftpb.Snapshot.PbModelSize.spec`
+  takes and gives back `ownSnapCC l dq s` at any `dq`, and the caches it stores are each level's hidden field, owned
+  by its `pbMsg` invariant inside `ownSnapCC` (uncached, `fr = false`: no freshness witness needed or produced).
+- **`CloneWalCs`.** The WAL record's frozen conf state is raft's `csPtsCC` at `DFrac.discard` (`walCsRoC_csPtsCC`, at
+  `c.toCSC`, definitionally `c.csc`); the clone is `csDecSt` at the same content, frozen by `csDecSt_freeze` with
+  its unknown fields valid by the source's `pbMsg` (`walCsHidden_uf`): the post's `csPtsCC p' (own 1) c.csc false`.
+- **Linking.** `ProtoWalSnapLinked.lean` applies both proofs by hand to their callees' proofs (as
+  `MarshalBootConfChangeLinked`), giving `proto.CloneWalCs.wp_proof_linked` and `proto.SizeSnapshot.wp_proof_linked`
+  (`#print axioms`: Lean's three), for the server `Link` to pass as `=` callees; raft's raftpb proof modules it
+  imports are not importable, so it is exempt in `etc/api/raft.txt` (no module added to the importable list).
