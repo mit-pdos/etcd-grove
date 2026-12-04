@@ -45205,3 +45205,16 @@ grpc's S6 (#81 7421090393) needs, for each reply type a server hands out and eac
   `DecideRequest`, `Decisions`): their sub-messages are already frozen in `ownC`, as the replies'. `Compare`'s oneof
   is held at some fractions (`cmpOwnV`'s `∃ dt db, cmpTUAt …`), frozen by `cmpTUAt_persistAny` (`cmpTUAt_persist`,
   in `PbTxnRequest.lean`, takes it at `1`; the same proof at any fractions).
+- **Literal intro laws for `ResponseHeader` and `KeyValue`** (#81 7422887989): neither has a `PbOwned` instance, so
+  the owned predicate used is the decoder's (`hdrDecSt`, `kvDecSt`), which `hdrDecSt_freeze`/`kvDecSt_freeze` freeze
+  to the `roC` the replies hold them at. `hdrDecSt_intro`/`hdrRoC_intro` (`etcdserverpb/PbRespHeaderIntro.lean`) and
+  `kvDecSt_intro`/`kvRoC_intro` (`mvccpb/PbKeyValueIntro.lean`): from the struct's points-to with nil unknown fields
+  (`ownSlice_nil`, `ownSliceCap_nil`), at the content `hdrOfStruct v`/`kvOfStruct v k vl`; `kvDecSt_intro` takes the
+  key and value at `1` (as `kvDecSt` holds them), `kvRoC_intro` at any fraction (frozen directly).
+- **Not done: an empty `RangeEnd` decodes to nil** (`RangeRequest`, `DeleteRangeRequest`; same ask). protobuf-go's
+  `consumeBytesNoZero` (implicit presence) appends to nil, so the decoded slice is nil exactly when the content is
+  `[]` (`pbgen_core.py`'s note), but no decoded predicate records a slice's nil-ness (`rangeReqOwnV`'s
+  `∃ d, v.RangeEnd' ↦*{d} c.rangeEnd`, which `decC` is): stating it needs a new conjunct in the decoded state
+  (`decC`, not `ownC`, which a literal with `[]byte{}` also meets) and re-proving those types' `DecodeField`,
+  `Decode`/`Unmarshal` and `MergeFrom` (mergeBytes copies into a new non-nil slice when non-nil) against it.
+  Plan in `pb37-h-frz/READY.txt`.

@@ -1,0 +1,66 @@
+/-
+**A `ResponseHeader` struct literal, owned and frozen** (#37 for grpc's #81 K-a S6, 7422887989; 2026-12-04,
+pb37-h-frz). `ResponseHeader` has no `PbOwned` instance (nor `PbModelC`): its owned predicate is the decoder's
+`hdrDecSt` (the struct owned whole, its unknown fields at `1` with their capacity), frozen by `hdrDecSt_freeze` to
+`hdrRoC`, the predicate the replies' `ownC`/`roC` hold their header at (`optHdr`). A handler that builds a header
+(`&etcdserverpb.ResponseHeader{…}`, its unknown fields nil) gets `hdrDecSt` from the struct's points-to
+(`hdrDecSt_intro`), or `hdrRoC` at once (`hdrRoC_intro`). In a module of its own, so that `PbRespHeader.lean`'s
+importers are not rebuilt.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeader
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI go_etcd_io.etcd.api.v3
+
+namespace EtcdPb
+
+section intro
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- The content a `ResponseHeader` struct holds, its unknown fields none. -/
+def hdrOfStruct (v : etcdserverpb.ResponseHeader) : HdrC :=
+  ⟨v.ClusterId', v.MemberId', v.Revision', v.RaftTerm', v.LeaderId', []⟩
+
+open Iris.ProofMode in
+/-- **A `ResponseHeader` literal is owned** (`hdrDecSt`) at the content of its fields, its unknown fields nil
+(its size cache anything). -/
+theorem hdrDecSt_intro (l : Loc) (v : etcdserverpb.ResponseHeader) (hu : v.unknownFields' = slice.nil) :
+    l ↦ v ⊢ hdrDecSt (GF := GF) l (hdrOfStruct v) := by
+  unfold hdrDecSt hdrOfStruct
+  iintro Hl
+  iexists v
+  iframe Hl
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  rw [hu]
+  isplitr
+  · iapply (ownSlice_nil (V := w8) (DFrac.own 1))
+  · iapply (ownSliceCap_nil (V := w8))
+
+open Iris.ProofMode in
+/-- **A `ResponseHeader` literal, frozen** (`hdrDecSt_intro`, then `hdrDecSt_freeze`: no unknown fields is valid). -/
+theorem hdrRoC_intro (l : Loc) (v : etcdserverpb.ResponseHeader) (hu : v.unknownFields' = slice.nil)
+    (E : CoPset) : l ↦ v ⊢ |={E}=> hdrRoC (GF := GF) l (hdrOfStruct v) := by
+  iintro Hl
+  iapply (hdrDecSt_freeze l (hdrOfStruct v) ufWire.nil E)
+  iapply (hdrDecSt_intro l v hu)
+  iexact Hl
+
+end intro
+
+end EtcdPb
+end EtcdGrove
+end Perennial
