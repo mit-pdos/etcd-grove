@@ -68,7 +68,8 @@ it returns has a description among `refusalDescs`. True of etcd at the pin (`etc
 
 Why it is true: today's `etcdstart.Serve.wp_proof` proves the same body in one process, through
 `grpc.start`/`grpc.serve` and the handlers' run contracts (`grpcRunOkMd`, on the member's own
-heap). What differs across machines is how a call's deposit reaches the run, `a`'s protocol in place of
+heap; since F4, 2026-12-04, at the run's token without its top level, which etcd's adapters split
+below the top under `srvLevels` at `srvLevelK = 6`). What differs across machines is how a call's deposit reaches the run, `a`'s protocol in place of
 `Invoke`'s and `acceptRun`'s pairing in one heap (the opaque `grpcCliPI Svc`/`grpcSrvPI Svc`, whose intended
 reading is the defined `grpcCliP`/`grpcSrvP`), and, for the KV entries, the no-refusal conjunct above. The post
 is `True`: the member's proof only branches on the error.
