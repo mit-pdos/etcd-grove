@@ -756,7 +756,8 @@ theorem snapDir_init (sd : GoString)
   imod token_alloc (GF := GF) with ⟨%γk, Ht⟩
   imod dghostVar_alloc (GF := GF) () with ⟨%γl, Hl⟩
   imod dghostVar_persist γl 1 () $$ Hl with #Hop
-  imod (inv_alloc snapDirN E (snapDirInvK sd γd γk γl γl img Rm)) $$ [Ho Ha Hfree] with #Hi
+  imod ghostVar_alloc (GF := GF) ((J, h) : Fs.Ino × Fs.NamesH) with ⟨%γh, -⟩
+  imod (inv_alloc snapDirN E (snapDirInvK sd γd γk γl γh img Rm)) $$ [Ho Ha Hfree] with #Hi
   · iunfold snapDirInvK
     isplitl [Ho]
     · iexists J, h
@@ -781,9 +782,9 @@ theorem snapDir_init (sd : GoString)
   iunfold snapDirKeep
   iunfold snapDirInvH
   isplitl [Ht]
-  · iexists γk, γl, γl
+  · iexists γk, γl, γh
     iframe Hi Ht
-  iexists γk, γl, γl
+  iexists γk, γl, γh
   iframe Hi
   iunfold snapDirOpen
   iexact Hop
