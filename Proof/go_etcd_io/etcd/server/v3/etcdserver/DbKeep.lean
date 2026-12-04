@@ -1,0 +1,205 @@
+/-
+(B4 S13, 2026-12-04; `notes/etcd-crash-b4.md` §13; BB-1's route (c), `/shared/tmp/coord-03/bb1-open-crash.md`)
+**The `db` row of a first start's keep slot before the backend's move** (`e = false`): the state of the file
+`member/snap/db` in the crash-aware form minibolt uses (`Proof/os/CrashSt.lean`'s `CState`, the invariant's part
+`invResS`), every crash candidate of it what a first start's `Open` leaves (`dbLeft`'s two shapes), and the state's
+inode the file every crash of the snapshot directory's claim names `db`. Keyed by the claim `(js, hs)` (the slot's
+`dataKeepF` holds half of it), not by a path: `csInv`'s `FileAt` needs the file's directory a root, and `member/snap`
+is not one.
+
+The thread's part (`ghostVar`'s other half and `thrResS`) is in the row too, or lent out: the callee that writes
+`db` (bbolt's `Open`, `NewServer`'s, a hypothesis of theorem A) takes it when it first opens the slot, which ties its
+ghost name to the row's.
+
+Defs tier: the definitions, the allocation from `dbLeft` at a settled claim, and the crash law.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftS
+public import Proof.os.CrashSt
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.FileDur
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode Fs
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF] [L : GooseLocalGS GF]
+
+/-- **A crash candidate `f` of `db` is what a first start leaves** (`dbLeft`'s shapes): an interrupted `init`'s
+bytes, only while `blank` is false; or a database image, the empty one or the meta bucket alone unless `blank`,
+with its receipt. -/
+def dbGoodI (blank : Bool) (f : OsFile) : IProp GF :=
+  iprop(⌜blank = false ∧ bbolt.initLeft f.contents⌝ ∨
+    ∃ D : bbolt.Data, ⌜bbolt.boltImage f.contents D ∧ f.contents.length ≤ bbolt.boltMaxMapSize ∧
+      (blank = true ∨ D = ∅ ∨ D = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅)⌝ ∗
+      bbolt.boltImageRcpt (hG := ⟨G, L⟩) f.contents)
+
+/-- **Every crash candidate of the state is `dbGoodI`.** -/
+def dbStOk (blank : Bool) : CState → IProp GF
+  | none => iprop(True)
+  | some (_, x) => iprop(□ ∀ f : OsFile, ⌜FileCrashedR x.vmeta x.vruns (some f)⌝ -∗ dbGoodI (L := L) blank f)
+
+instance dbStOk_persistent (blank : Bool) (s : CState) : Persistent (dbStOk (L := L) blank s) := by
+  rcases s with _ | ⟨i, x⟩ <;> unfold dbStOk <;> infer_instance
+
+/-- **The state's file is the one every crash of the claim `hs` on `js` names `db`**, at a crash keeping the claim's
+entries below the commit bound `n`. -/
+def dbTie (js : Ino) (hs : NamesH) (n : Nat) (s : CState) : Prop :=
+  ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y) →
+    ∀ i, hs.valAfter js K go!"db" = some (.file i) → sIno s = some i
+
+/-- **The `db` row** (see the file header) for the snapshot directory `js`'s claim `hs` at the commit bound `n`. -/
+def dbKeepF (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) : IProp GF :=
+  iprop(∃ (γk : GName) (s : CState), ghostVar γk (1 : Qp).half s ∗ invResS (L := L) s ∗ dbStOk (L := L) blank s ∗
+    ⌜dbTie js hs n s⌝ ∗ ((ghostVar γk (1 : Qp).half s ∗ thrResS (L := L) s ∗ ⌜CsWf s⌝) ∨ True))
+
+end defs
+
+section lemmas
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+
+/-- The idle state of a durable file, nothing frozen. -/
+def durSt (m : OsMeta) (bs : List w8) : CSt := ⟨m, bs.map durB, 0, 0, .idle⟩
+
+/-- A crash candidate of a durable file whose size cannot move is the file. -/
+theorem durSt_crashed {m : OsMeta} {bs : List w8} {f : OsFile} (hlo : m.lo = bs.length) (hhi : m.hi = bs.length)
+    (hc : FileCrashedR (durSt m bs).vmeta (durSt m bs).vruns (some f)) : f.contents = bs := by
+  have hsub : RunsSub [(0, DFrac.own (1 : Qp).half, (durSt m bs).bs)] (durSt m bs).vruns := by
+    rw [show (durSt m bs).vruns = (durSt m bs).runs by simp [CSt.vruns, durSt]]
+    refine (durSt m bs).runsSub_of _ fun r' hr' k hk => ?_
+    simp only [List.mem_singleton] at hr'; subst hr'
+    refine ⟨by simpa using hk, by simp, ?_⟩
+    simp [CSt.taken, durSt]
+  have hm : (durSt m bs).vmeta = m := by simp [CSt.vmeta, durSt]
+  rw [hm] at hc
+  exact backend.fileCrashed_dur hlo hhi (fileCrashedR_sub hsub hc)
+
+/-- **The row at the start of the generation**, from `dbLeft` (or no `db`) at a settled claim. -/
+theorem dbKeepF_alloc (L : GooseLocalGS GF) (js : Ino) (hs : NamesH) (blank : Bool) (hset : namesSettled js hs) :
+    ⊢ (⌜hs.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ dbLeft (hG := ⟨G, L⟩) i blank) ==∗
+      dbKeepF (L := L) js hs 0 blank := by
+  iintro (%hn | ⟨%i, %hi, Hd⟩)
+  · imod ghostVar_alloc (GF := GF) (none : CState) with ⟨%γ, Hv⟩
+    icases (ghostVar_split_half (A := CState) γ 1 _).1 $$ Hv with ⟨Hv1, Hv2⟩
+    imodintro
+    unfold dbKeepF
+    iexists γ, none
+    iframe Hv1
+    isplitr
+    · unfold invResS; iempintro
+    isplitr
+    · unfold dbStOk; ipureintro; trivial
+    isplitr
+    · ipureintro
+      intro K _ j hj
+      rw [hset K] at hj; rw [hn] at hj; cases hj
+    ileft; iframe Hv2; isplitr
+    · unfold thrResS; iempintro
+    ipureintro; trivial
+  · -- the file: its whole state into the row
+    have htie : ∀ x : CSt, dbTie js hs 0 (some (i, x)) := fun x K _ j hj => by
+      rw [hset K, hi] at hj; cases hj; rfl
+    have hsplit : ∀ (m : OsMeta) (bs : List w8), m.size = bs.length →
+        ⊢ osMeta (L := L) i (DFrac.own 1) m -∗ osBytes (L := L) i 0 (DFrac.own 1) (bs.map durB) -∗
+          (dbStOk (L := L) blank (some (i, durSt m bs))) -∗ |==> dbKeepF (L := L) js hs 0 blank := by
+      intro m bs hsz
+      iintro Hm Hb #Hok
+      imod ghostVar_alloc (GF := GF) (some (i, durSt m bs) : CState) with ⟨%γ, Hv⟩
+      icases (ghostVar_split_half (A := CState) γ 1 _).1 $$ Hv with ⟨Hv1, Hv2⟩
+      icases csStartRes_split (L := L) (some (i, durSt m bs))
+        (fun i' x e => by cases e; exact ⟨rfl, Nat.le_refl _⟩) $$ [Hm Hb] with ⟨Hi, Ht⟩
+      · unfold csStartRes; iframe Hm; iexact Hb
+      imodintro
+      unfold dbKeepF
+      iexists γ, some (i, durSt m bs)
+      iframe Hv1 Hi Hok
+      isplitr
+      · ipureintro; exact htie _
+      ileft; iframe Hv2 Ht
+      ipureintro
+      show (durSt m bs).Wf
+      simp only [CSt.Wf, durSt, List.length_map]
+      exact ⟨hsz.symm, Nat.le_refl _, Nat.zero_le _, trivial⟩
+    iunfold dbLeft at Hd
+    icases Hd with (⟨%hb, %m, %bs, Hm, Hb, %hm⟩ | ⟨%D, Hf, %hD⟩)
+    · obtain ⟨-, hsz, hlo, hhi, hil⟩ := hm
+      iapply hsplit m bs hsz $$ Hm Hb
+      unfold dbStOk
+      imodintro
+      iintro %f %hc
+      have := durSt_crashed hlo hhi hc
+      unfold dbGoodI; ileft; ipureintro; rw [this]; exact ⟨hb, hil⟩
+    · unfold bbolt.fileHoldsMDur
+      icases Hf with ⟨%m, %bs, Hm, Hb, %hm, #Hrc⟩
+      obtain ⟨-, hsz, hlo, hhi, himg, hlen⟩ := hm
+      iapply hsplit m bs hsz $$ Hm Hb
+      unfold dbStOk
+      imodintro
+      iintro %f %hc
+      have := durSt_crashed hlo hhi hc
+      unfold dbGoodI; iright; iexists D
+      rw [this]
+      iframe Hrc
+      ipureintro; exact ⟨himg, hlen, hD⟩
+
+/-- **The row's crash law**: a crash keeping the claim's entries below the bound (the set `K`, as
+`crashRest_region'` gives it) whose tree names `db` the file `i` leaves `dbLeft i blank` at the new generation. -/
+theorem dbKeepF_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
+    (V' : Hist) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (K : Nat → Prop) (i : Ino)
+    (hK : ∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y)
+    (hent : V'.now.entry js go!"db" = some (.file i)) (hf : hs.valAfter js K go!"db" = some (.file i))
+    (hi : i ∉ D) :
+    ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗ dbKeepF (L := L) js hs n blank -∗
+      dbLeft (hG := ⟨G, L'⟩) i blank ∗ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: D) tt V' := by
+  iintro Hr Hk
+  iunfold dbKeepF at Hk
+  icases Hk with ⟨%γk, %s, -, Hs, #Hok, %htie, -⟩
+  have hsi := htie K hK i hf
+  rcases s with _ | ⟨i', x⟩
+  · cases hsi
+  cases hsi
+  dsimp only [invResS]
+  icases Hs with ⟨Hm, Hb⟩
+  icases (invBytes_runs (L := L) i x).1 $$ Hb with Hb
+  icases metaRes_take Q L L' D tt V' i hi x $$ Hr Hm Hb with ⟨%fo, %hfo, Hf, Hr, -, -⟩
+  obtain ⟨hfc, hnm, -⟩ := hfo
+  obtain ⟨f, rfl⟩ := Option.isSome_iff_exists.1 (hnm ⟨js, go!"db", hent⟩)
+  unfold dbStOk
+  ihave Hg := Hok $$ %f %hfc
+  iframe Hr
+  unfold osFileStartO osFileStart
+  icases Hf with ⟨Hm', Hb'⟩
+  have hfs : f.size = f.contents.length := by simp [OsFile.contents]
+  unfold dbGoodI dbLeft
+  icases Hg with (%hg | ⟨%D', %hg, #Hrc⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact hg.1
+    iexists initMeta f, f.contents
+    iframe Hm' Hb'
+    ipureintro; exact ⟨rfl, hfs, hfs, hfs, hg.2⟩
+  · iright
+    iexists D'
+    isplitl [Hm' Hb']
+    · unfold bbolt.fileHoldsMDur
+      iexists initMeta f, f.contents
+      iframe Hm' Hb'
+      isplitr
+      · ipureintro; exact ⟨rfl, hfs, hfs, hfs, hg.1, hg.2.1⟩
+      iapply bbolt.boltImageRcpt_gen G L L' f.contents $$ Hrc
+    ipureintro; exact hg.2.2
+
+end lemmas
+
+end EtcdGrove
+end Perennial
