@@ -42,10 +42,10 @@ variable [package_sem : _root_.Perennial.context.Assumptions]
 `Err` takes `c.lock.RLock()`, whose reader slot (Perennial's `ownRWMutex`, `2^30 - 1` per lock, the
 bound of Go's reader counter) comes from a thread pool at this level (`init_RWMutex_threadPoolL`):
 the caller lends `levelTok 4` for the call and gets it back. Level 4 is reserved for it: grpc's run
-splits a thread token into levels 0-3 (`threadTok_levels0123`, `InvGrpcRun.lean`: 0 the handler's
-own, used by the lessor's and leases' pools, `lessorLvl = leaseLvl = 0`; 1 `raftPoolN`; 2 the
-revoke pools; 3 `srvRunN`) and `threadTokFrom 4`, and no pool of the repository is at a level
-above 3. -/
+splits its thread token without the top level (`threadTokBelowTop`, F4) into levels 0-4 and the rest
+(`threadTokBelowTop_levels01234`, `InvGrpcRun.lean`: 0 the handler's own, used by the lessor's and
+leases' pools, `lessorLvl = leaseLvl = 0`; 1 `raftPoolN`; 2 the revoke pools; 3 `srvRunN`), and no
+pool of the repository is at a level above 3. -/
 abbrev v3rpc.ctxErrLvl : Nat := 4
 
 /-- **etcd's no-leader error** (persistent): the value of `rpctypes.ErrGRPCNoLeader` (a status

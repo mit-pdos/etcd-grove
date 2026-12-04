@@ -131,7 +131,12 @@ A spec that breaks one of these is wrong, whatever else it does well, and is not
   equally strong spec, and a pre or a post is never judged alone. (`range.md`, critique 2)
 - **No disjunction of alternative specs** (a precondition "trivial result, or the caller's atomic
   update"): keep the stronger, the other is a layer. A case split on the input is not one.
-  (`range.md`, critique 2)
+  (`range.md`, critique 2) Nor is a function's spec a `match` or disjunction selecting one of several
+  whole Hoare triples (one per situation its callers are in): it is one triple that captures what the
+  function does for every caller, the situations differing only in what the precondition's
+  abstractions hold. (`NewServer`'s draft `specCanon`, a `match` of a fresh and a crash triple, the
+  user, 2026-12-04: "one hoare triple which captures the essence of NewServer as used by all the
+  drivers.")
 - **Two incomparable specs often have a common generalization: look for it before choosing.** When
   two candidates differ in which share of a resource they take (an owned half that can still change,
   a frozen persistent fraction), one spec over the share, given back unchanged, has both as
@@ -193,6 +198,17 @@ A spec that breaks one of these is wrong, whatever else it does well, and is not
   fractions, helper definitions that hide part of the statement, internal records or fields,
   internal namespaces in masks, or the implementation's own logs and certificates. (`put.md`,
   critique 2; `notes/spec-first-plan.md`, Review)
+- **A spec respects the abstractions of the other components and systems it touches.** It reaches
+  another component's state only through the predicates and laws that component exports, never
+  through that component's ghost names, raw ghost maps (`ghostMapAuth γ 1 ∅`), internal invariants
+  or bookkeeping, even when it builds or owns the component; each component it touches appears as
+  one conjunct in that component's own vocabulary. Symptoms: a precondition that lists another
+  package's internal resources one by one (a constructor spec carrying raft's boot state as
+  `nodeBoot ∗ raftState ∗ srvRaftLogInv`, the id generator's `idShare ∗ idWaitTok ∗ …`, the KV store's
+  and the apply layer's raw ghost maps), or a premise whose meaning lives only in a docstring (an
+  argument-free opaque `Prop`). (`NewServer.specG`, the user, 2026-12-04: "a spec should respect
+  the abstractions of other components and systems.") The rule below is its case for a dependency's
+  contract.
 - **An API is stated over the abstractions it builds on, not over its dependencies' implementations**:
   where a package assumes a contract of a dependency (mvcc of its storage: `isKeyBackendG`), its
   API's statements take that contract, never the concrete dependency's predicates or configuration

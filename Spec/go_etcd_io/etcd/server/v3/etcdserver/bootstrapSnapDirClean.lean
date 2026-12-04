@@ -8,8 +8,9 @@ all of its names but the canonical ones (`snap.snapDirOwn`: `osNames J (.except 
 `sd`'s spine and call permission). Two triples:
 * **`TouchDirAll(lg, sd)`** returns some error (on one, `bootstrapSnapshot` calls `lg.Fatal`) and changes nothing
   the invariant's holders see;
-* **`RemoveMatchFile(lg, sd, mf)`**, `mf` returning true only on names outside `snap.snapDirNames`, returns some
-  error (which `bootstrapSnapshot` only logs) and changes nothing the invariant's holders see.
+* **`RemoveMatchFile(lg, sd, mf)`**, `mf` returning true only on names outside `snap.snapDirNames` and other than
+  `.touch` (F1, 2026-12-04: the one name `snap.snapDirOwn`'s no-directory fact leaves out, #50 7402686018), returns
+  some error (which `bootstrapSnapshot` only logs) and changes nothing the invariant's holders see.
 
 Why it is true of Go. `TouchDirAll` (`client/pkg/fileutil/fileutil.go`) of the existing directory: `Exist(sd)`
 (`os.Stat`), `CheckDirPermission` (at most a warning), the sync of the parent directory, then `IsDirWriteable(sd)`: `os.WriteFile(sd/.touch, "", 0600)` (`O_CREATE|O_TRUNC`: a leftover `.touch` from an earlier
@@ -68,7 +69,7 @@ abbrev bootstrapSnapDirClean.spec : Prop :=
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
         snapDirInvH sd γd img Rm ∗
         □ (∀ s : GoString, {{ True }} (App (Val #mf) (Val #s))
-            {{ (b : Bool), RET #b; ⌜b = true → s ∉ snap.snapDirNames⌝ }}) }}
+            {{ (b : Bool), RET #b; ⌜b = true → s ∉ snap.snapDirNames ∧ s ≠ go!".touch"⌝ }}) }}
       (App (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile)) (Val #lg))
         (Val #sd)) (Val #mf))
     {{ (err : GoInterface), RET #err; True }})

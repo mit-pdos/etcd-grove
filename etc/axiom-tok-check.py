@@ -134,9 +134,11 @@ def finding_key(f):
         return t.replace(", ", "/").replace(",", "/").replace(" ", "")
 
     if r == "2":
-        m = re.match(r"level (\S+): (.*)$", why)
+        # the level up to the first `: ` (a `levelsToks l c` level's count may hold spaces,
+        # `LS:0:threadBound GF - 1`; spaces removed, F4 2026-12-04)
+        m = re.match(r"level (.+?): (.*)$", why)
         if m:
-            return f"2:{m.group(1)}:{counts(m.group(2))}"
+            return f"2:{m.group(1).replace(' ', '')}:{counts(m.group(2))}"
         return f"2:{why.replace(' ', '')}"
     if r == "3":
         m = re.match(r"(.*?): (produced.*)$", why)

@@ -10,8 +10,10 @@ plugged in (Perennial's `sync.Mutex`), restated, with `#print axioms` of each.
   `decRepModel` (`DecoderModel.lean`);
 * the per-type dispatch and the entry points: `marshalAny`, `Marshal` (`marshalVia J F v`), and
   `Unmarshal` (`unmarshalVia J F ptr`);
-* the element dispatch (2026-12-04, `notes/json-model.md`) where it takes no route: `elemCodec`,
-  `ptrCodec`, `unmarshalElems` (`elemsNone`), over Perennial's `reflect` model.
+* the element dispatch (2026-12-04, `notes/json-model.md`), over Perennial's `reflect` model:
+  `elemCodec`, `ptrCodec`, `validBy`, `isNull`, `unmarshalPtr`, and `unmarshalElems` where it takes
+  no route (`elemsNone`) and on its pointer route (a `**T`, `Elems.lean`'s `ptrDec`), which
+  `Unmarshal` covers too.
 
 Proved elsewhere: `NewEncoder` and `Encoder.Encode` on a connection, at the model's encoder
 `encRepModel` (`Codec/NewEncoder.lean`, `Codec/Encoder__Encode_conn.lean`: linked by their user,
@@ -35,6 +37,10 @@ public import Proof.encoding.json.Codec.NewDecoder
 public import Proof.encoding.json.Codec.elemCodec
 public import Proof.encoding.json.Codec.ptrCodec
 public import Proof.encoding.json.Codec.unmarshalElems
+public import Proof.encoding.json.Codec.isNull
+public import Proof.encoding.json.Codec.unmarshalPtr
+public import Proof.encoding.json.Codec.unmarshalSlice
+public import Proof.encoding.json.Codec.jsonKind
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.reflect.Link
 
@@ -81,9 +87,20 @@ theorem ptrCodec.wp [HasExt reflectExt] : ptrCodec.spec (GF := GF) (hG := hG) :=
   ptrCodec.wp_proof reflect.wp_Zero reflect.Value.wp_Interface reflect.rtype.wp_Kind
     reflect.rtype.wp_Elem elemCodec.wp
 
+theorem isNull.wp : isNull.spec (GF := GF) (hG := hG) := isNull.wp_proof skipSpace.wp
+
+theorem unmarshalPtr.wp [HasExt reflectExt] : unmarshalPtr.spec (GF := GF) (hG := hG) :=
+  unmarshalPtr.wp_proof isNull.wp
+
+theorem jsonKind.wp : jsonKind.spec (GF := GF) (hG := hG) := jsonKind.wp_proof
+
+theorem unmarshalSlice.wp [HasExt reflectExt] : unmarshalSlice.spec (GF := GF) (hG := hG) :=
+  unmarshalSlice.wp_proof skipSpace.wp jsonKind.wp unmarshalPtr.wp
+
 theorem unmarshalElems.wp [HasExt reflectExt] : unmarshalElems.spec (GF := GF) (hG := hG) :=
   unmarshalElems.wp_proof reflect.wp_ValueOf reflect.Value.wp_Kind reflect.Value.wp_Type
-    reflect.rtype.wp_Kind reflect.rtype.wp_Elem ptrCodec.wp
+    reflect.rtype.wp_Kind reflect.rtype.wp_Elem ptrCodec.wp validBy.wp unmarshalPtr.wp
+    unmarshalSlice.wp
 
 theorem Unmarshal.wp [HasExt reflectExt] : Unmarshal.spec (GF := GF) (hG := hG) :=
   Unmarshal.wp_proof getCodec.wp valid.wp unmarshalElems.wp
@@ -105,6 +122,10 @@ end Perennial
 #print axioms Perennial.encoding.json.Marshal.wp
 #print axioms Perennial.encoding.json.elemCodec.wp
 #print axioms Perennial.encoding.json.ptrCodec.wp
+#print axioms Perennial.encoding.json.isNull.wp
+#print axioms Perennial.encoding.json.unmarshalPtr.wp
+#print axioms Perennial.encoding.json.jsonKind.wp
+#print axioms Perennial.encoding.json.unmarshalSlice.wp
 #print axioms Perennial.encoding.json.unmarshalElems.wp
 #print axioms Perennial.encoding.json.Unmarshal.wp
 #print axioms Perennial.encoding.json.endsInNumber.wp

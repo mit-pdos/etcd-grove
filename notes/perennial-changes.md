@@ -17,20 +17,50 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `io.ReadAll`'s spec asks more of the reader than Go does (2026-12-04, #85 leasehttp)
+
+- **Limitation.** `io.ReadAll.spec` takes `io.readerOk`, whose `Read` leaves the bytes of `p` past `n`
+  unchanged. Go's `io.Reader` allows them to be scratch (`io/io.go`, "may use all of p as scratch space"),
+  and `http.MaxBytesReader`'s reader writes one past its limit (`notes/axiom-review/http-maxbytes.md`,
+  `examples/axiomcx/maxbytes`). Perennial already has the contract (`io.readerOkOut io.scratchOut`),
+  but no `ReadAll` spec over it.
+- **Workaround.** `Spec/io/ReadAllScratch.lean`, `Proof/io/ReadAllScratch.lean`: Perennial's proof of
+  `ReadAll` copied, with `Read`'s buffer as `scratchOut` says (`ReadAll` keeps only the delivered prefix).
+- **Proposed change.** State `io.ReadAll.spec` over `io.readerOkOut io.scratchOut` (any `io.readerOk`
+  reader meets it: `readerOkOut_of_readerOk`, `readerOkOut_mono`, `keepOut_scratchOut`); or add it beside
+  the current spec and derive the latter.
+### `reflect` cannot allocate or assign: `New`, `Zero`, `Value.Set`, slice growth (2026-12-04, #50, B3/T2)
+### reflect: `Value.Set` of an unnamed slice type; a model of `Value.Addr` (2026-12-04, json-model-lean, json-routes)
+### A thread token without its top level, and a shared-adder leveled join (2026-12-04, grpc F4, helper f4i)
+
+- **Limitation.** Perennial's leveled join (`sync.tokJoinL`) has one exclusive adder (`ownAdder`) and its started
+  level fixed at 0; `GooseLang/Threads.lean` splits a thread token from the bottom (`threadTok_level0`,
+  `threadTokFrom_succ`) but not from the top. grpc's `Server.handlersWG` is added to by every connection's
+  `serveStreams` concurrently, and each live handler goroutine's unit must be backed by a level that every `T`
+  has and that is not level 0 (which etcd's runs use as their own): the top level `T - 1`.
+- **Workaround.** `Proof/google_golang_org/grpc/ThreadTokTop.lean` (`levelsToks_snoc`, `threadTokBelowTop`,
+  `threadTok_top`) and `InvGrpcHandlersWG.lean` (the shared-adder join `EtcdGrove.hwg`: started level `s`, pending
+  level `p`, no `Wait`; its specs proved from `WaitGroup`'s), owned by grpc's server.
+- **Proposed change.** `threadTokBelowTop`/`threadTok_top` and `levelsToks_snoc` in `GooseLang/Threads.lean`;
+  a `sync.tokJoinSL` beside `tokJoinL` (shared adders, started level a parameter). Not needed to land F4.
+- **Status.** Proposed; not started.
+
 ### reflect: `Value.IsNil` and `Value.Interface` of an addressable pointer; a model of `Value.Addr` (2026-12-04, json-model-lean)
 
-- **Limitation.** The element dispatch's routes (`unmarshalPtr`, `unmarshalSlice`: `notes/json-model.md`)
-  call `IsNil`, `Interface` and `Set` on a `Value` with `flagIndir` set: `rv.Elem()` of a `**T` and
-  `sv.Index(i)` of a slice of `*T` are addressable pointer `Value`s (flag `22 | 128 | 256`). Perennial's specs
-  (`ce844c5f4`) cover `IsNil` only with `flag &&& 640 = 0` and `Interface` only with `flag &&& 736 = 0`
-  (a direct `Value`): the model's code (`value.go`, `IsNil`'s `reflectcore.Load` under `flagIndir`,
-  `valueInterface`'s `packEface`) is there, its specs are not. And `Value.Addr` is still `gomodel.Stuck()`,
-  so an element `T` of a `*[]T` cannot be decoded at its own address.
-- **Workaround.** The dispatch's no-route case is proved and linked (`unmarshalElems.spec`, `elemsNone`:
-  what every caller of `Unmarshal` needs today). The routes' specs are not stated yet: their proofs wait on
-  these two specs. A `*[]T` of values is not decoded by the dispatch (decoding at a copy differs from Go: `notes/axiom-review/json-model-2026-12-04.md`, CX2).
-- **Proposed change.** `Value.IsNil` and `Value.Interface` for an addressable (`flagIndir`) pointer `Value`
-  (loading its `ptr`), over the existing primitives; `Value.Addr` for an addressable `Value`.
+- **Limitation.** (1) The element dispatch's slice route (`unmarshalSlice`, `notes/json-model.md`) calls
+  `sv.Set(reflect.Zero(sv.Type()))` (for `null`) and `sv.Set(reflect.MakeSlice(sv.Type(), 0, 0))` (for `[]`)
+  on `sv` of an unnamed slice type (`[]*Member`, etcd's `getClusterFromRemotePeers`). Perennial's `Value.Set`
+  spec (and `assignTo`'s, `directlyAssignable`'s, `tokIdent`'s under it, `4dcb86039`) holds only for a type
+  `go.identByName` holds of (a defined type or a pointer to one); the model's `tokIdent` (`type.go`) also takes
+  an unnamed pointer, slice or array type whose element it takes (`[]*Member`: yes), but no spec says so.
+  (2) `Value.Addr` is still `gomodel.Stuck()`, so an element `T` of a `*[]T` cannot be decoded at its own address.
+  (Done: `Value.IsNil` and `Value.Interface` of an addressable pointer `Value`, Perennial `reflect-indir-ptr`,
+  `4dcb86039`, the pin since json-routes 2026-12-04: the pointer route `unmarshalPtr` is proved over them.)
+- **Workaround.** (1) The slice route is not stated yet (`notes/json-model.md`, status). (2) A `*[]T` of values is
+  not decoded by the dispatch (decoding at a copy differs from Go: `notes/axiom-review/json-model-2026-12-04.md`, CX2).
+- **Proposed change.** (1) `tokIdent`'s spec for its recursive case (an unnamed pointer, slice or array type
+  whose element `tokIdent` takes), carried to `directlyAssignable`, `assignTo` and `Set` (a predicate
+  `tokIdentL t` in place of `identByName t`). (2) `Value.Addr` for an addressable `Value`.
 - **Status.** Open (to propose on a branch off Perennial's `lean`).
 ### Goose: a struct field named as its own type fails to compile (2026-12-03, bbolt-netscw)
 
@@ -5091,7 +5121,8 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `String()` values, `[]byte`. Verified call sites outside it: `%p` (etcd `Client.dial`, bbolt `Options.String`),
   `%t` (bbolt `Options.String`), `%.2X` (otel `propagation`'s init), `%q` (k8s `NewNotFound`, `NewAlreadyExists`,
   `NewConflict`, `conditionsToAppliedErroredUnevaluated`, `field.ErrorType.String`; net/http
-  `modelReadMIMEHeader`), `%#v` (k8s `field.Error.ErrorBody`), a method-less named string `%v` (k8s
+  `modelReadMIMEHeader`; grpc's `Server.handleMalformedMethodName`, `%q` of a string, #81 stage B5,
+  2026-12-04: the caller needs only some string), `%#v` (k8s `field.Error.ErrorBody`), a method-less named string `%v` (k8s
   `Preconditions.Check`'s `types.UID`).
 - **Also missing.** Bridge lemmas from the trusted model's premise `fmt.argOk` (method-set facts and
   `stringMethodSpec`) to `fmt.isArg … (.method _)`: written here (`Proof/fmt/SprintfPure.lean`:
@@ -5473,3 +5504,32 @@ Perennial's `GooseLang/NotCrashed.lean` beside `wp_atomic_nc`.
   #80 7402175805).
 - **Needed by.** Upamanyu's ruling (#80): the environment is OS-specific, not core. etcd-grove side: `notes/decisions.md`,
   "The process environment is the Linux extension's state".
+
+## A slice's new capacity is zero: `make3`, `append`, `sliceGrow`, `Value.Grow` (2026-12-04, json-slice)
+
+**Needed by** the encoding/json model's slice route (`unmarshalSlice`, `Unmarshal.spec.3`, posted on
+#85 7411780165): into a nil `*[]*T` it calls `sv.Grow(1)` at the capacity, then `sv.SetLen(sv.Cap())`,
+and decodes element `n` through `unmarshalPtr(sv.Index(n), …)`, which decodes INTO the element if it is
+a non-nil pointer. The spec says each element is a fresh `T`; that needs every element in the grown
+capacity to be nil. Go zeroes it (`growslice` allocates zeroed memory for pointer types), and so does
+Perennial's semantics (`append_slice`'s growth branch is `make3 new_len new_cap`), but no spec says so:
+
+- `wp_slice_make3`'s post has `ownSliceCap V sl` (the capacity past `len` with arbitrary values),
+  where the semantics gives zeros;
+- `wp_slice_append` likewise for the capacity of the new array when `append` grows;
+- `internal.reflectcore.sliceGrow` (`append(s[:cap(s)], make(n-(cap-len))...)[:len]`) and so
+  `SliceGrow`, `reflect.Value.grow`, `reflect.Value.Grow` return `ownSliceCap V s'` only.
+
+So after `Grow(1)` and `SetLen(cap)` the elements past the first are unknown pointers, and the route's
+spec is unprovable at `fce958def`. **The general fix** (a Perennial change on its own, not shaped by
+this proof): a capacity predicate with known contents, `ownSliceCapVals V s vs dq` (`ownSliceCap` is
+`∃ vs`), and posts that give `List.replicate _ (zero_val V)` where the semantics allocates (`make3`;
+`append`'s growth branch; `sliceGrow`'s new part, the old capacity region keeping its values;
+`Value.Grow` when `len + n > cap`). Status: not started; no workaround here (an axiom would be
+trust; the spec cannot be weakened to stale elements without losing what both callers need).
+
+Status (2026-12-04, js2): **done** as Perennial `slice-cap-zero` (`e52e4905b`, queued to land): the
+predicates `ownSliceCapZero V s dq` and `ownSliceCapZeroFrom V s k dq` (`Golang/Theory/Slice.lean`),
+`make3`/`MakeSlice` give the former, `Value.Grow` the latter from the old capacity on. The pin is at it
+on `json-slice/2026-12-04`; the only break here was a name clash (bbolt's `slice_prefix_len`, renamed
+`bbolt_slice_prefix_len`).

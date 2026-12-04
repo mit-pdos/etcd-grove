@@ -91,6 +91,11 @@ pin, put in place by `etc/gomodels.py`). Today: `hash/crc32`'s three Castagnoli 
 ("The Go models"), and `etc/model-tests.sh` runs each modelled package's own tests and its models'
 difftests under the overlay.
 
+The OS models' evidence is their semantics examples, indexed in `examples/osfs/semantics/doc.go`, each
+measured on configuration C (`run-models-on-c.sh`). For example, `os.(*File).Write` on an error
+returns the landed count and moves the offset past it (`model_os_write_error.go`, `TestWriteErrorOffset`,
+`notes/axiom-review/os-write-error/run1-c.out`; 2026-12-04, until then any count and an unknown offset).
+
 **Limitation: packages under GOMODCACHE.** A `[model]` table applies to every translation that loads
 the package, and Go refuses an overlay of a file beneath GOMODCACHE ("Files beneath GOMODCACHE must
 not be replaced"). So a package that most projects load from the module cache (etcd's server module,

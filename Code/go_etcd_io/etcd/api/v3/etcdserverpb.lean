@@ -8,6 +8,7 @@ public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk3
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk4
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk5
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk6
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk7
 
 @[expose] public section
 

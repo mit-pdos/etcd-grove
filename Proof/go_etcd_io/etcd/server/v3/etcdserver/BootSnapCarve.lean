@@ -214,8 +214,9 @@ theorem carveFree (R : Roots) (d : GoString) (j : Ino) (E : CoPset) (hE : ↑osS
       osCallPerm (callKey R d) qc -∗ osNames j (.except X) (DFrac.own 1) h ={E}=∗
       ([∗list] b ∈ l, backend.fileFreeDurF (child d b)) ∗
       ∃ (q' qc' : Qp) (h' : NamesH), osPathS R d (DFrac.own q') j ∗ osCallPerm (callKey R d) qc' ∗
-        osNames j (.except (X ++ l)) (DFrac.own 1) h'
-  | [], X, q, qc, h, _, _, _, _, _ => by
+        osNames j (.except (X ++ l)) (DFrac.own 1) h' ∗ ⌜∀ b, h'.cur !! b = none⌝ ∗
+        ⌜∀ xe ∈ h'.ents, ∃ xe' ∈ h.ents, xe'.1 = xe.1 ∧ xe'.2.1 = xe.2.1⌝
+  | [], X, q, qc, h, _, _, _, hcur, _ => by
     iintro #Hinv #Hsh #Hlb Hp Hc Hn
     imodintro
     isplitl []
@@ -223,6 +224,9 @@ theorem carveFree (R : Roots) (d : GoString) (j : Ino) (E : CoPset) (hE : ↑osS
     iexists q, qc, h
     rw [List.append_nil]
     iframe Hp Hc Hn
+    isplitr
+    · ipureintro; exact hcur
+    ipureintro; exact fun xe hxe => ⟨xe, hxe, rfl, rfl⟩
   | b :: l, X, q, qc, h, hl, hX, hok, hcur, hn => by
     iintro #Hinv #Hsh #Hlb Hp Hc Hn
     have hbX : b ∉ X := hX b (List.mem_cons_self ..)
@@ -247,10 +251,19 @@ theorem carveFree (R : Roots) (d : GoString) (j : Ino) (E : CoPset) (hE : ↑osS
       (fun xe hxe c hc hw => by
         obtain ⟨xe', hxe', h1, h2, -⟩ := ents_of_restrict hxe
         rw [← h1]; exact hn xe' hxe' c (List.mem_cons_of_mem _ hc) (h2 ▸ hw))
-      $$ Hinv Hsh Hlb Hp2 Hc2 Hr with ⟨Hl, Hrest⟩
+      $$ Hinv Hsh Hlb Hp2 Hc2 Hr with ⟨Hl, %q'', %qc'', %h'', Hp'', Hc'', Hn'', %hc'', %he''⟩
     imodintro
     rw [show X ++ b :: l = X ++ [b] ++ l by simp]
-    iframe Hrest
+    have he' : ∀ xe ∈ h''.ents, ∃ xe' ∈ h.ents, xe'.1 = xe.1 ∧ xe'.2.1 = xe.2.1 := by
+      intro xe hxe
+      obtain ⟨xe1, hxe1, h1, h2⟩ := he'' xe hxe
+      obtain ⟨xe2, hxe2, h3, h4, -⟩ := ents_of_restrict hxe1
+      exact ⟨xe2, hxe2, h3.trans h1, h4.trans h2⟩
+    isplitl [Hl Hp1 Hc1 Hb]
+    rotate_left
+    · iexists q'', qc'', h''
+      iframe Hp'' Hc'' Hn''
+      ipureintro; exact ⟨hc'', he'⟩
     iapply BigSepL.bigSepL_cons.2
     iframe Hl
     unfold backend.fileFreeDurF backend.nameCrash
@@ -283,6 +296,25 @@ theorem touch_not_snapName : ∀ b ∈ snap.snapDirNames, b ≠ go!".touch" := b
     rw [snapDBName_length] at this
     simp at this
 
+/-- **A coherent claim's name whose every entry is committed holds, in every crash keeping the committed
+entries, what it holds now** (the snapshot directory's no-directory fact, `snap.snapDirOwn`; F1). -/
+theorem valAfter_committed {h : NamesH} {J : Ino} {N : NameSet} {b : GoString} {n : Nat}
+    (hcoh : HistCoh h J N) (hb : N.Mem b)
+    (hn : ∀ xe ∈ h.ents, xe.2.1.op.Writes J b → xe.1 < n)
+    (K : Nat → Prop) (hK : ∀ xe ∈ h.ents, xe.1 < n → K xe.1) :
+    h.valAfter J K b = h.cur !! b := by
+  classical
+  have e : h.valAfter J K b = h.valAfter J (fun _ => True) b := by
+    unfold NamesH.valAfter
+    congr 2
+    apply List.filter_congr
+    intro xe hxe
+    by_cases hw : xe.2.1.op.Writes J b
+    · simp [hw, hK xe hxe (hn xe hxe hw)]
+    · simp [hw]
+  rw [e]
+  exact hcoh.2 _ (fun _ _ => trivial) b hb
+
 /-- **The new snapshot directory's claims** (see the file header): the backend file's free name and
 every index's snapshot file's, free in every crash (D6-T6: `TouchDirAll` committed every entry of the new
 directory's claim but `.touch`'s, below `n`), from the whole of the empty directory `config.snapDirOf dd`. -/
@@ -297,13 +329,32 @@ theorem snapDir_carve (R : Roots) (dd : GoString) (J : Ino) (q qc : Qp) (h : Nam
         [∗map] i ↦ _x ∈ F, backend.fileFreeDurF (snap.snapDBPath (config.snapDirOf dd) i)) ∗
       ∃ (q' qc' : Qp) (h' : NamesH), osPathS R (config.snapDirOf dd) (DFrac.own q') J ∗
         osCallPerm (callKey R (config.snapDirOf dd)) qc' ∗
-        osNames J (.except snap.snapDirNames) (DFrac.own 1) h' := by
+        osNames J (.except snap.snapDirNames) (DFrac.own 1) h' ∗ ⌜∀ b, h'.cur !! b = none⌝ ∗
+        ⌜∀ (b : GoString), (NameSet.except snap.snapDirNames).Mem b → b ≠ go!".touch" →
+          ∀ K : Nat → Prop, (∀ xe ∈ h'.ents, xe.1 < n → K xe.1) → h'.valAfter J K b = none⌝ := by
   iintro #Hinv #Hsh #Hlb Hp Hc Hn
   imod carveFree R (config.snapDirOf dd) J ⊤ CoPset.subseteq_top n snap.snapDirNames [] q qc h
     snapNames_nodup (fun _ _ h => by simp at h) (snapNames_ok hd) hcur
     (fun xe hxe b hb hw => hn xe hxe b (touch_not_snapName b hb) hw) $$ Hinv Hsh Hlb Hp Hc Hn
-    with ⟨Hl, Hrest⟩
+    with ⟨Hl, %q', %qc', %h', Hp', Hc', Hn', %hc', %he'⟩
   rw [List.nil_append]
+  imod osNames_histCoh R J (.except snap.snapDirNames) (DFrac.own 1) h' CoPset.subseteq_top $$ Hsh Hn'
+    with ⟨Hn', %hcoh⟩
+  have hnd : ∀ (b : GoString), (NameSet.except snap.snapDirNames).Mem b → b ≠ go!".touch" →
+      ∀ K : Nat → Prop, (∀ xe ∈ h'.ents, xe.1 < n → K xe.1) → h'.valAfter J K b = none := by
+    intro b hb ht K hK
+    rw [valAfter_committed hcoh hb (fun xe hxe hw => by
+      obtain ⟨xe', hxe', h1, h2⟩ := he' xe hxe
+      rw [← h1]; exact hn xe' hxe' b ht (h2 ▸ hw)) K hK]
+    exact hc' b
+  ihave Hrest : iprop(∃ (q' qc' : Qp) (h' : NamesH), osPathS R (config.snapDirOf dd) (DFrac.own q') J ∗
+      osCallPerm (callKey R (config.snapDirOf dd)) qc' ∗
+      osNames J (.except snap.snapDirNames) (DFrac.own 1) h' ∗ ⌜∀ b, h'.cur !! b = none⌝ ∗
+      ⌜∀ (b : GoString), (NameSet.except snap.snapDirNames).Mem b → b ≠ go!".touch" →
+        ∀ K : Nat → Prop, (∀ xe ∈ h'.ents, xe.1 < n → K xe.1) → h'.valAfter J K b = none⌝) $$ [Hp' Hc' Hn']
+  · iexists q', qc', h'
+    iframe Hp' Hc' Hn'
+    ipureintro; exact ⟨hc', hnd⟩
   iframe Hrest
   unfold snap.snapDirNames
   icases (BigSepL.bigSepL_cons).1 $$ Hl with ⟨Hdb, Hl⟩

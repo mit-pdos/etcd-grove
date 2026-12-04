@@ -163,6 +163,14 @@ or translate `readMembersFromBackend`/`snapshotmeta.ReadMembers` with bodies and
 backend's `UnsafeForEach` and a JSON decoder of `Member` (membership has `jdecMember`/`JsonDec` for
 `ConfigChangeContext`; whether it covers the backend's encoding is unchecked).
 
+  (json-routes, 2026-12-04.) The decoder side now exists: `json.Unmarshal(v, &m)` into a `**Member` is proved
+  (`EtcdGrove.encoding.json.UnmarshalMemberPtrPtr.spec`, the model's pointer route over `Member`'s generated
+  `JSONModelScan`/`JSONModelUnmarshal`). But `Member.JSONModelUnmarshal.spec` covers only `memDecode`'s subset (plain
+  printable-ASCII strings without `"`, `\`), and the backend's bytes are Go's encoder output (`memberJson`:
+  `jsonQuote` escapes `<`, `>`, `&`, ... as `\u00XX`, non-ASCII raw), which `memBucketsOk`'s `utf8Ok` does not keep
+  inside it. So B3 waits on the total spec (an error or some member, any input), which coordinator-E assigned to
+  json-routes (#85 7412079532), over the `jsoncodec` helper specs #85's helper writes.
+
 **B4. Four callees with no spec, all names only:**
 
 - `membershipBackend.ClusterVersionFromBackend`: translatable (a `ReadTx`, `RLock`, `UnsafeRange` of
@@ -626,3 +634,24 @@ B1 + B6′ + B9 together: the definition; `Recover.spec` and `specFolded` (share
 premise; the model lemma (ids and peer URLs constant past the boot log); `applySnapshot` and its callers; `Finalize`'s
 restart arm (`bootClusterImageR`'s premises); then baselines (`--check --update`: −1 opaque). Then B3 (the members
 read: `MustReadMembersFromBackend`'s strengthened post, R-B3 (a)), B5/B8/B10 and the `Recover` proof.
+
+## B3 after the total spec (json-member2, 2026-12-04: plan, not started)
+
+The total Member spec is in place (`notes/json-model.md`, "Status (json-member2)"). B3's steps:
+
+1. `MustReadMembersFromBackend`'s post gives whole member records, as `memDecPostT` states over
+   `memDecodeT` (option (b): `memberAt` records PeerURLs' nil-ness), and `(membersOfBk bk).2 = ∅` where
+   the bucket is empty.
+2. `apply.memberEnc := membership.memberJson` (`Json.lean`; at a non-nil peer-URL slice
+   `BootValues.memberJSON_eq`). This needs:
+   - a Go difference test against `json.Marshal`;
+   - a re-review of `MustSaveMemberToBackend`'s axiom at the defined encoder.
+3. `membership.membersOf :=` the fold of `memRunT` over the `members` bucket and of the keys over
+   `members_removed`. This retires the axioms `membersOfBk_empty` and `membersOf_decode`
+   (`InvRest.lean`). The latter's three conjuncts become lemmas:
+   - a round trip `memRunT (memberM0 ⟨id⟩) (memberJson mm) = …`;
+   - the UTF-8 premise `hu` stays where `jsonQuote` coerces.
+4. A ledger entry for `ccValidOn`, whose meaning moves from an opaque to the fold.
+
+Steps 2 and 3 change trusted text (the opaque `memberEnc`, `membersOf`, two axioms). Their
+before/after packet goes to coordinator-E before they are applied.

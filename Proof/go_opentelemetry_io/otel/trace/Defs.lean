@@ -27,7 +27,11 @@ variable [sem : go.Semantics]
 /-- `sp` is a `trace.Span` (persistent): a non-nil interface value whose `End()` returns
 (tracing has no effect here): `End(opts...)` (`options ...SpanEndOption`; `span.End()`, deferred
 in `Watch`'s cancel closure and the server's request path, passes the nil slice) and (2026-10-12,
-the server's request path) `AddEvent(name, opts...)` and `RecordError(err, opts...)`. -/
+the server's request path) `AddEvent(name, opts...)` and `RecordError(err, opts...)`; and
+(2026-12-04, #81, ledger) `IsRecording()` (returning some boolean), `SetAttributes(kv...)` and
+`SetStatus(code, description)` (`codes.Code` is a `uint32`), which otelgrpc's `HandleRPC` calls on the
+span of the context it is given (`stats_handler.go:327-385`, v0.71.0). Each of otel's spans has them
+(`noopSpan`: `trace.isSpan_noopSpan`; `nonRecordingSpan`, the SDK's `*recordingSpan`). -/
 def trace.isSpan (sp : GoInterface) : IProp GF :=
   iprop(∃ si : GoInterfaceOk, ⌜sp = GoInterface.ok si⌝ ∗
     □ (∀ (opts : GoSlice),
@@ -37,6 +41,14 @@ def trace.isSpan (sp : GoInterface) : IProp GF :=
       {{ RET #(); True }}) ∗
     □ (∀ (err : GoInterface) (opts : GoSlice),
       {{ True }} (App (App (Val #(methods si.ty go!"RecordError" si.v)) (Val #err)) (Val #opts))
+      {{ RET #(); True }}) ∗
+    □ ({{ True }} (App (Val #(methods si.ty go!"IsRecording" si.v)) (Val #()))
+      {{ (b : Bool), RET #b; True }}) ∗
+    □ (∀ (kv : GoSlice),
+      {{ True }} (App (Val #(methods si.ty go!"SetAttributes" si.v)) (Val #kv))
+      {{ RET #(); True }}) ∗
+    □ (∀ (c : w32) (d : GoString),
+      {{ True }} (App (App (Val #(methods si.ty go!"SetStatus" si.v)) (Val #c)) (Val #d))
       {{ RET #(); True }}))
 
 instance trace.isSpan_persistent (sp : GoInterface) : Persistent (trace.isSpan (GF := GF) sp) := by

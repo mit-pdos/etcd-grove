@@ -455,6 +455,9 @@ EtcdServer__ensureLeadership: EtcdServer__Logger EtcdServer__isActive raftNode__
 EtcdServer__waitAppliedIndex: EtcdServer__getCommittedIndex
 EtcdServer__waitLeader: EtcdServer__Leader membership_RaftCluster__Member
 leasehttp_RenewHTTP:
+# (#85, 2026-12-04) the peer lease handler's constructor, `&leaseHandler{l, waitch}`. Its `ServeHTTP`
+# (proved but for two `sorry`s, #85 7399641735, 7400268474) is not linked yet.
+leasehttp_NewHandler:
 EtcdServer__LeaseRenew: EtcdServer__ensureLeadership EtcdServer__waitAppliedIndex EtcdServer__waitLeader EtcdServer__checkLeaseRenew lease_lessor__Renew lease_lessor__Lookup leasehttp_RenewHTTP EtcdServer__isLeader EtcdServer__FeatureEnabled config_ServerConfig__ReqTimeout traceutil_Tracer__Start trace_WithAttributes attribute_Int64 errors_Is errors_IsCtxErr errors_IsStatusErr EtcdServer__Logger zap_Error zap_Logger__Warn
 # auth-mediation M2 (2026-11-20): the promotion's entry point (local, or forwarded to the leader as
 # `LeaseRenew` forwards; `promoteMemberHTTP`, names only, is the spec's contract `promoteHTTPOk`)
@@ -951,12 +954,22 @@ raftpb_ConfChange__GetType: @
 # (#24 J2 batch 2b, 2026-11-24) membership's generated `JSONModelUnmarshal` of a `*ConfigChangeContext`
 # (jsongen, `json_model_gen.go`), over jsoncodec's decoders (dsverify-lab's, `Net/Proof/models_lab/jsoncodec/`),
 # and `json.Unmarshal` over the model's proved `Unmarshal` (a trust boundary, D43 M4, until then).
-membership_jdec_S_string: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.String.wp
+membership_jsonSetErr:
+membership_jdec_S_string: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp membership_jsonSetErr
 membership_jdecMember_ConfigChangeContext: =_root_.Perennial.models_lab.jsoncodec.Uint.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.Bool.wp membership_jdec_S_string
 membership_jdec_ConfigChangeContext: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp membership_jdecMember_ConfigChangeContext
 ConfigChangeContext__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp membership_jdec_ConfigChangeContext
 json_Unmarshal: =_root_.Perennial.encoding.json.Unmarshal.wp ConfigChangeContext__JSONModelUnmarshal =_root_.Perennial.models_lab.jsoncodec.scanOk_scanF
 RaftCluster__ValidateConfigurationChange: json_Unmarshal raftpb_ConfChange__GetNodeId raftpb_ConfChange__GetType
+# (json-routes, 2026-12-04) membership's generated scanner method (`JSONModelScan`, `json_model_gen.go`),
+# which the encoding/json model's element dispatch calls for a `**Member` or a slice of `*Member`
+Member__JSONModelScan: =_root_.Perennial.models_lab.jsoncodec.Scan.wp
+# and its `JSONModelUnmarshal` (the decoder of a `Member`'s JSON, as a `ConfigChangeContext`'s above)
+membership_jdecMember_Member: =_root_.Perennial.models_lab.jsoncodec.Uint.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.Bool.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp =_root_.Perennial.models_lab.jsoncodec.SkipSpace.wp =_root_.Perennial.models_lab.jsoncodec.FoldEq.wp membership_jsonSetErr membership_jdec_S_string
+membership_jdec_Member: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp membership_jsonSetErr membership_jdecMember_Member
+Member__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp membership_jdec_Member
+# `json.Unmarshal` into a `**Member` (`snapshotmeta.ReadMembers`), over the model's element dispatch
+json_UnmarshalMemberPtrPtr: =_root_.Perennial.encoding.json.Unmarshal.wp Member__JSONModelUnmarshal Member__JSONModelScan
 # (2026-10-26) the interceptors' membership checks (the trust boundary of unit P3b until then),
 # over the cluster's lock invariant (`rcLockInv`; D43 M4: `IsLocalMemberLearner` at any side
 # condition, `rcLockInvG`, the fork's: no panic for a removed local member)

@@ -15,6 +15,7 @@ public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb
 public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb.chunk1
+public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb.chunk10
 public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb.chunk2
 public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb.chunk3
 public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb.chunk4

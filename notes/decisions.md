@@ -44687,6 +44687,77 @@ G. A header, five scalars (`watch_id`, `created`, `canceled`, `compact_revision`
   `TrustedCode` or premise added.
 
 
+## The protobuf boundary's stage S4.3 batch I: the Maintenance service's messages (2026-12-04 · #37 S4.3 · branches `pb37-s43n/2026-12-04`, `pb37-s43q/2026-12-04`, `pb37-s43r/2026-12-04`, helpers pb37-h-s43n, pb37-h-s43q, pb37-h-s43r)
+
+Continues batches D and H. `PbCodecOk` and `PbOwnedOk` proved and closed over the methods' proofs
+(`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only) at all eighteen of the Maintenance service's messages
+(thirteen by pb37-h-s43n, four by pb37-h-s43q, `StatusResponse` by pb37-h-s43r). Nothing
+registered; `PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text and the trusted generators unchanged; no axiom, `sorry`,
+opaque, `TrustedCode` or premise added.
+
+- **The translation.** Fifteen of the service's messages (`StatusRequest`, `StatusResponse`, `DowngradeInfo`,
+  `DefragmentRequest`/`Response`, `HashRequest`/`Response`, `MoveLeaderRequest`/`Response`, `SnapshotRequest`/`Response`,
+  `DowngradeRequest`/`Response`; `HashKVRequest`/`Response` came with #85 on `lean`) were names-only: their `PbModel*`
+  methods translated (`*.PbModel*`) but the structs opaque (`T.nonempty_type`), so no field could be named. Their names
+  are added to etcdserverpb's Goose `translate` list (nothing else); only etcdserverpb's `Code`/`GeneratedProof` change.
+  A type's `PbModel*` bodies being translated does not mean its struct is: check `opaque T.nonempty_type` in
+  `Code/.../chunk0.lean` before starting a type.
+- **Renamed** (the `PbModel*` bodies compared with the template's after renaming: equal up to the source positions):
+  `StatusRequest`, `DefragmentRequest`, `HashRequest`, `SnapshotRequest` (no field) are `AuthEnableRequest`'s files;
+  `DefragmentResponse`, `MoveLeaderResponse` (Header only) `AuthEnableResponse`'s; `DowngradeResponse` (`Header`,
+  `string version = 2`) `AuthenticateResponse`'s (`token` → `version`).
+- **Generated** by pb37-h-s43k's flat generator (`genrr.py`, fields added): `HashKVRequest` (`int64`), `MoveLeaderRequest`
+  (`uint64`), `AlarmMember` (`uint64`, the `AlarmType` enum), `AlarmRequest` (the `AlarmAction` enum, `uint64`, `AlarmType`).
+- **`HashResponse`** (`Header`, `uint32 hash = 2`): `LeaseKeepAliveResponse`'s files without `TTL`, its `int64` a
+  `uint32`, the first `uint32` field of an etcd type. Written as the varint of its zero extension
+  (`varF 2 (uint.nat (W64 (uint.Z c.hash)))`, Go's `uint64(m.Hash)`), read back as the varint's low 32 bits
+  (`BitVec.ofNat 32 n`, `uint32(v)`). Three lemmas carry the conversions: `hashResp_zext_eq_zero`,
+  `hashResp_ofNat_zext` (the round trip) and `hashResp_zextSize_le`: a decoded `uint32` re-encodes in at most its
+  varint (`varSize … ≤ 1 + varintSize x`), so the decoded-size bound keeps factor 1, unlike an enum's sign extension
+  (`rangeReq_enumSize_le`, factor 2).
+- **`HashKVResponse`** (`Header`, `uint32 hash = 2`, `int64 compact_revision = 3`, `int64 hash_revision = 4`):
+  `LeaseKeepAliveResponse`'s files, its `int64`s renamed and renumbered, with `HashResponse`'s `uint32` inserted as
+  field 2 (its wire file imports `PbHashResponseWire` for the three lemmas). In `Size` the header's part is
+  `hashKVRespPre0` and the hash's join yields `hashKVRespPre` (`Pre0` plus the hash's part), so the `int64`s' lemmas
+  and joins are the template's, unchanged.
+- **`DowngradeRequest`** (`DowngradeAction action = 1`, `string version = 2`; pb37-h-s43q): `AuthenticateRequest`'s
+  files (two strings) with the first string an `int32` enum, not a string kind in the flat generator (a Go string is
+  a value, a `bytes` field a slice: the generator's bytes pieces do not carry over). The enum's pieces are
+  `AlarmMember`'s (its wire file imported for `alarmMem_sext_eq_zero`, `alarmMem_ofNat_sext`, `alarmMem_sextSize_le`;
+  the size proof's step lemmas restated locally, a proof module importing no other proof); the decoded-size step is
+  `AlarmMember`'s factor-2 form. `Append` and `DecodeField` take `AppendVarint`/`ConsumeVarint` in place of the
+  string's calls.
+- **`DowngradeInfo`** (`bool enabled = 1`, `string targetVersion = 2`; pb37-h-s43q): `DowngradeRequest`'s files with
+  the enum a `bool`, its pieces `AuthStatusResponse`'s (`boolF`, `EncodeBool` in `Size` and `Append`, the decoder's
+  `v != 0`, `MergeFrom`'s overwrite when set); the decoded size is at most the bytes (factor 1).
+- **`AlarmResponse`** (`Header`, `repeated AlarmMember alarms = 2`; pb37-h-s43q): `LeaseLeasesResponse`'s files renamed
+  (`LeaseStatus` → `AlarmMember`; the `PbModel*` bodies equal after renaming), the element pieces (`alarmMemFz`,
+  `alarmMemDecSt_freeze`, `alarmMemFz_agree`, an empty element's `DecSt`) rewritten for `AlarmMember`'s two fields;
+  an element's enum makes the parent's decoded-size bound factor 2 (`alarmResp_memRec_le`, as `WatchResponse`'s
+  `watchResp_eventRec_le`).
+- **`SnapshotResponse`** (`Header`, `uint64 remaining_bytes = 2`, `bytes blob = 3`, `string version = 4`;
+  pb37-h-s43q): `LeaseGrantResponse`'s files with its first `int64` the `uint64` (the same `w64`, no conversion) and
+  its second the bytes `Blob`, held as `PutRequest`'s `Key`: the carrier and the frozen message hold the slice
+  `↦□` and its bytes `↦*□`, the owned one at some fraction (`∃ db, v.Blob' ↦*{db} c.blob`), the decoded one whole
+  (the old slice is dropped: `DecodeField`'s `CopyBytesOrNil` and `MergeFrom`'s `append([]byte{}, src.Blob...)` store
+  a fresh copy). The `Append` spec takes the slice and its fraction (`bl`, `db`), the owned intro law
+  `snapshotRespOwnC_intro` the blob's slice; `Size` adds the slice's length part (`snapshotResp_blobX`/`_blob0`).
+- **`StatusResponse`** (13 fields: `Header`, `string version`, `int64 dbSize`, four `uint64`s, `repeated string errors`,
+  `int64 dbSizeInUse`, `bool isLearner`, `string storageVersion`, `int64 dbSizeQuota`, the `DowngradeInfo` sub-message;
+  pb37-h-s43r): `MemberAddResponse`'s files with its second singular sub-message a `DowngradeInfo` (`optDowngradeInfo`,
+  handled as the `Header`), its repeated `Member` replaced by `Member`'s value-field pieces (`varF`/`lenF`/`bytesRepF`/
+  `boolF` in the wire file; the `int64`s held as their `w64` bits, as `LeaseGrantResponse`'s). A content marshals iff
+  its strings, its `errors` and its `DowngradeInfo`'s target version are UTF-8 (`statusRespStrValid`); the decoded
+  size is at most the bytes (factor 1). `PbDowngradeInfo{,Wire}.lean` gain the sub-message pieces `PbMember.lean` has
+  (`downgradeInfoFz`, `downgradeInfoDecSt_freeze`, `optDowngradeInfo*`, `downgradeInfoDecodeInto_uf`/`_valid`/`_size'`).
+  The owned and decoded objects keep the struct's values as one pure conjunct (`statusRespVals v c`), the visible
+  fields one predicate (`statusRespFields`, which the `Append` spec takes). **The proofs join per field** (`wp_join`):
+  `MergeFrom` (`at next`, the destination's fields apart, as raftpb's `Message`), `Append` (`at next`, case splits
+  inside each join) and `Size` (as `Member`'s scalars) treat each field once, where the templates' `wp_if_destruct`
+  per scalar would have split 2^10 ways; the sub-messages' size and the `Errors` loop run in the one or two goals
+  left. Generated by scratch scripts (pb37-h-s43r's `py/*.py`), from the field list.
+- **The size-cache argument** (`etc/cachedsize-allow.txt`): each new spec listed with its template's argument, unchanged.
+
 ## `recoverSnapshot`'s two `proto` callees proved through the per-type model methods (2026-12-04 · #37 crash line · branch `pb37-crash/2026-12-04`, helper pb37-h-crash)
 
 `proto.CloneWalCs.spec` and `proto.SizeSnapshot.spec` (bootstrap restart S4-A's proposed hypotheses of
@@ -44816,3 +44887,276 @@ be added to core GooseLang. It's part of an OS-specific extension"; then: no new
   they take no binder.
 - **Not done here.** `crypto.fips140.godebugFips140` stays opaque (Go's runtime reads `GODEBUG` without `Getenv`; its
   docstring now says the environment lives in an OS extension). `OsFs` gets nothing (retired with #87).
+
+## The protobuf boundary's IRR step 1: `InternalRaftRequest`'s leaves (2026-12-04 · #37 IRR · branch `pb37-irr1/2026-12-04`, helper pb37-h-irr1)
+
+Step 1 of `InternalRaftRequest` (IRR): its sub-message types not yet closed get `PbCodecOk` and `PbOwnedOk`, proved and
+closed over the methods' proofs (`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only). No trusted text touched:
+`proto.MarshalIRR` (axiom), `apply.irrDecodeRest` (opaque), `irrDecode`, `IRRModel`, `IrrWire` unchanged; nothing
+registered; `PbCodecOk`/`PbModelC`/`PbOwned`/`PbOwnedOk` text and the trusted generators unchanged; no axiom, `sorry`,
+opaque, `TrustedCode` or premise added.
+
+- **Which types.** IRR's 32 sub-message fields (`raft_internal.proto`) name 31 types; 24 were closed by batches A-I.
+  The seven left: `RequestHeader`, `InternalAuthenticateRequest`, `LeaseCheckpointRequest` (and its element
+  `LeaseCheckpoint`), `DowngradeVersionTestRequest`, membershippb's `ClusterVersionSetRequest`,
+  `ClusterMemberAttrSetRequest` (and its sub-message `Attributes`), `DowngradeInfoSetRequest`. IRR is not recursive.
+- **Schemas.** TYPES_ETCD gets the ten (the leaves, `Attributes`, IRR itself: `EtcdPb.irrSchema`, 32 fields);
+  membershippb's types dump as leasepb's did (only their Go roots listed).
+- **The translation.** `DowngradeVersionTestRequest` was names-only (opaque struct): its name added to etcdserverpb's
+  Goose `translate` list (nothing else). membershippb's types were all translated already.
+- **Renamed** (the `PbModel*` bodies compared with the template's after renaming: equal up to source positions):
+  `DowngradeVersionTestRequest` and membershippb `ClusterVersionSetRequest` (`string ver = 1`) are
+  `AuthRoleAddRequest`'s files; `InternalAuthenticateRequest` (three strings) `AuthUserChangePasswordRequest`'s
+  (`hashedPassword` → `simple_token`); membershippb `DowngradeInfoSetRequest` (`bool enabled = 1; string ver = 2`)
+  `etcdserverpb.DowngradeInfo`'s, read from pb37-h-s43q's unlanded batch-I branch (a standalone copy: nothing of it
+  imported; if that branch's files change in review, this copy does not follow).
+- **Generated** by the flat generator (pb37-h-s43k's `genrr.py`, a type added): `LeaseCheckpoint` (`int64 ID = 1;
+  int64 remaining_TTL = 2`). Its decoded size is at most twice its bytes (genrr's `int64` bound).
+- **`LeaseCheckpointRequest`** (`repeated LeaseCheckpoint checkpoints = 1`): `LeaseLeasesResponse`'s files without the
+  `Header` (the wire model, objects, the ten method proofs and CodecOk edited, field 2 → 1); the element pieces
+  (`leaseCheckpointFz`, `_RoC_fz`, `_DecSt_freeze`) with `LeaseCheckpoint`'s two cells. With the element's factor-2
+  size bound, the parent's `DecodeInto_size`/`DecodeC_size` carry factor 2 (`leaseCheckpointReq_leaseCheckpointRec_le`,
+  as `AuthRoleGetResponse`'s permissions). In `Size`, `leaseCheckpointReqPre` is `0`. A message with only a repeated
+  message field is now a template (no `Header`).
+- **Not done** (READY-partial): `RequestHeader` (`uint64 ID = 1; string username = 2; uint64 auth_revision = 3`),
+  membershippb `Attributes` (`string name = 1; repeated string client_urls = 2`), `ClusterMemberAttrSetRequest`
+  (`uint64 member_ID = 1; Attributes member_attributes = 2`), then IRR (step 2). No flat template mixes `uint64`s and a
+  string: `Member` (`uint64`, string, two repeated strings, bool) is the nearest for `RequestHeader` (drop the
+  repeated strings, its bool a second `uint64`), but its `Fields` carry the two slices through every proof; the
+  wire model alone was converted (scratch `pb37-h-irr1/draft_RequestHeader/`, not checked). `Attributes` is
+  `Member` without `ID`, `clientURLs`, `isLearner` (renumbered); `ClusterMemberAttrSetRequest` a nested type
+  (`AuthRoleGrantPermissionRequest`'s shape, its string a `uint64`).
+- **The size-cache argument** (`etc/cachedsize-allow.txt`): each new spec listed with its template's argument,
+  unchanged; three code entries moved chunks with the retranslation.
+
+## IRR step 1, continued: `RequestHeader` and `Attributes` (2026-12-04 · #37 IRR · branch `pb37-irr2/2026-12-04`, helper pb37-h-irr2)
+
+Two more of `InternalRaftRequest`'s leaves get `PbCodecOk` and `PbOwnedOk`, proved and closed over the methods' proofs
+(`Pb<T>CodecOkLinked.lean`, `#print axioms`: Lean's only). As before, no trusted text touched (`proto.MarshalIRR`,
+`apply.irrDecodeRest`, `irrDecode`, `IRRModel`, `IrrWire` unchanged), nothing registered, no axiom, `sorry`, opaque,
+`TrustedCode` or premise added.
+
+- **`RequestHeader`** (`uint64 ID = 1; string username = 2; uint64 auth_revision = 3`): from `DowngradeRequest`'s files
+  (batch I, an enum and a string), not from `Member`'s (the draft of pb37-h-irr1): the enum became a `uint64`
+  (`MoveLeaderRequest`'s varint lemmas, `ofNat_uint`, `varSize_ofNat_le`) and a third field was added in every file by
+  copying the first field's blocks (wire model and decoder, objects, `Size`'s third join, `Append`'s, `DecodeField`'s
+  and `MergeFrom`'s third blocks, `CodecOk`'s struct). Edits scripted (scratch `pb37-h-irr2/py/rh_*.py`); the files
+  built at the second attempt (an `infixl` `++` in a `rcases` pattern, an extra `omega`). The decoded size bound keeps
+  the template's factor 2 (`reqHeaderDecodeC_size`; the flat generator's `uint64` types state it so too).
+- **`Attributes`** (`string name = 1; repeated string client_urls = 2`): `Member`'s files moved to `membershippb` and
+  cut down (`ID`, `ClientURLs`, `IsLearner` dropped from every file; `name` renumbered 2 -> 1, `peerURLs` renamed
+  `clientUrls`, 3 -> 2; `Fields` now carries one slice). The singular-field lemmas `Member` had for
+  `MemberAddResponse` (`attrsDecodeInto_uf`/`_valid`/`_size'`, `attrsFz`, `attrsDecSt_freeze`, `optAttributes*`) are
+  kept: they are what `ClusterMemberAttrSetRequest` needs. Its decoded size is at most its bytes (factor 1).
+  `cp2.py`'s package move renamed `membershippb` to `attrsshippb` (the prefix `member` inside the package name),
+  fixed by a sed: a tool bug to remember when the source prefix is a substring of the destination package.
+- **Not done** (READY-partial): `ClusterMemberAttrSetRequest` (`uint64 member_ID = 1; Attributes member_attributes =
+  2`). No single template fits: `AuthRoleGrantPermissionRequest` has the shape (field 1 a scalar, field 2 an optional
+  sub-message) but its `Permission` has no strings, so it marshals on its own string; here the parent marshals iff the
+  sub-message's strings are UTF-8 (`∀ a, c.memberAttributes = some a → attrsStrValid a`), as `MemberAddResponse`'s
+  `member` (`memberAddRespStrValid`, its round trip and `Append`'s premise passed down). Plan: `AuthRoleGrantPermissionRequest`'s
+  files with field 1 a `uint64` (as `RequestHeader`'s `ID`, no UTF-8) and `Permission` -> `Attributes` (`perm*` ->
+  `attrs*`, `optPermission` -> `optAttributes`), the strings' validity taken from `MemberAddResponse`'s `member`
+  pieces. Then step 2, IRR itself.
+
+
+## The protobuf boundary's stage S4.3: `wrapperspb.StringValue` by S4.1's recipe and renaming (2026-12-04 · #37 S4.3 · branch `pb37-s43p/2026-12-04`, helper pb37-h-s43p)
+
+`PbCodecOk` and `PbOwnedOk` at protobuf's own `google.protobuf.StringValue` (`wrapperspb`, the message gRPC's robustness
+driver carries), proved and closed (`PbStringValueCodecOkLinked.lean`, `#print axioms`: Lean's three). Nothing is
+registered: `PerTypeStringValue.lean` (grpc's per-type models of the driver's service) is untouched.
+
+- **By renaming.** `StringValue`'s generated `PbModel*` methods (`pbmodel_gen.go` of `wrapperspb`) are, modulo names,
+  `etcdserverpb.AuthRoleAddRequest`'s (one proto3 `string` at 1, the UTF-8 checks on both sides), so the files are
+  QuePaxa's `DecideResponse.ClientBatch.SingleMessage` files (themselves `AuthRoleAddRequest`'s renamed) renamed again:
+  `Proof|Spec/google_golang_org/protobuf/types/known/wrapperspb/{PbStringValue*,StringValue__PbModel*}.lean`, namespace
+  `EtcdGrove.WrappersPb`, content `StrValC` (`value`, `uf`), `strVal*`, `pbStrValC`/`pbStrValO`. The prefix is not
+  `stringValue*`/`pbStringValue*`, which `PerTypeStringValue.lean` already uses in `EtcdGrove`. One proof line differs from
+  QuePaxa's: the struct's field order is `AuthRoleAddRequest`'s (`state, Value, unknownFields, sizeCache`), not
+  `SingleMessage`'s, in `PbStringValueCodecOk`'s one literal.
+- **The schema: a target of its own.** `etc/gen-pbschema.py` gains the target `wrapperspb` (`TYPES_WRAPPERSPB`,
+  `Proof/google_golang_org/protobuf/types/known/wrapperspb/PbSchema.lean`, `WrappersPb.strValSchema`), not a row of
+  `TYPES_ETCD`: `PbSchemaEtcd.lean` is etcd's message types, and its rows are where batch helpers' merges conflict. Same
+  rules (no `pbSchemaOf` arm; `--check` in `etc/gates.sh` covers every target).
+- **`proto.Assumptions`.** `PbCodecOk`'s first two clauses (`typeSetContains` of `*T` in `proto.pbModelMessage` and
+  `proto.Message`) need `proto`'s interface types' assumptions; etcd's and QuePaxa's packages reach them through grpc's
+  `Assumptions`, `wrapperspb`'s imports neither, so `pbStrValC_codecOk(_linked)` take `[proto.Assumptions]` (a package's
+  translation assumptions, as every proof's, discharged where the program's are; not an axiom).
+
+## IRR step 1, the end: `ClusterMemberAttrSetRequest`; `InternalRaftRequest`'s design (2026-12-04 · #37 IRR · branch `pb37-irr3/2026-12-04`, helper pb37-h-irr3)
+
+The last of `InternalRaftRequest`'s field types gets `PbCodecOk` and `PbOwnedOk`, proved and closed over the methods'
+proofs (`PbClusterMemberAttrSetRequestCodecOkLinked.lean`, `#print axioms`: Lean's only). No trusted text touched
+(`proto.MarshalIRR`, `apply.irrDecodeRest`, `irrDecode`, `IRRModel`, `IrrWire` unchanged), nothing registered, no axiom,
+`sorry`, opaque, `TrustedCode` or premise added. All 31 types IRR's 32 sub-message fields name are now closed.
+
+- **`ClusterMemberAttrSetRequest`** (`uint64 member_ID = 1; Attributes member_attributes = 2`):
+  `AuthRoleGrantPermissionRequest`'s 24 files moved to `membershippb` and renamed (`cp2.py`), then edited by script:
+  the string `Name` became the `uint64` `Member_ID` (`RequestHeader`'s `ID` blocks: `varF`, `ofNat_uint`,
+  `varSize_ofNat_le` in the wire model; `ConsumeVarint`, `AppendVarint`, `SizeVarint` joins in the proofs), the
+  sub-message `authpb.Permission` became `membershippb.Attributes` (whose `optAttributes*`, `attrsFz`,
+  `attrsDecSt_freeze` and singular-field lemmas `PbAttributes*.lean` already has; its cells carry one slice, not two).
+  The message marshals iff the present `Attributes`' strings are UTF-8 (`clusterMemberAttrSetReqStrOk`, as
+  `MemberAddResponse`'s `member`): the premise goes to `Attributes`' `PbModelAppend` and round trip, and the decoder
+  keeps it (`attrsDecodeInto_valid`). Decoded size at most twice the bytes (the `uint64`). Built at the first attempt.
+- **`InternalRaftRequest` (step 1's end, not started in Lean).** What it needs, found here:
+  - the content record: `id : w64` and one `Option <T>C` per Go field, in field order (names as the Go fields:
+    `range`, `put`, `deleteRange`, `txn`, ..., `downgradeVersionTest`), so that the bridge to `IRRModel` (step 2) is a
+    field-by-field map: `IRRModel` has the same 32 fields, each a projection of the sub-message's content (`range :
+    Option OpFull`, `authEnable : Bool` for an empty message's presence, `authUserGrantRole : Option (GoString ×
+    GoString)`, ...);
+  - the decoder is depth-indexed, as `RequestOp`'s: field 6 (`txn`) decodes with `txnReqDecodeD (d - 1)` (the mutual
+    group's), so IRR's is `irrDecodeD d` and `irrDecodeC := irrDecodeD pbRecursionLimit irrEmpty`; the other 30
+    sub-messages use their `DecodeInto` (each fails at depth 0 too: `PbModelDecodeField`'s `depth - 1`);
+  - the marshals predicate: the conjunction, over the present sub-messages, of each one's (`reqHeaderStrOk`,
+    `authUserAddReqStrOk`, `utf8Valid m.name`, ..., `True` for the string-free ones); `ufValid` likewise over `levels`;
+  - **no `rcases` over the 32 options**: the templates split the content's options up front (`rcases c with ⟨_, _ | h,
+    u⟩`) and so would make 2^32 goals; every per-field block (`Size`'s and `Append`'s joins, `MergeFrom`'s, the
+    owned/frozen cells, `DecSt_freeze`, the round trip's fold) must case on its own field inside a `wp_join` (or a
+    per-field lemma) and leave the content a variable; `DecodeField` is a 33-way split on the field number (fine).
+  - a generator: the per-field names (C type, prefix, `Size`, `Enc`, `DecodeInto`, `Empty`, `RoC`, `Fresh`, `DecSt`,
+    `MergeC`, `Tree`, marshals, levels) were collected from the 31 types' files (scratch
+    `pb37-h-irr3/survey.jsonl`, `py/survey.py`); the irregular ones: `TxnRequest` (mutual group: `PbTxnRequestOwn.lean`
+    holds `txnReqOwnC`/`Fresh`/`DecSt`/`MergeC`/`Tree`, `PbTxnRequest.lean` `txnReqFz`/`RoC`, its decoder
+    `txnReqDecodeD`), and the nested ones whose `levels` are lists (`LeaseCheckpointRequest`, `AuthUserAddRequest`,
+    `AuthRoleGrantPermissionRequest`, `ClusterMemberAttrSetRequest`).
+
+## IRR step 1: the wire model of `InternalRaftRequest` (2026-12-04 · #37 IRR · branch `pb37-irr4/2026-12-04`, helper pb37-h-irr4)
+
+`InternalRaftRequest`'s wire model is proved (pure; Lean's axioms only): `PbInternalRaftRequestWire.lean` over the 31
+field descriptors of `PbInternalRaftRequestSubs.lean`. No trusted text touched (`proto.MarshalIRR`,
+`apply.irrDecodeRest`, `irrDecode`, `IRRModel`, `IrrWire` unchanged), no axiom, `sorry`, opaque, `TrustedCode` or
+premise added. Its objects file, the ten method proofs, `PbCodecOk`/`PbOwnedOk` and `Linked` are not started.
+
+- **A descriptor per field, not 31 copies of a template.** `SubW` (pure) bundles what the parent needs of a field's
+  message type: `C`, `size`, `enc` (+ `enc_length`), `empty` (+ `size_empty`), `dec d` (the field's decoder at the
+  parent's depth `d`: `txnReqDecodeD (d - 1)` for `txn`, the type's `DecodeInto` for the others), `levels`,
+  `marshals` (the type's own `PbModelC`'s, but `txn`'s: `txnReqDepth m + 1 ≤ pbRecursionLimit`), and four facts:
+  `dec_size` (decoded size at most the old one plus twice the bytes), `ok_empty`, `dec_ok` (the decoder keeps levels
+  and marshals, at the recursion limit), `dec_enc` (the round trip). The 31 instances `irrW<Field>` are proved from
+  each type's own lemmas in four shapes (flat without strings: `Merge`-style decoder; flat with strings, nested with
+  levels: `Fold`-style decoder and `Fold_valid`; `txn`). The instances are plain `def`s on purpose: as
+  `@[reducible]` simp sees through `irrWRange.enc` to `rangeReqEnc` and the generic lemmas over `S.enc` stop matching.
+  The content's fields are typed `Option irrW<Field>.C` for the same reason (`Option RangeReqC` made `Wire.optF`'s
+  implicit type `RangeReqC`, which does not unify with `?S.C`); they are definitionally the types' contents.
+- **New pure lemma** `decode_depth_aux` (`PbInternalRaftRequestSubs.lean`): a `RequestOp`/`TxnRequest` decoded at depth
+  `d` into one of nesting at most `d` has nesting at most `d`, which `txn`'s `dec_ok` needs (the decoded IRR's `txn`
+  marshals).
+- **The content** `IrrC`: `id : w64`, then one `Option` per sub-message in field-number order (named after the Go
+  fields: `range`, `put`, `deleteRange`, `txn`, `compaction`, `leaseGrant`, `leaseRevoke`, `alarm`, `leaseCheckpoint`,
+  `header`, `authEnable`, `authDisable`, `authenticate`, `authStatus`, `authUserAdd`, ..., `downgradeVersionTest`), then
+  `uf`. The tag of field `n` is `varintSize (8n + 2)` bytes (1, 2 or 3: `optLenSizeT t`), as the generated
+  `PbModelSize` adds (`n + 2` for `Header`, ...).
+- **The decoder** `irrDecodeD d c bs` (merging; `irrApplyK d` a 33-arm match), `irrDecodeC := irrDecodeD
+  pbRecursionLimit irrEmpty`. It does not model the generated decoders' refusal at depth 0 for the 30 depth-independent
+  fields; the method specs take `3 ≤ depth` (the nested field types' own specs take `2 ≤ depth`), which
+  `PbModelUnmarshal`'s `pbRecursionLimit` meets, so `irrDecodeC` is `none` exactly where `proto.Unmarshal` errs.
+- **Results** (step 2's names): `irrDecodeC : List w8 → Option IrrC`; `irrDecodeC_enc (c) (hu : irrUfValid c)
+  (hm : irrStrOk c) (hs : irrSize c < 2 ^ 63) : irrDecodeC (irrEnc c) = some c`; `irrDecodeC_valid (h : irrDecodeC bs
+  = some c) : irrUfValid c ∧ irrStrOk c`; `irrDecodeC_size : irrSize c ≤ 2 * bs.length`; `irrLevels_valid :
+  lvOk (irrLevels c) ↔ irrUfValid c`; `irrEnc_length`, `irrEnc_unfold` (field by field, `optLenEnc`), `irrStep_var`,
+  `irrStep_len`, `irrStep_unknown`, `irrApplyK_<field>` (`rfl`), `irrDecodeD_step`/`_nil` (the loop).
+- **Proof shape: no split of the 31 options, one declaration per field per block** (`irrApplyK_<f>`,
+  `irrSize_set_<f>`, `irrApplyK_size_<f>`, `irrApplyK_ok_<f>`, `irrRecs_ok_<f>`, `irrFold_mask_<f>`), each an instance
+  of a lemma generic in the field (`optLen_length`, `optLen_encFields`, `optLen_recOk`, `irrApplyK_len_size`,
+  `optLenSizeT_grow`, `optLevels_ok`). The round trip folds the records over a mask (`irrMask k c`: `c`'s first `k`
+  sub-messages), one rewrite per field, so the content stays a variable.
+- **Three Lean pitfalls found** (each cost a check): `omega` on a goal that is a 31-way disjunction of equalities
+  (`num = 3 ∨ ... ∨ num = 9900`) case-splits the negated disequalities, 2^31 (time out): close such goals by `decide`
+  after the number is a literal, and `clear` a 31-way hypothesis before an unrelated `omega`; `simp only [irrRecs]`
+  (equation-lemma generation for a 33-append definition) times out at `whnf` with the default heartbeats, which
+  `set_option maxHeartbeats ... in` does not raise (the equation lemma is made in its own context): `delta irrRecs`;
+  `decide` refuses a goal with a free variable even where it reduces (`RecOk`'s components after `subst`): `show` the
+  closed goal first.
+- **The generators** (scratch `pb37-h-irr4/py/`): `gen_subs.py` (the field table `FIELDS`: number, Go field, package,
+  type, prefix, content type, shape, marshals; `subs_head.lean`) and `gen_wire.py` (`wire_head.lean`, `wire_mid.lean`,
+  `wire_loop.lean`, `wire_size.lean`, `wire_valid.lean`).
+- **What the objects layer needs** (surveyed here, not started): every field type has `RoC`, `RoC_cells`, `Fresh`,
+  `MergeC`(+`_empty`), `Tree`, `DecSt`, `DecSt_any`; only eight have `DecSt_freeze` into `RoC` (`range`, `put`,
+  `deleteRange`, `txn`, `leaseCheckpoint`, `authUserAdd`, `authRoleGrantPermission`, `clusterMemberAttrSet`) and four
+  `DecSt_zero` (`range`, `put`, `deleteRange`, `txn`): the 23 flat types freeze their decoded object into `OwnC`, not
+  `RoC`, so IRR's owned object (its sub-messages frozen, as `ClusterMemberAttrSetRequest`'s) needs a `DecSt → RoC`
+  freeze for each (as `rangeReqDecSt_freeze`), and a `DecSt_zero` (as `rangeReqDecSt_zero`). The carrier's view of a
+  frozen sub-message can be one generic predicate over the type, `⌜p ≠ null⌝ ∗ (∃ us, p.[T, "unknownFields"] ↦□ us ∗
+  us ↦*□ c.uf) ∗ pbCells T p c.uf (size c)` (timeless; from `RoC` by `pbMsg` and `RoC_cells`; two agree on the size by
+  `ownSlice_agree` and `PbLevelCells.cells_agree`), instead of 27 new `Fz` predicates; a GF-level descriptor (`SubO`:
+  the Go type, `roC`, `roC_cells`, `decSt`, its freeze and zero, `fresh`, `mergeC`, `tree`, the method specs) would
+  carry the per-field blocks of the objects and method proofs as `SubW` does the wire's.
+
+## IRR step 1: the objects of `InternalRaftRequest` (2026-12-04 · #37 IRR · branch `pb37-irr5/2026-12-04`, helper pb37-h-irr5)
+
+`InternalRaftRequest`'s objects file, its ten `PbModel*` specs and seven of their proofs (`IsInit`, `IsNil`, `Reset`,
+`Unmarshal`, `Clone`, `Decode`, `MergeFrom`). No trusted text touched (`proto.MarshalIRR`, `apply.irrDecodeRest`,
+`irrDecode`, `IRRModel`, `IrrWire` unchanged), no axiom, `sorry`, opaque, `TrustedCode` or premise added. Left:
+`Size`, `Append`, `DecodeField`, then `PbInternalRaftRequestCodecOk` (+`Linked`).
+
+- **A GF-level descriptor per field type** (`PbInternalRaftRequestSubO.lean`, generated): `SubO W` (`W : SubW`) holds
+  the type's `roC`, `fresh`, a frozen-cells view `fz` (persistent, timeless, two agree on the size, non-null), `decSt`,
+  `blank`/`zero`, `freeze` (`decSt → roC` under `lvOk (W.levels c)`), `mergeC`, `tree`; 31 instances `irrO<Field>`.
+  Every per-field piece of the objects is generic in it (`optRo`, `optFzO`, `optFreshO`, `optDecO`, their case and
+  freeze lemmas), so the objects file has no per-type case analysis.
+- **One frozen-cells view for every type**: `pbFz T p uf n` (non-null, the unknown fields frozen, `pbCells T p uf n`),
+  from any `roC` by `pbMsg` and the type's `RoC_cells` (`pbFz_intro`). No type needed an `Fz` predicate of its own.
+- **New per-type lemmas, in the SubO file, not beside the types'**: `pbSchemaOf_<t>` (23 types had none),
+  `<t>DecSt_freezeRo` (27: the flat types never froze a decoded object, and the nested types' `DecSt_freeze` gives
+  their owned object), `<t>DecSt_zero` (27). In one generated file so that no type's file (and its importers) is
+  rebuilt; they are new declarations only. The freezes are generated from the Go struct's field list
+  (`rcases v`, `iStructNamed`, each visible field persisted, `pbMsg_alloc`).
+- **The owned object is the struct**: `irrOwnP l c v` is `l ↦ v` with `v`'s pointers frozen sub-messages
+  (`irrOptsRo v c`), so `specOwned` returns `irrOwnP l c { v with sizeCache' := sc' }` and the sub-messages' fresh
+  witnesses `irrSubFresh v c` depend only on the pointers: no 31 pointer parameters. A present sub-message in the
+  decoding state is non-nil (`optDecO`'s `some` case), which `MergeFrom`'s `if m.F == nil` needs.
+- **`MergeFrom`, linear in the fields** (`gen_merge.py`): the struct split into its fields (`iStructNamed`), the
+  local variables `m`, `src` persisted (they are read in every field's block, which `wp_join ... at next` would
+  otherwise not pass), then one `wp_join (∃ q, l.[F] ↦ q ∗ optDecO irrO<F> q (mergeOptF ...)) at next` per field,
+  casing on the field's own options only (`optRo_cases`, `optDecO_cases`), the sub-message merged by its type's
+  `PbModelMergeFrom` spec, into a new one (`<t>DecSt_zero`) when nil. The content stays a variable. 1742 lines,
+  checked in about 30s.
+- **Lean pitfalls** (each cost a check): a field of type `irrW<F>.C` does not unify at reducible transparency with
+  the type's own `RangeReqC`, so `simp`/`rw` with a lemma at `RangeReqC` fail on it, and so does `iexact` between
+  `irrORange.decSt` and `rangeReqDecSt`: state helper lemmas generic in `W.C` (`mergeOptF_*`, `optDecO_merge_*`), pin
+  the implicit type (`mergeOptF (C := irrWRange.C)`), and convert with per-instance `Entails.rfl` lemmas
+  (`irrO<F>_decSt_of`); `infer_instance` of `Persistent` over a 32-conjunct separating conjunction needs
+  `synthInstance.maxSize`/`maxHeartbeats` raised; `if` in a spec's post (`if src = null ...`) is eliminated in an
+  IPM hypothesis by a lemma whose `Decidable` instance is implicit (`ite_neg_ent`).
+- **For step 2** (the lead): `InternalRaftRequest.PbModelUnmarshal.spec` (`irrAny l ∗ b ↦*{dq} bs`; `match irrDecodeC
+  bs with none => error ∗ irrAny l | some c => nil ∗ irrOwnC l c`); the decoded object `irrOwnC l c = ∃ v, irrOwnP l c
+  v`, `irrOwnP` unfolding to `l ↦ v`, `v.ID' = c.id`, and `irrOptsRo v c`, one `optRo irrO<F> v.<F>' c.<f>` per field
+  (`irrO<F>_roC`: `= <t>RoC`), so a bridge reads each present field's frozen sub-object as its type's `roC`.
+- **Generators** (scratch `pb37-h-irr5/py/`): `gen_subo.py` (+`subo_head.lean`), `gen_obj.py` (+`obj_head.lean`),
+  `gen_methods.py` (the specs and the six short proofs), `gen_merge.py`; each regenerates its committed file exactly.
+
+## IRR step 1: the methods and the instance (2026-12-04 · #37 IRR · branch `pb37-irr6/2026-12-04`, helper pb37-h-irr6)
+
+`InternalRaftRequest`'s last three `PbModel*` proofs and its `PbCodecOk`/`PbOwnedOk`, closed
+(`PbInternalRaftRequestCodecOkLinked.lean`, `#print axioms`: Lean's only). No trusted text touched, no axiom, `sorry`,
+opaque, `TrustedCode` or premise added. Every file generated (scratch `pb37-h-irr6/py/`: `gen_dfield.py`,
+`gen_size.py`, `gen_append.py`, `gen_codecok.py`, `gen_methods.py` for the specs).
+
+- **`DecodeField`, linear in the fields**: the Go code is one `if num == N && typ == T { ...; return }` per field in
+  number order. One `wp_if_destruct` on the number (its positive case substitutes `num`, so every later `if` reduces),
+  one on the wire type; the negative branch keeps `N ≠ k` (named, `Hif` cleared), so the last record's `irrStep_unknown`
+  premise is `rintro` and `contradiction`, not `omega` over 32 disequalities. A sub-message's decoding state comes out
+  of `irrOptsDec` through a per-field lens `irrOptsDec_lens_<F>` (the field's `optDecO`, and a wand back at any new
+  pointer and option): the struct stays whole (`l ↦ v`; the store gives `{ v with F' := p }`, which the lens names).
+- **`Size`, `Append`: one `wp_join ... at next` per field**, the running size (`irrSz_some_<F>`/`irrSz_none_<F>`: the
+  sum of the fields so far, a prefix of `irrSize`) or the buffer (the prefix of `irrEnc_unfold`; its bound from
+  `irrAp_prefix_le`). The local variables `m`, `cached` persisted first (the join passes only its listed hypotheses).
+  A field's fresh witness is joined as a wand under `⌜cd = false ∧ irrSize c < 2 ^ 63⌝`, `cd` a copy of `cached` made
+  before `cases cached` (the post names the literal otherwise).
+- **Each field type's frozen object appended by an adapter** `irrAp_ro_<F>` (from its `roC`: its fields at
+  `DFrac.discard`, its sub-messages' witnesses split from its `Fresh`), four shapes: the flat types (`Fields` only),
+  the two-slice ones (`Range`, `Put`, `DeleteRange`, `AuthRoleRevokePermission`), the pointer-nested ones
+  (`AuthUserAdd`, `AuthRoleGrantPermission`, `ClusterMemberAttrSet`), and `LeaseCheckpoint`, `Txn` (slices of
+  frozen elements). RequestOp's `rangeReqAppendRo` &c. live in a proof module, so they are not reused.
+- **`PbModelAppend.specRo`, the frozen message's append**: `PbCodecOk`'s `PbModelAppend(b, true)` takes `irrRoC l c ∗
+  irrFresh l c`, which the owned `spec` (`irrOwnP l c v`: `l ↦ v`) cannot serve. `specRo` is the same call over
+  `irrRoC` (`if cached then irrFresh`), proved by the owned proof's per-field blocks (`wp_proofRo`, the struct's
+  fields at `□` from `irrSubs` and `pbMsg`). A spec added, not changed; `etc/cachedsize-allow.txt` gains it and the
+  31 adapters.
+- **Lean pitfalls** (beside irr5's): `iframe` failed to frame `optRo irrORange a_Range c.range` from an identical
+  hypothesis after `unfold irrOptsRo; simp only []` on a struct literal (cause not found): an `iexact` chain does it;
+  `rw [Option.map_none]` fails on `@none RangeReqC` inside `Option.map (α := irrWRange.C)` (the decoder's result
+  retyped to `irrW<F>.C` first, `obtain ⟨c2', hc2⟩ : ∃ c2' : irrW<F>.C, c2' = c2`); `wp_if_destruct` substitutes a
+  variable compared to a closed term (`k1` in `len(b) - before != k1`), so later lemmas take it as `_`; `subst` of
+  `bs = irrEnc c₀` timed out at `whnf` (`rw` instead).

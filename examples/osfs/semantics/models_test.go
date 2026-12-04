@@ -546,6 +546,37 @@ func TestMaxBytes(t *testing.T) {
 	}
 }
 
+// TestWriteErrorOffset (model_os_write_error.go): a Write crossing s_maxbytes returns the landed prefix
+// with EFBIG and leaves the offset past exactly that prefix; the next Write returns (0, EFBIG), the offset
+// unchanged.
+func TestWriteErrorOffset(t *testing.T) {
+	const maxBytes = int64(0xffffffff000)
+	d := extDir(t)
+	f, err := os.Create(d + "/f")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	for _, off := range []int64{maxBytes - 4096 - 100, maxBytes - 8192, maxBytes - 1} {
+		if _, err := f.Seek(off, io.SeekStart); err != nil {
+			t.Fatal(err)
+		}
+		n, err := f.Write(fill(3*4096, 'a'))
+		cur, serr := f.Seek(0, io.SeekCurrent)
+		t.Logf("Write(12288 at max-%d) = (%d, %v); Seek(0, cur) = (%d, %v)", maxBytes-off, n, err, cur, serr)
+		if int64(n) != maxBytes-off || !errors.Is(err, syscall.EFBIG) || serr != nil || cur != off+int64(n) {
+			t.Fatalf("Write at max-%d: (%d, %v), offset %d (%v); want (%d, EFBIG), offset max",
+				maxBytes-off, n, err, cur, serr, maxBytes-off)
+		}
+		m, err2 := f.Write(fill(10, 'b'))
+		cur2, serr2 := f.Seek(0, io.SeekCurrent)
+		t.Logf("then Write(10) = (%d, %v); Seek(0, cur) = (%d, %v)", m, err2, cur2, serr2)
+		if m != 0 || !errors.Is(err2, syscall.EFBIG) || serr2 != nil || cur2 != maxBytes {
+			t.Fatalf("Write at max: (%d, %v), offset %d (%v); want (0, EFBIG), offset max", m, err2, cur2, serr2)
+		}
+	}
+}
+
 // model_os_readdirnames_len.go: append of one string to a []string of 2^44 panics with
 // "growslice: len out of range" (the slice header made by unsafe.Slice over one string:
 // growslice checks the new capacity before it allocates anything).
