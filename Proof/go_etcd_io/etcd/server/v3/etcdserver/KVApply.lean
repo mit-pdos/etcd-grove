@@ -59,7 +59,7 @@ theorem kvEntry_of_chainLog (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (l
 
 /-- **An entry's model log is within the revision budget** when its request's premises hold
 (`entryOk`: a put's or a delete's room for one more revision). -/
-theorem kvEntry_len (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (x : apply.ApplyKV)
+theorem kvEntry_len [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (x : apply.ApplyKV)
     (m : EntryModel) {lm : lease.Mode} (hok : entryOk lm x m) (hl : x.log.length + 3 ≤ 2 ^ 63) :
     (kvEntry c₀ ch lt x.log m).length < 2 ^ 63 := by
   rcases kvEntry_grow c₀ ch lt x.log m with h | ⟨cs, h⟩

@@ -31,17 +31,15 @@ theorem semver.MustParse.wp_proof
   wp_start as #Hpi
   wp_auto
   wp_apply wp_NewVersion s as %v %err Hr
-  icases Hr with (⟨%Hok, %x, #Hx, #His⟩ | %Hbad)
-  · obtain ⟨Hv, Hnn, Herr⟩ := Hok
+  icases Hr with (⟨%Hok, %x, #Hx, %His⟩ | %Hbad)
+  · obtain ⟨Hnn, Herr⟩ := Hok
     subst Herr
     wp_auto
     iapply HΦ
     ileft
-    isplitr
-    · ipureintro; exact Hv
     iexists v, x
-    iframe Hx His
-    ipureintro; exact ⟨rfl, Hnn⟩
+    iframe Hx
+    ipureintro; exact ⟨⟨rfl, Hnn⟩, His⟩
   · obtain ⟨Hv, Herr⟩ := Hbad
     cases err with
     | nil => exact absurd rfl Herr

@@ -25,7 +25,7 @@ public import Spec.go_uber_org.zap.Error
 public import Spec.path.Join
 public import Spec.strings.TrimSuffix
 public import Spec.fmt.ErrorfPlain
-public import Proof.github_com.Masterminds.semver.v3.Simple
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDStr
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
 
@@ -477,7 +477,7 @@ theorem rafthttp.streamReader.dial.wp_proof
     (try wp_auto)
     ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
     · iPkgInit
-    wp_apply (semver.MustParse.valid hMP _ (semver.semverValid_simple _ (by decide)))
+    wp_apply (semver.MustParse.valid hMP _ (by decide))
       as %lv %xlv ⟨%Hlvnn, #Hxlv⟩
     (try wp_auto)
     wp_apply hCompare rv lv xrv xlv Hrv Hlvnn $$ [] as %c -
