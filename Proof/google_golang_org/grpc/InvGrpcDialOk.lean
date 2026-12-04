@@ -28,17 +28,22 @@ section law
 variable [GooseExts] {GF : BundledGFunctors}
 
 /-- **grpc's client protocol admits the client preface** (trust boundary, #81's F1, option (a) of its design,
-approved by coordinator-E, #81 7397069790). `grpcCliPI Svc` (`InvGrpcWire.lean`) is opaque, as the S2
-interface's stand-in for what grpc's transport writes on a connection to an address serving `Svc`; this law
-says that writing exactly HTTP/2's client preface (`clientPrefaceBytes`) on any such connection is within it.
-Justification: it is true of the intended reading `grpcCliP Svc` (`InvGrpcCallLib.lean`, whose
-`grpcCliP_preface` is proved), which `grpcCliPI` is to be replaced by once `Invoke` and `Serve` are proved over
-the model; and grpc-go v1.84.0's client writes exactly these 24 bytes first on every connection
-(`internal/transport/http2_client.go:431`), as the model's `dialAddr` does. What it permits: any program may
-write the preface (and nothing else, by this law) on a connection to a grpc address, which is what the model's
-eager dial (`ccResolverWrapper.eagerDial`) writes before it closes the connection; grpc-go's server and the
-model's both handle a connection that carries the preface and nothing more (it waits for a frame, then sees
-the close), so `Server.Serve`'s axiom over `grpcSrvPI`/`grpcCliPI` is unaffected. -/
+approved by coordinator-E, #81 7397069790; reviewed: r21, `notes/axiom-review/grpc-clipi-preface.md`, sound with
+caveats). `grpcCliPI Svc` (`InvGrpcWire.lean`) is opaque, as the S2 interface's stand-in for what grpc's
+transport writes on a connection to an address serving `Svc`; this law says that HTTP/2's client preface
+(`clientPrefaceBytes`) is within it on any connection. Since the net library's writers need only that what
+they have written be a prefix of what the protocol admits (`protoPrefix`), it permits writing **any prefix of
+the preface**, from nothing up to its 24 bytes, and nothing longer (no other law about `grpcCliPI` exists).
+Justification: it is true of the intended reading `grpcCliP Svc` (`InvGrpcCallLib.lean`, whose first disjunct
+is `W <+: clientPrefaceBytes`; `grpcCliP_preface` is proved), which `grpcCliPI` is to be replaced by once
+`Invoke` and `Serve` are proved over the model; grpc-go v1.84.0's client writes exactly these 24 bytes first on
+every connection (`internal/transport/http2_client.go:431`), as the model's `dialAddr` does, and a write that
+fails part-way leaves a strict prefix. The server side: grpc-go's server and the model's handle a connection
+that carries a prefix of the preface and nothing more: on the whole preface it writes its SETTINGS and waits
+for a frame, then sees the close; on a strict prefix `readPreface` fails (`io.ErrUnexpectedEOF`, or a read
+error) and the connection is closed, with no handler run; so `Server.Serve`'s axiom over
+`grpcSrvPI`/`grpcCliPI` is unaffected (r21's table; Go: r21's preface tests, run against grpc-go and the
+model). -/
 axiom grpcCliPI_preface (Svc : GrpcSvc GF) (cn : Nat) : ⊢ grpcCliPI Svc cn clientPrefaceBytes
 
 end law
@@ -87,7 +92,15 @@ variable [π : NetProtoGS] [σ : NetSlotGS]
 7398071880, as a law over `InvGrpcWire`'s sealed `grpcAddrAt`, proved here through `import all` without
 editing that module): its dialers' protocol is the opaque `grpcCliPI Svc`, which admits the preface by the
 trusted law `grpcCliPI_preface`. **W5 must re-prove it** when the opaques `grpcCliPI`/`grpcSrvPI` are
-replaced by `grpcCliP`/`grpcSrvP` (from `grpcCliP_preface` then; listed in W5's plan §6). -/
+replaced by `grpcCliP`/`grpcSrvP` (from `grpcCliP_preface` then; listed in W5's plan §6).
+What it exposes (r21, `notes/axiom-review/grpc-clipi-preface.md`, caveat 2): `ccDialOk a` holds the address's
+`addrProto` (its protocols existential), so a raw program may now also **dial** a gRPC address and **read**
+from it (learning nothing of the bytes: `Ps` is existential) and **accept** connections there as an acceptor
+that can write nothing (no fact about `grpcSrvPI`), as well as write a prefix of the preface. Sound for the
+same reason as the HTTP exposure reviewed in `notes/axiom-review/http-reserve-addrproto.md`
+(`httpAddrNet`): the existential protocols cannot be identified with grpc's (no `addrProto` agreement law,
+`grpcAddrAt` stays sealed), so a raw dialer is grpc's client cut short and a silent acceptor a server that
+stopped. -/
 theorem grpcAddrAt_dialOk (a : GoString) (Svc : GrpcSvc GF) :
     grpcAddrAt (Gg := hG.goose_globalGS) a Svc ⊢ ccDialOk a := by
   unfold grpcAddrAt ccDialOk
