@@ -1,0 +1,31 @@
+package sizewit
+
+import (
+	"testing"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"google.golang.org/protobuf/proto"
+)
+
+// An InternalRaftRequest whose transaction has 2^18 puts sharing one 1 GiB value: every field
+// public, depth 3, so `apply.internalRaftRequestIs` and `apply.irrDepthOk` hold of it. Its
+// encoding is above 2^48 bytes (Go's maxAlloc on amd64), so proto.Marshal panics allocating the
+// buffer, where proto.MarshalIRR's axiom claims a return.
+func TestMarshalIRRHuge(t *testing.T) {
+	val := make([]byte, 1<<30)
+	n := 1 << 18
+	ops := make([]*pb.RequestOp, n)
+	for i := range ops {
+		ops[i] = &pb.RequestOp{Request: &pb.RequestOp_RequestPut{RequestPut: &pb.PutRequest{Key: []byte("k"), Value: val}}}
+	}
+	r := &pb.InternalRaftRequest{Txn: &pb.TxnRequest{Success: ops}}
+	defer func() {
+		if p := recover(); p != nil {
+			t.Logf("proto.Marshal panicked: %v", p)
+			return
+		}
+		t.Fatalf("no panic")
+	}()
+	b, err := proto.Marshal(r)
+	t.Fatalf("returned len=%d err=%v", len(b), err)
+}
