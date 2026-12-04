@@ -102,6 +102,21 @@ abbrev Tx.Commit_err.spec : Prop :=
       ((⌜err = GoInterface.nil⌝ ∗ Q) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ (Q ∨ P))) }}
 
+/-- **The internal `Tx.Commit`, versioned** (B8 of `notes/bbolt-durability-core.md`): `Tx.Commit_err.spec`
+with the update's commit a family over the new version (`ncAUd`, `COMM Q' (ν + 1)`), and on success the
+synced mark of the version committed (`syncedB`: `writeMeta`'s second `fdatasync` done, its `bMeta` at
+the new state, `bMeta_syncedB`). `Tx.Commit_err.spec` is its instance at a constant `Q`
+(`Tx.Commit_err.wp_proof`); `Tx.Commit.specV` its weakening. -/
+abbrev Tx.Commit_err.specV : Prop :=
+  ∀ (nc : Bool) (tx : Loc) (γ : BoltName) (T : TxView) (Q : Nat → IProp GF) (P : IProp GF),
+  (P ⊢ ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
+        <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q) →
+  {{ boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗ P }}
+    (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Commit")) (Val #()))
+  {{ (err : GoInterface), RET #err; txDone tx ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ ν, Q ν ∗ syncedB (bnsOf γ.gs) ν) ∨
+       (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ ((∃ ν, Q ν) ∨ P))) }}
+
 end spec
 
 end bbolt
@@ -207,7 +222,7 @@ private theorem cm_keep_pure {Q : IProp GF} {P : Prop} (h : Q ⊢ ⌜P⌝) : Q �
   ipureintro; exact HP
 
 set_option maxHeartbeats 1600000 in
-theorem Tx.Commit_err.wp_proof'
+theorem Tx.Commit_err.wp_proofV
     (wp_Assert : internal.common.Assert.spec (GF := GF) (hG := hG))
     (wp_ID : Tx.ID.spec (GF := GF) (hG := hG))
     (wp_rebalance : Bucket.rebalance.spec (GF := GF) (hG := hG))
@@ -231,7 +246,7 @@ theorem Tx.Commit_err.wp_proof'
     (wp_RootPage : internal.common.InBucket.RootPage.spec (GF := GF) (hG := hG))
     (wp_SetRootPage : internal.common.InBucket.SetRootPage.spec (GF := GF) (hG := hG))
     (wp_FlFree : internal.freelist.Interface.Free.spec (GF := GF) (hG := hG)) :
-    Tx.Commit_err.spec (GF := GF) (hG := hG) := by
+    Tx.Commit_err.specV (GF := GF) (hG := hG) := by
   have wp_rollback := Tx.rollback.spec_of_f wp_rollback_f
   intro nc tx γ T Q P hP
   wp_start as ⟨Ht, %hrw, Hau⟩
@@ -240,8 +255,8 @@ theorem Tx.Commit_err.wp_proof'
   obtain ⟨hB, hN, hT⟩ := HK
   -- U11i: the update's carrier `P` (`Hau`) is lent to `spill` and `commitFreelist` as the page
   -- pool's lease (`poolR_of_au`)
-  have hPK : P ⊢ ncAU nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateVDef (GF := GF) K.B 1 D' ν }> @ ⊤ \ ↑K.N, ∅
-      <{ ⌜D' = T.base⌝ ∗ boltStateVDef K.B 1 T.cur (ν + 1), COMM Q' }>)) Q := by
+  have hPK : P ⊢ ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateVDef (GF := GF) K.B 1 D' ν }> @ ⊤ \ ↑K.N, ∅
+      <{ ⌜D' = T.base⌝ ∗ boltStateVDef K.B 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q := by
     refine hP.trans ?_
     unfold boltStateV
     rw [hB, hN]
@@ -993,7 +1008,7 @@ theorem Tx.Commit_err.wp_proof'
           icases Hex with ⟨Hrwl, Hcls, Hagr, Hstq⟩
           ihave Hstq : ghostVar K.B.st (1 : Qp).half.half (treeData ((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).C, ((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).C.txid) $$ [Hstq]
           · rw [WDb.reslot.proj_C, WDb.reslot.proj_C, Hgr.1]; iexact Hstq
-          have hA : P ⊢ ncAU nc (commitAU K γ.ns (treeData ((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).C) T.cur) Q := by
+          have hA : P ⊢ ncAUd nc (commitAU K γ.ns (treeData ((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).C) T.cur) Q := by
             refine hP.trans ?_
             unfold commitAU
             rw [WDb.reslot.proj_C, WDb.reslot.proj_C, Hgr.1, ← hbt]
@@ -1038,7 +1053,7 @@ theorem Tx.Commit_err.wp_proof'
           · iframe
           icases Herr with (%He5 | ⟨%He5, #Hfe5⟩)
           · subst He5
-            icases Hpost with (⟨Hwl, Hstq, HQ⟩ | ⟨%Hne, -⟩)
+            icases Hpost with (⟨Hwl, Hstq, HQ, #Hsyn⟩ | ⟨%Hne, -⟩)
             · try wp_auto
               wp_apply time.wp_Since as %d5 -
               try wp_auto
@@ -1104,7 +1119,9 @@ theorem Tx.Commit_err.wp_proof'
                 ileft
                 isplitr
                 · ipureintro; rfl
-                iexact HQ
+                iexists _
+                iframe HQ
+                iexact Hsyn
             · exact absurd rfl Hne
           · -- `writeMeta` failed: log, roll back (only a close if published), return the error
             obtain ⟨ii, rfl⟩ : ∃ ii, err5 = GoInterface.ok ii := by
@@ -1127,7 +1144,7 @@ theorem Tx.Commit_err.wp_proof'
             try wp_auto
             icases Hagr with ⟨%c5, Hagr⟩
             imod ghostVar_update (c5, TxX.wr ((Xt.clearPages pml).withMv (metaSummed Xt.t.mv))) r.n.v _ $$ Hagr with Hagr
-            icases Hpost with (⟨Hwl, Hstq, HQ⟩ | ⟨-, Hwl, Hstq, HS, Hau, Hfb⟩)
+            icases Hpost with (⟨Hwl, Hstq, HQ, -⟩ | ⟨-, Hwl, Hstq, HS, Hau, Hfb⟩)
             · -- published
               have hokF := (cm_pub_ok' fr T.cur Xt wg Xt.v.base (mapLen wg.ms) Pg m' m'' wb'
                 (cmPubPre_congr T.cur Xt wt wg Hgr.1 Hgr.2.1 hpre) hpg
@@ -1175,6 +1192,7 @@ theorem Tx.Commit_err.wp_proof'
               · ipureintro; exact fun h => by cases h
               iframe Hfe5
               ileft
+              iexists _
               iexact HQ
             · -- unpublished: the published slots back into W
               icases cm_slots_back K.B K.db K.p K.sp K.t0 tx (wLive Xt.v ((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).C) (((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).reslot m'' ((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).W ((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).wb) Xt.v.base
@@ -1358,6 +1376,30 @@ theorem Tx.Commit_err.wp_proof'
         $$ [Hend] as Hdone
       · iexact Hend
       cm_return
+
+/-- **`Tx.Commit_err.spec` from the versioned one** (B8): the update's commit constant, the synced mark
+dropped. -/
+theorem Tx.Commit_err.wp_proof (wp_V : Tx.Commit_err.specV (GF := GF) (hG := hG)) :
+    Tx.Commit_err.spec (GF := GF) (hG := hG) := by
+  intro nc tx γ T Q P hP
+  have hP' : P ⊢ ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV (GF := GF) γ 1 D' ν }>
+      @ ⊤ \ ↑γ.ns, ∅ <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) (fun _ => Q) := by
+    cases nc <;> exact hP
+  wp_start_folded as Hpre
+  wp_apply wp_V nc tx γ T (fun _ => Q) P hP' $$ [Hpre] as %err ⟨Hdone, Hpost⟩
+  · iexact Hpre
+  iapply HΦ
+  iframe Hdone
+  icases Hpost with (⟨%He, %ν, HQ, -⟩ | ⟨%Hne, Hfe, (⟨%ν, HQ⟩ | HP)⟩)
+  · ileft; isplitr
+    · ipureintro; exact He
+    iexact HQ
+  · iright; isplitr
+    · ipureintro; exact Hne
+    iframe Hfe; ileft; iexact HQ
+  · iright; isplitr
+    · ipureintro; exact Hne
+    iframe Hfe; iright; iexact HP
 
 end proof
 

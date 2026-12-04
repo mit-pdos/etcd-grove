@@ -1505,9 +1505,13 @@ theorem TxStats.wp_IncWriteTime :
     _root_.Perennial.EtcdGrove.bbolt.TxStats.IncWriteTime.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.TxStats.IncWriteTime.wp_proof
 
+theorem Tx.wp_Commit_errV :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.Commit_err.specV (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.Commit_err.wp_proofV _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.Tx.wp_ID _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_rebalance _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_spill _root_.Perennial.EtcdGrove.bbolt.Tx.wp_rollback_f _root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_w _root_.Perennial.EtcdGrove.bbolt.Tx.wp_commitFreelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_grow _root_.Perennial.EtcdGrove.bbolt.Tx.wp_write_ext _root_.Perennial.EtcdGrove.bbolt.Tx.wp_writeMeta _root_.Perennial.EtcdGrove.bbolt.DB.wp_page _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_GetRebalance _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncRebalanceTime _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncSpillTime _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncWriteTime _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Freelist _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetFreelist _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_SetRootPage _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Free
+
 theorem Tx.wp_Commit_err :
     _root_.Perennial.EtcdGrove.bbolt.Tx.Commit_err.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.Commit_err.wp_proof' _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.Tx.wp_ID _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_rebalance _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_spill _root_.Perennial.EtcdGrove.bbolt.Tx.wp_rollback_f _root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_w _root_.Perennial.EtcdGrove.bbolt.Tx.wp_commitFreelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_grow _root_.Perennial.EtcdGrove.bbolt.Tx.wp_write_ext _root_.Perennial.EtcdGrove.bbolt.Tx.wp_writeMeta _root_.Perennial.EtcdGrove.bbolt.DB.wp_page _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_GetRebalance _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncRebalanceTime _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncSpillTime _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncWriteTime _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Freelist _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetFreelist _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_SetRootPage _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Free
+  _root_.Perennial.EtcdGrove.bbolt.Tx.Commit_err.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_errV
 
 theorem Options.wp_String :
     _root_.Perennial.EtcdGrove.bbolt.Options.String.spec (GF := GF) (hG := hG) :=
@@ -1539,7 +1543,11 @@ theorem Tx.wp_Bucket :
 
 theorem Tx.wp_Commit :
     _root_.Perennial.EtcdGrove.bbolt.Tx.Commit.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.Commit.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_err
+  _root_.Perennial.EtcdGrove.bbolt.Tx.Commit.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_errV
+
+theorem Tx.wp_CommitV :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.Commit.specV (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.Commit.wp_proofV _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_errV
 
 theorem Tx.wp_CreateBucket :
     _root_.Perennial.EtcdGrove.bbolt.Tx.CreateBucket.spec (GF := GF) (hG := hG) :=

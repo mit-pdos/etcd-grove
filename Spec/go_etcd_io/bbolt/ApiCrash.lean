@@ -73,6 +73,47 @@ back to (see the file header). -/
 
 variable [sem : go.Semantics]
 
+/-- **Version `ν` of `γ` finished its commit's second `fdatasync`** (persistent; `True` outside crash
+mode, B8 of `notes/bbolt-durability-core.md`): the synced mark's lower bound at `γ`'s registered crash
+names. What `Tx.Commit.specV`'s success post gives; `boltCrashRec_synced` drops the record's fallback
+with it. -/
+@[no_expose] def boltSynced (γ : BoltName) (ν : Nat) : IProp GF :=
+  syncedB (bnsOf γ.gs) ν
+
+@[instance] theorem boltSynced_persistent (γ : BoltName) (ν : Nat) :
+    Persistent (boltSynced (GF := GF) γ ν) := by
+  unfold boltSynced; infer_instance
+
+/-- **A synced version's record falls back to its own data** (B8): the client's share of the
+committed data pins the record's version (`boltStateV_agree`), and the synced mark of that version
+is the evidence's left disjunct (the registered names agree, `cnReg_agree`), so `Dl` can be
+dropped. -/
+theorem boltCrashRec_synced (γ : BoltName) (i0 : Ino) (Dl Dn : Data) (q : Qp) (ν : Nat) :
+    boltCrashRec (GF := GF) γ i0 Dl Dn ∗ boltStateV γ q Dn ν ∗ boltSynced γ ν ⊢
+      boltCrashRec γ i0 Dn Dn ∗ boltStateV γ q Dn ν := by
+  iintro ⟨Hrec, Hs, #Hsy⟩
+  unfold boltCrashRec
+  icases Hrec with ⟨%ν', %c, Hs', #Hrec⟩
+  ihave %hv := boltStateV_agree (GF := GF) γ (1 : Qp).half q Dn Dn ν' ν $$ [Hs' Hs]
+  · iframe
+  obtain ⟨-, rfl⟩ := hv
+  iframe Hs
+  iexists _, c
+  iframe Hs'
+  unfold cRecDef
+  icases Hrec with ⟨%hc, #Hinv, #Hreg, -⟩
+  iframe Hinv Hreg
+  isplitr
+  · ipureintro; exact hc
+  ileft
+  unfold boltSynced syncedB
+  icases Hsy with ⟨%o, #Hro, #Hso⟩
+  ihave %ho := cnReg_agree _ (some c.cg) o $$ [Hreg Hro]
+  · iframe #
+  subst ho
+  unfold syncedM
+  iexact Hso
+
 /-- The committed data's crash part, in crash mode, holds the history's element of its version. -/
 private theorem crashPart_histE (B : BNs) (g : CsG) (q : Qp) (D : Data) (ν : Nat) :
     cnReg (GF := GF) B (some g) ∗ crashPart B q D ν ⊢ crashPart B q D ν ∗ histE g ν D := by
