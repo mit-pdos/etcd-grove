@@ -31,7 +31,6 @@ axiom context.WithValue.wp_proof
 axiom context.madeCancelCtx_of_isCancelCtx
 axiom go_humanize.Bytes.wp_proof
 axiom grpcProtoCodec
-axiom grpcStatsHandlerOk
 axiom grpc_prometheus.NewServerMetrics.wp_proof
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof

@@ -35,6 +35,7 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.apply
 public import GeneratedProof.encoding.json
 public import GeneratedProof.google_golang_org.grpc.stats
 public import GeneratedProof.go_opentelemetry_io.otel.propagation
+public import GeneratedProof.go_opentelemetry_io.otel.metric
 public import GeneratedProof.net.http
 public import Proof.net.http.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Base
@@ -956,6 +957,26 @@ instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_opentelemet
   build_get_is_pkg_init_wf
 
 end go_opentelemetry_io.otel.propagation
+
+-- otel's `metric` and `metric/embedded` (types only: `MeterProvider`, the type of otelgrpc's
+-- `config`'s field, which otelgrpc imports so that `config` translates; grpc-otelopt, 2026-12-04, #81)
+namespace go_opentelemetry_io.otel.metric.embedded
+
+instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_opentelemetry_io.otel.metric.embedded :=
+  define_is_pkg_init iprop(True)
+instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_opentelemetry_io.otel.metric.embedded :=
+  build_get_is_pkg_init_wf
+
+end go_opentelemetry_io.otel.metric.embedded
+
+namespace go_opentelemetry_io.otel.metric
+
+instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_opentelemetry_io.otel.metric :=
+  define_is_pkg_init iprop(True)
+instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_opentelemetry_io.otel.metric :=
+  build_get_is_pkg_init_wf
+
+end go_opentelemetry_io.otel.metric
 
 namespace go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc
 
