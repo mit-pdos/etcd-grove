@@ -100,6 +100,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_shared
   imod walOpenWS_acquire Sio P Mr w dir γ 1 $$ [Hw Hlocked Hlc1] with ⟨-, Hheld, Hh⟩
   · iframe Hw Hlocked Hlc1
   imodintro
+  iunfold walHdlS at Hh
+  icases Hh with (⟨Hh, Hu⟩ | ⟨%hcS, HSk, #HMk⟩)
+  rotate_left
+  · -- unit `wal-stuck`, step 3 (`notes/wal-units/stuck.md`): `Close` on a stuck handle
+    sorry
   icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hroom, %hinc⟩
   iunfold walHandleIn at Hh
   icases Hh with ⟨%lg, %df, %sp, %e, %fp, %lt, %f, %mds, %locks, %lfs, %fd, %dfd, %name, %dnm, %j,

@@ -164,8 +164,8 @@ macro "save_main" : tactic => `(tactic| (
       imod walOpenWS_alloc (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) ⊤ 0 $$ [Hwf]
         with ⟨%γs, Hws, %hγ0⟩
       · iapply walHdl_of_wf (W := W) ioNone _ _ _ _ 0 walCov_ioNone $$ Hwf
-      rcases γs with ⟨γs1, γs2, γsi⟩; dsimp only at hγ0; subst hγ0
-      let γs : WalShN := ⟨γs1, γs2, 0⟩
+      rcases γs with ⟨γs1, γs2, γsi, γs3⟩; dsimp only at hγ0; subst hγ0
+      let γs : WalShN := ⟨γs1, γs2, 0, γs3⟩
       imodintro
       wp_apply (lc := 1) (wp_Save W e.R e.jr (e.area) w (tWalDir e.area) γs 1 hp (absHs h) rs ls
           (es.map absEnt) true (fun _ => iprop(False)) (fun hc => absurd hc walCov_ioNone)) $$ [Hws Hents]
@@ -205,8 +205,8 @@ macro "save_main" : tactic => `(tactic| (
     imod walOpenWS_alloc (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) ⊤ 0 $$ [Hwf]
       with ⟨%γs, Hws, %hγ0⟩
     · iapply walHdl_of_wf (W := W) ioNone _ _ _ _ 0 walCov_ioNone $$ Hwf
-    rcases γs with ⟨γs1, γs2, γsi⟩; dsimp only at hγ0; subst hγ0
-    let γs : WalShN := ⟨γs1, γs2, 0⟩
+    rcases γs with ⟨γs1, γs2, γsi, γs3⟩; dsimp only at hγ0; subst hγ0
+    let γs : WalShN := ⟨γs1, γs2, 0, γs3⟩
     imodintro
     wp_apply (lc := 1) (wp_Save W e.R e.jr (e.area) w (tWalDir e.area) γs 1 hp (absHs h) rs ls
         (es.map absEnt) true _ (fun hc => absurd hc walCov_ioNone)) $$ [Hws Hents Hau]
@@ -229,7 +229,7 @@ macro "save_main" : tactic => `(tactic| (
     · exfalso; exact absurd hfit (Nat.not_le.mpr Hbig.2)
     · subst Herr
       iapply fupd_wp
-      imod walOpenWS_reclaim (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) γs $$ [Hws Hlc1]
+      imod walOpenWS_reclaim (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) γs walCov_ioNone $$ [Hws Hlc1]
         with Hwf
       · iframe Hws Hlc1
       imodintro

@@ -237,6 +237,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
   imod walOpenWS_acquire Sio P Mr w dir γ q $$ [Hw Hlocked Hlc] with ⟨-, Hheld, Hh⟩
   · iframe Hw Hlocked Hlc
   imodintro
+  iunfold walHdlS at Hh
+  icases Hh with (⟨Hh, Hu⟩ | ⟨%hcS, HSk, #HMk⟩)
+  rotate_left
+  · -- unit `wal-stuck`, step 3 (`notes/wal-units/stuck.md`): `Save` on a stuck handle
+    sorry
   icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hroom, %hinc⟩
   icases walHandleIn_idx P Mr w dir h TailMetaW $$ Hh with ⟨Hh, %hix⟩
   icases walHandleIn_pkgInit P Mr w dir h TailMetaW $$ Hh with ⟨Hh, #Hwpk0⟩
@@ -319,8 +324,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       · exact hm hse
     wp_auto
     iapply fupd_wp
-    imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hhdl] with ⟨Hw, Hlocked⟩
-    · iframe Hpers Hheld Hhdl
+    imod walOpenWS_releaseU Sio P Mr w dir γ q $$ [Hheld Hu Hhdl] with ⟨Hw, Hlocked⟩
+    · iframe Hpers Hheld Hu Hhdl
     imodintro
     (try wp_auto)
     wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
@@ -405,7 +410,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
         (((es.drop (sint.nat j)).map (fun e => (Mr.encEntry e).length + 64)).sum +
           ((Mr.encState (saveHS (walLastHS (h.H.map WalOpG.toM)) hs es)).length + 64)) ≤ maxBytes⌝ ∗
       "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.nat j ≤ es.length⌝ ∗ "%Hnil" ∷ ⌜hc.stNil = false⌝ : IProp GF)
-    $$ [-HΦ Hr HQ Hheld «$res0» w defer ents st mustSync]
+    $$ [-HΦ Hr HQ Hheld Hu «$res0» w defer ents st mustSync]
   · iexists W64 0, _, { h1 with stNil := false }
     iframe
     ipureintro
@@ -675,8 +680,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
           exact (save_slen_zero sl esL hlen.1 hlen.2).1 h0
         · right; exact hx
       iapply fupd_wp
-      imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hhdl] with ⟨Hw, Hlocked⟩
-      · iframe Hpers Hheld Hhdl
+      imod walOpenWS_releaseU Sio P Mr w dir γ q $$ [Hheld Hu Hhdl] with ⟨Hw, Hlocked⟩
+      · iframe Hpers Hheld Hu Hhdl
       imodintro
       (try wp_auto)
       wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
@@ -702,8 +707,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
         · iintro -
           rw [hlenH, ← hinc, ← hf.inc]; iexact Hsyn
         iapply fupd_wp
-        imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hhdl] with ⟨Hw, Hlocked⟩
-        · iframe Hpers Hheld Hhdl
+        imod walOpenWS_releaseU Sio P Mr w dir γ q $$ [Hheld Hu Hhdl] with ⟨Hw, Hlocked⟩
+        · iframe Hpers Hheld Hu Hhdl
         imodintro
         (try wp_auto)
         wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
@@ -762,8 +767,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       · iintro -
         rw [hlenH, ← hinc, ← hf.inc]; iexact Hsyn
       iapply fupd_wp
-      imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hhdl] with ⟨Hw, Hlocked⟩
-      · iframe Hpers Hheld Hhdl
+      imod walOpenWS_releaseU Sio P Mr w dir γ q $$ [Hheld Hu Hhdl] with ⟨Hw, Hlocked⟩
+      · iframe Hpers Hheld Hu Hhdl
       imodintro
       (try wp_auto)
       wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]

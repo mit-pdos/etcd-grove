@@ -67,6 +67,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.wp_proof
   imod walOpenWS_acquire Sio P Mr w dir γ q $$ [Hw Hlocked Hlc1] with ⟨-, Hheld, Hh⟩
   · iframe Hw Hlocked Hlc1
   imodintro
+  iunfold walHdlS at Hh
+  icases Hh with (⟨Hh, Hu⟩ | ⟨%hcS, HSk, #HMk⟩)
+  rotate_left
+  · -- unit `wal-stuck`, step 3 (`notes/wal-units/stuck.md`): `ReleaseLockTo` on a stuck handle
+    sorry
   icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hroom, %hinc⟩
   iunfold walHandleIn at Hh
   icases Hh with ⟨%lg, %df, %sp, %e, %fp, %lt, %f, %mds, %locks, %lfs, %fd, %dfd, %name, %dnm, %j,
@@ -264,10 +269,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.wp_proof
   · -- nothing to release
     (try wp_auto)
     iapply fupd_wp
-    imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hr Hlg Hdir Hdf Hdff Hmd Hsp Hdec Hrc Hns Henti
+    imod walOpenWS_releaseU Sio P Mr w dir γ q $$ [Hheld Hu Hr Hlg Hdir Hdf Hdff Hmd Hsp Hdec Hrc Hns Henti
       Hsnapi He Henc Hlocks Hls Hcap Hfp Hpipe Hopen Hf Hfdo Hoff Htk Hm Hbs Hv Hcl Hpd Hperm Hdfd Hout Hnf
       Htf HlksI] with ⟨Hw, Hlocked⟩
-    · iframe Hpers Hheld
+    · iframe Hpers Hheld Hu
       iapply walHdl_close Sio P Mr w dir h hD hmd hroom _ hinc
       iframe Hr
       iunfold walHandleIn
@@ -407,10 +412,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.wp_proof
   have hsmn : sint.nat sm' < lfs.length := by word
   wp_auto
   iapply fupd_wp
-  imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hr Hlg Hdir Hdf Hdff Hmd Hsp Hdec Hrc Hns Henti
+  imod walOpenWS_releaseU Sio P Mr w dir γ q $$ [Hheld Hu Hr Hlg Hdir Hdf Hdff Hmd Hsp Hdec Hrc Hns Henti
     Hsnapi He Henc Hlocks Hls Hcap Hfp Hpipe Hopen Hf Hfdo Hoff Htk Hm Hbs Hv Hcl Hpd Hperm Hdfd Hout Hnf
     Htf HlksI] with ⟨Hw, Hlocked⟩
-  · iframe Hpers Hheld
+  · iframe Hpers Hheld Hu
     iapply walHdl_close Sio P Mr w dir h hD hmd hroom _ hinc
     iframe Hr
     iunfold walHandleIn

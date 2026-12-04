@@ -140,6 +140,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
   imod walOpenWS_acquire Sio P Mr w dir γ q $$ [Hw Hown Hlc] with ⟨-, Hheld, Hh⟩
   · iframe Hw Hown Hlc
   imodintro
+  iunfold walHdlS at Hh
+  icases Hh with (⟨Hh, Hu⟩ | ⟨%hcS, HSk, #HMk⟩)
+  rotate_left
+  · -- unit `wal-stuck`, step 3 (`notes/wal-units/stuck.md`): `SaveSnapshot` on a stuck handle
+    sorry
   icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hroom, %hinc⟩
   -- `w.drop = nil` (R3-38: a write clears the pending drop; nil already, the shared handle's)
   icases (walRcp_iff P Mr w h.pc).1 $$ Hr with ⟨Hr, Hdrop⟩
@@ -366,8 +371,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
     icases Hres with (⟨%herr, Hh, #Hsyn⟩ | %herr)
     · -- synced: the handle back
       iapply fupd_wp
-      imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hh Hr Hdrop] with ⟨Hw, Hown⟩
-      · iframe Hpers Hheld
+      imod walOpenWS_releaseU Sio P Mr w dir γ q $$ [Hheld Hu Hh Hr Hdrop] with ⟨Hw, Hown⟩
+      · iframe Hpers Hheld Hu
         ihave Hh := walHandleIn_win P Mr w dir _ $$ Hh
         rw [← epc]
         iapply walHdl_close Sio P Mr w dir ({ h2 with out := h2.out ++ h2.pend, pend := [], sz := max h2.sz (h2.o0 + h2.out.length + h2.pend.length) } : WalHS) ⟨hrest3, hst3⟩ (by rw [emd]; exact hmd)
@@ -437,8 +442,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       subst herr
       rw [epc] at hpc'
       iapply fupd_wp
-      imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hh Hr2 Hdrop] with ⟨Hw, Hown⟩
-      · iframe Hpers Hheld
+      imod walOpenWS_releaseU Sio P Mr w dir γ q $$ [Hheld Hu Hh Hr2 Hdrop] with ⟨Hw, Hown⟩
+      · iframe Hpers Hheld Hu
         ihave Hh := walHandleIn_win P Mr w dir _ $$ Hh
         rw [← hpc']
         iapply walHdl_close Sio P Mr w dir h' ⟨hrest', by rw [hst', hH']; exact hst3⟩

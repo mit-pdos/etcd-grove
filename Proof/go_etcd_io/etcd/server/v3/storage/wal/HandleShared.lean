@@ -11,7 +11,8 @@ C2, `examples/wallink/link_test.go`). So the specs of those five methods take a 
   persistent facts the methods use before they hold the lock (`w.mu`'s `isMutex` with invariant `True`, the
   `sync` package's initialization, `SegmentSizeBytes`). The mutex's own invariant stays `True` (`Create`
   allocates it, and calls `SaveSnapshot` on its pre-handle, before any share exists).
-* `walShInv`: the handle (`walHdl`) with the lock state `γ.γl ↦ false` (whole), or `w.mu`'s lock token
+* `walShInv`: the handle (`walHdlS`: `walHdl` with the stuck flag down, or, under coverage, the stuck handle
+  `walStuckWF` with the persistent mark `walStuckMk γ`; unit `wal-stuck`) with the lock state `γ.γl ↦ none` (whole), or `w.mu`'s lock token
   (`ownMutex`, exclusive) with half of `γ.γl ↦ true`, or the whole token `γ.γ` (closed). After `w.mu.Lock()` a method
   swaps its lock token in and takes the handle out (`walOpenWS_acquire`), keeping the other half
   `walHeld γ := γ.γl ↦ true`; before `Unlock` it swaps back (`walOpenWS_release`); `Close`, with the whole
@@ -27,6 +28,8 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandleRoom
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.SaveHandle
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandleStuck
+public import Perennial.Ghost.DGhostVar
 public import GooseLang.Ext.Fs.Premises
 public import GooseLang.Ext.Fs.FilteredSem
 
@@ -40,12 +43,15 @@ namespace WalFs
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Fs WalEnc
 
-/-- The ghost names of a shared handle: the shares' token and the lock-state variable. -/
+/-- The ghost names of a shared handle: the shares' token, the lock-state variable and the stuck flag. -/
 structure WalShN where
   γ : GName
   γl : GName
   /-- The WAL's incarnation (P6b, `notes/wal-p6b-design.md`): the shared handle's state's `inc`. -/
   inc : Nat
+  /-- The stuck flag (unit `wal-stuck`): `false` (whole, `walUnstuck`) until a write under coverage fails
+  with `EFBIG`, then `true` for good (`walStuckMk`, persistent). -/
+  γs : GName
 
 /-- **The states of a handle `Close` takes** (`WAL.Close.spec`, one spec over them; wal-link L1a): the whole
 share of an open WAL (`shared`), a failed `ReadAll`'s handle (`failed`), `Open`'s handle before `ReadAll`
@@ -197,10 +203,67 @@ theorem walHdl_wf (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (di
   · iexact Hw
   · iapply walOpenWFR_wf P Mr w dir _ _ $$ Hw
 
+/-- **The stuck flag down** (unit `wal-stuck`): no write of the shared handle has failed under coverage. -/
+def walUnstuck (γ : WalShN) : IProp GF := dghostVar γ.γs (DFrac.own 1) false
+
+/-- **The shared handle has gone stuck** (unit `wal-stuck`; persistent): a write under coverage failed with
+`EFBIG` at `maxBytes`, and the invariant holds the stuck handle from then on. A `Sync` or a `Close` on it
+returns `nil` with nothing made durable (steps 3-4); the thread whose write failed `Fatal`s. -/
+def walStuckMk (γ : WalShN) : IProp GF := dghostVar γ.γs DFrac.discard true
+
+instance walStuckMk_persistent (γ : WalShN) : Persistent (walStuckMk (GF := GF) γ) := by
+  unfold walStuckMk; infer_instance
+
+instance walUnstuck_timeless (γ : WalShN) : Timeless (walUnstuck (GF := GF) γ) := by
+  unfold walUnstuck; infer_instance
+
+instance walStuckMk_timeless (γ : WalShN) : Timeless (walStuckMk (GF := GF) γ) := by
+  unfold walStuckMk; infer_instance
+
+/-- **Going stuck**: the flag goes up, for good. -/
+theorem walStuck_set (γ : WalShN) : walUnstuck (GF := GF) γ ⊢ |==> walStuckMk γ := by
+  unfold walUnstuck walStuckMk
+  iintro H
+  imod dghostVar_update true γ.γs false $$ H with H
+  iapply dghostVar_persist γ.γs 1 true $$ H
+
+/-- The flag is down or up, not both. -/
+theorem walUnstuck_stuckMk (γ : WalShN) : walUnstuck (GF := GF) γ ∗ walStuckMk γ ⊢ False := by
+  unfold walUnstuck walStuckMk
+  iintro ⟨H1, H2⟩
+  ihave %h := dghostVar_agree γ.γs false (DFrac.own 1) true DFrac.discard $$ H1 H2
+  exact absurd h (by decide)
+
+/-- **The handle a holder of `w.mu` finds** (unit `wal-stuck`; see the file header): the handle with the flag
+down, or, under coverage, the stuck handle with the mark. -/
+def walHdlS (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (γ : WalShN) :
+    IProp GF :=
+  iprop((walHdl (W := W) Sio P Mr w dir γ.inc ∗ walUnstuck γ) ∨
+    (⌜walCov Sio⌝ ∗ walStuckWF (W := W) P Mr w dir γ.inc ∗ walStuckMk γ))
+
+/-- A handle with the flag down is one a lock holder may find. -/
+theorem walHdlS_unstuck (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString)
+    (γ : WalShN) :
+    walHdl (W := W) Sio P Mr w dir γ.inc ∗ walUnstuck γ ⊢ walHdlS (W := W) Sio P Mr w dir γ := by
+  unfold walHdlS
+  iintro H
+  ileft
+  iexact H
+
+/-- **A stuck handle is one a lock holder may find** (with the mark; under coverage). -/
+theorem walHdlS_stuck (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString)
+    (γ : WalShN) (hc : walCov Sio) :
+    walStuckWF (W := W) P Mr w dir γ.inc ∗ walStuckMk γ ⊢ walHdlS (W := W) Sio P Mr w dir γ := by
+  unfold walHdlS
+  iintro ⟨H, #Hm⟩
+  iright
+  iframe H Hm
+  ipureintro; exact hc
+
 /-- **The shared handle's invariant** (see the file header). -/
 def walShInv (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (γ : WalShN) :
     IProp GF :=
-  iprop((walHdl (W := W) Sio P Mr w dir γ.inc ∗ ghostVar γ.γl 1 (none : Option Qp)) ∨
+  iprop((walHdlS (W := W) Sio P Mr w dir γ ∗ ghostVar γ.γl 1 (none : Option Qp)) ∨
     (sync.ownMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) ∗
       ∃ q : Qp, ghostVar γ.γl (1 : Qp).half (some q) ∗ ghostVar γ.γ q true) ∨
     (ghostVar γ.γ 1 true ∗ ∃ v : Option Qp, ghostVar γ.γl 1 v))
@@ -284,6 +347,7 @@ theorem walOpenWS_alloc (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Lo
   iintro Hh
   imod ghostVar_alloc (GF := GF) true with ⟨%γt, Ht⟩
   imod ghostVar_alloc (GF := GF) (none : Option Qp) with ⟨%γl, Hl⟩
+  imod dghostVar_alloc (GF := GF) false with ⟨%γs, Hstk⟩
   -- the persistent facts, from the handle
   ihave ⟨Hh, #Hm, #Hp, #Hs, #Hwp⟩ : iprop(walHdl (W := W) Sio P Mr w dir i ∗
       (sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) (BI.pure True : IProp GF) ∗
@@ -297,13 +361,15 @@ theorem walOpenWS_alloc (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Lo
     iframe Hm Hp Hs Hwp
     iapply walHdl_close Sio P Mr w dir h hD hmd hroom i hi
     iframe Hh Hr
-  imod inv_alloc walShN E (walShInv (W := W) Sio P Mr w dir ⟨γt, γl, i⟩) $$ [Hh Hl] with #Hinv
+  imod inv_alloc walShN E (walShInv (W := W) Sio P Mr w dir ⟨γt, γl, i, γs⟩) $$ [Hh Hl Hstk] with #Hinv
   · inext
-    unfold walShInv
+    unfold walShInv walHdlS walUnstuck
     ileft
-    iframe Hh Hl
+    iframe Hl
+    ileft
+    iframe Hh Hstk
   imodintro
-  iexists ⟨γt, γl, i⟩
+  iexists ⟨γt, γl, i, γs⟩
   unfold walOpenWS walShPers
   iframe Ht Hinv Hm Hp Hs Hwp
   ipureintro; rfl
@@ -313,7 +379,7 @@ theorem walOpenWS_acquire (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : 
     (γ : WalShN) (q : Qp) :
     walOpenWS (W := W) Sio P Mr w dir γ q ∗
       sync.ownMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) ∗ £ 1 ⊢
-      |={⊤}=> walShPers (W := W) Sio P Mr w dir γ ∗ walHeld γ q ∗ walHdl (W := W) Sio P Mr w dir γ.inc := by
+      |={⊤}=> walShPers (W := W) Sio P Mr w dir γ ∗ walHeld γ q ∗ walHdlS (W := W) Sio P Mr w dir γ := by
   iintro ⟨Hw, Hl, Hlc⟩
   unfold walOpenWS
   icases Hw with ⟨Ht, #Hp⟩
@@ -342,7 +408,7 @@ theorem walOpenWS_acquire (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : 
 out. -/
 theorem walOpenWS_release (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString)
     (γ : WalShN) (q : Qp) :
-    walShPers (W := W) Sio P Mr w dir γ ∗ walHeld γ q ∗ walHdl (W := W) Sio P Mr w dir γ.inc ⊢
+    walShPers (W := W) Sio P Mr w dir γ ∗ walHeld γ q ∗ walHdlS (W := W) Sio P Mr w dir γ ⊢
       |={⊤}=> walOpenWS (W := W) Sio P Mr w dir γ q ∗
         sync.ownMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) := by
   iintro ⟨#Hp, Hg, Hh⟩
@@ -370,6 +436,19 @@ theorem walOpenWS_release (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : 
   · icombine Hg Hg' gives %hq2
     exfalso
     exact qp_add_one_not_le _ hq2.1
+
+/-- **Before `w.mu.Unlock()`, the flag down**: `walOpenWS_release` of a handle found with the flag down
+(`walHdlS_unstuck`), the form the methods' proofs use until their stuck cases (unit `wal-stuck`, step 3). -/
+theorem walOpenWS_releaseU (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString)
+    (γ : WalShN) (q : Qp) :
+    walShPers (W := W) Sio P Mr w dir γ ∗ walHeld γ q ∗ walUnstuck γ ∗ walHdl (W := W) Sio P Mr w dir γ.inc ⊢
+      |={⊤}=> walOpenWS (W := W) Sio P Mr w dir γ q ∗
+        sync.ownMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) := by
+  iintro ⟨#Hp, Hg, Hu, Hh⟩
+  iapply walOpenWS_release Sio P Mr w dir γ q
+  iframe Hp Hg
+  iapply walHdlS_unstuck
+  iframe Hh Hu
 
 /-- **`Close`'s end, or a failed method's with the whole share**: the lock token comes out, the whole token
 stays in, and no share is left to find a handle. -/
@@ -401,9 +480,10 @@ theorem walOpenWS_finish (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : L
     exact qp_add_one_not_le _ hq2.1
 
 /-- **The exclusive handle back from the whole share** (a client that shared a handle and holds every
-share again, outside any method: WalTester's member between calls is the case). -/
+share again, outside any method: WalTester's member between calls is the case), when `Sio` does not cover
+every inode (so the handle never went stuck). -/
 theorem walOpenWS_reclaim (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString)
-    (γ : WalShN) :
+    (γ : WalShN) (hc : ¬ walCov Sio) :
     walOpenWS (W := W) Sio P Mr w dir γ 1 ∗ £ 1 ⊢ |={⊤}=> walHdl (W := W) Sio P Mr w dir γ.inc := by
   iintro ⟨Hw, Hlc⟩
   unfold walOpenWS walShPers
@@ -415,7 +495,10 @@ theorem walOpenWS_reclaim (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : 
     imod Hclose $$ [Ht Hg] with _
     · inext; iright; iright; iframe Ht; iexists _; iexact Hg
     imodintro
-    iexact Hh
+    unfold walHdlS
+    icases Hh with (⟨Hh, -⟩ | ⟨%hc', -, -⟩)
+    · iexact Hh
+    · exact absurd hc' hc
   · icombine Ht Ht' gives %hq2
     exfalso
     have : (1 : Qp) + q' ≤ 1 := hq2.1

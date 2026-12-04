@@ -112,8 +112,8 @@ theorem member.saveSnap.wp_proof
   imod walOpenWS_alloc (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) ⊤ 0 $$ [Hwf]
     with ⟨%γs, Hws, %hγ0⟩
   · iapply walHdl_of_wf (W := W) ioNone _ _ _ _ 0 walCov_ioNone $$ Hwf
-  rcases γs with ⟨γs1, γs2, γsi⟩; dsimp only at hγ0; subst hγ0
-  let γs : WalShN := ⟨γs1, γs2, 0⟩
+  rcases γs with ⟨γs1, γs2, γsi, γs3⟩; dsimp only at hγ0; subst hγ0
+  let γs : WalShN := ⟨γs1, γs2, 0, γs3⟩
   imodintro
   wp_apply (lc := 1) (wp_SaveSnapshot W e.R e.jr e.area w (tWalDir e.area) (.shared γs 1) «$a0_ptr»
       (absSnapMd idx term) true true _) $$ [Hws Hau]
@@ -127,7 +127,7 @@ theorem member.saveSnap.wp_proof
   icases Hr with (⟨%Herr, Hws, %d0, ⟨%hd0, Hwo, Ho⟩, #Hlen1, #Hsy⟩ | ⟨%Herr, %d0, ⟨%hd0, Hwo, Ho⟩⟩)
   · subst Herr
     iapply fupd_wp
-    imod walOpenWS_reclaim (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) γs $$ [Hws Hlc1]
+    imod walOpenWS_reclaim (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) γs walCov_ioNone $$ [Hws Hlc1]
       with Hwf
     · iframe Hws Hlc1
     imodintro

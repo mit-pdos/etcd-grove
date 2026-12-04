@@ -55,6 +55,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.wp_proof (P : WalPbIn GF)
   imod walOpenWS_acquire Sio P Mr w dir γ q $$ [Hw Hlocked Hlc1] with ⟨-, Hheld, Hh⟩
   · iframe Hw Hlocked Hlc1
   imodintro
+  iunfold walHdlS at Hh
+  icases Hh with (⟨Hh, Hu⟩ | ⟨%hcS, HSk, #HMk⟩)
+  rotate_left
+  · -- unit `wal-stuck`, step 3 (`notes/wal-units/stuck.md`): `Sync` on a stuck handle
+    sorry
   icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hroom, %hinc⟩
   by_cases hc : walCov Sio
   · -- every inode covered: no error, the room kept
@@ -69,8 +74,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.wp_proof (P : WalPbIn GF)
     · iframe Harea Hh
     icases Hpost with ⟨%Herr, Hh, #Hs⟩
     iapply fupd_wp
-    imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hh Hr] with ⟨Hw, Hlocked⟩
-    · iframe Hpers Hheld
+    imod walOpenWS_releaseU Sio P Mr w dir γ q $$ [Hheld Hu Hh Hr] with ⟨Hw, Hlocked⟩
+    · iframe Hpers Hheld Hu
       iapply walHdl_close Sio P Mr w dir
         { h with out := h.out ++ h.pend, pend := [], sz := max h.sz (h.o0 + h.out.length + h.pend.length) }
         hD hmd (fun _ => by simp only [List.length_append, List.length_nil]; have := hroom hc; omega) _ hinc
@@ -98,8 +103,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.wp_proof (P : WalPbIn GF)
     · iframe Harea Hh
     icases Hpost with (⟨%Herr, Hh, #Hs⟩ | %Herr)
     · iapply fupd_wp
-      imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hh Hr] with ⟨Hw, Hlocked⟩
-      · iframe Hpers Hheld
+      imod walOpenWS_releaseU Sio P Mr w dir γ q $$ [Hheld Hu Hh Hr] with ⟨Hw, Hlocked⟩
+      · iframe Hpers Hheld Hu
         iapply walHdl_close Sio P Mr w dir
           { h with out := h.out ++ h.pend, pend := [], sz := max h.sz (h.o0 + h.out.length + h.pend.length) }
           hD hmd (fun h => absurd h hc) _ hinc
