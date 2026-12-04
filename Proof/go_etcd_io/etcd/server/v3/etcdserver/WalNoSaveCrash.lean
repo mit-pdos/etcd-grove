@@ -249,6 +249,52 @@ theorem walAreaUnnamedA_intro (a : WalA GF) (dir : GoString) (d : WalDur)
   iframe Hd Hu Hc Ht
   ipureintro; exact ⟨hf, hc⟩
 
+/-- (B4 S19, 2026-12-04) **The new generation's WAL area in `wal.bootResLeftD`'s three-case form**, from the crash view,
+the slot's WAL row `walNoSaveF h blank` and the area's pieces at the new generation's WAL names `W'` (what
+`walBootCrash` and the tree's crash give: the area's invariant and resources, the root's spine and whole call
+permission, the lock and crash tokens): (A) the area fresh (no WAL), (B) at `blank = true` the area holding a blank
+named WAL, or (C) at `blank = false` the area holding a blank WAL whose name may not be durable. The never-torn wand
+is the named hypothesis `walNotTornBoot.law`; the call permission's halves are the area's and the WAL directory's
+(`hkey`: the directory's key is the root's). -/
+theorem memberWalArea_left (hNT : walNotTornBoot.law (GF := GF)) (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool)
+    (dir : GoString) (hp : h.dir = dir ∧ WalFs.InArea h.r h.dir go!"wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir)
+    (hkey : Fs.callKey h.R h.dir = Fs.callKey h.R h.r) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    iprop(WalFs.walCrashWal h.W W' ∗ walNoSaveF h blank ∗
+      WalFs.walAreaOk (W := W') walCodec walSrvMr h.R h.jr h.r ∗ WalFs.dirDurable (W := W') h.r ∗
+      Fs.osPathS h.R h.r (DFrac.own 1) h.jr ∗ WalFs.walAreaRes (W := W') h.jr ∗
+      Fs.osCallPerm (Fs.callKey h.R h.r) 1 ∗ WalFs.walUnlockedTok (W := W') ∗ WalFs.walCrashTok (W := W')) ⊢
+    walAreaFreshA { h.toWalA with W := W' } dir ∨
+      (⌜blank = true⌝ ∗ walAreaBlankA { h.toWalA with W := W' } dir) ∨
+      (⌜blank = false⌝ ∗ walAreaUnnamedA { h.toWalA with W := W' } dir) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  have hsplit' : Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey h.R h.r) 1 ⊢
+      Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey h.R h.r) (1 : Qp).half ∗
+        Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey h.R h.dir) (1 : Qp).half := by
+    rw [hkey]
+    have h2 := (Fs.osCallPerm_split (L := hG.goose_localGS) (Fs.callKey h.R h.r) (1 : Qp).half (1 : Qp).half).1
+    rwa [Qp.half_add_half] at h2
+  iintro ⟨Hcs, Hrow, Hok, Hdur, Hp, Hres, Hcp, Hu, Hct⟩
+  icases hNT h W' blank $$ [Hcs Hrow] with ⟨Hcs, Hrow, #Ht⟩
+  · iframe Hcs Hrow
+  icases memberFirst_walCrash h W' blank $$ [Hcs Hrow] with (Ha | ⟨%d', Hd, %hd, (⟨%hb, #Hn⟩ | %hb)⟩)
+  · iframe Hcs Hrow
+  · ileft
+    iapply walAreaFreshA_intro { h.toWalA with W := W' } dir hp
+    iframe Hok Hdur Hp Hres Hcp Hu Hct Ha
+  · iright; ileft
+    isplitr
+    · ipureintro; exact hb
+    icases hsplit' $$ Hcp with ⟨Hcp, Hcd⟩
+    iapply walAreaBlankA_intro { h.toWalA with W := W' } dir d' hp hd
+    iframe Hok Hdur Hp Hres Hcp Hct Hd Hn Hu Hcd Ht
+  · iright; iright
+    isplitr
+    · ipureintro; exact hb
+    icases hsplit' $$ Hcp with ⟨Hcp, Hcd⟩
+    iapply walAreaUnnamedA_intro { h.toWalA with W := W' } dir d' hp hd
+    iframe Hok Hdur Hp Hres Hcp Hct Hd Hu Hcd Ht
+
 end areaIntro
 
 end EtcdGrove
