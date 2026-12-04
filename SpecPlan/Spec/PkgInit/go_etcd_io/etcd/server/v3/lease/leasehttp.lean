@@ -4,7 +4,14 @@ module
 public import GeneratedProof.go_etcd_io.etcd.server.v3.lease.leasehttp
 public import SpecPlan.Spec.PkgInit.Base
 public import Perennial.Proof.errors.Base
+public import Perennial.Proof.fmt.Base
+public import Perennial.Proof.io.Base
+public import SpecPlan.Spec.PkgInit.net.http
 public import Perennial.Proof.time.Base
+public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.proto
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.etcdserverpb
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.lease
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.lease.leasepb
 
 @[expose] public section
 noncomputable section
