@@ -15603,6 +15603,30 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   adds it from `Hlen0` and drops it before `snapDirPre_open`.
 - **Decision.** Implemented by the worker of session fd2397cc, to be reported to the coordinator (the bound is the
   model's, not Go's: Go's `Join` has none).
+## 2026-12-04 — F1 option 2, phase B: `snap.snapDirOwnAt` bounds the claim's names (snapdir-pin, session fd2397cc)
+
+- **Spec** (trusted). `snap.snapDirOwnAt` (`Proof/.../etcdserver/api/snap/Defs.lean`), the claim on the snapshot
+  directory's non-canonical names held in its invariant (`snapDirInvK`/`snapDirInvH`/`snapDirPre`), reached by the
+  axioms `snap.Snapshotter.SaveDBFrom.wp_proof` and `snap.Snapshotter.ReleaseSnapDBs.wp_proof` (their text unchanged)
+  and by `NewServerDist*`'s `Hsdo`; so `bootstrapSnapDirClean.spec` (through `snapDirPre`).
+- **Defect.** No length bound on the claim's names, so `RemoveMatchFile`'s loop cannot be proved:
+  `filepath.Join(sd, name)` of a name `ReadDir` returns is specified only when the joined length fits, and nothing
+  bounds `name`.
+- **Evidence.** `filepath.Join.spec` (`Spec/path/filepath/Join.lean`: `(es.map length).sum + es.length ≤
+  strings.joinMax`); the file extension does not bound a name's length (`GooseLang/Ext/Fs/Premises.lean`, `PathFits`'s
+  note: a longer path is given the outcomes of a short one). The names `ReadDir` returns outside the claim are
+  `snapDirNames` (`db`, `<16 hex>.snap.db`), short; the claim's are its current entries (`ReadDir`'s post).
+- **Change.** `snapDirOwnAt` gains, beside the no-directory fact and in the same form (at the claim's committed bound
+  `n`, so that a first start's carve establishes it whatever an inode's reused history holds): every name of the claim
+  that some crash keeping the committed entries leaves holding something is at most 255 bytes
+  (`⌜∀ b, (except snapDirNames).Mem b → ∀ K, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → h.valAfter J K b ≠ none →
+  b.length ≤ 255⌝`); with the claim's coherence (`HistCoh`) every current entry's name is. True of Go: etcd writes in
+  this claim only `tmp…` names (`os.CreateTemp(dir, "tmp")`, `snap/db.go:40`) and `.touch`; the canonical
+  `%016x.snap.db` names are not in it; and ext4 on configuration C refuses a component over 255 bytes
+  (`ENAMETOOLONG`, `TestNoIoErrNameTooLong`). Kept by a removal (it writes no name) and by `.touch`'s create (6 bytes);
+  a crash's fresh claim gets it from the old claim and the crash, as the no-directory fact.
+- **Decision.** coordinator-E, #50 7426054433 (option (a): the fact in `snapDirOwnAt`, beside the no-directory fact;
+  option (b), refusing long components in the file extension's semantics, recorded as a candidate change).
 ## 2026-12-04 — B3: `memberEnc` defined over a peer-URL nil flag, the member read's whole records over `memDecodeT`, `membersOf` the fold (recover-b3; decided, coordinator-E #50 7419009237)
 
 - **Specs** (trusted). `apply.MemberM` (`apply/MemberModel.lean`), `membership.memberAt` (`api/membership/Defs.lean`),
