@@ -1000,7 +1000,7 @@ bootstrappedWAL__MemoryStorage: =srvApi_wp_NewMemoryStorage MemoryStorage__Apply
 # metadata's marshal and `wal.Create` in the fresh area (hypotheses: the metadata's protobuf type is not
 # registered; `Create`'s no-error spec, its fresh room and the area's paths are #15's, the WAL plan's
 # L5: their spec files say what each needs); `bootstrapRaft` over `MemberIDs` (stage 2's, a hypothesis)
-# and `bootstrapRaftFromCluster` (a hypothesis: `MemberByName`, `Member`'s value and its peer URLs'
+# and `bootstrapRaftFromCluster` (hypotheses until #85, 2026-12-04: `MemberByName`, `Member`'s value and its peer URLs'
 # nil-ness, `notes/STATUS.md`); `raftConfig` over zap's `Named` and `NewRaftLoggerZap` (hypotheses,
 # names-only)
 membership_RaftCluster__ID+Frac:
@@ -1045,8 +1045,10 @@ bootstrappedWAL__catchUpWithBackend: schema_ReadConsistentIndex HardState__GetCo
 zap_Logger__Named: ?
 raftConfig: zap_Logger__Named NewRaftLoggerZap
 membership_RaftCluster__MemberIDs+Mem: ?
-membership_RaftCluster__MemberByName+Mem: ?
-membership_RaftCluster__Member+Mem: ?
+# (#85, 2026-12-04) proved over the shared cluster's lock; `Member`'s over `Clone`'s values (`specVals`)
+Member__Clone+Vals:
+membership_RaftCluster__MemberByName+Mem: Member__Clone
+membership_RaftCluster__Member+Mem: Member__Clone+Vals
 bootstrappedWAL__MemoryStorage+Fresh: =srvApi_wp_NewMemoryStorage
 bootstrapRaftFromCluster: membership_RaftCluster__MemberByName+Mem membership_RaftCluster__Member+Mem json_MarshalMemberPtr types_ID__String_ptr types_ID__String membership_RaftCluster__ID zap_String zap_Logger__Info zap_Logger__Panic zap_Error bootstrappedWAL__MemoryStorage+Fresh raftConfig
 bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bootstrapRaftFromWAL

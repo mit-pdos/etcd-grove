@@ -4,10 +4,10 @@
 map: its clone, with the member's values. Claim #34, stage 4 (2026-11-25; `bootstrapRaftFromCluster`'s
 `json.Marshal((*cl).Member(id))`). Lean-first.
 
-**Not proved: a hypothesis** (`?` in the server's `Link.lean`). It holds of Go: the lock's half and
-`clusterMem`'s agree (`memAt_agree`), and `Clone` copies the id, the learner flag, the name and both
-URL slices' elements. Its proof needs `Member.Clone.spec` to give the clone's values (it gives only its
-id, `memberIs`): a stronger `Clone` spec over the same body (`Member__Clone.lean`).
+**Proved** (#85, 2026-12-04, `RaftCluster.Member.wp_proofMem`; until then a hypothesis, `?` in the
+server's `Link.lean`): the lock's half and `clusterMem`'s agree (`memAt_join`), and `Clone` copies the
+id, the learner flag, the name and both URL slices' elements (`Member.Clone.specVals`, a stronger
+`Clone` spec over the same body).
 -/
 module
 
