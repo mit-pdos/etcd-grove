@@ -207,11 +207,11 @@ theorem wp_SetUp [HasExt reflectExt] :
     EtcdGrove.etcd_auth.SetUp.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.SetUp.wp_proof context.wp_WithTimeoutBackgroundMd context.wp_ErrAny wp_Principals wp_keyOf client.v3.authClient.wp_UserAdd client.v3.authClient.wp_UserGrantRole client.v3.authClient.wp_RoleAdd client.v3.authClient.wp_RoleGrantPermission client.v3.authClient.wp_AuthEnable client_Put_on_law_holds
 
-theorem metadata.wp_AppendToOutgoingContext :
+theorem metadata.wp_AppendToOutgoingContext [HasExt reflectExt] :
     EtcdGrove.metadata.AppendToOutgoingContext.spec (GF := GF) (hG := hG) :=
   EtcdGrove.metadata.AppendToOutgoingContext.wp_proof _root_.Perennial.EtcdGrove.strings.ToLower.wp_proof _root_.Perennial.context.wp_WithValue _root_.Perennial.sync.atomic.Value.wp_Load
 
-theorem wp_reqCtx :
+theorem wp_reqCtx [HasExt reflectExt] :
     EtcdGrove.etcd_auth.reqCtx.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.reqCtx.wp_proof context.wp_WithTimeoutBackgroundMd context.wp_ErrAny metadata.wp_AppendToOutgoingContext
 

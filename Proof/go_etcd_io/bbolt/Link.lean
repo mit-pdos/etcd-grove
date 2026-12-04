@@ -6,11 +6,8 @@ The callees are read off each proof's binders (`etc/link_bbolt.py`'s docstring).
 `etc/gen-link.py --bbolt` -- do not edit by hand.
 
 `#print axioms` on a result is its trust base (`Results.lean` prints the public specs').
-The results reaching a spec with no proof, or a premise with no proof, are in `links_pending`,
-which takes them as hypotheses: `h_Bucket_Bucket_r`, `h_Bucket_Bucket_w`, `h_Bucket_spill`,
-`h_Cursor_search_r`, `h_Cursor_search_wQ`, `h_DB_allocate`, `h_Options_String`,
-`h_Spill_node_spill'`, `h_compareKeys_ok`, `h_flock`, `h_node_childIndex`, `h_node_del`,
-`h_syscall_Getenv`.
+Every result is linked to proofs: none reaches a spec or a premise with no proof (no
+`links_pending`).
 -/
 module
 
@@ -18,10 +15,13 @@ public import Proof.go_etcd_io.bbolt.Bucket__Bucket_r
 public import Proof.go_etcd_io.bbolt.Bucket__Bucket_w
 public import Proof.go_etcd_io.bbolt.Bucket__Cursor
 public import Proof.go_etcd_io.bbolt.Bucket__Cursor_i
+public import Proof.go_etcd_io.bbolt.Bucket__Delete
 public import Proof.go_etcd_io.bbolt.Bucket__ForEach
 public import Proof.go_etcd_io.bbolt.Bucket__ForEachBucket_r
 public import Proof.go_etcd_io.bbolt.Bucket__ForEachBucket_rP
 public import Proof.go_etcd_io.bbolt.Bucket__ForEachBucket_w
+public import Proof.go_etcd_io.bbolt.Bucket__Get
+public import Proof.go_etcd_io.bbolt.Bucket__Put
 public import Proof.go_etcd_io.bbolt.Bucket__dereference
 public import Proof.go_etcd_io.bbolt.Bucket__free
 public import Proof.go_etcd_io.bbolt.Bucket__free_dead
@@ -32,6 +32,7 @@ public import Proof.go_etcd_io.bbolt.Bucket__pageNode_d
 public import Proof.go_etcd_io.bbolt.Bucket__pageNode_r
 public import Proof.go_etcd_io.bbolt.Bucket__pageNode_w
 public import Proof.go_etcd_io.bbolt.Bucket__rebalance
+public import Proof.go_etcd_io.bbolt.Bucket__spill
 public import Proof.go_etcd_io.bbolt.Bucket__write
 public import Proof.go_etcd_io.bbolt.Commit.CheckInv
 public import Proof.go_etcd_io.bbolt.Commit.CheckKeyOrder
@@ -59,8 +60,12 @@ public import Proof.go_etcd_io.bbolt.Cursor__next_r
 public import Proof.go_etcd_io.bbolt.Cursor__next_r0
 public import Proof.go_etcd_io.bbolt.Cursor__next_w
 public import Proof.go_etcd_io.bbolt.Cursor__node
+public import Proof.go_etcd_io.bbolt.Cursor__nsearch_n
+public import Proof.go_etcd_io.bbolt.Cursor__nsearch_p
 public import Proof.go_etcd_io.bbolt.Cursor__prev_r
 public import Proof.go_etcd_io.bbolt.Cursor__prev_w
+public import Proof.go_etcd_io.bbolt.Cursor__search_r
+public import Proof.go_etcd_io.bbolt.Cursor__search_w
 public import Proof.go_etcd_io.bbolt.Cursor__seek_r
 public import Proof.go_etcd_io.bbolt.Cursor__seek_w
 public import Proof.go_etcd_io.bbolt.DB__Begin
@@ -106,11 +111,11 @@ public import Proof.go_etcd_io.bbolt.Open.Flock
 public import Proof.go_etcd_io.bbolt.Open.MmapOwn
 public import Proof.go_etcd_io.bbolt.Open.PageSize
 public import Proof.go_etcd_io.bbolt.Open.PoisonMix
+public import Proof.go_etcd_io.bbolt.Options__String
 public import Proof.go_etcd_io.bbolt.Read.SearchEv
 public import Proof.go_etcd_io.bbolt.Spill.BktChild
 public import Proof.go_etcd_io.bbolt.Spill.Inlineable
 public import Proof.go_etcd_io.bbolt.Spill.NodeDeref
-public import Proof.go_etcd_io.bbolt.Spill.NodeSpec
 public import Proof.go_etcd_io.bbolt.Spill.Split
 public import Proof.go_etcd_io.bbolt.Spill.SplitIndex
 public import Proof.go_etcd_io.bbolt.Spill.SplitThreshold
@@ -131,7 +136,10 @@ public import Proof.go_etcd_io.bbolt.TxStats__IncWriteTime
 public import Proof.go_etcd_io.bbolt.Tx__Bucket
 public import Proof.go_etcd_io.bbolt.Tx__Commit
 public import Proof.go_etcd_io.bbolt.Tx__Commit_err
+public import Proof.go_etcd_io.bbolt.Tx__CreateBucket
+public import Proof.go_etcd_io.bbolt.Tx__CreateBucketIfNotExists
 public import Proof.go_etcd_io.bbolt.Tx__DB
+public import Proof.go_etcd_io.bbolt.Tx__DeleteBucket
 public import Proof.go_etcd_io.bbolt.Tx__Rollback
 public import Proof.go_etcd_io.bbolt.Tx__Rollback_r
 public import Proof.go_etcd_io.bbolt.Tx__Size
@@ -271,16 +279,26 @@ public import Proof.go_etcd_io.bbolt.internal.freelist.Interface__Write
 public import Proof.go_etcd_io.bbolt.internal.freelist.Lemmas.HashDelete
 public import Proof.go_etcd_io.bbolt.newFreelist
 public import Proof.go_etcd_io.bbolt.node__childAt
+public import Proof.go_etcd_io.bbolt.node__childIndex
+public import Proof.go_etcd_io.bbolt.node__del
 public import Proof.go_etcd_io.bbolt.node__free
 public import Proof.go_etcd_io.bbolt.node__nextSibling
 public import Proof.go_etcd_io.bbolt.node__numChildren
 public import Proof.go_etcd_io.bbolt.node__prevSibling
+public import Proof.go_etcd_io.bbolt.node__put
 public import Proof.go_etcd_io.bbolt.node__read
 public import Proof.go_etcd_io.bbolt.node__rebalance
 public import Proof.go_etcd_io.bbolt.node__removeChild
 public import Proof.go_etcd_io.bbolt.node__root
 public import Proof.go_etcd_io.bbolt.node__size
+public import Proof.go_etcd_io.bbolt.node__spill
 public import Proof.go_etcd_io.bbolt.node__write
+public import Perennial.Proof.bytes.Link
+public import Perennial.Proof.fmt.Link
+public import Perennial.Proof.internal.gomodel.Link
+public import Perennial.Proof.sort.Link
+public import Perennial.Proof.sync.Link
+public import Perennial.Proof.time.Link
 public import Proof.fmt.Link
 public import Proof.golang_org.x.sys.unix.Madvise
 public import Proof.golang_org.x.sys.unix.Mmap
@@ -308,17 +326,13 @@ public import Proof.os.OpenFileS
 public import Proof.os.fileStat__Size
 public import Proof.reflect.DeepEqual
 public import Proof.sort.SliceIsSorted
+public import Proof.sort.Sort
 public import Proof.sort.SortAnyLessLinked
 public import Proof.strings.ToLower
 public import Proof.syscall.Fdatasync
 public import Proof.syscall.Flock
-public import Spec.go_etcd_io.bbolt.Bucket__spill
-public import Spec.go_etcd_io.bbolt.Cursor__search_r
-public import Spec.go_etcd_io.bbolt.Cursor__search_w
-public import Spec.go_etcd_io.bbolt.Options__String
-public import Spec.go_etcd_io.bbolt.node__childIndex
-public import Spec.go_etcd_io.bbolt.node__del
-public import Spec.syscall.Getenv
+public import Proof.syscall.Getenv
+public import Proof.syscall.envGet
 
 @[expose] public section
 
@@ -345,14 +359,6 @@ theorem TxStats.wp_IncCursorCount :
 theorem Bucket.wp_Cursor_i :
     _root_.Perennial.EtcdGrove.bbolt.Bucket.Cursor_i.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Bucket.Cursor_i.wp_proof _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncCursorCount
-
-theorem Bucket.wp_Cursor :
-    _root_.Perennial.EtcdGrove.bbolt.Bucket.Cursor.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Bucket.Cursor.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i
-
-theorem internal.common.wp_Assert :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Assert.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Assert.wp_proof
 
 theorem internal.common.Page.wp_IsBranchPage :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.IsBranchPage.spec (GF := GF) (hG := hG) :=
@@ -394,29 +400,17 @@ theorem Bucket.wp_pageNode_r :
     _root_.Perennial.EtcdGrove.bbolt.Bucket.pageNode_r.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Bucket.pageNode_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_page_r _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
 
-theorem internal.common.wp_UnsafeIndex :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.UnsafeIndex.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.UnsafeIndex.wp_proof
+theorem internal.common.wp_UnsafeAdd :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.UnsafeAdd.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.UnsafeAdd.wp_proof
 
-theorem internal.common.Page.wp_BranchPageElement :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.BranchPageElement.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.BranchPageElement.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeIndex
-
-theorem internal.common.branchPageElement.wp_Pgid :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.Pgid.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.Pgid.wp_proof
-
-theorem Cursor.wp_goToFirstElementOnTheStack_r :
-    _root_.Perennial.EtcdGrove.bbolt.Cursor.goToFirstElementOnTheStack_r.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Cursor.goToFirstElementOnTheStack_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_pageNode_r _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsLeafPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid
+theorem internal.common.Page.wp_LeafPageElements :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.LeafPageElements.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.LeafPageElements.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeAdd
 
 theorem internal.common.Page.wp_Count :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Count.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Count.wp_proof
-
-theorem internal.common.Page.wp_LeafPageElement :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.LeafPageElement.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.LeafPageElement.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeIndex
 
 theorem internal.common.wp_UnsafeByteSlice :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.UnsafeByteSlice.spec (GF := GF) (hG := hG) :=
@@ -425,6 +419,38 @@ theorem internal.common.wp_UnsafeByteSlice :
 theorem internal.common.leafPageElement.wp_Key :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.Key.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.Key.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeByteSlice
+
+theorem Cursor.wp_nsearch_p :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.nsearch_p.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.nsearch_p.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_LeafPageElements _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Key _root_.Perennial.sort.wp_Search _root_.Perennial.bytes.wp_Compare
+
+theorem internal.common.Page.wp_BranchPageElements :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.BranchPageElements.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.BranchPageElements.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeAdd
+
+theorem internal.common.branchPageElement.wp_Key :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.Key.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.Key.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeByteSlice
+
+theorem internal.common.branchPageElement.wp_Pgid :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.Pgid.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.Pgid.wp_proof
+
+theorem Read.sort.wp_SearchEv :
+    _root_.Perennial.EtcdGrove.bbolt.Read.sort.SearchEv.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Read.sort.SearchEv.wp_proof
+
+theorem Cursor.wp_search_r :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.search_r.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.search_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_pageNode_r _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_nsearch_p _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsLeafPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsBranchPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElements _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.Read.sort.wp_SearchEv _root_.Perennial.bytes.wp_Compare
+
+theorem internal.common.wp_UnsafeIndex :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.UnsafeIndex.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.UnsafeIndex.wp_proof
+
+theorem internal.common.Page.wp_LeafPageElement :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.LeafPageElement.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.LeafPageElement.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeIndex
 
 theorem internal.common.leafPageElement.wp_Value :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.Value.spec (GF := GF) (hG := hG) :=
@@ -438,29 +464,41 @@ theorem Cursor.wp_keyValue_r :
     _root_.Perennial.EtcdGrove.bbolt.Cursor.keyValue_r.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Cursor.keyValue_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_LeafPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Value _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Flags
 
-theorem Cursor.wp_next_r :
-    _root_.Perennial.EtcdGrove.bbolt.Cursor.next_r.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Cursor.next_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_goToFirstElementOnTheStack_r _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_keyValue_r _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count
+theorem Cursor.wp_seek_r :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.seek_r.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.seek_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_search_r _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_keyValue_r _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
 
-theorem Cursor.wp_first_r :
-    _root_.Perennial.EtcdGrove.bbolt.Cursor.first_r.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Cursor.first_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_goToFirstElementOnTheStack_r _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_next_r _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_keyValue_r _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_pageNode_r _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
+theorem wp_cloneBytes :
+    _root_.Perennial.EtcdGrove.bbolt.cloneBytes.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.cloneBytes.wp_proof
+
+theorem Bucket.wp_openBucket_r :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.openBucket_r.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.openBucket_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.wp_cloneBytes _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
+
+theorem Bucket.wp_Bucket_r :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_r.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_r _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_openBucket_r _root_.Perennial.bytes.wp_Equal
 
 theorem Bucket.wp_pageNode_wQ :
     _root_.Perennial.EtcdGrove.bbolt.Bucket.pageNode_w.specQ (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Bucket.pageNode_w.wp_proofQ _root_.Perennial.EtcdGrove.bbolt.Tx.wp_page _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
 
+theorem internal.common.Inode.wp_Key :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.Key.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.Key.wp_proof
+
+theorem Cursor.wp_nsearch_nQ :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.nsearch_n.specQ (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.nsearch_n.wp_proofQ _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.sort.wp_Search _root_.Perennial.bytes.wp_Compare
+
 theorem internal.common.Inode.wp_Pgid :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.Pgid.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.Pgid.wp_proof
 
-theorem Cursor.wp_goToFirstElementOnTheStack_wQ :
-    _root_.Perennial.EtcdGrove.bbolt.Cursor.goToFirstElementOnTheStack_w.specQ (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Cursor.goToFirstElementOnTheStack_w.wp_proofQ _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_pageNode_wQ _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsLeafPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Pgid
-
-theorem internal.common.Inode.wp_Key :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.Key.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.Key.wp_proof
+theorem Cursor.wp_search_wQ :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.search_w.specQ (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.search_w.wp_proofQ _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_pageNode_wQ _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_nsearch_p _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_nsearch_nQ _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsLeafPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsBranchPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElements _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.Read.sort.wp_SearchEv _root_.Perennial.bytes.wp_Compare
 
 theorem internal.common.Inode.wp_Value :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.Value.spec (GF := GF) (hG := hG) :=
@@ -469,6 +507,122 @@ theorem internal.common.Inode.wp_Value :
 theorem internal.common.Inode.wp_Flags :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.Flags.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.Flags.wp_proof
+
+theorem Cursor.wp_keyValue_wQ :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.keyValue_w.specQ (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.keyValue_w.wp_proofQ _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_LeafPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Value _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Flags _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Value _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Flags
+
+theorem Cursor.wp_seek_w :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.seek_w.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.seek_w.wp_proof _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_search_wQ _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_keyValue_wQ _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
+
+theorem Bucket.wp_openBucket_w :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.openBucket_w.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.openBucket_w.wp_proof _root_.Perennial.EtcdGrove.bbolt.wp_cloneBytes _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
+
+theorem Bucket.wp_Bucket_w :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_w.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_w.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_w _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_openBucket_w _root_.Perennial.bytes.wp_Equal
+
+theorem Bucket.wp_Cursor :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.Cursor.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.Cursor.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i
+
+theorem internal.common.wp_Assert :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Assert.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Assert.wp_proof
+
+theorem internal.common.Page.wp_Id :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Id.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Id.wp_proof
+
+theorem syscall.wp_envGet :
+    _root_.Perennial.EtcdGrove.syscall.envGet.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.syscall.envGet.wp_proof
+
+theorem syscall.wp_Getenv :
+    _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.syscall.Getenv.wp_proof _root_.Perennial.EtcdGrove.bbolt.syscall.wp_envGet _root_.Perennial.internal.gomodel.wp_Choose
+
+theorem os.wp_Getenv :
+    _root_.Perennial.EtcdGrove.os.Getenv.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.os.Getenv.wp_proof _root_.Perennial.EtcdGrove.bbolt.syscall.wp_Getenv
+
+theorem strings.wp_ToLower :
+    _root_.Perennial.EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.strings.ToLower.wp_proof
+
+theorem internal.common.wp_Verify :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Verify.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Verify.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.wp_Getenv _root_.Perennial.EtcdGrove.bbolt.strings.wp_ToLower
+
+theorem internal.common.Page.wp_BranchPageElement :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.BranchPageElement.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.BranchPageElement.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeIndex
+
+theorem internal.common.Inode.wp_SetKey :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetKey.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetKey.wp_proof
+
+theorem internal.common.Inode.wp_SetValue :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetValue.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetValue.wp_proof
+
+theorem internal.common.Inode.wp_SetFlags :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetFlags.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetFlags.wp_proof
+
+theorem internal.common.Inode.wp_SetPgid :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetPgid.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetPgid.wp_proof
+
+theorem internal.common.wp_ReadInodeFromPage :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.ReadInodeFromPage.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.ReadInodeFromPage.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsLeafPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_LeafPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Value _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Flags _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetKey _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetValue _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetFlags _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetPgid _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert
+
+theorem node.wp_read :
+    _root_.Perennial.EtcdGrove.bbolt.node.read.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.node.read.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsLeafPage _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_ReadInodeFromPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert
+
+theorem TxStats.wp_IncNodeCount :
+    _root_.Perennial.EtcdGrove.bbolt.TxStats.IncNodeCount.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.TxStats.IncNodeCount.wp_proof
+
+theorem Bucket.wp_node :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.node.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.node.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Verify _root_.Perennial.EtcdGrove.bbolt.Tx.wp_page _root_.Perennial.EtcdGrove.bbolt.node.wp_read _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncNodeCount
+
+theorem node.wp_childAt :
+    _root_.Perennial.EtcdGrove.bbolt.node.childAt.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.node.childAt.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_node
+
+theorem Cursor.wp_node :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.node.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.node.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_node _root_.Perennial.EtcdGrove.bbolt.node.wp_childAt
+
+theorem node.wp_del :
+    _root_.Perennial.EtcdGrove.bbolt.node.del.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.node.del.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.sort.wp_Search _root_.Perennial.bytes.wp_Compare _root_.Perennial.bytes.wp_Equal
+
+theorem Bucket.wp_Delete :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.Delete.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.Delete.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_w _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_node _root_.Perennial.EtcdGrove.bbolt.node.wp_del _root_.Perennial.bytes.wp_Equal
+
+theorem Cursor.wp_goToFirstElementOnTheStack_r :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.goToFirstElementOnTheStack_r.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.goToFirstElementOnTheStack_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_pageNode_r _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsLeafPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid
+
+theorem Cursor.wp_next_r :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.next_r.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.next_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_goToFirstElementOnTheStack_r _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_keyValue_r _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count
+
+theorem Cursor.wp_first_r :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.first_r.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.first_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_goToFirstElementOnTheStack_r _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_next_r _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_keyValue_r _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_pageNode_r _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
+
+theorem Cursor.wp_goToFirstElementOnTheStack_wQ :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.goToFirstElementOnTheStack_w.specQ (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.goToFirstElementOnTheStack_w.wp_proofQ _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_pageNode_wQ _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsLeafPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Pgid
 
 theorem Cursor.wp_keyValue_wsQ :
     _root_.Perennial.EtcdGrove.bbolt.Cursor.keyValue_ws.specQ (GF := GF) (hG := hG) :=
@@ -514,17 +668,29 @@ theorem Bucket.wp_ForEachBucket_w :
     _root_.Perennial.EtcdGrove.bbolt.Bucket.ForEachBucket_w.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Bucket.ForEachBucket_w.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_first_wQ _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_next_wQ _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_next_weQ
 
+theorem Cursor.wp_seek_wQ :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.seek_w.specQ (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.seek_w.wp_proofQ _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_search_wQ _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_keyValue_wQ _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
+
+theorem Bucket.wp_Get :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.Get.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.Get.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_r _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_wQ _root_.Perennial.bytes.wp_Equal
+
+theorem internal.common.Meta.wp_Pgid :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Pgid.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Pgid.wp_proof
+
+theorem node.wp_put :
+    _root_.Perennial.EtcdGrove.bbolt.node.put.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.node.put.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetFlags _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetKey _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetValue _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetPgid _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.sort.wp_Search _root_.Perennial.bytes.wp_Compare _root_.Perennial.bytes.wp_Equal
+
+theorem Bucket.wp_Put :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.Put.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.Put.wp_proof _root_.Perennial.EtcdGrove.bbolt.wp_cloneBytes _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_w _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_node _root_.Perennial.EtcdGrove.bbolt.node.wp_put _root_.Perennial.bytes.wp_Equal
+
 theorem node.wp_root :
     _root_.Perennial.EtcdGrove.bbolt.node.root.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.node.root.wp_proof
-
-theorem internal.common.Inode.wp_SetKey :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetKey.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetKey.wp_proof
-
-theorem internal.common.Inode.wp_SetValue :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetValue.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetValue.wp_proof
 
 theorem TxStats.wp_IncNodeDeref :
     _root_.Perennial.EtcdGrove.bbolt.TxStats.IncNodeDeref.spec (GF := GF) (hG := hG) :=
@@ -550,21 +716,29 @@ theorem internal.common.Meta.wp_Txid :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Txid.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Txid.wp_proof
 
-theorem internal.common.Page.wp_Id :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Id.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Id.wp_proof
-
 theorem internal.common.Page.wp_Overflow :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Overflow.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Overflow.wp_proof
 
-theorem strings.wp_ToLower :
-    _root_.Perennial.EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.strings.ToLower.wp_proof
+theorem internal.freelist.Interface.wp_Free :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Free.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Free.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Overflow _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Verify
+
+theorem node.wp_free :
+    _root_.Perennial.EtcdGrove.bbolt.node.free.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.node.free.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.Tx.wp_page _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Free
+
+theorem Bucket.wp_free :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.free.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.free.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_pageNode_w _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_SetRootPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsBranchPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Free _root_.Perennial.EtcdGrove.bbolt.node.wp_free
 
 theorem Bucket.wp_pageNode_d :
     _root_.Perennial.EtcdGrove.bbolt.Bucket.pageNode_d.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Bucket.pageNode_d.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_page _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
+
+theorem Bucket.wp_free_dead :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.free_dead.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.free_dead.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_pageNode_d _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_SetRootPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsBranchPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Free
 
 theorem Bucket.wp_inlineable :
     _root_.Perennial.EtcdGrove.bbolt.Bucket.inlineable.spec (GF := GF) (hG := hG) :=
@@ -574,42 +748,6 @@ theorem Bucket.wp_maxInlineBucketSize :
     _root_.Perennial.EtcdGrove.bbolt.Bucket.maxInlineBucketSize.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Bucket.maxInlineBucketSize.wp_proof
 
-theorem internal.common.branchPageElement.wp_Key :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.Key.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.Key.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeByteSlice
-
-theorem internal.common.Inode.wp_SetFlags :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetFlags.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetFlags.wp_proof
-
-theorem internal.common.Inode.wp_SetPgid :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetPgid.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.SetPgid.wp_proof
-
-theorem internal.common.wp_ReadInodeFromPage :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.ReadInodeFromPage.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.ReadInodeFromPage.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsLeafPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_LeafPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Value _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Flags _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetKey _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetValue _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetFlags _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetPgid _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert
-
-theorem node.wp_read :
-    _root_.Perennial.EtcdGrove.bbolt.node.read.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.node.read.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsLeafPage _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_ReadInodeFromPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert
-
-theorem TxStats.wp_IncNodeCount :
-    _root_.Perennial.EtcdGrove.bbolt.TxStats.IncNodeCount.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.TxStats.IncNodeCount.wp_proof
-
-theorem wp_cloneBytes :
-    _root_.Perennial.EtcdGrove.bbolt.cloneBytes.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.cloneBytes.wp_proof
-
-theorem Bucket.wp_openBucket_r :
-    _root_.Perennial.EtcdGrove.bbolt.Bucket.openBucket_r.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Bucket.openBucket_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.wp_cloneBytes _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
-
-theorem Bucket.wp_openBucket_w :
-    _root_.Perennial.EtcdGrove.bbolt.Bucket.openBucket_w.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Bucket.openBucket_w.wp_proof _root_.Perennial.EtcdGrove.bbolt.wp_cloneBytes _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
-
 theorem node.wp_size :
     _root_.Perennial.EtcdGrove.bbolt.node.size.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.node.size.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Value
@@ -618,6 +756,18 @@ theorem node.wp_numChildren :
     _root_.Perennial.EtcdGrove.bbolt.node.numChildren.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.node.numChildren.wp_proof
 
+theorem node.wp_childIndex :
+    _root_.Perennial.EtcdGrove.bbolt.node.childIndex.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.node.childIndex.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.sort.wp_Search _root_.Perennial.bytes.wp_Compare
+
+theorem node.wp_nextSibling :
+    _root_.Perennial.EtcdGrove.bbolt.node.nextSibling.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.node.nextSibling.wp_proof _root_.Perennial.EtcdGrove.bbolt.node.wp_childIndex _root_.Perennial.EtcdGrove.bbolt.node.wp_numChildren _root_.Perennial.EtcdGrove.bbolt.node.wp_childAt
+
+theorem node.wp_prevSibling :
+    _root_.Perennial.EtcdGrove.bbolt.node.prevSibling.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.node.prevSibling.wp_proof _root_.Perennial.EtcdGrove.bbolt.node.wp_childIndex _root_.Perennial.EtcdGrove.bbolt.node.wp_childAt
+
 theorem node.wp_removeChild :
     _root_.Perennial.EtcdGrove.bbolt.node.removeChild.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.node.removeChild.wp_proof
@@ -625,6 +775,191 @@ theorem node.wp_removeChild :
 theorem TxStats.wp_IncRebalance :
     _root_.Perennial.EtcdGrove.bbolt.TxStats.IncRebalance.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.TxStats.IncRebalance.wp_proof
+
+theorem Bucket.wp_rebalance :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.rebalance.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.rebalance.wp_proof _root_.Perennial.EtcdGrove.bbolt.node.wp_size _root_.Perennial.EtcdGrove.bbolt.node.wp_numChildren _root_.Perennial.EtcdGrove.bbolt.node.wp_childIndex _root_.Perennial.EtcdGrove.bbolt.node.wp_nextSibling _root_.Perennial.EtcdGrove.bbolt.node.wp_prevSibling _root_.Perennial.EtcdGrove.bbolt.node.wp_del _root_.Perennial.EtcdGrove.bbolt.node.wp_removeChild _root_.Perennial.EtcdGrove.bbolt.node.wp_free _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_node _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncRebalance _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Pgid
+
+theorem node.wp_rebalance' :
+    _root_.Perennial.EtcdGrove.bbolt.node.rebalance.spec' (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.node.rebalance.wp_proof _root_.Perennial.EtcdGrove.bbolt.node.wp_size _root_.Perennial.EtcdGrove.bbolt.node.wp_numChildren _root_.Perennial.EtcdGrove.bbolt.node.wp_childIndex _root_.Perennial.EtcdGrove.bbolt.node.wp_nextSibling _root_.Perennial.EtcdGrove.bbolt.node.wp_prevSibling _root_.Perennial.EtcdGrove.bbolt.node.wp_del _root_.Perennial.EtcdGrove.bbolt.node.wp_removeChild _root_.Perennial.EtcdGrove.bbolt.node.wp_free _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_node _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncRebalance _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Pgid
+
+theorem Bucket.wp_rebalance' :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.rebalance.spec' (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.rebalance.wp_proof' _root_.Perennial.EtcdGrove.bbolt.node.wp_rebalance'
+
+theorem sort.wp_Sort :
+    _root_.Perennial.EtcdGrove.sort.«Sort».spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.sort.«Sort».wp_proof
+
+theorem DB.wp_Logger :
+    _root_.Perennial.EtcdGrove.bbolt.DB.Logger.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.Logger.wp_proof
+
+theorem DB.wp_mmapSize :
+    _root_.Perennial.EtcdGrove.bbolt.DB.mmapSize.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.mmapSize.wp_proof
+
+theorem DB.wp_growSize :
+    _root_.Perennial.EtcdGrove.bbolt.DB.growSize.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.growSize.wp_proof
+
+theorem os.File.wp_Stat :
+    _root_.Perennial.EtcdGrove.os.File.Stat.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.os.File.Stat.wp_proof
+
+theorem os.fileStat.wp_Size :
+    _root_.Perennial.EtcdGrove.os.fileStat.Size.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.os.fileStat.Size.wp_proof
+
+theorem DB.wp_fileSize :
+    _root_.Perennial.EtcdGrove.bbolt.DB.fileSize.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.fileSize.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Stat _root_.Perennial.EtcdGrove.bbolt.os.fileStat.wp_Size _root_.Perennial.EtcdGrove.fmt.wp_Errorf
+
+theorem golang_org.x.sys.unix.wp_Munmap :
+    _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Munmap.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Munmap.wp_proof
+
+theorem golang_org.x.sys.unix.wp_MunmapCrashILR :
+    _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Munmap.specCrashILR (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Munmap.wp_proof_crashILR
+
+theorem wp_munmapM :
+    _root_.Perennial.EtcdGrove.bbolt.munmapM.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.munmapM.wp_proof _root_.Perennial.EtcdGrove.bbolt.golang_org.x.sys.unix.wp_Munmap _root_.Perennial.EtcdGrove.bbolt.golang_org.x.sys.unix.wp_MunmapCrashILR
+
+theorem DB.wp_munmap :
+    _root_.Perennial.EtcdGrove.bbolt.DB.munmap.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.munmap.wp_proof _root_.Perennial.EtcdGrove.bbolt.wp_munmapM _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.fmt.wp_Errorf _root_.Perennial.EtcdGrove.bbolt.errnoErrOk_holds
+
+theorem wp_munmapMNoErr :
+    _root_.Perennial.EtcdGrove.bbolt.munmapM.specNoErr (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.munmapM.wp_proofNoErr _root_.Perennial.EtcdGrove.bbolt.golang_org.x.sys.unix.wp_Munmap _root_.Perennial.EtcdGrove.bbolt.golang_org.x.sys.unix.wp_MunmapCrashILR
+
+theorem DB.wp_munmapNoErr :
+    _root_.Perennial.EtcdGrove.bbolt.DB.munmap.specNoErr (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.munmap.wp_proofNoErr _root_.Perennial.EtcdGrove.bbolt.wp_munmapMNoErr
+
+theorem DB.wp_munmapW :
+    _root_.Perennial.EtcdGrove.bbolt.DB.munmap.specW (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.munmap.wp_proofW _root_.Perennial.EtcdGrove.bbolt.DB.wp_munmap _root_.Perennial.EtcdGrove.bbolt.DB.wp_munmapNoErr
+
+theorem os.File.wp_Fd :
+    _root_.Perennial.EtcdGrove.os.File.Fd.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.os.File.Fd.wp_proof
+
+theorem golang_org.x.sys.unix.wp_Mmap :
+    _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Mmap.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Mmap.wp_proof
+
+theorem golang_org.x.sys.unix.wp_MmapCrashILR :
+    _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Mmap.specCrashILR (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Mmap.wp_proof_crashILR
+
+theorem golang_org.x.sys.unix.wp_Madvise :
+    _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Madvise.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Madvise.wp_proof
+
+theorem wp_mmapF :
+    _root_.Perennial.EtcdGrove.bbolt.mmapF.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.mmapF.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.golang_org.x.sys.unix.wp_Mmap _root_.Perennial.EtcdGrove.bbolt.golang_org.x.sys.unix.wp_MmapCrashILR _root_.Perennial.EtcdGrove.bbolt.golang_org.x.sys.unix.wp_Madvise _root_.Perennial.EtcdGrove.fmt.wp_Errorf _root_.Perennial.EtcdGrove.bbolt.errnoErrOk_holds
+
+theorem DB.wp_page :
+    _root_.Perennial.EtcdGrove.bbolt.DB.page.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.page.wp_proof
+
+theorem internal.common.Page.wp_Meta :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Meta.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Meta.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeAdd
+
+theorem hash.fnv.wp_New64a :
+    _root_.Perennial.EtcdGrove.hash.fnv.New64a.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.hash.fnv.New64a.wp_proof
+
+theorem hash.fnv.sum64a.wp_Write :
+    _root_.Perennial.EtcdGrove.hash.fnv.sum64a.Write.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.hash.fnv.sum64a.Write.wp_proof
+
+theorem hash.fnv.sum64a.wp_Sum64 :
+    _root_.Perennial.EtcdGrove.hash.fnv.sum64a.Sum64.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.hash.fnv.sum64a.Sum64.wp_proof
+
+theorem internal.common.Meta.wp_Sum64 :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Sum64.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Sum64.wp_proof _root_.Perennial.EtcdGrove.bbolt.hash.fnv.wp_New64a _root_.Perennial.EtcdGrove.bbolt.hash.fnv.sum64a.wp_Write _root_.Perennial.EtcdGrove.bbolt.hash.fnv.sum64a.wp_Sum64
+
+theorem internal.common.Meta.wp_Validate :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Validate.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Validate.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Sum64
+
+theorem DB.wp_mmapUnlocked :
+    _root_.Perennial.EtcdGrove.bbolt.DB.mmapUnlocked.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.mmapUnlocked.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.fmt.wp_Errorf _root_.Perennial.EtcdGrove.bbolt.DB.wp_fileSize _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapSize _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_dereference _root_.Perennial.EtcdGrove.bbolt.DB.wp_munmapW _root_.Perennial.EtcdGrove.bbolt.wp_mmapF _root_.Perennial.EtcdGrove.bbolt.DB.wp_page _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Validate
+
+theorem DB.wp_mmap :
+    _root_.Perennial.EtcdGrove.bbolt.DB.mmap.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.mmap.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked
+
+theorem wp_Mergepgids :
+    _root_.Perennial.EtcdGrove.bbolt.Mergepgids.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Mergepgids.wp_proof
+
+theorem internal.common.Pgids.wp_Merge :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Pgids.Merge.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Pgids.Merge.wp_proof _root_.Perennial.EtcdGrove.bbolt.wp_Mergepgids
+
+theorem sort.wp_SliceIsSorted :
+    _root_.Perennial.EtcdGrove.sort.SliceIsSorted.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.sort.SliceIsSorted.wp_proof
+
+theorem reflect.wp_DeepEqual_pgidSet :
+    _root_.Perennial.EtcdGrove.reflect.DeepEqual.spec_pgidSet (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.reflect.DeepEqual.wp_proof_pgidSet
+
+/-- The callees the freelist implementations' contracts rest on. -/
+theorem freelistCallees :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.FLCallees (GF := GF) (hG := hG) :=
+  ⟨_root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Verify, _root_.Perennial.EtcdGrove.bbolt.internal.common.Pgids.wp_Merge, _root_.Perennial.EtcdGrove.bbolt.sort.wp_SliceIsSorted, _root_.Perennial.EtcdGrove.bbolt.reflect.wp_DeepEqual_pgidSet, _root_.Perennial.EtcdGrove.bbolt.pidSetDelete_holds⟩
+
+theorem internal.freelist.Interface.wp_Allocate :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Allocate.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Allocate.wp_proof (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_allocate _root_.Perennial.EtcdGrove.bbolt.freelistCallees)
+
+theorem internal.common.Page.wp_SetId :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.SetId.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.SetId.wp_proof
+
+theorem internal.common.Page.wp_SetOverflow :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.SetOverflow.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.SetOverflow.wp_proof
+
+theorem internal.common.Meta.wp_SetPgid :
+    _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.SetPgid.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.SetPgid.wp_proof
+
+theorem DB.wp_allocate :
+    _root_.Perennial.EtcdGrove.bbolt.DB.allocate.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.allocate.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.fmt.wp_Errorf _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapSize _root_.Perennial.EtcdGrove.bbolt.DB.wp_growSize _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmap _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Allocate _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetId _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetOverflow _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetPgid _root_.Perennial.sync.Pool.wp_Get _root_.Perennial.EtcdGrove.bbolt.errMaxSizeOk_holds _root_.Perennial.EtcdGrove.bbolt.pagePoolNew_holds
+
+theorem TxStats.wp_IncPageCount :
+    _root_.Perennial.EtcdGrove.bbolt.TxStats.IncPageCount.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.TxStats.IncPageCount.wp_proof
+
+theorem TxStats.wp_IncPageAlloc :
+    _root_.Perennial.EtcdGrove.bbolt.TxStats.IncPageAlloc.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.TxStats.IncPageAlloc.wp_proof
+
+theorem Tx.wp_allocate :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.allocate.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.allocate.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.DB.wp_allocate _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncPageCount _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncPageAlloc
+
+theorem TxStats.wp_IncSplit :
+    _root_.Perennial.EtcdGrove.bbolt.TxStats.IncSplit.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.TxStats.IncSplit.wp_proof
+
+theorem node.wp_split :
+    _root_.Perennial.EtcdGrove.bbolt.node.split.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.node.split.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Value _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncSplit
 
 theorem internal.common.Page.wp_Flags :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Flags.spec (GF := GF) (hG := hG) :=
@@ -678,9 +1013,21 @@ theorem node.wp_write :
     _root_.Perennial.EtcdGrove.bbolt.node.write.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.node.write.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Flags _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetFlags _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetCount _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_WriteInodeToPage
 
+theorem TxStats.wp_IncSpill :
+    _root_.Perennial.EtcdGrove.bbolt.TxStats.IncSpill.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.TxStats.IncSpill.wp_proof
+
+theorem Spill.node.wp_spill' :
+    _root_.Perennial.EtcdGrove.bbolt.Spill.node.spill.spec' (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Spill.node.spill.wp_proof' _root_.Perennial.EtcdGrove.bbolt.sort.wp_Sort _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.bytes.wp_Compare _root_.Perennial.EtcdGrove.bbolt.Tx.wp_allocate _root_.Perennial.EtcdGrove.bbolt.Tx.wp_page _root_.Perennial.EtcdGrove.bbolt.node.wp_split _root_.Perennial.EtcdGrove.bbolt.node.wp_write _root_.Perennial.EtcdGrove.bbolt.node.wp_put _root_.Perennial.EtcdGrove.bbolt.node.wp_size _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncSpill _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Free
+
 theorem Bucket.wp_write :
     _root_.Perennial.EtcdGrove.bbolt.Bucket.write.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Bucket.write.wp_proof _root_.Perennial.EtcdGrove.bbolt.node.wp_size _root_.Perennial.EtcdGrove.bbolt.node.wp_write
+
+theorem Bucket.wp_spill :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.wp_proof _root_.Perennial.EtcdGrove.bbolt.Spill.node.wp_spill' _root_.Perennial.EtcdGrove.bbolt.node.wp_root _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_SetRootPage _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_inlineable _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_w _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_node _root_.Perennial.EtcdGrove.bbolt.node.wp_put _root_.Perennial.bytes.wp_Equal _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_free _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_write
 
 theorem Cursor.wp_last_r :
     _root_.Perennial.EtcdGrove.bbolt.Cursor.last_r.spec (GF := GF) (hG := hG) :=
@@ -710,33 +1057,21 @@ theorem Cursor.wp_Prev :
     _root_.Perennial.EtcdGrove.bbolt.Cursor.Prev.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Cursor.Prev.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_prev_r
 
-theorem Cursor.wp_keyValue_wQ :
-    _root_.Perennial.EtcdGrove.bbolt.Cursor.keyValue_w.specQ (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Cursor.keyValue_w.wp_proofQ _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_LeafPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Value _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Flags _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Value _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Flags
+theorem Cursor.wp_Seek :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.Seek.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.Seek.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_r _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_next_r _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_wQ _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_next_wQ
 
 theorem Cursor.wp_keyValue_w :
     _root_.Perennial.EtcdGrove.bbolt.Cursor.keyValue_w.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Cursor.keyValue_w.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_LeafPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Value _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Flags _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Value _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Flags
 
-theorem hash.fnv.wp_New64a :
-    _root_.Perennial.EtcdGrove.hash.fnv.New64a.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.hash.fnv.New64a.wp_proof
+theorem Cursor.wp_nsearch_n :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.nsearch_n.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.nsearch_n.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.sort.wp_Search _root_.Perennial.bytes.wp_Compare
 
-theorem hash.fnv.sum64a.wp_Write :
-    _root_.Perennial.EtcdGrove.hash.fnv.sum64a.Write.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.hash.fnv.sum64a.Write.wp_proof
-
-theorem hash.fnv.sum64a.wp_Sum64 :
-    _root_.Perennial.EtcdGrove.hash.fnv.sum64a.Sum64.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.hash.fnv.sum64a.Sum64.wp_proof
-
-theorem internal.common.Meta.wp_Sum64 :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Sum64.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Sum64.wp_proof _root_.Perennial.EtcdGrove.bbolt.hash.fnv.wp_New64a _root_.Perennial.EtcdGrove.bbolt.hash.fnv.sum64a.wp_Write _root_.Perennial.EtcdGrove.bbolt.hash.fnv.sum64a.wp_Sum64
-
-theorem internal.common.Meta.wp_Validate :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Validate.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Validate.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Sum64
+theorem Cursor.wp_search_w :
+    _root_.Perennial.EtcdGrove.bbolt.Cursor.search_w.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Cursor.search_w.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_pageNode_wQ _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_nsearch_p _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_nsearch_nQ _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsLeafPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsBranchPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElements _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.Read.sort.wp_SearchEv _root_.Perennial.bytes.wp_Compare
 
 theorem DB.wp_meta :
     _root_.Perennial.EtcdGrove.bbolt.DB.meta.spec (GF := GF) (hG := hG) :=
@@ -762,45 +1097,21 @@ theorem DB.wp_beginTx :
     _root_.Perennial.EtcdGrove.bbolt.DB.beginTx.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.beginTx.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Copy _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_IncTxid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_AddReadonlyTXID
 
-theorem wp_Mergepgids :
-    _root_.Perennial.EtcdGrove.bbolt.Mergepgids.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Mergepgids.wp_proof
+theorem internal.freelist.Interface.wp_ReleasePendingPages :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.ReleasePendingPages.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.ReleasePendingPages.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).mergeSpans)
 
-theorem internal.common.Pgids.wp_Merge :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Pgids.Merge.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Pgids.Merge.wp_proof _root_.Perennial.EtcdGrove.bbolt.wp_Mergepgids
+theorem DB.wp_beginRWTx :
+    _root_.Perennial.EtcdGrove.bbolt.DB.beginRWTx.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.beginRWTx.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Copy _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_IncTxid _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_ReleasePendingPages
 
-theorem sort.wp_SliceIsSorted :
-    _root_.Perennial.EtcdGrove.sort.SliceIsSorted.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.sort.SliceIsSorted.wp_proof
+theorem DB.wp_Begin_err :
+    _root_.Perennial.EtcdGrove.bbolt.DB.Begin_err.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.Begin_err.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_beginTx _root_.Perennial.EtcdGrove.bbolt.DB.wp_beginRWTx
 
-theorem reflect.wp_DeepEqual_pgidSet :
-    _root_.Perennial.EtcdGrove.reflect.DeepEqual.spec_pgidSet (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.reflect.DeepEqual.wp_proof_pgidSet
-
-theorem golang_org.x.sys.unix.wp_Munmap :
-    _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Munmap.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Munmap.wp_proof
-
-theorem golang_org.x.sys.unix.wp_MunmapCrashILR :
-    _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Munmap.specCrashILR (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Munmap.wp_proof_crashILR
-
-theorem wp_munmapM :
-    _root_.Perennial.EtcdGrove.bbolt.munmapM.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.munmapM.wp_proof _root_.Perennial.EtcdGrove.bbolt.golang_org.x.sys.unix.wp_Munmap _root_.Perennial.EtcdGrove.bbolt.golang_org.x.sys.unix.wp_MunmapCrashILR
-
-theorem DB.wp_Logger :
-    _root_.Perennial.EtcdGrove.bbolt.DB.Logger.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.Logger.wp_proof
-
-theorem DB.wp_munmap :
-    _root_.Perennial.EtcdGrove.bbolt.DB.munmap.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.munmap.wp_proof _root_.Perennial.EtcdGrove.bbolt.wp_munmapM _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.fmt.wp_Errorf _root_.Perennial.EtcdGrove.bbolt.errnoErrOk_holds
-
-theorem os.File.wp_Fd :
-    _root_.Perennial.EtcdGrove.os.File.Fd.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.os.File.Fd.wp_proof
+theorem DB.wp_Begin :
+    _root_.Perennial.EtcdGrove.bbolt.DB.Begin.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.Begin.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_err
 
 theorem syscall.wp_Flock :
     _root_.Perennial.EtcdGrove.syscall.Flock.spec (GF := GF) (hG := hG) :=
@@ -813,14 +1124,6 @@ theorem os.File.wp_Close :
 theorem DB.wp_close_owned :
     _root_.Perennial.EtcdGrove.bbolt.DB.close.spec_owned (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.close.wp_proof_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_munmap _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.syscall.wp_Flock _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Close _root_.Perennial.EtcdGrove.fmt.wp_Errorf _root_.Perennial.EtcdGrove.bbolt.errnoErrOk_holds
-
-theorem wp_munmapMNoErr :
-    _root_.Perennial.EtcdGrove.bbolt.munmapM.specNoErr (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.munmapM.wp_proofNoErr _root_.Perennial.EtcdGrove.bbolt.golang_org.x.sys.unix.wp_Munmap _root_.Perennial.EtcdGrove.bbolt.golang_org.x.sys.unix.wp_MunmapCrashILR
-
-theorem DB.wp_munmapNoErr :
-    _root_.Perennial.EtcdGrove.bbolt.DB.munmap.specNoErr (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.munmap.wp_proofNoErr _root_.Perennial.EtcdGrove.bbolt.wp_munmapMNoErr
 
 theorem DB.wp_close_ownedNoErrM :
     _root_.Perennial.EtcdGrove.bbolt.DB.close.spec_ownedNoErrM (GF := GF) (hG := hG) :=
@@ -866,18 +1169,6 @@ theorem DB.wp_close_closed :
     _root_.Perennial.EtcdGrove.bbolt.DB.close.spec_closed (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.close.wp_proof_closed
 
-theorem os.File.wp_Stat :
-    _root_.Perennial.EtcdGrove.os.File.Stat.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.os.File.Stat.wp_proof
-
-theorem os.fileStat.wp_Size :
-    _root_.Perennial.EtcdGrove.os.fileStat.Size.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.os.fileStat.Size.wp_proof
-
-theorem DB.wp_fileSize :
-    _root_.Perennial.EtcdGrove.bbolt.DB.fileSize.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.fileSize.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Stat _root_.Perennial.EtcdGrove.bbolt.os.fileStat.wp_Size _root_.Perennial.EtcdGrove.fmt.wp_Errorf
-
 theorem internal.freelist.Interface.wp_RemoveReadonlyTXID :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.RemoveReadonlyTXID.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.RemoveReadonlyTXID.wp_proof
@@ -890,10 +1181,6 @@ theorem Tx.wp_Rollback_r :
     _root_.Perennial.EtcdGrove.bbolt.Tx.Rollback_r.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.Rollback_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_r
 
-theorem internal.common.Meta.wp_Pgid :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Pgid.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Pgid.wp_proof
-
 theorem Tx.wp_forEachPage_r :
     _root_.Perennial.EtcdGrove.bbolt.Tx.forEachPage_r.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.forEachPage_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_page_r _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsBranchPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid
@@ -902,25 +1189,41 @@ theorem wp_verifyPageReachable_ok :
     _root_.Perennial.EtcdGrove.bbolt.verifyPageReachable_ok.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.verifyPageReachable_ok.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Overflow _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsBranchPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsLeafPage
 
-theorem internal.common.wp_UnsafeAdd :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.UnsafeAdd.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.UnsafeAdd.wp_proof
+theorem wp_compareKeys_ok :
+    _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.wp_proof _root_.Perennial.bytes.wp_Compare
 
-theorem internal.common.Page.wp_BranchPageElements :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.BranchPageElements.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.BranchPageElements.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeAdd
+theorem wp_verifyKeyOrder_ok :
+    _root_.Perennial.EtcdGrove.bbolt.verifyKeyOrder_ok.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.verifyKeyOrder_ok.wp_proof _root_.Perennial.EtcdGrove.bbolt.wp_compareKeys_ok
 
-theorem internal.common.Page.wp_LeafPageElements :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.LeafPageElements.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.LeafPageElements.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeAdd
+theorem Tx.wp_recursivelyCheckPageKeyOrderInternal_ok :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckPageKeyOrderInternal_ok.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckPageKeyOrderInternal_ok.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_page_r _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsBranchPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsLeafPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElements _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_LeafPageElements _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_LeafPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Key _root_.Perennial.EtcdGrove.bbolt.wp_verifyKeyOrder_ok
+
+theorem Tx.wp_recursivelyCheckPageKeyOrder_ok :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckPageKeyOrder_ok.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckPageKeyOrder_ok.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_recursivelyCheckPageKeyOrderInternal_ok
+
+theorem Tx.wp_checkInvariantProperties_ok :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.checkInvariantProperties_ok.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.checkInvariantProperties_ok.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_forEachPage_r _root_.Perennial.EtcdGrove.bbolt.wp_verifyPageReachable_ok _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.Tx.wp_recursivelyCheckPageKeyOrder_ok
+
+theorem Tx.wp_recursivelyCheckBucket_child :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckBucket_child.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckBucket_child.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage _root_.Perennial.EtcdGrove.bbolt.Tx.wp_checkInvariantProperties_ok _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_ForEachBucket_r
+
+theorem Tx.wp_recursivelyCheckBucket_root :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckBucket_root.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckBucket_root.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage _root_.Perennial.EtcdGrove.bbolt.Tx.wp_checkInvariantProperties_ok _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_ForEachBucket_r _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Bucket_r _root_.Perennial.EtcdGrove.bbolt.Tx.wp_recursivelyCheckBucket_child
+
+theorem DB.wp_freepages :
+    _root_.Perennial.EtcdGrove.bbolt.DB.freepages.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.freepages.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_beginTx_s _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Rollback_r _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.Tx.wp_recursivelyCheckBucket_root
 
 theorem os.File.wp_ReadAtRacyLt :
     _root_.Perennial.EtcdGrove.os.File.ReadAt.specRacyLt (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.ReadAt.wp_proofRacyLt
-
-theorem internal.common.Page.wp_Meta :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Meta.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.Meta.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeAdd
 
 theorem internal.common.Meta.wp_PageSize :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.PageSize.spec (GF := GF) (hG := hG) :=
@@ -937,10 +1240,6 @@ theorem DB.wp_getPageSizeFromSecondMeta_own :
 theorem DB.wp_getPageSize_own :
     _root_.Perennial.EtcdGrove.bbolt.DB.getPageSize.spec_own (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.getPageSize.wp_proof_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_getPageSizeFromFirstMeta_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_getPageSizeFromSecondMeta_own _root_.Perennial.EtcdGrove.bbolt.errInvalid_errorString
-
-theorem DB.wp_growSize :
-    _root_.Perennial.EtcdGrove.bbolt.DB.growSize.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.growSize.wp_proof
 
 theorem os.File.wp_Truncate :
     _root_.Perennial.EtcdGrove.os.File.Truncate.spec (GF := GF) (hG := hG) :=
@@ -978,10 +1277,6 @@ theorem DB.wp_pageInBuffer_own :
     _root_.Perennial.EtcdGrove.bbolt.DB.pageInBuffer.spec_own (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.pageInBuffer.wp_proof_own
 
-theorem internal.common.Page.wp_SetId :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.SetId.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.SetId.wp_proof
-
 theorem internal.common.Meta.wp_SetMagic :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.SetMagic.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.SetMagic.wp_proof
@@ -1001,10 +1296,6 @@ theorem internal.common.Meta.wp_SetFreelist :
 theorem internal.common.Meta.wp_SetRootBucket :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.SetRootBucket.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.SetRootBucket.wp_proof
-
-theorem internal.common.Meta.wp_SetPgid :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.SetPgid.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.SetPgid.wp_proof
 
 theorem internal.common.Meta.wp_SetTxid :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.SetTxid.spec (GF := GF) (hG := hG) :=
@@ -1038,10 +1329,6 @@ theorem wp_newFreelist :
     _root_.Perennial.EtcdGrove.bbolt.newFreelist.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.newFreelist.wp_proof
 
-theorem DB.wp_page :
-    _root_.Perennial.EtcdGrove.bbolt.DB.page.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.page.wp_proof
-
 theorem internal.common.Page.wp_FreelistPageCount :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.FreelistPageCount.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.FreelistPageCount.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsFreelistPage _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeAdd
@@ -1050,37 +1337,21 @@ theorem internal.common.Page.wp_FreelistPageIds :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.FreelistPageIds.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.FreelistPageIds.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsFreelistPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_FreelistPageCount _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeIndex
 
-theorem DB.wp_mmapSize :
-    _root_.Perennial.EtcdGrove.bbolt.DB.mmapSize.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.mmapSize.wp_proof
+theorem internal.freelist.Interface.wp_Read :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Read.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Read.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).init) _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsFreelistPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_FreelistPageIds
 
-theorem DB.wp_munmapW :
-    _root_.Perennial.EtcdGrove.bbolt.DB.munmap.specW (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.munmap.wp_proofW _root_.Perennial.EtcdGrove.bbolt.DB.wp_munmap _root_.Perennial.EtcdGrove.bbolt.DB.wp_munmapNoErr
+theorem internal.freelist.Interface.wp_Init :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Init.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Init.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).init)
 
-theorem golang_org.x.sys.unix.wp_Mmap :
-    _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Mmap.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Mmap.wp_proof
+theorem internal.freelist.Interface.wp_FreeCount :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.FreeCount.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.FreeCount.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).freeCount)
 
-theorem golang_org.x.sys.unix.wp_MmapCrashILR :
-    _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Mmap.specCrashILR (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Mmap.wp_proof_crashILR
-
-theorem golang_org.x.sys.unix.wp_Madvise :
-    _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Madvise.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.golang_org.x.sys.unix.Madvise.wp_proof
-
-theorem wp_mmapF :
-    _root_.Perennial.EtcdGrove.bbolt.mmapF.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.mmapF.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.golang_org.x.sys.unix.wp_Mmap _root_.Perennial.EtcdGrove.bbolt.golang_org.x.sys.unix.wp_MmapCrashILR _root_.Perennial.EtcdGrove.bbolt.golang_org.x.sys.unix.wp_Madvise _root_.Perennial.EtcdGrove.fmt.wp_Errorf _root_.Perennial.EtcdGrove.bbolt.errnoErrOk_holds
-
-theorem DB.wp_mmapUnlocked :
-    _root_.Perennial.EtcdGrove.bbolt.DB.mmapUnlocked.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.mmapUnlocked.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.fmt.wp_Errorf _root_.Perennial.EtcdGrove.bbolt.DB.wp_fileSize _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapSize _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_dereference _root_.Perennial.EtcdGrove.bbolt.DB.wp_munmapW _root_.Perennial.EtcdGrove.bbolt.wp_mmapF _root_.Perennial.EtcdGrove.bbolt.DB.wp_page _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Validate
-
-theorem DB.wp_mmap :
-    _root_.Perennial.EtcdGrove.bbolt.DB.mmap.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.mmap.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked
+theorem DB.wp_loadFreelist_open :
+    _root_.Perennial.EtcdGrove.bbolt.DB.loadFreelist.spec_open (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.loadFreelist.wp_proof_open _root_.Perennial.EtcdGrove.bbolt.wp_newFreelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Freelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_page _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Read _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Init _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_FreeCount _root_.Perennial.EtcdGrove.bbolt.DB.wp_freepages
 
 theorem DB.wp_mmapUnlocked_own :
     _root_.Perennial.EtcdGrove.bbolt.DB.mmapUnlocked.spec_own (GF := GF) (hG := hG) :=
@@ -1126,6 +1397,10 @@ theorem os.File.wp_Name :
     _root_.Perennial.EtcdGrove.os.File.Name.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.Name.wp_proof
 
+theorem wp_flock :
+    _root_.Perennial.EtcdGrove.bbolt.flock.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.flock.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.syscall.wp_Flock _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since _root_.Perennial.time.wp_Sleep _root_.Perennial.EtcdGrove.bbolt.errnoErrOk_holds
+
 theorem syscall.wp_Fdatasync :
     _root_.Perennial.EtcdGrove.syscall.Fdatasync.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.syscall.Fdatasync.wp_proof
@@ -1142,17 +1417,41 @@ theorem internal.freelist.Interface.wp_Rollback :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Rollback.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Rollback.wp_proof
 
+theorem internal.freelist.Interface.wp_NoSyncReload :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.NoSyncReload.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.NoSyncReload.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).init)
+
+theorem internal.freelist.Interface.wp_Reload :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Reload.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Reload.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).init) _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsFreelistPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_FreelistPageIds (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).freePageIds)
+
 theorem internal.freelist.Interface.wp_PendingCount :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.PendingCount.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.PendingCount.wp_proof
 
-theorem TxStats.wp_IncPageCount :
-    _root_.Perennial.EtcdGrove.bbolt.TxStats.IncPageCount.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.TxStats.IncPageCount.wp_proof
+theorem internal.freelist.Interface.wp_EstimatedWritePageSize :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.EstimatedWritePageSize.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.EstimatedWritePageSize.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).freeCount)
 
-theorem TxStats.wp_IncPageAlloc :
-    _root_.Perennial.EtcdGrove.bbolt.TxStats.IncPageAlloc.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.TxStats.IncPageAlloc.wp_proof
+theorem Tx.wp_close_w :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.close_w.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.close_w.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_FreeCount _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_PendingCount _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_EstimatedWritePageSize
+
+theorem Tx.wp_rollback_f :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.rollback_f.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.rollback_f.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Freelist _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Rollback _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_freepages _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_NoSyncReload _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Reload _root_.Perennial.EtcdGrove.bbolt.DB.wp_page _root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_w
+
+theorem Tx.wp_allocate_f :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.allocate_f.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.allocate_f.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.DB.wp_allocate _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncPageCount _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncPageAlloc
+
+theorem internal.freelist.Interface.wp_Write :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Write.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Write.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).freeCount) (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).freePageIds) _root_.Perennial.EtcdGrove.bbolt.wp_Mergepgids _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetFlags _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetCount _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeAdd
+
+theorem Tx.wp_commitFreelist :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.commitFreelist.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.commitFreelist.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_allocate_f _root_.Perennial.EtcdGrove.bbolt.Tx.wp_rollback_f _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_EstimatedWritePageSize _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Write _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetFreelist _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id
 
 theorem os.File.wp_WriteAtExt :
     _root_.Perennial.EtcdGrove.os.File.WriteAt.specExt (GF := GF) (hG := hG) :=
@@ -1206,21 +1505,61 @@ theorem TxStats.wp_IncWriteTime :
     _root_.Perennial.EtcdGrove.bbolt.TxStats.IncWriteTime.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.TxStats.IncWriteTime.wp_proof
 
+theorem Tx.wp_Commit_err :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.Commit_err.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.Commit_err.wp_proof' _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.Tx.wp_ID _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_rebalance _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_spill _root_.Perennial.EtcdGrove.bbolt.Tx.wp_rollback_f _root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_w _root_.Perennial.EtcdGrove.bbolt.Tx.wp_commitFreelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_grow _root_.Perennial.EtcdGrove.bbolt.Tx.wp_write_ext _root_.Perennial.EtcdGrove.bbolt.Tx.wp_writeMeta _root_.Perennial.EtcdGrove.bbolt.DB.wp_page _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_GetRebalance _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncRebalanceTime _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncSpillTime _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncWriteTime _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Freelist _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetFreelist _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_SetRootPage _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Free
+
+theorem Options.wp_String :
+    _root_.Perennial.EtcdGrove.bbolt.Options.String.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Options.String.wp_proof _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.time.Duration.wp_String
+
 theorem fs.FileMode.wp_String :
     _root_.Perennial.EtcdGrove.fs.FileMode.String.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.fs.FileMode.String.wp_proof
+
+theorem wp_Open :
+    _root_.Perennial.EtcdGrove.bbolt.Open.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Open.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.wp_OpenFileCreateS _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Name _root_.Perennial.EtcdGrove.bbolt.wp_flock _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Stat _root_.Perennial.EtcdGrove.bbolt.os.fileStat.wp_Size _root_.Perennial.EtcdGrove.bbolt.DB.wp_needsInit _root_.Perennial.EtcdGrove.bbolt.DB.wp_init _root_.Perennial.EtcdGrove.bbolt.DB.wp_getPageSize_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_loadFreelist_open _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncS _root_.Perennial.EtcdGrove.bbolt.DB.wp_poisonInvalidMeta _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_err _root_.Perennial.EtcdGrove.bbolt.DB.wp_CloseTok _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.Options.wp_String _root_.Perennial.EtcdGrove.bbolt.fs.FileMode.wp_String
 
 theorem wp_fdatasyncPz :
     _root_.Perennial.EtcdGrove.bbolt.fdatasync.specPz (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.fdatasync.wp_proofPz _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.syscall.wp_FdatasyncCrashILAR
 
-theorem Read.sort.wp_SearchEv :
-    _root_.Perennial.EtcdGrove.bbolt.Read.sort.SearchEv.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Read.sort.SearchEv.wp_proof
+theorem wp_OpenC :
+    _root_.Perennial.EtcdGrove.bbolt.Open.specC (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Open.wp_proofC _root_.Perennial.EtcdGrove.bbolt.os.wp_OpenFileCreateS _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Name _root_.Perennial.EtcdGrove.bbolt.wp_flock _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Stat _root_.Perennial.EtcdGrove.bbolt.os.fileStat.wp_Size _root_.Perennial.EtcdGrove.bbolt.DB.wp_needsInit _root_.Perennial.EtcdGrove.bbolt.DB.wp_getPageSize_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked_ownB _root_.Perennial.EtcdGrove.bbolt.DB.wp_loadFreelist_open _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncR _root_.Perennial.EtcdGrove.bbolt.DB.wp_poisonInvalidMeta_ownC _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncPz _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.Options.wp_String _root_.Perennial.EtcdGrove.bbolt.fs.FileMode.wp_String
+
+theorem Spill.Bucket.wp_spillC :
+    _root_.Perennial.EtcdGrove.bbolt.Spill.Bucket.spill.specC (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Spill.Bucket.spill.wp_child _root_.Perennial.EtcdGrove.bbolt.Spill.node.wp_spill' _root_.Perennial.EtcdGrove.bbolt.node.wp_root _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_SetRootPage
+
+theorem Tx.wp_Bucket :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.Bucket.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.Bucket.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Bucket_r _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Bucket_w
+
+theorem Tx.wp_Commit :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.Commit.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.Commit.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_err
+
+theorem Tx.wp_CreateBucket :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.CreateBucket.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.CreateBucket.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Bucket_w _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_w _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_node _root_.Perennial.EtcdGrove.bbolt.node.wp_put _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_write _root_.Perennial.EtcdGrove.bbolt.wp_cloneBytes _root_.Perennial.bytes.wp_Equal
+
+theorem Tx.wp_CreateBucketIfNotExists :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.CreateBucketIfNotExists.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.CreateBucketIfNotExists.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Bucket_w _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_w _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_node _root_.Perennial.EtcdGrove.bbolt.node.wp_put _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_write _root_.Perennial.EtcdGrove.bbolt.wp_cloneBytes _root_.Perennial.bytes.wp_Equal _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_openBucket_w
 
 theorem Tx.wp_DB :
     _root_.Perennial.EtcdGrove.bbolt.Tx.DB.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.DB.wp_proof
+
+theorem Tx.wp_DeleteBucket :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.DeleteBucket.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.DeleteBucket.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Bucket_w _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_w _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_ForEachBucket_w _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_node _root_.Perennial.EtcdGrove.bbolt.node.wp_del _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_free_dead _root_.Perennial.EtcdGrove.bbolt.wp_cloneBytes _root_.Perennial.bytes.wp_Equal
+
+theorem Tx.wp_Rollback :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.Rollback.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.Rollback.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Rollback_r _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Rollback _root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_w
 
 theorem Tx.wp_Size :
     _root_.Perennial.EtcdGrove.bbolt.Tx.Size.spec (GF := GF) (hG := hG) :=
@@ -1250,13 +1589,9 @@ theorem Tx.wp_WriteTo :
     _root_.Perennial.EtcdGrove.bbolt.Tx.WriteTo.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.WriteTo.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetFlags _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetId _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_DecTxid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Sum64 _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetChecksum _root_.Perennial.EtcdGrove.fmt.wp_Errorf _root_.Perennial.EtcdGrove.bbolt.io.wp_NewSectionReader _root_.Perennial.EtcdGrove.bbolt.io.wp_CopyN _root_.Perennial.EtcdGrove.bbolt.os.File.wp_ReadAtRacyLt
 
-theorem TxStats.wp_IncSpill :
-    _root_.Perennial.EtcdGrove.bbolt.TxStats.IncSpill.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.TxStats.IncSpill.wp_proof
-
-theorem TxStats.wp_IncSplit :
-    _root_.Perennial.EtcdGrove.bbolt.TxStats.IncSplit.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.TxStats.IncSplit.wp_proof
+theorem Tx.wp_rollback :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.rollback.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.rollback.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Freelist _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Rollback _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_freepages _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_NoSyncReload _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Reload _root_.Perennial.EtcdGrove.bbolt.DB.wp_page _root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_w
 
 theorem internal.common.InBucket.wp_InSequence :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.InSequence.spec (GF := GF) (hG := hG) :=
@@ -1273,10 +1608,6 @@ theorem internal.common.InBucket.wp_InlinePage :
 theorem internal.common.InBucket.wp_SetInSequence :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.SetInSequence.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.SetInSequence.wp_proof
-
-theorem internal.common.Page.wp_SetOverflow :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.SetOverflow.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.SetOverflow.wp_proof
 
 theorem internal.common.branchPageElement.wp_Ksize :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.Ksize.spec (GF := GF) (hG := hG) :=
@@ -1314,9 +1645,21 @@ theorem internal.freelist.hashMap.wp_hashmapFreeCountSlow :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.hashmapFreeCountSlow.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.hashmapFreeCountSlow.wp_proof
 
+theorem internal.freelist.hashMap.wp_FreeCount :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.FreeCount.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.FreeCount.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Verify _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_hashmapFreeCountSlow
+
 theorem internal.freelist.hashMap.wp_addSpan :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.addSpan.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.addSpan.wp_proof
+
+theorem internal.freelist.hashMap.wp_freePageIds :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.freePageIds.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.freePageIds.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_FreeCount
+
+theorem internal.freelist.hashMap.wp_Init :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.Init.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.Init.wp_proof _root_.Perennial.EtcdGrove.bbolt.sort.wp_SliceIsSorted _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_addSpan _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_freePageIds
 
 theorem internal.freelist.hashMap.wp_delSpan :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.delSpan.spec (GF := GF) (hG := hG) :=
@@ -1338,6 +1681,10 @@ theorem internal.freelist.hashMap.wp_mergeWithExistingSpan :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.mergeWithExistingSpan.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.mergeWithExistingSpan.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_delSpan _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_addSpan
 
+theorem internal.freelist.hashMap.wp_mergeSpans :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.mergeSpans.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.mergeSpans.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Verify _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_idsFromFreemaps _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_idsFromForwardMap _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_idsFromBackwardMap _root_.Perennial.EtcdGrove.bbolt.reflect.wp_DeepEqual_pgidSet _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_mergeWithExistingSpan
+
 theorem internal.freelist.wp_newShared :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.newShared.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.newShared.wp_proof
@@ -1345,6 +1692,10 @@ theorem internal.freelist.wp_newShared :
 theorem internal.freelist.shared.wp_AddReadonlyTXID :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.shared.AddReadonlyTXID.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.shared.AddReadonlyTXID.wp_proof
+
+theorem internal.freelist.shared.wp_Free :
+    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.shared.Free.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.shared.Free.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Overflow _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Verify
 
 theorem internal.freelist.shared.wp_PendingCount :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.shared.PendingCount.spec (GF := GF) (hG := hG) :=
@@ -1370,10 +1721,6 @@ theorem node.wp_sizeLessThan :
     _root_.Perennial.EtcdGrove.bbolt.node.sizeLessThan.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.node.sizeLessThan.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Value
 
-theorem node.wp_split :
-    _root_.Perennial.EtcdGrove.bbolt.node.split.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.node.split.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Value _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncSplit
-
 theorem node.wp_splitIndex :
     _root_.Perennial.EtcdGrove.bbolt.node.splitIndex.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.node.splitIndex.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Value
@@ -1387,246 +1734,6 @@ theorem wp_splitThreshold :
   _root_.Perennial.EtcdGrove.bbolt.splitThreshold.wp_proof
 
 end links
-
-/-! The results that reach a spec or premise with no proof: each takes those it reaches as
-hypotheses (`h_<name>`). -/
-section links_pending
-variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
-variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.bbolt.Assumptions]
-
-/-- The callees the freelist implementations' contracts rest on. -/
-theorem freelistCallees (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.FLCallees (GF := GF) (hG := hG) :=
-  ⟨(_root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Verify h_syscall_Getenv), _root_.Perennial.EtcdGrove.bbolt.internal.common.Pgids.wp_Merge, _root_.Perennial.EtcdGrove.bbolt.sort.wp_SliceIsSorted, _root_.Perennial.EtcdGrove.bbolt.reflect.wp_DeepEqual_pgidSet, _root_.Perennial.EtcdGrove.bbolt.pidSetDelete_holds⟩
-
-theorem os.wp_Getenv (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.os.Getenv.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.os.Getenv.wp_proof h_syscall_Getenv
-
-theorem internal.common.wp_Verify (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.common.Verify.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.common.Verify.wp_proof (_root_.Perennial.EtcdGrove.bbolt.os.wp_Getenv h_syscall_Getenv) _root_.Perennial.EtcdGrove.bbolt.strings.wp_ToLower
-
-theorem internal.freelist.Interface.wp_Free (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Free.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Free.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Overflow (_root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Verify h_syscall_Getenv)
-
-theorem node.wp_free (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.node.free.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.node.free.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.Tx.wp_page (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Free h_syscall_Getenv)
-
-theorem Bucket.wp_free (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Bucket.free.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Bucket.free.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_pageNode_w _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_SetRootPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsBranchPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Free h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.node.wp_free h_syscall_Getenv)
-
-theorem Bucket.wp_free_dead (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Bucket.free_dead.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Bucket.free_dead.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_pageNode_d _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_SetRootPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsBranchPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Free h_syscall_Getenv)
-
-theorem Bucket.wp_node (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Bucket.node.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Bucket.node.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert (_root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Verify h_syscall_Getenv) _root_.Perennial.EtcdGrove.bbolt.Tx.wp_page _root_.Perennial.EtcdGrove.bbolt.node.wp_read _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncNodeCount
-
-theorem node.wp_childAt (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.node.childAt.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.node.childAt.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Pgid (_root_.Perennial.EtcdGrove.bbolt.Bucket.wp_node h_syscall_Getenv)
-
-theorem node.wp_nextSibling (h_node_childIndex : _root_.Perennial.EtcdGrove.bbolt.node.childIndex.spec (GF := GF) (hG := hG)) (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.node.nextSibling.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.node.nextSibling.wp_proof h_node_childIndex _root_.Perennial.EtcdGrove.bbolt.node.wp_numChildren (_root_.Perennial.EtcdGrove.bbolt.node.wp_childAt h_syscall_Getenv)
-
-theorem node.wp_prevSibling (h_node_childIndex : _root_.Perennial.EtcdGrove.bbolt.node.childIndex.spec (GF := GF) (hG := hG)) (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.node.prevSibling.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.node.prevSibling.wp_proof h_node_childIndex (_root_.Perennial.EtcdGrove.bbolt.node.wp_childAt h_syscall_Getenv)
-
-theorem Bucket.wp_rebalance (h_node_childIndex : _root_.Perennial.EtcdGrove.bbolt.node.childIndex.spec (GF := GF) (hG := hG)) (h_node_del : _root_.Perennial.EtcdGrove.bbolt.node.del.spec (GF := GF) (hG := hG)) (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Bucket.rebalance.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Bucket.rebalance.wp_proof _root_.Perennial.EtcdGrove.bbolt.node.wp_size _root_.Perennial.EtcdGrove.bbolt.node.wp_numChildren h_node_childIndex (_root_.Perennial.EtcdGrove.bbolt.node.wp_nextSibling h_node_childIndex h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.node.wp_prevSibling h_node_childIndex h_syscall_Getenv) h_node_del _root_.Perennial.EtcdGrove.bbolt.node.wp_removeChild (_root_.Perennial.EtcdGrove.bbolt.node.wp_free h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.Bucket.wp_node h_syscall_Getenv) _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncRebalance _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Pgid
-
-theorem node.wp_rebalance' (h_node_childIndex : _root_.Perennial.EtcdGrove.bbolt.node.childIndex.spec (GF := GF) (hG := hG)) (h_node_del : _root_.Perennial.EtcdGrove.bbolt.node.del.spec (GF := GF) (hG := hG)) (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.node.rebalance.spec' (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.node.rebalance.wp_proof _root_.Perennial.EtcdGrove.bbolt.node.wp_size _root_.Perennial.EtcdGrove.bbolt.node.wp_numChildren h_node_childIndex (_root_.Perennial.EtcdGrove.bbolt.node.wp_nextSibling h_node_childIndex h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.node.wp_prevSibling h_node_childIndex h_syscall_Getenv) h_node_del _root_.Perennial.EtcdGrove.bbolt.node.wp_removeChild (_root_.Perennial.EtcdGrove.bbolt.node.wp_free h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.Bucket.wp_node h_syscall_Getenv) _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncRebalance _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Pgid
-
-theorem Bucket.wp_rebalance' (h_node_childIndex : _root_.Perennial.EtcdGrove.bbolt.node.childIndex.spec (GF := GF) (hG := hG)) (h_node_del : _root_.Perennial.EtcdGrove.bbolt.node.del.spec (GF := GF) (hG := hG)) (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Bucket.rebalance.spec' (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Bucket.rebalance.wp_proof' (_root_.Perennial.EtcdGrove.bbolt.node.wp_rebalance' h_node_childIndex h_node_del h_syscall_Getenv)
-
-theorem Cursor.wp_seek_r (h_Cursor_search_r : _root_.Perennial.EtcdGrove.bbolt.Cursor.search_r.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Cursor.seek_r.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Cursor.seek_r.wp_proof h_Cursor_search_r _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_keyValue_r _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
-
-theorem Cursor.wp_seek_wQ (h_Cursor_search_wQ : _root_.Perennial.EtcdGrove.bbolt.Cursor.search_w.specQ (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Cursor.seek_w.specQ (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Cursor.seek_w.wp_proofQ h_Cursor_search_wQ _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_keyValue_wQ _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
-
-theorem Cursor.wp_Seek (h_Cursor_search_r : _root_.Perennial.EtcdGrove.bbolt.Cursor.search_r.spec (GF := GF) (hG := hG)) (h_Cursor_search_wQ : _root_.Perennial.EtcdGrove.bbolt.Cursor.search_w.specQ (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Cursor.Seek.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Cursor.Seek.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert (_root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_r h_Cursor_search_r) _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_next_r _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count (_root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_wQ h_Cursor_search_wQ) _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_next_wQ
-
-theorem Cursor.wp_node (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Cursor.node.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Cursor.node.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id (_root_.Perennial.EtcdGrove.bbolt.Bucket.wp_node h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.node.wp_childAt h_syscall_Getenv)
-
-theorem Cursor.wp_seek_w (h_Cursor_search_wQ : _root_.Perennial.EtcdGrove.bbolt.Cursor.search_w.specQ (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Cursor.seek_w.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Cursor.seek_w.wp_proof h_Cursor_search_wQ _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_keyValue_wQ _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage
-
-theorem internal.freelist.Interface.wp_ReleasePendingPages (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.ReleasePendingPages.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.ReleasePendingPages.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract (_root_.Perennial.EtcdGrove.bbolt.freelistCallees h_syscall_Getenv) I a h).mergeSpans)
-
-theorem DB.wp_beginRWTx (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.DB.beginRWTx.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.beginRWTx.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Copy _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_IncTxid (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_ReleasePendingPages h_syscall_Getenv)
-
-theorem DB.wp_Begin_err (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.DB.Begin_err.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.Begin_err.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_beginTx (_root_.Perennial.EtcdGrove.bbolt.DB.wp_beginRWTx h_syscall_Getenv)
-
-theorem DB.wp_Begin (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.DB.Begin.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.Begin.wp_proof (_root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_err h_syscall_Getenv)
-
-theorem wp_verifyKeyOrder_ok (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.verifyKeyOrder_ok.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.verifyKeyOrder_ok.wp_proof h_compareKeys_ok
-
-theorem Tx.wp_recursivelyCheckPageKeyOrderInternal_ok (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckPageKeyOrderInternal_ok.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckPageKeyOrderInternal_ok.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_page_r _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsBranchPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsLeafPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Count _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElements _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_BranchPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_LeafPageElements _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_LeafPageElement _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.branchPageElement.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.leafPageElement.wp_Key (_root_.Perennial.EtcdGrove.bbolt.wp_verifyKeyOrder_ok h_compareKeys_ok)
-
-theorem Tx.wp_recursivelyCheckPageKeyOrder_ok (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckPageKeyOrder_ok.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckPageKeyOrder_ok.wp_proof (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_recursivelyCheckPageKeyOrderInternal_ok h_compareKeys_ok)
-
-theorem Tx.wp_checkInvariantProperties_ok (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.checkInvariantProperties_ok.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.checkInvariantProperties_ok.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_forEachPage_r _root_.Perennial.EtcdGrove.bbolt.wp_verifyPageReachable_ok _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_recursivelyCheckPageKeyOrder_ok h_compareKeys_ok)
-
-theorem Tx.wp_recursivelyCheckBucket_child (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckBucket_child.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckBucket_child.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_checkInvariantProperties_ok h_compareKeys_ok) _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_ForEachBucket_r
-
-theorem Tx.wp_recursivelyCheckBucket_root (h_Bucket_Bucket_r : _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_r.spec (GF := GF) (hG := hG)) (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckBucket_root.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.recursivelyCheckBucket_root.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_checkInvariantProperties_ok h_compareKeys_ok) _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_ForEachBucket_r h_Bucket_Bucket_r (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_recursivelyCheckBucket_child h_compareKeys_ok)
-
-theorem DB.wp_freepages (h_Bucket_Bucket_r : _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_r.spec (GF := GF) (hG := hG)) (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.DB.freepages.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.freepages.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_beginTx_s _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Rollback_r _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_recursivelyCheckBucket_root h_Bucket_Bucket_r h_compareKeys_ok)
-
-theorem internal.freelist.Interface.wp_Read (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Read.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Read.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract (_root_.Perennial.EtcdGrove.bbolt.freelistCallees h_syscall_Getenv) I a h).init) _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsFreelistPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_FreelistPageIds
-
-theorem internal.freelist.Interface.wp_Init (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Init.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Init.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract (_root_.Perennial.EtcdGrove.bbolt.freelistCallees h_syscall_Getenv) I a h).init)
-
-theorem internal.freelist.Interface.wp_FreeCount (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.FreeCount.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.FreeCount.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract (_root_.Perennial.EtcdGrove.bbolt.freelistCallees h_syscall_Getenv) I a h).freeCount)
-
-theorem DB.wp_loadFreelist_open (h_Bucket_Bucket_r : _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_r.spec (GF := GF) (hG := hG)) (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.DB.loadFreelist.spec_open (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.loadFreelist.wp_proof_open _root_.Perennial.EtcdGrove.bbolt.wp_newFreelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Freelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_page (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Read h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Init h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_FreeCount h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.DB.wp_freepages h_Bucket_Bucket_r h_compareKeys_ok)
-
-theorem internal.freelist.Interface.wp_NoSyncReload (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.NoSyncReload.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.NoSyncReload.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract (_root_.Perennial.EtcdGrove.bbolt.freelistCallees h_syscall_Getenv) I a h).init)
-
-theorem internal.freelist.Interface.wp_Reload (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Reload.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Reload.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract (_root_.Perennial.EtcdGrove.bbolt.freelistCallees h_syscall_Getenv) I a h).init) _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsFreelistPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_FreelistPageIds (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract (_root_.Perennial.EtcdGrove.bbolt.freelistCallees h_syscall_Getenv) I a h).freePageIds)
-
-theorem internal.freelist.Interface.wp_EstimatedWritePageSize (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.EstimatedWritePageSize.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.EstimatedWritePageSize.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract (_root_.Perennial.EtcdGrove.bbolt.freelistCallees h_syscall_Getenv) I a h).freeCount)
-
-theorem Tx.wp_close_w (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.close_w.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.close_w.wp_proof (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_FreeCount h_syscall_Getenv) _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_PendingCount (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_EstimatedWritePageSize h_syscall_Getenv)
-
-theorem Tx.wp_rollback_f (h_Bucket_Bucket_r : _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_r.spec (GF := GF) (hG := hG)) (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.rollback_f.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.rollback_f.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Freelist _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Rollback _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist (_root_.Perennial.EtcdGrove.bbolt.DB.wp_freepages h_Bucket_Bucket_r h_compareKeys_ok) (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_NoSyncReload h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Reload h_syscall_Getenv) _root_.Perennial.EtcdGrove.bbolt.DB.wp_page (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_w h_syscall_Getenv)
-
-theorem Tx.wp_allocate_f (h_DB_allocate : _root_.Perennial.EtcdGrove.bbolt.DB.allocate.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.allocate_f.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.allocate_f.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger h_DB_allocate _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncPageCount _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncPageAlloc
-
-theorem internal.freelist.Interface.wp_Write (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Write.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Write.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract (_root_.Perennial.EtcdGrove.bbolt.freelistCallees h_syscall_Getenv) I a h).freeCount) (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract (_root_.Perennial.EtcdGrove.bbolt.freelistCallees h_syscall_Getenv) I a h).freePageIds) _root_.Perennial.EtcdGrove.bbolt.wp_Mergepgids _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetFlags _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetCount _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeAdd
-
-theorem Tx.wp_commitFreelist (h_Bucket_Bucket_r : _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_r.spec (GF := GF) (hG := hG)) (h_DB_allocate : _root_.Perennial.EtcdGrove.bbolt.DB.allocate.spec (GF := GF) (hG := hG)) (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.commitFreelist.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.commitFreelist.wp_proof (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_allocate_f h_DB_allocate) (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_rollback_f h_Bucket_Bucket_r h_compareKeys_ok h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_EstimatedWritePageSize h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Write h_syscall_Getenv) _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetFreelist _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id
-
-theorem Tx.wp_Commit_err (h_Bucket_Bucket_r : _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_r.spec (GF := GF) (hG := hG)) (h_Bucket_spill : _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.spec (GF := GF) (hG := hG)) (h_DB_allocate : _root_.Perennial.EtcdGrove.bbolt.DB.allocate.spec (GF := GF) (hG := hG)) (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) (h_node_childIndex : _root_.Perennial.EtcdGrove.bbolt.node.childIndex.spec (GF := GF) (hG := hG)) (h_node_del : _root_.Perennial.EtcdGrove.bbolt.node.del.spec (GF := GF) (hG := hG)) (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.Commit_err.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.Commit_err.wp_proof' _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.Tx.wp_ID (_root_.Perennial.EtcdGrove.bbolt.Bucket.wp_rebalance h_node_childIndex h_node_del h_syscall_Getenv) h_Bucket_spill (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_rollback_f h_Bucket_Bucket_r h_compareKeys_ok h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_w h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_commitFreelist h_Bucket_Bucket_r h_DB_allocate h_compareKeys_ok h_syscall_Getenv) _root_.Perennial.EtcdGrove.bbolt.DB.wp_grow _root_.Perennial.EtcdGrove.bbolt.Tx.wp_write_ext _root_.Perennial.EtcdGrove.bbolt.Tx.wp_writeMeta _root_.Perennial.EtcdGrove.bbolt.DB.wp_page _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_GetRebalance _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncRebalanceTime _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncSpillTime _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncWriteTime _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Freelist _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetFreelist _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_SetRootPage (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Free h_syscall_Getenv)
-
-theorem wp_Open (h_Bucket_Bucket_r : _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_r.spec (GF := GF) (hG := hG)) (h_Bucket_spill : _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.spec (GF := GF) (hG := hG)) (h_DB_allocate : _root_.Perennial.EtcdGrove.bbolt.DB.allocate.spec (GF := GF) (hG := hG)) (h_Options_String : _root_.Perennial.EtcdGrove.bbolt.Options.String.spec (GF := GF) (hG := hG)) (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) (h_flock : _root_.Perennial.EtcdGrove.bbolt.flock.spec (GF := GF) (hG := hG)) (h_node_childIndex : _root_.Perennial.EtcdGrove.bbolt.node.childIndex.spec (GF := GF) (hG := hG)) (h_node_del : _root_.Perennial.EtcdGrove.bbolt.node.del.spec (GF := GF) (hG := hG)) (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Open.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Open.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.wp_OpenFileCreateS _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Name h_flock _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Stat _root_.Perennial.EtcdGrove.bbolt.os.fileStat.wp_Size _root_.Perennial.EtcdGrove.bbolt.DB.wp_needsInit _root_.Perennial.EtcdGrove.bbolt.DB.wp_init _root_.Perennial.EtcdGrove.bbolt.DB.wp_getPageSize_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked_own (_root_.Perennial.EtcdGrove.bbolt.DB.wp_loadFreelist_open h_Bucket_Bucket_r h_compareKeys_ok h_syscall_Getenv) _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncS _root_.Perennial.EtcdGrove.bbolt.DB.wp_poisonInvalidMeta (_root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_err h_Bucket_Bucket_r h_Bucket_spill h_DB_allocate h_compareKeys_ok h_node_childIndex h_node_del h_syscall_Getenv) _root_.Perennial.EtcdGrove.bbolt.DB.wp_CloseTok _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger h_Options_String _root_.Perennial.EtcdGrove.bbolt.fs.FileMode.wp_String
-
-theorem wp_OpenC (h_Bucket_Bucket_r : _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_r.spec (GF := GF) (hG := hG)) (h_Options_String : _root_.Perennial.EtcdGrove.bbolt.Options.String.spec (GF := GF) (hG := hG)) (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) (h_flock : _root_.Perennial.EtcdGrove.bbolt.flock.spec (GF := GF) (hG := hG)) (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Open.specC (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Open.wp_proofC _root_.Perennial.EtcdGrove.bbolt.os.wp_OpenFileCreateS _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Name h_flock _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Stat _root_.Perennial.EtcdGrove.bbolt.os.fileStat.wp_Size _root_.Perennial.EtcdGrove.bbolt.DB.wp_needsInit _root_.Perennial.EtcdGrove.bbolt.DB.wp_getPageSize_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked_ownB (_root_.Perennial.EtcdGrove.bbolt.DB.wp_loadFreelist_open h_Bucket_Bucket_r h_compareKeys_ok h_syscall_Getenv) _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncR _root_.Perennial.EtcdGrove.bbolt.DB.wp_poisonInvalidMeta_ownC _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncPz _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger h_Options_String _root_.Perennial.EtcdGrove.bbolt.fs.FileMode.wp_String
-
-theorem Spill.Bucket.wp_spillC (h_Spill_node_spill' : _root_.Perennial.EtcdGrove.bbolt.Spill.node.spill.spec' (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Spill.Bucket.spill.specC (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Spill.Bucket.spill.wp_child h_Spill_node_spill' _root_.Perennial.EtcdGrove.bbolt.node.wp_root _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_SetRootPage
-
-theorem Tx.wp_Bucket (h_Bucket_Bucket_r : _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_r.spec (GF := GF) (hG := hG)) (h_Bucket_Bucket_w : _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_w.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.Bucket.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.Bucket.wp_proof h_Bucket_Bucket_r h_Bucket_Bucket_w
-
-theorem Tx.wp_Commit (h_Bucket_Bucket_r : _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_r.spec (GF := GF) (hG := hG)) (h_Bucket_spill : _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.spec (GF := GF) (hG := hG)) (h_DB_allocate : _root_.Perennial.EtcdGrove.bbolt.DB.allocate.spec (GF := GF) (hG := hG)) (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) (h_node_childIndex : _root_.Perennial.EtcdGrove.bbolt.node.childIndex.spec (GF := GF) (hG := hG)) (h_node_del : _root_.Perennial.EtcdGrove.bbolt.node.del.spec (GF := GF) (hG := hG)) (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.Commit.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.Commit.wp_proof (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_err h_Bucket_Bucket_r h_Bucket_spill h_DB_allocate h_compareKeys_ok h_node_childIndex h_node_del h_syscall_Getenv)
-
-theorem Tx.wp_Rollback (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.Rollback.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.Rollback.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Rollback_r _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Rollback (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_w h_syscall_Getenv)
-
-theorem Tx.wp_allocate (h_DB_allocate : _root_.Perennial.EtcdGrove.bbolt.DB.allocate.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.allocate.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.allocate.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger h_DB_allocate _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncPageCount _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncPageAlloc
-
-theorem Tx.wp_rollback (h_Bucket_Bucket_r : _root_.Perennial.EtcdGrove.bbolt.Bucket.Bucket_r.spec (GF := GF) (hG := hG)) (h_compareKeys_ok : _root_.Perennial.EtcdGrove.bbolt.compareKeys_ok.spec (GF := GF) (hG := hG)) (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.Tx.rollback.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.rollback.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Freelist _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Rollback _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist (_root_.Perennial.EtcdGrove.bbolt.DB.wp_freepages h_Bucket_Bucket_r h_compareKeys_ok) (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_NoSyncReload h_syscall_Getenv) (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Reload h_syscall_Getenv) _root_.Perennial.EtcdGrove.bbolt.DB.wp_page (_root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_w h_syscall_Getenv)
-
-theorem internal.freelist.Interface.wp_Allocate (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Allocate.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Allocate.wp_proof (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_allocate (_root_.Perennial.EtcdGrove.bbolt.freelistCallees h_syscall_Getenv))
-
-theorem internal.freelist.hashMap.wp_FreeCount (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.FreeCount.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.FreeCount.wp_proof (_root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Verify h_syscall_Getenv) _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_hashmapFreeCountSlow
-
-theorem internal.freelist.hashMap.wp_freePageIds (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.freePageIds.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.freePageIds.wp_proof (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_FreeCount h_syscall_Getenv)
-
-theorem internal.freelist.hashMap.wp_Init (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.Init.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.Init.wp_proof _root_.Perennial.EtcdGrove.bbolt.sort.wp_SliceIsSorted _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_addSpan (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_freePageIds h_syscall_Getenv)
-
-theorem internal.freelist.hashMap.wp_mergeSpans (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.mergeSpans.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.mergeSpans.wp_proof (_root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Verify h_syscall_Getenv) _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_idsFromFreemaps _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_idsFromForwardMap _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_idsFromBackwardMap _root_.Perennial.EtcdGrove.bbolt.reflect.wp_DeepEqual_pgidSet _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_mergeWithExistingSpan
-
-theorem internal.freelist.shared.wp_Free (h_syscall_Getenv : _root_.Perennial.EtcdGrove.syscall.Getenv.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bbolt.internal.freelist.shared.Free.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.internal.freelist.shared.Free.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Overflow (_root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Verify h_syscall_Getenv)
-
-end links_pending
 
 end bbolt
 end EtcdGrove
