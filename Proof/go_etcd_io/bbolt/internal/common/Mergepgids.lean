@@ -143,7 +143,7 @@ theorem Mergepgids.wp_proof : Mergepgids.spec (GF := GF) (hG := hG) := by
   obtain ⟨Hk, Hls0, Hfs0, Hms, Hls, Hfs, Hle, Hperm⟩ := Hpure
   have Hsum := Hperm.length_eq
   simp only [List.length_append] at Hsum
-  rw [slice_prefix_len] at HMl
+  rw [bbolt_slice_prefix_len] at HMl
   simp only [slice.slice] at HJl
   obtain ⟨f0, hf0⟩ : ∃ f0, fs[0]? = some f0 := by
     cases fs with
@@ -214,7 +214,7 @@ theorem Mergepgids.wp_proof : Mergepgids.spec (GF := GF) (hG := hG) := by
   icases (ownSlice_split (k + n) dst _ junk k (a.len + b.len) ⟨Hk, by word, by word⟩).1 $$ Hjunk
     with ⟨Hj1, Hj2⟩
   wp_apply wp_slice_append_prefix dst k ms _ (slice.slice L w64 (W64 0) n) _ qL n
-    (slice_prefix_len L n) Hk (by word) $$ [HM Hj1 HL1] as ⟨HM, HL1⟩
+    (bbolt_slice_prefix_len L n) Hk (by word) $$ [HM Hj1 HL1] as ⟨HM, HL1⟩
   · iframe
   have Hstep := merge_step (sint.nat n) Hms Hls Hfs Hle hh0 hbelow
   wp_if_destruct

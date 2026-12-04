@@ -1,0 +1,21 @@
+=== RUN   TestBodiesMakeNoDirectory
+    f1_test.go:93: after saves: [0000000000000001.snap.db 0000000000000002.snap.db 0000000000000007.snap.db 0000000000000010.snap.db]
+    f1_test.go:97: after release below 7: [0000000000000007.snap.db 0000000000000010.snap.db]
+--- PASS: TestBodiesMakeNoDirectory (0.21s)
+=== RUN   TestRemoveOfDirectories
+    f1_test.go:126: RemoveMatchFile: remove file(s) [tmpFull] error
+    f1_test.go:126: RemoveMatchFile: <nil>
+    f1_test.go:126: RemoveMatchFile: <nil>
+    f1_test.go:130: ReleaseSnapDBs: <nil>
+    f1_test.go:132: directories left: [ABC.snap.db tmpFull]
+--- PASS: TestRemoveOfDirectories (0.01s)
+=== RUN   TestTouchDirectoryProbe
+    f1_test.go:146: TouchDirAll: open /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/axrev/mnt/f1-3965958358/member/snap/.touch: is a directory
+--- PASS: TestTouchDirectoryProbe (0.04s)
+=== RUN   TestMkdirAttackPanics
+    f1_test.go:177: panicked: tmpX survived the restart's cleanup
+--- PASS: TestMkdirAttackPanics (0.01s)
+=== RUN   TestSaveDBFromBesideTmpDirectory
+--- PASS: TestSaveDBFromBesideTmpDirectory (0.03s)
+PASS
+ok  	axrevf1/f1	0.318s

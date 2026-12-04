@@ -64,7 +64,7 @@ theorem wp_slice_append_in_place {st t : go.GoType} [st ↓u go.SliceType t]
     iapply (ownSlice_trivial_slice sl _ vs).1 $$ Hs
   · exfalso; apply Hif; word
 
-theorem slice_prefix_len (sl : GoSlice) (n : w64) : (slice.slice sl V (W64 0) n).len = n := by
+theorem bbolt_slice_prefix_len (sl : GoSlice) (n : w64) : (slice.slice sl V (W64 0) n).len = n := by
   simp only [slice.slice]; word
 
 /-- `wp_slice_append_in_place` for a prefix `dst[0:k]` of a slice, appending `n` elements
@@ -82,7 +82,7 @@ theorem wp_slice_append_prefix {st t : go.GoType} [st ↓u go.SliceType t]
         slice.slice dst V (W64 0) (k + n) ↦* (vs ++ vs') ∗ sl2 ↦*{dq} vs' }} := by
   subst hn
   iintro %Φ ⟨Hs, Hjunk, Hs2⟩ HΦ
-  have hl := slice_prefix_len (V := V) dst k
+  have hl := bbolt_slice_prefix_len (V := V) dst k
   have hss : slice.slice (slice.slice dst V (W64 0) k) V k (k + sl2.len) =
       slice.slice dst V k (k + sl2.len) := by
     rw [slice_slice dst (W64 0) k k (k + sl2.len) (by word)]

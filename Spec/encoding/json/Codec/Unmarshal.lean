@@ -12,7 +12,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Proof.encoding.json.Elems
+public import Proof.encoding.json.SliceElems
 
 @[expose] public section
 
@@ -40,7 +40,14 @@ And the element dispatch's pointer route (2026-12-04, `notes/json-model.md`): a 
 `p0`) where `*T` has the generated methods (`elemOk J F T`, at every `*T`) and `T` is a defined
 type: bytes that are not one valid JSON value are a syntax error with nothing changed; else `null`
 sets `*q` to nil, and any other value is decoded into `*q` (a new zero `T` if it is nil) by
-`*T`'s `JSONModelUnmarshal` (`ptrDec`, `ptrUnmarshalRet`). -/
+`*T`'s `JSONModelUnmarshal` (`ptrDec`, `ptrUnmarshalRet`).
+And its slice route (`.3`, 2026-12-04): into a **nil** `*[]*T` (`q`), `*T` as above with the scanner
+`jsoncodec.Scan`: bytes that are not one valid JSON value are a syntax error with `q` nil and the
+deposits back; `null` leaves `q` nil; a value that is not an array is an error with `q` nil; an
+array sets `*q` to a slice of one `*T` per element, each a new `T` decoded by `*T`'s
+`JSONModelUnmarshal` (one deposit per non-null element, `elemDecs`) or nil for `null`, the error nil
+exactly when every element decoded (`sliceUnmarshalRet`). Into a non-nil slice the model decodes
+into the old elements in place: not stated. -/
 abbrev Unmarshal.spec : Prop :=
   (∀ (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool → w64 × w64) (data : GoSlice)
       (dq : DFrac) (bs : List w8) (ptr : GoInterface) (Ψ : Bool → IProp GF),
@@ -58,7 +65,19 @@ abbrev Unmarshal.spec : Prop :=
       (App (App (Val (@! encoding.json.Unmarshal)) (Val #data))
         (Val #(interface.mkOk (go.PointerType (go.PointerType T)) #q)))
     {{ (err : GoInterface), RET #err; data ↦*{dq} bs ∗
-        ptrUnmarshalRet (V := V) J F T bs q p0 Ψ err }})
+        ptrUnmarshalRet (V := V) J F T bs q p0 Ψ err }}) ∧
+  (∀ (J : models_lab.jsoncodec.JsonCodec GF) {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V]
+      {T : go.GoType} [IntoValTyped (GF := GF) V T] (q : Loc) (data : GoSlice) (dq : DFrac)
+      (bs : List w8) (Ψ : List w8 → Loc → Bool → IProp GF),
+    go.typeSetContains (go.PointerType T) encoding.json.modelElem.ty = true →
+    go.identByName (go.PointerType T) = true →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.json ∗ elemOk J JsonScan.scanF T ∗
+        q ↦ (slice.nil : GoSlice) ∗ data ↦*{dq} bs ∗
+        elemDecs (V := V) J T ((arrElems bs).getD []) Ψ }}
+      (App (App (Val (@! encoding.json.Unmarshal)) (Val #data))
+        (Val #(interface.mkOk (go.PointerType (go.SliceType (go.PointerType T))) #q)))
+    {{ (err : GoInterface), RET #err; data ↦*{dq} bs ∗
+        sliceUnmarshalRet (V := V) J T bs q Ψ err }})
 
 end spec
 

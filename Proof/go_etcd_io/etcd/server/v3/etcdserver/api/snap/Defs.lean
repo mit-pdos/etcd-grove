@@ -181,11 +181,40 @@ proof can have created, or can create, a file under a non-canonical `.snap.db` n
 digits, uppercase hex) or a `tmp*` name there. So `ReleaseSnapDBs`'s removal of such entries and
 `SaveDBFrom`'s temporary file are steps on names only the invariant claims; and a second invariant over
 `sd` would need a second copy of the claim, so the directory's invariant is one per directory (M1). The
-claim's history `h` is free: the axioms that act on these names inside the invariant update it. -/
+claim's history `h` is free (the axioms that act on these names inside the invariant update it) but for one
+fact: **no entry of the claim but `.touch` is a directory, in any crash** (F1, 2026-12-04, coordinator-E's OK on
+#50 7402337024, the form of #50 7402686018; ledger 2026-12-04): at some committed bound `n` (`osCommitLb n`), every
+crash keeping the claim's entries below `n` (`backend.CrashLeaves`'s body, written out: the snapshot after the last
+kept entry writing the name, `valAfter`; what `RegionCrashed` concludes of a crash) leaves no such name a
+directory; with the claim's coherence (`HistCoh`, `K` all of them) the current entries are none. Not over every
+`K`: the extension may reuse a removed directory's inode, whose claim keeps that directory's old entries. `.touch`,
+the `TouchDirAll` probe's name, is left out: `RemoveMatchFile`'s matchers never remove it, and a probe of a
+`.touch` directory fails (`EISDIR`) without changing it. etcd never creates a directory inside `member/snap`:
+`SaveDBFrom` writes a temporary file and links it (`snap/db.go:39-98`), `ReleaseSnapDBs` only removes entries (it creates none)
+(`snap/snapshotter.go:45-72`), `bootstrapSnapshot`'s `TouchDirAll` probe writes and removes the file `.touch`
+(`fileutil.go`'s `IsDirWriteable`), and its `RemoveMatchFile` calls only remove. It is what lets
+`RemoveMatchFile`'s `os.Remove` of a non-canonical name be proved over this claim alone
+(`bootstrapSnapDirClean.spec`): an `rmdir` step needs a claim on the removed directory's own names, which no one
+holds. A first start establishes it by carving the fresh, empty directory (`bootSnap.snapDir_carve`: `TouchDirAll`
+committed every entry of the claim but `.touch`'s), a crash from the old generation's claim (`snapDir_crash.law`:
+a crash's fresh claim has no entries, `n = 0`). -/
 def snapDirOwn (p : w64 → GoString) : IProp GF :=
-  backend.onFs iprop(∃ (sd : GoString) (R : Fs.Roots) (J : Fs.Ino) (q qc : Qp) (h : Fs.NamesH),
+  backend.onFs iprop(∃ (sd : GoString) (R : Fs.Roots) (J : Fs.Ino) (q qc : Qp) (h : Fs.NamesH) (n : Nat),
     ⌜p = snapDBPath sd⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osPathS R sd (DFrac.own q) J ∗
-    Fs.osCallPerm (Fs.callKey R sd) qc ∗ Fs.osNames J (.except snapDirNames) (DFrac.own 1) h)
+    Fs.osCallPerm (Fs.callKey R sd) qc ∗ Fs.osNames J (.except snapDirNames) (DFrac.own 1) h ∗
+    Fs.osCommitLb n ∗
+    ⌜∀ (b : GoString), (Fs.NameSet.except snapDirNames).Mem b → b ≠ go!".touch" →
+      ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → ∀ J' : Fs.Ino, h.valAfter J K b ≠ some (.dir J')⌝)
+
+/-- **A new generation's right on the snapshot directory `sd`, before the crash law** (F1, 2026-12-04, etcd-grove-03's
+OK on #50 7402458574): `snapDirOwn`'s body at the crashed history `V`'s own claim on `sd`'s directory `J`
+(`namesOf V J`, nothing logged), without the no-directory fact, which only the old generation's claim and the crash
+give (`snapDir_crash_law_holds` turns this into `snapDirOwn`). -/
+def snapDirOwnRaw (sd : GoString) (J : Fs.Ino) (V : Fs.Hist) : IProp GF :=
+  backend.onFs iprop(∃ (R : Fs.Roots) (q qc : Qp),
+    Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osPathS R sd (DFrac.own q) J ∗
+    Fs.osCallPerm (Fs.callKey R sd) qc ∗
+    Fs.osNames J (.except snapDirNames) (DFrac.own 1) (Fs.namesOf V J (.except snapDirNames)))
 
 instance isSnapshotter_persistent (ss : Loc) (sd : GoString) :
     Persistent (isSnapshotter (GF := GF) ss sd) := by
