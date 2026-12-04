@@ -9,6 +9,7 @@ public import Net.Spec.models_lab.jsoncodec.At
 public import Net.Spec.models_lab.jsoncodec.ValueEnd
 public import Net.Spec.models_lab.jsoncodec.Digits
 public import Net.Proof.models_lab.jsoncodec.DecBase
+public import Net.Proof.models_lab.jsoncodec.Scan.Bounds
 
 @[expose] public section
 
@@ -36,48 +37,67 @@ set_option maxHeartbeats 2000000
 
 theorem Uint.wp_proof (wp_At : At.spec (GF := GF) (hG := hG)) (wp_ValueEnd : ValueEnd.spec (GF := GF) (hG := hG)) (wp_Digits : Digits.spec (GF := GF) (hG := hG)) :
     Uint.spec (GF := GF) (hG := hG) := by
-  intro b dq bs i mx n c rest hc hb hn
+  intro b dq bs i mx c hmx hi hc hdone
+  obtain ⟨j, hj⟩ : ∃ j, JsonScan.skipEnd bs (uint.nat i) = j := ⟨_, rfl⟩
+  rw [hj] at hc hdone ⊢
+  obtain ⟨n, hnd⟩ : ∃ n, (JsonScan.scanL (bs.drop j) true).2 = n := ⟨_, rfl⟩
+  rw [hnd]
   wp_start as Hs
   ihave %Hlen := ownSlice_len $$ Hs
   have hl63 := len_lt b bs Hlen
-  have hlen : uint.nat i + (JsonScan.decN n).length + 1 ≤ bs.length := by
-    have := congrArg List.length hb; simp at this; omega
-  obtain ⟨d, ds, hdn⟩ : ∃ d ds, JsonScan.decN n = d :: ds := by
-    cases h : JsonScan.decN n with
-    | nil => exact absurd h (JsonScan.decN_ne_nil n)
-    | cons d ds => exact ⟨d, ds, rfl⟩
-  have hdd : JsonScan.isDig d = true := JsonScan.decN_digits n d (by rw [hdn]; simp)
-  have h0 : bs[uint.nat i]? = some d := by
-    have := congrArg (fun l => l[0]?) hb; simp only [List.getElem?_drop] at this; simpa [hdn] using this
-  have hsk : JsonScan.skipEnd bs (uint.nat i) = uint.nat i :=
-    skipEnd_ns' bs _ d h0 (JsonScan.isDig_ne d hdd).1
+  have hjlt : j < bs.length := by
+    rcases Nat.lt_or_ge j bs.length with h | h
+    · exact h
+    · rw [List.getElem?_eq_none h] at hc; cases hc
+  have hjw : uint.nat (W64 (j : Int)) = j := by word
+  have hle := JsonScan.scanL_le (bs.drop j) true
+  simp only [List.length_drop, hnd] at hle
   simp only [models_lab.jsoncodec.Set', models_lab.jsoncodec.Keep,
     models_lab.jsoncodec.TypeErr]
   wp_auto
-  wp_apply (wp_At b dq bs i d (by omega) (by rw [hsk]; exact h0)) $$ Hs as Hs
-  rw [hsk, show W64 ((uint.nat i : Nat) : Int) = i by word]
-  have hsc : JsonScan.scanL (bs.drop (uint.nat i)) true = (0, (JsonScan.decN n).length) := by
-    rw [hb]; exact JsonScan.scanL_num n c rest hc
-  wp_apply (wp_ValueEnd b dq bs i (by omega) (by rw [hsc])) $$ Hs as Hs
-  rw [hsc]
-  simp only
-  have hd110 : d ≠ W8 110 := by
-    intro h; subst h; exact absurd hdd (by decide)
-  simp only [hd110, decide_false]
-  wp_auto
-  wp_apply wp_isDigit d
-  simp only [hdd]
-  wp_auto
-  have hdg : (bs.drop (uint.nat i)).take
-      (uint.nat (W64 ((uint.nat i + (JsonScan.decN n).length : Nat) : Int)) - uint.nat i) =
-      JsonScan.decN n := by
-    rw [show uint.nat (W64 ((uint.nat i + (JsonScan.decN n).length : Nat) : Int)) - uint.nat i =
-      (JsonScan.decN n).length by word, hb]
-    simp
-  wp_apply (wp_Digits b dq bs i _ mx (by rw [hdn] at hlen ⊢; simp at hlen ⊢; word) (by word)
-    (by rw [hdg]; exact JsonScan.decN_digits n) (by rw [hdg, JsonScan.valD_decN]; exact hn)) $$ Hs as Hs
-  rw [hdg, JsonScan.valD_decN]
-  iapply HΦ; iexact Hs
+  wp_apply (wp_At b dq bs i c hi (by rw [hj]; exact hc)) $$ Hs as Hs
+  rw [hj]
+  wp_apply (wp_ValueEnd b dq bs (W64 (j : Int)) (by rw [hjw]; omega) (by rw [hjw]; exact hdone)) $$ Hs as Hs
+  rw [hjw, hnd]
+  by_cases hn : c = W8 110
+  · have hr : uintRes c ((bs.drop j).take n) (uint.nat mx) = (0, 1) := by
+      simp only [uintRes, hn, ↓reduceIte]
+    rw [hr]
+    simp only [hn, _root_.decide_true, show ((0 : Nat) : Int) = 0 from rfl, show ((1 : Nat) : Int) = 1 from rfl, show ((2 : Nat) : Int) = 2 from rfl]
+    wp_auto
+    iapply HΦ; iexact Hs
+  · simp only [hn, _root_.decide_false]
+    wp_auto
+    wp_apply wp_isDigit c
+    by_cases hd : JsonScan.isDig c = true
+    · simp only [hd]
+      wp_auto
+      wp_apply (wp_Digits b dq bs (W64 (j : Int)) (W64 ((j + n : Nat) : Int)) mx (Or.inl hmx) (by word)) $$ Hs as Hs
+      rw [hjw, show uint.nat (W64 ((j + n : Nat) : Int)) - j = n by word]
+      cases hdt : digitsT ((bs.drop j).take n) (uint.nat mx) with
+      | none =>
+        try simp only
+        have hr : uintRes c ((bs.drop j).take n) (uint.nat mx) = (0, 2) := by
+          simp only [uintRes, hn, hd, hdt, ↓reduceIte]
+        rw [hr]
+        simp only [show ((0 : Nat) : Int) = 0 from rfl, show ((1 : Nat) : Int) = 1 from rfl, show ((2 : Nat) : Int) = 2 from rfl]
+        wp_auto
+        iapply HΦ; iexact Hs
+      | some x =>
+        try simp only
+        have hr : uintRes c ((bs.drop j).take n) (uint.nat mx) = (x, 0) := by
+          simp only [uintRes, hn, hd, hdt, ↓reduceIte]
+        rw [hr]
+        simp only [show ((0 : Nat) : Int) = 0 from rfl, show ((1 : Nat) : Int) = 1 from rfl, show ((2 : Nat) : Int) = 2 from rfl]
+        wp_auto
+        iapply HΦ; iexact Hs
+    · have hr : uintRes c ((bs.drop j).take n) (uint.nat mx) = (0, 2) := by
+        simp only [uintRes, hn, hd, Bool.false_eq_true, ↓reduceIte]
+      rw [hr]
+      simp only [Bool.not_eq_true] at hd
+      simp only [hd, show ((0 : Nat) : Int) = 0 from rfl, show ((1 : Nat) : Int) = 1 from rfl, show ((2 : Nat) : Int) = 2 from rfl]
+      wp_auto
+      iapply HΦ; iexact Hs
 end proof
 
 end models_lab.jsoncodec

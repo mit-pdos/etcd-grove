@@ -42,6 +42,8 @@ public import Net.Proof.models_lab.jsoncodec.Uint
 public import Net.Proof.models_lab.jsoncodec.QuotedUint
 public import Net.Proof.models_lab.jsoncodec.String
 public import Net.Proof.models_lab.jsoncodec.Bool
+public import Net.Proof.models_lab.jsoncodec.FoldEq
+public import Perennial.Proof.strings.Link
 
 @[expose] public section
 
@@ -176,7 +178,7 @@ theorem jsoncodec.QuotedUint.wp [jsoncodec.Assumptions] :
 
 theorem jsoncodec.String.wp [jsoncodec.Assumptions] :
     jsoncodec.String.spec (GF := GF) (hG := hG) :=
-  jsoncodec.String.wp_proof jsoncodec.At.wp jsoncodec.Str.wp
+  jsoncodec.String.wp_proof jsoncodec.At.wp jsoncodec.Str.wp jsoncodec.ValueEnd.wp
 
 theorem jsoncodec.Bool.wp [jsoncodec.Assumptions] :
     jsoncodec.Bool.spec (GF := GF) (hG := hG) :=
@@ -203,6 +205,11 @@ theorem jsoncodec.AppendCompact.wp [jsoncodec.Assumptions] :
     jsoncodec.AppendCompact.spec (GF := GF) (hG := hG) :=
   jsoncodec.AppendCompact.wp_proof jsoncodec.Valid.wp jsoncodec.IsSpace.wp_proof
     jsoncodec.htmlByte.wp
+
+-- (json-member, 2026-12-04) `FoldEq`, over Perennial's `strings.EqualFold`
+theorem jsoncodec.FoldEq.wp [jsoncodec.Assumptions] :
+    jsoncodec.FoldEq.spec (GF := GF) (hG := hG) :=
+  jsoncodec.FoldEq.wp_proof strings.wp_EqualFold
 
 end results
 

@@ -10,6 +10,7 @@ public import Net.Spec.models_lab.jsoncodec.Empty
 public import Net.Spec.models_lab.jsoncodec.Next
 public import Net.Spec.models_lab.jsoncodec.String
 public import Net.Proof.models_lab.jsoncodec.DecBase
+public import Net.Proof.models_lab.jsoncodec.DecPlain
 
 @[expose] public section
 
@@ -155,7 +156,7 @@ theorem membership.jdec_S_string.wp_proof
         simp only [List.length_cons, List.length_append] at this
         by_cases hr : rem' = [] <;>
           simp only [hr, ↓reduceIte, List.length_nil, List.length_cons] at this ⊢ <;> omega
-      wp_apply (wp_String b dq bs kw r0 _ hr0 hsep) $$ Hb as Hb
+      wp_apply (models_lab.jsoncodec.String.spec_plain wp_String b dq bs kw r0 _ hr0 hsep) $$ Hb as Hb
       try wp_auto
       have hn : sint.Z (s1.len - W64 1) = (done.length : Int) := by
         simp only [List.length_append, List.length_singleton] at Hs1len; word
