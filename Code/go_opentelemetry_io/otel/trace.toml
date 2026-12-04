@@ -6,6 +6,10 @@
 # `noopSpan` that `trace.isSpan` names) and the key it reads (2026-11-20, prove-protootel).
 translate = ["!*", "WithAttributes", "SpanFromContext", "currentSpanKey", "noopSpanInstance",
   "noopSpan.End", "noopSpan.AddEvent", "noopSpan.RecordError",
+  # (isspan, 2026-12-04, #81) the methods otelgrpc's `HandleRPC` calls on the context's span
+  # (`span.IsRecording()`, `span.SetAttributes(...)`, `span.SetStatus(...)`), which `trace.isSpan` now
+  # names too, so that its no-op span is proved to be one.
+  "noopSpan.IsRecording", "noopSpan.SetAttributes", "noopSpan.SetStatus",
   # (prove-otel4, 2026-11-21) the initializers of `tracerProviderInstance` and `autoInstEnabled`
   # (`new`) and of the `start`/`ended` func literals (until then `opaqueInitsOk`). Not yet:
   # `maxSpan = newSpanLimits()`, which goose's guard refuses (modelcheck R4: a call returning a

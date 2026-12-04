@@ -3,10 +3,14 @@ package jsoncodec
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"math/rand"
+	"reflect"
 	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"models.lab/internal/stuck"
@@ -307,9 +311,10 @@ func TestScalars(t *testing.T) {
 			err := json.Unmarshal(data, &p)
 			var x string
 			var st, k uint64
-			if escaped(t, "string", v, err, func() { x, st, k = String(data, pos) }) {
-				check(t, "string", v, err, p.A == "q", p.A == x, st, k, data)
+			if !escaped(t, "string", v, err, func() { x, st, k = String(data, pos) }) {
+				t.Errorf("string from %s: blocked (real: %v)", v, err)
 			}
+			check(t, "string", v, err, p.A == "q", p.A == x, st, k, data)
 		}
 		{
 			p := struct{ A bool }{A: true}
@@ -354,7 +359,8 @@ func check(t *testing.T, ty, v string, err error, kept, same bool, st, k uint64,
 	}
 }
 
-// TestFold: FoldEq is ASCII case folding (encoding/json's key match within the plain subset).
+// TestFold: FoldEq is encoding/json's case-insensitive key match (ASCII names; TestKeyMatch has
+// the rest).
 func TestFold(t *testing.T) {
 	type S struct {
 		A uint64 `json:"view_num"`
@@ -397,4 +403,216 @@ func TestNesting(t *testing.T) {
 	if n < 200 {
 		t.Fatalf("only %d valid texts", n)
 	}
+}
+
+// strPieces: the pieces TestStrDecode builds a string's contents from: plain ASCII, every escape
+// of JSON (\" \\ \/ \b \f \n \r \t, \u in either case), \u escapes of control and non-ASCII
+// characters, of surrogates (paired, unpaired, reversed, a high one before a non-surrogate
+// escape), raw valid UTF-8 (2, 3 and 4 bytes, U+2028, U+FFFD) and invalid UTF-8 (a stray
+// continuation byte, a truncated sequence, an overlong form, an encoded surrogate, above U+10FFFF).
+var strPieces = esc([]string{"a", "Z", "~", " ", "<", "&", "\x7f", `\"`, `\\`, `\/`, `\b`, `\f`, `\n`,
+	`\r`, `\t`, "%u0041", "%u00e9", "%u00E9", "%u0000", "%u001f", "%u007f", "%u0080", "%u07ff",
+	"%u0800", "%u20ac", "%u2028", "%ufffd", "%uFFFF", "%ud83d%ude00", "%uD83D%uDE00", "%udbff%udfff",
+	"%ud800%udc00", "%ud83d", "%ude00", "%udc00%ud800", "%ud83d%u0041", "%ud83d%ud83d", "%ud83dx",
+	"%u005c", "%u0022", "\xc3\xa9", "\xe2\x82\xac", "\U0001f600", "\xe2\x80\xa8", "\xef\xbf\xbd", "\U0010ffff", "\xff",
+	"\x80", "\xc3", "\xe2\x80", "\xf0\x9f\x98", "\xed\xa0\x80", "\xc0\xaf", "\xf4\x90\x80\x80", "\xf8"})
+
+// esc writes each "%u" of ps as a JSON \u escape's backslash and u.
+func esc(ps []string) []string {
+	for i := range ps {
+		ps[i] = strings.ReplaceAll(ps[i], "%u", "\\u")
+	}
+	return ps
+}
+
+// strDecode decodes the JSON string s with the model's Str (and String, inside an object) and with
+// real encoding/json, failing on a difference (or if the model blocks or panics).
+func strDecode(t *testing.T, s string) {
+	t.Helper()
+	b := []byte(s)
+	var want string
+	if err := json.Unmarshal(b, &want); err != nil {
+		t.Fatalf("real Unmarshal(%q): %v", s, err)
+	}
+	var got string
+	var end uint64
+	if o, p := stuck.Run(func() { got, end = Str(b, 0) }); o != stuck.Returned {
+		t.Fatalf("Str(%q): %v %v (real %q)", s, o, p, want)
+	}
+	if got != want || end != uint64(len(b)) {
+		t.Fatalf("Str(%q) = %q %d, real %q", s, got, end, want)
+	}
+	data := []byte(`{"a": ` + s + ` }`)
+	var x string
+	var st, k uint64
+	if o, p := stuck.Run(func() { x, st, k = String(data, 5) }); o != stuck.Returned {
+		t.Fatalf("String(%q): %v %v", s, o, p)
+	}
+	if x != want || st != Set || k != uint64(len(data)-2) {
+		t.Fatalf("String(%q) = %q %d %d, real %q", s, x, st, k, want)
+	}
+}
+
+// TestStrDecode: Str (and String) decode every JSON string as real encoding/json does: each piece
+// of strPieces alone and every pair of them, every string of one byte from 0x20 up, every
+// \uXXXX and every surrogate pair of a high surrogate with the low ones around the bounds, and
+// random strings of the pieces.
+func TestStrDecode(t *testing.T) {
+	strDecode(t, `""`)
+	for _, p := range strPieces {
+		strDecode(t, `"`+p+`"`)
+		for _, q := range strPieces {
+			strDecode(t, `"`+p+q+`"`)
+		}
+	}
+	for c := 0x20; c < 256; c++ {
+		if c != '"' && c != '\\' {
+			strDecode(t, `"`+string([]byte{byte(c)})+`"`)
+		}
+	}
+	for v := 0; v < 0x10000; v++ {
+		strDecode(t, fmt.Sprintf(`"\u%04x"`, v))
+	}
+	for _, lo := range []int{0x0000, 0x0041, 0xd7ff, 0xd800, 0xdbff, 0xdc00, 0xdc01, 0xdfff, 0xe000, 0xffff} {
+		for hi := 0xd700; hi < 0xe100; hi++ {
+			strDecode(t, fmt.Sprintf(`"\u%04x\u%04X"`, hi, lo))
+		}
+	}
+	r := rand.New(rand.NewSource(8))
+	for it := 0; it < 200000; it++ {
+		var sb strings.Builder
+		sb.WriteByte('"')
+		for i := r.Intn(10); i > 0; i-- {
+			sb.WriteString(strPieces[r.Intn(len(strPieces))])
+		}
+		sb.WriteByte('"')
+		strDecode(t, sb.String())
+	}
+}
+
+// keyT: fields whose names exercise encoding/json's key matching: names equal but for case, ASCII
+// and non-ASCII names, delimiters, and Unicode fold sets of more than two runes (K k U+212A, S s
+// U+017F, Σ σ ς, Ǆ ǅ ǆ).
+type keyT struct {
+	F0  int `json:"name"`
+	F1  int `json:"NAME"`
+	F2  int `json:"Name"`
+	F3  int `json:"k"`
+	F4  int `json:"ſx"`
+	F5  int `json:"a_b"`
+	F6  int `json:"a-b"`
+	F7  int `json:"üx"`
+	F8  int `json:"σς"`
+	F9  int `json:"ǅ"`
+	F10 int `json:"é/é"`
+	F11 int `json:"x\U0001f600"`
+	F12 int `json:"ab"`
+}
+
+var keyNames = []string{"name", "NAME", "Name", "k", "ſx", "a_b", "a-b", "üx", "σς", "ǅ", "é/é", "x\U0001f600", "ab"}
+
+// keyField: the field of keyT that real encoding/json sets for member key k (written as the JSON
+// string k), or -1; and the field the generated decoders' match picks with the model's Member,
+// == and FoldEq (exact first, then the first field, in order, whose name FoldEq the key).
+func keyField(t *testing.T, k string) (real int, model int) {
+	t.Helper()
+	data := []byte(`{` + k + `:1}`)
+	var v keyT
+	if err := json.Unmarshal(data, &v); err != nil {
+		t.Fatalf("real Unmarshal(%s): %v", data, err)
+	}
+	rv := reflect.ValueOf(v)
+	real = -1
+	for f := 0; f < rv.NumField(); f++ {
+		if rv.Field(f).Int() == 1 {
+			real = f
+		}
+	}
+	var key string
+	var e uint64
+	if o, p := stuck.Run(func() { key, e = Member(data, 1) }); o != stuck.Returned {
+		t.Fatalf("Member(%s): %v %v", data, o, p)
+	}
+	if e != uint64(len(data)-2) {
+		t.Fatalf("Member(%s): end %d", data, e)
+	}
+	model = -1
+	for f, n := range keyNames {
+		if key == n {
+			return real, f
+		}
+	}
+	for f, n := range keyNames {
+		if FoldEq(key, n) {
+			return real, f
+		}
+	}
+	return real, model
+}
+
+// TestKeyMatch: a member's key (Member) matches keyT's fields (exact, then FoldEq) as real
+// encoding/json matches them: the names themselves, each with its runes in every case of their
+// fold set and written raw or as \u escapes (surrogate pairs above U+FFFF) at random, and random
+// keys of strPieces.
+func TestKeyMatch(t *testing.T) {
+	var zero keyT
+	if w, _ := json.Marshal(zero); !strings.Contains(string(w), "\"x\U0001f600\"") {
+		t.Fatalf("keyT's tags: %s", w)
+	}
+	orbit := func(c rune) []rune {
+		o := []rune{c}
+		for x := unicode.SimpleFold(c); x != c; x = unicode.SimpleFold(x) {
+			o = append(o, x)
+		}
+		return o
+	}
+	r := rand.New(rand.NewSource(9))
+	n, matched := 0, 0
+	try := func(k string) {
+		real, model := keyField(t, k)
+		if real != model {
+			t.Fatalf("key %s: model field %d, real %d", k, model, real)
+		}
+		n++
+		if real >= 0 {
+			matched++
+		}
+	}
+	for _, name := range keyNames {
+		try(`"` + name + `"`)
+		for it := 0; it < 3000; it++ {
+			var sb strings.Builder
+			sb.WriteByte('"')
+			for _, c := range name {
+				o := orbit(c)
+				x := o[r.Intn(len(o))]
+				switch r.Intn(3) {
+				case 0:
+					if x >= 0x10000 {
+						h, l := utf16.EncodeRune(x)
+						fmt.Fprintf(&sb, `\u%04x\u%04X`, h, l)
+					} else {
+						fmt.Fprintf(&sb, `\u%04x`, x)
+					}
+				default:
+					sb.WriteRune(x)
+				}
+			}
+			if r.Intn(20) == 0 {
+				sb.WriteString(strPieces[r.Intn(len(strPieces))])
+			}
+			sb.WriteByte('"')
+			try(sb.String())
+		}
+	}
+	for it := 0; it < 50000; it++ {
+		var sb strings.Builder
+		sb.WriteByte('"')
+		for i := r.Intn(4); i > 0; i-- {
+			sb.WriteString(strPieces[r.Intn(len(strPieces))])
+		}
+		sb.WriteByte('"')
+		try(sb.String())
+	}
+	t.Logf("keys %d, matching a field %d", n, matched)
 }

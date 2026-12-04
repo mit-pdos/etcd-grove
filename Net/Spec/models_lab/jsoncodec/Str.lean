@@ -1,15 +1,17 @@
 /-
-`jsoncodec.Str(b, i)` on a plain string at `i` (`"`, bytes `okB`, `"`): its contents and the
-index after it. A spec at the inputs the generated decoders
-meet (valid JSON), so it implies safety there. Proved in `Net/Proof/models_lab/jsoncodec/Str.lean`;
-Ported from dsverify-lab's `wp_Str` (`examples/vr/proof/VsrProof/Proof/jsoncodec/GoDec.lean`,
-lab master 915f964).
+`jsoncodec.Str(b, i)` at any `i` in `b` (the opening quote of a string, where the decoders call
+it): the string's decoded contents, `unqFrom bs (i+1)` (real encoding/json's decoding: escapes,
+surrogate pairs, U+FFFD for an unpaired surrogate and for each byte of invalid UTF-8; the claim is
+the Go code's, `Unquote.lean`), and the index after its closing quote, `unqEnd bs (i+1) + 1`: for
+every input, no stuck point. A plain string's contents are its bytes (`unq_okB`). Proved in
+`Net/Proof/models_lab/jsoncodec/Str.lean`; until 2026-12-04 a spec of plain strings only (the
+decoder was stuck on an escape or a non-ASCII byte), ported from dsverify-lab's `wp_Str`
+(`examples/vr/proof/VsrProof/Proof/jsoncodec/GoDec.lean`, lab master 915f964).
 -/
 module
 
 public import Net.Proof.models_lab.jsoncodec.Base
-public import Net.Proof.models_lab.jsoncodec.Scan.Lits
-public import Net.Proof.models_lab.jsoncodec.Scan.Idx
+public import Net.Proof.models_lab.jsoncodec.Unquote
 
 @[expose] public section
 
@@ -29,12 +31,11 @@ variable [package_sem' : models_lab.jsoncodec.Assumptions]
 
 /-- See the file header. -/
 abbrev Str.spec : Prop :=
-  ∀ (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (s rest : List w8)
-    (hs : ∀ c ∈ s, JsonScan.okB c) (hb : bs.drop (uint.nat i + 1) = s ++ 34#8 :: rest)
-    (hi : uint.nat i < bs.length),
+  ∀ (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64), uint.nat i < bs.length →
   {{ (b ↦*{dq} bs : IProp GF) }}
     (App (App (Val (@! models_lab.jsoncodec.Str)) (Val #b)) (Val #i))
-  {{ RET (PairV #s #(W64 ((uint.nat i + 1 + s.length + 1 : Nat) : Int))); b ↦*{dq} bs }}
+  {{ RET (PairV #(unqFrom bs (uint.nat i + 1))
+        #(W64 ((unqEnd bs (uint.nat i + 1) + 1 : Nat) : Int))); b ↦*{dq} bs }}
 
 end spec
 
