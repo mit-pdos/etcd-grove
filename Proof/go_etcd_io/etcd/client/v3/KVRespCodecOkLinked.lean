@@ -11,6 +11,8 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbPutResponseCodecOkLink
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDeleteRangeResponseCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompactionResponseCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreeze
+public import Proof.go_etcd_io.etcd.client.v3.RangeRespCodec
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeResponseCodecOkLinked
 
 @[expose] public section
 
@@ -46,12 +48,17 @@ theorem pbCompactionResponseU_codecOkE :
     (pbCompactionResponseU (GF := GF)).CodecOkE compactRespRepEnc :=
   ProtoMsg.codecOkE_of pbCompactRespC_codecOk_linked pbCompactRespC_ownedOk_linked (pbCompactionResponseU_codecAt (fun l c => compactRespOwnC_freeze l c ⊤))
 
+/-- **`pbRangeResponse`, restated, is protobuf's codec** (closed: its received message is owned). -/
+theorem pbRangeResponseU_codecOkE : (pbRangeResponseU (GF := GF)).CodecOkE rangeRespRepEnc :=
+  ProtoMsg.codecOkE_of pbRangeRespC_codecOk_linked pbRangeRespC_ownedOk_linked pbRangeResponseU_codecAt
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbPutResponseU_codecOkE
 #print axioms pbDeleteRangeResponseU_codecOkE
 #print axioms pbCompactionResponseU_codecOkE
+#print axioms pbRangeResponseU_codecOkE
 
 end EtcdGrove
 end Perennial
