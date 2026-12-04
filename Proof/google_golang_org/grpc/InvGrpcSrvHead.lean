@@ -7,10 +7,14 @@ vocabulary of their specs, over `InvGrpcSrvConn.lean`'s served connection. Inter
 * `srvAbortFields http csub c m`: the trailers-only response `writeEarlyAbort` writes for a stream it
   does not dispatch (`:status` the HTTP status, the stream's `content-type`, `grpc-status`,
   `grpc-message`), for a status with no details.
+* `srvFrameUpd_reset_free`: a reset of a code other than `REFUSED_STREAM` needs no update from the
+  caller (its fact is vacuous), as the timer's `CANCEL` and the `PROTOCOL_ERROR` resets of
+  `operateHeaders` and the `STREAM_CLOSED` reset of `HandleStreams`.
 -/
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcSrvConn
+import all Proof.google_golang_org.grpc.InvGrpcCallLib
 
 @[expose] public section
 
@@ -41,6 +45,26 @@ def srvAbortFields (http : w32) (csub : GoString) (c : w32) (m : GoString) :
    google_golang_org.grpc.headerField.mk go!"content-type" (grpcHdr.contentTypeOf csub),
    google_golang_org.grpc.headerField.mk go!"grpc-status" (srvCodeStr c),
    google_golang_org.grpc.headerField.mk go!"grpc-message" (grpcHdr.grpcMsgEnc m)]
+
+/-- **A reset of a code other than `REFUSED_STREAM` needs nothing** (its fact, `srvFrameOkAt`, is
+vacuous, and it pushes no response). -/
+theorem srvFrameUpd_reset_free (Svc : GrpcSvc GF) (sc : SrvConn) (γ : SrvConnNames) (c : Nat)
+    (hc : c ≠ errCodeRefusedStream) : ⊢ srvFrameUpd Svc sc γ (.reset c) (iprop(True) : IProp GF) := by
+  unfold srvFrameUpd
+  iintro %o %dn %_ Hdn
+  imodintro
+  isplitl []
+  · cases o with
+    | none => simp only [srvFrameOkOpt]; itrivial
+    | some j =>
+      simp only [srvFrameOkOpt, srvFrameOkAt]
+      imodintro
+      iintro %h
+      exact absurd h hc
+  isplitl [Hdn]
+  · simp only [srvDataCount, Nat.add_zero]
+    iexact Hdn
+  itrivial
 
 end defs
 
