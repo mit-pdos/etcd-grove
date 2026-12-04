@@ -1,7 +1,10 @@
 # (W1, 2026-11-26) Types and names only but `NewCombinedHandler`, with its body (no handler: `nil`; one:
 # it; more: a `*combinedHandler` holding them): what `grpc.NewServer` calls for the server's stats
 # handler. `combinedHandler`'s methods (called by the server's `Serve`) are names only.
-translate = ["!*", "NewCombinedHandler"]
+# (grpc-sa4, 2026-12-04, #81 D2 §1) `combinedHandler`'s four methods with their bodies: the server's
+# stats handler with two or more handlers, proved to keep `grpcStatsHandlerOk` (`InvGrpcStatsCombined`).
+translate = ["!*", "NewCombinedHandler", "combinedHandler.TagRPC", "combinedHandler.HandleRPC",
+  "combinedHandler.TagConn", "combinedHandler.HandleConn"]
 imports = ["!*", "context", "google.golang.org/grpc/stats"]
 
 # translate the definitions of all type declarations goose supports

@@ -21,7 +21,6 @@ axiom grpc.ClientConn.NewStream.wp_proof
 axiom grpc.Server.Serve.wp_proof
 axiom grpcProtoCodec
 axiom grpcSrvAtLis
-axiom grpcStatsHandlerOk
 axiom pbStringValueRT_repReg
 axiom pbStringValueST_repReg
 axiom pbStringValueST_reqReg

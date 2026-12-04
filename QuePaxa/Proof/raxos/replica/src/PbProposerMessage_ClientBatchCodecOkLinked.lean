@@ -60,15 +60,19 @@ theorem QpxProposerMessage_ClientBatch.wp_PbModelAppend : QpxProposerMessage_Cli
     AppendString.wp ValidString.wp
 
 open models_lab.pbcodec in
+theorem QpxProposerMessage_ClientBatch.wp_PbModelDecode : QpxProposerMessage_ClientBatch.PbModelDecode.spec (GF := GF) (hG := hG) :=
+  QpxProposerMessage_ClientBatch.PbModelDecode.wp_proof ConsumeFieldTag.wp
+    (QpxProposerMessage_ClientBatch.PbModelDecodeField.wp_proof ConsumeBytes.wp SkipField.wp AppendTag.wp
+      QpxProposerMessage_ClientBatch_SingleMessage.wp_PbModelDecode ConsumeVarint.wp ValidUTF8.wp)
+
 theorem QpxProposerMessage_ClientBatch.wp_PbModelUnmarshal : QpxProposerMessage_ClientBatch.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=
-  QpxProposerMessage_ClientBatch.PbModelUnmarshal.wp_proof
-    (QpxProposerMessage_ClientBatch.PbModelDecode.wp_proof ConsumeFieldTag.wp
-      (QpxProposerMessage_ClientBatch.PbModelDecodeField.wp_proof ConsumeBytes.wp SkipField.wp AppendTag.wp
-        QpxProposerMessage_ClientBatch_SingleMessage.wp_PbModelDecode ConsumeVarint.wp ValidUTF8.wp))
+  QpxProposerMessage_ClientBatch.PbModelUnmarshal.wp_proof QpxProposerMessage_ClientBatch.wp_PbModelDecode
+
+theorem QpxProposerMessage_ClientBatch.wp_PbModelMergeFrom : QpxProposerMessage_ClientBatch.PbModelMergeFrom.spec (GF := GF) (hG := hG) :=
+  QpxProposerMessage_ClientBatch.PbModelMergeFrom.wp_proof QpxProposerMessage_ClientBatch_SingleMessage.PbModelMergeFrom.wp_proof
 
 theorem QpxProposerMessage_ClientBatch.wp_PbModelClone : QpxProposerMessage_ClientBatch.PbModelClone.spec (GF := GF) (hG := hG) :=
-  QpxProposerMessage_ClientBatch.PbModelClone.wp_proof
-    (QpxProposerMessage_ClientBatch.PbModelMergeFrom.wp_proof QpxProposerMessage_ClientBatch_SingleMessage.PbModelMergeFrom.wp_proof)
+  QpxProposerMessage_ClientBatch.PbModelClone.wp_proof QpxProposerMessage_ClientBatch.wp_PbModelMergeFrom
 
 /-- **`raxos.replica.src.ProposerMessage_ClientBatch`'s generated methods meet `PbCodecOk`**, over their linked proofs. -/
 theorem pbQpPmBatchC_codecOk_linked : PbCodecOk (pbQpPmBatchC (GF := GF)) :=

@@ -330,6 +330,13 @@ if (cd examples && GOWORK=off gotest -run '^(TestWireVectors|TestMessageWireVect
 else
   echo "wirevectors: FAILED"; tail -10 "$tmp/wirevec.log"; fail=1
 fi
+# QuePaxa's hand-written Consensus schemas (QuePaxa/Proof/raxos/replica/src/PbConsensusSchema.lean, #37 S4)
+# against the registered descriptors, so that schema drift fails (its own Go module)
+if (cd examples/dsverify/quepaxa && GOWORK=off gotest -p 4 -run '^TestConsensusSchemas$' ./examples/raxospb/ > "$tmp/qpxschema.log" 2>&1); then
+  echo "quepaxa-schemas: ok"
+else
+  echo "quepaxa-schemas: FAILED"; tail -10 "$tmp/qpxschema.log"; fail=1
+fi
 # the library models (models/, models/README.md; notes/dsverify-net-port-plan.md phase 5): every
 # generated codec is exactly its generator's output for its derived input (pbgen: the roots'
 # descriptors; --check), every protobuf.toml in the tree (but old/) is one of them, the codec helpers

@@ -1,0 +1,14 @@
+// Counterexample program: no-panic triple of Main is provable from otelgrpc.NewServerHandler.spec
+// (pre `sl ↦*□ os` with os = [nil]); running it panics in newConfig's o.apply(c).
+package main
+
+import "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
+
+func main() { Main() }
+
+func Main() {
+	h := otelgrpc.NewServerHandler(nil)
+	if h == nil {
+		panic("unreachable per spec")
+	}
+}
