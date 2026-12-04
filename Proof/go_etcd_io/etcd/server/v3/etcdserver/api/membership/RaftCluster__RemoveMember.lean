@@ -68,7 +68,7 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
-  icases Hinv with ⟨%mm, %mem', Hmem, %Hsz, %lid, %rp, %rm', #Hlid, Hrf, Hrm, HRM, Hver⟩
+  icases Hinv with ⟨%mm, %mem', Hmem, %Hsz, %lid, %rp, %rm', #Hlid, Hrf, Hrm, HRM, Hver, Hdg⟩
   iunfold membership.rcDyn at HRM
   iunfold membership.rcRemovedOwn at Hw
   ihave %Heq := dghostVar_agree _ _ _ _ _ $$ Hw HRM
@@ -95,7 +95,7 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
     (try wp_auto)
     wp_method_call
     wp_call
-    wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRM Hver]
+    wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRM Hver Hdg]
     · inext
       iunfold membership.rcLockInvG
       iexists mm, mem'
@@ -103,7 +103,7 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
       isplitr
       · ipureintro; exact Hsz
       iexists lid, rp, rm
-      iframe Hrf Hrm Hlid Hver
+      iframe Hrf Hrm Hlid Hver Hdg
       iunfold membership.rcDyn
       iexact HRM
     (try wp_auto)
@@ -174,7 +174,7 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
       (try wp_auto)
       wp_method_call
       wp_call
-      wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRM Hver]
+      wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRM Hver Hdg]
       · inext
         iunfold membership.rcLockInvG
         iexists GMap.delete id mm, GMap.delete id mem
@@ -182,7 +182,7 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
         isplitr
         · ipureintro; exact Hsz'
         iexists lid, rp, GMap.insert id true rm
-        iframe Hrf Hrm Hlid Hver
+        iframe Hrf Hrm Hlid Hver Hdg
         iunfold membership.rcDyn
         iexact HRM
       (try wp_auto)
@@ -229,7 +229,7 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
       · iunfold membership.memAt; iexists mp; iframe
         ipureintro; exact membership.memDom_delete mm mem id Hdom
       icases membership.memAt_halve c _ _ $$ Hmem with ⟨Hmem, Hcm⟩
-      wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRM Hver]
+      wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRM Hver Hdg]
       · inext
         iunfold membership.rcLockInvG
         iexists GMap.delete id mm, GMap.delete id mem
@@ -237,7 +237,7 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
         isplitr
         · ipureintro; exact Hsz'
         iexists lid, rp, GMap.insert id true rm
-        iframe Hrf Hrm Hlid Hver
+        iframe Hrf Hrm Hlid Hver Hdg
         iunfold membership.rcDyn
         iexact HRM
       (try wp_auto)
