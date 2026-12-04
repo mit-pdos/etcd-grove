@@ -146,8 +146,9 @@ abbrev leaseSpecMd {Q R : Type} (S : Q → (R → IProp GF) → IProp GF) :
 
 /-- **etcd's lease methods at the lessor `γl` in the lease mode `lm`** (heap-free; `notes/p2-L.md`):
 `LeaseGrant` at the mode's view spec (monotone or revocable; no entry in mode `none`), `LeaseLeases`
-(the member's `etcdLeaseLeasesSpecW γl` in modes `none` and monotone, `etcdLeaseLeasesSpecLiveV γl` in
-the revocable mode), `LeaseTimeToLive` (`etcdLeaseTTLSpecV`, every mode); none flagged as never
+(the member's `etcdLeaseLeasesSpecW γl` in the monotone mode, `etcdLeaseLeasesSpecLiveV γl` in the revocable
+mode, and in mode `none` `etcdLeaseLeasesSpecAnyW`, the reply's ids distinct, naming no lessor: what the
+mode-`none` member's run contract gives, `etcd_leaseReadMethodsOk`; #84 part 2 T2, 2026-12-04), `LeaseTimeToLive` (`etcdLeaseTTLSpecV`, every mode); none flagged as never
 refusing; no other method. -/
 def etcdLeaseSvc (γl : GName) (lm : lease.Mode) : GrpcSvc GF := fun name =>
   if name = go!"/etcdserverpb.Lease/LeaseGrant" then
@@ -161,8 +162,10 @@ def etcdLeaseSvc (γl : GName) (lm : lease.Mode) : GrpcSvc GF := fun name =>
     match lm with
     | .revocable => some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire,
         leaseSpecMd (etcdLeaseLeasesSpecLiveV γl), false⟩)
-    | _ => some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire,
+    | .mono => some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire,
         leaseSpecMd (etcdLeaseLeasesSpecW γl), false⟩)
+    | .none => some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire,
+        leaseSpecMd etcdLeaseLeasesSpecAnyW, false⟩)
   else if name = go!"/etcdserverpb.Lease/LeaseTimeToLive" then
     some (.unary ⟨leaseTTLReqWire, leaseTTLRespWire, leaseSpecMd etcdLeaseTTLSpecV, false⟩)
   else none

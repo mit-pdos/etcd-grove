@@ -32,7 +32,8 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **`(*lessor).Leases(ctx)` at a member of an auth-off view, any lease mode** (#84 part 2, group L,
 2026-12-04: a theorem; until then an interim trust-boundary axiom). The in-process `lessor.Leases.spec` at
 the table's entry: in the revocable mode `etcdLeaseLeasesSpecLiveV (Γ.ls mid)`'s second arm (no bound
-handed in, ids distinct), otherwise the member's `etcdLeaseLeasesSpecW (Γ.ls mid)` with no grant handed in. -/
+handed in, ids distinct), in the monotone mode the member's `etcdLeaseLeasesSpecW (Γ.ls mid)` with no grant handed in, in mode `none`
+`etcdLeaseLeasesSpecAnyW` (#84 part 2 T2). -/
 theorem Client_LeaseLeases_dist.wp_proof (wp_Leases : lessor.Leases.spec (GF := GF) (hG := hG)) :
     Client_LeaseLeases_dist.spec (GF := GF) (hG := hG) := by
   intro π cl lp ep V Γ mid ci cd hauth
@@ -77,46 +78,85 @@ theorem Client_LeaseLeases_dist.wp_proof (wp_Leases : lessor.Leases.spec (GF := 
       iright
       ipureintro
       exact ⟨He.1, He.2.2⟩
-  · ihave #Hreg := view.leaseReg_of_leaseClientAt cl lp ep V Γ mid _ _
-      (view.etcdSvc_leaseLeases_mono Γ mid hauth hlm) $$ Hlc
-    wp_apply (wp_Leases lp conn [ep]
-        (GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
-          (etcdLeaseLeasesSpecW (Γ.ls mid)))
-        (fun (m : LeaseLeasesRespM) => (iprop(⌜m.ids.Nodup⌝) : IProp GF))
-        ci om cd) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
-    · iframe #
-      iintro !>
-      inext
-      unfold attemptPre
-      iintro %md -
-      simp only [GrpcSpec.md]
-      isplitr
-      · unfold etcdLeaseLeasesSpecW
-        iexists ([] : List w64)
+  · by_cases hmono : Γ.kv.lm = .mono
+    · ihave #Hreg := view.leaseReg_of_leaseClientAt cl lp ep V Γ mid _ _
+        (view.etcdSvc_leaseLeases_mono Γ mid hauth hmono) $$ Hlc
+      wp_apply (wp_Leases lp conn [ep]
+          (GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+            (etcdLeaseLeasesSpecW (Γ.ls mid)))
+          (fun (m : LeaseLeasesRespM) => (iprop(⌜m.ids.Nodup⌝) : IProp GF))
+          ci om cd) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
+      · iframe #
+        iintro !>
+        inext
+        unfold attemptPre
+        iintro %md -
+        simp only [GrpcSpec.md]
+        isplitr
+        · unfold etcdLeaseLeasesSpecW
+          iexists ([] : List w64)
+          isplitl []
+          · iapply BigSepL.bigSepL_nil.2
+            iempintro
+          iintro %m %hm
+          ipureintro
+          exact hm.1
+        · iintro !> %_
+          itrivial
+      icases Hres with (⟨%He, %m, %h, %sl, -, -, #Hls, Hsl, %hm⟩ | ⟨%He, -⟩)
+      · iapply HΦ
+        iframe Hlt
+        ileft
         isplitl []
-        · iapply BigSepL.bigSepL_nil.2
-          iempintro
-        iintro %m %hm
+        · ipureintro
+          exact He
+        iexists m.ids, sl
+        iframe Hls Hsl
         ipureintro
-        exact hm.1
-      · iintro !> %_
-        itrivial
-    icases Hres with (⟨%He, %m, %h, %sl, -, -, #Hls, Hsl, %hm⟩ | ⟨%He, -⟩)
-    · iapply HΦ
-      iframe Hlt
-      ileft
-      isplitl []
-      · ipureintro
-        exact He
-      iexists m.ids, sl
-      iframe Hls Hsl
-      ipureintro
-      exact hm
-    · iapply HΦ
-      iframe Hlt
-      iright
-      ipureintro
-      exact ⟨He.1, He.2.2⟩
+        exact hm
+      · iapply HΦ
+        iframe Hlt
+        iright
+        ipureintro
+        exact ⟨He.1, He.2.2⟩
+    · have hnone : Γ.kv.lm = .none := by
+        cases h : Γ.kv.lm <;> simp_all
+      ihave #Hreg := view.leaseReg_of_leaseClientAt cl lp ep V Γ mid _ _
+        (view.etcdSvc_leaseLeases_none Γ mid hauth hnone) $$ Hlc
+      wp_apply (wp_Leases lp conn [ep]
+          (GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+            (etcdLeaseLeasesSpecAnyW (GF := GF)))
+          (fun (m : LeaseLeasesRespM) => (iprop(⌜m.ids.Nodup⌝) : IProp GF))
+          ci om cd) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
+      · iframe #
+        iintro !>
+        inext
+        unfold attemptPre
+        iintro %md -
+        simp only [GrpcSpec.md]
+        isplitr
+        · unfold etcdLeaseLeasesSpecAnyW
+          iintro %m %hm
+          ipureintro
+          exact hm
+        · iintro !> %_
+          itrivial
+      icases Hres with (⟨%He, %m, %h, %sl, -, -, #Hls, Hsl, %hm⟩ | ⟨%He, -⟩)
+      · iapply HΦ
+        iframe Hlt
+        ileft
+        isplitl []
+        · ipureintro
+          exact He
+        iexists m.ids, sl
+        iframe Hls Hsl
+        ipureintro
+        exact hm
+      · iapply HΦ
+        iframe Hlt
+        iright
+        ipureintro
+        exact ⟨He.1, He.2.2⟩
 
 end proof
 

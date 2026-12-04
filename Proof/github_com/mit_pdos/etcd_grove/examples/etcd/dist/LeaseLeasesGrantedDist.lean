@@ -39,7 +39,7 @@ theorem Lease_LeasesGranted_dist.wp_proof (wp_Leases : lessor.Leases.spec (GF :=
   iintro %Φ ⟨#Pc, Hlt, #Hlc, #Hctx, #Hce, #HG⟩ HΦ
   icases view.lessorRemote_of_leaseClientAt cl lp ep V Γ mid $$ Hlc with ⟨%conn, #Hrem⟩
   ihave #Hreg := view.leaseReg_of_leaseClientAt cl lp ep V Γ mid _ _
-    (view.etcdSvc_leaseLeases_mono Γ mid hauth (by rw [hlm]; decide)) $$ Hlc
+    (view.etcdSvc_leaseLeases_mono Γ mid hauth hlm) $$ Hlc
   icases view.outMD_of_ctxOk ctx cd $$ Hctx with ⟨%om, #Hom⟩
   wp_apply (wp_Leases lp conn [ep]
       (GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)

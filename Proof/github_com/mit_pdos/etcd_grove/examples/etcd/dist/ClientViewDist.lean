@@ -111,15 +111,27 @@ theorem etcdSvc_leaseGrant_live (Γ : DistView) (mid : w64) (hauth : Γ.auth = f
   rfl
 
 theorem etcdSvc_leaseLeases_mono (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
-    (hlm : Γ.kv.lm ≠ .revocable) :
+    (hlm : Γ.kv.lm = .mono) :
     etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseLeases" =
       some (.unary ⟨(pbLeaseLeasesRequest (GF := GF)).wire, (pbLeaseLeasesResponse (GF := GF)).wire,
         GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
           (etcdLeaseLeasesSpecW (Γ.ls mid)), false⟩) := by
   apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inr (Or.inl rfl)))
   unfold etcdLeaseSvc
-  rw [if_neg (by decide), if_pos rfl]
-  cases h : Γ.kv.lm <;> simp only [h] at hlm ⊢ <;> first | exact absurd rfl hlm | rfl
+  rw [if_neg (by decide), if_pos rfl, hlm]
+  rfl
+
+/-- (#84 part 2 T2) In mode `none` the `LeaseLeases` entry is `etcdLeaseLeasesSpecAnyW`. -/
+theorem etcdSvc_leaseLeases_none (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
+    (hlm : Γ.kv.lm = .none) :
+    etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseLeases" =
+      some (.unary ⟨(pbLeaseLeasesRequest (GF := GF)).wire, (pbLeaseLeasesResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+          (etcdLeaseLeasesSpecAnyW (GF := GF)), false⟩) := by
+  apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inr (Or.inl rfl)))
+  unfold etcdLeaseSvc
+  rw [if_neg (by decide), if_pos rfl, hlm]
+  rfl
 
 theorem etcdSvc_leaseLeases_live (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
     (hlm : Γ.kv.lm = .revocable) :

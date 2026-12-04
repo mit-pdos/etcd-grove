@@ -2,8 +2,8 @@
 
 Branch `p2-grpc-client/2026-12-04`. Decisions (coordinator-E, 7396820619): **B1 (a)**, so the six lease specs
 gain `Γ.auth = false`, as Stage B′ did for `KV_Get_dist`/`KV_Compact_dist`. **B2 (a)**: the `LeaseLeases` and
-`LeaseTimeToLive` entries are defined in every mode. Where no member registers the method in process, the handler
-proof is a `Serve_dist` obligation (below).
+`LeaseTimeToLive` entries are defined in every mode. Every such entry has an in-process run contract
+behind it (below; the first version of this note said otherwise, wrongly).
 
 Two commits:
 1. `etcdSvc`'s lease entries, and `Lease_Grant_dist`, `Lease_GrantLive_dist`, `Lease_LeasesGranted_dist` and
@@ -61,7 +61,8 @@ def etcdLeaseSvc (γl : GName) (lm : lease.Mode) : GrpcSvc GF := fun name =>
   else if name = go!"/etcdserverpb.Lease/LeaseLeases" then
     match lm with
     | .revocable => some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire, leaseSpecMd (etcdLeaseLeasesSpecLiveV γl), false⟩)
-    | _ => some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire, leaseSpecMd (etcdLeaseLeasesSpecW γl), false⟩)
+    | .mono => some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire, leaseSpecMd (etcdLeaseLeasesSpecW γl), false⟩)
+    | .none => some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire, leaseSpecMd etcdLeaseLeasesSpecAnyW, false⟩)
   else if name = go!"/etcdserverpb.Lease/LeaseTimeToLive" then
     some (.unary ⟨leaseTTLReqWire, leaseTTLRespWire, leaseSpecMd etcdLeaseTTLSpecV, false⟩)
   else none
@@ -75,7 +76,9 @@ The view specs it uses (`leaseSpecMd S := fun _ m Φ Ψ => S m Φ ∗ □ ∀ d,
 - `etcdLeaseLeasesSpecLiveV γl u Φ := etcdLeaseLeasesSpecLiveW γl u Φ ∨ ∀ r, ⌜r.ids.Nodup⌝ -∗ Φ r`.
   - The first arm is the member's text. The second lets a caller holding no `lessorLb` (`Client_LeaseLeases_dist`)
     ask.
-- `etcdLeaseLeasesSpecW γl` is the member's text, unchanged.
+- `etcdLeaseLeasesSpecW γl` (mono) is the member's text, unchanged.
+- `etcdLeaseLeasesSpecAnyW` (mode `none`; T2, below) is `∀ r, ⌜r.ids.Nodup⌝ -∗ Φ r`, the mode-`none` member's
+  `etcdLeaseLeasesSpecAny`, naming no lessor.
 - `etcdLeaseTTLSpecV req Φ := ∀ r, ⌜r.id = req.1⌝ -∗ Φ r`. This is all `Client_LeaseTimeToLive_dist` says.
   - It is weaker than the revocable member's `etcdLeaseTTLSpecLive γl (leaseTTLRow s γl)`: the row is dropped.
 
@@ -126,20 +129,38 @@ Where the premise is discharged: `leaseShare` (`client/Shares.lean`) now carries
 `Start.lean`'s `lease_arm` takes `hauth`, and its caller passes `rfl`, since the boot's `c.view` has auth off.
 `MainReady` hands the premise to the three runs.
 
-## `Serve_dist` obligations (B2 (a))
+## T2 (2026-12-04, after the `Serve_dist` survey, `notes/p2-serve.md`)
 
-When `Serve_dist` is retired, these entries are claimed but have no in-process registration
-(`etcdLeaseServedAt`):
+The mode-`none` `LeaseLeases` entry changed from `etcdLeaseLeasesSpecW γl` to `etcdLeaseLeasesSpecAnyW`.
+Before (first L commits), the arm was `| _ => … (etcdLeaseLeasesSpecW γl) …` for modes `none` and `mono`. After,
+it is split: `| .mono => … (etcdLeaseLeasesSpecW γl) …` and `| .none => … etcdLeaseLeasesSpecAnyW …`.
 
-1. `LeaseLeases` in mode `.none`, at `etcdLeaseLeasesSpecW γl`. Needs the mode-`none` lessor's `Leases`
-   handler. Go: a lessor that never granted lists nothing, so the list is trivially `Nodup` and holds every handed-in
-   grant (there are none).
-2. `LeaseTimeToLive` in mode `.none`, at `etcdLeaseTTLSpecV`. Go: the reply carries the asked ID, or it errors.
-3. `LeaseTimeToLive` in mode `.mono`, at `etcdLeaseTTLSpecV` (same).
+Why:
+- the mode-`none` member's run contract is `etcdLeaseLeasesSpecAny` (`etcd_leaseReadMethodsOk`), Nodup only;
+- the entry no longer reads `Γ.ls` at auth off and `.none`, which etcd-one-spec's Condition L asks of a
+  `Serve_dist` restated with a free `γl`.
 
-Also needed: the revocable `LeaseLeases`/`LeaseTimeToLive` conversions take the serving member's
-`lessorLb γl n`, which the server must supply when serving. `LeaseGrant` in mode `.none` has no entry and still
-falls through to `etcdSvcRest`.
+`Client_LeaseLeases_dist`'s proof gained a third case (mode `none`, `etcdSvc_leaseLeases_none`), and
+`etcdSvc_leaseLeases_mono` now takes `Γ.kv.lm = .mono`. No statement changed.
+
+## Serving the entries (corrected)
+
+The first version of this note listed three "`Serve_dist` obligations" without an in-process registration. That
+was wrong: it read the address registrations (`etcdLeaseServedAt`), not the handlers' run contracts, which is what
+`grpcServesEnt` asks. Each entry is met by an in-process run contract:
+
+| Entry | Run contract | Conversion |
+|---|---|---|
+| `LeaseTimeToLive`, none | `etcdLeaseTTLSpecW` (`etcdLeaseReadMethods`, `etcd_leaseReadMethodsOk`) | identity: it is `etcdLeaseTTLSpecV` |
+| `LeaseTimeToLive`, mono | `etcdLeaseTTLSpecW` (`etcdLeaseGrantMethods`, `etcd_leaseGrantMethodsOk`) | identity |
+| `LeaseTimeToLive`, revocable | `etcdLeaseTTLSpecLive γl (leaseTTLRow s γl)` | `etcdLeaseTTLSpecV_M` (`lessorLb`) |
+| `LeaseLeases`, none | `etcdLeaseLeasesSpecAny` | identity (T2) |
+| `LeaseLeases`, mono | `etcdLeaseLeasesSpec γl` | identity |
+| `LeaseLeases`, revocable | `etcdLeaseLeasesSpecLive γl` | `etcdLeaseLeasesSpecLiveV_M` (`lessorLb`) |
+| `LeaseGrant`, mono / revocable | `etcdLeaseGrantSpec{,Live}` | `etcdLeaseGrantSpec{,Live}V_M` |
+
+The `lessorLb` lower bounds come from `srvLeaseRd`. `LeaseGrant` in mode `.none` has no entry and still falls
+through to `etcdSvcRest`; the survey's T1 replaces that fallthrough with `none`.
 
 ## Checks
 
