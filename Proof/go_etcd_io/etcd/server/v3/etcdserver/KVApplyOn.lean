@@ -584,12 +584,14 @@ theorem kvInv_keysA (γr : ReadNames) (A : List EntryModel) :
       ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)⌝ := by
   iintro #HkI #HrI #HA
   iunfold kvInv at HkI
+  icases HkI with ⟨#HkI, #HkISh⟩
+  have HkvM := kvMainN_sub
   iinv HkI with >Hi Hclose
   icases Hi with ⟨%Lf, HLf, Hσ', %Hok', #Hw, HG⟩
   ihave #Hw2 := Hw
   iunfold kvWork at Hw2
   icases Hw2 with ⟨%Hws, -⟩
-  imod srvRLog_lb γr.raft (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb γr.raft (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     Lf A $$ HrI HLf HA with ⟨HLf, %Hp⟩
   ihave %HAi := srvRLogLb_idx γr.raft A $$ HA
   imod Hclose $$ [HLf Hσ' HG] with -

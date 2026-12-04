@@ -591,10 +591,12 @@ theorem srvKVCoreM_fire (on : Bool)
     icases Hc with ⟨%A, #HA, %hA⟩
     obtain ⟨hA, -⟩ := hA
     iunfold kvInv at HkI
+    icases HkI with ⟨#HkI, #HkISh⟩
+    have HkvM := kvMainN_sub
     iinv HkI with >Hi Hclose
     icases Hi with ⟨%Lf, HLf, Hσ', %Hok', #Hw, HG⟩
     -- `L` is a prefix of the committed log's model
-    imod srvRLog_lb γr.raft (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+    imod srvRLog_lb γr.raft (⊤ \ ↑kvMainN) srvRaftN_kvMainN
       Lf A $$ HrI HLf HA with ⟨HLf, %Hp⟩
     ihave %HAi := srvRLogLb_idx γr.raft A $$ HA
     have HpL : L <+: kvModel γr.kv Lf := by
@@ -603,6 +605,7 @@ theorem srvKVCoreM_fire (on : Bool)
       rw [← hA, (kvModel_eqv γr.raft γr.kv A A' hA' Hok'.2.2.1).1]
       exact kvModel_prefix _ A' Lf hA'L
     -- the update, fired at the committed state
+    imod kvShare_open γr.kv ⊤ (fun _ _ => CoPset.mem_full) $$ HkISh with ⟨Hso, Hsb⟩
     imod (fupd_mask_subseteq Hsub) with Hback
     ihave Hacc := aupd_aacc $$ Hau
     unfold atomic_acc
@@ -613,7 +616,7 @@ theorem srvKVCoreM_fire (on : Bool)
     ihave Hc2 : ghostVar (GF := GF) γr.kv.st (1 : Qp).half σ $$ [Hc']
     · rw [← hst]; iexact Hc'
     ihave %Hag := ghostVar_agree γr.kv.st _ _ _ _ $$ Hσ' Hc2
-    ihave %Hlg := kvSt_client_lg γr.kv _ _ $$ Hσ' Hc2
+    ihave %Hlg := kvSt_client_lg γr.kv _ _ $$ Hso Hσ' Hc2
     icases Hucl with ⟨-, Hcommit⟩
     isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
     imod Hcommit $$ [Hc2] with #HQ0
@@ -621,6 +624,7 @@ theorem srvKVCoreM_fire (on : Bool)
       · iexact Hc2
       · ipureintro; rw [← Hag]; exact kvRoom_model γr.kv Lf Hok'.2.2.2.2.2.2.2.2
     imod Hback with -
+    imod Hsb $$ Hso with -
     imod Hclose $$ [HLf Hσ' HG] with -
     · inext; iexists Lf; iframe HLf Hσ' Hw HG; ipureintro; exact Hok'
     imodintro
