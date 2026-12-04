@@ -127,6 +127,25 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
   closed when it enters it or closes); an attempt dials any address the resolver reported since it
   was built, with the dial options' dialer and the credentials' handshake (insecure only), and gets
   a connection of its own; a fail-fast attempt fails with Unavailable when its dial fails.
+  **Eager connection** (2026-12-04, #81's F1, a `MODEL:` note at `model_clientconn.go`'s
+  `eagerDial`): each address a resolver update newly reports is dialed at once, with no RPC, as
+  grpc-go's balancer does (pick_first's `SubConn.Connect()`, under round_robin's endpointsharding
+  or as the default policy: `balancer/pickfirst/pickfirst.go:210-335,508-535`,
+  `clientconn.go:981-1000`, `internal/transport/http2_client.go:431`): the dial, the handshake,
+  the client preface out and the server's SETTINGS in (`dialAddr`, as an attempt's), then the
+  connection, if made, closed; at the model's choice (`modelChoose`, a choice point; in Go the
+  common side, `false`: one attempt) it dials again, unless the wrapper is closed. So
+  `DialContext` (which leaves idleness) and every RPC's first exit from idleness connect as
+  grpc-go's do. Until then the model connected only for an RPC's attempt: a `DialContext` with no
+  RPC wrote nothing, so `grpc.DialContext`'s proved spec admitted a program that panics in real Go
+  (a raw listener at the target whose dialers' protocol admits no bytes; the fidelity bug,
+  `notes/grpc-model-eager-dial.md`). Over-approximations: every reported address is dialed
+  (pick_first dials its next address only after a failure), the dial may fail (no connection),
+  and the connection is closed after the handshake (grpc-go holds it open: timing only, the
+  goroutine may close it arbitrarily late) and reopened at the model's choice. Evidence:
+  `internal/grpcdifftest`'s `TestDialContextConnects` (a raw listener reads the preface after a
+  `DialContext` with no RPC, and sees no connection after a `NewClient` with none; fails on the
+  old model).
 - **Removed:** channelz, stats handlers, binary logging, tracing, server workers, retry policies and
   hedging (no service config but round robin's, which has none).
 - **Rewritten for the proof, same behavior** (each a `MODEL:` note): in `createHeaderFields`
