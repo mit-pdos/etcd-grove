@@ -956,16 +956,14 @@ hypotheses have no WAL generation. No axiom, `sorry`, opaque or trusted statemen
 - `membership_RaftCluster__MemberByName+Mem`: `membership.RaftCluster.MemberByName.specMem`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__MemberByNameMem.lean`
 - `membership_RaftCluster__MemberIDs+Mem`: `membership.RaftCluster.MemberIDs.specMem`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__MemberIDsMem.lean`
 - `membership_RaftCluster__Recover+Folded`: `membership.RaftCluster.Recover.specFolded`, `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__RecoverFolded.lean` **Not cleared (b1-recover, 2026-12-04): assessed, blocked by `notes/recover-proof.md`'s B1/B3/B5/B7-B10 (trust decisions, coordinator-E #50) and the folded spec's own premise gaps (ledger 2026-12-04: owned case's local member, owned slot vs pool, schema init, claim tokens); its shared case also by #85's `downgradeInfo` in `rcLockInv`. `UpdateCapability` and `MustDetectDowngrade` are proved (2026-12-03); `ClusterVersionFromBackend`/`DowngradeInfoFromBackend` translated, unspecified.**
-- `schema_Validate`: `schema.Validate.spec`, `Spec/go_etcd_io/etcd/server/v3/storage/schema/Validate.lean` **False as stated (B1 bridge, third round, 2026-12-04; ledger
-  `notes/specs-only/ledger.md`, 2026-12-04; spec unedited, a design question for the coordinator).** With no `storageVersion` key,
-  `UnsafeDetectSchemaVersion` calls `UnsafeReadConsistentIndex`, whose `binary.BigEndian.Uint64(vs[0])` panics on a stored
-  `consistent_index` (or `term`) shorter than 8 bytes, and `isBackend`/`BParams` bound no `Meta` value. The fix: `Validate`'s
-  reader gives the consistent-index reads at a view (`isMetaBackend`'s `metaReadTx`/`metaReader`; `bootstrapBackend` has
-  `bootMetaAt` at the call) and the raw `storageVersion` read under the same `RLock`. A proof also needs, beyond the existing
-  specs (semver's `New`/`Major`/`Minor`/`String`/`Equal`/`MustParse`, `readTx`'s, zap's, `fmt.Errorf`): `schemaInit` to give
-  `MetaStorageVersionName`'s bytes and the `schemaChanges` map persistently, its values slices of `simpleSchemaChange`s
-  (`etc/gen-init.py`'s schema entry, `etcdserver/Base.lean`), `version.V3_5` some value, and
-  `simpleSchemaChange.upgradeAction`/`downgradeAction` (untranslated: translate them, `schema.toml`, or two `?` entries).
+- ~~`schema_Validate`~~ **cleared (b1-schema, 2026-12-04)**: restated over the backend's meta view (coordinator-E #50
+  7399376491; ledger 2026-12-04): `metaReadTx rt E View RT ∗ metaViewOpen E View ∗ RT`, `metaReadTx`'s `RLock` now also
+  giving the raw `storageVersion` read (`svRangeSpec`, `InvCindex.lean`); proved over its callees (`unsafeValidate`,
+  `UnsafeDetectSchemaVersion`, the reusable `UnsafeReadStorageVersion`, `newPlan`, `newMigrationStep`,
+  `schemaChangesForVersion`, `trimToMinor`, `localBinaryVersion`, `simpleSchemaChange.upgradeAction`/`downgradeAction`, newly
+  translated), all linked; `schemaInit` gives `MetaStorageVersionName`'s bytes and the `schemaChanges` map, version's fact
+  `V3_5`. `bootstrapBackend`'s four calls read through `bootMetaAt_gate` at `pureMeta γ.m0` (`pureMeta_viewOpen`), lending
+  the reader slot and the apply thread's half; its `backend.ReadTx` hypothesis is gone (`isMetaBackend`'s `ReadTx`).
 - `wal_Create+Srv`: `wal.Create.specSrv`, `Spec/go_etcd_io/etcd/server/v3/storage/wal/CreateSrv.lean`
 - `zap_Logger__Named`: `zap.Logger.Named.spec`, `Spec/go_uber_org/zap/Logger__Named.lean`
 - ~~`=h_touchExisting`~~ **cleared (B1 bridge, 2026-12-04)**: the WAL Link's `fileutil.wp_TouchDirAllExisting`

@@ -241,6 +241,21 @@ theorem pureMeta_open_eq (m0 : MetaCI) (E : CoPset) :
   imodintro
   itrivial
 
+/-- **The pure view's opener, as `schema.Validate.spec` takes it** (`metaViewOpen`). -/
+theorem pureMeta_viewOpen (m0 : MetaCI) (E : CoPset) :
+    ⊢ metaViewOpen (GF := GF) E (pureMeta m0) := by
+  unfold metaViewOpen
+  iintro !>
+  iapply fupd_mask_intro (show E ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)
+  iintro Hcl
+  iexists m0
+  isplitr
+  · ipureintro; rfl
+  iintro -
+  imod Hcl with -
+  imodintro
+  itrivial
+
 /- The protocol's image row: the reads below are generic over it. -/
 variable {Rw : TRow GF}
 
