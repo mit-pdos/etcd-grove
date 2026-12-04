@@ -377,6 +377,8 @@ bytes). The two backend-read proofs need those bytes, so `schemaInit` gains two 
 schema entry and `Base.lean`. Appending them keeps the positional `icases` patterns, which end in `-`. But
 `Base.lean` sits under nearly all of the etcd tree, so this rebuilds it. Do it once, with the statement changes.
 
+**B7 proposal (2026-12-04, branch `b7-semver/2026-12-04`, `notes/axiom-review/semver-parse.md`).** Route (b), with definitions: `semver.parse`, a pure model of `NewVersion` (`Proof/github_com/Masterminds/semver/v3/Parse.lean`), pins the axiom's result. `semverValid`, `semverNorm` and `semverAtMostServer` become definitions over it (`semverAtMostServer` adds "its `String()` is at most 256 bytes", without which the stored version may not parse back: `nonissues/etcd-cluster-version-string-reload-too-long.md`). `semverIs` and `semverValid_simple` go. Facts 1 and 2 then follow from three untrusted lemmas (`parseFields_wf`, `parse_render`, `lessThan` ignoring `original`), given B6's cluster clause "`clusterVersionKey ↦ semverNorm v` with `semverValid v ∧ semverAtMostServer v`, or absent". The proposal waits for coordinator-E.
+
 **Order once B7 is decided** (unchanged otherwise): the B7 laws (with an `axiom`-skill review in the same entry
 as the three ruled items), then the statement changes R-B3/R-B1/B6/R-B2/B5 (+B8) and their callers, B10, the two
 backend reads, the Recover proof, link, baselines. Pieces ready for it:
