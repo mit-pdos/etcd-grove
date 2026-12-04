@@ -1373,7 +1373,7 @@ theorem membership.memDecPostT_readAt (bk : GMap GoString backend.BktData) (k : 
   obtain ⟨h1, h2, h3⟩ := Hst
   iunfold membership.memDecPostT at Hpost
   icases Hpost with ⟨%v', Hl, Hpus, -, %Hv⟩
-  obtain ⟨hid, hil, -, -, -⟩ := Hv
+  obtain ⟨hid, hil, -, -, -, -⟩ := Hv
   iexists st.m.peerURLs, st.m.isLearner
   isplitr
   · ipureintro

@@ -15694,3 +15694,65 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `peerNil := v.isNull` with `strsOf .null = some []`, `withAttrs` keeping both fields). No consumer reads the
     clause's conjuncts by position.
 - **Decision.** OK: coordinator-E, #50 7424510827 (posted #50 7423479027; landing first as a soundness fix, 7423521438).
+
+## 2026-12-04 — the members read's records: a peer-URL slice decoded from an array is non-nil (recover-proof item 2; pending coordinator-E, #50 7423479027)
+
+- **Spec** (trusted). `membership.memDecPostT` (`api/membership/JsonDecMemberT.lean`), and through it
+  `membership.membersReadT` (`InvRest.lean`), the post of the axiom `schema.membershipBackend.MustReadMembersFromBackend.wp_proof`;
+  untrusted under it, proved: `membership.memOwnT`, `jdec_S_string.spec`'s part 2, `jdecMember_Member`, `jdec_Member`,
+  `Member.JSONModelUnmarshal`, `json.UnmarshalMemberPtrPtr`. SpecPlan: no counterpart.
+- **Defect.** Too weak for `RaftCluster.Recover`: a record's peer-URL slice is nil when the decoder says so
+  (`st.peerNil = true → PeerURLs = nil`), but nothing says it is non-nil otherwise, while `memberAt` (B3 item 2) needs
+  `peerNil = true ↔ pu = nil`: a member of the image with `peerNil = false` and no peer URLs (encoded `[]`) cannot be
+  re-saved under the cluster's lock. The B3 review noted the gap (`notes/axiom-review/member-readt-b3.md`).
+- **Evidence.** Go's `encoding/json` decodes `[]` into a non-nil `[]string{}` and an array into a fresh non-empty
+  slice; `TestMemberSaveReadT` (`examples/axiomcx/memberencnil/memberreadt_test.go`) checks `(m.PeerURLs == nil) ==
+  st.peerNil` both ways on 20000 random members read back through the real `MustReadMembersFromBackend`, a third of
+  them `[]string{}` (`randSlice`'s case 1), encoded `[]`, decoded by the mirror with `peerNil = false`.
+- **Change.** `memDecPostT`'s pure part gains a last conjunct `(st.peerNil = false →
+  v'.RaftAttributes'.PeerURLs' ≠ slice.nil)`. Under it (untrusted): `memOwnT`'s peer clause becomes `st.peerNil =
+  true ↔ sp = slice.nil`; `jdec_S_string.spec.2`'s post gains `⌜(r.apply xs isNil).2 = false → (isNil = false → sp ≠
+  slice.nil) → s ≠ slice.nil⌝` (an array gives a fresh non-nil slice: `make` then `append`, or `make` for `[]`).
+- **Decision.** OK: coordinator-E, #50 7424510827, on condition of a fresh `axiom` review of the strengthened post
+  (an addendum to `notes/axiom-review/member-readt-b3.md`, by a reviewer other than the author). Kept in its own
+  commits on `recover-proof/2026-12-04`.
+
+## 2026-12-04 — `RaftCluster.Recover.spec` takes the cluster id read-only (recover-proof; decided, coordinator-E #50 7424945860)
+
+- **Spec** (trusted while the axiom `membership.RaftCluster.Recover.wp_proof` stands; then the statement its proof is
+  checked against). `membership.RaftCluster.Recover.spec` (`Spec/.../membership/RaftCluster__Recover.lean`); with it the
+  shared case of the hypothesis `Recover.specFolded` (`RaftCluster__RecoverFolded.lean`, `specFolded_shared`), and,
+  to discharge it, `EtcdServer.applySnapshot.specSnapM`'s precondition (`Spec/.../etcdserver/EtcdServer__applySnapshot.lean`)
+  and `applySnapshot_walk`'s (`SnapApplyWalk.lean`). SpecPlan: no counterpart of `Recover`.
+- **Defect.** Too weak a precondition: `Recover`'s member loop logs `zap.String("cluster-id", c.cid.String())` for each
+  member, and the members are never empty (the local member, the lock's `rcLocalIn`), but the precondition owns no
+  points-to of `c.cid` (not in `isRaftCluster`/`rcLockInv`, `clusterBeOn` or the logger clause): the body cannot be
+  proved from it. Sound as an axiom (a weaker precondition only makes the axiom claim more; Go's `cid` is written once,
+  by `SetID` at bootstrap, before the cluster is shared).
+- **Evidence.** `cluster.go:287-293` at the etcd pin (translated: `RaftCluster.Recover`'s body, `StructFieldRef
+  RaftCluster.ty go!"cid"` under `MethodResolve (PointerType ID) go!"String"`); `types.ID.String_ptr.spec`'s
+  precondition `p ↦{dq} id`.
+- **Change.** `Recover.spec`'s precondition gains `(∃ cid : w64, membership.clusterCid c cid)` (persistent) beside the
+  logger clause, as `Recover.specFolded`'s owned case already takes it; `specFolded`'s shared case the same (so
+  `specFolded_shared` stays a corollary). Discharged at `applySnapshot` from the apply thread's existing membership
+  resource (`InvApRes`'s `srvApRes`: `membership.rcCidAddr cl ↦□ cid`, no new predicate): `applySnapshot.specSnapM`'s
+  and `applySnapshot_walk`'s preconditions gain the same clause, which `applyAll`'s two `specSnapM` calls
+  (`ApplyAllSnap.lean`) give from `srvApRes`.
+- **Decision.** OK: coordinator-E, #50 7424945860, on condition that the entry comes first, `applySnapshot` takes the
+  fact from `InvApRes`'s `rcCidAddr` (no new predicate), and it lands together with `Recover.wp_proof` and the axiom's
+  retirement.
+
+## 2026-12-04 — `RaftCluster.Recover.spec` takes `schema`'s package initialization (recover-proof)
+
+- **Spec** (as the entry above). `membership.RaftCluster.Recover.spec` and `Recover.specFolded` (both cases).
+- **Defect.** Too weak a precondition: `UnsafeLoad`'s three reads are `schema.membershipBackend`'s methods, whose specs
+  (`ClusterVersionFromBackend.spec`, `DowngradeInfoFromBackend.spec`, the axiom `MustReadMembersFromBackend.spec`) take
+  `isPkgInit schema`; `Recover.spec`'s precondition has `isPkgInit membership` and `isPkgInit api` only, and neither
+  package imports `schema` (`schema` imports `membership`), so `isPkgInit schema` is not derivable from it. Found while
+  writing the proof, after the `cid` entry above. Sound as an axiom (a weaker precondition only makes it claim more).
+- **Evidence.** The three specs' preconditions; `Code/go_etcd_io/etcd/server/v3/etcdserver/api/membership.lean`'s and
+  `.../api.lean`'s imports (no `storage.schema`).
+- **Change.** The precondition gains `isPkgInit schema` (persistent) beside the two package facts, in `Recover.spec` and in
+  `Recover.specFolded`'s common part. Discharged where the callers already have it (package `etcdserver` imports
+  `schema`: `applySnapshot_walk`'s `Hschpkg`, `Finalize`'s `Hspkg`), framed by `iframe #`. No new predicate.
+- **Decision.** OK, coordinator-E #50 7426569313, 2026-12-04. The proof (`Recover.wp_proof`) is written over it, in commits after this entry.
