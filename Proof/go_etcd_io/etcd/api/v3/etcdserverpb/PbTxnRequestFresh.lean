@@ -1,0 +1,206 @@
+/-
+**`RequestOp`/`TxnRequest`: the witnesses' bookkeeping shared by their method proofs** (#37 S4.3 batch E,
+2026-12-03): a sub-message's witness out of its parent's (`reqOpSz_get_*`, `txnSz_sub_*`), after its call
+(`reqOpSz_fresh_of`), collected over a loop (`txnSz_acc_step`); the running sums over a list. Defs tier (no
+`wp_proof`): the `PbModelSize` and `PbModelAppend` group proofs both use them.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequestOwn
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 EtcdPb
+
+section lemmas
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-! ## Freshness bookkeeping -/
+
+instance reqOpSz_ite_persistent (P Q : IProp GF) [Persistent P] [Persistent Q] (b : Bool) :
+    Persistent (if b = true then P else Q) := by
+  cases b <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> infer_instance
+
+/-- **A sub-message's witness after its call**: under the parent's (`fr`), or from its uncached call. -/
+theorem reqOpSz_fresh_of (fr cached : Bool) (hcf : cached = true → fr = true) (P : IProp GF) [Persistent P]
+    (S : Nat) (hS : S < 2 ^ 63) :
+    (if fr then P else True) ∗ (⌜cached = false ∧ S < 2 ^ 63⌝ -∗ P) ⊢ P := by
+  cases cached
+  · iintro ⟨-, H⟩; iapply H; ipureintro; exact ⟨rfl, hS⟩
+  · obtain rfl := hcf rfl
+    simp only [↓reduceIte]
+    iintro ⟨#H, -⟩; iexact H
+
+/-- The parent's witness split: its own flag and its member's witness. -/
+theorem reqOpSz_fresh_split (l : Loc) (c : ReqOpC) (iv : GoInterface) (fr : Bool) :
+    (l.[etcdserverpb.RequestOp, go!"Request"] ↦□ iv : IProp GF) -∗ (if fr then reqOpFresh l c else True) -∗
+      (if fr then pbFresh etcdserverpb.RequestOp l c.uf (reqOpSize c) else True) ∗
+      (if fr then reqOpUFresh iv c.req else True) := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro - -
+    isplitl <;> itrivial
+  · simp only [↓reduceIte]
+    iintro #HR #Hf
+    ihave ⟨#A, #B⟩ := reqOpFresh_member l c iv $$ HR Hf
+    iframe A B
+
+theorem reqOpSz_get_range (iv : GoInterface) (r : RangeReqC) (w q : Loc) (hiv : iv = interface.mkOk reqOpTyR #w)
+    (fr : Bool) :
+    (w.[etcdserverpb.RequestOp_RequestRange, go!"RequestRange"] ↦□ q : IProp GF) -∗
+      (if fr then reqOpUFresh iv (some (.range r)) else True) -∗ (if fr then rangeReqFresh q r else True) := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte, reqOpUFresh]
+    iintro #HW ⟨%w', %q', %h', #HW', #HF⟩
+    obtain ⟨-, e⟩ := mkOk_inj (sem := sem) (hiv.symm.trans h')
+    subst e
+    ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HW HW'
+    subst e
+    iexact HF
+
+theorem reqOpSz_get_put (iv : GoInterface) (r : PutReqC) (w q : Loc) (hiv : iv = interface.mkOk reqOpTyP #w)
+    (fr : Bool) :
+    (w.[etcdserverpb.RequestOp_RequestPut, go!"RequestPut"] ↦□ q : IProp GF) -∗
+      (if fr then reqOpUFresh iv (some (.put r)) else True) -∗ (if fr then putReqFresh q r else True) := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte, reqOpUFresh]
+    iintro #HW ⟨%w', %q', %h', #HW', #HF⟩
+    obtain ⟨-, e⟩ := mkOk_inj (sem := sem) (hiv.symm.trans h')
+    subst e
+    ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HW HW'
+    subst e
+    iexact HF
+
+theorem reqOpSz_get_delRange (iv : GoInterface) (r : DelRangeReqC) (w q : Loc)
+    (hiv : iv = interface.mkOk reqOpTyD #w) (fr : Bool) :
+    (w.[etcdserverpb.RequestOp_RequestDeleteRange, go!"RequestDeleteRange"] ↦□ q : IProp GF) -∗
+      (if fr then reqOpUFresh iv (some (.delRange r)) else True) -∗
+      (if fr then delRangeReqFresh q r else True) := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte, reqOpUFresh]
+    iintro #HW ⟨%w', %q', %h', #HW', #HF⟩
+    obtain ⟨-, e⟩ := mkOk_inj (sem := sem) (hiv.symm.trans h')
+    subst e
+    ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HW HW'
+    subst e
+    iexact HF
+
+theorem reqOpSz_get_txn (iv : GoInterface) (t : TxnReqC) (w q : Loc) (hiv : iv = interface.mkOk reqOpTyT #w)
+    (fr : Bool) :
+    (w.[etcdserverpb.RequestOp_RequestTxn, go!"RequestTxn"] ↦□ q : IProp GF) -∗
+      (if fr then reqOpUFresh iv (some (.txn t)) else True) -∗ (if fr then txnReqFresh q t else True) := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
+  · simp only [↓reduceIte, reqOpUFresh]
+    iintro #HW ⟨%w', %q', %h', #HW', #HF⟩
+    obtain ⟨-, e⟩ := mkOk_inj (sem := sem) (hiv.symm.trans h')
+    subst e
+    ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ HW HW'
+    subst e
+    iexact HF
+
+theorem txnSz_sum_take_succ {α : Type} (f : α → Nat) (xs : List α) (j : Nat) (x : α) (hx : xs[j]? = some x) :
+    ((xs.take (j + 1)).map f).sum = ((xs.take j).map f).sum + f x := by
+  rw [List.take_add_one, hx]
+  simp
+
+theorem txnSz_sum_take_le {α : Type} (f : α → Nat) (xs : List α) (j : Nat) :
+    ((xs.take j).map f).sum ≤ (xs.map f).sum := by
+  conv => rhs; rw [← List.take_append_drop j xs]
+  rw [List.map_append, List.sum_append]; omega
+
+theorem txnSz_sum_take_length {α : Type} (f : α → Nat) (xs : List α) :
+    ((xs.take xs.length).map f).sum = (xs.map f).sum := by
+  rw [List.take_length]
+
+/-- An element's witness after its call, under the size bound. -/
+theorem txnSz_fresh_of (fr cached : Bool) (hcf : cached = true → fr = true) (P : IProp GF) [Persistent P]
+    (S T : Nat) (hST : T < 2 ^ 63 → S < 2 ^ 63) :
+    (if fr then P else True) ∗ (⌜cached = false ∧ S < 2 ^ 63⌝ -∗ P) ⊢ ⌜T < 2 ^ 63⌝ -∗ P := by
+  iintro H %hT
+  iapply (reqOpSz_fresh_of fr cached hcf P S (hST hT)) $$ H
+
+/-- The parent's witness split: its own flag and its elements' witnesses. -/
+theorem txnSz_fresh_split (l : Loc) (t : TxnReqC) (s1 s2 s3 : GoSlice) (ps1 ps2 ps3 : List Loc) (fr : Bool) :
+    (l.[etcdserverpb.TxnRequest, go!"Compare"] ↦□ s1 : IProp GF) -∗ s1 ↦*□ ps1 -∗
+      l.[etcdserverpb.TxnRequest, go!"Success"] ↦□ s2 -∗ s2 ↦*□ ps2 -∗
+      l.[etcdserverpb.TxnRequest, go!"Failure"] ↦□ s3 -∗ s3 ↦*□ ps3 -∗ (if fr then txnReqFresh l t else True) -∗
+      (if fr then pbFresh etcdserverpb.TxnRequest l t.uf (txnReqSize t) else True) ∗
+      (if fr then txnReqSubFresh ps1 ps2 ps3 t else True) := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro - - - - - - -
+    isplitl <;> itrivial
+  · simp only [↓reduceIte]
+    iintro #A1 #A2 #B1 #B2 #C1 #C2 #Hf
+    ihave ⟨#A, #B⟩ := txnReqFresh_elems l t s1 s2 s3 ps1 ps2 ps3 $$ A1 A2 B1 B2 C1 C2 Hf
+    iframe A B
+
+theorem txnSz_sub_cmp (ps1 ps2 ps3 : List Loc) (t : TxnReqC) (j : Nat) (p : Loc) (e : CmpC)
+    (hp : ps1[j]? = some p) (he : t.compare[j]? = some e) (fr : Bool) :
+    (if fr then txnReqSubFresh (GF := GF) ps1 ps2 ps3 t else True) ⊢ (if fr then cmpFresh p e else True) := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
+  · simp only [↓reduceIte]; unfold txnReqSubFresh
+    iintro ⟨#H, -⟩
+    iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ a b => cmpFresh (GF := GF) a b) hp he)
+    iexact H
+
+theorem txnSz_sub_succ (ps1 ps2 ps3 : List Loc) (t : TxnReqC) (j : Nat) (p : Loc) (e : ReqOpC)
+    (hp : ps2[j]? = some p) (he : t.success[j]? = some e) (fr : Bool) :
+    (if fr then txnReqSubFresh (GF := GF) ps1 ps2 ps3 t else True) ⊢ (if fr then reqOpFresh p e else True) := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
+  · simp only [↓reduceIte]; unfold txnReqSubFresh
+    iintro ⟨-, #H, -⟩
+    ihave #H' := reqOpsFresh_to ps2 t.success $$ H
+    iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ a b => reqOpFresh (GF := GF) a b) hp he)
+    iexact H'
+
+theorem txnSz_sub_fail (ps1 ps2 ps3 : List Loc) (t : TxnReqC) (j : Nat) (p : Loc) (e : ReqOpC)
+    (hp : ps3[j]? = some p) (he : t.failure[j]? = some e) (fr : Bool) :
+    (if fr then txnReqSubFresh (GF := GF) ps1 ps2 ps3 t else True) ⊢ (if fr then reqOpFresh p e else True) := by
+  cases fr
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
+  · simp only [↓reduceIte]; unfold txnReqSubFresh
+    iintro ⟨-, -, #H⟩
+    ihave #H' := reqOpsFresh_to ps3 t.failure $$ H
+    iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ a b => reqOpFresh (GF := GF) a b) hp he)
+    iexact H'
+
+/-- The collected witnesses, one element more. -/
+theorem txnSz_acc_step {α : Type} (Fr : Loc → α → IProp GF) (ps : List Loc) (xs : List α) (j : Nat) (p : Loc)
+    (x : α) (P : Prop) (hp : ps[j]? = some p) (hx : xs[j]? = some x) :
+    (⌜P⌝ -∗ [∗list] q;e ∈ ps.take j;xs.take j, Fr q e) -∗ (⌜P⌝ -∗ Fr p x) -∗
+      (⌜P⌝ -∗ [∗list] q;e ∈ ps.take (j + 1);xs.take (j + 1), Fr q e) := by
+  iintro Hacc Hel %h
+  ihave A := Hacc $$ %h
+  ihave B := Hel $$ %h
+  rw [List.take_add_one, List.take_add_one, hp, hx]
+  simp only [Option.toList_some]
+  iapply BigSepL2.bigSepL2_snoc.2
+  iframe
+
+theorem txnSz_elem_lt (xs : List ReqOpC) (j : Nat) (x : ReqOpC) (hx : xs[j]? = some x) (T N : Nat)
+    (hT : reqOpsSize xs ≤ T) (hN : T < N + 1) : reqOpSize x < N := by
+  have h1 := reqOpsSize_mem_le (List.mem_of_getElem? hx)
+  have h2 := msgLen_gt (reqOpSize x)
+  omega
+
+end lemmas
+
+end EtcdGrove
+end Perennial

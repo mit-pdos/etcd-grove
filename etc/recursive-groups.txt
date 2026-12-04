@@ -9,3 +9,4 @@
 # same package, keep their spec files and have no proof file. Add a group only for functions that call
 # each other (a cycle of the call graph), never to put unrelated proofs together.
 Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelSize.lean: TxnRequest__PbModelSize
+Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean: TxnRequest__PbModelAppend
