@@ -17,6 +17,20 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### A thread token without its top level, and a shared-adder leveled join (2026-12-04, grpc F4, helper f4i)
+
+- **Limitation.** Perennial's leveled join (`sync.tokJoinL`) has one exclusive adder (`ownAdder`) and its started
+  level fixed at 0; `GooseLang/Threads.lean` splits a thread token from the bottom (`threadTok_level0`,
+  `threadTokFrom_succ`) but not from the top. grpc's `Server.handlersWG` is added to by every connection's
+  `serveStreams` concurrently, and each live handler goroutine's unit must be backed by a level that every `T`
+  has and that is not level 0 (which etcd's runs use as their own): the top level `T - 1`.
+- **Workaround.** `Proof/google_golang_org/grpc/ThreadTokTop.lean` (`levelsToks_snoc`, `threadTokBelowTop`,
+  `threadTok_top`) and `InvGrpcHandlersWG.lean` (the shared-adder join `EtcdGrove.hwg`: started level `s`, pending
+  level `p`, no `Wait`; its specs proved from `WaitGroup`'s), owned by grpc's server.
+- **Proposed change.** `threadTokBelowTop`/`threadTok_top` and `levelsToks_snoc` in `GooseLang/Threads.lean`;
+  a `sync.tokJoinSL` beside `tokJoinL` (shared adders, started level a parameter). Not needed to land F4.
+- **Status.** Proposed; not started.
+
 ### reflect: `Value.IsNil` and `Value.Interface` of an addressable pointer; a model of `Value.Addr` (2026-12-04, json-model-lean)
 
 - **Limitation.** The element dispatch's routes (`unmarshalPtr`, `unmarshalSlice`: `notes/json-model.md`)

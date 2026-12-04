@@ -25,7 +25,8 @@ service value `srv`, with grpc's `dec` (`grpcDecOk`) and the interceptor it comp
 server's chain `ics` (`grpcSrvChain`, `srvChainWP`); `grpcMethodOk mh srv ics S Spec` is what
 such a run must meet. Since per-type stage B (B1b), a run is a fork of grpc's `Server.Serve`
 (its trusted model, `TrustedCode/google_golang_org/grpc.lean`), given the fork's thread
-token and one later credit and returning the token (`grpcRunOkMd`, the run contract; handlers
+token without its top level (F4: the top level backs `handlersWG`'s unit, `InvGrpcHandlersWG.lean`) and
+one later credit and returning that token (`grpcRunOkMd`, the run contract; handlers
 proved against `grpcMethodOkMd` at a bundle get it from the adapters, `InvGrpcRun.lean`). The server's
 configuration is Go's (`grpcSrvNew`), which the start (`grpc.start'`) makes the address's service
 table; `grpc.serve` (a theorem) packages it with the run contracts into registrations. (Until B1b, `grpc.serve` was an axiom taking a caller-chosen run
@@ -74,6 +75,7 @@ public import Code.google_golang_org.grpc.credentials
 public import Code.google_golang_org.grpc.credentials.insecure
 public import GooseLang.Ext.Net.Ghost
 public import Proof.google_golang_org.protobuf.proto.Store
+public import Proof.google_golang_org.grpc.ThreadTokTop
 
 @[expose] public section
 
@@ -689,7 +691,7 @@ instance grpcSrvChain_persistent (R : IProp GF) (ics : List GoFunc) (ui : GoFunc
 `grpcAccepted`): `grpcSrvChain R ics ui` for every `R`. True of grpc-go v1.84: the composed
 interceptor and the handlers `getChainUnaryHandler` makes are grpc's code, which allocates its
 closures and calls the next interceptor (or the final handler) synchronously on the run's goroutine,
-and touches no resource of the program's, so whatever the run holds (its `threadTok`, which the run
+and touches no resource of the program's, so whatever the run holds (its `threadTokBelowTop`, which the run
 contract `grpcRunOkMd` gives it and takes back, or the loans it borrows with it) is the program's
 to pass along. -/
 def grpcSrvChainAll (ics : List GoFunc) (ui : GoFunc) : IProp GF :=
@@ -1108,14 +1110,16 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **The run contract of a unary handler**: `grpcMethodOkMd`'s text with the per-run resource fixed
-to what a run is given, the fork's thread token and later credit (`wp_fork_tok_upd`), in the pre, and
-the token in the post. A run, given the token and the credit, the run's context (`isContext`,
+to what a run is given, the fork's thread token without its top level (`threadTokBelowTop`,
+`ThreadTokTop.lean`), which the server's `handlersWG` holds for the goroutine's unit
+(`InvGrpcHandlersWG.lean`, F4), and the fork's later credit (`wp_fork_tok_upd`), in the pre, and that
+token in the post. A run, given the token and the credit, the run's context (`isContext`,
 `grpcRunCtx`), grpc's `dec` for the request at `m`, the chain's interceptor (`grpcSrvChain`) and
 `Spec md m Φ Ψe` at the context's incoming metadata, returns the token and, on success, a response
 `*T` (as `any`) at some `m'` with `Φ m'`, on a handler's error its `Ψe`, and an error grpc's
 `status.FromError` takes. Handlers are proved against `grpcMethodOkMd` at their bundle; the adapters
 (`grpcRunOkMd_of_pools`) give this contract. Since 2026-11-23 (#24's S2 signatures) the chain's
-interceptor is given at every resource (`grpcSrvChainAll`): the run holds its `threadTok`
+interceptor is given at every resource (`grpcSrvChainAll`): the run holds its `threadTokBelowTop`
 throughout, from its fork to its return (grpc-go v1.84 runs each call's handler and its whole
 interceptor chain on the goroutine `Server.handleStream` started for it, synchronously), and passes
 what it holds, the token or the loans it borrows with it, along the chain. -/
@@ -1123,10 +1127,10 @@ def grpcRunOkMd {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface) (ics : Li
     (Spec : GrpcSpecMd Req Rep) : IProp GF :=
   iprop(∀ (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ci : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (dec ui : GoFunc),
-    {{ threadTok ∗ £ 1 ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗ grpcDecOk dec Req m ∗
+    {{ threadTokBelowTop ∗ £ 1 ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗ grpcDecOk dec Req m ∗
         grpcSrvChainAll ics ui ∗ grpcSpecAt Spec ci m Φ Ψe }}
       (methodHandlerCall mh #srv #(GoInterface.ok ci) dec ui)
-    {{ (resp err : GoInterface), RET (PairV #resp #err); threadTok ∗
+    {{ (resp err : GoInterface), RET (PairV #resp #err); threadTokBelowTop ∗
         (⌜err = GoInterface.nil⌝ -∗ ∃ (l : Loc) (m' : Rep.M),
           ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
         handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }})
@@ -1145,10 +1149,10 @@ def grpcRunNRMd {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface) (ics : Li
     (Spec : GrpcSpecMd Req Rep) : IProp GF :=
   iprop(∀ (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ci : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (dec ui : GoFunc),
-    {{ threadTok ∗ £ 1 ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗ grpcDecOk dec Req m ∗
+    {{ threadTokBelowTop ∗ £ 1 ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗ grpcDecOk dec Req m ∗
         grpcSrvChainAll ics ui ∗ grpcSpecAt Spec ci m Φ Ψe }}
       (methodHandlerCall mh #srv #(GoInterface.ok ci) dec ui)
-    {{ (resp err : GoInterface), RET (PairV #resp #err); threadTok ∗
+    {{ (resp err : GoInterface), RET (PairV #resp #err); threadTokBelowTop ∗
         (⌜err = GoInterface.nil⌝ -∗ ∃ (l : Loc) (m' : Rep.M),
           ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
         handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗

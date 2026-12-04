@@ -139,13 +139,13 @@ theorem serverStream_runOk (wp_M : server.ServerStream.spec (GF := GF) (hG := hG
         #(functions svc._Driver_ServerStream_Handler []) (interface.mkOk (go.GoType.PointerType server.ty) #s)
         [] ssUp (drvStrmSpec ssDn) := by
   iintro ⟨#Hpkg, #Hsvc⟩
-  ihave Hm := serverStream_methodOk wp_M s (threadTok (GF := GF)) $$ Hpkg
+  ihave Hm := serverStream_methodOk wp_M s (threadTokBelowTop (GF := GF)) $$ Hpkg
   unfold grpcStreamRunOk
   iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc Hraw HRt HSt HAux Hinfo
   simp only [srvStreamChainWP]
   iintro -
   ihave HrawW := srvRawStreamIsW_of_raw _ _ _ _ _ _ _ _ $$ Hraw
-  iapply (wp_H ssUp (drvStrmSpec ssDn) ⟨go.GoType.PointerType server.ty, #s⟩ threadTok γ Dn ci cd st
+  iapply (wp_H ssUp (drvStrmSpec ssDn) ⟨go.GoType.PointerType server.ty, #s⟩ threadTokBelowTop γ Dn ci cd st
     server_isDriverServer) $$ [Hm HSpec HT HrawW HRt HSt]
   · iframe; iframe #
   inext
@@ -167,13 +167,13 @@ theorem clientStream_runOk (wp_M : server.ClientStream.spec (GF := GF) (hG := hG
         #(functions svc._Driver_ClientStream_Handler []) (interface.mkOk (go.GoType.PointerType server.ty) #s)
         [] csUp (drvStrmSpec csDn) := by
   iintro ⟨#Hpkg, #Hsvc⟩
-  ihave Hm := clientStream_methodOk wp_M s (threadTok (GF := GF)) $$ Hpkg
+  ihave Hm := clientStream_methodOk wp_M s (threadTokBelowTop (GF := GF)) $$ Hpkg
   unfold grpcStreamRunOk
   iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc Hraw HRt HSt HAux Hinfo
   simp only [srvStreamChainWP]
   iintro -
   ihave HrawW := srvRawStreamIsW_of_raw _ _ _ _ _ _ _ _ $$ Hraw
-  iapply (wp_H csUp (drvStrmSpec csDn) ⟨go.GoType.PointerType server.ty, #s⟩ threadTok γ Dn ci cd st
+  iapply (wp_H csUp (drvStrmSpec csDn) ⟨go.GoType.PointerType server.ty, #s⟩ threadTokBelowTop γ Dn ci cd st
     server_isDriverServer) $$ [Hm HSpec HT HrawW HRt HSt]
   · iframe; iframe #
   inext
@@ -195,13 +195,13 @@ theorem bidi_runOk (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
         #(functions svc._Driver_Bidi_Handler []) (interface.mkOk (go.GoType.PointerType server.ty) #s)
         [] biUp (drvStrmSpec biDn) := by
   iintro ⟨#Hpkg, #Hsvc⟩
-  ihave Hm := bidi_methodOk wp_M s (threadTok (GF := GF)) $$ Hpkg
+  ihave Hm := bidi_methodOk wp_M s (threadTokBelowTop (GF := GF)) $$ Hpkg
   unfold grpcStreamRunOk
   iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc Hraw HRt HSt HAux Hinfo
   simp only [srvStreamChainWP]
   iintro -
   ihave HrawW := srvRawStreamIsW_of_raw _ _ _ _ _ _ _ _ $$ Hraw
-  iapply (wp_H biUp (drvStrmSpec biDn) ⟨go.GoType.PointerType server.ty, #s⟩ threadTok γ Dn ci cd st
+  iapply (wp_H biUp (drvStrmSpec biDn) ⟨go.GoType.PointerType server.ty, #s⟩ threadTokBelowTop γ Dn ci cd st
     server_isDriverServer) $$ [Hm HSpec HT HrawW HRt HSt]
   · iframe; iframe #
   inext

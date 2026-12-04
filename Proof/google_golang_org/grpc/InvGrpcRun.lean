@@ -9,8 +9,8 @@ caller meets (`grpcSvcAt`, `grpcStreamSvcAt`). What makes this sound is `Server.
 takes `grpcServeTok gs lis a Svc`: Go's configuration being built (`grpcSrvNew`) with the node's open
 listener at `a`, `a` serving `Svc`, and `grpcServes Svc`: a clause per entry kind (`grpcServesEnt`), a
 unary entry naming no stream (C3) and met by the handler `gs` registers under its name as a run
-(`grpcRunOkMd`, the run contract: a run is given the fork's thread token and one later credit, returns
-the token), a stream entry naming no unary method (C3's mirror) and met by the stream `gs` registers
+(`grpcRunOkMd`, the run contract: a run is given the fork's thread token without its top level, `threadTokBelowTop`, and one later
+credit, returns that token; the top level backs the goroutine's unit of `handlersWG`, F4), a stream entry naming no unary method (C3's mirror) and met by the stream `gs` registers
 under its name as a run (`grpcStreamRunOk`), through the conversions between the entry's content and
 the handler's own. `Serve`'s post is `True`; its axiom says the server meets `Svc` on every connection
 to `a`, as the opaque protocols `grpcCliPI Svc`/`grpcSrvPI Svc` state it: no program but grpc's
@@ -612,41 +612,46 @@ end reg
 
 /-! ## The adapters: a handler's bundle from leveled pools -/
 
+section levels
+variable {GF : BundledGFunctors} [AllG GF] [hT : ThreadGS GF]
+
+/-- Levels 0 to 3 of a thread token without its top level, and the rest (`5 ≤ T`). -/
+theorem threadTokBelowTop_levels0123 (HT : 5 ≤ hT.threadBound) :
+    threadTokBelowTop (GF := GF) ⊣⊢
+      levelTok 0 ∗ levelTok 1 ∗ levelTok 2 ∗ levelTok 3 ∗ levelsToks 4 (hT.threadBound - 5) 1 := by
+  have e : hT.threadBound - 1 = (hT.threadBound - 5) + 1 + 1 + 1 + 1 := by omega
+  show levelsToks 0 (hT.threadBound - 1) 1 ⊣⊢ _
+  rw [e]
+  exact .rfl
+
+/-- Levels 0 to 4 of a thread token without its top level, and the rest (`6 ≤ T`). -/
+theorem threadTokBelowTop_levels01234 (HT : 6 ≤ hT.threadBound) :
+    threadTokBelowTop (GF := GF) ⊣⊢
+      levelTok 0 ∗ levelTok 1 ∗ levelTok 2 ∗ levelTok 3 ∗ levelTok 4 ∗
+        levelsToks 5 (hT.threadBound - 6) 1 := by
+  have e : hT.threadBound - 1 = (hT.threadBound - 6) + 1 + 1 + 1 + 1 + 1 := by omega
+  show levelsToks 0 (hT.threadBound - 1) 1 ⊣⊢ _
+  rw [e]
+  exact .rfl
+
+end levels
+
 section adapt
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- Levels 0 to 3 of a thread token, and the rest. -/
-theorem threadTok_levels0123 (HT : 4 ≤ threadBound GF) :
-    threadTok (GF := GF) ⊣⊢ levelTok 0 ∗ levelTok 1 ∗ levelTok 2 ∗ levelTok 3 ∗ threadTokFrom 4 := by
-  constructor
-  · iintro H
-    icases (threadTok_level0 (GF := GF)).1 $$ H with ⟨H0, H⟩
-    icases (threadTokFrom_succ (GF := GF) 1 (by omega)).1 $$ H with ⟨H1, H⟩
-    icases (threadTokFrom_succ (GF := GF) 2 (by omega)).1 $$ H with ⟨H2, H⟩
-    icases (threadTokFrom_succ (GF := GF) 3 (by omega)).1 $$ H with ⟨H3, H⟩
-    iframe
-  · iintro ⟨H0, H1, H2, H3, H4⟩
-    iapply (threadTok_level0 (GF := GF)).2
-    iframe H0
-    iapply (threadTokFrom_succ (GF := GF) 1 (by omega)).2
-    iframe H1
-    iapply (threadTokFrom_succ (GF := GF) 2 (by omega)).2
-    iframe H2
-    iapply (threadTokFrom_succ (GF := GF) 3 (by omega)).2
-    iframe
-
 /-- **The unary adapter** (Scope r5 §3.4, A4-MAJ-3): a handler proved against `grpcMethodOkMd` at
 a bundle `levelTok 0 ∗ R₁ ∗ R₂ ∗ R₃` (the run's own level 0, per-type stage B3: the lease handlers'
 level-0 pools, and three leveled pools, levels 1, 2, 3; abstract `IProp`s, not known timeless) meets
-the run contract: the run borrows each pool with its token's level (each loan gives
+the run contract, at `5 ≤ T` (the run's levels 0-3 lie below the top level `T - 1`, which grpc's
+`handlersWG` holds, F4): the run borrows each pool with its token's level (each loan gives
 `▷ Rᵢ`), strips the joined later with the run's one credit, runs the handler, and gives the loans
 back. Generic in the pools: B2/B3 instantiate it with `raftPool`, `I` and the run pool. -/
 theorem grpcRunOkMd_of_pools {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
     (ics : List GoFunc) (Spec : GrpcSpecMd Req Rep) (R₁ R₂ R₃ : IProp GF)
-    (N₁ N₂ N₃ : Namespace) (γ₁ γ₂ γ₃ : GName) (HT : 4 ≤ threadBound GF) :
+    (N₁ N₂ N₃ : Namespace) (γ₁ γ₂ γ₃ : GName) (HT : 5 ≤ threadBound GF) :
     □ grpcMethodOkMd mh srv ics iprop(levelTok 0 ∗ R₁ ∗ R₂ ∗ R₃) Spec ∗
       threadPool.isThreadPoolL N₁ 1 γ₁ R₁ ∗ threadPool.isThreadPoolL N₂ 2 γ₂ R₂ ∗
       threadPool.isThreadPoolL N₃ 3 γ₃ R₃ ⊢
@@ -655,7 +660,7 @@ theorem grpcRunOkMd_of_pools {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterfa
   iunfold grpcMethodOkMd at Hm
   unfold grpcRunOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨Htok, Hlc, Hctx, Hrc, Hd, Hch, HSpec⟩ HΨ
-  icases (threadTok_levels0123 (GF := GF) HT).1 $$ Htok with ⟨H0, H1, H2, H3, H4⟩
+  icases (threadTokBelowTop_levels0123 (GF := GF) HT).1 $$ Htok with ⟨H0, H1, H2, H3, H4⟩
   imod threadPool.borrowL N₁ 1 γ₁ R₁ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp1 H1] with ⟨HR1, Hl1⟩
   · iframe; iframe #
   imod threadPool.borrowL N₂ 2 γ₂ R₂ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp2 H2] with ⟨HR2, Hl2⟩
@@ -679,7 +684,7 @@ theorem grpcRunOkMd_of_pools {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterfa
   imodintro
   iapply HΨ
   iframe
-  iapply (threadTok_levels0123 (GF := GF) HT).2
+  iapply (threadTokBelowTop_levels0123 (GF := GF) HT).2
   iframe
 
 /-- An update before a stream chain's call is absorbed (`fupd_wp` at the chain's first call). -/
@@ -735,10 +740,11 @@ theorem srvStreamChainWP_wand (R : IProp GF) (info : val) (ics : List GoFunc) (h
 B3; its level 4, which the handler lends a weak context's `Err()`, k8s 7f-4, Freeze addendum T-f';
 and three leveled pools, levels 1, 2, 3), which it returns, meets the stream run contract: the run
 borrows each pool with its token's level, strips the joined later with the run's one credit, runs
-the chain, and gives the loans back. Generic in the pools, as `grpcRunOkMd_of_pools`. -/
+the chain, and gives the loans back, at `6 ≤ T` (the run's levels 0-4 lie below the top level, F4).
+Generic in the pools, as `grpcRunOkMd_of_pools`. -/
 theorem grpcStreamRunOk_of_pools {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface)
     (sics : List GoFunc) (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep)
-    (R₁ R₂ R₃ : IProp GF) (N₁ N₂ N₃ : Namespace) (γ₁ γ₂ γ₃ : GName) (HT : 5 ≤ threadBound GF) :
+    (R₁ R₂ R₃ : IProp GF) (N₁ N₂ N₃ : Namespace) (γ₁ γ₂ γ₃ : GName) (HT : 6 ≤ threadBound GF) :
     □ grpcStreamMethodOk mh srv sics iprop(levelTok 0 ∗ levelTok 4 ∗ R₁ ∗ R₂ ∗ R₃) Up Spec ∗
       threadPool.isThreadPoolL N₁ 1 γ₁ R₁ ∗ threadPool.isThreadPoolL N₂ 2 γ₂ R₂ ∗
       threadPool.isThreadPoolL N₃ 3 γ₃ R₃ ⊢
@@ -749,8 +755,7 @@ theorem grpcStreamRunOk_of_pools {Req Rep : StreamMsg GF} (mh : val) (srv : GoIn
   unfold grpcStreamRunOk
   iintro !> %γ %Dn %ci %cd %st %info HSp Htok Hlc Hraw HR HT' Ha Hi
   iapply srvStreamChainWP_fupd
-  icases (threadTok_levels0123 (GF := GF) (by omega)).1 $$ Htok with ⟨H0, H1, H2, H3, H4⟩
-  icases (threadTokFrom_succ (GF := GF) 4 (by omega)).1 $$ H4 with ⟨H4, H5⟩
+  icases (threadTokBelowTop_levels01234 (GF := GF) HT).1 $$ Htok with ⟨H0, H1, H2, H3, H4, H5⟩
   imod threadPool.borrowL N₁ 1 γ₁ R₁ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp1 H1] with ⟨HR1, Hl1⟩
   · iframe; iframe #
   imod threadPool.borrowL N₂ 2 γ₂ R₂ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp2 H2] with ⟨HR2, Hl2⟩
@@ -778,9 +783,82 @@ theorem grpcStreamRunOk_of_pools {Req Rep : StreamMsg GF} (mh : val) (srv : GoIn
   isplitr
   · ipureintro; exact Hv
   iframe Hse
-  iapply (threadTok_levels0123 (GF := GF) (by omega)).2
+  iapply (threadTokBelowTop_levels01234 (GF := GF) HT).2
   iframe
-  iapply (threadTokFrom_succ (GF := GF) 4 (by omega)).2
+
+/-! ### The run contracts before F4, which the current ones imply
+
+Until F4 (2026-12-04) the run contracts gave the run the fork's whole thread token (`threadTok`); they
+now give it the token without its top level (`threadTokBelowTop`), which `handlersWG` holds. The old
+texts are kept here, unused by any spec, to state that the new contracts are stronger: a run given a
+whole token frames its top level (`threadTok_top`). So `grpc.Server.Serve`'s precondition, which asks
+the handlers to meet the run contracts, only became stronger (`notes/specs-only/ledger.md`). -/
+
+/-- `grpcRunOkMd`'s text before F4: the run is given, and returns, the whole `threadTok`. -/
+def grpcRunOkMdWhole {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface) (ics : List GoFunc)
+    (Spec : GrpcSpecMd Req Rep) : IProp GF :=
+  iprop(∀ (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ci : GoInterfaceOk)
+      (cd : context.ContextDesc (IProp GF)) (dec ui : GoFunc),
+    {{ threadTok ∗ £ 1 ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗ grpcDecOk dec Req m ∗
+        grpcSrvChainAll ics ui ∗ grpcSpecAt Spec ci m Φ Ψe }}
+      (methodHandlerCall mh #srv #(GoInterface.ok ci) dec ui)
+    {{ (resp err : GoInterface), RET (PairV #resp #err); threadTok ∗
+        (⌜err = GoInterface.nil⌝ -∗ ∃ (l : Loc) (m' : Rep.M),
+          ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
+        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }})
+
+/-- **The run contract implies its text before F4** (`grpcRunOkMdWhole`): a run given a whole token
+frames its top level. -/
+theorem grpcRunOkMdC_old {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
+    (ics : List GoFunc) (Spec : GrpcSpecMd Req Rep) :
+    grpcRunOkMd mh srv ics Spec ⊢ grpcRunOkMdWhole mh srv ics Spec := by
+  iintro #Hm
+  unfold grpcRunOkMdWhole
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, Hctx, Hrc, Hd, Hch, HSpec⟩ HΨ
+  icases (threadTok_top (GF := GF)).1 $$ HT with ⟨HB, Htop⟩
+  iunfold grpcRunOkMd at Hm
+  iapply Hm $$ %m %Φ %Ψe %ci %cd %dec %ui [HB Hlc Hctx Hrc Hd Hch HSpec]
+  · iframe
+  inext
+  iintro %resp %err ⟨HB, Hok, Ho, #Hse⟩
+  iapply HΨ
+  iframe Hok Ho Hse
+  iapply (threadTok_top (GF := GF)).2
+  iframe
+
+/-- `grpcStreamRunOk`'s text before F4: the run is given, and returns, the whole `threadTok`. -/
+def grpcStreamRunOkWhole {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface) (sics : List GoFunc)
+    (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep) : IProp GF :=
+  iprop(□ ∀ (γ : StreamNames) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
+      (cd : context.ContextDesc (IProp GF)) (st : GoInterface) (info : Loc),
+      grpcStreamSpecAt Spec ci γ Dn -∗ threadTok -∗ £ 1 -∗
+      srvRawStreamIs st γ Req Rep Up Dn ci cd -∗
+      srvRecvTok (Req := Req) γ [] -∗ srvSendTok (Rep := Rep) γ [] -∗ streamAuxTok γ -∗
+      srvStreamInfoIs info -∗
+      srvStreamChainWP iprop(True) #info sics mh #srv #st
+        (fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+          threadTok)))
+
+/-- **The stream run contract implies its text before F4** (`grpcStreamRunOkWhole`), as
+`grpcRunOkMdC_old`. -/
+theorem grpcStreamRunOkC_old {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface)
+    (sics : List GoFunc) (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep) :
+    grpcStreamRunOk mh srv sics Up Spec ⊢ grpcStreamRunOkWhole mh srv sics Up Spec := by
+  iintro #Hm
+  iunfold grpcStreamRunOk at Hm
+  unfold grpcStreamRunOkWhole
+  iintro !> %γ %Dn %ci %cd %st %info HSp Htok Hlc Hraw HR HT' Ha Hi
+  icases (threadTok_top (GF := GF)).1 $$ Htok with ⟨HB, Htop⟩
+  iapply srvStreamChainWP_wand
+  isplitl [HSp HB Hlc Hraw HR HT' Ha Hi]
+  · iapply Hm $$ HSp HB Hlc Hraw HR HT' Ha Hi
+  iintro %v ⟨%err, %Hv, #Hse, HB⟩
+  imodintro
+  iexists err
+  isplitr
+  · ipureintro; exact Hv
+  iframe Hse
+  iapply (threadTok_top (GF := GF)).2
   iframe
 
 end adapt
