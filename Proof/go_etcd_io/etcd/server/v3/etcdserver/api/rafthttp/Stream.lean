@@ -429,6 +429,44 @@ theorem respHdrsOk_set_raft (hs : List (GoString × GoString)) (k v : GoString)
 6c). -/
 def snapPath : GoString := go!"/raft/snapshot"
 
+/-- (renewhttp-fix, 2026-12-03) **A request carrying a cluster id** (`X-Etcd-Cluster-ID` set): what
+rafthttp's senders always set (`createPostRequest`, the stream reader's `dial`) and its pipeline, stream and
+snapshot handlers check first (`checkClusterCompatibilityFromHeader`: a `412` without the cluster's id), and
+what etcd's names-only peer clients never set (`http.namesOnlyReq`). -/
+def clusterHdrOk (hs : List (GoString × GoString)) : Prop :=
+  http.hdrGet hs go!"X-Etcd-Cluster-ID" ≠ ""
+
+/-- The handlers' check passed (`X-Etcd-Cluster-ID` the cluster's id, as the handler sees it): the
+client's headers carry a cluster id. -/
+theorem clusterHdrOk_of_check {hc hs : List (GoString × GoString)} {cid : w64}
+    (hv : http.reqHdrView hc hs) (h : http.hdrGet hs go!"X-Etcd-Cluster-ID" = types.idStr cid) :
+    clusterHdrOk hc := by
+  intro he
+  have hk : http.canonKey go!"X-Etcd-Cluster-ID" ∉ http.reqTpKeys := by decide
+  have h2 := hv _ hk
+  rw [he, h] at h2
+  have h3 : types.idStr cid = [] := by
+    rw [h2]; simp [http.owsTrim, stringToGoString]
+  unfold types.idStr at h3
+  exact types.hexNatF_ne_nil _ _ (by omega) h3
+
+/-- A request whose `X-Etcd-Cluster-ID` is a member id's string carries a cluster id. -/
+theorem clusterHdrOk_of_idStr {hs : List (GoString × GoString)} {cid : w64}
+    (h : http.hdrGet hs go!"X-Etcd-Cluster-ID" = types.idStr cid) : clusterHdrOk hs := by
+  intro he
+  rw [he] at h
+  have h3 : types.idStr cid = [] := by
+    rw [← h]; simp [stringToGoString]
+  unfold types.idStr at h3
+  exact types.hexNatF_ne_nil _ _ (by omega) h3
+
+/-- A names-only client's request carries no cluster id. -/
+theorem not_clusterHdrOk_namesOnly {R : http.HReq} (h : http.namesOnlyReq R) : ¬ clusterHdrOk R.hdr := by
+  intro hc
+  apply hc
+  apply http.hdrGet_of_keys _ _ _ h.2
+  decide
+
 /-- **A snapshot request** (rafthttp stage 6c; defined 2026-10-24, stage 7b, D42, was opaque): a
 `POST` to the snapshot path from another member (`fromOkAt`, as a pipeline request's), with a
 streamed body (`snapStreamed`), whose contract is `snapSReq`'s; (http-boundary-fix, 2026-11-14)
@@ -440,8 +478,10 @@ instance snapReq_persistent (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) :
     Persistent (snapReq Rh R γk) := by
   unfold snapReq; infer_instance
 
-/-- **The raft protocol's streamed requests** (D42): the snapshot's `POST`s. -/
-def snapStreamed (R : http.HReq) : Prop := R.meth = go!"POST" ∧ R.path = snapPath
+/-- **The raft protocol's streamed requests** (D42): the snapshot's `POST`s, (renewhttp-fix,
+2026-12-03) carrying a cluster id (`clusterHdrOk`: a names-only client's `POST` there has a fixed body). -/
+def snapStreamed (R : http.HReq) : Prop :=
+  R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr
 
 /-- **A snapshot request's body** (persistent; D42, stage 7b): every prefix of its stream is
 comparable with the frame of an encoding `bs` of a message `st` (`Pre`), and every complete stream
@@ -478,11 +518,14 @@ answers (`probing.NewHandler`'s) are anything else. (http-boundary-fix, independ
 2026-11-14) A `GET` is a stream request only under the stream handler's pattern (`streamPfx`; was:
 any path but the prober's), so etcd's own names-only `GET`s of `/version` and `/members` (the
 version monitor, bootstrap) are in the protocol with no premise, as the prober's are; the mux
-answers them `404`. -/
+answers them `404`. (renewhttp-fix, 2026-12-03) Each of the three premises, and `streamed`, is of a
+request carrying a cluster id (`clusterHdrOk`), which the handlers check before they use the premise: so
+etcd's names-only peer clients' requests (`leasehttp.RenewHTTP`'s `POST`, at any path) are in the
+protocol with no premise and none is streamed (`raftProto_namesOnlyOk`, which `http.reserve` asks). -/
 def raftProto (Rh : RaftHttp GF) : http.Proto GF where
-  req R γk := iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft"⌝ → pipeReq Rh R γk) ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamReq Rh R γk) ∗
-    (⌜R.meth = go!"POST" ∧ R.path = snapPath⌝ → snapReq Rh R γk))
+  req R γk := iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk))
   req_pers R γk := by infer_instance
   resp R γk st w := iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410⌝ ∗
     (⌜R.path ≠ probingPath⌝ → streamResp Rh R γk st w))
@@ -511,6 +554,23 @@ theorem raftProto_srvOk (Rh : RaftHttp GF) : (raftProto Rh).srvOk := by
     unfold streamResp
     iintro %h
     exfalso; exact h200 h
+
+/-- (renewhttp-fix, 2026-12-03) **The raft protocol admits etcd's names-only clients' requests**
+(`http.Proto.namesOnlyOk`, which `http.reserve` asks): such a request carries no cluster id
+(`not_clusterHdrOk_namesOnly`), so no premise of `req` and not `streamed` applies to it. -/
+theorem raftProto_namesOnlyOk (Rh : RaftHttp GF) : (raftProto Rh).namesOnlyOk := by
+  intro R hR
+  have hc := not_clusterHdrOk_namesOnly hR
+  refine ⟨fun h => hc (show snapStreamed R from h).2.2, fun γk => ?_⟩
+  show ⊢ iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk))
+  iintro
+  isplitr
+  · iintro %h; exact absurd h.2.2 hc
+  isplitr
+  · iintro %h; exact absurd h.2.2 hc
+  · iintro %h; exact absurd h.2.2 hc
 
 /-- The raft network's HTTP network: every address's protocol is a raft member's. -/
 def raftHttpNet (Rh : RaftHttp GF) : http.HttpNet GF := ⟨fun _ => raftProto Rh⟩
@@ -608,9 +668,9 @@ theorem raftProto_resp_410 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
 theorem raftProto_req_of_pipe (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
     (h : R.meth = go!"POST") (hp : R.path = go!"/raft") :
     pipeReq Rh R γk ⊢ (raftProto Rh).req R γk := by
-  show pipeReq Rh R γk ⊢ iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft"⌝ → pipeReq Rh R γk) ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamReq Rh R γk) ∗
-    (⌜R.meth = go!"POST" ∧ R.path = snapPath⌝ → snapReq Rh R γk))
+  show pipeReq Rh R γk ⊢ iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk))
   iintro #Hp
   isplitr
   · iintro -; iexact Hp
@@ -620,50 +680,52 @@ theorem raftProto_req_of_pipe (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
     exact absurd hg.1 (by decide)
   · iintro %hs
     rw [hp] at hs
-    exact absurd hs.2 (by simp [snapPath])
+    exact absurd hs.2.1 (by simp [snapPath])
 
 /-- A snapshot request is in a member's protocol (D42, stage 7d). -/
 theorem raftProto_req_of_snap (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
     (h : R.meth = go!"POST") (hp : R.path = snapPath) :
     snapReq Rh R γk ⊢ (raftProto Rh).req R γk := by
-  show snapReq Rh R γk ⊢ iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft"⌝ → pipeReq Rh R γk) ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamReq Rh R γk) ∗
-    (⌜R.meth = go!"POST" ∧ R.path = snapPath⌝ → snapReq Rh R γk))
+  show snapReq Rh R γk ⊢ iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk))
   iintro #Hs
   isplitr
   · iintro %hr
     rw [hp] at hr
-    exact absurd hr.2 (by simp [snapPath])
+    exact absurd hr.2.1 (by simp [snapPath])
   isplitr
   · iintro %hg
     rw [h] at hg
     exact absurd hg.1 (by decide)
   · iintro -; iexact Hs
 
-/-- A member's protocol of a `POST` to `/raft`: a pipeline request. -/
+/-- A member's protocol of a `POST` to `/raft` carrying a cluster id: a pipeline request. -/
 theorem raftProto_req_pipe (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) :
-    (raftProto Rh).req R γk ⊢ ⌜R.meth = go!"POST" ∧ R.path = go!"/raft"⌝ → pipeReq Rh R γk := by
-  show iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft"⌝ → pipeReq Rh R γk) ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamReq Rh R γk) ∗
-    (⌜R.meth = go!"POST" ∧ R.path = snapPath⌝ → snapReq Rh R γk)) ⊢ _
+    (raftProto Rh).req R γk ⊢
+      ⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk := by
+  show iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk)) ⊢ _
   iintro ⟨Hp, -, -⟩
   iexact Hp
 
-/-- A member's protocol of a `GET` under the stream prefix: a stream request. -/
+/-- A member's protocol of a `GET` under the stream prefix carrying a cluster id: a stream request. -/
 theorem raftProto_req_stream (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) :
-    (raftProto Rh).req R γk ⊢ ⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamReq Rh R γk := by
-  show iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft"⌝ → pipeReq Rh R γk) ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamReq Rh R γk) ∗
-    (⌜R.meth = go!"POST" ∧ R.path = snapPath⌝ → snapReq Rh R γk)) ⊢ _
+    (raftProto Rh).req R γk ⊢
+      ⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk := by
+  show iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk)) ⊢ _
   iintro ⟨-, Hs, -⟩
   iexact Hs
 
 /-- A stream request is in a member's protocol. -/
 theorem raftProto_req_of_stream (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
     (h : R.meth = go!"GET") : streamReq Rh R γk ⊢ (raftProto Rh).req R γk := by
-  show streamReq Rh R γk ⊢ iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft"⌝ → pipeReq Rh R γk) ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamReq Rh R γk) ∗
-    (⌜R.meth = go!"POST" ∧ R.path = snapPath⌝ → snapReq Rh R γk))
+  show streamReq Rh R γk ⊢ iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk))
   iintro #Hs
   isplitr
   · iintro %hp

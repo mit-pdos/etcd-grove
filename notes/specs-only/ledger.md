@@ -8,6 +8,24 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-03: `http.reserve` registers protocols that exclude etcd's names-only peer clients' requests; `raftProto`'s premises fire on method and path alone (renewhttp-fix, #84)
+
+- **Spec.** `Proof/net/http/Axioms.lean` (`http.reserve`, axiom; `reserveAddr`), `Proof/net/http/Boundary.lean`
+  (`Proto.namesOnlyOk`, new), `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Stream.lean` (`raftProto`,
+  `snapStreamed`), `Spec/.../rafthttp/checkClusterCompatibilityFromHeader.lean` and `createPostRequest.lean`
+  (posts strengthened). SpecPlan: its rafthttp protocol vocabulary is opaque; unchanged.
+- **Defect.** `leasehttp.RenewHTTP.spec` (and `promoteHTTPOk`, the bootstrap contracts) send to any URL with no
+  protocol fact, while `Serve_ok` hands each handler `□ (H.proto a).req R`: a server whose protocol excluded a
+  `POST` was proved not to panic on it (Go: `examples/axiomcx/renewhttpanyurl/`, panics), and a `RenewHTTP` to
+  `/raft/snapshot` would have been handed `raftProto`'s streamed body contract for a fixed body.
+- **Evidence.** `notes/axiom-review/renewhttp-anyurl.md` (sections 1 and 3).
+- **Change.** `reserve` (and `reserveAddr`) also take `P.namesOnlyOk`: every `POST`/`GET` whose header keys are among
+  `Content-Type`, `Authorization` is in `P.req` with no premise and not streamed. `raftProto`'s three premises and
+  `streamed` also ask `clusterHdrOk R.hdr` (`X-Etcd-Cluster-ID` set), which the handlers' header check gives
+  (its spec now: `nil` only with the cluster's id) and `createPostRequest` sets (its spec now says so).
+- **Decision.** Coordinator-E, #84 7395739127 (the interim fix; the proper fix, `RenewHTTP` taking `httpProtoAt`,
+  waits on `notes/etcd-dist-plan.md` §17.3).
+
 ## 2026-12-03: the generic `proto` specs and pbutil's take the type's proved contract `PbCodecOk I` instead of its registration `pbModelOf GF I.data.ty = some I`; `proto.MarshalAppendCachedRecord` stated at `pbRecordC` (#37 S5, helper pb37-h-s5)
 
 - **Spec.** `Spec/google_golang_org/protobuf/proto/{SizePb,MarshalPb,UnmarshalPb,ClonePb,MarshalAppendPb,SizePbFresh,
