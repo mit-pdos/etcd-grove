@@ -44485,13 +44485,29 @@ nothing of grpc's touched; no axiom, `sorry`, opaque, `TrustedCode` or premise a
   `Decisions` `LeaseLeasesResponse`'s without its `Header`; `DecideResponse.ClientBatch` `Decisions`' with an `int64`
   and a `string` beside the repeated field; `ProposerMessage.ClientBatch` its files renamed. QuePaxa's structs put
   `sizeCache` before `unknownFields` (protoc-gen-go v1.27): every struct pattern and literal reordered.
-- **Left** (the pb37 lead's to assign): `DecideResponse` (`Decisions`' files with a *nested* element,
-  `DecideResponse.ClientBatch`: its element freeze must build the element's `RoC` from its `DecSt` (freeze the
-  `SingleMessage`s, persist the scalars and the slice, `pbMsg_alloc`), its element carrier come from `Subs` through
-  `qpDrSinglesRoC_fz`, the levels flatten the elements' levels, and the element's nested `Size`/`Append` specs take
-  `cached = true → fr = true` and the element's `SubFresh`), `RecorderResponse.Proposal` (three `int64`s and a
-  repeated string: `DecidedSlot`'s files), `RecorderResponse` (an `int64`, two optional `Proposal`s, a `bool`),
-  `ProposerMessage.Proposal` (three `int64`s, a repeated string, a repeated `ClientBatch`) and `ProposerMessage`.
+- **`DecideResponse`** (2026-12-04, helper pb37-h-qpx2, branch `pb37-qpx2/2026-12-04`): `Decisions`' files with the
+  nested element `DecideResponse.ClientBatch` (which holds `SingleMessage`s of its own). The element's frozen fields
+  `qpDrBatchFz` are its `Cells` (its elements' `Fz` included); a decoded element is frozen to its `RoC` by
+  `qpDrBatchDecSt_freezeRo` (its `SingleMessage`s frozen first, `qpDrSinglesDec_freeze`, then its fields persisted and
+  `pbMsg_alloc`): `qpDrBatchDecSt_freeze` already named the owned-object freeze. The list lemmas carry the element's whole
+  `qpDrBatchUfValid`; the levels flatten the elements' (`flatMap qpDrBatchLevels`); a content marshals iff every element's
+  `Id` and messages are UTF-8. The element's `Size` spec takes `cached = true → fr = true`, discharged by the parent's own
+  premise (the owned proof picks `fr = cached` per branch); its `Append` spec takes the element's `SubFresh`, taken from
+  its witness (`qpDrBatchFresh_subIf`), and the size bound (`qpDrBatchAppend_bound`, from the parent's). The decode needs
+  `depth ≥ 3` (`Decode`/`DecodeField` specs): an element is decoded at `depth - 1`, whose own `DecodeField` needs 2.
+  `PbDecideResponse_ClientBatchCodecOkLinked.lean` (and `ProposerMessage`'s) gain `wp_PbModelDecode` and
+  `wp_PbModelMergeFrom` for a parent's `Link`.
+- **`RecorderResponse.Proposal`** (same helper): `Decisions.DecidedSlot`'s files with three `int64`s
+  (`priority`, `proposer_id`, `thread_id`) before the repeated string (`ids = 4`). The scalar blocks of `Size` are
+  generated from `DecidedSlot`'s `Index` block (scratch `rr_size.py`: one set/unset lemma pair, `qpRrProp_stX`/`st0`,
+  over the running sum `A`; `qpRrPropPre` the scalars' part, whose defining equation `omega` needs as a hypothesis);
+  `Append`'s likewise (`qpRrPropPreB`, the bytes before the strings: a separate name, both proof modules meet in the
+  linking module).
+- **Left** (the pb37 lead's to assign): `RecorderResponse` (an `int64`, two optional `Proposal`s, a `bool`: `mvccpb.Event`'s
+  files, an enum and two optional `KeyValue`s, are the nearest template; the `bool` as `TxnResponse`'s `succeeded`,
+  `txnBoolSize`), `ProposerMessage.Proposal` (`RecorderResponse.Proposal`'s files with a repeated `ClientBatch` after the
+  strings: the element part as `DecideResponse`'s, `ProposerMessage.ClientBatch`'s files already closed) and
+  `ProposerMessage` (two `int64`s, an optional `Proposal`, an `int64`, a repeated `DecidedSlot`).
 
 
 ## The protobuf boundary's stage S4.3 batch E, the response side: the leaves at every depth, `ResponseOp` and `TxnResponse` (2026-12-03 · #37 S4.3 · branch `pb37-s43e/2026-12-03`, helpers pb37-h-s43e3 and pb37-h-s43e4)
