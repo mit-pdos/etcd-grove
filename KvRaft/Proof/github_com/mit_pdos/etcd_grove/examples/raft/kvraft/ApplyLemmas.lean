@@ -222,6 +222,7 @@ theorem wp_conf_apply (wp_ACC : node.ApplyConfChange.spec (GF := GF) (hG := hG))
   ihave #Hpre : ((confAt γ.r.cluster k v.membership ∗ ⌜Membership.applyChange o v.membership = some m' ∧
           Membership.applyChange o v.membership = some m'⌝) ∨
        (⌜v.applied = k ∧ bootPend γ.r.cluster k v.membership ∧ m' = bootPfx γ.r.cluster (k + 1) ∧
+          Membership.applyChange o v.membership = some m' ∧
           ∃ cm : ConfChangeM, o = .v1 cm ∧ cm.type = W32 0 ∧ γ.r.cluster.bootVoters[k]? = some cm.nodeId ∧
             cm.nodeId ≠ W64 0⌝ ∗
          (⌜k + 1 < γ.r.cluster.bootLen⌝ ∨ confAt γ.r.cluster (k + 1) m'))) $$ []
