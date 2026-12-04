@@ -98,12 +98,27 @@ theorem wp_initialize'_res [HasExt reflectExt]
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrLeaseHTTPTimeout ⟨#_, #MErrLeaseHTTPTimeout⟩
   ipersist HLeasePrefix
+  ipersist HLeaseInternalPrefix
+  ipersist HapplyTimeout
+  ipersist HErrLeaseHTTPTimeout
   iframe Hown
   imodintro
   isplitr
   · ipureintro
     exact isPanic_intoVal _
   is_pkg_init_finish
+  try (isplitl []; · (imodintro; itrivial))
+  imodintro
+  unfold leasehttpInit
+  simp only [EtcdGrove.errorsNewVar]
+  isplitr
+  · iexists _; iexact HLeasePrefix
+  isplitr
+  · iexists _; iexact HLeaseInternalPrefix
+  isplitr
+  · iexists _; iexact HapplyTimeout
+  iexists _
+  iframe #
 
 /-- Perennial's form with the rights to register the closure's metric names (decision D16),
 from `wp_initialize'_res`. -/
