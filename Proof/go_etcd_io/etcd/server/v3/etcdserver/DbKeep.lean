@@ -85,7 +85,7 @@ theorem durSt_crashed {m : OsMeta} {bs : List w8} {f : OsFile} (hlo : m.lo = bs.
   exact backend.fileCrashed_dur hlo hhi (fileCrashedR_sub hsub hc)
 
 /-- **The row at the start of the generation**, from `dbLeft` (or no `db`) at a settled claim. -/
-theorem dbKeepF_alloc (L : GooseLocalGS GF) (js : Ino) (hs : NamesH) (blank : Bool) (hset : namesSettled js hs) :
+theorem dbKeepF_alloc (L : GooseLocalGS GF) [sem : @go.Semantics _ L.goose_go_local_context _] (js : Ino) (hs : NamesH) (blank : Bool) (hset : namesSettled js hs) :
     ⊢ (⌜hs.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ dbLeft (hG := ⟨G, L⟩) i blank) ==∗
       dbKeepF (L := L) js hs 0 blank := by
   iintro (%hn | ⟨%i, %hi, Hd⟩)
@@ -118,7 +118,7 @@ theorem dbKeepF_alloc (L : GooseLocalGS GF) (js : Ino) (hs : NamesH) (blank : Bo
       icases (ghostVar_split_half (A := CState) γ 1 _).1 $$ Hv with ⟨Hv1, Hv2⟩
       icases csStartRes_split (L := L) (some (i, durSt m bs))
         (fun i' x e => by cases e; exact ⟨rfl, Nat.le_refl _⟩) $$ [Hm Hb] with ⟨Hi, Ht⟩
-      · unfold csStartRes; iframe Hm; iexact Hb
+      · dsimp only [csStartRes, durSt]; iframe Hm; iexact Hb
       imodintro
       unfold dbKeepF
       iexists γ, some (i, durSt m bs)
@@ -140,6 +140,8 @@ theorem dbKeepF_alloc (L : GooseLocalGS GF) (js : Ino) (hs : NamesH) (blank : Bo
       have := durSt_crashed hlo hhi hc
       unfold dbGoodI; ileft; ipureintro; rw [this]; exact ⟨hb, hil⟩
     · unfold bbolt.fileHoldsMDur
+      haveI : ∀ bs, Persistent (bbolt.boltImageRcpt (hG := ⟨G, L⟩) bs) :=
+        fun bs => bbolt.boltImageRcpt_persistent (hG := ⟨G, L⟩) (sem := sem) bs
       icases Hf with ⟨%m, %bs, Hm, Hb, %hm, #Hrc⟩
       obtain ⟨-, hsz, hlo, hhi, himg, hlen⟩ := hm
       iapply hsplit m bs hsz $$ Hm Hb
