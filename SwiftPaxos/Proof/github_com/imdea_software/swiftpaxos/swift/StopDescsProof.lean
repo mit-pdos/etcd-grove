@@ -500,18 +500,6 @@ theorem swift.Replica.stopDescs.wp_specD
     unfold named
     iframe
 
-/-- A stopped entry: its descriptor for `handleSync`'s freeing. -/
-theorem swift.descEntH_split (γ : sp.Names) (γd : GName) (DR : Loc → IProp netDistGF)
-    (str : swift.CommandId → GoString) (k : GoString) (v : GoInterface) :
-    swift.descEntH γ γd DR str k v ⊢
-      ∃ d : Loc, ⌜v = interface.mkOk (go.GoType.PointerType swift.commandDesc.ty) #d⌝ ∗
-          swift.descFree (swift.descDF DR) d := by
-  iintro H
-  iunfold swift.descEntH at H
-  icases H with ⟨%d, %y, %Hv, Hh⟩
-  iunfold swift.descHome at Hh
-  iexists d; iframe Hh; ipureintro; exact Hv.1
-
 /-- A home entry's key fact (round 53, 51-2 (a)): its key is its command's. -/
 theorem swift.descEntH_key (γ : sp.Names) (γd : GName) (DR : Loc → IProp netDistGF)
     (str : swift.CommandId → GoString) (k : GoString) (v : GoInterface) :

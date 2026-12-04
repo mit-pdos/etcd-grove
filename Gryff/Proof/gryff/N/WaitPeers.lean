@@ -142,11 +142,6 @@ theorem logArg_int (n : w64) : ⊢ logArg (hG := hG) (interface.mkOk go.int #n) 
   intro ii h
   exact fmt.ArgsWf.cons_int _ _ _ (.int n) .nil ii (by rw [← h]; simp)
 
-theorem logArg_int32 (n : w32) : ⊢ logArg (hG := hG) (interface.mkOk go.int32 #n) := by
-  iapply logArg_wf
-  intro ii h
-  exact fmt.ArgsWf.cons_int _ _ _ (.int32 n) .nil ii (by rw [← h]; simp)
-
 theorem set_two {α : Type} (a b c : α) : [a, b].set (sint.nat (W64 (0 + 1))) c = [a, c] := by
   rw [show sint.nat (W64 (0 + 1)) = 1 from by decide]; rfl
 

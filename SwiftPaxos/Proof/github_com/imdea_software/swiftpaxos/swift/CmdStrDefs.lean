@@ -119,12 +119,6 @@ theorem swift.cmdStr_inj : Function.Injective swift.cmdStr := by
 section sprintf
 variable [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] [go.string ↓u go.string]
 
-theorem swift.IntArgValue.uniq_int32 [go.IntoValInj w32] (n : w32) :
-    ∀ z', fmt.IntArgValue (interface.mk go.int32 #n) z' → z' = sint.Z n := by
-  intro z' h
-  obtain ⟨n', hv, rfl⟩ := fmt.IntArgValue.of_int32 h
-  rw [go.intoVal_inj hv]
-
 /-- `Sprintf("%v,%v", a, b)` for two `int32`s is exactly `a,b`. -/
 theorem swift.SprintfOut_v_comma_v [go.IntoValInj w32] (a b : w32) (out : GoString)
     (h : out = _root_.Perennial.fmt.render [.dir none _root_.Perennial.fmt.verb_v, .lit go!",", .dir none _root_.Perennial.fmt.verb_v]

@@ -112,26 +112,6 @@ instance leaderP_persistent γ γc γm γr cid fast x m :
   infer_instance
 instance accA_persistent lm m : Persistent (accA lm m) := by unfold accA; infer_instance
 
-theorem ackObj_iface (m : GoInterface) (fa : swift.MFastAck) (hs : List sp.Hash) :
-    ackObj m fa hs ⊢ ∃ l : Loc, ⌜m = interface.mkOk (go.GoType.PointerType swift.MFastAck.ty) #l⌝ := by
-  unfold ackObj
-  iintro ⟨%l, ⟨%Hm, -⟩, -⟩
-  iexists l; ipureintro; exact Hm
-
-theorem entryP_iface γ γc γm N cid fast x k m :
-    entryP γ γc γm N cid fast x k m ⊢
-      ∃ l : Loc, ⌜m = interface.mkOk (go.GoType.PointerType swift.MFastAck.ty) #l⌝ := by
-  unfold entryP
-  iintro ⟨%fa, %hs, Ho, -⟩
-  iapply ackObj_iface $$ Ho
-
-theorem leaderP_iface γ γc γm γr cid fast x m :
-    leaderP γ γc γm γr cid fast x m ⊢
-      ∃ l : Loc, ⌜m = interface.mkOk (go.GoType.PointerType swift.MFastAck.ty) #l⌝ := by
-  unfold leaderP
-  iintro ⟨%fa, %hs, %csL, %v, Ho, -⟩
-  iapply ackObj_iface $$ Ho
-
 end defs
 
 section cert

@@ -39,11 +39,6 @@ def upd3 (f : Fin nR → Ph) (r : Fin nR) (p : Ph) : Fin nR → Ph := fun r' => 
 def gupd (G : GX) (r L : Fin nR) (i : w32) (p : Ph) : GX := fun r' L' i' =>
   if L' = L ∧ i' = i then upd3 (fun r => G r L i) r p r' else G r' L' i'
 
-theorem cnt_le3 (f : Fin nR → Ph) (p : Ph) : phCnt f p ≤ 3 := by
-  have := List.countP_le_length (p := fun r => decide (f r = p)) (l := List.finRange nR)
-  have := nR_le_three
-  unfold phCnt; simp only [List.length_finRange] at *; omega
-
 theorem cnt_pos {f : Fin nR → Ph} {p : Ph} (h : 0 < phCnt f p) : ∃ r, f r = p := by
   unfold phCnt at h
   obtain ⟨r, -, hr⟩ := List.countP_pos_iff.1 h
@@ -101,10 +96,6 @@ theorem cnt_upd3 (f : Fin nR → Ph) (r : Fin nR) (p q : Ph) :
 theorem gupd_same (G : GX) (r L : Fin nR) (i : w32) (p : Ph) :
     (fun r' => gupd G r L i p r' L i) = upd3 (fun r => G r L i) r p := by
   funext r'; simp [gupd]
-
-theorem gupd_other (G : GX) (r L : Fin nR) (i : w32) (p : Ph) {L' : Fin nR} {i' : w32}
-    (h : ¬(L' = L ∧ i' = i)) : (fun r' => gupd G r L i p r' L' i') = fun r' => G r' L' i' := by
-  funext r'; simp only [gupd, if_neg h]
 
 theorem gupd_at (G : GX) (r L : Fin nR) (i : w32) (p : Ph) : gupd G r L i p r L i = p := by
   simp [gupd, upd3]
@@ -169,23 +160,6 @@ theorem sentR_noX {o : List Out} (h : NoX o) (j : Fin nR) : ∀ m ∈ sentR j o,
     · cases hx'; exact this
     · cases hx'
   | ext _ => cases hx'
-
-theorem countP_sentR_noX {o : List Out} (h : NoX o) (j : Fin nR) (q i : w32) :
-    (sentR j o).countP (isEOx q i) = 0 := by
-  rw [List.countP_eq_zero]
-  intro m hm
-  have := sentR_noX h j m hm
-  cases m <;> simp_all [isXMsg, isEOx]
-
-theorem count_sentR_noX {o : List Out} (h : NoX o) (j : Fin nR) (q i : w32) :
-    (sentR j o).count (exM q i) = 0 := by
-  rw [List.count_eq_zero]
-  intro hm
-  have := sentR_noX h j _ hm
-  simp [exM, isXMsg] at this
-
-theorem extsOnly_noX {o : List Out} (h : ∀ x ∈ o, ∃ y, x = .ext y) : NoX o := by
-  intro x hx; obtain ⟨y, rfl⟩ := h x hx; rfl
 
 /-! ## Executed sequences under extension -/
 

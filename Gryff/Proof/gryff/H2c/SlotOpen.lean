@@ -39,8 +39,6 @@ def withCrt (s : RState) (l : List w32) : RState := { s with crtInstance := l }
 @[simp] theorem withCrt_maxSeqK0 (s : RState) (l : List w32) :
     (withCrt s l).maxSeqK0 = s.maxSeqK0 := rfl
 @[simp] theorem withCrt_self (s : RState) : withCrt s s.crtInstance = s := rfl
-theorem setCrt_eq_withCrt (s : RState) (q x : w32) :
-    s.setCrt q x = withCrt s (s.crtInstance.set q.toNat x) := rfl
 
 theorem committedOrExecuted_withCrt (s : RState) (l : List w32) :
     committedOrExecuted (withCrt s l) = committedOrExecuted s := rfl

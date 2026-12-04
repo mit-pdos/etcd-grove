@@ -65,8 +65,6 @@ theorem lbs0_lookup (k : Nat) (t : PTag) :
   · subst h; simp
   · simp [h, Ne.symm h]
 
-theorem empty_lookup {K V : Type} (k : K) : (∅ : GMap K V).lookup k = none := rfl
-
 /-- The pure facts of Gryff's invariant hold of the initial state (any turns map: no operation
 is registered). -/
 theorem invFacts_init (turns : GMap Int (Int × Bool)) :
