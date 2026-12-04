@@ -4,7 +4,32 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S9, agent B4-S9, 2026-12-04; S8/S7 below, §10 S9's findings, §7 the data row, §8 F0's rows)
+## START HERE (S10, agent B4-S10, 2026-12-04; S9/S8 below, §10 S9's findings)
+
+- **Done, built green:** §10.1's settled variant (commit after c57a523e0c; fk-lean1 targeted build of the 35-module
+  cone, exit 0, 12:34 UTC). `etcdserver/BootLeftS.lean`: `namesSettled`, `namesOf_nil_settled`, derived
+  `memberAreasFresh0`/`wal.bootRes0`, `dataLeft0`/`memberLeft0`/`dataAreaLeftA0`/`memberAreasLeft0`/
+  `wal.bootResLeftD0` (each `⊢` its trusted original; trusted text unchanged: the claims are bound existentially, so
+  "settled" sits at each claim's binder, not as one `∗`-conjunct). Threaded: `walAreasFresh_boot` (gives the settled
+  form), `memberFirst` (`wal.bootRes0`), `memberFirstL`/`memberGen_boot.law`'s first arm (`wal.bootResLeftD0`).
+- **WIP, unverified (last commit):** the data row wired. `dataKeepF` holds **half** of each claim (`dataSubClaims`);
+  the callee's `wal.bootResLeftK` takes `dataAreaLeftK` (the other halves + the files), so the files tie to the
+  slot's claims by `osNames_agree` (§10.1's open point, settled this way). `walNoSaveF h blank` (§10.3);
+  `srvKeepAt`'s `.first false` = `∃ h blank, … walNoSaveF h blank ∗ dataKeepF h dd blank ∗ …`;
+  `wal_bootResLeftD_splitK` (now `|==>`, from `bootResLeftD0`) builds `dataKeepF` at `n = 0` via
+  `dataLeft0_splitK` (`MemberSlotAlloc.lean`). Packet §3 entry written (`etcd-restart-axioms-packet.md`, before §4).
+  The one remote build (target `MemberSlotAlloc`) failed in `BootLeftS.lean:127` (`osNames_halves`: stuck instance);
+  fixed by `(GF := GF)`, **not rebuilt**. Next: rebuild `MemberSlotAlloc`, fix what follows (likely in
+  `dataLeft0_splitK`'s pure `rw`s, `snapLeft_pure`, splitK's `letI` scoping), then the leaves of
+  `etc/importers.py --leaves --git c57a523e0c` (167 modules; SrvKeep's importers), full build, tcb (331/0/74), tier.
+- **Not started:** F0 (WAL half, data half from `dataLeftH` via `crashRest_region'`, backend at `e = true`,
+  `memberFirstL`'s rebuild, now settled: `namesOf_nil_settled`). **`e = false` db row:** coordinator chose route (c)
+  (BB-1, `/shared/tmp/coord-03/bb1-open-crash.md`): the slot holds `dbInitKeep js` from minibolt's `csInv`
+  (`Proof/os/CrashSt.lean:535`, `csInv_crash_keep`); risk: `csInv` needs `member/snap` a root (`FileAt`,
+  `CrashFile.lean:181`). Not started; no `hDbInit` stated. A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`,
+  `hCrashC` (`hNS`'s fresh `Pre` and `hF0`'s target changed statement, packet §3).
+
+### S9 (agent B4-S9)
 
 - **S8 verified green** after one fix (6de8a4033e: `MemberCrashBoot`'s post takes `memberNmOk`'s `kvCongr` half,
   `nodeBootG` at `memberClD` by `iExactEq`): the 34 leaves of `/shared/tmp/b4s8-leaves2.txt` built on fk-lean1

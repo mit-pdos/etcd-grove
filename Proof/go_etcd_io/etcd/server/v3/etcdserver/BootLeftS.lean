@@ -124,10 +124,10 @@ def dataLeftK (h : Fs.NamesH) (blank : Bool) : IProp GF :=
 
 /-- A whole claim is two halves. -/
 theorem osNames_halves (j : Fs.Ino) (N : Fs.NameSet) (h : Fs.NamesH) :
-    Fs.osNames j N (DFrac.own 1) h ⊢
-      Fs.osNames j N (DFrac.own (1 : Qp).half) h ∗
-      Fs.osNames j N (DFrac.own (1 : Qp).half) h := by
-  have e := (Fs.osNames_frac j N (1 : Qp).half (1 : Qp).half h).1
+    Fs.osNames (GF := GF) j N (DFrac.own 1) h ⊢
+      Fs.osNames (GF := GF) j N (DFrac.own (1 : Qp).half) h ∗
+      Fs.osNames (GF := GF) j N (DFrac.own (1 : Qp).half) h := by
+  have e := (Fs.osNames_frac (GF := GF) j N (1 : Qp).half (1 : Qp).half h).1
   rwa [Qp.half_add_half] at e
 
 theorem memberLeft_K (hm : Fs.NamesH) (blank : Bool) : memberLeft (GF := GF) hm blank ⊢ memberLeftK hm blank := by

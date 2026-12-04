@@ -296,6 +296,40 @@ claim, no trusted text).** `MemberGen.lean`, `MemberBoot.lean`, `MemberKeepSlot.
   map's `snapLoc` and `nodeBootG`; at a restart's slot the phase can be `.first _ _ _` (`notes/etcd-crash-b4.md` §9),
   so the facts are in the arm unconditionally, which needs the restart's `ids.gen` to be the cluster's (§9 option 1).
 
+**A first start's leftovers settled; the data directory's claims in the first start's slot, half each (B4 S10,
+2026-12-04; internal: proved laws' statements, an unproved law's (`hNS`'s) fresh `Pre` and the slot's `.first false`
+content; no Go claim, no trusted text: `wal.bootResLeftD`, `dataLeft`, `memberAreasFresh`, `wal.bootRes` unchanged).**
+`etcdserver/BootLeftS.lean` (new), `SrvKeep.lean`, `NewServerDistCanonical.lean`, `etcdstart/WalAreas.lean`,
+`crash/{MemberGen,MemberBoot,MemberFirstShare,MemberSlotAlloc}.lean`.
+- New (derived, each entailing its trusted original): `namesSettled j h := ∀ K b, h.valAfter j K b = h.cur !! b`;
+  `memberAreasFresh0`/`wal.bootRes0` (the fresh claim settled; `⊢ memberAreasFresh`/`wal.bootRes`);
+  `dataLeft0`/`memberLeft0`/`dataAreaLeftA0`/`memberAreasLeft0`/`wal.bootResLeftD0` (every claim on the data
+  directory's names settled; `wal.bootResLeftD0_D : wal.bootResLeftD0 cfg ⊢ wal.bootResLeftD cfg`). The trusted
+  definitions bind the claims existentially, so "settled" is a conjunct at each claim's binder, not one `∗`-conjunct.
+- `walAreasFresh_boot` (proved): before `[∗list] d ∈ Ds, memberAreasFresh d`; after `… memberAreasFresh0 d`
+  (`wp_walAreas`, whose statement is unchanged, weakens).
+- `memberFirst`: before `… ∗ wal.bootRes cfg`; after `… ∗ wal.bootRes0 cfg`. `memberFirstL`: before
+  `… ∗ wal.bootResLeftD cfg`; after `… ∗ wal.bootResLeftD0 cfg`. So `hF0` (`memberFirstCrashF0.law`, whose target is
+  `memberFirstL`) must build the settled form (from the crash: `namesOf V'` with `V'.2 = []`, `namesOf_nil_settled`).
+- `memberGen_boot.law` (proved): first arm before `… ∗ wal.bootResLeftD cfg`, after `… ∗ wal.bootResLeftD0 cfg`.
+- `walNoSaveF h` → `walNoSaveF h blank`: left arm's fact before `walBlank (d.H…)`, after `walBlank (d.H…) ∧ blank =
+  true`; right arm before `walHistH h [] true`, after `walHistH h [] true ∗ ⌜blank = true⌝`.
+- `dataKeepF h dd blank`: before whole claims (`DFrac.own 1`); after half claims (`(1 : Qp).half`, the nested ones
+  through `dataSubClaims q ms`).
+- `srvKeepAt`'s `.first false s e`: before `∃ h, ⌜h.dir = …⌝ ∗ srvWalKeep h ∗ walNoSaveF h ∗ raftState … ∗ …`; after
+  `∃ h blank, ⌜h.dir = …⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗ dataKeepF h dd blank ∗ raftState … ∗ …`.
+- `wal.bootResLeftK` (`hNS`'s fresh `Pre`): before `(walAreaFreshK _ ∗ dataAreaLeft dd false) ∨ (walAreaBlankK _ ∗
+  dataAreaLeft dd true)`; after the same with `dataAreaLeftK` (new: `dataAreaLeft` with half of `dd`'s claim and
+  `dataLeftK`/`memberLeftK`, `dataLeft`/`memberLeft` with half of each nested claim; the `.touch`/`db` files whole).
+  `wal.bootResK ⊢ wal.bootResLeftK` still holds (`dataAreaLeft_K` drops halves).
+- `wal_bootResLeftD_splitK`/`srvKeepFirst_alloc` (proved): input `wal.bootResLeftD0`; the slot gets `dataKeepF` at
+  `n = 0` (`dataLeft0_splitK`: settled claims leave their current names at every crash, which are `dataLeft`'s), and
+  `blank` false in case (A), true in case (B).
+- Why: `notes/etcd-crash-b4.md` §10.1: the data row cannot be established from `dataLeft`'s current entries alone;
+  the claims are settled where they arise and nothing writes them before the slot's allocation. The halves tie the
+  callee's files (`touchLeft`, `dbLeft`, at the claims' current entries) to the slot's claims by `osNames_agree`; a
+  write by the callee joins the halves (opening the slot) and re-establishes the slot's `dataLeftH`.
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at
