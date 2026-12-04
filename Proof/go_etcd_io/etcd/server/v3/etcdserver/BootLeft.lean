@@ -138,7 +138,7 @@ def walFilesRK (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
 /-- **`walFilesR` is `walFilesRK` and the disk fragment** (B4 S4), at the same incarnation and durable state. -/
 theorem walFilesR_splitK (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
     walFilesR a id cid σ Hs ⊢ walFilesRK a id cid σ Hs ∗
-      ∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI (W := a.W) a.dir i d ∗ ⌜walFilesFactsC id cid σ Hs d⌝ := by
+      ∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI (W := a.W) a.dir i d ∗ ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝ := by
   unfold walFilesR walFilesRK
   iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, #Ht⟩
   isplitr [Hd]
@@ -147,7 +147,7 @@ theorem walFilesR_splitK (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : 
     ipureintro; exact hf
   · iexists i, d
     iframe Hd
-    ipureintro; exact hf.1
+    ipureintro; exact hf
 
 /-- **The WAL area holding a blank WAL, without its crash token and disk fragment** (B4 S3,
 `notes/etcd-crash-b4-trusted.md` §2.2; B4 S4, 2026-12-04: without the WAL directory's disk fragment, `walFilesRK`):

@@ -37,18 +37,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **F0's WAL half** (B4 S15): from the crash view to the new generation's WAL names `W'` and the slot's WAL row
-`walNoSaveF h blank`, the new generation's WAL directory `h.dir` at incarnation `0`: no WAL; or, at `blank = true`,
-a blank WAL (the row's left arm); or, at `blank = true`, the WAL with the empty history, nothing purged, `h`'s
-metadata, sized (the row's right arm). -/
+/-- **F0's WAL half** (B4 S15; B4 S16: one blank case, `walNoSaveD`): from the crash view to the new generation's
+WAL names `W'` and the slot's WAL row `walNoSaveF h blank`, the new generation's WAL directory `h.dir` at
+incarnation `0`: no WAL; or, at `blank = true`, a WAL `Create` wrote with nothing saved to it (the empty history,
+nothing purged, a server's metadata, sized), from either arm of the row. -/
 theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) :
     letI := h.ext; letI := h.semOk; letI := h.has
     WalFs.walCrashWal h.W W' ∗ walNoSaveF h blank ⊢
       WalFs.walAbsentI (W := W') h.dir 0 ∨
-      (⌜blank = true⌝ ∗ ∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗
-        ⌜WalFs.walBlank (d'.H.map WalOpG.toM)⌝) ∨
-      (⌜blank = true⌝ ∗ ∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗
-        ⌜d'.H = [] ∧ d'.cut = 0 ∧ d'.metadata = h.md ∧ d'.sized = true⌝) := by
+      (⌜blank = true⌝ ∗ ∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗ ⌜walNoSaveD d'⌝) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walNoSaveF
   iintro ⟨Hcs, (⟨%i, %o, Hd, %ho⟩ | ⟨Hh, %hb⟩)⟩
@@ -59,25 +56,39 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
       icases WalFs.walAbsent_crash_keep h.W W' h.dir i $$ Hcs Hd with ⟨-, Ha⟩
       ileft; iexact Ha
     | some d =>
-      obtain ⟨hbl, hb⟩ := ho d rfl
+      obtain ⟨hd, hb⟩ := ho d rfl
       have e1 : WalFs.walDirIsI (W := h.W) h.dir i (some d) = WalFs.walDiskAtI (W := h.W) h.dir i d := rfl
       irevert Hd; rw [e1]; iintro Hd
+      have hbl : WalFs.walBlank (d.H.map WalOpG.toM) := by
+        rw [hd.1]; intro o ho; cases ho
       icases WalFs.walDiskAt_crash_blank_keep h.W W' h.dir i d hbl $$ Hcs Hd with
-        ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, ⟨-, %hI, -⟩, Hd'⟩)⟩
+        ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, ⟨%hI, -, %hk⟩, Hd'⟩)⟩
       · ileft; iexact Ha
-      · iright; ileft
+      · iright
         isplitr
         · ipureintro; exact hb
         iexists _
         iframe Hd'
-        ipureintro; exact hI
-  · icases walHistH_crash_blank h W' $$ [Hcs Hh] with ⟨-, (Ha | Hd)⟩
+        ipureintro
+        have hI0 : I = [] := by
+          have hl := walImg_length_le hI
+          rw [hd.1] at hl
+          exact List.eq_nil_of_length_eq_zero (Nat.le_zero.1 hl)
+        subst hI0
+        refine ⟨rfl, ?_, hd.2.2.1, hd.2.2.2⟩
+        simpa using hk
+  · obtain ⟨hb, hmd⟩ := hb
+    icases walHistH_crash_blank h W' $$ [Hcs Hh] with ⟨-, (Ha | ⟨%d', Hd, %hd⟩)⟩
     · iframe Hcs Hh
     · ileft; iexact Ha
-    · iright; iright
+    · iright
       isplitr
       · ipureintro; exact hb
-      iexact Hd
+      iexists d'
+      iframe Hd
+      ipureintro
+      obtain ⟨id, cid, hm⟩ := hmd
+      exact ⟨hd.1, hd.2.1, ⟨id, cid, hd.2.2.1.trans hm⟩, hd.2.2.2⟩
 
 end walCrash
 

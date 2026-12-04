@@ -111,6 +111,12 @@ def srvWalKeep (h : WalH GF) : IProp GF :=
   iprop(WalFs.walInv (W := h.W) walCodec walSrvMr h.R h.jr h.r ∗ WalFs.walCrashTok (W := h.W) ∗
     Fs.osSharedInv h.R)
 
+/-- (B4 S16, 2026-12-04, `notes/etcd-crash-b4.md` S16, gap 2) **A WAL `Create` wrote and nothing saved to**, as
+`walAreaBlankA`'s `walFilesR _ id cid walFresh []` needs it after a crash: the empty history, nothing purged, a
+server's metadata, sized (`walDiskAt_crash_blank_keep` keeps all four: an image of `[]` is `[]`). -/
+def walNoSaveD (d : WalDur) : Prop :=
+  d.H = [] ∧ d.cut = 0 ∧ (∃ id cid : w64, d.metadata = walMetaEnc id cid) ∧ d.sized = true
+
 /-- (B4 S4, 2026-12-04, `notes/etcd-crash-b4.md` §6, route 3) **No save yet in the WAL directory `h.dir`** (a first
 start's slot row before `newRaftNode`): the directory's disk fragment at some incarnation, holding no WAL or a blank
 one (`walBlank`: `Create`'s records, nothing a `Save` wrote), before `wal.Create` and while `Discard` runs; or the
@@ -118,12 +124,14 @@ opened WAL `h` at `Create`'s history `[]` (between `Create` and `newRaftNode`, w
 durability with the slot's phase). The crash law reads the next generation's WAL area off it
 (`walAbsent_crash_keep`, `walDiskAt_crash_blank_keep`). (B4 S10, 2026-12-04, `notes/etcd-crash-b4.md` §10.3) The flag
 `blank`, which the data row (`dataKeepF`) shares: true whenever a WAL may be in the directory, so that the data
-directory then holds a blank start's leftovers (`dataLeft _ true`). -/
+directory then holds a blank start's leftovers (`dataLeft _ true`). (B4 S16, 2026-12-04, gap 2) A WAL in the
+directory is one `Create` wrote with nothing saved (`walNoSaveD`, in place of `walBlank`), and the opened WAL's
+metadata a server's (`walMetaEnc`), so that the crash law finds `walAreaBlankA`'s facts. -/
 def walNoSaveF (h : WalH GF) (blank : Bool) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
   iprop((∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
-      ⌜∀ d, o = some d → WalFs.walBlank (d.H.map WalOpG.toM) ∧ blank = true⌝) ∨
-    (walHistH h [] true ∗ ⌜blank = true⌝))
+      ⌜∀ d, o = some d → walNoSaveD d ∧ blank = true⌝) ∨
+    (walHistH h [] true ∗ ⌜blank = true ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝))
 
 /-- (B4 S9, 2026-12-04, `notes/etcd-crash-b4.md` §7 option (b)) **The data directory's claims below the directory
 `jd`**: the member directory `jm`'s claim and, below it, the snapshot directory `js`'s, each once the first start made

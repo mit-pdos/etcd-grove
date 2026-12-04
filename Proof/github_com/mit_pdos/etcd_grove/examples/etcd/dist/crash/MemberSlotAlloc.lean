@@ -311,10 +311,10 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         intro d hd
         cases hd
         have h0 : wd.H = [] := by
-          have := hwd.1
+          have := hwd.1.1
           unfold walSrvHist at this
           simpa using this
-        rw [h0]; exact ⟨by intro o ho; simp at ho, rfl⟩
+        exact ⟨⟨h0, hwd.2, ⟨wid, wcid, hwd.1.2.2.2.2.2.1⟩, hwd.1.2.2.2.2.2.2.1⟩, rfl⟩
       · -- (B4 S10) the data row: the other halves, settled, at the bound `0`
         iunfold dataKeepF
         iexists jd, nh, ms, 0
