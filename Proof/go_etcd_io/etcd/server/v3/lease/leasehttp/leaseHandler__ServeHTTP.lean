@@ -20,6 +20,8 @@ public import Spec.google_golang_org.protobuf.proto.MarshalPb
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponse
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequest
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponse
 public import Perennial.Spec.errors.AsType
 public import Perennial.Proof.fmt.Results
 public import Perennial.Proof.time.Link
@@ -90,6 +92,113 @@ theorem leasehttp.keepAliveResp_size (x t : w64) :
   have := hv x; have := hv t
   omega
 
+/-- **An empty `&pb.ResponseHeader{}`, frozen** (the time-to-live response's header). -/
+theorem leasehttp.emptyHdr_freeze (l : Loc) (E : CoPset) :
+    (l ↦ (zero_val go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader) : IProp GF) ⊢
+      |={E}=> EtcdPb.hdrRoC l ⟨0, 0, 0, 0, 0, []⟩ := by
+  iintro Hl
+  iapply EtcdPb.hdrDecSt_freeze l _ (ufWire_nil _) E
+  unfold EtcdPb.hdrDecSt
+  iexists _
+  iframe Hl
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  isplitr
+  · iapply ownSlice_nil
+  iapply ownSliceCap_nil
+
+/-- **The handler's time-to-live response without keys, frozen** (`&pb.LeaseTimeToLiveResponse{Header:
+&pb.ResponseHeader{}, ID, TTL, GrantedTTL}`, its header frozen first). -/
+theorem leasehttp.ttlResp_freeze (l ph : Loc) (hd : EtcdPb.HdrC)
+    (v : go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse) (E : CoPset)
+    (hH : v.Header' = ph) (hK : v.Keys' = slice.nil) (hU : v.unknownFields' = slice.nil) :
+    (l ↦ v ∗ EtcdPb.hdrRoC ph hd : IProp GF) ⊢
+      |={E}=> EtcdPb.leaseTTLRespRoC l ⟨some hd, v.ID', v.TTL', v.GrantedTTL', [], []⟩ := by
+  iintro ⟨Hl, #Hh⟩
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  icases typedPointsto_split _ _ _ $$ Hl with Hl
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hl with ⟨state, Header, ID, TTL, GTTL, Keys, unknownFields, sizeCache, -⟩
+  rw [hU]
+  ihave Hnil : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  imod pbMsg_alloc go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse l v.state' v.sizeCache'
+    slice.nil [] E (ufWire_nil _) $$ [state sizeCache unknownFields Hnil] with #Hpb
+  · iframe
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Header with #Header
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ ID with #ID
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ TTL with #TTL
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ GTTL with #GTTL
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Keys with #Keys
+  ihave #Hks : (slice.nil ↦*□ ([] : List GoSlice) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  imodintro
+  unfold EtcdPb.leaseTTLRespRoC EtcdPb.leaseTTLRespSubs
+  isplitr
+  · ipureintro; exact Hnn
+  isplitr
+  · iexists v.Header', v.Keys', []
+    rw [hK]
+    iframe Header ID TTL GTTL Keys Hks
+    isplitr
+    · unfold EtcdPb.keysFz; iapply (BigSepL2.bigSepL2_nil).2; iempintro
+    rw [hH]; simp only [EtcdPb.optHdr]; iexact Hh
+  isplitr
+  · iexact Hpb
+  ipureintro; exact ufWire_nil _
+
+/-- **The handler's internal response, frozen** (`&leasepb.LeaseInternalResponse{LeaseTimeToLiveResponse:
+...}`, its time-to-live response frozen first): `proto.Marshal`'s argument. -/
+theorem leasehttp.intResp_freeze (l p : Loc) (o : EtcdPb.LeaseTTLRespC)
+    (v : go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse) (E : CoPset)
+    (hP : v.LeaseTimeToLiveResponse' = p) (hU : v.unknownFields' = slice.nil) :
+    (l ↦ v ∗ EtcdPb.leaseTTLRespRoC p o : IProp GF) ⊢
+      |={E}=> EtcdPb.leaseIntRespRoC l ⟨some o, []⟩ := by
+  iintro ⟨Hl, #Ho⟩
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  icases typedPointsto_split _ _ _ $$ Hl with Hl
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hl with ⟨state, LTR, unknownFields, sizeCache, -⟩
+  rw [hU]
+  ihave Hnil : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  imod pbMsg_alloc go_etcd_io.etcd.server.v3.lease.leasepb.LeaseInternalResponse l v.state' v.sizeCache'
+    slice.nil [] E (ufWire_nil _) $$ [state sizeCache unknownFields Hnil] with #Hpb
+  · iframe
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ LTR with #LTR
+  imodintro
+  unfold EtcdPb.leaseIntRespRoC EtcdPb.leaseIntRespSubs
+  isplitr
+  · ipureintro; exact Hnn
+  isplitr
+  · iexists v.LeaseTimeToLiveResponse'
+    iframe LTR
+    rw [hP]; simp only [EtcdPb.optTtlResp]; iexact Ho
+  isplitr
+  · iexact Hpb
+  ipureintro; exact ufWire_nil _
+
+/-- The handler's internal response without keys: a few varints (`proto.Marshal`'s bound). -/
+theorem leasehttp.intResp_size (i x t : w64) :
+    EtcdPb.leaseIntRespSize ⟨some ⟨some ⟨0, 0, 0, 0, 0, []⟩, i, x, t, [], []⟩, []⟩ < 2 ^ 48 := by
+  have hv : ∀ y : w64, EtcdPb.varSize y ≤ 11 := fun y => by
+    unfold EtcdPb.varSize
+    split
+    · omega
+    · have h1 : uint.nat y < 2 ^ 64 := by unfold uint.nat; word
+      have := varintSize_le_of_lt128 9 (uint.nat y) (Nat.lt_of_lt_of_le h1 (by decide))
+      omega
+  have h0 : EtcdPb.varSize (0 : w64) = 0 := by unfold EtcdPb.varSize; simp
+  have hs : ∀ n : Nat, n < 128 → varintSize n ≤ 1 := fun n hn =>
+    varintSize_le_of_lt128 0 n (by simpa using hn)
+  unfold EtcdPb.leaseIntRespSize EtcdPb.leaseTTLRespSize EtcdPb.hdrSize
+  simp only [Option.map_some, EtcdPb.optLenSize, h0, List.length_nil, EtcdPb.bytesRepSize,
+    List.map_nil, List.sum_nil, Nat.add_zero, Nat.zero_add]
+  have := hv i; have := hv x; have := hv t
+  have := hs 0 (by decide)
+  have := hs (1 + varintSize 0 + EtcdPb.varSize i + EtcdPb.varSize x + EtcdPb.varSize t) (by omega)
+  omega
+
 set_option maxHeartbeats 4000000 in
 theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
     (hRespHeader : http.RespHeader_spec (GF := GF))
@@ -106,6 +215,8 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
     (hMar : proto.MarshalPb.spec (GF := GF) (hG := hG))
     (hKAq : PbCodecOk (EtcdPb.pbLeaseKeepAliveReqC (GF := GF)))
     (hKAp : PbCodecOk (EtcdPb.pbLeaseKeepAliveRespC (GF := GF)))
+    (hKIq : PbCodecOk (EtcdPb.pbLeaseIntReqC (GF := GF)))
+    (hKIp : PbCodecOk (EtcdPb.pbLeaseIntRespC (GF := GF)))
     (hRenew : lease.lessor.Renew.spec (GF := GF) (hG := hG))
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
     (hRem : lease.Lease.Remaining.spec (GF := GF) (hG := hG))
@@ -357,7 +468,218 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
         iapply BigAndL.bigAndL_nil.2
         itrivial
       · wp_if_destruct
-        · sorry
+        · -- `LeaseInternalPrefix`: a time-to-live
+          ihave #Hpb : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
+          · iPkgInit
+          -- `proto.Unmarshal(b, &lreq)`
+          have hU := hUnm EtcdPb.pbLeaseIntReqC hKIq sl ys (DFrac.own 1) lreq_ptr
+          simp only [EtcdPb.pbLeaseIntReqC_ty, EtcdPb.pbLeaseIntReqC_blank,
+            EtcdPb.pbLeaseIntReqC_decC] at hU
+          wp_apply hU $$ [$Hsl $lreq] as %uerr ⟨Hsl, -, Hdec⟩
+          cases uerr with
+          | ok ue =>
+            -- not a request: `400`
+            wp_auto
+            wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
+            · isplitr
+              · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+              isplitr
+              · ipureintro; decide
+              simp only [http.hdrsReady]
+              iexists hs'; iframe; ipureintro; exact Hrdy
+            try wp_auto
+            wp_apply hClose (GoInterface.ok ri) ri R r' rfl $$ [$Hbody] as %cerr -
+            iframe Htok
+            unfold http.handlerDone; ileft; iexists _, _; iexact Hw
+          | nil =>
+          ihave ⟨%c, Hc, -⟩ := Hdec $$ %rfl
+          -- `select { case <-h.waitch(): case <-time.After(applyTimeout): 408 }`
+          iunfold leasehttp.waitchOk at Hwc
+          wp_auto_lc 2
+          wp_apply Hwc as %wch ⟨%Qw, #Hwch⟩
+          icases leasehttp.waitBcast_receive _ _ $$ Hwch with ⟨%γw, #Hwc1, #Hwr⟩
+          try wp_auto
+          wp_apply (time.After.spec_pkgInit time.wp_After _) as %tch %γa #Htch
+          try wp_auto
+          wp_apply_core chan.wp_select_blocking
+          iapply BigAndL.bigAndL_cons.2
+          isplit
+          · simp only [chan.blockingClausePre]
+            iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, wch, γw
+            isplitr
+            · ipureintro; rfl
+            isplitr
+            · iexact Hwc1
+            iapply Hwr
+            iintro -
+            iunfold EtcdPb.leaseIntReqOwnC at Hc
+            iunfold EtcdPb.leaseIntReqOwnP at Hc
+            icases Hc with ⟨%sc, %ph, %qv, Hq, %Hqv, #Hopt, -⟩
+            cases hreq : c.ttlReq with
+            | none => sorry -- see `nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`
+            | some o =>
+            iunfold EtcdPb.optTtlReq at Hopt
+            iunfold EtcdPb.leaseTTLReqRoC at Hopt
+            icases Hopt with ⟨%Hphn, #Hcells, -, -⟩
+            iunfold EtcdPb.leaseTTLReqCells at Hcells
+            iunfold EtcdPb.leaseTTLReqFields at Hcells
+            icases Hcells with ⟨#HoID, #HoKeys⟩
+            iStructNamed Hq
+            obtain ⟨Hph, -, -⟩ := Hqv
+            rw [Hph]
+            -- `l := h.l.Lookup(id)`: a reader of the lessor at a lower bound `m`, its slot borrowed
+            -- from the pool for the call (as `checkLeaseTimeToLive`)
+            ihave #Plz : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
+            · iPkgInit
+            ihave Hli : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
+            · iapply isPkgInit_access $$ Plz
+            icases Hli with ⟨#HNF, -, -, -, -, -, -, -, -, -, #HNP⟩
+            ihave #Hinv' := Hinv
+            iunfold lease.lessorInv at Hinv'
+            icases Hinv' with ⟨-, #Hpin, -, #HRI⟩
+            iapply fupd_wp
+            imod lease.lessorLb_get γl ⊤ (fun _ _ => CoPset.mem_full) $$ HRI with ⟨%m, #Hmlb⟩
+            imod lease.lessorRdPool_borrow γl ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool Htok]
+              with ⟨Hrdo, Hback⟩
+            · iframe #; iframe
+            imodintro
+            wp_auto
+            rw [Hl]
+            wp_auto
+            iunfold lease.lessorRdOf at Hrdo
+            icases Hrdo with ⟨%lp', #Hpin', Hrd⟩
+            ihave %Heq := lease.lessorPin_agree γl lp lp' $$ [$Hpin $Hpin']
+            subst Heq
+            try wp_auto
+            wp_apply (hLk lp γl o.id m none none) $$ [$Hrd] as %l ⟨Hrd, Hlk, -⟩
+            · iframe Hinv Hmlb
+              rw [show lease.lookupViewW (GF := GF) γl none none = iprop(True) from rfl]; itrivial
+            iapply fupd_wp
+            imod Hback $$ [Hrd] with Htok
+            · iunfold lease.lessorRdOf; iexists lp; iframe Hpin Hrd
+            imodintro
+            icases Hlk with (⟨%Hnull, -⟩ | ⟨#Hlo, #Hlive⟩)
+            · -- no lease: `404`, `lease.ErrLeaseNotFound.Error()`
+              subst Hnull
+              iunfold go_etcd_io.etcd.server.v3.lease.leaseErrVar at HNF
+              icases HNF with ⟨%eNF, #HeNF, -, %mNF, #HmNF⟩
+              wp_auto
+              wp_apply HmNF
+              wp_apply hError H _ a R γk _ (W64 404) $$ [$Hw Hhd] as Hw
+              · isplitr
+                · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+                isplitr
+                · ipureintro; decide
+                simp only [http.hdrsReady]
+                iexists hs'; iframe; ipureintro; exact Hrdy
+              try wp_auto
+              wp_apply hClose (GoInterface.ok ri) ri R r' rfl $$ [$Hbody] as %cerr -
+              iframe Htok
+              unfold http.handlerDone; ileft; iexists _, _; iexact Hw
+            ihave #Hlo' := Hlo
+            iunfold lease.isLeaseObj at Hlo'
+            icases Hlo' with ⟨%Hlnn, -⟩
+            simp only [Hlnn, decide_false]
+            wp_auto
+            -- `&pb.ResponseHeader{}`, frozen at once
+            imod leasehttp.emptyHdr_freeze _ ⊤ $$ «$v0» with #Hhdr
+            -- `int64(l.Remaining().Seconds())`
+            wp_apply hRem γl l $$ [Htok] as %dr Htok
+            · iframe #; iframe Htok; ipureintro; exact Hb
+            wp_apply hSec dr as %fs -
+            try wp_auto
+            wp_apply wp_ArbitraryInt as %x -
+            try wp_auto
+            -- `l.TTL()`: the lease's `ttl` field, read-only
+            iapply fupd_wp
+            imod leasehttp.leaseLiveFrom_ttlField γl m o.id l ⊤ (fun _ _ => CoPset.mem_full)
+              $$ [$HRI $Hlive] with ⟨%t, #Ht⟩
+            imodintro
+            wp_apply hTTL l t _ $$ [Ht] as -
+            · iframe #
+            try wp_auto
+            cases hk : o.keys with
+            | true => sorry -- `Keys: true`: the keys' total size below `2^48`, which `proto.Marshal` takes (#85)
+            | false =>
+            wp_auto
+            -- `l.Demoted()`: `500`, `lease.ErrNotPrimary.Error()`
+            wp_apply hDem γl l $$ [Htok] as %dem Htok
+            · iframe #; iframe Htok; ipureintro; exact Hb
+            wp_if_destruct
+            · -- not demoted: `proto.Marshal(resp)`: the response frozen, level by level
+              imod leasehttp.ttlResp_freeze _ _ _ _ ⊤ rfl rfl rfl $$ [$«$v0» $Hhdr] with #Hto
+              imod leasehttp.intResp_freeze _ _ _ _ ⊤ rfl rfl $$ [$«$r0» $Hto] with #Hro'
+              have hM := hMar EtcdPb.pbLeaseIntRespC hKIp «$r0_ptr» _ trivial
+                (leasehttp.intResp_size o.id x t)
+              simp only [EtcdPb.pbLeaseIntRespC_ty, EtcdPb.pbLeaseIntRespC_roC] at hM
+              wp_apply hM $$ [] as %d ⟨Hd, -, -⟩
+              · iframe #
+              try wp_auto
+              -- `w.Header().Set("Content-Type", "application/protobuf")`, then `w.Write(v)`
+              ihave #Phttp : isPkgInit (PROP := IProp GF) pkg_id.net.http $$ []
+              · iPkgInit
+              wp_apply hRespHeader (GoInterface.ok wi) wi hs' rfl $$ [$Hhd] as %hm ⟨Hhm, Hhback⟩
+              try wp_auto
+              wp_apply hHeaderSet hm hs' _ _ $$ [$Hhm] as Hhm
+              ihave Hhd := Hhback $$ Hhm
+              try wp_auto
+              wp_apply hWrite H _ wi a R γk none [] d _ _ rfl $$ [$Hw $Hd Hhd] as %n %werr ⟨%k, Hd, Hw, -, -⟩
+              · isplitr
+                · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+                simp only [http.hdrsReady]
+                iexists _; iframe; ipureintro
+                exact ⟨(Hproto R Hpath).2.2.2.1 _ _ Hrdy.1,
+                  http.respHdrsOk_hdrSet _ _ _ Hrdy.2 (by decide) (by decide)⟩
+              try wp_auto
+              wp_apply hClose (GoInterface.ok ri) ri R r' rfl $$ [$Hbody] as %cerr -
+              iframe Htok
+              unfold http.handlerDone; ileft; iexists _, _; iexact Hw
+            · -- demoted
+              iunfold go_etcd_io.etcd.server.v3.lease.leaseErrVar at HNP
+              icases HNP with ⟨%eNP, #HeNP, -, %mNP, #HmNP⟩
+              wp_auto
+              wp_apply HmNP
+              wp_apply hError H _ a R γk _ (W64 500) $$ [$Hw Hhd] as Hw
+              · isplitr
+                · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+                isplitr
+                · ipureintro; decide
+                simp only [http.hdrsReady]
+                iexists hs'; iframe; ipureintro; exact Hrdy
+              try wp_auto
+              wp_apply hClose (GoInterface.ok ri) ri R r' rfl $$ [$Hbody] as %cerr -
+              iframe Htok
+              unfold http.handlerDone; ileft; iexists _, _; iexact Hw
+          iapply BigAndL.bigAndL_cons.2
+          isplit
+          · simp only [chan.blockingClausePre]
+            iexists _root_.Perennial.time.Time, inferInstance, inferInstance, inferInstance, inferInstance,
+              tch, γa
+            isplitr
+            · ipureintro; rfl
+            isplitr
+            · iapply is_bag_is_chan $$ Htch
+            iapply bag_recv_au $$ [$Hlc1 $Hlc2] Htch
+            inext
+            iintro %t -
+            -- `http.Error(w, ErrLeaseHTTPTimeout.Error(), 408)`
+            iunfold errorsNewVar at HErrT
+            icases HErrT with ⟨%xT, #HxT, #HET⟩
+            wp_auto
+            wp_apply HET
+            wp_apply hError H _ a R γk _ (W64 408) $$ [$Hw Hhd] as Hw
+            · isplitr
+              · imodintro; iapply Hresp; simp [leasehttp.leaseStatuses]
+              isplitr
+              · ipureintro; decide
+              simp only [http.hdrsReady]
+              iexists hs'; iframe; ipureintro; exact Hrdy
+            try wp_auto
+            wp_apply hClose (GoInterface.ok ri) ri R r' rfl $$ [$Hbody] as %cerr -
+            iframe Htok
+            unfold http.handlerDone; ileft; iexists _, _; iexact Hw
+          iapply BigAndL.bigAndL_nil.2
+          itrivial
         · -- neither prefix: `400`, the message `unknown request path %q`
           ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
           · iPkgInit
