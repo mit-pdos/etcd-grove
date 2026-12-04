@@ -66,8 +66,8 @@ abbrev base64.Encoding.decodeQuantum.spec_dec : Prop :=
     (App (App (App (Val (e @!! go.GoType.PointerType _root_.Perennial.encoding.base64.Encoding.ty @!! go!"decodeQuantum")) (Val #dst)) (Val #src)) (Val #si))
   {{ (si' ninc : w64) (err : GoInterface), RET (PairV (PairV #si' #ninc) #err);
       ∃ d' : List w8, e ↦{dqe} enc ∗ dst ↦* d' ∗ src ↦*{dq} s ∗
-      ⌜d'.length = d.length ∧ sint.Z si ≤ sint.Z si' ∧ sint.Z si' ≤ s.length ∧ 0 ≤ sint.Z ninc ∧
-        sint.nat ninc ≤ base64.decLen enc.padChar' (sint.nat si' - sint.nat si) ∧
+      ⌜base64.corruptOrNil err ∧ d'.length = d.length ∧ sint.Z si ≤ sint.Z si' ∧ sint.Z si' ≤ s.length ∧
+        0 ≤ sint.Z ninc ∧ sint.nat ninc ≤ base64.decLen enc.padChar' (sint.nat si' - sint.nat si) ∧
         (err = GoInterface.nil →
           base64.b64Dec enc.encode'.arr (base64.padded enc)
               (_root_.Perennial.encoding.base64.dropNL (s.drop (sint.nat si))) =
