@@ -1028,6 +1028,12 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RequestHeader__PbModelSize.lean Re
 spec Spec/go_etcd_io/etcd/api/v3/membershippb/Attributes__PbModelAppend.lean Attributes.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/membershippb/Attributes__PbModelSize.lean Attributes.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/membershippb/Attributes__PbModelSize.lean Attributes.PbModelSize.specOwned 1
+# membershippb.ClusterMemberAttrSetRequest (uint64 Member_ID; sub-message Attributes MemberAttributes):
+# AuthRoleGrantPermissionRequest's nested argument, unchanged (its files with the string a uint64; the sub-message
+# Attributes, frozen as Permission is; its Size recomputes from the sub-message's cached size only under its witness).
+spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterMemberAttrSetRequest__PbModelAppend.lean ClusterMemberAttrSetRequest.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterMemberAttrSetRequest__PbModelSize.lean ClusterMemberAttrSetRequest.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterMemberAttrSetRequest__PbModelSize.lean ClusterMemberAttrSetRequest.PbModelSize.specOwned 1
 # DowngradeRequest (enum Action, string Version): AuthenticateRequest's flat argument, unchanged (its files with the
 # first string an int32 enum; Append under the string's UTF-8 premise) (batch I).
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeRequest__PbModelAppend.lean DowngradeRequest.PbModelAppend.spec 1

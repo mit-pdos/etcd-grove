@@ -1,0 +1,9 @@
+go: downloading go1.27.3 (linux/amd64)
+go version go1.27.3 linux/amd64
+=== RUN   TestBound
+    wg_test.go:16: Add(2^31-1): panic=<nil>
+    wg_test.go:17: Add(2^31):   panic=sync: negative WaitGroup counter
+    wg_test.go:22: counter 2^31-1, Add(1): panic=sync: negative WaitGroup counter
+--- PASS: TestBound (0.00s)
+PASS
+ok  	wgtest	0.005s

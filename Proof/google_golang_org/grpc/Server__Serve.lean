@@ -54,7 +54,9 @@ handler of `Svc` can send bounded by its registered model (`grpcRepliesBounded S
 sends is one its reply model's `send` holds of, `grpcServes`, `grpcRunOkMd`, the stream run's `SendMsg`;
 below `grpcReplyMax` it marshals). On a machine of at most `2 ^ 30` threads (the spec's
 `ThreadBoundLe GF (2 ^ 30)`, 2026-12-03, review r14: the model's `serveWG`/`handlersWG` counters stay
-below `2 ^ 31`; `notes/specs-only/ledger.md`). -/
+below `2 ^ 31`, `handlersWG`'s since F4 (2026-12-04) because the run contracts give a run its token
+without the top level, which backs the goroutine's unit, `InvGrpcHandlersWG.lean`;
+`notes/specs-only/ledger.md`). -/
 axiom grpc.Server.Serve.wp_proof : grpc.Server.Serve.spec (GF := GF) (hG := hG)
 
 end proof
