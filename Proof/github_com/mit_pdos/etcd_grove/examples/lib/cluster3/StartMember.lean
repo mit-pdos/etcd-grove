@@ -89,7 +89,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
     StartMember.spec (GF := GF) (hG := hG) := by
   intro cfg N name peerAddr client peer cluster lg sl₁ sl₂ sl₃ ps bootLog ctxs dir id γ ρ E₀
     Φs γn cmp lm Hcfg
-    Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HnL Hpf Hcf Haf Hbuq Hrf Hdbo Hms
+    Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HnL Hpf Hcf Haf Hbuq Hrf Hdbo Hmux Hms
     HlP
   -- `Serve`'s thread bound, from the member's
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Nat.le_trans Htb (by decide)⟩
@@ -136,7 +136,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
       (by omega) Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
       ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩ Hpf Hcf
       (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf3 (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf2
-        (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf1 etcdstart.utf8Keys_empty))) HnL Haf Hbuq Hdbo) $$ [Htok Hmb Hfresh] as %srv %err Hres
+        (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf1 etcdstart.utf8Keys_empty))) HnL Haf Hbuq Hdbo Hmux) $$ [Htok Hmb Hfresh] as %srv %err Hres
   · iframe; iframe #
   icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, Hmb⟩)
   · -- `NewMember` failed: the error returned

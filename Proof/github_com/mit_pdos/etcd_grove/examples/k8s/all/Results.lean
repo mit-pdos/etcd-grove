@@ -104,6 +104,11 @@ theorem k8s_safe_single_process [lctx : GoLocalContext] [sem : go.Semantics]
     (HDs : dataDirsAbsent (k8sProgram k₁ clients ops watchers wops n₁ k₂ n₂)
       (k8sProgDirs k₁ k₂))
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+    -- initial-state assumption of the launch: `GODEBUG` does not set `httpmuxgo121=1` (#85
+    -- 7401319480; net/http's `init` reads it once: under `1` its `ServeMux` routes by Go 1.21's rules and
+    -- redirects with `301`, which the models do not describe; `net.http.godebugHttpmuxgo121`, the
+    -- setting's opaque text)
+    (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (n : Nat)
     (Hprem₁ : ∀ hG : HeapGS .hasLC k8sGF,
       ⊢ k8s_etcd3N.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₁) n ids ps ctxs boot)
@@ -123,7 +128,7 @@ theorem k8s_safe_single_process [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
   k8s_adequate k₁ ids ps ctxs boot Hlen Hbf k₂ ids' ps' ctxs' boot' Hlen' Hbf'
-    Haf Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips n Hprem₁ Hprem₂ σ g Hg Hfs HEnv Hbinlog HWal
+    Haf Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips hmux n Hprem₁ Hprem₂ σ g Hg Hfs HEnv Hbinlog HWal
     Hlctx Hinit Hthreads κs t2 σ2 Hsteps' Hn
 
 end adequacy

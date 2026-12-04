@@ -59,6 +59,26 @@ One entry per defect, newest first, in this format:
   fact holds the variable's value (`grpcInit`, helper c4's ccafb5dec6). Posts unchanged.
 - **Decision.** Coordinator-E, #81 7397069790 (F1's design, option (a)); the address list of `grpcConnFresh` and
   `errMalformedFrame` from `grpcInit` decided by the grpc lead (F1-BLOCKER's B1, B2).
+## 2026-12-04: `http.mux_handlerOk_spec` and `http.HandleFunc_spec` are false under `GODEBUG=httpmuxgo121=1` (#85 part B, helper h10 of the #85 lead)
+
+- **Spec.** `http.mux_handlerOk_spec`, `http.HandleFunc_spec` (`Proof/net/http/Boundary.lean`; axioms
+  `http.mux_handlerOk_ok`, `http.HandleFunc_ok`, trusted text), and through `mux_handlerOk_ok`'s one use
+  `rafthttp.Transport.Handler.spec`, `EtcdServer.RaftHandler.spec`, the examples' member starts
+  (`etcdstart.NewMember`/`StartMember(s)`/`StartMember(s)Auth`, `cluster3.StartMember`/`StartCluster`, restart's and
+  restartN's `newMember`/`restartMember`/`startMembers`/`Run`, ...), their `Main`s, and the single-process top-level
+  statements of `examples/etcd/all` and `examples/k8s/all`. SpecPlan: net/http's mux is not in it; unchanged.
+- **Defect.** With the setting `httpmuxgo121=1` (from the process's `GODEBUG` or the binary's default GODEBUG),
+  net/http's `init` sets `use121`, and `ServeMux` routes by Go 1.21's rules and redirects with `301`
+  (`servemux121.go`), a status `mux_handlerOk_spec`'s premise does not put in the protocol: `RoundTrip` can return a
+  `301` no `resp` admits. The axiom is false of such a run; the top-level statements did not exclude it.
+- **Evidence.** `notes/axiom-review/http-handlefunc.md`, "Pre-existing finding"; `examples/axiomcx/httphandlefunc`
+  (both mux modes, `redirect /x -> /x/: code=301` under `GODEBUG=httpmuxgo121=1`).
+- **Change.** The opaque `net.http.godebugHttpmuxgo121 : GoString` (no laws; the run's setting as net/http's `init`
+  reads it, as the `Net/` part's of the same name), and both specs take `net.http.godebugHttpmuxgo121 ≠ go!"1" →`;
+  the hypothesis is threaded as a plain premise (beside `storage.diskOk`) through the specs above to the top-level
+  statements, which gain it as an initial-state assumption of the launch beside `Hfips`. Nothing else weakened.
+- **Decision.** Upamanyu via coordinator-E, #85 7400889674 and 7401319480.
+
 ## 2026-12-04: the cluster lock's invariant does not own `c.downgradeInfo`: `RaftCluster.DowngradeInfo` is unprovable and `Recover`'s axiom writes an unowned field (#85 dgver, helper h7 of the #85 lead)
 
 - **Spec.** `membership.rcLockInv` and `membership.rcLockInvG` (`Proof/.../etcdserver/api/membership/Defs.lean`), hence

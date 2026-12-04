@@ -1556,6 +1556,26 @@ def Handle_spec : Prop :=
           go!"Handle")) (Val #pat)) (Val #h))
       {{ RET #(); muxOwn m (regs ++ [(pat, h)]) }}
 
+/-- **The run's `httpmuxgo121` GODEBUG setting, as net/http's initializer reads it** (#85,
+approved by Upamanyu, #85 7401319480): its text, without the `#`-pattern of `internal/bisect` a
+setting may carry. Go's runtime hands `internal/godebug` the process's `GODEBUG` environment
+variable and the binary's default GODEBUG (set by the go command from `go.mod`'s `go` and `godebug`
+lines and the main package's `//go:debug` directives: `httpmuxgo121=0` for a main module at `go 1.22`
+or later, `=1` before); the last `httpmuxgo121=` entry of the variable takes precedence over the
+default (`godebug.update`). net/http reads it once, in its `init`
+(`use121 = godebug.New("httpmuxgo121").Value() == "1"`), and its `ServeMux` then uses Go 1.21's
+matcher (`servemux121.go`: 1.21 routing, `301` redirects) when it is `"1"`, Go 1.22's otherwise.
+
+It is not read off the model's `state.env`: the value also depends on the binary's default GODEBUG,
+which no environment variable holds, and an `os.Setenv("GODEBUG", ...)` in a package initialized
+before net/http could change what the read returns. So the value is opaque: nothing is known or
+proved about it, and a theorem about a program holds for every value it could be. A theorem that
+needs a particular value takes it as a hypothesis (`mux_handlerOk_spec`, `HandleFunc_spec`: not
+`"1"`), as Perennial's `crypto.fips140.godebugFips140` for the `fips140` setting. The `Net/` part's
+`Net/TrustedCode/net/http.lean` declares the same setting under the same name (with its premise
+`GodebugHttpmuxgo121Not1`); the two trees cannot share it (nothing outside `Net/` imports it). -/
+opaque _root_.Perennial.net.http.godebugHttpmuxgo121 : GoString
+
 /-- `m.HandleFunc(pat, f)` (#85 R4, approved by Upamanyu, #85 7400889674): the registration of
 `HandlerFunc(f)` appended, for a non-nil function and a literal path pattern not yet registered.
 Go 1.27 (`server.go:2947`): `mux.register(pattern, HandlerFunc(handler))`, or under
@@ -1565,8 +1585,11 @@ Go 1.27 (`server.go:2947`): `mux.register(pattern, HandlerFunc(handler))`, or un
 empty, unparsable or conflicting pattern, none of which a literal path pattern not yet registered is
 (`Handle_spec`'s argument). The entry's `ServeHTTP` is the translated `HandlerFunc.ServeHTTP`
 (`f(w, r)`), so `mux_handlerOk_spec`'s premise on it is a WP of running `f`
-(`notes/axiom-review/http-handlefunc.md`; `examples/axiomcx/httphandlefunc`, both mux modes). -/
+(`notes/axiom-review/http-handlefunc.md`; `examples/axiomcx/httphandlefunc`, both mux modes).
+(#85, approved by Upamanyu, #85 7401319480: for a run whose `httpmuxgo121` GODEBUG setting is not
+`"1"`, `godebugHttpmuxgo121`: the 1.21 mux is not what the other specs on `muxOwn` describe.) -/
 def HandleFunc_spec : Prop :=
+  _root_.Perennial.net.http.godebugHttpmuxgo121 ≠ go!"1" →
   ∀ (m : Loc) (regs : List (GoString × GoInterface)) (pat : GoString) (f : GoFunc),
     ⊢ {{ muxOwn (GF := GF) m regs ∗ ⌜litPathPat pat ∧ f ≠ func.nil ∧ pat ∉ regs.map Prod.fst⌝ }}
         (App (App (Val (m @!! go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty @!!
@@ -1595,8 +1618,14 @@ statuses only, was of any). (premise-fixes-4, 2026-11-10, the round-2 premise at
 `http-mux-redirect-307`: until then `301` and `route`; Go 1.27 redirects with `307`, and runs no
 handler for a redirected path, `examples/premisefix/httpmux`.) (#84 O-2, 2026-12-04: the protocol must allow
 them at the bodies Go's mux writes, `notFoundBody` and `muxRedirBody`; until then at every body, which a protocol
-constraining a path's bodies, raft's `/members` clause, cannot meet.) -/
+constraining a path's bodies, raft's `/members` clause, cannot meet.) (#85, approved by Upamanyu,
+#85 7401319480: for a run whose `httpmuxgo121` GODEBUG setting is not `"1"`,
+`godebugHttpmuxgo121`. Under `GODEBUG=httpmuxgo121=1` Go's mux routes by Go 1.21's rules and
+redirects with `301`, a status this spec does not put in the protocol, so the axiom was false of
+such a run (`notes/axiom-review/http-handlefunc.md`, "Pre-existing finding"); the gap is closed by
+the hypothesis.) -/
 def mux_handlerOk_spec (H : HttpNet GF) : Prop :=
+  _root_.Perennial.net.http.godebugHttpmuxgo121 ≠ go!"1" →
   ∀ (m : Loc) (regs : List (GoString × GoInterface)) (a : GoString) (Rs : IProp GF),
     ⊢ muxOwn (GF := GF) m regs -∗
       ([∗list] reg ∈ regs, handlerFor H a Rs (regs.map Prod.fst) reg.1 reg.2) -∗

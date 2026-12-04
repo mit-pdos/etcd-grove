@@ -72,6 +72,13 @@ The count is the program's `uint64` argument, any value: the premises indexed by
 `Hlow`) are stated at `uint.nat k₅`, and the addresses and data directories (`HAs`, `HDs`,
 `HWal`) are `etcdProgAddrs`/`etcdProgDirs` (`TopLevelDefs.lean`): the clusters' at a count in range,
 none outside, where `MainChecked` starts no member.
+**The `httpmuxgo121` setting** (#85, approved by Upamanyu, #85 7401319480; an initial-state
+assumption of the launch, the plain line `Hmux` beside `Hfips`): every process is launched with
+`GODEBUG`'s `httpmuxgo121` setting not `1` (`net.http.godebugHttpmuxgo121`, the opaque text of the
+setting as net/http's `init` reads it, from the process's `GODEBUG` and the binary's default GODEBUG;
+one constant, so the same condition on every machine). Under `1`, net/http's `ServeMux` routes by Go
+1.21's rules and redirects with `301` (`notes/axiom-review/http-handlefunc.md`), which the models of
+the members' peer mux (`http.mux_handlerOk_spec`) do not describe.
 -/
 module
 
@@ -138,6 +145,11 @@ def etcd_restart_robust_single_process.spec : Prop :=
     -- which `bootstrap` computes the member ids, panics in `fips140=only` mode)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
       crypto.fips140.godebugFips140 = go!"off")
+    -- initial-state assumption of the launch: `GODEBUG` does not set `httpmuxgo121=1` (#85
+    -- 7401319480; net/http's `init` reads it once: under `1` its `ServeMux` routes by Go 1.21's rules and
+    -- redirects with `301`, which the models do not describe; `net.http.godebugHttpmuxgo121`, the
+    -- setting's opaque text)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (σ : state) (g : GlobalState) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     -- initial-state assumption: `ETCD_VERIFY` unset or empty (its value enables no check)
     (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
