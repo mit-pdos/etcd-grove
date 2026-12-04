@@ -84,6 +84,21 @@ and in bbolt's API (`ApiInitLeft.lean`, sealed over `Open/InitImage.lean` and `D
 
 ## 2. The trusted text, before and after
 
+**Base of the before/after:** GitHub `lean` `2914b48601` (re-fetched 2026-12-04 just before writing): neither
+`Spec/.../etcdserver/bootstrapDist.lean`, its proof file, nor `NewServerDistCanonical.lean` differs there from this
+branch's base `ce75a30cbc`; the quoted lines are `lean`'s text (`bootstrapDist.lean:77`, `NewServerDistCanonical.lean:588`).
+
+**Composition with #84 and #85.** The widening is one slot of the precondition, `wal.bootRes cfg` ↦
+`wal.bootResLeftD cfg`, and `wal.bootResLeftD` is a standalone named definition (`BootLeft.lean`), so it applies to
+whatever text owns the axiom. #84 narrows the axiom elsewhere (the round-tripper contract, so that it no longer
+trusts `/members` answers): the two touch disjoint conjuncts and the post, and commute; whichever lands second
+re-applies its one line. Under #85 (proving `bootstrap`'s dist contract outright) the axiom goes, and the widening
+becomes a proof obligation instead of trust: the proved spec takes `wal.bootResLeftD` (or proves the fresh one and
+this one as its corollary over §3's Go steps: `Unsaved` on Create's WAL, `removeBackendDurably`, `Discard`,
+`Open` over `dbLeft`, `CreateBucketIfNotExists`, `Validate`), and `wal.bootRes_bootResLeftD` keeps every fresh-start
+caller unchanged. If #85 lands first, S1's §2.1 is not needed at all; §1's definitions are still what B4-F's crash
+side must produce.
+
 ### 2.1 `bootstrap.wp_proof_dist` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean:77`)
 
 Before:
