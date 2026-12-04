@@ -694,6 +694,20 @@ theorem mdOwn_freeze (mp : Loc) (md : GoString → Option (List GoString))
   ipureintro
   refine ⟨Hdom, fun k vs hv => ⟨(h k vs hv).2, (h k vs hv).1⟩⟩
 
+
+/-- `srvBlockUpd_abort_free` for a message given by its first byte. -/
+theorem srvBlockUpd_abort_free' (Svc : GrpcSvc GF) (sc : SrvConn) (γ : SrvConnNames) (http : w32)
+    (csub : GoString) (c : w32) (m : GoString) (b : w8) (hm : m.head? = some b)
+    (h0 : c ≠ 0) (h1 : uint.Z c < 100) (hb : grpcHdr.msgByteOk b) (he : b ≠ W8 101) :
+    ⊢ srvBlockUpd Svc sc γ frameTrailer (srvAbortFields http csub c m)
+        (fun _ => (iprop(True) : IProp GF)) := by
+  cases m with
+  | nil => cases hm
+  | cons b' rest =>
+    simp only [List.head?_cons, Option.some.injEq] at hm
+    subst hm
+    exact srvBlockUpd_abort_free Svc sc γ http csub c b' rest h0 h1 hb he
+
 end defs
 
 end EtcdGrove
