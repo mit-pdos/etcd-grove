@@ -81,8 +81,8 @@ theorem bootstrapSnapshot.wp_proof
     ihave Hsd : iprop(∃ b : Bool, cond b (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm)
         (snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm)) $$ [Hsd0]
     · icases Hsd0 with (Hsd0 | Hsd0)
-      · iexists true; iexact Hsd0
-      · iexists false; iexact Hsd0
+      · iexists true; simp only [cond_true]; iexact Hsd0
+      · iexists false; simp only [cond_false]; iexact Hsd0
     icases Hsd with ⟨%b, Hsd⟩
     have hC : bootstrapSnapDirClean.specAt (GF := GF) (hG := hG)
         (fun sd γd img Rm => cond b (snapDirPre sd γd img Rm) (snapDirInvH sd γd img Rm)) := by
@@ -244,16 +244,17 @@ theorem bootstrapSnapshot.wp_proof
     -- `snap.New(cfg.Logger, cfg.SnapDir())`
     wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDn
     · iframe DataDirF
+    -- (F1 option 2) the prefix's end (`snapDirPre_open`), or the open handle kept
+    ihave Hsdo : iprop(|={⊤}=> snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hsd]
+    · irevert Hsd
+      cases b <;> simp only [cond_true, cond_false]
+      · iintro Hsd; imodintro; iexact Hsd
+      · iintro Hsd; iapply (snapDirPre_open _ _ _ _ ⊤ CoPset.subseteq_top); iexact Hsd
+    imod Hsdo with #Hsdo
     wp_apply (hNew cfg.Logger' (config.snapDirOf cfg.DataDir') ⟨cfg.DataDir', rfl⟩) as %ss #Hss
     · iframe #
       iapply zapLoggerOk_orNil; iexact Hzlg
     (try wp_auto)
-    -- (F1 option 2) the prefix's end (`snapDirPre_open`), or the open handle kept
-    ihave Hsdo : iprop(|={⊤}=> snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hsd]
-    · cases b
-      · imodintro; iexact Hsd
-      · iapply (snapDirPre_open _ _ _ _ ⊤ CoPset.subseteq_top) $$ Hsd
-    imod Hsdo with #Hsdo
     iapply HΦ
     iframe Hss Hsdo
   have Hfits := Hfits rfl

@@ -922,6 +922,7 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
   isplitl [Htok']
   · iexists γk', γl', γh'
     iframe Hinv' Htok'
+  iunfold snapDirPre
   iexists γk', γl', γh', J, namesOf V' J (.except snap.snapDirNames)
   iframe Hinv' Hh2 Hl'
 
