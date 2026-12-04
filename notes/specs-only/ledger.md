@@ -15079,3 +15079,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   their translated initializers (`etc/gen-init.py`; `Init`/`InitLinked` regenerated for the main tree and
   QuePaxa). Stronger for every user of the fact; the users' `icases` patterns shifted accordingly.
 - **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (on c7's ITEM2-STOP).
+
+## 2026-12-04 — `jsoncodec`'s decoding helpers over any bytes (json-member)
+
+- **Specs.** `models_lab.jsoncodec.{Valid,Member,String,Bool,Uint,Digits}.spec` (`Net/Spec/models_lab/jsoncodec/`),
+  and a new `FoldEq.spec`.
+- **Defect.** Each stated only the inputs dsverify-lab's proofs met: `Valid` its `true` case; `Member` a plain key
+  `"key":` with no whitespace; `String` a plain string; `Bool` a literal; `Uint` the digits of a number in range;
+  `Digits` digits in range. The total `Member.JSONModelUnmarshal` spec (#85 7413735027, B3) needs every
+  outcome on any bytes; `FoldEq` (unknown keys) had no spec.
+- **Evidence.** `jdec_Member`/`jdecMember_Member` (membership's generated decoder) call them on whatever
+  follows a key in valid JSON: whitespace, escapes, `null`, wrong kinds, case-folded keys.
+- **Change (before → after).** Before: the texts now kept as `Valid.specOk`, `….specPlain`
+  (`Net/Proof/models_lab/jsoncodec/DecPlain.lean`, derived, `Uint.specPlain` with `9 ≤ max` added). After,
+  `j := skipEnd bs i`, `c := bs[j]`, `S := scanL (bs.drop j) true`:
+  `Valid`: `RET #(decide (validL bs))`, `validL bs := (scanF bs true).1 = 0 ∧ skipEnd bs (scanL bs true).2 = len`;
+  `Member` (`i ≤ len`, `c = '"'`, `unqEnd bs (j+1) < len`): `(unqFrom bs (j+1), skipEnd bs (unqEnd bs (j+1)+1)+1)`;
+  `String` (`i ≤ len`, `c ≠ '"' → S.1 = 0`): `'"'` → `((unqFrom bs (j+1), 0), unqEnd bs (j+1)+1)`, else
+  `(("", 'n' ? 1 : 2), j+S.2)`; `Bool` (`S.1 = 0`): `((c = 't', t/f ? 0 : n ? 1 : 2), j+S.2)`;
+  `Uint` (`9 ≤ max`, `S.1 = 0`): `(uintRes c (bs.drop j).take S.2 max, j+S.2)`; `Digits` (`j ≤ len`, `9 ≤ max` or
+  the digits in range): `digitsT (b[i:j]) max` (some value: `(x, true)`; none: `(0, false)`);
+  `FoldEq`: `{{ isPkgInit strings }} … {{ r, RET #r; ⌜r = true ↔ strings.equalFold k name⌝ }}`.
+  All proved (`Net/Proof/models_lab/jsoncodec/`, `FoldEq` over Perennial's `strings.EqualFold.spec`);
+  stronger for every caller (the old forms are corollaries; callers changed by one lemma application).
+- **Decision.** json-member worker (session 94365971), 2026-12-04, as proposed on #85 7413735027 (no reply
+  yet); no trusted text changes.
