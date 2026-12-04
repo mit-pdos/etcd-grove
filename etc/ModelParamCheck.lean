@@ -633,25 +633,10 @@ def satName (r : Name) : Name :=
   if r == `Perennial.EtcdGrove.grpcReqModelOf then `Perennial.EtcdGrove.ProtoMsgT.ReqSat
   else if r == `Perennial.EtcdGrove.grpcRepModelOf then `Perennial.EtcdGrove.ProtoMsgT.RepSat
   else if r == `Perennial.EtcdGrove.streamReqModelOf then `Perennial.EtcdGrove.StreamMsgT.ReqSat
-  else if r == `Perennial.EtcdGrove.streamRepModelOf then `Perennial.EtcdGrove.StreamMsgT.RepSat
-  else `Perennial.EtcdGrove.PbModelC.Sat
+  else `Perennial.EtcdGrove.StreamMsgT.RepSat  -- `streamRepModelOf`, the last of `REGISTRIES`
 
 def isReqRole (r : Name) : Bool :=
   r == `Perennial.EtcdGrove.grpcReqModelOf || r == `Perennial.EtcdGrove.streamReqModelOf
-
-/-- For `pbModelOf`, the `data` constant of the registered value (`PbTypeC.mk D _`). -/
-partial def dataConst (env : Environment) (vc : Name) : Option Name := do
-  let ci ← env.find? vc
-  let v ← ci.value?
-  let rec go (e : Expr) : Option Name :=
-    match e.consumeMData with
-    | .lam _ _ b _ => go b
-    | e' =>
-      if e'.isAppOf `Perennial.EtcdGrove.PbTypeC.mk then
-        let a := e'.getAppArgs
-        (a[a.size - 2]?).bind fun d => d.consumeMData.getAppFn.constName?
-      else none
-  go v
 
 def collectAx (env : Environment) (c : Name) : IO (Array Name) := do
   let ctx : Core.Context := { fileName := "<model-param>", fileMap := default, maxHeartbeats := 0 }
@@ -777,7 +762,7 @@ def check (env : Environment) (parts : List Name) (emit : String → IO Unit) (o
       thmsOf := thmsOf.alter mm fun o => some ((o.getD #[]).push (m, ci))
   for (n, r, _, vc, mod) in regs do
     if onlyNew && (env.getModuleIdxFor? n).isSome then continue
-    let target := if r == `Perennial.EtcdGrove.pbModelOf then (dataConst env vc).getD vc else vc
+    let target := vc
     let sat := satName r
     let mut satThm : Option Name := none
     let mut wlThm : Option Name := none
