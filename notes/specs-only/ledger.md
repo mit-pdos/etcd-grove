@@ -15514,3 +15514,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `peerNil := v.isNull` with `strsOf .null = some []`, `withAttrs` keeping both fields). No consumer reads the
     clause's conjuncts by position.
 - **Decision.** Pending: coordinator-E (#50 7423479027; the land queue supports landing it first, 7423521438).
+
+## 2026-12-04 — the members read's records: a peer-URL slice decoded from an array is non-nil (recover-proof item 2; pending coordinator-E, #50 7423479027)
+
+- **Spec** (trusted). `membership.memDecPostT` (`api/membership/JsonDecMemberT.lean`), and through it
+  `membership.membersReadT` (`InvRest.lean`), the post of the axiom `schema.membershipBackend.MustReadMembersFromBackend.wp_proof`;
+  untrusted under it, proved: `membership.memOwnT`, `jdec_S_string.spec`'s part 2, `jdecMember_Member`, `jdec_Member`,
+  `Member.JSONModelUnmarshal`, `json.UnmarshalMemberPtrPtr`. SpecPlan: no counterpart.
+- **Defect.** Too weak for `RaftCluster.Recover`: a record's peer-URL slice is nil when the decoder says so
+  (`st.peerNil = true → PeerURLs = nil`), but nothing says it is non-nil otherwise, while `memberAt` (B3 item 2) needs
+  `peerNil = true ↔ pu = nil`: a member of the image with `peerNil = false` and no peer URLs (encoded `[]`) cannot be
+  re-saved under the cluster's lock. The B3 review noted the gap (`notes/axiom-review/member-readt-b3.md`).
+- **Evidence.** Go's `encoding/json` decodes `[]` into a non-nil `[]string{}` and an array into a fresh non-empty
+  slice; `TestMemberSaveReadT` (`examples/axiomcx/memberencnil/memberreadt_test.go`) checks `(m.PeerURLs == nil) ==
+  st.peerNil` both ways on 20000 random members read back through the real `MustReadMembersFromBackend`, a third of
+  them `[]string{}` (`randSlice`'s case 1), encoded `[]`, decoded by the mirror with `peerNil = false`.
+- **Change.** `memDecPostT`'s pure part gains a last conjunct `(st.peerNil = false →
+  v'.RaftAttributes'.PeerURLs' ≠ slice.nil)`. Under it (untrusted): `memOwnT`'s peer clause becomes `st.peerNil =
+  true ↔ sp = slice.nil`; `jdec_S_string.spec.2`'s post gains `⌜(r.apply xs isNil).2 = false → (isNil = false → sp ≠
+  slice.nil) → s ≠ slice.nil⌝` (an array gives a fresh non-nil slice: `make` then `append`, or `make` for `[]`).
+- **Decision.** Pending: coordinator-E (#50 7423479027). Kept in its own commits on `recover-proof/2026-12-04`.
