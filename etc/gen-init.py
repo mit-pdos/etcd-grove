@@ -1689,7 +1689,16 @@ sets the translated `LeasePrefix` (`"/leases"`) and `LeaseInternalPrefix` (`http
 variables, `applyTimeout` (`time.Second`) and `ErrLeaseHTTPTimeout` (`errors.New`), translated (until
 then `opaqueInitsOk`).''',
     alloc_types={'LeasePrefix': 'GoString', 'LeaseInternalPrefix': 'GoString', 'applyTimeout': 'w64'},
-    finish=['ipersist HLeasePrefix'] + FIN_PRE[:6],
+    # (#85, 2026-12-04) the fact also gives `LeaseInternalPrefix`, `applyTimeout` and
+    # `ErrLeaseHTTPTimeout`'s `errors.New` error (`leasehttpInit`), which the peer lease handler reads
+    finish=['ipersist HLeasePrefix', 'ipersist HLeaseInternalPrefix', 'ipersist HapplyTimeout',
+            'ipersist HErrLeaseHTTPTimeout'] + FIN_PRE[:6] +
+           ['try (isplitl []; · (imodintro; itrivial))', 'imodintro', 'unfold leasehttpInit',
+            'simp only [EtcdGrove.errorsNewVar]',
+            'isplitr', '· iexists _; iexact HLeasePrefix',
+            'isplitr', '· iexists _; iexact HLeaseInternalPrefix',
+            'isplitr', '· iexists _; iexact HapplyTimeout',
+            'iexists _', 'iframe #'],
 )
 newvars_cfg(SPECIAL['go_etcd_io.etcd.server.v3.lease.leasehttp'], ['ErrLeaseHTTPTimeout'])
 
