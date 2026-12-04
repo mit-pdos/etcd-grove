@@ -15025,6 +15025,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   returns `Qr ∨ Qd` (`Qr` exactly when the refusal was written). Stronger for every caller (`Qd := True` recovers
   the old reading up to the dropped update).
 - **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04.
+## 2026-12-04: `metadata.MD.Copy.spec` stated for the value receiver
+
+- **Spec.** `metadata.MD.Copy.spec` (`Spec/google_golang_org/grpc/metadata/MD__Copy.lean`, #81 stage A11; proved
+  over the real body, internal, unlinked; its callers `serverTransportStream.writeHeaderLocked` and `.WriteStatus`
+  are unlinked too; no axiom states or takes it).
+- **Defect.** Stated only for the pointer form, `l @!! *MD @!! "Copy"` with `l ↦{dl} md`: the call Goose emits for
+  an addressable `s.header.Copy()`. The client stream's `Header` and `Trailer` (`model_transport.go:756, 771`) call
+  `metadata.MD(s.header).Copy()`: the conversion is not addressable, so Goose emits the value form
+  (`MethodResolve MD.ty "Copy"` on the loaded map). The pointer form reduces to the value form by pure steps
+  (`ptr_Copy_unfold`: load, then the value method), not the other way, so the spec could not be used there.
+- **Evidence.** helper c6's survey (`grpc/c6/SURVEY.md`, row 17's rest), the translation (`Code/google_golang_org/
+  grpc/chunk0.lean`, `clientTransportStream.Header.impl`/`Trailer.impl`).
+- **Change.** The spec is the value form, `md @!! MD.ty @!! "Copy"`, the same pre and post less `l ↦{dl} md`
+  (as the SpecPlan's `MD.Copy.spec`, which is the value form). The pointer form is a lemma of it,
+  `metadata.MD.Copy.wp_ptr` (`Proof/google_golang_org/grpc/metadata/CopyPtr.lean`, a defs module: the
+  method's unfolding and the load), with exactly the old statement; the two server callers apply it to the
+  spec they take, their statements unchanged.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (c7's brief).
 ## 2026-12-04: `encoding/json` `Unmarshal.spec` and `unmarshalElems.spec` gain the `**T` pointer route (json-routes)
 
 - **Spec.** `_root_.Perennial.encoding.json.Unmarshal.spec` (`Spec/encoding/json/Codec/Unmarshal.lean`) and
@@ -15040,3 +15058,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   ptrUnmarshalRet …` (invalid bytes: an error, `*q` unchanged, the deposit back; `null`: `*q` nil; otherwise `*q` the
   existing or a fresh `T`, with `J`'s outcome). Stronger for every caller. The slice route (`*[]*T`) will be `.3`.
 - **Decision.** Coordinator's brief (json-routes, 2026-12-04): proof work, no trusted text changed.
+## 2026-12-04: `grpcInit` gains `errConnClosing` and `ErrClientConnClosing`
+
+- **Spec.** `grpcInit` (`Proof/go_etcd_io/etcd/cache/v3/Base.lean`), grpc's package fact (`isPkgInit` of
+  `google.golang.org/grpc`), which every grpc spec's `isPkgInit` carries.
+- **Defect.** It held no fact of `errConnClosing` (`errors.New("grpc: the connection is closing")`) or
+  `ErrClientConnClosing` (`status.Error(codes.Canceled, "grpc: the client connection is closing")`), so no
+  proof could load them: `ClientConn.exitIdleMode` returns `errConnClosing` on a closed connection, and
+  `onCallBegin` returns `ErrClientConnClosing` and compares `exitIdleMode`'s error with `errConnClosing`
+  (`model_clientconn.go:203-209, 276-288`). The fresh-connection `exitIdleMode` spec never reaches the
+  closed arm; a general one does.
+- **Evidence.** helper c7 (`grpc/c7/ITEM2-STOP.md`): the translations of both functions load the two
+  globals; nothing in `Proof/`/`Spec/` mentioned them.
+- **Change.** Two read-only conjuncts, just before `defaultServerOptions`': `errConnClosing` holds its
+  `*errorString` `x` for good, with `x`'s message field `↦□` (as `errStreamDone`'s, plus the field, which
+  tells it apart from a fresh `errors.New`); `ErrClientConnClosing` holds a non-nil `*status.Error` value
+  for good with a gRPC status (exactly `errIllegalHeaderWrite`'s pure facts, from `status.Error.wp_linked`'s
+  post; its code `Canceled` is left out: `statusCodeIs` is defined after `grpcInit` in `Base.lean`, and
+  `onCallBegin`'s proof does not need it; a caller that does adds it then). Both proved from
+  their translated initializers (`etc/gen-init.py`; `Init`/`InitLinked` regenerated for the main tree and
+  QuePaxa). Stronger for every user of the fact; the users' `icases` patterns shifted accordingly.
+- **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (on c7's ITEM2-STOP).
