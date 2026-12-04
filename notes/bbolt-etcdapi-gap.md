@@ -1,6 +1,6 @@
-# `etcdapi_robust`: spec-gap map and estimate (2026-12-04, etcd-grove#88)
+# `bbolt_etcd_robust`: spec-gap map and estimate (2026-12-04, etcd-grove#88)
 
-This note assesses how fast `etcdapi_robust.spec` would prove:
+This note assesses how fast `bbolt_etcd_robust.spec` would prove:
 - the statement: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/TopLevelRobustness.lean`;
 - the program: `examples/bbolt/etcdapi`;
 - the branch: `i88-bbolt-etcdapi/2026-12-04`.
@@ -139,6 +139,24 @@ bbolt's largest refactor (B1).** That saves the 15 to 30 sessions route A adds, 
 restricting netscw. It is not much faster than route B. The etcd-specific additions (defragmentation, snapshots) cost
 about what the dropped gaps (B4 to B6) and the simpler flat model save. The bbolt durability core
 (B7 to B9) is still the riskiest and largest bbolt item, and it is shared with etcd's own crash proofs, so it pays twice.
+
+### Defragmentation, costed separately
+
+Upamanyu approved the program with defragmentation in (2026-12-04, #88 7404006364) and asked for it to be costed on its own.
+
+| defragmentation only | sessions |
+|---|---|
+| bbolt: `DB.Sync` (non-crash), `DB.Close` of a non-crash database handing back a durable file | 1.5–3 |
+| server: `defrag`/`defragdb` (the copy over the root cursor and `ForEach`, the `limit` re-`Begin`s, `FillPercent`), and the generation invariant's crash phases across the `Close`, rename, directory sync and reopen | 2.5–4 |
+| **total** | **4–7** (16% of the total) |
+
+Defrag does not dominate, but it has the least precedent, so it goes last (coordinator-E, #88 7404038267). The rest is
+proved first with defrag's request served by `server.defrag`, whose `wp_proof` stays a per-function axiom until proved (a trust change, reviewed before it lands), so that nothing else waits
+on it. The statement does not change, and `bbolt_etcd_robust` is done only once defrag is proved. The order:
+- the durability core (B7–B9);
+- the workload's linearization proof and session protocol;
+- B2, B3, B10;
+- defrag.
 
 ## 5. Risks
 

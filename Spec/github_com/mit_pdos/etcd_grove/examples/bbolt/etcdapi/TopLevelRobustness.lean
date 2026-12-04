@@ -2,7 +2,7 @@
 
 # `bbolt/etcdapi`: bbolt's transactions, used as etcd's backend uses them, are strictly serializable and durable
 
-**`etcdapi_robust`** (`examples/bbolt/etcdapi`), over every deployment `d` (`bbolt_etcdapi.Deployment`, Go's
+**`bbolt_etcd_robust`** (`examples/bbolt/etcdapi`), over every deployment `d` (`bbolt_etcdapi.Deployment`, Go's
 `etcdapi.Deployment`: the server's address, the server's database directory), passed to both machines'
 programs as a Go value (`deploymentLit d`). Both programs first check `d` (Go's `etcdapi.WellFormed`: the
 address valid, `scw.AddrOk`, the net extension's `Net.addrOk`) and return at once if the check fails, so
@@ -97,8 +97,8 @@ open NetFs
 
 attribute [local instance] kvraftExts etcdapiSemantics
 
-/-- **etcdapi is robust** (see the file header). -/
-def etcdapi_robust.spec : Prop :=
+/-- **bbolt, used as etcd's backend uses it, is robust** (see the file header). -/
+def bbolt_etcd_robust.spec : Prop :=
   ∀ [GoGlobalContext] [GoLocalContext] [go.Semantics]
     [github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
     (d : Deployment) (σs σc : state) (g : GlobalState),
