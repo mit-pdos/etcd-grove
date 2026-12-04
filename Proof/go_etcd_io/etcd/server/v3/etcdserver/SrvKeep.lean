@@ -191,6 +191,24 @@ def dataSubClaims (q : Qp) (ms : DataSub) : IProp GF :=
       iprop(osNames jm (.except []) (DFrac.own q) hm ∗ osNames js (.except []) (DFrac.own q) hs)
 
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
+/-- (B4 S24, 2026-12-04, etcd-grove-03's decision 1) **The claims of `DataSub` at the backend flag `e`**: before the
+backend's move (`e = false`), `dataSubClaims`; from it on (`e = true`), the snapshot directory `js`'s claim leaves out
+the name `db`, which the backend's keep holds from then on (`KeepB`'s `srvDbName`: `osNames js (.only ["db"])`), so the
+slot's two claims on `js` are disjoint. -/
+def dataSubRow (e : Bool) (q : Qp) (ms : DataSub) : IProp GF :=
+  match e with
+  | false => dataSubClaims q ms
+  | true =>
+    match ms with
+    | some (jm, hm, some (js, hs)) =>
+        iprop(osNames jm (.except []) (DFrac.own q) hm ∗ osNames js (.except [go!"db"]) (DFrac.own q) hs)
+    | _ => dataSubClaims q ms
+
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
+theorem dataSubRow_false (q : Qp) (ms : DataSub) :
+    dataSubRow (GF := GF) false q ms = dataSubClaims q ms := rfl
+
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
 /-- (B4 S14, 2026-12-04; `notes/etcd-crash-b4.md` S13's wiring) **The `db` row of the data row**: before the backend's
 move (`e = false`), once the snapshot directory `js` is made (`ms`'s claim `hs`), the file `db`'s state in the
 crash-aware form (`dbKeepF js hs n blank`, `DbKeep.lean`); nothing otherwise (from the move on, the backend's keep
@@ -213,12 +231,13 @@ are tied to the slot's claims by the halves' agreement (`osNames_agree`); a writ
 halves (opening the slot) and puts them back, the slot's history shape re-established. A crash keeps the slot's
 halves (`crashRest_region'` takes a claim at any fraction). In `srvKeepAt`'s `.first false` row (B4 S10).
 (B4 S14, 2026-12-04) At the phase's backend flag `e`: while `e = false`, the `db` row (`dataDbRow`, `dbKeepF`), the
-file `member/snap/db` in the crash-aware form, moved out of the callee's `wal.bootResLeftK` (`snapLeftK`). -/
+file `member/snap/db` in the crash-aware form, moved out of the callee's `wal.bootResLeftK` (`snapLeftK`).
+(B4 S24) The sub-claims at `e` (`dataSubRow`): from the move on, the snapshot directory's claim without `db`. -/
 def dataKeepF (h : WalH GF) (dd : GoString) (blank e : Bool) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
   iprop(∃ (jd : Ino) (hd : NamesH) (ms : DataSub) (n : Nat),
     ⌜(dd, jd) ∈ h.R ∧ dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd hd ms n blank⌝ ∗
-    osNames jd (.except []) (DFrac.own (1 : Qp).half) hd ∗ dataSubClaims (1 : Qp).half ms ∗ osCommitLb n ∗
+    osNames jd (.except []) (DFrac.own (1 : Qp).half) hd ∗ dataSubRow e (1 : Qp).half ms ∗ osCommitLb n ∗
     dataDbRow e ms n blank)
 
 end durDefs

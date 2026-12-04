@@ -266,6 +266,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       · -- (B4 S10) the data row: the other halves, settled, at the bound `0`
         iunfold dataKeepF
         iexists jd, nh, ms, 0
+        simp only [dataSubRow_false]
         iframe Hdn2 Hms Hc0 Hrow
         ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
   · -- (B) the WAL area holding a blank WAL
@@ -331,6 +332,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       · -- (B4 S10) the data row: the other halves, settled, at the bound `0`
         iunfold dataKeepF
         iexists jd, nh, ms, 0
+        simp only [dataSubRow_false]
         iframe Hdn2 Hms Hc0 Hrow
         ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
   · -- (C) (B4 S17) the WAL area holding a blank WAL whose name may not be durable
@@ -395,6 +397,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       · -- the data row: the other halves, settled, at the bound `0`
         iunfold dataKeepF
         iexists jd, nh, ms, 0
+        simp only [dataSubRow_false]
         iframe Hdn2 Hms Hc0 Hrow
         ipureintro; exact ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2.1, hms⟩
 

@@ -187,6 +187,7 @@ theorem memberData_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (W' : WalFs.
   iintro Hk #Hsi #Hos #Hsh #Hab Hperms Hall Hr
   iunfold dataKeepF at Hk
   icases Hk with ⟨%jd, %hd, %ms, %n, %hp, Hd, Hsub, #Hlb, Hdb⟩
+  simp only [dataSubRow_false]
   obtain ⟨hrd, hne, hcl, hlen, hH⟩ := hp
   imod Fs.osSharedInv_rootsOk (L := etcd_dist.atCtx L') h.R (E := E) hE' $$ Hsh with %hRok
   have hjne : jd ≠ h.jr := fun e => hne (roots_snd_inj hRok.2.1 hrd (e ▸ hr))
