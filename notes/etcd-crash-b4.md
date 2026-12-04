@@ -4,6 +4,31 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
+## START HERE (S20, agent B4-S20, 2026-12-04; S19 below) — WIP, last build RED
+
+- **Green (built at 2b8891f997: WalNoSaveCrash, MemberSlotAlloc, MemberWalBoot):** the pairing gap, choice (i)
+  (packet `etcd-crash-b4-trusted.md` §3, "B4 S20"): `walNoSaveF`'s no-WAL arm is `⌜o = none ∧ blank = false⌝`, its
+  named arm `⌜o.isSome ∧ blank = true⌝ ∗ walNamed`; `WalFs.walDiskAt_crash_named_keep` (`wal/Crash.lean`: a named WAL
+  survives a crash); `walHistH_crash_blank` lost its no-WAL case; `memberFirst_walCrash`'s absent case and
+  `memberWalArea_left`'s fresh case carry `⌜blank = false⌝`. Statements of unproved laws untouched; their meaning
+  changes (F0 must flip `blank` back at `Discard`'s rename, after `removeBackendDurably`).
+- **Since then, not green:** `walNoSaveF` also holds `dirDurable (W := h.W) h.r` (persistent; MemberSlotAlloc built
+  green with it at fc0f8b4c3a), `walNoSaveF_dirDurable` + `dirDurable_crash_keep` replace `memberWalArea_left`'s
+  `dirDurable` premise (WalNoSaveCrash not rebuilt since, expected fine). `P/MemberWalBoot.lean`: `walDir_callKey`,
+  `walNoSaveF_gen`, `memberWal_crashLeft` (crashBoot → osSharedInv_rootsOk → osPathS_root → osCallPerms_root →
+  memberWalArea_left at `hG := ⟨G, atCtx L'⟩`); `walHistH_genEq` (`storage/WalRecsHBlank.lean`, `unfold; rfl`).
+- **Last build (a9d61b38da, target MemberWalBoot) RED, two errors:**
+  - `MemberWalBoot.lean:99:78` (`walDir_callKey`): `hu : sorry`, `Fs.IsUnder` does not resolve (try `IsUnder`, with `Fs`
+    open, or the namespace of `GooseLang/Ext/Fs/Paths.lean`), so the goal `callKey R dir = callKey R r` stays open.
+  - `MemberWalBoot.lean:101:6` (`walNoSaveF_gen`'s `rw [walHistH_genEq …]`): failed to synthesize `HeapGS HasLC.hasLC
+    GF` (give `walHistH_genEq` its `hG` explicitly, or use `WalRecsHGen.walHistH_gen` (`⊣⊢`, over `{L with
+    goose_go_local_context := lctx}` = `etcd_dist.atCtx L`?) and state `walNoSaveF_gen` as `⊣⊢`).
+  `memberWal_crashLeft` itself not yet elaborated past these.
+- **Next:** fix the two errors, build WalNoSaveCrash + MemberWalBoot + MemberSlotAlloc; then F0's data half
+  (`dataLeftH` via `crashRest_region'` and `RegionCrashed`'s `valAfter`, the claims from `bootRest`,
+  `namesOf_nil_settled`) and the `db` row (`dbKeepF_crash`). Not run: full build, tcb-report (expect 331/0/74),
+  tier-check.
+
 ## START HERE (S19, agent B4-S19, 2026-12-04; S18 below)
 
 - **Done, targeted builds green (fk-lean1, pin 8ca9; no full build, coordinator: past budget):**
