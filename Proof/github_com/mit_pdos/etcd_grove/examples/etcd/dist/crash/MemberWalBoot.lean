@@ -87,7 +87,7 @@ theorem memberWal_crashBoot (L L' : GooseLocalGS GF) (h : WalH GF) (Q : Fs.OsSta
 /-- (B4 S20) **The WAL directory's call key is the area root's**: the directory `r/wal` is under the root `r`. -/
 theorem walDir_callKey (R : Fs.Roots) (r dir : GoString) (jr : Fs.Ino) (hR : Fs.RootsOk R) (hr : (r, jr) ∈ R)
     (hia : WalFs.InArea r dir go!"wal") : Fs.callKey R dir = Fs.callKey R r := by
-  have hu : Fs.IsUnder r dir := by
+  have hu : IsUnder r dir := by
     right
     obtain ⟨-, hd⟩ := hia
     refine ⟨go!"wal", ?_⟩
@@ -98,7 +98,7 @@ theorem walDir_callKey (R : Fs.Roots) (r dir : GoString) (jr : Fs.Ino) (hR : Fs.
 theorem walNoSaveF_gen (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bool) :
     walNoSaveF (hG := ⟨G, L⟩) h blank = walNoSaveF (hG := ⟨G, L'⟩) h blank := by
   unfold walNoSaveF
-  rw [walHistH_genEq (G := G) L L' h [] true]
+  rw [walHistH_genEq (hG := ⟨G, L⟩) (G := G) L L' h [] true]
 
 /-- (B4 S20, 2026-12-04) **The WAL area at a first start's crash, in `wal.bootResLeftD`'s three-case form**:
 `memberWal_crashBoot` joined with `memberWalArea_left`. From the slot's `srvWalKeep` and WAL row `walNoSaveF h blank`
