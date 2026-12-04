@@ -15317,3 +15317,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   their translated initializers (`etc/gen-init.py`; `Init`/`InitLinked` regenerated for the main tree and
   QuePaxa). Stronger for every user of the fact; the users' `icases` patterns shifted accordingly.
 - **Decision.** grpc lead 5 (zeldovich-proving-3, #81), 2026-12-04 (on c7's ITEM2-STOP).
+
+## 2026-12-04 — `bootPend`: the bootstrap log's conf entries and no voter `0` (raft boot-pending, session bp8)
+
+- **Spec.** `bootPend` (`Proof/go_etcd_io/raft/v3/InvNodeRule.lean`), the vocabulary of `confView`, `RestartNode.spec`,
+  `NewRawNode.restartSpec`, `node.ApplyConfChange.spec`; raft's `bootPendV` (`InvNodeChan.lean`) the same at raft's names.
+- **Defect.** Raft's restart at a boot-pending view (the tracker the prefix `m`, the ghost configuration the cluster's
+  `M`) needs the tie's `BootPendR`: a conf entry past `a` committed and unapplied, so that the node cannot campaign
+  with the prefix as its tracker (`hasUnappliedConfChanges`). Nothing gave the bootstrap log's entries as conf entries:
+  `cluster_alloc_run` builds a dynamic cluster whose bootstrap entry is a normal entry, where `confView`'s second case at
+  `a = 0` (`m = simple ∅`, `M = simple vs`) was allowed with no conf entry to hold raft back. And the tracker's restore
+  (`restore_of_confStateIs`) needs `W64 0 ∉ m.ids`: Go's `confchange` skips node id `0`.
+- **Evidence.** Session bp8: `RestartNode.wp_proof` and `NewRawNode_restart_impl` at the boot-pending view.
+- **Change.** `bootPend γ k m := k < γ.bootLen ∧ m = bootPfx γ k ∧ γ.bootConf ∧ W64 0 ∉ γ.bootVoters` (new sealed
+  `Cluster.bootConf`: every bootstrap entry a conf entry); `bootPendV` gains the same two conjuncts. etcd has both from
+  `BootLogOk` and `nodeBootU`'s `W64 0 ∉ ps`; KvRaft refutes `bootPend` by `bootLen = 0` as before. Internal:
+  `NewRawNode.restartAtSpec` takes the cluster's membership `M` (pre `confAt γ a M`, premises `M = m ∨ bootPend γ a m`,
+  `bootPend γ a m → γ.bootLen ≤ σ.rcommit`; post at `stOf M`), its scope premise `¬ bootPend γ a m` beside
+  `RestartScopeOk`; `NewRawNode.restartAtApiSpec` (antithesis) takes `¬ bootPend γ a m` (scope change; the harness
+  discharges it at `a = 0` from its nonempty voters); `rawNodeRestarted` sets `bpend := decide (bootPend γ a m)`.
+- **Decision.** Owner (main), 2026-12-04, option (1) and the `0` addendum (posted on #50 for etcd-grove-03 and
+  coordinator-E); the antithesis scope change approved the same day.

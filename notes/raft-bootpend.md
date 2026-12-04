@@ -469,3 +469,32 @@ now takes the arms disjunction; the run loop's regular arm `Hp'` needs `rs.bpend
      specs, `toRState rs fp s gc`); `NewRawNode_restart_impl` then wraps both cases, and `RestartNode` the same.
   Then the regenerations (`gen-raft-tla`, `copy-part` RaftNoAx/KvRaft, `gen-link` all modes, `gen-init`), the full VM
   build and the gates. `apply-viewrow` was not on `lean` at bp7: the etcd sites wait.
+
+**Session bp8 (2026-12-04; the restart).** Branch `raft-bootpend-wip/2026-12-04` (on `origin/lean` merged at
+`5eea8817e0`). Both `sorry -- BOOTPEND` removed: `grep -rn BOOTPEND Proof Spec` is empty, no `sorry` added.
+
+- **`bootPend` strengthened** (owner's option (1), ledger entry of 2026-12-04, session bp8): `γ.bootConf` (new, sealed:
+  every bootstrap entry a conf entry) and `W64 0 ∉ γ.bootVoters`. Without the first, `BootPendR` (a conf entry past
+  `a` committed and unapplied) has no source at the restart, and `cluster_alloc_run`'s normal bootstrap entry made
+  `confView`'s second case a view no proof could close; without the second, the tracker's restore (`Restore` skips id
+  `0`) is not `stOf m`. `bootPendV` the same at raft's names. The node-API texts and `confView` are unchanged.
+- **The restart.** `NewRawNode.restartAtSpec` (internal) takes the cluster's membership `M` apart from the tracker's
+  `m` (pre `confAt γ a M`; premises `M = m ∨ bootPend γ a m`, `bootPend γ a m → γ.bootLen ≤ σ.rcommit`; the scope's
+  `¬ bootPend γ a m`; post `restartR … (stOf M)`). The ghost part is at `⟨a, stOf M, fp, MA⟩`, the tracker `stOf m`;
+  `rawNodeRestarted`'s `bpend := decide (bootPend γ a m)` (classical); the tie: `bpend = false` gives `M = m`,
+  `bpend = true` gives `BootPendR` by `ownRawNode_bootPendR` (follower, `a < bootLen ≤ σ.rcommit`, the conf entries).
+  The tracker's premises of `NewRawNode.spec` (`restoreM … = some (stOf m)`, the size bound, `ConfStateOk`) come from
+  `RestartTracker.lean` (new defs module, shared by `RawNodeStart` and `RestartNode`): `m = M` valid by `confAt`, or the
+  prefix (`memValid_simple` for `a > 0`, the size from `readyFits`; the empty restore at `a = 0`, `ConfStateOk`'s
+  second disjunct). `RestartNode.wp_proof` repeats it, and gives `runCfg`'s boot fact (`bootPend_V`).
+  `NewRawNode.restartAtApiSpec` (antithesis) takes `¬ bootPend γ a m` (scope change, approved; the harness's
+  `node__start` refutes it from its nonempty voters).
+- **Parts.** `RaftNoAx`'s own `ApiVocab.lean` lacked bp5's `bpend` field and its own `RawNode__ProposeConfChange.lean`
+  bp6's tie: both brought up to the main tree's; KvRaft re-copied. Copies regenerated with Perennial at the pin
+  (`PERENNIAL_DIR` on a worktree of the pin: a symlinked `.lake/packages/perennial` breaks `vmlake`'s rsync).
+- **Not building (all predating bp8, from bp3/bp4's texts):** the etcd server's sites (`NodeBridge.lean:391/517/627`,
+  `EtcdServer__applyConfChange.lean:801/825`: `nodeConfig_confAt`'s `bootLen ≤ v.applied`, which the server cannot
+  supply: `srv_confAt_simple` holds the cluster's membership at every index, but a boot-pending view's is the prefix,
+  so they need `apply-viewrow`'s row), and raft's trace check in `RaftTla/` (`tracecheck/Cluster__app.lean:223`,
+  `Cluster__handleReady.lean:347`: `nodeConfig_confAt`; `ProbeALinked.lean:81`: `node.Advance`'s boot premise), which
+  need the harness to carry `bootLen ≤ v.applied` for its views (its nodes start past the bootstrap log).
