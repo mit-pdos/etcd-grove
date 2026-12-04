@@ -14655,3 +14655,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   excluded; docstrings and `audit.md` corrected now; M7 (`notes/membership-plan.md`) stays the route to covering it.
 - **Decision.** Upamanyu via coordinator-E, #85 7398355843 (option 2 + 3). Docstring and audit row: this branch; the
   statement restatement: #84's dist step (`s4a-peer`); #85 drops the promote handler from its scope.
+## 2026-12-04: `snap.snapDirOwn`'s claim holds no directory entry (F1, `bootstrapSnapDirClean.spec`)
+
+- **Spec.** `snap.snapDirOwn` (`Proof/.../etcdserver/api/snap/Defs.lean`), the claim on the snapshot directory's
+  non-canonical names held in its invariant (`snapDirInvK`/`snapDirInvH`), reached by the axioms
+  `snap.Snapshotter.SaveDBFrom.wp_proof` and `snap.Snapshotter.ReleaseSnapDBs.wp_proof` and by `NewServerDist*`'s `Hsdo`.
+- **Defect.** The claim's history `h` is free, so the model allows a non-canonical entry of `sd` that is a directory.
+  `bootstrapSnapshot`'s `RemoveMatchFile` predicates accept such a name (`tmp*`, `db.tmp*`, `*.snap`), and Go's
+  `os.Remove` then calls `rmdir`. Every `rmdir` step of the file extension needs a claim on the child directory's names
+  (`wp_osRmdirSGen`, `wp_osRmdirS_nonempty`), which no one holds. So the `?` law `bootstrapSnapDirClean.spec` is
+  unprovable over the invariant as it stands.
+- **Evidence.** F1's proof attempt (`b1-snapclean/2026-12-04`); `GooseLang/Ext/Fs/TreeSharedMeta.lean:575`,
+  `Proof/os/RemoveAllExt.lean:33`.
+- **Proposed change.** `snapDirOwn` also states `⌜∀ b J, h.cur !! b ≠ some (.dir J)⌝`. It is true of etcd, which never
+  creates a directory inside `member/snap`: `SaveDBFrom` writes a temporary file and links it, and `ReleaseSnapDBs`
+  only removes files. It is established on a first start by the carve of the fresh, empty directory, and at a crash
+  from the old generation's claim. Each axiom that receives it says in its docstring why its post keeps it; an `axiom`
+  review covers a program that `mkdir`s inside `member/snap`.
+- **Decision.** coordinator-E, #50 7402337024 (OK, conditions: per-axiom preservation note with the Go line, an
+  `axiom` review, this entry first). The crash side, (ii): etcd-grove-03 to say whether it is theirs.
