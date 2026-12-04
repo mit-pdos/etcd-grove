@@ -17,6 +17,16 @@ namespace Perennial
 
 namespace encoding.json
 
+theorem takeWhile_mem_pred {p : w8 → Bool} : ∀ {l : List w8} {x : w8}, x ∈ l.takeWhile p → p x = true
+  | [], _, h => by simp at h
+  | a :: l, x, h => by
+    by_cases ha : p a = true
+    · rw [List.takeWhile_cons_of_pos ha] at h
+      rcases List.mem_cons.mp h with rfl | h
+      · exact ha
+      · exact takeWhile_mem_pred h
+    · rw [List.takeWhile_cons_of_neg ha] at h; simp at h
+
 theorem isSpaceB_spB (c : w8) : isSpaceB c = JsonScan.spB c := by
   simp [isSpaceB, JsonScan.spB]
 
@@ -32,8 +42,8 @@ theorem scanNonSpace_scanF : scanNonSpace JsonScan.scanF := by
   have hall : ∀ c ∈ bs, JsonScan.spB c = true := by
     intro c hc
     rw [← heq] at hc
-    have := List.mem_takeWhile_imp hc
-    rw [← isSpaceB_spB]; simpa using this
+    rw [← isSpaceB_spB]
+    exact takeWhile_mem_pred hc
   have hs : JsonScan.scanL bs true = (1, bs.length) := by
     unfold JsonScan.scanL
     have := JsonScan.goL_spaces' bs [] hall 0 [] 0 false true
@@ -47,8 +57,7 @@ theorem scanNonSpace_scanF : scanNonSpace JsonScan.scanF := by
 theorem isNullB_brace (r : List w8) : isNullB (123#8 :: r) = false := by
   have hl : leadSpace (123#8 :: r) = 0 := by
     simp [leadSpace, List.takeWhile_cons, isSpaceB]
-    decide
-  simp only [isNullB, hl]
+  simp only [isNullB, hl, List.getElem?_cons_zero, Option.some.injEq]
   decide
 
 end encoding.json

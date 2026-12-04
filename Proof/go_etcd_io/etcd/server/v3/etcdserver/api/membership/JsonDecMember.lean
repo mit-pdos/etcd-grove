@@ -33,6 +33,7 @@ def membership.memFold : List (List w8 × membership.JVal) → membership.CcM �
   | [], r => some r
   | (k, v) :: ms, r => (membership.memSet k v r).bind (membership.memFold ms)
 
+open Classical in
 /-- **What the encoding/json model decodes `bs` into, in a `Member` holding `m0`**: `some` exactly
 when `bs` is one value to the scanner and the JSON of an object of distinct keys whose members
 `memFold` decodes from `m0`; then that decoding. -/

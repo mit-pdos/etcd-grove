@@ -38,6 +38,14 @@ theorem isNull.wp_proof (wp_skipSpace : skipSpace.spec (GF := GF) (hG := hG)) :
     word
   obtain ⟨x, Hx⟩ : ∃ x, bs[(sint.Z (W64 (leadSpace bs : Int))).toNat]? = some x := by
     rw [hZ]; exact ⟨_, List.getElem?_eq_getElem (by simpa using hlt)⟩
+  have hin : 0 ≤ sint.Z (W64 (leadSpace bs : Int)) ∧ sint.Z (W64 (leadSpace bs : Int)) < sint.Z data.len := by
+    rw [hZ]; have h1 : bs.length = sint.nat data.len := Hs_len.1
+    have h2 := Hs_len.2
+    simp only [sint.nat] at *
+    constructor
+    · omega
+    · word
+  rw [ite_eq_left_of_eq_true _ _ (eq_true hin)]
   wp_apply wp_load_slice_index _ _ _ _ x (by rw [hZ]; omega) $$ [Hs] with Hs
   · iframe; ipureintro; exact Hx
   have hnull : isNullB bs = decide (x = W8 110) := by
@@ -45,7 +53,7 @@ theorem isNull.wp_proof (wp_skipSpace : skipSpace.spec (GF := GF) (hG := hG)) :
     simp only [Int.toNat_natCast] at Hx
     simp only [isNullB, Hx, Option.some.injEq]
   rw [hnull]
-  wp_auto
+  try wp_auto
   iapply HΦ $$ Hs
 
 end proof

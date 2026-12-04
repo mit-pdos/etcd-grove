@@ -47,9 +47,9 @@ theorem unmarshalElems.wp_proof [HasExt reflectExt] (wp_ValueOf : reflect.ValueO
     (wp_validBy : validBy.spec (GF := GF) (hG := hG))
     (wp_unmarshalPtr : unmarshalPtr.spec (GF := GF) (hG := hG)) :
     unmarshalElems.spec (GF := GF) (hG := hG) := by
-  refine ⟨?_, ?_⟩
-  swap
-  · intro J F V _ _ T _ q p0 data dq bs Ψ hT hid hF
+  refine ⟨?hnone, ?hptr⟩
+  case hptr =>
+    intro J F V _ _ T _ q p0 data dq bs Ψ hT hid hF
     wp_start as ⟨#Hok, Hq, Hs, Hdec⟩
     ihave %Hqnn := typedPointsto_not_null _ _ _ $$ Hq
     unfold elemOk
@@ -107,15 +107,21 @@ theorem unmarshalElems.wp_proof [HasExt reflectExt] (wp_ValueOf : reflect.ValueO
       wp_apply wp_rtype_Kind (T := go.PointerType T) (u := go.PointerType T) 22 null
         (kindOf_pointer T)
       try wp_auto
+      try simp only [tok_fold, Nat.cast_ofNat]
       rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Elem")]
       wp_call
       try wp_auto
-      wp_apply reflect.Value.wp_Elem_reflPtr _ (go.PointerType T) q 22 rfl
+      wp_apply reflect.Value.wp_Elem_reflPtr
+        (reflect.Value.mk (interface.mkOk (go.PointerType (go.PointerType (go.PointerType T))) #null)
+          (interface.mkOk (go.PointerType (go.PointerType T)) #q) (W64 ((22 : Nat) : Int)))
+        (go.PointerType T) q 22 (by unfold reflect.reflPtr; rfl)
         (by rw [show _root_.Perennial.underlying (go.PointerType T) = go.PointerType T from
           go.is_underlying]; exact kindOf_pointer T) Hqnn as %ev %Hev
       wp_apply wp_unmarshalPtr J F (V := V) (T := T) ev q p0 data dq bs Ψ Hev hid hT
         (leadSpace_lt_of_valid hF hv) $$ [$Hq $Hs $Hdec] as %err ⟨Hs, Hret⟩
-      · iexact Hun
+      · unfold elemOk; imodintro; isplitr
+        · iexact Hsc
+        · iexact Hun
       try wp_auto
       iapply HΦ
       iframe Hs

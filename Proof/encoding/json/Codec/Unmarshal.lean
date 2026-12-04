@@ -33,9 +33,9 @@ theorem Unmarshal.wp_proof (wp_getCodec : getCodec.spec (GF := GF) (hG := hG))
     (wp_valid : valid.spec (GF := GF) (hG := hG))
     (wp_unmarshalElems : unmarshalElems.spec (GF := GF) (hG := hG)) :
     Unmarshal.spec (GF := GF) (hG := hG) := by
-  refine ⟨?_, ?_⟩
-  swap
-  · intro J F V _ _ T _ q p0 data dq bs Ψ hT hid hF
+  refine ⟨?hcodec, ?hptr⟩
+  case hptr =>
+    intro J F V _ _ T _ q p0 data dq bs Ψ hT hid hF
     wp_start as ⟨#Hok, Hq, Hs, Hdec⟩
     have hm : go.typeSetContains (go.PointerType (go.PointerType T))
         encoding.json.modelUnmarshaler.ty = false := by

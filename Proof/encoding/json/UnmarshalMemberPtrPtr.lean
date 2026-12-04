@@ -79,7 +79,7 @@ theorem membership.member_elemOk
     obtain ⟨hptr, hpu, hcu, hdec⟩ := Hj
     have hll : l' = l := by
       simp only [interface.mkOk] at hptr
-      simpa using hptr.symm
+      exact (go.IntoValInj.intoVal_inj (by simpa using hptr)).symm
     subst hll
     have hscan := (membership.memDecode_some hdec).1
     ihave %Hlen := ownSlice_len $$ Hd
@@ -129,13 +129,15 @@ theorem encoding.json.UnmarshalMemberPtrPtr.wp_proof
     unfold _root_.Perennial.encoding.json.ptrDec
     simp only [Hlnn, ↓reduceIte]
     unfold membership.memberJ; dsimp only
+    isplitl [Hok]
+    · iexact Hok
     iexists l, v, mm
     iframe Hl
     isplitr
     · ipureintro; exact ⟨rfl, hpu, hcu, hdec⟩
     iintro Hpost
     iframe
-    ipureintro; exact ⟨rfl, rfl⟩
+    ipureintro; simp
   unfold _root_.Perennial.encoding.json.ptrUnmarshalRet
   simp only [hvalid, ↓reduceIte]
   unfold _root_.Perennial.encoding.json.ptrRet

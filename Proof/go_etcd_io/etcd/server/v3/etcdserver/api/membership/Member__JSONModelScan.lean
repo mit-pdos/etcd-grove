@@ -30,10 +30,11 @@ theorem membership.Member.JSONModelScan.wp_proof
     (wp_Scan : models_lab.jsoncodec.Scan.spec (GF := GF) (hG := hG)) :
     membership.Member.JSONModelScan.spec (GF := GF) (hG := hG) := by
   intro jr b dq bs eof
+  unfold JsonScan.scanF
   wp_start as Hb
   wp_auto
   wp_apply (wp_Scan b dq bs eof) $$ Hb as Hb
-  wp_auto
+  try wp_auto
   iapply HΦ $$ Hb
 
 end proof
