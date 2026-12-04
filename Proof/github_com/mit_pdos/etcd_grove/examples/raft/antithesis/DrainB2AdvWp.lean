@@ -966,7 +966,8 @@ theorem drainAdvanceB2
     ihave Hdf : durFrags (GF := GF) γ.raft.raftNames (AntSim.nodeId j) I.rs₂.bw $$ [Hdf]
     · rw [show I.rs₂.bw = I.W from rfl]; iexact Hdf
     wp_apply wp_Advance γ.R.md hs hcc hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₂
-        (rAccepted I.r) I.qs I.ip I.rd (fun _ => rfl) rfl (fun h => absurd htr h) hnpv
+        (rAccepted I.r) I.qs I.ip I.rd (fun _ => rfl) rfl (fun h => absurd rfl (h γ.R.md))
+        (fun h => absurd htr h) hnpv
         $$ [$Hrpkg $Hraw $Hret $HA1 $Hdf] as %t %ca %r' %ip' ⟨Hraw, -, -, -, -, %Hend⟩
     obtain ⟨hadvF, hipF⟩ := Hend γ.R.md rfl htr
     obtain ⟨hadvR, hns⟩ := hadvF (AdmFold γ.dec γ.R.c0) γ.dec
@@ -1062,7 +1063,8 @@ theorem drainAdvanceB2
     ihave Hdf : durFrags (GF := GF) γ.raft.raftNames (AntSim.nodeId j) I.rs₂.bw $$ [Hdf]
     · rw [show I.rs₂.bw = I.W from rfl]; iexact Hdf
     wp_apply wp_Advance γ.R.md hs hcc hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₂
-        (rAccepted I.r) I.qs I.ip I.rd (fun _ => rfl) rfl (fun h => absurd htr h) hnpv
+        (rAccepted I.r) I.qs I.ip I.rd (fun _ => rfl) rfl (fun h => absurd rfl (h γ.R.md))
+        (fun h => absurd htr h) hnpv
         $$ [$Hrpkg $Hraw $Hret $HA1 $Hdf] as %t %ca %r' %ip' ⟨Hraw, -, -, -, -, %Hend⟩
     obtain ⟨hadvF, hipF⟩ := Hend γ.R.md rfl htr
     obtain ⟨hadvR, hns⟩ := hadvF (AdmFold γ.dec γ.R.c0) γ.dec

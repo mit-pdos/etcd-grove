@@ -99,7 +99,7 @@ theorem grpc.mem.buffer__Free.wp_proof : grpc.mem.buffer__Free.spec (GF := GF) (
           (hG := hG) : IProp GF) $$ []
       · iapply isPkgInit_access $$ Hm
       unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.memInit
-      icases Hfact with ⟨%f, %Hf, #Hbop⟩
+      icases Hfact with ⟨⟨%f, %Hf, #Hbop⟩, -⟩
       rw [sync.atomic.ownInt32_unseal]
       unfold sync.atomic.ownInt32Def
       wp_apply sync.Pool.wp_Put (globalAddr _root_.Perennial.google_golang_org.grpc.mem.bufferObjectPool) f
