@@ -80,7 +80,13 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # (msm-noax, 2026-12-04) the member backend's save (membership.go), with its body: proved over the
   # encoding/json model's `Marshal` (dispatching to membership's generated `Member.JSONModelMarshalPtr`)
   # and the backend's batch-tx specs instead of a trust-boundary axiom
-  "membershipBackend.MustSaveMemberToBackend"]
+  "membershipBackend.MustSaveMemberToBackend",
+  # (mrm-noax, 2026-12-05) the member backend's read (membership.go: `MustReadMembersFromBackend`,
+  # `readMembersFromBackend`; member.go: `UnsafeReadMembers`, `mustParseMemberIDFromBytes`), with bodies: proved
+  # over the backend's read-tx specs, snapshotmeta's `ReadMembers` and the encoding/json model's decode of a
+  # `**Member` instead of a trust-boundary axiom
+  "membershipBackend.MustReadMembersFromBackend", "membershipBackend.readMembersFromBackend",
+  "UnsafeReadMembers", "mustParseMemberIDFromBytes"]
 # (etcd-grove#32, 2026-11-23) the `init` function trusted: a model that does nothing
 # (TrustedCode/go_etcd_io/etcd/server/v3/storage/schema.lean; until then names-only, the axiom `initFuncsOk`)
 trusted = ["init.0"]
@@ -94,7 +100,9 @@ imports = ["!*", "github.com/Masterminds/semver/v3", "go.etcd.io/etcd/api/v3/ver
   # (ax-codec item 3) `MustUnsafeSaveConfStateToBackend`'s argument
   "go.etcd.io/raft/v3/raftpb",
   # (msm-noax) `MustSaveMemberToBackend`'s argument
-  "go.etcd.io/etcd/server/v3/etcdserver/api/membership"]
+  "go.etcd.io/etcd/server/v3/etcdserver/api/membership",
+  # (mrm-noax) `UnsafeReadMembers`'s callee
+  "go.etcd.io/etcd/server/v3/storage/schema/snapshotmeta"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

@@ -35,7 +35,9 @@ claim tokens), by three read transactions in turn (`c.be` is a schema membership
 * `c.version = ClusterVersionFromBackend()`: nil without a `clusterVersion` key in `cluster`, else a fresh
   read-only version that its stored string parses to;
 * `c.members, c.removed = MustReadMembersFromBackend()`: fresh maps, the members `mem'` whole (each a fresh
-  record, `memAt c 1`), the removed members none (the image holds none);
+  record, `memAt c 1`), the removed members none (the image holds none); the `members` buckets never claimed
+  (`rbNoClaim`, persistent) and in the table, what the read takes (mrm-noax, 2026-12-05, coordinator-E #50
+  7433436655);
 * `c.downgradeInfo = DowngradeInfoFromBackend()`: nil (the image holds no downgrade record).
 
 Everything else is given back; the old maps and records are dropped (the caller owns the fields: `Recover`
@@ -45,18 +47,20 @@ abbrev membership.RaftCluster.UnsafeLoad.spec : Prop :=
     (mem' : GMap w64 apply.MemberM) (mp0 rp0 vp0 dp0 : Loc),
   membership.clusterImageOk r mem' →
   d.P.has mvcc.clusterBI →
+  -- (mrm-noax, 2026-12-05) the members buckets in the table, for `MustReadMembersFromBackend`
+  d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       clusterBeField c d.be ∗ backend.isBackend d.γB d.P W Pk d.be ∗ backend.bkRPool d.γB d.P d.be ∗
       threadTok ∗ backend.rbOwnIn d.γB membership.clusterBkts r ∗
-      backend.rbClaimToks d.γB d.P membership.clusterBkts ∗
+      backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗ backend.rbNoClaim d.γB d.P membership.memberBkts ∗
       membership.rcMembersAddr c ↦ mp0 ∗ membership.rcRemovedAddr c ↦ rp0 ∗
       membership.rcVersionAddr c ↦ vp0 ∗ membership.rcDowngradeInfoAddr c ↦ dp0 }}
     (App (Val (c @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"UnsafeLoad")) (Val #()))
   {{ RET #(); clusterBeField c d.be ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
-      backend.rbClaimToks d.γB d.P membership.clusterBkts ∗
+      backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗
       (∃ ms : GMap w64 Loc, membership.memAt c 1 ms mem') ∗
       (∃ rp : Loc, membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool)) ∗
       (∃ vp : Loc, membership.rcVersionAddr c ↦ vp ∗

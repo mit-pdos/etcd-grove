@@ -892,7 +892,8 @@ theorem NewServer.wp_proofRG
   · iExactEq Hrbo; rfl
   ihave HbkP : backend.bkRPool d.γB d.P d.be $$ [HbkP]
   · iExactEq HbkP; rfl
-  ihave HrdA : iprop(backend.rdAuth d.γB d.P d.be ∗ backend.rbClaimToks d.γB d.P (fun _ => True)) $$ [HrdA]
+  ihave HrdA : iprop(backend.rdAuth d.γB d.P d.be ∗ backend.rbClaimToks d.γB d.P (fun n => ¬ membership.memberBkts n) ∗
+      backend.rbNoClaim d.γB d.P membership.memberBkts) $$ [HrdA]
   · iExactEq HrdA; rfl
   ihave Hopen : backend.bOpen d.γB (1 : Qp).half $$ [Hopen]
   · iExactEq Hopen; rfl
@@ -1217,9 +1218,13 @@ theorem NewServer.wp_proofRG
   icases (backend.rbOwnIn_split_compl (GF := GF) d.γB authBkts _).1 $$ Hrbo with ⟨HrbA, Hrbo⟩
   -- (alarm-noax, 2026-12-05) the boot's claim tokens: the auth buckets' to the kit, the alarm
   -- bucket's to `restoreAlarms` (`restore`'s `GetAllAlarms`), the rest dropped
-  icases HrdA with ⟨HrdA, HtokAll⟩
-  ihave HtokAll := backend.rbClaimToks_sub d.γB d.P (fun _ => True)
-    (fun n => authBkts n ∨ n = go!"alarm") (fun _ _ => trivial) $$ HtokAll
+  -- (mrm-noax, 2026-12-05, coordinator-E #50 7433436655) the members buckets' permanent since `Finalize`
+  -- (`rbNoClaim`, for the backend's facts `srvBeRO`)
+  icases HrdA with ⟨HrdA, HtokAll, #HnoC⟩
+  ihave HtokAll := backend.rbClaimToks_sub d.γB d.P (fun n => ¬ membership.memberBkts n)
+    (fun n => authBkts n ∨ n = go!"alarm") (fun n h => by
+      simp only [authBkts, auth.authBkts, membership.memberBkts] at h ⊢
+      rcases h with (rfl | rfl | rfl) | rfl <;> decide) $$ HtokAll
   icases (backend.rbClaimToks_split (GF := GF) d.γB d.P authBkts (· = go!"alarm")
     (fun n h1 h2 => by subst h2; exact (by simp [authBkts, auth.authBkts] : ¬ authBkts go!"alarm") h1)).1 $$ HtokAll with ⟨HtokA, HtokAl⟩
   icases authKitIn_take M d $$ [Hopen HrdA HtokA Hwk1 Hwk2] with ⟨HkIn, Hopen⟩
@@ -1850,7 +1855,12 @@ theorem NewServer.wp_proofRG
   · inext; iunfold bemuP; iexists ({ d with cm := true } : mvcc.KBReal)
     iframe be Hγbm
     iunfold srvBeRO
-    iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P); iexact HBs
+    iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)
+    isplitr
+    · iexact HBs
+    isplitr
+    · iExactEq HnoC; rfl
+    ipureintro; exact ⟨HmB, HmrB⟩
   icases replicate_take1 _ _ hM1 $$ Hbmslots with ⟨Hbmr, Hbmslots⟩
   -- (D19g (b)) `v3rpc.Server`'s reader slot of `bemu`
   icases replicate_take1 _ _ (by omega) $$ Hbmslots with ⟨Hbmr2, Hbmslots⟩
@@ -2629,7 +2639,12 @@ theorem NewServer.wp_proofRG
       · ipureintro; rfl
       isplitr
       · iunfold srvBeRO
-        iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P); iexact HBs
+        iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)
+        isplitr
+        · iexact HBs
+        isplitr
+        · iExactEq HnoC; rfl
+        ipureintro; exact ⟨HmB, HmrB⟩
       isplitl [HbkP]
       · iExactEq HbkP; rfl
       iexact HrtA

@@ -45,7 +45,7 @@ theorem v3rpc.newBackendQuota.wp_proof
   · iframe
   subst be
   iunfold srvBeRO at Hro
-  icases Hro with ⟨%gx, %Pk, #Hb⟩
+  icases Hro with ⟨%gx, %Pk, #Hb, -, -⟩
   ihave #HqbData := apply.quotaBackend_of_isBackend _ _ _ _ _ $$ Hb
   wp_apply wp_NewBackendQuota _ _ _ _ Hbuq $$ [$Hlgn $HqbData] as %qv #Hq
   iapply HΦ

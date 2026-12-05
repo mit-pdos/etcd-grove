@@ -97,6 +97,10 @@ abbrev bootstrappedCluster.Finalize.spec : Prop :=
       -- (bootstrap restart S5, 2026-12-03) the tracked buckets idle (`bootNewPostIn`), for the restart's read
       -- of the membership buckets after it (`buildConfStateFromV3store`)
       bootNewPostIn d.γB d.P W Pk (bootLeft N) d.be (bootGo.withMemBkts D) ∗
+      -- (mrm-noax, 2026-12-05, coordinator-E #50 7433436655) the members buckets' claim tokens: a restart's made
+      -- permanent (`rbNoClaim`: `Recover`'s and `buildConfStateFromV3store`'s reads take it), a first start's kept
+      (if bw.haveWAL' then backend.rbNoClaim d.γB d.P membership.memberBkts
+       else backend.rbClaimToks d.γB d.P membership.memberBkts) ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         if bw.haveWAL' then bootClusterDoneR bc.cl' d.be cid mem'
         else bootClusterDone U cfg bc.cl' d.be) }}
@@ -131,9 +135,10 @@ theorem bootstrappedCluster.Finalize.spec_fresh
   simp only [Hhw, Bool.false_eq_true, ↓reduceIte] at h'
   iintro %Φ Hpre HΦ
   iapply h' $$ Hpre
-  iintro !> %err ⟨Hc, Hs, Hbk, Hbw, Hnew, Hr⟩
+  iintro !> %err ⟨Hc, Hs, Hbk, Hbw, Hnew, HtM, Hr⟩
   iapply HΦ
-  ihave Hnew := bootNewPostIn_newPostK _ _ _ _ _ _ _ $$ Hnew
+  ihave Hnew := bootNewPostIn_newPostK _ _ _ _ _ _ _ $$ [Hnew HtM]
+  · iframe Hnew HtM
   iframe
 
 end spec

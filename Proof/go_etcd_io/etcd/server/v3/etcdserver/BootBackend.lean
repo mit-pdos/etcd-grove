@@ -20,6 +20,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ClientLaws
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Image
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
 
 @[expose] public section
 
@@ -154,14 +155,17 @@ slots split for the boot**: the constructor's `rdSlotsN` slots as the backend's 
 `rdPoolN - 1` of them), one spare slot (the storage-version monitor's read token, `boot_storageR`'s), the auth
 store's share (`rdAuth`) and the counted stock (`rdStock`): what a restart's `bootstrap` leaves (`bootOkR`'s `Hnew`),
 having built the pool itself for `buildConfStateFromV3store`'s read (`bootstrap.go`, the `haveWAL` branch), where
-`NewServer` built it after `bootstrap` until then (`bootRdToks_split`, a pool absorbing its slots for good). -/
+`NewServer` built it after `bootstrap` until then (`bootRdToks_split`, a pool absorbing its slots for good). (mrm-noax,
+2026-12-05, coordinator-E #50 7433436655) The claim tokens but the members buckets', whose are permanent
+(`rbNoClaim`, made by the restart's `Finalize`, for `buildConfStateFromV3store`'s read and the server's backend facts). -/
 def bootNewPool [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : backend.BNames)
     (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) : IProp GF :=
   iprop(backend.isBackend γ P (W γ) (Pk γ) b ∗ backend.isStopChans γ P (W γ) (Pk γ) b ∗ K γ ∗
     backend.bViewC γ 1 (backend.vData P (D, ⟨∅, W64 0⟩)) true ∗ backend.plHook γ func.nil ∗
     backend.rbOwn γ (backend.rbData P D) ∗ backend.rdPool γ P b ∗ backend.rdTok γ P b ∗
     backend.rdAuth γ P b ∗ backend.rdStock γ P b ∗
-    backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot b ∗ backend.rbClaimToks γ P (fun _ => True))
+    backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot b ∗
+    backend.rbClaimToks γ P (fun n => ¬ membership.memberBkts n) ∗ backend.rbNoClaim γ P membership.memberBkts)
 
 end boot
 
