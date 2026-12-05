@@ -64,24 +64,25 @@ theorem hdrRoC_hdrFull_old (h : Loc) (c : EtcdPb.HdrC) (hm : HdrM) (hh : watchHd
 /-- mvcc's fixed key-value, as a received one's fields. -/
 theorem kvPtrFixed_watchKvRd_old (k : Loc) (kv : EtcdKv) :
     mvcc.kvPtrFixed (GF := GF) k kv ⊢ watchKvRd k kv := by
-  unfold mvcc.kvPtrFixed watchKvRd
-  iintro ⟨%ks, %vs, %st, %uf, %sc, #Hks, #Hvs, #Hp⟩
-  iStructNamed Hp
+  iintro #H
+  icases mvcc.kvPtrFixed_fields k kv $$ H with ⟨-, %ks, %vs, #H1, #Hks, #H2, #H3, #H4, #H5, #Hvs, #H6⟩
+  unfold watchKvRd
   iexists ks, vs
   iframe #
 
 /-- mvcc's event, as a received one's fields. -/
 theorem evIs_watchEvRd_old (e : Loc) (ev : mvcc.EvM) :
     mvcc.evIs (GF := GF) e ev ⊢ watchEvRd e ev := by
-  unfold mvcc.evIs watchEvRd
-  iintro ⟨%k, %q, %st, %uf, %sc, %Hn, #He, #Hk, Hq⟩
-  iStructNamed He
+  iintro #H
+  icases mvcc.evIs_fields e ev $$ H with ⟨%k, %q, %Hn, #HT, #HK, #HP, #Hk, #Hq⟩
   ihave #Hk' := kvPtrFixed_watchKvRd_old k ev.kv $$ Hk
+  unfold watchEvRd
   iexists k, q
   iframe #
   isplitr
   · ipureintro; exact Hn
   unfold watchPkRd
+  iunfold mvcc.prevKvIs at Hq
   cases ev.prevKv with
   | none => iexact Hq
   | some pk => iapply kvPtrFixed_watchKvRd_old q pk $$ Hq

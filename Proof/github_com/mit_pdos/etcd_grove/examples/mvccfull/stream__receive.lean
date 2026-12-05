@@ -525,8 +525,7 @@ theorem stream.receive.wp_proof
         have hz : (ps.zip r.evs)[sint.nat j]? = some (pk, evk) := by
           rw [List.getElem?_zip_eq_some]; exact ⟨hpk, hevk⟩
         ihave #Hevk := BigSepL.bigSepL_lookup hz $$ Hevs
-        iunfold evRd at Hevk
-        icases Hevk with ⟨%pp, %st', %uf, %sc, %Hnn, #HstE, #HtyE, #Hept, #HufE, #HscE, #Hkvf⟩
+        icases evRd_fields _ _ $$ Hevk with ⟨%pp, %Hnn, #HtyE, #Hept, #Hkvf⟩
         iunfold kvPtrFixed at Hkvf
         icases Hkvf with ⟨%kks, %vs, %st2, %uf2, %sc2, #Hks, #Hvs, #Hkp⟩
         obtain ⟨⟨r1, ch1⟩, hEp, hevp⟩ := recv_ev_get hE hevk

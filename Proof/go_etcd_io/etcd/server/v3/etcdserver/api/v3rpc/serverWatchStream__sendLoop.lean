@@ -155,27 +155,9 @@ theorem v3rpc.pkw_pure (σ : mvcc.api.MvccState) (ev0 : mvcc.EvM) (kv : EtcdKv)
     rw [← v3rpc.stateAt_prefix hp (by omega)]
     exact hkv
 
-omit mvcc_sem in
-/-- An event's fields but `PrevKv` do not depend on its previous key-value. -/
-theorem v3rpc.evRd_with (e : Loc) (ev : mvcc.EvM) (pk : Option EtcdKv) :
-    mvcc.evRd (GF := GF) e ev ⊢ mvcc.evRd e { ev with prevKv := pk } := by
-  unfold mvcc.evRd mvcc.evType; exact .rfl
-
 /-- A context descriptor for `context.TODO()`'s context, which `rangeCtx true` ignores. -/
 def v3rpc.todoCdS : context.ContextDesc (IProp GF) :=
   { Values := GMap.empty, Deadline := none, Done_gn := ⟨0, 0⟩, PDone := iprop(True) }
-
-/-- A key-value the range returned, made read-only for good. -/
-theorem v3rpc.kvPtrIs_fixed (p : Loc) (kv : EtcdKv) :
-    mvcc.kvPtrIs (GF := GF) true p kv ⊢ |==> mvcc.kvPtrFixed p kv := by
-  unfold mvcc.kvPtrIs
-  simp only [↓reduceIte]
-  iintro ⟨%ks, %st, %sc, #Hks, %vs, #Hvs, Hp⟩
-  imod (typedPointsto_dfractional (GF := GF) p _).dfractional_persist _ $$ Hp with #Hp
-  imodintro
-  iunfold mvcc.kvPtrFixed
-  iexists ks, vs, st, slice.nil, sc
-  iframe Hks Hvs Hp
 
 omit [GooseSemantics] [GooseInterp] go_gctx sem mvcc_sem in
 /-- A single key's range answers are of that key. -/
@@ -826,12 +808,8 @@ local macro "pk_branch" : tactic => `(tactic| (
       rw [h1, h2] at Hbc; simp at Hbc
     simp only [Bool.not_false]
     ihave #Hrd' := Hrd
-    iunfold mvcc.evRd at Hrd'
-    icases Hrd' with ⟨%kp, %est, %euf, %esc, %Hnn, -, -, #HK, -, -, #Hkv⟩
-    ihave #Hkv' := Hkv
-    iunfold mvcc.kvPtrFixed at Hkv'
-    icases Hkv' with ⟨%kks, %kvs, %kst, %kuf, %ksc, #Hkks, -, #Hkp⟩
-    icases mvcc.kv_fields _ _ _ $$ Hkp with ⟨#HkK, #HkM⟩
+    icases mvcc.evRd_fields _ _ $$ Hrd' with ⟨%kp, %Hnn, -, #HK, #Hkv⟩
+    icases mvcc.kvPtrFixed_fields _ _ $$ Hkv with ⟨-, %kks, %kvs, #HkK, #Hkks, -, #HkM, -, -, -, -⟩
     (try wp_auto)
     simp only [Hbnd, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index wv.Events' (sint.Z n) ps DFrac.discard pe Hn.1 $$ [] as -
@@ -915,7 +893,7 @@ local macro "pk_branch" : tactic => `(tactic| (
     simp only [List.zip_cons_cons]
     icases BigSepL.bigSepL_cons.1 $$ Hans with ⟨⟨%kv, %Hkv0, Hkp0⟩, -⟩
     rw [ha0] at Hkv0
-    imod v3rpc.kvPtrIs_fixed p0 kv $$ Hkp0 with #Hfix
+    imod mvcc.kvPtrIs_fixed p0 kv _ $$ Hkp0 with #Hfix
     have Hb0 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z kvs.len := by
       refine ⟨by decide, ?_⟩
       have := Hkl.1; simp at this; word
@@ -938,7 +916,7 @@ local macro "pk_branch" : tactic => `(tactic| (
     ihave Hown' : mvcc.evOwn (GF := GF) pe { ev0 with prevKv := some kv } $$ [Hpkf]
     · iunfold mvcc.evOwn
       isplitr
-      · iapply v3rpc.evRd_with; iexact HrdC
+      · iapply mvcc.evRd_prevKv; iexact HrdC
       iunfold mvcc.evPk
       iexists p0
       iframe Hpkf

@@ -247,8 +247,7 @@ theorem stream.watch.wp_proof
       · iunfold filterSpec
         iintro !> %e %ev %Φ' !> Hev HΦ'
         rw [← hf, ← recv_eq_func_mk]
-        iunfold evRd at Hev
-        icases Hev with ⟨%pp, %st', %uf, %sc, %Hnn, -, #HtyE, -, -, -, -⟩
+        icases evRd_fields _ _ $$ Hev with ⟨%pp, %Hnn, #HtyE, -, -⟩
         wp_auto
         iapply HΦ'
         ipureintro
@@ -287,8 +286,7 @@ theorem stream.watch.wp_proof
         · iunfold filterSpec
           iintro !> %e %ev %Φ' !> Hev HΦ'
           rw [← hf, ← recv_eq_func_mk]
-          iunfold evRd at Hev
-          icases Hev with ⟨%pp, %st', %uf, %sc, %Hnn, -, #HtyE, -, -, -, -⟩
+          icases evRd_fields _ _ $$ Hev with ⟨%pp, %Hnn, #HtyE, -, -⟩
           wp_auto
           iapply HΦ'
           ipureintro
