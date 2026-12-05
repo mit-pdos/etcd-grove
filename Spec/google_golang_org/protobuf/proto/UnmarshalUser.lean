@@ -31,9 +31,25 @@ record carries no unknown field of the message itself, auth-schema-fix's unknown
 Go test `TestAuthFixUnknownFields`; its `Options` as the record's `optsUF` says, nil or a message
 whose unknown fields are the record's bytes: valid wire format, `UserRec.optsOk`, so the decoder
 keeps them as they are, the review's MAJ-2, Go test `TestAuthFixOptionsUnknownRoundTrip`) and
-returns `nil`. -/
+returns `nil`, when every role of `x` is valid UTF-8, as `proto.MarshalUser.spec` requires.
+
+Why the premise (2026-12-05; without it the axiom was false, found by the 1c-A axiom review
+`notes/axiom-review/newauthstore-1c-a.md`; `notes/specs-only/ledger.md`): `roles` is a proto3
+`repeated string` (`api/v3/authpb/auth.proto:14`), which protobuf-go v1.36.12 validates on decode
+(`internal/impl/codec_gen.go:5263-5272`, `consumeStringSliceValidateUTF8`: `errInvalidUTF8`), so no
+bytes decode to a record with a non-UTF-8 role and `Unmarshal` returns an error there. Go tests
+`examples/axiomcx/unmarshaluser/` (`TestInvalidUTF8RoleRefused`, and the control
+`TestValidRoleDecodes`).
+
+No premise on `NoPassword` (2026-12-05, H1 of the re-review `notes/axiom-review/unmarshaluser-utf8.md`;
+coordinator-E #89 7444500563): every `auth.UserRec` with `noPassword` has an `Options` message
+(`UserRec.npOk`), as every Go `authpb.User` does, since `NoPassword` is a field of `UserAddOptions`
+(`api/v3/authpb/auth.proto`: `User.options`, `UserAddOptions.no_password`). Until then a record with
+`noPassword` and no message was one, `ownUserX` of it unsatisfiable, and the triple held there only by
+reading the opaque `userEncode` of it as a string no slice holds. -/
 abbrev proto.UnmarshalUser.spec : Prop :=
   ∀ (b : GoSlice) (x : auth.UserRec) (p : Loc) (v : authpb.User) (dq : DFrac),
+  (∀ r ∈ x.roles, utf8Valid r) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
       b ↦*{dq} auth.userEncode x ∗ p ↦ v }}
     (App (App (Val (@! proto.Unmarshal)) (Val #b))

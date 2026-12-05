@@ -60,6 +60,50 @@ One entry per defect, newest first, in this format:
 - **Decision.** Upamanyu, #89 7420568193 (answer 6: correct the three through ledger entries); the `recordsFit`
   simplification by the #89 lead (proof-internal: it removes a premise, adds none).
 
+## 2026-12-05: `auth.NewAuthStore`'s off-mode admin clauses claimed, though no closed theorem uses them: `apply.adminAdmitted M := False` (#89 step 1d.0, route B; decided, coordinator-E #89 7444500563)
+
+- **Spec.** `apply.adminAdmitted` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Contracts.lean`), the premise of
+  `isAuthStore`'s/`isAuthStoreAdmin`'s admin clauses (`AuthEnable`, `AuthDisable`, `Authenticate`, the 13 user and role
+  requests: `authReqContract`, `authReqContractN`), and through them of the trusted `auth.NewAuthStore.wp_proof`'s
+  off-mode apply contract (`authApplyOk`); also of `apply.reqFacts` (`apply/Chain.lean`) and of the proved apply specs
+  that pass it on (`applierV3backend.{AuthEnable,AuthDisable,Authenticate,UserAdd,...}`, `authApplierV3.{UserGet,RoleGet}`).
+  SpecPlan not changed (its auth store has no such clause).
+- **Defect / why.** Step 1d makes `NewAuthStore.wp_proof` a theorem in the mode off. Its off-mode admin clauses claim
+  a contract for 15 write and read methods of the real store (the batch lock, the frozen hook, the records' encoding)
+  that no closed result uses: the server's workload admits no admin request in the mode off (`rqOkM .off` is
+  `rqOk .none`, which admits none, `apply/Chain.lean` ~340-434), so the clauses are only ever applied under a premise
+  the server never discharges. Claiming them is trusted text with no user; proving them is work for no result.
+- **Evidence.** The users of `adminAdmitted` (grep, 2026-12-05): `apply/{Contracts,AuthDerive,Chain}.lean`,
+  `etcdserver/{AuthApplyOn,Results,SnapRO}.lean` (docstrings), `Spec/.../auth/NewAuthStore.lean` (docstring), the apply
+  specs above (as a premise passed on). No proof discharges `adminAdmitted .off` for a closed result: after the
+  change the full build (73949 jobs) broke in one proof only, `authApplierV3.RoleGet.wp_proof`, which used the
+  premise (as `M.isOn = false`) to exclude `HasRole`'s branch; it now excludes it by `False`. No closed statement
+  changes.
+- **Change (before → after).** `def adminAdmitted (M : auth.AuthMode) : Prop := M.isOn = false` →
+  `def adminAdmitted (_M : auth.AuthMode) : Prop := False` (docstring: no admin request is admitted in any mode; an
+  auth-on/off switch of the server, a workload admitting admin requests, would revisit it). The admin clauses become
+  vacuous in every mode: claims removed from the axiom, none added. `adminAdmitted_on` stays (now trivial).
+- **Decision.** OK coordinator-E #89 7444500563.
+
+## 2026-12-05: `auth.NewAuthStore`'s write-back budget is the code's two tokens, the proved backend specs charge four (#89 step 1d.1; decided, coordinator-E #89 7444500563)
+
+- **Spec.** `auth.NewAuthStore.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`), its pre's
+  `ownToks d.γB.wb 2`; the server's `authKitIn` (`etcdserver/AuthSrv.lean`), what the store's construction takes beside
+  the backend in each mode.
+- **Defect / why.** Step 1d proves the constructor over the proved backend specs, which charge a write-back token at
+  each of `CreateAuthBuckets`'s `Unlock` (1), `authBatchTx.Unlock` (batch `Unlock` and `Commit`: 2) and `ForceCommit`
+  (1): four, as `auth.newAuthStore_on` (`auth/NewAuthStoreOn.lean`) already takes in the mode on. Go writes back only
+  twice (`Commit`/`ForceCommit` write nothing back after an `Unlock`'s write-back); the backend specs' accounting is
+  coarser. With two tokens the theorem cannot be proved over those specs.
+- **Evidence.** `newAuthStore_on`'s pre (four `wbTok`s: the kit's two and `authKitIn (.on γa)`'s two, auth-schema-fix
+  F1); the server already makes the two extra tokens in every mode (`NewServer.lean`/`NewServerR.lean`, two time
+  receipts of the write budget's stock, `Hwk1`/`Hwk2`) and drops them in the mode off (`authKitIn_take`).
+- **Change (before → after).** The pre's `ownToks d.γB.wb 2` → `ownToks d.γB.wb 4` (a stronger premise: the axiom
+  claims less); docstring: "two tokens" → the code's two write-backs, the backend specs' four. `authKitIn M d`'s
+  non-`on` arm `iprop(True)` → `iprop(backend.wbTok d.γB ∗ backend.wbTok d.γB)`, so the server passes the two it made
+  (`authKitIn_take`) and `authStoreKit_off` supplies four to the axiom. No closed statement changes.
+- **Decision.** OK coordinator-E #89 7444500563.
+
 ## 2026-12-05: the server's write right lends the auth buckets idle and decodable; the cluster's lens narrowed to its buckets (#89 step 1c-A; decided, coordinator-E #89 7442619791, option (1); exact text and review pending)
 
 - **Specs.** The server's write right `srvRestRW` (`etcdserver/InvRest.lean`), and through it the trusted
@@ -18219,6 +18263,58 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (persistent): excluding a freezer's loan of the registration (`regLent`) needs the writer's invariant (its frozen
   and restoring states hold the whole share token, which `mvccBackend γ q` excludes; its free state's frozen flag
   down excludes the loan), which `mvccBackend` does not carry.
+## 2026-12-05 — `proto.UnmarshalUser.spec` takes the roles' UTF-8 (#89 i89-unmuser; decided, coordinator-E #89 7443786555)
+
+- **Spec.** `proto.UnmarshalUser.spec` (`Spec/google_golang_org/protobuf/proto/UnmarshalUser.lean`), the trust-boundary
+  axiom `proto.UnmarshalUser.wp_proof` (`Proof/google_golang_org/protobuf/proto/UnmarshalUser.lean`). SpecPlan: the
+  general `proto.Unmarshal` (`SpecPlan/Spec/google_golang_org/protobuf/proto/Unmarshal.lean`) decodes by a schema
+  function and is not affected. cc the #37 protobuf trust-boundary lead: the vocabulary of the `proto.*` specs stays
+  theirs; this change only adds a premise of existing vocabulary (`utf8Valid`).
+- **Defect.** For every record `x`, `b ↦*{dq} auth.userEncode x` gave `RET nil` and `auth.ownUserX p x`. False for a
+  record with a role that is not valid UTF-8: `authpb.User.roles` is a proto3 `repeated string` (`api/v3/authpb/
+  auth.proto:14`), which protobuf-go v1.36.12 validates on decode, so no bytes decode to such a record and `Unmarshal`
+  returns an error. Unreachable today: nothing produces `userEncode x` for such an `x` (`proto.MarshalUser.spec`
+  requires `∀ r ∈ x.roles, utf8Valid r`, its only producer). Found by the 1c-A axiom review
+  (`notes/axiom-review/newauthstore-1c-a.md`).
+- **Evidence.** protobuf-go v1.36.12 `internal/impl/codec_gen.go:5263-5272` (`consumeStringSliceValidateUTF8`: `if
+  !utf8.Valid(v) { return out, errInvalidUTF8{} }`, the coder `codec_tables.go:106` picks for a proto3 `[]string`);
+  Go test `examples/axiomcx/unmarshaluser/` (`TestInvalidUTF8RoleRefused`: wire bytes with a role `"\xff"`, `"ok\x80"`
+  or `"\xc3"` give "string field contains invalid UTF-8"; `TestValidRoleDecodes`: the same bytes with a valid role
+  decode to the record, and are `proto.Marshal`'s).
+- **Change.** The spec gains `(∀ r ∈ x.roles, utf8Valid r) →` after its binders, exactly as `proto.MarshalUser.spec`;
+  nothing else. Its callers (`schema.unsafeGetUser`, `schema.unsafeGetAllUsers`) take `x = dU n` under
+  `schema.usersDec m dU`, which gains the conjunct per entry (`∀ r ∈ (dU n).roles, utf8Valid r`); so do the
+  vocabulary definitions that give it, `schema.usersAt` (per entry) and `schema.authBucketsAre` (per user record);
+  their writers supply it (`usersAt_put` from `UnsafePutUser`'s UTF-8 premise, which the caller of `MarshalUser`
+  already holds; empty buckets vacuously). `schema.usersWf_dec` (unused) is deleted: `usersWf` does not carry it.
+- **Other `proto.Unmarshal*` specs checked, no gap.** The byte-indexed ones (`UnmarshalIRR`, `UnmarshalConfChange`,
+  `UnmarshalConfChangeV2` (and `…Empty`), `UnmarshalPb`, `UnmarshalPbReuse`, `UnmarshalWalRecord`,
+  `UnmarshalWalRecordE`, `modelUnmarshalLease`, `modelUnmarshalRecord`) compute defined decoders on any bytes, with an
+  error branch (for the IRR, `irrDecodeC_valid` gives `irrStrOk` of a successful decode); the record-indexed
+  `proto.Unmarshal` (`mvccpb.KeyValue`: `bytes` and `int64` fields only, `mvccpb/kv.proto`), `UnmarshalLease`
+  (`leasepb.Lease`: three `int64`, `server/lease/leasepb/lease.proto`) and `UnmarshalRole` (`authpb.Role` and
+  `Permission`: `bytes`, the enum and a repeated message, `authpb/auth.proto:25-36`) have no proto3 `string` field,
+  so no UTF-8 check on decode.
+- **Decision.** OK: coordinator-E, #89 7443786555, 2026-12-05.
+- **Amendment (2026-12-05, H1 of the re-review `notes/axiom-review/unmarshaluser-utf8.md`).** **Defect.** `auth.UserRec`
+  admitted `noPassword = true` with `optsUF = none`, a record no Go `authpb.User` is (`NoPassword` is a field of
+  `UserAddOptions`, `api/v3/authpb/auth.proto:6-15`: `User.options`, `UserAddOptions.no_password`; `GetNoPassword()` of
+  a `User` with nil `Options` is false, `TestNoPasswordWithoutOptions`). `ownUser`/`ownUserX` of it are unsatisfiable
+  (`userOptsIs o true none` is false), so `proto.MarshalUser.spec` held there vacuously and `proto.UnmarshalUser.spec`
+  only by reading the opaque `userEncode x` as a string no slice holds. **Change.** Route (b) of the decision: the
+  record carries it, a new field `UserRec.npOk : noPassword = true → optsUF ≠ none`
+  (`Proof/go_etcd_io/etcd/server/v3/auth/Buckets.lean`), so every `UserRec` is a Go message's record and no spec gains
+  a premise. Its constructions: the `Inhabited` instance (`noPassword = false`), `UserAdd`'s three proofs
+  (`authStore__UserAdd{,_sure,_tieSure}`: a no-password user's `Options` is the request's non-nil message, whose
+  `userOptsIs` gives `ou = some u`), `UserChangePassword`'s four (carry `ur.npOk`); record updates
+  (`{ ur with roles := … }`) keep it (`UserRevokeRole`'s `putUserRec_same` side goal now states its sides, as a `rw`
+  under the literal no longer type-checks). Statements whose meaning narrows (only by excluding those records): every one
+  quantifying over a `UserRec` (`proto.MarshalUser.spec`, `proto.UnmarshalUser.spec`, the schema specs), and the
+  existential `∃ ur : auth.UserRec, v = auth.userEncode ur ∧ …` of `etcdserver.authRecsOk`, which
+  `auth.NewAuthStore.wp_proof` takes and gives back (`srvRestRW`): its post now says the stored user values are
+  encodings of records with a message, true of etcd (every stored value is `proto.Marshal` of an `authpb.User`).
+  **Decision.** OK: coordinator-E, #89 7444500563, 2026-12-05 ("a premise on the spec or `UserRec`'s invariant,
+  whichever reads cleaner").
 
 ## 2026-12-05 — mvcc's `mvccImage_commitSt.law` runs only at `⊤` and assumes nothing pending, so the server's certificate law cannot apply it inside bbolt's commit accessor (the batch lock's image row, step 1′; **applied** 2026-12-05, branch `imgrow/2026-12-05`)
 
@@ -18516,6 +18612,37 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   direct form over `eventRoC`/`kvRoC`; Q2: OK, recv's claim pending the review's Go evidence; Q3: in-depth reviews of
   `pbWatchResponseT_reg` and `New_user_dist`, the precondition-only ones (26 at the plan, 20 on lean now) on the shared argument; Q4: the old model may
   depend on `kvRoC`/`eventRoC`/`optKv`/`pbMsg`).
+## 2026-12-05 — the auth-off member's TLS fallback off: `memberUpL`/`memberUpLK` (and `memberBuiltL`/`memberBuiltLK`) gain `srvCfgFieldAddr s "ClientCertAuthEnabled" ↦□ false`; `Serve_dist.kvNR.law` gains it and `srvInterceptorNR iu`; `Serve_dist.servesOff.law` and `wp_proofOff` gain the named law `Serve_dist.unaryNR.law` (#84 part 2 / (ii) lead's 7442943734; OK: coordinator-E, #84 7442947622)
+
+- **Specs.** Defs-level predicates the dist specs are written in: `etcdstart.memberUpL`, `memberUpLK`
+  (`dist/MemberLessor.lean`), `memberBuiltL` (same file), `memberBuiltLK` (`dist/server/MemberBuiltK.lean`). They appear in
+  the preconditions of the axioms `Serve_dist`, `ServeK`, `ServeDistR` (and `Serve_dist.specCanon`'s `memberUpLK` row, text
+  unchanged) and in the posts of proved specs (`StartMemberDist`, `etcdstart.newServer`/`newServerMode`, `Start`'s
+  wrappers). The laws `Serve_dist.kvNR.law`, `Serve_dist.servesOff.law` (`dist/ServeOffLaws.lean`) are hypotheses of the
+  unlinked `Serve_dist.wp_proofOff`, not axioms.
+- **Defect.** (ii)'s no-refusal proof of the KV entries (`kvNR.law`, `notes/p2-serve-nr-interface.md`) needs, at the
+  member: no TLS identity (the auth check's TLS fallback, `ClientCertAuthEnabled`, off: `srvTLSId_false`), and etcd's unary
+  interceptor's own errors carrying no refusal's description (`srvInterceptorNR`, #84 7442885421: the learner branch dead
+  under the static cluster, the other own errors `rpctypes` variables). `memberUpL` holds neither: `isServerReq`'s
+  `srvReqFieldsAt` has the field at an unknown value, and `grpcUpMAt` has `srvInterceptorOk iu` only.
+- **Evidence.** Every auth-off member program's configuration leaves `ClientCertAuthEnabled` false (`memberCfg`, the
+  deployments' configs; `NewServer*_dist`'s posts give `srvCfgFieldAddr srv "ClientCertAuthEnabled" ↦□
+  cfg.ClientCertAuthEnabled'`). `newUnaryInterceptor`'s own errors: (ii) lead's S9 statement, #84 7442885421.
+- **Change (before → after); the axioms' preconditions strengthen (they weaken), the proved posts strengthen.**
+  - `memberUpL`, `memberUpLK`, `memberBuiltL`, `memberBuiltLK`: `… ∗ srvLeaseRd s E m ∗ …` → the same `∗
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false`.
+  - `Serve_dist.kvNR.law`'s premise: `… ∗ srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗ …` → `… ∗
+    srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
+    srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗ …`.
+  - New named law `Serve_dist.unaryNR.law` (an auth-off member's `isServerReq s E ρ` and `v3rpc.isUnaryIc iu s` give
+    `srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk`), a hypothesis of `servesOff.law` and `wp_proofOff`;
+    `servesOff.law`'s premise gains `srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false`. Discharged by
+    `newUnaryInterceptor.spec`'s post once the (ii) lead's S9 lands (#84 7442943734).
+  - `srvInterceptorNR` is a copy of #84 7442885421's statement in the temporary defs module
+    `dist/SrvInterceptorNRTmp.lean`, replaced by `InvGrpcBase`'s when (ii) lands.
+  Builders discharge the new conjunct from their `NewServer*_dist` post and their program's configuration (`false`).
+- **Decision.** OK: coordinator-E, #84 7442947622 (the `memberUpL` TLS fact), 2026-12-05; the `kvNR.law` premise per the (ii)
+  lead's 7442943734 and the coordinator's B brief.
 ## 2026-12-05 — `ProtoMsg.wireLen`'s and `StreamMsg.wireLen`'s docstrings: the size bound's real scope (F10 sweep; decided: coordinator-E #81 7444218492)
 
 - **Spec.** Trusted text, docstrings only: `ProtoMsg.wireLen` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and

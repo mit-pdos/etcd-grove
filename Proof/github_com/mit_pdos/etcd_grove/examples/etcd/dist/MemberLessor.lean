@@ -106,7 +106,9 @@ def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn :
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
     srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
-    (∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ id dd))
+    (∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ id dd) ∗
+    -- (#84 part 2, B, 2026-12-05) the TLS fallback off: the configuration's `ClientCertAuthEnabled` false
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- **`memberUpL` at a run's keep mode `K`** (P4-8; moved here P4-9, `Serve_dist.specCanon`'s auth-off row): the stop
 right at `Start`'s request `srvStopReqK K … w` (some `w`). At `K = false` it is `memberUpL` (`memberUpLK_false`); at
@@ -122,7 +124,8 @@ def memberUpLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
     srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
-    (∃ (dd : GoString) (w : GName), srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK K s E ρ dd w)))
+    (∃ (dd : GoString) (w : GName), srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK K s E ρ dd w)) ∗
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- At `K = false`, `memberUpLK` is `memberUpL`. -/
 theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
@@ -132,7 +135,7 @@ theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : 
   iunfold memberUpLK at H
   iunfold memberUpL
   icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hcvo, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
-    %dd, %w, Hright⟩
+    ⟨%dd, %w, Hright⟩, #Hcca⟩
   iexists E, cfg, γw
   isplitr
   · ipureintro; exact HE
@@ -142,7 +145,7 @@ theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : 
   · iexact Hrs
   isplitl [Hcvo]
   · iexact Hcvo
-  iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd
+  iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd Hcca
   iexists dd
   simp only [srvStopReqK, Bool.cond_false]
   iexact Hright
@@ -156,7 +159,7 @@ theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) 
   iunfold memberUpL at H
   iunfold memberUpLK
   icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hcvo, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
-    %dd, Hright⟩
+    ⟨%dd, Hright⟩, #Hcca⟩
   iexists E, cfg, γw
   isplitr
   · ipureintro; exact HE
@@ -166,7 +169,7 @@ theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) 
   · iexact Hrs
   isplitl [Hcvo]
   · iexact Hcvo
-  iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd
+  iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd Hcca
   iexists dd, 0
   simp only [srvStopReqK, Bool.cond_false]
   iexact Hright
@@ -181,7 +184,7 @@ theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv G
   iintro H
   iunfold memberUpLK at H
   icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
-    Hright⟩
+    Hright, #Hcca⟩
   ihave #Hl := srvLeaseRd_lessorRd s E lm $$ Hlrd
   icases Hl with ⟨#Hl1, #Hl2⟩
   isplitl [Hgo Hrr Hwb Hsf Hbemu Hpc Hright]
@@ -190,7 +193,7 @@ theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv G
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact HE
-    iframe Hpool Hrs Hcvo Hreq Hrd Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright
+    iframe Hpool Hrs Hcvo Hreq Hrd Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
   isplitl [Hlg]
   · iexact Hlg
   iexists false, E, { ρ with wait := γw }
@@ -226,7 +229,9 @@ def memberBuiltL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γ
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
-    srvLeaseRd s E m ∗ srvStop.keep s cfg E γrn γk)
+    srvLeaseRd s E m ∗ srvStop.keep s cfg E γrn γk ∗
+    -- (#84 part 2, B, 2026-12-05) the TLS fallback off, for `memberUpL`
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 end defs
 
