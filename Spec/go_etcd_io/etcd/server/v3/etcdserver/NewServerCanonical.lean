@@ -13,10 +13,7 @@ existing `NewServer.wp_proofGAt`/`wp_proofG` (proof tier, not imported here), `s
 
 What is not yet the plan's final form: the two arms are two texts selected by `match` (the plan's dispatch rows
 `dsCfgOk`/`dsBoot`/`dsPre`/`dsBuilt`/`dsErrKeep` would factor their common rows into one text; they are the same rows
-word for word, copied from `specGAtA` and `specC`). The k8s line's guard `on = true → authRecordsFit` (KC-8) is in the
-dist instance (`ServeDistCanonical.lean`'s `NewServer.specCanon_dist`) and NOT here: in-process `specGAtA` keeps it
-unconditional, and whether the in-process proof needs it at auth off is not checked (the plan's §4: a listed
-deviation, or the same guard here once checked). The section takes the file extension's instances (the keep row's
+word for word, copied from `specGAtA` and `specC`). The section takes the file extension's instances (the keep row's
 `osSpineDur`), as `NewServerDistK.lean`.
 -/
 module
@@ -121,7 +118,6 @@ abbrev NewServer.specArmFK (on cmp : Bool)
       "#Hkvinv" ∷ kvInvM on ρ.rd.raft ρ.rd.kv ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
-      "%Haufit" ∷ ⌜authRecordsFit⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
       "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
@@ -249,7 +245,6 @@ abbrev NewServer.specArmCK (ρo : ReqNames) (S : RaftState) (σ : StorContents) 
       -- the cluster's KV invariant (the caller has it at `ρo`: `kvInv_restartNames`)
       "#Hkvinv" ∷ kvInvM false ρ.rd.raft ρ.rd.kv ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
-      "%Haufit" ∷ ⌜authRecordsFit⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
       "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
@@ -336,7 +331,6 @@ theorem NewServer.specCanon_GAtA (on cmp : Bool)
     iframe Hrdctx Hids Hwtok Hkvs Hcok Hrev Hrd Hkvinv Hnet Hcci
     iframe %Hγn
     iframe %Hsloc
-    iframe %Haufit
     iframe %Hbuq
     iframe %Hdisk
     isplitl [Hwdf Hrs Hnv Hsdir]

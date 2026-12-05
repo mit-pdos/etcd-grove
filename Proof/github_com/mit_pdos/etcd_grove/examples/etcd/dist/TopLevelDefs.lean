@@ -276,12 +276,11 @@ variable [GooseExts]
 
 /-- **The environment and workload premises `etcd_safe` takes that this draft keeps**, opaque,
 each to be discharged or turned into a decidable fact of `WellFormed` (the plan, "What is still not
-decidable"): the auth store's records fit bbolt's value bound; every backend under its quota;
+decidable"): every backend under its quota;
 every gRPC reply below the transport's maximum; the disk cooperates (bbolt's and the snapshots'
 opens); the peers answer `/leases/internal` as etcd does or not with `200` (true by construction
 here: every peer address is a member's peer handler); no lease expires, when a workload needs it. -/
 structure EtcdEnv (d : Deployment) : Prop where
-  authRecords : authRecordsFit
   underQuota : apply.backendUnderQuota
   repliesFit : grpcRepliesFit
   disk : storage.diskOk

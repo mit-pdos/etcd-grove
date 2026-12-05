@@ -69,7 +69,7 @@ abbrev StartMember.spec : Prop :=
   name.length ≤ 200 →
   -- (fmt stage 1, 2026-11-24) the addresses within etcd's URL bounds (`NewServer`'s `etcdURLsFit`)
   etcdstart.addrFits peerAddr → etcdstart.addrFits client →
-  authRecordsFit → apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →
+  apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →
   -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   v3rpc.ServerMethodSets →

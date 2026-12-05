@@ -230,8 +230,7 @@ theorem Member.wp_proof
     (wp_bootstrap_dist : ∀ [π : Net.NetProtoGS] [MemStorReg GF],
       _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG)) :
     Member.spec (GF := GF) (hG := hG) := by
-  intro π TB RB S5 peers clients ps ctxs boot i peersSl clientsSl Hfips Hblf Hbgo Hi64 HLv Haf
-    Hbuq Hrf Hdbo Hms
+  intro π TB RB S5 peers clients ps ctxs boot i peersSl clientsSl Hfips Hblf Hbgo Hi64 HLv Hbuq Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := Nat.le_trans RB.receiptBound_le (by decide)
   have HrbN : receiptBound GF ≤ 2 ^ 28 + 1 := Nat.le_trans RB.receiptBound_le (by decide)
@@ -499,7 +498,7 @@ theorem Member.wp_proof
       (etcdstart.env₀ γm (c.idx (memberIdOf pi)) (c.rev (memberIdOf pi)) (srvApi.kvNx ρ.rd false) false)
       (fun _ => srvFloorFacts (GF := GF) (c.idx (memberIdOf pi)).slog) .none (c.ls (memberIdOf pi))
       Htb Hrb48 HrbN HwbN hvs hrule hboot Hbl Hdok Hdir Hbc ⟨rfl, rfl, Hdom, rfl⟩ Hpf Hcf hutf (nameOf_len i)
-      Haf Hbuq Hdbo) $$ [Htok Hmb Hvoff Hwa] as %s %err Hr
+      Hbuq Hdbo) $$ [Htok Hmb Hvoff Hwa] as %s %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %γn, Hup⟩)
   · cases err with
