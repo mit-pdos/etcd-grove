@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.client.v3.retryKVClient__Txn
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
 public import Perennial.Proof.sync.Link
 public import Proof.go_etcd_io.etcd.client.v3.KVMembers
+public import Proof.go_etcd_io.etcd.client.v3.TxnDepthLemmas
 
 @[expose] public section
 
@@ -75,7 +76,7 @@ theorem txn.Commit.wp_generic (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) 
   · iframe #
     iframe
     isplitl []; rotate_left
-    · ipureintro; exact ⟨rfl, Hsz.wire_lt⟩
+    · ipureintro; exact ⟨rfl, Hsz.1.wire_lt, txnModelDepth_wire_plain_limit _ Hsz.2⟩
     unfold txnReqAt txnWireOf
     iexists cps, sps, fps
     iframe #
@@ -127,7 +128,7 @@ theorem txn.Commit.wp_members (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) 
   isplitl []
   · iapply (isGrpcRpcs_md _ _ _).1; iapply (kvRegs_rpcTxn ms) $$ Hregs
   isplitl [Hu]; rotate_left
-  · ipureintro; exact Hsz
+  · ipureintro; exact ⟨Hsz, Hp.1⟩
   iapply (txnReqPre_wand tp (ms.map SrvAt.addr) (knownAt ms c F) _ _
     ((txnSpec_of ms c F (txnWireOf b.model) Q (txnWireOf_plain _ Hp.1) Hp.2).trans
       (attemptPre_md conn om (kvTxnSpec ms) _ _)))
@@ -156,7 +157,7 @@ theorem txn.Commit.wp_proof (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (h
     isplitl []
     · iapply (kvRegsV_rpcTxn addrs γ) $$ Hregs
     isplitl [Hu]; rotate_left
-    · ipureintro; exact Hsz
+    · ipureintro; exact ⟨Hsz, Hp.1⟩
     iapply (txnReqPre_of_upd tp addrs dup _ _
       (txnPre_V conn om γ (txnWireOf b.model) Q (txnWireOf_plain _ Hp.1) Hp.2))
     isplitl []
