@@ -17,9 +17,11 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Spec.go_etcd_io.raft.v3.Api
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Inv
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.UnsavedDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.FileDur
 public import GooseLang.Ext.Fs.CrashTok
 public import Perennial.Ghost.GhostVar
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DbKeep
 
 @[expose] public section
 
@@ -32,56 +34,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode Fs backend
 
-/-! ## Durable paths -/
-
-section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-
-/-- **The components `cs` lead durably from the directory `j` to `J`** (persistent): each component's claim
-at a discarded fraction, naming the next directory, with the crash promise that every crash leaves the
-name naming it. -/
-def osSpineDur : Ino → List GoString → Ino → IProp GF
-  | j, [], j' => iprop(⌜j = j'⌝)
-  | j, c :: cs, j' => iprop(∃ (h : NamesH) (J : Ino), osNames j (.only [c]) DFrac.discard h ∗
-      ⌜h.cur !! c = some (.dir J)⌝ ∗ nameCrash h j c (· = some (.dir J)) ∗ osSpineDur J cs j')
-
-/-- **The path `p` names the directory `J` durably** (persistent; `osPathS` with a durable spine). -/
-def osPathDur (R : Roots) (p : GoString) (J : Ino) : IProp GF :=
-  iprop(∃ (r : GoString) (j0 : Ino) (cs : List GoString),
-    ⌜RootsOk R ∧ (r, j0) ∈ R ∧ (∀ c ∈ cs, NameOk c) ∧ p = joinPath r cs⌝ ∗ osSpineDur j0 cs J)
-
-theorem osSpineDur_nil (j j' : Ino) : osSpineDur (GF := GF) j [] j' = iprop(⌜j = j'⌝) := by
-  simp only [osSpineDur]
-
-theorem osSpineDur_cons (j : Ino) (c : GoString) (cs : List GoString) (j' : Ino) :
-    osSpineDur (GF := GF) j (c :: cs) j' = iprop(∃ (h : NamesH) (J : Ino),
-      osNames j (.only [c]) DFrac.discard h ∗ ⌜h.cur !! c = some (.dir J)⌝ ∗
-      nameCrash h j c (· = some (.dir J)) ∗ osSpineDur J cs j') := by
-  simp only [osSpineDur]
-
-instance osNames_discard_persistent (j : Ino) (N : NameSet) (h : NamesH) :
-    Persistent (osNames (GF := GF) j N DFrac.discard h) := by
-  unfold osNames; split
-  · infer_instance
-  · unfold gElem; letI := (gooseOsGS (GF := GF)).osAllG; infer_instance
-
-instance osSpineDur_persistent (j : Ino) (cs : List GoString) (j' : Ino) :
-    Persistent (osSpineDur (GF := GF) j cs j') := by
-  induction cs generalizing j with
-  | nil => rw [osSpineDur_nil]; infer_instance
-  | cons c cs ih =>
-    rw [osSpineDur_cons]
-    haveI : ∀ J, Persistent (osSpineDur (GF := GF) J cs j') := ih
-    infer_instance
-
-instance osPathDur_persistent (R : Roots) (p : GoString) (J : Ino) :
-    Persistent (osPathDur (GF := GF) R p J) := by
-  unfold osPathDur; infer_instance
-
-end defs
+-- `osSpineDur`/`osPathDur` (durable paths) moved to `InvCrashImage.lean` (B4-R, 2026-12-05).
 
 /-! ## Raft's durability and the WAL area -/
 
@@ -108,6 +61,139 @@ def srvWalKeep (h : WalH GF) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
   iprop(WalFs.walInv (W := h.W) walCodec walSrvMr h.R h.jr h.r ∗ WalFs.walCrashTok (W := h.W) ∗
     Fs.osSharedInv h.R)
+
+/-- (B4 S16, 2026-12-04, `notes/etcd-crash-b4.md` S16, gap 2) **A WAL `Create` wrote and nothing saved to**, as
+`walAreaBlankA`'s `walFilesR _ id cid walFresh []` needs it after a crash: the empty history, nothing purged, a
+server's metadata, sized (`walDiskAt_crash_blank_keep` keeps all four: an image of `[]` is `[]`). -/
+def walNoSaveD (d : WalDur) : Prop :=
+  d.H = [] ∧ d.cut = 0 ∧ (∃ id cid : w64, d.metadata = walMetaEnc id cid) ∧ d.sized = true ∧ d.pur = 0
+
+/-- (B4 S4, 2026-12-04, `notes/etcd-crash-b4.md` §6, route 3) **No save yet in the WAL directory `h.dir`** (a first
+start's slot row before `newRaftNode`): the directory's disk fragment at some incarnation, holding no WAL or a blank
+one (`walBlank`: `Create`'s records, nothing a `Save` wrote), before `wal.Create` and while `Discard` runs; or the
+opened WAL `h` at `Create`'s history `[]` (between `Create` and `newRaftNode`, which moves the WAL into raft's
+durability with the slot's phase). The crash law reads the next generation's WAL area off it
+(`walAbsent_crash_keep`, `walDiskAt_crash_blank_keep`). (B4 S10, 2026-12-04, `notes/etcd-crash-b4.md` §10.3) The flag
+`blank`, which the data row (`dataKeepF`) shares: true whenever a WAL may be in the directory, so that the data
+directory then holds a blank start's leftovers (`dataLeft _ true`). (B4 S16, 2026-12-04, gap 2) A WAL in the
+directory is one `Create` wrote with nothing saved (`walNoSaveD`, in place of `walBlank`), and the opened WAL's
+metadata a server's (`walMetaEnc`), so that the crash law finds `walAreaBlankA`'s facts. (B4 S17, 2026-12-04,
+WN-1 Q4) A WAL in the directory with `blank = true` is named (`walNamed`, the source of case (B)'s after a crash:
+`walCrash` keeps `named`); with `blank = false` (the unnamed arm: `Create` between its rename and its success, or its
+error-after-rename arm) it need not be, and the crash law finds case (C)'s `walAreaUnnamedA`: the data row's `blank`
+flips at `Create`'s success, not at its rename. (B4 S20, 2026-12-04, the pairing gap) No WAL in the directory only with
+`blank = false`: before `Create`, and after `Discard`'s rename, which runs after `removeBackendDurably` (`db` gone
+durably), so that the flag flips back to false there (and the named arm holds a WAL); a crash then finds a fresh
+WAL area only beside `dataLeft _ false`, as `memberAreasLeft` pairs them. (B4 S20) And the area root's durability
+(`dirDurable h.r`, persistent, from the area at the slot's allocation), which the crash keeps
+(`dirDurable_crash_keep`) for the next generation's area. (`hNT`, WT-1's route (1), 2026-12-05, etcd-grove-03 #50
+7436806235) A WAL in the directory has its incarnation recorded clean (`walCleanI`: `wal.Create.spec`'s post, and
+across a crash `walDiskAt_crash_clean_named_keep`), so that the crash law finds the never-torn wand at the new
+generation (`memberFirst_walCrash`). -/
+def walNoSaveF (h : WalH GF) (blank : Bool) : IProp GF :=
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(WalFs.dirDurable (W := h.W) h.r ∗ ((∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
+      ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗
+      (⌜o = none ∧ blank = false⌝ ∨ (⌜o.isSome ∧ blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨
+        ⌜blank = false⌝)) ∨
+    (walHistH h [] true ∗ WalFs.walCleanI (W := h.W) h.dir h.γ.inc ∗
+      ⌜blank = true ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝)))
+
+/-- (B4 S9, 2026-12-04, `notes/etcd-crash-b4.md` §7 option (b)) **The data directory's claims below the directory
+`jd`**: the member directory `jm`'s claim and, below it, the snapshot directory `js`'s, each once the first start made
+the directory (a claim on a directory's names exists from its `Mkdir` on). -/
+abbrev DataSub := Option (Ino × NamesH × Option (Ino × NamesH))
+
+/-- The histories of the data directory's claims (`jd`'s, then those of `DataSub`). -/
+def dataHs (hd : NamesH) : DataSub → List NamesH
+  | none => [hd]
+  | some (_, hm, none) => [hd, hm]
+  | some (_, hm, some (_, hs)) => [hd, hm, hs]
+
+/-- The probe name `.touch` of a directory, as the entries `v` have it: nothing, or a regular file. -/
+def touchP (v : GoString → Option Fs.Node) : Prop :=
+  v go!".touch" = none ∨ ∃ i, v go!".touch" = some (.file i)
+
+/-- (B4 S9) **A first start's leftovers' names in the data directory, as a crash keeping the entries `K` of the claims'
+histories finds them** (`dataLeft`'s, `memberLeft`'s and `snapLeft`'s name shapes, at `valAfter K`): only `.touch`
+(nothing or a file) and `member`; `member` absent only when `blank` is false, else the directory `jm`, whose names
+are only `.touch` and `snap`; `snap` absent only when `blank` is false, else the directory `js`, whose names are only
+`.touch` and `db` (nothing or a file), and none a directory. -/
+def dataLeftP (jd : Ino) (hd : NamesH) (ms : DataSub) (blank : Bool) (K : Nat → Prop) : Prop :=
+  (∀ b, (hd.valAfter jd K b).isSome → b ∈ [go!".touch", go!"member"]) ∧ touchP (hd.valAfter jd K) ∧
+  ((hd.valAfter jd K go!"member" = none ∧ blank = false) ∨
+   ∃ jm hm ss, ms = some (jm, hm, ss) ∧ hd.valAfter jd K go!"member" = some (.dir jm) ∧
+    (∀ b, (hm.valAfter jm K b).isSome → b ∈ [go!".touch", go!"snap"]) ∧ touchP (hm.valAfter jm K) ∧
+    ((hm.valAfter jm K go!"snap" = none ∧ blank = false) ∨
+     ∃ js hs, ss = some (js, hs) ∧ hm.valAfter jm K go!"snap" = some (.dir js) ∧
+      (∀ b, (hs.valAfter js K b).isSome → b ∈ [go!".touch", go!"db"]) ∧ touchP (hs.valAfter js K) ∧
+      (hs.valAfter js K go!"db" = none ∨ ∃ i, hs.valAfter js K go!"db" = some (.file i)) ∧
+      ∀ b J', (NameSet.except snap.snapDirNames).Mem b → hs.valAfter js K b ≠ some (.dir J')))
+
+/-- (B4 S9) **The data directory's claims in a shape true at every crash point of their histories** (`dataLeftH`):
+every crash keeping the claims' entries below the committed bound `n` finds the names of a first start's leftovers
+(`dataLeftP`), so a crash at any prefix of the first start's steps leaves `dataLeft`'s names. -/
+def dataLeftH (jd : Ino) (hd : NamesH) (ms : DataSub) (n : Nat) (blank : Bool) : Prop :=
+  ∀ K : Nat → Prop, (∀ c ∈ dataHs hd ms, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) → dataLeftP jd hd ms blank K
+
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
+/-- (B4 S10) **The claims of `DataSub`**, each at the fraction `q`. -/
+def dataSubClaims (q : Qp) (ms : DataSub) : IProp GF :=
+  match ms with
+  | none => iprop(True)
+  | some (jm, hm, none) => osNames jm (.except []) (DFrac.own q) hm
+  | some (jm, hm, some (js, hs)) =>
+      iprop(osNames jm (.except []) (DFrac.own q) hm ∗ osNames js (.except []) (DFrac.own q) hs)
+
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
+/-- (B4 S24, 2026-12-04, etcd-grove-03's decision 1) **The claims of `DataSub` at the backend flag `e`**: before the
+backend's move (`e = false`), `dataSubClaims`; from it on (`e = true`), the snapshot directory `js`'s claim leaves out
+the name `db`, which the backend's keep holds from then on (`KeepB`'s `srvDbName`: `osNames js (.only ["db"])`), so the
+slot's two claims on `js` are disjoint. -/
+def dataSubRow (e : Bool) (q : Qp) (ms : DataSub) : IProp GF :=
+  match e with
+  | false => dataSubClaims q ms
+  | true =>
+    match ms with
+    | some (jm, hm, some (js, hs)) =>
+        iprop(osNames jm (.except []) (DFrac.own q) hm ∗ osNames js (.except [go!"db"]) (DFrac.own q) hs)
+    | _ => dataSubClaims q ms
+
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
+theorem dataSubRow_false (q : Qp) (ms : DataSub) :
+    dataSubRow (GF := GF) false q ms = dataSubClaims q ms := rfl
+
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
+/-- (B4 S14, 2026-12-04; `notes/etcd-crash-b4.md` S13's wiring) **The `db` row of the data row**: before the backend's
+move (`e = false`), once the snapshot directory `js` is made (`ms`'s claim `hs`), the file `db`'s state in the
+crash-aware form (`dbKeepF js hs n blank`, `DbKeep.lean`); nothing otherwise (from the move on, the backend's keep
+`Kb` holds it). -/
+def dataDbRow (e : Bool) (ms : DataSub) (n : Nat) (blank : Bool) : IProp GF :=
+  match e, ms with
+  | false, some (_, _, some (js, hs)) => dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank
+  | _, _ => iprop(True)
+
+/-- (B4 S9, §7 option (b)) **The data directory's row of a first start's slot** at the WAL area `h`'s instances and
+roots, for the data directory `dd`: `dd` a root `jd` of `h.R` other than the WAL area's, the whole claims on the
+names of `dd`, of `member` and of `member/snap` (once made), in a shape every crash keeping the entries below `n`
+leaves as a first start's leftovers (`dataLeftH`; `blank`: true once a WAL may be in the WAL directory, so the
+slot's `walNoSaveF` is to gain the flag), and `n` committed. The first start's steps that write the data directory
+(`bootstrap`) borrow the claims and put them back atomically. (B4 S9: defined, not yet in `srvKeepAt`'s `.first false`
+row: `srvKeepFirst_alloc` cannot establish `dataLeftH` from `wal.bootResLeftD`, `notes/etcd-crash-b4.md` §10.)
+(B4 S10, 2026-12-04, §10.1's open point) **Half of each claim**: the other half is the callee's, in its
+`wal.bootResLeftK` (`dataAreaLeftK`, beside the `.touch` and `db` files it keeps), so the files the callee holds
+are tied to the slot's claims by the halves' agreement (`osNames_agree`); a write to the data directory joins the two
+halves (opening the slot) and puts them back, the slot's history shape re-established. A crash keeps the slot's
+halves (`crashRest_region'` takes a claim at any fraction). In `srvKeepAt`'s `.first false` row (B4 S10).
+(B4 S14, 2026-12-04) At the phase's backend flag `e`: while `e = false`, the `db` row (`dataDbRow`, `dbKeepF`), the
+file `member/snap/db` in the crash-aware form, moved out of the callee's `wal.bootResLeftK` (`snapLeftK`).
+(B4 S24) The sub-claims at `e` (`dataSubRow`): from the move on, the snapshot directory's claim without `db`. -/
+def dataKeepF (h : WalH GF) (dd : GoString) (blank e : Bool) : IProp GF :=
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(∃ (jd : Ino) (hd : NamesH) (ms : DataSub) (n : Nat),
+    ⌜(dd, jd) ∈ h.R ∧ dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd hd ms n blank⌝ ∗
+    osNames jd (.except []) (DFrac.own (1 : Qp).half) hd ∗ dataSubRow e (1 : Qp).half ms ∗ osCommitLb n ∗
+    dataDbRow e ms n blank)
 
 end durDefs
 
@@ -220,19 +306,27 @@ open and closed keeps `Kb`/`Kbc` (T10's: fixed definitions in the specs, never b
 a restart's raft state (the image's), which a restart's slot holds until `newRaftNode` moves it (P4-5). -/
 def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState)
     (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) : SrvKeepPh → IProp GF
-  | .first n s e => iprop(∃ (h : WalH GF) (νk : WalNamesK GF) (γm : GName),
-      ⌜h.dir = srvWalDirOf dd⌝ ∗ srvWalKeep h ∗
-      (if n then srvDurKeep γ id νk h
-       else raftState γ.cl id RaftState.init ∗ ∃ x, nodeCrashTok γ.cl id x) ∗
-      (if s then snapDirKeep (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
-                   (fun j => monoNatLbOwn γm (uint.nat j + 1))
-       else ghostMapAuth γd 1 (∅ : GMap w64 Unit)) ∗
-      -- (G3) from the backend's move on: the backend's crash keep and the durable spine, at one witness
-      -- agreeing with the arms above
-      (if e then ∃ k : SrvKN GF,
-          ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h ∧ k.νk = νk ∧ k.γm = γm⌝ ∗
-          osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k
-       else True))
+  -- (B4 S4, 2026-12-04, route 1) the phase rule: the snapshot map moves into `snapDirKeep` in the same update as
+  -- raft's durability (`s = n`), and the backend's keep is in place by then (`n = true → e = true`). After the move
+  -- (`.first true true true`) the content is a restart's (`.restart true true`'s, at a witness `k`: B4-F's `n = true`
+  -- case is the restart crash law, route 2); before it, the WAL area's keep with no save yet (`walNoSaveF`, route
+  -- 3; B4 S10: with the data directory's claims, `dataKeepF`, at the WAL row's flag `blank`), raft's initial state
+  -- with the vacancy's crash token, the empty snapshot map, and (G3) from the backend's
+  -- move on the backend's crash keep and the durable spine, at a witness agreeing with the WAL arm. (B4 S24) The WAL
+  -- area's pure facts at allocation (`walAreaFreshA`'s, and its root a root of the area's roots), which a crash
+  -- before raft's durability needs to give the leftovers back (`memberAreas_crashLeft`'s `hp`, `hr`).
+  | .first n s e => iprop(⌜s = n ∧ (n = true → e = true)⌝ ∗
+      if n then iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k⌝ ∗
+        (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗ srvSnapKeepK k dd ∗
+        osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k)
+      else iprop(∃ (h : WalH GF) (blank : Bool), ⌜h.dir = srvWalDirOf dd ∧ WalFs.InArea h.r h.dir go!"wal" ∧
+          cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗
+        dataKeepF h dd blank e ∗
+        raftState γ.cl id RaftState.init ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
+        ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
+        (if e then ∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h⌝ ∗
+            osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k
+         else True)))
   | .restart true o => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.restart true o) k⌝ ∗
       (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗
       srvSnapKeepK k dd ∗
@@ -243,11 +337,14 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
   -- and the backend data `Dn`; no witness `SrvKN` here, which would name a WAL handle the image does not have).
   -- No WAL area keep (the image's WAL files are `NewServer`'s: `walFilesC` holds no `walInv`), no backend keep or
   -- spine (the image has neither `Kbc k` nor the geometry `srvKNOk` names): those come in with raft's, at
-  -- `.restart true _`; a crash before then restarts from the image (B4).
+  -- `.restart true _`; a crash before then restarts from the image (B4). (B4R-10) While the backend is closed
+  -- (`o = false`), two later credits, which the backend's open hands to its open row (`bkRecAt_crash`'s, which the
+  -- open's atomic commit cannot make: the allocation supplies them; `crashK.srvKeepRF`'s closed arm).
   | .restart false o => iprop(∃ (ρo : ReqNames) (γm γd' : GName) (Dn : backend.Data),
       ⌜γ.snapLoc id = some γd' ∧ srvKeyAt kr (.restart false o) ρo γm Dn⌝ ∗
       raftState γ.cl id Sr ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
-      snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)))
+      snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+      (if o then True else £ 1 ∗ £ 1))
   | .stopped => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr .stopped k⌝ ∗
       srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗ srvSnapKeepK k dd ∗
       osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kbc k)

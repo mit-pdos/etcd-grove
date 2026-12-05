@@ -377,15 +377,15 @@ with the record: its current state is the record's `(Dn, ν)` (the version varia
 data is `Dl` or `Dn` (the history's element of `ν - 1`, or the synced mark of `ν` making the previous
 state the current one), not `init`; its crash images are good of these (`bDur_okST`) and name no txid
 past `ν`, whose receipt the resource holds. -/
-theorem boltCrashRec_crash_one (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
+theorem boltCrashRec_crash_one {tt : Bool} (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     [sem : @go.Semantics _ L.goose_go_local_context _] (γ : BoltName)
     (i0 : Ino) (Dl Dn : Data) (hQ : ∀ st st', Q st st' → BoltCrashWhole (· = i0) st st')
     (Dx : List Ino) (hi : i0 ∉ Dx) (V' : Hist) (hN : Named V'.now i0) (E : CoPset)
     (hE : (↑(crashN γ.ns) : CoPset) ⊆ E) :
     ⊢ boltCrashRec (hG := ⟨G, L⟩) γ i0 Dl Dn -∗
-      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dx false V' ={E}=∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dx tt V' ={E}=∗
       ∃ D' : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ fileHoldsMDurC (hG := ⟨G, L'⟩) i0 D' ∗
-        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i0 :: Dx) false V' := by
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i0 :: Dx) tt V' := by
   unfold boltCrashRec cRecDef boltStateV boltStateVDef
   iintro ⟨%ν, %c, ⟨Hs, Hbq, Hcp⟩, %hc, #Hinv, #Hreg, Hev⟩ Hr
   obtain ⟨hcgc, hcN, hfs⟩ := hc
@@ -396,7 +396,7 @@ theorem boltCrashRec_crash_one (Q : OsState → OsState → Prop) (L L' : GooseL
   subst ho
   icases (cpart_some (hG := ⟨G, L⟩) c.cg _ Dn ν).1 $$ Hcp with ⟨Hcv, #Hhe⟩
   rw [← hcgc]
-  imod csInvIR_crash_keep Q L L' Dx false V' c.N i0 c.g c.ga c.gc bCsOk (bR (hG := ⟨G, L⟩) c.cg)
+  imod csInvIR_crash_keep Q L L' Dx tt V' c.N i0 c.g c.ga c.gc bCsOk (bR (hG := ⟨G, L⟩) c.cg)
     (fun a fo => FsNoErr → bOkT a fo) E (by rw [hcN]; exact hE) hi
     (fun a s h hcut f hfc hseen hfs' => fileOkS_mono hQ (bDur_okST i0 a s (h hfs')) hcut f hfc hseen)
     _ iprop(ghostVar c.cg.cv (1 : Qp).half.half (Dn, ν) ∗
@@ -479,24 +479,24 @@ theorem boltCrashRec_crash_one (Q : OsState → OsState → Prop) (L L' : GooseL
 premise `BoltCrashDb` (bbolt's premise for the files the crashed tree names `db`) and a crash whose tree names
 `i0` `db` (`DbNamed`): the crash rest's premise is narrowed to the crash it records (`crashRest_mono`), where the
 premise is `BoltCrashWhole` of `i0`, and widened back after. -/
-theorem boltCrashRec_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
+theorem boltCrashRec_crash {tt : Bool} (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     [sem : @go.Semantics _ L.goose_go_local_context _] (γ : BoltName)
     (i0 : Ino) (Dl Dn : Data) (hQ : ∀ st st', Q st st' → BoltCrashDb st st')
     (Dx : List Ino) (hi : i0 ∉ Dx) (V' : Hist) (hN : DbNamed V'.now i0) (E : CoPset)
     (hE : (↑(crashN γ.ns) : CoPset) ⊆ E) :
     ⊢ boltCrashRec (hG := ⟨G, L⟩) γ i0 Dl Dn -∗
-      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dx false V' ={E}=∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dx tt V' ={E}=∗
       ∃ D' : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ fileHoldsMDurC (hG := ⟨G, L'⟩) i0 D' ∗
-        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i0 :: Dx) false V' := by
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i0 :: Dx) tt V' := by
   have hN' : Named V'.now i0 := by obtain ⟨j, hj⟩ := hN; exact ⟨j, _, hj⟩
   have hQ' : ∀ st st', (Q st st' ∧ DbNamed st'.fs.treeDur i0) → BoltCrashWhole (· = i0) st st' :=
     fun st st' h => boltCrashWhole_anti (fun i hi => hi ▸ h.2) (hQ st st' h.1)
   iintro Hrec Hr
-  ihave Hr := crashRest_mono Q (fun st st' => Q st st' ∧ DbNamed st'.fs.treeDur i0) _ _ Dx false V'
+  ihave Hr := crashRest_mono Q (fun st st' => Q st st' ∧ DbNamed st'.fs.treeDur i0) _ _ Dx tt V'
     (fun st st' hq hV => ⟨hq, by subst hV; simpa [Hist.now, Hist.ops, replay] using hN⟩) $$ Hr
   imod (boltCrashRec_crash_one _ L L' γ i0 Dl Dn hQ' Dx hi V' hN' E hE) $$ Hrec Hr
     with ⟨%D', %hD, Hf, Hr⟩
-  ihave Hr := crashRest_mono (fun st st' => Q st st' ∧ DbNamed st'.fs.treeDur i0) Q _ _ (i0 :: Dx) false V'
+  ihave Hr := crashRest_mono (fun st st' => Q st st' ∧ DbNamed st'.fs.treeDur i0) Q _ _ (i0 :: Dx) tt V'
     (fun st st' hq _ => hq.1) $$ Hr
   imodintro
   iexists D'

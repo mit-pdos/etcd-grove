@@ -216,6 +216,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   imod inv_alloc memberCrash.memberGenN ⊤ (iprop(memberGen (memberClD c d boot) (memberCfgD d i) (memberIdD d i) ∨
     (£ 1 ∗ token (GF := etcdDistGF) γb ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey etcdDistGF) (γph γt : GName),
       ⌜memberCrash.memberKrOk (memberClD c d boot).γk kr⌝ ∗
+      memberCrash.memberSlotIds (memberClD c d boot) (memberIdD d i) γd ⟨fl, lctx, nh, gs, th, cr⟩ ∗
       srvKeepInv (lctx := lctx) { (memberClD c d boot).γ with reg := r } (memberIdD d i) (memberCfgD d i).DataDir' γd Sr
         (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
         (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩) kr γph γt
@@ -237,14 +238,14 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     wp_apply (server.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
     · iframe
     wp_bind (deploymentLit d)
-    -- (P4-21) the literal's four later credits, for the generation slot's opening at `NewServer`
+    -- (P4-21, B4R-10) the literal's six later credits, for the generation slot's opening at `NewServer`
     iapply wp_deploymentLit_lc
     iintro %v #Hrepr Hlc4
     -- what `MainLogger`'s run takes of the generation: its address facts, the cluster's facts, the generation slot
-    let Rg : IProp etcdDistGF := iprop(memberDistFacts (GF := etcdDistGF) c d i ∗
+    let Rg : IProp etcdDistGF := iprop(memberDistFacts (GF := etcdDistGF) c d boot i ∗
       memberCrash.memberClusterFacts (GF := etcdDistGF) (memberClD c d boot) ∗
       memberCrash.memberGenSlot (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc γh γb
-        ⟨fl, lctx, nh, gs, th, cr⟩ ∗ token (GF := etcdDistGF) γb ∗ £ 4)
+        ⟨fl, lctx, nh, gs, th, cr⟩ ∗ token (GF := etcdDistGF) γb ∗ £ 6)
     -- P4's remaining goal (P4-17): `MainLogger(cv, lg)` at a well-formed deployment from `Rg` (P4-12's plan:
     -- `MainLogger.wp_runC true γl` at a fresh `γl`, the `NewServer` step `nsStepC` through the generation slot)
     have hML : ∀ (lg : Loc) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config), d.WellFormed →
@@ -269,7 +270,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       iunfold Rg at HRg
       icases HRg with ⟨#Hdf, Hcf', Hslot', Htkb, Hlc4⟩
       iunfold memberDistFacts at Hdf
-      icases Hdf with ⟨#Hpaf, #Hat⟩
+      icases Hdf with ⟨#Hpaf, #Hat, #Hnbg⟩
       -- (#84 S4) the member's network names (`memberNet` at the cluster's stream registry `c.net`; `srvNet` reads no
       -- registry name) and its own peer address's protocol, from the start's peer facts
       obtain ⟨γn, hγn⟩ : ∃ γn : NetNames etcdDistGF, γn = memberNet (hG := hG) c.net (dirD d) c.γ := ⟨_, rfl⟩
@@ -318,11 +319,11 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
         iunfold memberCrash.memberGenSlot at Hslot'
         iinv Hslot' with Hs Hclose
         icases Hs with (Hg | ⟨-, Htkb2, -⟩ | ⟨Hcr, -⟩)
-        · icases (lc_split (n := 3) (m := 1)).1 $$ Hlc4 with ⟨Hlc3, Hl1⟩
+        · icases (lc_split (n := 5) (m := 1)).1 $$ Hlc4 with ⟨Hlc3, Hl1⟩
           imod lc_fupd_elim_later (E := ⊤ \ ↑memberCrash.memberGenN) $$ Hl1 Hg with Hg
           imod (hboot ⟨fl, lctx, nh, gs, th, cr⟩ Hcok) $$ Hmarsh Hg with Hb
           -- P4's remaining goal (P4-21): per arm of P3's boot, the keep slot (first start: `srvKeepFirst_alloc`
-          -- from `memberBoot`'s raft state, vacancy and snapshot map and `wal.bootRes`; restart:
+          -- from `memberBoot`'s raft state, vacancy and snapshot map and `wal.bootResLeftD`; restart:
           -- `srvCrashImage_splitK` then `srvKeepRestart_alloc` at the key `srvKeyR ρo γm D`, `srvKeyR_at`), the
           -- slot closed at its booted arm (`£ 1 ∗ token γb`), then `hNS` at the arm and `isServerBuiltC_of_gapK`
           icases Hb with (⟨%ρ, %E₀, %Φs, %r, %Hkc, Hmb, Hwb⟩ | Hb)
@@ -330,18 +331,34 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             iunfold etcdstart.memberBoot at Hmb
             icases Hmb with ⟨%Hρb, %Hnsn, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
               Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-            icases (lc_split (n := 2) (m := 1)).1 $$ Hlc3 with ⟨Hlc2, Hl1⟩
+            icases (lc_split (n := 2) (m := 3)).1 $$ Hlc3 with ⟨Hlc2, Hlr⟩
+            icases (lc_split (n := 2) (m := 1)).1 $$ Hlr with ⟨-, Hl1⟩
             imod (srvKeepFirst_alloc (memberCfgD d i) { (memberClD c d boot).γ with reg := r } (memberIdD d i) γd
               (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
               (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩)
               (srvKeyF ρ) (⊤ \ ↑memberCrash.memberGenN)) $$ [Hlc2 Hwb Hrs Hv Hsdir]
               with ⟨Hwbk, Hva, %γph, %γt, #Hkinv, Hph, Htkt⟩
             · iframe
+            -- (B4 S8) the member's facts for the generation slot's booted arm (`memberSlotIds`)
+            imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberCrash.memberGenN) idClusterN_sub_bootMask)
+              $$ Hidc Hidk with %Hpok
+            ihave #Hsids : memberCrash.memberSlotIds (memberClD c d boot) (memberIdD d i) γd
+                ⟨fl, lctx, nh, gs, th, cr⟩ $$ []
+            · iunfold memberCrash.memberSlotIds
+              isplitr
+              · ipureintro
+                refine ⟨Hsloc, ?_⟩
+                rw [← Hρb.2.2.2.2.1]; exact Hpok
+              isplitr
+              · rw [show (memberClD c d boot).gen = ρ.ids.gen from (Hkc.2.trans Hcok.2.2.2.1).symm,
+                  ← Hρb.2.2.2.2.1]
+                iexact Hpfxi
+              iExactEq Hnbg; rfl
             imod Hclose $$ [Hl1 Htkb Htkt] with -
             · inext; iright; ileft
               iframe Hl1 Htkb
               iexists r, γd, RaftState.init, srvKeyF ρ, γph, γt
-              iframe Hkinv Htkt
+              iframe Hkinv Htkt Hsids
               ipureintro; exact memberCrash.memberKrOk_keyF Hkc
             imodintro
             iframe Hnc
@@ -443,8 +460,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             · iapply context.isClosedchanInit_of_init
               iPkgInit
             -- the WAL's fresh slot and the keep slot at the configuration's data directory
-            iunfold wal.bootResK at Hwbk
-            icases Hwbk with ⟨-, Hwa, Hda⟩
+            iunfold wal.bootResLeftK at Hwbk
+            icases Hwbk with ⟨-, Hwa⟩
             rw [← hdd]
             -- `NewServer` by the crash-aware law's fresh arm, at auth off and no compaction, the key `srvKeyF ρ`
             -- (P4-31) the law at the ambient instance `hG` (`atCtx ⟨fl, lctx, …⟩` is it only up to unfolding, which the
@@ -499,7 +516,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                       Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
                       CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
                     (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
-            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hreg Hwa Hda Hva Hph Hlh Hls]
+            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hreg Hwa Hva Hph Hlh Hls]
             · iunfold bootPremiseDist at Hbp
               subst hcfgv
               -- (P4-30) framed one by one (a bare `iframe` on this context does not finish)
@@ -536,16 +553,14 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 iExactEq Hsls'; rfl
               isplitl [Hreg]
               · iunfold memStorRegAuth; iExactEq Hreg; rfl
-              isplitl [Hwa Hda Hva Hph]
+              isplitl [Hwa Hva Hph]
               · isplitr
                 · ipureintro; rfl
-                isplitl [Hwa Hda]
-                · iunfold wal.bootResK
+                isplitl [Hwa]
+                · iunfold wal.bootResLeftK
                   isplitr
                   · ipureintro; exact hwd
-                  isplitl [Hwa]
-                  · iExactEq Hwa; rfl
-                  iExactEq Hda; rfl
+                  iExactEq Hwa; rfl
                 isplitl [Hva]
                 · iexact Hva
                 isplitr
@@ -648,7 +663,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             · iexact Htok
             iexists ρ, E₀, γl
             isplitr
-            · ipureintro; exact ⟨Hkc, trivial⟩
+            · ipureintro; exact ⟨Hkc.1, trivial⟩
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -688,12 +703,12 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             -- (P4-33) the image split, the keep slot at `.restart false false` (key `srvKeyR ρo γm D`), the
             -- generation slot closed at its booted arm
             icases Hb with ⟨%ρo, %ρ, %E₀, %Φs, %γ', %Hrn, Hrb, Himg⟩
-            obtain ⟨⟨r, rfl⟩, Hrno, Hkc⟩ := Hrn
+            obtain ⟨⟨r, rfl⟩, Hrno, Hkc, Hgo⟩ := Hrn
             iunfold srvCrashImage at Himg
             icases Himg with ⟨%S, %σ, %ix, %A, %D, %mb, %Mi, Himg⟩
             imod srvCrashImage_splitK _ ρo (memberIdD d i) _ S σ ix A D mb Mi (⊤ \ ↑memberCrash.memberGenN) $$ Himg
               with ⟨%γm, %γd', %x, %Hsl, Hrest, Hva, Hrs, Hct, Hsk⟩
-            icases (lc_split (n := 2) (m := 1)).1 $$ Hlc3 with ⟨Hlc2, Hl1⟩
+            icases (lc_split (n := 4) (m := 1)).1 $$ Hlc3 with ⟨Hlc2, Hl1⟩
             imod (srvKeepRestart_alloc { (memberClD c d boot).γ with reg := r } (memberIdD d i)
               (memberCfgD d i).DataDir' γd' S
               (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
@@ -701,12 +716,31 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               (srvKeyR ρo γm D) ρo γm γd' D x (⊤ \ ↑memberCrash.memberGenN) Hsl (srvKeyR_at ρo γm D _))
               $$ [Hlc2 Hrs Hct Hsk] with ⟨%γph, %γt, #Hkinv, Hph, Htkt⟩
             · iframe
+            -- (B4 S8) the member's facts for the generation slot's booted arm (`memberSlotIds`), from the restart's
+            iunfold memberRestartBoot at Hrb
+            icases Hrb with ⟨%Hρb, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hkvs,
+              Hcokm, Hrev, Hrd, #Hkvinv⟩
+            imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberCrash.memberGenN) idClusterN_sub_bootMask)
+              $$ Hidc Hidk with %Hpok
+            ihave #Hsids : memberCrash.memberSlotIds (memberClD c d boot) (memberIdD d i) γd'
+                ⟨fl, lctx, nh, gs, th, cr⟩ $$ []
+            · iunfold memberCrash.memberSlotIds
+              isplitr
+              · ipureintro
+                refine ⟨Hsl, ?_⟩
+                rw [← Hρb.2.2.2.2.1]; exact Hpok
+              isplitr
+              · rw [show (memberClD c d boot).gen = ρ.ids.gen from (Hkc.2.trans Hcok.2.2.2.1).symm,
+                  ← Hρb.2.2.2.2.1]
+                iexact Hpfxi
+              iExactEq Hnbg; rfl
             imod Hclose $$ [Hl1 Htkb Htkt] with -
             · inext; iright; ileft
               iframe Hl1 Htkb
               iexists r, γd', S, srvKeyR ρo γm D, γph, γt
-              iframe Hkinv Htkt
-              ipureintro; exact memberCrash.memberKrOk_keyR γm D (kvCongr_trans Hrno.2.1 Hkc)
+              iframe Hkinv Htkt Hsids
+              ipureintro
+              exact memberCrash.memberKrOk_keyR γm D ⟨kvCongr_trans Hrno.2.1 Hkc.1, Hgo.trans Hkc.2⟩
             imodintro
             iframe Hnc
             -- (P4-33) `bootstrap`'s crash contract at the ambient instance (P4-31's lesson)
@@ -714,9 +748,6 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               hCrashC ⟨fl, lctx, nh, gs, th, cr⟩
             -- (P4-34) `NewServer` by the crash-aware law's crash arm, at auth off and no compaction, the key
             -- `srvKeyR ρo γm D` (as the first arm: the law at `hG`, the configuration explicit, `generalize`, `iapply`)
-            iunfold memberRestartBoot at Hrb
-            icases Hrb with ⟨%Hρb, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hkvs,
-              Hcokm, Hrev, Hrd, #Hkvinv⟩
             obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hcmp0, hkcmp, hNx, hslg⟩ := Hρb
             ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
                 ⌜pid ∈ ({ (memberClD c d boot).γ with reg := r } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧
@@ -976,7 +1007,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             · iexact Htok
             iexists ρ, E₀, mvcc.api.mvccLeases E.γ
             isplitr
-            · ipureintro; exact ⟨Hkc, trivial⟩
+            · ipureintro; exact ⟨Hkc.1, trivial⟩
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,

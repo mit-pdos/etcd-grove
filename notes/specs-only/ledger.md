@@ -17704,6 +17704,101 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   defs tier), and the axiom is deleted; the four callers (`snapRecv_image`, `snapRecv_imageR`, `snapRecv_imageOnR`, the
   `SnapRecvOn` one) pass the invariant they already hold (`HrI`).
 - **Decision.** OK: coordinator-E, #50 7426861090, 2026-12-05.
+
+## 2026-12-05 — the server's WAL rows say nothing was ever purged, `d.pur = 0` (B4-R gap 3(a), (A); decided, etcd-grove-03 #50 7435169240)
+
+- **Spec.** The sealed rows the server's WAL specs and restart contracts are written in: `walRecs`, `walHistH`
+  (`storage/WalRecs.lean`, `WalRecsH.lean`), `walFilesAt` (`WalRecsCrash.lean`), and `walFilesR`, `walFilesRT`,
+  `walFilesSnapT`, `walFilesTorn`, `walFilesOpens`, `walReopened` (`etcdserver/OpenWalDefs.lean`). SpecPlan: no counterpart.
+- **Defect.** A crash picks the new read position `cut := k ≤ min d.pur |I|` (`walDiskAt_crash_keepS`). The rows said
+  nothing purged now (`d.cut = 0`, AR-10), but nothing of `pur`, so the files a crash leaves could not be shown to be
+  `walFilesRT`'s again (B4-R item 5: `srvKeepRF`'s WAL row at the new generation).
+- **Evidence.** Only a purge raises `pur` (`PurgeDefs.lean:36`); `walDurFresh` has `pur = 0`, `Save`, `SaveSnapshot`,
+  `ReleaseLockTo`, `Open`, `ReadAll`, `Repair` and `Close` keep it, a crash gives `min 0 _ = 0`; the server never purges
+  (`srvMonitorsOff`: `MaxWALFiles ↦□ 0`, every start path). The alternative bound `d.pur ≤` the snapshot record's
+  position is not enough (#50 7435121153: the read is not invariant under cuts below the record).
+- **Change.** `∧ d.pur = 0` beside each `d.cut = 0` (and `d'.pur = d.pur` beside `walReopened`'s `d'.cut = d.cut`); the
+  specs' texts are unchanged, every proof keeps it as it keeps `cut = 0`. New: `walFilesRT_crash`, `walHistH_crashRT`
+  (`OpenWalDefs.lean`): a crash of files or history with `pur = 0` leaves `walFilesRT`'s files. The generic WAL
+  (`storage/wal/`, the tester's purges) is unchanged.
+- **Decision.** OK: etcd-grove-03, #50 7435169240, 2026-12-05 (ties the restart route to `MaxWALFiles = 0`).
+- **Addendum (same day).** The first start's no-save row too: `walNoSaveD` (`etcdserver/SrvKeep.lean`) gains `d.pur = 0`
+  (a blank WAL `Create` wrote; a crash gives `min _ 0 = 0`, `walHistH_crash_blank`), so that `walAreaBlankA_intro`
+  finds `walFilesR`'s `pur = 0` (the VM build of `f7ea666822` reached it only after `BootLeft`).
+- **Reach into axioms** (land self-check, #8, 2026-12-05). `walHistH` is in the posts of the bootstrap axioms (`bootstrap.wp_proof_dist`, `wp_proofOne`, `wp_proofUnserved`, `wp_proofRestart`, through `bootOk`/`bootOkR`): their posts now also say `d.pur = 0`, so they claim more. Why it is true of Go is the evidence above (only a purge raises `pur`; the server never purges, `MaxWALFiles = 0`). `walFilesRC`/`walAreaUnnamedA` are in `bootResLeftD`, the precondition of `bootstrap.wp_proof_dist`, which this narrows. Recorded in that axiom's docstring and `notes/audit.md`.
+
+## 2026-12-05 — a new generation's WAL marks start raised: `walCrashWal`/`walInv_crash` at `raiseM s'` (B4-R gap 3(b); OK'd, etcd-grove-03 #50 7435433612, the invariant's owner fd2397cc #50 7435437060)
+
+- **Spec.** `WalFs.walCrashWal` (`storage/wal/Crash.lean`), the crash view every `_keep` lemma reads, and
+  `walDiskAt_crash_keepS` (`CrashS.lean`). `walInv_crash`'s statement is unchanged (its `∃ s'` is now `raiseM s'`).
+  SpecPlan: no counterpart.
+- **Defect.** A crash keeps each WAL's abstract synced mark `m` (the trusted `walCrash`), but at the new generation's
+  start every byte of the files is durable. The new generation's views therefore said only `walSyncedLb n` with the old
+  `n`, and a restart's files could not be shown synced to the end of their history (`walFilesRT`, B4-R item 5's WAL row).
+- **Evidence.** `WalsStart` makes `so` the stream's end for every WAL; `WalAbsD` reads `m` only as bounds; the new
+  generation's map halves are the WAL layer's own ghost, allocated by `walGhost_init` at the state it is given, and the
+  crash relation `walStCrashS s s'` stays at the unraised `s'` (`CrashPure.lean`'s note, 03's check).
+- **Change.** `raiseM s` (`m := max m |H|`) with `walAbsD_raise`, `walsStart_raise` and the transfer lemmas
+  (`CrashPure.lean`); `walCrashWal`'s new map and past at `raiseM s'`; `walDiskAt_crash_keepS` returns
+  `walSyncedLb dir 0 I.length` in place of `n` (both callers discard it). No trusted definition changes.
+- **Decision.** OK: etcd-grove-03 (#50 7435433612, with the check answered in 7435452987) and fd2397cc (#50 7435437060).
+
+## 2026-12-05 — the WAL callees of the restart route: the update in the `Nc` form (B4-R item 3; R4 point 2, etcd-grove-03 #50 7435240546, list #50 7435610035)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/`: `{openAtIndex,Open,OpenForRead}.lean` (commit lemma
+  `walInv_openAt`, `OpenAtPin.lean`), `WAL__ReadAll.lean` (`walInv_readCommitReg`), `{openLast,Repair}.lean`
+  (`walInv_openLast`, `RepairPin.lean`), `{ValidSnapshotEntries,Unsaved}.lean` (`walInv_openAll`, `VsePin.lean`),
+  `WAL__RecordSnapshotDrop.lean` (`walTail_append`, `Append.lean`, shared with `Save`'s `HandleAppend` and
+  `SaveSnapshot`, whose specs keep the plain update; and `walAu_same` in its `none` arm). `Repair.specHeld` and
+  `openLast.specHeld` have no update and are unchanged. SpecPlan: no counterpart (its WAL specs are over the opaque WAL state).
+- **Defect.** The update's commit ran without the generation's `notCrashed`, which the WAL's invariant step holds there
+  (`walInv_open`). The server's restart route commits into `srvFilesLent`'s carrier (R4, point 1), whose invariant needs
+  `notCrashed` to be opened at the commit.
+- **Evidence.** Each commit lemma opens `walInv` with `notCrashed` (`wp_notCrashed_acc` in the caller) and commits
+  the update before closing it, so the token is in hand at the commit; `RecordSnapshotDrop`'s `none` arm takes it
+  with `wp_notCrashed_acc` around `walAu_same`.
+- **Change.** The update is `notCrashed -∗ AU <…> <…, COMM notCrashed ∗ Q o>`, in place (one spec per function, 03's
+  ruling). The proofs feed the token to the update and take it back from its commit. Plain callers meet it with
+  `au_frameComm` (`storage/wal/AuFrame.lean`, new: a resource framed through a commit, over `walAupd_wand_post`, a copy
+  of raft's `aupd_wand_post`, `notes/perennial-changes.md`): `openWALFromSnapshot`, `RestartSnaps`, `RestartWalProbe`,
+  WalTester's `restartRead`, and inside the WAL `HandleAppend` and `SaveSnapshot` before `walTail_append`.
+- **Decision.** OK: etcd-grove-03 (the `Nc` form as THE spec, #50 7435240546); fd2397cc (#50 7435620466, "take them all").
+
+## 2026-12-05 — `wal.Create.spec`'s post records the fresh incarnation clean, `walCleanI dir i` (`hNT`, WT-1's route (1), item 4(a); OK'd, etcd-grove-03 #50 7436806235)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Create.lean`, `wal.Create.spec`: the two arms after the rename
+  (success, and the error after the rename, both with `Q`). SpecPlan: no counterpart (its WAL specs are over the opaque
+  WAL state).
+- **Defect.** Nothing the server held excluded a later torn record at the new generation's WAL directory, incarnation `0`.
+  `walNotTornBoot.law` (`etcdserver/WalNoSaveCrash.lean`) was therefore an unproved hypothesis of
+  `memberWalArea_left`, `MemberWalBoot`, `MemberFirstF0` and `EtcdBootCOff`. A clean incarnation (`walCleanI`, the
+  Bool-valued torn map's `false`) is the fact that excludes it (`walCleanI_not_torn`), and `Create` is where the server's
+  WAL row's incarnation begins.
+- **Evidence.** The commit is at the rename. The fresh layout has F-Z (`hZ0`), so `walTailsRes_mintClean` records
+  `(dir, i) ↦ false` there (`CreateAu.lean`); the directory had no layout before, so it is not torn. A crash keeps the
+  record for a WAL with the empty history that survives (`walCrashCl`, `walDiskAt_crash_clean_keep0`; `walCrash_pure`'s
+  F-Z conjunct, through `FileCrashedR`).
+- **Change.** The post gains `walCleanI dir i` (persistent) in both committed arms, in place: a stronger post of a
+  proved spec. Callers' destructuring gains one slot.
+- **Also (item 4(b), the definitions `NewServerDistCanonical.lean` names).**
+  - **The first start's slot row `walNoSaveF`** (`SrvKeep.lean`) gains:
+    - `(⌜o = none⌝ ∨ walCleanI h.dir i)` in its directory arm;
+    - `walCleanI h.dir h.γ.inc` in its opened-WAL arm.
+  - **The leftover forms** carry `walCleanI a.dir i` where they carried `□ (walTornI a.dir i -∗ False)`, which the
+    token gives (`walCleanI_not_torn`):
+    - `walAreaUnnamedA`/`walAreaUnnamedK`;
+    - `walFilesRK`;
+    - `walAreaBlankA`, through the new `walFilesRC`, which gives `walFilesR` (`walFilesRC_walFilesR`).
+  - **Why the leftover forms change:** they are the next boot's source of the row (`wal_bootResLeftD_splitK`) and the
+    crash's target (`memberWalArea_left`), so the token has to go round the cycle.
+  - **`walFilesR` itself is unchanged:** a WAL `Save`d to may be torn at a later boot.
+  - **`walNotTornBoot.law` is deleted.** `memberFirst_walCrash`'s WAL arm gives `walCleanI (W := W') h.dir 0`, per
+    03's (c)(i). Its hypothesis `hNT` leaves `memberWalArea_left`, `memberWal_crashLeft`, `memberAreas_crashLeft`,
+    `memberFirstCrashF0_law_holds` and theorem A (`etcdBootCOff_holds`): one premise fewer.
+- **Decision.** OK: etcd-grove-03 (#50 7436806235: "a stronger post of a proved spec, generalized in place"; (b): "OK.
+  That's our row"; (c): (i)). The leftover forms' change is posted to 03 (#50 7436932394).
+- **Also `wal.Create.specFresh`** (`Spec/.../wal/CreateFresh.lean`): the same post, `walCleanI dir i` in both committed arms (proved by `wal.Create.wp_specFresh`).
+- **Reach into an axiom.** `walAreaBlankA`/`walAreaUnnamedA` are in `wal.bootResLeftD`, the precondition of the axiom `bootstrap.wp_proof_dist`: the token in place of the wand narrows its precondition (the trusted claim is weaker); recorded in its docstring and `notes/audit.md` (land self-check, #8, 2026-12-05).
 ## 2026-12-05 — `schema.membershipBackend.MustReadMembersFromBackend.spec` takes the members buckets' table entries and `rbNoClaim` (mrm-noax; decided, coordinator-E #50 7433436655)
 
 - **Spec.** `schema.membershipBackend.MustReadMembersFromBackend.spec`
@@ -17736,6 +17831,68 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   with bodies and proved; the axiom retired. (Option (A), the tokens through `srvRestOwn`, not taken.)
 - **Decision.** OK: coordinator-E, #50 7433436655, 2026-12-05 (option (B)).
 
+## 2026-12-05 — B4's spec changes, recorded retroactively: the first start over leftovers (B4, 2026-12-04; land self-check, #8 7437529031)
+
+- **Spec.**
+  - `bootstrap.specDist` (`Spec/.../etcdserver/bootstrapDist.lean`, the axiom `bootstrap.wp_proof_dist`'s): pre
+    `wal.bootRes cfg` → `wal.bootResLeftD cfg`.
+  - `NewServer.crashAware_dist.law` (`Spec/.../dist/NewServerDistCanonical.lean`, theorem A's hypothesis `hNS`, not an
+    axiom): the fresh arm's pre `wal.bootResK cfg` → `wal.bootResLeftK cfg` (fresh, blank or unnamed WAL, with
+    `dataAreaLeftK`); `walAreaFreshK` drops `walAbsent a.dir` (the slot's `walNoSaveF` holds it); new
+    `wal.bootResK_bootResLeftK`.
+  - `bbolt.initLeft` (`Spec/go_etcd_io/bbolt/ApiInitLeft.lean`, new, `@[no_expose]`): the vocabulary of `dbLeft`.
+  - `boltCrashRec_crash_one`, `boltCrashRec_crash` (`Spec/go_etcd_io/bbolt/ApiCrash.lean`, proved theorems): at any
+    `tt` of `crashRest` (was `false`).
+
+  SpecPlan: no counterpart.
+- **Defect.** `bootstrap`'s precondition asked for fresh areas, which a crash inside a first start does not leave. So
+  the first start's crash law had no next boot (B4, `notes/etcd-crash-b4.md`).
+- **Evidence.**
+  - `notes/etcd-crash-b4-trusted.md` §2-§4: the Go reading.
+  - `notes/axiom-review/b4-bootstrap-dist-three-case.md`: a fresh axiom review.
+  - `examples/osfs/semantics/walcrash`, measured on configuration C (`notes/axiom-review/b4-walcrash/results.md`).
+- **Change.**
+  - `bootstrap.specDist`: the pre widens (`wal.bootRes ⊢ wal.bootResLeftD`, `wal.bootRes_bootResLeftD`), so the
+    trusted claim is stronger. It is interim until #85 proves the first-start path. `bootstrap.specDist_of_spec` is
+    dropped.
+  - `hNS`: its pre covers more states, so theorem A rests on a stronger hypothesis.
+  - `ApiCrash`: generalized; `tt = false` is the old statement.
+- **Decision.**
+  - The widening: Frans (2026-12-04, as stated by etcd-grove-03, #50 7399175165) and Upamanyu via coordinator-E (#50
+    7400862173).
+  - The third case (`walAreaUnnamedA`, S17): Frans, and coordinator-E on conditions (#50 7416967665). The conditions
+    are met: Go tests, a fresh review, and the docstring and audit row.
+  - `snapLeft`'s no-directory conjunct (S7): coordinator-E (#50 7410146978).
+
+  All are recorded in `notes/audit.md` and the axiom's docstring.
+
+## 2026-12-05 — the crash-mode backend open's name claim goes through the update (B4-R route R / N1; land self-check, #8 7437529031)
+
+- **Spec.**
+  - `bbolt.Open.specC` (`Spec/go_etcd_io/bbolt/Open.lean`, proved by `Open.wp_proofC`).
+  - The backend chain: `storage.OpenBackend.spec`, `backend.New.spec`, `backend.newBackend.spec`,
+    `storage.newBackend.spec` (all proved).
+  - `os.OpenFile.specCreateS`/`specCreateSnc` (`Spec/os/OpenFileS.lean`, proved; the model in `TrustedCode/os.lean` is
+    unchanged).
+
+  SpecPlan: no counterpart.
+- **Defect.** Between the caller's lending and bbolt's commit, the crash-mode open held the name's claim
+  `osNames j (.only [b]) 1 h` in its own frame. A crash there found neither the claim nor the record (B4-R §R3', N1).
+- **Change.**
+  - `Open.specC`: the claim moves into the atomic update,
+    `AU <{ osNames … ∗ fileHoldsMDurC i D }> @ boltAuMaskC N, ∅ <{ ∀∀ γ, … ∗ boltCrashRec γ i D D ∗ osNames …, COMM Q γ }>`,
+    at the smaller mask `⊤ \ N \ osN \ osShN`. The post no longer returns the claim; it comes back through the commit.
+  - The backend chain: `newFileM … Qc md` becomes `newFileM … Qc P W Pk md`.
+    - In crash mode, the update holds the claim and commits with `bkRecAt`, the record's handoff invariant. The open
+      gives back only the directory's side, `nameDirF`.
+    - In plain mode, `bPath` moves into `openOutM`/`newOutM`, which is equivalent.
+  - `os.OpenFile.specCreateS`/`Snc`: `(q r qc : Qp)` becomes `(qo : Option Qp) (r qc : Qp)`. `qo = some q` is the old
+    spec; `qo = none` creates over an existing file with only `osLogLb h.next`. This is a generalization.
+
+  All are proved specs, restructured or generalized; no trusted text changes.
+- **Decision.** No separate decision is recorded: these changes are part of B4-R's route R design
+  (`notes/etcd-crash-b4r.md` §R3', agent B4R-3). etcd-grove-03 OK'd landing them with B4-R's base (#50 7437563977).
+  This entry was written at landing, for the land self-check.
 ## 2026-12-05 — mvcc's `mvccImage_commit.law`: the image of the batch lock's data at an `Unlock`, with `mvccRegd`, `mvccStLb` and `mvccStLb_state.law` (assignment (1), coordinator-E #50 7436522641; decided, etcd-grove-03 #50 7436683203, consumer 94365971 #50 7436706156)
 
 - **Spec.** New laws of mvcc's API (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`), the consumer's

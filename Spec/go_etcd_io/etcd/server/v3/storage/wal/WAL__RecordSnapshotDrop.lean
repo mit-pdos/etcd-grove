@@ -43,8 +43,8 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (P : Wa
   ∀ (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (i : Nat) (pd : Option HardStateM)
     (sized : Bool) (Q : WalDur → IProp GF),
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walOpenWFD P Mr w dir i pd ∗
-      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
-        <{ WalFs.walDiskAtI dir i { d with H := d.H ++ walDropOps pd }, COMM Q d }> }}
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
+        <{ WalFs.walDiskAtI dir i { d with H := d.H ++ walDropOps pd }, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!!
       go!"RecordSnapshotDrop")) (Val #()))
   {{ (err : GoInterface), RET #err;

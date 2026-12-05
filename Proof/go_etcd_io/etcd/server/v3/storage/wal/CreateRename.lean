@@ -179,11 +179,11 @@ theorem create_spine (Mr : WalMarshal) (R : Roots) (jr J : Ino) (r nm : GoString
   iunfold createU at HU
   icases HU with ⟨#Hinv0, -, HQ⟩
   isimp only [walCreateQ, walCreateQK] at HQ
-  icases HQ with ⟨⟨HQ, Hsf, Hm, Hb, Ho, Htr, Hnf, #Hkey, %s', %I, Hl, Hpast, %hIs⟩, Hres⟩
+  icases HQ with ⟨⟨HQ, Hsf, Hm, Hb, Ho, Htr, Hnf, #Hkey, #Hcln, %s', %I, Hl, Hpast, %hIs⟩, Hres⟩
   icases walPipeKey_ofLocked (W := W) I (child r nm) ic J walTmps hIs.1 $$ Hl Hkey Hres with ⟨Hl, Hpk⟩
   ihave HU : createUK (W := W) Mr R jr r nm ic md Q Wn J g x $$ [HQ Hsf Hm Hb Ho Htr Hnf Hl Hpast]
   · unfold createUK walCreateQK
-    iframe Hinv0 HQ Hsf Hm Hb Ho Htr Hnf Hkey
+    iframe Hinv0 HQ Hsf Hm Hb Ho Htr Hnf Hkey Hcln
     iexists s', I
     iframe Hl Hpast
     ipureintro; exact hIs
@@ -201,7 +201,7 @@ theorem create_spine (Mr : WalMarshal) (R : Roots) (jr J : Ino) (r nm : GoString
     unfold createUK
     iintro ⟨-, HQ⟩ Hu
     unfold walCreateQK
-    icases HQ with ⟨-, -, -, -, -, -, -, -, %s', %I, Hl, -⟩
+    icases HQ with ⟨-, -, -, -, -, -, -, -, -, %s', %I, Hl, -⟩
     ihave Hl : walLockedTok (W := W) $$ [Hl]
     · unfold walLockedTok; iexists I; iexact Hl
     iapply walLockedTok_exclX $$ Hl Hu

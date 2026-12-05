@@ -1,5 +1,5 @@
 /-
-(G1 (β), 2026-11-29) **`OpenBackend` in the plain mode**: the one axiom `storage.OpenBackend.spec` (generic in the
+(G1 (β), 2026-11-29) **`OpenBackend` in the plain mode**: the spec `storage.OpenBackend.spec` (proved since KC-16) (generic in the
 backend's mode) at `.plain`, its text as before G1 (word for word), for the plain callers (`bootstrapBackend`,
 `OpenSnapshotBackend`). A defs-tier module: a lemma over the spec.
 -/

@@ -91,12 +91,12 @@ theorem wp_nodesLitE {s : Stuckness} {E : CoPset} (ns : List GoString) (Ψ : val
   subst Hvs
   iapply H $$ Hsl
 
-/-- **The deployment's literal evaluates, with four later credits** (P4-21): `deploymentLit d` evaluates,
-without panicking, to a Go value holding `d` (`deploymentRepr`, persistent), and four of its pure steps give a
-later credit each (P4's generation slot: the boot strips `memberGen`'s later, allocates the keep slot and closes
-the slot with them). -/
+/-- **The deployment's literal evaluates, with six later credits** (P4-21, B4R-10): `deploymentLit d` evaluates,
+without panicking, to a Go value holding `d` (`deploymentRepr`, persistent), and six of its pure steps give a
+later credit each (P4's generation slot: the boot strips `memberGen`'s later, allocates the keep slot, with two
+for the restart keep's closed arm, and closes the slot with them). -/
 theorem wp_deploymentLit_lc {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : val → IProp GF) :
-    iprop(∀ v : deployment.Deployment, deploymentRepr v d -∗ £ 4 -∗ Φ #v) ⊢
+    iprop(∀ v : deployment.Deployment, deploymentRepr v d -∗ £ 6 -∗ Φ #v) ⊢
       WP (deploymentLit d) @ s; E {{ Φ }} := by
   iintro HΦ
   simp only [deploymentLit]
@@ -110,6 +110,8 @@ theorem wp_deploymentLit_lc {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : 
   ihave %Hmvs := bigSepL2_eq_map Member.val d.members mvs $$ Hmvs
   subst Hmvs
   imod (ownSlice_persist _ _ _) $$ Hm with Hm
+  wp_pure_lc Hl5
+  wp_pure_lc Hl6
   wp_pures
   -- `Workloads`
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType deployment.Workload.ty))))
@@ -134,8 +136,10 @@ theorem wp_deploymentLit_lc {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : 
   wp_pure_lc Hl2
   wp_pure_lc Hl3
   wp_pures
-  ihave Hlc : £ 4 $$ [Hl1 Hl2 Hl3 Hl4]
-  · iapply (lc_split (n := 3) (m := 1)).2; iframe Hl4
+  ihave Hlc : £ 6 $$ [Hl1 Hl2 Hl3 Hl4 Hl5 Hl6]
+  · iapply (lc_split (n := 5) (m := 1)).2; iframe Hl6
+    iapply (lc_split (n := 4) (m := 1)).2; iframe Hl5
+    iapply (lc_split (n := 3) (m := 1)).2; iframe Hl4
     iapply (lc_split (n := 2) (m := 1)).2; iframe Hl3
     iapply (lc_split (n := 1) (m := 1)).2; iframe
   iapply HΦ $$ [Hm Hw Hn Hss] Hlc

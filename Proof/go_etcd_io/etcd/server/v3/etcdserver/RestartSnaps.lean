@@ -206,7 +206,7 @@ theorem walFilesR_walFilesSnap (a : WalA GF) (id cid : w64) (σ : StorContents) 
     walFilesR a id cid σ Hs ⊢ walFilesSnap a id cid σ Hs (basePair σ) := by
   unfold walFilesR walFilesSnap
   iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, -⟩
-  obtain ⟨hfc, hcut⟩ := hf
+  obtain ⟨hfc, hcut, hpur⟩ := hf
   iexists i, d
   iframe Hd Hn Hu Hc
   ipureintro
@@ -240,7 +240,7 @@ theorem walReopened_base (a : WalA GF) (inj : go.BasicIntoValInj) (id cid : w64)
     iframe H1 H2 H3 H4 H5 H6 H7 H8 H9
     ipureintro; exact hf
   · ipureintro
-    exact walFilesFacts_base_read hf.1 hf.2.2.2.2.2.1
+    exact walFilesFacts_base_read hf.1 hf.2.2.2.2.2.2.1
 
 /-- (bootstrap restart S6, 2026-12-03, P4: `notes/bootstrap-restart-s6.md`) **`bootstrapWALFromSnapshot` does not return
 at a pair other than `σ`'s base**: its post's `walReopened … s σr` (`openWALFromSnapshot`'s) gives `σ.base = s`
@@ -312,6 +312,7 @@ theorem wal.ValidSnapshotEntries.specFiles_of_spec
   have hnm : NameOk go!"wal" := by unfold NameOk; decide
   iunfold WalFs.walDiskAtI at Hdisk
   ihave Hau := au_own (WalFs.walDirIsI a.dir i) (some d) (fun x => x) WalFs.walAuMask $$ Hdisk
+  ihave Hau := au_frameComm _ _ _ (notCrashed (hC := hG.goose_localGS.goose_crashGS)) _ $$ Hau
   wp_apply (hVSE lg a.R a.jr a.r a.dir go!"wal" qp
       (fun o => iprop(⌜o = some d⌝ ∗ WalFs.walDirIsI a.dir i (some d))) i hia hnm hca hpf)
     $$ [Hzap Hpath Hres Hcp Htok Hau] as %sl %err ⟨Hpath, Hres, Hcp, Htok, %o, ⟨%ho, Hdisk⟩, Hr⟩
@@ -405,6 +406,7 @@ theorem wal.ValidSnapshotEntries.specFilesR_of_spec
   have hnm : NameOk go!"wal" := by unfold NameOk; decide
   iunfold WalFs.walDiskAtI at Hdisk
   ihave Hau := au_own (WalFs.walDirIsI a.dir i) (some d) (fun x => x) WalFs.walAuMask $$ Hdisk
+  ihave Hau := au_frameComm _ _ _ (notCrashed (hC := hG.goose_localGS.goose_crashGS)) _ $$ Hau
   wp_apply (hVSE lg a.R a.jr a.r a.dir go!"wal" qp
       (fun o => iprop(⌜o = some d⌝ ∗ WalFs.walDirIsI a.dir i (some d))) i hia hnm hca hpf)
     $$ [Hzap Hpath Hres Hcp Htok Hau] as %sl %err ⟨Hpath, Hres, Hcp, Htok, %o, ⟨%ho, Hdisk⟩, Hr⟩
@@ -435,7 +437,7 @@ theorem wal.ValidSnapshotEntries.specFilesR_of_spec
     iframe Hsl Hs
     ipureintro
     -- the newest pair of the files' valid pairs at their read position `0` is `σ`'s base
-    obtain ⟨hfc, hcut⟩ := hf
+    obtain ⟨hfc, hcut, hpur⟩ := hf
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hfc
     cases hsn : walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) with
     | none =>
