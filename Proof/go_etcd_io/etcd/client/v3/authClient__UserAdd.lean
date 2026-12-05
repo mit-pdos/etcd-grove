@@ -7,6 +7,7 @@ module
 public import Spec.go_etcd_io.etcd.client.v3.authClient__UserAdd
 public import Spec.go_etcd_io.etcd.client.v3.retryAuthClient__UserAdd
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
+public import Proof.go_etcd_io.etcd.client.v3.AuthIface
 
 @[expose] public section
 
@@ -34,20 +35,9 @@ theorem authClient.UserAdd.wp_proof
   icases Hapi with ⟨%rac, %sl, #Hremote, #Hrac, #Hconn, #Hcopts, #Hsl⟩
   wp_auto
   ihave %Hvn := typedPointsto_not_null _ _ _ $$ «$v2»
-  imod auth.userOptsIs_freeze ⊤ «$v2_ptr» _ false _ [] _ $$ [«$v2»] with #Hoi
-  · iframe «$v2»; iapply ownSlice_nil
-  ihave #Hopt : userOptsFalse (GF := GF) «$v2_ptr» $$ []
-  · unfold userOptsFalse auth.userOptsAt
-    iexists some []
-    iframe Hoi
-    ipureintro; exact auth.userOptsUfOk_empty
-  ihave Hsend : (pbAuthUserAddRequest (GF := GF)).send «$a1_ptr» ⟨name, pw⟩ $$ [«$a1»]
-  · simp only [pbAuthUserAddRequest]
-    iexists _
-    iframe «$a1»
-    isplitr
-    · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
-    iexact Hopt
+  imod pbAuthUserAddRequest_send_intro (GF := GF) «$a1_ptr» _ _ name pw $$ [«$a1» «$v2»] with Hsend
+  · iframe «$a1» «$v2»
+    ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, -⟩
   wp_apply wp_retry rac conn addr Spec Q ci om cd «$a1_ptr» ⟨name, pw⟩ sl vs $$ [Hlt Hsend]
