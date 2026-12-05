@@ -34,7 +34,7 @@ abbrev mvcc.store.restore.specNC : Prop :=
   ∀ (s : Loc) (γ : mvcc.StoreNames) (b le : GoInterface) (ti lg : Loc) (q : Qp) (P : IProp GF)
     (HF : val → IProp GF) (RT WT W Wi Dep : IProp GF) (Cmp : Prop)
     (PutOk : mvcc.Bucket → mvcc.Puts → GoString → GoString → Prop) (Rb : GMap GoString backend.BktData → IProp GF)
-    (Bt : GoInterfaceOk → IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (SR SRh : IProp GF)
+    (Bt : GoInterfaceOk → IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (SR SRh RO : IProp GF)
     (dqb dqi : DFrac)
     (R : mvcc.Log) (RevP RevK RevQ : IProp GF) (dqc : DFrac) (q1 q2 : Qp) (γl : GName)
     (Ls : List w64),
@@ -42,7 +42,7 @@ abbrev mvcc.store.restore.specNC : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       s.[store, go!"b"] ↦{dqb} b ∗
       mvcc.isKeyBackendG b (mvcc.bucketView γ) RT WT (mvcc.kbNoCmpF γ.kb γ.bucket) PutOk (mvcc.delKey γ) W Wi Dep
-        Cmp P HF (Rb := Rb) (Bt := Bt) (SR := SR) (SRh := SRh) (MW := MW) ∗
+        Cmp P HF (Rb := Rb) (Bt := Bt) (SR := SR) (SRh := SRh) (MW := MW) (RO := RO) ∗
       RT ∗ mvcc.kbNoCmpF γ.kb γ.bucket ∗ mvcc.restoreView b γ RT q R ∗
       s.[store, go!"kvindex"] ↦{dqi}
         (interface.mkOk (go.GoType.PointerType treeIndex.ty) #ti : GoInterface) ∗
@@ -116,7 +116,7 @@ set_option maxHeartbeats 800000 in
 /-- **At no record and the whole bucket the spec reads as before item 18.** -/
 theorem mvcc.store.restore.specNC_of_spec (h : mvcc.store.restore.spec (GF := GF) (hG := hG)) :
     mvcc.store.restore.specNC (GF := GF) (hG := hG) := by
-  intro s γ b le ti lg q P HF RT WT W Wi Dep Cmp PutOk Rb Bt MW SR SRh dqb dqi R RevP RevK RevQ dqc
+  intro s γ b le ti lg q P HF RT WT W Wi Dep Cmp PutOk Rb Bt MW SR SRh RO dqb dqi R RevP RevK RevQ dqc
     q1 q2 γl Ls hR hq12
   iintro %Φ ⟨#Hpkg, Hb, #Hbk, Hrt, Hnc, Hview, Hkvi, Hix, Hig, #Hiw, #Hle, #Hlg, #Hlgnn, Hcur1, Hcmp,
     HRevP, HLk, HUl, HLs⟩ HΦ
@@ -124,7 +124,7 @@ theorem mvcc.store.restore.specNC_of_spec (h : mvcc.store.restore.spec (GF := GF
   have hrec : mvcc.recsOk ([[], []] ++ R) mvcc.CmpRecs.empty := by
     unfold mvcc.recsOk mvcc.CmpRecs.empty
     refine ⟨?_, ?_⟩ <;> intro x hx <;> cases hx
-  iapply (h s γ b le ti lg q P HF RT WT W Wi Dep (mvcc.kbNoCmpF γ.kb γ.bucket) Cmp PutOk Rb Bt MW SR SRh
+  iapply (h s γ b le ti lg q P HF RT WT W Wi Dep (mvcc.kbNoCmpF γ.kb γ.bucket) Cmp PutOk Rb Bt MW SR SRh RO
       dqb dqi R RevP RevP RevK RevQ dqc DFrac.discard q1 q2 mvcc.CmpRecs.empty
       (mvcc.logEnts ([[], []] ++ R) 0 ([[], []] ++ R).length)
       iprop(RT ∗ mvcc.kbNoCmpF γ.kb γ.bucket ∗
@@ -164,7 +164,7 @@ theorem mvcc.store.restore.specNC_of_spec (h : mvcc.store.restore.spec (GF := GF
     -- the branch flag, as the restored log's emptiness
     ihave #Hbk' : (if R = [] then mvcc.isKeyBackendG b (mvcc.bucketView γ) RT WT
         (mvcc.kbNoCmpF γ.kb γ.bucket) PutOk (mvcc.delKey γ) W Wi Dep Cmp P HF
-        (Rb := Rb) (Bt := Bt) (SR := SR) (SRh := SRh) (MW := MW) else iprop(True)) $$ []
+        (Rb := Rb) (Bt := Bt) (SR := SR) (SRh := SRh) (MW := MW) (RO := RO) else iprop(True)) $$ []
     · split
       · iexact Hbk
       · itrivial
@@ -193,7 +193,7 @@ theorem mvcc.store.restore.specNCc_of_spec (h : mvcc.store.restore.spec (GF := G
     refine ⟨?_, ?_⟩ <;> intro x hx <;> cases hx
   iapply (h s γ b le ti lg q iprop(True) (fun _ => iprop(True)) RT iprop(True) iprop(True) iprop(True)
       iprop(True) (mvcc.kbNoCmpF γ.kb γ.bucket) True (fun _ _ _ _ => True) (fun _ => iprop(True))
-      (fun _ => iprop(True)) (fun _ _ => iprop(True)) iprop(True) iprop(True)
+      (fun _ => iprop(True)) (fun _ _ => iprop(True)) iprop(True) iprop(True) iprop(True)
       dqb dqi R RevP RevP RevK RevQ dqc DFrac.discard q1 q2 mvcc.CmpRecs.empty
       (mvcc.logEnts ([[], []] ++ R) 0 ([[], []] ++ R).length)
       iprop(RT ∗ mvcc.kbNoCmpF γ.kb γ.bucket ∗
