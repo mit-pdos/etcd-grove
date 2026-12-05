@@ -210,7 +210,31 @@ representing it needs one of:
    This drops `Sync.specSk`'s stuck-and-`nil` arm for general clients (03's ruling keeps it) and removes
    the need for items 2 and 4 entirely (the stuck writer, the callees on a stuck handle, the stuck commit
    of item 5): the methods' stuck cases become refutations. WalTester is unaffected (`¬ walCov`).
-Paused here for 03's decision (no code of items 2/4 written).
+Paused here for 03's decision (no code of items 2/4 written). 03 chose option 2 (#50 7430193320).
+
+## Second blocker found 2026-12-05: the apply goroutine also writes, and it panics
+
+Option 2's premise, "the raft loop is the only WAL writer and `Fatal`s on every error", is false at the pin. The
+apply goroutine's `EtcdServer.snapshot` (S/../etcdserver/server.go:2121, from `applyAll` →
+`snapshotIfNeededAndCompactRaftLog`) calls `storage.SaveSnap` → `WAL.SaveSnapshot` and on an error calls
+`lg.Panic` (:2160-2161), a top-level panic in the model (`Spec/go_uber_org/zap/Logger__Panic.lean`), which
+`Robust` does not count as safe. The proof already knows this writer: the WAL open token's apply-side half
+(`AuthCompRows.lean:243`, `InvBuild.lean:363`, `InvStart.lean:304`: "its disk snapshot's `SaveSnap`").
+
+It runs after batch k's `notifyc`/`raftAdvancedC`, concurrently with the raft loop's batch k+1. So: the raft loop's
+`Save` fails with `EFBIG` (stuck), unlocks; the apply goroutine's `SaveSnapshot` takes `w.mu`, fails, panics before
+the raft loop's `Fatal`. Or the apply goroutine's `SaveSnapshot` is itself the first write to cross `maxBytes`.
+Either way the panic is reachable in the model under `walCov` (with `EFBIG` reachable, `noioerr.md`'s decision), so
+**no WAL specification can make etcd's robustness go through**: neither option 1 nor option 2 nor the posted
+`specSk`s. Recorded as `nonissues/etcd-apply-snapshot-wal-error-panics.md` (`blocks-proof: yes`). The earlier
+nonissue `etcd-wal-failed-flush-drops-shared-buffer.md` ("`Fatal` on every `Save`/`SaveSnapshot` error") holds of
+the raft loop only.
+
+What could resolve it (03 to decide): (a) an environment assumption (a named axiom, or part of `NoIoErr`'s
+coverage) that the WAL's tail never reaches `maxBytes`, e.g. `fsExt`'s `EFBIG` excluded on covered inodes, which
+makes `wal-stuck` unnecessary (back to the room design, with the room as that assumption); (b) bound the tail's
+length after all; (c) treat the apply path's `Panic` as a known limitation. No ledger entry or Lean text for option 2
+written: its token cannot be "owned by the raft loop alone".
 
 ## What is left
 
