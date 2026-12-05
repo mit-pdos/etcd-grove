@@ -15,11 +15,11 @@ keep-form image at `L'`.
   `srvWalRowT_crash` (the WAL row's crash token, then its files at `W'`'s incarnation 0: `walFilesK_crashK`, the synced
   mark `|Hs|` makes the files read back at `Hs` or `walRestartHist Hs`, both reading `σ`), `treeSplitKW`, `bkRowK_next`
   (`bkRowNext_law_holds`'s arms at the slot's rows, with the crashed tree's `db` entry, which the snapshot law's `hD`
-  needs: `bkRowK_next_settled`, `bkRowK_next_open0` at the floored payload `srvKBWF`; the `.recover` rows are `False`),
+  needs: `bkRowK_next_settled`, and `bkRowK_next_rec` over the open row at the floored payload `srvKBWF`),
   `snapDir_crash_law_holds` (the law's credit), `restartFactsK`, `nodeCrash`, `imageRowsK`, `snapRowB2_ofK`; the
   instances of the law's crash rest and `osInv` moved to the WAL area's (`crashRest_walA`, `osInv_walA`).
 - **The `.handle` arm, strengthened** (ledger 2026-12-05, "the WAL row's `.handle` arm keeps the files' synced mark
-  and read facts"; OK 94365971 #50 7437780657, etcd-grove-03's OK on the definition pending): `srvWalRowT … .handle` now
+  and read facts"; OK 94365971 #50 7437780657, etcd-grove-03 #50 7438461753): `srvWalRowT … .handle` now
   holds the open WAL at the files' incarnation (`h.γ.inc = B.iw`: `wal.Open.spec` keeps the incarnation, its update
   `walDirIsI dir ic o → walDirIsI dir ic _` and handle `walOpeningF w dir s ic`) with `h.md = walMetaEnc id B.cid`,
   the mark `walSyncedLb B.a.dir B.iw |walRestartHist B.Hs|` (the restart's post `wal.restartOkL` gives it at
@@ -27,8 +27,14 @@ keep-form image at `L'`.
   history; not `walFilesFactsC` whole). With it `walHandleK_crash` is proved (the mark is the history's length, so a
   crash leaves all of `walRestartHist B.Hs`): **`srvKeepRF_crash_law_holds` has no `sorry`.** No producer of `.handle`
   exists yet: whoever writes the `.files → .handle` step supplies these from `wal.restartOkL` and the files row.
-- **Left:** the `.recover` rows' arms of `bkRowK_next` once R4 point 3 gives them rows (`bkRowNext_law_holds`'s renamed
-  arm is the model); `bkRowK_next_open0` again when (F) gives `.open0` a fraction of the claims.
+- **After merging `b4r-r4` `5c27c7da4a`** ((F) steps 1-2, option C): `.open0` and `.stopped` hold the claim on `db` at
+  the share `½`; both are `bkOpenRow` (`srvBkRow_open0`, `srvBkRow_stopped`), whose crash (`bkRowNext_law_holds`'s opened
+  arm, `bkOpenRow_crash`) needs only some fraction, so one lemma, `bkRowK_next_rec` (the former `bkRowK_next_open0`
+  over `bkOpenRow`), proves both arms of `bkRowK_next`; `srvBkRow_shared`'s `.stopped` arm is `.open0`'s. Still no
+  `sorry`.
+- **Left:** `.renamed j`/`.open1 j` are still `False` rows in `srvBkRowT` (dismissed); once R4 point 3 gives them rows,
+  their arms of `bkRowK_next` and `srvBkRow_shared` (`bkRowNext_law_holds`'s renamed arm, `bkRenRow_crash`, is the
+  model).
 - **Before the land queue:** `.recover` phases' `False`/`True` placeholders in `srvRowsT`/`srvRowsP` must be filled by R4
   point 3 before B4-R goes to the land queue (03, #50 7436436528).
 - **Statement** `srvKeepRF_crash.law` (`P/CrashImageKRF.lean`, defs; OK'd by etcd-grove-03, #50 7435105775):
