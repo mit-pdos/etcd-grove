@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/os/CrashStILG.lean`, the growing `WriteAt` of a file in a `csInvIR` (B7, bbolt's
-crash-mode `DB.init`): `os.File.WriteAt.wp_crashG`'s loop (`Proof/os/CrashStSpec.lean`) over the generic
+crash-mode `DB.init`): `os.File.WriteAt.wp_crashG`'s loop (`Proof/os/CrashStSpec.lean`, repeated: that module is a proof) over the generic
 steps, its `pwrite` end read under `FsNoErr` (`wp_osPWriteFinish_gN`: errno 0, as
 `wp_osPWriteFinish_L`'s), so every error arm witnesses `¬ FsNoErr` (`os.File.WriteAt.wp_crashGN`); the
 caller's part as `csOwnIL` and its half of every byte (`csOwnI_split`), `csInvIR`'s accessor
@@ -10,7 +10,13 @@ the errno fact: a cleanup could derive the latter from the former.) Lean-first (
 module
 
 public import Spec.os.CrashStILG
-public import Proof.os.CrashStSpec
+public import Proof.os.ErrorOk
+public import Proof.os.IgnoringEINTR
+public import Proof.os.ForLoeb
+public import Spec.os.CrashSt
+public import Spec.os.CrashStI
+public import Proof.os.CrashStIOps
+public import Perennial.Golang.Theory.Plain
 public import Proof.os.CrashStIL
 public import Proof.os.CrashStIR
 
