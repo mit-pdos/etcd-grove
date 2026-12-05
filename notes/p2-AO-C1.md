@@ -184,14 +184,14 @@ becomes (review fixes 1 and 2):
 The proof of this post (replacing the axiom) needs R1 at every member, so it waits on M1/M2. Until
 then `New_user_dist` stays an interim axiom with the stronger post.
 
-### Correction: bind to the principal (pending OK 7440309631)
+### Correction: bind to the principal (OK 7440330124)
 
 AO2 group 1 found that §1's `userTokAt` is too weak for the readers by one case (`notes/p2-AO.md`, "AO2 group 1").
 * It binds a client's tokens to `cfg.Username'`, but the readers need `userOk (principalOf cfg) hm.username`.
 * `principalOf cfg` is `none` when the password is empty. So a client with a user name and an empty password
   could, by `userTokAt`, carry a token bound to that name, and `userOk none Username'` is false.
 
-Corrected text (asked of coordinator-E, #84 7440309631; **pending OK 7440309631**):
+Corrected text (asked of coordinator-E, #84 7440309631; **OK 7440330124**):
 
 ```lean
 def userTokAt (cl : Loc) (eps : List GoString) (Γ : DistView)

@@ -60,7 +60,7 @@
    * (AO2 group 1, 2026-12-05) The no-principal arm of the corrected `userTokAt` (`principalOf cfg = none`:
      an empty user name *or* an empty password) rests on this attack's fact. There is no bundle without both
      a user name and a password (`client/v3/client.go:409-413`), so such a client sends no token
-     (`notes/p2-AO-C1.md` §2, "Correction", pending OK 7440309631).
+     (`notes/p2-AO-C1.md` §2, "Correction", OK 7440330124).
 8. **Proving a panicking program safe.**
    * The token never reaches program values.
    * `tokLogD` needs a `monoListLbOwn` of the committed log, which a client cannot forge.

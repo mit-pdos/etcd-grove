@@ -8,13 +8,30 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## <date>: <spec> -- <one-line defect>
 
+- **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
+  `<pred>_<law>.spec`), and the real spec it corresponds to (`Spec/<pkg>/<fn>.lean`), if any.
+- **Defect.** What is wrong: unprovable (false of the Go code), too weak for a user, too strong (a
+  premise no caller can meet), not local, vacuous, ...
+- **Evidence.** What shows it: the proof step that fails (file:line, the goal), the Go path (a
+  panic, an error the post omits), the user or snippet (`examples/specreq/<alias>/`) it breaks, a
+  failing test.
+- **Proposed change.** The new statement (or its delta), and what else it moves: the snippets, the
+  callers' and callees' specs and proof sketches, the open questions it touches.
+- **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
+```
+
+A change that needs the user's approval (a spec's statement at the client boundary, new
+client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
 ## 2026-12-05: `New_user_dist`'s post drops the client's token binding, so no auth-on reading contract can be proved (C1, #84 part 2; decided)
 
 - **Specs.**
   * `Spec/.../etcd/dist/NewUserDist.lean`: `New_user_dist.spec`'s post gains `userTokAt cl eps Γ cfg`, which is
-    `clientTokAt` at `tokLogD Γ.kv.rlog · cfg.Username'`.
+    `clientTokAt` at `fun t => ∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u` (corrected from
+    `tokLogD Γ.kv.rlog · cfg.Username'`, which AO2 group 1 found too weak for a client with a user name and an
+    empty password; `notes/p2-AO-C1.md` §2, "Correction"; coordinator-E OK 7440330124).
   * `WatchOnDist.lean`: the inline client becomes `watchUserAt`.
   * `dist/client/newClient.lean`: the post regains `NewClients`' `clientTokAt cl addrs (fun _ => False)`.
   * `dist/client/newUserClient.lean`: `userCli` gains `Γ` and the binding.
@@ -41,7 +58,8 @@ One entry per defect, newest first, in this format:
        (`notes/etcd-dist-plan.md`'s retirement table).
 - **Decision.** Accepted (coordinator-E, #84 7439829191, after the review; C1 decided yes in 7439488860),
   with the condition that the simple-token tie hold for every deployment that reaches the axiom. It holds;
-  see `notes/p2-AO-C1.md` §6.
+  see `notes/p2-AO-C1.md` §6. The correction binding `userTokAt` to `principalOf cfg` (above): accepted
+  (coordinator-E, #84 7440330124).
 ## 2026-12-05: mvcc's `restore_switch` returns the old backend's reader tokens whole, which a late reader cannot give (the late-reader stage; decided)
 
 - **Specs.** `KV.Restore.contract` stays as it is. (Amended 2026-12-05, while building: the entry first said no
@@ -3190,25 +3208,6 @@ One entry per defect, newest first, in this format:
   (`ps.Pairwise permLt`: distinct ranges), as the users' records already are (`roles.Pairwise GoStringLt`);
   `roleGetOut` gives the state's permissions in order. Strengthening only; no axiom or top-level premise moves.
 - **Decision.** Accepted (coordinator, design X, 2026-11-27: "roleOut uses equality instead of permutation").
-
-## <date>: <spec> -- <one-line defect>
-
-- **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
-  `<pred>_<law>.spec`), and the real spec it corresponds to (`Spec/<pkg>/<fn>.lean`), if any.
-- **Defect.** What is wrong: unprovable (false of the Go code), too weak for a user, too strong (a
-  premise no caller can meet), not local, vacuous, ...
-- **Evidence.** What shows it: the proof step that fails (file:line, the goal), the Go path (a
-  panic, an error the post omits), the user or snippet (`examples/specreq/<alias>/`) it breaks, a
-  failing test.
-- **Proposed change.** The new statement (or its delta), and what else it moves: the snippets, the
-  callers' and callees' specs and proof sketches, the open questions it touches.
-- **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
-```
-
-
-A change that needs the user's approval (a spec's statement at the client boundary, new
-client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
-
 
 ## 2026-11-29: `RunStore` without Kubernetes' checker; `realCheck_of_shared` (k8s-dist K12a-8, D1/D3 of `/shared/tmp/k12/CHECKER-GAP.md`)
 

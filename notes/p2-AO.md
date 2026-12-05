@@ -508,7 +508,7 @@ No `Spec/` or trusted text was edited, and no `sorry` or axiom was added.
   `userTokAt := clientTokAt cl eps (fun t => ∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u)`.
 * This changes C1's OK'd text (`notes/p2-AO-C1.md` §1, §2), so it was reported for a decision, not applied.
   It was asked of coordinator-E (#84 7440309631). The corrected text is recorded in `notes/p2-AO-C1.md` §2,
-  "Correction", pending that OK.
+  "Correction"; coordinator-E OK'd it (#84 7440330124).
 * In the meantime the `_D` lemmas are stated at the corrected form, so they need no redoing:
   * `userTokP γl P t := ∃ u, ⌜P = some u⌝ ∗ tokLogD γl t u`;
   * `tokAttV γl P om tok`, at `userTokP`;
@@ -553,5 +553,5 @@ Group 2 is split. **2a** is the two plain writes. **2b** is `Txn`: its read-only
 **Hypotheses left:**
 * **Server side:** `R1At` (M1/M2), `kvWriteC2.law` (C2's edit), and the member's ties (`hM`, `hk`, `hh`,
   `hr`, `hrb`).
-* **Client side:** `tokAttV` (C1's corrected `userTokAt`, pending OK 7440309631).
+* **Client side:** `tokAttV` (C1's corrected `userTokAt`, OK 7440330124).
 * No entry needed a statement change.
