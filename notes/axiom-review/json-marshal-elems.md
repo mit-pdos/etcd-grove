@@ -220,3 +220,38 @@ Tests added to `models/internal/jsonpkgtest` (a jsongen root `Raw` with a `json.
 `[]*Raw` at element nesting 9999 (the golden, identical to Go's), at 10000 (`TestDispatchMarshalElemsStuck`:
 Go errors, the model is stuck), and `msAppendText`, nil and not (Go `"own"`, the model stuck: not taken,
 no codec). `models/internal/jsonstreamtest/run.sh` passes in both builds.
+
+## CX4 follow-up review (2026-12-05, the JSON model owner's reviewer, not the author)
+
+Branch `json-escapehtml/2026-12-05` at `282009cce7`: `Encode` is stuck when `!enc.escapeHTML`, after a successful
+marshal; `encOkModel` asks `escapeHTML' = true`.
+
+Verdict:
+
+**Survives.** The change makes the model claim less: it removes no Go behaviour, and no proved or translated program reaches it.
+
+- **Placement.** Go's `Encode` (go1.27.3 `v2_stream.go`) has the same shape as the model's: the sticky error, then
+  marshal, then indentation, then `Write`. `SetEscapeHTML` only joins `jsontext.EscapeForHTML(on)` into
+  `enc.opts`. Measured in the real build, with escaping on and off: a depth-10000 element, an invalid `MarshalJSON`
+  output, `NaN` and a `chan` all error in both settings, and nothing is written. A value with `<`, `&` or `>` gives
+  the same error nil-ness and different bytes. With escaping off, Go even rewrites a `MarshalJSON`'s own `<`
+  to `<`, so un-escaping in the model would not have been a simple reversal. Escaping changes bytes, never errors, so
+  "stuck after a successful marshal" excludes exactly the runs that were mis-modelled, plus the runs with no HTML
+  character (lost coverage, not lost soundness). A marshal error, and the sticky write error, still return as Go's do.
+- **Re-enabling.** The check reads the field at `Encode` time. `SetEscapeHTML(true)` after `false` sets it back, and
+  Go's output after off-then-on is byte-identical to a fresh encoder's (measured), so that path stays modelled.
+- **`SetIndent`.** It was already stuck on a non-empty prefix or indent, checked just before. Both settings together
+  are stuck at the first check, and `SetIndent("", "")` with escaping on is unaffected.
+- **Callers.** No caller of `SetEscapeHTML` outside the model and its tests: grep of the `.lean` trees (only
+  `Code/encoding/json.lean`) and of the Go sources (`examples/`, `models/`, `third_party/`, every
+  `.lake/go-src/*` checkout, tests and vendor excluded). `encOkModel`'s new conjunct is produced only by
+  `NewEncoder` (`&Encoder{w: w, escapeHTML: true}`) and consumed and given back unchanged by `Encode_conn` and
+  `Encode_resp`. It sits behind the abstract `EncoderRep` (`encRepModel`), so no client (vr's `Link`, `ToWriter`)
+  sees it, and every statement is unchanged.
+- **Weakening.** Nothing that Go does and the model did correctly is removed. The newly stuck runs either wrote
+  wrong bytes (HTML characters) or are runs no program in the trust base makes.
+- **Tests.** `run.sh` passes in both builds at `282009cce7`: the stream test without `SetEscapeHTML(false)` keeps
+  its golden, and `TestEncodeEscapeHTMLOff` checks the real output unescaped and the model stuck.
+- **Nit (no build was run here).** The three `try wp_auto; try rw [Hesc]; try wp_auto` lines in
+  `Encoder__Encode_{conn,resp}.lean` hide which step takes the new `If`. A wrong step would still fail at the
+  following `wp_bind`, so the gates' build catches it. Explicit steps would read better.
