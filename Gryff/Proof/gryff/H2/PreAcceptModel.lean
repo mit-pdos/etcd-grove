@@ -49,11 +49,6 @@ def paReplyCond (s1 : RState) (m : PreAcceptM) (deps : Deps) (changed : Bool) : 
   (((changed.or (replicaNats.any (fun q => sgt (deps.at q) (s1.committedUpTo.at q)))).or
     (decide (m.replica ≠ m.leaderId))).or (!isInitialBallot m.ballot))
 
-/-- `paS1` changes `crtInstance` only. -/
-theorem paS1_eq (s : RState) (m : PreAcceptM) :
-    paS1 s m = { s with crtInstance := (paS1 s m).crtInstance } := by
-  unfold paS1; split <;> rfl
-
 theorem paS1_len (s : RState) (m : PreAcceptM) :
     (paS1 s m).crtInstance.length = s.crtInstance.length := by
   unfold paS1; split

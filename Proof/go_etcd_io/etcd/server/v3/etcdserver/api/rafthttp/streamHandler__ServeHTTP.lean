@@ -20,7 +20,7 @@ public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Error
 public import Spec.path.Dir
 public import Spec.path.Base
-public import Proof.github_com.Masterminds.semver.v3.Simple
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Perennial.Spec.strings.Split
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
 
@@ -65,7 +65,7 @@ local macro "reply_error" : tactic => `(tactic| (
   · iframe Hw
     simp only [raftHttpNet]
     isplitr
-    · imodintro; iapply raftProto_resp_of <;> decide
+    · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
     isplitr
     · ipureintro; decide
     simp only [http.hdrsReady]
@@ -149,7 +149,8 @@ local macro "stream_rest" : tactic => `(tactic| (
           isplitr
           · imodintro
             iapply raftProto_resp_stream_200 Rh R γk _
-              ⟨Hpath ▸ streamPath_ne_raft _ _, Hpath ▸ streamPath_ne_snap _ _⟩ $$ Hreg
+              ⟨Hpath ▸ streamPath_ne_raft _ _, Hpath ▸ streamPath_ne_snap _ _,
+                Hpath ▸ streamPath_ne_leaseInternal _ _⟩ $$ Hreg
           isplitr
           · ipureintro; decide
           simp only [http.hdrsReady]
@@ -232,6 +233,7 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
     (hZError : zap.Error.spec (GF := GF) (hG := hG)) :
     rafthttp.streamHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro Rh a γd Rs h wi r R γk rd Hhost Hpfx
+  have Hnm : R.path ≠ membersPath := streamPfx_ne_members _ Hpfx
   have Hnp : R.path ≠ probingPath := streamPfx_ne_probing _ Hpfx
   iintro #Hpkg #Hh #HR #Hreq Htk Hbody Hw Hhd %hfl HRs
   iunfold streamHandlerOk at Hh
@@ -262,21 +264,15 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
     wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
     · simp only [raftHttpNet]
       isplitr
-      · imodintro; iapply raftProto_resp_of <;> decide
+      · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
       isplitr
       · ipureintro; decide
       simp only [http.hdrsReady]
       iexists _; iframe; ipureintro; exact ⟨Hver, Hrok⟩
     (try wp_auto)
     iframe HRs; unfold http.handlerDone; ileft; iexists _, _; iexact Hw
-  -- a `GET`: a stream request
-  ihave Hsr := raftProto_req_stream Rh R γk $$ Hreq
-  ihave #Hsr := Hsr $$ %(And.intro Hif Hpfx)
-  iunfold streamReq at Hsr
-  icases Hsr with ⟨%c, #Hreg, %Hsq⟩
-  obtain ⟨γw, ty, rid⟩ := c
-  obtain ⟨Hpath, Hrmem, Hrne, Hrurls⟩ := Hsq
-  simp only at Hpath Hrmem Hrne Hrurls
+  -- a `GET`: the stream request's facts once the header check has passed (renewhttp-fix, 2026-12-03:
+  -- the protocol's premise is of a request carrying a cluster id)
   ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
   · iPkgInit
   ihave #Hvi : iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗
@@ -285,7 +281,9 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
       globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
       (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
         globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8)) $$ []
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
+      (∃ v5 : github_com.Masterminds.semver.v3.Version,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5)) $$ []
   · iapply isPkgInit_access $$ Hpver
   icases Hvi with ⟨#HVer, -⟩
   (try wp_auto)
@@ -304,7 +302,7 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
     apply verHdrOk_set _ _ _ (by decide)
     right
     rw [http.hdrGet_hdrSet_eq]
-    exact semver.semverValid_simple _ (by decide)
+    decide
   have Hrok : http.respHdrsOk (http.hdrSet (http.hdrSet [] go!"X-Server-Version" go!"3.8.0-alpha.0")
       go!"X-Etcd-Cluster-ID" cs) :=
     respHdrsOk_set_raft _ _ _ (Or.inl rfl)
@@ -316,8 +314,16 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, -, -, -, -, -, #HIV, #HCM, -⟩
   icases Hrv with (%Hrv | ⟨%e, %Hre, #He⟩)
-  · rcases Hrv with rfl | ⟨p, rfl⟩
-    · -- compatible: the stream's type from the path's `Dir`
+  · rcases Hrv with ⟨rfl, Hcid⟩ | ⟨p, rfl⟩
+    · -- compatible: a stream request (it carries the cluster's id)
+      ihave Hsr := raftProto_req_stream Rh R γk $$ Hreq
+      ihave #Hsr := Hsr $$ %(And.intro Hif (And.intro Hpfx (clusterHdrOk_of_check Hview Hcid)))
+      iunfold streamReq at Hsr
+      icases Hsr with ⟨%c, #Hreg, %Hsq⟩
+      obtain ⟨γw, ty, rid⟩ := c
+      obtain ⟨Hpath, Hrmem, Hrne, Hrurls⟩ := Hsq
+      simp only at Hpath Hrmem Hrne Hrurls
+      -- the stream's type from the path's `Dir`
       (try wp_auto)
       wp_apply hDir R.path as %dr %Hdr
       rw [Hpath, streamPath_dir] at Hdr
@@ -364,7 +370,7 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
       wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
       · simp only [raftHttpNet]
         isplitr
-        · imodintro; iapply raftProto_resp_of <;> decide
+        · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
         isplitr
         · ipureintro; decide
         simp only [http.hdrsReady]
@@ -380,7 +386,7 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
       wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
       · simp only [raftHttpNet]
         isplitr
-        · imodintro; iapply raftProto_resp_of <;> decide
+        · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
         isplitr
         · ipureintro; decide
         simp only [http.hdrsReady]

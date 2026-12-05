@@ -6,6 +6,7 @@ written in. Lean-first (no Rocq counterpart).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthViewDist
+public import Proof.go_etcd_io.etcd.client.v3.TxnModelDepth
 
 @[expose] public section
 
@@ -46,6 +47,11 @@ arm admits a leased transaction in the revocable lease mode, `txn.txnPlain … �
 as `KV_PutOn_dist`'s `leaseID = 0 ∨ Γ.kv.lm = .revocable` and the in-process `client.txnUpdAtOn` (`RunAuthLease`'s
 leased transactions; a weaker premise, callers unaffected).
 
+**Narrowed 2026-12-05** (a weakening; ledger `notes/specs-only/ledger.md`, coordinator-E #81 7429198297): the
+transaction is nested within protobuf-go's recursion limit (`txnModelDepth (txnWireOf b.model) ≤ pbRecursionLimit`),
+as `client.client_txn_on`'s `hdp` (the generated client's `kVClient.Txn.spec` premise: the restated `TxnRequest`
+model's send carries `marshals`, whose depth part Go's `Marshal` does not check).
+
 **Widened to nested transactions** (F7 S11, 2026-11-26; ledger `notes/specs-only/ledger.md`, review
 `notes/axiom-review/f7-txn-nested-review.md`): no `TxnModel.plain b.model` (a read-only transaction is flat anyway,
 `txnReadonly_plain`), and the write arm takes `client.txnUpdAtOn`'s condition, `txnNestOk` added: a writing
@@ -83,7 +89,7 @@ abbrev Txn_CommitOn_dist.spec : Prop :=
               (Γ.kv.lm = .revocable ∧ txnPlainL (txnWireOf b.model))) ∧
             txnNoZeroEnd (txnWireOf b.model) ∧ txnNestOk (txnWireOf b.model)⌝ ∗
           writeAuD Γ.kv (principalOf cfg) (.txn (txnWireOf b.model)) L₀ Q)) ∗
-      ⌜txnSizeOk (txnWireOf b.model)⌝ }}
+      ⌜txnSizeOk (txnWireOf b.model) ∧ txnModelDepth (txnWireOf b.model) ≤ EtcdPb.pbRecursionLimit⌝ }}
     (App (Val (txn_ptr @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))
       (Val #()))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗

@@ -65,7 +65,7 @@ theorem rafthttp.pipeline.post.wp_proof
   wp_apply hNewBuffer d bs $$ [$Hd] as %bf Hbf
   (try wp_auto)
   wp_apply hCreate lg u go!"/raft" _ (.fixed bs) _ urls uvs lid cid Hlgnn Hu.1 rfl Hturls.fit $$ [Hbf $Huvs]
-    as %req ⟨%hdrs, Hreq, Hstr, %Hfrom⟩
+    as %req ⟨%hdrs, Hreq, Hstr, %Hfrom, %Hcl⟩
   · rw [http.bodyHas_fixed]; iexact Hbf
   wp_apply (chan.wp_make2 (V := Unit) (W64 1))
   · ipureintro; exact ⟨by decide, by decide⟩
@@ -162,7 +162,7 @@ theorem rafthttp.pipeline.post.wp_proof
       (.fixed bs) $$ []
   · ipureintro
     simp only [raftHttpNet, raftProto, snapStreamed]
-    exact fun h => absurd h.2 (by decide)
+    exact fun h => absurd h.2.1 (by decide)
   wp_apply HRT $$ [$Hreq $Hstr $Hrbg $Hso $Htk $Hpa $Hpr]
     as %resp %rerr ⟨Hreq, Hres⟩
   (try wp_auto)
@@ -189,7 +189,7 @@ theorem rafthttp.pipeline.post.wp_proof
   | nil => exact absurd rfl Hrdnn
   | ok ri =>
   wp_auto
-  wp_apply hReadAll (raftHttpNet Rh) _ _ γk rst $$ [$Hrr] as %bsl %berr ⟨%bbs, Hbsl, Hrr, #HberrS⟩
+  wp_apply hReadAll (raftHttpNet Rh) _ _ γk rst $$ [$Hrr] as %bsl %berr ⟨%bbs, Hbsl, Hrr, #HberrS, _⟩
   cases berr with
   | ok bei =>
     -- the read failed
@@ -209,7 +209,7 @@ theorem rafthttp.pipeline.post.wp_proof
     ipureintro; exact Hrdnn
   -- the member's response is never a `403` (the protocol)
   icases Hrw with ⟨%w, %Hst, -⟩
-  have Hst' : rst ≠ W64 403 := Hst.1 (Or.inl trivial)
+  have Hst' : rst ≠ W64 403 := Hst.1 (Or.inl rfl)
   iunfold postErr at Hcerr
   icases Hcerr with ⟨#HcerrS, (%Hcn | ⟨%H403, -⟩ | ⟨%e, %He, #Hne⟩)⟩
   · -- `nil`

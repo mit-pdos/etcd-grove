@@ -41,14 +41,6 @@ theorem render_addr (k : Nat) (hk : k < model.nR) :
       _root_.Perennial.fmt.decimalPad_zero]
   rw [e]; exact portAddr_fmt hk
 
-theorem bval_true {P : Prop} [Decidable P] (h : (#(decide P) : val) = #true) : P :=
-  of_decide_eq_true (GoGlobalContext.intoVal_inj_bool h)
-
-theorem bval_false {P : Prop} [Decidable P] (h : ¬ (#(decide P) : val) = #true) : ¬ P :=
-  fun hp => h (by rw [decide_eq_true hp])
-
-theorem bval_ff : decide ((#false : val) = #false) = true := decide_eq_true rfl
-
 theorem list_set_snoc {A : Type} (l : List A) (x y : A) (n : Nat) (h : n = l.length) :
     (l ++ [x]).set n y = l ++ [y] := by
   subst h; simp

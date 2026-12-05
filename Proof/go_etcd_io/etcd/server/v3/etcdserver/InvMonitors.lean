@@ -61,7 +61,7 @@ uint64(s.MemberID())`, `server.go:1828-1853`; `s.memberID` is set at `NewServer`
 after) and the version is not above the server's (`semverAtMostServer`: `monitorClusterVersions`
 proposes `Major.Minor.0` of the members' minimum, the local member's among them, or `3.0.0`). Their
 kinds are plain (`putgetKind_cluster`). -/
-def monitorReq (lid : w64) (rq : apply.IRRModel) : Prop :=
+def monitorReq [GooseExts] (lid : w64) (rq : apply.IRRModel) : Prop :=
   (apply.needAdminPermission rq = false ∧ apply.noSideEffect rq = false ∧
     (apply.dispatchKind rq = .clusterMemberAttrSet ∨
       (apply.dispatchKind rq = .clusterVersionSet ∧
@@ -70,7 +70,7 @@ def monitorReq (lid : w64) (rq : apply.IRRModel) : Prop :=
     ∀ v, rq.clusterVersionSet = some v → apply.semverAtMostServer v
 
 /-- A monitor's request has a good shape. -/
-theorem rqShape_of_monitorReq (lid : w64) (rq : apply.IRRModel) (h : monitorReq lid rq) :
+theorem rqShape_of_monitorReq [GooseExts] (lid : w64) (rq : apply.IRRModel) (h : monitorReq lid rq) :
     rqShape .none rq := by
   obtain ⟨⟨-, -, hk⟩, -, hsv⟩ := h
   refine ⟨fun on => ?_, fun log _ => ?_⟩

@@ -119,7 +119,7 @@ theorem wp_fs_stepO (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPan
   iintro #Hinv HF
   iapply wp_extStep o v Φ hv
   iintro %h %σ %g Hheap Hl -
-  icases (os_local_ctx_eq σ).mp $$ Hl with Hl
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
   unfold osInv
@@ -140,6 +140,7 @@ theorem wp_fs_stepO (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPan
   inext
   iintro %e' %h' %σ' %g' %Hst -
   have Hst := fsStepV_of_ne hM (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ Hst)
+    (by rintro rfl; obtain ⟨_, _, _, hx, -, -⟩ := Hex; simp [IsFsStep] at hx)
   imod Hcont $$ %e' %h' %σ' %Hst with ⟨%Γb', %Γm', %Γf', %Γt', Hw, Hn, Hof, Hwp⟩
   unfold osWorld
   icases Hw with ⟨%Hwc', HAb, HAm, HAf, HAt, Htok, Hcells, Hheap⟩
@@ -151,6 +152,8 @@ theorem wp_fs_stepO (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPan
   iframe Hheap Hwp
   isplitl [HAb HAm HAf HAt Htok Hv Hn Hof Hlk]
   · iapply (os_local_ctx_eq σ').mpr
+    isplitl []
+    · ipureintro; first | exact HenvL | (rw [fsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (‹FsStepV _ _ _ _ _ _ _ _ _›).1]; exact HenvL)
     unfold osCtx osCtxF
     iframe Hn Hof Hlk
     iexists Γb', Γm', Γf', Γt'
@@ -164,7 +167,7 @@ theorem filesSame_delOfd (st : OsState) (fd : w64) : FilesSame st (st.delOfd fd)
   ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 theorem treeFrame_delOfd (st : OsState) (fd : w64) : TreeFrame st (st.delOfd fd) :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ => Iff.rfl, fun _ h => Or.inl h⟩
+  ⟨rfl, rfl, rfl, fun _ h => h, rfl, rfl, rfl, fun _ => Iff.rfl, fun _ h => Or.inl h⟩
 
 theorem ofdDisj_delOfd {st : OsState} (h : OfdDisj st) (fd : w64) : OfdDisj (st.delOfd fd) := by
   intro fd' ho

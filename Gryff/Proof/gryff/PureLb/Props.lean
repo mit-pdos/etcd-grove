@@ -79,19 +79,6 @@ theorem propIn_of_inst {s X : RState} (h : PFlow s X) {q i : w32} {c : Copy} {lb
 theorem cin_none {s : RState} {c : Copy} (h : c.lb = none) : CIn s c := by
   intro lb hlb; rw [h] at hlb; cases hlb
 
-theorem cin_of {s X : RState} (h : PFlow s X) {q i : w32} {c0 : Copy} (hc : X.inst q i = some c0)
-    {c : Copy} (hlb : ∀ lb, c.lb = some lb → ∃ lb0, c0.lb = some lb0 ∧
-      lb.clientProposals = lb0.clientProposals) : CIn s c := by
-  intro lb h1 p hp
-  obtain ⟨lb0, h2, h3⟩ := hlb lb h1
-  rw [h3] at hp
-  exact propIn_of_inst h hc h2 hp
-
-theorem cin_of' {s X : RState} (h : PFlow s X) {q i : w32} {c0 : Copy} (hc : X.inst q i = some c0)
-    {lb0 : LB} (hlb0 : c0.lb = some lb0) {c : Copy}
-    (hlb : ∀ lb, c.lb = some lb → lb.clientProposals = lb0.clientProposals) : CIn s c :=
-  cin_of h hc (fun lb h1 => ⟨lb0, hlb0, hlb lb h1⟩)
-
 theorem updateConflicts_inst' (s : RState) (cmds : List Cmd) (q i sq : w32) :
     (updateConflicts s cmds q i sq).inst = s.inst ∧
       (updateConflicts s cmds q i sq).proposeQ = s.proposeQ := by
@@ -118,12 +105,6 @@ theorem cin_same {s X : RState} (h : PFlow s X) {q i : w32} {c0 : Copy}
   intro lb h1 p hp
   rw [hlb] at h1
   exact propIn_of_inst h hc h1 hp
-
-theorem cin_lit {s : RState} {c : Copy} {L : List Proposal} (hL : ∀ p ∈ L, PropIn s p)
-    (hlb : ∀ lb, c.lb = some lb → lb.clientProposals = L) : CIn s c := by
-  intro lb h1 p hp
-  rw [hlb lb h1] at hp
-  exact hL p hp
 
 theorem props_of_inst {s X : RState} (h : PFlow s X) {q i : w32} {c0 : Copy}
     (hc : X.inst q i = some c0) {lb0 : LB} (hlb0 : c0.lb = some lb0) :

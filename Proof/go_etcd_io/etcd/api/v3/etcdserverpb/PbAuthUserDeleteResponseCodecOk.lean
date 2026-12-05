@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `authUserDeleteRespFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `authUserDeleteRespDecodeC_enc`, the decoded size bound `authUserDeleteRespDecodeC_size`
-(`PbAuthUserDeleteResponseWire.lean`). Closed in `PbAuthUserDeleteResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbAuthUserDeleteResponseWire.lean`). Closed in `PbAuthUserDeleteResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -216,8 +216,8 @@ theorem pbAuthUserDeleteRespC_ownedOk
     pbAuthUserDeleteRespO_ownCFresh, pbAuthUserDeleteRespO_anyC, pbEncC_pbAuthUserDeleteRespC]
   try dsimp only [pbAuthUserDeleteRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthUserDeleteRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthUserDeleteRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthUserDeleteResponse) : IProp GF) ⊢ authUserDeleteRespAny l

@@ -708,11 +708,12 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · rw [← hγ]; iexact Hrst
   -- (wal-link L3) the WAL's files at its directory, (P2) the data directory's dedicated one (`srvFiles`' form)
   -- (P8, 2026-11-25) as the image takes them (`srvFilesC`: the WAL's files without the synced mark)
-  ihave Hw := walFilesAt_walFilesC _ _ _ _ _ _ Hidx Hcl Hcm $$ Hw
+  -- (AR-10 graceful rows, step 4, 2026-12-03) nothing purged (`walFilesRT`: `walFilesAt`'s `d.cut = 0`)
+  ihave Hw := walFilesAt_walFilesRT _ _ _ _ _ Hidx Hcl Hcm $$ Hw
   -- (AR-10 graceful rows, 2026-12-03) named at the raft wrapper's WAL area, where the stop's slot keeps the
   -- area's share
   ihave Hw : iprop(∃ cid : w64, ⌜C.rn.wal.h.toWalA.dir = srvWalDirOf dd⌝ ∗
-      walFilesC C.rn.wal.h.toWalA C.rn.id cid σ Hsw true) $$ [Hw]
+      walFilesRT C.rn.wal.h.toWalA C.rn.id cid σ Hsw) $$ [Hw]
   · iexists cidw
     isplitr
     · ipureintro; exact hwd
@@ -732,10 +733,10 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- (row 3, 2026-11-28) the files at their history
   -- (item 3, 2026-11-28) with the history's dangling snapshot records valid (`rnWalClosedW`'s)
   -- (AR-10 graceful rows, 2026-12-03) at the WAL's area, with the area's share (the stop's slot's)
-  ihave Hfc : iprop(∃ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd C.rn.id σ Hs D a ∗
+  ihave Hfc : iprop(∃ (Hs : WalHist) (a : WalA GF), srvFilesRTA dd C.rn.id σ Hs D a ∗
     (∃ qp, walAreaHeld a qp) ∗ walDanglingValid C.rn.node.cl (C.rn.node.snapLoc C.rn.id) Hs)
     $$ [Hw Hfh Hwarea]
-  · iexists Hsw, C.rn.wal.h.toWalA; iframe Hdang Hwarea; iunfold srvFilesCHA; iframe Hw Hfh
+  · iexists Hsw, C.rn.wal.h.toWalA; iframe Hdang Hwarea; iunfold srvFilesRTA; iframe Hw Hfh
   -- the image
   imodintro
   iapply HΦ
@@ -795,7 +796,9 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
         iframe Hsv
         ileft; ipureintro; omega
   isplitr
-  · rw [show (fun j : w64 => monoNatLbOwn (GF := GF) γm (uint.nat j + 1)) = snapRmM γm from rfl]
+  · -- (F1 option 2, 2026-12-04) a graceful stop's handle: the open one
+    iright
+    rw [show (fun j : w64 => monoNatLbOwn (GF := GF) γm (uint.nat j + 1)) = snapRmM γm from rfl]
     first | (rw [hddo]; iexact Hsdinv) | (rw [← hddo]; iexact Hsdinv)
   iexact Hγm
 

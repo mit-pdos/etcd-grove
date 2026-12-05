@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `putRespFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `putRespDecodeC_enc`, the decoded size bound `putRespDecodeC_size`
-(`PbPutResponseWire.lean`). Closed in `PbPutResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbPutResponseWire.lean`). Closed in `PbPutResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -225,8 +225,8 @@ theorem pbPutRespC_ownedOk
     pbPutRespO_ownCFresh, pbPutRespO_anyC, pbEncC_pbPutRespC]
   try dsimp only [pbPutRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : PutRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : PutRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.PutResponse) : IProp GF) ⊢ putRespAny l

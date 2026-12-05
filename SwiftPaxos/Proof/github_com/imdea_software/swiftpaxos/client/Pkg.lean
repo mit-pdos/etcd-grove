@@ -34,17 +34,9 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Net Dsv
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
-/-- The node ghost's claim invariant's namespace. -/
-def client.ghostInitN : Namespace := ndot nroot "swiftpaxos.client.ghostInit"
-
 section defs
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-
-/-- The node ghost `g`, unclaimed: its prophecy `p`'s ownership, its mutex at its zero value. -/
-def client.ghostUnclaimed (g : Loc) (p : proph_id) : IProp GF :=
-  iprop(∃ pvs : List val, proph p pvs ∗
-    structFieldRef client.Ghost go!"mu" g ↦ (zero_val sync.Mutex))
 
 /-- **The client package's state** (see the file header): nothing. -/
 def client.pkgSt : IProp GF := iprop(True)

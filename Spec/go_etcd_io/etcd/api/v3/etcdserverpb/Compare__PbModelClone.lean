@@ -1,7 +1,7 @@
 /-
 `(*etcdserverpb.Compare).PbModelClone()` (#37 S4.3, by the S4.1 recipe; `proto.Clone`): a nil receiver returned as is;
 a frozen one (`cmpRoC`) merged into a new `Compare{}`, which then holds exactly its content, owned
-(`cmpOwnC`). Lean-first.
+(`cmpDecC`: owned, its empty `bytes` fields nil). Lean-first.
 -/
 module
 
@@ -30,7 +30,7 @@ abbrev Compare.PbModelClone.spec : Prop :=
   {{ (i : GoInterface), RET #i;
       if l = null then ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.Compare.ty) #l⌝
       else ∃ l' : Loc, ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.Compare.ty) #l'⌝ ∗
-        cmpOwnC l' c }}
+        cmpDecC l' c }}
 
 end spec
 

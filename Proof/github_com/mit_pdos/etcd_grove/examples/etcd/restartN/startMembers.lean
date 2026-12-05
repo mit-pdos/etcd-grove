@@ -42,12 +42,12 @@ private theorem pre_split (N : Nat) (ms : List GMember) (ps : List w64) (bootLog
           memberBoot x.2.γ ctxs x.2.ρ x.2.E Φs x.2.id ∗ netHttpOk γn x.2.id ∗
           memberFreshRes x.1.Name' {} γn) ∗
         ([∗list] x ∈ xs, http.httpAddrFree x.1.Peer') ∗
-        ([∗list] x ∈ xs, http.httpProtoOwn x.1.Peer' (raftProto (netRh γn))) := by
+        ([∗list] x ∈ xs, http.httpProtoAtG x.1.Peer' (raftProto (netRh γn))) := by
   refine (BigSepL.bigSepL_mono_of_forall (Ψ := fun _ x =>
     iprop((bootPremiseF (peersFree ms) N ps bootLog ctxs dir token x.1.Name' (urlsN ms x.1) x.2.id ∗
           memberBoot x.2.γ ctxs x.2.ρ x.2.E Φs x.2.id ∗ netHttpOk γn x.2.id ∗
           memberFreshRes x.1.Name' {} γn) ∗
-        (http.httpAddrFree x.1.Peer' ∗ http.httpProtoOwn x.1.Peer' (raftProto (netRh γn))))) ?_).trans ?_
+        (http.httpAddrFree x.1.Peer' ∗ http.httpProtoAtG x.1.Peer' (raftProto (netRh γn))))) ?_).trans ?_
   · intro k x
     iintro Hx
     iunfold memberPreU at Hx
@@ -71,7 +71,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
     (wp_newMember : newMember.spec (GF := GF) (hG := hG)) :
     startMembers.spec (GF := GF) (hG := hG) := by
   intro N msl lg xs ps bootLog ctxs dir Φs γn ThB RcB RcN HwbN Hbl Hγnd Hdok Hbc
-    Hnd Hutf HnL HaF Hx Haf Hbuq Hdbo
+    Hnd Hutf HnL HaF Hx Haf Hbuq Hdbo Hmux
   wp_start as ⟨#Hlg, Htok, #Hms, #Hcc, Hpre⟩
   ihave %Hmsl := ownSlice_len $$ Hms
   (try wp_auto)
@@ -274,7 +274,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
       ihave Hfree : ([∗list] x ∈ xs, http.httpAddrFree x.1.Peer') $$ [Hfree]
       · rw [← peersFree_eq]; iexact Hfree
       ihave Hown : ([∗list] x ∈ xs,
-          http.httpAddrFree x.1.Peer' ∗ http.httpProtoOwn x.1.Peer' (raftProto (netRh γn))) $$ [Hfree Hown]
+          http.httpAddrFree x.1.Peer' ∗ http.httpProtoAtG x.1.Peer' (raftProto (netRh γn))) $$ [Hfree Hown]
       · iapply BigSepL.bigSepL_sep_eqv.2; iframe
       -- the third loop: the members served and started in order
       ihave HK : (∃ (j : w64) (mv : GMember) (jv : w64) (zs : List (Loc × Loc)),
@@ -285,7 +285,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
           "Hblt" ∷ ([∗list] s; x ∈ ss.drop (sint.nat j); xs.drop (sint.nat j),
             memberBuilt s x.2.ρ x.2.E lg γn x.2.id N false ∗ srvDataDir s (memberDataDir x.1.Name')) ∗
           "Hown" ∷ ([∗list] x ∈ xs.drop (sint.nat j),
-            http.httpAddrFree x.1.Peer' ∗ http.httpProtoOwn x.1.Peer' (raftProto (netRh γn))) ∗
+            http.httpAddrFree x.1.Peer' ∗ http.httpProtoAtG x.1.Peer' (raftProto (netRh γn))) ∗
           "Htok" ∷ threadTok ∗
           "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z msl.len ∧ zs.length = sint.nat j ∧
             zs.map (·.1) = ss.take (sint.nat j)⌝ : IProp GF)
@@ -342,7 +342,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
           rw [netRh_owner]
           exact netOwner_of_mem γn.dir (by rw [Hγnd]; exact Hdok.2.1) _ _ (by rw [Hγnd]; exact h5)
         -- `newMember(srvs[j], m.Name, cluster[m.Name], m.Peer, m.Client)`
-        wp_apply (wp_newMember N s xj.1.Name' xj.1.Peer' xj.1.Client' sl xj.2.ρ xj.2.E lg γn xj.2.id
+        wp_apply (wp_newMember N s xj.1.Name' xj.1.Peer' xj.1.Client' sl xj.2.ρ xj.2.E lg γn xj.2.id Hmux
             hown) $$ [Htok Hmb Ha Ho] as %mm %err Hr
         · iframe; iframe #
         icases Hr with (⟨%Herr, Htok⟩ | ⟨%Herr, %γS, Hup, Hrec⟩)

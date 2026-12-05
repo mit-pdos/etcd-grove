@@ -24,7 +24,7 @@ Two layers:
    receipts and one thread more.
 2. `robust_of_dist_crash_adequacy_fs`: the list also has the Linux file extension, at any semantics with
    `FsSemOk` (`fs_semantics`, `etcdFsSem := fsSemWithS etcdSQ (fun _ _ => True)`, ...), and its crash
-   resources split (`HC`) into the file extension's at some crash premise `Q` (`osCrashStart Q`: the
+   resources split (`HC`) into the file extension's at some crash premise `Q` (`osLocalCrashStart Q`: the
    crash interpretation `fs_crash_interp` has `Q := True`, `fs_crash_interpS SQ Q` has `Q`) and the rest
    `X L L'` (the other extensions'). A crashing machine's generation then gets, after a crash, the
    cells' invariant of the new generation, the file system's crash rest (`crashRest Q`) and `X`
@@ -89,6 +89,21 @@ theorem hasExt_localStart [GooseExts] [GooseSemantics] [GooseInterp] {X : GooseE
   rw [ExtInterp.localStart_cast hX.interp_eq'] at H
   exact H
 
+/-- **The environment a machine is launched with, out of its start resources** (#80): with the Linux
+extension in the list, the local start resources say the generation's environment (`Fs.gooseOsGS`'s
+`env`, which `Fs.fsEnv` reads) is the machine's initial one (`Fs.osLocalStart`); the resources are kept. -/
+theorem localStart_fsEnv [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt]
+    [HasExt Fs.fsExt] {GF : BundledGFunctors} [L : GooseLocalGS GF] (w : ExtsLocalState exts) :
+    extsLocalStart (GF := GF) w ⊢
+      ⌜(Fs.gooseOsGS (L := L)).env = (extLocal Fs.fsExt w).env⌝ ∗ extsLocalStart (GF := GF) w := by
+  have H0 : extsLocalStart (GF := GF) (L := L) w ⊢
+      Fs.osLocalStart (Fs.gooseOsGS (L := L)) (extLocal Fs.fsExt w) :=
+    hasExt_localStart (X := Fs.fsExt) w
+  have H1 : extsLocalStart (GF := GF) (L := L) w ⊢
+      ⌜(Fs.gooseOsGS (L := L)).env = (extLocal Fs.fsExt w).env⌝ :=
+    H0.trans (by unfold Fs.osLocalStart; exact sep_elim_left)
+  exact (and_intro H1 .rfl).trans persistent_and_sep_mp
+
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ## Layer 1: any list of extensions with the net extension and a crash interpretation -/
@@ -105,9 +120,8 @@ thread bound one more), from `P L` and its main thread's token, it returns `#()`
 after a crash of its machine `P` holds again of the next generation `L'`, from `L`'s `crashed`, the
 extensions' crash resources (`extsCrashStart L L'`), `L'`'s empty package state and a later credit. -/
 def CrashBootWpE [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (lo bound : Nat) (e : Expr)
-    (env : GoString → GoString)
     (P : GooseLocalGS GF → IProp GF) : Prop :=
-  ∀ L : GooseLocalGS GF, L.goose_go_local_context = lctx → L.goose_env = env →
+  ∀ L : GooseLocalGS GF, L.goose_go_local_context = lctx →
     lo ≤ receiptBound GF → receiptBound GF ≤ bound →
     @ThreadGS.threadBound GF L.goose_threadGS = receiptBound GF + 1 →
     letI : HeapGS .hasLC GF := ⟨G, L⟩
@@ -121,7 +135,7 @@ def CrashBootWpE [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (lo bound
 def crashPreE [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (lo bound : Nat)
     (crashing : List (Expr × state)) (i : Nat) (L : GooseLocalGS GF) : IProp GF :=
   iprop(∃ Q : GooseLocalGS GF → IProp GF,
-    ⌜∀ m : Expr × state, crashing[i]? = some m → CrashBootWpE lo bound m.1 m.2.env Q⌝ ∗ Q L)
+    ⌜∀ m : Expr × state, crashing[i]? = some m → CrashBootWpE lo bound m.1 Q⌝ ∗ Q L)
 
 /-- A crashing machine's first start in `goose_dist_mixed_crash_adequacy` (`nodeStart`, at `N + 1`
 threads and `N` receipts): from the client's start of `Q` (every `L` of the statement's Go context, its
@@ -130,7 +144,7 @@ every generation. -/
 theorem nodeStart_of_crashBootE [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF]
     (lo bound N : Nat) (hN : receiptBound GF = N) (crashing : List (Expr × state)) (i : Nat)
     (m : Expr × state) (hm : crashing[i]? = some m) (hf : Fresh lctx m.2)
-    (Q : GooseLocalGS GF → IProp GF) (HQ : CrashBootWpE lo bound m.1 m.2.env Q) :
+    (Q : GooseLocalGS GF → IProp GF) (HQ : CrashBootWpE lo bound m.1 Q) :
     (∀ L : GooseLocalGS GF, ⌜L.goose_go_local_context = lctx⌝ -∗
         ⌜@ThreadGS.threadBound GF L.goose_threadGS = receiptBound GF + 1⌝ -∗
         extsLocalStart (L := L) m.2.world -∗ ownGoState (hG := L.goose_go_stateGS) ∅
@@ -138,7 +152,7 @@ theorem nodeStart_of_crashBootE [lctx : GoLocalContext] [G : GooseGlobalGS .hasL
       nodeStart (N + 1) m.2 (crashPreE lo bound crashing i) := by
   unfold nodeStart
   rw [hf.2.1]
-  iintro H %L %hT %hL %_ Hls Hgs
+  iintro H %L %hT %hL Hls Hgs
   imod H $$ %L %(hL.trans hf.1) %(by omega) Hls Hgs with HQL
   imodintro
   unfold crashPreE
@@ -172,7 +186,7 @@ theorem robust_of_dist_crash_adequacy [lctx : GoLocalContext] (addrs : List GoSt
       ⊢ ([∗list] a ∈ addrs, addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS GF → IProp GF) (Ps : Nat → IProp GF),
           ⌜∀ (i : Nat) (m : Expr × state), crashing[i]? = some m →
-            CrashBootWpE lo bound m.1 m.2.env (Pc i)⌝ ∗
+            CrashBootWpE lo bound m.1 (Pc i)⌝ ∗
           ⌜∀ (j : Nat) (m : Expr × state), stable[j]? = some m →
             DistBootWpSL lo bound m.1 m.2 (Ps j)⌝ ∗
           ([∗list] i ↦ m ∈ crashing, ∀ L : GooseLocalGS GF,
@@ -216,13 +230,13 @@ theorem robust_of_dist_crash_adequacy [lctx : GoLocalContext] (addrs : List GoSt
       exact nodeWp_of_distBootSL lo bound (max (n + 1) lo) HN (by omega) (by omega) m.1 m.2 (Ps k)
         (hfresh m (hfst k m hm)) (HPs k m hm)
   · -- every generation of a crashing machine: its WP, and its next precondition
-    intro hG HN HT k e' σ' Hes Hlctx Henv
+    intro hG HN HT k e' σ' Hes Hlctx
     obtain ⟨G, L⟩ := hG
     have hL : L.goose_go_local_context = lctx :=
       Hlctx.trans (hfresh (e', σ') (hfc k _ Hes)).1
     unfold crashPreE
     iintro ⟨%Q, %HQ, HQL⟩ Htok
-    imod HQ (e', σ') Hes L hL Henv (by omega) (by omega) (by omega) $$ HQL Htok with ⟨Hwp, Hcr⟩
+    imod HQ (e', σ') Hes L hL (by omega) (by omega) (by omega) $$ HQL Htok with ⟨Hwp, Hcr⟩
     imodintro
     iframe Hwp
     iintro %L' Hcrd Hcs Hgs Hlc
@@ -240,9 +254,8 @@ is the statement's `threads`, and the receipt bound ranges up to `bound` alone. 
 
 /-- `CrashBootWpE` with the thread bound fixed (`threadBound = T`, `Robust`'s separate thread bound). -/
 def CrashBootWpET [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (T lo bound : Nat) (e : Expr)
-    (env : GoString → GoString)
     (P : GooseLocalGS GF → IProp GF) : Prop :=
-  ∀ L : GooseLocalGS GF, L.goose_go_local_context = lctx → L.goose_env = env →
+  ∀ L : GooseLocalGS GF, L.goose_go_local_context = lctx →
     lo ≤ receiptBound GF → receiptBound GF ≤ bound →
     @ThreadGS.threadBound GF L.goose_threadGS = T →
     letI : HeapGS .hasLC GF := ⟨G, L⟩
@@ -254,13 +267,13 @@ def CrashBootWpET [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (T lo bo
 def crashPreET [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF] (T lo bound : Nat)
     (crashing : List (Expr × state)) (i : Nat) (L : GooseLocalGS GF) : IProp GF :=
   iprop(∃ Q : GooseLocalGS GF → IProp GF,
-    ⌜∀ m : Expr × state, crashing[i]? = some m → CrashBootWpET T lo bound m.1 m.2.env Q⌝ ∗ Q L)
+    ⌜∀ m : Expr × state, crashing[i]? = some m → CrashBootWpET T lo bound m.1 Q⌝ ∗ Q L)
 
 /-- `nodeStart_of_crashBootE` at the thread bound `T`. -/
 theorem nodeStart_of_crashBootET [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF]
     (T lo bound : Nat) (crashing : List (Expr × state)) (i : Nat)
     (m : Expr × state) (hm : crashing[i]? = some m) (hf : Fresh lctx m.2)
-    (Q : GooseLocalGS GF → IProp GF) (HQ : CrashBootWpET T lo bound m.1 m.2.env Q) :
+    (Q : GooseLocalGS GF → IProp GF) (HQ : CrashBootWpET T lo bound m.1 Q) :
     (∀ L : GooseLocalGS GF, ⌜L.goose_go_local_context = lctx⌝ -∗
         ⌜@ThreadGS.threadBound GF L.goose_threadGS = T⌝ -∗
         extsLocalStart (L := L) m.2.world -∗ ownGoState (hG := L.goose_go_stateGS) ∅
@@ -268,7 +281,7 @@ theorem nodeStart_of_crashBootET [lctx : GoLocalContext] [G : GooseGlobalGS .has
       nodeStart T m.2 (crashPreET T lo bound crashing i) := by
   unfold nodeStart
   rw [hf.2.1]
-  iintro H %L %hT %hL %_ Hls Hgs
+  iintro H %L %hT %hL Hls Hgs
   imod H $$ %L %(hL.trans hf.1) %hT Hls Hgs with HQL
   imodintro
   unfold crashPreET
@@ -295,7 +308,7 @@ theorem robust_of_dist_crash_adequacyT [lctx : GoLocalContext] (addrs : List GoS
       ⊢ ([∗list] a ∈ addrs, addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS GF → IProp GF) (Ps : Nat → IProp GF),
           ⌜∀ (i : Nat) (m : Expr × state), crashing[i]? = some m →
-            CrashBootWpET threads lo bound m.1 m.2.env (Pc i)⌝ ∗
+            CrashBootWpET threads lo bound m.1 (Pc i)⌝ ∗
           ⌜∀ (j : Nat) (m : Expr × state), stable[j]? = some m →
             DistBootWpSLT threads lo bound m.1 m.2 (Ps j)⌝ ∗
           ([∗list] i ↦ m ∈ crashing, ∀ L : GooseLocalGS GF,
@@ -333,13 +346,13 @@ theorem robust_of_dist_crash_adequacyT [lctx : GoLocalContext] (addrs : List GoS
       exact nodeWp_of_distBootSLT threads lo bound (max (n + 1) lo) HN (by omega) (by omega) m.1 m.2
         (Ps k) (hfresh m (hfst k m hm)) (HPs k m hm)
   · -- every generation of a crashing machine: its WP, and its next precondition
-    intro hG HN HT k e' σ' Hes Hlctx Henv
+    intro hG HN HT k e' σ' Hes Hlctx
     obtain ⟨G, L⟩ := hG
     have hL : L.goose_go_local_context = lctx :=
       Hlctx.trans (hfresh (e', σ') (hfc k _ Hes)).1
     unfold crashPreET
     iintro ⟨%Q, %HQ, HQL⟩ Htok
-    imod HQ (e', σ') Hes L hL Henv (by omega) (by omega) HT $$ HQL Htok with ⟨Hwp, Hcr⟩
+    imod HQ (e', σ') Hes L hL (by omega) (by omega) HT $$ HQL Htok with ⟨Hwp, Hcr⟩
     imodintro
     iframe Hwp
     iintro %L' Hcrd Hcs Hgs Hlc
@@ -368,18 +381,23 @@ def fsStartResG [G : GooseGlobalGS .hasLC GF] (L : GooseLocalGS GF) (st : Fs.OsS
     ([∗map] i ↦ f ∈ st.fs.files, Fs.osFileStart (L := L) i f) ∗
     Fs.osShared (L := L) st.fs.roots (st.fs.treeDur, []))
 
-/-- The local start resources of the list give `fsStartResG`, for files as on disk (`FsInit`). -/
+/-- The local start resources of the list give `fsStartResG`, for files as on disk (`FsInit`), and the
+environment the machine is launched with (`Fs.osLocalStart`). -/
 theorem fsStartResG_of_localStart [G : GooseGlobalGS .hasLC GF] (L : GooseLocalGS GF)
     (w : ExtsLocalState exts) (h : Fs.FsInit (extLocal Fs.fsExt w)) :
-    ⊢ extsLocalStart (GF := GF) (L := L) w ={⊤}=∗ fsStartResG L (extLocal Fs.fsExt w) := by
+    ⊢ extsLocalStart (GF := GF) (L := L) w ={⊤}=∗
+      ⌜(Fs.gooseOsGS (L := L)).env = (extLocal Fs.fsExt w).env⌝ ∗
+      fsStartResG L (extLocal Fs.fsExt w) := by
   have hdisk : ∀ i f, (extLocal Fs.fsExt w).fs.files !! i = some f →
       ∃ img sz, f = Fs.OsFile.ofDisk img sz := fun i f hf =>
     let ⟨img, sz, _, e⟩ := (h.2.2.2.2.2.2.1 i f hf).2; ⟨img, sz, e⟩
   have H0 : extsLocalStart (GF := GF) (L := L) w ⊢
-      Fs.osStart (Fs.gooseOsGS (L := L)) (extLocal Fs.fsExt w) :=
+      Fs.osLocalStart (Fs.gooseOsGS (L := L)) (extLocal Fs.fsExt w) :=
     hasExt_localStart (X := Fs.fsExt) w
   iintro Hs
   icases H0 $$ Hs with Hs
+  unfold Fs.osLocalStart
+  icases Hs with ⟨%Henv, Hs⟩
   unfold Fs.osStart Fs.osStartF Fs.treeStart Fs.bytesMap Fs.metaMap
   icases Hs with ⟨⟨Hb, Hm, Hv⟩, Hd⟩
   ihave Hfs := Fs.start_files (Fs.gooseOsGS (L := L)) hdisk $$ [Hb Hm]
@@ -389,6 +407,8 @@ theorem fsStartResG_of_localStart [G : GooseGlobalGS .hasLC GF] (L : GooseLocalG
   imodintro
   unfold fsStartResG
   iframe Hinv Hsh
+  isplitl []
+  · ipureintro; exact Henv
   iapply BigSepM.bigSepM_mono (fun {i f} _ =>
     (Fs.fileStart_eq (L := L) i f).1) $$ Hfs
 
@@ -396,12 +416,14 @@ theorem fsStartResG_of_localStart [G : GooseGlobalGS .hasLC GF] (L : GooseLocalG
 extension's crash resources at the crash premise `Q` and the other extensions' `X`: as `CrashBootWpE`,
 with, after a crash, in place of the raw crash resources, `L'`'s invariant of the mapped cells, the file
 system's crash rest (the restart's files and tree, `Fs.crashRest Q`, for some new history `V'`) and
-`X L L'` (`NetFsBridge.lean`'s `CrashBootWp` is `Q := True`, `X` dropped, no bounds). -/
+`X L L'` (`NetFsBridge.lean`'s `CrashBootWp` is `Q := True`, `X` dropped, no bounds), in a generation
+whose environment (the Linux extension's, `Fs.gooseOsGS`'s `env`) is `env`: the machine's initial one, which
+the bridge carries across crashes (`Fs.osLocalStart`, `Fs.osLocalCrashStart`). -/
 def CrashBootWpG [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF]
     (Q : Fs.OsState → Fs.OsState → Prop) (X : GooseLocalGS GF → GooseLocalGS GF → IProp GF)
     (lo bound : Nat) (e : Expr)
     (env : GoString → GoString) (P : GooseLocalGS GF → IProp GF) : Prop :=
-  ∀ L : GooseLocalGS GF, L.goose_go_local_context = lctx → L.goose_env = env →
+  ∀ L : GooseLocalGS GF, L.goose_go_local_context = lctx → (Fs.gooseOsGS (L := L)).env = env →
     lo ≤ receiptBound GF → receiptBound GF ≤ bound →
     @ThreadGS.threadBound GF L.goose_threadGS = receiptBound GF + 1 →
     letI : HeapGS .hasLC GF := ⟨G, L⟩
@@ -415,20 +437,25 @@ def CrashBootWpG [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF]
 theorem crashBootWpE_of_G [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF]
     (Q : Fs.OsState → Fs.OsState → Prop) (X : GooseLocalGS GF → GooseLocalGS GF → IProp GF)
     (HC : ∀ L L' : GooseLocalGS GF, extsCrashStart L L' ⊢
-      Fs.osCrashStart Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗ X L L')
+      Fs.osLocalCrashStart Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗ X L L')
     (lo bound : Nat) (e : Expr) (P : GooseLocalGS GF → IProp GF)
-    (env : GoString → GoString) (H : CrashBootWpG Q X lo bound e env P) : CrashBootWpE lo bound e env P := by
-  intro L hL hE h1 h2 h3
-  iintro HP Htok
+    (env : GoString → GoString) (H : CrashBootWpG Q X lo bound e env P) :
+    CrashBootWpE lo bound e (fun L => iprop(⌜(Fs.gooseOsGS (L := L)).env = env⌝ ∗ P L)) := by
+  intro L hL h1 h2 h3
+  iintro ⟨%hE, HP⟩ Htok
   imod H L hL hE h1 h2 h3 $$ HP Htok with ⟨Hwp, Hcr⟩
   imodintro
   iframe Hwp
   iintro %L' Hcrd Hcs Hgs Hlc
   icases HC L L' $$ Hcs with ⟨Hcs, HX⟩
-  unfold Fs.osCrashStart
-  icases Hcs with ⟨Hv, %V', Hr⟩
+  unfold Fs.osLocalCrashStart Fs.osCrashStart
+  icases Hcs with ⟨%hE', Hv, %V', Hr⟩
   imod Fs.osInv_alloc (L := L') ⊤ $$ Hv with #Hinv
-  iapply Hcr $$ %L' %V' Hcrd Hinv Hr HX Hgs Hlc
+  imod Hcr $$ %L' %V' Hcrd Hinv Hr HX Hgs Hlc with HP
+  imodintro
+  simp only []
+  iframe HP
+  ipureintro; rw [hE']; exact hE
 
 /-- **A stable machine's boot program `e`, from the local state `σ`, is safe from `P`**, from the file
 start resources (`fsStartResG`), no package initialized and its main thread's token, with the bounds of
@@ -447,11 +474,11 @@ theorem distBootWpSL_of_stableBootG [lctx : GoLocalContext] [G : GooseGlobalGS .
     (lo bound : Nat) (e : Expr) (σ : state) (P : IProp GF)
     (hfs : Fs.FsInit (extLocal Fs.fsExt σ.world)) (H : StableBootWpG lo bound e σ P) :
     DistBootWpSL lo bound e σ P := by
-  intro hG hGG hL hE h1 h2 h3
+  intro hG hGG hL h1 h2 h3
   obtain ⟨G', L⟩ := hG
   cases hGG
   iintro HP Hls Hgs Htok
-  imod fsStartResG_of_localStart L σ.world hfs $$ Hls with Hr
+  imod fsStartResG_of_localStart L σ.world hfs $$ Hls with ⟨-, Hr⟩
   iapply H L hL h1 h2 h3 $$ HP Hr Hgs Htok
 
 /-- **Distributed crash adequacy as `Robust`, with the Linux file extension** (see the file header;
@@ -470,7 +497,7 @@ gives `Robust crashing stable g threads bound`, for any thread bound. -/
 theorem robust_of_dist_crash_adequacy_fs [lctx : GoLocalContext] (Q : Fs.OsState → Fs.OsState → Prop)
     (X : GooseLocalGS GF → GooseLocalGS GF → IProp GF)
     (HC : ∀ L L' : GooseLocalGS GF, extsCrashStart L L' ⊢
-      Fs.osCrashStart Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗ X L L')
+      Fs.osLocalCrashStart Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗ X L L')
     (addrs : List GoString) (crashing stable : List (Expr × state)) (g : GlobalState)
     (threads bound lo : Nat) (hlo : lo ≤ bound)
     (Hnd : addrs.Nodup) (Hok : ∀ a ∈ addrs, addrOk a = true)
@@ -482,7 +509,7 @@ theorem robust_of_dist_crash_adequacy_fs [lctx : GoLocalContext] (Q : Fs.OsState
       ⊢ ([∗list] a ∈ addrs, addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS GF → IProp GF) (Ps : Nat → IProp GF),
           ⌜∀ (i : Nat) (m : Expr × state), crashing[i]? = some m →
-            CrashBootWpG Q X lo bound m.1 m.2.env (Pc i)⌝ ∗
+            CrashBootWpG Q X lo bound m.1 (extLocal Fs.fsExt m.2.world).env (Pc i)⌝ ∗
           ⌜∀ (j : Nat) (m : Expr × state), stable[j]? = some m →
             DistBootWpSL lo bound m.1 m.2 (Ps j)⌝ ∗
           ([∗list] i ↦ m ∈ crashing, ∀ L : GooseLocalGS GF,
@@ -500,26 +527,41 @@ theorem robust_of_dist_crash_adequacy_fs [lctx : GoLocalContext] (Q : Fs.OsState
   iintro Hs
   imod Hstart h1 h2 $$ Hs with ⟨%Pc, %Ps, %HPc, %HPs, Hc, Hst⟩
   imodintro
-  iexists Pc, Ps
+  -- the environment of machine `i`'s generations: its initial state's (`Fs.osLocalStart`, kept by
+  -- every crash, `Fs.osLocalCrashStart`)
+  let envOf : Nat → GoString → GoString := fun i =>
+    match crashing[i]? with
+    | some m => (extLocal Fs.fsExt m.2.world).env
+    | none => fun k => k
+  have henvOf : ∀ i m, crashing[i]? = some m → envOf i = (extLocal Fs.fsExt m.2.world).env :=
+    fun i m hm => by simp only [envOf, hm]
+  iexists (fun i L => iprop(⌜(Fs.gooseOsGS (L := L)).env = envOf i⌝ ∗ Pc i L)), Ps
   iframe Hst
   isplitr
   · ipureintro
-    exact fun i m hm => crashBootWpE_of_G Q X HC lo bound m.1 (Pc i) m.2.env (HPc i m hm)
+    intro i m hm
+    have H := crashBootWpE_of_G Q X HC lo bound m.1 (Pc i) _ (HPc i m hm)
+    rw [← henvOf i m hm] at H
+    exact H
   isplitr
   · ipureintro
     exact HPs
   iapply BigSepL.bigSepL_mono ?_ $$ Hc
   intro k m hm
   iintro H %L %hL %hT Hls Hgs
-  imod fsStartResG_of_localStart L m.2.world (Hfs m (List.mem_of_getElem? hm)) $$ Hls with Hr
-  iapply H $$ %L %hL %hT Hr Hgs
+  imod fsStartResG_of_localStart L m.2.world (Hfs m (List.mem_of_getElem? hm)) $$ Hls with ⟨%hE, Hr⟩
+  imod H $$ %L %hL %hT Hr Hgs with HP
+  imodintro
+  simp only []
+  iframe HP
+  ipureintro; rw [henvOf k m hm]; exact hE
 
 /-- `CrashBootWpG` with the thread bound fixed (`threadBound = T`, `Robust`'s separate thread bound). -/
 def CrashBootWpGT [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF]
     (Q : Fs.OsState → Fs.OsState → Prop) (X : GooseLocalGS GF → GooseLocalGS GF → IProp GF)
     (T lo bound : Nat) (e : Expr)
     (env : GoString → GoString) (P : GooseLocalGS GF → IProp GF) : Prop :=
-  ∀ L : GooseLocalGS GF, L.goose_go_local_context = lctx → L.goose_env = env →
+  ∀ L : GooseLocalGS GF, L.goose_go_local_context = lctx → (Fs.gooseOsGS (L := L)).env = env →
     lo ≤ receiptBound GF → receiptBound GF ≤ bound →
     @ThreadGS.threadBound GF L.goose_threadGS = T →
     letI : HeapGS .hasLC GF := ⟨G, L⟩
@@ -533,20 +575,25 @@ def CrashBootWpGT [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF]
 theorem crashBootWpET_of_GT [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF]
     (Q : Fs.OsState → Fs.OsState → Prop) (X : GooseLocalGS GF → GooseLocalGS GF → IProp GF)
     (HC : ∀ L L' : GooseLocalGS GF, extsCrashStart L L' ⊢
-      Fs.osCrashStart Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗ X L L')
+      Fs.osLocalCrashStart Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗ X L L')
     (T lo bound : Nat) (e : Expr) (P : GooseLocalGS GF → IProp GF)
-    (env : GoString → GoString) (H : CrashBootWpGT Q X T lo bound e env P) : CrashBootWpET T lo bound e env P := by
-  intro L hL hE h1 h2 h3
-  iintro HP Htok
+    (env : GoString → GoString) (H : CrashBootWpGT Q X T lo bound e env P) :
+    CrashBootWpET T lo bound e (fun L => iprop(⌜(Fs.gooseOsGS (L := L)).env = env⌝ ∗ P L)) := by
+  intro L hL h1 h2 h3
+  iintro ⟨%hE, HP⟩ Htok
   imod H L hL hE h1 h2 h3 $$ HP Htok with ⟨Hwp, Hcr⟩
   imodintro
   iframe Hwp
   iintro %L' Hcrd Hcs Hgs Hlc
   icases HC L L' $$ Hcs with ⟨Hcs, HX⟩
-  unfold Fs.osCrashStart
-  icases Hcs with ⟨Hv, %V', Hr⟩
+  unfold Fs.osLocalCrashStart Fs.osCrashStart
+  icases Hcs with ⟨%hE', Hv, %V', Hr⟩
   imod Fs.osInv_alloc (L := L') ⊤ $$ Hv with #Hinv
-  iapply Hcr $$ %L' %V' Hcrd Hinv Hr HX Hgs Hlc
+  imod Hcr $$ %L' %V' Hcrd Hinv Hr HX Hgs Hlc with HP
+  imodintro
+  simp only []
+  iframe HP
+  ipureintro; rw [hE']; exact hE
 
 /-- **Distributed crash adequacy as `Robust`, with the Linux file extension and `Robust`'s thread
 bound** (`robust_of_dist_crash_adequacyT` with the file extension's resources unpacked, as
@@ -556,7 +603,7 @@ their first generation from `fsStartResG` at `threadBound = threads`, the stable
 theorem robust_of_dist_crash_adequacy_fsT [lctx : GoLocalContext] (Q : Fs.OsState → Fs.OsState → Prop)
     (X : GooseLocalGS GF → GooseLocalGS GF → IProp GF)
     (HC : ∀ L L' : GooseLocalGS GF, extsCrashStart L L' ⊢
-      Fs.osCrashStart Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗ X L L')
+      Fs.osLocalCrashStart Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗ X L L')
     (addrs : List GoString) (crashing stable : List (Expr × state)) (g : GlobalState)
     (threads bound lo : Nat) (hlo : lo ≤ bound)
     (Hnd : addrs.Nodup) (Hok : ∀ a ∈ addrs, addrOk a = true)
@@ -568,7 +615,7 @@ theorem robust_of_dist_crash_adequacy_fsT [lctx : GoLocalContext] (Q : Fs.OsStat
       ⊢ ([∗list] a ∈ addrs, addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS GF → IProp GF) (Ps : Nat → IProp GF),
           ⌜∀ (i : Nat) (m : Expr × state), crashing[i]? = some m →
-            CrashBootWpGT Q X threads lo bound m.1 m.2.env (Pc i)⌝ ∗
+            CrashBootWpGT Q X threads lo bound m.1 (extLocal Fs.fsExt m.2.world).env (Pc i)⌝ ∗
           ⌜∀ (j : Nat) (m : Expr × state), stable[j]? = some m →
             DistBootWpSLT threads lo bound m.1 m.2 (Ps j)⌝ ∗
           ([∗list] i ↦ m ∈ crashing, ∀ L : GooseLocalGS GF,
@@ -586,19 +633,34 @@ theorem robust_of_dist_crash_adequacy_fsT [lctx : GoLocalContext] (Q : Fs.OsStat
   iintro Hs
   imod Hstart h1 h2 $$ Hs with ⟨%Pc, %Ps, %HPc, %HPs, Hc, Hst⟩
   imodintro
-  iexists Pc, Ps
+  -- the environment of machine `i`'s generations: its initial state's (`Fs.osLocalStart`, kept by
+  -- every crash, `Fs.osLocalCrashStart`)
+  let envOf : Nat → GoString → GoString := fun i =>
+    match crashing[i]? with
+    | some m => (extLocal Fs.fsExt m.2.world).env
+    | none => fun k => k
+  have henvOf : ∀ i m, crashing[i]? = some m → envOf i = (extLocal Fs.fsExt m.2.world).env :=
+    fun i m hm => by simp only [envOf, hm]
+  iexists (fun i L => iprop(⌜(Fs.gooseOsGS (L := L)).env = envOf i⌝ ∗ Pc i L)), Ps
   iframe Hst
   isplitr
   · ipureintro
-    exact fun i m hm => crashBootWpET_of_GT Q X HC threads lo bound m.1 (Pc i) m.2.env (HPc i m hm)
+    intro i m hm
+    have H := crashBootWpET_of_GT Q X HC threads lo bound m.1 (Pc i) _ (HPc i m hm)
+    rw [← henvOf i m hm] at H
+    exact H
   isplitr
   · ipureintro
     exact HPs
   iapply BigSepL.bigSepL_mono ?_ $$ Hc
   intro k m hm
   iintro H %L %hL %hT Hls Hgs
-  imod fsStartResG_of_localStart L m.2.world (Hfs m (List.mem_of_getElem? hm)) $$ Hls with Hr
-  iapply H $$ %L %hL %hT Hr Hgs
+  imod fsStartResG_of_localStart L m.2.world (Hfs m (List.mem_of_getElem? hm)) $$ Hls with ⟨%hE, Hr⟩
+  imod H $$ %L %hL %hT Hr Hgs with HP
+  imodintro
+  simp only []
+  iframe HP
+  ipureintro; rw [henvOf k m hm]; exact hE
 
 end adequacyFs
 

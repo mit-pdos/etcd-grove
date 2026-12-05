@@ -89,11 +89,12 @@ theorem RawNode.Step.spec_of_abs : RawNode.Step.spec_of_abs.law (GF := GF) (hG :
   ipureintro; exact Ht
 
 theorem RawNode.Advance.spec_of_abs : RawNode.Advance.spec_of_abs.law (GF := GF) (hG := hG) := by
-  intro Habs γ rn id rs rd H1 H2 H3
+  intro Habs γ rn id rs rd H1 H2 Hb H3
   wp_start_folded as H
   iNamed H
   icases ownRawNode_at γ rn id rs $$ Hrn with ⟨%ps, %qs, %ip, Hrn⟩
-  wp_apply Habs none (fun _ h => by cases h) γ rn id rs ps qs ip rd H1 H2 H3 (fun _ h => by cases h)
+  wp_apply Habs none (fun _ h => by cases h) γ rn id rs ps qs ip rd H1 H2 (fun _ => Hb) H3
+    (fun _ h => by cases h)
     $$ [$Hrn $Hret $HA1 $Hbw]
     as %t %ca %ps' %ip' ⟨Hrn, %Ht1, %Ht2, %Hca, %Hca2, -⟩
   ihave Hrn := ownRawNodeAt_ownRawNode _ _ _ _ _ _ _ none rfl $$ Hrn

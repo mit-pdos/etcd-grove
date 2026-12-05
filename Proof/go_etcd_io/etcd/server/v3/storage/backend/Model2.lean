@@ -53,7 +53,12 @@ buckets, `mvcc.restBuckets`: the lessor's, the auth store's, the alarm store's a
 membership's, which the apply thread alone writes). And (the backend-compaction stage, question 4,
 2026-10-29) the values the compaction keys (`fkKey`) may be written with (`FV`: mvcc's revision
 values, `mvcc.metaRevVal`), which a put of one needs (`UnsafePut`'s premise) and which the backend
-tracks when its data at creation had only such values (`fkV`). -/
+tracks when its data at creation had only such values (`fkV`). And (the backend-model predicate
+stage, 2026-12-05) the keys a safe-range bucket may hold (`KV`: mvcc's `bucketKeyOk`, which
+`store.hashByRev`'s walk decodes), tracked with them (under `fkV`), and the values a hook's own key
+may hold (`HV`, by key: etcd's consistent index and term are 8 bytes, which
+`UnsafeDetectSchemaVersion` decodes), tracked when the data at creation had only such values
+(`hvV`, a bit of its own: mvcc's image says nothing of the hook's keys). -/
 structure BParams where
   BT : GMap GoString w64
   HB : GoString → Bool
@@ -63,6 +68,8 @@ structure BParams where
   hookMax : Nat
   limit : w64
   FV : GoString → Prop := fun _ => True
+  KV : GoString → Prop := fun _ => True
+  HV : GoString → GoString → Prop := fun _ _ => True
 
 /-- The parameters are sane: bucket ids distinct, the limit positive and small enough that the
 buffers do not overflow (`bufBound`), the hook's puts few, the safe-range buckets not the hook's. -/
@@ -609,33 +616,77 @@ def fkAbsSt (P : BParams) (st : BSess) : Prop :=
 def fkInit (D : Data) : Nat := by
   classical exact if fkAbsD D then 0 else 1
 
-/-- bbolt's data holds only well-formed values (`P.FV`) at the compaction keys. -/
-def fkWfD (P : BParams) (D : Data) : Prop := ∀ n k v, fkKey n k → dget D n k = some v → P.FV v
+/-! ### Well-formed entries (question 4, 2026-10-29; generalized by the backend-model predicate
+stage, 2026-12-05): a predicate `E n k v` of every entry, of bbolt's data, a buffer, a readers'
+state and the batch state. -/
 
-/-- A buffer's buckets' entries at a compaction key hold well-formed values. -/
-def fkWfB (P : BParams) (B : GMap w64 (List Ent)) : Prop :=
-  ∀ n k i, fkKey n k → P.BT.lookup n = some i → ∀ e ∈ bkOf B i, e.1 = k → P.FV e.2
+/-- bbolt's data's entries all satisfy `E`. -/
+def entWfD (E : GoString → GoString → GoString → Prop) (D : Data) : Prop :=
+  ∀ n k v, dget D n k = some v → E n k v
 
-/-- A readers' state holds only well-formed values at the compaction keys. -/
-def fkWfRv (P : BParams) (rv : RView) : Prop := fkWfD P rv.1 ∧ fkWfB P rv.2.bks
+/-- A buffer's buckets' entries (through the table) all satisfy `E`. -/
+def entWfB (P : BParams) (E : GoString → GoString → GoString → Prop) (B : GMap w64 (List Ent)) :
+    Prop :=
+  ∀ n i, P.BT.lookup n = some i → ∀ e ∈ bkOf B i, E n e.1 e.2
 
-/-- The batch state holds only well-formed values at the compaction keys. -/
-def fkWfSt (P : BParams) (st : BSess) : Prop :=
-  fkWfRv P (st.C, st.R) ∧ fkWfD P st.S ∧ fkWfB P st.W.bks
+/-- A readers' state's entries all satisfy `E`: its committed data's and its read buffer's. -/
+def entWfRv (P : BParams) (E : GoString → GoString → GoString → Prop) (rv : RView) : Prop :=
+  entWfD E rv.1 ∧ entWfB P E rv.2.bks
 
-/-- **What the compaction keys' flag `f` and well-formedness bit `w` say of a batch state**
-(question 4, 2026-10-29): at `f = 0` no compaction key, with `w` only well-formed values. -/
-def fkOk (P : BParams) (f : Nat) (w : Bool) (st : BSess) : Prop :=
-  (f = 0 → fkAbsSt P st) ∧ (w = true → fkWfSt P st)
+/-- The batch state's entries all satisfy `E`: the readers' state's, the writer's contents', the
+write buffer's. -/
+def entWfSt (P : BParams) (E : GoString → GoString → GoString → Prop) (st : BSess) : Prop :=
+  entWfRv P E (st.C, st.R) ∧ entWfD E st.S ∧ entWfB P E st.W.bks
+
+/-- **A well-formed entry under the bit `fkV`**: at a compaction key, a well-formed value (`P.FV`);
+in a safe-range bucket, a well-formed key (`P.KV`, 2026-12-05). -/
+def fkEnt (P : BParams) (n k v : GoString) : Prop :=
+  (fkKey n k → P.FV v) ∧ (P.SB n = true → P.KV k)
+
+/-- **A well-formed entry under the bit `hvV`** (2026-12-05): at a hook's own key, a well-formed
+value (`P.HV`). -/
+def hvEnt (P : BParams) (n k v : GoString) : Prop := P.hk n k = true → P.HV k v
+
+/-- bbolt's data holds only well-formed entries (`fkEnt`). -/
+def fkWfD (P : BParams) (D : Data) : Prop := entWfD (fkEnt P) D
+
+/-- A buffer holds only well-formed entries (`fkEnt`). -/
+def fkWfB (P : BParams) (B : GMap w64 (List Ent)) : Prop := entWfB P (fkEnt P) B
+
+/-- A readers' state holds only well-formed entries (`fkEnt`). -/
+def fkWfRv (P : BParams) (rv : RView) : Prop := entWfRv P (fkEnt P) rv
+
+/-- The batch state holds only well-formed entries (`fkEnt`). -/
+def fkWfSt (P : BParams) (st : BSess) : Prop := entWfSt P (fkEnt P) st
+
+/-- bbolt's data holds only well-formed hook values (`hvEnt`). -/
+def hvWfD (P : BParams) (D : Data) : Prop := entWfD (hvEnt P) D
+
+/-- A readers' state holds only well-formed hook values (`hvEnt`). -/
+def hvWfRv (P : BParams) (rv : RView) : Prop := entWfRv P (hvEnt P) rv
+
+/-- The batch state holds only well-formed hook values (`hvEnt`). -/
+def hvWfSt (P : BParams) (st : BSess) : Prop := entWfSt P (hvEnt P) st
+
+/-- **What the compaction keys' flag `f` and the well-formedness bits `w` say of a batch state**
+(question 4, 2026-10-29): at `f = 0` no compaction key; with `w.1` only well-formed entries
+(`fkEnt`), with `w.2` (2026-12-05) only well-formed hook values (`hvEnt`). -/
+def fkOk (P : BParams) (f : Nat) (w : Bool × Bool) (st : BSess) : Prop :=
+  (f = 0 → fkAbsSt P st) ∧ (w.1 = true → fkWfSt P st) ∧ (w.2 = true → hvWfSt P st)
 
 /-- The same of a readers' state. -/
-def fkOkRv (P : BParams) (f : Nat) (w : Bool) (rv : RView) : Prop :=
-  (f = 0 → fkAbsRv P rv) ∧ (w = true → fkWfRv P rv)
+def fkOkRv (P : BParams) (f : Nat) (w : Bool × Bool) (rv : RView) : Prop :=
+  (f = 0 → fkAbsRv P rv) ∧ (w.1 = true → fkWfRv P rv) ∧ (w.2 = true → hvWfRv P rv)
 
-/-- The well-formedness bit over bbolt's data `D` at creation: whether its compaction keys hold
-only well-formed values. -/
+/-- The well-formedness bit over bbolt's data `D` at creation: whether its entries are well
+formed (`fkEnt`). -/
 def fkWInit (P : BParams) (D : Data) : Bool := by
   classical exact decide (fkWfD P D)
+
+/-- The hook values' well-formedness bit over bbolt's data `D` at creation (2026-12-05): whether
+its hook values are well formed (`hvEnt`). -/
+def hvWInit (P : BParams) (D : Data) : Bool := by
+  classical exact decide (hvWfD P D)
 
 /-! ### The compaction keys' values at the open (items 27/29 of the M2 storage plan, 2026-10-30) -/
 
@@ -664,8 +715,9 @@ def fkValSt (P : BParams) (v : FkVals) (st : BSess) : Prop :=
   fkValD v st.C ∧ fkAbsB P st.R.bks ∧ fkValD v st.S ∧ fkAbsB P st.W.bks
 
 /-- **The compaction keys' ghost value** (`γ.fkv`, discarded at allocation): the well-formedness
-bit, and the flag's value and the keys' values at the open. -/
-abbrev FkG := Bool × Nat × FkVals
+bits (`fkEnt`'s, and since 2026-12-05 `hvEnt`'s), and the flag's value and the keys' values at the
+open. -/
+abbrev FkG := (Bool × Bool) × Nat × FkVals
 
 /-- **What the flag `f` and the ghost value `g` say of a batch state**: `fkOk` (the flag at `0`,
 no key; the bit, well-formed values), and the open's records clause: the flag never below its

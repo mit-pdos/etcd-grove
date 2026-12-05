@@ -67,9 +67,9 @@ theorem backend.batchTxBuffered.UnsafeSeqPut.wp_proof
   ihave Hg := batchGhost_step γ P (st := st) (st' := (st.put bi kb vb true)) rfl rfl rfl
     (pend_succ_nat Hwf Hp) (fun i => put_W_le st bi kb vb true i)
     (hkData_put_other st bi kb vb true Hhk)
-    (rbData_put_other st bi kb vb true Hrb) (fkOkG_put true HP Hhas Hfk) (fkVals_put true Hfk) rfl
-    (trkOk_putS HP Hwf Hhas kb vb true) (fun L _ hd => dlsW_step (dlsS_put true (fun h1 _ => (Hsb h1).2))
-      (dlsOk_put true (fun h1 _ => (Hsb h1).2)) rfl rfl hd)
+    (rbData_put_other st bi kb vb true Hrb) (fkOkG_put true HP Hhas Hfk (fun h => (Hsb h).2.2) (fun h => by rw [Hhk] at h; cases h)) (fkVals_put true Hfk) rfl
+    (trkOk_putS HP Hwf Hhas kb vb true) (fun L _ hd => dlsW_step (dlsS_put true (fun h1 _ => (Hsb h1).2.1))
+      (dlsOk_put true (fun h1 _ => (Hsb h1).2.1)) rfl rfl hd)
     (fun m hm => tkSet_ne _ _ (by rintro rfl; rw [Hrb] at hm; cases hm)) rfl c $$ Hbr' Hg
   iframe Hg
   isplitl

@@ -6,7 +6,7 @@ the single-process closed theorems, retired; restored, narrowed, for them (`etcd
 `Net/`'s, over the net extension, and `netAddrFree a` a definition: `addrClaim a` (axiomatized), the net
 extension's listening token `netLisTok a` and `addrOk a` (`Proof/net/InvNet.lean`). Program start now hands
 out, for each address of `As`, only the two axiomatized rights nothing else produces: `addrClaim a` (where it
-handed out `netAddrFree a`) and `httpProtoFree a`, as before. The listening token is never this axiom's: it
+handed out `netAddrFree a`) (until #84 S3, 2026-12-04, also `httpProtoFree a`). The listening token is never this axiom's: it
 is the net extension's, from its start resources (`extsGlobalStart`, `netStart`), so the axiom and the
 extension hand out disjoint rights. Below, "`netAddrFree a`" handed out by start reads `addrClaim a`.
 
@@ -43,10 +43,11 @@ registering one name of `Ns` registers no other's ID, which is what `MustRegiste
 and was false: two names can share an ID, and the registry refuses the second,
 `notes/axiom-review/prometheus-id-collision.md`.)
 
-(D39a, 2026-10-23) It also receives `httpProtoFree a` for each address of `As`: a purely ghost
-right, the only source of an address's HTTP protocol (`http.reserve`), so each address's protocol
-is fixed once in a run (the model of `http.register`'s D38c: a global ghost map from addresses to
-saved protocols, now set by `reserve`). No Go operation is involved: nothing to check of `e`.
+(D39a, 2026-10-23, to #84 S3, 2026-12-04) It also received `httpProtoFree a` for each address of `As`: a
+purely ghost right, the only source of an address's HTTP protocol (the axiom `http.reserve`). Removed: an
+address's HTTP protocol is now set from the net extension's `addrUnset a` (`http.http_set_proto`), already
+exclusive per address and global, so the axiom hands the WP proof less and claims less (the previous one
+with `httpProtoFree` read as `True`, the reading its satisfiability argument already took).
 (2026-11-03, the WAL's API; sweep repairs 1, W3/W4, 2026-11-07) It also receives `dataDirFresh dd`
 for each data directory of `Ds`, for a program of which `dataDirsAbsent e Ds` holds: the
 directories are one directory each for the whole run and reached only through their strings, absent
@@ -65,13 +66,13 @@ owner's decision, 2026-11-25). The axiom now says nothing about the environment:
 one with `verifyEnvOff` and `envVerifyOffTok` read as `True` (the reading its satisfiability argument
 already took), the other premises and rights unchanged; `ETCD_VERIFY` off is now the pure environment premise `EtcdVerifyOff` of the closed theorems
 (`Proof/go_etcd_io/etcd/client/pkg/v3/verify/Env.lean`), which no start axiom hands out.
-Why it is once only: nothing else produces `nameFree`, `netAddrFree` or `httpProtoFree` (axiomatized
+Why it is once only: nothing else produces `nameFree` or `netAddrFree` (axiomatized
 predicates, `Registry.lean`, `InvNet.lean`; no axiom or definition gives one), so the rights exist
 only where this axiom's premise hands them out: once, to the one WP proof of one execution, under
 the ghost state `goose_init` allocates for it. The axiom is about executions (its conclusion is
 `goose_adequacy`'s), not an entailment: it cannot be applied inside a proof to obtain rights.
 
-Satisfiable whatever the semantics: with `nameFree`, `netAddrFree` and `httpProtoFree` read as `True` (no axiom
+Satisfiable whatever the semantics: with `nameFree` and `netAddrFree` read as `True` (no axiom
 says either is exclusive) and the names-only `MustRegister` and `Listen` as diverging functions,
 the premise is `goose_adequacy`'s premise and the conclusion its conclusion.
 
@@ -160,10 +161,14 @@ behaviour this repository does not verify binds one. (2026-11-14, the network fa
 connect clause reworded after the independent review the same day) Two parts:
 (a) **the world assumption** (the user accepted it, 2026-11-14): no other process connects to an
 address of `As` (a local process can dial `127.0.0.1:p` and send requests,
-`examples/premisefix/foreignconn`). (2026-11-23) Still needed over the net extension: the gRPC and
-HTTP traffic of the programs' models (grpc's `ClientConn`, `http.Transport`) does not go through the
-extension (`Server.Serve`'s axiom, `http.register` rest on `addrClaim` until phase 7's S2/S5), so the extension's
-closed network does not exclude a foreign connection to a gRPC or HTTP listener;
+`examples/premisefix/foreignconn`). (2026-11-23) Still needed over the net extension for gRPC: the gRPC
+traffic of the programs' models (grpc's `ClientConn`) does not go through the extension
+(`Server.Serve`'s axiom rests on `addrClaim` until phase 7's S2/S5), so the extension's closed network does
+not exclude a foreign connection to a gRPC listener. (#84 S3, 2026-12-04) Not for HTTP: an HTTP address's
+protocol is the net extension's (`http.httpProtoAtG`, its net protocols the opaque `httpCliP`/`httpSrvP`),
+so HTTP serving rests on the extension's closed network, at every address a program listens at, as raw net
+code does (the note's open point O-3, accepted by the user and the axiom review of #84 S3); until then
+`http.register` rested on `addrClaim`;
 (b) **what `e` itself does** (a fact of its code, checked against the source): every connection to
 an address of `As` is made by `e`, and its requests are either sent through operations this
 repository verifies or specifies at a trust boundary (clientv3 over grpc's `ClientConn`, rafthttp's
@@ -172,16 +177,19 @@ programs' bridge, `bridge.New`'s spec), or are etcd's own names-only peer reques
 `GET /raft/probing` (`probing.NewProber`, rafthttp `transport.go:146-147`), the version monitor's
 `GET /version` (`cluster_util.go:257`), bootstrap's `GET /members` (`cluster_util.go:81`), and
 leasehttp's forwarded `POST /leases` and `POST /leases/internal` (a follower's `RenewHTTP` and
-`TimeToLiveHTTP` to the leader, `v3_server.go:553,682`), at the pinned etcd. Those reach no handler
-whose protocol needs knowledge: the peer port's handler is
-the `RaftHandler` mux (`EtcdServer.RaftHandler`, `server.go:646`), which routes only `/raft`,
-`/raft/stream/`, `/raft/snapshot` and `/raft/probing` (`transport.go:163-166`), so it answers
-`/version`, `/members`, `/leases` and `/leases/internal` with `404` (`http.mux_handlerOk_spec`),
-and the raft protocol's request knowledge holds of all of them with no premise (`raftProto.req`, `Proof/go_etcd_io/etcd/server/v3/
-etcdserver/api/rafthttp/Stream.lean`: its premises are only on `POST /raft`, `POST
-/raft/snapshot` and `GET`s under `/raft/stream/`); the `GET`s' handler runs get no ticket
-(`http.reqTicketOnce`), and the lease `POST`s' runs, which do (`onceOnly`, a ticket no `RoundTrip`
-minted), reach only the mux's `404`, which takes no ticket. `examples/premisefix/peerreqs` records them in a three-member cluster.
+`TimeToLiveHTTP` to the leader, `v3_server.go:553,682`), at the pinned etcd. The names-only requests may
+reach any handler at any path (their specs take no protocol fact of the host), so every address's HTTP
+protocol (`http.httpProtoAtG`; until 2026-12-04 what `http.reserve` registered) admits them at any path with
+no premise and streams none of them (`http.Proto.namesOnlyOk`, renewhttp-fix, 2026-12-03;
+`notes/axiom-review/renewhttp-anyurl.md`, Go: `examples/axiomcx/renewhttpanyurl/`); the raft protocol does
+because its premises are only of requests carrying `X-Etcd-Cluster-ID`, which none of these sets
+(`raftProto_namesOnlyOk`). (Until #84 S3 this paragraph also claimed that those requests reach no handler
+whose protocol needs knowledge, by the peer port's `RaftHandler` mux: false once any handler may serve an
+HTTP address, and no longer relied on.) The `GET`s' handler runs get no ticket (`http.reqTicketOnce`).
+`examples/premisefix/peerreqs` records them in a three-member cluster. **Known gap** (#84 S3's axiom
+review): grpc's model connects lazily; real grpc sends its preface at `DialContext` (an HTTP/2 `PRI`
+request, to any address it is given, an HTTP one included), #84 7396984288; a grpc-model fidelity bug,
+present before #84 too, to be fixed by #81.
 (b) is what `addrClaim a` stands for (`InvNet.lean`), which program start hands out on its strength.
 The boundaries' closed world (`InvNet.lean`) rests on (a) and (b). (Sweep repairs 1, W5) `As`'s
 strings are
@@ -194,15 +202,14 @@ def addrsUnclaimed [GooseExts] (e : Expr) (As : List GoString) : Prop := ∀ a �
 /-- The rights program start gives (until prom-registry, 2026-11-23, also the right to register each
 name of `Ns`): for each address
 of `As` the program's claim on it (`addrClaim`; until the net swap, 2026-11-22, `netAddrFree`, whose
-listening token is now the net extension's) and the right to fix its HTTP protocol (`httpProtoFree`,
-D39a, 2026-10-23; the address part removed at the swap and restored 2026-11-23 for the single-process
-theorems); and (2026-11-03; sweep repairs 1, W3/W4) each data directory of `Ds` fresh
+listening token is now the net extension's; the address part removed at the swap and restored 2026-11-23 for
+the single-process theorems; until #84 S3, 2026-12-04, also the right to fix its HTTP protocol, `httpProtoFree`,
+D39a, 2026-10-23: gone, the protocol is set from the net extension's `addrUnset a`, `http.http_set_proto`); and (2026-11-03; sweep repairs 1, W3/W4) each data directory of `Ds` fresh
 (`dataDirFresh`; since 2026-11-24 consumed by nothing: `bootstrap` takes `dataAreaFresh`). (Sweep
 repairs 1, B4, to 2026-11-25: also `ETCD_VERIFY` off for the run, the token `envVerifyOff`; now the pure
 premise `EtcdVerifyOff`.) -/
 def startRights {GF : BundledGFunctors} [GooseExts] (As Ds : List GoString) : IProp GF :=
-  iprop(([∗list] a ∈ As, addrClaim a) ∗
-    ([∗list] a ∈ As, httpProtoFree a) ∗ ([∗list] d ∈ Ds, dataDirFresh d))
+  iprop(([∗list] a ∈ As, addrClaim a) ∗ ([∗list] d ∈ Ds, dataDirFresh d))
 
 section adequacy
 variable [GooseExts] [GooseInterp]
@@ -223,9 +230,9 @@ execution; the satisfiability argument of the file header carries over (rights r
 `goose_adequacy_below`, a theorem). The previous statement is `goose_adequacy_start_all`.
 (2026-11-25) Without its `ETCD_VERIFY` part (the premise `hEnv : verifyEnvOff e` and `envVerifyOff`
 in `startRights`): the previous axiom with both read as `True`, so it claims nothing about the
-environment. (env80, 2026-12-02, Perennial `3d7ac3016`) The WP proof is also given the process's environment,
-`hG.goose_localGS.goose_env = σ.env`, as Perennial's `goose_adequacy_below` gives it since the process
-environment (`state.env`): the satisfiability argument is unchanged (rights read as `True`, it is
+environment. (env80, 2026-12-02, Perennial `3d7ac3016`; withdrawn by #80 below) The WP proof was also given the process's
+environment, `hG.goose_localGS.goose_env = σ.env`, as Perennial's `goose_adequacy_below` gave it while the
+environment was core GooseLang's (`state.env`): the satisfiability argument was unchanged (rights read as `True`, it is
 `goose_adequacy_below`). Why the hypothesis is the real one: `σ.env` is the environment the kernel gives
 the process at `execve` (its `envp`, which Go's `os.Getenv` reads through `syscall.Getenv`, modelled by
 the step `GetEnv` on `state.env`), and the ghost `goose_env` the WP proof receives is that same map, fixed
@@ -236,7 +243,13 @@ a restart relaunches with the environment of the first launch (Perennial's `Cras
 harness makes hold by construction: it reads its own environment once per run, at its first start
 (`examples/lib/robust/proc.go`, `runEnv`). That is all the harness establishes: the initial-state assumptions on the
 environment's values (`ETCD_VERIFY`, `GRPC_BINARY_LOG_FILTER` empty) are the deployment's, which the
-drivers' `TestMain` meet by clearing those variables before the first start. -/
+drivers' `TestMain` meet by clearing those variables before the first start. (#84 S3, 2026-12-04) Its
+`startRights` without `httpProtoFree`: the WP proof is handed less, so the axiom claims less (the previous one with
+`httpProtoFree` read as `True`); the satisfiability argument is unchanged. (#80, 2026-12-04) Without the
+hypothesis `hG.goose_localGS.goose_env = σ.env`: the environment left core GooseLang for the Linux
+extension (`Fs.OsState.env`), whose start resources (`Fs.osLocalStart`, inside `extsLocalStart`) now say
+the generation's environment is the initial state's; the WP proof is handed less, so the axiom claims
+less (the previous one with that hypothesis unused). -/
 axiom goose_adequacy_start [hPre : GooseGpreS GF] (N T : Nat)
     (e : Expr) (σ : state) (g : GlobalState) (φ : val → Prop) (hφ : ∀ p, ¬ φ (PanicV p))
     (Hinitg : extsInitgP g.globalWorld) (Hinit : extsInitP σ.world g.globalWorld)
@@ -248,7 +261,6 @@ axiom goose_adequacy_start [hPre : GooseGpreS GF] (N T : Nat)
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
-      hG.goose_localGS.goose_env = σ.env →
       ⊢ extsGlobalStart (GF := GF) g.globalWorld -∗
         extsLocalStart (GF := GF) σ.world -∗
         ownGoState σ.goState.packageState -∗ threadTok -∗ startRights (GF := GF) As Ds ={⊤}=∗
@@ -272,7 +284,6 @@ theorem goose_adequacy_start_all [hPre : GooseGpreS GF] (N T : Nat)
       receiptBound GF = N →
       threadBound GF = T →
       hG.goose_localGS.goose_go_local_context = σ.goState.goLctx →
-      hG.goose_localGS.goose_env = σ.env →
       ⊢ extsGlobalStart (GF := GF) g.globalWorld -∗
         extsLocalStart (GF := GF) σ.world -∗
         ownGoState σ.goState.packageState -∗ threadTok -∗ startRights (GF := GF) As Ds ={⊤}=∗

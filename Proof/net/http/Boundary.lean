@@ -2,8 +2,8 @@
 **The HTTP boundary of rafthttp** (D38 (A), stage 2; `notes/rafthttp-http-boundary.md`, reviewed by
 the user 2026-10-22). Lean-first. Definitions and the statements of the boundary's specs
 (`…_spec : Prop`); the proofs take them as hypotheses, and those they use are trust-boundary
-axioms in `Proof/net/http/Axioms.lean` (stage 4e, 2026-10-23), with the registration of an
-address's protocol (`http.register`).
+axioms in `Proof/net/http/Axioms.lean` (stage 4e, 2026-10-23). The registration of an address's
+protocol is defined here, over the net extension (`httpProtoAtG`, `http_set_proto`; #84 S3, 2026-12-04).
 
 The model (the note's points 1-6):
 * An `HReq` is what a client sends: method, host (the address `http://host` names), path, headers
@@ -23,21 +23,19 @@ The model (the note's points 1-6):
 * (2026-10-23, stage 4e) **An address's protocol is registered once.** `HttpNet` names a protocol
   for every address, but a spec stated for any `H` would let a client and a server of one
   address use different ones. So the protocol a client sends with and the one a server serves
-  with are tied to the address: `http.register` turns the address's listener (`netListenerAt l
-  a`, which carries the claim on `a`'s requests, `addrClaim a`, held once in a run: `net.Listen` consumes it; the
-  address itself may be listened on again after a `Close`, without the claim) into `httpListenerAt l a P`,
-  which `Serve` takes, and `httpProtoAt a P` (persistent), which `RoundTrip` needs of a request's
-  host. Two `httpProtoAt a P` of one address are of the one registration: the facts' model is a
-  global ghost map from addresses to saved protocols, an entry set once. (D39a, 2026-10-23,
-  stage 6a) The entry is set before the listener exists: `http.reserve` turns the address's
-  protocol right (`httpProtoFree a`, from program start) into `httpProtoAt a P` and the right to
-  serve it (`httpProtoOwn a P`), which `register` takes with the listener; a member sends to its
-  peers before they listen. (2026-11-24) Only of an address whose net protocols are net/http's
-  (`httpAddrNet a`, `AddrNet.lean`, set from `netAddrFree a`): from the reservation on raw net code writes
-  nothing at `a` (no raw net server answers a client of `a`, no raw net client writes to `a`'s server; it may
-  still listen, accept and read), and the address's listener is made from `httpAddrFree a`
-  (`net.Listen.specHttp`): `netListenerAt l a`, the Go listener `l` tied to the extension's listener open at
-  `a` (`lisAt`).
+  with are tied to the address. (#84 S3, 2026-12-04, `notes/net-http-multimachine-axioms.md`) The tie
+  is the net extension's per-address registry, shared by every machine of a run: `httpProtoAtG a P`
+  (persistent, global) says `a`'s net protocols are net/http's for `P` (`addrProto a (httpCliP P)
+  (httpSrvP P)`, opaque protocols with no law), set once from the unset address (`http_set_proto`,
+  over `addr_set_proto`, which spends `addrUnset a`). A client needs `httpProtoAt a P` of a request's
+  host (`httpProtoAtG a P` and `proxyOk a`, no proxy in its process); a server's listener
+  `httpListenerAt l a P` is the listener open at `a` (`netListenerOpen`, whose `lisAt` ties the Go
+  value to the extension's listener at `a`) and `httpProtoAtG a P`. Raw net code at `a` writes
+  nothing a client or server of `a` reads (only the empty write meets the opaque protocols). Until
+  then a ghost registry of this repository's own: `http.reserve` (from the exclusive
+  `httpProtoFree a` program start gave, D39a) gave `httpProtoAt a P` (opaque) and the right to serve
+  `httpProtoOwn a P`, and `http.register` turned that and the listener with its claim `addrClaim a`
+  into the opaque `httpListenerAt l a P`: a registry no member of a distributed run could get.
 * (2026-10-23, D38b, the user's choice) **A request is handled at most once**: `RoundTrip` takes a
   fresh exclusive ghost ticket (`reqTicket γk`) and the handler of the request receives it; the
   protocols are indexed by the ticket's name. Go's client never replays a `POST` without an
@@ -49,6 +47,10 @@ The model (the note's points 1-6):
 * (http-boundary-fix, 2026-11-14) **A response's status is a handler's or the server's own**: Go's
   server answers some requests itself (`srvStatuses`: `400`, `417`, `431`, `501`, `505`), and every
   registered protocol admits those answers (`Proto.srvOk`).
+* (renewhttp-fix, 2026-12-03) **Every registered protocol admits etcd's names-only clients' requests**
+  (`Proto.namesOnlyOk`): `leasehttp.RenewHTTP` and the other names-only peer clients may send to any URL,
+  with no protocol fact of its host, so a server's handler is promised `req` of their requests only if
+  every protocol admits them (`namesOnlyReq`; `notes/axiom-review/renewhttp-anyurl.md`).
 * (2026-10-24, D42, rafthttp stage 7b) **A request's body is fixed or streamed.** A fixed body's
   bytes are the request's (`HReq.body`, from `NewRequest`'s reader at its bytes). A streamed body
   is a reader whose bytes the client does not hold (rafthttp's snapshot: the envelope, then the
@@ -85,6 +87,7 @@ public import Perennial.Proof.ProofPrelude
 public import Perennial.Ghost.DGhostVar
 public import Proof.unicode.utf8.Valid
 public import Perennial.Proof.errors.Base
+public import GooseLang.Ext.Fs.World
 
 @[expose] public section
 
@@ -164,13 +167,72 @@ transfer coding it does not support) and `505` (an unsupported protocol version)
 (`404`, `307`) are `mux_handlerOk_spec`'s, a `ServeMux`'s, not the server's. -/
 def srvStatuses : List w64 := [W64 400, W64 417, W64 431, W64 501, W64 505]
 
-/-- **A protocol the server's own answers keep** (http-boundary-fix, 2026-11-14): its `resp`
-admits every status of `srvStatuses` with any bytes, for any request and ticket, and its `rhdr`
-the empty headers (a server-made answer sets only keys of `srvKeys`: `Content-Type`,
-`Connection`). `reserve` asks it of the protocol it registers, so `RoundTrip`'s promise of
-`resp R γk st w` holds of a response no handler made (`examples/premisefix/httpsrvstatus`). -/
+/-- **The answers Go's server stack makes itself, as status and whole body** (T4 of #85, 2026-12-04; go1.27.3
+`net/http`, `examples/axiomcx/srvbody/`, `notes/axiom-review/http-srvbody.md`; approved by coordinator-E for
+Upamanyu, #85 7404301648, 7406929024). `conn.serve` (`server.go:2083-2123`), after the head
+`HTTP/1.1 <st> <text>` with `Content-Type: text/plain; charset=utf-8` and `Connection: close`, writes
+`"431 Request Header Fields Too Large"` (headers over `MaxHeaderBytes`, `errTooLarge`),
+`"Unsupported transfer encoding"` at `501` (a transfer coding it does not support), `"<code> <text>: <reason>"` of
+a `statusError` of `readRequest` (`server.go:1032-1090`: `505` for an unsupported protocol version; `400` for a
+missing or malformed `Host`, an invalid header name or value) and `"400 Bad Request"` for every other request it
+cannot parse; `sendExpectationFailed` (`server.go:2280-2296`) answers an `Expect` other than `100-continue` with
+`417` and an empty body; and `ServeMux.ServeHTTP` answers a request for `*` (`RequestURI = "*"`, as the HTTP/2
+preface `PRI * HTTP/2.0` that `namesOnlyReq` admits) with `400` and an empty body before it routes
+(`server.go:2910-2915`), which `mux_handlerOk_spec` leaves to this list. Not listed, because `Serve_spec`'s server
+never makes them: the TLS listener's `400` (`server.go:1999`; `Serve`'s listener is plain TCP), HTTP/2's own
+answers (a zero `http.Server` serves no unencrypted HTTP/2: the preface reaches the handler), and
+`globalOptionsHandler`'s `200` to `OPTIONS *` (not a status of `srvStatuses`; no spec builds an `OPTIONS` request).
+Every status is one of `srvStatuses` (`srvAnswers_statuses`). -/
+def srvAnswers : List (w64 × GoString) :=
+  [(W64 400, go!"400 Bad Request"),
+   (W64 400, go!"400 Bad Request: missing required Host header"),
+   (W64 400, go!"400 Bad Request: malformed Host header"),
+   (W64 400, go!"400 Bad Request: invalid header name"),
+   (W64 400, go!"400 Bad Request: invalid header value"),
+   (W64 400, go!""),
+   (W64 417, go!""),
+   (W64 431, go!"431 Request Header Fields Too Large"),
+   (W64 501, go!"Unsupported transfer encoding"),
+   (W64 505, go!"505 HTTP Version Not Supported: unsupported protocol version")]
+
+theorem srvAnswers_statuses : ∀ p ∈ srvAnswers, p.1 ∈ srvStatuses := by decide
+
+/-- **A protocol the server's own answers keep** (http-boundary-fix, 2026-11-14; T4 of #85, 2026-12-04: until then
+every body at a status of `srvStatuses`, which admitted a `400` whose body is `[null]`, on which `bootstrap`'s
+`NewClusterFromMembers` panics, `nonissues/etcd-bootstrap-members-null-panic.md`): its `resp` admits every answer of
+`srvAnswers`, for any request and ticket, and its `rhdr` the empty headers (a server-made answer sets only keys of
+`srvKeys`: `Content-Type`, `Connection`). Every address's HTTP protocol has it (`httpProtoAtG`), so `RoundTrip`'s
+promise of `resp R γk st w` holds of a response no handler made (`examples/premisefix/httpsrvstatus`,
+`examples/axiomcx/srvbody/`). -/
 def Proto.srvOk (P : Proto GF) : Prop :=
-  (∀ R γk st w, st ∈ srvStatuses → ⊢ P.resp R γk st w) ∧ ∀ R, P.rhdr R []
+  (∀ R γk st w, (st, w) ∈ srvAnswers → ⊢ P.resp R γk st w) ∧ ∀ R, P.rhdr R []
+
+/-- (renewhttp-fix, 2026-12-03) **The header keys etcd's names-only peer clients set** (canonical):
+`Content-Type` (`leasehttp.RenewHTTP`, `TimeToLiveHTTP`: `application/protobuf`) and `Authorization`
+(`promoteMemberHTTP`, when the gRPC request carries a token). -/
+def namesOnlyHdrKeys : List GoString := [go!"Content-Type", go!"Authorization"]
+
+/-- (renewhttp-fix, 2026-12-03) **A request etcd's names-only peer clients may send to any URL**:
+`leasehttp.RenewHTTP` and `TimeToLiveHTTP` (`POST`, the header `Content-Type: application/protobuf`),
+`promoteMemberHTTP` (`POST`, at most `Authorization`), and the names-only `GET`s (bootstrap's `/members`
+and `/version`, no header), at any host and path, with a fixed body (`notes/axiom-review/renewhttp-anyurl.md`):
+a `POST` or a `GET` whose header keys are among `namesOnlyHdrKeys`. Their specs (`RenewHTTP.spec`,
+`promoteHTTPOk`, the bootstrap contracts) take no protocol fact of the URL's host, so every registered
+protocol must admit these requests (`Proto.namesOnlyOk`). (F2 of #84 S3's axiom review, 2026-12-04, approved by
+coordinator-E, #84 7397025787) Also a `PRI`: real grpc sends the HTTP/2 client preface (`PRI * HTTP/2.0`) at
+`DialContext` to any address it is given, an HTTP one included, which grpc's model (connecting lazily) does not
+model; Go's net/http server hands that request to the handler (`examples/axiomcx/grpcpri/`,
+`notes/axiom-review/grpc-preface-anyaddr.md`), so every protocol must admit it too. -/
+def namesOnlyReq (R : HReq) : Prop :=
+  (R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ ∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys
+
+/-- (renewhttp-fix, 2026-12-03) **A protocol admits the names-only clients' requests** at any path: none
+is streamed (each is sent with a fixed body), and the request knowledge of each holds with no premise.
+Every address's HTTP protocol has it, beside `srvOk` (`httpProtoAtG`; until #84 S3, 2026-12-04, `reserve` asked it): until then `RenewHTTP.spec` let a program
+`POST` to an address whose protocol excluded the request, and `Serve_ok` promised the handler the
+protocol's `req` of it (`examples/axiomcx/renewhttpanyurl/`). -/
+def Proto.namesOnlyOk (P : Proto GF) : Prop :=
+  ∀ R, namesOnlyReq R → ¬ P.streamed R ∧ ∀ γk, ⊢ P.req R γk
 
 /-- **The program's HTTP network**: each address's protocol, fixed for the run. -/
 structure HttpNet (GF : BundledGFunctors) where
@@ -194,27 +256,141 @@ theorem reqTicket_alloc : ⊢ |==> ∃ γk, reqTicket (GF := GF) γk := by
   unfold reqTicket
   iapply dghostVar_alloc
 
-/-! ### Registration (stage 4e; see the file header) -/
+/-! ### Registration (stage 4e; see the file header; #84 S3, 2026-12-04: the net extension's address registry) -/
 
-/-- `httpProtoAt`'s fact, raw (opaque). -/
-opaque httpProtoAtRaw (a : GoString) (P : Proto GF) : IProp GF
+end defs
 
-/-- **The address `a` is served with the protocol `P`** (persistent): what `http.register` gives
-with the address's listener. -/
-def httpProtoAt (a : GoString) (P : Proto GF) : IProp GF := iprop(□ httpProtoAtRaw a P)
+section global
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **What net/http's client writes on a connection to an address whose HTTP protocol is `P`** (opaque, trusted
+text with no law; #84 S3, 2026-12-04: until then the constant `httpNetCliP`, in `AddrNet.lean`). Intended reading:
+HTTP/1.1 requests `R`, each sent by `RoundTrip` with a ticket `γk` and `□ P.req R γk`, a streamed body keeping
+`P.sreq`. Opaque so that no program but net/http's client (`RoundTrip`, an axiom of the HTTP boundary) writes on such
+a connection anything but the empty write: a raw dialer cannot send a request to an HTTP address. A function of `P`,
+so that the address's net protocols, set once (`addr_set_proto`), record its HTTP protocol.
+
+**Soundness obligations** (the axiom review of #84 S3, 2026-12-04: agreement is sound with no injectivity law).
+The intended reading of `httpCliP P` and `httpSrvP P` carries `P`'s request and response knowledge, so a client
+gets `P`'s guarantees only from an address set with that same `P`. No law may equate `httpCliP P` with
+`httpCliP P'` (or `httpSrvP P` with `httpSrvP P'`) for different `P`, `P'`; and no second producer of an address's
+pending-set resource (the net extension's `netPend a ∅`, inside `addrUnset a`) may be added, since setting an
+address's protocols once is what makes its HTTP protocol unique. -/
+opaque httpCliP (P : Proto GF) : Net.Proto GF := fun _ _ => iprop(True)
+
+/-- **What net/http's server writes back on a connection to an address whose HTTP protocol is `P`** (opaque, as
+`httpCliP`; until 2026-12-04 the constant `httpNetSrvP`): responses whose status, headers and bytes meet
+`P.resp`/`P.rhdr`, or the server's own (`srvStatuses`). A raw acceptor at such an address cannot answer a client, so
+the answers a client of the address reads are its HTTP server's (`Serve_ok`). The soundness obligations of
+`httpCliP` hold of it too: its intended reading carries `P`'s response knowledge, no law may equate it for
+different `P`, and no second producer of an address's pending-set resource may be added. -/
+opaque httpSrvP (P : Proto GF) : Net.Proto GF := fun _ _ => iprop(True)
+
+/-- **The address `a`'s HTTP protocol is `P`** (persistent, global: the same predicate on every machine of a run;
+#84 S3, 2026-12-04, `notes/net-http-multimachine-axioms.md` §1.1): `P` admits the server's own answers
+(`Proto.srvOk`) and the names-only clients' requests (`Proto.namesOnlyOk`), and `a`'s net protocols (the net
+extension's `addrProto`, at some registry of the net library) are net/http's for `P`: `httpCliP P` for its dialers,
+`httpSrvP P` for its acceptors. Set once per address (`http_set_proto`, over `addr_set_proto`, which spends `a`'s
+pending set `addrUnset a`), so no other protocols are ever `a`'s. Until then the opaque `httpProtoAtRaw`, set by the
+axiom `reserve` from the exclusive right `httpProtoFree a` that only the single-process start gave. -/
+def httpProtoAtG (a : GoString) (P : Proto GF) : IProp GF :=
+  iprop(⌜P.srvOk ∧ P.namesOnlyOk⌝ ∗ ∃ (_ : HasExt Net.netExt) (π : Net.NetProtoGS),
+    Net.addrProto (Gg := Gg) (π := π) a (httpCliP P) (httpSrvP P))
+
+instance httpProtoAtG_persistent (a : GoString) (P : Proto GF) :
+    Persistent (httpProtoAtG (Gg := Gg) a P) := by
+  unfold httpProtoAtG; infer_instance
+
+/-- **Setting an address's HTTP protocol** (a theorem over the net extension, `addr_set_proto`; it replaces the axiom
+`reserve`, #84 S3, 2026-12-04): an unset address (`addrUnset a`, spent) gets the HTTP protocol `P`, of a protocol
+that admits the server's own answers and the names-only clients' requests. -/
+theorem http_set_proto [hX : HasExt Net.netExt] [π : Net.NetProtoGS] (E : CoPset) (a : GoString) (P : Proto GF)
+    (hP : P.srvOk) (hN : P.namesOnlyOk) :
+    ⊢ Net.regCtx (Gg := Gg) -∗ Net.addrUnset (Gg := Gg) a ={E}=∗ httpProtoAtG (Gg := Gg) a P := by
+  iintro #Hreg Hu
+  imod Net.addr_set_proto (Gg := Gg) E a (httpCliP P) (httpSrvP P) $$ Hreg Hu with #Hp
+  imodintro
+  iunfold httpProtoAtG
+  isplitr
+  · ipureintro; exact ⟨hP, hN⟩
+  iexists hX, π
+  iexact Hp
+
+end global
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- The variables net/http's `ProxyFromEnvironment` reads a proxy from (`golang.org/x/net/http/httpproxy`'s
+`FromEnvironment`: `HTTP_PROXY` or `http_proxy` for `http` URLs, `HTTPS_PROXY` or `https_proxy` for `https` ones;
+`NO_PROXY` and `REQUEST_METHOD` only turn a proxy off). (#84 S3, 2026-12-04: a copy of `etcd_dist.proxyEnvKeys`,
+`S5Interim.lean`, which the distributed line's next step retires.) -/
+def proxyEnvKeys : List GoString :=
+  [go!"HTTP_PROXY", go!"http_proxy", go!"HTTPS_PROXY", go!"https_proxy"]
+
+/-- **This process uses no HTTP proxy** (persistent): each proxy variable is unset or empty in the process's
+environment (the Linux extension's, `Fs.fsEnv k = ""`, under every registration of it: `Fs.EnvAll`; #80). (#84 S3,
+2026-12-04: as `etcd_dist.noProxyEnv`, `S5Interim.lean`.) -/
+def noProxyEnv : IProp GF :=
+  iprop(⌜Fs.EnvAll (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")⌝)
+
+instance noProxyEnv_persistent : Persistent (noProxyEnv (hG := hG)) := by
+  unfold noProxyEnv; infer_instance
+
+/-- **`a` is dialed directly** (persistent, process-local; #84 S3, 2026-12-04): a numeric loopback literal
+(`netAddrLit`), which Go never proxies, or no proxy variable set in this process (`noProxyEnv`). `HTTP_PROXY` is read
+from the process's environment, so it cannot be in the global `httpProtoAtG`: until then implicit, every
+`httpProtoAt` coming from program start's loopback addresses. -/
+def proxyOk (a : GoString) : IProp GF := iprop(⌜netAddrLit a = true⌝ ∨ noProxyEnv (hG := hG))
+
+instance proxyOk_persistent (a : GoString) : Persistent (proxyOk (hG := hG) a) := by
+  unfold proxyOk; infer_instance
+
+/-- Every address of a list of loopback literals is dialed directly. -/
+theorem proxyOks_of_lit (As : List GoString) (h : ∀ a ∈ As, netAddrLit a = true) :
+    ⊢ [∗list] a ∈ As, proxyOk (hG := hG) a := by
+  induction As with
+  | nil => iapply BigSepL.bigSepL_nil.2; iempintro
+  | cons a As ih =>
+    iapply BigSepL.bigSepL_cons.2
+    isplitr
+    · iunfold proxyOk; ileft; ipureintro; exact h a (List.mem_cons_self ..)
+    · iapply ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
+
+/-- **The address `a` is served with the protocol `P`, and dialed directly** (persistent; the client side, what
+`RoundTrip` needs of a request's host): `a`'s HTTP protocol is `P` (`httpProtoAtG`, global) and this process sends
+to `a` with no proxy (`proxyOk`). (#84 S3, 2026-12-04: until then `□ httpProtoAtRaw a P`, an opaque fact.) -/
+def httpProtoAt (a : GoString) (P : Proto GF) : IProp GF :=
+  iprop(httpProtoAtG (Gg := hG.goose_globalGS) a P ∗ proxyOk (hG := hG) a)
 
 instance httpProtoAt_persistent (a : GoString) (P : Proto GF) :
     Persistent (httpProtoAt (GF := GF) a P) := by
   unfold httpProtoAt; infer_instance
 
-/-- **The right to serve the address `a` with the protocol `P`** (exclusive, opaque; D39a,
-2026-10-23): what `reserve` gives with `httpProtoAt a P`, and `register` takes with the address's
-listener. -/
-opaque httpProtoOwn (a : GoString) (P : Proto GF) : IProp GF
+/-- **The listener `l` is open at `a`, and `a`'s HTTP protocol is `P`** (exclusive; what `Serve` takes). (#84 S3,
+2026-12-04, the note's §1.5: a definition, with no claim on `a`'s requests: until then opaque, from the axiom
+`register`, of the listener `netListenerAt l a` with its `addrClaim a` and the exclusive `httpProtoOwn a P`.) Every
+listener at `a`, of any program, serves `a`'s one protocol, set once; `netListenerOpen`'s `lisAt` ties the Go value to
+the extension's listener at `a` (the `httpregfwd` fix). -/
+def httpListenerAt (l : GoInterface) (a : GoString) (P : Proto GF) : IProp GF :=
+  iprop(netListenerOpen (hG := hG) l a ∗ httpProtoAtG (Gg := hG.goose_globalGS) a P)
 
-/-- **The listener `l` bound at `a`, its protocol registered as `P`** (exclusive, opaque): what
-`Serve` takes. -/
-opaque httpListenerAt (l : GoInterface) (a : GoString) (P : Proto GF) : IProp GF
+/-- **A listener at `a`, served with `a`'s protocol** (a theorem: `httpListenerAt` unfolded; it replaces the axiom
+`register`, #84 S3, 2026-12-04): the claim on `a`'s requests is dropped. -/
+theorem httpListenerAt_of_listener (l : GoInterface) (a : GoString) (P : Proto GF) :
+    ⊢ netListenerAt (hG := hG) l a -∗ httpProtoAtG (Gg := hG.goose_globalGS) a P ==∗ httpListenerAt l a P := by
+  iintro Hl #Hp
+  iunfold netListenerAt at Hl
+  icases Hl with ⟨-, Hl⟩
+  imodintro
+  iunfold httpListenerAt
+  iframe Hl Hp
 
 /-- The concurrency bound (D21 M2's `netProcSlots`, the user's (A)): at most `2 ^ 29` handlers at
 once. -/
@@ -268,6 +444,27 @@ example : canonKey go!"x-server-version" = go!"X-Server-Version" := by decide
 replaced by `v`. -/
 def hdrSet (hs : List (GoString × GoString)) (k v : GoString) : List (GoString × GoString) :=
   hs.filter (fun kv => kv.1 ≠ canonKey k) ++ [(canonKey k, v)]
+
+/-- **Headers whose keys are all canonical** (#85, 2026-12-04, `notes/axiom-review/http-hdr-canonical.md`):
+what `Header.Set` and `Header.Add` store. A header map is a plain Go map, so a program may also store a
+key as it likes (`h["content-encoding"] = ...`); Go's server and client write such a key as stored and
+canonicalize it on reading, while their own lookups (and `hdrGet`, `respNoKeys`, `reqTpKeys`) are by
+the canonical key: a raw `"content-encoding"` or `"transfer-encoding"` changes the body the peer reads,
+and a raw `"x-foo"` is seen at `X-Foo` where `hdrGet` sees nothing (`examples/premisefix/httphdrcanon`). -/
+def hdrsCanon (hs : List (GoString × GoString)) : Prop := ∀ p ∈ hs, canonKey p.1 = p.1
+
+theorem hdrsCanon_nil : hdrsCanon [] := by
+  intro p hp; cases hp
+
+/-- `Set` of a key whose canonical form is canonical (`decide` for a literal key) keeps `hdrsCanon`. -/
+theorem hdrsCanon_hdrSet (hs : List (GoString × GoString)) (k v : GoString) (h : hdrsCanon hs)
+    (hk : canonKey (canonKey k) = canonKey k) : hdrsCanon (hdrSet hs k v) := by
+  intro p hp
+  unfold hdrSet at hp
+  rcases List.mem_append.1 hp with hp | hp
+  · exact h p (List.mem_filter.1 hp).1
+  · rw [List.mem_singleton.1 hp]
+    exact hk
 
 /-- `Header.Get(k)`: the first value of `k` (canonical), or `""`. -/
 def hdrGet (hs : List (GoString × GoString)) (k : GoString) : GoString :=
@@ -436,24 +633,29 @@ each key non-empty, of token bytes (Go's server drops a header of another key,
 transparently decompresses a `gzip` body it asked for, `transport.go`'s `DisableCompression`
 false, so the reads would not be a prefix of what the handler wrote, `examples/premisefix/httpgzip`)
 nor the other keys of `respNoKeys`. Then the client sees the handler's value at every key but Go's
-own (`srvView`). -/
+own (`srvView`). (#85, 2026-12-04) And each key canonical (`hdrsCanon`): until then the keys were
+tested as stored, so a raw `"content-encoding"` passed and the client read the decompressed body, a raw
+`"transfer-encoding"` the dechunked one, and a raw `"x-foo"` falsified `srvView`
+(`notes/axiom-review/http-readall-prefix.md`, `http-hdr-canonical.md`). -/
 def respHdrsOk (hs : List (GoString × GoString)) : Prop :=
-  ∀ p ∈ hs, p.1 ≠ [] ∧ p.1.all hdrTokenByte = true ∧ hdrValOk p.2 ∧ p.1 ∉ respNoKeys
+  ∀ p ∈ hs, p.1 ≠ [] ∧ p.1.all hdrTokenByte = true ∧ hdrValOk p.2 ∧ p.1 ∉ respNoKeys ∧
+    canonKey p.1 = p.1
 
 theorem respHdrsOk_nil : respHdrsOk [] := by
   intro p hp; cases hp
 
-/-- `Set` of a key whose canonical form is of token bytes and not in `respNoKeys` to a `hdrValOk`
-value keeps `respHdrsOk`. -/
+/-- `Set` of a key whose canonical form is of token bytes, not in `respNoKeys` and canonical to a
+`hdrValOk` value keeps `respHdrsOk` (`decide` proves `hk` for a literal key). -/
 theorem respHdrsOk_hdrSet (hs : List (GoString × GoString)) (k v : GoString) (h : respHdrsOk hs)
-    (hk : canonKey k ∉ respNoKeys ∧ (canonKey k).all hdrTokenByte = true ∧ canonKey k ≠ [])
+    (hk : canonKey k ∉ respNoKeys ∧ (canonKey k).all hdrTokenByte = true ∧ canonKey k ≠ [] ∧
+      canonKey (canonKey k) = canonKey k)
     (hv : hdrValOk v) : respHdrsOk (hdrSet hs k v) := by
   intro p hp
   unfold hdrSet at hp
   rcases List.mem_append.1 hp with hp | hp
   · exact h p (List.mem_filter.1 hp).1
   · rw [List.mem_singleton.1 hp]
-    exact ⟨hk.2.2, hk.2.1, hv, hk.1⟩
+    exact ⟨hk.2.2.1, hk.2.1, hv, hk.1, hk.2.2.2⟩
 
 /-- A value of hexadecimal digits Go carries unchanged. -/
 theorem hdrValOk_of_bytes (v : GoString)
@@ -497,6 +699,16 @@ def owsTrim (v : GoString) : GoString :=
 bytes or a value with CR, LF or another control byte but tab: `RoundTrip` fails). -/
 def reqHdrView (hc hs : List (GoString × GoString)) : Prop :=
   ∀ k, canonKey k ∉ reqTpKeys → hdrGet hs k = owsTrim (hdrGet hc k)
+
+/-- `Get` of a key no pair of the headers has (every key among `ks`, `k`'s canonical key not): `""`. -/
+theorem hdrGet_of_keys (hs : List (GoString × GoString)) (k : GoString) (ks : List GoString)
+    (hks : ∀ kv ∈ hs, kv.1 ∈ ks) (hk : canonKey k ∉ ks) : hdrGet hs k = "" := by
+  unfold hdrGet
+  rw [List.find?_eq_none.2]
+  · rfl
+  · intro kv hkv h
+    simp only [decide_eq_true_eq] at h
+    exact hk (h ▸ hks kv hkv)
 
 /-- Trimming a value that neither starts nor ends with a space or a tab leaves it. -/
 theorem owsTrim_ends (v : GoString) (hh : ∀ c, v.head? = some c → owsByte c = false)
@@ -556,9 +768,12 @@ stage 5e-3: stated over those fields only, so that setting a header leaves it as
 def reqRest (r : Loc) (R : HReq) : IProp GF := reqRestRaw r R.meth R.host R.path R.body
 
 /-- **A request being built** at `r` (exclusive): `NewRequest`'s result; its `Header` field holds
-the map `hm`, whose `Set`s before `RoundTrip` build `R.hdr`. -/
+the map `hm`, whose `Set`s before `RoundTrip` build `R.hdr`. (#85, 2026-12-04) Its keys canonical
+(`hdrsCanon`, which `Set` keeps): a raw key stored in the map (`h["x-foo"] = ...`) reaches the handler
+canonicalized, where `reqHdrView` did not see it, and a raw `"transfer-encoding": "chunked"` makes Go's
+server dechunk the body (`notes/axiom-review/http-hdr-canonical.md`, `examples/premisefix/httphdrcanon`). -/
 def reqOwn (r : Loc) (R : HReq) : IProp GF :=
-  iprop(∃ hm : Loc, reqF go!"Header" r ↦□ hm ∗ hdrOwn hm R.hdr ∗ reqRest r R)
+  iprop(∃ hm : Loc, reqF go!"Header" r ↦□ hm ∗ hdrOwn hm R.hdr ∗ reqRest r R ∗ ⌜hdrsCanon R.hdr⌝)
 
 /-- `reqCtx`'s fact, raw (opaque). -/
 opaque reqCtxRaw (r : Loc) (ctx : GoInterfaceOk) : IProp GF
@@ -822,6 +1037,72 @@ instance roundTripperOk_persistent (H : HttpNet GF) (rt : GoInterface) :
     Persistent (roundTripperOk H rt) := by
   unfold roundTripperOk; infer_instance
 
+/-! ### The client's side: `Client.Get` (T1 of #85) -/
+
+/-- **A client exactly as `getClusterFromRemotePeers` builds it** (persistent; T1 of #85, 2026-12-04, narrowed by
+coordinator-E for Upamanyu, #85 7404301648, 7406929024): `&http.Client{Transport: rt, Timeout: tmo,
+CheckRedirect: cr}`, every other field (`Jar`) its zero value, as a read-only points-to of the whole struct
+(`http.Client`'s type is translated since T1: `Code/net/http.toml` imports `time` and `net/url`). Go's `Client`
+methods only read its fields (a `Client` is safe for concurrent use). -/
+def clientAt (c : Loc) (rt : GoInterface) (tmo : w64) (cr : GoFunc) : IProp GF :=
+  iprop(c ↦□ (_root_.Perennial.net.http.Client.mk rt cr (zero_val _root_.Perennial.net.http.CookieJar) tmo))
+
+instance clientAt_persistent (c : Loc) (rt : GoInterface) (tmo : w64) (cr : GoFunc) :
+    Persistent (clientAt (GF := GF) c rt tmo cr) := by
+  unfold clientAt; infer_instance
+
+/-- **A `CheckRedirect` that answers every redirect with its own response** (persistent; T1 of #85): called with
+any request and list, it returns the value of `http.ErrUseLastResponse` itself and does nothing else (etcd's
+`func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }`), which `Client.do`
+compares with `==` (go1.27.3 `client.go:716`; a wrapped one makes `Get` return the response and an error,
+`examples/axiomcx/clientget/`'s `TestCheckRedirectValue`). -/
+def redirLastOk (cr : GoFunc) : IProp GF :=
+  iprop(□ ∀ (r : Loc) (via : GoSlice) (Φ : val → IProp GF),
+    (∀ e : GoInterface, globalAddr _root_.Perennial.net.http.ErrUseLastResponse ↦□ e -∗ Φ #e) -∗
+      WP (App (App (Val #cr) (Val #r)) (Val #via)) {{ Φ }})
+
+instance redirLastOk_persistent (cr : GoFunc) : Persistent (redirLastOk (GF := GF) cr) := by
+  unfold redirLastOk; infer_instance
+
+/-- **A URL path the client sends as it is** (T1 of #85): no `?`, `#` or `%` (a query, a fragment, an escape). Of a
+path starting with `/`, Go's server gives the handler this path (`r.URL.Path`), or `url.Parse` refuses the URL (a
+control byte: then `Get` fails): `examples/axiomcx/clientget/`'s `TestPathFidelity`, every byte. -/
+def urlPathPlain (path : GoString) : Prop := ∀ c ∈ path, c ≠ W8 63 ∧ c ≠ W8 35 ∧ c ≠ W8 37
+
+/-- The request `Get` of `"http://" ++ a ++ path` sends: a `GET` with no header (Go's client's own keys aside,
+`reqHdrView`) and no body. A names-only request (`namesOnlyReq`): every registered protocol admits it. -/
+def getReq (a path : GoString) : HReq := ⟨go!"GET", a, path, [], []⟩
+
+/-- **`c.Get(url)`** (T1 of #85, 2026-12-04; `examples/axiomcx/clientget/`, `notes/axiom-review/http-clientget.md`;
+approved, narrowed, by coordinator-E for Upamanyu, #85 7404301648, 7406929024) of a client built exactly as
+`getClusterFromRemotePeers` builds it (`clientAt`: every field pinned, `Jar` zero; its `CheckRedirect` etcd's,
+`redirLastOk`), its round tripper `rt` the one etcd passes (`rafthttp.NewRoundTripper`'s, whose spec gives exactly
+these two facts: `roundTripperOk` of the network `H`, of dynamic type `*http.Transport`), at
+`url = "http://" ++ a ++ path`, `a` a host `url.Parse` keeps (`urlHostOk`) whose protocol is registered and dialed
+directly (`httpProtoAt`), `path` starting with `/` and `urlPathPlain`. Go (go1.27.3 `client.go:176-310, 486-767`)
+builds the request (`NewRequest("GET", url, nil)`), sends it once with `send` (under a deadline context and with a
+`cancelTimerBody` wrapping the body when `tmo > 0`), and returns a `3xx` as it is (`CheckRedirect` answers
+`ErrUseLastResponse`; a `3xx` with no `Location` is returned before it is called; an unparsable `Location` is an
+error). So either an error of net/http's (`errStrOk`: a `*url.Error` of a dial, `RoundTrip`, timeout or
+`Location` error), or a response of status `st` whose headers and body are the address's protocol's, as
+`roundTripperOk`'s `RoundTrip` gives them: its body reader at `[]` (the timeout wrapper's reads are the
+transport's, a prefix of the handler's bytes, until it fails) with the right to close it. The ticket `γk` is
+existential: the request is names-only (no ticket asked of the caller), and Go may replay a `GET`. -/
+def ClientGet_spec (H : HttpNet GF) : Prop :=
+  ∀ (c : Loc) (rt : GoInterface) (ti : GoInterfaceOk) (tmo : w64) (cr : GoFunc) (a path : GoString),
+    rt = GoInterface.ok ti → ti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty →
+    urlHostOk a → path.head? = some (W8 47) → urlPathPlain path →
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ clientAt c rt tmo cr ∗ redirLastOk cr ∗
+          roundTripperOk H rt ∗ httpProtoAt a (H.proto a) }}
+        (App (Val (c @!! go.GoType.PointerType _root_.Perennial.net.http.Client.ty @!! go!"Get"))
+          (Val #(go!"http://" ++ a ++ path)))
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+          ⌜err ≠ GoInterface.nil⌝ ∗ errStrOk err ∨
+          ⌜err = GoInterface.nil⌝ ∗ ∃ (γk : GName) (st : w64) (rd : GoInterface),
+            respAt resp st rd (fun hc => ∃ hs, (H.proto a).rhdr (getReq a path) hs ∧ srvView hs hc) ∗
+            (□ ∃ w, (H.proto a).resp (getReq a path) γk st w) ∗
+            respReader H rd (getReq a path) γk st [] ∗ respCloser rd }}
+
 /-! ### The server's side -/
 
 /-- **A received request** at `r` (persistent field facts): its `Method`, `URL` (a `*url.URL` whose
@@ -845,8 +1126,16 @@ instance reqAt_persistent (r : Loc) (R : HReq) (rd : GoInterface) :
   unfold reqAt; infer_instance
 
 /-- **A request body's reader** for `R`, having read `r` (exclusive): reads stay a prefix of
-`R.body`; `EOF` only once all of it is read. -/
+`R.body`; `EOF` only once all of it is read, unless a `Read` failed first (`bodyFailed`). -/
 opaque bodyReader (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
+
+/-- **A request body's reader after a failed `Read`** for `R`, having read `r` (exclusive; #85
+hashkv3, 2026-12-05, coordinator-E #85 7426660907): a `Read` returned an error other than `io.EOF`
+(`bodyRead_spec`). Only `Close` takes it (`ReqBodyClose_spec`); nothing is said of a later `Read`:
+after `io.ErrUnexpectedEOF` (an HTTP/1 body shorter than its `Content-Length`), Go's body reader
+returns `(0, io.EOF)` short of `R.body` (go1.27.3 `net/http/transfer.go:861-885`, `sawEOF`;
+`examples/axiomcx/bodyreadfail`), where `bodyReader` promises `EOF` only at its end. -/
+opaque bodyFailed (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
 
 /-- `bodyStream`'s fact, raw (opaque). -/
 opaque bodyStreamRaw (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) : IProp GF
@@ -910,8 +1199,10 @@ def handlerOk (H : HttpNet GF) (a : GoString) (Rs : IProp GF) (h : GoInterface) 
 
 /-- **Before a response's commit, its headers are ready** (2026-10-23, rafthttp stage 5e): the
 header map not yet committed, holding headers of the protocol (`rhdr`), (http-boundary-fix,
-independent review, 2026-11-14) which Go carries to the client unchanged (`respHdrsOk`); nothing
-once committed. -/
+independent review, 2026-11-14) which Go carries to the client unchanged (`respHdrsOk`) but for the
+keys Go's server sets itself (`srvKeys`, of which the client's view, `srvView`, says nothing: Go's
+client deletes a `Connection: close`, `notes/axiom-review/http-connclose.md`); nothing once
+committed. -/
 def hdrsReady (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) :
     Option w64 → IProp GF
   | none => iprop(∃ hs, respHdrs wr hs ∗ ⌜(H.proto a).rhdr R hs ∧ respHdrsOk hs⌝)
@@ -922,18 +1213,72 @@ def hdrsReady (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) :
 /-- `http.Serve(l, h)` on the listener bound at `a` with `a`'s protocol registered, with a handler
 of `a` and `httpProcSlots`
 copies of the resource its invocations borrow: returns an error if it returns (it serves each
-request on its own goroutine). -/
+request on its own goroutine). Each invocation is lent, besides one copy of `Rs`, the thread token
+of the goroutine it runs on (`threadTok`), and gives both back (#85 S1, 2026-12-05,
+`notes/specs-only/ledger.md`): go1.27.3 `net/http/server.go:3604` starts `go c.serve(connCtx)` for
+each accepted connection, which calls the handler (`:2157`) for each request on it, one after the
+other; HTTP/2 starts `go sc.runHandler(...)` for each stream (`internal/http2/server.go:2005,2255,
+2290,3129`, "Run on its own goroutine"). No wait group of the server counts these goroutines (its
+`listenerGroup` counts `Serve` calls, `:3210,3747`), so the forked goroutine's whole token is the
+handler's while it runs, as the model's `Fork` gives a forked thread its token (`wp_fork_tok_body`).
+Go check: `examples/axiomcx/servethread/`. -/
 def Serve_spec (H : HttpNet GF) : Prop :=
   ∀ (l h : GoInterface) (a : GoString) (Rs : IProp GF),
-    ⊢ {{ httpListenerAt (GF := GF) l a (H.proto a) ∗ handlerOk H a Rs h ∗
+    ⊢ {{ httpListenerAt (GF := GF) l a (H.proto a) ∗ handlerOk H a iprop(Rs ∗ threadTok) h ∗
           [∗list] _x ∈ List.replicate httpProcSlots (), Rs }}
         (App (App (Val (@! _root_.Perennial.net.http.Serve)) (Val #l)) (Val #h))
       {{ (err : GoInterface), RET #err; True }}
 
-/-- A request body's `Read(p)`: some `n` bytes `ys` (into `p`'s first `n`), still a prefix of the
-body; `EOF` only at the end. (prove-http, 2026-11-20: `n` is `ys`'s length as an integer, not
+/-- **An error `errors.AsType[*http.MaxBytesError]` can walk** (persistent; #85 R4, pending
+Upamanyu's approval): a tree of errors containing it, each with its typing and its `Unwrap`/`As`
+methods' specs for that target (Perennial's `errors.isErrorTree`). What the lease handler asks of
+the errors of its request body's limited reader (`leasehttp.leaseHandler.ServeHTTP`). -/
+def mbErrTree (err : GoInterface) : IProp GF :=
+  iprop(∃ S : GoInterface → Prop, ⌜S err⌝ ∗
+    _root_.Perennial.errors.isErrorTree S Loc
+      (go.GoType.PointerType _root_.Perennial.net.http.MaxBytesError.ty))
+
+instance mbErrTree_persistent (err : GoInterface) : Persistent (mbErrTree (GF := GF) err) := by
+  unfold mbErrTree; infer_instance
+
+/-- **A reader keeping Go's reader contract up to its first error** (#85 hashkv3, 2026-12-05,
+coordinator-E #85 7426660907): `io.readerOkOut`'s contract from the states `S r`, but a `Read`
+returning an error (`io.EOF` included) leaves the state `F (r ++ ys)`, from which nothing is read.
+What `http.MaxBytesReader` asks of the reader it wraps: its `Read` never calls the wrapped one again
+after an error (go1.27.3 `net/http/request.go:1234-1274`: `l.err` is set to the wrapped reader's
+error, or to a `*MaxBytesError`, and returned at once by every later `Read`). A request body's reader
+keeps it, with `F` the body's state after `EOF` or a failure (`bodyReader_readerOkUntil`), and every
+reader keeping `io.readerOkOut` keeps it with `F := S` (`readerOkUntil_of_readerOkOut`). -/
+def readerOkUntil (Out : io.ReadOut) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF) : IProp GF :=
+  iprop(□ ∀ (r : List w8) (p : GoSlice) (xs : List w8),
+    {{ S r ∗ p ↦* xs }}
+      (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+        ∃ ys c : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length ∧ Out xs ys c⌝ ∗
+          p ↦* c ∗
+          ((⌜err = GoInterface.nil⌝ ∗ S (r ++ ys)) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ F (r ++ ys))) ∗
+          io.errAt E (r ++ ys) err ∗ ⌜io.ptrTyped err⌝ }})
+
+instance readerOkUntil_persistent (Out : io.ReadOut) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF) : Persistent (readerOkUntil (GF := GF) Out ri S F E) := by
+  unfold readerOkUntil; infer_instance
+
+/-- A request body's `Read(p)`: some `n` bytes `ys` (into `p`'s first `n`); with no error or `EOF`,
+still a prefix of the body, `EOF` only at its end; with another error, the reader is failed
+(`bodyFailed`: #85 hashkv3, 2026-12-05, coordinator-E #85 7426660907; until then the reader stayed a
+`bodyReader`, whose later `Read`s promise `EOF` only at the end of the body, false of Go after
+`io.ErrUnexpectedEOF`: `notes/axiom-review/http-bodyread-failed.md`, `examples/axiomcx/bodyreadfail`).
+(prove-http, 2026-11-20: `n` is `ys`'s length as an integer, not
 negative, as `prefixReaderOk` now asks; Go's body reader returns `0 ≤ n ≤ len(p)`, `io.Reader`'s
-contract.) -/
+contract.) (#85 R4, approved by Upamanyu, #85 7400889674) `n ≤ len(p)`, and the error's typing (`io.ptrTyped`)
+and tree (`mbErrTree`): the errors of Go's server body readers, HTTP/1's and HTTP/2's (`io.EOF`,
+`io.ErrUnexpectedEOF`, `ErrBodyReadAfterClose`, other `*errors.errorString`s, `badStringError`s,
+`textproto.ProtocolError`, `*fmt.wrapError`, the connection's `*net.OpError` over an
+`*os.SyscallError` and a `syscall.Errno` or `os.ErrDeadlineExceeded`, TLS's, HTTP/2's `StreamError`,
+whose `As` returns `false` on a `**MaxBytesError` target), each a tree that `mbErrTree` admits
+(`notes/axiom-review/http-maxbytes.md`): with it the reader keeps `readerOkUntil`
+(`bodyReader_readerOkUntil`), which `MaxBytesReader_spec` takes. -/
 def bodyRead_spec : Prop :=
   ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (r : List w8) (p : GoSlice)
     (xs : List w8) (e : GoInterface),
@@ -941,9 +1286,60 @@ def bodyRead_spec : Prop :=
     ⊢ {{ bodyReader (GF := GF) rd R r ∗ p ↦* xs ∗ ioEOF e }}
         (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
       {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ r ++ ys <+: R.body ∧
-            (err = e → r ++ ys = R.body)⌝ ∗
-          p ↦* (ys ++ xs.drop ys.length) ∗ bodyReader rd R (r ++ ys) }}
+          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
+          p ↦* (ys ++ xs.drop ys.length) ∗
+          ((⌜(err = GoInterface.nil ∨ err = e) ∧ r ++ ys <+: R.body ∧
+              (err = e → r ++ ys = R.body)⌝ ∗ bodyReader rd R (r ++ ys)) ∨
+            (⌜err ≠ GoInterface.nil ∧ err ≠ e⌝ ∗ bodyFailed rd R (r ++ ys))) ∗
+          io.errAt (fun _ err' => mbErrTree err') (r ++ ys) err ∗ ⌜io.ptrTyped err⌝ }}
+
+/-- **`http.MaxBytesReader(w, rd, n)`** (#85 R4, approved by Upamanyu, #85 7400889674; go1.27.3
+`net/http/request.go:1209`) of a reader `ri` keeping Go's reader contract up to its first error
+(`readerOkUntil io.scratchOut`: the bytes of `p` past `n` arbitrary, `io/io.go`, "may use all of p as
+scratch space"; #85 hashkv3, 2026-12-05: until then `io.readerOkOut`, every `Read` from the state `S`,
+which a request body's reader no longer keeps after a failed `Read`, `bodyFailed`)
+from the state `S []`, its errors with `mbErrTree`s, with the response's header map `hs`: a reader
+keeping `io.readerOkOut io.scratchOut` from its own state `S' []` (not `io.readerOk`: past its limit `Read` passes
+`p[:n+1]` to the wrapped reader and returns `n`, `p[n]` holding the extra byte,
+`examples/axiomcx/maxbytes`), delivering at most `sint.nat n` bytes, its errors the wrapped reader's
+or a fresh `*MaxBytesError` (a leaf); its state gives back the wrapped reader's (at some point past
+what it delivered, `S` or, after an error, `F`) and the header map, unchanged or with `Connection: close` set: past the limit,
+`Read` calls the server writer's `requestTooLarge()` (`request.go:1269`, `server.go:566`), which sets
+it if nothing was written yet (`examples/premisefix/httpconnclose`), and the connection's
+`closeAfterReply`, which the response's status and bytes (`respWriter`) do not see. A reader keeping
+`io.readerOk` keeps the pre's contract (`io.readerOkOut_of_readerOk`, `io.readerOkOut_mono`,
+`io.keepOut_scratchOut`, `readerOkUntil_of_readerOkOut`). Reviewed: `notes/axiom-review/http-maxbytes.md` (its first form refuted,
+revision 2 not), `notes/axiom-review/http-bodyread-failed.md` (the wrapped reader's contract up to its
+first error). -/
+def MaxBytesReader_spec : Prop :=
+  ∀ (wr : GoInterface) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF) (n : w64) (hs : List (GoString × GoString)),
+    ⊢ {{ readerOkUntil (GF := GF) io.scratchOut ri S F E ∗ □ (∀ r e, E r e -∗ mbErrTree e) ∗ S [] ∗
+          respHdrs wr hs }}
+        (App (App (App (Val (@! _root_.Perennial.net.http.MaxBytesReader)) (Val #wr))
+          (Val #(GoInterface.ok ri))) (Val #n))
+      {{ (lr : GoInterfaceOk), RET #(GoInterface.ok lr);
+          ∃ S' : List w8 → IProp GF,
+            ⌜∀ r, S' r ⊢ ⌜r.length ≤ sint.nat n⌝⌝ ∗
+            io.readerOkOut io.scratchOut lr S' (fun _ e => mbErrTree e) ∗ S' [] ∗
+            □ (∀ r, S' r -∗ ∃ (r' : List w8) (hs' : List (GoString × GoString)),
+              ⌜r <+: r'⌝ ∗ (S r' ∨ F r') ∗ respHdrs wr hs' ∗
+              ⌜hs' = hs ∨ hs' = hdrSet hs go!"Connection" go!"close"⌝) }}
+
+/-- **A request body's `Close()`** (#85 R4, approved by Upamanyu, #85 7400889674: a handler's
+`defer r.Body.Close()`) from its reader's state, at any point of the body, or after a failed `Read`
+(`bodyFailed`; #85 hashkv3, 2026-12-05): an error whose `Error()`
+returns. HTTP/1's (`transfer.go`'s `(*body).Close`) reads and discards at most 256 KiB of the rest
+or marks the connection to close after the response, HTTP/2's (`(*requestBody).Close`) returns `nil`:
+neither changes the response (`respWriter`). Reviewed: `notes/axiom-review/http-maxbytes.md`,
+"Revision 3" (`examples/axiomcx/maxbytes/close_test.go`); after a failed `Read`,
+`notes/axiom-review/http-bodyread-failed.md`. -/
+def ReqBodyClose_spec : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (r : List w8),
+    rd = GoInterface.ok ri →
+    ⊢ {{ bodyReader (GF := GF) rd R r ∨ bodyFailed rd R r }}
+        (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; errStrOk err }}
 
 /-- (D42) A streamed request body's `Read(p)`: some `n` bytes `ys` (into `p`'s first `n`), with
 what has been read in `Pre`; `EOF` only at a complete stream, in `Φ`. The physical assumption of
@@ -1085,35 +1481,45 @@ def RespHeader_spec : Prop :=
       {{ (hm : Loc), RET #hm; hdrOwn hm hs ∗ (∀ hs', hdrOwn hm hs' -∗ respHdrs wr hs') }}
 
 /-- **A reader of the bytes `B`** (persistent, D38b): its `Read` from a state `Src r` (`r` read so
-far; `io.EOF`'s value `e`) reads `ys`, still a prefix of `B`, and returns `EOF` (`e`) only once `r ++ ys = B` -- the
+far; `io.EOF`'s value `e`) reads `ys`; with no error or `EOF` (`e`), still a prefix of `B`, `EOF` only
+once `r ++ ys = B`, and the state `Src (r ++ ys)`; with another error, the failed state `Fail (r ++ ys)`,
+from which nothing is read (#85 hashkv3, 2026-12-05, coordinator-E #85 7426660907: until then the
+state stayed `Src`, as a request body's did, `bodyFailed`) -- the
 `io.Reader` contract of a request body (`bodyRead_spec`) and of any reader wrapping one.
 (prove-http, 2026-11-20) The count `n` is the length of `ys`, so not negative: until then
 `ys.length = sint.nat n`, which a `Read` returning `-1, nil` met (`sint.nat` of a negative is `0`),
 and `io.ReadAll` of such a reader panics (`b[:len(b)+n]`, slice bounds out of range [:-1]):
 `ReadAll_spec` was false (`notes/axiom-review/http-readall-negread.md`,
 `examples/premisefix/negread`). -/
-def prefixReaderOk (rd : GoInterface) (Src : List w8 → IProp GF) (B : List w8) (e : GoInterface) :
-    IProp GF :=
+def prefixReaderOk (rd : GoInterface) (Src Fail : List w8 → IProp GF) (B : List w8)
+    (e : GoInterface) : IProp GF :=
   iprop(∃ ri : GoInterfaceOk, ⌜rd = GoInterface.ok ri⌝ ∗
     □ (∀ (r : List w8) (p : GoSlice) (xs : List w8),
       {{ Src r ∗ p ↦* xs ∗ ioEOF e }}
         (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
       {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ r ++ ys <+: B ∧ (err = e → r ++ ys = B)⌝ ∗
-          p ↦* (ys ++ xs.drop ys.length) ∗ Src (r ++ ys) }}))
+          ∃ ys : List w8, ⌜sint.Z n = ys.length⌝ ∗ p ↦* (ys ++ xs.drop ys.length) ∗
+          ((⌜(err = GoInterface.nil ∨ err = e) ∧ r ++ ys <+: B ∧ (err = e → r ++ ys = B)⌝ ∗
+              Src (r ++ ys)) ∨
+            (⌜err ≠ GoInterface.nil ∧ err ≠ e⌝ ∗ Fail (r ++ ys))) }}))
 
-instance prefixReaderOk_persistent (rd : GoInterface) (Src : List w8 → IProp GF) (B : List w8)
-    (e : GoInterface) : Persistent (prefixReaderOk rd Src B e) := by
+instance prefixReaderOk_persistent (rd : GoInterface) (Src Fail : List w8 → IProp GF) (B : List w8)
+    (e : GoInterface) : Persistent (prefixReaderOk rd Src Fail B e) := by
   unfold prefixReaderOk; infer_instance
 
 /-- `io.ReadAll(rd)` of a reader of `B` (D38b: over any reader keeping the prefix contract, a
-request body's or a wrapper's): the whole of `B`, or an error. -/
+request body's or a wrapper's): the whole of `B` and the reader's state at `B`, or an error and the
+reader's failed state at what its last `Read` left (#85 hashkv3, 2026-12-04, coordinator-E #85
+7426055636: until then the state was consumed, so a handler could not close the body it read,
+`hashKVHandler`'s `defer r.Body.Close()`; `notes/axiom-review/http-readall-src.md`; 2026-12-05,
+coordinator-E #85 7426660907: on an error the failed state `Fail`, not `Src`,
+`notes/axiom-review/http-bodyread-failed.md`). -/
 def ReadAll_spec : Prop :=
-  ∀ (rd : GoInterface) (Src : List w8 → IProp GF) (B : List w8) (e : GoInterface),
-    ⊢ {{ prefixReaderOk rd Src B e ∗ Src [] ∗ ioEOF e }}
+  ∀ (rd : GoInterface) (Src Fail : List w8 → IProp GF) (B : List w8) (e : GoInterface),
+    ⊢ {{ prefixReaderOk rd Src Fail B e ∗ Src [] ∗ ioEOF e }}
         (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-          ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ sl ↦* B }}
+          (⌜err ≠ GoInterface.nil⌝ ∗ ∃ ys, Fail ys) ∨ (⌜err = GoInterface.nil⌝ ∗ sl ↦* B ∗ Src B) }}
 
 /-- `io.ReadFull(rd, p)` of a response body: `len(p)` bytes, still a prefix of what the handler
 wrote, or fewer and an error (2026-10-23, stage 5c: the bound stated, and the error's `Error()`
@@ -1172,14 +1578,18 @@ def WithContext_spec : Prop :=
           (Val #(GoInterface.ok ctx)))
       {{ (r' : Loc), RET #r'; reqOwn r' R ∗ reqStream r' K ∗ reqCtx r' ctx }}
 
-/-- `io.ReadAll(rd)` of a response body: some bytes read (a prefix of what the handler wrote,
-`respRead_spec`'s), or an error. -/
+/-- `io.ReadAll(rd)` of a response body: the bytes `bs` read, with or without an error, and (#85 D1,
+2026-12-04) the fact that they are a prefix of some `w` the handler wrote with `□ resp R γk st w`,
+which `respRead_spec` and `ReadFull_resp_spec` state of each read (`io.ReadAll` appends what each
+`Read` returns; until then the post said nothing of `bs`: `notes/specs-only/ledger.md`,
+`notes/axiom-review/http-readall-prefix.md`, `examples/axiomcx/readallresp`). -/
 def ReadAll_resp_spec (H : HttpNet GF) : Prop :=
   ∀ (rd : GoInterface) (R : HReq) (γk : GName) (st : w64),
     ⊢ {{ respReader H rd R γk st [] }}
         (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-          ∃ bs : List w8, sl ↦* bs ∗ respReader H rd R γk st bs ∗ errStrOk err }}
+          ∃ bs : List w8, sl ↦* bs ∗ respReader H rd R γk st bs ∗ errStrOk err ∗
+            □ ∃ w, ⌜bs <+: w⌝ ∗ (H.proto R.host).resp R γk st w }}
 
 /-- `respReadAny`'s fact, raw (opaque). -/
 opaque respReadAnyRaw (rd : GoInterface) : IProp GF
@@ -1288,6 +1698,16 @@ theorem route_of_muxRoute {pats : List GoString} {R : HReq} {pat : GoString}
   · cases h
   · exact h
 
+/-- **The body of the mux's `404`** (#84 O-2, 2026-12-04): `http.NotFound`, which `ServeMux` runs for a path no
+pattern matches, is `Error(w, "404 page not found", 404)`, which writes the message with `fmt.Fprintln`
+(go1.27.3 `net/http/server.go`; `examples/premisefix/httpmux`). -/
+def notFoundBody : GoString := go!"404 page not found\n"
+
+/-- **A body of the mux's `307`** (#84 O-2, 2026-12-04): `http.Redirect` writes a body only for a `GET` (with no
+`Content-Type` set, as the mux's), `"<a href=\"" + htmlEscape(url) + "\">" + StatusText(code) + "</a>.\n"` with
+`fmt.Fprintln`, and nothing otherwise (go1.27.3 `net/http/server.go`; `examples/premisefix/httpmux`). -/
+def muxRedirBody (w : List w8) : Prop := w = [] ∨ go!"<a href=\"" <+: w
+
 /-- **A mux being built** at `m` (exclusive): its registrations so far. -/
 opaque muxOwn (m : Loc) (regs : List (GoString × GoInterface)) : IProp GF
 
@@ -1330,6 +1750,46 @@ def Handle_spec : Prop :=
           go!"Handle")) (Val #pat)) (Val #h))
       {{ RET #(); muxOwn m (regs ++ [(pat, h)]) }}
 
+/-- **The run's `httpmuxgo121` GODEBUG setting, as net/http's initializer reads it** (#85,
+approved by Upamanyu, #85 7401319480): its text, without the `#`-pattern of `internal/bisect` a
+setting may carry. Go's runtime hands `internal/godebug` the process's `GODEBUG` environment
+variable and the binary's default GODEBUG (set by the go command from `go.mod`'s `go` and `godebug`
+lines and the main package's `//go:debug` directives: `httpmuxgo121=0` for a main module at `go 1.22`
+or later, `=1` before); the last `httpmuxgo121=` entry of the variable takes precedence over the
+default (`godebug.update`). net/http reads it once, in its `init`
+(`use121 = godebug.New("httpmuxgo121").Value() == "1"`), and its `ServeMux` then uses Go 1.21's
+matcher (`servemux121.go`: 1.21 routing, `301` redirects) when it is `"1"`, Go 1.22's otherwise.
+
+It is not read off the model's `state.env`: the value also depends on the binary's default GODEBUG,
+which no environment variable holds, and an `os.Setenv("GODEBUG", ...)` in a package initialized
+before net/http could change what the read returns. So the value is opaque: nothing is known or
+proved about it, and a theorem about a program holds for every value it could be. A theorem that
+needs a particular value takes it as a hypothesis (`mux_handlerOk_spec`, `HandleFunc_spec`: not
+`"1"`), as Perennial's `crypto.fips140.godebugFips140` for the `fips140` setting. The `Net/` part's
+`Net/TrustedCode/net/http.lean` declares the same setting under the same name (with its premise
+`GodebugHttpmuxgo121Not1`); the two trees cannot share it (nothing outside `Net/` imports it). -/
+opaque _root_.Perennial.net.http.godebugHttpmuxgo121 : GoString
+
+/-- `m.HandleFunc(pat, f)` (#85 R4, approved by Upamanyu, #85 7400889674): the registration of
+`HandlerFunc(f)` appended, for a non-nil function and a literal path pattern not yet registered.
+Go 1.27 (`server.go:2947`): `mux.register(pattern, HandlerFunc(handler))`, or under
+`GODEBUG=httpmuxgo121=1` `mux121.handleFunc`, which panics on a nil function and otherwise registers
+`HandlerFunc(handler)` the same way (`servemux121.go:96`). `register` panics on a nil `HandlerFunc`
+(`f ≠ func.nil`: the model's `f == nil` is `f = func.nil`, `go_op_go_equals_func_nil_l`) and on an
+empty, unparsable or conflicting pattern, none of which a literal path pattern not yet registered is
+(`Handle_spec`'s argument). The entry's `ServeHTTP` is the translated `HandlerFunc.ServeHTTP`
+(`f(w, r)`), so `mux_handlerOk_spec`'s premise on it is a WP of running `f`
+(`notes/axiom-review/http-handlefunc.md`; `examples/axiomcx/httphandlefunc`, both mux modes).
+(#85, approved by Upamanyu, #85 7401319480: for a run whose `httpmuxgo121` GODEBUG setting is not
+`"1"`, `godebugHttpmuxgo121`: the 1.21 mux is not what the other specs on `muxOwn` describe.) -/
+def HandleFunc_spec : Prop :=
+  _root_.Perennial.net.http.godebugHttpmuxgo121 ≠ go!"1" →
+  ∀ (m : Loc) (regs : List (GoString × GoInterface)) (pat : GoString) (f : GoFunc),
+    ⊢ {{ muxOwn (GF := GF) m regs ∗ ⌜litPathPat pat ∧ f ≠ func.nil ∧ pat ∉ regs.map Prod.fst⌝ }}
+        (App (App (Val (m @!! go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty @!!
+          go!"HandleFunc")) (Val #pat)) (Val #f))
+      {{ RET #(); muxOwn m (regs ++ [(pat, interface.mkOk _root_.Perennial.net.http.HandlerFunc.ty #f)]) }}
+
 /-- **A handler of `a` for the requests routed to `pat`** (persistent): as `handlerOk`, for the
 requests `ServeMux` sends to `pat` (`muxRoute`; until premise-fixes-4, those whose path `route`
 sends there, which ran the handler for a path Go redirects). -/
@@ -1350,14 +1810,23 @@ for a path not in `ServeMux`'s clean form or the trailing-slash redirect: `muxRo
 own `404`/`307` response, which the protocol must allow (2026-10-23, rafthttp stage 6c: of those two
 statuses only, was of any). (premise-fixes-4, 2026-11-10, the round-2 premise attack's
 `http-mux-redirect-307`: until then `301` and `route`; Go 1.27 redirects with `307`, and runs no
-handler for a redirected path, `examples/premisefix/httpmux`.) -/
+handler for a redirected path, `examples/premisefix/httpmux`.) (#84 O-2, 2026-12-04: the protocol must allow
+them at the bodies Go's mux writes, `notFoundBody` and `muxRedirBody`; until then at every body, which a protocol
+constraining a path's bodies, raft's `/members` clause, cannot meet.) (#85, approved by Upamanyu,
+#85 7401319480: for a run whose `httpmuxgo121` GODEBUG setting is not `"1"`,
+`godebugHttpmuxgo121`. Under `GODEBUG=httpmuxgo121=1` Go's mux routes by Go 1.21's rules and
+redirects with `301`, a status this spec does not put in the protocol, so the axiom was false of
+such a run (`notes/axiom-review/http-handlefunc.md`, "Pre-existing finding"); the gap is closed by
+the hypothesis.) -/
 def mux_handlerOk_spec (H : HttpNet GF) : Prop :=
+  _root_.Perennial.net.http.godebugHttpmuxgo121 ≠ go!"1" →
   ∀ (m : Loc) (regs : List (GoString × GoInterface)) (a : GoString) (Rs : IProp GF),
     ⊢ muxOwn (GF := GF) m regs -∗
       ([∗list] reg ∈ regs, handlerFor H a Rs (regs.map Prod.fst) reg.1 reg.2) -∗
       (□ ∀ (R : HReq) (γk : GName) (w : List w8),
         ⌜muxRoute (regs.map Prod.fst) R = none⌝ → (H.proto a).req R γk -∗
-          (H.proto a).resp R γk (W64 404) w ∗ (H.proto a).resp R γk (W64 307) w) -∗
+          (⌜w = notFoundBody⌝ → (H.proto a).resp R γk (W64 404) w) ∗
+          (⌜muxRedirBody w⌝ → (H.proto a).resp R γk (W64 307) w)) -∗
       ⌜∀ (R : HReq) (loc : GoString), muxRoute (regs.map Prod.fst) R = none →
         (H.proto a).rhdr R [] ∧ (H.proto a).rhdr R (hdrSet [] go!"Location" loc)⌝ -∗
       handlerOk H a Rs (interface.mkOk (go.GoType.PointerType
@@ -1435,10 +1904,10 @@ def URLStringAny_spec : Prop :=
 /-! `encoding/binary`'s `Write` and `Read` of an integer (the codecs' length prefixes) are
 `Spec/encoding/binary/{WriteUint64,WriteUint8,ReadUint64}.lean`. -/
 
-/-- A request body's reader keeps the prefix contract (`bodyRead_spec`). -/
+/-- A request body's reader keeps the prefix contract (`bodyRead_spec`), failing to `bodyFailed`. -/
 theorem bodyReader_prefixOk (hR : bodyRead_spec (GF := GF)) (rd : GoInterface) (R : HReq)
     (e : GoInterface) (hrd : rd ≠ GoInterface.nil) :
-    ⊢ prefixReaderOk (GF := GF) rd (bodyReader rd R) R.body e := by
+    ⊢ prefixReaderOk (GF := GF) rd (bodyReader rd R) (bodyFailed rd R) R.body e := by
   cases rd with
   | nil => exact absurd rfl hrd
   | ok ri =>
@@ -1448,7 +1917,99 @@ theorem bodyReader_prefixOk (hR : bodyRead_spec (GF := GF)) (rd : GoInterface) (
     · ipureintro; rfl
     iintro !> %r %p %xs %Φ !> ⟨Hs, Hp, #He⟩ HΦ
     iapply (hR _ ri R r p xs e rfl) $$ [$Hs $Hp $He]
-    iexact HΦ
+    inext
+    iintro %n %err ⟨%ys, %Hys, Hp, Hs, -, -⟩
+    iapply HΦ
+    iexists ys
+    iframe Hp
+    isplitr
+    · ipureintro; exact Hys.1
+    iexact Hs
+
+/-- A reader keeping `io.readerOkOut` keeps `readerOkUntil`, with the state after an error the
+same `S`. -/
+theorem readerOkUntil_of_readerOkOut (Out : io.ReadOut) (ri : GoInterfaceOk) (S : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF) :
+    io.readerOkOut Out ri S E ⊢ readerOkUntil Out ri S S E := by
+  iintro #Hr
+  unfold readerOkUntil
+  imodintro
+  iintro %r %p %xs %Φ
+  imodintro
+  iintro ⟨HS, Hp⟩ HΦ
+  unfold io.readerOkOut
+  iapply Hr $$ %r %p %xs [HS Hp]
+  · iframe
+  inext
+  iintro %n %err ⟨%ys, %c, %H, Hp, HS, #He, %Ht⟩
+  iapply HΦ
+  iexists ys, c
+  iframe Hp He
+  isplitr
+  · ipureintro; exact H
+  isplitl [HS]
+  · by_cases hn : err = GoInterface.nil
+    · ileft; iframe HS; ipureintro; exact hn
+    · iright; iframe HS; ipureintro; exact hn
+  ipureintro; exact Ht
+
+/-- A contract that allows more of the buffer: a reader meets it (as `io.readerOkOut_mono`). -/
+theorem readerOkUntil_mono (Out Out' : io.ReadOut) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF)
+    (h : ∀ xs ys c, ys.length ≤ xs.length → Out xs ys c → Out' xs ys c) :
+    readerOkUntil Out ri S F E ⊢ readerOkUntil Out' ri S F E := by
+  iintro #Hr
+  unfold readerOkUntil
+  imodintro
+  iintro %r %p %xs %Φ
+  imodintro
+  iintro ⟨HS, Hp⟩ HΦ
+  iapply Hr $$ %r %p %xs [HS Hp]
+  · iframe
+  inext
+  iintro %n %err ⟨%ys, %c, %H, Hp, HS, #He, %Ht⟩
+  iapply HΦ
+  iexists ys, c
+  iframe Hp HS He
+  ipureintro
+  exact ⟨⟨H.1, H.2.1, h _ _ _ H.2.1 H.2.2⟩, Ht⟩
+
+/-- **A request body's reader keeps Go's reader contract up to its first error** (`readerOkUntil`,
+the bytes of `p` past `n` unchanged, from the state `bodyReader rd R`; after an error, `EOF` or a
+failure, `bodyReader` or `bodyFailed`; its errors with `mbErrTree`s; #85 hashkv3): what
+`MaxBytesReader_spec` takes (with `readerOkUntil_mono` and `io.keepOut_scratchOut`). -/
+theorem bodyReader_readerOkUntil (hR : bodyRead_spec (GF := GF)) (ri : GoInterfaceOk) (R : HReq)
+    (e : GoInterface) :
+    ioEOF e ⊢ readerOkUntil (GF := GF) io.keepOut ri (bodyReader (GoInterface.ok ri) R)
+      (fun r => iprop(bodyReader (GoInterface.ok ri) R r ∨ bodyFailed (GoInterface.ok ri) R r))
+      (fun _ err => mbErrTree err) := by
+  iintro #He
+  unfold readerOkUntil
+  imodintro
+  iintro %r %p %xs %Φ
+  imodintro
+  iintro ⟨Hs, Hp⟩ HΦ
+  iapply (hR _ ri R r p xs e rfl) $$ [$Hs $Hp $He]
+  inext
+  iintro %n %err ⟨%ys, %Hys, Hp, Hs, #Herr, %Hty⟩
+  iapply HΦ
+  iexists ys, _
+  iframe Hp Herr
+  isplitr
+  · ipureintro; exact ⟨Hys.1, Hys.2, rfl⟩
+  isplitl [Hs]
+  · by_cases hn : err = GoInterface.nil
+    · ileft
+      icases Hs with (⟨-, Hs⟩ | ⟨%Hf, -⟩)
+      · iframe Hs; ipureintro; exact hn
+      · exact absurd hn Hf.1
+    · iright
+      isplitr
+      · ipureintro; exact hn
+      icases Hs with (⟨-, Hs⟩ | ⟨-, Hs⟩)
+      · ileft; iexact Hs
+      · iright; iexact Hs
+  ipureintro; exact Hty
 
 /-- A streamed request body's reader keeps the stream contract (`bodyStreamRead_spec`; D42). -/
 theorem bodyStream_streamReaderOk (hR : bodyStreamRead_spec (GF := GF)) (rd : GoInterface)

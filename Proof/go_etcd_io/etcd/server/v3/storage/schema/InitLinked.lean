@@ -18,6 +18,7 @@ public import Proof.go_etcd_io.etcd.api.v3.version.InitLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.Init
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Init
 public import Proof.go_etcd_io.etcd.server.v3.auth.InitLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.InitLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.InitLinked
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.InitLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InitLinked
@@ -50,13 +51,14 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 variable [promreg_gs : EtcdGrove.prometheus.PromRegGS GF]
 variable [_root_.Perennial.errors.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 namespace go_etcd_io.etcd.server.v3.storage.schema
 
 set_option maxHeartbeats 8000000 in
 theorem wp_initialize'_res [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
-    (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.schema get_is_pkg_init) :
     {{ EtcdGrove.ownInitResL get_is_pkg_init (EtcdGrove.regResL (GF := GF) regQs) }}
@@ -107,9 +109,14 @@ theorem wp_initialize'_res [HasExt reflectExt]
   wp_apply wp_GlobalAlloc (V := GoSlice) keyBucketName _ as HkeyBucketName
   wp_apply wp_GlobalAlloc (V := GoSlice) authDisabled _ as HauthDisabled
   wp_apply wp_GlobalAlloc (V := GoSlice) authEnabled _ as HauthEnabled
-  wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.go_etcd_io.etcd.api.v3.version.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1))
+  wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.go_etcd_io.etcd.api.v3.version.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1))
+    $$ Hown as ⟨Hown, #Hd18⟩
+  wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.version.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1))
     $$ Hown as ⟨Hown, #Hd17⟩
-  wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.version.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1))
+  wp_apply (EtcdGrove.initResL_sub _ (EtcdGrove.regResL (GF := GF) regQs)
+      (EtcdGrove.regResL (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.regQs)
+      (List.Sublist.map _ (List.Sublist.cons _ (List.Sublist.cons₂ _ (List.Sublist.cons _ (List.Sublist.slnil)))))
+      _ _ (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.wp_initialize'_res hfips _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1))
     $$ Hown as ⟨Hown, #Hd16⟩
   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.github_com.Masterminds.semver.v3.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1))
     $$ Hown as ⟨Hown, #Hd15⟩
@@ -131,7 +138,7 @@ theorem wp_initialize'_res [HasExt reflectExt]
     $$ Hown as ⟨Hown, #Hd8⟩
   wp_apply (EtcdGrove.initResL_sub _ (EtcdGrove.regResL (GF := GF) regQs)
       (EtcdGrove.regResL (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.auth.regQs)
-      (List.Sublist.map _ (List.Sublist.cons₂ _ (List.Sublist.cons _ (List.Sublist.slnil))))
+      (List.Sublist.map _ (List.Sublist.cons₂ _ (List.Sublist.cons _ (List.Sublist.cons _ (List.Sublist.slnil)))))
       _ _ (_root_.Perennial.go_etcd_io.etcd.server.v3.auth.wp_initialize'_res hfips hbinlog _ Hinit.2.2.2.2.2.2.2.1))
     $$ Hown as ⟨Hown, #Hd7⟩
   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (EtcdGrove.initLb_of_spec pkg_id.encoding.binary _root_.Perennial.encoding.binary.initialize'
@@ -147,7 +154,7 @@ theorem wp_initialize'_res [HasExt reflectExt]
     $$ Hown as ⟨Hown, #Hd3⟩
   wp_apply (EtcdGrove.initResL_sub _ (EtcdGrove.regResL (GF := GF) regQs)
       (EtcdGrove.regResL (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.regQs)
-      (List.Sublist.map _ (List.Sublist.cons _ (List.Sublist.cons₂ _ (List.Sublist.slnil))))
+      (List.Sublist.map _ (List.Sublist.cons _ (List.Sublist.cons _ (List.Sublist.cons₂ _ (List.Sublist.slnil)))))
       _ _ (_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.wp_initialize'_res _ Hinit.2.2.1))
     $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.go_uber_org.zap.wp_initialize'_lb _ Hinit.2.1))
@@ -230,11 +237,11 @@ theorem wp_initialize'_res [HasExt reflectExt]
   try wp_auto
   wp_apply wp_string_to_bytes go!"confState" as %sconf ⟨Hsconf, -⟩
   try wp_auto
-  wp_apply wp_string_to_bytes go!"clusterVersion" as %_ ⟨-, -⟩
+  wp_apply wp_string_to_bytes go!"clusterVersion" as %scv ⟨Hscv, -⟩
   try wp_auto
-  wp_apply wp_string_to_bytes go!"downgrade" as %_ ⟨-, -⟩
+  wp_apply wp_string_to_bytes go!"downgrade" as %sdg ⟨Hsdg, -⟩
   try wp_auto
-  wp_apply wp_string_to_bytes go!"storageVersion" as %_ ⟨-, -⟩
+  wp_apply wp_string_to_bytes go!"storageVersion" as %ssv ⟨Hssv, -⟩
   try wp_auto
   wp_apply wp_string_to_bytes go!"consistentIndexRaftTerm" as %srtk ⟨Hsrtk, -⟩
   try wp_auto
@@ -251,24 +258,31 @@ theorem wp_initialize'_res [HasExt reflectExt]
       (∃ v : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ v) ∗
       globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
       (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8)) $$ []
-  · iapply isPkgInit_access $$ Hd17
-  icases Hvv with ⟨-, ⟨%v36, #Hv36⟩, -, ⟨%v37, %v38, #Hv37, #Hv38⟩⟩
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
+      (∃ v5 : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5)) $$ []
+  · iapply isPkgInit_access $$ Hd18
+  icases Hvv with ⟨-, ⟨%v36, #Hv36⟩, -, ⟨%v37, %v38, #Hv37, #Hv38⟩, -⟩
   try wp_auto
   wp_func_call
   wp_call
   try wp_auto
   wp_apply (wp_map_make1 (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) github_com.Masterminds.semver.v3.Version.ty (go.GoType.SliceType schemaChange.ty)) as %msc Hmsc
   try wp_auto
-  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %_ ⟨-, -⟩
+  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %sc1 ⟨Hsc1, -⟩
+  ipersist Hsc1
+  first | ihave #Hss1 := scSlice_single _ _ $$ Hsc1 | ihave #Hss1 := scSlice_empty _ $$ Hsc1
   try wp_auto
   wp_apply (wp_mapInsert (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) github_com.Masterminds.semver.v3.Version.ty) $$ Hmsc as Hmsc
   try wp_auto
-  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %_ ⟨-, -⟩
+  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %sc2 ⟨Hsc2, -⟩
+  ipersist Hsc2
+  first | ihave #Hss2 := scSlice_single _ _ $$ Hsc2 | ihave #Hss2 := scSlice_empty _ $$ Hsc2
   try wp_auto
   wp_apply (wp_mapInsert (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) github_com.Masterminds.semver.v3.Version.ty) $$ Hmsc as Hmsc
   try wp_auto
-  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %_ ⟨-, -⟩
+  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %sc3 ⟨Hsc3, -⟩
+  ipersist Hsc3
+  first | ihave #Hss3 := scSlice_single _ _ $$ Hsc3 | ihave #Hss3 := scSlice_empty _ $$ Hsc3
   try wp_auto
   wp_apply (wp_mapInsert (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) github_com.Masterminds.semver.v3.Version.ty) $$ Hmsc as Hmsc
   try wp_auto
@@ -344,6 +358,17 @@ theorem wp_initialize'_res [HasExt reflectExt]
   ipersist HAlarm
   ipersist Hsrtk
   ipersist HMetaConsistentIndexRaftTermName
+  ipersist Hssv
+  ipersist HMetaStorageVersionName
+  ipersist HschemaChanges
+  ipersist Hmsc
+  ihave #HSC : iprop(∃ (msc : Loc) (m : GMap github_com.Masterminds.semver.v3.Version GoSlice),
+      globalAddr schemaChanges ↦□ msc ∗ msc ↦$□ m ∗ (schemaChangesOk m : IProp GF)) $$ []
+  · iexists _, _; iframe HschemaChanges Hmsc; iapply schemaChangesOk_three; iframe Hss1 Hss2 Hss3
+  ipersist Hscv
+  ipersist HClusterClusterVersionKeyName
+  ipersist Hsdg
+  ipersist HClusterDowngradeKeyName
   iframe Hown
   imodintro
   isplitr
@@ -351,7 +376,7 @@ theorem wp_initialize'_res [HasExt reflectExt]
     exact isPanic_intoVal _
   is_pkg_init_finish
   imodintro
-  unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName
+  unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes
   iframe #
   repeat (first | (isplitl []; · (ipureintro; rfl)) | (ipureintro; rfl))
 
@@ -359,7 +384,7 @@ theorem wp_initialize'_res [HasExt reflectExt]
 from `wp_initialize'_res`. -/
 theorem wp_initialize' [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
-    (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.schema get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init ∗ EtcdGrove.prometheus.regsFree (GF := GF) regQs }}

@@ -17,7 +17,7 @@ public import Perennial.Proof.time.Link
 public import Proof.bufio.Init
 public import Proof.github_com.anishathalye.porcupine.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Init
-public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
 public import Proof.net.Init
 public import QuePaxa.Proof.raxos.configuration.Init
 public import QuePaxa.Proof.raxos.proto.client.Init
@@ -51,11 +51,12 @@ variable [sem : go.Semantics]
 variable (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
 include hfips
 variable [package_sem : _root_.Perennial.raxos.examples.quepaxanet.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 namespace raxos.examples.quepaxanet
 
 theorem wp_initialize'_lb [HasExt reflectExt]
-    (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.raxos.examples.quepaxanet get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
@@ -94,7 +95,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [HasExt reflectExt]
-    (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.raxos.examples.quepaxanet get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}

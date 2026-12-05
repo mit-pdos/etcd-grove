@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `leaseCheckpointRespFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `leaseCheckpointRespDecodeC_enc`, the decoded size bound `leaseCheckpointRespDecodeC_size`
-(`PbLeaseCheckpointResponseWire.lean`). Closed in `PbLeaseCheckpointResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbLeaseCheckpointResponseWire.lean`). Closed in `PbLeaseCheckpointResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -216,8 +216,8 @@ theorem pbLeaseCheckpointRespC_ownedOk
     pbLeaseCheckpointRespO_ownCFresh, pbLeaseCheckpointRespO_anyC, pbEncC_pbLeaseCheckpointRespC]
   try dsimp only [pbLeaseCheckpointRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : LeaseCheckpointRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : LeaseCheckpointRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.LeaseCheckpointResponse) : IProp GF) ⊢ leaseCheckpointRespAny l

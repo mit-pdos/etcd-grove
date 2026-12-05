@@ -41,7 +41,8 @@ def membership.ccDecPost (p : Loc) (r : membership.CcM) : IProp GF :=
     v'.Member'.RaftAttributes'.PeerURLs' ↦* r.m.peerURLs ∗
     v'.Member'.Attributes'.ClientURLs' ↦* r.m.clientURLs ∗
     ⌜v'.Member'.ID' = r.m.id ∧ v'.Member'.RaftAttributes'.IsLearner' = r.m.isLearner ∧
-      v'.Member'.Attributes'.Name' = r.m.name ∧ v'.IsPromote' = r.promote⌝)
+      v'.Member'.Attributes'.Name' = r.m.name ∧ v'.IsPromote' = r.promote ∧
+      (r.m.peerNil = true ↔ v'.Member'.RaftAttributes'.PeerURLs' = slice.nil)⌝)
 
 open go_etcd_io.etcd.server.v3.etcdserver.api in
 /-- The codec contract of one `json.Unmarshal(data, p)` call into the zero `ConfigChangeContext`
@@ -81,7 +82,7 @@ theorem encoding.json.Unmarshal.wp_proof
     have : sint.nat sl.len < 2 ^ 63 := by word
     omega
   have hvalid := membership.jsonValid_of_scanL bs hscanL hl63
-  wp_apply (wp_Unmarshal (membership.ccDecJ p v r) JsonScan.scanF sl dq bs
+  wp_apply (wp_Unmarshal.1 (membership.ccDecJ p v r) JsonScan.scanF sl dq bs
     (interface.mkOk (go.GoType.PointerType membership.ConfigChangeContext.ty) #p)
     (fun ok => iprop(⌜ok = true⌝ ∗ membership.ccDecPost p r))) $$ [Hsl Hp]
     as %err ⟨Hsl, Hret⟩
@@ -132,8 +133,8 @@ theorem encoding.json.Unmarshal.wp_proof
     isplitr
     · ipureintro; rfl
     ipureintro
-    obtain ⟨e1, e2, e3, e4⟩ := Hv'
-    exact ⟨by rw [e1, hid], by rw [e4, hprom], rfl, e2, e3⟩
+    obtain ⟨e1, e2, e3, e4, e5⟩ := Hv'
+    exact ⟨by rw [e1, hid], by rw [e4, hprom], rfl, e2, e3, e5⟩
   · exact absurd hvalid Hbad.1
 
 end proof

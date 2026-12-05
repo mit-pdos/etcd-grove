@@ -1,12 +1,12 @@
 /-
 **`PbCodecOk` and `PbOwnedOk` at `etcdserverpb.AuthUserGetRequest`** (#37 S4.3, 2026-12-03, by the S4.1 recipe): the contract of a
-registered type's generated methods (`PbCodecOk.lean`) at `pbAuthUserGetReqC`, and the owned predicates' laws and
+message type's generated methods (`PbCodecOk.lean`) at `pbAuthUserGetReqC`, and the owned predicates' laws and
 contracts (`PbOwned.lean`, #37 S4.0) at `pbAuthUserGetReqO`, each from the methods' proved specs
 (`AuthUserGetRequest__PbModel*.lean`), as `raftpb.Entry`'s (`PbEntryCodecOk.lean`). The size-cache witness is
 `authUserGetReqFresh` (`pbMsg`'s flag set to the size); the round trip `authUserGetReqDecodeC_enc`, the decoded size
 bound `authUserGetReqDecodeC_size` (`PbAuthUserGetRequestWire.lean`). Closed over the methods' proofs in
-`PbAuthUserGetRequestCodecOkLinked.lean`. `pbAuthUserGetReqC` is not registered (`pbModelOf`): these theorems are what
-its registration would rest on, so that it adds no trust.
+`PbAuthUserGetRequestCodecOkLinked.lean`. The generic `proto` specs take `PbCodecOk` of `pbAuthUserGetReqC` as a premise (there is
+no registry since #37 S5), so the type adds no trust.
 -/
 module
 
@@ -197,8 +197,8 @@ theorem pbAuthUserGetReqC_ownedOk
     pbAuthUserGetReqO_ownCFresh, pbAuthUserGetReqO_anyC, pbEncC_pbAuthUserGetReqC]
   dsimp only [pbAuthUserGetReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthUserGetReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthUserGetReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthUserGetRequest) : IProp GF) ⊢ authUserGetReqAny l

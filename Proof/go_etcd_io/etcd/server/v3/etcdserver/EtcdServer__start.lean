@@ -284,7 +284,7 @@ theorem EtcdServer.start.wp_proof
   -- the start's log line (and the cluster version gauge, if the version is known)
   ihave #Hcv' := Hcv
   iunfold clusterVersionOk at Hcv'
-  icases Hcv' with ⟨%clv, #Hclv, #Hcvt⟩
+  icases Hcv' with ⟨%clv, #Hclv, -, #Hcvt⟩
   icombine Hclf Hclv gives %Hclveq
   subst Hclveq
   -- (AR-8) the apply thread's share of the cluster's version slot, borrowed from its built resources
@@ -302,7 +302,9 @@ theorem EtcdServer.start.wp_proof
       globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
       (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
         globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8)) $$ []
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
+      (∃ v5 : github_com.Masterminds.semver.v3.Version,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5)) $$ []
   · iapply isPkgInit_access $$ Hpver
   icases Hvi with ⟨#Hverv, -⟩
   ihave #Hpmem : isPkgInit (PROP := IProp GF)

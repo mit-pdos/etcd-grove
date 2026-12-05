@@ -11,7 +11,7 @@ usage: etc/goose.py [--check] [--project NAME]... [--src NAME=DIR]... [--perenni
                projects' pins (GO_MOD_PINS; without --check, only a warning).
   --project    only this project (raft, bbolt, etcd, kvreconf, durable, prophkv, specreq-reflect, bboltfs, crashlog, walfs, durablekv, putget, putget-dist, putgetk-dist, putgetc, putget3, putgetN, leaseN, txnlinfaultsN, restartN, authN, authlease, auth3, etcd-wal,
                linkvtxn, porcupine, bridge, lintest, raft-witness, kvwitness, raft-noax, kvraft, raft-tla, tracecheck, antithesis, k8s-apiserver,
-               k8s-daemonset, k8s-compactor, k8s-all, k8s-dist, etcd-all, k8s-authz, k8s-authz-driver, bbolt-bank, bbolttest or remote; repeatable; default: all).
+               k8s-daemonset, k8s-compactor, k8s-all, k8s-dist, etcd-all, k8s-authz, k8s-authz-driver, bbolt-bank, bbolttest, bbolt-netscw, bbolt-etcdapi or remote; repeatable; default: all).
   --src        translate project NAME from the local checkout DIR instead of
                cloning its pinned revision (default: $<NAME>_SRC, e.g. $ETCD_SRC,
                $ETCD_RAFT_SRC).  For a pinned revision not yet pushed, or for trying
@@ -67,6 +67,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import dataclasses
 from dataclasses import dataclass, field
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -348,7 +349,10 @@ PROJECTS = [
         # Then (T1b / C★, 2026-11-28) c7bf5a9 (branch `goose-lean-poison-meta`): a writable, syncing `Open`
         # whose file has exactly one valid meta poisons the other (its checksum set to `^sum`, written
         # before Open's early `fdatasync`), so that a crash can never revive a stale meta slot.
-        rev="c7bf5a98691519fc5860c1e46ca9473ecc1763b5",
+        # Then (2026-12-04) 9084601 (branch `goose-lean-metasync`): `writeMeta` holds `metalock` across
+        # the meta page's `fdatasync`, so no read-only transaction sees a commit before its meta page is
+        # synced (issues/bbolt-reader-sees-unsynced-commit.md; TestFailpoint_ViewWaitsForMetaSync).
+        rev="908460147c6091b81a1997eba9ce5317744f666f",
         lean_roots=["go.etcd.io/bbolt=", "golang.org/x/sys=", "syscall=", "hash/fnv=",
                     "encoding/hex=", "os=", "io/fs="],
         packages=[
@@ -624,7 +628,13 @@ PROJECTS = [
         # (`JSONModel*`, over models.lab/jsoncodec: the part Net/'s translation, `models.lab=Net`):
         # the member records the backend, the v2 store and the conf-change contexts hold
         jsonmodel_roots=["go.etcd.io/etcd/server/v3/etcdserver/api/membership." + t
-                         for t in ("Member", "RaftAttributes", "Attributes", "ConfigChangeContext")],
+                         for t in ("Member", "RaftAttributes", "Attributes", "ConfigChangeContext")]
+        # (#85, 2026-12-04; coordinator-E for Upamanyu, #85 7398828516 "Q2") the peer handlers' JSON:
+        # `serveVersion`'s `json.Marshal(&version.Versions{...})`, `hashKVHandler.ServeHTTP`'s
+        # `json.Unmarshal` into a `*HashKVRequest` and `json.Marshal` of a `*HashKVResponse` (whose
+        # `Header *ResponseHeader` joins the closure); notes/json-codecs-85.md
+        + ["go.etcd.io/etcd/api/v3/version.Versions"]
+        + ["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("HashKVRequest", "HashKVResponse")],
         # go.etcd.io/raft/v3 (etcd's go.mod: v3.7.0) is the raft above (v3.7.0 plus the
         # read-index fix), translated by the raft project: not translated here.
         lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=",
@@ -796,6 +806,11 @@ PROJECTS = [
             # (prove-misc, 2026-11-20) names only but its package variables: the carrier interface
             # otelgrpc's `metadataSupplier` is asserted to implement (`var _ propagation.TextMapCarrier`)
             "go.opentelemetry.io/otel/propagation",
+            # (grpc-otelopt, 2026-12-04, #81) types only: `MeterProvider` (and the interfaces it
+            # embeds), the type of otelgrpc's `config`'s field, so that the struct translates
+            # (`otelSrvOptOk`, the option premise of `otelgrpc.NewServerHandler`)
+            "go.opentelemetry.io/otel/metric",
+            "go.opentelemetry.io/otel/metric/embedded",
             "google.golang.org/protobuf/proto",
             "google.golang.org/protobuf/reflect/protoreflect",
             "go.uber.org/zap",
@@ -2970,6 +2985,43 @@ PROJECTS = [
         packages=["."],
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "bbolt", "bank")],
     ),
+    Project(
+        name="bbolt-netscw",
+        # bbolt's self-checking workload over the network (`examples/bbolt/netscw`): its server
+        # machine's program (`Server`: real bbolt, project bbolt's, over the Linux file extension,
+        # serving one-shot transactions and interactive sessions over the net extension) and its
+        # checker machine's (`Check`: rounds of concurrent random transactions, their history checked
+        # by porcupine against bbolt's model). A package of the examples' Go module (examples/go.mod,
+        # whose bbolt is project bbolt's pin); `scw` the part Net/'s (project scw), `net` Net/'s,
+        # porcupine the main tree's, bbolt's own imports project bbolt's.
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "bbolt", "netscw"),
+        lean_roots=["github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "go.etcd.io/bbolt=", "golang.org/x/sys=", "syscall=", "hash/fnv=", "encoding/hex=",
+                    "os=", "io/fs=", "net=Net", "internal/poll=", "internal/syscall="],
+        packages=["."],
+        owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "bbolt", "netscw")],
+    ),
+    Project(
+        name="bbolt-etcdapi",
+        # bbolt's self-checking workload restricted to the API etcd's backend uses
+        # (`examples/bbolt/etcdapi`, etcd-grove#88): its server machine's program (`Server`: real bbolt,
+        # project bbolt's, opened with etcd's options over the Linux file extension, serving
+        # transactions, sessions, snapshots and defragmentations over the net extension) and its
+        # checker machine's (`Check`: rounds of concurrent random requests, their history checked by
+        # porcupine against bbolt's model). The same roots as bbolt-netscw.
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "bbolt", "etcdapi"),
+        lean_roots=["github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
+                    "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
+                    "go.etcd.io/bbolt=", "golang.org/x/sys=", "syscall=", "hash/fnv=", "encoding/hex=",
+                    "os=", "io/fs=", "net=Net", "internal/poll=", "internal/syscall="],
+        packages=["."],
+        owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "bbolt", "etcdapi")],
+    ),
 ]
 
 
@@ -3391,7 +3443,11 @@ def jsonmodel_entries(proj, src, env, tmp):
     # the encoding/json model's MarshalIndent is not modelled); the workspace with models.lab
     dtmp = os.path.join(tmp, "jsonmodel-env")
     os.makedirs(dtmp, exist_ok=True)
-    denv = module_models_env(proj, src, None, dtmp)
+    # (#85, 2026-12-04) without the project's module models: the dump reflects the real types, and a
+    # module model can block a package's initialization (the protobuf model's `proto.Unmarshal` is
+    # stuck, a `select {}`, in `protodesc`'s init, which etcdserverpb's imports reach: the dump of
+    # `HashKVRequest` hung); models.lab is still added (model_files_roots)
+    denv = module_models_env(dataclasses.replace(proj, module_models=None), src, None, dtmp)
     try:
         out = jsongen.pkgmodel_files(proj.jsonmodel_roots, src, header, denv, test=False)
     except jsongen.InputError as e:

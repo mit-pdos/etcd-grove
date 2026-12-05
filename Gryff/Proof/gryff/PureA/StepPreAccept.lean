@@ -139,11 +139,6 @@ theorem pre_of {x : w8} (h : x = St.PREACCEPTED ∨ x = St.PREACCEPTED_EQ) :
   · exact ⟨Or.inr rfl, stPre_ne.2.1, stPre_ne.2.2.2.1,
       fun h => h.elim stPre_ne.2.2.2.2.2.1 stPre_ne.2.2.2.2.2.2.2⟩
 
-theorem sendP_dst {s : RState} {R : Fin nR} {msg : Msg} {x : Out} (h : SendP s (rid32 R) msg x) :
-    x = .send R msg := by
-  obtain ⟨-, d, hd, rfl⟩ := h
-  rw [dstOf_rid] at hd; cases hd; rfl
-
 theorem storeVT_t (s : RState) : s.storeVT.t = s.tag := rfl
 
 /-! ## The update of the copy -/

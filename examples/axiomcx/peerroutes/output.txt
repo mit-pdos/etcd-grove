@@ -1,0 +1,40 @@
+exit 0
+=== RUN   TestVersion
+    peerroutes_test.go:162: GET /version: 200 {"etcdserver":"3.8.0-alpha.0","etcdcluster":"not_decided","storage":"3.5.0"}
+    peerroutes_test.go:169: POST/PUT/DELETE/HEAD/PATCH /version: 405, Allow: GET
+    peerroutes_test.go:195: 2560 concurrent GET /version under writes, compactions, defrags: all 200
+--- PASS: TestVersion (2.22s)
+=== RUN   TestHashKV
+    peerroutes_test.go:269: POST                 405 Method Not Allowed
+    peerroutes_test.go:269: PUT                  405 Method Not Allowed
+    peerroutes_test.go:269: cluster id mismatch  412 cluster ID mismatch
+    peerroutes_test.go:269: bad body             400 error unmarshalling request
+    peerroutes_test.go:269: string revision      400 error unmarshalling request
+    peerroutes_test.go:269: future revision      400 mvcc: required revision is a future revision
+    peerroutes_test.go:269: MaxInt64             400 mvcc: required revision is a future revision
+    peerroutes_test.go:269: compacted revision   400 mvcc: required revision has been compacted
+    peerroutes_test.go:269: revision 0           200 {"header":{"revision":51},"hash":336368998,"compact_revision":31,"hash_revision":51}
+    peerroutes_test.go:269: own cluster id       200 {"header":{"revision":51},"hash":336368998,"compact_revision":31,"hash_revision":51}
+    peerroutes_test.go:269: current revision     200 {"header":{"revision":51},"hash":336368998,"compact_revision":31,"hash_revision":51}
+    peerroutes_test.go:269: compact revision     200 {"header":{"revision":51},"hash":820997286,"compact_revision":-1,"hash_revision":31}
+    peerroutes_test.go:269: negative revision    200 {"header":{"revision":51},"hash":1084519789,"compact_revision":31,"hash_revision":-5}
+    peerroutes_test.go:269: MinInt64             200 {"header":{"revision":51},"hash":1084519789,"compact_revision":31,"hash_revision":-9223372036854775808}
+    peerroutes_test.go:269: empty body           400 error unmarshalling request
+    peerroutes_test.go:296: 2560 concurrent GET /members/hashkv under load: 200 x1062, 400 x1498
+--- PASS: TestHashKV (1.20s)
+=== RUN   TestMembers
+    peerroutes_test.go:326: GET /members: 200 [{"id":5070246337770830791,"peerURLs":["http://127.0.0.1:46621"],"name":"m0","clientURLs":["http://127.0.0.1:38045"]}]
+    peerroutes_test.go:326: GET /members: 200 [{"id":5070246337770830791,"peerURLs":["http://127.0.0.1:46621"],"name":"m0","clientURLs":["http://127.0.0.1:38045"]},{"id":6007972859543794317,"peerURLs":["http://127.0.0.1:34993"],"isLearner":true}]
+--- PASS: TestMembers (1.83s)
+=== RUN   TestPromoteStatuses
+    peerroutes_test.go:370: GET                405 Method Not Allowed
+    peerroutes_test.go:370: unparsable id      404 member abc not found in cluster
+    peerroutes_test.go:370: unknown id         404 membership: ID not found
+    peerroutes_test.go:370: voter              412 membership: can only promote a learner member
+    peerroutes_test.go:370: learner not ready  412 etcdserver: can only promote a learner member which is in sync with leader
+--- PASS: TestPromoteStatuses (0.93s)
+=== RUN   TestAfterCleanup
+    peerroutes_test.go:416: /version after Cleanup: panic: runtime error: invalid memory address or nil pointer dereference
+    peerroutes_test.go:421: /members/hashkv after Cleanup: no answer in 10s (blocked)
+--- PASS: TestAfterCleanup (10.43s)
+ok  	github.com/mit-pdos/etcd-grove/examples/axiomcx/peerroutes	16.678s

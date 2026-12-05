@@ -14,7 +14,6 @@ axiom WithRequireLeader.wp_proof
 axiom audit.GetAuditIDTruncated.wp_proof
 axiom conversion.EnforcePtr.wp_proof
 axiom encoding.json.Marshal.wp_proof
-axiom endpoint.RequiresCredentials.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.WithKeepaliveParams.wp_proof
 axiom klog.Errorf.wp_proof
@@ -57,9 +56,6 @@ axiom tracing.Start.wp_proof
 axiom wait.Jitter.wp_proof
 axiom withVersion.wp_proof
 opaque Perennial.encoding.json.tokJson
-opaque apply.irrDecodeRest
-opaque apply.semverAtMostServer
-opaque apply.semverValid
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

@@ -1,9 +1,9 @@
 /-
 **`TouchDirAll(lg, cfg.DataDir)` on the start (`bootFs.touchData.law`, `BootParts.lean`), as a spec the server's link can name** (claim #34 step 4, 2026-11-25): a law
 `bootstrap.wp_proof` takes, a hypothesis of the results that reach it (`?` in the server's link). Not a
-Go function. Why it is open in the server Link: proved over `fileutil.TouchDirAll.specExisting` at every file-extension instance
+Go function. Linked in the server Link (B1, 2026-12-04; before, open: proved over `fileutil.TouchDirAll.specExisting` at every file-extension instance
 (`bootFs.touchData_law_holds`, `BootFsLaws.lean`), but the WAL Link's `TouchDirAll` result also takes
-`WalFs.WalGS` and `os.fileStat`/`os.file` `FieldAssumptions`, which the server Link does not have. Lean-first.
+`WalFs.WalGS` and `os.fileStat`/`os.file` `FieldAssumptions`, which the server Link did not have). Lean-first.
 -/
 module
 

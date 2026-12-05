@@ -34,13 +34,13 @@ local macro "clone_fin" : tactic => `(tactic| (
     · ipureintro; exact Hmnn
     iexists _, _
     iframe
-  · isplitl
-    · iunfold membership.memberIs
-      isplitr
-      · ipureintro; exact Hr0nn
-      icases Hpm with ⟨%npu, Hpm1, Hpm2⟩
+    try (ipureintro; exact Hpn)
+  · isplitr
+    · ipureintro; exact Hr0nn
+    isplitl
+    · icases Hpm with ⟨%npu, Hpm1, Hpm2⟩
       icases Hcm with ⟨%ncu, Hcm1, Hcm2⟩
-      iexists npu, ncu, mm.isLearner, mm.name, mm.peerURLs, mm.clientURLs
+      iexists npu, ncu
       iframe
     · ipureintro; exact ⟨HraNN, HatNN⟩))
 
@@ -73,12 +73,12 @@ local macro "clone_tail" : tactic => `(tactic| (
     · iexists ncu; iframe
     clone_fin))
 
-theorem membership.Member.Clone.wp_proof :
-    membership.Member.Clone.spec (GF := GF) (hG := hG) := by
+theorem membership.Member.Clone.wp_proofVals :
+    membership.Member.Clone.specVals (GF := GF) (hG := hG) := by
   intro m q mm
   wp_start as Hm
   iunfold membership.memberAt at Hm
-  icases Hm with ⟨%Hmnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩
+  icases Hm with ⟨%Hmnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus, %Hpn⟩
   wp_auto
   rw [decide_eq_false Hmnn]
   wp_auto
@@ -112,6 +112,24 @@ theorem membership.Member.Clone.wp_proof :
       $$ [PeerURLs Hnpu]
     · iexists npu; iframe
     clone_tail
+
+/-- `spec`, from `specVals`: the clone's values forgotten but its id. -/
+theorem membership.Member.Clone.wp_proof :
+    membership.Member.Clone.spec (GF := GF) (hG := hG) := by
+  intro m q mm
+  wp_start_folded as Hm
+  wp_apply membership.Member.Clone.wp_proofVals m q mm $$ [Hm]
+    as %mc ⟨Hm, %Hnn, ⟨%pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩, %Hna⟩
+  · iframe #; iframe Hm
+  iapply HΦ
+  iframe Hm
+  isplitl
+  · iunfold membership.memberIs
+    isplitr
+    · ipureintro; exact Hnn
+    iexists pu, cu, mm.isLearner, mm.name, mm.peerURLs, mm.clientURLs
+    iframe
+  · ipureintro; exact Hna
 
 end proof
 

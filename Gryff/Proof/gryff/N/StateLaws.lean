@@ -27,14 +27,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalCon
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics] [fa : src.fastrpc.Assumptions]
 
 
-theorem rpcCodeIs_eq (kd : String) (code : w8) :
-    rpcCodeIs (GF := GF) kd code = iprop(⌜netN.kindCode kd = some code⌝) := by
-  unfold rpcCodeIs; rfl
-
-theorem peerWriterAt_eq (γ : GryffNames GF) (k q : Fin model.nR) (w : Loc) (ms : List Msg) :
-    peerWriterAt γ k q w ms = netN.peerWriterB γ k q w ms := by
-  unfold peerWriterAt; rfl
-
 theorem peerWriterAt_unfold (γ : GryffNames GF) (k q : Fin model.nR) (w : Loc) (ms : List Msg) :
     peerWriterAt γ k q w ms ⊣⊢ netN.peerWriterB γ k q w ms := by
   unfold peerWriterAt; exact .rfl

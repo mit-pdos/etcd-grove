@@ -84,11 +84,10 @@ theorem grpcNS_stream_snoc (l : List SrvOptKind) (k : SrvOptKind) :
 
 /-- **`.stats h` carries `grpcStatsHandlerOk h`** (`srvOptFnOk`'s `.stats` clause, etcd-grove#60). -/
 theorem grpcNS_stats_ok (f : GoFunc) (h : GoInterface) :
-    srvOptFnOk (GF := GF) f (.stats h) ⊢ ⌜grpcStatsHandlerOk h⌝ := by
+    srvOptFnOk (GF := GF) f (.stats h) ⊢ grpcStatsHandlerOk h := by
   unfold srvOptFnOk
-  iintro ⟨%Hok, -⟩
-  ipureintro
-  exact Hok
+  iintro ⟨#Hok, -⟩
+  iexact Hok
 
 /-- **One option applied** (`o.apply(&opts)`'s closure call), uniformly over its kind: the chains and
 the stats handlers grow by what the kind adds, every other field but the whitelist stays
@@ -100,8 +99,8 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
       (App (Val #f) (Val #p))
     {{ (so' : google_golang_org.grpc.serverOptions), RET #();
         p ↦ so' ∗ grpcNS_optsOwn so' (us ++ k.unary) (ss ++ k.stream) (hs ++ grpcNS_statsOf k) ∗
-        ⌜srvOptsSameBut so so' ∧ srvCodecOk so so' ∧
-          ∀ h ∈ grpcNS_statsOf k, grpcStatsHandlerOk h⌝ }} := by
+        ⌜srvOptsSameBut so so' ∧ srvCodecOk so so'⌝ ∗
+        [∗list] h ∈ grpcNS_statsOf k, grpcStatsHandlerOk h }} := by
   cases k with
   | neutral =>
     wp_start_folded as ⟨#Hf, Hp, Hu, Huc, Hs, Hsc, Hh, Hhc⟩
@@ -118,8 +117,11 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
         List.append_nil]
       rw [hcu, hcs, hch]
       iframe
-    ipureintro
-    exact ⟨hsb, hcod, fun h hh => by simp [grpcNS_statsOf] at hh⟩
+    isplitl []
+    · ipureintro; exact ⟨hsb, hcod⟩
+    simp only [grpcNS_statsOf]
+    iapply BigSepL.bigSepL_nil.2
+    itrivial
   | chainUnary ics =>
     wp_start_folded as ⟨#Hf, Hp, Hu, Huc, Hs, Hsc, Hh, Hhc⟩
     iunfold srvOptFnOk at Hf
@@ -135,8 +137,11 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
         List.append_nil]
       rw [hcs, hch]
       iframe
-    ipureintro
-    exact ⟨hsb, Or.inl hcod, fun h hh => by simp [grpcNS_statsOf] at hh⟩
+    isplitl []
+    · ipureintro; exact ⟨hsb, Or.inl hcod⟩
+    simp only [grpcNS_statsOf]
+    iapply BigSepL.bigSepL_nil.2
+    itrivial
   | chainStream ics =>
     wp_start_folded as ⟨#Hf, Hp, Hu, Huc, Hs, Hsc, Hh, Hhc⟩
     iunfold srvOptFnOk at Hf
@@ -152,11 +157,14 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
         List.append_nil]
       rw [hcu, hch]
       iframe
-    ipureintro
-    exact ⟨hsb, Or.inl hcod, fun h hh => by simp [grpcNS_statsOf] at hh⟩
+    isplitl []
+    · ipureintro; exact ⟨hsb, Or.inl hcod⟩
+    simp only [grpcNS_statsOf]
+    iapply BigSepL.bigSepL_nil.2
+    itrivial
   | stats h =>
     wp_start_folded as ⟨#Hf, Hp, Hu, Huc, Hs, Hsc, Hh, Hhc⟩
-    ihave %Hok0 := grpcNS_stats_ok f h $$ Hf
+    ihave #Hok0 := grpcNS_stats_ok f h $$ Hf
     iunfold srvOptFnOk at Hf
     icases Hf with ⟨-, #Hf⟩
     iapply Hf $$ %p %so %hs %Φ Hp Hh Hhc
@@ -171,14 +179,14 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
         List.append_nil]
       rw [hcu, hcs]
       iframe
-    ipureintro
-    refine ⟨hsb, Or.inl hcod, fun h' hh => ?_⟩
-    simp only [grpcNS_statsOf] at hh
-    split at hh
-    · exact absurd hh (by simp)
-    · rw [List.mem_singleton] at hh
-      subst hh
-      exact Hok0
+    isplitl []
+    · ipureintro; exact ⟨hsb, Or.inl hcod⟩
+    simp only [grpcNS_statsOf]
+    split
+    · iapply BigSepL.bigSepL_nil.2
+      itrivial
+    · iapply BigSepL.bigSepL_singleton.2
+      iexact Hok0
 
 end defs
 
@@ -202,7 +210,7 @@ theorem grpc.NewServer.wp_proof
   -- grpc's package fact: `globalServerOptions` nil, `defaultServerOptions` with no hook set
   ihave #Hi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.grpcInit (hG := hG) : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hi with ⟨-, -, #Hgso, -, -, -, -, -, %dso, #Hdso, %Hdef⟩
+  icases Hi with ⟨-, -, #Hgso, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %dso, #Hdso, %Hdef⟩
   ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
   ihave %Hvk := BigSepL2.bigSepL2_length $$ Hopts
   obtain ⟨Hvl, -⟩ := Hsll
@@ -222,8 +230,8 @@ theorem grpc.NewServer.wp_proof
       "Hcnt" ∷ i_ptr ↦ n ∗ "Ho" ∷ o_ptr ↦ ov ∗ "Hso" ∷ opts_ptr ↦ so ∗
       "Hown" ∷ grpcNS_optsOwn (GF := GF) so (srvOptsUnary (ks.take (sint.nat n)))
         (srvOptsStream (ks.take (sint.nat n))) hs ∗
-      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.nat n ≤ vs.length ∧ (∀ h ∈ hs, grpcStatsHandlerOk h) ∧
-        grpcNS_hooksOk so⌝) $$ [i o opts]
+      "#Hhs" ∷ □ ([∗list] h ∈ hs, grpcStatsHandlerOk h) ∗
+      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.nat n ≤ vs.length ∧ grpcNS_hooksOk so⌝) $$ [i o opts]
   · obtain ⟨hcr, hcod, hcp, hdc, hui, hsi, hcu, hcs, hsh, husd, hsw⟩ := Hdef
     iexists W64 0, _, dso, []
     simp only [named]
@@ -244,13 +252,16 @@ theorem grpc.NewServer.wp_proof
       isplitl []
       · iapply ownSlice_nil
       iapply ownSliceCap_nil
+    isplitl []
+    · imodintro
+      iapply BigSepL.bigSepL_nil.2
+      itrivial
     ipureintro
-    exact ⟨by decide, by word, fun h hh => by simp at hh,
-      ⟨hcr, hcp, hdc, hui, hsi, husd, hsw, Or.inl hcod⟩⟩
+    exact ⟨by decide, by word, ⟨hcr, hcp, hdc, hui, hsi, husd, hsw, Or.inl hcod⟩⟩
   wp_for IH
   wp_if_destruct
   · -- an iteration: `o.apply(&opts)`
-    obtain ⟨Hn0, Hnle, Hok, Hhk⟩ := Hn
+    obtain ⟨Hn0, Hnle, Hhk⟩ := Hn
     have Hif : sint.Z n < sint.Z sl.len
       := by first | exact Hif | (have := go.intoVal_inj Hif; simpa using this)
     have Hlt : sint.nat n < vs.length := by rw [Hvl]; word
@@ -273,7 +284,7 @@ theorem grpc.NewServer.wp_proof
     wp_call
     (try wp_auto)
     wp_apply (grpcNS_srvOptFnOk_wp f k opts_ptr so _ _ hs) $$ [$Hf $Hso $Hown]
-      as %so' ⟨Hso, Hown, %Hso'⟩
+      as %so' ⟨Hso, Hown, %Hso', #Hk⟩
     wp_for_post
     iframe
     iexists n + W64 1, _, so', hs ++ grpcNS_statsOf k
@@ -282,14 +293,16 @@ theorem grpc.NewServer.wp_proof
     rw [Hn1, List.take_add_one, Hk]
     simp only [Option.toList_some, grpcNS_unary_snoc, grpcNS_stream_snoc]
     iframe
+    isplitl []
+    · imodintro
+      iapply BigSepL.bigSepL_append.2
+      isplitl []
+      · iexact Hhs
+      iexact Hk
     ipureintro
-    refine ⟨by word, by omega, ?_, grpcNS_hooks_step Hso'.1 Hso'.2.1 Hhk⟩
-    intro h hh
-    rcases List.mem_append.1 hh with hh | hh
-    · exact Hok h hh
-    · exact Hso'.2.2 h hh
+    exact ⟨by word, by omega, grpcNS_hooks_step Hso'.1 Hso'.2 Hhk⟩
   -- every option applied: the chains are the options' (`srvOptsUnary ks`, `srvOptsStream ks`)
-  obtain ⟨Hn0, Hnle, Hok, Hhk⟩ := Hn
+  obtain ⟨Hn0, Hnle, Hhk⟩ := Hn
   have Hif : ¬ sint.Z n < sint.Z sl.len
       := by first | exact Hif | exact fun h => Hif (by rw [decide_eq_true h]) | (intro h; apply Hif; simp [h])
   have Hnl : sint.nat n = ks.length := by rw [← Hvk]; rw [Hvl] at Hnle ⊢; word
@@ -345,7 +358,7 @@ theorem grpc.NewServer.wp_proof
       isplitr
       · iexact Hh
       isplitr
-      · ipureintro; exact Hok
+      · iexact Hhs
       iexact Hsh
     ipureintro
     exact ⟨hcr, hcp, hdc, husd, hsw, hcod⟩

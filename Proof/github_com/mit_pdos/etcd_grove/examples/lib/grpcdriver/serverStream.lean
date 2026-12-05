@@ -20,6 +20,7 @@ public import Perennial.Spec.context.Background
 public import Perennial.Spec.strings.HasPrefix
 public import Proof.context.LibKeysChain
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -142,9 +143,8 @@ theorem serverStream.wp_proof (wp_randomWord : randomWord.spec (GF := GF) (hG :=
       have hvv : v' = v := by simpa using Hlk.symm
       subst hvv
       obtain ⟨hlt, rfl⟩ := Hv'
-      isimp only [strmMsg, pbStringValueS, stringValueSend, stringValueSendB] at Hm
-      icases Hm with ⟨%sv, Hsv, %Hsvp⟩
-      obtain ⟨hval, -, -⟩ := Hsvp
+      icases pbStringValueS_recv_view _ _ $$ Hm with ⟨%sv, Hsv, -, %Hsvp⟩
+      obtain ⟨hval, -⟩ := Hsvp
       icases typedPointsto_split _ _ _ $$ Hsv with Hsv
       simp only [TypedPointsto.typedPointstoDef]
       icases Hsv with ⟨-, HV, -, -, -⟩

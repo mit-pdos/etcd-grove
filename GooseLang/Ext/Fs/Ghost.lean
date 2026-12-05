@@ -450,13 +450,14 @@ structure FsTreeWf (st : OsState) : Prop where
   files_lt : ∀ i, i ∈ st.fs.files → i < st.fs.nextIno
 
 /-- `st'` is `st` after a step that leaves the tree alone: the tree's state, the directory fds, the
-calls in flight and the inode counter are the same, every inode of `files` stays one, and a new fd
-of a file is no directory fd. Every step of the extension but the tree's does this. -/
+calls in flight and the inode counter are the same, the committed entries of the log only grow (a
+file's `fsync` commits its creation, `Fsync`), every inode of `files` stays one, and a new fd of a
+file is no directory fd. Every step of the extension but the tree's does this. -/
 structure TreeFrame (st st' : OsState) : Prop where
   roots : st'.fs.roots = st.fs.roots
   treeDur : st'.fs.treeDur = st.fs.treeDur
   metaLog : st'.fs.metaLog = st.fs.metaLog
-  committed : st'.fs.committed = st.fs.committed
+  committed : CommitGrows st st'
   nextIno : st'.fs.nextIno = st.fs.nextIno
   dfds : st'.proc.dfds = st.proc.dfds
   calls : st'.proc.calls = st.proc.calls
@@ -486,12 +487,12 @@ theorem TreeFrame.wf {st st' : OsState} (h : TreeFrame st st') (hw : FsTreeWf st
   · intro i hi; rw [h.nextIno]; exact hw.files_lt i ((h.dom i).1 hi)
 
 theorem TreeFrame.refl (st : OsState) : TreeFrame st st :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ => Iff.rfl, fun _ h => Or.inl h⟩
+  ⟨rfl, rfl, rfl, fun _ h => h, rfl, rfl, rfl, fun _ => Iff.rfl, fun _ h => Or.inl h⟩
 
 theorem TreeFrame.trans {st st' st'' : OsState} (h1 : TreeFrame st st') (h2 : TreeFrame st' st'') :
     TreeFrame st st'' := by
   refine ⟨h2.roots.trans h1.roots, h2.treeDur.trans h1.treeDur, h2.metaLog.trans h1.metaLog,
-    h2.committed.trans h1.committed, h2.nextIno.trans h1.nextIno, h2.dfds.trans h1.dfds,
+    fun y hy => h2.committed y (h1.committed y hy), h2.nextIno.trans h1.nextIno, h2.dfds.trans h1.dfds,
     h2.calls.trans h1.calls, fun i => (h2.dom i).trans (h1.dom i), fun fd h => ?_⟩
   rcases h2.fds fd h with h' | h'
   · exact h1.fds fd h'
@@ -639,6 +640,11 @@ structure OsGS (GF : BundledGFunctors) where
   /-- The exclusive locks (`LockKind × Ino ↦ w64`: the fd holding an exclusive lock of the kind on
   the file), each held whole by its owner (`osLock`; `lockCtx`). -/
   γlk : GName
+  /-- The environment the program was launched with (`OsState.env`, which no step changes and a
+  crash keeps): the extension's interpretation says it is the state's (`osLocalCtx`), the start
+  resources that it is the initial state's (`osLocalStart`), and a crash's that it is the previous
+  generation's (`osLocalCrashStart`). `fsEnv k` in a generation's terms (`World.lean`). -/
+  env : GoString → GoString
 
 /-! ### The ghost maps of a ghost state `hL`, with the `AllG` of `hL` -/
 
@@ -1235,7 +1241,7 @@ theorem treeCtx_frame (hL : OsGS GF) {st st' : OsState} (h : TreeFrame st st') :
   isplitr [Hcm]
   · ipureintro
     exact ⟨h.wf hw.1, hw.2.congr h.treeDur h.metaLog h.dfds h.calls h.roots⟩
-  · iapply commitRes_grow hL (commitGrows_of_eq h.committed) $$ Hcm
+  · iapply commitRes_grow hL h.committed $$ Hcm
 
 /-- The tree's interpretation without the committed prefix's bound (`treeCtx_eq`): the step proofs
 close the two apart. -/
@@ -1558,7 +1564,7 @@ theorem fsInit_tree {st : OsState} (h : FsInit st) : FsTreeWf st ∧ TreeCohS st
   exact hρe j b J (by rw [htr]; exact he)
 
 theorem os_local_init {GF : BundledGFunctors} (hPre : OsGpreS GF) (st : OsState) (h : FsInit st) :
-    ⊢@{IProp GF} |==> ∃ hL : OsGS GF, osCtx hL st ∗ osStart hL st := by
+    ⊢@{IProp GF} |==> ∃ hL : OsGS GF, ⌜hL.env = st.env⌝ ∗ osCtx hL st ∗ osStart hL st := by
   letI := hPre.osPreAllG
   obtain ⟨hwf, hcoh⟩ := osInit_wf_coh h
   obtain ⟨htw, htc⟩ := fsInit_tree h
@@ -1584,13 +1590,15 @@ theorem os_local_init {GF : BundledGFunctors} (hPre : OsGpreS GF) (st : OsState)
   imod ghost_map_alloc (GF := GF) (∅ : GMap (LockKind × Ino) w64) with ⟨%γlk, Halk, -⟩
   let V : Hist := (st.fs.treeDur, [])
   ihave Han : gAuth (⟨hPre.osPreAllG, γb, γm, γf, γt, γv, γcm, γs, γdfS, γcS, γperm, γn, γlen,
-    γlog, γg, γo, γlk⟩ : OsGS GF) γn (∅ : GMap (Ino × NameSet) NamesH) $$ [Han]
+    γlog, γg, γo, γlk, st.env⟩ : OsGS GF) γn (∅ : GMap (Ino × NameSet) NamesH) $$ [Han]
   · unfold gAuth; iexact Han
   imod claims_alloc (⟨hPre.osPreAllG, γb, γm, γf, γt, γv, γcm, γs, γdfS, γcS, γperm, γn, γlen,
-    γlog, γg, γo, γlk⟩ : OsGS GF) V (dirsOf V) (GMap.toList_keys_nodup _) $$ Han with ⟨Han, Hcl⟩
+    γlog, γg, γo, γlk, st.env⟩ : OsGS GF) V (dirsOf V) (GMap.toList_keys_nodup _) $$ Han with ⟨Han, Hcl⟩
   imodintro
   iexists (⟨hPre.osPreAllG, γb, γm, γf, γt, γv, γcm, γs, γdfS, γcS, γperm, γn, γlen,
-    γlog, γg, γo, γlk⟩ : OsGS GF)
+    γlog, γg, γo, γlk, st.env⟩ : OsGS GF)
+  isplitl []
+  · ipureintro; rfl
   isplitl [Hab Ham Haf Hat Hv1 Hcm Has Hadfs Hacs Hag Hao Halk]
   · unfold osCtx osCtxF treeCtx tokRes gAuth gVar commitRes gCommit ofdCtx lockCtx callResS
     isplitl [Hab Ham Haf Hat Hv1]
@@ -1647,22 +1655,47 @@ theorem os_local_init {GF : BundledGFunctors} (hPre : OsGpreS GF) (st : OsState)
     rw [logMap_nil]
     iexact Halog
 
+/-- The extension's interpretation of the state `st`: the files' and the tree's (`osCtx`), and the
+environment, `hL`'s (`OsGS.env`; no step changes it, `isFsStep_env`). -/
+def osLocalCtx {GF : BundledGFunctors} (hL : OsGS GF) (st : OsState) : IProp GF :=
+  iprop(⌜hL.env = st.env⌝ ∗ osCtx hL st)
+
+/-- The start resources: the files' and the tree's (`osStart`), and the environment the program is
+launched with, `hL`'s. -/
+def osLocalStart {GF : BundledGFunctors} (hL : OsGS GF) (st : OsState) : IProp GF :=
+  iprop(⌜hL.env = st.env⌝ ∗ osStart hL st)
+
+theorem os_local_init_env {GF : BundledGFunctors} (hPre : OsGpreS GF) (st : OsState)
+    (h : FsInit st) :
+    ⊢@{IProp GF} |==> ∃ hL : OsGS GF, osLocalCtx hL st ∗ osLocalStart hL st := by
+  imod os_local_init hPre st h with ⟨%hL, %he, Hc, Hs⟩
+  imodintro
+  iexists hL
+  unfold osLocalCtx osLocalStart
+  isplitl [Hc]
+  · isplitl []
+    · ipureintro; exact he
+    iexact Hc
+  isplitl []
+  · ipureintro; exact he
+  iexact Hs
+
 /-- The ghost state of the Linux file extension. The program gets every file and byte of the initial
-state, the tree's history, and the means to allocate the invariant of the mapped cells
-(`osInv_alloc`). -/
+state, the tree's history, the means to allocate the invariant of the mapped cells
+(`osInv_alloc`), and the environment it was launched with. -/
 instance fs_interp : ExtInterp fsExt where
   LocalGS := OsGS
   GlobalGS _ := Unit
-  localCtx := osCtx
+  localCtx := osLocalCtx
   globalCtx _ _ := iprop(True)
   PreG := OsGpreS
   initgP _ := True
   initP st _ := FsInit st
   globalStart _ _ := iprop(True)
-  localStart := osStart
+  localStart := osLocalStart
   global_init _ _ _ _ := by
     iapply bupd_intro; iexists (); isplitl [] <;> itrivial
-  local_init _ hPre st _ h := os_local_init hPre st h
+  local_init _ hPre st _ h := os_local_init_env hPre st h
 
 /-- The ghost state can be allocated for every initial state of the semantics (`fs_semantics`'s
 `initLocal` is `fs_interp`'s `initP`, `FsInit`). -/

@@ -45,11 +45,13 @@ abbrev newMember.spec : Prop :=
   ∀ (N : Nat) (s : Loc) (name peerAddr client : GoString)
     (peer : GoSlice) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64)
     [ReceiptBoundLe GF (2 ^ 48)] [ReceiptBoundLe GF (N + 1)],
+  -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
+  net.http.godebugHttpmuxgo121 ≠ go!"1" →
   (netRh γn).owner peerAddr = id →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart ∗
       threadTok ∗ etcdstart.memberBuilt s ρ E₀ lg γn id N false ∗
       peer ↦*□ [etcdstart.httpURL peerAddr] ∗
-      http.httpAddrFree peerAddr ∗ http.httpProtoOwn peerAddr (raftProto (netRh γn)) }}
+      http.httpAddrFree peerAddr ∗ http.httpProtoAtG peerAddr (raftProto (netRh γn)) }}
     (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart.newMember))
       (Val #s)) (Val #name)) (Val #peer)) (Val #peerAddr)) (Val #client))
   {{ (m : Loc) (err : GoInterface), RET (PairV #m #err);
@@ -73,6 +75,8 @@ abbrev restartMember.spec : Prop :=
   -- (fmt stage 1, 2026-11-24) the addresses within etcd's URL bounds (`NewServer`'s `etcdURLsFit`)
   etcdstart.addrFits peerAddr → etcdstart.addrFits client →
   authRecordsFit → apply.backendUnderQuota → storage.diskOk →
+  -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
+  net.http.godebugHttpmuxgo121 ≠ go!"1" →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart ∗
       zapLoggerOk lg ∗ threadTok ∗ memberRec m γS γn name peerAddr client ∗
       cluster ↦$□ M ∗ ([∗map] k ↦ sl ∈ M, sl ↦*□ iu k) ∗

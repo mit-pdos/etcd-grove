@@ -30,16 +30,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`s.RaftHandler()`** on member `id`'s server in the network `γn` (`srvNetMember`, which
 `NewServer` gives, with its transport `τ`), for an address `a` the member owns (one of its peer
 URLs' hosts): a handler of `a` for the raft protocol (`raftProto`, `http.handlerOk`), each request
-it serves borrowing `srvServeRes γn τ` (an `R` of the transport's and one of its reader tokens).
+it serves borrowing `srvServeRes γn τ`, and one `Handle` accepts (`http.handlerRegOk`) (an `R` of the transport's and one of its reader tokens).
 `s.r.transport` is `τ.t`, frozen with every other member added as a peer: its `Handler()`
-(`rafthttp.Transport.Handler`). -/
+(`rafthttp.Transport.Handler`). For a run whose `httpmuxgo121` GODEBUG setting is not `"1"`
+(`net.http.godebugHttpmuxgo121`, #85 7401319480: `http.mux_handlerOk_spec`'s hypothesis). -/
 abbrev EtcdServer.RaftHandler.spec : Prop :=
+  net.http.godebugHttpmuxgo121 ≠ go!"1" →
   ∀ (s : Loc) (γn : NetNames GF) (id : w64) (τ : SrvTr GF) (a : GoString),
   (netRh γn).owner a = id →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvNetMember γn s id τ }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RaftHandler")) (Val #()))
-  {{ (h : GoInterface), RET #h; http.handlerOk (raftHttpNet (netRh γn)) a (srvServeRes γn τ) h }}
+  {{ (h : GoInterface), RET #h; ⌜http.handlerRegOk h⌝ ∗
+      http.handlerOk (raftHttpNet (netRh γn)) a (srvServeRes γn τ) h }}
 
 end spec
 

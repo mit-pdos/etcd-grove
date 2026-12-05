@@ -2,7 +2,7 @@
 **`etcdserverpb.DeleteRangeRequest` as a protobuf message type at its wire content** (#37 S4.3, 2026-12-03; by the
 S4.1 recipe from `PbPutRequest.lean`, a proto3 type without message fields): its frozen, owned and
 decoded objects, its `PbModelC` data (its model its content, as `PutResponse`'s), encoder and `PbTypeC`
-instance `pbDelRangeReqC`, and its owned predicates `pbDelRangeReqO` (`PbOwned`). Not registered (`pbModelOf`);
+instance `pbDelRangeReqC`, and its owned predicates `pbDelRangeReqO` (`PbOwned`). Nothing is registered (there is no registry since #37 S5);
 `PbCodecOk pbDelRangeReqC` and `PbOwnedOk pbDelRangeReqC pbDelRangeReqO` are proved (`PbDeleteRangeRequestCodecOk.lean`).
 
 - **Frozen** (`delRangeReqRoC l c`): the visible fields `↦□` (`delRangeReqCells`, the carrier of the size cache's
@@ -17,6 +17,7 @@ module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDeleteRangeRequestWire
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbPutRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbBytesNil
 
 @[expose] public section
 
@@ -143,8 +144,38 @@ def delRangeReqOwnV (v : etcdserverpb.DeleteRangeRequest) (c : DelRangeReqC) : I
 def delRangeReqOwnAt (l : Loc) (c : DelRangeReqC) (sc : w32) : IProp GF :=
   iprop(∃ v : etcdserverpb.DeleteRangeRequest, l ↦ v ∗ delRangeReqOwnV v c ∗ ⌜v.sizeCache' = sc⌝)
 
-/-- An owned `*DeleteRangeRequest` holding `c` (any size cache): `PbOwned`'s `ownC`, and the decoded object. -/
+/-- An owned `*DeleteRangeRequest` holding `c` (any size cache): `PbOwned`'s `ownC`. -/
 def delRangeReqOwnC (l : Loc) (c : DelRangeReqC) : IProp GF := iprop(∃ sc, delRangeReqOwnAt l c sc)
+
+/-- **A decoded struct's `bytes` fields are `nil` when empty** (`CopyBytesOrNil`, and the zero struct's). -/
+def delRangeReqNilV (v : etcdserverpb.DeleteRangeRequest) (c : DelRangeReqC) : Prop :=
+  (c.key = [] → v.Key' = slice.nil) ∧ (c.rangeEnd = [] → v.RangeEnd' = slice.nil)
+
+/-- **The decoded `*DeleteRangeRequest` holding `c`** (`PbModelC`'s `decC`): the owned object whose empty `bytes`
+fields are `nil` (#37 (B), 2026-12-04). -/
+def delRangeReqDecC (l : Loc) (c : DelRangeReqC) : IProp GF :=
+  iprop(∃ v : etcdserverpb.DeleteRangeRequest, l ↦ v ∗ delRangeReqOwnV v c ∗ ⌜delRangeReqNilV v c⌝)
+
+open Iris.ProofMode in
+/-- **The decoded object is owned** (`PbOwnedOk`'s first law, by `pbOwned_dec_of_ent`). -/
+theorem delRangeReqDecC_own (l : Loc) (c : DelRangeReqC) :
+    delRangeReqDecC (GF := GF) l c ⊢ delRangeReqOwnC l c := by
+  unfold delRangeReqDecC delRangeReqOwnC delRangeReqOwnAt
+  iintro ⟨%v, Hl, Hv, -⟩
+  iexists v.sizeCache', v
+  iframe Hl Hv
+  ipureintro; rfl
+
+/-- **A frozen `*DeleteRangeRequest`'s `Key` and `RangeEnd` slices, `nil` when `c`'s are empty** (persistent; what
+`delRangeReqDecC_freeze` gives with the frozen object: a decoded request's empty `bytes` fields are `nil`). -/
+def delRangeReqBytesNil (l : Loc) (c : DelRangeReqC) : IProp GF :=
+  iprop(∃ s1 s2 : GoSlice, l.[etcdserverpb.DeleteRangeRequest, go!"Key"] ↦□ s1 ∗
+    l.[etcdserverpb.DeleteRangeRequest, go!"RangeEnd"] ↦□ s2 ∗
+    ⌜(c.key = [] → s1 = slice.nil) ∧ (c.rangeEnd = [] → s2 = slice.nil)⌝)
+
+instance delRangeReqBytesNil_persistent (l : Loc) (c : DelRangeReqC) :
+    Persistent (delRangeReqBytesNil (GF := GF) l c) := by
+  unfold delRangeReqBytesNil; infer_instance
 
 /-- Any owned `*DeleteRangeRequest` (`PbOwned`'s `anyC`). -/
 def delRangeReqAny (l : Loc) : IProp GF := iprop(∃ v : etcdserverpb.DeleteRangeRequest, l ↦ v)
@@ -185,11 +216,12 @@ def pbDelRangeReqM : PbModelC GF where
     rw [List.mem_singleton] at hp
     subst hp
     exact Hu
-  decC := delRangeReqOwnC
+  decC := delRangeReqDecC
   decC_dec l c _ := by
     iintro H
     iexists c
-    iframe H
+    isplitl
+    · iapply delRangeReqDecC_own; iexact H
     ipureintro; rfl
 
 /-- **`DeleteRangeRequest`'s encoder**: `delRangeReqEnc`, whose `enc_ok` is the round trip with `delRangeReqEnc_length` (a
@@ -217,7 +249,7 @@ def pbDelRangeReqO : PbOwned (pbDelRangeReqC (GF := GF)) where
 @[simp] theorem pbDelRangeReqC_roC : (pbDelRangeReqC (GF := GF)).data.roC = delRangeReqRoC := rfl
 @[simp] theorem pbDelRangeReqC_size : (pbDelRangeReqC (GF := GF)).data.size = delRangeReqSize := rfl
 @[simp] theorem pbDelRangeReqC_decC (l : Loc) (c : DelRangeReqC) :
-    (pbDelRangeReqC (GF := GF)).data.decC l c = delRangeReqOwnC l c := rfl
+    (pbDelRangeReqC (GF := GF)).data.decC l c = delRangeReqDecC l c := rfl
 @[simp] theorem pbDelRangeReqC_blank (l : Loc) :
     (pbDelRangeReqC (GF := GF)).data.blank l = iprop(l ↦ (zero_val etcdserverpb.DeleteRangeRequest)) := rfl
 theorem pbDelRangeReqC_ufValid (c : DelRangeReqC) :
@@ -271,19 +303,19 @@ theorem delRangeReqOwnAt_ownC (l : Loc) (c : DelRangeReqC) (sc : w32) :
 /-! ## While it is decoded or merged into -/
 
 /-- **A `*DeleteRangeRequest` at `l` holding `c` while it is decoded**, owned whole (the unknown fields with their
-capacity, so that they can be appended to). -/
+capacity, so that they can be appended to); its `bytes` fields `nil` when empty (`bytesNilOwn`). -/
 def delRangeReqDecSt (l : Loc) (c : DelRangeReqC) : IProp GF :=
   iprop(∃ v : etcdserverpb.DeleteRangeRequest,
-    l ↦ v ∗ v.Key' ↦* c.key ∗ v.RangeEnd' ↦* c.rangeEnd ∗ ⌜v.PrevKv' = c.prevKv⌝ ∗
+    l ↦ v ∗ bytesNilOwn v.Key' c.key ∗ bytesNilOwn v.RangeEnd' c.rangeEnd ∗ ⌜v.PrevKv' = c.prevKv⌝ ∗
     v.unknownFields' ↦* c.uf ∗ ownSliceCap w8 v.unknownFields' (DFrac.own 1))
 
 open Iris.ProofMode in
-/-- **The decoded message is the owned object** (its unknown fields valid). -/
-theorem delRangeReqDecSt_own (l : Loc) (c : DelRangeReqC) (hu : ufWire delRangeReqSchema c.uf) :
-    delRangeReqDecSt (GF := GF) l c ⊢ delRangeReqOwnC l c := by
-  unfold delRangeReqDecSt delRangeReqOwnC delRangeReqOwnAt delRangeReqOwnV
-  iintro ⟨%v, Hl, HB1, HB2, %Hs, Hu, -⟩
-  iexists v.sizeCache', v
+/-- **The decoded message is the decoded object** (`decC`; its unknown fields valid). -/
+theorem delRangeReqDecSt_dec (l : Loc) (c : DelRangeReqC) (hu : ufWire delRangeReqSchema c.uf) :
+    delRangeReqDecSt (GF := GF) l c ⊢ delRangeReqDecC l c := by
+  unfold delRangeReqDecSt delRangeReqDecC delRangeReqOwnV bytesNilOwn
+  iintro ⟨%v, Hl, ⟨HB1, %Hn1⟩, ⟨HB2, %Hn2⟩, %Hs, Hu, -⟩
+  iexists v
   iframe Hl
   isplitl
   · isplitl [HB1]
@@ -293,7 +325,7 @@ theorem delRangeReqDecSt_own (l : Loc) (c : DelRangeReqC) (hu : ufWire delRangeR
     isplitl [Hu]
     · iexists (DFrac.own 1); iexact Hu
     ipureintro; exact ⟨Hs, hu⟩
-  · ipureintro; rfl
+  · ipureintro; exact ⟨Hn1, Hn2⟩
 
 open Iris.ProofMode in
 theorem delRangeReqDecSt_any (l : Loc) (c : DelRangeReqC) : delRangeReqDecSt (GF := GF) l c ⊢ delRangeReqAny l := by

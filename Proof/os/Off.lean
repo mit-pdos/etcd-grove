@@ -11,6 +11,8 @@ public import Proof.os.Base
 public import Proof.os.ErrnoPathErr
 public import Proof.errors.ErrKnown
 public import Spec.os.File__WriteAt
+public import Proof.os.PwStep
+public import GooseLang.Ext.Fs.NoIoErrSpecs
 public import GooseLang.Ext.Fs.Specs
 
 @[expose] public section
@@ -197,10 +199,14 @@ theorem os.File.Seek.wp_end (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
       · iexists inner; iframe; iassumption
       · iapply EtcdGrove.osErrKnown_pathErr _ _ he' $$ Hpe
 
-/-- `f.Write(b)` on an open fd at the offset `o` (`0 ≤ o ≤ size`, `o + len(b) < 2^62`), over
-`WriteAt`'s spec at `o`: `WriteAt`'s state; on success `len(b)` and the offset past `b`; on an
-error any count (Go's is the bytes written before it) and an unknown offset (-1). -/
-theorem os.File.Write.wp_spec (wp_WriteAt : os.File.WriteAt.spec (GF := GF) (hG := hG))
+/-- `f.Write(b)` on an open fd at the offset `o` (`0 ≤ o ≤ size`, `o + len(b) < 2^62`), `b` of at
+most `maxRW` bytes: the model's own `pwrite` loop at `o + nn` (`nn` the bytes the earlier attempts
+wrote, `EINTR` retried), proved as `WriteAt`'s (`File__WriteAt.lean`). The file is as a write of the
+first `j` bytes of `b` left it (`PwOut`, `pwPost`); on success `j = len(b)`, the result `len(b)` and
+the offset past `b`; on an error the count `n` is the bytes the attempts before the failing one
+wrote (`n ≤ j`, `n < len(b)`: the failing attempt may have landed more, which Go does not count),
+and the offset is `o + n`. -/
+theorem os.File.Write.wp_spec
     (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice) (data : List w8)
     (dqs : DFrac) (o : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List ByteG)
     (hfd : 0 ≤ fd.toInt) (hwr : d.writable = true) (h0 : 0 ≤ o.toInt) (hle : o.toNat ≤ m.size)
@@ -217,20 +223,23 @@ theorem os.File.Write.wp_spec (wp_WriteAt : os.File.WriteAt.spec (GF := GF) (hG 
         (∃ (j : Nat) (ys : List ByteG),
           ⌜j ≤ data.length ∧ os.PwOut m o.toNat data j xs ys ∧
             ((j = data.length ∧ n = W64 data.length ∧ err = interface.nil) ∨
-             err ≠ interface.nil)⌝ ∗
+             (err ≠ interface.nil ∧ n.toNat ≤ j ∧ n.toNat < data.length))⌝ ∗
           osMeta d.ino (DFrac.own 1) (pwPost m o.toNat data.length j) ∗
           osBytes d.ino o.toNat (DFrac.own 1) ys ∗
           mcellsAny m.maps o.toNat (o.toNat + data.length)) ∗
         ((⌜err = interface.nil⌝ ∗ os.ownOff f (o + W64 data.length)) ∨
-         (⌜err ≠ interface.nil⌝ ∗ os.ownOff f (W64 (-1)))) }} := by
+         (⌜err ≠ interface.nil⌝ ∗ os.ownOff f (o + n))) }} := by
+  have hgap := hle
+  have hxl := hxs
   unfold os.ownOff
-  wp_start as ⟨#Hinv, Hf, ⟨%inner, #Hfi, Ho⟩, Hsl, Hosfd, Hm, Hbs, Hmc⟩
+  wp_start as ⟨#Hinv, Hf, ⟨%inner, #Hfi, Ho⟩, Hsl, Hosfd, Hm, Hbs, Hc⟩
   try simp only [os.modelOffMax, os.modelSeekMax, os.modelMaxRW]
   ihave #Hf2 := Hfi
   iStructNamed Hf2
   icases ownSlice_len sl _ data $$ Hsl with %Hlen
+  icases ownSlice_wf sl dqs data $$ Hsl with %Hwf
   iunfold os.ownFile at Hf
-  icases Hf with ⟨%inner0, #Hf0, Hfd0, #Hn0, #Hn0b, #Hap0, #Hsys0⟩
+  icases Hf with ⟨%inner0, #Hf0, Hfd, #Hn, #Hn0b, #Hap0, #Hsys⟩
   icombine Hfi Hf0 gives %hin0
   cases hin0
   try wp_auto
@@ -242,53 +251,230 @@ theorem os.File.Write.wp_spec (wp_WriteAt : os.File.WriteAt.spec (GF := GF) (hG 
   rw [decide_eq_false (show ¬ sl.len = W64 0 by
     rw [hsl]; intro h; have := congrArg BitVec.toNat h; simp only [BitVec.toNat_ofInt] at this; omega)]
   try wp_auto
-  ihave Hf : os.ownFile f fd name dqf $$ [Hfd0]
-  · unfold os.ownFile; iexists inner; iframe; (repeat' isplitl []) <;> iassumption
   rw [decide_eq_false (show ¬ sint.Z o < sint.Z (W64 0) by
     rw [show sint.Z (W64 0) = 0 from rfl]; simp only [sint.Z]; omega)]
   try wp_auto
-  rw [hsl]
-  try wp_auto
-  have hsum : sint.Z (o + W64 (data.length : Int)) = o.toInt + data.length := by
-    simp only [sint.Z]; word
-  rw [decide_eq_false (show ¬ sint.Z (W64 0x4000000000000000) ≤ sint.Z (o + W64 (data.length : Int)) by
+  have hsum : sint.Z (o + sl.len) = o.toInt + data.length := by
+    rw [hsl]; simp only [sint.Z]; word
+  rw [decide_eq_false (show ¬ sint.Z (W64 0x4000000000000000) ≤ sint.Z (o + sl.len) by
     rw [hsum, show sint.Z (W64 0x4000000000000000) = 2 ^ 62 from rfl]; omega)]
   try wp_auto
   have h63 : o.toNat + data.length < 2 ^ 63 := by
     have := BitVec.toInt_eq_toNat_cond o; split at this <;> omega
-  wp_apply wp_WriteAt f fd name dqf sl data dqs o dq d m xs hwr h0 hle h63 hn hn2 hxs
-    $$ [Hinv Hf Hsl Hosfd Hm Hbs Hmc] as %n %err ⟨Hf, Hsl, Hosfd, %j, %ys, %Hres, Hm, Hbs, Hmc, -⟩
-  · iframe; iexact Hinv
-  cases err with
-  | nil =>
+  have hslz : sint.Z sl.len = data.length := by
+    have h1 := Hlen.1; have h2 := Hlen.2
+    simp only [sint.nat, sint.Z] at h1 h2 ⊢; omega
+  -- the loop: `WriteAt`'s (`os.File.WriteAt.wp_proofQ`), its invariant the file as a write of the
+  -- first `j` bytes left it, `nn ≤ j` of them counted
+  obtain ⟨nnv, hnnv⟩ : ∃ nnv : w64, nnv = W64 0 := ⟨_, rfl⟩
+  ihave Hnnp : (nn_ptr ↦ nnv : IProp GF) $$ [nn]
+  · rw [hnnv]; iexact nn
+  obtain ⟨mj, hmj⟩ : ∃ mj, mj = m := ⟨_, rfl⟩
+  ihave Hm := (show osMeta (GF := GF) d.ino (DFrac.own 1) m ⊢ osMeta d.ino (DFrac.own 1) mj by
+    rw [hmj]) $$ Hm
+  obtain ⟨ys, hy⟩ : ∃ ys, ys = xs := ⟨_, rfl⟩
+  ihave Hbs := (show osBytes (GF := GF) d.ino o.toNat (DFrac.own 1) xs ⊢
+    osBytes d.ino o.toNat (DFrac.own 1) ys by rw [hy]) $$ Hbs
+  generalize hj0 : (0 : Nat) = j
+  have hj : j ≤ data.length := by omega
+  have hnn : nnv.toNat ≤ j := by subst hnnv; rw [← hj0]; decide
+  have hnl : nnv.toNat < data.length := by
+    subst hnnv; have : (W64 0).toNat = 0 := rfl
+    omega
+  have hinv : (j = 0 ∧ nnv.toNat = 0 ∧ mj = m ∧ ys = xs) ∨
+      (mj = pwPost m o.toNat data.length j ∧ os.PwOut m o.toNat data j xs ys) :=
+    .inl ⟨hj0.symm, by subst hnnv; rfl, hmj, hy⟩
+  have hcj : PwCut o.toNat data.length j := by unfold PwCut; exact ⟨.inl hj0.symm, .inl hj0.symm⟩
+  have hcn : nnv.toNat = 0 ∨ (o.toNat + nnv.toNat) % osPageSize = 0 := by
+    left; subst hnnv; rfl
+  clear hmj hy hj0 hnnv
+  wp_for_bind
+  iloeb as IH generalizing %j %nnv %mj %ys %hnn %hnl %hj %hinv %hcj %hcn Hm Hbs Hc Hosfd Hsl Hfd Ho HΦ
+  wp_for_step
+  -- one attempt, from `nn`
+  have hnnz : sint.Z nnv = nnv.toNat := by
+    simp only [sint.Z]; rw [BitVec.toInt_eq_toNat_of_lt (by omega)]
+  have hnnn : sint.nat nnv = nnv.toNat := by simp [sint.nat, hnnz]
+  try wp_auto
+  have hmx : ¬ (sint.Z (W64 1073741824) < sint.Z (sl.len - nnv)) := by
+    have hsub : sint.Z (sl.len - nnv) = sint.Z sl.len - sint.Z nnv := by
+      have : sint.Z nnv ≤ sint.Z sl.len := by rw [hnnz, hslz]; omega
+      have : 0 ≤ sint.Z nnv := by rw [hnnz]; omega
+      word
+    rw [hsub, hslz, hnnz, show sint.Z (W64 1073741824) = 1073741824 from rfl]; omega
+  rw [decide_eq_false hmx]
+  try wp_auto
+  have hsb : 0 ≤ sint.Z nnv ∧ sint.Z nnv ≤ sint.Z sl.len ∧ sint.Z sl.len ≤ sint.Z sl.cap := by
+    rw [hnnz, hslz]; omega
+  rw [if_pos hsb]
+  ihave ⟨Hsl1, Hsl2⟩ := (ownSlice_split_all nnv sl dqs data ⟨by omega, by omega⟩).1 $$ Hsl
+  rw [hnnn]
+  wp_apply wp_bytes_to_string _ (data.drop nnv.toNat) dqs $$ Hsl2 as Hsl2
+  ihave Hsl := (ownSlice_split_all nnv sl dqs data ⟨by omega, by omega⟩).2 $$ [Hsl1 Hsl2]
+  · rw [hnnn]; iframe
+  -- the bytes and cells this attempt takes
+  have hmsz : mj.size = pwSize m.size o.toNat j := by
+    rcases hinv with ⟨rfl, -, rfl, -⟩ | ⟨rfl, -⟩
+    · simp [pwSize]
+    · rfl
+  have hmaps : mj.maps = m.maps := by
+    rcases hinv with ⟨-, -, rfl, -⟩ | ⟨rfl, -⟩ <;> simp [pwPost]
+  have hyl : ys.length = min (o.toNat + data.length) (pwSize m.size o.toNat j) - o.toNat := by
+    rcases hinv with ⟨rfl, -, -, rfl⟩ | ⟨-, h⟩
+    · simp [pwSize, hxl]
+    · exact h.1
+  have hS := pwSize_off m.size o.toNat j nnv.toNat hgap hnn
+  have hnny : nnv.toNat ≤ ys.length := by rw [hyl]; omega
+  ihave ⟨Hbs1, Hbs2⟩ := (show osBytes (GF := GF) d.ino o.toNat (DFrac.own 1) ys ⊢
+      osBytes d.ino o.toNat (DFrac.own 1) (ys.take nnv.toNat) ∗
+      osBytes d.ino (o.toNat + nnv.toNat) (DFrac.own 1) (ys.drop nnv.toNat) by
+    conv => lhs; rw [← List.take_append_drop nnv.toNat ys]
+    unfold osBytes
+    refine (bytesG_append _ _ _ _ _ _).1.trans ?_
+    rw [List.length_take, Nat.min_eq_left hnny]) $$ Hbs
+  ihave ⟨Hc1, Hc2⟩ := mcellsAny_split m.maps o.toNat (o.toNat + nnv.toNat)
+    (o.toNat + data.length) (by omega) (by omega) $$ Hc
+  have hoffv : (o + nnv).toNat = o.toNat + nnv.toNat := by
+    rw [BitVec.toNat_add]; apply Nat.mod_eq_of_lt; omega
+  have hoffv' : 0 ≤ (o + nnv).toInt := by
+    rw [BitVec.toInt_eq_toNat_of_lt (by rw [hoffv]; omega)]; omega
+  have hdl : (data.drop nnv.toNat).length = data.length - nnv.toNat := List.length_drop
+  have hdne : data.drop nnv.toNat ≠ [] := by
+    intro h; have := congrArg List.length h; rw [hdl] at this; simp at this; omega
+  have hend : o.toNat + nnv.toNat + (data.length - nnv.toNat) = o.toNat + data.length := by
+    omega
+  try wp_auto
+  wp_stub os.fsPWrite.impl
+  wp_apply wp_osPWriteStart fd (o + nnv) (data.drop nnv.toNat) dq d mj (ys.drop nnv.toNat)
+    CoPset.subseteq_top hwr hoffv' (by rw [hoffv, hmsz]; exact hS) hdne
+    (by rw [hoffv, hdl, List.length_drop, hyl, hmsz, hend]; omega)
+    $$ Hinv Hosfd Hm [Hbs2] [Hc2] as %t %nst %- Hosfd Ht
+  · rw [hoffv]; iexact Hbs2
+  · rw [hoffv, hdl, hend, hmaps]; iexact Hc2
+  wp_apply wp_osPWriteFinishW t d.ino (o + nnv).toNat (data.drop nnv.toNat) mj
+    (ys.drop nnv.toNat) nst CoPset.subseteq_top $$ Hinv Ht as %k %e %zs %hke %hpc Hm Hbs2 Hc2 %-
+  obtain ⟨hk, hke, -, -⟩ := hke
+  rw [hdl] at hk
+  have hpc' : PwCut (o.toNat + nnv.toNat) (data.length - nnv.toNat) k := by
+    rw [hoffv, hdl] at hpc; exact hpc
+  have hcj' : PwCut o.toNat data.length (max j (nnv.toNat + k)) :=
+    pwCut_step _ _ _ _ _ hcj hnn hcn hk hnl hpc'
+  -- the file as a write of the first `max j (nn + k)` bytes left it
+  have hmeta : pwPost mj (o + nnv).toNat (data.drop nnv.toNat).length k =
+      pwPost m o.toNat data.length (max j (nnv.toNat + k)) := by
+    rw [hoffv, hdl]
+    rcases hinv with ⟨rfl, h0, rfl, -⟩ | ⟨rfl, -⟩
+    · rw [h0]; simp
+    · exact pwPost_step m o.toNat data.length nnv.toNat j k hgap hnn hj hnl hk
+  ihave Hm := (show osMeta (GF := GF) d.ino (DFrac.own 1)
+      (pwPost mj (o + nnv).toNat (data.drop nnv.toNat).length k) ⊢
+    osMeta d.ino (DFrac.own 1) (pwPost m o.toNat data.length (max j (nnv.toNat + k)))
+      by rw [hmeta]) $$ Hm
+  ihave Hbs := (show osBytes (GF := GF) d.ino o.toNat (DFrac.own 1) (ys.take nnv.toNat) ∗
+      osBytes d.ino (o + nnv).toNat (DFrac.own 1)
+        (pwBytes mj.size (o + nnv).toNat (data.drop nnv.toNat) k nst (ys.drop nnv.toNat) zs) ⊢
+      osBytes d.ino o.toNat (DFrac.own 1)
+        (ys.take nnv.toNat ++ pwBytes (pwSize m.size o.toNat j) (o.toNat + nnv.toNat)
+          (data.drop nnv.toNat) k nst (ys.drop nnv.toNat) zs) by
+    rw [hoffv, hmsz]
+    unfold osBytes
+    refine BIBase.Entails.trans ?_ (bytesG_append _ _ _ _ _ _).2
+    rw [List.length_take, Nat.min_eq_left hnny]) $$ [Hbs1 Hbs2]
+  · iframe
+  ihave Hc2 := mcells_any _ _ _ _ $$ Hc2
+  ihave Hc := mcellsAny_merge m.maps o.toNat (o.toNat + nnv.toNat) (o.toNat + data.length)
+    (by omega) (by omega) $$ [Hc1 Hc2]
+  · rw [hoffv, hdl, hend, hmaps]; iframe
+  have hys' := pwOut_step m o.toNat nnv.toNat data j k nst xs ys zs hgap hnn hj hk hxl
+    (by rcases hinv with ⟨h1, h2, -, h3⟩ | ⟨-, h⟩
+        · exact .inl ⟨h1, h2, h3⟩
+        · exact .inr h)
+  have hj' : max j (nnv.toNat + k) ≤ data.length := by omega
+  by_cases he4 : e = W64 4
+  · rw [decide_eq_true he4]
     try wp_auto
+    wp_for_post
+    inext
+    iapply IH $$ %(max j (nnv.toNat + k)) %nnv %_ %_ %(by omega) %hnl %hj' %(.inr ⟨rfl, hys'⟩)
+      %hcj' %hcn Hm Hbs Hc Hosfd Hsl Hfd Ho HΦ [$] [$] [$] [$] [$] [$] [$] [$]
+  rw [decide_eq_false he4]
+  try wp_auto
+  by_cases he0 : e = W64 0
+  rotate_left
+  · -- the attempt failed: `nn` written before it, the offset past them
+    simp only [decide_eq_false he0, Bool.not_false]
+    try wp_auto
+    wp_apply os.wp_wrapErrno_ok _ inner name e he0 $$ Hn Hsys as %pe #Hok
+    try wp_auto
+    wp_for_post
     iapply HΦ
-    iframe Hf Hsl Hosfd
-    isplitl [Hm Hbs Hmc]
-    · iexists j, ys
+    isplitl [Hfd]
+    · unfold os.ownFile; iexists inner; iframe; (repeat' isplitl []) <;> iassumption
+    iframe Hsl Hosfd
+    isplitl [Hm Hbs Hc]
+    · iexists (max j (nnv.toNat + k)), _
       iframe
       ipureintro
-      obtain ⟨h1, h2, -, h5⟩ := Hres
-      exact ⟨h1, h2, h5.imp_right (fun h => h.2.1)⟩
-    ileft
-    isplitr
-    · ipureintro; rfl
-    iexists inner; iframe; iassumption
-  | ok ie =>
-    try wp_auto
-    wp_apply internal.gomodel.wp_ChooseUint64 as %x -
-    iapply HΦ
-    iframe Hf Hsl Hosfd
-    isplitl [Hm Hbs Hmc]
-    · iexists j, ys
-      iframe
-      ipureintro
-      obtain ⟨h1, h2, -, -⟩ := Hres
-      exact ⟨h1, h2, .inr (fun h => by cases h)⟩
+      exact ⟨hj', hys', .inr ⟨(by intro h; cases h), by omega, hnl⟩⟩
     iright
     isplitr
     · ipureintro; intro h; cases h
     iexists inner; iframe; iassumption
+  subst he0
+  rw [show decide ((W64 0) = W64 0) = true from decide_eq_true rfl]
+  simp only [Bool.not_true]
+  try wp_auto
+  have hWk : (W64 k).toNat = k := by
+    simp only [W64]; rw [BitVec.toNat_ofInt]; omega
+  have hnk : (nnv + W64 k).toNat = nnv.toNat + k := by
+    rw [BitVec.toNat_add, hWk]; exact Nat.mod_eq_of_lt (by omega)
+  by_cases hfull : nnv + W64 k = sl.len
+  · rw [decide_eq_true hfull]
+    try wp_auto
+    have hfk : nnv.toNat + k = data.length := by
+      have := congrArg BitVec.toNat hfull; rw [hnk, hsl] at this
+      simp only [W64] at this; rw [BitVec.toNat_ofInt] at this; omega
+    wp_for_post
+    iapply HΦ
+    isplitl [Hfd]
+    · unfold os.ownFile; iexists inner; iframe; (repeat' isplitl []) <;> iassumption
+    iframe Hsl Hosfd
+    isplitl [Hm Hbs Hc]
+    · iexists (max j (nnv.toNat + k)), _
+      iframe
+      ipureintro
+      exact ⟨hj', hys', .inl ⟨by omega, hsl, rfl⟩⟩
+    ileft
+    isplitr
+    · ipureintro; rfl
+    iexists inner; rw [← hsl]; iframe; iassumption
+  · rw [decide_eq_false hfull]
+    try wp_auto
+    -- a short write: the next attempt from `nn + k`
+    have hk0 : 0 < k := by
+      rcases hke with ⟨hkk | hkk, -⟩ | hne
+      · have : nnv.toNat + k ≠ data.length := by
+          intro hc; apply hfull; apply BitVec.eq_of_toNat_eq
+          rw [hnk, hsl]; simp only [W64]; rw [BitVec.toNat_ofInt]; omega
+        omega
+      · exact hkk
+      · exact absurd rfl hne
+    have hnl' : (nnv + W64 k).toNat < data.length := by
+      rw [hnk]
+      have : nnv.toNat + k ≠ data.length := by
+        intro hc; apply hfull; apply BitVec.eq_of_toNat_eq
+        rw [hnk, hsl]; simp only [W64]; rw [BitVec.toNat_ofInt]; omega
+      omega
+    have hcn' : (nnv + W64 k).toNat = 0 ∨ (o.toNat + (nnv + W64 k).toNat) % osPageSize = 0 := by
+      rw [hnk]
+      exact pwCut_short _ _ _ _ hk0 (by rw [hnk] at hnl'; omega) hpc' hk
+    wp_for_post
+    inext
+    iapply IH $$ %(max j (nnv.toNat + k)) %(nnv + W64 k) %_ %_ %(by rw [hnk]; omega) %hnl'
+      %hj' %(.inr ⟨rfl, hys'⟩) %hcj' %hcn' [Hm] [Hbs] [Hc] Hosfd Hsl Hfd Ho HΦ [$] [$] [$] [$] [$] [$] [$] [$]
+    · iexact Hm
+    · iexact Hbs
+    · iexact Hc
 
 /-- `f.Read(b)` on an open fd at the offset `o` of a non-empty `b` of at most `maxRW` bytes inside the file
 (`o + len(b) ≤ size`, `< 2^62`), the bytes held at any fractions: a non-empty prefix of `b` (one

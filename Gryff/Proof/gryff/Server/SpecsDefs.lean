@@ -48,23 +48,6 @@ instance registeredAs_persistent (γ : GryffNames GF) (k : Nat) (id : w64)
     (nodes : List GoString) : Persistent (registeredAs γ k id nodes) := by
   unfold registeredAs; infer_instance
 
-/-- Every replica registered as `id` with the replica list `nodes` agrees on `nodes`; `nodes`
-is the replicas' addresses in some order, `nodes[id]` is the caller's own, and the
-registration fixes the node's id (R11: Gryff's per-replica ghost state is keyed by node). -/
-theorem registeredAs_facts (γ : GryffNames GF) (k : Nat) (id : w64)
-    (nodes : List GoString) :
-    registeredAs γ k id nodes ⊢
-      ⌜nodes.Perm replicaAddrs ∧ nodes[uint.nat id]? = replicaAddrs[k]?⌝ ∗
-      nodeIdIs γ.proto k id := by
-  unfold registeredAs registeredAsDef regReady
-  iintro ⟨%hk, ⟨-, %Hf⟩, #Hid, -⟩
-  iframe Hid
-  ipureintro
-  have h2 : replicaAddrs[k]? = some (addrOf k) := by
-    unfold replicaAddrs; simp [hk]; rfl
-  rw [h2]
-  exact Hf
-
 /-- D13: a registered replica knows every replica id's prediction (`predsSet`), its own being its
 node's recorded one (`regPred`: `predIs γ k ws ∗ predIdIs γ id ws`), and the registry's witness
 (for `deploy_claim`). -/

@@ -1,7 +1,8 @@
 /-
 `tx.writeMeta()` (U10 of `notes/bbolt-proof-plan.md`; design §3.11, Commit step 7): the meta page
-built in a fresh buffer (`metaBuf`), written at slot `txid % 2` under `metalock`, then synced
-unless `NoSync`. The commit point is the caller's: right after the `WriteAt`, still under
+built in a fresh buffer (`metaBuf`), written at slot `txid % 2` and then synced unless `NoSync`,
+both under `metalock` (the fork's 9084601: no reader begins between the two,
+`issues/bbolt-reader-sees-unsynced-commit.md`). The commit point is the caller's: right after the `WriteAt`, still under
 `metalock`, its view shift `Hcp` gets `metalock`'s resource, hands over the slot's page-cache
 bytes and the client halves of its mapped cells, and gets them back as the write left them, which
 for one aligned OS page is all of `metaBuf mv` or nothing (`j = 4096` or `j = 0`), whatever
@@ -298,12 +299,9 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     cases lg with
     | nil => unfold boltLogger; iexfalso; iexact Hlgok
     | ok li =>
-    wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
-    · iexact HR
     ihave Hfo : fileOwn f fd K.p.path dqf $$ [Hfo]
     · rw [fileOwn_eq]; iexact Hfo
-    -- crash mode: `NoSync` is off (`bSyncs`), so the second sync runs
+    -- crash mode: `NoSync` is off (`bSyncs`), so the second sync runs, still under `metalock`
     icases bSyncs_some K.db hc $$ Hsy with ⟨#Hns0, -⟩
     ihave %hns0 := typedPointsto_agree_wand _ _ _ _ _ $$ Hns Hns0
     subst hns0
@@ -315,6 +313,9 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     subst He
     ihave HΨ := HΨ $$ %ys' %hm2.2.2 Hys
     wp_auto
+    wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
+    · iexact HR
+    try wp_auto
     wp_apply hInc K tx r sm q (W64 1) $$ [Hst] as %_n Hst
     · iframe #; iframe
     try wp_auto
@@ -456,18 +457,19 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     iexact Herr
   | nil =>
     wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
-    · iexact HR
     have hj : j = 4096 := by
       rcases hres with ⟨h1, -, -⟩ | ⟨-, h2⟩
       · rw [metaBuf_length] at h1; exact h1
       · exact absurd rfl h2.1
     ihave Hfo : fileOwn f fd K.p.path dqf $$ [Hfo]
     · rw [fileOwn_eq]; iexact Hfo
-    -- the sync (unless `NoSync`), then the statistics
+    -- the sync (unless `NoSync`), still under `metalock`, then the statistics
     cases ns with
     | true =>
       wp_auto
+      wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
+      · iexact HR
+      try wp_auto
       wp_apply hInc K tx r sm q (W64 1) $$ [Hst] as %_n Hst
       · iframe #; iframe
       try wp_auto
@@ -490,6 +492,9 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
       icases Hr with (%He | ⟨%He, #Hfe⟩)
       · subst He
         wp_auto
+        wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
+        · iexact HR
+        try wp_auto
         wp_apply hInc K tx r sm q (W64 1) $$ [Hst] as %_n Hst
         · iframe #; iframe
         try wp_auto
@@ -514,6 +519,9 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
         unfold goosLinux at hgoos
         unfold goarchAmd64 at hgoarch
         wp_auto
+        wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
+        · iexact HR
+        try wp_auto
         try rw [hgoos, hgoarch]
         wp_apply wp_slice_literal
         isplitr

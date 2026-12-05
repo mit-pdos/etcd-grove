@@ -191,7 +191,13 @@ fail=0
 if python3 etc/goose.py --check > "$tmp/goose.log" 2>&1; then
   echo "goose: ok ($(grep -c 'is up to date' "$tmp/goose.log") projects up to date)"
 else
-  echo "goose: FAILED"; grep "^goose.py:" "$tmp/goose.log" | grep -v "up to date" | head -20; fail=1
+  gst=$?
+  echo "goose: FAILED (exit $gst)"; grep "^goose.py:" "$tmp/goose.log" | grep -v "up to date" | head -20; fail=1
+  # an exception (a translator or git command that failed, or was killed: a traceback) prints no
+  # `goose.py:` line; its end says what failed (json-slice's pin bump, 2026-12-04, failed so)
+  if ! grep "^goose.py:" "$tmp/goose.log" | grep -qv "up to date"; then
+    grep -v "^+ " "$tmp/goose.log" | tail -25
+  fi
 fi
 # 4a. every internal/gomodel.toml says what the pinned Perennial's does (its Go files are the pin's,
 # materialized by goose.py: etc/gomodels.py)
@@ -330,6 +336,13 @@ if (cd examples && GOWORK=off gotest -run '^(TestWireVectors|TestMessageWireVect
 else
   echo "wirevectors: FAILED"; tail -10 "$tmp/wirevec.log"; fail=1
 fi
+# QuePaxa's hand-written Consensus schemas (QuePaxa/Proof/raxos/replica/src/PbConsensusSchema.lean, #37 S4)
+# against the registered descriptors, so that schema drift fails (its own Go module)
+if (cd examples/dsverify/quepaxa && GOWORK=off gotest -p 4 -run '^TestConsensusSchemas$' ./examples/raxospb/ > "$tmp/qpxschema.log" 2>&1); then
+  echo "quepaxa-schemas: ok"
+else
+  echo "quepaxa-schemas: FAILED"; tail -10 "$tmp/qpxschema.log"; fail=1
+fi
 # the library models (models/, models/README.md; notes/dsverify-net-port-plan.md phase 5): every
 # generated codec is exactly its generator's output for its derived input (pbgen: the roots'
 # descriptors; --check), every protobuf.toml in the tree (but old/) is one of them, the codec helpers
@@ -338,6 +351,9 @@ fi
 # (models/internal/{pbgenrand,jsongenrand}), and pbgen's and jsongen's codecs of etcd's types
 # (examples/models/{pbetcd,jsonetcd})
 nm=0
+# each models sub-check that fails records which one, so a failure names its step (flakes on 2026-12-04 named none)
+nmfail() { echo "models: FAILED step: $1" >> "$tmp/nmsteps.log"; nm=1; }
+: > "$tmp/nmsteps.log"
 : > "$tmp/nm.log"
 # (a third field --pbmodel: the same-package methods, written into the packages under the
 # second; pbdifftest's are committed, etcd's are made in a scratch copy of the forks, below)
@@ -347,9 +363,9 @@ examples/models/pbetcd/protobuf.toml:examples/models/pbetcd:pbetcd"
 for x in $pbinputs; do
   IFS=: read -r t o p <<< "$x"
   if [ "$p" = --pbmodel ]; then
-    python3 models/protobuf/pbgen.py "$t" "$o" --pbmodel --check >> "$tmp/nm.log" 2>&1 || nm=1
+    python3 models/protobuf/pbgen.py "$t" "$o" --pbmodel --check >> "$tmp/nm.log" 2>&1 || nmfail 'python3 models/protobuf/pbgen.py t o --pbmodel --check'
   else
-    python3 models/protobuf/pbgen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nm=1
+    python3 models/protobuf/pbgen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nmfail 'python3 models/protobuf/pbgen.py t o --pkg p --check'
   fi
 done
 # the same-package methods' prefix: no Go code names it but the generated files, the proto model and
@@ -372,7 +388,7 @@ if git grep -n -E '\b[Nn]otModelled\b' -- 'models/*.go' 'models/*.py' 'examples/
      >> "$tmp/nm.log" 2>&1; then
   echo "models: a not-modelled point is a NotModelled panic, not stuck (above)" >> "$tmp/nm.log"; nm=1
 fi
-python3 etc/models-stuck-check.py >> "$tmp/nm.log" 2>&1 || nm=1
+python3 etc/models-stuck-check.py >> "$tmp/nm.log" 2>&1 || nmfail 'python3 etc/models-stuck-check.py'
 for t in $(git ls-files '*protobuf.toml' ':!old/'); do  # old/: reference copies, not built
   grep -q "^$t:" <<< "$pbinputs" || { echo "models: $t is not checked by the gates (add it)" >> "$tmp/nm.log"; nm=1; }
 done
@@ -385,7 +401,7 @@ models/internal/jsonpkgtest/json.toml:models/internal/jsonpkgtest:jsonpkgtest
 examples/dsverify/vr/examples/vsrnet/json.toml:examples/dsverify/vr/examples/vsrnet:vsrnet"
 for x in $jsoninputs; do
   IFS=: read -r t o p <<< "$x"
-  python3 models/json/jsongen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nm=1
+  python3 models/json/jsongen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nmfail 'python3 models/json/jsongen.py t o --pkg p --check'
 done
 # (#24 J3) jsongen's same-package methods (JSONModel*, which the encoding/json model's dispatch calls
 # by a value's method set) are reserved: no Go code but the generated json_model_gen*.go files and
@@ -397,12 +413,12 @@ if git grep -nE '\bJSONModel[A-Za-z]*' -- '*.go' ':!old/' ':!**/json_model_gen.g
      ':!models/encoding/json/' >> "$tmp/nm.log" 2>&1; then
   echo "models: Go code other than the generated methods names JSONModel* (above)" >> "$tmp/nm.log"; nm=1
 fi
-(cd models && GOWORK=off gotest -tags netmodel -run '^TestJSON' ./internal/jsonpkgtest/) >> "$tmp/nm.log" 2>&1 || nm=1
+(cd models && GOWORK=off gotest -tags netmodel -run '^TestJSON' ./internal/jsonpkgtest/) >> "$tmp/nm.log" 2>&1 || nmfail 'cd models  GOWORK=off gotest -tags netmodel -run TestJSON ./internal/j'
 # (jsongen_core.py, READS) the generated methods read only the encoded fields, through the value's
 # address, as encoding/json does: concurrent stores of unexported fields under -race (reads_test.go)
 (cd models && GOWORK=off gotest -race -tags netmodel -run '^TestJSONReads' ./internal/jsonpkgtest/) \
-  >> "$tmp/nm.log" 2>&1 || nm=1
-python3 examples/models/jsonetcd/jsonmodel_forks.py >> "$tmp/nm.log" 2>&1 || nm=1
+  >> "$tmp/nm.log" 2>&1 || nmfail 'models jsonpkgtest TestJSONReads -race'
+python3 examples/models/jsonetcd/jsonmodel_forks.py >> "$tmp/nm.log" 2>&1 || nmfail 'python3 examples/models/jsonetcd/jsonmodel_forks.py'
 # (swiftpaxos-plain, craq-plain, epaxos-plain, gryff-plain, hraft-plain, 2026-12-01) net/rpc codecs of the
 # plain examples (the kits' are kitgen's `codecs`; hraft's driver and its traced deployment: until
 # 2026-12-01 kit hraft's `codecs`)
@@ -415,47 +431,52 @@ for x in "examples/dsverify/swiftpaxos/examples/swiftnet/rpc.toml:examples/dsver
          "examples/dsverify/hraft/examples/hraftnet/rpc.toml:examples/dsverify/hraft/examples/hraftnet:hraftnet" \
          "examples/dsverify/hraft/examples/antithesis/rpc.toml:examples/dsverify/hraft/examples/antithesis:antithesis"; do
   IFS=: read -r t o p <<< "$x"
-  python3 models/net/rpc/rpcgen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nm=1
+  python3 models/net/rpc/rpcgen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nmfail 'python3 models/net/rpc/rpcgen.py t o --pkg p --check'
 done
 for t in $(git grep -l '^\[json\]' -- '*.toml' ':!old/'); do  # old/: reference copies, not built
   grep -q "^$t:" <<< "$jsoninputs" || { echo "models: $t is not checked by the gates (add it)" >> "$tmp/nm.log"; nm=1; }
 done
 # (the models' Go is go1.27.3's, etc/goose.py's GO_TOOLCHAIN: net/http's golden transcripts and the
 # overlays of net/rpc, net/http and encoding/json are of that release, not of the gates' go1.27.1)
-(cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off go vet ./... && GOWORK=off gotest ./...) \
-  >> "$tmp/nm.log" 2>&1 || nm=1
+# -timeout 30m: internal/jsongenrand's TestRandomTypes takes ~9-14 min (854 s alone on tundra), over go test's
+# default 10m when the VM is loaded; it failed i85-land3's gates twice that way (2026-12-04)
+(cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off go vet ./... && GOWORK=off gotest -timeout 30m ./...) \
+  >> "$tmp/nm.log" 2>&1 || nmfail 'models go vet + go test ./... (incl. jsongenrand)'
 # protobuf-go's size cache (models/internal/pbcachetest, #37's S3 design): its characterisation tests
 # run above; again under -race, for the concurrent Size/Marshal of a shared message
 (cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off gotest -race ./internal/pbcachetest/) \
-  >> "$tmp/nm.log" 2>&1 || nm=1
+  >> "$tmp/nm.log" 2>&1 || nmfail 'models pbcachetest -race'
 # pbgen's same-package methods (#37 S3; their random-schema test runs in pbgenrand above): pbdifftest's
 # generated tests (tag pbmodel), the size cache's fixed cases (pbgenrand/cache_test.go) and the
 # concurrent tests under -race; the proto model (models/protobuf-go) against protobuf-go, equal
 # transcripts; and the methods on etcd's and raft's message packages, in a scratch copy of the forks
 (cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off gotest -tags pbmodel ./internal/pbdifftest/... &&
   GOWORK=off gotest -race -tags pbmodel -run 'TestCache|TestPbModelConcurrent' ./internal/pbgenrand/ \
-    ./internal/pbdifftest/...) >> "$tmp/nm.log" 2>&1 || nm=1
-GOTOOLCHAIN=go1.27.3 models/internal/pbmodeltest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
-GOTOOLCHAIN=go1.27.3 python3 examples/models/pbetcd/pbmodel_forks.py >> "$tmp/nm.log" 2>&1 || nm=1
+    ./internal/pbdifftest/...) >> "$tmp/nm.log" 2>&1 || nmfail './internal/pbdifftest/...'
+GOTOOLCHAIN=go1.27.3 models/internal/pbmodeltest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 models/internal/pbmodeltest/run.sh'
+GOTOOLCHAIN=go1.27.3 python3 examples/models/pbetcd/pbmodel_forks.py >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 python3 examples/models/pbetcd/pbmodel_forks.py'
 # the net/rpc and net/http models (models/net/; phase 5.2): rpcgen's codec is its output for the
 # derived input (--check, inside run.sh), and the differential tests pass against the real packages
 # and against the models (an overlay of the toolchain's source, models/goroot.py)
-GOTOOLCHAIN=go1.27.3 models/internal/rpcdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
-(cd examples && GOWORK=off gotest ./models/...) >> "$tmp/nm.log" 2>&1 || nm=1
+GOTOOLCHAIN=go1.27.3 models/internal/rpcdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 models/internal/rpcdifftest/run.sh'
+(cd examples && GOWORK=off gotest ./models/...) >> "$tmp/nm.log" 2>&1 || nmfail 'cd examples  GOWORK=off gotest ./models/...'
 # the grpc model (models/grpc; phase 5.4): its differential test against grpc-go v1.84.0 and the
 # model, the model's invariants with its choices random, and examples/ built against the model
-models/internal/grpcdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
+models/internal/grpcdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/internal/grpcdifftest/run.sh'
 # the encoding/json model (models/encoding/json): its stream tests against the real encoding/json's
 # golden transcripts, in the real build and in the model build (an overlay: goroot.py)
-models/internal/jsonstreamtest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
+models/internal/jsonstreamtest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/internal/jsonstreamtest/run.sh'
 # the third-party library models (models/{gods,concurrent-map}, the dsverify kits'): the same
 # tests against gods v1.18.1, concurrent-map v1.0.0 and against the models, with equal
 # transcripts (models/uuid removed 2026-12-02: google/uuid v1.3.1 is translated from its code)
-models/internal/tpdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
+models/internal/tpdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/internal/tpdifftest/run.sh'
 # the log/slog model (models/log/slog): the same tests against Go's log/slog and the model (an
 # overlay: goroot.py), with equal transcripts
-models/internal/slogdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nm=1
-if [ $nm = 0 ]; then echo "models: ok"; else echo "models: FAILED"; grep -n -E "^(FAIL|---)|FAIL[: ]|panic:|timed out|differs|out of date|not checked|names the|is not|error" "$tmp/nm.log" | head -40; tail -20 "$tmp/nm.log"; fail=1; fi
+models/internal/slogdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/internal/slogdifftest/run.sh'
+# on a failure, also each failing Go test's own message (the indented lines after `--- FAIL`), which
+# the summary grep drops: the 2026-12-04 `jsongenrand` failures were a Go build-cache file deleted
+# mid-build ("cannot open file …-d"), visible only there (/shared/tmp/zeldovich-coordinator/jgr-flake)
+if [ $nm = 0 ]; then echo "models: ok"; else echo "models: FAILED"; cat "$tmp/nmsteps.log"; grep -n -E "^(FAIL|---)|FAIL[: ]|panic:|timed out|differs|out of date|not checked|names the|is not|error" "$tmp/nm.log" | head -40; grep -A8 -E '^[[:space:]]*--- FAIL' "$tmp/nm.log" | head -80; tail -20 "$tmp/nm.log"; fail=1; fi
 # clients on machines of their own (examples/lib/remote, notes/remote-port-plan.md): the library's and
 # its counter instance's tests over real sockets (fault proxy, the four commands as processes, a
 # double-apply control), and lintest's per-client driver; and scw's (the self-checking workloads'
@@ -572,6 +593,13 @@ for c in etc/api/*.txt; do
   fi
 done
 echo "api: $api"; [ "$api" = ok ] || fail=1
+# the recursive groups' proof modules (etc/recursive-groups.txt: one module proves a mutually recursive
+# group's members; CLAUDE.md, "Layout"): each declares exactly its members' `wp_proof`s
+if python3 etc/recursive_groups.py --check > "$tmp/rg.log" 2>&1; then
+  echo "$(tail -1 "$tmp/rg.log")"
+else
+  echo "recursive-groups: FAILED"; head -20 "$tmp/rg.log"; fail=1
+fi
 if python3 etc/import-all-check.py --check > "$tmp/ia.log" 2>&1; then
   echo "$(tail -1 "$tmp/ia.log")"
 else

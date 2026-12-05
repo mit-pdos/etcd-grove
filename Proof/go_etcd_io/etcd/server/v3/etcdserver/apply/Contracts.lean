@@ -576,7 +576,8 @@ the cluster's bucket under the batch lock only with `shouldApplyV3` (`cPre b`: t
 critical-section contract; without it, no write: `ApplyV2storeOnly`; unit 2). (D22, 2026-10-23:
 the backend over every bucket) `SetVersion` and `UpdateAttributes` state their effect on the rest
 buckets and the in-memory members through the environment's resource `RO` (`RestModel.lean`):
-`SetVersion` of the version `MustParse(s)` (`semverIs`) saves `semverNorm s` with `b`
+`SetVersion` of the version `MustParse(s)` (`v ↦□ x` with `semver.parse s = some x`; B7,
+2026-12-04: until then the opaque `semverIs v s`) saves `semverNorm s` (`render x`) with `b`
 (`restSetVersion`); `UpdateAttributes` replaces the in-memory member's attributes and, with `b`,
 saves that member (`restUpdateAttrs`: exception 7, the in-memory member); `SetDowngradeInfo`, which
 the workload does not reach, takes the write right `RW`. (2026-11-02, the cluster-rows stage:
@@ -605,11 +606,12 @@ def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.
         (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty @!!
           go!"ID")) (Val #()))
       {{ (id : w64), RET #id; True }}) ∗
-    □ (∀ (v : Loc) (s : GoString) (b : Bool) (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
+    □ (∀ (v : Loc) (x : github_com.Masterminds.semver.v3.Version) (s : GoString) (b : Bool)
+        (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
           isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
-          cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ semverIs v s ∗
-          ⌜semverAtMostServer s⌝ ∗ RO r }}
+          cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
+          ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"SetVersion")) (Val #v))
           (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability))) (Val #b))
@@ -640,11 +642,12 @@ not nil). The
 def isClusterRest (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF)
     (RW : IProp GF) : IProp GF :=
   iprop(
-    □ (∀ (v : Loc) (s : GoString) (b : Bool) (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
+    □ (∀ (v : Loc) (x : github_com.Masterminds.semver.v3.Version) (s : GoString) (b : Bool)
+        (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
           isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
-          cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ semverIs v s ∗
-          ⌜semverAtMostServer s⌝ ∗ RO r }}
+          cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
+          ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"SetVersion")) (Val #v))
           (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability))) (Val #b))

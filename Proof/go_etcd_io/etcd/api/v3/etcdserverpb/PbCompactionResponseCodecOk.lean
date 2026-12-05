@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `compactRespFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `compactRespDecodeC_enc`, the decoded size bound `compactRespDecodeC_size`
-(`PbCompactionResponseWire.lean`). Closed in `PbCompactionResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbCompactionResponseWire.lean`). Closed in `PbCompactionResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -216,8 +216,8 @@ theorem pbCompactRespC_ownedOk
     pbCompactRespO_ownCFresh, pbCompactRespO_anyC, pbEncC_pbCompactRespC]
   try dsimp only [pbCompactRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : CompactRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : CompactRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.CompactionResponse) : IProp GF) ⊢ compactRespAny l

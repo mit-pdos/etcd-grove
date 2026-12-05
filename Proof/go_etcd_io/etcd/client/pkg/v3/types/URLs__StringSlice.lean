@@ -7,6 +7,7 @@ Until 2026-11-21 a trust-boundary axiom. Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.URLs__StringSlice
+public import Proof.SliceMakeNN
 
 @[expose] public section
 
@@ -117,7 +118,7 @@ theorem types.URLs.StringSlice.wp_proofP
   wp_method_call
   wp_call
   (try wp_auto)
-  wp_apply wp_slice_make2 (V := GoString) as %out ⟨Hout, Houtcap⟩
+  wp_apply wp_slice_make2_nn (V := GoString) as %out ⟨Hout, Houtcap, %Houtnn⟩
   · ipureintro; exact Hul.2
   (try wp_auto)
   rename_i iu_ptr
@@ -187,7 +188,9 @@ theorem types.URLs.StringSlice.wp_proofP
       · exact Hk4 j (by omega)
       · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by simp; omega)]
     rw [← hxs]
-    iexact Hout
+    isplitl [Hout]
+    · iexact Hout
+    · ipureintro; exact Houtnn
 
 end proof
 

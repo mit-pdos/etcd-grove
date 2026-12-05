@@ -3,7 +3,11 @@ module
 
 public import GeneratedProof.google_golang_org.grpc.encoding.proto
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.fmt.Base
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.encoding
+public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.mem
+public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.proto
+public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.protoadapt
 
 @[expose] public section
 noncomputable section

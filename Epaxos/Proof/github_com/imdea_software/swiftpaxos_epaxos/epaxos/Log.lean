@@ -29,19 +29,6 @@ variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
-/-- `dlog.Logger.Println` on a non-verbose logger (proved here from dlog's code: the package's
-proof is not on this branch; a duplicate is harmless). -/
-theorem dlog_Println_ok : dlog.Logger.Println.spec (GF := GF) := by
-  intro l lg v
-  wp_start as #Hl
-  ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hl
-  wp_auto
-  wp_if_destruct
-  · exact (Hnn rfl).elim
-  iStructNamed Hl
-  wp_auto
-  wp_end
-
 theorem dlog_Printf_ok : dlog.Logger.Printf.spec (GF := GF) := by
   intro l lg fmt v
   wp_start as #Hl

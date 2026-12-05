@@ -332,16 +332,16 @@ theorem memberFirstCrash_firstT_law_holds (C : etcd_dist.MemberCl)
     memberFirstCrash.law C cfg id (memberKeepFT C cfg id KeepB KeepBc) Q := by
   intro L L' V' hL hL'
   have hR := memberKeepR_crash_law_holds C cfg id KeepB Q hQ hA1 hB L L' V' hL hL'
-  obtain ⟨fl, lc, ev, nh, gs, th, cr⟩ := L
-  obtain ⟨fl', lc', ev', nh', gs', th', cr'⟩ := L'
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
   simp only at hL hL'
   subst hL hL'
-  letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
   iintro Hk Hlc #Hcr Hrest Hic #Hosi
   iunfold memberKeepFT at Hk
   icases Hk with ⟨Hcf, Hlc2, %r, %γd, %Sr, %kr, %hkr, Hk⟩
-  ihave Hk : memberKeepRK C cfg id KeepB ⟨fl, lc', ev, nh, gs, th, cr⟩ $$ [Hcf Hlc2 Hk]
-  · iapply (memberKeepRK_of_firstT C cfg id r γd Sr KeepB KeepBc kr ⟨fl, lc', ev, nh, gs, th, cr⟩ hkr)
+  ihave Hk : memberKeepRK C cfg id KeepB ⟨fl, lc', nh, gs, th, cr⟩ $$ [Hcf Hlc2 Hk]
+  · iapply (memberKeepRK_of_firstT C cfg id r γd Sr KeepB KeepBc kr ⟨fl, lc', nh, gs, th, cr⟩ hkr)
     isplitl [Hcf]
     · iexact Hcf
     isplitl [Hlc2]
@@ -418,11 +418,11 @@ theorem memberFirstCrashF_law_holds (C : etcd_dist.MemberCl)
   intro L L' V' hL hL'
   have hT := memberFirstCrash_firstT_law_holds C cfg id KeepB KeepBc Q hQ hA1 hB L L' V' hL hL'
   have h0 := hF0 L L' V' hL hL'
-  obtain ⟨fl, lc, ev, nh, gs, th, cr⟩ := L
-  obtain ⟨fl', lc', ev', nh', gs', th', cr'⟩ := L'
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
   simp only at hL hL'
   subst hL hL'
-  letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
   iintro Hk Hlc #Hcr Hrest Hic #Hosi
   iunfold memberKeepFF at Hk
   icases Hk with ⟨#Hcf, Hlc2, %r, %γd, %Sr, %kr, %n, %s, %e, %hkr, #Hids, Hk⟩
@@ -470,11 +470,11 @@ theorem memberFirstCrash_split (C : etcd_dist.MemberCl)
   · intro L L' V' hL hL'
     have hF' := hF L L' V' hL hL'
     have hR' := hR L L' V' hL hL'
-    obtain ⟨fl, lc, ev, nh, gs, th, cr⟩ := L
-    obtain ⟨fl', lc', ev', nh', gs', th', cr'⟩ := L'
+    obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+    obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
     simp only at hL hL'
     subst hL hL'
-    letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', ev, nh, gs, th, cr⟩⟩
+    letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
     iintro Hk Hlc #Hcr Hrest Hic #Hosi
     iunfold memberKeepFC at Hk
     iunfold memberKeepFOf at Hk
@@ -502,11 +502,11 @@ theorem memberFirstCrash_split (C : etcd_dist.MemberCl)
     | stopped => simp [SrvKeepPh.preRaft] at hph
   · intro L L' V' hL hL'
     have hR' := hR L L' V' hL hL'
-    obtain ⟨fl, lc, ev, nh, gs, th, cr⟩ := L
-    obtain ⟨fl', lc', ev', nh', gs', th', cr'⟩ := L'
+    obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+    obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
     simp only at hL hL'
     subst hL hL'
-    letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', ev, nh, gs, th, cr⟩⟩
+    letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
     iintro Hk Hlc #Hcr Hrest Hic #Hosi
     iunfold memberKeepP at Hk
     icases Hk with ⟨#Hcf, Hg⟩

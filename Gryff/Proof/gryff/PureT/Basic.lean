@@ -42,9 +42,6 @@ theorem Ok.mono {α : Type} {x : Except Fail α} {Q Q' : α → Prop} (h : Ok x 
     (hQ : ∀ a, Q a → Q' a) : Ok x Q' := by
   obtain ⟨a, h1, h2⟩ := h; exact ⟨a, h1, hQ a h2⟩
 
-theorem Ok.isOk {α : Type} {x : Except Fail α} {Q : α → Prop} (h : Ok x Q) : ∃ a, x = .ok a := by
-  obtain ⟨a, h1, _⟩ := h; exact ⟨a, h1⟩
-
 theorem Ok.post {α : Type} {x : Except Fail α} {Q : α → Prop} (h : Ok x Q) {a : α}
     (hx : x = .ok a) : Q a := by
   obtain ⟨b, h1, h2⟩ := h; rw [hx] at h1; cases h1; exact h2
@@ -227,9 +224,6 @@ theorem sendPeer_rid {s : RState} {r r' : Fin nR} (hs : s.id = rid32 r) (hne : r
 
 /-- The peers of replica `r`, in `PreferredPeerOrder` (`Pure/Run`'s `peersN`). -/
 abbrev peers (r : Fin nR) : List (Fin nR) := peersN r
-
-theorem peerOrder_eq {s : RState} {r : Fin nR} (hs : s.id = rid32 r) :
-    peerOrder s = (peers r).map rid32 := peerOrder_peersN hs
 
 theorem peers_ne {r q : Fin nR} (h : q ∈ peers r) : q ≠ r := mem_peersN.1 h
 

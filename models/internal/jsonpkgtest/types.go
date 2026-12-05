@@ -5,6 +5,8 @@
 // Marshal, Unmarshal and Encoder.Encode give the same results.
 package jsonpkgtest
 
+import "encoding/json"
+
 // Attrs is embedded in Rec (its fields promoted), as membership's RaftAttributes in Member.
 type Attrs struct {
 	URLs    []string `json:"urls,omitempty"`
@@ -52,3 +54,31 @@ func NewToken(v string, r int64) any { return token{Version: v, Rev: r} }
 
 // TokenPtr returns a *token (for the tests).
 func TokenPtr() any { return &token{} }
+
+// Member, RaftAttrs and MemberAttrs are etcd's membership.Member, RaftAttributes and Attributes
+// (server/v3/etcdserver/api/membership/member.go at the etcd pin; MemberID is types.ID, a uint64
+// with no JSON methods): the element dispatch's etcd shapes, **Member (snapshotmeta.ReadMembers)
+// and *[]*Member (getClusterFromRemotePeers), in dispatch_elems_test.go.
+type MemberID uint64
+
+type RaftAttrs struct {
+	PeerURLs  []string `json:"peerURLs"`
+	IsLearner bool     `json:"isLearner,omitempty"`
+}
+
+type MemberAttrs struct {
+	Name       string   `json:"name,omitempty"`
+	ClientURLs []string `json:"clientURLs,omitempty"`
+}
+
+type Member struct {
+	ID MemberID `json:"id"`
+	RaftAttrs
+	MemberAttrs
+}
+
+// Raw holds a RawMessage, whose bytes nest as deep as they are written: the marshal dispatch's
+// nesting bound (notes/axiom-review/json-marshal-elems.md, CX1).
+type Raw struct {
+	R json.RawMessage `json:"r"`
+}

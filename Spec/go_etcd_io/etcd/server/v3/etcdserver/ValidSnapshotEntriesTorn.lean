@@ -29,7 +29,7 @@ index at most the backend's).
 
 **The law.** On the restart's files (`walFilesRT`, nothing purged, maybe torn) in the member's WAL directory
 (`a.dir = srvWalDirOf dd`), with the opened backend's meta reads (`bootMetaAt γA γB P bl be`, persistent: its stored pair is
-`γA.m0`, as `bootstrapBackend` opened it before `recoverSnapshot`) and the member's snapshot directory's handle (`snapDirInvH (config.snapDirOf dd) γd …`):
+`γA.m0`, as `bootstrapBackend` opened it before `recoverSnapshot`) and the member's snapshot directory's bare handle (`snapDirInvB (config.snapDirOf dd) γd …`; F1 option 2, 2026-12-04: until then the open `snapDirInvH`, which a crash restart has only after `bootstrapSnapshot`'s prefix):
 the area's share back, and an error with the files back, or the pairs returned (frozen `*walpb.Snapshot`s,
 `walSnapsAt`, at least one) whose newest is
 * `σ`'s base pair (`basePair σ`), with the files back; or
@@ -43,6 +43,9 @@ apply-thread snapshot's index is bounded by) and the directory's handle (the fac
 directory's, `snapSaved`, as the revival's take needs it, `snapDir_take`): nothing of the crash image's rows covers a
 pair of the pre-crash history beyond `Hs` (`walDanglingValid` is over `Hs`). Lean-first; not proved
 (`?` in the server `Link`).
+
+(AR-10 graceful rows, step 3, 2026-12-03) `walFilesTorn` now also says nothing is purged (`d.cut = 0`), as the pre's
+`walFilesRT` does: `ValidSnapshotEntries` only reads the files (the durable state `d` unchanged).
 -/
 module
 
@@ -77,7 +80,7 @@ abbrev wal.ValidSnapshotEntries.tornLaw : Prop :=
   a.dir = srvWalDirOf dd → WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       walFilesRT a id cid σ Hs ∗ walAreaHeld a qp ∗ bootMetaAt γA γB P bl be ∗
-      snapDirInvH (config.snapDirOf dd) γd img Rm }}
+      snapDirInvB (config.snapDirOf dd) γd img Rm }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(a.dir)))
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
       walAreaHeld a qp ∗

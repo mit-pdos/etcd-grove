@@ -25,6 +25,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [mem_sem : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions]
 
 /-- **`mb.MustReadMembersFromBackend()`** (the trust boundary; D43 M5b′, 2026-10-26, the user's
 decision; restated 2026-11-01, the backend-auth-split stage): on the membership backend `mb` over
@@ -54,7 +55,14 @@ review (2026-11-29, #34, SOUND) read back 8 saved members with `ID` the key (`Te
 decoding premise, which made it false: a caller inside a batch with a pending delete of a member
 reads the old member, `TestBksReadInsidePendingBatch`; an undecodable key panics,
 `TestBksReadUndecodableMember`; a `null` value gives a nil member, `TestReview5NullMemberValue`;
-all in `examples/axiomcx/backend-auth-split/`.) -/
+all in `examples/axiomcx/backend-auth-split/`.) (B3, 2026-12-04, coordinator-E #50 7419009237: **whole
+records** over the proved decoder's model, `membersReadT`: every value decodes without error
+(`memDecodeT` from `Member{ID: id}`: `json.Marshal` of a `*Member` unmarshals back), and each record
+holds what decoding leaves, `memDecPostT`, every field with its URL slices' nil-ness, its `ID` the
+key; until then `membersRead` of `(membersOfBk bk).1`, its consequence `membersReadT_read`.) (recover-proof item 2,
+2026-12-04, ledger, coordinator-E #50 7424510827: `memDecPostT` also says the peer URLs are non-nil when the decoder says so,
+an array, `[]` included, decoding to a fresh slice, as Go's `encoding/json` does: `TestMemberSaveReadT`'s
+`sameRecord` compares the nil-ness both ways; a fresh review of it is the addendum to `notes/axiom-review/member-readt-b3.md`.) -/
 abbrev schema.membershipBackend.MustReadMembersFromBackend.spec : Prop :=
   ∀ (mb lg : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (bk : GMap GoString backend.BktData),
   membership.membersDecode bk →
@@ -70,7 +78,7 @@ abbrev schema.membershipBackend.MustReadMembersFromBackend.spec : Prop :=
       go!"MustReadMembersFromBackend")) (Val #()))
   {{ (mp rp : Loc), RET (PairV #mp #rp); backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbOwnIn d.γB membership.memberBkts bk ∗
-      membership.membersRead mp (membership.membersOfBk bk).1 ∗
+      membership.membersReadT mp bk ∗
       rp ↦$ (membership.membersOfBk bk).2 }}
 
 

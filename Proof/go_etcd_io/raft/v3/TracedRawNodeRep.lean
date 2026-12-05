@@ -59,7 +59,7 @@ abbrev RawNode.ReportUnreachable.tracedTriple : Prop :=
 theorem RawNode.ReportUnreachable.traced
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG))
-    (hb : stepBundle_traced.on (GF := GF) (hG := hG) UnreachPath) :
+    (hb : stepBundle_traced.onT (GF := GF) (hG := hG) UnreachPath) :
     RawNode.ReportUnreachable.tracedTriple (GF := GF) (hG := hG) := by
   intro γ rn id rs to γd HtrG Htcb Hfit
   wp_start as H
@@ -77,7 +77,7 @@ theorem RawNode.ReportUnreachable.traced
     msg_nulls
   ihave Hm := msgOwn_to_msgIn _ _ (by simp [MsgApp]) $$ Hm
   imod rdCred_zero_upd (GF := GF) γ with Hcr
-  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied gc (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
   icases ownRaftPhysC_sn cf rnv.raft' id s $$ Hphys with ⟨%Hns0, Hphys⟩
   -- the capability, open; the bundle's premises from the node's state
   have Htr : s.gh.tr = some γd := Hgtr.trans HtrG
@@ -104,9 +104,9 @@ theorem RawNode.ReportUnreachable.traced
     imodintro
     iintro %ty %h
     rw [Hmt] at h; cases h.1
-  imod hb γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf rnv.raft' id s
+  imod hb γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf rnv.raft' id s
       ({ (zero_val MessageM) with Type' := W32 10, From' := to } : MessageM) [] none [] [] γd
-      (fun _ => True) bt ⟨rfl, rfl⟩ Htr Hscope.1 Hcqe.symm
+      (fun _ => True) bt ⟨rfl, rfl⟩ (RNMode.toG_tie Hcftie) Htr Hscope.1 Hcqe.symm
       (by unfold TrStepTy; simp [MsgUnreachable]) Hwf (fun _ => rfl) (fun h => absurd h (by msg_ne))
       (fun ty h => by rw [Hmt] at h; cases h)
       (by omega) (by show uint.Z (W64 0) < traceNumBound; unfold traceNumBound; decide)
@@ -126,7 +126,7 @@ theorem RawNode.ReportUnreachable.traced
     (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
     (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
     (⟨fun _ => rfl, fun h => absurd h (by msg_ne), fun h => absurd h (by msg_ne)⟩ : RestMsgOk s _ [] []) Hwf
-    (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne)) (fun h => absurd h (by msg_ne))
+    (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by msg_ne))
     (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
     (fun h => absurd h (by msg_ne))
     (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne)) $$ [$Hphys $Hghost $Hlc1 Hcr Hm HG Hgates Hclose]
@@ -213,7 +213,12 @@ theorem RawNode.ReportUnreachable.traced
       (by first | exact Href.voteLe.1 | exact Hcv.1.voteLe.1 | exact Hvr.1 | omega)
       (logStoreRec_ksn Hsd) (by first | exact Href.commit_mono | exact Hcv.commit | exact Hc) (by first | exact Href.snapQueue | exact Hcv.queue | exact Hcv.1.snapQueue) $$ Hledger
     ihave #Hsloc' := snapLocOk_keep γ id (.inl Hsn) $$ Hsloc
-    iapply ownRawNode_intro_tr γ rn id rs s' cf fp rnv sv hprev steps Hwf' Hin
+    -- (session bp6) a boot-pending node stays one (`RoleUp`)
+    icases ownRawNode_bootPendR γ rs gc fp _ cf rnv.raft' id s'
+        (fun hd hb => BootPendR.pre_step ((Hcftie hd).2.2 hb) rfl Hpcs.2.2 Hc) $$ Hphys Hghost
+      with ⟨%Hbpd, Hphys, Hghost⟩
+    iapply ownRawNode_intro_tr γ rn id rs s' cf fp rnv sv hprev steps
+      (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbpd hd hb) Hwf' Hin
       Hasync (by rw [Ha]; exact Hdlen) (by rw [Hu]; exact Hunp) (by rw [Hsn]; exact Hsnap)
       (stepsOk_mono_le s s' _ Ht1 ⟨Hpv, (logStoreRec_stored Hsd)⟩ Hc Ha (tc_le_of_gh Hgh) Hstok) Htrm' (by rw [Hsg]; exact ⟨Hstor.1, by rw [Hsn1.2, Hgh, ← Hns0.2]; exact Hstor.2⟩)
       (Hpvoff.step rfl rfl Hpre Hgh (by rw [← Htrm', Htrm]; exact Hpvoff.2.2.1) Hpcs

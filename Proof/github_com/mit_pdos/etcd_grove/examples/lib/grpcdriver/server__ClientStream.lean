@@ -13,6 +13,7 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.server__ClientStream
 public import Spec.google_golang_org.protobuf.types.known.wrapperspb.String
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -69,9 +70,8 @@ theorem server.ClientStream.wp_proof
     subst Herr
     iunfold csUp at HUp
     icases HUp with %HUp
-    isimp only [strmMsg, pbStringValueS, stringValueSend, stringValueSendB] at Hm
-    icases Hm with ⟨%sv, Hsv, %Hsvp⟩
-    obtain ⟨hval, -, -⟩ := Hsvp
+    icases pbStringValueS_recv_view _ _ $$ Hm with ⟨%sv, Hsv, -, %Hsvp⟩
+    obtain ⟨hval, -⟩ := Hsvp
     subst hval
     iStructNamed Hsv
     wp_auto
@@ -95,7 +95,8 @@ theorem server.ClientStream.wp_proof
     · isplitl [HSt]
       · iexact HSt
       isplitl [Hl]
-      · iexact Hl
+      · iapply pbStringValueS_send_intro
+        iexact Hl
       iapply Hdn
       unfold csDn
       isplitr

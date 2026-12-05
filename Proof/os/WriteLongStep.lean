@@ -8,7 +8,7 @@ in three around the chunk), `pwCutE_step` `pwCut_step`. Lean-first.
 -/
 module
 
-public import Proof.os.File__WriteAt
+public import Proof.os.PwStep
 public import Spec.os.WriteLong
 
 @[expose] public section
@@ -366,6 +366,44 @@ theorem pwBytes_rest (S off nn c k nst len : Nat) (dc : List w8) (ys : List Byte
   · right
     have := pwSize_ge S (off + nn) k
     simp only [List.length_take, List.length_drop]; omega
+
+section bytes
+open Iris.BI Iris.ProofMode
+
+theorem wl_osBytes_split3 (i : Ino) (o0 L n : Nat) (ys : List ByteG) (hL : L ≤ ys.length) :
+    osBytes (GF := GF) i o0 (DFrac.own 1) ys ⊢
+      osBytes i o0 (DFrac.own 1) (ys.take L) ∗
+      osBytes i (o0 + L) (DFrac.own 1) ((ys.drop L).take n) ∗
+      osBytes i (o0 + L + ((ys.drop L).take n).length) (DFrac.own 1) ((ys.drop L).drop n) := by
+  conv => lhs; rw [← List.take_append_drop L ys, ← List.take_append_drop n (ys.drop L)]
+  unfold osBytes
+  iintro H
+  ihave ⟨H1, H2⟩ := (bytesG_append _ _ _ _ _ _).1 $$ H
+  rw [List.length_take, Nat.min_eq_left hL]
+  ihave ⟨H2, H3⟩ := (bytesG_append _ _ _ _ _ _).1 $$ H2
+  iframe
+
+theorem wl_osBytes_merge3 (i : Ino) (o0 L : Nat) (a b c xsw : List ByteG) (hL : a.length = L)
+    (hc : c = [] ∨ xsw.length = b.length) :
+    osBytes (GF := GF) i o0 (DFrac.own 1) a ∗ osBytes i (o0 + L) (DFrac.own 1) b ∗
+      osBytes i (o0 + L + xsw.length) (DFrac.own 1) c ⊢
+      osBytes i o0 (DFrac.own 1) (a ++ b ++ c) := by
+  unfold osBytes
+  iintro ⟨H1, H2, H3⟩
+  rcases hc with rfl | hc
+  · rw [List.append_nil]
+    iapply (bytesG_append _ _ _ _ _ _).2
+    rw [hL]
+    iframe
+  · rw [List.append_assoc]
+    iapply (bytesG_append _ _ _ _ _ _).2
+    rw [hL]
+    iframe H1
+    iapply (bytesG_append _ _ _ _ _ _).2
+    rw [← hc]
+    iframe
+
+end bytes
 
 end lemmas
 

@@ -2,7 +2,7 @@
 **`etcdserverpb.Compare` as a protobuf message type at its wire content** (#37 S4.3, 2026-12-03; by the
 S4.1 recipe from `PbPutRequest.lean`, a proto3 type without message fields): its frozen, owned and
 decoded objects, its `PbModelC` data (its model its content, as `PutResponse`'s), encoder and `PbTypeC`
-instance `pbCmpC`, and its owned predicates `pbCmpO` (`PbOwned`). Not registered (`pbModelOf`);
+instance `pbCmpC`, and its owned predicates `pbCmpO` (`PbOwned`). Nothing is registered (there is no registry since #37 S5);
 `PbCodecOk pbCmpC` and `PbOwnedOk pbCmpC pbCmpO` are proved (`PbCompareCodecOk.lean`).
 
 - **Frozen** (`cmpRoC l c`): the visible fields `↦□` (`cmpCells`, the carrier of the size cache's
@@ -25,6 +25,7 @@ module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareWire
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbPutRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbBytesNil
 
 @[expose] public section
 
@@ -385,8 +386,36 @@ def cmpOwnV (v : etcdserverpb.Compare) (c : CmpC) : IProp GF :=
 def cmpOwnAt (l : Loc) (c : CmpC) (sc : w32) : IProp GF :=
   iprop(∃ v : etcdserverpb.Compare, l ↦ v ∗ cmpOwnV v c ∗ ⌜v.sizeCache' = sc⌝)
 
-/-- An owned `*Compare` holding `c` (any size cache): `PbOwned`'s `ownC`, and the decoded object. -/
+/-- An owned `*Compare` holding `c` (any size cache): `PbOwned`'s `ownC`. -/
 def cmpOwnC (l : Loc) (c : CmpC) : IProp GF := iprop(∃ sc, cmpOwnAt l c sc)
+
+/-- **A decoded struct's `bytes` fields are `nil` when empty** (`CopyBytesOrNil`, and the zero struct's). -/
+def cmpNilV (v : etcdserverpb.Compare) (c : CmpC) : Prop :=
+  (c.key = [] → v.Key' = slice.nil) ∧ (c.rangeEnd = [] → v.RangeEnd' = slice.nil)
+
+/-- **The decoded `*Compare` holding `c`** (`PbModelC`'s `decC`): the owned object whose empty `bytes` fields are
+`nil` (#37 (B), 2026-12-04). -/
+def cmpDecC (l : Loc) (c : CmpC) : IProp GF :=
+  iprop(∃ v : etcdserverpb.Compare, l ↦ v ∗ cmpOwnV v c ∗ ⌜cmpNilV v c⌝)
+
+open Iris.ProofMode in
+/-- **The decoded object is owned** (`PbOwnedOk`'s first law, by `pbOwned_dec_of_ent`). -/
+theorem cmpDecC_own (l : Loc) (c : CmpC) : cmpDecC (GF := GF) l c ⊢ cmpOwnC l c := by
+  unfold cmpDecC cmpOwnC cmpOwnAt
+  iintro ⟨%v, Hl, Hv, -⟩
+  iexists v.sizeCache', v
+  iframe Hl Hv
+  ipureintro; rfl
+
+/-- **A frozen `*Compare`'s `Key` and `RangeEnd` slices, `nil` when `c`'s are empty** (persistent; what
+`cmpDecC_freeze` gives with the frozen object: a decoded compare's empty `bytes` fields are `nil`). -/
+def cmpBytesNil (l : Loc) (c : CmpC) : IProp GF :=
+  iprop(∃ s1 s2 : GoSlice, l.[etcdserverpb.Compare, go!"Key"] ↦□ s1 ∗
+    l.[etcdserverpb.Compare, go!"RangeEnd"] ↦□ s2 ∗
+    ⌜(c.key = [] → s1 = slice.nil) ∧ (c.rangeEnd = [] → s2 = slice.nil)⌝)
+
+instance cmpBytesNil_persistent (l : Loc) (c : CmpC) : Persistent (cmpBytesNil (GF := GF) l c) := by
+  unfold cmpBytesNil; infer_instance
 
 /-- Any owned `*Compare` (`PbOwned`'s `anyC`). -/
 def cmpAny (l : Loc) : IProp GF := iprop(∃ v : etcdserverpb.Compare, l ↦ v)
@@ -428,11 +457,12 @@ def pbCmpM : PbModelC GF where
     rw [List.mem_singleton] at hp
     subst hp
     exact Hu
-  decC := cmpOwnC
+  decC := cmpDecC
   decC_dec l c _ := by
     iintro H
     iexists c
-    iframe H
+    isplitl
+    · iapply cmpDecC_own; iexact H
     ipureintro; rfl
 
 /-- **`Compare`'s encoder**: `cmpEnc`, whose `enc_ok` is the round trip with `cmpEnc_length` (a
@@ -460,7 +490,7 @@ def pbCmpO : PbOwned (pbCmpC (GF := GF)) where
 @[simp] theorem pbCmpC_roC : (pbCmpC (GF := GF)).data.roC = cmpRoC := rfl
 @[simp] theorem pbCmpC_size : (pbCmpC (GF := GF)).data.size = cmpSize := rfl
 @[simp] theorem pbCmpC_decC (l : Loc) (c : CmpC) :
-    (pbCmpC (GF := GF)).data.decC l c = cmpOwnC l c := rfl
+    (pbCmpC (GF := GF)).data.decC l c = cmpDecC l c := rfl
 @[simp] theorem pbCmpC_blank (l : Loc) :
     (pbCmpC (GF := GF)).data.blank l = iprop(l ↦ (zero_val etcdserverpb.Compare)) := rfl
 theorem pbCmpC_ufValid (c : CmpC) :
@@ -673,20 +703,20 @@ theorem cmpTUAt_lease_field (p : Loc) (v : w64) (db : DFrac) (hp : p ≠ null) :
   ipureintro; exact ⟨rfl, hp⟩
 
 /-- **A `*Compare` at `l` holding `c` while it is decoded**, owned whole (the unknown fields with their
-capacity, so that they can be appended to). -/
+capacity, so that they can be appended to); its `bytes` fields `nil` when empty (`bytesNilOwn`). -/
 def cmpDecSt (l : Loc) (c : CmpC) : IProp GF :=
   iprop(∃ v : etcdserverpb.Compare,
-    l ↦ v ∗ v.Key' ↦* c.key ∗ v.RangeEnd' ↦* c.rangeEnd ∗ ⌜v.Result' = c.result ∧ v.Target' = c.target⌝ ∗
+    l ↦ v ∗ bytesNilOwn v.Key' c.key ∗ bytesNilOwn v.RangeEnd' c.rangeEnd ∗ ⌜v.Result' = c.result ∧ v.Target' = c.target⌝ ∗
     cmpTUAt v.TargetUnion' (DFrac.own 1) (DFrac.own 1) c.targetUnion ∗
     v.unknownFields' ↦* c.uf ∗ ownSliceCap w8 v.unknownFields' (DFrac.own 1))
 
 open Iris.ProofMode in
-/-- **The decoded message is the owned object** (its unknown fields valid). -/
-theorem cmpDecSt_own (l : Loc) (c : CmpC) (hu : ufWire cmpSchema c.uf) :
-    cmpDecSt (GF := GF) l c ⊢ cmpOwnC l c := by
-  unfold cmpDecSt cmpOwnC cmpOwnAt cmpOwnV
-  iintro ⟨%v, Hl, HB3, HB4, %Hs, HT, Hu, -⟩
-  iexists v.sizeCache', v
+/-- **The decoded message is the decoded object** (`decC`; its unknown fields valid). -/
+theorem cmpDecSt_dec (l : Loc) (c : CmpC) (hu : ufWire cmpSchema c.uf) :
+    cmpDecSt (GF := GF) l c ⊢ cmpDecC l c := by
+  unfold cmpDecSt cmpDecC cmpOwnV bytesNilOwn
+  iintro ⟨%v, Hl, ⟨HB3, %Hn1⟩, ⟨HB4, %Hn2⟩, %Hs, HT, Hu, -⟩
+  iexists v
   iframe Hl
   isplitl
   · isplitl [HB3]
@@ -698,7 +728,7 @@ theorem cmpDecSt_own (l : Loc) (c : CmpC) (hu : ufWire cmpSchema c.uf) :
     isplitl [HT]
     · iexists (DFrac.own 1), (DFrac.own 1); iexact HT
     ipureintro; exact ⟨Hs.1, Hs.2, hu⟩
-  · ipureintro; rfl
+  · ipureintro; exact ⟨Hn1, Hn2⟩
 
 open Iris.ProofMode in
 theorem cmpDecSt_any (l : Loc) (c : CmpC) : cmpDecSt (GF := GF) l c ⊢ cmpAny l := by

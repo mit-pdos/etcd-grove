@@ -62,7 +62,7 @@ theorem fsync_noErr {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, Sio.
   simp only [IsFsStep] at hst
   obtain ⟨fd', d, f, hv, hfd, hfl, -⟩ := hst
   have hz := noIoErr_step (Sio := Sio) hs (by simp only [IoCovers]; exact ⟨fd', d, hv, hfd, hS _ _⟩)
-    ⟨Val (#(0 : w64)), st.setFile d.ino (f.synced (InflightAt st d.ino ·)),
+    ⟨Val (#(0 : w64)), (st.setFile d.ino (f.synced (InflightAt st d.ino ·))).commitCreated d.ino,
       by simp only [IsFsStep]; exact ⟨fd', d, f, hv, hfd, hfl, .inl ⟨by trivial, by trivial⟩⟩,
       (rfl : Val (#(0 : w64)) = Val (#(0 : w64)))⟩
   exact ⟨_, (hz : e' = Val (#(0 : w64))), rfl⟩
@@ -181,7 +181,7 @@ theorem pwTok_inflight (t : Nat) (p : Ino) (off : Nat) (data : List w8) (m : OsM
     iprop(pwTok (L := L) t p off data m xs n ∗ ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st)
       ⊢ ⌜∃ c, st.proc.inflight !! t = some c ∧ c.kind = .write off data⌝ := by
   iintro ⟨Ht, Hc⟩
-  icases (os_local_ctx_eq st).mp $$ Hc with Hc
+  icases (os_local_ctx_eq st).mp $$ Hc with ⟨%HenvL, Hc⟩
   unfold pwTok osTok osCtx osCtxF
   icases Ht with ⟨Ht, -⟩
   icases Hc with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, -, -, -, HAt, -⟩, -⟩

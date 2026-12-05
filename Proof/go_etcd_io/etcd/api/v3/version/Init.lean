@@ -21,6 +21,7 @@ public import Proof.go_etcd_io.etcd.api.v3.version.PkgInit
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.strings.Link
 public import Proof.github_com.Masterminds.semver.v3.Init
+public import Proof.models_lab.jsoncodec.Init
 public import Perennial.Proof.bytes.Link
 public import Proof.fmt.SprintfPure
 

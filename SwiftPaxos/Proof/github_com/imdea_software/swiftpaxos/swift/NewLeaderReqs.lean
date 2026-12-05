@@ -205,50 +205,6 @@ def swift.descReadOk (str : swift.CommandId → GoString) (Xi : List sp.CmdId)
       (⌜r.y ∈ Xi⌝ ∨ W ⟨r.y, r.ph, r.c, r.D.map toCmdId⟩)) ∗
     (⌜r.pdsl = slice.nil⌝ ∨ ∀ z : sp.CmdId, ⌜str (ofCmdId z) = r.k⌝ -∗ Wd z (r.PD.map toCmdId)))
 
-/-- A read's key fact (round 52, N4's 50-6 request, keyed form): with a proposal, the read's
-command is the key's (`descReadOk`'s `str (ofCmdId r.y) = r.k`). -/
-theorem swift.descReadOk_key (str : swift.CommandId → GoString) (Xi : List sp.CmdId)
-    (W : sp.RepEntry → IProp netDistGF)
-    (Wd : sp.CmdId → List sp.CmdId → IProp netDistGF) (r : swift.DescRead) :
-    swift.descReadOk str Xi W Wd r ⊢ ⌜r.p ≠ null → str (ofCmdId r.y) = r.k⌝ := by
-  iintro H
-  iunfold swift.descReadOk at H
-  icases H with ⟨(%Hn | ⟨%pp, %w, %mu, %addr, %vs', %ts, -, -, %Hk, -⟩), -⟩
-  · ipureintro; intro h; exact absurd Hn h
-  · ipureintro; intro _; exact Hk.2.2.1
-
-/-- **Every entry of `S` sits under a key of the stopped view** (round 52, N4's 50-6 request,
-keyed form): the reads `SR` taken at keys of `Mc` (`desc`'s `r.k = k`), each with its key fact
-(`swift.descReadOk_key`), and `S` the reads' entries. -/
-theorem swift.S_keyed (str : swift.CommandId → GoString) (Mc : GMap GoString GoInterface)
-    (SR : List swift.DescRead) (S : List sp.RepEntry)
-    (hk : ∀ r ∈ SR, (Mc !! r.k).isSome) (hy : ∀ r ∈ SR, r.p ≠ null → str (ofCmdId r.y) = r.k)
-    (hS : ∀ e ∈ S, ∃ r ∈ SR, r.entry = some e) :
-    ∀ e ∈ S, (Mc !! str (ofCmdId e.id)).isSome := by
-  intro e he
-  obtain ⟨r, hr, hre⟩ := hS e he
-  unfold swift.DescRead.entry at hre
-  by_cases hp : r.p = null
-  · rw [if_pos hp] at hre; cases hre
-  · rw [if_neg hp] at hre
-    cases hre
-    rw [hy r hr hp]; exact hk r hr
-
-/-- **The reads' entries** (round 54, D76, N6's request (1); pure): with frame lemmas there is no
-snapshot, so `S` is the run loop's: the entries of the reads it reports (`IterCb` visits every key
-of the stopped view once; a read whose id is `seen` is reported from the log or the `MSync`). Over
-all reads `SR`, every read with `propose` set has its entry in `SR.filterMap DescRead.entry` (the
-direction N1-R2's `∀ e ∈ S, ∃ r ∈ SR, r.entry = some e` does not give), and conversely. -/
-theorem swift.S_complete (SR : List swift.DescRead) :
-    (∀ r ∈ SR, r.p ≠ null → ∃ e ∈ SR.filterMap swift.DescRead.entry, r.entry = some e) ∧
-    (∀ e ∈ SR.filterMap swift.DescRead.entry, ∃ r ∈ SR, r.entry = some e) := by
-  refine ⟨fun r hr hp => ?_, fun e he => ?_⟩
-  · have he : r.entry = some ⟨r.y, r.ph, r.c, r.D.map toCmdId⟩ := by
-      unfold swift.DescRead.entry; rw [if_neg hp]
-    exact ⟨_, List.mem_filterMap.mpr ⟨r, hr, he⟩, he⟩
-  · obtain ⟨r, hr, he⟩ := List.mem_filterMap.mp he
-    exact ⟨r, hr, he⟩
-
 /-- Two whole points-to's of one field (round 58; `swift.loc_pt_excl`'s argument). -/
 theorem swift.pt_excl_loc (l : Loc) (a b : Loc) :
     typedPointsto l a (DFrac.own 1) ∗ typedPointsto l b (DFrac.own 1) ⊢ (False : IProp netDistGF) := by

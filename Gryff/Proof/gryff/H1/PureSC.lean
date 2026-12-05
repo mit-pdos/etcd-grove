@@ -141,25 +141,6 @@ theorem loopF_prefix (n : w32) (v : w64) (fo : Bool) :
       obtain ⟨r', hr'⟩ := loopF_prefix n v fo ks st'
       exact ⟨r ++ r', by rw [hr', hr]; simp⟩
 
-/-- The step only deletes entries of `ongoingReqs`. -/
-theorem scF_sub (n : w32) (v : w64) (fo : Bool) (k : w32) (st : RState × List Out)
-    (st' : RState × List Out) (h : scF n v fo k st = .done st' ∨ scF n v fo k st = .yield st')
-    (j : w32) (x : OngoingOp) (hx : st'.1.ongoingReqs.get? j = some x) :
-    st.1.ongoingReqs.get? j = some x := by
-  unfold scF at h
-  split at h
-  · rcases h with h | h <;> cases h; exact hx
-  · split at h
-    · split at h
-      · rcases h with h | h <;> cases h
-        simp only at hx
-        rw [amap_del_get] at hx
-        split at hx
-        · cases hx
-        · exact hx
-      · rcases h with h | h <;> cases h; exact hx
-    · rcases h with h | h <;> cases h; exact hx
-
 /-- The step when the loop does not break. -/
 def scY (v : w64) (k : w32) (st : RState × List Out) : RState × List Out :=
   match st.1.ongoingReqs.get? k with
@@ -180,107 +161,6 @@ theorem scF_nb (n : w32) (v : w64) (fo : Bool) (k : w32) (st : RState × List Ou
   | some o =>
     dsimp only
     cases h2 : st.1.rops.get? (shiftInts o.requestId o.clientId) <;> rfl
-
-/-- `shortCircuitReads` as the loop (both directions). -/
-theorem shortCircuitReads_eq (s : RState) (n : w32) (value : model.ValTag) (fo : Bool) :
-    model.shortCircuitReads s n value fo =
-      match s.ongoingReqs.get? n with
-      | none => none
-      | some op =>
-        if fo = false ∧ (loopF (scF n value.v fo) (scKeys op) (scInit s n op, [])).1.ongoingReqs.get? n = none
-        then none else some (loopF (scF n value.v fo) (scKeys op) (scInit s n op, [])) := by
-  unfold model.shortCircuitReads
-  cases hop : s.ongoingReqs.get? n with
-  | none => rfl
-  | some op =>
-    dsimp only
-    rw [forIn_some (scF n value.v fo)]
-    · simp only [Option.bind_eq_bind, Option.bind_some, scKeys, scInit]
-      cases fo with
-      | true => simp
-      | false =>
-        simp only [Bool.not_false, ↓reduceIte, true_and]
-        split
-        · rename_i x hx; rw [hx]; rfl
-        · rename_i hx
-          rw [if_pos (Option.eq_none_iff_forall_ne_some.2 (fun y hy => hx y hy))]
-          rfl
-    · intro k st
-      unfold scF
-      by_cases hc : (sge k n && fo) = true
-      · simp only [hc, ↓reduceIte]; rfl
-      · simp only [hc, Bool.false_eq_true, ↓reduceIte]
-        cases h1 : st.1.ongoingReqs.get? k with
-        | none => rfl
-        | some o =>
-          dsimp only
-          cases h2 : st.1.rops.get? (shiftInts o.requestId o.clientId) <;> rfl
-
-/-- The step with another `wops`. -/
-def updW (W : model.AMap 64 model.WriteOp) (st : RState × List Out) : RState × List Out :=
-  ({ st.1 with wops := W }, st.2)
-
-theorem scF_wops (n : w32) (v : w64) (fo : Bool) (k : w32) (st : RState × List Out)
-    (W : model.AMap 64 model.WriteOp) :
-    scF n v fo k (updW W st) = match scF n v fo k st with
-      | .done x => .done (updW W x)
-      | .yield x => .yield (updW W x) := by
-  unfold scF updW
-  by_cases hc : (sge k n && fo) = true
-  · simp only [hc, ↓reduceIte]
-  · simp only [hc, Bool.false_eq_true, ↓reduceIte]
-    cases h1 : st.1.ongoingReqs.get? k with
-    | none => rfl
-    | some o =>
-      dsimp only
-      cases h2 : st.1.rops.get? (shiftInts o.requestId o.clientId) <;> rfl
-
-theorem loopF_wops (n : w32) (v : w64) (fo : Bool) (W : model.AMap 64 model.WriteOp) :
-    ∀ (ks : List w32) (st : RState × List Out),
-      loopF (scF n v fo) ks (updW W st) = updW W (loopF (scF n v fo) ks st)
-  | [], st => rfl
-  | k :: ks, st => by
-    simp only [loopF, scF_wops]
-    cases scF n v fo k st with
-    | done x => rfl
-    | yield x => exact loopF_wops n v fo W ks x
-
-/-- `shortCircuitReads` does not look at `wops`. -/
-theorem shortCircuitReads_wops (s s2 : RState) (n : w32) (value : model.ValTag) (fo : Bool)
-    (o : List Out) (W : model.AMap 64 model.WriteOp)
-    (h : model.shortCircuitReads s n value fo = some (s2, o)) :
-    model.shortCircuitReads { s with wops := W } n value fo = some ({ s2 with wops := W }, o) := by
-  rw [shortCircuitReads_eq] at h ⊢
-  simp only at h ⊢
-  split at h
-  · cases h
-  · rename_i op hop
-    have e : scInit { s with wops := W } n op = (updW W (scInit s n op, [])).1 := rfl
-    have e2 : ((scInit { s with wops := W } n op, ([] : List Out))) = updW W (scInit s n op, []) := rfl
-    rw [e2, loopF_wops]
-    split at h
-    · cases h
-    · rename_i hc
-      have hr := Option.some.inj h
-      rw [hr] at hc ⊢
-      rw [if_neg (by simpa [updW] using hc)]
-      rfl
-
-/-- `shortCircuit` does not look at `wops`. -/
-theorem shortCircuit_wops (s s2 : RState) (n : w32) (value : model.ValTag) (fo : Bool)
-    (o : List Out) (W : model.AMap 64 model.WriteOp)
-    (h : model.shortCircuit s n value fo = some (s2, o)) :
-    model.shortCircuit { s with wops := W } n value fo = some ({ s2 with wops := W }, o) := by
-  unfold model.shortCircuit at h ⊢
-  have hl : model.shortReadsLen { s with wops := W } n = model.shortReadsLen s n := rfl
-  rw [hl]
-  by_cases hc : model.shortReadsLen s n ≤ model.maxShortReads
-  · rw [if_pos hc] at h ⊢
-    exact shortCircuitReads_wops s s2 n value fo o W h
-  · rw [if_neg hc] at h ⊢
-    simp only [Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl⟩ := h
-    rfl
 
 theorem loopF_inv {α σ : Type} (f : α → σ → ForInStep σ) (P : σ → Prop)
     (h : ∀ k st st', P st → (f k st = .done st' ∨ f k st = .yield st') → P st') :

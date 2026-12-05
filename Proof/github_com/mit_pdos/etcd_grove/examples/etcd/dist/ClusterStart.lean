@@ -69,6 +69,10 @@ structure ClusterNames [GooseExts] where
   /-- per member id, its auth names (#50 F7, L3: `clusterStartD` allocates them with their authorities, injective
   over all of `w64`; the other starts pass `auNone`) -/
   au : w64 → EtcdGrove.auth.AuthNames
+  /-- (#84 S4, 2026-12-04) the cluster's stream registry (`etcd_dist.peerRegInv`): the `reg` of the network names
+  every member's peer address serves the raft protocol of (`etcd_dist.peerAddrG`, `memberNet`); `clusterStartD`
+  allocates it, the other starts pass `0` -/
+  net : GName
 
 /-- The constant lessor names of the starts that allocate none (`DistView.ofKV`'s). -/
 def ClusterNames.lsNone : w64 → GName := fun _ => 0
@@ -216,7 +220,7 @@ theorem memberSlices_of (ms : List ClusterMember) (ps : List w64) (ctxs : List (
     ([∗list] id ∈ ms.map (·.id), memberSlice (GF := GF) γ ps ctxs bl cnt wn fs gen
         (xsOf (ms.map (·.id)) idx (idPfxOf (W16 (uint.Z id)))) (idx id) (cok id) (rev id) (reg id) id) ⊢
       [∗list] m ∈ ms, memberSliceOf (GF := GF)
-        (⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone⟩ : ClusterNames) (ms.map (·.id)) ps ctxs bl
+        (⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0⟩ : ClusterNames) (ms.map (·.id)) ps ctxs bl
         m.id := by
   rw [BigSepL.bigSepL_map]
 
@@ -254,17 +258,17 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
   ihave Hsl := memberSlices_of (GF := GF) (m0 :: ms') ps ctxs (LogEntry.toEntries boot 0) γ γk issued
     cnt wn fs gen idx cok rev reg $$ Hsl
   ihave Hs : [∗list] m ∈ m0 :: ms', memberSliceOf (GF := GF)
-      (⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone⟩ : ClusterNames)
+      (⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0⟩ : ClusterNames)
       ((m0 :: ms').map (·.id)) ps ctxs (LogEntry.toEntries boot 0) m.id ∗ addrUnset m.client $$ [Hsl Hc]
   · iapply BigSepL.bigSepL_sep_eqv.2
     isplitl [Hsl]
     · iexact Hsl
     · iexact Hc
-  imod (members_svc_start S5 (⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone⟩ : ClusterNames)
+  imod (members_svc_start S5 (⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0⟩ : ClusterNames)
       (m0 :: ms') ps ctxs (LogEntry.toEntries boot 0) (m0 :: ms'))
     $$ Hreg Hf Hpf Hs with ⟨Hms, #Hcs⟩
   imodintro
-  iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone⟩
+  iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0⟩
   isplitr
   · ipureintro
     exact Hγ

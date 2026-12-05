@@ -18,18 +18,27 @@ root google_golang_org.grpc
 ## The root package: the per-function specs, and the vocabulary they are written in
 importable Spec.google_golang_org.grpc.*
 # ... but the server transport's specs (#81 S3.2 stage A) are internal: they are written in the sealed
-# per-connection invariant (`InvGrpcSrvConn`, over the call library) and only grpc's own `Serve` proof uses them
-internal ^Spec\.google_golang_org\.grpc\.(serverTransport(Stream)?__\w+|newServerTransport|contextErr|appendHeaderFieldsFromMD)$
+# per-connection invariant (`InvGrpcSrvConn`, over the call library) and only grpc's own `Serve` proof uses them;
+# so are the server's own stage B specs (#81 S3.2 stage B7, `addConn`/`removeConn`: the `s.mu` overlay, `InvGrpcSrvMu`)
+internal ^Spec\.google_golang_org\.grpc\.(serverTransport(Stream)?__\w+|newServerTransport|contextErr|appendHeaderFieldsFromMD|Server__(addConn|removeConn))$
 # ... and so are the client transport's (#81 group C step 1, grpc-c2): written in the per-stream state lock
 # (`InvGrpcCliConn`) or in the ClientConn's internals (`InvDial`'s `grpcConnCore`), used only by grpc's own proofs
-internal ^Spec\.google_golang_org\.grpc\.(clientTransportStream__\w+|ClientConn__(addStream|removeStream|updateConnectionError|connectionError|getServerName))$
+internal ^Spec\.google_golang_org\.grpc\.(clientTransportStream__\w+|ClientConn__(addStream|removeStream|updateConnectionError|connectionError|getServerName|dialAddr)|abandonDial|ccResolverWrapper__eagerDial|modelChoose)$
+# ... and the no-details variants of `status.New`/`Newf` (#81 S3.2 stage A7), whose post is written in the server
+# transport's `srvStatusNoDetails` (`InvGrpcSrvConn`), used only by the server transport's proofs
+internal ^(Spec|Proof)\.google_golang_org\.grpc\.status\.(NewNoDetails|NewfNoDetails)$
 importable Proof.google_golang_org.grpc.InvGrpcBase
+# a thread token without its top level (`threadTokBelowTop`, F4, 2026-12-04), in which the run contracts are written
+importable Proof.google_golang_org.grpc.ThreadTokTop
 importable Proof.google_golang_org.grpc.InvGrpcCall
 # the service table, the address facts (sealed) and their laws
 importable Proof.google_golang_org.grpc.InvGrpcWire
 # the unary registration (sealed `isGrpcRpcMd`) and its laws
 importable Proof.google_golang_org.grpc.InvGrpc
 importable Proof.google_golang_org.grpc.InvDial
+# what the model's eager dials need (#81's F1, 2026-12-04): `ccDialOk` (an address admits the client preface),
+# `ccrDialOk`; the premises of `ccResolverWrapper.update`/`UpdateState` and `ClientConn.exitIdleMode`
+importable Proof.google_golang_org.grpc.InvGrpcDialOk
 # the client transport's vocabulary (#81 group C, grpc-c1, 2026-12-02): the wire readers' accessor, read
 # errors and header-block parse (`InvGrpcRead`), the receive queue (`InvGrpcRecvQueue`); the specs of
 # `readFull`, `readFrameKind`, `readPreface`, `cutString`, `readHeaderBlock`, `readData`, `newRecvQueue`, `recvQueue.put`/`take` are written in them
@@ -42,6 +51,9 @@ importable Proof.google_golang_org.grpc.NewStreamNoIc
 # the streams, and the stream registration (sealed `isGrpcStreamMd`) and its laws
 importable Proof.google_golang_org.grpc.InvGrpcStream
 importable Proof.google_golang_org.grpc.InvGrpcServer
+# a message model's codec contract over protobuf's per-type facts (`ProtoMsg.CodecAtE`/`CodecOkE`, `wireEncRel`;
+# #81 K-a2 S5, 2026-12-04): each model's bridge, beside the model, is written in it
+importable Proof.google_golang_org.grpc.InvGrpcCodec
 # the single-process start and `grpc.serve` (`grpcServerAt`)
 importable Proof.google_golang_org.grpc.InvGrpcRun
 importable Proof.google_golang_org.grpc.InvGrpcStats

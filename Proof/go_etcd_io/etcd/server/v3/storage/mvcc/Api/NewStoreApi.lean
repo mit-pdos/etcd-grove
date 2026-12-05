@@ -62,6 +62,7 @@ after it, the restorable compaction right at the restored revision (`storeCloser
 state at `σ` from `newClient`, the initial log's certificate from `isStore`. -/
 theorem NewStore.wp_proof
     (hNewStore : mvcc.NewStore.spec (GF := GF) (hG := hG))
+    (hrFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
     (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG))
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
@@ -96,7 +97,7 @@ theorem NewStore.wp_proof
   obtain ⟨hcfg, hreach, hpend⟩ := Hpre
   -- the index's names; the storage at its image
   imod idxFresh_alloc (GF := GF) with ⟨%γi, Hifresh⟩
-  icases newStore_of_storage hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO hSP hUL
+  icases newStore_of_storage hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO hSP hUL
       hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hrb B Pk σ.log σ.crev u γl γi
       $$ [$Hbpkg $Hsch $Hfor]
     with ⟨%bk, %r, %R, %Hb, Hrcpt, #Hrc, #Hsess, HbkT, HcrT, Himg, HndO, Hrg, Hreg, Hw1, Hw2,

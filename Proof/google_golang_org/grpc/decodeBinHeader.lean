@@ -49,7 +49,7 @@ theorem grpc.decodeBinHeader.wp_proof : grpc.decodeBinHeader.spec (GF := GF) (hG
       exact this
     ihave ⟨%e, #He, #Hdec⟩ := encoding.base64.stdDecBInit_access $$ Hb
     wp_auto
-    wp_apply Hdec as %b %err %bs Hbs %h
+    wp_apply Hdec as %b %err %bs Hbs %h -
     rw [if_pos hm]
     iapply HΦ
     iexists bs; iframe; ipureintro; exact h
@@ -57,7 +57,7 @@ theorem grpc.decodeBinHeader.wp_proof : grpc.decodeBinHeader.spec (GF := GF) (hG
       intro h; apply Hif; rw [hsr]; apply BitVec.eq_of_toNat_eq; rw [hmod, h]; rfl
     ihave ⟨%e, #He, #Hdec⟩ := encoding.base64.rawStdDecInit_access $$ Hb
     wp_auto
-    wp_apply Hdec as %b %err %bs Hbs %h
+    wp_apply Hdec as %b %err %bs Hbs %h -
     rw [if_neg hm]
     iapply HΦ
     iexists bs; iframe; ipureintro; exact h

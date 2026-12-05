@@ -4,7 +4,7 @@
 iff its `Error` is valid UTF-8 (`pbLeaseGrantRespC_marshals`), which the append contracts and the round trip
 take. The size-cache witness is `leaseGrantRespFresh` (the level's flag and its sub-message's witness); the
 owned message holds a frozen sub-message (s4-design amendment 1); the round trip `leaseGrantRespDecodeC_enc`,
-the decoded size bound `leaseGrantRespDecodeC_size` (`PbLeaseGrantResponseWire.lean`). Closed in `PbLeaseGrantResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+the decoded size bound `leaseGrantRespDecodeC_size` (`PbLeaseGrantResponseWire.lean`). Closed in `PbLeaseGrantResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -219,8 +219,8 @@ theorem pbLeaseGrantRespC_ownedOk
     pbLeaseGrantRespO_ownCFresh, pbLeaseGrantRespO_anyC, pbEncC_pbLeaseGrantRespC]
   try dsimp only [pbLeaseGrantRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : LeaseGrantRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : LeaseGrantRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.LeaseGrantResponse) : IProp GF) ⊢ leaseGrantRespAny l

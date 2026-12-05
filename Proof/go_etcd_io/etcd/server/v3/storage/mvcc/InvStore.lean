@@ -53,6 +53,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Perennial.Ghost.GhostMap
 public import Perennial.IrisLib.BI
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashDefs
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashByRevDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LeaseItems
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.Ghost
 
@@ -97,11 +98,21 @@ def restBuckets : List GoString :=
 /-- A value the store writes at a compaction key (`RevToBytes(Revision{Main: x})`, `x ≥ 0`). -/
 def metaRevVal (v : GoString) : Prop := ∃ x : w64, 0 ≤ sint.Z x ∧ v = revBytes ⟨x, W64 0⟩ false
 
+/-- **The values a real instance's hook may write at its own keys** (the backend-model predicate
+stage, 2026-12-05): the consistent index's and term's 8 bytes big-endian
+(`UnsafeUpdateConsistentIndex`'s `PutUint64`; `UnsafeDetectSchemaVersion` decodes them); the raft
+term's key unconstrained. -/
+def kbHV (k v : GoString) : Prop :=
+  (k = go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes ∨
+    k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes) → ∃ x : w64, v = u64Be x
+
 /-- The backend's parameters of a real instance: the hook's buckets all but `Key`, `Key` the one
 safe-range bucket, the hook's own keys the consistent index's three in `Meta` (its index, its term and,
 keepfix (c), the raft term saved with it; 2026-10-13, unit 7: only the server's pre-commit hook writes them), the tracked buckets the rest buckets (D22,
 2026-10-23: the backend over every bucket), the compaction keys' values the store's revisions
-(`metaRevVal`; question 4, 2026-10-29). -/
+(`metaRevVal`; question 4, 2026-10-29), and (the backend-model predicate stage, 2026-12-05) the
+safe-range keys mvcc's revision keys (`bucketKeyOk`, which `store.hashByRev`'s walk decodes) and the
+consistent index's and term's values 8 bytes (`UnsafeDetectSchemaVersion` decodes them). -/
 def KBReal.P (d : KBReal) : backend.BParams :=
   { BT := d.BT, HB := fun n => decide (n ≠ keyName), SB := fun n => decide (n = keyName),
     HK := fun n k => decide (n = go_etcd_io.etcd.server.v3.storage.schema.metaName ∧
@@ -109,7 +120,16 @@ def KBReal.P (d : KBReal) : backend.BParams :=
         k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes ∨
         k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes)),
     RB := fun n => decide (n ∈ restBuckets),
-    hookMax := d.hookMax, limit := d.limit, FV := metaRevVal }
+    hookMax := d.hookMax, limit := d.limit, FV := metaRevVal, KV := mvcc.bucketKeyOk, HV := kbHV }
+
+/-- Off `Meta`, a real instance has no hook key, so a put there meets `UnsafePut`'s hook premise (the
+backend-model predicate stage, 2026-12-05). -/
+theorem KBReal.P_hv_of_ne (d : KBReal) {n k v : GoString}
+    (hn : n ≠ go_etcd_io.etcd.server.v3.storage.schema.metaName) :
+    (KBReal.P d).hk n k = true → (KBReal.P d).HV k v := by
+  intro h
+  unfold backend.BParams.hk KBReal.P at h
+  simp [hn] at h
 
 /-- The ghost names of a store: its index's and its bucket's, and its backend's instance (`kb`:
 `none`, mvcc's assumed backend contract over the store's own ghost map `bucket`; `some d`, the
@@ -1026,6 +1046,22 @@ instance metaReadTx_persistent (rt : GoInterfaceOk) (RT : IProp GF) :
     Persistent (metaReadTx (GF := GF) rt RT) := by
   unfold metaReadTx; infer_instance
 
+/-- A `ReadTx` as `store.hashByRev` uses it (the backend-model predicate stage, 2026-12-05), in
+either compaction mode (`isKeyBackendG`'s clause outside `Cmp`; D22's received backends do not
+compact): `RLock` gives a reader's token `Tok` (from the reader's budget token `RT`, as
+`metaReadTx`), under which `UnsafeForEach` walks the `Key` bucket (`keyForEach`), every key a
+revision key (`bucketKeyOk`), and `RUnlock` takes it. -/
+def keyWalkTx (rt : GoInterfaceOk) (RT : IProp GF) : IProp GF :=
+  iprop(□ ({{ RT }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #()))
+    {{ RET #(); ∃ Tok : IProp GF, Tok ∗
+        (∃ es : List (GoString × GoString), ⌜∀ e ∈ es, mvcc.bucketKeyOk e.1⌝ ∗
+          mvcc.keyForEach (GoInterface.ok rt) Tok es) ∗
+        □ ({{ Tok }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); RT }}) }}))
+
+instance keyWalkTx_persistent (rt : GoInterfaceOk) (RT : IProp GF) :
+    Persistent (keyWalkTx (GF := GF) rt RT) := by
+  unfold keyWalkTx; infer_instance
+
 /-- **Two readers of one read transaction** (the restore plan's R5b): its token splits into a
 part that ranges and reads (`TokA`) and one that reads (`TokB`: `restore`'s goroutine reads the
 keys `restore` sent while `restore` goes on ranging), joined back before `RUnlock`. -/
@@ -1812,11 +1848,12 @@ session (the backend's bound on a session's operations), a key of `1..MaxKeySize
 every key of the bucket `m` and of the session's puts `l` (the safe-range discipline of the
 `Key` bucket, and `UnsafeSeqPut`'s order check), and (stage S1b of
 `notes/bbolt-integration-plan.md`, 2026-11-17) the entry of at most `bboltEntryMax` bytes, bbolt's
-bound on what it stores (until then no bound on the value). -/
+bound on what it stores (until then no bound on the value), and (the backend-model predicate stage,
+2026-12-05) the key a revision key (`bucketKeyOk`: the backend's `KV`). -/
 def keyPutOk (m : Bucket) (l : Puts) (k v : GoString) : Prop :=
   l.length < 2 ^ 56 ∧ 0 < k.length ∧ k.length ≤ backend.maxKeySize ∧
     (∀ k' v', m.lookup k' = some v' → go.GoStringLt k' k) ∧ (∀ p ∈ l, go.GoStringLt p.1 k) ∧
-    k.length + v.length ≤ bbolt.bboltEntryMax
+    k.length + v.length ≤ bbolt.bboltEntryMax ∧ mvcc.bucketKeyOk k
 
 /-- The store's batch transaction contract over mvcc's assumed backend: no tokens, no condition
 on the puts, the compaction's calls. -/
@@ -1914,6 +1951,8 @@ def isKeyBackendG (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT N
       {{ (n : w64), RET #n; True }}) ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"SizeInUse" bi.v)) (Val #()))
       {{ (n : w64), RET #n; True }}) ∗
+    □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
+      {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); keyWalkTx rt RT }}) ∗
     □ (⌜Cmp⌝ -∗
       □ ({{ SR }} (App (Val #(methods bi.ty go!"LockForSafeRangeDelete" bi.v)) (Val #()))
         {{ RET #(); SRh }}) ∗
@@ -1959,9 +1998,9 @@ theorem isKeyBackendG_noNil (b : GoInterface) (View : Qp → Bucket → IProp GF
   iintro #H
   iunfold isKeyBackendG at H
   iunfold isKeyBackendG
-  icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hcmp⟩
+  icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hwk, #Hcmp⟩
   iexists bi
-  iframe Hcrt Hrt Hfc Hsz Hszu Hcmp
+  iframe Hcrt Hrt Hfc Hsz Hszu Hwk Hcmp
   isplitr
   · ipureintro; exact Hbi
   iintro !> %Φ !> Hpre HΦ
@@ -2351,9 +2390,9 @@ theorem isKeyBackendG_wand {b : GoInterface} {View : Qp → Bucket → IProp GF}
   ihave #H := isKeyBackendG_noNil b View RT WT NC PutOk Del W Wi Dep Cmp P HF (storeReq γ) Rb Bt
     SR SRh MW HN $$ H
   unfold isKeyBackendG
-  icases H with ⟨%bi, %Hbi, #H1, #H2, #H3, #HFc, #H5, #H6, #H7⟩
+  icases H with ⟨%bi, %Hbi, #H1, #H2, #H3, #HFc, #H5, #H6, #Hwk, #H7⟩
   iexists bi
-  iframe H1 H2 H3 H5 H6 H7
+  iframe H1 H2 H3 H5 H6 Hwk H7
   isplitr
   · ipureintro; exact Hbi
   iintro !> %X %Y %Φ !> ⟨Hrt, Hwt, HX, #Hw⟩ HΦ
@@ -2452,12 +2491,13 @@ theorem storePutOk_next (γ : StoreNames) (ilog : Log) (pend : List Change) (t :
     rw [hkb] at hp
     simp only at hp ⊢
     have hk := RevOrder.revBytes_keyOk ⟨W64 ilog.length, W64 pend.length⟩ t
-    refine ⟨by have := pendPuts_length_le ilog pend; omega, hk.1, hk.2, ?_, ?_, ?_⟩
+    refine ⟨by have := pendPuts_length_le ilog pend; omega, hk.1, hk.2, ?_, ?_, ?_, ?_⟩
     · intro k' v' h
       exact RevOrder.bucketMap_lt_next ilog pend t hlen hcs h
     · intro p hp'
       exact RevOrder.pendPuts_lt_next ilog pend t (by omega) hp'
     · rw [revBytes_length]; split <;> omega
+    · exact mvcc.bucketKeyOk_revBytes _ t (by word) (by word)
 
 /-- The backend's put condition holds of a bucket with fewer entries (M2's item 15: the view's
 bucket, thin of the log's). -/
@@ -2471,8 +2511,8 @@ theorem storePutOk_mono (γ : StoreNames) (M m : Bucket) (l : Puts) (k d : GoStr
     rw [hkb] at h
     simp only at h ⊢
     unfold keyPutOk at *
-    obtain ⟨a, b, c, e, f, g⟩ := h
-    exact ⟨a, b, c, fun k' v' h' => e k' v' (hm _ _ h'), f, g⟩
+    obtain ⟨a, b, c, e, f, g, i⟩ := h
+    exact ⟨a, b, c, fun k' v' h' => e k' v' (hm _ _ h'), f, g, i⟩
 
 instance bucketView_fractional (γ : StoreNames) (m : Bucket) :
     Fractional (fun q => bucketView (GF := GF) γ q m) where
@@ -5173,7 +5213,8 @@ theorem muHeld_cmp_idx (s : Loc) (γ : StoreNames) (c : Int) (ti : Loc) :
 
 /-- A store (persistent): its lessor, logger, and the two locks' guards; and what compaction uses:
 the configuration (a positive `CompactionBatchLimit`: the job's loop needs it to end,
-`nonissues/etcd-compaction-negative-batch-limit.md`), the hash storage. **Nothing of its objects and
+`nonissues/etcd-compaction-negative-batch-limit.md`), the hash storage (and its `store` field, this
+store: #85 hashkv3, 2026-12-05, what `hashStorage.HashByRev` falls back on). **Nothing of its objects and
 physical names** (D22 receiver epochs, S5b, 2026-10-22: until then the backend of its instance
 `γ.kb`, registered, with the batch lock's deposit witness, the batch lock's invariant `hookP`, the
 index, the scheduler, at the pinned objects): they are the current ones, which `store.Restore`
@@ -5202,6 +5243,7 @@ def isStore (s : Loc) (γ : StoreNames) : IProp GF :=
     "#Hhashes" ∷ s.[store, go!"hashes"] ↦□
       (interface.mkOk (go.GoType.PointerType hashStorage.ty) #shs : GoInterface) ∗
     "#HhsOk" ∷ mvcc.hashStorageOk shs ∗
+    "#HhsSt" ∷ shs.[hashStorage, go!"store"] ↦□ s ∗
     "#Hwi" ∷ writerInv s γ ∗
     "#Hpool" ∷ readerPool γ ∗
     "#Hc0" ∷ idxCert γ.idx [[], []] ∗

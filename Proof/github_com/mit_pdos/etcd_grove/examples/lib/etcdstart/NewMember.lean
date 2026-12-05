@@ -14,6 +14,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RaftHandler
 public import Spec.net.Listen
 public import Spec.net.ListenHttp
 public import Proof.net.http.Axioms
+public import Proof.net.http.MuxLemmas
 
 @[expose] public section
 
@@ -43,7 +44,7 @@ theorem NewMember.wp_proof
     NewMember.spec (GF := GF) (hG := hG) := by
   intro N name peerAddr client token snapCount catchUp peer cluster lg M iu Uok ps bootLog ctxs dir id γ ρ E₀ Φs
     γn cmp lm Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hpf Hcf HU8 HnL Haf Hbuq
-    Hdbo
+    Hdbo Hmux
   wp_start as ⟨#Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   -- the peer address's listen right and raft protocol, out of the fresh bundle (to `net.Listen` and
@@ -86,16 +87,18 @@ theorem NewMember.wp_proof
     Hlgm, Hrc, #Hnm, Htokp, HServeR, #Hlr, Hkeep⟩
   -- (2026-10-24, rafthttp stage 6d) the listener serves the peer address with the raft protocol
   -- (the program start's reservation)
-  imod (http.register lis peerAddr (raftProto (netRh γn))) $$ Hlis Hpown with Hlis
+  imod (http.httpListenerAt_of_listener lis peerAddr (raftProto (netRh γn))) $$ Hlis Hpown with Hlis
   -- `go http.Serve(l, s.RaftHandler())`: the member owns its peer address (the directory's)
   have Hown : (netRh γn).owner peerAddr = id := by
     rw [netRh_owner]
     exact netOwner_of_mem γn.dir (by rw [Hγn2]; exact Hdirok.2.1) id peerAddr (by rw [Hγn2]; exact Hdir)
-  wp_apply (wp_RaftHandler s γn id τ peerAddr Hown) as %h Hh
+  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hown) as %h ⟨%_, Hh⟩
   · iframe #
   (try wp_auto)
   wp_apply wp_fork $$ [Hlis Hh HServeR]
-  · wp_apply (http.Serve_ok (raftHttpNet (netRh γn)) lis h peerAddr (srvServeRes γn τ))
+  · -- each handler invocation is also lent its goroutine's token (#85 S1)
+    ihave Hh := (http.handlerOk_frame (raftHttpNet (netRh γn)) peerAddr (srvServeRes γn τ) threadTok h) $$ Hh
+    wp_apply (http.Serve_ok (raftHttpNet (netRh γn)) lis h peerAddr (srvServeRes γn τ))
       $$ [Hlis Hh HServeR] as %serr -
     · iframe Hh HServeR
       rw [show (raftHttpNet (netRh γn)).proto peerAddr = raftProto (netRh γn) from rfl]

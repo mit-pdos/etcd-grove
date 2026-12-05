@@ -7,8 +7,9 @@ The ghost state `raft.Step` keeps, in either mode (2026-10-14, reconfiguration s
   configuration).
 * `ownStepGhost γ md c id s`: `ownRaftGhost` of `toPState s` in the mode's flag, and what else
   the mode keeps (`ghostRest`). In the dynamic mode it is `ownRaftGhostR` (`ownStepGhost_dyn`).
-* `GMode.Pre md m ents s`: the dynamic mode's premises of a step the code cannot check
-  (`DynHyp`, `StepLemmasR.lean`): a pre-candidate with its campaign guard (`PreGuard`; until 2026-10-25 none), A1 at a `MsgStorageApplyResp` (no conf
+* `GMode.Pre md c m ents s`: the dynamic mode's premises of a step the code cannot check
+  (`DynHyp`, `StepLemmasR.lean`): (2026-12-04, route (A)) the configuration tie (`GMode.Tie`: the
+  ghost part over the struct's configuration `c`, or a boot-pending follower), a pre-candidate with its campaign guard (`PreGuard`; until 2026-10-25 none), A1 at a `MsgStorageApplyResp` (no conf
   entry between the configuration index and the acknowledged index), the log short enough for
   a dropped proposal. (Until 2026-10-14, stage B8, also no `MsgSnap`.)
 * `GMode.SnapOkIf γ id md sv scfg` (2026-10-14, stage B8; D22 S-b′4): what a `MsgSnap`'s snapshot
@@ -55,12 +56,45 @@ def GMode.isDyn : GMode → Bool
   | .static => false
   | .dyn .. => true
 
+/-- (2026-12-04, raft boot-pending route (A), `notes/raft-bootpend.md`) **The configuration tie**:
+dynamically the ghost part's configuration is the struct's `c`, or the node is a boot-pending
+follower (`BootFol`); nothing statically. Until then a conjunct of `ghostRestM` (without the
+boot-pending case), now a premise of `raft.Step` (`GMode.Pre`) that the `RawNode` keeps. -/
+def GMode.Tie (md : GMode) (c : CfgM) (s : NState) : Prop :=
+  match md with
+  | .static => True
+  | .dyn _ _ _ g => g.cfg.cfg = c ∨ BootFol s
+
+/-- The tie at the struct's configuration. -/
+theorem GMode.Tie.of_eq {md : GMode} {c : CfgM} {s : NState}
+    (h : ∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c) : md.Tie c s := by
+  cases md with
+  | static => trivial
+  | dyn dec c0 h0 g => exact .inl (h dec c0 h0 g rfl)
+
+/-- The tie carried to another state, a boot-pending follower staying one. -/
+theorem GMode.Tie.mono {md : GMode} {c : CfgM} {s s' : NState} (h : md.Tie c s)
+    (hb : BootFol s → BootFol s') : md.Tie c s' := by
+  cases md with
+  | static => trivial
+  | dyn dec c0 h0 g => exact h.imp id hb
+
+omit [GoGlobalContext] [GoSemanticsFunctions] in
+/-- The tie at a node that is no follower: at the struct's configuration, at any state. -/
+theorem GMode.Tie.nonfol {md : GMode} {c : CfgM} {s : NState} (h : md.Tie c s)
+    (hr : s.role ≠ .follower) (s' : NState) : md.Tie c s' := by
+  cases md with
+  | static => trivial
+  | dyn dec c0 h0 g => exact .inl (BootFol.cfg_of h hr)
+
 /-- The dynamic mode's premises of a step of `raft.Step` the code cannot check (see the file
-header); none in the static mode. -/
-def GMode.Pre (md : GMode) (m : MessageM) (ents : List EntryM) (s : NState) : Prop :=
+header); none in the static mode. `c` is the struct's configuration: (2026-12-04, route (A)) the
+configuration tie (`GMode.Tie`). -/
+def GMode.Pre (md : GMode) (c : CfgM) (m : MessageM) (ents : List EntryM) (s : NState) : Prop :=
   match md with
   | .static => True
   | .dyn dec _ _ g =>
+    (g.cfg.cfg = c ∨ BootFol s) ∧
     PreGuardF g.fp s ∧
     -- (2026-10-28, the decision switch) A1 over the node's decisions (until then no conf entry)
     (m.Type' = MsgStorageApplyResp →
@@ -630,26 +664,35 @@ theorem GMode.Guard.of_nonpre {md : GMode} {s : NState}
 /-- The dynamic mode's premises of a step, for a message that is no snapshot, no storage-apply
 acknowledgement and no proposal: only a pre-candidate's campaign guard (`GMode.Guard`; until
 2026-10-25 that the node is no pre-candidate). -/
-theorem GMode.Pre.of_other {md : GMode} {m : MessageM} {ents : List EntryM}
+theorem GMode.Pre.of_other {md : GMode} {c : CfgM} {m : MessageM} {ents : List EntryM}
     {s : NState} (_h1 : m.Type' ≠ MsgSnap) (h2 : md.Guard s)
-    (h3 : m.Type' ≠ MsgStorageApplyResp) (h4 : m.Type' ≠ MsgProp) : md.Pre m ents s := by
+    (h3 : m.Type' ≠ MsgStorageApplyResp) (h4 : m.Type' ≠ MsgProp) (ht : md.Tie c s) :
+    md.Pre c m ents s := by
   cases md with
   | static => trivial
   | dyn dec c0 h0 g =>
-    exact ⟨h2, fun h => absurd h h3, fun h => absurd h h4⟩
+    exact ⟨ht, h2, fun h => absurd h h3, fun h => absurd h h4⟩
+
+/-- The configuration tie, from the premises. -/
+theorem GMode.Pre.tie {md : GMode} {c : CfgM} {m : MessageM} {ents : List EntryM} {s : NState}
+    (h : md.Pre c m ents s) : md.Tie c s := by
+  cases md with
+  | static => trivial
+  | dyn dec c0 h0 g => exact h.1
 
 /-- `GMode.Pre` gives `DynHyp` at any end state whose `applied` moved at most to the
 acknowledged index, given the invariant (`applied ≤` the configuration index). -/
-theorem GMode.Pre.dynHyp {md : GMode} {m : MessageM} {ents : List EntryM}
-    {s s' : NState} (h : md.Pre m ents s) (Hns : m.Type' ≠ MsgSnap)
+theorem GMode.Pre.dynHyp {md : GMode} {c : CfgM} {m : MessageM} {ents : List EntryM}
+    {s s' : NState} (h : md.Pre c m ents s) (Hns : m.Type' ≠ MsgSnap)
     (Hap : m.Type' = MsgStorageApplyResp →
       s'.logst.applied = s.logst.applied ∨
       ∃ e, ents.getLast? = some e ∧ s'.logst.applied = w64Max e.Index' s.logst.applied)
     {dec : CCDec} {c0 : CCState} {h0 : CfgOk c0} {g : RGh} (hmd : md = .dyn dec c0 h0 g)
-    {d' : CCDec} (HI : RInv d' c0 (rOf s g)) : DynHyp (effDec dec g.decs) m s s' g := by
+    {d' : CCDec} (HI : RInv d' c0 (rOf s g)) :
+    (g.cfg.cfg = c ∨ BootFol s) ∧ DynHyp (effDec dec g.decs) m s s' g := by
   subst hmd
-  obtain ⟨h2, h3, h4⟩ := h
-  refine ⟨Hns, h2 HI.full.1, HI.full, fun hty => ?_, h4⟩
+  obtain ⟨ht, h2, h3, h4⟩ := h
+  refine ⟨ht, Hns, h2 HI.full.1, HI.full, fun hty => ?_, h4⟩
   have Hac : uint.nat s.logst.applied ≤ g.cidx := HI.applied_cidx
   have Hempty : ∀ n, n ≤ g.cidx →
       CfgKeep (effDec dec g.decs) (rOf s g).full g.cidx n (rOf s g).cfg :=
@@ -717,12 +760,14 @@ variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF] [StorageMod
 /-- What the mode keeps beyond `ownRaftGhost`: statically, the configuration's voters are the
 ghost state's, and (D19p, 2026-10-18) its voters and learners -- the ids the tracker holds -- and
 the node are within the ghost state's tracked bound (`TrackedOk`); dynamically, `ownRaftGhostR`'s invariant, full prefix records and campaign
-record, with the ghost part over the configuration. -/
+record (until 2026-12-04, route (A), with the ghost part over the configuration: now `GMode.Tie`). -/
 def ghostRestM (γ : RaftNames) : GMode → CfgM → w64 → NState → IProp GF
   | .static, c, id, _ => iprop(⌜CfgStatic γ c ∧ TrackedOk γ c id⌝)
   | .dyn dec c0 h0 g, c, id, s =>
     -- (2026-10-28, the decision switch) over the decisions the node witnessed (`g.decs`)
-    iprop(⌜γ.dyn = some (DynCfg.ofFold dec c0 h0) ∧ g.cfg.cfg = c ∧
+    -- (2026-12-04, raft boot-pending route (A)) no configuration tie (`g.cfg.cfg = c` until then):
+    -- it is `raft.Step`'s premise (`GMode.Tie`, in `GMode.Pre`), which the `RawNode` keeps
+    iprop(⌜γ.dyn = some (DynCfg.ofFold dec c0 h0) ∧
         RInv (effDec dec g.decs) c0 (rOf s g)⌝ ∗ decLb γ g.decs ∗
       -- (2026-11-01, durability R5) no candidate campaign record: it may be pending
       logRecs γ base0 g.fp)
@@ -956,8 +1001,12 @@ theorem ghostRest_nsLink (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s 
 /-- (2026-10-25, T-M M2c) The node's configuration has a voter, in either mode: statically the
 ghost state's voters (`RaftNames.reCfg_ne`), dynamically a fold of the changes from a good
 configuration (`cfgFold_ok`). What a leader that need not be a voter itself (removed without
-`StepDownOnRemoval`) needs for its quorums. -/
-theorem ghostRest_voters_ne (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s : NState) :
+`StepDownOnRemoval`) needs for its quorums. (2026-12-04, route (A)) Dynamically given the
+configuration tie (`Ht`, at the invariant: what `DynHypFor` gives), vacuous at a boot-pending
+follower. -/
+theorem ghostRest_voters_ne (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s : NState)
+    (Ht : ∀ dec c0 h0 g, md = .dyn dec c0 h0 g → ∀ d' : CCDec, RInv d' c0 (rOf s g) →
+      g.cfg.cfg = c ∨ BootFol s) :
     ghostRest (GF := GF) γ md c id s ⊢ ⌜s.role = .leader → c.voters ≠ ∅⌝ ∗ ghostRest γ md c id s := by
   have Hne : ∀ c : CfgM, c.incoming ≠ ∅ → c.voters ≠ ∅ := by
     intro c hi hv
@@ -983,9 +1032,11 @@ theorem ghostRest_voters_ne (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) 
     iintro ⟨%Hn, ⟨%Hd, H0, H1⟩, #Hl⟩
     isplitr
     · ipureintro
-      intro _
-      have Hok := cfgFold_ok Hd.2.2.cfg h0
-      rw [← Hd.2.1]; exact Hne _ Hok.2.1
+      intro hl
+      have Hok := cfgFold_ok Hd.2.cfg h0
+      rcases Ht dec c0 h0 g rfl _ Hd.2 with hc | hb
+      · rw [← hc]; exact Hne _ Hok.2.1
+      · have h1 := hb.1; rw [hl] at h1; cases h1
     iframe Hl
     isplitr; · ipureintro; exact Hn
     iframe H0 H1
@@ -1432,7 +1483,7 @@ variable [CrashGS GF] in
 theorem ownStepGhost_dyn (γ : RaftNames) (dec : CCDec) (c0 : CCState) (h0 : CfgOk c0) (g : RGh)
     (c : CfgM) (id : w64) (s : NState) :
     ownStepGhost (GF := GF) γ (.dyn dec c0 h0 g) c id s ⊣⊢
-      ⌜γ.dyn = some (DynCfg.ofFold dec c0 h0) ∧ g.cfg.cfg = c ∧ NsLink γ s⌝ ∗
+      ⌜γ.dyn = some (DynCfg.ofFold dec c0 h0) ∧ NsLink γ s⌝ ∗
         decLb γ g.decs ∗ ownRaftGhostR γ (effDec dec g.decs) c0 id (rOf s g) ∗
         -- (raft-final, 2026-10-29, U7) with the leader witness and the transfer records' witnesses
         (certLink γ s.gh.sn ∗ leadW γ id (toPState s) ∗ xfW γ s) := by
@@ -1440,18 +1491,18 @@ theorem ownStepGhost_dyn (γ : RaftNames) (dec : CCDec) (c0 : CCState) (h0 : Cfg
     rOf.proj_fp]
   constructor
   · iintro ⟨Hg, %Hnl, ⟨%Hdc, #HM, #Hfr⟩, #Hcl⟩
-    obtain ⟨HD, hc, HI⟩ := Hdc
+    obtain ⟨HD, HI⟩ := Hdc
     isplitr
-    · ipureintro; exact ⟨HD, hc, Hnl⟩
+    · ipureintro; exact ⟨HD, Hnl⟩
     iframe Hg Hfr Hcl HM
     ipureintro; exact HI
   · iintro ⟨%Hdc, #HM, ⟨Hg, %HI, #Hfr⟩, #Hcl⟩
-    obtain ⟨HD, hc, Hnl⟩ := Hdc
+    obtain ⟨HD, Hnl⟩ := Hdc
     iframe Hg Hfr Hcl
     isplitr
     · ipureintro; exact Hnl
     iframe HM
-    ipureintro; exact ⟨HD, hc, HI⟩
+    ipureintro; exact ⟨HD, HI⟩
 
 variable [CrashGS GF] in
 /-- (2026-10-28, the decision switch) **The node witnesses more of the client's decisions**: a lower
@@ -1463,14 +1514,14 @@ theorem ownStepGhost_absorb (γ : RaftNames) (dec : CCDec) (c0 : CCState) (h0 : 
       ownStepGhost γ (.dyn dec c0 h0 { g with decs := g.decs ∪ M }) c id s := by
   simp only [ownStepGhost, ghostRest, ghostRestM, GMode.isDyn]
   iintro ⟨#HM, Hg, %Hnl, ⟨%Hdc, #Hg0, #Hfr⟩, #Hcl⟩
-  obtain ⟨HD, hc, HI⟩ := Hdc
+  obtain ⟨HD, HI⟩ := Hdc
   ihave #Hu := decLb_union γ g.decs M $$ [Hg0 HM]
   · iframe Hg0 HM
   iframe Hg Hcl Hu
   rw [show rOf s { g with decs := g.decs ∪ M } = rOf s g from rfl]
   iframe Hfr
   ipureintro
-  exact ⟨Hnl, HD, hc, HI.mono_dec (effDec_mono dec (DecCompat.sub_left g.decs M))⟩
+  exact ⟨Hnl, HD, HI.mono_dec (effDec_mono dec (DecCompat.sub_left g.decs M))⟩
 variable [CrashGS GF] in
 /-- A branch's step updates the mode's ghost state: statically `ownRaftGhost_stepC`,
 dynamically `ownRaftGhostR_stepR` (the premises `DynHyp` from `Hdh`, given the invariant). -/
@@ -1478,7 +1529,8 @@ theorem ghost_stepCDM (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : M
     (B : Int) (HB : B < 2 ^ 64)
     (s : NState) (recv : List Msg) (s' : NState) (Hstep : StepCD c id B m s recv s')
     (Hdh : ∀ (dec : CCDec) (c0 : CCState) (h0 : CfgOk c0) (g : RGh), md = .dyn dec c0 h0 g →
-      ∀ d' : CCDec, RInv d' c0 (rOf s g) → DynHyp (effDec dec g.decs) m s s' g) :
+      ∀ d' : CCDec, RInv d' c0 (rOf s g) →
+        (g.cfg.cfg = c ∨ BootFol s) ∧ DynHyp (effDec dec g.decs) m s s' g) :
     ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ ([∗list] x ∈ recv, recvMsg (GF := GF) γ x) -∗ rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗ £ 1 -∗
       ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRestM γ md c id s ={⊤}=∗
       notCrashed ∗ ∃ md', ⌜md.StepOut c id m s s' md'⌝ ∗
@@ -1500,9 +1552,10 @@ theorem ghost_stepCDM (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : M
   | dyn dec c0 h0 g =>
     simp only [ghostRestM, GMode.isDyn]
     iintro Hnc #Hrc Hrecv Hcr Htk Hlc Hg ⟨%Hdc, #HM, #Hfr⟩
-    obtain ⟨HD, hc, HI⟩ := Hdc
+    obtain ⟨HD, HI⟩ := Hdc
+    obtain ⟨hc, Hdh'⟩ := Hdh dec c0 h0 g rfl _ HI
     obtain ⟨cidx', Hcm, HR⟩ := Hstep.2 (AdmS (effDec dec (g.decs)) c0 (fun _ => False)) (effDec dec (g.decs))
-      g hc (Hdh dec c0 h0 g rfl _ HI)
+      g hc Hdh'
     ihave Hown : ownRaftGhostR γ (effDec dec (g.decs)) c0 id (rOf s g) $$ [Hg]
     · simp only [ownRaftGhostR, rOf.proj_p, rOf.proj_fp]
       iframe Hg Hfr
@@ -1527,7 +1580,7 @@ theorem ghost_stepCDM (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : M
       · exact .inr (.inl (by rw [h]))
       · exact .inr (.inr (.inl ⟨h1, by rw [h2]⟩))
     iframe Hfr' HM
-    ipureintro; exact ⟨HD, hc, HI'⟩
+    ipureintro; exact ⟨HD, HI'⟩
 
 variable [CrashGS GF] in
 /-- `ghost_stepCDM` with (D21 M3) `NsLink` kept: the step keeps the mode (`NGhost.ns`). -/
@@ -1535,7 +1588,8 @@ theorem ghost_stepCD (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : Me
     (B : Int) (HB : B < 2 ^ 64)
     (s : NState) (recv : List Msg) (s' : NState) (Hstep : StepCD c id B m s recv s')
     (Hdh : ∀ (dec : CCDec) (c0 : CCState) (h0 : CfgOk c0) (g : RGh), md = .dyn dec c0 h0 g →
-      ∀ d' : CCDec, RInv d' c0 (rOf s g) → DynHyp (effDec dec g.decs) m s s' g)
+      ∀ d' : CCDec, RInv d' c0 (rOf s g) →
+        (g.cfg.cfg = c ∨ BootFol s) ∧ DynHyp (effDec dec g.decs) m s s' g)
     (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
     -- (Q8 stage 1 slice 10) the new outbox's messages, traced (`NsLink`'s `OutTr`)
     (Hot : OutTrStep s s' := by outtr_tac) :
@@ -1639,11 +1693,11 @@ theorem ghostRest_keep (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) {s s'
     isplitr
     · ipureintro; exact hn Hnl
     iframe Hcl Hw Hx
-    obtain ⟨HD, hc', HI⟩ := H
+    obtain ⟨HD, HI⟩ := H
     iframe HM
     iframe Hfr
     ipureintro
-    exact ⟨HD, hc', HI.frame (by simp [rOf]) (by simp [rOf, hb]) (by simp [rOf, hl])
+    exact ⟨HD, HI.frame (by simp [rOf]) (by simp [rOf, hb]) (by simp [rOf, hl])
       (by simp [rOf, hc]) (by simp [rOf, ha]) (by simp [rOf, hs]) (by simp [rOf])
       (by simp [rOf]) (.inr ⟨by simp [rOf, hr], by simp [rOf, hpci]⟩)⟩
 
@@ -1768,7 +1822,9 @@ theorem ghost_stepCDSM (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m
     (a : Msg) (Ha : a.ty = .snap ∧ entryID.mk a.logterm a.index = snapId sv)
     (B : Int) (HB : B < 2 ^ 64)
     (Hstep : StepCDS c c' (snapCfg sv scfg) (scfg.Has id) id B (snapId sv) s recv s')
-    (Hc' : c' = c ∨ (c' = snapCfg sv scfg ∧ scfg.Has id)) :
+    (Hc' : c' = c ∨ (c' = snapCfg sv scfg ∧ scfg.Has id))
+    -- (2026-12-04, route (A)) the configuration tie (`raft.Step`'s premise)
+    (Ht : md.Tie c s) :
     ⊢ notCrashed -∗ ⧖ (B.toNat - γ.reBoot.length) -∗ isMessage (GF := GF) γ a -∗ ([∗list] x ∈ recv, recvMsg γ x) -∗ rdCred γ (rdCount recv) -∗ msgsTks γ recv -∗ £ 1 -∗
       md.SnapOkIf γ id sv scfg -∗ ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRestM γ md c id s ={⊤}=∗
       notCrashed ∗ ∃ md', ⌜md.StepOut c id m s s' md'⌝ ∗
@@ -1796,7 +1852,8 @@ theorem ghost_stepCDSM (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m
   | dyn dec c0 h0 g =>
     simp only [ghostRestM, GMode.isDyn, GMode.SnapOkIf]
     iintro Hnc #Hrc #Hm Hrecv Hcr Htk Hlc #Hso Hg ⟨%Hdc, #HM0, #Hfr⟩
-    obtain ⟨HD, hc, HI0⟩ := Hdc
+    obtain ⟨HD, HI0⟩ := Hdc
+    have hc : g.cfg.cfg = c ∨ BootFol s := Ht
     -- the snapshot's prefix, from the message, and A3 of it once the `ConfState` names the node
     -- (the certificate's dynamic clause); (2026-10-28, stage U3c) none needed otherwise
     icases isMessage_snap_prefix γ a Ha.1 $$ Hm with ⟨%fp0, %Hfp0, #Hr0, #Hc0⟩
@@ -1865,7 +1922,7 @@ theorem ghost_stepCDSM (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m
       · intro hp; show g'.fp = g.fp; rw [hgp' hp]
     iframe Hfr' HM
     rw [show rOf s' { g' with decs := (g.decs) ∪ Ms } = rOf s' g' from rfl]
-    ipureintro; exact ⟨HD, hg', HI'⟩
+    ipureintro; exact ⟨HD, HI'⟩
 
 variable [CrashGS GF] in
 /-- `ghost_stepCDSM` with (D21 M3) `NsLink` kept. -/
@@ -1875,6 +1932,8 @@ theorem ghost_stepCDS (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m 
     (B : Int) (HB : B < 2 ^ 64)
     (Hstep : StepCDS c c' (snapCfg sv scfg) (scfg.Has id) id B (snapId sv) s recv s')
     (Hc' : c' = c ∨ (c' = snapCfg sv scfg ∧ scfg.Has id))
+    -- (2026-12-04, route (A)) the configuration tie (`raft.Step`'s premise)
+    (Ht : md.Tie c s)
     (Hng : s'.gh = s.gh ∧ s'.logst.storage = s.logst.storage)
     -- (Q8 stage 1 slice 10) the new outbox's messages, traced (`NsLink`'s `OutTr`)
     (Hot : OutTrStep s s' := by outtr_tac) :
@@ -1887,7 +1946,7 @@ theorem ghost_stepCDS (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m 
   icases Hrest with ⟨%Hnl, Hrest, #Hcl, #Hw, #Hx⟩
   ihave #Hrm := recvMsgs_isMessage γ recv $$ Hrecv
   ihave #Hw' := leadW_stepC γ c id B (toPState s) recv (toPState s') Hstep.1 $$ Hrm Hw
-  imod ghost_stepCDSM γ md c c' id m Hms sv scfg s recv s' a Ha B HB Hstep Hc' $$ Hnc Hrc Hm Hrecv
+  imod ghost_stepCDSM γ md c c' id m Hms sv scfg s recv s' a Ha B HB Hstep Hc' Ht $$ Hnc Hrc Hm Hrecv
     Hcr Htk Hlc Hso Hg Hrest with ⟨Hnc, %md', %Hout, Hg, Hrest⟩
   imodintro
   iframe Hnc

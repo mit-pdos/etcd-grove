@@ -525,26 +525,6 @@ theorem ord_rcv_au (γ : OrdNames) (ch : Loc) (np : Nat) (P : Nat → Nat → V 
   | Closed d => exact absurd Hok.1 id
   | _ => itrivial
 
-/-- The consumer receives the next value of some producer. -/
-theorem wp_ord_receive (γ : OrdNames) (ch : Loc) (np : Nat) (P : Nat → Nat → V → IProp GF)
-    (f : List Nat) :
-    {{ isOrdChan γ ch np P ∗ ordCons γ f }}
-      (App (Val (chan.receive t)) (Val #ch))
-    {{ (v : V) (ok : Bool), RET (PairV #v #ok); ⌜ok = true⌝ ∗ ∃ i, ⌜i < np⌝ ∗
-        P i (f.getD i 0) v ∗ ordCons γ (f.set i (f.getD i 0 + 1)) }} := by
-  iintro %Φ ⟨#Hord, Hcons⟩ HΦ
-  ihave #Hch : isChan ch γ.chanName V $$ [Hord]
-  · unfold isOrdChan; icases Hord with ⟨$, -⟩
-  iapply chan.wp_receive ch γ.chanName $$ Hch
-  iintro ⟨Hlc1, Hlc2, _, _⟩
-  iapply ord_rcv_au γ ch np P f (fun v ok => Φ (PairV #v #ok)) $$ Hord [$Hlc1 $Hlc2] Hcons
-  inext
-  iintro %v %ok %Hok H
-  iapply HΦ $$ %v %ok
-  isplitr
-  · ipureintro; exact Hok
-  · iexact H
-
 end ord
 
 end Perennial

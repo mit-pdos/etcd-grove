@@ -3,7 +3,7 @@
 S4.1 recipe: `AuthRoleAddRequest`'s files with a second proto3 `string`; a content **marshals** iff both are
 valid UTF-8, `authenticateReqStrOk`; batch D): its frozen, owned and
 decoded objects, its `PbModelC` data (its model its content, as `PutResponse`'s), encoder and `PbTypeC`
-instance `pbAuthenticateReqC`, and its owned predicates `pbAuthenticateReqO` (`PbOwned`). Not registered (`pbModelOf`);
+instance `pbAuthenticateReqC`, and its owned predicates `pbAuthenticateReqO` (`PbOwned`). Nothing is registered (there is no registry since #37 S5);
 `PbCodecOk pbAuthenticateReqC` and `PbOwnedOk pbAuthenticateReqC pbAuthenticateReqO` are proved (`PbAuthenticateRequestCodecOk.lean`).
 
 - **Frozen** (`authenticateReqRoC l c`): the visible fields `↦□` (`authenticateReqCells`, the carrier of the size cache's

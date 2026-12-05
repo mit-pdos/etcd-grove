@@ -86,6 +86,47 @@ theorem tokRes_meta_whole {Γt : GMap Nat TokInfo} {i : Ino} {dq : DFrac} {m : O
 
 end tokres
 
+/-! ## The environment -/
+
+/-- The value of the key `k` in the environment the program was launched with (`OsState.env`, the
+extension's `Getenv`, `wp_osGetenv`): the generation's (`OsGS.env`), which the interpretation says
+is the state's, the start resources the initial state's, and a crash's the previous generation's. -/
+abbrev fsEnv [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [HasExt fsExt]
+    {GF : BundledGFunctors} [L : GooseLocalGS GF] (k : GoString) : GoString :=
+  (extLocalGS fsExt (L := L)).env k
+
+/-- The environment does not depend on which instance registers the extension: a semantics registered
+for it is the registered one (`HasExt.sem_eq`), and the rest is proofs. -/
+theorem fsEnv_indep [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors}
+    [L : GooseLocalGS GF] (S S' : ExtSemantics fsExt) (hX : @HasExt _ _ _ fsExt S fs_interp)
+    (hX' : @HasExt _ _ _ fsExt S' fs_interp) (k : GoString) :
+    @fsEnv _ _ _ S hX GF L k = @fsEnv _ _ _ S' hX' GF L k := by
+  have h : S = S' := hX.sem_eq.symm.trans hX'.sem_eq
+  subst h
+  rfl
+
+/-- **The environment of the generation `L` satisfies `P`**, under every registration of the Linux
+extension (all the same, `fsEnv_indep`): binder-free, so that a premise or a postcondition about the
+environment (`ETCD_VERIFY` off, no proxy variable set) can be stated in a context that does not fix
+the extension; a proof that runs `Getenv` reads it at its own instances (`EnvAll.get`). -/
+def EnvAll [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors} [L : GooseLocalGS GF]
+    (P : (GoString → GoString) → Prop) : Prop :=
+  ∀ (S : ExtSemantics fsExt) (hX : @HasExt _ _ _ fsExt S fs_interp),
+    P (fun k => @fsEnv _ _ _ S hX GF L k)
+
+theorem envAll_of [GooseExts] [GooseSemantics] [GooseInterp] [S : ExtSemantics fsExt]
+    [hX : HasExt fsExt] {GF : BundledGFunctors} [L : GooseLocalGS GF]
+    {P : (GoString → GoString) → Prop} (h : P (fun k => fsEnv (L := L) k)) : EnvAll (L := L) P := by
+  intro S' hX'
+  have e : (fun k => @fsEnv _ _ _ S' hX' GF L k) = (fun k => fsEnv (L := L) k) :=
+    funext fun k => fsEnv_indep S' S hX' hX k
+  rw [e]; exact h
+
+theorem EnvAll.get [GooseExts] [GooseSemantics] [GooseInterp] [S : ExtSemantics fsExt]
+    [hX : HasExt fsExt] {GF : BundledGFunctors} [L : GooseLocalGS GF]
+    {P : (GoString → GoString) → Prop} (h : EnvAll (L := L) P) : P (fun k => fsEnv (L := L) k) :=
+  h S hX
+
 /-! ## Resources -/
 
 section resources
@@ -96,7 +137,8 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : G
 abbrev gooseOsGS : OsGS GF := extLocalGS fsExt
 
 theorem os_local_ctx_eq (st : OsState) :
-    ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st ⊣⊢ osCtx (gooseOsGS (L := L)) st :=
+    ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st ⊣⊢
+      iprop(⌜(gooseOsGS (L := L)).env = st.env⌝ ∗ osCtx (gooseOsGS (L := L)) st) :=
   .rfl
 
 /-- Byte `b` of the file `i` is `x.1` in the page cache, and its crash candidates are `x.2`. -/
@@ -169,7 +211,7 @@ theorem treeFrame_proc (st : OsState) (p : ProcState) (hd : p.dfds = st.proc.dfd
     (hc : p.calls = st.proc.calls)
     (hfd : ∀ fd, p.fds !! fd ≠ none → st.proc.fds !! fd ≠ none ∨ st.proc.dfds !! fd = none) :
     TreeFrame st (st.setProc p) :=
-  ⟨rfl, rfl, rfl, rfl, rfl, hd, hc, fun _ => Iff.rfl, hfd⟩
+  ⟨rfl, rfl, rfl, fun _ h => h, rfl, hd, hc, fun _ => Iff.rfl, hfd⟩
 
 theorem treeFrame_setFd (st : OsState) (fd : w64) (d d0 : OsFd) (h0 : st.proc.fds !! fd = some d0) :
     TreeFrame st (st.setFd fd d) := by
@@ -205,7 +247,7 @@ theorem treeFrame_fds_delete (st : OsState) (fd : w64) (M : GMap Loc MapDesc := 
 
 theorem treeFrame_setFile (st : OsState) (i : Ino) (f f0 : OsFile) (hf : st.file i = some f0) :
     TreeFrame st (st.setFile i f) := by
-  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun k => ?_, fun _ h => Or.inl h⟩
+  refine ⟨rfl, rfl, rfl, fun _ h => h, rfl, rfl, rfl, fun k => ?_, fun _ h => Or.inl h⟩
   rw [GMap.mem_iff, GMap.mem_iff]
   show ((<[i := f]> st.fs.files) !! k).isSome = true ↔ (st.fs.files !! k).isSome = true
   by_cases he : i = k
@@ -216,7 +258,7 @@ theorem treeFrame_setFile (st : OsState) (i : Ino) (f f0 : OsFile) (hf : st.file
 
 theorem treeFrame_stampFile (st : OsState) (i : Ino) (g : Nat → OsFile) (f0 : OsFile)
     (hf : st.file i = some f0) : TreeFrame st (st.stampFile i g) := by
-  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun k => ?_, fun _ h => Or.inl h⟩
+  refine ⟨rfl, rfl, rfl, fun _ h => h, rfl, rfl, rfl, fun k => ?_, fun _ h => Or.inl h⟩
   rw [GMap.mem_iff, GMap.mem_iff]
   show ((<[i := g (st.fs.stamp + 1)]> st.fs.files) !! k).isSome = true ↔
     (st.fs.files !! k).isSome = true
@@ -225,6 +267,10 @@ theorem treeFrame_stampFile (st : OsState) (i : Ino) (g : Nat → OsFile) (f0 : 
     have : st.fs.files !! i = some f0 := hf
     simp [this]
   · rw [GMap.lookup_insert_ne _ _ he]
+
+/-- A file's `fsync` commits its creation: only the committed entries grow. -/
+theorem treeFrame_commitCreated (st : OsState) (i : Ino) : TreeFrame st (st.commitCreated i) :=
+  ⟨rfl, rfl, rfl, fun _ h => Or.inl h, rfl, rfl, rfl, fun _ => Iff.rfl, fun _ h => Or.inl h⟩
 
 theorem treeFrame_addInflight (st : OsState) (t : Nat) (c : OsChange) :
     TreeFrame st (st.addInflight t c) :=
@@ -275,7 +321,7 @@ theorem treeFrame_data [GooseExts] [GoGlobalContext] {o : String} (ho : DataOp o
   · -- Fsync
     obtain ⟨fd, d, f, -, -, hf, hres⟩ := h
     rcases hres with ⟨rfl, -⟩ | ⟨-, -, -, -, rfl⟩
-    · exact treeFrame_setFile _ _ _ f hf
+    · exact (treeFrame_setFile _ _ _ f hf).trans (treeFrame_commitCreated _ _)
     · exact TreeFrame.refl _
   · -- Flock
     obtain ⟨_, _, _, _, _, -, hd, -, hl⟩ := h; exact treeFrame_lockStep hd hl
@@ -365,7 +411,7 @@ theorem wp_os_stepXF (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   iintro #Hinv HF
   iapply wp_extStep o v Φ hv
   iintro %h %σ %g Hheap Hl -
-  icases (os_local_ctx_eq σ).mp $$ Hl with Hl
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
   unfold osInv
@@ -399,6 +445,8 @@ theorem wp_os_stepXF (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   iframe Hheap Hwp
   isplitl [HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
   · iapply (os_local_ctx_eq σ').mpr
+    isplitl []
+    · ipureintro; first | exact HenvL | (rw [fsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (‹FsStepV _ _ _ _ _ _ _ _ _›).1]; exact HenvL)
     unfold osCtx osCtxF
     isplitl [HAb HAm HAf HAt Htok Hv]
     · iexists Γb', Γm', Γf', Γt'
@@ -429,7 +477,7 @@ theorem wp_os_stepX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPan
   iintro #Hinv HF
   iapply wp_extStep o v Φ hv
   iintro %h %σ %g Hheap Hl -
-  icases (os_local_ctx_eq σ).mp $$ Hl with Hl
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
   unfold osInv
@@ -465,6 +513,8 @@ theorem wp_os_stepX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPan
   iframe Hheap Hwp
   isplitl [HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
   · iapply (os_local_ctx_eq σ').mpr
+    isplitl []
+    · ipureintro; first | exact HenvL | (rw [fsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (‹FsStepV _ _ _ _ _ _ _ _ _›).1]; exact HenvL)
     unfold osCtx osCtxF
     isplitl [HAb HAm HAf HAt Htok Hv]
     · iexists Γb', Γm', Γf', Γt'
@@ -514,7 +564,7 @@ theorem wp_os_stepLX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   iintro #Hinv HF
   iapply wp_extStep o v Φ hv
   iintro %h %σ %g Hheap Hl -
-  icases (os_local_ctx_eq σ).mp $$ Hl with Hl
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
   unfold osInv
@@ -549,6 +599,8 @@ theorem wp_os_stepLX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   iframe Hheap Hwp
   isplitl [HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
   · iapply (os_local_ctx_eq σ').mpr
+    isplitl []
+    · ipureintro; first | exact HenvL | (rw [fsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (‹FsStepV _ _ _ _ _ _ _ _ _›).1]; exact HenvL)
     unfold osCtx osCtxF
     isplitl [HAb HAm HAf HAt Htok Hv]
     · iexists Γb', Γm', Γf', Γt'
@@ -599,7 +651,7 @@ theorem wp_fs_stepMX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   iintro #Hinv HF
   iapply wp_extStep o v Φ hv
   iintro %h %σ %g Hheap Hl -
-  icases (os_local_ctx_eq σ).mp $$ Hl with Hl
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
   unfold osInv
@@ -619,7 +671,8 @@ theorem wp_fs_stepMX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
       (fun _ _ _ _ _ h1 h2 => mapsTo_unique Hwc.1 h1 h2) (Or.inl Hst)
   inext
   iintro %e' %h' %σ' %g' %Hst -
-  have Hst2 := And.intro (fsStepV_of_ne hM (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ Hst)) Hst
+  have Hst2 := And.intro (fsStepV_of_ne hM (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ Hst)
+    (by rintro rfl; obtain ⟨_, _, _, hx, -, -⟩ := Hex; simp [IsFsStep] at hx)) Hst
   have Hst := Hst2.1
   imod Hcont $$ %e' %h' %σ' %Hst2 with ⟨%Γb', %Γm', %Γf', %Γt', Hw, Hn, Hwp⟩
   unfold osWorld
@@ -633,6 +686,8 @@ theorem wp_fs_stepMX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   iframe Hheap Hwp
   isplitl [HAb HAm HAf HAt Htok Hv Hn Hof Hlk]
   · iapply (os_local_ctx_eq σ').mpr
+    isplitl []
+    · ipureintro; first | exact HenvL | (rw [fsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (by assumption)]; exact HenvL) | (rw [isFsStep_env (‹FsStepV _ _ _ _ _ _ _ _ _›).1]; exact HenvL)
     unfold osCtx osCtxF
     iframe Hn Hof Hlk
     iexists Γb', Γm', Γf', Γt'
@@ -678,6 +733,10 @@ def FilesSame (st st' : OsState) : Prop :=
     st'.proc.inflight = st.proc.inflight ∧ st'.proc.maps = st.proc.maps ∧ st'.fs.stamp = st.fs.stamp
 
 theorem filesSame_refl (st : OsState) : FilesSame st st := ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- A file's `fsync` commits its creation (`Fsync`): the files are the same. -/
+theorem filesSame_commitCreated (st : OsState) (i : Ino) : FilesSame st (st.commitCreated i) :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 section filesSame
 variable {st st' : OsState} (h : FilesSame st st')

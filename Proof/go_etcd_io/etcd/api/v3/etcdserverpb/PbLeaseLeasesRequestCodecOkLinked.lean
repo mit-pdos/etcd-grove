@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesRequest__PbMo
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesRequest__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -77,11 +78,20 @@ theorem pbLeaseLeasesReqC_ownedOk_linked : PbOwnedOk (pbLeaseLeasesReqC (GF := G
     LeaseLeasesRequest.PbModelIsInit.wp_proof LeaseLeasesRequest.PbModelIsNil.wp_proof LeaseLeasesRequest.wp_PbModelUnmarshal
     LeaseLeasesRequest.PbModelReset.wp_proof
 
+/-- **`pbLeaseLeasesReqC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbLeaseLeasesReqC_marshalFailOk_linked :
+    PbMarshalFailOk (pbLeaseLeasesReqC (GF := GF)) pbLeaseLeasesReqO :=
+  pbMarshalFailOk_of_total _ _ pbLeaseLeasesReqC_codecOk_linked
+    pbLeaseLeasesReqC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbLeaseLeasesReqC_codecOk_linked
 #print axioms pbLeaseLeasesReqC_ownedOk_linked
+#print axioms pbLeaseLeasesReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

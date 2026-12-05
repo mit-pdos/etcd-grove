@@ -135,7 +135,7 @@ local macro "raft_cc " cm:term:max " with " hccp:term:max " then " k:tactic : ta
   rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"ApplyConfChange")]
   wp_pures
   iunfold dvCCPre at Hdvp
-  icases Hdvp with ⟨#Hrnd, Hnc, #Hdl, Hrun⟩
+  icases Hdvp with ⟨#Hrnd, Hnc, %Hrow, #Hdl, Hrun⟩
   ihave #Hrnd := Hrnd
   iunfold srvRaftNodeCC at Hrnd
   icases Hrnd with ⟨%nd, #Hnd, #Hdcc⟩
@@ -145,26 +145,11 @@ local macro "raft_cc " cm:term:max " with " hccp:term:max " then " k:tactic : ta
   rw [Hni]
   wp_pures
   wp_apply HACC $$ %(interface.mkOk (go.GoType.PointerType raftpb.ConfChange.ty) #cc) %$cm %ds %vw
-      %k %e %mb %((1 : Qp).half) %$hccp [Hnc Hrun]
-    as %csp ⟨Hcsp, Hnc, Hrun⟩
+      %k %e %mb %((1 : Qp).half) %$hccp %Hrow [Hnc Hrun]
+    as %csp ⟨Hcsp, %Hmb, Hnc, Hrun⟩
   · iframe Hnc Hdl Hrun; simp only [ownConfChangeI]; iexists cc; iframe Hcc; ipureintro; rfl
-  -- (S5) the membership raft answers is the voters' (`srv_confAt_simple`, D3)
-  letI := srvStor (GF := GF) γs.raft
-  ihave ⟨Hnc, #Hck⟩ := nodeConfig_confAt _ _ _ _ $$ Hnc
-  ihave #Hdlc := deliveredLogLb_committed _ _ _ _ $$ Hdl
-  ihave #Hrn' := Hrn
-  iunfold srvRaftNode at Hrn'
-  icases Hrn' with ⟨%rn0, -, Hrp⟩
-  iunfold raftPropose at Hrp
-  icases Hrp with ⟨%rni0, -, #Hsrl, -⟩
-  have hk1 : k + 1 ≤ ds.length := by
-    obtain ⟨_, h, _⟩ := $hccp
-    have := (List.getElem?_eq_some_iff.1 h).1
-    omega
-  imod (srv_confAt_simple γs ds (k + 1) hk1 ⊤ (by simp) (by simp)) $$ [Hsrl Hdlc] with #Hsk
-  · iframe Hsrl Hdlc
-  ihave %Hmb := confAt_agree γs.raft.cl (k + 1) mb (Membership.simple γs.raft.cfg) $$ [Hck Hsk]
-  · iframe Hck Hsk
+  -- (S5) the membership raft answers is the voters' (2026-12-04, apply-viewrow: `raftApplyCC`'s
+  -- row after, `Hmb`; until then `nodeConfig_confAt`, `srv_confAt_simple`, `confAt_agree` here)
   ihave Hdvq : dvCCPost (GF := GF) γs (some γn) k mb $$ [Hnc Hrun]
   · simp only [dvCCPost]; iframe Hnc Hrun
   clear $hccp
@@ -261,12 +246,14 @@ local macro "succ_tail" : tactic => `(tactic| (
     -- a fresh `ConfigChangeContext`: zero
     ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   subst Herr
-  obtain ⟨Hvid, Hvprom, Hpus, Hvlrn, Hvnm⟩ := Hv'
+  obtain ⟨Hvid, Hvprom, Hpus, Hvlrn, Hvnm, Hvpn⟩ := Hv'
   ihave #Hcc := Hcc' $$ HC
   wsteps
   iStructNamed Hcv
   ihave %Hmnn := typedPointsto_not_null _ _ _ $$ Member
   iStructNamed Member
+  ihave %Hra := typedPointsto_not_null _ _ _ $$ RaftAttributes
+  ihave %Hat := typedPointsto_not_null _ _ _ $$ Attributes
   iStructNamed RaftAttributes
   iStructNamed Attributes
   wp_apply (hGetNodeId.1 cc _ m) $$ [] as -
@@ -278,7 +265,7 @@ local macro "succ_tail" : tactic => `(tactic| (
   wsteps
   rw [Hvlrn, Hvnm]
   subst Hpus
-  imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
+  imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn Hra Hat $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
   · simp only [membership.ccMemberAt]
     iframe
   ihave #HbeSave : membership.beSaveOk
@@ -290,7 +277,7 @@ local macro "succ_tail" : tactic => `(tactic| (
         (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) $$ []
   · iunfold membership.beSaveOk
     iintro !> %Φ' !> ⟨⟨Hp, Hu, Hw, Ht, Hb⟩, Hmm⟩ HΦ'
-    wp_apply (hSave mbl lgm d (E.Pk d) E.f Pre Q Post membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W (Or.inl (Or.inl rfl)) Hmem)
+    wp_apply (hSave mbl lgm d (E.Pk d) E.f Pre Q Post membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W (Or.inl (Or.inl rfl)) Hmem Hmbt)
       $$ [Hp Hu Hw Ht Hb Hmm] as ⟨Hpo, Ht, Hb, Hmm⟩
     · iframe #; iframe
       isplitr
@@ -329,7 +316,7 @@ local macro "succ_tail" : tactic => `(tactic| (
   · iExactEq Hmh
     rw [GMap.lookup_insert]; rfl
   iunfold membership.memberAt at Hmh
-  icases Hmh with ⟨%Hmhnn, %pu, %cu, ID, PeerURLs, IsLearner, Name, ClientURLs, Hpus, Hcus⟩
+  icases Hmh with ⟨%Hmhnn, %pu, %cu, ID, PeerURLs, IsLearner, Name, ClientURLs, Hpus, Hcus, %Hmpn⟩
   wsteps
   wp_apply (hMID s lid) $$ []
   · iframe #
@@ -346,6 +333,7 @@ local macro "succ_tail" : tactic => `(tactic| (
       iexists _, _
       simp only [membership.ccMemberAt]
       iframe
+      try (ipureintro; exact Hmpn)
     ihave Hcm := Hcmb $$ [Hmh]
     · iExactEq Hmh
       rw [GMap.lookup_insert]; rfl
@@ -425,6 +413,7 @@ local macro "succ_tail" : tactic => `(tactic| (
       iexists _, _
       simp only [membership.ccMemberAt]
       iframe
+      try (ipureintro; exact Hmpn)
     ihave Hcm := Hcmb $$ [Hmh]
     · iExactEq Hmh
       rw [GMap.lookup_insert]; rfl
@@ -582,12 +571,14 @@ theorem EtcdServer.applyConfChange.wp_proof
       -- a fresh `ConfigChangeContext`: zero
       ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
     subst Herr
-    obtain ⟨Hvid, Hvprom, Hpus, Hvlrn, Hvnm⟩ := Hv'
+    obtain ⟨Hvid, Hvprom, Hpus, Hvlrn, Hvnm, Hvpn⟩ := Hv'
     ihave #Hcc := Hcc' $$ HC
     wsteps
     iStructNamed Hcv
     ihave %Hmnn := typedPointsto_not_null _ _ _ $$ Member
     iStructNamed Member
+    ihave %Hra := typedPointsto_not_null _ _ _ $$ RaftAttributes
+    ihave %Hat := typedPointsto_not_null _ _ _ $$ Attributes
     iStructNamed RaftAttributes
     iStructNamed Attributes
     wp_apply (hGetNodeId.1 cc _ m) $$ [] as -
@@ -629,7 +620,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     wsteps
     rw [Hvlrn, Hvnm]
     subst Hpus
-    imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
+    imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn Hra Hat $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
     · simp only [membership.ccMemberAt]
       iframe
     simp only [ccMembRes]
@@ -646,7 +637,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     try simp only [Bool.false_eq_true, ↓reduceIte]
     icases Hpost with ⟨Hcm, Hmh⟩
     iunfold membership.memberAt at Hmh
-    icases Hmh with ⟨%Hmhnn, %pu, %cu, ID, PeerURLs, IsLearner, Name, ClientURLs, Hpus, Hcus⟩
+    icases Hmh with ⟨%Hmhnn, %pu, %cu, ID, PeerURLs, IsLearner, Name, ClientURLs, Hpus, Hcus, %Hmpn⟩
     wsteps
     wp_apply (hMID s lid) $$ []
     · iframe #
@@ -707,7 +698,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       ipureintro; exact Hlgmnn
 
   -- `ApplyBoth`: (2026-10-30, the repair) a view; an `AddNode` (static membership, D3)
-  obtain ⟨Hkb, HγB, Hdv, Hdyn, Hmem, Hrem⟩ := Hv3p rfl
+  obtain ⟨Hkb, HγB, Hdv, Hdyn, Hmem, Hrem, Hmbt⟩ := Hv3p rfl
   simp only [↓reduceIte]
   obtain ⟨γn, rfl⟩ : ∃ n, dv = some n := Option.ne_none_iff_exists'.mp Hdv
   have Hccp := Hdyn γn rfl
@@ -753,6 +744,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     wp_apply (hRead mbl lgm d (mvcc.api.mvccW gx) Pk rs.bk HmD) $$ [Hmb Hpl Htk]
       as %mp %rp ⟨Hpl, Htk, Hmb, Hmr, Hrm⟩
     · iframe #; iframe; ipureintro; exact Hlgmnn
+    ihave Hmr := membership.membersReadT_read mp rs.bk $$ Hmr
     iapply HΦ'
     iframe
   have Hty : m.type = W32 0 ∨ m.type = W32 1 := .inl hty0
@@ -778,7 +770,7 @@ theorem EtcdServer.applyConfChange.wp_proof
   try simp only [↓reduceIte]
   icases Hres with ⟨⟨Hmb, Hpl, Htk⟩, %Herr⟩
   have Herr' : err = GoInterface.nil ↔ membership.ccValidOn rs.bk m = true := by
-    rw [Herr]; unfold membership.ccValidOn; simp
+    rw [Herr]; unfold membership.ccValidOn; simp only [decide_eq_true_eq]; try exact Iff.rfl
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   by_cases hv : membership.ccValidOn rs.bk m = true

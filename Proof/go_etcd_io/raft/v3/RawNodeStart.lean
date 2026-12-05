@@ -45,6 +45,7 @@ public import Proof.go_etcd_io.raft.v3.InvAdvance
 public import Proof.go_etcd_io.raft.v3.InvApplyConf
 import Proof.go_etcd_io.raft.v3.ConfchangeApiImpl
 import Proof.go_etcd_io.raft.v3.ConfchangeApi
+import Proof.go_etcd_io.raft.v3.RestartTracker
 public import Proof.go_etcd_io.raft.v3.RawNodeAtLemmas
 public import Proof.go_etcd_io.raft.v3.RawNodeAbsSpecs
 public import Proof.go_etcd_io.raft.v3.RawNodeStartApi
@@ -74,7 +75,7 @@ the scope's premises per flag (`RestartScopeOk`) and its resource (`storCapF …
 `snapshots`). (Until antithesis parity B1 a flag `sc : Bool`, `true` the scope `some {}`.) -/
 abbrev NewRawNode.restartAtSpec (sc : Option RnMode) : Prop :=
   ∀ (γ : Cluster) (N : Namespace) (c : Loc) (cv : Config) (lok si : GoInterfaceOk)
-    (σ : StorContents) (csm : ConfStateM) (a : Nat) (m : Membership) (S : RaftState)
+    (σ : StorContents) (csm : ConfStateM) (a : Nat) (m M : Membership) (S : RaftState)
     (F : GName → IProp GF),
   ∀ (SV : SnapshotM → IProp GF) [∀ sv, Persistent (SV sv)],
   (∀ sv, SV sv ⊢ snapshotValid γ sv) →
@@ -92,13 +93,18 @@ abbrev NewRawNode.restartAtSpec (sc : Option RnMode) : Prop :=
   max σ.b (uint.nat cv.Applied') ≤ a → a ≤ σ.rcommit →
   γ.bootLen ≤ σ.last →
   confStateIs csm m →
+  -- ((2026-12-04, session bp8) the cluster's membership `M` at `a`, which the tracker's `m` is unless
+  -- the view is boot-pending (`confView`'s two cases), the bootstrap log then committed)
+  (M = m ∨ bootPend γ a m) →
+  (bootPend γ a m → γ.bootLen ≤ σ.rcommit) →
   ¬ clusterNoSnap γ →
   TraceLoggerOk cv.TraceLogger' →
   Cluster.trace γ = none →
   StorageHolds S σ →
   -- (2026-11-24) the configuration simple over the names' voters, the node one of them (until then
-  -- `γ.rnMode = .static`, which `isCluster` contradicts: the scope was empty)
-  (∀ md, sc = some md → RestartScopeOk γ cv σ m md) →
+  -- `γ.rnMode = .static`, which `isCluster` contradicts: the scope was empty); ((2026-12-04, session
+  -- bp8) not boot-pending: the scope's node is not, `RnCfgIn`)
+  (∀ md, sc = some md → RestartScopeOk γ cv σ m md ∧ ¬ bootPend γ a m) →
   -- (antithesis parity B2 round 3) the node's storage-write mode the scope's (`ownRawNodeAt`'s
   -- `Hasync`): synchronous outside it, the mode's `async` in it
   cv.AsyncStorageWrites' = scAsync sc →
@@ -106,7 +112,7 @@ abbrev NewRawNode.restartAtSpec (sc : Option RnMode) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ c ↦ cv ∗ isLogger lok ∗
       isCluster γ N ∗ nodeVacantA γ cv.ID' x ∗ readyFits γ N ∗
       raftState γ cv.ID' S ∗
-      confAt γ a m ∗
+      confAt γ a M ∗
       restartStorage γ (interface.ok si) σ csm (uint.nat cv.Applied') F SV ∗
       □ (∀ md, ⌜sc = some md⌝ -∗ ⌜md.snapshots = false⌝ -∗ storCapF (interface.ok si) 0) }}
     (App (Val #(functions NewRawNode [])) (Val #c))
@@ -115,7 +121,7 @@ abbrev NewRawNode.restartAtSpec (sc : Option RnMode) : Prop :=
       ∃ (l : List EntryM) (sn : StorNames) (g : Nat) (K : GName) (fp : List EntryM),
         ownRawNodeAt γ.raftNames rn cv.ID'
           { rawNodeRestarted γ l (interface.ok si) sn (σ.rhsAt S) S m a with k := cfgK cv }
-          (restartR S σ (max σ.b (uint.nat cv.Applied')) a (ApiImpl.stOf m) fp) []
+          (restartR S σ (max σ.b (uint.nat cv.Applied')) a (ApiImpl.stOf M) fp) []
           (σ.b + σ.ents.length) sc ∗
         ⌜σ.base = base0 → fp = []⌝ ∗
         isCommitted γ.raftNames l ∗
@@ -457,8 +463,8 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
     NewRawNode.restartAtSpec (GF := GF) (hG := hG) sc := by
   unfold NewRawNode.restartAtSpec
   unfold Cluster.raftNames
-  intro γ N c cv lok si σ csm a m S F Cert hpCert hCert H1 H2 H3 H4 H5 H6 H7 H8 Hmx Happ Ha1 Ha2
-    Hboot Hcs Hnsm Htlk HtrC HSh Hsc Hsa x
+  intro γ N c cv lok si σ csm a m M S F Cert hpCert hCert H1 H2 H3 H4 H5 H6 H7 H8 Hmx Happ Ha1 Ha2
+    Hboot Hcs HMm HbcB Hnsm Htlk HtrC HSh Hsc Hsa x
   have HtrG : γ.raft.reTrace = none := HtrC
   wp_start_folded as ⟨Hc, #Hlg, #Hcl, Hvac, #Hfits, HrS, #Hconf, Hrs, #Hscp⟩
   iunfold EtcdGrove.isCluster at Hcl
@@ -470,8 +476,8 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
   icases Hci' with ⟨%HNs, #Hcinv, -, -⟩
   -- the configuration point: the cluster's mode, a valid restorable membership
   iunfold EtcdGrove.confAt at Hconf
-  ihave %Hval := confAt_valid_impl γ a m $$ Hconf
-  ihave %Hres := confAtU_restorable γ a m $$ Hconf
+  ihave %HvalM := confAt_valid_impl γ a M $$ Hconf
+  ihave %HresM := confAtU_restorable γ a M $$ Hconf
   ihave #Hconf' := Hconf
   iunfold confAtU at Hconf'
   icases Hconf' with ⟨%lA, %MA, #HlbA, #HMA, %HPA⟩
@@ -638,28 +644,11 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
     obtain ⟨h1, h2, h3⟩ := restartCt_mem HcF hm
     refine ⟨h1, fun hb => termAt_of_full Hfp hb h1 ?_ h3⟩
     omega
-  have Hvalm : memValid m := by
-    unfold EtcdGrove.Membership.Valid memValid at Hval; exact Hval
-  obtain ⟨HcsWf, Hrestore⟩ := restore_of_confStateIs csm m Hcs Hvalm Hres
-  have HcsOk : ConfStateOk csm := by
-    obtain ⟨hV, hVO, hL, hLN, hAL⟩ := Hcs
-    refine ⟨.inl HcsWf, hV.nodup_iff.2 (GMap.NoDup_elements _),
-      hVO.nodup_iff.2 (GMap.NoDup_elements _), hL.nodup_iff.2 (GMap.NoDup_elements _),
-      hLN.nodup_iff.2 (GMap.NoDup_elements _), fun h => ?_⟩
-    rw [hAL]
-    have hO : m.votersOutgoing = ∅ := by rw [← cc_listToSet_of_perm hVO, h]; rfl
-    exact (Hvalm.1.1.2.2.2 hO).2
-  -- (2026-11-02, stage II (u)) fewer than `2^62` ids listed: the membership's (`CfgOk`)
-  have Hcsl : (GMap.size (GMap.listToSet csm.Voters' ∪ GMap.listToSet csm.VotersOutgoing' ∪
-      GMap.listToSet csm.Learners' ∪ GMap.listToSet csm.LearnersNext') : Int) ≤ 2 ^ 62 := by
-    obtain ⟨hV, hVO, hL, hLN, -⟩ := Hcs
-    rw [cc_listToSet_of_perm hV, cc_listToSet_of_perm hVO, cc_listToSet_of_perm hL,
-      cc_listToSet_of_perm hLN]
-    have h2 := memOf_ids_of_inv Hvalm.1.1
-    rw [stOf_cfg, memOf_cfgOf] at h2
-    have h1 : GMap.size (cfgOf m).ids < 2 ^ 62 := Hvalm.1.2.2
-    show (GMap.size m.ids : Int) ≤ _
-    rw [h2]; omega
+  -- (session bp8) the tracker: `m`, valid as `M` when they agree, else the bootstrap log's prefix
+  obtain ⟨Hrestore, Hcsl, HcsOk⟩ := restart_tracker csm m Hcs (by
+    rcases HMm with rfl | hbp
+    · left; exact ⟨by unfold EtcdGrove.Membership.Valid memValid at HvalM; exact HvalM, HresM⟩
+    · exact bootPfx_trackable γ a m hbp (by omega))
   have HbcZ : uint.Z σ.base.index' ≤ uint.Z σ.rhs.Commit' := by
     unfold StorContents.b at Hrcb
     have := uint_nat_eq σ.base.index'; omega
@@ -883,10 +872,10 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
   have HtoP : toPState s = restartP S σ.base σ.rhs.Commit' := by rw [← HrP]; exact Hrel.1
   have Hfp' : FullOk σ.base fp := Hfp
   -- the restarted node's dynamic invariant (`RInv`), at the configuration point `a`
-  have HfoldA : cfgFold (effDec noDec MA) (stOf c0m) ((fp ++ σ.ents).take a) = some (stOf m) := by
+  have HfoldA : cfgFold (effDec noDec MA) (stOf c0m) ((fp ++ σ.ents).take a) = some (stOf M) := by
     rw [cfgFold_decs MA c0m HmA.valid, HtakeA, HfA]; rfl
   let s1 : NState := { s with gh := { s.gh with tc := S.term } }
-  let g : RGh := ⟨a, stOf m, fp, MA⟩
+  let g : RGh := ⟨a, stOf M, fp, MA⟩
   have HtoP1 : toPState s1 = restartP S σ.base σ.rhs.Commit' := HtoP
   have Hrole1 : (restartP S σ.base σ.rhs.Commit').role = .follower := rfl
   have HRI : RInv (effDec noDec MA) (stOf c0m) (rOf s1 g) := by
@@ -903,7 +892,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
       have := uint_nat_eq s.logst.applying; have := uint_nat_eq σ.base.index'
       simp only [restartP]; unfold StorContents.b at Happn; omega
     · intro h; change (toPState s1).role = .leader at h; rw [HtoP1, Hrole1] at h; cases h
-    · show cfgFold (effDec noDec MA) (stOf c0m) ((fp ++ (toPState s1).log).take a) = some (stOf m)
+    · show cfgFold (effDec noDec MA) (stOf c0m) ((fp ++ (toPState s1).log).take a) = some (stOf M)
       rw [HtoP1]; simp only [restartP]; rw [← Hse]; exact HfoldA
     · intro h; change (toPState s1).role = .leader at h; rw [HtoP1, Hrole1] at h; cases h
     · intro h; change (toPState s1).role = .candidate at h; rw [HtoP1, Hrole1] at h; cases h
@@ -918,7 +907,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
     iapply (ownStepGhost_dyn γ.raft noDec (stOf c0m) h0 g (stOf m).cfg cv.ID' s1).2
     isplitr
     · ipureintro
-      refine ⟨HD, rfl, ⟨by show s.gh.ns = _; rw [Hgh, Hns], by show s.gh.tr = _; rw [Hgh, HtrG],
+      refine ⟨HD, ⟨by show s.gh.ns = _; rw [Hgh, Hns], by show s.gh.tr = _; rw [Hgh, HtrG],
         fun m _ => MsgTrOk.of_none HtrG m⟩⟩
     isplitr; · iexact HMA
     isplitl [Hg]
@@ -945,7 +934,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
     { delivered := (fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied')), unpersisted := [],
       steps := [], term := (raisedHs (plogLast σv.prev σv.ents) σ.hs).Term', storage := interface.ok si, sn := sn, tc := S.term,
       mode := γ.mode inferInstance, cfg := stOf m, capplied := a, phs := hprev, dur := S,
-      role := StateFollower }
+      role := StateFollower, bpend := @decide (bootPend γ a m) (Classical.propDecidable _) }
   have Hdtk1 : s.logst.dtk = σ.rcommit := by rw [Hdtk, Hca']; exact HrcN
   ihave #Hphw : phsWit γ.raft hprev $$ []
   · unfold phsWit
@@ -1015,7 +1004,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
   let rsK : RNState := { rs0 with k := cfgK cv }
   have HscR : ∀ md, sc = some md → RnScope md cv.ID' rsK s1 := by
     intro md hsc
-    obtain ⟨Hpv0, Hcq0, -, Hmo, Hb0⟩ := Hsc md hsc
+    obtain ⟨Hpv0, Hcq0, -, Hmo, Hb0⟩ := (Hsc md hsc).1
     refine ⟨fun h _ => (Hmo h).2.1, fun h => ?_, fun h => ?_, fun _ => ⟨Hpd, ?_⟩,
       fun h => ⟨rfl, ?_, Hsn0, ?_⟩, fun _ => ?_, fun _ _ hp => absurd (Hr.symm.trans hp) (by decide),
       fun _ hp => absurd (Hr.symm.trans hp) (by decide), fun _ _ hp => absurd Hr hp⟩
@@ -1027,9 +1016,10 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
     · show s.gh.xs = false; rw [Hgh]
   have HcinR : ∀ md, sc = some md → RnCfgIn md γ.raft cv.ID' rsK := by
     intro md hsc
-    obtain ⟨-, -, Hid, Hmv, -⟩ := Hsc md hsc
+    obtain ⟨⟨-, -, Hid, Hmv, -⟩, Hnb⟩ := Hsc md hsc
     exact ⟨Hid, fun h => ⟨fun _ => (Hmv h).1, (Hmv h).2.2⟩, HtrG,
-      by show (γ.mode inferInstance).isDyn = true; rw [Hmd]; rfl⟩
+      by show (γ.mode inferInstance).isDyn = true; rw [Hmd]; rfl,
+      @decide_eq_false _ (Classical.propDecidable _) Hnb⟩
   have HkR : KTie rsK s1 := by
     show NodeK.mk s.prevote s.cq s.sdr = cfgK cv
     rw [Hpvoff, Hcq, Hsdr]; rfl
@@ -1043,10 +1033,31 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
     · -- (antithesis parity B1, transfer source) no sender recorded
       change (s.gh.xsrc !! f).isSome = true at hf
       rw [Hgh] at hf; simp at hf
-  ihave Hrn : ownRawNodeAt γ.raft rn cv.ID' rsK (toRState rsK fp s1) []
+  -- (session bp8) boot-pending: the node a follower with the bootstrap log committed past `a`
+  icases ownRawNode_bootPendR γ.raft rsK (stOf M) fp MA (stOf m).cfg rnv.raft' cv.ID' s1
+      (fun _ hb => by
+        have hbp : bootPend γ a m := @of_decide_eq_true _ (Classical.propDecidable _) hb
+        have hbc := HbcB hbp
+        obtain ⟨hlt, -, hcf, -⟩ := hbp
+        unfold Cluster.bootConf at hcf
+        unfold Cluster.bootLen at hlt hbc
+        refine ⟨Hr, hlt, ?_, hcf⟩
+        show γ.raft.reBoot.length ≤ uint.nat s.logst.committed
+        have h1 : uint.Z s.logst.committed = uint.Z σ.rhs.Commit' := by rw [Hcm, Hca']
+        have := uint_nat_eq s.logst.committed
+        omega)
+      $$ Hphys Hghost with ⟨%HbpR, Hphys, Hghost⟩
+  have Htie : RNTie γ.raft rsK (stOf M) (stOf m).cfg s1 := fun hd =>
+    ⟨rfl, fun hb => by
+      rcases HMm with h | hbp
+      · rw [h]
+      · exact Bool.noConfusion ((@decide_eq_true _ (Classical.propDecidable _) hbp).symm.trans hb),
+     fun hb => HbpR hd hb⟩
+  ihave Hrn : ownRawNodeAt γ.raft rn cv.ID' rsK (toRState rsK fp s1 (stOf M)) []
       (σ.b + σ.ents.length) sc $$ [Hrn Hphys Hghost Hsteps Hsteps_cap Hhistory Hdd]
-  · iapply ownRawNodeAt_intro γ.raft rn cv.ID' rsK (toRState rsK fp s1) []
-      (σ.b + σ.ents.length) sc s1 (stOf m).cfg fp (ds := MA) rnv sv hprev []
+  · iapply ownRawNodeAt_intro γ.raft rn cv.ID' rsK (toRState rsK fp s1 (stOf M)) []
+      (σ.b + σ.ents.length) sc s1 (stOf m).cfg fp (ds := MA) rnv sv hprev [] (gc := stOf M)
+      (Hcftie := Htie)
       (Hglq := by show s.gh.lq = []; rw [Hgh])
       Hrel.2 (fun h => by simp only [rsK, rs0] at h; rw [Hmd] at h; cases h) (Hasync.trans Hsa)
       (by show ((fp ++ σ.ents).take _).length = _; rw [HDlen, toNat_uZ]; exact Happn.symm)
@@ -1088,8 +1099,8 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
   iapply HΦ
   isplitr; · ipureintro; rfl
   iexists (fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied')), sn, gen, K, fp
-  have HrR : toRState rsK fp s1 =
-      restartR S σ (max σ.b (uint.nat cv.Applied')) a (stOf m) fp := by
+  have HrR : toRState rsK fp s1 (stOf M) =
+      restartR S σ (max σ.b (uint.nat cv.Applied')) a (stOf M) fp := by
     have hap : s.logst.applied = W64 ((max σ.b (uint.nat cv.Applied') : Nat) : Int) := by
       rw [Hap, ← Happn, w64_to_nat_id]
     have hpci : pciR s1 = W64 0 := by
@@ -1121,20 +1132,29 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
   unfold raftStateU
   iframe Hdur HtS Hbinv
 
-/-- `NewRawNode.restartSpec`: `restartAtSpec` outside the scope, the protocol state forgotten. -/
+/-- `NewRawNode.restartSpec`: `restartAtSpec` outside the scope, the protocol state forgotten. (2026-12-04,
+session bp8) At a boot-pending view (`bootPend γ a m`) the tracker is the bootstrap log's prefix `m` and
+the ghost configuration the cluster's `M` (`confView`'s second case): `restartAtSpec` at `M`. -/
 theorem NewRawNode_restart_impl
     (wp_NewRawNode : NewRawNode.spec (GF := GF) (hG := hG)) :
     NewRawNode.restartSpec (GF := GF) (hG := hG) := by
   unfold NewRawNode.restartSpec
   intro γ N c cv lok si σ csm a m S F Cert hpCert hCert H1 H2 H3 H4 H5 H6 H7 H8 H9 Hmx Happ Ha1 Ha2
-    Hboot Hcs Hnsm Htlk HtrC HSh x
-  wp_start_folded as ⟨Hc, Hlg, Hcl, Hvac, Hfits, HrS, Hconf, Hrs⟩
-  wp_apply (NewRawNode_restartAt_impl none wp_NewRawNode γ N c cv lok si σ csm a m S F Cert hCert
-      H1 H2 H3 H4 H5 H6 H7 H8 Hmx Happ Ha1 Ha2 Hboot Hcs Hnsm Htlk HtrC HSh
+    Hboot Hbc Hcs Hnsm Htlk HtrC HSh x
+  wp_start_folded as ⟨Hc, Hlg, Hcl, Hvac, Hfits, HrS, #Hconf, Hrs⟩
+  -- (session bp8) the cluster's membership `M` at `a`: `m` itself, or under a boot-pending view
+  iunfold confView at Hconf
+  ihave #HcM : ∃ M, confAt γ a M ∗ ⌜M = m ∨ bootPend γ a m⌝ $$ []
+  · icases Hconf with (#Hconf | ⟨%Hbp, %M, #HcM⟩)
+    · iexists m; iframe Hconf; ipureintro; exact .inl rfl
+    · iexists M; iframe HcM; ipureintro; exact .inr Hbp
+  icases HcM with ⟨%M, #HcM, %HMm⟩
+  wp_apply (NewRawNode_restartAt_impl none wp_NewRawNode γ N c cv lok si σ csm a m M S F Cert hCert
+      H1 H2 H3 H4 H5 H6 H7 H8 Hmx Happ Ha1 Ha2 Hboot Hcs HMm Hbc Hnsm Htlk HtrC HSh
       (fun _ h => by cases h) H9 x)
-    $$ [Hc Hlg Hcl Hvac Hfits HrS Hconf Hrs]
+    $$ [Hc Hlg Hcl Hvac Hfits HrS Hrs]
     as %rn %err ⟨%Herr, %l, %sn, %g, %K, %fp, Hrn, -, #Hcm, %Hl, Hgen, Hfree, HrS, HF⟩
-  · iframe Hc Hlg Hcl Hvac Hfits HrS Hconf Hrs
+  · iframe Hc Hlg Hcl Hvac Hfits HrS HcM Hrs
     iintro !> %md %h; cases h
   iapply HΦ
   isplitr; · ipureintro; exact Herr
@@ -1216,10 +1236,14 @@ theorem NewRawNode.wp_proofEmptyStart
   wp_apply (NewRawNode.wp_proofRestart wp_NewRawNode γ N c cv lok si emptyStorContents
       (votersConfState vs) 0 (Membership.simple (GMap.listToSet vs)) RaftState.init F SV hSV
       H1 H2 H3 H4 H5 H6 H7 H8 H9 Hmx (.inl HAn) (by rw [Hb, HAn]; omega) (Nat.zero_le _)
-      (by rw [Hb0]; exact Nat.zero_le _) (votersConfState_is vs Hnd) Hnsm Htlk HtrC emptyStorContents_holds x)
+      (by rw [Hb0]; exact Nat.zero_le _) (fun h => absurd h.1 (by rw [Hb0]; omega))
+      (votersConfState_is vs Hnd) Hnsm Htlk HtrC emptyStorContents_holds x)
     $$ [Hpre]
     as %rn %err ⟨%Herr, %l, %sn, %g, %K, Hrn, -, %Hl, Hgen, Hfree, HrS, HF⟩
-  · rw [HAn]; iexact Hpre
+  · rw [HAn]
+    icases Hpre with ⟨Hc, Hlg, Hcl, Hvac, Hfits, HrS, Hconf, Hrs⟩
+    iframe Hc Hlg Hcl Hvac Hfits HrS Hrs
+    unfold confView; ileft; iexact Hconf
   have Hl0 : l = [] := by
     apply List.eq_nil_of_length_eq_zero
     rw [Hl.1, Hb, HAn]; rfl
@@ -1245,14 +1269,16 @@ theorem NewRawNode.wp_proofEmptyStartAbs
   have Hb : emptyStorContents.b = 0 := rfl
   wp_start_folded as ⟨Hc, Hlg, Hcl, Hvac, Hfits, HrS, Hconf, Hrs, #Hcap⟩
   wp_apply (ApiImpl.RawNodeStart.NewRawNode_restartAt_impl (some {}) wp_NewRawNode γ N c cv lok si
-      emptyStorContents (votersConfState vs) 0 (Membership.simple (GMap.listToSet vs)) RaftState.init
+      emptyStorContents (votersConfState vs) 0 (Membership.simple (GMap.listToSet vs))
+      (Membership.simple (GMap.listToSet vs)) RaftState.init
       F SV hSV H1 H2 H3 H4 H5 H6 H7 H8 Hmx (.inl HAn) (by rw [Hb, HAn]; omega) (Nat.zero_le _)
-      (by rw [Hb0]; exact Nat.zero_le _) (votersConfState_is vs Hnd) Hnsm Htlk HtrC
+      (by rw [Hb0]; exact Nat.zero_le _) (votersConfState_is vs Hnd) (.inl rfl)
+      (fun h => absurd h.1 (by rw [Hb0]; omega)) Hnsm Htlk HtrC
       emptyStorContents_holds (fun md h => by
         cases h
-        exact ⟨fun _ => Hpq.1, fun _ => Hpq.2,
+        exact ⟨⟨fun _ => Hpq.1, fun _ => Hpq.2,
           fun _ => by rw [Hmd.1]; exact (GMap.elem_of_list_to_set _ _).2 Hmd.2,
-          fun _ => ⟨Hmd.1.symm, rfl, rfl⟩, fun _ => rfl⟩) H9 x)
+          fun _ => ⟨Hmd.1.symm, rfl, rfl⟩, fun _ => rfl⟩, fun h => absurd h.1 (by rw [Hb0]; omega)⟩) H9 x)
     $$ [Hc Hlg Hcl Hvac Hfits HrS Hconf Hrs]
     as %rn %err ⟨%Herr, %l, %sn, %g, %K, %fp, Hrn, %Hfp, -, %Hl, Hgen, Hfree, HrS, HF⟩
   · rw [HAn]

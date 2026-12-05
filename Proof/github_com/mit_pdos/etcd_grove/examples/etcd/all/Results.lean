@@ -38,7 +38,7 @@ namespace EtcdGrove
 open Iris Iris.BI go_etcd_io.raft.v3
 
 section results
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -60,7 +60,7 @@ end results
 
 section adequacy
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect
-  etcdNetExts_hasFs etcdNetExts_hasNet
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk
 variable [go_gctx : GoGlobalContext]
 
 /-- **The single-process closed etcd theorem** (see the file header; `etcd_safe` until the net swap,
@@ -88,9 +88,15 @@ theorem etcd_restart_safe_single_process [lctx : GoLocalContext] [sem : go.Seman
     (HAs : addrsUnclaimed (etcdProgram k₅) (etcdProgAddrs k₅))
     (HDs : dataDirsAbsent (etcdProgram k₅) (etcdProgDirs k₅))
     (Hfips : crypto.fips140.GodebugFips140Off)
+    -- initial-state assumption of the launch: `GODEBUG` does not set `httpmuxgo121=1` (#85
+    -- 7401319480; net/http's `init` reads it once: under `1` its `ServeMux` routes by Go 1.21's rules and
+    -- redirects with `301`, which the models do not describe; `net.http.godebugHttpmuxgo121`, the
+    -- setting's opaque text)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (n : Nat)
     (σ : state) (g : GlobalState) (Hg : extsInitGlobal g)
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"") (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (etcdProgDirs k₅))
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)
@@ -101,7 +107,7 @@ theorem etcd_restart_safe_single_process [lctx : GoLocalContext] [sem : go.Seman
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
   etcd_adequate_of (fun hG => etcd_all.wp_MainChecked (GF := etcdGF) (hG := etcdHeapAt hG lctx))
-    k₅ ids₅ ps₅ ctxs₅ boot₅ Hlen₅ Hbf₅ rId ctxsR bootR HbfR Hbg₅ HbgR Haf Hbuq Hdbo HAs HDs Hfips
+    k₅ ids₅ ps₅ ctxs₅ boot₅ Hlen₅ Hbf₅ rId ctxsR bootR HbfR Hbg₅ HbgR Haf Hbuq Hdbo HAs HDs Hfips Hmux
     n σ g Hg HEnv Hbinlog Hfs HWal Hlctx Hinit Hthreads κs t2 σ2 Hsteps' Hn
 
 end adequacy

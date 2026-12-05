@@ -7,7 +7,7 @@ restart branch (`bootstrapRestartBranch.lean`) assembles `bootOkR` with.
   when not torn), what `bootstrapWALFromSnapshot` takes after `IsDirWriteable` gave the files back maybe torn;
 - `v3ConfStateIs_of_keys` (pure): the conf state `buildConfStateFromV3store` returns is `v3ConfStateIs` of a data
   whose `members` bucket is the backend's, when the membership buckets decode (`membersDecode`), through the
-  trust-boundary axiom `membership.membersOf_decode`; `membersDecode_of_image`: an image's buckets decode;
+  `membership.membersOf_decode_holds` (until 2026-12-04 a trust-boundary axiom); `membersDecode_of_image`: an image's buckets decode;
 - `csOwn_of_struct`: the conf state's fresh cell (`cs := buildConfStateFromV3store(...)`, `&cs`) owned;
 - `bootBackendRowsRAt`, `bootOkR_of_parts`: `bootstrapBackend`'s rows with the raft-term mirror at any term (the
   restart's after `bootstrapWALFromSnapshot`'s `SetRaftTerm`), and the parts joined into `bootOkR`, with the new
@@ -17,6 +17,7 @@ restart branch (`bootstrapRestartBranch.lean`) assembles `bootOkR` with.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberRoundTrip
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootRestartParts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackendR
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFinalizeR
@@ -142,7 +143,7 @@ theorem v3ConfStateIs_of_keys (D : backend.Data) (bk : GMap GoString backend.Bkt
   obtain ⟨hm, hr⟩ := hdec
   obtain ⟨ms, hms, hndms⟩ := bootR_members_list _ hm
   obtain ⟨rs, hrs⟩ := bootR_removed_list _ hr
-  obtain ⟨h1, -, -⟩ := membership.membersOf_decode (bk.lookup go!"members")
+  obtain ⟨h1, -⟩ := membership.membersOf_decode_holds (bk.lookup go!"members")
     (bk.lookup go!"members_removed") ms rs hms hndms hrs
   have hdecE : membership.membersOfBk bk =
       membership.membersOf (bk.lookup go!"members") (bk.lookup go!"members_removed") := rfl
@@ -208,7 +209,7 @@ theorem walFilesRT_walFilesSnapT (a : WalA GF) (id cid : w64) (σ : StorContents
   iexists i, d
   iframe Hd Hn Hu Hc
   isplitr
-  · ipureintro; exact hfc
+  · ipureintro; exact ⟨hfc, hcut⟩
   ileft
   ipureintro
   cases hs : walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) with

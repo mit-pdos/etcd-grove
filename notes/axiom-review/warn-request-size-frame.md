@@ -1,0 +1,138 @@
+# `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest` frame the reply's size caches; `proto.Marshal` at `KeyValue` ignores unknown fields (grpc lead 8 s8w, 2026-12-05)
+
+Found by the reply-producer survey of #81 (`PRODUCERS.md` §5, F1 and F2, in the grpc track's scratch notes),
+confirmed here by reading the Lean proofs and the pinned code (etcd at the fork's pin, protobuf-go v1.36.12). No Lean
+counterexample was built (below, "Why no counterexample").
+
+## F1: `txn.WarnOfExpensiveRequest.wp_proof`, `txn.WarnOfFailedRequest.wp_proof`: **false as stated; not fixed (needs route R-W)**
+
+**The axioms.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean`: for any
+`resp : GoInterface`, from `isPkgInit txn ∗ zapLoggerOk lg ∗` the stringer, the call returns. Nothing is taken for
+`resp`.
+
+**What Go does.** `txn/util.go:29-50`: if `!isNil(respMsg)` (Expensive: only when the call was slower than
+`warningApplyDuration`, which no proof can rule out; Failed: always), `proto.Size(respMsg)`. protobuf-go's
+`sizePointerSlow` (`internal/impl/encode.go:118-129`) stores the size into the message's `sizeCache` with
+`atomic.StoreInt32`, and recurses (through the codec's field functions) into every non-nil sub-message, storing
+theirs: for etcd's replies, the reply, its `Header`, and the nested messages (`PrevKv`, `Kvs[i]`, `Responses[i]`
+and their replies). `ProtoReflect` (generated) stores the message info into a fresh message's `state`.
+
+**Who frames those cells across the call.** The callers are the three proofs of `uberApplier.dispatch`
+(`apply/uberApplier__dispatch.lean`, `apply/DispatchKVL.lean`, `apply/DispatchAdmin.lean`), in the deferred
+metrics (`ok_path`/`err_path`, `wp_apply hWER $$ [Hs1]`, `wp_apply hWFR $$ [Hs2]`): only the fresh stringer is
+passed, so everything else in the context (the joined `Hpost`, which holds the reply's view) is framed.
+
+| reply (dispatch arm) | what the proof holds of it at the defer | whole-struct points-to framed? |
+|---|---|---|
+| Compaction (`uberApplier.dispatch.wp_proof`) | `cmpRespOk rp` (`apply/Chain.lean:2138`): `rp ↦ cv ∗ cv.Header' ↦ hv`, owned | **yes**: both structs, `state'`/`sizeCache'` included |
+| Authenticate (`dispatch.wp_admin`) | `AdminReq.result`'s `authnOut` (`apply/AuthStepsX.lean:1424`): `rp ↦ v ∗ ⌜v.unknownFields' = nil⌝ ∗ tokIssued γa v.Token' name`; carried out as `authnAnsM` (`ReqOn.lean:306`) | **yes**: the reply struct (its header is not kept) |
+| Put, DeleteRange, Range, Txn | `putAnswerIs` etc.: field-wise `↦□` of the program fields (`putResponseIs`, `kvIs`, `responseOpIs`, ...) | no (cells dropped at allocation) |
+| LeaseGrant, LeaseRevoke | `grantRespIs`, `revokeRespIs`: field-wise `↦□`, the header's ids (`respHdrOwn`) | no |
+| AuthEnable, UserAdd, RoleAdd, UserGrantRole, RoleGrantPermission, the other admin replies | `⌜err = nil → r ≠ null⌝` only | no |
+| cluster setters, `DowngradeVersionTest` | `resp = nil` | n/a |
+| LeaseCheckpoint, Alarm (not admitted, `rqOk`) | nothing | n/a |
+
+So the frame rule keeps `rp ↦ cv` (Compaction) and `rp ↦ v` (Authenticate) unchanged across a call that, in Go, may
+write `rp.sizeCache` (and `rp.state`, and the Compaction header's `sizeCache`). The triple is false as stated. Only
+`WarnOfExpensiveRequest` is reached with an owned reply: `WarnOfFailedRequest` runs only when `!success`, and both
+owned replies come with `err = nil` (their error arms have `rp = null`, a typed nil, which `isNil` skips). The
+generic statement of `WarnOfFailedRequest` is false the same way (any caller may frame a reply's cells).
+
+**Not a Go bug.** No etcd code reads `sizeCache`/`state`; only protobuf's runtime does, and it tolerates any value
+(`sizeCache` is a cache it recomputes; `state` is set idempotently to the same message info).
+
+**Why no counterexample.** A refutation needs a program whose behaviour depends on the cell `Size` wrote while the
+proof holds its old value: only code of package `etcdserverpb` (or protobuf's runtime) reads the cells, and no axiom of
+this repository reads them for a `CompactionResponse`/`AuthenticateResponse` (`MarshalOptions{UseCachedSize}` has no
+spec at these types). The falsity is semantic (a store to a cell the triple does not own), the kind
+`proto-size-wrap.md` and `proto.Size.spec`'s header call "not modelled".
+
+**Why not fixed here.** A true triple must own, for whatever `resp` is, the runtime cells of every message `Size`
+writes (the reply, its header, the nested messages), and give them back with unknown values; `resp` is an interface
+reaching the defer at every reply type of the table. The candidate statement (for the review of R-W):
+
+```
+pre:  … ∗ txn.warnRespRt resp
+post: txn.warnRespRt resp
+txn.warnRespRt resp :=  ⌜resp = nil ∨ resp is a typed nil pointer⌝
+                      ∨ ∃ T l, ⌜resp = interface.mkOk (PointerType T) #l ∧ l ≠ null⌝ ∗ <the runtime cells of l and of
+                        every message reachable from it, owned> (or, under R-W, the persistent `pbMsg T l _` witness)
+```
+
+What each caller has:
+
+- Compaction: has the cells (`cmpRespOk` owns both structs; its `∃ cv, ∃ hv` re-packs after the call).
+- Authenticate: has the reply's cells (`authnOut`'s `∃ v`, re-packable keeping `Token'` and `unknownFields'`), **not the
+  header's**: they are dropped inside `applierV3backend.newHeader` (its post `apply.hdrFields h`: the four ids only),
+  so the header part needs `newHeader`'s post to give them (R-W's D3).
+- Put/DeleteRange/Range/Txn (and their KeyValues and nested `ResponseOp`/`TxnResponse`/headers), LeaseGrant/Revoke
+  (header via `newHeader`), the admin replies (`auth.respOk` keeps only `Header ↦ h`; `newHeader` again): **cannot**;
+  the cells are dropped at allocation (`put.lean`, `deleteRange.lean`, `asembleRangeResponse.lean`,
+  `newTxnResp.lean`, `executeTxn.lean`, `applierV3backend__newHeader.lean`, the `authStore` literals). Each needs
+  R-W's definitions D1-D9 (`PRODUCERS.md` §3).
+
+A spec that asked for the cells only at the two owned types (and nothing elsewhere) would stop the two framings found,
+but would still be false at every other type (a caller may hold a `PutResponse` whole), so it was not made: per the
+brief, F1's fix stops here and waits for route R-W, under which the cells are in `pbMsg`'s invariant before the
+defer and the triple can take the persistent witness.
+
+## F2: `proto.Marshal.wp_proof` (`KeyValue`): **false as stated; fixed**
+
+`Spec/google_golang_org/protobuf/proto/Marshal.lean`: for any `x : mvccpb.KeyValue` at `p` matching `kv` on its six
+program fields, `Marshal` returns `kvEncode kv` of length at most `key + value + 128`, and `p ↦ {x with sizeCache' :=
+sc}`. Two claims were false:
+
+- **unknown fields**: `x.unknownFields'` was unconstrained, but `marshalAppendPointer` appends the unknown bytes after
+  the known fields (`internal/impl/encode.go`, `getUnknownBytes`), so with any the output is not `kvEncode kv` and the
+  length bound fails (audit's row: "suspect (low)");
+- **`state'` kept**: the generated `(*KeyValue).ProtoReflect` stores the message info in `x.state` when it is unset,
+  which is the case for every fresh literal (both callers'), while the post kept `state'` unchanged.
+
+Fix (ledger 2026-12-05): the precondition's pure conjunct gains `x.unknownFields' = slice.nil`; the post gives
+`∃ st sc, p ↦ {x with state' := st, sizeCache' := sc}`. The callers, `storeTxnWrite.put` and `storeTxnWrite.delete`
+(`&mvccpb.KeyValue{…}` literals, `unknownFields'` the zero slice), discharge it by `rfl` and re-pack `mvcc.kvPtrIs`,
+which already quantifies `st`. Unreachable before the fix (only fresh literals are marshalled), so no result changes.
+
+## Self-check of the fixed `proto.Marshal.spec` (`axiom` skill, attempts)
+
+- *Unknown bytes*: excluded by the premise.
+- *Error return*: `KeyValue` has no `string` field (no UTF-8 check) and no required field (proto3): `Marshal` cannot
+  fail; the post's `nil` error holds.
+- *Non-determinism*: no map field, so the encoding is a function of the six fields (`kvEncode`, opaque, of `kv`).
+- *Length*: six fields, each at most a one-byte tag and a 10-byte varint, plus the two byte fields' bytes: at most
+  `66 + key + value`; zero-valued fields are omitted (only shorter).
+- *Allocation panic*: `growcap`/`make` of the size: the key and the value are slices in memory, the size at most their
+  sum plus 66; no `maxAlloc` is reachable without the slices themselves being larger.
+- *Concurrent readers*: the key and value are only read (`dqk`, `dqv`); the cells written (`state`, `sizeCache`) are in
+  the owned `p ↦ x` and given back existentially.
+- *nil message*: `p ↦ x` implies `p ≠ null`.
+
+No attack succeeded. F1's candidate is not a statement yet (it waits for R-W), so it was not attacked.
+
+## F1's fix: the decision and its progress (grpc lead 8 s8r, 2026-12-05)
+
+**Decided** (coordinator-E, #81 7430111726, on `WARN-FIX.md` of the grpc track's scratch notes): both Warn specs
+gain a lent `P`: pre `… ∗ P ∗ (⌜resp = nil⌝ ∨ ∃ T l, ⌜resp = *T l⌝ ∗ (⌜l = null⌝ ∨ txn.sizeOk resp P))`, post `P`
+(the shape of the proved `WarnOfExpensiveReadOnly{Range,Txn}Request.spec`). The callers' `sizeOk` per reply type:
+the admin replies and `Authenticate` frozen in the backend (`roC`, by the proved `proto.SizePb`; D9 covers all 11
+admitted admin kinds); the replies whose header the gRPC layer's `fill` writes later (Put, DeleteRange, Range, Txn,
+Compaction, LeaseGrant, LeaseRevoke) by **proved** size variants over the header lent (W-b), no new trusted clause.
+The Warn text changes last, with `dispatch`'s three proofs.
+
+**W-b, done** (branch `grpc-s8r/2026-12-05`): `pbCacheSt_store_lent` (`proto/PbCacheLent.lean`: a size store by a
+caller holding a level's fields lent keeps the flag's claim); `ResponseHeader.PbModelSize.specLent` (`hdrLent`:
+ids and `Revision` at their own fractions); `X.PbModelSize.specHdrLent` for `PutResponse` (`putRespLent`,
+`PbPutResponseLent.lean`) and `CompactionResponse`, `LeaseGrantResponse`, `LeaseRevokeResponse`,
+`DeleteRangeResponse`, `RangeResponse` (`PbReplyLent.lean`), and `TxnResponse` (`txnRespLent`,
+`PbTxnResponseLent.lean`; its elements frozen, by `ResponseOp.PbModelSize.spec`; s8r2), all proved and closed
+(`ReplyLentLinked.lean`). **`sizeOk` per reply type** (s8r2, `txn/WarnSizeOk.lean`): `sizeOk_of_modelSize`
+(generic), `sizeOk_roC` (a frozen `PbCodecOk` reply, by `proto.SizePb.spec`), `sizeOk_xLent` for the seven lent
+replies. **D3** (s8r2, ledger 2026-12-05): `applierV3backend.newHeader.spec`'s post gains the header's `pbMsg`.
+**Left**: the bridges from each R-W view (with its owned header ids) to `xLent`/`roC`; the R-W definitions D1-D2,
+D4-D11 and their allocation sites (the KV replies need T1 first: the trusted `proto.Unmarshal` (KeyValue) post
+must own the unknown fields' bytes, or no mvcc `KeyValue` can be frozen); the Warn text and `dispatch`.
+
+**Follow-up (recorded per the decision)**: the same variants prove `proto.Size.spec`'s clauses 2 (a `RangeResponse`
+whose header ids are lent: `rangeRespLent`) and 3 (a read-only `TxnResponse`, with `TxnResponse.specHdrLent`), and
+clause 1 (a `PutRequest`) through its instance's `PbModelSize`; once the R-W views carry the witnesses, the axiom
+`proto.Size.wp_proof` (`Proof/google_golang_org/protobuf/proto/Size.lean`) can be retired in favour of those proofs.

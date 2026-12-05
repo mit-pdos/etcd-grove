@@ -125,7 +125,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     (hcsz : storage.csIdCount sv.Metadata'.ConfState' ≤ storage.csIdMax) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (ss hk : Loc) (d : mvcc.KBReal) (D : backend.Data)
-    (hP : ciKeys d.P ∧ storage.hooksParams d.P)
+    (hP : ciKeys d.P ∧ storage.hooksParams d.P) (hmbd : d.P.has mvcc.membersBI) (halb : d.P.has mvcc.alarmBI)
     (al ast lp cl : Loc) (x : apply.ApplyKV) (A : List EntryModel)
     (hlp : mvcc.leaseParams d.P)
     (γp : WTNames) (γt : GName)
@@ -190,12 +190,12 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   · iunfold srvApi.kvStoreInvG at HkS; icases HkS with ⟨#H, -⟩; iexact H
   -- step 2: the server's view
   ihave #Hsrv' := snap_isServer E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hgnn
-    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) hk $$ []
+    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk $$ []
   · iframe #
   -- step 3: the new applier's options
   ihave #Hbo' := snap_backendOptsOk hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
     s γ ci TM E ρ γr π0 d'.γB d.P d' (mvcc.api.mvccW d'.gx) g opts' lg al ast lp cl rfl hgnn
-    (by rw [hP']; exact hlp)
+    (by rw [hP']; exact hlp) (by rw [hP']; exact halb)
     ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ $$ []
   · iframe #
   -- step 4: the applier state

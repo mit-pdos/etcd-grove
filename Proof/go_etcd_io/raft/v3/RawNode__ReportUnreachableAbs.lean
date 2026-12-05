@@ -39,8 +39,8 @@ variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 
 /-- A report's end state has the start state's `RState` reading. -/
 theorem toRState_prvals_eq (rs : RNState) (fp : List EntryM) (s : NState) (pvs : GMap w64 Progress)
-    (hpm : prvalsMatch pvs = prvalsMatch s.prvals) :
-    toRState rs fp { s with prvals := pvs } = toRState rs fp s := by
+    (hpm : prvalsMatch pvs = prvalsMatch s.prvals) {gc : CCState} :
+    toRState rs fp { s with prvals := pvs } gc = toRState rs fp s gc := by
   unfold toRState
   rw [toPState_prvals s pvs (fun _ => hpm)]
   rfl
@@ -134,9 +134,9 @@ theorem RawNode.ReportUnreachable.wp_absProof
   obtain ⟨Hrsc, Hcin, -, -⟩ := Hscp
   obtain ⟨-, Hprev, -, Hnsq⟩ := Hrsc.2.2.2.2.1 hsn
   icases ownRaftPhysC_ackScope cf rnv.raft' id s $$ Hphys with ⟨%Hal0, Hphys⟩
-  icases ownStepGhost_cfgScope γ rs fp _ cf id s $$ Hghost with ⟨%Hcfm, Hghost⟩
+  icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
   have Hal : AckScope cf := by
-    have hd := Hcin.2.2.2
+    have hd := Hcin.2.2.2.1
     have ho := Hrsc.1 hcc hd
     rw [Hcfm.2 hd] at ho
     exact Hal0 ho
@@ -153,7 +153,7 @@ theorem RawNode.ReportUnreachable.wp_absProof
     msg_nulls
   ihave Hm := msgOwn_to_msgIn _ _ (by simp [MsgApp]) $$ Hm
   imod rdCred_zero_upd (GF := GF) γ with Hcr
-  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied gc (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
   icases ownRaftPhysC_sn cf rnv.raft' id s $$ Hphys with ⟨%Hns0, Hphys⟩
   wp_apply wp_raft_StepNs cf _ γ _ id s «$a0_ptr» ({ (zero_val MessageM) with Type' := W32 10, From' := to } : MessageM) [] [] none []
     (by simp [StepMsg, stepMsgTypes, MsgUnreachable])
@@ -161,7 +161,7 @@ theorem RawNode.ReportUnreachable.wp_absProof
     (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
     (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
     (⟨fun _ => rfl, fun h => absurd h (by msg_ne), fun h => absurd h (by msg_ne)⟩ : RestMsgOk s _ [] []) Hwf
-    (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne)) (fun h => absurd h (by msg_ne))
+    (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by msg_ne))
     (by tr_none) Hal $$ [$Hphys $Hghost $Hlc1 Hcr Hm]
   · -- the message: no entries, no `Context`, no snapshot
     have hP : (W32 10 : w32) ≠ MsgProp := by simp [MsgProp]
@@ -214,7 +214,7 @@ theorem RawNode.ReportUnreachable.wp_absProof
     (hx := by rw [Hse]; exact ⟨rfl, rfl, rfl⟩) (hxs := by rw [Hse]) $$ Hsc
   ihave Hrntr := rnTrace_none (GF := GF) γ rnv.raft' id cf rs.delivered s'
     (by rw [Hgh]; exact Hgtr.trans HtrG)
-  have Hps' : toRState rs fp s' = ps := by rw [Hse, toRState_prvals_eq rs fp s pvs Hpm]; exact Hps
+  have Hps' : toRState rs fp s' gc = ps := by rw [Hse, toRState_prvals_eq rs fp s pvs Hpm]; exact Hps
   have Hip' : uint.nat s'.logst.inprogress = ip + 1 := by rw [Hse]; exact Hip
   icases Herr with (%Herr | ⟨%Hc', -⟩)
   · iapply HΦ
@@ -224,7 +224,8 @@ theorem RawNode.ReportUnreachable.wp_absProof
       (by first | exact Href.voteLe.1 | exact Hcv.1.voteLe.1 | exact Hvr.1 | omega)
       (logStoreRec_ksn Hsd) (by first | exact Href.commit_mono | exact Hcv.commit | exact Hc) (by first | exact Href.snapQueue | exact Hcv.queue | exact Hcv.1.snapQueue) $$ Hledger
     ihave #Hsloc' := snapLocOk_keep γ id (.inl Hsn) $$ Hsloc
-    iapply ownRawNodeAt_intro γ rn id rs ps qs ip (some md) s' cf fp rnv sv hprev steps Hwf' Hin
+    iapply ownRawNodeAt_intro γ rn id rs ps qs ip (some md) s' cf fp rnv sv hprev steps
+      (Hcftie := RNTie.of_nb Hcftie Hcin.2.2.2.2) Hwf' Hin
       Hasync (by rw [Ha]; exact Hdlen) (by rw [Hu]; exact Hunp) (by rw [Hsn]; exact Hsnap)
       (stepsOk_mono_le s s' _ Ht1 ⟨Hpv, (logStoreRec_stored Hsd)⟩ Hc Ha (tc_le_of_gh Hgh) Hstok) Htrm'
       (by rw [Hsg]; exact ⟨Hstor.1, by rw [Hsn1.2, Hgh, ← Hns0.2]; exact Hstor.2⟩)

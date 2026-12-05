@@ -18,8 +18,11 @@ panics when a property of gRPC fails, this says each holds, under every fault th
 allows (cut, reset or delayed connections, refused dials).
 
 **Premises**: the deployment's start (`DistDeploy`), an initial-state assumption (a plain condition on
-the machines' initial state, written in the statement: `GRPC_BINARY_LOG_FILTER` empty on both, `σ.env`, env80 2026-12-02: gRPC's binary logging off, the path on which grpc's
-`internal/binarylog` `init` is proved; a restart keeps the environment, Perennial's `Crash.env`) and the
+the machines' initial state, written in the statement: `GRPC_BINARY_LOG_FILTER` empty on both, the Linux
+extension's `(extLocal Fs.fsExt σ.world).env` (#80; env80 2026-12-02: gRPC's binary logging off, the path on
+which grpc's `internal/binarylog` `init` is proved), the machines running over `[netExt, fsExt, reflectExt]`
+(`NetFs.kvraftExts`: the environment is the file extension's, so each machine's files start as `Fs.FsInit`
+says, `Robust`'s initial-state premise)) and the
 program's typing facts (the
 commands' `Assumptions`, `go.BasicIntoValInj`; `net.FieldAssumptions` went with the Go-model net). What it rests on beyond the
 proofs, besides the net extension's semantics and the grpc model's trusted claims: the trust-base
@@ -42,7 +45,8 @@ open Iris Iris.BI Net
 
 namespace github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] NetFs.kvraftExts NetFs.kvraftExtsSemantics NetFs.kvraftExtsInterp
+  NetFs.kvraftExts_hasNet NetFs.kvraftExts_hasFs
 
 /-- See the file header. -/
 def grpcdriver_robust.spec : Prop :=
@@ -52,7 +56,7 @@ def grpcdriver_robust.spec : Prop :=
     (σs σc : state) (g : GlobalState),
     DistDeploy grpcAddrs (system σs σc) g →
     -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
-    (∀ m ∈ system σs σc, m.2.env go!"GRPC_BINARY_LOG_FILTER" = go!"") →
+    (∀ m ∈ system σs σc, (extLocal Fs.fsExt m.2.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") →
     Robustness.Robust [] (system σs σc) g grpcThreads grpcSteps
 
 end github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver

@@ -124,7 +124,7 @@ def memberID (urls : List GoString) (token : GoString) : w64 :=
 id, its peer URLs' strings, a voter, its name, no client URLs. -/
 def memberOf [GooseExts] (U : BootURLs) (token name : GoString) : apply.MemberM :=
   let us := (U.initURLs name).map urlStr
-  ⟨memberID us token, us, false, name, []⟩
+  ⟨memberID us token, us, false, name, [], false⟩
 
 /-- **The initial cluster's members, by id** (`NewClusterFromURLsMap`'s, in `MemberIDs()`' order). -/
 noncomputable def members [GooseExts] (U : BootURLs) (token : GoString) : List apply.MemberM :=
@@ -221,7 +221,7 @@ theorem memberJSON_eq [GooseExts] (v : go_etcd_io.etcd.server.v3.etcdserver.api.
     (ps cs : List GoString) (hp : v.RaftAttributes'.PeerURLs' ≠ slice.nil)
     (hc : cs ≠ [] → v.Attributes'.ClientURLs' ≠ slice.nil) :
     membership.memberJson v ps cs =
-      memberJSON ⟨v.ID', ps, v.RaftAttributes'.IsLearner', v.Attributes'.Name', cs⟩ := by
+      memberJSON ⟨v.ID', ps, v.RaftAttributes'.IsLearner', v.Attributes'.Name', cs, false⟩ := by
   unfold membership.memberJson membership.memberFieldsJson memberJSON
   by_cases hcs : cs = []
   · subst hcs; simp [hp]
@@ -245,17 +245,19 @@ theorem memberJSON_eq_M [GooseExts] (m : apply.MemberM) (h : membership.memberPl
 /-- **A bootstrap context decodes back to its member** (#24 J2, for #34's `memBoot`): `json.Unmarshal`
 of `json.Marshal(*Member)` into a zero `ConfigChangeContext` is the member, `IsPromote` false, when its
 name and URLs are plain. -/
-theorem memberJSON_ccDecode [GooseExts] (m : apply.MemberM) (h : membership.memberPlain m) :
+theorem memberJSON_ccDecode [GooseExts] (m : apply.MemberM) (h : membership.memberPlain m)
+    (hpn : m.peerNil = false) :
     membership.ccDecode (memberJSON m) = some ⟨m, false⟩ := by
-  rw [memberJSON_eq_M m h]; exact membership.ccDecode_memberJsonM m h
+  rw [memberJSON_eq_M m h]; exact membership.ccDecode_memberJsonM m h hpn
 
 theorem ccContextOf_memberJSON [GooseExts] (m : apply.MemberM) (h : membership.memberPlain m) :
     membership.ccContextOf (memberJSON m) = some (m.id, false) := by
   rw [memberJSON_eq_M m h]; exact membership.ccContextOf_memberJsonM m h
 
-theorem ccMemberOf_memberJSON [GooseExts] (m : apply.MemberM) (h : membership.memberPlain m) :
+theorem ccMemberOf_memberJSON [GooseExts] (m : apply.MemberM) (h : membership.memberPlain m)
+    (hpn : m.peerNil = false) :
     membership.ccMemberOf (memberJSON m) = m := by
-  rw [memberJSON_eq_M m h]; exact membership.ccMemberOf_memberJsonM m h
+  rw [memberJSON_eq_M m h]; exact membership.ccMemberOf_memberJsonM m h hpn
 
 /-- **The peers' contexts** (`bootstrapRaftFromCluster`'s `json.Marshal(cl.Member(id))`, in `ps`
 order). -/

@@ -4,12 +4,14 @@
 //
 //   - clientbatch_test.go: client.ClientBatch, which QuePaxa's proxies and clients send with
 //     proto.Marshal/proto.Unmarshal (clientwrapper.go), against the Lean cbEnc, cbSchema and
-//     cbSingleSchema (Dsverify/Proof/raxos/proto/client/PbClientBatch.lean; axioms cbEncC_ok and
-//     pbClientBatchC_reg);
+//     cbSingleSchema (QuePaxa/Proof/raxos/proto/client/PbClientBatch.lean; until 2026-12-03 the
+//     axioms cbEncC_ok and pbClientBatchC_reg, now a theorem and deleted: PbCodecOk is proved);
 //   - clientbatch_adv_test.go: the same with adversarial unknown fields at both levels;
+//   - consensus_schema_test.go: the hand-written Lean schemas of the Consensus messages and their nested
+//     messages (QuePaxa/Proof/raxos/replica/src/PbConsensusSchema.lean, #37 S4) against the descriptors;
 //   - consensus_test.go: the six messages of the Consensus gRPC service, against the Lean enc* of
-//     Dsverify/Proof/raxos/Msg.lean (each instance's wireLen in
-//     Dsverify/Proof/raxos/replica/src/PerTypeConsensus.lean; axioms pb*T_reqReg/pb*T_repReg).
+//     QuePaxa/Proof/raxos/Msg.lean (each instance's wireLen in
+//     QuePaxa/Proof/raxos/replica/src/PerTypeConsensus.lean; axioms pb*T_reqReg/pb*T_repReg).
 //
 // Nothing here is translated (goose's package list for the project does not name it).
 package raxospb

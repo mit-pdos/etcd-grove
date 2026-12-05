@@ -1,7 +1,7 @@
 /-
 **The HTTP boundary's axioms** (rafthttp stage 4e, 2026-10-23; D38a, D38b, D38c): the statements
 of `Proof/net/http/Boundary.lean` the proofs use, assumed, and the registration of an address's
-protocol. Lean-first. Each is a fact about Go's `net/http`, `io` and `bytes` (read against the
+protocol (until #84 S3, 2026-12-04). Lean-first. Each is a fact about Go's `net/http`, `io` and `bytes` (read against the
 statement's docstring in `Boundary.lean`); the specs not listed (`respRead_spec`, `HeaderGet_spec`)
 stay statements until a proof uses them. (prove-http3, 2026-11-21) `ReadFull_stream_ok` is proved
 here over Perennial's `io.ReadFull` and `bodyStreamRead_ok`; `Header.Set` and `Get`'s
@@ -10,8 +10,10 @@ here over Perennial's `io.ReadFull` and `bodyStreamRead_ok`; `Header.Set` and `G
 
 Soundness of the specs stated for any `HttpNet` (`Error_ok`, ...): their resources
 (`respWriter H`, `respReader H`) come only from `Serve` and `RoundTrip`, which need an address's
-registered protocol (`httpListenerAt`, `httpProtoAt`): a client and the server of one address
-agree on its protocol (the file header of `Boundary.lean`).
+registered protocol (`httpListenerAt`, `httpProtoAt`, both over the one `httpProtoAtG a P` the net
+extension's registry holds): a client and the server of one address agree on its protocol (the file
+header of `Boundary.lean`). (#84 S3, 2026-12-04) The registration is no longer assumed here: `reserve`
+and `register` are gone, `reserveAddr` is a theorem over `http_set_proto`.
 -/
 module
 
@@ -36,61 +38,48 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **Reservation** (D39a, 2026-10-23; D38c's registration, split): the right to fix an
-address's protocol (`httpProtoFree a`, once per address from program start) fixes it, before the
-address's listener exists: a client may then send to the address (`RoundTrip` needs
-`httpProtoAt`; before the listener is bound the connection is refused, an error the spec allows).
-True of a model with a global ghost map from addresses to saved protocols whose entry for `a` is
-set once, with the exclusive `httpProtoFree a`. (http-boundary-fix, 2026-11-14) Of a protocol
-that admits the server's own answers (`Proto.srvOk`): `RoundTrip`'s post promises the protocol's
-`resp` of whatever status it returns, which may be one Go's server made running no handler (`431`
-for headers over `MaxHeaderBytes`, `examples/premisefix/httpsrvstatus`).
+/-- **Reservation of an address** (a theorem over the net extension; #84 S3, 2026-12-04,
+`notes/net-http-multimachine-axioms.md` §1.1): the right to listen at `a` (`netAddrFree a`: the claim and `a` unset)
+gives `a`'s HTTP protocol `P` (`httpProtoAtG`, set by `http_set_proto` at a fresh registry of the net library) and the
+right to listen at `a` reserved for HTTP (`httpAddrFree`, what `net.Listen.specHttp` takes), of a protocol that
+admits the server's own answers and the names-only clients' requests.
 
-(2026-11-24) Of an address whose net protocols are net/http's (`httpAddrNet a`, `AddrNet.lean`; set from
-`netAddrFree a` by the theorem `httpAddrFree_set`): `RoundTrip`'s promise holds from the reservation on, whoever then
-answers at `a`, so nothing but net/http's server may answer there. Without it a program reserved `a`, never registered
-it, listened at `a` with `net.Listen` (`netAddrFree a`), set `a`'s net protocols to trivial ones from its `netAddrLeft a`
-(`addr_set_proto_tok`) and answered a raw `HTTP/1.1 200 OK`, a status the protocol excluded, which `RoundTrip`'s post
-(`roundTripperOk`) promised the client could not come (Go panics: `examples/axiomcx/httpreserve/`,
-`notes/axiom-review/http-reserve-addrproto.md`). With it `a`'s pending set is spent (no `netAddrLeft a`, so no
-protocols of the program's own at `a`). A raw program may still listen at `a` (`listen_au`) and accept and read
-connections to it, but its connections meet `a`'s protocols, the opaque `httpNetSrvP` and `httpNetCliP`: a raw
-acceptor or dialer at `a` can write nothing a client or server of `a` reads (only the empty write), and what a raw
-reader reads tells it nothing. -/
-axiom reserve (a : GoString) (P : Proto GF) (hP : P.srvOk) :
-  ⊢ httpAddrNet (hG := hG) a -∗ httpProtoFree (GF := GF) a ==∗ httpProtoAt a P ∗ httpProtoOwn a P
-
-/-- **Reservation of an address and its net protocols** (2026-11-24; a theorem over `reserve` and
-`httpAddrFree_set`): the right to listen at `a` and to fix its HTTP protocol give `a`'s protocol `P`, the right to
-listen at `a` reserved for HTTP (`httpAddrFree`, what `net.Listen.specHttp` takes) and the right to serve it with
-`P`. -/
-theorem reserveAddr (E : CoPset) (a : GoString) (P : Proto GF) (hP : P.srvOk) :
-    ⊢ netAddrFree (hG := hG) a -∗ httpProtoFree (GF := GF) a ={E}=∗
-      httpProtoAt a P ∗ httpAddrFree (hG := hG) a ∗ httpProtoOwn a P := by
-  iintro Ha Hf
-  imod httpAddrFree_set E a $$ Ha with Ha
-  icases httpAddrFree_net a $$ Ha with ⟨Ha, #Hn⟩
-  imod reserve a P hP $$ Hn Hf with ⟨#Hat, Ho⟩
+Until 2026-12-04 a theorem over the axiom `reserve` (D39a, 2026-10-23), which took the exclusive right
+`httpProtoFree a` (from program start, single-process only) and gave the opaque `httpProtoAt a P` and the right to
+serve `httpProtoOwn a P`, of an address whose net protocols were already net/http's (`httpAddrNet a`, since
+2026-11-24, `examples/axiomcx/httpreserve/`; of a protocol with `srvOk` since 2026-11-14,
+`examples/premisefix/httpsrvstatus`, and `namesOnlyOk` since 2026-12-03, `examples/axiomcx/renewhttpanyurl/`). The net
+extension's `addrUnset a` is already exclusive per address and global, so the registry now rides on it: those
+counterexamples fail at `http_set_proto`, which spends `a`'s pending set, and `httpProtoFree`, `reserve` and the
+opaque `httpProtoAtRaw`/`httpProtoOwn` are gone. -/
+theorem reserveAddr (E : CoPset) (a : GoString) (P : Proto GF) (hP : P.srvOk) (hN : P.namesOnlyOk) :
+    ⊢ netAddrFree (hG := hG) a ={E}=∗
+      httpProtoAtG (Gg := hG.goose_globalGS) a P ∗ httpAddrFree (hG := hG) a := by
+  iintro Hf
+  unfold netAddrFree
+  icases Hf with ⟨Hc, %hX, Hu⟩
+  haveI : HasExt Net.netExt := hX
+  imod Net.netProto_alloc (Gg := hG.goose_globalGS) E with ⟨%π, #Hreg⟩
+  imod http_set_proto (Gg := hG.goose_globalGS) (π := π) E a P hP hN $$ Hreg Hu with #Hp
   imodintro
-  iframe Hat Ha Ho
+  iunfold httpAddrFree
+  iframe Hc Hp
+  iunfold httpAddrNet
+  iexists P
+  iexact Hp
 
-/-- **Registration** (D38c, D39a): the address's listener, with the right to serve it with the
-address's reserved protocol, serves it with that protocol (the model: the claim on `a`'s requests,
-`addrClaim a`, held once, which `netListenerAt` carries; the protocol the ghost map's entry for `a`). The listener is
-`a`'s: `netListenerAt l a` ties the Go value `l` to the extension's listener open at `a` (`lisAt`, since 2026-11-24;
-before, a listener at another address could be registered as `a`'s: `examples/axiomcx/httpregfwd/`). The net token of
-`a` is not once: `listen_au` re-issues it to whoever holds `a`'s protocols.
-
-(2026-11-24, `http-register-addrleft`) Between it and the address's own net protocols: an address served by net/http
-speaks HTTP, so no program may both register `a` and give `a` net protocols of its own (until then a program
-listened at `a`, set `a`'s protocols from `netAddrLeft` to trivial ones, wrote raw bytes to `a`, and `Serve_ok`
-promised the handler `(H.proto a).req R` of a request the protocol excludes: `examples/axiomcx/httpaddrleft/`,
-`notes/axiom-review/http-register-addrleft.md`). From that day to the next fix `register` consumed `netAddrLeft a`;
-since `reserve` takes `a`'s net protocols as net/http's (`httpAddrNet a`, the same day,
-`notes/axiom-review/http-reserve-addrproto.md`), `httpProtoOwn a P` already says so, nothing gives `netAddrLeft a`
-for a reserved address (its pending set is spent), and `register` takes the listener alone. -/
-axiom register (l : GoInterface) (a : GoString) (P : Proto GF) :
-  ⊢ netListenerAt (GF := GF) l a -∗ httpProtoOwn a P ==∗ httpListenerAt l a P
+/-- **`reserveAddr`, for a client in this process** (#84 S3, 2026-12-04): with the address dialed directly
+(`proxyOk a`, a loopback literal of program start's), the client-side fact `httpProtoAt a P` too, derived from the
+one `httpProtoAtG a P` the reservation set. -/
+theorem reserveAddr_at (E : CoPset) (a : GoString) (P : Proto GF) (hP : P.srvOk) (hN : P.namesOnlyOk) :
+    ⊢ netAddrFree (hG := hG) a -∗ proxyOk (hG := hG) a ={E}=∗
+      httpProtoAt a P ∗ httpAddrFree (hG := hG) a ∗ httpProtoAtG (Gg := hG.goose_globalGS) a P := by
+  iintro Ha #Hx
+  imod reserveAddr E a P hP hN $$ Ha with ⟨#Hp, Ha⟩
+  imodintro
+  iframe Ha Hp
+  iunfold httpProtoAt
+  iframe Hp Hx
 
 /-- (rafthttp stage 6d, 2026-10-24: the examples' members serving their raft handler) `http.Serve`
 of a registered listener with a handler of its address's protocol (`Serve_spec`): it serves each
@@ -98,7 +87,8 @@ request on its own goroutine, lending it one of `httpProcSlots` copies of the ha
 and returns an error if it returns. It replaces D21 M5's `net/http.Serve` axiom (on the opaque
 `raftHandlerOf`): what that axiom asserted of rafthttp's handlers is now proved (`Transport.Handler`,
 `handlerOk`), and the deployment fact (the address served by its member's handler) is the
-registration's (`register`) and the directory's (`netOwner`). -/
+registration's (`httpListenerAt`, over `httpProtoAtG`; until 2026-12-04 the axiom `register`) and the directory's
+(`netOwner`). -/
 axiom Serve_ok (H : HttpNet GF) : Serve_spec H
 
 /-- A request body's `Read` (`bodyRead_spec`): Go's server body reader of a request's
@@ -111,6 +101,12 @@ client's reader yielded, `EOF` only where its stream ended (the file header's ph
 `Boundary.lean`). -/
 axiom bodyStreamRead_ok : bodyStreamRead_spec (GF := GF)
 
+
+/-- `http.MaxBytesReader` (`MaxBytesReader_spec`; #85 R4, approved by Upamanyu, #85 7400889674). -/
+axiom MaxBytesReader_ok : MaxBytesReader_spec (GF := GF)
+
+/-- A request body's `Close()` (`ReqBodyClose_spec`; #85 R4, approved by Upamanyu, #85 7400889674). -/
+axiom ReqBodyClose_ok : ReqBodyClose_spec (GF := GF)
 
 /-- `ResponseWriter.WriteHeader` of a final status (`respWriteHeader_spec`). -/
 axiom respWriteHeader_ok (H : HttpNet GF) : respWriteHeader_spec H
@@ -145,6 +141,11 @@ axiom RespClose_ok (H : HttpNet GF) : RespClose_spec H
 /-- (2026-10-23, stage 5e-3: the stream reader's `dial`) `http.NewRequest` (`NewRequest_spec`). -/
 axiom NewRequest_ok : NewRequest_spec (GF := GF)
 
+/-- (T1 of #85, 2026-12-04; approved, narrowed, by coordinator-E for Upamanyu, #85 7404301648, 7406929024)
+`c.Get(url)` of a client built exactly as etcd's `getClusterFromRemotePeers` builds it (`ClientGet_spec`'s docstring;
+evidence `examples/axiomcx/clientget/`, review `notes/axiom-review/http-clientget.md`). -/
+axiom ClientGet_ok (H : HttpNet GF) : ClientGet_spec H
+
 /-- (stage 5e-3) `url.URL.String` of a plain URL (`URLString_spec`). -/
 axiom URLString_ok : URLString_spec (GF := GF)
 
@@ -175,6 +176,11 @@ axiom NewServeMux_ok : NewServeMux_spec (GF := GF)
 
 /-- (stage 6c) `m.Handle(pat, h)` of a pattern not yet registered (`Handle_spec`). -/
 axiom Handle_ok : Handle_spec (GF := GF)
+
+/-- (#85 R4, approved by Upamanyu, #85 7400889674: `etcdhttp.newPeerHandler`) `m.HandleFunc(pat, f)` of a
+non-nil function at a literal pattern not yet registered (`HandleFunc_spec`;
+`notes/axiom-review/http-handlefunc.md`). -/
+axiom HandleFunc_ok : HandleFunc_spec (GF := GF)
 
 /-- (stage 6c) a built mux's dispatch (`mux_handlerOk_spec`). -/
 axiom mux_handlerOk_ok (H : HttpNet GF) : mux_handlerOk_spec H

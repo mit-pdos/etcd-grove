@@ -133,11 +133,6 @@ theorem cov_dle {rc : RecG} {κ : Nat} {q i : w32} {D D' : Deps} {w : Fin nR} {e
 theorem sameRow_dle {q i : w32} {D D' : Deps} (hD : DLe D D') (h : SameRow q i D) :
     SameRow q i D' := Int.le_trans h (hD _)
 
-theorem wp2_dle {rc : RecG} {κ : Nat} {q i : w32} {D D' : Deps} (hD : DLe D D')
-    (h : Wp2 rc κ q i D) : Wp2 rc κ q i D' := by
-  obtain ⟨w1, w2, e, h12, c1, c2, he⟩ := h
-  exact ⟨w1, w2, e, h12, cov_dle hD c1, cov_dle hD c2, he⟩
-
 /-! ## New coverage -/
 
 /-- Replica `a`, whose table (in the state before the step) is below `D` on the rows other than

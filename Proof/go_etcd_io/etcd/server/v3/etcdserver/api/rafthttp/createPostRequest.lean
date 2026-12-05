@@ -49,7 +49,7 @@ theorem rafthttp.createPostRequest.wp_proof
   (try wp_auto)
   -- the headers
   iunfold http.reqOwn at Hreq
-  icases Hreq with ⟨%hm, #Hhf, Hhm, Hrest⟩
+  icases Hreq with ⟨%hm, #Hhf, Hhm, Hrest, %Hcan0⟩
   ihave #Htpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
   ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
@@ -60,7 +60,9 @@ theorem rafthttp.createPostRequest.wp_proof
       globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
       (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
         globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8)) $$ []
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
+      (∃ v5 : github_com.Masterminds.semver.v3.Version,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5)) $$ []
   · iapply isPkgInit_access $$ Hpver
   icases Hvi with ⟨#HVer, -, #HMCV, -⟩
   wp_apply (hSet _ hm _ _ _) $$ [Hhm] as Hhm
@@ -78,7 +80,7 @@ theorem rafthttp.createPostRequest.wp_proof
   wp_apply (hSet _ hm _ _ _) $$ [Hhm] as Hhm
   · iframe; iframe #
   (try wp_auto)
-  wp_apply (hIDStringPtr cid_ptr (DFrac.own 1) cid) $$ [cid] as %cs ⟨cid, -⟩
+  wp_apply (hIDStringPtr cid_ptr (DFrac.own 1) cid) $$ [cid] as %cs ⟨cid, %Hcs⟩
   · iframe; try iframe #
   (try wp_auto)
   wp_apply (hSet _ hm _ _ _) $$ [Hhm] as Hhm
@@ -89,28 +91,38 @@ theorem rafthttp.createPostRequest.wp_proof
   · iunfold http.reqOwn
     iexists hm
     iframe; iframe #
-    iunfold http.reqRest at Hrest
-    iunfold http.reqRest
-    iexact Hrest
+    isplitl [Hrest]
+    · iunfold http.reqRest at Hrest
+      iunfold http.reqRest
+      iexact Hrest
+    · ipureintro
+      repeat' first | exact http.hdrsCanon_nil | refine http.hdrsCanon_hdrSet _ _ _ ?_ (by decide)
   wp_apply (hSetPeer req _ urls uvs Hfit) $$ [Hreq] as ⟨%hs, %Hhs, %Hpu, %Hidem, Hreq⟩
   · iframe; iframe #
   (try wp_auto)
   iapply HΦ
   iexists hs
   iframe Hreq Hstr
-  ipureintro
-  refine ⟨?_, Hpu, ?_⟩
-  rotate_left
-  · apply Hidem
+  isplitr
+  · ipureintro
+    refine ⟨?_, Hpu, ?_⟩
+    rotate_left
+    · apply Hidem
+      simp only
+      repeat (first
+        | exact http.noIdemKey_nil
+        | apply http.noIdemKey_hdrSet _ _ _ _ (by decide) (by decide))
+    rw [Hhs _ (by decide)]
     simp only
-    repeat (first
-      | exact http.noIdemKey_nil
-      | apply http.noIdemKey_hdrSet _ _ _ _ (by decide) (by decide))
-  rw [Hhs _ (by decide)]
-  simp only
-  rw [http.hdrGet_hdrSet_ne _ _ _ _ (by decide), http.hdrGet_hdrSet_ne _ _ _ _ (by decide),
-    http.hdrGet_hdrSet_ne _ _ _ _ (by decide), http.hdrGet_hdrSet_eq]
-  exact Hfs
+    rw [http.hdrGet_hdrSet_ne _ _ _ _ (by decide), http.hdrGet_hdrSet_ne _ _ _ _ (by decide),
+      http.hdrGet_hdrSet_ne _ _ _ _ (by decide), http.hdrGet_hdrSet_eq]
+    exact Hfs
+  · -- (renewhttp-fix, 2026-12-03) `X-Etcd-Cluster-ID`, the last `Set`
+    ipureintro
+    rw [Hhs _ (by decide)]
+    simp only
+    rw [http.hdrGet_hdrSet_eq]
+    exact Hcs
 
 end proof
 

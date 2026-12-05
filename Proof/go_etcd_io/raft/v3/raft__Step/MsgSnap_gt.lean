@@ -162,6 +162,7 @@ theorem wp_Step_MsgSnap_gt {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG
     refine StepCDS.trans_frame Hcf ⟨by simp [becomeFollower, resetTo, resetTo0],
       by simp [becomeFollower, resetTo, resetTo0], fun h => by simp [becomeFollower] at h⟩
       (by rw [e]; exact ⟨rfl, rfl⟩) ?_
+      (fun hb => ⟨by simp [becomeFollower], by simpa [becomeFollower, resetTo, resetTo0] using hb.2⟩)
     exact stepCDS_handle_snap c id _ _ m sv scfg s1
       (adopt_follower _ m.From' rfl rfl) rfl (by simp [becomeFollower]) rfl Hto
       (by simp [toPState, becomeFollower, resetTo, resetTo0]) Hfid Hhs

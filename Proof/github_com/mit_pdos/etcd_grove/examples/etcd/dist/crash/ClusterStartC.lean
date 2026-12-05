@@ -52,7 +52,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 token at the bootstrap log `boot` (`nodeBootG`, from the start's slice): a first start's leftovers after a crash
 need it again (`memberCrash.memberSlotIds`). -/
 def memberDistFacts (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : IProp GF :=
-  iprop(peerAddrFactsAt c.γ (cmsD d) ∗
+  iprop(peerAddrFactsAt c.net (dirD d) c.γ (cmsD d) ∗
     etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)) ∗
     nodeBootG c.γ.cl srvClusterN (distPs d) (distCtxs d) (d.ids.getD i (W64 0)) (LogEntry.toEntries boot 0))
 

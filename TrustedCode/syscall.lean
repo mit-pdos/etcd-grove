@@ -5,7 +5,7 @@ Trusted code of `syscall` (namespace of the generated package; project bboltfs o
 one operation of the Linux file extension of `GooseLang.Ext.Fs.Impl` (`Fs.fsExt`), or one call's two
 steps; `runtime_envs`, a linkname into the runtime with no Go body, a primitive; and `Exit`, a
 body-less declaration the runtime provides (zap-z2, 2026-11-23); and `envGet`, the environment
-primitive `Getenv`'s model reads (env80, 2026-12-02). linux/amd64.
+primitive `Getenv`'s model reads, the extension's `Getenv` (#80). linux/amd64.
 
 Until 2026-11-24 (Go-model overlays S5, perennial#692) this file held hand-written GooseLang models
 of `Fdatasync`, `Flock`, `Fallocate`, `FcntlFlock`, `Errno.Error` and `init.0`;
@@ -155,12 +155,12 @@ def Exit.impl : val :=
     AngelicExit #()
 
 /-- `envGet(key string) string` (an addition of the Go model, `models/syscall/stubs.go`, whose Go
-body is for gc builds only; env80, 2026-12-02, as Perennial's `TrustedCode/syscall.lean` since
-`3d7ac3016`): the value of `key` in the environment the process was launched with, the GooseLang
-step `GetEnv` (`state.env key`: for a real process the value Go's `Getenv` reads, Perennial's
-`Lang.lean`; evidence `goose/model/runtime/env_test.go`). -/
-def envGet.impl : val :=
-  λ: "key", GetEnv "key"
+body is for gc builds only): the value of `key` in the environment the process was launched with,
+the extension's `Getenv` (`OsState.env key`: for a real process the value Go's `Getenv` reads,
+`GooseLang/Ext/Fs/Impl.lean`; `examples/osfs/semantics/env_getenv.go`). #80, 2026-12-04: until then
+the core GooseLang step `GetEnv` (`state.env`, Perennial `3d7ac3016`). -/
+noncomputable def envGet.impl : val :=
+  λ: "key", ExternalOp Fs.fsExt.name "Getenv" "key"
 
 end code
 end syscall

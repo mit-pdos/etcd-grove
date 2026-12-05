@@ -62,7 +62,9 @@ abbrev StartCluster.spec : Prop :=
   -- (2026-11-03, the whole-`bootOk` review, A) the write budget `bootstrap`'s own write-backs leave
   N + 7 + bootWB ≤ backend.wbInit →
   authRecordsFit → apply.backendUnderQuota → grpcRepliesFit →
-  storage.diskOk → v3rpc.ServerMethodSets →
+  storage.diskOk →
+  -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
+  net.http.godebugHttpmuxgo121 ≠ go!"1" → v3rpc.ServerMethodSets →
   -- (lease-mono3) the lease mode: the subsystem's premise at it, (step 2) in the revocable mode the
   -- members' ids apart (see the file header), and the lease reads' deployment premise in a mode
   -- that grants leases

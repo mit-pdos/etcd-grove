@@ -17,6 +17,109 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### Soundness: a field address through a nil pointer does not panic (2026-12-05, #85 leasehttp; worker-b57933be)
+
+- **Gap (unsound).** `go.structFieldRef_step` (`Perennial/Golang/Defn/PostLang.lean:424`, its own FIXME) steps
+  `StructFieldRef t f #l` to `#(structFieldRef V f l)` at every `l`, `null` included. Go panics: with
+  `var p *struct{ A, B int64 }`, all three of these give `runtime error: invalid memory address or nil pointer
+  dereference` (go1.27.3, recovered):
+  - `&p.A` (offset 0 included);
+  - `&p.B`;
+  - `p.B`.
+
+  The model continues where Go panics. The load that follows is stuck, since no points-to is at that address.
+- **Who needs it.** `leasehttp.leaseHandler.ServeHTTP.wp_proof` (`leaseHandler__ServeHTTP.lean`, the `c.ttlReq = none`
+  case; `nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`): a `/leases/internal` body without its
+  `LeaseTimeToLiveRequest` dereferences the nil field. With the panic modelled, `net/http`'s recover
+  (`http.handlerDone`'s `v.isPanic`) closes the case with no premise. A `raftProto` premise was ruled out: the only
+  sender, `TimeToLiveHTTP`, is names-only (coordinator-E, #85 7430828538).
+- **Workaround.** None: the case is a `sorry`, and the handler stays unlinked.
+- **Proposed change** (#85 7430849203; Perennial's `fix-semantics`, the sibling of its Case 16):
+  `⟦StructFieldRef t f, #l⟧ ⤳[under] (if #l = #null then Panic "nil pointer dereference" else #(structFieldRef V f l))`.
+  - Mitigations, proof side only: `iStructNamed` keeps `⌜l ≠ null⌝`, and the field-address step discharges the
+    guard from the context.
+  - The cost to existing proofs (field accesses on split structs) is being measured by a prototype and a VM build
+    before any decision.
+  - It does not give the law of the entry below (a field address of a non-nil base is non-nil): the guard says
+    nothing of `structFieldRef`'s value at a non-nil base.
+- **Status.** Prototype and measurement approved, steps 1–3 (coordinator-E, #85 7430857462). Whether to land is
+  Upamanyu's decision.
+
+### A field address of a non-nil struct pointer is non-nil (2026-12-04, msm-noax)
+
+- **Limitation.** `structFieldRef` (`Golang/Defn/PostLang.lean`) is opaque with no law about `null`, so a struct
+  whose embedded structs were split into leaf fields cannot be put back together: `typedPointsto_combine` at
+  `structFieldRef T f l` needs `structFieldRef T f l ≠ null`, which no lemma gives from `l ≠ null` (the
+  `structFieldRef_step` FIXME: computing the address of a nil base panics in Go, so such an address is never
+  nil). Only plain layouts have `structFieldRef_offset`.
+- **Who needs it.** `schema.membershipBackend.MustSaveMemberToBackend.wp_proof` (msm-noax): `json.Marshal(m)`
+  (`encoding.json.MarshalMemberPtr.spec`) takes the member's record whole, and `membership.memberAt` holds its
+  leaf fields under the embedded `RaftAttributes`/`Attributes`.
+- **Workaround.** `membership.memberAt`'s last pure conjunct holds `mRaftAttrAddr m ≠ null ∧ mAttrAddr m ≠ null`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/Defs.lean`), from the record's points-to where a
+  member is made (`typedPointsto_not_null` before `iStructNamed`); ledger 2026-12-04 (msm-noax), coordinator-E
+  #50 7426982427. Drop the conjunct once the lemma exists.
+- **Proposed change.** A law of `GoSemanticsFunctions` (or a theorem from the semantics, if it can be derived):
+  `l ≠ null → structFieldRef V f l ≠ null`, for every struct type and field; with it `typedPointsto_combine`
+  of a nested struct needs only the outer pointer's non-nil-ness (a `typedPointsto_combine_field` helper).
+- **Status.** Proposed, not started.
+
+### `io.ReadAll`'s spec asks more of the reader than Go does (2026-12-04, #85 leasehttp)
+
+- **Limitation.** `io.ReadAll.spec` takes `io.readerOk`, whose `Read` leaves the bytes of `p` past `n`
+  unchanged. Go's `io.Reader` allows them to be scratch (`io/io.go`, "may use all of p as scratch space"),
+  and `http.MaxBytesReader`'s reader writes one past its limit (`notes/axiom-review/http-maxbytes.md`,
+  `examples/axiomcx/maxbytes`). Perennial already has the contract (`io.readerOkOut io.scratchOut`),
+  but no `ReadAll` spec over it.
+- **Workaround.** `Spec/io/ReadAllScratch.lean`, `Proof/io/ReadAllScratch.lean`: Perennial's proof of
+  `ReadAll` copied, with `Read`'s buffer as `scratchOut` says (`ReadAll` keeps only the delivered prefix).
+- **Proposed change.** State `io.ReadAll.spec` over `io.readerOkOut io.scratchOut` (any `io.readerOk`
+  reader meets it: `readerOkOut_of_readerOk`, `readerOkOut_mono`, `keepOut_scratchOut`); or add it beside
+  the current spec and derive the latter.
+### `reflect` cannot allocate or assign: `New`, `Zero`, `Value.Set`, slice growth (2026-12-04, #50, B3/T2)
+### reflect: `Value.Set` of an unnamed slice type; a model of `Value.Addr` (2026-12-04, json-model-lean, json-routes)
+### A thread token without its top level, and a shared-adder leveled join (2026-12-04, grpc F4, helper f4i)
+
+- **Limitation.** Perennial's leveled join (`sync.tokJoinL`) has one exclusive adder (`ownAdder`) and its started
+  level fixed at 0; `GooseLang/Threads.lean` splits a thread token from the bottom (`threadTok_level0`,
+  `threadTokFrom_succ`) but not from the top. grpc's `Server.handlersWG` is added to by every connection's
+  `serveStreams` concurrently, and each live handler goroutine's unit must be backed by a level that every `T`
+  has and that is not level 0 (which etcd's runs use as their own): the top level `T - 1`.
+- **Workaround.** `Proof/google_golang_org/grpc/ThreadTokTop.lean` (`levelsToks_snoc`, `threadTokBelowTop`,
+  `threadTok_top`) and `InvGrpcHandlersWG.lean` (the shared-adder join `EtcdGrove.hwg`: started level `s`, pending
+  level `p`, no `Wait`; its specs proved from `WaitGroup`'s), owned by grpc's server.
+- **Proposed change.** `threadTokBelowTop`/`threadTok_top` and `levelsToks_snoc` in `GooseLang/Threads.lean`;
+  a `sync.tokJoinSL` beside `tokJoinL` (shared adders, started level a parameter). Not needed to land F4.
+- **Status.** Proposed; not started.
+
+### reflect: `Value.IsNil` and `Value.Interface` of an addressable pointer; a model of `Value.Addr` (2026-12-04, json-model-lean)
+
+- **Limitation.** (1) The element dispatch's slice route (`unmarshalSlice`, `notes/json-model.md`) calls
+  `sv.Set(reflect.Zero(sv.Type()))` (for `null`) and `sv.Set(reflect.MakeSlice(sv.Type(), 0, 0))` (for `[]`)
+  on `sv` of an unnamed slice type (`[]*Member`, etcd's `getClusterFromRemotePeers`). Perennial's `Value.Set`
+  spec (and `assignTo`'s, `directlyAssignable`'s, `tokIdent`'s under it, `4dcb86039`) holds only for a type
+  `go.identByName` holds of (a defined type or a pointer to one); the model's `tokIdent` (`type.go`) also takes
+  an unnamed pointer, slice or array type whose element it takes (`[]*Member`: yes), but no spec says so.
+  (2) `Value.Addr` is still `gomodel.Stuck()`, so an element `T` of a `*[]T` cannot be decoded at its own address.
+  (Done: `Value.IsNil` and `Value.Interface` of an addressable pointer `Value`, Perennial `reflect-indir-ptr`,
+  `4dcb86039`, the pin since json-routes 2026-12-04: the pointer route `unmarshalPtr` is proved over them.)
+- **Workaround.** (1) The slice route is not stated yet (`notes/json-model.md`, status). (2) A `*[]T` of values is
+  not decoded by the dispatch (decoding at a copy differs from Go: `notes/axiom-review/json-model-2026-12-04.md`, CX2).
+- **Proposed change.** (1) `tokIdent`'s spec for its recursive case (an unnamed pointer, slice or array type
+  whose element `tokIdent` takes), carried to `directlyAssignable`, `assignTo` and `Set` (a predicate
+  `tokIdentL t` in place of `identByName t`). (2) `Value.Addr` for an addressable `Value`.
+- **Status.** Open (to propose on a branch off Perennial's `lean`).
+### Goose: a struct field named as its own type fails to compile (2026-12-03, bbolt-netscw)
+
+- **Limitation.** A struct with a field whose name is the name of its type (`type Entry struct { Path []string;
+  Pair Pair }`) translates to Lean that does not compile: the field's projection `Pair'` shadows the type `Pair'`
+  in `Entry.TypeAssumptions` (`type expected, got (Pair' : Entry → netscw.Pair')`), and the rest of the package's
+  assumptions fail after it.
+- **Workaround.** `examples/bbolt/netscw`'s field is named `Item`.
+- **Proposed change.** goose names a type inside its own package's declarations unambiguously (qualified), so a
+  field of the same name does not capture it.
+- **Status.** Open.
+
 ### `math/bits.Len`'s spec leaves `Len(0)` free (2026-12-03, grpc-mem, helper mb)
 
 - **Limitation.** `math.bits.Len.spec`/`Len64.spec` say `uint.Z x < 2^l ∧ (x = 0 ∨ 2^l ≤ 2x)` (and `l ≤ 64`), so
@@ -54,6 +157,9 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Proposed change.** `wp_slice_make3` (and `make2`) add `⌜sl ≠ slice.nil⌝` to the post (true in both
   cases: capacity 0 by `GoPrealloc`, positive by the allocation), and `wp_slice_append` adds
   `⌜sl ≠ slice.nil → s' ≠ slice.nil⌝`.
+- **Second user** (2026-12-04, recover-b3 B3). `memberAt`'s `peerNil ↔ pu = nil` needs `URLs.StringSlice`'s and
+  `jdec_S_string`'s `make` results non-nil: `Proof/SliceMakeNN.lean`, local copies `wp_slice_make3_nn`,
+  `wp_slice_make2_nn` of the two specs with the proposed post (proved from `wp_slice_make3`'s body).
 - **Status.** Open.
 
 ### A field load's `TypeRepr` through an axiomatized field's `sorry` (2026-12-02, quepaxa-recvown)
@@ -2588,6 +2694,36 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ## Landed
 
+### reflect: specs of `Value.Cap`, `Value.Grow`, `MakeSlice` (2026-12-04, json-model)
+
+- **Limitation.** The element dispatch's slice route calls `Value.Cap`, `Value.Grow` and `MakeSlice(t, 0, 0)`,
+  which `reflect-new-set` modelled without specs.
+- **Status.** Landed: Perennial `reflect-cap-grow` @ `ce844c5f4` (#8 7408849674): `reflect.Value.wp_Cap`,
+  `wp_Grow`, `reflect.wp_MakeSlice`; the pin is `ce844c5f4` since json-model-lean (2026-12-04). `Value.Addr`:
+  the open entry above.
+
+### `reflect` cannot allocate or assign: `New`, `Zero`, `Value.Set`, slice growth (2026-12-04, #50, B3/T2)
+
+- **Limitation.** Perennial's `reflect` model (the Go model overlay over `internal/reflectcore`, pin
+  `c01dcf33b`) proves `ValueOf`/`Kind`/`IsNil`/`Elem`/`Interface`, but has no `reflect.New`, `Zero`,
+  `Value.Set` or a way to grow a slice (`Append`/`MakeSlice`/`SetLen`), and `reflectcore`'s versions of
+  them panic in a real Go build, so no difference test can run on them. A reflection-based decoder
+  cannot allocate through a nil `**T`, nor append decoded elements to a `*[]*T` (an empty slice has no
+  element to dispatch on): `models/json`'s `Unmarshal` into `**T` (B3, `Recover`) and `*[]*T` (T2,
+  `isMemberBootstrapped`).
+- **Workaround.** None taken: the generator workaround (`JSONModelUnmarshalPtr`) was rejected, so the
+  model changes once (#50, 7404355989). `Recover` and `isMemberBootstrapped` wait on it.
+- **Proposed change.** Model `reflect.New`, `Zero`, `Value.Set` and slice growth over `reflectcore`,
+  general for any reflection-based decoder (not shaped by json): exactly Go's behaviour on the supported
+  types, stuck (never a wrong value) outside them; Go tests against real `reflect`, a semantics
+  witness, Lean specs and proofs, `/review-trusted`; land request on #8 (nobody lands it themselves).
+  Then `models/json`'s `**T`/`*[]*T` dispatch on top of the pin bump. Decided in
+  https://github.com/mit-pdos/etcd-grove/issues/50#issuecomment-7404355989 (on 7404346084, item 3).
+- **Status.** Landed: Perennial `reflect-new-set`, merged into `lean` at `a399ff585` (2026-12-04); pinned since
+  json-model-lean (`ce844c5f4`). Proved: `New`, `Zero`, `Value.Set` (identical `go.identByName` types), `Value.{Len,Index,SetLen}` on
+  slices, the six reflectcore slice stubs; `Append`, `MakeSlice`, `Grow`, `Cap` modelled and difference-tested, no specs yet.
+
+
 ### No `^` (bitwise complement) on an untyped integer constant (landed `547c21084`, pin `grpc-pin-ucomp/2026-12-03`; found 2026-12-03, grpc-mem, helper mb)
 
 - **Limitation.** Goose translates `^c` on an untyped constant as `GoUnOp GoComplement go.untypedInt #c`, and
@@ -5035,7 +5171,8 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `String()` values, `[]byte`. Verified call sites outside it: `%p` (etcd `Client.dial`, bbolt `Options.String`),
   `%t` (bbolt `Options.String`), `%.2X` (otel `propagation`'s init), `%q` (k8s `NewNotFound`, `NewAlreadyExists`,
   `NewConflict`, `conditionsToAppliedErroredUnevaluated`, `field.ErrorType.String`; net/http
-  `modelReadMIMEHeader`), `%#v` (k8s `field.Error.ErrorBody`), a method-less named string `%v` (k8s
+  `modelReadMIMEHeader`; grpc's `Server.handleMalformedMethodName`, `%q` of a string, #81 stage B5,
+  2026-12-04: the caller needs only some string), `%#v` (k8s `field.Error.ErrorBody`), a method-less named string `%v` (k8s
   `Preconditions.Check`'s `types.UID`).
 - **Also missing.** Bridge lemmas from the trusted model's premise `fmt.argOk` (method-set facts and
   `stringMethodSpec`) to `fmt.isArg … (.method _)`: written here (`Proof/fmt/SprintfPure.lean`:
@@ -5401,3 +5538,73 @@ Perennial's `GooseLang/NotCrashed.lean` beside `wp_atomic_nc`.
   - an import's `wp_initialize'_lb` preserves the entries of the packages it does not reach, and returns its own
     entry `true`.
   Then an importer's initializer (grpc's) can freeze a registry its imports filled.
+
+## The process environment out of core GooseLang (2026-12-04, #80; Perennial branch `issue80-env-out-of-core`, `e50b44ef2`)
+
+- **What.** Removes the core `state.env`, `GetEnvOp`/`GetEnvS`, `Crash.env`, `goose_env`/`goEnv`, `wp_GetEnv` and the
+  adequacy theorems' `goose_env = σ.env` (the core half of `3d7ac3016`, reverted); `syscall.envGet.impl` becomes
+  `ExternalOp "os" "Getenv"`, stuck without an extension named `os` (etcd-grove's `fsExt` provides it). Docstring of
+  `crypto.fips140.godebugFips140`: why it stays opaque (GODEBUG combines the binary's default with the launch
+  environment, which lives in an OS extension).
+- **Cost in Perennial.** The specs and proofs of `syscall.envGet`, `syscall.Getenv` and `os.Getenv` (and their linked
+  results) are deleted: in Perennial the `syscall.Getenv` Go model and `os.Getenv` go from proved to translated-only.
+  Why: `envGet` is an extension operation Perennial cannot prove a spec of, and Perennial's `etc/gen-link.py` has no
+  notion of a callee spec without a result there (a parametric `envGet.spec` would need a special case for this one
+  stub); nothing in Perennial used them, and etcd-grove proves its own copies over `fsExt` (coordinator-E's OK,
+  #80 7402175805).
+- **Needed by.** Upamanyu's ruling (#80): the environment is OS-specific, not core. etcd-grove side: `notes/decisions.md`,
+  "The process environment is the Linux extension's state".
+
+## A slice's new capacity is zero: `make3`, `append`, `sliceGrow`, `Value.Grow` (2026-12-04, json-slice)
+
+**Needed by** the encoding/json model's slice route (`unmarshalSlice`, `Unmarshal.spec.3`, posted on
+#85 7411780165): into a nil `*[]*T` it calls `sv.Grow(1)` at the capacity, then `sv.SetLen(sv.Cap())`,
+and decodes element `n` through `unmarshalPtr(sv.Index(n), …)`, which decodes INTO the element if it is
+a non-nil pointer. The spec says each element is a fresh `T`; that needs every element in the grown
+capacity to be nil. Go zeroes it (`growslice` allocates zeroed memory for pointer types), and so does
+Perennial's semantics (`append_slice`'s growth branch is `make3 new_len new_cap`), but no spec says so:
+
+- `wp_slice_make3`'s post has `ownSliceCap V sl` (the capacity past `len` with arbitrary values),
+  where the semantics gives zeros;
+- `wp_slice_append` likewise for the capacity of the new array when `append` grows;
+- `internal.reflectcore.sliceGrow` (`append(s[:cap(s)], make(n-(cap-len))...)[:len]`) and so
+  `SliceGrow`, `reflect.Value.grow`, `reflect.Value.Grow` return `ownSliceCap V s'` only.
+
+So after `Grow(1)` and `SetLen(cap)` the elements past the first are unknown pointers, and the route's
+spec is unprovable at `fce958def`. **The general fix** (a Perennial change on its own, not shaped by
+this proof): a capacity predicate with known contents, `ownSliceCapVals V s vs dq` (`ownSliceCap` is
+`∃ vs`), and posts that give `List.replicate _ (zero_val V)` where the semantics allocates (`make3`;
+`append`'s growth branch; `sliceGrow`'s new part, the old capacity region keeping its values;
+`Value.Grow` when `len + n > cap`). Status: not started; no workaround here (an axiom would be
+trust; the spec cannot be weakened to stale elements without losing what both callers need).
+
+Status (2026-12-04, js2): **done** as Perennial `slice-cap-zero` (`e52e4905b`, queued to land): the
+predicates `ownSliceCapZero V s dq` and `ownSliceCapZeroFrom V s k dq` (`Golang/Theory/Slice.lean`),
+`make3`/`MakeSlice` give the former, `Value.Grow` the latter from the old capacity on. The pin is at it
+on `json-slice/2026-12-04`; the only break here was a name clash (bbolt's `slice_prefix_len`, renamed
+`bbolt_slice_prefix_len`).
+
+## `io.ReadAll` over a reader that fails: a spec with no `Read` from the failed state (2026-12-05, #85 hashkv3)
+
+**Needed by** `http.ReadAll_ok` (`Proof/net/http/Axioms.lean`), the trust-boundary `io.ReadAll` of a request body.
+Since the body reader has a failed state with no `Read` triple (`http.bodyFailed`, coordinator-E #85 7426660907;
+`notes/axiom-review/http-bodyread-failed.md`), `ReadAll_spec` takes `prefixReaderOk rd Src Fail B e`, whose `Read`
+leaves `Fail` after an error other than `EOF`. Perennial's proved `io.ReadAll.spec` takes `io.readerOk`, a `Read`
+triple from every state the reader reaches, so `ReadAll_spec` is no longer an instance of it (it was, modulo
+`ptrTyped` and the `2^60` bound, `notes/axiom-review/http-readall-src.md`). True of Go regardless: `io.ReadAll`
+(`io/io.go:709-750`) returns at the first error.
+
+**The general fix** (a Perennial change on its own): a reader contract "up to the first error" in `Proof/io/Reader.lean`
+(this repository's `http.readerOkUntil Out ri S F E`: `io.readerOkOut`'s triple from `S`, an error leaving `F`), with
+`io.readerOkOut ⊢ readerOkUntil` at `F := S`, and `io.ReadAll.spec` (and `io.ReadFull`, `io.Copy`, which also stop at
+an error) proved over it, giving back `F` on an error. With it, and the request body's missing length bound (the
+`2^60` premise), `http.ReadAll_ok` would be proved.
+
+## `threadPool.giveBackL` for a copy under a later (2026-12-05, #85 h37)
+
+**Needed by** `etcdhttp.peerLend_*` (`Proof/.../etcdhttp/PeerLend.lean`): a peer request borrows the gRPC run pool's
+item (`threadPool.borrowL`, which gives `▷ R`) and, the item not being timeless, keeps the parts it does not use
+under that later until the give-back; `giveBackL` takes `R`. Worked around locally by `etcdhttp.giveBackL_later`
+(`isThreadPoolL N l γ R ∗ ownThreadLoan γ ∗ ▷ R ⊢ |={E}=> levelTok l`, `giveBackL`'s proof: the invariant keeps its
+copies under its later anyway). **The general fix**: that lemma in `Perennial/Proof/ThreadPool.lean` beside
+`giveBackL` (and the same for `giveBack`, `giveBackC`), `giveBackL` a corollary.

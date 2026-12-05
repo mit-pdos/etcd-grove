@@ -592,6 +592,29 @@ theorem confAt_keep_impl (γ : Cluster) (c0 : Membership) (g : GName) (hm : Mode
     (hfold a l1 M1 (DecCompat.sub_left M1 M2) Hc1 (by omega) hk1 hf1)
     (hfold b l2 M2 (DecCompat.sub_right Hcp) Hc2 hb hk2 hf2)
 
+/-- (2026-12-04, raft boot-pending, session bp7) **The membership at `b` is the decided fold** of the
+committed log's first `b` entries, over decisions recorded. -/
+theorem confAt_fold_impl (γ : Cluster) (c0 : Membership) (g : GName) (hm : ModeDec γ c0 g)
+    (ds : List EntryM) (b : Nat) (m : Membership) (hb : b ≤ ds.length) :
+    isCommittedLogLb (GF := GF) γ (strip ds) ∗ confAtU γ b m ⊢
+      ∃ M : DecMap, decLb γ.raft M ∗
+        ⌜cfgFold (effDec noDec M) (stOf c0) (ds.take b) = some (stOf m)⌝ := by
+  unfold confAtU
+  iintro ⟨#Hl, ⟨%l1, %M1, #H1, #D1, %P1⟩⟩
+  icases isCommittedLogLb_agree_impl γ (strip ds) l1 $$ [Hl H1] with %Hc1
+  · iframe Hl H1
+  iexists M1
+  iframe D1
+  ipureintro
+  obtain ⟨hk1, c1, g1, hm1, hf1⟩ := P1
+  obtain ⟨e1, -⟩ := hm1.uniq hm
+  rw [e1] at hf1
+  have hsl : (strip ds).length = ds.length := strip_length ds
+  rw [cfgFold_decs M1 c0 hm.valid]
+  have e : strip (ds.take b) = (strip ds).take b := by unfold strip; rw [List.map_take]
+  rw [e, take_eq_of_cmp (strip ds) l1 b Hc1 (by omega) hk1, hf1]
+  rfl
+
 /-! ## Snapshots -/
 
 theorem snapMade_elem_impl (γ : Cluster) (S : List SnapRec) (s : SnapRec) :

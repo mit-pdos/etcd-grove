@@ -71,11 +71,11 @@ theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
   intro L L' V' hL hL'
   have he := hF0e L L' V' hL hL'
   have hNT' := hNT L'
-  obtain ⟨fl, lc, ev, nh, gs, th, cr⟩ := L
-  obtain ⟨fl', lc', ev', nh', gs', th', cr'⟩ := L'
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
   simp only at hL hL'
   subst hL hL'
-  letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
   iintro Hk Hlc #Hcr Hrest Hic #Hosi
   iunfold memberKeepF0 at Hk
   icases Hk with ⟨#Hcf, Hlc2, %r, %γd, %Sr, %kr, %s, %e, %hkr, #Hids, Hk⟩
@@ -98,7 +98,7 @@ theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
   have hS : Sf = ext := Hf.sem_eq.symm.trans has.sem_eq
   subst hS
   -- the areas' leftovers at the new generation
-  imod memberAreas_crashLeft (G := G) ⟨fl, lc', ev, nh, gs, th, cr⟩ ⟨fl', lc', ev', nh', gs', th', cr'⟩
+  imod memberAreas_crashLeft (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
     ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ blank
     cfg.DataDir' hNT' ⟨hdir, hin, hcl, hsio⟩ Q hQ V' hr hrb walSrvMr_encState_lt ⊤
     CoPset.subseteq_top CoPset.subseteq_top $$ Hwk Hrow Hdk Hcr Hosi Hrest
@@ -118,10 +118,10 @@ theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
     iexact Hc
   -- raft's vacancy back
   -- `crashed`'s instance is the old generation's (`memberFirstCrash.law`'s `hC`)
-  letI : CrashGS GF := (⟨fl, lc', ev, nh, gs, th, cr⟩ : GooseLocalGS GF).goose_crashGS
+  letI : CrashGS GF := (⟨fl, lc', nh, gs, th, cr⟩ : GooseLocalGS GF).goose_crashGS
   imod nodeCrash C.γ.cl srvClusterN id x ⊤ CoPset.subseteq_top $$ Hcl Hcr Htok with Hvac
   -- the prefix's invariant at the new generation
-  imod (idPfxInv_crash (Gg := G) ⟨fl, lc', ev, nh, gs, th, cr⟩ ⟨fl', lc', ev', nh', gs', th', cr'⟩
+  imod (idPfxInv_crash (Gg := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
       (semL := sem) (semL' := sem) C.gen (idPfxOf (W16 (uint.Z id))))
     $$ Hpi Hic with Hpfx
   -- fresh store names and a fresh incarnation key

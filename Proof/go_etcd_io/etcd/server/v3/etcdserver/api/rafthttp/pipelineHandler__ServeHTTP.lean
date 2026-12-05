@@ -63,6 +63,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
     (hMsg : PbCodecOk (pbMessageC (GF := GF))) :
     rafthttp.pipelineHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro Rh a γd Rs h wi r R γk rd Hhost Hpath
+  have Hnm : R.path ≠ membersPath := by rw [Hpath]; exact raft_ne_members
   iintro #Hpkg #Hh #HR #Hreq Htk Hbody Hw Hhd %hfl HRs
   iunfold pipeHandlerOk at Hh
   icases Hh with ⟨%hv, #Hhv, #Hhvlg, %Hhvok, #Hraft, #Haddr⟩
@@ -89,12 +90,12 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
     · iapply isPkgInit_access $$ Hpkg
     icases Hri with ⟨-, -, -, -, -, -, #HIV, #HCM, #HES, -, ⟨%vRB, #HRB, %HRBl⟩, ⟨%vRF, #HRF, %HRFl⟩, -, -⟩
     icases Hrv with (%Hrv | ⟨%e, %Hre, #He⟩)
-    · rcases Hrv with rfl | ⟨p, rfl⟩
+    · rcases Hrv with ⟨rfl, Hcid⟩ | ⟨p, rfl⟩
       · -- `nil`: `addRemoteFromRequest(h.tr, r)`, then the body, read whole
         wp_auto
         ihave #Hpr0 : pipeReq Rh R γk $$ []
         · iapply raftProto_req_pipe $$ Hreq
-          ipureintro; exact ⟨Hif, Hpath⟩
+          ipureintro; exact ⟨Hif, Hpath, clusterHdrOk_of_check Hview Hcid⟩
         iunfold pipeReq at Hpr0
         icases Hpr0 with ⟨%st0, %Hst0, -, -⟩
         wp_apply Haddr $$ [$HR0]
@@ -106,11 +107,11 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
         icases Heof0 with ⟨%xe, #Heof, -⟩
         ihave #Hpre := http.bodyReader_prefixOk hBodyRead rd R
           (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe) Hrdnn
-        wp_apply hLimited rd (http.bodyReader rd R) R.body _ (W64 65536) (by decide) $$ [$Hpre]
+        wp_apply hLimited rd (http.bodyReader rd R) (http.bodyFailed rd R) R.body _ (W64 65536) (by decide) $$ [$Hpre]
           as %lr #Hlr
-        wp_apply hReadAll lr (http.bodyReader rd R) R.body _ $$ [$Hlr $Hbody] as %sl %err Hres
+        wp_apply hReadAll lr (http.bodyReader rd R) (http.bodyFailed rd R) R.body _ $$ [$Hlr $Hbody] as %sl %err Hres
         · unfold http.ioEOF; iexact Heof
-        icases Hres with (%Herr | ⟨%Herr, Hsl⟩)
+        icases Hres with (⟨%Herr, -⟩ | ⟨%Herr, Hsl, -⟩)
         · -- the read failed: `400`
           cases err with
           | nil => exact absurd rfl Herr
@@ -129,7 +130,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
           wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
           · simp only [raftHttpNet]
             isplitr
-            · imodintro; iapply raftProto_resp_of <;> decide
+            · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
             isplitr
             · ipureintro; decide
             simp only [http.hdrsReady]
@@ -155,7 +156,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
           -- the protocol: a `POST` to `/raft` carries a message
           ihave #Hpr : pipeReq Rh R γk $$ []
           · iapply raftProto_req_pipe $$ Hreq
-            ipureintro; exact ⟨Hif, Hpath⟩
+            ipureintro; exact ⟨Hif, Hpath, clusterHdrOk_of_check Hview Hcid⟩
           iunfold pipeReq at Hpr
           icases Hpr with ⟨%st, %Hst, #HP, #Hdep⟩
           wp_auto
@@ -234,7 +235,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
             wp_apply hWriteHeader (raftHttpNet Rh) _ wi a R γk (W64 204) rfl $$ [$Hw Hhd] as Hw
             · simp only [raftHttpNet]
               isplitr
-              · imodintro; iapply raftProto_resp_of <;> decide
+              · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
               isplitr
               · ipureintro; decide
               simp only [http.hdrsReady]
@@ -283,7 +284,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
             wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
             · simp only [raftHttpNet]
               isplitr
-              · imodintro; iapply raftProto_resp_of <;> decide
+              · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
               isplitr
               · ipureintro; decide
               simp only [http.hdrsReady]
@@ -319,7 +320,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
         wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
         · simp only [raftHttpNet]
           isplitr
-          · imodintro; iapply raftProto_resp_of <;> decide
+          · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
           isplitr
           · ipureintro; decide
           simp only [http.hdrsReady]
@@ -334,7 +335,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
         wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
         · simp only [raftHttpNet]
           isplitr
-          · imodintro; iapply raftProto_resp_of <;> decide
+          · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
           isplitr
           · ipureintro; decide
           simp only [http.hdrsReady]
@@ -351,7 +352,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
   wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
   · simp only [raftHttpNet]
     isplitr
-    · imodintro; iapply raftProto_resp_of <;> decide
+    · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
     isplitr
     · ipureintro; decide
     simp only [http.hdrsReady]

@@ -26,6 +26,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashSteps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopShutdown
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootRestartImg
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageNonEmpty
+public import Proof.go_etcd_io.raft.v3.DurableLogView
 
 @[expose] public section
 
@@ -56,6 +59,23 @@ private theorem newServer_cmp_peek {a b : Prop} {Q : IProp GF} :
   · isplitr
     · ipureintro; exact Or.inr h
     iright; iframe HQ; ipureintro; exact h
+
+/-- (AR-10 graceful, 2026-12-04) **(B4) a WAL base at index 0 has term 0**: raft's durable log view puts the
+durable state's base at the end of a full log (`FullOk`), so at index 0 it is `base0`, and the records' base, at
+or above the durable base, has the durable log's term there (`StorageHoldsHF`). -/
+private theorem baseTerm0_of_full {S : RaftState} {σ : StorContents} {fp : List EntryM}
+    (hf : FullOk S.base fp) (hs : StorageHoldsHF S σ) (h0 : σ.b = 0) : σ.base.term' = W64 0 := by
+  obtain ⟨hle, ht, -⟩ := hs
+  obtain ⟨hlen, -, hlast⟩ := hf
+  have hσ : uint.Z σ.base.index' = 0 := by unfold StorContents.b at h0; word
+  have hS : uint.Z S.base.index' = 0 := by have := uint_Z_nonneg S.base.index'; omega
+  have hfp : fp = [] := List.eq_nil_of_length_eq_zero (by omega)
+  subst hfp
+  simp only [plogLast, List.getLast?_nil] at hlast
+  unfold plogTermAt at ht
+  rw [hσ, hS] at ht
+  simp at ht
+  rw [← ht, ← hlast]; rfl
 
 /-- `a` and `b` copies of `P` are `a + b` (R-D1's readers, gathered for one retirement). -/
 private theorem rep_join (P : IProp GF) (a b : Nat) :
@@ -275,23 +295,26 @@ theorem NewServer.wp_proofRG
     Hfiles, HrDirs0, Hsdimg⟩
   -- (R3-34, 2026-11-29) the image's snapshot row (`snapRowB2`): the WAL's snapshot at or below the backend's
   -- index (`Hsb`), or above it with its `.snap.db` saved (the `.snap.db` recovery)
-  icases Hsdimg with ⟨%γd, %γt, %ct₀, %Hsloc, Hrow, #Hsdir, Hγt⟩
+  icases Hsdimg with ⟨%γd, %γt, %ct₀, %Hsloc, Hrow, Hsd0, Hγt⟩
+  -- (F1 option 2, 2026-12-04) the handle, the prefix's (a crash image's) or the open one (a graceful stop's), lent to
+  -- `bootstrap`, which gives the open one back; its bare one for the `.snap.db` recovery's take
+  icases snapDirPreOr_bare _ _ _ _ $$ Hsd0 with ⟨#Hsdir, Hsd0⟩
   iunfold snapRowB2 at Hrow
   -- (bkarea, 2026-11-22) the data directory shorter than `2^60` bytes (`srvSnapRO`'s)
   -- (row 3, 2026-11-28) the files' history, which the restart contract passes through; (item 3) its
   -- dangling snapshot records valid (`walDanglingValid`), for the restart's invariant
   -- (AR-10 graceful rows, 2026-12-03) at a named WAL area `aw`, with the area's share (lent to `bootstrap`)
   icases Hfiles with ⟨%Hs, %aw, Hfiles, Hiarea, #Hdang⟩
-  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_dataDir_len _ _ _ _ _).trans sep_elim_left) $$ Hfiles with
+  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_dataDir_len _ _ _ _ _).trans sep_elim_left) $$ Hfiles with
     ⟨Hfiles, %Hddl⟩
   -- (item 2, 2026-11-28) its indices within raft's room, for the restart's handover
-  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_idxLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_idxLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
     ⟨Hfiles, %Hidx⟩
   -- (row 3, 2026-11-29) its read's commit within its last index, for the restart's handover
-  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_commitLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_commitLe _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
     ⟨Hfiles, %Hcle⟩
   -- (R3-38, review F1) its saved commits monotone, for the restart's handover
-  icases srvFilesCHA_pure _ _ _ _ _ aw ((srvFilesCH_commitMono _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
+  icases srvFilesRTA_pure _ _ _ _ _ aw ((srvFilesCH_commitMono _ _ _ _ _).trans sep_elim_right) $$ Hfiles with
     ⟨Hfiles, %Hcmono⟩
   rw [Hρo] at Himp
   ihave #HA0 : srvRLogLb ⟨γ, [], W64 0⟩ A₀ $$ []
@@ -319,6 +342,24 @@ theorem NewServer.wp_proofRG
   -- (R3-34 S2) the cluster's auth mode off (the KV invariant's), for the snapshot file's certificate
   imod kvInv_authOn _ _ $$ HkvI with %Hao
   have Hao' : γ.authOn = false := by rw [HρRaft] at Hao; exact Hao
+  -- (AR-10 graceful, 2026-12-04) the graceful contract's antecedents from the cluster: its bootstrap log the server's
+  -- and not empty, its committed terms positive (`srvTermPos`), and (B4) a WAL base at index 0 of term 0 (raft's
+  -- durable log view at the durable state `S`, `baseTerm0_of_full`)
+  ihave #HsrlG : srvRaftLogInv ⟨γ, [], W64 0⟩ $$ []
+  · rw [← HρRaft]; iexact Hsrl
+  ihave #HtpC : srvTermPos γ.cl $$ []
+  · iapply (srvRaftLogInv_termPos srvTermPos_of_cluster_holds ⟨γ, [], W64 0⟩) $$ HsrlG
+  ihave #HclG := HsrlG
+  iunfold srvRaftLogInv at HclG
+  icases HclG with ⟨-, #HclG, -⟩
+  iunfold srvClusterOk at HclG
+  icases HclG with ⟨#HisC, -, -, -, -, -, -, -, %HbLenG, -⟩
+  have HbLen' : γ.cl.bootLen = γ.boot.length := HbLenG
+  have Hbp' : 0 < γ.cl.bootLen := by have h := Hbp; rw [HρRaft] at h; exact h
+  imod raftState_logView γ.cl _ S _ $$ [HisC HrS] with ⟨HrS, %fp, %Hfp, -, -⟩
+  · iframe HisC HrS
+  have HB4 : σ.b = 0 → σ.base.term' = W64 0 := baseTerm0_of_full Hfp.1 Hsw.1
+  clear Hfp
   -- `bootstrap`'s restart contract at the image (D6 T4: its instance, `bootstrapAtR`)
   ihave #Hboot' := HbootR
   iunfold bootstrapAtR at Hboot'
@@ -343,9 +384,11 @@ theorem NewServer.wp_proofRG
           mvcc.api.mvccImage D' (kvModel ρo.rd.kv A') (crevOf ρo.rd.kv A') u' ∗
           (⌜i' = W64 0⌝ ∨ srvCIPair γ.cl i' (metaTermOf D')) ∗
           confAt γ.cl (uint.nat i') mb' ∗
-          monoNatAuthOwn γt 1 ct' ∗
+          monoNatAuthOwn γt 1 ct' ∗ memStorCells M ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γt (uint.nat j + 1)) ∗
           bootOkR cfg γ id N dir σ Hs i' A' D' M b) -∗ Φ (PairV #b #err)) -∗
-      WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth Hfiles Hiarea HrDirs0 Hγt Hlc1]
+      WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Hlc1 Hsd0]
   · iintro %Φ ⟨Hz, Hf, Hv, Hcr, Htk⟩ HΦ
     icases Hrow with (%Hrow | Hrow)
     · -- the first case: the WAL's snapshot at or below the backend's index; the image restarts as it is
@@ -359,26 +402,33 @@ theorem NewServer.wp_proofRG
       imod restart_peerURLs ρ.rd.raft ρ.rd.kv A₀ (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hpurl
       · rw [HρRaft]; iexact HA0
       rw [HρRaft] at Hpurl
-      ihave Hc1 := Hboot1 $$ %Hs %aw [] [] []
+      ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ [] [] []
       · ipureintro
-        exact ⟨Hsb, Hsw.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf, Hterm i₀ Hsw.2, Hbnd⟩
+        exact ⟨Hsb, Hsw.2, Hwrf, Nat.le_trans Hbl Hsw.2, HB4, Hbl, Hbp', HbLen', Hbco, Hfnc, Hdwd, Hdisk.1, Hdisk.2,
+          Hbwb, Hpurl, Hcvl, Hterm i₀ Hsw.2, Hbnd⟩
       · iexists ρo.rd.kv, A₀, u₀
         iframe Hmvi
         ipureintro; exact ⟨Himr.2, Himg, Hist⟩
       · iexact Hpair
-      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth Hfiles Hiarea HrDirs0 Htk]
+      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Htk Hsd0]
       · iframe
+        isplitr
+        · iexact HtpC
+        isplitr
+        · ipureintro; first | exact ⟨Hsloc, Hct⟩ | exact Hsloc
+        try (ipureintro; exact Hct)
+        try (iExactEq Hsd0; rfl)
       inext
       iintro %b %err ⟨Htk, Hb⟩
       iapply HΦ
       iframe Htk
-      icases Hb with (%Herr | ⟨%Herr, Hb⟩)
+      icases Hb with (%Herr | ⟨%Herr, Hb, HMc, Hγt, #Hsdo⟩)
       · ileft; ipureintro; exact Herr
       iright
       isplitr
       · ipureintro; exact Herr
       iexists i₀, A₀, D₀, mb₀, ct₀, u₀
-      iframe HA0 Hmvi Hpair Hconf Hγt Hb
+      iframe HA0 Hmvi Hpair Hconf Hγt HMc Hb Hsdo
       ipureintro
       exact ⟨Hsb, Hsw.2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Or.inl rfl⟩
     · -- the second case: the WAL's snapshot `j = σ.b` above the backend's index, its `.snap.db` saved
@@ -387,35 +437,43 @@ theorem NewServer.wp_proofRG
       -- here, the contract's `OpenSnapshotBackend` opens it): out of the directory (`snapDir_take`, the
       -- counter raised to `j + 1`), or, the install having taken it before the stop or crash, given back
       -- by the row as a plain file, sealed here (`snapHeld_intro`) with the counter, already at `j + 1`
-      ihave Hft : iprop(|NC={⊤}=> ∃ Ds : backend.Data,
-          storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds
-            (monoNatAuthOwn γt 1 (uint.nat j + 1)) ∗
+      ihave Hft : iprop(|NC={⊤}=> monoNatAuthOwn γt 1 (uint.nat j + 1) ∗ ∃ Ds : backend.Data,
+          storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds iprop(True) ∗
           □ srvImageM γ.authOn γ j Ds) $$ [Hcf Hγt Hlc1]
       · iintro Hnc
         icases Hcf with (%Hcle' | ⟨%Hceq, %Ds, Hfa, #HimgS⟩)
-        · ihave #Hsdir' : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+        · ihave #Hsdir' : snapDirInvB (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
               (snapRmM γt) $$ []
           · iExactEq Hsdir; rfl
           ihave Htake := snapRmM_take (GF := GF) γt j ct₀ (by omega)
           icases Htake with ⟨Hno, Hup⟩
-          imod snapDir_take (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ) (snapRmM γt) j
-              (monoNatAuthOwn γt 1 ct₀) (monoNatAuthOwn γt 1 (uint.nat j + 1))
-              $$ Hlc1 Hsdir' Hsv Hγt Hno Hup Hnc with ⟨Hnc, %Ds, Hheld, #HimgS⟩
+          imod snapDir_takeQ (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ) (snapRmM γt) j
+              (monoNatAuthOwn γt 1 ct₀) iprop(True) (monoNatAuthOwn γt 1 (uint.nat j + 1))
+              $$ Hlc1 Hsdir' Hsv Hγt Hno [Hup] Hnc with ⟨Hnc, Hγt, %Ds, Hheld, #HimgS⟩
+          · iintro HR
+            imod Hup $$ HR with ⟨HQ, #Hrm⟩
+            imodintro
+            isplitr
+            · itrivial
+            iframe HQ Hrm
           imodintro
-          iframe Hnc
+          iframe Hnc Hγt
           iexists Ds
           iframe Hheld HimgS
         · imodintro
           iframe Hnc
+          isplitl [Hγt]
+          · rw [Hj.1, ← Hceq]
+            iexact Hγt
           iexists Ds
           iframe HimgS
           iapply storage.snapHeld_intro
-          iframe Hfa
-          rw [Hj.1, ← Hceq]
-          iexact Hγt
+          isplitl [Hfa]
+          · iexact Hfa
+          itrivial
       iapply (wp_ncfupd _ _ rfl)
       iintro Hnc
-      imod Hft $$ Hnc with ⟨Hnc, %Ds, Hfa, #HimgS⟩
+      imod Hft $$ Hnc with ⟨Hnc, Hγt, %Ds, Hfa, #HimgS⟩
       imodintro
       iframe Hnc
       -- its image certificate, at the KV names' start values (the cluster's auth mode off)
@@ -463,29 +521,37 @@ theorem NewServer.wp_proofRG
       · rw [HρRaft]; iexact HA'
       rw [HρRaft] at HpurlJ
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
-      ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(monoNatAuthOwn γt 1 (uint.nat j + 1)) %aw [] [] []
+      ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(iprop(True) : IProp GF) %aw %γd %γt %(uint.nat j + 1) [] [] [] []
       · ipureintro
-        exact ⟨Hj.2, Hj.1, Himg.1, Hwrf, by omega, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, HpurlJ, HcvlJ,
-          Hterm j Hjc, Hbnd⟩
+        exact ⟨Hj.2, Hj.1, imageRestAt_metaIs Himg, Hwrf, by omega, HbLen', by have := Hj.2; omega, HB4, Hbco, Hfnc,
+          Hdwd, Hdisk.1, Hdisk.2, Hbwb, HpurlJ, HcvlJ, Hterm j Hjc, imageRestAt_ne_empty Himg, Hbnd⟩
+      · iexact Hpair
       · iexists ρo.rd.kv, A', u'
         iframe HmviS
         ipureintro; exact ⟨Himr.2, HimgJ, HstJ⟩
       · iexact HpairS
-      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth Hfiles Hiarea HrDirs0 Hfa Htk]
+      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth HMc Hfiles Hiarea HrDirs0 Hfa Hγt Htk Hsd0]
       · iframe
+        isplitr
+        · iexact HtpC
+        isplitr
+        · ipureintro; first | exact ⟨Hsloc, by have := Hj.1; omega⟩ | exact Hsloc
+        try (ipureintro; have := Hj.1; omega)
+        try (iExactEq Hsd0; rfl)
       inext
       iintro %b %err ⟨Htk, Hb⟩
       iapply HΦ
       iframe Htk
-      icases Hb with (%Herr | ⟨%Herr, Hb, Hγt⟩)
+      icases Hb with (%Herr | ⟨%Herr, Hb, -, HMc, Hγt, #Hsdo⟩)
       · ileft; ipureintro; exact Herr
       iright
       isplitr
       · ipureintro; exact Herr
       iexists j, A', Ds, Membership.simple γ.cfg, uint.nat j + 1, u'
-      iframe HA' HmviS HpairS HconfJ Hγt Hb
+      iframe HA' HmviS HpairS HconfJ Hγt HMc Hb Hsdo
       ipureintro
       exact ⟨by omega, Hjc, by omega, HjA', HimgJ, HstJ, HcsJ, Nat.le_refl _, HpurlJ, Or.inr HAA⟩
+  clear HB4 HbLen' HbLenG Hbp'
   -- the restarted image, at its witnesses (`i A D mb ct u`; the image's are `i₀ A₀ D₀ mb₀ ct₀ u₀`): what the rest reads
   wp_apply Hbc $$ [Htok] as %b %err ⟨Htok, Hb⟩
   · iframe Hcfgro Hzlg Hvoff Htok
@@ -510,7 +576,7 @@ theorem NewServer.wp_proofRG
     ipureintro; exact ⟨rfl, Herr⟩
   subst Herr
   iclear HA HA0 Hmvi Hpair Hconf
-  icases Hb with ⟨%i, %A, %D, %mb, %ct, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, Hγt, Hb⟩
+  icases Hb with ⟨%i, %A, %D, %mb, %ct, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, Hγt, HMc, #Hsdir, Hb⟩
   obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Hrel⟩ := Hpk
   have Hsw : _ ∧ uint.nat i ≤ σ.commit := And.intro Hsw.1 Hsw2
   iNamed Hb
@@ -1122,8 +1188,13 @@ theorem NewServer.wp_proofRG
   (try wp_auto)
   -- `auth.NewAuthStore(srv.Logger(), schema.NewAuthBackend(srv.Logger(), srv.be), tp, …)`
   icases replicate_take2 _ _ (by omega) $$ Hlgrs with ⟨Hlr3, Hlr4, Hlgrs⟩
-  wp_apply h19 $$ [Hlr3] as ⟨-, Hlr3⟩
+  wp_apply +noauto h19 $$ [Hlr3] as ⟨-, Hlr3⟩
   · iframe lg; iframe Hlr3; iexact Hzlg
+  -- (alarm-noax, 2026-12-05) a time receipt, at the resolution of the second `srv.Logger()`, for
+  -- `restoreAlarms`' second write-back token (`restore`'s `ForceCommit`), of the write budget's
+  -- stock (`wbSupply_of_stock`)
+  wp_take_receipt as Hrk3
+  imod Hsup $$ Hrk3 with Hwal2
   wp_apply +noauto h19 $$ [Hlr4] as ⟨-, Hlr4⟩
   · iframe lg; iframe Hlr4; iexact Hzlg
   -- (auth-schema-fix F1) two time receipts, at the resolutions of `schema.NewAuthBackend` and
@@ -1144,11 +1215,16 @@ theorem NewServer.wp_proofRG
   -- `on` a quarter of the open token and the auth share of the reader slots to the kit too
   -- (`authKitIn`), the apply thread keeping `srvOpenQ M`
   icases (backend.rbOwnIn_split_compl (GF := GF) d.γB authBkts _).1 $$ Hrbo with ⟨HrbA, Hrbo⟩
-  icases authKitIn_take M d $$ [Hopen HrdA Hwk1 Hwk2] with ⟨HkIn, Hopen⟩
+  -- (alarm-noax, 2026-12-05) the boot's claim tokens: the auth buckets' to the kit, the alarm
+  -- bucket's to `restoreAlarms` (`restore`'s `GetAllAlarms`), the rest dropped
+  icases HrdA with ⟨HrdA, HtokAll⟩
+  ihave HtokAll := backend.rbClaimToks_sub d.γB d.P (fun _ => True)
+    (fun n => authBkts n ∨ n = go!"alarm") (fun _ _ => trivial) $$ HtokAll
+  icases (backend.rbClaimToks_split (GF := GF) d.γB d.P authBkts (· = go!"alarm")
+    (fun n h1 h2 => by subst h2; exact (by simp [authBkts, auth.authBkts] : ¬ authBkts go!"alarm") h1)).1 $$ HtokAll with ⟨HtokA, HtokAl⟩
+  icases authKitIn_take M d $$ [Hopen HrdA HtokA Hwk1 Hwk2] with ⟨HkIn, Hopen⟩
   · iframe Hopen Hwk1 Hwk2; iunfold authRdSlots
-    icases HrdA with ⟨HrdA, HtokA⟩
-    iframe HrdA
-    iapply backend.rbClaimToks_sub d.γB d.P (fun _ => True) authBkts (fun _ _ => trivial) $$ HtokA
+    iframe HrdA HtokA
   ihave HKt' := HKt $$ %cfg.Logger' %ab %abl %d %(mvcc.api.mvccW d.gx)
     %(batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) %(srvOpenQ M)
     %((backend.rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅))
@@ -1238,14 +1314,17 @@ theorem NewServer.wp_proofRG
       (DFrac.own 1) (kitSet M) (((((backend.rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅)).insert
         go!"auth" authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅)
       (kitSet_of M _ (by simp [authBkts, auth.authBkts])) HalB)
-    $$ [Hopen Hwal alarmStore be Hrbo HbkP Htok]
-    as %aerr ⟨%Haerr, Hopen, HbkP, Htok, Hrbo, be, %alst, %Halnn, alarmStore, #HalS, HalOn, #HalA⟩
+    $$ [Hopen Hwal Hwal2 HtokAl alarmStore be Hrbo HbkP Htok]
+    as %aerr ⟨%Haerr, Hopen, HbkP, Htok, Hrbo, HtokAl, be, %alst, %Halnn, alarmStore, #HalS, HalOn, #HalA⟩
   · iframe #
     unfold backend.wbTok
     rw [← Hbe0]
     -- (2026-11-02, the backend-auth-split stage) at every bucket (P5: the mode's, `kitSet`), with
-    -- the backend's reader pool and the constructing thread's token, given back
-    iframe Hopen Hwal alarmStore be Hrbo HbkP Htok
+    -- the backend's reader pool and the constructing thread's token, given back; (alarm-noax) the
+    -- second write-back token and the alarm bucket's claim tokens, given back
+    iframe Hopen Hwal alarmStore be Hrbo HbkP Htok HtokAl
+    isplitl [Hwal2]
+    · iExactEq Hwal2; rfl
     ipureintro
     rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide),
       GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide),
@@ -1509,7 +1588,9 @@ theorem NewServer.wp_proofRG
     exfalso
     have Hlen : rms.length = 0 := by rw [Hrms0]; rfl
     unfold sint.nat at Hrmsl
-    word
+    first
+      | word
+      | (have h4 : n.toInt < BitVec.toInt bc.remotes'.len := (Classical.byContradiction fun hc => by simp [hc] at Hif <;> exact Bool.false_ne_true (go.intoVal_inj Hif)); have := Hrmsl.1; have := Hrmsl.2; have := Hn.1; omega)
   -- `for _, m := range b.cluster.cl.Members() { … tr.AddPeer(…) }`: (D21 M2) the members'
   -- records, each naming its member's own URLs (`bootOk`'s `Hmembers`, the directory `dir`)
   wp_apply Hmembers as %msl %mps %Hmps Hmsl Hmso
@@ -2370,7 +2451,7 @@ theorem NewServer.wp_proofRG
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
     ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl⟩, d.γB, _, rfl, rfl,
-      ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl⟩
+      ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB⟩
   isplitr
   · -- `#Hreqb`
     iexists ⟨gen, GoInterface.nil, cfg.MaxRequestBytes', cfg.ServerFeatureGate',
@@ -2588,7 +2669,7 @@ theorem NewServer.wp_proofRG
         · iexact Hast
         isplitr
         · iapply snap_isAlarmStore alst astl lp bc.cl' ({ d with cm := true } : mvcc.KBReal)
-            (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) hook Hhknn
+            (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) hook Hhknn HalB
           iframe HalA HBs Hhooks
         isplitr
         · iapply snap_isCluster M alst astl lp bc.cl' ({ d with cm := true } : mvcc.KBReal)
@@ -2838,6 +2919,8 @@ theorem NewServer.wp_proofRG
     iexists bc.cl'
     isplitr
     · iexact cluster
+    isplitr
+    · iexact Hcvm
     iintro !> %h %Φ' !> Hk HΦ'
     iapply (h84 s bc.cl' h) $$ [Hk] [HΦ']
     · iframe Hcvm Hpkg cluster; iframe Hk

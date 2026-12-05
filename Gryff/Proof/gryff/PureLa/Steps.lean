@@ -35,8 +35,6 @@ theorem TB_of_ri' {T E : Int} {s : RState} {q i : w32} {c : Copy} {lb : LB}
     {ri : RecoveryInstance} (hr : lb.recoveryInst = some ri) (hl : c.lb = some lb)
     (hc : s.inst q i = some c) (hs : SB T E s) : TB T E ri.base.t := (hs.inst q i c hc).2 lb hl ri hr
 
-theorem TB_store {T E : Int} {s : RState} (hs : SB T E s) : TB T E s.storeVT.t := hs.tag
-
 syntax "tb" : tactic
 macro_rules
   | `(tactic| tb) => `(tactic| (

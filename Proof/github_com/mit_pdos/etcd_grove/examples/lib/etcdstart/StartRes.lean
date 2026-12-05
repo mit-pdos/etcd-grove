@@ -12,11 +12,12 @@ What a member's starters take of the program's start resources, as three sealed 
   adequacy from the member's `fsExt` roots, `WalAreas.lean`; since 2026-11-24 no `dataDirFresh`, which
   `bootstrap`'s slot no longer takes: program start's tokens are dropped, `memberStartRes_intro`), and, for each address the
   program listens on for the member (`a : MemberAddrs`), the right to listen on it (`netAddrFree`);
-  the peer address also with its HTTP protocol unregistered (`httpProtoFree`).
+  the peer address also dialed directly (`http.proxyOk`, a loopback literal; until #84 S3, 2026-12-04, its HTTP
+  protocol unregistered, `httpProtoFree`).
 * `memberFreshRes name a γn`: what a first-start starter takes, after the cluster's network
   allocation (`alloc1`, `alloc3`): the same, the peer address's protocol reserved for the raft
-  protocol of the network `γn` (`http.httpProtoOwn p (raftProto (netRh γn))`), and (2026-11-24) its net
-  protocols set to net/http's, the right to listen at it now `http.httpAddrFree p` (`http.reserveAddr`;
+  protocol of the network `γn` (`http.httpProtoAtG p (raftProto (netRh γn))`; until 2026-12-04 the right `httpProtoOwn`), and (2026-11-24) its net
+  protocols set to net/http's, the right to listen at it now `http.httpAddrFree p` (`http.reserveAddr_at`;
   `notes/axiom-review/http-reserve-addrproto.md`).
 * `memberRestartRes name a γn γ ρ id`: what a restart starter takes, what a member's stop gives back:
   the member's disk image in its data directory `memberDataDir name` (`srvDiskImage`, which holds the
@@ -75,7 +76,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 /-- **What a `Main` takes per member** (program start's resources; see the file header). -/
 @[no_expose] def memberStartRes (name : GoString) (a : MemberAddrs) : IProp GF :=
   iprop(⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (memberDataDir name) ∗
-    (match a.peer with | some p => netAddrFree p ∗ httpProtoFree p | none => emp) ∗
+    (match a.peer with | some p => netAddrFree p ∗ http.proxyOk p | none => emp) ∗
     (match a.client with | some c => netAddrFree c | none => emp))
 
 end start
@@ -92,7 +93,7 @@ the cluster's network `γn`. -/
     IProp GF :=
   iprop(⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (memberDataDir name) ∗
     (match a.peer with
-      | some p => http.httpAddrFree p ∗ http.httpProtoOwn p (raftProto (netRh γn))
+      | some p => http.httpAddrFree p ∗ http.httpProtoAtG p (raftProto (netRh γn))
       | none => emp) ∗
     (match a.client with | some c => netAddrFree c | none => emp))
 
@@ -101,7 +102,7 @@ the cluster's network `γn`. -/
     (γ : SrvRaft) (ρ : ReqNames) (id : w64) : IProp GF :=
   iprop(srvDiskImage γ ρ id (memberDataDir name) ∗
     (match a.peer with
-      | some p => http.httpAddrFree p ∗ http.httpProtoOwn p (raftProto (netRh γn))
+      | some p => http.httpAddrFree p ∗ http.httpProtoAtG p (raftProto (netRh γn))
       | none => emp) ∗
     (match a.client with | some c => netAddrFree c | none => emp))
 
@@ -138,7 +139,7 @@ raft listener, `net.Listen` and `http.Serve`). -/
 theorem memberFreshRes_peer (n : GoString) (a : MemberAddrs) (γn : NetNames GF) (p : GoString)
     (h : a.peer = some p) :
     memberFreshRes (GF := GF) n a γn ⊢
-      (http.httpAddrFree p ∗ http.httpProtoOwn p (raftProto (netRh γn))) ∗
+      (http.httpAddrFree p ∗ http.httpProtoAtG p (raftProto (netRh γn))) ∗
         memberFreshRes n { a with peer := none } γn := by
   unfold memberFreshRes
   rw [h]
@@ -149,7 +150,7 @@ theorem memberFreshRes_peer (n : GoString) (a : MemberAddrs) (γn : NetNames GF)
 theorem memberRestartRes_peer (n : GoString) (a : MemberAddrs) (γn : NetNames GF) (γ : SrvRaft)
     (ρ : ReqNames) (id : w64) (p : GoString) (h : a.peer = some p) :
     memberRestartRes (GF := GF) n a γn γ ρ id ⊢
-      (http.httpAddrFree p ∗ http.httpProtoOwn p (raftProto (netRh γn))) ∗
+      (http.httpAddrFree p ∗ http.httpProtoAtG p (raftProto (netRh γn))) ∗
         memberRestartRes n { a with peer := none } γn γ ρ id := by
   unfold memberRestartRes
   rw [h]
@@ -183,7 +184,7 @@ theorem memberRestartRes_raft (n : GoString) (a : MemberAddrs) (γn : NetNames G
 theorem memberRestartRes_intro (n : GoString) (p : GoString) (γn : NetNames GF) (γ : SrvRaft)
     (ρ : ReqNames) (id : w64) :
     srvDiskImage (GF := GF) γ ρ id (memberDataDir n) ∗ http.httpAddrFree p ∗
-        http.httpProtoOwn p (raftProto (netRh γn)) ⊢
+        http.httpProtoAtG p (raftProto (netRh γn)) ⊢
       memberRestartRes n { peer := some p } γn γ ρ id := by
   unfold memberRestartRes
   simp only
@@ -255,7 +256,7 @@ theorem memberStartRes_areas (n : GoString) :
 
 /-- One member's start bundle from its share of program start's lists. -/
 private theorem memberStartRes_of_lists (n : GoString) (a : MemberAddrs) :
-    ([∗list] x ∈ a.addrs, netAddrFree (GF := GF) x) ∗ ([∗list] x ∈ a.addrs, httpProtoFree (GF := GF) x) ∗
+    ([∗list] x ∈ a.addrs, netAddrFree (GF := GF) x) ∗ ([∗list] x ∈ a.addrs, http.proxyOk (GF := GF) x) ∗
       dataDirFresh (GF := GF) (memberDataDir n) ∗ memberAreasFresh (GF := GF) (memberDataDir n) ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ⊢ memberStartRes n a := by
   unfold memberStartRes MemberAddrs.addrs
@@ -275,7 +276,7 @@ private theorem memberStartRes_of_lists (n : GoString) (a : MemberAddrs) :
 /-- The members' start bundles from their shares of program start's lists, member by member. -/
 private theorem memberStartRes_of_lists_all (ms : List (GoString × MemberAddrs)) :
     ([∗list] x ∈ ms.flatMap (fun m => m.2.addrs), netAddrFree (GF := GF) x) ∗
-      ([∗list] x ∈ ms.flatMap (fun m => m.2.addrs), httpProtoFree (GF := GF) x) ∗
+      ([∗list] x ∈ ms.flatMap (fun m => m.2.addrs), http.proxyOk (GF := GF) x) ∗
       ([∗list] d ∈ ms.map (fun m => memberDataDir m.1), dataDirFresh (GF := GF) d) ∗
       ([∗list] d ∈ ms.map (fun m => memberDataDir m.1), memberAreasFresh (GF := GF) d) ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ⊢
@@ -305,7 +306,7 @@ up to order. The client addresses' (and `Bs`') unregistered protocols are droppe
 theorem memberStartRes_intro (ms : List (GoString × MemberAddrs)) (Bs As Ds : List GoString)
     (hA : (ms.flatMap (fun m => m.2.addrs) ++ Bs).Perm As)
     (hD : (ms.map (fun m => memberDataDir m.1)).Perm Ds) :
-    (([∗list] a ∈ As, netAddrFree (GF := GF) a) ∗ ([∗list] a ∈ As, httpProtoFree (GF := GF) a) ∗
+    (([∗list] a ∈ As, netAddrFree (GF := GF) a) ∗ ([∗list] a ∈ As, http.proxyOk (GF := GF) a) ∗
         ([∗list] d ∈ Ds, dataDirFresh (GF := GF) d) ∗ ⌜EtcdVerifyOff (GF := GF)⌝) ∗
         ([∗list] d ∈ Ds, memberAreasFresh (GF := GF) d) ⊢
       ([∗list] m ∈ ms, memberStartRes m.1 m.2) ∗ [∗list] b ∈ Bs, netAddrFree b := by

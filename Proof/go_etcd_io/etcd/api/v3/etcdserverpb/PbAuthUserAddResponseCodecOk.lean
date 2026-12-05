@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `authUserAddRespFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `authUserAddRespDecodeC_enc`, the decoded size bound `authUserAddRespDecodeC_size`
-(`PbAuthUserAddResponseWire.lean`). Closed in `PbAuthUserAddResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbAuthUserAddResponseWire.lean`). Closed in `PbAuthUserAddResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -216,8 +216,8 @@ theorem pbAuthUserAddRespC_ownedOk
     pbAuthUserAddRespO_ownCFresh, pbAuthUserAddRespO_anyC, pbEncC_pbAuthUserAddRespC]
   try dsimp only [pbAuthUserAddRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthUserAddRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthUserAddRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthUserAddResponse) : IProp GF) ⊢ authUserAddRespAny l

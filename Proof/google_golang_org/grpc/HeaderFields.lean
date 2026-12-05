@@ -134,13 +134,8 @@ def timeoutOf (s : GoString) : Option w64 :=
       some (if d = W64 3600000000000 ∧ 2562047 < t then W64 9223372036854775807 else d * W64 t)
     | _, _ => none
 
-/-- **`decodeBinHeader(v)`** (#81 group S, 2026-12-03): a `-bin` header's value decoded as base64, by
-`StdEncoding` when its length is a multiple of four (padded, or needing none), else by
-`RawStdEncoding` (without padding); newlines skipped (`dropNL`); `none` (an error) when it is not
-base64 text. -/
-def binHdrDec (v : GoString) : Option (List w8) :=
-  if v.length % 4 = 0 then _root_.Perennial.encoding.base64.stdDec v
-  else _root_.Perennial.encoding.base64.rawStdDec v
+-- `binHdrDec` (`decodeBinHeader`) is in `InvGrpcWire.lean` (2026-12-04, H2: `grpcFieldsMd` is stated
+-- with it).
 
 /-- **`decodeMetadataHeader(k, v)`** (#81 group S, 2026-12-03): a `-bin` key's value decoded
 (`binHdrDec`), any other value as it is; `none` (an error) when a `-bin` value does not decode. -/

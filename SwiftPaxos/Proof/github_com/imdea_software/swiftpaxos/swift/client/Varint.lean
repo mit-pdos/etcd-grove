@@ -244,17 +244,6 @@ theorem wp_readUvarint (br : Loc) (rd : GoInterface) (I : List w8 → IProp GF) 
 /-- Zig-zag decoding (`readVarint`): `u >> 1`, complemented when `u` is odd. -/
 def unzigzag (u : w64) : w64 := if u &&& W64 1 = W64 0 then u >>> W64 1 else ~~~(u >>> W64 1)
 
-/-- A non-negative length as written by `binary.PutVarint` (`Wire.lean`'s `varintLen`) decodes
-to itself. -/
-theorem unzigzag_len (n : Nat) (h : n < 2 ^ 62) : unzigzag (W64 ((2 * n : Nat) : Int)) = W64 n := by
-  unfold unzigzag
-  have : W64 ((2 * n : Nat) : Int) &&& W64 1 = W64 0 := by
-    apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_and, show (W64 1).toNat = 2 ^ 1 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-    simp [W64]; omega
-  rw [if_pos this]
-  word
-
 theorem wp_readVarint (br : Loc) (rd : GoInterface) (I : List w8 → IProp GF) (R : List w8)
     (ov : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗

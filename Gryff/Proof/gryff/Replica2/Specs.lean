@@ -64,10 +64,6 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 def ovw (vt : model.ValTag) (v : w64) (t : model.Tag) : model.ValTag :=
   if vt.t.lt t then ⟨v, t⟩ else vt
 
-theorem overwrite_storeVT (s : RState) (v : w64) (t : model.Tag) :
-    (s.overwrite v t).storeVT = ovw s.storeVT v t ∧ (s.overwrite v t).ongoing = s.ongoing := by
-  unfold RState.overwrite ovw RState.storeVT; split <;> simp_all
-
 /-- The `Read1Proxied` a coordinator (replica id `k`, store `vt`) sends for read op `ro`
 (`SendRead1`: `D` is never set, the zero `Dep`). -/
 def read1Msg (k : Fin model.nR) (ro : ReadOp) (vt : model.ValTag) : model.Read1ProxiedM :=

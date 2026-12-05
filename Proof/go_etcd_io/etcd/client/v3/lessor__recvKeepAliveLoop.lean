@@ -14,6 +14,7 @@ public import Spec.go_etcd_io.etcd.client.v3.ContextError
 public import Spec.errors.IsStatusErr
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Warn
+public import Proof.go_etcd_io.etcd.client.v3.LeaseIface
 
 @[expose] public section
 
@@ -93,8 +94,9 @@ theorem lessor.recvKeepAliveLoop.wp_proof
       · iexact Hlt
       iframe
     (try wp_auto)
-    icases Hres with (⟨%Herr, %a, %md, %m, -, -, #Hm, -, HRt⟩ | ⟨%Hresp, #Heofe, %Hne, HRt, -⟩ | ⟨%Hresp, #Hse0, HRt⟩)
+    icases Hres with (⟨%Herr, %a, %md, %m, -, -, Hm, -, HRt⟩ | ⟨%Hresp, #Heofe, %Hne, HRt, -⟩ | ⟨%Hresp, #Hse0, HRt⟩)
     · subst Herr
+      imod pbLeaseKeepAliveResponse_recv_view (GF := GF) resp m $$ Hm with #Hm
       (try wp_auto)
       wp_apply wp_recvKeepAlive l addr resp m $$ []
       · iframe #

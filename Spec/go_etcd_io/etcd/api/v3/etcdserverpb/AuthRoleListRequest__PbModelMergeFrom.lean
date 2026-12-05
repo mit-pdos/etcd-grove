@@ -1,0 +1,36 @@
+/-
+`(*etcdserverpb.AuthRoleListRequest).PbModelMergeFrom(src)` (#37 S4.3 batch D, by the S4.1 recipe; protobuf-go's `mergePointer`): a frozen
+`src` (or nil) merged into a `AuthRoleListRequest` being decoded (`authRoleListReqDecSt`): each non-zero field of `src`
+overwrites (the bytes copied), `src`'s unknown fields appended (`authRoleListReqMergeC`). Lean-first.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleListRequest
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- See the file header. -/
+abbrev AuthRoleListRequest.PbModelMergeFrom.spec : Prop :=
+  ∀ (l : Loc) (c : AuthRoleListReqC) (src : Loc) (cs : AuthRoleListReqC),
+  {{ authRoleListReqDecSt (GF := GF) l c ∗ (⌜src = null⌝ ∨ authRoleListReqRoC src cs) }}
+    (App (Val (l @!! go.GoType.PointerType etcdserverpb.AuthRoleListRequest.ty @!! go!"PbModelMergeFrom"))
+      (Val #src))
+  {{ RET #(); authRoleListReqDecSt l (if src = null then c else authRoleListReqMergeC c cs) }}
+
+end spec
+
+end EtcdGrove
+end Perennial

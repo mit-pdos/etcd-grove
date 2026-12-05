@@ -8,6 +8,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext__JSONModelUnmarshal
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jdec_ConfigChangeContext
 public import Net.Spec.models_lab.jsoncodec.Valid
+public import Net.Proof.models_lab.jsoncodec.DecPlain
 
 @[expose] public section
 
@@ -42,7 +43,7 @@ theorem membership.ConfigChangeContext.JSONModelUnmarshal.wp_proof
   wp_start as ⟨Hd, Hp⟩
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
   wp_auto
-  wp_apply (wp_Valid data dq bs hscan) $$ Hd as Hd
+  wp_apply (models_lab.jsoncodec.Valid.spec_ok wp_Valid data dq bs hscan) $$ Hd as Hd
   try wp_auto
   iStructNamed Hp
   ihave %HnnM := typedPointsto_not_null _ _ _ $$ Member
@@ -65,9 +66,9 @@ theorem membership.ConfigChangeContext.JSONModelUnmarshal.wp_proof
     · iapply ownSlice_nil
     isplitl []
     · iapply ownSlice_nil
-    ipureintro; exact ⟨fun _ => trivial, fun _ => trivial⟩
+    ipureintro; exact ⟨fun _ => trivial, fun _ => trivial, by simp⟩
   iunfold membership.ccOwn at Hown
-  icases Hown with ⟨%sp, %sc, HID, HPU, HLRN, HNM, HCU, HPROM, Hps, Hcs, -⟩
+  icases Hown with ⟨%sp, %sc, HID, HPU, HLRN, HNM, HCU, HPROM, Hps, Hcs, %Hnil⟩
   try wp_auto
   iapply HΦ
   iframe Hd
@@ -89,7 +90,7 @@ theorem membership.ConfigChangeContext.JSONModelUnmarshal.wp_proof
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       · itrivial
-  ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+  ipureintro; exact ⟨rfl, rfl, rfl, rfl, Hnil.2.2⟩
 
 end proof
 

@@ -22,9 +22,6 @@ axiom pbLeaseKeepAliveResponseT_reg
 axiom pbLeaseRevokeRequestT_reg
 axiom pbLeaseRevokeResponseT_reg
 axiom strings.ToLower.wp_proof
-opaque apply.irrDecodeRest
-opaque apply.semverAtMostServer
-opaque apply.semverValid
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

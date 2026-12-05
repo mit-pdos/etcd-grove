@@ -39,8 +39,8 @@ theorem log.Logs.UnmarshalJSON.wp_proof
   wp_auto
   ihave Hdep := hdec logs_ptr $$ logs
   ihave #Hvia := encoding.json.unmarshalVia_codec J F _ (log.logs_unmarshalsByCodec logs_ptr)
-    $$ Hroute
-  wp_apply wp_Unmarshal J F data _ _ _ _ $$ [Hd Hdep] as %err Hpost
+    (log.logs_elemsNone logs_ptr) $$ Hroute
+  wp_apply wp_Unmarshal.1 J F data _ _ _ _ $$ [Hd Hdep] as %err Hpost
   · iframe
     iexact Hvia
   icases Hpost with ⟨Hd, Hret⟩
@@ -63,7 +63,8 @@ theorem log.Logs.MarshalJSON.wp_proof
   wp_start as ⟨#Hroute, Hl⟩
   wp_auto
   ihave Henc := henc $$ Hl
-  ihave #Hvia := encoding.json.marshalVia_codec J F _ (log.logs_marshalsByCodec sl) $$ Hroute
+  ihave #Hvia := encoding.json.marshalVia_codec J F _ (log.logs_marshalsByCodec sl)
+    (log.logs_marshalElemsNone sl) $$ Hroute
   wp_apply wp_Marshal J F _ _ $$ [Henc] as %s %err Hret
   · iframe
     iexact Hvia

@@ -25,7 +25,7 @@ public import Spec.go_uber_org.zap.Error
 public import Spec.path.Join
 public import Spec.strings.TrimSuffix
 public import Spec.fmt.ErrorfPlain
-public import Proof.github_com.Masterminds.semver.v3.Simple
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDStr
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
 
@@ -121,7 +121,7 @@ local macro "status_switch" : tactic => `(tactic| (
     subst h410
     iexfalso
     icases Hrw with ⟨%w, %H410, -⟩
-    exact absurd rfl H410.2
+    exact absurd rfl H410.2.1
   rw [_root_.decide_eq_false (show ¬ rst = W64 410 from h410)]
   (try wp_auto)
   by_cases h200 : rst = W64 200
@@ -137,7 +137,7 @@ local macro "status_switch" : tactic => `(tactic| (
     iexists _, γk, γw
     iframe
     iframe #
-    ipureintro; exact ⟨⟨howner, streamPath_ne_probing _ _⟩, Hrdnn⟩
+    ipureintro; exact ⟨⟨howner, rfl, streamPfx_streamPath _ _⟩, Hrdnn⟩
   rw [_root_.decide_eq_false (show ¬ rst = W64 200 from h200)]
   (try wp_auto)
   ihave #Htyp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
@@ -171,7 +171,7 @@ local macro "status_switch" : tactic => `(tactic| (
   · -- a precondition failed: the body says which
     subst h412
     (try wp_auto)
-    wp_apply hReadAll (raftHttpNet Rh) _ _ γk _ $$ [Hrr] as %bsl %berr ⟨%bbs, Hbsl, Hrr, #HberrS⟩
+    wp_apply hReadAll (raftHttpNet Rh) _ _ γk _ $$ [Hrr] as %bsl %berr ⟨%bbs, Hbsl, Hrr, #HberrS, _⟩
     · iframe Hrr
     cases berr with
     | ok bei =>
@@ -320,7 +320,9 @@ theorem rafthttp.streamReader.dial.wp_proof
       globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
       (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
         globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8)) $$ []
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
+      (∃ v5 : github_com.Masterminds.semver.v3.Version,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5)) $$ []
   · iapply isPkgInit_access $$ Hpver
   icases Hvi with ⟨#HVer, -, #HMCV, -⟩
   wp_auto
@@ -370,7 +372,7 @@ theorem rafthttp.streamReader.dial.wp_proof
   (try wp_auto)
   -- the headers
   iunfold http.reqOwn at Hreq
-  icases Hreq with ⟨%hm, #HHm, Hho, Hrest⟩
+  icases Hreq with ⟨%hm, #HHm, Hho, Hrest, %Hcan0⟩
   req_set
   req_set
   req_set
@@ -380,8 +382,11 @@ theorem rafthttp.streamReader.dial.wp_proof
   · iunfold http.reqOwn
     iexists hm
     iframe #; iframe Hho
-    unfold http.reqRest
-    iexact Hrest
+    isplitl [Hrest]
+    · unfold http.reqRest
+      iexact Hrest
+    · ipureintro
+      repeat' first | exact http.hdrsCanon_nil | refine http.hdrsCanon_hdrSet _ _ _ ?_ (by decide)
   (try wp_auto)
   wp_apply hSetPeer req _ urls uvs Hturls.fit $$ [$Hreq] as ⟨%hs, -, %Hpu, -, Hreq⟩
   · iframe #
@@ -475,7 +480,7 @@ theorem rafthttp.streamReader.dial.wp_proof
     (try wp_auto)
     ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
     · iPkgInit
-    wp_apply (semver.MustParse.valid hMP _ (semver.semverValid_simple _ (by decide)))
+    wp_apply (semver.MustParse.valid hMP _ (by decide))
       as %lv %xlv ⟨%Hlvnn, #Hxlv⟩
     (try wp_auto)
     wp_apply hCompare rv lv xrv xlv Hrv Hlvnn $$ [] as %c -

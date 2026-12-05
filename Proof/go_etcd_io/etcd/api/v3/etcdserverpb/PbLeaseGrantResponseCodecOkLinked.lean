@@ -23,6 +23,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse__PbMo
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse__PbModelReset
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseGrantResponseMarshalFailOk
 
 @[expose] public section
 
@@ -81,11 +82,24 @@ theorem pbLeaseGrantRespC_ownedOk_linked : PbOwnedOk (pbLeaseGrantRespC (GF := G
     LeaseGrantResponse.PbModelIsInit.wp_proof LeaseGrantResponse.PbModelIsNil.wp_proof LeaseGrantResponse.wp_PbModelUnmarshal
     LeaseGrantResponse.PbModelReset.wp_proof
 
+theorem LeaseGrantResponse.wp_PbModelAppendFail : LeaseGrantResponse.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  LeaseGrantResponse.PbModelAppend.wp_proofFail models_lab.pbcodec.AppendTag.wp models_lab.pbcodec.AppendVarint.wp models_lab.pbcodec.AppendString.wp
+    models_lab.pbcodec.ValidString.wp
+    ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend
+
+/-- **`etcdserverpb.LeaseGrantResponse`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`), over its methods' linked proofs. -/
+theorem pbLeaseGrantRespC_marshalFailOk_linked : PbMarshalFailOk (pbLeaseGrantRespC (GF := GF)) pbLeaseGrantRespO :=
+  pbLeaseGrantRespC_marshalFailOk LeaseGrantResponse.wp_PbModelSize LeaseGrantResponse.wp_PbModelAppendFail
+    LeaseGrantResponse.PbModelIsInit.wp_proof
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbLeaseGrantRespC_codecOk_linked
 #print axioms pbLeaseGrantRespC_ownedOk_linked
+#print axioms pbLeaseGrantRespC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

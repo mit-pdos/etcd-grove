@@ -38,35 +38,21 @@ theorem watchRequest.toPB.wp_proof : watchRequest.toPB.spec (GF := GF) (hG := hG
   generalize «$r0_ptr» = p at *
   irename : (ow ↦ (_ : etcdserverpb.WatchRequest_CreateRequest) : IProp GF) => How
   irename : (cr ↦ (_ : etcdserverpb.WatchCreateRequest) : IProp GF) => Hcr
-  ihave %Hcrn := typedPointsto_not_null _ _ _ $$ Hcr
-  ihave %Hpn := typedPointsto_not_null _ _ _ $$ Hp
-  iStructNamed Hp
-  iStructNamed How
-  iStructNamed Hcr
-  ipersist RequestUnion; ipersist CreateRequest
-  ipersist Key; ipersist RangeEnd; ipersist StartRevision; ipersist ProgressNotify
-  ipersist Filters; ipersist PrevKv; ipersist WatchId; ipersist Fragment
-  ipersist Hks; ipersist Hes
   imodintro
   iapply HΦ
-  iframe
-  unfold v3rpc.watchReqSend v3rpc.oneofCreate v3rpc.createReqSend
-  isplitl []
-  · ipureintro; exact Hpn
+  iframe Hrv
+  unfold v3rpc.watchReqLit
   iexists _
-  iframe #
-  iexists cr
-  isplitl []
-  · iexists ow
-    iframe #
-    ipureintro; rfl
-  isplitl []
-  · ipureintro; exact Hcrn
-  iexists ksl, esl, flt
+  iframe Hp
+  isplitr
+  · ipureintro; rfl
+  dsimp only
+  iexists ow, cr, _, (DFrac.own 1), (DFrac.own 1), DFrac.discard
+  iframe How Hcr
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   simp only [createOf]
-  iframe #
-  rw [show (W64 0 : w64) = 0 from rfl]
-  iexact WatchId
+  iframe Hks Hes Hfs
 
 end proof
 
