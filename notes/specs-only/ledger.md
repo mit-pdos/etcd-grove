@@ -8,6 +8,22 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-05: the interim dist axiom `Txn_CommitOn_dist.spec` has no depth premise, unlike its in-process source `client_txn_on` (#81, option (1); grpc-s8t)
+
+- **Spec** (trusted: the interim axiom `Txn_CommitOn_dist.wp_proof`). `Txn_CommitOn_dist.spec`
+  (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TxnCommitOnDist.lean`), aligned to `client.client_txn_on` by
+  `etc/dist-axiom-diff.py`. No SpecPlan counterpart.
+- **Defect.** After the entry below, `client_txn_on` takes `hdp : txnModelDepth (txnWireOf b.model) ≤ pbRecursionLimit`
+  (it cannot be derived: nested transactions are allowed, `txnSizeOk` bounds bytes only); the axiom claimed the call
+  for any nesting, more than its source.
+- **Evidence.** `etc/dist-axiom-diff.py` (unlisted difference `hdp`); the entry below.
+- **Change (before → after).** The pre's last pure premise `⌜txnSizeOk (txnWireOf b.model)⌝` →
+  `⌜txnSizeOk (txnWireOf b.model) ∧ txnModelDepth (txnWireOf b.model) ≤ EtcdPb.pbRecursionLimit⌝` (a weakening of the
+  axiom). Callers discharge it: `RunAuthLease` (`leaseTxn`, by computation), `WorkCallsDist` (`work_commitD` from its
+  plain transaction, `txnModelDepth_wire_plain_limit`; T4's `t4M` by computation); the allow-list's two existing
+  `hsz` lines (`etc/dist-axiom-diff-allow.txt`) updated, no new deviation.
+- **Decision.** OK, coordinator-E, #81 7429198297 (option (1)).
+
 ## 2026-12-05: `kVClient.Txn.spec` and `retryKVClient.Txn.spec` quantify over any nesting depth, but the restated `TxnRequest` model's send needs depth ≤ `pbRecursionLimit` for `marshals` (#81, option (1); grpc-s8t)
 
 - **Spec.** `kVClient.Txn.spec` (`Spec/go_etcd_io/etcd/api/v3/etcdserverpb/kVClient__Txn.lean`) and
@@ -28,7 +44,8 @@ One entry per defect, newest first, in this format:
   takes the same depth premise beside `txnSizeOk`, and so does its one other user, `client_txn_on` (`ResultsOn.lean`,
   a hypothesis next to `hsz`), whose callers (authwork's `WorkCallsLinked`, authlease's `run`) discharge it (plain,
   or the concrete nested transaction's depth).
-- **Decision.** OK, coordinator-E, #81 7428629658.
+- **Decision.** OK, coordinator-E, #81 7428629658 (the two specs); `txn.Commit.specG`'s and `client_txn_on`'s premise:
+  OK, coordinator-E, #81 7429198297.
 
 ## 2026-12-04: `pbcodec.CopyBytesOrNil.spec` does not say the copy of an empty slice is `nil`, so a decoded `RangeRequest`/`DeleteRangeRequest`/`Compare` cannot record its empty `RangeEnd` as `nil` (#37, pb37-h-decc; #81 7422887989 ask 3, IRR step 2a-ii)
 

@@ -414,7 +414,7 @@ theorem RunAuthLease.wp_proof
         (.txn (txnWireOf (leaseTxn tK lu))) Lset) $$ []
       · iframe #
       iexact Htx
-    ipureintro; exact htsz
+    ipureintro; exact ⟨htsz, by simp [leaseTxn, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit]⟩
   (try wp_auto)
   wp_apply Htcancel
   (try wp_auto)
@@ -594,7 +594,7 @@ theorem RunAuthLease.wp_proof
           txnNestOk_of_plain _ (txnWireOf_plain _ htpm') htin'⟩
       rw [hPu]
       iexact Hrft
-    ipureintro; exact htsz'
+    ipureintro; exact ⟨htsz', by simp [leaseTxn, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit]⟩
   (try wp_auto)
   wp_apply Hxcancel
   (try wp_auto)
