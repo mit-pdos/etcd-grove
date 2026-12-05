@@ -8,6 +8,31 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-05: `http.Serve_spec` gives a handler invocation no thread token, so a handler cannot fork or take a thread pool's slot (#85 S1, helper h28)
+
+- **Spec** (trusted: the axiom `http.Serve_ok`). `http.Serve_spec` (`Proof/net/http/Boundary.lean`). SpecPlan: no
+  counterpart (the `Net/` part's own `Serve.spec`, `Net/Spec/net/http/Serve.lean`, already gives each run its
+  connection goroutine's `threadTok`, `servePre`).
+- **Defect.** Too weak a precondition for the handler: an invocation is lent only `Rs`, never the thread token of
+  the goroutine it runs on, though Go runs it on a goroutine of its own. A handler that forks (`wp_fork_tok` needs
+  the forking thread's token), or borrows from a leveled pool or wait group at its thread's level (etcd's peer
+  handler through `RaftHandler`/`raftPool`: `notes/newpeerhandler-assembly.md` §4 S1), cannot be proved under it.
+  Sound as it was (a handler given less only makes the axiom claim less of it).
+- **Evidence.** go1.27.3 `net/http/server.go:3604`: `Server.Serve` starts `go c.serve(connCtx)` per accepted
+  connection, and `c.serve` calls `serverHandler{c.server}.ServeHTTP(w, w.req)` (`:2157`) for each request on it,
+  one after the other; HTTP/2 (`net/http/internal/http2/server.go:2005,2255,2290,3129`) starts `go
+  sc.runHandler(...)` per stream ("Run on its own goroutine", `:2299`). No wait group of the server counts these
+  goroutines (`listenerGroup` counts `Serve` calls, `:3210,3747`), so the forked goroutine's whole token is the
+  handler's, as the model's `Fork` gives it (`wp_fork_tok`). Go test: `examples/axiomcx/servethread/`.
+- **Change (before → after).** `Serve_spec`'s precondition
+  `httpListenerAt l a (H.proto a) ∗ handlerOk H a Rs h ∗ [∗list] _ ∈ replicate httpProcSlots (), Rs` →
+  `httpListenerAt l a (H.proto a) ∗ handlerOk H a iprop(Rs ∗ threadTok) h ∗ [∗list] _ ∈ replicate httpProcSlots (), Rs`
+  (the handler is lent `Rs ∗ threadTok` and gives both back, as a goroutine's `ThreadExit` returns its token; the
+  copies stay `Rs`). A weakening of what the caller must show for handlers that need no token: every caller frames
+  it (`handlerOk_frame`, `MuxLemmas.lean`).
+- **Decision.** Direction: coordinator-E, #85 7429507165; exact text pending its OK (and an independent `axiom`
+  review of the new statement).
+
 ## 2026-12-04: `pbcodec.CopyBytesOrNil.spec` does not say the copy of an empty slice is `nil`, so a decoded `RangeRequest`/`DeleteRangeRequest`/`Compare` cannot record its empty `RangeEnd` as `nil` (#37, pb37-h-decc; #81 7422887989 ask 3, IRR step 2a-ii)
 
 - **Spec.** `models_lab.pbcodec.CopyBytesOrNil.spec` (`Net/Spec/models_lab/pbcodec/CopyBytesOrNil.lean`), proved
