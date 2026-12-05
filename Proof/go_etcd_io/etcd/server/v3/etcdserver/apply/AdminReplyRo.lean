@@ -21,6 +21,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserChangePassword
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserRevokeRoleResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleDeleteResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleRevokePermissionResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateResponse
 
 @[expose] public section
 
@@ -285,6 +286,23 @@ theorem apply.authRoleRevokePermissionResp_roC (r h : Loc) (hc : HdrC) :
   · ipureintro; exact hn
   isplitr
   · iexists h; iframe HH; simp only [optHdr]; iexact Hh
+  iframe Hp; ipureintro; exact ufWire_nil _
+
+open Iris.ProofMode in
+/-- **A `*AuthenticateResponse` whose `Header` (frozen) is a frozen header and whose `Token` is frozen,
+frozen** (`authenticateRespRoC`, no unknown fields; #81 R-W D10: the backend's `Authenticate` reply). -/
+theorem apply.authenticateResp_roC (r h : Loc) (hc : HdrC) (t : GoString) :
+    (⌜r ≠ null⌝ ∗ r.[etcdserverpb.AuthenticateResponse, go!"Header"] ↦□ h ∗ hdrRoC h hc ∗
+      r.[etcdserverpb.AuthenticateResponse, go!"Token"] ↦□ t ∗
+      pbMsg etcdserverpb.AuthenticateResponse r [] : IProp GF) ⊢
+      authenticateRespRoC r ⟨some hc, t, []⟩ := by
+  iintro ⟨%hn, #HH, #Hh, #HT, #Hp⟩
+  iunfold authenticateRespRoC
+  iunfold authenticateRespSubs
+  isplitr
+  · ipureintro; exact hn
+  isplitr
+  · iexists h; iframe HH HT; simp only [optHdr]; iexact Hh
   iframe Hp; ipureintro; exact ufWire_nil _
 
 end lemmas

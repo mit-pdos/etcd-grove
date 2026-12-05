@@ -16688,3 +16688,72 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   and the `txn.*` spec posts reach no axiom by themselves.
 - **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 7431743772 (D5'/D6' server-only witness
   definitions), 2026-12-05.
+
+## 2026-12-05 — R-W D10 + F6: the `Authenticate` reply frozen by the backend (`apply.authnOut`, `authnAnsM`, `EtcdServer.Authenticate.spec`, `pbAuthenticateResponse.send`, `authenticateRespSendU`) (#81 route R-W, helper s8r8 of grpc lead 9; decided, coordinator-E #81 7429556514 (D10, F6); the reach to `pbAuthenticateResponseT_reg` NOT yet decided, see the last bullets)
+
+- **Spec.** Definitions: `apply.authnOut` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/AuthStepsX.lean`: the post of the
+  proved `applierV3backend.Authenticate.specX`; in `apply.AdminReq.result`'s `.authenticate` arm, `AdminChain.lean`, so in
+  `adminTriples`, and in `adminAuthnAr`/`authnArM`, `ReqOn.lean`, the apply thread's result registered in the wait
+  registry), `authnAnsM` (`ReqOn.lean`: `raftRequest`'s answer with auth on, in `appliedOkM`); the lemmas'
+  statements `appliedOkM_authn`, `authnRaft_on` (`AuthnOn.lean`); the post of the proved `EtcdServer.Authenticate.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Authenticate.lean`); client side: `authnAns`
+  (`client/v3/AuthnServedOn.lean`), `pbAuthenticateResponse.send` (`client/v3/InvClientAuth.lean`: the `ProtoMsg` of the
+  method's reply, registered by the axiom `pbAuthenticateResponseT_reg`, `PerTypeAuth.lean`), and F6's
+  `authenticateRespSendU` (`client/v3/AuthMsgCodec.lean`, `pbAuthenticateResponseU.send`). New: `apply.authenticateResp_roC`
+  (`apply/AdminReplyRo.lean`). Dropped: `authenticateResp_literal_sendU` (the owned producer's route to the old
+  `authenticateRespSendU`; no user). SpecPlan: no counterpart (the specs-only plan does not model protobuf's hidden cells).
+- **Defect.** F1 (`notes/axiom-review/warn-request-size-frame.md`): `dispatch`'s deferred `proto.Size` of an `Authenticate`
+  reply writes its and its header's `sizeCache`/`state`; the reply reached `dispatch` owned (`rp ↦ v`), framed across the
+  call, with nothing of its header, so no `Size` triple of it can be lent to the true Warn spec (WARN-FIX.md §2: the
+  admin replies and `Authenticate` are frozen by the backend, `P := emp`, `txn.sizeOk_roC`). F6: the restated `send`
+  (`authenticateRespSendU`) owned the message, which the frozen reply cannot give.
+- **Evidence.** Go (etcd pin): `apply/backend.go` (`Authenticate`: `resp, err := a.options.AuthStore.Authenticate(ctx, …)`;
+  `if resp != nil { resp.Header = a.newHeader() }`, its last write), `auth/store.go` (`Authenticate` returns
+  `&pb.AuthenticateResponse{Token: token}`, a fresh literal, or `nil, err`), `v3_server.go` (`Authenticate` returns the
+  reply of `raftRequest` as it is), `api/v3rpc/auth.go` (`AuthServer.Authenticate` returns it, no `fill`). Nothing writes
+  the reply after the backend. `PbCodecOk pbAuthenticateRespC` is proved (`PbAuthenticateResponseCodecOkLinked.lean`), so
+  `proto.SizePb` sizes the frozen reply (`txn.sizeOk_roC`), no new trust.
+- **Change.**
+  - `apply.authnOut γa name resp err`, success arm: before `⌜err = nil⌝ ∗ ∃ v : AuthenticateResponse, resp ↦ v ∗
+    ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' name`; after `⌜err = nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
+    EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name`. The backend proof persists the
+    header (`newHdr_freeze`, from `newHeader`'s post, D3), runs `pbMsg_alloc` on the reply's hidden cells
+    (`adminResp_pbMsg`) and persists its `Header` and `Token` (`authenticateResp_roC`).
+  - `authnAnsM true E rq resp` at `.on γa`, `Authenticate` arm: before `∃ am rp (v : AuthenticateResponse), ⌜…⌝ ∗ rp ↦ v ∗
+    ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' am.name`; after `∃ am rp (c : EtcdPb.AuthenticateRespC),
+    ⌜…⌝ ∗ EtcdPb.authenticateRespRoC rp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token am.name`. `appliedOkM_authn` and
+    `authnRaft_on` (their conclusions) the same way.
+  - `EtcdServer.Authenticate.spec` post, success arm: before `⌜err = nil⌝ ∗ ∃ v : AuthenticateResponse, resp ↦ v ∗
+    ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' name`; after `⌜err = nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
+    EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name`. Its users (`Results.lean`'s
+    `server_authenticate_on`, `ClientPortTable.lean`'s row, `etcd_authenticateHandlerOk`) pass it on.
+  - `authnAns s E γr γa r name resp err` (`AuthnServedOn.lean`), its last conjunct: `∃ v, resp ↦ v ∗ ⌜v.unknownFields' =
+    slice.nil⌝ ∗ auth.tokIssued γa v.Token' name` → `∃ c, EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗
+    auth.tokIssued γa c.token name`.
+  - `pbAuthenticateResponse.send r t`: before `∃ v : AuthenticateResponse, r ↦ v ∗ ⌜v.Token' = t ∧ v.unknownFields' =
+    slice.nil⌝`; after `∃ c : EtcdPb.AuthenticateRespC, EtcdPb.authenticateRespRoC r c ∗ ⌜c.token = t ∧ c.uf = []⌝` (as
+    `pbRangeResponse`'s `send`, `rangeRespMsg`, already frozen). `recv`, `tree`, `blank`, `own` unchanged.
+  - F6: `authenticateRespSendU l t`: before `∃ c, pbAuthenticateRespO.ownC l c ∗ ⌜authenticateRespToM c = t ∧ c.uf = []⌝`;
+    after `∃ c, pbAuthenticateRespC.data.roC l c ∗ ⌜authenticateRespToM c = t ∧ c.uf = []⌝` (as `rangeRespSendU`);
+    `pbAuthenticateResponseU_codecAt`'s sender case now holds the message `PbHold.frozen`.
+  Stronger answers (more persistent knowledge: the header and the hidden cells); weaker only in no longer owning the
+  struct, which no caller after the backend wrote (the handler returns the reply, grpc marshals it).
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `s8r8/reach-d10.txt`): through `apply.authnOut` → `adminAuthnAr` → `authnArM` → `resultIsWOn` → `resultΨOn` → the wait
+  registry (`reqWaitRM`, `waitInvM`, `srvReqFieldsAtM`, `isServerReqM`), and through `adminTriples` → `srvUberOn`: the seven
+  axioms of the correction entry above (`EtcdServer.rangeStream.wp_proof`, `EtcdServer.leaseTimeToLive.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof`, `EtcdServer.monitorClusterVersions.wp_proof`, `EtcdServer.monitorStorageVersion.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_noRefusal`), in their preconditions; `authnAnsM`, the
+  `Authenticate.spec` post, `authnAns`, `authenticateRespSendU`: no axiom.
+- **Reach not in the decided family: `pbAuthenticateResponseT_reg`** (`client/v3/PerTypeAuth.lean`, trusted: `grpcRepModelOf
+  GF AuthenticateResponse.ty = some pbAuthenticateResponseT`). The served `Authenticate` (`etcd_authenticateHandlerOk`)
+  must produce the method's reply model's `send`, which the old owned text cannot get from a frozen reply, so the
+  registered model's `send` changes, and with it what the grpc transport's generic axioms (over the registry,
+  `InvGrpcRun.lean`) are trusted to do with an `AuthenticateResponse` they send: a frozen message (fields and the
+  header's `↦□`, both levels' `pbMsg`) instead of an owned struct that held nothing of its header. Neither text implies
+  the other: the new one asks for the header (the old one let the transport read a header it did not own: F1's class,
+  request side of the wire) and gives up the struct's ownership (which the real marshal does not need: it reads the
+  fields and writes only the hidden cells, protobuf's invariant's). Same shape as the already registered frozen reply
+  models (`pbRangeResponseT`'s `rangeRespMsg`).
+- **Decision.** D10 and F6: OK, coordinator-E #81 7429556514 (R-W, D1-D11 as one family; F6 by name). The reach to
+  `pbAuthenticateResponseT_reg`: pending (coordinator-E).
