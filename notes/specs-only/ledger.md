@@ -8,6 +8,27 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-05: `NewAlarmStore.spec` gives one write-back token and no claim tokens; the proved `restore.spec` needs two and the alarm bucket's claim (alarm-noax; pending coordinator-E)
+
+- **Spec.** `v3alarm.NewAlarmStore.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3alarm/NewAlarmStore.lean`,
+  a trust-boundary axiom, `axiom v3alarm.NewAlarmStore.wp_proof`) and its caller's `EtcdServer.restoreAlarms.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__restoreAlarms.lean`). No SpecPlan counterpart.
+- **Defect.** Unprovable as stated from the proved specs of its callees: `NewAlarmStore` calls `restore`, whose proved
+  spec (prove-ps2-v3alarm, 2026-11-24) takes `backend.wbTok γB ∗ backend.wbTok γB` (one spent by
+  `CreateAlarmBucket`'s `Unlock`, one by `alarmBackend.ForceCommit`, whose proved spec takes a write-back token) and
+  `backend.rbClaimToks γB P (· = go!"alarm")` (`GetAllAlarms`' read); `NewAlarmStore.spec` gives one `wbTok d.γB` and no
+  claim tokens, and neither can be minted from what it holds. The axiom's docstring says `ForceCommit` needs no
+  write-back token, which the proved `ForceCommit.spec` contradicts.
+- **Evidence.** `Spec/.../v3alarm/AlarmStore__restore.lean` (pre: two `wbTok`, `rbClaimToks γB P (· = "alarm")`; post:
+  the claim tokens back), `Spec/.../schema/alarmBackend__ForceCommit.lean`, `alarmBackend__GetAllAlarms.lean`.
+- **Change (before → after).** Both specs: pre `… ∗ backend.wbTok d.γB ∗ …` → `… ∗ backend.wbTok d.γB ∗
+  backend.wbTok d.γB ∗ backend.rbClaimToks d.γB d.P (· = go!"alarm") ∗ …`; post adds
+  `backend.rbClaimToks d.γB d.P (· = go!"alarm")`. Callers: `NewServerR`'s three variants take one more `wbTok` from
+  the stock (`wbSupply_of_stock`, as `NewLessor`'s call does) and split the boot's `rbClaimToks d.γB d.P (fun _ => True)`
+  into the auth buckets' and `(· = "alarm")` (`rbClaimToks_split`/`_set`) where `rbClaimToks_sub` now drops the rest;
+  `restoreAlarms`' proof passes them through. Then `NewAlarmStore` is proved over `restore.spec` and the store's
+  proved writes (`Activate`, `Deactivate`, `addToMap`, alarm-noax), and its axiom retires.
+- **Decision.** Pending coordinator-E.
 ## 2026-12-04: `pbcodec.CopyBytesOrNil.spec` does not say the copy of an empty slice is `nil`, so a decoded `RangeRequest`/`DeleteRangeRequest`/`Compare` cannot record its empty `RangeEnd` as `nil` (#37, pb37-h-decc; #81 7422887989 ask 3, IRR step 2a-ii)
 
 - **Spec.** `models_lab.pbcodec.CopyBytesOrNil.spec` (`Net/Spec/models_lab/pbcodec/CopyBytesOrNil.lean`), proved
