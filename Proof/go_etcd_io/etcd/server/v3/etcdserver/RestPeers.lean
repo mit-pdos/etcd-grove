@@ -297,6 +297,44 @@ theorem committed_peerURLs_eq (γ : ServerRaftNames) (A A' : List EntryModel) (h
   intro f
   exact (h' f).trans (h f).symm
 
+
+/-- (#84 (ii), 2026-12-05) **The members at a committed log are voters**: the boot log's conf changes are
+the boot policy's (`ccAddOk`: voters) and the committed log's the committed log's policy (`ccApplyOk`:
+voter `AddNode`s or promotions), so the rest model's members are voters (`memVoters_restModel`'s
+`memOk`). What the cluster's lock invariant (`rcLockInv`'s `allVoters`) needs of a recovered image
+(`RaftCluster.Recover.spec`'s premise at `applySnapshot`, `Finalize`'s restart). -/
+theorem committed_voters (γ : ServerRaftNames) (A : List EntryModel) (hpre : γ.pre = []) :
+    ⊢ srvRaftLogInv (GF := GF) γ -∗ srvRLogLb γ A ={⊤}=∗
+      ⌜membership.allVoters (restModel (W64 0) γ.raft.boot A).mem⌝ := by
+  iintro #Hinv #HA
+  ihave #Hinv' := Hinv
+  iunfold srvRaftLogInv at Hinv'
+  icases Hinv' with ⟨-, #Hcl, -, -, -, -, -⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨-, -, -, -, -, -, -, -, -, -, -, -, %Hbcc0⟩
+  ihave #HA' := HA
+  iunfold srvRLogLb at HA'
+  icases HA' with ⟨#Hl, %Hidx⟩
+  imod srv_committed_ccBoot γ (srvLE γ A) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hinv Hl] with %Hcc
+  · iframe Hinv Hl
+  imodintro
+  ipureintro
+  have hmem : ∀ m ∈ A, m.typ = W32 1 → ccWideOk γ.raft.cfg m.data := fun m hm ht =>
+    Hcc m.toLE (by simp only [srvLE, hpre, List.nil_append]; exact List.mem_map_of_mem hm) ht
+  have hcc : ∀ e ∈ A, e.typ ≠ W32 0 → ∀ cc, ccDecodeV1 e.data = some cc →
+      ccApplyOk (GMap.listToSet γ.raft.vs) cc := by
+    intro e hin hne cc hd
+    obtain ⟨k, hk, hke⟩ := List.getElem_of_mem hin
+    obtain ⟨-, hty⟩ := Hidx k e (by rw [← hke]; exact List.getElem?_eq_getElem hk)
+    rcases hty with h0 | ⟨h1, -⟩
+    · exact absurd h0 hne
+    · exact hmem e hin h1 cc hd
+  have hbcc : ∀ e ∈ γ.raft.boot, ∀ cc, ccDecodeV1 e.Data' = some cc →
+      ccAddOk (GMap.listToSet γ.raft.vs) cc := fun e he cc hd => Hbcc0 e he cc hd
+  have h := (memVoters_restModel γ.raft.vs (W64 0) γ.raft.boot A hbcc hcc).1
+  intro k mm hk
+  exact (h k mm hk).2.2
+
 end lemmas
 
 end EtcdGrove

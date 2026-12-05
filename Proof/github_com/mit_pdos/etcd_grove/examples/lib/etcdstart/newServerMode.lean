@@ -471,7 +471,7 @@ theorem newServerMode.wp_proofRestart
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   iunfold bootPremiseR at Hboot
   -- the restarted incarnation's names, from the cluster's facts at the stopped ones
-  imod (memberRestartFacts_alloc hne γ ρ id) $$ Hrfs with ⟨%ρ', %E₀, %Φs, %Hρ', Hmb⟩
+  imod (memberRestartFacts_alloc hne γ ρ id) $$ Hrfs with ⟨%ρ', %E₀, %Φs, ⟨%Hρ', -⟩, Hmb⟩
   iunfold memberRestartBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hidx, Hcok, Hrev,
     Hnk, #Hkvinv⟩

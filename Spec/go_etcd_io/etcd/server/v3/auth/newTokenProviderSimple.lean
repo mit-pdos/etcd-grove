@@ -31,15 +31,18 @@ premise fixes 6: the provider's `enable` logs through it): a provider `p` whose 
 for a positive TTL, under fresh names, the provider's read-only facts (`simpleOk`: its logger, a zap
 logger, `zap.NewNop()`'s for a nil `lg`, and its mutex with the lock invariant: no token, no keeper),
 the admin side's share (`simpleAdmin`, no keeper) and the authority over the rights to issue tokens
-(`γf`, empty). For a TTL not positive nothing is promised beyond the waiter (the lock invariant
-records a positive TTL, which the keeper's `run` needs). -/
+(`γf`, empty). For a TTL not positive the waiter and the admin side's half of the keeper field,
+`nil` (no mutex invariant: it records a positive TTL, which the keeper's `run` needs; the half is what
+a disabled store's `invalidateUser` reads, `auth.tokenProviderOff`, #89 step 1c, 2026-12-05). -/
 abbrev auth.newTokenProviderSimple.spec : Prop :=
   ∀ (lg : Loc) (iw : GoFunc) (ttl : time.Duration),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ zapLoggerOrNil lg }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.newTokenProviderSimple)) (Val #lg))
       (Val #iw)) (Val #ttl))
   {{ (p : Loc), RET #p; auth.tsF go!"indexWaiter" p ↦□ iw ∗
-      (⌜sint.Z ttl ≤ 0⌝ ∨ ∃ γt γf : GName, auth.simpleOk p γt γf ∗ auth.simpleAdmin p ∗
+      ((⌜sint.Z ttl ≤ 0⌝ ∗
+          auth.tsF go!"simpleTokenKeeper" p ↦{DFrac.own (1 : Qp).half} (null : Loc)) ∨
+        ∃ γt γf : GName, auth.simpleOk p γt γf ∗ auth.simpleAdmin p ∗
         ghostMapAuth γf 1 (∅ : GMap GoString Unit)) }}
 
 /-- **`newTokenProviderSimple` at the caller's token names** (#50 F7 S2, P-A1): `spec` with the issued tokens'
@@ -52,7 +55,9 @@ abbrev auth.newTokenProviderSimple.specAt : Prop :=
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.newTokenProviderSimple)) (Val #lg))
       (Val #iw)) (Val #ttl))
   {{ (p : Loc), RET #p; auth.tsF go!"indexWaiter" p ↦□ iw ∗
-      (⌜sint.Z ttl ≤ 0⌝ ∨ auth.simpleOk p γt γf ∗ auth.simpleAdmin p) }}
+      ((⌜sint.Z ttl ≤ 0⌝ ∗
+          auth.tsF go!"simpleTokenKeeper" p ↦{DFrac.own (1 : Qp).half} (null : Loc)) ∨
+        auth.simpleOk p γt γf ∗ auth.simpleAdmin p) }}
 
 end spec
 

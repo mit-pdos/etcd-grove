@@ -234,24 +234,17 @@ theorem v3rpc.newStreamInterceptor.wp_proof
       with [HL0 Hk «$res0»]
   · wp_apply wp_MemberID s mid $$ []
     · iframe #
-    wp_apply wp_IsMemberExist s c mid $$ [] as %b1 -
+    wp_apply (EtcdServer.IsMemberExist.spec_static wp_IsMemberExist s c mid) $$ [] as %b1 -
     · iframe #
     cases b1
     · wp_auto
       ileft; iframe; ipureintro; rfl
     wp_auto
-    wp_apply (EtcdServer.IsLearner.spec_static wp_IsLearner s c) $$ [] as %b2 -
+    -- (#84 (ii), 2026-12-05) the static cluster's members are voters: `IsLearner()` is `false`, the
+    -- learner refusal unreachable
+    wp_apply (EtcdServer.IsLearner.spec_static wp_IsLearner s c) $$ []
     · iframe #
-    cases b2
-    · wp_auto
-      ileft; iframe; ipureintro; rfl
-    wp_auto
-    wp_if_destruct
-    · ileft; iframe
-    · iright
-      iexists (GoInterface.ok eNL)
-      iframe «$res0»
-      error_return eNL with SeNL
+    ileft; iframe; ipureintro; rfl
   rename_i v
   iintro (⟨%Hv, «$res0», HL0, Hk⟩ | ⟨%e, %Hv, «$res0», HΨ⟩)
   rotate_left

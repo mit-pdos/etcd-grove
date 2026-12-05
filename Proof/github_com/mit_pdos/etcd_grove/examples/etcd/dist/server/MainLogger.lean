@@ -172,10 +172,9 @@ theorem MainLogger.wp_proof
     iexact Hpaf
   ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
       ⌜pid ∈ ({ c.γ with reg := c.reg idm } : SrvRaft).vs ∧ pid ≠ idm ∧ go!"http://" ++ a ∈ dirD d pid⌝ -∗
-      ∃ γn' : NetNames GF, http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn')) $$ []
+      http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn)) $$ []
   · imodintro
     iintro %pid %a %ha
-    iexists γn
     rw [hγn]
     iapply (peerFactAt c.net c.γ d pid a ha.2.2)
     iexact Hpaf
@@ -319,6 +318,7 @@ theorem MainLogger.wp_proof
           · ipureintro
             exact ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, Hurls, hvs, hrule, hboot⟩
           · iunfold bootRTOk
+            iexists γn
             isplitr
             · iexact Hpeers
             · iexact Hnp
@@ -573,6 +573,7 @@ theorem MainLogger.wp_proof
         · ipureintro
           exact ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, Hurls, hvs, hrule, hboot⟩
         · iunfold bootRTOk
+          iexists γn
           isplitr
           · iexact Hpeers
           · iexact Hnp

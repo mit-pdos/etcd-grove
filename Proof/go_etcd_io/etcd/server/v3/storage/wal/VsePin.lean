@@ -102,8 +102,8 @@ theorem walInv_openAll (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
     (hin : InArea r dir nm) (hN : N.Mem nm ∨ nm ∈ Wn) :
     ⊢ walInv (L := L) (W := W) C Mr R jr r -∗ osSharedInv (L := L) R -∗
       notCrashed (hC := L.goose_crashGS) -∗ walUnlockedTok (W := W) -∗
-      (AU <{ ∃∃ o : Option WalDur, walDirIsI (W := W) dir ic o }> @ walAuMask, ∅
-        <{ walDirIsI (W := W) dir ic o, COMM Q o }>) -∗
+      (notCrashed (hC := L.goose_crashGS) -∗ AU <{ ∃∃ o : Option WalDur, walDirIsI (W := W) dir ic o }> @ walAuMask, ∅
+        <{ walDirIsI (W := W) dir ic o, COMM notCrashed (hC := L.goose_crashGS) ∗ Q o }>) -∗
       osNames (L := L) jr N dq h -∗ walSplitFrag (W := W) Wn ={⊤}=∗
       notCrashed (hC := L.goose_crashGS) ∗ osNames (L := L) jr N dq h ∗ walSplitFrag (W := W) Wn ∗
       ∃ o : Option WalDur, Q o ∗
@@ -116,6 +116,7 @@ theorem walInv_openAll (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
   imod walInv_open C Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
   imod walInvBody_areaAt C Mr R jr r s dir nm N dq h Wn hin hN walN_osShN_top' $$ Hb Hsi Hn Hsf
     with ⟨Hb, Hn, Hsf, %Hat⟩
+  ihave Hau := Hau $$ Hnc
   ihave Hau := atomic_update_mask_weaken walAuMask_sub_top' $$ Hau
   ihave Hacc := aupd_aacc $$ Hau
   unfold atomic_acc
@@ -129,7 +130,7 @@ theorem walInv_openAll (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
   isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
   cases o with
   | none =>
-    imod Hcommit $$ [HM HI] with HQ
+    imod Hcommit $$ [HM HI] with ⟨Hnc, HQ⟩
     · iexists M, I; iframe HM HI; ipureintro; exact ⟨HMd, hic⟩
     have hMd : M !! dir = none := (walOptLe_none_iff _).1 HMd
     have hsd : s.wal !! dir = none := by
@@ -152,7 +153,7 @@ theorem walInv_openAll (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
     icases walInvBody_stepsAt C Mr R jr r s dir ds hsd $$ Hb with ⟨Hb, #Hst⟩
     imod walInvBody_pinAll C Mr R jr r s dir ds hsd I $$ Hb Hu HI with ⟨Hb, HI, %lay, %X, %hj, %hp, Hp, Htorn⟩
     rw [hic]
-    imod Hcommit $$ [HM HI] with HQ
+    imod Hcommit $$ [HM HI] with ⟨Hnc, HQ⟩
     · iexists M, I; iframe HM HI; ipureintro; exact ⟨HMd, hic⟩
     imod Hcl $$ [Hb] with -
     · iexists s; iexact Hb
