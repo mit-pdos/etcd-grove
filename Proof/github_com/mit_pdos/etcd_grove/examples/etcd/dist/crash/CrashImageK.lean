@@ -182,31 +182,54 @@ theorem srvKBW_at (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (Dl Dn D : D
 
 /-- **The payload at the floor `D0`** (R4 point 4, `KBStep.lean`; moved here with point 1, the slot's open row passes
 it): `srvKBW`'s, with the counters bounded by `D0`'s meta index and every data it names at an index at least
-`D0`'s. -/
-def srvKBWF (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (D0 Dl Dn : Data) : IProp GF :=
-  iprop(bkPayload γ ρo Dl Dn ∗
-    ⌜uint.nat (metaIdxOf D0) ≤ uint.nat (metaIdxOf Dl) ∧ uint.nat (metaIdxOf D0) ≤ uint.nat (metaIdxOf Dn)⌝ ∗
+`D0`'s; (R2, decision (4), etcd-grove-03 #50 7440349588) or, in place of the images, the generation `γr` retired
+(`srvRetired`: `db` no longer names the file, so its commits need not be images: `applySnapshot`'s late
+`oldbe.Close()`, `server.go:1155`). A reader holding the generation's `srvLive γr` refutes that arm
+(`srvKBWF_notRetired`). -/
+def srvKBWF (γ : SrvRaft) (ρo : ReqNames) (γm γf γr : GName) (D0 Dl Dn : Data) : IProp GF :=
+  iprop((srvRetired γr ∨ bkPayload γ ρo Dl Dn ∗
+      ⌜uint.nat (metaIdxOf D0) ≤ uint.nat (metaIdxOf Dl) ∧ uint.nat (metaIdxOf D0) ≤ uint.nat (metaIdxOf Dn)⌝) ∗
     (∃ c : Nat, monoNatAuthOwn γm 1 c ∗ ⌜c ≤ uint.nat (metaIdxOf D0) + 1⌝) ∗
     (∃ f : Nat, monoNatAuthOwn γf 1 f ∗ ⌜f ≤ uint.nat (metaIdxOf D0)⌝))
 
-/-- The floored payload is `srvKBW`'s (what the crash lemma reads). -/
-theorem srvKBWF_srvKBW (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (D0 Dl Dn : Data) :
-    srvKBWF (GF := GF) γ ρo γm γf D0 Dl Dn ⊢ srvKBW γ ρo γm γf Dl Dn := by
+instance bkImgAny_timeless (γ : SrvRaft) (ρ : ReqNames) (D : Data) : Timeless (bkImgAny (GF := GF) γ ρ D) := by
+  unfold bkImgAny bkImg confRowW; infer_instance
+
+instance srvKBWF_timeless (γ : SrvRaft) (ρo : ReqNames) (γm γf γr : GName) (D0 Dl Dn : Data) :
+    Timeless (srvKBWF (GF := GF) γ ρo γm γf γr D0 Dl Dn) := by
+  unfold srvKBWF bkPayload; infer_instance
+
+/-- **The floored payload of a live generation is `srvKBW`'s** (what the crash lemma reads; R2: the live token refutes
+the retired arm, and is given back). (Until R2, `srvKBWF_srvKBW`, without the token.) -/
+theorem srvKBWF_notRetired (γ : SrvRaft) (ρo : ReqNames) (γm γf γr : GName) (D0 Dl Dn : Data) :
+    srvKBWF (GF := GF) γ ρo γm γf γr D0 Dl Dn ∗ srvLive γr ⊢ srvKBW γ ρo γm γf Dl Dn ∗ srvLive γr := by
   unfold srvKBWF srvKBW
-  iintro ⟨Hp, %hD, ⟨%c, Hc, %hc⟩, ⟨%f, Hf, %hf⟩⟩
-  iframe Hp
+  iintro ⟨⟨Hp, ⟨%c, Hc, %hc⟩, ⟨%f, Hf, %hf⟩⟩, Hv⟩
+  icases Hp with (#Hr | ⟨Hp, %hD⟩)
+  · iexfalso; iapply srvLive_retired γr $$ [$Hv $Hr]
+  iframe Hp Hv
   isplitl [Hc]
   · iexists c; iframe Hc; ipureintro; omega
   · iexists f; iframe Hf; ipureintro; omega
 
+/-- (R2) **A live generation's floored payload moves to another generation's name** (the `.recover` rename: the old
+backend's payload, taken while `srvLive γr` is still held, becomes the snapshot backend's at `γr'`). -/
+theorem srvKBWF_regen (γ : SrvRaft) (ρo : ReqNames) (γm γf γr γr' : GName) (D0 Dl Dn : Data) :
+    srvKBWF (GF := GF) γ ρo γm γf γr D0 Dl Dn ∗ srvLive γr ⊢ srvKBWF γ ρo γm γf γr' D0 Dl Dn ∗ srvLive γr := by
+  unfold srvKBWF
+  iintro ⟨⟨Hp, Hc, Hf⟩, Hv⟩
+  icases Hp with (#Hr | Hp)
+  · iexfalso; iapply srvLive_retired γr $$ [$Hv $Hr]
+  iframe Hc Hf Hv
+  iright; iexact Hp
+
 /-- At the opening data the floored payload is `srvKBW`'s at `(D0, D0)`. -/
-theorem srvKBWF_open (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (D0 : Data) :
-    srvKBW (GF := GF) γ ρo γm γf D0 D0 ⊢ srvKBWF γ ρo γm γf D0 D0 D0 := by
+theorem srvKBWF_open (γ : SrvRaft) (ρo : ReqNames) (γm γf γr : GName) (D0 : Data) :
+    srvKBW (GF := GF) γ ρo γm γf D0 D0 ⊢ srvKBWF γ ρo γm γf γr D0 D0 D0 := by
   unfold srvKBWF srvKBW
   iintro ⟨Hp, ⟨%c, Hc, %hc⟩, ⟨%f, Hf, %hf⟩⟩
-  iframe Hp
-  isplitr
-  · ipureintro; omega
+  isplitl [Hp]
+  · iright; iframe Hp; ipureintro; omega
   isplitl [Hc]
   · iexists c; iframe Hc; ipureintro; omega
   · iexists f; iframe Hf; ipureintro; omega
@@ -263,7 +286,7 @@ the rows' phase variable `γp` (code holds the other, `srvFilesLent_keep`'s witn
 outer binders `B` (`srvRowsT`, timeless: the WAL row `walFilesK`/the open WAL's history with the area's crash token,
 the backend row settled with the payload's counters `srvKBC`, the credits and `token B.γt`, or opened), their
 persistent part (`srvRowsP`: the area's invariant, the durable spine, the shared mode, and settled the payload's images
-`bkPayload`, opened the open's record over the floored payload `srvKBWF … B.Dn`, point 4), and the rest
+`bkPayload`, opened the open's record over the floored payload `srvKBWF … B.Dn` at the generation's name, point 4, R2), and the rest
 (`srvKeepRest`). It lends its rows (`srvKeepRF_lends`). The code-held files part (`walFilesH`) and the area's share are
 not in the slot. (Until R4 point 1: the rows' binders were existential here, the WAL row was `walImgRow` with the share,
 and the backend row `if o then bkOpenRow … (srvKBW …) else bkImgRow … ∗ srvKBW … Dn Dn ∗ £ 1 ∗ £ 1`; the rows convert
@@ -271,8 +294,8 @@ to those, `srvWalRow_files`, `srvBkRow_settled`, `srvBkRow_open0`, `srvKBW_split
 def srvKeepRF (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : SrvKeepKey GF) (γp : GName)
     (B : SrvRowsB GF) (b : Bool) : IProp GF :=
   iprop(∃ o : RowPh, ⌜o.slotPh = .restart false b⌝ ∗ ghostVar γp (1 : Qp).half o ∗
-    srvRowsT id B (srvKBC B.γm B.γf B.Dn) (srvKBWF γ B.ρo B.γm B.γf B.Dn) o ∗
-    □ srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (srvKBWF γ B.ρo B.γm B.γf B.Dn) o ∗
+    srvRowsT id B (srvKBC B.γm B.γf B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) o ∗
+    □ srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) o ∗
     srvKeepRest γ id dd Sr kr B)
 
 /-- **The arm lends its rows** (R4 point 1): any slot arm whose `.restart false b` arm is `srvKeepRF … b` (`srvKeepAt`
@@ -281,11 +304,11 @@ and the rows over `B`: so the slot is a `srvFilesLent srvKeepN` of these rows (`
 theorem srvKeepRF_lends (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : SrvKeepKey GF) (γp : GName)
     (B : SrvRowsB GF) (Arm : SrvKeepPh → IProp GF)
     (hArm : ∀ b, Arm (.restart false b) = srvKeepRF γ id dd Sr kr γp B b) :
-    srvArmLends Arm RowPh.slotPh γp (srvRowsT id B (srvKBC B.γm B.γf B.Dn) (srvKBWF γ B.ρo B.γm B.γf B.Dn))
-      (srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (srvKBWF γ B.ρo B.γm B.γf B.Dn)) := by
+    srvArmLends Arm RowPh.slotPh γp (srvRowsT id B (srvKBC B.γm B.γf B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn))
+      (srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn)) := by
   refine srvArmLends_congr _ Arm _ _ _ _ (fun o => ?_)
-    (srvArmLends_template (GF := GF) RowPh.slotPh γp (srvRowsT id B (srvKBC B.γm B.γf B.Dn) (srvKBWF γ B.ρo B.γm B.γf B.Dn))
-      (srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (srvKBWF γ B.ρo B.γm B.γf B.Dn)) (srvKeepRest γ id dd Sr kr B))
+    (srvArmLends_template (GF := GF) RowPh.slotPh γp (srvRowsT id B (srvKBC B.γm B.γf B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn))
+      (srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn)) (srvKeepRest γ id dd Sr kr B))
   show _ = Arm (SrvKeepPh.restart false o.b.opened)
   rw [hArm]; rfl
 
