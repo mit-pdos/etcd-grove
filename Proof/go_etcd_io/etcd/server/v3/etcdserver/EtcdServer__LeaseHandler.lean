@@ -68,8 +68,9 @@ theorem EtcdServer.LeaseHandler.wp_proof
     (hAwc : EtcdServer.ApplyWaitCommit.spec (GF := GF) (hG := hG))
     (hServe : leasehttp.leaseHandler.ServeHTTP.spec (GF := GF) (hG := hG)) :
     EtcdServer.LeaseHandler.spec (GF := GF) (hG := hG) := by
-  intro s on E γr γl
-  wp_start as ⟨#Hlr, #Hpool, #Hsrv, %Hth⟩
+  intro _ s on E γr γl
+  wp_start as ⟨#Hlr, #Hpool, #Hsrv⟩
+  have Hth : threadBound GF ≤ 2 ^ 30 - 1 := ThreadBoundLe.le_of (2 ^ 29) (by decide)
   ihave #Hpkgl : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp $$ []
   · iPkgInit
   iunfold srvLessorRd at Hlr
