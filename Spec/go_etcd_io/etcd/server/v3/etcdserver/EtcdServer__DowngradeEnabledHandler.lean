@@ -26,7 +26,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 reader slot of the logger's lock (`Logger()`, given back): a handler `Handle` accepts
 (`handlerRegOk`, a non-nil pointer) that, on any network whose protocol at `a` admits its answers
 (`dgProtoOk`), handles what the mux routes to `DowngradeEnabledPath`, borrowing the read loop's
-reader slot (`srvReadReader`) per request. -/
+reader slot (`srvReadReader`) per request, under a later (#85 h39,
+2026-12-05, ledger: the peer mux lends it from the gRPC run pool, whose item is not timeless, so only as
+`▷ srvReadReader`; the handler's call is a step before it read-locks the read loop's lock). -/
 abbrev EtcdServer.DowngradeEnabledHandler.spec : Prop :=
   ∀ (s lg : Loc) (γr : ReadNames) (F : List EntryModel → KVState),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -35,7 +37,7 @@ abbrev EtcdServer.DowngradeEnabledHandler.spec : Prop :=
       (Val #()))
   {{ (h : GoInterface), RET #h; srvLgReader s ∗ ⌜http.handlerRegOk h⌝ ∗
       □ ∀ (H : http.HttpNet GF) (a : GoString) (pats : List GoString), ⌜dgProtoOk (H.proto a)⌝ -∗
-        http.handlerFor H a (srvReadReader s γr) pats dgPath h }}
+        http.handlerFor H a iprop(▷ srvReadReader s γr) pats dgPath h }}
 
 end spec
 

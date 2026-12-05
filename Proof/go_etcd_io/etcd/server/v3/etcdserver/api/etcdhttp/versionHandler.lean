@@ -52,7 +52,9 @@ theorem etcdhttp.versionHandler.wp_proof
   unfold http.handlerFnFor
   iintro !> %wi %r %R %γk %rd #HR %Hroute #Hreq Htk Hbody Hw Hhd %Hfl HRs
   have Hpath : R.path = etcdhttp.verPath := etcdhttp.verPath_of_muxRoute pats R Hroute.2
-  wp_auto
+  -- the reader slot comes under a later: the call's first step strips it
+  wp_auto_lc 1
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 HRs with HRs
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   ihave #Psemver : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
@@ -77,7 +79,8 @@ theorem etcdhttp.versionHandler.wp_proof
     wp_apply (hServe H a wi r R γk rd _ _ Hproto Hpath) $$ [$Hw $Hhd] as Hres
     · iframe #
     try wp_auto
-    iframe HRs
+    isplitl [HRs]
+    · inext; iexact HRs
     unfold http.handlerDone
     ileft
     icases Hres with (⟨-, %w', Hw⟩ | ⟨-, %k, Hw⟩) <;> iexists _, _ <;> iexact Hw

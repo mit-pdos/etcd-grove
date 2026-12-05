@@ -314,7 +314,7 @@ theorem rafthttp.Transport.Handler_core
         snapDirInvH sd γd Rh.γn.N.img Rm ∗
         trAddRemoteReq Rh t lid ∗ trAddRemote Rh t lid }}
       (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Handler")) (Val #()))
-    {{ (h : GoInterface), RET #h;
+    {{ (h : GoInterface), RET #h; ⌜http.handlerRegOk h⌝ ∗
         http.handlerOk (raftHttpNet Rh) a iprop(R ∗ trReadTok Rh t lid γd R γs γr) h }} := by
   wp_start as ⟨#Htr, #Hssf, #Hss, #Hdir, #Harr, #HAddR⟩
   ihave #Htr' := Htr
@@ -382,6 +382,8 @@ theorem rafthttp.Transport.Handler_core
   (try wp_auto)
   subst Hhp Hhs Hhsn
   iapply HΦ
+  isplitr
+  · ipureintro; exact http.handlerRegOk_ptr _ _
   ihave Hmux := http.mux_handlerOk_ok (raftHttpNet Rh) hmux m _ a
     iprop(R ∗ trReadTok Rh t lid γd R γs γr) $$ Hm
   iapply Hmux
