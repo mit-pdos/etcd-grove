@@ -3,10 +3,12 @@
 `watchRespWire` (the model without its ghost source) and the header's content as the model's header
 `watchHdrToM`, moved here from `WatchRespCodec.lean` (unchanged) so that the interface laws
 (`WatchIface.lean`) and `serverWatchStream.newResponseHeader.spec` name them without importing the codec.
+It imports only the model (`WatchMsgModel`), so that the old reply model (`InvWatchStream.lean`'s
+`watchRespMsg`, C2b) can name `watchHdrToM`.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatchStream
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchMsgModel
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeaderWire
 
 @[expose] public section

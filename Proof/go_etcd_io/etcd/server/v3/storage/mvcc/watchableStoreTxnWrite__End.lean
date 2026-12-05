@@ -322,24 +322,16 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       wp_for_post_core
-      ipersist Hpk
-      ipersist He
       have hev : mvcc.evOfKv ilog.length kv =
           ⟨true, { kv with modRev := W64 (ilog.length : Int) }, none⟩ := by
         unfold mvcc.evOfKv; rw [if_pos Hif]
-      ihave #Hev : mvcc.evIs «$r0_ptr» (mvcc.evOfKv ilog.length kv) $$ []
+      imod (mvcc.kvPtrFixed_intro p kst ks vs ksc { kv with modRev := W64 (ilog.length : Int) }
+        DFrac.discard DFrac.discard _) $$ [Hpk] with #Hfix
+      · iframe Hpk Hks Hvs
+      imod (mvcc.evIs_intro «$r0_ptr» p null _ (W32 0) (mvcc.evOfKv ilog.length kv) _) $$ [He] with #Hev
       · rw [hev]
-        iunfold mvcc.evIs
-        iexists p, null, _, slice.nil, W32 0
-        simp only [mvcc.evType, ↓reduceIte]
-        iframe He
-        isplitr
-        · ipureintro; exact ⟨Henn, Hpnn⟩
-        isplitr
-        · iunfold mvcc.kvPtrFixed
-          iexists ks, vs, kst, slice.nil, ksc
-          iframe Hks Hvs Hpk
-        first | (ipureintro; rfl) | (ipureintro; trivial) | itrivial
+        simp only [mvcc.evType, mvcc.prevKvIs, ↓reduceIte]
+        iframe He Hfix
       (try wp_auto)
       iframe
       iexists n + W64 1, _, _, done ++ [«$r0_ptr»], evd ++ [mvcc.evOfKv ilog.length kv]
@@ -390,23 +382,14 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       wp_for_post_core
-      ipersist Hpk
-      ipersist He
       have hev : mvcc.evOfKv ilog.length kv = ⟨false, kv, none⟩ := by
         unfold mvcc.evOfKv; rw [if_neg Hif]
-      ihave #Hev : mvcc.evIs «$r0_ptr» (mvcc.evOfKv ilog.length kv) $$ []
+      imod (mvcc.kvPtrFixed_intro p kst ks vs ksc kv DFrac.discard DFrac.discard _) $$ [Hpk] with #Hfix
+      · iframe Hpk Hks Hvs
+      imod (mvcc.evIs_intro «$r0_ptr» p null _ (W32 0) (mvcc.evOfKv ilog.length kv) _) $$ [He] with #Hev
       · rw [hev]
-        iunfold mvcc.evIs
-        iexists p, null, _, slice.nil, W32 0
-        simp only [mvcc.evType, Bool.false_eq_true, ↓reduceIte]
-        iframe He
-        isplitr
-        · ipureintro; exact ⟨Henn, Hpnn⟩
-        isplitr
-        · iunfold mvcc.kvPtrFixed
-          iexists ks, vs, kst, slice.nil, ksc
-          iframe Hks Hvs Hpk
-        first | (ipureintro; rfl) | (ipureintro; trivial) | itrivial
+        simp only [mvcc.evType, mvcc.prevKvIs, Bool.false_eq_true, ↓reduceIte]
+        iframe He Hfix
       (try wp_auto)
       iframe
       iexists n + W64 1, _, _, done ++ [«$r0_ptr»], evd ++ [mvcc.evOfKv ilog.length kv]

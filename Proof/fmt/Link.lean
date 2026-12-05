@@ -9,6 +9,7 @@ hand.
 module
 
 public import Proof.fmt.Errorf
+public import Proof.fmt.ErrorfPlain
 public import Proof.fmt.Printf
 
 @[expose] public section
@@ -30,6 +31,10 @@ variable [package_sem : _root_.Perennial.fmt.Assumptions]
 theorem fmt.wp_Errorf :
     fmt.Errorf.spec (GF := GF) (hG := hG) :=
   fmt.Errorf.wp_proof
+
+theorem fmt.wp_ErrorfPlain :
+    fmt.ErrorfPlain.spec (GF := GF) (hG := hG) :=
+  fmt.ErrorfPlain.wp_proof
 
 theorem fmt.wp_Printf :
     fmt.Printf.spec (GF := GF) (hG := hG) :=

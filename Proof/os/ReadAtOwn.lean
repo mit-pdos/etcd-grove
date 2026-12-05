@@ -49,7 +49,7 @@ theorem os.File.ReadAt.wp_racyLtOwn (hRead : os.File.ReadAt.specRacyLt (GF := GF
            (err = eof ∧ n.toNat < vs.length ∧ ∀ i b, os.heldByte rs i b → off.toNat ≤ i →
               i < off.toNat + vs.length → i < off.toNat + n.toNat)⌝ ∨
          (∃ pe : Loc, ⌜err = interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe⌝ ∗
-           fmtErrorOk err ∗ ⌜¬ FsNoErr⌝)) }} := by
+           fmtErrorOk err ∗ osErrKnown err ∗ ⌜¬ FsNoErr⌝)) }} := by
   iintro %Φ ⟨#Hinv, Hfo, Hsl, Hfd, Hbs, #Heof⟩ HΦ
   ihave #Hacc := os.heldAcc_own (GF := GF) d.ino rs
   iapply hRead f fd name dqf sl vs off dq d rs

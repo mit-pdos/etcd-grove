@@ -45,6 +45,9 @@ theorem EtcdServer.waitLeader.wp_proof
     -⟩
   iunfold srvPeersOk at Hpeers
   icases Hpeers with ⟨-, #Hrc, -⟩
+  -- (T4) the cluster at its members' peer URLs `Ucl`
+  iunfold membership.isRaftCluster at Hrc
+  icases Hrc with ⟨%Ucl, #Hrc⟩
   iunfold isServerReadM at Hrd
   icases Hrd with ⟨%v, #Hw⟩
   iunfold srvReadFieldsAtM at Hw
@@ -80,13 +83,21 @@ theorem EtcdServer.waitLeader.wp_proof
   -- `leader := s.cluster.Member(s.Leader())`
   wp_apply hLead s $$ [] as %ld -
   · iframe #
-  wp_apply (membership.RaftCluster.Member.spec_static hMem rv.cluster ld) $$ [] as %l0 Hl0
+  wp_apply (membership.RaftCluster.Member.spec_static hMem rv.cluster Ucl ld) $$ [] as %l0 Hl0
   · iframe #
   (try wp_auto)
+  ihave Hl0 : iprop(⌜l0 = null⌝ ∨
+      ∃ (mv : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member) (pus cus : List GoString),
+        l0 ↦ mv ∗ mv.RaftAttributes'.PeerURLs' ↦* pus ∗ mv.Attributes'.ClientURLs' ↦* cus ∗
+        ⌜∃ k, Ucl k = some pus⌝) $$ [Hl0]
+  · icases Hl0 with (%H | ⟨%mv, %pus, %cus, H1, H2, H3, %Hu⟩)
+    · ileft; ipureintro; exact H
+    · iright; iexists mv, pus, cus; iframe; ipureintro; exact ⟨_, Hu⟩
   ihave IH : iprop(∃ l : Loc, "leader" ∷ leader_ptr ↦ l ∗
       "Hl" ∷ (⌜l = null⌝ ∨
         ∃ (mv : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member) (pus cus : List GoString),
-          l ↦ mv ∗ mv.RaftAttributes'.PeerURLs' ↦* pus ∗ mv.Attributes'.ClientURLs' ↦* cus)) $$
+          l ↦ mv ∗ mv.RaftAttributes'.PeerURLs' ↦* pus ∗ mv.Attributes'.ClientURLs' ↦* cus ∗
+          ⌜∃ k, Ucl k = some pus⌝)) $$
       [leader Hl0]
   · iexists l0; simp only [named]; iframe
   wp_for IH
@@ -112,9 +123,16 @@ theorem EtcdServer.waitLeader.wp_proof
       (try wp_auto)
       wp_apply hLead s $$ [] as %ld' -
       · iframe #
-      wp_apply (membership.RaftCluster.Member.spec_static hMem rv.cluster ld') $$ [] as %l1 Hl1
+      wp_apply (membership.RaftCluster.Member.spec_static hMem rv.cluster Ucl ld') $$ [] as %l1 Hl1
       · iframe #
       (try wp_auto)
+      ihave Hl1 : iprop(⌜l1 = null⌝ ∨
+          ∃ (mv : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member) (pus cus : List GoString),
+            l1 ↦ mv ∗ mv.RaftAttributes'.PeerURLs' ↦* pus ∗ mv.Attributes'.ClientURLs' ↦* cus ∗
+            ⌜∃ k, Ucl k = some pus⌝) $$ [Hl1]
+      · icases Hl1 with (%H | ⟨%mv, %pus, %cus, H1, H2, H3, %Hu⟩)
+        · ileft; ipureintro; exact H
+        · iright; iexists mv, pus, cus; iframe; ipureintro; exact ⟨_, Hu⟩
       wp_for_post
       iframe
       iexists l1; iframe
