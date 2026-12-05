@@ -7,7 +7,8 @@ B: a Lean value the start fixes; no publication) and the address fact over it, s
 switch (2026-11-24) #24's own `grpcAddrAt a (etcdSvc Γ mid)`. The table `etcdSvc` is defined (stage B′,
 2026-11-28): with auth off, etcd's KV methods at the view's specs, flagged as never refusing, its lease
 methods at the member's lessor and its `Watch` stream at the view (#84 part 2, 2026-12-05), and no other
-method; with auth on every entry is `etcdSvcRest`'s (see their docstrings).
+method; with auth on (#84 part 2 AO3) `etcdSvcOn`'s fifteen entries (`SvcOnDefs.lean`), `LeaseTimeToLive` still
+`etcdSvcRest`'s, and no other method (see their docstrings).
 
 One axiom (`etcdSvcRest`; the start law `etcdAddr_set` is a theorem); the server side's axiom is
 `ServeDist.lean`. Every other declaration is a definition or a proved law.
@@ -20,6 +21,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.go_etcd_io.etcd.client.v3.KVServiceV
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
+public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SvcOnDefs
 
 @[expose] public section
 
@@ -33,41 +36,13 @@ namespace etcd_dist
 
 open Iris Iris.BI Iris.ProofMode Net
 
-/-! ## The view (O1, option B: `notes/etcd-dist-plan.md` §18.3) -/
-
-/-- **What a client's statements read of the cluster** (O1, option B, `notes/etcd-dist-plan.md` §18.3): a
-Lean value the deployment's start chooses before any machine runs, never stored in ghost state, so no
-member publishes anything and nothing about it changes across a restart.
-
-* `kv`: the cluster's KV names (`ClusterNames.γk`, `clusterAllocN`'s). Every incarnation of every member
-  has KV names `kvCongr` to them (a first start's by `memberBoot_of_slice`, a restart's by
-  `restartNames`), and `Serve_dist` serves the table at `Γ` only for such a member.
-* `ls mid`: member `mid`'s lessor history name. `Serve_dist` serves the table at `Γ` only for a member whose
-  lessor is at `Γ.ls mid` (`memberUpL`/`memberUpOnL`, F7 step 3, 2026-11-26: `NewServer_dist` takes the name from
-  the start, P-L1); the lease contracts read it. The starts that allocate no lessor slot set it to a constant
-  (`ClusterNames.lsNone`).
-* `auth`: the cluster's auth mode. `etcdSvc` has etcd's KV entries (never refusing: a write is sent at
-  most once) for `auth = false` only (interim, until nomode N4); `Serve_dist` serves a member whose auth mode
-  is the view's (`memberUpL` with auth off, `memberUpOnL` with auth on).
-* `au mid`: member `mid`'s auth names (F7, 2026-11-26, the approved design's P-A1, `notes/etcd-dist-f7.md`).
-  No axiom reads it yet: the auth-on drafts (`AuthViewDist.lean`) read it, sound because `Serve_dist` requires
-  the member's auth store at `Γ.au mid` with auth on (`memberUpOnL`, F7 step 3, 2026-11-26; the review
-  `notes/axiom-review/f7-a.md`); the starts without auth names set it to a constant (`ofKV`, `auNone`). -/
-structure DistView [GooseExts] where
-  kv : KVNames
-  ls : w64 → GName
-  auth : Bool
-  au : w64 → EtcdGrove.auth.AuthNames
-
-/-- **The auth-off view at the KV names `γk`**, its lessor names a constant until P-L1 and its auth names a
-constant until P-A1's start (no contract reads either yet): a start's view (`ClusterNames.view`). -/
-def DistView.ofKV [GooseExts] (γk : KVNames) : DistView :=
-  ⟨γk, fun _ => 0, false, fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩⟩
+/-! ## The view: `DistViewDef.lean` (moved below the table's entries, #84 part 2 AO3) -/
 
 /-! ## The address fact (over phase 7 S2's interface; the table: `etcdSvc`) -/
 
 /-- **The entries of etcd's table that no law describes** (interim, axiomatized; heap-free, the same on
-every machine). `etcdSvc` takes every entry of an auth-on view from it (since #84 part 2 W (c),
+every machine). `etcdSvc` takes one entry of an auth-on view from it, `Lease/LeaseTimeToLive` (`etcdSvcOn`; since
+#84 part 2 AO3, 2026-12-05, an auth-on view's other entries are defined, until then all were this axiom's; since W (c),
 2026-12-05, an auth-off view's are defined: KV, lease, `Watch`, and no other method). It has no law: no proof learns an entry of it, so nothing calls such a method through grpc's
 `Invoke` (`isGrpcRpcMd` needs the entry) or opens such a stream, and a server serves it through
 `Server.Serve` only by registering no method under its names (`grpcServes`: every call there gets
@@ -98,6 +73,12 @@ abbrev leaseLeasesReqWire : ProtoWire :=
 /-- A `LeaseLeasesResponse`'s wire part (`pbLeaseLeasesResponse.wire`). -/
 abbrev leaseLeasesRespWire : ProtoWire :=
   ⟨etcdserverpb.LeaseLeasesResponse.ty, LeaseLeasesRespM, leaseLeasesRespTree, inferInstance⟩
+/-- A `LeaseRevokeRequest`'s wire part (`pbLeaseRevokeRequest.wire`; #84 part 2 AO3, the auth-on table). -/
+abbrev leaseRevokeReqWire : ProtoWire :=
+  ⟨etcdserverpb.LeaseRevokeRequest.ty, w64, EtcdGrove.leaseRevokeReqTree, inferInstance⟩
+/-- A `LeaseRevokeResponse`'s wire part (`pbLeaseRevokeResponse.wire`; AO3). -/
+abbrev leaseRevokeRespWire : ProtoWire :=
+  ⟨etcdserverpb.LeaseRevokeResponse.ty, LeaseRevokeRespM, EtcdGrove.leaseRevokeRespTree, inferInstance⟩
 /-- A `LeaseTimeToLiveRequest`'s wire part (`pbLeaseTimeToLiveRequest.wire`). -/
 abbrev leaseTTLReqWire : ProtoWire :=
   ⟨etcdserverpb.LeaseTimeToLiveRequest.ty, w64 × Bool, leaseTTLReqTree, inferInstance⟩
@@ -106,6 +87,41 @@ abbrev leaseTTLRespWire : ProtoWire :=
   ⟨etcdserverpb.LeaseTimeToLiveResponse.ty, LeaseTTLRespM, leaseTTLRespTree, inferInstance⟩
 
 end leasewire
+
+/-! ## etcd's auth methods' wire parts (#84 part 2 AO3, the auth-on table) -/
+
+section authwire
+variable [GooseExts] [go_gctx : GoGlobalContext]
+open go_etcd_io.etcd.api.v3
+
+/-- An `AuthenticateRequest`'s wire part (`pbAuthenticateRequest.wire`). -/
+abbrev authenticateReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthenticateRequest.ty, GoString × GoString, EtcdGrove.authenticateReqTree, inferInstance⟩
+/-- An `AuthenticateResponse`'s wire part (`pbAuthenticateResponse.wire`). -/
+abbrev authenticateRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthenticateResponse.ty, GoString, EtcdGrove.authenticateRepTree, inferInstance⟩
+/-- An `AuthUserAddRequest`'s wire part (`pbAuthUserAddRequest.wire`). -/
+abbrev userAddReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserAddRequest.ty, UserAddW, EtcdGrove.userAddReqTree, inferInstance⟩
+/-- An `AuthUserGrantRoleRequest`'s wire part (`pbAuthUserGrantRoleRequest.wire`). -/
+abbrev userGrantRoleReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserGrantRoleRequest.ty, GoString × GoString, EtcdGrove.userGrantRoleReqTree, inferInstance⟩
+/-- An `AuthRoleAddRequest`'s wire part (`pbAuthRoleAddRequest.wire`). -/
+abbrev roleAddReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthRoleAddRequest.ty, GoString, EtcdGrove.roleAddReqTree, inferInstance⟩
+/-- An `AuthRoleGrantPermissionRequest`'s wire part (`pbAuthRoleGrantPermissionRequest.wire`). -/
+abbrev roleGrantPermissionReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthRoleGrantPermissionRequest.ty, GoString × auth.PermW, EtcdGrove.roleGrantPermissionReqTree,
+    inferInstance⟩
+/-- An `AuthEnableRequest`'s wire part (`pbAuthEnableRequest.wire`). -/
+abbrev authEnableReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthEnableRequest.ty, Unit, EtcdGrove.authEnableReqTree, inferInstance⟩
+/-- An empty auth response's wire part (`pbAuthUserAddResponse.wire`, ...: no field the client reads), at its
+message type `ty`. -/
+abbrev authEmptyRespWire (ty : go.GoType) : ProtoWire :=
+  ⟨ty, Unit, EtcdGrove.emptyRepTree ty, inferInstance⟩
+
+end authwire
 
 section leasespecs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] [GoLocalContext] [go.Semantics]
@@ -342,13 +358,78 @@ def etcdKvSvc (γk : KVNames) : GrpcSvc GF := fun name =>
     some (.unary ⟨client.compactReqWire, client.compactRespWire, client.etcdCompactSpecV γk, true⟩)
   else none
 
+/-- **etcd's `Watch` stream at an auth-on view**: `/etcdserverpb.Watch/Watch` at the watch messages' wire parts,
+requests `watchUpVOn`, responses `etcdWatchDnVOn`, clients' fact `etcdWatchSpecVOn`; no other method. -/
+def authon.etcdWatchSvcOn (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
+  if name = go!"/etcdserverpb.Watch/Watch" then
+    some (.stream ⟨watchReqWire, watchRespWire, authon.watchUpVOn Γ mid, authon.etcdWatchDnVOn Γ mid,
+      authon.etcdWatchSpecVOn Γ mid⟩)
+  else none
+
+/-- **etcd's table at the member `mid` of an auth-on view `Γ`** (#84 part 2 AO3; heap-free; `notes/p2-AO3.md`): the
+fifteen entries written in AO2 (`SvcOnDefs.lean`, each proved both ways in `AuthOn*.lean`), every unary one flagged
+as possibly refusing (`nr = false`: an auth-on member refuses a call its check rejects), at its messages' wire parts:
+
+* `KV`: `Put`, `Range`, `DeleteRange`, `Txn` (`authon.etcdPutSpecVOn Γ`, `etcdRangeSpecVOn Γ mid`,
+  `etcdDeleteSpecVOn Γ`, `etcdTxnSpecVOn Γ mid`);
+* `Lease`: `LeaseGrant`, `LeaseRevoke`, `LeaseLeases` (`etcdLeaseGrantSpecVOn Γ mid`, `etcdLeaseRevokeSpecVOn Γ mid`,
+  `etcdLeaseLeasesSpecVOn Γ mid`);
+* `Watch` (`etcdWatchSvcOn Γ mid`, a stream);
+* `Auth`: `Authenticate` (`etcdAuthenticateSpecV Γ`, registered without metadata: its spec at any metadata, every
+  error allowed, `GrpcSpec.md`'s text), `UserAdd`, `UserGrantRole`, `RoleAdd`, `RoleGrantPermission`,
+  `AuthEnable` (`etcdUserAddSpecV Γ`, ...).
+
+`Lease/LeaseTimeToLive` stays `etcdSvcRest Γ mid`'s (no law) until the decision on its reply's keys (#84
+7441759406): `Lease_TimeToLiveOn_dist` promises an answer, and a `none` name may carry no promise. Every other name
+has no entry. -/
+def etcdSvcOn (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
+  if name = go!"/etcdserverpb.KV/Put" then
+    some (.unary ⟨client.putReqWire, client.putRespWire, authon.etcdPutSpecVOn Γ, false⟩)
+  else if name = go!"/etcdserverpb.KV/Range" then
+    some (.unary ⟨client.rangeReqWire, client.rangeRespWire, authon.etcdRangeSpecVOn Γ mid, false⟩)
+  else if name = go!"/etcdserverpb.KV/DeleteRange" then
+    some (.unary ⟨client.delReqWire, client.delRespWire, authon.etcdDeleteSpecVOn Γ, false⟩)
+  else if name = go!"/etcdserverpb.KV/Txn" then
+    some (.unary ⟨client.txnReqWire, client.txnRespWire, authon.etcdTxnSpecVOn Γ mid, false⟩)
+  else if name = go!"/etcdserverpb.Lease/LeaseGrant" then
+    some (.unary ⟨leaseGrantReqWire, leaseGrantRespWire, authon.etcdLeaseGrantSpecVOn Γ mid, false⟩)
+  else if name = go!"/etcdserverpb.Lease/LeaseRevoke" then
+    some (.unary ⟨leaseRevokeReqWire, leaseRevokeRespWire, authon.etcdLeaseRevokeSpecVOn Γ mid, false⟩)
+  else if name = go!"/etcdserverpb.Lease/LeaseLeases" then
+    some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire, authon.etcdLeaseLeasesSpecVOn Γ mid, false⟩)
+  else if name = go!"/etcdserverpb.Lease/LeaseTimeToLive" then
+    etcdSvcRest Γ mid name
+  else if name = go!"/etcdserverpb.Watch/Watch" then
+    authon.etcdWatchSvcOn Γ mid name
+  else if name = go!"/etcdserverpb.Auth/Authenticate" then
+    some (.unary ⟨authenticateReqWire, authenticateRespWire,
+      fun _ m Φ Ψe => iprop(authon.etcdAuthenticateSpecV Γ m Φ ∗ □ ∀ d, Ψe d), false⟩)
+  else if name = go!"/etcdserverpb.Auth/UserAdd" then
+    some (.unary ⟨userAddReqWire, authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty,
+      authon.etcdUserAddSpecV Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/UserGrantRole" then
+    some (.unary ⟨userGrantRoleReqWire, authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty,
+      authon.etcdUserGrantRoleSpecV Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/RoleAdd" then
+    some (.unary ⟨roleAddReqWire, authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty,
+      authon.etcdRoleAddSpecV Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/RoleGrantPermission" then
+    some (.unary ⟨roleGrantPermissionReqWire,
+      authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty,
+      authon.etcdRoleGrantPermissionSpecV Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/AuthEnable" then
+    some (.unary ⟨authEnableReqWire, authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty,
+      authon.etcdAuthEnableSpecV Γ, false⟩)
+  else none
+
 /-- **etcd's service table for the member `mid` of the cluster view `Γ`** (heap-free: every machine
 holds the same table). With auth off (`Γ.auth = false`), etcd's KV methods are `etcdKvSvc Γ.kv`'s: the
 view specs at the cluster's KV names, flagged as never refusing; its lease methods `etcdLeaseSvc`'s at
 the member's lessor (#84 part 2, L); its `Watch` stream `etcdWatchSvc Γ.kv mid`'s (#84 part 2, W (c),
 2026-12-05); and every other method has no entry (`none`: a server serves it by registering nothing
-under its name, every call gets `Unimplemented`, and no client spec can call it). With auth on every
-entry is `etcdSvcRest Γ mid`'s (no law).
+under its name, every call gets `Unimplemented`, and no client spec can call it). With auth on (#84 part 2
+AO3, 2026-12-05) its entries are `etcdSvcOn Γ mid`'s: the fifteen auth-on entries, possibly refusing, `LeaseTimeToLive`
+still `etcdSvcRest Γ mid`'s (no law), every other method none. Until AO3 every auth-on entry was `etcdSvcRest`'s.
 
 What serving it claims (`Serve_dist`, `grpcServesEnt`): an auth-off member's KV handlers, through its
 interceptors, meet the view specs (its in-process specs at names `kvCongr` to `Γ.kv`, `etcdPutSpecV_M`,
@@ -361,7 +442,7 @@ def etcdSvc (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
   if Γ.auth = false then
     (etcdKvSvc (GF := GF) Γ.kv name <|> etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv.lm name <|>
       etcdWatchSvc (GF := GF) Γ.kv mid name)
-  else etcdSvcRest Γ mid name
+  else etcdSvcOn Γ mid name
 
 /-- An auth-off table's lease entries are `etcdLeaseSvc`'s at the member's lessor, for the names no KV
 entry has. -/

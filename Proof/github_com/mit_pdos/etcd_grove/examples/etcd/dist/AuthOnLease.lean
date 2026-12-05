@@ -50,22 +50,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-! ## The view's vocabulary -/
 
-/-- **A principal's user at the view** (persistent; `hdrBindV` without the empty user): the call's token is `token`,
-and either the log binds it to `u`, or it has the simple shape at index `0` (a member's own internal token). -/
-def principalBindV (γl : GName) (tok : Option GoString) (u : GoString) : IProp GF :=
-  iprop(∃ token : GoString, ⌜tok = some token⌝ ∗
-    (⌜auth.tokShape token ∧ ¬ tokIdxPos token⌝ ∨ tokLogD γl token u))
-
-instance principalBindV_persistent (γl : GName) (tok : Option GoString) (u : GoString) :
-    Persistent (principalBindV (GF := GF) γl tok u) := by
-  unfold principalBindV; infer_instance
-
-/-- **A passed lease check at the view** (`leaseCheckFrom` at `.on γa`, the principal bound by `principalBindV`). -/
-def leaseCheckV (γa : auth.AuthNames) (γl : GName) (tok : Option GoString) (n : Nat)
-    (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) : IProp GF :=
-  iprop(auth.enabledVerdictFrom (.on γa) n false ∨
-    ∃ info : go_etcd_io.etcd.server.v3.auth.AuthInfo, principalBindV γl tok info.Username' ∗
-      (auth.adminVerdictFrom (.on γa) n info GoInterface.nil ∨ K info))
+-- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-! ## The lease check: both directions -/
 
@@ -149,17 +134,7 @@ theorem leaseCheckD_of_V (γa : auth.AuthNames) (γl : GName) (P : Option GoStri
 
 /-! ## `Lease/LeaseLeases` -/
 
-/-- **The auth-on `Lease/LeaseLeases` entry of `Γ` at member `mid`** (`client.etcdLeaseLeasesSpecMdW` at the view). -/
-def etcdLeaseLeasesSpecVOn (Γ : DistView) (mid : w64) :
-    GrpcMd → Unit → (LeaseLeasesRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (_ : Unit) (Φ : LeaseLeasesRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ n m : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗ lease.lessorLb (Γ.ls mid) m ∗
-      ∀ r : LeaseLeasesRespM, ⌜r.ids.Nodup⌝ -∗
-        (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseIdsAt (Γ.ls mid) i r.ids ∗
-          leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n
-            (fun info => iprop([∗list] id ∈ r.ids,
-              leaseKeysVerdictFrom (.on (Γ.au mid)) n info (Γ.ls mid) i id .read))) -∗
-        Φ r)
+-- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-- **Server side of `LeaseLeases`**: a caller of the entry meets the member's spec, at a member whose auth mode is
 `.on (Γ.au mid)` and whose lessor is `Γ.ls mid`. -/

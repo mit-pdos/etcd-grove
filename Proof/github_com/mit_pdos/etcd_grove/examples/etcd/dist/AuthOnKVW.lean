@@ -112,21 +112,7 @@ theorem kvAu1G_stash (γk : KVNames) (f : KVState → KVState) (G G' Q R : KVSta
 
 /-! ## C2: the grant with the requested log's bound -/
 
-/-- **A write's grant with C2's bound** (`writeGrantG`'s text, the requested log `γk.rlog` bounded at the
-grant's prefix `L`: option (i), coordinator-E #84 7439488860). -/
-def writeGrantGL (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    (rq₀ : apply.IRRModel) (L₀ : List EntryModel) (σ : KVState) : IProp GF :=
-  iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel), Gb hm ∗
-    authHistLb γk (admStates γk L) ∗ monoListLbOwn γk.rlog L ∗
-    ⌜L₀ <+: L ∧ grantedAt γk (apply.withHeader rq₀ hm) L ∧
-      kvStateOf (kvModel γk L) (kvLeases γk L) = σ ∧
-      ∀ g, rqRevGrantId γk.lm rq₀ = some g →
-        ∀ r ≤ σ.rev, ∀ kv ∈ (σ.at r).kvs, kv.lease ≠ W64 0 → kv.lease ≠ g⌝)
-
-instance writeGrantGL_persistent (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    [∀ hm, Persistent (Gb hm)] (rq₀ : apply.IRRModel) (L₀ : List EntryModel) (σ : KVState) :
-    Persistent (writeGrantGL γk Gb rq₀ L₀ σ) := by
-  unfold writeGrantGL; infer_instance
+-- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-- C2's grant is a grant. -/
 theorem writeGrantGL_G (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel)
@@ -213,49 +199,11 @@ def etcdDeleteSpecOnL (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mi
 
 /-! ## The view's vocabulary for writes -/
 
-/-- **A write's reply grant at the view** (`v3rpc.writeGrantOn` at the view's names: the publication dropped, the
-header bound by `hdrBindV`). -/
-def writeGrantVOn (γl : GName) (γk : KVNames) (tok : Option GoString) (rq : apply.IRRModel) : IProp GF :=
-  iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel),
-    ⌜grantedAt γk (apply.withHeader rq hm) L⌝ ∗ hdrBindV γl tok hm)
-
-/-- **A `Put`'s reply at the view** (`putStOkV` without the revision's lower bound, which the auth-on member
-does not give). -/
-def putStOkVOn (o : OpFull) (Q : KVState → IProp GF) (m : PutRespM) : IProp GF :=
-  iprop(∃ σ : KVState, Q σ ∗ ⌜m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧
-    m.prev = (if o.base.prevKV then (σ.store.lookup o.key).map (KVRec.toKv o.key) else none) ∧
-    kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧ kvLogOk (kvOpStep (.put o) σ)⌝)
-
-/-! ## The entries -/
-
-/-- **The auth-on `KV/Put` entry of `Γ`** (`client.etcdPutSpecOnW` at the view; the update told C2's grant). -/
-def etcdPutSpecVOn (Γ : DistView) :
-    GrpcMd → OpFull → (PutRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (o : OpFull) (Φ : PutRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : KVState → IProp GF, ⌜o.leaseID = W64 0 ∨ Γ.kv.lm = .revocable⌝ ∗
-      (∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
-        kvAu1G Γ.kv (kvOpStep (.put o))
-          (writeGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrPut o) L₀) Q) ∗
-      ∀ m : PutRespM, putStOkVOn o Q m -∗
-        writeGrantVOn Γ.kv.rlog Γ.kv (auth.mdTokenOf md) (irrPut o) -∗ Φ m)
-
-/-- **The auth-on `KV/DeleteRange` entry of `Γ`** (`client.etcdDeleteSpecOnW` at the view; the update told
-C2's grant). -/
-def etcdDeleteSpecVOn (Γ : DistView) :
-    GrpcMd → OpFull → (DelRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (o : OpFull) (Φ : DelRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : KVState → IProp GF,
-      (∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
-        kvAu1G Γ.kv (kvOpStep (.deleteRange o))
-          (writeGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrDeleteRange o) L₀) Q) ∗
-      ∀ m : DelRespM, delStOkV o Q m -∗
-        writeGrantVOn Γ.kv.rlog Γ.kv (auth.mdTokenOf md) (irrDeleteRange o) -∗ Φ m)
+-- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-! ## Server side -/
 
-/-- The member facts the write entries' server side takes (persistent). -/
-abbrev memberWV (T : IProp GF) (Γ : DistView) (mid : w64) : IProp GF :=
-  iprop(□ (T -∗ False) ∗ R1At (Γ.au mid) Γ.kv.rlog)
+-- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-- **The entry's update meets the member's** (C2's form), at the member's names tied to the view. -/
 theorem kvAu1G_grant_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView)

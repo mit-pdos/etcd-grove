@@ -64,12 +64,7 @@ theorem etcdAuthenticateSpecWL_W (γa : auth.AuthNames) (m : GoString × GoStrin
   iintro H %t Hi %-
   iapply H $$ Hi
 
-/-- **The auth-on `Auth/Authenticate` entry of `Γ`**: a reply's token is bound by the requested log to the user
-named in the request. -/
-def etcdAuthenticateSpecV (Γ : DistView) :
-    GoString × GoString → (GoString → IProp GF) → IProp GF :=
-  fun (m : GoString × GoString) (Φ : GoString → IProp GF) =>
-    iprop(∀ t, tokLogD Γ.kv.rlog t m.1 -∗ Φ t)
+-- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-- **Server side of `Authenticate`**: under R1 at member `mid` (`memberWV`), a caller of the entry meets the
 member's strengthened spec at its auth slot `Γ.au mid`. -/

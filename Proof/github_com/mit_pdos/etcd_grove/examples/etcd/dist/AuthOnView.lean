@@ -107,70 +107,7 @@ instance adminQh_persistent (γk : KVNames) (rq : apply.IRRModel) (Q : List auth
     (hm : apply.HeaderModel) (L : List EntryModel) : Persistent (adminQh (GF := GF) γk rq Q hm L) := by
   unfold adminQh adminPropRes; infer_instance
 
-/-- **R1 at a member, restated** (C1's review, `notes/p2-AO.md` "R1 restated"; persistent): every token the
-member's authority `γa` issued at an index `≥ 1` is bound by the requested log `γl`. A member fact, owed by
-the serving member (M1 + M2, waiting on the N3 lead); the bridges take it as a hypothesis. -/
-def R1At (γa : auth.AuthNames) (γl : GName) : IProp GF :=
-  iprop(□ (∀ (t u : GoString), auth.tokIssued γa t u -∗ ⌜tokIdxPos t⌝ -∗ tokLogD γl t u))
-
-instance R1At_persistent (γa : auth.AuthNames) (γl : GName) : Persistent (R1At (GF := GF) γa γl) := by
-  unfold R1At; infer_instance
-
-/-- **A stamped header's user at the view** (persistent; see the file header): the empty user, or the call's
-token is `token` and either the log binds it to the header's user, or it has the simple shape at index `0`
-(`WithRoot`'s internal token: a member's own, which no client is given). -/
-def hdrBindV (γl : GName) (tok : Option GoString) (hm : apply.HeaderModel) : IProp GF :=
-  iprop(⌜hm.username = (zeroValDef : GoString)⌝ ∨ ∃ token : GoString, ⌜tok = some token⌝ ∗
-    (⌜auth.tokShape token ∧ ¬ tokIdxPos token⌝ ∨ tokLogD γl token hm.username))
-
-instance hdrBindV_persistent (γl : GName) (tok : Option GoString) (hm : apply.HeaderModel) :
-    Persistent (hdrBindV (GF := GF) γl tok hm) := by
-  unfold hdrBindV; infer_instance
-
-/-- **`histAu` at the view** (`ProposeOn.lean`'s text, the requested log's name `γl` in place of a member's
-`ServerRaftNames`: `srvReqLogLb γ` is `monoListLbOwn γ.raft.log`, `histAu_eq_V`). -/
-def histAuV (γl : GName) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel)
-    (Q : List auth.AuthState → IProp GF) : IProp GF :=
-  iprop(□ AU <{ ∃∃ (hs : List auth.AuthState), authHistView γk hs }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-    <{ ∃ (hm : apply.HeaderModel) (L : List EntryModel) (e : EntryModel),
-         Gb hm ∗ monoListLbOwn γl L ∗ monoListLbOwn γl (L ++ [e]) ∗
-         ⌜apply.irrDecode e.data = some (apply.withHeader rq₀ hm) ∧ admStates γk L = hs ∧
-          auth.adminOk (hs.getLastD srvAuthSt0)
-            (some (auth.authInfoM (apply.principalOf (apply.withHeader rq₀ hm)))) ∧
-          authDet (apply.withHeader rq₀ hm) (hs.getLastD srvAuthSt0) ∧
-          admStates γk (L ++ [e]) =
-            hs ++ [adminNext (apply.withHeader rq₀ hm) (hs.getLastD srvAuthSt0)]⌝ ∗
-         authHistView γk (hs ++ [adminNext (apply.withHeader rq₀ hm) (hs.getLastD srvAuthSt0)]),
-       COMM □ Q hs }>)
-
-instance histAuV_persistent (γl : GName) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    (rq₀ : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    Persistent (histAuV (GF := GF) γl γk Gb rq₀ Q) := by
-  unfold histAuV; infer_instance
-
-/-- **What an admin call's success tells the caller, at the view** (persistent; `v3rpc.adminReplied` at the
-view's names: the requested log `γl` in place of the member's committed one, the publication dropped, the
-header bound by `hdrBindV`). -/
-def adminRepliedV (γl : GName) (γk : KVNames) (tok : Option GoString) (rq : apply.IRRModel)
-    (Q : List auth.AuthState → IProp GF) : IProp GF :=
-  iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel),
-    ⌜adminDoneM true γk (apply.withHeader rq hm) L⌝ ∗ monoListLbOwn γl L ∗ adminQh γk rq Q hm L ∗
-    hdrBindV γl tok hm)
-
-instance adminRepliedV_persistent (γl : GName) (γk : KVNames) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    Persistent (adminRepliedV (GF := GF) γl γk tok rq Q) := by
-  unfold adminRepliedV adminQh adminPropRes; infer_instance
-
-/-- **What a successful `UserAdd` of `name` tells the caller, at the view** (`v3rpc.userAddReplied`'s). -/
-def userAddRepliedV (γl : GName) (γk : KVNames) (tok : Option GoString) (name : GoString)
-    (Q : List auth.AuthState → IProp GF) : IProp GF :=
-  iprop(∃ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false ∧ um.pwSure⌝ ∗
-    adminRepliedV γl γk tok (irrUserAdd um) Q)
-
-instance userAddRepliedV_persistent (γl : GName) (γk : KVNames) (tok : Option GoString) (name : GoString)
-    (Q : List auth.AuthState → IProp GF) : Persistent (userAddRepliedV (GF := GF) γl γk tok name Q) := by
-  unfold userAddRepliedV; infer_instance
+-- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-- **C1's token binding, corrected** (`notes/p2-AO-C1.md` §2, pending OK #84 7440309631; persistent): the token
 `t` is bound by the log to the principal `P`'s user (`P = principalOf cfg`: a client with no principal binds no

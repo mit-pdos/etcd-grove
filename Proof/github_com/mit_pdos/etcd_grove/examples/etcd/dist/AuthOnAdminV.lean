@@ -46,49 +46,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-! ## The entries -/
 
-/-- **The auth-on `Auth/UserAdd` entry of `Γ`** (`v3rpc.etcdUserAddSpecW` at the view). -/
-def etcdUserAddSpecV (Γ : DistView) :
-    GrpcMd → UserAddW → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (m : UserAddW) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF, ⌜m.name.length ≤ backend.maxKeySize⌝ ∗
-      □ (∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false ∧ um.pwSure⌝ →
-        histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrUserAdd um) Q) ∗
-      (userAddRepliedV Γ.kv.rlog Γ.kv (auth.mdTokenOf md) m.name Q -∗ Φ ()))
-
-/-- **The auth-on `Auth/UserGrantRole` entry of `Γ`** (`v3rpc.etcdUserGrantRoleSpecW` at the view). -/
-def etcdUserGrantRoleSpecV (Γ : DistView) :
-    GrpcMd → GoString × GoString → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (ur : GoString × GoString) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF, ⌜ur.1.length ≤ backend.maxKeySize⌝ ∗
-      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrUserGrantRole ur.1 ur.2) Q ∗
-      (adminRepliedV Γ.kv.rlog Γ.kv (auth.mdTokenOf md) (irrUserGrantRole ur.1 ur.2) Q -∗ Φ ()))
-
-/-- **The auth-on `Auth/RoleAdd` entry of `Γ`** (`v3rpc.etcdRoleAddSpecW` at the view). -/
-def etcdRoleAddSpecV (Γ : DistView) :
-    GrpcMd → GoString → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (name : GoString) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF, ⌜name.length ≤ backend.maxKeySize⌝ ∗
-      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrRoleAdd name) Q ∗
-      (adminRepliedV Γ.kv.rlog Γ.kv (auth.mdTokenOf md) (irrRoleAdd name) Q -∗ Φ ()))
-
-/-- **The auth-on `Auth/RoleGrantPermission` entry of `Γ`** (`v3rpc.etcdRoleGrantPermissionSpecW` at the
-view). -/
-def etcdRoleGrantPermissionSpecV (Γ : DistView) :
-    GrpcMd → GoString × auth.PermW → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (nw : GoString × auth.PermW) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF, ⌜nw.1.length ≤ backend.maxKeySize⌝ ∗
-      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md))
-        (irrRoleGrantPermission nw.1 (some nw.2)) Q ∗
-      (adminRepliedV Γ.kv.rlog Γ.kv (auth.mdTokenOf md) (irrRoleGrantPermission nw.1 (some nw.2)) Q -∗
-        Φ ()))
-
-/-- **The auth-on `Auth/AuthEnable` entry of `Γ`** (`v3rpc.etcdAuthEnableSpecW` at the view). -/
-def etcdAuthEnableSpecV (Γ : DistView) :
-    GrpcMd → Unit → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (_ : Unit) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
-      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) irrAuthEnable Q ∗
-      (adminRepliedV Γ.kv.rlog Γ.kv (auth.mdTokenOf md) irrAuthEnable Q -∗ Φ ()))
+-- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-! ## Server side: a caller of an entry meets the member's spec -/
 

@@ -81,84 +81,11 @@ def etcdTxnSpecOnL (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
 
 /-! ## The view's vocabulary -/
 
-/-- **An auth info's user at the view** (`hdrBindV` at a header with the info's user; `v3rpc.infoBoundT` is
-`v3rpc.hdrBoundT` there, `infoBoundT_eq`). -/
-def infoBindV (γl : GName) (tok : Option GoString) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) :
-    IProp GF :=
-  hdrBindV γl tok ⟨W64 0, info.Username', W64 0⟩
-
-instance infoBindV_persistent (γl : GName) (tok : Option GoString)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) : Persistent (infoBindV (GF := GF) γl tok info) := by
-  unfold infoBindV; infer_instance
-
-/-- **A linearizable read's floor at the view, above the caller's `L₀`** (`authFloorD` without its published
-bound, the requested log's name `Γ.kv.rlog` in place of a member's `ServerRaftNames`). -/
-def authFloorV (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (m : Nat) : IProp GF :=
-  iprop(∃ (L : List EntryModel) (i : Nat), ⌜L₀ <+: L ∧ i ≤ m⌝ ∗
-    monoListLbOwn Γ.kv.rlog L ∗ auth.authStateAt (Γ.au mid) i (kvAuth Γ.kv L) ∗
-    □ (∀ (E' : CoPset) (j : Nat) (st : auth.AuthState), ⌜authTieReadMask ⊆ E' ∧ i ≤ j⌝ -∗
-      auth.authStateAt (Γ.au mid) j st ={E'}=∗
-      ∃ L' : List EntryModel, ⌜L₀ <+: L' ∧ st = kvAuth Γ.kv L'⌝ ∗ monoListLbOwn Γ.kv.rlog L'))
-
-instance authFloorV_persistent (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (m : Nat) :
-    Persistent (authFloorV (GF := GF) Γ mid L₀ m) := by
-  unfold authFloorV; infer_instance
-
-/-- **A read-only transaction's checks at the view** (`v3rpc.txnAuthed` at member `mid`'s auth slot, the info's user
-bound by `infoBindV`, the floor above `L₀`). -/
-def txnAuthedV (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (tok : Option GoString) (t : TxnModel) :
-    IProp GF :=
-  iprop(∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat),
-    txnClassFrom (.on (Γ.au mid)) m info t ∗ infoBindV Γ.kv.rlog tok info ∗
-    auth.authPubLbM (.on (Γ.au mid)) m ∗
-    (if txn.txnSerializable t then iprop(True) else authFloorV Γ mid L₀ m))
-
-/-- **A transaction's auth facts at the view**: a read-only one's checks, a writing one's grant. -/
-def txnAuthVOn (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (tok : Option GoString) (t : TxnModel) :
-    IProp GF :=
-  if txn.txnReadonly t then txnAuthedV Γ mid L₀ tok t
-  else iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeGrantVOn Γ.kv.rlog Γ.kv tok (irrTxn tw))
-
-/-- **A `Txn`'s reply at the view** (`txnStOkV` without the writing case's revision lower bound, which the
-auth-on member does not give). -/
-def txnStOkVOn (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRespM) : IProp GF :=
-  iprop(∃ σ : KVState,
-    (if txn.txnReadonly t then
-      (if txn.txnSerializable t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
-    ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).1 ∧
-      opRespsRel false (t.branch m.succeeded)
-        (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.2 m.resps ∧
-      m.hdr.revision = W64 ((if txn.txnReadonly t then σ.rev else
-        (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1).rev : Nat) : Int) ∧
-      kvRevFits σ.rev ∧ kvLogOk σ ∧
-      (txn.txnReadonly t = false →
-        kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1))⌝)
-
-/-- The told grant of a writing transaction at the view, for the header binding `Gb`. -/
-def txnGrantGL (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (t : TxnModel) (L₀ : List EntryModel)
-    (σ : KVState) : IProp GF :=
-  iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeGrantGL γk Gb (irrTxn tw) L₀ σ)
-
-instance txnGrantGL_persistent (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    [∀ hm, Persistent (Gb hm)] (t : TxnModel) (L₀ : List EntryModel) (σ : KVState) :
-    Persistent (txnGrantGL γk Gb t L₀ σ) := by
-  unfold txnGrantGL; infer_instance
+-- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-! ## The entry -/
 
-/-- **The auth-on `KV/Txn` entry of `Γ` at member `mid`** (`client.etcdTxnSpecOnW` at the view; one lower bound
-`L₀` of the requested log for the write's C2 grant and the read's floor). -/
-def etcdTxnSpecVOn (Γ : DistView) (mid : w64) :
-    GrpcMd → TxnModel → (TxnRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (t : TxnModel) (Φ : TxnRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ⌜txn.txnReadonly t = true → txnModelIn t⌝ ∗
-      ∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
-      (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-        (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
-        (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNestOk t⌝ ∗
-          kvAu1G Γ.kv (kvOpStep (.txn t)) (txnGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) t L₀) Q)) ∗
-      ∀ m : TxnRespM, txnStOkVOn t Q m -∗ txnAuthVOn Γ mid L₀ (auth.mdTokenOf md) t -∗ Φ m)
+-- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-! ## Server side -/
 

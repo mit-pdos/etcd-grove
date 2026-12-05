@@ -55,62 +55,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-! ## The entry -/
 
-/-- **A member's watch server `R` and facts `W`, bound to an auth-on view** (persistent): `watchSrvAtV Γ.kv mid R W`
-with the member's auth mode, and its tag's, `.on (Γ.au mid)`. The persistence law stays (see the file header). -/
-def watchSrvAtVOn (Γ : DistView) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) : IProp GF :=
-  iprop(⌜R.mid = mid ∧ R.E.authMode = .on (Γ.au mid)⌝ ∗ auth.modeTag R.tag (.on (Γ.au mid)) ∗
-    (□ ∀ (L : mvcc.Log) (Q : KVState → IProp GF), □ W.histLb L -∗
-      □ (AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-        <{ etcdKV Γ.kv σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) -∗
-      |={⊤}=> ∃ (C : mvcc.Log) (lt : LeaseTable), □ Q (kvStateOf C lt) ∗ ⌜L <+: C⌝) ∗
-    (□ ∀ c : Int, W.crevOk c -∗ ⌜c = -1⌝ ∨ kvCmpPermit Γ.kv c) ∗
-    (□ ∀ L : mvcc.Log, W.histLb L -∗ □ W.histLb L))
-
-instance watchSrvAtVOn_persistent (Γ : DistView) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) :
-    Persistent (watchSrvAtVOn Γ mid R W) := by
-  unfold watchSrvAtVOn; infer_instance
-
-/-- **The client's content of a watch request, auth on** (`v3rpc.watchUp` at an auth-on member `mid`): the request
-restricted, and a create's bound published at the member's auth names. -/
-def watchUpVOn (Γ : DistView) (mid : w64) (_i : Nat) (m : v3rpc.WatchReqM) : IProp GF :=
-  iprop(⌜v3rpc.watchReqOk m⌝ ∗ (match m with
-    | .create c => □ auth.authPubLbM (.on (Γ.au mid)) c.bound
-    | _ => iprop(True)))
-
-/-- **The server's content of the `j`-th response `m` of a watch stream `γs`, auth on** (not persistent): a member
-`mid`'s `watchDnT` at the stream's token, at a TLS fact `tls` the member refutes, with R1 (`memberWV`), its server
-bound to the view (`watchSrvAtVOn`). -/
-def etcdWatchDnVOn (Γ : DistView) (mid : w64) (md : GrpcMd) (γs : StreamNames) (j : Nat)
-    (m : v3rpc.WatchRespM) : IProp GF :=
-  iprop(∃ (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) (tls : Loc → IProp GF),
-    watchSrvAtVOn Γ mid R W ∗ memberWV (tls R.s) Γ mid ∗
-    v3rpc.watchDnT tls γs R W (auth.mdTokenOf md) j m)
-
-/-- **What a client learns of a watch stream, auth on** (persistent): every response's content gives
-`etcdWatchDnVOn`. -/
-def etcdWatchSpecVOn (Γ : DistView) (mid : w64) (md : GrpcMd) (γs : StreamNames)
-    (Dn : Nat → v3rpc.WatchRespM → IProp GF) : IProp GF :=
-  iprop(□ ∀ (j : Nat) (m : v3rpc.WatchRespM), Dn j m -∗ etcdWatchDnVOn Γ mid md γs j m)
-
-instance etcdWatchSpecVOn_persistent (Γ : DistView) (mid : w64) (md : GrpcMd) (γs : StreamNames)
-    (Dn : Nat → v3rpc.WatchRespM → IProp GF) : Persistent (etcdWatchSpecVOn Γ mid md γs Dn) := by
-  unfold etcdWatchSpecVOn; infer_instance
-
-/-- **etcd's `Watch` stream at an auth-on view**: `/etcdserverpb.Watch/Watch` at the watch messages' wire parts,
-requests `watchUpVOn`, responses `etcdWatchDnVOn`, clients' fact `etcdWatchSpecVOn`; no other method. -/
-def etcdWatchSvcOn (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
-  if name = go!"/etcdserverpb.Watch/Watch" then
-    some (.stream ⟨watchReqWire, watchRespWire, watchUpVOn Γ mid, etcdWatchDnVOn Γ mid, etcdWatchSpecVOn Γ mid⟩)
-  else none
-
-/-- The entry's specification holds of every stream at its own content (`grpcStreamSvcAt`'s first condition). -/
-theorem etcdWatchSpecVOn_own (Γ : DistView) (mid : w64) :
-    ⊢ (□ ∀ (md : GrpcMd) (γs : StreamNames),
-      etcdWatchSpecVOn (GF := GF) Γ mid md γs (etcdWatchDnVOn Γ mid md γs) : IProp GF) := by
-  iintro !> %md %γs
-  unfold etcdWatchSpecVOn
-  iintro !> %j %m H
-  iexact H
+-- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-! ## Server side -/
 

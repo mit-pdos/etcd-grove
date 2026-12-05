@@ -51,39 +51,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-! ## The view's vocabulary -/
 
-/-- **A range's permission at a committed requested prefix above `L₀`** (`readAuthedD`'s, at the check's user and
-revision, `authInfoM info`, with the prefix's lower bound at the view's requested log). -/
-def readPermV (Γ : DistView) (L₀ : List EntryModel) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
-    (o : OpFull) : IProp GF :=
-  iprop(∃ (e : GoString) (L : List EntryModel),
-    ⌜L₀ <+: L ∧ apply.authEndOf o.base.rangeEnd e ∧
-      auth.permitted (kvAuth Γ.kv L) (auth.authInfoM info) o.key e .read⌝ ∗
-    monoListLbOwn Γ.kv.rlog L)
-
-instance readPermV_persistent (Γ : DistView) (L₀ : List EntryModel)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (o : OpFull) :
-    Persistent (readPermV (GF := GF) Γ L₀ info o) := by
-  unfold readPermV; infer_instance
-
-/-- **A range's check at the view** (`v3rpc.rangeAuthed` at member `mid`'s auth slot, the info's user bound by
-`infoBindV`; a linearizable read's floor above `L₀` and its permission at a committed prefix above `L₀`). -/
-def rangeAuthedV (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (tok : Option GoString) (o : OpFull) :
-    IProp GF :=
-  iprop(∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat),
-    apply.rangeClassFrom (.on (Γ.au mid)) m info o ∗ infoBindV Γ.kv.rlog tok info ∗
-    auth.authPubLbM (.on (Γ.au mid)) m ∗
-    (if o.base.serializable then iprop(True) else authFloorV Γ mid L₀ m ∗ readPermV Γ L₀ info o))
-
-/-! ## The entry -/
-
-/-- **The auth-on `KV/Range` entry of `Γ` at member `mid`** (`client.etcdRangeSpecOnW` at the view; `L₀` a lower
-bound of the requested log for the read's floor). -/
-def etcdRangeSpecVOn (Γ : DistView) (mid : w64) :
-    GrpcMd → OpFull → (RangeRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (o : OpFull) (Φ : RangeRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
-      (⌜Q = fun _ => iprop(True)⌝ ∨ (⌜o.base.serializable = false⌝ ∗ kvReadAu Γ.kv Q)) ∗
-      ∀ m : RangeRespM, rangeStOkV o Q m -∗ rangeAuthedV Γ mid L₀ (auth.mdTokenOf md) o -∗ Φ m)
+-- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-! ## Server side -/
 

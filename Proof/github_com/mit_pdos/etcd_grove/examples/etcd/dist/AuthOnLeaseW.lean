@@ -96,33 +96,7 @@ def etcdLeaseRevokeSpecOnL (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
 
 /-! ## The entries -/
 
-/-- **The auth-on `Lease/LeaseGrant` entry of `Γ` at member `mid`** (`client.etcdLeaseGrantSpecOnW` at the view;
-the update told C2's grant at whichever id the member fixes). -/
-def etcdLeaseGrantSpecVOn (Γ : DistView) (mid : w64) :
-    GrpcMd → w64 × w64 → (LeaseGrantRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ⌜req.2 = W64 0⌝ ∗ ∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
-      ∃ (Q : w64 → KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
-      (∀ id : w64, kvAu1G Γ.kv (kvOpStep (.leaseGrant id req.1))
-        (writeGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrLeaseGrant id req.1) L₀) (Q id)) ∗
-      ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
-        (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id req.1) -∗
-        (∃ σ : KVState, Q m.id σ) -∗
-        leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
-        Φ m)
-
-/-- **The auth-on `Lease/LeaseRevoke` entry of `Γ` at member `mid`** (`client.etcdLeaseRevokeSpecOnW` at the view;
-the update told C2's grant). -/
-def etcdLeaseRevokeSpecVOn (Γ : DistView) (mid : w64) :
-    GrpcMd → w64 → (LeaseRevokeRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (id : w64) (Φ : LeaseRevokeRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
-      ∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
-      kvAu1G Γ.kv (kvOpStep (.leaseRevoke id))
-        (writeGrantGL Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrLeaseRevoke id) L₀) Q ∗
-      ∀ m : LeaseRevokeRespM, (∃ σ : KVState, Q σ) -∗
-        leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
-        Φ m)
+-- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-! ## Server side -/
 
