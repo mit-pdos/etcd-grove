@@ -555,3 +555,46 @@ Group 2 is split. **2a** is the two plain writes. **2b** is `Txn`: its read-only
   `hr`, `hrb`).
 * **Client side:** `tokAttV` (C1's corrected `userTokAt`, OK 7440330124).
 * No entry needed a statement change.
+
+## AO2 group 2b: `Txn` (2026-12-05)
+
+`dist/AuthOnTxn.lean`: the entry `etcdTxnSpecVOn Γ mid`, both directions, over two hypotheses. `etcdSvc` is
+unchanged.
+
+**The entry.**
+* It is `client.etcdTxnSpecOnW` at the view's names, with one lower bound `L₀` of the requested log for both arms.
+* The write arm is `Put`'s: the update is told C2's grant (`txnGrantGL`, `writeGrantGL` per wire transaction) and
+  the reply carries `writeGrantVOn`.
+* The read-only arm's reply is `txnAuthedV`: the class at `Γ.au mid` (`txnClassFrom`), the info's user bound by
+  `infoBindV` (`hdrBindV` at a header with that user), the published bound `auth.authPubLbM (.on (Γ.au mid)) m`, and
+  for a linearizable read `authFloorV Γ mid L₀ m`. That last is `authFloorD` without its published bound, at
+  `monoListLbOwn Γ.kv.rlog`.
+* The reply's state facts are `txnStOkVOn` (`txnStOkV` without the writing case's revision lower bound, which the
+  auth-on member does not give; `putStOkVOn`'s choice). `txnReplied_stOn` proves them (`txnAns_st`'s argument).
+
+**`_D` (client), `etcdTxnSpecVOn_D`: proved.**
+* `Txn_CommitOn_dist`'s premises and the attempt's `tokAttV` give the entry's precondition at any member `mid`. Both
+  arms are the axiom's: a linearizable read with `kvReadAu Γ.kv Q`, which is the axiom's `□ AU` as stated, or a write
+  with `writeAuD`, its told grant stashed.
+* The reply gives the axiom's post at `mid` (`txnPostD`):
+  * `txnReadCheckedD`, through `authFloorD_of_V` and `userOk_of_bindV` at the info's user;
+  * or `writeCheckedD`, through `writeCheckedD_of_GL`, per wire transaction.
+
+**`_M` (server), `etcdTxnSpecVOn_M`: proved over two hypotheses.** It gives the member's `etcdTxnSpecOnWL`, with its
+continuation under `|={⊤}=>`, as the admin entries'.
+* **`etcdTxnSpecOnWL`, the member's spec strengthened** (`Serve_dist.kvWriteC2.law` now includes `Txn` at it):
+  * the write arm's update is `kvOpAuOnL` (C2);
+  * the read-only reply is `txnAuthedL`, which is `v3rpc.txnAuthed` plus `auth.authPubLbM E.authMode m`.
+    `EtcdServer.Range.spec` gives that bound and `EtcdServer.Txn.spec` does not, although its proof holds it (the
+    `wp_join`'s `□ (∃ nA, ⌜n ≤ nA⌝ ∗ auth.authPubLbM (.on γa) nA ∗ …)`). `authFloorD` needs it. **A `Spec/`
+    strengthening, in the ledger (2026-12-05, pending), not applied.**
+* **R3 is the named law `authFloorV_M.law`.** At a member's read facts (`isServerReadM true s E γr`) with its read
+  names tied to the view (`kvCongr`, `hist`, `rlog`), a lower bound `L₀` of the requested log gives, under `|={⊤}=>`,
+  a read index `c` with `committedAtLeast γr c`. Every floor at it, `authFloorAt (.on (Γ.au mid)) γr c m`, is then
+  `authFloorV Γ mid L₀ m` under `|={⊤}=>`. Its proof is next. It needs:
+  1. a committed raft prefix whose requested entries extend `L₀`: the converse of `srvReqLogLb_of_rlogLb`, from
+     `ownCommittedOps_get_lb` in `srvLogCore`;
+  2. the floor's raft log `A` converted to a requested `L ⊒ L₀`: `srvReqLogLb_of_rlogLb` and comparability;
+  3. the `□` conjunct. A state recorded at `j ≥ i` is the history's after an admin entry of the tie's cap, hence
+     `kvAuth` of a requested `L' ⊒ L₀`. This is `authStateAt_setup`'s argument (`AuthTieRead.lean`) without a
+     frozen history (`srvHist_nodup`, the cap a prefix of `srvHist`).

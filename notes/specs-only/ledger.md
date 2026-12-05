@@ -25,6 +25,32 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-05: `EtcdServer.Txn.spec`'s read-only post omits the published bound at its check's index, which `Txn_CommitOn_dist`'s post needs (#84 part 2, AO2 group 2b; pending)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Txn.lean`, `EtcdServer.Txn.spec`, the read-only success
+  arm. With it, `v3rpc.txnAuthed` (`ServerKVOn.lean:164`) and the rows that carry it (`v3rpc/Results.lean:612`, `:673`,
+  `client.txnAuthOn`). SpecPlan's `EtcdServer.Txn.spec` (`SpecPlan/Spec/…/EtcdServer__Txn.lean`) states the read "as
+  `Range`" through `SrvCallTriple`, over opaque predicates with no auth index: nothing to change there, and the
+  change converges the real spec toward its "as `Range`".
+- **Defect.** Too weak for a user. The arm gives `∃ info m, ⌜n ≤ m⌝ ∗ txnClassFrom E.authMode m info t ∗ infoBoundM … ∗
+  (if serializable then True else authFloorAt E.authMode γr c m)`, but not `auth.authPubLbM E.authMode m`.
+  `EtcdServer.Range.spec`'s arm gives it (`EtcdServer__Range.lean:72`, added for auth3's A2 read barrier).
+  `Txn_CommitOn_dist`'s read-only post `txnReadCheckedD` holds `authFloorD Γ γR mid L₀ m`, whose first conjunct is
+  `auth.authPubLbM (.on (Γ.au mid)) m`. So the auth-on view's `Txn` entry cannot be proved from the member's spec
+  (AO2 group 2b, `notes/p2-AO.md`), and `Txn_CommitOn_dist` cannot be retired.
+- **Evidence.** Neither `txnClassFrom` nor `authFloorAt` implies a published lower bound: `authStateAt` is a
+  recorded state, and the history can run ahead of the published index. The proof already holds the fact:
+  `EtcdServer__Txn.lean`, the `wp_join`'s postcondition `□ (∃ nA, ⌜n ≤ nA⌝ ∗ auth.authPubLbM (.on γa) nA ∗ (… authFloorAt
+  (.on γa) γr c nA))`, and the success arm is built with `m := nA` (`iexists infoc, nA`). The post drops it.
+- **Proposed change.** A strengthening, as `Range.spec`'s. The read-only success arm becomes `∃ info m, ⌜n ≤ m⌝ ∗
+  txnClassFrom E.authMode m info t ∗ infoBoundM E.authOn s E tok info ∗ auth.authPubLbM E.authMode m ∗ (if … else
+  authFloorAt …)`. `v3rpc.txnAuthed` gains the same conjunct (`rangeAuthed`'s shape), threaded through the server's
+  `Txn` proof (the fact is in context), `ServerKVOn`'s `txnAuthed` construction (one more `iframe`), and
+  `v3rpc/Results.lean`'s rows. Callers only gain a conjunct; `txnAuthed_mono` and the client theorems are
+  unaffected beyond the definition. Until it lands, `authon.txnAuthedL` (`dist/AuthOnTxn.lean`) is `txnAuthed` with
+  the conjunct, and `Serve_dist.kvWriteC2.law` takes the member's `Txn` contract at it.
+- **Decision.** Pending (asked of coordinator-E with the group 2b report).
+
 ## 2026-12-05: `New_user_dist`'s post drops the client's token binding, so no auth-on reading contract can be proved (C1, #84 part 2; decided)
 
 - **Specs.**

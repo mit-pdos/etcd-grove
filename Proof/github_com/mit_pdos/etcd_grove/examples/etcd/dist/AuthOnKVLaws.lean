@@ -10,11 +10,16 @@ handlers, for AO3 to take as a hypothesis, as `Serve_dist.kvNR.law` for the auth
   coordinator-E #84 7439488860: supplied by the apply at commit); then it is `etcd_kvRunOksM` itself. Until
   then it is a hypothesis, not an axiom; the edit waits with the apply-state invariant on the N3 lead
   (#84 7439464209). Never stated as `writeGrantG ⊢ writeGrantGL` (false today).
+* Since group 2b also `Txn`, at `authon.etcdTxnSpecOnL` (`AuthOnTxn.lean`): its write arm in C2's form, and its
+  read-only reply with the published bound at the check's index (`txnAuthedL`'s `auth.authPubLbM E.authMode m`),
+  which `EtcdServer.Txn.spec`'s post does not give yet (its proof holds it; the strengthening is proposed in
+  `notes/specs-only/ledger.md`, as `EtcdServer.Range.spec` gives it). Both strengthenings land, the law is
+  `etcd_kvRunOksM` itself.
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOffLaws
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnKVW
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnTxn
 
 @[expose] public section
 
@@ -35,8 +40,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **C2's law** (see the file header): an auth-on member's `Put` and `DeleteRange` handlers, through etcd's
-unary chain, meet the C2-form specs (`etcd_kvRunOksM`'s premises). -/
+/-- **C2's law** (see the file header): an auth-on member's `Put`, `DeleteRange` and `Txn` handlers, through
+etcd's unary chain, meet the strengthened specs (`etcd_kvRunOksM`'s premises). -/
 abbrev Serve_dist.kvWriteC2.law : Prop :=
   ∀ (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid n : w64) (il im iu : GoFunc),
     E.authOn = true → srvLevels (GF := GF) →
@@ -60,7 +65,11 @@ abbrev Serve_dist.kvWriteC2.law : Prop :=
           (@! etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (authon.etcdDeleteSpecOnL (srvTLSId s) E ρ cid mid)))
+          (authon.etcdDeleteSpecOnL (srvTLSId s) E ρ cid mid) ∗
+        grpcRunOkMd (Req := pbTxnRequest) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
+          (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
+          (authon.etcdTxnSpecOnL (srvTLSId s) E ρ γr cid mid)))
 
 end laws
 
