@@ -1149,3 +1149,14 @@ Decision (etcd-grove-03): P4-2's option (ii), one `NewServer` text. Done:
   particular `srvFilesCH` stays in the image while the slot holds `srvWalKeep` (WAL file ownership to check);
   (c) `Ok` keeps only `srvKeepRow`'s facts, so the success post's stop token (in `srvDurKeep`) is in the slot: the
   plain canonical triple from the law needs the slot opened at the end (B4 §3.1).
+
+### M0 decisions (etcd-grove-03, 2026-12-05, on OS-M0's five mismatches)
+1. **Backend keeps:** `SrvCustody.gen` carries them as fields (today's `KbL KbcL` parameters of `crashAware_dist.law`),
+   abstract to etcdserver; dist instantiates them. Don't move `BackendKeep` into etcdserver.
+2. **The file-system instances:** only the `gen` case needs them, so `gen` carries a record of them (a `SrvKeepCtx`
+   with the instance fields, used with `letI` in the `gen` cases). Solo users' contexts stay as they are.
+3. **`wal.bootResK`, `srvCrashImageRest`, `srvKeepRowF`:** move down into etcdserver defs, names unchanged, as M1's
+   first step (no statement change).
+4. **`ctxs`:** `DirState.fresh ctxs` carries the boot contexts. The `(solo, fresh)` case reads them from there.
+5. **`srvCfgOk`:** takes `ρ`. The `bootGo` ties stay inside the bootstrap contract until M2, then move into it. The
+   new bundles go in a namespace of their own (`MemberDir.`), avoiding the existing `srvEnvOk`/`srvCfgOk`.
