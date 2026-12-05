@@ -299,6 +299,29 @@ before B4-R goes to the land queue.**
      `snapFileAt`'s saved arm, claims `fileHoldsMDurS` only. `snapHeldDur p D R'` carries `S`, and the consumer (the
      `.renamed j` row, `bkRenRow`) upgrades to `C` with `D ≠ ∅` from its certificate (`IC Ds`'s `bkImgAny Ds`, or the
      take's `□ img i D`). `Open.specC` is unchanged.
+   **03's rulings #50 7439004809 (T1 OK'd; durable take OK'd in place; one predicate if possible; one trusted diff with
+   `bootstrap.wp_proofRestart`) checked, read-only, 2026-12-05: STOPPED again, two findings.**
+   - **`snapHeld` cannot be generalized in place.** Its one opener, `OpenSnapshotBackend`'s proof, passes the file to
+     `DBFilePath`'s axiom, which takes `backend.fileAt` whole and gives `fileAt` back (`Snapshotter__DBFilePath.lean`),
+     and then to `os.Rename`'s, which takes `fileAtQ` (`Spec/os/Rename.lean`). Every durable/settled fact (the
+     `nameCrash`, `osMeta`'s `cut`/`xs`) is gone after `DBFilePath`. So its error branch (`¬ dirReadOk ss`) cannot
+     re-seal a durable `snapHeld` (`iunfold snapHeld; iframe Hf HR'`, `OpenSnapshotBackend.lean:166`), and the error
+     posts that hand `snapHeld` back (`OpenSnapshotBackend.spec`, `RecoverSnapshotBackend.spec:180`,
+     `bootstrapBackend.spec:171`, `bootstrapRestartBranch`'s `:182/:192`) break with it. Two predicates are forced:
+     `snapHeld` stays `fileAt`, `snapHeldDur ⊢ snapHeld` (or those error posts give a weaker token back).
+   - **The same loss on the success path:** the settled form the durable take would deliver does not survive
+     `DBFilePath` either, so it cannot reach the `.renamed j` row through code. The row needs the new file's `C` form
+     some other way (an axiom change to `DBFilePath`, outside this brief, or a design where code never holds the
+     snapshot file as plain `fileAt`). Design question for 03 before any trusted diff.
+   - **`bootstrap.wp_proofRestart` names `snapHeld` in one place only:** the pre of `bootstrapRestartContract`'s
+     `.snap.db` recovery conjunct (`InvRestart.lean:1147`). Its error post is `⌜err ≠ nil⌝` and its success post
+     returns `R'`, not the file. So a stronger `snapHeld` there only strengthens a pre (the axiom claims less). The
+     T1 report's "a `.recover` error post that claims more" was wrong; that post is in the proved
+     `bootstrap.specRestartRecoverAt` (`bootstrapRestartBranch.lean`), not in the axiom.
+   - **Item 3 (for later):** `RecoverSnapshotBackend.spec`'s rename branch gives `uint.Z c < uint.Z md.Index'` (`c` the
+     old backend's stored index read through `View`, or `0` without `beExist`), not `metaIdxOf B.Dn ≤ metaIdxOf Ds`.
+     The caller must add `metaIdxOf B.Dn = c` (the row's tie from the meta view to the data) and `metaIdxOf Ds = j`
+     (the image certificate's `imageRestAt`).
 4. Then step 4's crash instances: `renStep`'s lent instance (accessor opens `srvFilesLent`, adds the row's share,
    steps `stopped → renamed j`, mints with `nameCrash2_rename`), `recoverSnapshot`/`bootstrapBackend` passing `bm`/`Qr`/the
    fractions (`bootOkRK`'s tag), the certificate law as an explicit hypothesis (#50 7436498119).
