@@ -199,7 +199,7 @@ theorem pbCmpC_ownedOk
   dsimp only [pbCmpO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   -- decC ⊢ |={E}=> ownC
-  · intro l (c : CmpC) E; exact pbOwned_dec_of_ent .rfl E
+  · intro l (c : CmpC) E; exact pbOwned_dec_of_ent (cmpDecC_own l c) E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.Compare) : IProp GF) ⊢ cmpAny l

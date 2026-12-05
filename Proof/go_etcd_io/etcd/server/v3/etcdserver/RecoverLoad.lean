@@ -114,9 +114,11 @@ theorem membership.memDecPostT_memberAt (l : Loc) (mm : apply.MemberM) (hu : mm.
       · rfl
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hl
   iStructNamed Hl
+  ihave %Hra := typedPointsto_not_null _ _ _ $$ RaftAttributes
+  ihave %Hat := typedPointsto_not_null _ _ _ $$ Attributes
   iStructNamed RaftAttributes
   iStructNamed Attributes
-  iapply (membership.memberAt_of_owned l 1 mm v'.RaftAttributes'.PeerURLs' v'.Attributes'.ClientURLs' Hnn hpn)
+  iapply (membership.memberAt_of_owned l 1 mm v'.RaftAttributes'.PeerURLs' v'.Attributes'.ClientURLs' Hnn hpn Hra Hat)
   rw [← hpus, ← hcus]
   simp only [] at hid hil hnm
   rw [← hid, ← hil, ← hnm]
