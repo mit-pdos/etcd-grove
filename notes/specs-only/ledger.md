@@ -17127,7 +17127,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`InvCrashImage.lean`): the mint at the rename's commit, from the two names' durable `nameCrash` facts and the rename's
   entry. **Reach scan** (fresh, every root): no axiom mentions `BkPh`, `RowPh`, `CrashLeaves2`, `nameCrash2`,
   `bkRenNameF`, `bkRenRow`, `srvBkRowT`, `srvBkRowP`.
-## 2026-12-05 — the WAL row's `.handle` arm keeps the files' synced mark and read facts (B4-R item 5, `srvWalRowT`; OK 94365971 #50 7437780657; etcd-grove-03's OK on the definition pending)
+## 2026-12-05 — the WAL row's `.handle` arm keeps the files' synced mark and read facts (B4-R item 5, `srvWalRowT`; OK 94365971 #50 7437780657; OK'd, etcd-grove-03 #50 7438461753)
 
 - **Spec.** `srvWalRowT id B .handle` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCrashImage.lean`, R4 point 1's
   rows; a definition the restart crash contract `srvFilesLent` and `srvKeepRF` are written in). SpecPlan: no counterpart.
@@ -17147,4 +17147,4 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   are what the kept files `walFilesK` need of the history a crash leaves (the read, and the three bounds of
   `walFilesFactsC`; its metadata conjunct is `h.md`'s; the rest, `sized`/`walEntsSized`, `walHistH … true` has), not
   `walFilesFactsC` whole. No producer of `.handle` exists yet; `walHandleK_crash` is proved over it.
-- **Decision.** OK 94365971 #50 7437780657; etcd-grove-03's OK on the definition pending.
+- **Decision.** OK 94365971 #50 7437780657; etcd-grove-03 #50 7438461753 (the definition; "OK to the `.handle` arm's strengthening as posted").
