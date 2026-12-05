@@ -217,6 +217,7 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
   no-error triple generalized to `osAUnc`; `specCreateS` from it by `osAU_osAUnc`). bbolt's `Link` regenerated
   (`gen-link.py --bbolt`, on the VM: it reads Perennial's sources), `Open.wp_proofC`'s `hCS` is `specCreateSnc`.
   (ii), a `boltAUnc` in bbolt's `Api.lean`, was not needed.
+  Full VM build (`vmlake -j 40 build`, at `3f281d010f` plus notes) 74011 jobs, exit 0. `tcb-report --check`: matches (309 axioms, 0 `sorry`s, 61 opaques); tier ok (202); bounds ok (379). Fresh reach scan, all 10199 roots, `nomention osAUnc osAUncPre osAUnc_mask_weaken osAUnc_au Open.specC newFileM specCreateSnc specCreateS kvGlue_OpenC openFileDbC boltAuMaskC`: no axiom mentions any of them.
 - **STOPPED on two design questions (for 03), items 2 and 3.**
   - **Item 2 (`renamed → open1`): the promise upgrade has no commit bound tied to the row's history.** The `.open1`
     row holds `bkNameHQ B.J is srvRowShare` (`nameCrash h J db (durNamed is)`); the `.renamed` row has `bkRenNameHQ B.J

@@ -19235,6 +19235,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the definition and its laws.
 - **Decision.** (C1′) and placement (i) proposed by 94365971; pending etcd-grove-03's confirmation (worked on the
   branch; nothing lands before review).
+- **Build and reach (2026-12-05).** Full VM build (`vmlake -j 40 build`, at `3f281d010f` plus notes) 74011 jobs, exit 0. `tcb-report --check`: matches (309 axioms, 0 `sorry`s, 61 opaques); tier ok (202); bounds ok (379). Fresh reach scan, all 10199 roots, `nomention osAUnc osAUncPre osAUnc_mask_weaken osAUnc_au Open.specC newFileM specCreateSnc specCreateS kvGlue_OpenC openFileDbC boltAuMaskC`: no axiom mentions any of them.
 ## 2026-12-05 — mvcc's `mvccImage_commitSt.law` runs only at `⊤` and assumes nothing pending, so the server's certificate law cannot apply it inside bbolt's commit accessor (the batch lock's image row, step 1′; **applied** 2026-12-05, branch `imgrow/2026-12-05`)
 
 - **Spec.** `mvccImage_commitSt.law` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`, section
