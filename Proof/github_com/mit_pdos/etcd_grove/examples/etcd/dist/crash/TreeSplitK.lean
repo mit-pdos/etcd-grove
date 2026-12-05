@@ -115,19 +115,61 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
-/-- **`snapClaims_new` over any list of whole claims holding the spine** (`walBootCrash`'s `bootRest`). -/
-theorem snapClaims_newIn (R : Roots) (V : Hist) (ds : List Ino) (dd sd : GoString) (jd jm J : Ino) (E : CoPset)
-    (hE : ↑osShN ⊆ E) (hwf : TreeWf R V.now) (hR : RootsOk R) (hd : (dd, jd) ∈ R)
+/-- A claim's fraction discarded (persistent). -/
+theorem osNames_persist (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) :
+    osNames (GF := GF) j N dq h ⊢ |==> osNames j N DFrac.discard h := by
+  by_cases hN : N = .only []
+  · subst hN
+    unfold osNames
+    simp only [ite_true]
+    iintro %H; imodintro; ipureintro; exact H
+  · rw [osNames_of_ne _ _ hN, osNames_of_ne _ _ hN]
+    unfold gElem
+    letI := (gooseOsGS (L := hG.goose_localGS)).osAllG
+    exact wand_entails (ghostMapElem_persist _ _ dq h)
+
+/-- **A fresh claim on one name, half kept and half made durable**: at a generation whose history logs nothing, the
+claim on `b` at `j` (taken from the history) naming the directory `j'` gives a half of it and the durable spine's
+step (the discarded half, its crash promise at the committed bound `0`). -/
+theorem osNames_fresh_dur (V : Hist) (hV : V.2 = []) (j j' : Ino) (b : GoString) (cs : List GoString) (J : Ino)
+    (hb : V.now.entry j b = some (.dir j')) :
+    ⊢ osCommitLb (GF := GF) 0 -∗ osNames j (.only [b]) (DFrac.own 1) (namesOf V j (.only [b])) -∗
+      osSpineDur j' cs J ==∗
+      osNames j (.only [b]) (DFrac.own (1 : Qp).half) (namesOf V j (.only [b])) ∗ osSpineDur j (b :: cs) J := by
+  iintro #Hlb Hn Hs
+  have hf := (osNames_frac (L := hG.goose_localGS) j (.only [b]) (1 : Qp).half (1 : Qp).half
+    (namesOf V j (.only [b]))).1
+  rw [Qp.half_add_half] at hf
+  icases hf $$ Hn with ⟨Hn1, Hn2⟩
+  imod osNames_persist j (.only [b]) _ _ $$ Hn2 with #Hd
+  imodintro
+  iframe Hn1
+  rw [osSpineDur_cons]
+  iexists namesOf V j (.only [b]), j'
+  iframe Hd Hs
+  isplitr
+  · ipureintro; rw [namesOf_only_cur]; exact hb
+  iunfold nameCrash
+  iexists 0
+  iframe Hlb
+  ipureintro
+  exact crashLeaves_fresh V hV j b _ hb
+
+/-- **`snapClaims_new` over any list of whole claims holding the spine** (`walBootCrash`'s `bootRest`), at a
+generation whose history logs nothing: the path `dd/member/snap` at the fraction `½`, the spine `member/snap`
+durable from `jd` (`srvCrashRowsK`'s), and the snapshot directory's whole claim. -/
+theorem snapClaims_newIn (R : Roots) (V : Hist) (hV : V.2 = []) (ds : List Ino) (dd sd : GoString) (jd jm J : Ino)
+    (E : CoPset) (hE : ↑osShN ⊆ E) (hwf : TreeWf R V.now) (hR : RootsOk R) (hd : (dd, jd) ∈ R)
     (hsd : sd = joinPath dd [go!"member", go!"snap"])
     (h1 : V.now.entry jd go!"member" = some (.dir jm)) (h2 : V.now.entry jm go!"snap" = some (.dir J))
     (hjd : jd ∈ ds) (hjm : jm ∈ ds) (hJ : J ∈ ds) :
-    ⊢ osSharedInv (GF := GF) R -∗
+    ⊢ osSharedInv (GF := GF) R -∗ osCommitLb 0 -∗
       ([∗list] j ∈ ds, osNames j (.except []) (DFrac.own 1) (namesOf V j (.except []))) ={E}=∗
-      osPathS R sd (DFrac.own 1) J ∗
+      osPathS R sd (DFrac.own (1 : Qp).half) J ∗ osSpineDur jd [go!"member", go!"snap"] J ∗
       osNames J (.except []) (DFrac.own 1) (namesOf V J (.except [])) := by
   subst hsd
   obtain ⟨-, -, -, hne1, hne2, hne3⟩ := spineDirs hwf hd h1 h2
-  iintro #Hsh Hall
+  iintro #Hsh #Hlb Hall
   icases (BigSepL.bigSepL_perm (List.perm_cons_erase hjd)).1 $$ Hall with Hall
   icases BigSepL.bigSepL_cons.1 $$ Hall with ⟨Hd, Hall⟩
   icases (BigSepL.bigSepL_perm (List.perm_cons_erase
@@ -143,8 +185,12 @@ theorem snapClaims_newIn (R : Roots) (V : Hist) (ds : List Ino) (dd sd : GoStrin
   imod WalFs.osNames_split_only _ R V jm E hE [go!"snap"] [] (by simp) (by simp) $$ Hsh Hm
     with ⟨-, Hm⟩
   icases BigSepL.bigSepL_singleton.1 $$ Hm with Hm
+  ihave Hs0 : osSpineDur J [] J $$ []
+  · rw [osSpineDur_nil]; ipureintro; rfl
+  imod osNames_fresh_dur V hV jm J go!"snap" [] J h2 $$ Hlb Hm Hs0 with ⟨Hm, Hs1⟩
+  imod osNames_fresh_dur V hV jd jm go!"member" [go!"snap"] J h1 $$ Hlb Hd Hs1 with ⟨Hd, Hs2⟩
   imodintro
-  iframe HJ
+  iframe HJ Hs2
   unfold osPathS
   iexists dd, jd, [go!"member", go!"snap"]
   isplitl []
@@ -248,6 +294,7 @@ theorem treeSplitKW (L L' : GooseLocalGS GF) (a : WalA GF) (Q : OsState → OsSt
           osCallPerm (L := etcd_dist.atCtx L') (callKey a.R sd) qc' ∗
           osNames (L := etcd_dist.atCtx L') J (.except snap.snapDirNames) (DFrac.own 1)
             (namesOf V' J (.except snap.snapDirNames))) ∗
+        osSpineDur (hG := ⟨G, etcd_dist.atCtx L'⟩) jd [go!"member", go!"snap"] J ∗
         (∀ i' : Ino, ⌜V'.now.entry J go!"db" = some (.file i')⌝ -∗
           bkNameF (hG := ⟨G, etcd_dist.atCtx L'⟩) a.R J i') ∗
         crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) (D' ++ D) true V' := by
@@ -270,16 +317,16 @@ theorem treeSplitKW (L L' : GooseLocalGS GF) (a : WalA GF) (Q : OsState → OsSt
     intro e; subst e
     exact hne (congrArg Prod.fst (FromMathlib.inj_on_of_nodup_map hRok.2.1 hd hr rfl))
   obtain ⟨hbd1, hbd2, hbd3⟩ := spine_bootRest hwf hr hd hjne h1 h2
-  imod snapClaims_newIn (hG := ⟨G, etcd_dist.atCtx L'⟩) a.R V' (WalFs.bootRest V'.now a.jr) dd sd jd jm J E hE'
-    hwf hRok hd hsd h1 h2 hbd1 hbd2 hbd3 $$ Hsh1 Hrest' with ⟨Hp, HJ⟩
+  imod osCommitLb_zero (L := etcd_dist.atCtx L') with #Hlb
+  imod snapClaims_newIn (hG := ⟨G, etcd_dist.atCtx L'⟩) a.R V' hV2 (WalFs.bootRest V'.now a.jr) dd sd jd jm J E hE'
+    hwf hRok hd hsd h1 h2 hbd1 hbd2 hbd3 $$ Hsh1 Hlb Hrest' with ⟨Hp, #Hsp, HJ⟩
   icases osCallPerms_two (hG := ⟨G, etcd_dist.atCtx L'⟩) a.R dd a.r sd a.r jd a.jr hRok hd hr hne
     (by rw [hsd]; exact isUnder_joinPath _ _) (.inl rfl) $$ Hperms with ⟨Hcs, Hcw'⟩
-  imod snapDir_split (hG := ⟨G, etcd_dist.atCtx L'⟩) a.R sd J V' 1 1 E hE' hfit $$ Hosi Hsh1 Hp Hcs HJ
+  imod snapDir_split (hG := ⟨G, etcd_dist.atCtx L'⟩) a.R sd J V' (1 : Qp).half 1 E hE' hfit $$ Hosi Hsh1 Hp Hcs HJ
     with ⟨Hslots, Hdbn, %q', %qc', Hp', Hcs', Hex⟩
-  imod osCommitLb_zero (L := etcd_dist.atCtx L') with #Hlb
   imodintro
   iexists W', D'
-  iframe Hcw Hu Hct' Hok' Hres Hjr Hsh1 Hcw' Hslots Hrest
+  iframe Hcw Hu Hct' Hok' Hres Hjr Hsh1 Hcw' Hslots Hrest Hsp
   isplitr; · ipureintro; exact ⟨hWR, hwf, hV2, hD'⟩
   isplitl [Hp' Hcs' Hex]
   · iexists q', qc'; iframe Hp' Hcs' Hex
