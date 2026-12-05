@@ -283,7 +283,7 @@ theorem fileHoldsMDur_holds (i : Ino) (D : Data) :
   rw [hfst]; iexact Hr
 
 /-- **`fileHoldsMDur` with the file's crash bookkeeping settled** (W6; what the crash-mode `Open`,
-`Open.specC`, takes): as `fileHoldsMDur`, not empty (an empty file is initialized by `Open`, which
+`Open.spec` (crash mode), takes): as `fileHoldsMDur`, not empty (an empty file is initialized by `Open`, which
 writes it), and the `OsMeta` has no sync cut (`cut = none`: the byte resources' candidates are the
 state's, as after a crash or a sync with the bytes) and knows the crash sizes, each the size (`xs`). What `bbolt`'s crash invariant needs of a file it takes in: a settled
 file after a crash has it (`backend.fileHoldsMDurC_crash`), and so has the file `DB.Close.specC` gives back; a

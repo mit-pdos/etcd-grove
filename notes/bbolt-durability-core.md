@@ -10,8 +10,10 @@ The gaps are netscw's (`notes/bbolt-netscw-proof-plan.md` §3) and are mapped in
 **Nothing here is built or proved yet.** The specs are posted for review before any proof.
 
 Design rules:
-- **No frozen text changes.** Each change is a new variant beside a frozen spec (`Open.specC`, `Tx.Commit.spec`,
-  `DB.Begin.spec`), proved by the same proof, with the frozen spec a corollary. So no caller breaks.
+- **One canonical spec per function** (#88 7410821635; superseding this note's first rule, "no frozen text changes,
+  a new variant beside each frozen spec"): a change generalizes the function's one spec in place, its callers moved
+  once; no variants, no adapter corollaries. A spec covering several holders of a resource (the caller, a crash
+  invariant) is a case split on its input (`Open.spec`'s `OpenHold`, B7′).
 - **The crash vocabulary is `ApiCrash.lean`'s**, extended by two predicates and three laws.
 - **Each addition gets a ledger entry** (`notes/specs-only/ledger.md`) before it is written.
 
@@ -119,16 +121,21 @@ abbrev DB.Begin.specV : Prop :=
 
 ## B7: the crash-aware first `Open`
 
-**Status (2026-12-05): restated, not proved** (`i88-b7/2026-12-05`). As for B8/B9 (#88 7410821635, one spec per
-function), not the variants `Open.specCI`/`Open.specCN` below but `Open.specC` itself, generalized in place: the claim
-on `b` split (`q` to `Open`, `r` in the update), the update's file `openFileC h b D` (a case split on `h.cur !! b`:
-`fileHoldsMDurCI i D`, or `⌜D = ∅⌝` for an absent name), its commit giving `crOut j b h r oc` and the record,
-`Q γ i`; `boltCrashRec_crash` generalized in place to `fileHoldsMDurCI`; no record-dropping law (affine; the caller
-reads the absence off its claim). The text is in the ledger entry "2026-12-04: no crash-aware spec of a first `Open`".
-**Prerequisite found:** the absent case needs the record from the create step on (a crash right after the create may
-leave `b` naming the new empty file durably), so `os.OpenFile.specCreateS` must hand over the new file's `OsMeta`
-(`crMeta`) at its update's commit, not only in its post: an in-place generalization of that proved spec, pending a
-decision.
+**Status (2026-12-05): proved, one canonical `Open.spec`** (`i88-b7/2026-12-05`; B7′, approved coordinator-E #88
+7447663077). Not `Open.specC` generalized but both `Open.spec` and `Open.specC` replaced by ONE `Open.spec`, a case
+split on who holds the file (`hd : OpenHold`, `Spec/go_etcd_io/bbolt/ApiOpen.lean`): `caller sy` (the old plain spec,
+literally) or `inv qo r Q` (crash mode: the caller's part `qo` of the claim on `b`, `os.OpenFile.specCreateS`'s own
+split: `none` is N1, the whole claim in the update and `b` a file, the caller supplying `osLogLb h.next`; `some q` is B7,
+`q + r = 1` and `b` a file or absent; the update over `osNames r h ∗ openFileC h b D` at `boltAuMaskC N`, committed with
+`boltCrashRec γ i D D ∗ crOut j b h r oc`, `Q γ i`). Why `qo` and not N1's whole claim at an absent name: that form is
+false (`os.OpenFile`'s retry after a create and `EINTR` reopens whatever `b` names then, after the commit gave the claim
+back to the caller; ledger "2026-12-05: bbolt's `Open` has two specs"). `boltCrashRec_crash` generalized in place to
+`fileHoldsMDurCI`; no record-dropping law (affine). `os.OpenFile.specCreateS` hands over the new file's `OsMeta`
+(`crMeta`) at its update's commit (done in place). Proof: `Open.wp_proof` by cases on `hd` (`Open.wp_proofG`;
+`Open.wp_proofGC` over `openFileDbC_shared`, an existing file at any split, or `openFileDbCN_shared`, the created one).
+Callers: etcd backend's `newBackend` (`newFileM`'s crash update now over `fileHoldsMDurCI`); dist/crash `BackendKeep`
+refutes the torn-`init` case of `dbCrash` by its payload (`bkImgAny_not_fresh`: no image is the empty data). The
+statement history below (the variants, then `Open.specC` generalized) is superseded.
 
 **Vocabulary** (`ApiCrash.lean`):
 ```lean

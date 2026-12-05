@@ -1192,10 +1192,10 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
     · iframe; iframe #
     open_ok
 
-/-! ## The crash-mode `Open` (W6, `Open.specC`): the existing-file path, its commit point right after
+/-! ## The crash-mode `Open` (W6, `Open.spec` at the holder `inv`): the existing-file path, its commit point right after
 `OpenFile` (`Open/CommitInit.open_commitC`) -/
 
-/-- **The crash-mode open of the database file** (`Open.specC`'s; `openFileDb.spec` with no contents:
+/-- **The crash-mode open of the database file** (`Open.spec`'s at the holder `inv`; `openFileDb.spec` with no contents:
 on success the inode `i` with `Good x i`, and what `Open` holds of it, `Opened i` (`openedC`: the
 caller's update over an existing file, or the created file, its update committed at the create)). -/
 private abbrev openFileDbC.spec [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] {X : Type} (Ek : Prop)
@@ -2196,148 +2196,74 @@ private theorem optsW_mmap (Ek : Prop) (opts : Loc) (dq : DFrac) (v : go_etcd_io
   ihave %h := typedPointsto_agree_wand _ _ _ _ _ $$ H8 Hx
   ipureintro; right; rw [← h]; exact hv.2.2
 
-omit [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
-set_option maxHeartbeats 4000000 in
-/-- **`Open.spec`**: `Open.wp_proofG` at `Ek := ¬ FsNoErr ∨ ¬ PathFits (child d b)` (every callee's
-error arm witnesses `¬ FsNoErr`, the open's either),
-the file mappable (`nameHolds`), the options' witness half of `optsAtNoErr`'s points-to. -/
-theorem Open.wp_proof [sync.Assumptions]
-    (hCS : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
-      os.OpenFile.specCreateS (GF := GF) (hG := hG))
-    (hName : os.File.Name.spec (GF := GF) (hG := hG))
-    (hFlock : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], flock.spec (GF := GF) (hG := hG))
-    (hStat : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], os.File.Stat.spec (GF := GF) (hG := hG))
-    (hSize : os.fileStat.Size.spec (GF := GF) (hG := hG))
-    (hNI : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.needsInit.spec (GF := GF) (hG := hG))
-    (hInit : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.init.spec (GF := GF) (hG := hG))
-    (hGPS : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.getPageSize.spec_own (GF := GF) (hG := hG))
-    (hMmap : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.mmapUnlocked.spec_own (GF := GF) (hG := hG))
-    (hLoad : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.loadFreelist.spec_open (GF := GF) (hG := hG))
-    (hSync : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.hasSyncedFreelist.spec (GF := GF) (hG := hG))
-    (hFds : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specS (GF := GF) (hG := hG))
-    (hPoison : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
-      DB.poisonInvalidMeta.spec (GF := GF) (hG := hG))
-    (hBegin : DB.Begin.spec (GF := GF) (hG := hG))
-    (hCommit : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], Tx.Commit_err.spec (GF := GF) (hG := hG))
-    (hClose : DB.Close.specTok (GF := GF) (hG := hG))
-    (hclose : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.close.spec_owned (GF := GF) (hG := hG))
-    (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
-    (hOptStr : Options.String.spec (GF := GF) (hG := hG))
-    (hModeStr : fs.FileMode.String.spec (GF := GF) (hG := hG)) :
-    Open.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ _ _ N R d b dq j qc h mode opts dqo o D sy hb
-  iintro %Φ ⟨#Hpkg, #Hos, %HN, #Hsi, Hp, Hperm, Hn, Hnh, Hopts, %Hok, Hlgr⟩ HΦ
-  icases optsAtNoErrS_elim' opts dqo o sy $$ Hopts with ⟨%v, Hv, %hvs⟩
-  have hv : optsVal v o ∧ optsNoErr v := ⟨hvs.1, hvs.2.1⟩
-  icases pt_split_half opts v dqo $$ Hv with ⟨Hv1, Hv2⟩
-  iapply Open.wp_proofG hName hFlock hStat hSize hNI hInit hGPS hMmap hLoad hSync hFds hPoison
-    hBegin hCommit hClose hclose hLogger hOptStr hModeStr _ _ _ N (child d b) mode opts (dfHalf dqo) o D
-    (¬ FsNoErr ∨ ¬ PathFits (child d b)) (· ≤ 0xFFFFFFFFFFFF) (opts ↦{dfHalf dqo} v) Or.inl
-    (fun _ hn => Or.inr hn)
-    (optsW_timeout _ opts (dfHalf dqo) v hv.2)
-    (optsW_nfs (¬ FsNoErr ∨ ¬ PathFits (child d b)) opts (dfHalf dqo) v hv.2)
-    (optsW_mmap _ opts (dfHalf dqo) v hv.2) (sy = true)
-    (fun dqx x => optsW_nsS opts (dfHalf dqo) v sy (fun h => (hvs.2.2 h).1) dqx x)
-    (fun dqx x => optsW_ngsS opts (dfHalf dqo) v sy (fun h => (hvs.2.2 h).2) dqx x)
-    (openFileDb_shared hCS R d b dq j qc h mode D hb) $$ [Hp Hperm Hn Hnh Hv1 Hv2 Hlgr]
-  · iframe; iframe #
-    isplitr
-    · ipureintro; exact HN
-    isplitr
-    · iPkgInit
-    isplitl [Hv1]
-    · iapply optsAt_intro' opts (dfHalf dqo) o v hv.1 $$ Hv1
-    ipureintro; exact Hok
-  inext
-  iintro %db %err ⟨Hopts, Hv2, %oc, ⟨Hp, Hperm, Ho⟩, Hr⟩
-  icases optsAt_elim' opts (dfHalf dqo) o $$ Hopts with ⟨%v', Hv1⟩
-  ihave %hvv := typedPointsto_agree_wand _ _ _ _ _ $$ Hv1 Hv2
-  subst hvv
-  iapply HΦ
-  iframe Hp Hperm
-  isplitl [Hv1 Hv2]
-  · iapply optsAtNoErrS_intro' opts dqo o v' sy hvs
-    iapply pt_join_half opts v' dqo $$ [Hv1 Hv2]
-    iframe
-  iexists oc
-  iframe Ho Hr
-
 end canon
 
-/-! ## The shared mode's open of an existing file, and `Open.specC` (W6) -/
+/-! ## The crash-mode opens of the file, and `Open.spec` (W6, B7; #88 B7′: one spec by cases on the holder) -/
 
 section canonC
 variable [go.BasicIntoValInj] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
-/-- `Open.specC`'s update's mask is inside `⊤ \ ↑N` (`open_commit`'s). -/
+/-- `Open.spec`'s update's mask is inside `⊤ \ ↑N` (`open_commit`'s). -/
 private theorem boltAuMaskC_sub_N (N : Namespace) : boltAuMaskC N ⊆ (⊤ : CoPset) \ ↑N :=
   fun x hx => (CoPset.in_diff.1 (CoPset.in_diff.1 hx).1).1
 
-/-- `Open.specC`'s update reaches `os.OpenFile`'s mask (`osAuMask`): it leaves out OsFs's namespaces. -/
-private theorem boltAuMaskC_sub_au (N : Namespace) : boltAuMaskC N ⊆ osAuMask := by
-  intro x hx
-  obtain ⟨hx1, hsh⟩ := CoPset.in_diff.1 hx
-  obtain ⟨-, hos⟩ := CoPset.in_diff.1 hx1
-  unfold osAuMask
-  exact CoPset.in_diff.2 ⟨CoPset.in_diff.2 ⟨CoPset.subseteq_top x hx, hos⟩, hsh⟩
-
-/-- Inside `Open.specC`'s update, OsFs's shared namespace is available. -/
-private theorem osShN_sub_boltAuMaskC (N : Namespace) :
-    (↑osShN : CoPset) ⊆ (⊤ : CoPset) \ boltAuMaskC N := by
-  intro x hx
-  exact CoPset.in_diff.2 ⟨CoPset.subseteq_top x hx, fun hp => (CoPset.in_diff.1 hp).2 hx⟩
-
 /-- **The shared mode's open of the existing database file `i`** as `openFileDbC.spec`, the file
-system not failing, at `Ek := ¬ PathFits (child d b)`: `os.OpenFile.specCreateS` with none of the claim
-outside (`qo := none`, B4-R N1): the whole claim on `b` is in `Open.specC`'s update `A`; the log's bound
-is read off it first (the update opened and aborted), and `os.OpenFile`'s update is `A` peeked at (the
-claim taken and given back with `A` aborted, the outcome `none`: the name holds the file `i`, so the open
-creates nothing) and opens `i`. -/
+system not failing, at `Ek := ¬ PathFits (child d b)`: `os.OpenFile.specCreateS` at the caller's split
+`qo`/`r` of the claim (`osCrOwn` outside, B4-R N1's `qo := none` or B7's share `some q`); `os.OpenFile`'s
+update is `Open.spec`'s update `A` peeked at (the share `r` taken and given back with `A` aborted, the
+outcome `none`: the name holds the file `i`, so the open creates nothing) and opens `i`. `A` is adapted to
+`openedC`'s form (its commit at the outcome `none` and the inode `i`). -/
 private theorem openFileDbC_shared
     (hCS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (perm : w32)
-    (N : Namespace) (D : Data) (Q : BoltName → Ino → IProp GF)
-    (i : Ino) (hb : NameOk b) (hi : h.cur !! b = some (.file i)) (hfs : FsNoErr) :
-    openFileDbC.spec (GF := GF) (hG := hG) (X := Unit) (¬ PathFits (child d b))
+    (N : Namespace) (D : Data) (Q : BoltName → Ino → IProp GF) (qo : Option Qp) (r : Qp)
+    (i : Ino) (hb : NameOk b) (hi : h.cur !! b = some (.file i)) (hsp : osCrSplit h b qo r)
+    (hfs : FsNoErr) :
+    openFileDbC.spec (GF := GF) (hG := hG) (X := Option (Nat × Nat × Ino)) (¬ PathFits (child d b))
       iprop(isPkgInit (PROP := IProp GF) pkg_id.os ∗ osSharedInv R ∗ osPathS R d dq j ∗
-        osCallPerm (callKey R d) qc ∗
-        AU <{ osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC (GF := GF) i D }> @ boltAuMaskC N, ∅
-          <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames j (.only [b]) (DFrac.own 1) h,
-             COMM Q γ i }>)
-      (fun _ => iprop(osPathS (GF := GF) R d dq j ∗ osCallPerm (callKey R d) qc))
-      (fun _ i' => i' = i) (openedC N (child d b) D Q) (child d b) perm := by
-  iintro %Φ ⟨#Hos, #Hrc, #Hospkg, #Hsi, Hp, Hperm, Hau⟩ HΦ
+        osCallPerm (callKey R d) qc ∗ osCrOwn j b h qo ∗
+        AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ openFileC (GF := GF) h b D }> @ boltAuMaskC N, ∅
+          <{ ∀∀ (γ : BoltName) (oc : Option (Nat × Nat × Ino)) (i' : Ino), ⌜γ.ns = N ∧ crIno b h oc i'⌝ ∗
+               boltCrashRec γ i' D D ∗ crOut j b h (DFrac.own r) oc, COMM Q γ i' }>)
+      (fun oc => iprop(osPathS (GF := GF) R d dq j ∗ osCallPerm (callKey R d) qc ∗ osCrOutO j b h qo oc))
+      (fun oc i' => crIno b h oc i') (openedC N (child d b) D Q) (child d b) perm := by
+  iintro %Φ ⟨#Hos, #Hrc, #Hospkg, #Hsi, Hp, Hperm, Hown, Hau⟩ HΦ
   obtain ⟨hfl, hcr, htr⟩ := boltOpenFlag_create
   have hnd : ∀ J, h.cur !! b ≠ some (.dir J) := by
     intro J hJ; rw [hi] at hJ; cases hJ
-  -- the log's bound, read off the update's claim (the update opened and aborted)
-  ihave Hlb : |={⊤}=> (osLogLb h.next ∗
-      AU <{ osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC (GF := GF) i D }> @ boltAuMaskC N, ∅
-          <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames j (.only [b]) (DFrac.own 1) h,
-             COMM Q γ i }>) $$ [Hau]
-  · ihave Hacc := aupd_aacc $$ Hau
+  -- `A` in `openedC`'s form: committed at the outcome `none` (the claim back as it was) and the inode `i`
+  ihave Hau : AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ openFileC (GF := GF) h b D }> @ boltAuMaskC N, ∅
+      <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames j (.only [b]) (DFrac.own r) h,
+         COMM Q γ i }> $$ [Hau]
+  · iauintro
+    ihave Hacc := aupd_aacc $$ Hau
     unfold atomic_acc
-    ihave Hacc := fupd_open_maskE (boltAuMaskC N) _ $$ Hacc
     imod Hacc with Hacc
-    try isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
+    try isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
+    try isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
     icases Hacc with ⟨⟨Hn, Hf⟩, Hcl⟩
-    imod osNames_next R j _ _ h (osShN_sub_boltAuMaskC N) $$ Hsi Hn with ⟨Hn, #Hlb⟩
-    icases Hcl with ⟨Habort, -⟩
-    ihave Hab := Habort $$ [Hn Hf]
-    · iframe
-    imod (fupd_close_maskE (boltAuMaskC N) _) $$ Hab with Hau
     imodintro
-    iframe Hlb
-    -- `Hau`'s telescope was reduced with `Hacc`'s: reduce the goal's the same way
-    try isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hau
-    try isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down]
-    iexact Hau
-  imod Hlb with ⟨#Hlb, Hau⟩
-  -- `os.OpenFile`'s update: the claim lent by `A` for the one step, `A` back (aborted) at the outcome
-  ihave Hoau' : AU <{ osNames (GF := GF) j (.only [b]) (DFrac.own 1) h }> @ osAuMask, ∅
-      <{ ∀∀ (oc : Option (Nat × Nat × Ino)), crOut j b h (DFrac.own 1) oc ∗ crMeta oc,
-         COMM iprop(AU <{ osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC (GF := GF) i D }> @ boltAuMaskC N, ∅
-          <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames j (.only [b]) (DFrac.own 1) h,
+    iframe Hn Hf
+    isplit
+    · iintro ⟨Hn, Hf⟩
+      icases Hcl with ⟨Habort, -⟩
+      ihave Hab := Habort $$ [Hn Hf]
+      · iframe Hn Hf
+      imod Hab with Hau
+      imodintro
+      iexact Hau
+    · iintro %γ ⟨%hns, Hrec, Hn⟩
+      icases Hcl with ⟨-, Hco⟩
+      ihave Hc := Hco $$ %γ %(none : Option (Nat × Nat × Ino)) %i [Hrec Hn]
+      · dsimp only [crOut]
+        iframe Hrec Hn
+        ipureintro; exact ⟨hns, hi⟩
+      iexact Hc
+  -- `os.OpenFile`'s update: the share `r` lent by `A` for the one step, `A` back (aborted) at the outcome
+  ihave Hoau' : AU <{ osNames (GF := GF) j (.only [b]) (DFrac.own r) h }> @ osAuMask, ∅
+      <{ ∀∀ (oc : Option (Nat × Nat × Ino)), crOut j b h (DFrac.own r) oc ∗ crMeta oc,
+         COMM iprop(AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ openFileC (GF := GF) h b D }> @ boltAuMaskC N, ∅
+          <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames j (.only [b]) (DFrac.own r) h,
              COMM Q γ i }>) }> $$ [Hau]
   · iauintro
     ihave Hacc := aupd_aacc $$ Hau
@@ -2374,27 +2300,39 @@ private theorem openFileDbC_shared
         imod Hab with Hau
         imodintro
         iexact Hau
-  ihave Hoau : osAU (osNames (GF := GF) j (.only [b]) (DFrac.own 1) h)
-      (fun oc => iprop(crOut j b h (DFrac.own 1) oc ∗ crMeta oc)) (fun _ => iprop(AU <{ osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC (GF := GF) i D }> @ boltAuMaskC N, ∅
-          <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames j (.only [b]) (DFrac.own 1) h,
+  ihave Hoau : osAU (osNames (GF := GF) j (.only [b]) (DFrac.own r) h)
+      (fun oc => iprop(crOut j b h (DFrac.own r) oc ∗ crMeta oc)) (fun _ => iprop(AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ openFileC (GF := GF) h b D }> @ boltAuMaskC N, ∅
+          <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames j (.only [b]) (DFrac.own r) h,
              COMM Q γ i }>)) $$ [Hoau']
   · iexact Hoau'
-  wp_apply hCS d b (W64 0x42) perm R j dq h none 1 qc _ hfl hcr htr hb hnd ⟨rfl, i, hi⟩
-    $$ [Hp Hperm Hoau]
+  wp_apply hCS d b (W64 0x42) perm R j dq h qo r qc _ hfl hcr htr hb hnd hsp
+    $$ [Hp Hperm Hown Hoau]
     as %f %err ⟨Hp, Hperm, %oc, HQ, Ho, Hr⟩
-  · dsimp only [osCrOwn]
-    iframe; iframe #
+  · iframe; iframe #
+  -- the outcome is `none`: the name holds the file `i`
+  have hoc : ∀ xsi : Nat × Nat × Ino, oc = some xsi →
+      (osCrOutO (GF := GF) j b h qo oc ⊢ False) := by
+    intro xsi hx
+    subst hx
+    obtain ⟨x, s, i1⟩ := xsi
+    cases qo with
+    | none => dsimp only [osCrOutO]; exact .rfl
+    | some q =>
+      dsimp only [osCrOutO, crOut]
+      iintro ⟨%hh, -⟩
+      rw [hi] at hh
+      exact absurd hh.1 (by simp)
   cases oc with
   | some xsi =>
-    dsimp only [osCrOutO]
-    iexfalso; iexact Ho
+    iexfalso; iapply hoc xsi rfl $$ Ho
   | none =>
   iapply HΦ
-  iexists ()
+  iexists none
   dsimp only
-  iframe Hp Hperm
+  iframe Hp Hperm Ho
   icases Hr with (⟨%fd, %i', %hres, Hf, -, Hfd⟩ | ⟨%herr, #Hok⟩)
   · obtain ⟨rfl, hfd, hi'⟩ := hres
+    have hci' := hi'
     dsimp only [crIno] at hi'
     have hii : i' = i := by
       rw [hi] at hi'
@@ -2407,25 +2345,25 @@ private theorem openFileDbC_shared
       iexists fd, i'
       iframe Hf
       isplitr
-      · ipureintro; exact ⟨rfl, hfd, rfl⟩
+      · ipureintro; exact ⟨rfl, hfd, hci'⟩
       rw [boltOpenFd] at *
       iframe Hfd
       unfold openedC
       ileft
-      iexists fileHoldsMDurC (GF := GF) i' D, osNames j (.only [b]) (DFrac.own 1) h, boltAuMaskC N
+      iexists openFileC (GF := GF) h b D, osNames j (.only [b]) (DFrac.own r) h, boltAuMaskC N
       isplitr
       · ipureintro; exact boltAuMaskC_sub_N N
       isplitr
       · ipureintro
-        unfold fileHoldsMDurCI
-        iintro H; ileft; iexact H
+        have he : openFileC (GF := GF) h b D = fileHoldsMDurCI i' D := by unfold openFileC; rw [hi]
+        rw [he]
       iexact HQ
     · iapply fmtErrorOkOrNil_nil
   · iframe Hok
     iright; ipureintro
     exact ⟨herr.1, herr.2.1, herr.2.2.resolve_left (fun h => h hfs)⟩
 
-/-- The witness half of the options agrees with the fields `Open.specC` needs off: `NoSync`. -/
+/-- The witness half of the options agrees with the fields the crash-mode `Open` needs off: `NoSync`. -/
 private theorem optsW_ns (opts : Loc) (dq : DFrac) (v : go_etcd_io.bbolt.Options)
     (hv : optsSyncs v) (dqx : DFrac) (x : Bool) :
     (opts ↦{dq} v : IProp GF) ∗ opts.[Options, go!"NoSync"] ↦{dqx} x ⊢ ⌜x = false⌝ := by
@@ -2434,7 +2372,7 @@ private theorem optsW_ns (opts : Loc) (dq : DFrac) (v : go_etcd_io.bbolt.Options
   ihave %h := typedPointsto_agree_wand _ _ _ _ _ $$ H11 Hx
   ipureintro; rw [← h]; exact hv.2.1
 
-/-- The witness half of the options agrees with the fields `Open.specC` needs off: `NoGrowSync`. -/
+/-- The witness half of the options agrees with the fields the crash-mode `Open` needs off: `NoGrowSync`. -/
 private theorem optsW_ngs (opts : Loc) (dq : DFrac) (v : go_etcd_io.bbolt.Options)
     (hv : optsSyncs v) (dqx : DFrac) (x : Bool) :
     (opts ↦{dq} v : IProp GF) ∗ opts.[Options, go!"NoGrowSync"] ↦{dqx} x ⊢ ⌜x = false⌝ := by
@@ -2452,84 +2390,11 @@ private theorem optsAtSyncs_elim' (l : Loc) (dq : DFrac) (o : OptsM) :
       ∃ v : go_etcd_io.bbolt.Options, l ↦{dq} v ∗ ⌜optsVal v o ∧ optsSyncs v⌝ := by
   unfold optsAtSyncs; exact .rfl
 
-omit [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
-set_option maxHeartbeats 4000000 in
-/-- **`Open.specC`**: `Open.wp_proofGC` with the shared mode's open of the existing file
-(`openFileDbC_shared`), the options' witness half of `optsAtSyncs`'s points-to (its `optsNoErr`
-fields, and `NoSync`/`NoGrowSync` off). -/
-theorem Open.wp_proofC [sync.Assumptions]
-    (hCS : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
-      os.OpenFile.specCreateS (GF := GF) (hG := hG))
-    (hName : os.File.Name.spec (GF := GF) (hG := hG))
-    (hFlock : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], flock.spec (GF := GF) (hG := hG))
-    (hStat : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], os.File.Stat.spec (GF := GF) (hG := hG))
-    (hSize : os.fileStat.Size.spec (GF := GF) (hG := hG))
-    (hNI : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.needsInit.spec (GF := GF) (hG := hG))
-    (hGPS : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.getPageSize.spec_own (GF := GF) (hG := hG))
-    (hMmapB : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
-      DB.mmapUnlocked.spec_ownB (GF := GF) (hG := hG))
-    (hLoad : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.loadFreelist.spec_open (GF := GF) (hG := hG))
-    (hFdsR : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specR (GF := GF) (hG := hG))
-    (hPzC : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
-      DB.poisonInvalidMeta.spec_ownC (GF := GF) (hG := hG))
-    (hFdsPz : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specPz (GF := GF) (hG := hG))
-    (hclose : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.close.spec_owned (GF := GF) (hG := hG))
-    (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
-    (hOptStr : Options.String.spec (GF := GF) (hG := hG))
-    (hModeStr : fs.FileMode.String.spec (GF := GF) (hG := hG))
-    (hInitC : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.init.specC (GF := GF) (hG := hG)) :
-    Open.specC (GF := GF) (hG := hG) := by
-  intro _ _ _ _ _ N R d b dq j qc h i mode opts dqo o D Q hb hi hfs
-  iintro %Φ ⟨#Hpkg, #Hos, %HN, #Hsi, Hp, Hperm, Hopts, %Hok, Hlgr, Hau⟩ HΦ
-  icases optsAtSyncs_elim' opts dqo o $$ Hopts with ⟨%v, Hv, %hv⟩
-  icases pt_split_half opts v dqo $$ Hv with ⟨Hv1, Hv2⟩
-  iapply Open.wp_proofGC hName hFlock hStat hSize hNI hGPS hMmapB hLoad hFdsR hPzC hFdsPz hclose
-    hLogger hOptStr
-    hModeStr hInitC _ _ _ N (child d b) mode opts (dfHalf dqo) o D (fun γ _ => Q γ)
-    (¬ PathFits (child d b))
-    (opts ↦{dfHalf dqo} v) hfs
-    (optsW_timeout False opts (dfHalf dqo) v hv.2.1)
-    (optsW_nfs False opts (dfHalf dqo) v hv.2.1)
-    (optsW_mmap False opts (dfHalf dqo) v hv.2.1)
-    (optsW_ns opts (dfHalf dqo) v hv.2)
-    (optsW_ngs opts (dfHalf dqo) v hv.2)
-    (openFileDbC_shared hCS R d b dq j qc h mode N D (fun γ _ => Q γ) i hb hi hfs)
-    $$ [Hp Hperm Hv1 Hv2 Hlgr Hau]
-  · iframe; iframe #
-    isplitr
-    · ipureintro; exact HN
-    isplitr
-    · iPkgInit
-    isplitl [Hv1]
-    · iapply optsAt_intro' opts (dfHalf dqo) o v hv.1 $$ Hv1
-    ipureintro; exact Hok
-  inext
-  iintro %db %err ⟨Hopts, Hv2, %x, ⟨Hp, Hperm⟩, Hr⟩
-  icases optsAt_elim' opts (dfHalf dqo) o $$ Hopts with ⟨%v', Hv1⟩
-  ihave %hvv := typedPointsto_agree_wand _ _ _ _ _ $$ Hv1 Hv2
-  subst hvv
-  iapply HΦ
-  iframe Hp Hperm
-  isplitl [Hv1 Hv2]
-  · iapply optsAtSyncs_intro' opts dqo o v' hv
-    iapply pt_join_half opts v' dqo $$ [Hv1 Hv2]
-    iframe
-  icases Hr with (⟨%Hne, %γ, %i', %Hg, Hr⟩ | %He)
-  · obtain ⟨hγ, rfl⟩ := Hg
-    ileft
-    isplitr
-    · ipureintro; exact Hne
-    iexists γ
-    isplitr
-    · ipureintro; exact hγ
-    iexact Hr
-  · iright; ipureintro; exact He
-
 /-- **The shared mode's open of an absent name** as `openFileDbC.spec`, the file system not failing,
-at `Ek := ¬ PathFits (child d b)` (B7, step D): `os.OpenFile.specCreateS` with the caller's update over
-the absent name as its update (`open_au_create`: it commits at the create, with the new file's record);
-on success the outcome is the create (`crIno` rules out `none` at an absent name) and `Open` holds the
-created file (`openedC`'s second case). -/
+at `Ek := ¬ PathFits (child d b)` (B7, step D): `os.OpenFile.specCreateS` at the caller's share `q` with
+`Open.spec`'s update over the absent name as its update (`open_au_create`: it commits at the create,
+with the new file's record); on success the outcome is the create (`crIno` rules out `none` at an absent
+name) and `Open` holds the created file (`openedC`'s second case). -/
 private theorem openFileDbCN_shared
     (hCS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (perm : w32)
@@ -2537,25 +2402,25 @@ private theorem openFileDbCN_shared
     (hb : NameOk b) (hn : h.cur !! b = none) (hqr : q + r = 1) (hfs : FsNoErr) :
     openFileDbC.spec (GF := GF) (hG := hG) (X := Option (Nat × Nat × Ino)) (¬ PathFits (child d b))
       iprop(isPkgInit (PROP := IProp GF) pkg_id.os ∗ osSharedInv R ∗ osPathS R d dq j ∗
-        osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own q) h ∗
-        AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ ⌜D = ∅⌝ }> @ osAuMask \ ↑N, ∅
-          <{ ∀∀ (γ : BoltName) (oc : Option (Nat × Nat × Ino)) (i : Ino), ⌜γ.ns = N ∧ crIno b h oc i⌝ ∗
-               crOut j b h (DFrac.own r) oc ∗ boltCrashRec γ i D D, COMM Q γ i }>)
+        osCallPerm (callKey R d) qc ∗ osCrOwn j b h (some q) ∗
+        AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ openFileC (GF := GF) h b D }> @ boltAuMaskC N, ∅
+          <{ ∀∀ (γ : BoltName) (oc : Option (Nat × Nat × Ino)) (i' : Ino), ⌜γ.ns = N ∧ crIno b h oc i'⌝ ∗
+               boltCrashRec γ i' D D ∗ crOut j b h (DFrac.own r) oc, COMM Q γ i' }>)
       (fun oc => iprop(osPathS (GF := GF) R d dq j ∗ osCallPerm (callKey R d) qc ∗
-        crOut j b h (DFrac.own q) oc))
+        osCrOutO j b h (some q) oc))
       (fun oc i => crIno b h oc i) (openedC N (child d b) D Q) (child d b) perm := by
   iintro %Φ ⟨#Hos, #Hrc, #Hospkg, #Hsi, Hp, Hperm, Hn, Hau⟩ HΦ
   obtain ⟨hfl, hcr, htr⟩ := boltOpenFlag_create
   have hnd : ∀ J, h.cur !! b ≠ some (.dir J) := by
     intro J hJ; rw [hn] at hJ; cases hJ
-  ihave Hau := open_au_create N (child d b) j b h r D Q hfs $$ [Hau]
+  ihave Hau := open_au_create N (child d b) j b h r D Q hfs hn $$ [Hau]
   · iframe Hau; iexact Hrc
   wp_apply hCS d b (W64 0x42) perm R j dq h (some q) r qc (openCreated N (child d b) D Q) hfl hcr htr hb hnd hqr
     $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn $Hau]
     as %f %err ⟨Hp, Hperm, %oc, HQ, Ho, Hr⟩
   iapply HΦ
   iexists oc
-  dsimp only [osCrOutO]
+  dsimp only
   iframe Hp Hperm Ho
   icases Hr with (⟨%fd, %i, %hres, Hf, -, Hfd⟩ | ⟨%herr, #Hok⟩)
   · obtain ⟨rfl, hfd, hi⟩ := hres
@@ -2586,12 +2451,15 @@ private theorem openFileDbCN_shared
 
 omit [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
 set_option maxHeartbeats 4000000 in
-/-- **`Open.specC` at an absent name** (B7, step D; internal until step E joins it with the existing
-file's case into the generalized `Open.specC`, STATEMENT.md): `Open.wp_proofGC` with the shared mode's
-open of the absent name (`openFileDbCN_shared`): the caller's update commits at the create, the file is
-initialized in crash mode (`DB.init.specC`). The error arm gives the claim as some outcome left it
-(`os.OpenFile.specCreateS`'s error arm does not exclude a create). -/
-private theorem Open.wp_proofCN [sync.Assumptions]
+/-- **`Open.spec`** (#88 B7′: the one spec, by cases on the holder `hd`).
+- `caller sy`: `Open.wp_proofG` at `Ek := ¬ FsNoErr ∨ ¬ PathFits (child d b)` (every callee's error arm
+  witnesses `¬ FsNoErr`, the open's either), the file mappable (`nameHolds`), the options' witness half of
+  `optsAtNoErrS`'s points-to.
+- `inv qo r Q`: `Open.wp_proofGC` at `Ek := ¬ PathFits (child d b)` (`FsNoErr` a premise), the options'
+  witness half of `optsAtSyncs`'s points-to (its `optsNoErr` fields, and `NoSync`/`NoGrowSync` off), the
+  file opened by the name's entry: an existing file (`openFileDbC_shared`, at the caller's split `qo`), or,
+  the name absent (so `qo = some q`, `osCrSplit`), the created one (`openFileDbCN_shared`). -/
+theorem Open.wp_proof [sync.Assumptions]
     (hCS : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       os.OpenFile.specCreateS (GF := GF) (hG := hG))
     (hName : os.File.Name.spec (GF := GF) (hG := hG))
@@ -2599,41 +2467,87 @@ private theorem Open.wp_proofCN [sync.Assumptions]
     (hStat : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], os.File.Stat.spec (GF := GF) (hG := hG))
     (hSize : os.fileStat.Size.spec (GF := GF) (hG := hG))
     (hNI : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.needsInit.spec (GF := GF) (hG := hG))
+    (hInit : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.init.spec (GF := GF) (hG := hG))
     (hGPS : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.getPageSize.spec_own (GF := GF) (hG := hG))
-    (hMmapB : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
-      DB.mmapUnlocked.spec_ownB (GF := GF) (hG := hG))
+    (hMmap : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.mmapUnlocked.spec_own (GF := GF) (hG := hG))
     (hLoad : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.loadFreelist.spec_open (GF := GF) (hG := hG))
-    (hFdsR : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specR (GF := GF) (hG := hG))
-    (hPzC : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
-      DB.poisonInvalidMeta.spec_ownC (GF := GF) (hG := hG))
-    (hFdsPz : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specPz (GF := GF) (hG := hG))
+    (hSync : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.hasSyncedFreelist.spec (GF := GF) (hG := hG))
+    (hFds : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specS (GF := GF) (hG := hG))
+    (hPoison : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
+      DB.poisonInvalidMeta.spec (GF := GF) (hG := hG))
+    (hBegin : DB.Begin.spec (GF := GF) (hG := hG))
+    (hCommit : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], Tx.Commit_err.spec (GF := GF) (hG := hG))
+    (hClose : DB.Close.specTok (GF := GF) (hG := hG))
     (hclose : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.close.spec_owned (GF := GF) (hG := hG))
     (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hOptStr : Options.String.spec (GF := GF) (hG := hG))
     (hModeStr : fs.FileMode.String.spec (GF := GF) (hG := hG))
+    (hMmapB : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
+      DB.mmapUnlocked.spec_ownB (GF := GF) (hG := hG))
+    (hFdsR : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specR (GF := GF) (hG := hG))
+    (hPzC : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
+      DB.poisonInvalidMeta.spec_ownC (GF := GF) (hG := hG))
+    (hFdsPz : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specPz (GF := GF) (hG := hG))
     (hInitC : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.init.specC (GF := GF) (hG := hG)) :
-    ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [ThreadBoundLe GF (2 ^ 29)]
-      [ReceiptBoundLe GF (2 ^ 62)] (N : Namespace) (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino)
-      (qc : Qp) (h : NamesH) (mode : w32) (opts : Loc) (dqo : DFrac) (o : OptsM) (D : Data)
-      (q r : Qp) (Q : BoltName → Ino → IProp GF),
-    NameOk b → h.cur !! b = none → q + r = 1 → FsNoErr →
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv ∗ ⌜↑N ## ↑osN⌝ ∗
-        osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-        osNames j (.only [b]) (DFrac.own q) h ∗
-        optsAtSyncs opts dqo o ∗ ⌜o.ok⌝ ∗ (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger) ∗
-        AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ ⌜D = ∅⌝ }> @ osAuMask \ ↑N, ∅
-          <{ ∀∀ (γ : BoltName) (oc : Option (Nat × Nat × Ino)) (i : Ino), ⌜γ.ns = N ∧ crIno b h oc i⌝ ∗
-               crOut j b h (DFrac.own r) oc ∗ boltCrashRec γ i D D, COMM Q γ i }> }}
-      (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #(child d b))) (Val #mode)) (Val #opts))
-    {{ (db : Loc) (err : GoInterface), RET (PairV #db #err); optsAtSyncs opts dqo o ∗
-        osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-        ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (oc : Option (Nat × Nat × Ino)) (i : Ino),
-            ⌜γ.ns = N ∧ crIno b h oc i⌝ ∗ crOut j b h (DFrac.own q) oc ∗ isBolt db γ ∗ boltIno γ i ∗
-            boltState γ (1 : Qp).half D ∗ boltCloser γ ∗ Q γ i) ∨
-         (⌜err ≠ GoInterface.nil ∧ ¬ PathFits (child d b)⌝ ∗
-           ∃ oc : Option (Nat × Nat × Ino), crOut j b h (DFrac.own q) oc)) }} := by
-  intro _ _ _ _ _ N R d b dq j qc h mode opts dqo o D q r Q hb hn hqr hfs
-  iintro %Φ ⟨#Hpkg, #Hos, %HN, #Hsi, Hp, Hperm, Hn, Hopts, %Hok, Hlgr, Hau⟩ HΦ
+    Open.spec (GF := GF) (hG := hG) := by
+  intro _ _ _ _ _ hd N R d b dq j qc h mode opts dqo o D hb hprem
+  cases hd with
+  | caller sy =>
+  dsimp only [openHold, openOpts, openOut, openGot]
+  iintro %Φ ⟨#Hpkg, #Hos, %HN, #Hsi, Hp, Hperm, ⟨Hn, Hnh⟩, Hopts, %Hok, Hlgr⟩ HΦ
+  icases optsAtNoErrS_elim' opts dqo o sy $$ Hopts with ⟨%v, Hv, %hvs⟩
+  have hv : optsVal v o ∧ optsNoErr v := ⟨hvs.1, hvs.2.1⟩
+  icases pt_split_half opts v dqo $$ Hv with ⟨Hv1, Hv2⟩
+  iapply Open.wp_proofG hName hFlock hStat hSize hNI hInit hGPS hMmap hLoad hSync hFds hPoison
+    hBegin hCommit hClose hclose hLogger hOptStr hModeStr _ _ _ N (child d b) mode opts (dfHalf dqo) o D
+    (¬ FsNoErr ∨ ¬ PathFits (child d b)) (· ≤ 0xFFFFFFFFFFFF) (opts ↦{dfHalf dqo} v) Or.inl
+    (fun _ hn => Or.inr hn)
+    (optsW_timeout _ opts (dfHalf dqo) v hv.2)
+    (optsW_nfs (¬ FsNoErr ∨ ¬ PathFits (child d b)) opts (dfHalf dqo) v hv.2)
+    (optsW_mmap _ opts (dfHalf dqo) v hv.2) (sy = true)
+    (fun dqx x => optsW_nsS opts (dfHalf dqo) v sy (fun h => (hvs.2.2 h).1) dqx x)
+    (fun dqx x => optsW_ngsS opts (dfHalf dqo) v sy (fun h => (hvs.2.2 h).2) dqx x)
+    (openFileDb_shared hCS R d b dq j qc h mode D hb) $$ [Hp Hperm Hn Hnh Hv1 Hv2 Hlgr]
+  · iframe; iframe #
+    isplitr
+    · ipureintro; exact HN
+    isplitr
+    · iPkgInit
+    isplitl [Hv1]
+    · iapply optsAt_intro' opts (dfHalf dqo) o v hv.1 $$ Hv1
+    ipureintro; exact Hok
+  inext
+  iintro %db %err ⟨Hopts, Hv2, %oc, ⟨Hp, Hperm, Ho⟩, Hr⟩
+  icases optsAt_elim' opts (dfHalf dqo) o $$ Hopts with ⟨%v', Hv1⟩
+  ihave %hvv := typedPointsto_agree_wand _ _ _ _ _ $$ Hv1 Hv2
+  subst hvv
+  iapply HΦ
+  iframe Hp Hperm
+  isplitl [Hv1 Hv2]
+  · iapply optsAtNoErrS_intro' opts dqo o v' sy hvs
+    iapply pt_join_half opts v' dqo $$ [Hv1 Hv2]
+    iframe
+  iexists oc
+  iframe Ho Hr
+  | inv qo r Q =>
+  obtain ⟨hfs, hnd, hsp⟩ := hprem
+  dsimp only [openHold, openOpts, openOut, openGot]
+  -- the file opened by the name's entry: existing (any split), or absent (the caller's share `q`)
+  have hOF : openFileDbC.spec (GF := GF) (hG := hG) (X := Option (Nat × Nat × Ino)) (¬ PathFits (child d b))
+      iprop(isPkgInit (PROP := IProp GF) pkg_id.os ∗ osSharedInv R ∗ osPathS R d dq j ∗
+        osCallPerm (callKey R d) qc ∗ osCrOwn j b h qo ∗
+        AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ openFileC (GF := GF) h b D }> @ boltAuMaskC N, ∅
+          <{ ∀∀ (γ : BoltName) (oc : Option (Nat × Nat × Ino)) (i' : Ino), ⌜γ.ns = N ∧ crIno b h oc i'⌝ ∗
+               boltCrashRec γ i' D D ∗ crOut j b h (DFrac.own r) oc, COMM Q γ i' }>)
+      (fun oc => iprop(osPathS (GF := GF) R d dq j ∗ osCallPerm (callKey R d) qc ∗ osCrOutO j b h qo oc))
+      (fun oc i' => crIno b h oc i') (openedC N (child d b) D Q) (child d b) mode := by
+    rcases hcur : h.cur !! b with _ | ⟨i⟩ | ⟨J⟩
+    · cases qo with
+      | none => obtain ⟨-, i, hi⟩ := hsp; rw [hcur] at hi; cases hi
+      | some q => exact openFileDbCN_shared hCS R d b dq j qc h mode N D Q q r hb hcur hsp hfs
+    · exact openFileDbC_shared hCS R d b dq j qc h mode N D Q qo r i hb hcur hsp hfs
+    · exact absurd hcur (hnd J)
+  iintro %Φ ⟨#Hpkg, #Hos, %HN, #Hsi, Hp, Hperm, ⟨Hown, Hau⟩, Hopts, %Hok, Hlgr⟩ HΦ
   icases optsAtSyncs_elim' opts dqo o $$ Hopts with ⟨%v, Hv, %hv⟩
   icases pt_split_half opts v dqo $$ Hv with ⟨Hv1, Hv2⟩
   iapply Open.wp_proofGC hName hFlock hStat hSize hNI hGPS hMmapB hLoad hFdsR hPzC hFdsPz hclose
@@ -2644,8 +2558,8 @@ private theorem Open.wp_proofCN [sync.Assumptions]
     (optsW_mmap False opts (dfHalf dqo) v hv.2.1)
     (optsW_ns opts (dfHalf dqo) v hv.2)
     (optsW_ngs opts (dfHalf dqo) v hv.2)
-    (openFileDbCN_shared hCS R d b dq j qc h mode N D Q q r hb hn hqr hfs)
-    $$ [Hp Hperm Hn Hv1 Hv2 Hlgr Hau]
+    hOF
+    $$ [Hp Hperm Hown Hv1 Hv2 Hlgr Hau]
   · iframe; iframe #
     isplitr
     · ipureintro; exact HN
@@ -2665,17 +2579,16 @@ private theorem Open.wp_proofCN [sync.Assumptions]
   · iapply optsAtSyncs_intro' opts dqo o v' hv
     iapply pt_join_half opts v' dqo $$ [Hv1 Hv2]
     iframe
+  iexists oc
+  iframe Ho
   icases Hr with (⟨%Hne, %γ, %i, %Hg, Hr⟩ | %He)
   · ileft
     isplitr
     · ipureintro; exact Hne
-    iexists γ, oc, i
-    iframe Ho Hr
+    iexists γ, i
+    iframe Hr
     ipureintro; exact Hg
-  · iright
-    isplitr
-    · ipureintro; exact He
-    iexists oc; iexact Ho
+  · iright; ipureintro; exact ⟨He.1, Or.inr He.2⟩
 
 end canonC
 

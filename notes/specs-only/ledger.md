@@ -268,6 +268,29 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-05: bbolt's `Open` has two specs (plain `Open.spec`, crash-mode `Open.specC`); the N1+B7 crash form is false at an absent name (#88 B7′, approved coordinator-E #88 7447663077)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Open.lean`: `Open.spec` (the caller holds the file) and `Open.specC` (the file in
+  the caller's crash invariant, reached through an atomic update). No `SpecPlan/` counterpart.
+- **Defect.** Two specs for one function, against the rule of one canonical spec per function (#88 7410821635;
+  Upamanyu 7446776284). And the crash form as first OK'd for B7 (N1's whole claim on the name inside the update, with
+  B7's absent name allowed) is **false** at an absent name: the update must commit at the create inside
+  `os.OpenFile`, after which `Open` holds no claim; the model's `open` may create the file and return `EINTR`, and
+  `os.OpenFile` retries, reopening whatever `b` names then, so another thread of the caller may have unlinked `b`
+  and the retry creates and opens a second file: `Open` returns a database on an inode other than the record's
+  (`boltIno γ i` and the committed crash record name the first). This is why `os.OpenFile.specCreateS`'s
+  `qo := none` requires `b` to hold a file (`osCrSplit h b none r := r = 1 ∧ ∃ i, h.cur !! b = some (.file i)`).
+- **Evidence.** `os.OpenFile.specCreateS` (`Spec/os/OpenFileS.lean`, its retry note); the B7 helper's finding,
+  `/shared/tmp/zeldovich-coordinator/issue88/b7/STATEMENT2.md`.
+- **Change (done, 2026-12-05).** One `Open.spec` over a holder `hd : OpenHold` (`Spec/go_etcd_io/bbolt/ApiOpen.lean`):
+  `caller sy` is the old plain spec literally; `inv qo r Q` keeps `os.OpenFile`'s own split `qo` (`none`: N1, the name
+  a file, the caller supplying only `osCrOwn … none = osLogLb h.next`; `some q`: B7, the name a file or absent), the
+  update over `osNames r h ∗ openFileC h b D` (`fileHoldsMDurCI` at a file, `⌜D = ∅⌝` absent) at `boltAuMaskC N`,
+  committed with `∀∀ γ oc i, ⌜γ.ns = N ∧ crIno b h oc i⌝ ∗ boltCrashRec γ i D D ∗ crOut j b h r oc`, `Q γ i`; the
+  error arm uniform (`¬ FsNoErr ∨ ¬ PathFits`), no `boltSyncs` in the crash case. `Open.specC` deleted. Callers:
+  etcd backend's `newBackend` (`kvGlue_Open` at `caller`, `kvGlue_OpenC` at `inv none 1`; `newFileM`'s crash update
+  now over `fileHoldsMDurCI`).
+
 ## 2026-12-05: `client.etcdLeaseTTLSpecMdW` and its wire model `LeaseTTLRespM` omit the reply's keys, which `Lease_TimeToLiveOn_dist`'s keys conjunct needs (#84 part 2, AO2 group 4a; pending)
 
 - **Spec.** `Proof/go_etcd_io/etcd/client/v3/LeaseSpecs.lean`, `etcdLeaseTTLSpecMdW` (the member's gRPC-level

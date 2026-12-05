@@ -1,5 +1,5 @@
 /-
-**The crash-mode `Open`'s commit point for a file it creates** (B7, step D; `Open.specC`'s absent
+**The crash-mode `Open`'s commit point for a file it creates** (B7, step D; `Open.spec` (crash mode)'s absent
 name; Lean-first, no Rocq counterpart). When the name `Open` opens is absent, `os.OpenFile` creates the
 file, and a crash right after the create may leave the name naming the new empty file durably: so the
 caller's atomic update commits at the create step (inside `os.OpenFile.specCreateS`'s update, where the
@@ -17,6 +17,7 @@ public import Proof.go_etcd_io.bbolt.Open.InitRedo
 public import Proof.go_etcd_io.bbolt.Inv.BFileInit
 public import Proof.os.OpenFileTruncLemmas
 public import Spec.os.OpenFileS
+public import Spec.go_etcd_io.bbolt.ApiOpen
 import all Spec.go_etcd_io.bbolt.Api
 import all Spec.go_etcd_io.bbolt.ApiCrash
 
@@ -400,22 +401,30 @@ theorem open_commitC (N : Namespace) (E : CoPset) (hE : E ⊆ (⊤ : CoPset) \ �
       exact ⟨hok, by omega, by omega, by rw [hsz, h16], by omega, by rw [hlo, hsz],
         by rw [hhi, hsz], by rw [hxf]; exact hr⟩
 
-theorem osAuMask_diff_sub (N : Namespace) : osAuMask \ (↑N : CoPset) ⊆ osAuMask :=
-  fun x hx => (CoPset.in_diff.1 hx).1
+/-- `Open.spec`'s update reaches `os.OpenFile`'s mask (`osAuMask`): it leaves out OsFs's namespaces. -/
+theorem boltAuMaskC_sub_au (N : Namespace) : boltAuMaskC N ⊆ osAuMask := by
+  intro x hx
+  obtain ⟨hx1, hsh⟩ := CoPset.in_diff.1 hx
+  obtain ⟨-, hos⟩ := CoPset.in_diff.1 hx1
+  unfold osAuMask
+  exact CoPset.in_diff.2 ⟨CoPset.in_diff.2 ⟨CoPset.subseteq_top x hx, hos⟩, hsh⟩
 
 /-- **The caller's update over an absent name, as `os.OpenFile.specCreateS`'s** (see the file
-header): the share `r` of the claim on `b` goes to `os.OpenFile`'s step; at the create, the caller's
+header; `Open.spec`'s update at the holder `inv (some q) r Q`, the name absent, so `openFileC` is
+`⌜D = ∅⌝`): the share `r` of the claim on `b` goes to `os.OpenFile`'s step; at the create, the caller's
 update commits with the new file's crash record (`open_alloc_init`, from the new file's `OsMeta`), the
 claim as `crOut` leaves it; at an outcome without a create, it aborts and is dropped. -/
 theorem open_au_create (N : Namespace) (path : GoString) (j : Ino) (b : GoString) (h : NamesH)
-    (r : Qp) (D : Data) (Q : BoltName → Ino → IProp GF) (hfs : FsNoErr) :
+    (r : Qp) (D : Data) (Q : BoltName → Ino → IProp GF) (hfs : FsNoErr) (hn : h.cur !! b = none) :
     ⧖ initC.txid ∗
-      AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ ⌜D = ∅⌝ }> @ osAuMask \ ↑N, ∅
+      AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ openFileC h b D }> @ boltAuMaskC N, ∅
         <{ ∀∀ (γ : BoltName) (oc : Option (Nat × Nat × Ino)) (i : Ino), ⌜γ.ns = N ∧ crIno b h oc i⌝ ∗
-             crOut j b h (DFrac.own r) oc ∗ boltCrashRec γ i D D, COMM Q γ i }> ⊢
+             boltCrashRec γ i D D ∗ crOut j b h (DFrac.own r) oc, COMM Q γ i }> ⊢
     osAU (osNames j (.only [b]) (DFrac.own r) h)
       (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) (openCreated N path D Q) := by
-  refine (BI.sep_mono_right (atomic_update_mask_weaken (osAuMask_diff_sub N))).trans ?_
+  have hf : openFileC (GF := GF) h b D = iprop(⌜D = ∅⌝) := by unfold openFileC; rw [hn]
+  rw [hf]
+  refine (BI.sep_mono_right (atomic_update_mask_weaken (boltAuMaskC_sub_au N))).trans ?_
   unfold osAU
   refine tac_aupd_intro .rfl (by iintro #H; imodintro; iexact H) ?_
   iintro ⟨#Hrc, Hau⟩

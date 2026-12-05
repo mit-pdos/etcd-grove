@@ -1,0 +1,115 @@
+/-
+**The vocabulary of `Open.spec`** (#88 B7′, approved by coordinator-E, #88 7447663077): who holds the
+database's file while `Open` runs (`OpenHold`), and what `Open` takes and gives by the holder. The one
+`Open.spec` (`Spec/go_etcd_io/bbolt/Open.lean`) is a case split on the holder; the post follows from it.
+-/
+module
+
+public import Spec.go_etcd_io.bbolt.ApiS
+public import Spec.go_etcd_io.bbolt.Options
+public import Spec.os.OpenFileS
+public import GooseLang.Ext.Fs.FsNoErr
+public import Spec.go_etcd_io.bbolt.ApiCrash
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace bbolt
+
+open Fs
+open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt
+
+/-- The outer mask of `Open`'s atomic update (the holder `inv`): `⊤` less the database's namespace `N`
+and OsFs's (`osN`, `osShN`: `os.OpenFile`'s update, which takes the claim on the name from this one,
+has them out of its mask). -/
+abbrev boltAuMaskC (N : Namespace) : CoPset := (((⊤ : CoPset) \ ↑N) \ ↑osN) \ ↑osShN
+
+/-- **Who holds the database's file while `Open` runs** (`Open.spec`'s case split on the input).
+- `caller sy`: the caller alone, with the whole claim on the name and the file (`nameHolds`); the
+  options' sync index `sy`.
+- `inv qo r Q`: the caller's crash invariant, through `Open`'s atomic update: the invariant's share
+  `r` of the claim on the name and the file as a crash leaves it (`openFileC`) are the update's; the
+  caller holds `qo` of the claim outside it (`osCrOwn`: a share `q`, `q + r = 1`, or none, `r = 1`,
+  when the name already holds a file: `osCrSplit`); the update's commit gives `Q γ i`. -/
+inductive OpenHold (GF : BundledGFunctors) where
+  | caller (sy : Bool)
+  | inv (qo : Option Qp) (r : Qp) (Q : BoltName → Ino → IProp GF)
+
+section file
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- **The file the crash-mode `Open` takes, by the name's entry** (B7): the file `i` the name holds,
+as a crash leaves it (`fileHoldsMDurCI`: a settled database, or a partly initialized one at the empty
+data); nothing when the name is absent, and the data empty. -/
+def openFileC (h : NamesH) (b : GoString) (D : Data) : IProp GF :=
+  match h.cur !! b with
+  | some (.file i) => fileHoldsMDurCI i D
+  | _ => iprop(⌜D = ∅⌝)
+
+end file
+
+section vocab
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.bbolt.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- `Open`'s premises by the holder: none for the caller; for the crash invariant, the file system
+does not fail (its records live under `onFs`), `b` is no directory, and the claim's split
+(`osCrSplit`). -/
+def openPrem (hd : OpenHold GF) (h : NamesH) (b : GoString) : Prop :=
+  match hd with
+  | .caller _ => True
+  | .inv qo r _ => FsNoErr ∧ (∀ J, h.cur !! b ≠ some (.dir J)) ∧ osCrSplit h b qo r
+
+/-- `Open`'s options by the holder: the caller's `optsAtNoErrS` at its sync index; the crash
+invariant's, options that sync (`optsAtSyncs`). -/
+def openOpts (hd : OpenHold GF) (opts : Loc) (dq : DFrac) (o : OptsM) : IProp GF :=
+  match hd with
+  | .caller sy => optsAtNoErrS opts dq o sy
+  | .inv _ _ _ => optsAtSyncs opts dq o
+
+/-- **What `Open` takes of the name and the file, by the holder**: the caller's whole claim and the
+file (`nameHolds`); or the caller's part of the claim (`osCrOwn`) and the atomic update over the
+invariant's share `r` of it and the file as a crash leaves it (`openFileC`), at `boltAuMaskC N`,
+committed (by `Open`'s first use of an existing file, or by `os.OpenFile`'s create of an absent one)
+with the database's crash record at `(D, D)` and the invariant's share of the claim as the outcome
+`oc` left it. -/
+def openHold (hd : OpenHold GF) (N : Namespace) (j : Ino) (b : GoString) (h : NamesH) (D : Data) :
+    IProp GF :=
+  match hd with
+  | .caller _ => iprop(osNames j (.only [b]) (DFrac.own 1) h ∗ nameHolds h b D)
+  | .inv qo r Q => iprop(osCrOwn j b h qo ∗
+      AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ openFileC h b D }> @ boltAuMaskC N, ∅
+        <{ ∀∀ (γ : BoltName) (oc : Option (Nat × Nat × Ino)) (i : Ino), ⌜γ.ns = N ∧ crIno b h oc i⌝ ∗
+             boltCrashRec γ i D D ∗ crOut j b h (DFrac.own r) oc, COMM Q γ i }>)
+
+/-- **The caller's claim after `Open`, by the holder**, at the outcome `oc` of `os.OpenFile`: the whole
+claim (`crOut`), or the caller's part (`osCrOutO`). -/
+def openOut (hd : OpenHold GF) (j : Ino) (b : GoString) (h : NamesH) (oc : Option (Nat × Nat × Ino)) :
+    IProp GF :=
+  match hd with
+  | .caller _ => crOut j b h (DFrac.own 1) oc
+  | .inv qo _ _ => osCrOutO j b h qo oc
+
+/-- **The open database's state, by the holder**: all of the committed data (and, when the options
+sync, `boltSyncs`); or half of it (the crash record holds the other) and the update's `Q γ i`. -/
+def openGot (hd : OpenHold GF) (γ : BoltName) (i : Ino) (D : Data) : IProp GF :=
+  match hd with
+  | .caller sy => iprop(boltState γ 1 D ∗ boltCloser γ ∗ (⌜sy = true⌝ -∗ boltSyncs γ))
+  | .inv _ _ Q => iprop(boltState γ (1 : Qp).half D ∗ boltCloser γ ∗ Q γ i)
+
+end vocab
+
+end bbolt
+end EtcdGrove
+end Perennial

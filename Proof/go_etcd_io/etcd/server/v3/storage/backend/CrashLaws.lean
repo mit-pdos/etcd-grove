@@ -169,7 +169,7 @@ database's inode `i0`, from the old generation's record `(i0, Dl, Dn)`, its `cra
 system's crash rest (with the files `Dx` other crash lemmas took, not `i0`) of a crash whose durable tree
 still names `i0` (`Named`): the inode `i0` holds `Dl` or `Dn` at the new generation, whole, with its
 txid's receipt, every byte durable, its size settled, no sync cut and its crash sizes known, as the
-crash-mode `Open` (`Open.specC`) takes it (`bbolt.fileHoldsMDurC`; `fileHoldsMDurC_dur` gives
+crash-mode `Open` (`Open.spec` (crash mode)) takes it (`bbolt.fileHoldsMDurC`; `fileHoldsMDurC_dur` gives
 `fileHoldsMDur`), or, a crash in `Open`'s `init` (B7), partly initialized at the empty data
 (`bbolt.fileHoldsMDurCI`), and the crash rest with
 `i0` taken. The mask holds bbolt's crash invariant's namespace (`hE`). From bbolt's
@@ -207,7 +207,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF]
 open Fs in
 /-- **A settled durable file the new tree names, at the new generation, settled again** (W6;
 `fileHoldsMDur_crash` with the new generation's `OsMeta`, `initMeta`: no sync cut, the crash sizes
-the size): what a crash leaves of a file the crash-mode `Open` (`Open.specC`) has not yet taken, which
+the size): what a crash leaves of a file the crash-mode `Open` (`Open.spec` (crash mode)) has not yet taken, which
 it can then take. -/
 theorem fileHoldsMDurC_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino)
     (tt : Bool) (V' : Hist) (i : Ino) (hi : i ∉ D) (hn : Named V'.now i) (Dt : Data) :
@@ -240,7 +240,7 @@ theorem fileHoldsMDurC_crash (Q : OsState → OsState → Prop) (L L' : GooseLoc
 open Fs in
 /-- **What a crash left of a database's file, the new tree naming it, at the new generation, the same**
 (B7): a settled durable database (`fileHoldsMDurC_crash`) or a partly initialized one
-(`bbolt.fileInitC_crash`): what a crash leaves of a file the crash-mode `Open` (`Open.specC`) has not
+(`bbolt.fileInitC_crash`): what a crash leaves of a file the crash-mode `Open` (`Open.spec` (crash mode)) has not
 yet taken, which it can then take. -/
 theorem fileHoldsMDurCI_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino)
     (tt : Bool) (V' : Hist) (i : Ino) (hi : i ∉ D) (hn : Named V'.now i) (Dt : Data) :
