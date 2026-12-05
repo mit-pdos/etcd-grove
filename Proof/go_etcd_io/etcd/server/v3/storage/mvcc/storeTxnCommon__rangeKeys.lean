@@ -802,7 +802,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
               iunfold mvcc.rdCap at Hrc
               icases Hrc $$ %vsl %(mvcc.kvEncode kv) Hvsl HT with ⟨%dqv, Hvb, Hvback⟩
               wp_apply (hUnm vsl kv «$r0_ptr» _ dqv) $$ [$Hvb $Hkvp]
-                as ⟨Hvb, %ks', %vs', %st, %uf, %sc, Hp, #Hks', #Hvs'⟩
+                as ⟨Hvb, %ks', %vs', %st, %sc, Hp, #Hks', #Hvs'⟩
               ihave HT := Hvback $$ Hvb
               ihave HRr := HTback $$ HT
               (try wp_auto)
@@ -842,7 +842,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
               isplitl []
               · ipureintro; exact hfind
               iunfold mvcc.kvPtrIs
-              iexists ks', st, uf, sc
+              iexists ks', st, slice.nil, sc
               isplitl []
               · iexact Hks'
               simp only [↓reduceIte]

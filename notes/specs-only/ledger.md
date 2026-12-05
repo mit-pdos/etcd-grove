@@ -16424,3 +16424,20 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `StringValueIfaceU.lean`), and `serverStream_methodOk` passes the handler's `recv` through unchanged. Weaker
   precondition for no caller other than that glue (the method's one caller); no other statement changes.
 - **Decision.** OK: coordinator-E, #81 7430971738, 2026-12-05.
+
+## 2026-12-05 — `proto.Unmarshal.spec` at `KeyValue`: the decoded message's unknown fields are `nil` (T1-nil; #81 route R-W, helper s8r3 of grpc lead 9; decided, coordinator-E #81 7431144090, 7431743772)
+
+- **Spec.** `proto.Unmarshal.spec` (`Spec/google_golang_org/protobuf/proto/Unmarshal.lean`), the trust-boundary axiom
+  `proto.Unmarshal.wp_proof` at `*mvccpb.KeyValue` (trusted). SpecPlan: no counterpart at this instance.
+- **Defect.** Its post leaves the decoded message's `unknownFields'` an unowned existential `uf`, so no proof can freeze
+  a KeyValue mvcc decoded (`kvRoC`'s `pbMsg` needs `us ↦*□ u ∗ ufWire`): every KV reply (Put's `PrevKv`, DeleteRange's
+  `PrevKvs`, Range's `Kvs`, Txn's) reaching `dispatch`'s deferred `Warn*` lacks `KeyValue.PbModelSize.spec`'s
+  precondition (route R-W D1, PRODUCERS F2).
+- **Evidence.** `notes/axiom-review/t1-nil-unmarshal-kv.md` (survives): protobuf-go v1.36.12 resets the message
+  (`*x = KeyValue{}`, `kv.pb.go:94`) and appends unknown bytes only on `errUnknown` (`internal/impl/decode.go:218-231`),
+  which `kvEncode kv` (fixed by `proto.Marshal.spec` to protobuf-go's encoding of a KeyValue with no unknown fields)
+  never triggers; Go test, 200 000 round trips into fresh, dirty and empty-non-nil destinations.
+- **Change.** Post: `unknownFields' := uf` becomes `unknownFields' := slice.nil`, `uf` dropped from the `∃`. Stronger
+  post; the axiom's users (`storeTxnCommon.rangeKeys`, `restoreChunk`, `kvsToEvents`) prove it with the field read as `slice.nil` (a pattern each). Retirement path
+  (a defined `kvEncode` and the proved `KeyValue` decoder): in the review.
+- **Decision.** OK: coordinator-E, #81 7431144090 (the form), 7431743772 (the review), 2026-12-05.
