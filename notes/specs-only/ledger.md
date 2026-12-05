@@ -17598,3 +17598,20 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   Producers re-proved from `EtcdServer.MemberID.spec` (`kvGetOk_of_serverM` already takes it). Pre-conditions unchanged, so
   no caller of the two specs needs more.
 - **Decision.** OK: coordinator-E, #84 7438517319, 2026-12-05 (asked in 7438488373; strengthening only, dbc8f49a8e).
+
+## 2026-12-05 — `etcd_dist.Serve_dist.spec`'s auth-on claim strengthened by AO3: `etcdSvc`'s auth-on arm is `etcdSvcOn` (#84 part 2 AO3, branch `p2-AO3/2026-12-05`; OK: coordinator-E, #84 7443027214)
+
+- **Spec.** `etcd_dist.Serve_dist.spec` (`Spec/.../examples/etcd/dist/ServeDist.lean`, an axiom); its text is unchanged, its
+  meaning changes through the table it serves, `etcdSvc Γ mid` (`Proof/.../dist/S2Interim.lean`).
+- **Defect.** At an auth-on view the table was `etcdSvcRest`'s (no law), so `Serve_dist`'s auth-on claim said nothing a
+  client could use, and the auth-on client axioms (`*On_dist`, `Auth_*_dist`, `Watch*_dist`) could never be derived.
+- **Evidence.** AO2's `_M` lemmas (`notes/p2-AO.md`) prove each auth-on entry's server side from the member's specs plus named
+  member facts; the axiom review `notes/axiom-review/p2-AO3.md` found the claim true of etcd modulo those facts. Its first
+  form (`df11a127bb`, `Authenticate` defined) was refuted and replaced by interim (b), re-reviewed sound (§5).
+- **Change (before → after); strengthening.** `etcdSvc`'s auth-on arm `etcdSvcRest Γ mid name` → `etcdSvcOn Γ mid name`: 14
+  defined entries (KV `Put`/`Range`/`DeleteRange`/`Txn`, Lease `LeaseGrant`/`LeaseRevoke`/`LeaseLeases`, `Watch`, Auth
+  `UserAdd`/`UserGrantRole`/`RoleAdd`/`RoleGrantPermission`/`AuthEnable`), `LeaseTimeToLive` and `Authenticate` still
+  `etcdSvcRest`'s. The claim is added (reviewed true) and retires with its hypotheses: R1 (`memberWV`'s `R1At`, the N3 lead
+  #84 7439464209), `Serve_dist.kvWriteC2.law` and `Serve_dist.leaseWriteC2.law` (C2: the N3 lead's apply-state invariant and
+  `writeGrantG`), and `authFloorV_M.law` (proved, `authFloorV_M_law_holds`).
+- **Decision.** OK: coordinator-E, #84 7443027214, 2026-12-05 (AO3 interim).

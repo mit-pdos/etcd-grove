@@ -51,7 +51,10 @@ any other way to make `grpcServes` provable for a server with a `Watch` registra
 (`watchSrvAtV`: a response is a member `mid`'s `watchDn`, auth off, whose certified logs are prefixes of states
 of `Γ.kv` any read update fires at, persistent (since the review's refutation of 2026-12-05: without it an
 exclusive `histLb` made the fire law vacuous), and whose compaction revisions are `Γ.kv`'s permits). For an auth-on view the
-entry is still `etcdSvcRest`'s and the argument above stands. For an auth-off view a program like C's can now
+entry is defined since #84 part 2 AO3 (`authon.etcdWatchSvcOn Γ mid`, over `watchSrvAtVOn`: the member's
+`watchDnT` at `memberWV`'s names, the create's `authPubLbM (.on (Γ.au mid))`), binding the handler to `Γ` and
+`Γ.au mid` as the auth-off entry does; the argument below applies to it, rechecked at step O4
+(`notes/axiom-review/p2-AO3.md` §2.4). For an auth-off view a program like C's can now
 prove `grpcServes` for its `grpc.start`ed server only by serving every defined entry with a handler bound to
 `Γ`; then the streams these axioms open at `a` are answered by that server's own `Watch` handler, the one whose
 registration `watchSrvFacts V` holds (one server per address, `grpcAddrIs_agree`), so a guard an axiom
@@ -92,7 +95,8 @@ with the watch-resume fixes) and grpc-go v1.84 (the model) over the net extensio
    stream's registration at each member's address). Across machines the stream goes through grpc's
    `NewStream` over the net extension, which reads the stream's entry off the dialed address's table. This
    line's `GrpcSvc` has unary entries only, and `etcdSvc`'s entry is `etcdSvcRest`'s, with no law (since #84
-   part 2 W (c), 2026-12-05, an auth-off view's is defined, `etcdWatchSvc`, per stream: what `Serve_dist`
+   part 2 W (c), 2026-12-05, an auth-off view's is defined, `etcdWatchSvc`, and since AO3 an auth-on view's,
+   `authon.etcdWatchSvcOn`, per stream: what `Serve_dist`
    serves; the client proof over it is route (a), file header). On `lean`, SW1 adds `.stream` entries
    and the transport (`NewStream`, `Serve`), but the entry etcd's member would need, `watchMethod pw R W`,
    names the member's server, lock and logger (heap locations allocated at run time), its store handle and
