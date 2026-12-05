@@ -155,7 +155,7 @@ explicit hypothesis of the wiring until the batch-lock image row lands (#50 7436
   `OpenSnapshotBackendPlain.lean`, `RecoverSnapshotBackendPlain.lean`; `SnapApplyWalk` (applySnapshot) and
   `recoverSnapshot` call them (one line each).
 
-**Q4 (ledger 2026-12-05 "`bootOkR` from one source"; commit `4730a6cc82`; NOT for landing before coordinator-E's sign-off).**
+**Q4 (ledger 2026-12-05 "`bootOkR` from one source"; commit `4730a6cc82`; signed off by coordinator-E, #50 7436969112).**
 `bootNewPoolM … t` (`isStopChansM … t`), `bootNewPool := bootNewPoolM … none` (`abbrev`); `bootOkRK … t Rw` (`Hnew` at
 `t`), `bootOkR … Rw := bootOkRK … none Rw`, `bootOkR_eq` by `rfl` (built). Full VM build 73919 jobs, exit 0.
 - **Reach scan** (fresh, every root: 10189 roots; `vmlake env python3 etc/tcb-report.py --collection <scan>` with
@@ -167,8 +167,8 @@ explicit hypothesis of the wiring until the batch-lock image row lands (#50 7436
   `rsbRecPre(M)` (Q3's new text reaches no axiom).
 - Next: Q2 (`nameCrash2` over two claims), Q1 (`BkPh` without `settledS`), the `.recover` rows.
 
-**START HERE for the next session (point 3, after Q3/Q4; branch `b4r-r4/2026-12-05` at `e8116e43bd`, clean; Q4 waits
-for coordinator-E's sign-off, #50).** Q3 posted to etcd-grove-03 by the coordinator.
+**START HERE for the next session (point 3, after Q3/Q4; branch `b4r-r4/2026-12-05` at `e8116e43bd`, clean; Q4 signed
+off by coordinator-E, #50 7436969112: `bootOkRK` may be built on).** Q3 posted to etcd-grove-03 by the coordinator.
 1. **Q2.** `nameCrash2 h j b b' P` (`InvCrashImage.lean:315`, `CrashLeaves2` above it) is over ONE claim on both names;
    the rename's two claims are distinct (`.only [<j>.snap.db]`, `.only [db]`, `renStep`'s `h h'`). Extend in place to
    two claims (histories `h h'`, directories `j j'`): `CrashLeaves2 h h' j j' b b' P n := ∀ K, (∀ xe ∈ h.ents ++
