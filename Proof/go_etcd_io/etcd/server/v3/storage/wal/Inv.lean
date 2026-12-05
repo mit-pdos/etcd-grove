@@ -2178,6 +2178,56 @@ theorem walTailsRes_tornLook (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState)
   iframe Htc
   ipureintro; exact htc
 
+/-- **A clean incarnation, current by a quarter of the incarnations, has a zeroed layout** (`hNT`;
+`walTornAuth_cleanLookup`). -/
+theorem walTailsRes_cleanLook (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)
+    (F : GMap Ino SegFl) (dir : GoString) (I : GMap GoString Nat) :
+    ⊢ walTailsRes (W := W) C Mr s Ls F -∗ walCleanI (W := W) dir (incOf I dir) -∗ walIncQ (W := W) I -∗
+      ⌜cleanZ Ls dir⌝ ∗ walTailsRes (W := W) C Mr s Ls F ∗ walIncQ (W := W) I := by
+  unfold walTailsRes walLentRes walTornRes
+  iintro ⟨%T, Ha, %Ho, %Hi, Hm, %M, HLa, %HZ, %HZ0, ⟨%Tc, %Cc, Htc, %htc⟩, Hbig⟩ #Ht HI
+  icases walTornAuth_cleanLookup Tc Cc dir I $$ Htc Ht HI with ⟨%hm, Htc, HI⟩
+  iframe HI
+  isplitr
+  · ipureintro; exact htc.2.2 dir hm
+  iexists T
+  iframe Ha Hm
+  isplitr
+  · ipureintro; exact Ho
+  isplitr
+  · ipureintro; exact Hi
+  iexists M
+  iframe HLa Hbig
+  isplitr
+  · ipureintro; exact HZ
+  isplitr
+  · ipureintro; exact HZ0
+  iexists Tc, Cc
+  iframe Htc
+  ipureintro; exact htc
+
+/-- **A zeroed layout's current incarnation recorded clean** (`hNT`, WT-1's route (1); `walTornRes_mint`): its F-Z
+refutes `tornIn`. -/
+theorem walTailsRes_mintClean (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)
+    (F : GMap Ino SegFl) (dir : GoString) (I : GMap GoString Nat) (hc : cleanZ Ls dir) :
+    ⊢ walTailsRes (W := W) C Mr s Ls F -∗ walIncQ (W := W) I ==∗
+      walTailsRes (W := W) C Mr s Ls F ∗ walCleanI (W := W) dir (incOf I dir) ∗ walIncQ (W := W) I := by
+  unfold walTailsRes walLentRes
+  iintro ⟨%T, Ha, %Ho, %Hi, Hm, %M, HLa, %HZ, %HZ0, Htr, Hbig⟩ HI
+  imod walTornRes_mint (tt := tornClean C Mr s Ls) T M dir I hc (not_tornIn_of_clean hc) $$ Htr HI
+    with ⟨Htr, Ht, HI⟩
+  imodintro
+  iframe Ht HI
+  iexists T
+  iframe Ha Hm
+  isplitr
+  · ipureintro; exact Ho
+  isplitr
+  · ipureintro; exact Hi
+  iexists M
+  iframe HLa Htr Hbig
+  ipureintro; exact ⟨HZ, HZ0⟩
+
 /-- `walTailsRes_tornLook` under a disjunction: `P`, or `dir` torn in the invariant. -/
 theorem walTailsRes_tornOr (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)
     (F : GMap Ino SegFl) (dir : GoString) (I : GMap GoString Nat) (P : Prop) :
