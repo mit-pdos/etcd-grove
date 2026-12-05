@@ -62,7 +62,7 @@ theorem leaseClient.LeaseLeases.wp_proof
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe
-    ipureintro; rw [pbLeaseLeasesRequest_wireLen]; exact (by decide : wireSlack < grpcMsgMax)
+    ipureintro; exact (pbLeaseLeasesRequest_wireLen (GF := GF) _) ▸ (by decide : wireSlack < grpcMsgMax)
   iintro %err ⟨Hlt, Hin', Hres⟩
   ihave Hin' := pbLeaseLeasesRequest_send_own inp _ $$ Hin'
   icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, -⟩)
