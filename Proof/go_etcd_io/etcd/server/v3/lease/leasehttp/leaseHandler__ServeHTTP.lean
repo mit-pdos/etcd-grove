@@ -796,6 +796,8 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
               imod leasehttp.ttlResp_freezeK _ _ _ _ _ _ ⊤ rfl Hv1.2.1 $$ [$«$v0» $Hhdr1 $Hks1 $Hkz1]
                 with #Hto
               imod leasehttp.intResp_freeze _ _ _ _ ⊤ Hrv.1 Hrv.2 $$ [$«$r0» $Hto] with #Hro'
+              -- (T5(b), 2026-12-05) its unknown fields valid, which `leaseTTLBodyOk` states
+              ihave %Hufv := EtcdPb.leaseIntRespRoC_valid _ _ $$ Hro'
               have hsz : EtcdPb.leaseIntRespSize
                   ⟨some ⟨some ⟨0, 0, 0, 0, 0, []⟩, v1.ID', v1.TTL', v1.GrantedTTL', kb, []⟩, []⟩ < 2 ^ 48 := by
                 cases hk : o.keys
@@ -819,7 +821,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
               · isplitr
                 · -- a `200` whose body is the encoded response, its time-to-live response and header set
                   imodintro; simp only [Option.getD_none, List.nil_append]; iapply (Hproto R Hpath).2.2.2.1
-                  exact ⟨_, rfl, _, _, rfl, rfl⟩
+                  exact ⟨_, rfl, Hufv, _, _, rfl, rfl⟩
                 simp only [http.hdrsReady]
                 iexists _; iframe; ipureintro
                 exact ⟨(Hproto R Hpath).2.2.2.2.2.1 _ _ Hrdy.1,
