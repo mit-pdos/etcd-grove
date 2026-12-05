@@ -71,7 +71,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
     (wp_newMember : newMember.spec (GF := GF) (hG := hG)) :
     startMembers.spec (GF := GF) (hG := hG) := by
   intro N msl lg xs ps bootLog ctxs dir Φs γn ThB RcB RcN HwbN Hbl Hγnd Hdok Hbc
-    Hnd Hutf HnL HaF Hx Haf Hbuq Hdbo Hmux
+    Hnd Hutf HnL HaF Hx Hbuq Hdbo Hmux
   wp_start as ⟨#Hlg, Htok, #Hms, #Hcc, Hpre⟩
   ihave %Hmsl := ownSlice_len $$ Hms
   (try wp_auto)
@@ -219,7 +219,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
       wp_apply (wp_build N xj.1.Name' xj.1.Peer' xj.1.Client' sl pm lg M
           (iuOf (xs.map (·.1))) (urlsN (xs.map (·.1)) xj.1) ps bootLog ctxs dir xj.2.id xj.2.γ
           xj.2.ρ xj.2.E Φs γn (peersFree (xs.map (·.1))) HwbN h1 h2 h3 Hbl h4 Hγnd Hdok h5 Hbc
-          ⟨rfl, rfl, Hdom, rfl⟩ (HaF xj hxj).1 (HaF xj hxj).2 hutf (HnL xj hxj) Haf Hbuq Hdbo)
+          ⟨rfl, rfl, Hdom, rfl⟩ (HaF xj hxj).1 (HaF xj hxj).2 hutf (HnL xj hxj) Hbuq Hdbo)
         $$ [Hfree Htok Hmb Hfr] as %s %err ⟨Hfree, Hr⟩
       · iframe; iframe #
       icases Hr with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, Hmb, #Hdd⟩)

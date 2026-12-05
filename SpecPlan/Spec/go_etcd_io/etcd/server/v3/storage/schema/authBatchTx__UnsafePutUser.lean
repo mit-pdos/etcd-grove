@@ -6,10 +6,13 @@
 **Proof sketch.** `proto.Marshal(msg)` (`Proto.Marshal.spec`: `fits`, `marshalOk`: no error, so
 `lg.Panic` unreachable), the fresh bytes made read-only; the message's `Name` field (3h's law: its
 slice holds `userName c`, read-only for good at `discard`); `tx.UnsafePut(AuthUsers, Name, bytes)` (`txWr`:
-the backend keeps both slices, hence the message read-only for good; bbolt's limits: `putFits`, the
-auth store's `Auth.recordsFit`, round 1, F4).
+the backend keeps both slices, hence the message read-only for good; bbolt's key limit: `keyFits`,
+the auth store's `Auth.recordsFit`, round 1, F4; a value over bbolt's entry limit is the backend's
+`lg.Fatal`, an exit).
 
-**Changes.** New (the old auth proofs had no batch-side spec). **Margin.** The value is any encoding
+**Changes.** New (the old auth proofs had no batch-side spec). 2026-12-04 (#89,
+`notes/specs-only/ledger.md`): the premise `∀ bs, encodes c bs → putFits name bs` (the encoding
+within bbolt's entry limit) is `keyFits name`: an oversized record is a fatal exit, not excluded. **Margin.** The value is any encoding
 of the content (`Marshal` is deterministic for these map-free types: `Proto.marshalOut`).
 -/
 module
@@ -41,7 +44,7 @@ def authBatchTx.UnsafePutUser.spec : Prop :=
     (p : Loc) (c : Proto.Content),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗ (atx ↦□ (go_etcd_io.etcd.server.v3.storage.schema.authBatchTx.mk tx lg) : IProp GF) ∗ txWr tx S R ∗ R V ∗ ⌜S.has .authUsers (userName c) ∧ V .authUsers = some m0⌝ ∗
       Proto.msgAt go_etcd_io.etcd.api.v3.authpb.User.ty p DFrac.discard c ∗ ⌜c.fits ∧ Proto.marshalOk c⌝ ∗
-      ⌜∀ bs, Proto.encodes go_etcd_io.etcd.api.v3.authpb.User.ty c bs → putFits (userName c) bs⌝ }}
+      ⌜keyFits (userName c)⌝ }}
     (App (Val (atx @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.authBatchTx.ty @!! go!"UnsafePutUser")) (Val #p))
   {{ RET #(); ∃ bs : GoString, ⌜Proto.encodes go_etcd_io.etcd.api.v3.authpb.User.ty c bs⌝ ∗ R (V.put .authUsers (userName c) bs) }}
 

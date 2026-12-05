@@ -84,7 +84,7 @@ theorem isTxnWriteT_endY_ld (mw s : Loc) (γ : StoreNames) (p p' : PhysNames) (t
     iframe #
     iunfold Yat
     iframe HYa HYp HYr HYw
-    ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+    ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
   ipureintro; exact Hv.2
 
 /-- **The write transaction's `End`, at any lock token `ld`** (`Txn.End.contract`'s write arm, over

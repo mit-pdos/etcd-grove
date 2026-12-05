@@ -107,7 +107,6 @@ theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG))
     iapply h' $$ [-HΦ HcT HsK]
     · iframe
       iframe %Hγn
-      iframe %Haufit
       iframe %Hbuq
       iframe %Hdisk
       iframe %Hmmap

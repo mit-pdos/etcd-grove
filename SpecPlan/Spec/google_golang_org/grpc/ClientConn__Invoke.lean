@@ -20,7 +20,9 @@ cases of `AttemptTriple`.
 
 Changes: from `specs-ref/Spec/google_golang_org/grpc/ClientConn__Invoke.lean`: the attempt is over
 the method's registered contract and message contents (`attemptOk`), not over a caller-chosen
-`ProtoMsg` (`notes/grpc-msg-models.md`); no size premise (`msgsFit` is the connection's).
+`ProtoMsg` (`notes/grpc-msg-models.md`); the size premise is the invoker's, on the request's
+content (`attemptOk_call`'s `Content.fits c`; until 2026-12-04 the connection's nullary `msgsFit`,
+retired by #89).
 
 Margin: the code's errors carry more (codes of its own errors) than `ownErr` says.
 -/

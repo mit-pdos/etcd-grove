@@ -65,7 +65,7 @@ local macro "del_range_tail" : tactic => `(tactic| (
       simp only [named]
       iframe Htoks Htok Htw Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
       iframe #
-      ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+      ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
     · -- the loop: `for _, key := range keys { tw.delete(key) }`
       have hpres := mvcc.delKeys_present ilog pend (decide (endk = slice.nil)) k e hwfL hlenL hcsL Hne
       have hnodup := mvcc.delKeys_nodup ilog pend (decide (endk = slice.nil)) k e
@@ -77,7 +77,7 @@ local macro "del_range_tail" : tactic => `(tactic| (
         simp only [named]
         iframe Htoks Htok Htw Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
         iframe #
-        ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+        ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
       (try wp_auto)
       ihave IH : (∃ (j : Nat) (kv0 : GoSlice),
           "Hri" ∷ i_ptr ↦ (W64 (j : Int) : w64) ∗

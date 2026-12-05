@@ -26,6 +26,27 @@ that moved, so a reference `notes/STATUS.md, "..."` to one of them resolves ther
 record is `notes/decisions.md`; the Rocq development's notes are on branch `main`
 (`git show main:notes/STATUS.md`).
 
+## mvcc's image at a commit: `mvccImage_commit.law` and companions (2026-12-05, branch `mvcc-imgcommit/2026-12-05`)
+
+For the server's image certificate (B4-R R4, its item (1), #50 7436522641): the batch lock's holder reads,
+at each `Unlock`, the image of the backend's data and keeps it in the lock's invariant, and the
+certificate law reads that row at the free point. `EtcdBackend.lean` adds two sealed persistent
+predicates and four laws, all proved (`Api/SnapLaws.lean`, exported in `ApiResults`; no axiom):
+- `mvccRegd bk`: the store over `bk` is registered at `bk.gx`. It comes from `mvccRegd_open.law`
+  (the holder registers a pending store through `storeW_open`; a freezer's loan of the registration is
+  excluded by the writer's invariant, hence its `isMvcc` premise);
+- `mvccImage_commit.law`: with `mvccRegd`, the lock's resource `mvccW` and the lock's view of the data,
+  the data is `mvccImage S L c u` of the writer's own history `L`, and `mvccStLb bk L c` records it;
+- `mvccStLb_prefix.law`: two such histories are in prefix order;
+- `mvccImage_commitE.law` (in place of `mvccImage_commitSt.law`, 2026-12-05, branch `imgrow/2026-12-05`): the same at
+  the client's state `σ` (`σ.log`, `σ.crev`), at any mask `E ⊇ ↑mvccN` (inside bbolt's commit accessor), with a
+  fraction of the share; it also gives `σ.pending = none` and `□ mvccRegd bk`.
+
+The writer's resource (`writerRes`), its checked-in state (`writerL`) and the write transaction's core
+now carry `⌜LogShape L⌝` (`[[], []] ++ R`, every change non-empty), so the image needs no reachable
+state; `storeTxnWrite.End` re-proves it at each commit (`LogShape.append`), `NewStore` and `Restore` at
+the start. Next: the consumer's image row in the batch lock (94365971).
+
 ## The late reader: `store.hashByRev` proved (2026-12-05, branch `late-reader/2026-12-05`)
 
 `store.hashByRev` (mvcc's `kvstore.go`) takes a reader slot under `s.mu.RLock()`, releases `s.mu`, and
