@@ -198,7 +198,7 @@ theorem pbRangeReqC_ownedOk
   dsimp only [pbRangeReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   -- decC ⊢ |={E}=> ownC
-  · intro l (c : RangeReqC) E; exact pbOwned_dec_of_ent .rfl E
+  · intro l (c : RangeReqC) E; exact pbOwned_dec_of_ent (rangeReqDecC_own l c) E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.RangeRequest) : IProp GF) ⊢ rangeReqAny l

@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeVersionTestRequ
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeVersionTestRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeVersionTestRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeVersionTestRequest__PbModelReset
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDowngradeVersionTestRequestMarshalFailOk
 
 @[expose] public section
 
@@ -78,11 +79,22 @@ theorem pbDowngradeVersionTestReqC_ownedOk_linked : PbOwnedOk (pbDowngradeVersio
     DowngradeVersionTestRequest.PbModelIsInit.wp_proof DowngradeVersionTestRequest.PbModelIsNil.wp_proof DowngradeVersionTestRequest.wp_PbModelUnmarshal
     DowngradeVersionTestRequest.PbModelReset.wp_proof
 
+theorem DowngradeVersionTestRequest.wp_PbModelAppendFail : DowngradeVersionTestRequest.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  DowngradeVersionTestRequest.PbModelAppend.wp_proofFail models_lab.pbcodec.AppendTag.wp
+    models_lab.pbcodec.AppendString.wp models_lab.pbcodec.ValidString.wp
+
+/-- **`etcdserverpb.DowngradeVersionTestRequest`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`), over its methods' linked proofs. -/
+theorem pbDowngradeVersionTestReqC_marshalFailOk_linked : PbMarshalFailOk (pbDowngradeVersionTestReqC (GF := GF)) pbDowngradeVersionTestReqO :=
+  pbDowngradeVersionTestReqC_marshalFailOk DowngradeVersionTestRequest.wp_PbModelSize DowngradeVersionTestRequest.wp_PbModelAppendFail
+    DowngradeVersionTestRequest.PbModelIsInit.wp_proof
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbDowngradeVersionTestReqC_codecOk_linked
 #print axioms pbDowngradeVersionTestReqC_ownedOk_linked
+#print axioms pbDowngradeVersionTestReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

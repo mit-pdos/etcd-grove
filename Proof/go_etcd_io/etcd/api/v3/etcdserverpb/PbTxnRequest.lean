@@ -800,14 +800,16 @@ theorem txnReqRoC_cells (l : Loc) (t : TxnReqC) :
 
 /-! ## A decoded leaf, frozen -/
 
-theorem rangeReqDecSt_freeze (l : Loc) (c : RangeReqC) (hu : ufWire rangeReqSchema c.uf) (E : CoPset) :
-    rangeReqDecSt (GF := GF) l c ⊢ |={E}=> rangeReqRoC l c := by
-  unfold rangeReqDecSt rangeReqRoC rangeReqCells rangeReqFields
-  iintro ⟨%v, Hl, Hk, Hv, %Hvs, HUs, -⟩
+/-- **A decoded `RangeRequest` frozen, its empty `bytes` fields `nil`** (`rangeReqBytesNil`; for the sub-message
+decoders of `TxnRequest`'s and `InternalRaftRequest`'s). -/
+theorem rangeReqDecSt_freezeNil (l : Loc) (c : RangeReqC) (hu : ufWire rangeReqSchema c.uf) (E : CoPset) :
+    rangeReqDecSt (GF := GF) l c ⊢ |={E}=> rangeReqRoC l c ∗ rangeReqBytesNil l c := by
+  unfold rangeReqDecSt rangeReqRoC rangeReqCells rangeReqFields rangeReqBytesNil bytesNilOwn
+  iintro ⟨%v, Hl, ⟨Hk, %Hn1⟩, ⟨Hv, %Hn2⟩, %Hvs, HUs, -⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
   rcases v with ⟨st, ks, rs, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, us, sc⟩
   obtain ⟨h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := Hvs
-  simp only at h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 ⊢
+  simp only at h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 Hn1 Hn2 ⊢
   subst h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13
   iStructNamed Hl
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Key with #H1
@@ -832,12 +834,23 @@ theorem rangeReqDecSt_freeze (l : Loc) (c : RangeReqC) (hu : ufWire rangeReqSche
   · iframe
   imodintro
   isplitr
-  · ipureintro; exact Hl0
-  isplitr
-  · iexists ks, rs
-    iframe Hk Hv H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13
-  iframe Hpb
-  ipureintro; exact hu
+  · isplitr
+    · ipureintro; exact Hl0
+    isplitr
+    · iexists ks, rs
+      iframe Hk Hv H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13
+    iframe Hpb
+    ipureintro; exact hu
+  iexists ks, rs
+  iframe H1 H2
+  ipureintro; exact ⟨Hn1, Hn2⟩
+
+theorem rangeReqDecSt_freeze (l : Loc) (c : RangeReqC) (hu : ufWire rangeReqSchema c.uf) (E : CoPset) :
+    rangeReqDecSt (GF := GF) l c ⊢ |={E}=> rangeReqRoC l c := by
+  iintro H
+  imod rangeReqDecSt_freezeNil l c hu E $$ H with ⟨H, -⟩
+  imodintro
+  iexact H
 
 theorem putReqDecSt_freeze (l : Loc) (c : PutReqC) (hu : ufWire putReqSchema c.uf) (E : CoPset) :
     putReqDecSt (GF := GF) l c ⊢ |={E}=> putReqRoC l c := by
@@ -871,13 +884,15 @@ theorem putReqDecSt_freeze (l : Loc) (c : PutReqC) (hu : ufWire putReqSchema c.u
   iframe Hpb
   ipureintro; exact hu
 
-theorem delRangeReqDecSt_freeze (l : Loc) (c : DelRangeReqC) (hu : ufWire delRangeReqSchema c.uf) (E : CoPset) :
-    delRangeReqDecSt (GF := GF) l c ⊢ |={E}=> delRangeReqRoC l c := by
-  unfold delRangeReqDecSt delRangeReqRoC delRangeReqCells delRangeReqFields
-  iintro ⟨%v, Hl, Hk, Hv, %Hvs, HUs, -⟩
+/-- **A decoded `DeleteRangeRequest` frozen, its empty `bytes` fields `nil`** (`delRangeReqBytesNil`; for the
+sub-message decoders of `TxnRequest`'s and `InternalRaftRequest`'s). -/
+theorem delRangeReqDecSt_freezeNil (l : Loc) (c : DelRangeReqC) (hu : ufWire delRangeReqSchema c.uf) (E : CoPset) :
+    delRangeReqDecSt (GF := GF) l c ⊢ |={E}=> delRangeReqRoC l c ∗ delRangeReqBytesNil l c := by
+  unfold delRangeReqDecSt delRangeReqRoC delRangeReqCells delRangeReqFields delRangeReqBytesNil bytesNilOwn
+  iintro ⟨%v, Hl, ⟨Hk, %Hn1⟩, ⟨Hv, %Hn2⟩, %Hvs, HUs, -⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
   rcases v with ⟨st, ks, rs, a3, us, sc⟩
-  simp only at Hvs ⊢
+  simp only at Hvs Hn1 Hn2 ⊢
   subst Hvs
   iStructNamed Hl
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Key with #H1
@@ -892,12 +907,23 @@ theorem delRangeReqDecSt_freeze (l : Loc) (c : DelRangeReqC) (hu : ufWire delRan
   · iframe
   imodintro
   isplitr
-  · ipureintro; exact Hl0
-  isplitr
-  · iexists ks, rs
-    iframe Hk Hv H1 H2 H3
-  iframe Hpb
-  ipureintro; exact hu
+  · isplitr
+    · ipureintro; exact Hl0
+    isplitr
+    · iexists ks, rs
+      iframe Hk Hv H1 H2 H3
+    iframe Hpb
+    ipureintro; exact hu
+  iexists ks, rs
+  iframe H1 H2
+  ipureintro; exact ⟨Hn1, Hn2⟩
+
+theorem delRangeReqDecSt_freeze (l : Loc) (c : DelRangeReqC) (hu : ufWire delRangeReqSchema c.uf) (E : CoPset) :
+    delRangeReqDecSt (GF := GF) l c ⊢ |={E}=> delRangeReqRoC l c := by
+  iintro H
+  imod delRangeReqDecSt_freezeNil l c hu E $$ H with ⟨H, -⟩
+  imodintro
+  iexact H
 
 /-- The oneof of a decoded `Compare`, frozen. -/
 theorem cmpTUAt_persist (iv : GoInterface) (t : Option CmpTU) :
@@ -913,14 +939,16 @@ theorem cmpTUAt_persist (iv : GoInterface) (t : Option CmpTU) :
        imod ownSlice_persist _ _ _ $$ HB with #HB
        imodintro; iexists p, sv; iframe H HB; ipureintro; exact h)
 
-theorem cmpDecSt_freeze (l : Loc) (c : CmpC) (hu : ufWire cmpSchema c.uf) (E : CoPset) :
-    cmpDecSt (GF := GF) l c ⊢ |={E}=> cmpRoC l c := by
-  unfold cmpDecSt cmpRoC cmpCells cmpFields
-  iintro ⟨%v, Hl, Hk, Hr, %Hvs, HT, HUs, -⟩
+/-- **A decoded `Compare` frozen, its empty `bytes` fields `nil`** (`cmpBytesNil`; for the sub-message decoders of
+`TxnRequest`'s). -/
+theorem cmpDecSt_freezeNil (l : Loc) (c : CmpC) (hu : ufWire cmpSchema c.uf) (E : CoPset) :
+    cmpDecSt (GF := GF) l c ⊢ |={E}=> cmpRoC l c ∗ cmpBytesNil l c := by
+  unfold cmpDecSt cmpRoC cmpCells cmpFields cmpBytesNil bytesNilOwn
+  iintro ⟨%v, Hl, ⟨Hk, %Hn1⟩, ⟨Hr, %Hn2⟩, %Hvs, HT, HUs, -⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
   rcases v with ⟨st, a1, a2, ks, tu, rs, us, sc⟩
   obtain ⟨h1, h2⟩ := Hvs
-  simp only at h1 h2 ⊢
+  simp only at h1 h2 Hn1 Hn2 ⊢
   subst h1 h2
   iStructNamed Hl
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Result with #H1
@@ -938,12 +966,23 @@ theorem cmpDecSt_freeze (l : Loc) (c : CmpC) (hu : ufWire cmpSchema c.uf) (E : C
   · iframe
   imodintro
   isplitr
-  · ipureintro; exact Hl0
-  isplitr
-  · iexists ks, rs, tu
-    iframe Hk Hr HT H1 H2 H3 H4 H5
-  iframe Hpb
-  ipureintro; exact hu
+  · isplitr
+    · ipureintro; exact Hl0
+    isplitr
+    · iexists ks, rs, tu
+      iframe Hk Hr HT H1 H2 H3 H4 H5
+    iframe Hpb
+    ipureintro; exact hu
+  iexists ks, rs
+  iframe H3 H4
+  ipureintro; exact ⟨Hn1, Hn2⟩
+
+theorem cmpDecSt_freeze (l : Loc) (c : CmpC) (hu : ufWire cmpSchema c.uf) (E : CoPset) :
+    cmpDecSt (GF := GF) l c ⊢ |={E}=> cmpRoC l c := by
+  iintro H
+  imod cmpDecSt_freezeNil l c hu E $$ H with ⟨H, -⟩
+  imodintro
+  iexact H
 
 end defs2
 

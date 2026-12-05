@@ -122,11 +122,13 @@ theorem membership.memberAt_of_decPostT (l : Loc) (st : membership.MemSt) :
   obtain ⟨hid, hil, hnm, -, -⟩ := Hv
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hl
   iStructNamed Hl
+  ihave %Hra := typedPointsto_not_null _ _ _ $$ RaftAttributes
+  ihave %Hat := typedPointsto_not_null _ _ _ $$ Attributes
   iStructNamed RaftAttributes
   iStructNamed Attributes
   ihave H := membership.memberAt_of_owned l 1
     { st.m with peerNil := decide (v'.RaftAttributes'.PeerURLs' = slice.nil) }
-    v'.RaftAttributes'.PeerURLs' v'.Attributes'.ClientURLs' Hnn (by simp) $$ [-]
+    v'.RaftAttributes'.PeerURLs' v'.Attributes'.ClientURLs' Hnn (by simp) Hra Hat $$ [-]
   · simp only
     rw [← hid, ← hil, ← hnm]
     iframe

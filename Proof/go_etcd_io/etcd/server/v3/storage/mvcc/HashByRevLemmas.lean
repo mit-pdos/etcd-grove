@@ -1,6 +1,7 @@
 /-
 `hashStorage.HashByRev`'s store-side facts (#85, 2026-12-04): `s.revMu`'s resource holds a part of
-`currentRev`'s points-to, in both of its states (the current names' body, or a restore's counters).
+`currentRev`'s points-to, in both of its states (the current names' body, or a restore's counters);
+and (2026-12-05) `readerLoan`, a store reader lent with a later credit.
 Lean-first (no Rocq counterpart). No trusted text.
 -/
 module
@@ -23,6 +24,18 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+
+/-- **A store reader on loan for `T`** (persistent; #85 hashkv3, 2026-12-05): with a later credit,
+`T` lends a reader of the store (`storeReaderC`) and takes it back. What `hashStorage.HashByRev`
+takes in place of the reader itself, so that its caller (mvcc's API, `hashStoreOk`, with a reader
+token: `T` the token, the loan the handle's readers' supply) need not take a step to pay the credit
+(the borrow is not timeless: the store's locks' slots). -/
+def mvcc.readerLoan (s : Loc) (γ : mvcc.StoreNames) (T : IProp GF) : IProp GF :=
+  iprop(□ (£ 1 ∗ T ={⊤}=∗ mvcc.storeReaderC s γ ∗ (mvcc.storeReaderC s γ ={⊤}=∗ T)))
+
+instance mvcc.readerLoan_persistent (s : Loc) (γ : mvcc.StoreNames) (T : IProp GF) :
+    Persistent (mvcc.readerLoan (GF := GF) s γ T) := by
+  unfold mvcc.readerLoan; infer_instance
 
 /-- **`s.revMu`'s resource reads `currentRev`**: a part of its points-to, and the resource back
 from it. -/

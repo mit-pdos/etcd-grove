@@ -23,6 +23,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordRe
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -80,11 +81,20 @@ theorem pbAuthUserChangePasswordRespC_ownedOk_linked : PbOwnedOk (pbAuthUserChan
     AuthUserChangePasswordResponse.PbModelIsInit.wp_proof AuthUserChangePasswordResponse.PbModelIsNil.wp_proof AuthUserChangePasswordResponse.wp_PbModelUnmarshal
     AuthUserChangePasswordResponse.PbModelReset.wp_proof
 
+/-- **`pbAuthUserChangePasswordRespC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbAuthUserChangePasswordRespC_marshalFailOk_linked :
+    PbMarshalFailOk (pbAuthUserChangePasswordRespC (GF := GF)) pbAuthUserChangePasswordRespO :=
+  pbMarshalFailOk_of_total _ _ pbAuthUserChangePasswordRespC_codecOk_linked
+    pbAuthUserChangePasswordRespC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthUserChangePasswordRespC_codecOk_linked
 #print axioms pbAuthUserChangePasswordRespC_ownedOk_linked
+#print axioms pbAuthUserChangePasswordRespC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

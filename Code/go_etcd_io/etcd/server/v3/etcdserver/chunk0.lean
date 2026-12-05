@@ -269,7 +269,8 @@ attribute [irreducible] zapRaftLogger.ty
 
 opaque Response.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque PeerHashKVPath [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def PeerHashKVPath [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/members/hashkv")
 
 @[reducible] noncomputable def maxSizePerMsg [GooseExts] [GoGlobalContext] : val :=
   #(1048576 : Int)
