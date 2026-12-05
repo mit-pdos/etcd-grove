@@ -15812,7 +15812,10 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`open_core_fl`, now at mask `⊤`); `beginTx` copies it out at the meta copy.
 - **SpecPlan convergence (2026-12-05, #88 lead).** `SpecPlan`'s `DB.Begin.spec` has the same defect: its read update
   is a family over `σ : BoltSt`, but it commits to `Q' σ.data`, which drops what `σ` says of the version's sync.
-  Proposed for `SpecPlan`: commit to `Q' σ`, or add a synced mark of the version read. Not applied here; open.
+  Applied (coordinator-E, #88 7437441933): `SpecPlan`'s `DB.Begin.spec` and `DB.beginTx.spec` now commit to `Q' σ`
+  (the whole state read, `Q : BoltSt → IProp GF`; the read post `∃ σ, ⌜σ.data = D⌝ ∗ … ∗ Q σ`), so a client reads the
+  version's durability off `σ`; `DB.View`'s sketch takes `Q σ := P σ.data`. The vocabularies (`BoltSt` against
+  `boltStateV`/`boltSynced`) stay to converge with the API.
 ## 2026-12-04: no crash-aware spec of a first `Open` (an absent or partly initialized file) (B7, #88, #50)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/Open.lean` (`Open.specC` takes only a settled durable file, `fileHoldsMDurC`);
