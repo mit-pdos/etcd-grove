@@ -8,6 +8,22 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+
+## 2026-12-05: mvcc's `restore_switch` returns the old backend's reader tokens whole, which a late reader cannot give (the late-reader stage; decided)
+
+- **Specs.** No `Spec/` text changes: `KV.Restore.contract` and `store.Restore.spec` stay as they are. Internal
+  statements change: `restore_switch` (`RestoreMoves.lean`), `restoreOnRest`, the readers' pool `poolBody`
+  (`InvStore.lean`), and `StoreNames`, which gains the receipt map `rc`. No SpecPlan counterpart.
+- **Defect.** `store.hashByRev` calls `s.mu.RUnlock()` with its read transaction still held (`kvstore.go:186-191`).
+  Its pool slot is out under `s.mu`, which `restore_switch` refutes (`j = 0`). And a reader that leaves before
+  `Restore` cannot give its `rdTok` back to the switch, whose post returns `nReaders - rt` whole `storeRT`s.
+- **Evidence.** Review 3e's F8. `backend.Close.spec` needs only `bOpen γ 1` (no `rdTok`). The switch's one consumer
+  path, `storeRTs_shares` → `storageRest`, uses open shares only.
+- **Change.** The switch returns `nReaders - rt` old open shares (`storeOpen γ`) instead of `storeRT`s. The pool gains
+  late slots with receipts (`notes/late-reader-plan.md`), `readerPool_detach`/`readerPool_lateIn`, and the switch's
+  stale conversion.
+- **Decision.** Accepted (coordinator-E, #85 7434069829; to confirm in the land request that `KV.Restore.contract`
+  and the server's close assembly keep their text).
 ## 2026-12-05: `srvPeerServeOk` lacks the `/version` route's server facts `etcdhttp.verSrvOk`, which no started-member predicate carries (#85, helper h36; pre-approved "when derivable", coordinator-E #85 7431467374)
 
 - **Spec.** `srvPeerServeOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/PeerServeOk.lean`, in the precondition of the
