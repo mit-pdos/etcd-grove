@@ -164,13 +164,6 @@ theorem mc_commit_ge (S : StoreS) (k : GoString) (v : w64) (hv : S.hasVer k v = 
     · omega
     · rename_i h; simp only [true_and] at h; omega
 
-/-- The store package's error variables. -/
-theorem store_vars :
-    isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.store ⊢
-      errors.newVar store.ErrNotFound go!"that key does not exist" ∗
-      errors.newVar store.ErrDirtyItem go!"key has an uncommitted version" := by
-  with_unfolding_all exact isPkgInit_access (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.store
-
 /-- `store.ErrNotFound`'s value is a pointer error. -/
 theorem errNotFound_ptr (err : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.store ∗ errNotFound err ⊢

@@ -38,7 +38,6 @@ axiom bcrypt.CompareHashAndPassword.wp_proof
 axiom bcrypt.GenerateFromPassword.wp_proof
 axiom binary.WriteUint8.wp_proof
 axiom bootstrap.wp_proof_dist
-axiom contention.NewTimeoutDetector.wp_proof
 axiom context.WithValue.wp_proof
 axiom conversion.EnforcePtr.wp_proof
 axiom encoding.json.Marshal.wp_proof
@@ -98,7 +97,6 @@ axiom klog.Verbose.InfoS.wp_proof
 axiom klog.Verbose.Infof.wp_proof
 axiom klog.Warningf.wp_proof
 axiom lease.Lease.expired.wp_proof
-axiom membership.RaftCluster.Recover.wp_proof
 axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
 axiom metrics.NewEtcdMetricsTracker.wp_proof
@@ -160,7 +158,6 @@ axiom reflect.Value.Set.wp_proof
 axiom reflect.Zero.wp_proof
 axiom reflect.rtype.String.wp_proof
 axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
-axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
 axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof

@@ -28,9 +28,6 @@ theorem clientN_sub_diff {E : CoPset} (hE : ↑craqN ∪ clientMask ⊆ E) :
   refine LawfulSet.mem_diff.2 ⟨hE p (LawfulSet.mem_union.2 (Or.inr hp)), fun h => ?_⟩
   exact craqN_clientMask_disj p ⟨h, hp⟩
 
-theorem craqN_sub {E : CoPset} (hE : ↑craqN ∪ clientMask ⊆ E) : (↑craqN : CoPset) ⊆ E :=
-  fun p hp => hE p (LawfulSet.mem_union.2 (Or.inl hp))
-
 section fire
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]

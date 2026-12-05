@@ -149,8 +149,8 @@ theorem membership.jdecMember_Member.wp_proof
       simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hd
       obtain ⟨rfl, rfl⟩ := hd
       try wp_auto
-      wp_apply (wp_jdec_S_string.2 b dq bs i _ e sp st.m.peerURLs st.peerNil st.err res er' k1 hs Hnil.1)
-        $$ [$Hb $Hpu $Hps $He] as ⟨Hb, %s', Hpu, Hps, %Hs', He⟩
+      wp_apply (wp_jdec_S_string.2 b dq bs i _ e sp st.m.peerURLs st.peerNil st.err res er' k1 hs Hnil.1.mp)
+        $$ [$Hb $Hpu $Hps $He] as ⟨Hb, %s', Hpu, Hps, %Hs', %Hs'', He⟩
       try wp_auto
       iapply HΦ
       try simp only []
@@ -158,7 +158,13 @@ theorem membership.jdecMember_Member.wp_proof
       iunfold membership.memOwnT
       iexists s', sc
       iframe
-      ipureintro; exact ⟨Hs', Hnil.2⟩
+      ipureintro
+      refine ⟨⟨Hs', fun hn => ?_⟩, Hnil.2⟩
+      match hpn : (res.apply st.m.peerURLs st.peerNil).2 with
+      | true => rfl
+      | false =>
+        exact absurd hn (Hs'' hpn
+          (fun hf hsp => by have h1 := Hnil.1.mpr hsp; rw [hf] at h1; cases h1))
   have hk2 : ¬ key = go!"peerURLs" := Hif
   wp_if_destruct
   · rw [show membership.memFieldOf go!"isLearner" = some .learner by
@@ -189,7 +195,7 @@ theorem membership.jdecMember_Member.wp_proof
       obtain ⟨rfl, rfl⟩ := hd
       try wp_auto
       wp_apply (wp_jdec_S_string.2 b dq bs i _ e sc st.m.clientURLs st.clientNil st.err res er' k1 hs Hnil.2)
-        $$ [$Hb $Hcu $Hcs $He] as ⟨Hb, %s', Hcu, Hcs, %Hs', He⟩
+        $$ [$Hb $Hcu $Hcs $He] as ⟨Hb, %s', Hcu, Hcs, %Hs', -, He⟩
       try wp_auto
       iapply HΦ
       try simp only []
@@ -229,8 +235,8 @@ theorem membership.jdecMember_Member.wp_proof
       simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hd
       obtain ⟨rfl, rfl⟩ := hd
       try wp_auto
-      wp_apply (wp_jdec_S_string.2 b dq bs i _ e sp st.m.peerURLs st.peerNil st.err res er' k1 hs Hnil.1)
-        $$ [$Hb $Hpu $Hps $He] as ⟨Hb, %s', Hpu, Hps, %Hs', He⟩
+      wp_apply (wp_jdec_S_string.2 b dq bs i _ e sp st.m.peerURLs st.peerNil st.err res er' k1 hs Hnil.1.mp)
+        $$ [$Hb $Hpu $Hps $He] as ⟨Hb, %s', Hpu, Hps, %Hs', %Hs'', He⟩
       try wp_auto
       iapply HΦ
       try simp only []
@@ -238,7 +244,13 @@ theorem membership.jdecMember_Member.wp_proof
       iunfold membership.memOwnT
       iexists s', sc
       iframe
-      ipureintro; exact ⟨Hs', Hnil.2⟩
+      ipureintro
+      refine ⟨⟨Hs', fun hn => ?_⟩, Hnil.2⟩
+      match hpn : (res.apply st.m.peerURLs st.peerNil).2 with
+      | true => rfl
+      | false =>
+        exact absurd hn (Hs'' hpn
+          (fun hf hsp => by have h1 := Hnil.1.mpr hsp; rw [hf] at h1; cases h1))
   have hf2 : ¬ strings.equalFold key go!"peerURLs" := fun h => by simp_all
   wp_apply (wp_FoldEq key go!"isLearner") as %r3 %Hr3
   wp_if_destruct
@@ -276,7 +288,7 @@ theorem membership.jdecMember_Member.wp_proof
       obtain ⟨rfl, rfl⟩ := hd
       try wp_auto
       wp_apply (wp_jdec_S_string.2 b dq bs i _ e sc st.m.clientURLs st.clientNil st.err res er' k1 hs Hnil.2)
-        $$ [$Hb $Hcu $Hcs $He] as ⟨Hb, %s', Hcu, Hcs, %Hs', He⟩
+        $$ [$Hb $Hcu $Hcs $He] as ⟨Hb, %s', Hcu, Hcs, %Hs', -, He⟩
       try wp_auto
       iapply HΦ
       try simp only []

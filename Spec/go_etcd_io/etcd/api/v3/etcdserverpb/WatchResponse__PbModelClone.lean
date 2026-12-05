@@ -1,6 +1,6 @@
 /-
 `(*etcdserverpb.WatchResponse).PbModelClone()` (#37 S4.3 batch G, by the S4.1 recipe; `proto.Clone`): a frozen receiver merged into a new
-`WatchResponse{}`, its sub-messages then frozen: the owned object holding exactly its content. Lean-first.
+`WatchResponse{}`, its events then frozen: the decoded object (`watchRespDecC`, its header owned) holding exactly its content. Lean-first.
 -/
 module
 
@@ -29,7 +29,7 @@ abbrev WatchResponse.PbModelClone.spec : Prop :=
   {{ (i : GoInterface), RET #i;
       if l = null then ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.WatchResponse.ty) #l⌝
       else ∃ l' : Loc, ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.WatchResponse.ty) #l'⌝ ∗
-        watchRespOwnC l' c }}
+        watchRespDecC l' c }}
 
 end spec
 

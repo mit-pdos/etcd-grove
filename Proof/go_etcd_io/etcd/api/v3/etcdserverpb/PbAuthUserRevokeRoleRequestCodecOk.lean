@@ -197,8 +197,8 @@ theorem pbAuthUserRevokeRoleReqC_ownedOk
     pbAuthUserRevokeRoleReqO_ownCFresh, pbAuthUserRevokeRoleReqO_anyC, pbEncC_pbAuthUserRevokeRoleReqC]
   dsimp only [pbAuthUserRevokeRoleReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthUserRevokeRoleReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthUserRevokeRoleReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthUserRevokeRoleRequest) : IProp GF) ⊢ authUserRevokeRoleReqAny l

@@ -139,7 +139,9 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       have : uint.nat ag < uint.nat sv.Metadata'.Index' := by word  -- (route (C)) the ghost index
       omega
     wp_auto_lc 1
-    ihave #Hdinv' : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImage γr.raft.raft) (snapRmM γt) $$ []
+    ihave #Hdinv' : snapDirInvB (config.snapDirOf cfg.DataDir') γd (srvImage γr.raft.raft) (snapRmM γt) $$ []
+    · iapply snapDirInvH_bare; rw [← srvImageM_off, ← hao]; iexact Hdinv
+    ihave #Hdinvo : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImage γr.raft.raft) (snapRmM γt) $$ []
     · rw [← srvImageM_off, ← hao]; iexact Hdinv
     ihave Htake := snapRmM_take (GF := GF) γt sv.Metadata'.Index' nt hnt'
     icases Htake with ⟨Hno, Hup⟩
@@ -245,6 +247,9 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     (try wp_auto)
     rw [Hoff] at hS
     simp only [srvApplyKVM_false, isServerM_false, srvSnapAppliedM, srvRestRpM_false] at hS
+    -- (recover-proof, 2026-12-04) the cluster id, read-only (`srvApRes`'s): `Recover`'s
+    ihave #Hcidc : ∃ cid : w64, membership.clusterCid (GF := GF) cl cid $$ []
+    · iexists cid; iunfold membership.clusterCid; iexact Hcidf
     wp_apply hS
       $$ [Hrtm Hsnv Hnr0 Hai Hat Hsd0 Hlr Hbr Hfile Hpath Hst Hbe HKV HRS Htlive Hsm0 Hcs HbootField Hstopc
         Hbo HthT HwalT]
@@ -679,7 +684,9 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     have : uint.nat ag < uint.nat sv.Metadata'.Index' := by word  -- (route (C)) the ghost index
     omega
   wp_auto_lc 1
-  ihave #Hdinv' : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageOn γr.raft.raft) (snapRmM γt) $$ []
+  ihave #Hdinv' : snapDirInvB (config.snapDirOf cfg.DataDir') γd (srvImageOn γr.raft.raft) (snapRmM γt) $$ []
+  · iapply snapDirInvH_bare; rw [← srvImageM_on, ← hao]; iexact Hdinv
+  ihave #Hdinvo : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageOn γr.raft.raft) (snapRmM γt) $$ []
   · rw [← srvImageM_on, ← hao]; iexact Hdinv
   ihave Htake := snapRmM_take (GF := GF) γt sv.Metadata'.Index' nt hnt'
   icases Htake with ⟨Hno, Hup⟩
@@ -796,6 +803,9 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   (try wp_auto)
   rw [hon] at hS
   simp only [srvApplyKVM_true] at hS
+  -- (recover-proof, 2026-12-04) the cluster id, read-only (`srvApRes`'s): `Recover`'s
+  ihave #Hcidc : ∃ cid : w64, membership.clusterCid (GF := GF) cl cid $$ []
+  · iexists cid; iunfold membership.clusterCid; iexact Hcidf
   wp_apply hS
     $$ [Hrtm Hsnv Hnr0 Hai Hat Hsd0 Hlr Hbr Hfile Hpath Hst Hbe HKV HRS Htlive Hsm0 Hcs HbootField Hstopc
       Hbo HthT HwalT]

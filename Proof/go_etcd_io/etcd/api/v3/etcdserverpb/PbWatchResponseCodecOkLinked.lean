@@ -23,6 +23,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.WatchResponse__PbModelUn
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.WatchResponse__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.WatchResponse__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.WatchResponse__PbModelReset
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponseMarshalFailOk
 
 @[expose] public section
 
@@ -80,11 +81,23 @@ theorem pbWatchRespC_ownedOk_linked : PbOwnedOk (pbWatchRespC (GF := GF)) pbWatc
     WatchResponse.PbModelIsInit.wp_proof WatchResponse.PbModelIsNil.wp_proof WatchResponse.wp_PbModelUnmarshal
     WatchResponse.PbModelReset.wp_proof
 
+open models_lab.pbcodec in
+theorem WatchResponse.wp_PbModelAppendFail : WatchResponse.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  WatchResponse.PbModelAppend.wp_proofFail AppendTag.wp AppendVarint.wp AppendString.wp ValidString.wp EncodeBool.wp
+    ResponseHeader.wp_PbModelSize ResponseHeader.wp_PbModelAppend Event.wp_PbModelSize Event.wp_PbModelAppend
+
+/-- **`etcdserverpb.WatchResponse`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`), over its methods' linked proofs. -/
+theorem pbWatchRespC_marshalFailOk_linked : PbMarshalFailOk (pbWatchRespC (GF := GF)) pbWatchRespO :=
+  pbWatchRespC_marshalFailOk WatchResponse.wp_PbModelSize WatchResponse.wp_PbModelAppendFail
+    WatchResponse.PbModelIsInit.wp_proof
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbWatchRespC_codecOk_linked
 #print axioms pbWatchRespC_ownedOk_linked
+#print axioms pbWatchRespC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

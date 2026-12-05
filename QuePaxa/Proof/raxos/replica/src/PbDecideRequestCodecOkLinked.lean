@@ -22,6 +22,7 @@ public import QuePaxa.Proof.raxos.replica.src.DecideRequest__PbModelUnmarshal
 public import QuePaxa.Proof.raxos.replica.src.DecideRequest__PbModelMergeFrom
 public import QuePaxa.Proof.raxos.replica.src.DecideRequest__PbModelClone
 public import QuePaxa.Proof.raxos.replica.src.DecideRequest__PbModelReset
+public import QuePaxa.Proof.raxos.replica.src.PbDecideRequestMarshalFailOk
 
 @[expose] public section
 
@@ -78,11 +79,23 @@ theorem pbQpDecReqC_ownedOk_linked : PbOwnedOk (pbQpDecReqC (GF := GF)) pbQpDecR
     QpxDecideRequest.PbModelIsInit.wp_proof QpxDecideRequest.PbModelIsNil.wp_proof QpxDecideRequest.wp_PbModelUnmarshal
     QpxDecideRequest.PbModelReset.wp_proof
 
+open models_lab.pbcodec in
+theorem QpxDecideRequest.wp_PbModelAppendFail : QpxDecideRequest.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  QpxDecideRequest.PbModelAppend.wp_proofFail models_lab.pbcodec.AppendTag.wp models_lab.pbcodec.AppendString.wp
+    models_lab.pbcodec.ValidString.wp
+
+/-- **`raxos.replica.src.DecideRequest`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`), over its methods' linked proofs. -/
+theorem pbQpDecReqC_marshalFailOk_linked : PbMarshalFailOk (pbQpDecReqC (GF := GF)) pbQpDecReqO :=
+  pbQpDecReqC_marshalFailOk QpxDecideRequest.wp_PbModelSize QpxDecideRequest.wp_PbModelAppendFail
+    QpxDecideRequest.PbModelIsInit.wp_proof
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbQpDecReqC_codecOk_linked
 #print axioms pbQpDecReqC_ownedOk_linked
+#print axioms pbQpDecReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

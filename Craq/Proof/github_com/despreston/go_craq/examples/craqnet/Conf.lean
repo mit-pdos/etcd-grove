@@ -70,8 +70,5 @@ def planOk [GooseExts] (nc : Nat) (conf : Conf) (rs : List removal) : Prop :=
 theorem planOk_len [GooseExts] {nc : Nat} {conf : Conf} {rs : List removal} (h : planOk nc conf rs) :
     rs.length ≤ 2 := h.2.1
 
-theorem remsOk_nil [GooseExts] (conf : Conf) : remsOk conf [] := by
-  simp [remsOk]
-
 end github_com.despreston.go_craq.examples.craqnet
 end Perennial

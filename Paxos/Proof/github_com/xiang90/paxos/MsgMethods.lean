@@ -42,12 +42,6 @@ theorem msgOK_lrn (Γ : Names) (m : message) (h : m.to' ∈ lrnIds) :
     msgOK (GF := GF) Γ m ⊣⊢ (⌜m.typ' = W64 4 ∧ m.from' ∈ accIds⌝ ∗ accW Γ m.from' m.n' m.value') := by
   unfold msgOK; simp only [lrn_not_acc h, lrn_not_prop h, h, ↓reduceIte]; exact .rfl
 
-/-- What a message to a proposer means (unfolds `msgOK`). -/
-theorem msgOK_prop (Γ : Names) (m : message) (h : m.to' ∈ propIds) :
-    msgOK (GF := GF) Γ m ⊣⊢
-      (⌜m.typ' = W64 3 ∧ m.from' ∈ accIds⌝ ∗ pfW Γ m.from' m.n' m.prevn' m.value') := by
-  unfold msgOK; simp only [prop_not_acc h, h, ↓reduceIte]; exact .rfl
-
 end msgok
 
 

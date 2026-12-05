@@ -10,7 +10,10 @@ counterpart). Over the sealed definitions of `Api.lean` (imported with `import a
   disjuncts with the share's `isBackend`. The watchable store's `Commit` is its inner store's
   (promoted).
 * `HashStorage`: the store's `hashes` field (`isStore`'s), whose `Store` meets its spec
-  (`hashStorage.Store.spec` at `hashStorageOk`).
+  (`hashStorage.Store.spec` at `hashStorageOk`), and whose `HashByRev` meets its spec given
+  `store.hashByRev`'s (#85 hashkv3, 2026-12-05: `hashStoreOk`'s `HashByRev` clause, under its premise
+  `hashByRev.law`; the hypothesis `hHBR` is `hashStorage.HashByRev.wp_proof`, so no result here rests
+  on the unproved `store.hashByRev`).
 -/
 module
 
@@ -19,6 +22,7 @@ import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.WatchTxnApi
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__Commit
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.hashStorage__Store
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.hashStorage__HashByRev
 
 @[expose] public section
 
@@ -157,23 +161,61 @@ theorem watchableStore.Commit.wp_api (hC : mvcc.store.Commit.spec (GF := GF) (hG
   iframe Hcur Hbk Hrg Hhp Hwts
   ipureintro; exact ⟨⟨hpk, hcm, rfl⟩, Hlp⟩
 
-/-- The store's `hashes` meets `hashStoreOk`. -/
-theorem hashStoreOk_of (hHS : mvcc.hashStorage.Store.spec (GF := GF) (hG := hG)) (shs : Loc) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.hashStorageOk shs ⊢
-      hashStoreOk (interface.mkOk (go.GoType.PointerType hashStorage.ty) #shs : GoInterface) := by
-  iintro ⟨#Hpkg, #Hok⟩
+/-- **A readers' supply lends a reader for a reader token** (`readerLoan`, what
+`hashStorage.HashByRev` takes): `rdSupply_lend`. -/
+theorem rdSupply_readerLoan (s : Loc) (γ : StoreNames) :
+    rdSupply (GF := GF) s γ ⊢ mvcc.readerLoan s γ (ownToks γ.api.rdk 1) := by
+  iintro #Hsup
+  iunfold mvcc.readerLoan
+  iintro !> ⟨Hlc, Hrk⟩
+  imod mvcc.rdSupply_lend s γ $$ [$Hsup $Hlc $Hrk] with ⟨Hrd, Hback⟩
+  imodintro
+  iframe Hrd
+  iunfold api.tokBack at Hback
+  iexact Hback
+
+/-- The store's `hashes` meets `hashStoreOk`: `Store` by its spec; `HashByRev` by its spec, given
+`store.hashByRev`'s (the clause's premise `hashByRev.law`), with the reader token on loan from the
+handle's readers' supply (`rdSupply_readerLoan`). -/
+private theorem hashStoreOk_of (hHS : mvcc.hashStorage.Store.spec (GF := GF) (hG := hG))
+    (hHBR : mvcc.store.hashByRev.spec (GF := GF) (hG := hG) →
+      mvcc.hashStorage.HashByRev.spec (GF := GF) (hG := hG))
+    (s hs : Loc) (γ : StoreNames) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗ isStore s γ ∗
+      rdSupply s γ ∗
+      s.[store, go!"hashes"] ↦□ (interface.mkOk (go.GoType.PointerType hashStorage.ty) #hs : GoInterface) ⊢
+      hashStoreOk (γ : MvccName)
+        (interface.mkOk (go.GoType.PointerType hashStorage.ty) #hs : GoInterface) := by
+  iintro ⟨#Hpkg, #Hs, #Hsup, #Hh⟩
+  ihave #Hs' := Hs
+  iunfold isStore at Hs'
+  iNamed Hs'
+  icombine Hhashes Hh gives %Heq
+  have hsh : shs = hs := mkOk_loc_inj _ Heq
+  subst hsh
+  ihave #Hloan := rdSupply_readerLoan s γ $$ Hsup
   iunfold hashStoreOk
-  iintro !> %ty %v %kh %Heq %Φ !> - HΦ
-  rw [interface_mkOk_inj] at Heq
-  obtain ⟨rfl, hv⟩ := Heq
-  have hv' : v = #shs := hv.symm
-  subst hv'
-  wp_apply (hHS shs kh) $$ [$Hpkg $Hok]
-  iapply HΦ; itrivial
+  iexists (go.GoType.PointerType hashStorage.ty), #shs
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · iintro !> %kh %Φ !> - HΦ
+    wp_apply (hHS shs kh) $$ [$Hpkg $HhsOk]
+    iapply HΦ; itrivial
+  · iintro !> %rev %Hlaw %Htb %Φ !> ⟨Htk0, Hrt⟩ HΦ
+    haveI := Htb
+    iunfold mvccReaders at Hrt
+    wp_apply (hHBR Hlaw shs s γ rev (ownToks γ.api.rdk 1)) $$ [$Hpkg $HhsOk $HhsSt $Hs $Htk0 $Hrt $Hloan]
+      as %kh %cur %err ⟨Htk0, Hrt, #Herr⟩
+    iapply HΦ
+    iframe Htk0 Herr
+    iunfold mvccReaders
+    iexact Hrt
 
 /-- **`KV.HashStorage.contract` at `*store`.** -/
-theorem store.HashStorage.wp_api (hHS : mvcc.hashStorage.Store.spec (GF := GF) (hG := hG)) :
+theorem store.HashStorage.wp_api (hHS : mvcc.hashStorage.Store.spec (GF := GF) (hG := hG))
+    (hHBR : mvcc.store.hashByRev.spec (GF := GF) (hG := hG) →
+      mvcc.hashStorage.HashByRev.spec (GF := GF) (hG := hG)) :
     store.HashStorage.spec (GF := GF) := by
   intro s (γ : mvcc.StoreNames)
   wp_start as Hmv
@@ -187,18 +229,22 @@ theorem store.HashStorage.wp_api (hHS : mvcc.hashStorage.Store.spec (GF := GF) (
     rw [interface_mkOk_inj] at Hk
     exact absurd Hk.1 (by simp [watchableStore.ty, store.ty])
   iunfold isMvccPlain at Hmv
-  icases Hmv with ⟨%s', %Hk, #Hs, -⟩
+  icases Hmv with ⟨%s', %Hk, #Hs, -, -, #Hsup, -⟩
   have hs : s = s' := mkOk_loc_inj _ Hk
   subst hs
+  ihave #Hs0 := Hs
   iunfold isStore at Hs
   iNamed Hs
   wp_auto
   iapply HΦ
-  iapply hashStoreOk_of hHS shs $$ [$HhsOk]
+  iapply hashStoreOk_of hHS hHBR s shs γ $$ [$Hs0 $Hsup $Hhashes]
   iPkgInit
 
-/-- **`KV.HashStorage.contract` at `*watchableStore`**: its inner store's (promoted). -/
-theorem watchableStore.HashStorage.wp_api (hHS : mvcc.hashStorage.Store.spec (GF := GF) (hG := hG)) :
+/-- **`KV.HashStorage.contract` at `*watchableStore`**: its inner store's (promoted), the reader
+tokens on loan from the watchable handle's pool (`rdSupply_watch`). -/
+theorem watchableStore.HashStorage.wp_api (hHS : mvcc.hashStorage.Store.spec (GF := GF) (hG := hG))
+    (hHBR : mvcc.store.hashByRev.spec (GF := GF) (hG := hG) →
+      mvcc.hashStorage.HashByRev.spec (GF := GF) (hG := hG)) :
     watchableStore.HashStorage.spec (GF := GF) := by
   intro s (γ : mvcc.StoreNames)
   wp_start as Hmv
@@ -210,21 +256,24 @@ theorem watchableStore.HashStorage.wp_api (hHS : mvcc.hashStorage.Store.spec (GF
     rw [interface_mkOk_inj] at Hk
     exact absurd Hk.1 (by simp [watchableStore.ty, store.ty])
   iunfold isMvccWatchable at Hmv
-  icases Hmv with ⟨%s', %st, %γw, %Hk, #Hws, -⟩
+  icases Hmv with ⟨%s', %st, %γw, %Hk, #Hws, -, #Hrp, -⟩
   obtain ⟨Hk, hγ⟩ := Hk
   rw [interface_mkOk_inj] at Hk
   have hs : s = s' := go.intoVal_inj Hk.2
   subst hs
+  ihave #Hsup := mvcc.rdSupply_watch s st γw $$ Hrp
   iunfold isWatchableStore at Hws
   icases Hws with ⟨%vc, %stc, %rv, %γv, Hws⟩
   iNamed Hws
+  ihave #Hs0 := Hs
   iunfold isStore at Hs
   iNamed Hs
   wp_auto
   wp_method_call; wp_call
   (try wp_auto)
   iapply HΦ
-  iapply hashStoreOk_of hHS shs $$ [$HhsOk]
+  rw [← hγ]
+  iapply hashStoreOk_of hHS hHBR st shs γw.st $$ [$Hs0 $Hsup $Hhashes]
   iPkgInit
 
 end proof
