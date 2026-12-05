@@ -45401,3 +45401,17 @@ for `internalRaftRequestIs`).
   exported `delRangeReqDecC_freeze : decC ⊢ |={E}=> roC ∗ delRangeReqBytesNil`, `delRangeReqDecSt_freezeNil`.
   `MergeFrom` there has no joins (its goals multiply): one `bytesNilOwn_of_ne` after each append. `KVRequestCodec`'s
   delete receive clause goes through `delRangeReqDecC_own`.
+- **`Compare` the same** (third commit): `cmpNilV`, `cmpDecC`, `cmpDecC_own`, `cmpDecSt_dec` (replaces
+  `cmpDecSt_own`), `cmpBytesNil`, exported `cmpDecC_freeze` (`PbOwnFreezeTxn.lean`) and `cmpDecSt_freezeNil`
+  (`PbTxnRequest.lean`). Its `MergeFrom` has five joins (the oneof's after them have none of the bytes fields'
+  resources changed); the oneof's `TargetValue` bytes (`cmpTUAt`) get no nil fact (not asked: `txn` reads the
+  compare's `Key`/`RangeEnd` only).
+- **Not done: the facts inside the decoded `TxnRequest` and `InternalRaftRequest`.** Their decoders freeze the
+  sub-messages through `<t>DecSt_freeze` (`PbTxnRequestOwn.lean` for `TxnRequest`'s ops and compares; IRR's generic
+  `SubO.freeze` in `PbInternalRaftRequestSubO.lean`/`optDecO_freeze`), so the decoded parent's `ownC`/`decC` holds
+  `roC` of each sub-message and the nil facts are dropped there. Carrying them needs the parents' `decC`s to say more
+  than their `ownC` (IRR: `irrDecC := ∃ v, irrOwnP l c v ∗ optNil irrORange v.Range' c.range ∗ optNil
+  irrODeleteRange v.DeleteRange' c.deleteRange ∗ <the Txn sub-object's facts>`, with `SubO` gaining a persistent
+  `nil : Loc → C → IProp` (`True` for the other 29 fields) and `freezeNil : decSt ⊢ |={E}=> roC ∗ nil` in place of
+  `freeze`; `TxnRequest`'s likewise for its compares and its ops' range/delete members), law 1 by dropping them, and
+  the parents' `Unmarshal`/`Clone` posts at the new `decC`.

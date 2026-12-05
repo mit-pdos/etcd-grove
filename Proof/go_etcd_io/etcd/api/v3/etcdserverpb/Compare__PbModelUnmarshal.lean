@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Compare__PbModelUnmarshal.lean`: the reset,
 then `PbModelDecode` at depth 10000 from the empty message; its content's unknown fields are valid
-(`cmpDecodeC_uf`), so the decoded message is the owned one (`cmpDecSt_own`).
+(`cmpDecodeC_uf`), so the decoded message is the decoded object (`cmpDecSt_dec`).
 -/
 module
 
@@ -42,9 +42,9 @@ theorem Compare.PbModelUnmarshal.wp_proof
     iframe Hl
     simp only [cmpEmpty]
     isplitr
-    · iapply ownSlice_nil
+    · iapply bytesNilOwn_nil
     isplitr
-    · iapply ownSlice_nil
+    · iapply bytesNilOwn_nil
     isplitr
     · ipureintro; exact ⟨rfl, rfl⟩
     isplitr
@@ -81,7 +81,7 @@ theorem Compare.PbModelUnmarshal.wp_proof
     iframe Hb
     isplitr
     · ipureintro; first | rfl | trivial
-    iapply cmpDecSt_own l c' huf
+    iapply cmpDecSt_dec l c' huf
     iexact Hst
 
 end proof

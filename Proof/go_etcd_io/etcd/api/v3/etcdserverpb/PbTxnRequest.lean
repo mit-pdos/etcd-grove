@@ -939,14 +939,16 @@ theorem cmpTUAt_persist (iv : GoInterface) (t : Option CmpTU) :
        imod ownSlice_persist _ _ _ $$ HB with #HB
        imodintro; iexists p, sv; iframe H HB; ipureintro; exact h)
 
-theorem cmpDecSt_freeze (l : Loc) (c : CmpC) (hu : ufWire cmpSchema c.uf) (E : CoPset) :
-    cmpDecSt (GF := GF) l c ⊢ |={E}=> cmpRoC l c := by
-  unfold cmpDecSt cmpRoC cmpCells cmpFields
-  iintro ⟨%v, Hl, Hk, Hr, %Hvs, HT, HUs, -⟩
+/-- **A decoded `Compare` frozen, its empty `bytes` fields `nil`** (`cmpBytesNil`; for the sub-message decoders of
+`TxnRequest`'s). -/
+theorem cmpDecSt_freezeNil (l : Loc) (c : CmpC) (hu : ufWire cmpSchema c.uf) (E : CoPset) :
+    cmpDecSt (GF := GF) l c ⊢ |={E}=> cmpRoC l c ∗ cmpBytesNil l c := by
+  unfold cmpDecSt cmpRoC cmpCells cmpFields cmpBytesNil bytesNilOwn
+  iintro ⟨%v, Hl, ⟨Hk, %Hn1⟩, ⟨Hr, %Hn2⟩, %Hvs, HT, HUs, -⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
   rcases v with ⟨st, a1, a2, ks, tu, rs, us, sc⟩
   obtain ⟨h1, h2⟩ := Hvs
-  simp only at h1 h2 ⊢
+  simp only at h1 h2 Hn1 Hn2 ⊢
   subst h1 h2
   iStructNamed Hl
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Result with #H1
@@ -964,12 +966,23 @@ theorem cmpDecSt_freeze (l : Loc) (c : CmpC) (hu : ufWire cmpSchema c.uf) (E : C
   · iframe
   imodintro
   isplitr
-  · ipureintro; exact Hl0
-  isplitr
-  · iexists ks, rs, tu
-    iframe Hk Hr HT H1 H2 H3 H4 H5
-  iframe Hpb
-  ipureintro; exact hu
+  · isplitr
+    · ipureintro; exact Hl0
+    isplitr
+    · iexists ks, rs, tu
+      iframe Hk Hr HT H1 H2 H3 H4 H5
+    iframe Hpb
+    ipureintro; exact hu
+  iexists ks, rs
+  iframe H3 H4
+  ipureintro; exact ⟨Hn1, Hn2⟩
+
+theorem cmpDecSt_freeze (l : Loc) (c : CmpC) (hu : ufWire cmpSchema c.uf) (E : CoPset) :
+    cmpDecSt (GF := GF) l c ⊢ |={E}=> cmpRoC l c := by
+  iintro H
+  imod cmpDecSt_freezeNil l c hu E $$ H with ⟨H, -⟩
+  imodintro
+  iexact H
 
 end defs2
 
