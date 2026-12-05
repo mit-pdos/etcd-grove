@@ -4,6 +4,12 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
+## Update (`hNT`, worker-b57933be, 2026-12-05)
+
+A's hypotheses no longer include `hNT : ∀ L, walNotTornBoot.law`: it is proved by WT-1's route (1), and the law is
+deleted. `memberFirst_walCrash`'s WAL arm gives the new generation's clean token. Before/after:
+`notes/etcd-restart-axioms-packet.md` §3. A's hypotheses now: `hb`, `hF0e`, `hR`, `hNS`, `hServe`, `hCrashC`.
+
 ## START HERE (S27, agent B4-S27, 2026-12-04; S26 below) — GREEN
 
 - **Theorem A builds with no `sorry`.** S26's `MemberFirstF0.lean` built at the first targeted build (the `nodeCrash`

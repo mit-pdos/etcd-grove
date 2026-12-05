@@ -1358,8 +1358,9 @@ instance walLentRes_timeless (T : GMap GoString GName) (Ls : GMap GoString WalLa
   infer_instance
 
 theorem walLentRes_init (T : GMap GoString GName) (Ls : GMap GoString WalLay)
-    (hz : ∀ dir lay, T !! dir ≠ none → Ls !! dir = some lay → TailZeros lay) (hz0 : IdleZ0 T Ls) :
-    walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) ∅ ∅ ⊢ walLentRes (W := W) T Ls tt := by
+    (hz : ∀ dir lay, T !! dir ≠ none → Ls !! dir = some lay → TailZeros lay) (hz0 : IdleZ0 T Ls)
+    (Cc : GSet GoString) (hc : ∀ d ∈ Cc, tt false d) :
+    walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) ∅ Cc ⊢ walLentRes (W := W) T Ls tt := by
   unfold walLentRes
   iintro ⟨Ha, Htz⟩
   iexists ∅
@@ -1369,9 +1370,8 @@ theorem walLentRes_init (T : GMap GoString GName) (Ls : GMap GoString WalLay)
   isplitr
   · ipureintro; exact hz0
   isplitl [Htz]
-  · unfold walTornRes; iexists ∅, ∅; iframe Htz; ipureintro
-    exact ⟨fun d h => absurd h (GMap.not_elem_of_empty d), tornReg_empty T,
-      fun d h => absurd h (GMap.not_elem_of_empty d)⟩
+  · unfold walTornRes; iexists ∅, Cc; iframe Htz; ipureintro
+    exact ⟨fun d h => absurd h (GMap.not_elem_of_empty d), tornReg_empty T, hc⟩
   iapply BigSepM.bigSepM_empty.2; iempintro
 
 /-- The lent tails' entries under a change of the registrations and layouts that keeps each lent one

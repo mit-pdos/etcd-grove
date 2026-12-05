@@ -2990,19 +2990,36 @@ end ghostInv
 
 /-! ## A generation's start -/
 
+/-- **The boot's clean keys** (`hNT`, WT-1's route (1)): `(d, 0) ↦ false` for each `d` of `Cb`, the WALs whose layout
+at the generation's start has F-Z. -/
+def cleanMap0 (Cb : GSet GoString) : GMap (GoString × Nat) Bool :=
+  ⟨fun k => if k.2 = 0 ∧ (Cb.lookup k.1).isSome then some false else none, by
+    obtain ⟨l, hl⟩ := Cb.finite
+    refine ⟨l.map (fun d => (d, 0)), fun k h => ?_⟩
+    by_cases hk : k.2 = 0 ∧ (Cb.lookup k.1).isSome
+    · obtain ⟨a, b⟩ := k
+      simp only at hk
+      obtain ⟨rfl, hk2⟩ := hk
+      exact List.mem_map.2 ⟨a, hl a hk2, rfl⟩
+    · simp [hk] at h⟩
+
+theorem cleanMap0_lookup (Cb : GSet GoString) (k : GoString × Nat) :
+    cleanMap0 Cb !! k = if k.2 = 0 ∧ (Cb !! k.1).isSome then some false else none := rfl
+
 section init
 variable {GF : BundledGFunctors} {hlc : HasLC} [GooseExts] [GooseInterp] [G : GooseGlobalGS hlc GF]
 
 /-- **A new generation's ghost state** at the real state `s` (every WAL key in the area): the
 invariant's part, the program's map at `s.wal`, `s`'s fact, the lock token and the crash token; the
 WALs' step bound carried over (`walStepsLb`: a crash keeps a prefix of each history). -/
-theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (s : AbsDiskState) (hk : walKeysInArea s) :
+theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (s : AbsDiskState) (hk : walKeysInArea s)
+    (Cb : GSet GoString) :
     ⊢@{IProp GF} walStepsLb s -∗ |==> ∃ W : WalGS GF, ⌜W.roots = R⌝ ∗ walGhost (W := W) s ∗ walOwn (W := W) s.wal ∗
       walIncQ (W := W) ∅ ∗ walPastI (W := W) (s, ∅) ∗ walUnlockedTok (W := W) ∗ walCrashTok (W := W) ∗
       walCreatingAuth (W := W) ∅ ∗ walTailsAuth (W := W) ∅ ∗ walParkAuth (W := W) true ∗
       walDirKeysAuth (W := W) ∅ ∗ walCutAuth (W := W) none ∗ walOutAuth (W := W) WalOut.empty ∗
       walNamesAuth (W := W) none ∗ walSplitAuth (W := W) [] ∗ walSplitFrag (W := W) [] ∗
-      walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) ∅ ∅ := by
+      walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) ∅ Cb ∗ □ (∀ d, ⌜d ∈ Cb⌝ -∗ walCleanI (W := W) d 0) := by
   iintro #Hstp
   imod absDisk_local_init hPre s hk with ⟨%hA, Hctx, Hst⟩
   letI := hA.absDiskAllG
@@ -3024,6 +3041,9 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
   imod (ghostVar_alloc (GF := GF) (∅ : GMap GoString Nat)) with ⟨%γlk, Hlk⟩
   imod (ghostVar_alloc (GF := GF) (∅ : GMap GoString Nat)) with ⟨%γI, HI⟩
   imod (ghost_map_alloc_empty (GF := GF) (K := GoString × Nat) (V := Bool)) with ⟨%γtz, Htz⟩
+  imod ghost_map_insert_persist_big (GF := GF) (cleanMap0 Cb) (fun _ _ h => by simp at h) $$ Htz
+    with ⟨Htz, #Htze⟩
+  rw [GMap.map_union_empty] at *
   icases (ghostVar_split_half (GF := GF) γI 1 (∅ : GMap GoString Nat)).1 $$ HI with ⟨HI1, HI2⟩
   icases (ghostVar_split_half (GF := GF) γI (1 : Qp).half (∅ : GMap GoString Nat)).1 $$ HI2 with ⟨HI2, HI3⟩
   icases (ghostVar_split_half (GF := GF) γI (1 : Qp).half.half (∅ : GMap GoString Nat)).1 $$ HI2 with ⟨HIk, HIr⟩
@@ -3104,15 +3124,24 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
     isplitl [HIr]
     · unfold walIncEAny walIncE
       iexists ∅; iexact HIr
-    · unfold walTornAuth walIncS
-      iexists ∅, ∅
-      iframe Htz HItz
-      isplitl
-      · iapply BigSepM.bigSepM_empty.2; iempintro
-      · ipureintro
-        exact ⟨fun d => by simp [GMap.not_elem_of_empty, GMap.lookup_empty],
-          fun d => by simp [GMap.not_elem_of_empty, GMap.lookup_empty],
-          fun d i b h => by simp [GMap.lookup_empty] at h⟩
+    · isplitl [Htz HItz]
+      · unfold walTornAuth walIncS
+        iexists cleanMap0 Cb, ∅
+        iframe Htz HItz Htze
+        ipureintro
+        refine ⟨fun d => ?_, fun d => ?_, fun d i b h => ?_⟩
+        · rw [cleanMap0_lookup]; simp [GMap.not_elem_of_empty]
+        · rw [cleanMap0_lookup, GMap.mem_iff]; cases Cb !! d <;> simp
+        · rw [cleanMap0_lookup] at h
+          by_cases hc : i = 0 ∧ (Cb !! d).isSome
+          · rw [hc.1]; exact Nat.zero_le _
+          · simp only [hc, ite_false] at h; cases h
+      · iintro !> %d %hd
+        unfold walCleanI
+        have hl : cleanMap0 Cb !! (d, 0) = some false := by
+          rw [cleanMap0_lookup, (GMap.mem_iff _ _).1 hd]; simp
+        iapply (BigSepM.bigSepM_lookup (Φ := fun (k : GoString × Nat) (u : Bool) =>
+          iprop(k ↪[γtz]□ u)) hl) $$ Htze
 
 end init
 

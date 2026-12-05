@@ -33,7 +33,9 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   `LeaseTimeToLiveRequest` dereferences the nil field. With the panic modelled, `net/http`'s recover
   (`http.handlerDone`'s `v.isPanic`) closes the case with no premise. A `raftProto` premise was ruled out: the only
   sender, `TimeToLiveHTTP`, is names-only (coordinator-E, #85 7430828538).
-- **Workaround.** None: the case is a `sorry`, and the handler stays unlinked.
+- **Workaround.** No Perennial change (coordinator-E, #85 7436767608): `raftProto`'s `/leases/internal` clause asks
+  that the body decode with `LeaseTimeToLiveRequest` set. The handler is proved over it, and `leasehttp.TimeToLiveHTTP`
+  is translated with its body and proved to meet the clause.
 - **Proposed change** (#85 7430849203; Perennial's `fix-semantics`, the sibling of its Case 16):
   `⟦StructFieldRef t f, #l⟧ ⤳[under] (if #l = #null then Panic "nil pointer dereference" else #(structFieldRef V f l))`.
   - Mitigations, proof side only: `iStructNamed` keeps `⌜l ≠ null⌝`, and the field-address step discharges the
@@ -42,8 +44,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
     before any decision.
   - It does not give the law of the entry below (a field address of a non-nil base is non-nil): the guard says
     nothing of `structFieldRef`'s value at a non-nil base.
-- **Status.** Prototype and measurement approved, steps 1–3 (coordinator-E, #85 7430857462). Whether to land is
-  Upamanyu's decision.
+- **Status.** Open as a general soundness item. The prototype branch `fieldref-nil-panic` was deleted unlanded
+  (2026-12-05, #85 7436767608). A fix goes to Perennial's `fix-semantics` on its own, not shaped by the lease handler.
 
 ### A field address of a non-nil struct pointer is non-nil (2026-12-04, msm-noax)
 

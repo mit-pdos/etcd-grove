@@ -154,18 +154,18 @@ theorem create_ghost (Mr : WalMarshal) (R : Roots) (jr : Ino) (r nm : GoString) 
       walOutFrag (W := W) (WalOut.empty.create g.ino J walTmps (child r nm)) ∗
       walTailReg (W := W) (child r nm) (createTailG Mr md jr nm J g) ∗
       walNamesFrag (W := W) (some (child r nm)) ∗
-      walDirKey (W := W) (child r nm) ic J walTmps := by
+      walDirKey (W := W) (child r nm) ic J walTmps ∗ walCleanI (W := W) (child r nm) ic := by
   iintro Hnc HU HSpR
   unfold createUK
   icases HU with ⟨#Hinv, HQ⟩
   simp only [walCreateQK]
-  icases HQ with ⟨HQ, Hsf, Hm, Hb, Ho, Htr, Hnf, #Hk, %s', %I, Hlt, #Hpast, %hI, %hs'⟩
+  icases HQ with ⟨HQ, Hsf, Hm, Hb, Ho, Htr, Hnf, #Hk, #Hcln, %s', %I, Hlt, #Hpast, %hI, %hs'⟩
   subst hI
   unfold createSpR
   icases HSpR with ⟨%hn, %ht, Hnm, Htmp, %hnt, %hlw, #Hlog⟩
   imod walInv_mintAppend walCodec Mr R jr r w (child r nm) I $$ Hinv Hnc Hlt with ⟨Hnc, Hh⟩
   imodintro
-  iframe Hnc Hinv Hh Hm Hb Ho Htr Hnf Hk
+  iframe Hnc Hinv Hh Hm Hb Ho Htr Hnf Hk Hcln
   unfold createUH
   iframe HQ Hsf Hlog
   isplitl []

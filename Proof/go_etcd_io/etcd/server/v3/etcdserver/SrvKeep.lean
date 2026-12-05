@@ -86,14 +86,18 @@ flips at `Create`'s success, not at its rename. (B4 S20, 2026-12-04, the pairing
 durably), so that the flag flips back to false there (and the named arm holds a WAL); a crash then finds a fresh
 WAL area only beside `dataLeft _ false`, as `memberAreasLeft` pairs them. (B4 S20) And the area root's durability
 (`dirDurable h.r`, persistent, from the area at the slot's allocation), which the crash keeps
-(`dirDurable_crash_keep`) for the next generation's area. -/
+(`dirDurable_crash_keep`) for the next generation's area. (`hNT`, WT-1's route (1), 2026-12-05, etcd-grove-03 #50
+7436806235) A WAL in the directory has its incarnation recorded clean (`walCleanI`: `wal.Create.spec`'s post, and
+across a crash `walDiskAt_crash_clean_named_keep`), so that the crash law finds the never-torn wand at the new
+generation (`memberFirst_walCrash`). -/
 def walNoSaveF (h : WalH GF) (blank : Bool) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
   iprop(WalFs.dirDurable (W := h.W) h.r ∗ ((∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
-      ⌜∀ d, o = some d → walNoSaveD d⌝ ∗
+      ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗
       (⌜o = none ∧ blank = false⌝ ∨ (⌜o.isSome ∧ blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨
         ⌜blank = false⌝)) ∨
-    (walHistH h [] true ∗ ⌜blank = true ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝)))
+    (walHistH h [] true ∗ WalFs.walCleanI (W := h.W) h.dir h.γ.inc ∗
+      ⌜blank = true ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝)))
 
 /-- (B4 S9, 2026-12-04, `notes/etcd-crash-b4.md` §7 option (b)) **The data directory's claims below the directory
 `jd`**: the member directory `jm`'s claim and, below it, the snapshot directory `js`'s, each once the first start made

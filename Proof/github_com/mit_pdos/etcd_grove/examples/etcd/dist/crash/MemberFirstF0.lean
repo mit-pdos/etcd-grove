@@ -7,7 +7,7 @@
 hard stop) and the case `e = false` proved here: the slot's `.first false s false` row (the WAL area's keep with no
 save, the data directory's row with the `db` file in the crash-aware form, raft's initial state with the vacancy's
 crash token, the empty snapshot map) gives, at the new generation, the areas' leftovers (`memberAreas_crashLeft`,
-over the never-torn hypothesis `walNotTornBoot.law`), raft's vacancy back (`nodeCrash`), the prefix's invariant
+whose never-torn wand the row's clean token gives, `hNT` 2026-12-05), raft's vacancy back (`nodeCrash`), the prefix's invariant
 (`idPfxInv_crash`), a fresh incarnation key (`idIncarnation_alloc`) and fresh store names: `memberFirstL`.
 -/
 module
@@ -58,19 +58,18 @@ variable [go.BasicIntoValInj] in
 /-- **B4-F0** (B4 S26): the case `e = false` proved (the areas by `memberAreas_crashLeft`, raft's vacancy by
 `nodeCrash`, the prefix's invariant by `idPfxInv_crash`, a fresh key by `idIncarnation_alloc`, fresh store names),
 the case `e = true` the named hypothesis `hF0e`. Over the WAL's W1 (`hQ`), the configuration's WAL directory
-(`hwd`), the never-torn hypothesis at every new generation (`hNT`) and the receipt bound (`hrb`). -/
+(`hwd`) and the receipt bound (`hrb`) (`hNT`, 2026-12-05: the never-torn hypothesis at every new generation is gone,
+`memberFirst_walCrash` gives the clean token). -/
 theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (Q : OsState → OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
     (hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir')
-    (hNT : ∀ L' : GooseLocalGS GF, walNotTornBoot.law (GF := GF) (hG := ⟨G, etcd_dist.atCtx L'⟩))
     (hrb : ReceiptBoundLe GF (2 ^ 62))
     (hF0e : memberFirstCrashF0e.law C cfg id KeepB KeepBc Q) :
     memberFirstCrashF0.law C cfg id KeepB KeepBc Q := by
   intro L L' V' hL hL'
   have he := hF0e L L' V' hL hL'
-  have hNT' := hNT L'
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
   simp only at hL hL'
@@ -100,7 +99,7 @@ theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
   -- the areas' leftovers at the new generation
   imod memberAreas_crashLeft (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
     ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ blank
-    cfg.DataDir' hNT' ⟨hdir, hin, hcl, hsio⟩ Q hQ V' hr hrb walSrvMr_encState_lt ⊤
+    cfg.DataDir' ⟨hdir, hin, hcl, hsio⟩ Q hQ V' hr hrb walSrvMr_encState_lt ⊤
     CoPset.subseteq_top CoPset.subseteq_top $$ Hwk Hrow Hdk Hcr Hosi Hrest
     with ⟨%D1, Hareas, -, -, -, -, -, -⟩
   -- the member's facts

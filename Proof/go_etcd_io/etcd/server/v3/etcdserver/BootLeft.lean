@@ -112,10 +112,34 @@ theorem dataLeft_empty (h : Fs.NamesH) (hn : ∀ b, h.cur !! b = none) : ⊢ dat
 
 end inst
 
+/-- **`walFilesR` with its incarnation recorded clean** (`hNT`, WT-1's route (1), 2026-12-05): `walCleanI a.dir i` in
+place of the never-torn wand (`WalFs.walCleanI_not_torn` gives it back, `walFilesRC_walFilesR`). What a first start's
+leftover blank WAL holds: `Create` records its incarnation clean, and a crash keeps it clean at the new generation for
+a WAL with the empty history (`walDiskAt_crash_clean_named_keep`). Not `walFilesR` in general: a WAL `Save`d to may be
+torn at a later boot. -/
+def walFilesRC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
+    WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ WalFs.walCleanI a.dir i)
+
+/-- A clean incarnation is never torn: `walFilesRC` gives `walFilesR`. -/
+theorem walFilesRC_walFilesR (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
+    walFilesRC a id cid σ Hs ⊢ walFilesR a id cid σ Hs := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walFilesRC walFilesR
+  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, #Hcl⟩
+  iexists i, d
+  iframe Hd Hn Hu Hc
+  isplitr
+  · ipureintro; exact hf
+  iapply WalFs.walCleanI_not_torn $$ Hcl
+
 /-- **The WAL area `a`, whose WAL directory is `dir`, holding a blank WAL** (case (B)): `walAreaFreshA`'s facts and
 resources but `walAbsent`, with half of the root's call permission, and the files of a closed WAL whose history is
-`Create`'s (`[]`: no `Save`, no `SaveSnapshot`, no drop record), nothing purged and not torn (`walFilesR` at
-`walFresh`), any member and cluster in its metadata; and the generation's crash token (`walCrashTok`, which
+`Create`'s (`[]`: no `Save`, no `SaveSnapshot`, no drop record), nothing purged and its incarnation clean
+(`walFilesRC` at `walFresh`; `hNT`, 2026-12-05: was `walFilesR`'s never-torn wand, which the token gives,
+`walFilesRC_walFilesR`), any member and cluster in its metadata; and the generation's crash token (`walCrashTok`, which
 `bootOk`'s new WAL carries, T1). (C-I3's `walAreaUnsaved` restated over the history, as its docstring asks, and
 narrowed to what a crash inside `NewServer` leaves: a torn first `Save` is not in it.) -/
 def walAreaBlankA (a : WalA GF) (dir : GoString) : IProp GF :=
@@ -124,11 +148,11 @@ def walAreaBlankA (a : WalA GF) (dir : GoString) : IProp GF :=
      iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
       Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ WalFs.walCrashTok)) ∗
-    ∃ (id cid : w64), walFilesR a id cid walFresh [])
+    ∃ (id cid : w64), walFilesRC a id cid walFresh [])
 
 /-- **The WAL area `a`, whose WAL directory is `dir`, holding a blank WAL whose name may not be durable** (case (C);
 B4 S17, 2026-12-04, Frans 2026-12-04, Upamanyu #50 7416967665, conditional; `notes/etcd-crash-b4-trusted.md` §2.1): `walAreaBlankA`'s
-text with `walFilesR`'s parts but `WalFs.walNamed a.dir i`. What a crash in `wal.Create`'s window between its rename
+text with `walFilesRC`'s parts but `WalFs.walNamed a.dir i` (`hNT`, 2026-12-05: the clean token in place of the wand). What a crash in `wal.Create`'s window between its rename
 and the parent's fsync leaves (AbsDisk's `walCrash` keeps `named = false`), and `Create`'s error-after-rename arm
 (`cleanupWAL`): the WAL may be at `dir`, or moved aside, so `wal.Exist` may answer either way. -/
 def walAreaUnnamedA (a : WalA GF) (dir : GoString) : IProp GF :=
@@ -141,30 +165,32 @@ def walAreaUnnamedA (a : WalA GF) (dir : GoString) : IProp GF :=
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗
         WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-        ⌜walFilesFactsC id cid walFresh [] d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ □ (WalFs.walTornI a.dir i -∗ False))))
+        ⌜walFilesFactsC id cid walFresh [] d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ WalFs.walCleanI a.dir i)))
 
-/-- **A blank WAL's files without their disk fragment** (B4 S4, 2026-12-04): `walFilesR` but `walDiskAtI a.dir i d`,
+/-- **A blank WAL's files without their disk fragment** (B4 S4, 2026-12-04): `walFilesRC` (`hNT`, 2026-12-05; was
+`walFilesR`) but `walDiskAtI a.dir i d`,
 which a first start's keep slot holds (`walNoSaveF`) from its allocation on; `d` is the files' durable state at the
 allocation, through its facts only. -/
 def walFilesRK (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (d : WalDur), WalFs.walNamed a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ □ (WalFs.walTornI a.dir i -∗ False))
+    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ WalFs.walCleanI a.dir i)
 
-/-- **`walFilesR` is `walFilesRK` and the disk fragment** (B4 S4), at the same incarnation and durable state. -/
-theorem walFilesR_splitK (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
-    walFilesR a id cid σ Hs ⊢ walFilesRK a id cid σ Hs ∗
+/-- **`walFilesRC` is `walFilesRK` and the disk fragment** (B4 S4; `hNT`, 2026-12-05: of `walFilesRC`, the clean token
+on both sides), at the same incarnation and durable state. -/
+theorem walFilesRC_splitK (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
+    walFilesRC a id cid σ Hs ⊢ walFilesRK a id cid σ Hs ∗
       ∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI (W := a.W) a.dir i d ∗ WalFs.walNamed (W := a.W) a.dir i ∗
-        ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ := by
-  unfold walFilesR walFilesRK
+        WalFs.walCleanI (W := a.W) a.dir i ∗ ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ := by
+  unfold walFilesRC walFilesRK
   iintro ⟨%i, %d, Hd, #Hn, Hu, Hc, %hf, #Ht⟩
   isplitr [Hd]
   · iexists i, d
     iframe Hn Hu Hc Ht
     ipureintro; exact hf
   · iexists i, d
-    iframe Hd Hn
+    iframe Hd Hn Ht
     ipureintro; exact hf
 
 /-- **The WAL area holding a blank WAL, without its crash token and disk fragment** (B4 S3,
@@ -191,7 +217,7 @@ def walAreaUnnamedK (dir : GoString) : IProp GF :=
     ∃ (id cid : w64),
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(∃ (i : Nat) (d : WalDur), WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-        ⌜walFilesFactsC id cid walFresh [] d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ □ (WalFs.walTornI a.dir i -∗ False))))
+        ⌜walFilesFactsC id cid walFresh [] d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ WalFs.walCleanI a.dir i)))
 
 /-- **The data directory `d` with a first start's leftovers, at instances and roots of its own** (B4 S3,
 `notes/etcd-crash-b4-trusted.md` §2.2): `dataAreaFresh` with `dataLeft h blank` in place of "no name" (the keep

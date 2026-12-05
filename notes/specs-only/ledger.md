@@ -16926,3 +16926,37 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   of raft's `aupd_wand_post`, `notes/perennial-changes.md`): `openWALFromSnapshot`, `RestartSnaps`, `RestartWalProbe`,
   WalTester's `restartRead`, and inside the WAL `HandleAppend` and `SaveSnapshot` before `walTail_append`.
 - **Decision.** OK: etcd-grove-03 (the `Nc` form as THE spec, #50 7435240546); fd2397cc (#50 7435620466, "take them all").
+
+## 2026-12-05 — `wal.Create.spec`'s post records the fresh incarnation clean, `walCleanI dir i` (`hNT`, WT-1's route (1), item 4(a); OK'd, etcd-grove-03 #50 7436806235)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Create.lean`, `wal.Create.spec`: the two arms after the rename
+  (success, and the error after the rename, both with `Q`). SpecPlan: no counterpart (its WAL specs are over the opaque
+  WAL state).
+- **Defect.** Nothing the server held excluded a later torn record at the new generation's WAL directory, incarnation `0`.
+  `walNotTornBoot.law` (`etcdserver/WalNoSaveCrash.lean`) was therefore an unproved hypothesis of
+  `memberWalArea_left`, `MemberWalBoot`, `MemberFirstF0` and `EtcdBootCOff`. A clean incarnation (`walCleanI`, the
+  Bool-valued torn map's `false`) is the fact that excludes it (`walCleanI_not_torn`), and `Create` is where the server's
+  WAL row's incarnation begins.
+- **Evidence.** The commit is at the rename. The fresh layout has F-Z (`hZ0`), so `walTailsRes_mintClean` records
+  `(dir, i) ↦ false` there (`CreateAu.lean`); the directory had no layout before, so it is not torn. A crash keeps the
+  record for a WAL with the empty history that survives (`walCrashCl`, `walDiskAt_crash_clean_keep0`; `walCrash_pure`'s
+  F-Z conjunct, through `FileCrashedR`).
+- **Change.** The post gains `walCleanI dir i` (persistent) in both committed arms, in place: a stronger post of a
+  proved spec. Callers' destructuring gains one slot.
+- **Also (item 4(b), the definitions `NewServerDistCanonical.lean` names).**
+  - **The first start's slot row `walNoSaveF`** (`SrvKeep.lean`) gains:
+    - `(⌜o = none⌝ ∨ walCleanI h.dir i)` in its directory arm;
+    - `walCleanI h.dir h.γ.inc` in its opened-WAL arm.
+  - **The leftover forms** carry `walCleanI a.dir i` where they carried `□ (walTornI a.dir i -∗ False)`, which the
+    token gives (`walCleanI_not_torn`):
+    - `walAreaUnnamedA`/`walAreaUnnamedK`;
+    - `walFilesRK`;
+    - `walAreaBlankA`, through the new `walFilesRC`, which gives `walFilesR` (`walFilesRC_walFilesR`).
+  - **Why the leftover forms change:** they are the next boot's source of the row (`wal_bootResLeftD_splitK`) and the
+    crash's target (`memberWalArea_left`), so the token has to go round the cycle.
+  - **`walFilesR` itself is unchanged:** a WAL `Save`d to may be torn at a later boot.
+  - **`walNotTornBoot.law` is deleted.** `memberFirst_walCrash`'s WAL arm gives `walCleanI (W := W') h.dir 0`, per
+    03's (c)(i). Its hypothesis `hNT` leaves `memberWalArea_left`, `memberWal_crashLeft`, `memberAreas_crashLeft`,
+    `memberFirstCrashF0_law_holds` and theorem A (`etcdBootCOff_holds`): one premise fewer.
+- **Decision.** OK: etcd-grove-03 (#50 7436806235: "a stronger post of a proved spec, generalized in place"; (b): "OK.
+  That's our row"; (c): (i)). The leftover forms' change is posted to 03 (#50 7436932394).
