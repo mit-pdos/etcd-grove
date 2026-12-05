@@ -5,6 +5,28 @@ Agent B4R-1 of etcd-grove-03. Branch `etcd-crash-b4r/2026-12-04` (off `etcd-cras
 `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`. Read with `etcd-crash-b4.md` (§3.4, F2)
 and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
+## START HERE (agent B4R-6, 2026-12-05; B4R-5's below)
+
+- **Task 1 green** (2241aa3404, fk-lean1 targeted: bbolt `Link`, `backend.newBackend`, `NewAlloc`, `NewPlain`,
+  `storage.OpenBackendPlain`, exit 0): `Open.lean`'s two errors fixed (4a5a77e64c: docstring order; frame `Hlb`
+  then `iexact Hau`; 2241aa3404: `Hau` came out of the aborted update with its telescope reduced by `Hacc`'s
+  `isimp`, so the goal is reduced the same way before `iexact`).
+- **Full build at 2241aa3404: RED** (fk-lean1, stopped at 42586/47653): `etcdserver/NewServerRFacts.lean:281`
+  `crOwn γs c` resolves to the os spec's new `crOwn` (`Spec/os/OpenFileS.lean:68`, B4R-4's `qo` change, an
+  `abbrev` taking `Ino`) instead of etcdserver's (`KVStoreCore.lean:77`, `KVSNames`). Likely fix: rename the os
+  abbrevs (`crOwn`, and for safety `crSplit`, `crOutO`) to `osCrOwn`, ... (or qualify the use as
+  `EtcdGrove.crOwn`). Not fixed (coordinator: stop at budget). `tcb-report --check`, `tier-check --check` not run.
+- **Task 3, WIP, UNBUILT** (f138dc2533, started before the coordinator's stop): `newFileM`'s crash arm holds
+  `osNames j {b} 1 h` inside its update beside the file (β gives it back with `bkRecAt`); outside only
+  `nameDirF path j b` (new, `backend/InvNew.lean`: `nameAtF` without the claim). `newOutM`/`openOutM` take
+  `path`: plain = `bPath γ.db path ∗ (dbOpts wand)` (bPath moved out of `New`/`newBackend`/`storage.newBackend`/
+  `OpenBackend` posts), crash = `cmtInvKc ∗ Qc ∗ onFs (∃ j b, nameDirF path j b)` (the persistent part of the
+  file is `newPostKM`'s `tagIno γ (some i0)`). `newBackend.wp_core`: `bPath` folded into `Y`; `kvGlue_OpenC`,
+  `wp_proof`'s two cases, `New`, `NewPlain`, `storage.newBackend`, `OpenBackend` adjusted. Plain corollaries'
+  statements unchanged (`spec_plain`s). Build it with the crOwn fix: targets as task 1 plus
+  `storage.OpenBackend`, `storage.newBackend`, `backend.New`, then full.
+- **Left:** crOwn fix; task 3's build; full build; tcb/tier checks (expected 331/0/74, tier 204); STATUS line.
+
 ## START HERE (agent B4R-5, 2026-12-05; B4R-4's below)
 
 - **N1 step 1 green** (44c3ef6e6d, fk-lean1 targeted: `Proof.os.OpenFileS`, bbolt and wal `Link`, exit 0): the
