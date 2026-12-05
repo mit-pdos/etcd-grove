@@ -306,16 +306,21 @@ theorem fileHoldsMDurC_dur (i : Ino) (D : Data) :
 
 /-- **The file of inode `i` is a partly initialized database, durable** (B7): what a crash in
 `Open`'s `init` leaves. At most four pages, every byte zero or `initImg`'s, every byte durable, the
-size settled, no sync cut, the crash sizes the size, and the candidates past the size up to four pages
-zero or `initImg`'s. The empty file is one; so is `initImg` itself. `Open` initializes it again (the
-fork's crash-safe `init`, `openOK_initPartial`). -/
+size settled, no sync cut, the crash sizes the size, the candidates past the size up to four pages
+zero or `initImg`'s, and the init ordering (the fork's `init` writes and syncs pages 2 and 3 before any
+meta byte; #88 B7, the lead's option (i)): its bytes and candidates on the meta pages all zero, or it
+is four pages and pages 2 and 3 are `init`'s. The empty file is one; so is `initImg` itself. `Open`
+initializes it again, or opens it when both of its metas validate (then it is `init`'s database). -/
 @[no_expose] def fileInitC (i : Ino) : IProp GF :=
   iprop(∃ (m : OsMeta) (bs : List w8), osMeta i (DFrac.own 1) m ∗
     osBytes i 0 (DFrac.own 1) (bs.map durB) ∗
     ⌜m.maps = ∅ ∧ m.size = bs.length ∧ m.lo = bs.length ∧ m.hi = bs.length ∧ bs.length ≤ 16384 ∧
       m.cut = none ∧ (∃ l, m.xs = some l ∧ ∀ x ∈ l, x = bs.length) ∧
       (∀ k x, bs[k]? = some x → x = 0 ∨ x = initByte k) ∧
-      (∀ k, bs.length ≤ k → k < 16384 → ∃ c, m.pc k = some c ∧ ∀ q ∈ c, q.1 = 0 ∨ q.1 = initByte k)⌝)
+      (∀ k, bs.length ≤ k → k < 16384 → ∃ c, m.pc k = some c ∧ ∀ q ∈ c, q.1 = 0 ∨ q.1 = initByte k) ∧
+      ((∀ k < 8192, (∀ x, bs[k]? = some x → x = 0) ∧
+          (bs.length ≤ k → ∀ c, m.pc k = some c → ∀ q ∈ c, q.1 = 0)) ∨
+        (bs.length = 16384 ∧ ∀ k, 8192 ≤ k → k < 16384 → bs[k]? = some (initByte k)))⌝)
 
 /-- **What a crash leaves of a database's file** (B7): a settled durable database of `D`
 (`fileHoldsMDurC`) or, at the empty data, a partly initialized durable file (`fileInitC`). -/
@@ -428,7 +433,7 @@ theorem boltCrashRec_crash_one (Q : OsState → OsState → Prop) (L L' : GooseL
     ipureintro
     refine ⟨rfl, hfs', hfs', hfs', by rw [← hfs']; exact hI.1, rfl,
       ⟨[f.size], rfl, fun x hx => by rw [List.mem_singleton] at hx; rw [hx]; exact hfs'⟩,
-      fun k x hk => ?_, fun k hk _ => initMeta_pc_init hI k (by omega)⟩
+      fun k x hk => ?_, fun k hk _ => initMeta_pc_init hI k (by omega), initImg_ord hI⟩
     have hkl : k < f.size := by
       have := (List.getElem?_eq_some_iff.1 hk).1; omega
     rw [contents_getElem? f k hkl] at hk
@@ -486,7 +491,7 @@ theorem fileInitC_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
         crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: D) tt V' := by
   unfold fileInitC
   iintro Hr ⟨%m, %bs, Hm, Hb, %hm⟩
-  obtain ⟨-, hsize, hlo, hhi, hlen, -, -, hbs, hpc⟩ := hm
+  obtain ⟨-, hsize, hlo, hhi, hlen, -, -, hbs, hpc, hord⟩ := hm
   icases osCrash_take_runs_keep Q L L' D tt V' i hi (DFrac.own 1) m [(0, DFrac.own 1, bs.map durB)]
     $$ Hr Hm [Hb] with ⟨%fo, %hfo, Hf, Hr, -, -⟩
   · iapply BigSepL.bigSepL_singleton.2; iexact Hb
@@ -506,12 +511,31 @@ theorem fileInitC_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
       rcases hpast b c hpg (by omega) hc with ⟨q, hm⟩ | h0
       · exact hq _ hm
       · exact .inl h0
-  have hI : InitImg f := by
-    refine ⟨by omega, hcache, fun b hpg q hq => ?_⟩
+  have hcd : ∀ b, f.cand b = [(f.cache b, 0)] := by
     obtain ⟨img, hf⟩ := hdisk
-    have hcd : f.cand b = [(f.cache b, 0)] := by rw [hf]; rfl
-    rw [hcd, List.mem_singleton] at hq
-    rw [hq]; exact hcache b hpg
+    intro b; rw [hf]; rfl
+  have hI : InitImg f := by
+    refine ⟨by omega, hcache, fun b hpg q hq => ?_, ?_⟩
+    · rw [hcd b, List.mem_singleton] at hq
+      rw [hq]; exact hcache b hpg
+    rcases hord with hl | ⟨hl16, hpg⟩
+    · left
+      intro b hb hpb
+      have h0 : f.cache b = 0 := by
+        by_cases hbs' : b < f.size
+        · exact (hl b hb).1 _ (contents_getElem? f b hbs')
+        · obtain ⟨c, hc, -⟩ := hpc b (by omega) (by omega)
+          rcases hpast b c hpb (by omega) hc with ⟨q, hm⟩ | h0
+          · exact (hl b hb).2 (by omega) c hc _ hm
+          · exact h0
+      refine ⟨h0, fun q hq => ?_⟩
+      rw [hcd b, List.mem_singleton] at hq
+      rw [hq]; exact h0
+    · right
+      refine ⟨by omega, fun b hb1 hb2 => ?_⟩
+      have e := hpg b hb1 hb2
+      rw [contents_getElem? f b (by omega)] at e
+      exact Option.some.inj e
   unfold osFileStartO osFileStart
   icases Hf with ⟨Hm', Hb'⟩
   iframe Hr
@@ -520,7 +544,7 @@ theorem fileInitC_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
   ipureintro
   exact ⟨rfl, hfs, hfs, hfs, hlen, rfl, ⟨[f.size], rfl, fun x hx => by
     rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, hbs,
-    fun k hk _ => initMeta_pc_init hI k (by omega)⟩
+    fun k hk _ => initMeta_pc_init hI k (by omega), initImg_ord hI⟩
 
 /-- **C-I1's `dbCrash` under C★'s scoped premise** (2026-11-29): `boltCrashRec_crash_one` with the crash
 premise `BoltCrashDb` (bbolt's premise for the files the crashed tree names `db`) and a crash whose tree names

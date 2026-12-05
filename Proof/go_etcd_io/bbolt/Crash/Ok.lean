@@ -445,7 +445,7 @@ theorem bGood_initImg (f : OsFile) (hsz : f.size = 16384)
 /-- **An init state's crash image is a file `needsInit` accepts, or `init`'s whole image.** -/
 theorem init_view {s : CSt} {f : OsFile} (hI : InitOk s) (hV : BView s f) :
     bGoodInit f ∨ bGood ∅ f := by
-  obtain ⟨hc, -, hhi⟩ := hI
+  obtain ⟨hc, -, hhi, -⟩ := hI
   have hsz : f.size ≤ 16384 := by have := hV.hi; omega
   have hb : ∀ b, pageIn f.size b = true → f.cache b = 0 ∨ f.cache b = initByte b := by
     intro b hpg
@@ -463,11 +463,14 @@ theorem init_view {s : CSt} {f : OsFile} (hI : InitOk s) (hV : BView s f) :
 of a page holding one of the file zero or `init`'s (what `fileInitC` keeps of the crash image). -/
 def InitImg (f : OsFile) : Prop :=
   f.size ≤ 16384 ∧ (∀ b, pageIn f.size b = true → f.cache b = 0 ∨ f.cache b = initByte b) ∧
-    ∀ b, pageIn f.size b = true → ∀ q ∈ f.cand b, q.1 = 0 ∨ q.1 = initByte b
+    (∀ b, pageIn f.size b = true → ∀ q ∈ f.cand b, q.1 = 0 ∨ q.1 = initByte b) ∧
+    ((∀ b < 8192, pageIn f.size b = true → f.cache b = 0 ∧ ∀ q ∈ f.cand b, q.1 = 0) ∨
+      (f.size = 16384 ∧ ∀ b, 8192 ≤ b → b < 16384 → f.cache b = initByte b))
 
-/-- **An init state's crash image, byte by byte** (`init_view` before the case split). -/
+/-- **An init state's crash image, byte by byte** (`init_view` before the case split), with the init
+ordering (`InitOrd`): its meta pages zero, or it is four pages and pages 2 and 3 are `init`'s. -/
 theorem init_view_img {s : CSt} {f : OsFile} (hI : InitOk s) (hV : BView s f) : InitImg f := by
-  obtain ⟨hc, -, hhi⟩ := hI
+  obtain ⟨hc, -, hhi, hord⟩ := hI
   have hcache : ∀ b, pageIn f.size b = true → f.cache b = 0 ∨ f.cache b = initByte b := by
     intro b hpg
     have hb16 : b < 16384 := by
@@ -480,9 +483,29 @@ theorem init_view_img {s : CSt} {f : OsFile} (hI : InitOk s) (hV : BView s f) : 
   have hcand : ∀ b, f.cand b = [(f.cache b, 0)] := by
     obtain ⟨img, hf⟩ := hV.disk
     intro b; rw [hf]; rfl
-  refine ⟨by have := hV.hi; omega, hcache, fun b hpg q hq => ?_⟩
-  rw [hcand b, List.mem_singleton] at hq
-  rw [hq]; exact hcache b hpg
+  refine ⟨by have := hV.hi; omega, hcache, fun b hpg q hq => ?_, ?_⟩
+  · rw [hcand b, List.mem_singleton] at hq
+    rw [hq]; exact hcache b hpg
+  rcases hord with hl | ⟨hlo, hpg⟩
+  · left
+    intro b hb hpb
+    have h0 : f.cache b = 0 := by
+      obtain ⟨c, hcc, -⟩ := hc b (by omega)
+      rcases hV.byte b c hpb hcc with ⟨q', hm⟩ | ⟨-, h0⟩
+      · exact hl b hb c hcc _ hm
+      · exact h0
+    refine ⟨h0, fun q hq => ?_⟩
+    rw [hcand b, List.mem_singleton] at hq
+    rw [hq]; exact h0
+  · right
+    have hl1 := hV.lo
+    have hl2 := hV.hi
+    refine ⟨by omega, fun b hb1 hb2 => ?_⟩
+    obtain ⟨c, hcc, hq⟩ := hpg b hb1 hb2
+    have hpb : pageIn f.size b = true := by simp only [pageIn, decide_eq_true_eq]; omega
+    rcases hV.byte b c hpb hcc with ⟨q', hm⟩ | ⟨hlb, -⟩
+    · exact hq _ hm
+    · omega
 
 /-- **The candidates past the size of an `init` crash image, as a boot finds it** (`initMeta`): zero or
 `init`'s byte (B7, `fileInitC`). -/
@@ -493,12 +516,43 @@ theorem initMeta_pc_init {f : OsFile} (h : InitImg f) (k : Nat) (hk : f.size ≤
   rw [tailMap_lookup]
   by_cases ht : k < pageEnd f.size
   · rw [if_pos ⟨hk, ht⟩]
-    refine ⟨f.cand k, rfl, h.2.2 k ?_⟩
+    refine ⟨f.cand k, rfl, h.2.2.1 k ?_⟩
     simp only [pageIn, decide_eq_true_eq]
     unfold pageEnd at ht; omega
   · rw [if_neg (fun h' => ht h'.2), if_pos (by omega)]
     refine ⟨[(0, 0)], rfl, fun q hq => ?_⟩
     rw [List.mem_singleton] at hq; rw [hq]; exact .inl rfl
+
+/-- **The init ordering of an `init` crash image, as a boot finds it** (`initMeta`; B7, `fileInitC`):
+its bytes and its candidates past the size on the meta pages zero, or it is four pages and pages 2 and 3
+are `init`'s. -/
+theorem initImg_ord {f : OsFile} (h : InitImg f) :
+    (∀ k < 8192, (∀ x, f.contents[k]? = some x → x = 0) ∧
+        (f.contents.length ≤ k → ∀ c, (initMeta f).pc k = some c → ∀ q ∈ c, q.1 = 0)) ∨
+      (f.contents.length = 16384 ∧ ∀ k, 8192 ≤ k → k < 16384 → f.contents[k]? = some (initByte k)) := by
+  rcases h.2.2.2 with hl | ⟨hsz, hpg⟩
+  · left
+    intro k hk
+    refine ⟨fun x hx => ?_, fun hsk c hc q hq => ?_⟩
+    all_goals try rw [contents_length'] at hsk
+    · have hkl : k < f.size := by
+        have := (List.getElem?_eq_some_iff.1 hx).1; rw [contents_length'] at this; exact this
+      rw [contents_getElem? f k hkl] at hx
+      cases hx
+      exact (hl k hk (by simp only [pageIn, decide_eq_true_eq]; omega)).1
+    · unfold OsMeta.pc initMeta at hc
+      dsimp only at hc
+      rw [tailMap_lookup] at hc
+      by_cases ht : k < pageEnd f.size
+      · rw [if_pos ⟨hsk, ht⟩] at hc
+        cases hc
+        exact (hl k hk (by simp only [pageIn, decide_eq_true_eq]; unfold pageEnd at ht; omega)).2 q hq
+      · rw [if_neg (fun h' => ht h'.2), if_pos (by omega)] at hc
+        cases hc
+        rw [List.mem_singleton] at hq; rw [hq]
+  · right
+    refine ⟨by rw [contents_length', hsz], fun k hk1 hk2 => ?_⟩
+    rw [contents_getElem? f k (by omega), hpg k hk1 hk2]
 
 /-! ## The crash obligation -/
 

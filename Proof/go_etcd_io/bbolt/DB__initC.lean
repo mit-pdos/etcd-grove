@@ -74,6 +74,17 @@ theorem initPages_byte (b : Nat) : initPages.getD b 0 = 0 ∨ initPages.getD b 0
     split <;> rfl
   · right; rfl
 
+/-- `init`'s first write's bytes: zero on the meta pages, `initImg`'s on pages 2 and 3. -/
+theorem initPages_split (b : Nat) : initPages.getD b 0 = if b < 8192 then 0 else initByte b := by
+  unfold initPages initByte
+  rw [initImg_split, getD_append_w8 (List.replicate 8192 (W8 0)) (emptyPg 2 (W16 16) ++ emptyPg 3 (W16 2)),
+    getD_append_w8 (metaBuf (initMv 0) ++ metaBuf (initMv 1)) (emptyPg 2 (W16 16) ++ emptyPg 3 (W16 2)),
+    List.length_replicate, metaBufs_length]
+  split
+  · rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]
+    split <;> rfl
+  · rfl
+
 /-- `init`'s second write's bytes are `initImg`'s. -/
 theorem metaBufs_byte (b : Nat) :
     (metaBuf (initMv 0) ++ metaBuf (initMv 1)).getD b 0 = 0 ∨
@@ -178,7 +189,11 @@ theorem DB.init.wp_proofC (hImage : DB.initImage.spec (GF := GF) (hG := hG))
   -- the first write: the freelist and root pages, the meta slots zero
   wp_apply wp_bWriteAtI hWG f fd p.path (DFrac.own 1) pg initPages (DFrac.own 1) (W64 0) (DFrac.own 1)
     (dbFd p.ino) p c hc m xs rfl rfl (by simp) (by simp) (by rw [initPages_length]; simp)
-    (by rw [initPages_length]; decide) hmaps (fun b _ => by simpa using initPages_byte b) hns
+    (by rw [initPages_length]; decide) hmaps (fun b _ => by simpa using initPages_byte b)
+    ⟨.inl fun b _ hb => by
+        rw [show (W64 0).toNat = 0 from rfl, Nat.sub_zero, initPages_split, if_pos hb],
+      fun b _ hb _ => by
+        rw [show (W64 0).toNat = 0 from rfl, Nat.sub_zero, initPages_split, if_neg (by omega)]⟩ hns
     $$ [Hfo Hpg Hfd Hm] as %n %err ⟨Hfo, Hpg, Hfd, %Hne, %m1, %bs1, Hm, %H1⟩
   · iframe #
     rw [← fileOwn_eq]
@@ -188,10 +203,16 @@ theorem DB.init.wp_proofC (hImage : DB.initImage.spec (GF := GF) (hG := hG))
   rw [initPages_length, show (W64 0).toNat = 0 from rfl, Nat.zero_add,
     Nat.max_eq_right hsz] at hm1s
   try wp_auto
+  -- pages 2 and 3 are `init`'s after the first write (the init ordering)
+  have hpg1 : ∀ b, 8192 ≤ b → b < 16384 → (bs1[b]?).map Prod.fst = some (initByte b) := by
+    intro b hb1 hb2
+    have e := hv1 b (by rw [initPages_length]; omega)
+    rw [show (W64 0).toNat + b = b by simp] at e
+    rw [e, getElem?_of_getD (by rw [initPages_length]; omega), initPages_split, if_neg (by omega)]
   -- the first sync
   ihave Hfo : fileOwn f fd p.path (DFrac.own 1) $$ [Hfo]
   · rw [fileOwn_eq]; iexact Hfo
-  wp_apply hS1 db f fd p c m1 bs1 dqf (DFrac.own 1) hc hns hm1s $$ [Hf Hfo Hfd Hm]
+  wp_apply hS1 db f fd p c m1 bs1 dqf (DFrac.own 1) hc hns hm1s hpg1 $$ [Hf Hfo Hfd Hm]
     as %e2 ⟨Hf, Hfo, Hfd, %He2, Hm⟩
   · iframe #; iframe
   subst He2
@@ -213,7 +234,17 @@ theorem DB.init.wp_proofC (hImage : DB.initImage.spec (GF := GF) (hG := hG))
     (DFrac.own 1) (W64 0) (DFrac.own 1) (dbFd p.ino) p c hc m1.synced (bs1.map (fun x => durB x.1))
     rfl rfl (by simp) (by simp) (by rw [metaBufs_length]; simp)
     (by rw [metaBufs_length]; decide) (by rw [show m1.synced.maps = m1.maps from rfl]; exact hm1m)
-    (fun b _ => by simpa using metaBufs_byte b) hns
+    (fun b _ => by simpa using metaBufs_byte b)
+    ⟨.inr ⟨by show 16384 ≤ m1.size; omega, fun b hb1 hb2 => by
+        have hbl : b < bs1.length := by omega
+        obtain ⟨y, hy⟩ : ∃ y, bs1[b]? = some y := ⟨_, List.getElem?_eq_getElem hbl⟩
+        have e := hpg1 b hb1 hb2
+        rw [hy] at e
+        refine ⟨[(y.1, 0)], ?_, fun q hq => ?_⟩
+        · rw [crashCands_lt _ rfl _ (by show b < m1.synced.size; show b < m1.size; omega),
+            List.getElem?_map, hy]; rfl
+        · simp only [List.mem_singleton] at hq; rw [hq]; exact Option.some.inj e⟩,
+      fun b _ hb1 hb2 => by rw [metaBufs_length] at hb2; simp at hb2; omega⟩ hns
     $$ [Hfo HsB Hfd Hm] as %n2 %err2 ⟨Hfo, HsB, Hfd, %Hne2, %m2, %bs2, Hm, %H2⟩
   · iframe #
     iframe

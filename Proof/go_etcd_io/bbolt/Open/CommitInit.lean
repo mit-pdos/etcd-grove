@@ -42,9 +42,8 @@ theorem bCsOk_initA_new [ExtSemantics fsExt] : bCsOk initA ⟨newMeta, [], 0, 0,
   intro _
   refine ⟨⟨rfl, trivial, Nat.le_refl _, Nat.le_refl _⟩, ?_⟩
   show InitOk ⟨newMeta, [], 0, 0, .idle⟩
-  refine ⟨?_, ?_, Nat.zero_le _⟩
-  · intro b _
-    refine ⟨[((0 : w8), 0)], ?_, ?_⟩
+  have hcz : ∀ b, crashCands ⟨newMeta, [], 0, 0, .idle⟩ b = some [((0 : w8), 0)] := by
+    intro b
     · have hsz : newMeta.size = 0 := rfl
       have hpe : pageEnd newFile.size = 0 := by
         show pageEnd 0 = 0
@@ -60,12 +59,15 @@ theorem bCsOk_initA_new [ExtSemantics fsExt] : bCsOk initA ⟨newMeta, [], 0, 0,
       · show OsMeta.pc (initMeta newFile) b = some [((0 : w8), 0)]
         unfold OsMeta.pc initMeta
         simp only [ht, hpe, Nat.zero_le, if_true]
-    · intro q hq
-      simp only [List.mem_singleton] at hq
-      subst hq
-      exact .inl rfl
+  refine ⟨fun b _ => ⟨_, hcz b, fun q hq => ?_⟩, ?_, Nat.zero_le _, .inl fun b _ c hc q hq => ?_⟩
+  · simp only [List.mem_singleton] at hq
+    subst hq
+    exact .inl rfl
   · intro b x hx
     simp at hx
+  · rw [hcz b] at hc; cases hc
+    simp only [List.mem_singleton] at hq
+    subst hq; rfl
 
 end pure
 

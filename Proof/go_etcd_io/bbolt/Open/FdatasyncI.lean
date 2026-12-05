@@ -37,13 +37,13 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 theorem fdatasync.wp_proofI (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
     (hSC : syscall.Fdatasync.specCrashILR (GF := GF) (hG := hG)) :
     fdatasync.specI (GF := GF) (hG := hG) := by
-  intro db f fd p c m bs dqf dq hc hns hsz
+  intro db f fd p c m bs dqf dq hc hns hsz hpg
   wp_start as ⟨#Hos, #Hinv, Hf, Hfo, Hfd, Hm⟩
   wp_auto
   wp_apply hFd f fd p.path dq $$ [Hfo] as Hfo
   · rw [← fileOwn_eq]; iexact Hfo
   try wp_auto
-  wp_apply wp_bFdatasyncI hSC fd dq (dbFd p.ino) p c hc m bs rfl hns hsz
+  wp_apply wp_bFdatasyncI hSC fd dq (dbFd p.ino) p c hc m bs rfl hns hsz hpg
     $$ [Hfd Hm] as %e ⟨Hfd, %he, Hr⟩
   · iframe; iframe #
   subst he

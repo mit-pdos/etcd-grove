@@ -145,6 +145,7 @@ theorem wp_bWriteAtI (hWG : os.File.WriteAt.specCrashILGR (GF := GF) (hG := hG))
     (hpos : 0 < data.length) (hmaps : m.maps = ∅)
     (hdata : ∀ b, off.toNat ≤ b →
       data.getD (b - off.toNat) 0 = 0 ∨ data.getD (b - off.toNat) 0 = initByte b)
+    (hD : InitData ⟨m, bs, 0, 0, .idle⟩ off.toNat data)
     (hns : bNsOk p) :
     {{ osInv (GF := GF) ∗ bCsInv p ∗ os.ownFile (GF := GF) f fd name dqf ∗ sl ↦*{dqs} data ∗
         osFd (GF := GF) fd dq d ∗ bFileI p c m bs }}
@@ -163,9 +164,9 @@ theorem wp_bWriteAtI (hWG : os.File.WriteAt.specCrashILGR (GF := GF) (hG := hG))
   icases Hm with ⟨Hown, Hb, Ha, Hg, %hfs⟩
   imod csOwnILR_ok (bR c.cg) c.N p.ino c.g c.ga c.gc bCsOk ⟨m, bs, 0, 0, .idle⟩ initA ⊤
     CoPset.subseteq_top $$ Hci Hown with ⟨Hown, %Hok⟩
-  have hD : BDur initA ⟨m, bs, 0, 0, .idle⟩ := Hok.1 hfs
-  have hbl : bs.length = m.size := hD.1.1
-  have hobl := bDur_write_init initA rfl m bs 0 0 off.toNat data hD hoff hend hdata
+  have hDur : BDur initA ⟨m, bs, 0, 0, .idle⟩ := Hok.1 hfs
+  have hbl : bs.length = m.size := hDur.1.1
+  have hobl := bDur_write_init initA rfl m bs 0 0 off.toNat data hDur hoff hend hdata hD
   -- the exclusivity tokens of the bytes the write may add
   imod exMap_grow c.ex m.size (max m.size (off.toNat + data.length) - m.size) $$ Ha with ⟨Ha, Hg2⟩
   rw [show m.size + (max m.size (off.toNat + data.length) - m.size) =
@@ -212,7 +213,8 @@ variable [syscall.Assumptions] in
 /-- **`init`'s first `fdatasync`, in crash mode** (see the file header). -/
 theorem wp_bFdatasyncI (hSC : syscall.Fdatasync.specCrashILR (GF := GF) (hG := hG))
     (fd : w64) (dq : DFrac) (d : OsFd) (p : BFile) (c : CsN) (hc : p.cs = some c) (m : OsMeta)
-    (bs : List ByteG) (hd : d.ino = p.ino) (hns : bNsOk p) (hsz : m.size = 16384) :
+    (bs : List ByteG) (hd : d.ino = p.ino) (hns : bNsOk p) (hsz : m.size = 16384)
+    (hpg : ∀ b, 8192 ≤ b → b < 16384 → (bs[b]?).map Prod.fst = some (initByte b)) :
     {{ osInv (GF := GF) ∗ bCsInv p ∗ osFd (GF := GF) fd dq d ∗ bFileI p c m bs }}
       (App (Val (@! syscall.Fdatasync)) (Val #fd))
     {{ (e : w64), RET #(errnoErr e); osFd fd dq d ∗ ⌜e = 0⌝ ∗
@@ -225,6 +227,7 @@ theorem wp_bFdatasyncI (hSC : syscall.Fdatasync.specCrashILR (GF := GF) (hG := h
     CoPset.subseteq_top $$ Hci Hown with ⟨Hown, %Hok⟩
   have hok : bCsOk initA (csSynced m [] [] bs 0 0) := fun hf =>
     bDur_sync_init initA rfl m [] [] bs 0 0 (fun y hy => by cases hy) (by simpa using Hok.1 hf) hsz
+      (by simpa using hpg)
   ihave Hb := (cBytes_full p.ino (fun _ => DFrac.own (1 : Qp).half) (fun _ => true)
     (DFrac.own (1 : Qp).half) 0 bs (fun _ _ => ⟨rfl, rfl⟩)).2 $$ Hb
   iapply (hSC fd dq d c.N p.ino c.g c.ga c.gc bCsOk (bR c.cg) initA m bs (fun _ => true) hd (hns c hc)

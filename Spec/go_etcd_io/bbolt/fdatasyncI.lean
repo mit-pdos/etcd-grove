@@ -38,6 +38,7 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 abbrev fdatasync.specI : Prop :=
   ∀ (db f : Loc) (fd : w64) (p : BFile) (c : CsN) (m : OsMeta) (bs : List ByteG) (dqf dq : DFrac),
   p.cs = some c → bNsOk p → m.size = 16384 →
+  (∀ b, 8192 ≤ b → b < 16384 → (bs[b]?).map Prod.fst = some (initByte b)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv (GF := GF) ∗ bCsInv p ∗
       db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗ osFd fd dq (dbFd p.ino) ∗
       bFileI p c m bs }}
