@@ -9,7 +9,7 @@ pool refilled, `s.revMu`'s body at the new names). Lean-first (no Rocq counterpa
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderLate
+import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderLate
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.IdxPriv
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreVocab
 
