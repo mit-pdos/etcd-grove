@@ -26,25 +26,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- A key-value points-to as its revisions' fields. -/
-theorem v3rpc.kv_revs (l : Loc) (v : mvccpb.KeyValue) (dq : DFrac) :
-    (l ↦{dq} v : IProp GF) ⊢
-      l.[mvccpb.KeyValue, go!"CreateRevision"] ↦{dq} v.CreateRevision' ∗
-        l.[mvccpb.KeyValue, go!"ModRevision"] ↦{dq} v.ModRevision' := by
-  iintro H
-  icases typedPointsto_split _ _ _ $$ H with H
-  simp only [TypedPointsto.typedPointstoDef]
-  iNamed H
-  iframe CreateRevision ModRevision
-
 theorem v3rpc.IsCreateEvent.wp_proof : v3rpc.IsCreateEvent.spec (GF := GF) (hG := hG) := by
   intro e ev
   wp_start as #Hev
-  iunfold mvcc.evRd at Hev
-  icases Hev with ⟨%p, %st, %uf, %sc, %Hn, -, #HT, #HK, -, -, #Hkv⟩
-  iunfold mvcc.kvPtrFixed at Hkv
-  icases Hkv with ⟨%ks, %vs, %st', %uf', %sc', -, -, #Hp⟩
-  icases v3rpc.kv_revs _ _ _ $$ Hp with ⟨#HC, #HM⟩
+  icases mvcc.evRd_fields _ _ $$ Hev with ⟨%p, %Hn, #HT, #HK, #Hkv⟩
+  icases mvcc.kvPtrFixed_fields _ _ $$ Hkv with ⟨-, %ks, %vs, -, -, #HC, #HM, -, -, -, -⟩
   wp_auto
   unfold mvcc.evType
   cases hd : ev.del

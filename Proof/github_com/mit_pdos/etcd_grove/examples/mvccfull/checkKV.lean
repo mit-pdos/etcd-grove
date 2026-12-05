@@ -26,10 +26,7 @@ theorem checkKV.wp_proof (wp_check : check.spec (GF := GF) (hG := hG)) :
     checkKV.spec (GF := GF) (hG := hG) := by
   intro p v dq dk dv kk vv k e keysOnly hm
   obtain ⟨hk, hc, hmo, hv, hval⟩ := hm
-  wp_start as ⟨Hp, Hk, Hv⟩
-  icases typedPointsto_split _ _ _ $$ Hp with Hp
-  simp only [TypedPointsto.typedPointstoDef]
-  iNamed Hp
+  wp_start as ⟨Key, CreateRevision, ModRevision, Version, Value, Lease, Hk, Hv⟩
   wp_auto
   wp_apply wp_bytes_to_string v.Key' kk dk $$ [$Hk] as Hk
   subst hk

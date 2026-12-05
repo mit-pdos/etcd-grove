@@ -69,9 +69,10 @@ variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **A reader's slot borrowed from the constructor's post** (one of its `rdSlotsN` reader tokens and one `rdOpen`
 share of the boot's whole open token, `bOpen_one_shares`), given back by the wand. -/
-theorem bootBackendNew_metaSlot (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data) :
-    bootBackendNew (GF := GF) cl N γA d D ⊢
-      metaSlot d.γB d.P d.be ∗ (metaSlot d.γB d.P d.be -∗ bootBackendNew cl N γA d D) := by
+theorem bootBackendNew_metaSlot (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) :
+    bootBackendNew (GF := GF) cl N γA d D Ir ⊢
+      metaSlot d.γB d.P d.be ∗ (metaSlot d.γB d.P d.be -∗ bootBackendNew cl N γA d D Ir) := by
   iintro Hn
   iunfold bootBackendNew at Hn
   iunfold backend.newPostK at Hn
@@ -120,16 +121,17 @@ theorem bootRestart.walFromSnap_wp [inj : go.BasicIntoValInj]
     (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp) (γA : ApplyNames) (cil : Loc)
     (d : mvcc.KBReal) (cl : Cluster) (N : Nat) (Dn : backend.Data)
     (hf : cfg.ForceNewCluster' = false) (hns : cfg.UnsafeNoFsync' = false) (hdir : a.dir = cfg.DedicatedWALDir')
-    (hdne : a.dir ≠ []) (hle : uint.nat γA.m0.1 ≤ uint.nat σ.hs.Commit') :
+    (hdne : a.dir ≠ []) (hle : uint.nat γA.m0.1 ≤ uint.nat σ.hs.Commit') (Lk : TLink GF := TLink.triv)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         bkl ↦ bk ∗ ownSnapCC bk.snapshot' (DFrac.own 1) ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩ ∗
         walFilesRT a id cid σ Hs ∗ walAreaHeld a qp ∗
-        bootBackendRowsR cfg bk γA cil d cl ∗ bootBackendNew cl N γA d Dn }}
+        bootBackendRowsR cfg bk γA cil d cl Lk ∗ bootBackendNew cl N γA d Dn Ir }}
       (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bkl))
     {{ (bw w hp : Loc) (esl : GoSlice) (mp : Loc), RET (PairV #bw #(GoInterface.nil));
         bw ↦ bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp ∗ bkl ↦ bk ∗
         ownSnapCC bk.snapshot' (DFrac.own 1) ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩ ∗
-        bootBackendRowsRAt cfg bk γA cil d cl σ.hs.Term' ∗ bootBackendNew cl N γA d Dn ∗
+        bootBackendRowsRAt cfg bk γA cil d cl σ.hs.Term' Lk ∗ bootBackendNew cl N γA d Dn Ir ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
          iprop(Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr)) ∗
         mp ↦ snapshotMetadata.mk id cid ∗ hsOpt hp σ.hs ∗
@@ -144,13 +146,13 @@ theorem bootRestart.walFromSnap_wp [inj : go.BasicIntoValInj]
   iNamed Hrows
   icases Hthr with ⟨%k, Hat, %hk, #Hsup⟩
   have hs : bootWinSt γA ⟨k, γA.m0.1, W64 0, false⟩ := ⟨rfl, hk.symm⟩
-  ihave #Hmb := bootMetaAt_gate γA d.γB d.P d.be bk.be' ⟨k, γA.m0.1, W64 0, false⟩ hs $$ Hcons HbootM
+  ihave #Hmb := bootMetaAt_gate γA d.γB d.P d.be bk.be' ⟨k, γA.m0.1, W64 0, false⟩ hs (Lk := Lk) $$ Hcons HbootM
   ihave #Hopen := pureMeta_open_le (GF := GF) γA.m0 σ.hs.Commit' hle (⊤ \ ↑applyN)
   ihave #Hmono : iprop(□ (∀ k : w64, ∀ t : w64, srvCIP (GF := GF) cl γA.reg γA.dn k t (W64 0) -∗
       srvCIP cl γA.reg γA.dn k t (rtMax (W64 0) σ.hs.Term'))) $$ []
   · iintro !> %k' %t Hp
     iapply srvCIP_rt0_mono $$ Hp
-  icases bootBackendNew_metaSlot cl N γA d Dn $$ Hnew with ⟨Hslot, Hback⟩
+  icases bootBackendNew_metaSlot cl N γA d Dn Ir $$ Hnew with ⟨Hslot, Hback⟩
   have hpair : snapPairOf (Option.map SnapC.model
       (some (⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩ : SnapC))) = basePair σ := rfl
   wp_apply (hBW cfg bkl (DFrac.own 1) bk (DFrac.own 1)
