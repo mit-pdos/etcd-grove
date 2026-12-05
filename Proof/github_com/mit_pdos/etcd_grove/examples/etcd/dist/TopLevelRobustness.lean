@@ -186,6 +186,58 @@ theorem etcdAuthLeaseBootNC_holds : EtcdAuthLeaseBootNC := by
   intro gctx lctx sem srvA clA d Hd h6 σs σc σn Hp Hfips G hb
   exact etcdBootNCOffAuth_holds d Hd (Or.inr (Or.inr h6)) σs σc σn Hp Hfips hb
 
+/-- **The members alone boot, at the lease mode `.none`** (#89 step 3, for `k8s_robust_nocrash`'s malformed
+deployments whose cluster is well-formed: there only the members run, so no lease is ever granted): for a
+well-formed deployment of any class, from its addresses unset (the client machines' dropped), the net extension's
+registry (`netProto_alloc`) and the cluster's start `clusterStartDC` at `.none` and `cmpOf d`, every member's boot
+WP by `server.member_boot_dist` at `.none`, whose two lease premises are vacuous there. Unlike `EtcdBootNC`, no
+premise on the workloads (`leasesNoExpiry`): the members' proof at `.none` does not depend on them. -/
+theorem etcdMembersBootNC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+    (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
+    (σs : List state) (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
+    (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    (Hbinlog : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hfips : crypto.fips140.GodebugFips140Off)
+    [G : GooseGlobalGS .hasLC etcdDistGF] (hb : receiptBound etcdDistGF ≤ etcdSteps) :
+    ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
+      ∃ Ps : Nat → IProp etcdDistGF,
+        ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
+          Net.DistBootWpSLT etcdThreads 0 etcdSteps m.1 m.2 (Ps i)⌝ ∗
+        [∗list] i ↦ _m ∈ servers d σs, Ps i := by
+  have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
+  have hsl : (servers d σs).length = d.members.length := by simp [servers, Hσs.1]
+  iintro Hs
+  simp only [Deployment.addrs]
+  icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
+  imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
+  imod (clusterStartDC (GF := etcdDistGF) d Hd boot Hbf hrb lease.Mode.none (nomatch ·) (cmpOf d).1 (cmpOf d).2
+      (cmpOf_bootCfg Hd) (cmpOf_auth Hd)) $$ Hreg Hm
+    with ⟨%c, -, -, -, -, -, Hms⟩
+  imodintro
+  iexists (fun i => iprop(∃ c : ClusterNames,
+    memberShareD (GF := etcdDistGF) c lease.Mode.none d (distPs d) (distCtxs d) boot i))
+  isplitr
+  · ipureintro
+    intro i m hm
+    unfold servers at hm
+    rw [List.getElem?_mapIdx] at hm
+    obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.1 hm
+    obtain ⟨hiσ, rfl⟩ := List.getElem?_eq_some_iff.1 hσ
+    have hi : i < d.members.length := Hσs.1 ▸ hiσ
+    have Hst := Hσs.2 (d.members[i], σs[i]) (List.mem_iff_getElem.mpr
+      ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
+    exact server.member_boot_dist d Hd boot Hbf Henv Hfips lease.Mode.none (nomatch ·) (fun _ h => nomatch h)
+      i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst (HEnv σs[i] (List.getElem_mem hiσ))
+      (Hbinlog σs[i] (List.getElem_mem hiσ))
+  · iapply (cls_bigSepL_idx (fun i => iprop(∃ c : ClusterNames,
+      memberShareD (GF := etcdDistGF) c lease.Mode.none d (distPs d) (distCtxs d) boot i))
+      d.members (servers d σs) hsl.symm)
+    iapply (BigSepL.bigSepL_mono (Φ := fun i _ =>
+      memberShareD (GF := etcdDistGF) c lease.Mode.none d (distPs d) (distCtxs d) boot i)
+      (fun {k x} _ => by iintro H; iexists c; iexact H)) $$ Hms
+
 /-- **`etcd_safe_nocrash` from the auth-off boot and the two auth classes' boots** (`etcdBootNC_of_split`, the
 skeleton's bridge and malformed case). -/
 theorem etcd_safe_nocrash_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = false))
