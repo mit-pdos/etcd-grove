@@ -279,6 +279,26 @@ before B4-R goes to the land queue.**
    entry: no axiom statement strengthens.
    **Durable take: PROPOSED (ledger "the durable take: `snapHeld` keeps `fileAtDur`").** Its contract-level before/after
    goes to 03 first. Gap 2's (ii)/(iii) is still pending with 03.
+   **Gap 2: (iii) chosen (03 #50 7438921548, Frans's approval; coordinator-E 7438553197: OK in principle, non-author
+   `axiom` review, the post must not claim `0 < length` unless it follows). Check 1 DONE (2026-12-05, read-only):
+   `0 < length` does NOT follow from `boltImage`, so (iii) as drafted would be false. STOPPED, reported.**
+   - `boltImage bs D` (`Spec/go_etcd_io/bbolt/Api.lean`) is `fileOK bs bs.length D`, whose first arm is
+     `size = 0 ∧ D = ∅`: `boltImage [] ∅` holds. `SaveDBFrom`'s pre (`∀ t, Φ (r0 ++ t) → boltImage t D`, `□ img id D`,
+     `img` universally quantified) admits `D = ∅` and an empty stream, and Go (`db.go`: `CreateTemp`, `io.Copy` of 0
+     bytes, `Fsync`, `Link`) then saves an empty file and succeeds. A post claiming `0 < length` is refuted there.
+   - It does follow from `boltImage bs D ∧ D ≠ ∅` (the second arm's `fileImage bs C ∧ C.metaOk`, and
+     `fileImage_nil_not`), and every server image is non-empty: `bkImgAny_not_fresh` (`dist/crash/BackendImage.lean`,
+     the `members` bucket); `srvImage`'s `imageRestAt` the same way.
+   - `fileHoldsMDur_crashC`, which the notes cite, does not exist: the snapshot directory's crash law gives
+     `fileHoldsMDur` (`backend.fileHoldsMDur_crash`, new meta `initMeta f`: `cut = none`, `xs = some [size]`, so a
+     settled form without positivity is what a crash gives too).
+   - **Proposal (iii′):** split `fileHoldsMDurC`. A new `fileHoldsMDurS i D` (bbolt `ApiCrash.lean`): `C` without
+     `0 < length` (`cut = none`, crash sizes known). Laws `fileHoldsMDurC ⊢ fileHoldsMDurS`, and
+     `fileHoldsMDurS i D ∗ ⌜D ≠ ∅⌝ ⊢ fileHoldsMDurC i D` (from a new pure bbolt law `boltImage_pos : boltImage bs D →
+     D ≠ ∅ → 0 < bs.length`, proved in `Api.lean` by `fileImage_nil_not`). `SaveDBFrom`'s strengthened post, through
+     `snapFileAt`'s saved arm, claims `fileHoldsMDurS` only. `snapHeldDur p D R'` carries `S`, and the consumer (the
+     `.renamed j` row, `bkRenRow`) upgrades to `C` with `D ≠ ∅` from its certificate (`IC Ds`'s `bkImgAny Ds`, or the
+     take's `□ img i D`). `Open.specC` is unchanged.
 4. Then step 4's crash instances: `renStep`'s lent instance (accessor opens `srvFilesLent`, adds the row's share,
    steps `stopped → renamed j`, mints with `nameCrash2_rename`), `recoverSnapshot`/`bootstrapBackend` passing `bm`/`Qr`/the
    fractions (`bootOkRK`'s tag), the certificate law as an explicit hypothesis (#50 7436498119).
