@@ -16271,3 +16271,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `issues/etcd-read-after-backend-close-panic.md`).
 - **Decision.** OK: coordinator-E, #85 7429684748, 2026-12-05, in this form (the pool built in the `Start` wrappers,
   not at `memberBuilt*_split`).
+
+## 2026-12-05 — `server.ServerStream.spec` takes the stream model's received message, not `stringValueSend` (#81 S-B for StringValue, helper s8v of grpc lead 8; decided, coordinator-E #81 7430971738)
+
+- **Spec.** `server.ServerStream.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/lib/grpcdriver/server__ServerStream.lean`),
+  the driver's `ServerStream` method. SpecPlan: no counterpart.
+- **Defect.** Its precondition names the first request as `stringValueSend r v`, the sender form `wrapperspb.String`
+  returns (its unknown fields `= slice.nil`), not as what the stream model gives a handler, `strmMsg.recv r v`. The two
+  agree only by the old model's text (`pbStringValueS.recv := stringValueSend`), so `serverStream_methodOk` had to unfold
+  the model; the restated stream model (`pbStringValueSU`, the switch's M1) receives an owned message whose unknown fields
+  are a slice holding `[]`, which does not give `stringValueSend` (SWITCH §2.5(d)).
+- **Evidence.** `ServerServesStream.serverStream_methodOk` (`isimp only [strmMsg, pbStringValueS] at Hr`, the one
+  consumer left unfolding a StringValue model after S-B); `stringValueSendU_fields` (`StringValueReplyCodec.lean`) is
+  the strongest reader view of the restated `recv`. The method's code reads only the request's `Value`
+  (`server.go`: `m.Value`), which the view gives.
+- **Change.** The precondition's `stringValueSend r v` becomes `(strmMsg (GF := GF)).recv r v`; the proof reads it
+  through `pbStringValueS_recv_view` (`StringValueIface.lean`, proved again for the restated model in
+  `StringValueIfaceU.lean`), and `serverStream_methodOk` passes the handler's `recv` through unchanged. Weaker
+  precondition for no caller other than that glue (the method's one caller); no other statement changes.
+- **Decision.** OK: coordinator-E, #81 7430971738, 2026-12-05.
