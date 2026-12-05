@@ -342,7 +342,11 @@ def irrWDeleteRange : SubW where
     (by have := length_le_lenSize c.key; simp only [delRangeReqSize] at hs; omega)
     (by have := length_le_lenSize c.rangeEnd; simp only [delRangeReqSize] at hs; omega)
 
-/-- `txn` (`etcdserverpb.TxnRequest`, field 6). -/
+/-- `txn` (`etcdserverpb.TxnRequest`, field 6).
+`marshals` here means "encodes and round-trips": its depth part is decode-only (protobuf-go's
+recursion limit is checked by `Unmarshal` alone; protobuf-go marshals a 10001-deep `TxnRequest`
+without error, `examples/axiomcx/txn-depth-marshal/`), so this instance has no `PbMarshalFailOk`
+(#37, 2026-12-04). -/
 def irrWTxn : SubW where
   C := TxnReqC
   size := txnReqSize
