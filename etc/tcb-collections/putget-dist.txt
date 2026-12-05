@@ -70,7 +70,6 @@ axiom pbPutRequestT_reg
 axiom pbPutResponseT_reg
 axiom pbRangeRequestT_reg
 axiom pbRangeResponseT_reg
-axiom pbutil.MustUnmarshalMessage.wp_proofIRR
 axiom probing.NewProber.wp_proof
 axiom promSrvMetrics
 axiom prometheus.CounterVec.WithLabelValues.wp_proof

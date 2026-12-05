@@ -73,7 +73,6 @@ axiom lease.Lease.expired.wp_proof
 axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
 axiom os.Getpagesize.wp_proof
-axiom pbutil.MustUnmarshalMessage.wp_proofIRR
 axiom probing.NewHandler.wp_proof
 axiom probing.NewProber.wp_proof
 axiom promSrvMetrics

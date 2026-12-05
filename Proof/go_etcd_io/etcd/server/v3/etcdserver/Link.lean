@@ -528,6 +528,7 @@ public import Proof.google_golang_org.protobuf.proto.MarshalPb
 public import Proof.google_golang_org.protobuf.proto.MarshalRole
 public import Proof.google_golang_org.protobuf.proto.MarshalUser
 public import Proof.google_golang_org.protobuf.proto.Size
+public import Proof.google_golang_org.protobuf.proto.UnmarshalIRR
 public import Proof.google_golang_org.protobuf.proto.UnmarshalLease
 public import Proof.google_golang_org.protobuf.proto.UnmarshalPb
 public import Proof.google_golang_org.protobuf.proto.UnmarshalRole
@@ -898,6 +899,7 @@ public import Proof.google_golang_org.protobuf.proto.ProtoWalSnapLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.File__SyncS
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked
 public import Spec.go_etcd_io.raft.v3.raftpb.ConfState__String
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__advertiseMatchesCluster
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootClusterImageR
@@ -1776,10 +1778,6 @@ theorem consistentIndex.wp_SetConsistentApplyingIndex :
 theorem config.ServerConfig.wp_ElectionTimeout :
     config.ServerConfig.ElectionTimeout.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.ElectionTimeout.wp_proof
-
-theorem pbutil.wp_MustUnmarshalMessage :
-    pbutil.MustUnmarshalMessage.spec (GF := GF) (hG := hG) :=
-  pbutil.MustUnmarshalMessage.wp_proof proto.wp_UnmarshalConfChange
 
 theorem membership.RaftCluster.wp_updateMembershipMetric :
     membership.RaftCluster.updateMembershipMetric.spec (GF := GF) (hG := hG) :=
@@ -3475,6 +3473,14 @@ theorem EtcdServer.wp_setAppliedIndex :
 theorem EtcdServer.wp_setTerm :
     EtcdServer.setTerm.spec (GF := GF) (hG := hG) :=
   EtcdServer.setTerm.wp_proof
+
+theorem proto.wp_UnmarshalIRR :
+    proto.UnmarshalIRR.spec (GF := GF) (hG := hG) :=
+  proto.UnmarshalIRR.wp_proof proto.wp_modelOfTyped InternalRaftRequest.wp_PbModelUnmarshalDec
+
+theorem pbutil.wp_MustUnmarshalMessage :
+    pbutil.MustUnmarshalMessage.spec (GF := GF) (hG := hG) :=
+  pbutil.MustUnmarshalMessage.wp_proof proto.wp_UnmarshalConfChange proto.wp_UnmarshalIRR
 
 theorem encoding.json.wp_Unmarshal [HasExt reflectExt] :
     encoding.json.Unmarshal.spec (GF := GF) (hG := hG) :=
