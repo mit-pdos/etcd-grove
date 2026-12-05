@@ -231,7 +231,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       isplitl [Hown]
       · iunfold leaseRevokedResp
         iexists hh, rv
-        iframe Hh Hrv Hown
+        iframe Hh Hrv Hown Hhpb
         isplitr
         · ipureintro; intro h; subst h; simp at Hrvl; omega
         iunfold srvRevLb
@@ -332,7 +332,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       isplitl [Hown]
       · iunfold leaseRevokedResp
         iexists hh, rv
-        iframe Hh Hrv Hown
+        iframe Hh Hrv Hown Hhpb
         isplitr
         · ipureintro; intro h; subst h; simp at Hrvl; omega
         iunfold srvRevLb

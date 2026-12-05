@@ -29,10 +29,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
-/-- **A `*pb.LeaseLeasesResponse`'s model, read off its content**: the header's model and the leases' `ID`s. -/
-def leaseLeasesRespToM (c : LeaseLeasesRespC) : LeaseLeasesRespM :=
-  ⟨optHdrM c.header, c.leases.map (·.id)⟩
-
 /-- **The encodings of a `*pb.LeaseLeasesResponse` holding `m`** (heap-free): `leaseLeasesRespEnc` of a
 content whose model is `m`, with valid unknown fields at every level and a header. -/
 def leaseLeasesRespRepEnc : LeaseLeasesRespM → List w8 → Prop :=
@@ -219,6 +215,40 @@ theorem pbLeaseLeasesResponseU_codecAt :
       iframe Hr
       ipureintro; exact ⟨rfl, hs⟩
     · ipureintro; trivial
+
+
+open Iris.ProofMode in
+/-- **Listed `LeaseStatus`es owned with no unknown fields are owned instances** (#81 (b), 2026-12-05: the
+`LeaseLeases` handler's listing, `leasesListIs`'s elements). -/
+theorem leaseStatusesOwnC_of_list : ∀ (ps : List Loc) (ids : List w64), ps.length = ids.length →
+    ([∗list] k ↦ p ∈ ps, ∃ (st : etcdserverpb.LeaseStatus) (id : w64),
+        ⌜ids[k]? = some id ∧ st.ID' = id ∧ st.unknownFields' = slice.nil⌝ ∗ p ↦ st) ⊢@{IProp GF}
+      [∗list] p;k ∈ ps;ids.map (fun id => (⟨id, []⟩ : LeaseStatusC)), leaseStatusOwnC p k
+  | [], [], _ => by
+    iintro -
+    simp only [List.map_nil]
+    iapply BigSepL2.bigSepL2_nil.2; itrivial
+  | [], _ :: _, h => by simp at h
+  | _ :: _, [], h => by simp at h
+  | p :: ps, id :: ids, h => by
+    have ih := leaseStatusesOwnC_of_list ps ids (by simpa using h)
+    iintro ⟨⟨%st, %id', %Hs, Hp⟩, Ht⟩
+    obtain ⟨Hi, Hid, Hu⟩ := Hs
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at Hi
+    subst Hi
+    subst Hid
+    ihave Hu' : st.unknownFields' ↦* ([] : List w8) $$ []
+    · rw [Hu]; iapply ownSlice_nil
+    icombine Hp Hu' as Hc
+    ihave Ho := leaseStatusOwnC_intro p st (DFrac.own 1) [] (ufWire_nil _) $$ Hc
+    have ih' : ([∗list] k ↦ q ∈ ps, ∃ (st' : etcdserverpb.LeaseStatus) (i : w64),
+        ⌜(st.ID' :: ids)[k + 1]? = some i ∧ st'.ID' = i ∧ st'.unknownFields' = slice.nil⌝ ∗ q ↦ st') ⊢@{IProp GF}
+        [∗list] p;k ∈ ps;ids.map (fun id => (⟨id, []⟩ : LeaseStatusC)), leaseStatusOwnC p k := by
+      simp only [List.getElem?_cons_succ]; exact ih
+    ihave Hts := ih' $$ Ht
+    simp only [List.map_cons]
+    iapply BigSepL2.bigSepL2_cons.2
+    iframe Ho Hts
 
 end defs
 

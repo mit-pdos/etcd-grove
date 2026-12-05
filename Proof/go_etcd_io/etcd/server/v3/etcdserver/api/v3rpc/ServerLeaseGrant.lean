@@ -82,7 +82,7 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
   · obtain ⟨rfl, hnn⟩ := He
     iunfold leaseGrantedResp at Hresp
     icases Hresp with ⟨%id, %ttl, %e, %i, %hh, %rv, #Hh, #Hrv, %Hrv0, #Hlb, Hown, #Hid', %Hid0,
-      #Httl, #He', #Hgr⟩
+      #Httl, #He', #Hhpb, #Hrpb, #Hgr⟩
     iunfold txn.respHdrOwn at Hown
     icases Hown with ⟨%h', #Hh', %Hnn', %c, %mm, %t, %l, Hc, Hm, Ht, Hl⟩
     icombine Hh Hh' gives %Hhh
@@ -95,7 +95,7 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
       isplitl
       · iunfold leaseHdrAns
         iexists hh, rv
-        iframe Hh Hrv Hlb
+        iframe Hh Hrv Hlb Hhpb
         isplitl
         · iunfold hdrW
           isplitr
@@ -103,6 +103,7 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
           iexists c, mm, t, l
           iframe Hc Hm Ht Hl
         ipureintro; exact Hrv0
+      iframe Hrpb
       iunfold leaseGrantFields
       iexists id, ttl, e
       iframe Hid' Httl He'
