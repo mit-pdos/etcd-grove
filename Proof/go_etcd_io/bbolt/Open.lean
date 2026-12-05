@@ -2276,11 +2276,11 @@ private theorem openFileDbC_shared
   wp_apply hCS d b (W64 0x42) perm R j dq h none 1 qc _ hfl hcr htr hb hnd ⟨rfl, i, hi⟩
     $$ [Hp Hperm Hoau]
     as %f %err ⟨Hp, Hperm, %oc, HQ, Ho, -, Hr⟩
-  · dsimp only [crOwn]
+  · dsimp only [osCrOwn]
     iframe; iframe #
   cases oc with
   | some xsi =>
-    dsimp only [crOutO]
+    dsimp only [osCrOutO]
     iexfalso; iexact Ho
   | none =>
   iapply HΦ

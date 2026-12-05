@@ -35,19 +35,19 @@ private theorem os.OpenFile.wp_noneCreateSnc (d b : GoString) (flag : w64) (perm
     (j : Ino) (dq : DFrac) (h : NamesH) (r qc : Qp) (Q : Option (Nat × Nat × Ino) → IProp GF)
     (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat) (hcr : (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1)
     (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0)
-    (hb : NameOk b) (hnd : ∀ J, h.cur !! b ≠ some (.dir J)) (hq : crSplit h b none r) :
+    (hb : NameOk b) (hnd : ∀ J, h.cur !! b ≠ some (.dir J)) (hq : osCrSplit h b none r) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      crOwn j b h none ∗
+      osCrOwn j b h none ∗
       osAUnc (osNames j (.only [b]) (DFrac.own r) h) (crOut j b h (DFrac.own r)) Q }}
     (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, Q o ∗ crOutO j b h none o ∗ crMeta o ∗
+      ∃ o, Q o ∗ osCrOutO j b h none o ∗ crMeta o ∗
         ((∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
          ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err) }} := by
   obtain ⟨rfl, i0, hi0⟩ := hq
-  dsimp only [crOwn]
+  dsimp only [osCrOwn]
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, #Hlb, Hau⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
@@ -105,7 +105,7 @@ private theorem os.OpenFile.wp_noneCreateSnc (d b : GoString) (flag : w64) (perm
           wp_for_post
           iapply HΦ
           iframe
-          dsimp only [crOutO, crMeta]
+          dsimp only [osCrOutO, crMeta]
           iframe
           isplitl []
           · iempintro
@@ -133,7 +133,7 @@ private theorem os.OpenFile.wp_noneCreateSnc (d b : GoString) (flag : w64) (perm
         imodintro
         iapply HΦ
         iframe
-        dsimp only [crOutO, crMeta]
+        dsimp only [osCrOutO, crMeta]
         iframe
         ileft
         iexists fd, i
@@ -183,7 +183,7 @@ private theorem os.OpenFile.wp_noneCreateSnc (d b : GoString) (flag : w64) (perm
         wp_for_post
         iapply HΦ
         iframe
-        dsimp only [crOutO, crMeta]
+        dsimp only [osCrOutO, crMeta]
         iframe
         isplitl []
         · iempintro
@@ -198,7 +198,7 @@ theorem os.OpenFile.wp_proofCreateSnc : os.OpenFile.specCreateSnc (GF := GF) (hG
   intro d b flag perm R j dq h qo r qc Q hfl hcr htr hb hnd hq
   rcases qo with _ | q
   · exact os.OpenFile.wp_noneCreateSnc d b flag perm R j dq h r qc Q hfl hcr htr hb hnd hq
-  dsimp only [crOwn, crOutO, crSplit] at hq ⊢
+  dsimp only [osCrOwn, osCrOutO, osCrSplit] at hq ⊢
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hn, Hau⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
@@ -502,13 +502,13 @@ private abbrev os.OpenFile.tripleOldCreateS : Prop :=
     (Q : Option (Nat × Nat × Ino) → IProp GF),
   OpenFlagsOk (flag ||| W64 0x80000).toNat → (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1 →
   (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0 →
-  NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) → crSplit h b qo r →
+  NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) → osCrSplit h b qo r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      crOwn j b h qo ∗
+      osCrOwn j b h qo ∗
       osAU (osNames j (.only [b]) (DFrac.own r) h) (crOut j b h (DFrac.own r)) Q }}
     (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, Q o ∗ crOutO j b h qo o ∗ crMeta o ∗
+      ∃ o, Q o ∗ osCrOutO j b h qo o ∗ crMeta o ∗
         ((∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
@@ -522,13 +522,13 @@ private abbrev os.OpenFile.tripleNECreateS : Prop :=
   Sio.path (child d b) ∧ PathFits (child d b) →
   OpenFlagsOk (flag ||| W64 0x80000).toNat → (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1 →
   (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0 →
-  NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) → crSplit h b qo r →
+  NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) → osCrSplit h b qo r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      crOwn j b h qo ∗
+      osCrOwn j b h qo ∗
       osAU (osNames j (.only [b]) (DFrac.own r) h) (crOut j b h (DFrac.own r)) Q }}
     (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, Q o ∗ crOutO j b h qo o ∗ crMeta o ∗
+      ∃ o, Q o ∗ osCrOutO j b h qo o ∗ crMeta o ∗
         ∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
           os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
           osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000)) }}
@@ -547,18 +547,18 @@ private theorem os.OpenFile.wp_noneNECreateS (Sio : IoSet) [FsStepSat (NoIoErr S
     (hS : Sio.path (child d b) ∧ PathFits (child d b))
     (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat) (hcr : (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1)
     (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0)
-    (hb : NameOk b) (hnd : ∀ J, h.cur !! b ≠ some (.dir J)) (hq : crSplit h b none r) :
+    (hb : NameOk b) (hnd : ∀ J, h.cur !! b ≠ some (.dir J)) (hq : osCrSplit h b none r) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      crOwn j b h none ∗
+      osCrOwn j b h none ∗
       osAU (osNames j (.only [b]) (DFrac.own r) h) (crOut j b h (DFrac.own r)) Q }}
     (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, Q o ∗ crOutO j b h none o ∗ crMeta o ∗
+      ∃ o, Q o ∗ osCrOutO j b h none o ∗ crMeta o ∗
         ∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
           os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
           osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000)) }} := by
   obtain ⟨rfl, i0, hi0⟩ := hq
-  dsimp only [crOwn]
+  dsimp only [osCrOwn]
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, #Hlb, Hau⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
@@ -618,7 +618,7 @@ private theorem os.OpenFile.wp_noneNECreateS (Sio : IoSet) [FsStepSat (NoIoErr S
         imodintro
         iapply HΦ
         iframe
-        dsimp only [crOutO, crMeta]
+        dsimp only [osCrOutO, crMeta]
         iframe
         try iexists fd, i
         iframe
@@ -654,7 +654,7 @@ private theorem os.OpenFile.wp_NECreateS : os.OpenFile.tripleNECreateS (GF := GF
   intro Sio _ _ d b flag perm R j dq h qo r qc Q hS hfl hcr htr hb hnd hq
   rcases qo with _ | q
   · exact os.OpenFile.wp_noneNECreateS Sio d b flag perm R j dq h r qc Q hS hfl hcr htr hb hnd hq
-  dsimp only [crOwn, crOutO, crSplit] at hq ⊢
+  dsimp only [osCrOwn, osCrOutO, osCrSplit] at hq ⊢
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hn, Hau⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
