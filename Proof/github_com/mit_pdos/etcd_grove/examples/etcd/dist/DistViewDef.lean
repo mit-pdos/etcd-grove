@@ -1,0 +1,56 @@
+/- Lean-first (no Rocq counterpart).
+
+**The cluster's view** (`DistView`; trusted text, moved from `S2Interim.lean` unchanged, #84 part 2 AO3): below the
+auth-on table's entries (`SvcOnDefs.lean`), which are written over it and which `S2Interim.lean`'s table imports.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
+
+@[expose] public section
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+
+open Iris Iris.BI Iris.ProofMode Net
+
+/-! ## The view (O1, option B: `notes/etcd-dist-plan.md` §18.3) -/
+
+/-- **What a client's statements read of the cluster** (O1, option B, `notes/etcd-dist-plan.md` §18.3): a
+Lean value the deployment's start chooses before any machine runs, never stored in ghost state, so no
+member publishes anything and nothing about it changes across a restart.
+
+* `kv`: the cluster's KV names (`ClusterNames.γk`, `clusterAllocN`'s). Every incarnation of every member
+  has KV names `kvCongr` to them (a first start's by `memberBoot_of_slice`, a restart's by
+  `restartNames`), and `Serve_dist` serves the table at `Γ` only for such a member.
+* `ls mid`: member `mid`'s lessor history name. `Serve_dist` serves the table at `Γ` only for a member whose
+  lessor is at `Γ.ls mid` (`memberUpL`/`memberUpOnL`, F7 step 3, 2026-11-26: `NewServer_dist` takes the name from
+  the start, P-L1); the lease contracts read it. The starts that allocate no lessor slot set it to a constant
+  (`ClusterNames.lsNone`).
+* `auth`: the cluster's auth mode. `etcdSvc` has etcd's KV entries (never refusing: a write is sent at
+  most once) for `auth = false` only (interim, until nomode N4); `Serve_dist` serves a member whose auth mode
+  is the view's (`memberUpL` with auth off, `memberUpOnL` with auth on).
+* `au mid`: member `mid`'s auth names (F7, 2026-11-26, the approved design's P-A1, `notes/etcd-dist-f7.md`).
+  No axiom reads it yet: the auth-on drafts (`AuthViewDist.lean`) read it, sound because `Serve_dist` requires
+  the member's auth store at `Γ.au mid` with auth on (`memberUpOnL`, F7 step 3, 2026-11-26; the review
+  `notes/axiom-review/f7-a.md`); the starts without auth names set it to a constant (`ofKV`, `auNone`). -/
+structure DistView [GooseExts] where
+  kv : KVNames
+  ls : w64 → GName
+  auth : Bool
+  au : w64 → EtcdGrove.auth.AuthNames
+
+/-- **The auth-off view at the KV names `γk`**, its lessor names a constant until P-L1 and its auth names a
+constant until P-A1's start (no contract reads either yet): a start's view (`ClusterNames.view`). -/
+def DistView.ofKV [GooseExts] (γk : KVNames) : DistView :=
+  ⟨γk, fun _ => 0, false, fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩⟩
+
+
+end etcd_dist
+end EtcdGrove
+end Perennial

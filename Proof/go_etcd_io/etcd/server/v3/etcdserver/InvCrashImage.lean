@@ -367,6 +367,8 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
+      membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
       clusterVerLogOk L ∧
       -- (A-1, 2026-11-28) as `bootstrapRestartContract`'s: `bootOkR` asserts it
       (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
@@ -437,6 +439,8 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
+      membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
       clusterVerLogOk Ls ∧
       -- (A-1, 2026-11-28) as case 1's, at the snapshot file's index `j` (`bootOkR`'s)
       (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
