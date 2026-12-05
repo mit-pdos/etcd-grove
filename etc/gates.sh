@@ -473,7 +473,10 @@ models/internal/tpdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/intern
 # the log/slog model (models/log/slog): the same tests against Go's log/slog and the model (an
 # overlay: goroot.py), with equal transcripts
 models/internal/slogdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/internal/slogdifftest/run.sh'
-if [ $nm = 0 ]; then echo "models: ok"; else echo "models: FAILED"; cat "$tmp/nmsteps.log"; grep -n -E "^(FAIL|---)|FAIL[: ]|panic:|timed out|differs|out of date|not checked|names the|is not|error" "$tmp/nm.log" | head -40; tail -20 "$tmp/nm.log"; fail=1; fi
+# on a failure, also each failing Go test's own message (the indented lines after `--- FAIL`), which
+# the summary grep drops: the 2026-12-04 `jsongenrand` failures were a Go build-cache file deleted
+# mid-build ("cannot open file …-d"), visible only there (/shared/tmp/zeldovich-coordinator/jgr-flake)
+if [ $nm = 0 ]; then echo "models: ok"; else echo "models: FAILED"; cat "$tmp/nmsteps.log"; grep -n -E "^(FAIL|---)|FAIL[: ]|panic:|timed out|differs|out of date|not checked|names the|is not|error" "$tmp/nm.log" | head -40; grep -A8 -E '^[[:space:]]*--- FAIL' "$tmp/nm.log" | head -80; tail -20 "$tmp/nm.log"; fail=1; fi
 # clients on machines of their own (examples/lib/remote, notes/remote-port-plan.md): the library's and
 # its counter instance's tests over real sockets (fault proxy, the four commands as processes, a
 # double-apply control), and lintest's per-client driver; and scw's (the self-checking workloads'

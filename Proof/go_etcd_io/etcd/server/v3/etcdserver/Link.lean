@@ -1797,6 +1797,10 @@ theorem membership.RaftCluster.wp_RemoveMember :
     membership.RaftCluster.RemoveMember.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.RemoveMember.wp_proof membership.RaftCluster.wp_updateMembershipMetric types.ID.wp_String_ptr zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Strings zap.wp_Bool
 
+theorem membership.Member.wp_JSONModelMarshalPtr :
+    membership.Member.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
+  membership.Member.JSONModelMarshalPtr.wp_proof membership.wp_jenc_Member
+
 theorem storage.BackendHooks.wp_SetConfState :
     storage.BackendHooks.SetConfState.spec (GF := GF) (hG := hG) :=
   storage.BackendHooks.SetConfState.wp_proof proto.wp_CloneConfState
@@ -1912,10 +1916,6 @@ theorem etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr :
 theorem membership.Member.wp_CloneVals :
     membership.Member.Clone.specVals (GF := GF) (hG := hG) :=
   membership.Member.Clone.wp_proofVals
-
-theorem membership.Member.wp_JSONModelMarshalPtr :
-    membership.Member.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
-  membership.Member.JSONModelMarshalPtr.wp_proof membership.wp_jenc_Member
 
 theorem membership.Member.wp_JSONModelScan :
     membership.Member.JSONModelScan.spec (GF := GF) (hG := hG) :=
@@ -3484,13 +3484,17 @@ theorem membership.RaftCluster.wp_ValidateConfigurationChange [HasExt reflectExt
     membership.RaftCluster.ValidateConfigurationChange.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.ValidateConfigurationChange.wp_proof encoding.json.wp_Unmarshal raftpb.ConfChange.wp_GetNodeId raftpb.ConfChange.wp_GetType
 
-theorem schema.membershipBackend.wp_MustSaveMemberToBackend :
-    schema.membershipBackend.MustSaveMemberToBackend.spec (GF := GF) (hG := hG) :=
-  schema.membershipBackend.MustSaveMemberToBackend.wp_proof
-
 theorem schema.wp_BackendMemberKey :
     schema.BackendMemberKey.spec (GF := GF) (hG := hG) :=
   schema.BackendMemberKey.wp_proof types.ID.wp_String_ptr
+
+theorem encoding.json.wp_MarshalMemberPtr :
+    encoding.json.MarshalMemberPtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.MarshalMemberPtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp membership.Member.wp_JSONModelMarshalPtr
+
+theorem schema.membershipBackend.wp_MustSaveMemberToBackend :
+    schema.membershipBackend.MustSaveMemberToBackend.spec (GF := GF) (hG := hG) :=
+  schema.membershipBackend.MustSaveMemberToBackend.wp_proof schema.wp_BackendMemberKey encoding.json.wp_MarshalMemberPtr backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
 theorem schema.membershipBackend.wp_MustDeleteMemberFromBackend :
     schema.membershipBackend.MustDeleteMemberFromBackend.spec (GF := GF) (hG := hG) :=
@@ -3867,10 +3871,6 @@ theorem wp_walMetaAppendVarint :
 theorem wp_marshalWALMetadata :
     marshalWALMetadata.spec (GF := GF) (hG := hG) :=
   marshalWALMetadata.wp_proof wp_walMetaAppendVarint
-
-theorem encoding.json.wp_MarshalMemberPtr :
-    encoding.json.MarshalMemberPtr.spec (GF := GF) (hG := hG) :=
-  encoding.json.MarshalMemberPtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp membership.Member.wp_JSONModelMarshalPtr
 
 theorem bootstrappedWAL.wp_MemoryStorageFresh :
     bootstrappedWAL.MemoryStorage.specFresh (GF := GF) (hG := hG) :=

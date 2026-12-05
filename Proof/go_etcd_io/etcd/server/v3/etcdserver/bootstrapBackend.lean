@@ -1479,7 +1479,7 @@ theorem bootstrapBackend.wp_proofRestartT
     bootstrapBackend.specRestartT (GF := GF) (hG := hG) := by
   intro γd img Rm
   exact bootstrapBackend.wp_proofRestartAt false walFilesRT
-    (fun dd => snapDirInvH (config.snapDirOf dd) γd img Rm) (snapSaved γd)
+    (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
     hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hExH
     (hRS γd img Rm) hSize hSIU hHB hI64 hStr hVal hErr hZE hClose
 
