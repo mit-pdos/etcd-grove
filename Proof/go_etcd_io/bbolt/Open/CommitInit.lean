@@ -15,6 +15,7 @@ module
 public import Proof.go_etcd_io.bbolt.Open.Commit
 public import Proof.go_etcd_io.bbolt.Inv.BFileInit
 public import Proof.os.OpenFileTruncLemmas
+public import Spec.os.OpenFileS
 import all Spec.go_etcd_io.bbolt.Api
 import all Spec.go_etcd_io.bbolt.ApiCrash
 
@@ -139,6 +140,85 @@ theorem open_alloc_init (N : Namespace) (path : GoString) (i : Ino) (E : CoPset)
   iframe Hcv2; iframe Hh
 
 end commit
+
+section au
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
+variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics] [os.Assumptions]
+
+/-- **What `Open` holds after `os.OpenFile`'s update over an absent name committed** (the outcome
+`o`): nothing after an outcome without a create (an error: the caller's update dropped); after the
+create of the inode `i`, the created file in its crash invariant at phase `init` (`bFileI`), the
+database's names at `initC`, the client's half of the empty data and the caller's `Q γ i`. -/
+def openCreated (N : Namespace) (path : GoString) (D : Data) (Q : BoltName → Ino → IProp GF) :
+    Option (Nat × Nat × Ino) → IProp GF
+  | none => iprop(True)
+  | some (_, _, i) => iprop(∃ (B : BNs) (c : CsN), ⌜c.gc = B.bq ∧ c.N = crashN N ∧ D = ∅⌝ ∗
+      bCsInv (GF := GF) { path := path, ino := i, cs := some c } ∗ cnReg B (some c.cg) ∗
+      bFileI { path := path, ino := i, cs := some c } c newMeta [] ∗
+      openNames B initC ∗ boltStateDef B (1 : Qp).half (treeData initC) ∗ Q ⟨mkGs B, N⟩ i)
+
+theorem osAuMask_diff_sub (N : Namespace) : osAuMask \ (↑N : CoPset) ⊆ osAuMask :=
+  fun x hx => (CoPset.in_diff.1 hx).1
+
+/-- **The caller's update over an absent name, as `os.OpenFile.specCreateS`'s** (see the file
+header): the share `r` of the claim on `b` goes to `os.OpenFile`'s step; at the create, the caller's
+update commits with the new file's crash record (`open_alloc_init`, from the new file's `OsMeta`), the
+claim as `crOut` leaves it; at an outcome without a create, it aborts and is dropped. -/
+theorem open_au_create (N : Namespace) (path : GoString) (j : Ino) (b : GoString) (h : NamesH)
+    (r : Qp) (D : Data) (Q : BoltName → Ino → IProp GF) (hfs : FsNoErr) :
+    ⧖ initC.txid ∗
+      AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ ⌜D = ∅⌝ }> @ osAuMask \ ↑N, ∅
+        <{ ∀∀ (γ : BoltName) (oc : Option (Nat × Nat × Ino)) (i : Ino), ⌜γ.ns = N ∧ crIno b h oc i⌝ ∗
+             crOut j b h (DFrac.own r) oc ∗ boltCrashRec γ i D D, COMM Q γ i }> ⊢
+    osAU (osNames j (.only [b]) (DFrac.own r) h)
+      (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) (openCreated N path D Q) := by
+  refine (BI.sep_mono_right (atomic_update_mask_weaken (osAuMask_diff_sub N))).trans ?_
+  unfold osAU
+  refine tac_aupd_intro .rfl (by iintro #H; imodintro; iexact H) ?_
+  iintro ⟨#Hrc, Hau⟩
+  ihave Hacc := aupd_aacc $$ Hau
+  unfold atomic_acc
+  imod Hacc with Hacc
+  try isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
+  icases Hacc with ⟨⟨Hn, %hD⟩, Hcl⟩
+  imodintro
+  try isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iframe Hn
+  isplit
+  · iintro Hn
+    icases Hcl with ⟨Hab, -⟩
+    iapply Hab
+    iframe Hn
+    ipureintro; exact hD
+  · iintro %o Hβ
+    cases o with
+    | none =>
+      dsimp only [crOut, crMeta, openCreated]
+      icases Hβ with ⟨Hn, -⟩
+      icases Hcl with ⟨Hab, -⟩
+      imod Hab $$ [Hn] with -
+      · iframe Hn; ipureintro; exact hD
+      imodintro; itrivial
+    | some xsi =>
+      obtain ⟨x, s, i⟩ := xsi
+      dsimp only [crMeta, openCreated]
+      icases Hβ with ⟨Ho, Hm⟩
+      imod open_alloc_init N path i ∅ hfs $$ Hrc Hm with ⟨%B, %c, %Hc, #Hci, #Hreg, Hfi, Hnames, Hst, Hrec⟩
+      icases Hcl with ⟨-, Hco⟩
+      try isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hco
+      subst hD
+      imod Hco $$ %(⟨mkGs B, N⟩ : BoltName) %(some (x, s, i)) %i [Ho Hrec] with HQ
+      · iframe Ho Hrec
+        ipureintro; exact ⟨rfl, rfl⟩
+      imodintro
+      iexists B, c
+      iframe Hci Hreg Hfi Hnames Hst HQ
+      ipureintro; exact ⟨Hc.1, Hc.2, rfl⟩
+
+end au
 
 end bbolt
 end EtcdGrove
