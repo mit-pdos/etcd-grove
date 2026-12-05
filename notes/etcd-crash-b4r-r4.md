@@ -227,6 +227,13 @@ before B4-R goes to the land queue.**
    `.renamed j`/`.open1 j` need the old backend's payload (its exclusive counters) out of `cmtInvKc`'s stopped side,
    which nothing allows without `crashed`; proposed a taken side and `bkRecAt_take` (backend package) with a closed
    witness from `Close`'s crash-mode post.
+   **Take side OK'd (#50 7438323290), then STOPPED again (2026-12-05, ledger "the take side and the snapshot file's
+   settled form: two gaps"):** (gap 1) a closed witness from `Close` is about the code's backend `γo`, and nothing ties
+   `γo` to the backend `bkRecAt`'s existential `recInv` forwards to, nor refutes `recInv`'s first arm: candidates (T1)
+   the mode reaches `Close`'s caller and the take is over `cmtInvKc γ` itself, (T2) the link minted at the handoff;
+   (gap 2, check (b)) the snapshot directory keeps `fileHoldsMDur` (not the settled `C` form) and `snapDir_take` drops
+   even that. Check (a): `Dl Dn` are binders (pinned only by `srvKBWF … B.Dn`'s floor). Merged `b4r-item5` (`19a6539085`,
+   clean). Nothing of the take applied.
 4. Then step 4's crash instances: `renStep`'s lent instance (accessor opens `srvFilesLent`, adds the row's share,
    steps `stopped → renamed j`, mints with `nameCrash2_rename`), `recoverSnapshot`/`bootstrapBackend` passing `bm`/`Qr`/the
    fractions (`bootOkRK`'s tag), the certificate law as an explicit hypothesis (#50 7436498119).

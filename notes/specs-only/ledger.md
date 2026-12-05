@@ -17309,3 +17309,42 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `walFilesFactsC`; its metadata conjunct is `h.md`'s; the rest, `sized`/`walEntsSized`, `walHistH … true` has), not
   `walFilesFactsC` whole. No producer of `.handle` exists yet; `walHandleK_crash` is proved over it.
 - **Decision.** OK 94365971 #50 7437780657; etcd-grove-03's OK on the definition pending.
+
+## 2026-12-05 — the take side and the snapshot file's settled form: two gaps found before any text (B4-R R4 point 3, step 3; take side OK'd, etcd-grove-03 #50 7438323290; STOPPED for a decision, nothing applied)
+
+- **Spec (defs, proposed).** `cmtInvKc`, `cmtBodyK`, `bClosedM`, `stopOutM`, `recTok` (`storage/backend/InvBackend.lean`,
+  `InvStop.lean`), a new `bkRecAt_take`; `srvBkRowT`/`srvBkRowP` `.renamed j`/`.open1 j` (`InvCrashImage.lean`).
+- **Gap 1: a closed witness from `Close` cannot be tied to the row's record.** `bkRecAt i0 D KB IC gic γt P W Pk` is
+  `∃ γd gh, recInv γd …`; its forward arm reaches `cmtInvKc γ' …` at some `γ'` with `γ'.db = γd`. `Close` runs on the
+  code's backend `γo` (`RecoverSnapshotBackend`'s `isBackend γo …`, whose mode is existential: `∃ md, cmtInvM γo … md ∗
+  bModeTag γo md.tagOf`). Any witness `Close` can give is about `γo` (e.g. a persistent `recClosed γo`), and nothing
+  says `γo = γ'`, nor refutes `recInv`'s first arm (`dbCrashKeep γd i0 D D ∗ KB D D`) from a fact about `γo`. The tag
+  (`(t, gk, gic)`), `bModeGic` and `γt` do not identify a backend (all caller-chosen or shared). So `bkRecAt_take` as
+  OK'd is not provable from `Close`'s post, whatever the witness. (The witness itself is easy: the record token as a
+  `dghostVar gk` of `Bool`, half kept in the stopped arm, half handed out by `stopOutM`, both flipped to a discarded
+  `true` at `Close`'s commit; then `recClosed γ` refutes the running and stopped-unclosed arms.)
+  Candidates:
+  - **(T1) the old backend's mode reaches `Close`'s caller.** The crash-mode open's post (`newPostKM`, through
+    `OpenBackend.spec`/`bootstrapBackend`'s and `RecoverSnapshotBackend`'s pre) states `cmtInvM γ P (W γ) (Pk γ) md` at
+    the caller's `md`; `Close`'s crash post gives `recClosed γ`; the take is over the commit invariant itself,
+    `cmtKc_take : cmtInvKc γ P W Pk i0 KB IC gic γt ∗ recClosed γ ∗ token γt ∗ notCrashed ={E}=∗ notCrashed ∗ ∃ Dl Dn,
+    dbFileDurC i0 Dn ∗ KB Dl Dn` (no `bkRecAt`); the row from `.open0` on holds that `cmtInvKc` (a `SrvRowsB` field for
+    `γ`, filled by a ghost step after the open returns), and `RecoverSnapshotBackend` hands `Close`'s witness to the
+    caller's `renStep` (`rsbRecPreM`'s `renStep` under `recClosed γo -∗`). Wide: four storage specs, `bootOkRK`'s
+    content if the open's post changes there.
+  - **(T2) the link at the handoff.** `newFileM`'s update commits `∀ γd gh` instead of `bkRecAt`'s existentials (the row
+    binds them), the handoff leaves a persistent `recLinked gh γ` (the forward arm's token as a discarded `dghostVar gh
+    γ`), the crash-mode open's post gives it, and `Close`'s post `recClosed γ`. Also wide (newFileM, the open's posts).
+- **Gap 2: no source for the snapshot file's `fileHoldsMDurC is Ds`.** (etcd-grove-03's check (b).) The snapshot
+  directory's row keeps a saved index's file as `fileAtDur` (`snapFileAt`, `fileAtCrashF … durNamed`: `fileHoldsMDur i
+  D`, bytes and name durable), but not the settled `fileHoldsMDurC` (also `m.cut = none` and the crash sizes known).
+  `snapDir_take` hands out only `snapHeld` (`fileAtDur_fileAt`: the plain `fileAt`), dropping durability; and nothing
+  in a running generation turns `fileHoldsMDur` into `fileHoldsMDurC` (its only producers are bbolt's crash-mode
+  `Close` and the crash laws). Missing: (i) a durable take (`snapHeld` keeping `fileAtDur`, or a durable twin of the
+  token), and (ii) either a law `fileHoldsMDur ⊢ fileHoldsMDurC` after `SaveDBFrom`'s sync (a file-extension fact: the
+  sync leaves no cut and known crash sizes?) or the crash-mode open (`Open.specC`) taking `fileHoldsMDur`.
+- **Check (a), `Dl = Dn = B.Dn`:** does not hold syntactically. `Close`'s final commit (`CreateMetaBucket`'s batch,
+  point 4) steps the payload by `kbStepI`, so the take gives `KB Dl Dn` at unknown `Dl Dn`; the only pin is
+  `srvKBWF … B.Dn Dl Dn`'s floor (`metaIdxOf B.Dn ≤` both indices, the counters bounded by `B.Dn`'s). So `.renamed j`
+  binds `∃ Dl Dn` with `fileHoldsMDurC i0 Dn ∗ KB Dl Dn` (`KB := srvKBWF … B.Dn`).
+- **Nothing applied.**
