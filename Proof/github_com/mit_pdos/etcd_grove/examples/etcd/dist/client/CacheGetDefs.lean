@@ -150,6 +150,44 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
+/-- **A Get's `ioOk`**: the boxing fact (`putFact` is `True` for a non-Put). -/
+theorem ioOk_get (γkm : client.KMNames) (x : VIn kvAll) {k : GoString} (hx : decIn x.1 = some (.get k))
+    (y : Output) : ⊢ (cacheS (GF := GF) γkm).ioOk (boxIn x.1) (boxOut y) := by
+  unfold cacheS
+  simp only
+  iexists x.1, y
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl, x.gen.1⟩
+  unfold putFact
+  rw [hx]
+  simp only
+  itrivial
+
+/-- `pendH_attempt` with its update at the heap's instances (a proof's `WP` eliminates it). -/
+theorem pendH_attemptW (γ : PendHNames) (L : List (Nat × Nat)) (c j : Nat) (x : Input) (E : CoPset)
+    (hE : ↑slotsN ⊆ E) :
+    ⊢ slotsCtx (GF := GF) γ L -∗ slotTok γ c j ={E}=∗ slotUsed γ c j x ∗ attempted γ x :=
+  pendH_attempt γ L c j x E hE
+
+/-- **A lower bound of the KV's changes is short** (the store's revision fits a signed word: `kvGood`). -/
+theorem pendH_lb_len (γkm : client.KMNames) (γ : PendHNames) (l : List (List mvcc.Change)) :
+    ⊢ pendCtxH (GF := GF) γkm γ -∗ monoListLbOwn γkm.ch l ={⊤}=∗ ⌜l.length < 2 ^ 63⌝ := by
+  iintro #Hinv #Hl
+  iunfold pendCtxH at Hinv
+  iinv Hinv with Hi Hclose
+  try (exact pendHCtxN_top)
+  imod bodyH_open γkm γ $$ Hi with ⟨%c, Hv, Hσ, Hch, Hm, Hrs, %Hok, #Hp, Hlist⟩
+  ihave %Hpre := mono_list_auth_lb_valid γkm.ch 1 c.σ.changes l $$ Hch Hl
+  imod Hclose $$ [Hv Hσ Hch Hm Hrs Hlist] with -
+  · iapply bodyH_close γkm γ c.h c.s c.σ c.M c.nx c.rs Hok c.σ.changes c.σ.rev rfl rfl
+    iframe Hv Hσ Hch Hm Hrs Hp Hlist
+  imodintro
+  ipureintro
+  have h1 : c.σ.rev < 2 ^ 63 := Hok.2.2.2.1.1
+  have h2 := Hok.2.2.2.2.2.1.rev
+  have h3 := Hpre.2.length_le
+  omega
+
 /-- **A failed cache read commits** lintest's update with the failed read's output (see the file
 header). -/
 theorem pendH_readErr (γkm : client.KMNames) (γ : PendHNames) (x : VIn kvAll)
