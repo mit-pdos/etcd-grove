@@ -482,23 +482,15 @@ theorem wp_handleDecisionRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) 
     wp_apply wp_fork $$ [Hdone]
     · wp_pures
       wp_apply wp_with_defer as %defer Hdefer
-      imod ptDecs_share ⊤ _ _ ?st $$ «$a1» with #«$a1»
-      case st => exact stateOk_zero _
+      ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src $$ []
+      · iPkgInit
+      imod pbDecisionsT_send_intro _ _ sps ds ?lit $$ [$Hpkg $«$a1» $Hsps $Hspsr] with #Hsend
+      case lit => exact ⟨rfl, rfl⟩
       rw [Hprc]
       wp_auto
       have Hr : 1 ≤ sint.nat n + 1 ∧ sint.nat n + 1 ≤ nS := by word
       wp_apply wp_InformDecision γ (sint.nat n + 1) lc cc ctx _ _ ds $$ [] as %o %e -
       · iframe #
-        isplitr
-        · unfold decsSend
-          isplitr
-          · ipureintro; intro d hd; exact ⟨(Hdsok d hd).1, (Hdsok d hd).2.1⟩
-          isplitr
-          · iPkgInit
-          unfold repDecs
-          iexists _, sps
-          iframe #
-          ipureintro; rfl
         isplitr
         · ipureintro
           simpa [EtcdGrove.grpcMsgMax] using

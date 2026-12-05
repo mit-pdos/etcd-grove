@@ -315,6 +315,27 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-! ### Every `send` is persistent (a sender's message is frozen) -/
+
+instance pbProposerMessageTU_send_persistent (l : Loc) (m : PM) :
+    Persistent ((pbProposerMessageTU (GF := GF)).send l m) := by
+  rw [pbProposerMessageTU_send]; infer_instance
+instance pbDecideRequestTU_send_persistent (l : Loc) (ids : List GoString) :
+    Persistent ((pbDecideRequestTU (GF := GF)).send l ids) := by
+  rw [pbDecideRequestTU_send]; infer_instance
+instance pbDecisionsTU_send_persistent (l : Loc) (ds : List DSlot) :
+    Persistent ((pbDecisionsTU (GF := GF)).send l ds) := by
+  rw [pbDecisionsTU_send]; infer_instance
+instance pbRecorderResponseTU_send_persistent (l : Loc) (r : RR) :
+    Persistent ((pbRecorderResponseTU (GF := GF)).send l r) := by
+  rw [pbRecorderResponseTU_send]; unfold rrSendU; rw [pbQpRrC_roC]; infer_instance
+instance pbDecideResponseTU_send_persistent (l : Loc) (bs : List Batch) :
+    Persistent ((pbDecideResponseTU (GF := GF)).send l bs) := by
+  rw [pbDecideResponseTU_send]; unfold dRespSendU; rw [pbQpDecRespC_roC]; infer_instance
+instance pbEmptyTU_send_persistent (l : Loc) (u : Unit) :
+    Persistent ((pbEmptyTU (GF := GF)).send l u) := by
+  rw [pbEmptyTU_send]; infer_instance
+
 /-! ### `ProposerMessage` -/
 
 theorem pbProposerMessageTU_wireLen (m : PM) :

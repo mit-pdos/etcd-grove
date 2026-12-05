@@ -16,6 +16,7 @@ public import QuePaxa.Proof.raxos.Wire
 public import QuePaxa.Proof.raxos.Cons.Short
 public import Proof.context.LibKeysChain
 public import QuePaxa.Proof.raxos.Proto
+public import QuePaxa.Proof.raxos.replica.src.ConsensusIface
 
 @[expose] public section
 
@@ -319,7 +320,7 @@ theorem wp_InformDecision (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfac
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         recConn γ r cc ∗ ctxOk ctx cd ∗ metadata.outMD ctx none ∗
-        decsSend ml ds ∗ ⌜(encDecs ds).length < grpcMsgMax⌝ ∗ ⌜∀ d ∈ ds, dslotOk d⌝ ∗
+        (pbDecisionsT (GF := GF)).send ml ds ∗ ⌜(encDecs ds).length < grpcMsgMax⌝ ∗ ⌜∀ d ∈ ds, dslotOk d⌝ ∗
         ⌜ds.length ≤ tickets.length⌝ ∗ ([∗list] d ∈ ds, decided γ d.index d.ids) }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"InformDecision"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #slice.nil))
@@ -331,8 +332,6 @@ theorem wp_InformDecision (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfac
   ihave #Hopts := nil_opts (GF := GF)
   ihave #Hgp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
   · iPkgInit
-  ihave Hsend' : (pbDecisionsT (GF := GF)).send ml ds $$ []
-  · simp only [pbDecisionsT]; iexact Hsend
   ihave #Hrpc : isGrpcRpcsMd [recAddr r] informName (informSpecH γ) $$ []
   · iexact He
   ihave Hspec : ▷ (∀ md, grpcAttemptMd cc none md -∗
@@ -350,7 +349,7 @@ theorem wp_InformDecision (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfac
   wp_apply qp_Invoke cc [recAddr r] informName pbDecisionsT pbEmptyT
     pbDecisionsT_reqReg pbEmptyT_repReg (informSpecH γ) ds
     (fun _ => iprop(True)) (fun _ => iprop(True)) ctx cd none ml «$r0_ptr» slice.nil []
-    Decisions.ty raxos.replica.src.Empty.ty rfl rfl $$ [Hspec Hown Hsend'] as %err ⟨-, Hres⟩
+    Decisions.ty raxos.replica.src.Empty.ty rfl rfl $$ [Hspec Hown Hsend] as %err ⟨-, Hres⟩
   · iframe; iframe #
     ipureintro; first | exact ⟨Hw, fun v hv => by cases hv⟩ | exact Hw | (intro v hv; cases hv)
   iunfold invokeOut at Hres

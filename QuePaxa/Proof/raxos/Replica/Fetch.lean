@@ -5,6 +5,7 @@ to `FetchBatches` and `InformDecision`).
 module
 
 public import QuePaxa.Proof.raxos.Replica.Handlers
+public import QuePaxa.Proof.raxos.replica.src.ConsensusIface
 
 @[expose] public section
 
@@ -240,7 +241,7 @@ theorem wp_GRPCConnection_FetchBatches (γ : QNames) (k : Nat) (gc re lin : Loc)
 
 theorem wp_HandleDecisions (γ : QNames) (k : Nat) (re req : Loc) (ds : List DSlot) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ isRecorder γ k re ∗
-        repDecs req .discard ds ∗ ⌜∀ d ∈ ds, dslotOk d⌝ ∗ ⌜ds.length ≤ tickets.length⌝ ∗
+        repDecsF req .discard ds ∗ ⌜∀ d ∈ ds, dslotOk d⌝ ∗ ⌜ds.length ≤ tickets.length⌝ ∗
         [∗list] d ∈ ds, decided γ d.index d.ids }}
       (App (Val (re @!! go.GoType.PointerType Recorder.ty @!! go!"HandleDecisions")) (Val #req))
     {{ RET #(); True }} := by
@@ -248,7 +249,7 @@ theorem wp_HandleDecisions (γ : QNames) (k : Nat) (re req : Loc) (ds : List DSl
   ihave #Hre' := Hre
   iunfold isRecorder at Hre'
   icases Hre' with ⟨%cb, %γs, %ch, %γc, %mu, #Hcb, #Hst, #Hch, #Hchb, #Hname, #Hmu, #Hmux, #Hinv, %Hk⟩
-  iunfold repDecs at Hreq
+  iunfold repDecsF at Hreq
   icases Hreq with ⟨%x, %sps, #Hx, %Hxu, #Hsps, #Hslots⟩
   wp_auto
   wp_if_destruct
@@ -283,17 +284,17 @@ theorem wp_HandleDecisions (γ : QNames) (k : Nat) (re req : Loc) (ds : List DSl
     · have Hb : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z x.DecidedSlots'.len := ⟨Hi.1, by simpa [goose_wp_simp_extra] using Hif⟩
       list_elem sps (sint.nat i) as q
       list_elem ds (sint.nat i) as dd
-      ihave #Hq : repDecSlot q .discard dd $$ []
+      ihave #Hq : repDecSlotF q .discard dd $$ []
       · iunfold repList at Hslots
         icases Hslots with ⟨-, Hs⟩
         ihave Hx := BigSepL.bigSepL_lookup (Φ := fun i p => iprop(∃ y, ⌜ds[i]? = some y⌝ ∗
-          repDecSlot p DFrac.discard y)) Hq_lookup $$ Hs
+          repDecSlotF p DFrac.discard y)) Hq_lookup $$ Hs
         icases Hx with ⟨%y, %Hy, Hx⟩
         rw [Hdd_lookup] at Hy; cases Hy; iexact Hx
       ihave #Hddd : decided γ dd.index dd.ids $$ []
       · iapply BigSepL.bigSepL_lookup (Φ := fun _ d => decided γ d.index d.ids) Hdd_lookup $$ Hdec
       have Hddok : dslotOk dd := Hok dd (List.mem_of_getElem? Hdd_lookup)
-      iunfold repDecSlot at Hq
+      iunfold repDecSlotF at Hq
       icases Hq with ⟨%xq, #Hxq, %Hxqu, %Hxqf, #Hids⟩
       simp only [Hb, _root_.and_self, ↓reduceIte]
       wp_apply wp_load_slice_index _ (sint.Z i) sps _ q Hi.1 $$ [] as -
@@ -354,24 +355,26 @@ theorem wp_HandleDecisions (γ : QNames) (k : Nat) (re req : Loc) (ds : List DSl
 theorem wp_GRPCConnection_InformDecision (γ : QNames) (k : Nat) (gc re lin : Loc)
     (ds : List DSlot) (ctx : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
-        gc.[GRPCConnection, go!"Recorder"] ↦□ re ∗ isRecorder γ k re ∗ repDecs lin .discard ds ∗
+        gc.[GRPCConnection, go!"Recorder"] ↦□ re ∗ isRecorder γ k re ∗ repDecsF lin .discard ds ∗
         ⌜∀ d ∈ ds, dslotOk d⌝ ∗ ⌜ds.length ≤ tickets.length⌝ ∗ [∗list] d ∈ ds, decided γ d.index d.ids }}
       (App (App (Val (gc @!! go.GoType.PointerType GRPCConnection.ty @!! go!"InformDecision"))
         (Val #ctx)) (Val #lin))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); ⌜err = interface.nil⌝ ∗
-        repEmpty resp .discard }} := by
+        (pbEmptyT (GF := GF)).send resp () }} := by
   wp_start as ⟨#Hgc, #Hre, #Hreq, %Hok, %Hdlen, #Hdec⟩
   wp_auto
   irename «$r0» => He
   generalize «$r0_ptr» = le at *
-  imod ptEmpty_share ⊤ _ _ ?st $$ He with #He
-  case st => exact stateOk_zero _
+  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src $$ []
+  · iPkgInit
+  imod pbEmptyT_send_intro _ _ ?lit $$ [$Hpkg $He] with #He
+  case lit => exact ⟨rfl, rfl⟩
   wp_apply wp_HandleDecisions γ k re lin ds $$ [$Hre $Hreq $Hdec]
   · ipureintro; exact ⟨Hok, Hdlen⟩
   iapply HΦ
   isplitr
   · ipureintro; rfl
-  unfold repEmpty; iexists _; iframe #; ipureintro; rfl
+  iexact He
 
 end proof
 

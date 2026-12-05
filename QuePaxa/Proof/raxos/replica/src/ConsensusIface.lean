@@ -316,6 +316,21 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-! ### Every `send` is persistent (a sender's message is frozen) -/
+
+instance pbProposerMessageT_send_persistent (l : Loc) (m : PM) :
+    Persistent ((pbProposerMessageT (GF := GF)).send l m) := pmSend_persistent l m
+instance pbDecideRequestT_send_persistent (l : Loc) (ids : List GoString) :
+    Persistent ((pbDecideRequestT (GF := GF)).send l ids) := dReqSend_persistent l ids
+instance pbDecisionsT_send_persistent (l : Loc) (ds : List DSlot) :
+    Persistent ((pbDecisionsT (GF := GF)).send l ds) := decsSend_persistent l ds
+instance pbRecorderResponseT_send_persistent (l : Loc) (r : RR) :
+    Persistent ((pbRecorderResponseT (GF := GF)).send l r) := rrSend_persistent l r
+instance pbDecideResponseT_send_persistent (l : Loc) (bs : List Batch) :
+    Persistent ((pbDecideResponseT (GF := GF)).send l bs) := dRespSend_persistent l bs
+instance pbEmptyT_send_persistent (l : Loc) (u : Unit) :
+    Persistent ((pbEmptyT (GF := GF)).send l u) := emptySend_persistent l
+
 /-! ### `ProposerMessage` (`ESP`'s request) -/
 
 theorem pbProposerMessageT_wireLen (m : PM) :

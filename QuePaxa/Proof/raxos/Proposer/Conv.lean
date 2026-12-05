@@ -6,6 +6,7 @@ Package `proposer`: the conversions between message types (`getProposeClientBatc
 module
 
 public import QuePaxa.Proof.raxos.Proposer.Persist
+public import QuePaxa.Proof.raxos.replica.src.ConsensusIface
 
 @[expose] public section
 
@@ -391,7 +392,7 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
       (App (App (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"extractDecisionSlots"))
         (Val #isl)) (Val #dsl)) (Val #psl))
     {{ (r : GoSlice), RET #r; ∃ (sps : List Loc) (ds : List DSlot), r ↦*□ sps ∗
-        repList repDecSlot sps .discard ds ∗ ([∗list] d ∈ ds, decided γ d.index d.ids) ∗
+        repListS decSlotS sps ds ∗ ([∗list] d ∈ ds, decided γ d.index d.ids) ∗
         ⌜ds.length ≤ tickets.length⌝ ∗ ⌜∀ d ∈ ds, dslotOk d⌝ }} := by
   wp_start as #Hds
   iunfold decidedSlotsP at Hds
@@ -412,7 +413,7 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
   ihave HI : (∃ (i : w64) (r : GoSlice) (qs : List Loc) (dacc : List DSlot),
       "i" ∷ i_ptr ↦ i ∗ "arr" ∷ arr_ptr ↦ r ∗ "#Hr" ∷ r ↦*□ qs ∗
       "Hrc" ∷ ownSliceCap Loc r (DFrac.own 1) ∗
-      "#Hq" ∷ repList repDecSlot qs .discard dacc ∗
+      "#Hq" ∷ repListS decSlotS qs dacc ∗
       "#Hdec" ∷ ([∗list] d ∈ dacc, decided γ d.index d.ids) ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z isl.len ∧ dacc.length = sint.nat i ∧
         ∀ d ∈ dacc, dslotOk d⌝ : IProp GF) $$ [i arr HrAc]
@@ -447,8 +448,8 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
       (wp_apply wp_load_slice_index psl (sint.Z i) ps _ pp Hi.1 $$ [Hps] as -;
         · iframe #; ipureintro; exact Hpp_lookup) |
       wp_auto)
-    imod ptDecSlot_share ⊤ _ _ ?st $$ «$sl0» with #«$sl0»
-    case st => exact stateOk_zero _
+    imod decSlotS_intro _ _ d ?lit $$ [$«$sl0» $Hdsl0] with #Hq0
+    case lit => exact ⟨rfl, rfl⟩
     wp_bind (App (Val (GoInstruction (CompositeLiteral _))) (Val (LiteralValueV _)))
     iapply wp_slice_literal (V := Loc) [«$sl0_ptr»]
     wp_auto
@@ -461,13 +462,10 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
     wp_apply wp_slice_append_persistent (V := Loc) r qs _ [«$sl0_ptr»] (DFrac.own 1)
       $$ [$Hr $Hrc Hsp] as %r' ⟨#Hr', Hrc', -⟩
     · iexact Hsp
-    ihave #Hq2 : repList repDecSlot (qs ++ [«$sl0_ptr»]) .discard
+    ihave #Hq2 : repListS decSlotS (qs ++ [«$sl0_ptr»])
         (dacc ++ [⟨sint.Z ix, d, sint.Z (W64 (sint.Z pp) : w64)⟩]) $$ []
     · iapply repList_snoc $$ Hq
-      unfold repDecSlot
-      iexists _
-      iframe #
-      ipureintro; exact ⟨rfl, rfl, rfl⟩
+      iexact Hq0
     wp_for_post
     iframe
     iexists i + W64 1, r', qs ++ [«$sl0_ptr»], _

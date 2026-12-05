@@ -145,7 +145,7 @@ theorem inform_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   iunfold informSpecH at HSpec
   iunfold informSpecT at HSpec
   icases HSpec with ⟨%Hok, %Hdlen, Hds, HΦ⟩
-  ihave Hr' := (show (pbDecisionsT (GF := GF)).recv r m ⊢ repDecs r .discard m from .rfl) $$ Hr
+  ihave Hr' := pbDecisionsT_recv_view r m $$ Hr
   iapply wp_GRPCConnection_InformDecision γ k gc re r m (GoInterface.ok ci)
     $$ [$Hpkg $Hgc $Hre $Hr' $Hds]
   · ipureintro; exact ⟨Hok, Hdlen⟩
@@ -157,9 +157,7 @@ theorem inform_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   isplitl [HΦ]
   · iintro -
     iexists ()
-    isplitr
-    · simp only [pbEmptyT, emptySend]
-      iframe #
+    iframe #
     iexact HΦ
   isplitr
   · iapply handlerErrOut_nil
