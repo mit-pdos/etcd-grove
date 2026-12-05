@@ -83,6 +83,19 @@ theorem kvRoC_intro (l : Loc) (v : mvccpb.KeyValue) (k vl : List w8) (dk dv : DF
   iframe Hpb
   ipureintro; exact ufWire.nil
 
+open Iris.ProofMode in
+/-- **A frozen `KeyValue`'s fields** (#37 E4, for grpc's Watch S-B, #81 7432493365): not nil, its six visible
+fields read-only at `c`'s, its key's and value's bytes read-only. A reader of a frozen key-value uses this law, not
+`kvRoC`'s definition (`kvRoC_cells` gives only the carrier's `pbCells` form). -/
+theorem kvRoC_fields (l : Loc) (c : KvC) :
+    kvRoC (GF := GF) l c ⊢ ⌜l ≠ null⌝ ∗ ∃ ks vs : GoSlice, kvFields l DFrac.discard ks vs c ∗
+      ks ↦*□ c.key ∗ vs ↦*□ c.value := by
+  unfold kvRoC kvCells
+  iintro ⟨%Hl, Hc, -, -⟩
+  isplitr
+  · ipureintro; exact Hl
+  iexact Hc
+
 end intro
 
 end EtcdPb
