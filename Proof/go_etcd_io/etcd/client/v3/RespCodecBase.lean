@@ -83,6 +83,32 @@ theorem kvsRoC_kvsIs (ps : List Loc) (ks : List KvC) :
     iapply kvRoC_kvIs
     iexact Hk
 
+
+open Iris.ProofMode in
+/-- **A header with its fields held (at any fractions) and its hidden cells in protobuf's invariant, frozen**
+(#81 (b), 2026-12-05: the lease handlers' filled headers, `v3rpc.hdrFilled`'s ids with the answer's revision). -/
+theorem hdrRoC_of_cells (h : Loc) (hn : h ≠ null) (cid mid rv t ld : w64) (d1 d2 d3 d4 d5 : DFrac)
+    (u : List w8) (hu : ufWire respHeaderSchema u) :
+    (structFieldRef etcdserverpb.ResponseHeader go!"ClusterId" h ↦{d1} cid ∗
+      structFieldRef etcdserverpb.ResponseHeader go!"MemberId" h ↦{d2} mid ∗
+      structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦{d3} rv ∗
+      structFieldRef etcdserverpb.ResponseHeader go!"RaftTerm" h ↦{d4} t ∗
+      structFieldRef etcdserverpb.ResponseHeader go!"LeaderId" h ↦{d5} ld ∗
+      pbMsg etcdserverpb.ResponseHeader h u : IProp GF) ⊢
+      |==> hdrRoC h ⟨cid, mid, rv, t, ld, u⟩ := by
+  iintro ⟨H1, H2, H3, H4, H5, #Hp⟩
+  imod (typedPointsto_dfractional (GF := GF) _ cid).dfractional_persist _ $$ H1 with #H1
+  imod (typedPointsto_dfractional (GF := GF) _ mid).dfractional_persist _ $$ H2 with #H2
+  imod (typedPointsto_dfractional (GF := GF) _ rv).dfractional_persist _ $$ H3 with #H3
+  imod (typedPointsto_dfractional (GF := GF) _ t).dfractional_persist _ $$ H4 with #H4
+  imod (typedPointsto_dfractional (GF := GF) _ ld).dfractional_persist _ $$ H5 with #H5
+  imodintro
+  unfold hdrRoC hdrCells hdrFields
+  isplitr
+  · ipureintro; exact hn
+  iframe H1 H2 H3 H4 H5 Hp
+  ipureintro; exact hu
+
 end defs
 
 end EtcdGrove

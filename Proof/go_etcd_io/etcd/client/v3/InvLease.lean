@@ -30,6 +30,8 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxn
+public import Proof.go_etcd_io.etcd.client.v3.RespCodecBase
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseGrantResponse
 
 @[expose] public section
 
@@ -146,12 +148,31 @@ def pbLeaseGrantRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.LeaseGrantRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.LeaseGrantResponse`** on the wire (`leaseGrantRespMsg`). -/
+/-- **A `*pb.LeaseGrantResponse`'s model, read off its content** (#81 K-a2's, moved here at (b), 2026-12-05). -/
+def leaseGrantRespToM (c : EtcdPb.LeaseGrantRespC) : LeaseGrantRespM :=
+  ⟨optHdrM c.header, c.id, c.ttl, c.error⟩
+
+/-- **A sender's `*pb.LeaseGrantResponse` holding `m`** (#81 (b), 2026-12-05, ledger of that date; F10): frozen
+(`EtcdPb.leaseGrantRespRoC`: `Header`, `ID`, `TTL`, `Error` read-only, the header frozen (`hdrRoC`), both levels'
+hidden cells in protobuf's invariant (`pbMsg`), each level's unknown fields as protobuf's decoder leaves them at its
+schema (`ufWire`): no record of a declared field) at a content whose model is `m`, with a header. -/
+def leaseGrantRespSend (l : Loc) (m : LeaseGrantRespM) : IProp GF :=
+  iprop(∃ c : EtcdPb.LeaseGrantRespC, EtcdPb.leaseGrantRespRoC l c ∗
+    ⌜leaseGrantRespToM c = m ∧ c.header.isSome = true⌝)
+
+instance leaseGrantRespSend_persistent (l : Loc) (m : LeaseGrantRespM) :
+    Persistent (leaseGrantRespSend (GF := GF) l m) := by
+  unfold leaseGrantRespSend; infer_instance
+
+/-- **A `*pb.LeaseGrantResponse`** on the wire: the sender's frozen (`leaseGrantRespSend`), the receiver's decoded
+copy field by field (`leaseGrantRespMsg`). Until 2026-12-05 the sender's was `leaseGrantRespMsg` too, which pinned
+no level's unknown fields, so a reply could carry a record of a declared field that the client's decoder applies
+(F10, `notes/axiom-review/lease-reply-models.md`; #81 (b), ledger 2026-12-05). -/
 def pbLeaseGrantResponse : ProtoMsg GF where
   ty := etcdserverpb.LeaseGrantResponse.ty
   M := LeaseGrantRespM
   tree := leaseGrantRespTree
-  send := leaseGrantRespMsg
+  send := leaseGrantRespSend
   recv := leaseGrantRespMsg
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.LeaseGrantResponse))
