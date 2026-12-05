@@ -184,6 +184,15 @@ def srvArmLends {Ph : Type} [LE Ph] [Pos.Countable Ph] (Arm : SrvKeepPh → IPro
     ghostVar γp (1 : Qp).half o ∗ ghostVar γp (1 : Qp).half o ∗ RowsT o ∗ □ RowsP o ∗
       ∀ o' : Ph, ⌜o ≤ o'⌝ -∗ ghostVar γp (1 : Qp).half o' -∗ RowsT o' -∗ □ RowsP o' -∗ Arm (phOf o')
 
+/-- `srvArmLends` reads the arm only at the slot phases `phOf o`. -/
+theorem srvArmLends_congr {Ph : Type} [LE Ph] [Pos.Countable Ph] (Arm Arm' : SrvKeepPh → IProp GF)
+    (phOf : Ph → SrvKeepPh) (γp : GName) (RowsT RowsP : Ph → IProp GF) (h : ∀ o, Arm (phOf o) = Arm' (phOf o)) :
+    srvArmLends Arm phOf γp RowsT RowsP → srvArmLends Arm' phOf γp RowsT RowsP := by
+  intro H o
+  have := H o
+  simp only [h] at this
+  exact this
+
 /-- **The arm shape that lends** (non-vacuity of `srvArmLends`): at each slot phase, the rows at some phase `o` that
 `phOf` maps to it, with the rows' phase half, beside a rest `Rest` common to the phases. -/
 theorem srvArmLends_template {Ph : Type} [LE Ph] [Pos.Countable Ph] (phOf : Ph → SrvKeepPh) (γp : GName)
@@ -258,74 +267,14 @@ theorem srvFilesLent_keep {Ph : Type} [LE Ph] [Std.IsPreorder Ph] [Pos.Countable
 
 end keep
 
-/-! ## The proposed phase type `RowPh` (R4 v2 §3 with the review's changes; for etcd-grove-03's OK)
+/-! ## The rows' phase and the slot's (R4 point 1)
 
-The WAL row's phase carries the drop record (`files dropped`: `RecordSnapshotDrop` committed, review (1)); the backend
-row's phases are `.kept`'s `settled → open0` and `.recover`'s whole chain `open0 → stopped → renamed j → settledS j →
-open1 j`, ordered by rank, the snapshot index agreeing between indexed phases. `srvFilesLent` needs only a preorder
-(`Std.IsPreorder`) and, for the ghost-variable witness, `Pos.Countable`: both proved here, so a later constructor list
-changes only these instances. -/
+`WalPh`, `BkPh`, `RowPh` and their order moved to `InvCrashImage.lean` (the rows `srvRowsT`/`srvRowsP` are indexed by
+them). -/
 
-/-- The WAL row's phase: the files (`dropped`: after `RecordSnapshotDrop`'s commit), or the open WAL's handle. -/
-inductive WalPh | files (dropped : Bool) | handle
-
-/-- The backend row's phase (`.kept`: `settled`, `open0`; `.recover`: all). -/
-inductive BkPh | settled | open0 | stopped | renamed (j : w64) | settledS (j : w64) | open1 (j : w64)
-
-/-- Both rows' phases. -/
-structure RowPh where
-  w : WalPh
-  b : BkPh
-
-def WalPh.rank : WalPh → Nat
-  | .files false => 0 | .files true => 1 | .handle => 2
-
-def BkPh.rank : BkPh → Nat
-  | .settled => 0 | .open0 => 1 | .stopped => 2 | .renamed _ => 3 | .settledS _ => 4 | .open1 _ => 5
-
-def BkPh.idx : BkPh → Option w64
-  | .renamed j | .settledS j | .open1 j => some j | _ => none
-
-instance : LE WalPh := ⟨fun p q => p.rank ≤ q.rank⟩
-instance : LE BkPh := ⟨fun p q => p.rank ≤ q.rank ∧ ∀ j j', p.idx = some j → q.idx = some j' → j = j'⟩
-instance : LE RowPh := ⟨fun o o' => o.w ≤ o'.w ∧ o.b ≤ o'.b⟩
-
-theorem BkPh.idx_of_rank (p : BkPh) (h : 3 ≤ p.rank) : ∃ j, p.idx = some j := by
-  cases p <;> simp_all [BkPh.rank, BkPh.idx]
-
-theorem BkPh.rank_of_idx (p : BkPh) (j : w64) (h : p.idx = some j) : 3 ≤ p.rank := by
-  cases p <;> simp_all [BkPh.rank, BkPh.idx]
-
-instance : Std.IsPreorder WalPh where
-  le_refl p := Nat.le_refl p.rank
-  le_trans _ _ _ h1 h2 := Nat.le_trans h1 h2
-
-instance : Std.IsPreorder BkPh where
-  le_refl p := ⟨Nat.le_refl _, fun j j' h h' => by rw [h] at h'; exact Option.some.inj h'⟩
-  le_trans p q r := by
-    rintro ⟨h1, h1'⟩ ⟨h2, h2'⟩
-    refine ⟨Nat.le_trans h1 h2, fun j j' hp hr => ?_⟩
-    obtain ⟨k, hk⟩ := q.idx_of_rank (Nat.le_trans (p.rank_of_idx j hp) h1)
-    exact (h1' j k hp hk).trans (h2' k j' hk hr)
-
-instance : Std.IsPreorder RowPh where
-  le_refl o := ⟨Std.IsPreorder.le_refl o.w, Std.IsPreorder.le_refl o.b⟩
-  le_trans _ _ _ h1 h2 := ⟨Std.IsPreorder.le_trans _ _ _ h1.1 h2.1, Std.IsPreorder.le_trans _ _ _ h1.2 h2.2⟩
-
-/-- The rows' encoding, for the ghost-variable witness. -/
-def RowPh.enc (o : RowPh) : Nat × Nat × w64 :=
-  (o.w.rank, o.b.rank, (o.b.idx).getD (W64 0))
-
-theorem RowPh.enc_inj : Function.Injective RowPh.enc := by
-  rintro ⟨w, b⟩ ⟨w', b'⟩ h
-  rcases w with ⟨_ | _⟩ | _ <;> rcases w' with ⟨_ | _⟩ | _ <;>
-    cases b <;> cases b' <;> simp_all [RowPh.enc, WalPh.rank, BkPh.rank, BkPh.idx]
-
-instance RowPh.countable : Pos.Countable RowPh :=
-  .ofInjective (fun o => Pos.Countable.encode o.enc) (fun _ _ h => RowPh.enc_inj (Pos.encode_inj h))
-
-/-- Both cases start with the WAL's files undropped and the backend file settled. -/
-def RowPh.init : RowPh := ⟨.files false, .settled⟩
+/-- **The slot's phase of a rows' phase** (`srvFilesLent_keep`'s `phOf`): a restart before `newRaftNode`, the backend
+opened once its row has left `settled`. -/
+def RowPh.slotPh (o : RowPh) : SrvKeepPh := .restart false o.b.opened
 
 end EtcdGrove
 end Perennial

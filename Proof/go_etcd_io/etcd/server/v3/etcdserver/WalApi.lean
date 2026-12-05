@@ -922,6 +922,33 @@ the server's history invariant) and re-proves the two laws. -/
       (∃ qp, walAreaHeld h.toWalA qp)) ∗
     ⌜walReadFacts σ⌝)
 
+/-- (B4-R R4 point 1, 2026-12-05; #50 7430584424 §2) **What a crash restart's `bootstrap` gives the WAL, its rows lent**:
+`wal.restartOk` at the open WAL `h` (a parameter) without the history handle and the area's share, which stay with the
+keep slot's rows (`srvRowsT`'s `.handle` phase) and the code-held share; sealed as `wal.restartOk`. The graceful slot
+`wal.restartOk` (reached by `axiom bootstrap.wp_proofRestart`) is unchanged: it is these three bundled
+(`wal.restartOkL_bundle`). -/
+@[no_expose] def wal.restartOkL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
+    (w : Loc) (h : WalH GF) (σ : StorContents) (Hs : WalHist) : IProp GF :=
+  iprop(⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ ⌜walRead Hs = some σ⌝ ∗ walMetaIs h id cid ∗
+    ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
+    (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length) ∗ ⌜walReadFacts σ⌝)
+
+/-- **The lent restart's WAL, its history and the share bundled, are the graceful one's** (`wal.restartOk`). -/
+theorem wal.restartOkL_bundle (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
+    (w : Loc) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (qp : Qp) :
+    wal.restartOkL (GF := GF) cfg id cid w h σ Hs ∗ walHistH h (walRestartHist Hs) true ∗
+      walAreaHeld h.toWalA qp ⊢ wal.restartOk cfg id cid w σ Hs := by
+  unfold wal.restartOkL wal.restartOk
+  iintro ⟨⟨%Hw, Ho, %Hrd, Hm, %Hd, Hp, #Hsy, %Hf⟩, Hr, Ha⟩
+  isplitl [Ho Hr Hm Hp Ha]
+  · iexists h
+    iframe Ho Hr Hm Hp Hsy
+    isplitr; · ipureintro; exact Hw
+    isplitr; · ipureintro; exact Hrd
+    isplitr; · ipureintro; exact Hd
+    iexists qp; iexact Ha
+  · ipureintro; exact Hf
+
 /-- **The read's pure facts** (I1-I4; the slot kept). -/
 theorem wal.restartOk_facts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
     (w : Loc) (σ : StorContents) (Hs : WalHist) :

@@ -16920,3 +16920,38 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   callers (`BootFsLaws`, `RestartWalProbe.wp_filesFw`, the WAL tester's `Boot`) add one line. The R4 twin
   `wal.Exist.specNc` (`ExistNc.lean`) is deleted; `wal.Exist.wp_proof` proves the new form, the Link unchanged.
 - **Decision.** Directed by the coordinator (no twin spec); the statement before/after is in the R4 report.
+
+## 2026-12-05 — the restart's rows lent from the keep slot: `srvKeepRF` in `srvArmLends`' shape, `walImgRow` over `walFilesK` (B4-R R4 point 1; PROTOTYPE on `b4r-r4/2026-12-05`, awaiting etcd-grove-03's OK)
+
+- **Spec.** `crashK.srvKeepRF` (`dist/crash/CrashImageK.lean`, the slot's `.restart false o` contents, draft: no user),
+  `walImgRow` and `srvCrashImageAtK` (`etcdserver/InvCrashImage.lean`), and new: `walFilesK`, `walFilesH` (moved from
+  `RestartWalProbeLent.lean`), `SrvRowsB`, `srvRowsT`/`srvRowsP` (`InvCrashImage.lean`), `wal.restartOkL` (`WalApi.lean`,
+  sealed, beside `wal.restartOk`, which is unchanged). `bootstrapCrashContract` is not touched. SpecPlan: no counterpart.
+- **Defect.** (1) `srvFilesLent_keep` needs `srvArmLends (srvKeepAt …) phOf γp RowsT RowsP` for *fixed* row families
+  `RowsT RowsP : RowPh → IProp`, but `srvKeepRF` rebinds every binder of its rows (`a`, `J`, `i0`, `Dn`, `σ`, `Hs`, the
+  payload's `ρo γm γf`) existentially, and `walImgRow` rebinds `cid` and the incarnation at each opening: no fixed family
+  can be the arm's rows, and the probes cannot name the incarnation before the call (#50 7430584424 (1)). (2) The arm
+  holds no phase witness, so a take-back cannot be tied to the slot's phase. (3) `srvFilesLent` gives `RowsT` now only
+  if it is timeless; `srvKeepRF`'s rows mix invariants (`osSharedInv`, `walAreaOk`, `bkRecAt`, the payload's `bkImgAny`)
+  with the exclusive parts, and `bkOpenRow` binds the crashed side's token name `γt` existentially, shared between the
+  token (timeless) and `bkRecAt` (persistent), so the row cannot be split into `RowsT ∗ □ RowsP` as is. (4) The WAL row
+  carries the code-held lock token and half call permission, and the area's share, which the probes hold across their
+  non-atomic calls.
+- **Evidence.** `SrvFilesLent.lean` (`srvArmLends`, `srvArmLends_template`); `RestartWalProbe.lean:59-72` (the AU is
+  built at the files' incarnation); `wal.Exist.wp_filesLent` (`walFilesH` code-held).
+- **Change.** The rows' binders become one record `SrvRowsB` (`ρo γm γf Dn σ Hs a J i0 cid iw γt`), a parameter of
+  `srvKeepRF` (so of `srvKeepAt` once 03 wires the arm, as `Sr` and `kr` are today), with the rows' phase name `γp`.
+  `srvKeepRF γ id dd Sr kr γp B b := ∃ o : RowPh, ⌜o.slotPh = .restart false b⌝ ∗ ghostVar γp ½ o ∗ srvRowsT id B KT o ∗
+  □ srvRowsP dd B KP KB o ∗ srvKeepRest γ id dd Sr kr B` (the template's shape; `KT`/`KP` the closed payload's counters and
+  images, `KB := srvKBWF … Dn`, point 4). Rows by phase: WAL `.files dr` = `walFilesK … dr` and the crash token, `.handle`
+  = the history handle and the token, with `walAreaOk` and the durable spine persistent; backend `.settled` = the settled
+  file, the name's claim, the counters, `£ 2`, `token γt`, persistent `osSharedInv` and the images; `.open0` = the name's
+  claim, `£ 2`, `token γt`, persistent `osSharedInv` and `∃ IC gic P W Pk, bkRecAt … γt …`; `.recover`'s phases `False`
+  until point 3. `γt` is an outer binder (the crash-mode open's mode names it; its token sits in the rows from the slot's
+  allocation). `walFilesK a id cid iw σ Hs dr` = `walFilesRT` at the fixed incarnation `iw` without `walFilesH`, with
+  `d.cut = 0`, `d.pur = 0` and the synced mark `walSyncedLb a.dir iw |Hs|`; `walFilesK ∗ walFilesH ⊢ walFilesRT`.
+  `walImgRow dd id cid iw σ Hs dr a J := walFilesK … ∗ walAreaOk … ∗ srvCrashRowsK dd a J` (no share, no `a.dir`); the image
+  `srvCrashImageAtK` keeps `⌜a.dir = srvWalDirOf dd⌝`, `walFilesH a` and the share beside it. Proved: `srvKeepRF_lends`
+  (the arm meets `srvArmLends`), the rows' conversions to `walImgRow`/`bkImgRow`/`bkOpenRow`, `walFilesK_crash`.
+- **Decision.** Pending (etcd-grove-03). `srvKeepRF_crash.law`'s statement gains the binders `γp B` (forced by the new
+  parameters).

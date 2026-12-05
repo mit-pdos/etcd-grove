@@ -30,11 +30,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
-/-- **The WAL files' code-held part** (R4 v2 (1)'s `walFilesH`): the lock token and the WAL directory's half call
-permission, which the probes hold across their non-atomic calls, so not in the lent rows. -/
-def walFilesH (a : WalA GF) : IProp GF :=
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half)
+-- `walFilesH` (the WAL files' code-held part) moved to `InvCrashImage.lean` (R4 point 1).
 
 /-- **The rows of phase `o` hold the WAL** at the incarnation `iw` (an outer binder, R4 review (1)), of a history
 `Exist` cannot take for blank (`d.H ≠ []`: `walFilesFactsC_not_blank` on a restart's files), and take it back. -/

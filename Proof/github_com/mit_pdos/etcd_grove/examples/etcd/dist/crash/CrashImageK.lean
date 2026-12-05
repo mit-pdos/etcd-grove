@@ -6,7 +6,8 @@ Draft texts (defs tier, nothing here is used yet) of design (d), and the four ch
 
 * `memberRestartK`: `memberRestart` over `srvCrashImageK` (the keep-form rows `walImgRow`, `bkImgRow`,
   `srvCrashImageAtK`, `srvFilesLent`, ... are etcdserver's, `InvCrashImage.lean`, since 2026-12-05);
-* `srvKBW`, `bkOpenRow`, `srvKeepRF`: the slot's `.restart false o` contents (witness-free);
+* `srvKBW`, `srvKBWF`, `srvKeepRF`: the slot's `.restart false b` contents (witness-free payload; R4 point 1: the rows
+  over outer binders, lent, `srvKeepRF_lends`);
 * checks c1 (`imageRestAt_putRT`, `imageOk_putRT`, `metaTermOf_putRT`, `v3ConfStateIs_putRT`), c2
   (`walFilesFactsC_restartHist`), c3 (`srvKeepN_*` disjointness). c4 is a negative answer, in the note.
 -/
@@ -16,6 +17,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.Back
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalHistLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BatchLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.SnapImage
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvFilesLent
 
 @[expose] public section
 
@@ -178,35 +180,114 @@ theorem srvKBW_at (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (Dl Dn D : D
     · iexists c; iframe Ha; ipureintro; omega
     · iexists f; iframe Hfa; ipureintro; omega
 
-/-- **The slot's `.restart false o` contents** (draft of `srvKeepAt`'s arm): today's (raft's state `Sr`, the
-vacancy's crash token, the snapshot directory's keep at `γd'`/`γm`, the key at `(ρo, γm, Dn)`), plus the image's
-persistent rows at `(σ, i, A, Dn, m)` (`srvCrashImageAtK`'s pure and persistent rows), the WAL row (`walImgRow`, or
-after `openWALFromSnapshot` the open WAL's history handle at `walRestartHist Hs` beside the crash rows), and the
-backend row: closed (`bkImgRow`, the payload at `(Dn, Dn)` and the two credits the open arm's `bkOpenRow` holds for
-`bkRecAt_crash`, which the open's atomic commit cannot make: the slot's allocation supplies them) or open (`bkOpenRow` over the open's record
-`bkRecAt` at `Dn` with the payload `srvKBW`; B4-R R5). (B4-R item 5, 2026-12-05, etcd-grove-03's decisions on #50
-7434975895) What the crash law needs that the rows above do not give: the restart's facts at the writer `ρo`
-(`memberRestartFacts`: `ρo.rd.raft = ⟨γ, [], 0⟩`, `c0 = 0`; gap 1), the WAL snapshot's durability at the snapshot
-hook `srvSnapSd γd' γf` (`walSnapDur`, for `snapRowB2`; gap 2), and `srvKNOk`'s geometry of the snapshot directory
-(gap 5). -/
-def srvKeepRF (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : SrvKeepKey GF) (o : Bool) :
+/-- **The payload at the floor `D0`** (R4 point 4, `KBStep.lean`; moved here with point 1, the slot's open row passes
+it): `srvKBW`'s, with the counters bounded by `D0`'s meta index and every data it names at an index at least
+`D0`'s. -/
+def srvKBWF (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (D0 Dl Dn : Data) : IProp GF :=
+  iprop(bkPayload γ ρo Dl Dn ∗
+    ⌜uint.nat (metaIdxOf D0) ≤ uint.nat (metaIdxOf Dl) ∧ uint.nat (metaIdxOf D0) ≤ uint.nat (metaIdxOf Dn)⌝ ∗
+    (∃ c : Nat, monoNatAuthOwn γm 1 c ∗ ⌜c ≤ uint.nat (metaIdxOf D0) + 1⌝) ∗
+    (∃ f : Nat, monoNatAuthOwn γf 1 f ∗ ⌜f ≤ uint.nat (metaIdxOf D0)⌝))
+
+/-- The floored payload is `srvKBW`'s (what the crash lemma reads). -/
+theorem srvKBWF_srvKBW (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (D0 Dl Dn : Data) :
+    srvKBWF (GF := GF) γ ρo γm γf D0 Dl Dn ⊢ srvKBW γ ρo γm γf Dl Dn := by
+  unfold srvKBWF srvKBW
+  iintro ⟨Hp, %hD, ⟨%c, Hc, %hc⟩, ⟨%f, Hf, %hf⟩⟩
+  iframe Hp
+  isplitl [Hc]
+  · iexists c; iframe Hc; ipureintro; omega
+  · iexists f; iframe Hf; ipureintro; omega
+
+/-- At the opening data the floored payload is `srvKBW`'s at `(D0, D0)`. -/
+theorem srvKBWF_open (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (D0 : Data) :
+    srvKBW (GF := GF) γ ρo γm γf D0 D0 ⊢ srvKBWF γ ρo γm γf D0 D0 D0 := by
+  unfold srvKBWF srvKBW
+  iintro ⟨Hp, ⟨%c, Hc, %hc⟩, ⟨%f, Hf, %hf⟩⟩
+  iframe Hp
+  isplitr
+  · ipureintro; omega
+  isplitl [Hc]
+  · iexists c; iframe Hc; ipureintro; omega
+  · iexists f; iframe Hf; ipureintro; omega
+
+/-- **The closed payload's timeless part at `D`**: the two counters (`srvKBW D D` is `bkPayload D D` beside it,
+`srvKBW_split`). -/
+def srvKBC (γm γf : GName) (D : Data) : IProp GF :=
+  iprop((∃ c : Nat, monoNatAuthOwn γm 1 c ∗ ⌜c ≤ uint.nat (metaIdxOf D) + 1⌝) ∗
+    (∃ f : Nat, monoNatAuthOwn γf 1 f ∗ ⌜f ≤ uint.nat (metaIdxOf D)⌝))
+
+instance srvKBC_timeless (γm γf : GName) (D : Data) : Timeless (srvKBC (GF := GF) γm γf D) := by
+  unfold srvKBC; infer_instance
+
+/-- `srvKBW` at `(D, D)` is its images and its counters. -/
+theorem srvKBW_split (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (D : Data) :
+    srvKBW (GF := GF) γ ρo γm γf D D ⊣⊢ bkPayload γ ρo D D ∗ srvKBC γm γf D := by
+  unfold srvKBW srvKBC
+  constructor
+  · iintro ⟨Hp, ⟨%c, Hc, %hc⟩, ⟨%f, Hf, %hf⟩⟩
+    iframe Hp
+    isplitl [Hc]
+    · iexists c; iframe Hc; ipureintro; exact hc.1
+    · iexists f; iframe Hf; ipureintro; exact hf.1
+  · iintro ⟨Hp, ⟨%c, Hc, %hc⟩, ⟨%f, Hf, %hf⟩⟩
+    iframe Hp
+    isplitl [Hc]
+    · iexists c; iframe Hc; ipureintro; exact ⟨hc, hc⟩
+    · iexists f; iframe Hf; ipureintro; exact ⟨hf, hf⟩
+
+/-- **What the slot's `.restart false _` arm holds beside the rows** (every phase): raft's state `Sr` with the vacancy's
+crash token, the snapshot directory's keep at the member's names `γd'` and the removal counter `B.γm`, the key at
+`(B.ρo, B.γm, B.Dn)` in both backend phases, the image's persistent rows at `(B.σ, i, A, B.Dn, m)`, the restart's facts
+at the writer (gap 1), the WAL snapshot's durability at the snapshot hook `srvSnapSd γd' B.γf` (gap 2), the snapshot
+directory's geometry (gap 5), the WAL directory's place and the area's pure facts (lifted out of the WAL row), and the
+dangling snapshots' validity at the files' history. -/
+def srvKeepRest (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : SrvKeepKey GF) (B : SrvRowsB GF) :
     IProp GF :=
-  iprop(∃ (ρo : ReqNames) (γm γd' γf : GName) (Dn : backend.Data) (σ : StorContents) (Hs : WalHist)
-      (i : w64) (A : List EntryModel) (m : Membership) (a : WalA GF) (J i0 : Fs.Ino),
-    ⌜γ.snapLoc id = some γd' ∧ srvKeyAt kr (.restart false o) ρo γm Dn⌝ ∗
+  iprop(∃ (γd' : GName) (i : w64) (A : List EntryModel) (m : Membership),
+    ⌜γ.snapLoc id = some γd' ∧ ∀ b, srvKeyAt kr (.restart false b) B.ρo B.γm B.Dn⌝ ∗
     raftState γ.cl id Sr ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
-    snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
-    ⌜ρo.rd.raft.raft = γ ∧ uint.Z i = uint.Z ρo.rd.raft.ai0 + A.length ∧
-      imageRestAt ρo.rd.kv γ.boot i (ρo.rd.raft.pre ++ A) Dn⌝ ∗
-    srvRLogLb ρo.rd.raft A ∗ confAt γ.cl (uint.nat i) m ∗ wal.crashImageR γ.cl Sr σ ∗
-    etcdstart.memberRestartFacts γ ρo id ∗ walSnapDur (srvSnapSd γd' γf) σ ∗
+    snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ∗
+    ⌜B.ρo.rd.raft.raft = γ ∧ uint.Z i = uint.Z B.ρo.rd.raft.ai0 + A.length ∧
+      imageRestAt B.ρo.rd.kv γ.boot i (B.ρo.rd.raft.pre ++ A) B.Dn⌝ ∗
+    srvRLogLb B.ρo.rd.raft A ∗ confAt γ.cl (uint.nat i) m ∗ wal.crashImageR γ.cl Sr B.σ ∗
+    etcdstart.memberRestartFacts γ B.ρo id ∗ walSnapDur (srvSnapSd γd' B.γf) B.σ ∗
     ⌜config.snapDirOf dd = joinPath dd [go!"member", go!"snap"] ∧
       ∀ j, PathFits (snap.snapDBPath (config.snapDirOf dd) j)⌝ ∗
-    (walImgRow dd id σ Hs a J ∨
-      (∃ h : WalH GF, ⌜h.toWalA = a⌝ ∗ walHistH h (walRestartHist Hs) true ∗ srvCrashRowsK dd a J)) ∗
-    walDanglingValid γ.cl (γ.snapLoc id) Hs ∗
-    (if o then bkOpenRow a.R J i0 Dn (srvKBW γ ρo γm γf)
-      else bkImgRow a.R J i0 Dn ∗ srvKBW γ ρo γm γf Dn Dn ∗ £ 1 ∗ £ 1))
+    ⌜B.a.dir = srvWalDirOf dd ∧ walAreaFacts B.a⌝ ∗
+    walDanglingValid γ.cl (γ.snapLoc id) B.Hs)
+
+/-- **The slot's `.restart false b` contents** (draft of `srvKeepAt`'s arm; R4 point 1, 2026-12-05,
+`srvArmLends_template`'s shape): at some rows' phase `o` whose slot phase is `.restart false b`, the slot's half of
+the rows' phase variable `γp` (code holds the other, `srvFilesLent_keep`'s witness), the rows of phase `o` over the
+outer binders `B` (`srvRowsT`, timeless: the WAL row `walFilesK`/the open WAL's history with the area's crash token,
+the backend row settled with the payload's counters `srvKBC`, the credits and `token B.γt`, or opened), their
+persistent part (`srvRowsP`: the area's invariant, the durable spine, the shared mode, and settled the payload's images
+`bkPayload`, opened the open's record over the floored payload `srvKBWF … B.Dn`, point 4), and the rest
+(`srvKeepRest`). It lends its rows (`srvKeepRF_lends`). The code-held files part (`walFilesH`) and the area's share are
+not in the slot. (Until R4 point 1: the rows' binders were existential here, the WAL row was `walImgRow` with the share,
+and the backend row `if o then bkOpenRow … (srvKBW …) else bkImgRow … ∗ srvKBW … Dn Dn ∗ £ 1 ∗ £ 1`; the rows convert
+to those, `srvWalRow_files`, `srvBkRow_settled`, `srvBkRow_open0`, `srvKBW_split`.) -/
+def srvKeepRF (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : SrvKeepKey GF) (γp : GName)
+    (B : SrvRowsB GF) (b : Bool) : IProp GF :=
+  iprop(∃ o : RowPh, ⌜o.slotPh = .restart false b⌝ ∗ ghostVar γp (1 : Qp).half o ∗
+    srvRowsT id B (srvKBC B.γm B.γf B.Dn) o ∗
+    □ srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (srvKBWF γ B.ρo B.γm B.γf B.Dn) o ∗
+    srvKeepRest γ id dd Sr kr B)
+
+/-- **The arm lends its rows** (R4 point 1): any slot arm whose `.restart false b` arm is `srvKeepRF … b` (`srvKeepAt`
+once etcd-grove-03 wires it, by `rfl`) meets `srvArmLends` at the rows' phase name `γp`, the slot phase `RowPh.slotPh`
+and the rows over `B`: so the slot is a `srvFilesLent srvKeepN` of these rows (`srvFilesLent_keep`). -/
+theorem srvKeepRF_lends (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : SrvKeepKey GF) (γp : GName)
+    (B : SrvRowsB GF) (Arm : SrvKeepPh → IProp GF)
+    (hArm : ∀ b, Arm (.restart false b) = srvKeepRF γ id dd Sr kr γp B b) :
+    srvArmLends Arm RowPh.slotPh γp (srvRowsT id B (srvKBC B.γm B.γf B.Dn))
+      (srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (srvKBWF γ B.ρo B.γm B.γf B.Dn)) := by
+  refine srvArmLends_congr _ Arm _ _ _ _ (fun o => ?_)
+    (srvArmLends_template (GF := GF) RowPh.slotPh γp (srvRowsT id B (srvKBC B.γm B.γf B.Dn))
+      (srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (srvKBWF γ B.ρo B.γm B.γf B.Dn)) (srvKeepRest γ id dd Sr kr B))
+  show _ = Arm (SrvKeepPh.restart false o.b.opened)
+  rw [hArm]; rfl
 
 end slot
 
