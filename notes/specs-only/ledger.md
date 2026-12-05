@@ -16528,3 +16528,16 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `▷ (srvBemuReader sp ∗ mvccReaders γ 1)` (an approved axiom's statement: coordinator-E), or a later credit per
   request in `http.handlerFor`/`Serve_spec` (trusted) for both.
 - **Decision.** Pending (the #85 lead, coordinator-E for (1) and the axiom in (3)).
+## 2026-12-05 — `rafthttp.Transport.Handler.spec` and `EtcdServer.RaftHandler.spec` return a handler `Handle` accepts (#85 h38; proof-internal, the #85 lead's call)
+
+- **Spec.** `rafthttp.Transport.Handler.spec`, `EtcdServer.RaftHandler.spec` (both proved; no axiom names either).
+  SpecPlan: `Transport.Handler.spec`, `EtcdServer.RaftHandler.spec` (unchanged: their posts are over another vocabulary).
+- **Defect.** Item (2) of the entry above: the posts do not say the returned handler is one `ServeMux.Handle` accepts
+  (`http.handlerRegOk h`), which `newPeerHandler.spec` asks of its raft handler (`mux.Handle(RaftPrefix, h)`); the
+  proof of `NewPeerHandler_dist` took it as the hypothesis `EtcdServer.RaftHandler.specReg` (`etcdhttp/PeerLend.lean`).
+- **Evidence.** `(*Transport).Handler` returns the `*http.ServeMux` it built (`mux := http.NewServeMux()`, `return mux`):
+  a non-nil pointer, `http.handlerRegOk_ptr`; `RaftHandler` returns `s.r.transport.Handler()`.
+- **Change.** Both posts gain `⌜http.handlerRegOk h⌝ ∗` before `http.handlerOk …` (a strengthening of proved posts:
+  the callers' statements are unchanged, their proofs drop the new pure fact). `NewPeerHandler_dist.wp_proofG` takes
+  `RaftHandler.spec` in place of `specReg`, which is deleted.
+- **Decision.** Proof-internal (the #85 lead, brief of h38), 2026-12-05.
