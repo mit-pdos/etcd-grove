@@ -14,6 +14,7 @@ Lean-first.
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbReplyLent
 
 @[expose] public section
 
@@ -51,6 +52,16 @@ abbrev RangeResponse.PbModelSize.specOwned : Prop :=
   {{ (n : w64), RET #n; ∃ sc' : w32, rangeRespOwnP l c sc' ph ss ps ∗
       ⌜rangeRespSize c < 2 ^ 63 → sint.Z n = rangeRespSize c ∧ sc' = cacheStore (rangeRespSize c)⌝ ∗
       (⌜rangeRespSize c < 2 ^ 63⌝ -∗ rangeRespSubFresh ph ps c) }}
+
+/-- **On a reply whose header is lent** (`rangeRespLent`; #81 s8r, W-b, coordinator-E #81 7430111726):
+the uncached call (`proto.Size`'s) returns the size when it fits an `int`, the reply given back. It stores
+the caches without setting their flags (the header is not frozen). -/
+abbrev RangeResponse.PbModelSize.specHdrLent : Prop :=
+  ∀ (l : Loc) (c : RangeRespC) (dqI dqR : DFrac),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ rangeRespLent (GF := GF) l dqI dqR c }}
+    (App (Val (l @!! go.GoType.PointerType etcdserverpb.RangeResponse.ty @!! go!"PbModelSize"))
+      (Val #false))
+  {{ (n : w64), RET #n; ⌜rangeRespSize c < 2 ^ 63 → sint.Z n = rangeRespSize c⌝ ∗ rangeRespLent l dqI dqR c }}
 
 end spec
 
