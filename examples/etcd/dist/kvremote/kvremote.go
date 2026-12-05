@@ -10,8 +10,10 @@
 //     the prophecy).
 //
 // An operation whose call fails at the client machine (an etcd error) answers Output{Err: true}
-// too: the far side's unknown outcome. txnlin's model takes it as a pending write (it may take
-// effect later, at most once, or never) and a failed read as nothing.
+// too: the far side's unknown outcome, which txnlin's model takes as a pending write (it may take
+// effect later, at most once, or never) and a failed read as nothing. etcd's deterministic
+// refusals (a flagged put of a missing key, a transaction writing a key twice) answer
+// Output{Fail: ...}, an outcome as definite as a reply.
 package kvremote
 
 import (
@@ -49,10 +51,30 @@ func decCmp(d *enc.Dec) txnwork.Cmp {
 	return c
 }
 
+func encROpt(e *enc.Enc, o txnwork.ROpt) {
+	e.Int(o.Target)
+	e.Int(o.Order)
+	e.I64(o.Limit)
+	e.Bool(o.KeysOnly)
+}
+
+func decROpt(d *enc.Dec) txnwork.ROpt {
+	var o txnwork.ROpt
+	o.Target = d.Int()
+	o.Order = d.Int()
+	o.Limit = d.I64()
+	o.KeysOnly = d.Bool()
+	return o
+}
+
 func encTOp(e *enc.Enc, o txnwork.TOp) {
 	e.Int(o.Kind)
 	e.Str(o.Key)
 	e.Str(o.Val)
+	e.Str(o.End)
+	e.Int(o.Ign)
+	encROpt(e, o.Opt)
+	e.Int(o.Sub)
 }
 
 func decTOp(d *enc.Dec) txnwork.TOp {
@@ -60,13 +82,40 @@ func decTOp(d *enc.Dec) txnwork.TOp {
 	o.Kind = d.Int()
 	o.Key = d.Str()
 	o.Val = d.Str()
+	o.End = d.Str()
+	o.Ign = d.Int()
+	o.Opt = decROpt(d)
+	o.Sub = d.Int()
 	return o
+}
+
+func encNode(e *enc.Enc, n txnwork.Node) {
+	e.Int(n.NCmps)
+	encCmp(e, n.Cmp0)
+	e.Int(n.NThen)
+	encTOp(e, n.Then0)
+	encTOp(e, n.Then1)
+	e.Int(n.NElse)
+	encTOp(e, n.Else0)
+}
+
+func decNode(d *enc.Dec) txnwork.Node {
+	var n txnwork.Node
+	n.NCmps = d.Int()
+	n.Cmp0 = decCmp(d)
+	n.NThen = d.Int()
+	n.Then0 = decTOp(d)
+	n.Then1 = decTOp(d)
+	n.NElse = d.Int()
+	n.Else0 = decTOp(d)
+	return n
 }
 
 func encVR(e *enc.Enc, r txnwork.VR) {
 	e.Str(r.Val)
 	e.I64(r.Mod)
 	e.I64(r.Ver)
+	e.I64(r.Create)
 }
 
 func decVR(d *enc.Dec) txnwork.VR {
@@ -74,22 +123,7 @@ func decVR(d *enc.Dec) txnwork.VR {
 	r.Val = d.Str()
 	r.Mod = d.I64()
 	r.Ver = d.I64()
-	return r
-}
-
-func encTRes(e *enc.Enc, r txnwork.TRes) {
-	e.Int(r.Kind)
-	e.Bool(r.Found)
-	encVR(e, r.R)
-	e.I64(r.N)
-}
-
-func decTRes(d *enc.Dec) txnwork.TRes {
-	var r txnwork.TRes
-	r.Kind = d.Int()
-	r.Found = d.Bool()
-	r.R = decVR(d)
-	r.N = d.I64()
+	r.Create = d.I64()
 	return r
 }
 
@@ -103,6 +137,36 @@ func decKV(d *enc.Dec) txnwork.KV {
 	kv.Key = d.Str()
 	kv.R = decVR(d)
 	return kv
+}
+
+func encTRes(e *enc.Enc, r txnwork.TRes) {
+	e.Int(r.Kind)
+	e.Bool(r.Found)
+	encVR(e, r.R)
+	e.I64(r.N)
+	e.Bool(r.Ok)
+	e.Int(r.NKVs)
+	encKV(e, r.KV0)
+	encKV(e, r.KV1)
+	encKV(e, r.KV2)
+	e.I64(r.Count)
+	e.Bool(r.More)
+}
+
+func decTRes(d *enc.Dec) txnwork.TRes {
+	var r txnwork.TRes
+	r.Kind = d.Int()
+	r.Found = d.Bool()
+	r.R = decVR(d)
+	r.N = d.I64()
+	r.Ok = d.Bool()
+	r.NKVs = d.Int()
+	r.KV0 = decKV(d)
+	r.KV1 = decKV(d)
+	r.KV2 = decKV(d)
+	r.Count = d.I64()
+	r.More = d.Bool()
+	return r
 }
 
 // EncInput is in's encoding: every field, in order.
@@ -119,6 +183,11 @@ func EncInput(in txnwork.Input) []byte {
 	encTOp(e, in.Then2)
 	e.Int(in.NElse)
 	encTOp(e, in.Else0)
+	e.Str(in.End)
+	e.Int(in.Ign)
+	encROpt(e, in.Opt)
+	encNode(e, in.Sub0)
+	encNode(e, in.Sub1)
 	return e.B
 }
 
@@ -137,6 +206,11 @@ func DecInput(b []byte) (txnwork.Input, bool) {
 	in.Then2 = decTOp(d)
 	in.NElse = d.Int()
 	in.Else0 = decTOp(d)
+	in.End = d.Str()
+	in.Ign = d.Int()
+	in.Opt = decROpt(d)
+	in.Sub0 = decNode(d)
+	in.Sub1 = decNode(d)
 	return in, d.Done()
 }
 
@@ -144,6 +218,7 @@ func DecInput(b []byte) (txnwork.Input, bool) {
 func EncOutput(o txnwork.Output) []byte {
 	e := &enc.Enc{}
 	e.Bool(o.Err)
+	e.Int(o.Fail)
 	e.I64(o.Rev)
 	e.Bool(o.Found)
 	encVR(e, o.R)
@@ -153,10 +228,16 @@ func EncOutput(o txnwork.Output) []byte {
 	encTRes(e, o.Res0)
 	encTRes(e, o.Res1)
 	encTRes(e, o.Res2)
+	encTRes(e, o.Res3)
+	encTRes(e, o.Res4)
+	encTRes(e, o.Res5)
+	encTRes(e, o.Res6)
 	e.Int(o.NKVs)
 	encKV(e, o.KV0)
 	encKV(e, o.KV1)
 	encKV(e, o.KV2)
+	e.I64(o.Count)
+	e.Bool(o.More)
 	return e.B
 }
 
@@ -165,6 +246,7 @@ func DecOutput(b []byte) (txnwork.Output, bool) {
 	d := enc.NewDec(b)
 	var o txnwork.Output
 	o.Err = d.Bool()
+	o.Fail = d.Int()
 	o.Rev = d.I64()
 	o.Found = d.Bool()
 	o.R = decVR(d)
@@ -174,10 +256,16 @@ func DecOutput(b []byte) (txnwork.Output, bool) {
 	o.Res0 = decTRes(d)
 	o.Res1 = decTRes(d)
 	o.Res2 = decTRes(d)
+	o.Res3 = decTRes(d)
+	o.Res4 = decTRes(d)
+	o.Res5 = decTRes(d)
+	o.Res6 = decTRes(d)
 	o.NKVs = d.Int()
 	o.KV0 = decKV(d)
 	o.KV1 = decKV(d)
 	o.KV2 = decKV(d)
+	o.Count = d.I64()
+	o.More = d.Bool()
 	return o, d.Done()
 }
 

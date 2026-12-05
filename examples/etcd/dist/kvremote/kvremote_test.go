@@ -20,18 +20,25 @@ func randStr() string {
 }
 
 func randVR() txnwork.VR {
-	return txnwork.VR{Val: randStr(), Mod: rand.Int64() - rand.Int64(), Ver: rand.Int64N(10)}
+	return txnwork.VR{Val: randStr(), Mod: rand.Int64() - rand.Int64(), Ver: rand.Int64N(10), Create: rand.Int64N(5)}
+}
+
+func randKV() txnwork.KV {
+	return txnwork.KV{Key: randStr(), R: randVR()}
 }
 
 func randTRes() txnwork.TRes {
-	return txnwork.TRes{Kind: rand.IntN(3), Found: rand.IntN(2) == 0, R: randVR(), N: rand.Int64N(4) - 1}
+	return txnwork.TRes{Kind: rand.IntN(5), Found: rand.IntN(2) == 0, R: randVR(), N: rand.Int64N(4) - 1,
+		Ok: rand.IntN(2) == 0, NKVs: rand.IntN(5) - 1, KV0: randKV(), KV1: randKV(), KV2: randKV(),
+		Count: rand.Int64N(4), More: rand.IntN(2) == 0}
 }
 
 func randOutput() txnwork.Output {
-	return txnwork.Output{Err: rand.IntN(2) == 0, Rev: rand.Int64(), Found: rand.IntN(2) == 0, R: randVR(),
-		N: rand.Int64N(3), Ok: rand.IntN(2) == 0, NRes: rand.IntN(5) - 1, Res0: randTRes(), Res1: randTRes(),
-		Res2: randTRes(), NKVs: rand.IntN(5), KV0: txnwork.KV{Key: randStr(), R: randVR()},
-		KV1: txnwork.KV{Key: randStr(), R: randVR()}, KV2: txnwork.KV{Key: randStr(), R: randVR()}}
+	return txnwork.Output{Err: rand.IntN(2) == 0, Fail: rand.IntN(3), Rev: rand.Int64(), Found: rand.IntN(2) == 0,
+		R: randVR(), N: rand.Int64N(3), Ok: rand.IntN(2) == 0, NRes: rand.IntN(9) - 1, Res0: randTRes(),
+		Res1: randTRes(), Res2: randTRes(), Res3: randTRes(), Res4: randTRes(), Res5: randTRes(),
+		Res6: randTRes(), NKVs: rand.IntN(5), KV0: randKV(), KV1: randKV(), KV2: randKV(),
+		Count: rand.Int64N(4), More: rand.IntN(2) == 0}
 }
 
 // TestCodec: every input txnwork.Gen makes, and random outputs, decode to themselves; a truncated or
@@ -93,7 +100,18 @@ func TestOneMember(t *testing.T) {
 		go Node(c, a, []string{cl})
 	}
 	time.Sleep(200 * time.Millisecond)
-	if r := Orch(nodes, 30, time.Minute); r != porcupine.Ok {
+	if r := Orch(nodes, oneMemberOps(t), time.Minute); r != porcupine.Ok {
 		t.Fatalf("porcupine: %v", r)
 	}
+}
+
+// oneMemberOps is TestOneMember's operations per client: $KVREMOTE_OPS, default 30.
+func oneMemberOps(t *testing.T) int {
+	n := 30
+	if s := os.Getenv("KVREMOTE_OPS"); s != "" {
+		if _, err := fmt.Sscan(s, &n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return n
 }

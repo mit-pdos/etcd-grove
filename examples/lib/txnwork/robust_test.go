@@ -130,15 +130,35 @@ func toResponse(in Input, out Output) model.MaybeEtcdResponse {
 	return model.MaybeEtcdResponse{EtcdResponse: resp}
 }
 
-// genInput is Gen without value comparisons (robustness cannot express them).
+// plainOp reports whether a transaction's operation is one robustness can express: a get, a put
+// without flags or a delete of one key.
+func plainOp(op TOp) bool {
+	return (op.Kind == TGet || op.Kind == TPut || op.Kind == TDel) && op.End == "" && op.Ign == 0
+}
+
+// genInput is Gen restricted to what robustness can express: no value or create-revision
+// comparisons, no ranges, flagged puts, ranged deletes or nested transactions, no transaction
+// etcd refuses for writing a key twice.
 func genInput(rng *rand.Rand) Input {
 	for {
-		in := genFrom(rng.Uint64())
-		ok := true
+		in := genFrom(rng.Uint64)
+		ok := in.Kind != KRange && in.End == "" && in.Ign == 0
 		for _, c := range cmpsOf(in) {
-			if c.Kind == CValue {
+			if c.Kind == CValue || c.Kind == CCreate {
 				ok = false
 			}
+		}
+		for _, op := range append(thenOf(in), elseOf(in)...) {
+			if !plainOp(op) {
+				ok = false
+			}
+		}
+		t := topTx(in)
+		if _, d := branchOk(in, t.idx, t.then); !d {
+			ok = false
+		}
+		if _, d := branchOk(in, t.idx, t.els); !d {
+			ok = false
 		}
 		if ok {
 			return in

@@ -308,7 +308,7 @@ func cutRun(t *testing.T, srvs []*etcdserver.EtcdServer, brs []bridge.Bridge,
 	apply := func(input any) any {
 		time.Sleep(pause)
 		kind := input.(txnwork.Input).Kind
-		read := kind == txnwork.KGet || kind == txnwork.KList
+		read := kind == txnwork.KGet || kind == txnwork.KList || kind == txnwork.KRange
 		var i int
 		if pick != nil {
 			i = pick(read)
