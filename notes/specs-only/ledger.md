@@ -18485,3 +18485,60 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   bootNewPool`: one axiom, `bootstrap.wp_proofRestart`, through `bootNewPoolM` (post only, as at Q4); its body changed
   only by the `lean` merge (lean's `rbNoClaim` conjunct, which lean's `bootNewPool` already had: mrm-noax, coordinator-E
   #50 7433436655). None of (a)'s names reaches an axiom.
+
+## 2026-12-05 — (A): the snapshot file's identity as a one-shot agreement `γs` in the rows, in place of `SrvRowsB.is`/`.Ds` (B4-R R4 step 4; decided, etcd-grove-03 #50 7441459898)
+
+- **Spec.** `SrvRowsB`, `srvBkRowT`, `srvBkRowP`, `srvBkRow_renamed`, `srvBkRow_open1` (`InvCrashImage.lean`, defs);
+  `srvBkRow_renameStep`, `srvBkRow_renameStepS` (`KBStep.lean`, defs). New: `srvSnapPending`, `srvSnapShot` and their
+  laws (`InvCrashImage.lean`). SpecPlan: none (no counterpart of the crash rows). Trusted text: none.
+- **Defect.** `SrvRowsB`'s `is` and `Ds` are fixed when the rows are formed (the restart's start), but the restart learns
+  them only later: `Ds` at the snapshot directory's take (`snapHeld`, sealed) and `is` at the rename (`os.Rename`'s
+  update's `is`). The lent update could not show `is = B.is` nor `D = B.Ds`, which the `.renamed j` row
+  (`srvBkRow_renameStepS`) needed.
+- **Change (before → after).**
+  - `SrvRowsB`: the fields `is : Fs.Ino`, `Ds : backend.Data` → one field `γs : GName` (the other fields unchanged).
+  - New (a `dghostVar` over `Option (Ino × Data)`, pending → shot):
+    ```
+    def srvSnapPending (γs : GName) : IProp GF := dghostVar γs (DFrac.own 1) (none : Option (Fs.Ino × backend.Data))
+    def srvSnapShot (γs : GName) (is : Fs.Ino) (Ds : backend.Data) : IProp GF := dghostVar γs DFrac.discard (some (is, Ds))
+    srvSnapPending_alloc : ⊢ |==> ∃ γs, srvSnapPending γs
+    srvSnap_shoot is Ds : srvSnapPending γs ⊢ |==> srvSnapShot γs is Ds
+    srvSnapShot_agree : srvSnapShot γs is Ds ∗ srvSnapShot γs is' Ds' ⊢ ⌜is = is' ∧ Ds = Ds'⌝
+    srvSnapPending_shot : srvSnapPending γs ∗ srvSnapShot γs is Ds ⊢ False
+    ```
+    (timeless; `srvSnapShot` persistent.)
+  - `srvBkRowT`'s `.settled`, `.open0`, `.stopped` arms: `… ∗ srvLive B.γr ∗ srvLive B.γr1` → `… ∗ srvLive B.γr ∗
+    srvLive B.γr1 ∗ srvSnapPending B.γs` (the pending half; no law reads it: `srvBkRow_settled`/`_open0`/`_stopped`'s
+    statements unchanged, their proofs drop it).
+  - `srvBkRowT`'s `.renamed _` arm, before:
+    ```
+    ⌜∃ c, theFs GF = some c⌝ ∗ (∃ Dl Dn : Data, onFs (bbolt.fileHoldsMDurC B.i0 Dn) ∗
+      onFs (bbolt.fileHoldsMDurC B.is B.Ds) ∗ onFs (bkRenNameHQ B.J B.i0 B.is srvRowShare) ∗
+      KB B.γr1 (if B.Ds = Dn then Dl else Dn) B.Ds) ∗ £ 2 ∗ srvLive B.γr1
+    ```
+    after:
+    ```
+    ⌜∃ c, theFs GF = some c⌝ ∗ (∃ (is : Fs.Ino) (Ds Dl Dn : Data), srvSnapShot B.γs is Ds ∗
+      onFs (bbolt.fileHoldsMDurC B.i0 Dn) ∗ onFs (bbolt.fileHoldsMDurC is Ds) ∗
+      onFs (bkRenNameHQ B.J B.i0 is srvRowShare) ∗ KB B.γr1 (if Ds = Dn then Dl else Dn) Ds) ∗ £ 2 ∗ srvLive B.γr1
+    ```
+  - `srvBkRowT`'s `.open1 _` arm: `⌜…⌝ ∗ onFs (bkNameHQ B.J B.is srvRowShare) ∗ £ 1 ∗ £ 1 ∗ token B.γt1 ∗ srvLive B.γr1`
+    → `⌜…⌝ ∗ (∃ (is : Fs.Ino) (Ds : Data), srvSnapShot B.γs is Ds ∗ onFs (bkNameHQ B.J is srvRowShare)) ∗ £ 1 ∗ £ 1 ∗
+    token B.γt1 ∗ srvLive B.γr1`.
+  - `srvBkRowP`'s `.open1 _` arm: `onFs (osSharedInv B.a.R) ∗ ∃ IC gic P W Pk, bkRecAt B.is B.Ds (KB B.γr1) IC gic B.γt1 P
+    W Pk` → `onFs (osSharedInv B.a.R) ∗ ∃ (is : Fs.Ino) (Ds : Data) IC gic P W Pk, srvSnapShot B.γs is Ds ∗ bkRecAt is Ds
+    (KB B.γr1) IC gic B.γt1 P W Pk` (T's and P's `is`/`Ds` tied by `srvSnapShot_agree`). `.renamed _`'s P unchanged.
+  - `srvBkRow_renamed`: `… ⊢ bkRenRow B.a.R B.J B.i0 B.is j B.Ds (KB B.γr1) ∗ £ 2 ∗ srvLive B.γr1` → `… ⊢ ∃ (is : Fs.Ino)
+    (Ds : Data), srvSnapShot B.γs is Ds ∗ bkRenRow B.a.R B.J B.i0 is j Ds (KB B.γr1) ∗ £ 2 ∗ srvLive B.γr1`.
+  - `srvBkRow_open1`: `… ⊢ bkOpenRow B.a.R B.J B.is B.Ds (KB B.γr1) ∗ srvLive B.γr1` → `… ⊢ ∃ (is : Fs.Ino) (Ds : Data),
+    srvSnapShot B.γs is Ds ∗ bkOpenRow B.a.R B.J is Ds (KB B.γr1) ∗ srvLive B.γr1`.
+  - `srvBkRow_renameStep`/`srvBkRow_renameStepS`: new explicit `(is : Ino) (Ds : Data)` after `j`; pre: `B.is`/`B.Ds` →
+    `is`/`Ds` throughout, and `srvSnapPending B.γs` after `srvLive B.γr1`; post: `… (.renamed j) ∗ srvRetired B.γr` → `…
+    (.renamed j) ∗ srvRetired B.γr ∗ srvSnapShot B.γs is Ds` (the update shoots `γs` at the commit).
+- **Requirement (03).** `γs` is unset (`srvSnapPending`) until the rename and shot once (`srvSnap_shoot` consumes the
+  pending half, `srvSnapPending_shot` refutes a second); no phase before `.renamed j` reads it, and the crash laws at
+  `.settled`/`.open0`/`.stopped` (`srvBkRow_settled`/`_open0`/`_stopped`) keep their statements.
+- **Consumers.** `CrashImageKRFHolds.lean` (worker-b57933be): `bkRowK_next`'s `.renamed`/`.open1` cases and
+  `bkRowK_next_ren` read `(is, Ds)` from `srvBkRow_renamed`/`_open1`'s existential; the rows' creator allocates `γs` by
+  `srvSnapPending_alloc` (with `srvLive_alloc`).
+- **Decision.** (A), etcd-grove-03 #50 7441459898.

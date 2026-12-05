@@ -632,12 +632,67 @@ theorem srvLive_alloc : ⊢ |==> ∃ γr, srvLive (GF := GF) γr := by
   unfold srvLive
   iapply dghostVar_alloc false
 
+/-- ((A), etcd-grove-03 #50 7441459898) **The restart's snapshot file, not yet chosen** (exclusive, timeless): the whole
+one-shot ghost variable `γs` at `none`. The rows before the rename hold it (`srvBkRowT`'s `.settled`/`.open0`/`.stopped`;
+no law reads it), and the lent rename's update shoots it at the commit (`srvSnap_shoot`). -/
+def srvSnapPending (γs : GName) : IProp GF := dghostVar γs (DFrac.own 1) (none : Option (Fs.Ino × backend.Data))
+
+/-- ((A)) **The restart's snapshot file, chosen** (persistent): the snapshot backend is the file `is` with data `Ds`,
+set once, at the rename's commit; `.renamed j`/`.open1 j` read it. -/
+def srvSnapShot (γs : GName) (is : Fs.Ino) (Ds : backend.Data) : IProp GF :=
+  dghostVar γs DFrac.discard (some (is, Ds))
+
+instance srvSnapPending_timeless (γs : GName) : Timeless (srvSnapPending (GF := GF) γs) := by
+  unfold srvSnapPending; infer_instance
+
+instance srvSnapShot_timeless (γs : GName) (is : Fs.Ino) (Ds : backend.Data) :
+    Timeless (srvSnapShot (GF := GF) γs is Ds) := by
+  unfold srvSnapShot; infer_instance
+
+instance srvSnapShot_persistent (γs : GName) (is : Fs.Ino) (Ds : backend.Data) :
+    Persistent (srvSnapShot (GF := GF) γs is Ds) := by
+  unfold srvSnapShot; infer_instance
+
+/-- ((A)) A fresh pending snapshot name (allocated with the rows). -/
+theorem srvSnapPending_alloc : ⊢ |==> ∃ γs, srvSnapPending (GF := GF) γs := by
+  unfold srvSnapPending
+  iapply dghostVar_alloc (none : Option (Fs.Ino × backend.Data))
+
+/-- ((A)) **Shooting** (at the rename's commit): the pending half becomes the persistent choice. -/
+theorem srvSnap_shoot (γs : GName) (is : Fs.Ino) (Ds : backend.Data) :
+    srvSnapPending (GF := GF) γs ⊢ |==> srvSnapShot γs is Ds := by
+  unfold srvSnapPending srvSnapShot
+  iintro H
+  imod dghostVar_update (some (is, Ds)) γs none $$ H with H
+  iapply dghostVar_persist γs 1 (some (is, Ds)) $$ H
+
+/-- ((A)) The choice is unique. -/
+theorem srvSnapShot_agree (γs : GName) (is is' : Fs.Ino) (Ds Ds' : backend.Data) :
+    srvSnapShot (GF := GF) γs is Ds ∗ srvSnapShot γs is' Ds' ⊢ ⌜is = is' ∧ Ds = Ds'⌝ := by
+  unfold srvSnapShot
+  iintro ⟨H1, H2⟩
+  ihave %h := dghostVar_agree γs (some (is, Ds)) DFrac.discard (some (is', Ds')) DFrac.discard $$ H1 H2
+  ipureintro
+  simp only [Option.some.injEq, Prod.mk.injEq] at h
+  exact h
+
+/-- ((A)) It is shot once: a pending name has no choice. -/
+theorem srvSnapPending_shot (γs : GName) (is : Fs.Ino) (Ds : backend.Data) :
+    srvSnapPending (GF := GF) γs ∗ srvSnapShot γs is Ds ⊢ False := by
+  unfold srvSnapPending srvSnapShot
+  iintro ⟨H1, H2⟩
+  ihave %h := dghostVar_agree γs (none : Option (Fs.Ino × backend.Data)) (DFrac.own 1) (some (is, Ds)) DFrac.discard
+    $$ H1 H2
+  exact absurd h (by simp)
+
 /-- **The restart's rows' outer binders** (fixed for the restart): the payload's writer `ρo`, removal counter `γm` and
 floor `γf`; the backend's data `Dn`; the WAL's contents `σ` and history `Hs`; the WAL area `a`; the snapshot
 directory `J` and the backend file `i0`; the WAL's cluster id `cid` and incarnation `iw`; the crash-mode open's
 crashed-side token name `γt` (its token sits in the rows, so the open record's link to it survives the split); and
-(R4 point 3, `.recover`'s last rows, 2026-12-05) the snapshot backend's file `is`, its data `Ds` and its open's
-crashed-side token name `γt1` (arbitrary in `.kept`, where no phase reads them); and (R2, decision (4), 2026-12-05) the
+(R4 point 3, `.recover`'s last rows, 2026-12-05) the snapshot backend's open's crashed-side token name `γt1`, and ((A),
+etcd-grove-03 #50 7441459898, in place of the fields `is`/`Ds`) the one-shot name `γs` of the snapshot backend's file and
+data, which the restart learns only at the rename (`srvSnapPending` until then, `srvSnapShot γs is Ds` after; arbitrary in
+`.kept`, where no phase reads them); and (R2, decision (4), 2026-12-05) the
 retirement names of the two backend generations, `γr` (the old backend's, at `i0`) and `γr1` (the snapshot backend's,
 at `is`): the open payload is `KB γr` resp. `KB γr1`, and the rows hold `srvLive` of each until its file is renamed
 away (`γr` at the `.recover` rename; `γr1` not in the restart). -/
@@ -654,8 +709,7 @@ structure SrvRowsB (GF : BundledGFunctors) where
   cid : w64
   iw : Nat
   γt : GName
-  is : Fs.Ino
-  Ds : backend.Data
+  γs : GName
   γt1 : GName
   γr : GName
   γr1 : GName
@@ -684,30 +738,34 @@ timeless part `KT`, the two credits the open hands its record's crash, and the c
 the name's claim at the rows' share `½` (`srvRowShare`, code holding the other half: (F)), the credits and the token.
 `.recover`'s `stopped` (after the old backend's crash-mode `Close`): as `open0` (the file and payload stay in the record's
 commit invariant, `srvBkRow_stopped`). (R4 point 3, 2026-12-05) `renamed j` (after the rename): the old file settled
-at some `Dn` and the snapshot's file at `B.Ds`, `db`'s claim at the rows' share with the old-or-new promise
+at some `Dn` and the snapshot's file at its data, `db`'s claim at the rows' share with the old-or-new promise
 (`bkRenNameHQ`), the old backend's payload `KB` (taken out of its commit invariant, `cmtKc_take`) in the `if` form,
 and two credits (`srvBkRow_renamed`: `bkRenRow`); `open1 j` (the snapshot backend opened): `open0`'s row at the
-snapshot's file `B.is`, its data `B.Ds` and token `B.γt1` (`srvBkRow_open1`: `bkOpenRow`). (Until then both `False`.)
+snapshot's file, its data and token `B.γt1` (`srvBkRow_open1`: `bkOpenRow`). (Until then both `False`.) ((A),
+etcd-grove-03 #50 7441459898) The snapshot's file `is` and data `Ds` are the one-shot choice `srvSnapShot B.γs is Ds`,
+which `renamed j`/`open1 j` read; the phases before hold its pending half `srvSnapPending B.γs` (read by no law), which
+the rename's commit shoots (`srvBkRow_renameStep`).
 (R2, decision (4), etcd-grove-03 #50 7440349588) The generations' live tokens: `srvLive B.γr` (the old backend's, payload
 `KB B.γr`) and `srvLive B.γr1` (the snapshot backend's, payload `KB B.γr1`) up to `stopped`; the rename's commit retires
 `B.γr` (`srvLive_retire`), so `renamed j` and `open1 j` hold `srvLive B.γr1` only. A crash reading an open payload
 refutes its retired arm with the token (`srvKBWF_notRetired`). -/
 def srvBkRowT (B : SrvRowsB GF) (KT : IProp GF) (KB : GName → Data → Data → IProp GF) : BkPh → IProp GF
   | .settled => iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC B.i0 B.Dn) ∗ onFs (bkNameH B.J B.i0) ∗
-      KT ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive B.γr ∗ srvLive B.γr1)
+      KT ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs)
   | .open0 => iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bkNameHQ B.J B.i0 srvRowShare) ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗
-      srvLive B.γr ∗ srvLive B.γr1)
+      srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs)
   | .stopped => iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bkNameHQ B.J B.i0 srvRowShare) ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗
-      srvLive B.γr ∗ srvLive B.γr1)
-  | .renamed _ => iprop(⌜∃ c, theFs GF = some c⌝ ∗ (∃ Dl Dn : Data, onFs (bbolt.fileHoldsMDurC B.i0 Dn) ∗
-      onFs (bbolt.fileHoldsMDurC B.is B.Ds) ∗ onFs (bkRenNameHQ B.J B.i0 B.is srvRowShare) ∗
-      KB B.γr1 (if B.Ds = Dn then Dl else Dn) B.Ds) ∗ £ 2 ∗ srvLive B.γr1)
-  | .open1 _ => iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bkNameHQ B.J B.is srvRowShare) ∗ £ 1 ∗ £ 1 ∗ token B.γt1 ∗
-      srvLive B.γr1)
+      srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs)
+  | .renamed _ => iprop(⌜∃ c, theFs GF = some c⌝ ∗ (∃ (is : Fs.Ino) (Ds Dl Dn : Data), srvSnapShot B.γs is Ds ∗
+      onFs (bbolt.fileHoldsMDurC B.i0 Dn) ∗ onFs (bbolt.fileHoldsMDurC is Ds) ∗
+      onFs (bkRenNameHQ B.J B.i0 is srvRowShare) ∗ KB B.γr1 (if Ds = Dn then Dl else Dn) Ds) ∗ £ 2 ∗ srvLive B.γr1)
+  | .open1 _ => iprop(⌜∃ c, theFs GF = some c⌝ ∗
+      (∃ (is : Fs.Ino) (Ds : Data), srvSnapShot B.γs is Ds ∗ onFs (bkNameHQ B.J is srvRowShare)) ∗ £ 1 ∗ £ 1 ∗
+      token B.γt1 ∗ srvLive B.γr1)
 
 /-- The backend row's persistent part at phase `b`: the shared mode, and settled the closed payload's persistent part
 `KP`, opened the open's record (`bkRecAt`, payload `KB`, at the token's name `γt`; `open1`: the snapshot backend's, at
-`B.is`, `B.Ds`, `B.γt1`), renamed only the shared mode. -/
+the shot `is`, `Ds` (`srvSnapShot B.γs`) and `B.γt1`), renamed only the shared mode. -/
 def srvBkRowP (B : SrvRowsB GF) (KP : IProp GF) (KB : GName → Data → Data → IProp GF) : BkPh → IProp GF
   | .settled => iprop(onFs (osSharedInv B.a.R) ∗ KP)
   | .open0 => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (IC : Data → IProp GF) (gic : GName) (P : BParams)
@@ -715,8 +773,8 @@ def srvBkRowP (B : SrvRowsB GF) (KP : IProp GF) (KB : GName → Data → Data �
   | .stopped => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (IC : Data → IProp GF) (gic : GName) (P : BParams)
       (W Pk : BNames → IProp GF), bkRecAt B.i0 B.Dn (KB B.γr) IC gic B.γt P W Pk)
   | .renamed _ => iprop(onFs (osSharedInv B.a.R))
-  | .open1 _ => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (IC : Data → IProp GF) (gic : GName) (P : BParams)
-      (W Pk : BNames → IProp GF), bkRecAt B.is B.Ds (KB B.γr1) IC gic B.γt1 P W Pk)
+  | .open1 _ => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (is : Fs.Ino) (Ds : Data) (IC : Data → IProp GF) (gic : GName)
+      (P : BParams) (W Pk : BNames → IProp GF), srvSnapShot B.γs is Ds ∗ bkRecAt is Ds (KB B.γr1) IC gic B.γt1 P W Pk)
 
 /-- **The rows' timeless part at phase `o`.** -/
 def srvRowsT (id : w64) (B : SrvRowsB GF) (KT : IProp GF) (KB : GName → Data → Data → IProp GF) (o : RowPh) :
@@ -737,7 +795,7 @@ instance srvRowsT_timeless (id : w64) (B : SrvRowsB GF) (KT : IProp GF) [Timeles
     onFs_timeless _ (fun {_ _ _} => by unfold bkNameH nameCrash; infer_instance)
   have hnameQ : ∀ i, Timeless (onFs (GF := GF) (bkNameHQ B.J i srvRowShare)) := fun i =>
     onFs_timeless _ (fun {_ _ _} => by unfold bkNameHQ nameCrash; infer_instance)
-  have hrenQ : Timeless (onFs (GF := GF) (bkRenNameHQ B.J B.i0 B.is srvRowShare)) :=
+  have hrenQ : ∀ i, Timeless (onFs (GF := GF) (bkRenNameHQ B.J B.i0 i srvRowShare)) := fun i =>
     onFs_timeless _ (fun {_ _ _} => by unfold bkRenNameHQ nameCrash; infer_instance)
   have hw : Timeless (srvWalRowT id B o.w) := by
     letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
@@ -761,7 +819,7 @@ theorem srvBkRow_settled (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Da
     srvBkRowT B KT KB .settled ∗ srvBkRowP B KP KB .settled ⊢
       bkImgRow B.a.R B.J B.i0 B.Dn ∗ KT ∗ KP ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive B.γr ∗ srvLive B.γr1 := by
   simp only [srvBkRowT, srvBkRowP]
-  iintro ⟨⟨%hfs, Hf, Hn, HT, Hl1, Hl2, Ht, Hv, Hv1⟩, Hsh, HP⟩
+  iintro ⟨⟨%hfs, Hf, Hn, HT, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, HP⟩
   obtain ⟨c, hc⟩ := hfs
   unfold bkImgRow
   isimp only [onFs_some hc] at Hf Hn Hsh
@@ -778,7 +836,7 @@ theorem srvBkRow_open0 (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data
     srvBkRowT B KT KB .open0 ∗ srvBkRowP B KP KB .open0 ⊢
       bkOpenRow B.a.R B.J B.i0 B.Dn (KB B.γr) ∗ srvLive B.γr ∗ srvLive B.γr1 := by
   simp only [srvBkRowT, srvBkRowP]
-  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv, Hv1⟩, Hsh, %IC, %gic, %P, %W, %Pk, #Hrec⟩
+  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, %IC, %gic, %P, %W, %Pk, #Hrec⟩
   iframe Hv Hv1
   obtain ⟨c, hc⟩ := hfs
   unfold bkOpenRow
@@ -802,7 +860,7 @@ theorem srvBkRow_stopped (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Da
     srvBkRowT B KT KB .stopped ∗ srvBkRowP B KP KB .stopped ⊢
       bkOpenRow B.a.R B.J B.i0 B.Dn (KB B.γr) ∗ srvLive B.γr ∗ srvLive B.γr1 := by
   simp only [srvBkRowT, srvBkRowP]
-  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv, Hv1⟩, Hsh, %IC, %gic, %P, %W, %Pk, #Hrec⟩
+  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, %IC, %gic, %P, %W, %Pk, #Hrec⟩
   iframe Hv Hv1
   obtain ⟨c, hc⟩ := hfs
   unfold bkOpenRow
@@ -820,13 +878,15 @@ theorem srvBkRow_stopped (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Da
   iframe Hsh Hn
 
 /-- **The renamed backend row is the image's renamed row** (`bkRenRow`, payload `KB` in the `if` form), with its two
-credits. -/
+credits, at the snapshot file the rename chose (`srvSnapShot B.γs is Ds`, (A)). -/
 theorem srvBkRow_renamed (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data → Data → IProp GF) (j : w64) :
     srvBkRowT B KT KB (.renamed j) ∗ srvBkRowP B KP KB (.renamed j) ⊢
-      bkRenRow B.a.R B.J B.i0 B.is j B.Ds (KB B.γr1) ∗ £ 2 ∗ srvLive B.γr1 := by
+      ∃ (is : Fs.Ino) (Ds : Data), srvSnapShot B.γs is Ds ∗
+        bkRenRow B.a.R B.J B.i0 is j Ds (KB B.γr1) ∗ £ 2 ∗ srvLive B.γr1 := by
   simp only [srvBkRowT, srvBkRowP]
-  iintro ⟨⟨%hfs, ⟨%Dl, %Dn, Hf0, Hfs, Hn, HK⟩, Hlc, Hv1⟩, Hsh⟩
-  iframe Hv1
+  iintro ⟨⟨%hfs, ⟨%is, %Ds, %Dl, %Dn, #Hs, Hf0, Hfs, Hn, HK⟩, Hlc, Hv1⟩, Hsh⟩
+  iexists is, Ds
+  iframe Hs Hv1
   obtain ⟨c, hc⟩ := hfs
   unfold bkRenRow
   isimp only [onFs_some hc] at Hf0 Hfs Hn Hsh
@@ -843,13 +903,18 @@ theorem srvBkRow_renamed (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Da
   iexists srvRowShare, h
   iframe Hn Hnc
 
-/-- **The second opened backend row is the image's open row** at the snapshot's file (`bkOpenRow` at `B.is`, `B.Ds`). -/
+/-- **The second opened backend row is the image's open row** at the snapshot's file (`bkOpenRow` at the shot `is`, `Ds`:
+`srvSnapShot B.γs is Ds`, (A); the timeless and persistent parts' choices agree by `srvSnapShot_agree`). -/
 theorem srvBkRow_open1 (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data → Data → IProp GF) (j : w64) :
     srvBkRowT B KT KB (.open1 j) ∗ srvBkRowP B KP KB (.open1 j) ⊢
-      bkOpenRow B.a.R B.J B.is B.Ds (KB B.γr1) ∗ srvLive B.γr1 := by
+      ∃ (is : Fs.Ino) (Ds : Data), srvSnapShot B.γs is Ds ∗ bkOpenRow B.a.R B.J is Ds (KB B.γr1) ∗ srvLive B.γr1 := by
   simp only [srvBkRowT, srvBkRowP]
-  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv1⟩, Hsh, %IC, %gic, %P, %W, %Pk, #Hrec⟩
-  iframe Hv1
+  iintro ⟨⟨%hfs, ⟨%is, %Ds, #Hs, Hn⟩, Hl1, Hl2, Ht, Hv1⟩, Hsh, %is', %Ds', %IC, %gic, %P, %W, %Pk, #Hs', #Hrec⟩
+  ihave %hag := srvSnapShot_agree B.γs is is' Ds Ds' $$ [Hs Hs']
+  · iframe Hs Hs'
+  obtain ⟨rfl, rfl⟩ := hag
+  iexists is, Ds
+  iframe Hs Hv1
   obtain ⟨c, hc⟩ := hfs
   unfold bkOpenRow
   isimp only [onFs_some hc] at Hn Hsh

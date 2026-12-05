@@ -89,38 +89,42 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 open Classical in
 /-- **The `.recover` rename's row step** (B4-R R4 step 4; R2, decision (4), etcd-grove-03 #50 7440349588): at the
-rename's commit (the lent `renStep`'s update), from the stopped row's live tokens and credits, the old backend's file
+rename's commit (the lent `renStep`'s update), from the stopped row's live tokens, pending snapshot name ((A)) and
+credits, the old backend's file
 and payload taken out of its commit invariant after `Close` (`cmtKc_take`: `dbFileDurC B.i0 Dn ∗ KB Dl Dn` at the
-old generation `B.γr`), the snapshot backend's file settled at `B.Ds` with the certificate of `B.Ds` (an image at an
-index at least `B.Dn`'s: `metaIdxOf B.Dn = c < j = metaIdxOf B.Ds`) and `db`'s claim at the rows' share with the
+old generation `B.γr`), the snapshot backend's file `is` settled at `Ds` with the certificate of `Ds` (an image at an
+index at least `B.Dn`'s: `metaIdxOf B.Dn = c < j = metaIdxOf Ds`) and `db`'s claim at the rows' share with the
 old-or-new promise (`nameCrash_rename`): the renamed row, its payload moved to the snapshot backend's generation
-`B.γr1` (`srvKBWF_regen`, while `srvLive B.γr` refutes the retired arm) and stepped by `B.Ds`'s certificate
-(`srvKBWF_step`), and the old generation retired (`srvLive_retire`: the witness `srvICF`'s left arm names). -/
-theorem srvBkRow_renameStep (γ : SrvRaft) (B : SrvRowsB GF) (KT : IProp GF) (j : w64) (Dl Dn : Data)
+`B.γr1` (`srvKBWF_regen`, while `srvLive B.γr` refutes the retired arm) and stepped by `Ds`'s certificate
+(`srvKBWF_step`), the old generation retired (`srvLive_retire`: the witness `srvICF`'s left arm names), and the snapshot
+name shot at `(is, Ds)` (`srvSnap_shoot`, (A), etcd-grove-03 #50 7441459898). -/
+theorem srvBkRow_renameStep (γ : SrvRaft) (B : SrvRowsB GF) (KT : IProp GF) (j : w64) (is : Ino) (Ds Dl Dn : Data)
     (E : CoPset) :
-    ⌜∃ c, theFs GF = some c⌝ ∗ srvLive B.γr ∗ srvLive B.γr1 ∗ £ 1 ∗ £ 1 ∗
+    ⌜∃ c, theFs GF = some c⌝ ∗ srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs ∗ £ 1 ∗ £ 1 ∗
       onFs (bbolt.fileHoldsMDurC B.i0 Dn) ∗ srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn Dl Dn ∗
-      onFs (bbolt.fileHoldsMDurC B.is B.Ds) ∗ □ bkImgAny γ B.ρo B.Ds ∗
-      ⌜uint.nat (metaIdxOf B.Dn) ≤ uint.nat (metaIdxOf B.Ds)⌝ ∗
-      onFs (bkRenNameHQ B.J B.i0 B.is srvRowShare) ⊢
-    |={E}=> srvBkRowT B KT (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) (.renamed j) ∗ srvRetired B.γr := by
-  iintro ⟨%hfs, Hv, Hv1, Hl1, Hl2, Hf0, HK, Hfs, #HI, %hI, Hn⟩
+      onFs (bbolt.fileHoldsMDurC is Ds) ∗ □ bkImgAny γ B.ρo Ds ∗
+      ⌜uint.nat (metaIdxOf B.Dn) ≤ uint.nat (metaIdxOf Ds)⌝ ∗
+      onFs (bkRenNameHQ B.J B.i0 is srvRowShare) ⊢
+    |={E}=> srvBkRowT B KT (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) (.renamed j) ∗ srvRetired B.γr ∗
+      srvSnapShot B.γs is Ds := by
+  iintro ⟨%hfs, Hv, Hv1, Hp, Hl1, Hl2, Hf0, HK, Hfs, #HI, %hI, Hn⟩
   ihave ⟨HK, Hv⟩ := srvKBWF_regen γ B.ρo B.γm B.γf B.γr B.γr1 B.Dn Dl Dn $$ [$HK $Hv]
   ihave #Hstep := srvKBWF_step (GF := GF) γ B.ρo B.γm B.γf B.γr1 B.Dn
   iunfold kbStepI at Hstep
   icases Hstep with #Hstep
-  ihave #HIC := srvICF_img γ B.ρo B.γr1 B.Dn B.Ds hI $$ HI
-  imod Hstep $$ %Dl %Dn %B.Ds HK HIC with HK
+  ihave #HIC := srvICF_img γ B.ρo B.γr1 B.Dn Ds hI $$ HI
+  imod Hstep $$ %Dl %Dn %Ds HK HIC with HK
   imod srvLive_retire B.γr $$ Hv with #Hr
+  imod srvSnap_shoot B.γs is Ds $$ Hp with #Hs
   imodintro
-  iframe Hr
+  iframe Hr Hs
   simp only [srvBkRowT]
   iframe Hv1
   isplitr
   · ipureintro; exact hfs
   isplitr [Hl1 Hl2]
-  · iexists Dl, Dn
-    iframe Hf0 Hfs Hn HK
+  · iexists is, Ds, Dl, Dn
+    iframe Hs Hf0 Hfs Hn HK
   · iapply (lc_split (n := 1) (m := 1)).2; iframe Hl1 Hl2
 
 /-- **An image's settled file is the crash-mode open's settled file** (step 4, item 2): a settled file
@@ -142,19 +146,20 @@ theorem bkImg_fileHoldsMDurS_C (γ : SrvRaft) (ρ : ReqNames) (i : Ino) (D : Dat
 
 open Classical in
 /-- **`srvBkRow_renameStep` from the settled file `os.Rename` hands the update** ((a), step 4, item 2): the snapshot
-file as the snapshot directory keeps it (`fileHoldsMDurS`), upgraded by `bkImg_fileHoldsMDurS_C` with `B.Ds`'s image. -/
-theorem srvBkRow_renameStepS (γ : SrvRaft) (B : SrvRowsB GF) (KT : IProp GF) (j : w64) (Dl Dn : Data)
+file as the snapshot directory keeps it (`fileHoldsMDurS`), upgraded by `bkImg_fileHoldsMDurS_C` with `Ds`'s image. -/
+theorem srvBkRow_renameStepS (γ : SrvRaft) (B : SrvRowsB GF) (KT : IProp GF) (j : w64) (is : Ino) (Ds Dl Dn : Data)
     (E : CoPset) :
-    ⌜∃ c, theFs GF = some c⌝ ∗ srvLive B.γr ∗ srvLive B.γr1 ∗ £ 1 ∗ £ 1 ∗
+    ⌜∃ c, theFs GF = some c⌝ ∗ srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs ∗ £ 1 ∗ £ 1 ∗
       onFs (bbolt.fileHoldsMDurC B.i0 Dn) ∗ srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn Dl Dn ∗
-      onFs (bbolt.fileHoldsMDurS B.is B.Ds) ∗ □ bkImgAny γ B.ρo B.Ds ∗
-      ⌜uint.nat (metaIdxOf B.Dn) ≤ uint.nat (metaIdxOf B.Ds)⌝ ∗
-      onFs (bkRenNameHQ B.J B.i0 B.is srvRowShare) ⊢
-    |={E}=> srvBkRowT B KT (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) (.renamed j) ∗ srvRetired B.γr := by
-  iintro ⟨%hfs, Hv, Hv1, Hl1, Hl2, Hf0, HK, Hfs, #HI, %hI, Hn⟩
-  ihave Hfs := bkImg_fileHoldsMDurS_C γ B.ρo B.is B.Ds $$ [$HI $Hfs]
-  iapply srvBkRow_renameStep γ B KT j Dl Dn E
-  iframe Hv Hv1 Hl1 Hl2 Hf0 HK Hfs HI Hn
+      onFs (bbolt.fileHoldsMDurS is Ds) ∗ □ bkImgAny γ B.ρo Ds ∗
+      ⌜uint.nat (metaIdxOf B.Dn) ≤ uint.nat (metaIdxOf Ds)⌝ ∗
+      onFs (bkRenNameHQ B.J B.i0 is srvRowShare) ⊢
+    |={E}=> srvBkRowT B KT (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) (.renamed j) ∗ srvRetired B.γr ∗
+      srvSnapShot B.γs is Ds := by
+  iintro ⟨%hfs, Hv, Hv1, Hp, Hl1, Hl2, Hf0, HK, Hfs, #HI, %hI, Hn⟩
+  ihave Hfs := bkImg_fileHoldsMDurS_C γ B.ρo is Ds $$ [$HI $Hfs]
+  iapply srvBkRow_renameStep γ B KT j is Ds Dl Dn E
+  iframe Hv Hv1 Hp Hl1 Hl2 Hf0 HK Hfs HI Hn
   ipureintro; exact ⟨hfs, hI⟩
 
 end renStepRow
