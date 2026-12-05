@@ -9,7 +9,10 @@ InvSnapshot.lean`) and the HTTP boundary's stream contract (`http.streamReads`: 
 `Proof/net/http/Boundary.lean`). Go's `MultiReader` reads its readers in turn, each to its `EOF`,
 and returns `EOF` only after the last one's: every prefix it yields is comparable with the
 buffer's bytes `pre`, and a complete stream is `pre` followed by a complete stream of `rc`.
-Lean-first (no Rocq counterpart).
+(F2b-2's chain, 2026-12-05) Its `Read` errors other than `io.EOF` are `http.errStrOk`: a
+`*bytes.Buffer`'s `Read` fails only with `io.EOF`, which `MultiReader` swallows, and `rc`'s errors
+other than `io.EOF` are passed on unchanged, which `readerStreams` says are `errStrOk`
+(`notes/axiom-review/stream-read-errstr.md`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -42,7 +45,8 @@ abbrev io.MultiReader.spec : Prop :=
       bufferM.ownBuffer (GF := GF) b pre ∗ backend.readerStreams rc Φ }}
     (App (Val (@! _root_.Perennial.io.MultiReader)) (Val #sl))
   {{ (mr : GoInterface), RET #mr;
-      http.streamReads mr (fun x => x <+: pre ∨ pre <+: x) (fun x => ∃ t, x = pre ++ t ∧ Φ t) }}
+      http.streamReads mr (fun x => x <+: pre ∨ pre <+: x) (fun x => ∃ t, x = pre ++ t ∧ Φ t)
+        http.errStrOk }}
 
 end spec
 

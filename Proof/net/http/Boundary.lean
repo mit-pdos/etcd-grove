@@ -842,9 +842,11 @@ connection (`streamHas`, `bodyStream_streamReaderOk`), and of a reader wrapping 
 1, S3, 2026-11-08) The bytes of `p` past `n` are unspecified: Go's `io.Reader` lets a `Read` use all
 of `p` as scratch space during the call (`io/io.go:59`), and the snapshot body's exact-size reader
 reads into `p` and then returns `0, ErrExpectEOF`, which `MultiReader` passes on; until then the
-tail was claimed unchanged (`notes/axiom-review/snap-stream.md`, Scratch). -/
+tail was claimed unchanged (`notes/axiom-review/snap-stream.md`, Scratch). (F2b-2's chain,
+2026-12-05) Its error is `nil`, `io.EOF` (`e`) or an `E`-error (`E` defaults to `True`; a streamed
+request body's is `errStrOk`, `streamHas`). -/
 def streamReaderOk (rd : GoInterface) (Src : List w8 → IProp GF) (Pre Φ : List w8 → Prop)
-    (e : GoInterface) : IProp GF :=
+    (e : GoInterface) (E : GoInterface → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ ri : GoInterfaceOk, ⌜rd = GoInterface.ok ri⌝ ∗
     □ (∀ (r : List w8) (p : GoSlice) (xs : List w8),
       {{ Src r ∗ p ↦* xs ∗ ioEOF e }}
@@ -852,17 +854,19 @@ def streamReaderOk (rd : GoInterface) (Src : List w8 → IProp GF) (Pre Φ : Lis
       {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
           ∃ ys zs : List w8, ⌜ys.length = sint.nat n ∧ zs.length = xs.length - ys.length ∧
             Pre (r ++ ys) ∧ (err = e → Φ (r ++ ys))⌝ ∗
-          p ↦* (ys ++ zs) ∗ Src (r ++ ys) }}))
+          p ↦* (ys ++ zs) ∗ Src (r ++ ys) ∗ (⌜err = GoInterface.nil ∨ err = e⌝ ∨ E err) }}))
 
 instance streamReaderOk_persistent (rd : GoInterface) (Src : List w8 → IProp GF)
-    (Pre Φ : List w8 → Prop) (e : GoInterface) : Persistent (streamReaderOk rd Src Pre Φ e) := by
+    (Pre Φ : List w8 → Prop) (e : GoInterface) (E : GoInterface → IProp GF) :
+    Persistent (streamReaderOk rd Src Pre Φ e E) := by
   unfold streamReaderOk; infer_instance
 
 /-- **The right to read the stream of `rd`, in `Pre` and `Φ`** (exclusive, D42): a reader keeping
 the contract, at its start. (ttlhttp F2, 2026-12-05) Its reads only: a streamed body is `streamHas`,
-which adds its `Close`. -/
-def streamReads (rd : GoInterface) (Pre Φ : List w8 → Prop) : IProp GF :=
-  iprop(∃ (Src : List w8 → IProp GF) (e : GoInterface), ioEOF e ∗ streamReaderOk rd Src Pre Φ e ∗
+which adds its `Close`. (F2b-2's chain, 2026-12-05) Its errors other than `io.EOF` are `E`-errors. -/
+def streamReads (rd : GoInterface) (Pre Φ : List w8 → Prop)
+    (E : GoInterface → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(∃ (Src : List w8 → IProp GF) (e : GoInterface), ioEOF e ∗ streamReaderOk rd Src Pre Φ e E ∗
     Src [] ∗ ⌜prefixClosed Pre⌝)
 
 /-- **A stream reader's `Close`, if it has one, returns** (persistent; ttlhttp F2, 2026-12-05,
@@ -887,9 +891,12 @@ instance streamCloseOk_persistent (rd : GoInterface) : Persistent (streamCloseOk
 the body with `io.CopyBuffer` (go1.27.3 `transfer.go`, `writeBody`, after unwrapping `NopCloser`), which
 calls the source's `WriteTo` in place of `Read` when it has one, and `streamReads` says nothing of a
 `WriteTo` (one that panics, or writes bytes outside `Pre`, met `streamHas` until then). What
-`NewRequest` takes as a streamed body. -/
+`NewRequest` takes as a streamed body. (F2b-2's chain, 2026-12-05, `notes/audit.md` F2b) Its `Read`
+errors other than `io.EOF` are `errStrOk`: Go's `RoundTrip` returns such an error itself (HTTP/1.1
+and HTTP/2), and `roundTripperOk` claims `errStrOk` of its error
+(`notes/axiom-review/http-stream-close.md`, `stream-read-errstr.md`). -/
 def streamHas (rd : GoInterface) (Pre Φ : List w8 → Prop) : IProp GF :=
-  iprop(streamReads rd Pre Φ ∗ streamCloseOk rd ∗
+  iprop(streamReads rd Pre Φ errStrOk ∗ streamCloseOk rd ∗
     ⌜∀ ri : GoInterfaceOk, rd = GoInterface.ok ri → methodSet ri.ty !! go!"WriteTo" = none⌝)
 
 /-- **A request body as its client gives it** (D42): fixed bytes, or a stream in `Pre` and `Φ`. -/
@@ -2058,8 +2065,10 @@ theorem bodyStream_streamReaderOk (hR : bodyStreamRead_spec (GF := GF)) (rd : Go
     iapply HΨ
     iexists ys, xs.drop ys.length
     iframe
-    ipureintro
-    exact ⟨by rw [show sint.nat n = (sint.Z n).toNat from rfl, Hy.1]; simp, List.length_drop .., Hy.2⟩
+    isplitr
+    · ipureintro
+      exact ⟨by rw [show sint.nat n = (sint.Z n).toNat from rfl, Hy.1]; simp, List.length_drop .., Hy.2⟩
+    iright; itrivial
 
 end defs
 

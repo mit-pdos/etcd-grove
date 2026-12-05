@@ -158,3 +158,10 @@ fails on a read body).
 
 - FW: `streamHas` gains `⌜∀ ri, rd = ok ri → methodSet ri.ty !! "WriteTo" = none⌝` (not `streamReads`, so `io.MultiReader.spec` is unchanged); `createSnapBody` proves it from `ReaderAndCloser`'s method set.
 - F2b: open, recorded in `notes/audit.md`; the fix (`errStrOk` through `io.rcCloseOk`, the pipe, `readerStreams`, `snap.Message.fields`, `rdCloseOk`) is its own item.
+
+## Applied (2026-12-05, f2b)
+
+- F2b: fixed on `f2b/2026-12-05`. `Close` by F2b-1 (`streamCloseOk` and `rcCloseOk` with `errStrOk`/`nil`,
+  `snap.closeErr`); `Read` by F2b-2 (`streamHas` reads at `E := http.errStrOk`, through `MultiReader`,
+  `readerStreams`, the pipe and `CloseWithError`'s premise, discharged from bbolt's `Tx.WriteTo` through
+  `io.CopyN`): reviews `pipe-write-errstr.md`, `stream-read-errstr.md`.
