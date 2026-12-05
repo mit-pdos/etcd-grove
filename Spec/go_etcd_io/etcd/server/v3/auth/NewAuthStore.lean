@@ -54,7 +54,11 @@ at the etcd pin):
   to decode, no panic), `Unlock` (`authBatchTx.Unlock` is the batch `Unlock`, one write-back, then
   `Commit`, which commits first and does not write back: after the write-back a read transaction
   begun later sees the writer's contents on every bucket, the file header's Go basis, so the part
-  is **idle**, `TestBksNewAuthStoreIdle`), `ForceCommit` (likewise none): two tokens.
+  is **idle**, `TestBksNewAuthStoreIdle`), `ForceCommit` (likewise none): two write-backs. The pre
+  takes four tokens (#89 step 1d.1, 2026-12-05, coordinator-E #89 7444500563; until then two, the
+  code's count): the proved backend specs charge one at each of `CreateAuthBuckets`'s `Unlock`, the
+  batch `Unlock` and `Commit` of `authBatchTx.Unlock`, and `ForceCommit` (a coarser accounting than
+  the code's, as `auth.newAuthStore_on` takes in the mode `on`), over which the constructor is proved.
   `setupMetricsReporter` registers gauge functions that read the revision under its lock.
 * (restart S5, HS1, 2026-11-13; drafted in R2d, 2026-11-06, `notes/decisions.md`, "R2d: the server's restart chain") **Two
   cases, one end state.** (1) A first start: the auth bucket empty (`∅`), as above: `enabled`
@@ -88,7 +92,13 @@ at the etcd pin):
 * Auth disabled: the permission checks return `nil` (`IsPutPermitted` etc. return early when
   `!isAuthEnabled()`), `IsAdminPermitted` too; only `AuthEnable` enables it, which the contract
   takes only at `on = true`: with `on = false` it stays disabled.
-* Each write method (the admin requests, `AuthDisable`) takes the batch lock inside the apply
+* (#89 step 1d.0, 2026-12-05, coordinator-E #89 7444500563, route B) **The admin clauses are vacuous**:
+  the 13 user and role requests', `AuthDisable`'s and `Authenticate`'s take `apply.adminAdmitted M`,
+  `False` since then (`AuthEnable`'s was already, its `M.isOn = true`), so nothing is claimed of those
+  calls. Until then they were claimed in the mode `off` (`M.isOn = false`), which no closed result used:
+  the server's workload admits no admin request (`rqOkM .off` is `rqOk .none`, which admits none). The
+  rest of this bullet is why they were true of Go then, kept for when a workload admits admin requests.
+  Each write method (the admin requests, `AuthDisable`) takes the batch lock inside the apply
   (`Lock` = `LockInsideApply`: the backend open, a share lent in `mvcc.bkRTx`, and the frozen hook
   run under `Pk`, `srvApi.csContractA Pk f`), puts into the auth buckets (hook buckets for the readers'
   view: unchanged), and unlocks with one write-back (its `Commit` and `AuthEnable`'s
@@ -178,7 +188,7 @@ abbrev auth.NewAuthStore.spec : Prop :=
           #d.be : GoInterface) ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.schema.authBackend go!"lg" abl ↦□ lg ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗
-      backend.plHook d.γB func.nil ∗ ownToks d.γB.wb 2 ∗ backend.rbPart d.γB S r ∗
+      backend.plHook d.γB func.nil ∗ ownToks d.γB.wb 4 ∗ backend.rbPart d.γB S r ∗
       -- (restart S5, HS1, 2026-11-13) the auth bucket a first start finds (empty) or a restart finds
       -- (the boot state a first start leaves, `authBoot`); the users' and roles' as before
       ⌜((r.lookup go!"auth").getD ∅ = ∅ ∨ (r.lookup go!"auth").getD ∅ = authBoot) ∧

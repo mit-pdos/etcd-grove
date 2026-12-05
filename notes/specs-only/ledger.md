@@ -60,6 +60,50 @@ One entry per defect, newest first, in this format:
 - **Decision.** Upamanyu, #89 7420568193 (answer 6: correct the three through ledger entries); the `recordsFit`
   simplification by the #89 lead (proof-internal: it removes a premise, adds none).
 
+## 2026-12-05: `auth.NewAuthStore`'s off-mode admin clauses claimed, though no closed theorem uses them: `apply.adminAdmitted M := False` (#89 step 1d.0, route B; decided, coordinator-E #89 7444500563)
+
+- **Spec.** `apply.adminAdmitted` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Contracts.lean`), the premise of
+  `isAuthStore`'s/`isAuthStoreAdmin`'s admin clauses (`AuthEnable`, `AuthDisable`, `Authenticate`, the 13 user and role
+  requests: `authReqContract`, `authReqContractN`), and through them of the trusted `auth.NewAuthStore.wp_proof`'s
+  off-mode apply contract (`authApplyOk`); also of `apply.reqFacts` (`apply/Chain.lean`) and of the proved apply specs
+  that pass it on (`applierV3backend.{AuthEnable,AuthDisable,Authenticate,UserAdd,...}`, `authApplierV3.{UserGet,RoleGet}`).
+  SpecPlan not changed (its auth store has no such clause).
+- **Defect / why.** Step 1d makes `NewAuthStore.wp_proof` a theorem in the mode off. Its off-mode admin clauses claim
+  a contract for 15 write and read methods of the real store (the batch lock, the frozen hook, the records' encoding)
+  that no closed result uses: the server's workload admits no admin request in the mode off (`rqOkM .off` is
+  `rqOk .none`, which admits none, `apply/Chain.lean` ~340-434), so the clauses are only ever applied under a premise
+  the server never discharges. Claiming them is trusted text with no user; proving them is work for no result.
+- **Evidence.** The users of `adminAdmitted` (grep, 2026-12-05): `apply/{Contracts,AuthDerive,Chain}.lean`,
+  `etcdserver/{AuthApplyOn,Results,SnapRO}.lean` (docstrings), `Spec/.../auth/NewAuthStore.lean` (docstring), the apply
+  specs above (as a premise passed on). No proof discharges `adminAdmitted .off` for a closed result: after the
+  change the full build (73949 jobs) broke in one proof only, `authApplierV3.RoleGet.wp_proof`, which used the
+  premise (as `M.isOn = false`) to exclude `HasRole`'s branch; it now excludes it by `False`. No closed statement
+  changes.
+- **Change (before → after).** `def adminAdmitted (M : auth.AuthMode) : Prop := M.isOn = false` →
+  `def adminAdmitted (_M : auth.AuthMode) : Prop := False` (docstring: no admin request is admitted in any mode; an
+  auth-on/off switch of the server, a workload admitting admin requests, would revisit it). The admin clauses become
+  vacuous in every mode: claims removed from the axiom, none added. `adminAdmitted_on` stays (now trivial).
+- **Decision.** OK coordinator-E #89 7444500563.
+
+## 2026-12-05: `auth.NewAuthStore`'s write-back budget is the code's two tokens, the proved backend specs charge four (#89 step 1d.1; decided, coordinator-E #89 7444500563)
+
+- **Spec.** `auth.NewAuthStore.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`), its pre's
+  `ownToks d.γB.wb 2`; the server's `authKitIn` (`etcdserver/AuthSrv.lean`), what the store's construction takes beside
+  the backend in each mode.
+- **Defect / why.** Step 1d proves the constructor over the proved backend specs, which charge a write-back token at
+  each of `CreateAuthBuckets`'s `Unlock` (1), `authBatchTx.Unlock` (batch `Unlock` and `Commit`: 2) and `ForceCommit`
+  (1): four, as `auth.newAuthStore_on` (`auth/NewAuthStoreOn.lean`) already takes in the mode on. Go writes back only
+  twice (`Commit`/`ForceCommit` write nothing back after an `Unlock`'s write-back); the backend specs' accounting is
+  coarser. With two tokens the theorem cannot be proved over those specs.
+- **Evidence.** `newAuthStore_on`'s pre (four `wbTok`s: the kit's two and `authKitIn (.on γa)`'s two, auth-schema-fix
+  F1); the server already makes the two extra tokens in every mode (`NewServer.lean`/`NewServerR.lean`, two time
+  receipts of the write budget's stock, `Hwk1`/`Hwk2`) and drops them in the mode off (`authKitIn_take`).
+- **Change (before → after).** The pre's `ownToks d.γB.wb 2` → `ownToks d.γB.wb 4` (a stronger premise: the axiom
+  claims less); docstring: "two tokens" → the code's two write-backs, the backend specs' four. `authKitIn M d`'s
+  non-`on` arm `iprop(True)` → `iprop(backend.wbTok d.γB ∗ backend.wbTok d.γB)`, so the server passes the two it made
+  (`authKitIn_take`) and `authStoreKit_off` supplies four to the axiom. No closed statement changes.
+- **Decision.** OK coordinator-E #89 7444500563.
+
 ## 2026-12-05: the server's write right lends the auth buckets idle and decodable; the cluster's lens narrowed to its buckets (#89 step 1c-A; decided, coordinator-E #89 7442619791, option (1); exact text and review pending)
 
 - **Specs.** The server's write right `srvRestRW` (`etcdserver/InvRest.lean`), and through it the trusted
