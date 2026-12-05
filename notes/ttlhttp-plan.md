@@ -14,7 +14,10 @@ review on #89**; nothing in Lean changed yet.
   - `Client.Do` cannot be translated: `Request`/`Response` are axiomatized types.
   - Instead, one `Client.Do` axiom at `RenewHTTP`'s contexts, in `leasehttp`. It replaces widening `roundTripperOk`.
   - `respRead_spec`'s post gains the error facts and "`io.EOF` ⇒ the whole body".
-  - Then the body is an `io.readerOk`, and `ReadAll_resp_ok` becomes a theorem over Perennial's `io.ReadAll`.
+  - Then the body is an `io.readerOk`, and `readResponse`'s `ReadAll` of a `LimitReader` is proved over Perennial's
+    `io.ReadAll`.
+  - `ReadAll_resp_ok` stays (#89 7439205937): `io.ReadAll.spec` needs a stream bound that a raw body lacks.
+  - The clause excludes `HEAD`. Its Go check is `examples/axiomcx/readallresp`'s `TestReadAllEOFWhole`.
 
 **Revised 2026-12-05, after decision 1** (#89 7438498301):
 - **Gap 3 / T2 is already on lean.** Commit `39ca628ad9` (#89 Q1, #85 7420890644) added `raftProto`'s clause
