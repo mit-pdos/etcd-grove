@@ -59,6 +59,34 @@ One entry per defect, newest first, in this format:
 - **Decision.** Upamanyu, #89 7420568193 (answer 6: correct the three through ledger entries); the `recordsFit`
   simplification by the #89 lead (proof-internal: it removes a premise, adds none).
 
+## 2026-12-05: the server's write right lends the auth buckets idle and decodable; the cluster's lens narrowed to its buckets (#89 step 1c-A; decided, coordinator-E #89 7442619791, option (1); exact text and review pending)
+
+- **Specs.** The server's write right `srvRestRW` (`etcdserver/InvRest.lean`), and through it the trusted
+  `auth.NewAuthStore.wp_proof`'s off-mode contract (`authApplyOk`'s lens `rwLens RW (srvRestRW d.γB ∗ authBeOn stl d.be)`,
+  text unchanged); `clusterApplyOk`/`clusterApplyRest`'s lens target (`etcdserver/SnapRO.lean`; `clusterApplyRest` is in
+  the post of the premise `bootClusterRows.spec`); the lens lemma `srvRestRWH_lens_cluster` (`SnapApplyOptsLemmas.lean`).
+  Unchanged text, re-proved: `srvRestRW_alarmLens` (`v3alarm/NewAlarmStore.lean`; `alarmApplyOk` and
+  `NewAlarmStore.spec` unchanged), `srvRestRWH_lessor`, `srvRestRWH_lessorLens`. SpecPlan not changed.
+- **Defect.** A of `notes/axiom-review/newauthstore-reqclause.md`, and its refuted first fix
+  (`notes/axiom-review/newauthstore-1c.md`, `examples/axiomcx/newauthstore1c/` `TestReadViewGarbageUnderHeldLock`, 25/25
+  panics): `authRecsOk` of the writer's view does not constrain what `UserGet`/`UserList`/`RoleGet`'s `ReadTx` sees while
+  a write is pending (garbage written back to the read buffer, fixed under a held batch session).
+- **Change (before → after).**
+  `srvRestRW γB := ∃ r, backend.rbOwn γB r ∗ ⌜restPresent r⌝` →
+  `∃ r, backend.rbOwnIn γB auth.authBkts r ∗ backend.rbPart γB (fun n => ¬ auth.authBkts n) r ∗ ⌜restPresent r ∧ authRecsOk r⌝`
+  (the auth buckets idle, no write pending, so a later read transaction sees `r` there, and decodable; the other buckets
+  as before). New `srvClusterRW γB := ∃ r, backend.rbPart γB membership.clusterBkts r ∗ ⌜∀ n, membership.clusterBkts n →
+  (r.lookup n).isSome⌝`; `clusterApplyOk`'s and `clusterApplyRest`'s `rwLens RW iprop(srvRestRW d.γB ∗ clusterBeOn c d.be)`
+  → `rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOn c d.be)` (the trusted `SetDowngradeInfo` row now lends and gives back
+  only the cluster's buckets). New lemmas (`InvRest.lean`): `authRecsOk_congr`, `rbMerge_exists`, `srvRestRW_lend` (the
+  right lends the part of any finite set of non-auth buckets, given back with them present; the auth buckets kept), which
+  the alarm, lessor and cluster lenses use. `alarmApplyOk` not narrowed (the store is proved; its lens keeps the auth
+  part). No proof constructs `srvRestRW`; no top-level statement changes; no axiom, `sorry` or opaque added. Trust base:
+  the trusted `NewAuthStore` now names `authRecsOk`, so `opaque auth.userEncode`/`auth.roleEncode` (hand-written opaques,
+  `auth/Buckets.lean`, already the vocabulary of the trusted `proto.Unmarshal{User,Role}` specs) enter the collections
+  reaching it. Exact text: the 1c-A text file sent to the lead.
+- **Decision.** coordinator-E #89 7442619791 (direction, option (1)); exact text and review pending.
+
 ## 2026-12-05: `auth.NewAuthStore` still false after 1b: the auth buckets' contents free, the token provider only `≠ nil`, `HasRole`'s clause frameless (#89 step 1c; decided, coordinator-E #89 7437255471)
 
 - **Specs.** The trusted `auth.NewAuthStore.wp_proof` (`Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`) and

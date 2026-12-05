@@ -636,16 +636,113 @@ theorem authRecsOk_insert_ne (r : GMap GoString backend.BktData) (b : GoString) 
   rw [GMap.lookup_insert_ne _ _ hu, GMap.lookup_insert_ne _ _ hr]
   exact h
 
-/-- **The server's `AEnv.RW`**: the backend's tracked buckets' client half at some value, **the
+/-- `authRecsOk` reads only the two auth buckets: buckets agreeing on them keep it. -/
+theorem authRecsOk_congr (r r' : GMap GoString backend.BktData)
+    (hu : r.lookup go!"authUsers" = r'.lookup go!"authUsers")
+    (hr : r.lookup go!"authRoles" = r'.lookup go!"authRoles") (h : authRecsOk r) :
+    authRecsOk r' := by
+  unfold authRecsOk at *
+  rw [← hu, ← hr]
+  exact h
+
+/-- **The server's `AEnv.RW`**: the backend's tracked buckets' client half at some value `r`, **the
 rest buckets present** (what the stores' writers the workload does not reach would need:
 `SetDowngradeInfo`'s `MustSaveDowngradeToBackend` puts in `cluster`, the alarm store's
 `MustPutAlarm` in `alarm`, the auth store's writers in theirs, each fatal on a missing bucket;
-2026-11-02, the cluster-rows stage, until then any value; the lessor's put right, drawn from it
-without the presence fact, is a separate follow-up; the apply thread holds the half at its model
-in `srvRestOwn` and never lends it). (#89 step 1c-A, to come: the auth buckets lent idle and
-well formed, `authRecsOk`; `notes/axiom-review/newauthstore-1c.md`.) -/
+2026-11-02, the cluster-rows stage, until then any value; the apply thread holds the half at its model
+in `srvRestOwn` and never lends it). (#89 step 1c-A, 2026-12-05, coordinator-E #89 7442619791, option
+(1); `notes/axiom-review/newauthstore-reqclause.md`, A, and `newauthstore-1c.md`) **The auth buckets
+idle and decodable**: their part is `rbOwnIn` (no write of a session to them pending since the last
+`Unlock` handed the part, so a read transaction begun later, `UserGet`'s, `UserList`'s and `RoleGet`'s
+`ReadTx`, sees `r` there: `batchTxBuffered.Unlock` writes the puts back into the read buffer and
+commits when a delete is pending, etcd-io/etcd#17119, the Go basis `authRecoverOk` also uses) and
+`authRecsOk r` (every user record `proto.Unmarshal`s, with UTF-8 roles, every role record does). Every
+lender of the right gives the auth buckets back so: the auth store's clauses (each writing method
+`Unlock`s, the read-only ones write nothing), and the alarm store, the cluster and the lessor, which
+take only their own buckets' parts (`srvRestRW_lend`). Until then the whole half `rbOwn γB r`, any
+contents with any write pending: false for `auth.NewAuthStore`'s clauses (a holder could make the
+records undecodable, in the writer's contents or only in the read view, and every reader of one
+`lg.Panic`s). The other buckets are a part (`rbPart`), any write pending, as before. -/
 def srvRestRW (γB : backend.BNames) : IProp GF :=
-  iprop(∃ r, backend.rbOwn γB r ∗ ⌜restPresent r⌝)
+  iprop(∃ r, backend.rbOwnIn γB auth.authBkts r ∗ backend.rbPart γB (fun n => ¬ auth.authBkts n) r ∗
+    ⌜restPresent r ∧ authRecsOk r⌝)
+
+/-- **The cluster's write right** (#89 step 1c-A, 2026-12-05): the part of the cluster's buckets
+(`members`, `members_removed`, `cluster`), present (`SetDowngradeInfo`'s `MustSaveDowngradeToBackend`
+puts in `cluster`, fatal on a missing bucket). What `clusterApplyOk`'s and `clusterApplyRest`'s write
+right lends (until then the whole `srvRestRW`): the cluster's rows write only its buckets. -/
+def srvClusterRW (γB : backend.BNames) : IProp GF :=
+  iprop(∃ r, backend.rbPart γB membership.clusterBkts r ∗
+    ⌜∀ n, membership.clusterBkts n → (r.lookup n).isSome = true⌝)
+
+/-- Contents agreeing with `r'` on the names `L` (present in `r'`) and with `r` elsewhere. -/
+theorem rbMerge_exists (r r' : GMap GoString backend.BktData) (L : List GoString)
+    (h : ∀ n ∈ L, (r'.lookup n).isSome = true) :
+    ∃ m : GMap GoString backend.BktData, (∀ n ∈ L, m.lookup n = r'.lookup n) ∧
+      (∀ n, n ∉ L → m.lookup n = r.lookup n) := by
+  induction L with
+  | nil => exact ⟨r, fun _ hn => absurd hn List.not_mem_nil, fun _ _ => rfl⟩
+  | cons a L ih =>
+    obtain ⟨m, h1, h2⟩ := ih (fun n hn => h n (List.mem_cons.mpr (Or.inr hn)))
+    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (h a (List.mem_cons.mpr (Or.inl rfl)))
+    refine ⟨m.insert a v, fun n hn => ?_, fun n hn => ?_⟩
+    · by_cases e : n = a
+      · subst e; rw [GMap.lookup_insert, hv]
+      · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)]
+        exact h1 n ((List.mem_cons.mp hn).resolve_left e)
+    · have e : n ≠ a := fun e => hn (List.mem_cons.mpr (Or.inl e))
+      rw [GMap.lookup_insert_ne _ _ (Ne.symm e)]
+      exact h2 n (fun h' => hn (List.mem_cons.mpr (Or.inr h')))
+
+/-- **The write right lends the part of any finite set `S` of buckets not the auth store's**
+(#89 step 1c-A), with the rest buckets present, given back at any contents with `S` present: the
+auth buckets stay idle and decodable, the others as they were. -/
+theorem srvRestRW_lend [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γB : backend.BNames)
+    (S : GoString → Prop) (L : List GoString)
+    (hS : ∀ n, S n ↔ n ∈ L) (hA : ∀ n, S n → ¬ auth.authBkts n) :
+    srvRestRW (GF := GF) γB ⊢ ∃ r : GMap GoString backend.BktData,
+      backend.rbPart γB S r ∗ ⌜restPresent r⌝ ∗
+      (∀ r' : GMap GoString backend.BktData, ⌜∀ n, S n → (r'.lookup n).isSome = true⌝ -∗
+        backend.rbPart γB S r' -∗ srvRestRW γB) := by
+  have hset : ∀ n, (¬ auth.authBkts n) ↔ (S n ∨ (¬ auth.authBkts n ∧ ¬ S n)) := by
+    intro n
+    by_cases hs : S n
+    · exact ⟨fun _ => Or.inl hs, fun _ => hA n hs⟩
+    · exact ⟨fun h => Or.inr ⟨h, hs⟩, fun h => h.elim (fun h' => absurd h' hs) And.left⟩
+  have hd : ∀ n, S n → (¬ auth.authBkts n ∧ ¬ S n) → False := fun _ h1 h2 => h2.2 h1
+  iintro Hrw
+  iunfold srvRestRW at Hrw
+  icases Hrw with ⟨%r, Ha, Hn, %Hp⟩
+  ihave Hn := (backend.rbPart_set (GF := GF) γB (fun n => ¬ auth.authBkts n)
+    (fun n => S n ∨ (¬ auth.authBkts n ∧ ¬ S n)) r hset).1 $$ Hn
+  icases (backend.rbPart_split (GF := GF) γB S (fun n => ¬ auth.authBkts n ∧ ¬ S n) r hd).1 $$ Hn
+    with ⟨HS, Ho⟩
+  iexists r
+  iframe HS
+  isplitr
+  · ipureintro; exact Hp.1
+  iintro %r' %hr' HS'
+  obtain ⟨m, h1, h2⟩ := rbMerge_exists r r' L (fun n hn => hr' n ((hS n).2 hn))
+  have hnL : ∀ n, auth.authBkts n → n ∉ L := fun n ha hn => hA n ((hS n).2 hn) ha
+  iunfold srvRestRW
+  iexists m
+  isplitl [Ha]
+  · iapply (backend.rbOwnIn_congr (GF := GF) γB auth.authBkts r m (fun n hn => (h2 n (hnL n hn)).symm)).1 $$ Ha
+  isplitl [HS' Ho]
+  · iapply (backend.rbPart_set (GF := GF) γB (fun n => ¬ auth.authBkts n)
+      (fun n => S n ∨ (¬ auth.authBkts n ∧ ¬ S n)) m hset).2
+    iapply (backend.rbPart_split (GF := GF) γB S (fun n => ¬ auth.authBkts n ∧ ¬ S n) m hd).2
+    isplitl [HS']
+    · iapply (backend.rbPart_congr (GF := GF) γB S r' m (fun n hn => (h1 n ((hS n).1 hn)).symm)).1 $$ HS'
+    · iapply (backend.rbPart_congr (GF := GF) γB (fun n => ¬ auth.authBkts n ∧ ¬ S n) r m
+        (fun n hn => (h2 n (fun hL => hn.2 ((hS n).2 hL))).symm)).1 $$ Ho
+  ipureintro
+  refine ⟨fun n hn => ?_, authRecsOk_congr r m ?_ ?_ Hp.2⟩
+  · by_cases hL : n ∈ L
+    · rw [h1 n hL]; exact hr' n ((hS n).2 hL)
+    · rw [h2 n hL]; exact Hp.1 n hn
+  · exact (h2 _ (hnL _ (Or.inr (Or.inl rfl)))).symm
+  · exact (h2 _ (hnL _ (Or.inr (Or.inr rfl)))).symm
 
 /-- **The server's `AEnv.RO` with its objects' backend parts `H`** (D22 receiver epochs, S7c,
 2026-10-23): `srvRestOwn` and `H`, the halves of the backend fields of the objects that write the
