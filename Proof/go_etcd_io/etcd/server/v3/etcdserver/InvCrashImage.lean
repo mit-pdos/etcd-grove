@@ -603,11 +603,16 @@ structure SrvRowsB (GF : BundledGFunctors) where
   γt : GName
 
 /-- The WAL row's timeless part at phase `w`: the kept files (or, after `openWALFromSnapshot`, the open WAL's
-history), and the area's crash token. -/
+history, at the files' incarnation `B.iw`, which `wal.Open` keeps, with the files' synced mark and their read to
+`B.σ`: what a crash in this phase reads back, ledger 2026-12-05), and the area's crash token. -/
 def srvWalRowT (id : w64) (B : SrvRowsB GF) : WalPh → IProp GF
   | .files dr => iprop(walFilesK B.a id B.cid B.iw B.σ B.Hs dr ∗
       (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; WalFs.walCrashTok (W := B.a.W)))
-  | .handle => iprop((∃ h : WalH GF, ⌜h.toWalA = B.a⌝ ∗ walHistH h (walRestartHist B.Hs) true) ∗
+  | .handle => iprop((∃ h : WalH GF, ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ ∗
+        walHistH h (walRestartHist B.Hs) true) ∗
+      (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
+       WalFs.walSyncedLb B.a.dir B.iw (walRestartHist B.Hs).length) ∗
+      ⌜walRead B.Hs = some B.σ ∧ walCommitLe B.Hs ∧ walCommitMono B.Hs ∧ walIdxLe (2 ^ 61 - 1) B.Hs⌝ ∗
       (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; WalFs.walCrashTok (W := B.a.W)))
 
 /-- The WAL row's persistent part (every phase): the area's invariant and the durable spine. -/

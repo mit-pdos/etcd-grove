@@ -9,17 +9,35 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
 Branch `b4r-split/2026-12-05` (`94da0f9c81`). The R4-free part of item 5: `srvKeepRF` at a crash gives the next start's
 keep-form image at `L'`.
+- **Assembled** (branch `b4r-item5/2026-12-05`, off `b4r-r4` `c374c8f757`; `P/CrashImageKRFHolds.lean`, defs):
+  `srvKeepRF_crash_law_holds : srvKeepRF_crash.law Q`, with no WAL hypothesis (point 1's `walFilesK` and 3(b) are in).
+  Its steps: `srvBkRow_shared` (the file system and the old shared mode, from the backend row), `osSpineDur_crash`,
+  `srvWalRowT_crash` (the WAL row's crash token, then its files at `W'`'s incarnation 0: `walFilesK_crashK`, the synced
+  mark `|Hs|` makes the files read back at `Hs` or `walRestartHist Hs`, both reading `σ`), `treeSplitKW`, `bkRowK_next`
+  (`bkRowNext_law_holds`'s arms at the slot's rows, with the crashed tree's `db` entry, which the snapshot law's `hD`
+  needs: `bkRowK_next_settled`, `bkRowK_next_open0` at the floored payload `srvKBWF`; the `.recover` rows are `False`),
+  `snapDir_crash_law_holds` (the law's credit), `restartFactsK`, `nodeCrash`, `imageRowsK`, `snapRowB2_ofK`; the
+  instances of the law's crash rest and `osInv` moved to the WAL area's (`crashRest_walA`, `osInv_walA`).
+- **The `.handle` arm, strengthened** (ledger 2026-12-05, "the WAL row's `.handle` arm keeps the files' synced mark
+  and read facts"; OK 94365971 #50 7437780657, etcd-grove-03's OK on the definition pending): `srvWalRowT … .handle` now
+  holds the open WAL at the files' incarnation (`h.γ.inc = B.iw`: `wal.Open.spec` keeps the incarnation, its update
+  `walDirIsI dir ic o → walDirIsI dir ic _` and handle `walOpeningF w dir s ic`) with `h.md = walMetaEnc id B.cid`,
+  the mark `walSyncedLb B.a.dir B.iw |walRestartHist B.Hs|` (the restart's post `wal.restartOkL` gives it at
+  `h.γ.inc`), and `walRead B.Hs = some B.σ ∧ walCommitLe ∧ walCommitMono ∧ walIdxLe` (what `walFilesK` needs of the
+  history; not `walFilesFactsC` whole). With it `walHandleK_crash` is proved (the mark is the history's length, so a
+  crash leaves all of `walRestartHist B.Hs`): **`srvKeepRF_crash_law_holds` has no `sorry`.** No producer of `.handle`
+  exists yet: whoever writes the `.files → .handle` step supplies these from `wal.restartOkL` and the files row.
+- **Left:** the `.recover` rows' arms of `bkRowK_next` once R4 point 3 gives them rows (`bkRowNext_law_holds`'s renamed
+  arm is the model); `bkRowK_next_open0` again when (F) gives `.open0` a fraction of the claims.
 - **Before the land queue:** `.recover` phases' `False`/`True` placeholders in `srvRowsT`/`srvRowsP` must be filled by R4
   point 3 before B4-R goes to the land queue (03, #50 7436436528).
 - **Statement** `srvKeepRF_crash.law` (`P/CrashImageKRF.lean`, defs; OK'd by etcd-grove-03, #50 7435105775):
   `memberFirstCrash.law`'s inputs with the restart arm's `srvKeepRF`; out `srvKeyAt kr (.restart false o) ρo γm Dn`,
-  `memberRestartFacts@L'` and `srvCrashImageK@L'` at a fresh registry (as T7's `crashImage_ofR`). The theorem takes the
-  WAL row's crash as an explicit hypothesis until point 1's `walFilesK` and 3(b) are in (03's ruling).
+  `memberRestartFacts@L'` and `srvCrashImageK@L'` at a fresh registry (as T7's `crashImage_ofR`).
 - **Proved steps** (same module): `snapRowB2_ofK` (7: `snapRowB2` from `walSnapDur` and the floor), `restartFactsK`
   (8: `memberRestartFacts_cluster`, `idPfxInv_crash`, `_gen`, `_reg`, the fresh registry), `imageRowsK` (6: the image
   rows from `bkImg` at the fresh registry). Step 5 is `nodeCrash` with `restartFactsK`'s `isCluster`; steps 2–4 are
-  `treeSplitKW`, `bkRowNext.law` at `tt = true`, `snapDir_crash_law_holds`. **Not yet assembled**: `srvKeepRF`'s arms
-  are being reshaped by 94365971's point 1 (`walFilesK`, `srvArmLends`' witness).
+  `treeSplitKW`, `bkRowNext.law` at `tt = true`, `snapDir_crash_law_holds`.
 - **`srvKeepRF` gained** (gaps 1, 2, 5): `memberRestartFacts γ ρo id`, `walSnapDur (srvSnapSd γd' γf) σ`, the snapshot
   directory's geometry.
 - **Gap 3(a), decided (A)** (#50 7435169240): the server's WAL rows carry `d.pur = 0` (only a purge raises it; the
@@ -37,8 +55,6 @@ keep-form image at `L'`.
 - **Item 3, done** (`94da0f9c81`, #50 7436069310): the restart route's WAL callees (`openAtIndex`/`Open`/`OpenForRead`,
   `ReadAll`, `openLast`/`Repair`, `ValidSnapshotEntries`/`Unsaved`, `RecordSnapshotDrop` with `walTail_append`) take
   `notCrashed -∗ AU <…> <…, COMM notCrashed ∗ Q>` in place; plain callers through `au_frameComm` (`AuFrame.lean`).
-- **Next:** assemble `srvKeepRF_crash_law_holds` once 94365971's point 1 (`walFilesK` with `pur = 0` and the synced
-  mark, `srvArmLends` in `srvKeepRF`) is on `b4r-r4`.
 
 ## START HERE (worker-b57933be, B4-R item 2, 2026-12-05; B4R-11's below)
 

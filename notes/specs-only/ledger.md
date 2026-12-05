@@ -17288,3 +17288,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Build and reach scan (option C)** (full VM build at `ffcd5d80d8`, 73919 jobs, exit 0; fresh scan, every root, 10189):
   no axiom mentions `bkRenNameF`, `durOldNew`, `nameCrash_rename`, `bkNameHQ`, `srvRowShare`, `srvBkRowT`, `srvBkRowP`,
   `bkRenRow`, `bkRenRow_crash`; no root reaches a `sorry`.
+## 2026-12-05 — the WAL row's `.handle` arm keeps the files' synced mark and read facts (B4-R item 5, `srvWalRowT`; OK 94365971 #50 7437780657; etcd-grove-03's OK on the definition pending)
+
+- **Spec.** `srvWalRowT id B .handle` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCrashImage.lean`, R4 point 1's
+  rows; a definition the restart crash contract `srvFilesLent` and `srvKeepRF` are written in). SpecPlan: no counterpart.
+- **Defect.** The arm held `∃ h, ⌜h.toWalA = B.a⌝ ∗ walHistH h (walRestartHist B.Hs) true` and the area's crash token,
+  but no synced mark and no fact tying the history to `B.σ`. A crash in this phase may then leave any prefix of the
+  history (`walHistH_crashRT` at mark 0), reading to some `σ'` other than `B.σ`, while the next start's image needs
+  `StorageHoldsHF Sr σ` at the slot's raft state: `srvKeepRF_crash.law`'s `.handle` arm was unprovable
+  (`walHandleK_crash`, a `sorry`).
+- **Evidence.** The `.files` arm's `walFilesK` carries `walSyncedLb B.a.dir B.iw |Hs|` and `walFilesFactsC` (gap 3(b));
+  the `.files → .handle` step dropped both. `wal.Open.spec` keeps the incarnation (`walDirIsI dir ic o` before and after,
+  `walOpeningF w dir s ic`), so the opened WAL is at the files' incarnation `B.iw`; the restart's post
+  `wal.restartOkL` gives `walSyncedLb h.dir h.γ.inc |walRestartHist Hs|`, `walRead Hs = some σ` and `walMetaIs h id cid`.
+- **Change.** `| .handle => iprop((∃ h : WalH GF, ⌜h.toWalA = B.a⌝ ∗ walHistH h (walRestartHist B.Hs) true) ∗ tok)` →
+  `| .handle => iprop((∃ h : WalH GF, ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ ∗
+  walHistH h (walRestartHist B.Hs) true) ∗ walSyncedLb B.a.dir B.iw (walRestartHist B.Hs).length ∗
+  ⌜walRead B.Hs = some B.σ ∧ walCommitLe B.Hs ∧ walCommitMono B.Hs ∧ walIdxLe (2 ^ 61 - 1) B.Hs⌝ ∗ tok)`. The pure facts
+  are what the kept files `walFilesK` need of the history a crash leaves (the read, and the three bounds of
+  `walFilesFactsC`; its metadata conjunct is `h.md`'s; the rest, `sized`/`walEntsSized`, `walHistH … true` has), not
+  `walFilesFactsC` whole. No producer of `.handle` exists yet; `walHandleK_crash` is proved over it.
+- **Decision.** OK 94365971 #50 7437780657; etcd-grove-03's OK on the definition pending.
