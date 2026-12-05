@@ -60,7 +60,7 @@ def authnEntry [GooseExts] (m : EntryModel) (am : apply.AuthenticateModel) : Pro
 
 /-- The index every member's apply gives entry `m`'s token: the consistent index the `Authenticate`
 apply reads is the previous entry's (Go: `applyEntryNormal`'s deferred `SetConsistentIndex`,
-`server.go:1975-1983`, and the hook `server.go:2483-2489`; in the model, M1). -/
+`server.go:1984-1992`, and the hook `server.go:2491-2497`; in the model, M1). -/
 def tokIdxOf (m : EntryModel) : w64 := W64 (uint.Z m.index - 1)
 
 /-- Indices strictly increasing along a requested log, none `0` (what `srvIdxOkW` gives of raft's). -/
@@ -165,7 +165,7 @@ becomes (review fixes 1 and 2):
     through raft.
   * `mid`'s apply of that entry checks the password and assigns `<simpleToken>.<ci>` to `am.name`
     (`tokenSimple.assign`), where `ci` is the consistent index when the apply reads it: the previous
-    entry's index (`server.go:1975-1983`, `:2483-2489`, `apply/backend.go:158`).
+    entry's index (`server.go:1984-1992`, `:2491-2497`, `apply/backend.go:158`).
   * The answer carries that token. The entry is in the committed log, so it is in the requested log's
     prefix (`monoListLbOwn Γ.kv.rlog L`).
   * `am.name = cfg.Username'`: `getToken` sends `cfg.Username'`, and the apply assigns the token to

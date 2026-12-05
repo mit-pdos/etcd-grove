@@ -14,65 +14,73 @@
   it for C1 (#84 7439488860).
 * It worked by code reading and a Go test against the pinned fork (`upamanyus/etcd` `d60ae05`, go1.27.3).
 * No Lean was run, and no etcd bug was found.
-* This write-up is by the draft's author. It is assembled from the review's findings as relayed to
-  the author, and every file:line was re-checked at the pin.
-* The review reported nine attacks; their full list was not relayed. The attacks below are those its
-  findings and fixes cover.
+* This write-up is by the draft's author, from the review's findings and its list of attacks as relayed
+  to the author. Every file:line was re-checked at the pin (`d60ae05`); where the review's line numbers
+  differed (the consistent-index sets, `Authenticate`'s loop), the pin's are given.
 
-## The attacks
+## The attacks (the reviewer's nine)
 
-1. **A token not from `getToken`.**
-   * `getToken` (`client/v3/client.go:285-307`) authenticates `c.Username`/`c.Password` and installs
-     `resp.Token`.
-   * A preset `c.Token` is installed as is (`:288-291`). That is excluded: `clientCfgOk` gives
-     `cfg.Token = []`.
-   * An empty user name or password installs no token (`:293-295`), and `ErrAuthNotEnabled` installs
-     `""` (`:299-302`). Neither is an issued token.
+1. **Token sources.**
+   * `UpdateAuthToken` is called only in `getToken` (`client/v3/client.go:285-307`), with `resp.Token` or
+     `""`.
+   * An empty token sends no metadata (`credentials.go`).
+   * A preset `cfg.Token` is excluded by `clientCfgOk`.
+   * With no password there is no token bundle (`client.go:409-413`).
+   * Every refresh is `getToken` with `c.Username`: `refreshToken` (`retry_interceptor.go:173-188`, reached
+     on `ErrInvalidAuthToken`, `ErrAuthOldRevision` or `ErrUserEmpty`, `:162-166`) and the per-stream call
+     (`:123`).
+   * Survives. **Fix 1:** the docstring names every trigger (the draft had missed `ErrUserEmpty`).
+2. **Concurrent re-authentication.** A slow `getToken` may overwrite a newer token with an older one.
+   Both satisfy `tokLogD`, which says nothing of expiry. Survives.
+3. **The token index's off-by-one** (`tokIdxOf`, M1).
+   * The index is `ConsistentIndex()`, read before any backend lock (`apply/backend.go:158`).
+   * Every normal entry sets the consistent index to its own index through the deferred set
+     (`server.go:1984-1992`). A conf change sets it through the hook when valid, and explicitly at
+     `:2050-2057` when invalid (`applyConfChange`).
+   * Every `LockInsideApply` caller (lease, mvcc, schema) is on the apply goroutine.
+   * Nothing locks before the read on `Authenticate`'s path: `authApplierV3.Apply` needs no admin
+     permission for it, and the corrupt and capped wrappers do not lock.
+   * So the index is the entry's index − 1. Survives, by code and by the Go test below. Snapshot restore and
+     v2-only entries remain M1's proof obligations.
+4. **Prefix collisions, a token presented to another member, a user deleted and re-added, auth re-enabled.**
+   * `tokLogD` is about the log only.
+   * The user is the entry's `Name = r.Name` (`v3_server.go:906`).
+   * Agreement follows from `idxStrict` and `tokPrefixOk` (a 16-letter prefix, with no digit or `.`).
    * Survives.
-2. **A refresh path that bypasses `getToken`.** The client refreshes in three places:
-   * at every stream's start (`retry_interceptor.go:123`);
-   * on a unary retry after `ErrInvalidAuthToken` or `ErrAuthOldRevision`;
-   * and after `ErrUserEmpty` (`:162-166`, `shouldRefreshToken`; the draft had missed this one).
-
-   Each goes through `getToken` with `c.Username`, and later tokens get the same argument as the first.
-   Survives. **Fix 1:** the docstring names all the triggers.
-3. **A non-simple provider.** A JWT token is not `<prefix>.<index>`, so `tokShape`/`tokLogD` cannot hold
-   of it. But:
-   * every server configuration under `examples/` sets `AuthToken: "simple"`
+5. **`Authenticate`'s retry loop** (`v3_server.go:885-919`, in `Authenticate` at `:869`). Each iteration proposes its own raft entry.
+   The response comes from the proposer's own apply, matched by a unique request id. Survives.
+6. **JWT versus simple tokens.**
+   * Every server configuration under `examples/` sets `AuthToken: "simple"`
      (`examples/lib/etcdstart/common.go:115`, `examples/lib/etcdstart/auth.go:39`,
-     `examples/etcd/dist/server/server.go:133`);
-   * the view's addresses (`etcdAddrAt`, `membersAt`) come only from the `Serve` axioms, whose members
-     are those servers.
+     `examples/etcd/dist/server/server.go:133`).
+   * `etcdAddrAt` and `membersAt` come only from the `Serve` axioms.
+   * Survives through that tie, with no premise. **Fix 2:** the docstring states it.
+7. **The anonymous client** (`P := False`). With no user or password there is no bundle and no token, so
+   `False` holds of every token it sends: there is none. True.
+8. **Proving a panicking program safe.**
+   * The token never reaches program values.
+   * `tokLogD` needs a `monoListLbOwn` of the committed log, which a client cannot forge.
+   * `userTokAt` is reached only through `clientAttemptMd`.
+   * No exploit.
+9. **Is `tokLogD` vacuous or forgeable?** No: it needs a real lower bound of the committed log with an
+   entry that decodes to an `Authenticate` of `u`.
 
-   No program can make a view member serve JWTs, so no premise is needed. Survives. **Fix 2:** the tie is
-   stated in the docstring.
-4. **The token index is not the entry's index minus one** (`tokIdxOf`, M1).
-   * The consistent index `Authenticate` reads is the previous entry's: `applyEntryNormal`'s deferred
-     `SetConsistentIndex` (`server.go:1975-1983`), the hook at `:2483-2489`, and
-     `apply/backend.go:158`.
-   * Measured: index = applied index − 1, after plain entries, after a conf change
-     (`MemberAddAsLearner`), and after `AuthDisable`/`AuthEnable`. Go test below.
-   * Survives. Snapshot restore and v2-only entries remain M1's proof obligations.
-5. **An `Authenticate` at entry index 1, or 0.** `tokIdxOf m = W64 (index − 1)` is `0` at index 1 (and
-   would wrap at 0), which is `WithRoot`'s index. Index 1 is always a bootstrap conf change, so etcd never
-   reaches it. But the draft's `tokLogD` did not exclude it. **Fix 3:** `tokLogD` gains
-   `1 ≤ uint.Z (tokIdxOf m)`; the alternative is entry indices `≥ 2` in `idxStrict`.
-6. **A token in the provider's table with no log entry.**
-   * `authStore.WithRoot` (`server/auth/store.go:1181-1210`) assigns `<prefix>.0` to `root`, with the
-     context's `AuthenticateParamIndex` set to `0`, without proposing anything.
-   * It is used for lease revocation (`etcdserver/server.go:886`) and the health checks
-     (`etcdhttp/health.go:222`, `:434`).
-   * So R1 as stated in `notes/p2-AO.md` (`tokIssued (Γ.au mid) t u ⊢ tokLogD Γ.kv.rlog t u`) is
-     **false at a member**.
-   * The token never reaches a client (it lives only in the server's own contexts), so
-     `New_user_dist`'s post is unaffected.
-   * **Fix 4:**
-     * R1 restated as `tokIssued (Γ.au mid) t u ∗ ⌜tokIdxPos t⌝ ⊢ tokLogD Γ.kv.rlog t u` (`tokIdxPos`:
-       the simple shape at index `≥ 1`);
-     * the readers take the premise from the client's own `tokLogD` (fix 3, `tokIdxPos_of_tokLogD`);
-     * M2 must model `WithRoot`'s index-0 tokens as not issued by the log.
-7. **A failed `Authenticate`** (a duplicate prefix, a proposal timeout, a wrong password): no token is
-   returned, so there is nothing to bind. Survives.
+**Two more findings,** from fixes 3 and 4:
+* **An `Authenticate` at entry index 1 (or 0).** `tokIdxOf` gives `0` there (and would wrap at 0), which is
+  `WithRoot`'s index. Index 1 is always a bootstrap conf change, but the draft's `tokLogD` did not exclude
+  it. **Fix 3:** `tokLogD` gains `1 ≤ uint.Z (tokIdxOf m)`; the alternative is entry indices `≥ 2` in
+  `idxStrict`.
+* **A token in the provider's table with no log entry.**
+  * `authStore.WithRoot` (`server/auth/store.go:1181-1210`) assigns `<prefix>.0` to `root`, with
+    `AuthenticateParamIndex` set to `0`, without proposing anything.
+  * It is used for lease revocation (`etcdserver/server.go:886`) and the health checks
+    (`etcdhttp/health.go:222`, `:434`).
+  * So R1 as stated in `notes/p2-AO.md` was **false at a member**. The token never reaches a client, so
+    `New_user_dist`'s post is unaffected.
+  * **Fix 4:**
+    * R1 restated as `tokIssued (Γ.au mid) t u ∗ ⌜tokIdxPos t⌝ ⊢ tokLogD Γ.kv.rlog t u`;
+    * the readers take the premise from the client's own `tokLogD` (`tokIdxPos_of_tokLogD`);
+    * M2 must model `WithRoot`'s index-0 tokens as not issued by the log.
 
 ## The Go test
 
@@ -103,12 +111,9 @@ after-reenable: token OQQvRrYqBZCGCQhd.15 idx 15 applied 16 ci 16
 
 ## Not tried
 
-* **A per-call `PerRPCCredentials` on a raw stub**: a program that builds its own stub over the
-  client's connection and attaches another token per call. Not attacked. The contracts take the
-  client's stubs (`↦□` fields that `clientTokAt` names), and `outTokOk` covers the context's metadata,
-  but call options were not examined.
-* **Whether an existing property of `clientTokAt`** (its `attemptTokOk` after the #81 group D change,
-  decision (A+)) already gives or contradicts the binding. Not examined.
+* **A per-call `grpc.PerRPCCredentials` on a raw stub**: a program that builds its own stub over the
+  client's connection and attaches another token per call. Not attacked. It would be a question about
+  an existing property of `clientTokAt` (its `attemptTokOk`), not about C1.
 
 ## Retirement
 

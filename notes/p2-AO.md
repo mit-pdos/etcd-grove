@@ -305,7 +305,7 @@ file was edited.
   * The current `*On_dist` posts (`userOk (principalOf cfg)`) therefore claim more than the model
     justifies.
   * In Go the index is deterministic. `applyEntryNormal`'s deferred `SetConsistentIndex`
-    (`server.go:1975-1983`) and the hook `getTxPostLockInsideApplyHook` (`server.go:2483-2489`) leave
+    (`server.go:1984-1992`) and the hook `getTxPostLockInsideApplyHook` (`server.go:2491-2497`) leave
     the consistent index at the previous entry's index when the next entry's `Authenticate` reads it
     (`apply/backend.go:158`). So the axioms are true of etcd, but proving M1 means pinning `ciEff` to
     `p` at an `Authenticate`, in the apply-state invariant.
@@ -399,8 +399,8 @@ UserGrantRole, RoleGrantPermission, AuthEnable}_dist`) state their verdicts for 
 
 * **Etcd does give this.** A simple token `<prefix>.<index>` names one `Authenticate` entry:
   * the index is the entry's own;
-  * `applyEntryNormal`'s deferred `SetConsistentIndex` (`server.go:1975-1983`) and the hook at
-    `server.go:2483-2489` leave the consistent index at the previous entry's index when `Authenticate`
+  * `applyEntryNormal`'s deferred `SetConsistentIndex` (`server.go:1984-1992`) and the hook at
+    `server.go:2491-2497` leave the consistent index at the previous entry's index when `Authenticate`
     reads it (`apply/backend.go:158`);
   * so every member binds the token to that entry's user.
 * **The model does not, today.** The apply state only bounds the index (`stOk`: `eff ≤ ciEff ≤ p`). So
