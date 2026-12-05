@@ -196,21 +196,40 @@ explicit hypothesis of the wiring until the batch-lock image row lands (#50 7436
     file-extension spec (`GooseLang/Ext/Fs`, this repository's), like N1's `wp_osOpenFileSA`.
   The prototype keeps the claims in `bkRenNameF` (own 1), the closest to today's text, until 03 decides.
 
-**START HERE for the next session (point 3; branch `b4r-r4/2026-12-05`; Q4 signed off by coordinator-E, #50 7436969112:
-`bootOkRK` may be built on).** Q1 and Q2's vocabulary and mint are done (above).
-1. **Wait for etcd-grove-03 on Q2's claims** ((F) or (W) above, or another). Then fix `bkRenNameF`'s claims (fractions or
-   whole), and if (F), generalize `os.Rename.spec`/`renStep`/`OpenSnapshotBackend.spec`/`RecoverSnapshotBackend.spec` to
-   the caller's fraction (ledger first; `bkRowNext.law`'s post at any fraction).
-2. **The `.recover` rows** (needed before the land queue, 03 #50 7436436528). `srvBkRowT`/`srvBkRowP` (`InvCrashImage.lean`,
-   section `rowsLent`) are `False`/`True` at `.stopped`, `.renamed j`, `.open1 j`. Fill: `.stopped` (old backend closed in
-   crash mode: its durable file in its commit invariant's stopped side, the `.snap.db` file's durable facts; the claims per
-   Q2), `.renamed j` (`bkRenRow`'s parts split timeless/persistent: the two settled files, `bkRenNameF`, the payload),
-   `.open1 j` (as `.open0` at the snapshot's inode `is`, `bkOpenRow`). `SrvRowsB` may need the snapshot's `is`, `Ds`, `j`
-   (or they live in the phase). Then re-prove `srvKeepRF_lends` (`CrashImageK.lean`) and `srvRowsT_timeless`.
-3. Then the wiring's crash instances (not started): `renStep`'s lent instance (its accessor opens `srvFilesLent` with the
-   `osAUnc`'s `notCrashed`, steps `stopped → renamed j`, mints by `nameCrash2_rename`), `recoverSnapshot`/
-   `bootstrapBackend` generalized to pass `bm`/`Qr` (they call the plain corollaries today; `bootOkRK`'s tag), the
-   certificate law an explicit hypothesis (#50 7436498119).
+**(F) decided (etcd-grove-03 #50 7437431476, withdrawing 7436041173; Q1/Q2 texts OK'd); the rename revised
+(ledger "(F): the rename's claims at code's fraction").** `os.Rename.spec` takes `fileAtQ src c1 D ∗ bPathQ γ dst c2 ∗
+renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no share) and `src ≠ dst`, and gives
+`fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
+(`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
+
+**START HERE for the next session (point 3; branch `b4r-r4/2026-12-05`; Q4 signed off, #50 7436969112: `bootOkRK` may
+be built on).** Do not edit `dist/crash/CrashImageKRF.lean` (worker-b57933be assembles `srvKeepRF_crash_law_holds` on
+`b4r-item5/2026-12-05`); keep `srvBkRowT/P .settled` and the WAL arms stable. **Landing condition (03, #50
+7436436528): the `.recover` rows' `False`/`True` placeholders (`.stopped`, `.renamed j`, `.open1 j`) must be filled
+before B4-R goes to the land queue.**
+1. **(F) through the storage specs: the backend path's side DONE (2026-12-05, ledger "(F) through the snapshot
+   backend's storage specs"); the snapshot file's side STOPPED for 03.** `OpenSnapshotBackend.spec`/`rsbRecPreM`/
+   `RecoverSnapshotBackend.spec` take `c2 s2` (`fracRest c2 s2`, `bPathQ γo … c2`, `renStep … none s2`, `fileAtI … c2`);
+   plain at `1 none`. The `<j>.snap.db` claim cannot be at `c1 < 1`: `DBFilePath`'s axiom takes `fileAt` whole, so
+   `s1 = none` and the rename's update can give the row no share of the source. Candidates (A) `DBFilePath` over
+   `fileAtQ` (axiom change), (B) the update keeps part of the lent source claim, (C) the renamed row holds only `db`'s
+   claim with a per-name old-or-new promise: in the ledger entry. `snapHeld` unchanged.
+2. **Done, db side and both claims' fractions (2026-12-05):** `bkNameFQ R J i0 r` (`bkNameFQ_one`: `bkNameF`),
+   `bkOpenRow`'s name `∃ r, bkNameFQ R J i0 r`, `bkRenNameF`'s claims at `∃ r r'`, `bkOpenRow_crash`/`bkRenRow_crash`
+   return them at `∃ dq`, `bkRowNext.law`'s post `∃ N dq h`. If 03 picks (C), `bkRenNameF` changes again.
+   Full VM build at `53e2fb1116` exit 0 (73919 jobs); fresh reach scan (10189 roots): no axiom mentions the changed
+   definitions (ledger).
+3. **The `.recover` rows.** A′ blocked, option C decided (#50 7438107634): `bkRenNameF` holds `db`'s claim only, at
+   some `r`, with `nameCrash h J db (durOldNew i0 is)` (minted by `nameCrash_rename`); `CrashLeaves2`/`nameCrash2` and
+   their lemmas removed; code keeps `c1 = 1`, `s1 = none`. **Done:** `.open0` at `bkNameHQ … srvRowShare` (`½`),
+   `.stopped` = `.open0`'s row (the old file and payload stay in the record's commit invariant after the crash-mode
+   `Close`; `srvBkRow_stopped` gives `bkOpenRow`). **Blocked (for 03, ledger "the `.recover` rows … PROPOSED"):**
+   `.renamed j`/`.open1 j` need the old backend's payload (its exclusive counters) out of `cmtInvKc`'s stopped side,
+   which nothing allows without `crashed`; proposed a taken side and `bkRecAt_take` (backend package) with a closed
+   witness from `Close`'s crash-mode post.
+4. Then step 4's crash instances: `renStep`'s lent instance (accessor opens `srvFilesLent`, adds the row's share,
+   steps `stopped → renamed j`, mints with `nameCrash2_rename`), `recoverSnapshot`/`bootstrapBackend` passing `bm`/`Qr`/the
+   fractions (`bootOkRK`'s tag), the certificate law as an explicit hypothesis (#50 7436498119).
 Scan collection used for Q4 (not committed): `roots .`, `axioms ^$`, `nomention <names>`. Q1/Q2's reach scan (fresh, every
 root, on the VM after the full build): `nomention BkPh RowPh CrashLeaves2 nameCrash2 bkRenNameF bkRenRow srvBkRowT
 srvBkRowP`: no axiom mentions any of them.

@@ -55,8 +55,8 @@ theorem storage.OpenSnapshotBackend.spec_plain (hOSB : storage.OpenSnapshotBacke
             renameOk (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir'))⌝ ∗
           snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗ bPath γo (config.backendPathOf cfg.DataDir'))) }} := by
   intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' hdd hmo
-  have h' := hOSB cfg ss sn mp hk dq dq' md o P D W Pk K γo R' .plain iprop(True) (fun _ => iprop(True)) hdd hmo
-  simp only [newFileM, openOutM, BMode.tagOf] at h'
+  have h' := hOSB cfg ss sn mp hk dq dq' md o P D W Pk K γo R' 1 none .plain iprop(True) (fun _ => iprop(True)) hdd hmo rfl
+  simp only [newFileM, openOutM, BMode.tagOf, bPathQ_one] at h'
   iintro %Φ ⟨Hpkg, Hss, Hmdp, Hsm, Hhd, Hpo, Hpre⟩ HΦ
   iapply h' $$ [$Hpkg $Hss $Hmdp $Hsm $Hhd $Hpo $Hpre]
   · isplitr
