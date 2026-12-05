@@ -209,6 +209,7 @@ watchableStore__progressAll: watchableStore__progressIfSync
 # (unit 5c: `Time.Unix`, untranslated in Perennial's `time`: the compaction job's deferred
 # `dbCompactionLast.Set(float64(time.Now().Unix()))`; an axiom)
 time_Time__Unix:
+time_Duration__Seconds:
 kvsToEvents: proto_Unmarshal isTombstone BytesToRev watcherGroup__contains
 rangeEvents: NewRevBytes RevToBytes kvsToEvents
 watchableStore__syncWatchers: watcherGroup__size watcherGroup__choose rangeEvents newWatcherBatch watcher__send watcherGroup__add watcherGroup__delete watchableStore__addVictim
@@ -297,6 +298,9 @@ store__checkPrevCompactionCompleted: UnsafeReadScheduledCompact UnsafeReadFinish
 store__compactBarrier: context_Err schedule_NewJob schedule_Scheduler__Schedule
 store__updateCompactRev: schedule_NewJob store__compactBarrier schedule_Scheduler__Schedule SetScheduledCompact
 store__scheduleCompaction: treeIndex__Compact binary_bigEndian__PutUint64 newKVHasher BytesToRev kvHasher__WriteKeyValue UnsafeSetFinishedCompact kvHasher__Hash zap_Int64 zap_Duration zap_Int zap_Uint32 zap_String go_humanize_Bytes zap_Logger__Info RevToBytes time_Time__Unix
+# (the late-reader stage, 2026-12-05) `store.hashByRev` and its walk, until then an interim axiom (#85 S6)
+unsafeHashByRev: newKVHasher kvHasher__WriteKeyValue kvHasher__Hash
+store__hashByRev: treeIndex__Keep unsafeHashByRev time_Duration__Seconds
 store__compact: schedule_NewJob context_Err store__compactBarrier store__scheduleCompaction zap_Error zap_Logger__Warn hashStorage__Store zap_Logger__Info schedule_Scheduler__Schedule traceutil_Trace__Step
 store__compactLockfree: store__checkPrevCompactionCompleted store__updateCompactRev traceutil_TODO store__compact
 store__Compact: store__checkPrevCompactionCompleted store__updateCompactRev traceutil_Trace__Step store__compact

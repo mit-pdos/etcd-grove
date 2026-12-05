@@ -33,7 +33,7 @@ theorem mvcc.ReportEventReceived.wp_proof
   wp_start as -
   ihave Hmi : (mvccInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hmi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, -, -, ⟨%c, #Hc, #HcS⟩, ⟨%g, #Hg, #HgR⟩⟩⟩
+  icases Hmi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, -, -, ⟨%c, #Hc, #HcS⟩, ⟨%g, #Hg, #HgR⟩, -⟩⟩
   iunfold EtcdGrove.prometheus.metric.isGauge at HgR
   icases HgR with ⟨%l, %Hl, #Hcell⟩
   subst Hl

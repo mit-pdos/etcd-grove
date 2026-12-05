@@ -284,6 +284,32 @@ def nameDirF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (path : GoString) (j 
     ⌜path = child d b ∧ NameOk b ∧ PathFits path⌝ ∗ osInv ∗ osSharedInv R ∗
     osPathS R d dq j ∗ osCallPerm (callKey R d) qc)
 
+/-- `fkCl` gives the hook values' bit at `hvWInit P D`, keeping `fkCl` (the bit is persistent; the
+backend-model predicate stage, part 2). -/
+theorem fkCl_hvV_keep (γ : BNames) (P : BParams) (D : Data) :
+    fkCl (GF := GF) γ P D ⊢ fkCl γ P D ∗ hvV γ (hvWInit P D) := by
+  unfold fkCl
+  iintro ⟨Ho, Hd, Hx, #Hv⟩
+  iframe Ho Hd Hx Hv
+  unfold hvV fkVR
+  iexists fkWInit P D, fkInit D, fkVals D
+  iexact Hv
+
+/-- **The constructor's post gives the hook values' bit at `hvWInit P D`** (the backend-model
+predicate stage, part 2), keeping the post. -/
+theorem newPostKM_hvV (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
+    (t : Option Fs.Ino) :
+    newPostKM (GF := GF) γ P W Pk K b D t ⊢ newPostKM γ P W Pk K b D t ∗ hvV γ (hvWInit P D) := by
+  unfold newPostKM
+  iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, Hfk, H10, H11⟩
+  icases fkCl_hvV_keep γ P D $$ Hfk with ⟨Hfk, #Hv⟩
+  iframe
+  iexact Hv
+
+theorem newPostK_hvV (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
+    newPostK (GF := GF) γ P W Pk K b D ⊢ newPostK γ P W Pk K b D ∗ hvV γ (hvWInit P D) :=
+  newPostKM_hvV γ P W Pk K b D none
+
 /-- (G1 (β), 2026-11-29) **The file a constructor in the mode `md` takes**, at the path `path`:
 - plain: the file at `path` holding `D` (`fileHolds`);
 - crash mode (`crash i0 KB …`): the database syncing (`noFsync = false`, bbolt's `Open.specC` needs it); the

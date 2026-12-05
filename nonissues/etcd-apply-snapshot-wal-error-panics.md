@@ -2,7 +2,7 @@
 upstream: none
 checked: 2026-12-05
 links: issues/etcd-wal-flush-error-drops-buffered-state.md
-blocks-proof: yes
+blocks-proof: no
 ---
 # etcd: the apply goroutine panics, not exits, when its snapshot's WAL write fails
 
@@ -25,15 +25,17 @@ of `etc/goose.py`.
 
 ## Proof
 
-yes: the robustness theorem counts an exit (`Fatal`) as safe and a panic as a failure. Under the
-no-I/O-error environment assumption (`NoIoErr`, `walCov`) `EFBIG` stays reachable (the reopened tail can be
-arbitrarily long, `notes/wal-units/noioerr.md`), so this panic is reachable in the model, and no WAL
-specification refutes it: the apply goroutine's `SaveSnapshot` really can fail. The WAL unit `wal-stuck`'s
-writer-token design (only the raft loop writes) rests on a false premise
-(branch `wal-stuck/2026-12-04`, `notes/wal-units/stuck.md`, "Second blocker found 2026-12-05").
+no, by an environment assumption (Upamanyu's choice (a), via coordinator-E, #50 7436803699, 2026-12-05):
+`etcdEnvAssumption` excludes a covered `pwrite`/`ftruncate`/`fallocate` failing with `EFBIG` at `maxBytes`,
+so the executions the robustness theorem covers never have a WAL or bbolt file reach ext4's 16 TiB limit,
+and this panic is outside them. Before the decision it blocked the proof: the theorem counts an exit
+(`Fatal`) as safe and a panic as a failure, and under the no-I/O-error assumption alone (`NoIoErr`,
+`walCov`) `EFBIG` stayed reachable (the reopened tail can be arbitrarily long,
+`notes/wal-units/noioerr.md`). The WAL unit `wal-stuck`, whose stuck-handle design rested on only the raft
+loop writing the WAL, is retired (`notes/wal-units/stuck.md`; branch `wal-stuck/2026-12-04`, kept).
 
 ## Notes
 
-Found 2026-12-05 by the `wal-stuck` unit (#50 7430256877). With Upamanyu (via coordinator-E) to decide:
-(a) an environment assumption excluding `EFBIG` at the maximum file size (etcd-grove-03 and the worker
-support it, #50 7430282682), (b) a fork change bounding the WAL tail, or (c) a named known limitation.
+Found 2026-12-05 by the `wal-stuck` unit (#50 7430256877). Decided 2026-12-05: (a), the environment
+assumption, on `robust-assume` (#50 7436803699). Not (b), a fork change bounding the WAL tail, nor (c), a
+named known limitation.

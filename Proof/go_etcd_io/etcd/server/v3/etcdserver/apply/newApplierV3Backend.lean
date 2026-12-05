@@ -264,9 +264,9 @@ theorem apply.newApplierV3Backend.wp_proof
     · iframe
       iframe #
     inext
-    iintro %resp %err ⟨Htt, Hkv, #HeI⟩
+    iintro %resp %err ⟨Htt, Hkv, #HeI, #Hrn, #Hro⟩
     iapply HΦ'
-    iframe Htt Hkv HeI
+    iframe Htt Hkv HeI Hrn Hro
     simp only [apply.chainRes]
     ipureintro; trivial
   isplitr

@@ -15,8 +15,7 @@ What is here, and what is not yet:
   protobuf's frozen events (`pbWatchResponseU_send_introRoC`), proved, the route of W1 proper
   (`pbWatchResponse_send_intro`, events `mvcc.evIs`) once mvcc's events are protobuf's (stage D-W: `mvcc.evIs_roC`);
 - W5 `pbWatchResponseU_recv_view` (over the restated `watchRespRecvU`, the header owned), proved from the
-  decoded header's owned fields, a law #37 does not export yet (`hdrDecStFieldsLaw`, ask E9 in
-  `grpc/s9d/ASKS.md`), taken as a hypothesis until it lands.
+  decoded header's owned fields, #37's E9 law `EtcdPb.hdrDecSt_fields` (`PbRespHeaderIntro.lean`).
 -/
 module
 
@@ -217,20 +216,13 @@ theorem pbWatchResponseU_send_wire (l : Loc) (m m' : WatchRespM) (h : watchRespW
   unfold watchRespSendU
   rw [h]
 
-/-- **The decoded header's fields, owned** (#37 ask E9, `grpc/s9d/ASKS.md`; to come, in
-`etcdserverpb/PbRespHeaderIntro.lean`, as `hdrDecSt_fields`): what W5 needs of `ResponseHeader`'s owned
-predicate, a hypothesis here until it lands (as `kaRespFreezeLaw` was for the keep-alive replies). -/
-abbrev hdrDecStFieldsLaw : Prop :=
-  ∀ (l : Loc) (c : EtcdPb.HdrC),
-    EtcdPb.hdrDecSt (GF := GF) l c ⊢ ⌜l ≠ null⌝ ∗ EtcdPb.hdrFields l (DFrac.own 1) c
-
 theorem optHdrDec_some (ph : Loc) (o : Option EtcdPb.HdrC) (h : EtcdPb.HdrC) (e : o = some h) :
     EtcdPb.optHdrDec (GF := GF) ph o ⊢ EtcdPb.hdrDecSt ph h := by
   subst e; exact .rfl
 
 /-- **(W5) Reader**: a received reply, its fields and events read-only, its header owned (the restated
-`recv`'s split; the header's fields by `hdrDecStFieldsLaw`, the events by #37's E3/E4). -/
-theorem pbWatchResponseU_recv_view (hE9 : hdrDecStFieldsLaw (GF := GF)) (p : Loc) (m : WatchRespM) :
+`recv`'s split; the header's fields by #37's E9 `EtcdPb.hdrDecSt_fields`, the events by #37's E3/E4). -/
+theorem pbWatchResponseU_recv_view (p : Loc) (m : WatchRespM) :
     (pbWatchResponseU (GF := GF)).recv p m ⊢ |={⊤}=> watchRespRd p m := by
   show watchRespRecvU p m ⊢ _
   unfold watchRespRecvU
@@ -246,7 +238,7 @@ theorem pbWatchResponseU_recv_view (hE9 : hdrDecStFieldsLaw (GF := GF)) (p : Loc
   iunfold EtcdPb.watchRespHdrOwn at Hh
   icases Hh with ⟨%ph, #F1, Hd⟩
   ihave Hd := optHdrDec_some ph c.header h hch $$ Hd
-  ihave ⟨%Hhn, Hf⟩ := hE9 ph h $$ Hd
+  ihave ⟨%Hhn, Hf⟩ := EtcdPb.hdrDecSt_fields ph h $$ Hd
   iunfold EtcdPb.hdrFields at Hf
   icases Hf with ⟨G1, G2, G3, G4, G5⟩
   ihave %Hlen := BigSepL2.bigSepL2_length $$ Hes

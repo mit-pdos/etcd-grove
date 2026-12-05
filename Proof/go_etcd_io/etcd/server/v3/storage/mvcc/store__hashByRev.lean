@@ -1,21 +1,37 @@
 /- Lean-first (no Rocq counterpart).
 
-`(*store).hashByRev(rev)`: an interim trust-boundary axiom (#85 S6, option (B), coordinator-E #85 7431609045),
-in place of the `/members/hashkv` route axiom: with it the proved route (`EtcdServer.HashKVHandler.wp_proof`,
-`hashKVHandler.ServeHTTP.wp_proof`, `hashStorage.HashByRev.wp_proof`) can be linked.
+Proof of `Spec/.../mvcc/store__hashByRev.lean` (the late-reader stage, 2026-12-05; until then the interim
+trust-boundary axiom of #85 S6, option (B), coordinator-E #85 7431609045, reviewed in
+`notes/axiom-review/peer-routes-s6.md`, T3).
+
+`s.hashByRev(rev)` (`kvstore.go:167-195`) reads the revisions under `s.mu.RLock()` and `s.revMu.RLock()`,
+returns early on a compacted or future revision, and otherwise takes the index's `Keep(rev)` and the
+backend's shared read transaction (`ReadTx()`, `RLock()`, `defer RUnlock()`), and **releases `s.mu`
+before its walk**: a `Restore` can run while it walks. So the reader leaves its slot late
+(`readerPool_detach`, `ReaderLate.lean`): before `s.mu.RUnlock()` it leaves its index slot and the open
+share `RLock` gave back (`keyWalkTx`, `InvStore.lean`) in the readers' pool, with a late reader's ticket
+of the current epoch; after the walk and the deferred `RUnlock()` it comes back with what `RUnlock` gave
+back (`readerPool_lateIn`): an idle reader's ticket, whether or not a restore ran in between.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__hashByRev
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Keep
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.unsafeHashByRev
+public import Spec.time.Duration__Seconds
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderLate
+public import Perennial.Proof.time
 
 @[expose] public section
+
+set_option linter.unusedSectionVars false
 
 noncomputable section
 
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI go_etcd_io.etcd.server.v3.storage.mvcc
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.mvcc
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -24,43 +40,221 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-/-- **`s.hashByRev(rev)` on a store, at any revision** (interim trust boundary, #85 S6 (B); reviewed:
-`notes/axiom-review/peer-routes-s6.md`, T3, survives; approved #85 7431609045).
-
-*What it asserts of the Go code* (etcd fork `upamanyus/etcd` at `d60ae05`, `.lake/go-src/etcd`,
-`server/storage/mvcc/`): `s.hashByRev(rev)` (`kvstore.go:167-195`), on a store `s` (`isStore s γ`) with the store's
-reader lent (`storeReaderC s γ`: slots of `s.mu` and `s.revMu` and a ticket of the readers' pool, whose slot holds a
-reader's token of the backend), at any `int64` `rev`, returns (no panic, no stuck thread, no goroutine left), gives
-the reader back, and its error is `nil`, `ErrCompacted` or `ErrFutureRev` (`hashErrOk`). The hash and revision
-returned are not stated.
-
-*Why it is true.* Go: under `s.mu.RLock()` and `s.revMu.RLock()` it reads `compactMainRev` and `currentRev`
-(lines 171-174); a positive `rev` below the first is `ErrCompacted`, above the second `ErrFutureRev` (176-182), so
-the `rev + 1` of `kvHasher.WriteKeyValue` (`hash.go:63`) cannot overflow (`rev ≤ currentRev`, at most `2^63 - 5`,
-the revision budget; `rev = 0` means `currentRev`). `s.kvindex.Keep(rev)` (186; `index.go:230-239`) does not
-panic at any `rev`, negative and `MinInt64` included (`keyIndex.keep` indexes a generation's last revision only
-when it is not empty; measured at `-5` and `MinInt64`). The walk `unsafeHashByRev` (`hash.go:34-41`) runs
-`UnsafeForEach` over the whole `Key` bucket, and `WriteKeyValue` decodes every key with `BytesToRev`, which panics
-on a key not 17 or 18 bytes long, without the `_` separator or with a negative revision (`revision.go:98-110`).
-No key of a store this spec applies to is such a key: `isStore` comes only from `NewStore`, whose pre
-`restoreImageM`/`imageOk` (`Api/SnapImage.lean`, through `keyView`, `InvStore.lean`) fixes the store's view to the
-whole `Key` bucket, `revBytes` of the log's revisions (both below `2^63`); later writes go through a put session's
-`Unlock`, which must rebuild the store's resource from the log, so add no other key; compaction only deletes (the
-bucket is thin of the view, `thinV`). The walk's `tx.RLock()` is taken under `s.mu.RLock()` (189, before 191's
-`RUnlock`), so before any `Restore`; the backend's close (`Close` → `batchTxBuffered.commit`, `batch_tx.go:330`)
-and defrag (`backend.go:652,762`) take `readTx.Lock()`, which waits for the walker's `RUnlock`, so the walk sees an
-open backend. `UnsafeForEach`'s error is only the visitor's, which is `nil`. The review found no counterexample
-(attacks A1, A3, A4, A5) and `examples/axiomcx/peerroutes` exercises the route under load, defrags included.
-
-*What it replaces.* The route axiom `EtcdServer.HashKVHandler.wp_proofRaft` (the route at the raft network's
-protocol, deleted), which this implies through the proved route: the same Go fact one function lower, a smaller
-trust base.
-
-*What retires it.* A spec of the read transaction's walk of the `Key` bucket (`keyForEach`, `HashByRevDefs.lean`:
-`UnsafeForEach` yields only the keys of the store's view, which `unsafeHashByRev.wp_proof` already takes), with the
-walker's backend reader accounted across `Restore` (it is given back after `RUnlock`, `retiredAt`), and `Keep`'s
-spec at negative revisions; then `store.hashByRev`'s proof. -/
-axiom mvcc.store.hashByRev.wp_proof : mvcc.store.hashByRev.spec (GF := GF) (hG := hG)
+set_option maxHeartbeats 2000000 in
+theorem mvcc.store.hashByRev.wp_proof
+    (hKeep : mvcc.treeIndex.Keep.spec (GF := GF) (hG := hG))
+    (hUH : mvcc.unsafeHashByRev.spec (GF := GF) (hG := hG))
+    (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG)) :
+    mvcc.store.hashByRev.spec (GF := GF) (hG := hG) := by
+  intro s γ rev
+  wp_start as ⟨#Hs, Hrd⟩
+  ihave #Hs0 : mvcc.isStore s γ $$ []
+  · iexact Hs
+  iunfold mvcc.isStore at Hs
+  iNamed Hs
+  ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
+  · iPkgInit
+  ihave Hmi : (mvccInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hmi with ⟨-, ⟨%eC, #HeC⟩, ⟨%eF, #HeF⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, -, -, -, -, ⟨%hr, #Hhr, #HhrS⟩⟩⟩
+  iunfold histSpec at HhrS
+  iunfold mvcc.storeReaderC at Hrd
+  iNamedSuffix Hrd "R"
+  wp_auto
+  wp_apply wp_with_defer as %defer defer
+  (try wp_auto)
+  wp_apply time.wp_Now as %t0 -
+  (try wp_auto)
+  -- `s.mu.RLock()`: its part of `s.mu`'s resource, at the compaction revision `cm`
+  wp_apply +noauto sync.RWMutex.wp_RLock $$ [$HmuR] as ⟨Hmul, HmuP⟩
+  wp_auto_lc 2
+  imod (lc_fupd_elim_later (E := ⊤) (P := mvcc.muInv s γ sync.rfrac)) $$ Hlc1 HmuP with HmuP
+  iunfold mvcc.muInv at HmuP
+  icases HmuP with ⟨%cm, HmuP, Hwr, Hfs⟩
+  -- the share of the fields at the current objects and physical names `p`
+  iunfold mvcc.fieldShare at Hfs
+  icases Hfs with ⟨%p, %o, Hfs⟩
+  ihave #Hpool' : mvcc.readerPool (γ.withPhys p) $$ []
+  · rw [mvcc.readerPool_withPhys]; iexact Hpool
+  iunfold mvcc.fieldShareAt at Hfs
+  iNamed Hfs
+  iunfold mvcc.physOk at Hph
+  iNamed Hph
+  withPhys_simp
+  -- a slot of the index's lock, out of the readers' pool
+  icases (mvcc.wDep_halves γ).1 $$ Hwr with ⟨Hwr, Hwr2⟩
+  imod mvcc.readerPool_checkout_p γ p _ o $$ Hlc2 Hpool Hcur HtkR Hwr2 with ⟨Hslot, Htko, Hcur⟩
+  iunfold mvcc.idxSlot at Hslot
+  icases Hslot with ⟨HtiR, HrtR⟩
+  iunfold mvcc.storeFields at Hflds
+  iNamed Hflds
+  iunfold mvcc.muInvAt at HmuP
+  iNamed HmuP
+  ihave #Hbk0 := Hbk
+  iunfold mvcc.isKeyBackendG at Hbk
+  icases Hbk with ⟨%bi, %Hbi, -, -, -, -, -, -, #HW, -⟩
+  -- `s.revMu.RLock()`: the current revision and the log
+  wp_apply +noauto sync.RWMutex.wp_RLock $$ [$HrevMuR] as ⟨Hrevl, HP⟩
+  wp_auto_lc 1
+  imod (lc_fupd_elim_later (E := ⊤) (P := mvcc.revMuInv s γ sync.rfrac)) $$ Hlc1 HP with HP
+  icases mvcc.revMuInv_open_pin s γ p _ _ _ o $$ [HP Hfrst Hcur] with ⟨HP, HrstR, Hfrst, Hcur⟩
+  · iframe HP Hfrst Hcur
+  icases mvcc.revMuBodyL_mu s γ _ _ _ _ cm HcM $$ [$HP $HcmpM $HcrevM] with ⟨HP, HcmpM, HcrevM⟩
+  iunfold mvcc.revMuBody at HP
+  icases HP with ⟨%log, %ntok, %c, HP⟩
+  iNamed HP
+  ihave %Hcc := mvcc.crevUB_agree γ.idx _ _ cm c HcM Hc.1 $$ HcrevM Hcrev
+  subst Hcc
+  (try wp_auto)
+  -- `s.revMu.RUnlock()`
+  wp_apply +noauto sync.RWMutex.wp_RUnlock
+      $$ [$Hrevl Hrev Hbucket Hclog Hcert Htoks Hlog Hcmp Hcrev HX HrstR] as HrevMuR
+  · inext
+    iapply mvcc.revMuInv_close; iframe HrstR; iunfold mvcc.revMuBody
+    iexists log, ntok, cm
+    simp only [named]
+    iframe Hrev Hbucket Hclog Htoks Hlog Hcmp Hcrev HX
+    iframe #
+    ipureintro; exact ⟨Hne, Hbudget, Hc⟩
+  -- two later credits: the slot back (an early return) or the late reader's two steps (the walk)
+  wp_auto_lc 2
+  -- the branches: `rev > 0 && rev < compactRev` (`ErrCompacted`), `rev > 0 && rev > currentRev`
+  -- (`ErrFutureRev`), then `rev == 0`
+  wp_if_destruct
+  all_goals (try wp_auto)
+  all_goals (try wp_if_destruct)
+  all_goals (try wp_auto)
+  all_goals (try wp_if_destruct)
+  all_goals (try wp_auto)
+  all_goals (try wp_if_destruct)
+  all_goals (try wp_auto)
+  all_goals (try wp_if_destruct)
+  all_goals (try wp_auto)
+  all_goals first
+    | -- an early return: the slot checked back in, then `s.mu.RUnlock()`
+      (ihave Hslot : mvcc.idxSlot (γ.withPhys p) o $$ [HtiR HrtR]
+       · iunfold mvcc.idxSlot; iframe HtiR HrtR
+       ihave Htko : ownToks (γ.withPhys p).tko 1 $$ [Htko]
+       · iExactEq Htko; rfl
+       ihave #Hpool2 : mvcc.readerPool (γ.withPhys p) $$ []
+       · rw [mvcc.readerPool_withPhys]; iexact Hpool
+       imod mvcc.readerPool_checkin (γ.withPhys p) _ o $$ Hlc1 Hpool2 Hcur Hslot Htko
+         with ⟨Htk, Hwr2, Hcur⟩
+       ihave Hfs : mvcc.fieldShareAt s (γ.withPhys p) sync.rfrac.half o $$ [Hcur Hfb Hfidx Hfsch Hfstop Hfrst]
+       · iunfold mvcc.fieldShareAt
+         simp only [named]
+         withPhys_simp
+         iframe Hcur Hfrst
+         isplitl
+         · iunfold mvcc.storeFields; simp only [named]; rw [Hbi]; iframe Hfb Hfidx Hfsch Hfstop
+         iunfold mvcc.physOk
+         iexists Ph, Dep
+         simp only [named]
+         withPhys_simp
+         rw [Hbi]
+         iframe #
+         ipureintro; simpa using Hcmt
+       wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hmul HcmpM HcrevM HwcM Hwr Hwr2 Hfs] as HmuR
+       · inext
+         iunfold mvcc.muInv
+         iexists cm
+         isplitl [HcmpM HcrevM HwcM]
+         · iunfold mvcc.muInvAt; simp only [named]; iframe HcmpM HcrevM HwcM; iframe #
+           ipureintro; exact HcM
+         isplitl [Hwr Hwr2]
+         · iapply (mvcc.wDep_halves γ).2; iframe Hwr; iExactEq Hwr2; rfl
+         iunfold mvcc.fieldShare; iexists p, o; iexact Hfs
+       (try wp_auto)
+       iapply HΦ
+       iunfold mvcc.storeReaderC
+       simp only [named]
+       iframe HmuR HrevMuR
+       isplitl [Htk]
+       · iExactEq Htk; rfl
+       iunfold mvcc.hashErrOk
+       first
+         | (iright; ileft; iexact HeC)
+         | (iright; iright; iexact HeF))
+    | -- the walk
+      (-- `s.kvindex.Keep(rev)`, under the index slot
+       ihave HcrevM : mvcc.crevUB (γ.withPhys p).idx sync.rfrac.half.half cm $$ [HcrevM]
+       · rw [mvcc.crevUB_withPhys]; iexact HcrevM
+       wp_apply (hKeep o.ti _ (.cert log) _ _ cm) $$ [$HtiR $HcrevM]
+         as %keep ⟨HtiR, -, HcrevM, %K, Hkeep, -⟩
+       · iframe #
+         rw [mvcc.idxKnows_cert]
+         iframe #
+         isplitl []
+         · rw [mvcc.idxCert_withPhys]; iexact Hcert
+         ipureintro; exact HcM
+       ihave HcrevM : mvcc.crevUB γ.idx sync.rfrac.half.half cm $$ [HcrevM]
+       · iExactEq HcrevM; rfl
+       (try wp_auto)
+       -- `s.b.ReadTx()`, the walking read transaction
+       rw [Hbi]
+       wp_apply HW as %rt #Hwalk
+       (try wp_auto)
+       iunfold mvcc.keyWalkTx at Hwalk
+       -- `tx.RLock()`: the open share back at once
+       wp_apply Hwalk $$ [$HrtR] as ⟨%Tok, %RD, Htok, Ho, #Hback, ⟨%es, %Hes, #Hfe⟩, #HRU⟩
+       (try wp_auto)
+       -- the slot left late (its index slot and the open share in the pool), then `s.mu.RUnlock()`
+       ihave Hls : mvcc.lateSlot (γ.withPhys p) o $$ [HtiR Ho]
+       · iunfold mvcc.lateSlot; iframe Ho; iExactEq HtiR; rfl
+       ihave Htko : ownToks (γ.withPhys p).tko 1 $$ [Htko]
+       · iExactEq Htko; rfl
+       ihave #Hpool2 : mvcc.readerPool (γ.withPhys p) $$ []
+       · rw [mvcc.readerPool_withPhys]; iexact Hpool
+       imod mvcc.readerPool_detach (γ.withPhys p) _ o $$ Hlc1 Hpool2 Hcur Hls Htko
+         with ⟨⟨%e, %g, Htkt⟩, Hwr2, Hcur⟩
+       ihave Hfs : mvcc.fieldShareAt s (γ.withPhys p) sync.rfrac.half o $$ [Hcur Hfb Hfidx Hfsch Hfstop Hfrst]
+       · iunfold mvcc.fieldShareAt
+         simp only [named]
+         withPhys_simp
+         iframe Hcur Hfrst
+         isplitl
+         · iunfold mvcc.storeFields; simp only [named]; rw [Hbi]; iframe Hfb Hfidx Hfsch Hfstop
+         iunfold mvcc.physOk
+         iexists Ph, Dep
+         simp only [named]
+         withPhys_simp
+         rw [Hbi]
+         iframe #
+         ipureintro; simpa using Hcmt
+       wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hmul HcmpM HcrevM HwcM Hwr Hwr2 Hfs] as HmuR
+       · inext
+         iunfold mvcc.muInv
+         iexists cm
+         isplitl [HcmpM HcrevM HwcM]
+         · iunfold mvcc.muInvAt; simp only [named]; iframe HcmpM HcrevM HwcM; iframe #
+           ipureintro; exact HcM
+         isplitl [Hwr Hwr2]
+         · iapply (mvcc.wDep_halves γ).2; iframe Hwr; iExactEq Hwr2; rfl
+         iunfold mvcc.fieldShare; iexists p, o; iexact Hfs
+       (try wp_auto)
+       -- `unsafeHashByRev(tx, compactRev, rev, keep)`: no error
+       wp_apply (hUH (GoInterface.ok rt) Tok es _ _ keep (DFrac.own 1) K) $$ [$Hfe $Htok $Hkeep]
+         as %h %err ⟨%Herr, Htok, -⟩
+       · ipureintro; exact Hes
+       (try wp_auto)
+       -- `hashRevSec.Observe(time.Since(start).Seconds())`
+       wp_apply time.wp_Since as %d -
+       (try wp_auto)
+       wp_apply hSeconds as %f -
+       (try wp_auto)
+       wp_apply HhrS
+       (try wp_auto)
+       -- the deferred `tx.RUnlock()`, then the late reader back
+       wp_apply +noauto HRU $$ [$Htok] as Hrd
+       imod mvcc.readerPool_lateIn γ p e g RD $$ Hlc2 Hpool Htkt Hrd Hback with Htk
+       wp_auto
+       iapply HΦ
+       iunfold mvcc.storeReaderC
+       simp only [named]
+       iframe HmuR HrevMuR Htk
+       iunfold mvcc.hashErrOk
+       ileft; ipureintro; exact Herr)
 
 end proof
 

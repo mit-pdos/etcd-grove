@@ -586,12 +586,13 @@ theorem pbAuthenticateRequestU_codecAt :
       · iexact H
       · ipureintro; rfl
 
-/-! ## `Authenticate`'s reply (owned `send`, frozen `recv`) -/
+/-! ## `Authenticate`'s reply (frozen `send`, frozen `recv`) -/
 
-/-- **A sender's `*AuthenticateResponse` holding the token `t`** (restated): owned (its `Header` frozen or
-nil, as the instance holds it), no unknown fields. -/
+/-- **A sender's `*AuthenticateResponse` holding the token `t`** (restated): frozen (the server's reply,
+complete when the backend returns it; #81 R-W D10, F6, ledger 2026-12-05; as `rangeRespSendU`), no
+unknown fields. -/
 def authenticateRespSendU (l : Loc) (t : GoString) : IProp GF :=
-  iprop(∃ c : AuthenticateRespC, (pbAuthenticateRespO (GF := GF)).ownC l c ∗
+  iprop(∃ c : AuthenticateRespC, (pbAuthenticateRespC (GF := GF)).data.roC l c ∗
     ⌜authenticateRespToM c = t ∧ c.uf = []⌝)
 
 /-- **A received `*AuthenticateResponse` holding the token `t`** (restated): frozen. -/
@@ -614,27 +615,6 @@ theorem pbAuthenticateResponseU_send :
 abbrev authenticateRespFreezeLaw : Prop :=
   ∀ (l : Loc) (c : AuthenticateRespC),
     (pbAuthenticateRespO (GF := GF)).ownC l c ⊢ |={⊤}=> (pbAuthenticateRespC (GF := GF)).data.roC l c
-
-open Iris.ProofMode in
-/-- **The producer's route to the restated `send`** (the old `send` does not give it: it holds nothing of
-the `Header`): the handler's literal, its `Header` frozen or nil, no unknown fields. -/
-theorem authenticateResp_literal_sendU (l : Loc) (v : etcdserverpb.AuthenticateResponse) (oh : Option HdrC)
-    (t : GoString) (ht : v.Token' = t) (hnil : v.unknownFields' = slice.nil) :
-    l ↦ v ∗ optHdr (GF := GF) v.Header' oh ⊢ authenticateRespSendU l t := by
-  unfold authenticateRespSendU
-  simp only [pbAuthenticateRespO_ownC_eq]
-  iintro ⟨Hl, Hh⟩
-  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
-  rw [← hnil]
-  iexists (⟨oh, v.Token', []⟩ : AuthenticateRespC)
-  isplitl [Hl Hh Hu]
-  · iapply (authenticateRespOwnC_intro l v oh (DFrac.own 1) [] (ufWire_nil _))
-    isplitl [Hl]
-    · iexact Hl
-    isplitl [Hh]
-    · iexact Hh
-    · iexact Hu
-  · ipureintro; exact ⟨ht, rfl⟩
 
 open Iris.ProofMode in
 /-- **The restated `recv` gives the old one** (the frozen `Token` cell). -/
@@ -671,25 +651,26 @@ theorem pbAuthenticateResponseU_codecAt (hfz : authenticateRespFreezeLaw (GF := 
   refine ⟨rfl, ?_, ?_, ?_, ?_, ?_⟩
   · rintro m bs ⟨c, rfl, ⟨hok, huf, -⟩, rfl⟩
     exact ⟨c, rfl, hok, (pbAuthenticateRespC_ufValid c).2 huf, rfl⟩
-  · intro l m
+  · -- the sender's message: frozen, comes back (#81 R-W D10, F6)
+    intro l m
     rw [pbAuthenticateResponseU_send]
     unfold authenticateRespSendU
-    simp only [pbAuthenticateRespO_ownC_eq]
-    iintro ⟨%c, Hc, %Hv⟩
+    rw [pbAuthenticateRespC_roC]
+    iintro ⟨%c, #Hc, %Hv⟩
     obtain ⟨rfl, hnil⟩ := Hv
-    icases authenticateRespOwnC_valid l c $$ Hc with ⟨Hc, %Hval⟩
-    iexists PbHold.own, c
-    rw [pbHeld_authenticateResp_own]
+    ihave %Hval := authenticateRespRoC_valid l c $$ Hc
+    iexists PbHold.frozen, c
+    simp only [pbHeld, pbAuthenticateRespC_roC]
     isplitr
     · ipureintro
       refine ⟨rfl, fun hm => ⟨c, rfl, ⟨hm, Hval, hnil⟩, rfl⟩, fun hw => ?_⟩
       exact absurd hw (Nat.lt_irrefl _)
-    isplitl [Hc]
+    isplitr
     · iexact Hc
-    · iintro H
+    · iintro -
       iexists c
-      isplitl [H]
-      · iexact H
+      isplitr
+      · iexact Hc
       · ipureintro; exact ⟨rfl, hnil⟩
   · intro l
     change iprop(l ↦ (zero_val etcdserverpb.AuthenticateResponse)) ⊢ authenticateRespAny l

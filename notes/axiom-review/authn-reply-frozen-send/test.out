@@ -1,0 +1,11 @@
+=== RUN   TestFrozenWithHeader
+--- PASS: TestFrozenWithHeader (0.52s)
+=== RUN   TestFrozenNilHeader
+--- PASS: TestFrozenNilHeader (0.44s)
+=== RUN   TestFrozenStaleNestedCache
+--- PASS: TestFrozenStaleNestedCache (0.47s)
+=== RUN   TestInvalidUTF8Token
+    authn_test.go:141: invalid UTF-8: out=<nil> err=rpc error: code = Internal desc = grpc: error while marshaling: string field contains invalid UTF-8
+--- PASS: TestInvalidUTF8Token (0.01s)
+PASS
+ok  	s10a.test/authnfrozen	2.477s

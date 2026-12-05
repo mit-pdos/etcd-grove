@@ -36,6 +36,7 @@ public import Proof.go_etcd_io.etcd.client.v3.credentials.Defs
 public import Proof.go_etcd_io.etcd.client.v3.InvLessor
 public import Perennial.Ghost.DGhostVar
 public import Proof.go_etcd_io.etcd.client.v3.InvWatcherCore
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateResponse
 
 @[expose] public section
 
@@ -92,14 +93,16 @@ def pbAuthenticateRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.AuthenticateRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.AuthenticateResponse`** on the wire: its token; the sender's has no unknown fields
-(the stage A Freeze review's A2: the server's is fresh). -/
+/-- **A `*pb.AuthenticateResponse`** on the wire: its token; the sender's is frozen
+(`EtcdPb.authenticateRespRoC`: its `Header` and the header's fields, its `Token`, read-only, both levels'
+hidden cells in protobuf's invariant, as `pbRangeResponse`'s `rangeRespMsg`) with no unknown fields
+(the stage A Freeze review's A2: the server's is fresh). Until 2026-12-05 the sender's was owned and
+held nothing of its `Header` (#81 R-W D10, ledger 2026-12-05). -/
 def pbAuthenticateResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthenticateResponse.ty
   M := GoString
   tree := authenticateRepTree
-  send r t := iprop(∃ v : etcdserverpb.AuthenticateResponse, r ↦ v ∗
-    ⌜v.Token' = t ∧ v.unknownFields' = slice.nil⌝)
+  send r t := iprop(∃ c : EtcdPb.AuthenticateRespC, EtcdPb.authenticateRespRoC r c ∗ ⌜c.token = t ∧ c.uf = []⌝)
   recv r t := iprop(⌜r ≠ null⌝ ∗
     structFieldRef etcdserverpb.AuthenticateResponse go!"Token" r ↦□ t)
   recv_persistent _ _ := inferInstance

@@ -42,9 +42,9 @@ theorem txn.filterRangeResults.wp_proof (hPrune : txn.pruneKVs.spec (GF := GF) (
       iintro %p %v
       wp_start as Hkv
       simp only [txn.kvAt, mvcc.kvPtrIs, ↓reduceIte]
-      icases Hkv with ⟨%ks1, %st1, %uf1, %sc1, #Hk1, %vs1, #Hv1, Hp1⟩
+      icases Hkv with ⟨%ks1, %st1, %sc1, #Hk1, %vs1, #Hv1, Hp1⟩
       wp_auto
-      iapply HΦ; iexists ks1, st1, uf1, sc1; iframe Hk1; iexists vs1; iframe Hv1; iexact Hp1
+      iapply HΦ; iexists ks1, st1, sc1; iframe Hk1; iexists vs1; iframe Hv1; iexact Hp1
     isplitr
     · ipureintro; rfl
     iframe rr
@@ -60,9 +60,9 @@ theorem txn.filterRangeResults.wp_proof (hPrune : txn.pruneKVs.spec (GF := GF) (
       iintro %p %v
       wp_start as Hkv
       simp only [txn.kvAt, mvcc.kvPtrIs, ↓reduceIte]
-      icases Hkv with ⟨%ks1, %st1, %uf1, %sc1, #Hk1, %vs1, #Hv1, Hp1⟩
+      icases Hkv with ⟨%ks1, %st1, %sc1, #Hk1, %vs1, #Hv1, Hp1⟩
       wp_auto
-      iapply HΦ; iexists ks1, st1, uf1, sc1; iframe Hk1; iexists vs1; iframe Hv1; iexact Hp1
+      iapply HΦ; iexists ks1, st1, sc1; iframe Hk1; iexists vs1; iframe Hv1; iexact Hp1
     isplitr
     · ipureintro; rfl
     iframe rr
@@ -78,9 +78,9 @@ theorem txn.filterRangeResults.wp_proof (hPrune : txn.pruneKVs.spec (GF := GF) (
       iintro %p %v
       wp_start as Hkv
       simp only [txn.kvAt, mvcc.kvPtrIs, ↓reduceIte]
-      icases Hkv with ⟨%ks1, %st1, %uf1, %sc1, #Hk1, %vs1, #Hv1, Hp1⟩
+      icases Hkv with ⟨%ks1, %st1, %sc1, #Hk1, %vs1, #Hv1, Hp1⟩
       wp_auto
-      iapply HΦ; iexists ks1, st1, uf1, sc1; iframe Hk1; iexists vs1; iframe Hv1; iexact Hp1
+      iapply HΦ; iexists ks1, st1, sc1; iframe Hk1; iexists vs1; iframe Hv1; iexact Hp1
     isplitr
     · ipureintro; rfl
     iframe rr
@@ -96,9 +96,9 @@ theorem txn.filterRangeResults.wp_proof (hPrune : txn.pruneKVs.spec (GF := GF) (
       iintro %p %v
       wp_start as Hkv
       simp only [txn.kvAt, mvcc.kvPtrIs, ↓reduceIte]
-      icases Hkv with ⟨%ks1, %st1, %uf1, %sc1, #Hk1, %vs1, #Hv1, Hp1⟩
+      icases Hkv with ⟨%ks1, %st1, %sc1, #Hk1, %vs1, #Hv1, Hp1⟩
       wp_auto
-      iapply HΦ; iexists ks1, st1, uf1, sc1; iframe Hk1; iexists vs1; iframe Hv1; iexact Hp1
+      iapply HΦ; iexists ks1, st1, sc1; iframe Hk1; iexists vs1; iframe Hv1; iexact Hp1
     isplitr
     · ipureintro; rfl
     iframe rr
