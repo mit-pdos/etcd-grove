@@ -20102,3 +20102,39 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Not (M2):** `snapHeld` unchanged.
 - **Decision.** (M1), coordinator-E #50 7447471832 (Q1). The `∀ is` on `openPre` is (M1)'s reading for the one other
   place the mode occurs in the pre (94365971's session; flagged in the report).
+
+## 2026-12-05 — `recoverSnapshot.specAtM`: `recoverSnapshot` with the recovery's open in any mode family (new proved spec; `recoverSnapshot.specAt` its plain instance, text unchanged) (B4-R R4 task 4, the crash-mode restart arm of `recoverSnapshot`; follows (M1), coordinator-E #50 7447471832)
+
+- **Specs (proved, no trusted text).** New, `Spec/go_etcd_io/etcd/server/v3/etcdserver/recoverSnapshot.lean`:
+  `recSnapPreM` (`recSnapPre` over `rsbRecPreM`), `recSnapNewM` (`recSnapNew` at a mode tag), `recoverSnapshot.specAtM`.
+  `recoverSnapshot.specAt` (and so `spec`, `specT`) keeps its text; `recoverSnapshot.wp_proofAt` becomes the corollary
+  of `recoverSnapshot.wp_proofAtM` (`recoverSnapshot.specAt_of_M`, the plain modes). SpecPlan: none.
+- **Defect.** `recoverSnapshot.specAt` calls `RecoverSnapshotBackend` only at the plain mode (`spec_plain`): the
+  crash-mode restart (the keep slot's `.recover` rows, `srvRecLent`) needs the recovery's open in crash mode, its
+  update at the rename's commit and its continuation (`rsbRecPreM`), and the post at the renamed inode's tag.
+- **Change (new text; `specAt`'s unchanged).**
+  - `recSnapPreM … CP rt Kr c2 s2 bm Qc Qr (Ir := fun _ => True) := iprop(rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t Pn
+    D W (fun γB => batchLockInv …) (snapOpenK cl γA π0 Pn Ir) γd R' c2 s2 bm Qc Qr ∗ ghostVar π0.mt ½ π0.m0.1 ∗
+    dghostVar π0.wr 1 false ∗ □ (…) ∗ Kr)` (`recSnapPre`'s with `rsbRecPreM` for `rsbRecPre`).
+  - `recSnapNewM γ' γB Pn W Pk b D tg := iprop(newPostKM γB Pn W Pk (fun γB => bOpen γB 1 ∗ ownToks γB.wb wbInit) b D tg ∗
+    bootMetaAt γ' γB Pn b (rsbBe b))`; `recSnapNew … = recSnapNewM … none` (`rfl`).
+  - `recoverSnapshot.specAtM nt Fw Ph Tk`: `specAt`'s binders plus the base recovery's mode `(c2 : Qp) (s2 : Option Qp)
+    (bm : Fs.Ino → BMode) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF)` and the revival's, as functions of the revival's
+    pair `p` and data `D1` (the revival makes `D1`): `(bmR : w64 × w64 → Data → Fs.Ino → BMode) (QcR : w64 × w64 → IProp
+    GF) (QrR : w64 × w64 → Data → Fs.Ino → IProp GF)` (at the same `c2 s2`). Against `specAt`:
+    - the recovery wand's `recSnapPre … CP rt Kr Ir` → `recSnapPreM … CP rt Kr c2 s2 bm Qc Qr Ir` (and in the error
+      post's returned wand);
+    - the revival wand's `recSnapPre … γd1 R1 CP rt K1` → `recSnapPreM … γd1 R1 CP rt K1 c2 s2 (bmR p D1) (QcR p)
+      (QrR p D1)`;
+    - the recovery post's `∃ (b : Loc) (γB : BNames), … recSnapNew (γA.withPh (futPhys π0 γB)) γB Pn W (…) b D ∗
+      hooksAt … ∗ bPath γB.db (config.backendPathOf cfg.DataDir') ∗ R' ∗ …` → `∃ (is : Fs.Ino) (b : Loc) (γB : BNames),
+      … recSnapNewM (γA.withPh (futPhys π0 γB)) γB Pn W (…) b D (bm is).tagOf ∗ hooksAt … ∗ openOutM
+      (config.backendPathOf cfg.DataDir') γB Pn W (fun γB => batchLockInv …) cfg.UnsafeNoFsync' Qc (bm is) ∗ R' ∗ …`;
+    - the revival recovery post's the same at `π1 D1 W1 R1`, `(bmR p D1 is)`, `(QcR p)`.
+    - one premise more, after `π0.m0.1 = σ.base.index' →`: `fracRest c2 s2 →` (`RecoverSnapshotBackend.spec`'s).
+    The rest (premises, files, skip and error posts) is `specAt`'s word for word.
+- **Uses.** The crash-mode restart arm of `bootstrapBackend` (to come): the recovery wand from `srvRecLent` (its
+  `open0 → stopped` step `srvStopLent` done by the caller before the call, on the recovery branch, which it knows
+  from `m0.1 < σ.base.index'`: the two phases' rows are the same text), the post's tag `some is`.
+- **Decision.** Proposed by 94365971 (the recovery's open in crash mode is task 4's, decided as (M1) by coordinator-E
+  #50 7447471832); new statement of a proved spec, nothing trusted; flagged in the report.
