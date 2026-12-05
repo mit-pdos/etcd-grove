@@ -513,3 +513,45 @@ No `Spec/` or trusted text was edited, and no `sorry` or axiom was added.
   * `userTokP γl P t := ∃ u, ⌜P = some u⌝ ∗ tokLogD γl t u`;
   * `tokAttV γl P om tok`, at `userTokP`;
   * `u` and `hu` are gone.
+
+## AO2 group 2a: `Put` and `DeleteRange` (2026-12-05)
+
+Group 2 is split. **2a** is the two plain writes. **2b** is `Txn`: its read-only arm needs the read check
+(`txnReadCheckedD`, `authFloorD`), the same machinery as `Range`.
+
+**`dist/AuthOnKVW.lean`** (defs; `etcdSvc` unchanged; no `Spec/`, axiom or `sorry` change):
+* **C2's vocabulary.**
+  * `writeGrantGL`: `writeGrantG`'s text plus `monoListLbOwn γk.rlog L` at the grant's prefix. It becomes
+    `writeGrantG` once option (i) edits it.
+  * `writeGrantGL_kvCongr` (`kvCongr` includes `rlog`), `writeGrantGL_mono_with`, `writeGrantGL_G`.
+  * The member side in C2's form: `opGrantTL`, `kvOpAuOnL`, `etcdPutSpecOnWL`/`etcdDeleteSpecOnWL`
+    (`client.etcd…SpecOnW`'s text with `kvOpAuOnL`), and `etcdPutSpecOnL`/`etcdDeleteSpecOnL` at the message
+    types.
+* **The entries.** `etcdPutSpecVOn Γ` and `etcdDeleteSpecVOn Γ` are the member text at `Γ.kv`/`Γ.kv.rlog`:
+  * the update is `∃ L₀, monoListLbOwn Γ.kv.rlog L₀ ∗ kvAu1G Γ.kv (kvOpStep op) (writeGrantGL Γ.kv (hdrBindV …)
+    rq L₀) Q`;
+  * the reply is `putStOkVOn` (the spike's: `putStOkV` without the revision's lower bound) or `delStOkV`, plus
+    `writeGrantVOn` (`grantedAt` + `hdrBindV`).
+* **`…_M`** (server): `memberWV T Γ mid ∗ entry ⊢ |==> etcd…SpecOnWL T E ρ cid mid md o Φ Ψe`.
+  * The update is `srvStart_free`'s floor. There is no update in the continuation: the reply has no log to
+    convert.
+  * Hypotheses: `hrb` (receipts), `hM`, `hk`, `hh`, `hr`, and `memberWV`'s `□ (T -∗ False)` and `R1At`.
+* **`…_D`** (client): from `KV_{Put,Delete}On_dist`'s `writeAuD`, `srvReqLogLb γR L₀`, `outTokOk`,
+  `γR.raft.log = Γ.kv.rlog` (and `Put`'s lease condition), plus the attempt's `tokAttV`, to the entry's
+  precondition at the continuation `writePostD`. That continuation is `∀ mid, servedBy -∗ ∃ σ, Q σ ∗ ⌜the
+  axiom's reply facts⌝ ∗ writeCheckedD …`.
+  * The entry's update stashes the told grant in its result (`kvAu1G_stash`, over the new general lemma
+    `aupd_post_stash`).
+  * The stash plus C2's bound give `writeCheckedD` (`writeCheckedD_of_GL`).
+
+**`dist/AuthOnKVLaws.lean`: C2's named law, `Serve_dist.kvWriteC2.law`.**
+* It is `client.etcd_kvRunOksM`'s statement at `E.authOn = true` for `Put` and `DeleteRange`, at the C2-form
+  specs `etcdPutSpecOnL`/`etcdDeleteSpecOnL`. It is a hypothesis for AO3, as `kvNR.law` is.
+* Once `writeGrantG` gains the bound, the law is `etcd_kvRunOksM` itself.
+* It is not stated as `writeGrantG ⊢ writeGrantGL`, which is false today.
+
+**Hypotheses left:**
+* **Server side:** `R1At` (M1/M2), `kvWriteC2.law` (C2's edit), and the member's ties (`hM`, `hk`, `hh`,
+  `hr`, `hrb`).
+* **Client side:** `tokAttV` (C1's corrected `userTokAt`, pending OK 7440309631).
+* No entry needed a statement change.
