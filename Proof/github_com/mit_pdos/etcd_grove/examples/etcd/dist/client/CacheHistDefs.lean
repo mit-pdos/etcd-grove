@@ -470,6 +470,72 @@ theorem kmSrc_of_pendH_upd (γkm : client.KMNames) (γ : PendHNames) (P : List (
 
 end src
 
+
+/-! ## The calls' facts -/
+
+section facts
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
+
+/-- A Put is a write. -/
+theorem put_isWrite {G : InPred} {x : VIn G} {k v : GoString} (hx : decIn x.1 = some (.put k v)) :
+    TSo.isWrite (kvMi x) = true := by
+  have h := kvMi_dec x
+  rw [hx] at h
+  rw [← Option.some.inj h]
+  rfl
+
+/-- **A Put's `ioOk`** from its fact. -/
+theorem ioOk_put (γkm : client.KMNames) (x : VIn isPut) (y : Output) :
+    putFact (GF := GF) γkm x.1 y ⊢ (cacheS (GF := GF) γkm).ioOk (boxIn x.1) (boxOut y) := by
+  iintro H
+  unfold cacheS
+  simp only
+  iexists x.1, y
+  iframe H
+  ipureintro
+  exact ⟨rfl, rfl, x.gen.1⟩
+
+/-- A failed call's fact is nothing. -/
+theorem putFact_err (γkm : client.KMNames) (x : Input) : ⊢ putFact (GF := GF) γkm x errOut := by
+  unfold putFact
+  split
+  · rw [if_neg (by simp [errOut])]
+    itrivial
+  · itrivial
+
+/-- **lintest's update for the input `x`** (perclient's `applySpecId`, at the cache's model and `libState`) is
+the pending-writes invariant's `linAUH` (the same model, `linkvtxnSG`'s). -/
+theorem linAUH_of_au (γkm : client.KMNames) (γ : PendHNames) (x : Input) (K : GoInterface → IProp GF) :
+    iprop(|={⊤ \ EappH, ∅}=> ∃ s, pendLibH γkm γ s ∗ ∀ s' o,
+      (pendLibH γkm γ s' ∗ ⌜(cacheS (GF := GF) γkm).M.step s (boxIn x, o) = some s'⌝) -∗
+        |={∅, ⊤ \ EappH}=> K o) ⊢ linAUH γkm γ x K := .rfl
+
+/-- The generator's facts, pure. -/
+theorem bigSepL_inOk (w : Nat) : ∀ hs : List Operation,
+    ([∗list] o ∈ hs, □ cacheInOk (GF := GF) w o.ClientId' o.Input') ⊢
+      ⌜∀ o ∈ hs, CacheIn w o.ClientId' o.Input'⌝
+  | [] => by
+    iintro -
+    ipureintro
+    intro o ho
+    simp at ho
+  | o :: hs => by
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨#Ho, H⟩
+    iunfold cacheInOk at Ho
+    icases Ho with %Ho
+    icases bigSepL_inOk w hs $$ H with %Hs
+    ipureintro
+    intro o' ho'
+    rcases List.mem_cons.1 ho' with rfl | h
+    · exact Ho
+    · exact Hs o' h
+
+end facts
+
 /-! ## Masks -/
 
 section masks
