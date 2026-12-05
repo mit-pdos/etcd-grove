@@ -16583,7 +16583,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 7431743772 (D5'/D6' server-only witness
   definitions), 2026-12-05.
 
-## 2026-12-05 — Correction: which axioms the R-W changes reach (D7, D8/D9, D1, D5' entries above) (#81 route R-W, helper s8r6 of grpc lead 9; facts only, no statement change)
+## 2026-12-05 — Correction: which axioms the R-W changes reach (D7, D8/D9, D1, D5' entries above) (#81 route R-W, helper s8r6 of grpc lead 9; facts only, no statement change; decided, coordinator-E #81 7433611824)
 
 - **Spec.** None changed by this entry: it corrects the "axioms reaching" statements of the D7, D8/D9, D1 and D5' entries
   above (D7's said none; D8/D9's and D1's named two; D5''s named seven, two of them wrongly).
@@ -16622,4 +16622,16 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   rebuild them (the quota layer's `isQuota q` is in no shape fact). So `srvUberOn` at its `lean` meaning is not provable
   with a true Warn, whichever definitions carry the witnesses: keeping `applierTriples` unchanged (route (b) of
   7433170332) does not keep these three axioms' claims fixed either.
-- **Decision.** Pending: reported to grpc lead 9 (helper s8r6), for coordinator-E.
+- **Which scan to use.** The axiom-reach check of a statement change (this family's gate, and the land queue's check of
+  a branch that changes definitions) uses `reach4.py`, not `reach3.py`. `reach3.py` resolves a name only by its last
+  component in its final step (the axiom's statement against the reached set), so any two declarations sharing a last
+  component are confused: `bootstrap.specRestart`, the restart axiom's statement, matched `BuildServer.specRestart`,
+  which does reach `applierTriples`, and the restart axiom was reported as claiming the applier triples (the false hit
+  behind route (b) of 7433170332, withdrawn). `reach4.py` gives every declaration its full name from the file's
+  `namespace … end` blocks, matches a token only to declarations whose name ends in all of the token's components, and
+  disambiguates a short token by the use site's namespaces and `open`s. It is still textual: it can over-match (a bare
+  short token naming several declarations) and judge nothing of polarity, which each hit's reader settles; it under-matches
+  only through notation and instances.
+- **Decision.** Decided: coordinator-E #81 7433611824: (a') accepted (the branch as built, the seven axioms' formal claim
+  changes through `srvUberOn` accepted), (c') review (of `rangeStream`, `leaseTimeToLive`, `Serve_dist`) in parallel, by a
+  separate reviewer.
