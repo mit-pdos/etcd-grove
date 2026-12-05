@@ -202,7 +202,36 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-05, step 4 (C1′) session; branch `b4r-r4/2026-12-05`; (C1′) pending etcd-grove-03's confirmation).**
+**START HERE (2026-12-05, items 2 and 3 session; branch `b4r-r4/2026-12-05`; (O2′) and (T3a) provisionally OK'd by
+coordinator-E #50 7446561541, etcd-grove-03 may still redirect; nothing lands before review).**
+- **Merged `origin/lean`** (the bootstrap restatement): `bootOkRK` takes `Lk`/`Ir` after `Rw` (its `Hcons` and `Hnew`
+  rows lean's, `Hnew` at the mode tag `t`); `bootOkR … Rw Lk Ir := bootOkRK … none Rw Lk Ir`, `bootOkR_eq` by `rfl`.
+- **Item 2, (O2′) (ledger "(O2′): …").** New `backend.nameAtFQJD`/`fileAtID` (`fileAtI` with `nameCrash h J b
+  (durNamed i)` at the claim's own `h`), `fileAtID_fileAtI` (`RenStep.lean`). `OpenSnapshotBackend.spec`'s and
+  `rsbRecPreM`'s continuations take `fileAtID` (docstrings cite Go: `server/storage/backend.go:75`, `syncDir` after the
+  `os.Rename` of line 71, `fileutil.Fsync` at 133, pin `d60ae0595`). Proof: `osNames_next` on code's share before
+  `syncDir`, which is called at `max (x + 1) h.next`; `osNames_histCoh` + `crashLeaves_of_coh`. Plain corollaries'
+  texts unchanged. **`crashK.srvOpen1Lent`** (`KBStep.lean`): the `renamed → open1` crash-mode `newFileM` from
+  `srvFilesLent`, the continuation's `fileAtID … srvRowShare is B.J (Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Ds)`,
+  `token B.γt1`, `kbStepI`/`savedPredOwn` (Qc := `Wt ⟨w, .open1 j⟩`); payload at `(Ds, Ds)` by `srvKBWF_top`.
+- **Item 3, (T3a) (ledger "(T3a): …").** `srvBkRowT .settled` holds `bkNameHQ B.J B.i0 srvRowShare`;
+  `srvBkRow_settled` gives `bkImgRowQ … srvRowShare` (new, `bkImgRowQ_one`). **`crashK.srvOpen0Lent`**: the `.kept`
+  `settled → open0` `newFileM` from `srvFilesLent`, code's `onFs (nameAtFQJ dst srvRowShare B.i0 B.J)` and `Wt ⟨w,
+  .settled⟩` (Qc := `Wt ⟨w, .open0⟩`); payload by `srvKBW_split`/`srvKBWF_open`, abort by `srvKBWF_counters`. Where
+  code's half comes from (splitting the image's whole claim when the slot's rows are minted) is the wiring's.
+- **b57933be's `CrashImageKRFHolds.lean` breaks under (T3a)** (`bkRowK_next_settled`): not edited on the branch; the
+  VM-tested patch is `notes/etcd-crash-b4r-r4-krf.patch` (three lines: `bkImgRow` → `bkImgRowQ`, `bkNameF` → `bkNameFQ`,
+  `DFrac.own 1` → `DFrac.own srvRowShare`). **The branch builds only with it applied** (the full build below had it).
+- **Build and gates.** Full VM build with the patch applied (merge + these changes) 74013 jobs, exit 0. Fresh reach
+  scan, all 10199 roots, `nomention nameAtFQJD fileAtID fileAtID_fileAtI OpenSnapshotBackend.spec
+  RecoverSnapshotBackend.spec rsbRecPreM rsbRecPre srvBkRowT srvBkRowP srvRowsT bkImgRowQ srvBkRow_settled srvOpen1Lent
+  srvOpen0Lent srvKBWF_top srvKBWF_counters bootOkR bootOkRK`: only `bootstrap.wp_proofRestart` through `bootOkR`/
+  `bootOkRK` (Q4's, signed off; post only); none of (O2′)/(T3a)'s names. Tier ok (202), bounds ok (379).
+- **Not started: task 4** (`.kept`/`.recover` over `srvFilesLent`, discharging `srvRenStepLent`'s
+  `metaIdxOf B.Dn ≤ metaIdxOf Ds` from the `View`'s `c`, `metaIdxOf_encMeta`'s `j` and `RecoverSnapshotBackend.spec`'s
+  `uint.Z c < uint.Z md.Index'`): no wiring site consumes `srvRenStepLent`/`srvOpen*Lent` yet.
+
+**Earlier START HERE (2026-12-05, step 4 (C1′) session; branch `b4r-r4/2026-12-05`; (C1′) pending etcd-grove-03's confirmation).**
 - **Done, (C1′) with placement (i) (ledger "(C1′): …"):** `Fs.osAUnc` (`Proof/os/SharedAu.lean`) takes its outer mask
   as a last explicit argument with default `osAuMask` (`osAUncPre α β Q M Ψ u`, `osAUnc α β Q (M := osAuMask)`,
   `osAUnc_unfold`/`osAUnc_coiter` the same), so every existing use is the same term; new `osAUnc_mask_weaken` and

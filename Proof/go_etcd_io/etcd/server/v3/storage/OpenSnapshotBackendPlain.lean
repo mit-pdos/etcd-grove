@@ -66,7 +66,8 @@ theorem storage.OpenSnapshotBackend.spec_plain (hOSB : storage.OpenSnapshotBacke
     · iapply renStep_plain
     · iintro %is Hf -
       iapply fileAt_fileHolds
-      iapply fileAtI_durS_fileAt $$ Hf
+      iapply fileAtI_durS_fileAt
+      iapply fileAtID_fileAtI $$ Hf
   inext
   iintro %be %err ⟨Hmdp, Hsm, Hr⟩
   iapply HΦ

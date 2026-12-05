@@ -16,6 +16,8 @@ with code (`fileAt`, `bPath`): the update gets only the fractions the proof lend
   crash promise passes (`applySnapshot`, `recoverSnapshot`'s plain route).
 * `fileAtI path q i J F`: the claim on `path` at `q` naming the inode `i`, in the directory `J`, with `F i`
   (`fileAtI_fileAt`).
+* `fileAtID path q i J F` ((O2′)): `fileAtI` with the name's crash promise at the claim's own history (`nameAtFQJD`),
+  what `OpenSnapshotBackend`'s continuation receives (`fileAtID_fileAtI`).
 
 Lean-first (no Rocq counterpart).
 -/
@@ -258,6 +260,37 @@ theorem fileAtI_durS_fileAt (path : GoString) (i J : Ino) (D : Data) :
     iframe Hn
     iapply bbolt.fileHoldsMDur_holds
     iapply bbolt.fileHoldsMDurS_dur $$ Hf
+
+/-- ((O2′), 2026-12-05, ledger) **`nameAtFQJ` with the name's crash promise**: the claim on `path` = `d/b` at `q`, naming
+the inode `i`, and every crash leaving `b` naming `i` (`nameCrash h J b (durNamed i)`, at the claim's own history `h`):
+the renamed name as `OpenSnapshotBackend` hands it back after syncing the directory past every entry of `h`. -/
+def nameAtFQJD [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (path : GoString) (q : Qp) (i J : Ino) : IProp GF :=
+  iprop(∃ (R : Roots) (d b : GoString) (dq : DFrac) (qc : Qp) (h : NamesH),
+    ⌜path = child d b ∧ NameOk b ∧ h.cur !! b = some (.file i) ∧ PathFits path⌝ ∗ osInv ∗ osSharedInv R ∗
+    osPathS R d dq J ∗ osCallPerm (callKey R d) qc ∗ osNames J (.only [b]) (DFrac.own q) h ∗
+    nameCrash h J b (durNamed i))
+
+/-- ((O2′), 2026-12-05, ledger) **`fileAtI` with the name durable** (`nameAtFQJD`): what `OpenSnapshotBackend`'s
+continuation receives. -/
+def fileAtID (path : GoString) (q : Qp) (i J : Ino) (F : Ino → IProp GF) : IProp GF :=
+  onFs iprop(nameAtFQJD path q i J ∗ F i)
+
+/-- ((O2′)) Forgetting the crash promise. -/
+theorem fileAtID_fileAtI (path : GoString) (q : Qp) (i J : Ino) (F : Ino → IProp GF) :
+    fileAtID (GF := GF) path q i J F ⊢ fileAtI path q i J F := by
+  unfold fileAtID fileAtI
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [onFs_none hfs]
+    iintro H; iexact H
+  · letI := S; letI := ok; letI := has
+    simp only [onFs_some hfs]
+    iintro ⟨Hn, Hf⟩
+    iframe Hf
+    unfold nameAtFQJD nameAtFQJ
+    icases Hn with ⟨%R, %d, %b, %dq, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hc, Hn, -⟩
+    iexists R, d, b, dq, qc, h
+    iframe Hp Hc Hn Hinv Hsh
+    ipureintro; exact hp
 
 end defs
 

@@ -80,7 +80,10 @@ etcd-grove-03 #50 7440876005) With `OpenSnapshotBackend.spec`: the update receiv
 (bbolt.fileHoldsMDurS i D)`), the continuation the renamed name with what the update leaves (`fileAtI … c2 is Qr`).
 ((J1), 2026-12-05, etcd-grove-03 #50 7442029890, ledger) With `OpenSnapshotBackend.spec`: the backend path's directory
 named, `J`, chosen by the bundle's maker (`∃ J`): the claim `bPathQ γd … c2 J`, the update at `J`, the continuation over
-the renamed name at `J`. -/
+the renamed name at `J`. ((O2′), 2026-12-05, provisional OK coordinator-E #50 7446561541, ledger) With
+`OpenSnapshotBackend.spec`: the continuation's renamed name durable (`fileAtID`). This matches Go: the rename is durable only after the directory's fsync, which `OpenSnapshotBackend` does
+(`server/storage/backend.go:75`, `syncDir(filepath.Dir(cfg.BackendPath()))` right after the `os.Rename` of line 71;
+`syncDir`, lines 128-133, `fileutil.Fsync` of the directory; the etcd pin `d60ae0595`). -/
 def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
@@ -94,7 +97,7 @@ def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Lo
     (recClosedM γo t -∗
       renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd none s2 J
         (fun i => onFs (bbolt.fileHoldsMDurS i D)) Qr) ∗
-    (∀ is : Fs.Ino, fileAtI (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
+    (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
       renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
       newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm))
 
@@ -117,7 +120,8 @@ theorem rsbRecPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk
   · iintro %is Hf -
     simp only [newFileM]
     iapply fileAt_fileHolds
-    iapply fileAtI_durS_fileAt $$ Hf
+    iapply fileAtI_durS_fileAt
+    iapply fileAtID_fileAtI $$ Hf
 
 /-- `RecoverSnapshotBackend(cfg, oldbe,
 snapshot, beExist, hooks)` for the snapshot `sn` whose metadata is `md` (read, given back), the old

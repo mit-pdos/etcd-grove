@@ -19973,3 +19973,93 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (the plan `grpc/s11b/LU-PLAN.md`: route (i) in place, `ufWire` (P1), `send` frozen only (P2), D11g, the dist axioms
   on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
   `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.
+
+## 2026-12-05 — (O2′): `OpenSnapshotBackend`/`RecoverSnapshotBackend` hand the renamed name back durable (the continuation's `fileAtI` also carries the name's crash promise `nameCrash h J b (durNamed is)` at code's own history `h`) (B4-R R4 item 2, `renamed → open1`; proposed by 94365971, pending etcd-grove-03's confirmation; nothing lands before review)
+
+- **Specs.** `storage.OpenSnapshotBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/OpenSnapshotBackend.lean`,
+  proved: `OpenSnapshotBackend.wp_proof`), `storage.rsbRecPreM` (`Spec/.../storage/RecoverSnapshotBackend.lean`, defs
+  inside the spec file), and through it `storage.RecoverSnapshotBackend.spec` (proved: `RecoverSnapshotBackend.wp_proof`,
+  which passes the continuation through). New defs `backend.nameAtFQJD`, `backend.fileAtID` and the weakening
+  `backend.fileAtID_fileAtI` (`Proof/.../storage/backend/RenStep.lean`). The plain corollaries
+  `OpenSnapshotBackend.spec_plain`, `RecoverSnapshotBackend.spec_plain` and `rsbRecPre_M` keep their texts (their proofs
+  weaken `fileAtID` to `fileAtI` first). SpecPlan: none (no crash-mode open there). Trusted text: none.
+- **Defect.** The restart's `renamed → open1` update (item 2) closes the row at `.open1 j`, whose `bkNameHQ B.J is
+  srvRowShare` needs `nameCrash h J db (durNamed is)` at the row's history `h`. The continuation got `renamedDur src dst
+  = ∃ x', renameEntF src dst x' ∗ osCommitLb (x' + 1)`, whose `x'` is tied neither to the row's `h` nor to code's half's
+  history from `fileAtI`: no commit bound past every entry of `h`, so no `crashLeaves_of_coh`. The callee is where the
+  bound is known: before `syncDir` code holds its share of the claim, whose `osNames_next` gives `osLogLb h.next`.
+- **Change (before → after).**
+  - New (`RenStep.lean`, defs):
+    ```
+    def nameAtFQJD (path : GoString) (q : Qp) (i J : Ino) : IProp GF :=
+      iprop(∃ (R : Roots) (d b : GoString) (dq : DFrac) (qc : Qp) (h : NamesH),
+        ⌜path = child d b ∧ NameOk b ∧ h.cur !! b = some (.file i) ∧ PathFits path⌝ ∗ osInv ∗ osSharedInv R ∗
+        osPathS R d dq J ∗ osCallPerm (callKey R d) qc ∗ osNames J (.only [b]) (DFrac.own q) h ∗
+        nameCrash h J b (durNamed i))
+    def fileAtID (path : GoString) (q : Qp) (i J : Ino) (F : Ino → IProp GF) : IProp GF :=
+      onFs iprop(nameAtFQJD path q i J ∗ F i)
+    theorem fileAtID_fileAtI : fileAtID path q i J F ⊢ fileAtI path q i J F
+    ```
+    (`nameAtFQJ`'s body with the one more conjunct `nameCrash h J b (durNamed i)` at the claim's own `h`.)
+  - `storage.OpenSnapshotBackend.spec`'s continuation, before:
+    ```
+    (∀ is : Fs.Ino, fileAtI (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
+      renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm)
+    ```
+    after:
+    ```
+    (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
+      renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm)
+    ```
+    The rest of the triple unchanged (docstring: one more item).
+  - `storage.rsbRecPreM`'s continuation: the same change, `fileAtI` → `fileAtID` (its last conjunct); the rest
+    unchanged. `RecoverSnapshotBackend.spec`'s text unchanged (it names `rsbRecPreM`).
+- **Proof.** `OpenSnapshotBackend.wp_proof`: after the rename, before `syncDir`, `osNames_next` on code's share of the
+  destination's claim gives `osLogLb h.next`; `syncDir` is called at `max (x + 1) h.next` (Go: the directory
+  `fileutil.Fsync` after `os.Rename`; `syncDir`'s spec takes any log bound held), its `osCommitLb` weakened to `x + 1`
+  for `renamedDur` and used whole for `osNames_histCoh` + `crashLeaves_of_coh` (every entry of `h` below `h.next`),
+  `crashLeaves_mono` to `durNamed is` (`h.cur !! b = some (.file is)`).
+- **Decision.** (O2′) proposed by 94365971 (from the (C1′) session's stop, `notes/etcd-crash-b4r-r4.md`); pending
+  etcd-grove-03's confirmation (worked on the branch; nothing lands before review).
+
+## 2026-12-05 — (T3a): code holds `½` of `db`'s claim from the restart's start; `srvBkRowT .settled` keeps the rows' share (`bkNameHQ … srvRowShare`, as `.open0` on) (B4-R R4 item 3, `.kept`'s `settled → open0`; proposed by 94365971; provisional OK coordinator-E #50 7446561541, etcd-grove-03 may still redirect; nothing lands before review)
+
+- **Defs (no spec, no trusted text).** `srvBkRowT` (`Proof/.../etcdserver/InvCrashImage.lean`, defs), its `.settled` arm;
+  `srvBkRow_settled` (same file), its conclusion; new `bkImgRowQ` (same file). Readers outside: b57933be's
+  `CrashImageKRFHolds.lean` (`bkRowK_next_settled`), not edited here: a tested patch,
+  `notes/etcd-crash-b4r-r4-krf.patch`. SpecPlan: none.
+- **Defect.** `newFileM`'s crash arm fixes the claim's history `h` outside its update (`∃ j b h, … ∗ osAUnc
+  iprop(osNames j {b} 1 h ∗ …)`). At `.settled` the row held the whole claim (`bkNameH`), code none: the `h` code names
+  when it builds `newFileM` cannot be shown equal to the one the update's opening finds (no persistent witness of a
+  claim's history). With code holding the other half from the start, `osNames_agree` ties them, as at `.renamed`.
+- **Change (before → after).**
+  - `srvBkRowT B KT KB .settled`, before:
+    ```
+    iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC B.i0 B.Dn) ∗ onFs (bkNameH B.J B.i0) ∗
+      KT ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs)
+    ```
+    after:
+    ```
+    iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC B.i0 B.Dn) ∗ onFs (bkNameHQ B.J B.i0 srvRowShare) ∗
+      KT ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs)
+    ```
+  - New: `def bkImgRowQ (R : Roots) (J i0 : Fs.Ino) (D : Data) (r : Qp) : IProp GF :=
+    iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC i0 D) ∗ onFs (bkNameFQ R J i0 r))` and
+    `bkImgRowQ_one : bkImgRowQ R J i0 D 1 = bkImgRow R J i0 D` (`rfl`).
+  - `srvBkRow_settled`'s conclusion, before `bkImgRow B.a.R B.J B.i0 B.Dn ∗ KT ∗ KP ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive
+    B.γr ∗ srvLive B.γr1`, after `bkImgRowQ B.a.R B.J B.i0 B.Dn srvRowShare ∗ KT ∗ KP ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive
+    B.γr ∗ srvLive B.γr1` (the crash law's `nameCrash_crash` takes the claim at any fraction).
+- **Uses.** The `.kept` `settled → open0` update `crashK.srvOpen0Lent` (`KBStep.lean`): code's half
+  (`nameAtFQJ … srvRowShare B.i0 B.J`) joins the row's at the opening. Where code's half comes from (the split of the
+  image's whole claim when the slot's rows are minted at `RowPh.init`) is the wiring's (item 4 / the slot's minting).
+- **Decision.** (T3a) proposed by 94365971 (the (C1′) session's stop, `notes/etcd-crash-b4r-r4.md`); provisional OK
+  coordinator-E #50 7446561541 (etcd-grove-03 may still redirect); b57933be gets the texts and a VM-tested patch.
+- **Build and reach ((O2′) and (T3a), 2026-12-05).** Full VM build (merge with `lean` + both changes + `srvOpen1Lent`,
+  `srvOpen0Lent`, with `notes/etcd-crash-b4r-r4-krf.patch` applied in scratch, then reverted) 74013 jobs, exit 0;
+  `tcb-report --check` exit 0 (matches); tier ok (202); bounds ok (379). Fresh reach scan, all 10199 roots, `nomention
+  nameAtFQJD fileAtID fileAtID_fileAtI OpenSnapshotBackend.spec RecoverSnapshotBackend.spec rsbRecPreM rsbRecPre
+  srvBkRowT srvBkRowP srvRowsT bkImgRowQ srvBkRow_settled srvOpen1Lent srvOpen0Lent srvKBWF_top srvKBWF_counters bootOkR
+  bootOkRK`: only `bootstrap.wp_proofRestart` through `bootOkR`/`bootOkRK` (Q4's, signed off); no axiom mentions a name
+  of (O2′) or (T3a).

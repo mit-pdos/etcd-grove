@@ -116,24 +116,43 @@ theorem storage.OpenSnapshotBackend.wp_proof
       Fs.pathFits_of_child (by rw [← hpath]; exact hfit)
     obtain ⟨Sio, hino, hpS, h1, h2⟩ := nex.ok
     have hne : Fs.FsNoErrOn (· = config.snapDirOf cfg.DataDir') := ⟨Sio, hino, h1, h2, fun p _ => hpS p⟩
-    wp_apply (wp_syncDir (config.snapDirOf cfg.DataDir') R J dq0 qc (x + 1) hne hfd)
-      $$ [$Hpkg $Hinv $Hsh $Hp $Hcp $Hlb] as ⟨Hp, Hcp, #Hcm⟩
+    -- ((O2′)) the log past every entry of code's claim on the backend path's name, so that the sync below commits
+    -- them all (Go: `syncDir` after `os.Rename`, `server/storage/backend.go:75`)
+    imod Fs.osNames_next R J _ _ h CoPset.subseteq_top $$ Hsh Hn with ⟨Hn, #Hlbh⟩
+    ihave #Hlbm : Fs.osLogLb (max (x + 1) h.next) $$ [Hlb Hlbh]
+    · rcases Nat.le_total (x + 1) h.next with hle | hle
+      · rw [Nat.max_eq_right hle]; iexact Hlbh
+      · rw [Nat.max_eq_left hle]; iexact Hlb
+    wp_apply (wp_syncDir (config.snapDirOf cfg.DataDir') R J dq0 qc (max (x + 1) h.next) hne hfd)
+      $$ [$Hpkg $Hinv $Hsh $Hp $Hcp $Hlbm] as ⟨Hp, Hcp, #Hcm⟩
     (try wp_auto)
+    ihave #Hcm1 : Fs.osCommitLb (x + 1) $$ [Hcm]
+    · iapply Fs.osCommitLb_le (x + 1) (Nat.le_max_left _ _) $$ Hcm
+    -- ((O2′)) the renamed name durable at code's history: every entry of `h` committed
+    imod Fs.osNames_histCoh R J (.only [b]) (DFrac.own c2) h CoPset.subseteq_top $$ Hsh Hn with ⟨Hn, %hcoh⟩
+    ihave #Hnc : backend.nameCrash h J b (backend.durNamed is) $$ [Hcm]
+    · unfold backend.nameCrash
+      iexists max (x + 1) h.next
+      iframe Hcm
+      ipureintro
+      exact backend.crashLeaves_mono (backend.crashLeaves_of_coh hcoh (by simp [Fs.NameSet.Mem])
+        (fun xe hxe => Nat.lt_of_lt_of_le (hcoh.1 xe hxe) (Nat.le_max_right _ _)))
+        (fun v hv => hv.trans hi)
     ihave Hdur : backend.renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
         (config.backendPathOf cfg.DataDir') $$ []
     · simp only [backend.renamedDur, onFs_some hfs]
       iexists x
-      iframe Hent Hcm
+      iframe Hent Hcm1
     ihave Hdur2 : backend.renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
         (config.backendPathOf cfg.DataDir') $$ []
     · simp only [backend.renamedDur, onFs_some hfs]
       iexists x
-      iframe Hent Hcm
-    ihave Hf : backend.fileAtI (config.backendPathOf cfg.DataDir') c2 is J Qr $$ [Hp Hcp Hn Hfh]
-    · simp only [backend.fileAtI, onFs_some hfs, backend.nameAtFQJ]
+      iframe Hent Hcm1
+    ihave Hf : backend.fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr $$ [Hp Hcp Hn Hfh]
+    · simp only [backend.fileAtID, onFs_some hfs, backend.nameAtFQJD]
       iframe Hfh
       iexists R, config.snapDirOf cfg.DataDir', b, dq0, qc, h
-      iframe Hinv Hsh Hp Hcp Hn
+      iframe Hinv Hsh Hp Hcp Hn Hnc
       ipureintro; exact ⟨hpath, hb, hi, hfit⟩
     -- (B4-R R4 point 3) the caller's continuation makes the open's file input
     ihave Hnf := Hkn $$ %is Hf Hdur2

@@ -378,6 +378,14 @@ def bkRenNameF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 i
 def bkImgRow (R : Roots) (J i0 : Fs.Ino) (D : Data) : IProp GF :=
   iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC i0 D) ∗ onFs (bkNameF R J i0))
 
+/-- ((T3a), 2026-12-05) `bkImgRow` with the claim on `db` at the fraction `r` (`bkNameFQ`): the restart's settled row
+(`srvBkRow_settled`), code holding the rest. -/
+def bkImgRowQ (R : Roots) (J i0 : Fs.Ino) (D : Data) (r : Qp) : IProp GF :=
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC i0 D) ∗ onFs (bkNameFQ R J i0 r))
+
+theorem bkImgRowQ_one (R : Roots) (J i0 : Fs.Ino) (D : Data) :
+    bkImgRowQ (GF := GF) R J i0 D 1 = bkImgRow R J i0 D := rfl
+
 /-- **`srvCrashImageAt` in keep form**: its rows, the files row (`srvFilesCH`) replaced by `walImgRow` and
 `bkImgRow`. The snapshot row: when `snapdir-pin` (Upamanyu's worker, queued) adds `snapDirPre` beside
 `snapDirKeep` in `srvCrashImageAt`, it is added here the same way, with the same binders
@@ -748,9 +756,13 @@ the rename's commit shoots (`srvBkRow_renameStep`).
 (R2, decision (4), etcd-grove-03 #50 7440349588) The generations' live tokens: `srvLive B.γr` (the old backend's, payload
 `KB B.γr`) and `srvLive B.γr1` (the snapshot backend's, payload `KB B.γr1`) up to `stopped`; the rename's commit retires
 `B.γr` (`srvLive_retire`), so `renamed j` and `open1 j` hold `srvLive B.γr1` only. A crash reading an open payload
-refutes its retired arm with the token (`srvKBWF_notRetired`). -/
+refutes its retired arm with the token (`srvKBWF_notRetired`). ((T3a), 2026-12-05, ledger; provisional OK coordinator-E
+#50 7446561541) `settled` holds the rows' share `½` of `db`'s claim (`bkNameHQ … srvRowShare`), code the other half
+from the restart's start, so that the `settled → open0` update ties code's history to the row's (`osNames_agree`);
+until then the whole claim (`bkNameH`). -/
 def srvBkRowT (B : SrvRowsB GF) (KT : IProp GF) (KB : GName → Data → Data → IProp GF) : BkPh → IProp GF
-  | .settled => iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC B.i0 B.Dn) ∗ onFs (bkNameH B.J B.i0) ∗
+  | .settled => iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC B.i0 B.Dn) ∗
+      onFs (bkNameHQ B.J B.i0 srvRowShare) ∗
       KT ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs)
   | .open0 => iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bkNameHQ B.J B.i0 srvRowShare) ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗
       srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs)
@@ -791,8 +803,6 @@ instance srvRowsT_timeless (id : w64) (B : SrvRowsB GF) (KT : IProp GF) [Timeles
     Timeless (srvRowsT id B KT KB o) := by
   have hfile : ∀ i D, Timeless (onFs (GF := GF) (bbolt.fileHoldsMDurC i D)) := fun i D =>
     onFs_timeless _ (fun {_ _ _} => inferInstance)
-  have hname : Timeless (onFs (GF := GF) (bkNameH B.J B.i0)) :=
-    onFs_timeless _ (fun {_ _ _} => by unfold bkNameH nameCrash; infer_instance)
   have hnameQ : ∀ i, Timeless (onFs (GF := GF) (bkNameHQ B.J i srvRowShare)) := fun i =>
     onFs_timeless _ (fun {_ _ _} => by unfold bkNameHQ nameCrash; infer_instance)
   have hrenQ : ∀ i, Timeless (onFs (GF := GF) (bkRenNameHQ B.J B.i0 i srvRowShare)) := fun i =>
@@ -813,22 +823,23 @@ theorem srvWalRow_files (dd : GoString) (id : w64) (B : SrvRowsB GF) (dr : Bool)
   iintro ⟨⟨Hf, Ht⟩, Hok, Hsp⟩
   iframe Hf Hok Ht Hsp
 
-/-- **The settled backend row is the image's backend row** (`bkImgRow`), with the closed payload's two parts, the
+/-- **The settled backend row is the image's backend row** (`bkImgRowQ` at the rows' share, (T3a); until then
+`bkImgRow`), with the closed payload's two parts, the
 credits and the token. -/
 theorem srvBkRow_settled (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data → Data → IProp GF) :
     srvBkRowT B KT KB .settled ∗ srvBkRowP B KP KB .settled ⊢
-      bkImgRow B.a.R B.J B.i0 B.Dn ∗ KT ∗ KP ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive B.γr ∗ srvLive B.γr1 := by
+      bkImgRowQ B.a.R B.J B.i0 B.Dn srvRowShare ∗ KT ∗ KP ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive B.γr ∗ srvLive B.γr1 := by
   simp only [srvBkRowT, srvBkRowP]
   iintro ⟨⟨%hfs, Hf, Hn, HT, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, HP⟩
   obtain ⟨c, hc⟩ := hfs
-  unfold bkImgRow
+  unfold bkImgRowQ
   isimp only [onFs_some hc] at Hf Hn Hsh
   rw [onFs_some hc, onFs_some hc]
   iframe Hf HT HP Hl1 Hl2 Ht Hv Hv1
   isplitr
   · ipureintro; exact ⟨c, hc⟩
-  unfold bkNameF
-  iunfold bkNameH at Hn
+  unfold bkNameFQ
+  iunfold bkNameHQ at Hn
   iframe Hsh Hn
 
 /-- **The opened backend row is the image's open row** (`bkOpenRow`, payload `KB`). -/

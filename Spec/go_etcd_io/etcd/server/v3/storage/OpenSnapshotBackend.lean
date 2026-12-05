@@ -79,7 +79,12 @@ settled, `os.Rename.spec`'s file predicate), and the continuation the renamed na
 (`fileAtI (backendPathOf …) c2 is Qr`); until then the file stayed with code (`Qr is -∗ fileAtI … c2 is D -∗ …`). ((J1),
 2026-12-05, etcd-grove-03 #50 7442029890, ledger) Generalized in place with the backend path's directory `J` named
 (`os.Rename.spec`'s): code's claim `bPathQ γo (backendPathOf …) c2 J` (back at `J` on an error), the update at `J`
-(`renStep … J …`), the continuation over the renamed name at `J` (`fileAtI … c2 is J Qr`). -/
+(`renStep … J …`), the continuation over the renamed name at `J` (`fileAtI … c2 is J Qr`). ((O2′), 2026-12-05, provisional OK coordinator-E #50 7446561541, ledger) The
+continuation's renamed name comes back durable (`fileAtID`: also `nameCrash h J b (durNamed is)` at code's own history
+`h` of the claim), the directory synced past every entry of `h` (`syncDir` at `max (x + 1) h.next`), for the restart's
+`renamed → open1` row. This matches Go: the rename is durable only after the directory's fsync, which `OpenSnapshotBackend` does
+(`server/storage/backend.go:75`, `syncDir(filepath.Dir(cfg.BackendPath()))` right after the `os.Rename` of line 71;
+`syncDir`, lines 128-133, `fileutil.Fsync` of the directory; the etcd pin `d60ae0595`). -/
 abbrev storage.OpenSnapshotBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss sn mp hk : Loc) (dq dq' : DFrac)
@@ -101,7 +106,7 @@ abbrev storage.OpenSnapshotBackend.spec : Prop :=
       -- (B4-R R4 point 3) the caller's update at the rename's commit, and the new open's file input after it
       renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γo none s2 J
         (fun i => onFs (bbolt.fileHoldsMDurS i D)) Qr ∗
-      (∀ is : Fs.Ino, fileAtI (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
+      (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
         renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
         newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm) }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend)) (Val #cfg))
