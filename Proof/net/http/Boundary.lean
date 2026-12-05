@@ -923,10 +923,33 @@ instance streamReaderOk_persistent (rd : GoInterface) (Src : List w8 → IProp G
   unfold streamReaderOk; infer_instance
 
 /-- **The right to read the stream of `rd`, in `Pre` and `Φ`** (exclusive, D42): a reader keeping
-the contract, at its start. What `NewRequest` takes as a streamed body. -/
-def streamHas (rd : GoInterface) (Pre Φ : List w8 → Prop) : IProp GF :=
+the contract, at its start. (ttlhttp F2, 2026-12-05) Its reads only: a streamed body is `streamHas`,
+which adds its `Close`. -/
+def streamReads (rd : GoInterface) (Pre Φ : List w8 → Prop) : IProp GF :=
   iprop(∃ (Src : List w8 → IProp GF) (e : GoInterface), ioEOF e ∗ streamReaderOk rd Src Pre Φ e ∗
     Src [] ∗ ⌜prefixClosed Pre⌝)
+
+/-- **A stream reader's `Close`, if it has one, returns** (persistent; ttlhttp F2, 2026-12-05,
+coordinator-E #89 7439683810, `notes/axiom-review/leasehttp-clientdo.md`, F2): when `rd`'s dynamic
+type is in `io.ReadCloser`'s type set, its `Close` returns, from any goroutine, any number of times,
+with no resource (concurrently with a `Read` included). Go's `NewRequest` keeps such a body as it is
+(else it wraps it in `io.NopCloser`), and the transport closes it after writing it, on its own
+`writeLoop` goroutine (go1.27.3 `transfer.go:392-394`), or on an error path (`req.closeBody()`), maybe
+after `RoundTrip` returned; `Client.Do` itself on a `301`-`303` hop. Nothing is said of its error. -/
+def streamCloseOk (rd : GoInterface) : IProp GF :=
+  iprop(□ ∀ ri : GoInterfaceOk,
+    ⌜rd = GoInterface.ok ri ∧ go.typeSetContains ri.ty _root_.Perennial.io.ReadCloser.ty = true⌝ -∗
+    {{ (True : IProp GF) }} (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; True }})
+
+instance streamCloseOk_persistent (rd : GoInterface) : Persistent (streamCloseOk (GF := GF) rd) := by
+  unfold streamCloseOk; infer_instance
+
+/-- **The right to read the stream of `rd`, in `Pre` and `Φ`, and to close it** (exclusive, D42):
+`streamReads`, and (ttlhttp F2, 2026-12-05) its `Close` returns (`streamCloseOk`). What `NewRequest`
+takes as a streamed body. -/
+def streamHas (rd : GoInterface) (Pre Φ : List w8 → Prop) : IProp GF :=
+  iprop(streamReads rd Pre Φ ∗ streamCloseOk rd)
 
 /-- **A request body as its client gives it** (D42): fixed bytes, or a stream in `Pre` and `Φ`. -/
 inductive Body where
@@ -1395,11 +1418,17 @@ opaque transportErrRaw (ctx : GoInterfaceOk) (err : GoInterface) : IProp GF
 
 /-- **`err` is an error net/http returned for a request whose context is `ctx`** (persistent; ttlhttp,
 2026-12-05, coordinator-E #89 7439683810, 7439866161): `Client.Do`'s, or a `Read`'s of the response's
-body (`readErrOf`). Opaque; what it means, which a client's law may use: `err`'s error tree (its
-`Unwrap`s) holds only errors of net/http, `net/url`, `net`, `crypto/tls`, `syscall` and `io` (a
-`*url.Error`, a `*net.OpError`, a `syscall.Errno`, `io.ErrUnexpectedEOF`, `io.EOF`, net/http's and its
-HTTP/2's framing and stream errors, `errRequestCanceled`, ...) and at most one foreign value,
-`context.Cause(ctx)`; and the tree's `Error`, `Is` and `Unwrap` methods return. No law is stated here:
+body (`readErrOf`). Opaque; what it means, which a client's law may use: every value in `err`'s error
+tree (its `Unwrap`s) was allocated by the standard library (net/http and its HTTP/2, `net/url`, `net`,
+`os`, `syscall`, `internal/poll`, `crypto/tls`, `crypto/x509`, `io`, `fmt`, `errors`, ...: a
+`*url.Error`, a `*net.OpError`, an `*os.SyscallError`, a `syscall.Errno`, `io.ErrUnexpectedEOF`,
+net/http's and HTTP/2's framing and stream errors, `errRequestCanceled`, a `*tls.CertificateVerificationError`
+over an `x509.UnknownAuthorityError`, ...) or by the transport's dial and TLS callbacks (etcd's
+`client/pkg/v3/transport`'s, `NewTimeoutTransport`), but for at most two foreign values: `context.Cause(ctx)`
+(HTTP/1.1's, of its own `WithCancelCause` child) and `ctx.Err()` read once `ctx.Done()` is closed
+(HTTP/2's, go1.27.3 `net/http/internal/http2/transport.go:443, 1227`); and the tree's `Error`, `Is` and
+`Unwrap` methods return (review `notes/axiom-review/leasehttp-transporterr.md`, F1, F2: until then the
+list named fewer packages and only the cause). No law is stated here:
 `leasehttp.transportErr_notLeaseNotFound` is the one target a client needs (a general law waits for
 per-allocation provenance of error values in Perennial, `notes/perennial-changes.md`). -/
 def transportErr (ctx : GoInterfaceOk) (err : GoInterface) : IProp GF := iprop(□ transportErrRaw ctx err)

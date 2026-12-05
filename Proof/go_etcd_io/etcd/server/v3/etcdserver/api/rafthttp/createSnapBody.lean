@@ -103,9 +103,21 @@ theorem rafthttp.createSnapBody.wp_proof
   · ipureintro; exact ⟨rfl, Hwire, Hwe.enc, Hbl⟩
   isplitl [Hmr]
   · unfold snapPre snapPhi
-    iunfold http.streamHas at Hmr
+    iunfold http.streamReads at Hmr
     icases Hmr with ⟨%Src, %e, #He, #Hsr, HSrc, %Hpc⟩
     iunfold http.streamHas
+    isplitl; rotate_left
+    · -- (ttlhttp F2) the body's `Close`: the merged message's reader's
+      iunfold http.streamCloseOk
+      iintro !> %ri' ⟨%Hri', -⟩
+      cases Hri'
+      iintro !> %Ψ - HΨ
+      subst Hrd
+      rw [go_etcd_io.etcd.pkg.v3.ioutil.ReaderAndCloser.TypeAssumptions.ptr_Close_unfold.method_unfold]
+      wp_auto
+      wp_apply Hclose
+      iexact HΨ
+    iunfold http.streamReads
     iexists Src, e
     iframe #; iframe HSrc
     isplitl

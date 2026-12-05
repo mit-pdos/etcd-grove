@@ -62,22 +62,30 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **net/http's errors are not `lease.ErrLeaseNotFound`** (trust boundary; ttlhttp, 2026-12-05,
-coordinator-E #89 7439866161): an error net/http returned for a request whose context's causes are
-context errors or etcd's no-leader error (`ctxCauseOk`) is one for which `errors.Is(err,
-lease.ErrLeaseNotFound)` answers `false`. Go's justification:
-1. `ErrLeaseNotFound` is `lease`'s own `errors.New` pointer, which none of net/http, `net/url`, `net`,
-   `crypto/tls`, `syscall` and `io` holds, so no error of theirs in the tree is it (`transportErr`);
-2. the one foreign value the tree may hold is `context.Cause(ctx)`, a context error or
-   `ErrGRPCNoLeader` (`ctxCauseOk`), neither of which is it nor has an `Is` method;
-3. none of the tree's `Is` methods (`syscall.Errno`'s, comparing with its own `oserror` sentinels;
-   `*url.Error` and `*net.OpError` have only `Unwrap`; HTTP/2's stream and connection errors none)
-   answers `true` for a foreign pointer.
+coordinator-E #89 7439866161): an error net/http returned for a request whose context's causes
+(`ctxCauseOk`) and whose `Err()` once done (`ctxDoneErr`'s `"#HErrDone"`) are context errors or etcd's
+no-leader error is one for which `errors.Is(err, lease.ErrLeaseNotFound)` answers `false`. Go's
+justification:
+1. `ErrLeaseNotFound` is `lease`'s own `errors.New` pointer; the standard library and etcd's
+   `client/pkg/v3/transport` do not import `lease`, so no value they allocated is it (`transportErr`);
+2. the two foreign values the tree may hold are `context.Cause(ctx)` (`ctxCauseOk`) and, over HTTP/2,
+   `ctx.Err()` read after `Done` (`ctxDoneErr`'s `"#HErrDone"`): each a context error or
+   `ErrGRPCNoLeader`, none of which is it; `Canceled` and `DeadlineExceeded` have no `Is` method, and
+   `*status.Error`'s compares a `*status.Error` target only;
+3. none of the tree's other `Is` methods (`syscall.Errno`'s, comparing with its own `oserror` sentinels;
+   net's and net/http's timeout and cancel errors; `*http.ProtocolError`'s; `*url.Error` and
+   `*net.OpError` have only `Unwrap`) answers `true` for a foreign pointer.
+Without `ctxDoneErr`, a context whose `Err()` returns `ErrLeaseNotFound` once its cause is set meets
+`ctxCauseOk`, and over HTTP/2 `Do` returns a `*url.Error` of it (`TestErrNotCause`, review
+`notes/axiom-review/leasehttp-transporterr.md`, F1).
 Checked in Go: `examples/axiomcx/leasehttpclientdo` (`errors.Is` of every error `Do` and a body read
 return, against `lease.ErrLeaseNotFound` and a fresh sentinel). A per-target law: it is replaced by a
 general one (no foreign value but the cause in a `transportErr` tree) once Perennial has per-allocation
 provenance for error values (`notes/perennial-changes.md`). -/
-axiom leasehttp.transportErr_notLeaseNotFound (ctx : GoInterfaceOk) (err : GoInterface) :
-    v3rpc.ctxCauseOk (GF := GF) ctx ∗ http.transportErr ctx err ⊢ leasehttp.notLeaseNotFound err
+axiom leasehttp.transportErr_notLeaseNotFound (ctx : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) (err : GoInterface) :
+    v3rpc.ctxDoneErr ctx cd ∗ v3rpc.ctxCauseOk ctx ∗ http.transportErr ctx err ⊢
+      leasehttp.notLeaseNotFound err
 
 end law
 
