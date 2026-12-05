@@ -130,7 +130,7 @@ the WAL's accepted frames as of one moment (`etcdCQ`: `bbolt.BoltCrashDb`, `WalF
 then the statements were over the file extension's semantics restricted by `etcdSQ` and `etcdCQ`
 (`etcdFsSem`), now a proof device (`etcdstart/EnvTransfer.lean`). -/
 abbrev etcdEnvAssumption [GooseExts] [GooseSemantics] [GoGlobalContext] [ElemExt Fs.fsExt] :
-    List Expr → DistCfg → DistCfg → Prop :=
+    Robustness.Assumption :=
   Fs.EnvAssumption (Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo)) etcdCQ
 
 /-- The file extension's semantics here: its steps restricted by `etcdSQ`, its crashes by `etcdCQ` (C★,

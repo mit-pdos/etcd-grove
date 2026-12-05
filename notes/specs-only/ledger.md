@@ -8,6 +8,27 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-05: the environment assumption is one predicate on every step, crashes read off the configurations, with the boot programs as an argument; split it into a step part and a crash part along `DistCrashStep`'s constructors (Upamanyu's review, coordinator-E #50 7444775035)
+
+- **Spec.** The trusted vocabulary of `RobustWithAssumption` (`Robustness/Statement.lean`): `EnvAssumption`, `CrashesNode`,
+  `DistCrashNstepsBelowWith`, `RobustWithAssumption`; `Fs.EnvAssumption` (`GooseLang/Ext/Fs/EnvAssumption.lean`) and
+  `etcdEnvAssumption` (`etcdstart/FsExts.lean`), and so the 13 statements over them. No SpecPlan counterpart.
+- **Defect.** A step assumption `List Expr → DistCfg → DistCfg → Prop` reads a crash off the two configurations under every
+  reading (`CrashesNode`), which needs the boot programs as an argument and makes a reader check that no thread step is
+  misread as a crash; Perennial's relation already tells the two apart (`DistCrashStep.step`/`.crash`).
+- **Evidence.** Upamanyu's review (#50 7444775035); the two deviations from PHASE1 recorded in 7426923548 (the `boots`
+  argument, the `c' = c` clause) existed only for the crash reading.
+- **Change (before → after).** `structure Assumption` with `step : DistCfg → DistCfg → Prop` (on a thread step, a
+  `DistStep`) and `crash : state → state → Prop` (on a crash's local states); `DistCrashNstepsBelowWith A boots T` with
+  constructors `refl`, `step` (`DistStep c₁ κ c₂ → A.step c₁ c₂`) and `crash` (Perennial's crash rule, with
+  `A.crash σ σ'` one more hypothesis); `CrashesNode` and `EnvAssumption`'s crash half removed; the step part keeps the
+  extension-step reading under every reading (`TakesExtStep`) and the `c' = c` exemption (`ExtStepAssumption extA`);
+  `Fs.EnvAssumption SQ Q := ⟨Fs.extReading SQ, fun σ σ' => Q (extLocal fsExt σ.world) (extLocal fsExt σ'.world)⟩`. Every
+  statement covers at least the executions it covered (a crash's own reading was its `Crash σ σ'`; the old form also asked
+  `crashA` of a thread step that could be read as a crash, and of a crash under readings at other machines, which the new
+  form no longer asks); the theorems are no weaker.
+- **Decision.** Approved by Upamanyu (7444775035); on `robust-assume/2026-12-04`.
+
 ## 2026-12-05: `NewPeerHandler_dist.spec` and the dist top-level statements lack the launch condition `godebugHttpmuxgo121 ≠ "1"` the peer mux needs (#85 S4; approved by Upamanyu, coordinator-E #85 7436961410)
 
 - **Spec.** The interim trusted `axiom etcd_dist.NewPeerHandler_dist.wp_proof`'s statement `NewPeerHandler_dist.spec`

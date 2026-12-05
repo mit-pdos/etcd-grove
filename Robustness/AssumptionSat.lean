@@ -4,7 +4,7 @@ Lean-first (no Rocq counterpart).
 # Satisfiability witnesses of a top-level statement's assumptions
 
 A top-level statement (`def X.spec : Prop`, `Spec/**/TopLevelRobustness.lean`) is
-`∀ binders, Robust crashing stable g threads bound` (or `RobustWithAssumption step_assumption crashing
+`∀ binders, Robust crashing stable g threads bound` (or `RobustWithAssumption A crashing
 stable g threads bound`, with the same antecedents). If its assumptions, together with `Robust`'s own
 antecedents (fresh machines in their extensions' initial states, `RobustStart`), cannot all hold,
 the statement is vacuous. `assumption_sat% X.spec` is the proposition that they can:
@@ -21,7 +21,7 @@ statement. Walking `X.spec`'s `∀` binders in order:
 * data binders (`σ`, `g`, `k`, `dir`, …) become `∃`;
 * assumptions (binders whose type is a `Prop`) become conjuncts;
 * a `let` is substituted into what follows;
-* the conclusion `Robust crashing stable g threads bound` (or `RobustWithAssumption step_assumption
+* the conclusion `Robust crashing stable g threads bound` (or `RobustWithAssumption A
   crashing stable g threads bound`) becomes `RobustStart crashing stable g`.
 
 Some binders are **left out** (with every binder whose type depends on one left out; a binder
@@ -143,7 +143,7 @@ meta partial def assumptionSatOf (drop : List Name) (dropped : Array FVarId) (e 
     if e.isAppOf ``Perennial.Robustness.Robust then
       return (mkAppN (mkConst ``Perennial.Robustness.RobustStart lvls) (args.extract 0 (args.size - 2)), #[])
     -- `RobustWithAssumption`'s arguments are `Robust`'s with the environment assumption after the Go
-    -- context (`[GooseExts] [GooseSemantics] [GoGlobalContext] [lctx] step_assumption crashing stable g
+    -- context (`[GooseExts] [GooseSemantics] [GoGlobalContext] [lctx] A crashing stable g
     -- threads bound`): its antecedents are `Robust`'s
     if e.isAppOf ``Perennial.Robustness.RobustWithAssumption && args.size == 10 then
       return (mkAppN (mkConst ``Perennial.Robustness.RobustStart lvls)

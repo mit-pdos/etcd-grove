@@ -148,9 +148,9 @@ theorem fsExts_robust_stall (SQ : StepAssumption) (Q : OsState → OsState → P
     @RobustWithAssumption _ fsExtsSemantics _ lctx (@Fs.EnvAssumption _ fsExtsSemantics _ hfs SQ Q)
       crashing stable g threads bound :=
   RobustWithAssumption.of_filtered_ex
-    (fun _ _ _ hs ha => distCrashStep_of_env
-      (fun _ _ _ _ _ _ _ _ hx hA => fsExtsStall_extStep_env SQ Q hx hA)
-      (fun _ _ hc hq => fsExtsStall_crash_env SQ Q hc hq) hs ha)
+    (fun _ _ _ hs ha => distStep_of_ext
+      (fun _ _ _ _ _ _ _ _ hx hA => fsExtsStall_extStep_env SQ Q hx hA) hs ha)
+    (fun _ _ hc hq => fsExtsStall_crash_env SQ Q hc hq)
     (fun _ _ _ _ _ _ hx => fsExtsStall_extStep_ex SQ Q hx) (fun h => h) (fun _ h => h) h
 
 end fs

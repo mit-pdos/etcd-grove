@@ -5,7 +5,7 @@ Lean-first (no Rocq counterpart).
 
 `Fs.EnvAssumption SQ Q` is the environment assumption (`Robustness/Statement.lean`, section
 "Environment assumptions") that a theorem over the Linux file extension's own semantics
-(`Fs.fs_semantics`, `GooseLang/Ext/Fs/Impl.lean`) states on each step of the executions it covers:
+(`Fs.fs_semantics`, `GooseLang/Ext/Fs/Impl.lean`) states of the executions it covers, as its step part and its crash part:
 every step of a file operation satisfies `SQ` (an assumption on the extension's steps,
 `GooseLang/Ext/Fs/Assumptions.lean`: `NoIoErr`, `NoMapLockErr`, ...), read on the file extension's state
 before and after the step, and every crash satisfies `Q`, read on the file extension's state before
@@ -31,16 +31,20 @@ open Robustness
 section fs
 variable [GooseExts] [GooseSemantics] [GoGlobalContext]
 
-/-- **The Linux file extension's environment assumptions on one step**: every step of an operation
-`op` of the file extension (`Fs.fsExt`) on `v` satisfies `SQ op v st e' st'`, from the file extension's
-state `st` to `st'` with the result `e'`, and every crash of a machine satisfies `Q st st'`, from the
-file extension's state `st` before the crash to `st'` after it. -/
+/-- **The file extension's step assumption read on extension steps**: every step of an operation `op`
+of the file extension (`Fs.fsExt`) on `v` satisfies `SQ op v st e' st'`, from the file extension's state
+`st` to `st'` with the result `e'` (`Robustness.ExtStepAssumption`: under every reading of a thread step
+as an extension step; a thread step that changes nothing satisfies it). -/
+def extReading [ElemExt Fs.fsExt] (SQ : Fs.StepAssumption) : DistCfg → DistCfg → Prop :=
+  Robustness.ExtStepAssumption (fun ext op v σ e' σ' => ext = Fs.fsExt.name →
+    SQ op v (extLocal Fs.fsExt σ.world) e' (extLocal Fs.fsExt σ'.world))
+
+/-- **The Linux file extension's environment assumptions**: its step part, every step of a file
+operation satisfies `SQ` (`extReading SQ`), and its crash part, every crash of a machine satisfies
+`Q st st'`, from the file extension's state `st` before the crash to `st'` after it. -/
 def EnvAssumption [ElemExt Fs.fsExt] (SQ : Fs.StepAssumption) (Q : Fs.OsState → Fs.OsState → Prop) :
-    List Expr → DistCfg → DistCfg → Prop :=
-  Robustness.EnvAssumption
-    (fun ext op v σ e' σ' => ext = Fs.fsExt.name →
-      SQ op v (extLocal Fs.fsExt σ.world) e' (extLocal Fs.fsExt σ'.world))
-    (fun σ σ' => Q (extLocal Fs.fsExt σ.world) (extLocal Fs.fsExt σ'.world))
+    Robustness.Assumption :=
+  ⟨extReading SQ, fun σ σ' => Q (extLocal Fs.fsExt σ.world) (extLocal Fs.fsExt σ'.world)⟩
 
 end fs
 

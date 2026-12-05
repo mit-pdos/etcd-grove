@@ -93,9 +93,9 @@ theorem fsExts_robust (SQ : StepAssumption) (Q : OsState → OsState → Prop) [
     @RobustWithAssumption _ fsExtsSemantics _ lctx (@Fs.EnvAssumption _ fsExtsSemantics _ hfs SQ Q)
       crashing stable g threads bound :=
   RobustWithAssumption.of_filtered
-    (fun _ _ _ hs ha => distCrashStep_of_env
-      (fun _ _ _ _ _ _ _ _ hx hA => fsExts_extStep_env SQ Q hx hA)
-      (fun _ _ hc hq => fsExts_crash_env SQ Q hc hq) hs ha)
+    (fun _ _ _ hs ha => distStep_of_ext
+      (fun _ _ _ _ _ _ _ _ hx hA => fsExts_extStep_env SQ Q hx hA) hs ha)
+    (fun _ _ hc hq => fsExts_crash_env SQ Q hc hq)
     (fun _ _ _ _ _ _ hx => fsExts_extStep_sub SQ Q hx) (fun h => h) (fun _ h => h) h
 
 /-- **`fsExts_robust` under a narrower assumption**: a statement under `Fs.EnvAssumption SQ Q` gives it
@@ -109,10 +109,11 @@ theorem fsExts_robust_and (SQ SQ' : StepAssumption) (Q : OsState → OsState →
       (@Fs.EnvAssumption _ fsExtsSemantics _ hfs (StepAssumption.and SQ SQ') Q)
       crashing stable g threads bound := by
   letI := fsExtsSemantics
-  exact RobustWithAssumption.mono
-    (fun _ _ _ ha => EnvAssumption.mono (fun _ _ _ _ _ _ hx hn => And.left (hx hn))
-      (fun _ _ hc => hc) ha)
-    (fsExts_robust SQ Q h)
+  refine RobustWithAssumption.mono
+    (A := @Fs.EnvAssumption _ fsExtsSemantics _ hfs (StepAssumption.and SQ SQ') Q)
+    (A' := @Fs.EnvAssumption _ fsExtsSemantics _ hfs SQ Q) ?_ (fun _ _ hc => hc) (fsExts_robust SQ Q h)
+  intro c c' ha
+  exact ExtStepAssumption.mono (fun _ _ _ _ _ _ hx hn => (hx hn).1) ha
 
 end fs
 

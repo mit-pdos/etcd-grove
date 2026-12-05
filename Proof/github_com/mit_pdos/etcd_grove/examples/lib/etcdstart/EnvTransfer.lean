@@ -119,9 +119,9 @@ theorem etcdNetExts_robust [lctx : GoLocalContext] [hfs : ElemExt Fs.fsExt]
     @RobustWithAssumption _ etcdNetExtsReal _ lctx (@etcdEnvAssumption _ etcdNetExtsReal _ hfs)
       crashing stable g threads bound :=
   RobustWithAssumption.of_filtered
-    (fun _ _ _ hs ha => distCrashStep_of_env
-      (fun _ _ _ _ _ _ _ _ hx hA => etcdNetExts_extStep_env hx (fun hn => And.left (hA hn)))
-      (fun _ _ hc hq => etcdNetExts_crash_env hc hq) hs ha)
+    (fun _ _ _ hs ha => distStep_of_ext
+      (fun _ _ _ _ _ _ _ _ hx hA => etcdNetExts_extStep_env hx (fun hn => And.left (hA hn))) hs ha)
+    (fun _ _ hc hq => etcdNetExts_crash_env hc hq)
     (fun _ _ _ _ _ _ hx => etcdNetExts_extStep_sub hx) (fun h => h) (fun _ h => h) h
 
 /-- The etcd deployments' extensions, the file extension's semantics `etcdFsSemStall`. -/
@@ -198,9 +198,9 @@ theorem etcdNetExts_robust_stall [lctx : GoLocalContext] [hfs : ElemExt Fs.fsExt
     @RobustWithAssumption _ etcdNetExtsReal _ lctx (@etcdEnvAssumption _ etcdNetExtsReal _ hfs)
       crashing stable g threads bound :=
   RobustWithAssumption.of_filtered_ex
-    (fun _ _ _ hs ha => distCrashStep_of_env
-      (fun _ _ _ _ _ _ _ _ hx hA => etcdNetExtsStall_extStep_env hx hA)
-      (fun _ _ hc hq => etcdNetExtsStall_crash_env hc hq) hs ha)
+    (fun _ _ _ hs ha => distStep_of_ext
+      (fun _ _ _ _ _ _ _ _ hx hA => etcdNetExtsStall_extStep_env hx hA) hs ha)
+    (fun _ _ hc hq => etcdNetExtsStall_crash_env hc hq)
     (fun _ _ _ _ _ _ hx => etcdNetExtsStall_extStep_ex hx) (fun h => h) (fun _ h => h) h
 
 end net
@@ -273,9 +273,9 @@ theorem etcdFsExts_robust [lctx : GoLocalContext] [hfs : ElemExt Fs.fsExt]
     @RobustWithAssumption _ etcdFsExtsReal _ lctx (@etcdEnvAssumption _ etcdFsExtsReal _ hfs)
       crashing stable g threads bound :=
   RobustWithAssumption.of_filtered
-    (fun _ _ _ hs ha => distCrashStep_of_env
-      (fun _ _ _ _ _ _ _ _ hx hA => etcdFsExts_extStep_env hx (fun hn => And.left (hA hn)))
-      (fun _ _ hc hq => etcdFsExts_crash_env hc hq) hs ha)
+    (fun _ _ _ hs ha => distStep_of_ext
+      (fun _ _ _ _ _ _ _ _ hx hA => etcdFsExts_extStep_env hx (fun hn => And.left (hA hn))) hs ha)
+    (fun _ _ hc hq => etcdFsExts_crash_env hc hq)
     (fun _ _ _ _ _ _ hx => etcdFsExts_extStep_sub hx) (fun h => h) (fun _ h => h) h
 
 /-- The etcd single-machine programs' extensions, the file extension's semantics `etcdFsSemStall`. -/
@@ -348,9 +348,9 @@ theorem etcdFsExts_robust_stall [lctx : GoLocalContext] [hfs : ElemExt Fs.fsExt]
     @RobustWithAssumption _ etcdFsExtsReal _ lctx (@etcdEnvAssumption _ etcdFsExtsReal _ hfs)
       crashing stable g threads bound :=
   RobustWithAssumption.of_filtered_ex
-    (fun _ _ _ hs ha => distCrashStep_of_env
-      (fun _ _ _ _ _ _ _ _ hx hA => etcdFsExtsStall_extStep_env hx hA)
-      (fun _ _ hc hq => etcdFsExtsStall_crash_env hc hq) hs ha)
+    (fun _ _ _ hs ha => distStep_of_ext
+      (fun _ _ _ _ _ _ _ _ hx hA => etcdFsExtsStall_extStep_env hx hA) hs ha)
+    (fun _ _ hc hq => etcdFsExtsStall_crash_env hc hq)
     (fun _ _ _ _ _ _ hx => etcdFsExtsStall_extStep_ex hx) (fun h => h) (fun _ h => h) h
 
 end fs

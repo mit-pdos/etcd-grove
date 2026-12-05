@@ -131,26 +131,25 @@ end statement
 
 A theorem may cover only the executions in which the environment behaves as it assumes: no file
 operation returns an I/O error where it could succeed, a crash keeps a sector whole, ... Such an
-**environment assumption** is a condition on each step `c → c'` of an execution
-(`step_assumption boots c c'`, given the machines' boot programs `boots`), read off the step of the
-semantics in scope: the real semantics, every extension's own, with no step removed. The executions a
-theorem covers (its **covered executions**) are those every step of which satisfies it
-(`DistCrashNstepsBelowWith`), and the theorem's conclusion, `NoPanics`, is judged against the real
-semantics (a thread is stuck if no step of the real semantics is possible). An execution that takes a
-step the assumption excludes is covered up to the configuration before that step, not after.
+**environment assumption** (`Assumption`) has two parts, one for each kind of step of Perennial's
+distributed semantics (`DistCrashStep`, `DistLang.lean`): `step c c'`, a condition on each thread step
+`c → c'` of a machine (a `DistStep`), and `crash σ σ'`, a condition on each crash of a machine, on its
+local state before the crash (`σ`) and after it (`σ'`). Both are read off the semantics in scope: the real
+semantics, every extension's own, with no step removed. The executions a theorem covers (its **covered
+executions**, `DistCrashNstepsBelowWith`) are those every thread step and every crash of which satisfies
+the assumption, and the theorem's conclusion, `NoPanics`, is judged against the real semantics (a thread
+is stuck if no step of the real semantics is possible). An execution that takes a step the assumption
+excludes is covered up to the configuration before that step, not after.
 
-`EnvAssumption extA crashA` builds such a condition from a condition on extension steps and one on
-crashes. **A step that leaves the configuration unchanged** (a waiting lock request, a stalled `mmap`,
-an exiting goroutine's step to itself, a crash that changes nothing) satisfies it: it changes nothing,
-so it reaches no configuration the execution had not reached. Any other step `c → c'` must satisfy the
-conditions under each way it can be read: as a step of an extension's operation by a thread
-(`TakesExtStep`), and as a crash of a machine (`CrashesNode`). Each reading names the step of the
-semantics itself (`extStep`, `Crash`) and how it changes the configuration. A changing step is read
-as an extension step of a thread only if that thread takes it (another thread's step that changes
-something leaves this thread's expression as it was, which an extension step of this thread to
-something other than its own redex would not), and as a crash only if it replaces a machine's threads
-by its boot program alone, from a local state to one the crash relation allows (a thread step does so
-only if the machine's one thread steps back to its boot program). -/
+`ExtStepAssumption extA` builds a step part from a condition on extension steps. **A thread step that
+leaves the configuration unchanged** (a waiting lock request, a stalled `mmap`, an exiting goroutine's
+step to itself) satisfies it: it reaches no configuration the execution had not reached. Any other thread
+step `c → c'` must satisfy the condition under each way it can be read as a step of an extension's
+operation by a thread (`TakesExtStep`), which names the step of the extension's semantics itself
+(`extStep`) and how it changes the configuration. A changing step is read as an extension step of a thread
+only if that thread takes it (another thread's step that changes something leaves this thread's
+expression as it was, which an extension step of this thread to something other than its own redex would
+not). -/
 
 section env
 variable [GooseExts] [GooseSemantics] [GoGlobalContext]
@@ -173,57 +172,60 @@ def TakesExtStep (c c' : DistCfg) (ext op : String) (v : val) (σ : state) (e' :
     extStep ext op v (σ, c.global) e' (σ', c'.global) ∧
     c'.nodes = c.nodes.set i (tp.set j (fillCtx K e'), σ')
 
-/-- **The step `c → c'` read as a crash**: the machine `i`, one of those with a boot program
-(`boots[i]`), crashes from the local state `σ` to `σ'` (`Crash`) and restarts with its boot program
-alone; the other machines and the shared state are unchanged (Perennial's crash step,
-`DistCrashStep.crash`). -/
-def CrashesNode (boots : List Expr) (c c' : DistCfg) (σ σ' : state) : Prop :=
-  ∃ (i : Nat) (tp : List Expr) (e : Expr), c.nodes[i]? = some (tp, σ) ∧ boots[i]? = some e ∧
-    Crash σ σ' ∧ c' = ⟨c.nodes.set i ([e], σ'), c.global⟩
+/-- **An environment assumption** (see the section header): `step c c'`, a condition on each thread
+step `c → c'` of a machine (Perennial's `DistStep`), and `crash σ σ'`, a condition on each crash of a
+machine, from its local state `σ` before the crash to `σ'` after it. -/
+structure Assumption where
+  step : DistCfg → DistCfg → Prop
+  crash : state → state → Prop
 
-/-- **An environment assumption, as a condition on one step** `c → c'` of an execution whose machines
-have the boot programs `boots`: the step leaves the configuration unchanged, or under every reading of
-it as an extension step (`TakesExtStep`) it satisfies `extA ext op v σ e' σ'` (the operation `op` of the
-extension named `ext` on `v`, from the local state `σ` to `σ'` with the result `e'`), and under every
-reading of it as a crash (`CrashesNode`), `crashA σ σ'` (from the local state `σ` to `σ'`). -/
-def EnvAssumption (extA : String → String → val → state → Expr → state → Prop)
-    (crashA : state → state → Prop) (boots : List Expr) (c c' : DistCfg) : Prop :=
-  c' = c ∨
-    ((∀ ext op v σ e' σ', TakesExtStep c c' ext op v σ e' σ' → extA ext op v σ e' σ') ∧
-      (∀ σ σ', CrashesNode boots c c' σ σ' → crashA σ σ'))
+/-- **The step part of an environment assumption from a condition on extension steps**: the thread
+step `c → c'` leaves the configuration unchanged, or under every reading of it as an extension step
+(`TakesExtStep`) it satisfies `extA ext op v σ e' σ'` (the operation `op` of the extension named `ext`
+on `v`, from the local state `σ` to `σ'` with the result `e'`). -/
+def ExtStepAssumption (extA : String → String → val → state → Expr → state → Prop)
+    (c c' : DistCfg) : Prop :=
+  c' = c ∨ ∀ ext op v σ e' σ', TakesExtStep c c' ext op v σ e' σ' → extA ext op v σ e' σ'
 
 /-- **The covered executions**: Perennial's `DistCrashNstepsBelow` (`DistLang.lean`), `n` steps of
 the machines with the boot programs `boots`, crashes included, along which every machine keeps fewer
-than `T` live threads, restricted to the executions every step `c₁ → c₂` of which satisfies the
-environment assumption `step_assumption boots c₁ c₂`. The same two constructors, with that one
-hypothesis more on `cons`. -/
-inductive DistCrashNstepsBelowWith (step_assumption : List Expr → DistCfg → DistCfg → Prop)
-    (boots : List Expr) (T : Nat) : Nat → DistCfg → List Observation → DistCfg → Prop
-  | refl (c : DistCfg) : DistCfgThreadsBelow T c →
-      DistCrashNstepsBelowWith step_assumption boots T 0 c [] c
-  | cons {n : Nat} {c₁ c₂ c₃ : DistCfg} {κ κs : List Observation} :
-      DistCfgThreadsBelow T c₁ → DistCrashStep boots c₁ κ c₂ → step_assumption boots c₁ c₂ →
-      DistCrashNstepsBelowWith step_assumption boots T n c₂ κs c₃ →
-      DistCrashNstepsBelowWith step_assumption boots T (n + 1) c₁ (κ ++ κs) c₃
+than `T` live threads, restricted to the executions every step of which satisfies the environment
+assumption `A`. Perennial's relation has one constructor for both kinds of step (`cons`, over
+`DistCrashStep`); here each kind of `DistCrashStep` is its own constructor, with one hypothesis more:
+`step` is `cons` at `DistCrashStep.step` with `A.step c₁ c₂`, and `crash` is `cons` at
+`DistCrashStep.crash` (machine `i`, with the boot program `boots[i]`, crashes from `σ` to `σ'` and
+restarts with it alone; the other machines and the shared state unchanged; no observation) with
+`A.crash σ σ'`. -/
+inductive DistCrashNstepsBelowWith (A : Assumption) (boots : List Expr) (T : Nat) :
+    Nat → DistCfg → List Observation → DistCfg → Prop
+  | refl (c : DistCfg) : DistCfgThreadsBelow T c → DistCrashNstepsBelowWith A boots T 0 c [] c
+  | step {n : Nat} {c₁ c₂ c₃ : DistCfg} {κ κs : List Observation} :
+      DistCfgThreadsBelow T c₁ → DistStep c₁ κ c₂ → A.step c₁ c₂ →
+      DistCrashNstepsBelowWith A boots T n c₂ κs c₃ →
+      DistCrashNstepsBelowWith A boots T (n + 1) c₁ (κ ++ κs) c₃
+  | crash {n : Nat} {nodes : List (List Expr × state)} {g : GlobalState} {i : Nat} {tp : List Expr}
+      {σ : state} {e : Expr} {σ' : state} {κs : List Observation} {c₃ : DistCfg} :
+      DistCfgThreadsBelow T ⟨nodes, g⟩ → nodes[i]? = some (tp, σ) → boots[i]? = some e →
+      Crash σ σ' → A.crash σ σ' →
+      DistCrashNstepsBelowWith A boots T n ⟨nodes.set i ([e], σ'), g⟩ κs c₃ →
+      DistCrashNstepsBelowWith A boots T (n + 1) ⟨nodes, g⟩ ([] ++ κs) c₃
 
 /-- **A robustness statement under an environment assumption** (see the section header): `Robust`,
-for the executions it covers, those every step of which (a step of a thread or a crash of a machine,
-of the semantics in scope) satisfies `step_assumption`. In every covered execution of fewer than
-`bound` steps along which every machine keeps fewer than `threads` live threads, of the machines
-`crashing` (which may crash and restart) and `stable` (which never crash), each running its program
-from its local state, a fresh Go process with the context `lctx` in its extensions' initial state, on
-the shared state `g`, in its extensions' initial state, no thread of any machine is stuck or has an
-unrecovered panic (`NoPanics`, against the semantics in scope). An execution that takes a step the
-assumption excludes is covered up to the configuration before that step. A process exit is a safe
-run, as in `Robust`. -/
-def RobustWithAssumption [lctx : GoLocalContext]
-    (step_assumption : List Expr → DistCfg → DistCfg → Prop) (crashing stable : List (Expr × state))
+for the executions it covers, those every thread step and every crash of which (of the semantics in
+scope) satisfies `A`. In every covered execution of fewer than `bound` steps along which every machine
+keeps fewer than `threads` live threads, of the machines `crashing` (which may crash and restart) and
+`stable` (which never crash), each running its program from its local state, a fresh Go process with
+the context `lctx` in its extensions' initial state, on the shared state `g`, in its extensions' initial
+state, no thread of any machine is stuck or has an unrecovered panic (`NoPanics`, against the semantics
+in scope). An execution that takes a step the assumption excludes is covered up to the configuration
+before that step. A process exit is a safe run, as in `Robust`. -/
+def RobustWithAssumption [lctx : GoLocalContext] (A : Assumption) (crashing stable : List (Expr × state))
     (g : GlobalState) (threads bound : Nat) : Prop :=
   (∀ m, m ∈ crashing ++ stable → Fresh lctx m.2) →
   extsInitGlobal g →
   (∀ m, m ∈ crashing ++ stable → extsInitLocal m.2 g) →
   ∀ (n : Nat) (κs : List Observation) (c : DistCfg),
-    DistCrashNstepsBelowWith step_assumption (crashing.map Prod.fst) threads n
+    DistCrashNstepsBelowWith A (crashing.map Prod.fst) threads n
       (distInit (crashing ++ stable) g) κs c →
     n < bound → NoPanics c
 

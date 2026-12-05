@@ -84,20 +84,28 @@ in the top-level theorem, no reading bytes off the network):
 **Environment assumptions** (2026-12-04, #50: Upamanyu's decision 7426002991, the scope 7426029581;
 branch `robust-assume`). A theorem that assumes the environment behaves (no file I/O error where a
 success exists, a crash keeps bbolt's meta page whole) states it as a condition on each step of the
-executions it covers, over the **real** semantics (each extension's own):
+executions it covers, over the **real** semantics (each extension's own). Since 2026-12-05 (Upamanyu's review,
+#50 7444775035) the assumption has a step part and a crash part, along Perennial's two `DistCrashStep`
+constructors:
 
-    RobustWithAssumption step_assumption crashing stable g threads bound :=
+    structure Assumption where
+      step  : DistCfg → DistCfg → Prop   -- on a thread step (a DistStep) c → c'
+      crash : state → state → Prop       -- on a crash's local states σ → σ'
+
+    RobustWithAssumption A crashing stable g threads bound :=
       (Robust's antecedents) →
-      ∀ n κs c, DistCrashNstepsBelowWith step_assumption (crashing.map Prod.fst) threads n
+      ∀ n κs c, DistCrashNstepsBelowWith A (crashing.map Prod.fst) threads n
                   (distInit (crashing ++ stable) g) κs c →
         n < bound → NoPanics c
 
-`DistCrashNstepsBelowWith A` is Perennial's `DistCrashNstepsBelow` with one more hypothesis on `cons`,
-`A boots c₁ c₂`; `NoPanics c` is `Robust`'s old conclusion, named (and `Robust` now ends in it, with the
-same meaning). `EnvAssumption extA crashA` reads a step as an extension step (`TakesExtStep`, which names
-the semantics' own `extStep` and the configuration change) or as a crash (`CrashesNode`, with the boot
-programs), and asks `extA`/`crashA` under every reading; `FsEnvAssumption SQ Q` (renamed 2026-12-05: `Fs.EnvAssumption SQ Q`)
-(`Robustness/FsEnv.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/EnvAssumption.lean`)) is the Linux file extension's, and `etcdEnvAssumption = FsEnvAssumption etcdSQ
+`DistCrashNstepsBelowWith A boots T` is Perennial's `DistCrashNstepsBelow` with its `cons` split by the kind
+of step: `step` (a `DistStep`, with `A.step c₁ c₂`) and `crash` (Perennial's crash rule, with `A.crash σ σ'`).
+`NoPanics c` is `Robust`'s old conclusion, named (and `Robust` now ends in it, with the same meaning).
+`ExtStepAssumption extA` is a step part: a step that changes nothing, or `extA` under every reading of the
+step as an extension step (`TakesExtStep`, which names the semantics' own `extStep` and the configuration
+change). (Until 2026-12-05 one predicate `step_assumption boots c c'` on every step, with crashes read off
+the configurations by `CrashesNode`.) `Fs.EnvAssumption SQ Q = ⟨Fs.extReading SQ, Q on the file extension's
+states⟩` (`GooseLang/Ext/Fs/EnvAssumption.lean`; until 2026-12-05 `Robustness.FsEnvAssumption`, `Robustness/FsEnv.lean`) is the Linux file extension's, and `etcdEnvAssumption = FsEnvAssumption etcdSQ
 etcdCQ` etcd's. Until then such a theorem was `Robust` over the file extension's semantics restricted by
 the conditions (`Fs.fsSemWithS SQ Q`), which stays the proofs' device: `RobustWithAssumption.of_filtered`
 (`Robustness/Transfer.lean`, untrusted; per tuple `etcdNetExts_robust`, `etcdFsExts_robust`,
