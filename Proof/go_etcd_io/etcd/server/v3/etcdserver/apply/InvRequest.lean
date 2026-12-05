@@ -529,9 +529,14 @@ the decoded content `c` of `rq` (`irrOfC c = rq`), each of its messages' unknown
 following the pointers from `p` (`EtcdPb.irrUfRo`), and each level's bytes parse as protowire fields at its schema
 (`irrUfValid c`). What prototext reads, and needs well-formed, when it formats the request
 (`InternalRaftStringer.String`, in the server's warnings `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest`); the
-decoder gives it (`apply.irrDecSt_is`, `irrDecodeC_valid`). -/
+decoder gives it (`apply.irrDecSt_is`, `irrDecodeC_valid`). Also (#81 F7 follow-up, 2026-12-05) the decoder's depth
+bound on the transaction (`irrWTxn.marshals`: its nesting at most protobuf-go's recursion limit less one, as
+`Unmarshal` checks; `irrDecodeC_valid`'s `irrStrOk`): formatting recurses once per nested transaction level
+(`txnRequestStringer.String` ↔ `requestOpStringer.String`), and an unbounded nesting overflows Go's goroutine stack
+(≈ 1.9 M levels at the 1 GB default), which Perennial's semantics does not model. -/
 def irrUfIs (p : Loc) (rq : IRRModel) : IProp GF :=
-  iprop(∃ c : EtcdPb.IrrC, EtcdPb.irrUfRo p c ∗ ⌜EtcdPb.irrUfValid c ∧ irrOfC c = rq⌝)
+  iprop(∃ c : EtcdPb.IrrC, EtcdPb.irrUfRo p c ∗
+    ⌜EtcdPb.irrUfValid c ∧ (∀ x, c.txn = some x → EtcdPb.irrWTxn.marshals x) ∧ irrOfC c = rq⌝)
 
 instance irrUfIs_persistent (p : Loc) (rq : IRRModel) : Persistent (irrUfIs (GF := GF) p rq) := by
   unfold irrUfIs; infer_instance
