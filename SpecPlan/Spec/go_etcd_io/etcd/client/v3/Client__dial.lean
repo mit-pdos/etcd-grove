@@ -8,8 +8,8 @@ Proof sketch: `dialSetupOpts` (its spec); the target from `authority(c.endpoints
 token's fraction (no concurrent `SetEndpoints`) at a non-empty list; the token bundle's per-RPC credentials if any
 (`bundleAt _ γ who`: every token names `who`; its credentials are grpc's `perRPCAt _ (Credentials.credMD
 γ who)`, `rpcCredsAt_perRPC`, so the connection's `R` is `credMD γ who`, what 2a's `mdPrin_of` takes); `cfg.DialOptions` (`dialOptsOk`); the target string
-(`fmt.Sprintf`, `authority`); `grpc.NewClient(target, opts...)` (2a's `Grpc.NewClient.spec`, its
-workload premise `⌜Grpc.msgsFit⌝` from `clientPre` (`cfgOk`'s, kept by `newClient`): a connection whose unary calls
+(`fmt.Sprintf`, `authority`); `grpc.NewClient(target, opts...)` (2a's `Grpc.NewClient.spec`, no
+size premise since #89: a connection whose unary calls
 go through `uiOk`'s interceptor over invokers meeting `AttemptTriple` for `γ` and `who`, its streams
 through `siOk`'s: `connOk`), or an error.
 

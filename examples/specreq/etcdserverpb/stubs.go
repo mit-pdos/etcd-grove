@@ -12,7 +12,7 @@ import (
 // cluster and returns its reply (or an error the client classifies), never a nil reply with a nil
 // error.
 // Users: client/v3/retry.go (RetryKVClient: pb.NewKVClient(c.conn)), every KV call of the client.
-// Assumes: conn is an etcd client's connection (W0's connOk); the request fits (grpc's msgsFit).
+// Assumes: conn is an etcd client's connection (W0's connOk); the request fits (Content.fits, attemptOk_call's premise).
 // Specs: NewKVClient.spec (remoteKVAt), kVClient.Put.spec; W0's remoteKVAt_methods.
 func ReqKVStub(ctx context.Context, conn *grpc.ClientConn, key, val []byte) *pb.PutResponse {
 	kc := pb.NewKVClient(conn)

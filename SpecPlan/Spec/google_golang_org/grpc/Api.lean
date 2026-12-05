@@ -28,15 +28,18 @@ got wrong, and this one avoids (`specs-ref/notes/grpc-msg-models.md`, `per-type-
 * **Status messages** arrive as `fixUtf8 msg` (invalid UTF-8 replaced); etcd's are ASCII.
 * **Sizes**: grpc-go's codec allocates `proto.Size` bytes before any size check, and `make` panics
   above `2 ^ 48` (`issues/grpc-codec-alloc-before-size-check.md`); a reply or request over the
-  limits below that is refused with `ResourceExhausted`, which is no panic. So the boundary holds
-  only for programs whose gRPC messages fit (`Proto.Content.fits`). That is **a workload premise,
-  `msgsFit`**, taken where a connection or a server is made (`NewClient.spec`, `Server.Serve.spec`),
-  carried by the handles, never by a call (PRINCIPLES, "A workload premise about a resource's later
-  operations goes on the resource's only producer"; the old `grpcRepliesFit`, approved
-  2026-10-31). It is a scope restriction: W0 asked that sending an oversized message return an
-  error rather than panic; that is **false of grpc-go** for an encoding over `2 ^ 48` bytes (a
-  message sharing one submessage or byte slice many times: a `Txn` holding one `Op` `2 ^ 18` times
-  over a 1 GiB value), and true below it.
+  limits below that is refused with `ResourceExhausted`, which is no panic. So every message grpc
+  marshals must fit (`Proto.Content.fits`), **an argument-carrying premise on the message's
+  content where it is sent**: a request's at the call that sends it (`attemptOk_call`,
+  `cliSend_send`: the caller discharges it from its own data), a reply's at the handler that
+  returns it (`unaryOut`, `srvSend_send`: each registered handler bounds its replies, from the
+  request's limits and the state it reads; for etcd's KV, a KV-shape law of the KV API, "keys in
+  `K`, values at most `V` bytes"). A decoded request fits (`decOk_call`: grpc's receive limit). W0
+  asked that sending an oversized message return an error rather than panic; that is **false of
+  grpc-go** for an encoding over `2 ^ 48` bytes (a message sharing one submessage or byte slice many
+  times: a `Txn` holding one `Op` `2 ^ 18` times over a 1 GiB value), and true below it. (Until
+  2026-12-04 the nullary opaque workload premise `msgsFit`, taken by `NewClient` and `start`:
+  retired by #89, `notes/specs-only/ledger.md`.)
 
 ## What a call does (the contracts)
 
@@ -64,7 +67,7 @@ got wrong, and this one avoids (`specs-ref/notes/grpc-msg-models.md`, `per-type-
 
 Pure: the codes (`cOK`, ...), `MD` (metadata as the server sees it: lowercase keys, values),
 `MD.get`, `Outcome`, `UnarySpec`, `StreamSpec`, `StreamName` (opaque), `grpcMsg` (opaque: grpc's
-own messages), `msgsFit` (opaque `Prop`: the workload premise).
+own messages).
 
 Resources (persistent unless said):
 * `statusErr err code msg`: `err` is a gRPC status error with that code and message (what
@@ -204,11 +207,6 @@ def grpcText_ne.spec : Prop := ∀ c m, grpcText c m ≠ []
 /-- **An HTTP request that grpc's `ServeHTTP` takes as a gRPC call** (opaque): HTTP/2 `POST` with a
 `Content-Type` beginning with `application/grpc` (2f's `HReq`). -/
 opaque grpcReq : Http.HReq → Prop
-
-/-- **The workload premise** (see the header): every message this program's gRPC clients and
-servers marshal fits (`Proto.Content.fits`). Opaque: a scope restriction of the results that take
-it, which say so. -/
-opaque msgsFit : Prop
 
 /-- Ghost names of one stream: opaque. -/
 opaque StreamName : Type := Unit
@@ -508,12 +506,13 @@ stats handlers change nothing the specs model). -/
 opaque srvOptAt [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] (v : GoInterface) (f : SrvCfg → SrvCfg) : IProp GF := iprop(True)
 
 /-- What a unary handler returns for its caller's `Φ`: a reply message (any fraction: grpc only
-reads it; nested less than protobuf's decoding limit, so the caller can decode it) with `Φ` of its
+reads it) that fits (`Content.fits`: grpc's codec marshals it, and it is nested less than
+protobuf's decoding limit, so the caller can decode it) with `Φ` of its
 content's wire view (what the caller decodes), or an error with `Φ` of the status sent, or an error grpc made
 itself (the dropped decoding of a request, which `decOk` excludes; a codec's). -/
 def unaryOut (repT : go.GoType) (r err : GoInterface) (Φ : Outcome → IProp GF) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ (p : Loc) (dq : DFrac) (c : Content),
-          ⌜r = msgVal repT p ∧ depth c < depthMax⌝ ∗ msgAt repT p dq c ∗ Φ (.ok (norm c))) ∨
+          ⌜r = msgVal repT p ∧ Content.fits c⌝ ∗ msgAt repT p dq c ∗ Φ (.ok (norm c))) ∨
         (⌜err ≠ GoInterface.nil⌝ ∗ ∃ code msg, sentStatus err code msg ∗ Φ (.status code (fixUtf8 msg))))
 
 /-- **The handler `h` of a unary method** (its `MethodDesc.Handler`, called by grpc with the
@@ -620,18 +619,20 @@ def statusErr_agree.spec : Prop := ∀ err c c' m m',
 def rpcCtx_ctxOk.spec : Prop := ∀ ctx md, rpcCtx (GF := GF) ctx md ⊢ Context.ctxOk ctx
 
 /-- **The decoder**: decoding into a fresh (owned) message of the request's type gives the
-request's content, canonical (grpc decodes the bytes it received; a request that fits decodes).
-Closed world (A6 second tier): it never fails because the contents are those of this program's
-clients, which `msgsFit` bounds; a foreign client's too-deep message would be refused by the
-decoder (an error grpc makes, no run). -/
+request's content, canonical and fitting (grpc decodes the bytes it received, at most its receive
+limit, far below `marshalMax`; a request that fits decodes). Closed world (A6 second tier): it
+never fails because the contents are those of this program's clients, each fitting where it was
+sent (`attemptOk_call`, `cliSend_send`); a foreign client's too-deep message would be refused by
+the decoder (an error grpc makes, no run). -/
 def decOk_call.spec : Prop := ∀ (dec : val) (reqT : go.GoType) (c c0 : Content) (q : Loc),
   {{ decOk (GF := GF) dec reqT c ∗ msgAt reqT q (DFrac.own 1) c0 }}
     (App (Val dec) (Val #(msgVal reqT q)))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil ∧ depth c < depthMax⌝ ∗
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil ∧ Content.fits c⌝ ∗
       msgAt reqT q (DFrac.own 1) c ∗ ⌜norm c = c⌝ }}
 
 /-- **One attempt of a unary call** (grpc's invoker of `cc`, which an interceptor calls at most
-once per attempt it wants): the request (read, given back) is delivered to at most one run of the
+once per attempt it wants): the request (read, given back; its content fits, which the caller
+discharges from its data: grpc's codec marshals it) is delivered to at most one run of the
 method's handler at an address the resolver reported, the caller's contract with it, for the
 metadata the server sees (`ctx`'s outgoing metadata and the credentials'). It returns the run's
 outcome (the reply decoded into the caller's holder, or the handler's status), or an error grpc
@@ -642,7 +643,7 @@ def attemptOk_call.spec : Prop := ∀ (cc : Loc) (A : GoString → IProp GF) (R 
     (vs : List GoInterface) (md0 : MD) (Φ : Outcome → IProp GF),
   {{ attemptOk (GF := GF) cc A R inv ∗ Context.ctxOk ctx ∗ outMD ctx md0 ∗
       (□ ∀ ep, A ep -∗ serves ep m reqT repT S) ∗
-      msgAt reqT pq dq c ∗ msgAt repT pr (DFrac.own 1) r0 ∗
+      msgAt reqT pq dq c ∗ ⌜Content.fits c⌝ ∗ msgAt repT pr (DFrac.own 1) r0 ∗
       opts ↦*□ vs ∗ ([∗list] v ∈ vs, callOptOk v) ∗
       (∀ mdc md, □ R mdc -∗ ⌜mdSeen (mdc ++ md0) md⌝ -∗ S md (norm c) Φ) }}
     (App (App (App (App (App (App (Val inv) (Val #ctx)) (Val #m)) (Val #(msgVal reqT pq)))
@@ -668,11 +669,11 @@ def streamerOk_call.spec : Prop := ∀ (cc : Loc) (A : GoString → IProp GF) (R
       (⌜cs = GoInterface.nil⌝ ∗ ownErr err) }}
 
 /-- **`cs.SendMsg(m)`** (the `grpc.ClientStream` interface; the generated stubs' `Send`): the
-message (read, given back) is the stream's next, with its `up` resource; or an error (the stream
+message (read, given back; its content fits: grpc's codec marshals it) is the stream's next, with its `up` resource; or an error (the stream
 broken, or ended by the server: then every later send fails), the resource lost. -/
 def cliSend_send.spec : Prop := ∀ (cs : GoInterface) (g : StreamName) (S : StreamSpec (GF := GF))
     (md : MD) (i : Nat) (reqT : go.GoType) (p : Loc) (dq : DFrac) (c : Content),
-  {{ cliSend (GF := GF) cs g S md i ∗ msgAt reqT p dq c ∗ S.up g md i (norm c) }}
+  {{ cliSend (GF := GF) cs g S md i ∗ msgAt reqT p dq c ∗ ⌜Content.fits c⌝ ∗ S.up g md i (norm c) }}
     (App (Val (cs @!! google_golang_org.grpc.ClientStream.ty @!! go!"SendMsg")) (Val #(msgVal reqT p)))
   {{ (err : GoInterface), RET #err; msgAt reqT p dq c ∗
       ((⌜err = GoInterface.nil⌝ ∗ cliSend cs g S md (i + 1)) ∨
@@ -712,11 +713,11 @@ def srvRecv_recv.spec : Prop := ∀ (st : GoInterface) (g : StreamName) (S : Str
        (ownErr err ∗ srvRecv st g S md i)) }}
 
 /-- **`st.SendMsg(m)`**: the message (read, given back; grpc copies the encoding before
-returning) is the stream's next, its `dn` resource with it; or an error grpc made itself (the
+returning; its content fits: the handler's bound on what it sends) is the stream's next, its `dn` resource with it; or an error grpc made itself (the
 client gone), the resource lost. -/
 def srvSend_send.spec : Prop := ∀ (st : GoInterface) (g : StreamName) (S : StreamSpec (GF := GF))
     (md : MD) (j : Nat) (repT : go.GoType) (p : Loc) (dq : DFrac) (c : Content),
-  {{ srvSend (GF := GF) st g S md j ∗ msgAt repT p dq c ∗ S.dn g md j (norm c) }}
+  {{ srvSend (GF := GF) st g S md j ∗ msgAt repT p dq c ∗ ⌜Content.fits c⌝ ∗ S.dn g md j (norm c) }}
     (App (Val (st @!! google_golang_org.grpc.ServerStream.ty @!! go!"SendMsg")) (Val #(msgVal repT p)))
   {{ (err : GoInterface), RET #err; msgAt repT p dq c ∗
       ((⌜err = GoInterface.nil⌝ ∗ srvSend st g S md (j + 1)) ∨ (ownErr err ∗ srvSend st g S md j)) }}
@@ -842,13 +843,13 @@ address is bound to `C`, each registration's handler meeting the contract `C` gi
 (under the server's interceptor chain), a pool of the caller's thread tokens for the runs (2f's
 `Http.handlerPool`, from `threadToks n`: each run draws one for its life and returns it; the
 physical premise: grpc runs at most `n` handlers of this server at once, a bound the adequacy
-theorem fixes), and the workload premise. Gives the right to run `Serve`. **The run resource**
+theorem fixes). Gives the right to run `Serve`. **The run resource**
 (integration X): `n` copies of the caller's `T`, one lent to each run with its thread token and given
 back when it returns; `GracefulStop` (which waits for the runs) gives them back (`drainTok`). An
 etcd member lends each run a share of 2e's `srvGate` (`v3rpc/Api.lean`'s `HandlerTriple`). -/
 def start.spec : Prop := ∀ (gs : Loc) (B : SrvCfg) (lis : GoInterface) (ep : GoString)
     (C : AddrContract (GF := GF)) (pl : GName) (n : Nat) (T : IProp GF),
-  srvBuild gs B ∗ grpcListener lis ep ∗ addrAt ep C ∗ Http.handlerPool pl n ∗ ⌜msgsFit⌝ ∗
+  srvBuild gs B ∗ grpcListener lis ep ∗ addrAt ep C ∗ Http.handlerPool pl n ∗
     ([∗list] _u ∈ List.replicate n (), T) ∗ regsOk B C T ⊢
   |==> serveTok gs lis ∗ drainTok gs T n
 
@@ -857,7 +858,7 @@ net/http's handler runs, with their tokens); no run resource (`emp`: net/http's 
 `GracefulStop` does not wait for `ServeHTTP`'s runs; integration X: a handler that needs one, an etcd
 handler over 2c's request path and its `srvGate` share, cannot be served this way: recorded). -/
 def startHTTP.spec : Prop := ∀ (gs : Loc) (B : SrvCfg) (C : AddrContract (GF := GF)),
-  srvBuild gs B ∗ ⌜msgsFit⌝ ∗ regsOk B C iprop(emp) ⊢ |==> servesHTTP gs C
+  srvBuild gs B ∗ regsOk B C iprop(emp) ⊢ |==> servesHTTP gs C
 
 def round1_persistent.spec : Prop :=
   (∀ err, Persistent (plainErr (GF := GF) err)) ∧
