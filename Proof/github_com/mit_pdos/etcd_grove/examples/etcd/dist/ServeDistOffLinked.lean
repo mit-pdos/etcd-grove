@@ -36,17 +36,19 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`Serve_dist.specOff`, given the KV entries' no-refusal interface** (see the file header). -/
+/-- **`Serve_dist.specOff`, given the KV entries' no-refusal interface** (see the file header) and etcd's unary
+interceptor's (`unaryNR.law`, the (ii) lead's S9; B, 2026-12-05). -/
 theorem Serve_dist.specOff_of_kvNR
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions]
-    (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG)) :
+    (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG))
+    (h_unaryNR : Serve_dist.unaryNR.law (GF := GF) (hG := hG)) :
     Serve_dist.specOff (GF := GF) (hG := hG) :=
   Serve_dist.wp_proofOff
     (etcdstart.Serve.wp_proofAt etcdstart.grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server
       (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof) etcdstart.grpc.Server.wp_Serve
       client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds)
-    h_kvNR Serve_dist.servesOff_law_holds
+    h_kvNR h_unaryNR Serve_dist.servesOff_law_holds
 
 end linked
 

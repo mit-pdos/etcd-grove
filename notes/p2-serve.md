@@ -129,6 +129,17 @@ left for `specOff`: `kvNR.law` (part (ii)) and the link (`Serve.wp_proofAt`, `wp
   `Listen.wp_proof`, as `server/AdequacyMember.lean` passes it;
 - `Serve_dist.servesOff_law_holds` (§7).
 
+**`unaryNR.law` and the TLS fact (#84 part 2, B, 2026-12-05; ledger, coordinator-E #84 7442947622, the (ii) lead's
+7442943734).** `kvNR.law`'s premise gained `srvCfgFieldAddr s "ClientCertAuthEnabled" ↦□ false ∗ srvInterceptorNR iu
+(levelTok 0) v3rpc.learnerReqOk`. `memberUpL`/`memberUpLK` (and `memberBuiltL`/`memberBuiltLK`) hold the TLS fact, each
+builder discharging it from its `NewServer*_dist` post and its program's configuration (`false`). The interceptor's fact
+is the named law `Serve_dist.unaryNR.law` (`ServeOffLaws.lean`: an auth-off member's `isServerReq`/`isServerRead` and
+`v3rpc.isUnaryIc iu s` give `srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk`), a hypothesis of `servesOff.law`,
+`wp_proofOff` and `specOff_of_kvNR`: **discharged by `newUnaryInterceptor.spec`'s post once the (ii) lead's S9 lands
+(#84 7442943734)**, as `unaryNR_law_holds` in a linking module, passed with `kvNR_law_holds` in step 2 below.
+`srvInterceptorNR` itself is a temporary copy of #84 7442885421 (`SrvInterceptorNRTmp.lean`), replaced by
+`InvGrpcBase`'s when (ii) lands (delete the module, drop its import from `ServeOffLaws.lean`).
+
 It is in no `Link.lean` or top-level result yet. **The swap, once (ii) proves `kvNR.law`** (say `Serve_dist.kvNR_law_holds`,
 in a linking module):
 1. **The axiom.** In `ServeDist.lean`, replace `axiom Serve_dist.wp_proof : Serve_dist.spec` by
@@ -136,7 +147,8 @@ in a linking module):
    docstring's "why true / still true of Go" and narrow them to the auth-on table.
 2. **The theorem.** In a linking module (`ServeDistOffLinked.lean`, or a `ServeDistLinked.lean` beside it),
    `theorem Serve_dist.wp_proof (hlp : leasePeersOk) : Serve_dist.spec :=
-   Serve_dist.spec_of_split hlp Serve_dist.wp_proofOn (Serve_dist.specOff_of_kvNR Serve_dist.kvNR_law_holds)`.
+   Serve_dist.spec_of_split hlp Serve_dist.wp_proofOn (Serve_dist.specOff_of_kvNR Serve_dist.kvNR_law_holds
+   Serve_dist.unaryNR_law_holds)`.
    This keeps the name the three callers use. `ServeDist.lean` is a defs module, so the theorem cannot live there
    (import tiers); the callers already import linking modules.
 3. **`leasePeersOk` at each caller** (`spec_of_split` takes it; the axiom did not):
