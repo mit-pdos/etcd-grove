@@ -110,10 +110,10 @@ at the etcd pin):
   record (`UnsafeGetUser`/`GetAllUsers`, `UnsafeGetRole`/`GetAllRoles`, through `refreshRangePermCache`
   too) `lg.Panic`s on an undecodable one or a non-UTF-8 role (`storage/schema/auth_users.go:56-70`,
   `:96-105`, `auth_roles.go` likewise); until then the right lent any contents, which a holder of the
-  client half could put between two calls (A). Still open (the review's B, C): `HasRole`'s clause,
-  `{{ ⌜adminAdmitted M⌝ }} … {{ True }}`, has no hook contract, open share or write right, and is false
-  (a panicking frozen hook, or a closed backend); its reshaping to the requests' frame is blocked on
-  `authApplierV3.RoleGet`'s proof, which calls it before the inner `RoleGet` with one contract.
+  client half could put between two calls (A). The contract has no `HasRole` clause (until then
+  `{{ ⌜adminAdmitted M⌝ }} … {{ True }}`, false: `HasRole` takes the batch lock, which runs the frozen
+  post-lock hook, B, and reads the backend, a nil dereference once it is closed, C); its one user,
+  `authApplierV3.RoleGet`, does not reach it in the mode `off`.
 * The reader resource `RD` is a reader slot of the store's `enabledMu` (a `sync.RWMutex`, made by
   `NewAuthStore`): the lock's slots, one per reader (D14i, 2026-10-17: the request path's and the
   apply thread's each hold one; the Go `RWMutex` panics only beyond `2 ^ 30` readers); likewise of

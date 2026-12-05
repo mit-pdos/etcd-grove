@@ -35,7 +35,7 @@ theorem EtcdServer.requireAuthInfo.wp_proofC
   iunfold srvAuthAt at Hau
   icases Hau with ⟨%st, %cca, #Has, #Hreq, #Hreqb, #Hcca, #Hast⟩
   iunfold apply.isAuthStore at Hast
-  icases Hast with ⟨%ai, %Hai, -, -, -, -, -, #HEn, -⟩
+  icases Hast with ⟨%ai, %Hai, -, -, -, -, #HEn, -⟩
   subst Hai
   ihave #HEnLb := isAuthEnabled_ctxMLb (GoInterface.ok ai) E.RD E.authMode ai rfl n $$ [$HEn $Hreqb $Hlb]
   (try wp_auto)

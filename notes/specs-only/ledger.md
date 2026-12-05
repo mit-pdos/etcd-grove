@@ -9,7 +9,7 @@ One entry per defect, newest first, in this format:
 
 ```
 
-## 2026-12-05: `auth.NewAuthStore` still false after 1b: the auth buckets' contents free, the token provider only `≠ nil` (`HasRole`'s clause frameless: open) (#89 step 1c; decided, coordinator-E #89 7437255471)
+## 2026-12-05: `auth.NewAuthStore` still false after 1b: the auth buckets' contents free, the token provider only `≠ nil`, `HasRole`'s clause frameless (#89 step 1c; decided, coordinator-E #89 7437255471)
 
 - **Specs.** The trusted `auth.NewAuthStore.wp_proof` (`Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`) and
   the contract its post gives in the mode `off` (`authApplyOk` = `apply.isAuthStore … .off RW`,
@@ -27,13 +27,13 @@ One entry per defect, newest first, in this format:
   `UnsafeRange` dereferences the nil transaction; (D) `⌜tp ≠ nil⌝` admits `struct{ auth.TokenProvider }{}`, whose
   `invalidateUser` (called by `UserDelete`/`UserChangePassword` of an existing user) dereferences a nil interface.
 - **Change (before → after).**
-  (B, C) **not changed** (blocked): the planned `∀ u r B Pre Q Post, {{ ⌜adminAdmitted M⌝ ∗ csContractA (Pk B) f
-  Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RW }} HasRole u r {{ b, (Post ∨ Pre) ∗ bkRT B ∗ BT B ∗ RW }}` (with `RW`: only
-  its lens, `authBeOn stl d.be`, ties `B` to the store's own backend) breaks the proved
-  `apply.authApplierV3.RoleGet.wp_proof`, which calls `HasRole` (after `IsAdminPermitted` fails, `apply/auth.go:235`)
-  and then the inner `RoleGet` with the request's one write bundle (`mPreW`: one hook contract, one write-back
-  token); Go runs the hook twice. Fixing it needs `RoleGet`'s spec (and its callers) to carry a second bundle, or
-  the clause deleted and `RoleGet` restated: back to the lead.
+  (B, C) `HasRole`'s clause **deleted** from `isAuthStore` and `isAuthStoreAdmin` (was `∀ u r, {{ ⌜adminAdmitted M⌝ }}
+  HasRole u r {{ b, True }}`; the lead's option (2), in place of the reshaping to the requests' frame first
+  planned, which its one consumer could not meet: `RoleGet` would have spent the request's one hook contract and
+  write-back token on it). Its one consumer, the proved `apply.authApplierV3.RoleGet.wp_proof` (Go calls `HasRole`
+  only when `IsAdminPermitted` fails, `apply/auth.go:235`), keeps its spec: the spec admits it only where
+  `adminAdmitted E.authMode` (the mode `off`), where `IsAdminPermitted`'s clause returns `nil`, so that branch closes
+  by contradiction. The positional destructurings of `isAuthStore` (24 files) drop the slot.
   (D) `NewAuthStore`'s pre `⌜tp ≠ GoInterface.nil⌝` → `auth.tokenProviderOff tp` (new, `auth/TokenOff.lean`, defs
   tier): `tp` a `*tokenNop` or `*tokenJWT` (their `invalidateUser` empty), or a `*tokenSimple` `p` with the admin
   half of its keeper field at some `k`, and `k = nil` or the provider's mutex (`simpleOk`). `NewTokenProvider`'s
@@ -48,7 +48,7 @@ One entry per defect, newest first, in this format:
   auth buckets (also the alarm's and cluster's: their clauses claim less). No proof constructs `srvRestRW` (the
   server's `E.RW` is never held); the alarm's and lessor's lenses, which put into `alarm`/`Lease`, keep it
   (`authRecsOk_insert_ne`). No statement of a top-level result changes; no axiom, `sorry` or opaque added.
-- **Decision.** OK: coordinator-E, #89 7437255471, 2026-12-05 (D and A's interim lens done; B/C open, above); 1d (the off-mode clauses
+- **Decision.** OK: coordinator-E, #89 7437255471, 2026-12-05 (B/C/D, A's interim lens); 1d (the off-mode clauses
   derived from the proved method specs, the trusted clauses retired) follows.
 
 ## 2026-12-05: `auth.NewAuthStore`'s off-mode admin request clauses take any `r : Loc`, false of Go (#89 step 1b; decided, coordinator-E #89 7421089722, corrected form 7421225171)
