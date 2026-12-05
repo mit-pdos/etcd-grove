@@ -54,7 +54,7 @@ theorem numConnectedSince.wp_proof
       (Φ := fun (_ : Nat) (y : Loc) => membership.ownMember (GF := GF) y) Hm0).1 $$ Hown
       with ⟨Hm, Hclose⟩
     iunfold membership.ownMember at Hm
-    icases Hm with ⟨%id, Hm⟩
+    icases Hm with ⟨%id, Hm, %Hna⟩
     icases membership.memberIs_id_acc m0 id $$ Hm with ⟨Hid, Hback⟩
     have hs : ms.set (sint.nat n) m0 = ms := by
       apply List.ext_getElem?
@@ -68,7 +68,7 @@ theorem numConnectedSince.wp_proof
     · (try wp_auto)
       ihave Hm := Hback $$ Hid
       ihave Hown := Hclose $$ [Hm]
-      · iunfold membership.ownMember; iexists id; iexact Hm
+      · iunfold membership.ownMember; iexists id; iframe Hm; ipureintro; exact Hna
       rw [hs]
       wp_for_post
       iframe
@@ -79,7 +79,7 @@ theorem numConnectedSince.wp_proof
     · (try wp_auto)
       ihave Hm := Hback $$ Hid
       ihave Hown := Hclose $$ [Hm]
-      · iunfold membership.ownMember; iexists id; iexact Hm
+      · iunfold membership.ownMember; iexists id; iframe Hm; ipureintro; exact Hna
       rw [hs]
       wp_apply hC tr Rd since id $$ [HRd] as %b HRd
       · iframe #; iframe

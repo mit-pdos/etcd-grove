@@ -67,7 +67,7 @@ theorem v3rpc.membersToProtoMembers.wp_proof :
       (Φ := fun (_ : Nat) (y : Loc) => membership.ownMember (GF := GF) y) Hm0).1 $$ Hown
       with ⟨Hm, Hclose⟩
     iunfold membership.ownMember at Hm
-    icases Hm with ⟨%id, Hm⟩
+    icases Hm with ⟨%id, Hm, %Hna⟩
     iunfold membership.memberIs at Hm
     icases Hm with ⟨%Hmn, %pu, %cu, %il, %nm, %pus, %cus, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩
     (try wp_auto)
@@ -100,11 +100,13 @@ theorem v3rpc.membersToProtoMembers.wp_proof :
     (try wp_auto)
     ihave Hm : membership.ownMember m0 $$ [Hid Hpu Hil Hnm Hcu Hpus Hcus]
     · iunfold membership.ownMember; iexists id
-      iunfold membership.memberIs
-      isplitl []
-      · ipureintro; exact Hmn
-      iexists pu, cu, il, nm, pus, cus
-      iframe
+      isplitl
+      · iunfold membership.memberIs
+        isplitl []
+        · ipureintro; exact Hmn
+        iexists pu, cu, il, nm, pus, cus
+        iframe
+      ipureintro; exact Hna
     ihave Hown := Hclose $$ Hm
     have hs : ms.set (sint.nat n) m0 = ms := by
       apply List.ext_getElem?
