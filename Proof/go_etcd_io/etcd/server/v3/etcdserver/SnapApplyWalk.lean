@@ -810,13 +810,25 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iexact Hlgz
   -- `oldbe := s.be; s.be = newbe` under `bemu`'s write side (`srv_be_swap`)
   imod (lc_fupd_elim_later (E := ⊤) (P := bemuP s E.γbe E.γlv 1)) $$ Hlc1 Hbm with Hbm
+  -- (mrm-noax, 2026-12-05, coordinator-E #50 7433436655) the new backend's members buckets never claimed: their
+  -- claim tokens made permanent (`rbNoClaim`), for the new backend's facts and the cluster's `Recover`
+  ihave HnTok := (backend.rbClaimToks_set d'.γB d.P (fun _ => True)
+    (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
+    (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HnTok
+  icases (backend.rbClaimToks_split d'.γB d.P membership.memberBkts (fun n => ¬ membership.memberBkts n)
+    (fun _ h1 h2 => h2 h1)).1 $$ HnTok with ⟨HnTokM, HnTok⟩
+  imod backend.rbClaimToks_noClaim d'.γB d.P membership.memberBkts _ $$ HnTokM with #HnNC
   ihave #HnRO : srvBeRO (GF := GF) d' $$ []
   · iunfold srvBeRO; iexists d'.gx, _; rw [hP']
     isplitr
     · iexact HnB
     isplitr
     · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d hmeta)]
-    iexact HnPool
+    isplitr
+    · iexact HnPool
+    isplitr
+    · iexact HnNC
+    ipureintro; exact ⟨hmbP.1, hmbP.2.1⟩
   imod srv_be_swap s E γp d' $$ HWP Hbm Hbo HnRO HnS HrtM HnOB Hlc2
     with ⟨%dold, %Hdold, Hbefull, ⟨%d2, %Hd2, HoMon⟩, HoAT, #HoRO, HoPl, HoOB, HlvF, Hbeback⟩
   (try wp_auto)
@@ -874,12 +886,16 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave HnRB := backend.rbOwnIn_part (GF := GF) _ (fun _ => True) _ $$ HnRB
   -- (prove-ps2-v3alarm, 2026-11-24) the alarm bucket's claim token, apart from the auth buckets'
   -- (recover-b5 B5, 2026-12-04) and the cluster's buckets', for the cluster's `Recover`
-  ihave HnTok := backend.rbClaimToks_sub d'.γB d.P (fun _ => True)
-    (fun n => (n = go!"alarm" ∨ authBkts n) ∨ membership.clusterBkts n) (fun _ _ => trivial) $$ HnTok
-  icases (backend.rbClaimToks_split d'.γB d.P (fun n => n = go!"alarm" ∨ authBkts n) membership.clusterBkts
+  -- (mrm-noax, 2026-12-05) of the members buckets' none left (`rbNoClaim` above): the `cluster` bucket's
+  ihave HnTok := backend.rbClaimToks_sub d'.γB d.P (fun n => ¬ membership.memberBkts n)
+    (fun n => (n = go!"alarm" ∨ authBkts n) ∨ n = go!"cluster") (fun n h => by
+        simp only [authBkts, auth.authBkts, membership.memberBkts] at h ⊢
+        rcases h with (rfl | rfl | rfl | rfl) | rfl <;> decide) $$ HnTok
+  icases (backend.rbClaimToks_split d'.γB d.P (fun n => n = go!"alarm" ∨ authBkts n) (· = go!"cluster")
       (fun n h1 h2 => by
-        simp only [authBkts, auth.authBkts, membership.clusterBkts, membership.memberBkts] at h1 h2
-        rcases h1 with rfl | rfl | rfl | rfl <;> rcases h2 with (h2 | h2) | h2 <;> revert h2 <;> decide)).1
+        simp only [authBkts, auth.authBkts] at h1
+        subst h2
+        rcases h1 with h1 | h1 | h1 | h1 <;> revert h1 <;> decide)).1
     $$ HnTok with ⟨HnTok, HnTokC⟩
   icases (backend.rbClaimToks_split d'.γB d.P (· = go!"alarm") authBkts (fun n h1 h2 => by
       subst h1; simp [authBkts, auth.authBkts] at h2)).1 $$ HnTok with ⟨HnTokA, HnTok⟩
@@ -1041,7 +1057,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave HnRB := backend.rbOwnIn_part (GF := GF) _ _ _ $$ HnRB
   wp_apply hCRec cl d' (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
       ((((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅)) _ memI himg' hpeer
-      (by rw [hP']; exact hmbP.2.2)
+      (by rw [hP']; exact hmbP.2.2) (by rw [hP']; exact hmbP.1) (by rw [hP']; exact hmbP.2.1)
     $$ [HnCl HnPl HthT HnRC HnTokC HoMem] as ⟨HnCl, HnPl, HthT, HnRC, -, HnMem⟩
   · rw [hP']; (try rw [hgx']); iframe Hclgz; iframe #; iframe HnCl HnPl HthT HnRC HnTokC HoMem
   (try wp_auto)

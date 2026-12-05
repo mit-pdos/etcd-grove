@@ -16929,3 +16929,34 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   defs tier), and the axiom is deleted; the four callers (`snapRecv_image`, `snapRecv_imageR`, `snapRecv_imageOnR`, the
   `SnapRecvOn` one) pass the invariant they already hold (`HrI`).
 - **Decision.** OK: coordinator-E, #50 7426861090, 2026-12-05.
+## 2026-12-05 — `schema.membershipBackend.MustReadMembersFromBackend.spec` takes the members buckets' table entries and `rbNoClaim` (mrm-noax; decided, coordinator-E #50 7433436655)
+
+- **Spec.** `schema.membershipBackend.MustReadMembersFromBackend.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/schema/membershipBackend__MustReadMembersFromBackend.lean`), until now the
+  trust-boundary axiom `.wp_proof`. SpecPlan: `SpecPlan/Spec/.../schema/membershipBackend__MustReadMembersFromBackend.lean`.
+- **Defect.** Unprovable from the body: the read of the two buckets through `be.ReadTx()` sees `bk` only by the idle-read
+  law (`backend.rtHeld_rbOwnIn_idle`), which needs the bucket's claim token and its table entry (`P.has`); the pre has only
+  `rbOwnIn d.γB memberBkts bk`. True of Go (only one client quarter of a bucket exists, so no one claims it while the
+  caller holds `rbOwnIn`), but the claim invariant's claimed branch (5/8 of the bucket's element) and the caller's quarter
+  make 7/8: no contradiction without the batch lock's quarter, which is inside the lock. And `rtForEach_mem` needs
+  `P.has` of each bucket, which `mvcc.KBReal` does not give.
+- **Evidence.** `rtHeldF_rbOwnIn_idle`'s claimed branch (`Proof/.../storage/backend/IdleRead.lean`), the same class as
+  B5/B8 of `notes/recover-proof.md` (the cluster reads' tokens and `P.has mvcc.clusterBI`).
+- **Change (before → after).** Before: `membersDecode bk → {{ … ∗ bkRPool ∗ threadTok ∗ rbOwnIn d.γB memberBkts bk }} …
+  {{ mp rp, …; bkRPool ∗ threadTok ∗ rbOwnIn … bk ∗ membersReadT mp bk ∗ rp ↦$ (membersOfBk bk).2 }}`. After:
+  `membersDecode bk → d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI → {{ … ∗ backend.rbNoClaim d.γB d.P
+  memberBkts ∗ rbOwnIn d.γB memberBkts bk }} … {{ (post unchanged) }}`, `rbNoClaim` persistent. Option (B): a proved
+  backend law turns a bucket set's claim tokens into the permanent `rbNoClaim` (an invariant holding them: the buckets
+  are never claimed afterwards, which no Go code needs, every write going through the batch tx), with an idle-read law
+  over it; both in the backend's API (`IdleRead`). The places that dropped the members' tokens (`NewServer`,
+  `applySnapshot` after `Recover`, the boot) convert them; the fact sits beside `isBackend` in the server's persistent
+  facts (`srvBeRO`: `isBackend ∗ rbNoClaim d.γB d.P memberBkts ∗ ⌜P.has membersBI ∧ P.has membersRemovedBI⌝`).
+  Callers: `RaftCluster.UnsafeLoad`/`Recover`/`RecoverFolded` take `rbClaimToks (· = "cluster")` (was `clusterBkts`, given
+  back), `rbNoClaim memberBkts` and the two `P.has`; `buildConfStateFromV3store` takes `rbNoClaim` and the two `P.has`;
+  `applyConfChange` gets them from `srvBeRO`. `bootstrappedCluster.Finalize.spec`'s post gives the members buckets'
+  tokens apart from `bootNewPostIn` (whose tokens are the rest): `if haveWAL then rbNoClaim memberBkts else rbClaimToks
+  memberBkts` (a restart's made permanent for `Recover` and `buildConfStateFromV3store`; `spec_fresh`'s statement
+  unchanged); `bootNewPool` likewise holds the rest and `rbNoClaim`. The four functions
+  (`MustReadMembersFromBackend`, `readMembersFromBackend`, `UnsafeReadMembers`, `mustParseMemberIDFromBytes`) translated
+  with bodies and proved; the axiom retired. (Option (A), the tokens through `srvRestOwn`, not taken.)
+- **Decision.** OK: coordinator-E, #50 7433436655, 2026-12-05 (option (B)).

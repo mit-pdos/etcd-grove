@@ -888,10 +888,15 @@ the server ever holds, so it is kept in `s.bemu`'s lock invariant with the field
 backend-model predicate stage, part 2, 2026-12-05) And its hook values' bit at `true` (`hvV`: every
 open is of data holding the protocol's meta keys, `KBReal_hvWfD_of_metaIs`), what `StorageVersion`'s
 read of the consistent index and term needs; and the backend's pool of reader slots (`rdPool`,
-persistent), from which a reader of `s.bemu` checks out its slot with its thread token. -/
+persistent), from which a reader of `s.bemu` checks out its slot with its thread token. (mrm-noax,
+2026-12-05, coordinator-E #50 7433436655) With the members buckets never claimed (`backend.rbNoClaim`, persistent:
+every write to them goes through the batch transaction, so no Go code needs their claim) and in its table: what
+`MustReadMembersFromBackend`'s read takes (`ValidateConfigurationChange`'s, `Recover`'s). -/
 def srvBeRO (d : mvcc.KBReal) : IProp GF :=
   iprop(∃ (gx : GName) (Pk : IProp GF), backend.isBackend d.γB d.P (mvccW gx) Pk d.be ∗
-    backend.hvV d.γB true ∗ backend.rdPool d.γB d.P d.be)
+    backend.hvV d.γB true ∗ backend.rdPool d.γB d.P d.be ∗
+    backend.rbNoClaim d.γB d.P membership.memberBkts ∗
+    ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI⌝)
 
 /-- The apply thread's reader pool holds the backend's (persistent) pool of reader slots. -/
 theorem bkRPool_rdPool (γ : backend.BNames) (P : backend.BParams) (b : Loc) :

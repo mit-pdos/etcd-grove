@@ -1126,8 +1126,18 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   -- (alarm-noax, 2026-12-05) the boot's claim tokens: the auth buckets' to the kit, the alarm
   -- bucket's to `restoreAlarms` (`restore`'s `GetAllAlarms`), the rest dropped
   icases HrdA with ⟨HrdA, HtokAll⟩
-  ihave HtokAll := backend.rbClaimToks_sub d.γB d.P (fun _ => True)
-    (fun n => authBkts n ∨ n = go!"alarm") (fun _ _ => trivial) $$ HtokAll
+  -- (mrm-noax, 2026-12-05, coordinator-E #50 7433436655) the members buckets' made permanent (`rbNoClaim`,
+  -- for the backend's facts `srvBeRO`), until then dropped
+  ihave HtokAll := (backend.rbClaimToks_set d.γB d.P (fun _ => True)
+    (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
+    (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HtokAll
+  icases (backend.rbClaimToks_split d.γB d.P membership.memberBkts (fun n => ¬ membership.memberBkts n)
+    (fun _ h1 h2 => h2 h1)).1 $$ HtokAll with ⟨HtokM, HtokAll⟩
+  imod backend.rbClaimToks_noClaim d.γB d.P membership.memberBkts _ $$ HtokM with #HnoC
+  ihave HtokAll := backend.rbClaimToks_sub d.γB d.P (fun n => ¬ membership.memberBkts n)
+    (fun n => authBkts n ∨ n = go!"alarm") (fun n h => by
+      simp only [authBkts, auth.authBkts, membership.memberBkts] at h ⊢
+      rcases h with (rfl | rfl | rfl) | rfl <;> decide) $$ HtokAll
   icases (backend.rbClaimToks_split (GF := GF) d.γB d.P authBkts (· = go!"alarm")
     (fun n h1 h2 => by subst h2; exact (by simp [authBkts, auth.authBkts] : ¬ authBkts go!"alarm") h1)).1 $$ HtokAll with ⟨HtokA, HtokAl⟩
   icases authKitIn_take M d $$ [Hopen HrdA HtokA Hwk1 Hwk2] with ⟨HkIn, Hopen⟩
@@ -1802,7 +1812,11 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
       · iexact HBs
       isplitr
       · iexact Hhv
-      iExactEq Hrdp; rfl
+      isplitr
+      · iExactEq Hrdp; rfl
+      isplitr
+      · iExactEq HnoC; rfl
+      ipureintro; exact ⟨HmB, HmrB⟩
     -- (2026-12-05, `/version`'s item 1) `bemu`'s open share, the pool's freed one (`boot_storage`'s)
     ileft; iExactEq HoB; rw [bemuP_QpMul_one]
   icases replicate_take1 _ _ hM1 $$ Hbmslots with ⟨Hbmr, Hbmslots⟩
@@ -2676,7 +2690,11 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
         · iexact HBs
         isplitr
         · iexact Hhv
-        iExactEq Hrdp; rfl
+        isplitr
+        · iExactEq Hrdp; rfl
+        isplitr
+        · iExactEq HnoC; rfl
+        ipureintro; exact ⟨HmB, HmrB⟩
       isplitl [HbkP]
       · iExactEq HbkP; rfl
       isplitl [HrtA]

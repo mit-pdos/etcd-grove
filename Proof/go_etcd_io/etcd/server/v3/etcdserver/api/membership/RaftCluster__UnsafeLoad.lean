@@ -37,7 +37,7 @@ theorem membership.RaftCluster.UnsafeLoad.wp_proof
     (hMR : schema.membershipBackend.MustReadMembersFromBackend.spec (GF := GF) (hG := hG))
     (hDI : schema.membershipBackend.DowngradeInfoFromBackend.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.UnsafeLoad.spec (GF := GF) (hG := hG) := by
-  intro c d W Pk r mem' mp0 rp0 vp0 dp0 Himg Hcl
+  intro c d W Pk r mem' mp0 rp0 vp0 dp0 Himg Hcl Hm1 Hm2
   have Himg0 := Himg
   obtain ⟨-, -, hI3, hI4, hI5⟩ := Himg0
   have hRB : d.P.RB go!"cluster" = true := by
@@ -61,13 +61,11 @@ theorem membership.RaftCluster.UnsafeLoad.wp_proof
   have hcb : (membership.clusterBkts : GoString → Prop) =
       fun n => membership.memberBkts n ∨ n = go!"cluster" := rfl
   rw [hcb]
-  wp_start as ⟨HclBe, #HB, Hpool, Htt, HRB, HTok, Hmf, Hrf, Hvf, Hdf⟩
+  wp_start as ⟨HclBe, #HB, Hpool, Htt, HRB, HTokc, #Hnc, Hmf, Hrf, Hvf, Hdf⟩
   iunfold clusterBeField at HclBe
   icases HclBe with ⟨%mbl, %lg, %Hlgnn, Hbef, #Hmbe, #Hmlg⟩
   icases (backend.rbOwnIn_split (GF := GF) d.γB membership.memberBkts (· = go!"cluster") r hd).1 $$ HRB
     with ⟨HRBm, HRBc⟩
-  icases (backend.rbClaimToks_split (GF := GF) d.γB d.P membership.memberBkts (· = go!"cluster") hd).1
-    $$ HTok with ⟨HTokm, HTokc⟩
   wp_auto_lc 2
   -- `c.be.ClusterVersionFromBackend()`: a reader slot and an open share from the pool
   iunfold backend.bkRPool at Hpool
@@ -86,7 +84,7 @@ theorem membership.RaftCluster.UnsafeLoad.wp_proof
     iframe
   (try wp_auto)
   -- `c.members, c.removed = c.be.MustReadMembersFromBackend()`
-  wp_apply (hMR mbl lg d W Pk r (membership.clusterImageOk_membersDecode r mem' Himg))
+  wp_apply (hMR mbl lg d W Pk r (membership.clusterImageOk_membersDecode r mem' Himg) Hm1 Hm2)
     $$ [Hpool Htt HRBm] as %mp %rp ⟨Hpool, Htt, HRBm, Hmr, Hrm⟩
   · iframe #; iframe
     ipureintro; exact Hlgnn
@@ -123,9 +121,8 @@ theorem membership.RaftCluster.UnsafeLoad.wp_proof
   isplitl [HRBm HRBc]
   · iapply (backend.rbOwnIn_split (GF := GF) d.γB membership.memberBkts (· = go!"cluster") r hd).2
     iframe
-  isplitl [HTokm HTokc]
-  · iapply (backend.rbClaimToks_split (GF := GF) d.γB d.P membership.memberBkts (· = go!"cluster") hd).2
-    iframe
+  isplitl [HTokc]
+  · iexact HTokc
   isplitl [Hmf Hml Hmems]
   · iexists ml
     iunfold membership.memAt
