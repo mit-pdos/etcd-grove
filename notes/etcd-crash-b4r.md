@@ -5,6 +5,31 @@ Agent B4R-1 of etcd-grove-03. Branch `etcd-crash-b4r/2026-12-04` (off `etcd-cras
 `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`. Read with `etcd-crash-b4.md` (§3.4, F2)
 and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
+## START HERE (agent B4R-9, 2026-12-05; B4R-8's below)
+
+- **Task 1, GREEN**: `nameCrash2_persistent` (etcdserver `InvCrashImage.lean`), 070ac53957; fk-lean1 targeted
+  `…dist.crash.CrashImageK` exit 0 (it has no importers, `etc/importers.py`).
+- **Task 2, credits, STOPPED (needs files outside B4-R)**: `srvKeepRF`'s closed arm now carries `£ 1 ∗ £ 1` (30f63ec863).
+  Supplying them at allocation is not possible inside B4-R's files: the restart arm's credits are the deployment
+  literal's four (`wp_deploymentLit_lc`, `DeploymentLit.lean:98`, `£ 4`), all used in `member_crash_boot`
+  (`MemberCrashBoot.lean:317,696`: 1 opens the generation slot, 2 pay `srvKeepRestart_alloc`'s `srvKeepInv_alloc`, 1
+  closes the generation slot). Route: (a) `wp_deploymentLit_lc` to `£ 6` (its `wp_pures` have more pure steps to
+  harvest with `wp_pure_lc`), `Rg`'s `£ 4` to `£ 6` (`MemberCrashBoot.lean:248`); (b) `srvKeepRestart_alloc`
+  (`MemberSlotAlloc.lean:439`) takes `£ 4`; (c) `srvKeepAt`'s `.restart false o` arm (`SrvKeep.lean:303`) becomes
+  `srvKeepRF` (R5's wiring, which today's slot does not have: `srvKeepRF` has no user). All P3/P4/B4 files.
+- **Task 3**: new defs module `crash/CrashImageKLaw.lean`: `BkPhase` (closed/opened/renamed), `bkPhaseRow`,
+  `bkRowNext.law` (not proved): each phase's row with payload `srvKBW`, `crashed`, `crashRest … [] false V'`, and a
+  wand giving `bkNameF@L' R' J i'` for the crashed tree's `db` entry ⇒ at `L'` `bkImgRow R' J i' D'` ∗ `srvKBW … D' D'`
+  ∗ `crashRest … [i'] false V'` ∗ the old shared mode and names claim. Targeted build (fk-lean1, `…crash.CrashImageKLaw`, which
+  rebuilt `CrashImageK` with the credits): GREEN, exit 0.
+- **What remains for `hR` once R4 is settled**: (1) prove `bkRowNext.law` from `bkOpenRow_crash`, `bkRenRow_crash`,
+  `fileHoldsMDur_crashC` (closed arm) and `srvKBW_at`; (2) the tree split: the new generation's `treeLeft` must give
+  both the WAL row's names (`walImgRow`) and the backend's `bkNameF` (the law's wand input) from one `crashRest … tt`
+  step, a joint lemma over `CrashTakeFiles`; (3) the wiring (task 2's route): `srvKeepAt`'s restart arm := `srvKeepRF`,
+  with the credits; (4) `hNS`'s crash arm restated to take `srvCrashImageAtK` (its `D := D'`) and the lent files
+  `srvFilesLent srvKeepN (srvKeepRF …)` per R4's outcome; (5) theorem A's `hR` from (1)–(4) plus the WAL's crash rows.
+- **Not done**: full build, `tcb-report --check`, `tier-check --check` (stopped at budget, coordinator's order).
+
 ## START HERE (agent B4R-8, 2026-12-05; B4R-7's below)
 
 - **R5's R4-free part, WIP, RED** (85ceb4e985; fk-lean1 targeted `…dist.crash.CrashImageK`, exit 1, one error):
