@@ -286,13 +286,27 @@ def srvCrashImageK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) : I
       (D : backend.Data) (m : Membership) (M : GMap Loc MemStorNamesRec),
     srvCrashImageAtK γ ρ id dd S σ i A D m M)
 
-/-- **The files lent to the restart crash contract** (§3.3): at every mask `E` containing the slot's name `Nk`,
-the rows `Rows o` (`o`: the backend opened) can be taken, and are put back in the same atomic step, the backend
-never closing again (`o → o'`). In use, `Nk = srvKeepN` and `Rows = srvKeepRF …` (the slot's invariant, opened
-with `notCrashed`); the graceful instance is exclusive ownership under a fresh invariant. -/
-def srvFilesLent (Nk : Namespace) (Rows : Bool → IProp GF) : IProp GF :=
-  iprop(□ ∀ E : CoPset, ⌜(↑Nk : CoPset) ⊆ E⌝ -∗ |={E, E \ ↑Nk}=> ∃ o : Bool, Rows o ∗
-    ∀ o' : Bool, ⌜o = true → o' = true⌝ -∗ Rows o' ={E \ ↑Nk, E}=∗ True)
+/-- **The files lent to the restart crash contract** (§3.3; R4 item A, 2026-12-05, `notes/etcd-crash-b4r-r4.md`):
+at every mask `E` containing the slot's name `Nk`, code holding the phase witness `Wt o` and the generation's
+`notCrashed` (an opening inside an `…Nc` update, `wal.existAccNc`, or at a program step) takes the rows of phase
+`o`: their timeless part `RowsT o` now, and their persistent part `RowsP o` under a later (the invariants a crash
+reads: `bkRecAt`, `osSharedInv`, `walAreaOk`, which no opening can strip); and puts them back in the same atomic
+step at a phase no earlier (`o ≤ o'`), `RowsT o'` now and `RowsP o'` under a later (the copy taken, or a fresh
+fact of code's), getting the witness `Wt o'` back. `notCrashed` comes back at once (the take-back needs none).
+Generic in the phase type `Ph` (any preorder, `Std.IsPreorder`: the concrete `RowPh`, with `.recover`'s phases, is
+an instance, `SrvFilesLent.lean`) and in the witness `Wt` (the timeless code-held part: R4 v2's `ghost_var γp ½ o`
+for the graceful instance; with the keep slot's own phase half beside it for the slot, `srvFilesLent_keep`).
+Instances: `srvFilesLent_keep` (the slot, `srvKeepInv`) and `srvFilesLent_own` (exclusive ownership under a
+fresh invariant), `SrvFilesLent.lean`. -/
+def srvFilesLent {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF) : IProp GF :=
+  iprop(□ ∀ (E : CoPset) (o : Ph), ⌜(↑Nk : CoPset) ⊆ E⌝ -∗ Wt o -∗
+    notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+    |={E, E \ ↑Nk}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ RowsT o ∗ ▷ □ RowsP o ∗
+      ∀ o' : Ph, ⌜o ≤ o'⌝ -∗ RowsT o' -∗ ▷ □ RowsP o' ={E \ ↑Nk, E}=∗ Wt o')
+
+instance srvFilesLent_persistent {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF) :
+    Persistent (srvFilesLent Nk Wt RowsT RowsP) := by
+  unfold srvFilesLent; infer_instance
 
 end keepRows
 
