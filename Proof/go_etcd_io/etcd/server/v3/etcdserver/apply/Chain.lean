@@ -733,6 +733,9 @@ structure AEnv (GF : BundledGFunctors) where
   /-- (D22 receiver epochs, S7b, 2026-10-23) the server's ghost variable of its current backend
   (`s.be`'s, `bemuP`), which the apply package does not use (as `γrev`) -/
   γbe : GName
+  /-- (2026-12-05, `/version`'s item 1) the server's live flag (`bemuP`'s closed case: `true` once `Cleanup` closed
+  the backend; the apply thread holds it whole at `false`, `srvBeOwn`), which the apply package does not use -/
+  γlv : GName := 0
   /-- the compaction permit of a revision (the server's `crevOk`) -/
   Cp : Int → IProp GF
   /-- the backend tie (the server's: `B` is its current backend) -/

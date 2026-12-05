@@ -56,7 +56,7 @@ theorem membership.RaftCluster.UnsafeLoad.wp_proof
     subst h2
     unfold membership.memberBkts at h1
     rcases h1 with h | h <;> exact absurd h (by decide)
-  have h1 : 1 ≤ backend.rdPoolN + backend.authRdN - 1 := by
+  have h1 : 1 ≤ backend.rdPoolN + backend.authRdN - 1 - 1 := by
     unfold backend.authRdN backend.rdPoolN; omega
   have hcb : (membership.clusterBkts : GoString → Prop) =
       fun n => membership.memberBkts n ∨ n = go!"cluster" := rfl
