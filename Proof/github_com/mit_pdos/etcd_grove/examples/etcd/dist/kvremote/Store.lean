@@ -17,6 +17,10 @@ the kv workload's model, txnlin's `linkvtxnS`:
   that is good (`GoodKV`: sorted, keys the workload's) and abstracts to `st` (`linkv.absSt`), and
   `st` is `kvGood`: its revision below `2 ^ 63` (the model's answers' revisions fit a word) and its
   values at most `inMax` bytes (so do its answers' strings, `outOf_short`).
+  With it, the authority of the KV's change list (`monoListAuthOwn γc 1 σ.changes`, which the cache
+  workload's reads take lower bounds of), and `ChangesGen σ`: each revision's changes are what the
+  server's step of one wire input commits (so a revision whose abstract effect is a put changes only
+  that key).
 - **The mask** `kvEop`: the server's invariants an update of the KV may have open
   (`kvOpAu1`/`kvReadAu`'s `(⊤ \ srvRaftN) \ kvN`).
 - The bytes: an input's `inputBytes`, an output's `outputBytes` (each cut to nothing past `2 ^ 63`,
@@ -395,6 +399,15 @@ instance VOut.countable : Pos.Countable VOut :=
   .ofInjective (fun y => Pos.Countable.encode (outT y.1))
     (fun _ _ h => Subtype.ext (outT_inj (Pos.encode_inj h)))
 
+/-- **Each revision's changes are one wire input's** (see the file header): the changes of the
+`i`-th revision after the compaction are what the server's step of some wire input `x` commits at a
+good state `τ` at that revision, with the state's key-values there. Generic in the workload's inputs
+(`VIn`, `GenIn`'s), it holds of every state the far side reaches (`changesGen_step`). -/
+def ChangesGen (σ : KVState) : Prop :=
+  ∀ i (h : i < σ.changes.length), ∃ (x : VIn) (τ : KVState), GoodKV τ ∧
+    τ.rev = σ.compacted + i ∧ τ.kvs = (σ.at (σ.compacted + i)).kvs ∧
+    (kvOpStep (opIn (kvMi x)) τ).changes = τ.changes ++ [σ.changes[i]]
+
 end store
 
 section sys
@@ -403,24 +416,27 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
 variable [sem : go.Semantics]
 
-/-- **The far side's state** (see the file header). -/
-def kvSys (γk : KVNames) (st : MS) : IProp GF :=
-  iprop(∃ σ : KVState, etcdKV γk σ ∗ ⌜GoodKV σ ∧ linkv.absSt σ = st ∧ kvGood st⌝)
+/-- **The far side's state** (see the file header): with the authority of the KV's change list
+`γc`, which the cache workload's reads see (`dist/client/PendH`). -/
+def kvSys (γk : KVNames) (γc : GName) (st : MS) : IProp GF :=
+  iprop(∃ σ : KVState, etcdKV γk σ ∗ monoListAuthOwn γc 1 σ.changes ∗
+    ⌜GoodKV σ ∧ linkv.absSt σ = st ∧ kvGood st ∧ ChangesGen σ⌝)
 
-instance kvSys_timeless (γk : KVNames) (st : MS) : Timeless (kvSys (GF := GF) γk st) := by
-  unfold kvSys etcdKV; infer_instance
+instance kvSys_timeless (γk : KVNames) (γc : GName) (st : MS) :
+    Timeless (kvSys (GF := GF) γk γc st) := by
+  unfold kvSys etcdKV monoListAuthOwn; infer_instance
 
 /-- **The cluster's KV as `remote`'s store** (see the file header). -/
-def kvR (γk : KVNames) : RBase GF MS MI VIn VOut where
+def kvR (γk : KVNames) (γc : GName) : RBase GF MS MI VIn VOut where
   B := TSo
   mi := kvMi
-  sysState := kvSys γk
+  sysState := kvSys γk γc
   good := kvGood
   sysState_good st := by
     unfold kvSys
-    iintro ⟨%σ, -, %h⟩
+    iintro ⟨%σ, -, -, %h⟩
     ipureintro
-    exact h.2.2
+    exact h.2.2.1
   Eop := kvEop
   iv x := boxIn x.1
   ov y := boxOut y.1
@@ -431,8 +447,9 @@ def kvR (γk : KVNames) : RBase GF MS MI VIn VOut where
   encIn_len x := inEnc_len x.1
   encOut_len := kvEncOut_len
 
-instance kvR_timeless (γk : KVNames) (st : MS) : Timeless ((kvR (GF := GF) γk).sysState st) :=
-  kvSys_timeless γk st
+instance kvR_timeless (γk : KVNames) (γc : GName) (st : MS) :
+    Timeless ((kvR (GF := GF) γk γc).sysState st) :=
+  kvSys_timeless γk γc st
 
 end sys
 
@@ -466,9 +483,9 @@ theorem kvEncOut_boxOut (y : Output) : kvEncOut (boxOut y) = outEnc y := by
 
 include sem package_sem in
 /-- **`remote.Run.spec`'s `hinj`**: an output is told by its bytes. -/
-theorem kvR_hinj (γk : KVNames) (o o' : VOut)
-    (h : (kvR (GF := GF) γk).encOut ((kvR (GF := GF) γk).ov o) =
-      (kvR (GF := GF) γk).encOut ((kvR (GF := GF) γk).ov o')) : o = o' := by
+theorem kvR_hinj (γk : KVNames) (γc : GName) (o o' : VOut)
+    (h : (kvR (GF := GF) γk γc).encOut ((kvR (GF := GF) γk γc).ov o) =
+      (kvR (GF := GF) γk γc).encOut ((kvR (GF := GF) γk γc).ov o')) : o = o' := by
   simp only [kvR] at h
   rw [kvEncOut_boxOut (sem := sem) (package_sem := package_sem),
     kvEncOut_boxOut (sem := sem) (package_sem := package_sem), outEnc_eq _ o.2.2,
@@ -490,7 +507,7 @@ theorem closed_TSo {S : linkv.PSet MS MI} (h : linkv.PSet.Closed TS S) : linkv.P
 
 include sem package_sem in
 /-- **porcupine's model is the store's, at good configurations** (`remote.PendDec`). -/
-theorem kvPendDec (γk : KVNames) : PendDec (kvR (GF := GF) γk) (linkvtxnS (GF := GF)) where
+theorem kvPendDec (γk : KVNames) (γc : GName) : PendDec (kvR (GF := GF) γk γc) (linkvtxnS (GF := GF)) where
   init := rfl
   ok s c x hc hg := by
     obtain ⟨ho, -⟩ := kvOut_good x c.st hg
