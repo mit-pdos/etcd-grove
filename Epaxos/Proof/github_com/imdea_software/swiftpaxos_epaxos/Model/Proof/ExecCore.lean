@@ -34,7 +34,6 @@ theorem I0.agr (h : Inv0 S) : Inv.agreement S := h.2.2.2.2.2.2.2.2.2.2.2.1
 theorem I0.dcv (h : Inv0 S) : Inv.depsCover S := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem I0.ecl (h : Inv0 S) : Inv.execClosed S := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem I0.ecu (h : Inv0 S) : Inv.execCursor S := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem I0.eor (h : Inv0 S) : Inv.execOrder S := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem I0.epf (h : Inv0 S) : Inv.execPrefix S := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem I0.slots (h : Inv0 S) : Inv.slots S := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem I0.cops (h : Inv0 S) : Inv.clientOps S := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1

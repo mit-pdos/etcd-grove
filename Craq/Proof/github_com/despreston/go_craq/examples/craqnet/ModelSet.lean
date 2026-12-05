@@ -257,9 +257,6 @@ theorem pstep_inv {c c₁ : PCfg St KIn} {i : KIn} {o : Ans KOut} (h : PStep kvB
   | errR hw _ => exact .inr (.inr ⟨rfl, hw, rfl⟩)
   | obs _ hob _ => exact absurd hob (by simp [kvB])
 
-theorem get_step_eq (k : GoString) (hk : inOk (.get k)) (c : PCfg St KIn) :
-    (⟨(kvB.step ⟨.get k, hk⟩ c.st).1, c.pend⟩ : PCfg St KIn) = c := rfl
-
 /-- The model's next set, when the Go step allows the operation: nonempty and bracketed. -/
 theorem sim_some {a : St} {P : List KIn} {S : PSet St KIn} (hS : Sim a P S) {i : KIn}
     {o : Ans KOut} {a' : St} {P' : List KIn} (hg : goStep a P i o = some (a', P')) :

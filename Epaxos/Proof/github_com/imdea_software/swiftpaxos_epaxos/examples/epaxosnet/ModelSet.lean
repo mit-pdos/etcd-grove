@@ -122,16 +122,6 @@ theorem valsOk_reach {c c' : PCfg KvS EIn} (h : PReach epB c c') (hv : valsOk c.
     | apply j _ => exact ih (valsOk_step j hv)
     | perm p _ => exact ih hv
 
-/-- The pending inputs stay puts. -/
-theorem puts_reach {c c' : PCfg KvS EIn} (h : PReach epB c c')
-    (hp : ∀ i ∈ c.pend, isPut i.1 = true) : ∀ i ∈ c'.pend, isPut i.1 = true := by
-  induction h with
-  | refl => exact hp
-  | step hs _ ih =>
-    cases hs with
-    | apply j _ => exact ih fun i hi => hp i (List.mem_of_mem_erase hi)
-    | perm p hq => exact ih fun i hi => hp i (hq.subset hi)
-
 /-- A pending input that never fires rides along. -/
 theorem reach_cons (i : EIn) {c c' : PCfg KvS EIn} (h : PReach epB c c') :
     PReach epB ⟨c.st, i :: c.pend⟩ ⟨c'.st, i :: c'.pend⟩ := by

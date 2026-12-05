@@ -49,8 +49,6 @@ def liftOut (i : KIn) : KOut → KvM.Output
   | .got v => if isPut i && v.isNone then .done else .got (v.map Subtype.val)
   | .bad => if isPut i then .got none else .done
 
-theorem lift_init : lift kvB.init = KvM.init := rfl
-
 /-- The protocol's step on the lifted state is the store's, lifted. -/
 theorem lift_step (i : KIn) (a : St) :
     KvM.stepF i.1 (lift a) = (lift (kvB.step i a).1, liftOut i (kvB.step i a).2) := by

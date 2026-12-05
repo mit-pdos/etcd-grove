@@ -47,8 +47,6 @@ theorem cvOf_prefix {L0 L : CLog} (h : L0 <+: L) (k : GoString) :
   rw [cvOf_append_gen]
   exact foldl_cvStep_ge k t _
 
-theorem cvOf_nil (k : GoString) : cvOf [] k = W64 0 := rfl
-
 theorem cvOf_append_one (L : CLog) (k k' : GoString) (v : w64) :
     cvOf (L ++ [(k, v)]) k' =
       if k' = k ∧ uint.Z (cvOf L k) < uint.Z v then v else cvOf L k' := by
@@ -99,9 +97,6 @@ theorem kvOfPuts_put_step (k x : GoString) (l : List (GoString × GoString)) :
 theorem kvOfPuts_put_stepF (k x : GoString) (l : List (GoString × GoString)) :
     KvM.stepF (.put k x) (kvOfPuts l) = (kvOfPuts ((k, x) :: l), .done) :=
   kvOfPuts_put_step k x l
-
-theorem kvOfPuts_get_step (k : GoString) (σ : KvM.State) :
-    KvM.step σ (.get k) σ (.got (σ k)) := rfl
 
 end github_com.despreston.go_craq
 

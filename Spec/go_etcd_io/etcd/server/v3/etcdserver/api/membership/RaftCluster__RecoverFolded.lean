@@ -41,7 +41,8 @@ members `mem'` (`clusterImageOk r mem'`), with (B5/B8, recover-b5 2026-12-04, as
 claim tokens (`rbClaimToks d.γB d.P membership.clusterBkts`, given back) and the `cluster` bucket in the
 backend's table (`d.P.has mvcc.clusterBI`), by whether `c` is shared:
 
-* **`shared`** (`Recover.spec`, verbatim): the cluster's lock (`isRaftCluster`), its logger, a pooled
+* **`shared`** (`Recover.spec`, verbatim): the cluster's lock (`isRaftCluster`), its logger, its id read-only
+  (recover-proof, 2026-12-04, coordinator-E #50 7424945860), a pooled
   reader's resource and the caller's thread token (`backend.bkRPool`, `threadTok`), and the cluster's
   in-memory members at `mem` (`clusterMem`), with B6′ (`mem'`'s members `mem`'s by id and peer URLs, and
   its named limit): it returns, the in-memory members `mem'`, everything else
@@ -84,12 +85,15 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
   d.P.has mvcc.clusterBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
+      -- (recover-proof, 2026-12-04, ledger: pending coordinator-E) `schema`'s, for `UnsafeLoad`'s reads
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       clusterBeField c d.be ∗ backend.isBackend d.γB d.P W Pk d.be ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
       backend.rbClaimToks d.γB d.P membership.clusterBkts ∗
       (if shared then
         membership.isRaftCluster c ∗ membership.rcVerApp c ∗
         (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
+        (∃ cid : w64, membership.clusterCid c cid) ∗
         backend.bkRPool d.γB d.P d.be ∗ threadTok ∗ membership.clusterMem c mem
       else
         membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
@@ -129,7 +133,7 @@ theorem membership.RaftCluster.Recover.specFolded_shared
   intro c d W Pk r mem mem' Himg Hpeer Hcl
   have h' := h true c d W Pk r mem mem' 1 (W64 0) (W64 0) null ∅ null ∅ null null Himg Hpeer Hcl
   simp only [↓reduceIte] at h'
-  iintro %Φ ⟨#Hm, #Ha, #Hrc, HclBe, #Hlg, #HB, Hpool, Htt, HRB, HTok, Hmem⟩ HΦ
+  iintro %Φ ⟨#Hm, #Ha, #Hsch, #Hrc, HclBe, #Hlg, #Hcid, #HB, Hpool, Htt, HRB, HTok, Hmem⟩ HΦ
   iunfold clusterBeOn at HclBe
   icases HclBe with ⟨HclBe, Hva⟩
   iapply h' $$ [HclBe HRB HTok Hva Hpool Htt Hmem]
