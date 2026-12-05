@@ -237,3 +237,27 @@ func TestDispatchMarshalElemsStuck(t *testing.T) {
 		}
 	}
 }
+
+// Encoder.SetEscapeHTML(false) is not modelled (stuck): Go then writes '<', '>' and '&' in strings
+// unescaped, where every route of the model escapes them (notes/axiom-review/json-marshal-elems.md,
+// CX4). The real encoding/json's output is checked too, so the case stays one the model would get
+// wrong.
+func TestEncodeEscapeHTMLOff(t *testing.T) {
+	v := []*Member{{ID: 1, MemberAttrs: MemberAttrs{Name: "<a&b>"}}}
+	var buf strings.Builder
+	var err error
+	o, p := stuck.Run(func() {
+		enc := json.NewEncoder(&buf)
+		enc.SetEscapeHTML(false)
+		err = enc.Encode(v)
+	})
+	if !modelBuild {
+		if o != stuck.Returned || err != nil || !strings.Contains(buf.String(), "<a&b>") {
+			t.Errorf("real: %v %v %v %q", o, p, err, buf.String())
+		}
+		return
+	}
+	if o != stuck.Stuck {
+		t.Errorf("model: %v %v %v %q (want stuck: not modelled)", o, p, err, buf.String())
+	}
+}

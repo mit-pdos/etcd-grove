@@ -129,8 +129,8 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
         { key := k, createRev := $cr, modRev := W64 ilog.length,
           version := $vr, value := v, lease := leaseID }
         DFrac.discard DFrac.discard) $$ [$(frameH `«$r0») $(frameH `Hkey) $(frameH `Hval)]
-      as %d ⟨⟨%sc, Hkv⟩, -, -, Hd, Hdcap, %Hdlen⟩
-    · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+      as %d ⟨⟨%st, %sc, Hkv⟩, -, -, Hd, Hdcap, %Hdlen⟩
+    · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
     (try wp_auto)
     -- `if err != nil { Fatal }`: not taken (resolved by `wp_auto`)
     wp_apply (hStep trace te _ slice.nil) $$ [Htrc] as Htrc
@@ -199,7 +199,7 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
       · iapply (mvcc.changesAre_snoc ps ilog pend (.put k v leaseID) «$r0_ptr» _ Hps hkvm') $$ [Hkvs Hkv]
         iframe Hkvs
         iunfold mvcc.kvPtrIs
-        iexists key, _, _, sc
+        iexists key, st, _, sc
         iframe Hkey
         simp only [↓reduceIte]
         iexists value

@@ -8,6 +8,36 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-05: `proto.Marshal.spec` (`KeyValue`) admits unknown fields and keeps `state'` (grpc lead 8 s8w, #81; F2)
+
+- **Spec** (trusted: the axiom `proto.Marshal.wp_proof`). `proto.Marshal.spec`
+  (`Spec/google_golang_org/protobuf/proto/Marshal.lean`). SpecPlan: `Proto.Marshal.spec` is content-based (`msgAt`,
+  `encodes`), the unknown fields part of the content; the fix moves no further from it.
+- **Defect.** The precondition admits any `x.unknownFields'` while the post claims the bytes `kvEncode kv` (and the
+  length bound); the post keeps `state'` unchanged.
+- **Evidence.** protobuf-go v1.36.12 `internal/impl/encode.go`, `marshalAppendPointer`: the unknown bytes are appended
+  after the known fields; the generated `(*KeyValue).ProtoReflect` stores the message info into an unset `state`
+  (every fresh literal). Unreachable: both callers (`storeTxnWrite.put`, `.delete`) marshal fresh literals.
+  `notes/axiom-review/warn-request-size-frame.md`, F2; `notes/audit.md`'s row (suspect since phase A).
+- **Change (before → after).** Pre: `⌜… ∧ x.Lease' = kv.lease⌝` → `⌜… ∧ x.Lease' = kv.lease ∧ x.unknownFields' =
+  slice.nil⌝`. Post: `∃ sc, p ↦ {x with sizeCache' := sc}` → `∃ st sc, p ↦ {x with state' := st, sizeCache' := sc}`.
+  The two callers discharge the premise by `rfl` and re-pack `mvcc.kvPtrIs` (which quantifies `st`).
+- **Decision.** coordinator-E, #81 7429556514 (the brief of grpc lead 8's s8w).
+
+## 2026-12-05: `txn.WarnOfExpensiveRequest.spec`/`WarnOfFailedRequest.spec` take no resource for the reply that `proto.Size` writes (grpc lead 8 s8w, #81; F1) — recorded, not changed
+
+- **Spec** (trusted: the two axioms). `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean`.
+  SpecPlan: `SpecPlan/Spec/.../txn/WarnOf*.lean`, to be checked against the same defect when R-W is decided.
+- **Defect.** `proto.Size(resp)` (`txn/util.go`) stores the reply's and its sub-messages' `sizeCache` (and `state`);
+  the triples own none of them, and `dispatch`'s proofs frame whole-struct points-tos of them across
+  `WarnOfExpensiveRequest`: Compaction's `apply.cmpRespOk` (`rp ↦ cv`, `cv.Header' ↦ hv`) and Authenticate's
+  `apply.authnOut` (`rp ↦ v`). False as stated.
+- **Evidence.** `notes/axiom-review/warn-request-size-frame.md`, F1 (protobuf-go `sizePointerSlow`; the caller table).
+- **Change (proposed, not made).** Pre and post gain `txn.warnRespRt resp`: nil, a typed nil, or the runtime cells of
+  every message reachable from the reply (under route R-W: the persistent `pbMsg` witness). Blocked: the persisted
+  replies (Put/DeleteRange/Range/Txn, LeaseGrant/Revoke, the admin replies) and Authenticate's header drop the cells at
+  allocation (`newHeader`'s `hdrFields`, the reply literals), so `dispatch` cannot give them without R-W's D1-D9.
+- **Decision.** Pending: with route R-W (coordinator-E, #81).
 ## 2026-12-05: the interim dist axiom `Txn_CommitOn_dist.spec` has no depth premise, unlike its in-process source `client_txn_on` (#81, option (1); grpc-s8t)
 
 - **Spec** (trusted: the interim axiom `Txn_CommitOn_dist.wp_proof`). `Txn_CommitOn_dist.spec`
@@ -16117,6 +16147,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the old precondition. The proof goes through `UnsafeDetectSchemaVersion.spec` unchanged, over a ghost view of the
   last value read (`metaReaderAny_view`, proof-internal).
 - **Decision.** OK: coordinator-E, #85 7426660907 ("DetectSchemaVersion.spec's weakening go[es] ahead"), 2026-12-04.
+## 2026-12-05 — the encoding/json model's `Encoder.Encode` is stuck with HTML escaping off (#85, CX4; worker-b57933be)
+
+- **Spec** (trusted text: the model `models/encoding/json/v2_stream.go`, `Encoder.Encode` and the `Encoder`'s doc
+  comment; and `encOkModel`, `Proof/encoding/json/EncoderModel.lean`).
+- **Defect.** The model's `Encode` ignored `SetEscapeHTML(false)`: every route (the generated methods, the codec)
+  escapes `<`, `>`, `&` in strings, where Go then writes them as they are. The `Encoder`'s doc comment said the
+  setting changes nothing the codec writes, which is false of the generated methods' strings.
+- **Evidence.** `notes/axiom-review/json-marshal-elems.md`, CX4 (measured: `Encode([]*Str{{S:"<a&b>"}})` after
+  `SetEscapeHTML(false)`, real unescaped, the model escaped). No translated program calls `SetEscapeHTML`. Test:
+  `models/internal/jsonpkgtest`'s `TestEncodeEscapeHTMLOff` (real: unescaped; the model: stuck).
+- **Change (before → after).** `Encode` after a successful marshal: before, the bytes are written; after,
+  `if !enc.escapeHTML { stuck() }` first (the model claims less: an unfaithful path becomes not modelled).
+  `encOkModel` gains `e.escapeHTML' = true` (what `NewEncoder` builds), so `NewEncoder`'s, `Encode_conn`'s and
+  `Encode_resp`'s proofs are unchanged in statement. The stream test's encoder no longer turns escaping off.
+- **Decision.** coordinator-E, #85 7428732763 (OK: a trusted-model change that makes the model claim less),
+  2026-12-05.
 
 ## 2026-12-05 — `etcdstart.memberUpL`/`memberUpLK`/`memberUpOnL` hold the gRPC run pool, built at `Start` (#85 S3, h30; decided, coordinator-E #85 7429684748)
 
