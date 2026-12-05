@@ -62,7 +62,11 @@ the callers that realize their slots over the backend (3c's lessor, 3d's auth st
   writable in the session, `writable γ F (scopeFp sc)`):
   - `UnsafePut`: `batchTxBuffered.UnsafePut.spec`: `beCur γ G C` with the key cell in `G`,
     `writable γ F (Fp.key …)` (from the scope's by `beNoVis_mono` or inclusion), the entry bound
-    from `putFits` (`k.length + v.length ≤ bboltEntryMax`), `Sess.fresh` only for a safe-range
+    `k.length + v.length ≤ bboltEntryMax`: **open** since 2026-12-04 (#89, `notes/specs-only/ledger.md`):
+    `txWr`'s put takes only `keyFits`, as the code allows (an oversized entry is `lg.Fatal`); this row
+    needs 4a's puts (`batchTx.unsafePut` and its callers) and 4c's `Bucket.Put` restated as the real
+    tree's (`Spec/`: bbolt's fork refuses an entry above `maxEntrySize = 2^31 - 17`, the backend's put
+    returns only within it), `Sess.fresh` only for a safe-range
     bucket (only `key`: excluded). `viewOk` moves with `C.put` (the bucket's names are distinct).
   - `UnsafeDelete`: `batchTxBuffered.UnsafeDelete.spec`: a non-safe-range bucket needs no
     `beDelHeld` (`key` excluded: the schema never deletes from it).
