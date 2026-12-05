@@ -35,6 +35,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Store
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WatchWkKV
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Orch
 public import Perennial.Ghost.Token
 public import Perennial.Ghost.MonoList
 public import Perennial.Ghost.GhostMap
@@ -312,7 +313,7 @@ structure HSt where
 
 end masks
 
-section defs
+section model
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -337,7 +338,9 @@ instance putFact_persistent (γkm : client.KMNames) (x : Input) (y : Output) :
 
 include sem in
 /-- **The cache workload's model** (`linkvtxnS`'s model and representation), whose `ioOk` also gives a
-successful Put's `okFactK`. -/
+successful Put's `okFactK`. The invariant below reads only its model, so it is stated at `linkvtxnSG`
+(the same model, at the global ghost state: `linAU`/`pendLib` at `cacheS γkm` are those at `linkvtxnSG`,
+by `rfl`). -/
 def cacheS (γkm : client.KMNames) : ModelSpec GF (linkv.PSet MS MI) where
   M := MH
   rep := (linkvtxnS (GF := GF)).rep
@@ -345,14 +348,23 @@ def cacheS (γkm : client.KMNames) : ModelSpec GF (linkv.PSet MS MI) where
     putFact γkm x y)
   ioOk_pers _ _ := by infer_instance
 
-/-- lintest's linearization point for the input `x` (remote's `linAU` at the cache's model and mask). -/
-abbrev linAUH (γkm : client.KMNames) (γ : PendHNames) (x : Input) (K : GoInterface → IProp GF) :
-    IProp GF :=
-  linAU (Gg := hG.goose_globalGS) (cacheS γkm) γ.pn EappH (boxIn x) K
+end model
 
-/-- lintest's `libState` (remote's `pendLib` at the cache's model). -/
-abbrev pendLibH (γkm : client.KMNames) (γ : PendHNames) (s : linkv.PSet MS MI) : IProp GF :=
-  pendLib (Gg := hG.goose_globalGS) (cacheS γkm) γ.pn s
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- lintest's linearization point for the input `x` (remote's `linAU` at the cache's model and mask; at
+`linkvtxnSG`, whose model is `cacheS γkm`'s). -/
+abbrev linAUH (_γkm : client.KMNames) (γ : PendHNames) (x : Input) (K : GoInterface → IProp GF) :
+    IProp GF :=
+  linAU (linkvtxnSG (GF := GF)) γ.pn EappH (boxIn x) K
+
+/-- lintest's `libState` (remote's `pendLib` at the cache's model, `linkvtxnSG`'s). -/
+abbrev pendLibH (_γkm : client.KMNames) (γ : PendHNames) (s : linkv.PSet MS MI) : IProp GF :=
+  pendLib (linkvtxnSG (GF := GF)) γ.pn s
 
 /-- **A reader's invariant's contents** (see the file header). -/
 def readerBody (γkm : client.KMNames) (γ : PendHNames) (e : RRec) (K : GoInterface → IProp GF) :
@@ -459,11 +471,11 @@ end defs
 
 /-! ## Laws -/
 
-section laws
+section lawsG
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+
+attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ### The invariant's pieces -/
 
@@ -580,6 +592,14 @@ theorem planOk_boot (γ : PendHNames) : ⊢ planOk (GF := GF) γ [[]] := by
   isplitl []
   · iapply BigSepL.bigSepL_nil.2; iempintro
   · iapply BigSepL.bigSepL_nil.2; iempintro
+
+end lawsG
+
+section laws
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
 /-- A plan extended by an attempted Put's change. -/
 theorem planOk_snoc (γ : PendHNames) (chs : List (List mvcc.Change)) (x : Input) {k v : GoString}
@@ -1253,6 +1273,14 @@ theorem pendH_log_plan (γkm : client.KMNames) (γ : PendHNames) (l : List (List
   imodintro
   iexact Hp'
 
+end laws
+
+section slotsG
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
 /-! ### The slots -/
 
 /-- The slots' tokens, made from a map with none of them. -/
@@ -1395,7 +1423,7 @@ theorem pendH_alloc (γkm : client.KMNames) (L : List (Nat × Nat)) (hL : L.Nodu
   have hch : σ0.changes = [[]] := by
     have hl : σ0.changes.length = 1 := by rw [← hb.rev]; exact hrev
     exact (hpre.eq_of_length (by rw [hl]; rfl)).symm
-  have hinit : MH.init = linkv.pInit TSo := (kvPendDec (GF := GF) isPut γkm.kv γkm.ch).init
+  have hinit : MH.init = linkv.pInit TSo := rfl
   have Hok : HOk ⟨[], MH.init, σ0, ∅, 0, []⟩ := by
     refine ⟨rfl, ?_, hg, by show kvGood (linkv.absSt σ0); rw [habs]; exact hk, hcg, hb,
       show 1 ≤ σ0.rev by omega⟩
@@ -1439,7 +1467,7 @@ theorem pendH_alloc (γkm : client.KMNames) (L : List (Nat × Nat)) (hL : L.Nodu
   · iunfold slotTok
     iexact Htoks
 
-end laws
+end slotsG
 
 end etcd_dist_client
 end EtcdGrove

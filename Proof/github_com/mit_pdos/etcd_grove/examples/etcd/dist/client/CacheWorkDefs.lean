@@ -18,8 +18,7 @@ cluster's KV `Γ.kv` (the watch workload's adapter, `WatchWorkDefs.lean`) instea
     error with `fmt.Printf`'s `%v` (`getWatchLoop`, `isEtcdKVE`'s `errStrOk`); `kv.Get.spec`'s `kvErr` gives it.
 * `wkW_eq`: the writers' plan property (`etcd_partition.wkW`, the writer wire's `kmOf`) is the cache example's
   (`etcd_watch.wkW`, which its helpers' specs name): the same definition, copied.
-* `cacheShare addrs ns`: the orchestrator's share, the watch workload's (`watchShare writersShare`): the cache
-  workload is its deployment's sole writer too, and its writers are the watch workload's.
+* The orchestrator's share `cacheShare addrs ns nops` is in `CacheShareH.lean` (kv-style, over `PendH`).
 -/
 module
 
@@ -379,20 +378,6 @@ theorem isEtcdClient_of_dist (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
   iframe #
 
 end client
-
-/-! ## The orchestrator's share (global) -/
-
-section shares
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable [GoLocalContext] [go.Semantics] [go_etcd_io.etcd.client.v3.Assumptions]
-variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [ρ : RemoteGS]
-
-/-- **The cache workload's orchestrator share** at the endpoints `addrs` and the writer machines `ns`: the
-watch workload's (`watchShare` at the writers' share `writersShare`; see the file header). -/
-abbrev cacheShare (addrs ns : List GoString) : IProp GF :=
-  watchShare (Gg := Gg) (writersShare (Gg := Gg)) addrs ns
-
-end shares
 
 end etcd_dist_client
 end EtcdGrove

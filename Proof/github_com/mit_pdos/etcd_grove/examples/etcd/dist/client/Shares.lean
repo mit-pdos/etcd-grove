@@ -11,7 +11,7 @@ the boot's), under the net extension's registry `π` and the remote library's na
   |---|---|
   | 0 `kv` | `kvOrchPre ns w.ops` (M1) |
   | 1 `watch` | `watchShare writersShare eps ns` (N10a) |
-  | 2 `cache` | `cacheShare eps ns` (F6; the same as watch's) |
+  | 2 `cache` | `cacheShare eps ns w.ops` (`client/CacheShareH.lean`; kv-style over `PendH`, #84) |
   | 3 `compact` | `compactShare eps` (F5) |
   | 4 `putget` | `putgetShare eps` (N9a) |
   | 5 `auth` | `authShare eps ns` (`client/AuthShares.lean`; F7 S14) |
@@ -42,6 +42,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvD
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WriterWire
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WatchWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheWorkDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheShareH
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CompactWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KVWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.LeaseDefs
@@ -193,7 +194,7 @@ def writerNodePre (addr : GoString) (eps : List GoString) : IProp GF :=
 def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   if w.kind = W64 0 then kvOrchPre (Gg := Gg) ns w.ops
   else if w.kind = W64 1 then watchShare (Gg := Gg) (writersShare (Gg := Gg)) eps ns
-  else if w.kind = W64 2 then cacheShare (Gg := Gg) eps ns
+  else if w.kind = W64 2 then cacheShare (Gg := Gg) eps ns w.ops
   else if w.kind = W64 3 then compactShare (Gg := Gg) eps
   else if w.kind = W64 4 then putgetShare (Gg := Gg) eps
   else if w.kind = W64 5 then authShare (Gg := Gg) eps ns
@@ -229,7 +230,8 @@ theorem wlShare_watch (h : w.kind = W64 1) :
     wlShare (Gg := Gg) w eps ns = watchShare (Gg := Gg) (writersShare (Gg := Gg)) eps ns := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_pos h]
 
-theorem wlShare_cache (h : w.kind = W64 2) : wlShare (Gg := Gg) w eps ns = cacheShare (Gg := Gg) eps ns := by
+theorem wlShare_cache (h : w.kind = W64 2) :
+    wlShare (Gg := Gg) w eps ns = cacheShare (Gg := Gg) eps ns w.ops := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
 theorem wlShare_compact (h : w.kind = W64 3) : wlShare (Gg := Gg) w eps ns = compactShare (Gg := Gg) eps := by
