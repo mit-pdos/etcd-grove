@@ -28,8 +28,8 @@ theorem Cache.serverRevision.wp_proof
     (wp_WithLimit : WithLimit.spec (GF := GF) (hG := hG))
     (wp_WithCountOnly : WithCountOnly.spec (GF := GF) (hG := hG)) :
     Cache.serverRevision.spec (GF := GF) (hG := hG) := by
-  intro c cf γr γd cap ctx s
-  wp_start as ⟨Hlt, #Hc, #Hctx, #HoC⟩
+  intro c cf γr γd cap ctx s r1
+  wp_start as ⟨Hlt, #Hc, #Hctx, #HoC, #Hr1⟩
   ihave #Hcl : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   unfold isCacheFields
@@ -65,11 +65,11 @@ theorem Cache.serverRevision.wp_proof
     · simp at Hf
   iunfold isEtcdKVE at HisKV
   ihave #HG := HisKV $$ %ctx %s %(if cf.pfx = [] then (go!"/" : GoString) else cf.pfx) %optsSl
-    %([withLimitM (W64 1), withCountOnlyM] : List (OpFull → OpFull)) %(W64 0)
+    %([withLimitM (W64 1), withCountOnlyM] : List (OpFull → OpFull)) %r1
   wp_apply HG $$ [Hlt] as %resp %err ⟨Hlt, #Hres, #HeS⟩
   · iframe Hlt Hctx HoC Hopts
     isplitr
-    · iapply etcdReached_zero
+    · iexact Hr1
     ipureintro
     refine ⟨?_, rfl, (by simp [OpFull.getExact, op_simps] <;> (try split) <;> (try simp) <;> (try decide) <;> (try word)),
       (by simp [op_simps] <;> (try split) <;> (try simp)), (by simp [op_simps] <;> (try split) <;> (try simp) <;> (try decide)),
@@ -77,7 +77,7 @@ theorem Cache.serverRevision.wp_proof
     rintro ⟨h, -⟩
     cases h
   iunfold kvGetResultC at Hres
-  icases Hres with (%Herr | ⟨%Herr, %r, #Hrev, -, -, #Hhs, -, -⟩)
+  icases Hres with (%Herr | ⟨%Herr, %r, #Hrev, -, -, #Hhs, %Hlo, -⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, err = GoInterface.ok e := by
       cases err with
       | nil => exact absurd rfl Herr
@@ -96,7 +96,9 @@ theorem Cache.serverRevision.wp_proof
     ileft
     isplitr
     · ipureintro; rfl
-    iexact Hhs
+    iframe Hhs
+    ipureintro
+    exact Hlo.1 (by simp [op_simps] <;> (try split) <;> (try simp) <;> (try decide))
 
 end proof
 
