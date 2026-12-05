@@ -1555,6 +1555,20 @@ def grantRespIs (E : AEnv GF) (r : Loc) (g : LeaseGrantModel) : IProp GF :=
     (∃ log : mvcc.Log, grantHdr E log (structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" r)) ∗
     pbMsg etcdserverpb.LeaseGrantResponse r [])
 
+/-- **A refused grant's `*pb.LeaseGrantResponse` `r`** (#81 R-W D7 extended, 2026-12-05, ledger of that
+date; F1): `nil` (a layer's rejection: `return nil, err`), or the backend's reply on the lessor's error, a
+fresh `&pb.LeaseGrantResponse{}` (`backend.go`: `Header` nil), or with `ErrNoSpace` the backend's complete
+reply (`quota.go`: its header `grantHdr`'s); its `ID`, `TTL`, `Error` read-only and its hidden cells in
+protobuf's invariant (`pbMsg`), which `dispatch`'s deferred `proto.Size` sizes and writes. -/
+def grantErrRespIs (E : AEnv GF) (r : Loc) : IProp GF :=
+  iprop(⌜r = null⌝ ∨ ⌜r ≠ null⌝ ∗
+    (∃ i : w64, structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" r ↦□ i) ∗
+    (∃ t : w64, structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" r ↦□ t) ∗
+    (∃ e : GoString, structFieldRef etcdserverpb.LeaseGrantResponse go!"Error" r ↦□ e) ∗
+    (structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" r ↦□ (null : Loc) ∨
+      ∃ log : mvcc.Log, grantHdr E log (structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" r)) ∗
+    pbMsg etcdserverpb.LeaseGrantResponse r [])
+
 /-- **A grant's answer** (2.6, the `authnAnsM` pattern beside `dispatchAnswer`, Q2): for a grant
 `g`, the response a `*pb.LeaseGrantResponse`; without error, its fields (`grantRespIs`) and the
 lease live in the lessor's history from some index (`leaseLiveFrom`; the lease-expiry plan's X2,
@@ -1562,7 +1576,8 @@ lease live in the lessor's history from some index (`leaseLiveFrom`; the lease-e
 law gives it back at `mono`), and (the lease-expiry plan's S2–S4, Q-S8, 2026-11-05) the lease's
 request, the request's TTL (`lease.leaseReqIs`); `True` for a request with no grant. (Review r1
 F12, 2026-11-05: until then also the lease's read-only `ttl` field at least the request's TTL,
-E3/R5, which no consumer reads since `leaseReqIs`.) -/
+E3/R5, which no consumer reads since `leaseReqIs`.) (#81 R-W D7 extended, 2026-12-05) With an error,
+the reply as `grantErrRespIs`. -/
 def grantAnswer (E : AEnv GF) (rq : IRRModel) (resp err : GoInterface) : IProp GF :=
   match rq.leaseGrant with
   | some g => iprop(∃ r : Loc,
@@ -1570,7 +1585,7 @@ def grantAnswer (E : AEnv GF) (rq : IRRModel) (resp err : GoInterface) : IProp G
       ((⌜err = GoInterface.nil⌝ ∗ grantRespIs E r g ∗
           ∃ (i : Nat) (l : Loc), lease.leaseLiveFrom (mvccLeases E.γ) i g.id l ∗
             lease.leaseReqIs (mvccLeases E.γ) g.id g.ttl) ∨
-        ⌜err ≠ GoInterface.nil⌝))
+        (⌜err ≠ GoInterface.nil⌝ ∗ grantErrRespIs E r)))
   | none => iprop(True)
 
 /-- **A revocation's `*pb.LeaseRevokeResponse` `r`** (the lease-expiry plan's X6, 2026-11-04,
@@ -1583,24 +1598,29 @@ def revokeRespIs (E : AEnv GF) (r : Loc) : IProp GF :=
 
 /-- **A revocation's answer** (X6, the user's (a): the lease-grant plan's 2.6 mirrored): for a
 revocation, the response a `*pb.LeaseRevokeResponse`; without error, its header (`revokeRespIs`);
+(#81 R-W D7 extended, 2026-12-05, ledger of that date; F1) with an error, `nil` (a layer's rejection) or
+the same (the backend's reply on `ErrLeaseNotFound`, `backend.go`: `newHeader()` in both arms);
 `True` for a request with no revocation. -/
 def revokeAnswer (E : AEnv GF) (rq : IRRModel) (resp err : GoInterface) : IProp GF :=
   match rq.leaseRevoke with
   | some _ => iprop(∃ r : Loc,
       ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseRevokeResponse.ty) #r⌝ ∗
-      ((⌜err = GoInterface.nil⌝ ∗ revokeRespIs E r) ∨ ⌜err ≠ GoInterface.nil⌝))
+      ((⌜err = GoInterface.nil⌝ ∗ revokeRespIs E r) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ (⌜r = null⌝ ∨ revokeRespIs E r))))
   | none => iprop(True)
 
-/-- A revocation's answer with an error: nothing but the response's type. -/
+/-- A revocation's answer with an error and no response (a layer's rejection). -/
 theorem revokeAnswer_err (E : AEnv GF) (rq : IRRModel) (resp : Loc) (err : GoInterface)
-    (h : err ≠ GoInterface.nil) :
+    (h : err ≠ GoInterface.nil) (hr : resp = null := by rfl) :
     ⊢ revokeAnswer (GF := GF) E rq
       (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseRevokeResponse.ty) #resp) err := by
   unfold revokeAnswer
   split
   · iintro; iexists resp; isplitr
     · ipureintro; rfl
-    iright; ipureintro; exact h
+    iright; isplitr
+    · ipureintro; exact h
+    ileft; ipureintro; exact hr
   · iintro; itrivial
 
 /-- The result of `authApplierV3.Apply`'s admin check failing: a fresh `&Result{Err: err}`, the

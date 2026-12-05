@@ -186,6 +186,81 @@ theorem apply.revokeRespIs_lent (E : apply.AEnv GF) (r : Loc) :
     iexists log
     iapply Hback $$ Hh
 
+/-- **A refused grant's non-nil reply, lent** (`apply.grantErrRespIs` as `leaseGrantRespLent`; #81 R-W D7
+extended, 2026-12-05), with the way back: the backend's literal (header nil) or a complete reply. -/
+theorem apply.grantErrRespIs_lent (E : apply.AEnv GF) (r : Loc) (hr : r ≠ null) :
+    apply.grantErrRespIs (GF := GF) E r ⊢ ∃ c : LeaseGrantRespC,
+      leaseGrantRespLent r (DFrac.own 1) DFrac.discard c ∗
+      (leaseGrantRespLent r (DFrac.own 1) DFrac.discard c -∗ apply.grantErrRespIs E r) := by
+  iintro H0
+  iunfold apply.grantErrRespIs at H0
+  icases H0 with (%Hn | ⟨%Hn, ⟨%i, #HI⟩, ⟨%t, #HT⟩, ⟨%e, #HE⟩, Hh, #Hp⟩)
+  · exact absurd Hn hr
+  icases Hh with (#HH | ⟨%log, Hg⟩)
+  · iexists ⟨none, i, t, e, []⟩
+    isplitl []
+    · iunfold leaseGrantRespLent
+      iunfold leaseGrantRespSubsLent
+      isplitr
+      · ipureintro; exact Hn
+      isplitl []
+      · iexists (null : Loc)
+        iframe HH HI HT HE
+        simp only [optHdrLent]
+        ipureintro; first | rfl | trivial
+      isplitr
+      · iexact Hp
+      · ipureintro; exact ufWire_nil _
+    · iintro -
+      iunfold apply.grantErrRespIs
+      iright
+      isplitr
+      · ipureintro; exact Hn
+      isplitr
+      · iexists i; iexact HI
+      isplitr
+      · iexists t; iexact HT
+      isplitr
+      · iexists e; iexact HE
+      iframe Hp
+      ileft; iexact HH
+  · icases apply.grantHdr_lent E log _ $$ Hg with ⟨%h, %hc, #HH, Hl, Hback⟩
+    iexists ⟨some hc, i, t, e, []⟩
+    isplitl [Hl]
+    · iunfold leaseGrantRespLent
+      iunfold leaseGrantRespSubsLent
+      isplitr
+      · ipureintro; exact Hn
+      isplitl
+      · iexists h
+        iframe HH HI HT HE
+        simp only [optHdrLent]
+        iexact Hl
+      isplitr
+      · iexact Hp
+      · ipureintro; exact ufWire_nil _
+    · iintro Hl
+      iunfold leaseGrantRespLent at Hl
+      iunfold leaseGrantRespSubsLent at Hl
+      icases Hl with ⟨-, ⟨%ph, #HH', -, -, -, Hh⟩, -, -⟩
+      ihave %e' := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH'
+      subst e'
+      simp only [optHdrLent]
+      iunfold apply.grantErrRespIs
+      iright
+      isplitr
+      · ipureintro; exact Hn
+      isplitr
+      · iexists i; iexact HI
+      isplitr
+      · iexists t; iexact HT
+      isplitr
+      · iexists e; iexact HE
+      iframe Hp
+      iright
+      iexists log
+      iapply Hback $$ Hh
+
 end lemmas
 
 end EtcdGrove

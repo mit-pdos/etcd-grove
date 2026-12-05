@@ -16804,3 +16804,46 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   wait registry's `resultΨ`), in their preconditions, with the polarities stated there; the backend spec's post reaches
   no axiom. No new axiom reached.
 - **Decision.** OK: coordinator-E, #81 7434352830 ((b): D9 extends to `AuthStatus`, the twelfth admitted kind), 2026-12-05.
+
+## 2026-12-05 — R-W D7 extended to the lease grant's and revocation's error replies (`apply.grantAnswer`, `apply.revokeAnswer`, new `apply.grantErrRespIs`) (#81 route R-W, helper s8r10 of grpc lead 10; decided, coordinator-E #81 7434714421 (c))
+
+- **Spec.** Definitions in `Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Chain.lean`: `grantAnswer` and
+  `revokeAnswer` (in `grantPost`, `revokeResAfter`, the chain's `LeaseGrant`/`LeaseRevoke` triples of `applierTriples`,
+  and through `grantRes`/`revokeAnsR` in `dispatch`'s post and the wait registry's `resultΨ`), their error arms; new
+  `grantErrRespIs` (the refused grant's reply). The specs whose posts name them, text unchanged: the backend's, the quota
+  layer's, the capped, corrupt and auth appliers' `LeaseGrant`/`LeaseRevoke`. `revokeOutcomeIs` is **not** changed: it
+  stands beside `revokeAnswer` in the same triple's post, and the reply's header ids are owned (`grantHdr`'s
+  `respHdrOwn`), so its witnesses can be in one of the two only; `dispatch` holds `revokeAnsR`. SpecPlan: no counterpart.
+- **Defect.** F1 (`notes/axiom-review/warn-request-size-frame.md`), found by s8r9 while designing the Warn commit
+  (`/shared/tmp/zeldovich-proving-3/grpc/s8r9/STOP-GRANT-REVOKE-ERR.md`): the backend's `LeaseGrant` on the lessor's error
+  and `LeaseRevoke` on `ErrLeaseNotFound` return a **non-nil** reply with the error, which `dispatch`'s deferred
+  `WarnOfExpensiveRequest`/`WarnOfFailedRequest` size (`proto.Size` on any non-nil pointer, error or not); the error arms
+  carried only `⌜err ≠ nil⌝`, so `dispatch` could supply neither `l = null` nor a `Size` triple to the true Warn spec.
+- **Evidence.** Go (etcd pin, `server/etcdserver/apply/`): `backend.go:83-92` (`LeaseGrant`: `resp :=
+  &pb.LeaseGrantResponse{}`, returned with the lessor's error: `Header` nil, `ID`/`TTL` 0); `backend.go:94-97`
+  (`LeaseRevoke`: `&pb.LeaseRevokeResponse{Header: a.newHeader()}, err` in both arms); `quota.go:54-61` (`ErrNoSpace` on
+  the backend's complete reply; excluded in the proofs by the quota's `Available` triple at a grant, kept in the
+  definition as Go has it); `uber_applier.go:94-103` (the deferred loggers size `ar.Resp` whatever `ar.Err`);
+  `capped.go:44`, `corrupt.go:49-55`, `auth.go:191-195` return `nil, err`. After `dispatch` nothing writes an error
+  reply: `EtcdServer.LeaseGrant`/`LeaseRevoke` and the v3rpc lease handlers return `nil, err` on an error.
+- **Change.**
+  - New `grantErrRespIs E r`: `⌜r = null⌝ ∨ ⌜r ≠ null⌝ ∗ (∃ i, r.ID ↦□ i) ∗ (∃ t, r.TTL ↦□ t) ∗ (∃ e, r.Error ↦□ e) ∗
+    (r.Header ↦□ null ∨ ∃ log, grantHdr E log r.Header) ∗ pbMsg LeaseGrantResponse r []`.
+  - `grantAnswer E rq resp err`, `some g` arm: before `∃ r, ⌜resp = *LeaseGrantResponse r⌝ ∗ ((⌜err = nil⌝ ∗ grantRespIs
+    E r g ∗ …) ∨ ⌜err ≠ nil⌝)`; after `… ∨ (⌜err ≠ nil⌝ ∗ grantErrRespIs E r))`.
+  - `revokeAnswer E rq resp err`, `some _` arm: before `∃ r, ⌜resp = *LeaseRevokeResponse r⌝ ∗ ((⌜err = nil⌝ ∗
+    revokeRespIs E r) ∨ ⌜err ≠ nil⌝)`; after `… ∨ (⌜err ≠ nil⌝ ∗ (⌜r = null⌝ ∨ revokeRespIs E r)))`.
+  - Lemma `revokeAnswer_err`: gains the premise `resp = null` (an autoParam; its three users pass `null`).
+  The producers: the backend's `LeaseGrant` error arm runs `pbMsg_alloc` on the literal and persists its four fields;
+  the backend's `LeaseRevoke` error arm keeps `newHeader`'s post (as the success arm) and builds `revokeRespIs`; the
+  rejecting layers give `r = null`. The consumers (`EtcdServer.LeaseGrant`/`LeaseRevoke`, `ApplyCmpArm`) drop the new
+  conjunct. Stronger answers (more knowledge in the error arm); weaker only in a producer's caller no longer framing the
+  error reply's cells, which no proof did.
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s8r10/reach-task1.txt`): `grantAnswer`, `revokeAnswer` and `grantErrRespIs`
+  reach exactly the seven axioms of the correction entry above, in their preconditions: through the wait registry's
+  `resultΨ` (`grantArM`/`revokeArM`: `EtcdServer.monitorClusterVersions.wp_proof`, `EtcdServer.monitorStorageVersion.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_noRefusal`, and also `rangeStream`, `leaseTimeToLive`, `Serve_dist`;
+  under `inv`, both polarities) and, for `revokeAnswer`, `srvUberOn` (`uberKVC`'s post, `revokeAnsRA`: a negative place,
+  the axioms claim less). No new axiom reached.
+- **Decision.** OK: coordinator-E, #81 7434714421 ((c): D7 extends to the lease grant/revoke error arms), 2026-12-05.

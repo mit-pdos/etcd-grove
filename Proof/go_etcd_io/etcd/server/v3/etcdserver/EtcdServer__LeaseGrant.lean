@@ -263,7 +263,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
       iunfold apply.grantAnswer at Hans
       rw [hlg']
       icases Hans with ⟨%r', %Hresp, Hans⟩
-      icases Hans with (⟨-, Hri, %gi, #Hgr⟩ | %Hne)
+      icases Hans with (⟨-, Hri, %gi, #Hgr⟩ | ⟨%Hne, -⟩)
       rotate_left
       · exact absurd rfl Hne
       subst Hresp
@@ -347,7 +347,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
       iunfold apply.grantAnswer at Hans
       rw [hlg']
       icases Hans with ⟨%r', %Hresp, Hans⟩
-      icases Hans with (⟨-, Hri, %gi, #Hgr⟩ | %Hne)
+      icases Hans with (⟨-, Hri, %gi, #Hgr⟩ | ⟨%Hne, -⟩)
       rotate_left
       · exact absurd rfl Hne
       subst Hresp
