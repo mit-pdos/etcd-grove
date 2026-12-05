@@ -333,11 +333,14 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
   -- and the backend data `Dn`; no witness `SrvKN` here, which would name a WAL handle the image does not have).
   -- No WAL area keep (the image's WAL files are `NewServer`'s: `walFilesC` holds no `walInv`), no backend keep or
   -- spine (the image has neither `Kbc k` nor the geometry `srvKNOk` names): those come in with raft's, at
-  -- `.restart true _`; a crash before then restarts from the image (B4).
+  -- `.restart true _`; a crash before then restarts from the image (B4). (B4R-10) While the backend is closed
+  -- (`o = false`), two later credits, which the backend's open hands to its open row (`bkRecAt_crash`'s, which the
+  -- open's atomic commit cannot make: the allocation supplies them; `crashK.srvKeepRF`'s closed arm).
   | .restart false o => iprop(∃ (ρo : ReqNames) (γm γd' : GName) (Dn : backend.Data),
       ⌜γ.snapLoc id = some γd' ∧ srvKeyAt kr (.restart false o) ρo γm Dn⌝ ∗
       raftState γ.cl id Sr ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
-      snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)))
+      snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+      (if o then True else £ 1 ∗ £ 1))
   | .stopped => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr .stopped k⌝ ∗
       srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗ srvSnapKeepK k dd ∗
       osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kbc k)

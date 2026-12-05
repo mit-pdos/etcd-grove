@@ -238,14 +238,14 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     wp_apply (server.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
     · iframe
     wp_bind (deploymentLit d)
-    -- (P4-21) the literal's four later credits, for the generation slot's opening at `NewServer`
+    -- (P4-21, B4R-10) the literal's six later credits, for the generation slot's opening at `NewServer`
     iapply wp_deploymentLit_lc
     iintro %v #Hrepr Hlc4
     -- what `MainLogger`'s run takes of the generation: its address facts, the cluster's facts, the generation slot
     let Rg : IProp etcdDistGF := iprop(memberDistFacts (GF := etcdDistGF) c d boot i ∗
       memberCrash.memberClusterFacts (GF := etcdDistGF) (memberClD c d boot) ∗
       memberCrash.memberGenSlot (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc γh γb
-        ⟨fl, lctx, ev, nh, gs, th, cr⟩ ∗ token (GF := etcdDistGF) γb ∗ £ 4)
+        ⟨fl, lctx, ev, nh, gs, th, cr⟩ ∗ token (GF := etcdDistGF) γb ∗ £ 6)
     -- P4's remaining goal (P4-17): `MainLogger(cv, lg)` at a well-formed deployment from `Rg` (P4-12's plan:
     -- `MainLogger.wp_runC true γl` at a fresh `γl`, the `NewServer` step `nsStepC` through the generation slot)
     have hML : ∀ (lg : Loc) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config), d.WellFormed →
@@ -314,7 +314,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
         iunfold memberCrash.memberGenSlot at Hslot'
         iinv Hslot' with Hs Hclose
         icases Hs with (Hg | ⟨-, Htkb2, -⟩ | ⟨Hcr, -⟩)
-        · icases (lc_split (n := 3) (m := 1)).1 $$ Hlc4 with ⟨Hlc3, Hl1⟩
+        · icases (lc_split (n := 5) (m := 1)).1 $$ Hlc4 with ⟨Hlc3, Hl1⟩
           imod lc_fupd_elim_later (E := ⊤ \ ↑memberCrash.memberGenN) $$ Hl1 Hg with Hg
           imod (hboot ⟨fl, lctx, ev, nh, gs, th, cr⟩ Hcok) $$ Hmarsh Hg with Hb
           -- P4's remaining goal (P4-21): per arm of P3's boot, the keep slot (first start: `srvKeepFirst_alloc`
@@ -326,7 +326,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             iunfold etcdstart.memberBoot at Hmb
             icases Hmb with ⟨%Hρb, %Hnsn, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
               Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-            icases (lc_split (n := 2) (m := 1)).1 $$ Hlc3 with ⟨Hlc2, Hl1⟩
+            icases (lc_split (n := 2) (m := 3)).1 $$ Hlc3 with ⟨Hlc2, Hlr⟩
+            icases (lc_split (n := 2) (m := 1)).1 $$ Hlr with ⟨-, Hl1⟩
             imod (srvKeepFirst_alloc (memberCfgD d i) { (memberClD c d boot).γ with reg := r } (memberIdD d i) γd
               (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, ev, nh, gs, th, cr⟩)
               (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, ev, nh, gs, th, cr⟩)
@@ -693,7 +694,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             icases Himg with ⟨%S, %σ, %ix, %A, %D, %mb, %Mi, Himg⟩
             imod srvCrashImage_splitK _ ρo (memberIdD d i) _ S σ ix A D mb Mi (⊤ \ ↑memberCrash.memberGenN) $$ Himg
               with ⟨%γm, %γd', %x, %Hsl, Hrest, Hva, Hrs, Hct, Hsk⟩
-            icases (lc_split (n := 2) (m := 1)).1 $$ Hlc3 with ⟨Hlc2, Hl1⟩
+            icases (lc_split (n := 4) (m := 1)).1 $$ Hlc3 with ⟨Hlc2, Hl1⟩
             imod (srvKeepRestart_alloc { (memberClD c d boot).γ with reg := r } (memberIdD d i)
               (memberCfgD d i).DataDir' γd' S
               (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, ev, nh, gs, th, cr⟩)

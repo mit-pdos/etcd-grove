@@ -433,27 +433,30 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
   iexists γph, γt
   iframe Hinv Hph Htk
 
-/-- **A restart's slot** (P4-5; P4-6: what the image gives directly): with two later credits, raft's state `S`, the
+/-- **A restart's slot** (P4-5; P4-6: what the image gives directly): with four later credits (two for the slot's
+invariant, two for the closed backend's row, B4R-10), raft's state `S`, the
 vacancy's crash token and the snapshot directory's keep at the member's snapshot names `γd'` and a removal counter
 `γm` the key holds of (`srvKeyAt`), the slot at `.restart false false`. -/
 theorem srvKeepRestart_alloc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (S : RaftState)
     (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (ρo : ReqNames) (γm γd' : GName) (Dn : backend.Data)
     (x : CrashNames) (E : CoPset)
     (hsl : γ.snapLoc id = some γd') (hkr : srvKeyAt kr (.restart false false) ρo γm Dn) :
-    £ 2 ∗ raftState γ.cl id S ∗ nodeCrashTok γ.cl id x ∗
+    £ 4 ∗ raftState γ.cl id S ∗ nodeCrashTok γ.cl id x ∗
       snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))
       ⊢ |={E}=>
       ∃ γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd S Kb Kbc kr γph γt
           hG.goose_localGS ∗
         srvKeepPh γph (1 : Qp).half (.restart false false) ∗ token (GF := GF) γt := by
-  iintro ⟨Hlc, Hrs, Hct, Hsn⟩
+  iintro ⟨Hlc4, Hrs, Hct, Hsn⟩
+  icases (lc_split (n := 2) (m := 2)).1 $$ Hlc4 with ⟨Hlc, Hlb⟩
+  icases (lc_split (n := 1) (m := 1)).1 $$ Hlb with ⟨Hb1, Hb2⟩
   imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd S Kb Kbc kr
-    hG.goose_localGS (.restart false false) E $$ Hlc [Hrs Hct Hsn] with ⟨%γph, %γt, Hinv, Hph, Htk⟩
-  · simp only [srvKeepAt]
+    hG.goose_localGS (.restart false false) E $$ Hlc [Hrs Hct Hsn Hb1 Hb2] with ⟨%γph, %γt, Hinv, Hph, Htk⟩
+  · simp only [srvKeepAt, Bool.false_eq_true, ite_false]
     iexists ρo, γm, γd', Dn
     isplitr
     · ipureintro; exact ⟨hsl, hkr⟩
-    iframe Hsn Hrs
+    iframe Hsn Hrs Hb1 Hb2
     iexists x; iexact Hct
   imodintro
   iexists γph, γt
