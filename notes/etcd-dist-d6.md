@@ -4671,3 +4671,20 @@ So (B′)'s total grows from 1400-2900 to about 2200-4500.
   2. Then implement mvcc's side: `AbsNames.wo`, the token in `writerL`, `writeCb` and the bump callback, and
      `mvccWOpen_excl.law`.
   3. Then the clients, in the order of the ledger's list.
+- **Gates at `728145b60d`** (VM): the full build passed (73915 jobs, exit 0); `tier-check`, `bounds-check` and
+  `tcb-report --check` passed (309 axioms, 0 sorries, 62 opaques: unchanged).
+- **Reach scan** (fresh, all 10196 roots; scratch collection `roots .`, `axioms ^$`, `nomention` of the changed and the
+  proposed names):
+  - no axiom mentions `mvccImage_commitE.law` or `lateW_regd`, the names that changed;
+  - `mvccW` (unchanged) is mentioned by `monitorStorageVersion`, the four `bootstrap.wp_proof*` and
+    `NewPeerHandler_dist`/`Serve_dist`;
+  - (T)'s targets: `mvccDeleter`, `auBegin` and `auEnd` are mentioned by `EtcdServer.leaseTimeToLive.wp_proof`,
+    `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof` and `etcd_dist.Serve_dist.wp_proof`.
+    They come in through the server's invariants in those axioms' preconditions (`InvApplier.lean:970`,
+    `InvStart.lean:242`, `InvBuild.lean:327` hold `mvccDeleter rd γ`; `apply/Contracts.lean:380` the lease revoke's
+    `auBegin … (auEnd …)`).
+  - Polarity of (T) there: pre, inside invariants. The deleter's triple only gets stronger (a ticket more in `β`), and
+    `auEnd` asks for more (the ticket in `α`). Under `inv` neither direction is monotone, so (T) needs coordinator-E's
+    sign-off for these four axioms;
+  - no axiom mentions `KV.Write.contract`, `Txn.End.contract`, `isKV`, `isTxn`, `mvccTxn_leaseDelete.law` or txn's
+    vocabulary.
