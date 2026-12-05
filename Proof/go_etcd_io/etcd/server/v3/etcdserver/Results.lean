@@ -1146,7 +1146,7 @@ into `Meta`), by Löb induction. For backend parameters whose hook's own keys ar
 index's (`ciKeys`) and that let the hook save the `confState` (`hooksParams`: `Meta` a hook's
 bucket, its `confState` key not a hook's own key, `hookMax ≥ 3`). Its trust base adds
 `schema.MustUnsafeSaveConfStateToBackend` (its `json.Marshal`) to the consistent index's. -/
-theorem backend_server_hooks (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames)
+theorem backend_server_hooks [HasExt reflectExt] (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames)
     (P : backend.BParams) (W : IProp GF) (b bh lgh : Loc) (hP : ciKeys P)
     (hH : storage.hooksParams P) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗

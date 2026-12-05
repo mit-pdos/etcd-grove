@@ -10,6 +10,10 @@ plugged in (Perennial's `sync.Mutex`), restated, with `#print axioms` of each.
   `decRepModel` (`DecoderModel.lean`);
 * the per-type dispatch and the entry points: `marshalAny`, `Marshal` (`marshalVia J F v`), and
   `Unmarshal` (`unmarshalVia J F ptr`);
+* the marshal element dispatch (#85 M1, 2026-12-04): `marshalElems`, a slice of `*T` with the
+  generated `JSONModelMarshalPtr` (`MarshalElemsDefs.lean`), over Perennial's `reflect` model;
+  `marshalAny` (so `Marshal`) now takes it, hence `reflectExt`; its nesting bound `nesting` (a copy of
+  `jsoncodec.Nesting`);
 * the element dispatch (2026-12-04, `notes/json-model.md`), over Perennial's `reflect` model:
   `elemCodec`, `ptrCodec`, `validBy`, `isNull`, `unmarshalPtr`, and `unmarshalElems` where it takes
   no route (`elemsNone`) and on its pointer route (a `**T`, `Elems.lean`'s `ptrDec`), which
@@ -31,6 +35,8 @@ public import Proof.encoding.json.Codec.isSpace
 public import Proof.encoding.json.Codec.skipSpace
 public import Proof.encoding.json.Codec.valid
 public import Proof.encoding.json.Codec.validBy
+public import Proof.encoding.json.Codec.nesting
+public import Proof.encoding.json.Codec.marshalElems
 public import Proof.encoding.json.Codec.marshalAny
 public import Proof.encoding.json.Codec.Marshal
 public import Proof.encoding.json.Codec.Unmarshal
@@ -78,9 +84,16 @@ theorem valid.wp : valid.spec (GF := GF) (hG := hG) := valid.wp_proof skipSpace.
 
 theorem validBy.wp : validBy.spec (GF := GF) (hG := hG) := validBy.wp_proof skipSpace.wp
 
-theorem marshalAny.wp : marshalAny.spec (GF := GF) (hG := hG) := marshalAny.wp_proof getCodec.wp
+theorem nesting.wp : nesting.spec (GF := GF) (hG := hG) := nesting.wp_proof
 
-theorem Marshal.wp : Marshal.spec (GF := GF) (hG := hG) := Marshal.wp_proof marshalAny.wp
+theorem marshalElems.wp [HasExt reflectExt] : marshalElems.spec (GF := GF) (hG := hG) :=
+  marshalElems.wp_proof nesting.wp
+
+theorem marshalAny.wp [HasExt reflectExt] : marshalAny.spec (GF := GF) (hG := hG) :=
+  marshalAny.wp_proof getCodec.wp marshalElems.wp
+
+theorem Marshal.wp [HasExt reflectExt] : Marshal.spec (GF := GF) (hG := hG) :=
+  Marshal.wp_proof marshalAny.wp
 
 theorem elemCodec.wp [HasExt reflectExt] : elemCodec.spec (GF := GF) (hG := hG) :=
   elemCodec.wp_proof reflect.wp_New reflect.Value.wp_Interface
@@ -120,6 +133,8 @@ end Perennial
 #print axioms Perennial.encoding.json.skipSpace.wp
 #print axioms Perennial.encoding.json.validBy.wp
 #print axioms Perennial.encoding.json.valid.wp
+#print axioms Perennial.encoding.json.nesting.wp
+#print axioms Perennial.encoding.json.marshalElems.wp
 #print axioms Perennial.encoding.json.marshalAny.wp
 #print axioms Perennial.encoding.json.Marshal.wp
 #print axioms Perennial.encoding.json.elemCodec.wp
