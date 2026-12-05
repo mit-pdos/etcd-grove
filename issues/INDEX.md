@@ -4,10 +4,11 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (102)
+## Not reported (103)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
+| [bbolt: after a power loss while creating a database, a read transaction's pages are overwritten by later writes](bbolt-init-torn-meta-reader-pages-reused.md) | yes | etcd-io/bbolt#567 issue closed |
 | [bbolt: `Put` accepts a value of `MaxValueSize` bytes that `Commit` or `Get` then panics on](bbolt-max-value-size-unusable.md) | yes | etcd-io/bbolt#931 issue closed; etcd-io/bbolt#968 pr merged; etcd-io/bbolt#1044 issue closed |
 | [bbolt: a power loss after a process crash and a restart can corrupt the database](bbolt-open-unsynced-meta-kill-then-power-loss.md) | yes | etcd-io/bbolt#778 issue open; etcd-io/bbolt#701 issue closed; etcd-io/bbolt#562 issue closed |
 | [bbolt: a read transaction can return a commit that a power loss then erases](bbolt-reader-sees-unsynced-commit.md) | yes | etcd-io/bbolt#1335 issue open; etcd-io/bbolt#331 issue closed |
