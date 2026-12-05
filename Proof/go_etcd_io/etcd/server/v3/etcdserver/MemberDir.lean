@@ -240,7 +240,9 @@ specs as callees and the `bootGo` ties move into `cfgOk`): a first start's `boot
 contexts and the frame `R`; a stop's image `bootstrapRestartContract`; a crash image `specC`'s graceful contract with
 the deployment's names as `bootstrap.specCrashContract` takes them. -/
 def bootContract (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
-    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : DirState → IProp GF
+    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ds : DirState) : IProp GF :=
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  match ds with
   | .fresh ctxs => bootstrapContractF R cfg U γ id ctxs N dir
   | .stopped _ => bootstrapRestartContract cfg U γ id N dir
   | .crashed _ => iprop(bootstrapRestartContract cfg U γ id N dir ∗
