@@ -9,6 +9,38 @@ One entry per defect, newest first, in this format:
 
 ```
 ## <date>: <spec> -- <one-line defect>
+## 2026-12-05: `v3rpc.checkIntervals`, `txn.IsTxnSerializable`, `txn.rangeLimit` (and `executeRange`/`sortRangeResults` through them) -- their models describe the code before the fork's three kv fixes (#84 7445988085; fork-fixes lead)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/checkIntervals.lean` (over `v3rpc.ivCheck`/`ivFinish`,
+  `Proof/.../api/v3rpc/Defs.lean`); `Spec/.../etcdserver/txn/IsTxnSerializable.lean` (`RET #(txn.txnSerializable t)`);
+  `Spec/.../etcdserver/txn/rangeLimit.lean` (`RET #(txn.rangeLimitOf o)`, `Proof/.../txn/RangeModel.lean`), which
+  `executeRange` (`srvPre`, `srvCount`) and `cutEarly` are written over. The spec plan's
+  `SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/Api.lean` (`rangeLimitZ`), `IsTxnSerializable.spec`
+  (`TxnReq.serializable`) and `api/v3rpc/checkIntervals.lean` say the same.
+- **Defect.** The etcd pin moves to the fork's a86c6b486 (`goose-lean-kvfixes/2026-12-05`): `checkIntervals` adds a
+  reverse pass (a nested txn's puts against the deletes of the nested txns after it,
+  issues/etcd-txn-check-intervals-sibling.md); `IsTxnSerializable` is false for a txn without operations
+  (issues/etcd-txn-empty-serializable.md); `rangeLimit` takes `rangeSortOrder(r)` (NONE with a non-key target is
+  ASCEND) in place of `r.SortOrder` (issues/etcd-range-sort-none-limit.md). The three models describe the old code,
+  so the three proofs no longer go through.
+- **Evidence.** The retranslation (`Code/.../api/v3rpc.lean`, `Code/.../txn.lean`); the build at the bump fails in
+  `rangeLimit`, `sortRangeResults`, `IsTxnSerializable` and `checkIntervals`'s proofs.
+- **Proposed change.** Stage 1, the pin bump (no premise dropped, no axiom's text changed):
+  (a) `ivFinish ops nest` is `none` also when a nested txn's puts (either branch) hit a delete (either branch,
+  `unionSel`) of a nested txn after it at that level, else as before;
+  (b) `IsTxnSerializable.spec` returns `txn.txnServedLocally t := !(t.thenOps ++ t.elseOps).isEmpty &&
+  txn.txnSerializable t`; `txnSerializable` itself and the specs over it (`EtcdServer.Txn`, `txn.Commit`,
+  `Txn_CommitOn_dist`) unchanged at this stage; the restated result `txn.txn_serializable_iff`
+  (`etcdserver/txn/Results.lean`, `RET #(!t.linearizable)`, false of a transaction without operations after the fix)
+  returns `!(t.thenOps ++ t.elseOps).isEmpty && !t.linearizable` (kvfix-rl: no proof uses it);
+  (c) `rangeLimitOf` reads `isDefaultOrd o.sortTarget (rangeSortOrderOf o)` with `rangeSortOrderOf o := if
+  o.sortTarget ≠ 0 ∧ o.sortOrder = 0 then 1 else o.sortOrder`, the new `rangeSortOrder.spec` returning it;
+  `cutEarly` keeps its meaning through `rangeLimitOfOld` (the old body, unchanged text).
+  Stage 2, separately posted: drop the premises the bugs forced (`siblingSafeL`, `¬ cutEarly` in
+  `txnModelIn`/`txnGetsOk`, txnlin's compare-only exclusion), and `txnSerializable` -> `txnServedLocally` in the
+  client and server specs; and the spec plan's three statements follow.
+- **Decision.** OK to stage 1, (a), (b), (c) (coordinator-E, #84 7446384652); gate: a non-author review of the seven axioms reaching the changed range model, with the Lean `nomention` result at the gates.
+
 ## 2026-12-04: three nullary or workload `Prop`s of the spec plan converge to #89's forms: `Grpc.msgsFit`, `Lease.leasesOutliveRun`, `Auth.recordsFit`'s value bound (#89, its plan's F-a; #89 lead, helper specplan)
 
 - **Spec.** `SpecPlan/Spec/google_golang_org/grpc/Api.lean` (`opaque msgsFit`, taken by `start.spec`/`startHTTP.spec`,

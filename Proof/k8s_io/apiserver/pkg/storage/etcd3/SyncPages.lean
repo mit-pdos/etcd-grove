@@ -76,7 +76,7 @@ theorem srvRangeOk_page_more (pfx start : GoString) (rev lim : w64) (s : KVStore
     simp [kvFilterOk]
   have hrl : txn.rangeLimitOf (pageOp pfx start rev lim) = lim + W64 1 := by
     have hmx' : sint.Z lim < 9223372036854775807 := by simpa using hmx
-    simp [txn.rangeLimitOf, txn.isDefaultOrd, txn.hasRevFilters, h0, hmx']
+    simp [txn.rangeLimitOf, txn.rangeSortOrderOf, txn.isDefaultOrd, txn.hasRevFilters, h0, hmx']
   have hl1 : mvcc.limitOf (lim + W64 1) = some ((sint.Z lim).toNat + 1) := by
     unfold mvcc.limitOf
     have : sint.Z (lim + W64 1) = sint.Z lim + 1 := by word
@@ -106,7 +106,7 @@ theorem srvRangeOk_key0 (key : GoString) (s kvs : List EtcdKv) (more : Bool)
       s.filter (fun v => decide (v.key = key)) := by
     have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]
     unfold txn.srvPre
-    simp [txn.rangeLimitOf, txn.hasRevFilters, mvcc.limitOf, mvcc.takeLimit, txn.fastKeysOnly,
+    simp [txn.rangeLimitOf, txn.rangeSortOrderOf, txn.hasRevFilters, mvcc.limitOf, mvcc.takeLimit, txn.fastKeysOnly,
       rangeIn, inRange, hr]
     apply List.filter_congr
     intro v _
