@@ -66,7 +66,7 @@ theorem run.wp_proof
   wp_start as ⟨Hstart, Htok, #Hprem, %Hbf, #Hzlg, %Hp₂, %Hp₃, %Hp₄, %Hp₅⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   obtain ⟨Htb, HLv, Hrb48, HrbN, HwbN⟩ := Hp₂
-  obtain ⟨Haf, Hbuq, Hrf, Hdbo, Hmux⟩ := Hp₃
+  obtain ⟨Hbuq, Hrf, Hdbo, Hmux⟩ := Hp₃
   obtain ⟨HlP, HnE⟩ := Hp₄
   obtain ⟨Hms, hAs⟩ := Hp₅
   ihave #Pc3 : isPkgInit (PROP := IProp GF)
@@ -81,7 +81,7 @@ theorem run.wp_proof
   (try wp_auto)
   -- `cluster3.StartCluster(cfg, lg)`, in the monotone lease mode
   wp_apply (wp_StartCluster clusterCfg N id₁ id₂ id₃ ps ctxs boot lg false .mono clusterCfg_ok Hbf
-      Htb HLv Hrb48 HrbN HwbN Haf Hbuq Hrf Hdbo Hmux Hms (lease.runCfg_mono HnE) (fun h => nomatch h)
+      Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux Hms (lease.runCfg_mono HnE) (fun h => nomatch h)
       (fun _ => HlP))
     $$ [Hstart Htok] as %srvs %brs %ok Hup
   · iframe; iframe #

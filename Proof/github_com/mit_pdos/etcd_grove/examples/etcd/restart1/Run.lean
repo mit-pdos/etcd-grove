@@ -65,7 +65,7 @@ theorem Run.wp_proof
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Run.spec (GF := GF) (hG := hG) := by
-  intro lg N id ctxs boot ThB RcB RcN Hbf hlv HwbN Haf Hbuq Hdbo
+  intro lg N id ctxs boot ThB RcB RcN Hbf hlv HwbN Hbuq Hdbo
   wp_start as ⟨#Hzlg, Hstart, Htok, #Hprem⟩
   iunfold premises at Hprem
   icases Hprem with ⟨#HpremF, #HbR⟩
@@ -105,7 +105,7 @@ theorem Run.wp_proof
   (try wp_auto)
   -- `s, err := startMember(lg)`
   wp_apply (wp_startMember N lg (LogEntry.toEntries boot 0) ctxs id γ ρ E₀ Φs γn HwbN hvs hrule
-      hboot hblen hγn1 hγn2 Hdirok Haf Hbuq Hdbo) $$ [Htok Hmb Hfresh] as %s %err Hr
+      hboot hblen hγn1 hγn2 Hdirok Hbuq Hdbo) $$ [Htok Hmb Hfresh] as %s %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Hup, #Hdd⟩)
   · cases err with
@@ -170,7 +170,7 @@ theorem Run.wp_proof
   (try wp_auto)
   -- `sR, err := startMember(lg)`: the restart
   wp_apply (wp_startMemberR N lg (LogEntry.toEntries boot 0) ctxs id γ ρ γn HwbN hvs hrule
-      hboot hblen hγn1 hγn2 Hdirok Haf Hbuq Hdbo) $$ [Htok Hrr] as %sR %err2 Hr
+      hboot hblen hγn1 hγn2 Hdirok Hbuq Hdbo) $$ [Htok Hrr] as %sR %err2 Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %ρ', %E₀', %Hρ', HupR, -⟩)
   · cases err2 with
