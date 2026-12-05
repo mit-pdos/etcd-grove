@@ -41,6 +41,7 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   `wal.Create` and the first image commit. (b) still needs a non-`srvKB` payload, so it saves nothing.
   The triple's text does not change. Only `srvMemberDir`'s crashed case and the backend keep's definition do.
 - **For Upamanyu** (§5): the triple and the predicate list, ready to post. Not posted.
+- **M0 (2026-12-05) STOPPED** at five type-check mismatches against today's pieces (§4, "M0"): `gen`'s keeps are dist's, `gen` needs the fs instances, its pieces sit above `NewServer`, `ctxs` is unbound, `srvCfgOk` needs `ρ` and etcdstart's `bootGo` ties (and two name clashes). M1 decides them first.
 - Open checks, before M2: §1.5.
 - **Modes** (§Modes, 2026-12-04, for Upamanyu's #50 7420414025): none of `on`/`cmp`/`m` is cheap to remove now (`on`:
   no-mode N3–N5 in progress; `m`'s `mono`: #89; `cmp`: 3–5 weeks, no owner). The triple binds none of them: they are read
@@ -414,6 +415,57 @@ bodies.
 - Later, independent: `bootstrap`'s own specs (`spec`, `specRestart`, `specCrashContract`, `specUnserved`) fold to
   one over `DirState` the same way (1-2 sessions); `srvModeOk`'s widening (auth-on restart: Condition C) deletes a
   case.
+
+### M0 (2026-12-05, agent OS-M0 of etcd-grove-03): STOPPED at the type-check against today's pieces, no Lean committed
+
+Checked §1.1/§1.2/§2/§3's text against `lean` 9a0bef5920 before writing the drafts. Five places do not typecheck
+against today's pieces in a way that needs a design decision (the brief's hard stop), so no draft module was
+committed. M1 (or a re-scoped M0) decides these first:
+
+1. **`SrvCustody.gen` cannot fix the backend keeps in etcdserver.** `KeepB`/`KeepBc` are dist's
+   (`Proof/.../examples/etcd/dist/crash/BackendKeep.lean`, over `etcd_dist.atCtx L`, `srvDbName`, `osSharedInv`), and
+   today's law takes them as parameters (`crashAware_dist.law … KbL KbcL`, P4-3). An etcdserver `MemberDir.lean` can
+   name them only as fields of `gen` (`gen L γph γt kr KbL KbcL`, today's parameterization) or by moving `KeepB`'s
+   pieces down into etcdserver. §1.1's "fixed definitions, never binders" picks neither.
+2. **The `gen` cases need the file-system extension's instances.** `srvKeepInv` (`SrvKeep.lean`, section `keepDefs`)
+   takes `[ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]`; today's `NewServer.spec*` contexts have none (the solo
+   pieces carry their extension inside: `memberAreasFresh`'s `WalA.ext`). A `srvMemberDir` over all of `SrvCustody`
+   puts those instances in the triple's context for every solo user (in-process putget/k8s/restartN included).
+   Either the triple's context gains them (check every user has them) or `gen` packs its extension as `WalA` does.
+3. **The `gen` bodies' pieces are in a dist spec file above `NewServer`.** `wal.bootResK`, `srvCrashImageRest`,
+   `srvKeepRowF` are in `Spec/.../examples/etcd/dist/NewServerDistCanonical.lean`, which imports
+   `Spec/.../etcdserver/NewServer.lean`: `MemberDir.lean` cannot import them (cycle) until they move down into
+   etcdserver defs (a pure move, names unchanged: M1 or M3's first commit).
+4. **`ctxs` is free in §2.1's `(solo, fresh)` body** (`raft.nodeStartAt γ.cl id (.boot ctxs)`), and §1.2 binds no
+   `ctxs`. Today it is a binder tying `nodeBoot … ctxs id` to `bootstrapContractF R cfg U γ id ctxs N dir`, which §1.2
+   drops from the precondition. Either `ctxs` is a function of the cluster (`γ.boot`'s conf-change contexts: a new
+   field or definition) or it stays a binder of the triple.
+5. **§3's `srvCfgOk` does not close over today's pieces.**
+   - Its parameters lack `ρ`, but `v3compactor.bootCfg … cmp ρ.rd.kv.cret` and `lease.bootCfg ρ.rd.kv.lm m on` need it
+     (§M.4's `srvCfgOk cfg U γ id dir ρ N` adds it: take M.4's list).
+   - The deployment ties `bootGo.ps`, `bootGo.id`, `bootGo.idRaftOk` are etcdstart's
+     (`examples/lib/etcdstart/BootRestart.lean`), not etcdserver's, and `peerURLs` does not exist. Today these ties are
+     inside `bootstrapContractF`/`bootstrapRestartContract`. Dropping the contract from the precondition (§1.2) is
+     M2's proof change (`bootstrap`'s specs as callees). Until then a draft triple must keep the contract (with `R`,
+     `ctxs`, item 4) or state ties that do not exist yet.
+   - Name clashes: `srvEnvOk` (`InvApplier.lean:742`) and `srvCfgOk` (`InvCfgView.lean:159`) are already
+     `EtcdGrove` definitions with other meanings. The bundles need other names (or a namespace) before M1.
+
+What typechecks as written (checked by reading, not compiled): `DirImage`/`DirState`/`dsStart`/`srvModeOk`;
+`srvMemberDir`'s three solo cases (`wal.bootRes cfg` is `⌜DedicatedWALDir tie⌝ ∗ memberAreasFresh cfg.DataDir'`,
+`WalApi.lean:709`; the stopped image `srvDiskImageAt`; the crashed `srvCrashImageAt` with `NewServerCrash.lean`'s
+`M = ∅`, G7 and `restartNames` premises); `srvReqIds`, `srvKVMember`/`srvKVFresh`, `lease.lessorFresh`,
+`auth.namesFresh` as written in §2.3-2.6; the post's `srvBuiltS` over `srvBuiltRC` with `AuthC` (`.off | .on γa`;
+no `authC on γa` helper exists yet); `srvLeaseRun` over `lease.srvInvAt` (its first-start case is `lease.srvInv`).
+
+**(a′)'s Go check (§2.1a) not done** (budget): still to do first in M1, R1-sized: in `bootstrap.go`, a member with a
+WAL and an existing meta-only `db` (`beExist`, consistent index 0) must take the `.kept` case at `i = 0`.
+
+**What M1 should do first:** decide items 1-4 (they fix `srvMemberDir`'s signature and the triple's context), then
+move `wal.bootResK`/`srvCrashImageRest`/`srvKeepRowF` down into etcdserver defs (item 3), then write the M0 drafts
+(`MemberDir.lean` defs, the bundles in a draft namespace to avoid item 5's clashes, `NewServer.specOne` in a new
+spec file beside `NewServer.lean`, not in it, so `NewServer.lean`'s importers do not rebuild) and compile them on
+fk-lean2 (`remote-build.sh --host fk-lean2 --pin e52e`).
 
 ## 5. For Upamanyu's review (ready to post; not posted)
 
