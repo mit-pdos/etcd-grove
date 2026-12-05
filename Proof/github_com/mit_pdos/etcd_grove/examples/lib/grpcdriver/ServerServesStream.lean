@@ -88,9 +88,6 @@ theorem serverStream_methodOk (wp_SS : server.ServerStream.spec (GF := GF) (hG :
   iunfold grpcStreamSpecAt at HSpec
   icases HSpec with ⟨%md, -, #Hdn⟩
   iunfold drvStrmSpec at Hdn
-  -- S-B leftover: `server.ServerStream.spec` takes the old `stringValueSend`, which the restated stream
-  -- model's `recv` does not give (SWITCH §2.5(d)); its precondition must name `strmMsg.recv` (a Spec change).
-  isimp only [strmMsg, pbStringValueS] at Hr
   iapply (wp_SS s r v st γ Dn ci cd md) $$ [Hst Hr HRt HSt]
   · iframe; iframe #
   inext

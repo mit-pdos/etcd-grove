@@ -16284,7 +16284,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.** `ServerServesStream.serverStream_methodOk` (`isimp only [strmMsg, pbStringValueS] at Hr`, the one
   consumer left unfolding a StringValue model after S-B); `stringValueSendU_fields` (`StringValueReplyCodec.lean`) is
   the strongest reader view of the restated `recv`. The method's code reads only the request's `Value`
-  (`server.go`: `m.Value`), which the view gives.
+  (`grpcdriver.go`: `m.Value`), which the view gives.
 - **Change.** The precondition's `stringValueSend r v` becomes `(strmMsg (GF := GF)).recv r v`; the proof reads it
   through `pbStringValueS_recv_view` (`StringValueIface.lean`, proved again for the restated model in
   `StringValueIfaceU.lean`), and `serverStream_methodOk` passes the handler's `recv` through unchanged. Weaker

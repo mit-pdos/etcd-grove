@@ -41,10 +41,8 @@ theorem server.ServerStream.wp_proof
   subst Hsi
   iunfold srvRecvTok at HRt
   icases HRt with ⟨-, #Hlb⟩
-  iunfold stringValueSend at Hr
-  iunfold stringValueSendB at Hr
-  icases Hr with ⟨%sv, Hsv, %Hsvp⟩
-  obtain ⟨hval, -, hlen⟩ := Hsvp
+  icases pbStringValueS_recv_view _ _ $$ Hr with ⟨%sv, Hsv, -, %Hsvp⟩
+  obtain ⟨hval, hlen⟩ := Hsvp
   subst hval
   icases typedPointsto_split _ _ _ $$ Hsv with Hsv
   simp only [TypedPointsto.typedPointstoDef]
