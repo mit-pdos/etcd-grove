@@ -1,0 +1,264 @@
+# #84 part 2, groups A and O: the auth-on side of `etcdSvc` (plan only)
+
+2026-12-05, on `p2-serve/2026-12-04` (after `bd48868f52`). A plan: no Lean, no trusted or spec edit. Sources:
+`notes/grpc-client-multimachine-plan.md` §2, §4 and §5; `notes/etcdsvc-b.md` (the B′ pattern) and its
+"Standing caution" (on `origin/p2-W/2026-12-05`, coordinator-E #84 7438022611); `notes/nomode-n3.md`
+milestones 5–7; `notes/etcd-dist-f7.md`; `notes/etcd-dist-f9-f2f7-rows.md`.
+
+Paths: `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/`, `S/` = the same under `Spec/`, `C/` =
+`Proof/go_etcd_io/etcd/client/v3/`, `R/` = `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/`, `ES/` =
+`Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/`.
+
+## 0. Where things stand
+
+* `etcdSvc Γ mid` (P/S2Interim.lean:360) is `if Γ.auth = false then etcdKvSvc Γ.kv <|> etcdLeaseSvc (Γ.ls mid)
+  Γ.kv.lm <|> etcdWatchSvc Γ.kv mid else etcdSvcRest Γ mid`.
+* `etcdSvcRest` (P/S2Interim.lean:78) is an opaque axiom with no law. So:
+  * **no proof can learn an auth-on entry**;
+  * the 15 auth-on client axioms are those methods' only contracts;
+  * `Serve_dist.specOn` cannot be proved: `grpcServesEnt` needs the entry, and the member registers real
+    handlers under those names.
+* The `Γ.auth = false` guard is documented as interim until nomode N4 (one KV model, mode-free view specs).
+* nomode is at m3b (lean, 2026-12-04). 3a-ii, 3c, 3d-ii, 4, 5 (D1 stop, the etcd_safe owner's sign-off #50),
+  6 and 7 (= N4) remain. Its branches were last active 2026-11-29, and it collides with the keepfix
+  integration. **N4 is weeks away.**
+
+## 1. The auth-on names `etcdSvcRest` covers, their readers, their entries
+
+Every axiom below takes `Γ.auth = true` and `outTokOk (principalOf cfg) om` (`outTokOkS` for Watch). All but
+`Lease_LeasesOn`/`Lease_TimeToLiveOn` also take `γR.raft.log = Γ.kv.rlog`. Every error arm is
+`err ≠ nil ∧ resp = null`.
+
+| Name (`/etcdserverpb.…`) | Read by (axiom: P/ line, spec S/ line) | Member-side spec today (theorem) | Entry |
+|---|---|---|---|
+| `KV/Put` | `KV_PutOn_dist` (KVPutOnDist.lean:53, S:47) | `etcdPutSpecOn T E ρ cid mid` (C/KVServiceOn.lean:85), `client_put_on` (C/ResultsOn.lean:58) | `etcdPutSpecVOn Γ mid` |
+| `KV/Range` | `KV_GetOn_dist` (KVGetOnDist.lean:57, S:55) | `etcdRangeSpecOn` (KVServiceOn:166), `client_range_on` (ResultsOn:188) | `etcdRangeSpecVOn Γ mid` |
+| `KV/DeleteRange` | `KV_DeleteOn_dist` (KVDeleteOnDist.lean:51, S:55) | `etcdDeleteSpecOn` (:125), `client_delete_on` (:262) | `etcdDeleteSpecVOn Γ mid` |
+| `KV/Txn` | `Txn_CommitOn_dist` (TxnCommitOnDist.lean:59, S:73) | `etcdTxnSpecOn` (:455), `client_txn_on` (:365) | `etcdTxnSpecVOn Γ mid` |
+| `KV/Compact` | none | (no auth-on spec) | **none** |
+| `Lease/LeaseGrant` | `Lease_GrantOn_dist` (LeaseGrantOnDist.lean:51, S:43) | `etcdLeaseGrantSpecOn` (C/LeaseSpecs.lean:184), `client_lease_grant_on` (ResultsOn:477) | `etcdLeaseGrantSpecVOn Γ mid` |
+| `Lease/LeaseRevoke` | `Lease_RevokeOn_dist` (LeaseRevokeOnDist.lean:51, S:43) | `etcdLeaseRevokeSpecOn` (:227), `client_lease_revoke_on` (:542) | `etcdLeaseRevokeSpecVOn Γ mid` |
+| `Lease/LeaseLeases` | `Lease_LeasesOn_dist` (LeaseLeasesOnDist.lean:51, S:42) | `etcdLeaseLeasesSpecMd` (:124), `lessor.Leases.spec` | `etcdLeaseLeasesSpecVOn Γ mid` |
+| `Lease/LeaseTimeToLive` | `Lease_TimeToLiveOn_dist` (LeaseTimeToLiveOnDist.lean:54, S:74) | `etcdLeaseTTLSpecMdW` (:58), `lessor.TimeToLive.spec` | `etcdLeaseTTLSpecVOn Γ mid` |
+| `Watch/Watch` (stream) | `WatchOn_dist` (WatchOnDist.lean:91, S:71); **also `Watch_dist` (WatchDist.lean:150) and `RequestProgress_dist` (:173), which have no `Γ.auth` guard** | `v3rpc.watchSpec R W tok` (R/InvWatch.lean:655), `watchAuthed_on` (R/WatchClass.lean:126) | `etcdWatchSvcOn Γ mid` |
+| `Auth/Authenticate` | `New_user_dist` (NewUserDist.lean:51, S:44) | `etcdAuthenticateSpec γa` (C/AuthnSpec.lean:69), non-Md `isGrpcRpc` | `etcdAuthenticateSpecV Γ mid` |
+| `Auth/UserAdd` | `Auth_UserAdd_dist` (AuthUserAddDist.lean:51, S:40) | `etcdUserAddSpecW` (R/AuthService.lean:117) | `etcdUserAddSpecV Γ mid` |
+| `Auth/UserGrantRole` | `Auth_UserGrantRole_dist` (…:51, S:39) | `etcdUserGrantRoleSpecW` (:151) | `etcdUserGrantRoleSpecV Γ mid` |
+| `Auth/RoleAdd` | `Auth_RoleAdd_dist` (…:51, S:38) | `etcdRoleAddSpecW` (:184) | `etcdRoleAddSpecV Γ mid` |
+| `Auth/RoleGrantPermission` | `Auth_RoleGrantPermission_dist` (…:51, S:40) | `etcdRoleGrantPermissionSpecW` (:217) | `etcdRoleGrantPermissionSpecV Γ mid` |
+| `Auth/AuthEnable` | `Auth_AuthEnable_dist` (…:51, S:38) | `etcdAuthEnableSpecW` (:251) | `etcdAuthEnableSpecV Γ mid` |
+| every other method (other Auth admin, Maintenance, Cluster, `KV/Compact`) | none | none | **none** |
+
+**`KV/Compact`.** It is `none` because no auth-on client axiom reads it and there is no auth-on in-process
+spec. Defining it would add a claim nobody needs. For `none`, the plan §4 argument applies: `Server.Serve`
+concludes nothing about names with no entry.
+
+### The entries, and what binds them to Γ
+
+Each entry is the member's `…SpecOn`/`…SpecW` text with three substitutions. This is the B′ pattern, and the
+same move as `etcdPutSpecV_M` for auth off.
+
+* **Member names → view names.**
+  * `ρ.kv`/`E.γs` → `Γ.kv`;
+  * `ρ.raft` → `Γ.kv.rlog` (`srvReqLogLb`);
+  * the auth mode `E.authMode` → `.on (Γ.au mid)`;
+  * the lessor → `Γ.ls mid`.
+  * The member's private publications (`pubAfterM`, `putReplied`'s `srvLogCert`/`revMinted`) are replaced by
+    the view's facts the dist posts use: `srvReqLogLb`, `authHistLb Γ.kv`, `grantedAt Γ.kv`, `adminDoneM`,
+    `adminQh`, `authFloorD`, and the `putStOkV`/`rangeStOkV` reply facts.
+* **`T := False`** (no TLS identity). The serving side has `□ (srvTLSId s -∗ False)` from `memberUpOn`
+  (ES/Defs.lean:674). `T` occurs only in `hdrBoundT`'s disjunct, which the caller receives (in the grant
+  given to its update, and in the post). So `hdrBoundT (srvTLSId s) ⊢ hdrBoundT False` is enough in both
+  positions.
+* **The token binding: the one new design point.**
+  * In process the header's user is bound by `auth.tokOk (.on γa) tok user`, i.e. `tokIssued γa`. The
+    authority is per member (`Γ.au mid`, distinct per member).
+  * The dist axioms bind by user name (`userOk (principalOf cfg)`), and a client presents to member `mid`
+    a token it may have obtained from member `X ≠ mid`. In etcd that is sound: the simple token is
+    `<prefix>.<raft index>`, the prefix is proposed through raft, and every member's apply assigns it to the
+    same user (`etcd-dist-f7.md`, "Correction to The view").
+  * But **no law relates `tokIssued (Γ.au X)` to `tokIssued (Γ.au mid)`**. With the entries at
+    `tokOk (.on (Γ.au mid))`, the client could not prove `userOk` for a cross-member call.
+  * Proposal: the entries bind the header by a **log-level** predicate, `tokLogD Γ.kv t u`: the committed
+    log (`srvReqLogLb`) has an Authenticate entry for `u` at index `x` with prefix `pre`, and
+    `t = simpleTok pre x`. It is pure over the log, so agreement across members is a lemma:
+    `tokLogD Γ.kv t u ∗ tokLogD Γ.kv t u' ⊢ ⌜u = u'⌝`, from prefix agreement of the requested log.
+  * The serving side then needs one new member fact: **`tokIssued (Γ.au mid) t u ⊢ tokLogD Γ.kv t u`** for a
+    member tied to Γ. Every token the member's provider holds was assigned by applying a committed
+    Authenticate entry. In process the issue right is `tokFresh γa (simpleTok pre x)` at `x` the applied
+    index (`notes/c1-plan.md` 350–473), so the authority can keep each token's `srvReqLogLb` through `x`.
+  * The client side instantiates its token predicate (`attemptTokOk conn P`, `authTokReg eps u pw P`,
+    C/InvClientAuth.lean:413–644, already parametric in `P`) at `P t := tokLogD Γ.kv t cfg.Username'`.
+
+### How each law avoids holding vacuously (the standing caution)
+
+The Watch `histLb` refutation (`933117b195`) came from a law that quantified over a name no one was
+obliged to own. Here:
+
+1. **Entries read only Γ's names, and each is owned by a serving member.**
+   * `Γ.kv`: cluster invariant.
+   * `Γ.kv.rlog`: `srvReqLogLb`, which agrees.
+   * `Γ.au mid`: the member's exclusive `authNamesFreshD`, under `memberUpOnL` and Condition C.
+   * `Γ.ls mid`: `lessorSlot`.
+   * No entry introduces an existential name (as `histLb`'s did) that a law then constrains.
+2. **No law of the form `entry-predicate ⊢ fact` is stated on its own.**
+   * Every post fact reaches the client only through a serving (`grpcServesEnt`). The serving is proved
+     from the member's in-process theorem (§3), never assumed.
+   * The only standalone laws are pure over the log (`tokLogD` agreement; `writeCheckedD`'s components are
+     already the dist vocabulary).
+3. **Non-vacuity, both directions, per entry, in Lean before the entry lands.** This is the plan's §4 spike,
+   generalised:
+   * (server) the member's spec at `srvTLSId s`, under `memberUpOnL … (Γ.au mid)`, refines the entry;
+   * (client) the entry plus the client's in-process proof gives the dist axiom's post, with its premises as
+     stated.
+   * Direction 1 alone could hold of an entry whose precondition no client can meet; direction 2 alone of an
+     entry no server can serve.
+4. **Independent axiom review** (the caution's third item). The new entries and the `etcdSvc` before/after
+   go to a reviewer given the code, not this note. The `tokIssued → tokLogD` law gets the same review: it
+   is the one fact etcd must actually have, and it is about per-member token expiry and the prefix's
+   proposal.
+
+## 2. N4's role ("nomode")
+
+* **What "nomode" means.**
+  * There are two KV models today: auth off (`kvInv`, `memberUpL`, `etcd*Spec`/`SpecV`) and auth on
+    (`kvInvOn`, `memberUpOnL`, `etcd*SpecOn`).
+  * N1–N3 merge the invariants and apply stacks, so there is one KV model in which "auth off" is the state
+    where the fold never enabled auth.
+  * N4 (milestone 7) merges the specs:
+    * one `etcd*Spec` per method;
+    * the `⌜on = false⌝ → kvRevLb` guards dropped;
+    * `client_*_on` at `specG`;
+    * mode-free view specs;
+    * the etcdSvc KV entries at `nr = false`, the no-refusal derived from the fold's disabled state
+      (decided (a)).
+* **What it changes for A/O.**
+  * After N4, `etcdSvc` has no `if`: one table, whose KV/Lease/Watch entries are the mode-free view specs
+    and whose Auth entries are §1's.
+  * The auth-off KV client theorems get their no-refusal from the log ("auth never enabled"), not from the
+    entry's `nr` flag.
+  * The auth-on view specs of §1 are exactly what N4's mode-free specs specialise to at an enabled fold. So
+    **§1's work is the same with or without N4**; N4 only removes the branch.
+* **What N4 needs that A/O does not.**
+  * m5's single invariant (D1 stop) and m6's tables.
+  * A/O need only what exists today: `memberUpOnL`'s tie (Condition C), the in-process `…On` theorems, and
+    the `ρ.rd.kv.hist = Γ.kv.hist` premise.
+  * So A/O need not wait for N4. They can land on an interim auth-on table, `etcdSvcOn Γ mid` (defined,
+    replacing `etcdSvcRest` in the `else` branch), which N4 later folds into the single table.
+* **One N4 interaction to settle now: the Auth entries in an auth-off view.**
+  * The interim keeps them out of `Γ.auth = false` (as W (c) did), so an auth-off client cannot enable auth,
+    and `nr = true` stays sound.
+  * N4's single table would put them in for every view. Then no-refusal must come from the fold (decided
+    (a)), which needs a client-side "no `AuthEnable` was ever proposed" resource in auth-off deployments.
+  * That is N4's problem, but the interim must not pre-empt it.
+
+## 3. In-process run contracts each entry's serving proof uses
+
+All are theorems; none is an axiom of this repository. Each still rests on whatever the in-process
+closures rest on (raft, the lease-read contracts and so on), which `etc/tcb-report.py --roots` would list.
+
+* **KV + Auth admin + Authenticate.**
+  * `etcd_kv_auth_served_on` (C/AuthnServedOn.lean:297), needing `E.authMode = .on γa`.
+  * Its handler parts: `etcd_userAddHandlerOk` (R/Results.lean:1003), `…roleAdd…` (:1063),
+    `…userGrantRole…` (:1113), `…roleGrantPermission…` (:1163), `…authEnable…` (:1213);
+    `etcd_authenticateHandlerOk`/`MethodOk` (C/AuthnServedOn.lean:96, :192); `etcd_auth_served`
+    (R/Results.lean:1477).
+* **Lease.**
+  * `etcd_lease_auth_served_on` (C/AuthnServedOn.lean:495; Grant/Revoke, `lm = revocable`);
+    `etcdstart.lease_served_on` (ES/ServedLeaseOnLinked.lean:38; all four methods).
+  * TTL/Leases: `etcd_leaseTTLHandlerOk`/`…LeasesHandlerOk` (C/LeaseReadServed.lean:84, :172) and
+    `etcd_lease_read_served` (:761).
+  * These take the lease-read premise `leasePeersOk`, as the auth-off half does.
+* **Watch.** `etcd_watch_served_chain` (R/Results.lean:2070, mode-generic) at `srvWOf R.E ρ.rd true`, and
+  `srvWOk_of_readOn` (ES/WatchSrv.lean:128).
+* **Unpacking.** `etcdstart.memberUpOn_served` (ES/Served.lean:248) unpacks `memberUpOn` into the server
+  views these take.
+* **What is missing** (proof work, no new trust):
+  1. a combined `kv_lease_served_on_core`, the auth-on twin of `kv_lease_served_core`, giving the handler
+     facts in the `grpcUpMAt`/`grpcServes` shape that `ServeOffLinked`'s `unaryNREnt_served`/`leaseEnts_*`
+     consume. The theorems above give client-side `isGrpcRpcMd` registrations; the handler-level facts
+     exist, and the composition is like `kv_lease_served_core`;
+  2. the entry lemmas `etcd*SpecOn … ⊢ etcd*SpecVOn Γ mid` (§1), and `tokIssued → tokLogD`;
+  3. an `Md` adapter for Authenticate's non-Md registration (`isGrpcRpc addr authnMethod`), since the table's
+     `GrpcEntry.unary` holds a `GrpcSpecMd`.
+* **No `nr`.** Every auth-on entry is `nr = false`: a refusal (invalid or expired token, permission denied) is
+  real. So `specOn` needs **no no-refusal law**, unlike `specOff`'s `kvNR`. Serving uses
+  `grpcRunOkMd`/`grpcServesEnt` at `false`, which `unaryNREnt_served`'s non-NR twin gives directly.
+* **The split.** `Serve_dist.specOn` is then proved like `specOff`:
+  * `servesOn.law` (the table's entries served, from 1–3) and `Serve.wp_proofAt`, giving
+    `Serve_dist.wp_proofOn : specOn`;
+  * with `wp_proofOff`, `Serve_dist.wp_proof` via `spec_of_split` (`notes/p2-serve.md` §8's recipe, now
+    with both halves).
+  * Its premise `leasePeersOk` is the open decision of #84 7439151547.
+
+## 4. What becomes a theorem, statement changes, risks
+
+* **−N: 17 axioms.**
+  * The 15 `etcd_dist.authd.*` client axioms (A: `New_user_dist`, `Auth_{UserAdd, UserGrantRole, RoleAdd,
+    RoleGrantPermission, AuthEnable}_dist`; O: `KV_{PutOn, DeleteOn, GetOn}_dist`, `Txn_CommitOn_dist`,
+    `Lease_{GrantOn, RevokeOn, LeasesOn, TimeToLiveOn}_dist`, `WatchOn_dist`).
+  * `etcdSvcRest`, and `Serve_dist`, the latter only with `specOff`'s `kvNR` and `leasePeersOk` settled.
+  * Baselines: `etc/tcb-baseline.txt` 104–118 (and `Serve_dist` at 102); `etcd-dist.txt`/`k8s-dist.txt`
+    (15 each); `etcd-safe-criterion.txt`'s 30 `mention` lines for them go, and so does every `mention …
+    etcdSvc` whose axiom was among them.
+  * `Watch_dist`/`RequestProgress_dist` stay W's. Once the auth-on Watch entry is defined, they become
+    claims about it, and their auth-on case must be rechecked (step O4).
+* **Statement changes to the 15: none intended.** Each becomes `theorem X.wp_proof … : X.spec` with its text
+  unchanged. The premises they already carry (`Γ.auth = true`, `Γ.au` injective, `outTokOk`,
+  `γR.raft.log = Γ.kv.rlog`) are all usable as they stand. Not changes, but noted:
+  * `New_user_dist`'s injectivity premise is redundant given the tie. It is kept.
+  * `Lease_TimeToLiveOn_dist`'s keys conjunct is "SPECULATIVE" only as to upstream. The pinned fork has the
+    change (`etc/goose.py`:548, `d26dd5da6`), so it is provable as stated.
+* **Trusted-visible definition changes** (trusted text, because `Serve_dist` claims the table until
+  `specOn` is a theorem):
+  * Before: `etcdSvc Γ mid name := if Γ.auth = false then (etcdKvSvc … <|> etcdLeaseSvc … <|> etcdWatchSvc …)
+    else etcdSvcRest Γ mid name`.
+  * After: `… else etcdSvcOn Γ mid name`, where `etcdSvcOn Γ mid := etcdKvSvcOn Γ mid <|> etcdLeaseSvcOn (Γ.ls
+    mid) Γ mid <|> etcdWatchSvcOn Γ mid <|> etcdAuthSvc Γ mid`. That is the §1 entries, all `nr = false`, and
+    `none` elsewhere. `axiom etcdSvcRest` is deleted.
+  * Also `Serve_dist`'s docstring: "the intended interpretation … `etcd*SpecOn` at `T := False`" becomes the
+    definition, plus the `tokLogD` reading of the header's user.
+* **Risks.**
+  * **R1 (the crux).** `tokIssued (Γ.au mid) t u ⊢ tokLogD Γ.kv t u` might not follow from the current auth
+    invariants. It needs the provider's authority to keep, per token, the committed log through its
+    Authenticate entry.
+    * If the in-process tie cannot carry it before nomode m5, the fallback is to state the entries at
+      `tokOk (.on (Γ.au mid))`. Then the dist client proofs would need the client to use each token only at
+      its issuing member. That is false for clientv3 (round-robin endpoints, one token), so **the
+      fallback is a statement change** (`userOk` weakened for cross-member calls) and would go to
+      coordinator-E.
+    * Spike R1 first: about 0.5 day.
+  * **R2.** The posts drop the member's publications (`pubAfterM`). Each "member spec ⊢ view entry" needs
+    `pubAfterM true E ρ … L ⊢ srvReqLogLb (Γ.kv.rlog) L ∗ authHistLb Γ.kv …` under the tie. That is
+    plausible (the f9 reviews say "pubAfterM dropped"), but not yet proved.
+  * **R3.** `KV_GetOn_dist`'s `authFloorD` has a fancy-update conjunct at `authTieReadMask`. The entry must
+    expose it, and the serving proof must open `authTieN`. This is the floor in-process `akAuthFixed` has,
+    but done cross-machine for the first time.
+  * **R4.** `leasePeersOk`: `specOn`'s lease contracts take it, as `specOff`'s do. A/O's entries and
+    client theorems do not depend on it; only the `Serve_dist` swap does.
+  * **R5.** Collision with nomode m3a-ii to m6. Those edit `kvInvOn`/the auth-on apply stack. A/O's lemmas sit
+    above them (client and view specs, entry lemmas), but R1's authority change is in `auth/` and could
+    conflict. Coordinate with the nomode owner before R1 lands.
+
+## 5. Order (each step lands on its own; estimates in session-days)
+
+| Step | What | Lands | Est. |
+|---|---|---|---|
+| **AO0** | Spike R1 + the Put entry both ways (VM scratch, not landed): `tokIssued → tokLogD`; `etcdPutSpecOn ⊢ etcdPutSpecVOn`; entry + `client_put_on` ⊢ `KV_PutOn_dist`'s post. | note only | 1 |
+| **AO1** | `tokLogD` + the authority fact (defs/proof in `auth/`, no spec text) | yes (no trust change) | 1–1.5 |
+| **AO2** | The auth-on view specs of §1 (defs, new file `P/ViewOn.lean`), each with its `_M` (member ⊢ entry) and `_post` lemmas; **not yet in `etcdSvc`** | yes | 2–3 |
+| **AO3** | `etcdSvcOn` defined; `etcdSvc`'s `else` branch switched; `etcdSvcRest` deleted. **Stop: before/after packet + independent axiom review** (caution), approval by coordinator-E. | after review | 0.5 + review |
+| **A** | The six A axioms → theorems over the entries (`New_user_dist` via `clientv3.New.wp_proof` at `P := tokLogD`; the five admin via `authClient.X.wp_proof`) | yes | 1.5–2 |
+| **O1** | KV: `KV_PutOn`, `KV_DeleteOn`, `KV_GetOn` (R3), `Txn_CommitOn` | yes | 2–3 |
+| **O2** | Lease: `GrantOn`, `RevokeOn`, `LeasesOn`, `TimeToLiveOn` | yes | 1–1.5 |
+| **O3** | `WatchOn_dist` | yes | 1 |
+| **O4** | `Watch_dist`/`RequestProgress_dist` at auth on: recheck against the defined entry (with W's owner) | note/yes | 0.5 |
+| **S** | `kv_lease_served_on_core`, `servesOn.law`, `Serve_dist.wp_proofOn`; swap `Serve_dist` per §8 (needs the `leasePeersOk` decision and `kvNR`) | yes | 2 |
+
+**Total about 13–16 session-days**, against the plan's 4.5–8 for A + O + auth-on `Serve_dist`. The plan
+did not price R1, R2 or the auth-on serving core.
+
+Dependencies:
+* AO0 → AO1 → AO2 → AO3 → {A, O1, O2, O3} (in parallel) → S.
+* O4 after O3.
+* None of them waits for nomode N4. N4 later deletes the `if`.
