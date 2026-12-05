@@ -7,6 +7,12 @@ premises Go's code needs, which the specs of `hashStorage.Store`, `kvHasher.Writ
   `NewHashStorage` sets it, `NewStore` passes the store's), and its `hashMu` guards its `hashes`
   (`hashesR`: the field, the slice's elements and its capacity; sortslice, 2026-11-24, when `Store`
   was proved over the fork's `slices.SortFunc`: `NewHashStorage` makes the lock).
+  (#85 hashkv3, 2026-12-05, `notes/bounds-plan.md`) Under the thread bound its reader counter needs
+  (`threadBound GF ≤ 2 ^ 30`), the lock's reader slots are in a thread pool at level 0
+  (`threadPool.isThreadPoolL hashPoolN 0`, Perennial's `sync.init_RWMutex_threadPoolL`, made by
+  `NewHashStorage`): `HashByRev` borrows one with a level-0 token for its read section and gives it
+  back after `RUnlock`, so its caller holds only the token (until then the slots were dropped,
+  nothing verified read-locking `hashMu`).
 * `kvHasherOk h`: the `kvHasher` value `h` holds the `crc32` digest `newKVHasher` made, a
   `*digest` over a Castagnoli table, with its points-to (a zero `kvHasher`'s nil `hash` panics in
   `Write` and `Sum32`). (prove-etcdint3, 2026-11-21: `hash.go`'s hasher translated over `hash/crc32`'s
@@ -22,6 +28,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Base
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RevBytes
 public import Spec.go_uber_org.zap.Defs
 public import Perennial.Proof.sync.RWMutexGuard
+public import Perennial.Proof.sync.RWMutexThreads
 
 @[expose] public section
 
@@ -83,12 +90,18 @@ instance mvcc.hashesR_fractional (h : Loc) : Fractional (mvcc.hashesR (GF := GF)
       · iapply (hc sl1).2; iframe
       · ipureintro; exact Hlen
 
+/-- The namespace of a hash storage's pool of `hashMu` reader slots. -/
+def mvcc.hashPoolN : Namespace := nroot .@ "mvcc_hash_pool"
+
 /-- **A hash storage** `h` (persistent): its logger, a zap logger (`zapLoggerOk`; premise fixes 6:
-until then only not nil, and `Store` logs through it), and the guard of its `hashMu` over
-`hashesR` (see the file header). -/
+until then only not nil, and `Store` logs through it), the guard of its `hashMu` over
+`hashesR`, and, under the thread bound the lock's reader counter needs, its reader slots pooled at
+level 0 (see the file header). -/
 def mvcc.hashStorageOk (h : Loc) : IProp GF :=
   iprop(∃ lg : Loc, structFieldRef hashStorage go!"lg" h ↦□ lg ∗ zapLoggerOk lg ∗
-    sync.isRWMutexGuard (structFieldRef hashStorage go!"hashMu" h) (mvcc.hashesR h))
+    sync.isRWMutexGuard (structFieldRef hashStorage go!"hashMu" h) (mvcc.hashesR h) ∗
+    ∀ (_ : threadBound GF ≤ 2 ^ 30), ∃ γp : GName, threadPool.isThreadPoolL mvcc.hashPoolN 0 γp
+      (sync.ownRWMutex (structFieldRef hashStorage go!"hashMu" h) (mvcc.hashesR h)))
 
 instance mvcc.hashStorageOk_persistent (h : Loc) : Persistent (mvcc.hashStorageOk (GF := GF) h) := by
   unfold mvcc.hashStorageOk; infer_instance
