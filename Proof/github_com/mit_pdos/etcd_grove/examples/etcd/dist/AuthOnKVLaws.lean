@@ -10,11 +10,9 @@ handlers, for AO3 to take as a hypothesis, as `Serve_dist.kvNR.law` for the auth
   coordinator-E #84 7439488860: supplied by the apply at commit); then it is `etcd_kvRunOksM` itself. Until
   then it is a hypothesis, not an axiom; the edit waits with the apply-state invariant on the N3 lead
   (#84 7439464209). Never stated as `writeGrantG ⊢ writeGrantGL` (false today).
-* Since group 2b also `Txn`, at `authon.etcdTxnSpecOnL` (`AuthOnTxn.lean`): its write arm in C2's form, and its
-  read-only reply with the published bound at the check's index (`txnAuthedL`'s `auth.authPubLbM E.authMode m`),
-  which `EtcdServer.Txn.spec`'s post does not give yet (its proof holds it; the strengthening is proposed in
-  `notes/specs-only/ledger.md`, as `EtcdServer.Range.spec` gives it). Both strengthenings land, the law is
-  `etcd_kvRunOksM` itself.
+* Since group 2b also `Txn`, at `authon.etcdTxnSpecOnL` (`AuthOnTxn.lean`): its write arm in C2's form, its
+  read-only reply the member's own (`client.txnAuthOn`, whose `v3rpc.txnAuthed` gives the published bound at the
+  check's index since the ledger's 2026-12-05 strengthening). Once C2 lands, the law is `etcd_kvRunOksM` itself.
 -/
 module
 

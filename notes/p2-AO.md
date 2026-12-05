@@ -582,12 +582,13 @@ unchanged.
 
 **`_M` (server), `etcdTxnSpecVOn_M`: proved over two hypotheses.** It gives the member's `etcdTxnSpecOnWL`, with its
 continuation under `|={⊤}=>`, as the admin entries'.
-* **`etcdTxnSpecOnWL`, the member's spec strengthened** (`Serve_dist.kvWriteC2.law` now includes `Txn` at it):
+* **`etcdTxnSpecOnWL`, the member's spec in C2's form** (`Serve_dist.kvWriteC2.law` now includes `Txn` at it):
   * the write arm's update is `kvOpAuOnL` (C2);
-  * the read-only reply is `txnAuthedL`, which is `v3rpc.txnAuthed` plus `auth.authPubLbM E.authMode m`.
-    `EtcdServer.Range.spec` gives that bound and `EtcdServer.Txn.spec` does not, although its proof holds it (the
-    `wp_join`'s `□ (∃ nA, ⌜n ≤ nA⌝ ∗ auth.authPubLbM (.on γa) nA ∗ …)`). `authFloorD` needs it. **A `Spec/`
-    strengthening, in the ledger (2026-12-05, pending), not applied.**
+  * the read-only reply is the member's own, `client.txnAuthOn` (`v3rpc.txnAuthed`). `authFloorD` needs the
+    published bound `auth.authPubLbM E.authMode m` at the check's index, which `EtcdServer.Range.spec` gave and
+    `EtcdServer.Txn.spec` did not, although its proof held it. **Strengthened** (ledger 2026-12-05, OK coordinator-E
+    #84 7440891152): `Txn.spec`'s read-only arm and `v3rpc.txnAuthed` gain it, in `rangeAuthed`'s shape; the
+    interim `authon.txnAuthedL`/`txnAuthOnL` are retired.
 * **R3 is the named law `authFloorV_M.law`.** At a member's read facts (`isServerReadM true s E γr`) with its read
   names tied to the view (`kvCongr`, `hist`, `rlog`), a lower bound `L₀` of the requested log gives, under `|={⊤}=>`,
   a read index `c` with `committedAtLeast γr c`. Every floor at it, `authFloorAt (.on (Γ.au mid)) γr c m`, is then
@@ -612,5 +613,5 @@ continuation under `|={⊤}=>`, as the admin entries'.
    the floor's state is `L`'s last, so a state at `j ≥ i` is either `L`'s (`j = i`) or the last of a longer prefix
    of `Lc` (`hist_floor_witness`, `srvHist_idx_prefix`).
 
-So the `Txn` entry's server side now rests only on the member's strengthened contract (`kvWriteC2.law`: C2, and
-`Txn.spec`'s published bound, pending coordinator-E #84 7440874971).
+So the `Txn` entry's server side now rests only on the member's contract in C2's form (`kvWriteC2.law`: C2 alone,
+since `Txn.spec`'s published bound landed, #84 7440891152).

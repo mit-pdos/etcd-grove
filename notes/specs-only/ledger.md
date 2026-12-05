@@ -25,7 +25,7 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
-## 2026-12-05: `EtcdServer.Txn.spec`'s read-only post omits the published bound at its check's index, which `Txn_CommitOn_dist`'s post needs (#84 part 2, AO2 group 2b; pending)
+## 2026-12-05: `EtcdServer.Txn.spec`'s read-only post omits the published bound at its check's index, which `Txn_CommitOn_dist`'s post needs (#84 part 2, AO2 group 2b; decided)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Txn.lean`, `EtcdServer.Txn.spec`, the read-only success
   arm. With it, `v3rpc.txnAuthed` (`ServerKVOn.lean:164`) and the rows that carry it (`v3rpc/Results.lean:612`, `:673`,
@@ -49,7 +49,8 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   `v3rpc/Results.lean`'s rows. Callers only gain a conjunct; `txnAuthed_mono` and the client theorems are
   unaffected beyond the definition. Until it lands, `authon.txnAuthedL` (`dist/AuthOnTxn.lean`) is `txnAuthed` with
   the conjunct, and `Serve_dist.kvWriteC2.law` takes the member's `Txn` contract at it.
-- **Decision.** Pending (asked of coordinator-E with the group 2b report).
+- **Decision.** OK: coordinator-E, #84 7440891152, 2026-12-05. Applied as proposed; `authon.txnAuthedL` and
+  `authon.txnAuthOnL` retired (the view's `Txn` entry and `kvWriteC2.law` take `v3rpc.txnAuthed`/`client.txnAuthOn`).
 
 ## 2026-12-05: `New_user_dist`'s post drops the client's token binding, so no auth-on reading contract can be proved (C1, #84 part 2; decided)
 

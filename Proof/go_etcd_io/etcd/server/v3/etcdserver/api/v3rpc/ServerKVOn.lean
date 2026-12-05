@@ -160,11 +160,12 @@ instance rangeAuthed_persistent (T : IProp GF) [Persistent T] (E : apply.AEnv GF
     (tok : Option GoString) (o : OpFull) : Persistent (rangeAuthed (GF := GF) T E γr c n tok o) := by
   unfold rangeAuthed; split <;> infer_instance
 
-/-- **A read-only transaction's checks, as the answer reports them** (`rangeAuthed`'s). -/
+/-- **A read-only transaction's checks, as the answer reports them** (`rangeAuthed`'s, the published
+bound included: ledger 2026-12-05). -/
 def txnAuthed (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (n : Nat)
     (tok : Option GoString) (t : TxnModel) : IProp GF :=
   iprop(∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat), ⌜n ≤ m⌝ ∗
-    txnClassFrom E.authMode m info t ∗ infoBoundT T E.authMode tok info ∗
+    txnClassFrom E.authMode m info t ∗ infoBoundT T E.authMode tok info ∗ auth.authPubLbM E.authMode m ∗
     (if txn.txnSerializable t then iprop(True) else authFloorAt E.authMode γr c m))
 
 instance txnAuthed_persistent (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (n : Nat)
@@ -1474,9 +1475,9 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
         ipureintro; exact ⟨Hlen.1, Hlen.2.1, Hlen.2.2.1, rfl, Hlen.2.2.2⟩
       iintro %hon
       iunfold txnAuthed
-      icases Hcls with ⟨%info, %m, %Hm, #Hc, #Hib, #Hf⟩
+      icases Hcls with ⟨%info, %m, %Hm, #Hc, #Hib, #Hpb, #Hf⟩
       iexists info, m
-      iframe Hc Hf
+      iframe Hc Hpb Hf
       isplitr
       · ipureintro; exact Hm
       rw [hon]
@@ -1825,11 +1826,11 @@ theorem txnAuthed_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) 
     (tok : Option GoString) (t : TxnModel) :
     iprop(□ (T1 -∗ T2)) ∗ txnAuthed T1 E γr c n tok t ⊢ txnAuthed T2 E γr c n tok t := by
   unfold txnAuthed
-  iintro ⟨#HT, %info, %m, %hn, Hc, Hi, Hf⟩
+  iintro ⟨#HT, %info, %m, %hn, Hc, Hi, Hp, Hf⟩
   iexists info, m
   isplitr
   · ipureintro; exact hn
-  iframe Hc Hf
+  iframe Hc Hp Hf
   iapply infoBoundT_mono T1 T2
   iframe HT Hi
 

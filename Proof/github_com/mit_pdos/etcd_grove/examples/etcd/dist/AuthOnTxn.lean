@@ -7,15 +7,12 @@ the header bound by `hdrBindV`), its read-only arm's reply the check at the memb
 floor of a linearizable read relative to the caller's lower bound `L₀` of the requested log (`authFloorV`, the
 view's `authFloorD`), and the published bound at the check's index.
 
-**Two strengthenings of the member's spec, in its C2 form `etcdTxnSpecOnWL`** (as `etcdPutSpecOnWL`; the named law
-`Serve_dist.kvWriteC2.law` takes them, `AuthOnKVLaws.lean`):
-
-- the write arm's update told C2's grant (`kvOpAuOnL`), as `Put`'s;
-- the read-only reply's checks also give the published bound at the check's index, `auth.authPubLbM E.authMode m`
-  (`txnAuthedL`), as `EtcdServer.Range.spec`'s post does (`Spec/…/EtcdServer__Range.lean:72`) and
-  `EtcdServer.Txn.spec`'s does not, although its proof holds it (`EtcdServer__Txn.lean`, the `wp_join`'s
-  `□ (∃ nA, ⌜n ≤ nA⌝ ∗ auth.authPubLbM (.on γa) nA ∗ …)`). `Txn_CommitOn_dist`'s post (`authFloorD`) needs it. A
-  `Spec/` strengthening, proposed in the ledger (`notes/specs-only/ledger.md`), not applied here.
+**The member's spec in its C2 form `etcdTxnSpecOnWL`** (as `etcdPutSpecOnWL`; the named law
+`Serve_dist.kvWriteC2.law` takes it, `AuthOnKVLaws.lean`): the write arm's update told C2's grant (`kvOpAuOnL`), as
+`Put`'s. The read-only reply is the member's own (`client.txnAuthOn`): since the ledger's 2026-12-05 strengthening
+(coordinator-E, #84 7440891152) `v3rpc.txnAuthed` gives the published bound at the check's index,
+`auth.authPubLbM E.authMode m`, as `EtcdServer.Range.spec`'s post does; `Txn_CommitOn_dist`'s post (`authFloorD`)
+needs it.
 
 **R3, as a named law** (`authFloorV_M.law`): at a member's read facts (`isServerReadM`), a lower bound `L₀` of the
 requested log gives a read index `c` whose floors (`authFloorAt … c m`) are the view's floors above `L₀`. Proved
@@ -60,22 +57,8 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-! ## The member's spec, strengthened -/
 
-/-- **A read-only transaction's checks with the published bound** (`v3rpc.txnAuthed` and
-`auth.authPubLbM E.authMode m`, as `EtcdServer.Range.spec`'s post). -/
-def txnAuthedL (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (n : Nat)
-    (tok : Option GoString) (t : TxnModel) : IProp GF :=
-  iprop(∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat), ⌜n ≤ m⌝ ∗
-    txnClassFrom E.authMode m info t ∗ v3rpc.infoBoundT T E.authMode tok info ∗ auth.authPubLbM E.authMode m ∗
-    (if txn.txnSerializable t then iprop(True) else authFloorAt E.authMode γr c m))
-
-/-- `client.txnAuthOn` with `txnAuthedL`. -/
-def txnAuthOnL (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (n : Nat)
-    (tok : Option GoString) (t : TxnModel) : IProp GF :=
-  if txn.txnReadonly t then txnAuthedL T E γr c n tok t
-  else iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ v3rpc.writeGrantOn T E ρ tok (irrTxn tw))
-
-/-- **etcd's `Txn` with auth on, strengthened** (`client.etcdTxnSpecOnW`: the write arm's update `kvOpAuOnL`, the
-reply's facts `txnAuthOnL`). -/
+/-- **etcd's `Txn` with auth on, in C2's form** (`client.etcdTxnSpecOnW` with the write arm's update
+`kvOpAuOnL`). -/
 def etcdTxnSpecOnWL (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
     GrpcMd → TxnModel → (TxnRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (t : TxnModel) (Φ : TxnRespM → IProp GF) (Ψe : GoString → IProp GF) =>
@@ -89,7 +72,7 @@ def etcdTxnSpecOnWL (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
       ∃ (c : w64) (F : mvcc.Log) (n : Nat), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
       ∀ m : TxnRespM, txnReplied E ρ.rd γr c F t Q cid mid m -∗
-        txnAuthOnL T E ρ γr c n (auth.mdTokenOf md) t -∗ Φ m)
+        client.txnAuthOn T E ρ γr c n (auth.mdTokenOf md) t -∗ Φ m)
 
 /-- `etcdTxnSpecOnWL` at the messages' models (what a run contract holds). -/
 def etcdTxnSpecOnL (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
@@ -121,7 +104,7 @@ instance authFloorV_persistent (Γ : DistView) (mid : w64) (L₀ : List EntryMod
     Persistent (authFloorV (GF := GF) Γ mid L₀ m) := by
   unfold authFloorV; infer_instance
 
-/-- **A read-only transaction's checks at the view** (`txnAuthedL` at member `mid`'s auth slot, the info's user
+/-- **A read-only transaction's checks at the view** (`v3rpc.txnAuthed` at member `mid`'s auth slot, the info's user
 bound by `infoBindV`, the floor above `L₀`). -/
 def txnAuthedV (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (tok : Option GoString) (t : TxnModel) :
     IProp GF :=
@@ -272,9 +255,9 @@ theorem txnAuthedV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γr : Re
     (tok : Option GoString) (t : TxnModel) :
     memberWV T Γ mid ∗
         □ (∀ m : Nat, authFloorAt (.on (Γ.au mid)) γr c m ={⊤}=∗ authFloorV Γ mid L₀ m) ∗
-        txnAuthedL T E γr c n tok t ⊢
+        v3rpc.txnAuthed T E γr c n tok t ⊢
       |={⊤}=> txnAuthedV Γ mid L₀ tok t := by
-  unfold txnAuthedL txnAuthedV
+  unfold v3rpc.txnAuthed txnAuthedV
   rw [hM]
   iintro ⟨#HM, #HF, %info, %m, -, #Hc, #Hb, #Hp, Hf⟩
   ihave #Hb' : infoBindV Γ.kv.rlog tok info $$ [Hb]
@@ -299,9 +282,9 @@ theorem txnAuthVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : Req
     (L₀ : List EntryModel) (tok : Option GoString) (t : TxnModel) :
     memberWV T Γ mid ∗
         □ (∀ m : Nat, authFloorAt (.on (Γ.au mid)) γr c m ={⊤}=∗ authFloorV Γ mid L₀ m) ∗
-        txnAuthOnL T E ρ γr c n tok t ⊢
+        client.txnAuthOn T E ρ γr c n tok t ⊢
       |={⊤}=> txnAuthVOn Γ mid L₀ tok t := by
-  unfold txnAuthOnL txnAuthVOn
+  unfold client.txnAuthOn txnAuthVOn
   cases hro : txn.txnReadonly t
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro ⟨#HM, -, %tw, %htw, #Hg⟩
