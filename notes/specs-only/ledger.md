@@ -16503,3 +16503,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   initial-state assumption, held for Upamanyu). It is left out (a marked one-line slot in the statement) until then.
 - **Decision.** OK: coordinator-E, #85 7429507165 ("S2: OK to the text"), 2026-12-05; the GODEBUG premise's deferral
   asked at #85 7430678351 (pending).
+## 2026-12-05 — what `NewPeerHandler_dist`'s proof needs of its statement and its callees (#85 h37; proposed, not edited; decision pending)
+
+- **Spec.** `etcd_dist.NewPeerHandler_dist.spec` (statement of the interim axiom); `EtcdServer.RaftHandler.spec`,
+  `rafthttp.Transport.Handler.spec`; `EtcdServer.DowngradeEnabledHandler.spec` (with
+  `downgradeEnabledHandler.ServeHTTP.spec`); the approved axiom `etcdhttp.versionHandler.specRaft`. SpecPlan: no
+  counterpart.
+- **Defect.** (1) `NewPeerHandler_dist.spec` has no thread bound (`LeaseHandler.spec` takes `ThreadBoundLe GF (2^29)`,
+  `HashKVHandler.spec` `2^30`), no `srvLevels` (a request borrows the gRPC run pool with level 3 of its token), and no
+  fact making the member the owner of `pa` (`RaftHandler.spec` takes `(netRh γn).owner pa = id`, which follows from
+  `pa`'s URL in `γn.dir id` only with `dirHostsDistinct γn.dir`). (2) `RaftHandler.spec`'s post does not say the
+  handler is one `Handle` accepts (`http.handlerRegOk`), which `newPeerHandler.spec` asks. (3) The downgrade and
+  version routes' per-request needs (`srvReadReader`, `srvBemuReader ∗ mvccReaders`) come out of the run pool under
+  a later (`threadPool.borrowL`; the item is not timeless) and `http.handlerFor` gives no later credit, so the routes
+  are needed at `▷ X`.
+- **Evidence.** `NewPeerHandler_dist.wp_proofG` (`Proof/.../examples/etcd/dist/NewPeerHandlerDistProof.lean`, branch
+  `i85-nph/2026-12-05`) proves `NewPeerHandler_dist.specG` (the statement with (1)) from the callees' specs with (2)
+  and (3) as `RaftHandler.specReg`, `DowngradeEnabledHandler.specLater`, `versionHandler.specRaftLater`
+  (`etcdhttp/PeerLend.lean`); `notes/newpeerhandler-assembly.md` §8.
+- **Change (proposed).** (1) `NewPeerHandler_dist.spec` gains `∀ [ThreadBoundLe GF (2^29)]`, `srvLevels →` and
+  `dirHostsDistinct γn.dir →` (the dist callers hold all three: `Serve_dist.spec`'s bound and `srvLevels`, `dirD_ok`).
+  (2) `Transport.Handler.spec`'s and `RaftHandler.spec`'s posts gain `⌜http.handlerRegOk h⌝` (Go returns the `*ServeMux`).
+  (3) the downgrade route's specs at `▷ srvReadReader s γr` (proof-internal); the axiom `versionHandler.specRaft` at
+  `▷ (srvBemuReader sp ∗ mvccReaders γ 1)` (an approved axiom's statement: coordinator-E), or a later credit per
+  request in `http.handlerFor`/`Serve_spec` (trusted) for both.
+- **Decision.** Pending (the #85 lead, coordinator-E for (1) and the axiom in (3)).
