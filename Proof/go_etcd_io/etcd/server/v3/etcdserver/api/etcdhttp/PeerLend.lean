@@ -18,9 +18,6 @@ Lean-first (no Rocq counterpart).
   specs at the need `▷ X` (`EtcdServer.DowngradeEnabledHandler.specLater`, `etcdhttp.versionHandler.specRaftLater`
   below: the same triples at the need `▷ X`, true of Go since a handler takes a step, the call, before it reads
   `X`; not proved here).
-* `EtcdServer.RaftHandler.specReg`: `RaftHandler.spec` with the handler one `Handle` accepts
-  (`http.handlerRegOk`), which `newPeerHandler.spec` asks of its raft handler (`mux.Handle(RaftPrefix, h)`);
-  true of Go (`Transport.Handler` returns the `*ServeMux` it built), not stated by `RaftHandler.spec` today.
 * `etcdhttp.giveBackL_later`: `threadPool.giveBackL` for a copy under a later (the pool's invariant holds its
   copies under a later anyway). A fact of Perennial's `isThreadPoolL` (`notes/perennial-changes.md`).
 -/
@@ -212,21 +209,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- **`s.RaftHandler()`, with the handler one `Handle` accepts** (`EtcdServer.RaftHandler.spec`'s triple, its
-post adding `⌜http.handlerRegOk h⌝`): what `newPeerHandler.spec` asks of its raft handler. True of Go
-(`s.r.transport.Handler()` returns the `*http.ServeMux` it built, a non-nil pointer), not yet stated by
-`RaftHandler.spec`/`rafthttp.Transport.Handler.spec`. A hypothesis of `NewPeerHandler_dist.wp_proofG` until they
-state it. -/
-abbrev EtcdServer.RaftHandler.specReg : Prop :=
-  net.http.godebugHttpmuxgo121 ≠ go!"1" →
-  ∀ (s : Loc) (γn : NetNames GF) (id : w64) (τ : SrvTr GF) (a : GoString),
-  (netRh γn).owner a = id →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvNetMember γn s id τ }}
-    (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RaftHandler")) (Val #()))
-  {{ (h : GoInterface), RET #h; ⌜http.handlerRegOk h⌝ ∗
-      http.handlerOk (raftHttpNet (netRh γn)) a (srvServeRes γn τ) h }}
 
 /-- **`s.DowngradeEnabledHandler()`, its route at the need `▷ srvReadReader s γr`**
 (`EtcdServer.DowngradeEnabledHandler.spec`'s triple, the handler's per-request need under a later): what the

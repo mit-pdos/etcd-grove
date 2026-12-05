@@ -273,10 +273,8 @@ assembly therefore needs those two routes at the need `▷ X`, true of Go (the h
 `∀ [ThreadBoundLe GF (2 ^ 29)]`, `srvLevels`, `godebugHttpmuxgo121 ≠ "1"`, `dirHostsDistinct γn.dir`. Hypotheses:
 `mvcc.api.persistent.law`, `newPeerHandler.spec`, `LeaseHandler.spec` (as on `i85-lease-route`; the Spec file copied
 verbatim), `HashKVHandler.spec`, `peerMembersHandler.ServeHTTP.spec rcClusterOk`, `peerMemberPromoteHandler.ServeHTTP.specRaft`
-(the callees' own statements), and five beyond them:
-* `hRaft : EtcdServer.RaftHandler.specReg`: `RaftHandler.spec` plus `⌜http.handlerRegOk h⌝` (newPeerHandler's
-  `Handle(RaftPrefix, h)` needs it; Go's `Transport.Handler` returns its `*ServeMux`); fix: state it in
-  `rafthttp.Transport.Handler.spec` and `RaftHandler.spec` (ledger; six callers' `as` patterns);
+and `RaftHandler.spec` (the callees' own statements; h38, 2026-12-05: its post and `Transport.Handler.spec`'s now
+give `⌜http.handlerRegOk h⌝`, which replaced the hypothesis `RaftHandler.specReg`), and three beyond them:
 * `hDg : EtcdServer.DowngradeEnabledHandler.specLater`, `hVerH : etcdhttp.versionHandler.specRaftLater`: the finding;
 * `hVer : ∀ s E ρ, srvPeerServeOk s E ρ ⊢ etcdhttp.verSrvOk s`: what h36 (`i85-pso`) adds to `srvPeerServeOk`.
 

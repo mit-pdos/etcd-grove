@@ -15,8 +15,8 @@ What separates it from replacing the axiom (the hypotheses beyond the callees' o
   (level 3 of a request's goroutine token, for the run pool), `net.http.godebugHttpmuxgo121 ≠ go!"1"` (S4), and
   `dirHostsDistinct γn.dir` (`RaftHandler.spec` takes the address's owner, `netOwner_of_mem`);
 * `hVer`: `srvPeerServeOk` gives the `/version` route's `etcdhttp.verSrvOk` (h36, `i85-pso`);
-* `hRaft`, `hDg`, `hVerH`: three callee triples in a stronger form than the specs/axiom state today
-  (`PeerLend.lean`: the raft handler `handlerRegOk`; the downgrade and version routes at their need under a later,
+* `hDg`, `hVerH`: two callee triples in a stronger form than the specs/axiom state today
+  (`PeerLend.lean`: the downgrade and version routes at their need under a later,
   since the run pool's item is not timeless and a request's contract gives no later credit);
 * `hLease`: `EtcdServer.LeaseHandler.spec` as on `i85-lease-route/2026-12-05` (its proof rests on
   `leaseHandler.ServeHTTP`'s two `sorry`s).
@@ -27,6 +27,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewPeerHand
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.newPeerHandler
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseHandler
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__HashKVHandler
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RaftHandler
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler__ServeHTTP
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.PeerLend
@@ -179,7 +180,7 @@ abbrev NewPeerHandler_dist.specG : Prop :=
 theorem NewPeerHandler_dist.wp_proofG
     (hMvccP : mvcc.api.persistent.law (GF := GF))
     (hNPH : etcdhttp.newPeerHandler.spec (GF := GF))
-    (hRaft : EtcdServer.RaftHandler.specReg (GF := GF) (hG := hG))
+    (hRaft : EtcdServer.RaftHandler.spec (GF := GF) (hG := hG))
     (hLease : EtcdServer.LeaseHandler.spec (GF := GF) (hG := hG))
     (hHKV : EtcdServer.HashKVHandler.spec (GF := GF) (hG := hG))
     (hDg : EtcdServer.DowngradeEnabledHandler.specLater (GF := GF) (hG := hG))
