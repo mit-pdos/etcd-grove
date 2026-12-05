@@ -8,6 +8,7 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## <date>: <spec> -- <one-line defect>
 ## 2026-12-04: three nullary or workload `Prop`s of the spec plan converge to #89's forms: `Grpc.msgsFit`, `Lease.leasesOutliveRun`, `Auth.recordsFit`'s value bound (#89, its plan's F-a; #89 lead, helper specplan)
 
 - **Spec.** `SpecPlan/Spec/google_golang_org/grpc/Api.lean` (`opaque msgsFit`, taken by `start.spec`/`startHTTP.spec`,
@@ -160,6 +161,112 @@ One entry per defect, newest first, in this format:
 - **Change.** As in **Specs**; branch `i89-authclause`.
 - **Decision.** Accepted (coordinator-E, #89 7421089722; the UTF-8 fact on `UserGrantRole`'s clause, 7421225171).
 
+- **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
+  `<pred>_<law>.spec`), and the real spec it corresponds to (`Spec/<pkg>/<fn>.lean`), if any.
+- **Defect.** What is wrong: unprovable (false of the Go code), too weak for a user, too strong (a
+  premise no caller can meet), not local, vacuous, ...
+- **Evidence.** What shows it: the proof step that fails (file:line, the goal), the Go path (a
+  panic, an error the post omits), the user or snippet (`examples/specreq/<alias>/`) it breaks, a
+  failing test.
+- **Proposed change.** The new statement (or its delta), and what else it moves: the snippets, the
+  callers' and callees' specs and proof sketches, the open questions it touches.
+- **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
+```
+
+A change that needs the user's approval (a spec's statement at the client boundary, new
+client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-12-05: `client.etcdLeaseTTLSpecMdW` and its wire model `LeaseTTLRespM` omit the reply's keys, which `Lease_TimeToLiveOn_dist`'s keys conjunct needs (#84 part 2, AO2 group 4a; pending)
+
+- **Spec.** `Proof/go_etcd_io/etcd/client/v3/LeaseSpecs.lean`, `etcdLeaseTTLSpecMdW` (the member's gRPC-level
+  `LeaseTimeToLive` spec, what `etcd_leaseTTLHandlerOk` proves); its reply model `LeaseTTLRespM`
+  (`InvLeaseRead.lean:50`: header, `id`, `ttl`, `grantedTtl`), read off the content by `leaseTTLRespToM`
+  (`LeaseRespCodec.lean:188`, "`Keys` not in the model") and stored by `leaseTTLRespTree` (`InvLeaseRead.lean:121`,
+  `Keys` as `.leaf #slice.nil`). The dist axiom it is to retire: `Spec/.../etcd/dist/LeaseTimeToLiveOnDist.lean`,
+  `Lease_TimeToLiveOn_dist.spec`, the keys conjunct (F7 fork, `f7fork-ttl-dist-keys.md`, SOUND). No SpecPlan
+  counterpart at this level.
+- **Defect.** Too weak for a user. With `WithAttachedKeys` the axiom's post gives the reply's `Keys` (`kss`) with
+  `leaseCheckD … (fun info => [∗list] k ∈ kss, permVerdictFrom (.on (Γ.au mid)) n info k [] .read nil)`. The member's
+  spec says nothing of the reply's keys (its model has none), so no entry built from it gives that conjunct, and the
+  axiom cannot be retired (AO2's `_D` direction). The server's in-process spec has it:
+  `EtcdServer.LeaseTimeToLive.spec` (`Spec/.../EtcdServer__LeaseTimeToLive.lean:97-106`) owns the reply's keys and
+  carries the second check (`checkLeaseTimeToLiveKeys`) on exactly them; the gRPC layer drops it.
+- **Evidence.** `dist/AuthOnLease.lean` (group 4a): `LeaseLeases`'s entry proves both directions; `LeaseTimeToLive`'s
+  `_D` has nothing to give the keys conjunct from. `leaseTTLRespTree` transmits `Keys` as `nil` whatever the sender's
+  `send` holds (`leaseTTLRespMsg`'s `Keys ↦□ ks` is unpinned), so in the old model the client receives no keys at
+  all; the restated codec (`CodecAtE`) carries the content's keys on the wire, but `leaseTTLRespToM` forgets them.
+- **Proposed change.** `LeaseTTLRespM` gains `keys : List (List w8)` (`leaseTTLRespToM` reads `c.keys`;
+  `leaseTTLRespTree` stores them); `etcdLeaseTTLSpecMdW`'s reply gains, when the request asks for keys,
+  `leaseCheckFrom T E (auth.mdTokenOf md) n (fun info => [∗list] k ∈ r.keys, auth.permVerdictFrom E.authMode n info k []
+  .read GoInterface.nil)` (from `EtcdServer.LeaseTimeToLive.spec`'s second check); threaded through
+  `etcd_leaseTTLHandlerOk` (`C/LeaseReadServed.lean:84`), the client's `TimeToLive` proof (the reply's `Keys` read off
+  the model), and the codec bridge (`LeaseRespCodec.lean`, #81 K-a2's). The trusted wire model changes (the `tree`
+  and `M` of a `ProtoMsg` instance), so it needs review; it overlaps #81 K-a2 (the frozen lease replies).
+- **Decision.** Pending (reported to coordinator-E with group 4a). Until then the auth-on `LeaseTimeToLive` entry is
+  not built.
+
+## 2026-12-05: `EtcdServer.Txn.spec`'s read-only post omits the published bound at its check's index, which `Txn_CommitOn_dist`'s post needs (#84 part 2, AO2 group 2b; decided)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Txn.lean`, `EtcdServer.Txn.spec`, the read-only success
+  arm. With it, `v3rpc.txnAuthed` (`ServerKVOn.lean:164`) and the rows that carry it (`v3rpc/Results.lean:612`, `:673`,
+  `client.txnAuthOn`). SpecPlan's `EtcdServer.Txn.spec` (`SpecPlan/Spec/…/EtcdServer__Txn.lean`) states the read "as
+  `Range`" through `SrvCallTriple`, over opaque predicates with no auth index: nothing to change there, and the
+  change converges the real spec toward its "as `Range`".
+- **Defect.** Too weak for a user. The arm gives `∃ info m, ⌜n ≤ m⌝ ∗ txnClassFrom E.authMode m info t ∗ infoBoundM … ∗
+  (if serializable then True else authFloorAt E.authMode γr c m)`, but not `auth.authPubLbM E.authMode m`.
+  `EtcdServer.Range.spec`'s arm gives it (`EtcdServer__Range.lean:72`, added for auth3's A2 read barrier).
+  `Txn_CommitOn_dist`'s read-only post `txnReadCheckedD` holds `authFloorD Γ γR mid L₀ m`, whose first conjunct is
+  `auth.authPubLbM (.on (Γ.au mid)) m`. So the auth-on view's `Txn` entry cannot be proved from the member's spec
+  (AO2 group 2b, `notes/p2-AO.md`), and `Txn_CommitOn_dist` cannot be retired.
+- **Evidence.** Neither `txnClassFrom` nor `authFloorAt` implies a published lower bound: `authStateAt` is a
+  recorded state, and the history can run ahead of the published index. The proof already holds the fact:
+  `EtcdServer__Txn.lean`, the `wp_join`'s postcondition `□ (∃ nA, ⌜n ≤ nA⌝ ∗ auth.authPubLbM (.on γa) nA ∗ (… authFloorAt
+  (.on γa) γr c nA))`, and the success arm is built with `m := nA` (`iexists infoc, nA`). The post drops it.
+- **Proposed change.** A strengthening, as `Range.spec`'s. The read-only success arm becomes `∃ info m, ⌜n ≤ m⌝ ∗
+  txnClassFrom E.authMode m info t ∗ infoBoundM E.authOn s E tok info ∗ auth.authPubLbM E.authMode m ∗ (if … else
+  authFloorAt …)`. `v3rpc.txnAuthed` gains the same conjunct (`rangeAuthed`'s shape), threaded through the server's
+  `Txn` proof (the fact is in context), `ServerKVOn`'s `txnAuthed` construction (one more `iframe`), and
+  `v3rpc/Results.lean`'s rows. Callers only gain a conjunct; `txnAuthed_mono` and the client theorems are
+  unaffected beyond the definition. Until it lands, `authon.txnAuthedL` (`dist/AuthOnTxn.lean`) is `txnAuthed` with
+  the conjunct, and `Serve_dist.kvWriteC2.law` takes the member's `Txn` contract at it.
+- **Decision.** OK: coordinator-E, #84 7440891152, 2026-12-05. Applied as proposed; `authon.txnAuthedL` and
+  `authon.txnAuthOnL` retired (the view's `Txn` entry and `kvWriteC2.law` take `v3rpc.txnAuthed`/`client.txnAuthOn`).
+
+## 2026-12-05: `New_user_dist`'s post drops the client's token binding, so no auth-on reading contract can be proved (C1, #84 part 2; decided)
+
+- **Specs.**
+  * `Spec/.../etcd/dist/NewUserDist.lean`: `New_user_dist.spec`'s post gains `userTokAt cl eps Γ cfg`, which is
+    `clientTokAt` at `fun t => ∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u` (corrected from
+    `tokLogD Γ.kv.rlog · cfg.Username'`, which AO2 group 1 found too weak for a client with a user name and an
+    empty password; `notes/p2-AO-C1.md` §2, "Correction"; coordinator-E OK 7440330124).
+  * `WatchOnDist.lean`: the inline client becomes `watchUserAt`.
+  * `dist/client/newClient.lean`: the post regains `NewClients`' `clientTokAt cl addrs (fun _ => False)`.
+  * `dist/client/newUserClient.lean`: `userCli` gains `Γ` and the binding.
+  * The 13 reading specs over `AuthViewDist`'s `userClientAt`/`authClientAt`/`leaseUserAt`: their text
+    stays, but their meaning changes through those definitions (a stronger premise).
+  * The exact text is in `notes/p2-AO-C1.md`. No SpecPlan counterpart.
+- **Defect.** `userClientAt` and its siblings carry `cfg` but nothing that ties the connection's tokens to
+  `cfg`'s user (`New_user_dist`'s post dropped `clientTokAt` on purpose). So no proof of a reading contract
+  can derive its `userOk (principalOf cfg) …`; the 14 are sound only as axioms.
+- **Evidence.**
+  * The AO0 spike (`notes/p2-AO.md`, "AO0 findings", (b) C1).
+  * The independent review: SURVIVES with fixes (`notes/axiom-review/p2-AO-C1.md`; Go test
+    `examples/axiomcx/tokidx`).
+  * The simple-token tie check (`notes/p2-AO-C1.md` §6): every deployment reaching `New_user_dist` runs
+    `examples/etcd/dist/server`, with `AuthToken: "simple"` a literal.
+- **Change.** The text of `notes/p2-AO-C1.md`, entered in one commit after this entry.
+  * **Retirement:** `New_user_dist` stays an interim axiom, now with the stronger post. Its path to a proof:
+    1. **R1, restated** with `tokIdxPos`: `tokIssued (Γ.au mid) t u ∗ ⌜tokIdxPos t⌝ ⊢ tokLogD Γ.kv.rlog t u`
+       at every member. As first stated, R1 was false: `WithRoot`'s index-0 root token.
+    2. R1 needs **M1**: the token's index is a function of the log, `ciEff` pinned at an `Authenticate`.
+    3. R1 needs **M2**: the token's provenance in `auth/`, with `WithRoot`'s index-0 tokens not issued by
+       the log.
+    4. Then `clientv3.New.spec` over `Invoke` and `etcdSvc`'s auth-on `Authenticate` entry
+       (`notes/etcd-dist-plan.md`'s retirement table).
+- **Decision.** Accepted (coordinator-E, #84 7439829191, after the review; C1 decided yes in 7439488860),
+  with the condition that the simple-token tie hold for every deployment that reaches the axiom. It holds;
+  see `notes/p2-AO-C1.md` §6. The correction binding `userTokAt` to `principalOf cfg` (above): accepted
+  (coordinator-E, #84 7440330124).
 ## 2026-12-05: mvcc's `restore_switch` returns the old backend's reader tokens whole, which a late reader cannot give (the late-reader stage; decided)
 
 - **Specs.** `KV.Restore.contract` stays as it is. (Amended 2026-12-05, while building: the entry first said no
@@ -3308,25 +3415,6 @@ One entry per defect, newest first, in this format:
   (`ps.Pairwise permLt`: distinct ranges), as the users' records already are (`roles.Pairwise GoStringLt`);
   `roleGetOut` gives the state's permissions in order. Strengthening only; no axiom or top-level premise moves.
 - **Decision.** Accepted (coordinator, design X, 2026-11-27: "roleOut uses equality instead of permutation").
-
-## <date>: <spec> -- <one-line defect>
-
-- **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
-  `<pred>_<law>.spec`), and the real spec it corresponds to (`Spec/<pkg>/<fn>.lean`), if any.
-- **Defect.** What is wrong: unprovable (false of the Go code), too weak for a user, too strong (a
-  premise no caller can meet), not local, vacuous, ...
-- **Evidence.** What shows it: the proof step that fails (file:line, the goal), the Go path (a
-  panic, an error the post omits), the user or snippet (`examples/specreq/<alias>/`) it breaks, a
-  failing test.
-- **Proposed change.** The new statement (or its delta), and what else it moves: the snippets, the
-  callers' and callees' specs and proof sketches, the open questions it touches.
-- **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
-```
-
-
-A change that needs the user's approval (a spec's statement at the client boundary, new
-client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
-
 
 ## 2026-11-29: `RunStore` without Kubernetes' checker; `realCheck_of_shared` (k8s-dist K12a-8, D1/D3 of `/shared/tmp/k12/CHECKER-GAP.md`)
 
@@ -17979,6 +18067,49 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** No separate decision is recorded: these changes are part of B4-R's route R design
   (`notes/etcd-crash-b4r.md` §R3', agent B4R-3). etcd-grove-03 OK'd landing them with B4-R's base (#50 7437563977).
   This entry was written at landing, for the land self-check.
+## 2026-12-05 — `MemberID()`'s id carried to the watch server: `kvGetOk`/`srvIdsOk`, `v3rpc.NewWatchServer.spec`, `v3rpc.Server.spec` (#84 part 2, `Serve_dist.servesOff.law`'s Watch entry; OK: coordinator-E, #84 7438517319)
+
+- **Specs.** `v3rpc.NewWatchServer.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/NewWatchServer.lean`) and
+  `v3rpc.Server.spec` (`Spec/.../v3rpc/Server.lean`), both proved; and the defs predicates they and their producers read,
+  `v3rpc.kvGetOk` (`InvKV.lean`) and `v3rpc.srvIdsOk` (`InvWatch.lean`). SpecPlan: `EtcdServer.MemberID.spec` already returns
+  the member's id (`srvFields s γ id ⊢ … RET #(W64 id)`), as does the main tree's `EtcdServer.MemberID.spec`
+  (`srvMemberIDAddr s ↦□ id ⊢ … RET #id`). SpecPlan's `NewWatchServer.spec`/`Server.spec` keep the ids inside the abstract
+  `watchServerAt p γ`/`watchMemberAt s γ` (over the cluster `γ`, whose member is `s`), so they carry them by construction;
+  the change converges toward that.
+- **Defect.** The posts drop the member id the Go code returns. `kvGetOk`'s and `srvIdsOk`'s `MemberID()` triple ends
+  `{{ id; True }}` (any id), `NewWatchServer.spec`'s post is `∃ p lg cid mid, isWatchServer p ⟨…, cid, mid, …⟩` with `mid` free,
+  and `Server.spec`'s post ties the watch server `R` to the configuration `C` in `s`, `E`, `wsl` and `tag` but not `mid`.
+- **Evidence.** v3rpc's `watch.go` (`NewWatchServer`) writes `memberID: int64(s.MemberID())`, and every watch response's header
+  carries it (`newResponseHeader`). `Serve_dist.servesOff.law`'s Watch entry must prove `watchSrvAtV`'s `R.mid = mid` (the
+  view's member, whose `srvPeerCtl` holds `srvMemberIDAddr s ↦□ mid`; `grpcCfgOk` holds `srvMemberIDAddr s ↦□ C.mid`), which
+  nothing gives today.
+- **Change (before → after); strengthening only.**
+  - `kvGetOk s A`, `srvIdsOk s`: `{{ True }} MemberID() {{ (id : w64), RET #id; True }}` →
+    `{{ True }} MemberID() {{ (id : w64), RET #id; srvMemberIDAddr s ↦□ id }}`.
+  - `NewWatchServer.spec`'s post: `∃ p lg cid mid, ⌜ws = …⌝ ∗ isWatchServer p ⟨s, E, wsl, tag, cid, mid, lg, …⟩` →
+    the same `∗ srvMemberIDAddr s ↦□ mid`.
+  - `Server.spec`'s post: `⌜R.s = s ∧ R.E = C.E ∧ R.wsl = C.wsl ∧ R.tag = C.tag⌝` →
+    `⌜R.s = s ∧ R.E = C.E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧ R.mid = C.mid⌝`.
+  Producers re-proved from `EtcdServer.MemberID.spec` (`kvGetOk_of_serverM` already takes it). Pre-conditions unchanged, so
+  no caller of the two specs needs more.
+- **Decision.** OK: coordinator-E, #84 7438517319, 2026-12-05 (asked in 7438488373; strengthening only, dbc8f49a8e).
+
+## 2026-12-05 — `etcd_dist.Serve_dist.spec`'s auth-on claim strengthened by AO3: `etcdSvc`'s auth-on arm is `etcdSvcOn` (#84 part 2 AO3, branch `p2-AO3/2026-12-05`; OK: coordinator-E, #84 7443027214)
+
+- **Spec.** `etcd_dist.Serve_dist.spec` (`Spec/.../examples/etcd/dist/ServeDist.lean`, an axiom); its text is unchanged, its
+  meaning changes through the table it serves, `etcdSvc Γ mid` (`Proof/.../dist/S2Interim.lean`).
+- **Defect.** At an auth-on view the table was `etcdSvcRest`'s (no law), so `Serve_dist`'s auth-on claim said nothing a
+  client could use, and the auth-on client axioms (`*On_dist`, `Auth_*_dist`, `Watch*_dist`) could never be derived.
+- **Evidence.** AO2's `_M` lemmas (`notes/p2-AO.md`) prove each auth-on entry's server side from the member's specs plus named
+  member facts; the axiom review `notes/axiom-review/p2-AO3.md` found the claim true of etcd modulo those facts. Its first
+  form (`df11a127bb`, `Authenticate` defined) was refuted and replaced by interim (b), re-reviewed sound (§5).
+- **Change (before → after); strengthening.** `etcdSvc`'s auth-on arm `etcdSvcRest Γ mid name` → `etcdSvcOn Γ mid name`: 14
+  defined entries (KV `Put`/`Range`/`DeleteRange`/`Txn`, Lease `LeaseGrant`/`LeaseRevoke`/`LeaseLeases`, `Watch`, Auth
+  `UserAdd`/`UserGrantRole`/`RoleAdd`/`RoleGrantPermission`/`AuthEnable`), `LeaseTimeToLive` and `Authenticate` still
+  `etcdSvcRest`'s. The claim is added (reviewed true) and retires with its hypotheses: R1 (`memberWV`'s `R1At`, the N3 lead
+  #84 7439464209), `Serve_dist.kvWriteC2.law` and `Serve_dist.leaseWriteC2.law` (C2: the N3 lead's apply-state invariant and
+  `writeGrantG`), and `authFloorV_M.law` (proved, `authFloorV_M_law_holds`).
+- **Decision.** OK: coordinator-E, #84 7443027214, 2026-12-05 (AO3 interim).
 ## 2026-12-05 — mvcc's `mvccImage_commit.law`: the image of the batch lock's data at an `Unlock`, with `mvccRegd`, `mvccStLb` and `mvccStLb_state.law` (assignment (1), coordinator-E #50 7436522641; decided, etcd-grove-03 #50 7436683203, consumer 94365971 #50 7436706156)
 
 - **Spec.** New laws of mvcc's API (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`), the consumer's

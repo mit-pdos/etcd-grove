@@ -2,13 +2,14 @@
 # Counts may only go down; rewrite with `etc/mode-check.py --check --update`.
 match-mode go_etcd_io/etcd/server/v3/etcdserver 81  # + 1 (2026-11-29, #50): `srvImgRowM`'s `match on with` (T10 step 3, 19b44496c8), classified `model` in etc/mode-allow.txt: the image row's model chosen by mode; the count is a ratchet besides the classification
 match-mode go_etcd_io/etcd/server/v3/etcdserver/apply 4
+twin github_com/mit_pdos/etcd_grove/examples/etcd/dist 1  # 0 -> 1 (#84 part 2, AO3, 2026-12-05; the raise awaits coordinator-E's approval with AO3's land re-request): `Serve_dist.specOn`, the split of Serve_dist by auth mode, classified `pair` in etc/mode-allow.txt
 twin go_etcd_io/etcd/client/v3 5
 twin go_etcd_io/etcd/server/v3/etcdserver 4
 lit-mode github_com/mit_pdos/etcd_grove/examples/etcd/auth 6
 lit-mode github_com/mit_pdos/etcd_grove/examples/etcd/auth3 6
 lit-mode github_com/mit_pdos/etcd_grove/examples/etcd/authN 7
 lit-mode github_com/mit_pdos/etcd_grove/examples/etcd/authlease 1
-lit-mode github_com/mit_pdos/etcd_grove/examples/etcd/dist 6  # 0 -> 6 (2026-12-03, decided by etcd-grove-03): the etcd one-spec plan's drafts `NewServer.specC_dist` (NewServerCDist) and `NewServer.specArmC_distK` (NewServerDistCanonical) copy `NewServer.specC`'s auth-off literal row, 3 each, classified `unmoved` in etc/mode-allow.txt; gone when the drafts replace specC
+lit-mode github_com/mit_pdos/etcd_grove/examples/etcd/dist 20  # 6 -> 20 (#84 part 2, AO3, 2026-12-05; the raise awaits coordinator-E's approval with AO3's land re-request): the auth-on arm of the distributed Serve (`Serve_dist.specOn`), 14 literals over the auth-on member's views (`isServerReadM`/`isServerReqM true`, 10, `unmoved`) and the model rows (`adminDoneM true` 3, `srvKVCoreM false` 1, `model`), etc/mode-allow.txt; earlier, 0 -> 6 0 -> 6 (2026-12-03, decided by etcd-grove-03): the etcd one-spec plan's drafts `NewServer.specC_dist` (NewServerCDist) and `NewServer.specArmC_distK` (NewServerDistCanonical) copy `NewServer.specC`'s auth-off literal row, 3 each, classified `unmoved` in etc/mode-allow.txt; gone when the drafts replace specC
 lit-mode github_com/mit_pdos/etcd_grove/examples/etcd/dist/server 1
 lit-mode github_com/mit_pdos/etcd_grove/examples/lib/authwork 1
 lit-mode github_com/mit_pdos/etcd_grove/examples/lib/etcdstart 11
