@@ -5,6 +5,10 @@ fits (`sliceKeep`). Stated over the visible fields and the unknown fields at any
 (`qpPmSlotFields`), so that it serves a frozen message and an owned one alike. The message must marshal
 (every element valid UTF-8: else the method appends the first invalid one and returns an error,
 `ValidString`). Lean-first.
+
+`specFail` (#37, `PbMarshalFailOk`, 2026-12-05): the same call at any content: the method returns `nil`
+only if every `Ids` element is valid UTF-8 (the fields and the buffer come back, and `b`'s array:
+`sliceKeep`).
 -/
 module
 
@@ -39,6 +43,22 @@ abbrev QpxProposerMessage_DecidedSlot.PbModelAppend.spec : Prop :=
       qpPmSlotFields l dq s1 c ∗ s1 ↦*{d1} c.ids ∗
       l.[raxos.replica.src.ProposerMessage_DecidedSlot, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ qpPmSlotEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
+
+/-- See the file header (`specFail`). -/
+abbrev QpxProposerMessage_DecidedSlot.PbModelAppend.specFail : Prop :=
+  ∀ (l : Loc) (dq d1 du : DFrac) (s1 us : GoSlice) (c : QpPmSlotC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null →
+  {{ qpPmSlotFields (GF := GF) l dq s1 c ∗ s1 ↦*{d1} c.ids ∗
+      l.[raxos.replica.src.ProposerMessage_DecidedSlot, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType raxos.replica.src.ProposerMessage_DecidedSlot.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      qpPmSlotFields l dq s1 c ∗ s1 ↦*{d1} c.ids ∗
+      l.[raxos.replica.src.ProposerMessage_DecidedSlot, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
+      ⌜err = GoInterface.nil → ∀ s ∈ c.ids, models_lab.pbcodec.utf8Valid s = true⌝ }}
 
 end spec
 
