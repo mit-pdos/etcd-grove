@@ -24,6 +24,7 @@ no spec of `ReadAll` or `RecordSnapshotDrop` gives: as `Create`'s item 2, `Creat
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalAreaFresh
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Srv
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadDefs
@@ -35,6 +36,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.WalReadAllPost
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateSnap
 public import Proof.go_etcd_io.raft.v3.InvPb
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
+import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 
 @[expose] public section
 
@@ -124,7 +126,7 @@ def walFilesSnapT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝ ∗
+    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗
     (⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI a.dir i))
 
 /-- **A restart's files whose incarnation is torn** (exclusive): `ReadAll` on them fails. (AR-10 graceful rows,
@@ -133,7 +135,7 @@ def walFilesTorn (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝ ∗ WalFs.walTornI a.dir i)
+    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ WalFs.walTornI a.dir i)
 
 -- (AR-10 graceful rows, 2026-12-03) `walFilesSnap_walFilesSnapT` (unused) is gone: `walFilesSnapT` now says nothing
 -- is purged (`d.cut = 0`), which `walFilesSnap` does not.
@@ -176,7 +178,7 @@ def walFilesR (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : 
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝ ∗ □ (WalFs.walTornI a.dir i -∗ False))
+    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ □ (WalFs.walTornI a.dir i -∗ False))
 
 /-- **Nothing purged and not torn: the files** (`walFilesC`; moved here with `walFilesR`, S5, 2026-12-03). -/
 theorem walFilesR_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
@@ -192,12 +194,14 @@ theorem walFilesR_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs
 /-- (bootstrap restart S5, 2026-12-03, etcd-grove-03's and coordinator-E's correction) **A crash restart's
 files: nothing purged, maybe torn** (exclusive): `walFilesR` without its not-torn premise. A crash mid-`Save` can
 tear the last record (`walTornI`), and the crash contract covers that image: `openWALFromSnapshot` then reaches
-its `Fatal` (`bootstrap.go:843-844`). The graceful files are an instance (`walFilesR_RT`). -/
+its `Fatal` (`bootstrap.go:843-844`). The graceful files are an instance (`walFilesR_RT`). (B4-R gap 3(a), (A), 2026-12-05, etcd-grove-03 #50 7435169240) Nor ever purged (`d.pur = 0`): only a purge raises
+`pur`, a crash keeps `min 0 _ = 0`, and the server never purges (`MaxWALFiles = 0`, `srvMonitorsOff`); so a
+crash's read position is `0` too (`walFilesRT_crash`). Kept out of the generic WAL's rows (`storage/wal/`). -/
 def walFilesRT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝)
+    ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝)
 
 /-- **Not torn: maybe torn.** -/
 theorem walFilesR_RT (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
@@ -234,6 +238,78 @@ theorem walFilesAt_walFilesRT (a : WalA GF) (id cid : w64) (σ : StorContents) (
   obtain ⟨h1, h2, h3, h4, h5, -, h7⟩ := hf
   exact ⟨⟨h1, h2, hcl, hmono, hidx, h3, h4, h5 rfl⟩, h7⟩
 
+/-- (B4-R gap 3(a), (A), 2026-12-05, etcd-grove-03 #50 7435169240) **The WAL's files after a crash, nothing purged**
+(`walFilesC_crash` at `walFilesRT`): when nothing was purged before the crash (`d.pur = 0`, what the server's rows
+carry: `MaxWALFiles = 0`, `srvMonitorsOff`), the crash's read position `k ≤ min d.pur |I|` is `0` and the new state's
+`pur` is `0`, so the files a crash leaves are `walFilesRT`'s, at a position `j` between the synced mark `n` and the
+history's length. Which prefix `j` reads as is the caller's (as `walFilesC_crash`). -/
+theorem walFilesRT_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDur) (n : Nat) (id cid : w64)
+    (hmd : d.metadata = walMetaEnc id cid) (hsz : d.sized = true) (hes : walEntsSized d.H) (hpur : d.pur = 0) :
+    letI := a.ext; letI := a.semOk; letI := a.has
+    WalFs.walCrashWal a.W W' ∗ WalFs.walDiskAtI (W := a.W) a.dir i d ∗
+      WalFs.walSyncedLb (W := a.W) a.dir i n ∗ WalFs.walNamed (W := a.W) a.dir i ∗
+      WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ⊢
+      WalFs.walDiskAtI (W := a.W) a.dir i d ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ d.H.length⌝ ∗
+        ∀ σ : StorContents, ⌜walRead ((walSrvHist d.H).take j) = some σ ∧
+            walCommitLe ((walSrvHist d.H).take j) ∧ walCommitMono ((walSrvHist d.H).take j) ∧
+            walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j)⌝ -∗
+          walFilesRT { a with W := W' } id cid σ ((walSrvHist d.H).take j) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨Hcs, Hd, #Hs, #Hn, Hu, Hc⟩
+  icases WalFs.walDiskAt_crash_keepS a.W W' a.dir i d n $$ Hcs Hd Hs Hn with
+    ⟨Hd, %I, %k, ⟨%hI, %hk⟩, Hd', -, #Hn'⟩
+  obtain ⟨j, hj1, hj2, rfl⟩ := hI
+  have hk0 : k = 0 := by rw [hpur] at hk; omega
+  subst hk0
+  iframe Hd
+  iexists j
+  isplitr
+  · ipureintro; exact ⟨hj1, hj2⟩
+  iintro %σ ⟨%hr, %hcl, %hmono, %hidx⟩
+  unfold walFilesRT
+  let d' : WalDur := { d with
+    H := d.H.take j
+    cut := 0
+    unl := min d.unl (d.H.take j).length
+    pur := min d.pur (d.H.take j).length }
+  iexists 0, d'
+  iframe Hd' Hn' Hu Hc
+  ipureintro
+  refine ⟨⟨walSrvHist_take_eq d.H j, hr, hcl, hmono, hidx, hmd, hsz, walEntsSized_take hes j⟩, rfl, ?_⟩
+  show min d.pur (d.H.take j).length = 0
+  rw [hpur]; exact Nat.zero_min _
+
+/-- (B4-R gap 3(a), (A), 2026-12-05) **The history across a crash, nothing purged** (`walHistH_crash` at
+`walFilesRT`): `walHistH`'s `pur = 0` (the server never purges) makes the files a crash leaves `walFilesRT`'s
+(`walFilesRT_crash`). -/
+theorem walHistH_crashRT (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) (n : Nat)
+    (id cid : w64) (hmd : h.md = walMetaEnc id cid) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc n ∗
+      WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
+      walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
+        ∀ σ' : StorContents, ⌜walRead (Hs.take j) = some σ' ∧ walCommitLe (Hs.take j) ∧
+            walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
+          walFilesRT { h.toWalA with W := W' } id cid σ' (Hs.take j) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold walHistH
+  iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩, #Hs, Hu, Hc⟩
+  obtain ⟨hm, hsz, hes, hH, hcut⟩ := hf
+  icases walFilesRT_crash h.toWalA W' h.γ.inc d n id cid (by rw [hm]; exact hmd) hsz (hes rfl) hcut.2 $$
+    [Hcs Hd Hs Hn Hu Hc] with ⟨Hd, %j, %hj, Hf⟩
+  · iframe Hcs Hd Hs Hn Hu Hc
+  isplitl [Hd Ha]
+  · iexists d
+    iframe Hd Ha Hn
+    ipureintro; exact ⟨hm, hsz, hes, hH, hcut⟩
+  iexists j
+  isplitr
+  · ipureintro; rw [← hH]; simpa [walSrvHist] using hj
+  iintro %σ' %hr
+  rw [← hH]
+  iapply Hf
+  ipureintro; rw [← hH] at hr; exact hr
+
 /-- (S5, 2026-12-03, eighth session) **A form of the files that opens at an incarnation and closes back at it**: the
 pieces of `walFilesRT` at some `i`, `d`, and the wand that gives the form back from the pieces a probe returns
 (`wal.Exist`, `wal.Unsaved` keep `i` and `d`). What `bootstrap.specRestartBranch` asks of its files' form, so that the
@@ -243,7 +319,7 @@ def walFilesOpens (Fw : WalA GF → w64 → w64 → StorContents → WalHist →
     Fw a id cid σ Hs ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
         WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-        ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0⌝ ∗
+        ⌜walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗
         (WalFs.walDiskAtI a.dir i d -∗ WalFs.walUnlockedTok -∗
           Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half -∗ Fw a id cid σ Hs)))
 
@@ -304,8 +380,8 @@ def walReopened (a : WalA GF) (inj : go.BasicIntoValInj) (id cid : w64) (w : Loc
     WalFs.walLenLb w a.dir i d'.H.length ∗ WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗
     Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗
     ⌜walFilesFactsC id cid σ Hs d ∧ d'.H = d.H ++ walDropOps (walPendDrop (d.H.map WalOpG.toM)) ∧
-      d'.metadata = d.metadata ∧ d'.sized = d.sized ∧ d'.cut = d.cut ∧
-      WalEnc.walReadAllOk (d.H.map WalOpG.toM) d.cut s σr ∧ d.cut = 0⌝ ∗
+      d'.metadata = d.metadata ∧ d'.sized = d.sized ∧ d'.cut = d.cut ∧ d'.pur = d.pur ∧
+      WalEnc.walReadAllOk (d.H.map WalOpG.toM) d.cut s σr ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗
     (⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI a.dir i))
 
 end reopened

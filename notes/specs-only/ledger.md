@@ -16868,3 +16868,21 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   defs tier), and the axiom is deleted; the four callers (`snapRecv_image`, `snapRecv_imageR`, `snapRecv_imageOnR`, the
   `SnapRecvOn` one) pass the invariant they already hold (`HrI`).
 - **Decision.** OK: coordinator-E, #50 7426861090, 2026-12-05.
+
+## 2026-12-05 — the server's WAL rows say nothing was ever purged, `d.pur = 0` (B4-R gap 3(a), (A); decided, etcd-grove-03 #50 7435169240)
+
+- **Spec.** The sealed rows the server's WAL specs and restart contracts are written in: `walRecs`, `walHistH`
+  (`storage/WalRecs.lean`, `WalRecsH.lean`), `walFilesAt` (`WalRecsCrash.lean`), and `walFilesR`, `walFilesRT`,
+  `walFilesSnapT`, `walFilesTorn`, `walFilesOpens`, `walReopened` (`etcdserver/OpenWalDefs.lean`). SpecPlan: no counterpart.
+- **Defect.** A crash picks the new read position `cut := k ≤ min d.pur |I|` (`walDiskAt_crash_keepS`). The rows said
+  nothing purged now (`d.cut = 0`, AR-10), but nothing of `pur`, so the files a crash leaves could not be shown to be
+  `walFilesRT`'s again (B4-R item 5: `srvKeepRF`'s WAL row at the new generation).
+- **Evidence.** Only a purge raises `pur` (`PurgeDefs.lean:36`); `walDurFresh` has `pur = 0`, `Save`, `SaveSnapshot`,
+  `ReleaseLockTo`, `Open`, `ReadAll`, `Repair` and `Close` keep it, a crash gives `min 0 _ = 0`; the server never purges
+  (`srvMonitorsOff`: `MaxWALFiles ↦□ 0`, every start path). The alternative bound `d.pur ≤` the snapshot record's
+  position is not enough (#50 7435121153: the read is not invariant under cuts below the record).
+- **Change.** `∧ d.pur = 0` beside each `d.cut = 0` (and `d'.pur = d.pur` beside `walReopened`'s `d'.cut = d.cut`); the
+  specs' texts are unchanged, every proof keeps it as it keeps `cut = 0`. New: `walFilesRT_crash`, `walHistH_crashRT`
+  (`OpenWalDefs.lean`): a crash of files or history with `pur = 0` leaves `walFilesRT`'s files. The generic WAL
+  (`storage/wal/`, the tester's purges) is unchanged.
+- **Decision.** OK: etcd-grove-03, #50 7435169240, 2026-12-05 (ties the restart route to `MaxWALFiles = 0`).
