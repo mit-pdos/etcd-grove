@@ -8,6 +8,89 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-05: `proto.Marshal.spec` (`KeyValue`) admits unknown fields and keeps `state'` (grpc lead 8 s8w, #81; F2)
+
+- **Spec** (trusted: the axiom `proto.Marshal.wp_proof`). `proto.Marshal.spec`
+  (`Spec/google_golang_org/protobuf/proto/Marshal.lean`). SpecPlan: `Proto.Marshal.spec` is content-based (`msgAt`,
+  `encodes`), the unknown fields part of the content; the fix moves no further from it.
+- **Defect.** The precondition admits any `x.unknownFields'` while the post claims the bytes `kvEncode kv` (and the
+  length bound); the post keeps `state'` unchanged.
+- **Evidence.** protobuf-go v1.36.12 `internal/impl/encode.go`, `marshalAppendPointer`: the unknown bytes are appended
+  after the known fields; the generated `(*KeyValue).ProtoReflect` stores the message info into an unset `state`
+  (every fresh literal). Unreachable: both callers (`storeTxnWrite.put`, `.delete`) marshal fresh literals.
+  `notes/axiom-review/warn-request-size-frame.md`, F2; `notes/audit.md`'s row (suspect since phase A).
+- **Change (before → after).** Pre: `⌜… ∧ x.Lease' = kv.lease⌝` → `⌜… ∧ x.Lease' = kv.lease ∧ x.unknownFields' =
+  slice.nil⌝`. Post: `∃ sc, p ↦ {x with sizeCache' := sc}` → `∃ st sc, p ↦ {x with state' := st, sizeCache' := sc}`.
+  The two callers discharge the premise by `rfl` and re-pack `mvcc.kvPtrIs` (which quantifies `st`).
+- **Decision.** coordinator-E, #81 7429556514 (the brief of grpc lead 8's s8w).
+
+## 2026-12-05: `txn.WarnOfExpensiveRequest.spec`/`WarnOfFailedRequest.spec` take no resource for the reply that `proto.Size` writes (grpc lead 8 s8w, #81; F1) — recorded, not changed
+
+- **Spec** (trusted: the two axioms). `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean`.
+  SpecPlan: `SpecPlan/Spec/.../txn/WarnOf*.lean`, to be checked against the same defect when R-W is decided.
+- **Defect.** `proto.Size(resp)` (`txn/util.go`) stores the reply's and its sub-messages' `sizeCache` (and `state`);
+  the triples own none of them, and `dispatch`'s proofs frame whole-struct points-tos of them across
+  `WarnOfExpensiveRequest`: Compaction's `apply.cmpRespOk` (`rp ↦ cv`, `cv.Header' ↦ hv`) and Authenticate's
+  `apply.authnOut` (`rp ↦ v`). False as stated.
+- **Evidence.** `notes/axiom-review/warn-request-size-frame.md`, F1 (protobuf-go `sizePointerSlow`; the caller table).
+- **Change (proposed, not made).** Pre and post gain `txn.warnRespRt resp`: nil, a typed nil, or the runtime cells of
+  every message reachable from the reply (under route R-W: the persistent `pbMsg` witness). Blocked: the persisted
+  replies (Put/DeleteRange/Range/Txn, LeaseGrant/Revoke, the admin replies) and Authenticate's header drop the cells at
+  allocation (`newHeader`'s `hdrFields`, the reply literals), so `dispatch` cannot give them without R-W's D1-D9.
+- **Decision.** Pending: with route R-W (coordinator-E, #81).
+## 2026-12-05: the interim dist axiom `Txn_CommitOn_dist.spec` has no depth premise, unlike its in-process source `client_txn_on` (#81, option (1); grpc-s8t)
+
+- **Spec** (trusted: the interim axiom `Txn_CommitOn_dist.wp_proof`). `Txn_CommitOn_dist.spec`
+  (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TxnCommitOnDist.lean`), aligned to `client.client_txn_on` by
+  `etc/dist-axiom-diff.py`. No SpecPlan counterpart.
+- **Defect.** After the entry below, `client_txn_on` takes `hdp : txnModelDepth (txnWireOf b.model) ≤ pbRecursionLimit`
+  (it cannot be derived: nested transactions are allowed, `txnSizeOk` bounds bytes only); the axiom claimed the call
+  for any nesting, more than its source.
+- **Evidence.** `etc/dist-axiom-diff.py` (unlisted difference `hdp`); the entry below.
+- **Change (before → after).** The pre's last pure premise `⌜txnSizeOk (txnWireOf b.model)⌝` →
+  `⌜txnSizeOk (txnWireOf b.model) ∧ txnModelDepth (txnWireOf b.model) ≤ EtcdPb.pbRecursionLimit⌝` (a weakening of the
+  axiom). Callers discharge it: `RunAuthLease` (`leaseTxn`, by computation), `WorkCallsDist` (`work_commitD` from its
+  plain transaction, `txnModelDepth_wire_plain_limit`; T4's `t4M` by computation); the allow-list's two existing
+  `hsz` lines (`etc/dist-axiom-diff-allow.txt`) updated, no new deviation.
+- **Decision.** OK, coordinator-E, #81 7429198297 (option (1)).
+
+## 2026-12-05: `kVClient.Txn.spec` and `retryKVClient.Txn.spec` quantify over any nesting depth, but the restated `TxnRequest` model's send needs depth ≤ `pbRecursionLimit` for `marshals` (#81, option (1); grpc-s8t)
+
+- **Spec.** `kVClient.Txn.spec` (`Spec/go_etcd_io/etcd/api/v3/etcdserverpb/kVClient__Txn.lean`) and
+  `retryKVClient.Txn.spec` (`Spec/go_etcd_io/etcd/client/v3/retryKVClient__Txn.lean`). SpecPlan has both specs, in
+  another form (WP over `unaryStubWP`, without the pure premise this change edits): not changed.
+- **Defect.** Too weak a premise for the switch: the generated client's spec takes any transaction `t`, while the
+  restated `TxnRequest` model (`pbTxnRequestU`, `TxnReqCodec.lean`) meets grpc's codec contract only through the
+  strict send clause (`SendMarshalsW`), whose `marshals` includes the nesting within protobuf-go's recursion limit,
+  a decode-only check that `Marshal` does not make (no `PbMarshalFailOk` at this type). Without the premise the
+  caller's request cannot be shown to be the restated model's `send`.
+- **Evidence.** protobuf-go marshals a 10001-deep `TxnRequest` without an error and `Unmarshal` refuses it (the
+  instances' docstrings, commit b24e242af6, `PbTxnRequestOwn.lean`).
+- **Change (before → after).** Pure premise `req.unknownFields' = slice.nil ∧ (pbTxnRequest (GF := GF)).wireLen t <
+  grpcMsgMax` → `… ∧ txnModelDepth t ≤ EtcdPb.pbRecursionLimit` (`txnModelDepth`, protobuf's nesting on `TxnModel`,
+  `Proof/go_etcd_io/etcd/client/v3/TxnModelDepth.lean`, defs), in both specs. `retryKVClient.Txn.wp_proof` passes it
+  on; `txn.Commit.spec`/`specM` discharge it from `TxnModel.plain b.model` (`txnModelDepth_wire_plain_limit`: a
+  plain transaction is nested 3 levels); `txn.Commit.specG` (defs, `KVMembers.lean`; nested transactions allowed)
+  takes the same depth premise beside `txnSizeOk`, and so does its one other user, `client_txn_on` (`ResultsOn.lean`,
+  a hypothesis next to `hsz`), whose callers (authwork's `WorkCallsLinked`, authlease's `run`) discharge it (plain,
+  or the concrete nested transaction's depth).
+- **Decision.** OK, coordinator-E, #81 7428629658 (the two specs); `txn.Commit.specG`'s and `client_txn_on`'s premise:
+  OK, coordinator-E, #81 7429198297.
+## 2026-12-05: `PbMarshalFailOk`'s failing append gives the buffer back but not `b`'s array, so grpc's `codecV2.Marshal` cannot `pool.Put` the original buffer on error (#37, pb37-h-failok4; #81 7428628354)
+
+- **Spec.** The contract `PbMarshalFailOk` (`Proof/google_golang_org/protobuf/proto/PbMarshalFailOk.lean`), proved per
+  type, never assumed; the failing generic specs `proto.MarshalAppendCachedPbFail.spec` and
+  `proto.MarshalAppendCachedPbOwnedFail.spec`, and the 13 per-type `X.PbModelAppend.specFail`s (all proved). SpecPlan:
+  unchanged.
+- **Defect.** Too weak: the failing append's post `∃ bs', b' ↦* bs' ∗ ownSliceCap w8 b'` relates `b'` to nothing, while
+  `codecV2.Marshal` (`models/grpc/encoding/proto/proto.go`) puts the original `*[]byte` back in its pool on error.
+- **Evidence.** The generated append only extends `b` on every path, the failing one included (the success clauses
+  already give `sliceKeep w8 b b'`).
+- **Change.** Both failing append clauses' posts gain `sliceKeep w8 b b'` (`b'` is `b[0:N]`, or `b`'s array is owned
+  again); the two generic failing specs' posts gain `⌜b'.ptr = b.ptr ∧ b'.cap = b.cap⌝ ∨ ∃ ys, b ↦* ys ∗
+  ownSliceCap w8 b (DFrac.own 1)` (through `sliceKeep_ptr`). Posts strengthen only; no premise, no trust change.
+- **Decision.** coordinator-E, #81 7428661352.
+
 ## 2026-12-04: `pbcodec.CopyBytesOrNil.spec` does not say the copy of an empty slice is `nil`, so a decoded `RangeRequest`/`DeleteRangeRequest`/`Compare` cannot record its empty `RangeEnd` as `nil` (#37, pb37-h-decc; #81 7422887989 ask 3, IRR step 2a-ii)
 
 - **Spec.** `models_lab.pbcodec.CopyBytesOrNil.spec` (`Net/Spec/models_lab/pbcodec/CopyBytesOrNil.lean`), proved
@@ -15641,6 +15724,125 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `memDecPost l mm` → `memDecPostT l st`.
 - **Decision.** The owner (session 94365971's brief, 2026-12-04): premise, not model change; internal specs.
 
+## 2026-12-04 — F1 option 2: the snapshot directory's restart prefix pinned (`snapDirPre`), phase A (snapdir-pin, session fd2397cc)
+
+- **Specs.** `bootstrapSnapDirClean.spec` (`Spec/.../etcdserver/bootstrapSnapDirClean.lean`), `bootstrapSnapshot.spec`'s
+  restart arm (`Spec/.../etcdserver/bootstrapSnapshot.lean`), the cores `bootstrap.specRestartBranchAt` /
+  `specRestartRecoverAt` and their `T` instances (`Spec/.../etcdserver/bootstrapRestartBranch.lean`) with the handle
+  their `T` instances pass on (the torn law's input, `bootstrapBackend.specRestartT`'s, `recoverSnapshot`'s), the crash
+  contract's two cases (`bootstrapCrashContract.kept`/`.recover`, `InvCrashImage.lean`), the crash image's snapshot row
+  (`srvCrashImageAt`) and its slot split (`srvCrashImageRest`, `Spec/.../dist/NewServerDistCanonical.lean`); the
+  definitions under them (`snap.snapDirOwnAt`, `snapDirInvK`, `snapDirOpen`, `snapDirInvH`, `snapDirInvB`,
+  `snapDirPre`, `snapDirKeep`, `Proof/.../rafthttp/Net.lean`) and `snapDir_crash.law`'s post (`SnapDirCrash.lean`).
+  SpecPlan: no counterpart.
+- **Defect.** `bootstrapSnapDirClean.spec` is not provable as stated (#50 7417929881): every step of `TouchDirAll`'s probe
+  and `RemoveMatchFile`'s `os.Remove` that writes a name of the invariant's claim needs the claim's history below the
+  call's start (`wp_osUnlinkSN`'s `h.next ≤ s0`; `TreeSharedLog.lean`'s `wp_logStepSWGQ`), across `CallBegin` → step,
+  while with only the persistent handle `snapDirInvH` another holder (`SaveDBFrom`'s axiom) may log on the claim in
+  between.
+- **Evidence.** #50 7417929881 (the obstacle), 7420186820 (a graceful restart really races: `restart3.go:164-170`'s old
+  `snapshotHandler` runs until `sw.set`), 7420468359 (coordinator-E: option 2 on the crash route, the graceful route a
+  named `?` law), 7420501522 (the sizing), 7422122844 (the definitions, laws and image row), 7422252074 (etcd-grove-03
+  approves the row, `snapDirPre` a separate conjunct with binders `(config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+  (fun j => monoNatLbOwn γm (uint.nat j + 1))`).
+- **Change.**
+  - The invariant's body gains an arm beside the claim, now at its history: before
+    `snap.snapDirOwn (snapDBPath sd) ∗ (snapDirBody … ∨ crashed ∗ token γk)`; after
+    `(∃ J h, snap.snapDirOwnAt (snapDBPath sd) J h ∗ (ghostVar γh ½ (J, h) ∨ snapDirOpen γl)) ∗ (snapDirBody … ∨
+    crashed ∗ token γk)`, `snapDirOpen γl := dghostVar γl DFrac.discard ()`. `snapDirInvH` (the text the snapshot axioms
+    take) gains the open witness inside its existential (`∃ γk γl γh, inv … ∗ snapDirOpen γl`): those axioms' statements'
+    text is unchanged and each requires more (a stronger pre). New handles: `snapDirInvB` (bare), `snapDirPre` (the
+    pin's half and `dghostVar γl (own 1) ()`). Laws: `snapDirInvH ⊢ snapDirInvB`, `snapDirPre ⊢ snapDirInvB`,
+    `snapDirPre ={↑snapDirN}=∗ snapDirInvH`, `snapDirOpen γl ∗ own 1 ⊢ False`, `snapDirKeep_handle` giving the bare
+    handle; `snapDir_init` allocates in the open state (`snapDirKeep ∗ snapDirInvH`); the takes over the bare handle.
+  - `snapDir_crash.law` allocates the new generation in the pin state: post `snapDirKeep ∗ snapDirPre` (was `snapDirKeep`).
+  - `srvCrashImageAt`'s snapshot row and `srvCrashImageRest`'s gain `snapDirPre` at the row's names (03's text).
+  - `bootstrapSnapDirClean.spec`: pre `snapDirInvH` → `snapDirPre`, post `True` → `snapDirPre` (both triples); still `?`.
+    The graceful route's prefix: a new named `?` law `bootstrapSnapDirCleanOpen.spec`, the same two triples over `snapDirInvH`
+    (both laws are `bootstrapSnapDirClean.specAt H` at `H := snapDirPre` / `snapDirInvH`; the open law's post
+    `snapDirInvH`, which the handle's persistence makes the old `True`), its header as coordinator-E asked (sequential in Go after the driver's drain; unproved because the open witness is
+    persistent; deleted once the real crash-safe workload proves clean restarts).
+  - `bootstrapSnapshot.spec`: the restart arm's handle at binders `γd img Rm` (was existential), pre
+    `snapDirPre ∨ snapDirInvH`, post `snapDirInvH`. The cores: the handle at binders, `snapDirPre ∨ snapDirInvH` in the
+    pre, `snapDirInvH` in the success post; their `T` instances' torn-law input and the restart backend's and
+    `recoverSnapshot`'s handle the bare `snapDirInvB`. The crash contract's two cases take `snapDirPre` and give
+    `snapDirInvH` on success; the graceful contract keeps `snapDirInvH`.
+  - (A', coordinator's follow-up, 2026-12-04) A crash restart is cleaned under the crash route's law, never the graceful
+    `?` law: `srvDiskImageAt`'s snapshot row holds `snapDirPre ∨ snapDirInvH` (a crash image's prefix handle, a graceful
+    stop's open one; was `snapDirInvH`), and `srvCrashImageAt_disk` keeps the crash image's `snapDirPre` (left
+    disjunct; no `snapDirPre_open` shortcut). `bootstrapAtR` (`NewServerRAt.lean`) and the graceful contract
+    `bootstrapRestartContract` (`InvRestart.lean`) take `snapDirPre ∨ snapDirInvH` (were `snapDirInvH`) and give
+    `snapDirInvH` back on success, as the cores; so `NewServer.specRAt` (shared by both routes) passes the image's handle
+    to `bootstrap`, whose cores pass it to `bootstrapSnapshot`'s `snapDirPre ∨ snapDirInvH` arm. New law
+    `snapDirPreOr_bare` (`(snapDirPre ∨ snapDirInvH) ⊢ snapDirInvB ∗ (snapDirPre ∨ snapDirInvH)`).
+- **Decision.** coordinator-E (#50 7420468359, option 2 on the crash route), etcd-grove-03 (#50 7422252074, the row);
+  phase A (definitions, threading, the clean law still `?`) by the worker of session fd2397cc, 2026-12-04.
+## 2026-12-04 — F1 option 2, phase B: the prefix's handle owns a leftover `.touch` file (snapdir-pin, session fd2397cc)
+
+- **Specs.** `snapDirPre` (`Proof/.../rafthttp/Net.lean`), `snapDir_crash.law` (`SnapDirCrash.lean`: its premise on the
+  taken files `D` and its post) and so `bootstrapSnapDirClean.spec`'s pre and post (through `snapDirPre`). Not trusted:
+  `snapDirPre` is new on this branch and no axiom reaches it; the crash law is proved (`snapDir_crash_law_holds`).
+  SpecPlan: no counterpart.
+- **Defect.** `bootstrapSnapDirClean.spec` is not provable over `snapDirPre` as defined: at the prefix's start the
+  snapshot directory's `.touch` may be a regular file `i` (a crash between `IsDirWriteable`'s `WriteFile` and `Remove`,
+  in a first start's `TouchDirAll(SnapDir())` or in an earlier restart's prefix), and the probe's
+  `os.WriteFile(sd/.touch, "", 0600)` opens it `O_WRONLY|O_CREATE|O_TRUNC`: the truncation needs the file whole
+  (`trFile i False`: its `osMeta i (own 1)`, `osBytes`, `mcellsAny`), which no one holds (not `snapDirPre`, not the
+  invariant's `snap.snapDirOwnAt`; the crash law leaves the file's `osFileStart` in `crashRest`).
+- **Evidence.** Every truncating open takes `trFile`/its parts: `wp_osOpenTruncSW` (`GooseLang/Ext/Fs/NoErrSpecsTrunc.lean`),
+  `wp_osOpenTruncSQ` (`TreeSharedTrunc.lean`), `os.OpenFile.wp_truncS` (`Proof/os/OpenFileTruncS.lean`),
+  `os.WriteFile.specTruncS` (`Spec/os/WriteFileTrunc.lean`). The data and member directories' probes have it:
+  `bootFs.restartDir` (`InvBoot.lean`) carries `.touch`'s `trFile i False`, from the crash (`osFileStart_trFile`,
+  `storage/wal/Crash.lean`).
+- **Change.** `snapDirPre` gains, at its pinned history `h` and directory `J`, the leftover file's ownership, as
+  `bootFs.restartDir`'s: `backend.onFs (⌜∀ i, h.cur !! .touch ≠ some (.file i)⌝ ∨ ∃ i, ⌜h.cur !! .touch = some (.file
+  i)⌝ ∗ trFile i False)`. `snapDir_crash.law` gives it: when the crashed tree has a file `x` at `J`'s `.touch`, it takes
+  `x` from `crashRest` (into the returned `D'`) and makes `trFile x False` (`osFileStart_trFile`); its premise on `D`
+  also excludes `.touch`'s file. The prefix consumes it at the truncation and gets a new one from a create, so it
+  returns `snapDirPre` at the new history.
+- **Decision.** The coordinator's approval (2026-12-04, to the worker of session fd2397cc), in its packet to
+  coordinator-E; implemented by that worker.
+## 2026-12-04 — F1 option 2, phase B: the crash route's prefix law bounds the snapshot directory's length (snapdir-pin, session fd2397cc)
+
+- **Specs.** `bootstrapSnapDirClean.spec` (`Spec/.../etcdserver/bootstrapSnapDirClean.lean`): its handle becomes
+  `snapDirPre sd γd img Rm ∗ ⌜sd.length + 2 ^ 9 ≤ strings.joinMax⌝`; its caller `bootstrapSnapshot.wp_proof`'s restart
+  arm. Not trusted: the law is a `?` hypothesis of the server's link (now proved), no axiom reaches it;
+  `bootstrapSnapDirCleanOpen.spec` (the graceful route's `?` law) and `specAt` unchanged. SpecPlan: no counterpart.
+- **Defect.** The law quantifies over every `sd`, but the prefix's `filepath.Join(sd, ".touch")` (`IsDirWriteable`) and
+  `filepath.Join(sd, name)` (`RemoveMatchFile`'s loop) are specified only when the joined lengths fit
+  (`filepath.Join.spec`: `(es.map length).sum + es.length ≤ strings.joinMax`, 2^61; the model's bound on a string it
+  builds), and nothing in `snapDirPre` bounds `sd`.
+- **Evidence.** `Spec/path/filepath/Join.lean`; the existing probe's spec takes the same kind of bound
+  (`IsDirWriteable.spec`'s `dir.length < 2 ^ 60`). The caller has it: `cfg.DataDir'.length < 2 ^ 60` (its spec's
+  premise) and `config.snapDirOf d`'s length is at most `d.length + 14` (`path.joinModel_triple_length`).
+- **Change.** The handle carries the bound (so the shared `specAt` and the graceful law stay as they are); the caller
+  adds it from `Hlen0` and drops it before `snapDirPre_open`.
+- **Decision.** Implemented by the worker of session fd2397cc, to be reported to the coordinator (the bound is the
+  model's, not Go's: Go's `Join` has none).
+## 2026-12-04 — F1 option 2, phase B: `snap.snapDirOwnAt` bounds the claim's names (snapdir-pin, session fd2397cc)
+
+- **Spec** (trusted). `snap.snapDirOwnAt` (`Proof/.../etcdserver/api/snap/Defs.lean`), the claim on the snapshot
+  directory's non-canonical names held in its invariant (`snapDirInvK`/`snapDirInvH`/`snapDirPre`), reached by the
+  axioms `snap.Snapshotter.SaveDBFrom.wp_proof` and `snap.Snapshotter.ReleaseSnapDBs.wp_proof` (their text unchanged)
+  and by `NewServerDist*`'s `Hsdo`; so `bootstrapSnapDirClean.spec` (through `snapDirPre`).
+- **Defect.** No length bound on the claim's names, so `RemoveMatchFile`'s loop cannot be proved:
+  `filepath.Join(sd, name)` of a name `ReadDir` returns is specified only when the joined length fits, and nothing
+  bounds `name`.
+- **Evidence.** `filepath.Join.spec` (`Spec/path/filepath/Join.lean`: `(es.map length).sum + es.length ≤
+  strings.joinMax`); the file extension does not bound a name's length (`GooseLang/Ext/Fs/Premises.lean`, `PathFits`'s
+  note: a longer path is given the outcomes of a short one). The names `ReadDir` returns outside the claim are
+  `snapDirNames` (`db`, `<16 hex>.snap.db`), short; the claim's are its current entries (`ReadDir`'s post).
+- **Change.** `snapDirOwnAt` gains, beside the no-directory fact and in the same form (at the claim's committed bound
+  `n`, so that a first start's carve establishes it whatever an inode's reused history holds): every name of the claim
+  that some crash keeping the committed entries leaves holding something is at most 255 bytes
+  (`⌜∀ b, (except snapDirNames).Mem b → ∀ K, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → h.valAfter J K b ≠ none →
+  b.length ≤ 255⌝`); with the claim's coherence (`HistCoh`) every current entry's name is. True of Go: etcd writes in
+  this claim only `tmp…` names (`os.CreateTemp(dir, "tmp")`, `snap/db.go:40`) and `.touch`; the canonical
+  `%016x.snap.db` names are not in it; and ext4 on configuration C refuses a component over 255 bytes
+  (`ENAMETOOLONG`, `TestNoIoErrNameTooLong`). Kept by a removal (it writes no name) and by `.touch`'s create (6 bytes);
+  a crash's fresh claim gets it from the old claim and the crash, as the no-directory fact.
+- **Decision.** coordinator-E, #50 7426054433 (option (a): the fact in `snapDirOwnAt`, beside the no-directory fact;
+  option (b), refusing long components in the file extension's semantics, recorded as a candidate change).
 ## 2026-12-04 — `raftProto`'s `/members` clause gains `membersElemsOk` (#85 imb leg, P1; h18)
 
 - **Spec** (trusted text: `raftProto`'s `resp`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Stream.lean`;
@@ -15710,6 +15912,38 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     clause's conjuncts by position.
 - **Decision.** OK: coordinator-E, #50 7424510827 (posted #50 7423479027; landing first as a soundness fix, 7423521438).
 
+## 2026-12-04 — the encoding/json model's marshal route for a slice of `*T` (#85 M1; worker-b57933be)
+
+- **Spec** (trusted text: the model `models/encoding/json/model.go`, `marshalAny` and the new `marshalElems`;
+  and `marshalVia`'s last case, `Proof/encoding/json/Registry.lean`, with the new `MarshalElemsNone`,
+  `marshalElemsNone`, `marshalElemsAt`).
+- **Defect.** The model's `Marshal`/`Encoder.Encode` sent every value without a `JSONModelMarshal*` method to the
+  registered codec, which knows no etcd type: `json.NewEncoder(w).Encode(cluster.Members())` (etcd's peer
+  members handler, a `[]*membership.Member`) could not be proved, though each `*Member` has jsongen's
+  `JSONModelMarshalPtr` (`peerMembersHandler.ServeHTTP`'s `Encode` step).
+- **Evidence.** Real encoding/json encodes a `[]*T` as `null` (nil slice) or `[` + the elements' encodings joined
+  by `,` + `]`, a nil element as `null` (go1.27.3 `encoding/json/v2/arshal_default.go`, `makeSliceArshaler`;
+  `arshal_methods.go` for a nil pointer with methods). Go test against the real library:
+  `models/internal/jsonpkgtest/dispatch_marshal_elems_test.go` (424 cases, golden written by the real build;
+  nil vs empty, nil elements, escapes; and the model is not stuck), `models/internal/jsonstreamtest/run.sh`
+  in both builds. Review: `notes/axiom-review/json-marshal-elems.md`.
+- **Change (before → after).**
+  - `model.go`: `marshalAny` tries `marshalElems(v)` before the codec. `marshalElems` returns `false` (no route)
+    unless `v` is a non-nil value with no `MarshalJSON`/`MarshalText` whose type has kind slice, its element kind
+    pointer, and that pointer's method set `JSONModelMarshalPtr`; on the route it writes the bytes above, each
+    non-nil element through its method (an element's error is returned).
+  - `marshalVia J F (.ok ii)`'s last case: before `codecRoute J F`; after
+    `(⌜marshalElemsNone (.ok ii)⌝ ∗ codecRoute J F) ∨ marshalElemsAt J (.ok ii)`. `marshalAny.spec`'s statement is
+    unchanged; a caller on the codec route proves `marshalElemsNone` (vr's `marshalVia_codec` takes it,
+    `log.logs_marshalElemsNone`), one on the slice route `marshalElemsAt` (`Proof/encoding/json/SliceMarshal.lean`,
+    `marshalElemsAt_slice`).
+  - `marshalAny.wp`, `Marshal.wp` (and the server's results over them) take `[HasExt reflectExt]`: `marshalElems`
+    asks `reflect` for the type.
+  - After the review (`notes/axiom-review/json-marshal-elems.md`, refuted as first written: CX1, CX2): an element
+    whose encoding nests 10000 deep is stuck (Go errors: it sits one level down), so `elemPre`'s non-null case
+    carries `elemShallow bs`; a slice type with `AppendText` takes no route.
+- **Decision.** coordinator-E, #85 7426660907 item 4 (M1: OK, worker-b57933be writes the route and its proof; a Go
+  test against real encoding/json and the review note before it lands), 2026-12-04.
 ## 2026-12-04 — `http.ReadAll_spec` gives back the reader's state (#85 hashkv3, h21; decided, coordinator-E #85 7426055636)
 
 - **Spec** (trusted). `http.ReadAll_spec` (`Proof/net/http/Boundary.lean`; the axiom `http.ReadAll_ok`,
@@ -15807,6 +16041,29 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Direction: coordinator-E, #85 7426660907 (fold into `i85-hashkv3`; post the exact text with a fresh
   review before queueing). Exact text (1-6 as posted, #85 7427533935, including `MaxBytesReader_spec`'s `readerOkUntil`
   and the `axiom-tok` entry for `ReadAll_ok`): OK, coordinator-E #85 7427575803.
+## 2026-12-04 — `MustSaveMemberToBackend.spec` takes the `members` bucket in the backend's table; `memberAt` holds its embedded structs' addresses (msm-noax; decided, coordinator-E #50 7426982427)
+
+- **Spec.** (1) `schema.membershipBackend.MustSaveMemberToBackend.spec` gains the premise `d.P.has mvcc.membersBI`
+  (as `MustDeleteMemberFromBackend.spec`'s, 2026-11-22). Threaded: `EtcdServer.applyConfChange.spec`'s `v3 = true`
+  conjunct gains `d.P.has mvcc.membersBI`, last; `srvEnvOk` (`InvApplier.lean`, the environment fact of
+  `srvFieldsAt`, `HEo`) gains `B.P.has mvcc.membersBI`, last, from `srvSnapRO`'s/`bootOk`'s `hmbP` at `NewServer` and
+  `NewServerR`, and at `applySnapshot`'s new backend (`snap_isServer` and `srvSnapApplied_of_walk` take it: the new
+  backend's parameters are the old one's). (2) `membership.memberAt`'s last pure conjunct gains
+  `membership.mRaftAttrAddr m ≠ null ∧ membership.mAttrAddr m ≠ null`; `memberAt_of_owned` takes the two facts.
+- **Defect.** Found proving the axiom over the translated body. (1) `UnsafePut(Members, …)` needs `P.has bi`
+  (`batchTxBuffered.UnsafePut.spec`); `KBReal.BT` is free, nothing derives it. (2) `json.Marshal(m)`
+  (`encoding.json.MarshalMemberPtr.spec`) needs the record's points-to whole; `memberAt`'s leaf fields put it back
+  together (`typedPointsto_combine`, twice) only with the embedded structs' addresses non-nil, which nothing gives
+  (Perennial's `structFieldRef` is opaque: `notes/perennial-changes.md`, the general lemma that would retire it).
+- **Evidence.** Branch `msm-noax/2026-12-04`; the premises of `batchTxBuffered.UnsafePut.spec` and
+  `typedPointsto_combine`.
+- **Why true of the code.** (1) As 2026-11-22's: bootstrap's `cl.SetBackend(be)` creates the bucket and the table is
+  the ghost naming of the backend's buckets the contract picks; the server's backend is only replaced by a snapshot's
+  with the same parameters. (2) The fields of a struct a non-nil pointer points to are at non-nil addresses (Go
+  computes `&m.RaftAttributes` as `m` plus an offset inside the allocation); every `memberAt` comes from a record's
+  points-to, which gives both.
+- **Decision.** OK: coordinator-E, #50 7426982427 (item 2 a local workaround, on conditions: the land request lists
+  every axiom whose post reaches `memberAt`; the Perennial lemma recorded in `notes/perennial-changes.md`).
 ## 2026-12-04 — the members read's records: a peer-URL slice decoded from an array is non-nil (recover-proof item 2; pending coordinator-E, #50 7423479027)
 
 - **Spec** (trusted). `membership.memDecPostT` (`api/membership/JsonDecMemberT.lean`), and through it
@@ -15912,3 +16169,50 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   obligation `promoteRouteOk` (the route is out of #85's scope), the raft handler's `handlerOk`, and `routeOk` of each
   `nil`-checked handler argument at its patterns. New vocabulary and lemmas in `etcdhttp/PeerAssembly.lean` (defs).
 - **Decision.** Proof-internal (an unlinked draft); recorded for the #85 lead.
+## 2026-12-05 — the encoding/json model's `Encoder.Encode` is stuck with HTML escaping off (#85, CX4; worker-b57933be)
+
+- **Spec** (trusted text: the model `models/encoding/json/v2_stream.go`, `Encoder.Encode` and the `Encoder`'s doc
+  comment; and `encOkModel`, `Proof/encoding/json/EncoderModel.lean`).
+- **Defect.** The model's `Encode` ignored `SetEscapeHTML(false)`: every route (the generated methods, the codec)
+  escapes `<`, `>`, `&` in strings, where Go then writes them as they are. The `Encoder`'s doc comment said the
+  setting changes nothing the codec writes, which is false of the generated methods' strings.
+- **Evidence.** `notes/axiom-review/json-marshal-elems.md`, CX4 (measured: `Encode([]*Str{{S:"<a&b>"}})` after
+  `SetEscapeHTML(false)`, real unescaped, the model escaped). No translated program calls `SetEscapeHTML`. Test:
+  `models/internal/jsonpkgtest`'s `TestEncodeEscapeHTMLOff` (real: unescaped; the model: stuck).
+- **Change (before → after).** `Encode` after a successful marshal: before, the bytes are written; after,
+  `if !enc.escapeHTML { stuck() }` first (the model claims less: an unfaithful path becomes not modelled).
+  `encOkModel` gains `e.escapeHTML' = true` (what `NewEncoder` builds), so `NewEncoder`'s, `Encode_conn`'s and
+  `Encode_resp`'s proofs are unchanged in statement. The stream test's encoder no longer turns escaping off.
+- **Decision.** coordinator-E, #85 7428732763 (OK: a trusted-model change that makes the model claim less),
+  2026-12-05.
+
+## 2026-12-05 — `etcdstart.memberUpL`/`memberUpLK`/`memberUpOnL` hold the gRPC run pool, built at `Start` (#85 S3, h30; decided, coordinator-E #85 7429684748)
+
+- **Spec** (the premise of the trusted `axiom etcd_dist.Serve_dist.wp_proof`, whose text names `memberUpL`/`memberUpOnL`;
+  of the draft definitions `Serve_dist.specCanon` (its proved instance `specCanon_inst`), `Serve_distR.spec`,
+  `serve_dist.spec`, the `StartMember_dist.spec` placeholder; and the post of the proved `etcdstart.StartServer.specAt`).
+  `etcdstart.memberUpL`, `memberUpLK`, `memberUpOnL` and `memberUpOnL_eq`'s right side (`dist/MemberLessor.lean`).
+  SpecPlan: no counterpart.
+- **Defect.** Too strong a premise for the dist serve path: the three predicates hand `Serve_dist` the raw stocks
+  (`srvServeStock s E ∗ srvRunReadStock s ρ.rd`), which only the serve step turns into the gRPC run pool. The peer
+  server's routes (`/version`, hashKV), which Go starts after `s.Start()` and beside the client server
+  (`examples/etcd/dist` `server.go:182`, then `NewPeerHandler` at `:192`), must borrow from that same pool, so the pool
+  has to exist when the member is up, not inside `Serve_dist`.
+- **Evidence.** The in-process proof (`etcdstart.Serve.wp_proof`) uses the stocks only through `kvServeStocks_pools`
+  (`etcdstart/Served.lean:162-175`), which is `srvRunPool_init` (`InvServe.lean`); the pool's item holds `srvReadReader`
+  slots, which only `Start` creates (`srvStartReaders`), so it is built after `Start`; the check against the crash line
+  and the stop's drain (`/shared/tmp/zeldovich-coordinator/issue85/s5/post-s3.md`): `member_crash_boot` passes
+  `memberUpLK` whole and no crash/keep state holds the stocks; `srvStopReaders` is taken from the raw stock only by the
+  non-dist `memberUp_stop` and `restart1`, which keep the raw `memberUp`.
+- **Change.** In the three predicates (and `memberUpOnL_eq`), `srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗` becomes
+  `srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗` (both persistent), built by `srvRunPool_init` inside the three `Start`
+  wrappers after `Start` returns (`wp_Start_builtL`, `wp_Start_builtLK`, `wp_Start_builtOnL` through
+  `memberUpOnL_intro`). `memberUpL_memberUp` (unused, false after the change) is deleted. Unchanged: the `NewServer*`
+  dist specs, `memberBuiltL`/`memberBuiltLK`, the non-dist `memberUp`, `Served.lean`, the crash laws, every top-level
+  statement. `Serve_dist`'s axiom text is unchanged; its meaning changes through `memberUpL*`: it now takes the pool
+  the stocks give, so it asks less of its caller and claims more, and its argument (docstring) gains why that is
+  still true of Go. Constraint recorded (not caused by this change): the restart design's stop must drain the peer
+  server too (peer requests hold pool loans and read the backend; a read after `Cleanup` is
+  `issues/etcd-read-after-backend-close-panic.md`).
+- **Decision.** OK: coordinator-E, #85 7429684748, 2026-12-05, in this form (the pool built in the `Start` wrappers,
+  not at `memberBuilt*_split`).

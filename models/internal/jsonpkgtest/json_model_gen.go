@@ -5,6 +5,7 @@
 package jsonpkgtest
 
 import (
+	json "encoding/json"
 	"models.lab/jsoncodec"
 )
 
@@ -283,6 +284,61 @@ func (jr *Member) JSONModelScan(b []byte, eof bool) (uint64, uint64) {
 	return jsoncodec.Scan(b, eof)
 }
 
+// JSONModelMarshal is encoding/json's Marshal of a Raw (the encoding/json model's per-type
+// dispatch, model.go; a model build only).
+func (jr Raw) JSONModelMarshal(v any) ([]byte, error) {
+	x, ok := v.(Raw)
+	if !ok {
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: JSONModelMarshal of a value of another type than Raw (a method promoted through embedding)
+	}
+	b, err := jenc_Raw(make([]byte, 0), x, 0)
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// JSONModelMarshalPtr is encoding/json's Marshal of a *Raw (nil: null).
+func (jr *Raw) JSONModelMarshalPtr(v any) ([]byte, error) {
+	x, ok := v.(*Raw)
+	if !ok {
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: JSONModelMarshalPtr of a value of another type than Raw (a method promoted through embedding)
+	}
+	if x == nil {
+		return jsoncodec.AppendRaw(make([]byte, 0), "null"), nil
+	}
+	b, err := jenc_Raw(make([]byte, 0), *x, 0)
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// JSONModelUnmarshal is encoding/json's Unmarshal into a *Raw: a syntax error, nothing decoded,
+// unless data is one valid JSON value with whitespace around it (as the model's Unmarshal
+// checks before a codec); an error for a nil pointer; else the decoding.
+func (jr *Raw) JSONModelUnmarshal(data []byte, v any) error {
+	p, ok := v.(*Raw)
+	if !ok {
+		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: JSONModelUnmarshal of a value of another type than Raw (a method promoted through embedding)
+	}
+	if !jsoncodec.Valid(data) {
+		return &jsoncodec.Error{Msg: "invalid JSON input"}
+	}
+	if p == nil {
+		return &jsoncodec.Error{Msg: "Unmarshal(nil *Raw)"}
+	}
+	var err error
+	jdec_Raw(data, 0, p, &err)
+	return err
+}
+
+// JSONModelScan is jsoncodec.Scan, for the encoding/json model's element dispatch through a *Raw
+// (model.go: a **T, a []*T, a []T), which a standard-library package cannot import itself.
+func (jr *Raw) JSONModelScan(b []byte, eof bool) (uint64, uint64) {
+	return jsoncodec.Scan(b, eof)
+}
+
 // jencAny appends the encoding of v by its dynamic type (nil: null) inside d arrays and
 // objects; a type the codec does not know is stuck (not modelled: jsoncodec.Stuck).
 func jencAny(b []byte, v any, d uint64) ([]byte, error) {
@@ -447,6 +503,20 @@ func jencAny(b []byte, v any, d uint64) ([]byte, error) {
 			return jsoncodec.AppendRaw(b, "null"), nil
 		}
 		return jenc_Member(b, *x, d)
+	case json.RawMessage:
+		return jenc_RawMessage(b, x, d)
+	case *json.RawMessage:
+		if x == nil {
+			return jsoncodec.AppendRaw(b, "null"), nil
+		}
+		return jenc_RawMessage(b, *x, d)
+	case Raw:
+		return jenc_Raw(b, x, d)
+	case *Raw:
+		if x == nil {
+			return jsoncodec.AppendRaw(b, "null"), nil
+		}
+		return jenc_Raw(b, *x, d)
 	}
 	jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: encoding a value of a type the codec does not know
 	return nil, nil   // (not reached)
@@ -516,6 +586,38 @@ const jsonCycleDepth uint64 = 1000
 // jsonDepthErr is the error of a value nested deeper than encoding/json's encoder allows.
 func jsonDepthErr() error {
 	return &jsoncodec.Error{Msg: "exceeded the maximum nesting depth"}
+}
+
+// jencValue appends a MarshalJSON method's output x as real encoding/json does: an error if
+// it is not one valid JSON value (nil and empty among them) or nests too deep inside d arrays
+// and objects, else the value compacted (jsoncodec.AppendCompact).
+func jencValue(b []byte, x []byte, d uint64) ([]byte, error) {
+	if !jsoncodec.Valid(x) {
+		return b, &jsoncodec.Error{Msg: "a MarshalJSON output that is not one valid JSON value"}
+	}
+	if d+jsoncodec.Nesting(x) > jsoncodec.MaxDepth {
+		return b, jsonDepthErr()
+	}
+	b2, _ := jsoncodec.AppendCompact(b, x)
+	return b2, nil
+}
+
+// jencRaw appends a RawMessage as real encoding/json does (its MarshalJSON: null if nil,
+// else the value, through jencValue).
+func jencRaw(b []byte, v json.RawMessage, d uint64) ([]byte, error) {
+	if v == nil {
+		return jsoncodec.AppendRaw(b, "null"), nil
+	}
+	return jencValue(b, v, d)
+}
+
+// jdecRaw decodes the value at b[i:] into a RawMessage: a copy of its bytes, without the
+// whitespace around it, in *p's storage (its UnmarshalJSON); also for null.
+func jdecRaw(b []byte, i uint64, p *json.RawMessage) uint64 {
+	j := jsoncodec.SkipSpace(b, i)
+	k := jsoncodec.ValueEnd(b, j)
+	*p = append((*p)[0:0], b[j:k]...)
+	return k
 }
 
 // jenc_uint64 appends the encoding of a uint64 inside d arrays and objects, unaddressable.
@@ -1749,6 +1851,77 @@ func jdecMember_Member(b []byte, i uint64, key string, p *Member, e *error) uint
 	if jsoncodec.FoldEq(key, "clientURLs") {
 		var k uint64
 		k = jdec_S_string(b, i, &p.MemberAttrs.ClientURLs, e)
+		return k
+	}
+	return jsoncodec.ValueEnd(b, jsoncodec.SkipSpace(b, i))
+}
+
+// jenc_RawMessage appends the encoding of a json.RawMessage inside d arrays and objects, unaddressable.
+func jenc_RawMessage(b []byte, v json.RawMessage, d uint64) ([]byte, error) {
+	return jencRaw(b, v, d)
+}
+
+// jdec_RawMessage decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
+// encoding/json does; the first error is kept in *e. It returns the index after the value.
+func jdec_RawMessage(b []byte, i uint64, p *json.RawMessage, e *error) uint64 {
+	return jdecRaw(b, i, p)
+}
+
+// jenc_Raw appends the encoding of a Raw inside d arrays and objects, unaddressable.
+func jenc_Raw(b []byte, v Raw, d uint64) ([]byte, error) {
+	if d >= jsoncodec.MaxDepth {
+		return b, jsonDepthErr()
+	}
+	var err error
+	_ = err
+	b = append(b, '{')
+	b = jsoncodec.AppendRaw(b, "\"r\":")
+	b, err = jencRaw(b, v.R, d+1)
+	if err != nil {
+		return b, err
+	}
+	return append(b, '}'), nil
+}
+
+// jdec_Raw decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
+// encoding/json does; the first error is kept in *e. It returns the index after the value.
+func jdec_Raw(b []byte, i uint64, p *Raw, e *error) uint64 {
+	j, c := jsoncodec.At(b, i)
+	if c == 'n' {
+		return j + 4
+	}
+	if c != '{' {
+		jsonSetErr(e)
+		return jsoncodec.ValueEnd(b, j)
+	}
+	empty, k := jsoncodec.Empty(b, j)
+	if empty {
+		return k
+	}
+	for {
+		key, v := jsoncodec.Member(b, k)
+		k = jdecMember_Raw(b, v, key, p, e)
+		more, k2 := jsoncodec.Next(b, k)
+		k = k2
+		if !more {
+			return k
+		}
+	}
+}
+
+// jdecMember_Raw decodes the value of member key at b[i:] into its field of *p (the
+// field of that JSON name, else the first, breadth-first, whose name equals it ignoring
+// case; else the value is skipped), as real encoding/json does, allocating the nil
+// embedded pointers on the field's path first; it returns the index after the value.
+func jdecMember_Raw(b []byte, i uint64, key string, p *Raw, e *error) uint64 {
+	if key == "r" {
+		var k uint64
+		k = jdecRaw(b, i, &p.R)
+		return k
+	}
+	if jsoncodec.FoldEq(key, "r") {
+		var k uint64
+		k = jdecRaw(b, i, &p.R)
 		return k
 	}
 	return jsoncodec.ValueEnd(b, jsoncodec.SkipSpace(b, i))

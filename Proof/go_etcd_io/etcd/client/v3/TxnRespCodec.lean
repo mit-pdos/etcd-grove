@@ -81,6 +81,63 @@ def txnRespRepEnc : TxnRespM → List w8 → Prop :=
   wireEncRel txnRespToM
     (fun t => txnRespDepth t ≤ pbRecursionLimit ∧ txnRespUfOk t ∧ txnRespOkM t) txnRespEnc
 
+/-! ## The nesting of a reply's model -/
+
+mutual
+/-- **An operation's response's nesting** in a `*pb.TxnResponse` (its `ResponseOp` included), as the old model
+holds it (every header present): a range's, put's or delete's `3` (the `ResponseOp`, its member, the
+member's header and key-values), a nested transaction's one above its `TxnResponse`'s. -/
+def opRespMDepth : OpRespM → Nat
+  | .txn _ _ ms => 2 + max 1 (opRespsMDepth ms)
+  | _ => 3
+/-- The responses' deepest nesting (`0` for none). -/
+def opRespsMDepth : List OpRespM → Nat
+  | [] => 0
+  | m :: ms => max (opRespMDepth m) (opRespsMDepth ms)
+end
+
+/-- **A reply's nesting as a `*pb.TxnResponse`** (`txnRespDepth` on the model: the response, its header, its
+operations' responses). -/
+def txnRespMDepth (m : TxnRespM) : Nat := 1 + max 1 (opRespsMDepth m.resps)
+
+theorem rangeRespDepth_le_two (r : RangeRespC) : rangeRespDepth r ≤ 2 := by
+  unfold rangeRespDepth; split <;> omega
+theorem putRespDepth_le_two (r : PutRespC) : putRespDepth r ≤ 2 := by
+  unfold putRespDepth; split <;> omega
+theorem delRangeRespDepth_le_two (r : DelRangeRespC) : delRangeRespDepth r ≤ 2 := by
+  unfold delRangeRespDepth; split <;> omega
+
+mutual
+theorem respOpDepth_le_model : ∀ c : RespOpC, respOpDepth c ≤ opRespMDepth (respOpToM c)
+  | ⟨none, _⟩ => by simp only [respOpDepth, respOpToM, opRespMDepth]; omega
+  | ⟨some (.range r), _⟩ => by
+    have := rangeRespDepth_le_two r
+    simp only [respOpDepth, respOpToM, opRespMDepth]; omega
+  | ⟨some (.put r), _⟩ => by
+    have := putRespDepth_le_two r
+    simp only [respOpDepth, respOpToM, opRespMDepth]; omega
+  | ⟨some (.delRange r), _⟩ => by
+    have := delRangeRespDepth_le_two r
+    simp only [respOpDepth, respOpToM, opRespMDepth]; omega
+  | ⟨some (.txn t), _⟩ => by
+    have h := txnRespDepth_le_model t
+    simp only [respOpDepth, respOpToM, opRespMDepth]
+    simp only [txnRespMDepth] at h
+    omega
+/-- **A `TxnResponse`'s nesting is at most its model's.** -/
+theorem txnRespDepth_le_model : ∀ t : TxnRespC, txnRespDepth t ≤ txnRespMDepth (txnRespToM t)
+  | .mk h _ rs _ => by
+    have h1 := respOpsDepth_le_model rs
+    simp only [txnRespDepth, txnRespToM, txnRespMDepth]
+    split <;> omega
+theorem respOpsDepth_le_model : ∀ cs : List RespOpC, respOpsDepth cs ≤ opRespsMDepth (respOpsToM cs)
+  | [] => by simp [respOpsDepth, respOpsToM, opRespsMDepth]
+  | c :: cs => by
+    have h1 := respOpDepth_le_model c
+    have h2 := respOpsDepth_le_model cs
+    simp only [respOpsDepth, respOpsToM, opRespsMDepth]; omega
+end
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -92,9 +149,15 @@ open Iris.ProofMode
 
 /-! ## The restated model -/
 
-/-- **A `*pb.TxnResponse` holding `m`** (S6's restated `send` and `recv`, a frozen reply). -/
+/-- **A `*pb.TxnResponse` holding `m`** (S6's restated `send` and `recv`, a frozen reply), nested within
+protobuf-go's recursion limit. At this type the instance's `marshals` means "encodes and round-trips": its
+depth part is decode-only (protobuf-go's `Marshal` does not check the recursion limit), so a content nested
+too deep does not make `Marshal` refuse, and the sender proves its content marshals
+(`pbTxnResponseU_sendMarshals`, the strict send clause; coordinator-E, #81 7427255871). A reply answering a
+request is at most one level deeper than it (`txnRespDepth_le_of_answer`). -/
 def txnRespMsgU (l : Loc) (m : TxnRespM) : IProp GF :=
-  iprop(∃ t : TxnRespC, (pbTxnRespC (GF := GF)).data.roC l t ∗ ⌜txnRespToM t = m ∧ txnRespOkM t⌝)
+  iprop(∃ t : TxnRespC, (pbTxnRespC (GF := GF)).data.roC l t ∗
+    ⌜txnRespToM t = m ∧ txnRespOkM t ∧ txnRespDepth t ≤ pbRecursionLimit⌝)
 
 instance txnRespMsgU_persistent (l : Loc) (m : TxnRespM) : Persistent (txnRespMsgU (GF := GF) l m) := by
   unfold txnRespMsgU; rw [pbTxnRespC_roC]; infer_instance
@@ -378,11 +441,36 @@ theorem txnRespMsgU_msg (l : Loc) (m : TxnRespM) : txnRespMsgU (GF := GF) l m �
   unfold txnRespMsgU
   rw [pbTxnRespC_roC]
   iintro ⟨%t, #Ht, %Hm⟩
-  obtain ⟨rfl, hok⟩ := Hm
+  obtain ⟨rfl, hok, -⟩ := Hm
   iapply (txnRespRoC_msg l t hok)
   iexact Ht
 
 /-! ## The bridge -/
+
+/-- **The restated `pbTxnResponse`'s sends marshal** (the strict send clause, `SendMarshalsW`, at the
+identity projection): a sender's content is within the recursion limit (`txnRespMsgU`), which `Marshal` does
+not check (no `PbMarshalFailOk` at this instance). -/
+theorem pbTxnResponseU_sendMarshals :
+    (pbTxnResponseU (GF := GF)).SendMarshalsW (fun m => m) txnRespRepEnc pbTxnRespC pbTxnRespO txnRespToM := by
+  intro l m
+  rw [pbTxnResponseU_send]
+  unfold txnRespMsgU
+  rw [pbTxnRespC_roC]
+  iintro ⟨%t, #Ht, %Hm⟩
+  obtain ⟨rfl, hok, hd⟩ := Hm
+  ihave %Hu := txnRespRoC_valid l t $$ Ht
+  iexists PbHold.frozen, t
+  simp only [pbHeld, pbTxnRespC_roC]
+  isplitr
+  · ipureintro
+    exact ⟨rfl, hd, ⟨t, rfl, ⟨hd, Hu, hok⟩, rfl⟩, fun h => absurd h (Nat.lt_irrefl _)⟩
+  isplitr
+  · iexact Ht
+  · iintro -
+    iexists t
+    isplitr
+    · iexact Ht
+    · ipureintro; exact ⟨rfl, hok, hd⟩
 
 /-- **The restated `pbTxnResponse` is protobuf's codec at `pbTxnRespC`** (closed: the instance's freeze law
 is #37's). -/
@@ -392,26 +480,8 @@ theorem pbTxnResponseU_codecAt :
   · -- soundness
     rintro m bs ⟨t, rfl, ⟨hm, hu, -⟩, rfl⟩
     exact ⟨t, rfl, hm, (pbTxnRespC_ufValid t).2 hu, rfl⟩
-  · -- the sender's message: frozen, comes back
-    intro l m
-    rw [pbTxnResponseU_send]
-    unfold txnRespMsgU
-    rw [pbTxnRespC_roC]
-    iintro ⟨%t, #Ht, %Hm⟩
-    obtain ⟨rfl, hok⟩ := Hm
-    ihave %Hu := txnRespRoC_valid l t $$ Ht
-    iexists PbHold.frozen, t
-    simp only [pbHeld, pbTxnRespC_roC]
-    isplitr
-    · ipureintro
-      exact ⟨rfl, fun hm => ⟨t, rfl, ⟨hm, Hu, hok⟩, rfl⟩, fun h => absurd h (Nat.lt_irrefl _)⟩
-    isplitr
-    · iexact Ht
-    · iintro -
-      iexists t
-      isplitr
-      · iexact Ht
-      · ipureintro; exact ⟨rfl, hok⟩
+  · -- the sender's message: frozen, comes back; its content marshals
+    exact ProtoMsg.sendMarshalsW_send pbTxnResponseU_sendMarshals
   · -- a blank message is any owned message
     intro l
     change iprop(l ↦ (zero_val etcdserverpb.TxnResponse)) ⊢ txnRespAny l
@@ -435,7 +505,7 @@ theorem pbTxnResponseU_codecAt :
       rw [pbTxnRespC_roC]
       iexists t'
       iframe Hr
-      ipureintro; exact ⟨rfl, hok'⟩
+      ipureintro; exact ⟨rfl, hok', hm'⟩
     · ipureintro; trivial
 
 end defs

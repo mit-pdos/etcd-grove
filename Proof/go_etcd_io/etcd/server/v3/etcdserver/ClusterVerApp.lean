@@ -35,7 +35,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem roVerApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
     (hE : srvEnvOk s γ ci E cl) (r : apply.RestM) :
     E.RO r ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ E.RO r) := by
-  obtain ⟨-, -, -, γB, H, hRO, -, B, al, st, lp, -, -, hH⟩ := hE
+  obtain ⟨-, -, -, γB, H, hRO, -, B, al, st, lp, -, -, hH, -⟩ := hE
   rw [hRO]
   subst hH
   iintro H

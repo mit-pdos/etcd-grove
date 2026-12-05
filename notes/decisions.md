@@ -45366,6 +45366,56 @@ statement the codec contracts are written over); reported to the lead. `WatchRes
 is the success triple when the strings are valid, and the method's prefix up to the failing `ValidString`
 otherwise (not written yet: the remaining per-type instances, generated, are left to a later helper).
 
+**The buffer amendment, the depth decision, the instances (2026-12-04, pb37-h-failok3).** Three things, each
+OK'd before it was made or proved without new trust:
+
+- *The failing append gives the buffer back* (coordinator-E OK, #81 7427255871; `pb37/lead6/post-81-depth.md`):
+  both append clauses return `(∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1))` on every path
+  (the OK'd text's `∃ bs'` does not elaborate without the binder's type: the only change to it). grpc's
+  `codecV2.Marshal` puts its pooled buffer back on error (`pool.Put(buf)`); the failing `MarshalAppend` specs
+  (`proto.MarshalAppendCachedPbFail`, `...PbOwnedFail`) now return it. The text relates `b'` to nothing (no
+  `sliceKeep b b'`, which the success clauses have): whether grpc's proof can `Put` the original `*[]byte` from
+  `b'` alone is the grpc lead's to check.
+- *The depth decision* (coordinator-E's choice (1), same post): the four Txn types and IRR's `TxnRequest`
+  sub-instance get no `PbMarshalFailOk`; their docstrings say `marshals` there means "encodes and round-trips",
+  the depth part decode-only. The evidence moved into the repository: `examples/axiomcx/txn-depth-marshal/`
+  (the pinned etcd: 10001-deep `TxnRequest`, `Marshal` ok, `Unmarshal` "exceeded maximum recursion depth").
+- *The instances.* At a type whose every content marshals (`marshals _ := True`), `PbMarshalFailOk` is a
+  theorem over the instance's own `PbCodecOk` and `PbOwnedOk` (`pbMarshalFailOk_of_total`,
+  `proto/PbMarshalFailTotal.lean`: `appendOk` True, `PbCodecOk`'s witness, the success appends, the init
+  clauses at a content that marshals): applied to the 66 such types with linked contracts. The string types
+  need the method's failing path: `X.PbModelAppend.specFail` (any content; the fields and the buffer back;
+  `nil` only for valid strings) and its proof, where a failing `ValidString` returns at once. Generated: the
+  seven single-string types shaped as `StringValue`, the three two-string requests (`AuthenticateRequest`,
+  `AuthUserGrantRoleRequest`, `AuthUserRevokeRoleRequest`), and the two header-plus-string replies
+  (`AuthenticateResponse`, `LeaseGrantResponse`; `specFail` derived by text from `wp_proof`, the instance from
+  their `PbXCodecOk` branches). Left: `AuthUserAddRequest` (three strings and an options sub-message),
+  `WatchResponse` (the 815-line append), QuePaxa's `DecideRequest`, `DecideResponse`, `Decisions`,
+  `ProposerMessage`, `RecorderResponse`, and the other string types no grpc model uses yet. Every
+  `X_marshalFailOk_linked` rests on Lean's three axioms only.
+- *`sliceKeep` (2026-12-05, branch `pb37-failok4/2026-12-05`, helper pb37-h-failok4; coordinator-E OK'd on #81,
+  7428661352).* Both append clauses also give `sliceKeep w8 b b'` (`b'` is `b[0:N]`, or `b`'s array is owned again),
+  as the success clauses do: grpc's `codecV2.Marshal` puts the pooled `*[]byte` back (`pool.Put(buf)`) on error,
+  and the buffer alone said nothing of `b`'s array. The failing marshal lemmas and
+  `proto.MarshalAppendCachedPbFail`/`OwnedFail.spec` give it as `⌜b'.ptr = b.ptr ∧ b'.cap = b.cap⌝ ∨ ∃ ys, b ↦* ys ∗
+  ownSliceCap w8 b` (the success specs' disjunction without its length facts: the failing append's length is
+  unknown, so `sliceKeep`'s grow disjunct, which needs `cap b < len b'`, cannot be stated of `modelMarshal`'s grown
+  buffer; `b` itself is still owned there, as `make` and `copy` only read it). Every `specFail` and its proof
+  track `sliceKeep` as `wp_proof` does; the generators of the 12 generated instances were extended to regenerate.
+- *More instances (pb37-h-failok4).* `AuthUserAddRequest` (three strings and the options sub-message, which has
+  none), `WatchResponse` and QuePaxa's `DecideRequest`, each `specFail` and `wp_proofFail` derived by text from
+  the type's own spec and `wp_proof`. `WatchResponse`'s `wp_proof` joins the `CancelReason` `if` (`wp_join`), and a
+  case that returns cannot reach a join: the failing proof case splits it instead and re-establishes the join's
+  assertion in each remaining case (`ihave`, the same names), so the rest of the proof is `wp_proof`'s text.
+  `DecideRequest`'s strings are a repeated field: the loop invariant also says the elements done are valid, and a
+  failing check returns from inside the loop (`wp_for_post`'s return case). **Left:** QuePaxa's `DecideResponse`,
+  `Decisions`, `ProposerMessage`, `RecorderResponse`: their strings are in sub-messages appended in a loop
+  (`b, err = sub.PbModelAppend(b, cached); if err != nil { return }`), so each parent's failing proof needs its
+  sub-messages' `specFail` (the `DecidedSlot`s and `RecorderResponse_Proposal` have `DecideRequest`'s shape) and a
+  case split per element on the sub-content's validity: the success spec where it is valid (the size check after
+  the call needs the exact bytes), `specFail` where it is not (its error returns). Not done for lack of time; no
+  obstacle found.
+
 ## Decoded states stronger than `ownC`: the first step, and why the Watch asks wait (2026-12-04 · #37 for #81 and IRR 2a-ii · branch `pb37-decc/2026-12-04`, helper pb37-h-decc)
 
 Continues "Planned, not done: decoded states that say more than `ownC`" (the freeze-laws section above). Stopped
@@ -45456,3 +45506,53 @@ modules, which a new public theorem would rebuild; and another helper is changin
 The freeze proofs are generated (pb37-h-frz's `gen.py`, adapted: scratch `pb37-h-intro/gen/gen.py`), except the two
 with a second pure conjunct or a oneof (`qpPmPropOwnC_freeze`, `watchReqOwnC_freeze`). No field-read laws of the
 QuePaxa `roC`s: no consumer on lean or `grpc-ka3` unfolds them yet.
+
+## (B) A decoded request's empty `Key`/`RangeEnd` are `nil` (2026-12-04 · #37 for #81 and IRR 2a-ii · branch `pb37-nil/2026-12-04`, helper pb37-h-nil)
+
+Continues "Decoded states stronger than `ownC`" (above): the (B) step its two helpers designed and left. Asked by
+grpc's switch (#81: `txn.rangeEndOf` needs the received `RangeEnd` `nil` or non-empty, as the old receive promised)
+and by IRR step 2a-ii (the decoded `InternalRaftRequest`'s `Range`/`DeleteRange`/`Compare` sub-objects must record it
+for `internalRaftRequestIs`).
+
+- **The fact rides inside the field's resource, not in a pure conjunct.** `bytesNilOwn s xs := s ↦* xs ∗ ⌜xs = [] →
+  s = slice.nil⌝` (new defs module `etcdserverpb/PbBytesNil.lean`) replaces `v.Key' ↦* c.key` and
+  `v.RangeEnd' ↦* c.rangeEnd` in the decoding state (`rangeReqDecSt`). The first helper's patch put
+  `⌜rangeReqNilV v c⌝` last in the state instead, which made every one of `MergeFrom`'s thirteen `wp_join`
+  invariants and their projection terms change; with the fact in the field's resource the eleven scalar joins frame
+  it unchanged (their text is the same but for `↦*` → `bytesNilOwn` in the invariant), and only three places build
+  it: `DecodeField`'s bytes case (`CopyBytesOrNil`'s post, `bytesNilOwn_intro`), `MergeFrom`'s append branches (a
+  non-empty source copied: `bytesNilOwn_of_ne`; an empty source leaves the field) and the zero struct
+  (`bytesNilOwn_nil`). `MergeFrom`'s proof grew by four lines.
+- **`decC` is the owned object with the facts**: `rangeReqDecC l c := ∃ v, l ↦ v ∗ rangeReqOwnV v c ∗
+  ⌜rangeReqNilV v c⌝` (`PbRangeRequest.lean`); `PbOwnedOk`'s first law by `pbOwned_dec_of_ent (rangeReqDecC_own l c)`;
+  `rangeReqDecSt_dec : rangeReqDecSt ⊢ rangeReqDecC` (its unknown fields valid) replaces `rangeReqDecSt_own` (deleted,
+  no other user). `RangeRequest.PbModelUnmarshal.spec`'s and `PbModelClone.spec`'s posts are `rangeReqDecC` (were
+  `rangeReqOwnC`; instance-local, their only users the instance's `CodecOk`). grpc's `KVRequestCodec`
+  (`pbRangeRequestU_codecAt`'s receive clause) goes through `rangeReqDecC_own` first.
+- **Exported, over the instance's own predicates only** (abstraction principle, Upamanyu 2026-12-04):
+  `rangeReqBytesNil l c` (persistent: the struct's own `Key`/`RangeEnd` cells `↦□` with the nil facts, as an intro law
+  states the struct's cells), and
+  `rangeReqDecC_freeze : (pbRangeReqC).data.decC l c ⊢ |={E}=> (pbRangeReqC).data.roC l c ∗ rangeReqBytesNil l c`
+  (`PbOwnFreezeReq.lean`, beside `rangeReqOwnC_freeze`), and for the sub-message decoders of `TxnRequest`/IRR
+  `rangeReqDecSt_freezeNil : rangeReqDecSt l c ⊢ |={E}=> rangeReqRoC l c ∗ rangeReqBytesNil l c` (`PbTxnRequest.lean`;
+  `rangeReqDecSt_freeze` keeps its statement, now its corollary). A consumer reads `RangeEnd`'s slice off `roC`'s cells
+  and agrees it with `rangeReqBytesNil`'s (`typedPointsto_agree`).
+- **`DeleteRangeRequest` the same** (second commit): `delRangeReqNilV`, `delRangeReqDecC` (the `decC`),
+  `delRangeReqDecC_own`, `delRangeReqDecSt_dec` (replaces `delRangeReqDecSt_own`), `delRangeReqBytesNil`, and the
+  exported `delRangeReqDecC_freeze : decC ⊢ |={E}=> roC ∗ delRangeReqBytesNil`, `delRangeReqDecSt_freezeNil`.
+  `MergeFrom` there has no joins (its goals multiply): one `bytesNilOwn_of_ne` after each append. `KVRequestCodec`'s
+  delete receive clause goes through `delRangeReqDecC_own`.
+- **`Compare` the same** (third commit): `cmpNilV`, `cmpDecC`, `cmpDecC_own`, `cmpDecSt_dec` (replaces
+  `cmpDecSt_own`), `cmpBytesNil`, exported `cmpDecC_freeze` (`PbOwnFreezeTxn.lean`) and `cmpDecSt_freezeNil`
+  (`PbTxnRequest.lean`). Its `MergeFrom` has five joins (the oneof's after them have none of the bytes fields'
+  resources changed); the oneof's `TargetValue` bytes (`cmpTUAt`) get no nil fact (not asked: `txn` reads the
+  compare's `Key`/`RangeEnd` only).
+- **Not done: the facts inside the decoded `TxnRequest` and `InternalRaftRequest`.** Their decoders freeze the
+  sub-messages through `<t>DecSt_freeze` (`PbTxnRequestOwn.lean` for `TxnRequest`'s ops and compares; IRR's generic
+  `SubO.freeze` in `PbInternalRaftRequestSubO.lean`/`optDecO_freeze`), so the decoded parent's `ownC`/`decC` holds
+  `roC` of each sub-message and the nil facts are dropped there. Carrying them needs the parents' `decC`s to say more
+  than their `ownC` (IRR: `irrDecC := ∃ v, irrOwnP l c v ∗ optNil irrORange v.Range' c.range ∗ optNil
+  irrODeleteRange v.DeleteRange' c.deleteRange ∗ <the Txn sub-object's facts>`, with `SubO` gaining a persistent
+  `nil : Loc → C → IProp` (`True` for the other 29 fields) and `freezeNil : decSt ⊢ |={E}=> roC ∗ nil` in place of
+  `freeze`; `TxnRequest`'s likewise for its compares and its ops' range/delete members), law 1 by dropping them, and
+  the parents' `Unmarshal`/`Clone` posts at the new `decC`.

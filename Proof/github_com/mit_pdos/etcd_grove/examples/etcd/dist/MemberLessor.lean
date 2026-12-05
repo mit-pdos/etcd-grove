@@ -86,14 +86,18 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`memberUp` with the lessor at `γl`** (PROPOSED, see the file header): `memberUp`'s body verbatim, and
-`mvcc.api.mvccLeases E.γ = γl` for its environment `E`. -/
+/-- **`memberUp` with the lessor at `γl`** (PROPOSED, see the file header): `memberUp`'s body, and
+`mvcc.api.mvccLeases E.γ = γl` for its environment `E`; but in place of the raw stocks `memberUp` keeps (`srvServeStock s E ∗
+srvRunReadStock s ρ.rd`), the gRPC run pool built from them and the revocation's built part (`srvRunPool s E ρ.rd ∗
+srvRevokeBuilt s E`, both persistent: `srvRunPool_init`, in the `Start` wrappers after `Start` returns; #85 S3,
+coordinator-E 7429684748, 2026-12-05). The dist line's peer routes, which Go starts after `s.Start()` beside the client
+server, borrow from that same pool, so it exists once the member is up, not only inside `Serve_dist`. -/
 def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode) (γl : GName) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-    srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
+    srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗
     isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗ srvLgReader s ∗
     ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
@@ -109,7 +113,7 @@ def memberUpLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-    srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
+    srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗
     isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗ srvLgReader s ∗
     ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
@@ -159,19 +163,6 @@ theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) 
   iexists dd, 0
   simp only [srvStopReqK, Bool.cond_false]
   iexact Hright
-
-/-- `memberUpL` forgets the lessor's name: `memberUp` (F7 step 2, until `Serve_dist` takes `memberUpL`). -/
-theorem memberUpL_memberUp (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (m : lease.Mode) (γl : GName) :
-    memberUpL (GF := GF) s ρ E₀ lg γn id m γl ⊢ memberUp s ρ E₀ lg γn id m := by
-  iintro Hup
-  iunfold memberUpL at Hup
-  iunfold memberUp
-  icases Hup with ⟨%E, %cfg, %γw, %HE, Hrest⟩
-  iexists E, cfg, γw
-  isplitr
-  · ipureintro; exact ⟨HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, HE.2.2.2.2.1⟩
-  iexact Hrest
 
 /-- **`memberUpL_req` at `K`**: the request view split off `memberUpLK`. -/
 theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
@@ -228,7 +219,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **`memberUpOn` with the lessor at `γl`** (PROPOSED, F7 review C's F2, 2026-11-26; F2's `memberUpL`
-with auth on): `memberUpOn`'s body verbatim, at the lease mode `m`, and `mvcc.api.mvccLeases E.γ = γl` for its
+with auth on): `memberUpOn`'s body, at the lease mode `m`, with the gRPC run pool for the raw stocks (as `memberUpL`, #85 S3), and `mvcc.api.mvccLeases E.γ = γl` for its
 environment `E` (the name the lessor was made at: `NewServer.specG_dist_proposed`'s `γl`, P-L1). The request and
 read views are at the auth slot `AuthC.on γa`'s mode (`(AuthC.on γa).isOn`, which is `true`: `memberUpOnL_eq`). -/
 def memberUpOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
@@ -236,7 +227,7 @@ def memberUpOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-    srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
+    srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗
     isServerReqM (AuthC.on γa).isOn s E { ρ with wait := γw } ∗ isServerReadM (AuthC.on γa).isOn s E ρ.rd ∗
     srvAuthLb s E ∗
     srvGoRes s ∗ srvLgReader s ∗
@@ -256,7 +247,7 @@ theorem memberUpOnL_eq (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
       iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
         ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
           cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-        srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
+        srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗
         isServerReqM b s E { ρ with wait := γw } ∗ isServerReadM b s E ρ.rd ∗ srvAuthLb s E ∗
         srvGoRes s ∗ srvLgReader s ∗
         ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗

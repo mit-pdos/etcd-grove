@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.WatchCancelRequest__PbMo
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.WatchCancelRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.WatchCancelRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.WatchCancelRequest__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -77,11 +78,20 @@ theorem pbWatchCancelReqC_ownedOk_linked : PbOwnedOk (pbWatchCancelReqC (GF := G
     WatchCancelRequest.PbModelIsInit.wp_proof WatchCancelRequest.PbModelIsNil.wp_proof WatchCancelRequest.wp_PbModelUnmarshal
     WatchCancelRequest.PbModelReset.wp_proof
 
+/-- **`pbWatchCancelReqC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbWatchCancelReqC_marshalFailOk_linked :
+    PbMarshalFailOk (pbWatchCancelReqC (GF := GF)) pbWatchCancelReqO :=
+  pbMarshalFailOk_of_total _ _ pbWatchCancelReqC_codecOk_linked
+    pbWatchCancelReqC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbWatchCancelReqC_codecOk_linked
 #print axioms pbWatchCancelReqC_ownedOk_linked
+#print axioms pbWatchCancelReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

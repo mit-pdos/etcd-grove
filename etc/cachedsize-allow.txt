@@ -1117,6 +1117,29 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusResponse__PbModelSize.lean S
 spec Proof/google_golang_org/protobuf/proto/PbMarshalFailOk.lean PbMarshalFailOk 4
 # its StringValue method spec: StringValue has no message field, so the method reads no size cache at all
 spec Spec/google_golang_org/protobuf/types/known/wrapperspb/StringValue__PbModelAppend.lean StringValue.PbModelAppend.specFail 1
+# (pb37-h-failok3) the same for the single-string types shaped as StringValue (no message field: no size cache read)
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleAddRequest__PbModelAppend.lean AuthRoleAddRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleDeleteRequest__PbModelAppend.lean AuthRoleDeleteRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetRequest__PbModelAppend.lean AuthRoleGetRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserDeleteRequest__PbModelAppend.lean AuthUserDeleteRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGetRequest__PbModelAppend.lean AuthUserGetRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeVersionTestRequest__PbModelAppend.lean DowngradeVersionTestRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterVersionSetRequest__PbModelAppend.lean ClusterVersionSetRequest.PbModelAppend.specFail 1
+# (pb37-h-failok3) the two-string request types (no message field: no size cache read)
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthenticateRequest__PbModelAppend.lean AuthenticateRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGrantRoleRequest__PbModelAppend.lean AuthUserGrantRoleRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserRevokeRoleRequest__PbModelAppend.lean AuthUserRevokeRoleRequest.PbModelAppend.specFail 1
+# (pb37-h-failok3) the header + one-string responses: specFail has spec's pre (the header's witness `if cached then
+# XSubFresh`, a level a size pass refreshed), the UTF-8 premise dropped: the same global argument as their spec
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthenticateResponse__PbModelAppend.lean AuthenticateResponse.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseGrantResponse__PbModelAppend.lean LeaseGrantResponse.PbModelAppend.specFail 1
+# (pb37-h-failok4) AuthUserAddRequest (Options sub-message, three strings) and WatchResponse (Header, events, string
+# CancelReason): specFail has spec's pre (the sub-messages' witness `if cached then XSubFresh`, levels a size pass
+# refreshed), the UTF-8 premise dropped: the same global argument as their spec
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserAddRequest__PbModelAppend.lean AuthUserAddRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean WatchResponse.PbModelAppend.specFail 1
+# (pb37-h-failok4) QuePaxa's DecideRequest (repeated string Ids, no message field: no size cache read)
+spec QuePaxa/Spec/raxos/replica/src/DecideRequest__PbModelAppend.lean QpxDecideRequest.PbModelAppend.specFail 1
 # (#37 PbMarshalFailOk, 2026-12-04, pb37-h-failok2) the failing marshal specs and their witness: the cached ones
 # (frozen) require the root's pbFailFresh, a witness only PbMarshalFailOk's PbModelSize(false) clause produces (through
 # proto.SizePbFail, an uncached proto.Size), the shape of a default marshal; the owned ones run on ownCFresh, as
