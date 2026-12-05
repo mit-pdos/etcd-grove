@@ -7,7 +7,7 @@ What Go does (fork `8c28a4296`, `server/etcdserver/api/snap/`): `SaveDBFrom` wri
 it, links it at `<index>.snap.db` and syncs the directory before returning; `ReleaseSnapDBs` removes files
 below an index with no sync. So after a crash a saved file is there, whole; a file linked but not yet synced
 is there, whole, or absent; a removed file may be back (`nonissues/etcd-snapdb-removed-before-dirsync.md`).
-The invariant's body (`snapDirBody`) records exactly that: saved (`E`) means durable (`fileAtDur`), the
+The invariant's body (`snapDirBody`) records exactly that: saved (`E`) means durable (`fileAtDurS`, settled), the
 other files are pending (`fileAtPend`), the free names are free in every crash (`fileFreeDur`), a saved index
 without a file has its removal fact `Rm`.
 
@@ -307,7 +307,7 @@ theorem old_dir (L : GooseLocalGS GF) (R : Roots) (V' : Hist) (sd d b : GoString
 /-- **A file of the old generation at index `i`, across the crash** (see the file header): what the
 crash promised of its name (`P`, durable or pending), and the name now nothing (the new slot becomes a
 free name, free in every crash: nothing is logged) or the file (taken from `crashRest`, whole, with the
-new slot). -/
+new slot; settled, `fileHoldsMDurS_crash`: (iii′), 2026-12-05). -/
 theorem step_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dl : List Ino) (tt : Bool)
     (V' : Hist) (hV : V'.2 = []) (R : Roots) (J : Ino) (sd : GoString) (i : w64) (Dt : Data)
     (hJ : lookupH R V' sd = some (.dir J))
@@ -323,9 +323,9 @@ theorem step_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D
         ((⌜V'.now.entry J (snap.snapDBName i) = none⌝ ∗
             fileFreeDurF (hG := ⟨G, L'⟩) (snap.snapDBPath sd i)) ∨
           (⌜(V'.now.entry J (snap.snapDBName i)).isSome⌝ ∗
-            fileAtCrashF (hG := ⟨G, L'⟩) (snap.snapDBPath sd i) Dt durNamed)) := by
+            fileAtCrashFS (hG := ⟨G, L'⟩) (snap.snapDBPath sd i) Dt durNamed)) := by
   iintro #Hk #HshR Hcr Hf Hs
-  unfold fileAtCrashF
+  unfold fileAtCrashF fileAtCrashFS
   icases Hf with ⟨%R0, %d, %b, %dq, %j, %qc, %h, %x, %hp, -, #Hsh, Hp, -, Hn, #Hnc, Hfh⟩
   obtain ⟨hpe, hb, -, -⟩ := hp
   imod crashRest_roots Q L L' Dl tt V' R R0 ⊤ (by simp) $$ HshR Hsh Hcr with ⟨%hR0, Hcr⟩
@@ -363,7 +363,7 @@ theorem step_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D
     exact crashLeaves_mono (crashLeaves_fresh V' hV J (snap.snapDBName i)) (fun v h => h.trans hv)
   · have hx : x ∉ Dl := fun hm => hDl x hm hv
     have hnm : Named V'.now x := ⟨J, snap.snapDBName i, hv⟩
-    icases fileHoldsMDur_crash Q L L' Dl tt V' x hx hnm Dt $$ Hcr Hfh with ⟨Hfh', Hcr⟩
+    icases fileHoldsMDurS_crash Q L L' Dl tt V' x hx hnm Dt $$ Hcr Hfh with ⟨Hfh', Hcr⟩
     imodintro
     iexists [x]
     rw [List.singleton_append]
@@ -467,7 +467,7 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 /-- A file of the directory at the instances (`snapFileAt`'s body, with its certificate). -/
 def fileOldF (L : GooseLocalGS GF) (sd : GoString) (img : w64 → Data → IProp GF) (E : GMap w64 Unit)
     (i : w64) (D : Data) : IProp GF :=
-  iprop(((⌜E !! i ≠ none⌝ ∗ fileAtCrashF (hG := ⟨G, L⟩) (snap.snapDBPath sd i) D durNamed) ∨
+  iprop(((⌜E !! i ≠ none⌝ ∗ fileAtCrashFS (hG := ⟨G, L⟩) (snap.snapDBPath sd i) D durNamed) ∨
     (⌜E !! i = none⌝ ∗ fileAtCrashF (hG := ⟨G, L⟩) (snap.snapDBPath sd i) D pendNamed)) ∗ □ img i D)
 
 /-- What the old generation holds at index `i`. -/
@@ -509,7 +509,8 @@ theorem step_index (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     unfold fileOldF
     icases HoM with ⟨Hd, #Himg⟩
     icases Hd with (⟨%hE, Hf⟩ | ⟨%hE, Hf⟩)
-    · imod step_file Q L L' Dl tt V' hV R J sd i D hJ hDl durNamed
+    · ihave Hf := fileAtCrashFS_F (hG := ⟨G, L⟩) _ _ _ $$ Hf
+      imod step_file Q L L' Dl tt V' hV R J sd i D hJ hDl durNamed
         (fun x v h => Or.inr h) $$ Hk HshR Hcr Hf Hs with ⟨%Dn, %hDn, %hPx, Hcr, Hout⟩
       obtain ⟨x, hPx⟩ := hPx
       have hkp : keepP V' J E i := Or.inr hE
@@ -554,7 +555,8 @@ theorem step_index (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
           · iright
             isplitr
             · ipureintro; exact hE
-            iapply fileAtCrashF_mono L' _ _ durNamed pendNamed (fun x v h => Or.inr h) $$ Hf
+            iapply fileAtCrashF_mono L' _ _ durNamed pendNamed (fun x v h => Or.inr h)
+            iapply fileAtCrashFS_F (hG := ⟨G, L'⟩) _ _ _ $$ Hf
           iexact Himg
         iempintro
   | none =>
@@ -739,13 +741,13 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
       (iprop(snapFileAt (hG := ⟨G, atC L⟩) sd E i Dt ∗ □ img i Dt) : IProp GF) =
         fileOldF (atC L) sd img E i Dt := by
     intro E i Dt
-    unfold snapFileAt fileOldF fileAtDur fileAtPend
+    unfold snapFileAt fileOldF fileAtDurS fileAtPend
     rw [onFs_some hfs, onFs_some hfs]
   have hfileN : ∀ (E : GMap w64 Unit) (i : w64) (Dt : Data),
       (iprop(snapFileAt (hG := ⟨G, atC L'⟩) sd E i Dt ∗ □ img i Dt) : IProp GF) =
         fileOldF (atC L') sd img E i Dt := by
     intro E i Dt
-    unfold snapFileAt fileOldF fileAtDur fileAtPend
+    unfold snapFileAt fileOldF fileAtDurS fileAtPend
     rw [onFs_some hfs', onFs_some hfs']
   have hfreeO : ∀ (i : w64), fileFreeDur (hG := ⟨G, atC L⟩) (snap.snapDBPath sd i) =
       fileFreeDurF (hG := ⟨G, atC L⟩) (snap.snapDBPath sd i) := by

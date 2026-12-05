@@ -62,6 +62,9 @@ theorem storage.OpenSnapshotBackend.wp_proof
   wp_start as ⟨#Hss, Hmdp, Hsm, Hhd, Hpo, Hpre, Hst, Hkn⟩
   iunfold snapHeld at Hhd
   icases Hhd with ⟨Hf, HR'⟩
+  -- ((α), the durable take, 2026-12-05) the snapshot file's name claim lent to `DBFilePath`; its crash promise
+  -- and settled file stay here
+  icases backend.fileAtDurS_name _ _ $$ Hf with ⟨%jn, %bn, %hn, %iN, Hnm, Hback⟩
   ihave #Hraftpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
@@ -69,9 +72,12 @@ theorem storage.OpenSnapshotBackend.wp_proof
   wp_auto
   wp_apply wp_GetIndex $$ [$Hraftpb $Hsm] as Hsm
   rw [hmo]
-  wp_apply wp_DBFilePath $$ [$Hss $Hf] as %p %err ⟨Hf, Hp⟩
+  wp_apply (wp_DBFilePath _ _ _ 1 jn bn hn iN) $$ [$Hss $Hnm] as %p %err ⟨Hnm, Hp⟩
+  ihave Hf := Hback $$ Hnm
   icases Hp with (%Hp | ⟨%Herr, Hok⟩)
   · obtain ⟨rfl, rfl⟩ := Hp
+    -- the plain file for the rename (`os.Rename.spec` takes `fileAtQ`)
+    icases Hf with ⟨-, Hf⟩
     wp_auto
     ipersist cfg
     ihave #Hcf := cfg
@@ -80,7 +86,7 @@ theorem storage.OpenSnapshotBackend.wp_proof
     -- (S5) the rename, with no error: the file at the backend path, the snapshot's name free; (B4-R R4 point 3)
     -- the caller's update run at its commit
     have hpar := snap.snapDBPath_parent cfg.DataDir' md.Index'
-    -- ((F)) the snapshot file's claim whole in code (`1`, no share: `DBFilePath` took it whole), the backend
+    -- ((F)) the snapshot file's claim whole in code (`1`, no share; since (α) `DBFilePath` takes the name at any fraction), the backend
     -- path's at code's `c2` with the caller's share `s2`
     have hRn := wp_Rename _ _ D γo 1 c2 none s2 Qr hpar (snap.snapDBPath_ne_backendPath cfg.DataDir' md.Index')
       rfl hc2
@@ -163,6 +169,8 @@ theorem storage.OpenSnapshotBackend.wp_proof
     isplitr
     · ipureintro
       exact ⟨nofun, rfl, fun h => Herr.2 h.1⟩
+    -- ((α)) the durable settled file re-sealed: `DBFilePath` gave the name's claim back
+    icases Hf with ⟨Hf, -⟩
     iunfold snapHeld; iframe Hf HR'
 
 end proof

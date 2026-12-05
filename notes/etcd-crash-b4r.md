@@ -126,7 +126,7 @@ keep-form image at `L'`.
   ∗ `crashRest … [i'] false V'` ∗ the old shared mode and names claim. Targeted build (fk-lean1, `…crash.CrashImageKLaw`, which
   rebuilt `CrashImageK` with the credits): GREEN, exit 0.
 - **What remains for `hR` once R4 is settled**: (1) prove `bkRowNext.law` from `bkOpenRow_crash`, `bkRenRow_crash`,
-  `fileHoldsMDur_crashC` (closed arm) and `srvKBW_at`; (2) the tree split: the new generation's `treeLeft` must give
+  `fileHoldsMDurC_crash` (closed arm; this note cited it as `fileHoldsMDur_crashC`, which never existed) and `srvKBW_at`; (2) the tree split: the new generation's `treeLeft` must give
   both the WAL row's names (`walImgRow`) and the backend's `bkNameF` (the law's wand input) from one `crashRest … tt`
   step, a joint lemma over `CrashTakeFiles`; (3) the wiring (task 2's route): `srvKeepAt`'s restart arm := `srvKeepRF`,
   with the credits; (4) `hNS`'s crash arm restated to take `srvCrashImageAtK` (its `D := D'`) and the lent files

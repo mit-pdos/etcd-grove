@@ -249,7 +249,7 @@ before B4-R goes to the land queue.**
      or parameter of `fileAtCrashF` in `storage/backend/FileDur.lean`; `fileAtPend` can stay `MDur` or also become `C`.
    - Since `snap.Snapshotter.SaveDBFrom.wp_proof` is an axiom whose ghost steps build `snapDirBody`, this strengthens
      what that axiom asserts. It needs an axiom review, but it is justified by the `Impl` facts above.
-   - Re-prove `snapDir_crash_law_holds` (a crash gives `C`, `fileHoldsMDur_crashC`), `ReleaseSnapDBs`'s side and
+   - Re-prove `snapDir_crash_law_holds` (a crash gives `S`: `backend.fileHoldsMDurS_crash`, (iii′)), `ReleaseSnapDBs`'s side and
      `snapDir_take(Q)`.
    - A durable take: `snapDir_take` returning a sealed `snapHeldDur p D R'` (`fileAtCrashF … durNamed` with `C`, plus
      `R'`, with `snapHeldDur ⊢ snapHeld`). It goes in `storage/SnapHeld.lean` beside `snapHeld`.
@@ -322,6 +322,18 @@ before B4-R goes to the land queue.**
      old backend's stored index read through `View`, or `0` without `beExist`), not `metaIdxOf B.Dn ≤ metaIdxOf Ds`.
      The caller must add `metaIdxOf B.Dn = c` (the row's tie from the meta view to the data) and `metaIdxOf Ds = j`
      (the image certificate's `imageRestAt`).
+   **APPLIED (2026-12-05): (α), (iii′) and the durable take, as one trusted diff** (approvals #50 7439045295,
+   7439080696, 7439081520, 7439004809; ledger "the trusted diff (α)+(iii′) and the durable take"; exact texts in the
+   section "Trusted diff (α)+(iii′)" below). `DBFilePath`'s spec over `backend.nameAtFQH … q j b h i` (the name's
+   claim, its identity as binders: see that section's one deviation from the approved `nameAtFQ … q i`);
+   `snapFileAt`'s saved arm at `backend.fileAtDurS` (`fileAtCrashFS`, `bbolt.fileHoldsMDurS`), `SaveDBFrom`'s
+   interim docstring; `snapHeld := fileAtDurS p D ∗ R'` in place, `snapHeld_intro`, `snapRowB2`'s file arm (no
+   producer); new laws `fileHoldsMDurC_S`, `fileHoldsMDurS_C` (`boltImage_pos`), `fileHoldsMDurS_dur`,
+   `fileHoldsMDurS_crash`, `fileAtCrashFS_split/_join/_F`, `fileAtDurS_name`. Re-proved: `OpenSnapshotBackend` (the
+   name lent to `DBFilePath`, the durable file re-sealed on the error branch), `snapDir_takeQ`, the snapshot
+   directory's crash law (`step_file` gives a kept file settled). Nothing else broke. **Not yet:** the success path
+   still drops the durable form at `os.Rename` (whose spec takes `fileAtQ`); carrying `S`/`C` to `.renamed j` is
+   step 4's lent rename. **Before landing:** one non-author `axiom` review of the three axioms by name.
 4. Then step 4's crash instances: `renStep`'s lent instance (accessor opens `srvFilesLent`, adds the row's share,
    steps `stopped → renamed j`, mints with `nameCrash2_rename`), `recoverSnapshot`/`bootstrapBackend` passing `bm`/`Qr`/the
    fractions (`bootOkRK`'s tag), the certificate law as an explicit hypothesis (#50 7436498119).
@@ -377,3 +389,115 @@ Merged `b4r-split` at `a86a66f5fb` first (clean). Ledger entry 2026-12-05 "the r
 - **Statement changes outside my files:** `srvKeepRF_crash.law` (`CrashImageKRF.lean`) gains `(γp : GName) (B : SrvRowsB GF)`.
 - **For the crash law:** `bkRowNext.law` is stated over `srvKBW` as the open row's payload; the open row now carries
   `srvKBWF … Dn`, so its `.opened` case goes through `bkOpenRow_crash` (generic in `KB`) and `srvKBWF_srvKBW`.
+
+## Trusted diff (α)+(iii′) (2026-12-05; for the non-author `axiom` review and Upamanyu's sign-off)
+
+Approvals: (iii′) coordinator-E #50 7439045295, Frans via etcd-grove-03 7439081520; (α) coordinator-E 7439080696, Frans
+via etcd-grove-03 7439081520; the durable take etcd-grove-03 7439004809. Ledger: 2026-12-05 "the trusted diff
+(α)+(iii′) and the durable take". Three axioms change meaning; no axiom is added or removed, no name changes.
+
+### 1. `snap.Snapshotter.DBFilePath.wp_proof` (α): its statement text
+
+Before:
+```lean
+abbrev snap.Snapshotter.DBFilePath.spec : Prop :=
+  ∀ (ss : Loc) (sd : GoString) (id : w64) (D : backend.Data),
+  {{ isSnapshotter (GF := GF) ss sd ∗ backend.fileAt (snapDBPath sd id) D }}
+    (App (Val (ss @!! go.GoType.PointerType … @!! go!"DBFilePath")) (Val #id))
+  {{ (p : GoString) (err : GoInterface), RET (PairV #p #err);
+      backend.fileAt (snapDBPath sd id) D ∗
+      (⌜err = GoInterface.nil ∧ p = snapDBPath sd id⌝ ∨
+        (⌜err ≠ GoInterface.nil ∧ ¬ dirReadOk ss⌝ ∗ fmtErrorOk err)) }}
+```
+After:
+```lean
+abbrev snap.Snapshotter.DBFilePath.spec : Prop :=
+  ∀ (ss : Loc) (sd : GoString) (id : w64) (q : Qp) (j : Fs.Ino) (b : GoString) (h : Fs.NamesH) (i : Fs.Ino),
+  {{ isSnapshotter (GF := GF) ss sd ∗ backend.onFs (backend.nameAtFQH (snapDBPath sd id) q j b h i) }}
+    (App (Val (ss @!! go.GoType.PointerType … @!! go!"DBFilePath")) (Val #id))
+  {{ (p : GoString) (err : GoInterface), RET (PairV #p #err);
+      backend.onFs (backend.nameAtFQH (snapDBPath sd id) q j b h i) ∗
+      (⌜err = GoInterface.nil ∧ p = snapDBPath sd id⌝ ∨
+        (⌜err ≠ GoInterface.nil ∧ ¬ dirReadOk ss⌝ ∗ fmtErrorOk err)) }}
+```
+with the new definition (`backend/FileDur.lean`):
+```lean
+def nameAtFQH (path : GoString) (q : Qp) (j : Ino) (b : GoString) (h : NamesH) (i : Ino) : IProp GF :=
+  iprop(∃ (R : Roots) (d : GoString) (dq : DFrac) (qc : Qp),
+    ⌜path = child d b ∧ NameOk b ∧ h.cur !! b = some (.file i) ∧ PathFits path⌝ ∗ osInv ∗ osSharedInv R ∗
+    osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own q) h)
+```
+(`fileAt p D` was `onFs (∃ i, nameAtF p i ∗ bbolt.fileHoldsM i D)`, `nameAtF p i` the same body as `nameAtFQH` at
+`q = 1` with `j b h` existential too.)
+- **One difference from the approved wording.** The approval says `nameAtFQ (snapDBPath sd id) q i`. That predicate
+  binds the claim's directory `j`, name `b` and history `h` existentially, so the post would not say the history is
+  the one the caller lent, and the caller's crash promise `nameCrash h j b (durNamed i)` (the durable take) is about
+  that `h`: the error branch could not re-seal `snapHeld`. (Getting `j' = j` back from two `osPathS` of one path
+  needs a lemma the file extension does not have.) So the binders are `q j b h i` (`nameAtFQH`): the same claim,
+  framed through unchanged. It claims what `nameAtFQ` would plus "the claim comes back at the history it went in
+  at", which reads cannot change (`DBFilePath` logs nothing). For the reviewer to check.
+- **The ground (docstring):** `ReadDir(s.dir)` (`os.Open` of the directory, `Readdirnames(-1)`, `sort.Strings`,
+  `Close`) and `Exist(fn)` (`os.Stat`): the file is never opened, read or written, so its content and `OsMeta` are
+  framed (a durable or settled file keeps its crash facts across the call).
+
+### 2. `snap.Snapshotter.SaveDBFrom.wp_proof` (iii′): its unfolding through `snapFileAt`
+
+Statement text unchanged. It reaches the change through its pre `snapDirInvH sd γd img Rm` (`∃ γk γl γh, inv snapDirN
+(snapDirInvK sd γd γk γl γh img Rm) ∗ snapDirOpen γl`), `snapDirInvK` (`… ∗ (snapDirBody sd γd img Rm ∨ crashed ∗ token
+γk)`), `snapDirBody` (`∃ M E F, … ∗ ([∗map] i ↦ D ∈ M, snapFileAt sd E i D ∗ □ img i D) ∗ …`), whose ghost steps the
+axiom makes (at the directory's sync the index joins `E`, its file in the saved arm). Before:
+```lean
+def snapFileAt (sd : GoString) (E : GMap w64 Unit) (i : w64) (D : backend.Data) : IProp GF :=
+  iprop((⌜E.lookup i ≠ none⌝ ∗ backend.fileAtDur (snap.snapDBPath sd i) D) ∨
+    (⌜E.lookup i = none⌝ ∗ backend.fileAtPend (snap.snapDBPath sd i) D))
+-- fileAtDur p D = onFs (fileAtCrashF p D durNamed), fileAtCrashF = ∃ R d b dq j qc h i, … ∗
+--   osNames j (.only [b]) (DFrac.own 1) h ∗ nameCrash h j b (P i) ∗ fileHoldsMDur i D
+def fileHoldsMDur (i : Ino) (D : Data) : IProp GF :=
+  iprop(∃ (m : OsMeta) (bs : List w8), osMeta i (DFrac.own 1) m ∗ osBytes i 0 (DFrac.own 1) (bs.map durB) ∗
+    ⌜m.maps = ∅ ∧ m.size = bs.length ∧ m.lo = bs.length ∧ m.hi = bs.length ∧ bbolt.boltImage bs D ∧
+      bs.length ≤ bbolt.boltMaxMapSize⌝ ∗ bbolt.boltImageRcpt bs)
+```
+After:
+```lean
+def snapFileAt (sd : GoString) (E : GMap w64 Unit) (i : w64) (D : backend.Data) : IProp GF :=
+  iprop((⌜E.lookup i ≠ none⌝ ∗ backend.fileAtDurS (snap.snapDBPath sd i) D) ∨
+    (⌜E.lookup i = none⌝ ∗ backend.fileAtPend (snap.snapDBPath sd i) D))
+-- fileAtDurS p D = onFs (fileAtCrashFS p D durNamed), fileAtCrashFS = fileAtCrashF with fileHoldsMDurS i D
+def fileHoldsMDurS (i : Ino) (D : Data) : IProp GF :=
+  iprop(∃ (m : OsMeta) (bs : List w8), osMeta i (DFrac.own 1) m ∗ osBytes i 0 (DFrac.own 1) (bs.map durB) ∗
+    ⌜m.maps = ∅ ∧ m.size = bs.length ∧ m.lo = bs.length ∧ m.hi = bs.length ∧
+      m.cut = none ∧ (∃ l, m.xs = some l ∧ ∀ x ∈ l, x = bs.length) ∧ bbolt.boltImage bs D ∧
+      bs.length ≤ bbolt.boltMaxMapSize⌝ ∗ bbolt.boltImageRcpt bs)
+```
+- So the axiom now also asserts `m.cut = none` and the crash sizes known of every file it puts in the saved arm; it
+  does not assert `0 < length` (`fileHoldsMDurC`'s extra fact; `boltImage [] ∅` holds and an empty stream saves an
+  empty file). Interim docstring added: why true of Go (`os.CreateTemp` starts `cut = none`; `fileutil.Fsync`, the
+  extension's `wp_osFsync`, sets `xs := some [size]` and leaves `cut`; only `wp_osFsyncB` sets a cut, never called;
+  `os.Link` and the directory sync touch names), and the follow-up below.
+- **For the review: the kept-file path.** At a kept file (`os.Link` gives `ErrExist`) the axiom's sync step moves a
+  file that may be in the pending arm (`fileAtPend`, `fileHoldsMDur` only) to the saved arm, so it asserts the
+  settled facts of a file it did not write. True of Go: every pending file is one a save linked (synced with its bytes
+  first) or one a crash left (`initMeta`: no cut, the crash sizes the size), and nothing writes or `FsyncB`s these
+  files. Not derivable inside the logic, since the pending arm does not carry them. Putting the pending arm at `S`
+  too would make the step derivable (`SaveDBFrom` would then claim `S` at its link, where it already holds; the crash
+  law gives it, `fileHoldsMDurS_crash`); not done, outside the approved diff.
+- **Other axioms reaching `snapFileAt`** (they take or give `snapDirInvH`/`snapDirPre`): see the reach list below.
+- **Follow-up (recorded here, per coordinator-E 7439045295):** prove `SaveDBFrom` from `snap/db.go`'s body over the
+  file extension (`os.CreateTemp`, `io.Copy`, `Fsync`, `Link`, the directory sync), retiring this interim claim.
+
+### 3. `bootstrap.wp_proofRestart`: its `snapHeld`
+
+Statement text unchanged. `snapHeld` occurs once, in the pre of `bootstrapRestartContract`'s `.snap.db` recovery
+conjunct (`InvRestart.lean`, `storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R'`); its error
+post is `⌜err ≠ nil⌝`, its success post returns `R'`. Before:
+```lean
+@[no_expose] def snapHeld (p : GoString) (D : backend.Data) (R' : IProp GF) : IProp GF :=
+  iprop(backend.fileAt p D ∗ R')
+```
+After:
+```lean
+@[no_expose] def snapHeld (p : GoString) (D : backend.Data) (R' : IProp GF) : IProp GF :=
+  iprop(backend.fileAtDurS p D ∗ R')
+```
+A stronger pre: the axiom claims less. (The `.recover` error post that hands `snapHeld` back is the proved
+`bootstrap.specRestartRecoverAt`, not the axiom.)
