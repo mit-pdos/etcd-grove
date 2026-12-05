@@ -352,7 +352,7 @@ theorem MainLogger.wp_proof
         simp only [Bool.false_eq_true, ↓reduceIte]
         itrivial
       icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE,
-        Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, -, -, Hkeep⟩)
+        Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca0, -, Hkeep⟩)
       · -- `NewServer` failed
         (try wp_auto)
         imodintro
@@ -383,6 +383,9 @@ theorem MainLogger.wp_proof
         iExactEq Hmw; rfl
       ihave #Hlr : srvLeaseRd srv E lm $$ []
       · iapply srvLeaseRd_of_srvInv srv E lm _ $$ Hlsrv
+      -- (#84 part 2, B) the TLS fallback off: `memberCfg` leaves `ClientCertAuthEnabled` false
+      ihave #Hcca0' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
+      · iExactEq Hcca0 <;> rfl
       ihave Hmb : memberBuiltL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false) cmp) lg γn idm
           (2 ^ 48 - 1) false lm (c.ls idm) $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
       · iunfold memberBuiltL
@@ -414,7 +417,9 @@ theorem MainLogger.wp_proof
           iexact HServeR
         isplitr
         · iexact Hlr
-        iexact Hkeep
+        isplitl [Hkeep]
+        · iexact Hkeep
+        iexact Hcca0'
         ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl⟩
       -- the run at the keep mode `K = false` (P4-9): `memberBuiltLK false` (`memberBuiltL_K`), `Start` and `Serve` over
       -- `memberUpLK false`
