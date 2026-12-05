@@ -1082,7 +1082,7 @@ bootstrappedWAL__MemoryStorage: =srvApi_wp_NewMemoryStorage MemoryStorage__Apply
 # (`notes/bootstrap-proof-plan.md` §7.4): `bootstrapStorage` over `bootstrapNewWAL`, over the WAL
 # metadata's marshal and `wal.Create` in the fresh area (hypotheses: the metadata's protobuf type is not
 # registered; `Create`'s no-error spec, its fresh room and the area's paths are #15's, the WAL plan's
-# L5: their spec files say what each needs); `bootstrapRaft` over `MemberIDs` (stage 2's, a hypothesis)
+# L5: their spec files say what each needs); `bootstrapRaft` over `MemberIDs` (proved, #85 2026-12-05)
 # and `bootstrapRaftFromCluster` (hypotheses until #85, 2026-12-04: `MemberByName`, `Member`'s value and its peer URLs'
 # nil-ness, `notes/STATUS.md`); `raftConfig` over zap's `Named` and `NewRaftLoggerZap` (hypotheses,
 # names-only)
@@ -1127,7 +1127,8 @@ bootstrappedWAL__catchUpWithBackend: schema_ReadConsistentIndex HardState__GetCo
 # `ConsistentIndex`): S5 links it with `bootstrapBackend`'s restart arm (notes/bootstrap-restart-s4a.md)
 zap_Logger__Named: ?
 raftConfig: zap_Logger__Named NewRaftLoggerZap
-membership_RaftCluster__MemberIDs+Mem: ?
+# (#85, 2026-12-05) under the shared cluster's lock, over `memIdsOk` (ledger 2026-12-04)
+membership_RaftCluster__MemberIDs+Mem: sort_Sort types_IDSlice__Len types_IDSlice__Less types_IDSlice__Swap
 # (#85, 2026-12-04) proved over the shared cluster's lock; `Member`'s over `Clone`'s values (`specVals`)
 Member__Clone+Vals:
 membership_RaftCluster__MemberByName+Mem: Member__Clone
