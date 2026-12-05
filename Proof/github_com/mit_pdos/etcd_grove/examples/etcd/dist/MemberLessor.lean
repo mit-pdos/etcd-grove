@@ -92,13 +92,15 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 srvRunReadStock s ρ.rd`), the gRPC run pool built from them and the revocation's built part (`srvRunPool s E ρ.rd ∗
 srvRevokeBuilt s E`, both persistent: `srvRunPool_init`, in the `Start` wrappers after `Start` returns; #85 S3,
 coordinator-E 7429684748, 2026-12-05). The dist line's peer routes, which Go starts after `s.Start()` beside the client
-server, borrow from that same pool, so it exists once the member is up, not only inside `Serve_dist`. -/
+server, borrow from that same pool, so it exists once the member is up, not only inside `Serve_dist`. (#85 h36,
+2026-12-05) And the server's `clusterVersionOk s` (with its cluster's `Version()` contract), kept from the built server
+(`isServerBuiltC_cv`) for the peer `/version` route (`srvPeerServeOk`'s `etcdhttp.verSrvOk`). -/
 def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode) (γl : GName) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-    srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗
+    srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗ srvLgReader s ∗
     ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
@@ -114,7 +116,7 @@ def memberUpLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-    srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗
+    srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗ srvLgReader s ∗
     ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
@@ -129,7 +131,7 @@ theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : 
   iintro H
   iunfold memberUpLK at H
   iunfold memberUpL
-  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
+  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hcvo, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
     %dd, %w, Hright⟩
   iexists E, cfg, γw
   isplitr
@@ -138,6 +140,8 @@ theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : 
   · iexact Hstk
   isplitl [Hrs]
   · iexact Hrs
+  isplitl [Hcvo]
+  · iexact Hcvo
   iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd
   iexists dd
   simp only [srvStopReqK, Bool.cond_false]
@@ -151,7 +155,7 @@ theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) 
   iintro H
   iunfold memberUpL at H
   iunfold memberUpLK
-  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
+  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hcvo, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
     %dd, Hright⟩
   iexists E, cfg, γw
   isplitr
@@ -160,6 +164,8 @@ theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) 
   · iexact Hstk
   isplitl [Hrs]
   · iexact Hrs
+  isplitl [Hcvo]
+  · iexact Hcvo
   iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd
   iexists dd, 0
   simp only [srvStopReqK, Bool.cond_false]
@@ -174,7 +180,7 @@ theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv G
       ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
   iintro H
   iunfold memberUpLK at H
-  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hreq, #Hrd, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
+  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
     Hright⟩
   ihave #Hl := srvLeaseRd_lessorRd s E lm $$ Hlrd
   icases Hl with ⟨#Hl1, #Hl2⟩
@@ -184,7 +190,7 @@ theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv G
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact HE
-    iframe Hpool Hrs Hreq Hrd Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright
+    iframe Hpool Hrs Hcvo Hreq Hrd Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright
   isplitl [Hlg]
   · iexact Hlg
   iexists false, E, { ρ with wait := γw }
@@ -199,7 +205,9 @@ theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv G
   · iexact Hl1
   isplitr
   · iexact Hl2
-  iexact Hpool
+  isplitr
+  · iexact Hpool
+  iexact Hcvo
 
 /-- **`memberBuilt` with the lessor at `γl`** (F7 step 2): `etcdstart.memberBuilt`'s body verbatim, and
 `mvcc.api.mvccLeases E.γ = γl` for its environment `E` (`NewServer.specGAt`'s post); `Start` turns it into
@@ -239,7 +247,7 @@ def memberUpOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-    srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗
+    srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReqM (AuthC.on γa).isOn s E { ρ with wait := γw } ∗ isServerReadM (AuthC.on γa).isOn s E ρ.rd ∗
     srvAuthLb s E ∗
     srvGoRes s ∗ srvLgReader s ∗
@@ -259,7 +267,7 @@ theorem memberUpOnL_eq (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
       iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
         ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
           cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-        srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗
+        srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
         isServerReqM b s E { ρ with wait := γw } ∗ isServerReadM b s E ρ.rd ∗ srvAuthLb s E ∗
         srvGoRes s ∗ srvLgReader s ∗
         ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗

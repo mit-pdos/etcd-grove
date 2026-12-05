@@ -178,26 +178,6 @@ instance srvApplyAllBuilt_persistent (s : Loc) (γr : ReadNames) :
     Persistent (srvApplyAllBuilt (GF := GF) s γr) := by
   unfold srvApplyAllBuilt; infer_instance
 
-/-- **`s.ClusterVersion()`** (names-only: a trust-boundary contract, in the premise as the
-lessor's): its `cluster` field `cl` (read-only) and, of `cl`'s `Version()` (`clusterVersionMono`),
-some `*semver.Version`, nil or read-only; with the apply thread's share of the cluster's version
-slot lent (`membership.rcVerTok cl (some (γcv, b))`, given back), nil exactly when `b` is false
-(`membership.verRet`): `start` calls it three times, lending the share it borrows from the apply
-thread's resources (the apply loop not started yet), and dereferences the last two results when the
-first was non-`nil`. (AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`: until then a
-monotone witness `monoNatLbOwn γcv 1`, from prove-ps2-bootstage1, 2026-11-23, which `Recover` loading
-an image without a version broke.) -/
-def clusterVersionOk (s : Loc) : IProp GF :=
-  iprop(∃ cl : Loc, srvClusterAddr s ↦□ cl ∗ □ (∀ h : Option (GName × Bool),
-    {{ membership.rcVerTok cl h }}
-      (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ClusterVersion")) (Val #()))
-    {{ (v : Loc), RET #v; (⌜v = null⌝ ∨
-        ⌜v ≠ null⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x) ∗
-        membership.rcVerTok cl h ∗ ⌜membership.verRet v h⌝ }}))
-
-instance clusterVersionOk_persistent (s : Loc) : Persistent (clusterVersionOk (GF := GF) s) := by
-  unfold clusterVersionOk; infer_instance
-
 /-- **The cluster `cl`'s `Version()`** (`membership.RaftCluster`; srvBuildGap's rows, 2026-10-17: a
 contract of `bootstrap`'s, `bootOk`, until prove-ps2-bootstage1, 2026-11-23, #34 stage 1, which proves
 it of the cluster's lock, `clusterVersionMono_of`, `ClusterLaws.lean`): `cl` is not `nil`, and its
@@ -222,6 +202,28 @@ def clusterVersionMono (cl : Loc) : IProp GF :=
 instance clusterVersionMono_persistent (cl : Loc) :
     Persistent (clusterVersionMono (GF := GF) cl) := by
   unfold clusterVersionMono; infer_instance
+
+/-- **`s.ClusterVersion()`** (names-only: a trust-boundary contract, in the premise as the
+lessor's): its `cluster` field `cl` (read-only) and, of `cl`'s `Version()` (`clusterVersionMono`),
+some `*semver.Version`, nil or read-only; with the apply thread's share of the cluster's version
+slot lent (`membership.rcVerTok cl (some (γcv, b))`, given back), nil exactly when `b` is false
+(`membership.verRet`): `start` calls it three times, lending the share it borrows from the apply
+thread's resources (the apply loop not started yet), and dereferences the last two results when the
+first was non-`nil`. (AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`: until then a
+monotone witness `monoNatLbOwn γcv 1`, from prove-ps2-bootstage1, 2026-11-23, which `Recover` loading
+an image without a version broke.) (#85 h36, 2026-12-05) With `cl`'s own `Version()` contract
+(`clusterVersionMono cl`, which `NewServer` proves to build the triple), for the peer `/version` route
+(`etcdhttp.verSrvOk`, through `srvPeerServeOk`). -/
+def clusterVersionOk (s : Loc) : IProp GF :=
+  iprop(∃ cl : Loc, srvClusterAddr s ↦□ cl ∗ clusterVersionMono cl ∗ □ (∀ h : Option (GName × Bool),
+    {{ membership.rcVerTok cl h }}
+      (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ClusterVersion")) (Val #()))
+    {{ (v : Loc), RET #v; (⌜v = null⌝ ∨
+        ⌜v ≠ null⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x) ∗
+        membership.rcVerTok cl h ∗ ⌜membership.verRet v h⌝ }}))
+
+instance clusterVersionOk_persistent (s : Loc) : Persistent (clusterVersionOk (GF := GF) s) := by
+  unfold clusterVersionOk; infer_instance
 
 /-- **The apply thread's resources when `start` begins** (`applyStart` but the `wgMu` reader slot,
 of the protocol `start` sets up, and the server's wait, which `start` makes: the applier's KV
