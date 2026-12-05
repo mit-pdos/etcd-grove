@@ -44,7 +44,7 @@ theorem RunLeaseRead.wp_proof
     (wp_checked : checked.spec (GF := GF) (hG := hG))
     (wp_ended : ended.spec (GF := GF) (hG := hG)) :
     RunLeaseRead.spec (GF := GF) (hG := hG) := by
-  intro π Γ eps addrs hV Htb hAs
+  intro π Γ eps addrs hV Htb hAs hauth
   wp_start as ⟨Hlt, #Heps, #Hms⟩
   ihave %Hlen := ownSlice_len $$ Heps
   (try wp_auto)
@@ -68,7 +68,7 @@ theorem RunLeaseRead.wp_proof
     · iframe #; ipureintro; rw [show (sint.Z j).toNat = sint.nat j by word]; exact hx
     (try wp_auto)
     ihave #Hmx := BigSepL.bigSepL_lookup hx $$ Hms
-    wp_apply (wp_leaseReadCheck Γ x hV Htb hAs) $$ [$Hlt] as %b Hlt
+    wp_apply (wp_leaseReadCheck Γ x hV Htb hAs hauth) $$ [$Hlt] as %b Hlt
     · iframe #
     (try wp_auto)
     cases b

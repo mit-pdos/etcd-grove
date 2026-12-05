@@ -35,6 +35,8 @@ mode. -/
 abbrev Client_LeaseLeases_dist.spec : Prop :=
   ∀ [π : NetProtoGS] (cl lp : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
+  -- (#84 part 2, group L, 2026-12-04) an auth-off view: its lease entries are defined (`etcdLeaseSvc`)
+  Γ.auth = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       leaseClientAt cl lp ep V Γ mid ∗ ctxOk ci cd ∗ ctxErrClient ci cd }}
     (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"Leases"))
