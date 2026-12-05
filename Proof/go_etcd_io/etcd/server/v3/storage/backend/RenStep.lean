@@ -40,40 +40,101 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
+/-- **A claim's fraction with the caller's share added** ((F), etcd-grove-03 #50 7437431476): `none`, a caller holding
+the whole claim in code, nothing added; `some s`, a caller whose row keeps the fraction `s`. -/
+def fracPlus (l : Qp) : Option Qp → Qp
+  | none => l
+  | some s => l + s
+
+/-- **Code's fraction `c` and the caller's share `s` make the whole claim.** -/
+def fracRest (c : Qp) : Option Qp → Prop
+  | none => c = 1
+  | some s => c + s = 1
+
+/-- Code keeping half its fraction `c`, the update's fraction (code's other half and the caller's share) completes the
+claim. -/
+theorem fracRest_half (c : Qp) (s : Option Qp) (h : fracRest c s) : c.half + fracPlus c.half s = 1 := by
+  cases s with
+  | none =>
+    simp only [fracRest] at h
+    subst h
+    exact Qp.half_add_half 1
+  | some s =>
+    simp only [fracRest] at h
+    simp only [fracPlus]
+    have hv := congrArg Subtype.val h
+    apply Subtype.ext
+    simp only [Qp.val_add, Qp.val_half, Qp.val_one] at hv ⊢
+    grind
+
 /-- **The caller's update at the rename of `src` onto `dst`** (see the file header): for the values the rename
-finds, the fractions `r1`, `r2` of the two claims given, an `osAUnc` over them that gives them back with the
-outcome, and `Qr is` if the rename took effect. (Trivial without the file system's instances, where `fileAt` is
-`False`: so that the plain update needs no premise.) -/
-def renStep (src dst : GoString) (γ : DBNames) (Qr : Ino → IProp GF) : IProp GF :=
-  iprop(⌜theFs GF = none⌝ ∨ onFs iprop(∀ (R : Roots) (d bs bt : GoString) (j j' is i0 : Ino) (h h' : NamesH) (r1 r2 : Qp),
+finds, the fractions `l1`, `l2` of code's claims lent, an `osAUnc` over them with the caller's shares `s1`, `s2` added
+(`fracPlus`: the row's fractions, which the caller's opening adds), that gives code's lent fractions back with the
+outcome, and `Qr is` if the rename took effect. (Trivial without the file system's instances, where `fileAtQ` is
+`False`: so that the plain update needs no premise.) ((F), 2026-12-05) The shares `s1 s2` added; until then the update
+had code's lent fractions only. -/
+def renStep (src dst : GoString) (γ : DBNames) (s1 s2 : Option Qp) (Qr : Ino → IProp GF) : IProp GF :=
+  iprop(⌜theFs GF = none⌝ ∨ onFs iprop(∀ (R : Roots) (d bs bt : GoString) (j j' is i0 : Ino) (h h' : NamesH) (l1 l2 : Qp),
     ⌜src = child d bs ∧ dst = child d bt ∧ h.cur !! bs = some (.file is) ∧ h'.cur !! bt = some (.file i0)⌝ -∗
-    bbolt.boltIno γ i0 -∗ osNames j (.only [bs]) (DFrac.own r1) h -∗ osNames j' (.only [bt]) (DFrac.own r2) h' -∗
-    osAUnc iprop(osNames j (.only [bs]) (DFrac.own r1) h ∗ osNames j' (.only [bt]) (DFrac.own r2) h')
-      (renFileOut j j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own r1) (DFrac.own r2))
-      (fun o => iprop(renFileOut j j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own r1) (DFrac.own r2) o ∗
+    bbolt.boltIno γ i0 -∗ osNames j (.only [bs]) (DFrac.own l1) h -∗ osNames j' (.only [bt]) (DFrac.own l2) h' -∗
+    osAUnc iprop(osNames j (.only [bs]) (DFrac.own (fracPlus l1 s1)) h ∗
+        osNames j' (.only [bt]) (DFrac.own (fracPlus l2 s2)) h')
+      (renFileOut j j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own (fracPlus l1 s1))
+        (DFrac.own (fracPlus l2 s2)))
+      (fun o => iprop(renFileOut j j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own l1) (DFrac.own l2) o ∗
         (⌜o.isSome⌝ -∗ Qr is)))))
+
+/-- `nameAtF` at code's fraction `q` of the claim ((F)). -/
+def nameAtFQ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (path : GoString) (q : Qp) (i : Ino) : IProp GF :=
+  iprop(∃ (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH),
+    ⌜path = child d b ∧ NameOk b ∧ h.cur !! b = some (.file i) ∧ PathFits path⌝ ∗ osInv ∗ osSharedInv R ∗
+    osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own q) h)
+
+/-- `fileFreeF` at code's fraction `q` of the claim ((F)). -/
+def fileFreeFQ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (path : GoString) (q : Qp) : IProp GF :=
+  iprop(∃ (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH),
+    ⌜path = child d b ∧ NameOk b ∧ h.cur !! b = none ∧ PathFits path⌝ ∗ osInv ∗ osSharedInv R ∗
+    osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own q) h)
+
+/-- `fileAt` at code's fraction `q` of the claim ((F)). -/
+def fileAtQ (path : GoString) (q : Qp) (D : Data) : IProp GF :=
+  onFs iprop(∃ i : Ino, nameAtFQ path q i ∗ bbolt.fileHoldsM i D)
+
+/-- `bPath` at code's fraction `q` of the claim ((F)). -/
+def bPathQ (γ : DBNames) (path : GoString) (q : Qp) : IProp GF :=
+  onFs iprop(∃ i : Ino, bbolt.boltIno γ i ∗ nameAtFQ path q i)
+
+/-- `fileFree` at code's fraction `q` of the claim ((F)). -/
+def fileFreeQ (path : GoString) (q : Qp) : IProp GF := onFs (fileFreeFQ path q)
+
+theorem nameAtFQ_one [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (path : GoString) (i : Ino) :
+    nameAtFQ (GF := GF) path 1 i = nameAtF path i := rfl
+theorem fileAtQ_one (path : GoString) (D : Data) : fileAtQ (GF := GF) path 1 D = fileAt path D := rfl
+theorem bPathQ_one (γ : DBNames) (path : GoString) : bPathQ (GF := GF) γ path 1 = bPath γ path := rfl
+theorem fileFreeQ_one (path : GoString) : fileFreeQ (GF := GF) path 1 = fileFree path := rfl
 
 instance renameEntF_persistent [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (src dst : GoString) (x : Nat) :
     Persistent (renameEntF (GF := GF) src dst x) := by
   unfold renameEntF; infer_instance
 
-/-- **The file at `path` holding `D`, at the inode `i`** (`fileAt` with its inode known). -/
-def fileAtI (path : GoString) (i : Ino) (D : Data) : IProp GF :=
-  onFs iprop(nameAtF path i ∗ bbolt.fileHoldsM i D)
+/-- **The file at `path` holding `D`, at the inode `i`** (`fileAt` with its inode known), at code's fraction `q` of the
+claim ((F), 2026-12-05: generalized in place, `q := 1` the whole claim). -/
+def fileAtI (path : GoString) (q : Qp) (i : Ino) (D : Data) : IProp GF :=
+  onFs iprop(nameAtFQ path q i ∗ bbolt.fileHoldsM i D)
 
 theorem fileAtI_fileAt (path : GoString) (i : Ino) (D : Data) :
-    fileAtI (GF := GF) path i D ⊢ fileAt path D := by
+    fileAtI (GF := GF) path 1 i D ⊢ fileAt path D := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [fileAtI, onFs_none hfs]
     iintro H; iexfalso; iexact H
-  · simp only [fileAtI, fileAt, onFs_some hfs, fileAtF]
+  · simp only [fileAtI, fileAt, onFs_some hfs, fileAtF, nameAtFQ_one]
     iintro H
     iexists i
     iexact H
 
 /-- **The plain caller's update** (see the file header): it keeps the fractions it is given, and commits unchanged. -/
 theorem renStep_plain (src dst : GoString) (γ : DBNames) :
-    ⊢ renStep (GF := GF) src dst γ (fun _ => iprop(True)) := by
+    ⊢ renStep (GF := GF) src dst γ none none (fun _ => iprop(True)) := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · unfold renStep
     ileft; ipureintro; exact hfs
@@ -81,6 +142,7 @@ theorem renStep_plain (src dst : GoString) (γ : DBNames) :
     iright
     simp only [onFs_some hfs]
     iintro %R %d %bs %bt %j %j' %is %i0 %h %h' %r1 %r2 %_ #_ H1 H2
+    simp only [fracPlus]
     iapply osAUnc_coiter _ _ _ iprop(osNames j (.only [bs]) (DFrac.own r1) h ∗
         osNames j' (.only [bt]) (DFrac.own r2) h') $$ [] [$H1 $H2]
     iintro !> Hα

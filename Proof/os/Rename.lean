@@ -56,14 +56,14 @@ theorem osNames_keys_ne [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (j j' : In
 /-- See the file header. -/
 theorem os.Rename.wp_proof [os.Assumptions] :
     os.Rename.spec (GF := GF) (hG := hG) := by
-  intro src dst D γ Qr hpar
+  intro src dst D γ c1 c2 s1 s2 Qr hpar hsd hc1 hc2
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-  · simp only [backend.fileAt, onFs_none hfs]
+  · simp only [backend.fileAtQ, onFs_none hfs]
     iintro %Φ ⟨H, -⟩ HΦ
     iexfalso; iexact H
   · have hcore := @os.Rename.fileSnc_core _ _ _ Sx okx hasx _ _ _ GF hG _ _
-    simp only [backend.fileAt, backend.bPath, backend.fileFree, backend.renamed, backend.fileAtI,
-      backend.renStep, onFs_some hfs, fileAtF, nameAtF, fileFreeF, backend.renameEntF]
+    simp only [backend.fileAtQ, backend.bPathQ, backend.fileFreeQ, backend.renamed, backend.fileAtI,
+      backend.renStep, onFs_some hfs, backend.nameAtFQ, backend.fileFreeFQ, backend.renameEntF]
     obtain ⟨Sio, hino, hpS, h1, h2⟩ := nex.ok
     iintro %Φ ⟨Hs, ⟨%i', #Hino, Hd⟩, Hst⟩ HΦ
     icases Hst with (%hn | Hst)
@@ -76,22 +76,39 @@ theorem os.Rename.wp_proof [os.Assumptions] :
       rw [Fs.parentOf_child' _ _ hbs, Fs.parentOf_child' _ _ hbt] at hpar
       exact Option.some.inj hpar
     subst hdd
-    icases osNames_keys_ne j j' bs bt h hh $$ [Hn Hn'] with ⟨%hkey, Hn, Hn'⟩
-    · iframe Hn Hn'
+    -- ((F)) the two names are distinct, so are the claims' keys
+    have hkey : (j, Fs.NameSet.only [bs]) ≠ (j', Fs.NameSet.only [bt]) := by
+      intro hk
+      have hb : bs = bt := by
+        have := congrArg Prod.snd hk
+        simp only [Fs.NameSet.only.injEq, List.cons.injEq, and_true] at this
+        exact this
+      exact hsd (by rw [hb])
     iapply Fs.wp_osSharedAgree (L := hG.goose_localGS) R R' _ rfl CoPset.subseteq_top Φ $$ Hsh Hsh'
     iintro %hR
     subst hR
     icases Fs.osPathS_sameRoot R d bs bt _ j $$ Hp with ⟨Hp, %hsr⟩
-    -- the claims split in halves: one half lent to the caller's update
-    have hhalf : (1 : Qp).half + (1 : Qp).half = 1 := Qp.half_add_half 1
-    icases (Fs.osNames_join (L := hG.goose_localGS) j (.only [bs]) _ _ h hhalf).2 $$ Hn with ⟨Hn1, Hr1⟩
-    icases (Fs.osNames_join (L := hG.goose_localGS) j' (.only [bt]) _ _ hh hhalf).2 $$ Hn' with ⟨Hn2, Hr2⟩
-    ihave Hau := Hst $$ %R %d %bs %bt %j %j' %i %i' %h %hh %(1 : Qp).half %(1 : Qp).half [] Hino Hr1 Hr2
+    -- code's fractions split in halves: one half lent to the caller's update, which adds its shares
+    have hh1 : c1.half + c1.half = c1 := Qp.half_add_half c1
+    have hh2 : c2.half + c2.half = c2 := Qp.half_add_half c2
+    have hj1 : ∀ hx, Fs.osNames (L := hG.goose_localGS) j (.only [bs]) (DFrac.own c1) hx ⊣⊢
+        Fs.osNames (L := hG.goose_localGS) j (.only [bs]) (DFrac.own c1.half) hx ∗
+          Fs.osNames (L := hG.goose_localGS) j (.only [bs]) (DFrac.own c1.half) hx := fun hx => by
+      have e := Fs.osNames_frac (L := hG.goose_localGS) j (.only [bs]) c1.half c1.half hx
+      rwa [hh1] at e
+    have hj2 : ∀ hx, Fs.osNames (L := hG.goose_localGS) j' (.only [bt]) (DFrac.own c2) hx ⊣⊢
+        Fs.osNames (L := hG.goose_localGS) j' (.only [bt]) (DFrac.own c2.half) hx ∗
+          Fs.osNames (L := hG.goose_localGS) j' (.only [bt]) (DFrac.own c2.half) hx := fun hx => by
+      have e := Fs.osNames_frac (L := hG.goose_localGS) j' (.only [bt]) c2.half c2.half hx
+      rwa [hh2] at e
+    icases (hj1 h).1 $$ Hn with ⟨Hn1, Hr1⟩
+    icases (hj2 hh).1 $$ Hn' with ⟨Hn2, Hr2⟩
+    ihave Hau := Hst $$ %R %d %bs %bt %j %j' %i %i' %h %hh %(c1.half) %(c2.half) [] Hino Hr1 Hr2
     · ipureintro; exact ⟨rfl, rfl, hi, hi'⟩
     have hne : Fs.FsNoErrOn (· = Fs.child d bt) := ⟨Sio, hino, h1, h2, fun p _ => hpS p⟩
-    wp_apply (hcore d bs d bt j j' i (.only [bs]) (.only [bt]) R dq dq' h hh (1 : Qp).half (1 : Qp).half
-      (1 : Qp).half (1 : Qp).half qc _ hbs hbt (by simp [Fs.NameSet.Mem]) (by simp [Fs.NameSet.Mem]) hkey hi
-      (fun J hJ => by rw [hi'] at hJ; cases hJ) hhalf hhalf hsr)
+    wp_apply (hcore d bs d bt j j' i (.only [bs]) (.only [bt]) R dq dq' h hh c1.half (backend.fracPlus c1.half s1)
+      c2.half (backend.fracPlus c2.half s2) qc _ hbs hbt (by simp [Fs.NameSet.Mem]) (by simp [Fs.NameSet.Mem]) hkey hi
+      (fun J hJ => by rw [hi'] at hJ; cases hJ) (backend.fracRest_half c1 s1 hc1) (backend.fracRest_half c2 s2 hc2) hsr)
       $$ [$Hinv $Hsh $Hp $Hp' $Hcp $Hn1 $Hn2 $Hau] as %err ⟨Hp, Hp', Hcp, %o, %ho, HQ, Hout⟩
     have herr : err = interface.nil :=
       Classical.byContradiction fun hc => ho.2 hc ⟨hne, hfs1, hft⟩
@@ -103,9 +120,9 @@ theorem os.Rename.wp_proof [os.Assumptions] :
     isimp only [renFileOut, Fs.logOut, Fs.claimOut, renFileEnt] at Hro Hout
     icases Hro with ⟨-, Hr1, Hr2⟩
     icases Hout with ⟨⟨%hlo, Hlg⟩, Hn1, Hn2⟩
-    ihave Hn1 := (Fs.osNames_join (L := hG.goose_localGS) j (.only [bs]) _ _ _ hhalf).1 $$ [Hn1 Hr1]
+    ihave Hn1 := (hj1 _).2 $$ [Hn1 Hr1]
     · iframe
-    ihave Hn2 := (Fs.osNames_join (L := hG.goose_localGS) j' (.only [bt]) _ _ _ hhalf).1 $$ [Hn2 Hr2]
+    ihave Hn2 := (hj2 _).2 $$ [Hn2 Hr2]
     · iframe
     iunfold Fs.osLogged at Hlg
     icases Hlg with ⟨-, #Hent, #Hlb⟩

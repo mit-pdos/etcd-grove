@@ -45,13 +45,19 @@ directory gives (`osPathS_sameRoot`); the server's rename is in the snapshot dir
 2026-12-05, decided by etcd-grove-03, ledger) The rename's commit lent to the caller: its update `renStep src dst γ
 Qr` (`backend/RenStep.lean`), an `osAUnc` over fractions of the two claims, given the inode-level values the rename
 finds, runs at the step that logs the rename, and its `Qr is` comes back with the file at the renamed inode `is`
-(`fileAtI`); the plain caller passes `renStep_plain`. Until then the claims were held whole across the call. -/
+(`fileAtI`); the plain caller passes `renStep_plain`. Until then the claims were held whole across the call.
+((F), 2026-12-05, etcd-grove-03 #50 7437431476) Code holds the claims at fractions `c1`, `c2` (`fileAtQ`, `bPathQ`) and
+gets them back at the same fractions; the caller's update adds its shares `s1`, `s2` (`fracRest`: `c + s = 1`, or
+`c = 1` with no share: the plain caller), so that a caller whose row keeps a fraction of each claim across the call
+(the restart's keep slot) can read the names at a crash. The two names distinct (`src ≠ dst`: the claims' validity
+no longer separates them). -/
 abbrev os.Rename.spec : Prop :=
-  ∀ (src dst : GoString) (D : Data) (γ : DBNames) (Qr : Fs.Ino → IProp GF), parentOf src = parentOf dst →
-  {{ fileAt (GF := GF) src D ∗ bPath γ dst ∗ renStep src dst γ Qr }}
+  ∀ (src dst : GoString) (D : Data) (γ : DBNames) (c1 c2 : Qp) (s1 s2 : Option Qp) (Qr : Fs.Ino → IProp GF),
+  parentOf src = parentOf dst → src ≠ dst → fracRest c1 s1 → fracRest c2 s2 →
+  {{ fileAtQ (GF := GF) src c1 D ∗ bPathQ γ dst c2 ∗ renStep src dst γ s1 s2 Qr }}
     (App (App (Val (@! _root_.Perennial.os.Rename)) (Val #src)) (Val #dst))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ ∃ is : Fs.Ino, fileAtI dst is D ∗ fileFree src ∗
-      renamed src dst ∗ Qr is }}
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ ∃ is : Fs.Ino, fileAtI dst c2 is D ∗
+      fileFreeQ src c1 ∗ renamed src dst ∗ Qr is }}
 
 end spec
 

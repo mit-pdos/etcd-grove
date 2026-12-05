@@ -83,8 +83,8 @@ def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Lo
     bPath γd (config.backendPathOf cfg.DataDir') ∗
     openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
       P D W Pk K bm ∗
-    renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd Qr ∗
-    (∀ is : Fs.Ino, Qr is -∗ fileAtI (config.backendPathOf cfg.DataDir') is D -∗
+    renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd none none Qr ∗
+    (∀ is : Fs.Ino, Qr is -∗ fileAtI (config.backendPathOf cfg.DataDir') 1 is D -∗
       renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
       newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm))
 

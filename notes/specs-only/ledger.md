@@ -17092,7 +17092,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   Signed off by coordinator-E (#50 7436969112): `bootOkR := bootOkRK … none` and `bootNewPool := bootNewPoolM … none`
   go to `lean` with B4-R, the reach note in the land request.
 
-## 2026-12-05 — `BkPh` without `settledS`; `nameCrash2` over the rename's two claims (B4-R R4 point 3, Q1 and Q2's vocabulary; decided, etcd-grove-03 #50 7435969234; `bkRenNameF`'s claims: OPEN, see below)
+## 2026-12-05 — `BkPh` without `settledS`; `nameCrash2` over the rename's two claims (B4-R R4 point 3, Q1 and Q2's vocabulary; decided, etcd-grove-03 #50 7435969234; texts OK'd, #50 7437431476; `bkRenNameF`'s claims: (F) fractions, #50 7437431476, next entry)
 
 - **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCrashImage.lean` (defs: `BkPh`, `CrashLeaves2`, `nameCrash2`,
   `bkRenNameF`), `dist/crash/CrashImageK.lean` (`crashLeaves2_entry`, `nameCrash2_crash`, `bkRenRow_crash`'s post).
@@ -17127,3 +17127,44 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`InvCrashImage.lean`): the mint at the rename's commit, from the two names' durable `nameCrash` facts and the rename's
   entry. **Reach scan** (fresh, every root): no axiom mentions `BkPh`, `RowPh`, `CrashLeaves2`, `nameCrash2`,
   `bkRenNameF`, `bkRenRow`, `srvBkRowT`, `srvBkRowP`.
+
+## 2026-12-05 — (F): the rename's claims at code's fraction, the caller's update adding its row's share: `os.Rename.spec`, `renStep`, `fileAtI` revised in place (B4-R R4 point 3; decided, etcd-grove-03 #50 7437431476, withdrawing 7436041173)
+
+- **Spec.** `Spec/os/Rename.lean` (`os.Rename.spec`), `backend/RenStep.lean` (`renStep`, `fileAtI`; new `fracPlus`,
+  `fracRest`, `nameAtFQ`, `fileFreeFQ`, `fileAtQ`, `bPathQ`, `fileFreeQ` with their `_one` laws (`rfl`), `fracRest_half`);
+  `OpenSnapshotBackend.spec`/`RecoverSnapshotBackend.spec` (`rsbRecPreM`) pass the plain instance (text: `none none`, `1`).
+  SpecPlan: no rename step there; no change.
+- **Defect.** Q2 (above): a row without the claims has no crash law, and `os.Rename.spec` held both claims whole in code
+  across the call, so the keep slot's rows could not keep a fraction (the commit needs the whole claim, code's part and
+  the update's together).
+- **Change (applied).**
+  - `os.Rename.spec`, before:
+    ```lean
+    ∀ (src dst : GoString) (D : Data) (γ : DBNames) (Qr : Fs.Ino → IProp GF), parentOf src = parentOf dst →
+    {{ fileAt src D ∗ bPath γ dst ∗ renStep src dst γ Qr }} os.Rename src dst
+    {{ err, RET #err; ⌜err = nil⌝ ∗ ∃ is, fileAtI dst is D ∗ fileFree src ∗ renamed src dst ∗ Qr is }}
+    ```
+    after:
+    ```lean
+    ∀ (src dst : GoString) (D : Data) (γ : DBNames) (c1 c2 : Qp) (s1 s2 : Option Qp) (Qr : Fs.Ino → IProp GF),
+    parentOf src = parentOf dst → src ≠ dst → fracRest c1 s1 → fracRest c2 s2 →
+    {{ fileAtQ src c1 D ∗ bPathQ γ dst c2 ∗ renStep src dst γ s1 s2 Qr }} os.Rename src dst
+    {{ err, RET #err; ⌜err = nil⌝ ∗ ∃ is, fileAtI dst c2 is D ∗ fileFreeQ src c1 ∗ renamed src dst ∗ Qr is }}
+    ```
+    (`fracRest c none := c = 1`, `fracRest c (some s) := c + s = 1`; `fileAtQ`/`bPathQ`/`fileFreeQ` are `fileAt`/`bPath`/
+    `fileFree` with the claim at `own q`, equal to them at `q = 1` by `rfl`.) `src ≠ dst` is new: with fractions the
+    claims' validity no longer separates the two keys (the caller's: `snapDBPath_ne_backendPath`, by length).
+  - `renStep src dst γ Qr`, before: `⌜theFs = none⌝ ∨ onFs (∀ R d bs bt j j' is i0 h h' (r1 r2 : Qp), ⌜…⌝ -∗ boltIno γ i0 -∗
+    osNames j {bs} r1 h -∗ osNames j' {bt} r2 h' -∗ osAUnc (osNames j {bs} r1 h ∗ osNames j' {bt} r2 h') (renFileOut … r1 r2)
+    (fun o => renFileOut … r1 r2 o ∗ (⌜o.isSome⌝ -∗ Qr is)))`; after: `renStep src dst γ s1 s2 Qr`, the same with code's
+    lent fractions `l1 l2` and the update's α and atomic post at `fracPlus l1 s1`, `fracPlus l2 s2` (`fracPlus l none :=
+    l`, `fracPlus l (some s) := l + s`: the caller's row share added), its private post still at `l1 l2` (code's back).
+  - `fileAtI path i D := onFs (nameAtF path i ∗ fileHoldsM i D)` → `fileAtI path q i D := onFs (nameAtFQ path q i ∗
+    fileHoldsM i D)`; `fileAtI_fileAt` at `q = 1`.
+  - `OpenSnapshotBackend.spec`/`rsbRecPreM`: `renStep … γo Qr` → `renStep … γo none none Qr`, `fileAtI … is D` →
+    `fileAtI … 1 is D` (their own fractional generalization, `snapHeld`/`bPath` at code's fraction, is the next step).
+  - Proofs: `os.Rename.wp_proof` splits code's `c` in halves and gives `specFileS` `c/2` and `fracPlus (c/2) s`
+    (`fracRest_half`); `OpenSnapshotBackend`'s call at `1 1 none none`; `renStep_plain` at `none none`.
+- **Decision.** (F) by etcd-grove-03 (#50 7437431476). No extension-spec change (`specFileS` as is).
+- **Reach scan** (fresh, every root, after the full build): no axiom mentions `renStep`, `fileAtI`, `fileAtQ`, `bPathQ`,
+  `fileFreeQ`, `nameAtFQ`, `fileFreeFQ`, `fracPlus`, `fracRest`, `os.Rename.spec`, `rsbRecPreM`.
