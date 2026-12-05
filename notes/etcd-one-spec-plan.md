@@ -139,6 +139,17 @@ abbrev NewServer.spec : Prop :=
   := □ ∀ id h, ⌜"http://" ++ h ∈ γn.dir id⌝ -∗ http.httpProtoAt h (raftProto (netRh γn))`, every listed member's peer
   URL answers the peer protocol (#89 T5, worker fd2397cc; agreed 2026-12-05, #89 7440654482). Until then
   `RenewHTTP.wp_proof` stays an axiom and `TimeToLiveHTTP`'s follower arm is unwired.
+  **When `rafthttp.memberNet` lands, `leasehttp.RenewHTTP` follows** (branch `renewhttp-at/2026-12-05`, worker
+  fd2397cc; #89 7441220939, coordinator-E 7441115605):
+  - `RenewHTTP.spec` takes its URL's host protocol: `∃ host P, url = urlOf host "/leases"`, `leaseProtoOk P`,
+    `httpProtoAt host P` and `transport.peerRtOk rt`;
+  - it is proved over `ClientDo`, retiring the axiom `RenewHTTP.wp_proof` and closing F3 (`notes/audit.md`);
+  - `LeaseRenew` and `PromoteMember` discharge the host fact through `peerAddrsOk` (`srvPeerRt` already gives
+    `peerRtOk`);
+  - `TimeToLiveHTTP`, proved at the host's protocol on `t5b/2026-12-05`, gets the same discharge in
+    `leaseTimeToLive`'s follower arm.
+  The server side is ready on `t5b/2026-12-05` (`transport.peerRtOk` in `bootOk`/`srvPeerRt`; `NewRoundTripper`'s
+  post holds of every network), so the migration only adds `peerAddrsOk` at the members' URLs.
 
 ### 1.3 Each current use as an instance
 
