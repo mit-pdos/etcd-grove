@@ -411,7 +411,8 @@ theorem newAuthStore_on
   · iunfold authCurInv; iexact Hci
   imod (sync.init_RWMutex (beP «$r0_ptr» R (.on γa)) (aF go!"beMu" «$r0_ptr») (E := ⊤))
     $$ [Hbe1 Hbk] beMu with HbeS
-  · inext; iunfold beP; iexists _, γc; simp only [beOkM]; iframe Hbe1 Hrdok; simp only [beCurM]; iframe Hbk Hci'
+  · ihave #Hrdok' := beOkM_of_ok _ _ _ _ $$ Hrdok
+    inext; iunfold beP; iexists _, γc; iframe Hbe1 Hrdok'; simp only [beCurM]; iframe Hbk Hci'
   -- (E3h) the field's ghost variable at the flag read: half the guard's, a quarter the admin
   -- side's, a quarter the store's freshness
   imod (ghostVar_update b γa.fen b0) $$ Hfe with Hfe

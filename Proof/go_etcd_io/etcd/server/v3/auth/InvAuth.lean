@@ -1018,11 +1018,33 @@ instance tokenProviderOkF_persistent (tp : GoInterface) (M : AuthMode) :
 
 /-- **The token provider's contract in the mode `M`** (#89 1d.2, 2026-12-05): off, nothing (every
 caller of the provider returns early when auth is disabled; JWT's provider meets no contract here);
-otherwise `tokenProviderOkF`. -/
+otherwise `tokenProviderOkF`'s body (inlined: the trust base's walk of `authInv`, `etc/axiom-tok-check.py`,
+keeps its depth). -/
 def tokenProviderOk (tp : GoInterface) (M : AuthMode) : IProp GF :=
   match M with
   | .offN _ => iprop(True)
-  | _ => tokenProviderOkF tp M
+  | _ =>
+    iprop(∃ (A : IProp GF) (ti : GoInterfaceOk), ⌜tp = GoInterface.ok ti⌝ ∗
+      □ (∀ (ci : GoInterfaceOk) (token : GoString) (rev : w64),
+        {{ tpReady M ∗ auth.ctxDoneRecv ci }}
+          (App (App (App (Val #(methods ti.ty go!"info" ti.v)) (Val #(GoInterface.ok ci)))
+            (Val #token)) (Val #rev))
+        {{ (a : Loc) (ok : Bool), RET (PairV #a #ok); authInfoRO a ∗
+            (if ok then infoBound M token a else iprop(True)) }}) ∗
+      □ ({{ A }} (App (Val #(methods ti.ty go!"enable" ti.v)) (Val #())) {{ RET #(); A }}) ∗
+      □ ({{ A }} (App (Val #(methods ti.ty go!"disable" ti.v)) (Val #())) {{ RET #(); A }}) ∗
+      □ (∀ name : GoString,
+        {{ A }} (App (Val #(methods ti.ty go!"invalidateUser" ti.v)) (Val #name)) {{ RET #(); A }}) ∗
+      □ (∀ (ctx : GoInterface) (user : GoString) (rev : w64),
+        {{ authnCtx M ctx }}
+          (App (App (App (Val #(methods ti.ty go!"assign" ti.v)) (Val #ctx))
+            (Val #user)) (Val #rev))
+        {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
+            (⌜err = GoInterface.nil⌝ ∗ tokOk M t user) ∨
+              (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, authErrOf e err) }}) ∗
+      □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
+        {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
+            ⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ }}))
 
 instance tokenProviderOk_persistent (tp : GoInterface) (M : AuthMode) :
     Persistent (tokenProviderOk (GF := GF) tp M) := by
@@ -1041,7 +1063,7 @@ theorem tokenProviderOk_F (tp : GoInterface) (M : AuthMode) (h : M.isOn = true) 
 
 theorem tokenProviderOk_of_F (tp : GoInterface) (M : AuthMode) :
     tokenProviderOkF (GF := GF) tp M ⊢ tokenProviderOk tp M := by
-  cases M <;> simp only [tokenProviderOk] <;> iintro #H <;> first | itrivial | iexact H
+  cases M <;> simp only [tokenProviderOk, tokenProviderOkF] <;> iintro #H <;> first | itrivial | iexact H
 
 /-! ### The currency's invariant (R-D2, 2026-11-04)
 
@@ -1309,12 +1331,14 @@ theorem beCurM_merge (M : AuthMode) (q1 q2 : Qp) (γ1 γ2 : AuthBkNames) :
   | any => simp only [beCurM]; iintro -; itrivial
 
 /-- **The backend's read contract in the mode `M`** (#89 1d.2, 2026-12-05): off, nothing (no reader
-reads the backend off: every reader returns early when auth is disabled, so `R` is unused); otherwise
-`authBackendOk`. -/
+reads the backend off: every reader returns early when auth is disabled, so `R` is unused); otherwise `authBackendOk`'s body
+(inlined, as `tokenProviderOk`'s). -/
 def beOkM (be : GoInterface) (R : IProp GF) (M : AuthMode) (γc : AuthBkNames) : IProp GF :=
   match M with
   | .offN _ => iprop(True)
-  | _ => authBackendOk be R M γc
+  | _ => iprop(∃ bi : GoInterfaceOk, ⌜be = GoInterface.ok bi⌝ ∗
+    □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
+      {{ (tx : GoInterface), RET #tx; authReadTxOk tx R M γc }}))
 
 instance beOkM_persistent (be : GoInterface) (R : IProp GF) (M : AuthMode) (γc : AuthBkNames) :
     Persistent (beOkM (GF := GF) be R M γc) := by
@@ -1333,7 +1357,7 @@ theorem beOkM_ok (be : GoInterface) (R : IProp GF) (M : AuthMode) (γc : AuthBkN
 
 theorem beOkM_of_ok (be : GoInterface) (R : IProp GF) (M : AuthMode) (γc : AuthBkNames) :
     authBackendOk (GF := GF) be R M γc ⊢ beOkM be R M γc := by
-  cases M <;> simp only [beOkM] <;> iintro #H <;> first | itrivial | iexact H
+  cases M <;> simp only [beOkM, authBackendOk] <;> iintro #H <;> first | itrivial | iexact H
 
 /-- What `beMu` guards at `q`: the backend `be` at half the fraction, with its contract (off, none:
 `beOkM`; #89 1d.2)
