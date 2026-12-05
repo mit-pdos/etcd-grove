@@ -354,8 +354,11 @@ theorem pbLeaseTimeToLiveResponseT_repSat : (pbLeaseTimeToLiveResponseT (GF := G
   unfold leaseTTLRespMsg
   isplitr
   · ipureintro; exact Hnn
-  iexists h, slice.nil
+  iexists h, slice.nil, ([] : List GoSlice), ([] : List (List w8))
   iframe HH Hh HI HT HG HK
+  isplitl []
+  · iapply (ownSlice_nil (V := GoSlice) DFrac.discard)
+  · iapply (BigSepL2.bigSepL2_nil).2; iempintro
 
 /-! ## `LeaseLeases` -/
 

@@ -18010,3 +18010,39 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the snapshot directory's crash law (`fileOldF`'s pending arm at `fileAtCrashFS`, `step_index`'s pending case: new
   `fileAtCrashFS_mono`). Nothing else broke (`snapDir_takeQ` takes only the saved arm; `ReleaseSnapDBs`, an axiom,
   only removes). Part of the approved trusted diff, through `SaveDBFrom`'s unfolding; reviewed separately.
+
+## 2026-12-05 — F9: the old trusted `LeaseTimeToLiveResponse` model (`leaseTTLRespMsg`, `send` = `recv`) holds the `Keys` elements and their bytes read-only (#81 lead 11, helper s11f9; decided, coordinator-E #81 7443754981 item 1 (a), fix-first)
+
+- **Spec.** `leaseTTLRespMsg` (`Proof/go_etcd_io/etcd/client/v3/InvLeaseRead.lean`), the `send` and the `recv` of the
+  trusted reply model `pbLeaseTimeToLiveResponse`, registered by the axiom `pbLeaseTimeToLiveResponseT_reg`
+  (`PerTypeLease.lean`); through it, the generic transport axioms that consume the registry (`grpc.Server.Serve.wp_proof`'s
+  handler post `Rep.send resp m'`, `grpcInvokerOk`'s attempt `Rep.recv out m' ∗ Rep.recvOwn out m'`) and the specs
+  whose answer is `leaseTTLCallOut` (`leaseClient.LeaseTimeToLive`, `retryLeaseClient.LeaseTimeToLive`,
+  `lessor.TimeToLive`, all proved).
+- **Defect (FALSE, F9 of the non-author review `grpc/s11l/REVIEW.md`).** As a `send`, `leaseTTLRespMsg` holds the
+  reply's `Keys` cell (`Keys ↦□ ks`) but neither the elements of `ks` (each a `[]byte` slice header) nor their bytes.
+  A handler can therefore return the reply with a provable `send` while it keeps writing `ks`'s elements, which grpc
+  reads when it marshals the reply: the success post of `Serve.wp_proof` is then provable for a program that crashes.
+- **Evidence.** Go: `s11l/leasetest/lease_test.go`, `TestTTLKeysElementRace`: a `LeaseTimeToLive` handler returns
+  `{Header, ID: 7, Keys: kbs}` and keeps alternating `kbs[0] = nil` / `kbs[0] = big` in a goroutine; grpc's marshal
+  faults in protobuf's `appendBytesSlice` (`fatal error: fault`, SIGSEGV) 5/5 runs (`norace{1..5}.out`), a data race
+  under `-race` (`race.out`); reachable by translated code (a handler's goroutine writing a slice it owns). Not
+  reachable by etcd's own handler (its `Keys` are fresh per call and never written after), so no etcd bug: a false
+  trusted model. Step 0 scan (E #84 7441792289 (2), `s11f9/SCAN.md`): no proof ties the received `ks` to
+  `leaseTTLRespTree`'s nil leaf, nor any `ProtoMsg` law `recv`'s contents to `tree` (imprecise, not unsound there).
+- **Change (before → after).** Before:
+  `⌜l ≠ null⌝ ∗ ∃ (h : Loc) (ks : GoSlice), Header ↦□ h ∗ hdrFull h m.hdr ∗ ID ↦□ m.id ∗ TTL ↦□ m.ttl ∗
+  GrantedTTL ↦□ m.grantedTtl ∗ Keys ↦□ ks`. After: the same, with `∃ (h : Loc) (ks : GoSlice) (ss : List GoSlice)
+  (kb : List (List w8))` and, after `Keys ↦□ ks`, `∗ ks ↦*□ ss ∗ [∗list] s;k ∈ ss;kb, s ↦*□ k` (the shape of the
+  restated instance's `leaseTTLRespSubs`/`keysFz`). The model `M` is unchanged (no keys: that is (b), the instance-backed
+  restatement, #84 (1)). True of a decoded reply (protobuf allocates the outer slice and each element fresh, and the
+  receiver writes neither). Directions: as `send` (handler post, a premise of `Serve.wp_proof` on the handler) it is
+  stronger, so the axiom claims less; as `recv` (`grpcInvokerOk`'s post, `leaseTTLCallOut`'s) it is stronger, so the
+  transport claims more: the received outer slice and each key's bytes read-only (true: fresh, and the server's copy
+  is never written by etcd's handler after it returns, nor by grpc after decoding). Producers re-proved: the handler
+  proofs (`LeaseReadServed`, `LeaseGrantServed`: `leaseTTLOut` already gives `w.Keys' ↦* kbs ∗ [∗list] kb;k, kb ↦* k`,
+  now persisted), `pbLeaseTimeToLiveResponseT_repSat` (the store's `Keys` nil: `slice.nil ↦*□ []`),
+  `leaseTTLRespMsgU_msg` (the restated `roC`'s `ks ↦*□ ss ∗ keysFz ss c.keys`).
+- **Decision.** coordinator-E #81 7443754981 item 1 (a): fix now, ahead of D-W; ledger first, reach gate, a short fresh
+  `axiom` review with the torn-marshal program as regression (it must be unprovable: the handler cannot keep a write
+  permission to `kbs[0]` after giving `ks ↦*□ ss`). Subsumed later by (b).
