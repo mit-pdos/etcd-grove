@@ -12,6 +12,7 @@ what `rep*F` holds (`MSG-REBASE.md` in the helper's notes: the rebase that would
 module
 
 public import QuePaxa.Proof.raxos.Msg
+public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensusDefs
 public import QuePaxa.Proof.raxos.replica.src.ConsensusCodecBase
 public import QuePaxa.Proof.raxos.replica.src.PbDecisions_DecidedSlot
 public import QuePaxa.Proof.raxos.replica.src.PbDecideResponse_ClientBatch
@@ -348,6 +349,79 @@ theorem qpPmPropRoC_F (p : Loc) (k : QpPmPropC) (h : qpPmPropNoUf k) :
   isplitr
   · iexact Hps
   · iexact Hr
+
+/-! ## The consumers' views of the messages (#81 S-B: what the grpc models' reader laws give) -/
+
+/-- `repRRProp` without its runtime invariant: a `*RecorderResponse_Proposal` at `l` holding `p`, its
+program's fields. -/
+def repRRPropF (l : Loc) (dq : DFrac) (p : RRProp) : IProp GF :=
+  iprop(∃ x : raxos.replica.src.RecorderResponse_Proposal,
+    fieldsRRProp l dq x ∗ ⌜x.unknownFields'.len = W64 0⌝ ∗
+    ⌜sint.Z x.Priority' = p.prio ∧ sint.Z x.ProposerId' = p.pid ∧ sint.Z x.ThreadId' = p.tid⌝ ∗
+    x.Ids' ↦*{dq} p.ids)
+
+/-- **The recorder's view of a decoded `*ProposerMessage`** (`repPM` without its runtime invariants, at
+every level). -/
+def repPMF (l : Loc) (dq : DFrac) (m : PM) : IProp GF :=
+  iprop(∃ (x : raxos.replica.src.ProposerMessage) (sps : List Loc), fieldsPM l dq x ∗
+    ⌜x.unknownFields'.len = W64 0⌝ ∗
+    ⌜sint.Z x.Sender' = m.sender ∧ sint.Z x.Index' = m.index ∧ sint.Z x.S' = m.s⌝ ∗
+    (match m.p with
+     | none => iprop(⌜x.P' = null⌝)
+     | some p => repPropF x.P' dq p) ∗
+    x.DecidedSlots' ↦*{dq} sps ∗ repList repPMSlotF sps dq m.slots)
+
+/-- **The recorder's view of a decoded `*DecideRequest`** (`repDReq` without its runtime invariant). -/
+def repDReqF (l : Loc) (dq : DFrac) (ids : List GoString) : IProp GF :=
+  iprop(∃ x : raxos.replica.src.DecideRequest,
+    fieldsDReq l dq x ∗ ⌜x.unknownFields'.len = W64 0⌝ ∗ x.Ids' ↦*{dq} ids)
+
+/-- **The recorder's view of a decoded `*Decisions`** (`repDecs` without its runtime invariants). -/
+def repDecsF (l : Loc) (dq : DFrac) (ds : List DSlot) : IProp GF :=
+  iprop(∃ (x : raxos.replica.src.Decisions) (ps : List Loc),
+    fieldsDecs l dq x ∗ ⌜x.unknownFields'.len = W64 0⌝ ∗ x.DecidedSlots' ↦*{dq} ps ∗
+    repList repDecSlotF ps dq ds)
+
+/-- **The proposer's view of a decoded `*DecideResponse`** (`repDResp` without its runtime invariants). -/
+def repDRespF (l : Loc) (dq : DFrac) (bs : List Batch) : IProp GF :=
+  iprop(∃ (x : raxos.replica.src.DecideResponse) (ps : List Loc),
+    fieldsDResp l dq x ∗ ⌜x.unknownFields'.len = W64 0⌝ ∗ x.ClientBatches' ↦*{dq} ps ∗
+    repList repDRBatchF ps dq bs)
+
+/-- **The proposer's copy of a decoded `*RecorderResponse`** (`repRRc` without its proposals' runtime
+invariants): the whole top-level struct read-only, its proposals' fields. -/
+def rrCopyF (l : Loc) (r : RR) : IProp GF :=
+  iprop(∃ x : raxos.replica.src.RecorderResponse, l ↦□ x ∗
+    ⌜x.unknownFields'.len = W64 0⌝ ∗ ⌜sint.Z x.S' = r.s ∧ x.ClientBatchesNotFound' = r.notFound⌝ ∗
+    repOpt repRRPropF x.F' .discard r.f ∗ repOpt repRRPropF x.M' .discard r.m)
+
+instance repDecSlotF_persistentC (l : Loc) (d : DSlot) :
+    Persistent (repDecSlotF (GF := GF) l .discard d) := by unfold repDecSlotF; infer_instance
+instance repDRSingleF_persistentC (l : Loc) (m : GoString) :
+    Persistent (repDRSingleF (GF := GF) l .discard m) := by unfold repDRSingleF; infer_instance
+instance repDRBatchF_persistentC (l : Loc) (b : Batch) :
+    Persistent (repDRBatchF (GF := GF) l .discard b) := by unfold repDRBatchF; infer_instance
+instance repPMSingleF_persistentC (l : Loc) (m : GoString) :
+    Persistent (repPMSingleF (GF := GF) l .discard m) := by unfold repPMSingleF; infer_instance
+instance repPMBatchF_persistentC (l : Loc) (b : Batch) :
+    Persistent (repPMBatchF (GF := GF) l .discard b) := by unfold repPMBatchF; infer_instance
+instance repPMSlotF_persistentC (l : Loc) (d : DSlot) :
+    Persistent (repPMSlotF (GF := GF) l .discard d) := by unfold repPMSlotF; infer_instance
+instance repPropF_persistentC (l : Loc) (p : Prop') :
+    Persistent (repPropF (GF := GF) l .discard p) := by unfold repPropF; infer_instance
+instance repRRPropF_persistentC (l : Loc) (p : RRProp) :
+    Persistent (repRRPropF (GF := GF) l .discard p) := by unfold repRRPropF; infer_instance
+instance repPMF_persistentC (l : Loc) (m : PM) :
+    Persistent (repPMF (GF := GF) l .discard m) := by
+  unfold repPMF; cases m.p <;> infer_instance
+instance repDReqF_persistentC (l : Loc) (ids : List GoString) :
+    Persistent (repDReqF (GF := GF) l .discard ids) := by unfold repDReqF; infer_instance
+instance repDecsF_persistentC (l : Loc) (ds : List DSlot) :
+    Persistent (repDecsF (GF := GF) l .discard ds) := by unfold repDecsF; infer_instance
+instance repDRespF_persistentC (l : Loc) (bs : List Batch) :
+    Persistent (repDRespF (GF := GF) l .discard bs) := by unfold repDRespF; infer_instance
+instance rrCopyF_persistent (l : Loc) (r : RR) :
+    Persistent (rrCopyF (GF := GF) l r) := by unfold rrCopyF; infer_instance
 
 end defs
 
