@@ -29,6 +29,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.WalAreaFresh
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Srv
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.AuFrame
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshot
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__RecordSnapshotDrop
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__ReadAll

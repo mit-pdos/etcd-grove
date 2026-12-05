@@ -15,6 +15,7 @@ public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.ne
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.fromRaft
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Open
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.AuFrame
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__ReadAll
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__Close
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Repair
@@ -274,6 +275,7 @@ theorem restartRead.wp_proof
       $$ [Hpath Hres Hperm Htok Ho Hwo]
     as %w %err2 ⟨Hpath, Hres, %od, ⟨%hod, Ho, Hwo⟩, Hr⟩
   · iframe; iframe #
+    iapply au_frameComm
     iapply tInv_openAu W e γ (tWithOpens o (l ++ [pr.1])) cd dc pr hcd hok2
     iframe; iframe #
   subst hod

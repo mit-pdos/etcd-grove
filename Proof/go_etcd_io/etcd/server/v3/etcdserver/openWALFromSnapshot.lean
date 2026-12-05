@@ -191,6 +191,7 @@ theorem openWALFromSnapshot.wp_proof
   let fo : Option WalDur → Option WalDur :=
     fun o => o.map (fun d => { d with unl := max d.unl (walOpenPos (d.H.map WalOpG.toM) (snapPairOf (so.map SnapC.model)).1) })
   ihave Hau := au_own (WalFs.walDirIsI a.dir i) (some d0) fo WalFs.walAuMask $$ Hdisk
+  ihave Hau := au_frameComm _ _ _ (notCrashed (hC := hG.goose_localGS.goose_crashGS)) _ $$ Hau
   wp_apply (hOpen cfg.Logger' a.R a.jr a.r a.dir go!"wal" walsnap_ptr (snapPairOf (so.map SnapC.model)) qp
       (fun o => iprop(⌜o = some d0⌝ ∗ WalFs.walDirIsI a.dir i (fo (some d0)))) i hia hnm hca hpf)
     $$ [Hpath Hres Hcp Htok Hau] as %w %err ⟨Hpath, Hres, %o, ⟨%ho, Hdisk⟩, Ho⟩
