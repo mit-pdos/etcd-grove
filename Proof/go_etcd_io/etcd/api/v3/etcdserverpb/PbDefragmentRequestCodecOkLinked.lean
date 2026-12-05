@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest__PbMod
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -77,11 +78,20 @@ theorem pbDefragReqC_ownedOk_linked : PbOwnedOk (pbDefragReqC (GF := GF)) pbDefr
     DefragmentRequest.PbModelIsInit.wp_proof DefragmentRequest.PbModelIsNil.wp_proof DefragmentRequest.wp_PbModelUnmarshal
     DefragmentRequest.PbModelReset.wp_proof
 
+/-- **`pbDefragReqC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbDefragReqC_marshalFailOk_linked :
+    PbMarshalFailOk (pbDefragReqC (GF := GF)) pbDefragReqO :=
+  pbMarshalFailOk_of_total _ _ pbDefragReqC_codecOk_linked
+    pbDefragReqC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbDefragReqC_codecOk_linked
 #print axioms pbDefragReqC_ownedOk_linked
+#print axioms pbDefragReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

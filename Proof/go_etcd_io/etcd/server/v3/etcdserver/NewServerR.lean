@@ -295,7 +295,10 @@ theorem NewServer.wp_proofRG
     Hfiles, HrDirs0, Hsdimg⟩
   -- (R3-34, 2026-11-29) the image's snapshot row (`snapRowB2`): the WAL's snapshot at or below the backend's
   -- index (`Hsb`), or above it with its `.snap.db` saved (the `.snap.db` recovery)
-  icases Hsdimg with ⟨%γd, %γt, %ct₀, %Hsloc, Hrow, #Hsdir, Hγt⟩
+  icases Hsdimg with ⟨%γd, %γt, %ct₀, %Hsloc, Hrow, Hsd0, Hγt⟩
+  -- (F1 option 2, 2026-12-04) the handle, the prefix's (a crash image's) or the open one (a graceful stop's), lent to
+  -- `bootstrap`, which gives the open one back; its bare one for the `.snap.db` recovery's take
+  icases snapDirPreOr_bare _ _ _ _ $$ Hsd0 with ⟨#Hsdir, Hsd0⟩
   iunfold snapRowB2 at Hrow
   -- (bkarea, 2026-11-22) the data directory shorter than `2^60` bytes (`srvSnapRO`'s)
   -- (row 3, 2026-11-28) the files' history, which the restart contract passes through; (item 3) its
@@ -382,8 +385,10 @@ theorem NewServer.wp_proofRG
           (⌜i' = W64 0⌝ ∨ srvCIPair γ.cl i' (metaTermOf D')) ∗
           confAt γ.cl (uint.nat i') mb' ∗
           monoNatAuthOwn γt 1 ct' ∗ memStorCells M ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γt (uint.nat j + 1)) ∗
           bootOkR cfg γ id N dir σ Hs i' A' D' M b) -∗ Φ (PairV #b #err)) -∗
-      WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Hlc1]
+      WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Hlc1 Hsd0]
   · iintro %Φ ⟨Hz, Hf, Hv, Hcr, Htk⟩ HΦ
     icases Hrow with (%Hrow | Hrow)
     · -- the first case: the WAL's snapshot at or below the backend's index; the image restarts as it is
@@ -405,24 +410,25 @@ theorem NewServer.wp_proofRG
         iframe Hmvi
         ipureintro; exact ⟨Himr.2, Himg, Hist⟩
       · iexact Hpair
-      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Htk]
+      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Htk Hsd0]
       · iframe
         isplitr
         · iexact HtpC
         isplitr
-        · ipureintro; exact ⟨Hsloc, Hct⟩
-        iExactEq Hsdir; rfl
+        · ipureintro; first | exact ⟨Hsloc, Hct⟩ | exact Hsloc
+        try (ipureintro; exact Hct)
+        try (iExactEq Hsd0; rfl)
       inext
       iintro %b %err ⟨Htk, Hb⟩
       iapply HΦ
       iframe Htk
-      icases Hb with (%Herr | ⟨%Herr, Hb, HMc, Hγt⟩)
+      icases Hb with (%Herr | ⟨%Herr, Hb, HMc, Hγt, #Hsdo⟩)
       · ileft; ipureintro; exact Herr
       iright
       isplitr
       · ipureintro; exact Herr
       iexists i₀, A₀, D₀, mb₀, ct₀, u₀
-      iframe HA0 Hmvi Hpair Hconf Hγt HMc Hb
+      iframe HA0 Hmvi Hpair Hconf Hγt HMc Hb Hsdo
       ipureintro
       exact ⟨Hsb, Hsw.2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Or.inl rfl⟩
     · -- the second case: the WAL's snapshot `j = σ.b` above the backend's index, its `.snap.db` saved
@@ -436,7 +442,7 @@ theorem NewServer.wp_proofRG
           □ srvImageM γ.authOn γ j Ds) $$ [Hcf Hγt Hlc1]
       · iintro Hnc
         icases Hcf with (%Hcle' | ⟨%Hceq, %Ds, Hfa, #HimgS⟩)
-        · ihave #Hsdir' : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+        · ihave #Hsdir' : snapDirInvB (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
               (snapRmM γt) $$ []
           · iExactEq Hsdir; rfl
           ihave Htake := snapRmM_take (GF := GF) γt j ct₀ (by omega)
@@ -524,24 +530,25 @@ theorem NewServer.wp_proofRG
         iframe HmviS
         ipureintro; exact ⟨Himr.2, HimgJ, HstJ⟩
       · iexact HpairS
-      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth HMc Hfiles Hiarea HrDirs0 Hfa Hγt Htk]
+      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth HMc Hfiles Hiarea HrDirs0 Hfa Hγt Htk Hsd0]
       · iframe
         isplitr
         · iexact HtpC
         isplitr
-        · ipureintro; exact ⟨Hsloc, by have := Hj.1; omega⟩
-        iExactEq Hsdir; rfl
+        · ipureintro; first | exact ⟨Hsloc, by have := Hj.1; omega⟩ | exact Hsloc
+        try (ipureintro; have := Hj.1; omega)
+        try (iExactEq Hsd0; rfl)
       inext
       iintro %b %err ⟨Htk, Hb⟩
       iapply HΦ
       iframe Htk
-      icases Hb with (%Herr | ⟨%Herr, Hb, -, HMc, Hγt⟩)
+      icases Hb with (%Herr | ⟨%Herr, Hb, -, HMc, Hγt, #Hsdo⟩)
       · ileft; ipureintro; exact Herr
       iright
       isplitr
       · ipureintro; exact Herr
       iexists j, A', Ds, Membership.simple γ.cfg, uint.nat j + 1, u'
-      iframe HA' HmviS HpairS HconfJ Hγt HMc Hb
+      iframe HA' HmviS HpairS HconfJ Hγt HMc Hb Hsdo
       ipureintro
       exact ⟨by omega, Hjc, by omega, HjA', HimgJ, HstJ, HcsJ, Nat.le_refl _, HpurlJ, Or.inr HAA⟩
   clear HB4 HbLen' HbLenG Hbp'
@@ -569,7 +576,7 @@ theorem NewServer.wp_proofRG
     ipureintro; exact ⟨rfl, Herr⟩
   subst Herr
   iclear HA HA0 Hmvi Hpair Hconf
-  icases Hb with ⟨%i, %A, %D, %mb, %ct, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, Hγt, HMc, Hb⟩
+  icases Hb with ⟨%i, %A, %D, %mb, %ct, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, Hγt, HMc, #Hsdir, Hb⟩
   obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Hrel⟩ := Hpk
   have Hsw : _ ∧ uint.nat i ≤ σ.commit := And.intro Hsw.1 Hsw2
   iNamed Hb
@@ -1583,7 +1590,7 @@ theorem NewServer.wp_proofRG
     unfold sint.nat at Hrmsl
     first
       | word
-      | (have h4 : n.toInt < BitVec.toInt bc.remotes'.len := (Classical.byContradiction fun hc => by simp [hc] at Hif); have := Hrmsl.1; have := Hrmsl.2; have := Hn.1; omega)
+      | (have h4 : n.toInt < BitVec.toInt bc.remotes'.len := (Classical.byContradiction fun hc => by simp [hc] at Hif <;> exact Bool.false_ne_true (go.intoVal_inj Hif)); have := Hrmsl.1; have := Hrmsl.2; have := Hn.1; omega)
   -- `for _, m := range b.cluster.cl.Members() { … tr.AddPeer(…) }`: (D21 M2) the members'
   -- records, each naming its member's own URLs (`bootOk`'s `Hmembers`, the directory `dir`)
   wp_apply Hmembers as %msl %mps %Hmps Hmsl Hmso

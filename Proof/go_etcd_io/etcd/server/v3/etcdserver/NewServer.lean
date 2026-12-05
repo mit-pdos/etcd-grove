@@ -1394,11 +1394,10 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   -- `srvSnapRm` until then), over the member's removal counter `γt`, allocated here at `0`
   imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%γt, Hγt, -⟩
   -- (restart S6a, M1) its ghost map named by the directory's right (`bootOk`'s `Hsdo`)
+  -- (D6-T6) and the (open: F1 option 2) handle; the crash token's invariant (`snapDirKeep`) is the crash frame's,
+  -- which this generation-0 proof does not thread yet (T7)
   imod (snapDir_init (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt) ⊤) $$ Hsdo Hsfree Hsdir
-    with Hsdk
-  -- (D6-T6) the handle; the crash token's invariant (`snapDirKeep`) is the crash frame's, which this
-  -- generation-0 proof does not thread yet (T7)
-  icases snapDirKeep_handle _ _ _ _ $$ Hsdk with ⟨#Hsdir, Hsdk⟩
+    with ⟨Hsdk, #Hsdir⟩
   -- (CS-6, 2026-12-02) the partial keep row (`srvKeepRowP`): the snapshot directory's crash token, raft's
   -- durability with its crash tokens and the stop's, the WAL area's
   have hidK : γrn.id = id := by first | rw [Hrn5, Hrid] | rw [Hrn5, Hrid, Hid]

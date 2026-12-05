@@ -4,6 +4,10 @@ to `b` and returns `nil` (no message field, so `cached` is not read), the result
 fits (`sliceKeep`). Stated over the visible fields and the unknown fields at any fraction
 (`authUserRevokeRoleReqFields`), so that it serves a frozen message and an owned one alike. The message must marshal
 (its `Name` and `Role` valid UTF-8: else the method appends it and returns an error, `ValidString`). Lean-first.
+
+`specFail` (#37, `PbMarshalFailOk`, 2026-12-04): the same call at any content, its strings UTF-8 or
+not: the method returns `nil` only if `Name` and `Role` are valid UTF-8 (the fields and the buffer come
+back, and `b`'s array: `sliceKeep`).
 -/
 module
 
@@ -38,6 +42,22 @@ abbrev AuthUserRevokeRoleRequest.PbModelAppend.spec : Prop :=
       authUserRevokeRoleReqFields l dq c ∗
       l.[etcdserverpb.AuthUserRevokeRoleRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ authUserRevokeRoleReqEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
+
+/-- See the file header (`specFail`). -/
+abbrev AuthUserRevokeRoleRequest.PbModelAppend.specFail : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (us : GoSlice) (c : AuthUserRevokeRoleReqC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null →
+  {{ authUserRevokeRoleReqFields (GF := GF) l dq c ∗
+      l.[etcdserverpb.AuthUserRevokeRoleRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.AuthUserRevokeRoleRequest.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      authUserRevokeRoleReqFields l dq c ∗
+      l.[etcdserverpb.AuthUserRevokeRoleRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
+      ⌜err = GoInterface.nil → authUserRevokeRoleReqStrOk c⌝ }}
 
 end spec
 
