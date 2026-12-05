@@ -15981,6 +15981,14 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   meta byte) and (b) a validating mixed meta is `init`'s (a kernel-checked FNV-64a computation over the ≤ 2^5
   zero-subsets). `fileInitC` gains the ordering conjunct (its body is sealed: the approved statement's shape is
   unchanged; the crash law gives the stronger form). Not yet applied.
+- **Step C applied (2026-12-05, B7 seventh helper).** (C1) `DB.needsInit.spec` gains a converse conjunct in its
+  `err = nil` arm (a strengthening; the post's other conjuncts unchanged): `ro = false → (xs.length = 0 ∨ (initPartial X ∧
+  ∃ i < 2, ¬ (i < X.length / 4096 ∧ metaValid (metaOf (bytesAt X (4096 * i) 4096))))) → z = true` (`X = xs.map Prod.fst`),
+  proved over the fork's 8ca0aa7 `needsInit`. (C4) the init ordering: `InitOk` gains `InitOrd`, `InitImg` and the sealed
+  `fileInitC` the ordering conjunct (meta pages zero, or four pages with pages 2/3 `init`'s), proved through the phase
+  lemmas; `fdatasync.specI` (internal, this branch's) gains the premise that pages 2/3 are `init`'s bytes;
+  `initMv_mix` (a validating zero-or-`init` meta is `init`'s) by a kernel computation (`Open/MetaMix.lean`). (C2/C3) the
+  crash-mode `Open`'s commit point splits on `needsInit`'s condition (`open_commitC`).
 ## 2026-12-04: B3's approved restatements (`memberEnc`, `membersOf`, `ccValidOn`) not applied: `memberEnc := memberJson` is unsound, and the read is outside the model decoder's subset (Recover B3)
 
 - **Spec.** `apply.memberEnc` (opaque, `apply/RestModel.lean`) in `schema.membershipBackend.MustSaveMemberToBackend.spec`

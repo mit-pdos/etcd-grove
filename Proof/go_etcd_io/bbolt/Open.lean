@@ -1193,7 +1193,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
     open_ok
 
 /-! ## The crash-mode `Open` (W6, `Open.specC`): the existing-file path, its commit point right after
-`OpenFile` (`Open/Commit.open_commit`) -/
+`OpenFile` (`Open/CommitInit.open_commitC`) -/
 
 /-- **The crash-mode open of the database file** (`Open.specC`'s; `openFileDb.spec` with no contents:
 on success the inode `i` with `Good x i`, and what `Open` holds of it, `Opened i` (`openedC`: the
@@ -1223,7 +1223,7 @@ private theorem bSyncs_of_some [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (db
       bSyncs db p := by
   unfold bSyncs; rw [h]
 
-/-- **The crash mode `open_commit` chose** (`bMode`'s crash branch). -/
+/-- **The crash mode `open_commitC` chose** (`bMode`'s crash branch). -/
 private theorem bMode_of_some [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (N : Namespace)
     (db : Loc) {p : BFile} {c : CsN} (h : p.cs = some c) (hgc : c.gc = B.bq) (hN : c.N = crashN N)
     (hfs : FsNoErr) :
@@ -1249,11 +1249,11 @@ private theorem initC_txid_le : initC.txid ≤ 0 + 1 := Nat.le_of_eq rfl
 
 set_option maxHeartbeats 4000000 in
 /-- **`Open` of an existing file in crash mode, generic in how the file is opened**
-(`Open.wp_proofG`'s shape): right after `OpenFile` the atomic update commits (`open_commit`), so
+(`Open.wp_proofG`'s shape): right after `OpenFile` the atomic update commits (`open_commitC`), so
 the file is in its crash invariant from then on and every later error is refuted (crash mode records
 `FsNoErr`); the reads (`Stat`, `needsInit`, `getPageSize`) take fractions of bbolt's shares,
-`needsInit`'s re-initialization is refuted by the opened file's valid meta over its pages
-(`openOK_metaOverPages`), the sync is `fdatasync.specR`'s, the mapping `mmapUnlocked.spec_ownB`'s,
+a file `needsInit` keeps is not re-initialized (its condition `initRedo` refuted at the commit, or
+`openOK_metaOverPages`), one it re-initializes is initialized in crash mode (`DB.init.specC`), the sync is `fdatasync.specR`'s, the mapping `mmapUnlocked.spec_ownB`'s,
 and the core phase starts from the names the commit allocated. -/
 private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)]
@@ -1544,7 +1544,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
     iexists x
     iframe Ht
     iright; ipureintro; exact ⟨(fun h => by cases h), hk⟩
-  -- the file opened: **the commit point**. An existing file: the update fires now (`open_commit`),
+  -- the file opened: **the commit point**. An existing file: the update fires now (`open_commitC`),
   -- the file goes into its crash invariant idle at its committed state, the database's names are
   -- allocated; a created file: the update fired at the create (`open_au_create`), the file in its
   -- crash invariant at phase `init`
@@ -1554,20 +1554,9 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
       bCsInv (GF := GF) { path := path, ino := i, cs := some c } ∗ cnReg B (some c.cg) ∗
       Q ⟨mkGs B, N⟩ i ∗ openStC D { path := path, ino := i, cs := some c } c B m xs $$ [Hop]
   · unfold openedC
-    icases Hop with (Hau | Hcr)
-    · imod open_commit (GF := GF) N path i D (fun γ => Q γ i) hfs $$ Hau with
-        ⟨%B, %c, %C, %m, %xs, %Hcm, #Hci, #Hreg, Hm, Hb, #HrcC, Hnames, Hcst, HQ⟩
-      obtain ⟨hcgc, hcN, hok, hmaps, hxl, h8, hlt, hal, hmx, hmlo, hmhi⟩ := Hcm
-      imodintro
-      iexists B, c, m, xs
-      iframe Hci Hreg HQ
-      isplitr
-      · ipureintro; exact ⟨hcgc, hcN, hmaps, hxl, hlt⟩
-      unfold openStC
-      ileft
-      iexists C
-      iframe Hm Hb HrcC Hnames Hcst
-      ipureintro; exact ⟨hok, h8, hlt, hal, hmx, hmlo, hmhi⟩
+    icases Hop with (⟨%P, %hP, Hau⟩ | Hcr)
+    · iapply open_commitC (GF := GF) N path i D (fun γ => Q γ i) hfs P hP
+      iframe Hau; iexact Hrci
     · unfold openCreatedI
       icases Hcr with ⟨%B, %c, %Hc, #Hci, #Hreg, Hfi, Hnames, Hcst, HQ⟩
       imodintro
@@ -1579,7 +1568,8 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
       unfold openStC
       iright
       iframe Hfi Hnames Hcst
-      ipureintro; exact ⟨Hc.2.2, rfl, rfl⟩
+      have hsz0 : newMeta.size = 0 := rfl
+      ipureintro; exact ⟨Hc.2.2, Or.inl rfl, by rw [hsz0]; omega⟩
   imod Hst with ⟨%B, %c, %m, %xs, %Hcm, #Hci, #Hreg, HQ, Hdisj⟩
   obtain ⟨hcgc, hcN, hmaps, hxl, hlt⟩ := Hcm
   generalize hp : ({ path := path, ino := i, cs := some c } : BFile) = p
@@ -1662,7 +1652,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   icases Hz with (%Hz | ⟨%Hzerr, #Hze⟩)
   rotate_left
   · exact absurd hfs Hzerr.2
-  obtain ⟨rfl, hz0, -, hzm⟩ := Hz
+  obtain ⟨rfl, hz0, hzp, hzm, hzr⟩ := Hz
   ihave Hdisj := Hdback $$ Hfm Hxs
   try wp_auto
   wp_join (Q := fun v => iprop(⌜v = executeVal⌝ ∗
@@ -1680,12 +1670,16 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   · try wp_auto
     unfold openStC
     icases Hdisj with (⟨%C, %Hc, Hm, Hb, #HrcC, Hnames, Hcst⟩ | ⟨%Hc, Hfi, Hnames, Hcst⟩)
-    · -- an existing file: not to be initialized; its page size
-      obtain ⟨hok, h8, hlt, hal, hmx, hmlo, hmhi⟩ := Hc
+    · -- a file `needsInit` keeps: not initialized; its page size
+      obtain ⟨hok, h8, hlt, hal, hmx, hmlo, hmhi, hnr⟩ := Hc
       cases z
       rotate_left
-      · exact absurd (openOK_metaOverPages C D m xs hok hxl)
-          (hzm rfl _ (Nat.mod_lt _ (by decide)))
+      · exfalso
+        rcases hzm rfl with ⟨j, hj, hjn⟩ | hall
+        · rcases hzp rfl with h0 | hp
+          · simp only [List.length_map] at h0; omega
+          · exact hnr (.inr ⟨hp, j, hj, hjn⟩)
+        · exact hall _ (Nat.mod_lt _ (by decide)) (openOK_metaOverPages C D m xs hok hxl)
       try wp_auto
       icases bMeta_osMeta p C [] m $$ Hm with ⟨%qm, Hfm, Hmback⟩
       icases (bBytes_os p 0 (DFrac.own 1) xs).1 $$ Hb with ⟨Hxs, Hgh⟩
@@ -1708,16 +1702,19 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
       iframe #
       ipureintro
       exact ⟨hok, hmaps, hxl, h8, hlt, hal, hmx, hmlo, hmhi, hok.2.2.2.2.2.2.2⟩
-    · -- the created file: `init` (crash mode: in its crash invariant at phase `init`, `DB.init.specC`)
-      obtain ⟨hD, rfl, rfl⟩ := Hc
+    · -- a file `needsInit` re-initializes (the created one, or a partly initialized one): `init`
+      -- (crash mode: in its crash invariant at phase `init`, `DB.init.specC`)
+      obtain ⟨hD, hr, hm16⟩ := Hc
       subst hD
-      have hz : z = true := hz0 rfl
+      have hz : z = true := by
+        rcases hr with h0 | h
+        · simp only [List.length_map] at h0; exact hz0 h0
+        · exact hzr rfl (.inr h)
       subst hz
       try wp_auto
       ipersist pageSize
-      have hsz0 : newMeta.size = 0 := rfl
-      wp_apply hInitC dbl f fd p c newMeta [] (DFrac.own 1) (DFrac.own 1) Hdbnn hpc hns
-        (by rw [hsz0]; omega) rfl $$ [writeAt file Hf Hfdo Hfi] as %ierr
+      wp_apply hInitC dbl f fd p c m xs (DFrac.own 1) (DFrac.own 1) Hdbnn hpc hns
+        hm16 hmaps $$ [writeAt file Hf Hfdo Hfi] as %ierr
         ⟨writeAt, file, Hf, Hfdo, %Hie, %m', %xs', Hm, Hb, %Hx'⟩
       · iframe; iframe #
       subst Hie
@@ -2332,7 +2329,13 @@ private theorem openFileDbC_shared
       rw [boltOpenFd] at *
       iframe Hfd
       unfold openedC
-      ileft; iexact Hau
+      ileft
+      iexists fileHoldsMDurC (GF := GF) i' D
+      isplitr
+      · ipureintro
+        unfold fileHoldsMDurCI
+        iintro H; ileft; iexact H
+      iexact Hau
     · iapply fmtErrorOkOrNil_nil
   · iframe Hok
     iright; ipureintro
