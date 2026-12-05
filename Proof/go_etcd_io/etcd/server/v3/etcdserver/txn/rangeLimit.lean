@@ -6,6 +6,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.rangeLimit
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.IsDefaultOrdering
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.HasRevisionFilters
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.rangeSortOrder
 
 @[expose] public section
 
@@ -28,7 +29,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 theorem txn.rangeLimit.wp_proof
     (hIsDef : txn.IsDefaultOrdering.spec (GF := GF) (hG := hG))
-    (hHas : txn.HasRevisionFilters.spec (GF := GF) (hG := hG)) :
+    (hHas : txn.HasRevisionFilters.spec (GF := GF) (hG := hG))
+    (hSO : txn.rangeSortOrder.spec (GF := GF) (hG := hG)) :
     txn.rangeLimit.spec (GF := GF) (hG := hG) := by
   intro r o
   wp_start as #Hr
@@ -36,10 +38,16 @@ theorem txn.rangeLimit.wp_proof
   iunfold txn.rangeRequestIs at Hr2
   icases Hr2 with ⟨%Hnn, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM, %maxM, %minC, %maxC, #Hk, #Hks, #He, #Hes, #Hlim, #Hrev, #Hord, #Htgt, #Hser, #Hko, #Hco, #HminM, #HmaxM, #HminC, #HmaxC, %Ho, -⟩
   wp_auto
+  wp_apply (hSO r DFrac.discard o) $$ [] as -
+  · iframe #; iapply (txn.rangeRequestIs_at r o).mp $$ Hr
   wp_apply hIsDef
-  have hdef : txn.isDefaultOrd o.sortTarget o.sortOrder =
-      decide (order = W32 0 ∨ (target = W32 0 ∧ order = W32 1)) := by
-    subst Ho; exact txn.isDefaultOrd_sext target order
+  have hso := txn.rangeSortOrderOf_sext o target order (by subst Ho; rfl) (by subst Ho; rfl)
+  have hdef : txn.isDefaultOrd o.sortTarget (txn.rangeSortOrderOf o) =
+      decide (W32 (sint.Z (txn.rangeSortOrderOf o)) = W32 0 ∨
+        (target = W32 0 ∧ W32 (sint.Z (txn.rangeSortOrderOf o)) = W32 1)) := by
+    have hback : ∀ so : w32, W32 (sint.Z (W64 (sint.Z so))) = so := fun so => by word
+    have ht : o.sortTarget = W64 (sint.Z target) := by subst Ho; rfl
+    rw [hso, hback, ht]; exact txn.isDefaultOrd_sext target _
   have hlimo : o.base.limit = limit := by subst Ho; rfl
   wp_if_destruct
   · rename_i Hdef

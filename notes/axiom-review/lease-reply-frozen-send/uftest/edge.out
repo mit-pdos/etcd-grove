@@ -1,0 +1,14 @@
+=== RUN   TestGrantErrorNotUTF8
+    edge_test.go:19: client: out=<nil> err=rpc error: code = Internal desc = grpc: error while marshaling: string field contains invalid UTF-8
+--- PASS: TestGrantErrorNotUTF8 (0.00s)
+=== RUN   TestTTLOversized
+    edge_test.go:33: client: out=nil? true err=rpc error: code = ResourceExhausted desc = grpc: received message larger than max (5242904 vs. 4194304)
+--- PASS: TestTTLOversized (0.01s)
+=== RUN   TestTTLNilEmptyKeys
+    edge_test.go:51: sender keys [] (len 0) -> decoded [] (len 0, nil=true), header non-nil
+    edge_test.go:51: sender keys [] (len 0) -> decoded [] (len 0, nil=true), header non-nil
+    edge_test.go:51: sender keys [""] (len 1) -> decoded [""] (len 1, nil=false), header non-nil
+    edge_test.go:51: sender keys ["" "" "a"] (len 3) -> decoded ["" "" "a"] (len 3, nil=false), header non-nil
+--- PASS: TestTTLNilEmptyKeys (0.01s)
+PASS
+ok  	s11rb.test/uftest	0.034s

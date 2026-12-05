@@ -49,7 +49,7 @@ theorem v3rpc.LeaseServer.LeaseRevoke.wp_proof
   · obtain ⟨He, Hrn⟩ := Hok
     subst He
     iunfold v3rpc.leaseHdrAns at Hh
-    icases Hh with ⟨%h, %rv, #Hhf, Hw, %Hr0, #Hrev, #Hreach⟩
+    icases Hh with ⟨%h, %rv, #Hhf, Hw, %Hr0, #Hrev, #Hreach, #Hhpb⟩
     ihave Hin : v3rpc.hdrRevIn A.revR h rv $$ []
     · iunfold v3rpc.hdrRevIn
       ileft

@@ -83,8 +83,9 @@ def renameOk (_src _dst : GoString) : Prop := True
 
 /-- **The `io.Writer` `w`'s contract** (persistent): `io.writerOk` (`Proof/io/SectionReader.lean`;
 session S4 moved its body there, for bbolt's `Tx.WriteTo` and `io.CopyN`). -/
-abbrev writerOk (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF) : IProp GF :=
-  io.writerOk w Wr
+abbrev writerOk (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (E : GoInterface → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  io.writerOk w Wr E
 
 /-- **The right to read the stream of the `io.ReadCloser` `r`, whose complete streams satisfy
 `Φ`** (opaque, exclusive; D22 S-i, 2026-10-19): `r` is read by one reader, and any byte string it
@@ -93,7 +94,12 @@ before -- satisfies `Φ`; a reader may also stop early or see an error (then not
 promised). Its meaning is what the axioms that make and take it say: the merged snapshot's pipe
 (`io.Pipe`, whose reader returns `io.EOF` only after its writer's `Close`, i.e. `CloseWithError(nil)`,
 which `newSnapshotReaderCloser` calls only when `WriteTo` succeeded: S-h) makes it, with
-`Φ bs := boltImage bs D`; the transport's `SendSnapshot` takes it (`netSnapBundle`). -/
+`Φ bs := boltImage bs D`; the transport's `SendSnapshot` takes it (`netSnapBundle`). (F2b-2's chain,
+2026-12-05, `notes/axiom-review/stream-read-errstr.md`) Every error its `Read`s return other than
+`io.EOF` is `http.errStrOk` (its `Error()` returns, its tree is well formed): the pipe's reader
+returns `ErrClosedPipe` (an `errors.New` error) or its writer's `CloseWithError` value, which that
+axiom's premise asks `errStrOk` of; `snap.NewMessage`'s exact-size reader (`Message.fields`) adds
+`ErrShortRead`/`ErrExpectEOF` (`*errors.errorString`s). `io.MultiReader` takes it so. -/
 opaque readerStreams (r : GoInterface) (Φ : List w8 → Prop) : IProp GF
 
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]

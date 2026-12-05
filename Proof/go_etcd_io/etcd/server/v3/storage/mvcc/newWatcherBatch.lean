@@ -89,16 +89,10 @@ theorem mvcc.newWatcherBatch.wp_proof
       rw [List.getElem?_zip_eq_some]; exact ⟨Hen, Hevn⟩
     ihave #He : mvcc.evIs en evn $$ []
     · iapply (BigSepL.bigSepL_lookup hzip) $$ Hes
-    ihave #He' := He
-    iunfold mvcc.evIs at He'
-    icases He' with ⟨%p, %q, %st, %uf, %sc, %Hnn, #Hev, #Hkv, #Hprev⟩
-    ihave #Hkv' := Hkv
-    iunfold mvcc.kvPtrFixed at Hkv'
-    icases Hkv' with ⟨%ks, %vs, %kst, %kuf, %ksc, #Hks, -, #Hk⟩
-    icases mvcc.event_fields _ _ _ $$ Hev with ⟨#HevT, #HevK, #HevP⟩
-    icases mvcc.kv_fields _ _ _ $$ Hk with ⟨#HkK, #HkM⟩
+    icases mvcc.evIs_fields _ _ $$ He with ⟨%p, %q, %Hnn, #HevT, #HevK, #HevP, #Hkv, #Hprev⟩
+    icases mvcc.kvPtrFixed_fields _ _ $$ Hkv with ⟨-, %ks, %vs, #HkK, #Hks, -, #HkM, -, -, -, -⟩
     wp_auto
-    simp only
+    try simp only
     wp_apply wp_bytes_to_string ks evn.kv.key DFrac.discard $$ [$Hks] as -
     wp_apply (hSet wg W evn.kv.key) $$ [$Hg] as %m ⟨Hm, Hgback⟩
     have htake : evm.take (sint.nat (n + W64 1)) = evm.take (sint.nat n) ++ [evn] := by
@@ -171,10 +165,8 @@ theorem mvcc.newWatcherBatch.wp_proof
           unfold mvcc.minRevLe; rw [hstw]
         wp_if_destruct
         · (try wp_auto)
-          imod mvcc.evOwn_intro _ p q _ _ _ evn Hnn.2 $$ [«$a1» Hkv Hprev] with Hnew
-          · iframe «$a1» Hkv
-            iunfold mvcc.prevKvIs
-            cases evn.prevKv <;> iexact Hprev
+          imod mvcc.evOwn_intro _ p q _ _ evn Hnn.2 _ $$ [«$a1» Hkv Hprev] with Hnew
+          · iframe «$a1» Hkv Hprev
           wp_method_call
           wp_call
           wp_load

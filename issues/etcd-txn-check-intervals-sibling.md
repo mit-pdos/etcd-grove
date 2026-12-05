@@ -51,7 +51,7 @@ FAIL
 
 ## Proof
 
-yes: it makes the property a top-level adequacy test over this code checks false for a workload such a test may use, and no fix is in the goosed fork yet; the proof sidesteps it: what `checkIntervals` gives the transaction's run (each key written at most once per revision,
+yes: the proof needed the fork fix a86c6b486 (branch `goose-lean-kvfixes/2026-12-05` of upamanyus/etcd, on d60ae0595; etc/goose.py's etcd pin since 2026-12-05): a reverse pass of `checkIntervals` over the level's nested transactions checks each one's puts against the deletes of the ones after it. The fork's fix is ours, not #16395's pairwise check (never merged): linear in the operations. Before the fix, the proof sidestepped the bug: what `checkIntervals` gives the transaction's run (each key written at most once per revision,
 `v3rpc.check_gives_nodup`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/CheckNodup.lean`)
 needs the premise `ReqOp.siblingSafeL`, which etcd does not enforce; the client's watch is verified
 under it (`srvNoDupKeys`, `Proof/go_etcd_io/etcd/client/v3/InvWatch.lean`).
@@ -60,6 +60,8 @@ under it (`srvNoDupKeys`, `Proof/go_etcd_io/etcd/client/v3/InvWatch.lean`).
 
 **Branch**: `txn-check-intervals-investigate` in `~/etcd-fixes/txn-check-intervals-investigate` (upamanyus/etcd, not pushed): fc6254021 test and fix
 **Base**: etcd-io/etcd@3aaab3479b6c4f5fe1b2b8f33437093c2caae88a
+
+**In the goosed fork**: a86c6b486 (`goose-lean-kvfixes/2026-12-05`, on d60ae0595, 2026-12-05; approved by the user, #84 7445988085), the same reverse pass as fc6254021 written afresh on the fork (a `nestedIntervals` record per nested txn). With it, `TestTxnSiblingPutThenDelete` passes and `TestWatchFromCompactRevAfterSiblingPutDelete` fails earlier, at the txn it needs, now rejected with `ErrDuplicateKey`. The watch consequence is not a separate bug: it needs one revision that puts and deletes the same key, and at the fork's fix no request makes one. `checkIntervals` now refuses every such pair: a flat pair, a nested txn's put against the deletes of its level, of earlier siblings or (the fix) of later ones, a level's put against any nested delete, and the reverse orders. Then and else branches stay exempt, but only one of them runs. A lease revoke deletes only. Split into two txns, the put and the delete get two revisions, and a watch from either revision sees the same events before and after compacting there (checked at a86c6b486: the test with the txn split in two passes, events `[PUT DELETE]` from the put's revision and `[DELETE]` from the delete's, before and after). So the watch test stays as the evidence of this bug's consequence at the upstream commit; at the fork's fix its shape is unreachable (2026-12-05, #84 7446384652).
 
 A reverse pass over the level's nested transactions checks each one's puts against the deletes of
 the transactions after it (the forward pass already checks the earlier ones), never against its own

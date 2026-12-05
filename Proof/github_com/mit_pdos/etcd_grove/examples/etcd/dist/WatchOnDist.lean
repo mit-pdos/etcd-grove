@@ -36,8 +36,10 @@ etcd members (the simple token provider, no client-certificate auth) over the ne
 
 **Why it is an axiom** (the standing rule's order; route table row, `Watch_dist`'s):
 1. *Real Go translated?* Yes, and proved in one process (`watcher.Watch.spec`, its row `watchCheckOk` from
-   `v3rpc.watchAuthed`); across machines the stream needs the `Watch` entry of `etcdSvc Γ mid`, which cannot be
-   stated before S2's etcd-side stream work (`WatchDist.lean`'s header, §22.6).
+   `v3rpc.watchAuthed`); across machines the stream needs the `Watch` entry of `etcdSvc Γ mid`, stated for
+   auth-on views since #84 part 2 AO3 (`authon.etcdWatchSvcOn`, rechecked at O4: `notes/axiom-review/p2-watch-c.md`)
+   but with no client proof over it yet (`WatchDist.lean`'s header). Retiring it also needs `tokLogD` from a
+   defined `Authenticate` entry and one bound per watch across `watchFloorsD`'s per-endpoint floors (O4's (a), (b)).
 2. *A Go model* is the grpc model itself: the same gap.
 3. *Trusted code* would trust the reconnection logic the single-process proof verifies.
 Retired by the same route as `Watch_dist` (route (a): the `Watch` entry at `Γ` from SW1's `.stream` entries),

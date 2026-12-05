@@ -1,0 +1,76 @@
+##### TestGrantUnknownOverridesRecv
+    s11l_test.go:92: client decoded: ID=0 TTL=99 Header.Revision=1
+--- FAIL: TestGrantUnknownOverridesRecv (0.00s)
+panic: recv: the decoded reply is not the model the server's send held [recovered, repanicked]
+
+panic({0xfa8f00?, 0x9e6710?})
+s11rb.test/uftest.TestGrantUnknownOverridesRecv(0x9d40191db08)
+	/shared/tmp/zeldovich-proving-3/grpc/s11rb/uftest/s11l_test.go:95 +0x1f5
+FAIL	s11rb.test/uftest	0.011s
+FAIL
+##### TestTTLUnknownOverridesRecv
+    s11l_test.go:110: client decoded: ID=8 (asked 7)
+--- FAIL: TestTTLUnknownOverridesRecv (0.00s)
+panic: recv: TimeToLive reply about another lease than the one the server's send held [recovered, repanicked]
+
+panic({0xfa8f00?, 0x9e6720?})
+s11rb.test/uftest.TestTTLUnknownOverridesRecv(0x3ec682b1b08)
+	/shared/tmp/zeldovich-proving-3/grpc/s11rb/uftest/s11l_test.go:112 +0x17b
+FAIL	s11rb.test/uftest	0.010s
+FAIL
+##### TestLeasesUnknownDuplicates
+    s11l_test.go:134: client decoded leases: [1 1] (server's send: [1])
+--- FAIL: TestLeasesUnknownDuplicates (0.00s)
+panic: recv: ps.length = m.ids.length fails; lease listed twice [recovered, repanicked]
+
+panic({0xfa8f00?, 0x9e6730?})
+s11rb.test/uftest.TestLeasesUnknownDuplicates(0x1637b049db08)
+	/shared/tmp/zeldovich-proving-3/grpc/s11rb/uftest/s11l_test.go:137 +0x22d
+FAIL	s11rb.test/uftest	0.011s
+FAIL
+##### TestMalformedUnknownIsAnError
+    s11l_test.go:151: client error: rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: cannot parse invalid wire-format data
+--- PASS: TestMalformedUnknownIsAnError (0.00s)
+PASS
+ok  	s11rb.test/uftest	0.011s
+##### TestLeaseStatusUnknownOverridesRecv
+    ufwire_test.go:97: client decoded LeaseStatus.ID=2 (server's send: 1; ufWire excludes the record)
+--- PASS: TestLeaseStatusUnknownOverridesRecv (0.00s)
+PASS
+ok  	s11rb.test/uftest	0.011s
+##### TestInjectionsNotUfWire
+    ufwire_test.go:78: Grant outer: ID=0, TTL=99                ufWire-admissible=false
+    ufwire_test.go:78: Grant header: Revision=1                 ufWire-admissible=false
+    ufwire_test.go:78: TTL outer: ID=8                          ufWire-admissible=false
+    ufwire_test.go:78: Leases outer: extra LeaseStatus{1}       ufWire-admissible=false
+    ufwire_test.go:78: LeaseStatus: ID=2                        ufWire-admissible=false
+    ufwire_test.go:78: TTL outer: extra key                     ufWire-admissible=false
+    ufwire_test.go:78: TTL header via merge                     ufWire-admissible=false
+--- PASS: TestInjectionsNotUfWire (0.00s)
+PASS
+ok  	s11rb.test/uftest	0.007s
+##### TestAdmissibleUnknownsKeepModel
+    ufwire_test.go:165: status uf: 153 admissible bytes
+    ufwire_test.go:165: hdr    uf: 249 admissible bytes
+    ufwire_test.go:165: grant  uf: 223 admissible bytes
+    ufwire_test.go:165: ttl    uf: 247 admissible bytes
+    ufwire_test.go:165: leases uf: 175 admissible bytes
+    ufwire_test.go:212: Grant: ID=7 TTL=10 Error="e", header and outer unknowns kept verbatim
+    ufwire_test.go:227: TTL: ID=7 TTL=10 GrantedTTL=11 Keys=["a" "" "bb" "\xff\xfe"], unknowns kept verbatim
+    ufwire_test.go:241: Leases: IDs=[1 9], every level's unknowns kept verbatim
+--- PASS: TestAdmissibleUnknownsKeepModel (0.00s)
+PASS
+ok  	s11rb.test/uftest	0.016s
+##### TestDeclaredWrongWireTypeKeptUnknown
+    ufwire_test.go:261: ID field with wire type 1: err=<nil> ID=7 unknown=110800000000000000
+    ufwire_test.go:261: ID field with wire type 2: err=<nil> ID=7 unknown=120108
+    ufwire_test.go:261: ID field with wire type 3: err=<nil> ID=7 unknown=1314
+    ufwire_test.go:261: ID field with wire type 5: err=<nil> ID=7 unknown=1508000000
+    ufwire_test.go:279: TTL keys VARINT        err=<nil> decoded=5:3 unknown=2803
+    ufwire_test.go:279: TTL header VARINT      err=<nil> decoded=1:3 unknown=0803
+    ufwire_test.go:279: Leases leases VARINT   err=<nil> decoded=2:3 unknown=1003
+    ufwire_test.go:279: LeaseStatus ID LEN     err=<nil> decoded=1:"\x01" unknown=0a0101
+    ufwire_test.go:279: Grant error VARINT     err=<nil> decoded=4:3 unknown=2003
+--- PASS: TestDeclaredWrongWireTypeKeptUnknown (0.00s)
+PASS
+ok  	s11rb.test/uftest	0.007s

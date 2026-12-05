@@ -11,7 +11,11 @@ header's unknown fields unpinned (`ProtoMsg.wireLen`'s docstring); the frozen `r
 exactly, so nothing needs pinning, and the replies' `wireLen` is the default `grpcMsgMax` (the send clause's
 size bound is vacuous). `LeaseGrantResponse`'s `Error` is a proto3 `string`: the encodings ask it to be
 valid UTF-8 (the content marshals), the restated `send`/`recv` do not (question B, answer (ii)).
-`LeaseTimeToLiveResponse`'s `Keys` are not in the model (as the old one's).
+`LeaseTimeToLiveResponse`'s `Keys` are in the model (#81 (b), 2026-12-05; until then not).
+
+(#81 (b), 2026-12-05, ledger of that date) The registered models' `send` is now this file's frozen message (the old
+models' `send` is `leaseGrantRespSend`/`leaseTTLRespSend`, the same text as `…MsgU` with `roC` unfolded; the `…ToM`
+maps moved to `InvLease.lean`/`InvLeaseRead.lean`); their `recv` stays the field-wise form, which `…MsgU_msg` gives.
 -/
 module
 
@@ -21,6 +25,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseGrantResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseRevokeResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseTimeToLiveResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreeze
 
 @[expose] public section
 
@@ -34,9 +39,6 @@ namespace EtcdGrove
 open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
 /-! ### `LeaseGrantResponse` (its header, `ID`, `TTL`, `Error`) -/
-
-/-- **A `*pb.LeaseGrantResponse`'s model, read off its content.** -/
-def leaseGrantRespToM (c : LeaseGrantRespC) : LeaseGrantRespM := ⟨optHdrM c.header, c.id, c.ttl, c.error⟩
 
 /-- **The encodings of a `*pb.LeaseGrantResponse` holding `m`** (heap-free): its `Error` valid UTF-8 (the
 content marshals), its unknown fields valid, a header. -/
@@ -179,13 +181,36 @@ theorem pbLeaseGrantResponseU_codecAt (hfz : leaseGrantRespFreezeLaw (GF := GF))
       ipureintro; exact ⟨rfl, hs⟩
     · ipureintro; trivial
 
+
+open Iris.ProofMode in
+/-- **The grant handler's route to the registered `send`** (#81 (b), 2026-12-05): the reply's fields read-only, its
+header frozen, its hidden cells in protobuf's invariant with no unknown fields (`v3rpc.leaseGrantOut`'s, D11g). -/
+theorem leaseGrantRespSend_of_cells (r h : Loc) (cid mid rv t ld id ttl : w64) (e : GoString) (hn : r ≠ null) :
+    (structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" r ↦□ h ∗ hdrRoC h ⟨cid, mid, rv, t, ld, []⟩ ∗
+      structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" r ↦□ id ∗
+      structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" r ↦□ ttl ∗
+      structFieldRef etcdserverpb.LeaseGrantResponse go!"Error" r ↦□ e ∗
+      pbMsg etcdserverpb.LeaseGrantResponse r [] : IProp GF) ⊢
+      leaseGrantRespSend r ⟨⟨cid, mid, rv, t, ld⟩, id, ttl, e⟩ := by
+  iintro ⟨#HH, #Hh, #HI, #HT, #HE, #Hp⟩
+  unfold leaseGrantRespSend
+  iexists (⟨some ⟨cid, mid, rv, t, ld, []⟩, id, ttl, e, []⟩ : LeaseGrantRespC)
+  isplitl
+  · unfold leaseGrantRespRoC leaseGrantRespSubs
+    isplitr
+    · ipureintro; exact hn
+    isplitl
+    · iexists h
+      iframe HH HI HT HE
+      simp only [optHdr]
+      iexact Hh
+    iframe Hp
+    ipureintro; exact ufWire_nil _
+  · ipureintro; exact ⟨rfl, rfl⟩
+
 end defs
 
 /-! ### `LeaseTimeToLiveResponse` (its header, `ID`, `TTL`, `GrantedTTL`; `Keys` not in the model) -/
-
-/-- **A `*pb.LeaseTimeToLiveResponse`'s model, read off its content** (the keys are not modelled, as the old
-model: `InvLeaseRead.lean`'s header). -/
-def leaseTTLRespToM (c : LeaseTTLRespC) : LeaseTTLRespM := ⟨optHdrM c.header, c.id, c.ttl, c.grantedTtl⟩
 
 /-- **The encodings of a `*pb.LeaseTimeToLiveResponse` holding `m`** (heap-free). -/
 def leaseTTLRespRepEnc : LeaseTTLRespM → List w8 → Prop :=
@@ -232,7 +257,7 @@ theorem leaseTTLRespMsgU_msg (l : Loc) (m : LeaseTTLRespM) :
   simp only [leaseTTLRespToM]
   isplitr
   · ipureintro; exact Hn
-  iexists ph, ks, ss, c.keys
+  iexists ph, ks, ss
   isplitr
   · iexact H1
   isplitr
@@ -257,7 +282,7 @@ theorem leaseTTLRespMsgU_of_lit (hfz : leaseTTLRespFreezeLaw (GF := GF)) (l : Lo
     (v : etcdserverpb.LeaseTimeToLiveResponse) (h : HdrC) (ss : List GoSlice) (ks : List (List w8))
     (ds du : DFrac) (uf : List w8) (hu : ufWire leaseTTLRespSchema uf) :
     l ↦ v ∗ optHdr v.Header' (some h) ∗ v.Keys' ↦*{ds} ss ∗ keysFz ss ks ∗ v.unknownFields' ↦*{du} uf ⊢
-      |={⊤}=> leaseTTLRespMsgU (GF := GF) l ⟨hdrMOfC h, v.ID', v.TTL', v.GrantedTTL'⟩ := by
+      |={⊤}=> leaseTTLRespMsgU (GF := GF) l ⟨hdrMOfC h, v.ID', v.TTL', v.GrantedTTL', ks⟩ := by
   have hfz' : leaseTTLRespOwnC l ⟨some h, v.ID', v.TTL', v.GrantedTTL', ks, uf⟩ ⊢
       |={⊤}=> leaseTTLRespRoC (GF := GF) l ⟨some h, v.ID', v.TTL', v.GrantedTTL', ks, uf⟩ := hfz l _
   iintro H
@@ -327,6 +352,15 @@ theorem pbLeaseTimeToLiveResponseU_codecAt (hfz : leaseTTLRespFreezeLaw (GF := G
       iframe Hr
       ipureintro; exact ⟨rfl, hs⟩
     · ipureintro; trivial
+
+
+/-- **The TimeToLive handler's route to the registered `send`** (#81 (b), 2026-12-05): `leaseTTLRespMsgU_of_lit` at
+#37's freeze law (`leaseTTLRespOwnC_freeze`, landed). -/
+theorem leaseTTLRespSend_of_lit (l : Loc) (v : etcdserverpb.LeaseTimeToLiveResponse) (h : HdrC)
+    (ss : List GoSlice) (ks : List (List w8)) (ds du : DFrac) (uf : List w8) (hu : ufWire leaseTTLRespSchema uf) :
+    l ↦ v ∗ optHdr v.Header' (some h) ∗ v.Keys' ↦*{ds} ss ∗ keysFz ss ks ∗ v.unknownFields' ↦*{du} uf ⊢
+      |={⊤}=> leaseTTLRespSend (GF := GF) l ⟨hdrMOfC h, v.ID', v.TTL', v.GrantedTTL', ks⟩ :=
+  leaseTTLRespMsgU_of_lit (fun l c => leaseTTLRespOwnC_freeze l c ⊤) l v h ss ks ds du uf hu
 
 end defs
 
