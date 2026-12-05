@@ -188,7 +188,7 @@ theorem bootstrap.wp_proof
   iunfold bootFs.memberDir at Hmd
   icases Hmd with ⟨Hwp, Hdf⟩
   -- `bootstrapSnapshot(cfg)`
-  have hSnapT := hSnap cfg true (fun _ => Hfits) Hlen
+  have hSnapT := hSnap cfg true default (fun _ _ => iprop(True)) (fun _ => iprop(True)) (fun _ => Hfits) Hlen
   simp only [↓reduceIte] at hSnapT
   -- (AR-10 graceful rows, 2026-12-03) with the data directory's leftover (`bootFs.dataLeft`), lent: the two
   -- directories come back as a restart takes them (`srvRestartDirs`, `bootOk`'s `HrDirs`)
