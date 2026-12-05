@@ -5,6 +5,24 @@ Agent B4R-1 of etcd-grove-03. Branch `etcd-crash-b4r/2026-12-04` (off `etcd-cras
 `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`. Read with `etcd-crash-b4.md` (§3.4, F2)
 and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
+## START HERE (agent B4R-4, 2026-12-05; B4R-3's below)
+
+- **Full build green** (41a2468163, fk-lean1, 68811 jobs). `tcb-report --check`, `tier-check --check`: both exit 0, unchanged (331 axioms, 0 sorries, 74 opaques; tier: 204 known violations, none new).
+- **N1 step 1, WIP, NOT BUILT** (next commit after this note): `os.OpenFile.specCreateS`/`specCreateSnc`
+  (`Spec/os/OpenFileS.lean`) generalized in place: the caller's fraction `q : Qp` became `qo : Option Qp`, with `crOwn`
+  (`none`: only `osLogLb h.next`), `crSplit` (`none`: `r = 1` and `b` already a file), `crOutO` (`none`: outcome `none`).
+  Why: N1 puts the whole `db` claim in `Open.specC`'s update, so bbolt's `os.OpenFile` call has no fraction outside; the
+  old spec needed `q > 0` outside (for `osNames_next`'s log bound before the first step, and for the retry after a
+  create returned `EINTR`, which reopens the file it made). With `b` already a file no create happens, so the retry path
+  is dead and the bound is read off the update before the call. Proof (`Proof/os/OpenFileS.lean`): `cases qo`; `some`
+  is the old proof; `none` is new, `wp_noneCreateSnc` and `wp_noneNECreateS` (copies of the loop with the create
+  branch refuted by `hi0`). Callers pass `(some (1 : Qp).half)`: walfs `SegLogOps`, `DirSwap`, bboltfs `Open`, bbolt
+  `Open` (`openFileDb_shared`), wal `CreateSeg`. Proved specs only; no trusted, Ext or Perennial file touched.
+- **Next:** build `Proof.os.OpenFileS` and the five callers (likely fixes: `dsimp only [crOwn, crOutO, crSplit]` where a
+  caller's framing does not see through the abbrevs; the `none` proofs' `iframe`/emp steps); then bbolt `Open.specC`
+  with `osNames j {b} 1 h` inside its AU (peek for `osLogLb` before `OpenFile`, pass `qo := none`), `kvGlue_OpenC`,
+  `newFileM`'s crash arm (§R3').
+
 ## START HERE (agent B4R-3, 2026-12-05; earlier START HERE: git show 2f422eb7fc:notes/etcd-crash-b4r.md)
 
 - **Done, green (fk-lean1 targeted builds):** `etcd-crash-b4/2026-12-04` (766d0a6a91) merged (8d2fca7c4c; CrashImageK
