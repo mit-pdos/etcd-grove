@@ -161,13 +161,17 @@ def adminAdmitted (M : auth.AuthMode) : Prop := M.isOn = false
 theorem adminAdmitted_on (γa : auth.AuthNames) : ¬ adminAdmitted (.on γa) := by
   simp [adminAdmitted, auth.AuthMode.isOn]
 
-/-- An auth-store method taking a request `r` and returning `(resp, err)` with `resp` of type
+/-- An auth-store method taking a request `r` that holds what `Is r` says of it (read-only:
+the apply package's request model, so `r` not nil) and returning `(resp, err)` with `resp` of type
 `T`: a `csContract` (a write under the batch lock, or none), with the write right `RW` of the
 rest buckets it writes (D22, 2026-10-23: the backend over every bucket), given back; admitted in
-the mode `M` only (`adminAdmitted`, E2i). -/
-def authReqContract (ai : GoInterfaceOk) (m : GoString) (T : Type) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RW : IProp GF) (M : auth.AuthMode) : IProp GF :=
+the mode `M` only (`adminAdmitted`, E2i). (#89 step 1b, 2026-12-04;
+`notes/axiom-review/newauthstore-nofit.md`: until then the request was any `r : Loc`, false of
+the Go code, which dereferences it: `UserDelete(nil)`, `UserGrantRole(nil)`, ... panic; `Is` is
+`True` only for `UserList`/`RoleList`, which do not read it.) -/
+def authReqContract (ai : GoInterfaceOk) (m : GoString) (T : Type) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RW : IProp GF) (Is : Loc → IProp GF) (M : auth.AuthMode) : IProp GF :=
   iprop(□ (∀ (r : Loc) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-    {{ ⌜adminAdmitted M⌝ ∗ csContractA (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RW }} (App (Val #(methods ai.ty m ai.v)) (Val #r))
+    {{ ⌜adminAdmitted M⌝ ∗ Is r ∗ csContractA (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RW }} (App (Val #(methods ai.ty m ai.v)) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ bkRT B ∗ BT B ∗
         respHdrOk T resp ∗ applyErrIs err ∗ RW }}))
 
@@ -234,6 +238,15 @@ take and give back the right to write the auth buckets (the real store's, `∃ r
 r`: its writes change the backend's tracked buckets); the server's environment has none (`AEnv.RW
 = False`), its workload admitting no auth request.
 
+**Its requests** (#89 step 1b, 2026-12-04; `notes/axiom-review/newauthstore-nofit.md`): each
+admin request clause takes the request read-only (the apply package's request model, as the
+decoded `InternalRaftRequest` holds it, so not nil), and `UserGrantRole`'s a valid-UTF-8 role
+(the decoded request's, `irrUtf8`; as the mode `on`'s `AdminReq.nameOk`): `UserGrantRole` appends
+it to the user's `Roles`, a proto3 `string`, which `UnsafePutUser`'s `Marshal` refuses otherwise
+(`lg.Panic`; `nonissues/etcd-auth-putuser-invalid-utf8-role.md`). Every role a user record holds
+came through such a grant, so the other writers of user records (`UserChangePassword`,
+`UserRevokeRole`, `RoleDelete`) need nothing more.
+
 **`IsAdminPermitted(nil)`** (the last clause; the auth plan's S3, 2026-10-23): the API layer's
 admin guards pass `AuthInfoFromCtx`'s answer, `nil` for a request without a token, and the real
 method answers it (`ErrUserEmpty` with auth enabled: `adminVerdict M none err`). A clause of its
@@ -275,18 +288,27 @@ def isAuthStore (st : GoInterface) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) 
           respHdrOk etcdserverpb.AuthenticateResponse resp ∗ applyErrIs err ∗ RW }}) ∗
     authReqContractN ai go!"UserAdd" etcdserverpb.AuthUserAddResponse Pk f BT RW
       (fun r n => iprop(∃ nob : Bool, auth.userAddReqIs r n nob)) M ∗
-    authReqContract ai go!"UserDelete" etcdserverpb.AuthUserDeleteResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserChangePassword" etcdserverpb.AuthUserChangePasswordResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserGrantRole" etcdserverpb.AuthUserGrantRoleResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserGet" etcdserverpb.AuthUserGetResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserRevokeRole" etcdserverpb.AuthUserRevokeRoleResponse Pk f BT RW M ∗
+    authReqContract ai go!"UserDelete" etcdserverpb.AuthUserDeleteResponse Pk f BT RW
+      (fun r => iprop(∃ n : GoString, authUserDeleteIs r n)) M ∗
+    authReqContract ai go!"UserChangePassword" etcdserverpb.AuthUserChangePasswordResponse Pk f BT RW
+      (fun r => iprop(∃ m : ChangePasswordModel, authUserChangePasswordIs r m)) M ∗
+    authReqContract ai go!"UserGrantRole" etcdserverpb.AuthUserGrantRoleResponse Pk f BT RW
+      (fun r => iprop(∃ ur : GoString × GoString, authUserGrantRoleIs r ur ∗ ⌜utf8Valid ur.2⌝)) M ∗
+    authReqContract ai go!"UserGet" etcdserverpb.AuthUserGetResponse Pk f BT RW
+      (fun r => iprop(∃ n : GoString, authUserGetIs r n)) M ∗
+    authReqContract ai go!"UserRevokeRole" etcdserverpb.AuthUserRevokeRoleResponse Pk f BT RW
+      (fun r => iprop(∃ nr : GoString × GoString, authUserRevokeRoleIs r nr)) M ∗
     authReqContractN ai go!"RoleAdd" etcdserverpb.AuthRoleAddResponse Pk f BT RW authRoleAddIs M ∗
-    authReqContract ai go!"RoleGrantPermission" etcdserverpb.AuthRoleGrantPermissionResponse Pk f BT RW M ∗
-    authReqContract ai go!"RoleGet" etcdserverpb.AuthRoleGetResponse Pk f BT RW M ∗
-    authReqContract ai go!"RoleRevokePermission" etcdserverpb.AuthRoleRevokePermissionResponse Pk f BT RW M ∗
-    authReqContract ai go!"RoleDelete" etcdserverpb.AuthRoleDeleteResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserList" etcdserverpb.AuthUserListResponse Pk f BT RW M ∗
-    authReqContract ai go!"RoleList" etcdserverpb.AuthRoleListResponse Pk f BT RW M ∗
+    authReqContract ai go!"RoleGrantPermission" etcdserverpb.AuthRoleGrantPermissionResponse Pk f BT RW
+      (fun r => iprop(∃ nw : GoString × Option auth.PermW, authRoleGrantPermissionIs r nw)) M ∗
+    authReqContract ai go!"RoleGet" etcdserverpb.AuthRoleGetResponse Pk f BT RW
+      (fun r => iprop(∃ n : GoString, authRoleGetIs r n)) M ∗
+    authReqContract ai go!"RoleRevokePermission" etcdserverpb.AuthRoleRevokePermissionResponse Pk f BT RW
+      (fun r => iprop(∃ rke : GoString × GoString × GoString, authRoleRevokePermissionIs r rke)) M ∗
+    authReqContract ai go!"RoleDelete" etcdserverpb.AuthRoleDeleteResponse Pk f BT RW
+      (fun r => iprop(∃ n : GoString, authRoleDeleteIs r n)) M ∗
+    authReqContract ai go!"UserList" etcdserverpb.AuthUserListResponse Pk f BT RW (fun _ => iprop(True)) M ∗
+    authReqContract ai go!"RoleList" etcdserverpb.AuthRoleListResponse Pk f BT RW (fun _ => iprop(True)) M ∗
     □ ({{ RD }} (App (Val #(methods ai.ty go!"IsAdminPermitted" ai.v)) (Val #(null : Loc)))
       {{ (err : GoInterface), RET #err; RD ∗ applyErrIs err ∗
           ⌜M.isOn = false → err = GoInterface.nil⌝ ∗ auth.adminVerdict M none err }}))
