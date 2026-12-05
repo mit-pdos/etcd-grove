@@ -202,7 +202,37 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE for the next session (point 3; branch `b4r-r4/2026-12-05`; Q4 signed off, #50 7436969112: `bootOkRK` may
+**START HERE (2026-12-05, R2 session; branch `b4r-r4/2026-12-05`; decisions etcd-grove-03 #50 7440349588).**
+- **Done (ledger "R2: the retired disjunct …"):** `srvLive γr`/`srvRetired γr` (`InvCrashImage.lean`, a `Bool`
+  `dghostVar`: whole at `false` / discarded `true`; `srvLive_retired`, `srvLive_retire`, `srvLive_alloc`); `srvICF γ ρo γr D0 S
+  := srvRetired γr ∨ □ bkImgAny S ∗ ⌜floor⌝`; `srvKBWF γ ρo γm γf γr D0 Dl Dn := (srvRetired γr ∨ bkPayload Dl Dn ∗ ⌜floors⌝)
+  ∗ counters`; `srvKBWF_step` re-proved; `srvKBWF_notRetired` (replaces `srvKBWF_srvKBW`: `srvKBWF … ∗ srvLive γr ⊢ srvKBW …
+  ∗ srvLive γr`), `srvKBWF_regen`, `srvICF_img`; `Timeless`: `mvccImage_timeless` (mvcc's API, a new instance),
+  `bkImgAny_timeless`, `srvKBWF_timeless`. `SrvRowsB` gains `γr γr1` (old/snapshot backend generations); the rows' payload is a
+  family `KB : GName → Data → Data → IProp`; `srvBkRowT`'s `.settled/.open0/.stopped` hold `srvLive B.γr ∗ srvLive B.γr1`,
+  `.renamed/.open1` `srvLive B.γr1`; the `srvBkRow_*` laws return them. `srvBkRow_renameStep` (`KBStep.lean`): the stopped
+  row's tokens, the take's file and payload (`cmtKc_take`), the snapshot file settled with `B.Ds`'s certificate, `db`'s
+  renamed claim `⊢ |={E}=>` the `.renamed j` row and `srvRetired B.γr`. Why two generations: the rename retires the old
+  backend, so the snapshot backend's payload (read at `.open1`'s crash) needs a live name of its own.
+- **For worker-b57933be:** `CrashImageKRFHolds.lean` breaks further (new outputs of `srvBkRow_*`, `KB` a family,
+  `srvKBWF_srvKBW` gone): the read at `:316` uses `srvKBWF_notRetired` with the row's `srvLive`; the next generation's
+  `.settled` rows need `srvLive` of fresh `γr γr1` (`srvLive_alloc`).
+- **Next, STOPPED on a design question (the settled snapshot file across `os.Rename`):** `os.Rename.spec` takes `fileAtQ src c1
+  D` (`nameAtFQ ∗ bbolt.fileHoldsM i D`), and its proof (`Proof/os/Rename.lean`) only frames the file part (`Hf`); its one
+  user is `OpenSnapshotBackend`. So the spec generalizes cheaply over the framed file predicate (`fileAtQF src c1 F`,
+  `fileAtIF dst c2 is F`, `F := fileHoldsM · D` giving today's). But the `.renamed j` row needs the settled file
+  `fileHoldsMDurC B.is B.Ds` (exclusive: `osMeta`/`osBytes` at `1`) *at the rename's commit*, and `renStep`'s update sees only
+  the names' fractions. Candidates: (a) `renStep`'s update also receives `F is` and returns `F' is` (the spec frames `F` into
+  the AU: code then gets back whatever the update leaves, e.g. `emp`, and the crash-mode open of the snapshot backend borrows
+  the file from the row at `renamed → open1`); (b) code hands the file into the `renStep` closure before the call (the
+  closure must then identify the captured inode with the `is` it is given: it holds no fraction of `src`'s claim, `s1 = none`,
+  so it cannot); (c) the row takes the snapshot file before the rename (a `.stopped` field), crash-read by dropping it. (a)
+  looks right; for 03.
+- Then: `metaIdxOf B.Dn = c` from the caller's `View` (`RecoverSnapshotBackend.spec`'s `View m ∗ ⌜m.1 = c⌝`, the caller's
+  choice: pick the old backend's meta view at `B.Dn`), `metaIdxOf B.Ds = j` (`metaIdxOf_encMeta`), the `renamed → open1` step,
+  the lent `renStep` instance, then `.kept`/`.recover` over `srvFilesLent`.
+
+**Earlier START HERE (point 3; branch `b4r-r4/2026-12-05`; Q4 signed off, #50 7436969112: `bootOkRK` may
 be built on).** Do not edit `dist/crash/CrashImageKRF.lean` (worker-b57933be assembles `srvKeepRF_crash_law_holds` on
 `b4r-item5/2026-12-05`); keep `srvBkRowT/P .settled` and the WAL arms stable. **Landing condition (03, #50
 7436436528): the `.recover` rows' `False`/`True` placeholders (`.stopped`, `.renamed j`, `.open1 j`) must be filled

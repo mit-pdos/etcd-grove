@@ -17667,3 +17667,11 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `srvLive` (`srvBkRow_open0`/`_stopped` give `srvLive B.γr` for the payload `KB B.γr`; `_open1` and `_renamed` give
   `srvLive B.γr1` for `KB B.γr1`); the new outputs of `srvBkRow_*` are to be destructured; the next generation's rows need
   `srvLive` of fresh `γr γr1` (`srvLive_alloc`, under the law's update) in `.settled`.
+- **Build and reach (at this entry's commit).** Full VM build: the one failure is `CrashImageKRFHolds.lean` (worker-b57933be's;
+  lines 152, 153, 227, 228, 280, 316, 328, 329: the rows' new outputs, `KB` a family, `srvKBWF_srvKBW` gone; nothing imports
+  it). `tcb-report --check`: matches (316 axioms, 0 `sorry`s, 62 opaques); tier ok (202); bounds ok (384). Fresh scan, all
+  10189 roots, `nomention srvICF srvKBWF srvBkRowT srvBkRowP srvRowsT srvRowsP SrvRowsB srvLive srvRetired bkRenRow
+  srvKeepRF`: no axiom mentions any of them (either polarity). `mvccImage_timeless` adds an instance and changes no statement.
+- **Stopped (for 03): the settled snapshot file into the `.renamed` row at the rename's commit.** See
+  `notes/etcd-crash-b4r-r4.md` START HERE: `os.Rename.spec` (one user) generalizes over the framed file predicate, but
+  `renStep`'s update sees only the names' fractions; proposed (a): the update also receives the file `F is` and returns `F' is`.
