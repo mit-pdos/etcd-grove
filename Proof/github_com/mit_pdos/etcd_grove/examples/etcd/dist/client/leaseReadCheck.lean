@@ -57,7 +57,7 @@ theorem leaseReadCheck.wp_proof
     (wp_TTL_dist : Client_LeaseTimeToLive_dist.spec (GF := GF) (hG := hG))
     (wp_Close : EtcdGrove.Client.Close.spec (GF := GF) (hG := hG)) :
     leaseReadCheck.spec (GF := GF) (hG := hG) := by
-  intro π Γ addr hV Htb hAs
+  intro π Γ addr hV Htb hAs hauth
   wp_start as ⟨Hlt, #Hm⟩
   iunfold leaseMember at Hm
   icases Hm with ⟨%Hok, %mid, #Haddr, #Hslot⟩
@@ -97,7 +97,7 @@ theorem leaseReadCheck.wp_proof
   icases Hlc' with ⟨-, -, #Hlf, -⟩
   (try wp_auto)
   -- `leaseList(cli)`: the IDs have no duplicate
-  wp_apply (wp_leaseList cl addr (Classical.choice hV) Γ mid hAs) $$ [$Hlt] as %lsr %lerr ⟨Hlt, Hls⟩
+  wp_apply (wp_leaseList cl addr (Classical.choice hV) Γ mid hAs hauth) $$ [$Hlt] as %lsr %lerr ⟨Hlt, Hls⟩
   · iframe #
   icases Hls with (⟨%Hlerr, %ids, %sl, #Hslf, Hsl, %Hnd⟩ | %Hlfail)
   rotate_left
@@ -188,7 +188,7 @@ theorem leaseReadCheck.wp_proof
       as %tctx %tcd %tcancel ⟨#Htcancel, #Htctx, #Htce, -⟩
     (try wp_auto)
     -- `cli.Lease.TimeToLive(tctx, leaseReadID)`: the reply's ID is `7`
-    wp_apply (wp_TTL_dist cl lp addr (Classical.choice hV) Γ mid tctx tcd (W64 7)) $$ [$Hlt]
+    wp_apply (wp_TTL_dist cl lp addr (Classical.choice hV) Γ mid tctx tcd (W64 7) hauth) $$ [$Hlt]
       as %tr %terr ⟨Hlt, Htl⟩
     · iframe #
     -- `tcancel()`

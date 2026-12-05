@@ -551,12 +551,13 @@ def backendBootRes (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp
   iprop(Backend.envOk ∗
     ⌜sint.Z cfg.QuotaBackendBytes' ≤ 8 * 1024 * 1024 * 1024 ∧ cfg.MemoryMlock' = false⌝)
 
-/-- **Slot (3c):** the lessor's configuration against the environment's lease mode: without lease
-expiry in the environment, 3c's trusted deployment premise `Lease.leasesOutliveRun` (W0's K2; "from
-3c", item 6; integration I4). The server's `LessorConfig` leaves the revoke rate `0` (3c's
-`0 ≤ leaseRevokeRate`). -/
+/-- **Slot (3c):** the lessor's configuration against the environment's lease mode: the environment
+expires leases (W0's `EnvCfg.leaseExpiry = true`), as the lessor does in every configuration (3c's
+`NewLessor`). The server's `LessorConfig` leaves the revoke rate `0` (3c's `0 ≤ leaseRevokeRate`).
+(Until 2026-12-04 the mode without expiry was allowed under 3c's opaque deployment premise
+`Lease.leasesOutliveRun`, W0's K2: retired by #89, `notes/specs-only/ledger.md`.) -/
 def leaseBootRes (_cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ecfg : EnvCfg) :
-    IProp GF := iprop(⌜ecfg.leaseExpiry = false → Lease.leasesOutliveRun⌝)
+    IProp GF := iprop(⌜ecfg.leaseExpiry = true⌝)
 
 /-- **Slot (3d):** the token provider's configuration: the simple provider, or 3d's `jwtTokOk` of
 the JWT options ("from 3d", item 11; integration I4: it takes the cluster). -/
@@ -584,8 +585,7 @@ def backendBootRes_intro.spec : Prop := ∀ cfg : go_etcd_io.etcd.server.v3.conf
   sint.Z cfg.QuotaBackendBytes' ≤ 8 * 1024 * 1024 * 1024 → cfg.MemoryMlock' = false →
   backendEnvOk (GF := GF) ⊢ backendBootRes cfg
 
-/-- The lessor: leases may expire in the environment (the mode without expiry needs 3c's
-deployment premise: `batch-2e.md` Q6). -/
+/-- The lessor: leases may expire in the environment (the only mode a real lessor realizes). -/
 def leaseBootRes_intro.spec : Prop := ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (ecfg : EnvCfg), ecfg.leaseExpiry = true → ⊢ leaseBootRes (GF := GF) cfg ecfg
 

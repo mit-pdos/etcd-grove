@@ -695,7 +695,7 @@ theorem mvcc.NewStore.wp_proofR
       iframe Hauth Hiw Hc1 Hwv1 HcurA Hlrd HY Hrtk
       iframe #
       ipureintro
-      exact ⟨by omega, by simp⟩
+      exact ⟨by omega, by simp, mvcc.LogShape.init hR.1⟩
     -- the batch lock's resource at `L'`, its registration pending
     ihave HviewW := mvcc.bucketViewL_image γ d hkγ _ _ hlb r ents hcut hoff hcge $$ [HviewW]
     · iframe HviewW Hclbc Hcert
@@ -710,7 +710,7 @@ theorem mvcc.NewStore.wp_proofR
       iunfold mvcc.writerKey
       iframe Hwk Hwv2 HviewW Hcres HwPin
       iframe #
-      ipureintro; simp
+      ipureintro; exact ⟨by simp, mvcc.LogShape.init hR.1⟩
     ihave Hrg : mvcc.kbRegRight (GF := GF) γ.kb $$ [Hrg]
     · rw [hγk]; iexact Hrg
     imod mvcc.writerReg_allocP «$r0_ptr» γ ⊤ $$ [Hrg HW] with #HrgI

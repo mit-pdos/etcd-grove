@@ -51,6 +51,121 @@ def leaseClientAt [π : NetProtoGS] (cl lp : Loc) (ep : GoString)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty) #lp : GoInterface) ∗
     etcdAddrAt (Gg := hG.goose_globalGS) ep Γ mid)
 
+instance leaseClientAt_persistent' [π : NetProtoGS] (cl lp : Loc) (ep : GoString) (V : WEnv GF)
+    (Γ : DistView) (mid : w64) : Persistent (leaseClientAt cl lp ep V Γ mid) := by
+  unfold leaseClientAt; infer_instance
+
+/-! ### The client's calls of the lease methods (#84 part 2, group L, 2026-12-04; `notes/p2-L.md`) -/
+
+/-- The `*lessor` `lp` of a lease client reads a remote over a connection to `ep`. -/
+theorem lessorRemote_of_leaseClientAt [π : NetProtoGS] (cl lp : Loc) (ep : GoString) (V : WEnv GF)
+    (Γ : DistView) (mid : w64) :
+    leaseClientAt cl lp ep V Γ mid ⊢ ∃ conn, lessorRemoteAtC lp conn [ep] := by
+  iintro #H
+  iunfold leaseClientAt at H
+  icases H with ⟨#Hcl, -, #Hlf, -⟩
+  iunfold isNewClient at Hcl
+  icases Hcl with ⟨-, -, -, -, ⟨%lp', #Hlf', #Hls⟩, -⟩
+  ihave %Hag := typedPointsto_agree_wand _ _ _ _ _ $$ Hlf Hlf'
+  have hlp : lp' = lp := by
+    have h := ((interface_mkOk_inj _ _ _ _).1 Hag).2
+    exact (go.intoVal_inj h).symm
+  subst hlp
+  iunfold lessorAt at Hls
+  icases Hls with ⟨%dc, %γd, %sc, %scd, %lg, %d, %γr, -, -, -, -, -, -, -, #Hrem, -, -⟩
+  iapply (lessorRemoteAt_conn lp' [ep]).1 $$ Hrem
+
+/-- A plain spec registered as an unary entry of the table `ep` serves is a registration of it. -/
+theorem leaseReg_of_leaseClientAt {Req Rep : ProtoMsg GF} [π : NetProtoGS] (cl lp : Loc) (ep : GoString)
+    (V : WEnv GF) (Γ : DistView) (mid : w64) (name : GoString) (S : GrpcSpec Req Rep)
+    (h : etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid name =
+      some (.unary ⟨Req.wire, Rep.wire, GrpcSpec.md S, false⟩)) :
+    leaseClientAt cl lp ep V Γ mid ⊢ isGrpcRpcMd ep name (GrpcSpec.md S) := by
+  iintro #H
+  iunfold leaseClientAt at H
+  icases H with ⟨-, -, -, #Ha⟩
+  iunfold etcdAddrAt at Ha
+  icases Ha with ⟨%σ, #Ha⟩
+  iapply (isGrpcRpcMd_of_addr (σ := σ) ep name _ (GrpcSpec.md S) false h) $$ Ha
+
+theorem etcdSvc_leaseGrant_mono (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
+    (hlm : Γ.kv.lm = .mono) :
+    etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseGrant" =
+      some (.unary ⟨(pbLeaseGrantRequest (GF := GF)).wire, (pbLeaseGrantResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+          (etcdLeaseGrantSpecV (Gg := hG.goose_globalGS) (Γ.ls mid)), false⟩) := by
+  apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inl rfl))
+  unfold etcdLeaseSvc
+  rw [if_pos rfl, hlm]
+  rfl
+
+theorem etcdSvc_leaseGrant_live (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
+    (hlm : Γ.kv.lm = .revocable) :
+    etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseGrant" =
+      some (.unary ⟨(pbLeaseGrantRequest (GF := GF)).wire, (pbLeaseGrantResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+          (etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid)), false⟩) := by
+  apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inl rfl))
+  unfold etcdLeaseSvc
+  rw [if_pos rfl, hlm]
+  rfl
+
+theorem etcdSvc_leaseLeases_mono (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
+    (hlm : Γ.kv.lm = .mono) :
+    etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseLeases" =
+      some (.unary ⟨(pbLeaseLeasesRequest (GF := GF)).wire, (pbLeaseLeasesResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+          (etcdLeaseLeasesSpecW (Γ.ls mid)), false⟩) := by
+  apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inr (Or.inl rfl)))
+  unfold etcdLeaseSvc
+  rw [if_neg (by decide), if_pos rfl, hlm]
+  rfl
+
+/-- (#84 part 2 T2) In mode `none` the `LeaseLeases` entry is `etcdLeaseLeasesSpecAnyW`. -/
+theorem etcdSvc_leaseLeases_none (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
+    (hlm : Γ.kv.lm = .none) :
+    etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseLeases" =
+      some (.unary ⟨(pbLeaseLeasesRequest (GF := GF)).wire, (pbLeaseLeasesResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+          (etcdLeaseLeasesSpecAnyW (GF := GF)), false⟩) := by
+  apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inr (Or.inl rfl)))
+  unfold etcdLeaseSvc
+  rw [if_neg (by decide), if_pos rfl, hlm]
+  rfl
+
+theorem etcdSvc_leaseLeases_live (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
+    (hlm : Γ.kv.lm = .revocable) :
+    etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseLeases" =
+      some (.unary ⟨(pbLeaseLeasesRequest (GF := GF)).wire, (pbLeaseLeasesResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
+          (etcdLeaseLeasesSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid)), false⟩) := by
+  apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inr (Or.inl rfl)))
+  unfold etcdLeaseSvc
+  rw [if_neg (by decide), if_pos rfl, hlm]
+  rfl
+
+theorem etcdSvc_leaseTTL (Γ : DistView) (mid : w64) (hauth : Γ.auth = false) :
+    etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseTimeToLive" =
+      some (.unary ⟨(pbLeaseTimeToLiveRequest (GF := GF)).wire,
+        (pbLeaseTimeToLiveResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse)
+          (etcdLeaseTTLSpecV (GF := GF)), false⟩) := by
+  apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inr (Or.inr rfl)))
+  unfold etcdLeaseSvc
+  rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
+  rfl
+
+/-- The context's outgoing metadata, from `ctxOk`. -/
+theorem outMD_of_ctxOk (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
+    ctxOk ci cd ⊢ ∃ om, metadata.outMD ci om := by
+  iintro #H
+  iunfold ctxOk at H
+  icases H with ⟨-, #Ho⟩
+  iunfold metadata.outgoingCtxOkC at Ho
+  icases Ho with ⟨%om, #Ho⟩
+  iexists om
+  iexact Ho
+
 end lease
 
 end view

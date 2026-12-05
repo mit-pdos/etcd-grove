@@ -8,6 +8,56 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: three nullary or workload `Prop`s of the spec plan converge to #89's forms: `Grpc.msgsFit`, `Lease.leasesOutliveRun`, `Auth.recordsFit`'s value bound (#89, its plan's F-a; #89 lead, helper specplan)
+
+- **Spec.** `SpecPlan/Spec/google_golang_org/grpc/Api.lean` (`opaque msgsFit`, taken by `start.spec`/`startHTTP.spec`,
+  the right to `Server.Serve`, and by `NewClient.spec`; carried by `ApiClient`'s `cfgOk`/`clientPre` to `Client.dial`);
+  `SpecPlan/Spec/go_etcd_io/etcd/server/v3/lease/Api.lean` (`opaque leasesOutliveRun`, taken by `NewLessor.spec` at
+  its expiry mode `exp = false`; `etcdserver/ApiBoot.lean`'s `leaseBootRes` at `EnvCfg.leaseExpiry = false`);
+  `SpecPlan/Spec/go_etcd_io/etcd/server/v3/auth/Api.lean` (`opaque recordsFit a`, its value bound: each record's
+  `authpb` encoding within `Schema.putFits`, whose entry bound is bbolt's `bboltEntryMax`), with the schema's
+  `authBatchTx.UnsafePutUser`/`UnsafePutRole` premise and `txWr`'s put premise `putFits`.
+- **Defect.** Issue #89 (Upamanyu): a top-level statement takes no argument-free opaque `Prop`; each one is proved,
+  replaced by a plain checkable condition, or narrowed to a per-function axiom over a real, argument-carrying fact.
+  The spec plan, which `Spec/` converges to, still had two such premises (`msgsFit`, `leasesOutliveRun`), and the
+  value-bound part of `recordsFit`, which the real proofs show is not needed.
+- **Evidence.** The #89 plan (`/shared/tmp/zeldovich-coordinator/issue89/PLAN.md`, §2, §4, §6), approved with its six
+  answers (#89 7420568193). For `recordsFit`'s value bound, the #89 step 1 finding: no real proof used `authRecordsFit`;
+  the real backend's `batchTx.unsafePut` returns only for an entry within `bboltEntryMax` (bbolt's fork refuses a
+  larger one since 3f8520bd, and the backend `lg.Fatal`s), so a record over it is an exit
+  (`nonissues/etcd-auth-record-too-large-fatal.md`), and the opaque was deleted (branch `i89-authfit`;
+  `notes/axiom-review/newauthstore-nofit.md`). The real `schema.authBatchTx.UnsafePutUser.spec` has no size premise.
+- **Change (done).**
+  - `recordsFit a`: keeps the name bound (now `Schema.keyFits`: non-empty, at most `MaxKeySize`) and the revision
+    bound; the encoding bound goes. `Schema.keyFits` is new (`putFits` = `keyFits` and the entry bound); `txWr`'s put
+    takes `keyFits k` (was `putFits k v`), and `UnsafePutUser`/`UnsafePutRole` take `keyFits (userName c)` (was
+    `∀ bs, encodes c bs → putFits name bs`). **Left open:** the backend's realization of `txWr`'s put (`SchemaTx`'s
+    `btWr` row, marked) needs SpecPlan's 4a puts (`batchTx.unsafePut`, `UnsafePut`, `UnsafeSeqPut`,
+    `batchTxBuffered.UnsafePut`/`UnsafeSeqPut`, all taking the entry bound as a premise) and 4c's `Bucket.Put` (the
+    bound a premise, `bboltEntryMax = 2^28`) restated as the real tree's: the fork's `Put` refuses an entry above
+    `maxEntrySize = 2^31 - 17`, the backend's put returns only within it. Until then that row is not provable from 4a.
+    Marshal's `Proto.Content.fits` of a record (under `2^48`) stays `UnsafePut{User,Role}`'s premise, the auth store's
+    sketch's to discharge (a stored record was accepted by bbolt; one admin request adds at most `--max-request-bytes`).
+  - `leasesOutliveRun`: deleted. Leases expire in every mode: `Lease.Cfg` loses its `expiry` field, `NewLessor.spec` its
+    `exp` and the premise `exp = false → leasesOutliveRun` (the run loop may send any lease it finds expired, at any
+    time, as Perennial's clock is arbitrary), `expiredCh_recv` its `c.expiry = true` gate, and `leaseBootRes cfg ecfg`
+    is `⌜ecfg.leaseExpiry = true⌝` (was `⌜ecfg.leaseExpiry = false → leasesOutliveRun⌝`): no etcd server realizes
+    W0's `EnvCfg.leaseExpiry = false` any more (its docstring says so). #89 §4's target; `Spec/` keeps
+    `lease.leasesNoExpiry` until that target lands.
+  - `msgsFit`: deleted (the minimal form; the rest is follow-up). A request's size is an argument-carrying premise of
+    the call that sends it: `⌜Content.fits c⌝` of the request's content in `attemptOk_call` (the invoker `Invoke`
+    runs) and `cliSend_send`. A reply's is each registered handler's bound: `unaryOut`'s reply carries
+    `Content.fits c` (was `depth c < depthMax`, which `fits` includes), `srvSend_send` takes `⌜Content.fits c⌝`, both
+    reached by `start`'s `regsOk`. A decoded request fits (`decOk_call`'s post, grpc's receive limit; was its depth).
+    `NewClient.spec`, `start.spec`, `startHTTP.spec` and `ApiClient`'s `cfgOk` lose `⌜msgsFit⌝`.
+  - **Follow-ups (msgsFit).** The client's realization of `AttemptTriple`/`RemoteCallTriple` and its stream sends
+    (watch, lease keep-alive) must discharge the request's `fits` from the caller's data: a `fits` (or KV-shape)
+    premise on the client's call specs' arguments. Each v3rpc handler's reply bound (`HandlerTriple`s, `unaryOut`'s
+    and `srvSend`'s `fits`) from the request's limits and the state it reads, with the KV-shape law owned by the KV
+    API (a cluster parameter "keys in `K`, values at most `V` bytes", an argument-carrying premise of each write's
+    spec that the drivers discharge): #89 §6, after #81 group S.
+- **Decision.** Upamanyu, #89 7420568193 (answer 6: correct the three through ledger entries); the `recordsFit`
+  simplification by the #89 lead (proof-internal: it removes a premise, adds none).
 
 ## 2026-12-05: `auth.NewAuthStore` still false after 1b: the auth buckets' contents free, the token provider only `≠ nil`, `HasRole`'s clause frameless (#89 step 1c; decided, coordinator-E #89 7437255471)
 
@@ -17558,3 +17608,58 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`MustReadMembersFromBackend`, `readMembersFromBackend`, `UnsafeReadMembers`, `mustParseMemberIDFromBytes`) translated
   with bodies and proved; the axiom retired. (Option (A), the tokens through `srvRestOwn`, not taken.)
 - **Decision.** OK: coordinator-E, #50 7433436655, 2026-12-05 (option (B)).
+
+## 2026-12-05 — mvcc's `mvccImage_commit.law`: the image of the batch lock's data at an `Unlock`, with `mvccRegd`, `mvccStLb` and `mvccStLb_state.law` (assignment (1), coordinator-E #50 7436522641; decided, etcd-grove-03 #50 7436683203, consumer 94365971 #50 7436706156)
+
+- **Spec.** New laws of mvcc's API (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`), the consumer's
+  entry being "the certificate law needs an image row in the batch lock and mvcc's `mvccImage_commit.law`" (branch
+  `b4r-r4/2026-12-05`, B4-R R4 point 4; its item (1)).
+- **Defect** (of the consumer's proposed text, `mvccW gx ∗ viewAtD γ P (sData P S) X ∗ dlsOwn γ X ⊢ ∃ σ u, □ mvccImage
+  S σ.log σ.crev u ∗ mvccStLb gx σ`). Not provable as written, for four reasons:
+  1. `mvccW gx = lateW gx` is unset (`dghostVar gx ½ none`) from `backend.New` until `NewStore`'s first `Unlock`
+     registers the store, and there is no image then: no store, no receipt;
+  2. the image is read by agreement with the registered store's backend names, so `gx` alone does not fix `γB`/`P`,
+     and `snapObs` needs a compacting store (`d.cm = true`);
+  3. the compaction revision and `u` are read off the compaction keys' values (`snapObs_writerRes`), which the premises
+     lacked;
+  4. an `MvccState` needs reachability, which lives only in the client's `mvccState`, out of reach of a wand with no
+     update.
+- **Evidence.** `InvStore.lean` `lateW`/`writerRes`; `Api/SnapFreeze.lean` `snapObs_writerRes`, `snapObs`,
+  `imageOk_of_snapObsOk` (whose only use of reachability is `reach_shape`, the log's shape, and `reach_logWf`, given
+  by `idxCert`); `Api/SnapLaws.lean` `mvccImage_stop.law_holds`.
+- **Change** (no axiom; mvcc's API gains laws, nothing restated):
+  ```
+  @[no_expose] def mvccRegd (bk : KBReal) : IProp GF      -- persistent: the store registered at bk.gx, its kb = some bk, bk.cm
+  @[no_expose] def mvccStLb (bk : KBReal) (L : Log) (c : Int) : IProp GF   -- persistent: the registered store's certificate of L at c
+  abbrev mvccRegd_open.law : Prop :=      -- the lock holder registers a pending store (`storeW_open`)
+    ∀ kv γ q bk Pk, isMvcc kv γ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ={⊤}=∗
+      mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗ □ mvccRegd bk
+  abbrev mvccImage_commit.law : Prop :=
+    ∀ (bk : KBReal) (S : backend.Data) (X : backend.VData),
+    □ mvccRegd bk ∗ mvccW bk.gx ∗ backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗
+      backend.dlsOwn bk.γB X ∗ backend.fkdOwn bk.γB (backend.fkVals S) ⊢
+    ∃ (L : Log) (c : Int) (u : Bool), □ mvccImage S L c u ∗ mvccStLb bk L c
+  abbrev mvccStLb_prefix.law : Prop :=
+    ∀ bk L c L' c', mvccStLb bk L c ∗ mvccStLb bk L' c' ⊢ ⌜L <+: L' ∨ L' <+: L⌝
+  abbrev mvccImage_commitSt.law : Prop :=  -- at the apply thread's state: no transaction open while mvccW is held
+    ∀ kv γ σ q bk Pk S X, isMvcc kv γ ∗ mvccState γ σ ∗ ⌜σ.pending = none⌝ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
+      backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗ backend.fkdOwn bk.γB (backend.fkVals S) ={⊤}=∗
+    (the same) ∗ ∃ u, □ mvccImage S σ.log σ.crev u
+  ```
+  - Internally, `writerRes`, `writerL` and the write transaction's core gain `⌜LogShape L⌝` (`[[], []] ++ R`, each
+    change of `R` non-empty: `storeTxnWrite.End` commits a revision only with a change).
+  - The consumer (2) applies `mvccImage_commit.law` at each `Unlock`, as the unlocker, and records its output in the
+    batch lock's image row. At the free point the certificate law only reads the row: the data does not move while the
+    lock is free. So no exact fragment of the writer's log is needed (94365971 withdrew that ask, #50 7436706156).
+  - `mvccImage_commitSt.law` gives the image at the apply thread's client state at an `Unlock`: holding `mvccW` means
+    no write transaction is open, so the writer's state is in its invariant, agreeing with `mvccState`. Plain form
+    (`mvccState γ σ` held) for now; an atomic-update form if (2)'s call sites hold the state only through one.
+- **Decision.** OK: etcd-grove-03, #50 7436683203 (amendments 1–4 and the texts); 94365971, #50 7436706156 (no exact
+  fragment, `mvccStLb_state.law` plain form). Corrected while building (#50 7436741761): `mvccBackend_regd.law` (false
+  after `store.Restore`, whose new backend's lock holds an unregistered `lateW` until its first holder registers it,
+  `writerReg`) replaced by the update law `mvccRegd_open.law`; and `mvccStLb_state.law` (false: `mvccStLb` is a persistent lower
+  bound, so it cannot give `L = σ.log` after a later commit) replaced by `mvccImage_commitSt.law` (#50 7436809999).
+  Amended while proving (#50 7437025670): `mvccRegd_open.law` and `mvccImage_commitSt.law` take `isMvcc kv γ`
+  (persistent): excluding a freezer's loan of the registration (`regLent`) needs the writer's invariant (its frozen
+  and restoring states hold the whole share token, which `mvccBackend γ q` excludes; its free state's frozen flag
+  down excludes the loan), which `mvccBackend` does not carry.
