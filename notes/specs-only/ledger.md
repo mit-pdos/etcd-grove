@@ -17732,3 +17732,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `Permission`: `bytes`, the enum and a repeated message, `authpb/auth.proto:25-36`) have no proto3 `string` field,
   so no UTF-8 check on decode.
 - **Decision.** OK: coordinator-E, #89 7443786555, 2026-12-05.
+- **Amendment (2026-12-05, H1 of the re-review `notes/axiom-review/unmarshaluser-utf8.md`).** **Defect.** `auth.UserRec`
+  admitted `noPassword = true` with `optsUF = none`, a record no Go `authpb.User` is (`NoPassword` is a field of
+  `UserAddOptions`, `api/v3/authpb/auth.proto:6-15`: `User.options`, `UserAddOptions.no_password`; `GetNoPassword()` of
+  a `User` with nil `Options` is false, `TestNoPasswordWithoutOptions`). `ownUser`/`ownUserX` of it are unsatisfiable
+  (`userOptsIs o true none` is false), so `proto.MarshalUser.spec` held there vacuously and `proto.UnmarshalUser.spec`
+  only by reading the opaque `userEncode x` as a string no slice holds. **Change.** Route (b) of the decision: the
+  record carries it, a new field `UserRec.npOk : noPassword = true → optsUF ≠ none`
+  (`Proof/go_etcd_io/etcd/server/v3/auth/Buckets.lean`), so every `UserRec` is a Go message's record and no spec gains
+  a premise. Its constructions: the `Inhabited` instance (`noPassword = false`), `UserAdd`'s three proofs
+  (`authStore__UserAdd{,_sure,_tieSure}`: a no-password user's `Options` is the request's non-nil message, whose
+  `userOptsIs` gives `ou = some u`), `UserChangePassword`'s four (carry `ur.npOk`); record updates
+  (`{ ur with roles := … }`) keep it (`UserRevokeRole`'s `putUserRec_same` side goal now states its sides, as a `rw`
+  under the literal no longer type-checks). Statements whose meaning narrows (only by excluding those records): every one
+  quantifying over a `UserRec` (`proto.MarshalUser.spec`, `proto.UnmarshalUser.spec`, the schema specs), and the
+  existential `∃ ur : auth.UserRec, v = auth.userEncode ur ∧ …` of `etcdserver.authRecsOk`, which
+  `auth.NewAuthStore.wp_proof` takes and gives back (`srvRestRW`): its post now says the stored user values are
+  encodings of records with a message, true of etcd (every stored value is `proto.Marshal` of an `authpb.User`).
+  **Decision.** OK: coordinator-E, #89 7444500563, 2026-12-05 ("a premise on the spec or `UserRec`'s invariant,
+  whichever reads cleaner").
