@@ -17415,3 +17415,56 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - `rsbRecPreM`'s update, before: `renStep src dst γd none s2 Qr`; after: `recClosedM γo t -∗ renStep src dst γd none s2
     Qr` (`RecoverSnapshotBackend` hands `Close`'s witness to the caller's update; the plain bundle `rsbRecPre_M` ignores it).
 - **Decision.** T1, etcd-grove-03 (#50 7438529639).
+- **Build and reach scan.** Full VM build after merging `b4r-item5` (`662f3a9def`): 73921 jobs, exit 0
+  (`CrashImageKRFHolds` included). Fresh scan, all 10189 roots, `nomention` of `recTok recTokD recTokF recClosed
+  recClosedM cmtBodyK cmtInvKc cmtKc_take bClosedM rsbRecPreM backend.Close.spec RecoverSnapshotBackend.spec cmtFresh
+  snapHeld`:
+  - No axiom mentions `bClosedM`, `recClosedM`, `rsbRecPreM`, `cmtKc_take`, `cmtFresh` or either spec.
+  - The same 34 axioms mention `cmtInvKc`, `cmtBodyK`, `recTok`, `recTokD`, `recTokF` and `recClosed`. They reach them
+    all one way: `isBackend`'s `∃ md, cmtInvM γ … md ∗ bModeTag …` unfolds to `cmtInvKc` at `md = .crash …`. They are
+    the bootstrap axioms (`wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`), the 27 dist client
+    axioms (`etcd_dist.*`, `etcd_dist.authd.*`, `etcd_dist.view.*`), `EtcdServer.leaseTimeToLive`,
+    `EtcdServer.monitorStorageVersion`, `EtcdServer.rangeStream`, `auth.NewAuthStore` and
+    `schema.membershipBackend.MustReadMembersFromBackend`.
+  - The route existed before T1: `cmtInvKc`, `cmtBodyK` and `recTok` were already on it. What changed is the crash arm's
+    body under an existential mode. In a post, `.plain` witnesses it, so no post claims more. In a pre, the arm is only
+    assumed. So no axiom's statement strengthens.
+  - `snapHeld`: one axiom, `bootstrap.wp_proofRestart` (see the durable take's entry).
+
+## 2026-12-05 — the durable take: `snapHeld` keeps `fileAtDur` (B4-R R4 point 3, gap 2; PROPOSED, not applied; OK'd in principle by etcd-grove-03 #50 7438529639, the contract-level before/after to them first)
+
+- **Spec (defs, proposed).** `storage.snapHeld` and `storage.snapHeld_intro` (`Proof/.../storage/SnapHeld.lean`, sealed:
+  `@[no_expose]`, opened only by `OpenSnapshotBackend`'s proof); `snapRowB2` (`InvRestart.lean`), whose plain-file arm
+  `NewServerR` seals. SpecPlan: none.
+- **Defect.** `snapDir_take(Q)` hands out the snapshot's `.snap.db` as `snapHeld p D R' := fileAt p D ∗ R'`, dropping the
+  durability the directory's row had (`snapFileAt`'s saved arm, `fileAtDur`: `fileAtCrashF … durNamed`, bytes and name
+  durable). The `.renamed j` row needs the snapshot file durable (gap 2), and nothing gets durability back from `fileAt`.
+- **Proposed change (generalized in place, no twin).**
+  - `snapHeld`, before: `@[no_expose] def snapHeld (p : GoString) (D : backend.Data) (R' : IProp GF) : IProp GF :=
+    iprop(backend.fileAt p D ∗ R')`; after: `@[no_expose] def snapHeld (p : GoString) (D : backend.Data) (R' : IProp GF) :
+    IProp GF := iprop(backend.fileAtDur p D ∗ R')`.
+  - `snapHeld_intro`, before: `backend.fileAt p D ∗ R' ⊢ snapHeld p D R'`; after: `backend.fileAtDur p D ∗ R' ⊢ snapHeld p
+    D R'`.
+  - `snapDir_take`'s and `snapDir_takeQ`'s posts: text unchanged (`∃ D, storage.snapHeld (snap.snapDBPath sd i) D R' ∗ □
+    img i D`); their proofs drop the final `backend.fileAtDur_fileAt` (the row's saved arm is already `fileAtDur`).
+  - `snapRowB2`'s second arm, before: `backend.fileAt (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM γ.authOn γ j
+    Ds`; after: `backend.fileAtDur (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM γ.authOn γ j Ds` (the file an
+    install took before the stop or crash, which `NewServerR` seals with `snapHeld_intro`); its producers give the durable
+    form (to check: they take it from `snapDir_take`'s unsealed predecessor or from a crash, `fileHoldsMDur` either way).
+  - `OpenSnapshotBackend`'s proof (the only opener): `backend.fileAtDur_fileAt` where it unseals, until gap 2's option
+    lets the rename keep the durable form for the caller's update.
+  - The settled `C` form (gap 2's (ii)/(iii), pending etcd-grove-03) is not part of this change: `snapHeld` keeps
+    `fileAtDur` (`fileHoldsMDur`), which (iii) would strengthen to the `C` form in `fileAtCrashF`'s saved variant.
+- **Who names `snapHeld` (polarity).**
+  - **Axioms** (`nomention` scan, all roots, 2026-12-05): one, `bootstrap.wp_proofRestart`, through
+    `bootstrapRestartContract`/`bootstrapCrashContract` (`InvRestart.lean:1147`, `InvCrashImage.lean:873`). It is in the
+    contract's `.recover` case: given in the pre (the contract hands the sealed token to `OpenSnapshotBackend`), and
+    returned in the error branch's post. In the pre, a durable `snapHeld` is a stronger assumption, so the axiom asks
+    for more and asserts nothing new. In the post, the axiom would claim the durable form back.
+  - **Proved contracts that name it:** `OpenSnapshotBackend.spec` (pre: taken; post: the error branch gives it back);
+    `RecoverSnapshotBackend.spec` (pre through `rsbRecPreM`; post: error branch); `bootstrapBackend.spec`,
+    `bootstrapBackendRestartAt.spec`, `bootstrapRestartBranch` (pre and error posts); `EtcdServer.applySnapshot.spec` (the
+    install's take, post side); `ReleaseSnapDBs`'s spec (docstring only).
+  - In every error post the token comes back as it went in, so the durable form has to survive the error path. Today's
+    proofs return the sealed token untouched, so this holds.
+- **Decision.** Pending: the contract-level before/after goes to etcd-grove-03 first (#50 7438529639).

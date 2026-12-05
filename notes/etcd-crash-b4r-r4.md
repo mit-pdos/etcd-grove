@@ -275,6 +275,8 @@ before B4-R goes to the land queue.**
    snapshot's `srvImageM … j Ds` and the index order) gives `KB (if Ds = Dn then Dl else Dn) Ds`. `bkRenRow`, though,
    wants `fileHoldsMDurC i0 D ∗ KB D Ds` with one `D`, which this matches only when `Ds ≠ Dn`. So either `bkRenRow` takes
    the `if` form (and `bkRowNext.law`'s renamed case reads it), or `.renamed j` keeps the two payloads apart.
+   T1 build: full VM build after merging `b4r-item5` (`662f3a9def`), 73921 jobs, exit 0. Reach scan in the T1 ledger
+   entry: no axiom statement strengthens.
    **Durable take: PROPOSED (ledger "the durable take: `snapHeld` keeps `fileAtDur`").** Its contract-level before/after
    goes to 03 first. Gap 2's (ii)/(iii) is still pending with 03.
 4. Then step 4's crash instances: `renStep`'s lent instance (accessor opens `srvFilesLent`, adds the row's share,
