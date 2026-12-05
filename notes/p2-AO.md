@@ -445,3 +445,64 @@ place of `ρ.kv = Γ.kv`, and still checks (no `sorry`). The `hist` equality is 
 auth history is `Γ.kv.hist`, one name for every member", `etcdstart.memberGOkOn`
 (`AuthViewDist.lean`'s header). `Serve_dist`'s auth-on member premise must therefore carry it next to
 `kvCongr` (AO2's `Serve_dist.specOn`).
+
+## AO2 group 1: the Auth admin entries (2026-12-05)
+
+Three new defs modules; nothing outside them imports them yet, and `etcdSvc` is unchanged (switching it is AO3).
+No `Spec/` or trusted text was edited, and no `sorry` or axiom was added.
+
+* **`etcdserver/TokLog.lean`.** C1's vocabulary, moved from the spike with the review's fix 3: `tokLogD`
+  (with `1 ≤ tokIdxOf m`), `tokIdxPos`, `tokLogD_agree`, `tokIdxPos_of_tokLogD`.
+* **`dist/AuthOnView.lean`.** The view vocabulary:
+  * `hdrBindV γl tok hm`: the empty user; or the token is `token` and either `tokLogD γl token user`, or it
+    has the simple shape at index 0 (`WithRoot`'s root token, which R1 restated leaves out);
+  * `histAuV`: `histAu`'s text at a log name (`histAu_eq_V` by `rfl`);
+  * `adminRepliedV`, `userAddRepliedV`: the member's reply at the view, with `pubAfterM` dropped;
+  * `R1At γa γl`: R1 restated, as a persistent proposition;
+  * `tokAttV γl u om tok`: `attemptTokOk_elim`'s two cases at C1's binding.
+
+  Its bridges:
+  * server side: `hdrBindV_of_T`, `authHistAuT_of_V`, `adminReplied_V`. The last needs an update, because
+    the member's committed prefix is converted to the requested one (`srvReqLogLb_of_rlogLb`); `kvRaftOfOn_eqv`
+    and `admStates_eqv` carry `adminDoneM` and `adminQh` across;
+  * client side: `userOk_of_bindV`, `histAuV_of_D`, `adminRepliedD_of_V`, `userAddRepliedD_of_V`.
+* **`dist/AuthOnAdminV.lean`.** The five entries, each `v3rpc.etcd…SpecW`'s text at `Γ.kv`/`Γ.kv.rlog`, with
+  `hdrBindV` in place of `hdrBoundT T E.authMode`: `etcdUserAddSpecV`, `etcdUserGrantRoleSpecV`,
+  `etcdRoleAddSpecV`, `etcdRoleGrantPermissionSpecV`, `etcdAuthEnableSpecV`. Each has two lemmas:
+  * `…_M` (member ⊢ entry): `memberAdmV T ρ Γ mid ∗ entry md x Φ Ψe ⊢ member…SpecW T E ρ md x (|={⊤}=> Φ ·) Ψe`;
+  * `…_D` (entry ⊢ the `authd` post): from the `Auth_*_dist` axiom's `histAu` (at `userOk P`), `outTokOk P om`,
+    `γR.raft.log = Γ.kv.rlog` and the attempt's `tokAttV`, to the entry's precondition at the continuation
+    `adminPostD` (`∀ mid, servedBy eps Γ mid -∗ adminRepliedD …`; for `UserAdd`, its `∃ um` form).
+
+**Hypotheses left** (each named, none an existential name constrained by a law):
+* **Server side:**
+  * `hM : E.authMode = .on (Γ.au mid)`, `hk : kvCongr ρ.kv Γ.kv`, `hh : ρ.kv.hist = Γ.kv.hist`, `hr :
+    ρ.raft.raft.log = Γ.kv.rlog`: `Serve_dist.specOn`'s member premises.
+  * `hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0`: the KV start at or below raft's, which `kvInv` has (as in
+    `ApplyCmpArm.lean`'s use). AO3 finds it among the member's facts.
+  * `memberAdmV`'s three facts:
+    * `□ (T -∗ False)`: `memberUpOn`'s.
+    * `R1At (Γ.au mid) Γ.kv.rlog`: M1 + M2, waiting on the N3 lead.
+    * `srvRaftLogInv ρ.raft`: the member's.
+* **Client side:**
+  * `tokAttV` comes from C1's `userTokAt` through `attemptTokOk_elim`; C1 is not in Lean yet.
+  * `hu : userOk P u`, for the user `u` the client's tokens are bound to. See the finding below.
+* **The update in the member's continuation** (`Φ ↦ |={⊤}=> Φ`). AO3 needs a `grpcRunOkMd` lemma that
+  absorbs a `|={⊤}=>` in the method's post. The alternative is to state the entries' replies over a lower
+  bound of raft's committed log. That would put a member's name in the entry, so it was rejected.
+* **Not needed for the admin entries: C2.** Their posts are `adminDoneM`/`adminQh`, read at the reply's own
+  log, which the bridge converts. C2 (the grant's requested-log bound) is needed by the writes (`Put`,
+  `DeleteRange`, `Txn`, the lease writes).
+
+**Finding: C1's `userTokAt` is too weak for the readers by one case.** No `Spec/` was edited.
+* `userTokAt cl eps Γ cfg := clientTokAt cl eps (fun t => tokLogD Γ.kv.rlog t cfg.Username')` binds a
+  client's tokens to its user name.
+* The readers need `userOk (principalOf cfg) hm.username`, and `principalOf cfg` is `none` when the password
+  is empty.
+* So for a client with `Username' ≠ ""` and `Password' = ""`, `userTokAt` allows a token bound to
+  `Username'`, and `userOk none Username'` is false. The `_D` lemmas cannot be instantiated at C1's text
+  as drafted (`hu`).
+* Such a client sends no token in Go: `New` authenticates only when both are non-empty. So the fix is to
+  strengthen the predicate, which keeps `New_user_dist`'s post true:
+  `userTokAt := clientTokAt cl eps (fun t => ∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u)`.
+* This changes C1's OK'd text (`notes/p2-AO-C1.md` §1, §2), so it is reported for a decision, not applied.
