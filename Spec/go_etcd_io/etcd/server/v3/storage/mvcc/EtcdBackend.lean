@@ -123,7 +123,7 @@ lower bound of its records' compaction revision; 2026-12-05). Two are of histori
 (`mvccStLb_prefix.law`). -/
 @[no_expose] def mvccStLb (bk : KBReal) (L : Log) (c : Int) : IProp GF :=
   iprop(∃ (s : Loc) (γ : StoreNames), dghostVar bk.gx DFrac.discard (some (s, γ)) ∗
-    idxCert γ.idx L ∗ monoNatLbOwn γ.rcl (crevN c))
+    idxCert γ.idx L ∗ monoNatLbOwn γ.rcl (mvcc.crevN c))
 
 instance mvccStLb_persistent (bk : KBReal) (L : Log) (c : Int) :
     Persistent (mvccStLb (GF := GF) bk L c) := by

@@ -595,7 +595,7 @@ theorem lateW_regd (s s' : Loc) (γ : StoreNames) (a : AbsNames) (h : γ.api = a
   imod storeW_open s' γ (⊤ \ ↑writerN) (by solve_ndisj) (slotFl γ 1 false) (slotFl_regLentC γ)
     $$ Hrg Hfz HW with ⟨HWr, #Hreg, Hfz⟩
   imod Hclose $$ [Hc Hfz HT] with -
-  · inext; iunfold writerInvBody; ileft; iexists γ.phys, o; rw [StoreNames.withPhys_self]
+  · inext; iunfold writerInvBody; ileft; iexists γ.phys, o'; rw [StoreNames.withPhys_self]
     iframe Hc; ileft; iframe Hfz HT
   imodintro; iframe HF Hpin Hreg HWr
 
@@ -612,7 +612,6 @@ theorem mvccRegd_open.law_holds : mvccRegd_open.law (GF := GF) := by
   obtain ⟨hpk, hcm, hd⟩ := Hd
   have hd' : d = bk := hd
   subst hd'
-  simp only []
   have hk : ((γ : StoreNames).withPhys p).kb = some d := hpk
   ihave #Hs0 := Hs
   iunfold isStore at Hs0
@@ -709,7 +708,6 @@ theorem mvccImage_commitSt.law_holds : mvccImage_commitSt.law (GF := GF) := by
   obtain ⟨hpk, hcm, hd⟩ := Hd
   have hd' : d = bk := hd
   subst hd'
-  simp only []
   have hk : ((γ : StoreNames).withPhys p).kb = some d := hpk
   ihave #Hs0 := Hs
   iunfold isStore at Hs0
@@ -733,7 +731,7 @@ theorem mvccImage_commitSt.law_holds : mvccImage_commitSt.law (GF := GF) := by
   icases HP with (⟨%p', %o', >Hc, HP⟩ | ⟨-, -, >HFr, -⟩)
   rotate_left 1
   · iexfalso
-    icases (slotFr_some (γ := (γ : StoreNames).withPhys p) rfl).1 $$ HFr with HFr
+    icases (slotFr_some (γ := (γ : StoreNames).withPhys p) (a := (γ : StoreNames).api) rfl).1 $$ HFr with HFr
     iapply shareTok_excl (γ : StoreNames).api q $$ [HFr HF]
     iframe HFr HF
   ihave %Hv := curAt_pin ((γ : StoreNames).withPhys p) p' _ _ o o' $$ [Hcur Hc]
@@ -744,7 +742,7 @@ theorem mvccImage_commitSt.law_holds : mvccImage_commitSt.law (GF := GF) := by
   icases HP with (⟨>Hfz, HT⟩ | ⟨-, >HF'⟩)
   rotate_left 1
   · iexfalso
-    icases (slotF_some (γ := (γ : StoreNames).withPhys p) rfl).1 $$ HF' with HF'
+    icases (slotF_some (γ := (γ : StoreNames).withPhys p) (a := (γ : StoreNames).api) rfl).1 $$ HF' with HF'
     iapply shareTok_excl (γ : StoreNames).api q $$ [HF' HF]
     iframe HF' HF
   icases HT with (⟨HwL, HwReg⟩ | ⟨>Hwk', HT⟩)
@@ -756,7 +754,7 @@ theorem mvccImage_commitSt.law_holds : mvccImage_commitSt.law (GF := GF) := by
     ihave %Hv := ghostVar_valid_2 _ () 1 () 1 $$ Hwk Hwk'
     exact absurd Hv.1 (Qp_one_add_not_le _)
   ihave HwL := later_mono (writerL_split s ((γ : StoreNames).withPhys p)).1 $$ HwL
-  icases HwL with ⟨%L, >Hwv, >HY, >Hcert, HLR⟩
+  icases HwL with ⟨%L, >Hwv, >HY, >#Hcert, HLR⟩
   icases (slotY_some (γ := (γ : StoreNames).withPhys p) rfl L).1 $$ HY with ⟨%c, Hac, Hpw, Hrc, Hwc⟩
   iunfold mvccState at Hσ
   iunfold mvccStateI at Hσ
@@ -778,11 +776,11 @@ theorem mvccImage_commitSt.law_holds : mvccImage_commitSt.law (GF := GF) := by
   icases Hc2 with ⟨-, %Hlwf, -, #Hrcp⟩
   obtain ⟨u, hu⟩ := imageOk_of_snapObsOk σ Hreach ⟨Hlwf.2.1, Hlwf.2.2⟩ d.P
     (by simp [KBReal.P]) S Hobs
-  imod Hclose $$ [Hc Hfz Hwv HLR Hcert Hac Hpw Hrc Hwc HwReg] with -
+  imod Hclose $$ [Hc Hfz Hwv HLR Hac Hpw Hrc Hwc HwReg] with -
   · inext
     iunfold writerInvBody
     ileft
-    iexists ((γ : StoreNames).withPhys p).phys, o
+    iexists ((γ : StoreNames).withPhys p).phys, o'
     rw [StoreNames.withPhys_self]
     iframe Hc
     ileft
@@ -792,10 +790,15 @@ theorem mvccImage_commitSt.law_holds : mvccImage_commitSt.law (GF := GF) := by
     iapply (writerL_split s ((γ : StoreNames).withPhys p)).2
     iexists σ.log
     iframe Hwv HLR Hcert
-    iapply (slotY_some (γ := (γ : StoreNames).withPhys p) rfl σ.log).2
+    iapply (slotY_some (γ := (γ : StoreNames).withPhys p) (a := (γ : StoreNames).api) rfl σ.log).2
     iexists σ.crev
-    iunfold absPart
-    iframe Hac Hpw Hrc Hwc
+    isplitl [Hac]
+    · iunfold absPart; iexact Hac
+    isplitl [Hpw]
+    · iexact Hpw
+    isplitl [Hrc]
+    · iexact Hrc
+    iexact Hwc
   imodintro
   isplitl [Ha Hp Hcr Hnl]
   · iunfold mvccState
@@ -806,7 +809,7 @@ theorem mvccImage_commitSt.law_holds : mvccImage_commitSt.law (GF := GF) := by
   isplitl [HF Hcur]
   · iunfold mvccBackend
     iframe HF
-    iexists p, o, d
+    iexists p, o', d
     iframe Hcur Hbk
     isplitr
     · ipureintro; exact ⟨hpk, hcm, rfl⟩
