@@ -197,8 +197,8 @@ theorem pbQpPmSingleC_ownedOk
     pbQpPmSingleO_ownCFresh, pbQpPmSingleO_anyC, pbEncC_pbQpPmSingleC]
   dsimp only [pbQpPmSingleO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : QpPmSingleC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : QpPmSingleC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val raxos.replica.src.ProposerMessage_ClientBatch_SingleMessage) : IProp GF) ⊢ qpPmSingleAny l

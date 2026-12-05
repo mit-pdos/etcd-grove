@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__DeleteRange
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
+public import Proof.go_etcd_io.etcd.client.v3.KVIface
 
 @[expose] public section
 
@@ -46,28 +47,25 @@ theorem kVClient.DeleteRange.wp_proof
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
-  ihave Hsend : pbDeleteRangeRequest (GF := GF) |>.send inp (deleteReqOp req k e) $$ [Hin]
-  · simp only [pbDeleteRangeRequest]
-    iexists req, k, e
-    iframe
-    iframe #
-    ipureintro; exact ⟨rfl, Hsz.1⟩
-  ihave Hblank : pbDeleteRangeResponse (GF := GF) |>.blank «$r0_ptr» $$ [«$r0»]
-  · simp only [pbDeleteRangeResponse]
-    iexact «$r0»
+  imod pbDeleteRangeRequest_send_intro (GF := GF) inp req k e Hsz.1 Hsz.2 $$ [Hin] with Hsend
+  · iframe Hin Hk He
+  ihave Hblank := pbDeleteRangeResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.KV/DeleteRange" pbDeleteRangeRequestT pbDeleteRangeResponseT pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg Spec (deleteReqOp req k e) Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbDeleteRangeRequestT, pbDeleteRangeResponseT] at hI
   rw [show (pbDeleteRangeRequest (GF := GF)).ty = etcdserverpb.DeleteRangeRequest.ty from rfl,
     show (pbDeleteRangeResponse (GF := GF)).ty = etcdserverpb.DeleteRangeResponse.ty from rfl] at hI
   ihave Hpre := reqPre_scalar_app conn _ addr [sm] vs _ Hsms $$ Hpre
-  wp_apply hI $$ [Hlt Hsend Hblank Hpre] as %err ⟨Hlt, Hin', Hres⟩
+  wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre]
   · iframe #
     iframe
-    try (ipureintro; first | exact Hsz.2 | exact Hsz | exact (by decide : wireSlack < grpcMsgMax))
-  icases Hin' with ⟨%req', %k', %e', Hin', -⟩
-  icases Hres with (⟨%Herr, %m', Hm, -, Hq⟩ | ⟨%Herr, #Hse⟩)
+    ipureintro; exact Hsz.2
+  iintro %err ⟨Hlt, Hin', Hres⟩
+  ihave Hin' := pbDeleteRangeRequest_send_own inp _ $$ Hin'
+  icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse⟩)
   · subst Herr
+    imod pbDeleteRangeResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm
+    · iframe
     wp_auto
     iapply HΦ
     iframe Hlt

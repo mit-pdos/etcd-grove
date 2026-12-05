@@ -22,6 +22,10 @@ input): every `ResponseOp` with the wrapper of its operation's kind (read-only),
 response field `nil` and owned (`executeTxn` stores the response there); a nested transaction's
 `TxnResponse` complete but for its operations' responses, its `Succeeded` the verdict at the read
 state `s0` (the path).
+(#81 R-W D6', 2026-12-05, ledger of that date; F1, F3) Each level's hidden cells in protobuf's invariant
+(`pbMsg`, allocated with the literals: every `ResponseOp`, a nested `TxnResponse` and its header, the
+top-level reply and its header), and a nested header's four ids read-only (`hdrIdsRo`: only the
+outer header is filled), so that `executeTxn` can freeze each answered element (`respOpsRoC`).
 
 **Leases** (`leasesOk L ls`, `leasesKnown L s`): every lease of `ls` (of the key-values of `s`)
 is none or one the lessor granted (`leaseOk`); `checkTxn` establishes it for the leases the path's
@@ -33,6 +37,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnRun
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnResponse
 
 @[expose] public section
 
@@ -156,9 +161,20 @@ instance txnResponseIs_persistent (skip : Bool) (resp : Loc) (rev : w64) (t : Tx
 
 /-! ## The skeleton -/
 
+/-- **A response header's four ids, read-only** (a nested reply's header: nothing fills it; #81 R-W
+D6', F3: frozen at allocation). -/
+def hdrIdsRo (h : Loc) : IProp GF :=
+  iprop(∃ c m t l : w64, structFieldRef etcdserverpb.ResponseHeader go!"ClusterId" h ↦□ c ∗
+    structFieldRef etcdserverpb.ResponseHeader go!"MemberId" h ↦□ m ∗
+    structFieldRef etcdserverpb.ResponseHeader go!"RaftTerm" h ↦□ t ∗
+    structFieldRef etcdserverpb.ResponseHeader go!"LeaderId" h ↦□ l)
+
+instance hdrIdsRo_persistent (h : Loc) : Persistent (hdrIdsRo (GF := GF) h) := by
+  unfold hdrIdsRo; infer_instance
+
 /-- A put's skeleton. -/
 def putSkel (p : Loc) : IProp GF :=
-  iprop(⌜p ≠ null⌝ ∗ ∃ w : Loc,
+  iprop(⌜p ≠ null⌝ ∗ pbMsg etcdserverpb.ResponseOp p [] ∗ ∃ w : Loc, ⌜w ≠ null⌝ ∗
     structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
       (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponsePut.ty) #w :
         GoInterface) ∗
@@ -169,20 +185,21 @@ mutual
 the wrapper of its kind, its response field `nil` and owned; a nested transaction's response
 complete but for its operations'. -/
 def opSkel (s0 : List EtcdKv) (p : Loc) : TxnOp → IProp GF
-  | .txn cs ts es => iprop(⌜p ≠ null⌝ ∗ ∃ (w r : Loc),
+  | .txn cs ts es => iprop(⌜p ≠ null⌝ ∗ pbMsg etcdserverpb.ResponseOp p [] ∗ ∃ (w r : Loc), ⌜w ≠ null⌝ ∗
       structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
         (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponseTxn.ty) #w :
           GoInterface) ∗
       structFieldRef etcdserverpb.ResponseOp_ResponseTxn go!"ResponseTxn" w ↦□ r ∗
-      ⌜r ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
+      ⌜r ≠ null⌝ ∗ pbMsg etcdserverpb.TxnResponse r [] ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
       structFieldRef etcdserverpb.TxnResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
       structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ (W64 0 : w64) ∗
+      pbMsg etcdserverpb.ResponseHeader h [] ∗ hdrIdsRo h ∗
       structFieldRef etcdserverpb.TxnResponse go!"Succeeded" r ↦□ (cs.all (cmpHolds s0)) ∗
       structFieldRef etcdserverpb.TxnResponse go!"Responses" r ↦□ sl ∗ sl ↦*□ ps ∗
       match cs.all (cmpHolds s0) with
       | true => opsSkel s0 ps ts
       | false => opsSkel s0 ps es)
-  | .get _ => iprop(⌜p ≠ null⌝ ∗ ∃ w : Loc,
+  | .get _ => iprop(⌜p ≠ null⌝ ∗ pbMsg etcdserverpb.ResponseOp p [] ∗ ∃ w : Loc, ⌜w ≠ null⌝ ∗
       structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
         (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponseRange.ty) #w :
           GoInterface) ∗
@@ -190,7 +207,7 @@ def opSkel (s0 : List EtcdKv) (p : Loc) : TxnOp → IProp GF
   | .put _ _ _ => putSkel p
   | .putKeep _ _ => putSkel p
   | .putIgnVal _ _ => putSkel p
-  | .delete _ => iprop(⌜p ≠ null⌝ ∗ ∃ w : Loc,
+  | .delete _ => iprop(⌜p ≠ null⌝ ∗ pbMsg etcdserverpb.ResponseOp p [] ∗ ∃ w : Loc, ⌜w ≠ null⌝ ∗
       structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
         (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponseDeleteRange.ty) #w :
           GoInterface) ∗
@@ -214,8 +231,9 @@ def respsSkel (s0 : List EtcdKv) (resp : Loc) (ops : List TxnOp) : IProp GF :=
 /-- **`newTxnResp`'s result** for `t` (verdict `ok`): not nil, its header's revision `0` and
 owned (`txn` sets it), `Succeeded` is `ok`, the skeletons of the branch's operations. -/
 def txnSkel (s0 : List EtcdKv) (resp : Loc) (ok : Bool) (ops : List TxnOp) : IProp GF :=
-  iprop(⌜resp ≠ null⌝ ∗ ∃ h : Loc,
+  iprop(⌜resp ≠ null⌝ ∗ pbMsg etcdserverpb.TxnResponse resp [] ∗ ∃ h : Loc,
     structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ h ∗ ⌜h ≠ null⌝ ∗
+    pbMsg etcdserverpb.ResponseHeader h [] ∗
     structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦ (W64 0 : w64) ∗
     structFieldRef etcdserverpb.TxnResponse go!"Succeeded" resp ↦□ ok ∗
     respsSkel s0 resp ops)

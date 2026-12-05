@@ -30,7 +30,7 @@ abbrev server.ServerStream.spec : Prop :=
   ∀ (s r : Loc) (v : GoString) (st : GoInterface) (γ : StreamNames) (Dn : Nat → GoString → IProp GF)
     (ci : GoInterfaceOk) (cd : _root_.Perennial.context.ContextDesc (IProp GF)) (md : GrpcMd),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
-      stringValueSend r v ∗ srvStreamIs st γ strmMsg strmMsg ssUp Dn ci cd ∗
+      (strmMsg (GF := GF)).recv r v ∗ srvStreamIs st γ strmMsg strmMsg ssUp Dn ci cd ∗
       (□ ∀ j m, ssDn md γ j m -∗ Dn j m) ∗
       srvRecvTok (Req := strmMsg (GF := GF)) γ [v] ∗ srvSendTok (Rep := strmMsg (GF := GF)) γ [] }}
     (App (App (Val (s @!! go.GoType.PointerType server.ty @!! go!"ServerStream")) (Val #r)) (Val #st))

@@ -1004,7 +1004,7 @@ theorem EtcdServer.Txn.wp_proof
         ihave %Hap := apply.txnAnswerIs_nil _ _ _ _ _ $$ Hpo
         obtain ⟨log', rfl⟩ := Hap
         simp only [apply.txnAnswerIs]
-        icases Hpo with ⟨Hpo, Hhdr⟩
+        icases Hpo with ⟨Hpo, Hhdr, -⟩
         simp only [apply.txnOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte] at *
         icases Hpo with ⟨#Hpo, Hns⟩
         ihave %Hprn : ⌜pr ≠ null⌝ $$ []
@@ -1206,7 +1206,7 @@ theorem EtcdServer.Txn.wp_proof
         ihave %Hap := apply.txnAnswerIs_nil _ _ _ _ _ $$ Hpo
         obtain ⟨log', rfl⟩ := Hap
         simp only [apply.txnAnswerIs]
-        icases Hpo with ⟨Hpo, Hhdr⟩
+        icases Hpo with ⟨Hpo, Hhdr, -⟩
         simp only [apply.txnOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte] at *
         icases Hpo with ⟨#Hpo, Hns⟩
         ihave %Hprn : ⌜pr ≠ null⌝ $$ []

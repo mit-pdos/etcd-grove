@@ -197,8 +197,8 @@ theorem pbAuthUserGrantRoleReqC_ownedOk
     pbAuthUserGrantRoleReqO_ownCFresh, pbAuthUserGrantRoleReqO_anyC, pbEncC_pbAuthUserGrantRoleReqC]
   dsimp only [pbAuthUserGrantRoleReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthUserGrantRoleReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthUserGrantRoleReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthUserGrantRoleRequest) : IProp GF) ⊢ authUserGrantRoleReqAny l

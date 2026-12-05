@@ -25,11 +25,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [log.Assumptions] [examples.craqnet.Assumptions] [store.Assumptions] [store.kv.Assumptions] [transport.Assumptions] [transport.netrpc.Assumptions] [node.Assumptions] [coordinator.Assumptions] [LogSpecs GF]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 
-theorem argOk_wf (ii : GoInterfaceOk) (h : fmt.ArgWf ii) : ⊢ argOk (GF := GF) (interface.ok ii) := by
-  unfold argOk
-  iright; ileft; ipureintro
-  exact ⟨ii, rfl, h⟩
-
 theorem argOk_string (x : GoString) : ⊢ argOk (GF := GF) (interface.mkOk go.string #x) := by
   unfold argOk
   iright; ileft; ipureintro

@@ -25,14 +25,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **`NewLimitedBufferReader(rd, n)`** of a reader of `B`, at a positive cap: a reader of `B`
-in the same states. -/
+in the same states (and the same failed states, `Fail`). -/
 abbrev ioutil.NewLimitedBufferReader.spec : Prop :=
-  ∀ (rd : GoInterface) (Src : List w8 → IProp GF) (B : List w8) (e : GoInterface) (n : w64),
+  ∀ (rd : GoInterface) (Src Fail : List w8 → IProp GF) (B : List w8) (e : GoInterface) (n : w64),
   0 < sint.Z n →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.ioutil ∗
-      http.prefixReaderOk rd Src B e }}
+      http.prefixReaderOk rd Src Fail B e }}
     (App (App (Val (@! ioutil.NewLimitedBufferReader)) (Val #rd)) (Val #n))
-  {{ (rd' : GoInterface), RET #rd'; http.prefixReaderOk rd' Src B e }}
+  {{ (rd' : GoInterface), RET #rd'; http.prefixReaderOk rd' Src Fail B e }}
 
 end spec
 

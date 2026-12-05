@@ -21,11 +21,6 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 variable [GooseExts]
 
-/-- The state after `makeBallot` on `x` (record `w`, bookkeeping `lb`). -/
-def makeBallotSt (σ : RState) (x : InstId) (w : InstRec) (lb : LbRec) : RState :=
-  σ.setInst x { w with lb := some { lb with lastTriedBallot :=
-    (nextBallot σ w.bal lb.lastTriedBallot).getD lb.lastTriedBallot } }
-
 theorem makeBallotZ_eq (σ : RState) (bal lt : w32) : makeBallotZ σ bal lt =
     if σ.isLeader ∧ (max (max (sint.Z bal) (sint.Z lt)) 0 / (nR : Int) + 1) * (nR : Int) + σ.id <
         sint.Z σ.maxRecvBallot then
@@ -165,114 +160,6 @@ theorem wp_nextBallot
     rw [hnb]
     simp only [Option.getD_some, Option.isSome_some]
     iapply HΦ; iframe
-
-/-- `makeBallot(replica, instance)`: `lb.lastTriedBallot = nextBallot(inst, lb.lastTriedBallot)`
-when it fits. -/
-theorem wp_makeBallot (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs)
-    (σ : RState) (hid : σ.id = i) (replica n : w32) (w : InstRec) (lb : LbRec)
-    (hq : 0 ≤ zz replica ∧ zz replica < nR) (hn : 0 ≤ zz n ∧ toN n + 1 < MAX_INSTANCE)
-    (hw : σ.inst ⟨toN replica, toN n⟩ = some w) (hlb : w.lb = some lb) :
-    {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fwRO γ rr i L p ∗ ownRep γ i r σ }}
-      (App (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"makeBallot"))
-        (Val #replica)) (Val #n))
-    {{ RET #(); ownRep γ i r (makeBallotSt σ ⟨toN replica, toN n⟩ w lb) }} := by
-  wp_start as ⟨#Hrr, #Hfro, Hrep⟩
-  rw [ownRep_unseal]; unfold ownRepDef
-  icases Hrep with ⟨%Hib, %Hcb, Hinsts, Hcrt, Hcut, Heut, Hconf, Hmsk, HlS, HlP, HmaxSeq, Hlead, Hmrb,
-    Hstore, Hpeer⟩
-  have hq' : toN replica < nR := by
-    have := hq.1; have := hq.2; simp only [toN, zz] at *; omega
-  have hn' : toN n < MAX_INSTANCE := by have := hn.2; omega
-  icases repInsts_acc γ i r σ.inst ⟨toN replica, toN n⟩ hq' hn' $$ Hinsts with
-    ⟨%iss, %rows, %row, %ptrs, %ptr, #Hiss, #Hrows, %Hrow, Hptrs, %Hptr, Hx, Hclose⟩
-  rw [hw]
-  unfold instAt ownInst
-  icases Hx with ⟨%y, Hy, %Hyf, #Hyid, Hycmds, Hydeps, Hylb⟩
-  rw [hlb]
-  icases Hylb with ⟨%Hlbnn, Hlb⟩
-  unfold ownLb
-  icases Hlb with ⟨%yl, %gs, %prs, Hyl, %Hylf, Hcp, Hlcmds, Hldeps, Hlprs, %Hlprsl, Hlpr⟩
-  ihave %Hrlen := ownSlice_len _ _ _ $$ Hrows
-  ihave %Hplen := ownSlice_len _ _ _ $$ Hptrs
-  have e1 : sint.Z (W64 (sint.Z replica)) = sint.Z replica := by word
-  have e2 : sint.Z (W64 (sint.Z n)) = sint.Z n := by word
-  have hqe : (sint.Z replica).toNat = toN replica := rfl
-  have hne : (sint.Z n).toNat = toN n := rfl
-  wp_auto
-  have h1 : 0 ≤ sint.Z (W64 (sint.Z replica)) ∧ sint.Z (W64 (sint.Z replica)) < sint.Z iss.len := by
-    have := hq.1; have hl := (List.getElem?_eq_some_iff.mp Hrow).1
-    unfold toN zz at *; constructor <;> word
-  simp only [h1, _root_.and_self, ↓reduceIte]
-  wp_apply wp_load_slice_index iss _ rows _ row h1.1 $$ [$Hrows] as -
-  · ipureintro; rw [e1, hqe]; exact Hrow
-  have h2 : 0 ≤ sint.Z (W64 (sint.Z n)) ∧ sint.Z (W64 (sint.Z n)) < sint.Z row.len := by
-    have := hn.1; have := hn.2; have := Hptr.2
-    unfold toN zz at *; constructor <;> word
-  simp only [h2, _root_.and_self, ↓reduceIte]
-  wp_apply wp_load_slice_index row _ ptrs _ ptr h2.1 $$ [$Hptrs] as Hptrs
-  · ipureintro; rw [e2, hne]; exact Hptr.1
-  wp_apply (wp_nextBallot γ i r rr L p σ hid ptr y (DFrac.own 1) yl.lastTriedBallot')
-    $$ [$Hrr $Hfro $Hy $Hlead $Hmrb] as ⟨Hy, Hlead, Hmrb⟩
-  have hyb : y.bal' = w.bal := Hyf.1
-  have hyl : yl.lastTriedBallot' = lb.lastTriedBallot := Hylf.2.2.2.2.2.2.2.1
-  rw [hyb, hyl]
-  have hpset : ptrs.set (toN n) ptr = ptrs := list_set_lookup_self _ _ _ Hptr.1
-  rcases hnb : nextBallot σ w.bal lb.lastTriedBallot with _ | nb
-  · simp only [Option.isSome_none]
-    wp_auto
-    have hms : makeBallotSt σ ⟨toN replica, toN n⟩ w lb = σ := by
-      unfold makeBallotSt RState.setInst; rw [hnb]
-      have hw' : ({ w with lb := some { lb with lastTriedBallot := lb.lastTriedBallot } } : InstRec)
-          = w := by
-        cases w; simp only at hlb; subst hlb; rfl
-      simp only [Option.getD_none]
-      rw [hw', upd_self _ _ _ hw]
-    rw [hms]
-    ihave Hins := Hclose $$ %ptr %(some w) [Hptrs] [Hy Hycmds Hydeps Hyl Hcp Hlcmds Hldeps Hlprs Hlpr]
-    · rw [hpset]; iexact Hptrs
-    · iexists y
-      iframe Hy Hyid Hycmds Hydeps
-      isplitr
-      · ipureintro; exact Hyf
-      rw [hlb]
-      isplitr
-      · ipureintro; exact Hlbnn
-      iexists yl, gs, prs
-      iframe
-      ipureintro
-      exact ⟨Hylf, Hlprsl⟩
-    rw [upd_self _ _ _ hw]
-    iapply HΦ
-    iframe
-    ipureintro
-    exact ⟨Hib, Hcb⟩
-  · simp only [Option.isSome_some]
-    wp_auto
-    have hms : makeBallotSt σ ⟨toN replica, toN n⟩ w lb = σ.setInst ⟨toN replica, toN n⟩
-        { w with lb := some { lb with lastTriedBallot := nb } } := by
-      unfold makeBallotSt; rw [hnb]; rfl
-    rw [hms]
-    ihave Hins := Hclose $$ %ptr %(some { w with lb := some { lb with lastTriedBallot := nb } })
-      [Hptrs] [Hy Hycmds Hydeps Hyl Hcp Hlcmds Hldeps Hlprs Hlpr]
-    · rw [hpset]; iexact Hptrs
-    · iexists y
-      iframe Hy Hyid Hycmds Hydeps
-      isplitr
-      · ipureintro; exact Hyf
-      isplitr
-      · ipureintro; exact Hlbnn
-      iexists { yl with lastTriedBallot' := nb }, gs, prs
-      iframe
-      ipureintro
-      obtain ⟨h1, h2, h3, h4, h5, h6, h7, -, h9, h10, h11, h12⟩ := Hylf
-      refine ⟨⟨h1, h2, h3, h4, h5, h6, h7, rfl, h9, h10, h11, h12⟩, ?_⟩
-      exact Hlprsl
-    iapply HΦ
-    simp only [RState.setInst]
-    iframe
-    ipureintro
-    exact ⟨instBounds_upd _ _ _ Hib hq' hn.2, Hcb⟩
-  done
 
 end heap
 

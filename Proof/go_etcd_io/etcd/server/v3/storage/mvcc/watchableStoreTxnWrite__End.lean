@@ -280,7 +280,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
     icases (BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ Hrest with ⟨⟨%kv, %Hkv, Hkvp⟩, Hrest⟩
     iunfold mvcc.kvPtrIs at Hkvp
     simp only [↓reduceIte]
-    icases Hkvp with ⟨%ks, %kst, %kuf, %ksc, #Hks, %vs, #Hvs, Hkvp⟩
+    icases Hkvp with ⟨%ks, %kst, %ksc, #Hks, %vs, #Hvs, Hkvp⟩
     ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hkvp
     ihave %Henn := typedPointsto_not_null _ _ _ $$ «$r0»
     iStructNamedPrefix Hkvp "K"
@@ -308,7 +308,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
       ihave Hpk : (p ↦
           ({ state' := kst, Key' := ks, CreateRevision' := kv.createRev,
              ModRevision' := W64 (ilog.length : Int), Version' := kv.version, Value' := vs,
-             Lease' := kv.lease, unknownFields' := kuf, sizeCache' := ksc } :
+             Lease' := kv.lease, unknownFields' := slice.nil, sizeCache' := ksc } :
             go_etcd_io.etcd.api.v3.mvccpb.KeyValue) : IProp GF) $$
           [Kstate KKey KCreateRevision KModRevision KVersion KValue KLease KunknownFields KsizeCache]
       · iapply typedPointsto_combine _ _ _ Hpnn
@@ -337,7 +337,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
         · ipureintro; exact ⟨Henn, Hpnn⟩
         isplitr
         · iunfold mvcc.kvPtrFixed
-          iexists ks, vs, kst, kuf, ksc
+          iexists ks, vs, kst, slice.nil, ksc
           iframe Hks Hvs Hpk
         first | (ipureintro; rfl) | (ipureintro; trivial) | itrivial
       (try wp_auto)
@@ -376,7 +376,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
       ihave Hpk : (p ↦
           ({ state' := kst, Key' := ks, CreateRevision' := kv.createRev,
              ModRevision' := kv.modRev, Version' := kv.version, Value' := vs,
-             Lease' := kv.lease, unknownFields' := kuf, sizeCache' := ksc } :
+             Lease' := kv.lease, unknownFields' := slice.nil, sizeCache' := ksc } :
             go_etcd_io.etcd.api.v3.mvccpb.KeyValue) : IProp GF) $$
           [Kstate KKey KCreateRevision KModRevision KVersion KValue KLease KunknownFields KsizeCache]
       · iapply typedPointsto_combine _ _ _ Hpnn
@@ -404,7 +404,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
         · ipureintro; exact ⟨Henn, Hpnn⟩
         isplitr
         · iunfold mvcc.kvPtrFixed
-          iexists ks, vs, kst, kuf, ksc
+          iexists ks, vs, kst, slice.nil, ksc
           iframe Hks Hvs Hpk
         first | (ipureintro; rfl) | (ipureintro; trivial) | itrivial
       (try wp_auto)

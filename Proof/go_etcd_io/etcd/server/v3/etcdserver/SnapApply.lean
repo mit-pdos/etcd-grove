@@ -110,31 +110,44 @@ theorem kv_cert_jump (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : �
     ipureintro; rfl
 
 /-- **`s.be`'s swap** (D22 receiver epochs, S8d; see the file header): under `bemu`'s write side
-(`bemuP s E.γbe 1`) with the apply thread's part of `s.be` (`srvBeOwn`), the write budget's
+(`bemuP s E.γbe E.γlv 1`) with the apply thread's part of `s.be` (`srvBeOwn`), the write budget's
 invariant (`srvWTPool`) moved from the current backend `d` (the apply thread's, `E.γ.kb`) to the
 new one `d'` (its facts `srvBeRO d'`, its write-back stock `srvWTStockInv γp.cnt d'`, the
 storage-version monitor's read token): `s.be` whole (at `d`) and the monitor's old read token out
 (the old backend's write-back tokens stay in its stock, M2's item 15; 2026-11-02, the
 backend-auth-split stage: with the old backend's pool of readers, for its `Close`), and, once `s.be`
 holds `d'`, `bemu`'s lock invariant and the apply
-thread's half of `s.be` and quarter of the ghost variable at `d'`. -/
+thread's half of `s.be` and quarter of the ghost variable at `d'`. (2026-12-05, `/version`'s item 1) `bemu`'s
+open share swaps with them: the new backend's in (one of its pool's), the old one's out (for its `Close`), with the
+live flag that refutes the old share's closed case, given back. -/
 theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBReal) :
-    srvWTPool E γp ⊢ bemuP s E.γbe 1 -∗ srvBeOwn s E -∗ srvBeRO d' -∗ srvWTStockInv γp.cnt d' -∗
-      apply.bkRT d' -∗ £ 1 -∗
+    srvWTPool E γp ⊢ bemuP s E.γbe E.γlv 1 -∗ srvBeOwn s E -∗ srvBeRO d' -∗ srvWTStockInv γp.cnt d' -∗
+      apply.bkRT d' -∗ backend.bOpen d'.γB backend.rdOpen -∗ £ 1 -∗
       |={⊤}=> ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeAddr s ↦ srvBeIface d.be ∗
         (∃ d2 : mvcc.KBReal, ⌜bkKey d2 = bkKey d⌝ ∗ apply.bkRT d2) ∗ apply.bkRT d ∗ srvBeRO d ∗
-        backend.bkRPool d.γB d.P d.be ∗
-        (srvBeAddr s ↦ srvBeIface d'.be -∗ bemuP s E.γbe 1 ∗
+        backend.bkRPool d.γB d.P d.be ∗ backend.bOpen d.γB backend.rdOpen ∗
+        dghostVar E.γlv (DFrac.own 1) false ∗
+        (srvBeAddr s ↦ srvBeIface d'.be -∗ bemuP s E.γbe E.γlv 1 ∗
           srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
           dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d')) := by
-  iintro #Hp Hbm Hbo #Hro' #Hs' Hrt' Hlc
+  iintro #Hp Hbm Hbo #Hro' #Hs' Hrt' HoN Hlc
   iunfold bemuP at Hbm
-  icases Hbm with ⟨%d1, Hbe1, Hg1, -⟩
+  icases Hbm with ⟨%d1, Hbe1, Hg1, -, Hop1⟩
   iunfold srvBeOwn at Hbo
-  icases Hbo with ⟨%d, %Hd, Hbe2, Hg2, #Hro, Hpl, Hrtd⟩
+  icases Hbo with ⟨%d, %Hd, Hbe2, Hg2, #Hro, Hpl, Hrtd, Hlv⟩
   icombine Hg1 Hg2 gives %Hag
   obtain ⟨-, Hk1⟩ := Hag
   have hbe : d1.be = d.be := congrArg Prod.snd Hk1
+  have hγ : d1.γB = d.γB := congrArg Prod.fst Hk1
+  -- (2026-12-05, `/version`'s item 1) the old backend's `bemu` share: open, since the live flag is
+  -- still `false` (the apply thread's, `srvBeOwn`)
+  icases Hop1 with (Hop1 | #Hlv1)
+  rotate_left
+  · iexfalso
+    ihave %Hf := dghostVar_agree E.γlv false (DFrac.own 1) true DFrac.discard $$ Hlv Hlv1
+    cases Hf
+  ihave Hop1 : backend.bOpen d.γB backend.rdOpen $$ [Hop1]
+  · iExactEq Hop1; rw [bemuP_QpMul_one, hγ]
   rw [hbe]
   icombine Hbe1 Hbe2 as Hbe
   unfold srvWTPool
@@ -168,7 +181,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
     ileft; iexact Hrt'
   imodintro
   iexists d
-  iframe Hbe Hro Hpl
+  iframe Hbe Hro Hpl Hop1 Hlv
   isplitr
   · ipureintro; exact Hd
   isplitl [Hrt]
@@ -181,6 +194,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
   iunfold bemuP
   iexists d'
   iframe Hb1 Hgm Hro'
+  ileft; rw [bemuP_QpMul_one]; iexact HoN
 
 end lemmas
 

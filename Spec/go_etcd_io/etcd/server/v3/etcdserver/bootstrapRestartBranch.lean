@@ -55,7 +55,8 @@ abbrev bootstrap.specRestartBranchAt (nt : Bool) (Fw : WalA GF → w64 → w64 �
   ∀ [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64)
     (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
-    (M : GMap Loc MemStorNamesRec) (a : WalA GF) (Rk : IProp GF),
+    (M : GMap Loc MemStorNamesRec) (a : WalA GF) (Rk : IProp GF)
+    (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
     -- the files' form opens to the files nothing purged, maybe torn, and closes back at the same incarnation
     walFilesOpens Fw →
     -- the interim law's premises on the raft names
@@ -93,7 +94,9 @@ abbrev bootstrap.specRestartBranchAt (nt : Bool) (Fw : WalA GF → w64 → w64 �
           backend.fileHolds (config.backendPathOf cfg.DataDir') D) ∗
         (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
         srvRestartDirs cfg.DataDir' ∗
-        (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+        -- (F1 option 2, 2026-12-04) the snapshot directory's handle at the binders: the prefix's (a crash image's) or
+        -- the open one (a graceful stop's), `bootstrapSnapshot`'s restart arm's; the open one back on success
+        (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm ∨
           snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
         -- (S6) the torn law's input and the revival's take
         (∃ x : X, □ Ph x cfg.DataDir' ∗
@@ -107,7 +110,7 @@ abbrev bootstrap.specRestartBranchAt (nt : Bool) (Fw : WalA GF → w64 → w64 �
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b ∗
-          memStorCells M ∗ Rk) }}
+          memStorCells M ∗ Rk ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) }}
 
 /-- **The core at the files not torn** (`walFilesR`): the instance the server's link proves from
 `bootstrapBackend.spec` (`bootstrapBackend.specRestartAt_R`). -/
@@ -136,7 +139,8 @@ abbrev bootstrap.specRestartRecoverAt (nt : Bool) (Fw : WalA GF → w64 → w64 
   ∀ [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ps : List w64)
     (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
-    (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF) (a : WalA GF) (Rk : IProp GF),
+    (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF) (a : WalA GF) (Rk : IProp GF)
+    (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
     walFilesOpens Fw →
     -- the interim law's premises on the raft names
     γ.vs = ps → γ.vs = bootGo.ps U cfg.InitialClusterToken' →
@@ -177,7 +181,9 @@ abbrev bootstrap.specRestartRecoverAt (nt : Bool) (Fw : WalA GF → w64 → w64 
         (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
         storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗
         srvRestartDirs cfg.DataDir' ∗
-        (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+        -- (F1 option 2, 2026-12-04) the snapshot directory's handle at the binders: the prefix's (a crash image's) or
+        -- the open one (a graceful stop's), `bootstrapSnapshot`'s restart arm's; the open one back on success
+        (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm ∨
           snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
         -- (S6) the torn law's input and the revival's take (as the first case's, at the old backend's index `i`)
         (∃ x : X, □ Ph x cfg.DataDir' ∗
@@ -190,16 +196,17 @@ abbrev bootstrap.specRestartRecoverAt (nt : Bool) (Fw : WalA GF → w64 → w64 
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R' ∗
-          memStorCells M ∗ Rk) }}
+          memStorCells M ∗ Rk ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) }}
 
 /-- **The core's first case at the files maybe torn** (`walFilesRT`, the crash contract's files). (S6, 2026-12-03)
 At `nt` false, indexed by a snapshot directory's handle (its names, images and removal resources): the torn law's
-input the handle at the data directory, the revival's token `snapSaved`. The server's link proves it from
+input the handle at the data directory (F1 option 2, 2026-12-04: the bare one, `snapDirInvB`, which the prefix's handle
+gives too), the revival's token `snapSaved`. The server's link proves it from
 `bootstrapBackend.specRestartT` and `bootstrapWALFromSnapshot.specTorn` (in place of `bootstrapBackend.tornObl`). -/
 abbrev bootstrap.specRestartBranchT : Prop :=
   bootstrap.specRestartBranchAt (GF := GF) (hG := hG) false walFilesRT
     (X := GName × (w64 → backend.Data → IProp GF) × (w64 → IProp GF))
-    (fun x dd => snapDirInvH (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
+    (fun x dd => snapDirInvB (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
 
 /-- **The core's second case at the files not torn** (`walFilesR`), from `bootstrapBackend.spec`. -/
 abbrev bootstrap.specRestartRecover : Prop :=
@@ -212,7 +219,7 @@ it from `bootstrapBackend.specRestartT` and `bootstrapWALFromSnapshot.specTorn`.
 abbrev bootstrap.specRestartRecoverT : Prop :=
   bootstrap.specRestartRecoverAt (GF := GF) (hG := hG) false walFilesRT
     (X := GName × (w64 → backend.Data → IProp GF) × (w64 → IProp GF))
-    (fun x dd => snapDirInvH (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
+    (fun x dd => snapDirInvB (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
 
 /-- (bootstrap restart S5, 2026-12-03, eleventh session) **The crash contract's first case from the core** at the
 crash contract's files (`walFilesRT`): for the deployment's names (the former interim law `bootstrapCrashContract.law`'s
@@ -236,7 +243,8 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   imodintro
   iintro %σ %Hs %i %L %D %M %a %γd %γm %c %Hp
   obtain ⟨h1, h2, h3, h4, h5, h6, hpos, hbl, h7, h8, h9, h10, hso, h11, h12, h13, h14, h15, h16⟩ := Hp
-  have hc := h cfg U γ id N dir ps σ Hs i L D M a (monoNatAuthOwn γm 1 c) walFilesRT_opens Hvs Hvsb Hpsne Hpsnd
+  have hc := h cfg U γ id N dir ps σ Hs i L D M a (monoNatAuthOwn γm 1 c) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))
+    walFilesRT_opens Hvs Hvsb Hpsne Hpsnd
     Hps0 Hidps Hlog hpos hbl Hid HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h16⟩
     (fun _ => hso)
   ihave Hc := hc $$ Hpkg
@@ -246,17 +254,18 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   iintro Himg Hpair %Φ
   ihave Hc2 := Hc $$ Himg Hpair %Φ
   icases Hc2 with #Hc2
-  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hfiles, Harea, Htp, Hdirs, ⟨%hsd, #Hh, Hγm⟩, Htok⟩ HΦ
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hfiles, Harea, Htp, Hdirs, ⟨%hsd, Hpre, Hγm⟩, Htok⟩ HΦ
+  -- (F1 option 2, 2026-12-04) the prefix's handle for `bootstrapSnapshot`, its bare one for the torn law and the take
+  icases snapDirPre_bare _ _ _ _ $$ Hpre with ⟨#Hh, Hpre⟩
   -- (AR-10 graceful, 2026-12-03) the core's cells: the crash contract's registry is empty (`M = ∅`)
   ihave HMc : memStorCells (GF := GF) M $$ []
   · rw [h15]; iapply memStorCells_empty
   -- (AR-10 graceful, 2026-12-04) the core's held resource `Rk` is the counter, which the revival's take spends
   -- (`srvSnapTake`) and the core gives back on success
-  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok Hγm]
+  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok Hγm Hpre]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok
-    isplitr
-    · iexists γd, _, _
-      iexact Hh
+    isplitl [Hpre]
+    · ileft; iexact Hpre
     isplitr
     · iexists (γd, srvImageM γ.authOn γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
       isplitr
@@ -270,10 +279,10 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   iintro %b %err ⟨Htt, Hb⟩
   iapply HΦ
   iframe Htt
-  icases Hb with (%Herr | ⟨%Herr, Hok, -, Hγm⟩)
+  icases Hb with (%Herr | ⟨%Herr, Hok, -, Hγm, #Hsdo⟩)
   · ileft; ipureintro; exact Herr
   iright
-  iframe Hok Hγm
+  iframe Hok Hγm Hsdo
   ipureintro; exact Herr
 
 /-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract's second case from the core** at the crash
@@ -296,7 +305,8 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   imodintro
   iintro %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %Hp
   obtain ⟨h1, h2, hmeta, h4, h5, hbl, hbb, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := Hp
-  have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a (monoNatAuthOwn γm 1 c) walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0
+  have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a (monoNatAuthOwn γm 1 c) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))
+    walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0
     Hidps Hlog
     Hid HidOk Hdir hmeta hbl
     ⟨h1, h2, hmeta.1, h4, h5, hbb, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h18⟩
@@ -308,17 +318,18 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   iintro HpairD Himg Hpair %Φ
   ihave Hc2 := Hc $$ HpairD Himg Hpair %Φ
   icases Hc2 with #Hc2
-  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hfiles, Harea, Htp, Hsh, Hdirs, ⟨%hsd, #Hh, Hγm⟩, Htok⟩ HΦ
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hfiles, Harea, Htp, Hsh, Hdirs, ⟨%hsd, Hpre, Hγm⟩, Htok⟩ HΦ
+  -- (F1 option 2, 2026-12-04) the prefix's handle for `bootstrapSnapshot`, its bare one for the torn law and the take
+  icases snapDirPre_bare _ _ _ _ $$ Hpre with ⟨#Hh, Hpre⟩
   have hc' : c ≤ uint.nat σ.base.index' + 1 := hsd.2
   -- (AR-10 graceful, 2026-12-03) the core's cells: the crash contract's registry is empty (`M = ∅`)
   ihave HMc : memStorCells (GF := GF) M $$ []
   · rw [h17]; iapply memStorCells_empty
   -- (AR-10 graceful, 2026-12-04) the core's held resource `Rk` is the counter, given back on success
-  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok Hγm]
+  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok Hγm Hpre]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok
-    isplitr
-    · iexists γd, _, _
-      iexact Hh
+    isplitl [Hpre]
+    · ileft; iexact Hpre
     isplitr
     · iexists (γd, srvImageM γ.authOn γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
       isplitr
@@ -333,10 +344,10 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   iintro %b %err ⟨Htt, Hb⟩
   iapply HΦ
   iframe Htt
-  icases Hb with (%Herr | ⟨%Herr, Hok, HR', -, Hγm⟩)
+  icases Hb with (%Herr | ⟨%Herr, Hok, HR', -, Hγm, #Hsdo⟩)
   · ileft; ipureintro; exact Herr
   iright
-  iframe Hok HR' Hγm
+  iframe Hok HR' Hγm Hsdo
   ipureintro; exact Herr
 
 /-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract from the core**, both cases: for the
@@ -417,17 +428,23 @@ theorem bootstrapRestartContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
         srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
         srvRestartDirs cfg.DataDir' ∗
         (⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          -- (F1 option 2, 2026-12-04) the prefix's handle (a crash image's) or the open one (a graceful stop's)
+          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
+            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
           monoNatAuthOwn γm 1 c) ∗
         threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b ∗
-          memStorCells M ∗ monoNatAuthOwn γm 1 c) }} := by
+          memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γm (uint.nat j + 1))) }} := by
   iintro #Hpkg
   obtain ⟨h1, h2, h3, h4, h5, h6, hpos, hbl, h7, h8, h9, h10, hso, h11, h12, h13, h14, h16⟩ := Hp
-  have hc := h cfg U γ id N dir ps σ Hs i L D M a (monoNatAuthOwn γm 1 c) walFilesRT_opens Hvs Hvsb Hpsne Hpsnd
+  have hc := h cfg U γ id N dir ps σ Hs i L D M a (monoNatAuthOwn γm 1 c) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))
+    walFilesRT_opens Hvs Hvsb Hpsne Hpsnd
     Hps0 Hidps Hlog hpos hbl Hid HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h16⟩
     (fun _ => hso)
   ihave Hc := hc $$ Hpkg
@@ -435,12 +452,14 @@ theorem bootstrapRestartContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   iintro Himg Hpair %Φ
   ihave Hc2 := Hc $$ Himg Hpair %Φ
   icases Hc2 with #Hc2
-  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, HMc, Hfiles, Harea, Htp, Hdirs, ⟨%hsd, #Hh, Hγm⟩, Htok⟩ HΦ
-  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok Hγm]
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, HMc, Hfiles, Harea, Htp, Hdirs, ⟨%hsd, Hpre, Hγm⟩, Htok⟩ HΦ
+  -- (F1 option 2, 2026-12-04) the handle (the prefix's or the open one) for `bootstrapSnapshot`, its bare one for the
+  -- torn law and the take
+  icases snapDirPreOr_bare _ _ _ _ $$ Hpre with ⟨#Hh, Hpre⟩
+  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok Hγm Hpre]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hdirs Htok
-    isplitr
-    · iexists γd, _, _
-      iexact Hh
+    isplitl [Hpre]
+    · iexact Hpre
     isplitr
     · iexists (γd, srvImageM γ.authOn γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
       isplitr
@@ -454,10 +473,10 @@ theorem bootstrapRestartContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   iintro %b %err ⟨Htt, Hb⟩
   iapply HΦ
   iframe Htt
-  icases Hb with (%Herr | ⟨%Herr, Hok, HMc, Hγm⟩)
+  icases Hb with (%Herr | ⟨%Herr, Hok, HMc, Hγm, #Hsdo⟩)
   · ileft; ipureintro; exact Herr
   iright
-  iframe Hok HMc Hγm
+  iframe Hok HMc Hγm Hsdo
   ipureintro; exact Herr
 
 /-- (AR-10 graceful, 2026-12-04) **The graceful contract's second case from the core** (the `.snap.db` recovery), as
@@ -496,17 +515,23 @@ theorem bootstrapRestartContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
         storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds R' ∗
         srvRestartDirs cfg.DataDir' ∗
         (⌜γ.snapLoc id = some γd ∧ c ≤ σ.b + 1⌝ ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          -- (F1 option 2, 2026-12-04) the prefix's handle (a crash image's) or the open one (a graceful stop's)
+          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
+            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
           monoNatAuthOwn γm 1 c) ∗
         threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R' ∗
-          memStorCells M ∗ monoNatAuthOwn γm 1 c) }} := by
+          memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γm (uint.nat j + 1))) }} := by
   iintro #Hpkg
   obtain ⟨h1, h2, hmeta, h4, h5, hbl, hbb, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h18⟩ := Hp
-  have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a (monoNatAuthOwn γm 1 c) walFilesRT_opens Hvs Hvsb Hpsne
+  have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a (monoNatAuthOwn γm 1 c) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))
+    walFilesRT_opens Hvs Hvsb Hpsne
     Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir hmeta hbl
     ⟨h1, h2, hmeta.1, h4, h5, hbb, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h18⟩
   ihave Hc := hc $$ Hpkg
@@ -514,13 +539,15 @@ theorem bootstrapRestartContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   iintro HpairD Himg Hpair %Φ
   ihave Hc2 := Hc $$ HpairD Himg Hpair %Φ
   icases Hc2 with #Hc2
-  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, HMc, Hfiles, Harea, Htp, Hsh, Hdirs, ⟨%hsd, #Hh, Hγm⟩, Htok⟩ HΦ
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, HMc, Hfiles, Harea, Htp, Hsh, Hdirs, ⟨%hsd, Hpre, Hγm⟩, Htok⟩ HΦ
+  -- (F1 option 2, 2026-12-04) the handle (the prefix's or the open one) for `bootstrapSnapshot`, its bare one for the
+  -- torn law and the take
+  icases snapDirPreOr_bare _ _ _ _ $$ Hpre with ⟨#Hh, Hpre⟩
   have hc' : c ≤ uint.nat σ.base.index' + 1 := hsd.2
-  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok Hγm]
+  iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok Hγm Hpre]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hfiles Harea Htp Hsh Hdirs Htok
-    isplitr
-    · iexists γd, _, _
-      iexact Hh
+    isplitl [Hpre]
+    · iexact Hpre
     isplitr
     · iexists (γd, srvImageM γ.authOn γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
       isplitr
@@ -535,10 +562,10 @@ theorem bootstrapRestartContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   iintro %b %err ⟨Htt, Hb⟩
   iapply HΦ
   iframe Htt
-  icases Hb with (%Herr | ⟨%Herr, Hok, HR', HMc, Hγm⟩)
+  icases Hb with (%Herr | ⟨%Herr, Hok, HR', HMc, Hγm, #Hsdo⟩)
   · ileft; ipureintro; exact Herr
   iright
-  iframe Hok HR' HMc Hγm
+  iframe Hok HR' HMc Hγm Hsdo
   ipureintro; exact Herr
 
 /-- (AR-10 graceful, 2026-12-04) **The graceful contract from the core**, both cases, for the deployment's names (the

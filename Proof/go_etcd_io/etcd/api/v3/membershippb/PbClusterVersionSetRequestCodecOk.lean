@@ -197,8 +197,8 @@ theorem pbClusterVersionSetReqC_ownedOk
     pbClusterVersionSetReqO_ownCFresh, pbClusterVersionSetReqO_anyC, pbEncC_pbClusterVersionSetReqC]
   dsimp only [pbClusterVersionSetReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : ClusterVersionSetReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : ClusterVersionSetReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val membershippb.ClusterVersionSetRequest) : IProp GF) ⊢ clusterVersionSetReqAny l

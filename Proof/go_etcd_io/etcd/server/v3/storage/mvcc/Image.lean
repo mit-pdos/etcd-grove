@@ -77,26 +77,28 @@ theorem bkNoCmp_of_fkCl (γ : BNames) (P : BParams) {D : Data} (h : noCmpData D)
 
 omit package_sem in
 /-- The same data's compaction keys are well formed: the bit at `true` (question 4, 2026-10-29). -/
-theorem fkV_of_fkCl (γ : BNames) (P : BParams) {D : Data} (h : noCmpData D) :
+theorem fkV_of_fkCl (γ : BNames) (P : BParams) {D : Data} (h : noCmpData D)
+    (hkv : ∀ n k v, P.SB n = true → dget D n k = some v → P.KV k) :
     fkCl (GF := GF) γ P D ⊢ fkV γ true := by
   iintro H
   icases fkCl_parts (GF := GF) γ P D $$ H with ⟨-, H⟩
-  rw [fkWInit_of_wf (fkWfD_of_abs P (fkAbsD_of_noCmp h))]
+  rw [fkWInit_of_wf (fkWfD_of_abs P (fkAbsD_of_noCmp h) hkv)]
   iexact H
 
 omit package_sem in
 /-- **Both from one creation resource** (review round 10, R10-1: the wiring needs the token and the
 bit from the same `fkCl`): over data with no compaction recorded, the no-compaction token and the
 bit at `true`. -/
-theorem bkNoCmp_fkV_of_fkCl (γ : BNames) (P : BParams) {D : Data} (h : noCmpData D) :
+theorem bkNoCmp_fkV_of_fkCl (γ : BNames) (P : BParams) {D : Data} (h : noCmpData D)
+    (hkv : ∀ n k v, P.SB n = true → dget D n k = some v → P.KV k) :
     fkCl (GF := GF) γ P D ⊢ bkNoCmp γ ∗ fkV γ true := by
   unfold fkCl
   rw [fkInit_of_abs (fkAbsD_of_noCmp h), fkVals_of_noCmp h,
-    fkWInit_of_wf (fkWfD_of_abs P (fkAbsD_of_noCmp h))]
+    fkWInit_of_wf (fkWfD_of_abs P (fkAbsD_of_noCmp h) hkv)]
   unfold bkNoCmp fkFlag fkV fkVR
   iintro ⟨H1, H2, H3, #Hv⟩
   iframe H1 H2 H3
-  iexists 0, (none, none); iexact Hv
+  iexists hvWInit P D, 0, (none, none); iexact Hv
 
 omit package_sem in
 /-- **The bit over data whose compaction keys are well formed** (R10-1; a restart over a file that

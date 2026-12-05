@@ -14,6 +14,7 @@ Lean-first.
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompactionResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbReplyLent
 
 @[expose] public section
 
@@ -50,6 +51,16 @@ abbrev CompactionResponse.PbModelSize.specOwned : Prop :=
   {{ (n : w64), RET #n; ∃ sc' : w32, compactRespOwnP l c sc' ph ∗
       ⌜compactRespSize c < 2 ^ 63 → sint.Z n = compactRespSize c ∧ sc' = cacheStore (compactRespSize c)⌝ ∗
       (⌜compactRespSize c < 2 ^ 63⌝ -∗ compactRespSubFresh ph c) }}
+
+/-- **On a reply whose header is lent** (`compactRespLent`; #81 s8r, W-b, coordinator-E #81 7430111726):
+the uncached call (`proto.Size`'s) returns the size when it fits an `int`, the reply given back. It stores
+the caches without setting their flags (the header is not frozen). -/
+abbrev CompactionResponse.PbModelSize.specHdrLent : Prop :=
+  ∀ (l : Loc) (c : CompactRespC) (dqI dqR : DFrac),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ compactRespLent (GF := GF) l dqI dqR c }}
+    (App (Val (l @!! go.GoType.PointerType etcdserverpb.CompactionResponse.ty @!! go!"PbModelSize"))
+      (Val #false))
+  {{ (n : w64), RET #n; ⌜compactRespSize c < 2 ^ 63 → sint.Z n = compactRespSize c⌝ ∗ compactRespLent l dqI dqR c }}
 
 end spec
 

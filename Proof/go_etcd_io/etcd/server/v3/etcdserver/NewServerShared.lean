@@ -149,7 +149,7 @@ instance leadTimeP_fractional (s : Loc) : Fractional (leadTimeP (GF := GF) s) :=
 
 /-- `bemu`'s resource is fractional (for `sync.init_RWMutex`); (D22 receiver epochs, S7b) the
 witnesses agree by the current backend's ghost variable. -/
-instance bemuP_fractional (s : Loc) (γbe : GName) : Fractional (bemuP (GF := GF) s γbe) where
+instance bemuP_fractional (s : Loc) (γbe γlv : GName) : Fractional (bemuP (GF := GF) s γbe γlv) where
   fractional p q := by
     -- (R6, 2026-11-07) the ghost variable records the backend's key `bkKey d`, so two parts'
     -- witnesses agree on `d.be` (all the points-to reads), and the first's is kept
@@ -167,24 +167,45 @@ instance bemuP_fractional (s : Loc) (γbe : GName) : Fractional (bemuP (GF := GF
       fun k r1 r2 => by
         rw [show (r1 + r2).half = r1.half + r2.half from Subtype.ext (by grind)]
         exact (dghostVar_fractional (GF := GF) γbe k).fractional r1.half r2.half
+    -- (2026-12-05, `/version`'s item 1) the open share at `QpMul r rdOpen`, additive in `r`
+    have hop : ∀ (γB : backend.BNames) (r1 r2 : Qp),
+        (backend.bOpen γB (QpMul (r1 + r2) backend.rdOpen) : IProp GF) ⊣⊢
+          backend.bOpen γB (QpMul r1 backend.rdOpen) ∗ backend.bOpen γB (QpMul r2 backend.rdOpen) :=
+      fun γB r1 r2 => by
+        rw [show QpMul (r1 + r2) backend.rdOpen = QpMul r1 backend.rdOpen + QpMul r2 backend.rdOpen from
+          Subtype.ext (by simp only [QpMul]; show (r1.val + r2.val) * _ = _; grind)]
+        exact backend.bOpen_add γB _ _
     unfold bemuP
     constructor
-    · iintro ⟨%d, Hp, Hg, #Hro⟩
+    · iintro ⟨%d, Hp, Hg, #Hro, Hop⟩
       icases (hpt d.be p q).1 $$ Hp with ⟨Hp1, Hp2⟩
       icases (hgv (bkKey d) p q).1 $$ Hg with ⟨Hg1, Hg2⟩
-      isplitl [Hp1 Hg1]
-      · iexists d; iframe Hp1 Hg1 Hro
-      · iexists d; iframe Hp2 Hg2 Hro
-    · iintro ⟨⟨%d, Hp1, Hg1, #Hro⟩, ⟨%d', Hp2, Hg2, -⟩⟩
+      icases Hop with (Hop | #Hlv)
+      · icases (hop d.γB p q).1 $$ Hop with ⟨Ho1, Ho2⟩
+        isplitl [Hp1 Hg1 Ho1]
+        · iexists d; iframe Hp1 Hg1 Hro; ileft; iexact Ho1
+        · iexists d; iframe Hp2 Hg2 Hro; ileft; iexact Ho2
+      · isplitl [Hp1 Hg1]
+        · iexists d; iframe Hp1 Hg1 Hro; iright; iexact Hlv
+        · iexists d; iframe Hp2 Hg2 Hro; iright; iexact Hlv
+    · iintro ⟨⟨%d, Hp1, Hg1, #Hro, Ho1⟩, ⟨%d', Hp2, Hg2, -, Ho2⟩⟩
       ihave %Hk := dghostVar_agree γbe (bkKey d) _ (bkKey d') _ $$ Hg1 Hg2
       have hbe : d'.be = d.be := (congrArg Prod.snd Hk).symm
+      have hγ : d'.γB = d.γB := (congrArg Prod.fst Hk).symm
       rw [← Hk] at *
-      rw [hbe]
+      rw [hbe, hγ]
       iexists d
       iframe Hro
       isplitl [Hp1 Hp2]
       · iapply (hpt d.be p q).2; iframe Hp1 Hp2
+      isplitl [Hg1 Hg2]
       · iapply (hgv (bkKey d) p q).2; iframe Hg1 Hg2
+      -- (a closed part makes the whole closed: the open part's share is dropped)
+      icases Ho1 with (Ho1 | #Hlv) <;> icases Ho2 with (Ho2 | #Hlv2)
+      · ileft; iapply (hop d.γB p q).2; iframe Ho1 Ho2
+      · iright; iexact Hlv2
+      · iright; iexact Hlv
+      · iright; iexact Hlv
 
 /-- **The auth history's tie to the log, allocated** (H5): the auth store's cap at its two boot
 states, and the log's empty lower bound, give the tie at the empty log (`srvHist []`). -/

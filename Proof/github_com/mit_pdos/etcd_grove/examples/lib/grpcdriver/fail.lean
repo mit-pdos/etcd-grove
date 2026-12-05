@@ -16,6 +16,7 @@ public import Spec.google_golang_org.protobuf.types.known.wrapperspb.String
 public import Perennial.Spec.context.Background
 public import Proof.context.LibKeysChain
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -87,7 +88,7 @@ theorem fail.wp_proof (wp_freshValue : freshValue.spec (GF := GF) (hG := hG))
         unfold failSpec
         itrivial
       isplitl [Hinp]
-      · simp only [pbStringValueT, pbStringValue]
+      · iapply pbStringValueT_send_intro
         iexact Hinp
       isplitl []
       · iapply (ownSlice_nil (V := GoInterface) DFrac.discard)
@@ -129,7 +130,7 @@ theorem fail.wp_proof (wp_freshValue : freshValue.spec (GF := GF) (hG := hG))
         unfold failSpec
         itrivial
       isplitl [Hinp]
-      · simp only [pbStringValueT, pbStringValue]
+      · iapply pbStringValueT_send_intro
         iexact Hinp
       isplitl []
       · iapply (ownSlice_nil (V := GoInterface) DFrac.discard)

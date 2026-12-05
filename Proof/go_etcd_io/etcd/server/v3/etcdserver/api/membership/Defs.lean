@@ -109,14 +109,18 @@ URLs: `Clone` copies them, the writers replace the slice). (No `peerURLsOk` sinc
 `memberIs`.) The cluster's lock holds half of each member it lists (`rcLockInv`, through `memAt`),
 the apply thread (`clusterMem`) the other half; both carry the read-only client URLs. Its peer-URL
 slice is nil exactly when `mm.peerNil` (B3, 2026-12-04, coordinator-E #50 7419009237: what
-`json.Marshal` writes, `null` or `[]`, `apply.memberEnc`). -/
+`json.Marshal` writes, `null` or `[]`, `apply.memberEnc`). The addresses of its two embedded structs
+(`RaftAttributes`, `Attributes`) are not nil (msm-noax, 2026-12-04: what puts the fields back together
+into the record's points-to, `typedPointsto_combine`, for `MustSaveMemberToBackend`'s
+`json.Marshal(m)`; every member comes from a record's points-to, which gives them). -/
 def membership.memberAt (m : Loc) (q : Qp) (mm : apply.MemberM) : IProp GF :=
   iprop(⌜m ≠ null⌝ ∗ ∃ (pu cu : GoSlice),
     membership.mIDAddr m ↦{DFrac.own q} mm.id ∗ membership.mPeerURLsAddr m ↦{DFrac.own q} pu ∗
     membership.mIsLearnerAddr m ↦{DFrac.own q} mm.isLearner ∗
     membership.mNameAddr m ↦{DFrac.own q} mm.name ∗
     membership.mClientURLsAddr m ↦{DFrac.own q} cu ∗ pu ↦*{DFrac.own q} mm.peerURLs ∗
-    cu ↦*□ mm.clientURLs ∗ ⌜mm.peerNil = true ↔ pu = slice.nil⌝)
+    cu ↦*□ mm.clientURLs ∗ ⌜(mm.peerNil = true ↔ pu = slice.nil) ∧
+      membership.mRaftAttrAddr m ≠ null ∧ membership.mAttrAddr m ≠ null⌝)
 
 /-- A member record `l` the backend's read made, with its ID `id` (bootstrap restart S1, 2026-11-29: the
 map key, which `buildConfStateFromV3store`'s `confStateFromMembers` reads), its peer URLs `pus` and (route B,
@@ -160,9 +164,12 @@ def membership.clusterMemIn (c : Loc) (mem : GMap w64 apply.MemberM) (id : w64) 
     IProp GF :=
   iprop(∃ ms : GMap w64 Loc, membership.memAt c (1 : Qp).half ms mem ∗ ⌜ms !! id = some m⌝)
 
-/-- The member `m`, owned (some id). -/
+/-- The member `m`, owned (some id), the addresses of its two nested structs non-null (`Clone` gives
+them: what joining its fields back into one `Member` points-to takes, `typedPointsto_combine`; #85,
+the members handler's `json.Encode`, 2026-12-05). -/
 def membership.ownMember (m : Loc) : IProp GF :=
-  iprop(∃ id : w64, membership.memberIs m id)
+  iprop(∃ id : w64, membership.memberIs m id ∗
+    ⌜membership.mRaftAttrAddr m ≠ null ∧ membership.mAttrAddr m ≠ null⌝)
 
 /-- The slice `sl` of members `ms`, owned (`Members()`' result). -/
 def membership.membersAt (sl : GoSlice) (ms : List Loc) : IProp GF :=
@@ -476,7 +483,8 @@ theorem membership.membersL_acc (l : List (Loc × w64)) (k : Nat) (x : Loc × w6
   iexact Hr
 
 /-- The (pointer, id) members, as owned members. -/
-theorem membership.membersL_own (l : List (Loc × w64)) :
+theorem membership.membersL_own (l : List (Loc × w64))
+    (hn : ∀ p ∈ l, membership.mRaftAttrAddr p.1 ≠ null ∧ membership.mAttrAddr p.1 ≠ null) :
     ([∗list] p ∈ l, membership.memberIs (GF := GF) p.1 p.2) ⊢
       [∗list] m ∈ l.map Prod.fst, membership.ownMember m := by
   induction l with
@@ -491,8 +499,8 @@ theorem membership.membersL_own (l : List (Loc × w64)) :
     simp only [List.map_cons]
     iapply BigSepL.bigSepL_cons.2
     isplitl [Hx]
-    · iunfold membership.ownMember; iexists x.2; iexact Hx
-    · iapply ih $$ Hl
+    · iunfold membership.ownMember; iexists x.2; iframe Hx; ipureintro; exact hn x (by simp)
+    · iapply (ih (fun p hp => hn p (by simp [hp]))) $$ Hl
 
 /-- A member at `q1 + q2` is two parts. -/
 theorem membership.memberAt_split (m : Loc) (q1 q2 : Qp) (mm : apply.MemberM) :
@@ -546,7 +554,7 @@ theorem membership.memberAt_agree (m : Loc) (q1 q2 : Qp) (mm1 mm2 : apply.Member
   ihave %Hpus := ownSlice_agree _ _ _ _ _ $$ Hpus1 Hpus2
   ihave %Hcus := ownSlice_agree _ _ _ _ _ $$ Hcus1 Hcus2
   ipureintro
-  have Hpn : mm1.peerNil = mm2.peerNil := Bool.eq_iff_iff.mpr (Hpn1.trans Hpn2.symm)
+  have Hpn : mm1.peerNil = mm2.peerNil := Bool.eq_iff_iff.mpr (Hpn1.1.trans Hpn2.1.symm)
   cases mm1; cases mm2
   simp_all
 
@@ -554,7 +562,8 @@ theorem membership.memberAt_agree (m : Loc) (q1 q2 : Qp) (mm1 mm2 : apply.Member
 fields and URL slices are owned at `q` (`memberAt`'s form until 2026-11-02, as `applyConfChange`
 assembles the unmarshalled member) is a member at `q`. -/
 theorem membership.memberAt_of_owned (m : Loc) (q : Qp) (mm : apply.MemberM) (pu cu : GoSlice)
-    (hnn : m ≠ null) (hpn : mm.peerNil = true ↔ pu = slice.nil) :
+    (hnn : m ≠ null) (hpn : mm.peerNil = true ↔ pu = slice.nil)
+    (hra : membership.mRaftAttrAddr m ≠ null) (hat : membership.mAttrAddr m ≠ null) :
     membership.mIDAddr m ↦{DFrac.own q} mm.id ∗ membership.mPeerURLsAddr m ↦{DFrac.own q} pu ∗
       membership.mIsLearnerAddr m ↦{DFrac.own q} mm.isLearner ∗
       membership.mNameAddr m ↦{DFrac.own q} mm.name ∗
@@ -569,7 +578,7 @@ theorem membership.memberAt_of_owned (m : Loc) (q : Qp) (mm : apply.MemberM) (pu
   iexists pu, cu
   iframe
   first
-  | (isplitl; iexact Hcus; ipureintro; exact hpn)
+  | (isplitl; iexact Hcus; ipureintro; exact ⟨hpn, hra, hat⟩)
   | iexact Hcus
 
 /-- The members map at `q1 + q2` is two parts. -/

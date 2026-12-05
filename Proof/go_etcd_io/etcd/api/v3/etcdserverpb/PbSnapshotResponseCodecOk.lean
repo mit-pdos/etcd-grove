@@ -219,8 +219,8 @@ theorem pbSnapshotRespC_ownedOk
     pbSnapshotRespO_ownCFresh, pbSnapshotRespO_anyC, pbEncC_pbSnapshotRespC]
   try dsimp only [pbSnapshotRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : SnapshotRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : SnapshotRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.SnapshotResponse) : IProp GF) ⊢ snapshotRespAny l

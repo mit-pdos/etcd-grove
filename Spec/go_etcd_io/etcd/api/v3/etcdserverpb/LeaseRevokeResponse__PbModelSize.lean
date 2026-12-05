@@ -14,6 +14,7 @@ Lean-first.
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseRevokeResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbReplyLent
 
 @[expose] public section
 
@@ -50,6 +51,16 @@ abbrev LeaseRevokeResponse.PbModelSize.specOwned : Prop :=
   {{ (n : w64), RET #n; ∃ sc' : w32, leaseRevokeRespOwnP l c sc' ph ∗
       ⌜leaseRevokeRespSize c < 2 ^ 63 → sint.Z n = leaseRevokeRespSize c ∧ sc' = cacheStore (leaseRevokeRespSize c)⌝ ∗
       (⌜leaseRevokeRespSize c < 2 ^ 63⌝ -∗ leaseRevokeRespSubFresh ph c) }}
+
+/-- **On a reply whose header is lent** (`leaseRevokeRespLent`; #81 s8r, W-b, coordinator-E #81 7430111726):
+the uncached call (`proto.Size`'s) returns the size when it fits an `int`, the reply given back. It stores
+the caches without setting their flags (the header is not frozen). -/
+abbrev LeaseRevokeResponse.PbModelSize.specHdrLent : Prop :=
+  ∀ (l : Loc) (c : LeaseRevokeRespC) (dqI dqR : DFrac),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ leaseRevokeRespLent (GF := GF) l dqI dqR c }}
+    (App (Val (l @!! go.GoType.PointerType etcdserverpb.LeaseRevokeResponse.ty @!! go!"PbModelSize"))
+      (Val #false))
+  {{ (n : w64), RET #n; ⌜leaseRevokeRespSize c < 2 ^ 63 → sint.Z n = leaseRevokeRespSize c⌝ ∗ leaseRevokeRespLent l dqI dqR c }}
 
 end spec
 

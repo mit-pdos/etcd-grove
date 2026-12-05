@@ -74,10 +74,6 @@ theorem prepW1_bal (σ : RState) (m : Prepare) : (prepW1 σ m).bal =
 @[simp] theorem prepW1_lb (σ : RState) (m : Prepare) : (prepW1 σ m).lb = (prepW0 σ m).lb := by
   unfold prepW1; split <;> rfl
 
-theorem prepW1_eq (σ : RState) (m : Prepare) :
-    prepW1 σ m = { prepW0 σ m with bal := (prepW1 σ m).bal } := by
-  unfold prepW1; split <;> rfl
-
 theorem setInst_setInst (σ : RState) (x : InstId) (a b : InstRec) :
     (σ.setInst x a).setInst x b = σ.setInst x b := by
   simp only [RState.setInst]

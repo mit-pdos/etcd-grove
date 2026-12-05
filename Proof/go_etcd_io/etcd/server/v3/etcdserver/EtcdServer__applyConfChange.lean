@@ -252,6 +252,8 @@ local macro "succ_tail" : tactic => `(tactic| (
   iStructNamed Hcv
   ihave %Hmnn := typedPointsto_not_null _ _ _ $$ Member
   iStructNamed Member
+  ihave %Hra := typedPointsto_not_null _ _ _ $$ RaftAttributes
+  ihave %Hat := typedPointsto_not_null _ _ _ $$ Attributes
   iStructNamed RaftAttributes
   iStructNamed Attributes
   wp_apply (hGetNodeId.1 cc _ m) $$ [] as -
@@ -263,7 +265,7 @@ local macro "succ_tail" : tactic => `(tactic| (
   wsteps
   rw [Hvlrn, Hvnm]
   subst Hpus
-  imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
+  imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn Hra Hat $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
   · simp only [membership.ccMemberAt]
     iframe
   ihave #HbeSave : membership.beSaveOk
@@ -275,7 +277,7 @@ local macro "succ_tail" : tactic => `(tactic| (
         (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) $$ []
   · iunfold membership.beSaveOk
     iintro !> %Φ' !> ⟨⟨Hp, Hu, Hw, Ht, Hb⟩, Hmm⟩ HΦ'
-    wp_apply (hSave mbl lgm d (E.Pk d) E.f Pre Q Post membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W (Or.inl (Or.inl rfl)) Hmem)
+    wp_apply (hSave mbl lgm d (E.Pk d) E.f Pre Q Post membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W (Or.inl (Or.inl rfl)) Hmem Hmbt)
       $$ [Hp Hu Hw Ht Hb Hmm] as ⟨Hpo, Ht, Hb, Hmm⟩
     · iframe #; iframe
       isplitr
@@ -575,6 +577,8 @@ theorem EtcdServer.applyConfChange.wp_proof
     iStructNamed Hcv
     ihave %Hmnn := typedPointsto_not_null _ _ _ $$ Member
     iStructNamed Member
+    ihave %Hra := typedPointsto_not_null _ _ _ $$ RaftAttributes
+    ihave %Hat := typedPointsto_not_null _ _ _ $$ Attributes
     iStructNamed RaftAttributes
     iStructNamed Attributes
     wp_apply (hGetNodeId.1 cc _ m) $$ [] as -
@@ -616,7 +620,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     wsteps
     rw [Hvlrn, Hvnm]
     subst Hpus
-    imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
+    imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn Hra Hat $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
     · simp only [membership.ccMemberAt]
       iframe
     simp only [ccMembRes]
@@ -694,7 +698,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       ipureintro; exact Hlgmnn
 
   -- `ApplyBoth`: (2026-10-30, the repair) a view; an `AddNode` (static membership, D3)
-  obtain ⟨Hkb, HγB, Hdv, Hdyn, Hmem, Hrem⟩ := Hv3p rfl
+  obtain ⟨Hkb, HγB, Hdv, Hdyn, Hmem, Hrem, Hmbt⟩ := Hv3p rfl
   simp only [↓reduceIte]
   obtain ⟨γn, rfl⟩ : ∃ n, dv = some n := Option.ne_none_iff_exists'.mp Hdv
   have Hccp := Hdyn γn rfl
@@ -723,7 +727,7 @@ theorem EtcdServer.applyConfChange.wp_proof
   -- (2026-11-02, the backend-auth-split stage) the members' buckets idle, for the read
   icases (clusterBkts_split d.γB rs.bk).1 $$ Hcl with ⟨Hmb, Hcv⟩
   iunfold srvBeRO at HbeRO
-  icases HbeRO with ⟨%gx, %Pk, #HisB⟩
+  icases HbeRO with ⟨%gx, %Pk, #HisB, -, -, #HnoCl, %Hmhas⟩
   ihave #Pmem : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -737,7 +741,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       (membership.membersOfBk rs.bk).1 (membership.membersOfBk rs.bk).2 $$ []
   · iunfold membership.beReadOk
     iintro !> %Φ' !> ⟨Hmb, Hpl, Htk⟩ HΦ'
-    wp_apply (hRead mbl lgm d (mvcc.api.mvccW gx) Pk rs.bk HmD) $$ [Hmb Hpl Htk]
+    wp_apply (hRead mbl lgm d (mvcc.api.mvccW gx) Pk rs.bk HmD Hmhas.1 Hmhas.2) $$ [Hmb Hpl Htk]
       as %mp %rp ⟨Hpl, Htk, Hmb, Hmr, Hrm⟩
     · iframe #; iframe; ipureintro; exact Hlgmnn
     ihave Hmr := membership.membersReadT_read mp rs.bk $$ Hmr

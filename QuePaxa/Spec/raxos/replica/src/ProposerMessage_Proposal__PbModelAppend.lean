@@ -7,6 +7,10 @@ message alike. The message must marshal (`qpPmPropMarshals`: every string of `Id
 method appends the first invalid one and returns an error, `ValidString`; every element's `Id` and messages
 valid UTF-8, else an element's `PbModelAppend` returns an error, which is returned) and the result fit an `int`
 (`bs.length + qpPmPropSize c < 2^48`). Lean-first.
+
+`specFail` (#37, `PbMarshalFailOk`, 2026-12-05): the same call at any content: the method returns `nil`
+only if the content marshals (`qpPmPropMarshals`: its `Ids` and every batch's `Id` and messages valid UTF-8; a sub-message's failing append returns its error, as a failing check
+does); the fields and the buffer come back, and `b`'s array (`sliceKeep`).
 -/
 module
 
@@ -47,6 +51,27 @@ abbrev QpxProposerMessage_Proposal.PbModelAppend.spec : Prop :=
       l.[raxos.replica.src.ProposerMessage_Proposal, go!"ClientBatches"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
       l.[raxos.replica.src.ProposerMessage_Proposal, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ qpPmPropEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
+
+/-- See the file header (`specFail`). -/
+abbrev QpxProposerMessage_Proposal.PbModelAppend.specFail : Prop :=
+  ∀ (l : Loc) (dq d1 ds du : DFrac) (s1 ss : GoSlice) (ps : List Loc) (us : GoSlice) (c : QpPmPropC)
+    (b : GoSlice) (bs : List w8) (cached : Bool),
+  l ≠ null → bs.length + qpPmPropSize c < 2 ^ 48 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      qpPmPropFields l dq s1 c ∗ s1 ↦*{d1} c.ids ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"ClientBatches"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      ([∗list] p;k ∈ ps;c.batches, qpPmBatchRoC p k) ∗
+      (if cached then qpPmPropSubFresh ps c else True) ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType raxos.replica.src.ProposerMessage_Proposal.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      qpPmPropFields l dq s1 c ∗ s1 ↦*{d1} c.ids ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"ClientBatches"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
+      ⌜err = GoInterface.nil → qpPmPropMarshals c⌝ }}
 
 end spec
 

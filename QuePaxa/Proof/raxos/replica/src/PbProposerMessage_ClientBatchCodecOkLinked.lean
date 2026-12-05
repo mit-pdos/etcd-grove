@@ -60,6 +60,12 @@ theorem QpxProposerMessage_ClientBatch.wp_PbModelAppend : QpxProposerMessage_Cli
     AppendString.wp ValidString.wp
 
 open models_lab.pbcodec in
+theorem QpxProposerMessage_ClientBatch.wp_PbModelAppendFail : QpxProposerMessage_ClientBatch.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  QpxProposerMessage_ClientBatch.PbModelAppend.wp_proofFail AppendTag.wp AppendVarint.wp
+    QpxProposerMessage_ClientBatch_SingleMessage.wp_PbModelSize QpxProposerMessage_ClientBatch_SingleMessage.wp_PbModelAppend QpxProposerMessage_ClientBatch_SingleMessage.wp_PbModelAppendFail
+    AppendString.wp ValidString.wp
+
+open models_lab.pbcodec in
 theorem QpxProposerMessage_ClientBatch.wp_PbModelDecode : QpxProposerMessage_ClientBatch.PbModelDecode.spec (GF := GF) (hG := hG) :=
   QpxProposerMessage_ClientBatch.PbModelDecode.wp_proof ConsumeFieldTag.wp
     (QpxProposerMessage_ClientBatch.PbModelDecodeField.wp_proof ConsumeBytes.wp SkipField.wp AppendTag.wp

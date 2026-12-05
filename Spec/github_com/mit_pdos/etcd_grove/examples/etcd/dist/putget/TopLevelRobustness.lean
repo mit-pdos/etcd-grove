@@ -34,7 +34,7 @@ computes the member id, panics). No named Iris premise: `bootstrap`'s contract (
 ghost-state instance, until 2026-11-24) is the interim axiom `bootstrap.wp_proofOne` (`bootstrap.spec`
 at a one-member initial cluster of one URL; retired when #34 proves `bootstrap`); `bootMarshal` and the
 raft wrapper's contracts are axioms since 2026-11-24, `NewRaftLoggerZap.wp_proof`,
-`contention.NewTimeoutDetector.wp_proof` (and `bootMarshal`'s was `proto.MarshalBootConfChange.wp_proof`
+`contention.NewTimeoutDetector.wp_proof` (a theorem since contention-noax, 2026-12-04; and `bootMarshal`'s was `proto.MarshalBootConfChange.wp_proof`
 until 2026-12-03, a theorem since, `proto.wp_MarshalBootConfChange`, #37 S3d). (`context`'s two classes `Hctx`,
 `Hcec` until ctx-leaf-fix, 2026-11-25: theorems since, `notes/axiom-review/ctx-readerrs-vacuity.md`; no
 premise on the programs' metric names, `HNs`, since prom-registry, 2026-11-23: each machine's boot proof

@@ -180,6 +180,43 @@ def ProtoMsg.CodecAtW (T : ProtoMsg GF) {W : Type} (wire : T.M → W) (enc : W �
     ∀ m : T.M, wire m = toW c → I.data.decC l c ⊢ |={⊤}=> T.recv l m ∗ T.recvOwn l m) ∧
   T.WireOnly wire
 
+/-- **A strict send clause: the sender's content marshals** (#81, option (1), coordinator-E 7427255871).
+`CodecAtW`'s send clause asks only `marshals → enc` of the sender's content (question B (ii): a content that
+does not marshal makes Go's `Marshal` refuse, `PbMarshalFailOk`). That is sound only at an instance whose
+non-marshaling contents really make Go refuse; at the four types whose `marshals` holds a decode-only part
+(`TxnRequest`, `RequestOp`, `TxnResponse`, `ResponseOp`: the nesting within protobuf-go's recursion limit,
+which `Marshal` does not check), it is false. A model at such an instance proves instead that its sends
+marshal: this clause, the send clause with the content's `marshals` and its encoding one of the wire's
+(`ProtoMsg.sendMarshalsW_send` gives `CodecAtW`'s send clause from it). At the switch, `CodecOk` will take
+`PbMarshalFailOk I O ∨ T.SendMarshalsW …`. -/
+def ProtoMsg.SendMarshalsW (T : ProtoMsg GF) {W : Type} (wire : T.M → W) (enc : W → List w8 → Prop)
+    (I : PbTypeC GF) (O : PbOwned I) (toW : I.data.C → W) : Prop :=
+  ∀ (l : Loc) (m : T.M), T.send l m ⊢ ∃ (h : PbHold) (c : I.data.C),
+    ⌜toW c = wire m ∧ I.data.marshals (I.data.modelOf c) ∧ enc (wire m) (pbEncC I c) ∧
+      (T.wireLen m < grpcMsgMax → I.data.size c ≤ T.wireLen m)⌝ ∗
+    pbHeld I O h l c ∗ (pbHeld I O h l c -∗ T.send l m)
+
+open Iris.ProofMode in
+/-- **The strict send clause gives `CodecAtW`'s send clause** (a model meeting `SendMarshalsW` meets the
+contract's send clause). -/
+theorem ProtoMsg.sendMarshalsW_send {T : ProtoMsg GF} {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {I : PbTypeC GF} {O : PbOwned I} {toW : I.data.C → W}
+    (h : T.SendMarshalsW wire enc I O toW) :
+    ∀ (l : Loc) (m : T.M), T.send l m ⊢ ∃ (h : PbHold) (c : I.data.C),
+      ⌜toW c = wire m ∧ (I.data.marshals (I.data.modelOf c) → enc (wire m) (pbEncC I c)) ∧
+        (T.wireLen m < grpcMsgMax → I.data.size c ≤ T.wireLen m)⌝ ∗
+      pbHeld I O h l c ∗ (pbHeld I O h l c -∗ T.send l m) := by
+  intro l m
+  iintro H
+  ihave ⟨%hd, %c, %Hp, Hh, Hw⟩ := (h l m) $$ H
+  obtain ⟨h1, -, h3, h4⟩ := Hp
+  iexists hd, c
+  isplitr
+  · ipureintro; exact ⟨h1, fun _ => h3, h4⟩
+  isplitl [Hh]
+  · iexact Hh
+  · iexact Hw
+
 /-- **`T` is protobuf's codec on its wire part `wire`**, at some proved instance. -/
 def ProtoMsg.CodecOkW (T : ProtoMsg GF) {W : Type} (wire : T.M → W) (enc : W → List w8 → Prop) : Prop :=
   ∃ (I : PbTypeC GF) (O : PbOwned I) (toW : I.data.C → W),

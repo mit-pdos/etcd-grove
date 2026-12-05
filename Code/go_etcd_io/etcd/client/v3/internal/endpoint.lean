@@ -376,6 +376,41 @@ noncomputable def translateEndpoint.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (Pair (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.string))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad CredsRequirement.ty))) (Var "$res2")))))))))))
 
+/-- RequiresCredentials returns whether given endpoint requires
+    credentials/certificates for connection.
+
+    go: endpoint.go:122:6 -/
+noncomputable def RequiresCredentials.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ep"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc CredsRequirement.ty))) (App (Val (GoInstruction (GoZeroVal CredsRequirement.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ep" (App (Val (GoInstruction (GoAlloc go.string))) (Var "ep"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "ep"))
+  (App (App (Val (GoInstruction (FuncResolve translateEndpoint []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (Let "requireCreds" (App (Val (GoInstruction (GoAlloc CredsRequirement.ty))) (App (Val (GoInstruction (GoZeroVal CredsRequirement.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad CredsRequirement.ty))) (Var "requireCreds"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore CredsRequirement.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore CredsRequirement.ty))) (Pair (Var "requireCreds") (Var "$r2")))))))
+  (App (Val doExecute)
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoLoad CredsRequirement.ty))) (Var "$res0")))))
+
 /-- Interpret endpoint parses an endpoint of the form
     (http|https)://<host>*|(unix|unixs)://<path>)
     and returns low-level address (supported by 'net') to connect to,
@@ -460,6 +495,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   mustSplit2_unfold : FuncUnfold mustSplit2 [] mustSplit2.impl
   schemeToCredsRequirement_unfold : FuncUnfold schemeToCredsRequirement [] schemeToCredsRequirement.impl
   translateEndpoint_unfold : FuncUnfold translateEndpoint [] translateEndpoint.impl
+  RequiresCredentials_unfold : FuncUnfold RequiresCredentials [] RequiresCredentials.impl
   Interpret_unfold : FuncUnfold Interpret [] Interpret.impl
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_url_Assumption : _root_.Perennial.net.url.Assumptions
@@ -470,6 +506,7 @@ attribute [instance] Assumptions.CredsRequirement_instance
   Assumptions.mustSplit2_unfold
   Assumptions.schemeToCredsRequirement_unfold
   Assumptions.translateEndpoint_unfold
+  Assumptions.RequiresCredentials_unfold
   Assumptions.Interpret_unfold
   Assumptions.import_fmt_Assumption
   Assumptions.import_url_Assumption

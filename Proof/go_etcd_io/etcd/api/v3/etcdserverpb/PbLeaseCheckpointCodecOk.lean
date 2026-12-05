@@ -195,8 +195,8 @@ theorem pbLeaseCheckpointC_ownedOk
     pbLeaseCheckpointO_ownCFresh, pbLeaseCheckpointO_anyC, pbEncC_pbLeaseCheckpointC]
   dsimp only [pbLeaseCheckpointO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : LeaseCheckpointC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : LeaseCheckpointC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.LeaseCheckpoint) : IProp GF) ⊢ leaseCheckpointAny l

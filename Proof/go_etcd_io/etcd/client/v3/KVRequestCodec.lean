@@ -366,8 +366,9 @@ theorem pbRangeRequestU_codecAt (hfz : rangeReqFreezeLaw (GF := GF)) :
     obtain ⟨c', hc', ⟨-, -, hw⟩, -⟩ := henc
     have hw' : opWireLen (rangeReqToM c) < grpcMsgMax := by rw [← hc']; exact hw
     have hfz' : rangeReqOwnC l c ⊢ |={⊤}=> rangeReqRoC l c := hfz l c
-    change rangeReqOwnC l c ⊢ |={⊤}=> rangeReqRecvU l (rangeReqToM c) ∗ iprop(True)
+    change rangeReqDecC (GF := GF) l c ⊢ |={⊤}=> rangeReqRecvU l (rangeReqToM c) ∗ iprop(True)
     iintro H
+    ihave H := rangeReqDecC_own l c $$ H
     ihave Hr := hfz' $$ H
     imod Hr with Hr
     imodintro
@@ -470,8 +471,9 @@ theorem pbDeleteRangeRequestU_codecAt (hfz : delRangeReqFreezeLaw (GF := GF)) :
     obtain ⟨c', hc', ⟨-, -, hw⟩, -⟩ := henc
     have hw' : opWireLen (delRangeReqToM c) < grpcMsgMax := by rw [← hc']; exact hw
     have hfz' : delRangeReqOwnC l c ⊢ |={⊤}=> delRangeReqRoC l c := hfz l c
-    change delRangeReqOwnC l c ⊢ |={⊤}=> delRangeReqRecvU l (delRangeReqToM c) ∗ iprop(True)
+    change delRangeReqDecC (GF := GF) l c ⊢ |={⊤}=> delRangeReqRecvU l (delRangeReqToM c) ∗ iprop(True)
     iintro H
+    ihave H := delRangeReqDecC_own l c $$ H
     ihave Hr := hfz' $$ H
     imod Hr with Hr
     imodintro

@@ -1,0 +1,57 @@
+/-
+`(*alarmBackend).MustDeleteAlarm(alarm)` (`alarm.go`; alarm-noax, 2026-12-05: translated with its body and
+proved over the backend's specs, for `AlarmStore.Deactivate`). Lean-first (no Rocq counterpart).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Contracts
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmMemberFreeze
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- **`ab.MustDeleteAlarm(alarm)`** on the schema alarm backend `ab` over the real backend `d` (as
+`MustPutAlarm`'s contract), for a frozen alarm member `alarm` without unknown fields (Go: one the store
+holds): `BatchTx()`, `LockInsideApply()` (the hook's triple, then the caller's update: `Post`), `alarm`'s
+encoding deleted from the `Alarm` bucket (`mustUnsafeDeleteAlarm`: a hook's bucket, so nothing the readers
+see changes), the deferred `Unlock()` (which commits the pending delete), which gives the bucket's part
+back **idle** (`rbOwnIn`) at the delete. The bucket is present (an `UnsafeDelete` on a missing bucket is
+fatal) and in the backend's table (`d.P.has`). -/
+abbrev schema.alarmBackend.MustDeleteAlarm.spec : Prop :=
+  ∀ (abl : Loc) (d : mvcc.KBReal) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (bk : GMap GoString backend.BktData) (W : IProp GF) (m : Loc) (c : EtcdPb.AlarmMemC),
+  (bk.lookup go!"alarm").isSome → d.P.has mvcc.alarmBI → c.uf = [] →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      structFieldRef go_etcd_io.etcd.server.v3.storage.schema.alarmBackend go!"be" abl ↦□
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
+          #d.be : GoInterface) ∗
+      backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗ srvApi.csContractA P f Pre Q Post ∗
+      apply.bkWT d ∗ apply.bkRT d ∗
+      backend.isBackend d.γB d.P W P d.be ∗ backend.rbPart d.γB (· = go!"alarm") bk ∗
+      EtcdPb.alarmMemRoC m c }}
+    (App (Val (abl @!! go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.schema.alarmBackend.ty @!! go!"MustDeleteAlarm")) (Val #m))
+  {{ RET #(); Post ∗ apply.bkRT d ∗
+      backend.rbOwnIn d.γB (· = go!"alarm") (apply.bkDel bk go!"alarm" (EtcdPb.alarmMemEnc c)) }}
+
+end spec
+
+end EtcdGrove
+end Perennial

@@ -33,9 +33,10 @@ theorem Client.credentialsForEndpoint.wp_proof
   ihave #Hep : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_RequiresCredentials ep $$ [$Hep] as %r ⟨%Hr, %Hpl⟩
-  rw [Hpl Hplain]
-  wp_auto
+  wp_apply wp_RequiresCredentials ep $$ []
+  · iframe #
+    ipureintro; exact Hplain
+  try wp_auto
   iapply HΦ
   itrivial
 

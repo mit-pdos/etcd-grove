@@ -159,7 +159,8 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
     unfold backend.maxKeySize; omega
   wp_apply (hUP d.γB d.P W P d.be t st1 bmr mvcc.membersRemovedBI ks vs (types.idStr id)
       (go!"removed" : GoString) hmr hlen0 hlen1 (by omega) (fun h => absurd h (by rw [hSBr]; decide))
-      (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide)) false false
+      (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
+      (mvcc.KBReal.P_hv_of_ne d (by decide)) false false
       (_hkc := by decide))
     $$ [$Hbpkg $HB $Ht $Hl $Hbmr $Hks $Hvs $Hhkp $Hr $Hfkp] as ⟨Hl, -, Hr, -⟩
   -- the part of `members_removed`, at the entry put

@@ -197,8 +197,8 @@ theorem pbAuthenticateReqC_ownedOk
     pbAuthenticateReqO_ownCFresh, pbAuthenticateReqO_anyC, pbEncC_pbAuthenticateReqC]
   dsimp only [pbAuthenticateReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthenticateReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthenticateReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthenticateRequest) : IProp GF) ⊢ authenticateReqAny l

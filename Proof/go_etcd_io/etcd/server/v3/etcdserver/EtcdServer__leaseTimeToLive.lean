@@ -2,7 +2,9 @@
 The trust boundary: `(*EtcdServer).leaseTimeToLive` (names only; the lease-read plan's S1, the
 user's choice, 2026-10-31): the leader's lookup (`waitAppliedIndex`, `Lookup`, `Remaining`, `TTL`,
 `Keys`, `Demoted`) and a follower's forwarding to the leader (`waitLeader`, `leasehttp`, a loop to
-the request's timeout). It returns, reading its request; nothing is claimed of the response.
+the request's timeout). It returns, reading its request, with what its spec's docstring argues of the
+response (its header, ID, keys and unknown fields, owned; the lease-TTL facts; R-W T2, 2026-12-05,
+`notes/axiom-review/leasettl-uf.md`).
 -/
 module
 

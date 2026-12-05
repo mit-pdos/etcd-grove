@@ -40,19 +40,19 @@ theorem txn.kvSortByValue.Less.wp_proof : txn.kvSortByValue.Less.spec (GF := GF)
   · iframe; ipureintro; rw [List.getElem?_map]; exact congrArg (Option.map Prod.fst) ha
   icases kvsAt_acc l (sint.nat i) a ha $$ Hkvs with ⟨Ha, Hclose⟩
   simp only [kvAt, mvcc.kvPtrIs, ↓reduceIte]
-  icases Ha with ⟨%ks1, %st1, %uf1, %sc1, #Hk1, %vs1, #Hv1, Hp1⟩
+  icases Ha with ⟨%ks1, %st1, %sc1, #Hk1, %vs1, #Hv1, Hp1⟩
   wp_auto
   ihave Hkvs := Hclose $$ [Hp1]
-  · iexists ks1, st1, uf1, sc1; iframe Hk1; iexists vs1; iframe Hv1; iexact Hp1
+  · iexists ks1, st1, sc1; iframe Hk1; iexists vs1; iframe Hv1; iexact Hp1
   simp only [Hbj, _root_.and_self, ite_true]
   wp_apply wp_load_slice_index sl (sint.Z j) _ dq b.1 hj0 $$ [Hs] as Hs
   · iframe; ipureintro; rw [List.getElem?_map]; exact congrArg (Option.map Prod.fst) hb
   icases kvsAt_acc l (sint.nat j) b hb $$ Hkvs with ⟨Hb, Hclose⟩
   simp only [kvAt, mvcc.kvPtrIs, ↓reduceIte]
-  icases Hb with ⟨%ks2, %st2, %uf2, %sc2, #Hk2, %vs2, #Hv2, Hp2⟩
+  icases Hb with ⟨%ks2, %st2, %sc2, #Hk2, %vs2, #Hv2, Hp2⟩
   wp_auto
   ihave Hkvs := Hclose $$ [Hp2]
-  · iexists ks2, st2, uf2, sc2; iframe Hk2; iexists vs2; iframe Hv2; iexact Hp2
+  · iexists ks2, st2, sc2; iframe Hk2; iexists vs2; iframe Hv2; iexact Hp2
   wp_apply bytes.wp_Compare $$ [Hv1 Hv2] as ⟨-, -⟩
   · iframe Hv1 Hv2
   rw [compareResult_neg, ← kvLtBy_value]

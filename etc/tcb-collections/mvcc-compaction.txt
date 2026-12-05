@@ -15,3 +15,4 @@ roots ^schedule\.(job\.)?wp_(NewJob|Do|Name)$
 axiom go_humanize.Bytes.wp_proof
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
+opaque prometheus.vecLabels

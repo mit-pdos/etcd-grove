@@ -33,7 +33,6 @@ axiom binary.WriteUint8.wp_proof
 axiom bootstrap.wp_proofOne
 axiom bootstrap.wp_proofRestart
 axiom bootstrap.wp_proofUnserved
-axiom contention.NewTimeoutDetector.wp_proof
 axiom context.WithValue.wp_proof
 axiom dataDirAbsent
 axiom dataDirFresh
@@ -70,11 +69,8 @@ axiom io.MultiReader.wp_proof
 axiom io.Pipe.wp_proof
 axiom io.PipeWriter.CloseWithError.wp_proof
 axiom lease.Lease.expired.wp_proof
-axiom membership.RaftCluster.Recover.wp_proof
 axiom membership.RaftCluster.String.wp_proof
-axiom membership.clusterImageOk_restModel.wp_proof
 axiom os.Getpagesize.wp_proof
-axiom pbutil.MustUnmarshalMessage.wp_proofIRR
 axiom probing.NewHandler.wp_proof
 axiom probing.NewProber.wp_proof
 axiom promSrvMetrics
@@ -98,8 +94,6 @@ axiom rafthttp.addPeerToProber.wp_proof
 axiom rafthttp.netErrNotRemoved_ok
 axiom rand.Float64.wp_proof
 axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
-axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
 axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof
@@ -113,7 +107,6 @@ axiom transport.NewTimeoutTransport.wp_proof
 axiom txn.WarnOfExpensiveRequest.wp_proof
 axiom txn.WarnOfFailedRequest.wp_proof
 axiom types.NewURLs.wp_proof
-axiom v3alarm.NewAlarmStore.wp_proof
 axiom zap.Stack.wp_proof
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
@@ -121,6 +114,7 @@ opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
 opaque backend.readerStreams
+opaque http.bodyFailed
 opaque http.bodyReader
 opaque http.bodyStreamRaw
 opaque http.httpCliP

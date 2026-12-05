@@ -210,9 +210,9 @@ theorem rangeReqDecSt_zero (p : Loc) :
   iframe H
   simp only [rangeReqEmpty]
   isplitr
-  · iapply ownSlice_nil
+  · iapply bytesNilOwn_nil
   isplitr
-  · iapply ownSlice_nil
+  · iapply bytesNilOwn_nil
   isplitr
   · ipureintro; and_intros <;> rfl
   isplitr
@@ -244,9 +244,9 @@ theorem delRangeReqDecSt_zero (p : Loc) :
   iframe H
   simp only [delRangeReqEmpty]
   isplitr
-  · iapply ownSlice_nil
+  · iapply bytesNilOwn_nil
   isplitr
-  · iapply ownSlice_nil
+  · iapply bytesNilOwn_nil
   isplitr
   · ipureintro; rfl
   isplitr
@@ -261,9 +261,9 @@ theorem cmpDecSt_zero (p : Loc) :
   iframe H
   simp only [cmpEmpty, cmpTUAt]
   isplitr
-  · iapply ownSlice_nil
+  · iapply bytesNilOwn_nil
   isplitr
-  · iapply ownSlice_nil
+  · iapply bytesNilOwn_nil
   isplitr
   · ipureintro; and_intros <;> rfl
   isplitr

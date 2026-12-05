@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__UserAdd
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
+public import Proof.go_etcd_io.etcd.client.v3.AuthIface
 
 @[expose] public section
 
@@ -46,9 +47,7 @@ theorem etcdserverpb.authClient.UserAdd.wp_proof
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
-  ihave Hblank : pbAuthUserAddResponse (GF := GF) |>.blank «$r0_ptr» $$ [«$r0»]
-  · simp only [pbAuthUserAddResponse]
-    iexact «$r0»
+  ihave Hblank := pbAuthUserAddResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Auth/UserAdd" pbAuthUserAddRequestT pbAuthUserAddResponseT pbAuthUserAddRequestT_reg pbAuthUserAddResponseT_reg Spec m Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthUserAddRequestT, pbAuthUserAddResponseT] at hI
@@ -56,17 +55,18 @@ theorem etcdserverpb.authClient.UserAdd.wp_proof
     show (pbAuthUserAddResponse (GF := GF)).ty = etcdserverpb.AuthUserAddResponse.ty from rfl] at hI
   ihave Hpre' : reqPre (GF := GF) conn go!"/etcdserverpb.Auth/UserAdd" addr ([sm] ++ vs) (attemptPre conn om Spec m Q) $$ []
   · iapply reqPre_box; iexact Hpre
-  wp_apply hI $$ [Hlt Hsend Hblank Hpre'] as %err ⟨Hlt, Hin', Hres⟩
+  wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe
-    try (ipureintro; first | exact Hsz.2 | exact Hsz | exact (by decide : wireSlack < grpcMsgMax))
+    ipureintro; exact Hsz
+  iintro %err ⟨Hlt, Hin', Hres⟩
   icases Hres with (⟨%Herr, %m', -, -, Hq⟩ | ⟨%Herr, #Hse⟩)
   · subst Herr
     wp_auto
     iapply HΦ
     iframe Hlt
     isplitl [Hin']
-    · simp only [pbAuthUserAddRequest]; iexact Hin'
+    · iexact Hin'
     unfold authCallOut
     ileft
     iframe
@@ -79,7 +79,7 @@ theorem etcdserverpb.authClient.UserAdd.wp_proof
       iapply HΦ
       iframe Hlt
       isplitl [Hin']
-      · simp only [pbAuthUserAddRequest]; iexact Hin'
+      · iexact Hin'
       unfold authCallOut
       iright
       iframe #

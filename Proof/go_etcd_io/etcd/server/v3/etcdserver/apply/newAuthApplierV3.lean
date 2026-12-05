@@ -293,9 +293,9 @@ theorem apply.newAuthApplierV3.wp_proof
     iapply HStatus $$ %log %info' [Htt Hkv Hres]
     · iframe
     inext
-    iintro %resp %err ⟨Htt, Hkv, Hres, #HeI⟩
+    iintro %resp %err ⟨Htt, Hkv, Hres, #HeI, #Hrn, #Hro⟩
     iapply HΦ'
-    iframe Htt HeI Hkv
+    iframe Htt HeI Hkv Hrn Hro
     ihave Hres := apply.chainResAny_of _ _ _ $$ Hres
     iapply apply.chainRes_auth_in c p (.ok bi) info $$ applierV3 Hi Hres
   isplitr

@@ -30,6 +30,7 @@ public import Proof.google_golang_org.grpc.InvGrpcCodec
 public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensus
 public import QuePaxa.Proof.raxos.replica.src.PbOwnFreeze
 public import QuePaxa.Proof.raxos.replica.src.ConsensusCodecBase
+public import QuePaxa.Proof.raxos.replica.src.ConsensusCodecRep
 
 @[expose] public section
 
@@ -82,14 +83,6 @@ def pbRecorderResponseTU : ProtoMsg GF :=
 theorem pbRecorderResponseTU_send : (pbRecorderResponseTU (GF := GF)).send = rrSendU := rfl
 
 theorem pbQpRrO_ownC_eq : (pbQpRrO (GF := GF)).ownC = qpRrOwnC := rfl
-
-/-- **A `*RecorderResponse_Proposal` at `l` holding `p`, its program's fields** (`repRRProp` without
-QuePaxa's runtime invariant: see the file header). -/
-def repRRPropF (l : Loc) (dq : DFrac) (p : RRProp) : IProp GF :=
-  iprop(∃ x : raxos.replica.src.RecorderResponse_Proposal,
-    fieldsRRProp l dq x ∗ ⌜x.unknownFields'.len = W64 0⌝ ∗
-    ⌜sint.Z x.Priority' = p.prio ∧ sint.Z x.ProposerId' = p.pid ∧ sint.Z x.ThreadId' = p.tid⌝ ∗
-    x.Ids' ↦*{dq} p.ids)
 
 open Iris.ProofMode in
 /-- A frozen `Proposal` with no unknown fields gives its program's fields. -/

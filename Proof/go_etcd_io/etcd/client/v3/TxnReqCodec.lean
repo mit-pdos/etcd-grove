@@ -15,11 +15,16 @@ content (`txnReqOkM`, recursive), in the encodings' `ok` and in both restated me
 
 - `send`: an owned message (the instance's `ownC`: the outer struct owned, its elements frozen), **no unknown
   fields at any level** (`txnReqUfNil`: the old model's `wireLen` is claimed for such messages only), the
-  content facts, and the bound `txnWireLen t < grpcMsgMax` (which grpc's `Invoke` asks next to `send`). The
+  content facts, the bound `txnWireLen t < grpcMsgMax` (which grpc's `Invoke` asks next to `send`), and the
+  nesting within protobuf-go's recursion limit (`txnReqDepth c ≤ pbRecursionLimit`, option (1) of #81: at this
+  type `marshals` means "encodes and round-trips", its depth part decode-only, so the sender proves it and the
+  model meets the strict send clause, `pbTxnRequestU_sendMarshals`; `txnReqDepth_le_model` reads it off the
+  model's `txnModelDepth`). The
   recursive size bound `txnReqSize c ≤ txnWireLen (txnReqToM c)` (`txnReqSize_le_wire`) is by mutual
   structural recursion: each level's tags and length prefixes fit in the `wireSlack` each comparison and
   operation counts.
-- `recv`: frozen (`∃ c, roC l c ∗ ⌜txnReqToM c = t ∧ txnReqOkM c ∧ txnWireLen t < grpcMsgMax⌝`), by the
+- `recv`: frozen (`∃ c, roC l c ∗ ⌜txnReqToM c = t ∧ txnReqOkM c ∧ txnWireLen t < grpcMsgMax ∧ txnReqDepth c ≤
+  pbRecursionLimit⌝`), by the
   instance's freeze law (a hypothesis, `txnReqFreezeLaw`, #37's).
 
 **The compat lemmas are false** (neither is stated):
@@ -44,6 +49,7 @@ module
 public import Proof.google_golang_org.grpc.InvGrpcCodec
 public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodec
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequestOwn
+public import Proof.go_etcd_io.etcd.client.v3.TxnModelDepth
 
 @[expose] public section
 
@@ -155,6 +161,74 @@ def txnReqEncU : TxnModel → List w8 → Prop :=
     (fun c => txnReqDepth c ≤ pbRecursionLimit ∧ txnReqUfNil c ∧ txnReqOkM c ∧
       txnWireLen (txnReqToM c) < grpcMsgMax)
     txnReqEnc
+
+/-! ## The nesting read off the content -/
+
+mutual
+/-- A `RequestOp`'s nesting is at most its operation's. -/
+theorem reqOpDepth_le_model : ∀ c : ReqOpC, reqOpDepth c ≤ txnOpDepth (reqOpToM c)
+  | ⟨none, _⟩ => by simp [reqOpDepth, reqOpToM, txnOpDepth, txnOpsDepth]
+  | ⟨some (.range _), _⟩ => by simp [reqOpDepth, reqOpToM, txnOpDepth]
+  | ⟨some (.put r), _⟩ => by
+    simp only [reqOpDepth, reqOpToM, txnOpDepth_putTxnOp]; omega
+  | ⟨some (.delRange _), _⟩ => by simp [reqOpDepth, reqOpToM, txnOpDepth]
+  | ⟨some (.txn t), _⟩ => by
+    have h := txnReqDepth_le_model t
+    simp only [reqOpDepth, reqOpToM, txnOpDepth_txn]
+    change 1 + txnReqDepth t ≤ 1 + txnModelDepth (txnReqToM t)
+    omega
+/-- **A `TxnRequest`'s nesting is at most its model's** (`txnReqDepth c ≤ txnModelDepth (txnReqToM c)`; equal
+when the content meets `txnReqOkM`, `txnReqDepth_eq_model`). -/
+theorem txnReqDepth_le_model : ∀ t : TxnReqC, txnReqDepth t ≤ txnModelDepth (txnReqToM t)
+  | .mk cs ss fs _ => by
+    have h1 := reqOpsDepth_le_model ss
+    have h2 := reqOpsDepth_le_model fs
+    simp only [txnReqDepth, txnReqToM, txnModelDepth]
+    rcases cs with _ | ⟨c, cs⟩ <;> simp only [List.map_nil, List.map_cons, List.isEmpty_nil,
+      List.isEmpty_cons, reduceCtorEq, ↓reduceIte] <;> omega
+theorem reqOpsDepth_le_model : ∀ cs : List ReqOpC, reqOpsDepth cs ≤ txnOpsDepth (reqOpsToM cs)
+  | [] => by simp [reqOpsDepth, reqOpsToM, txnOpsDepth]
+  | c :: cs => by
+    have h1 := reqOpDepth_le_model c
+    have h2 := reqOpsDepth_le_model cs
+    simp only [reqOpsDepth, reqOpsToM, txnOpsDepth]; omega
+end
+
+mutual
+theorem reqOpDepth_ge_model : ∀ c : ReqOpC, reqOpOkM c → txnOpDepth (reqOpToM c) ≤ reqOpDepth c
+  | ⟨none, _⟩, h => by simp only [reqOpOkM] at h
+  | ⟨some (.range _), _⟩, _ => by simp [reqOpDepth, reqOpToM, txnOpDepth]
+  | ⟨some (.put r), _⟩, _ => by
+    simp only [reqOpDepth, reqOpToM, txnOpDepth_putTxnOp]; omega
+  | ⟨some (.delRange _), _⟩, _ => by simp [reqOpDepth, reqOpToM, txnOpDepth]
+  | ⟨some (.txn t), _⟩, h => by
+    simp only [reqOpOkM] at h
+    have h' := txnReqDepth_ge_model t h
+    simp only [reqOpDepth, reqOpToM, txnOpDepth_txn]
+    change 1 + txnModelDepth (txnReqToM t) ≤ 1 + txnReqDepth t
+    omega
+theorem txnReqDepth_ge_model : ∀ t : TxnReqC, txnReqOkM t → txnModelDepth (txnReqToM t) ≤ txnReqDepth t
+  | .mk cs ss fs _, h => by
+    simp only [txnReqOkM] at h
+    have h1 := reqOpsDepth_ge_model ss h.2.1
+    have h2 := reqOpsDepth_ge_model fs h.2.2
+    simp only [txnReqDepth, txnReqToM, txnModelDepth]
+    rcases cs with _ | ⟨c, cs⟩ <;> simp only [List.map_nil, List.map_cons, List.isEmpty_nil,
+      List.isEmpty_cons, reduceCtorEq, ↓reduceIte] <;> omega
+theorem reqOpsDepth_ge_model : ∀ cs : List ReqOpC, reqOpsOkM cs → txnOpsDepth (reqOpsToM cs) ≤ reqOpsDepth cs
+  | [], _ => by simp [reqOpsDepth, reqOpsToM, txnOpsDepth]
+  | c :: cs, h => by
+    simp only [reqOpsOkM] at h
+    have h1 := reqOpDepth_ge_model c h.1
+    have h2 := reqOpsDepth_ge_model cs h.2
+    simp only [reqOpsDepth, reqOpsToM, txnOpsDepth]; omega
+end
+
+/-- **A `TxnRequest`'s nesting is its model's** (`txnReqDepth c = txnModelDepth (txnReqToM c)`), for a content
+the old model holds (`txnReqOkM`: a `RequestOp` without a member, read as an empty nested transaction, is
+one level shallower than its reading). -/
+theorem txnReqDepth_eq_model (t : TxnReqC) (h : txnReqOkM t) : txnReqDepth t = txnModelDepth (txnReqToM t) :=
+  Nat.le_antisymm (txnReqDepth_le_model t) (txnReqDepth_ge_model t h)
 
 /-! ## The recursive size bound -/
 
@@ -382,16 +456,22 @@ theorem pbHeld_txnReq_own (l : Loc) (c : TxnReqC) :
 /-! ## The restated model -/
 
 /-- **A sender's `*TxnRequest` holding the transaction `t`** (restated): owned (the instance's `ownC`), no
-unknown fields at any level, the old model's content facts, its encoding's bound below grpc's. -/
+unknown fields at any level, the old model's content facts, its encoding's bound below grpc's, and its nesting
+within protobuf-go's recursion limit. At this type the instance's `marshals` means "encodes and round-trips":
+its depth part is decode-only (protobuf-go's `Marshal` does not check the recursion limit; it marshals a
+10001-deep `TxnRequest`), so a content nested too deep does not make `Marshal` refuse, and the sender proves
+its content marshals (`pbTxnRequestU_sendMarshals`, the strict send clause; coordinator-E, #81 7427255871). -/
 def txnReqSendU (l : Loc) (t : TxnModel) : IProp GF :=
   iprop(∃ c : TxnReqC, (pbTxnReqO (GF := GF)).ownC l c ∗
-    ⌜txnReqToM c = t ∧ txnReqUfNil c ∧ txnReqOkM c ∧ txnWireLen t < grpcMsgMax⌝)
+    ⌜txnReqToM c = t ∧ txnReqUfNil c ∧ txnReqOkM c ∧ txnWireLen t < grpcMsgMax ∧
+      txnReqDepth c ≤ pbRecursionLimit⌝)
 
 /-- **A received `*TxnRequest` holding the transaction `t`** (restated): frozen, the old model's content
-facts, its encoding's bound below grpc's. -/
+facts, its encoding's bound below grpc's, its nesting within protobuf-go's recursion limit (the decoder's:
+every encoding the wire relates to `t` is of such a content). -/
 def txnReqRecvU (l : Loc) (t : TxnModel) : IProp GF :=
   iprop(∃ c : TxnReqC, (pbTxnReqC (GF := GF)).data.roC l c ∗
-    ⌜txnReqToM c = t ∧ txnReqOkM c ∧ txnWireLen t < grpcMsgMax⌝)
+    ⌜txnReqToM c = t ∧ txnReqOkM c ∧ txnWireLen t < grpcMsgMax ∧ txnReqDepth c ≤ pbRecursionLimit⌝)
 
 instance txnReqRecvU_persistent (l : Loc) (t : TxnModel) : Persistent (txnReqRecvU (GF := GF) l t) := by
   unfold txnReqRecvU; simp only [pbTxnReqC_roC]; infer_instance
@@ -409,6 +489,30 @@ abbrev txnReqFreezeLaw : Prop :=
 
 /-! ## The bridge -/
 
+/-- **The restated `pbTxnRequest`'s sends marshal** (the strict send clause, `SendMarshalsW`, at the identity
+projection): a sender's content is within the recursion limit (`txnReqSendU`), which `Marshal` does not
+check (no `PbMarshalFailOk` at this instance). -/
+theorem pbTxnRequestU_sendMarshals :
+    (pbTxnRequestU (GF := GF)).SendMarshalsW (fun m => m) txnReqEncU pbTxnReqC pbTxnReqO txnReqToM := by
+  intro l m
+  rw [pbTxnRequestU_send]
+  unfold txnReqSendU
+  simp only [pbTxnReqO_ownC_eq]
+  iintro ⟨%c, Hc, %Hv⟩
+  obtain ⟨rfl, hn, hok, hw, hd⟩ := Hv
+  iexists PbHold.own, c
+  rw [pbHeld_txnReq_own]
+  isplitr
+  · ipureintro
+    exact ⟨rfl, hd, ⟨c, rfl, ⟨hd, hn, hok, hw⟩, rfl⟩, fun _ => txnReqSize_le_wire c hn hok hw⟩
+  isplitl [Hc]
+  · iexact Hc
+  · iintro H
+    iexists c
+    isplitl [H]
+    · iexact H
+    · ipureintro; exact ⟨rfl, hn, hok, hw, hd⟩
+
 /-- **The restated `pbTxnRequest` is protobuf's codec at `pbTxnReqC`** (given the instance's freeze law). -/
 theorem pbTxnRequestU_codecAt (hfz : txnReqFreezeLaw (GF := GF)) :
     (pbTxnRequestU (GF := GF)).CodecAtE txnReqEncU pbTxnReqC pbTxnReqO txnReqToM := by
@@ -416,25 +520,8 @@ theorem pbTxnRequestU_codecAt (hfz : txnReqFreezeLaw (GF := GF)) :
   · -- soundness
     rintro m bs ⟨c, rfl, ⟨hd, hn, -, -⟩, rfl⟩
     exact ⟨c, rfl, hd, (pbTxnReqC_ufValid c).2 (txnReqUfOk_of_nil hn), rfl⟩
-  · -- the sender's message: owned, comes back
-    intro l m
-    rw [pbTxnRequestU_send]
-    unfold txnReqSendU
-    simp only [pbTxnReqO_ownC_eq]
-    iintro ⟨%c, Hc, %Hv⟩
-    obtain ⟨rfl, hn, hok, hw⟩ := Hv
-    iexists PbHold.own, c
-    rw [pbHeld_txnReq_own]
-    isplitr
-    · ipureintro
-      exact ⟨rfl, fun hm => ⟨c, rfl, ⟨hm, hn, hok, hw⟩, rfl⟩, fun _ => txnReqSize_le_wire c hn hok hw⟩
-    isplitl [Hc]
-    · iexact Hc
-    · iintro H
-      iexists c
-      isplitl [H]
-      · iexact H
-      · ipureintro; exact ⟨rfl, hn, hok, hw⟩
+  · -- the sender's message: owned, comes back; its content marshals
+    exact ProtoMsg.sendMarshalsW_send pbTxnRequestU_sendMarshals
   · -- a blank message is any owned message
     intro l
     change iprop(l ↦ (zero_val etcdserverpb.TxnRequest)) ⊢ txnReqAny l
@@ -458,7 +545,7 @@ theorem pbTxnRequestU_codecAt (hfz : txnReqFreezeLaw (GF := GF)) :
       simp only [pbTxnReqC_roC]
       iexists c'
       iframe Hr
-      ipureintro; exact ⟨rfl, hok', hw'⟩
+      ipureintro; exact ⟨rfl, hok', hw', hd'⟩
     · ipureintro; trivial
 
 end defs

@@ -138,15 +138,6 @@ theorem bigSepL_eraseIdx (Φ : Nat → Rep → IProp GF) (l : List Rep) (i : Nat
     rw [h1, List.append_nil]
     exact (sep_emp (PROP := IProp GF)).symm.trans (sep_congr .rfl BigSepL.bigSepL_nil.symm)
 
-theorem bigSepL_set (Φ : Nat → Rep → IProp GF) (l : List Rep) (i : Nat) (x y : Rep)
-    (h : l[i]? = some x) :
-    ([∗list] j ↦ z ∈ l, Φ j z) ⊢ Φ i x ∗ (Φ i y -∗ [∗list] j ↦ z ∈ l.set i y, Φ j z) := by
-  iintro H
-  ihave ⟨Hx, Hrest⟩ := (BigSepL.bigSepL_lookup_acc (Φ := Φ) h).1 $$ H
-  iframe Hx
-  iintro Hy
-  iapply Hrest $$ Hy
-
 /-- Collecting the goroutines' `connected` flags into a list. -/
 theorem reps_exists (Φ : Nat → Rep → IProp GF) (rs : List Rep) :
     ([∗list] j ↦ r ∈ rs, ∃ b : Bool, Φ j { r with conn := b }) ⊢
@@ -305,30 +296,6 @@ theorem nodeFacts_of_map (cfg : Cfg GF) (rs rs' : List Rep)
     (Φ := fun _ p => nodeFacts (hG := hG) cfg p.1 p.2) (l := rs')
   rw [hp] at h2
   rw [← h1, ← h2]
-
-/-- Replica `k` taken out, and put back changed (same address, connected only if it was). -/
-theorem reps_set (cfg : Cfg GF) (rs : List Rep) (k : Nat) (r : Rep) (h : rs[k]? = some r) :
-    ([∗list] j ↦ x ∈ rs, connRole cfg rs j x) ⊢ connRole cfg rs k r ∗
-      ∀ r' : Rep, ⌜r'.addr = r.addr ∧ (r'.conn = true → r.conn = true)⌝ -∗
-        connRole cfg (rs.set k r') k r' -∗
-        [∗list] j ↦ x ∈ rs.set k r', connRole cfg (rs.set k r') j x := by
-  iintro H
-  ihave ⟨Hl, Hk, Hr⟩ := (bigSepL_split_at _ rs k r h).1 $$ H
-  iframe Hk
-  iintro %r' %Hr' Hk'
-  have hl := (List.getElem?_eq_some_iff.mp h).1
-  have h' : (rs.set k r')[k]? = some r' := by simp [hl]
-  have hlen : (rs.set k r').length = rs.length := List.length_set
-  iapply (bigSepL_split_at _ (rs.set k r') k r' h').2
-  rw [List.take_set_of_le (Nat.le_refl k), List.drop_set_of_lt (Nat.lt_succ_self k)]
-  iframe Hk'
-  isplitl [Hl]
-  · iapply BigSepL.bigSepL_mono_of_forall _ $$ Hl
-    intro j x
-    exact connRole_mono cfg x (by rw [hlen]) (set_hnext h Hr' j)
-  · iapply BigSepL.bigSepL_mono_of_forall _ $$ Hr
-    intro j x
-    exact connRole_mono cfg x (by rw [hlen]) (set_hnext h Hr' _)
 
 /-- The input of `updateAll` over `pre ++ [last]`: each of `pre` not the tail. -/
 theorem reps_inF (cfg : Cfg GF) (pre : List Rep) (last : Rep) :

@@ -195,8 +195,8 @@ theorem pbWatchProgressReqC_ownedOk
     pbWatchProgressReqO_ownCFresh, pbWatchProgressReqO_anyC, pbEncC_pbWatchProgressReqC]
   dsimp only [pbWatchProgressReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : WatchProgressReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : WatchProgressReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.WatchProgressRequest) : IProp GF) ⊢ watchProgressReqAny l

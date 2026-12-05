@@ -7,6 +7,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnResponseOwn
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnResponseLent
 
 @[expose] public section
 
@@ -43,6 +44,17 @@ abbrev TxnResponse.PbModelSize.specOwned : Prop :=
   {{ (n : w64), RET #n; ∃ sc' : w32, txnRespOwnP l t sc' ph s3 ps3 ∗
       ⌜txnRespSize t < 2 ^ 63 → sint.Z n = txnRespSize t ∧ sc' = cacheStore (txnRespSize t)⌝ ∗
       (⌜txnRespSize t < 2 ^ 63⌝ -∗ txnRespSubFresh ph ps3 t) }}
+
+/-- **On a reply whose header is lent** (`txnRespLent`; #81 s8r2, W-b, coordinator-E #81 7430111726):
+the uncached call (`proto.Size`'s) returns the size when it fits an `int`, the reply given back. It stores
+the caches without setting their flags (the header is not frozen); the elements are frozen, walked by
+`ResponseOp.PbModelSize.spec`. -/
+abbrev TxnResponse.PbModelSize.specHdrLent : Prop :=
+  ∀ (l : Loc) (t : TxnRespC) (dqI dqR : DFrac),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ txnRespLent (GF := GF) l dqI dqR t }}
+    (App (Val (l @!! go.GoType.PointerType etcdserverpb.TxnResponse.ty @!! go!"PbModelSize"))
+      (Val #false))
+  {{ (n : w64), RET #n; ⌜txnRespSize t < 2 ^ 63 → sint.Z n = txnRespSize t⌝ ∗ txnRespLent l dqI dqR t }}
 
 end spec
 

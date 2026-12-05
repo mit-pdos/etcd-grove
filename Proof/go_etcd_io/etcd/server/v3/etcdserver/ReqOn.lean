@@ -300,19 +300,20 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **An `Authenticate`'s answer, as `raftRequest` reports it, in the auth mode `on`** (C1's A3,
 2026-10-28): `True` off (and at an auth mode other than `.on`); on, unless the request is not an
-`Authenticate`, the answer is a pointer to an `AuthenticateResponse`, owned (the reply the handler
-sends), whose token is issued to the request's user (`auth.tokIssued`). The response's header (a
-fresh `newHeader()`) is not owned: the handler returns the response as it is. -/
+`Authenticate`, the answer is a pointer to an `AuthenticateResponse`, frozen (the reply the handler
+sends as it is: the backend wrote its last field, `Header`; #81 R-W D10, ledger 2026-12-05:
+`EtcdPb.authenticateRespRoC`, its header and token read-only, its hidden cells in protobuf's invariant),
+no unknown fields, whose token is issued to the request's user (`auth.tokIssued`). -/
 def authnAnsM (on : Bool) (E : apply.AEnv GF) (rq : apply.IRRModel) (resp : GoInterface) : IProp GF :=
   match on with
   | false => iprop(True)
   | true =>
     match E.authMode with
     | .on γa => iprop(⌜apply.dispatchKind rq ≠ .authenticate⌝ ∨
-        ∃ (am : apply.AuthenticateModel) (rp : Loc) (v : go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse),
+        ∃ (am : apply.AuthenticateModel) (rp : Loc) (c : EtcdPb.AuthenticateRespC),
           ⌜rq.authenticate = some am ∧
             resp = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty) #rp⌝ ∗
-          rp ↦ v ∗ ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' am.name)
+          EtcdPb.authenticateRespRoC rp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token am.name)
     | _ => iprop(True)
 
 theorem authnAnsM_false (E : apply.AEnv GF) (rq : apply.IRRModel) (resp : GoInterface) :
@@ -343,7 +344,7 @@ theorem authnAnsM_of_ar (on : Bool) (E : apply.AEnv GF) (ar : Loc) (rq : apply.I
     subst Hvv
     iright
     iunfold apply.authnOut at Hout
-    icases Hout with (⟨%He, -⟩ | ⟨-, %w, Hw, %Hwu, #Ht⟩)
+    icases Hout with (⟨%He, -⟩ | ⟨-, %w, #Hw, %Hwu, #Ht⟩)
     · exact absurd hve He.1
     iexists am, resp, w
     isplitr

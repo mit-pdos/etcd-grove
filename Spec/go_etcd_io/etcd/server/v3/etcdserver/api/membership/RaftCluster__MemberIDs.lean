@@ -26,8 +26,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`c.MemberIDs()` of a cluster not yet shared** (its mutex owned and unlocked, its members map at
 some fraction, each member under its id, at most `2^62` of them: `sort.Sort`'s bound): the sorted
-ids (`idsSorted`), as many as the map's entries, a fresh slice; the mutex unlocked again. (The shared cluster's `MemberIDs`, under
-its lock invariant, is not specified: no proved caller.) -/
+ids (`idsSorted`), as many as the map's entries, a fresh slice; the mutex unlocked again. (The shared cluster's, under
+its lock invariant: `RaftCluster__MemberIDsMem.lean`.) -/
 abbrev membership.RaftCluster.MemberIDs.spec : Prop :=
   ∀ (c : Loc) (q : Qp) (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
   membership.memIdsOk mem → GMap.size ms ≤ 2 ^ 62 →

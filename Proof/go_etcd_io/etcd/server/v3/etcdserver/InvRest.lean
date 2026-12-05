@@ -34,6 +34,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedTable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindex
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RestModel
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.IdleRead
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.Defs
@@ -1373,7 +1374,7 @@ theorem membership.memDecPostT_readAt (bk : GMap GoString backend.BktData) (k : 
   obtain ⟨h1, h2, h3⟩ := Hst
   iunfold membership.memDecPostT at Hpost
   icases Hpost with ⟨%v', Hl, Hpus, -, %Hv⟩
-  obtain ⟨hid, hil, -, -, -⟩ := Hv
+  obtain ⟨hid, hil, -, -, -, -⟩ := Hv
   iexists st.m.peerURLs, st.m.isLearner
   isplitr
   · ipureintro

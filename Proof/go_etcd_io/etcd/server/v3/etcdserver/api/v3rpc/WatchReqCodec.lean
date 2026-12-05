@@ -11,10 +11,12 @@ read through `watchReqToW`. The model keeps its ghost fields (decision (A)): the
   frozen), no unknown fields at either level, at a content whose reading is the model's wire part, and the
   bound `watchReqWireLen m < grpcMsgMax` (which the stream's `Send` asks next to `send`; as `TxnReqCodec.lean`).
   The size bound: `watchReqSize_le_wireLen`.
-- `recv` (`watchReqRecvU`): the instance's owned message (the decoded object, `decC`), with the same bound
-  (the encodings' `ok`; the old `createReqOwn`'s key bound `< 2 ^ 63 - 1` follows from it).
+- `recv` (`watchReqRecvU`): the decoded object as the server reads it (`watchReqSrv`, by the instance's
+  `watchReqDecC_elim`: a create member owned), with the same bound (the encodings' `ok`; the old
+  `createReqOwn`'s key bound `< 2 ^ 63 - 1` follows from it). Step D (2026-12-05) restated it so; it was the
+  instance's `ownC`.
 `own`, `tree` and `wireLen` stay the old model's; none reads the ghost fields (`WireOnly`). No freeze law is
-used (the sender's copy is owned, the receiver's is the decoded object).
+used (the sender's copy is owned, the receiver's is the decoded object as the server reads it).
 
 **What does not go through** (the compat lemmas; neither is stated):
 - *old `send` ⊢ new `send`*: false. The old `watchReqSend` holds every field `↦□` without protobuf's runtime
@@ -23,14 +25,10 @@ used (the sender's copy is owned, the receiver's is the decoded object).
   export: `watchReqOwnC_intro` (a `WatchRequest` literal whose `RequestUnion` is a wrapper holding a frozen
   member is an owned `WatchRequest`), and the freeze laws of the three members (`watchCreateReqOwnC ⊢
   watchCreateReqRoC`, likewise cancel and progress; their `OwnC_intro`s exist). Asks for #37.
-- *new `recv` ⊢ old `recv`*: false for a create request. The old `watchReqRecv` gives the server the create
-  request's `Key` and `RangeEnd` cells **owned** (`createReqOwn`: the receive loop rewrites them), while the
-  instance's decoded object (`watchReqOwnC`) holds its member frozen (`watchReqURo`: `watchCreateReqRoC`,
-  every field `↦□`). In Go the decoded member is a fresh allocation the receiver owns, so the instance's
-  `decC` is weaker than the code: an ask for #37 (a `decC` whose member is owned, e.g. the member's `ownC`,
-  `watchReqDecSt_freeze` stopping at the outer level). For cancel and progress requests the old `recv`
-  should follow after an update (persisting the `RequestUnion` cell, as `kaRespRecvU_recv`); not proved
-  here, since the create case decides the lemma.
+- *new `recv` ⊢ old `recv`*: it does go through since step D (`WatchIfaceU.lean`'s
+  `pbWatchRequestU_recv_view`): `watchReqRecvU` holds the decoded object as `watchReqSrv`, whose create
+  member is owned (`watchCreateReqOwnC`), so the old `watchReqRecv`'s owned `Key`/`RangeEnd` follow. (Over the
+  instance's `ownC`, the member frozen, as it was stated before, it did not.)
 -/
 module
 
@@ -160,6 +158,13 @@ theorem watchReqSize_le_wireLen (c : EtcdPb.WatchReqC) (hu : watchReqNoUf c)
       List.length_nil, wireSlack]
     omega
 
+/-- **A create request within its bound has a key shorter than `2 ^ 63 - 1` bytes** (the old
+`createReqOwn`'s bound, which the server's view `watchReqRecv` holds; `WatchIfaceU.lean`'s R2). -/
+theorem watchReqWireLen_create_key_lt (c : CreateReqM)
+    (h : watchReqWireLen (watchReqWire (.create c)) < grpcMsgMax) : c.key.length < 2 ^ 63 - 1 := by
+  simp only [watchReqWire, watchReqWireLen, grpcMsgMax] at h
+  omega
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -172,10 +177,13 @@ def watchReqSendU (l : Loc) (m : WatchReqM) : IProp GF :=
   iprop(∃ c : EtcdPb.WatchReqC, (EtcdPb.pbWatchReqO (GF := GF)).ownC l c ∗
     ⌜watchReqToW c = watchReqWire m ∧ watchReqNoUf c ∧ watchReqWireLen (watchReqWire m) < grpcMsgMax⌝)
 
-/-- **A received watch request holding `m`** (S6's restated `recv`): the instance's owned message (the
-decoded object), reading as `m`'s wire part, within the request's bound. -/
+/-- **A received watch request holding `m`** (S6's restated `recv`; step D of Watch's S-B, 2026-12-05): the
+instance's decoded object as the server reads it (`watchReqSrv`: the oneof read-only, a create member owned,
+which the receive loop rewrites, `watch.go`'s `creq.Key = []byte{0}`; a cancel or progress member frozen),
+reading as `m`'s wire part, within the request's bound. Until step D it was the instance's `ownC` (the member
+frozen), from which the server's view `watchReqRecv` (a create's `Key`/`RangeEnd` owned) does not follow. -/
 def watchReqRecvU (l : Loc) (m : WatchReqM) : IProp GF :=
-  iprop(∃ c : EtcdPb.WatchReqC, (EtcdPb.pbWatchReqO (GF := GF)).ownC l c ∗
+  iprop(∃ c : EtcdPb.WatchReqC, EtcdPb.watchReqSrv (GF := GF) l c ∗
     ⌜watchReqToW c = watchReqWire m ∧ watchReqWireLen (watchReqWire m) < grpcMsgMax⌝)
 
 /-- **`pbWatchRequest` restated over the instance** (`watchReqSendU`, `watchReqRecvU`; `WatchReqM` kept). -/
@@ -231,17 +239,17 @@ theorem pbWatchRequestU_codecAtW :
   · -- an owned message is any owned message
     intro l
     exact .rfl
-  · -- the decoded message: the receiver's owned copy, at every model of its wire part
+  · -- the decoded message: the server's view of it, at every model of its wire part
     intro l c _ huniq henc m hm
     obtain ⟨c', hc', ⟨hu', hb'⟩, he⟩ := henc
     have hcc : c' = c := huniq c' trivial
       ((EtcdPb.pbWatchReqC_ufValid c').2 (watchReqNoUf_ufOk hu')) he.symm
     subst hcc
-    change EtcdPb.watchReqOwnC l c' ⊢ |={⊤}=> watchReqRecvU l m
+    change (EtcdPb.pbWatchReqC (GF := GF)).data.decC l c' ⊢ |={⊤}=> watchReqRecvU l m
     iintro H
+    imod (EtcdPb.watchReqDecC_elim l c' ⊤) $$ H with H
     imodintro
     unfold watchReqRecvU
-    rw [pbWatchReqO_ownC_eq]
     iexists c'
     iframe H
     ipureintro

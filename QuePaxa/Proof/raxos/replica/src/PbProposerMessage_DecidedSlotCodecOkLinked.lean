@@ -53,6 +53,11 @@ theorem QpxProposerMessage_DecidedSlot.wp_PbModelAppend : QpxProposerMessage_Dec
   QpxProposerMessage_DecidedSlot.PbModelAppend.wp_proof models_lab.pbcodec.AppendTag.wp models_lab.pbcodec.AppendString.wp
     models_lab.pbcodec.ValidString.wp models_lab.pbcodec.AppendVarint.wp
 
+open models_lab.pbcodec in
+theorem QpxProposerMessage_DecidedSlot.wp_PbModelAppendFail : QpxProposerMessage_DecidedSlot.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  QpxProposerMessage_DecidedSlot.PbModelAppend.wp_proofFail models_lab.pbcodec.AppendTag.wp models_lab.pbcodec.AppendString.wp
+    models_lab.pbcodec.ValidString.wp models_lab.pbcodec.AppendVarint.wp
+
 theorem QpxProposerMessage_DecidedSlot.wp_PbModelDecodeField : QpxProposerMessage_DecidedSlot.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
   QpxProposerMessage_DecidedSlot.PbModelDecodeField.wp_proof models_lab.pbcodec.ConsumeBytes.wp
     models_lab.pbcodec.SkipField.wp models_lab.pbcodec.AppendTag.wp models_lab.pbcodec.ValidUTF8.wp
