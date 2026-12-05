@@ -9,6 +9,39 @@ One entry per defect, newest first, in this format:
 
 ```
 
+
+## 2026-12-05: `New_user_dist`'s post drops the client's token binding, so no auth-on reading contract can be proved (C1, #84 part 2; decided)
+
+- **Specs.**
+  * `Spec/.../etcd/dist/NewUserDist.lean`: `New_user_dist.spec`'s post gains `userTokAt cl eps Γ cfg`, which is
+    `clientTokAt` at `tokLogD Γ.kv.rlog · cfg.Username'`.
+  * `WatchOnDist.lean`: the inline client becomes `watchUserAt`.
+  * `dist/client/newClient.lean`: the post regains `NewClients`' `clientTokAt cl addrs (fun _ => False)`.
+  * `dist/client/newUserClient.lean`: `userCli` gains `Γ` and the binding.
+  * The 13 reading specs over `AuthViewDist`'s `userClientAt`/`authClientAt`/`leaseUserAt`: their text
+    stays, but their meaning changes through those definitions (a stronger premise).
+  * The exact text is in `notes/p2-AO-C1.md`. No SpecPlan counterpart.
+- **Defect.** `userClientAt` and its siblings carry `cfg` but nothing that ties the connection's tokens to
+  `cfg`'s user (`New_user_dist`'s post dropped `clientTokAt` on purpose). So no proof of a reading contract
+  can derive its `userOk (principalOf cfg) …`; the 14 are sound only as axioms.
+- **Evidence.**
+  * The AO0 spike (`notes/p2-AO.md`, "AO0 findings", (b) C1).
+  * The independent review: SURVIVES with fixes (`notes/axiom-review/p2-AO-C1.md`; Go test
+    `examples/axiomcx/tokidx`).
+  * The simple-token tie check (`notes/p2-AO-C1.md` §6): every deployment reaching `New_user_dist` runs
+    `examples/etcd/dist/server`, with `AuthToken: "simple"` a literal.
+- **Change.** The text of `notes/p2-AO-C1.md`, entered in one commit after this entry.
+  * **Retirement:** `New_user_dist` stays an interim axiom, now with the stronger post. Its path to a proof:
+    1. **R1, restated** with `tokIdxPos`: `tokIssued (Γ.au mid) t u ∗ ⌜tokIdxPos t⌝ ⊢ tokLogD Γ.kv.rlog t u`
+       at every member. As first stated, R1 was false: `WithRoot`'s index-0 root token.
+    2. R1 needs **M1**: the token's index is a function of the log, `ciEff` pinned at an `Authenticate`.
+    3. R1 needs **M2**: the token's provenance in `auth/`, with `WithRoot`'s index-0 tokens not issued by
+       the log.
+    4. Then `clientv3.New.spec` over `Invoke` and `etcdSvc`'s auth-on `Authenticate` entry
+       (`notes/etcd-dist-plan.md`'s retirement table).
+- **Decision.** Accepted (coordinator-E, #84 7439829191, after the review; C1 decided yes in 7439488860),
+  with the condition that the simple-token tie hold for every deployment that reaches the axiom. It holds;
+  see `notes/p2-AO-C1.md` §6.
 ## 2026-12-05: mvcc's `restore_switch` returns the old backend's reader tokens whole, which a late reader cannot give (the late-reader stage; decided)
 
 - **Specs.** `KV.Restore.contract` stays as it is. (Amended 2026-12-05, while building: the entry first said no

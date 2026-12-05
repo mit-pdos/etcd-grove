@@ -343,3 +343,39 @@ Ledger entries (before the `Spec/` edits):
 * one for the meaning change of the 13 specs through `AuthViewDist`'s definitions.
 
 Estimate: about 1 session-day after the review (in `notes/p2-AO.md`'s table), plus the `TokLog.lean` move.
+
+## 6. The simple-token tie, per deployment (coordinator-E's condition, #84 7439829191)
+
+Coordinator-E OK'd C1's text on one condition: every example whose top-level result reaches
+`New_user_dist` must run servers whose simple token provider is fixed by the program itself, or else be
+rejected by `WellFormed`.
+
+**Which results reach it.** `etc/importers.py --uses New_user_dist` finds one linked user,
+`dist/client/PrincipalsLinked.lean`. Of the top-level modules, only two import it:
+* `examples/etcd/dist/TopLevelRobustness.lean`;
+* `examples/k8s/dist/TopLevelRobustness.lean`.
+
+The collections agree: `etcd-dist.txt`, `etcd-safe-criterion.txt` and `k8s-dist.txt` list the axiom.
+`etcd-dist.txt`'s other root, `etcd/dist/kvremote`, does not import `PrincipalsLinked`.
+
+| Example | Top-level theorem | Server program (members) | `AuthToken` | `WellFormed` |
+|---|---|---|---|---|
+| `examples/etcd/dist` | `etcd_safe_nocrash` (`Proof/.../etcd/dist/TopLevelRobustness.lean:200`; statement `Spec/.../etcd/dist/TopLevelRobustness.lean`) | `server.MainDeployment(d, i)` (`TopLevelDefs.lean:203`, `machines` `:235`) → `MainDeploymentLogger` (`examples/etcd/dist/server/server.go:93`) → `MainLogger` (`:166`) → `etcdserver.NewServer(serverConfig(c, lg))` → `serverConfig` (`:102-137`) | **literal** `AuthToken: "simple"` (`server.go:133`, `TokenTTL: 300` at `:134`), set with auth on or off; no deployment field, flag or environment variable reaches it | n/a (`d.Token` is the cluster token, `InitialClusterToken`, `server.go:118`; `deployment.go:400` checks only its length) |
+| `examples/k8s/dist` | `k8s_safe_nocrash` (`Proof/.../k8s/dist/TopLevelRobustness.lean:25`; statement `k8s_robust_nocrash.spec`, `Spec/.../k8s/dist/TopLevelRobustness.lean:115`) | the same program: each member runs `server.MainDeployment(d.Cluster, i)` after `server`'s initialization (`Proof/.../k8s/dist/TopLevelDefs.lean:112`) | **literal**, the same line (`server.go:133`) | n/a |
+
+**Result.** Both deployments fix the simple provider by a literal in the members' own program, so no case
+is neither a literal nor rejected by `WellFormed`. No `WellFormed` change and no JWT disjunct is needed.
+
+**Other servers in these deployments.** None serves etcd's gRPC API:
+* the orchestrators and client machines run clients;
+* k8s's API servers are etcd clients;
+* the view's member addresses (`etcdAddrAt`, `membersAt`) come only from the `Serve` axioms, at these
+  members.
+
+**Other literals, for completeness** (not these deployments' members): `examples/lib/etcdstart/common.go:115`
+and `auth.go:39`, `examples/etcd/auth/authkv.go:93`, `examples/etcd/auth3/auth3.go:73` and
+`examples/specreq/etcdserverboot/boot.go:46` also set `"simple"`. No Go file anywhere under `examples/`
+(tests included) sets `AuthToken` to anything else; the only other matches are comments.
+
+**Re-check when** a new top-level result's closure reaches `New_user_dist` (its server program gets a row
+here), or `serverConfig` changes.
