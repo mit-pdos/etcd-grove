@@ -1,0 +1,5 @@
+=== RUN   TestI1EdgeUfEveryLevel
+    i_test.go:130: ok
+--- PASS: TestI1EdgeUfEveryLevel (32.74s)
+PASS
+ok  	s10g.example/cx	32.761s
