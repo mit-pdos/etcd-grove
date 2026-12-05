@@ -15912,6 +15912,38 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     clause's conjuncts by position.
 - **Decision.** OK: coordinator-E, #50 7424510827 (posted #50 7423479027; landing first as a soundness fix, 7423521438).
 
+## 2026-12-04 — the encoding/json model's marshal route for a slice of `*T` (#85 M1; worker-b57933be)
+
+- **Spec** (trusted text: the model `models/encoding/json/model.go`, `marshalAny` and the new `marshalElems`;
+  and `marshalVia`'s last case, `Proof/encoding/json/Registry.lean`, with the new `MarshalElemsNone`,
+  `marshalElemsNone`, `marshalElemsAt`).
+- **Defect.** The model's `Marshal`/`Encoder.Encode` sent every value without a `JSONModelMarshal*` method to the
+  registered codec, which knows no etcd type: `json.NewEncoder(w).Encode(cluster.Members())` (etcd's peer
+  members handler, a `[]*membership.Member`) could not be proved, though each `*Member` has jsongen's
+  `JSONModelMarshalPtr` (`peerMembersHandler.ServeHTTP`'s `Encode` step).
+- **Evidence.** Real encoding/json encodes a `[]*T` as `null` (nil slice) or `[` + the elements' encodings joined
+  by `,` + `]`, a nil element as `null` (go1.27.3 `encoding/json/v2/arshal_default.go`, `makeSliceArshaler`;
+  `arshal_methods.go` for a nil pointer with methods). Go test against the real library:
+  `models/internal/jsonpkgtest/dispatch_marshal_elems_test.go` (424 cases, golden written by the real build;
+  nil vs empty, nil elements, escapes; and the model is not stuck), `models/internal/jsonstreamtest/run.sh`
+  in both builds. Review: `notes/axiom-review/json-marshal-elems.md`.
+- **Change (before → after).**
+  - `model.go`: `marshalAny` tries `marshalElems(v)` before the codec. `marshalElems` returns `false` (no route)
+    unless `v` is a non-nil value with no `MarshalJSON`/`MarshalText` whose type has kind slice, its element kind
+    pointer, and that pointer's method set `JSONModelMarshalPtr`; on the route it writes the bytes above, each
+    non-nil element through its method (an element's error is returned).
+  - `marshalVia J F (.ok ii)`'s last case: before `codecRoute J F`; after
+    `(⌜marshalElemsNone (.ok ii)⌝ ∗ codecRoute J F) ∨ marshalElemsAt J (.ok ii)`. `marshalAny.spec`'s statement is
+    unchanged; a caller on the codec route proves `marshalElemsNone` (vr's `marshalVia_codec` takes it,
+    `log.logs_marshalElemsNone`), one on the slice route `marshalElemsAt` (`Proof/encoding/json/SliceMarshal.lean`,
+    `marshalElemsAt_slice`).
+  - `marshalAny.wp`, `Marshal.wp` (and the server's results over them) take `[HasExt reflectExt]`: `marshalElems`
+    asks `reflect` for the type.
+  - After the review (`notes/axiom-review/json-marshal-elems.md`, refuted as first written: CX1, CX2): an element
+    whose encoding nests 10000 deep is stuck (Go errors: it sits one level down), so `elemPre`'s non-null case
+    carries `elemShallow bs`; a slice type with `AppendText` takes no route.
+- **Decision.** coordinator-E, #85 7426660907 item 4 (M1: OK, worker-b57933be writes the route and its proof; a Go
+  test against real encoding/json and the review note before it lands), 2026-12-04.
 ## 2026-12-04 — `http.ReadAll_spec` gives back the reader's state (#85 hashkv3, h21; decided, coordinator-E #85 7426055636)
 
 - **Spec** (trusted). `http.ReadAll_spec` (`Proof/net/http/Boundary.lean`; the axiom `http.ReadAll_ok`,
@@ -16136,3 +16168,50 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the witness is the header's, not the ids', and its consumers (`hdrLent`, `hdrRoC`) hold it beside the ids. Same
   meaning for `newHeader`'s callers; `hdrFields` and `respHdrOwn` unchanged (so no axiom's meaning changes here).
 - **Decision.** Within D1-D11 (coordinator-E #81 7429556514); the placement is a proof-internal choice, reported to the lead.
+## 2026-12-05 — the encoding/json model's `Encoder.Encode` is stuck with HTML escaping off (#85, CX4; worker-b57933be)
+
+- **Spec** (trusted text: the model `models/encoding/json/v2_stream.go`, `Encoder.Encode` and the `Encoder`'s doc
+  comment; and `encOkModel`, `Proof/encoding/json/EncoderModel.lean`).
+- **Defect.** The model's `Encode` ignored `SetEscapeHTML(false)`: every route (the generated methods, the codec)
+  escapes `<`, `>`, `&` in strings, where Go then writes them as they are. The `Encoder`'s doc comment said the
+  setting changes nothing the codec writes, which is false of the generated methods' strings.
+- **Evidence.** `notes/axiom-review/json-marshal-elems.md`, CX4 (measured: `Encode([]*Str{{S:"<a&b>"}})` after
+  `SetEscapeHTML(false)`, real unescaped, the model escaped). No translated program calls `SetEscapeHTML`. Test:
+  `models/internal/jsonpkgtest`'s `TestEncodeEscapeHTMLOff` (real: unescaped; the model: stuck).
+- **Change (before → after).** `Encode` after a successful marshal: before, the bytes are written; after,
+  `if !enc.escapeHTML { stuck() }` first (the model claims less: an unfaithful path becomes not modelled).
+  `encOkModel` gains `e.escapeHTML' = true` (what `NewEncoder` builds), so `NewEncoder`'s, `Encode_conn`'s and
+  `Encode_resp`'s proofs are unchanged in statement. The stream test's encoder no longer turns escaping off.
+- **Decision.** coordinator-E, #85 7428732763 (OK: a trusted-model change that makes the model claim less),
+  2026-12-05.
+
+## 2026-12-05 — `etcdstart.memberUpL`/`memberUpLK`/`memberUpOnL` hold the gRPC run pool, built at `Start` (#85 S3, h30; decided, coordinator-E #85 7429684748)
+
+- **Spec** (the premise of the trusted `axiom etcd_dist.Serve_dist.wp_proof`, whose text names `memberUpL`/`memberUpOnL`;
+  of the draft definitions `Serve_dist.specCanon` (its proved instance `specCanon_inst`), `Serve_distR.spec`,
+  `serve_dist.spec`, the `StartMember_dist.spec` placeholder; and the post of the proved `etcdstart.StartServer.specAt`).
+  `etcdstart.memberUpL`, `memberUpLK`, `memberUpOnL` and `memberUpOnL_eq`'s right side (`dist/MemberLessor.lean`).
+  SpecPlan: no counterpart.
+- **Defect.** Too strong a premise for the dist serve path: the three predicates hand `Serve_dist` the raw stocks
+  (`srvServeStock s E ∗ srvRunReadStock s ρ.rd`), which only the serve step turns into the gRPC run pool. The peer
+  server's routes (`/version`, hashKV), which Go starts after `s.Start()` and beside the client server
+  (`examples/etcd/dist` `server.go:182`, then `NewPeerHandler` at `:192`), must borrow from that same pool, so the pool
+  has to exist when the member is up, not inside `Serve_dist`.
+- **Evidence.** The in-process proof (`etcdstart.Serve.wp_proof`) uses the stocks only through `kvServeStocks_pools`
+  (`etcdstart/Served.lean:162-175`), which is `srvRunPool_init` (`InvServe.lean`); the pool's item holds `srvReadReader`
+  slots, which only `Start` creates (`srvStartReaders`), so it is built after `Start`; the check against the crash line
+  and the stop's drain (`/shared/tmp/zeldovich-coordinator/issue85/s5/post-s3.md`): `member_crash_boot` passes
+  `memberUpLK` whole and no crash/keep state holds the stocks; `srvStopReaders` is taken from the raw stock only by the
+  non-dist `memberUp_stop` and `restart1`, which keep the raw `memberUp`.
+- **Change.** In the three predicates (and `memberUpOnL_eq`), `srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗` becomes
+  `srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗` (both persistent), built by `srvRunPool_init` inside the three `Start`
+  wrappers after `Start` returns (`wp_Start_builtL`, `wp_Start_builtLK`, `wp_Start_builtOnL` through
+  `memberUpOnL_intro`). `memberUpL_memberUp` (unused, false after the change) is deleted. Unchanged: the `NewServer*`
+  dist specs, `memberBuiltL`/`memberBuiltLK`, the non-dist `memberUp`, `Served.lean`, the crash laws, every top-level
+  statement. `Serve_dist`'s axiom text is unchanged; its meaning changes through `memberUpL*`: it now takes the pool
+  the stocks give, so it asks less of its caller and claims more, and its argument (docstring) gains why that is
+  still true of Go. Constraint recorded (not caused by this change): the restart design's stop must drain the peer
+  server too (peer requests hold pool loans and read the backend; a read after `Cleanup` is
+  `issues/etcd-read-after-backend-close-panic.md`).
+- **Decision.** OK: coordinator-E, #85 7429684748, 2026-12-05, in this form (the pool built in the `Start` wrappers,
+  not at `memberBuilt*_split`).

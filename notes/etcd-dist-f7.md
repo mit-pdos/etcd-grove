@@ -537,7 +537,7 @@ commit, which is NOT yet built: rebuild the same targets first.
 
 **Left on purpose (to avoid rebuilding `etcdstart.Start`'s whole cone, every etcd example's `Results`):**
 `MemberLessor.lean`'s header and two docstrings still name `AuthServeProposed.lean`/`specG_dist_proposed`, and
-`etcdstart.memberUpL_memberUp` is now unused; `MemberSplit`'s `memberBuilt_split`/`memberUp_req` are unused too. Fix
+`etcdstart.memberUpL_memberUp` is now unused (deleted 2026-12-05, #85 S3: false once `memberUpL` holds the run pool); `MemberSplit`'s `memberBuilt_split`/`memberUp_req` are unused too. Fix
 them with the next change that rebuilds that cone anyway.
 
 **Not done:**
