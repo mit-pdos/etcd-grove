@@ -23,7 +23,7 @@ E1-E8); at the switch those proofs replace these and no consumer changes.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchWire
-public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeader
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeaderIntro
 
 @[expose] public section
 
@@ -46,15 +46,18 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-! ### Old-text helpers (not part of the interface: they unfold the protobuf instance's and mvcc's
-predicates for the old models' proofs; #37's E1 `hdrRoC_fields` replaces the first) -/
+/-! ### Old-text helpers (not part of the interface: the header's through #37's E1 `hdrRoC_fields`; the
+events' unfold mvcc's predicates, for the old models' proofs) -/
 
 /-- A frozen header gives its five fields read-only (`hdrFull`). -/
 theorem hdrRoC_hdrFull_old (h : Loc) (c : EtcdPb.HdrC) (hm : HdrM) (hh : watchHdrToM c = hm) :
     EtcdPb.hdrRoC (GF := GF) h c ⊢ hdrFull h hm := by
   subst hh
-  unfold EtcdPb.hdrRoC EtcdPb.hdrCells EtcdPb.hdrFields hdrFull watchHdrToM
-  iintro ⟨%Hn, ⟨#H1, #H2, #H3, #H4, #H5⟩, -, -⟩
+  iintro #H
+  ihave ⟨%Hn, #Hf⟩ := EtcdPb.hdrRoC_fields h c $$ H
+  iunfold EtcdPb.hdrFields at Hf
+  icases Hf with ⟨#H1, #H2, #H3, #H4, #H5⟩
+  unfold hdrFull watchHdrToM
   iframe #
   ipureintro; exact Hn
 
