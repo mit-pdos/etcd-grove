@@ -82,11 +82,8 @@ variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 theorem v3rpc.srvRecvTok_upAtW (γ : v3rpc.StreamNames) (L : List v3rpc.WatchReqM) (m : v3rpc.WatchReqM) :
     v3rpc.srvRecvTok (GF := GF) (Req := v3rpc.pbWatchRequest) γ (L ++ [m]) ⊢
       v3rpc.srvRecvTok (Req := v3rpc.pbWatchRequest) γ (L ++ [m]) ∗ v3rpc.upAtW γ L.length m := by
-  unfold v3rpc.srvRecvTok v3rpc.upAtW monoListIdxOwn
-  iintro ⟨H1, #H2⟩
-  iframe H1 H2
-  ipureintro
-  simp
+  rw [v3rpc.upAtW_eq_upAt]
+  exact srvRecvTok_upAt γ L m
 
 /-- The answer token of the request received at position `L.length`. -/
 theorem v3rpc.ansPool_mint_snoc (γa : GName) (L : List v3rpc.WatchReqM) (m : v3rpc.WatchReqM) :
