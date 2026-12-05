@@ -17285,3 +17285,6 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     C without the snapshot claim: a taken side for `cmtInvKc` and `bkRecAt_take`; then `.renamed j` T `⌜fs⌝ ∗ onFs
     (fileHoldsMDurC i0 Dn) ∗ onFs (fileHoldsMDurC is Ds) ∗ onFs (bkRenNameHQ J i0 is ½) ∗ KT ∗ £ 1 ∗ £ 1`, `.open1 j`
     `.open0`'s at `is`, `Ds`, `γt1`; `BkPh.stopped` keeps no index under C).
+- **Build and reach scan (option C)** (full VM build at `ffcd5d80d8`, 73919 jobs, exit 0; fresh scan, every root, 10189):
+  no axiom mentions `bkRenNameF`, `durOldNew`, `nameCrash_rename`, `bkNameHQ`, `srvRowShare`, `srvBkRowT`, `srvBkRowP`,
+  `bkRenRow`, `bkRenRow_crash`; no root reaches a `sorry`.
