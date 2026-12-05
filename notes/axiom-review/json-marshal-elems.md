@@ -221,6 +221,27 @@ Tests added to `models/internal/jsonpkgtest` (a jsongen root `Raw` with a `json.
 Go errors, the model is stuck), and `msAppendText`, nil and not (Go `"own"`, the model stuck: not taken,
 no codec). `models/internal/jsonstreamtest/run.sh` passes in both builds.
 
+## Re-review after fixes (2026-12-05, the JSON model owner's reviewer, not the author)
+
+Verdict:
+
+**Survives** (the model as fixed at `02dccb9b2b`). CX4 stays open: it was there before M1 and affects every marshal route.
+
+- **CX1 fixed in the model**: `marshalElems` gets stuck when an element's `nesting(eb) >= maxNesting` (10000) and
+  appends the bytes otherwise. Go errors exactly at element nesting 10000 inside the slice and succeeds at 9999.
+  `elemPre` carries `elemShallow`, and `nesting` has a proved spec.
+- **CX2 fixed in the model**: `textAppender` is in the guard, before `textMarshaler`. The proof handles the new early return.
+- **The Go test covers those cases** (`dispatch_marshal_elems_test.go`):
+  - nil vs empty: `nil []*Member`, `empty []*Member`, `empty cap 3`, `nil Members`;
+  - nil elements: `[nil]`, `[nil nil]`, `[m1 nil m2]`, `[]*Wrap{nil}`;
+  - escapes: `[esc]`, and the 400 random cases;
+  - the `textAppender` guard: `msAppendText`, `nil msAppendText`;
+  - CX1: `[]*Raw depth 9999` (golden) and `depth 10000` (stuck).
+
+  It passes in both builds (re-run).
+- Details, the decode-side check (a new round-trip test, `dispatch_marshal_rt_test.go`) and CX4's confirmation:
+  `json-marshal-elems-owner.md`.
+
 ## CX4 follow-up review (2026-12-05, the JSON model owner's reviewer, not the author)
 
 Branch `json-escapehtml/2026-12-05` at `282009cce7`: `Encode` is stuck when `!enc.escapeHTML`, after a successful
