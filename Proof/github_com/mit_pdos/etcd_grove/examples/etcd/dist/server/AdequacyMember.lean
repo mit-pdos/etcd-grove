@@ -11,7 +11,8 @@ cluster's start (`memberShareD`, `MemberDefs.lean`) and its whole start, as putg
 deployment's literal (`wp_deploymentLit`), then `MainDeployment.wp_proof` with every callee plugged in: the
 proved ones (`MainDeploymentLogger`, `ConfigOf`, `MainLogger` and its leaves, `deployment`'s `wp_WellFormed`,
 `EtcdServer.wp_Start`, `ReadyNotify`, `net.Listen.wp_proofProto` over Net's `Listen`, `holdForever` over
-`time.Sleep`, `zap.NewNop`) and the interim trust-boundary axioms `NewServer_dist.wp_proof`,
+`time.Sleep`, `zap.NewNop`; `NewServer_dist.wp_proof`, a theorem since #84 S4, over `wp_NewServerGAtA`) and the interim
+trust-boundary axioms
 `NewPeerHandler_dist.wp_proof`, `PeerServe_dist.wp_proof`, `Serve_dist.wp_proof`, `bootstrap.wp_proof_dist`
 (and `os.Getenv.wp_proofEnv` until env80; `proto.wp_MarshalBootConfChange`, as putgetK's, is passed too, an
 axiom until 2026-12-03 and since a theorem over the protobuf model, #37 S3d). Each interim axiom enters
@@ -34,6 +35,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.inC
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.proxyEnvSet
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.holdForever
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDist
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Results
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewPeerHandlerDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.PeerServeDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDist
@@ -79,15 +81,15 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     (lm : lease.Mode) (Hlm : lm = .mono → lease.leasesNoExpiry)
     (Hauth : d.cfg.auth = true → lm = .revocable → lease.leasesNoExpiry)
     (i : Nat) (m : Member) (hm : d.members[i]? = some m) (σ : state) (Hσ : ServerStart m σ)
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"") (Hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
       (iprop(∃ c : ClusterNames, memberShareD (GF := etcdDistGF) c lm d (distPs d) (distCtxs d) boot i)) := by
-  intro hG hGG hL hE hlo hrb hT
-  obtain ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
+  intro hG hGG hL hlo hrb hT
+  obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
   haveI : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨by unfold etcdSteps at hrb; omega⟩
   haveI : ReceiptBoundLe etcdDistGF (2 ^ 48) := ⟨by unfold etcdSteps at hrb; omega⟩
   haveI : ThreadBoundLe etcdDistGF (2 ^ 28) := ⟨by rw [hT]; unfold etcdThreads; omega⟩
@@ -107,6 +109,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   have hnl : m.name.length ≤ 200 := by
     have := hnames m (List.mem_of_getElem? hm); unfold typed.maxNameLen at this; exact this
   iintro Hshare Hls Hgs Htok
+  icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, Hls⟩
   -- the machine's registration rights (as `serverBadWp`)
   imod (prometheus.regKeys_alloc (GF := etcdDistGF) server.regQs server_regQsOk) with ⟨%γreg, Hregs⟩
   letI : prometheus.PromRegGS etcdDistGF := ⟨γreg⟩
@@ -138,9 +141,9 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
       (MainDeploymentLogger.wp_proof wp_WellFormed ConfigOf.wp_proof
         (MainLogger.wp_proof (proxyEnvSet.wp_proof os.Getenv.wp_linked) inCluster.wp_proof
           (serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
-          (fun on cmp => NewServer_dist.wp_proof on cmp) EtcdServer.wp_Start
+          (fun on cmp => NewServer_dist.wp_proof wp_NewServerGAtA on cmp) EtcdServer.wp_Start
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
-          NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proof EtcdServer.ReadyNotify.wp_proof
+          NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           Serve_dist.wp_proof (holdForever.wp_proof time.Sleep.wp_proof)
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
           (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist)

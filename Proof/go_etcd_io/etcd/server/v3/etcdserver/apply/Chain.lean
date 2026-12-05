@@ -54,11 +54,17 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Write
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvRange
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ReplyRt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnReplyRt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvTxn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnRun
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeModel
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvCompact
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompactionResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseGrantResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseRevokeResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthStatusResponse
 
 @[expose] public section
 
@@ -331,7 +337,7 @@ receipt `⧖ (logCh log)` bounds it only under a bound on `receiptBound GF`, whi
 `dispatch` or `Apply` states); the server derives it at its small log (`srvApplyKV_small`). (Auth-lease S4 item 7b step 6) The transaction
 arm also has the transaction's keys distinct (`txn.txnKeysNodup`, the gRPC layer's checks: `txnPermit`), which the
 applier turns into the lessor window's premise (`txn.winOps_txn_of_nodup`). -/
-def rqOk (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) : Prop :=
+def rqOk [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) : Prop :=
   match dispatchKind rq with
   | .put => putOk log ∧ ∀ o, rq.put = some o → o.key.length ≤ etcdKeyMax ∧ o.val.length ≤ etcdKeyMax
   | .deleteRange => ∀ o, rq.deleteRange = some o → delOk log o
@@ -421,35 +427,35 @@ def adminKindOk (rq : IRRModel) : Prop :=
 only, an admitted admin request (`adminKindOk`). A second clause rather than a mode-indexed
 `rqOk`: `rqOk` and every statement written with it (the entries' claims, the examples' workloads)
 keep their text, and in the mode `off` the two agree (`rqOkM_off`). -/
-def rqOkM (M : auth.AuthMode) (log : mvcc.Log) (rq : IRRModel) : Prop :=
+def rqOkM [GooseExts] (M : auth.AuthMode) (log : mvcc.Log) (rq : IRRModel) : Prop :=
   rqOk .none log rq ∨ (M.isOn = true ∧ adminKindOk rq)
 
-theorem rqOkM_off (log : mvcc.Log) (rq : IRRModel) : rqOkM .off log rq ↔ rqOk .none log rq := by
+theorem rqOkM_off [GooseExts] (log : mvcc.Log) (rq : IRRModel) : rqOkM .off log rq ↔ rqOk .none log rq := by
   simp [rqOkM, auth.AuthMode.isOn]
 
-theorem rqOkM_of_rqOk (M : auth.AuthMode) (log : mvcc.Log) (rq : IRRModel)
+theorem rqOkM_of_rqOk [GooseExts] (M : auth.AuthMode) (log : mvcc.Log) (rq : IRRModel)
     (h : rqOk .none log rq) : rqOkM M log rq := Or.inl h
 
 /-- **A cluster that grants none admits no grant** (the lease-grant plan's B1/B2 commit 2): `rqOk
 false`'s grant arm is `False`, every other arm `rqOk lg`'s whatever `lg`. -/
-theorem rqOk_false_leaseGrant (log : mvcc.Log) (rq : IRRModel)
+theorem rqOk_false_leaseGrant [GooseExts] (log : mvcc.Log) (rq : IRRModel)
     (hk : dispatchKind rq = .leaseGrant) : ¬ rqOk .none log rq := by
   simp [rqOk, hk]
 
 /-- **What a cluster that grants none admits, one that grants does** (`rqOk` is monotone in `lg`). -/
-theorem rqOk_of_false (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) (h : rqOk .none log rq) :
+theorem rqOk_of_false [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) (h : rqOk .none log rq) :
     rqOk lm log rq := by
   unfold rqOk at h ⊢
   split <;> simp_all
 
 /-- **A grant is admitted only where the cluster grants** (`rqOk`'s grant arm). -/
-theorem rqOk_leaseGrant (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel)
+theorem rqOk_leaseGrant [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel)
     (hk : dispatchKind rq = .leaseGrant) : rqOk lm log rq ↔ lm ≠ .none ∧ grantKindOk rq := by
   cases lm <;> simp [rqOk, hk]
 
 /-- **A revocation is admitted only at the revocable mode** (`rqOk`'s revocation arm; the lease-expiry
 plan's X7; the mvcc merge, 2026-11-06: with the state's size, the lessor's sort premise). -/
-theorem rqOk_leaseRevoke (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel)
+theorem rqOk_leaseRevoke [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel)
     (hk : dispatchKind rq = .leaseRevoke) :
     rqOk lm log rq ↔ lm = .revocable ∧ revokeKindOk rq ∧ putOk log ∧
       (mvcc.stateAfter log).length ≤ 2 ^ 62 := by
@@ -682,6 +688,25 @@ theorem grantOutOk_noV3 (c : Chain) (rq : IRRModel) (T : List w64) (o : Outcome)
     grantOutOk c rq false T o :=
   fun _ h => absurd h Bool.false_ne_true
 
+section replyRo
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **An admin reply `resp` of the type `I`, frozen, unless the request failed** (`err ≠ nil`, and
+then the reply is a typed nil, as `auth/store.go` and `apply/backend.go` return `nil, err`): its
+`roC` at some content (#81 R-W D8/D9, ledger 2026-12-05; here since D9's extension to `AuthStatus`,
+whose triple in `applierTriples` names it; the error arm's `resp = null`: ledger 2026-12-05, (d)). -/
+def adminRespRo (I : PbTypeC GF) (resp : Loc) (err : GoInterface) : IProp GF :=
+  iprop(⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∨ ∃ c : I.data.C, I.data.roC resp c)
+
+instance adminRespRo_persistent (I : PbTypeC GF) (resp : Loc) (err : GoInterface) :
+    Persistent (adminRespRo I resp err) := by
+  unfold adminRespRo; infer_instance
+
+end replyRo
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -733,6 +758,9 @@ structure AEnv (GF : BundledGFunctors) where
   /-- (D22 receiver epochs, S7b, 2026-10-23) the server's ghost variable of its current backend
   (`s.be`'s, `bemuP`), which the apply package does not use (as `γrev`) -/
   γbe : GName
+  /-- (2026-12-05, `/version`'s item 1) the server's live flag (`bemuP`'s closed case: `true` once `Cleanup` closed
+  the backend; the apply thread holds it whole at `false`, `srvBeOwn`), which the apply package does not use -/
+  γlv : GName := 0
   /-- the compaction permit of a revision (the server's `crevOk`) -/
   Cp : Int → IProp GF
   /-- the backend tie (the server's: `B` is its current backend) -/
@@ -1421,14 +1449,17 @@ def deleteOutcomeIs (log : mvcc.Log) (o : OpFull) (resp : Loc) (err : GoInterfac
 /-- **A range's answer** (`txn.Range` at the sole writer): `rangeResult` at `log`'s last
 revision (with the total count) and the compaction revision `crev` the read observed, without the
 context error (at `context.TODO()`, never done: `txn.Range`'s `nd`): no error, or `ErrFutureRev`,
-or (M2, `notes/m2-plan.md`, S1) `ErrCompacted` below `crev`. -/
+or (M2, `notes/m2-plan.md`, S1) `ErrCompacted` below `crev`. (#81 R-W D5', 2026-12-05, ledger of that date;
+F1) And, if it answered, the reply frozen (`txn.rangeRespFz`: its runtime cells, its header's ids read-only:
+nobody fills the header of the apply thread's range), for `dispatch`'s deferred `proto.Size`. -/
 def rangeOutcomeIs (log : mvcc.Log) (o : OpFull) (resp : Loc) (err : GoInterface) :
     Outcome → IProp GF
   | .rejected k => iprop(⌜resp = null⌝ ∗ rejErrIs (fun _ => iprop(False)) k err)
-  | .applied _ _ => iprop(∃ crev : Int,
+  | .applied _ _ => iprop((∃ crev : Int,
       txn.rangeResult resp err log (W64 ((log.length : Int) - 1)) crev o true ∗
       ⌜err = GoInterface.nil ∨ sint.Z (W64 ((log.length : Int) - 1)) < sint.Z o.base.rev ∨
-        sint.Z (mvcc.rangeRev (W64 ((log.length : Int) - 1)) o.base.rev) < crev⌝)
+        sint.Z (mvcc.rangeRev (W64 ((log.length : Int) - 1)) o.base.rev) < crev⌝) ∗
+      txn.rangeRespFz resp err)
 
 /-- **A transaction's answer** (`txn.Txn` at the sole writer): `checkTxn`'s error, or the
 response of the server's run `srvRunTxn` at the revision `writeRev` (`skip`: ranges header-only). -/
@@ -1454,27 +1485,35 @@ def appliedHdr (log : mvcc.Log) (hf : Loc) : IProp GF :=
   iprop(txn.respHdrOwn hf ∗ ⌜2 ≤ log.length ∧ log.length + 4 ≤ 2 ^ 63⌝)
 
 /-- **A put's answer, with the response header** (not persistent): `putOutcomeIs`, and, if
-applied, the response header's id fields owned (`appliedHdr`). What `Put`'s triple returns. -/
+applied, the response header's id fields owned (`appliedHdr`). What `Put`'s triple returns.
+(#81 R-W D5', 2026-12-05, ledger of that date; F1) And the reply's runtime cells (`txn.putRespRt`:
+both levels' `pbMsg`, its `PrevKv` frozen), which `dispatch`'s deferred `proto.Size` needs. -/
 def putAnswerIs (log : mvcc.Log) (o : OpFull) (resp : Loc) (err : GoInterface) :
     Outcome → IProp GF
   | .rejected k => putOutcomeIs log o resp err (.rejected k)
   | .applied l ns => iprop(putOutcomeIs log o resp err (.applied l ns) ∗
-      appliedHdr log (structFieldRef etcdserverpb.PutResponse go!"Header" resp))
+      appliedHdr log (structFieldRef etcdserverpb.PutResponse go!"Header" resp) ∗
+      txn.putRespRt resp (if o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter log) else none))
 
-/-- **A delete's answer, with the response header** (as `putAnswerIs`). -/
+/-- **A delete's answer, with the response header** (as `putAnswerIs`; #81 R-W D5', 2026-12-05,
+ledger of that date: and the reply's runtime cells, `txn.delRangeRespRt`). -/
 def deleteAnswerIs (log : mvcc.Log) (o : OpFull) (resp : Loc) (err : GoInterface) :
     Outcome → IProp GF
   | .rejected k => deleteOutcomeIs log o resp err (.rejected k)
   | .applied l ns => iprop(deleteOutcomeIs log o resp err (.applied l ns) ∗
-      appliedHdr log (structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" resp))
+      appliedHdr log (structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" resp) ∗
+      txn.delRangeRespRt resp (if o.base.prevKV then rangeIn (mvcc.stateAfter log) o else []))
 
 /-- **A transaction's answer, with the response header** (as `putAnswerIs`; 2026-10-12, the
-request path's unit 3b: `newTxnResp` allocates the header). -/
+request path's unit 3b: `newTxnResp` allocates the header). (#81 R-W D6', 2026-12-05, ledger of that
+date; F1) And the reply's runtime cells (`txn.txnRespRt`: both levels' `pbMsg`, every element frozen
+as protobuf's `ResponseOp`), which `dispatch`'s deferred `proto.Size` needs. -/
 def txnAnswerIs (log : mvcc.Log) (t : TxnModel) (skip : Bool) (resp : Loc) (err : GoInterface) :
     Outcome → IProp GF
   | .rejected k => txnOutcomeIs log t skip resp err (.rejected k)
   | .applied l ns => iprop(txnOutcomeIs log t skip resp err (.applied l ns) ∗
-      appliedHdr log (structFieldRef etcdserverpb.TxnResponse go!"Header" resp))
+      appliedHdr log (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗
+      txn.txnRespRt resp)
 
 /-- **The lessor's error of a revocation** (the lease-revoke plan, F3): none, or
 `ErrLeaseNotFound` (what the gRPC layer maps to its own code, L4). -/
@@ -1500,12 +1539,15 @@ committed log `log`, which is witnessed (`E.Nx`, the server's `kvNx`; the merge 
 2026-11-06: in place of mvcc's `idxCert`, `certOk`, as `certPre`): what `newHeader` gives at the
 writer (2.11a). Not `appliedHdr` (`+ 4`), which no grant callee gives. (R8, 2026-11-07, the
 coordinator's decision on R6's blocker 3) Also the log a floor of the store's (`kvLogLb E.γs
-log`, `newHeader`'s): the server's lease responses' `srvRevLb` needs it. -/
+log`, `newHeader`'s): the server's lease responses' `srvRevLb` needs it. (#81 R-W D7, 2026-12-05, ledger
+of that date) And the header's hidden cells in protobuf's invariant (`pbMsg`, `newHeader`'s post), so that
+`dispatch`'s deferred `proto.Size` of the reply can write them (F1). -/
 def grantHdr (E : AEnv GF) (log : mvcc.Log) (hf : Loc) : IProp GF :=
   iprop(txn.respHdrOwn hf ∗ ∃ (h : Loc) (rv : w64), hf ↦□ h ∗
     structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rv ∗
     □ E.Nx log ∗ kvLogLb E.γs log ∗
-    ⌜sint.Z rv = (log.length : Int) - 1 ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63⌝)
+    ⌜sint.Z rv = (log.length : Int) - 1 ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63⌝ ∗
+    pbMsg etcdserverpb.ResponseHeader h [])
 
 /-- **A granted lease's `*pb.LeaseGrantResponse` `r`** (2.6): its `ID` the grant's, its `TTL` and
 `Error` read-only (any values), its header `grantHdr` at some certified log; not `null` (amendment
@@ -1514,7 +1556,22 @@ def grantRespIs (E : AEnv GF) (r : Loc) (g : LeaseGrantModel) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" r ↦□ g.id ∗
     (∃ t : w64, structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" r ↦□ t) ∗
     (∃ e : GoString, structFieldRef etcdserverpb.LeaseGrantResponse go!"Error" r ↦□ e) ∗
-    ∃ log : mvcc.Log, grantHdr E log (structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" r))
+    (∃ log : mvcc.Log, grantHdr E log (structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" r)) ∗
+    pbMsg etcdserverpb.LeaseGrantResponse r [])
+
+/-- **A refused grant's `*pb.LeaseGrantResponse` `r`** (#81 R-W D7 extended, 2026-12-05, ledger of that
+date; F1): `nil` (a layer's rejection: `return nil, err`), or the backend's reply on the lessor's error, a
+fresh `&pb.LeaseGrantResponse{}` (`backend.go`: `Header` nil), or with `ErrNoSpace` the backend's complete
+reply (`quota.go`: its header `grantHdr`'s); its `ID`, `TTL`, `Error` read-only and its hidden cells in
+protobuf's invariant (`pbMsg`), which `dispatch`'s deferred `proto.Size` sizes and writes. -/
+def grantErrRespIs (E : AEnv GF) (r : Loc) : IProp GF :=
+  iprop(⌜r = null⌝ ∨ ⌜r ≠ null⌝ ∗
+    (∃ i : w64, structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" r ↦□ i) ∗
+    (∃ t : w64, structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" r ↦□ t) ∗
+    (∃ e : GoString, structFieldRef etcdserverpb.LeaseGrantResponse go!"Error" r ↦□ e) ∗
+    (structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" r ↦□ (null : Loc) ∨
+      ∃ log : mvcc.Log, grantHdr E log (structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" r)) ∗
+    pbMsg etcdserverpb.LeaseGrantResponse r [])
 
 /-- **A grant's answer** (2.6, the `authnAnsM` pattern beside `dispatchAnswer`, Q2): for a grant
 `g`, the response a `*pb.LeaseGrantResponse`; without error, its fields (`grantRespIs`) and the
@@ -1523,7 +1580,8 @@ lease live in the lessor's history from some index (`leaseLiveFrom`; the lease-e
 law gives it back at `mono`), and (the lease-expiry plan's S2–S4, Q-S8, 2026-11-05) the lease's
 request, the request's TTL (`lease.leaseReqIs`); `True` for a request with no grant. (Review r1
 F12, 2026-11-05: until then also the lease's read-only `ttl` field at least the request's TTL,
-E3/R5, which no consumer reads since `leaseReqIs`.) -/
+E3/R5, which no consumer reads since `leaseReqIs`.) (#81 R-W D7 extended, 2026-12-05) With an error,
+the reply as `grantErrRespIs`. -/
 def grantAnswer (E : AEnv GF) (rq : IRRModel) (resp err : GoInterface) : IProp GF :=
   match rq.leaseGrant with
   | some g => iprop(∃ r : Loc,
@@ -1531,7 +1589,7 @@ def grantAnswer (E : AEnv GF) (rq : IRRModel) (resp err : GoInterface) : IProp G
       ((⌜err = GoInterface.nil⌝ ∗ grantRespIs E r g ∗
           ∃ (i : Nat) (l : Loc), lease.leaseLiveFrom (mvccLeases E.γ) i g.id l ∗
             lease.leaseReqIs (mvccLeases E.γ) g.id g.ttl) ∨
-        ⌜err ≠ GoInterface.nil⌝))
+        (⌜err ≠ GoInterface.nil⌝ ∗ grantErrRespIs E r)))
   | none => iprop(True)
 
 /-- **A revocation's `*pb.LeaseRevokeResponse` `r`** (the lease-expiry plan's X6, 2026-11-04,
@@ -1539,28 +1597,34 @@ mirroring the grant's `grantRespIs`): not `null`, its header `grantHdr` at some 
 (`newHeader`'s, after the revocation). -/
 def revokeRespIs (E : AEnv GF) (r : Loc) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗
-    ∃ log : mvcc.Log, grantHdr E log (structFieldRef etcdserverpb.LeaseRevokeResponse go!"Header" r))
+    (∃ log : mvcc.Log, grantHdr E log (structFieldRef etcdserverpb.LeaseRevokeResponse go!"Header" r)) ∗
+    pbMsg etcdserverpb.LeaseRevokeResponse r [])
 
 /-- **A revocation's answer** (X6, the user's (a): the lease-grant plan's 2.6 mirrored): for a
 revocation, the response a `*pb.LeaseRevokeResponse`; without error, its header (`revokeRespIs`);
+(#81 R-W D7 extended, 2026-12-05, ledger of that date; F1) with an error, `nil` (a layer's rejection) or
+the same (the backend's reply on `ErrLeaseNotFound`, `backend.go`: `newHeader()` in both arms);
 `True` for a request with no revocation. -/
 def revokeAnswer (E : AEnv GF) (rq : IRRModel) (resp err : GoInterface) : IProp GF :=
   match rq.leaseRevoke with
   | some _ => iprop(∃ r : Loc,
       ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseRevokeResponse.ty) #r⌝ ∗
-      ((⌜err = GoInterface.nil⌝ ∗ revokeRespIs E r) ∨ ⌜err ≠ GoInterface.nil⌝))
+      ((⌜err = GoInterface.nil⌝ ∗ revokeRespIs E r) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ (⌜r = null⌝ ∨ revokeRespIs E r))))
   | none => iprop(True)
 
-/-- A revocation's answer with an error: nothing but the response's type. -/
+/-- A revocation's answer with an error and no response (a layer's rejection). -/
 theorem revokeAnswer_err (E : AEnv GF) (rq : IRRModel) (resp : Loc) (err : GoInterface)
-    (h : err ≠ GoInterface.nil) :
+    (h : err ≠ GoInterface.nil) (hr : resp = null := by rfl) :
     ⊢ revokeAnswer (GF := GF) E rq
       (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseRevokeResponse.ty) #resp) err := by
   unfold revokeAnswer
   split
   · iintro; iexists resp; isplitr
     · ipureintro; rfl
-    iright; ipureintro; exact h
+    iright; isplitr
+    · ipureintro; exact h
+    ileft; ipureintro; exact hr
   · iintro; itrivial
 
 /-- The result of `authApplierV3.Apply`'s admin check failing: a fresh `&Result{Err: err}`, the
@@ -2134,10 +2198,16 @@ def cmpChan (crev : Int) (rev : w64) (ch : GoChan) : IProp GF :=
 header, owned (`Compaction`'s last lines, `rr.Rev` of `KV.Range(context.TODO(), "compaction", …)`).
 (2026-10-31, the switch: the draft's header revision `|log| - 1` dropped: no caller reads it,
 `compactResultIs` only owns the header, and `readView.Range` takes no lower bound of the log it
-reads, so the revision is that of some certified log, not provably the apply thread's.) -/
+reads, so the revision is that of some certified log, not provably the apply thread's.) (#81 R-W D7,
+2026-12-05, ledger of that date; F1) Not the two whole structs: their program fields (the reply's
+`Header` read-only, the header's five fields owned: `EtcdServer.Compact` writes `Revision`, the gRPC
+layer's `header.fill` the ids) and both levels' hidden cells in protobuf's invariant (`pbMsg`, allocated
+with the literals), which `dispatch`'s deferred `proto.Size` writes. -/
 def cmpRespOk (rp : Loc) : IProp GF :=
-  iprop(⌜rp ≠ null⌝ ∗ ∃ cv : etcdserverpb.CompactionResponse, rp ↦ cv ∗
-    ∃ hv : etcdserverpb.ResponseHeader, cv.Header' ↦ hv)
+  iprop(⌜rp ≠ null⌝ ∗ ∃ h : Loc, structFieldRef etcdserverpb.CompactionResponse go!"Header" rp ↦□ h ∗
+    ⌜h ≠ null⌝ ∗ hdrFields h ∗
+    (∃ rv : w64, structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦ rv) ∗
+    pbMsg etcdserverpb.CompactionResponse rp [] ∗ pbMsg etcdserverpb.ResponseHeader h [])
 
 /-- **The answer of the chain `c`'s `Compaction(rev)`** at the compaction revision
 `crev`: through a chain that reaches the backend, a response at the current revision with its trace
@@ -2328,7 +2398,9 @@ def applierTriples (E : AEnv GF) (c : Chain) (ai : GoInterfaceOk) : IProp GF :=
       {{ applyTok E ∗ kvOwn E log ∗ chainRes c (.ok ai) info }}
         (App (Val #(methods ai.ty go!"AuthStatus" ai.v)) (Val #()))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-          applyTok E ∗ kvOwn E log ∗ chainRes c (.ok ai) info ∗ applyErrIs err }}) ∗
+          applyTok E ∗ kvOwn E log ∗ chainRes c (.ok ai) info ∗ applyErrIs err ∗
+          ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+          adminRespRo (EtcdPb.pbAuthStatusRespC (GF := GF)) resp err }}) ∗
     □ (∀ (m : GoString) (r : Loc) (v3 : Bool) (log : mvcc.Log) (Pre Q Post : IProp GF)
         (cr : ClusterReq) (rs : RestM) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
       ⌜m ∈ clusterMethods⌝ -∗

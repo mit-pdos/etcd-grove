@@ -33,7 +33,7 @@ theorem membership.setIsLearnerMetric.wp_proof :
   icases Hmi with ⟨-, -, ⟨%g, #Hg, #HgS⟩, -⟩
   iunfold EtcdGrove.prometheus.metric.gaugeSetSpec at HgS
   iunfold membership.memberAt at Hm
-  icases Hm with ⟨%Hmnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩
+  icases Hm with ⟨%Hmnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus, %Hpn⟩
   wp_auto
   cases hb : mm.isLearner
   all_goals
@@ -47,6 +47,7 @@ theorem membership.setIsLearnerMetric.wp_proof :
     iexists pu, cu
     rw [hb]
     iframe
+    try (ipureintro; exact Hpn)
 
 end proof
 

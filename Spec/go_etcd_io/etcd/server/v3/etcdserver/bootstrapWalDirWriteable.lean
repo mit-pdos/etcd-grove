@@ -10,10 +10,11 @@ the share as they were. `bootstrap` returns on its error.
 Why it is true of Go: `.touch` is not a WAL segment name (`*.wal`) nor the lock name; the files' state
 (`walDiskAtI`: the segments and their bytes) records only the WAL's names, and a successful call removes the
 `.touch` it wrote (a failed one may leave it, which no reader of the WAL looks at: `readWALNames` keeps only
-`.wal` names). Not proved: the claim on `.touch` in the WAL directory is inside the WAL extension's ghost state
-(the directory's claim the WAL invariant and the handles share, `walAreaRes`), so the proof is a WAL-level one
-(`fileutil.IsDirWriteable.spec` at that claim, opened from the WAL's invariant), in the WAL proofs.
-`?` in the server's link (`etc/link-lean-first-server.txt`). Lean-first.
+`.wal` names). Proved (2026-12-04, option (A)) in
+`Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapWalDirWriteable.lean`, over the WAL-level
+`fileutil.IsDirWriteable.specWal` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/IsDirWriteableWal.lean`: the probe's
+create and remove committed inside the `os` calls' updates with the WAL invariant open), linked in the server's link
+over the WAL Link's result. Lean-first.
 -/
 module
 

@@ -1,0 +1,8 @@
+=== RUN   TestForwardedUnknownFields
+    uf_test.go:58: reply uf  = a0 06 03 ab 06 08 01 ac 06 28 09
+    uf_test.go:59: header uf = 48 05 12 02 61 62
+--- PASS: TestForwardedUnknownFields (0.00s)
+=== RUN   TestLeaderLiteralNil
+--- PASS: TestLeaderLiteralNil (0.00s)
+PASS
+ok  	s9t2test	0.011s

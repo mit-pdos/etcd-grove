@@ -154,7 +154,7 @@ set_option hygiene false in
 local macro "resp_ok" : tactic => `(tactic| (
   simp only [raftHttpNet]
   isplitr
-  · imodintro; iapply raftProto_resp_of <;> decide
+  · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
   isplitr
   · ipureintro; decide
   simp only [http.hdrsReady]
@@ -271,6 +271,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
     (hAsT : errors.AsTarget rafthttp.writerToResponse.ty) :
     rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro Rh a γd Rs h wi r R γk rd Hhost Hpath
+  have Hnm : R.path ≠ membersPath := by rw [Hpath]; exact snapPath_ne_members
   iintro #Hpkg #Hh #HR #Hreq Htk Hbody Hw Hhd HRs
   iunfold snapHandlerOk at Hh
   icases Hh with ⟨%hv, %sd, %Rm, #Hhv, #Hhvlg, %Hhvok, #Hraft, #Hss, #Hdir, #Haddr⟩

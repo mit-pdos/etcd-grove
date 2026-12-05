@@ -72,9 +72,6 @@ theorem sumN_ite (N : Net) (i : Fin N.n) (a : Nat) :
     sumN N (fun k => if k = i then a else 0) = a :=
   sumL_ite i a _ (List.nodup_finRange _) (List.mem_finRange i)
 
-theorem sumN_le {N : Net} {f g : Fin N.n → Nat} (h : ∀ k, f k ≤ g k) : sumN N f ≤ sumN N g :=
-  sumL_le h _
-
 theorem sumN_congr {N : Net} {f g : Fin N.n → Nat} (h : ∀ k, f k = g k) : sumN N f = sumN N g := by
   unfold sumN; congr 1; exact List.map_congr_left (fun k _ => h k)
 
@@ -205,13 +202,6 @@ theorem streamOf_prefix {k : Fin nR} {t t' : List Ev} {s : RState} {o : List Out
   obtain ⟨s1, o1, h1, ho⟩ := runP_prefix h
   unfold streamOf; rw [outsP_of_runP h1, outsP_of_runP h]
   exact sentTo_prefix q ho
-
-theorem runP_prefix' {k : Fin nR} {t t' : List Ev} {s : RState} {o : List Out}
-    (h : runP gNet k t' = some (s, o)) (hp : t <+: t') :
-    ∃ s1 o1, runP gNet k t = some (s1, o1) := by
-  obtain ⟨u, rfl⟩ := hp
-  obtain ⟨s1, o1, h1, -⟩ := runP_prefix h
-  exact ⟨s1, o1, h1⟩
 
 theorem proj_append (l l' : List Label) (r : Fin nR) :
     projR (l ++ l') r = projR l r ++ projR l' r :=

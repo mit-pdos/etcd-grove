@@ -102,6 +102,12 @@ client's reader yielded, `EOF` only where its stream ended (the file header's ph
 axiom bodyStreamRead_ok : bodyStreamRead_spec (GF := GF)
 
 
+/-- `http.MaxBytesReader` (`MaxBytesReader_spec`; #85 R4, approved by Upamanyu, #85 7400889674). -/
+axiom MaxBytesReader_ok : MaxBytesReader_spec (GF := GF)
+
+/-- A request body's `Close()` (`ReqBodyClose_spec`; #85 R4, approved by Upamanyu, #85 7400889674). -/
+axiom ReqBodyClose_ok : ReqBodyClose_spec (GF := GF)
+
 /-- `ResponseWriter.WriteHeader` of a final status (`respWriteHeader_spec`). -/
 axiom respWriteHeader_ok (H : HttpNet GF) : respWriteHeader_spec H
 
@@ -135,6 +141,11 @@ axiom RespClose_ok (H : HttpNet GF) : RespClose_spec H
 /-- (2026-10-23, stage 5e-3: the stream reader's `dial`) `http.NewRequest` (`NewRequest_spec`). -/
 axiom NewRequest_ok : NewRequest_spec (GF := GF)
 
+/-- (T1 of #85, 2026-12-04; approved, narrowed, by coordinator-E for Upamanyu, #85 7404301648, 7406929024)
+`c.Get(url)` of a client built exactly as etcd's `getClusterFromRemotePeers` builds it (`ClientGet_spec`'s docstring;
+evidence `examples/axiomcx/clientget/`, review `notes/axiom-review/http-clientget.md`). -/
+axiom ClientGet_ok (H : HttpNet GF) : ClientGet_spec H
+
 /-- (stage 5e-3) `url.URL.String` of a plain URL (`URLString_spec`). -/
 axiom URLString_ok : URLString_spec (GF := GF)
 
@@ -165,6 +176,11 @@ axiom NewServeMux_ok : NewServeMux_spec (GF := GF)
 
 /-- (stage 6c) `m.Handle(pat, h)` of a pattern not yet registered (`Handle_spec`). -/
 axiom Handle_ok : Handle_spec (GF := GF)
+
+/-- (#85 R4, approved by Upamanyu, #85 7400889674: `etcdhttp.newPeerHandler`) `m.HandleFunc(pat, f)` of a
+non-nil function at a literal pattern not yet registered (`HandleFunc_spec`;
+`notes/axiom-review/http-handlefunc.md`). -/
+axiom HandleFunc_ok : HandleFunc_spec (GF := GF)
 
 /-- (stage 6c) a built mux's dispatch (`mux_handlerOk_spec`). -/
 axiom mux_handlerOk_ok (H : HttpNet GF) : mux_handlerOk_spec H

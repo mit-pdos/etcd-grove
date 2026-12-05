@@ -36,7 +36,7 @@ theorem grpc.serverTransport.Drain.wp_proof
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold srvTransIs at Ht
-  icases Ht with ⟨%dch, %γd, -, -, -, -, -, -, -, -, -, #Hmu⟩
+  icases Ht with ⟨%dch, %γd, -, -, -, -, -, -, -, -, -, #Hmu, -⟩
   (try wp_auto)
   wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold srvConnLk at HR

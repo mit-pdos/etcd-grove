@@ -333,6 +333,12 @@ structure RNState [GooseExts] where
   `Advance` and the floor's raise took it `false`, and nothing cleared it; S-d3a to S-d3b it gated
   the records of what the storage will hold, now `ackInv`'s.) -/
   psnap : Bool := false
+  /-- (2026-12-04, raft boot-pending, `notes/raft-bootpend.md` session bp5) **Boot-pending**: the node
+  restarted at a configuration view short of the bootstrap log (`rawNodeRestarted` at `bootPend`), its
+  tracker (`cfg`) the bootstrap log's prefix while the ghost configuration is the cluster's. Cleared when
+  the last bootstrap entry is applied (`ApplyConfChange`'s boot arm) or a snapshot's acknowledgement
+  installs a configuration (`advRS`'s loan arm). While it is clear, the ghost configuration is `cfg`. -/
+  bpend : Bool := false
   /-- (D22 S-d3a, 2026-10-21) The loan of the last `Ready`, if it handed out a snapshot
   (`SnapLoan`): from `acceptReady` to the `Advance` that takes the application's receipt back. -/
   slent : Option SnapLoan := none

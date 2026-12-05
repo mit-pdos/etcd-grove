@@ -21,6 +21,7 @@ public import Net.Spec.models_lab.jsoncodec.SkipSpace
 public import Net.Spec.models_lab.jsoncodec.ValueEnd
 public import Net.Spec.models_lab.jsoncodec.Valid
 public import Net.Proof.models_lab.jsoncodec.DecBase
+public import Net.Proof.models_lab.jsoncodec.DecPlain
 
 @[expose] public section
 
@@ -135,7 +136,7 @@ theorem vsrnet.wp_jdecMember_Frame_type (b : GoSlice) (dq : DFrac) (bs : List w8
         b ↦*{dq} bs ∗ p ↦ vsrwire.Frame.mk (W8 (t : Int)) fr.Data' }} := by
   wp_start as ⟨Hs, Hp⟩
   wp_auto
-  wp_apply (wp_Uint b dq bs i _ t c rest hc hb (by simp; omega)) $$ Hs as Hs
+  wp_apply (models_lab.jsoncodec.Uint.spec_plain wp_Uint b dq bs i _ t c rest hc hb (by simp; omega) (by word)) $$ Hs as Hs
   rw [show W8 (uint.Z (W64 (t : Int))) = W8 (t : Int) by word]
   iapply HΦ; iframe
 
@@ -240,7 +241,7 @@ theorem vsrnet.wp_jdec_Frame (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
   · have hm0 : bs.drop (uint.nat kw) = 34#8 :: (go!"@type" ++ 34#8 :: 58#8 :: (V0 ++ ([44#8] ++
         (M1 ++ (V1 ++ ([125#8] ++ rest)))))) := by
       rw [hk, hb1, ← hM0]; simp
-    wp_apply (wp_Member b dq bs kw go!"@type" _ (by decide) hm0) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain wp_Member b dq bs kw go!"@type" _ (by decide) hm0) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"@type").length + 3 : Nat) : Int)) =
         uint.nat j + 1 + 8 := by simp; word
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"@type").length + 3 : Nat) : Int))) =
@@ -265,7 +266,7 @@ theorem vsrnet.wp_jdec_Frame (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
   · have hm1 : bs.drop (uint.nat kw) = 34#8 :: (go!"data" ++ 34#8 :: 58#8 :: (V1 ++
         ([125#8] ++ rest))) := by
       rw [hk, hb4, ← hM1]; simp
-    wp_apply (wp_Member b dq bs kw go!"data" _ (by decide) hm1) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain wp_Member b dq bs kw go!"data" _ (by decide) hm1) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"data").length + 3 : Nat) : Int)) =
         uint.nat j + 1 + 8 + V0.length + 1 + 7 := by simp; word
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"data").length + 3 : Nat) : Int))) =
@@ -345,7 +346,7 @@ theorem vsrnet.frameUnmarshalOk (l : Loc) :
     simp only [VsrWire.encEvent, this, List.length_append]
   wp_method_call
   wp_auto
-  wp_apply (wp_Valid data dq _ hsc) $$ Hd as Hd
+  wp_apply (models_lab.jsoncodec.Valid.spec_ok wp_Valid data dq _ hsc) $$ Hd as Hd
   ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hp
   rw [decide_eq_false Hpnn]
   wp_auto

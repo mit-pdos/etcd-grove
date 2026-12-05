@@ -49,7 +49,8 @@ def rcP (lim : w64) : backend.BParams :=
       (k = go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes ∨
         k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes ∨
         k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes)),
-    RB := fun n => decide (n ∈ restBuckets), hookMax := 0, limit := lim, FV := metaRevVal }
+    RB := fun n => decide (n ∈ restBuckets), hookMax := 0, limit := lim, FV := metaRevVal,
+    KV := mvcc.bucketKeyOk, HV := kbHV }
 
 theorem rcKB_P (γB : backend.BNames) (be : Loc) (gx : GName) (lim : w64) :
     (rcKB γB be gx lim).P = rcP lim := rfl
@@ -105,7 +106,8 @@ theorem rcP_wf (lim : w64) (h0 : 0 < sint.Z lim) (h1 : sint.Z lim ≤ 2 ^ 57) : 
 
 /-- mvcc's layout. -/
 theorem rcP_bridge (lim : w64) : bridgeParams (rcP lim) := by
-  refine ⟨rcBT_key, rcBT_meta, fun _ => rfl, fun _ => rfl, ?_, ?_⟩ <;> simp only [rcP] <;> decide
+  refine ⟨rcBT_key, rcBT_meta, fun _ => rfl, fun _ => rfl, ?_, ?_, fun _ => Iff.rfl⟩ <;>
+    simp only [rcP] <;> decide
 
 /-- The lessor's layout. -/
 theorem rcP_lease (lim : w64) : leaseParams (rcP lim) := by

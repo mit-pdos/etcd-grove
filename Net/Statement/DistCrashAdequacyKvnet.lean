@@ -34,10 +34,13 @@ variable [GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
 extension's, at the crash premise `True`, and nothing else. -/
 theorem kvraft_crashStart_split (L L' : GooseLocalGS GF) :
     extsCrashStart L L' ⊢
-      Fs.osCrashStart (fun _ _ => True) (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗
+      Fs.osLocalCrashStart (fun _ _ => True) (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗
         iprop(True) := by
+  have H0 : extsCrashStart L L' ⊢
+      Fs.osLocalCrashStart (fun _ _ => True) (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) :=
+    sep_elim_right.trans sep_elim_left
   iintro H
-  ihave H' := kvraft_fs_crashStart L L' $$ H
+  ihave H' := H0 $$ H
   isplitl [H']
   · iexact H'
   · itrivial
@@ -91,7 +94,7 @@ theorem robust_of_netFsBoot_addrs_of_adequacy [lctx : GoLocalContext] (addrs : L
   iframe Hst
   isplitr
   · ipureintro
-    exact fun i m hm => crashBootWpG_of_crashBoot 0 bound m.1 m.2.env (Pc i) (HPc i m hm)
+    exact fun i m hm => crashBootWpG_of_crashBoot 0 bound m.1 (extLocal Fs.fsExt m.2.world).env (Pc i) (HPc i m hm)
   isplitr
   · ipureintro
     exact fun j m hm => distBootWpSL_of_stableBootG 0 bound m.1 m.2 (Ps j)

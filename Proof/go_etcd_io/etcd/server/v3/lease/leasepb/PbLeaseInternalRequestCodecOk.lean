@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `leaseIntReqFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `leaseIntReqDecodeC_enc`, the decoded size bound `leaseIntReqDecodeC_size`
-(`PbLeaseInternalRequestWire.lean`). Closed in `PbLeaseInternalRequestCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbLeaseInternalRequestWire.lean`). Closed in `PbLeaseInternalRequestCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -216,8 +216,8 @@ theorem pbLeaseIntReqC_ownedOk
     pbLeaseIntReqO_ownCFresh, pbLeaseIntReqO_anyC, pbEncC_pbLeaseIntReqC]
   try dsimp only [pbLeaseIntReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : LeaseIntReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : LeaseIntReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val leasepb.LeaseInternalRequest) : IProp GF) ⊢ leaseIntReqAny l

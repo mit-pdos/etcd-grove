@@ -5,6 +5,8 @@ module
 
 public import QuePaxa.Proof.raxos.Replica.Helpers
 public import QuePaxa.Proof.raxos.Replica.EspImpl
+public import QuePaxa.Proof.raxos.Replica.ReplySize
+public import QuePaxa.Proof.raxos.replica.src.ConsensusIface
 
 @[expose] public section
 
@@ -42,16 +44,17 @@ def espReply (γ : QNames) (r : Int) (m : PM) (rr : RR) : IProp GF :=
 
 theorem wp_HandleESP (γ : QNames) (k : Nat) (re req : Loc) (m : PM) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ isRecorder γ k re ∗
-        repPM req .discard m ∗ ⌜pmOk m⌝ ∗ pmFacts γ m }}
+        repPMF req .discard m ∗ ⌜pmOk m⌝ ∗ pmFacts γ m }}
       (App (Val (re @!! go.GoType.PointerType Recorder.ty @!! go!"HandleESP")) (Val #req))
-    {{ (resp : Loc), RET #resp; ∃ rr, repRR resp .discard rr ∗ espReply γ k m rr }} := by
+    {{ (resp : Loc), RET #resp; ∃ rr, ⌜resp ≠ null⌝ ∗ (pbRecorderResponseT (GF := GF)).send resp rr ∗
+        espReply γ k m rr }} := by
   wp_start as ⟨#Hre, #Hreq, %Hok, #Hfacts⟩
   ihave #Hre' := Hre
   iunfold isRecorder at Hre'
   icases Hre' with ⟨%cb, %γs, %ch, %γc, %mu, #Hcb, #Hst, #Hch, #Hchb, #Hname, #Hmu, #Hmux, #Hinv, %Hk⟩
   iunfold pmFacts at Hfacts
   icases Hfacts with ⟨%p, %me, %Hp, #Hsend, #Hbatches, #Hdec, %Hslen⟩
-  iunfold repPM at Hreq
+  iunfold repPMF at Hreq
   icases Hreq with ⟨%x, %sps, #Hx, %Hxu, %Hxf, #HP, #Hsps, #Hslots⟩
   rw [Hp]
   wp_auto
@@ -90,17 +93,17 @@ theorem wp_HandleESP (γ : QNames) (k : Nat) (re req : Loc) (m : PM) :
     · have Hb : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z x.DecidedSlots'.len := ⟨Hi.1, by simpa [goose_wp_simp_extra] using Hif⟩
       list_elem sps (sint.nat i) as q
       list_elem m.slots (sint.nat i) as dd
-      ihave #Hq : repPMSlot q .discard dd $$ []
+      ihave #Hq : repPMSlotF q .discard dd $$ []
       · iunfold repList at Hslots
         icases Hslots with ⟨-, Hs⟩
         ihave Hx := BigSepL.bigSepL_lookup (Φ := fun i p => iprop(∃ y, ⌜m.slots[i]? = some y⌝ ∗
-          repPMSlot p DFrac.discard y)) Hq_lookup $$ Hs
+          repPMSlotF p DFrac.discard y)) Hq_lookup $$ Hs
         icases Hx with ⟨%y, %Hy, Hx⟩
         rw [Hdd_lookup] at Hy; cases Hy; iexact Hx
       ihave #Hddd : decided γ dd.index dd.ids $$ []
       · iapply BigSepL.bigSepL_lookup (Φ := fun _ d => decided γ d.index d.ids) Hdd_lookup $$ Hdec
       have Hddok : dslotOk dd := Hok.2.2.2.2 dd (List.mem_of_getElem? Hdd_lookup)
-      iunfold repPMSlot at Hq
+      iunfold repPMSlotF at Hq
       icases Hq with ⟨%xq, #Hxq, %Hxqu, %Hxqf, #Hids⟩
       simp only [Hb, _root_.and_self, ↓reduceIte]
       wp_apply wp_load_slice_index _ (sint.Z i) sps _ q Hi.1 $$ [] as -
@@ -157,14 +160,15 @@ theorem wp_HandleESP (γ : QNames) (k : Nat) (re req : Loc) (m : PM) :
         · ipureintro; dsimp only; simp at Hif; word
       iframe
       ipureintro; rfl
-  iunfold repProp at HP
+  iunfold repPropF at HP
   icases HP with ⟨%xp, %bps, #Hxp, %Hxpu, %Hxpf, #Hpids, #Hbps, #Hbreps⟩
   have Hpok : propOk p := Hok.2.2.2.1 p Hp
   ihave %Hbpl := ownSlice_len $$ Hbps
   ihave %Hipl := ownSlice_len $$ Hpids
   ihave %Hbl : ⌜bps.length = p.batches.length⌝ $$ []
   · iunfold repList at Hbreps; icases Hbreps with ⟨%H, -⟩; ipureintro; exact H
-  ihave %Hnnp := ptProp_not_null _ _ _ $$ Hxp
+  ihave %Hnnp : ⌜x.P' ≠ null⌝ $$ []
+  · iunfold fieldsProp at Hxp; icases Hxp with ⟨%H, -⟩; ipureintro; exact H
   wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗ re_ptr ↦ re ∗ req_ptr ↦ req ∗
       response_ptr ↦ zero_val RecorderResponse ∗ «$res0_ptr» ↦ zero_val Loc) ∨
     (⌜v = returnVal #()⌝ ∗ re_ptr ↦ re ∗ req_ptr ↦ req ∗
@@ -180,21 +184,24 @@ theorem wp_HandleESP (γ : QNames) (k : Nat) (re req : Loc) (m : PM) :
   iintro (⟨%Hv, re, req, response, «$res0»⟩ | ⟨%Hv, re, req, response, «$res0»⟩)
   rotate_left
   · subst Hv
-    imod ptRR_share ⊤ _ _ ?st $$ response with #response
-    case st => exact stateOk_zero _
+    ihave %Hnn := typedPointsto_not_null $$ response
+    have Hsz : (encRR rrNotFound).length < 2 ^ 32 :=
+      encRR_len _ (fun p hp => by simp [rrNotFound] at hp) (fun p hp => by simp [rrNotFound] at hp)
+    ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src $$ []
+    · iPkgInit
+    generalize hv : ({ zero_val RecorderResponse with ClientBatchesNotFound' := true } : RecorderResponse) = v
+    have e : (⟨sint.Z v.S', none, none, v.ClientBatchesNotFound'⟩ : RR) = rrNotFound := by subst hv; rfl
+    imod pbRecorderResponseT_send_intro _ v none none ?lit ?hb $$ [$Hpkg $response] with #Hsend
+    case lit => subst hv; exact ⟨rfl, rfl⟩
+    case hb => rw [e]; exact Hsz
+    · isplitl <;> (unfold optS; ipureintro; subst hv; rfl)
     wp_auto
     iapply HΦ
     iexists rrNotFound
-    isplitl []
-    · unfold repRR
-      iexists _
-      iframe #
-      simp only [rrNotFound, repOpt]
-      isplitr
-      · ipureintro; rfl
-      isplitr
-      · ipureintro; simp only [_root_.and_true]; rfl
-      isplitr <;> ipureintro <;> rfl
+    isplitr
+    · ipureintro; exact Hnn
+    isplitr
+    · rw [← e]; iexact Hsend
     · unfold espReply
       isplitl []
       · ipureintro; refine ⟨⟨by decide, by decide⟩, nofun, nofun⟩
@@ -209,16 +216,16 @@ theorem wp_HandleESP (γ : QNames) (k : Nat) (re req : Loc) (m : PM) :
     · have Hb : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z xp.ClientBatches'.len := ⟨Hi, by simpa [goose_wp_simp_extra] using Hif⟩
       list_elem bps (sint.nat i) as q
       list_elem p.batches (sint.nat i) as b
-      ihave #Hq : repPMBatch q .discard b $$ []
+      ihave #Hq : repPMBatchF q .discard b $$ []
       · iunfold repList at Hbreps
         icases Hbreps with ⟨-, Hs⟩
         ihave Hx := BigSepL.bigSepL_lookup (Φ := fun i p' => iprop(∃ y, ⌜p.batches[i]? = some y⌝ ∗
-          repPMBatch p' DFrac.discard y)) Hq_lookup $$ Hs
+          repPMBatchF p' DFrac.discard y)) Hq_lookup $$ Hs
         icases Hx with ⟨%y, %Hy, Hx⟩
         rw [Hb_lookup] at Hy; cases Hy; iexact Hx
       ihave ⟨#Hbr, %Hbfit⟩ := BigSepL.bigSepL_lookup
         (Φ := fun _ b => iprop(batchReg γ b.id b ∗ ⌜batchFit b⌝)) Hb_lookup $$ Hbatches
-      iunfold repPMBatch at Hq
+      iunfold repPMBatchF at Hq
       icases Hq with ⟨%xb, %mps, #Hxb, %Hxbu, %Hxbf, #Hmps, #Hmreps⟩
       simp only [Hb, _root_.and_self, ↓reduceIte]
       wp_apply wp_load_slice_index _ (sint.Z i) bps _ q Hi $$ [] as -
@@ -265,33 +272,40 @@ theorem wp_HandleESP (γ : QNames) (k : Nat) (re req : Loc) (m : PM) :
     F.priority' F.proposer_id' F.thread_id' F.ids')) => HFp
   irename : (_ ↦ (RecorderResponse_Proposal.mk zeroValDef 0 slice.nil
     M.priority' M.proposer_id' M.thread_id' M.ids')) => HMp
-  imod ptRRProp_share ⊤ _ _ ?st $$ HFp with #HFp
-  case st => exact stateOk_zero _
-  imod ptRRProp_share ⊤ _ _ ?st $$ HMp with #HMp
-  case st => exact stateOk_zero _
-  imod ptRR_share ⊤ _ _ ?st $$ response with #response
-  case st => exact stateOk_zero _
-  imodintro
-  iapply HΦ
   iunfold valRep at HF
   iunfold valRep at HM
   icases HF with ⟨%HFf, #HFi⟩
   icases HM with ⟨%HMf, #HMi⟩
+  imod rrPropS_intro _ _ _ ?litF $$ [$HFp $HFi] with #HFp
+  case litF => exact ⟨rfl, rfl⟩
+  imod rrPropS_intro _ _ _ ?litM $$ [$HMp $HMi] with #HMp
+  case litM => exact ⟨rfl, rfl⟩
+  ihave #Hcase : (⌜rrOf st = rrNotFound⌝ ∨ ∃ p' st', ⌜m.p = some p' ∧ rrOf st = rrOf st'⌝ ∗
+      evIn γ (.record (k : Int) m.index m.s p'.val st')) $$ []
+  · iright
+    iexists p, st
+    isplitr
+    · ipureintro; exact ⟨Hp, rfl⟩
+    · rw [← Hxf.2.1, ← Hxf.2.2]; iexact Hrec
+  imod espReply_wire γ ⊤ CoPset.subseteq_top k m (rrOf st) $$ Hinv Hcase with %Hsz
+  ihave %Hnn := typedPointsto_not_null $$ response
+  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src $$ []
+  · iPkgInit
+  ihave #HFo := optS_some (rrPropS (GF := GF)) _ _ $$ HFp
+  ihave #HMo := optS_some (rrPropS (GF := GF)) _ _ $$ HMp
+  imod pbRecorderResponseT_send_intro _ _ _ _ ?litR ?hbR $$ [$Hpkg $response $HFo $HMo] with #Hsend
+  case litR => exact ⟨rfl, rfl⟩
+  case hbR =>
+    simp only [HS, HFf.1, HFf.2.1, HFf.2.2.1, HMf.1, HMf.2.1, HMf.2.2.1]; exact Hsz
+  imodintro
+  iapply HΦ
   iexists (rrOf st)
-  isplitl []
-  · unfold repRR rrOf
-    iexists _
-    iframe response
-    simp only [repOpt]
-    isplitr
-    · ipureintro; rfl
-    isplitr
-    · ipureintro; exact ⟨HS, trivial⟩
-    isplitl []
-    · unfold repRRProp rrPropOf; iexists _; iframe HFp; dsimp only
-      iframe HFi; ipureintro; exact ⟨rfl, HFf.1, HFf.2.1, HFf.2.2.1⟩
-    · unfold repRRProp rrPropOf; iexists _; iframe HMp; dsimp only
-      iframe HMi; ipureintro; exact ⟨rfl, HMf.1, HMf.2.1, HMf.2.2.1⟩
+  isplitr
+  · ipureintro; exact Hnn
+  isplitr
+  · unfold rrOf rrPropOf
+    rw [← HS, ← HFf.1, ← HFf.2.1, ← HFf.2.2.1, ← HMf.1, ← HMf.2.1, ← HMf.2.2.1]
+    iexact Hsend
   · unfold espReply
     isplitr
     · ipureintro
@@ -309,11 +323,7 @@ theorem wp_HandleESP (γ : QNames) (k : Nat) (re req : Loc) (m : PM) :
         · rw [← HMf.1]; exact i64Ok_sint _
         · rw [← HMf.2.1]; exact i64Ok_sint _
         · rw [← HMf.2.2.1]; exact i64Ok_sint _
-    · iright
-      iexists p, st
-      isplitr
-      · ipureintro; exact ⟨Hp, rfl⟩
-      · rw [← Hxf.2.1, ← Hxf.2.2]; iexact Hrec
+    · iexact Hcase
 
 end proof
 

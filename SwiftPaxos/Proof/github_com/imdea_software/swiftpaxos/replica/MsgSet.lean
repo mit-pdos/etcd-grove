@@ -745,10 +745,6 @@ theorem MsgSet.ReinitMsgSet.wp_proofD : MsgSet.ReinitMsgSet.specD (hG := hG) := 
   rw [this] at hj2; cases hj2
   done
 
-/-- The general `ReinitMsgSet`, linked (its one callee, `NewMsgSet`, proved above). -/
-theorem MsgSet.wp_ReinitMsgSetQ : MsgSet.ReinitMsgSet.specQ (hG := hG) :=
-  MsgSet.ReinitMsgSet.wp_proofQ NewMsgSet.wp_proofQ
-
 end specs
 
 end replica.mset

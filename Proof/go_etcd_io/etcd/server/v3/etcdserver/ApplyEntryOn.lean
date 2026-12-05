@@ -197,7 +197,7 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
   obtain ⟨Hpl, hdet, -, hch⟩ := Hp
   -- (auth-lease S3a2) a KV request of the auth-on log at its lease mode (a leased put or transaction too)
   have hp : plainReqL γr.kv.lm rq := by
-    rcases Hpl ht hd rq hdec with ((h1 | h | h) | h)
+    rcases plainEntryOn_false Hpl ht hd rq hdec with ((h1 | h | h) | h)
     · exact h1
     · exfalso; rw [h.2.1] at hk; simp [apply.isKVKind] at hk
     · exfalso; rw [h.2.1] at hk; simp [apply.isKVKind] at hk

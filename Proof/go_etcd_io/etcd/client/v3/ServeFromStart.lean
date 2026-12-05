@@ -43,7 +43,7 @@ namespace client
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver
 
 section start
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -60,10 +60,10 @@ theorem grpcCfgOk_of_started [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (
         srvWatchBuilt s E ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.eofVar ∗
-        cfg.TracerOptions' ↦*□ tos ⊢
+        cfg.TracerOptions' ↦*□ tos ∗ ([∗list] o ∈ tos, otelSrvOptOk o) ⊢
       |==> ∃ C : v3rpc.GrpcCfg GF, v3rpc.grpcCfgOk s C ∗
         ⌜C.A = v3rpc.srvKVAns s E ρ γr (W64 0) [] .none ∧ C.E = E⌝ := by
-  iintro ⟨#Hpkg, #Hzlg, #Hsrv, #Hsrd, #Hf, #Hwb, #Hv3, #Heof, #Htos⟩
+  iintro ⟨#Hpkg, #Hzlg, #Hsrv, #Hsrd, #Hf, #Hwb, #Hv3, #Heof, #Htos, #Hoo⟩
   imod (auth.modeTag_alloc (GF := GF) E.authMode) with ⟨%tag, #Htag⟩
   ihave #Hlb := srvAuthLb_off s E ρ $$ Hsrv
   ihave #Hwv := v3rpc.watchVars_of_init $$ [Hv3 Heof]
@@ -133,9 +133,9 @@ theorem grpcCfgOk_of_startedM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
         srvServeFacts s E cfg ∗ srvWatchBuilt s E ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.eofVar ∗
-        cfg.TracerOptions' ↦*□ tos ⊢
+        cfg.TracerOptions' ↦*□ tos ∗ ([∗list] o ∈ tos, otelSrvOptOk o) ⊢
       |==> ∃ C : v3rpc.GrpcCfg GF, v3rpc.grpcCfgOk s C ∗ ⌜C.A = A ∧ C.E = E⌝ := by
-  iintro ⟨#Hpkg, #Hzlg, #Hsrv, #Hsrd, #Hlb, #Hkv, #Hf, #Hwb, #Hv3, #Heof, #Htos⟩
+  iintro ⟨#Hpkg, #Hzlg, #Hsrv, #Hsrd, #Hlb, #Hkv, #Hf, #Hwb, #Hv3, #Heof, #Htos, #Hoo⟩
   imod (auth.modeTag_alloc (GF := GF) E.authMode) with ⟨%tag, #Htag⟩
   ihave #Hwv := v3rpc.watchVars_of_init $$ [Hv3 Heof]
   · iframe #

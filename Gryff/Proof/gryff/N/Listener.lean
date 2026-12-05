@@ -56,7 +56,6 @@ theorem dec_ft : decide ((#false : val) = #true) = false :=
   decide_eq_false (fun h => Bool.noConfusion (GoGlobalContext.intoVal_inj_bool h))
 
 theorem dec_tt : decide ((#true : val) = #true) = true := decide_eq_true rfl
-theorem dec_ff : decide ((#false : val) = #false) = true := decide_eq_true rfl
 
 theorem replicaListener_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR)
     (r gR rd : Loc) (ms : List Msg) (hq : q ≠ k) :

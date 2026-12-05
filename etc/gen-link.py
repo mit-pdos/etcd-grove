@@ -243,6 +243,10 @@ SEM_PREMISES = [
     "EtcdGrove.ErrorStringLeaf",
     # (rafthttp stage 6f) a `*errorString` not a `writerToResponse` (`rafthttp/Pipe.lean`)
     "EtcdGrove.ErrorStringNotWriter",
+    # (#85, 2026-12-04) the assumptions of `etcdhttp`, which imports `etcdserver` (so the server
+    # mode's `etcdserver.Assumptions` does not include them): the peer handlers' proofs
+    # (`allowMethod`, `serveVersion`) take them as an instance binder, and so do their results
+    "go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions",
 ]
 # The semantic premises a proof takes only as a section variable: `os`'s field assumptions also occur
 # inside the binders of a hypothesis (backend's `∀ [os.file.FieldAssumptions] ..., bbolt.Tx.Commit.spec`).
@@ -651,6 +655,15 @@ EXT_OPENS = {"--bboltfs": "\nopen Fs\n"}
 for _m in ["--server", "--v3rpc", "--common", "--cluster3", "--linkv3p", "--linkvtxn", "--linkvtxn-main", "--watchkv", "--authkv", "--authkv-main",
            "--cachekv", "--k8setcd3", "--k8s", "--k8s-etcd3"]:
     EXTS[_m] = "[HasExt idIssueExt]"
+# (#80, 2026-12-04) The process environment is the Linux file extension's (`Fs.OsState.env`): `os.Getenv`'s
+# spec, and those of `verify.IsVerificationEnabled`, `verify.Verify` and the backend's `ValidateCalled*`
+# over it, hold under a registration of the extension, which their proofs take as binders; so every mode
+# whose links reach them (the backend's, mvcc's (and its API results'), the server's, and those linking over
+# them) takes it.
+for _m in ["--backend", "--mvcc", "--mvccfull", "--txn", "--apply", "--server", "--v3rpc", "--common", "--cluster3", "--linkv3p",
+           "--linkvtxn", "--linkvtxn-main", "--watchkv", "--authkv", "--authkv-main", "--cachekv", "--k8setcd3",
+           "--k8s", "--k8s-etcd3"]:
+    EXTS[_m] = " ".join(x for x in ["[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]", EXTS.get(_m)] if x)
 # The mode whose results are put in a namespace of their own (see the docstring).
 NAMESPACED = {"--backend": "backend", "--client": "client", "--concurrency": "concurrency", "--leasing": "leasing", "--recipes": "recipes", "--v3lock": "v3lock", "--v3election": "v3election",
               "--txn": "txn", "--porcupine": "porcupine", "--porcupine-dag": "porcupine", "--lintest": "lintest", "--perclient": "perclient",
@@ -703,8 +716,10 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  # API's laws, `NewReadOnlyTxnWrite`'s API spec; the `origin/lean` merge, 2026-11-06)
                  "--txn": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults"],
                  # the same for the apply proofs (`newHeader`'s and `Compaction`'s `shapes.law`;
-                 # the reader tokens, 2026-11-06)
-                 "--apply": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults"],
+                 # the reader tokens, 2026-11-06); (#81 F1, 2026-12-05) `dispatch`'s size law
+                 # (`=apply.warnLend_law_holds`)
+                 "--apply": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults",
+                             "Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLendLinked"],
                  # Perennial's `time` and `sync/atomic` results minibolt's proofs take as terms (`=` callees)
                  "--bboltfs": ["Perennial.Proof.time.Link", "Perennial.Proof.sync.atomic.Link",
                                # (fs single view) the shared open, `Open`'s `=` callee
@@ -784,14 +799,32 @@ EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
 # (#37 S5, 2026-12-03) `raftpb.Message`'s proved `PbCodecOk` (rafthttp's codecs' `=pbMessageC_codecOk_linked`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked",
                               "Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PbMessageCodecOkLinked"]
+# (alarm-noax, 2026-12-05) `etcdserverpb.AlarmMember`'s proved `PbCodecOk` (the alarm backend's put and delete's
+# `=pbAlarmMemC_codecOk_linked`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmMemberCodecOkLinked"]
 # (bootstrap restart S1, 2026-11-29) walpb's `Snapshot.GetIndex` (no callees), which
 # `newestSnapshotEntry` takes (`=` callee)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex"]
+# (B1 bridge, 2026-12-04) the WAL Link's results at the file extension's instances, which the restart's
+# callees take as terms (`=_root_.Perennial.EtcdGrove.walfs.*`: `TouchDirAll.specExisting`, `IsDirWriteable`,
+# `wal.Exist`, `wal.Unsaved`), and the WAL decoder's environment (`wal_decEnvSupply`, `wal.Unsaved`'s premise)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.Link",
+                              "Proof.go_etcd_io.etcd.server.v3.storage.wal.DecEnvSupply"]
+# (B1 bridge, 2026-12-04) `openWALFromSnapshot`'s WAL callees at the server's model (`=srvWal*_linked`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalLinked",
+                              "Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetTerm"]
+# (B1, 2026-12-04) `recoverSnapshot`'s protobuf callees, proved by pb37 (`=proto.*.wp_proof_linked`)
+EXTRA_IMPORTS["--server"] += ["Proof.google_golang_org.protobuf.proto.ProtoWalSnapLinked"]
 # (pin e94f33b50, 2026-11-25) `storage.syncDir`'s callees, proofs passed as terms (`=`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir",
                               "Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS", "Proof.os.File__SyncS"]
 # (#26, 2026-11-24) `WithCancel(TODO())` over Perennial's context proofs (`=_root_.Perennial.context.*`)
 EXTRA_IMPORTS["--client"] += ["Perennial.Proof.context.Link", "Perennial.Proof.sync.atomic.Link"]
+# (#37 IRR step 2a-ii, 2026-12-05) `proto.Unmarshal` at `InternalRaftRequest` over the instance's linked decoder
+# before its final freeze (`=InternalRaftRequest.wp_PbModelUnmarshalDec`)
+for _m in ["--apply", "--server"]:
+    EXTRA_IMPORTS.setdefault(_m, []).append(
+        "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked")
 # (#81 nc2, 2026-12-03) grpc's `NewClient`, proved (`=EtcdGrove.grpc.wp_NewClient`)
 EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.NewClientLinked"]
 # (net-swap, etcd-dist D2, 2026-11-22) `net.Listen`'s proof takes the part `Net/`'s `Listen` spec, its

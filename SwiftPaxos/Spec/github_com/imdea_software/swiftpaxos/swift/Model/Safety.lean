@@ -128,11 +128,6 @@ theorem k0_deps {y : CmdId} {re : RecEntry} (hy : C.k4.get y = some re) (hK : K0
   obtain ⟨-, -, a, ha, e, he, hid, hok, -, hdep⟩ := C.graph.1.k0 y re hy hK
   intro d; rw [hdep]; subst hid; exact (C.k0 a ha e he hok).2.mem_iff
 
-theorem k0_deps_ne {y : CmdId} {re : RecEntry} (hy : C.k4.get y = some re) (hK : K0ok C.oldL C.U y)
-    {d : CmdId} (hd : d ∈ re.dep) : d ≠ y := by
-  obtain ⟨-, -, a, ha, e, he, hid, hok, -, hdep⟩ := C.graph.1.k0 y re hy hK
-  rw [hdep] at hd; subst hid; exact (C.H.k0 a ha e he hok d hd).1
-
 /-- A `Gd` command's dependencies are `Gd` (D33). -/
 theorem k0_deps_gd {y : CmdId} {re : RecEntry} (hy : C.k4.get y = some re) (hG : C.Gd y)
     {d : CmdId} (hd : d ∈ re.dep) : C.Gd d ∧ d ≠ y := by

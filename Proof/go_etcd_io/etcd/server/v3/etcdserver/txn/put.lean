@@ -49,7 +49,8 @@ local macro "put_prev_found" : tactic => `(tactic| (
       intro h; rw [h, hb0] at hlen1; exact absurd hlen1 (by decide)
     ipersist Hps
     ihave %Hpkn := txn.kvPtrIs_not_null true pk' kv $$ Hpk
-    imod txn.kvPtrIs_kvIs pk' kv $$ Hpk with #Hkv
+    imod mvcc.kvPtrIs_roC pk' kv _ $$ Hpk with #Hro
+    ihave #Hkv := txn.kvRoC_kvIs pk' kv $$ Hro
     ihave #Hkv0 := Hkv
     iunfold txn.kvIs at Hkv
     icases Hkv with ⟨%keySl, %valSl, #HkK, #HkKs, #HkC, #HkM, #HkVer, #HkV, #HkVs, #HkL, -⟩
@@ -93,9 +94,16 @@ local macro "put_reply" vsl:term:max v:term:max l:term:max : tactic => `(tactic|
     iframe Hown Htx Htrc
     isplitr [HClusterId HMemberId HRaftTerm HLeaderId]
     rotate_left
-    · iunfold txn.respHdrOwn; iexists _; iframe RHeader
-      isplitr; · ipureintro; exact Hhn
-      iexists _, _, _, _; iframe
+    · isplitl [HClusterId HMemberId HRaftTerm HLeaderId]
+      · iunfold txn.respHdrOwn; iexists _; iframe RHeader
+        isplitr; · ipureintro; exact Hhn
+        iexists _, _, _, _; iframe
+      iunfold txn.putRespRt
+      iframe Hpb1
+      iexists _, _
+      iframe RHeader Hpb2 RPrevKv
+      simp only [Option.map_some, Option.map_none, EtcdPb.optKv]
+      first | (ipureintro; rfl) | (ipureintro; trivial) | iexact Hro
     iunfold txn.putResponseIs
     isplitl []
     · ipureintro; exact Hrn
@@ -136,6 +144,17 @@ theorem txn.put.wp_proof
   ihave %Hhn := typedPointsto_not_null _ _ _ $$ Hhdr
   iStructNamedPrefix Hresp "R"
   iStructNamedPrefix Hhdr "H"
+  -- both literals' hidden cells into protobuf's invariant (#81 R-W D5', F1)
+  ihave Hu1 : (slice.nil ↦* ([] : List w8)) $$ []
+  · iapply ownSlice_nil
+  ihave Hu2 : (slice.nil ↦* ([] : List w8)) $$ []
+  · iapply ownSlice_nil
+  imod pbMsg_alloc go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse _ _ _ _ [] _ (ufWire_nil _)
+    $$ [Rstate RsizeCache RunknownFields Hu1] with #Hpb1
+  · iframe
+  imod pbMsg_alloc go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader _ _ _ _ [] _ (ufWire_nil _)
+    $$ [Hstate HsizeCache HunknownFields Hu2] with #Hpb2
+  · iframe
   generalize hst : txn.pendState σ.log pend = st at *
   subst Ho
   simp only [txn.readsPrev, txn.needsPrev, txn.putChangeOf, txn.putValOf, txn.putLeaseOf,

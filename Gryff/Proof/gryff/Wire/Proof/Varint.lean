@@ -43,18 +43,6 @@ theorem uvarintDec_append (V W : List w8) :
     rw [Nat.mul_add, ← Nat.mul_assoc, Nat.mul_comm 128 (128 ^ bs.length)]
     omega
 
-theorem uvarintDec_lt (V : List w8) : uvarintDec V < 128 ^ V.length := by
-  induction V with
-  | nil => simp [uvarintDec]
-  | cons b bs ih =>
-    simp only [uvarintDec, List.length_cons, Nat.pow_succ]
-    have : b.toNat % 128 < 128 := Nat.mod_lt _ (by decide)
-    have h2 : 128 * uvarintDec bs + 128 ≤ 128 * 128 ^ bs.length := by
-      have := Nat.mul_le_mul_left 128 (show uvarintDec bs + 1 ≤ 128 ^ bs.length by omega)
-      rw [Nat.mul_add] at this; omega
-    rw [Nat.mul_comm (128 ^ bs.length)]
-    omega
-
 /-- The shape of `uvarintEnc n`: continuation bytes holding `n`'s low groups, then the top
 group. -/
 theorem uvarintEnc_spec (n : Nat) : ∃ V' c, uvarintEnc n = V' ++ [c] ∧ contBytes V' ∧
@@ -207,65 +195,6 @@ theorem varint_step (V : List w8) (c : w8) (hV : contBytes V)
         have := hV c0 h2
         omega
 
-theorem w64_or_shl (d b k : Nat) (hd : d < 2 ^ k) (hk : k < 64) (hs : d + b * 2 ^ k < 2 ^ 64) :
-    W64 (d : Int) ||| W64 (b : Int) <<< W64 (k : Int) = W64 ((d + b * 2 ^ k : Nat) : Int) := by
-  apply BitVec.eq_of_toNat_eq
-  have h1 : 1 ≤ 2 ^ k := Nat.one_le_two_pow
-  have hb : b ≤ b * 2 ^ k := Nat.le_mul_of_pos_right b h1
-  simp only [W64, BitVec.ofInt_natCast, BitVec.toNat_or, BitVec.shiftLeft_eq', BitVec.toNat_shiftLeft, BitVec.toNat_ofNat]
-  have hk' : k % 2 ^ 64 = k := Nat.mod_eq_of_lt (by omega)
-  rw [hk', Nat.mod_eq_of_lt (by omega : d < 2 ^ 64), Nat.mod_eq_of_lt (by omega : b < 2 ^ 64),
-    Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by omega : b * 2 ^ k < 2 ^ 64),
-    Nat.mod_eq_of_lt (by omega : d + b * 2 ^ k < 2 ^ 64), Nat.mul_comm b, Nat.or_comm,
-    ← Nat.two_pow_add_eq_or_of_lt hd, Nat.add_comm]
-
-theorem uvarintDec_snoc (V : List w8) (c : w8) :
-    uvarintDec (V ++ [c]) = uvarintDec V + c.toNat % 128 * 2 ^ (7 * V.length) := by
-  rw [uvarintDec_append]
-  simp only [uvarintDec, Nat.mul_zero, Nat.add_zero, Nat.pow_mul]
-  rw [Nat.mul_comm]
-
-theorem pow128 (n : Nat) : 128 ^ n = 2 ^ (7 * n) := by
-  rw [Nat.pow_mul]
-
-/-- `ReadUvarint`'s step on a continuation byte: `x |= uint64(b&0x7f) << s`. -/
-theorem varint_acc (V : List w8) (c : w8) (hl : V.length + 1 ≤ 9) :
-    W64 (uvarintDec V : Int) ||| W64 (uint.Z (c &&& W8 127)) <<< W64 (7 * (V.length : Int)) =
-      W64 (uvarintDec (V ++ [c]) : Int) := by
-  have h1 : uint.Z (c &&& W8 127) = ((c.toNat % 128 : Nat) : Int) := by
-    simp only [uint.Z, W8]
-    congr 1
-    have : (c &&& BitVec.ofInt 8 127) = c &&& 127#8 := rfl
-    rw [this, BitVec.toNat_and]
-    show c.toNat &&& 127 = c.toNat % 128
-    exact Nat.and_two_pow_sub_one_eq_mod c.toNat 7
-  have h2 : 7 * (V.length : Int) = ((7 * V.length : Nat) : Int) := by push_cast; rfl
-  rw [h1, h2, uvarintDec_snoc]
-  have hd := uvarintDec_lt V
-  rw [pow128] at hd
-  have hc : c.toNat % 128 < 128 := Nat.mod_lt _ (by decide)
-  have h3 : 2 ^ (7 * V.length) * 128 ≤ 2 ^ 63 := by
-    rw [show (128 : Nat) = 2 ^ 7 from rfl, ← Nat.pow_add]
-    exact Nat.pow_le_pow_right (by decide) (by omega)
-  apply w64_or_shl _ _ _ hd (by omega)
-  have : c.toNat % 128 * 2 ^ (7 * V.length) ≤ 127 * 2 ^ (7 * V.length) :=
-    Nat.mul_le_mul_right _ (by omega)
-  omega
-
-/-- `ReadUvarint`'s last byte: `x | uint64(b) << s`. -/
-theorem varint_last (V : List w8) (c : w8) (n0 : Nat) (hn0 : n0 < 2 ^ 64)
-    (he : V ++ [c] = uvarintEnc n0) (hc : c.toNat < 128) (hl : V.length ≤ 9) :
-    W64 (uvarintDec V : Int) ||| W64 (uint.Z c) <<< W64 (7 * (V.length : Int)) = W64 (n0 : Int) := by
-  have h2 : 7 * (V.length : Int) = ((7 * V.length : Nat) : Int) := by push_cast; rfl
-  have hdec : uvarintDec V + c.toNat * 2 ^ (7 * V.length) = n0 := by
-    have := uvarintDec_snoc V c
-    rw [he, uvarintDec_enc, Nat.mod_eq_of_lt hc] at this
-    omega
-  rw [h2, show uint.Z c = ((c.toNat : Nat) : Int) from rfl, ← hdec]
-  have hd := uvarintDec_lt V
-  rw [pow128] at hd
-  exact w64_or_shl _ _ _ hd (by omega) (by omega)
-
 theorem comparable_append_eq {A B X Y : List w8} (hl : A.length = B.length)
     (h : comparable (A ++ X) (B ++ Y)) : A = B ∧ comparable X Y := by
   rcases h with h | h
@@ -277,8 +206,6 @@ theorem comparable_append_eq {A B X Y : List w8} (hl : A.length = B.length)
     rw [List.append_assoc] at ht
     obtain ⟨h1, h2⟩ := List.append_inj ht hl.symm
     exact ⟨h1.symm, Or.inr ⟨t, h2⟩⟩
-
-theorem comparable_symm {A B : List w8} (h : comparable A B) : comparable B A := h.symm
 
 /-- The zigzag of a slice length: twice it. -/
 theorem varintEnc_len (len : Nat) (h : len < 2 ^ 63) :
@@ -339,19 +266,5 @@ theorem byte_or_128 (xv : w64) :
   have h2 : (W8 128).toNat = 128 := rfl
   rw [BitVec.toNat_or, h1, h2, or128 _ (by omega), BitVec.toNat_ofNat]
   omega
-
-theorem uvarintEnc_step (xv : w64) (h : 128 ≤ uint.nat xv) :
-    uvarintEnc (uint.nat xv) =
-      BitVec.ofNat 8 (xv.toNat % 128 + 128) :: uvarintEnc (uint.nat (xv >>> W64 7)) := by
-  rw [uvarintEnc]
-  simp only [show ¬ uint.nat xv < 128 by omega, ↓reduceIte]
-  congr 2
-  simp [uint.nat, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
-
-theorem uvarintEnc_last (xv : w64) (h : uint.nat xv < 128) :
-    uvarintEnc (uint.nat xv) = [W8 (uint.Z xv)] := by
-  rw [uvarintEnc]
-  simp only [h, ↓reduceIte]
-  simp [W8, uint.Z, uint.nat]
 
 end Perennial.gryff.wire

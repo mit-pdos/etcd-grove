@@ -3,7 +3,7 @@
 (`PbTxnRequestCodecOk.lean`). The size-cache witness is `txnReqFresh` (the level's flag and its member's
 witness); the owned message holds a frozen member; the round trip `txnReqDecodeC_enc` within protobuf-go's
 recursion limit (the model's `marshals`), the decoded size bound `txnReqDecodeC_size` (`PbTxnRequestWire.lean`).
-Closed in `PbTxnRequestCodecOkLinked.lean`. Not registered (`pbModelOf`).
+Closed in `PbTxnRequestCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -196,8 +196,8 @@ theorem pbTxnReqC_ownedOk
     pbTxnReqO_ownCFresh, pbTxnReqO_anyC, pbEncC_pbTxnReqC]
   try dsimp only [pbTxnReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : TxnReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : TxnReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.TxnRequest) : IProp GF) ⊢ txnReqAny l

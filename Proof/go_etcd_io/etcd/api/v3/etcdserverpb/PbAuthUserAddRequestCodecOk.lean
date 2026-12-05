@@ -5,7 +5,7 @@
 are valid UTF-8 (`pbAuthUserAddReqC_marshals`, `authUserAddReqStrOk`), which the append contracts and the round
 trip take. The size-cache witness is `authUserAddReqFresh` (the level's flag and its sub-message's witness); the
 round trip `authUserAddReqDecodeC_enc`, the decoded size bound `authUserAddReqDecodeC_size`
-(`PbAuthUserAddRequestWire.lean`). Closed in `PbAuthUserAddRequestCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbAuthUserAddRequestWire.lean`). Closed in `PbAuthUserAddRequestCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -220,8 +220,8 @@ theorem pbAuthUserAddReqC_ownedOk
     pbAuthUserAddReqO_ownCFresh, pbAuthUserAddReqO_anyC, pbEncC_pbAuthUserAddReqC]
   try dsimp only [pbAuthUserAddReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthUserAddReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthUserAddReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthUserAddRequest) : IProp GF) ⊢ authUserAddReqAny l

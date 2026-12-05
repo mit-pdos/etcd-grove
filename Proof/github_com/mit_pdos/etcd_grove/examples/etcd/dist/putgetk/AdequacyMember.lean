@@ -153,21 +153,22 @@ theorem member_bootK [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
     (Hbgo : BootGoK peers clients ps ctxs)
     (Hfips : crypto.fips140.GodebugFips140Off)
     (i : Nat) (hi : i < peers.length) (σm : state) (Hm : MemberFiles i σm)
-    (HEnv : σm.env go!"ETCD_VERIFY" = go!"") (Hbl : σm.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HEnv : (extLocal Fs.fsExt σm.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σm.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS] (S5 : etcd_dist.S5Draft putgetGF) :
     DistBootWpSL srvLevelK (2 ^ 28 - 1) (bootMember peers clients i) σm
       (iprop(⌜cfgOk peers clients ∧ i < peers.length⌝ -∗ ∃ c : etcd_dist.ClusterNames,
         memberShareK S5 c peers clients ps ctxs boot i)) := by
-  intro hG hGG hL hE hlo hrb hT
-  obtain ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
+  intro hG hGG hL hlo hrb hT
+  obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
-  letI hG : HeapGS .hasLC putgetGF := ⟨G', ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC putgetGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
   haveI : ReceiptBoundLe putgetGF (2 ^ 62) := ⟨by omega⟩
   haveI : ReceiptBoundLe putgetGF (2 ^ 28) := ⟨by omega⟩
   haveI : ThreadBoundLe putgetGF (2 ^ 28) := ⟨by rw [hT]; omega⟩
   haveI := etcdFsSemOk
   iintro Hshare Hls Hgs Htok
+  icases Net.localStart_fsEnv σm.world $$ Hls with ⟨%hE, Hls⟩
   -- the machine's registration rights (as `member_boot`)
   imod (prometheus.regKeys_alloc (GF := putgetGF)
     github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.regQs putgetk_regQsOk) with ⟨%γreg, Hregs⟩

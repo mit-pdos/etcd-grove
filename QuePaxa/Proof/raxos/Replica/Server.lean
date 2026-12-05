@@ -70,6 +70,18 @@ theorem wp_Server_Run (hRun : Proxy.Run.spec (GF := GF) (hG := hG)) :
   wp_apply hRun γ c k pr $$ [$Hown $Hsh]
   iapply HΦ; itrivial
 
+/-- Recorder `r`'s address admits gRPC's client preface (`ccDialOk`, `grpc.Dial`'s premise since #81's F1):
+it serves the recorder's service (`grpcLisAt_addr`), whose dialers' protocol admits it
+(`grpcAddrAt_dialOk`). -/
+theorem recLisG_dialOk (γ : QNames) (r : Nat) (hr : 1 ≤ r ∧ r ≤ nS) :
+    recLisG (G := hG.goose_globalGS) γ r ⊢ EtcdGrove.ccDialOk (GF := GF) (recAddr r) := by
+  obtain ⟨hok, hacc⟩ := recAddr_ok r hr
+  iintro #Hl
+  iunfold recLisG at Hl
+  icases Hl with ⟨%σ, #Hl⟩
+  ihave #Ha := EtcdGrove.grpcLisAt_addr (recLis r) (recAddr r) _ hok hacc $$ Hl
+  iapply EtcdGrove.grpcAddrAt_dialOk $$ Ha
+
 /-- Recorder `k`'s listener, from the deployment's protocols. -/
 theorem netProtos_recLis (γ : QNames) (k : Nat) (hk : 1 ≤ k ∧ k ≤ nS) :
     netProtos (G := hG.goose_globalGS) γ ⊢ recLisG (G := hG.goose_globalGS) γ k := by
@@ -183,6 +195,7 @@ theorem wp_setupgRPC (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
       iapply BigSepL2.bigSepL2_nil.2
       iempintro
     ihave #Hlis := netProtos_recLis γ (sint.nat i + 1) Hk' $$ Hnet
+    ihave #Hdk := recLisG_dialOk γ (sint.nat i + 1) Hk' $$ Hlis
     wp_apply gsp.Dial (recAddr (sint.nat i + 1)) (slice.mk ol (W64 1) (W64 1)) [GrpcDialOpt.insecure] anyRes
       as %cc %err ⟨%He, #Hcc0, -, -⟩
     · iframe #

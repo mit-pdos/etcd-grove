@@ -691,8 +691,11 @@ abbrev raft.Step.spec : Prop :=
   -- campaign guard (`PreGuardF`; 2026-10-25, T-M M2b: until then none, pre-vote off at the
   -- `RawNode` API), A1 at a `MsgStorageApplyResp` (no conf entry between the
   -- configuration index and the acknowledged index: `ApplyConfChange` before `Advance`), and a
-  -- log short enough for a dropped proposal's `pendingConfIndex`; none in the static mode
-  md.Pre m ents s →
+  -- log short enough for a dropped proposal's `pendingConfIndex`; none in the static mode.
+  -- (2026-12-04, raft boot-pending route (A)) And the configuration tie (`GMode.Tie`): the ghost
+  -- part's configuration is the struct's `c`, or the node is a boot-pending follower (`BootFol`);
+  -- until then a conjunct of `ownStepGhost` (`ghostRestM`), now the `RawNode`'s to keep
+  md.Pre c m ents s →
   -- (2026-10-19, D21 M3) no snapshot in the no-snapshot mode (`NGhost.ns`; `RawNode.Step` takes
   -- none)
   (m.Type' = MsgSnap → s.gh.ns = false) →

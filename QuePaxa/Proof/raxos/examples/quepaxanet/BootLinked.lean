@@ -61,6 +61,7 @@ theorem ownInitializing_goState [GooseExts] [GooseSemantics] [GooseInterp]
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : raxos.examples.quepaxanet.Assumptions]
 
@@ -72,7 +73,7 @@ theorem bootG_own : BootG (getIsPkgInit (GF := GF)) := by
 yet: the generated `wp_initialize'` at `G` (every package of the closure by its own, the first time
 or not); returns the machine's package state after it. -/
 theorem boot_quepaxanet [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
-    (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     {G : GoString → IProp GF} (hk : BootG G) :
     {{ ownInitializing (gOff ownedPkgs G) }}
       (App (Val initialize') (Val #()))
@@ -89,7 +90,7 @@ theorem boot_quepaxanet [HasExt reflectExt] (hfips : crypto.fips140.godebugFips1
 
 /-- **A machine's boot**, from its empty package state, at the program's own table. -/
 theorem wp_boot [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
-    (hbinlog : goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
+    (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); isPkgInit (PROP := IProp GF) quepaxanetPkg ∗

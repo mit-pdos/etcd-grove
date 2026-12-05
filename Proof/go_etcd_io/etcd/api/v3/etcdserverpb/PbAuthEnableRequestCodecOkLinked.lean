@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest__PbMod
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -77,11 +78,20 @@ theorem pbAuthEnableReqC_ownedOk_linked : PbOwnedOk (pbAuthEnableReqC (GF := GF)
     AuthEnableRequest.PbModelIsInit.wp_proof AuthEnableRequest.PbModelIsNil.wp_proof AuthEnableRequest.wp_PbModelUnmarshal
     AuthEnableRequest.PbModelReset.wp_proof
 
+/-- **`pbAuthEnableReqC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbAuthEnableReqC_marshalFailOk_linked :
+    PbMarshalFailOk (pbAuthEnableReqC (GF := GF)) pbAuthEnableReqO :=
+  pbMarshalFailOk_of_total _ _ pbAuthEnableReqC_codecOk_linked
+    pbAuthEnableReqC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthEnableReqC_codecOk_linked
 #print axioms pbAuthEnableReqC_ownedOk_linked
+#print axioms pbAuthEnableReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

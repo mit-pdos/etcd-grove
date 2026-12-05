@@ -33,8 +33,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 field, owned: `clusterBeOn`, after `SetBackend`), with a pooled reader's resource and the caller's
 thread token (`backend.bkRPool`, `threadTok`) and **the idle part of the cluster's buckets** `r`
 (`rbOwnIn d.γB membership.clusterBkts r`: `members`, `members_removed`, `cluster`), whose three
-buckets are a good image for `c` of the members `mem'` (`clusterImageOk c r mem'`), and the
-cluster's in-memory members at `mem` (`clusterMem`): it returns, the in-memory members `mem'`,
+buckets are an image of the members `mem'` (`clusterImageOk r mem'`), the cluster's in-memory members
+at `mem` (`clusterMem`), and (B6′, 2026-12-04) the image's members the in-memory ones by id with their peer
+URLs (`(mem' !! k).map peerURLs = (mem !! k).map peerURLs`): it returns, the in-memory members `mem'`,
 everything else given back. (2026-10-25, the user's decision: until then the axiom did not take
 `clusterMem`, which `Recover` changes. 2026-11-01, the backend-auth-split stage: until then the
 writer's half `rbOwn`, false inside a batch with a pending write to the members, and the reader
@@ -47,45 +48,86 @@ time, borrowed from the pool by the thread token and given back), each seeing th
 contents (the Go basis: no write to the three buckets since the holder's last `Unlock`; read-only,
 so the part is unchanged): the cluster version (`ClusterVersionFromBackend`, `Cluster` bucket), the
 members and removed members (`MustReadMembersFromBackend`, which panics on a key or a JSON value it
-cannot decode) and the downgrade info (`DowngradeInfoFromBackend`). `clusterImageOk c r` says the
-three buckets of `r` decode, hold `c`'s local member (`c.localID`, among the members) and no removed
-member (a static cluster: `rcLockInv`'s empty `removed`), a cluster version that
+cannot decode) and the downgrade info (`DowngradeInfoFromBackend`). `clusterImageOk r` says the
+three buckets of `r` decode to `mem'` (each member under its own id, its strings valid UTF-8) and hold no
+removed member (a static cluster: `rcLockInv`'s empty `removed`), a cluster version that
 `MustDetectDowngrade` accepts for this server's version (not above it: `MustDetectDowngrade` has
-no lower bound, `downgrade.go:42-54`) and, if present, a valid downgrade record; so nothing panics, and the
-new members map (fresh `*Member`s, owned) and removed map re-establish `rcLockInv c` (its size: the
-bucket's entries, a handful); `c.members` now holds the members the buckets decode to, `mem'`
+no lower bound, `downgrade.go:42-54`) and no downgrade record; so nothing panics, and the
+new members map (fresh `*Member`s, owned) and removed map re-establish `rcLockInv c` (B6′: `mem'` has
+`mem`'s ids, so `c.localID`, which the lock's `rcLocalIn` puts among `mem`'s, is among the loaded ones,
+and the map's size is the old one's); `c.members` now holds the members the buckets decode to, `mem'`
 (`clusterMem c mem'`). `buildMembershipMetric` and the logs read the members under the lock; `onSet
 = api.UpdateCapability` takes its own global mutex and updates the capability map (never panics: a
 `nil` version returns at once). The `be` field is only read (the owned points-to given back). The
-members' peer URLs are those of the image: what the cluster's `Members()` returns afterwards is the
-boot contract's (the members of the static cluster, the directory's URLs: `bootOk`'s `Hmembers`,
-true for good because every image a member of the static cluster applies holds the same members,
-which `clusterImageOk` includes). (prove-ps2-bootstage1, 2026-11-23, #34 stage 1) `UnsafeLoad`'s
+members' peer URLs are those of the image, which B6′ says are the in-memory members' before: what the
+cluster's `Members()` returns afterwards is what it returned before, the boot contract's (the members
+of the static cluster, the directory's URLs: `bootOk`'s `Hmembers`, true for good). (B1/B6′, 2026-12-04,
+coordinator-E #50 7402647883, `notes/axiom-review/membuckets-def.md`: until then the opaque
+`memBucketsOk` of `c` said the image holds `c`'s local member and the static cluster's members with the
+directory's URLs; over its definition, a predicate of the buckets alone, the axiom without B6′ is false:
+an image without the local member, or with other peer URLs, loads in Go.)
+
+**Named limit (B6′, static membership).** B6′ assumes that no member's peer URLs change between the
+applied log and the image's (longer) committed log. It holds while no workload changes membership: every
+committed conf change past the boot log is refused (an `AddNode` of a present member, a promotion of a
+voter), and `ClusterMemberAttrSet` changes only the name and client URLs (`committed_peerURLs`).
+`MemberUpdate` (a `ConfChangeUpdateNode` changing a member's peer URLs) breaks it; the premise must be
+generalized when membership changes are covered (`notes/membership-plan.md`, the deferred membership
+work). (prove-ps2-bootstage1, 2026-11-23, #34 stage 1) `UnsafeLoad`'s
 `c.version = ClusterVersionFromBackend()` is nil (no `clusterVersion` key) or `MustParse` of the
 stored string (a fresh version, whose rendering parses), which keeps the lock's version slot
 (`rcVerSlot`) once its ghost variable is set to whether the loaded version is non-nil: `Recover` holds
 both halves, the lock's (under the mutex) and the apply thread's (in `clusterBeOn`, given back at the
 new value). (AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`: from 2026-11-23 the slot was
 a monotone counter and the axiom claimed `Recover` never loaded nil once the version was set, from
-`memBucketsOk`'s widened clause: false, `Recover` of a boot-log image after `SetVersion`.) Still an axiom: its post `clusterMem c mem'` needs every member's whole record, which
-`MustReadMembersFromBackend`'s spec (`membersRead`: the IDs, peer URLs and learner flags only) does not give, and
-`DowngradeInfoFromBackend` is a `json.Unmarshal` (#24). -/
+`memBucketsOk`'s widened clause: false, `Recover` of a boot-log image after `SetVersion`.) (#85, 2026-12-04,
+coordinator-E #85 7398828516 Q1: the lock invariant now owns `c.downgradeInfo`, `rcDgSlot`; until then
+`UnsafeLoad` wrote it unowned.) `UnsafeLoad`'s `c.downgradeInfo = DowngradeInfoFromBackend()` stores nil
+or a fresh `&d` that `json.Unmarshal` filled and nothing writes afterwards, which keeps the slot (nil, or
+a read-only record). (B5/B8, recover-b5 2026-12-04, coordinator-E #50 7399466943: the precondition
+strengthened by what the proved reads of the `cluster` bucket need, `ClusterVersionFromBackend` and
+`DowngradeInfoFromBackend`: the three buckets' claim tokens `rbClaimToks d.γB d.P membership.clusterBkts`,
+given back, and the table entry `d.P.has mvcc.clusterBI`. With the tokens the buckets are unclaimed, so a
+read transaction sees the idle part's contents, `backend.rtHeld_rbOwnIn_idle`: the Go basis above, as a
+law. Both callers hold them.) (mrm-noax, 2026-12-05, coordinator-E #50 7433436655: the
+members buckets' claim tokens replaced by the persistent `rbNoClaim d.γB d.P membership.memberBkts` with their
+table entries `d.P.has mvcc.membersBI`, `d.P.has mvcc.membersRemovedBI`, which the proved
+`MustReadMembersFromBackend` takes; the `cluster` bucket's token stays, given back.) Still an axiom: its post `clusterMem c mem'` needs every member's whole
+record, which `MustReadMembersFromBackend`'s spec (`membersRead`: the IDs, peer URLs and learner flags
+only) does not give (B3); the two reads of the `cluster` bucket are proved (the downgrade record's only
+when absent, as `clusterImageOk` says), and the proof itself is not written. (recover-proof, 2026-12-04, coordinator-E #50 7424945860: the
+precondition gains the cluster id read-only, `clusterCid c cid`, which the member loop's log line reads,
+`zap.String("cluster-id", c.cid.String())`, and `schema`'s package initialization, which `UnsafeLoad`'s reads
+of `schema.membershipBackend` take (ledger: pending coordinator-E); until then the body was not provable from it.) -/
 abbrev membership.RaftCluster.Recover.spec : Prop :=
   ∀ (c : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (r : GMap GoString backend.BktData)
     (mem mem' : GMap w64 apply.MemberM),
-  membership.clusterImageOk c r mem' →
+  membership.clusterImageOk r mem' →
+  -- (B6′, 2026-12-04, coordinator-E #50 7402647883) the image's members the in-memory ones, by id and
+  -- peer URLs (the named limit above: static membership)
+  (∀ k, (mem' !! k).map apply.MemberM.peerURLs = (mem !! k).map apply.MemberM.peerURLs) →
+  -- (B8, recover-b5 2026-12-04) the `cluster` bucket in the backend's table (its reads' `UnsafeRange`)
+  d.P.has mvcc.clusterBI →
+  -- (mrm-noax, 2026-12-05) the members buckets in the table, for `MustReadMembersFromBackend`
+  d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
+      -- (recover-proof, 2026-12-04, ledger: pending coordinator-E) `schema`'s, for `UnsafeLoad`'s reads
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       membership.isRaftCluster c ∗ clusterBeOn c d.be ∗
       (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
+      -- (recover-proof, 2026-12-04, coordinator-E #50 7424945860) the cluster id, read-only (the member loop's log)
+      (∃ cid : w64, membership.clusterCid c cid) ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
+      backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗ backend.rbNoClaim d.γB d.P membership.memberBkts ∗
       membership.clusterMem c mem }}
     (App (Val (c @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Recover"))
       (Val #(functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [])))
   {{ RET #(); clusterBeOn c d.be ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
+      backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗
       membership.clusterMem c mem' }}
 
 

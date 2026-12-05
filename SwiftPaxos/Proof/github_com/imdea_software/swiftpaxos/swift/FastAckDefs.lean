@@ -440,41 +440,6 @@ theorem swift.stored_closureOk (c : swift.DC) (RC : Loc → w32 → IProp netDis
   unfold swift.storedOk
   iintro ⟨#H, -⟩; iexact H
 
-/-- At the ballot's leader, the stored closures are no-ops (round 28, G10: a closure stored
-with the leader's pre-acceptance is refuted by the row token of a not yet pre-accepted row). -/
-theorem swift.stored_closureNopT (c : swift.DC) (RC : Loc → w32 → IProp netDistGF)
-    (MP : GoInterface → IProp netDistGF) (γd : ChanNames) (d : Loc) (x : swift.CommandId)
-    (b : Nat) (Do : IProp netDistGF) (hL : c.r = sp.leaderOf c.N b) (fr : Bool)
-    (lg : List GoString) (qe : Qp) (rv : swift.RowV) (hrv : rv.1 = none) (hrN : c.r < c.N)
-    (hk : nodeOf lg c.r = some c.k) :
-    ∀ fs : List GoFunc,
-    sp.inv c.γ c.γc c.γm c.γl ∗ sp.cfg c.γc c.γm c.N fr lg ∗
-      inv swift.nodeN (swift.nodeInvD c.γ c.γv c.γe c.γo c.sn c.k) ∗
-      swift.epochTok c.γe qe (b, b) ∗ swift.rowTok c.γo b (toCmdId x) rv ∗
-      ([∗list] g ∈ fs, swift.storedOk c RC MP γd d x b Do g) ⊢
-    |={⊤}=> swift.epochTok c.γe qe (b, b) ∗ swift.rowTok c.γo b (toCmdId x) rv ∗
-      [∗list] g ∈ fs, □ swift.closureNop c RC MP γd d x b Do g
-  | [] => by
-    iintro ⟨-, -, -, Het, Htok, -⟩
-    imodintro; iframe Het Htok
-    iapply BigSepL.bigSepL_nil.2; itrivial
-  | g :: gs => by
-    iintro ⟨#Hinv, #Hcfg, #Hninv, Het, Htok, ⟨#Hg, #Hgs⟩⟩
-    iunfold swift.storedOk at Hg
-    icases Hg with ⟨-, (%Hn | #Hn | ⟨%D, #Hp⟩)⟩
-    · exact absurd hL Hn
-    · imod (swift.stored_closureNopT c RC MP γd d x b Do hL fr lg qe rv hrv hrN hk gs)
-        $$ [Het Htok] with ⟨Het, Htok, #Hns⟩
-      · iframe Hinv Hcfg Hninv Het Htok Hgs
-      imodintro; iframe Het Htok
-      isplitr
-      · iexact Hn
-      · iexact Hns
-    · imod (swift.preacc_row c.γ c.γc c.γm c.γl c.γv c.γe c.γo c.N c.r c.k fr lg qe b
-        (toCmdId x) D rv hrN hk) $$ [Het Htok] with ⟨Het, Htok, %Hrv⟩
-      · iframe Hinv Hcfg Hninv Het Htok Hp
-      rw [hrv] at Hrv; cases Hrv
-
 /-- At the ballot's leader, `storedOk2` closures are no-ops (round 29, G14). -/
 theorem swift.stored2_nop (c : swift.DC) (RC : Loc → w32 → IProp netDistGF)
     (MP : GoInterface → IProp netDistGF) (γd : ChanNames) (d : Loc) (x : swift.CommandId)

@@ -585,7 +585,7 @@ theorem start.wp_proof
     iframe Hvac Hrs
     isplitl [Hau]
     · iexact Hau
-    rw [← Haplen]; iexact Hcap
+    rw [← Haplen]; iunfold EtcdGrove.confView; ileft; iexact Hcap
   obtain ⟨HS', HFSH⟩ := HS'
   subst Hnd HS'
   try wp_auto

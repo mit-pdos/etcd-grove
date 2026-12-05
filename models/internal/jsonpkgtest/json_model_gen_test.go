@@ -40,6 +40,10 @@ var jtTypes = []struct {
 	{"Batch", reflect.TypeFor[Batch]()},
 	{"int64", reflect.TypeFor[int64]()},
 	{"token", reflect.TypeFor[token]()},
+	{"MemberID", reflect.TypeFor[MemberID]()},
+	{"Member", reflect.TypeFor[Member]()},
+	{"json.RawMessage", reflect.TypeFor[json.RawMessage]()},
+	{"Raw", reflect.TypeFor[Raw]()},
 }
 
 // jtTest: the types tested: the roots (the types with the methods).
@@ -51,6 +55,8 @@ var jtTest = []struct {
 	{"Ctx", reflect.TypeFor[Ctx]()},
 	{"Batch", reflect.TypeFor[Batch]()},
 	{"token", reflect.TypeFor[token]()},
+	{"Member", reflect.TypeFor[Member]()},
+	{"Raw", reflect.TypeFor[Raw]()},
 }
 
 // jtSamePackage: the codec is the same-package methods (jsongen_core.py, THE SAME-PACKAGE

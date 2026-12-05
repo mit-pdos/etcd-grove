@@ -1398,6 +1398,40 @@ theorem srv_confAt_simple (γ : ServerRaftNames) (l : List LogEntry) (k : Nat) (
   iapply srv_confAt_simple_ind γ l E hC Hall Hkeep k hk
   iframe Hc Hp Hl H0
 
+/-- (2026-12-04, raft-bootpend session bp9) **The server's views are never boot-pending**: the voters'
+simple membership is the whole bootstrap log's (`bootVoters_ids`, the boot log `srvBootLogOk`
+committed, `srvRLogLb`, of the bootstrap log's length), which `bootPend` is not (`bootPend_not_full`,
+the voters distinct). -/
+theorem srv_notBootPend (γ : ServerRaftNames) (E : CoPset) (hE : ↑srvClusterN ⊆ E) :
+    srvRaftLogInv (GF := GF) γ ⊢
+      |={E}=> ⌜∀ a, ¬ bootPend γ.raft.cl a (Membership.simple γ.raft.cfg)⌝ := by
+  letI := srvStor (GF := GF) γ.raft
+  iintro #Hinv
+  iunfold srvRaftLogInv at Hinv
+  icases Hinv with ⟨-, #Hcl, -, -, %Hpre, #Hboot, %Hvs⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨#Hc, -, -, -, -, -, -, -, %Hbl, -⟩
+  iunfold srvRLogLb at Hboot
+  icases Hboot with ⟨#Hlb, -⟩
+  obtain ⟨-, Hnd, Hbo, -⟩ := Hvs
+  have Hids : BootIds γ.raft.vs (srvLE γ (γ.raft.boot.map EntryModel.ofM)) := by
+    obtain ⟨hl, -, hk⟩ := Hbo
+    refine ⟨by simp [srvLE, Hpre, hl], fun k e hb => ?_⟩
+    simp only [srvLE, Hpre, List.nil_append, List.map_map, List.getElem?_map] at hb
+    cases hk' : γ.raft.boot[k]? with
+    | none => rw [hk'] at hb; simp at hb
+    | some e0 =>
+      rw [hk'] at hb
+      simp only [Option.map_some, Option.some.injEq] at hb
+      subst hb
+      obtain ⟨-, -, -, m, hm, -, hp⟩ := hk k e0 hk'
+      exact ⟨m, hm, hp⟩
+  imod bootVoters_ids γ.raft.cl srvClusterN E γ.raft.vs _ hE Hids (by simp [srvLE, Hpre, Hbl])
+    $$ Hc Hlb with %Hv
+  imodintro; ipureintro
+  intro a
+  exact bootPend_not_full γ.raft.cl a γ.raft.vs Hv Hnd
+
 /-- (2026-10-30, the repair; D3) **No empty `ConfChangeV2` is committed**: raft commits one only at
 a joint configuration (`committed_emptyV2_joint`), which the voters' simple one is not
 (`srv_confAt_simple`). So every committed entry is a normal entry or a v1 conf change. -/

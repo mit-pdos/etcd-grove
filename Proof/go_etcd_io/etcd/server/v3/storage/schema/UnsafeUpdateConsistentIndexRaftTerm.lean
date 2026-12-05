@@ -34,7 +34,7 @@ theorem schema.UnsafeUpdateConsistentIndexRaftTerm.wp_proof
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨⟨%mb, #Hmb, -⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    ⟨%rk, #Hrk, #Hrkb⟩⟩
+    ⟨%rk, #Hrk, #Hrkb⟩, -⟩
   ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
   · iPkgInit
   unfold metaRtWriter

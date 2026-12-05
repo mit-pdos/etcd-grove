@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `rangeRespFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `rangeRespDecodeC_enc`, the decoded size bound `rangeRespDecodeC_size`
-(`PbRangeResponseWire.lean`). Closed in `PbRangeResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbRangeResponseWire.lean`). Closed in `PbRangeResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -222,8 +222,8 @@ theorem pbRangeRespC_ownedOk
     pbRangeRespO_ownCFresh, pbRangeRespO_anyC, pbEncC_pbRangeRespC]
   try dsimp only [pbRangeRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : RangeRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : RangeRespC) E; exact pbOwned_dec_of_ent (rangeRespDecC_own l c) E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.RangeResponse) : IProp GF) ⊢ rangeRespAny l

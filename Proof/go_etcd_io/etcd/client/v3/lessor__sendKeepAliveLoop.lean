@@ -7,6 +7,7 @@ module
 public import Spec.go_etcd_io.etcd.client.v3.lessor__sendKeepAliveLoop
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Warn
+public import Proof.go_etcd_io.etcd.client.v3.LeaseIface
 
 @[expose] public section
 
@@ -143,14 +144,17 @@ theorem lessor.sendKeepAliveLoop.wp_proof
     · iframe; ipureintro; exact Hc
     (try wp_auto)
     ihave #HS := HSend $$ %L2 %«$r0_ptr» %(⟨ids[sint.nat n]'Hlt, 0, 0⟩ : KaReqM) %(levelTok 0)
-    wp_apply HS $$ [Hl0 Htok «$r0»] as %err ⟨Hl0, -, Hres⟩
+    imod pbLeaseKeepAliveRequest_send_intro (GF := GF) «$r0_ptr»
+      { state' := zeroValDef, ID' := ids[sint.nat n], unknownFields' := slice.nil, sizeCache' := 0 }
+      (⟨ids[sint.nat n]'Hlt, 0, 0⟩ : KaReqM) rfl rfl $$ «$r0» with Hsend
+    wp_apply HS $$ [Hl0 Htok Hsend] as %err ⟨Hl0, -, Hres⟩
     · isplitr
       · ipureintro; rfl
       isplitl [Hl0]
       · iexact Hl0
       iframe Htok
-      isplitl [«$r0»]
-      · iexists _; iframe «$r0»; ipureintro; exact ⟨rfl, rfl⟩
+      isplitl [Hsend]
+      · iexact Hsend
       isplitl []
       · iunfold kaUpZero at Hz; iapply Hz
       ipureintro; decide

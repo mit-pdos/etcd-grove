@@ -307,15 +307,6 @@ abbrev Slot.SetDecision.spec : Prop :=
       (App (Val (s @!! go.GoType.PointerType Slot.ty @!! go!"SetDecision")) (Val #v)) @ ∅
     <<{ slotSt γ { st with isDone := true, decision := o } | RET #(); True }>>
 
-/-- `s.GetDecision()`: the decision and whether the slot is done. -/
-abbrev Slot.GetDecision.spec : Prop :=
-  ∀ (s : Loc) (γ : GName) (q : GoChan),
-  ⊢ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.ledger -∗ isSlot s γ q -∗
-    <<{ ∀∀ st, slotSt γ st }>>
-      (App (Val (s @!! go.GoType.PointerType Slot.ty @!! go!"GetDecision")) (Val #())) @ ∅
-    <<{ slotSt γ st | (v : ConsensusObj), RET (PairV #v #st.isDone);
-        if st.isDone then objRep v st.decision else True }>>
-
 /-- `s.GetDecisionOrWake()` (R1-wake): the decision and whether the slot is done, as
 `GetDecision`; if it is not done, also a channel `w` that is closed when the slot's decision state
 changes: a receive on it may block, or return once it is closed, and carries nothing (`True`). -/

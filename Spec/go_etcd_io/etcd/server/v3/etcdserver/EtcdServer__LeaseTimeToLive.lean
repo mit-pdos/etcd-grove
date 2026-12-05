@@ -57,7 +57,10 @@ arms, with or without keys, carry the passed check relative to `n` (`leaseCheckF
 verdict only with keys: `requireAuthInfo.specC`'s `authedFrom` without them), the error arm at
 `ErrLeaseNotFound` too: Go returns it only after the check passed. (k8s 7f-4, T-h6) The context holds nothing
 at net/http's keys (`http.netCtxOk`, `leaseTimeToLive`'s). (k8s 7f-4, Addendum T-k) Its causes are
-context errors or etcd's no-leader error (`v3rpc.ctxCauseOk`, `leaseTimeToLive`'s). -/
+context errors or etcd's no-leader error (`v3rpc.ctxCauseOk`, `leaseTimeToLive`'s). (R-W D11, 2026-12-05, the ledger's
+entry of that date) The success arm keeps what the reply's freeze needs, from `leaseTimeToLive`'s post: the response's
+and its header's unknown fields (owned, at their schemas: T2) and the response's keys, owned with or without `r.Keys`
+(the verdict on them only with it). -/
 abbrev EtcdServer.LeaseTimeToLive.spec : Prop :=
   leasePeersOk →
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
@@ -76,16 +79,19 @@ abbrev EtcdServer.LeaseTimeToLive.spec : Prop :=
       levelTok lease.lessorLvl ∗ r ↦{dq} v ∗
       ((⌜err = GoInterface.nil⌝ ∗
           (∃ w : etcdserverpb.LeaseTimeToLiveResponse, resp ↦ w ∗ ⌜w.Header' ≠ null⌝ ∗
-            ⌜w.ID' = v.ID'⌝ ∗ (∃ hv : etcdserverpb.ResponseHeader, w.Header' ↦ hv) ∗
+            ⌜w.ID' = v.ID'⌝ ∗
+            (∃ hv : etcdserverpb.ResponseHeader, w.Header' ↦ hv ∗
+              ∃ uh : List w8, hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗
+            (∃ u : List w8, w.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
             □ (leaseTTLRow s γl -∗
                 (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' w.GrantedTTL') ∨
                 lease.leaseAbsentFrom γl m v.ID') ∗
-            (if v.Keys' then
-              iprop(∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗
-                ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
+            (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗
+              ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
+              (if v.Keys' then
                 leaseCheckFrom (srvTLSId s) E tok n (fun info =>
-                  [∗list] k ∈ ks, auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil))
-             else iprop(True))) ∗
+                  [∗list] k ∈ ks, auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil)
+               else iprop(True)))) ∗
           authedOutB s E.authMode tok GoInterface.nil ∗
           leaseCheckFrom (srvTLSId s) E tok n
             (fun info => if v.Keys' then leaseKeysVerdictFrom E.authMode n info γl m v.ID' .read

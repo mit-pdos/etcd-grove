@@ -492,7 +492,7 @@ theorem checkRangeAt.wp_proof (wp_check : check.spec (GF := GF) (hG := hG))
           rw [hr]; simp only [Option.getD_some]
           (try wp_auto)
           iunfold kvPtrIs at Hkv
-          icases Hkv with ⟨%ks0, %st0, %uf0, %sc0, #Hks0, Hkv⟩
+          icases Hkv with ⟨%ks0, %st0, %sc0, #Hks0, Hkv⟩
           cases hfo : q.ro'.FastKeysOnly'
           · simp only [hfo, Bool.not_false, ↓reduceIte] at *
             icases Hkv with ⟨%vs0, #Hvs0, Hp⟩

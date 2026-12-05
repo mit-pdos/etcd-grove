@@ -6,19 +6,6 @@
 # (M1, 2026-11-26: written when `NewServer.specG_dist` was found without `specG`'s `etcdURLsFit`;
 # notes/axiom-review/dist-axiom-diff.md.)
 
-pair NewServer_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/NewServerDist.lean NewServer.specG_dist Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean NewServer.specG
-dev NewServer_dist.wp_proof <<<  ||| [ π : Net.NetProtoGS ] >>> the net extension's protocol ghost state (`httpAddrAt` is over it)
-dev NewServer_dist.wp_proof <<< γn : NetNames GF ) ( |||  >>> the network's names `γn` are no binder: the post gives them (below), as `StartMember_dist.spec`
-dev NewServer_dist.wp_proof <<<  ||| ) ( γa : auth.AuthNames ) ( γl : GName >>> (F7 P-A1, F2 P-L1) the member's auth names `γa` and lessor name `γl` are the caller's binders (the start's per-member `DistView.au mid`/`ls mid`), as `NewServer.specGAt`'s
-dev NewServer_dist.wp_proof <<<  ||| ∗ ( ghostMapAuth γl ( 1 : Qp ) .half ( ∅ : GMap Bool lease.LessorGV ) ∗ lease.lessorSlot γl ) ∗ ( if on then authNamesFreshD γa else iprop ( True ) ) >>> (F2 P-L1) `Hlslot`: half of `γl`'s lessor map at `∅` and the start's slot holding the other half; (F7 P-A1) `Hγa`: with auth on, `γa` fresh (`authNamesFreshD`, what `NewServer` allocates in one process); token-identical to `NewServer.specGAt`'s, which `NewServer.wp_proofGAt` proves
-dev NewServer_dist.wp_proof <<< ∃ γa , |||  >>> (F7 P-A1) `γa` is the caller's binder, not the post's
-dev NewServer_dist.wp_proof <<<  ||| ∧ mvcc.api.mvccLeases E.γ = γl >>> (F2 P-L1) the member's lessor is at the caller's `γl`, as `NewServer.specGAt`'s post
-dev NewServer_dist.wp_proof <<< netHttpOk γn ||| ( □ ∀ ( pid : w64 ) ( a : GoString ) , ⌜ pid ∈ γ.vs ∧ pid ≠ >>> `#Hnet` (the in-process streams' registry) replaced by `#Hpeers`, every other peer's directory address set to etcd's peer protocols (`httpAddrAt`; reviewed, plan §17.3)
-dev NewServer_dist.wp_proof <<<  ||| ∧ go!"http://" ++ a ∈ dir pid ⌝ - >>> the rest of `#Hpeers`' premise (as above)
-dev NewServer_dist.wp_proof <<< ⌜ γn.N = srvNet ||| etcd_dist.httpAddrAt ( Gg := hG.goose_globalGS ) >>> `#Hpeers`' conclusion; the pure premise `%Hγn` (`γn.N = srvNet γ`) moves to the post with `γn`
-dev NewServer_dist.wp_proof <<< ∧ γn.dir = dir ⌝ ||| pid a ) ∗ etcd_dist.noProxyEnv >>> the rest of `%Hγn` (moved to the post), and `#Hnoproxy` added (no HTTP proxy variable set in this process)
-dev NewServer_dist.wp_proof <<<  ||| γn : NetNames GF ) ( >>> the post's `∃ γn` (the network names the member's transport is at)
-dev NewServer_dist.wp_proof <<<  ||| γn.N = srvNet γ ∧ γn.dir = dir ∧ >>> the post's pure facts of `γn`, `%Hγn`'s before
 
 
 
@@ -26,13 +13,12 @@ dev NewServer_dist.wp_proof <<<  ||| γn.N = srvNet γ ∧ γn.dir = dir ∧ >>>
 
 
 pair bootstrap.wp_proof_dist Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean bootstrap.specDist Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrap.lean bootstrap.spec
-dev bootstrap.wp_proof_dist <<<  ||| [ π : Net.NetProtoGS ] >>> the net extension's protocol ghost state (`bootRTOk`'s `httpAddrAt`)
+dev bootstrap.wp_proof_dist <<<  ||| [ π : Net.NetProtoGS ] >>> the net extension's protocol ghost state (`bootRTOk`'s `httpProtoAtG`)
 dev bootstrap.wp_proof_dist <<<  ||| ( ∀ k , ( U.initMap.lookup k ) .isSome → ( U.initURLs k ) .length = 1 ) → GMap.size U.initMap ≤ etcd_dist.typed.maxMembers → U.peer = U.initURLs cfg.Name' → U.client.length = 1 → >>> `etcd_safe`'s shape: one URL per entry, at most `typed.maxMembers` (1000) entries, the peer URLs the map's, one client URL (more premises: a weaker axiom; `bootstrap.specDist_of_spec` proves the axiom from `bootstrap.spec`)
 dev bootstrap.wp_proof_dist <<<  ||| etcd_dist.bootRTOk ( hG := hG ) γ ( bootGo.id cfg U ) ( bootGo.dir U cfg.InitialClusterToken' ) ∗ >>> the round-tripper contract: the other members' peer addresses (`bootRTOk`; more precondition: a weaker axiom; review notes/axiom-review/bootstrap-dist.md)
 
 nosource Serve_dist.wp_proof `etcdstart.Serve.spec` is its in-process analogue, not its source: it consumes `etcdstart.memberUp` and serves the view's table `etcdSvc Γ mid` at `etcdAddrAt` (N2 review, notes/axiom-review/n2-kv-dist.md); nothing to compare token by token
-nosource NewPeerHandler_dist.wp_proof `etcdhttp` is untranslated: no in-process spec of `NewPeerHandler` exists (plan §17.3 review: sound)
-nosource PeerServe_dist.wp_proof `http.Serve` of etcd's peer handler (`peerHandlerOf`) at the member's peer address: the in-process proofs apply Perennial's `http.Serve_ok` to the raft handler at the in-process network, a different statement (plan §17.3 reviews)
+nosource NewPeerHandler_dist.wp_proof `etcdhttp` is untranslated: no in-process spec of `NewPeerHandler` exists (plan §17.3 review: sound; #84 S4 track B: its post `http.handlerOk`, track A's `specH`, with the promote gap #85 7397578144)
 
 # (2026-11-26) N3's watch contracts (notes/axiom-review/n3-watch-dist.md; plan §22.4, §22.7, §25): the watcher's
 # environment replaced by the cluster view, as the file header of WatchDist.lean lists.
@@ -397,7 +383,7 @@ dev Txn_CommitOn_dist.wp_proof <<< ∗ kvErr err ) |||  >>> the error arm withou
 dev Txn_CommitOn_dist.wp_proof <<< ( hin : txn.txnReadonly ( txnWireOf b.model ) ||| → Γ.auth >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the theorem's hypothesis `hin` aligned against the axiom's premises: auth on (next lines)
 dev Txn_CommitOn_dist.wp_proof <<< txnModelIn ||| γR.raft.log = Γ.kv.rlog → outTokOk >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) premises: the raft names the view's, `outTokOk` (the caller adds no token of its own); `hin`'s `txnModelIn` moves to the pre's `⌜txnModelIn …⌝`
 dev Txn_CommitOn_dist.wp_proof <<< txnWireOf b.model ||| principalOf cfg >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) `outTokOk`'s principal
-dev Txn_CommitOn_dist.wp_proof <<< ) ( hsz : txnSizeOk ( txnWireOf b.model ) ) : ||| om → >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the theorem's `hsz` moves to the pre's `⌜txnSizeOk …⌝`; `outTokOk`'s metadata
+dev Txn_CommitOn_dist.wp_proof <<< ) ( hsz : txnSizeOk ( txnWireOf b.model ) ) ( hdp : txnModelDepth ( txnWireOf b.model ) ≤ EtcdPb.pbRecursionLimit ) : ||| om → >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the theorem's `hsz` and `hdp` (2026-12-05) move to the pre's `⌜txnSizeOk … ∧ txnModelDepth …⌝`; `outTokOk`'s metadata
 dev Txn_CommitOn_dist.wp_proof <<<  ||| userClientAt cl api eps V Γ cfg ∗ metadata.outMD ctx om ∗ srvReqLogLb γR L₀ ∗ >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the view's client `userClientAt` (in place of `kvObjAtC`, below), the metadata, the requested prefix `L₀` the caller holds
 dev Txn_CommitOn_dist.wp_proof <<< tp [ addr ] ci cd ||| txn_ptr eps ctx ctx_desc >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the builder at the endpoints and context (renamed)
 dev Txn_CommitOn_dist.wp_proof <<< metadata.outMD ci om ∗ |||  >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the metadata moved up (above)
@@ -405,7 +391,7 @@ dev Txn_CommitOn_dist.wp_proof <<< kvObjAtC api conn [ addr ] ∗ isGrpcRpcMd ad
 dev Txn_CommitOn_dist.wp_proof <<< Q ∨ ||| ⌝ ∗ >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) `hin` as the pre's `⌜txnModelIn …⌝`; no persistent-or arm (below)
 dev Txn_CommitOn_dist.wp_proof <<< txnWriteOnce tp [ addr ] ∗ txnUpdAtOn T E ρ conn om γr ||| ( ⌜ txn.txnReadonly >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) no `txnWriteOnce` arm (the update is persistent, `writeAuD`); `txnUpdAtOn` unfolded at the cluster (next)
 dev Txn_CommitOn_dist.wp_proof <<<  ||| = true ∧ txn.txnSerializable ( txnWireOf b.model ) = false ⌝ ∗ □ AU < { ∃∃ ( σ : KVState ) , etcdKV Γ.kv σ } > @ ( ⊤ \ ↑srvRaftN ) \ ↑kvN , ∅ < { etcdKV Γ.kv σ ∗ ⌜ kvRoom σ ⌝ , COMM □ Q σ } > ) ∨ ( ⌜ txn.txnReadonly ( txnWireOf b.model ) = false ∧ ( txn.txnPlain ( txnWireOf b.model ) ∨ ( Γ.kv.lm = .revocable ∧ txnPlainL ( txnWireOf b.model ) ) ) ∧ txnNoZeroEnd ( txnWireOf b.model ) ∧ txnNestOk ( txnWireOf b.model ) ⌝ ∗ writeAuD Γ.kv ( principalOf cfg ) ( .txn ( txnWireOf b.model ) ) L₀ >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) `txnUpdAtOn`'s arms at the cluster: read-only linearizable (`□ AU` over the cluster's KV state), or the write arm (plain or leased at the revocable mode, `txnNoZeroEnd`, `txnNestOk`) and `writeAuD Γ.kv (principalOf cfg)`. (N5 item 1, 2026-11-28: the shape premise `kvShapeAll (irrTxn tw)` dropped, as `client_txn_on` since N1b-1; `notes/axiom-review/n5-item1.md`)
-dev Txn_CommitOn_dist.wp_proof <<<  ||| ∗ ⌜ txnSizeOk ( txnWireOf b.model ) ⌝ >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the theorem's `hsz` as the pre's `⌜txnSizeOk …⌝`
+dev Txn_CommitOn_dist.wp_proof <<<  ||| ∗ ⌜ txnSizeOk ( txnWireOf b.model ) ∧ txnModelDepth ( txnWireOf b.model ) ≤ EtcdPb.pbRecursionLimit ⌝ >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the theorem's `hsz` and `hdp` (2026-12-05) as the pre's `⌜txnSizeOk … ∧ txnModelDepth …⌝`
 
 
 

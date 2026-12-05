@@ -87,14 +87,14 @@ theorem serverBadWp [srv_sem : server.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (k : Nat)
     [G : GooseGlobalGS .hasLC etcdDistGF] (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
-    (hE : L.goose_env go!"GRPC_BINARY_LOG_FILTER" = go!"") :
+    (hE : Fs.fsEnv (L := L) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
     (⊢ ownGoState (hG := L.goose_go_stateGS) ∅ -∗ threadTok ={⊤}=∗
       WP (serverProg d k) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}) := by
-  obtain ⟨fl, lc, ev, nh, gs, th, cr⟩ := L
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   try simp only at hL
   subst hL
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩
   haveI := etcdFsSemOk
   iintro Hgs Htok
   imod (prometheus.regKeys_alloc (GF := etcdDistGF) server.regQs server_regQsOk) with ⟨%γreg, Hregs⟩
@@ -129,13 +129,14 @@ theorem serverBadWp [srv_sem : server.Assumptions]
 /-- **A member's machine on a malformed deployment** (see the file header). -/
 theorem serverBootBad [srv_sem : server.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (k : Nat)
-    (σ : state) (Hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcdDistGF] :
+    (σ : state) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcdDistGF] :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d k) σ (iprop(True) : IProp etcdDistGF) := by
-  intro hG hGG hL hE hlo hrb hT
+  intro hG hGG hL hlo hrb hT
   obtain ⟨G', L⟩ := hG
   simp only at hGG
   subst hGG
-  iintro - - Hgs Htok
+  iintro - Hls Hgs Htok
+  icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, -⟩
   iapply serverBadWp d Hd Hfips k L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
 
 /-- The WP of `clientBootBad`, from no package initialized and the main thread's token, under any ghost state over
@@ -144,14 +145,14 @@ theorem clientBadWp [cl_sem : client.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
     [G : GooseGlobalGS .hasLC etcdDistGF] (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
-    (hE : L.goose_env go!"GRPC_BINARY_LOG_FILTER" = go!"") :
+    (hE : Fs.fsEnv (L := L) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
     (⊢ ownGoState (hG := L.goose_go_stateGS) ∅ -∗ threadTok ={⊤}=∗
       WP (clientProg d j) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}) := by
-  obtain ⟨fl, lc, ev, nh, gs, th, cr⟩ := L
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   try simp only at hL
   subst hL
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩
   haveI := etcdFsSemOk
   iintro Hgs Htok
   imod (prometheus.regKeys_alloc (GF := etcdDistGF) client.regQs client_regQsOk) with ⟨%γreg, Hregs⟩
@@ -185,13 +186,14 @@ theorem clientBadWp [cl_sem : client.Assumptions]
 /-- **A workload's orchestrator machine on a malformed deployment** (see the file header). -/
 theorem clientBootBad [cl_sem : client.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
-    (σ : state) (Hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcdDistGF] :
+    (σ : state) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcdDistGF] :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (clientProg d j) σ (iprop(True) : IProp etcdDistGF) := by
-  intro hG hGG hL hE hlo hrb hT
+  intro hG hGG hL hlo hrb hT
   obtain ⟨G', L⟩ := hG
   simp only at hGG
   subst hGG
-  iintro - - Hgs Htok
+  iintro - Hls Hgs Htok
+  icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, -⟩
   iapply clientBadWp d Hd Hfips j L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
 
 /-- The WP of `nodeBootBad`, from no package initialized and the main thread's token, under any ghost state over
@@ -200,14 +202,14 @@ theorem nodeBadWp [cl_sem : client.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
     [G : GooseGlobalGS .hasLC etcdDistGF] (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
-    (hE : L.goose_env go!"GRPC_BINARY_LOG_FILTER" = go!"") :
+    (hE : Fs.fsEnv (L := L) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
     (⊢ ownGoState (hG := L.goose_go_stateGS) ∅ -∗ threadTok ={⊤}=∗
       WP (nodeProg d n) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}) := by
-  obtain ⟨fl, lc, ev, nh, gs, th, cr⟩ := L
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   try simp only at hL
   subst hL
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lc, ev, nh, gs, th, cr⟩⟩
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩
   haveI := etcdFsSemOk
   iintro Hgs Htok
   imod (prometheus.regKeys_alloc (GF := etcdDistGF) client.regQs client_regQsOk) with ⟨%γreg, Hregs⟩
@@ -236,13 +238,14 @@ theorem nodeBadWp [cl_sem : client.Assumptions]
 /-- **A client machine on a malformed deployment** (see the file header). -/
 theorem nodeBootBad [cl_sem : client.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
-    (σ : state) (Hbl : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcdDistGF] :
+    (σ : state) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcdDistGF] :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (nodeProg d n) σ (iprop(True) : IProp etcdDistGF) := by
-  intro hG hGG hL hE hlo hrb hT
+  intro hG hGG hL hlo hrb hT
   obtain ⟨G', L⟩ := hG
   simp only at hGG
   subst hGG
-  iintro - - Hgs Htok
+  iintro - Hls Hgs Htok
+  icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, -⟩
   iapply nodeBadWp d Hd Hfips n L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
 
 end boot
@@ -265,7 +268,7 @@ package state (`emptyPkgs`), its program's WP (`H`, as `serverBadWp`), and after
 generation's empty package state, which the crash gives. -/
 theorem crashBootBad_of_wp [GoGlobalContext] [lctx : GoLocalContext] [go.Semantics] (e : Expr)
     (env : GoString → GoString) [G : GooseGlobalGS .hasLC etcdDistGF]
-    (H : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → L.goose_env = env →
+    (H : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → (Fs.gooseOsGS (L := L)).env = env →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
       (⊢ ownGoState (hG := L.goose_go_stateGS) ∅ -∗ threadTok ={⊤}=∗
         WP e @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }})) :

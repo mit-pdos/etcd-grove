@@ -48,19 +48,25 @@ variable [backend_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
 /-- The image's compaction keys are well formed (`fkWfD_of_keyImageM`'s copy). -/
-theorem imgFkWfD (d' : KBReal) (L : Log) (r : CmpRecs) (D : backend.Data)
+theorem imgFkWfD (d' : KBReal) (L : Log) (r : CmpRecs) (D : backend.Data) (hb : LogB L)
     (h : keyImageM true L r D) : backend.fkWfD d'.P D := by
   unfold keyImageM at h
   simp only [↓reduceIte] at h
   obtain ⟨ents, hk, hfin, hsched, hok, hpos, hcut⟩ := h
   have hfin' : backend.dget D go!"meta" go!"finishedCompactRev" = recBytes r.fin := hfin
   have hsched' : backend.dget D go!"meta" go!"scheduledCompactRev" = recBytes r.sched := hsched
-  intro n k v hk' hv
-  obtain ⟨rfl, hk'⟩ := hk'
-  show metaRevVal v
-  rcases hk' with rfl | rfl
-  · rw [hsched'] at hv; exact recBytes_metaRevVal hpos.2 hv
-  · rw [hfin'] at hv; exact recBytes_metaRevVal hpos.1 hv
+  intro n k v hv
+  refine ⟨fun hk' => ?_, fun hsb => ?_⟩
+  · obtain ⟨rfl, hk'⟩ := hk'
+    show metaRevVal v
+    rcases hk' with rfl | rfl
+    · rw [hsched'] at hv; exact recBytes_metaRevVal hpos.2 hv
+    · rw [hfin'] at hv; exact recBytes_metaRevVal hpos.1 hv
+  · -- (the backend-model predicate stage, 2026-12-05) the `Key` bucket's keys are the entries'
+    have hn : n = keyName := of_decide_eq_true hsb
+    subst hn
+    rw [hk k] at hv
+    exact bucketOfEnts_keyOk L hb hcut.1 k v hv
 
 /-- The compaction keys' flag's value, from the open's well-formed keys (`fkV_of_fkCl`'s copy). -/
 theorem imgFkV (γB : backend.BNames) (P : backend.BParams) (D : backend.Data)
@@ -72,7 +78,7 @@ theorem imgFkV (γB : backend.BNames) (P : backend.BParams) (D : backend.Data)
   iframe Ho Hd Hx Hvr
   unfold backend.fkV
   iunfold backend.fkVR at Hvr
-  iexists _, _
+  iexists _, _, _
   iexact Hvr
 
 /-- Each reader slot's token with the reader's share of the open token (`bkRTx_of_rdToks`'s copy). -/
@@ -103,6 +109,7 @@ unfixed registration, the image, `kbNoDelOff`, the registration right, the unfix
 the two write tokens, the safe-range slot, the write-back supply, the reader tokens, and the
 backend's opened facts. -/
 theorem newStore_of_storage
+    (hrFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
     (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG))
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
@@ -169,14 +176,14 @@ theorem newStore_of_storage
     ⟨hwf'.append_nil (by simp), by omega, by simp, hb.2⟩
   have hlok : restoreLogOk R := ⟨hRne, hidx⟩
   have hsign : recsSign r := recsOk_sign _ r hok
-  have hwfD := imgFkWfD bk ([[], []] ++ R) r D hkim
+  have hwfD := imgFkWfD bk ([[], []] ++ R) r D hb hkim
   icases imgFkV bk.γB bk.P D hwfD $$ Hfk with ⟨Hfk, #Hfv⟩
-  ihave Himg := restoreImageM_of_openOn bk γb ([[], []] ++ R) r D hcm hP hkim $$ [Hv Hfk]
+  ihave Himg := restoreImageM_of_openOn bk γb ([[], []] ++ R) r D hcm hP hkim hwfD $$ [Hv Hfk]
   · iframe Hv Hfk
   ihave #Hsz1 := Hsz $$ %bk.γB %bk.be
   ihave #Hkc := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe bk hP Pk γb r hsign
     $$ [$Hbpkg $Hsch $Hb $Hsz1]
-  ihave #Hsess := storeSessT_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+  ihave #Hsess := storeSessT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi
     $$ [$Hbpkg $Hsch $Hb $Hsz1 $Hfv]
   ihave Hrts := imgRdToks bk.γB bk.P bk.be nReaders $$ [Hrs Hopen]
@@ -195,7 +202,7 @@ theorem newStore_of_storage
       unfold restoreFixM; simp [hcm, hγ.2.2]
     rw [hfx]
     iintro Hfix
-    ihave HbkTR := storeBackendTR_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+    ihave HbkTR := storeBackendTR_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi r hsign
       $$ [$Hbpkg $Hsch $Hb $Hsz1 $Hfix $Hfv]
     iapply HbkTR $$ %s %γ

@@ -23,7 +23,7 @@ variable [package_sem : go_etcd_io.etcd.pkg.v3.ioutil.Assumptions]
 
 theorem ioutil.NewLimitedBufferReader.wp_proof :
     ioutil.NewLimitedBufferReader.spec (GF := GF) (hG := hG) := by
-  intro rd Src B e n hn
+  intro rd Src Fail B e n hn
   wp_start as #Hrd
   wp_auto
   wp_alloc l as Hl

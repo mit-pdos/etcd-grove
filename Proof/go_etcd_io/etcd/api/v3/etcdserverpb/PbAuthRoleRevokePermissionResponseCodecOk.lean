@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `authRoleRevokePermissionRespFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `authRoleRevokePermissionRespDecodeC_enc`, the decoded size bound `authRoleRevokePermissionRespDecodeC_size`
-(`PbAuthRoleRevokePermissionResponseWire.lean`). Closed in `PbAuthRoleRevokePermissionResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbAuthRoleRevokePermissionResponseWire.lean`). Closed in `PbAuthRoleRevokePermissionResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -216,8 +216,8 @@ theorem pbAuthRoleRevokePermissionRespC_ownedOk
     pbAuthRoleRevokePermissionRespO_ownCFresh, pbAuthRoleRevokePermissionRespO_anyC, pbEncC_pbAuthRoleRevokePermissionRespC]
   try dsimp only [pbAuthRoleRevokePermissionRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthRoleRevokePermissionRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthRoleRevokePermissionRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthRoleRevokePermissionResponse) : IProp GF) ⊢ authRoleRevokePermissionRespAny l

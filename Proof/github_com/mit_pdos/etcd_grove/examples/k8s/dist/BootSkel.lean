@@ -69,8 +69,8 @@ abbrev BootPremises [GoGlobalContext] [GoSemanticsFunctions] [lctx : GoLocalCont
     (σs.length = d.cluster.members.length ∧ ∀ p ∈ d.cluster.members.zip σs, etcd_dist.ServerStart p.1 p.2) ∧
     (σo.length = orchCount ∧ ∀ σ ∈ σo, etcd_dist.ClientStart σ) ∧
     (σn.length = d.nodeCount ∧ ∀ σ ∈ σn, etcd_dist.ClientStart σ) ∧
-    (∀ σ ∈ σs, σ.env go!"ETCD_VERIFY" = go!"") ∧
-    (∀ σ ∈ σs ++ σo ++ σn, σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") ∧
+    (∀ σ ∈ σs ++ σo ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
 
 /-- **The machines' boot WPs, for a well-formed deployment** (see the file header): at
 `k8s_robust_nocrash.spec`'s premises, the start update from the deployment's addresses unset to a share

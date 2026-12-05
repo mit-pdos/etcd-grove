@@ -195,11 +195,6 @@ theorem startHash_len (P : List CmdId) (h : Hash) : startHash P h ⊢ ⌜h.lengt
     ihave %Hl := hashOf_len $$ H1
     iapply chainHash_len h1 xs h Hl $$ H
 
-theorem startHash_ne_nil (P : List CmdId) (h : Hash) : startHash P h ⊢ ⌜P ≠ []⌝ := by
-  cases P with
-  | nil => unfold startHash; iintro H; iexfalso; iexact H
-  | cons x xs => iintro -; ipureintro; simp
-
 /-- The path `[x]`: `hashStart(x)`. -/
 theorem startHash_single (x : CmdId) (h : Hash) :
     hashOf (encCmdId x) h ⊢ startHash [x] h := by

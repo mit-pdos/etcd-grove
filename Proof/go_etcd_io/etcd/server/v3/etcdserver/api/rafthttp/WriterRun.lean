@@ -152,7 +152,7 @@ theorem stream_perm (Rh : RaftHttp GF) (ty : StreamTy) (lid pid : w64) (a : GoSt
     (R : http.HReq) (γk γw : GName) (fr : List (MsgWire × List w8))
     (s : (ty.codec True lid pid).S)
     (st : MsgSt) (Hc : Chain (ty.codec True lid pid) (ty.codec True lid pid).init fr s)
-    (Hown : Rh.owner R.host = lid) :
+    (Hown : Rh.owner R.host = lid) (Hpath : R.path = streamPath ty pid) :
     ⊢ streamReg Rh γk (γw, ty, pid) -∗ ([∗list] i ↦ f ∈ fr, frameDep Rh.γn.N γw pid i f.1) -∗
       frameDep Rh.γn.N γw pid fr.length (wireOf st) -∗
       □ (∀ (bs : List w8) (s' : (ty.codec True lid pid).S) (k : Nat),
@@ -162,7 +162,10 @@ theorem stream_perm (Rh : RaftHttp GF) (ty : StreamTy) (lid pid : w64) (a : GoSt
   iintro !> %bs %s' %k %Hf
   simp only [raftHttpNet, raftProto]
   isplitr
-  · ipureintro; exact ⟨fun _ => by decide, by decide⟩
+  · ipureintro
+    exact ⟨fun _ => by decide, by decide, fun h => absurd h.2
+      (by rw [Hpath]; exact streamPfx_ne_members _ (streamPfx_streamPath _ _)),
+      fun h => absurd h.2.1 (by rw [Hpath]; exact streamPath_ne_leaseInternal _ _)⟩
   iintro -
   unfold streamResp
   iintro -

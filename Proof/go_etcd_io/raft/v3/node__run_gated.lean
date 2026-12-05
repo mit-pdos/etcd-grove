@@ -648,10 +648,10 @@ theorem node.run.gated_of
     icases headRest_cfg γ nv rs ac rc' rdv' cs' (k + 1) $$ Hrest with ⟨Hcfg, Hrestb⟩
     -- (step 4) the driver's view is `run`'s, so the change keeps `run`'s configuration at a traced node
     icases runCfg_cap_agree γ rs ca cfg $$ Hcfg Hcap with ⟨%Hcfgeq, Hcfg, Hcap⟩
-    icases runCfg_confc γ rs ds ca cfg _ k e cs' dec c0 h0 h1 Hgm Mc Hp $$ Hcfg Hdlb HMc Hcap
-      with ⟨⟨%Mr, #HMr, %Hp'⟩, Hupd⟩
+    icases runCfg_confc γ rs ds ca cfg _ k e cs' dec c0 h0 h1 Hgm Mc Hp.1 Hp.2 $$ Hcfg Hdlb HMc Hcap
+      with ⟨%Mr, %b', #HMr, %Hp', Hupd⟩
     imod Hupd with ⟨Hcfg, Hcap, #Hcamlb⟩
-    ihave Hrest := Hrestb $$ Hcfg
+    ihave Hrest := Hrestb $$ %(rs.bpend && b') Hcfg
     -- `_, okBefore := r.trk.Progress[r.id]`
     icases ownRawNode_borrow γ.raft nv.rn' id rs r $$ Hrn Hrnraft with ⟨%cf, %s, Hphys, Hback⟩
     icases ownRaftPhysC_tracker_same cf r id s $$ Hphys with ⟨%tv, Htrkf, Htrk, Hback2⟩
@@ -667,7 +667,7 @@ theorem node.run.gated_of
     imod termLB_rb γ.bud rs.tc ⊤ (by solve_ndisj) $$ Hbud Hlbc with %Hrbc
     imod ownRawNode_trNoLoanG γ.raft nv.rn' id rs $$ Hrn with ⟨%Hnl, Hrn⟩
     wp_apply wp_rn_raft_applyConfChange_dyn_g hCC γ.raft nv.rn' id rs r cc ccs
-      dec c0 h0 h1 hm k e cs' Mr Hp' (fun h => by rw [Hkeepc h, Hcfgeq])
+      dec c0 h0 h1 hm k b' e cs' Mr Hp' (fun h => by rw [Hkeepc h, Hcfgeq])
       (fun h => ⟨tc_bound Hrbc (Hrb h), Hfit h, (Hnl h).1⟩)
       $$ [$Hrn $Hrnraft $Hccs $Hlc1 $HMr] as %cs %xs %os %ls %lns ⟨Hrn, -, Hcsp, %Hcs⟩
     -- `_, okAfter := r.trk.Progress[r.id]`
@@ -827,7 +827,7 @@ theorem node.run.gated_of
       isplitr
       · ipureintro; exact Hpc''
       unfold runHead
-      iexists { rs with cfg := cs', capplied := k + 1 }
+      iexists { rs with cfg := cs', capplied := k + 1, bpend := rs.bpend && b' }
       iframe Hrn Hrest
     iapply BigAndL.bigAndL_cons.2
     isplit
@@ -1137,7 +1137,7 @@ theorem node.run.gated_of
     ihave Hsc0 := rnScopeAt_none (GF := GF) (γ := γ.raft) (id := id) { rs with bw := W } s0
     wp_apply wp_RawNode_acceptReady γ.raft nv.rn' id { rs with bw := W } rdv' ce es ms h L s0 none (fun _ h => by cases h)
       (fun h => ⟨tc_bound Hrbr (Hrb h), Hfit h⟩) $$ [$Hrn $Hsc0 $HhhO]
-      as %steps %ss2 %qs' %ip' ⟨#Hss2, %Hssn2, ⟨%fp0, Hrn⟩, Htoks, -⟩
+      as %steps %ss2 %qs' %ip' ⟨#Hss2, %Hssn2, ⟨%fp0, %gc0, Hrn, -⟩, Htoks, -⟩
     ihave Hrn := ownRawNodeAt_ownRawNode _ _ _ _ _ _ _ none rfl $$ Hrn
     -- (step 4) the deposit: the `Ready`'s tokens into the escrow, `run`'s half back at `none`
     imod rtk_depositG γ.raft γ.esc ms ⊤ (by solve_ndisj) $$ Hrtki Hrtk Htoks with Hrtk
@@ -1223,13 +1223,15 @@ theorem node.run.gated_of
     -- (2026-10-15, stage N) A1, from the driver's; (2026-10-28, stage U3d) dynamically after a
     -- snapshot `Ready`, its `ConfState` no auto-leave one (the driver's, `advanceP`)
     icases runCfgR_a1 γ rs1 ca_d HA $$ Hcfg Hcamlb with ⟨#HA1, Hcfg⟩
+    -- (session bp7) a boot-pending node: nothing handed out past its configuration index
+    icases runCfgR_bpend γ rs1 ca_d HA $$ Hcfg Hcamlb with ⟨%Hbpd, Hcfg⟩
     -- (2026-11-01, durability stage II (k)/(n)) the fragments *enter* minted, for `Advance`
     ihave #Hfr' : durFrags γ.raft id rs1.bw $$ []
     · rw [← Hgid]; iexact Hfr
     -- (step 4) a traced node's bounds and no loan
     imod termLB_rb γ.bud rs1.tc ⊤ (by solve_ndisj) $$ Hbud Hlb1 with %Hrba
     imod ownRawNode_trNoLoanG γ.raft nv.rn' id rs1 $$ Hrn with ⟨%Hnla, Hrn⟩
-    wp_apply hAdv γ.raft nv.rn' id rs1 rdv' Hunp1 Hunst1
+    wp_apply hAdv γ.raft nv.rn' id rs1 rdv' Hunp1 Hunst1 Hbpd
       (fun h => ⟨tc_bound Hrba (Hrb h), Hfit h, (Hnla h).1⟩)
       $$ [$Hrn $Hlr $HA1 $Hfr'] as %t %ca ⟨Hrn, %Ht1, %Ht2, %Hca, %Hcm⟩
     ihave Hcfg := runCfg_advance γ rs1 t ca Hca Hcm ca_d HA $$ Hcamlb Hcfg

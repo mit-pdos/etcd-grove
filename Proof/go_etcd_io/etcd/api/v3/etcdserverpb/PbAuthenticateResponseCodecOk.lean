@@ -4,7 +4,7 @@
 iff its `Token` is valid UTF-8 (`pbAuthenticateRespC_marshals`), which the append contracts and the round trip
 take. The size-cache witness is `authenticateRespFresh` (the level's flag and its sub-message's witness); the
 owned message holds a frozen sub-message (s4-design amendment 1); the round trip `authenticateRespDecodeC_enc`,
-the decoded size bound `authenticateRespDecodeC_size` (`PbAuthenticateResponseWire.lean`). Closed in `PbAuthenticateResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+the decoded size bound `authenticateRespDecodeC_size` (`PbAuthenticateResponseWire.lean`). Closed in `PbAuthenticateResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -219,8 +219,8 @@ theorem pbAuthenticateRespC_ownedOk
     pbAuthenticateRespO_ownCFresh, pbAuthenticateRespO_anyC, pbEncC_pbAuthenticateRespC]
   try dsimp only [pbAuthenticateRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthenticateRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthenticateRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthenticateResponse) : IProp GF) ⊢ authenticateRespAny l

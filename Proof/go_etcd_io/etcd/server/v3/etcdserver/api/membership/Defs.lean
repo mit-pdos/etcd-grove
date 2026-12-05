@@ -63,6 +63,8 @@ abbrev membership.rcBeAddr (c : Loc) : Loc := structFieldRef membership.RaftClus
 abbrev membership.rcCidAddr (c : Loc) : Loc := structFieldRef membership.RaftCluster go!"cid" c
 abbrev membership.rcVersionAddr (c : Loc) : Loc :=
   structFieldRef membership.RaftCluster go!"version" c
+abbrev membership.rcDowngradeInfoAddr (c : Loc) : Loc :=
+  structFieldRef membership.RaftCluster go!"downgradeInfo" c
 
 end addrs
 
@@ -105,14 +107,20 @@ member, `m.Attributes = attr`, `cluster.go:472`, so the member's `ClientURLs` is
 array, which the apply thread holds read-only; no Go code writes the elements of a member's client
 URLs: `Clone` copies them, the writers replace the slice). (No `peerURLsOk` since D43 M5e, as
 `memberIs`.) The cluster's lock holds half of each member it lists (`rcLockInv`, through `memAt`),
-the apply thread (`clusterMem`) the other half; both carry the read-only client URLs. -/
+the apply thread (`clusterMem`) the other half; both carry the read-only client URLs. Its peer-URL
+slice is nil exactly when `mm.peerNil` (B3, 2026-12-04, coordinator-E #50 7419009237: what
+`json.Marshal` writes, `null` or `[]`, `apply.memberEnc`). The addresses of its two embedded structs
+(`RaftAttributes`, `Attributes`) are not nil (msm-noax, 2026-12-04: what puts the fields back together
+into the record's points-to, `typedPointsto_combine`, for `MustSaveMemberToBackend`'s
+`json.Marshal(m)`; every member comes from a record's points-to, which gives them). -/
 def membership.memberAt (m : Loc) (q : Qp) (mm : apply.MemberM) : IProp GF :=
   iprop(⌜m ≠ null⌝ ∗ ∃ (pu cu : GoSlice),
     membership.mIDAddr m ↦{DFrac.own q} mm.id ∗ membership.mPeerURLsAddr m ↦{DFrac.own q} pu ∗
     membership.mIsLearnerAddr m ↦{DFrac.own q} mm.isLearner ∗
     membership.mNameAddr m ↦{DFrac.own q} mm.name ∗
     membership.mClientURLsAddr m ↦{DFrac.own q} cu ∗ pu ↦*{DFrac.own q} mm.peerURLs ∗
-    cu ↦*□ mm.clientURLs)
+    cu ↦*□ mm.clientURLs ∗ ⌜(mm.peerNil = true ↔ pu = slice.nil) ∧
+      membership.mRaftAttrAddr m ≠ null ∧ membership.mAttrAddr m ≠ null⌝)
 
 /-- A member record `l` the backend's read made, with its ID `id` (bootstrap restart S1, 2026-11-29: the
 map key, which `buildConfStateFromV3store`'s `confStateFromMembers` reads), its peer URLs `pus` and (route B,
@@ -156,9 +164,12 @@ def membership.clusterMemIn (c : Loc) (mem : GMap w64 apply.MemberM) (id : w64) 
     IProp GF :=
   iprop(∃ ms : GMap w64 Loc, membership.memAt c (1 : Qp).half ms mem ∗ ⌜ms !! id = some m⌝)
 
-/-- The member `m`, owned (some id). -/
+/-- The member `m`, owned (some id), the addresses of its two nested structs non-null (`Clone` gives
+them: what joining its fields back into one `Member` points-to takes, `typedPointsto_combine`; #85,
+the members handler's `json.Encode`, 2026-12-05). -/
 def membership.ownMember (m : Loc) : IProp GF :=
-  iprop(∃ id : w64, membership.memberIs m id)
+  iprop(∃ id : w64, membership.memberIs m id ∗
+    ⌜membership.mRaftAttrAddr m ≠ null ∧ membership.mAttrAddr m ≠ null⌝)
 
 /-- The slice `sl` of members `ms`, owned (`Members()`' result). -/
 def membership.membersAt (sl : GoSlice) (ms : List Loc) : IProp GF :=
@@ -190,6 +201,16 @@ def membership.rcVerSlot (c : Loc) (γcv : GName) : IProp GF :=
     (⌜vp = null ∧ b = false⌝ ∨ ⌜b = true⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version,
       vp ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝))
 
+/-- **The cluster `c`'s downgrade slot** (#85 dgver, 2026-12-04, coordinator-E #85 7398828516 Q1;
+`notes/specs-only/ledger.md`): `c.downgradeInfo` is `dp`, nil or pointing read-only to a record. Its
+writers, all under the lock, store nil or a fresh pointer nothing writes afterwards: `NewCluster`'s
+literal (`&version.DowngradeInfo{Enabled: false}`), `UnsafeLoad` from `Recover`
+(`DowngradeInfoFromBackend`: nil, or a fresh `&d` filled by `json.Unmarshal`) and `SetDowngradeInfo`
+(its argument, `DowngradeInfoSet`'s fresh `&d`). `DowngradeInfo()` reads it. -/
+def membership.rcDgSlot (c : Loc) : IProp GF :=
+  iprop(∃ dp : Loc, membership.rcDowngradeInfoAddr c ↦ dp ∗
+    (⌜dp = null⌝ ∨ ∃ d : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo, dp ↦□ d))
+
 /-- What `c`'s mutex guards (of it, what `Members`, `IsLocalMemberLearner` and `IsIDRemoved`
 read): the members map, its members (since D43 M5b, 2026-10-26, half of the map and of each member,
 `memAt`: the apply thread's `clusterMem` holds the other half, which its writers combine with this
@@ -197,13 +218,14 @@ one under the lock; owned whole until then), the local member among them (`rcLoc
 `membership.localKept`); and (D21 M2, 2026-10-19) the removed members' map, empty: a static
 cluster booted once removes none (`removed`'s writers, `RemoveMember` and `UnsafeLoad` from
 `Recover` -- a restart or an applied snapshot -- are outside the run; `NewClusterFromURLsMap`
-makes it empty); and (#34 stage 1, 2026-11-23) the version slot (`rcVerSlot c γcv`). -/
+makes it empty); and (#34 stage 1, 2026-11-23) the version slot (`rcVerSlot c γcv`); and (#85, 2026-12-04)
+the downgrade slot (`rcDgSlot c`). -/
 def membership.rcLockInv (c : Loc) (γcv : GName) : IProp GF :=
   iprop(∃ (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
     membership.memAt c (1 : Qp).half ms mem ∗ ⌜GMap.size ms ≤ 2 ^ 62⌝ ∗
     membership.rcLocalIn c ms ∗
     ∃ rp : Loc, membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool) ∗
-      membership.rcVerSlot c γcv)
+      membership.rcVerSlot c γcv ∗ membership.rcDgSlot c)
 
 /-- **The cluster `c` at the version name `γcv`** (persistent): its mutex, guarding
 `rcLockInv c γcv`. -/
@@ -287,7 +309,8 @@ def membership.rcLockInvG (c : Loc) (RM : membership.RcSide GF) (γcv : GName) :
   iprop(∃ (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
     membership.memAt c (1 : Qp).half ms mem ∗ ⌜GMap.size ms ≤ 2 ^ 62⌝ ∗
     ∃ (lid : w64) (rp : Loc) (rm : GMap w64 Bool), membership.rcLocalIDAddr c ↦□ lid ∗
-      membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ rm ∗ RM lid ms rm ∗ membership.rcVerSlot c γcv)
+      membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ rm ∗ RM lid ms rm ∗ membership.rcVerSlot c γcv ∗
+      membership.rcDgSlot c)
 
 /-- **The cluster `c`, generally** (persistent): its mutex, guarding `rcLockInvG c RM γcv` at some
 version name `γcv` (#34 stage 1). -/
@@ -316,15 +339,15 @@ theorem membership.rcLockInv_static (c : Loc) (γcv : GName) :
     membership.rcLockInv (GF := GF) c γcv ⊣⊢ membership.rcLockInvG c membership.rcStatic γcv := by
   unfold membership.rcLockInv membership.rcLockInvG membership.rcStatic membership.rcLocalIn
   constructor
-  · iintro ⟨%ms, %mem, Hmems, %Hsz, ⟨%lid, #Hlid, %Hin⟩, %rp, Hrf, Hrm, Hver⟩
+  · iintro ⟨%ms, %mem, Hmems, %Hsz, ⟨%lid, #Hlid, %Hin⟩, %rp, Hrf, Hrm, Hver, Hdg⟩
     iexists ms, mem
     iframe Hmems
     isplitr
     · ipureintro; exact Hsz
     iexists lid, rp, ∅
-    iframe Hrf Hrm Hlid Hver
+    iframe Hrf Hrm Hlid Hver Hdg
     ipureintro; exact ⟨Hin, rfl⟩
-  · iintro ⟨%ms, %mem, Hmems, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, %Hside, Hver⟩
+  · iintro ⟨%ms, %mem, Hmems, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, %Hside, Hver, Hdg⟩
     obtain ⟨Hin, Hrm0⟩ := Hside
     subst Hrm0
     iexists ms, mem
@@ -367,16 +390,41 @@ theorem membership.rcVerSlot_boot (c : Loc) :
   ileft
   ipureintro; exact ⟨rfl, rfl⟩
 
+/-- **The downgrade slot of a fresh record** (#85, 2026-12-04): `NewCluster`'s literal
+`&DowngradeInfo{Enabled: false}`, made read-only. -/
+theorem membership.rcDgSlot_fresh (c dp : Loc)
+    (d : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo) :
+    membership.rcDowngradeInfoAddr c ↦ dp ∗ dp ↦ d ⊢ |==> membership.rcDgSlot (GF := GF) c := by
+  iintro ⟨Hf, Hd⟩
+  ipersist Hd
+  imodintro
+  unfold membership.rcDgSlot
+  iexists dp
+  iframe Hf
+  iright
+  iexists d
+  iexact Hd
+
+/-- **The downgrade slot when nil** (#85): `Recover` of an image with no downgrade key. -/
+theorem membership.rcDgSlot_null (c : Loc) :
+    membership.rcDowngradeInfoAddr c ↦ (null : Loc) ⊢ membership.rcDgSlot (GF := GF) c := by
+  iintro Hf
+  unfold membership.rcDgSlot
+  iexists null
+  iframe Hf
+  ileft
+  ipureintro; rfl
+
 /-- **The lock invariant at boot** (#34 stage 1, `notes/bootstrap-proof-plan.md` §7.1 I2): the
 other fields as before, and `c.version` nil; (AR-8) with the apply thread's half of the version
-slot's ghost variable, at `false`. -/
+slot's ghost variable, at `false`; (#85) and the downgrade slot. -/
 theorem membership.rcLockInv_boot (c : Loc) (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM)
     (rp : Loc) (hsz : GMap.size ms ≤ 2 ^ 62) :
     membership.memAt (GF := GF) c (1 : Qp).half ms mem ∗ membership.rcLocalIn c ms ∗
       membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool) ∗
-      membership.rcVersionAddr c ↦ (null : Loc) ⊢
+      membership.rcVersionAddr c ↦ (null : Loc) ∗ membership.rcDgSlot c ⊢
     |==> ∃ γcv : GName, membership.rcLockInv c γcv ∗ ghostVar γcv (1 : Qp).half false := by
-  iintro ⟨Hmem, #Hloc, Hrf, Hrm, Hv⟩
+  iintro ⟨Hmem, #Hloc, Hrf, Hrm, Hv, Hdg⟩
   imod membership.rcVerSlot_boot c $$ Hv with ⟨%γcv, Hslot, Ha⟩
   imodintro
   iexists γcv
@@ -435,7 +483,8 @@ theorem membership.membersL_acc (l : List (Loc × w64)) (k : Nat) (x : Loc × w6
   iexact Hr
 
 /-- The (pointer, id) members, as owned members. -/
-theorem membership.membersL_own (l : List (Loc × w64)) :
+theorem membership.membersL_own (l : List (Loc × w64))
+    (hn : ∀ p ∈ l, membership.mRaftAttrAddr p.1 ≠ null ∧ membership.mAttrAddr p.1 ≠ null) :
     ([∗list] p ∈ l, membership.memberIs (GF := GF) p.1 p.2) ⊢
       [∗list] m ∈ l.map Prod.fst, membership.ownMember m := by
   induction l with
@@ -450,8 +499,8 @@ theorem membership.membersL_own (l : List (Loc × w64)) :
     simp only [List.map_cons]
     iapply BigSepL.bigSepL_cons.2
     isplitl [Hx]
-    · iunfold membership.ownMember; iexists x.2; iexact Hx
-    · iapply ih $$ Hl
+    · iunfold membership.ownMember; iexists x.2; iframe Hx; ipureintro; exact hn x (by simp)
+    · iapply (ih (fun p hp => hn p (by simp [hp]))) $$ Hl
 
 /-- A member at `q1 + q2` is two parts. -/
 theorem membership.memberAt_split (m : Loc) (q1 q2 : Qp) (mm : apply.MemberM) :
@@ -463,7 +512,7 @@ theorem membership.memberAt_split (m : Loc) (q1 q2 : Qp) (mm : apply.MemberM) :
   have hsl := fun {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] (sl : GoSlice) (vs : List V) =>
     (ownSlice_fractional (GF := GF) sl vs).fractional q1 q2
   refine ⟨?_, ?_⟩
-  · iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, #Hcus⟩
+  · iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, #Hcus, %Hpn⟩
     icases (hpt _ _).1 $$ Hid with ⟨Hid1, Hid2⟩
     icases (hpt _ _).1 $$ Hpu with ⟨Hpu1, Hpu2⟩
     icases (hpt _ _).1 $$ Hil with ⟨Hil1, Hil2⟩
@@ -472,11 +521,11 @@ theorem membership.memberAt_split (m : Loc) (q1 q2 : Qp) (mm : apply.MemberM) :
     icases (hsl _ _).1 $$ Hpus with ⟨Hpus1, Hpus2⟩
     isplitl [Hid1 Hpu1 Hil1 Hnm1 Hcu1 Hpus1]
     · isplitr; (ipureintro; exact Hnn)
-      iexists pu, cu; iframe; iframe Hcus
+      iexists pu, cu; iframe; iframe Hcus; try (ipureintro; exact Hpn)
     · isplitr; (ipureintro; exact Hnn)
-      iexists pu, cu; iframe; iframe Hcus
-  · iintro ⟨⟨%Hnn, %pu, %cu, Hid1, Hpu1, Hil1, Hnm1, Hcu1, Hpus1, #Hcus1⟩,
-      ⟨-, %pu', %cu', Hid2, Hpu2, Hil2, Hnm2, Hcu2, Hpus2, -⟩⟩
+      iexists pu, cu; iframe; iframe Hcus; try (ipureintro; exact Hpn)
+  · iintro ⟨⟨%Hnn, %pu, %cu, Hid1, Hpu1, Hil1, Hnm1, Hcu1, Hpus1, #Hcus1, %Hpn⟩,
+      ⟨-, %pu', %cu', Hid2, Hpu2, Hil2, Hnm2, Hcu2, Hpus2, -, -⟩⟩
     ihave %Hpu := typedPointsto_agree_wand _ _ _ _ _ $$ Hpu1 Hpu2
     ihave %Hcu := typedPointsto_agree_wand _ _ _ _ _ $$ Hcu1 Hcu2
     subst Hpu Hcu
@@ -488,14 +537,14 @@ theorem membership.memberAt_split (m : Loc) (q1 q2 : Qp) (mm : apply.MemberM) :
     isplitl [Hnm1 Hnm2]; (iapply (hpt _ _).2; iframe)
     isplitl [Hcu1 Hcu2]; (iapply (hpt _ _).2; iframe)
     isplitl [Hpus1 Hpus2]; (iapply (hsl _ _).2; iframe)
-    iframe Hcus1
+    iframe Hcus1; try (ipureintro; exact Hpn)
 
 /-- Two parts of a member agree on its value. -/
 theorem membership.memberAt_agree (m : Loc) (q1 q2 : Qp) (mm1 mm2 : apply.MemberM) :
     membership.memberAt (GF := GF) m q1 mm1 ∗ membership.memberAt m q2 mm2 ⊢ ⌜mm1 = mm2⌝ := by
   unfold membership.memberAt
-  iintro ⟨⟨-, %pu, %cu, Hid1, Hpu1, Hil1, Hnm1, Hcu1, Hpus1, Hcus1⟩,
-    ⟨-, %pu', %cu', Hid2, Hpu2, Hil2, Hnm2, Hcu2, Hpus2, Hcus2⟩⟩
+  iintro ⟨⟨-, %pu, %cu, Hid1, Hpu1, Hil1, Hnm1, Hcu1, Hpus1, Hcus1, %Hpn1⟩,
+    ⟨-, %pu', %cu', Hid2, Hpu2, Hil2, Hnm2, Hcu2, Hpus2, Hcus2, %Hpn2⟩⟩
   ihave %Hpu := typedPointsto_agree_wand _ _ _ _ _ $$ Hpu1 Hpu2
   ihave %Hcu := typedPointsto_agree_wand _ _ _ _ _ $$ Hcu1 Hcu2
   subst Hpu Hcu
@@ -505,6 +554,7 @@ theorem membership.memberAt_agree (m : Loc) (q1 q2 : Qp) (mm1 mm2 : apply.Member
   ihave %Hpus := ownSlice_agree _ _ _ _ _ $$ Hpus1 Hpus2
   ihave %Hcus := ownSlice_agree _ _ _ _ _ $$ Hcus1 Hcus2
   ipureintro
+  have Hpn : mm1.peerNil = mm2.peerNil := Bool.eq_iff_iff.mpr (Hpn1.1.trans Hpn2.1.symm)
   cases mm1; cases mm2
   simp_all
 
@@ -512,7 +562,8 @@ theorem membership.memberAt_agree (m : Loc) (q1 q2 : Qp) (mm1 mm2 : apply.Member
 fields and URL slices are owned at `q` (`memberAt`'s form until 2026-11-02, as `applyConfChange`
 assembles the unmarshalled member) is a member at `q`. -/
 theorem membership.memberAt_of_owned (m : Loc) (q : Qp) (mm : apply.MemberM) (pu cu : GoSlice)
-    (hnn : m ≠ null) :
+    (hnn : m ≠ null) (hpn : mm.peerNil = true ↔ pu = slice.nil)
+    (hra : membership.mRaftAttrAddr m ≠ null) (hat : membership.mAttrAddr m ≠ null) :
     membership.mIDAddr m ↦{DFrac.own q} mm.id ∗ membership.mPeerURLsAddr m ↦{DFrac.own q} pu ∗
       membership.mIsLearnerAddr m ↦{DFrac.own q} mm.isLearner ∗
       membership.mNameAddr m ↦{DFrac.own q} mm.name ∗
@@ -526,7 +577,9 @@ theorem membership.memberAt_of_owned (m : Loc) (q : Qp) (mm : apply.MemberM) (pu
   isplitr; (ipureintro; exact hnn)
   iexists pu, cu
   iframe
-  iexact Hcus
+  first
+  | (isplitl; iexact Hcus; ipureintro; exact ⟨hpn, hra, hat⟩)
+  | iexact Hcus
 
 /-- The members map at `q1 + q2` is two parts. -/
 theorem membership.memAt_split (c : Loc) (q1 q2 : Qp) (ms : GMap w64 Loc)
@@ -600,11 +653,11 @@ theorem membership.memberAt_isLearner_acc (m : Loc) (q : Qp) (mm : apply.MemberM
       membership.mIsLearnerAddr m ↦{DFrac.own q} mm.isLearner ∗
       (membership.mIsLearnerAddr m ↦{DFrac.own q} mm.isLearner -∗ membership.memberAt m q mm) := by
   unfold membership.memberAt
-  iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩
+  iintro ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus, %Hpn⟩
   iframe Hil
   iintro Hil
   isplitr; (ipureintro; exact Hnn)
-  iexists pu, cu; iframe
+  iexists pu, cu; iframe; try (ipureintro; exact Hpn)
 
 /-- The members map's half, opened: its map and members, and the way back. -/
 theorem membership.memAt_open (c : Loc) (q : Qp) (ms : GMap w64 Loc)

@@ -198,7 +198,7 @@ theorem EtcdServer.raftRequest.wp_proof
       wp_apply hSp ctx cd $$ [] as %sp #Hsp
       · iframe #
       iunfold trace.isSpan at Hsp
-      icases Hsp with ⟨%si, %Hsi, -, -, #HRec⟩
+      icases Hsp with ⟨%si, %Hsi, -, -, #HRec, -⟩
       subst Hsi
       (try wp_auto)
       wp_apply HRec

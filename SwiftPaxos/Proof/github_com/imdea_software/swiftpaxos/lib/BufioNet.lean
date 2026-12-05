@@ -66,21 +66,6 @@ theorem resErr_errOrNil (k : NetErr) (op : GoString) (src addr : GoInterface)
   obtain ⟨pe, rfl⟩ := Hn.2 (by simp)
   intro e h T _; cases h; exact ⟨pe, rfl⟩
 
-/-- `io.EOF`'s value is an error with some message. -/
-theorem eof_errOrNil (eof : GoInterface) :
-    errors.newVar (GF := GF) io.EOF go!"EOF" ⊢ globalAddr io.EOF ↦□ eof -∗ errOrNil eof := by
-  iintro #Hv #He
-  ihave #Ha := net.rpc.errAny_newVar _ _ eof $$ Hv He
-  unfold errors.newVar
-  icases Hv with ⟨%x, #Hx, -⟩
-  icombine He Hx gives %Heq
-  subst Heq
-  unfold errOrNil
-  iright
-  iframe Ha
-  ipureintro
-  intro e h T _; cases h; exact ⟨x, rfl⟩
-
 /-- The package facts a connection's `Read` and `Write` name, from `net`'s initialization. -/
 theorem net_facts :
     isPkgInit (PROP := IProp GF) pkg_id.net ⊢

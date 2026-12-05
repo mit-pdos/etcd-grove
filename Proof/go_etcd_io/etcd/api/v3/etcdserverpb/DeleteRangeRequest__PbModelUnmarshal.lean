@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeRequest__PbModelUnmarshal.lean`: the reset,
 then `PbModelDecode` at depth 10000 from the empty message; its content's unknown fields are valid
-(`delRangeReqDecodeC_uf`), so the decoded message is the owned one (`delRangeReqDecSt_own`).
+(`delRangeReqDecodeC_uf`), so the decoded message is the decoded object (`delRangeReqDecSt_dec`).
 -/
 module
 
@@ -42,9 +42,9 @@ theorem DeleteRangeRequest.PbModelUnmarshal.wp_proof
     iframe Hl
     simp only [delRangeReqEmpty]
     isplitr
-    · iapply ownSlice_nil
+    · iapply bytesNilOwn_nil
     isplitr
-    · iapply ownSlice_nil
+    · iapply bytesNilOwn_nil
     isplitr
     · ipureintro; exact rfl
     isplitr
@@ -79,7 +79,7 @@ theorem DeleteRangeRequest.PbModelUnmarshal.wp_proof
     iframe Hb
     isplitr
     · ipureintro; first | rfl | trivial
-    iapply delRangeReqDecSt_own l c' huf
+    iapply delRangeReqDecSt_dec l c' huf
     iexact Hst
 
 end proof

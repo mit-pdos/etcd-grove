@@ -62,12 +62,6 @@ def resultIn (s : Seq) (x : CmdId) : List w8 :=
   | some c => if c.isGet then (((putsBefore s x).getLast?).map (fun p => p.2.val)).getD [] else []
   | none => []
 
-/-- The dependency closure of `x` in `s` (`x` included): the commands reachable through
-`depsIn s` (at most `s.length` rounds). -/
-def depClosure (s : Seq) (x : CmdId) : List CmdId :=
-  let step := fun (acc : List CmdId) => acc ++ (acc.flatMap (depsIn s)).filter (fun y => y ∉ acc)
-  iter (fun acc => (step acc).eraseDups) s.length [x]
-
 /-! ## Quorums and ballots -/
 
 /-- `replica.Leader`: ballot `b`'s leader. -/

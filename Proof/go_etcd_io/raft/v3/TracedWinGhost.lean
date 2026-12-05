@@ -84,7 +84,7 @@ theorem stepCD_wonW (c : CfgM) (id : w64) (s : NState) (m : MessageM) (ents : Li
     rw [Hr, toPState_voteRespResult _ _ _ _ _ _ _ _ Hrole]
     unfold pvoteRespResult
     simp only [↓reduceIte]
-    have Hrc : (rOf s g).cfg.cfg = c := hc
+    have Hrc : (rOf s g).cfg.cfg = c := BootFol.cfg_of hc (by rw [Hrole]; decide)
     refine .trans _ _ _ _ _ (StepR.recordVote (absMsg .voteResp m ents) (rOf s g) rfl Hto
       Hteq Hpr) ?_
     exact StepR.win _ (prvalsMatch pvs) [] Hpr (by rw [Hrc]; exact Hq) (Int.le_refl _) Hmt'
@@ -120,7 +120,9 @@ the configuration's; dynamically from the invariant at the tally's state (`RInv`
 `StepR.recordVote`, `ownRaftGhostR_env`). -/
 theorem ghostRest_dynEnv_vote (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s : NState)
     (m : MessageM) (ents : List EntryM) (Hto : m.To' = id) (Hteq : m.Term' = s.term)
-    (Hrole : s.role = .candidate) :
+    (Hrole : s.role = .candidate)
+    -- (2026-12-04, raft boot-pending route (A)) the configuration tie (`raft.Step`'s premise)
+    (Ht : md.Tie c s) :
     ghostRest (GF := GF) γ md c id s ⊢
       dynEnv γ id c (toPState (votedState s m)) ∗ ghostRest γ md c id s := by
   have Hnp : s.role ≠ .preCandidate := by rw [Hrole]; decide
@@ -138,7 +140,8 @@ theorem ghostRest_dynEnv_vote (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64
     unfold ghostRest
     simp only [ghostRestM]
     iintro ⟨%Hnl, ⟨%Hd, #HM, #Hfr⟩, #Hcl, #Hw, #Hx⟩
-    obtain ⟨HD, hc, HI⟩ := Hd
+    obtain ⟨HD, HI⟩ := Hd
+    have hc : g.cfg.cfg = c := BootFol.cfg_of Ht (by rw [Hrole]; decide)
     have HR : StepR (AdmFold (effDec dec g.decs) c0) (effDec dec g.decs) id
         0 (rOf s g) [absMsg .voteResp m ents]
         { rOf s g with p := toPState (votedState s m) } := by
@@ -158,7 +161,7 @@ theorem ghostRest_dynEnv_vote (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64
       ihave H := Henv0 $$ HM Hfr
       iexact H
     iframe Hcl Hw Hx HM Hfr
-    ipureintro; exact ⟨Hnl, HD, hc, HI⟩
+    ipureintro; exact ⟨Hnl, HD, HI⟩
 
 /-- **The won election's ghost state, pending its last phase** (what the registration leaves the
 family): the win's last phase (`winPend`) at the tally's state, and the rest of the mode's ghost state
@@ -173,7 +176,9 @@ term's full log and the pending ghost state (`winGhost`). -/
 theorem ghost_stepWin_reg (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s : NState)
     (m : MessageM) (ents : List EntryM) (Hto : m.To' = id) (Hteq : m.Term' = s.term)
     (Hrole : s.role = .candidate)
-    (Hq : JQuorum c (granted (recordVote s.votes m.From' (!m.Reject')))) :
+    (Hq : JQuorum c (granted (recordVote s.votes m.From' (!m.Reject'))))
+    -- (2026-12-04, raft boot-pending route (A)) the configuration tie (`raft.Step`'s premise)
+    (Ht : md.Tie c s) :
     ⊢ notCrashed -∗ isMessage (GF := GF) γ (absMsg .voteResp m ents) -∗ ownStepGhost γ md c id s ={⊤}=∗
       notCrashed ∗ isLeader γ id s.term ∗
       ∃ fp : List EntryM, ⌜FullOk (toPState s).base fp⌝ ∗ isCamp γ id s.term (fp ++ (toPState s).log) ∗
@@ -192,7 +197,7 @@ theorem ghost_stepWin_reg (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s
   iintro Hnc #Hm Hgs
   iunfold ownStepGhost at Hgs
   icases Hgs with ⟨Hg, Hrest⟩
-  icases ghostRest_dynEnv_vote γ md c id s m ents Hto Hteq Hrole $$ Hrest with ⟨#Henv, Hrest⟩
+  icases ghostRest_dynEnv_vote γ md c id s m ents Hto Hteq Hrole Ht $$ Hrest with ⟨#Henv, Hrest⟩
   imod rdCred_zero (GF := GF) γ with Hz
   ihave Hg := ownRaftGhost_step_recordVote γ id (absMsg .voteResp m ents) (toPState s) rfl Hto Hteq Hpr
     $$ [] [Hz] Hg
@@ -241,7 +246,9 @@ theorem ghost_stepWin_entry (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) 
     (Hq : JQuorum c (granted (recordVote s.votes m.From' (!m.Reject'))))
     (Hmt : prvalsMatch pvs = resetMatched id (logLast s.logst) s.prvals)
     (Hnw : plogLastIndexZ (toPState s).base (toPState s).log + 1 < 2 ^ 64)
-    (hsa : MsgTrOk γ (selfAck id (becomeLeaderLog id (votedState s m)))) :
+    (hsa : MsgTrOk γ (selfAck id (becomeLeaderLog id (votedState s m))))
+    -- (2026-12-04, raft boot-pending route (A)) the configuration tie (`raft.Step`'s premise)
+    (Ht : md.Tie c s) :
     ⊢ notCrashed -∗ isMessage (GF := GF) γ (absMsg .voteResp m ents) -∗
       ⧖ ((plogLastIndexZ (toPState s).base (toPState s).log).toNat - γ.reBoot.length + 1) -∗
       winGhost γ md c id s m ={⊤}=∗ notCrashed ∗ ownStepGhost γ md c id (wonStateW id s m pvs) := by
@@ -298,12 +305,13 @@ theorem ghost_stepWin_entry (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) 
   | dyn dec c0 h0 g =>
     simp only [ghostRestM]
     icases Hrm with ⟨%Hd, #HM, #Hfr⟩
-    obtain ⟨HD, hc, HI⟩ := Hd
+    obtain ⟨HD, HI⟩ := Hd
+    have hc : g.cfg.cfg = c := BootFol.cfg_of Ht (by rw [Hrole]; decide)
     have Hdh : DynHyp (effDec dec g.decs) m s (wonStateW id s m pvs) g :=
       ⟨by rw [Hty]; simp only [MsgVoteResp, MsgSnap]; exact of_decide_eq_true rfl, fun hp => absurd hp Hnp, HI.full,
         fun h => absurd (Hty.symm.trans h) (by simp only [MsgVoteResp, MsgStorageApplyResp]; exact of_decide_eq_true rfl),
         fun h => absurd (Hty.symm.trans h) (by simp only [MsgVoteResp, MsgProp]; exact of_decide_eq_true rfl)⟩
-    obtain ⟨cidx', Hcm, HR⟩ := Hstep.2 (AdmFold (effDec dec g.decs) c0) (effDec dec g.decs) g hc Hdh
+    obtain ⟨cidx', Hcm, HR⟩ := Hstep.2 (AdmFold (effDec dec g.decs) c0) (effDec dec g.decs) g (.inl hc) Hdh
     have hci : cidx' = g.cidx := Hcm.elim (fun h => h) (fun h => absurd (Hty.symm.trans h.1)
       (by simp only [MsgVoteResp, MsgStorageApplyResp]; exact of_decide_eq_true rfl))
     subst hci
@@ -312,4 +320,4 @@ theorem ghost_stepWin_entry (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) 
         simp only [List.mem_singleton] at hx; subst hx
         simp [absMsg, absMsgFrom, Msg.mkV] at hty) HI
     iframe HM Hfr
-    ipureintro; exact ⟨HD, hc, HI'⟩
+    ipureintro; exact ⟨HD, HI'⟩

@@ -822,7 +822,7 @@ func (r *Raft) leaderLoop() {
 				// called: Raft's read-only queries wait for the state machine to reach the read index (Ongaro's
 				// dissertation, 6.4, step 4). The FSM goroutine responds after the batches sent before v.
 				select {
-				case r.fsmMutateCh <- interface{}(v): // explicit conversion: goose translates a select send's value without converting it to the channel's element type (Perennial goose/goose.go:2448, `ctx.expr(c.Value)`; notes/dsv-hraft.md)
+				case r.fsmMutateCh <- v:
 				case <-r.shutdownCh:
 					v.respond(ErrRaftShutdown)
 				}
@@ -933,7 +933,7 @@ func (r *Raft) verifyLeader(v *verifyFuture) {
 		// As when a quorum answers (leaderLoop): respond once the FSM has applied every entry committed so far.
 		// See verify/issues/verify-single-voter-fsm-lag.md.
 		select {
-		case r.fsmMutateCh <- interface{}(v): // explicit conversion: goose translates a select send's value without converting it to the channel's element type (Perennial goose/goose.go:2448, `ctx.expr(c.Value)`; notes/dsv-hraft.md)
+		case r.fsmMutateCh <- v:
 		case <-r.shutdownCh:
 			v.respond(ErrRaftShutdown)
 		}
@@ -1135,7 +1135,7 @@ func (r *Raft) restoreUserSnapshot(meta *SnapshotMeta, reader io.Reader) error {
 	fsm.ShutdownCh = r.shutdownCh
 	fsm.init()
 	select {
-	case r.fsmMutateCh <- interface{}(fsm): // explicit conversion: goose translates a select send's value without converting it to the channel's element type (Perennial goose/goose.go:2448, `ctx.expr(c.Value)`; notes/dsv-hraft.md)
+	case r.fsmMutateCh <- fsm:
 	case <-r.shutdownCh:
 		return ErrRaftShutdown
 	}
@@ -1272,7 +1272,7 @@ func (r *Raft) processLogs(index uint64, futures map[uint64]*logFuture) {
 		default:
 		}
 		select {
-		case fsmMutateCh <- interface{}(batch): // explicit conversion: goose translates a select send's value without converting it to the channel's element type (Perennial goose/goose.go:2448, `ctx.expr(c.Value)`; notes/dsv-hraft.md)
+		case fsmMutateCh <- batch:
 		case <-r.shutdownCh:
 			for _, cl := range batch {
 				if cl.future != nil {
@@ -1929,7 +1929,7 @@ func (r *Raft) installSnapshot(rpc RPC, req *InstallSnapshotRequest) {
 	future.ShutdownCh = r.shutdownCh
 	future.init()
 	select {
-	case r.fsmMutateCh <- interface{}(future): // explicit conversion: goose translates a select send's value without converting it to the channel's element type (Perennial goose/goose.go:2448, `ctx.expr(c.Value)`; notes/dsv-hraft.md)
+	case r.fsmMutateCh <- future:
 	case <-r.shutdownCh:
 		future.respond(ErrRaftShutdown)
 		return

@@ -9,7 +9,7 @@ http.Serve(pl, sw)` (the swap's handler contract, `swap_handlerOk`, from `raftSw
 `s.Start()` (the member built with its peer address served) and the record. As etcdstart's
 `NewMember.lean`, with the swap in place of the raft handler.
 
-`restartMember.wp_proof`: `build` (`build.specRestart`) on the record's name, peer URLs and client
+`restartMember.wp_proof`: `m.sw.close()` (`raftSwap.close.spec`, 2026-12-04), `build` (`build.specRestart`) on the record's name, peer URLs and client
 address, `m.sw.set(s.RaftHandler())` (the new incarnation's serving copies to the swap,
 `raftSwap.set.spec`), `s.Start()`.
 -/
@@ -22,6 +22,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RaftHandler
 public import Spec.net.Listen
 public import Spec.net.ListenHttp
 public import Proof.net.http.Axioms
+public import Proof.net.http.MuxLemmas
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartStop
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Start
 
@@ -68,7 +69,7 @@ theorem newMember.wp_proof
     (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     (wp_ServeHTTP : raftSwap.ServeHTTP.spec (GF := GF) (hG := hG)) :
     newMember.spec (GF := GF) (hG := hG) := by
-  intro N s name peerAddr client peer ρ E₀ lg γn id RcB RcN Hown
+  intro N s name peerAddr client peer ρ E₀ lg γn id RcB RcN Hmux Hown
   wp_start as ⟨Htok, Hmb, #Hpeer, Haddr, Hpown⟩
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
@@ -97,17 +98,18 @@ theorem newMember.wp_proof
   -- the listener serves the peer address with the raft protocol
   imod (http.httpListenerAt_of_listener lis peerAddr (raftProto (netRh γn))) $$ Hlis Hpown with Hlis
   -- `&raftSwap{mu: new(sync.Mutex), h: s.RaftHandler()}`
-  wp_apply (wp_RaftHandler s γn id τ peerAddr Hown) as %h #Hh
+  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hown) as %h ⟨%_, #Hh⟩
   · iframe #
   -- the swap's ghost state, from the member's serving copies, and its mutex
   imod sw_alloc γn τ http.httpProcSlots $$ HServeR with ⟨%γS, %c, %b', %Hn, #HG, Hcur, Htoks⟩
   iStructNamed «$r0»
   ipersist mu
-  imod (sync.init_Mutex (swLock «$r0_ptr» γS γn peerAddr) ⊤ «$v0_ptr») $$ «$v0» [h Hcur] with #Hlock
+  imod (sync.init_Mutex (swLock «$r0_ptr» γS γn peerAddr) ⊤ «$v0_ptr») $$ «$v0» [h busy Hcur] with #Hlock
   · inext
     iunfold swLock
-    iexists h, c, b', τ
-    iframe; iframe #
+    iexists h, _, c, b', τ
+    iframe
+    iright; iexact Hh
   ihave #Hsw : swapOk «$r0_ptr» γS γn peerAddr $$ []
   · iunfold swapOk
     isplitr
@@ -122,6 +124,8 @@ theorem newMember.wp_proof
       isplitl [Hlis]
       · rw [show (raftHttpNet (netRh γn)).proto peerAddr = raftProto (netRh γn) from rfl]
         iexact Hlis
+      -- each handler invocation is also lent its goroutine's token (#85 S1)
+      iapply http.handlerOk_frame
       iapply swap_handlerOk wp_ServeHTTP
       iframe #
     ipureintro; exact isPanic_intoVal serr
@@ -153,15 +157,23 @@ theorem restartMember.wp_proof
     (wp_build : build.specRestart (GF := GF) (hG := hG))
     (wp_RaftHandler : EtcdServer.RaftHandler.spec (GF := GF) (hG := hG))
     (wp_set : raftSwap.set.spec (GF := GF) (hG := hG))
-    (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) :
+    (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
+    (wp_close : raftSwap.close.spec (GF := GF) (hG := hG)) :
     restartMember.spec (GF := GF) (hG := hG) := by
   intro N m γS name peerAddr client cluster lg M iu Uok ps bootLog ctxs dir id γ ρ γn
-    ThB RcB RcN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hpf Hcf Haf Hbuq Hdbo
+    ThB RcB RcN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hpf Hcf Haf Hbuq Hdbo Hmux
   wp_start as ⟨#Hzlg, Htok, Hrec, #Hcl, #Hsls, #Hboot, #Hcci, Hrr, #Hnet, #Hrfs, #Hvoff⟩
   iunfold memberRec at Hrec
   icases Hrec with ⟨%sw, %peer, Hm, #Hpeer, #Hsw⟩
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
+  ihave #Ppkg : isPkgInit (PROP := IProp GF)
+      pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart $$ []
+  · iPkgInit
+  (try wp_auto)
+  -- `m.sw.close()`: no handler of the stopped incarnation runs from here on
+  wp_apply (wp_close sw γS γn peerAddr)
+  · iframe #
   (try wp_auto)
   -- `build(m.name, m.peer, m.client, cluster, lg)`, on the stopped data directory
   wp_apply (wp_build N name peerAddr client peer cluster lg M iu Uok ps bootLog ctxs dir id γ ρ γn
@@ -185,7 +197,7 @@ theorem restartMember.wp_proof
     rw [netRh_owner]
     exact netOwner_of_mem γn.dir (by rw [Hγn2]; exact Hdirok.2.1) id peerAddr
       (by rw [Hγn2]; exact Hdir)
-  wp_apply (wp_RaftHandler s γn id τ peerAddr Hown) as %h #Hh
+  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hown) as %h ⟨%_, #Hh⟩
   · iframe #
   wp_apply (wp_set sw γS γn peerAddr h τ) $$ [HServeR]
   · iframe; iframe #

@@ -19,7 +19,8 @@ fields of `PbModelC` (whose text, with `PbCodecOk`'s and `pbRegistryOk`'s, stays
     sub-message fresh (`pbCacheFresh` of the sub-type): what `PbModelSize(false)` leaves;
   - `anyC l`: an owned `*T` in any state `PbModelReset` and `PbModelUnmarshal` accept (`*m = T{}` is
     their first store), what a failed decode leaves.
-- `PbOwnedOk I O`: the laws `decC ⊢ ownC`, `blank ⊢ anyC`, `ownC ⊢ anyC`, `ownCFresh ⊢ ownC`,
+- `PbOwnedOk I O`: the laws `decC ⊢ |={E}=> ownC` (any mask: a decoded object may hold more than `ownC`, e.g.
+  a sub-message owned that `ownC` holds frozen, frozen in the update; 2026-12-04, coordinator-E), `blank ⊢ anyC`, `ownC ⊢ anyC`, `ownCFresh ⊢ ownC`,
   `ownC ⊢ ⌜ufValid c⌝` (as `PbModelC.roC_ufValid`: so that the encoding's length is the size, from the
   encoder's `enc_ok`, which the cached marshal's buffer sizing needs), and
   the method contracts on owned levels: `PbModelSize(false)` on `ownC` (the size, and `ownCFresh`),
@@ -86,7 +87,7 @@ structure PbOwned (I : PbTypeC GF) where
 the file header). Proved per type, never asserted. -/
 def PbOwnedOk (I : PbTypeC GF) (O : PbOwned I) : Prop :=
   -- the laws
-  (∀ (l : Loc) (c : I.data.C), I.data.decC l c ⊢ O.ownC l c) ∧
+  (∀ (l : Loc) (c : I.data.C) (E : CoPset), I.data.decC l c ⊢ |={E}=> O.ownC l c) ∧
   (∀ (l : Loc), I.data.blank l ⊢ O.anyC l) ∧
   (∀ (l : Loc) (c : I.data.C), O.ownC l c ⊢ O.anyC l) ∧
   (∀ (l : Loc) (c : I.data.C), O.ownCFresh l c ⊢ O.ownC l c) ∧
@@ -139,6 +140,14 @@ def PbOwnedOk (I : PbTypeC GF) (O : PbOwned I) : Prop :=
     {{ O.anyC l }}
       (App (Val (l @!! go.GoType.PointerType I.data.ty @!! go!"PbModelReset")) (Val #()))
     {{ RET #(); I.data.blank l }})
+
+open Iris.ProofMode in
+/-- **The first law from an entailment** (an instance whose `decC` entails its `ownC` outright). -/
+theorem pbOwned_dec_of_ent {P Q : IProp GF} (h : P ⊢ Q) (E : CoPset) : P ⊢ |={E}=> Q := by
+  iintro H
+  imodintro
+  iapply h
+  iexact H
 
 end defs
 

@@ -69,7 +69,7 @@ func (dec *Decoder) DisallowUnknownFields() {
 // the conversion of JSON into a Go value.
 //
 // MODEL: the value is read by readValue (jsontext's ReadValue at the top level) and decoded by
-// v's own model method (model.go) or the program's codec; an error reading it is sticky, an error decoding it is not (Go's).
+// v's own model method (model.go), the element dispatch (model.go, unmarshalElems) or the program's codec; an error reading it is sticky, an error decoding it is not (Go's).
 func (dec *Decoder) Decode(v any) error {
 	if dec.err != nil {
 		return dec.err
@@ -82,6 +82,9 @@ func (dec *Decoder) Decode(v any) error {
 	}
 	if u, ok := v.(modelUnmarshaler); ok {
 		return u.JSONModelUnmarshal(b, v)
+	}
+	if ok, err := unmarshalElems(b, v); ok {
+		return err
 	}
 	return c.Unmarshal(b, v)
 }
@@ -253,8 +256,10 @@ func (dec *Decoder) Buffered() io.Reader {
 
 // An Encoder writes JSON values to an output stream.
 //
-// MODEL: no encoding/json/v2 options; the HTML escaping setting is kept (it changes nothing the
-// codec writes: the codec writes no string with '<', '>' or '&').
+// MODEL: no encoding/json/v2 options; the HTML escaping setting is kept, and Encode with it off
+// (SetEscapeHTML(false)) is not modelled (stuck): Go then writes '<', '>' and '&' in strings unescaped,
+// where every route of the model (the generated methods, the codec) escapes them
+// (notes/axiom-review/json-marshal-elems.md, CX4).
 type Encoder struct {
 	w          io.Writer
 	err        error
@@ -275,7 +280,8 @@ func NewEncoder(w io.Writer) *Encoder {
 // See the documentation for [Marshal] for details about the
 // conversion of Go values to JSON.
 //
-// MODEL: v's own model method or the program's codec encodes (model.go, marshalAny); indentation (SetIndent) is not modelled (stuck).
+// MODEL: v's own model method or the program's codec encodes (model.go, marshalAny); indentation (SetIndent) and
+// SetEscapeHTML(false) are not modelled (stuck).
 func (enc *Encoder) Encode(v any) error {
 	if enc.err != nil {
 		return enc.err
@@ -286,6 +292,9 @@ func (enc *Encoder) Encode(v any) error {
 	}
 	if len(enc.indentPrefix)+len(enc.indentValue) > 0 {
 		stuck() // MODEL: not modelled (stuck): encoding/json model: Encoder.SetIndent (indentation is not modelled)
+	}
+	if !enc.escapeHTML {
+		stuck() // MODEL: not modelled (stuck): encoding/json model: Encoder.SetEscapeHTML(false) (unescaped HTML characters are not modelled)
 	}
 	b = append(b, '\n')
 

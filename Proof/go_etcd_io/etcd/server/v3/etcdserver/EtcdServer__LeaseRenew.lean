@@ -291,9 +291,9 @@ local macro "renew_forward" : tactic => `(tactic| (
   iStructNamed RaftAttributes
   ihave #Plh : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp $$ []
   · iPkgInit
-  ihave ⟨%pfx, #Hpfx⟩ : (∃ p : GoString,
-      globalAddr go_etcd_io.etcd.server.v3.lease.leasehttp.LeasePrefix ↦□ p : IProp GF) $$ []
+  ihave Hlh : (go_etcd_io.etcd.server.v3.lease.leasehttp.leasehttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Plh
+  icases Hlh with ⟨#Hpfx, -⟩
   (try wp_auto)
   -- `for _, url := range leader.PeerURLs`
   ihave IH : iprop(∃ (j : w64) (u : GoString), "i" ∷ i_ptr ↦ j ∗ "url" ∷ url_ptr ↦ u ∗

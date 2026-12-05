@@ -182,6 +182,9 @@ ROOTS += ['github_com.mit_pdos.etcd_grove.examples.osfs.crashlog',
 # (2026-12-03) bbolt's self-checking workload over the network (examples/bbolt/netscw): its server
 # and checker machines' package (no package variable: fact `True`)
 ROOTS.append('github_com.mit_pdos.etcd_grove.examples.bbolt.netscw')
+# (2026-12-04) bbolt's workload restricted to etcd's API (examples/bbolt/etcdapi, etcd-grove#88): its
+# server and checker machines' package (no package variable: fact `True`)
+ROOTS.append('github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi')
 # (WAL W4c, 2026-11-12, until 2026-11-15) the WAL robustness tester was a root here; it is the part
 # `WalTester/`'s now (`wt_inits`), and the WAL reaches the closure through the server
 # Packages of the closure still without a `wp_initialize'` (their facts are assumed: notes/STATUS.md,
@@ -560,6 +563,18 @@ FIN_PRE = ['iframe Hown', 'imodintro', 'isplitr', '· ipureintro', '  exact isPa
 # an array literal of 86 keyed constants (what `shouldEscape`/`ishex` read, for the ServeMux's
 # `EscapedPath`/`PathUnescape`); its value is `encTableList` (`Proof/net/url/Escape.lean`: Go's
 # generator's reference functions), by evaluation
+# (#85 T0, 2026-12-04) net/http's `ErrUseLastResponse` (`client.go`: `errors.New`), translated: etcd's
+# `getClusterFromRemotePeers` returns it from its `CheckRedirect`
+SPECIAL['net.http'] = newvars_cfg(dict(
+    doc='''Its fact (`httpInit`, `http/Base.lean`): `ErrUseLastResponse` holds its `errors.New` error
+(`errorsNewVar`). Its initializer allocates it, initializes its imports (`time`, `net/textproto`), runs its
+translated initializer (an `errors.New` call, #85 T0, 2026-12-04) and its untranslated `init` functions,
+which the trust-boundary axiom `initFuncsOk` says return.''',
+    finish=['ipersist HErrUseLastResponse'] + FIN_PRE + [
+            'unfold net.http.httpInit EtcdGrove.errorsNewVar',
+            'iexists _', 'iframe HErrUseLastResponse', 'iexact MErrUseLastResponse'],
+), ['ErrUseLastResponse'])
+
 SPECIAL['net.url'] = dict(
     doc='''Its fact (`urlInit`, `url/PkgInit.lean`): `table` holds `encTableList`, the entries
 `gen_encoding_table.go` computes, read-only for good. Its initializer allocates `table`, initializes
@@ -1049,6 +1064,7 @@ are proved only where they do not reach the load). Its initializer allocates
 2026-11-24 the `init` was names-only, the trust-boundary axiom `initFuncsOk`.)''',
     alloc_types=_ALLOC_ANY,
     imports=['Proof.os.GetenvLinked', 'Proof.os.PkgInit', 'Proof.strconv.ParseBool'],
+    vars=['[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]'],
     before={'$inits': ['try wp_auto']},
     after={'init.«0»': _GETENV_PARSEBOOL},
 )
@@ -1643,7 +1659,7 @@ versions (`V3_0 = *semver.New(3, 0, 0, "", "")`, ...: `semver.New`'s spec, prove
         'iapply (wp_wand_r (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ s : GoString, globalAddr APIVersion ↦ s)))',
         'isplitl [Hr HAPIVersion ver]',
         '· icases Hr with (⟨%Hok, %x, #Hx, -⟩ | %Hbad)',
-        '  · obtain ⟨-, -, Herr⟩ := Hok',
+        '  · obtain ⟨-, Herr⟩ := Hok',
         '    subst Herr',
         '    wp_auto',
         '    wp_apply EtcdGrove.semver.Version.Major.wp_proof $$ [$Hx] as -',
@@ -1672,18 +1688,30 @@ versions (`V3_0 = *semver.New(3, 0, 0, "", "")`, ...: `semver.New`'s spec, prove
         'subst Hv',
         'try wp_auto']},
     finish=['ipersist HVersion', 'ipersist HV3_6', 'ipersist HMinClusterVersion',
-            'ipersist HV3_7', 'ipersist HV3_8'] + FIN_PRE[:6],
+            'ipersist HV3_7', 'ipersist HV3_8',
+            # (b1-schema, 2026-12-04) `V3_5`, which `schema.UnsafeDetectSchemaVersion` returns
+            'ipersist HV3_5'] + FIN_PRE[:6],
 )
 
 # (the lease-renew plan, 2026-11-01) names only: `LeaseRenew` reads `LeasePrefix`
 SPECIAL['go_etcd_io.etcd.server.v3.lease.leasehttp'] = dict(
-    doc='''Its fact (`lease/leasehttp/Base.lean`): `LeasePrefix` holds some string. Its initializer
+    doc='''Its fact (`lease/leasehttp/Base.lean`): `LeasePrefix` holds `"/leases"` (#89 Q1, 2026-12-04: was
+some string). Its initializer
 sets the translated `LeasePrefix` (`"/leases"`) and `LeaseInternalPrefix` (`http.go`; until
 2026-11-19 the trust-boundary axiom `LeasePrefix_init`), and (prove-errinits, 2026-11-19) its other
 variables, `applyTimeout` (`time.Second`) and `ErrLeaseHTTPTimeout` (`errors.New`), translated (until
 then `opaqueInitsOk`).''',
     alloc_types={'LeasePrefix': 'GoString', 'LeaseInternalPrefix': 'GoString', 'applyTimeout': 'w64'},
-    finish=['ipersist HLeasePrefix'] + FIN_PRE[:6],
+    # (#85, 2026-12-04) the fact also gives `LeaseInternalPrefix`, `applyTimeout` and
+    # `ErrLeaseHTTPTimeout`'s `errors.New` error (`leasehttpInit`), which the peer lease handler reads
+    finish=['ipersist HLeasePrefix', 'ipersist HLeaseInternalPrefix', 'ipersist HapplyTimeout',
+            'ipersist HErrLeaseHTTPTimeout'] + FIN_PRE[:6] +
+           ['try (isplitl []; · (imodintro; itrivial))', 'imodintro', 'try unfold leasehttpInit',
+            'simp only [EtcdGrove.errorsNewVar]',
+            'try (isplitr; · iexact HLeasePrefix)',
+            'isplitr', '· iexact HLeaseInternalPrefix',
+            'isplitr', '· iexists _; iexact HapplyTimeout',
+            'iexists _', 'iframe #'],
 )
 newvars_cfg(SPECIAL['go_etcd_io.etcd.server.v3.lease.leasehttp'], ['ErrLeaseHTTPTimeout'])
 
@@ -2004,20 +2032,21 @@ two decoders' parts with their bytes from `DecodeString`'s `spec_dec` (`stdDecBI
             '· iapply (EtcdGrove.base64.rawStdEncInit_intro (EtcdGrove.base64.Encoding.EncodeToString.wp_proof',
             '      EtcdGrove.base64.Encoding.EncodedLen.wp_proof EtcdGrove.base64.Encoding.Encode.wp_proof)',
             '    eRS { encS with padChar\' := W32 (-1) } hS.1 rfl) $$ HRawStdEncoding HeRS',
-            # (#81 group S, 2026-12-03) the two decoders with their bytes, for grpc's `decodeBinHeader`
+            # (#81 group S, 2026-12-03) the two decoders with their bytes, for grpc's `decodeBinHeader`;
+            # (#81 stage A7, 2026-12-04) with `strconv`'s fact (`Hd2`), for their error's `Error()`
             'isplitl',
             '· iapply (EtcdGrove.base64.stdDecBInit_intro (EtcdGrove.base64.Encoding.DecodeString.wp_proof_dec',
             '      (EtcdGrove.base64.Encoding.DecodedLen.wp_proof EtcdGrove.base64.decodedLen.wp_proof)',
             '      (EtcdGrove.base64.Encoding.Decode.wp_proof_dec (EtcdGrove.base64.Encoding.decodeQuantum.wp_proof_dec)',
             '        EtcdGrove.base64.assemble32.wp_proof_val EtcdGrove.base64.assemble64.wp_proof_val',
             '        _root_.Perennial.internal.byteorder.wp_BEPutUint32 _root_.Perennial.internal.byteorder.wp_BEPutUint64))',
-            '    eS encS hS.1 hS.2.1 (by rw [hS.1]; exact hS.2.2.1) hS.2.2.2) $$ HStdEncoding HeS',
+            '    eS encS hS.1 hS.2.1 (by rw [hS.1]; exact hS.2.2.1) hS.2.2.2) $$ HStdEncoding HeS Hd2',
             'iapply (EtcdGrove.base64.rawStdDecInit_intro (EtcdGrove.base64.Encoding.DecodeString.wp_proof_dec',
             '      (EtcdGrove.base64.Encoding.DecodedLen.wp_proof EtcdGrove.base64.decodedLen.wp_proof)',
             '      (EtcdGrove.base64.Encoding.Decode.wp_proof_dec (EtcdGrove.base64.Encoding.decodeQuantum.wp_proof_dec)',
             '        EtcdGrove.base64.assemble32.wp_proof_val EtcdGrove.base64.assemble64.wp_proof_val',
             '        _root_.Perennial.internal.byteorder.wp_BEPutUint32 _root_.Perennial.internal.byteorder.wp_BEPutUint64))',
-            '    eRS { encS with padChar\' := W32 (-1) } hS.1 rfl (by rw [hS.1]; exact hS.2.2.1) hS.2.2.2) $$ HRawStdEncoding HeRS'],
+            '    eRS { encS with padChar\' := W32 (-1) } hS.1 rfl (by rw [hS.1]; exact hS.2.2.1) hS.2.2.2) $$ HRawStdEncoding HeRS Hd2'],
 )
 
 # (prove-authcrypto, 2026-11-21) bcrypt's variables translated (until then `opaqueInitsOk`):
@@ -2097,6 +2126,7 @@ which stores in `mutationDetectionEnabled` whether `KUBE_CACHE_MUTATION_DETECTOR
     alloc_types={'setInformerMetricsProviderOnce': '_root_.Perennial.sync.Once',
                  'globalInformerMetricsProvider': 'GoInterface', 'mutationDetectionEnabled': 'Bool'},
     imports=['Proof.os.GetenvLinked', 'Proof.os.PkgInit', 'Proof.strconv.ParseBool'],
+    vars=['[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]'],
     # (k8s-inits-2, 2026-11-24, #32) the translated `init` (`mutation_detector.go:35`), until then
     # `initFuncsOk` (a translated `init` in chunks kept its axiom)
     after={'init.«0»': _GETENV_PARSEBOOL},
@@ -2190,7 +2220,7 @@ over Perennial's translation since 2026-11-20).''',
     imports=['Perennial.Proof.context.NewErrorString', 'Perennial.Proof.errors.NewVar', 'Perennial.Proof.sync.atomic.Link',
              'Proof.google_golang_org.grpc.grpclog.SetLoggerV2', 'Proof.os.GetenvLinked', 'Proof.os.PkgInit',
              'Proof.strconv.ParseBool'],
-    vars=['[reg : EtcdGrove.k8s.CompactorRegistry]'],
+    vars=['[reg : EtcdGrove.k8s.CompactorRegistry]', '[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]'],
     table_vars=['[reg : EtcdGrove.k8s.CompactorRegistry]'],
     finish=['ipersist HdefaultWatcherMaxLimit'] + FIN_PRE[:6] +
         ['imodintro', 'unfold EtcdGrove.k8s.registryFact', 'iframe Hreg', 'iexact HdefaultWatcherMaxLimit'],
@@ -2516,8 +2546,13 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
                               'wp_apply wp_string_to_bytes go!"authRevision" as %sar ⟨Hsar, -⟩', 'try wp_auto',
                               'wp_apply wp_string_to_bytes go!"term" as %sterm ⟨Hsterm, -⟩', 'try wp_auto',
                               'wp_apply wp_string_to_bytes go!"confState" as %sconf ⟨Hsconf, -⟩', 'try wp_auto']
-                             + [l for n in ['clusterVersion', 'downgrade', 'storageVersion']
-                                for l in (f'wp_apply wp_string_to_bytes go!"{n}" as %_ ⟨-, -⟩', 'try wp_auto')]
+                             # (recover-b5 B10, 2026-12-04) the cluster version's and the downgrade record's
+                             # key names, in the fact (`ClusterVersionFromBackend`, `DowngradeInfoFromBackend`)
+                             + ['wp_apply wp_string_to_bytes go!"clusterVersion" as %scv ⟨Hscv, -⟩', 'try wp_auto',
+                                'wp_apply wp_string_to_bytes go!"downgrade" as %sdg ⟨Hsdg, -⟩', 'try wp_auto']
+                             # (b1-schema, 2026-12-04) the storage version's key name, in the fact
+                             + ['wp_apply wp_string_to_bytes go!"storageVersion" as %ssv ⟨Hssv, -⟩',
+                                'try wp_auto']
                              # (keepfix (c), 2026-11-28) the raft-term key's name, in the fact
                              + ['wp_apply wp_string_to_bytes go!"consistentIndexRaftTerm" as %srtk ⟨Hsrtk, -⟩',
                                 'try wp_auto']
@@ -2533,18 +2568,23 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
             '    (∃ v : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ v) ∗',
             '    globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗',
             '    (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,',
-            '      globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8)) $$ []',
+            '      globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗',
+            '    (∃ v5 : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5)) $$ []',
             '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.version}',
-            'icases Hvv with ⟨-, ⟨%v36, #Hv36⟩, -, ⟨%v37, %v38, #Hv37, #Hv38⟩⟩',
+            'icases Hvv with ⟨-, ⟨%v36, #Hv36⟩, -, ⟨%v37, %v38, #Hv37, #Hv38⟩, -⟩',
             'try wp_auto',
             'wp_func_call', 'wp_call', 'try wp_auto',
             'wp_apply (wp_map_make1 (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) '
             'github_com.Masterminds.semver.v3.Version.ty (go.GoType.SliceType schemaChange.ty)) as %msc Hmsc'] +
-            ['try wp_auto',
-             'wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %_ ⟨-, -⟩',
+            [l for i in (1, 2, 3) for l in [
+             'try wp_auto',
+             f'wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %sc{i} ⟨Hsc{i}, -⟩',
+             # (b1-schema, 2026-12-04) each value a `scSlice`, for the fact's `schemaChangesOk`
+             f'ipersist Hsc{i}',
+             f'first | ihave #Hss{i} := scSlice_single _ _ $$ Hsc{i} | ihave #Hss{i} := scSlice_empty _ $$ Hsc{i}',
              'try wp_auto',
              'wp_apply (wp_mapInsert (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) '
-             'github_com.Masterminds.semver.v3.Version.ty) $$ Hmsc as Hmsc'] * 3 + ['try wp_auto'],
+             'github_com.Masterminds.semver.v3.Version.ty) $$ Hmsc as Hmsc']] + ['try wp_auto'],
     },
     finish=['ipersist Hskey', 'ipersist Hsmeta', 'ipersist Hsci', 'ipersist Hsterm',
             'ipersist Hsen', 'ipersist Hsdis', 'ipersist Hsauth', 'ipersist Hsausers', 'ipersist Hsaroles',
@@ -2559,8 +2599,17 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
             # (prove-ps2-v3alarm, 2026-11-24) the alarm store's bucket
             'ipersist Hsalarm', 'ipersist HAlarm',
             # (keepfix (c), 2026-11-28) the raft-term key's name
-            'ipersist Hsrtk', 'ipersist HMetaConsistentIndexRaftTermName'] + FIN_PRE[:6] + ['imodintro',
-            'unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName',
+            'ipersist Hsrtk', 'ipersist HMetaConsistentIndexRaftTermName',
+            # (b1-schema, 2026-12-04) the storage version's key name and `schemaChanges`
+            'ipersist Hssv', 'ipersist HMetaStorageVersionName', 'ipersist HschemaChanges', 'ipersist Hmsc',
+            'ihave #HSC : iprop(∃ (msc : Loc) (m : GMap github_com.Masterminds.semver.v3.Version GoSlice),',
+            '    globalAddr schemaChanges ↦□ msc ∗ msc ↦$□ m ∗ (schemaChangesOk m : IProp GF)) $$ []',
+            '· iexists _, _; iframe HschemaChanges Hmsc; iapply schemaChangesOk_three; iframe Hss1 Hss2 Hss3',
+            # (recover-b5 B10, 2026-12-04) the cluster version's and the downgrade record's key names
+            'ipersist Hscv', 'ipersist HClusterClusterVersionKeyName', 'ipersist Hsdg',
+            'ipersist HClusterDowngradeKeyName']
+           + FIN_PRE[:6] + ['imodintro',
+            'unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes',
             'iframe #', 'repeat (first | (isplitl []; · (ipureintro; rfl)) | (ipureintro; rfl))'],
 )
 
@@ -3435,6 +3484,8 @@ WatchableKV = (*watchableStore)(nil)`) are translated too (until then the trust-
             [f'ipersist H{x}' for x in list(_mv_custom)] + [f'ipersist H{x}' for x, _ in _MV_METRICS] +
             # (prove-ps2-metrics, 2026-11-22) `ReportEventReceived`'s counter, in the fact's last conjunct
             ['ipersist HtotalEventsCounter'] +
+            # (the late-reader stage, 2026-12-05) `hashByRev`'s histogram, in the fact's last conjunct
+            ['ipersist HhashRevSec'] +
             ['ipersist HdefaultCompactionBatchLimit', 'ipersist HdefaultCompactionSleepInterval'] +
             ['ipersist HchanBufLen', 'ipersist HmaxWatchersPerSync', 'ipersist HwatchResyncPeriod',
              'ipersist HwatchBatchMaxRevs', 'ipersist HrestoreChunkKeys',
@@ -4325,7 +4376,10 @@ _GMEM_POOL = ('(EtcdGrove.grpc.mem.NewBinaryTieredBufferPool.wp_proof (hG := hG)
               '          EtcdGrove.grpc.internal.mem.NopBufferPool__Put.wp_proof)))')
 SPECIAL[_GMEM] = dict(
     doc='''Its fact (`memInit`, `cache/v3/Base.lean`; grpc-mem, 2026-12-03, `True` until then): `bufferObjectPool`
-is a `sync.Pool` of owned `*buffer`s, whose `New` (`new(buffer)`) needs nothing. Its initializer allocates
+is a `sync.Pool` of owned `*buffer`s, whose `New` (`new(buffer)`) needs nothing; and (#81 K-a1, 2026-12-04)
+`defaultBufferPool` holds the default pool for good (`isPoolUpTo` at `fallbackMax`: the cell persisted after
+`init`'s store; its only other writer, the closure stored in the write-only hook `internal.SetDefaultBufferPool`,
+no proof can call). Its initializer allocates
 `defaultBufferPoolSizeExponents`, `defaultBufferPool` and `bufferObjectPool`, initializes its imports, runs
 the translated initializers of the first and the third (grpc-mem, 2026-11-26: a slice literal of the exponents
 `8, 12, 14, 15, 20`; a `sync.Pool` literal of a function literal) and its translated `init` function
@@ -4357,11 +4411,12 @@ and stores a closure in `internal.SetDefaultBufferPool`, through `internal`'s in
              'Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__Put',
              'Proof.google_golang_org.grpc.internal.mem.BinaryTieredBufferPool__poolForPut',
              'Proof.google_golang_org.grpc.internal.mem.NopBufferPool__Get',
-             'Proof.google_golang_org.grpc.internal.mem.NopBufferPool__Put', 'Perennial.Proof.slices.Link'],
+             'Proof.google_golang_org.grpc.internal.mem.NopBufferPool__Put', 'Perennial.Proof.slices.Link',
+             'Proof.google_golang_org.grpc.mem.BufDefs'],
     after={'init.«0»': ['try wp_auto',
                         f'wp_apply {_GMEM_POOL} _ [W8 8, W8 12, W8 14, W8 15, W8 20] EtcdGrove.grpc.internal.mem.fallbackMax'
                         ' (by decide) (by decide) (Or.inr ⟨Int.le_refl _,'
-                        ' EtcdGrove.grpc.internal.mem.SimpleBufferPool__Get.wp_proof⟩) $$ [SExp] as %lpool -',
+                        ' EtcdGrove.grpc.internal.mem.SimpleBufferPool__Get.wp_proof⟩) $$ [SExp] as %lpool #Hdpool',
                         '· iframe SExp; try iexact {Hd:google_golang_org.grpc.internal.mem}',
                         'try wp_auto'] + hook_fact_steps() + hook_store_steps(['SetDefaultBufferPool'])},
     # (grpc-mem, 2026-12-03) the fact: `bufferObjectPool`'s `isPool`, its `New` returning an owned `*buffer`
@@ -4380,8 +4435,15 @@ and stores a closure in `internal.SetDefaultBufferPool`, through `internal`'s in
             '    iexists _, _',
             '    iframe',
             '    ipureintro; rfl',
-            '  · ipureintro; rfl'] + FIN_PRE[:6] + ['try imodintro', 'unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.memInit',
-                                                 'iexists _', 'iframe Hbop', 'ipureintro', 'intro h; cases h'],
+            '  · ipureintro; rfl',
+            # (#81 K-a1, 2026-12-04) `defaultBufferPool` holds the default pool for good
+            'ipersist HdefaultBufferPool'] + FIN_PRE[:6] + [
+            'try imodintro', 'unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.memInit',
+            'isplitl []',
+            '· iexists _', '  iframe Hbop', '  ipureintro', '  intro h; cases h',
+            '· iexists _', '  iframe HdefaultBufferPool',
+            '  iapply (EtcdGrove.grpc.mem.isBufferPool_iff_defaultPoolOk _).1',
+            '  unfold EtcdGrove.grpc.mem.isBufferPool', '  iexact Hdpool'],
 )
 _GC = 'google_golang_org.grpc.codes'
 SPECIAL[_GC] = dict(
@@ -4550,6 +4612,7 @@ env80, 2026-12-02, #80 + binarylog (d); until then names only, its `init` the tr
     alloc_types={'grpclogLogger': 'GoInterface', 'binLogger': 'GoInterface', 'AllLogger': 'GoInterface'},
     imports=['Proof.google_golang_org.grpc.grpclog.Component', 'Proof.os.GetenvLinked', 'Proof.os.PkgInit',
              'Proof.google_golang_org.grpc.internal.binarylog.NewLoggerFromConfigStringLinked'],
+    vars=['[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]'],
     before={'grpclogLogger': logger_steps(),
             'AllLogger': ['try wp_auto',
                           'wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"*" (Or.inr rfl)) $$ [{Hd:strings}] as %lAll -',
@@ -5443,6 +5506,109 @@ _G['before'].update({
 })
 _G['imports'].append('Proof.google_golang_org.grpc.internal.status.Methods')
 
+# (#81 group C, helper c4, 2026-12-04) grpc's fact gains, read-only for good, `transportFailureCodes`' slice
+# (its literal's codes, `grpcTransportFailureCodes`), which `transportFailure` indexes, and `errTransportClosing`'s
+# `connectionError`, which `streamContextErr` returns (both translated initializers, never written after them)
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 group C, 2026-12-04)
+`transportFailureCodes` holds its literal's codes (`grpcTransportFailureCodes`) and `errTransportClosing` its
+`connectionError`, read-only for good; `resolver`'s registry is frozen''')
+assert '(#81 group C, 2026-12-04)' in _G['doc']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist HtransportFailureCodes', 'ipersist StransportFailureCodes',
+                               'ipersist HerrTransportClosing']
+_i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
+_G['before']['transportFailureCodes'] = [
+    'try wp_auto',
+    f'wp_apply (wp_slice_literal (l := {_CB}.grpcTransportFailureCodes)); isplitr; (· ipureintro; rfl); '
+    'iintro %stransportFailureCodes ⟨StransportFailureCodes, -⟩',
+    'try wp_auto']
+_G['finish'][_i:_i] = ['isplitl []',
+                       '· iexists _; iframe HtransportFailureCodes StransportFailureCodes',
+                       'isplitl []',
+                       '· iexact HerrTransportClosing']
+
+# (#81 group C, helper c4, 2026-12-04, second; approved by the grpc lead) and, read-only for good, the client
+# transport's other variables: `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame` (errors.New: the
+# cell, the `*errorString` and its `Error()`), `http2ErrConvTab` (its literal's codes, `grpcHttp2ErrConvTab`)
+# and `grpcStatusDetailsBinHeader` (a constant)
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 group C, 2026-12-04,
+second) `errStreamDone`, `errHeaderListTooLarge`, `errMalformedFrame` hold their `*errorString`s,
+`http2ErrConvTab` its literal's codes (`grpcHttp2ErrConvTab`) and `grpcStatusDetailsBinHeader` its constant,
+read-only for good; `resolver`'s registry is frozen''')
+assert '(#81 group C, 2026-12-04,\nsecond)' in _G['doc']
+_G['before']['http2ErrConvTab'] = [
+    'try wp_auto',
+    f'wp_apply (wp_slice_literal (l := {_CB}.grpcHttp2ErrConvTab)); isplitr; (· ipureintro; rfl); '
+    'iintro %shttp2ErrConvTab ⟨Shttp2ErrConvTab, -⟩',
+    'try wp_auto']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist HerrStreamDone', 'ipersist HerrHeaderListTooLarge',
+                               'ipersist HerrMalformedFrame', 'ipersist Hhttp2ErrConvTab',
+                               'ipersist Shttp2ErrConvTab', 'ipersist HgrpcStatusDetailsBinHeader']
+_i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
+_G['finish'][_i:_i] = ([l for x in ['errStreamDone', 'errHeaderListTooLarge', 'errMalformedFrame']
+                        for l in ['isplitl []', f'· iexists x{x}; iframe H{x} M{x}']] +
+                       ['isplitl []', '· iexists _; iframe Hhttp2ErrConvTab Shttp2ErrConvTab',
+                        'isplitl []', '· iexact HgrpcStatusDetailsBinHeader'])
+
+# (#81 stage A11, helper sa4, 2026-12-04; approved by the grpc lead) and, read-only for good,
+# `errIllegalHeaderWrite`'s `*status.Error` (its `status.Error` post's pure part), which `SendHeader` returns
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 stage A11, 2026-12-04)
+`errIllegalHeaderWrite` holds a non-nil `*status.Error` with a gRPC status, read-only for good;
+`resolver`'s registry is frozen''')
+assert '(#81 stage A11, 2026-12-04)' in _G['doc']
+_G['before']['errIllegalHeaderWrite'] = [
+    'try wp_auto',
+    'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rerrIllegalHeaderWrite '
+    '⟨%HneIHW, -, -, %HtyIHW, %HlIHW, -, %HgsIHW⟩',
+    '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist HerrIllegalHeaderWrite']
+_i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
+_G['finish'][_i:_i] = ['isplitl []',
+                       '· iexists _; iframe HerrIllegalHeaderWrite; ipureintro; '
+                       'exact ⟨HneIHW, HgsIHW, fun ii h => ⟨HtyIHW ii h, HlIHW ii h⟩⟩']
+
+# (#81 group C, helper c5, 2026-12-04, third; authorized by the grpc lead) and, read-only for good,
+# `http2ErrCodeNames` (its literal's names, `grpcHttp2ErrCodeNames`), which `errCodeString` indexes
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 group C, 2026-12-04,
+third) `http2ErrCodeNames` holds its literal's names (`grpcHttp2ErrCodeNames`), read-only for good;
+`resolver`'s registry is frozen''')
+assert '(#81 group C, 2026-12-04,\nthird)' in _G['doc']
+_G['before']['http2ErrCodeNames'] = [
+    'try wp_auto',
+    f'wp_apply (wp_slice_literal (l := {_CB}.grpcHttp2ErrCodeNames)); isplitr; (· ipureintro; rfl); '
+    'iintro %shttp2ErrCodeNames ⟨Shttp2ErrCodeNames, -⟩',
+    'try wp_auto']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist Hhttp2ErrCodeNames', 'ipersist Shttp2ErrCodeNames']
+_i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
+_G['finish'][_i:_i] = ['isplitl []', '· iexists _; iframe Hhttp2ErrCodeNames Shttp2ErrCodeNames']
+
+# (#81 group C, helper c7, 2026-12-04, fourth; approved by the grpc lead; ledger) and, read-only for good,
+# `errConnClosing`'s `*errorString` (with its message field, which tells it apart from a fresh `errors.New`) and
+# `ErrClientConnClosing`'s `*status.Error` (its `status.Error` post's pure part), which `exitIdleMode` and
+# `onCallBegin` return
+_G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 group C, 2026-12-04,
+fourth) `errConnClosing` holds its `*errorString` (with its message) and `ErrClientConnClosing` a non-nil
+`*status.Error` with a gRPC status, read-only for good; `resolver`'s registry is frozen''')
+assert '(#81 group C, 2026-12-04,\nfourth)' in _G['doc']
+_G['before']['errConnClosing'] = [
+    'try wp_auto',
+    'wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrConnClosing ⟨#FerrConnClosing, #MerrConnClosing⟩']
+_G['before']['ErrClientConnClosing'] = [
+    'try wp_auto',
+    'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrClientConnClosing '
+    '⟨%HneCCC, -, -, %HtyCCC, %HlCCC, -, %HgsCCC⟩',
+    '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)']
+_j = _G['finish'].index('ipersist HEnableTracing')
+_G['finish'][_j + 1:_j + 1] = ['ipersist HerrConnClosing', 'ipersist HErrClientConnClosing']
+_i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
+_G['finish'][_i:_i] = ['isplitl []', '· iexists xerrConnClosing; iframe HerrConnClosing FerrConnClosing',
+                       'isplitl []',
+                       '· iexists _; iframe HErrClientConnClosing; ipureintro; '
+                       'exact ⟨HneCCC, HgsCCC, fun ii h => ⟨HtyCCC ii h, HlCCC ii h⟩⟩']
+
 _GIC = SPECIAL['google_golang_org.grpc.internal']
 _GIC['alloc_types'].update({'KeepaliveMinPingTime': 'w64', 'KeepaliveMinServerPingTime': 'w64',
                             'GRPCResolverSchemeExtraMetadata': 'GoString', 'UserSetDefaultScheme': 'Bool',
@@ -6083,11 +6249,12 @@ def rand_fips_fix(p, txt):
 # where the process's environment does not set `GRPC_BINARY_LOG_FILTER` (`init` reads it: the empty value
 # configures no binary logger); a generated file whose package's closure holds binarylog: its
 # initialization theorems (`wp_initialize'`, `_lb`, `_res`) take that condition, over the process's
-# environment (`goEnv`, its machine's `state.env`), as the explicit hypothesis `hbinlog` (after `hfips`
-# when both are taken) and pass it on, as `rand_fips_fix` does `hfips`. The statements' premise
-# `σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""` gives it, through the adequacy theorems' `goose_env = σ.env`.
+# environment (`Fs.fsEnv`, its machine's `OsState.env`, the Linux extension's since #80), as the explicit
+# hypothesis `hbinlog` (after `hfips` when both are taken) and pass it on, as `rand_fips_fix` does `hfips`. The
+# statements' premise on the machine's initial `(extLocal Fs.fsExt σ.world).env` gives it, through the
+# extension's start resources.
 BINLOG_PKG = 'google_golang_org.grpc.internal.binarylog'
-BINLOG_COND = 'goEnv (GF := GF) go!"GRPC_BINARY_LOG_FILTER" = go!""'
+BINLOG_COND = 'Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!""'
 BINLOG_THMS = []  # hand-written `wp_initialize'`s taking `hbinlog`
 
 
@@ -6796,8 +6963,13 @@ def gen_table(p, path):
     L += ['',
           '/-- `get_is_pkg_init` for the program: a package\'s entry in `pkgInitTable`. -/',
           'def getIsPkgInit (s : GoString) : IProp GF :=',
-          '  ((pkgInitTable (GF := GF)).lookup s).getD iprop(True)', '',
-          f'theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.{p} (getIsPkgInit (GF := GF)) := by']
+          '  ((pkgInitTable (GF := GF)).lookup s).getD iprop(True)', '']
+    # (#81 K-a1, 2026-12-04) each entry's `rfl` is a lookup in the table, so the proof is quadratic in
+    # its size: k8s/all's 280 packages pass the default heartbeats, k8s/dist's 289 (since
+    # `encoding/proto` imports `protoadapt`) did not
+    if len(order) > 250:
+        L.append('set_option maxHeartbeats 1000000 in')
+    L += [f'theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.{p} (getIsPkgInit (GF := GF)) := by']
     names = {q: f'h{i}' for i, q in enumerate(order)}
     for q in order:
         deps = pkginfo_imports(q)

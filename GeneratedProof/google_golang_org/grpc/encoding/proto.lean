@@ -2,7 +2,11 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.google_golang_org.grpc.encoding
+public import GeneratedProof.google_golang_org.grpc.mem
+public import GeneratedProof.google_golang_org.protobuf.proto
+public import GeneratedProof.google_golang_org.protobuf.protoadapt
 public import Perennial.Golang.Theory
 public import Code.google_golang_org.grpc.encoding.proto
 

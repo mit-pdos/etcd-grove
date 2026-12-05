@@ -239,25 +239,6 @@ theorem swift.nl_epoch_agree (γ : sp.Names) (γv γe γo : GName) (sn : swift.S
   subst Heq Heq2
   rfl
 
-/-- The hash logs with a weaker leader flag (`hlogOk`'s leader clause is an implication). Round
-N1 used it at the new ballot; since D56 N1-a (`localOk`'s `ld` is about `cballot`),
-`handleNewLeader` keeps `ld` and does not need it. -/
-theorem swift.hlogOwn_weaken (hm : Loc) (hM : GMap w64 Loc) (ld ld' : Bool) (hd : sp.Seq)
-    (K : sp.CmdId → Prop) (Λ : w64 → w64 → List sp.CmdId → Prop) (h : ld' = true → ld = true) :
-    swift.hlogOwn hm hM ld hd K Λ ⊢ swift.hlogOwn hm hM ld' hd K Λ := by
-  unfold swift.hlogOwn
-  iintro ⟨Hm, Hents, %Hc⟩
-  iframe Hm
-  isplitl [Hents]
-  · iapply (BigSepM.bigSepM_mono_of_forall (Φ := fun k l => swift.hlogEnt ld hd K Λ k l)
-      (Ψ := fun k l => swift.hlogEnt ld' hd K Λ k l) (fun {k l} => ?_)) $$ Hents
-    unfold swift.hlogEnt
-    iintro ⟨%σ, Ho, %Hok⟩
-    iexists σ; iframe Ho; ipureintro
-    obtain ⟨h1, h2, h3, h4, h5⟩ := Hok
-    exact ⟨h1, h2, h3, fun hl => h4 (h hl), h5⟩
-  · ipureintro; exact Hc
-
 end ghost
 
 /-! ## The recovery loop's arms (in recovery) -/

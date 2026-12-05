@@ -1,0 +1,247 @@
+/-
+**The real backend's meta reader with no view** (the backend-model predicate stage, part 2, 2026-12-05;
+#85 7433628147). Lean-first (no Rocq counterpart).
+
+`bk_metaReadTxAny`: the real backend's shared read transaction (`readTx`, the `ReadTx()` of a backend
+`b`) is a `metaReadTxAny` (`InvCindexAny.lean`) for the reader's token `bkRTx` (a reader slot and the
+reader's share of the backend open), given the backend's bit of its hook values at `true` (`hvV γ true`,
+which the server holds of every backend it opens, `srvBeRO`): `RLock` takes the token and holds the
+transaction (`rtTok`), under which `UnsafeRange` of the consistent index's two keys returns no value or one
+`u64Be x` with `x ≠ 0` (the hook's values are `kbHV`'s, `hvRd_wf`), and of the `storageVersion` key any
+bytes; `RUnlock` gives the token back. As mvcc's `rt_metaWf` and the bridge's `metaReadTx` clause
+(`BackendBridge.lean`), over the hook's keys instead of the compaction keys.
+
+What `EtcdServer.StorageVersion`'s `DetectSchemaVersion(s.lg, s.be.ReadTx())` needs, so that
+`UnsafeReadConsistentIndex`'s `binary.BigEndian.Uint64` does not panic
+(`nonissues/etcd-schema-cindex-short-value-panic.md`).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindexAny
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage backend
+
+section proofs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
+
+/-- **The held shared read transaction's read of a consistent-index key** (`consistent_index` or
+`term`), with the readers' state's hook values well formed (`hvWfRv`, from the bit `hvV γ true`): no
+value, or the one value `u64Be x` (`x ≠ 0`, `kbHV`), readable under the reader's token. -/
+theorem rt_metaAny (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp)
+    (hwf : hvWfRv d.P rv) {kn : GoString}
+    (hk : kn = schema.ciKeyBytes ∨ kn = schema.termKeyBytes) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackend d.γB d.P W Pk b ∗ bF go!"readTx" b ↦□ rt ⊢
+      metaRangeAny ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩ kn
+        (mvcc.rtTok d.γB d.P b rtx rv qo) := by
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
+  unfold metaRangeAny
+  iintro %bk %key %Φ #HM #Hkey Ht HΦ
+  iunfold mvcc.rtTok at Ht
+  icases Ht with ⟨Hh, Ho⟩
+  ihave #Hbk := mvcc.meta_isBucket hID hName hSafe bk $$ [$Hsch $HM]
+  ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  iapply wp_fupd
+  wp_apply (mvcc.rtUR_held hUR d.γB d.P W Pk b rt rtx rv qo bk mvcc.metaBI key slice.nil kn []
+      DFrac.discard DFrac.discard (W64 0) (by simp) (Or.inl (by simp [rangeLimit])) hci.1)
+      $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil] as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
+  icases rtHeld_wf d.γB d.P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
+  irevert Hout
+  rw [rtRange_single d.P rv mvcc.metaBI kn (W64 0) hci.1 HrW]
+  cases hvo : vOf d.P rv mvcc.metaBI.name kn with
+  | none =>
+    dsimp only
+    iintro Hout
+    imod kvsOutRd_nil _ d.γB.db rtx ks vs $$ Hout with ⟨-, #Hv⟩
+    imodintro
+    iapply HΦ $$ %ks %vs
+    isplitr [Hh Ho]
+    · iexists (W64 0)
+      unfold metaValsA
+      rw [if_pos rfl]
+      iexact Hv
+    · iunfold mvcc.rtTok; iframe
+  | some v =>
+    have hkb : mvcc.kbHV kn v := hvWfRv_vOf hwf hci.1 (ciKeys_hk hci hk) hvo
+    obtain ⟨x, hx0, rfl⟩ := hkb hk
+    dsimp only
+    iintro Hout
+    imod kvsOutRd_single _ d.γB.db rtx ks vs kn (u64Be x) $$ Hout with ⟨%ksl, %vsl, -, -, #Hv, #Hrv1⟩
+    imodintro
+    iapply HΦ $$ %ks %vs
+    isplitr [Hh Ho]
+    · iexists x
+      unfold metaValsA
+      rw [if_neg hx0]
+      iexists vsl
+      iframe Hv
+      iintro !> Ht
+      iunfold mvcc.rtTok at Ht
+      icases Ht with ⟨Hh, Ho⟩
+      icases rtHeld_read d.γB d.P b rtx rv qo vsl (u64Be x) $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hcl⟩
+      iexists dq
+      iframe Hs
+      iintro Hs
+      icases Hcl $$ Hs with ⟨Hh, Ho⟩
+      iunfold mvcc.rtTok
+      iframe Hh Ho
+    · iunfold mvcc.rtTok; iframe
+
+/-- **The held shared read transaction's raw read of `storageVersion`** (limit 1): no value or one, any
+bytes, readable under the reader's token (`svRangeSpec`). -/
+theorem rt_svRange (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackend d.γB d.P W Pk b ∗ bF go!"readTx" b ↦□ rt ⊢
+      svRangeSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
+        (mvcc.rtTok d.γB d.P b rtx rv qo) := by
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
+  unfold svRangeSpec
+  iintro %bk %key %Φ #HM #Hkey Ht HΦ
+  iunfold mvcc.rtTok at Ht
+  icases Ht with ⟨Hh, Ho⟩
+  ihave #Hbk := mvcc.meta_isBucket hID hName hSafe bk $$ [$Hsch $HM]
+  ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  iapply wp_fupd
+  wp_apply (mvcc.rtUR_held hUR d.γB d.P W Pk b rt rtx rv qo bk mvcc.metaBI key slice.nil
+      schema.svKeyBytes [] DFrac.discard DFrac.discard (W64 1) (by simp) (Or.inl (by simp [rangeLimit]))
+      hci.1) $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil] as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
+  icases rtHeld_wf d.γB d.P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
+  irevert Hout
+  rw [rtRange_single d.P rv mvcc.metaBI schema.svKeyBytes (W64 1) hci.1 HrW]
+  cases hvo : vOf d.P rv mvcc.metaBI.name schema.svKeyBytes with
+  | none =>
+    dsimp only
+    iintro Hout
+    imod kvsOutRd_nil _ d.γB.db rtx ks vs $$ Hout with ⟨-, #Hv⟩
+    imodintro
+    iapply HΦ $$ %ks %vs
+    isplitr [Hh Ho]
+    · unfold svValsA
+      iexists []
+      iframe Hv
+      ileft
+      ipureintro; rfl
+    · iunfold mvcc.rtTok; iframe
+  | some v =>
+    dsimp only
+    iintro Hout
+    imod kvsOutRd_single _ d.γB.db rtx ks vs schema.svKeyBytes v $$ Hout
+      with ⟨%ksl, %vsl, -, -, #Hv, #Hrv1⟩
+    imodintro
+    iapply HΦ $$ %ks %vs
+    isplitr [Hh Ho]
+    · unfold svValsA
+      iexists [vsl]
+      iframe Hv
+      iright
+      iexists vsl, []
+      isplitr
+      · ipureintro; rfl
+      iintro !> Ht
+      iunfold mvcc.rtTok at Ht
+      icases Ht with ⟨Hh, Ho⟩
+      icases rtHeld_read d.γB d.P b rtx rv qo vsl v $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hcl⟩
+      iexists dq, v
+      iframe Hs
+      iintro Hs
+      icases Hcl $$ Hs with ⟨Hh, Ho⟩
+      iunfold mvcc.rtTok
+      iframe Hh Ho
+    · iunfold mvcc.rtTok; iframe
+
+/-- **The real backend's `readTx` is a meta reader with no view** (`metaReadTxAny`) for the reader's
+token `bkRT … qo` (a reader slot and a share `qo` of the backend open; the contract's `bkRTx` at
+`qo := rdOpen`, `bk_metaReadTxAnyX`), given the backend's bit of its hook values at `true`: `RLock` holds the shared read
+transaction (`rtTok`), its reads of the consistent index's keys return no value or a nonzero
+`u64Be x` (`rt_metaAny`), of `storageVersion` any bytes (`rt_svRange`), and `RUnlock` gives the token
+back. -/
+theorem bk_metaReadTxAny (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
+    (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
+    (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (b rt : Loc) (qo : Qp) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackend d.γB d.P W Pk b ∗ bF go!"readTx" b ↦□ rt ∗ hvV d.γB true ⊢
+      metaReadTxAny ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
+        (mvcc.bkRT d.γB d.P b qo) := by
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrtf, #Hhv⟩
+  iunfold metaReadTxAny
+  iintro !> %Φ' !> HL HΦ'
+  iunfold mvcc.bkRT at HL
+  icases HL with ⟨Hrd, Ho⟩
+  wp_apply (hrRL d.γB d.P W Pk b rt qo) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  icases rtHeld_fkRd d.γB d.P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
+  ihave %Hwf := hvRd_wf d.γB d.P rv $$ [$Hhv $Hfk]
+  iapply HΦ'
+  iexists (mvcc.rtTok d.γB d.P b rtx rv qo)
+  isplitl [Hh Ho]
+  · iunfold mvcc.rtTok; iframe
+  isplitr
+  · iunfold metaReaderAny
+    isplitr
+    · iintro !>
+      iapply rt_metaAny hUR hID hName hSafe d hci W Pk b rt rtx rv qo Hwf (Or.inl rfl)
+        $$ [$Hpkg $Hsch $Hb $Hrtf]
+    · iintro !>
+      iapply rt_metaAny hUR hID hName hSafe d hci W Pk b rt rtx rv qo Hwf (Or.inr rfl)
+        $$ [$Hpkg $Hsch $Hb $Hrtf]
+  isplitr
+  · iintro !>
+    iapply rt_svRange hUR hID hName hSafe d hci W Pk b rt rtx rv qo $$ [$Hpkg $Hsch $Hb $Hrtf]
+  iintro !> %Φ'' !> Ht HΦ''
+  iunfold mvcc.rtTok at Ht
+  icases Ht with ⟨Hh, Ho⟩
+  wp_apply (hrRU d.γB d.P W Pk b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
+  iapply HΦ''
+  iunfold mvcc.bkRT
+  iframe Hrd Ho
+
+/-- `bk_metaReadTxAny` at the contract's reader token `bkRTx` (the share `rdOpen`). -/
+theorem bk_metaReadTxAnyX (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
+    (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
+    (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (b rt : Loc) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackend d.γB d.P W Pk b ∗ bF go!"readTx" b ↦□ rt ∗ hvV d.γB true ⊢
+      metaReadTxAny ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
+        (mvcc.bkRTx d.γB d.P b) :=
+  bk_metaReadTxAny hrRL hrRU hUR hID hName hSafe d hci W Pk b rt rdOpen
+
+end proofs
+
+end EtcdGrove
+end Perennial

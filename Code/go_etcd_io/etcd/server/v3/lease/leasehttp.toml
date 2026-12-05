@@ -1,9 +1,14 @@
 # Types and names only (the lease-renew plan, 2026-11-01: `EtcdServer.LeaseRenew`'s forwarding to
 # the leader, `RenewHTTP` and `LeasePrefix`): bodies axiomatized; (const-inits, 2026-11-19) the
 # string constants `LeasePrefix` and `LeaseInternalPrefix` translated; (prove-errinits, 2026-11-19)
-# `applyTimeout` (`time.Second`) and `ErrLeaseHTTPTimeout` (`errors.New`) too.
-translate = ["!*", "LeasePrefix", "LeaseInternalPrefix", "applyTimeout", "ErrLeaseHTTPTimeout"]
-imports = ["!*", "errors", "time"]
+# `applyTimeout` (`time.Second`) and `ErrLeaseHTTPTimeout` (`errors.New`) too; (#85, 2026-12-04) the peer
+# handler etcd's `LeaseHandler` mounts, with its bodies: `NewHandler`, `leaseHandler.ServeHTTP` and the
+# request-size bound they use (`RenewHTTP`/`TimeToLiveHTTP` stay names only).
+translate = ["!*", "LeasePrefix", "LeaseInternalPrefix", "applyTimeout", "ErrLeaseHTTPTimeout",
+  "maxLeaseHTTPRequestSize", "NewHandler", "leaseHandler", "leaseHandler.ServeHTTP"]
+imports = ["!*", "errors", "fmt", "io", "net/http", "time", "google.golang.org/protobuf/proto",
+  "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/server/v3/lease",
+  "go.etcd.io/etcd/server/v3/lease/leasepb"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

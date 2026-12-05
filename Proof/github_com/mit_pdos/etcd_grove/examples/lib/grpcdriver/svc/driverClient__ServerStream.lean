@@ -16,6 +16,7 @@ public import Spec.google_golang_org.grpc.GenericClientStream__Recv
 public import Spec.google_golang_org.grpc.GenericClientStream__CloseSend
 public import Spec.google_golang_org.grpc.GenericClientStream__Context
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -142,23 +143,17 @@ theorem driverClient.ServerStream.wp_proof
     ihave #Hw := hw $$ [ClientStream]
     · iframe #
       iintro !> %l Hl
-      simp only [strmT, pbStringValueS]
-      iexists _
+      iapply pbStringValueS_own_intro
       iexact Hl
     -- the request, then the end of the up queue
     iunfold cliStreamIs at Hcs
     icases Hcs with ⟨%ci, %Hci, #HSend, -, #HClose, -⟩
     subst Hci
     try wp_auto
-    iunfold stringValueSend at Hinp
-    iunfold stringValueSendB at Hinp
-    icases Hinp with ⟨%sv, Hsv, %Hsvp⟩
-    have hwl : (strmT (GF := GF)).wireLen v < grpcMsgMax := stringValueWireLen_lt Hsvp.2.2
-    ihave Hinp : iprop((strmT (GF := GF)).send inp v) $$ [Hsv]
-    · simp only [strmT, pbStringValueS, stringValueSend, stringValueSendB]
-      iexists sv
-      iframe
-      ipureintro; exact Hsvp
+    ihave Hinp : iprop((strmT (GF := GF)).send inp v) $$ [Hinp]
+    · iapply pbStringValueS_send_intro
+      iexact Hinp
+    icases pbStringValueS_send_wire inp v $$ Hinp with ⟨Hinp, %hwl⟩
     have hty : msgAny (strmT (GF := GF)).ty inp =
         interface.mkOk (go.GoType.PointerType Msg.ty) #inp := rfl
     rw [← hty]

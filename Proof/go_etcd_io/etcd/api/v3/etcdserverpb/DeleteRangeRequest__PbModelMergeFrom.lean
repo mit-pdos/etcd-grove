@@ -77,6 +77,7 @@ theorem DeleteRangeRequest.PbModelMergeFrom.wp_proof :
                   wp_auto
                   wp_apply wp_slice_append $$ [$Hsl1 $Hslc1 $HS1] as %d1 ⟨HB1', -, -⟩
                   iclear HB1
+                  ihave HB1' := bytesNilOwn_of_ne (GF := GF) _ _ (show ([] : List w8) ++ f1 ≠ [] by rw [List.nil_append]; intro h; subst h; simp at HSl1; word) $$ HB1'
                   try wp_auto))
   all_goals wp_if_destruct
   all_goals (try (wp_apply (wp_slice_literal_nonnull (V := w8) [])
@@ -86,6 +87,7 @@ theorem DeleteRangeRequest.PbModelMergeFrom.wp_proof :
                   wp_auto
                   wp_apply wp_slice_append $$ [$Hsl2 $Hslc2 $HS2] as %d2 ⟨HB2', -, -⟩
                   iclear HB2
+                  ihave HB2' := bytesNilOwn_of_ne (GF := GF) _ _ (show ([] : List w8) ++ f2 ≠ [] by rw [List.nil_append]; intro h; subst h; simp at HSl2; word) $$ HB2'
                   try wp_auto))
   all_goals wp_if_destruct
   -- the unknown fields

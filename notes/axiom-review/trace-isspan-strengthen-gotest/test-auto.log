@@ -1,0 +1,6 @@
+=== RUN   TestAutoSDK
+    auto_test.go:13: auto/sdk bg: *sdk.span ok
+    auto_test.go:15: auto/sdk remote: *sdk.span ok
+--- PASS: TestAutoSDK (0.04s)
+PASS
+ok  	r23spantest	1.079s

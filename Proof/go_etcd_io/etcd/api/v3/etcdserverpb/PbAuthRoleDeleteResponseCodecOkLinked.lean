@@ -23,6 +23,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse__
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -80,11 +81,20 @@ theorem pbAuthRoleDeleteRespC_ownedOk_linked : PbOwnedOk (pbAuthRoleDeleteRespC 
     AuthRoleDeleteResponse.PbModelIsInit.wp_proof AuthRoleDeleteResponse.PbModelIsNil.wp_proof AuthRoleDeleteResponse.wp_PbModelUnmarshal
     AuthRoleDeleteResponse.PbModelReset.wp_proof
 
+/-- **`pbAuthRoleDeleteRespC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbAuthRoleDeleteRespC_marshalFailOk_linked :
+    PbMarshalFailOk (pbAuthRoleDeleteRespC (GF := GF)) pbAuthRoleDeleteRespO :=
+  pbMarshalFailOk_of_total _ _ pbAuthRoleDeleteRespC_codecOk_linked
+    pbAuthRoleDeleteRespC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthRoleDeleteRespC_codecOk_linked
 #print axioms pbAuthRoleDeleteRespC_ownedOk_linked
+#print axioms pbAuthRoleDeleteRespC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

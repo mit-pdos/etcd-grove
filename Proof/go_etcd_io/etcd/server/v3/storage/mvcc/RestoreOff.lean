@@ -73,7 +73,7 @@ abbrev mvcc.watchableStore.Restore.specOff : Prop :=
       mvcc.storeCloser st (γ.st.withPhys p') ∗
       mvcc.writerFrag (γ.st.withPhys p') ∗ mvcc.writerOwn (γ.st.withPhys p') ∗
       mvcc.hookP (γ.st.withPhys p') P' ∗
-      ([∗list] _x ∈ List.replicate (mvcc.nReaders - 1) (), mvcc.storeRT γ.st) ∗
+      ([∗list] _x ∈ List.replicate (mvcc.nReaders - 1) (), mvcc.storeOpen γ.st) ∗
       mvcc.storeRT (γ.st.withPhys p') ∗
       lease.leaseOwn γ.st.leases Ls (mvcc.pendItems ([[], []] ++ R) []) ∗
       mvcc.api.shareTok γ.st.api 1 ∗ Rr }}

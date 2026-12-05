@@ -65,8 +65,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantic
 /-- `l` is a prefix of slot `s`'s queue notifications (persistent). -/
 def qLb (γc : ConsNames) (s : Nat) (l : List (Option Nat)) : IProp GF :=
   monoListLbOwn (γc.qlog s) l
-def qAuth (γc : ConsNames) (s : Nat) (l : List (Option Nat)) : IProp GF :=
-  monoListAuthOwn (γc.qlog s) 1 l
 
 /-- Slot `s`'s tally of round `ρ` is frozen (persistent; its meaning: `slotGhost`). -/
 def roundDone (γc : ConsNames) (s ρ : Nat) : IProp GF := ghostMapElem γc.frz (s, ρ) .discard ()

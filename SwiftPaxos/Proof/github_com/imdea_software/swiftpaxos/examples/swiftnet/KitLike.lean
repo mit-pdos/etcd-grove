@@ -70,15 +70,6 @@ theorem methods_of (C : net.rpc.RpcCodec GF) [KitLike C] (r : GoInterface) :
     @net.rpc.RpcCodec.methods _ GF kitCodec r ⊢ @net.rpc.RpcCodec.methods _ GF C r := by
   rw [KitLike.methods_eq (C := C)]
 
-theorem enc_of (C : net.rpc.RpcCodec GF) [KitLike C] (v : GoInterface) (Ψ : List w8 → IProp GF) :
-    @net.rpc.RpcCodec.enc _ GF kitCodec v Ψ ⊢ @net.rpc.RpcCodec.enc _ GF C v Ψ := by
-  rw [KitLike.enc_eq (C := C)]
-
-theorem dec_of (C : net.rpc.RpcCodec GF) [KitLike C] (bs : List w8) (ptr : GoInterface)
-    (Ψ : Bool → IProp GF) :
-    @net.rpc.RpcCodec.dec _ GF kitCodec bs ptr Ψ ⊢ @net.rpc.RpcCodec.dec _ GF C bs ptr Ψ := by
-  rw [KitLike.dec_eq (C := C)]
-
 /-- The generated codec's encoding is `C`'s. -/
 theorem enc_sw (C : net.rpc.RpcCodec GF) [KitLike C] (v : GoInterface) (Ψ : List w8 → IProp GF) :
     swiftCodec.enc v Ψ ⊢ @net.rpc.RpcCodec.enc _ GF C v Ψ := by

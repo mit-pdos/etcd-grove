@@ -34,8 +34,10 @@ On a machine of at most `2 ^ 30` threads (`ThreadBoundLe GF (2 ^ 30)`, an instan
 body, so a hypothesis `wp_Serve : grpc.Server.Serve.spec` keeps its form and a caller supplies the
 instance from its own bound): `Serve` adds to two `sync.WaitGroup`s, `serveWG` once per accepted
 connection and `handlersWG` once per stream (`models/grpc/server.go`), whose counters stay below
-`threadBound GF + 2` and `2 * threadBound GF`, and `WaitGroup.Add` needs the new counter below `2 ^ 31`:
-with no bound both overflow (review r14; `notes/specs-only/ledger.md`, 2026-12-03). -/
+`threadBound GF + 2` and `2 * threadBound GF` (F4, 2026-12-04: each `handlersWG` unit is backed by
+the handler goroutine's top-level token, which the run contracts leave out of what they give a run,
+`threadTokBelowTop`), and `WaitGroup.Add` needs the new counter below `2 ^ 31`: with no bound both
+overflow (review r14; `notes/specs-only/ledger.md`, 2026-12-03 and 2026-12-04). -/
 abbrev grpc.Server.Serve.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 30)] (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF),
   {{ grpcServeTok (GF := GF) gs lis a Svc }}

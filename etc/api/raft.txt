@@ -12,11 +12,17 @@ exempt (^|/)(Link|MainLinked|Results|Adequacy\w*)\.lean$
 # (#37 S3d, 2026-12-03) `proto.MarshalBootConfChange`'s linked theorem for the examples (a linking module
 # of its own, applying the proof to raftpb `ConfChange`'s methods' proofs: raft's `Link` does not link it)
 exempt (^|/)google_golang_org/protobuf/proto/MarshalBootConfChangeLinked\.lean$
+# (#37 crash line, 2026-12-04) `proto.CloneWalCs`/`proto.SizeSnapshot` linked for `recoverSnapshot` (a linking
+# module of its own, applying the proofs to raftpb `ConfState`/`Snapshot`'s methods' proofs: raft's `Link` does not link them)
+exempt (^|/)google_golang_org/protobuf/proto/ProtoWalSnapLinked\.lean$
 # (#37 S5, 2026-12-03) `raftpb.HardState`'s `PbCodecOk`, closed (a linking module applying `pbHsC_codecOk` to the
 # HardState methods' proofs by hand, outside the WAL `Link`'s section: raft's `Link` does not link them), and the
 # server's `NewStorage` contract, which passes raft's closed `pbEntryC_codecOk_linked` to the WAL's laws
 exempt (^|/)go_etcd_io/etcd/server/v3/storage/wal/RaftModel/PbHardStateCodecOkLinked\.lean$
 exempt (^|/)go_etcd_io/etcd/server/v3/etcdserver/RnNewStorageLinked\.lean$
+# (B1 bridge, 2026-12-04) the restart's WAL callees at the server's model, which pass the same closed
+# `pbEntryC_codecOk_linked` to the WAL's laws (`walSrvPb_laws`)
+exempt (^|/)go_etcd_io/etcd/server/v3/etcdserver/OpenWalLinked\.lean$
 # the Go package's module path: a spec's name is the file's path below it (`__` as `.`)
 root go_etcd_io.raft.v3
 

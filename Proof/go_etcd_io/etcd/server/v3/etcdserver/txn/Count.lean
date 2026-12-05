@@ -49,7 +49,7 @@ theorem txn.Count.wp_proof
     simp [txn.countOp, txn.rangeOpOf, OpFull.effSortOrder]
   wp_apply (hRange ctx cd false lg kv γ «$a3_ptr» _ false ot te Q)
       $$ [$Hkv $Hrd $Hreq $Hctx $Hct $Hto $Hau]
-    as %resp %tr %err ⟨Hrd, %Htr, -, -, %σ, HQ, %Hreachσ, #Hres, -, -⟩
+    as %resp %tr %err ⟨Hrd, %Htr, -, -, %σ, HQ, %Hreachσ, #Hres, -, -, -⟩
   · isplitr
     · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
     isplitr
