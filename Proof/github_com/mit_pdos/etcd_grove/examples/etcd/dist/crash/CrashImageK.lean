@@ -4,10 +4,9 @@
 
 Draft texts (defs tier, nothing here is used yet) of design (d), and the four checks of §R1:
 
-* `srvCrashRowsK`, `walImgRow`, `bkNameF`, `bkImgRow`: the image's durable rows in crash-surviving form;
-* `srvCrashImageAtK`/`srvCrashImageK`/`memberRestartK`: `srvCrashImageAt`/`srvCrashImage`/`memberRestart` over them;
+* `memberRestartK`: `memberRestart` over `srvCrashImageK` (the keep-form rows `walImgRow`, `bkImgRow`,
+  `srvCrashImageAtK`, `srvFilesLent`, ... are etcdserver's, `InvCrashImage.lean`, since 2026-12-05);
 * `srvKBW`, `bkOpenRow`, `srvKeepRF`: the slot's `.restart false o` contents (witness-free);
-* `srvFilesLent`: the files lent to the restart crash contract.
 * checks c1 (`imageRestAt_putRT`, `imageOk_putRT`, `metaTermOf_putRT`, `v3ConfStateIs_putRT`), c2
   (`walFilesFactsC_restartHist`), c3 (`srvKeepN_*` disjointness). c4 is a negative answer, in the note.
 -/
@@ -126,61 +125,8 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- t7's `srvCrashRows` (`etcd-crash-t7k` `InvRestart.lean:163`) with the snapshot directory's inode `J` named
-(the backend row's directory). -/
-def srvCrashRowsK (dd : GoString) (a : WalA GF) (J : Fs.Ino) : IProp GF :=
-  letI := a.ext; letI := a.semOk; letI := a.has
-  iprop(WalFs.walCrashTok (W := a.W) ∗
-    ∃ jd : Fs.Ino, ⌜(dd, jd) ∈ a.R ∧ (a.r, a.jr) ∈ a.R ∧ a.r ≠ dd ∧ IsUnder a.r a.dir⌝ ∗
-      osSpineDur jd [go!"member", go!"snap"] J)
-
-/-- **The WAL row of an image in keep form**: the files as the crash contract takes them (`walFilesRT`: nothing
-purged, maybe torn) at `Hs` or at the history `RecordSnapshotDrop` leaves (`walRestartHist Hs`, read-equivalent,
-c2), the area's share (`walAreaHeld`), and the area's crash rows. -/
-def walImgRow (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (a : WalA GF) (J : Fs.Ino) :
-    IProp GF :=
-  iprop((∃ (cid : w64) (Hc : WalHist), ⌜a.dir = srvWalDirOf dd ∧ (Hc = Hs ∨ Hc = walRestartHist Hs)⌝ ∗
-      walFilesRT a id cid σ Hc) ∗
-    (∃ qp, walAreaHeld a qp) ∗ srvCrashRowsK dd a J)
-
-/-- The name `db` of the snapshot directory `J` naming the backend file `i0` across a crash (`srvDbName`'s rows,
-witness-free). -/
-def bkNameF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 : Fs.Ino) : IProp GF :=
-  iprop(osSharedInv R ∗
-    ∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own 1) h ∗ nameCrash h J go!"db" (durNamed i0))
-
-/-- **The backend row of an image in keep form** (T10's closed keep without the payload): the settled durable file
-(`fileHoldsMDurC`, what a crash leaves, `fileHoldsMDur_crashC`, and what the crash-mode open takes) and its name. -/
-def bkImgRow (R : Roots) (J i0 : Fs.Ino) (D : Data) : IProp GF :=
-  iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC i0 D) ∗ onFs (bkNameF R J i0))
-
-/-- **`srvCrashImageAt` in keep form**: its rows, the files row (`srvFilesCH`) replaced by `walImgRow` and
-`bkImgRow`. -/
-def srvCrashImageAtK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
-    (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
-    (M : GMap Loc MemStorNamesRec) : IProp GF :=
-  iprop(nodeVacant γ.cl id ∗ raftState γ.cl id S ∗
-    ⌜ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρ.rd.raft A ∗
-    ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
-      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
-      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A)⌝ ∗
-    (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
-    (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
-    confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m ∗
-    wal.crashImageR γ.cl S σ ∗
-    (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
-    (∃ (Hs : WalHist) (a : WalA GF) (J i0 : Fs.Ino),
-      walImgRow dd id σ Hs a J ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs ∗ bkImgRow a.R J i0 D) ∗
-    (∃ (γd γm : GName) (c : Nat),
-      ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗
-      snapDirKeep (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
-        (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
-      monoNatAuthOwn γm 1 c))
-
-def srvCrashImageK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) : IProp GF :=
-  iprop(∃ (S : RaftState) (σ : StorContents) (i : w64) (A : List EntryModel)
-      (D : backend.Data) (m : Membership) (M : GMap Loc MemStorNamesRec),
-    srvCrashImageAtK γ ρ id dd S σ i A D m M)
+-- `srvCrashRowsK`, `walImgRow`, `bkNameF`, `bkImgRow`, `srvCrashImageAtK`, `srvCrashImageK`: moved to etcdserver's
+-- `InvCrashImage.lean` (2026-12-05, the one-spec plan), with `bkRenNameF` (check c4's fix) and `srvFilesLent`.
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
@@ -243,14 +189,6 @@ def srvKeepRF (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : S
       (∃ h : WalH GF, ⌜h.toWalA = a⌝ ∗ walHistH h (walRestartHist Hs) true ∗ srvCrashRowsK dd a J)) ∗
     walDanglingValid γ.cl (γ.snapLoc id) Hs ∗
     (if o then bkOpenRow γ ρo γm γf a.R J i0 else bkImgRow a.R J i0 Dn ∗ srvKBW γ ρo γm γf Dn Dn))
-
-/-- **The files lent to the restart crash contract** (§3.3): at every mask `E` containing the slot's name `Nk`,
-the rows `Rows o` (`o`: the backend opened) can be taken, and are put back in the same atomic step, the backend
-never closing again (`o → o'`). In use, `Nk = srvKeepN` and `Rows = srvKeepRF …` (the slot's invariant, opened
-with `notCrashed`); the graceful instance is exclusive ownership under a fresh invariant. -/
-def srvFilesLent (Nk : Namespace) (Rows : Bool → IProp GF) : IProp GF :=
-  iprop(□ ∀ E : CoPset, ⌜(↑Nk : CoPset) ⊆ E⌝ -∗ |={E, E \ ↑Nk}=> ∃ o : Bool, Rows o ∗
-    ∀ o' : Bool, ⌜o = true → o' = true⌝ -∗ Rows o' ={E \ ↑Nk, E}=∗ True)
 
 end slot
 
