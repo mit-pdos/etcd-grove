@@ -8,6 +8,48 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-05: `srvPeerServeOk` lacks the `/version` route's server facts `etcdhttp.verSrvOk`, which no started-member predicate carries (#85, helper h36; pre-approved "when derivable", coordinator-E #85 7431467374)
+
+- **Spec.** `srvPeerServeOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/PeerServeOk.lean`, in the precondition of the
+  interim trusted `axiom etcd_dist.NewPeerHandler_dist.wp_proof`), and the definitions that carry its new conjunct from
+  `NewServer` to the `memberUp*_req` lemmas: `clusterVersionOk` (`etcdserver/InvStart.lean`), `etcdstart.memberUpL`,
+  `etcdstart.memberUpLK`, `etcdstart.memberUpOnL` (`examples/etcd/dist/MemberLessor.lean`); proved statements restated
+  with them: `memberUpOnL_eq` (by `rfl`), `memberUpOnL_intro` (`etcdstart/Start.lean`), `srvPeerServeOk_intro`. No
+  SpecPlan counterpart.
+- **Defect.** `NewPeerHandler_dist`'s precondition asks too little of its caller (S2's open item): the `/version` route's
+  handler needs `etcdhttp.verSrvOk s` (`∃ cl, srvClusterAddr s ↦□ cl ∗ clusterVersionMono cl`), which S2 could not put in
+  `srvPeerServeOk` because nothing in `memberUpL`/`memberUpLK`/`memberUpOnL` gives `clusterVersionMono cl`: it is proved
+  only inside `NewServer`'s proofs (`clusterVersionMono_ex`, `Hcvm`, from `RaftCluster.Version.spec`, `membership`'s
+  initialization and `cl ≠ nil`), where it is used to build `clusterVersionOk s` (the `ClusterVersion()` triple) and then
+  dropped.
+- **Evidence.** `NewServer.lean` (`ihave #Hcvm := clusterVersionMono_ex …`, used only for `clusterVersionOk`),
+  `NewServerR.lean` (the same); `clusterVersionOk s` is a conjunct of `isServerBuilt`/`isServerBuiltOn`/`srvBuiltRC`
+  (`"#Hcv"`), so it reaches the `Start` wrappers in `memberBuiltL`/`memberBuiltLK`/`memberBuiltOnL`.
+- **Change (before → after).**
+  * `clusterVersionOk s`: `∃ cl, srvClusterAddr s ↦□ cl ∗ □ (∀ h, {{rcVerTok cl h}} s.ClusterVersion() {{…}})` →
+    `∃ cl, srvClusterAddr s ↦□ cl ∗ clusterVersionMono cl ∗ □ (∀ h, …)` (the same `cl`; the triple unchanged).
+    Its two constructors (`NewServer`'s and `NewServerR`'s proofs) frame the `Hcvm` they already have; its one
+    destructor (`EtcdServer.start`'s proof) drops it.
+  * `memberUpL`, `memberUpLK`, `memberUpOnL` (and `memberUpOnL_eq`'s right side): `… srvRunPool s E ρ.rd ∗
+    srvRevokeBuilt s E ∗ …` → `… srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗ …`; the three `Start`
+    wrappers take it out of the built server before `Start` consumes it (new law `isServerBuiltC_cv`, persistent);
+    `memberUpOnL_intro` takes it as one more premise.
+  * `srvPeerServeOk s E ρ`: one more conjunct `etcdhttp.verSrvOk s` (its module imports `etcdhttp.VersionDefs`, a defs
+    module: no tier change); `srvPeerServeOk_intro` takes `clusterVersionOk s` as one more premise (`verSrvOk` follows:
+    the same `cl`); new elimination law `srvPeerServeOk_ver : srvPeerServeOk s E ρ ⊢ etcdhttp.verSrvOk s`.
+  * Unchanged: every axiom's text, every top-level statement, `memberBuilt*`, the `NewServer*` specs' text.
+- **Axioms whose meaning changes** (through the changed definitions; found by following every definition that mentions
+  them, transitively, to the axioms' statements):
+  * `etcd_dist.NewPeerHandler_dist.wp_proof` (through `srvPeerServeOk`, in its precondition): it takes more (the
+    `/version` route's server facts) and claims the same, so it asks more of its caller and stays true; it is now closer
+    to the route's proved spec (`versionHandler.spec`'s `□ etcdhttp.verSrvOk sp`).
+  * `etcd_dist.Serve_dist.wp_proof` (through `memberUpL`/`memberUpOnL`, in its precondition only): it takes one more
+    persistent conjunct and claims the same, so it stays true (a weaker statement).
+  * `clusterVersionOk` reaches no axiom: the definitions mentioning it transitively (`isServerBuilt*`, `srvBuilt*`,
+    `memberBuilt*`, the `NewServer`/`newServer`/`BuildServer`/`build`/`Start`/`start` specs and the restart specs) are
+    statements of proved theorems only; the posts that now claim `clusterVersionMono cl` (`NewServer*`) are proved.
+- **Decision.** Pre-approved, coordinator-E #85 7431467374 ("add it to `srvPeerServeOk` when derivable": it narrows the
+  axiom with a larger premise).
 ## 2026-12-05: `NewAlarmStore.spec` does not say the schema backend's pointer is not nil, which `restore`'s `ForceCommit` loads (alarm-noax; decided)
 
 - **Spec.** `v3alarm.NewAlarmStore.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3alarm/NewAlarmStore.lean`). No
@@ -21,6 +63,91 @@ One entry per defect, newest first, in this format:
 - **Change (before → after).** Pre `… ⌜ab = interface.mkOk (*alarmBackend) #abl⌝ ∗ …` → `… ⌜ab = …⌝ ∗ ⌜abl ≠ null⌝ ∗ …`
   (a stronger precondition; its one caller, `restoreAlarms`' proof, passes `NewAlarmBackend`'s fact).
 - **Decision.** Accepted (coordinator-E, #50 7431081479).
+## 2026-12-05: `kbHV` allows an 8-byte consistent index or term of `0`, which `metaRangeAny`'s reader reads as no value (backend-model predicate stage, part 2a; decided)
+
+- **Specs.** The real backend's hook-value predicate `mvcc.kbHV` (`Proof/.../mvcc/InvStore.lean`), through `ciKeys`'
+  eighth conjunct (`Proof/.../etcdserver/CindexBackend.lean`), which the four `bootstrap` axioms' posts mention. No
+  SpecPlan counterpart.
+- **Defect.** `kbHV k v` said only that `v` is 8 bytes (`∃ x, v = u64Be x`). `metaRangeAny` returns `metaValsA Tok vs x`,
+  which reads `x = 0` as "no value" (an empty `vs`). So a stored `u64Be 0` could not be returned as the one value, and
+  the real-backend law `bk_metaReadTxAny` was unprovable.
+- **Evidence.** Go never stores `0` at either key: `unsafeUpdateConsistentIndex` (`cindex.go`) stores the index only if it
+  is above `0` and the term only if it is above `0`. `metaPutSpec` already takes `x ≠ 0`, and the hook's two puts
+  discharge it.
+- **Change (before → after).** `kbHV k v := (k = ci ∨ k = term) → ∃ x, v = u64Be x` →
+  `… → ∃ x, x ≠ W64 0 ∧ v = u64Be x`. `ciKeys`' conjunct `∀ k v, kbHV k v → P.HV k v` is weaker, so the four `bootstrap`
+  axioms' posts claim less.
+- **Decision.** Accepted (coordinator-E, #85 7433639979: "`kbHV`'s nonzero weakening … list them").
+
+## 2026-12-05: the backend's puts and the store's viewless reader say nothing of the `Key` bucket's keys or the hook's values, so `store.hashByRev` and `EtcdServer.StorageVersion` cannot be proved (backend-model predicate stage; decided, coordinator-E #85 7431846769)
+
+- **Specs.** `backend.batchTxBuffered.UnsafePut.spec`, `UnsafeSeqPut.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/backend/`);
+  `mvcc.unsafeHashByRev.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/unsafeHashByRev.lean`) through `mvcc.keyForEach`
+  (`Proof/.../mvcc/HashByRevDefs.lean`); the storage contract `isKeyBackendG`'s viewless `ReadTx` clause, `metaReadTx`
+  (`Proof/.../mvcc/InvStore.lean`); the backend's parameters `BParams` and invariant (`Model2.lean`, `InvBackend.lean`).
+  No SpecPlan counterpart for any of them.
+- **Defect.** Two facts true of Go are not in the backend model, so no reader can have them:
+  1. Every `Key`-bucket key is one `BytesToBucketKey` accepts (`bucketKeyOk`). `store.hashByRev` walks the bucket holding
+     only `s.mu`, which carries no share of mvcc's bucket view, and decodes every key (a malformed one panics). Today
+     `hashByRev.law` (`Spec/.../mvcc/Api.lean`) is a callee hypothesis, standing under `NewPeerHandler_dist`'s axiom.
+  2. The `Meta` bucket's `consistent_index`/`term` values are absent or 8 bytes. `UnsafeDetectSchemaVersion`, under
+     `StorageVersion`, decodes them with `binary.BigEndian.Uint64` on a v3.5 backend. The backend model promises readers
+     nothing of the hook's buckets (`CindexBackend.lean`), so `/version` is deferred ((2c), coordinator-E #85 7426660907).
+- **Evidence.** The only `Key`-bucket writer is mvcc's store (`UnsafeSeqPut(schema.Key, revBytes …)`,
+  `storeTxnWrite.put`/`delete`). The only writer of the hook's keys is `UnsafeUpdateConsistentIndex` (`PutUint64`,
+  `hookTM_put_ci`/`_term`). Every open the server makes is over data with `metaIs D m` (`encMeta`: none or `u64Be x`), and
+  mvcc's image's `Key` bucket is `bucketOfEnts ents` (`snap.imageOk`). #85 7429265828 (the `hashByRev` gap), #85 7425669222 (2b).
+- **Change (before → after).** The pattern of `Meta`'s compaction values (`FV`, question 4, 2026-10-29):
+  - `BParams` gains `KV : GoString → Prop := fun _ => True` (the keys of a safe-range bucket) and
+    `HV : GoString → GoString → Prop := fun _ _ => True` (a hook's own key's value). `KBReal.P` sets `KV := bucketKeyOk` and
+    `HV k v := (k = ciKeyBytes ∨ k = termKeyBytes) → ∃ x, v = u64Be x`.
+  - The invariant: `KV` holds of every safe-range key under the existing bit `fkV γ true`, which the constructor computes
+    (`fkWInit`) and mvcc proves true from its image as today. `HV` holds of every hook key's value under a second bit
+    `hvV γ true`, also computed at the constructor (`hvWInit`), which the server proves true from `metaIs` at its opens.
+    The bit is separate because mvcc's image says nothing of the hook's keys, so `mvccImage` is unchanged.
+  - `UnsafePut.spec`: the safe-range premise `(P.SB bi.name = true → … ∧ st.dl.lookup (bi.name, kb) = none)` gains
+    `∧ P.KV kb`, and the premise `(P.hk bi.name kb = true → P.HV kb vb)` is new. `UnsafeSeqPut.spec`: the safe-range
+    premise gains `∧ P.KV kb` (it already excludes hook keys). These are stronger preconditions. A caller off the `Key`
+    bucket discharges the first as it does today; a caller off the hook's keys discharges the second by `P.hk … = false`,
+    which it already has for `hkPut`. `keyPutOk` gains `bucketKeyOk k`, from the store's `revBytes` keys.
+  - `keyForEach tx es` → `keyForEach tx Tok es`: the read transaction's token `Tok` in the walk's pre and post (the real
+    `UnsafeForEach` runs only under a held reader). `unsafeHashByRev.spec` takes and returns `Tok`.
+  - (Superseded, see "Redesign" below.) `metaReadTx rt RT`'s `RLock` post gains `∃ es, ⌜∀ e ∈ es, bucketKeyOk e.1⌝ ∗
+    □ keyForEach rt Tok es`.
+  - A new law over the real backend: with `hvV γ true`, `ReadTx` gives `metaReadTxAny rt RT`, for `StorageVersion`.
+  - (As built.) The server's backend parameters `ciKeys P` gain `∀ k v, kbHV k v → P.HV k v` (`bootKB_P`: by
+    definition), from which the hook's three puts (`hookTM_put_ci`/`_term`, `hookTM_rtWriter`) discharge the new
+    premise. `isKeyBackendG_of_backendC` and the theorems above it up to `New`/`NewStore.wp_proof` and
+    `Restore.wp_api` take the proved `readTx.UnsafeForEach.spec` (a callee more, linked in `ApiResults.lean`).
+    `restoreImageM_of_openOn` takes the open's `fkWfD` (both callers had it) instead of proving it again.
+- **Redesign (2026-12-05, before landing).** `metaReadTx` sits under `isKeyBackendG`'s `⌜Cmp⌝` clause, and D22's
+  received backends do not compact (`cm = false`), so a store after a snapshot would have no walk. (The assumed backend
+  does not make the clause vacuous either: `kbCmpM none = True`; the earlier claim was wrong, #85 7432872915.) Instead:
+  - `metaReadTx` is unchanged from `lean`.
+  - `isKeyBackendG` and `isKeyBackendGR` gain a clause outside `Cmp`, before it: `ReadTx` gives `keyWalkTx rt RT`
+    (`InvStore.lean`): `RLock` from `RT` gives a token `Tok`, the walk `∃ es, ⌜∀ e ∈ es, bucketKeyOk e.1⌝ ∗
+    keyForEach rt Tok es`, and `RUnlock` back to `RT`. The real backend meets it in either mode (`rt_keyWalk`).
+  - The bridges' premise `□ (⌜Cmp⌝ -∗ fkV γ true)` becomes `fkV γ true`; the non-compacting bridges
+    (`isKeyBackendG_of_backend`, `storeBackendT_of_backend`, `storeBackend_of_backend`, Results'
+    `mvcc_backend_bridge`, `mvcc_storeBackend_of_backend`) take it too.
+- **Decision.** OK: coordinator-E, #85 7431846769, 2026-12-05, in the first form; withdrawn for the redesign
+  (#85 7432896581); OK in this form, #85 7433277688, after the repost (7433258848) and an independent `axiom`
+  review (SOUND on its four questions: no axiom produces an `isKeyBackendG` or states a bit `true`).
+
+## 2026-12-05: `treeIndex.Keep.spec` requires `c ≤ rev`, `0 ≤ rev` and `rev < len`, which `store.hashByRev` cannot give at a peer's revision (backend-model predicate stage)
+
+- **Spec.** `mvcc.treeIndex.Keep.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/treeIndex__Keep.lean`). SpecPlan:
+  `SpecPlan/Spec/.../mvcc/treeIndex__Keep.lean` (atomic, also `c ≤ rev`).
+- **Defect.** `store.hashByRev(rev)` calls `s.kvindex.Keep(rev)` at any `rev` the guards let through, and a peer's
+  negative `rev` passes both (`rev > 0 && …`), so the premises are false there; Go does nothing wrong (the walk keeps
+  per key whatever `keyIndex.keep` does, whose spec already takes any `atRev`).
+- **Evidence.** `kvstore.go:167-195`; `treeIndex__Keep.lean`'s proof uses the three premises only for the post's
+  `keepOfIs` (and `-1 ≤ c` for `crevUB_lb`).
+- **Change.** The precondition keeps `-1 ≤ c`; the post's `keepOfIs A kn.log rev` becomes conditional on
+  `c ≤ rev ∧ 0 ≤ rev ∧ rev < kn.log.length`. A caller with the old premises gets the old post (its one linked use is
+  `store.hashByRev`'s proof). SpecPlan's `c ≤ rev` should drop the same way when its spec is proved.
+- **Decision.** OK: coordinator-E, #85 7432871096, 2026-12-05.
+
 ## 2026-12-05: `alarmApplyOk` quantifies over every backend `d`, but the store's writes need the alarm bucket in `d`'s table (`d.P.has mvcc.alarmBI`) (alarm-noax; decided)
 
 - **Spec.** `alarmApplyOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapRO.lean`), the apply contract in the post of
@@ -15458,7 +15585,9 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Proposed change.** (1) `MemberIDs.specMem` takes `membership.memIdsOk mem` (every entry's `ID` is its key), which
   `bootstrapRaft` discharges from `memMap_some` (`BootParts.lean`). (2) `nopLogger` gains the three fields: it is
   reached from axioms' statements (`zapLoggerOk`), so it is trusted text: to coordinator-E.
-- **Decision.** Pending (#85 lead).
+- **Decision.** (1) Taken (#85 lead, 7432979257, 2026-12-05): `specMem` takes `memIdsOk mem`, proved
+  (`RaftCluster__MemberIDsMem.lean`, over the sort specs, as the owned `MemberIDs`), discharged at `bootstrapRaft` by
+  `bootGo.memMap_some`, linked. (2) Pending (coordinator-E).
 ## 2026-12-04: `PeerServe_dist` (and the restated `NewPeerHandler_dist`) excludes promotion (#85)
 
 - **Spec.** `etcd_dist.PeerServe_dist.spec` (axiom), and #84's restated `NewPeerHandler_dist.spec`.
@@ -16303,6 +16432,42 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   last value read (`metaReaderAny_view`, proof-internal).
 - **Decision.** OK: coordinator-E, #85 7426660907 ("DetectSchemaVersion.spec's weakening go[es] ahead"), 2026-12-04.
 
+## 2026-12-05 — `etcdhttp.newPeerHandler.spec` (draft) restated in its composed form (#85, h27; proof-internal: an unlinked draft)
+
+- **Spec** (draft, unlinked, no proof). `etcdhttp.newPeerHandler.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp/newPeerHandler.lean`), vocabulary `PeerMuxDefs.lean`. SpecPlan:
+  no counterpart. No caller yet (`NewPeerHandler_dist.wp_proof` is still an axiom).
+- **Defect.** Not dischargeable by its one client, the raft network (`notes/newpeerhandler-assembly.md`, §3):
+  (1) its route arguments were `handlerOk`s (`optHandlerOk`: a handler of every request), but the route constructors give
+  handlers of their own patterns only (`EtcdServer.HashKVHandler.spec`, `EtcdServer.DowngradeEnabledHandler.spec`:
+  `∀ pats, handlerFor … p h`); (2) its protocol premises (`peerMuxProtoOk`, `peerVersionProtoOk`, `peerPromoteProtoOk`,
+  `protoAdmits`) admitted their statuses at every request and every body, which `raftProto` does not (its `/members`
+  clause constrains every answer to `GET /members`); (3) it was generic over the server interface (`srvOk`), where the
+  only implementation is `*EtcdServer` (canonical specs per concrete type), and it had no `isPkgInit` nor the
+  `httpmuxgo121` premise the mux's axioms take.
+- **Evidence.** `raftRespOk` (`rafthttp/Stream.lean`); the constructors' posts; `mux_handlerOk_spec`, `HandleFunc_spec`.
+- **Change.** Over `sp : Loc` (`s` the `*EtcdServer` as an `etcdserver.Server`): premises `godebugHttpmuxgo121 ≠ "1"`,
+  `peerMuxAnsOk` (the mux's own `404`/`307` at Go's bodies; `peerMuxAnsOk_raft` proved), `peerMembersProtoOk`,
+  `verProtoOk` (path-narrowed; `verProtoOk_raft` proved); precondition `isPkgInit etcdhttp`, the cluster field and
+  `clusterOk` of it, `verSrvOk sp`, `rsLends Rs (srvBemuReader sp)` (the `/version` route's need), the promote route's
+  obligation `promoteRouteOk` (the route is out of #85's scope), the raft handler's `handlerOk`, and `routeOk` of each
+  `nil`-checked handler argument at its patterns. New vocabulary and lemmas in `etcdhttp/PeerAssembly.lean` (defs).
+- **Decision.** Proof-internal (an unlinked draft); recorded for the #85 lead.
+- **Addendum (2026-12-05, h34, the first proof of `newPeerHandler.wp_proof`).** Defect: the `/version` and `/members`
+  premises named the routes' own specs' footprints (`verSrvOk sp`, `verProtoOk`, `rsLends Rs (srvBemuReader sp)`;
+  `clusterOk`, `peerMembersProtoOk`), so the spec fixed how each route is met (by `versionHandler.spec`, by
+  `peerMembersHandler.ServeHTTP.spec clusterOk`) where the assembly meets `/version` by the interim axiom
+  (`verRouteOk_of_specRaft`, S6) and `/members` by the proved route at `raftProto` (`membersRouteOk`); and
+  `newPeerMembersHandler.spec`'s post (a `handlerFor` under `peerMembersProtoOk` of a generic `clusterOk`) does not
+  give the handler's fields that `membersRouteOk` needs. Evidence: `RouteAxDefs.lean`, `RouteAxCheck.lean`
+  (`verRouteOk_of_spec`, `verRouteOk_of_specRaft`), notes §6. Change (before → after): the premises
+  `peerMembersProtoOk (H.proto a)`, `verProtoOk (H.proto a)` and the precondition's `□ clusterOk (…cl)`,
+  `□ verSrvOk sp`, `rsLends Rs (srvBemuReader sp)` → the precondition's `membersRouteOk H a Rs lg cl` and
+  `verRouteOk H a Rs sp` (each route's obligation, which the assembly discharges); the spec loses its `clusterOk`
+  parameter. The other premises unchanged (`peerMuxAnsOk`, `handlerRegOk raftH`, `promoteRouteOk … cl`, the raft
+  handler's `handlerOk`, `routeOk` of the three `nil`-checked handlers). The proof runs the two constructors as
+  translated (their structs' fields are what `membersRouteOk`/`promoteRouteOk` quantify over). Decision:
+  proof-internal (the #85 lead's brief to h34).
 ## 2026-12-05 — `applierV3backend.newHeader.spec`'s post gains the header's `pbMsg` (R-W D3, F1's fix; #81 s8r2)
 
 - **Spec** (proved, `Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/applierV3backend__newHeader.lean`). Callers: the
@@ -16406,6 +16571,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** OK: coordinator-E, #85 7429684748, 2026-12-05, in this form (the pool built in the `Start` wrappers,
   not at `memberBuilt*_split`).
 
+## 2026-12-05 — `etcdhttp.promoteRouteOk` (the draft `newPeerHandler.spec`'s promote obligation) names the cluster (#85 S5, h33; proof-internal: an unlinked draft)
+
+- **Spec** (draft, unlinked). `etcdhttp.promoteRouteOk H a Rs lg si`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp/PeerAssembly.lean`), a premise of the draft
+  `etcdhttp.newPeerHandler.spec`. SpecPlan: no counterpart.
+- **Defect.** Not dischargeable by any true statement of the promote handler: it quantifies over every
+  `peerMemberPromoteHandler` value whose `lg` and `server` are the mux's, at any `cluster` field, but
+  `ServeHTTP` calls `h.cluster.ID()` first (`peer.go:129`), which panics at a `nil` interface and depends on the
+  value elsewhere. The handler `newPeerHandler` builds has `cluster: s.Cluster()` (`peer.go:97`), the server's
+  `cluster` field, which the spec's precondition already names (`srvClusterAddr sp ↦□ cl`).
+- **Evidence.** `peer.go:94-100,125-129` at the etcd pin `d60ae05`; the interim promote axiom (S5,
+  `peerMemberPromoteHandler.ServeHTTP.specRaft`) has to fix `hv.cluster'` to be true of Go.
+- **Change (before → after).** `promoteRouteOk H a Rs lg si` → `promoteRouteOk H a Rs lg si cl`, the obligation's
+  handlers also having `hv.cluster' = interface.mkOk (PointerType RaftCluster.ty) #cl`; `newPeerHandler.spec` passes
+  its `cl`; `promoteRouteOk_of_excluded` takes `cl` (proof unchanged: it ignores the handler's fields).
+- **Decision.** Proof-internal (an unlinked draft); recorded for the #85 lead.
 ## 2026-12-05 — `server.ServerStream.spec` takes the stream model's received message, not `stringValueSend` (#81 S-B for StringValue, helper s8v of grpc lead 8; decided, coordinator-E #81 7430971738)
 
 - **Spec.** `server.ServerStream.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/lib/grpcdriver/server__ServerStream.lean`),
@@ -16911,3 +17092,312 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `/shared/tmp/zeldovich-proving-3/grpc/s8r11/reach-final.txt`): only the two axioms themselves.
 - **Decision.** OK: coordinator-E, #81 7430111726 (F1's text, `WARN-FIX.md` §1), 7433908807 (F5 fixed in the same
   commit by the request's decoded view), 2026-12-05.
+## 2026-12-05 — `EtcdServer.leaseTimeToLive.spec` (trusted): the reply's and its header's unknown fields owned at their schemas (#81 R-W T2, helper s9l of grpc lead 9; decided, coordinator-E #81 7431743772)
+
+- **Spec.** The trust-boundary `EtcdServer.leaseTimeToLive.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`,
+  `axiom EtcdServer.leaseTimeToLive.wp_proof`; collections `server.txt`, `v3rpc.txt` and every collection reaching the
+  lease handlers). SpecPlan: `SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`, not
+  changed (it states no unknown fields).
+- **Defect.** Too weak for the producer of the restated reply: its success arm owns the struct cells (`resp ↦ w`,
+  `w.Header' ↦ hv`), which hold the unknown fields' slice headers, but nothing of their bytes, so the gRPC handler cannot
+  freeze the reply (`leaseTTLRespMsgU_of_lit` takes `v.unknownFields' ↦*{du} uf` with `ufWire leaseTTLRespSchema uf`; the
+  header's `hdrRoC` its `pbMsg` and `ufWire respHeaderSchema`). PRODUCERS (helper s8a) §3 T2, F4.
+- **Evidence.** The Go paths (fork `server/etcdserver/v3_server.go:637-696`): the leader returns a literal (both levels'
+  unknown fields `nil`); a follower returns the sub-message `proto.Unmarshal` decoded into a fresh
+  `LeaseInternalResponse` (`leasehttp/http.go:269-270`), whose unknown fields protobuf-go v1.36.12 appends, copied, record
+  by record, each with a minimal tag and a `ConsumeFieldValue`-accepted value, routed only when undeclared or of a wrong
+  wire type (`internal/impl/decode.go:218-230`). Review: `notes/axiom-review/leasettl-uf.md` (helper s9t2; verdict
+  survives, no attack, Go test `notes/axiom-review/leasettl-uf-gotest/`).
+- **Change (before → after).** Success arm: `(∃ hv, w.Header' ↦ hv) ∗` → `(∃ hv, w.Header' ↦ hv ∗ ∃ uh : List w8,
+  hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗ (∃ u : List w8, w.unknownFields' ↦* u ∗
+  ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗`; the rest verbatim; a docstring paragraph; the axiom file's header no longer
+  says "nothing is claimed of the response". A stronger claim (more given): `etc/tcb-baseline.txt` unchanged (same
+  name); every collection resting on the axiom now rests on the stronger text.
+- **Decision.** OK: coordinator-E, #81 7431743772, 2026-12-04 (the text of `/shared/tmp/zeldovich-proving-3/grpc/s9t2/T2.md`
+  §3, landing with D11, with the axiom file's header updated).
+
+## 2026-12-05 — the lease-read answers keep what the reply's freeze needs (#81 R-W D11, helper s9l of grpc lead 9; family decided, coordinator-E #81 7429556514)
+
+- **Spec.** Proved specs and the definitions they name, none named by a trusted statement: `EtcdServer.LeaseTimeToLive.spec`
+  (`Spec/…/etcdserver/EtcdServer__LeaseTimeToLive.lean`), `EtcdServer.newHeader.spec` (`Spec/…/etcdserver/EtcdServer__newHeader.lean`,
+  its only caller `EtcdServer.LeaseLeases`); `srvHeaderAt`, `leasesListIs`, `leasesRespIs` (`Proof/…/etcdserver/LeaseRead.lean`;
+  in `EtcdServer.LeaseLeases.spec`); `v3rpc.ttlAns`, `v3rpc.leaseHdrDone`, `v3rpc.leaseTTLOut`, `v3rpc.leasesHdrDone`,
+  `v3rpc.leaseLeasesOut` (`Proof/…/api/v3rpc/InvLeaseRead.lean`; in `lessorTTLOk`/`lessorLeasesOk` and the posts of
+  `LeaseServer.LeaseTimeToLive.spec`/`LeaseLeases.spec`). Spec texts unchanged except the first two. SpecPlan: no
+  counterpart of the definitions (its lease specs are over opaque predicates).
+- **Defect.** Too weak for the producers of the restated replies (PRODUCERS §3 D11): the answers forget the reply's and
+  the `LeaseStatus`es' unknown fields, `LeaseTimeToLive`'s keys (dropped without `Keys`, and by `ttlAns`/`leaseTTLOut` always),
+  and the header's runtime cells (`leaseHdrDone`: "state, sizeCache, unknownFields are not kept"); `leaseTTLRespMsgU_of_lit`
+  and `leaseLeasesRespMsgU_of_lit` need all of them.
+- **Evidence.** Go: the leader's `LeaseTimeToLiveResponse` literal and the handler's not-found literal
+  (`api/v3rpc/lease.go:68-72`), `newHeader()`'s `&pb.ResponseHeader{…}` (`v3_server.go:759-766`), `LeaseLeases`'
+  `&pb.LeaseStatus{ID: …}` and response literals (`:778,781`): unknown fields `nil`; the forwarded TTL reply: T2's. No code
+  writes the replies' unknown fields or keys between their allocation and the handler's return (PRODUCERS F5), and no
+  protobuf call (`Size`) touches the header's runtime cells before the handler's `fill` (the lease reads cross no `Warn*`).
+- **Change (before → after).**
+  - `EtcdServer.LeaseTimeToLive.spec`, success arm: `(∃ hv, w.Header' ↦ hv) ∗ □ (…) ∗ (if v.Keys' then iprop(∃ kbs ks,
+    w.Keys' ↦* kbs ∗ ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗ leaseCheckFrom … (… ks …)) else iprop(True))` → `(∃ hv,
+    w.Header' ↦ hv ∗ ∃ uh, hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗ (∃ u, w.unknownFields' ↦* u ∗
+    ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗ □ (…) ∗ (∃ kbs ks, w.Keys' ↦* kbs ∗ ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
+    (if v.Keys' then leaseCheckFrom … (… ks …) else iprop(True)))` (stronger: the keys owned on both arms, the same verdict).
+  - `v3rpc.ttlAns`, success arm: the same header, reply and keys conjuncts (`∃ kbs ks, w.Keys' ↦* kbs ∗ [∗list] kb;k ∈
+    kbs;ks, kb ↦* k`, no verdict on them, as before).
+  - `v3rpc.leaseHdrDone h cid mid`: `hdrFilled h cid mid ∗ ∃ dq r, Revision ↦{dq} r` → `… ∗ ∃ dq r, Revision ↦{dq} r ∗
+    ∃ u, pbMsg etcdserverpb.ResponseHeader h u ∗ ⌜ufWire EtcdPb.respHeaderSchema u⌝` (the runtime cells allocated into
+    protobuf's invariant by the handler, where it splits the header for `fill`).
+  - `v3rpc.leaseTTLOut`, success arm: after `leaseHdrDone w.Header' cid mid`, `(∃ u, w.unknownFields' ↦* u ∗
+    ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗ (∃ kbs ks, w.Keys' ↦* kbs ∗ [∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗` inserted.
+  - `v3rpc.leasesHdrDone E h cid mid`: `… ∗ ⌜log ≠ [] ∧ …⌝` → `… ∗ ⌜log ≠ [] ∧ …⌝ ∗ pbMsg etcdserverpb.ResponseHeader h []`.
+  - `v3rpc.leaseLeasesOut`, success arm: `… ∗ leaseCheckFrom …` → `… ∗ leaseCheckFrom … ∗ ⌜w.unknownFields' = slice.nil⌝`.
+  - `srvHeaderAt` and `EtcdServer.newHeader.spec`'s post: the pure part gains `∧ v.unknownFields' = slice.nil`.
+  - `leasesListIs`: each element's pure part `⌜ids[k]? = some id ∧ st.ID' = id⌝` → `⌜… ∧ st.unknownFields' = slice.nil⌝`;
+    `leasesRespIs`: `∃ v, resp ↦ v ∗ srvHeaderAt … ∗ leasesListIs v ids` → `… ∗ ⌜v.unknownFields' = slice.nil⌝`.
+  - `v3rpc.hdrW`/`hdrFilled` (D4): unchanged; the header's witness frames around `fill` inside the lease answers.
+  Every change gives more; no axiom's statement reaches a changed definition (only T2's own text changes).
+- **Decision.** The D1-D11 family: coordinator-E, #81 7429556514 (a ledger entry before each edit; for the KV views,
+  7431743772: server-only witnesses rather than client-shared views; these are server-only).
+## 2026-12-05 — `NewPeerHandler_dist.spec` lends each request the goroutine's token and takes the routes' constructors' resources; `PeerServe_dist.specG` likewise (#85 S2, h32; decided, coordinator-E #85 7429507165; the `httpmuxgo121` premise deferred, #85 7430678351 pending)
+
+- **Spec.** `etcd_dist.NewPeerHandler_dist.spec` (`Spec/.../examples/etcd/dist/NewPeerHandlerDist.lean`, the statement
+  of the interim trusted `axiom NewPeerHandler_dist.wp_proof`) and `PeerServe_dist.specG` (`Spec/.../dist/PeerServeDist.lean`,
+  a theorem's statement, `PeerServe_dist.wp_proofG`). SpecPlan: no counterpart.
+- **Defect.** The statement cannot be proved from the peer mux's routes (`notes/newpeerhandler-assembly.md` on
+  `i85-npa`, §2, §4 S2): (a) the post's handler lends each request only `peerReqRes γn τ`, but the lease and hashKV
+  routes need a `levelTok 0` per request, which only `Serve`'s forked goroutine can supply (S1 made `http.Serve_spec`
+  pass it, `handlerOk H a iprop(Rs ∗ threadTok) h`); (b) the precondition lacks what the routes' constructors read once
+  at construction: `isPkgInit` of `etcdhttp`, the gRPC run pool the hashKV/downgrade/version routes borrow from
+  (`srvRunPool`), the lessor (`NewHandler`'s `lessorInv`, `lessorRdPool`), the read side `ApplyWaitCommit` takes, the
+  cluster and KV fields (`hkvSrvOk`, `dgSrvOk`), and `s.Logger()`'s reader slot (`srvLgReader s`, borrowed by
+  `HashKVHandler` and `DowngradeEnabledHandler`).
+- **Evidence.** The routes' specs and constructors' preconditions (the note's §1 table and §2's last paragraph); every
+  new conjunct is derivable from `etcdstart.memberUpL`/`memberUpLK`/`memberUpOnL`, which the callers hold
+  (`srvPeerServeOk_intro`, the restated `memberUp*_req` lemmas).
+- **Change.** Post: `http.handlerOk (raftHttpNet (netRh γn)) pa (peerReqRes γn τ) h` becomes
+  `http.handlerOk (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok) h ∗ srvLgReader s`. Pre gains
+  `isPkgInit etcdhttp ∗ srvPeerServeOk s E ρ ∗ srvLgReader s` (`srvPeerServeOk`, new, sealed and persistent, in
+  `etcdserver/PeerServeOk.lean`). `PeerServe_dist.specG`'s pre takes the handler at `iprop(peerReqRes γn τ ∗ threadTok)`
+  (its `httpProcSlots` copies stay of `peerReqRes γn τ`); its proof passes it to `Serve_ok` without framing. Callers
+  (`MainLogger`, `MainLogger.wp_runC`) supply the new resources from `memberUpOnL_req`/`memberUpLK_req`, restated to also
+  give `srvPeerServeOk` and lend `srvLgReader s`. **Deferred:** the approved text also adds the pure premise
+  `net.http.godebugHttpmuxgo121 ≠ go!"1"`; the dist line's callers cannot discharge it until S4 (the top-level
+  initial-state assumption, held for Upamanyu). It is left out (a marked one-line slot in the statement) until then.
+- **Decision.** OK: coordinator-E, #85 7429507165 ("S2: OK to the text"), 2026-12-05; the GODEBUG premise's deferral
+  asked at #85 7430678351 (pending).
+## 2026-12-05 — what `NewPeerHandler_dist`'s proof needs of its statement and its callees (#85 h37; proposed, not edited; decision pending)
+
+- **Spec.** `etcd_dist.NewPeerHandler_dist.spec` (statement of the interim axiom); `EtcdServer.RaftHandler.spec`,
+  `rafthttp.Transport.Handler.spec`; `EtcdServer.DowngradeEnabledHandler.spec` (with
+  `downgradeEnabledHandler.ServeHTTP.spec`); the approved axiom `etcdhttp.versionHandler.specRaft`. SpecPlan: no
+  counterpart.
+- **Defect.** (1) `NewPeerHandler_dist.spec` has no thread bound (`LeaseHandler.spec` takes `ThreadBoundLe GF (2^29)`,
+  `HashKVHandler.spec` `2^30`), no `srvLevels` (a request borrows the gRPC run pool with level 3 of its token), and no
+  fact making the member the owner of `pa` (`RaftHandler.spec` takes `(netRh γn).owner pa = id`, which follows from
+  `pa`'s URL in `γn.dir id` only with `dirHostsDistinct γn.dir`). (2) `RaftHandler.spec`'s post does not say the
+  handler is one `Handle` accepts (`http.handlerRegOk`), which `newPeerHandler.spec` asks. (3) The downgrade and
+  version routes' per-request needs (`srvReadReader`, `srvBemuReader ∗ mvccReaders`) come out of the run pool under
+  a later (`threadPool.borrowL`; the item is not timeless) and `http.handlerFor` gives no later credit, so the routes
+  are needed at `▷ X`.
+- **Evidence.** `NewPeerHandler_dist.wp_proofG` (`Proof/.../examples/etcd/dist/NewPeerHandlerDistProof.lean`, branch
+  `i85-nph/2026-12-05`) proves `NewPeerHandler_dist.specG` (the statement with (1)) from the callees' specs with (2)
+  and (3) as `RaftHandler.specReg`, `DowngradeEnabledHandler.specLater`, `versionHandler.specRaftLater`
+  (`etcdhttp/PeerLend.lean`); `notes/newpeerhandler-assembly.md` §8.
+- **Change (proposed).** (1) `NewPeerHandler_dist.spec` gains `∀ [ThreadBoundLe GF (2^29)]`, `srvLevels →` and
+  `dirHostsDistinct γn.dir →` (the dist callers hold all three: `Serve_dist.spec`'s bound and `srvLevels`, `dirD_ok`).
+  (2) `Transport.Handler.spec`'s and `RaftHandler.spec`'s posts gain `⌜http.handlerRegOk h⌝` (Go returns the `*ServeMux`).
+  (3) the downgrade route's specs at `▷ srvReadReader s γr` (proof-internal); the axiom `versionHandler.specRaft` at
+  `▷ (srvBemuReader sp ∗ mvccReaders γ 1)` (an approved axiom's statement: coordinator-E), or a later credit per
+  request in `http.handlerFor`/`Serve_spec` (trusted) for both.
+- **Decision.** Pending (the #85 lead, coordinator-E for (1) and the axiom in (3)).
+## 2026-12-05 — `rafthttp.Transport.Handler.spec` and `EtcdServer.RaftHandler.spec` return a handler `Handle` accepts (#85 h38; proof-internal, the #85 lead's call)
+
+- **Spec.** `rafthttp.Transport.Handler.spec`, `EtcdServer.RaftHandler.spec` (both proved; no axiom names either).
+  SpecPlan: `Transport.Handler.spec`, `EtcdServer.RaftHandler.spec` (unchanged: their posts are over another vocabulary).
+- **Defect.** Item (2) of the entry above: the posts do not say the returned handler is one `ServeMux.Handle` accepts
+  (`http.handlerRegOk h`), which `newPeerHandler.spec` asks of its raft handler (`mux.Handle(RaftPrefix, h)`); the
+  proof of `NewPeerHandler_dist` took it as the hypothesis `EtcdServer.RaftHandler.specReg` (`etcdhttp/PeerLend.lean`).
+- **Evidence.** `(*Transport).Handler` returns the `*http.ServeMux` it built (`mux := http.NewServeMux()`, `return mux`):
+  a non-nil pointer, `http.handlerRegOk_ptr`; `RaftHandler` returns `s.r.transport.Handler()`.
+- **Change.** Both posts gain `⌜http.handlerRegOk h⌝ ∗` before `http.handlerOk …` (a strengthening of proved posts:
+  the callers' statements are unchanged, their proofs drop the new pure fact). `NewPeerHandler_dist.wp_proofG` takes
+  `RaftHandler.spec` in place of `specReg`, which is deleted.
+- **Decision.** Proof-internal (the #85 lead, brief of h38), 2026-12-05.
+## 2026-12-05 — items (1) and (3) of the h37 entry, applied: `NewPeerHandler_dist.spec`'s premises; the downgrade and `/version` routes at their need under a later (#85 h39; coordinator-E #85 7432141209)
+
+- **Spec.** `etcd_dist.NewPeerHandler_dist.spec` (statement of the interim axiom `NewPeerHandler_dist.wp_proof`);
+  `EtcdServer.DowngradeEnabledHandler.spec`, `downgradeEnabledHandler.ServeHTTP.spec` (proved, linked);
+  `etcdhttp.versionHandler.specRaft` (statement of the approved interim axiom `versionHandler.wp_proofRaft`);
+  `etcdhttp.versionHandler.spec` (proved over `StorageVersion.spec`, not linked). SpecPlan: no counterpart.
+- **Defect.** Items (1) and (3) of the h37 entry above (`NewPeerHandler_dist.wp_proofG`): the statement lacks the
+  thread bound, `srvLevels` and `dirHostsDistinct γn.dir`; the downgrade and version routes' needs can only be lent
+  under a later. For `versionHandler.spec` (not in the h37 entry): `versionHandler.specRaft_of_spec`, the check that
+  the axiom claims no more than the proved spec, needs the proved spec at the same need under a later (a handler
+  triple at `X` does not give one at `▷ X` without a step lemma no library has).
+- **Evidence.** As the h37 entry; the addendum of `notes/axiom-review/peer-routes-s6.md` (2026-12-05, branch
+  `axiom/peer-routes-s6-later` `3d6aafdf1c`): T1 with the per-request resource under a later survives.
+- **Change.** (1) `NewPeerHandler_dist.spec` gains, in front, `∀ [ThreadBoundLe GF (2 ^ 29)]`, `srvLevels (GF := GF) →`,
+  and after the quantifiers `dirHostsDistinct γn.dir →` (not the GODEBUG premise: still S4). `specG` becomes
+  `net.http.godebugHttpmuxgo121 ≠ go!"1" → NewPeerHandler_dist.spec`. Callers (`MainLogger.wp_proof`,
+  `MainLogger.wp_runC`, which gains `[ThreadBoundLe GF (2 ^ 28)]` and `srvLevels`, and through it `member_crash_boot`)
+  supply the dist line's `ThreadBoundLe GF (2 ^ 28)` (`ThreadBoundLe.pow_succ`), `srvLevels` (`Serve_dist`'s) and
+  `(dirD_ok Hwf).2.1`. (3) `DowngradeEnabledHandler.spec`'s handler and `downgradeEnabledHandler.ServeHTTP.spec`'s
+  precondition at `▷ srvReadReader s γr` (the latter's post keeps `srvReadReader s γr`); `versionHandler.specRaft` at
+  `iprop(▷ (srvBemuReader sp ∗ mvccReaders γ 1))`; `versionHandler.spec` at `▷ srvBemuReader sp` (its proof strips
+  the later at the call's first step, by a later credit). `DowngradeEnabledHandler.specLater` and
+  `versionHandler.specRaftLater` (`PeerLend.lean`) deleted; `verRouteOk_of_spec` takes `rsLends Rs (▷ srvBemuReader sp)`.
+- **Decision.** OK: coordinator-E, #85 7432141209 ((1), the axiom statement in (3) exactly as above), 2026-12-05; the
+  proved specs' restatement proof-internal (the #85 lead's brief of h39).
+
+## 2026-12-05 — `endpoint.RequiresCredentials.spec` claims a result for every endpoint, which `url.Parse`'s spec cannot give (rc-noax; decided, coordinator-E #50 7431549156)
+
+- **Spec.** `endpoint.RequiresCredentials.spec` (`Spec/go_etcd_io/etcd/client/v3/internal/endpoint/RequiresCredentials.lean`),
+  a trust-boundary axiom until this branch; its one caller is `Client.credentialsForEndpoint.wp_proof`, which holds
+  `⌜plainEndpoint ep⌝`. SpecPlan: no counterpart.
+- **Defect.** Unprovable as stated over the trust base: the post's first conjunct (`r = 0 ∨ r = 1 ∨ r = 2` for every `ep`)
+  needs `translateEndpoint`'s `strings.Contains(ep, "://")` branch, which calls `url.Parse(ep)`, and `url.Parse.spec`
+  (`Spec/net/url/Parse.lean`) takes `parseOk raw`, which excludes IP-literal hosts and `http`/`https` hosts of two
+  colons or more (`Proof/net/url/ParseDefs.lean`): for `ep = "http://[::1]:2379"` no spec covers the call. True of Go
+  (`url.Parse` returns, `schemeToCredsRequirement` returns one of the three), but no caller uses the conjunct.
+- **Evidence.** `RequiresCredentials` and `translateEndpoint` (`client/v3/internal/endpoint/endpoint.go`);
+  `Client__credentialsForEndpoint.lean` uses only the second conjunct, under `plainEndpoint ep`.
+- **Change (before → after).** `{{ isPkgInit endpoint }} RequiresCredentials ep {{ (r : w64), RET #r; ⌜r = W64 0 ∨ r =
+  W64 1 ∨ r = W64 2⌝ ∗ ⌜plainEndpoint ep → r = W64 2⌝ }}` → `{{ isPkgInit endpoint ∗ ⌜plainEndpoint ep⌝ }}
+  RequiresCredentials ep {{ RET #(W64 2); True }}` (a stronger precondition and a post fixed to `CredsOptional`, the
+  shape of `endpoint.Interpret.spec`); the caller passes its `plainEndpoint ep`. `RequiresCredentials` is translated
+  with its body and proved as `Interpret` is (`HasPrefix` twice, `Contains`, the last case); the axiom is retired.
+- **Decision.** OK: coordinator-E, #50 7431549156, 2026-12-05 (option A).
+
+## 2026-12-05 — `serverWatchStream.newResponseHeader.spec` returns the header frozen (`EtcdPb.hdrRoC`) (#81 switch S-B for Watch, step A, L3; helper s9a of grpc lead 9; decided, coordinator-E #81 7432509805)
+
+- **Spec.** `v3rpc.serverWatchStream.newResponseHeader.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/serverWatchStream__newResponseHeader.lean`); callers
+  `serverWatchStream.{recvLoop,sendLoop}.wp_proof`. SpecPlan: `V3rpc.serverWatchStream.newResponseHeader.spec` (an
+  owned header, `respHeaderOwn h (DFrac.own 1) m`, revision only); this one stays read-only, as before.
+- **Defect.** The post gives the header as its five fields `↦□` (`hdrFull`), the old reply model's vocabulary: the
+  header's literal (`&pb.ResponseHeader{…}`) is owned with its runtime cells (`state`, `sizeCache`, `unknownFields`),
+  and the proof dropped them. The restated reply model (`watchRespSendU`, SWITCH §2.5(f)) holds the header as protobuf's
+  frozen message (`EtcdPb.hdrRoC`, its runtime in `pbMsg`), which the dropped cells can no longer give; the reply's
+  producer law `pbWatchResponse_send_intro` (`WatchIface.lean`, W1) therefore takes `hdrRoC`.
+- **Evidence.** `watch.go` `newResponseHeader` (the literal, no unknown fields); `EtcdPb.hdrRoC_intro`
+  (`etcdserverpb/PbRespHeaderIntro.lean`, landed) freezes such a literal; `WATCH-SB.md` §2.2, §5 row A (L3).
+- **Change (before → after).** Post `∃ t l : w64, hdrFull h ⟨r.srv.cid, r.srv.mid, rev, t, l⟩` →
+  `∃ (t l : w64) (c : EtcdPb.HdrC), EtcdPb.hdrRoC h c ∗ ⌜c.uf = [] ∧ v3rpc.watchHdrToM c = ⟨r.srv.cid, r.srv.mid, rev,
+  t, l⟩⌝` (stronger: `hdrRoC` gives `hdrFull`'s fields). The proof freezes the literal (`hdrRoC_intro`); the callers
+  pass `hdrRoC` to W1/W1c. `watchHdrToM` (and `watchRespWire`) move, unchanged, from `WatchRespCodec.lean` to the
+  heap-free `v3rpc/WatchWire.lean`.
+- **Decision.** OK: coordinator-E, #81 7432509805, 2026-12-05 (step A with L1-L4).
+
+## 2026-12-05 — `v3rpc.ctrlP` names the reply model's message, not its text `watchRespMsg` (#81 switch S-B for Watch, step A, L4; helper s9a of grpc lead 9; decided, coordinator-E #81 7432509805)
+
+- **Definition.** `v3rpc.ctrlP` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvWatch.lean`), inside
+  `swsIs`, which `serverWatchStream.recvLoop.spec` and `serverWatchStream.newResponseHeader.spec` name.
+- **Defect.** It holds a control reply as `watchRespMsg l m`, the old trusted model's `send` text, so its producers
+  (`recvLoop`) and consumer (`sendLoop`) had to unfold the model to build or read it; at the switch the model's
+  `send` is `watchRespSendU`, and `ctrlP` would describe a message the stream no longer takes.
+- **Evidence.** `serverWatchStream__recvLoop.lean` (`ctrlMsg_intro`, `ipersist Hwr` of the whole reply struct, three
+  sites), `serverWatchStream__sendLoop.lean` (`iunfold watchRespMsg`); `WATCH-SB.md` §1.1, §5 row A (L4).
+- **Change (before → after).** `∃ m : WatchRespM, watchRespMsg l m ∗ …` → `∃ m : WatchRespM, (pbWatchResponse (GF
+  := GF)).send l m ∗ …` (equal by `rfl` before the switch: `pbWatchResponse.send := watchRespMsg`). The producers use
+  `pbWatchResponse_send_ctrl` (W1c), the consumer `pbWatchResponse_send_fz` (W3); `pendSl` (in no `Spec/` file) holds
+  the model's `send` too.
+- **Decision.** OK: coordinator-E, #81 7432509805, 2026-12-05 (step A with L1-L4).
+
+## 2026-12-05 — `watchRequest.toPB.spec` returns the request the client owns (`watchReqLit`), not the model's message text (#81 switch S-B for Watch, step A, L1; helper s9a of grpc lead 9; decided, coordinator-E #81 7432509805)
+
+- **Spec.** `watchRequest.toPB.spec` (`Spec/go_etcd_io/etcd/client/v3/watchRequest__toPB.lean`); its caller
+  `watchGRPCStream.run.wp_proof` (three create `Send`s). SpecPlan: no counterpart.
+- **Defect.** The post names the old trusted request model's `send` text `v3rpc.watchReqSend` (its fields persisted, the
+  runtime cells dropped), so the proof unfolded the model, and the post cannot hold of the restated model
+  (`watchReqSendU`, protobuf's frozen message, with the request's bound `watchReqWireLen m < grpcMsgMax`), which `toPB`
+  cannot prove: the key is the user's.
+- **Evidence.** `watchRequest__toPB.lean` (`unfold v3rpc.watchReqSend v3rpc.oneofCreate v3rpc.createReqSend`);
+  `run`'s `Send`s already prove the bound (`wsReqOk_wire`, `wsIs_wire`); `WATCH-SB.md` §2.3, §5 row A (L1).
+- **Change (before → after).** Post `wrF wr "rev" ↦{dq} rv ∗ v3rpc.watchReqSend p (.create (createOf key ed rv pn sr
+  bd pk))` → `wrF wr "rev" ↦{dq} rv ∗ v3rpc.watchReqLit p (.create (createOf key ed rv pn sr bd pk))` (`watchReqLit`,
+  new in `InvWatchStream.lean`: the three literals owned, no unknown fields, the create's fields `createOf …`'s, its
+  key and range end at any fraction). `run` turns it into the model's message by `pbWatchRequest_send_intro` (R1) with
+  the bound before each `Send`. `sr` kept (WATCH-G §1's dropping it is not part of this change).
+- **Decision.** OK: coordinator-E, #81 7432509805, 2026-12-05 (step A with L1-L4).
+
+## 2026-12-05 — `progressRequest.toPB.spec` returns the request model's message (#81 switch S-B for Watch, step A, L2; helper s9a of grpc lead 9; decided, coordinator-E #81 7432509805)
+
+- **Spec.** `progressRequest.toPB.spec` (`Spec/go_etcd_io/etcd/client/v3/progressRequest__toPB.lean`); its caller
+  `watchGRPCStream.run.wp_proof`. SpecPlan: no counterpart.
+- **Defect.** The post names the old model's `send` text `v3rpc.watchReqSend p .progress`, so the proof unfolded the
+  model, and the post would not name the restated model's message at the switch.
+- **Evidence.** `progressRequest__toPB.lean` (`unfold v3rpc.watchReqSend v3rpc.oneofProgress`); `WATCH-SB.md` §2.3,
+  §5 row A (L2).
+- **Change (before → after).** Post `v3rpc.watchReqSend p .progress` → `(v3rpc.pbWatchRequest (GF := GF)).send p
+  .progress` (equal by `rfl` before the switch: `pbWatchRequest.send := watchReqSend`). The proof builds `watchReqLit p
+  .progress` and applies `pbWatchRequest_send_progress` (R1p: a progress request needs no bound).
+- **Decision.** OK: coordinator-E, #81 7432509805, 2026-12-05 (step A with L1-L4).
+
+## 2026-12-05 — `client.respcElem` holds the reply model's reader view `watchRespRd` (#81 switch S-B for Watch, step A; helper s9a of grpc lead 9; part of step A as designed, `WATCH-SB.md` §2.2, coordinator-E #81 7432509805)
+
+- **Definition.** `client.respcElem` (`Proof/go_etcd_io/etcd/client/v3/InvWatch.lean`), the element of the `respc`
+  channel between `serveWatchClient` (producer) and `run` (consumer); reached by `watchGRPCStream.serveWatchClient.spec`
+  and `watchGRPCStream.run.spec` through `respcE` (`isSspsc G.γr G.respc (respcE …)`), not named in a `Spec/` file.
+- **Defect.** It held the received reply as `v3rpc.watchRespRecv p m`, the old trusted model's `recv` text (fields and
+  header owned, events as mvcc's `evIs`, server vocabulary on the client), which the restated model's `recv` does not give
+  (WATCH-SB §0: new `recv` ⊢ old `recv` is false for the header and the events).
+- **Change (before → after).** `v3rpc.watchRespRecv p m ∗ Dn k.toNat m ∗ …` → `v3rpc.watchRespRd p m ∗ Dn k.toNat m ∗ …`
+  (weaker: read-only top-level fields and events, `watchEvRd`/`watchKvRd`; the header still owned, `hdrOwn`, since the
+  client's API promises its users the event responses' `Revision` field owned, `watchHdrOwn`, and `Election.observe`
+  writes it: `hdr.Revision = kv.ModRevision`; WATCH-SB §2.1 drafted the header read-only, `hdrFull`, which the client
+  cannot use). `serveWatchClient`
+  converts with `pbWatchResponse_recv_view` (W5); `run` reads the fields at `DFrac.discard` (`dispatchEvent.spec`,
+  `addSubstream.spec` are fraction-generic), and the client's event lemmas (`WatchContent`, `WatchFire`, `WatchCompl`,
+  `WatchStateDefs`' `prevKvLogOk`/`rawRespOk`, `WatchRun`) read decoded events through `v3rpc.watchEvRd`/`watchKvRd`/
+  `watchPkRd` and the client's `evRdK` instead of mvcc's `evIs`/`evRd`/`kvPtrFixed`/`prevKvIs`. The two specs' texts are
+  unchanged; both proofs are in this change.
+- **Decision.** Part of step A (coordinator-E, #81 7432509805, 2026-12-05); recorded because the definition is reachable
+  from two specs.
+## 2026-12-05 — `membership.clusterImageOk_restModel.spec` takes `srvRaftLogInv γ` (crk-noax; decided, coordinator-E #50 7426861090)
+
+- **Spec.** `membership.clusterImageOk_restModel.spec` (`Spec/.../api/membership/clusterImageOk_restModel.lean`), until
+  now the trust-boundary axiom `.wp_proof`. SpecPlan: no counterpart.
+- **Defect.** Its post depends on `γ.raft.boot` (through `restModel … γ.raft.boot …`), but no premise ties the boot log
+  to the committed log or to the boot policy: `srvRLogLb γ L'` reads only `γ.pre`, `γ.ai0` and `γ.raft.cl`, and
+  `isRaftCluster c`/`clusterMem c mem` are heap facts. False as stated.
+- **Evidence.** Two boot `AddNode`s (`Type' = 1`, indices 1 and 2) of voters `k1`, `k2` whose contexts share a peer URL
+  (raft's bootstrap takes any contexts), `L = []`, `L'` the two entries, `mem` with keys `{k1, k2}`: every pure premise
+  holds (`ccWideOk`/`ccBootOk` of each, `clusterVerLogOk` vacuous, the ids premise at `memBoot`), the second change is
+  refused (`ccValidOn` false: its URL taken), so the model's `mem` holds `k2` while `members` has no `memberKey k2`, and
+  `memBucketsOk`'s first clause fails. Duplicate boot ids with different contexts break it the same way. The facts the
+  docstring's first bullet uses are `srvRaftLogInv`'s (`srvRLogLb γ (boot.map ofM)`, `srvBootLogOk`, `srvClusterOk`'s
+  `bootURLsOk` and boot `ccBootOk`), which `committed_peerURLs` takes for the same reason.
+- **Change.** The spec gains the persistent premise `srvRaftLogInv (GF := GF) γ -∗` before `srvRLogLb γ L' -∗`; the post
+  is unchanged. It is then a theorem, `membership.clusterImageOk_restModel_holds` (`etcdserver/ClusterImageRest.lean`,
+  defs tier), and the axiom is deleted; the four callers (`snapRecv_image`, `snapRecv_imageR`, `snapRecv_imageOnR`, the
+  `SnapRecvOn` one) pass the invariant they already hold (`HrI`).
+- **Decision.** OK: coordinator-E, #50 7426861090, 2026-12-05.
+## 2026-12-05 — `schema.membershipBackend.MustReadMembersFromBackend.spec` takes the members buckets' table entries and `rbNoClaim` (mrm-noax; decided, coordinator-E #50 7433436655)
+
+- **Spec.** `schema.membershipBackend.MustReadMembersFromBackend.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/schema/membershipBackend__MustReadMembersFromBackend.lean`), until now the
+  trust-boundary axiom `.wp_proof`. SpecPlan: `SpecPlan/Spec/.../schema/membershipBackend__MustReadMembersFromBackend.lean`.
+- **Defect.** Unprovable from the body: the read of the two buckets through `be.ReadTx()` sees `bk` only by the idle-read
+  law (`backend.rtHeld_rbOwnIn_idle`), which needs the bucket's claim token and its table entry (`P.has`); the pre has only
+  `rbOwnIn d.γB memberBkts bk`. True of Go (only one client quarter of a bucket exists, so no one claims it while the
+  caller holds `rbOwnIn`), but the claim invariant's claimed branch (5/8 of the bucket's element) and the caller's quarter
+  make 7/8: no contradiction without the batch lock's quarter, which is inside the lock. And `rtForEach_mem` needs
+  `P.has` of each bucket, which `mvcc.KBReal` does not give.
+- **Evidence.** `rtHeldF_rbOwnIn_idle`'s claimed branch (`Proof/.../storage/backend/IdleRead.lean`), the same class as
+  B5/B8 of `notes/recover-proof.md` (the cluster reads' tokens and `P.has mvcc.clusterBI`).
+- **Change (before → after).** Before: `membersDecode bk → {{ … ∗ bkRPool ∗ threadTok ∗ rbOwnIn d.γB memberBkts bk }} …
+  {{ mp rp, …; bkRPool ∗ threadTok ∗ rbOwnIn … bk ∗ membersReadT mp bk ∗ rp ↦$ (membersOfBk bk).2 }}`. After:
+  `membersDecode bk → d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI → {{ … ∗ backend.rbNoClaim d.γB d.P
+  memberBkts ∗ rbOwnIn d.γB memberBkts bk }} … {{ (post unchanged) }}`, `rbNoClaim` persistent. Option (B): a proved
+  backend law turns a bucket set's claim tokens into the permanent `rbNoClaim` (an invariant holding them: the buckets
+  are never claimed afterwards, which no Go code needs, every write going through the batch tx), with an idle-read law
+  over it; both in the backend's API (`IdleRead`). The places that dropped the members' tokens (`NewServer`,
+  `applySnapshot` after `Recover`, the boot) convert them; the fact sits beside `isBackend` in the server's persistent
+  facts (`srvBeRO`: `isBackend ∗ rbNoClaim d.γB d.P memberBkts ∗ ⌜P.has membersBI ∧ P.has membersRemovedBI⌝`).
+  Callers: `RaftCluster.UnsafeLoad`/`Recover`/`RecoverFolded` take `rbClaimToks (· = "cluster")` (was `clusterBkts`, given
+  back), `rbNoClaim memberBkts` and the two `P.has`; `buildConfStateFromV3store` takes `rbNoClaim` and the two `P.has`;
+  `applyConfChange` gets them from `srvBeRO`. `bootstrappedCluster.Finalize.spec`'s post gives the members buckets'
+  tokens apart from `bootNewPostIn` (whose tokens are the rest): `if haveWAL then rbNoClaim memberBkts else rbClaimToks
+  memberBkts` (a restart's made permanent for `Recover` and `buildConfStateFromV3store`; `spec_fresh`'s statement
+  unchanged); `bootNewPool` likewise holds the rest and `rbNoClaim`. The four functions
+  (`MustReadMembersFromBackend`, `readMembersFromBackend`, `UnsafeReadMembers`, `mustParseMemberIDFromBytes`) translated
+  with bodies and proved; the axiom retired. (Option (A), the tokens through `srvRestOwn`, not taken.)
+- **Decision.** OK: coordinator-E, #50 7433436655, 2026-12-05 (option (B)).

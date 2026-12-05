@@ -99,7 +99,7 @@ theorem newMember.wp_proof
   -- the listener serves the peer address with the raft protocol
   imod (http.httpListenerAt_of_listener lis peerAddr (raftProto (netRh γn))) $$ Hlis Hpown with Hlis
   -- `&raftSwap{mu: new(sync.Mutex), h: s.RaftHandler()}`
-  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hown) as %h #Hh
+  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hown) as %h ⟨%_, #Hh⟩
   · iframe #
   -- the swap's ghost state, from the member's serving copies, and its mutex
   imod sw_alloc γn τ http.httpProcSlots $$ HServeR with ⟨%γS, %c, %b', %Hn, #HG, Hcur, Htoks⟩
@@ -189,7 +189,7 @@ theorem restartMember.wp_proof
     rw [netRh_owner]
     exact netOwner_of_mem γn.dir (by rw [Hγn2]; exact Hdirok.2.1) id peerAddr
       (by rw [Hγn2]; exact Hdir)
-  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hown) as %h #Hh
+  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hown) as %h ⟨%_, #Hh⟩
   · iframe #
   wp_apply (wp_set sw γS γn peerAddr h τ) $$ [HServeR]
   · iframe; iframe #

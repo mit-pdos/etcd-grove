@@ -114,6 +114,79 @@ theorem rtHeld_rbOwnIn_idle (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RVie
   rw [rtHeld_eq]
   exact rtHeldF_rbOwnIn_idle γ P b rtx rv _ n r hBT hRB E hE
 
+/-! ### Buckets never claimed (mrm-noax, 2026-12-05, coordinator-E #50 7433436655, option (B)) -/
+
+/-- The namespace of the no-claim invariant (`rbNoClaim`), apart from the claim invariant's. -/
+abbrev rbNoClaimN : Namespace := bN.@"rbnoclaim"
+
+open Classical in
+/-- **The tracked buckets of `S` are never claimed** (persistent): their claim tokens, put for good in an
+invariant of their own (`rbClaimToks_noClaim`), with the claim invariant. A claim (`rbOwnIn_claim`) consumes a
+bucket's token, and no one can take a token out of this invariant for good, so **no bucket of `S` can be claimed
+after it is made**. A reader holding an idle part of one of them sees its contents (`rtHeld_rbOwnIn_idleNC`), as
+with the token itself, without handing anything over. No Go code needs a claim on these buckets: a claim is a ghost
+device of the read model (the auth store's realization claims the auth buckets so that its readers see its writes
+without the batch lock); every write to a tracked bucket goes through the batch transaction (`UnsafePut`,
+`UnsafeDelete` under the batch lock, with the idle part `rbOwnIn`/`rbPart`), which `rbNoClaim` does not touch.
+Made of the membership buckets by their holders (the boot, `NewServer`, `applySnapshot` after `Recover`), for
+`MustReadMembersFromBackend`'s read. Sealed (`@[no_expose]`): clients use its laws (`rbNoClaim_persistent`,
+`rbClaimToks_noClaim`, `rtHeld_rbOwnIn_idleNC`). -/
+@[no_expose] def rbNoClaim (γ : BNames) (P : BParams) (S : GoString → Prop) : IProp GF :=
+  iprop(inv rbClaimN (rbClaimInv γ P) ∗
+    inv rbNoClaimN ([∗map] n ↦ _u ∈ γ.rbD, (if S n then ghostMapElem γ.rbc n (DFrac.own (1 : Qp).half)
+      (none : Option (Option BktData × Bool)) else iprop(True))))
+
+instance rbNoClaim_persistent (γ : BNames) (P : BParams) (S : GoString → Prop) :
+    Persistent (rbNoClaim (GF := GF) γ P S) := by
+  unfold rbNoClaim; infer_instance
+
+/-- **The claim tokens of `S`, given up for good**, make `rbNoClaim γ P S`. -/
+theorem rbClaimToks_noClaim (γ : BNames) (P : BParams) (S : GoString → Prop) (E : CoPset) :
+    rbClaimToks (GF := GF) γ P S ⊢ |={E}=> rbNoClaim γ P S := by
+  unfold rbClaimToks rbNoClaim
+  iintro ⟨#Hinv, Ht⟩
+  imod inv_alloc rbNoClaimN E _ $$ [Ht] with #Hn
+  · inext
+    iexact Ht
+  imodintro
+  iframe Hinv Hn
+
+/-- **The idle-read law over `rbNoClaim`**: a reader holding the shared read transaction at `rv`, with the idle
+part of a tracked bucket `n` of the table at `r`, `n` among the never-claimed buckets `S`, sees `bktOf r n` in `n`;
+the part is handed back. -/
+theorem rtHeld_rbOwnIn_idleNC (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (S : GoString → Prop)
+    (n : GoString) (r : GMap GoString BktData) (hS : S n) (hBT : ∃ i, P.BT.lookup n = some i)
+    (hRB : P.RB n = true) :
+    iprop(rtHeld (GF := GF) γ P b rtx rv ∗ rbOwnIn γ (fun k => k = n) r ∗ rbNoClaim γ P S) ⊢
+      |={⊤}=> iprop(rtHeld γ P b rtx rv ∗ rbOwnIn γ (fun k => k = n) r ∗ ⌜rvBkt P rv n = bktOf r n⌝) := by
+  have hset : ∀ k, S k ↔ (k = n ∨ (S k ∧ k ≠ n)) := by
+    intro k; by_cases hk : k = n
+    · subst hk; exact ⟨fun _ => Or.inl rfl, fun _ => hS⟩
+    · exact ⟨fun h => Or.inr ⟨h, hk⟩, fun h => h.elim (fun e => absurd e hk) And.left⟩
+  have hd : ∀ k, k = n → (S k ∧ k ≠ n) → False := fun k h1 h2 => h2.2 h1
+  iintro ⟨Hh, Hc, #Hnc⟩
+  unfold rbNoClaim
+  icases Hnc with ⟨#Hinv, #Hni⟩
+  iinv Hni with >Ht Hclose
+  ihave Htk : rbClaimToks γ P S $$ [Ht]
+  · unfold rbClaimToks
+    iframe Ht
+    iexact Hinv
+  ihave Htk := (rbClaimToks_set γ P S _ hset).1 $$ Htk
+  icases (rbClaimToks_split γ P (fun k => k = n) (fun k => S k ∧ k ≠ n) hd).1 $$ Htk with ⟨Htn, Hto⟩
+  imod (rtHeld_rbOwnIn_idle γ P b rtx rv n r hBT hRB (⊤ \ ↑rbNoClaimN)
+      (mask_ndot_ne' bN "rbclaim" "rbnoclaim" (by decide))) $$ [$Hh $Hc $Htn] with ⟨Hh, Hc, Htn, %Hrv⟩
+  ihave Htk := (rbClaimToks_split γ P (fun k => k = n) (fun k => S k ∧ k ≠ n) hd).2 $$ [$Htn $Hto]
+  ihave Htk := (rbClaimToks_set γ P S _ hset).2 $$ Htk
+  unfold rbClaimToks
+  icases Htk with ⟨-, Ht⟩
+  imod Hclose $$ [Ht] with -
+  · inext
+    iexact Ht
+  imodintro
+  iframe Hh Hc
+  ipureintro; exact Hrv
+
 end idle
 
 end backend

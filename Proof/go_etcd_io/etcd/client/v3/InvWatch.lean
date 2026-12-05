@@ -1315,12 +1315,13 @@ theorem cur2Pos_auth (P : WsPrm GF) (n k : Nat) : cur2Pos P n k ⊢ cur2Auth P n
 /-! ## The gRPC watch stream's channels -/
 
 /-- **What `respc` carries** (`serveWatchClient` to `run`; the SPSC element `k`, for the gRPC
-stream `γs` with the server's content `Dn`): the stream's `k`th response, decoded and owned
-(`watchRespRecv`), its content, and the down queue's prefix it ends. -/
+stream `γs` with the server's content `Dn`): the stream's `k`th response, decoded, as the reply
+model's reader view (`watchRespRd`, read-only: #81 S-B for Watch), its content, and the down queue's
+prefix it ends. -/
 def respcElem (γs : StreamNames) (Dn : Nat → v3rpc.WatchRespM → IProp GF) (k : Int) (p : Loc) :
     IProp GF :=
   iprop(∃ (m : v3rpc.WatchRespM) (L : List v3rpc.WatchRespM),
-    v3rpc.watchRespRecv p m ∗ Dn k.toNat m ∗ v3rpc.downLbW γs (L ++ [m]) ∗ ⌜L.length = k.toNat⌝)
+    v3rpc.watchRespRd p m ∗ Dn k.toNat m ∗ v3rpc.downLbW γs (L ++ [m]) ∗ ⌜L.length = k.toNat⌝)
 
 -- (SW1) `StreamNames`' countable instance is grpc's (`StreamNames.countable`, `InvGrpcCall.lean`).
 

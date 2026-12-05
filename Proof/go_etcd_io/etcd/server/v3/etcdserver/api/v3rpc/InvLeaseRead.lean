@@ -63,12 +63,18 @@ and if it asks for the keys, the key check's verdict); or `nil` and an `applyErr
 (auth-lease S4, Freeze §4.4 F4, §10 T1). What the answer says of the lessor `γl`
 under the lease-TTL row (`leaseTTLRow s γl`; the lease-expiry plan's E3, 2026-11-05): the response's
 `GrantedTTL` is the lease's TTL at an index `≥ m`, or the lease is absent from `m` on; an error
-`errors.Is` finds to be `ErrLeaseNotFound` (`errIsTrue`) means it is absent from `m` on. -/
+`errors.Is` finds to be `ErrLeaseNotFound` (`errIsTrue`) means it is absent from `m` on. (R-W D11, 2026-12-05) The
+response's and its header's unknown fields (owned, at their schemas) and its keys (owned) are kept, for the reply's
+freeze. -/
 def ttlAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
     (v : etcdserverpb.LeaseTimeToLiveRequest) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗
       (∃ w : etcdserverpb.LeaseTimeToLiveResponse, resp ↦ w ∗ ⌜w.Header' ≠ null⌝ ∗
-        ⌜w.ID' = v.ID'⌝ ∗ (∃ hv : etcdserverpb.ResponseHeader, w.Header' ↦ hv) ∗
+        ⌜w.ID' = v.ID'⌝ ∗
+        (∃ hv : etcdserverpb.ResponseHeader, w.Header' ↦ hv ∗
+          ∃ uh : List w8, hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗
+        (∃ u : List w8, w.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
+        (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗ [∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
         □ (leaseTTLRow s γl -∗
             (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' w.GrantedTTL') ∨
             lease.leaseAbsentFrom γl m v.ID')) ∗
@@ -146,21 +152,25 @@ instance raftLeaseRead_persistent (s : Loc) (E : apply.AEnv GF) (γl : GName) (S
 /-- **A header the handler filled** (owned): its ids the cluster's `cid` and the member's `mid`, some
 term and leader (`hdrFilled`), and some revision. Nothing is said of the revision: on every Go
 path of `LeaseTimeToLive` it is the local `Rev()` (the server's header is empty, the leader's too),
-which `hdrIs`'s `rev` triple does not state. The header's other fields (`state`, `sizeCache`,
-`unknownFields`) are not kept. -/
+which `hdrIs`'s `rev` triple does not state. The header's runtime cells (`state`, `sizeCache`,
+`unknownFields` and its bytes `u`, at the header's schema) are in protobuf's invariant (`pbMsg`; R-W D11, 2026-12-05:
+allocated by the handler where it splits the header for `fill`; until then they were not kept). -/
 def leaseHdrDone (h : Loc) (cid mid : w64) : IProp GF :=
   iprop(hdrFilled h cid mid ∗ ∃ (dq : DFrac) (r : w64),
-    structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦{dq} r)
+    structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦{dq} r ∗
+    ∃ u : List w8, pbMsg etcdserverpb.ResponseHeader h u ∗ ⌜ufWire EtcdPb.respHeaderSchema u⌝)
 
 /-- **`LeaseLeases`' header after the handler's `fill`** (owned): `leaseHdrDone`'s, its revision
 `r` the last of a log the server certified (`newHeader()`'s: a floor of its committed log,
 `srvApi.kvLogLb`), unless that was `0` (then the local
-`Rev()`'s). -/
+`Rev()`'s); its runtime cells in protobuf's invariant, its unknown fields `nil` (`newHeader()`'s literal; R-W D11,
+2026-12-05). -/
 def leasesHdrDone (E : apply.AEnv GF) (h : Loc) (cid mid : w64) : IProp GF :=
   iprop(hdrFilled h cid mid ∗ ∃ (dq : DFrac) (r : w64) (log : mvcc.Log),
     structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦{dq} r ∗
     srvApi.kvLogLb E.γs log ∗
-    ⌜log ≠ [] ∧ (W64 ((log.length : Int) - 1) ≠ W64 0 → r = W64 ((log.length : Int) - 1))⌝)
+    ⌜log ≠ [] ∧ (W64 ((log.length : Int) - 1) ≠ W64 0 → r = W64 ((log.length : Int) - 1))⌝ ∗
+    pbMsg etcdserverpb.ResponseHeader h [])
 
 /-- **`LeaseServer.LeaseTimeToLive`'s answer** to the request `v` for a caller with the token `tok`, with the
 lower bounds `n`, `m`: a response (owned) about the asked lease (`ID`) with its header filled, the
@@ -170,12 +180,15 @@ response or, on the server's `ErrLeaseNotFound`, the handler's own (`{Header, ID
 the rest zero: no keys); or `nil` and a non-nil error. Under the lease-TTL row (`leaseTTLRow s γl`;
 the lease-expiry plan's E3, 2026-11-05): the server's response's `GrantedTTL` is the lease's TTL at an
 index `≥ m`, or the lease is absent from `m` on; the handler's own (TTL `-1`) means it is absent from
-`m` on. -/
+`m` on. (R-W D11, 2026-12-05) The response's unknown fields (owned, at its schema; `nil` in the handler's own) and its
+keys (owned) are kept, for the reply's freeze. -/
 def leaseTTLOut (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
     (v : etcdserverpb.LeaseTimeToLiveRequest) (cid mid : w64) (resp : Loc) (err : GoInterface) :
     IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ w : etcdserverpb.LeaseTimeToLiveResponse,
       resp ↦ w ∗ ⌜w.ID' = v.ID'⌝ ∗ leaseHdrDone w.Header' cid mid ∗
+      (∃ u : List w8, w.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
+      (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗ [∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
       authedOutB s E.authMode tok GoInterface.nil ∗
       leaseCheckFrom (srvTLSId s) E tok n
         (fun info => if v.Keys' then leaseKeysVerdictFrom E.authMode n info γl m v.ID' .read
@@ -192,14 +205,16 @@ def leaseTTLOut (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoStri
 response (owned) with its header filled and the server's listing (`leasesAns`'s: the ids of the
 lessor at an index `i ≥ m`, each lease's verdict; its header's revision certified); or `nil` and a
 non-nil error. Go's empty-listing arm, on the server's `ErrLeaseNotFound`, is unreachable:
-`LeaseLeases` never returns it (`leasesAns`; Freeze §4.4 F4). -/
+`LeaseLeases` never returns it (`leasesAns`; Freeze §4.4 F4). The response's unknown fields are `nil` (its literal;
+R-W D11, 2026-12-05). -/
 def leaseLeasesOut (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
     (cid mid : w64) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ w : etcdserverpb.LeaseLeasesResponse, resp ↦ w ∗
       ∃ (i : Nat) (ids : List w64), ⌜m ≤ i⌝ ∗ lease.leaseIdsAt γl i ids ∗
         leasesHdrDone E w.Header' cid mid ∗ leasesListIs w ids ∗
         leaseCheckFrom (srvTLSId s) E tok n (fun info => iprop([∗list] id ∈ ids,
-          leaseKeysVerdictFrom E.authMode n info γl i id .read))) ∨
+          leaseKeysVerdictFrom E.authMode n info γl i id .read)) ∗
+        ⌜w.unknownFields' = slice.nil⌝) ∨
     ⌜resp = null ∧ err ≠ GoInterface.nil ∧ E.authOn = true⌝)
 
 end defs

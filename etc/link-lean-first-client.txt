@@ -287,7 +287,8 @@ insecure_NewCredentials:
 resolver_New:
 resolver_EtcdManualResolver__SetEndpoints:
 resolver_EtcdManualResolver__Close:
-endpoint_RequiresCredentials:
+# (rc-noax, 2026-12-05) proved over its body, as `Interpret` (until then an axiom)
+endpoint_RequiresCredentials: =_root_.Perennial.strings.wp_HasPrefix =_root_.Perennial.strings.wp_Contains
 # (#81 group D, 2026-12-03) what grpc runs of etcd's resolver once dialed: `Build` (and its `state`,
 # over `endpoint.Interpret`), which `etcdResolver_grpc` (`internal/resolver/ResolverAt.lean`) takes
 endpoint_Interpret: =_root_.Perennial.strings.wp_HasPrefix =_root_.Perennial.strings.wp_Contains

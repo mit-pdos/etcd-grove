@@ -160,7 +160,7 @@ theorem startMember.wp_proof
   have Hown : (netRh γn).owner peerAddr = id := by
     rw [netRh_owner]
     exact netOwner_of_mem γn.dir (by rw [Hγn2]; exact Hdirok.2.1) id peerAddr (by rw [Hγn2]; exact Hdir)
-  wp_apply (wp_RaftHandler Hmux srv γn id τ peerAddr Hown) as %h Hh
+  wp_apply (wp_RaftHandler Hmux srv γn id τ peerAddr Hown) as %h ⟨%_, Hh⟩
   · iframe #
   (try wp_auto)
   wp_apply wp_fork $$ [Hlis Hh HServeR]

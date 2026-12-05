@@ -808,6 +808,11 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   have Hkey0 : ∀ k, backend.dget D mvcc.keyName k = none := fun k => by
     have h := mvcc.dget_of_keyView HbP HD k
     simpa using h
+  -- (the backend-model predicate stage, part 2) the hook values' bit at the open, `true`: the boot
+  -- data's meta keys are the protocol's (`Hm0`)
+  icases backend.newPostK_hvV _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, #Hhv0⟩
+  ihave #Hhv : backend.hvV d.γB true $$ [Hhv0]
+  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1)]
   imod (boot_storage hfresh hopen hrest Hbnd N HrbN ({ d with cm := true } : mvcc.KBReal)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) D E₀ γbe HbP HlP rfl Hkey0 HnoCmp)
     $$ [Hnew Hlate HγbW]
@@ -833,6 +838,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   · iExactEq Hrbo; rfl
   ihave HbkP : backend.bkRPool d.γB d.P d.be $$ [HbkP]
   · iExactEq HbkP; rfl
+  icases bkRPool_rdPool _ _ _ $$ HbkP with ⟨HbkP, #Hrdp⟩
   ihave HrdA : iprop(backend.rdAuth d.γB d.P d.be ∗ backend.rbClaimToks d.γB d.P (fun _ => True)) $$ [HrdA]
   · iExactEq HrdA; rfl
   ihave Hopen : backend.bOpen d.γB (1 : Qp).half $$ [Hopen]
@@ -1115,8 +1121,18 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   -- (alarm-noax, 2026-12-05) the boot's claim tokens: the auth buckets' to the kit, the alarm
   -- bucket's to `restoreAlarms` (`restore`'s `GetAllAlarms`), the rest dropped
   icases HrdA with ⟨HrdA, HtokAll⟩
-  ihave HtokAll := backend.rbClaimToks_sub d.γB d.P (fun _ => True)
-    (fun n => authBkts n ∨ n = go!"alarm") (fun _ _ => trivial) $$ HtokAll
+  -- (mrm-noax, 2026-12-05, coordinator-E #50 7433436655) the members buckets' made permanent (`rbNoClaim`,
+  -- for the backend's facts `srvBeRO`), until then dropped
+  ihave HtokAll := (backend.rbClaimToks_set d.γB d.P (fun _ => True)
+    (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
+    (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HtokAll
+  icases (backend.rbClaimToks_split d.γB d.P membership.memberBkts (fun n => ¬ membership.memberBkts n)
+    (fun _ h1 h2 => h2 h1)).1 $$ HtokAll with ⟨HtokM, HtokAll⟩
+  imod backend.rbClaimToks_noClaim d.γB d.P membership.memberBkts _ $$ HtokM with #HnoC
+  ihave HtokAll := backend.rbClaimToks_sub d.γB d.P (fun n => ¬ membership.memberBkts n)
+    (fun n => authBkts n ∨ n = go!"alarm") (fun n h => by
+      simp only [authBkts, auth.authBkts, membership.memberBkts] at h ⊢
+      rcases h with (rfl | rfl | rfl) | rfl <;> decide) $$ HtokAll
   icases (backend.rbClaimToks_split (GF := GF) d.γB d.P authBkts (· = go!"alarm")
     (fun n h1 h2 => by subst h2; exact (by simp [authBkts, auth.authBkts] : ¬ authBkts go!"alarm") h1)).1 $$ HtokAll with ⟨HtokA, HtokAl⟩
   icases authKitIn_take M d $$ [Hopen HrdA HtokA Hwk1 Hwk2] with ⟨HkIn, Hopen⟩
@@ -1785,7 +1801,16 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   · inext; iunfold bemuP; iexists ({ d with cm := true } : mvcc.KBReal)
     iframe be Hγbm
     iunfold srvBeRO
-    iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P); iexact HBs
+    iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)
+    isplitr
+    · iexact HBs
+    isplitr
+    · iexact Hhv
+    isplitr
+    · iExactEq Hrdp; rfl
+    isplitr
+    · iExactEq HnoC; rfl
+    ipureintro; exact ⟨HmB, HmrB⟩
   icases replicate_take1 _ _ hM1 $$ Hbmslots with ⟨Hbmr, Hbmslots⟩
   -- (D19g (b)) `v3rpc.Server`'s reader slot of `bemu`
   icases replicate_take1 _ _ (by omega) $$ Hbmslots with ⟨Hbmr2, Hbmslots⟩
@@ -2652,7 +2677,16 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
       · ipureintro; rfl
       isplitr
       · iunfold srvBeRO
-        iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P); iexact HBs
+        iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)
+        isplitr
+        · iexact HBs
+        isplitr
+        · iexact Hhv
+        isplitr
+        · iExactEq Hrdp; rfl
+        isplitr
+        · iExactEq HnoC; rfl
+        ipureintro; exact ⟨HmB, HmrB⟩
       isplitl [HbkP]
       · iExactEq HbkP; rfl
       iexact HrtA
@@ -2800,6 +2834,8 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     iexists bc.cl'
     isplitr
     · iexact cluster
+    isplitr
+    · iexact Hcvm
     iintro !> %h %Φ' !> Hk HΦ'
     iapply (h84 s bc.cl' h) $$ [Hk] [HΦ']
     · iframe Hcvm Hpkg cluster; iframe Hk

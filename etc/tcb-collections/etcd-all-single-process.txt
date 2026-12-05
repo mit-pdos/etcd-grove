@@ -70,7 +70,6 @@ axiom io.Pipe.wp_proof
 axiom io.PipeWriter.CloseWithError.wp_proof
 axiom lease.Lease.expired.wp_proof
 axiom membership.RaftCluster.String.wp_proof
-axiom membership.clusterImageOk_restModel.wp_proof
 axiom os.Getpagesize.wp_proof
 axiom probing.NewHandler.wp_proof
 axiom probing.NewProber.wp_proof
@@ -95,7 +94,6 @@ axiom rafthttp.addPeerToProber.wp_proof
 axiom rafthttp.netErrNotRemoved_ok
 axiom rand.Float64.wp_proof
 axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom semver.NewVersion.wp_proof
 axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof

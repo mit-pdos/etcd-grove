@@ -11,7 +11,8 @@ in the stream's queue.
   wire part, with the shape the old model has (`watchRespShape`: a header; every event a put or a delete,
   with a key-value). The producer's route: `watchRespSendU_of_lit` (a struct literal with a frozen or nil
   header and frozen events is owned, `watchRespOwnC_intro`, then frozen, `watchRespOwnC_freeze`, #37's).
-- `recv` (`watchRespRecvU`): the instance's **owned** message (the decoded object), with the shape.
+- `recv` (`watchRespRecvU`): the decoded object split as the client takes it (`watchRespDecC_split`: the
+  rest frozen, the header **owned**), with the shape (step D, 2026-12-05; it was the instance's `ownC`).
 `own`, `tree` and `wireLen` (the default `grpcMsgMax`: no bound) stay the old model's; none reads `src`
 (`WireOnly`). The encodings `watchRespEnc` are heap-free (`ok`: valid unknown fields, the UTF-8 reason the
 codec's `marshals` asks, the shape).
@@ -24,18 +25,16 @@ codec's `marshals` asks, the shape).
   send loop cannot produce `watchRespSendU` until mvcc's events are protobuf's frozen ones (`evIs` restated
   over `eventRoC`; `KeyValue` has no `PbOwned` instance yet): a change upstream of the watch, in mvcc's
   `InvWatchBatch`, not an instance law.
-- *new `recv` ⊢ old `recv`* (`watchRespRecv`): false. The old model gives the client the header's fields
-  **owned** (`hdrOwn`) and each event as `mvcc.evIs` (the whole struct `↦□`); the instance's decoded object
-  holds the header frozen (`optHdr`, `hdrRoC`) and each event as `eventRoC` (fields `↦□`, the size cache and
-  unknown fields in `pbMsg`). The top-level fields (owned) and the events' slice (`↦*□` after persisting) would
-  follow. The header: Go's decoded header is the receiver's own allocation, so a `decC` with the header owned
-  is an ask for #37; the events: the client's consumers would read events through `eventRoC` instead of
-  `mvcc.evIs` (a change of the client's watch proofs, `WatchRun`/`dispatchEvent`).
+- *new `recv` ⊢ old `recv`* (`watchRespRecv`): false for the events (the old model holds each as `mvcc.evIs`,
+  the whole struct `↦□`; the decoded ones are `eventRoC`). Not needed: since Watch's S-B the client reads a
+  received reply through the view `watchRespRd` (`WatchIface.lean`'s W5), which the restated `recv` gives
+  (`WatchIfaceU.lean`), its header owned (`watchRespHdrOwn`) and its events through `eventRoC_fields`.
 -/
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcCodec
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatchStream
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchWire
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreeze
 
@@ -53,9 +52,6 @@ namespace v3rpc
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3
 
-/-- **A watch response's wire part**: the model without its ghost source. -/
-def watchRespWire (m : WatchRespM) : WatchRespM := { m with src := none }
-
 /-- A `KeyValue`'s content as etcd's key-value. -/
 def watchKvToM (k : EtcdPb.KvC) : EtcdKv :=
   ⟨k.key, k.createRevision, k.modRevision, k.version, k.value, k.lease⟩
@@ -64,9 +60,6 @@ def watchKvToM (k : EtcdPb.KvC) : EtcdKv :=
 def watchEvToM (e : EtcdPb.EventC) : mvcc.EvM :=
   { del := decide (e.type = W32 1), kv := (e.kv.map watchKvToM).getD ⟨[], 0, 0, 0, [], 0⟩,
     prevKv := e.prevKv.map watchKvToM }
-
-/-- A `ResponseHeader`'s content as the header model. -/
-def watchHdrToM (h : EtcdPb.HdrC) : HdrM := ⟨h.clusterId, h.memberId, h.revision, h.raftTerm, h.leaderId⟩
 
 /-- **A `*pb.WatchResponse`'s wire part, read off its content** (no header: the zero one; no source). -/
 def watchRespToW (c : EtcdPb.WatchRespC) : WatchRespM :=
@@ -98,10 +91,14 @@ def watchRespSendU (l : Loc) (m : WatchRespM) : IProp GF :=
   iprop(∃ c : EtcdPb.WatchRespC, (EtcdPb.pbWatchRespC (GF := GF)).data.roC l c ∗
     ⌜watchRespToW c = watchRespWire m ∧ watchRespShape c⌝)
 
-/-- **A received watch response holding `m`** (S6's restated `recv`): the instance's owned message (the
-decoded object), of the old model's shape, reading as `m`'s wire part. -/
+/-- **A received watch response holding `m`** (S6's restated `recv`; step D of Watch's S-B, 2026-12-05): the
+decoded object split as the client takes it (the instance's `watchRespDecC_split`): its fields and events
+frozen (`watchRespRest`), its header owned (`watchRespHdrOwn`: the receiver's own allocation, which the
+client's users write, `Election.observe`), of the old model's shape, reading as `m`'s wire part. Until step D
+it was the instance's `ownC` (the header frozen), from which the client's view `watchRespRd` (`hdrOwn`) does
+not follow. -/
 def watchRespRecvU (l : Loc) (m : WatchRespM) : IProp GF :=
-  iprop(∃ c : EtcdPb.WatchRespC, (EtcdPb.pbWatchRespO (GF := GF)).ownC l c ∗
+  iprop(∃ c : EtcdPb.WatchRespC, EtcdPb.watchRespRest (GF := GF) l c ∗ EtcdPb.watchRespHdrOwn l c ∗
     ⌜watchRespToW c = watchRespWire m ∧ watchRespShape c⌝)
 
 /-- **`pbWatchResponse` restated over the instance** (`watchRespSendU`, `watchRespRecvU`; `WatchRespM`
@@ -177,20 +174,19 @@ theorem pbWatchResponseU_codecAtW :
   · -- an owned message is any owned message
     intro l
     exact .rfl
-  · -- the decoded message: the receiver's owned copy, at every model of its wire part
+  · -- the decoded message: split, its header owned, at every model of its wire part
     intro l c _ huniq henc m hm
     obtain ⟨c', hc', ⟨hu', hu8, hs'⟩, he⟩ := henc
     have hcc : c' = c := huniq c' ((EtcdPb.pbWatchRespC_marshals c').2 hu8)
       ((EtcdPb.pbWatchRespC_ufValid c').2 hu') he.symm
     subst hcc
-    change EtcdPb.watchRespDecC l c' ⊢ |={⊤}=> watchRespRecvU l m
+    change (EtcdPb.pbWatchRespC (GF := GF)).data.decC l c' ⊢ |={⊤}=> watchRespRecvU l m
     iintro H
-    imod (EtcdPb.watchRespDecC_own l c' ⊤) $$ H with H
+    imod (EtcdPb.watchRespDecC_split l c' ⊤) $$ H with ⟨Hr, Hh⟩
     imodintro
     unfold watchRespRecvU
-    rw [pbWatchRespO_ownC_eq]
     iexists c'
-    iframe H
+    iframe Hr Hh
     ipureintro
     exact ⟨hm.symm, hs'⟩
   · -- the model reads only its wire part

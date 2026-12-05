@@ -26,7 +26,7 @@ network (a static cluster's, all added before the freeze), of the member owning 
 a handler of `a` for the raft protocol (`raftProto`), lending each invocation an `R` and one of
 the lock's reader tokens. A mux of the pipeline handler (`/raft`), the stream handler
 (`/raft/stream/`), the snapshot handler (`/raft/snapshot`, the snapshot stream's axiom) and the
-prober's (`/raft/probing`). For a run whose `httpmuxgo121` GODEBUG setting is not `"1"`
+prober's (`/raft/probing`): a handler `Handle` accepts (`http.handlerRegOk`: the mux, a non-nil pointer). For a run whose `httpmuxgo121` GODEBUG setting is not `"1"`
 (`net.http.godebugHttpmuxgo121`, #85 7401319480: `http.mux_handlerOk_spec`'s hypothesis). -/
 abbrev rafthttp.Transport.Handler.spec : Prop :=
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
@@ -35,7 +35,7 @@ abbrev rafthttp.Transport.Handler.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
       trState γn t c }}
     (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Handler")) (Val #()))
-  {{ (h : GoInterface), RET #h;
+  {{ (h : GoInterface), RET #h; ⌜http.handlerRegOk h⌝ ∗
       http.handlerOk (raftHttpNet (netRh γn)) a iprop(c.R ∗ transportTok γn t c) h }}
 
 end spec

@@ -232,7 +232,14 @@ schema_membershipBackend__MustSaveMemberToBackend: schema_BackendMemberKey json_
 # (prove-ps2-members, 2026-11-22) the member delete, proved from its body over the backend's specs
 schema_BackendMemberKey: types_ID__String_ptr
 schema_membershipBackend__MustDeleteMemberFromBackend: schema_BackendMemberKey backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafeDelete batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
-schema_membershipBackend__MustReadMembersFromBackend:
+# (mrm-noax, 2026-12-05) the member read, proved from its body: the walk of `members` (`snapshotmeta.ReadMembers`,
+# each value decoded by the encoding/json model's `**Member` route) and of `members_removed`
+snapshotmeta_MustParseMemberID: types_IDFromString
+schema_mustParseMemberIDFromBytes: snapshotmeta_MustParseMemberID
+snapshotmeta_ReadMembers: readTx__UnsafeForEach snapshotmeta_MustParseMemberID json_UnmarshalMemberPtrPtr
+schema_UnsafeReadMembers: snapshotmeta_ReadMembers schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+schema_membershipBackend__readMembersFromBackend: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeForEach schema_UnsafeReadMembers schema_mustParseMemberIDFromBytes schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+schema_membershipBackend__MustReadMembersFromBackend: schema_membershipBackend__readMembersFromBackend
 EtcdServer__applyConfChange: EtcdServer__Logger EtcdServer__MemberID RaftCluster__ValidateConfigurationChange RaftCluster__AddMember RaftCluster__PromoteMember RaftCluster__RemoveMember schema_membershipBackend__MustSaveMemberToBackend schema_membershipBackend__MustDeleteMemberFromBackend schema_membershipBackend__MustReadMembersFromBackend storage_BackendHooks__SetConfState consistentIndex__ConsistentApplyingIndex rafthttp_Transport__RemovePeer raftpb_ConfChange__GetType raftpb_ConfChange__GetNodeId json_Unmarshal zap_Logger__Error zap_Bool zap_Error
 # The apply thread's small callees, with bodies (proved): the server's leader test and
 # logger (server.go), the notifier (pkg/notify), the election timeout (server/config), the
@@ -1082,7 +1089,7 @@ bootstrappedWAL__MemoryStorage: =srvApi_wp_NewMemoryStorage MemoryStorage__Apply
 # (`notes/bootstrap-proof-plan.md` §7.4): `bootstrapStorage` over `bootstrapNewWAL`, over the WAL
 # metadata's marshal and `wal.Create` in the fresh area (hypotheses: the metadata's protobuf type is not
 # registered; `Create`'s no-error spec, its fresh room and the area's paths are #15's, the WAL plan's
-# L5: their spec files say what each needs); `bootstrapRaft` over `MemberIDs` (stage 2's, a hypothesis)
+# L5: their spec files say what each needs); `bootstrapRaft` over `MemberIDs` (proved, #85 2026-12-05)
 # and `bootstrapRaftFromCluster` (hypotheses until #85, 2026-12-04: `MemberByName`, `Member`'s value and its peer URLs'
 # nil-ness, `notes/STATUS.md`); `raftConfig` over zap's `Named` and `NewRaftLoggerZap` (hypotheses,
 # names-only)
@@ -1127,7 +1134,8 @@ bootstrappedWAL__catchUpWithBackend: schema_ReadConsistentIndex HardState__GetCo
 # `ConsistentIndex`): S5 links it with `bootstrapBackend`'s restart arm (notes/bootstrap-restart-s4a.md)
 zap_Logger__Named: ?
 raftConfig: zap_Logger__Named NewRaftLoggerZap
-membership_RaftCluster__MemberIDs+Mem: ?
+# (#85, 2026-12-05) under the shared cluster's lock, over `memIdsOk` (ledger 2026-12-04)
+membership_RaftCluster__MemberIDs+Mem: sort_Sort types_IDSlice__Len types_IDSlice__Less types_IDSlice__Swap
 # (#85, 2026-12-04) proved over the shared cluster's lock; `Member`'s over `Clone`'s values (`specVals`)
 Member__Clone+Vals:
 membership_RaftCluster__MemberByName+Mem: Member__Clone

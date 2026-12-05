@@ -1106,10 +1106,20 @@ reader's state holds only well-formed values at the compaction keys. -/
 theorem fkRd_wf (γ : BNames) (P : BParams) (rv : RView) :
     fkV (GF := GF) γ true ∗ fkRd γ P rv ⊢ ⌜fkWfRv P rv⌝ := by
   unfold fkRd fkV fkVR
-  iintro ⟨⟨%n, %v, #Ht⟩, %f, %g, -, #Hw, %Hf⟩
-  ihave %Hag := dghostVar_agree γ.fkv ((true, n, v) : FkG) DFrac.discard g DFrac.discard $$ Ht Hw
+  iintro ⟨⟨%h, %n, %v, #Ht⟩, %f, %g, -, #Hw, %Hf⟩
+  ihave %Hag := dghostVar_agree γ.fkv (((true, h), n, v) : FkG) DFrac.discard g DFrac.discard $$ Ht Hw
   subst Hag
-  ipureintro; exact Hf.1.2 rfl
+  ipureintro; exact Hf.1.2.1 rfl
+
+/-- **The read law of the hook values' bit** (the backend-model predicate stage, 2026-12-05): with
+the bit `true`, a reader's state holds only well-formed values at the hook's own keys. -/
+theorem hvRd_wf (γ : BNames) (P : BParams) (rv : RView) :
+    hvV (GF := GF) γ true ∗ fkRd γ P rv ⊢ ⌜hvWfRv P rv⌝ := by
+  unfold fkRd hvV fkVR
+  iintro ⟨⟨%w, %n, %v, #Ht⟩, %f, %g, -, #Hw, %Hf⟩
+  ihave %Hag := dghostVar_agree γ.fkv (((w, true), n, v) : FkG) DFrac.discard g DFrac.discard $$ Ht Hw
+  subst Hag
+  ipureintro; exact Hf.1.2.2 rfl
 
 /-- `fkRd_abs` with the flag alone (`fkFlag`, mvcc's M3). -/
 theorem fkRd_absF (γ : BNames) (P : BParams) (rv : RView) :

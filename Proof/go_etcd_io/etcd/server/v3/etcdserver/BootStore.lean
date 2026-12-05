@@ -78,9 +78,16 @@ theorem newPostK_bootNewPool (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPs
   iunfold backend.newPostKM
   iintro ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
   imod bootRdToks_split hT E γ P b $$ HnRd with ⟨HnPool, HrtM, HnRA, HnRT⟩
+  -- (mrm-noax, 2026-12-05) the members buckets' claim tokens made permanent (`rbNoClaim`)
+  ihave HnTok := (backend.rbClaimToks_set γ P (fun _ => True)
+    (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
+    (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HnTok
+  icases (backend.rbClaimToks_split γ P membership.memberBkts (fun n => ¬ membership.memberBkts n)
+    (fun _ h1 h2 => h2 h1)).1 $$ HnTok with ⟨HnTokM, HnTok⟩
+  imod backend.rbClaimToks_noClaim γ P membership.memberBkts E $$ HnTokM with #HnNC
   imodintro
   iunfold bootNewPool
-  iframe HnB HnSC HK HnV HnH HnRB HnPool HrtM HnRA HnRT HnDl HnFk HnSr HnTok
+  iframe HnB HnSC HK HnV HnH HnRB HnPool HrtM HnRA HnRT HnDl HnFk HnSr HnTok HnNC
 
 /-- **The boot's storage and write budget** (see the file header): from `bootstrap`'s backend
 (`newPostK` at the store's write invariant `mvccW bk.gx` and the batch lock's `Pk`, with the payment
@@ -200,11 +207,13 @@ theorem boot_storageR
       backend.isStopChans bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be ∗
       backend.plHook bk.γB func.nil ∗ backend.rbOwn bk.γB (backend.rbData bk.P D) ∗
       backend.bkRPool bk.γB bk.P bk.be ∗
-      (backend.rdAuth bk.γB bk.P bk.be ∗ backend.rbClaimToks bk.γB bk.P (fun _ => True)) ∗
+      -- (mrm-noax, 2026-12-05) the claim tokens but the members buckets', whose are permanent (`rbNoClaim`)
+      (backend.rdAuth bk.γB bk.P bk.be ∗ backend.rbClaimToks bk.γB bk.P (fun n => ¬ membership.memberBkts n) ∗
+        backend.rbNoClaim bk.γB bk.P membership.memberBkts) ∗
       backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk := by
   iintro ⟨Him, Hnew, Hreg, #Hsz, Hq⟩
   iunfold bootNewPool at Hnew
-  icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnPool, HrtM, HnRA, HnRT, HnDl, HnFk, HnSr, HnTok⟩
+  icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnPool, HrtM, HnRA, HnRT, HnDl, HnFk, HnSr, HnTok, #HnNC⟩
   iunfold bootLeft at HK
   icases HK with ⟨HnWb, Ho⟩
   -- the open token's shares: the constructors' half, the pool's, the stock's
@@ -250,7 +259,7 @@ theorem boot_storageR
   ihave ⟨HbkP, HoX⟩ := backend.bkRPool_intro d0.γB d0.P d0.be $$ [$HnPool $Hop]
   imodintro
   iexists γp
-  iframe Hat0 Hrg Hstock Hsto HnB HnSC HnH HnRB HbkP HnRA HnTok Ho Hw5
+  iframe Hat0 Hrg Hstock Hsto HnB HnSC HnH HnRB HbkP HnRA HnTok HnNC Ho Hw5
   isplitr
   · iintro !> %E %hE
     rw [srvWTPool_congr E E₂ γp hE]
