@@ -132,9 +132,9 @@ theorem isKeyBackendG_weaken (b : GoInterface) (View : Qp → Bucket → IProp G
   iintro ⟨#H, #Hd⟩
   iunfold isKeyBackendG at H
   iunfold isKeyBackendG
-  icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, -⟩
+  icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hwk, -⟩
   iexists bi
-  iframe Hfc Hsz Hszu
+  iframe Hfc Hsz Hszu Hwk
   isplitr
   · ipureintro; exact Hbi
   isplitr
@@ -356,9 +356,9 @@ theorem isKeyBackendG_congrDel (b : GoInterface) (View : Qp → Bucket → IProp
   iintro ⟨#H, #Hf, #Hb⟩
   iunfold isKeyBackendG at H
   iunfold isKeyBackendG
-  icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hcmp⟩
+  icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hwk, #Hcmp⟩
   iexists bi
-  iframe Hfc Hsz Hszu Hcmp
+  iframe Hfc Hsz Hszu Hwk Hcmp
   isplitr
   · ipureintro; exact Hbi
   isplitr

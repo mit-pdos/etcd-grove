@@ -52,7 +52,7 @@ def bootP (lim : w64) : backend.BParams :=
         k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes ∨
         k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes)),
     RB := fun n => decide (n ∈ mvcc.restBuckets), hookMax := 4, limit := lim,
-    FV := mvcc.metaRevVal }
+    FV := mvcc.metaRevVal, KV := mvcc.bucketKeyOk, HV := mvcc.kbHV }
 
 theorem bootKB_P_eq (γB : backend.BNames) (be : Loc) (gx : GName) (lim : w64) :
     (bootKB γB be gx lim).P = bootP lim := rfl
@@ -88,8 +88,8 @@ theorem bootKB_P (γB : backend.BNames) (be : Loc) (gx : GName) (lim : w64)
       (bootKB γB be gx lim).P.has mvcc.membersBI ∧
       (bootKB γB be gx lim).P.has mvcc.membersRemovedBI ∧
       (bootKB γB be gx lim).P.has mvcc.clusterBI := by
-  refine ⟨⟨by kbdec, by kbdec, fun _ => rfl, fun _ => rfl, by kbdec, by kbdec⟩,
-    ⟨by kbdec, by kbdec, by kbdec, by kbdec, by kbdec, by kbdec, by kbdec⟩,
+  refine ⟨⟨by kbdec, by kbdec, fun _ => rfl, fun _ => rfl, by kbdec, by kbdec, fun _ => Iff.rfl⟩,
+    ⟨by kbdec, by kbdec, by kbdec, by kbdec, by kbdec, by kbdec, by kbdec, fun _ _ h => h⟩,
     ⟨by kbdec, by kbdec, by kbdec, by kbdec, by kbdec⟩, ⟨?_, h0, h1, by kbdec, ?_⟩, rfl,
     ⟨by kbdec, by kbdec, fun k => ?_⟩, by kbdec, by kbdec, by kbdec, by kbdec, by kbdec,
     by kbdec, by kbdec⟩

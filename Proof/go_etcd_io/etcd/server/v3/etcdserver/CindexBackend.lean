@@ -95,6 +95,32 @@ theorem metaTermOf_of_metaIs {S : Data} {m : MetaCI} (h : metaIs S m) : metaTerm
     simp only
     rw [List.take_of_length_le (Nat.le_of_eq (u64Be_length _)), beToU64_u64Be]
 
+/-- **Data holding the meta keys `m` has a real instance's well-formed hook values** (the
+backend-model predicate stage, part 2, 2026-12-05): `KBReal.P`'s hook keys are `Meta`'s, and its
+consistent index and term are absent or a nonzero `u64Be` (`encMeta`), what `kbHV` asks; so the
+constructor's bit `hvWInit` is `true` at the server's every open (`hvWInit_of_wf`). -/
+theorem KBReal_hvWfD_of_metaIs (d : mvcc.KBReal) {D : Data} {m : MetaCI} (h : metaIs D m) :
+    hvWfD (mvcc.KBReal.P d) D := by
+  unfold hvWfD entWfD hvEnt
+  intro n k v hv hk
+  by_cases hn : n = schema.metaName
+  · subst hn
+    show mvcc.kbHV k v
+    rintro (rfl | rfl)
+    · rw [h.1] at hv
+      unfold encMeta at hv
+      split at hv
+      · cases hv
+      · rename_i h0
+        exact ⟨m.1, h0, (Option.some.inj hv).symm⟩
+    · rw [h.2] at hv
+      unfold encMeta at hv
+      split at hv
+      · cases hv
+      · rename_i h0
+        exact ⟨m.2, h0, (Option.some.inj hv).symm⟩
+  · exact mvcc.KBReal.P_hv_of_ne d hn hk
+
 /-- The backend's parameters make the consistent index's three keys in `Meta` the hook's own
 (`Meta` in the table, a hook's bucket, the index, term and (keepfix (c)) raft-term keys `HK`), with room for
 the hook's three puts, and (D22, 2026-10-23) `Meta` not a tracked bucket (`RB`). -/
@@ -102,7 +128,8 @@ def ciKeys (P : BParams) : Prop :=
   P.has mvcc.metaBI ∧ P.HB schema.metaName = true ∧ 3 ≤ P.hookMax ∧
     P.HK schema.metaName schema.ciKeyBytes = true ∧ P.HK schema.metaName schema.termKeyBytes = true ∧
     P.HK schema.metaName schema.raftTermKeyBytes = true ∧
-    P.RB schema.metaName = false
+    P.RB schema.metaName = false ∧
+    (∀ k v, mvcc.kbHV k v → P.HV k v)
 
 theorem ci_ne_term : schema.ciKeyBytes ≠ schema.termKeyBytes := by decide
 theorem ci_ne_rt : schema.ciKeyBytes ≠ schema.raftTermKeyBytes := by decide
@@ -206,10 +233,10 @@ theorem hookRun_put {P : BParams} (hPw : P.Wf) (hP : ciKeys P) {st0 st : BSess} 
   obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc⟩ := h
   have hpz : sint.Z (st.pend + W64 1) = sint.Z st.pend + 1 := by word
   refine ⟨hC, hR, ?_, ?_, ?_, ?_, hn, htx, hc.1, hc.2.1, hc.2.2.1,
-    trkKept_put_other hPw hP.1 hP.2.2.2.2.2.2 hc.2.2.2⟩
+    trkKept_put_other hPw hP.1 hP.2.2.2.2.2.2.1 hc.2.2.2⟩
   · show sData P (st.S.insert mvcc.metaBI.name ((bktOf st.S mvcc.metaBI.name).insert kb vb)) = _
     rw [storage.sData_put_HB (n := mvcc.metaBI.name) hP.2.1]; exact hS
-  · rw [rbData_put_other _ _ _ _ _ hP.2.2.2.2.2.2]; exact hB
+  · rw [rbData_put_other _ _ _ _ _ hP.2.2.2.2.2.2.1]; exact hB
   · intro n i hni hHB
     show bkOf (wbAdd st.W.bks mvcc.metaBI.id (kb, vb)) i = _
     rw [bkOf_wbAdd]
@@ -467,7 +494,7 @@ theorem hookTM_put_ci (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) 
     split <;> split <;> intro h1 <;> omega
   have hSB : P.SB mvcc.metaBI.name = true → (∀ kc vc,
       (bktOf st.C mvcc.metaBI.name).lookup kc = some vc → strLt kc schema.ciKeyBytes) ∧
-      st.dl.lookup (mvcc.metaBI.name, schema.ciKeyBytes) = none := by
+      st.dl.lookup (mvcc.metaBI.name, schema.ciKeyBytes) = none ∧ P.KV schema.ciKeyBytes := by
     intro h
     have := HPw.2.2.2.2 _ h
     rw [show mvcc.metaBI.name = schema.metaName from rfl, hP.2.1] at this
@@ -475,13 +502,14 @@ theorem hookTM_put_ci (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) 
   have hhk : P.hk mvcc.metaBI.name schema.ciKeyBytes = true := ciKeys_hk hP (Or.inl rfl)
   have hhk' : P.hk schema.metaName schema.ciKeyBytes = true := ciKeys_hk hP (Or.inl rfl)
   wp_apply (hPut γ P W Pk b t st bk mvcc.metaBI key val schema.ciKeyBytes (u64Be x) hP.1
-      (by decide) (by decide) hpend hSB (fun h => absurd h (by decide)) false false)
+      (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
+      (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩)) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
     rw [fkPut_eq γ _ _ (by decide)]
     rw [hkPut_hk hhk]
     iframe Hhk
-    simp only [rbPut, show mvcc.metaBI.name = schema.metaName from rfl, hP.2.2.2.2.2.2,
+    simp only [rbPut, show mvcc.metaBI.name = schema.metaName from rfl, hP.2.2.2.2.2.2.1,
       Bool.false_eq_true, ↓reduceIte]
     repeat (first | itrivial | isplitr)
   iapply HΦ
@@ -535,7 +563,7 @@ theorem hookTM_put_term (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF
     split <;> split <;> intro h1 <;> omega
   have hSB : P.SB mvcc.metaBI.name = true → (∀ kc vc,
       (bktOf st.C mvcc.metaBI.name).lookup kc = some vc → strLt kc schema.termKeyBytes) ∧
-      st.dl.lookup (mvcc.metaBI.name, schema.termKeyBytes) = none := by
+      st.dl.lookup (mvcc.metaBI.name, schema.termKeyBytes) = none ∧ P.KV schema.termKeyBytes := by
     intro h
     have := HPw.2.2.2.2 _ h
     rw [show mvcc.metaBI.name = schema.metaName from rfl, hP.2.1] at this
@@ -543,13 +571,14 @@ theorem hookTM_put_term (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF
   have hhk : P.hk mvcc.metaBI.name schema.termKeyBytes = true := ciKeys_hk hP (Or.inr rfl)
   have hhk' : P.hk schema.metaName schema.termKeyBytes = true := ciKeys_hk hP (Or.inr rfl)
   wp_apply (hPut γ P W Pk b t st bk mvcc.metaBI key val schema.termKeyBytes (u64Be x) hP.1
-      (by decide) (by decide) hpend hSB (fun h => absurd h (by decide)) false false)
+      (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
+      (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩)) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
     rw [fkPut_eq γ _ _ (by decide)]
     rw [hkPut_hk hhk]
     iframe Hhk
-    simp only [rbPut, show mvcc.metaBI.name = schema.metaName from rfl, hP.2.2.2.2.2.2,
+    simp only [rbPut, show mvcc.metaBI.name = schema.metaName from rfl, hP.2.2.2.2.2.2.1,
       Bool.false_eq_true, ↓reduceIte]
     repeat (first | itrivial | isplitr)
   iapply HΦ
@@ -725,7 +754,7 @@ theorem hookTM_rtWriter (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF
     split <;> split <;> intro h1 <;> omega
   have hSB : P.SB mvcc.metaBI.name = true → (∀ kc vc,
       (bktOf st.C mvcc.metaBI.name).lookup kc = some vc → strLt kc schema.raftTermKeyBytes) ∧
-      st.dl.lookup (mvcc.metaBI.name, schema.raftTermKeyBytes) = none := by
+      st.dl.lookup (mvcc.metaBI.name, schema.raftTermKeyBytes) = none ∧ P.KV schema.raftTermKeyBytes := by
     intro h
     have := HPw.2.2.2.2 _ h
     rw [show mvcc.metaBI.name = schema.metaName from rfl, hP.2.1] at this
@@ -733,13 +762,15 @@ theorem hookTM_rtWriter (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF
   have hhk : P.hk mvcc.metaBI.name schema.raftTermKeyBytes = true := ciKeys_hk_rt hP
   have hhk' : P.hk schema.metaName schema.raftTermKeyBytes = true := ciKeys_hk_rt hP
   wp_apply (hPut γ P W Pk b t st bk mvcc.metaBI key val schema.raftTermKeyBytes (u64Be k ++ u64Be rt) hP.1
-      (by decide) (by decide) hpend hSB (fun h => absurd h (by decide)) false false)
+      (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
+      (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun h => h.elim (fun h => (ci_ne_rt h.symm).elim)
+        (fun h => (term_ne_rt h.symm).elim))) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
     rw [fkPut_eq γ _ _ (by decide)]
     rw [hkPut_hk hhk]
     iframe Hhk
-    simp only [rbPut, show mvcc.metaBI.name = schema.metaName from rfl, hP.2.2.2.2.2.2,
+    simp only [rbPut, show mvcc.metaBI.name = schema.metaName from rfl, hP.2.2.2.2.2.2.1,
       Bool.false_eq_true, ↓reduceIte]
     repeat (first | itrivial | isplitr)
   iapply HΦ
