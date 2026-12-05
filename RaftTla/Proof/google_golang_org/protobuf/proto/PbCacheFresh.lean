@@ -78,6 +78,11 @@ only levels already refreshed, or no cache at all:
     `proto.MarshalCachedPbOwned` run on an owned message holding `ownCFresh` (`PbOwnedOk`, proved per type,
     never asserted): its owned levels are levels of no frozen root, and each frozen sub-message they
     read is `pbCacheFresh` (refreshed before the call), so every frozen level read is refreshed;
+  - the failing specs (#37, `PbMarshalFailOk`, 2026-12-04): `proto.MarshalCachedPbFail` and
+    `proto.MarshalAppendCachedPbFail` require their root's `pbFailFresh` (`PbFailFresh.lean`), a witness
+    produced only by `PbMarshalFailOk`'s `PbModelSize(false)` (through `proto.SizePbFail`, an uncached
+    `proto.Size`), the shape of a default marshal; the owned `proto.MarshalCachedPbOwnedFail` and
+    `proto.MarshalAppendCachedPbOwnedFail` run on `ownCFresh`, as the owned specs above;
   - no spec offers `MarshalOptions{UseCachedSize: true}.Size` or `.Marshal`, or `UseCachedSize` at another
     type, on `roC` alone.
 - **translated code calling protobuf-go** (every `Code/` reference to `proto.MarshalOptions`, 2026-12-02):
