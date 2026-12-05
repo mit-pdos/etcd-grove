@@ -743,6 +743,26 @@ theorem isServerBuiltC_mid (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
     iframe % # ∗
   ipureintro; exact hm
 
+/-- (#85 h36, 2026-12-05) The server's `ClusterVersion()` contract with its cluster's `Version()`'s
+(`clusterVersionOk`, persistent), from the construction premise: what the started member keeps
+(`etcdstart.memberUpL`) for the peer `/version` route. -/
+theorem isServerBuiltC_cv (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
+    (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
+    isServerBuiltC (GF := GF) C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ⊢
+      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗ clusterVersionOk s := by
+  iintro H
+  iunfold isServerBuiltC at H
+  icases H with ⟨H, Hskeep⟩
+  iunfold srvBuiltRC at H
+  iNamed H
+  iframe Hcv
+  iunfold isServerBuiltC
+  iframe Hskeep
+  iunfold srvBuiltRC
+  iframe % # ∗
+
 /-- (prove-ps2-srv, 2026-11-22) The raft wrapper's contract (persistent), from the construction
 premise (`adjustTicks`'s `advanceTicks`). -/
 theorem isServerBuiltC_rn (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)

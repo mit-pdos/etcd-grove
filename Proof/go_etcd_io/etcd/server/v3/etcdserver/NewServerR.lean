@@ -2935,6 +2935,8 @@ theorem NewServer.wp_proofRG
     iexists bc.cl'
     isplitr
     · iexact cluster
+    isplitr
+    · iexact Hcvm
     iintro !> %h %Φ' !> Hk HΦ'
     iapply (h84 s bc.cl' h) $$ [Hk] [HΦ']
     · iframe Hcvm Hpkg cluster; iframe Hk

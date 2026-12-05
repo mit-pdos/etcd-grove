@@ -161,6 +161,9 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid .off s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
     (rnWalTokLM K γrn (srvRAddr s)) $$ Hsb with ⟨Hsb, #HmidS, -⟩
+  -- (#85 h36) the server's `ClusterVersion()` contract, kept for the peer `/version` route
+  icases isServerBuiltC_cv .off s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
+    (rnWalTokLM K γrn (srvRAddr s)) $$ Hsb with ⟨Hsb, #Hcvo⟩
   ihave #Hnm' := Hnm
   iunfold srvNetMember at Hnm'
   icases Hnm' with ⟨⟨%γdp, #Hpok⟩, -⟩

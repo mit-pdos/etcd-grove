@@ -8,7 +8,7 @@ As `StringValueCodec.lean` (the template), for a stream message whose sender's c
 - `send` (`kaRespSendU`): the instance's frozen message at a content whose model is `m` (the old `send`,
   fields `↦□`, does not give it; the producer's route is `kaRespSendU_of_lit`: the handler's struct literal,
   its header frozen or nil, is an owned message by the instance's intro law, frozen by the instance's
-  freeze law, #37's, a hypothesis here);
+  freeze law, #37's `leaseKeepAliveRespOwnC_freeze`);
 - `recv` (`kaRespRecvU`): the instance's **owned** message (a stream's `recv` is owned, not persistent), so
   the receive clause needs no freeze law (the decoded object is the instance's `ownC`). The old `recv`
   (fields `↦□`) follows by persisting the fields (`kaRespRecvU_recv`, an update).
@@ -20,6 +20,7 @@ module
 public import Proof.google_golang_org.grpc.InvGrpcCodec
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveMsg
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreeze
 
 @[expose] public section
 
@@ -66,11 +67,6 @@ theorem pbLeaseKeepAliveResponseU_send :
 theorem pbLeaseKeepAliveRespO_ownC_eq :
     (pbLeaseKeepAliveRespO (GF := GF)).ownC = leaseKeepAliveRespOwnC := rfl
 
-/-- **The instance's freeze law** (#37's, to come): an owned `LeaseKeepAliveResponse` can be frozen. -/
-abbrev kaRespFreezeLaw : Prop :=
-  ∀ (l : Loc) (c : LeaseKeepAliveRespC),
-    (pbLeaseKeepAliveRespO (GF := GF)).ownC l c ⊢ |={⊤}=> (pbLeaseKeepAliveRespC (GF := GF)).data.roC l c
-
 open Iris.ProofMode in
 /-- **The restated `recv` gives the old one, after an update** (a consumer's proof is kept at the switch):
 the owned struct's `Header`, `ID`, `TTL` cells persisted. -/
@@ -103,14 +99,16 @@ theorem kaRespRecvU_recv (l : Loc) (m : w64 × w64) :
 
 open Iris.ProofMode in
 /-- **The producer's route to the restated `send`**: a struct literal with a frozen (or nil) header is an
-owned message (the instance's intro law), frozen by the instance's freeze law. -/
-theorem kaRespSendU_of_lit (hfz : kaRespFreezeLaw (GF := GF)) (l : Loc)
+owned message (the instance's intro law), frozen by the instance's freeze law (#37's
+`leaseKeepAliveRespOwnC_freeze`, landed; until 2026-12-05 a hypothesis here, `kaRespFreezeLaw`). -/
+theorem kaRespSendU_of_lit (l : Loc)
     (v : etcdserverpb.LeaseKeepAliveResponse) (oh : Option HdrC) (du : DFrac) (uf : List w8)
     (hu : ufWire leaseKeepAliveRespSchema uf) :
     l ↦ v ∗ optHdr v.Header' oh ∗ v.unknownFields' ↦*{du} uf ⊢
       |={⊤}=> kaRespSendU (GF := GF) l (v.ID', v.TTL') := by
   have hfz' : leaseKeepAliveRespOwnC l ⟨oh, v.ID', v.TTL', uf⟩ ⊢
-      |={⊤}=> leaseKeepAliveRespRoC (GF := GF) l ⟨oh, v.ID', v.TTL', uf⟩ := hfz l _
+      |={⊤}=> leaseKeepAliveRespRoC (GF := GF) l ⟨oh, v.ID', v.TTL', uf⟩ :=
+    leaseKeepAliveRespOwnC_freeze l _ ⊤
   iintro H
   ihave Ho := leaseKeepAliveRespOwnC_intro l v oh du uf hu $$ H
   ihave Hr := hfz' $$ Ho

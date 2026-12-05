@@ -7,6 +7,7 @@ and `newWatchClient`'s (the reconnection) use. Moved out of `watchGRPCStream__ru
 module
 
 public import Proof.ReceiptTactics
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIface
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__nextResume
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__dispatchEvent
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__addSubstream
@@ -576,39 +577,30 @@ theorem wsElem_mono (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) 
   iapply noCancelOk_mono P ph (fun X e => by subst e; exact hL X Hph) $$ Hnc
 
 /-- **A cancel request `run` builds** (`&pb.WatchRequest{RequestUnion:
-&pb.WatchRequest_CancelRequest{CancelRequest: &pb.WatchCancelRequest{WatchId: X}}}`), persisted. -/
+&pb.WatchRequest_CancelRequest{CancelRequest: &pb.WatchCancelRequest{WatchId: X}}}`), the request
+model's message (`pbWatchRequest_send_intro`, within the cancel's bound). -/
 theorem cancelReq_send (a b c : Loc) (X : w64)
-    (s1 s3 : google_golang_org.protobuf.internal.impl.MessageState) (u1 u3 : GoSlice) (z1 z3 : w32) :
-    a ↦ ({ state' := s1, WatchId' := X, unknownFields' := u1, sizeCache' := z1 } :
+    (s1 s3 : google_golang_org.protobuf.internal.impl.MessageState) (z1 z3 : w32) :
+    a ↦ ({ state' := s1, WatchId' := X, unknownFields' := slice.nil, sizeCache' := z1 } :
         etcdserverpb.WatchCancelRequest) ∗
       b ↦ ({ CancelRequest' := a } : etcdserverpb.WatchRequest_CancelRequest) ∗
       c ↦ ({ state' := s3,
              RequestUnion' :=
                interface.mkOk (go.GoType.PointerType etcdserverpb.WatchRequest_CancelRequest.ty) #b,
-             unknownFields' := u3, sizeCache' := z3 } : etcdserverpb.WatchRequest) ⊢
-    |==> v3rpc.watchReqSend (GF := GF) c (.cancel X) := by
+             unknownFields' := slice.nil, sizeCache' := z3 } : etcdserverpb.WatchRequest) ⊢
+    |={⊤}=> (v3rpc.pbWatchRequest (GF := GF)).send c (.cancel X) := by
   iintro ⟨Ha, Hb, Hc⟩
-  ihave %Hann := typedPointsto_not_null _ _ _ $$ Ha
-  ihave %Hcnn := typedPointsto_not_null _ _ _ $$ Hc
-  iStructNamed Ha
-  iStructNamed Hb
-  iStructNamed Hc
-  ipersist WatchId; ipersist CancelRequest; ipersist RequestUnion
-  imodintro
-  unfold v3rpc.watchReqSend v3rpc.oneofCancel
-  isplitl []
-  · ipureintro; exact Hcnn
+  iapply v3rpc.pbWatchRequest_send_intro c (.cancel X)
+    (by rw [v3rpc.pbWatchRequest_wireLen_cancel]; decide)
+  unfold v3rpc.watchReqLit
   iexists _
-  iframe RequestUnion
-  iexists a
+  iframe Hc
   isplitr
-  · ipureintro; exact Hann
-  isplitl []
-  · iexists b
-    isplitr
-    · ipureintro; rfl
-    iexact CancelRequest
-  iexact WatchId
+  · ipureintro; rfl
+  dsimp only
+  iexists b, a, _
+  iframe Hb Ha
+  ipureintro; exact ⟨rfl, rfl, rfl⟩
 
 /-- A fresh substream (its id field owned) is none of those `run` made. -/
 theorem wsElems_fresh (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (S : RunSt) (U : GMap Loc Unit) (ws : Loc)
@@ -1104,7 +1096,7 @@ theorem reg_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB 
       startOk V B.srr B.rr ∗ v3rpc.downLbW γs Dm ∗ cur2St V γs Dm P B x.id rg lo sent ∗
       streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
       regFacts V γs Dm P B x.id rg lo ∗ sl ↦*□ ps ∗
-      ([∗list] y ∈ ps.zip x.evs, mvcc.evRd (GF := GF) y.1 y.2) ∗
+      ([∗list] y ∈ ps.zip x.evs, client.evRdK (GF := GF) y.1 y.2) ∗
       eventsAt sl (List.zipWith evModelOf x.evs kvs) ∗
       pkQAt sl qs ∗ □ (∀ (k : Nat) (ev0 : mvcc.EvM) (q : Loc), ⌜x.evs[k]? = some ev0⌝ →
         ⌜qs[k]? = some q⌝ → pkSent r x.id ev0 q) ∗
@@ -1239,7 +1231,7 @@ theorem reg_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB 
       iapply cmpl_step V γs Dm m P B x.id rg lo sent (wrOf m h sl) _
         iprop(□ V.W.histLb L ∗ srvWLaws V.W ∗
           □ (∀ (k : Nat) (ev : mvcc.EvM) (kv : Loc), ⌜x.evs[k]? = some ev⌝ → ⌜kvs'[k]? = some kv⌝ →
-            mvcc.kvPtrFixed kv ev.kv) ∗ v3rpc.pkIs r.γpk x.id P.o.base.prevKV ∗
+            v3rpc.watchKvRd kv ev.kv) ∗ v3rpc.pkIs r.γpk x.id P.o.base.prevKV ∗
           □ (∀ (k : Nat) (ev0 : mvcc.EvM) (e : EvModel), ⌜x.evs[k]? = some ev0⌝ → ⌜es[k]? = some e⌝ →
             pkSent r x.id ev0 e.prevKv)) hkst
         (fun hc c2 => by
@@ -1348,7 +1340,7 @@ theorem reg_pre_cmp (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
       startOk V B.srr B.rr ∗ v3rpc.downLbW γs Dm ∗ cur2St V γs Dm P B x.id rg lo sent ∗
       streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
       regFacts V γs Dm P B x.id rg lo ∗ sl ↦*□ ps ∗
-      ([∗list] y ∈ ps.zip x.evs, mvcc.evRd (GF := GF) y.1 y.2) ∗
+      ([∗list] y ∈ ps.zip x.evs, client.evRdK (GF := GF) y.1 y.2) ∗
       eventsAt sl (List.zipWith evModelOf x.evs kvs) ∗
       pkQAt sl qs ∗ □ (∀ (k : Nat) (ev0 : mvcc.EvM) (q : Loc), ⌜x.evs[k]? = some ev0⌝ →
         ⌜qs[k]? = some q⌝ → pkSent r x.id ev0 q) ∗
@@ -1536,7 +1528,7 @@ theorem reg_pre_any (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
       startOk V B.srr B.rr ∗ v3rpc.downLbW γs Dm ∗ cur2St V γs Dm P B x.id rg lo sent ∗
       streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
       regFacts V γs Dm P B x.id rg lo ∗ sl ↦*□ ps ∗
-      ([∗list] y ∈ ps.zip x.evs, mvcc.evRd (GF := GF) y.1 y.2) ∗
+      ([∗list] y ∈ ps.zip x.evs, client.evRdK (GF := GF) y.1 y.2) ∗
       eventsAt sl (List.zipWith evModelOf x.evs kvs) ∗
       pkQAt sl qs ∗ □ (∀ (k : Nat) (ev0 : mvcc.EvM) (q : Loc), ⌜x.evs[k]? = some ev0⌝ →
         ⌜qs[k]? = some q⌝ → pkSent r x.id ev0 q) ∗
