@@ -62,6 +62,9 @@ theorem storage.OpenSnapshotBackend.wp_proof
   wp_start as ⟨#Hss, Hmdp, Hsm, Hhd, Hpo, Hpre⟩
   iunfold snapHeld at Hhd
   icases Hhd with ⟨Hf, HR'⟩
+  -- ((α), the durable take, 2026-12-05) the snapshot file's name claim lent to `DBFilePath`; its crash promise
+  -- and settled file stay here
+  icases backend.fileAtDurS_name _ _ $$ Hf with ⟨%jn, %bn, %hn, %iN, Hnm, Hback⟩
   ihave #Hraftpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
@@ -69,9 +72,12 @@ theorem storage.OpenSnapshotBackend.wp_proof
   wp_auto
   wp_apply wp_GetIndex $$ [$Hraftpb $Hsm] as Hsm
   rw [hmo]
-  wp_apply wp_DBFilePath $$ [$Hss $Hf] as %p %err ⟨Hf, Hp⟩
+  wp_apply (wp_DBFilePath _ _ _ 1 jn bn hn iN) $$ [$Hss $Hnm] as %p %err ⟨Hnm, Hp⟩
+  ihave Hf := Hback $$ Hnm
   icases Hp with (%Hp | ⟨%Herr, Hok⟩)
   · obtain ⟨rfl, rfl⟩ := Hp
+    -- the plain file for the rename (`os.Rename.spec` takes `fileAt`)
+    icases Hf with ⟨-, Hf⟩
     wp_auto
     ipersist cfg
     ihave #Hcf := cfg
@@ -152,6 +158,8 @@ theorem storage.OpenSnapshotBackend.wp_proof
     isplitr
     · ipureintro
       exact ⟨nofun, rfl, fun h => Herr.2 h.1⟩
+    -- ((α)) the durable settled file re-sealed: `DBFilePath` gave the name's claim back
+    icases Hf with ⟨Hf, -⟩
     iunfold snapHeld; iframe Hf HR'
 
 end proof

@@ -611,6 +611,19 @@ theorem boltImageRcpt_gen (G : GooseGlobalGS hlc GF) (L L' : GooseLocalGS GF) (b
   unfold boltImageRcpt fileRcpt
   exact .rfl
 
+/-- **A non-empty database's image is not empty** ((iii′), B4-R R4, 2026-12-05; etcd-grove-03 #50 7439081520,
+coordinator-E 7439045295): `boltImage`'s first case is the empty file of `∅` (`boltImage [] ∅` holds, an empty
+file is what `Open` initializes), and a well-formed file is no empty byte string (`fileImage_nil_not`). What
+upgrades a settled durable file (`fileHoldsMDurS`, `ApiCrash.lean`) to the crash-mode `Open`'s `fileHoldsMDurC`
+when its data is known non-empty. -/
+theorem boltImage_pos {bs : List w8} {D : Data} (h : boltImage bs D) (hD : D ≠ ∅) : 0 < bs.length := by
+  unfold boltImage at h
+  rcases h.2 with ⟨-, hD0⟩ | ⟨C, hi, hm, -⟩
+  · exact absurd hD0 hD
+  · cases bs with
+    | nil => exact absurd hm (fileImage_nil_not C hi)
+    | cons _ _ => simp
+
 end vocab
 
 section stat
