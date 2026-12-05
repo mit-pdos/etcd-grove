@@ -181,6 +181,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   WithProgressNotify_unfold : FuncUnfold WithProgressNotify [] WithProgressNotify.impl
   WithCreatedNotify_unfold : FuncUnfold WithCreatedNotify [] WithCreatedNotify.impl
   WithPrevKV_unfold : FuncUnfold WithPrevKV [] WithPrevKV.impl
+  WithIgnoreValue_unfold : FuncUnfold WithIgnoreValue [] WithIgnoreValue.impl
   WithIgnoreLease_unfold : FuncUnfold WithIgnoreLease [] WithIgnoreLease.impl
   WithAttachedKeys_unfold : FuncUnfold WithAttachedKeys [] WithAttachedKeys.impl
   toLeaseTimeToLiveRequest_unfold : FuncUnfold toLeaseTimeToLiveRequest [] toLeaseTimeToLiveRequest.impl
@@ -397,6 +398,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.WithProgressNotify_unfold
   Assumptions.WithCreatedNotify_unfold
   Assumptions.WithPrevKV_unfold
+  Assumptions.WithIgnoreValue_unfold
   Assumptions.WithIgnoreLease_unfold
   Assumptions.WithAttachedKeys_unfold
   Assumptions.toLeaseTimeToLiveRequest_unfold
