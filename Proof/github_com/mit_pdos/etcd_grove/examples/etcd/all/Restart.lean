@@ -31,8 +31,7 @@ theorem Restart.wp_proof
     (wp_restartN : etcd_restartN.Main.spec (GF := GF) (hG := hG))
     (wp_restart1 : etcd_restart1.Main.spec (GF := GF) (hG := hG)) :
     Restart.spec (GF := GF) (hG := hG) := by
-  intro N k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR TB RB48 RBN HLv hk₅ hlen₅ Hbf₅ HbfR Hwb Haf
-    Hbuq Hdbo Hmux
+  intro N k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR TB RB48 RBN HLv hk₅ hlen₅ Hbf₅ HbfR Hwb Hbuq Hdbo Hmux
   wp_start as ⟨Hms₅, HresR, Htok, Hp₅, HpR⟩
   ihave #Psync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -60,14 +59,14 @@ theorem Restart.wp_proof
     inext
     iintro Htok₁
     (try wp_auto)
-    wp_apply (wp_restartN k₅ N ids₅ ps₅ ctxs₅ boot₅ hk₅ hlen₅ Hbf₅ HLv Hwb Haf Hbuq Hdbo Hmux)
+    wp_apply (wp_restartN k₅ N ids₅ ps₅ ctxs₅ boot₅ hk₅ hlen₅ Hbf₅ HLv Hwb Hbuq Hdbo Hmux)
       $$ [Hms₅ Htok₁ Hp₅]
     · iframe; (try iframe #)
     (try wp_auto)
     (try itrivial)
   (try wp_auto)
   -- `restart1.Main()`, with the calling thread's token
-  wp_apply (wp_restart1 N rId ctxsR bootR HbfR HLv Hwb Haf Hbuq Hdbo) $$ [HresR Htok HpR]
+  wp_apply (wp_restart1 N rId ctxsR bootR HbfR HLv Hwb Hbuq Hdbo) $$ [HresR Htok HpR]
   · iframe; (try iframe #)
   (try wp_auto)
   -- `wg.Wait()`

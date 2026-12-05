@@ -59,7 +59,7 @@ abbrev Main.spec : Prop :=
   1 ≤ k₂ → k₂ ≤ 1000 → ids'.length = k₂ →
   k8s_compactorN.BootFacts ids' ps' ctxs' boot' →
   N + 7 + bootWB ≤ backend.wbInit →
-  authRecordsFit → apply.backendUnderQuota → grpcRepliesFit →
+  apply.backendUnderQuota → grpcRepliesFit →
   storage.diskOk →
   -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
   net.http.godebugHttpmuxgo121 ≠ go!"1" → v3rpc.ServerMethodSets →
