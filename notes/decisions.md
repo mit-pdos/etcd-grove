@@ -45366,6 +45366,34 @@ statement the codec contracts are written over); reported to the lead. `WatchRes
 is the success triple when the strings are valid, and the method's prefix up to the failing `ValidString`
 otherwise (not written yet: the remaining per-type instances, generated, are left to a later helper).
 
+**The buffer amendment, the depth decision, the instances (2026-12-04, pb37-h-failok3).** Three things, each
+OK'd before it was made or proved without new trust:
+
+- *The failing append gives the buffer back* (coordinator-E OK, #81 7427255871; `pb37/lead6/post-81-depth.md`):
+  both append clauses return `(∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1))` on every path
+  (the OK'd text's `∃ bs'` does not elaborate without the binder's type: the only change to it). grpc's
+  `codecV2.Marshal` puts its pooled buffer back on error (`pool.Put(buf)`); the failing `MarshalAppend` specs
+  (`proto.MarshalAppendCachedPbFail`, `...PbOwnedFail`) now return it. The text relates `b'` to nothing (no
+  `sliceKeep b b'`, which the success clauses have): whether grpc's proof can `Put` the original `*[]byte` from
+  `b'` alone is the grpc lead's to check.
+- *The depth decision* (coordinator-E's choice (1), same post): the four Txn types and IRR's `TxnRequest`
+  sub-instance get no `PbMarshalFailOk`; their docstrings say `marshals` there means "encodes and round-trips",
+  the depth part decode-only. The evidence moved into the repository: `examples/axiomcx/txn-depth-marshal/`
+  (the pinned etcd: 10001-deep `TxnRequest`, `Marshal` ok, `Unmarshal` "exceeded maximum recursion depth").
+- *The instances.* At a type whose every content marshals (`marshals _ := True`), `PbMarshalFailOk` is a
+  theorem over the instance's own `PbCodecOk` and `PbOwnedOk` (`pbMarshalFailOk_of_total`,
+  `proto/PbMarshalFailTotal.lean`: `appendOk` True, `PbCodecOk`'s witness, the success appends, the init
+  clauses at a content that marshals): applied to the 66 such types with linked contracts. The string types
+  need the method's failing path: `X.PbModelAppend.specFail` (any content; the fields and the buffer back;
+  `nil` only for valid strings) and its proof, where a failing `ValidString` returns at once. Generated: the
+  seven single-string types shaped as `StringValue`, the three two-string requests (`AuthenticateRequest`,
+  `AuthUserGrantRoleRequest`, `AuthUserRevokeRoleRequest`), and the two header-plus-string replies
+  (`AuthenticateResponse`, `LeaseGrantResponse`; `specFail` derived by text from `wp_proof`, the instance from
+  their `PbXCodecOk` branches). Left: `AuthUserAddRequest` (three strings and an options sub-message),
+  `WatchResponse` (the 815-line append), QuePaxa's `DecideRequest`, `DecideResponse`, `Decisions`,
+  `ProposerMessage`, `RecorderResponse`, and the other string types no grpc model uses yet. Every
+  `X_marshalFailOk_linked` rests on Lean's three axioms only.
+
 ## Decoded states stronger than `ownC`: the first step, and why the Watch asks wait (2026-12-04 · #37 for #81 and IRR 2a-ii · branch `pb37-decc/2026-12-04`, helper pb37-h-decc)
 
 Continues "Planned, not done: decoded states that say more than `ownC`" (the freeze-laws section above). Stopped

@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest__PbM
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest__PbModelReset
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateRequestMarshalFailOk
 
 @[expose] public section
 
@@ -78,11 +79,22 @@ theorem pbAuthenticateReqC_ownedOk_linked : PbOwnedOk (pbAuthenticateReqC (GF :=
     AuthenticateRequest.PbModelIsInit.wp_proof AuthenticateRequest.PbModelIsNil.wp_proof AuthenticateRequest.wp_PbModelUnmarshal
     AuthenticateRequest.PbModelReset.wp_proof
 
+theorem AuthenticateRequest.wp_PbModelAppendFail : AuthenticateRequest.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  AuthenticateRequest.PbModelAppend.wp_proofFail models_lab.pbcodec.AppendTag.wp
+    models_lab.pbcodec.AppendString.wp models_lab.pbcodec.ValidString.wp
+
+/-- **`etcdserverpb.AuthenticateRequest`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`), over its methods' linked proofs. -/
+theorem pbAuthenticateReqC_marshalFailOk_linked : PbMarshalFailOk (pbAuthenticateReqC (GF := GF)) pbAuthenticateReqO :=
+  pbAuthenticateReqC_marshalFailOk AuthenticateRequest.wp_PbModelSize AuthenticateRequest.wp_PbModelAppendFail
+    AuthenticateRequest.PbModelIsInit.wp_proof
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthenticateReqC_codecOk_linked
 #print axioms pbAuthenticateReqC_ownedOk_linked
+#print axioms pbAuthenticateReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

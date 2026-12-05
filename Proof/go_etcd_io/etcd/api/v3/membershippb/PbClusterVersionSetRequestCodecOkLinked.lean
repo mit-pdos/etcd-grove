@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.membershippb.ClusterVersionSetRequest
 public import Proof.go_etcd_io.etcd.api.v3.membershippb.ClusterVersionSetRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.membershippb.ClusterVersionSetRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.membershippb.ClusterVersionSetRequest__PbModelReset
+public import Proof.go_etcd_io.etcd.api.v3.membershippb.PbClusterVersionSetRequestMarshalFailOk
 
 @[expose] public section
 
@@ -78,11 +79,22 @@ theorem pbClusterVersionSetReqC_ownedOk_linked : PbOwnedOk (pbClusterVersionSetR
     ClusterVersionSetRequest.PbModelIsInit.wp_proof ClusterVersionSetRequest.PbModelIsNil.wp_proof ClusterVersionSetRequest.wp_PbModelUnmarshal
     ClusterVersionSetRequest.PbModelReset.wp_proof
 
+theorem ClusterVersionSetRequest.wp_PbModelAppendFail : ClusterVersionSetRequest.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  ClusterVersionSetRequest.PbModelAppend.wp_proofFail models_lab.pbcodec.AppendTag.wp
+    models_lab.pbcodec.AppendString.wp models_lab.pbcodec.ValidString.wp
+
+/-- **`membershippb.ClusterVersionSetRequest`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`), over its methods' linked proofs. -/
+theorem pbClusterVersionSetReqC_marshalFailOk_linked : PbMarshalFailOk (pbClusterVersionSetReqC (GF := GF)) pbClusterVersionSetReqO :=
+  pbClusterVersionSetReqC_marshalFailOk ClusterVersionSetRequest.wp_PbModelSize ClusterVersionSetRequest.wp_PbModelAppendFail
+    ClusterVersionSetRequest.PbModelIsInit.wp_proof
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbClusterVersionSetReqC_codecOk_linked
 #print axioms pbClusterVersionSetReqC_ownedOk_linked
+#print axioms pbClusterVersionSetReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial
