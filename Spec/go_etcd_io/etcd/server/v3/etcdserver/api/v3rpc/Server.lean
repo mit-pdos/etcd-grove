@@ -76,6 +76,8 @@ abbrev v3rpc.Server.spec : Prop :=
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+      -- (#84 (ii) S9, 2026-12-05) its own errors are no refusals (`newUnaryInterceptor.spec`)
+      srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
       srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
       v3rpc.etcdUnaryIcs s [il, im, iu] }}

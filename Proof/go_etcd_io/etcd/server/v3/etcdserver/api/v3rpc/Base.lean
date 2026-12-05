@@ -133,7 +133,7 @@ def grpcErrMapKeys (M : GMap GoInterface GoInterface) (kf kc : GoInterface) : Pr
 
 /-- **The three auth errors whose gRPC errors are refusals** (#84 (ii) step 2a, 2026-12-05):
 `togRPCError`'s map sends `auth.ErrUserEmpty`, `ErrInvalidAuthToken` and `ErrAuthOldRevision` to
-`rpctypes.ErrGRPCUserEmpty`, `ErrGRPCInvalidAuthToken` and `ErrGRPCAuthOldRevision` (`util.go:79,90,92`),
+`rpctypes.ErrGRPCUserEmpty`, `ErrGRPCInvalidAuthToken` and `ErrGRPCAuthOldRevision` (`util.go:78,89,91`),
 whose descriptions are three of `refusalDescs`; no other entry's value has a refusal's description. -/
 def authRefusalKeys : List GoString :=
   [go_etcd_io.etcd.server.v3.auth.ErrUserEmpty, go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthToken,
