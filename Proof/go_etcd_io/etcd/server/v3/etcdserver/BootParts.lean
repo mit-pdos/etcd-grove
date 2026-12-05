@@ -612,8 +612,7 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
     (hrm : bc.remotes' = slice.nil) (hD : bootBackendData γA d D) :
     (b ↦ bs : IProp GF) ∗ bs.storage' ↦ sto ∗ sto.backend' ↦ bk ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗
       bs.raft' ↦ bv ∗
-      ⌜∃ t : Loc, bs.prt' =
-        GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩⌝ ∗
+      transport.peerRtOk bs.prt' ∗
       wal.bootOk cfg (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') bw.w' ∗
       snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
       snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
@@ -626,7 +625,7 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
       (bootGo.dir U cfg.InitialClusterToken') b := by
   obtain ⟨hm0, hrk0, hkv, hdr, hme⟩ := bootBackendData_withMemBkts γA d D hD
   obtain ⟨-, hnd, hnz, hin⟩ := hok
-  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, %Hprt, Hwal, #Hss, Hsdo, Hsfree, Hr, Hcl, Hbe, Hnew, HrDirs⟩
+  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, #Hss, Hsdo, Hsfree, Hr, Hcl, Hbe, Hnew, HrDirs⟩
   iunfold bootRaftBuilt at Hr
   iNamed Hr
   iunfold bootClusterDone at Hcl
@@ -646,7 +645,7 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
     Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hlate Hpath Hbfile Hsmeta HrDirs
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr
-  · ipureintro; exact Hprt
+  · iexact Hprt
   isplitr
   · ipureintro
     exact ⟨hcfg, hhb, hlg, hcid, hnd, hnz, by rw [hcid]; exact hin, hvs, hlog⟩

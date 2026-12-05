@@ -2267,7 +2267,7 @@ theorem NewServer.wp_proofRG
   · iunfold srvPeerRt
     iexists _
     iframe peerRt
-    ipureintro; exact Hprt
+    iexact Hprt
   ihave #HlessRd : srvLessorRd s (mvcc.api.mvccLeases γm) $$ []
   · iunfold srvLessorRd
     iexists lp

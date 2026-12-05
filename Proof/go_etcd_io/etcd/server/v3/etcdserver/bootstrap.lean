@@ -197,8 +197,8 @@ theorem bootstrap.wp_proof
   -- `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
   · iframe #
-  wp_apply (hNRT bootstrap.anyNet _ _ Hcok.2.2.2.2.2.1) as %prt %perr Hprt
-  icases Hprt with (%Hne | ⟨%Heq, #Hrt, %Htr⟩)
+  wp_apply (hNRT _ _ Hcok.2.2.2.2.2.1) as %prt %perr Hprt
+  icases Hprt with (%Hne | ⟨%Heq, #HprtOk⟩)
   · obtain ⟨pi, rfl⟩ : ∃ pi, perr = GoInterface.ok pi := by
       cases perr with
       | nil => exact absurd rfl Hne
@@ -206,6 +206,12 @@ theorem bootstrap.wp_proof
     wp_auto
     iapply HΦ; ileft; ipureintro; exact Hne
   subst Heq
+  -- (T5(b) (i)) a round tripper of every network: `bootstrapCluster` takes it at `anyNet`
+  ihave #Hrt : http.roundTripperOk (bootstrap.anyNet (GF := GF)) prt $$ []
+  · ihave #Hpk := HprtOk
+    iunfold transport.peerRtOk at Hpk
+    icases Hpk with ⟨-, #Hall⟩
+    iexact Hall
   wp_auto
   -- `wal.Exist(cfg.WALDir())`: `false`
   iunfold bootFs.walPart at Hwp
@@ -327,7 +333,7 @@ theorem bootstrap.wp_proof
   isplitl [Hr]
   · iexact Hr
   isplitr
-  · ipureintro; exact Htr
+  · iexact HprtOk
   isplitl [Hwal]
   · iexact Hwal
   isplitr

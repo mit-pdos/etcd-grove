@@ -318,8 +318,8 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
   · iframe #
-  wp_apply (hNRT bootRestart.anyNet _ _ Hcok.2.2.2.2.2.1) as %prt %perr Hprt
-  icases Hprt with (%Hne | ⟨%Heq, -, %Htr⟩)
+  wp_apply (hNRT _ _ Hcok.2.2.2.2.2.1) as %prt %perr Hprt
+  icases Hprt with (%Hne | ⟨%Heq, #HprtOk⟩)
   · obtain ⟨pi, rfl⟩ : ∃ pi, perr = GoInterface.ok pi := by
       cases perr with
       | nil => exact absurd rfl Hne
@@ -631,7 +631,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot L ps dir Hst Hdir) Hbcid Hbcrm
     hcs HbD (by rw [Hm0eq]) $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs]
   · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs; iframe Hss
-    ipureintro; exact Htr
+    iexact HprtOk
   imod Hok
   imodintro
   iapply HΦ
@@ -812,8 +812,8 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
   · iframe #
-  wp_apply (hNRT bootRestart.anyNet _ _ Hcok.2.2.2.2.2.1) as %prt %perr Hprt
-  icases Hprt with (%Hne | ⟨%Heq, -, %Htr⟩)
+  wp_apply (hNRT _ _ Hcok.2.2.2.2.2.1) as %prt %perr Hprt
+  icases Hprt with (%Hne | ⟨%Heq, #HprtOk⟩)
   · obtain ⟨pi, rfl⟩ : ∃ pi, perr = GoInterface.ok pi := by
       cases perr with
       | nil => exact absurd rfl Hne
@@ -1120,7 +1120,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot Ls ps dir Hst Hdir) Hbcid Hbcrm
     hcs HbD (by rw [Hm0eq]) $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs]
   · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs; iframe Hss
-    ipureintro; exact Htr
+    iexact HprtOk
   imod Hok
   imodintro
   iapply HΦ

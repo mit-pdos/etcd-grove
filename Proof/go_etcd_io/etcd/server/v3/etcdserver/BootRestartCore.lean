@@ -174,8 +174,7 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
     (hD : bootBackendDataR γA D) (hi : γA.m0.1 = i) :
     (b ↦ bs : IProp GF) ∗ bs.storage' ↦ sto ∗ sto.backend' ↦ bk ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗
       bs.raft' ↦ bv ∗
-      ⌜∃ t : Loc, bs.prt' =
-        GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩⌝ ∗
+      transport.peerRtOk bs.prt' ∗
       walReopened a inj id cid bw.w' σ Hs s σr ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr)) ∗
@@ -188,7 +187,7 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
       -- (AR-10 graceful rows, 2026-12-03) the data and member directories, which the core keeps
       srvRestartDirs cfg.DataDir' ⊢
     |={⊤}=> bootOkR cfg γ id N dir σ Hs i L D M b := by
-  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, %Hprt, Hreo, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, Hnew, Hdirs⟩
+  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hreo, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, Hnew, Hdirs⟩
   ihave Hwal := hReo cfg a id cid bw.w' σ σr Hs s qp hadir hσ hia hca $$ [Hreo Harea]
   · iframe Hreo Harea
   imod Hwal
@@ -199,8 +198,6 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
   ihave Hok := bootOkR_of_parts cfg γ id N dir σ Hs i L D M b bs sto bk bw bc bv γA cil d cid cs ps hM hps hid
     hrm hcs hD hi $$ [Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hvcn HclBe Hmem Hbe Hnew Hdirs]
   · iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hbe Hnew Hdirs; iframe #
-    isplitr
-    · ipureintro; exact Hprt
     iunfold bootClusterDoneR
     iframe Hvcn HclBe Hmem Hcl Hrc Hcid Hclg
   imod Hok

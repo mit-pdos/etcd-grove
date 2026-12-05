@@ -2203,7 +2203,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   · iunfold srvPeerRt
     iexists _
     iframe peerRt
-    ipureintro; exact Hprt
+    iexact Hprt
   ihave #HlessRd : srvLessorRd s (mvcc.api.mvccLeases γm) $$ []
   · iunfold srvLessorRd
     iexists lp

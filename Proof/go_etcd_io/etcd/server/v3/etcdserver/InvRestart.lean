@@ -720,8 +720,8 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- `*http.Transport` (`bootstrap`'s `prt`, from `rafthttp.NewRoundTripper`, `bootstrap.go:72`:
     -- `transport.NewTimeoutTransport`'s), which `NewServer` stores in `peerRt` and `LeaseRenew`
     -- forwards a follower's renewal through (`srvPeerRt`)
-    "%Hprt" ∷ ⌜∃ t : Loc, bs.prt' =
-      GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩⌝ ∗
+    -- (T5(b) (i), 2026-12-05) and a round tripper of every network (`transport.peerRtOk`)
+    "#Hprt" ∷ transport.peerRtOk bs.prt' ∗
     -- (restart S6, 2026-11-13; D2, approved by the user via etcd-grove-81, 2026-11-12) the WAL
     -- `bootstrapWAL` opened and read (`wal.Open`, `ReadAll`), in its slot (`wal.restartOk`, sealed,
     -- `WalApi.lean`): open, read, its records exactly the files' `σ`, sized, the member's metadata

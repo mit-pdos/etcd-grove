@@ -17767,3 +17767,26 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - F2b, the `errStrOk` of a streamed body's errors (`notes/audit.md`).
   - `RenewHTTP.spec`'s and `promoteHTTPOk`'s host premise, at T5.
 - **Decision.** As cited in the header. FW and the `ctxDoneErr` form of the law's F1 fix were applied by the worker after their reviews; they are reported in the land request.
+
+## 2026-12-05 — T5(b) (i): the peer round tripper is one for every network (`NewTimeoutTransport.spec`, `NewRoundTripper.spec`: `□ ∀ H, roundTripperOk H rt`), and the server keeps it (`srvPeerRt`) (T5 of `notes/ttlhttp-plan.md`; decided, coordinator-E #89 7440624053, form (i), with a short `axiom` review)
+
+- **Specs.**
+  - `transport.NewTimeoutTransport.spec` (axiom `NewTimeoutTransport.wp_proof`);
+  - `rafthttp.NewRoundTripper.spec` (proved over it);
+  - `srvPeerRt` (`etcdserver/LeaseRead.lean`), and `bootOk`'s `"%Hprt"` (`InvBoot.lean`), which carries it from `bootstrap` to `NewServer`.
+- **Defect.** `LeaseRenew`/`leaseTimeToLive` forward over the server's `peerRt` at the peers' network `raftHttpNet Rh`. But `bootstrap` calls `NewRoundTripper` at `bootstrap.anyNet`, with the network bound outside the triple, and the server keeps only `peerRt`'s type. So no proof can use `peerRt` as a round tripper of `raftHttpNet Rh` (`RenewHTTP` over `ClientDo` needs it: #89 7439946139).
+- **Change.**
+  - `NewTimeoutTransport.spec`'s `∀ H` moves into the post: `□ ∀ H, http.roundTripperOk H rt`. Its `H` binder goes.
+  - New `transport.peerRtOk rt` (`transport/Defs.lean`): the `*http.Transport` type ∗ `□ ∀ H, http.roundTripperOk H rt`.
+  - It is `NewRoundTripper.spec`'s post, in place of `roundTripperOk H rt` ∗ the type; the `H` binder goes.
+  - It is `bootOk`'s `"#Hprt"` (was `"%Hprt"`, the type), and the same in `InvRestart`, `bootOk_of_parts`, `bootRestart.okR` and the core lemma.
+  - It is `srvPeerRt`'s fact (was the type).
+  - `newStreamRoundTripper.spec` is unchanged (its proof instantiates).
+- **Evidence (coordinator-E's two conditions).**
+  - `roundTripperOk H rt` is persistent in every conjunct: `∃ ti, ⌜rt = ok ti⌝ ∗ □ (…)`, with `roundTripperOk_persistent`.
+  - No Go value depends on `H`, which is ghost: `NewTimeoutTransport`'s Go code builds the same `*http.Transport` whatever the network. The old docstring already said "`roundTripperOk` holds of every `H`: … `httpProtoAt` ties `H` to the server". So it is the same Go claim with the quantifier moved.
+- **Reach.**
+  - `NewTimeoutTransport.wp_proof`, an axiom, claims more formally: one `rt` for every `H`.
+  - `bootstrap`'s post (`bootOk`) and `srvPeerRt` are stronger. Producers: `bootstrap`'s proofs (fresh and restart) and `NewServer`/`NewServerR`'s, which pass `"%Hprt"` on.
+  - Consumers that took `srvPeerRt`'s type only are unaffected.
+- **Decision.** Form (i) OK'd by coordinator-E, 7440624053; the review is to be reported at landing.

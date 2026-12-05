@@ -747,6 +747,7 @@ The remaining baseline and the two generated admissions have not been discharged
 | axiom | verdict | reason |
 |---|---|---|
 | `transport.NewTimeoutTransport.wp_proof` | **false before 2026-11-25**; **fixed** (restated under `transport.tlsEmpty info`, Go's `info.Empty()`) | With `EmptyCN` and a certificate, `ClientConfig` reads the certificate file twice and dereferences the second `pem.Decode` block unchecked: a file rewritten between the reads panics (`TestClientConfigEmptyCNCertRewritten`, 5/5). With a certificate and `AllowedCN`, `baseConfig` logs through `info.Logger`, which panics on a zero `&zap.Logger{}`. The callers' configurations (`PeerTLSInfo` zero) meet the premise; it is `bootCfgOk`'s new conjunct and `Transport.Start.spec`'s. |
+| `transport.NewTimeoutTransport.wp_proof` (T5(b) (i), 2026-12-05: post `□ ∀ H, http.roundTripperOk H tr`, was `∀ H` binding the triple) | **ok** (survives, fresh review [transport-rt-allnet](axiom-review/transport-rt-allnet.md); OK'd form, coordinator-E #89 7440624053) | `H` is ghost and enters only as `H.proto R.host`, which `RoundTrip`'s `httpProtoAt` pins to the address's one registered protocol; Go `examples/axiomcx/peerrtallnet` (one transport, servers with different handlers, a replaced server at one address, no HTTP/2). |
 
 ### The N3 clientv3 watch contracts across machines (2026-11-25; branch `etcd-safe-n3/2026-11-25`; `notes/etcd-dist-plan.md` §22.6-§22.7; review `notes/axiom-review/n3-watch-dist.md`)
 
