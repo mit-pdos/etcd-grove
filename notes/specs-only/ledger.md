@@ -59,6 +59,24 @@ One entry per defect, newest first, in this format:
 - **Decision.** Upamanyu, #89 7420568193 (answer 6: correct the three through ledger entries); the `recordsFit`
   simplification by the #89 lead (proof-internal: it removes a premise, adds none).
 
+## 2026-12-05: `etcd_dist.bootRTOk` names one network for all peers: one `∃ γn` outside the `□ ∀` (#89 step 2, item 1; #85's restatement; decided)
+
+- **Spec.** `etcd_dist.bootRTOk` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/S5Interim.lean`), a premise
+  in the pre of the interim axiom `bootstrap.wp_proof_dist` (`bootstrap.specDist`,
+  `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean`). No SpecPlan counterpart.
+- **Defect.** The network names sat inside the `□ ∀`, one `∃ γn` per peer, so a proof of `bootstrap` had no single
+  `http.HttpNet` to pass to `rafthttp.NewRoundTripper` and to `isMemberBootstrapped.specNet` (which takes one fixed
+  `H` with `∀ a, (H.proto a).membersOk`). The deployment has one network names for all peers (`memberNet gr dir γ`).
+- **Evidence.** #85 7423295951 (`isMemberBootstrapped` proved and linked as `wp_isMemberBootstrappedNet` over
+  `specNet`); both discharge sites (`dist/server/MainLogger.lean`, `dist/crash/MemberCrashBoot.lean`) already derive
+  every peer's protocol at the one `memberNet gr dir γ` (`peerFactAt`).
+- **Change (before → after).** Before: `(□ ∀ pid a, ⌜pid ∈ γ.vs ∧ pid ≠ id ∧ "http://" ++ a ∈ dir pid⌝ -∗ ∃ γn,
+  httpProtoAtG a (raftProto (netRh γn))) ∗ noProxyEnv`. After: `∃ γn, (□ ∀ pid a, ⌜pid ∈ γ.vs ∧ pid ≠ id ∧
+  "http://" ++ a ∈ dir pid⌝ -∗ httpProtoAtG a (raftProto (netRh γn))) ∗ noProxyEnv`. A stronger premise: the interim
+  axiom narrows. Only the two discharge sites' proof terms move the `∃`; no `Spec`/`TopLevel` file changes.
+- **Decision.** OK: coordinator-E, the text of #85 7423295951; "land alone now", #89 7437599709 (etcd-grove-03 agreed,
+  no conflict with B4: #89 7437497573). (Item 2 of #89 step 2, retiring `leasePeersOk` through this fact, is off:
+  option (c), #89 7437599709.)
 ## 2026-12-05: `auth.NewAuthStore`'s off-mode admin request clauses take any `r : Loc`, false of Go (#89 step 1b; decided, coordinator-E #89 7421089722, corrected form 7421225171)
 
 - **Specs.** `apply.authReqContract` (`Proof/.../etcdserver/apply/Contracts.lean`) gains a request predicate
@@ -15849,6 +15867,70 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retired).
 - **Decision.** Approved by coordinator-E, #50 7399957543 (the restatement of
   `notes/axiom-review/semver-parse.md`, verbatim).
+## 2026-12-04: `Tx.Commit.spec` gives no synced mark: an acknowledged commit may fall back after a crash (B8, #88)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Tx__Commit.lean` (`Tx.Commit.spec`'s success post); `ApiCrash.lean`'s `boltCrashRec`.
+- **Defect.** On success the post gives only the update's `Q`. A client's crash record keeps falling back to the previous
+  version's data (`Dl`) until a later `Begin(true)` mints the synced mark (`boltCrashRec_new`). A client that acknowledges
+  a commit before beginning again, such as `examples/bbolt/etcdapi`'s server, cannot show the acknowledged data
+  survives a crash. That data is durable in Go: with syncing options, `Commit` returns after `writeMeta`'s `fdatasync`.
+- **Evidence.** `notes/bbolt-netscw-proof-plan.md` B8; `notes/bbolt-durability-core.md`, "B8".
+- **Proposed change.** The canonical `Tx.Commit.spec` is generalized (one spec per function, no variant, no adapter
+  corollary; coordinator-E, #88 7410821635, Upamanyu's rule): the update is the family `ncAUd` with `COMM Q' (ν+1)`,
+  the success post `∃ ν, Q ν ∗ boltSynced γ ν`, the error post `(∃ ν, Q ν) ∨` the update. Its callers move to
+  `Q := fun _ => Q₀` and drop the mark (etcd's backend, `batchTx__commit.lean`'s four commits). The internal
+  `Tx.Commit_err.spec` is generalized the same way (its mark `syncedB`). Add `boltSynced` (sealed: `syncedB` at γ's
+  names) and the law `boltCrashRec_synced`.
+- **Decision.** Posted for review, #88 7404187727; proof before landing, no axiom. Proved on `i88-b8/2026-12-04`
+  (no axiom, no `sorry`): the commit point's machinery (`Commit/Fire`, `Step`, `TailMeta`, `PoolR`) carries the
+  family, `cm_meta_step` mints `syncedB` of the new version after `writeMeta` (`bMeta_syncedB`). First written as a
+  variant `Tx.Commit.specV` beside the frozen spec; reworked into the canonical spec per #88 7410821635.
+- **SpecPlan convergence (2026-12-05, #88 lead).** Not converged. `SpecPlan`'s `Tx.Commit.spec` is written over its
+  own vocabulary (`BoltSt`, `commitAU`'s nested commit and settling updates, `T.noSync`, `T.managed`, `txLive`), and
+  already carries the synced fact, as the settling update's `synced` (`S true (!T.noSync) false false` on success).
+  `Spec/`'s generalized spec gives the same fact in `Spec/`'s vocabulary (`boltSynced γ ν`), with no `noSync` case:
+  `Spec/`'s bbolt is opened with syncing options only. Converging means moving `Spec/`'s bbolt API to `BoltSt`, which
+  is beyond B8. Left open, to take up with the API's convergence.
+## 2026-12-04: `DB.Begin.spec`'s read update gives no durability of the version read (B9, #88)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/DB__Begin.lean` (`DB.Begin.spec`'s read arm).
+- **Defect.** The read update fires on unversioned `boltState` and gives the reader nothing about whether what it read
+  is durable. With the fork's F1 fix (`9084601`: `metalock` held across the meta's `fdatasync`) every version a reader
+  copies is synced. A client that answers a read before any write is synced cannot use that fact. The client in
+  question is `bbolt_etcd_robust`'s server: strict serializability across crashes needs a known read to be durable.
+- **Evidence.** `issues/bbolt-reader-sees-unsynced-commit.md` (the bug and the fix); `notes/bbolt-durability-core.md`, "B9".
+- **Proposed change.** The canonical `DB.Begin.spec` is generalized (one spec per function, no variant, no adapter
+  corollary; #88 7410821635): the read update over `boltStateV`, a family `ncAUd` with `COMM Q' (D, ν)`, and the read
+  post `∃ ν, Q (D, ν) ∗ boltSynced γ ν`; the error arm gives the update back; the write arm unchanged. The docstring
+  names the F1 fix `upamanyus/bbolt@9084601`. Callers move to `Q (D, _) := Q₀ D` (lemma `readAU_of_unversioned`)
+  and drop the mark (etcd's backend: `backend__unsafeBegin.lean`, `backend__Snapshot.lean`'s two glues). The
+  internal `DB.Begin_err.spec` and `DB.beginTx.spec` are generalized the same way (mark `syncedB`). Internally,
+  `metalock`'s resource holds `syncedB` of the committed version.
+- **Decision.** Posted for review, #88 7404187727; proof before landing, no axiom. Proved on `i88-b9/2026-12-04` (no
+  axiom, no `sorry`): `metaR` carries the mark (`S C.txid`, default `syncedB B`); `commitStep`'s closer gives it back
+  weakened (`syncedB ν ∨ ⌜ν = C'.txid⌝`) between the meta's `pwrite` and its `fdatasync`, and `writeMeta` restores it
+  after the sync, still under `metalock` (`metaR_synced`), which is where the F1 fix is used; `Open` mints it
+  (`open_core_fl`, now at mask `⊤`); `beginTx` copies it out at the meta copy.
+- **SpecPlan convergence (2026-12-05, #88 lead).** `SpecPlan`'s `DB.Begin.spec` has the same defect: its read update
+  is a family over `σ : BoltSt`, but it commits to `Q' σ.data`, which drops what `σ` says of the version's sync.
+  Applied (coordinator-E, #88 7437441933): `SpecPlan`'s `DB.Begin.spec` and `DB.beginTx.spec` now commit to `Q' σ`
+  (the whole state read, `Q : BoltSt → IProp GF`; the read post `∃ σ, ⌜σ.data = D⌝ ∗ … ∗ Q σ`), so a client reads the
+  version's durability off `σ`; `DB.View`'s sketch takes `Q σ := P σ.data`. The vocabularies (`BoltSt` against
+  `boltStateV`/`boltSynced`) stay to converge with the API.
+## 2026-12-04: no crash-aware spec of a first `Open` (an absent or partly initialized file) (B7, #88, #50)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Open.lean` (`Open.specC` takes only a settled durable file, `fileHoldsMDurC`);
+  `ApiCrash.lean`'s `boltCrashRec_crash` (it excludes the `init` phase).
+- **Defect.** A server that opens its database at every boot cannot start from a first boot under crashes. On a first
+  boot the name may be absent; after a crash in `init` the file may be partly initialized. The next `Open` re-initializes
+  such a file (the fork's crash-safe `init`, `openOK_initPartial`). `memberFirstCrash.law` (etcd's crash line) needs the
+  same.
+- **Evidence.** `notes/bbolt-netscw-proof-plan.md` B7; `notes/bbolt-durability-core.md`, "B7".
+- **Proposed change.** Add `fileInitC`, `fileHoldsMDurCI`, the law `boltCrashRec_crashI` (the crash law over the `init`
+  phase), and new variants `Open.specCI` (over `fileHoldsMDurCI`) and `Open.specCN` (the name absent: the record
+  allocated at the create, phase `init`), with a law that drops a record whose inode the crash does not name.
+  `Open.specC` is unchanged and is a corollary.
+- **Decision.** Posted for review, #88 7404187727 (cc etcd-grove-03 on #50 7404187993); proof before landing, no axiom.
 ## 2026-12-04: B3's approved restatements (`memberEnc`, `membersOf`, `ccValidOn`) not applied: `memberEnc := memberJson` is unsound, and the read is outside the model decoder's subset (Recover B3)
 
 - **Spec.** `apply.memberEnc` (opaque, `apply/RestModel.lean`) in `schema.membershipBackend.MustSaveMemberToBackend.spec`

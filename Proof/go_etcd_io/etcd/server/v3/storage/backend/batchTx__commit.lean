@@ -131,14 +131,14 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
           imodintro
           iframe Hs Hopn Hi Hlb'
       have h' := h false tx γ.db (wView D S G)
-        (iprop(bbolt.boltState γ.db (1 : Qp).half S ∗
+        (fun _ => iprop(bbolt.boltState γ.db (1 : Qp).half S ∗
           dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1)))
-      try simp only [bbolt.ncAU, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
+      try simp only [bbolt.ncAUd, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
       ihave Hau := bbolt.commitAU_of_unversioned γ.db D S _ $$ Hau
       wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hr⟩
       all_goals try (ipureintro; first | trivial | rfl)
       iapply HΦ; iframe Hdn
-      icases Hr with (⟨%He, Hs, Hopn, Hi, #Hlb'⟩ | ⟨%He, -⟩)
+      icases Hr with (⟨%He, %νc, ⟨Hs, Hopn, Hi, #Hlb'⟩, -⟩ | ⟨%He, -⟩)
       · ileft; isplitr; · ipureintro; exact He
         iframe Hs Hdb Hrest Hopn Hi Hlb'
         unfold wrTok; itrivial
@@ -193,13 +193,13 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
             iexact Hbs
           imodintro
           iframe Hw Hbs
-      have h' := h false tx γ.db (wView D S G) (iprop(bbolt.boltState γ.db 1 S ∗ bStopped γ))
-      try simp only [bbolt.ncAU, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
+      have h' := h false tx γ.db (wView D S G) (fun _ => iprop(bbolt.boltState γ.db 1 S ∗ bStopped γ))
+      try simp only [bbolt.ncAUd, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
       ihave Hau := bbolt.commitAU_of_unversioned γ.db D S _ $$ Hau
       wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hr⟩
       all_goals try (ipureintro; first | trivial | rfl)
       iapply HΦ; iframe Hdn
-      icases Hr with (⟨%He, Hw, #Hbs⟩ | ⟨%He, -⟩)
+      icases Hr with (⟨%He, %νc, ⟨Hw, #Hbs⟩, -⟩ | ⟨%He, -⟩)
       · ileft; isplitr; · ipureintro; exact He
         icases (backend.boltState_halves γ.db S).1 $$ Hw with ⟨Hs, Hh⟩
         iframe Hs Hh Hdb Hrest Hbs
@@ -345,13 +345,13 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
         ihave Hau := cmtK_commitAU nex hfs γ P W Pk i0 KB hKBt IC gic γt D S n F hA hE $$
           [$Hinv $Hfk $Hs $Hopn $Hi $Hlb $Hcert]
         have h' := h true tx γ.db (wView D S G)
-          (iprop(bbolt.boltState γ.db (1 : Qp).half S ∗
+          (fun _ => iprop(bbolt.boltState γ.db (1 : Qp).half S ∗
             dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1)))
-        try simp only [bbolt.ncAU, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
+        try simp only [bbolt.ncAUd, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
         wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hr⟩
         all_goals try (ipureintro; first | trivial | rfl)
         iapply HΦ; iframe Hdn
-        icases Hr with (⟨%He, Hs, Hopn, Hi, #Hlb'⟩ | ⟨%He, -⟩)
+        icases Hr with (⟨%He, %νc, ⟨Hs, Hopn, Hi, #Hlb'⟩, -⟩ | ⟨%He, -⟩)
         · ileft; isplitr; · ipureintro; exact He
           iframe Hs Hdb Hrest Hopn Hi Hlb'
           unfold wrTok; itrivial
@@ -361,12 +361,12 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
         icases Hsp with ⟨Hsp, HF⟩
         ihave Hau := cmtK_stopAU nex hfs γ P W Pk i0 KB hKBt IC gic γt D S F hE $$ [$Hinv $Hs $Hopn $Hsp $HF $Hcert]
         have h' := h true tx γ.db (wView D S G)
-          (iprop(bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ ∗ F))
-        try simp only [bbolt.ncAU, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
+          (fun _ => iprop(bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ ∗ F))
+        try simp only [bbolt.ncAUd, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
         wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hr⟩
         all_goals try (ipureintro; first | trivial | rfl)
         iapply HΦ; iframe Hdn
-        icases Hr with (⟨%He, Hs, #Hbs, Hct, HF⟩ | ⟨%He, -⟩)
+        icases Hr with (⟨%He, %νc, ⟨Hs, #Hbs, Hct, HF⟩, -⟩ | ⟨%He, -⟩)
         · ileft; isplitr; · ipureintro; exact He
           iframe Hs Hdb Hrest Hbs Hct HF
           unfold wrTok; itrivial

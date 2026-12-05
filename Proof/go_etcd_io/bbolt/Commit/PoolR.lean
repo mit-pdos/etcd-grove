@@ -31,9 +31,10 @@ variable [sem : go.Semantics]
 
 /-- **A commit update excludes any share of the validity token**: open it, its `boltState` holds
 `B.bq` whole. -/
-theorem au_excl_bq (B : BNs) (N : Namespace) (β : Data → Nat → IProp GF) (Q : IProp GF) (q : Qp) :
+theorem au_excl_bq (B : BNs) (N : Namespace) (β : Data → Nat → IProp GF)
+    (Q : Data → Nat → IProp GF) (q : Qp) :
     AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateVDef (GF := GF) B 1 D' ν }> @ ⊤ \ ↑N, ∅
-        <{ β D' ν, COMM Q }> ∗ ghostVar B.bq q () ={⊤ \ ↑N}=∗ False := by
+        <{ β D' ν, COMM Q D' ν }> ∗ ghostVar B.bq q () ={⊤ \ ↑N}=∗ False := by
   iintro ⟨Hau, Hbq⟩
   ihave Hacc := aupd_aacc $$ Hau
   unfold atomic_acc
@@ -51,9 +52,10 @@ theorem au_excl_bq (B : BNs) (N : Namespace) (β : Data → Nat → IProp GF) (Q
 
 /-- **A carrier of a commit update is a page-pool lease** (`poolR`); a crash-aware update (`ncAU`,
 `nc = true`) opens with the crash-token update's `notCrashed`. -/
-theorem poolR_of_au (nc : Bool) (B : BNs) (N : Namespace) (β : Data → Nat → IProp GF) (Q P : IProp GF)
-    (hP : P ⊢ ncAU nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateVDef (GF := GF) B 1 D' ν }> @ ⊤ \ ↑N, ∅
-        <{ β D' ν, COMM Q' }>)) Q) :
+theorem poolR_of_au (nc : Bool) (B : BNs) (N : Namespace) (β : Data → Nat → IProp GF)
+    (Q : Nat → IProp GF) (P : IProp GF)
+    (hP : P ⊢ ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateVDef (GF := GF) B 1 D' ν }> @ ⊤ \ ↑N, ∅
+        <{ β D' ν, COMM Q' (ν + 1) }>)) Q) :
     P ⊢ poolR B.bq N P := by
   iintro HP
   unfold poolR
@@ -63,11 +65,11 @@ theorem poolR_of_au (nc : Bool) (B : BNs) (N : Namespace) (β : Data → Nat →
   ihave Hau := hP $$ HP
   cases nc
   · iapply ncfupd_of_fupd
-    iapply au_excl_bq B N β Q q $$ [Hau Hbq]
+    iapply au_excl_bq B N β (fun _ ν => Q (ν + 1)) q $$ [Hau Hbq]
     iframe
   · iintro Hnc
     ihave Hau := Hau $$ Hnc
-    imod au_excl_bq B N β iprop(notCrashed ∗ Q) q $$ [Hau Hbq] with H
+    imod au_excl_bq B N β (fun _ ν => iprop(notCrashed ∗ Q (ν + 1))) q $$ [Hau Hbq] with H
     · iframe
     iexfalso; iexact H
 
