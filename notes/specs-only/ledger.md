@@ -18668,3 +18668,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   and discharges it with `enabledVerdict_true_ne_off`; Go: `isOpPermitted`, `IsAdminPermitted`, `AuthInfoFromCtx`,
   `CheckPassword` return early when auth is disabled. `authnStoreOk_of_authInv` gains `M ≠ .off` (used at `.on` only).
 - **Decision.** coordinator-E 7445746014 item 3.
+
+## 2026-12-05 — #89 1d.2 (B1, option (a)): the off mode gets ghost names, `AuthMode.offN γo` with `AuthMode.off := .offN default`; `Revision.spec`'s exact tie holds at off; `commitRevision.spec`/`setRevision.spec` reworded (decided: coordinator-E #89 7445746014 item 1, 7445932684)
+- **Specs.** `auth.AuthMode` (`.off` becomes `.offN (γo : OffNames)`, `abbrev AuthMode.off := .offN default`);
+  `Spec/.../auth/authStore__Revision.lean` (S1), `authStore__commitRevision.lean` (S2), `authStore__setRevision.lean` (S3).
+- **Defect.** At `.off` the revision specs gave no value (`Revision`'s tie gated on `M.isOn`, `revisionVerdict`/`revCur`/
+  `revFresh`/`revAfter .off` all `True`), so the constructor could not decide `if as.Revision() == 0` (store.go:998): in
+  boot case 2 the commit branch would save revision 2 and the post's `rbOwnIn … authBoot` is unprovable.
+- **Evidence.** `issue89/1d2-design.md` §0 (B1) and §6.
+- **Change.** S1: `M.isOn = true → M ≠ .any → uint.nat x = stl.revision` → `M ≠ .any → uint.nat x = stl.revision` (claims
+  more at off; re-proved). S2/S3: `(M = .off → x.enabled = false)` → `(M.isOn = false → M ≠ .any → x.enabled = false)`
+  (same meaning over three modes). Off meaning moves (defs): `histLast (.offN _) hs st` also ties `st.revision` to the
+  last state's; `revAfter (.offN _) := rev = sta.revision + 1`; `stepOk (.offN _) := False` (admin writes stay vacuous);
+  `authLockShare (.offN _) := False`; `revCur`/`authOwn` at `.offN γo` hold the two-phase tie (owning: half a ghost var at
+  the revision plus half an unfired one-shot `γo.frz`; frozen: the one-shot fired and the revision 1); `authOwnF` exists
+  in the owning phase only. The frozen phase relies on the off store's revision staying 1 (`Recover` sets `authBoot`'s 1,
+  `AuthEnable` vacuous at off, `commitRevision` needs the owning phase): an auth on/off switch revisits it (docstring,
+  audit row). Every server-level `.off` keeps its text (fixed names); `isAuthStore_offN` carries the constructor's
+  contracts from `.offN γo` to `.off`.
+- **Reach.** No axiom text changes (all 308 checked); `nomention` over all roots at the implementing head.
+- **Decision.** coordinator-E 7445746014 item 1 ((a), not (b)) and 7445932684 (S1–S3 and the form OK).
