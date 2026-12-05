@@ -560,6 +560,8 @@ func hasKey(ks []string, k string) bool {
 	return false
 }
 
+// covers reads delEnds[i] for each i below len(delKeys): every wset branchOk builds has the two of
+// one length (a wset built otherwise must keep them so).
 func (w wset) covers(k string) bool {
 	if hasKey(w.puts, k) {
 		return true
@@ -702,6 +704,8 @@ func runTx(in Input, pre []entry, kvs []entry, r int64, t tx) ([]entry, []TRes, 
 // range's, before the limit: rangeMatch applies it) and, for a transaction, the operations of its
 // results (TxnModel.lean's mStep). A transaction's refusals in etcd's order: too many operations,
 // a key written twice (both before it is proposed), a flagged put of a missing key (at the apply).
+// Any kind other than KRange, KPut and KDel runs as a transaction, while isWrite counts only KTxn's
+// as a possible write: harmless, since Gen draws only the four kinds (a new kind needs both).
 func mrun(in Input, st store) (store, Output, []TOp) {
 	if in.Kind == KRange {
 		all, count := rangeAll(st.kvs, in.Key, in.End, in.Opt)

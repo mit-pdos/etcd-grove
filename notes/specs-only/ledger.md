@@ -9,6 +9,33 @@ One entry per defect, newest first, in this format:
 
 ```
 ## <date>: <spec> -- <one-line defect>
+## 2026-12-05: etcd's KV entries say nothing on error, so the kv workload's deterministic refusals are unprovable: `etcdPutSpecV`/`etcdTxnSpecV` (and `putStOkV`, `txnStOkV`, `txnUpdKV`), the M-specs `etcdPutSpecMW`/`etcdTxnSpecMW`, `grpc.handlerDescs` (#84 7446667820; kvscw lead)
+
+- **Spec.** `Proof/go_etcd_io/etcd/client/v3/KVService.lean` (`etcdPutSpecV`, `etcdTxnSpecV`, `putStOkV`,
+  `txnStOkV`, `txnUpdKV`: the auth-off table `etcdKvSvc` that `Serve_dist` claims across machines);
+  `KVServiceOn.lean` (`etcdPutSpecMW`, `etcdTxnSpecMW`, DRAFT HS-4); `Proof/google_golang_org/grpc/InvGrpcBase.lean`
+  (`handlerDescs`, which `grpc.ClientConn.Invoke.wp_proof` relays); the proved specs below them
+  (`EtcdServer.Put`/`Txn`, `processInternalRaftRequestOnce`, `srvKVAnsM`, `grpcErrMapOk`, `rpctypesInit`).
+- **Defect.** The kv workload (`kvscw/2026-12-05` @ `228a8e710f`, `txnwork.failOf`) turns a returned
+  `rpctypes.ErrKeyNotFound`/`ErrDuplicateKey`/`ErrTooManyOps` into a definite `Output{Fail}` that its model checks
+  (refused at the linearization point, store unchanged). (a) Every KV entry's error arm is `□ ∀ d, Ψe d`; (b) the
+  success posts don't exclude the refusal; (c) `handlerDescs = [futureRev, compacted]`, so grpc relays no `Ψe` for the
+  three descriptions; (d) `etcdTxnSpecV` admits no nested Txn (`TxnModel.plain`), no `IgnoreLease` put in a writing Txn
+  (`txnPlain`), and no call at all for a refused Txn (its caller must hand over an update).
+- **Evidence.** `/shared/tmp/zeldovich-coordinator/kvscw/s1-research.md` (file:line for each
+  link); independently the #84 part 2 worker's trace (#84 7446971413, G1-G4). Below the M-specs the refusals are exact:
+  `kvServer.Put/Txn.spec` (`checkOut e`), `txn.Put.spec`, `apply.backendStep`.
+- **Proposed change.** #84 (the kvscw lead's S1 post): `handlerDescs` gains the three descriptions (trusted grpc claim,
+  fresh review); `etcdPutSpecV` gains a key-not-found arm alternative to success, `putStOkV` excludes it;
+  `etcdTxnSpecV` splits on the input check at the deployment's budget (`etcdMaxTxnOps = 128`): refused, exactly that
+  description and no update; else nested Txns (`txnNestOk`) and lease-0 keep-lease puts, with a key-not-found arm;
+  the M-specs and the proved specs under them carry the same arms (proved, no new trust). Auth-on entries unchanged.
+- **Decision.** Direction OK: coordinator-E #84 7446907886 (one entry per method, in-process side proved). Exact texts
+  T1-T4 (#84 7447245412) OK: coordinator-E #84 7447263748; gate before landing: a fresh non-author `axiom` review of
+  T1-T3 with Go regressions (flagged put on a missing key, duplicate-key Txn, 129-op Txn, and a refused Txn holding a
+  flagged put of a missing key: the check wins), confirming `etcdMaxTxnOps = 128` at every deployment. P1-P5 (proved)
+  texts in the land request.
+
 ## 2026-12-04: three nullary or workload `Prop`s of the spec plan converge to #89's forms: `Grpc.msgsFit`, `Lease.leasesOutliveRun`, `Auth.recordsFit`'s value bound (#89, its plan's F-a; #89 lead, helper specplan)
 
 - **Spec.** `SpecPlan/Spec/google_golang_org/grpc/Api.lean` (`opaque msgsFit`, taken by `start.spec`/`startHTTP.spec`,
