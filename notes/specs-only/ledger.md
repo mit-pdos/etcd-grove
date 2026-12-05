@@ -17344,6 +17344,42 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   pre).
 - **Decision.** OK: coordinator-E, #81 7436969403 (option (i): an absent level pins its pointer; fall back to (ii) only if
   the decoder does not give `null`), 2026-12-05.
+
+## 2026-12-05 — `apply.irrUfIs` (in the Warn specs' pre, `pbutil.MustUnmarshalMessage.specIRR`'s post, `apply.irrWrapperIs`): also the decoder's depth bound on the transaction (#81 F7 follow-up, helper s11d of grpc lead 11; decided, coordinator-E #81 7437571308)
+
+- **Spec** (trust-boundary axioms `txn.WarnOfExpensiveRequest.wp_proof`, `txn.WarnOfFailedRequest.wp_proof`, through
+  their pre's `apply.irrUfIs p rq`; the proved `pbutil.MustUnmarshalMessage.specIRR`, through its post; text of the three
+  specs unchanged, docstrings updated); the definition `apply.irrUfIs`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/InvRequest.lean`), which `apply.irrWrapperIs` also holds. SpecPlan:
+  not changed (no unknown-field view).
+- **Defect.** s10i's concern (non-author check of the final Warn text, F7+F8,
+  `/shared/tmp/zeldovich-proving-3/grpc/s10i/CHECK.md` item 8): neither `internalRaftRequestIs` nor `irrUfIs` bounds the
+  nesting of transactions (`irrUfValid` is the levels' `lvOk` only; the decoder's depth bound, `irrWTxn.marshals`, is in
+  `irrStrOk`/`irrSubOk`, not in the pre). `InternalRaftStringer.String()` recurses once per level
+  (`txnRequestStringer.String` ↔ `requestOpStringer.String`), so a deep enough transaction overflows the goroutine
+  stack with every premise met. Not a refutation in Perennial's semantics, which has no stack bound (every verified
+  recursive Go function shares the gap), but PRINCIPLES (a premise bounding a recursion: "check Go's stack and memory there
+  too"); the trusted text is the only thing between such a request and the claim, and the decoder never produces one.
+- **Evidence.** s10i's Go tests at the pin (go1.27.3): `TestI2DeepTxnStack`, with `debug.SetMaxStack(8 MiB)`, overflows
+  between depth 15 872 and 15 936 (≈ 526 bytes a level, so ≈ 1.9 M levels at the 1 GB default); `TestI2Child`, depth
+  2 500 000 at the default limit, `WarnOfFailedRequest(zap.NewNop(), time.Now(), &InternalRaftStringer{Request:
+  &InternalRaftRequest{Txn: deep}}, nil, nil)`: `runtime: goroutine stack exceeds 1000000000-byte limit` / `fatal error:
+  stack overflow`. The decoder refuses a nesting beyond protobuf-go's recursion limit (≤ 10 000 levels, ≈ 5 MB of stack).
+- **Change.** `apply.irrUfIs p rq`'s pure part:
+  - before `⌜EtcdPb.irrUfValid c ∧ irrOfC c = rq⌝`;
+  - after `⌜EtcdPb.irrUfValid c ∧ (∀ x, c.txn = some x → EtcdPb.irrWTxn.marshals x) ∧ irrOfC c = rq⌝`
+    (`irrWTxn.marshals x` is `txnReqDepth x + 1 ≤ pbRecursionLimit`, the decoder's own fact: `irrDecodeC_valid`'s
+    `irrStrOk`, its `txn` conjunct; a nested `RequestTxn` inside a `RequestOp` is bounded by the same `txnReqDepth`).
+  More pre of the two Warn axioms (a weaker claim). Producer: `pbutil.MustUnmarshalMessage.wp_proofIRR` (from
+  `irrDecodeC_valid hc`); every other user passes `irrUfIs`/`irrWrapperIs` whole.
+- **Axioms reaching the changed definition** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py irrUfIs`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s11d/reach.txt`): as F7's. The two Warn axioms (pre: stronger pre, weaker
+  claim); `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof` (pre, via `srvUberOn` ← `apply.uberKVC` ← `apply.irrWrapperIs`: the stronger
+  `irrWrapperIs` sits in the pre of the `Apply` triple their pre holds, so that triple is weaker and they claim more, as
+  for F7 and F8).
+- **Decision.** OK: coordinator-E, #81 7437571308 ("small ledgered commit when convenient"), 2026-12-05.
+
 ## 2026-12-05 — `EtcdServer.leaseTimeToLive.spec` (trusted): the reply's and its header's unknown fields owned at their schemas (#81 R-W T2, helper s9l of grpc lead 9; decided, coordinator-E #81 7431743772)
 
 - **Spec.** The trust-boundary `EtcdServer.leaseTimeToLive.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`,
