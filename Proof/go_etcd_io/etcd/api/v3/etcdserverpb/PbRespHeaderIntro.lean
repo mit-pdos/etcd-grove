@@ -59,6 +59,35 @@ theorem hdrRoC_intro (l : Loc) (v : etcdserverpb.ResponseHeader) (hu : v.unknown
   iapply (hdrDecSt_intro l v hu)
   iexact Hl
 
+open Iris.ProofMode in
+/-- **A frozen `ResponseHeader`'s fields** (#37 E1, for grpc's Watch S-B, #81 7432493365): not nil, its five
+visible fields read-only at `c`'s. A client reads a frozen header through this law, not by unfolding `hdrRoC`. -/
+theorem hdrRoC_fields (l : Loc) (c : HdrC) :
+    hdrRoC (GF := GF) l c ⊢ ⌜l ≠ null⌝ ∗ hdrFields l DFrac.discard c := by
+  unfold hdrRoC hdrCells
+  iintro ⟨%Hl, Hc, -, -⟩
+  isplitr
+  · ipureintro; exact Hl
+  iexact Hc
+
+open Iris.ProofMode in
+/-- **A `ResponseHeader` frozen piece by piece** (#37 E7): its fields read-only and its hidden state already in
+`pbMsg` with no unknown fields is the frozen header (`hdrRoC`). For a header whose fields are frozen after it is
+allocated (filled in place), where `hdrRoC_intro`'s whole literal is not available. -/
+theorem hdrRoC_of_frozen (l : Loc) (c : HdrC) (hu : c.uf = []) :
+    ⌜l ≠ null⌝ ∗ hdrFields (GF := GF) l DFrac.discard c ∗ pbMsg etcdserverpb.ResponseHeader l [] ⊢
+      hdrRoC l c := by
+  unfold hdrRoC hdrCells
+  rw [hu]
+  iintro ⟨%Hl, Hc, Hpb⟩
+  isplitr
+  · ipureintro; exact Hl
+  isplitl [Hc]
+  · iexact Hc
+  isplitl [Hpb]
+  · iexact Hpb
+  ipureintro; exact ufWire.nil
+
 end intro
 
 end EtcdPb

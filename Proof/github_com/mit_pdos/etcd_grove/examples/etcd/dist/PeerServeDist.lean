@@ -28,14 +28,13 @@ variable [sem : go.Semantics]
 /-- **A member's peer handler served at its peer address, over the address's HTTP protocol** (#84 track A,
 2026-12-04; a theorem, `notes/net-http-multimachine-axioms.md` §1.7): `http.Serve_ok` at the raft network's
 `HttpNet`, whose protocol at `pa` is `raftProto (netRh γn)`; `httpListenerAt` (a definition since #84 S3) is the open
-listener with the address's protocol. The model is `etcdstart.NewMember`'s `go http.Serve(l, s.RaftHandler())`. (#84 S4
+listener with the address's protocol; the handler is taken at `Serve_ok`'s shape, each request lent its goroutine's
+token too (#85 S2). The model is `etcdstart.NewMember`'s `go http.Serve(l, s.RaftHandler())`. (#84 S4
 track B: the members' proofs take it; the axiom `PeerServe_dist.wp_proof` and the opaque `peerHandlerRaw` are
 deleted.) -/
 theorem PeerServe_dist.wp_proofG : PeerServe_dist.specG (GF := GF) (hG := hG) := by
   intro pl h pa γn τ
   wp_start_folded as ⟨#Hp, Hl, Hh, Hs⟩
-  -- each handler invocation is also lent its goroutine's token (#85 S1)
-  ihave Hh := (http.handlerOk_frame (raftHttpNet (netRh γn)) pa (peerReqRes γn τ) threadTok h) $$ Hh
   wp_apply (http.Serve_ok (raftHttpNet (netRh γn)) pl h pa (peerReqRes γn τ)) $$ [Hl Hh Hs] as %err -
   · iframe Hh Hs
     rw [show (raftHttpNet (netRh γn)).proto pa = raftProto (netRh γn) from rfl]

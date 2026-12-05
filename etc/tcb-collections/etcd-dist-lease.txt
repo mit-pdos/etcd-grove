@@ -11,7 +11,6 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/Results\.lean$
 axiom Client.Close.wp_proof
 axiom WithRequireLeader.wp_proof
-axiom endpoint.RequiresCredentials.wp_proof
 axiom etcd_dist.etcdSvcRest
 axiom etcd_dist.view.Client_LeaseLeases_dist.wp_proof
 axiom etcd_dist.view.Client_LeaseTimeToLive_dist.wp_proof

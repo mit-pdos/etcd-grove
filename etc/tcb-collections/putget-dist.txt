@@ -32,7 +32,6 @@ axiom backend.newBoltLoggerZap.wp_proof
 axiom binary.WriteUint8.wp_proof
 axiom bootstrap.wp_proofOne
 axiom context.WithValue.wp_proof
-axiom endpoint.RequiresCredentials.wp_proof
 axiom etcd_dist.Serve_dist.wp_proof
 axiom etcd_dist.etcdSvcRest
 axiom fmt.SscanfWalName.wp_proof
@@ -59,7 +58,6 @@ axiom io.Pipe.wp_proof
 axiom io.PipeWriter.CloseWithError.wp_proof
 axiom lease.Lease.expired.wp_proof
 axiom membership.RaftCluster.String.wp_proof
-axiom membership.clusterImageOk_restModel.wp_proof
 axiom os.Getpagesize.wp_proof
 axiom pbAuthenticateRequestT_reg
 axiom pbAuthenticateResponseT_reg
