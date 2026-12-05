@@ -55,6 +55,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Write
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvRange
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ReplyRt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnReplyRt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvTxn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnRun
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeModel
@@ -1481,12 +1482,15 @@ def deleteAnswerIs (log : mvcc.Log) (o : OpFull) (resp : Loc) (err : GoInterface
       txn.delRangeRespRt resp (if o.base.prevKV then rangeIn (mvcc.stateAfter log) o else []))
 
 /-- **A transaction's answer, with the response header** (as `putAnswerIs`; 2026-10-12, the
-request path's unit 3b: `newTxnResp` allocates the header). -/
+request path's unit 3b: `newTxnResp` allocates the header). (#81 R-W D6', 2026-12-05, ledger of that
+date; F1) And the reply's runtime cells (`txn.txnRespRt`: both levels' `pbMsg`, every element frozen
+as protobuf's `ResponseOp`), which `dispatch`'s deferred `proto.Size` needs. -/
 def txnAnswerIs (log : mvcc.Log) (t : TxnModel) (skip : Bool) (resp : Loc) (err : GoInterface) :
     Outcome → IProp GF
   | .rejected k => txnOutcomeIs log t skip resp err (.rejected k)
   | .applied l ns => iprop(txnOutcomeIs log t skip resp err (.applied l ns) ∗
-      appliedHdr log (structFieldRef etcdserverpb.TxnResponse go!"Header" resp))
+      appliedHdr log (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗
+      txn.txnRespRt resp)
 
 /-- **The lessor's error of a revocation** (the lease-revoke plan, F3): none, or
 `ErrLeaseNotFound` (what the gRPC layer maps to its own code, L4). -/

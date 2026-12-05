@@ -257,6 +257,7 @@ theorem txn.executeTxn.wp_proof
       "Hskel" ∷ opsSkel s0 (rps.drop (sint.nat n)) (ops.drop (sint.nat n)) ∗
       "#Hdone" ∷ responseOpsIs skip (rps.take (sint.nat n)) (ops.take (sint.nat n))
         (srvOps s0 r st (ops.take (sint.nat n))).2 ∗
+      "#Hroc" ∷ (∃ cs : List EtcdPb.RespOpC, EtcdPb.respOpsRoC (rps.take (sint.nat n)) cs) ∗
       "#Hknown" ∷ (if txn.MTxn.isRead kt then iprop(True) else leasesKnown L
         (mvcc.applyChanges r st (srvOps s0 r st (ops.take (sint.nat n))).1)) ∗
       "Hown" ∷ (⌜txn.MTxn.isRead kt = true⌝ ∨ lease.leaseOwnW (mvcc.api.mvccLeases γ) L
@@ -272,9 +273,12 @@ theorem txn.executeTxn.wp_proof
     isplitl []
     · iapply responseOpsIs_nil
     isplitl []
+    · iexists []; iapply txn.respOpsRoC_nil
+    isplitl []
     · rw [applyChanges_nil']; iexact Hknown
     ipureintro; exact ⟨by decide, by omega⟩
   wp_for HI
+  icases Hroc with ⟨%cs0, #Hroc⟩
   wp_if_destruct
   · have hlt : sint.Z n < sint.Z bsl.len := by simpa using Hif
     have hnl : sint.nat n < ops.length := by
@@ -313,7 +317,7 @@ theorem txn.executeTxn.wp_proof
     cases op with
     | get o =>
       iunfold txn.opSkel at Hp
-      icases Hp with ⟨%Hpn, %w, #Hpw, Hw⟩
+      icases Hp with ⟨%Hpn, #Hpbp, %w, %Hwn, #Hpw, Hw⟩
       icases requestOpIs_get rq o $$ Hrq with ⟨%Hrqn, %w', %rr, #Hrqw, #Hw'rr, #Hrr⟩
       ihave #Hrr2 := Hrr
       iunfold txn.rangeRequestIs at Hrr2
@@ -341,10 +345,11 @@ theorem txn.executeTxn.wp_proof
           txns_ptr ↦ (W64 ((opsPath s0 (ops.take (sint.nat n))).length : Int) : w64) ∗
           mvcc.api.mvccTxn (interface.mkOk tyX vX) γ trace (txn.MTxn.append kt (srvOps s0 r st (ops.take (sint.nat n))).1) ∗
           traceutil.ownTrace trace te ∗
-          ∃ rev : w64, if skip then rangeResponseIs rr0 rev [] false (W64 0)
+          (∃ rev : w64, if skip then rangeResponseIs rr0 rev [] false (W64 0)
             else ∃ (kvs : List EtcdKv) (more : Bool),
               rangeResponseIs rr0 rev kvs more (W64 ((rangeIn stn o).length : Int)) ∗
-              ⌜∃ kvs', rangeKvsOk o (rangeSel stn o) kvs' ∧ kvs = kvs'.map (leaseZ (fastKeysOnly o))⌝) ∨
+              ⌜∃ kvs', rangeKvsOk o (rangeSel stn o) kvs' ∧ kvs = kvs'.map (leaseZ (fastKeysOnly o))⌝) ∗
+          ∃ c : EtcdPb.RangeRespC, EtcdPb.rangeRespRoC rr0 c) ∨
           (∃ e' : GoInterface, ⌜v = returnVal #()⌝ ∗ ⌜nd = false⌝ ∗
             txns_ptr ↦ (W64 0 : w64) ∗ err_ptr ↦ e' ∗
             mvcc.ctxErrorf e' ∗ mvcc.api.mvccTxn (interface.mkOk tyX vX) γ trace kt ∗ traceutil.ownTrace trace te)))
@@ -364,7 +369,7 @@ theorem txn.executeTxn.wp_proof
         have h0r := txn.readRev_nonneg _ hreach'
         wp_apply (hExec ctx cd nd lg (interface.mkOk tyX vX) γ trace te
             (txn.MTxn.append kt (srvOps s0 r st (ops.take (sint.nat n))).1) rr o true)
-          $$ [$Htw $Htrc $Hctx $Hct $Hnd $Hrr] as %resp %err ⟨Htw, Htrc, #Hres, -, -, %Hnd'⟩
+          $$ [$Htw $Htrc $Hctx $Hct $Hnd $Hrr] as %resp %err ⟨Htw, Htrc, #Hres, Hrh, #Hrti, %Hnd'⟩
         · ipureintro
           exact ⟨hreach', hget.2.1⟩
         icases txn.rangeResult_txn_or_err_et resp err _ _ _ o hget.1 h0r Hcr Hset hget.2.2 $$ Hres
@@ -410,19 +415,26 @@ theorem txn.executeTxn.wp_proof
           iframe He' txns err Htrc
           iapply (txn.mvccTxn_append_read _ γ trace kt _ (Hpre.2.2.2 hndf)) $$ Htw
         subst Herr
+        -- the reply frozen (its header's ids made read-only: a nested range's header is never filled)
+        imod txn.rangeRespFz_intro resp GoInterface.nil $$ [Hrh Hrti] with #Hfz
+        · iframe Hrh Hrti
+        ihave ⟨%rc, #Hrc⟩ := txn.rangeRespRoC_of resp _ _ _ _ $$ [Hresp Hfz]
+        · iframe Hresp Hfz
         wp_auto
         ileft
         isplitl []; · ipureintro; rfl
         iexists resp, GoInterface.nil
         iframe resp err txnWrite ctx lg tv txns Htw Htrc
-        iexists (txn.MTxn.append kt (srvOps s0 r st (ops.take (sint.nat n))).1).readRev
-        try simp only [Bool.false_eq_true, ↓reduceIte]
-        iexists kvs, more
-        unfold kindState at hkst'
-        rw [hkst'] at Hkvs
-        rw [hkst']
-        iframe Hresp
-        ipureintro; exact Hkvs
+        isplitl []
+        · iexists (txn.MTxn.append kt (srvOps s0 r st (ops.take (sint.nat n))).1).readRev
+          try simp only [Bool.false_eq_true, ↓reduceIte]
+          iexists kvs, more
+          unfold kindState at hkst'
+          rw [hkst'] at Hkvs
+          rw [hkst']
+          iframe Hresp
+          ipureintro; exact Hkvs
+        iexists rc; iexact Hrc
       · -- header-only
         iapply wp_fupd
         wp_apply (hRevC γ trace _) $$ [$Htw] as Htw
@@ -437,21 +449,54 @@ theorem txn.executeTxn.wp_proof
         ipersist RMore
         ipersist RCount
         ipersist HRevision
+        -- the literals' hidden cells into protobuf's invariant, the header's ids read-only (#81 R-W D6')
+        ipersist HClusterId
+        ipersist HMemberId
+        ipersist HRaftTerm
+        ipersist HLeaderId
+        ihave Hu1 : (slice.nil ↦* ([] : List w8)) $$ []
+        · iapply ownSlice_nil
+        ihave Hu2 : (slice.nil ↦* ([] : List w8)) $$ []
+        · iapply ownSlice_nil
+        imod pbMsg_alloc etcdserverpb.RangeResponse _ _ _ _ [] _ (ufWire_nil _)
+          $$ [Rstate RsizeCache RunknownFields Hu1] with #Hpb1
+        · iframe
+        imod pbMsg_alloc etcdserverpb.ResponseHeader _ _ _ _ [] _ (ufWire_nil _)
+          $$ [Hstate HsizeCache HunknownFields Hu2] with #Hpb2
+        · iframe
+        ihave #Hrr0 : rangeResponseIs «$r0_ptr» rv [] false (W64 0) $$ []
+        · iunfold rangeResponseIs
+          isplitl []; · ipureintro; exact Hrn
+          iexists «$v0_ptr», slice.nil, []
+          rw [show (W64 0 : w64) = 0 from rfl]
+          iframe RHeader HRevision RKvs RMore RCount
+          isplitl []; · ipureintro; exact Hhn
+          isplitl []; · iapply ownSlice_nil
+          iapply kvsIs_nil
+        ihave #Hfz : txn.rangeRespFz «$r0_ptr» GoInterface.nil $$ []
+        · iunfold txn.rangeRespFz
+          iright
+          isplitl []
+          · iunfold txn.rangeRespRt
+            iframe Hpb1
+            iexists «$v0_ptr», slice.nil, [], []
+            iframe RHeader Hpb2 RKvs
+            isplitl []; · iapply ownSlice_nil
+            iapply BigSepL2.bigSepL2_nil.2; itrivial
+          iexists «$v0_ptr», _, _, _, _
+          iframe RHeader HClusterId HMemberId HRaftTerm HLeaderId
+        ihave ⟨%rc, #Hrc⟩ := txn.rangeRespRoC_of «$r0_ptr» _ _ _ _ $$ [Hrr0 Hfz]
+        · iframe Hrr0 Hfz
         imodintro
         ileft
         isplitl []; · itrivial
         iexists «$r0_ptr», e
         iframe resp err txnWrite ctx lg tv txns Htw Htrc
-        iexists rv
-        iunfold rangeResponseIs
-        isplitl []; · ipureintro; exact Hrn
-        iexists «$v0_ptr», slice.nil, []
-        rw [show (W64 0 : w64) = 0 from rfl]
-        iframe RHeader HRevision RKvs RMore RCount
-        isplitl []; · ipureintro; exact Hhn
-        isplitl []; · iapply ownSlice_nil
-        iapply kvsIs_nil
-      iintro (⟨%Hv0, %rr0, %e1, resp, err, txnWrite, ctx, lg, tv, txns, Htw, Htrc, %rev1, Hrr0⟩ | ⟨%e', %Hv0, %Hndf, txns, err, #He', Htw, Htrc⟩)
+        isplitl []
+        · iexists rv
+          iexact Hrr0
+        iexists rc; iexact Hrc
+      iintro (⟨%Hv0, %rr0, %e1, resp, err, txnWrite, ctx, lg, tv, txns, Htw, Htrc, ⟨%rev1, Hrr0⟩, %rc, #Hrc⟩ | ⟨%e', %Hv0, %Hndf, txns, err, #He', Htw, Htrc⟩)
       rotate_left
       · -- the context error, returned, with the responses so far (read-only: `roRespsRd`)
         subst Hv0
@@ -463,7 +508,9 @@ theorem txn.executeTxn.wp_proof
           iframe Hskel
           iunfold opSkel
           isplitl []; · ipureintro; exact Hpn
+          iframe Hpbp
           iexists w
+          isplitl []; · ipureintro; exact Hwn
           iframe Hpw Hw
         imod roOps_split skip s0 rps ops _ (sint.nat n) hg $$ Hdone Hsk with #Hro
         wp_auto
@@ -514,11 +561,18 @@ theorem txn.executeTxn.wp_proof
         iexists rev1
         iexact Hrr0
       isplitl []
+      · rw [List.take_add_one, Hp_lookup]
+        simp only [Option.toList_some]
+        iexists cs0 ++ [⟨some (.range rc), []⟩]
+        iapply txn.respOpsRoC_snoc
+        isplitl []; · iexact Hroc
+        iapply txn.respOpRoC_range p w rr0 rc $$ %Hpn Hpbp %Hwn Hpw Hw Hrc
+      isplitl []
       · iexact Hknown
       ipureintro; exact ⟨by word, by omega⟩
     | delete o =>
       iunfold txn.opSkel at Hp
-      icases Hp with ⟨%Hpn, %w, #Hpw, Hw⟩
+      icases Hp with ⟨%Hpn, #Hpbp, %w, %Hwn, #Hpw, Hw⟩
       icases requestOpIs_delete rq o $$ Hrq with ⟨%Hrqn, %w', %dr, #Hrqw, #Hw'dr, #Hdr⟩
       have hro : txn.MTxn.isRead kt = false := by
         cases h : txn.MTxn.isRead kt
@@ -555,10 +609,12 @@ theorem txn.executeTxn.wp_proof
         · ipureintro; exact hreach
         ipureintro; exact hwd
       rw [hps]
-      icases Hout with (⟨%Herr, Htw, #Hdresp, -, -, Hown⟩ | ⟨%Hc, -⟩)
+      icases Hout with (⟨%Herr, Htw, #Hdresp, Hdh, #Hdrt, Hown⟩ | ⟨%Hc, -⟩)
       rotate_left
       · exact Hc.elim
       subst Herr
+      imod txn.delRangeRespRoC_of dresp _ _ _ $$ [Hdh] with ⟨%dc, #Hdc⟩
+      · iframe Hdresp Hdrt Hdh
       iapply wp_fupd
       wp_auto
       ipersist Hw
@@ -591,14 +647,21 @@ theorem txn.executeTxn.wp_proof
         iexists _, _
         iexact Hdresp
       isplitl []
+      · rw [List.take_add_one, Hp_lookup]
+        simp only [Option.toList_some]
+        iexists cs0 ++ [⟨some (.delRange dc), []⟩]
+        iapply txn.respOpsRoC_snoc
+        isplitl []; · iexact Hroc
+        iapply txn.respOpRoC_delRange p w dresp dc $$ %Hpn Hpbp %Hwn Hpw Hw Hdc
+      isplitl []
       · iapply leasesKnown_delete $$ Hknown
       isplitl [Hown]
       · iright; try simp only [List.append_assoc]; iexact Hown
       ipureintro; exact ⟨by word, by omega⟩
     | txn cs ts es =>
       iunfold txn.opSkel at Hp
-      icases Hp with ⟨%Hpn, %w, %r0, #Hpw, #Hwr, %Hr0n, %h0, %sl0, %ps0, #Hh0, %Hh0n, #Hrev0, #Hsucc0,
-        #Hrsp0, #Hps0, Hsk0⟩
+      icases Hp with ⟨%Hpn, #Hpbp, %w, %r0, %Hwn, #Hpw, #Hwr, %Hr0n, #Hpbr0, %h0, %sl0, %ps0, #Hh0, %Hh0n,
+        #Hrev0, #Hpbh0, #Hids0, #Hsucc0, #Hrsp0, #Hps0, Hsk0⟩
       icases requestOpIs_txn rq cs ts es $$ Hrq with ⟨%Hrqn, %w', %rq', #Hrqw, #Hw'rq, #Hrq'⟩
       have hro : txn.MTxn.isRead kt = false := by
         cases h : txn.MTxn.isRead kt
@@ -660,9 +723,10 @@ theorem txn.executeTxn.wp_proof
           split at hop
           · exact (TxnOp.opsPutsLe_iff _).1 hb.1 op hop
           · exact (TxnOp.opsPutsLe_iff _).1 hb.2 op hop
-      icases Hres with (⟨%Hres, Htw, #Hresps, #Hknown', Hown⟩ | ⟨%Hc, -⟩)
+      icases Hres with (⟨%Hres, Htw, #Hresps, #Hrrt, #Hknown', Hown⟩ | ⟨%Hc, -⟩)
       rotate_left
       · cases Hc
+      ihave ⟨%tc, #Htc⟩ := txn.txnRespRoC_nested r0 h0 _ $$ %Hr0n Hpbr0 Hh0 %Hh0n Hrev0 Hpbh0 Hids0 Hsucc0 Hrrt
       obtain ⟨rfl, rfl, -⟩ := Hres
       simp only [txn.MTxn.isRead, txn.MTxn.append, txn.mstate, mvcc.api.MTxn.state,
         mvcc.api.MTxn.pend, Bool.false_eq_true, ↓reduceIte, hs0, hr]
@@ -717,6 +781,13 @@ theorem txn.executeTxn.wp_proof
         simp only [TxnModel.branch, txnOk]
         iexact Hresps
       isplitl []
+      · rw [List.take_add_one, Hp_lookup]
+        simp only [Option.toList_some]
+        iexists cs0 ++ [⟨some (.txn tc), []⟩]
+        iapply txn.respOpsRoC_snoc
+        isplitl []; · iexact Hroc
+        iapply txn.respOpRoC_txn p w r0 tc $$ %Hpn Hpbp %Hwn Hpw Hwr Htc
+      isplitl []
       · rw [show ∀ A B : List mvcc.Change, mvcc.applyChanges r st (A ++ B) = pendState σ.log (pend ++ A ++ B)
           from fun A B => by rw [List.append_assoc, pendState_append, hr, hst]]
         simp only [TxnModel.branch, txnOk]
@@ -740,7 +811,7 @@ theorem txn.executeTxn.wp_proof
       rw [Hop] at Hop_lookup hokn htake hmem hdropo hwinn
       rw [Hop, txn.opSkel_put_et]
       iunfold txn.putSkel at Hp
-      icases Hp with ⟨%Hpn, %w, #Hpw, Hw⟩
+      icases Hp with ⟨%Hpn, #Hpbp, %w, %Hwn, #Hpw, Hw⟩
       -- not the read-only wrapper: only a write transaction has puts
       have hro : txn.MTxn.isRead kt = false := by
         cases h : txn.MTxn.isRead kt
@@ -798,7 +869,7 @@ theorem txn.executeTxn.wp_proof
         show Perennial.EtcdGrove.lease.winMove wn (mvcc.leaseItemsOf (pendState σ.log _)) (mvcc.leaseItemsOf (pendState σ.log _))
         rw [pendState_append σ.log _ [_], hps, hr]; exact h1
       wp_apply (hPut ctx cd (interface.mkOk tyX vX) γ trace te σ _ pr o pv L wn)
-        $$ [$Hctx $Hct $Htw $Htrc $Hpr Hpv Hown] as %presp ⟨Htw, Htrc, #Hpresp, -, -, Hown⟩
+        $$ [$Hctx $Hct $Htw $Htrc $Hpr Hpv Hown] as %presp ⟨Htw, Htrc, #Hpresp, Hph, #Hprt, Hown⟩
       · rw [hps]
         iframe Hpv Hlo Hown
         isplitl []
@@ -807,6 +878,8 @@ theorem txn.executeTxn.wp_proof
         ipureintro; exact ⟨hwp, txn.putTxnOp_putsLe o (hfit _ hmem)⟩
       rw [hps]
       ipersist Hw
+      imod txn.putRespRoC_of presp _ _ $$ [Hph] with ⟨%pc, #Hpc⟩
+      · iframe Hpresp Hprt Hph
       wp_apply (hStop trace te slice.nil) $$ [$Htrc] as Htrc
       · iapply traceutil.ownFields_nil
       wp_for_post
@@ -829,6 +902,13 @@ theorem txn.executeTxn.wp_proof
         iapply txn.responseOpIs_put_et skip p w presp o $$ %Hpn Hpw Hw
         iexists _, _
         iexact Hpresp
+      isplitl []
+      · rw [List.take_add_one, Hp_lookup]
+        simp only [Option.toList_some]
+        iexists cs0 ++ [⟨some (.put pc), []⟩]
+        iapply txn.respOpsRoC_snoc
+        isplitl []; · iexact Hroc
+        iapply txn.respOpRoC_put p w presp pc $$ %Hpn Hpbp %Hwn Hpw Hw Hpc
       isplitl []
       · rw [show mvcc.applyChanges r stn [putChangeOf o (mvcc.findKey o.key stn)] =
             putKv r o.key (putValOf o (mvcc.findKey o.key stn)) (putLeaseOf o (mvcc.findKey o.key stn))
@@ -856,6 +936,10 @@ theorem txn.executeTxn.wp_proof
     · iunfold respsIs
       iexists rsl, rps
       iframe Hrsp Hrsl Hdone
+    isplitl []
+    · iunfold txn.respsRt
+      iexists rsl, rps, cs0
+      iframe Hrsp Hrsl Hroc
     cases h : txn.MTxn.isRead kt
     · rw [txn.mstate_append kt _ h, hr, hst]
       simp only [Bool.false_eq_true, ↓reduceIte]

@@ -5,6 +5,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvWarn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnReplyRt
 
 @[expose] public section
 
@@ -89,7 +90,7 @@ abbrev txn.Txn.specSole : Prop :=
           (W64 (mvcc.writeRev log (txn.txnChs log t) : Int)) t
           (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
           (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
-        txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗
+        txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txn.txnRespRt resp ∗
         txn.leasesKnown L (mvcc.stateAfter (mvcc.commitLog log (txn.txnChs log t))) ∗
         lease.lessorUserW (mvccLeases γ) L
           (mvcc.leaseItemsOf (mvcc.stateAfter (mvcc.commitLog log (txn.txnChs log t)))) w ∗

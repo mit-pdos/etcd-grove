@@ -16635,3 +16635,56 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Decided: coordinator-E #81 7433611824: (a') accepted (the branch as built, the seven axioms' formal claim
   changes through `srvUberOn` accepted), (c') review (of `rangeStream`, `leaseTimeToLive`, `Serve_dist`) in parallel, by a
   separate reviewer.
+
+## 2026-12-05 — R-W D6': the transaction reply's runtime cells, beside the shared view (`txn.opSkel`, `putSkel`, `txnSkel`; `txn.executeTxn.spec`, `txn.txn.spec`, `txn.Txn.specSole`; `apply.txnAnswerIs`) (#81 route R-W, helper s8r7 of grpc lead 9; decided, coordinator-E #81 7429556514, 7431743772)
+
+- **Spec.** Definitions `txn.opSkel`, `txn.putSkel`, `txn.txnSkel` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/InvTxn.lean`:
+  `newTxnResp`'s result, `executeTxn`'s input); the proved posts `txn.executeTxn.spec`, `txn.txn.spec`, `txn.Txn.specSole`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/`); the apply layer's server-only `apply.txnAnswerIs`
+  (`apply/Chain.lean`). New: `txn.hdrIdsRo` (`InvTxn.lean`); defs module `txn/TxnReplyRt.lean`: `txn.respsRt`,
+  `txn.txnRespRt` (persistent), the bridge `txn.txnRespRt_lent` (to `txnRespLent`, the view the proved
+  `TxnResponse.PbModelSize.specHdrLent` takes: `txn.sizeOk_txnRespLent`), and the freezing lemmas
+  `putRespRoC_of`, `delRangeRespRoC_of`, `rangeRespRoC_of`, `txnRespRoC_nested`, `respOpRoC_{range,put,delRange,txn}`,
+  `respOpsRoC_snoc`. The shared views (`txn.txnResponseIs`, `responseOpIs`, `respsIs`, `roTxnRespRd`, `respHdrOwn`) are
+  unchanged; `txn.Txn.specRead` (the read-only path's) is unchanged. SpecPlan: no counterpart (the specs-only plan does
+  not model protobuf's hidden cells).
+- **Defect.** F1: `dispatch`'s deferred `WarnOfExpensiveRequest`/`WarnOfFailedRequest` size the reply (`proto.Size`), which
+  writes every walked level's hidden cells: the `TxnResponse`, its header, every `ResponseOp`, each nested reply and its
+  header, recursively. The transaction's answer held only the shared read-only view, so no `sizeOk` could be supplied for a
+  transaction reply. F3 (PRODUCERS): a nested reply's header ids are never written after allocation (only the outer header
+  is filled, by v3rpc), so they can be frozen when the nested reply is built.
+- **Evidence.** `txn/txn.go` (etcd pin): `newTxnResp` allocates `&pb.TxnResponse{…, Header: &pb.ResponseHeader{}}` and each
+  `&pb.ResponseOp{Response: &pb.ResponseOp_Response<Kind>{}}` (a nested transaction's reply from the recursive call);
+  `executeTxn` stores each kind's reply into its wrapper's field once (`put`, `deleteRange`, `executeRange`, or the skip
+  path's `&pb.RangeResponse{Header: &pb.ResponseHeader{Revision: rev}}`), and recurses into a nested transaction's
+  allocated reply; nothing writes a nested header afterwards (`txn` sets only `txnResp.Header.Revision`; v3rpc's
+  `header.fill` only the outer header).
+- **Change.**
+  - `opSkel s0 p op`, every case: before `⌜p ≠ null⌝ ∗ ∃ w, … ↦□ (… #w) ∗ …`; after `⌜p ≠ null⌝ ∗ pbMsg ResponseOp p [] ∗
+    ∃ w, ⌜w ≠ null⌝ ∗ … ↦□ (… #w) ∗ …` (likewise `putSkel`); the nested-transaction case also: after `⌜r ≠ null⌝ ∗` it gains
+    `pbMsg TxnResponse r [] ∗`, and after the nested header's `Revision ↦□ 0 ∗` it gains `pbMsg ResponseHeader h [] ∗
+    txn.hdrIdsRo h ∗` (the four ids `↦□`).
+  - `txnSkel s0 resp ok ops`: before `⌜resp ≠ null⌝ ∗ ∃ h, Header ↦□ h ∗ ⌜h ≠ null⌝ ∗ Revision ↦ 0 ∗ …`; after
+    `⌜resp ≠ null⌝ ∗ pbMsg TxnResponse resp [] ∗ ∃ h, Header ↦□ h ∗ ⌜h ≠ null⌝ ∗ pbMsg ResponseHeader h [] ∗ Revision ↦ 0 ∗ …`.
+    (`txn.newTxnResp.spec`'s text is unchanged; its post means this.)
+  - `txn.executeTxn.spec` post, success arm: `… ∗ txn.respsIs skip tresp ops run.2 ∗ …` → `… ∗ txn.respsIs skip tresp ops
+    run.2 ∗ txn.respsRt tresp ∗ …`, where `respsRt resp := ∃ sl ps cs, Responses ↦□ sl ∗ sl ↦*□ ps ∗ respOpsRoC ps cs`.
+  - `txn.txn.spec` and `txn.Txn.specSole` posts, success arm: `… ∗ txn.respHdrOwn (Header resp) ∗ …` → `… ∗ txn.respHdrOwn
+    (Header resp) ∗ txn.txnRespRt resp ∗ …`, where `txnRespRt resp := pbMsg TxnResponse resp [] ∗ ∃ h, Header ↦□ h ∗
+    pbMsg ResponseHeader h [] ∗ respsRt resp`.
+  - `apply.txnAnswerIs`, applied arm: `txnOutcomeIs … ∗ appliedHdr …` → `txnOutcomeIs … ∗ appliedHdr … ∗ txn.txnRespRt resp`.
+  Stronger posts (more resources, all allocated by the literals: `pbMsg_alloc` per level; the nested replies frozen from
+  `put`/`deleteRange`/`executeRange`'s runtime cells, D5', their header ids made read-only). `executeTxn`'s pre is
+  stronger only through `opSkel`, which its one caller (`txn`) gets from `newTxnResp`. `txnRespRt` is not itself a
+  recursive definition: the recursion over the response tree is protobuf's own `respOpsRoC` (`PbTxnResponse.lean`), which
+  the bridge needs as it is.
+- **Axioms reaching the changed definitions and posts** (`s8r6/py/reach4.py` over `opSkel`, `putSkel`, `txnSkel`,
+  `hdrIdsRo`, `respsRt`, `txnRespRt`, the three changed specs and `txnAnswerIs`; output `s8r7/reach-d6.txt`): only through
+  `apply.txnAnswerIs` → `dispatchAnswer`, the seven axioms of the correction entry above and no other:
+  `EtcdServer.rangeStream.wp_proof`, `EtcdServer.leaseTimeToLive.wp_proof`, `etcd_dist.Serve_dist.wp_proof` (through
+  `srvUberOn`'s `uberKVC`, in a negative place there: they claim less), `EtcdServer.monitorClusterVersions.wp_proof`,
+  `EtcdServer.monitorStorageVersion.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_noRefusal` (through the
+  wait registry's `resultΨ`, under `inv`); all in their preconditions. The skeleton definitions, `respsRt`, `txnRespRt`
+  and the `txn.*` spec posts reach no axiom by themselves.
+- **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 7431743772 (D5'/D6' server-only witness
+  definitions), 2026-12-05.
