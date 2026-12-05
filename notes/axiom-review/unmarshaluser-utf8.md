@@ -126,3 +126,81 @@ natural `userEncode` is longer than `2^63` bytes, so the reading needs no choice
 - Lean: nothing was built or run. The statements were read only.
 - Lazy decoding: `authpb` has no lazy fields.
 - `-tags protolegacy`: etcd does not build with it.
+
+## Addendum: H1 fix
+
+Reviewed 2026-12-05 by the same reviewer, at `ce50e04622` (`git diff 88b472943f..ce50e04622`). The
+fix adds a new field `npOk : noPassword = true → optsUF ≠ none` to `auth.UserRec`
+(`auth/Buckets.lean`). No spec premise was added. The proofs that build records now supply the new
+field:
+- `UserAdd`'s three variants use `nofun`, or `ou = some u` from `userOptsIs`'s non-nil disjunct;
+- `UserChangePassword` uses `ur.npOk`;
+- `{ ur with roles := … }` keeps it.
+
+Lean was not run.
+
+**Verdict: H1 is closed, and no trusted statement becomes false.**
+
+1. **No `UserRec` is left without a Go message.** For every record, `userOptsIs o noPassword optsUF`
+   is satisfiable:
+   - `optsUF = none` now forces `noPassword = false`, which is the nil disjunct;
+   - `optsUF = some u` is the non-nil disjunct, with `NoPassword = noPassword` and unknown fields
+     `u`.
+
+   So `ownUser` and `ownUserX` are satisfiable for every record. `MarshalUser.spec` and
+   `UnmarshalUser.spec` are no longer vacuous anywhere. The one exception is records too large for a
+   Go slice, whose natural encoding is longer than `2^63` bytes, as before.
+
+   The interactions between `optsUF` and `NoPassword` were also checked:
+   - `ufWire userOptsSchema u` routes out field 1 with wire type 0 (`Routed`), so `u` cannot carry a
+     second `no_password`. Such a field would re-decode as the known field and change both
+     `NoPassword` and the unknown fields.
+   - Field 1 with any other wire type is kept as unknown, byte-exact, whether `NoPassword` is true or
+     false (attack 1, `f1len`/`f1fixed`).
+   - `NoPassword = false` with `optsUF = some u` encodes no field 1 (proto3 omits false). It decodes
+     back to `false` with `u`.
+
+   Two records never share a message: each field of `UserRec` is a distinct part of the message.
+   Non-UTF-8 roles have a Go message that cannot be marshalled. They are excluded by the specs'
+   premise, not by `UserRec`, which is fine. I see no other gap.
+2. **Trusted statements whose meaning goes through `UserRec`.** In `etc/tcb-baseline.txt`, the axioms
+   naming `UserRec`, `userEncode`, `ownUser`, `ownUserX` or `authRecsOk` are
+   `proto.MarshalUser.wp_proof`, `proto.UnmarshalUser.wp_proof` and `auth.NewAuthStore.wp_proof`.
+   `NewAuthStore` names them through `srvRestRW`'s `authRecsOk`, in its `authApplyOk` contract.
+   - `MarshalUser` and `UnmarshalUser` quantify over `x : UserRec`. Fewer records means weaker
+     statements, so both stay true. Neither post builds a record.
+   - `authRecsOk` (`etcdserver/InvRest.lean:627`) says every value in `authUsers` is `userEncode ur`
+     for some `ur` with UTF-8 roles. With `npOk`, the witness must also have `Options` whenever
+     `NoPassword` is set. A value that is `proto.Marshal` of a real `authpb.User` always has such a
+     witness, namely the message's own record: `NoPassword` lives inside `Options`, so a message
+     cannot have it set with a nil `Options`. So `npOk` only removes witnesses that no Go message
+     has. The claim stays exactly "every stored value is `Marshal` of a real `authpb.User` with UTF-8
+     roles", which is what it was.
+
+     I checked every writer of `authUsers` at the pinned fork (`.lake/go-src/etcd.proph`):
+     `schema.UnsafePutUser` (`storage/schema/auth_users.go:40-46`, `proto.Marshal(user)`; it panics
+     on an error) is the only put. Its callers in `auth/store.go` all pass a real `*authpb.User`:
+     - `UserAdd` (`:464`). A nil `r.Options` becomes a non-nil empty `Options` (`:442-447`), so
+       field 4 is present and the record has `optsUF = some []`;
+     - `UserChangePassword` (`:529`) and `UserRevokeRole` (`:646`) copy the stored `Options`
+       pointer into a new message;
+     - `UserGrantRole` (`:575`) puts the decoded message;
+     - `RoleDelete` (`:759`) builds a new message with the stored `Options`.
+
+     No path stores anything other than `Marshal` of a message. The other uses of `AuthUsers` are
+     `UnsafeCreateBucket` (`auth.go:55`), `UnsafeDelete`, and the readers. `Recover`'s image has
+     `authUsers` empty in the model (`NewAuthStore.lean`, `authRecoverOk`).
+   - The store's write methods that re-establish `authRecsOk` (`UserAdd`, `UserChangePassword`,
+     `UserGrantRole`, `UserRevokeRole`, `RoleDelete`) are proofs, and they now supply `npOk`. They
+     are not trusted.
+   - `SpecPlan/`'s `UserRec` is a different structure (the model's), which this change does not
+     touch.
+
+   Go test: `TestStoredShapesHaveNpOkWitness` (in `examples/axiomcx/unmarshaluser-review/`). The
+   three shapes the store puts all decode with `NoPassword` only under a non-nil `Options`:
+   - `UserAdd` with nil `r.Options` gives `…2200`: `Options` empty and non-nil;
+   - a no-password `UserAdd` gives `…22020801`;
+   - a pre-3.4 record with nil `Options` has no field 4.
+
+   Together with `TestNoPasswordWithoutOptions` and `TestUnmarshalAlwaysReturns` (no decoded `User`
+   has `NoPassword` with a nil `Options`), this backs the argument above.

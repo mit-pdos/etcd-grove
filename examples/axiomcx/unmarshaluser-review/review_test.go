@@ -283,3 +283,30 @@ func TestUnmarshalAlwaysReturns(t *testing.T) {
 	}
 	t.Logf("returned nil %d times, an error %d times, never a panic", ok, bad)
 }
+
+// Addendum (H1 fix, UserRec.npOk): every value etcd's auth store puts in authUsers is
+// proto.Marshal of a real authpb.User (store.go:464,529,575,646,759 via UnsafePutUser), and any
+// bytes that decode give NoPassword only through a non-nil Options, so a npOk witness exists for
+// every stored value. UserAdd with a nil r.Options stores a non-nil empty Options (store.go:442-447):
+// field 4 present, decoded as optsUF = some [], noPassword = false.
+func TestStoredShapesHaveNpOkWitness(t *testing.T) {
+	shapes := []*authpb.User{
+		{Name: []byte("u"), Password: []byte("h"), Options: &authpb.UserAddOptions{NoPassword: false}}, // UserAdd, nil r.Options
+		{Name: []byte("u"), Options: &authpb.UserAddOptions{NoPassword: true}},                         // UserAdd, NoPassword
+		{Name: []byte("u"), Roles: []string{"a", "b"}, Password: []byte("h")},                          // pre-3.4 record, nil Options, then copied
+	}
+	for _, u := range shapes {
+		b, err := proto.Marshal(u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var p authpb.User
+		if err := proto.Unmarshal(b, &p); err != nil {
+			t.Fatal(err)
+		}
+		if (p.Options != nil) != (u.Options != nil) || (p.GetOptions().GetNoPassword() && p.Options == nil) {
+			t.Fatalf("shape %v decoded %v", u, &p)
+		}
+		t.Logf("%x: Options nil %v, NoPassword %v", b, p.Options == nil, p.GetOptions().GetNoPassword())
+	}
+}
