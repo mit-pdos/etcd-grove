@@ -54,15 +54,15 @@ peer `j < n` (recorder `j + 1`, its token `ts j`), with a positive step, of the 
 def replyP (γ : QNames) (ts : Nat → GName) (n : Nat) (i : Int) (lead : Bool) (s : Int)
     (P : pure.Val) (r : Loc) : IProp GF :=
   iprop(∃ (j : Nat) (v : pure.Val) (st : RecSt), ⌜j < n ∧ 0 < st.S ∧ variants lead s P v⌝ ∗
-    token (ts j) ∗ repRRc r (rrOf st) ∗ evIn γ (gotEv i s (j, v, st)))
+    token (ts j) ∗ rrCopyF r (rrOf st) ∗ evIn γ (gotEv i s (j, v, st)))
 
 instance mpmcProducer_timeless (γm : MpmcNames) (s : MSet) :
     Timeless (mpmcProducer (GF := GF) γm s) := by
   unfold mpmcProducer client; infer_instance
 
 theorem repRRProp_rpRep (l : Loc) (v : pure.Val) :
-    ⊢@{IProp GF} repRRProp l .discard (rrPropOf v) -∗ rpRep l v := by
-  unfold repRRProp
+    ⊢@{IProp GF} repRRPropF l .discard (rrPropOf v) -∗ rpRep l v := by
+  unfold repRRPropF
   iintro #H
   simp only [rrPropOf]
   icases H with ⟨%y, #Hy, %Hyu, %Hyf, #Hids⟩
@@ -71,10 +71,10 @@ theorem repRRProp_rpRep (l : Loc) (v : pure.Val) :
   iframe #
   ipureintro; exact Hyf
 
-/-- A reply the proposer keeps (`repRRc`): its value, for the copy `*r` (`proposer.go:509`). -/
+/-- A reply the proposer keeps (`rrCopyF`): its value, for the copy `*r` (`proposer.go:509`). -/
 theorem repRR_persist (r : Loc) (st : RecSt) :
-    ⊢@{IProp GF} repRRc r (rrOf st) -∗ |==> ∃ x, r ↦□ x ∗ rrVal x st := by
-  unfold repRRc
+    ⊢@{IProp GF} rrCopyF r (rrOf st) -∗ |==> ∃ x, r ↦□ x ∗ rrVal x st := by
+  unfold rrCopyF
   iintro #H
   icases H with ⟨%x, #Hx, %Hxu, %Hxf, #HF, #HM⟩
   simp only [rrOf, repOpt] at *
@@ -212,7 +212,7 @@ macro "final_check" : tactic => `(tactic| (
           refine ⟨Hjn, ?_, Hxv⟩
           simpa [rrOf] using hc.2
         isplitr
-        · unfold repRRc
+        · unfold rrCopyF
           iexists xr
           iframe #
           ipureintro; exact ⟨Hxru, Hxrs⟩
@@ -559,35 +559,25 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
         simp only [show sint.nat (W64 0) = 0 from rfl, List.replicate_zero]
         ipersist Hcb0
         try wp_auto
-        imod ptProp_share ⊤ _ _ ?st $$ «$r0» with #«$r0»
-        case st => exact stateOk_zero _
-        imod ptPM_share ⊤ _ _ ?st $$ «$a1» with #«$a1»
-        case st => exact stateOk_zero _
-        ihave #Hpr1 : repProp «$r0_ptr» .discard
-            (⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, []⟩ : Prop') $$ []
-        · unfold repProp
-          iexists (ProposerMessage_Proposal.mk zeroValDef 0 slice.nil x.Priority' x.ProposerId'
-            x.ThreadId' x.Ids' cb0), []
-          iframe #
-          rw [Hxeq]
+        ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src $$ []
+        · iPkgInit
+        imod pmPropS_intro «$r0_ptr» _ Pval.ids [] [] ?lit1 $$ [$«$r0»] with #Hpr1r
+        case lit1 => exact ⟨rfl, rfl⟩
+        · rw [Hxeq]
           simp only
           rw [hPc]
           simp only
           iframe #
-          isplitr
-          · ipureintro; rfl
-          isplitr
-          · ipureintro
-            exact ⟨trivial, HPf.2.1, HPf.2.2⟩
           iapply repList_nil
-        ihave Hreq1 : repPM «$a1_ptr» .discard ⟨sint.Z pv.name', sint.Z msg.instance',
-            some ⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, []⟩, sint.Z Sw, ds'⟩ $$ []
-        · unfold repPM
-          iexists (ProposerMessage.mk zeroValDef 0 slice.nil pv.name' msg.instance' «$r0_ptr» Sw
-            dsl'), sps
-          dsimp only
-          iframe #
-          ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+        ihave #Hpr1 : pmPropS (GF := GF) «$r0_ptr»
+            (⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, []⟩ : Prop') $$ []
+        · rw [← HPf.2.1, ← HPf.2.2, show Pv.ProposerId' = x.ProposerId' by rw [Hxeq, hPc],
+            show Pv.ThreadId' = x.ThreadId' by rw [Hxeq, hPc]]
+          iexact Hpr1r
+        ihave #Hpr1o := optS_some (pmPropS (GF := GF)) _ _ $$ Hpr1
+        imod pbProposerMessageT_send_intro «$a1_ptr» _ _ sps ds' ?litq1 $$ [$Hpkg $«$a1» $Hpr1o $Hsps $Hspsr]
+          with #Hreq1
+        case litq1 => exact ⟨rfl, rfl⟩
         ihave #Hb0 : ([∗list] b ∈ ([] : List Batch), batchReg γ b.id b) $$ []
         · iapply BigSepL.bigSepL_nil.2; iempintro
         imod prop_pm_wire γ (sint.Z pv.name') (sint.Z msg.instance') (sint.Z Sw) k
@@ -601,16 +591,9 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
         wp_auto
         wp_apply wp_ESP γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',
             sint.Z msg.instance', some ⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, []⟩,
-            sint.Z Sw, ds'⟩ $$ [Hreq1]
+            sint.Z Sw, ds'⟩ $$ []
           as %out %err Hres
         · iframe #
-          isplitl [Hreq1]
-          · unfold pmSend
-            isplitr
-            · ipureintro; exact pmIn_of_pmOk _ Hpmok
-            isplitr
-            · iPkgInit
-            iexact Hreq1
           isplitr
           · ipureintro; simpa [EtcdGrove.grpcMsgMax] using Hwire.1
           isplitr
@@ -628,7 +611,7 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
         · subst Herr
           iunfold espPost at Hpost
           icases Hpost with ⟨%Hrrok, Hpost⟩
-          iunfold repRRc at Hrr
+          iunfold rrCopyF at Hrr
           icases Hrr with ⟨%xr, #Hxr, %Hxru, %Hxrs, #HF, #HM⟩
           ihave #Hxf : out ↦□ xr $$ []
           · iexact Hxr
@@ -643,38 +626,27 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
             icases Hpost with (%Hnf | ⟨%pp, %st, ⟨%Hpp, %Hst⟩, #Hrec⟩)
             rotate_left
             · exfalso; subst Hst; simp [rrOf] at hnf
-            iclear Hxr HF HM «$r0» «$a1» Hpr1
+            iclear Hxr HF HM Hpr1 Hpr1r Hpr1o Hreq1
             wp_auto
-            imod ptProp_share ⊤ _ _ ?st $$ «$r0» with #«$r0»
-            case st => exact stateOk_zero _
-            imod ptPM_share ⊤ _ _ ?st $$ «$a1» with #«$a1»
-            case st => exact stateOk_zero _
-            ihave #Hpr2 : repProp «$r0_ptr» .discard
-                (⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, bsP⟩ : Prop') $$ []
-            · unfold repProp
-              iexists (ProposerMessage_Proposal.mk zeroValDef 0 slice.nil x.Priority' x.ProposerId'
-                x.ThreadId' x.Ids' x.ClientBatches'), bpsP
-              iframe #
-              rw [Hxeq]
+            imod pmPropS_intro «$r0_ptr» _ Pval.ids bpsP bsP ?lit2 $$ [$«$r0»] with #Hpr2r
+            case lit2 => exact ⟨rfl, rfl⟩
+            · rw [Hxeq]
               simp only
               rw [hPc]
               simp only
               iframe #
-              ipureintro
-              exact ⟨rfl, trivial, HPf.2.1, HPf.2.2⟩
+            ihave #Hpr2 : pmPropS (GF := GF) «$r0_ptr»
+                (⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, bsP⟩ : Prop') $$ []
+            · rw [← HPf.2.1, ← HPf.2.2, show Pv.ProposerId' = x.ProposerId' by rw [Hxeq, hPc],
+                show Pv.ThreadId' = x.ThreadId' by rw [Hxeq, hPc]]
+              iexact Hpr2r
+            ihave #Hpr2o := optS_some (pmPropS (GF := GF)) _ _ $$ Hpr2
             ihave #Hnil := ownSlice_nil (V := Loc) (GF := GF) DFrac.discard
-            ihave Hreq2 : repPM «$a1_ptr» .discard ⟨sint.Z pv.name', sint.Z msg.instance',
-                some ⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, bsP⟩, sint.Z Sw, []⟩ $$ []
-            · unfold repPM
-              iexists (ProposerMessage.mk zeroValDef 0 slice.nil pv.name' msg.instance' «$r0_ptr» Sw
-                slice.nil), []
-              dsimp only
-              iframe #
-              isplitr
-              · ipureintro; rfl
-              isplitr
-              · ipureintro; exact ⟨rfl, rfl, rfl⟩
-              iapply repList_nil
+            ihave #Hnil2 : repListS (pmSlotS (GF := GF)) [] [] $$ []
+            · iapply repList_nil
+            imod pbProposerMessageT_send_intro «$a1_ptr» _ _ [] [] ?litq2
+              $$ [$Hpkg $«$a1» $Hpr2o $Hnil $Hnil2] with #Hreq2
+            case litq2 => exact ⟨rfl, rfl⟩
             ihave #Hd0 : ([∗list] d ∈ ([] : List DSlot), decided γ d.index d.ids) $$ []
             · iapply BigSepL.bigSepL_nil.2; iempintro
             imod prop_pm_wire γ (sint.Z pv.name') (sint.Z msg.instance') (sint.Z Sw) k
@@ -688,16 +660,9 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
             wp_auto
             wp_apply wp_ESP γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',
                 sint.Z msg.instance', some ⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, bsP⟩,
-                sint.Z Sw, []⟩ $$ [Hreq2]
+                sint.Z Sw, []⟩ $$ []
               as %out %err Hres
             · iframe #
-              isplitl [Hreq2]
-              · unfold pmSend
-                isplitr
-                · ipureintro; exact pmIn_of_pmOk _ Hpmok
-                isplitr
-                · iPkgInit
-                iexact Hreq2
               isplitr
               · ipureintro; simpa [EtcdGrove.grpcMsgMax] using Hwire.1
               isplitr
@@ -715,7 +680,7 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
             · subst Herr
               iunfold espPost at Hpost
               icases Hpost with ⟨%Hrrok2, Hpost⟩
-              iunfold repRRc at Hrr
+              iunfold rrCopyF at Hrr
               icases Hrr with ⟨%xr, #Hxr, %Hxru, %Hxrs, #HF, #HM⟩
               ihave #Hxf : out ↦□ xr $$ []
               · iexact Hxr
@@ -735,30 +700,26 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
           · exact absurd rfl Herr
       rw [_root_.decide_eq_false hm1]
       wp_auto
-      imod ptProp_share ⊤ _ _ ?st $$ pi with #pi
-      case st =>
-        rw [show x.state' = Pc.state' by rw [Hxeq], hPc]; exact stateOk_zero _
-      imod ptPM_share ⊤ _ _ ?st $$ «$a1» with #«$a1»
-      case st => exact stateOk_zero _
-      ihave #Hpr : repProp pi_ptr .discard
-          (⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, bsP⟩ : Prop') $$ []
-      · unfold repProp
-        iexists x, bpsP
-        iframe #
-        rw [Hxeq]
+      ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src $$ []
+      · iPkgInit
+      imod pmPropS_intro pi_ptr x Pval.ids bpsP bsP ?lit3 $$ [$pi] with #Hprr
+      case lit3 =>
+        exact ⟨by rw [show x.state' = Pc.state' by rw [Hxeq], hPc],
+          by rw [show x.unknownFields' = Pc.unknownFields' by rw [Hxeq], hPc]⟩
+      · rw [Hxeq]
         simp only
         rw [hPc]
         simp only
         iframe #
-        ipureintro
-        exact ⟨rfl, trivial, HPf.2.1, HPf.2.2⟩
-      ihave Hreq : repPM «$a1_ptr» .discard ⟨sint.Z pv.name', sint.Z msg.instance',
-          some ⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, bsP⟩, sint.Z Sw, ds'⟩ $$ []
-      · unfold repPM
-        iexists (ProposerMessage.mk zeroValDef 0 slice.nil pv.name' msg.instance' pi_ptr Sw dsl'), sps
-        dsimp only
-        iframe #
-        ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+      ihave #Hpr : pmPropS (GF := GF) pi_ptr
+          (⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, bsP⟩ : Prop') $$ []
+      · rw [← HPf.2.1, ← HPf.2.2, show Pv.ProposerId' = x.ProposerId' by rw [Hxeq, hPc],
+          show Pv.ThreadId' = x.ThreadId' by rw [Hxeq, hPc]]
+        iexact Hprr
+      ihave #Hpro := optS_some (pmPropS (GF := GF)) _ _ $$ Hpr
+      imod pbProposerMessageT_send_intro «$a1_ptr» _ _ sps ds' ?litq3 $$ [$Hpkg $«$a1» $Hpro $Hsps $Hspsr]
+        with #Hreq
+      case litq3 => exact ⟨rfl, rfl⟩
       imod prop_pm_wire γ (sint.Z pv.name') (sint.Z msg.instance') (sint.Z Sw) k
         (sint.Z x.Priority') Pval.pid Pval.tid Pval.ids bsP ds' HPlen Hdsl.1
         $$ Hinv Hsend HPreg Hdec with %Hwire
@@ -770,16 +731,9 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
       wp_auto
       wp_apply wp_ESP γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',
           sint.Z msg.instance', some ⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, bsP⟩,
-          sint.Z Sw, ds'⟩ $$ [Hreq]
+          sint.Z Sw, ds'⟩ $$ []
         as %out %err Hres
       · iframe #
-        isplitl [Hreq]
-        · unfold pmSend
-          isplitr
-          · ipureintro; exact pmIn_of_pmOk _ Hpmok
-          isplitr
-          · iPkgInit
-          iexact Hreq
         isplitr
         · ipureintro; simpa [EtcdGrove.grpcMsgMax] using Hwire.1
         isplitr
@@ -797,7 +751,7 @@ theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (m
         iunfold espPost at Hpost
         icases Hpost with ⟨%Hrrok, Hpost⟩
         wp_auto
-        iunfold repRRc at Hrr
+        iunfold rrCopyF at Hrr
         icases Hrr with ⟨%xr, #Hxr, %Hxru, %Hxrs, #HF, #HM⟩
         ihave #Hxf : out ↦□ xr $$ []
         · iexact Hxr

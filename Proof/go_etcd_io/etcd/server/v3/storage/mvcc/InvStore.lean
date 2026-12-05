@@ -5173,7 +5173,8 @@ theorem muHeld_cmp_idx (s : Loc) (γ : StoreNames) (c : Int) (ti : Loc) :
 
 /-- A store (persistent): its lessor, logger, and the two locks' guards; and what compaction uses:
 the configuration (a positive `CompactionBatchLimit`: the job's loop needs it to end,
-`nonissues/etcd-compaction-negative-batch-limit.md`), the hash storage. **Nothing of its objects and
+`nonissues/etcd-compaction-negative-batch-limit.md`), the hash storage (and its `store` field, this
+store: #85 hashkv3, 2026-12-05, what `hashStorage.HashByRev` falls back on). **Nothing of its objects and
 physical names** (D22 receiver epochs, S5b, 2026-10-22: until then the backend of its instance
 `γ.kb`, registered, with the batch lock's deposit witness, the batch lock's invariant `hookP`, the
 index, the scheduler, at the pinned objects): they are the current ones, which `store.Restore`
@@ -5202,6 +5203,7 @@ def isStore (s : Loc) (γ : StoreNames) : IProp GF :=
     "#Hhashes" ∷ s.[store, go!"hashes"] ↦□
       (interface.mkOk (go.GoType.PointerType hashStorage.ty) #shs : GoInterface) ∗
     "#HhsOk" ∷ mvcc.hashStorageOk shs ∗
+    "#HhsSt" ∷ shs.[hashStorage, go!"store"] ↦□ s ∗
     "#Hwi" ∷ writerInv s γ ∗
     "#Hpool" ∷ readerPool γ ∗
     "#Hc0" ∷ idxCert γ.idx [[], []] ∗
