@@ -2848,7 +2848,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     · iexact Hast
     isplitr
     · iapply snap_isAlarmStore alst astl lp bc.cl' ({ d with cm := true } : mvcc.KBReal)
-        (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) hook Hhknn
+        (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) hook Hhknn HalB
       iframe HalA HBs Hhooks
     isplitr
     · iapply snap_isCluster M alst astl lp bc.cl' ({ d with cm := true } : mvcc.KBReal)

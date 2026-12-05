@@ -3778,7 +3778,7 @@ theorem EtcdServer.wp_requireAuthInfo :
 
 theorem v3alarm.wp_NewAlarmStore :
     v3alarm.NewAlarmStore.spec (GF := GF) (hG := hG) :=
-  v3alarm.NewAlarmStore.wp_proof
+  v3alarm.NewAlarmStore.wp_proof v3alarm.AlarmStore.wp_restore v3alarm.AlarmStore.wp_Get v3alarm.AlarmStore.wp_Activate v3alarm.AlarmStore.wp_Deactivate
 
 theorem EtcdServer.wp_restoreAlarms :
     EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG) :=

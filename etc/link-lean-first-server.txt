@@ -909,7 +909,8 @@ v3compactor_Revision__Run: zap_Int64 zap_Duration zap_Logger__Info zap_Logger__W
 v3compactor_Revision__Stop:
 v3compactor_Revision__Pause:
 v3compactor_Revision__Resume:
-v3alarm_NewAlarmStore:
+# (alarm-noax, 2026-12-05) proved from its body: `restore` and the store's methods (its apply contract)
+v3alarm_NewAlarmStore: AlarmStore__restore AlarmStore__Get AlarmStore__Activate AlarmStore__Deactivate
 # (D22 receiver epochs, S8c, 2026-10-24) the cluster's `SetBackend` (an axiom until 2026-11-22, below).
 # (The lease-expiry plan's S1, 2026-11-04) `applySnapshot`'s lessor
 # `Recover`, an axiom until then, proved from its body over `initAndRecover`; the trust boundary:

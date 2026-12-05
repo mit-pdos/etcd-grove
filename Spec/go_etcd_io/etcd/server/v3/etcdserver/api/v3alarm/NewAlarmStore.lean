@@ -1,7 +1,7 @@
 /-
-`v3alarm.NewAlarmStore(lg, be)` (`alarms.go`): translated with its body (alarm-noax, 2026-12-05);
-an axiom at the trust boundary since unit N4 (2026-10-17, D14d/D14f), its proof waiting on
-`alarmApplyOk`'s backend-table premise (`notes/specs-only/ledger.md`, 2026-12-05). Lean-first (no Rocq counterpart); the server-construction unit,
+`v3alarm.NewAlarmStore(lg, be)` (`alarms.go`): translated with its body and proved (alarm-noax,
+2026-12-05, `Proof/.../v3alarm/NewAlarmStore.lean`; an axiom at the trust boundary from unit N4,
+2026-10-17, D14d/D14f, until then). Lean-first (no Rocq counterpart); the server-construction unit,
 stage N0 (2026-10-16, D13: `notes/decisions.md`), for `NewServer`.
 -/
 module
@@ -57,7 +57,9 @@ part comes back **idle**, `rbOwnIn`, at `r.insert "alarm" ∅`), then `GetAllAla
 transaction (`RLock`…`RUnlock`, its slot borrowed from the pool by the caller's thread token:
 `backend.bkRPool d.γB d.P d.be ∗ threadTok`, given back) sees it empty (the bucket unclaimed: the
 claim tokens), unmarshals nothing, no error (`TestBksNewAlarmStoreIdle`,
-`TestBks2RestoreEmptyNoError`), then `ForceCommit` (a commit, nothing pending: still idle). The bucket is in the backend's table (`d.P.has mvcc.alarmBI`: schema's
+`TestBks2RestoreEmptyNoError`), then `ForceCommit` (a commit, nothing pending: still idle), a
+value method that loads `*ab`, so `ab`'s pointer is not nil (`⌜abl ≠ null⌝`, `NewAlarmBackend`'s
+post; alarm-noax, 2026-12-05: until then not stated, and a nil `*alarmBackend` panics there). The bucket is in the backend's table (`d.P.has mvcc.alarmBI`: schema's
 `Alarm`, `bucket{id: 4, name: "alarm"}`, as `UnsafeCreateBucket` takes it; 2026-11-01, E: so the
 created bucket is among the backend's ghost names `γ.rbD`, as `rbOwnIn` of the result needs). So
 the map is empty (`alarmEmpty a d.be`, 2026-11-01, J8a-5: the user's half of `a.types` and of its
@@ -82,6 +84,7 @@ abbrev v3alarm.NewAlarmStore.spec : Prop :=
       ⌜lg ≠ null⌝ ∗
       ⌜ab = interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.alarmBackend.ty) #abl⌝ ∗
+      ⌜abl ≠ null⌝ ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.schema.alarmBackend go!"be" abl ↦□
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface) ∗
