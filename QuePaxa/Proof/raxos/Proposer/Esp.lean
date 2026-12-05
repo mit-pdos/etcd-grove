@@ -16,6 +16,7 @@ public import QuePaxa.Proof.raxos.Wire
 public import QuePaxa.Proof.raxos.Cons.Short
 public import Proof.context.LibKeysChain
 public import QuePaxa.Proof.raxos.Proto
+public import QuePaxa.Proof.raxos.replica.src.ConsensusIface
 
 @[expose] public section
 
@@ -172,8 +173,8 @@ theorem nil_opts : ⊢@{IProp GF} slice.nil ↦*□ ([] : List GoInterface) := b
   iapply ownSlice_nil
 
 set_option maxHeartbeats 800000 in
-/-- `c.ESP(ctx, in)` on recorder `r`'s client: the reply (read-only, the whole struct: `repRRc`, from
-the decoded reply and its runtime fields the caller owns, `pbRecorderResponseT.recvOwn`) of the
+/-- `c.ESP(ctx, in)` on recorder `r`'s client: the reply (read-only, the whole struct: `rrCopyF`, the reader law
+`pbRecorderResponseT_recv_view` of the decoded reply) of the
 recorder's `record` event for the request, or the not-found reply; or an error. -/
 theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (ml : Loc) (m : PM) :
@@ -181,11 +182,12 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         recConn γ r cc ∗ ctxOk ctx cd ∗ metadata.outMD ctx none ∗
-        pmSend ml m ∗ ⌜(encPM m).length < grpcMsgMax⌝ ∗ ⌜pmOk m⌝ ∗ pmFacts γ m }}
+        (pbProposerMessageT (GF := GF)).send ml m ∗ ⌜(encPM m).length < grpcMsgMax⌝ ∗ ⌜pmOk m⌝ ∗
+        pmFacts γ m }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"ESP"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #slice.nil))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
-        (⌜err = interface.nil⌝ ∗ ∃ rr, repRRc out rr ∗ espPost γ r m rr) ∨
+        (⌜err = interface.nil⌝ ∗ ∃ rr, rrCopyF out rr ∗ espPost γ r m rr) ∨
         ⌜err ≠ interface.nil ∧ out = null⌝ }} := by
   wp_start as ⟨#Hl, #Hcc, #Hctx, #Hom, #Hsend, %Hw, %Hok, #Hfacts⟩
   iStructNamed Hl
@@ -194,8 +196,6 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
   ihave #Hopts := nil_opts (GF := GF)
   ihave #Hgp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
   · iPkgInit
-  ihave Hsend' : (pbProposerMessageT (GF := GF)).send ml m $$ []
-  · simp only [pbProposerMessageT]; iexact Hsend
   ihave #Hrpc : isGrpcRpcsMd [recAddr r] espName (espSpecH γ r) $$ []
   · iexact He
   ihave Hspec : ▷ (∀ md, grpcAttemptMd cc none md -∗
@@ -215,18 +215,13 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
   wp_apply qp_Invoke cc [recAddr r] espName pbProposerMessageT pbRecorderResponseT
     pbProposerMessageT_reqReg pbRecorderResponseT_repReg (espSpecH γ r) m
     (fun rr => espPost γ r m rr) (fun _ => iprop(True)) ctx cd none ml «$r0_ptr» slice.nil []
-    ProposerMessage.ty RecorderResponse.ty rfl rfl $$ [Hspec Hown Hsend'] as %err ⟨-, Hres⟩
+    ProposerMessage.ty RecorderResponse.ty rfl rfl $$ [Hspec Hown Hsend] as %err ⟨-, Hres⟩
   · iframe; iframe #
     ipureintro; first | exact ⟨Hw, fun v hv => by cases hv⟩ | exact Hw | (intro v hv; cases hv)
   iunfold invokeOut at Hres
   icases Hres with (⟨%He, %rr, #Hrr, Hro, Hpost⟩ | ⟨⟨%Hne, -⟩, -⟩)
   · subst He
-    imod (rrRecv_copy (GF := GF) «$r0_ptr» rr) $$ [Hrr Hro] with Hc
-    · isplitl []
-      · iapply (show (pbRecorderResponseT (GF := GF)).recv «$r0_ptr» rr ⊢ rrRecv «$r0_ptr» rr from .rfl)
-        iexact Hrr
-      · iapply (show (pbRecorderResponseT (GF := GF)).recvOwn «$r0_ptr» rr ⊢ rrRtOwn «$r0_ptr» from .rfl)
-        iexact Hro
+    imod (pbRecorderResponseT_recv_view (GF := GF) «$r0_ptr» rr) $$ [$Hrr $Hro] with Hc
     wp_auto
     iapply HΦ
     ileft
@@ -250,12 +245,12 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         recConn γ r cc ∗ ctxOk ctx cd ∗ metadata.outMD ctx none ∗
-        dReqSend ml ids ∗ ⌜(encDReq ids).length < grpcMsgMax⌝ ∗ ⌜∀ s ∈ ids, strOk s⌝ ∗
+        (pbDecideRequestT (GF := GF)).send ml ids ∗ ⌜(encDReq ids).length < grpcMsgMax⌝ ∗ ⌜∀ s ∈ ids, strOk s⌝ ∗
         ⌜ids.length ≤ 50⌝ }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"FetchBatches"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #slice.nil))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
-        (⌜err = interface.nil⌝ ∗ ∃ bs, repDResp out .discard bs ∗ ⌜∀ b ∈ bs, batchFit b⌝ ∗
+        (⌜err = interface.nil⌝ ∗ ∃ bs, repDRespF out .discard bs ∗ ⌜∀ b ∈ bs, batchFit b⌝ ∗
           [∗list] b ∈ bs, batchReg γ b.id b) ∨
         ⌜err ≠ interface.nil⌝ }} := by
   wp_start as ⟨#Hl, #Hcc, #Hctx, #Hom, #Hsend, %Hw, %Hok, %Hidl⟩
@@ -265,8 +260,6 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
   ihave #Hopts := nil_opts (GF := GF)
   ihave #Hgp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
   · iPkgInit
-  ihave Hsend' : (pbDecideRequestT (GF := GF)).send ml ids $$ []
-  · simp only [pbDecideRequestT]; iexact Hsend
   ihave #Hrpc : isGrpcRpcsMd [recAddr r] fetchName (fetchSpecH γ) $$ []
   · iexact He
   ihave Hspec : ▷ (∀ md, grpcAttemptMd cc none md -∗
@@ -289,7 +282,7 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
     pbDecideRequestT_reqReg pbDecideResponseT_repReg (fetchSpecH γ) ids
     (fun (bs : List Batch) => iprop(⌜∀ b ∈ bs, batchFit b⌝ ∗ [∗list] b ∈ bs, batchReg γ b.id b))
     (fun _ => iprop(True)) ctx cd none ml «$r0_ptr» slice.nil []
-    DecideRequest.ty DecideResponse.ty rfl rfl $$ [Hspec Hown Hsend'] as %err ⟨-, Hres⟩
+    DecideRequest.ty DecideResponse.ty rfl rfl $$ [Hspec Hown Hsend] as %err ⟨-, Hres⟩
   · iframe; iframe #
     ipureintro; first | exact ⟨Hw, fun v hv => by cases hv⟩ | exact Hw | (intro v hv; cases hv)
   iunfold invokeOut at Hres
@@ -302,7 +295,8 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
     · ipureintro; rfl
     iexists bs
     isplitr
-    · simp only [pbDecideResponseT]; iexact Hbs
+    · ihave Hv := pbDecideResponseT_recv_view (GF := GF) «$r0_ptr» bs $$ Hbs
+      iexact Hv
     iexact Hpost
   · rcases err with e | _
     · wp_auto
@@ -319,7 +313,7 @@ theorem wp_InformDecision (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfac
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         recConn γ r cc ∗ ctxOk ctx cd ∗ metadata.outMD ctx none ∗
-        decsSend ml ds ∗ ⌜(encDecs ds).length < grpcMsgMax⌝ ∗ ⌜∀ d ∈ ds, dslotOk d⌝ ∗
+        (pbDecisionsT (GF := GF)).send ml ds ∗ ⌜(encDecs ds).length < grpcMsgMax⌝ ∗ ⌜∀ d ∈ ds, dslotOk d⌝ ∗
         ⌜ds.length ≤ tickets.length⌝ ∗ ([∗list] d ∈ ds, decided γ d.index d.ids) }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"InformDecision"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #slice.nil))
@@ -331,8 +325,6 @@ theorem wp_InformDecision (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfac
   ihave #Hopts := nil_opts (GF := GF)
   ihave #Hgp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
   · iPkgInit
-  ihave Hsend' : (pbDecisionsT (GF := GF)).send ml ds $$ []
-  · simp only [pbDecisionsT]; iexact Hsend
   ihave #Hrpc : isGrpcRpcsMd [recAddr r] informName (informSpecH γ) $$ []
   · iexact He
   ihave Hspec : ▷ (∀ md, grpcAttemptMd cc none md -∗
@@ -350,7 +342,7 @@ theorem wp_InformDecision (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfac
   wp_apply qp_Invoke cc [recAddr r] informName pbDecisionsT pbEmptyT
     pbDecisionsT_reqReg pbEmptyT_repReg (informSpecH γ) ds
     (fun _ => iprop(True)) (fun _ => iprop(True)) ctx cd none ml «$r0_ptr» slice.nil []
-    Decisions.ty raxos.replica.src.Empty.ty rfl rfl $$ [Hspec Hown Hsend'] as %err ⟨-, Hres⟩
+    Decisions.ty raxos.replica.src.Empty.ty rfl rfl $$ [Hspec Hown Hsend] as %err ⟨-, Hres⟩
   · iframe; iframe #
     ipureintro; first | exact ⟨Hw, fun v hv => by cases hv⟩ | exact Hw | (intro v hv; cases hv)
   iunfold invokeOut at Hres

@@ -74,6 +74,16 @@ below the top under `srvLevels` at `srvLevelK = 6`). What differs across machine
 reading is the defined `grpcCliP`/`grpcSrvP`), and, for the KV entries, the no-refusal conjunct above. The post
 is `True`: the member's proof only branches on the error.
 
+**The member hands over the gRPC run pool, not the stocks** (#85 S3, 2026-12-05, coordinator-E 7429684748;
+ledger 2026-12-05). `memberUpL`/`memberUpOnL` hold the run pool and the revocation's built part (`srvRunPool s E
+ρ.rd ∗ srvRevokeBuilt s E`), built by `srvRunPool_init` in the `Start` wrappers, where until S3 they held the raw
+stocks it is built from (`srvServeStock s E ∗ srvRunReadStock s ρ.rd`). This statement's text did not change; its
+meaning did, through `memberUpL*`: it takes what the stocks give, so it asks less of its caller and claims more.
+Still true of Go: the in-process proof (`etcdstart.Serve.wp_proof`) uses the stocks only through
+`kvServeStocks_pools` (`etcdstart/Served.lean`), which is `srvRunPool_init` and builds exactly this pool, so it
+proves the same body from the pool. (The pool is built outside so that the peer server's routes, which Go starts
+after `s.Start()` beside the client server, borrow from the same pool.)
+
 The `Range` entry's error case (GAP-1's future half, 2026-11-28, `notes/axiom-review/k8s-rangeerr-packet.md`,
 reviewed in `notes/axiom-review/k8s-rangeerr-review.md`): the view's `etcdRangeSpecV` owes the future-revision
 description only with the read's update fired at a state below the revision asked. The member's handler meets
