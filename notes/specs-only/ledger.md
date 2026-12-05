@@ -60,6 +60,34 @@ One entry per defect, newest first, in this format:
 - **Decision.** Upamanyu, #89 7420568193 (answer 6: correct the three through ledger entries); the `recordsFit`
   simplification by the #89 lead (proof-internal: it removes a premise, adds none).
 
+## 2026-12-05: the server's write right lends the auth buckets idle and decodable; the cluster's lens narrowed to its buckets (#89 step 1c-A; decided, coordinator-E #89 7442619791, option (1); exact text and review pending)
+
+- **Specs.** The server's write right `srvRestRW` (`etcdserver/InvRest.lean`), and through it the trusted
+  `auth.NewAuthStore.wp_proof`'s off-mode contract (`authApplyOk`'s lens `rwLens RW (srvRestRW d.γB ∗ authBeOn stl d.be)`,
+  text unchanged); `clusterApplyOk`/`clusterApplyRest`'s lens target (`etcdserver/SnapRO.lean`; `clusterApplyRest` is in
+  the post of the premise `bootClusterRows.spec`); the lens lemma `srvRestRWH_lens_cluster` (`SnapApplyOptsLemmas.lean`).
+  Unchanged text, re-proved: `srvRestRW_alarmLens` (`v3alarm/NewAlarmStore.lean`; `alarmApplyOk` and
+  `NewAlarmStore.spec` unchanged), `srvRestRWH_lessor`, `srvRestRWH_lessorLens`. SpecPlan not changed.
+- **Defect.** A of `notes/axiom-review/newauthstore-reqclause.md`, and its refuted first fix
+  (`notes/axiom-review/newauthstore-1c.md`, `examples/axiomcx/newauthstore1c/` `TestReadViewGarbageUnderHeldLock`, 25/25
+  panics): `authRecsOk` of the writer's view does not constrain what `UserGet`/`UserList`/`RoleGet`'s `ReadTx` sees while
+  a write is pending (garbage written back to the read buffer, fixed under a held batch session).
+- **Change (before → after).**
+  `srvRestRW γB := ∃ r, backend.rbOwn γB r ∗ ⌜restPresent r⌝` →
+  `∃ r, backend.rbOwnIn γB auth.authBkts r ∗ backend.rbPart γB (fun n => ¬ auth.authBkts n) r ∗ ⌜restPresent r ∧ authRecsOk r⌝`
+  (the auth buckets idle, no write pending, so a later read transaction sees `r` there, and decodable; the other buckets
+  as before). New `srvClusterRW γB := ∃ r, backend.rbPart γB membership.clusterBkts r ∗ ⌜∀ n, membership.clusterBkts n →
+  (r.lookup n).isSome⌝`; `clusterApplyOk`'s and `clusterApplyRest`'s `rwLens RW iprop(srvRestRW d.γB ∗ clusterBeOn c d.be)`
+  → `rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOn c d.be)` (the trusted `SetDowngradeInfo` row now lends and gives back
+  only the cluster's buckets). New lemmas (`InvRest.lean`): `authRecsOk_congr`, `rbMerge_exists`, `srvRestRW_lend` (the
+  right lends the part of any finite set of non-auth buckets, given back with them present; the auth buckets kept), which
+  the alarm, lessor and cluster lenses use. `alarmApplyOk` not narrowed (the store is proved; its lens keeps the auth
+  part). No proof constructs `srvRestRW`; no top-level statement changes; no axiom, `sorry` or opaque added. Trust base:
+  the trusted `NewAuthStore` now names `authRecsOk`, so `opaque auth.userEncode`/`auth.roleEncode` (hand-written opaques,
+  `auth/Buckets.lean`, already the vocabulary of the trusted `proto.Unmarshal{User,Role}` specs) enter the collections
+  reaching it. Exact text: the 1c-A text file sent to the lead.
+- **Decision.** coordinator-E #89 7442619791 (direction, option (1)); exact text and review pending.
+
 ## 2026-12-05: `etcd_dist.bootRTOk` names one network for all peers: one `∃ γn` outside the `□ ∀` (#89 step 2, item 1; #85's restatement; decided)
 
 - **Spec.** `etcd_dist.bootRTOk` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/S5Interim.lean`), a premise
@@ -18516,3 +18544,38 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Applied (coordinator-E #81 7444218492: items 1–3 together on `f10-wirelen/2026-12-05`); `notes/audit.md`
   row `grpc.ClientConn.Invoke` (the size) gains "false again"; regression for S6's review:
   `TestTxnSizeAmplifiedByUnknownFields`.
+## 2026-12-05 — F9: the old trusted `LeaseTimeToLiveResponse` model (`leaseTTLRespMsg`, `send` = `recv`) holds the `Keys` elements and their bytes read-only (#81 lead 11, helper s11f9; decided, coordinator-E #81 7443754981 item 1 (a), fix-first)
+
+- **Spec.** `leaseTTLRespMsg` (`Proof/go_etcd_io/etcd/client/v3/InvLeaseRead.lean`), the `send` and the `recv` of the
+  trusted reply model `pbLeaseTimeToLiveResponse`, registered by the axiom `pbLeaseTimeToLiveResponseT_reg`
+  (`PerTypeLease.lean`); through it, the generic transport axioms that consume the registry (`grpc.Server.Serve.wp_proof`'s
+  handler post `Rep.send resp m'`, `grpcInvokerOk`'s attempt `Rep.recv out m' ∗ Rep.recvOwn out m'`) and the specs
+  whose answer is `leaseTTLCallOut` (`leaseClient.LeaseTimeToLive`, `retryLeaseClient.LeaseTimeToLive`,
+  `lessor.TimeToLive`, all proved).
+- **Defect (FALSE, F9 of the non-author review `grpc/s11l/REVIEW.md`).** As a `send`, `leaseTTLRespMsg` holds the
+  reply's `Keys` cell (`Keys ↦□ ks`) but neither the elements of `ks` (each a `[]byte` slice header) nor their bytes.
+  A handler can therefore return the reply with a provable `send` while it keeps writing `ks`'s elements, which grpc
+  reads when it marshals the reply: the success post of `Serve.wp_proof` is then provable for a program that crashes.
+- **Evidence.** Go: `s11l/leasetest/lease_test.go`, `TestTTLKeysElementRace`: a `LeaseTimeToLive` handler returns
+  `{Header, ID: 7, Keys: kbs}` and keeps alternating `kbs[0] = nil` / `kbs[0] = big` in a goroutine; grpc's marshal
+  faults in protobuf's `appendBytesSlice` (`fatal error: fault`, SIGSEGV) 5/5 runs (`norace{1..5}.out`), a data race
+  under `-race` (`race.out`); reachable by translated code (a handler's goroutine writing a slice it owns). Not
+  reachable by etcd's own handler (its `Keys` are fresh per call and never written after), so no etcd bug: a false
+  trusted model. Step 0 scan (E #84 7441792289 (2), `s11f9/SCAN.md`): no proof ties the received `ks` to
+  `leaseTTLRespTree`'s nil leaf, nor any `ProtoMsg` law `recv`'s contents to `tree` (imprecise, not unsound there).
+- **Change (before → after).** Before:
+  `⌜l ≠ null⌝ ∗ ∃ (h : Loc) (ks : GoSlice), Header ↦□ h ∗ hdrFull h m.hdr ∗ ID ↦□ m.id ∗ TTL ↦□ m.ttl ∗
+  GrantedTTL ↦□ m.grantedTtl ∗ Keys ↦□ ks`. After: the same, with `∃ (h : Loc) (ks : GoSlice) (ss : List GoSlice)
+  (kb : List (List w8))` and, after `Keys ↦□ ks`, `∗ ks ↦*□ ss ∗ [∗list] s;k ∈ ss;kb, s ↦*□ k` (the shape of the
+  restated instance's `leaseTTLRespSubs`/`keysFz`). The model `M` is unchanged (no keys: that is (b), the instance-backed
+  restatement, #84 (1)). True of a decoded reply (protobuf allocates the outer slice and each element fresh, and the
+  receiver writes neither). Directions: as `send` (handler post, a premise of `Serve.wp_proof` on the handler) it is
+  stronger, so the axiom claims less; as `recv` (`grpcInvokerOk`'s post, `leaseTTLCallOut`'s) it is stronger, so the
+  transport claims more: the received outer slice and each key's bytes read-only (true: fresh, and the server's copy
+  is never written by etcd's handler after it returns, nor by grpc after decoding). Producers re-proved: the handler
+  proofs (`LeaseReadServed`, `LeaseGrantServed`: `leaseTTLOut` already gives `w.Keys' ↦* kbs ∗ [∗list] kb;k, kb ↦* k`,
+  now persisted), `pbLeaseTimeToLiveResponseT_repSat` (the store's `Keys` nil: `slice.nil ↦*□ []`),
+  `leaseTTLRespMsgU_msg` (the restated `roC`'s `ks ↦*□ ss ∗ keysFz ss c.keys`).
+- **Decision.** coordinator-E #81 7443754981 item 1 (a): fix now, ahead of D-W; ledger first, reach gate, a short fresh
+  `axiom` review with the torn-marshal program as regression (it must be unprovable: the handler cannot keep a write
+  permission to `kbs[0]` after giving `ks ↦*□ ss`). Subsumed later by (b).
