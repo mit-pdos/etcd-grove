@@ -249,3 +249,43 @@ Rs lg cl`, `promoteRouteOk … cl`, `verRouteOk H a Rs sp`, `peerMuxAnsOk` for `
 checks (`lease`, `downgrade`, `hashKV`) by `wp_bind` of the `if`. No axiom or `sorry`. Left: §2's `rsLends Rs_peer X_r`
 lemmas, `NewPeerHandler_dist`'s proof and the Link (§5, item 4); the hashKV route is the proved
 `EtcdServer.HashKVHandler.spec` (its `hashByRev` callee now an axiom, coordinator-E #85 7431609045).
+
+## 8. `NewPeerHandler_dist.wp_proofG` (h37, 2026-12-05; branch `i85-nph/2026-12-05`, not linked)
+
+Proved (`Proof/.../examples/etcd/dist/NewPeerHandlerDistProof.lean`, Lean's axioms only): `NewPeerHandler`'s body
+(the four constructors through the `ServerPeerV2` interface, then `newPeerHandler.spec` at `raftHttpNet (netRh γn)`
+and `Rs_peer = peerReqRes γn τ ∗ threadTok`), every callee a hypothesis. The lends (`etcdhttp/PeerLend.lean`, defs):
+raft (frame), lease (`levelTok 0` of the token), hashKV (`levelTok 0` and the run pool's store token at level 3,
+`mvccReaders` timeless by mvcc's `persistent.law`; the item's other parts kept under the later until the give-back,
+`etcdhttp.giveBackL_later`, a Perennial fact, `notes/perennial-changes.md`).
+
+**Finding: the run pool's item is not timeless** (its two reader slots are `sync.ownRWMutex`, which holds the lock's
+invariant), `borrowL` gives `▷ R`, and a request's `handlerFor` contract gives no later credit (grpc's run contract
+has `£ 1`). So `rsLends Rs_peer X` is not provable for the downgrade (`srvReadReader`) and version
+(`srvBemuReader ∗ mvccReaders`) routes; only `rsLends Rs_peer (▷ X)` (`peerLend_dgL`, `peerLend_verL`). The
+assembly therefore needs those two routes at the need `▷ X`, true of Go (the handler's call is a step before it reads
+`X`). Options: (a) restate `downgradeEnabledHandler.ServeHTTP.spec`/`DowngradeEnabledHandler.spec` at `▷ srvReadReader`
+(proof-internal, their proofs strip it at the call) and the approved axiom `versionHandler.specRaft` at `▷ (srvBemuReader
+∗ mvccReaders)` (an axiom statement change: coordinator-E); or (b) a later credit per request in `handlerFor`/`Serve_spec`
+(trusted).
+
+`wp_proofG : NewPeerHandler_dist.specG`, where `specG` is `NewPeerHandler_dist.spec` with the premises
+`∀ [ThreadBoundLe GF (2 ^ 29)]`, `srvLevels`, `godebugHttpmuxgo121 ≠ "1"`, `dirHostsDistinct γn.dir`. Hypotheses:
+`mvcc.api.persistent.law`, `newPeerHandler.spec`, `LeaseHandler.spec` (as on `i85-lease-route`; the Spec file copied
+verbatim), `HashKVHandler.spec`, `peerMembersHandler.ServeHTTP.spec rcClusterOk`, `peerMemberPromoteHandler.ServeHTTP.specRaft`
+(the callees' own statements), and five beyond them:
+* `hRaft : EtcdServer.RaftHandler.specReg`: `RaftHandler.spec` plus `⌜http.handlerRegOk h⌝` (newPeerHandler's
+  `Handle(RaftPrefix, h)` needs it; Go's `Transport.Handler` returns its `*ServeMux`); fix: state it in
+  `rafthttp.Transport.Handler.spec` and `RaftHandler.spec` (ledger; six callers' `as` patterns);
+* `hDg : EtcdServer.DowngradeEnabledHandler.specLater`, `hVerH : etcdhttp.versionHandler.specRaftLater`: the finding;
+* `hVer : ∀ s E ρ, srvPeerServeOk s E ρ ⊢ etcdhttp.verSrvOk s`: what h36 (`i85-pso`) adds to `srvPeerServeOk`.
+
+**Statement gaps of `NewPeerHandler_dist.spec` (S2) the proof shows**, beyond S4's `httpmuxgo121`: the thread bound
+(`LeaseHandler.spec`: `ThreadBoundLe GF (2 ^ 29)`; `HashKVHandler.spec`: `2 ^ 30`), `srvLevels` (level 3 of the
+request's token for the run pool), and the owner of `pa` (`RaftHandler.spec` takes `(netRh γn).owner pa = id`; from
+`pa`'s URL in `γn.dir id` only with `dirHostsDistinct γn.dir`, part of `netDirOk`, which the dist callers hold:
+`dirD_ok`). `Serve_dist.spec` already takes the first two (at `2 ^ 28`, `srvLevels`).
+
+Left to replace the axiom: the S2 addendum (those premises) and S4; h36's `verSrvOk`; the three strengthened callee
+statements; the lease route's two `sorry`s (`leaseHandler.ServeHTTP`); `store.hashByRev` (axiom, approved); M1/members
+linking; then the Link (`etc/link-lean-first-server.txt` / the dist line's), `tcb-report --check --update`, gates.

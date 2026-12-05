@@ -5599,3 +5599,12 @@ triple from every state the reader reaches, so `ReadAll_spec` is no longer an in
 `io.readerOkOut ⊢ readerOkUntil` at `F := S`, and `io.ReadAll.spec` (and `io.ReadFull`, `io.Copy`, which also stop at
 an error) proved over it, giving back `F` on an error. With it, and the request body's missing length bound (the
 `2^60` premise), `http.ReadAll_ok` would be proved.
+
+## `threadPool.giveBackL` for a copy under a later (2026-12-05, #85 h37)
+
+**Needed by** `etcdhttp.peerLend_*` (`Proof/.../etcdhttp/PeerLend.lean`): a peer request borrows the gRPC run pool's
+item (`threadPool.borrowL`, which gives `▷ R`) and, the item not being timeless, keeps the parts it does not use
+under that later until the give-back; `giveBackL` takes `R`. Worked around locally by `etcdhttp.giveBackL_later`
+(`isThreadPoolL N l γ R ∗ ownThreadLoan γ ∗ ▷ R ⊢ |={E}=> levelTok l`, `giveBackL`'s proof: the invariant keeps its
+copies under its later anyway). **The general fix**: that lemma in `Perennial/Proof/ThreadPool.lean` beside
+`giveBackL` (and the same for `giveBack`, `giveBackC`), `giveBackL` a corollary.
