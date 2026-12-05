@@ -79,14 +79,14 @@ def authnSlot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD)
 
 /-- **What the server's `Authenticate` answers `AuthServer.Authenticate`** (before `togRPCError`):
-the run's slot, the request's password field, and on `nil` a response whose token was issued to
-`name`. -/
+the run's slot, the request's password field, and on `nil` a response, frozen (no unknown fields;
+#81 R-W D10), whose token was issued to `name`. -/
 def authnAns (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNames) (r : Loc)
     (name : GoString) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop(authnSlot s E γr ∗
     (∃ pw' : GoString, structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ pw') ∗
-    (⌜err = GoInterface.nil⌝ -∗ ∃ v : etcdserverpb.AuthenticateResponse,
-      resp ↦ v ∗ ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' name))
+    (⌜err = GoInterface.nil⌝ -∗ ∃ c : EtcdPb.AuthenticateRespC,
+      EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name))
 
 /-- **etcd's `Authenticate`, as the service runs it, with auth on at `γa`** (`grpcHandlerOwnOk`; C1's
 A5): the `*AuthServer` `p` of the server `s` in the mode `on` (`isServerReqM true`,
@@ -172,10 +172,10 @@ theorem etcd_authenticateHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqName
     icases Ha with ⟨Hs, -, Hok⟩
     iframe Hs
     iintro -
-    ihave ⟨%v, Hv, %Hvu, #Ht⟩ := Hok $$ %rfl
-    iexists v.Token'
+    ihave ⟨%v, #Hv, %Hvu, #Ht⟩ := Hok $$ %rfl
+    iexists v.token
     simp only [pbAuthenticateResponse]
-    isplitl [Hv]
+    isplitl []
     · iexists v; iframe Hv; ipureintro; exact ⟨rfl, Hvu⟩
     iunfold etcdAuthenticateSpec, etcdAuthenticateSpecW at Hspec
     iapply Hspec

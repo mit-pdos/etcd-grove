@@ -98,7 +98,7 @@ theorem txn.DeleteRange.wp_proof
     ipureintro; rw [Hitems]; exact Hwin
   rw [txn.pendState_nil]
   simp only [List.nil_append]
-  icases Hout with (⟨%Herr, Htx, #Hresp, Hhdr, Hown⟩ | ⟨%Hne, Htx, Hown⟩)
+  icases Hout with (⟨%Herr, Htx, #Hresp, Hhdr, #Hrt, Hown⟩ | ⟨%Hne, Htx, Hown⟩)
   · -- deleted: the deferred `End` commits (if something was deleted)
     (try wp_auto)
     ihave Hcommit := Hcommit $$ %true
@@ -124,7 +124,7 @@ theorem txn.DeleteRange.wp_proof
     isplitl []
     · ipureintro; exact Hreach0
     ileft
-    iframe Hresp Hhdr HR Hown
+    iframe Hresp Hhdr Hrt HR Hown
     ipureintro; exact Herr
   · -- the range read's context error: nothing written
     (try wp_auto)

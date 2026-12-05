@@ -170,11 +170,11 @@ theorem v3rpc.kvPtrIs_fixed (p : Loc) (kv : EtcdKv) :
     mvcc.kvPtrIs (GF := GF) true p kv ⊢ |==> mvcc.kvPtrFixed p kv := by
   unfold mvcc.kvPtrIs
   simp only [↓reduceIte]
-  iintro ⟨%ks, %st, %uf, %sc, #Hks, %vs, #Hvs, Hp⟩
+  iintro ⟨%ks, %st, %sc, #Hks, %vs, #Hvs, Hp⟩
   imod (typedPointsto_dfractional (GF := GF) p _).dfractional_persist _ $$ Hp with #Hp
   imodintro
   iunfold mvcc.kvPtrFixed
-  iexists ks, vs, st, uf, sc
+  iexists ks, vs, st, slice.nil, sc
   iframe Hks Hvs Hp
 
 omit [GooseSemantics] [GooseInterp] go_gctx sem mvcc_sem in

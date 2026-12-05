@@ -5720,21 +5720,24 @@ instance isReadView_persistent (rv s : Loc) (γ : StoreNames) :
 
 /-- A fresh `*mvccpb.KeyValue` holding the model's `kv`: all its fields (`full`), or, for a
 keys-only read, its key and revisions and version (value and lease zero); the key and value
-as read-only slices. -/
+as read-only slices. (#81 R-W D1, 2026-12-05, ledger of that date) Its unknown fields nil: every
+producer builds it as a literal (`kvstore_txn.go`, `put`/`delete`) or decodes it with `proto.Unmarshal`
+(`rangeKeys`, at `KeyValue`: nil, T1-nil), so that a reply holding it can put its hidden cells in
+protobuf's invariant (`mvcc.kvPtrIs_roC`, `txn/KvPtrRoC.lean`; F1). -/
 def kvPtrIs (full : Bool) (p : Loc) (kv : EtcdKv) : IProp GF :=
   iprop(∃ (ks : GoSlice) (st : google_golang_org.protobuf.internal.impl.MessageState)
-    (uf : GoSlice) (sc : w32),
+    (sc : w32),
     ks ↦*□ kv.key ∗
     if full then
       ∃ vs : GoSlice, vs ↦*□ kv.value ∗
         p ↦ ({
           state' := st, Key' := ks, CreateRevision' := kv.createRev, ModRevision' := kv.modRev,
-          Version' := kv.version, Value' := vs, Lease' := kv.lease, unknownFields' := uf,
+          Version' := kv.version, Value' := vs, Lease' := kv.lease, unknownFields' := slice.nil,
           sizeCache' := sc } : go_etcd_io.etcd.api.v3.mvccpb.KeyValue)
     else
       p ↦ ({
         state' := st, Key' := ks, CreateRevision' := kv.createRev, ModRevision' := kv.modRev,
-        Version' := kv.version, Value' := slice.nil, Lease' := W64 0, unknownFields' := uf,
+        Version' := kv.version, Value' := slice.nil, Lease' := W64 0, unknownFields' := slice.nil,
         sizeCache' := sc } : go_etcd_io.etcd.api.v3.mvccpb.KeyValue))
 
 /-- The key-values of a `RangeResult` (`KVs`): fresh, one per answer of the index, in order,

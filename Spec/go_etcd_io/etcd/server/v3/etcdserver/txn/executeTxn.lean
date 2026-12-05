@@ -6,6 +6,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvWarn
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnReplyRt
 
 @[expose] public section
 
@@ -61,7 +62,7 @@ abbrev txn.executeTxn.spec : Prop :=
       ((⌜err = GoInterface.nil ∧ n = W64 (txn.nestedCount s0 t : Int) ∧
             (txn.MTxn.isRead k = true → run.1 = [])⌝ ∗
         mvcc.api.mvccTxn tw γ trace (txn.MTxn.append k run.1) ∗
-        txn.respsIs skip tresp ops run.2 ∗
+        txn.respsIs skip tresp ops run.2 ∗ txn.respsRt tresp ∗
         (if txn.MTxn.isRead k then iprop(True)
          else txn.leasesKnown L (txn.mstate (txn.MTxn.append k run.1))) ∗
         (⌜txn.MTxn.isRead k = true⌝ ∨ lease.leaseOwnW (mvccLeases γ) L
