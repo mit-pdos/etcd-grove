@@ -45581,3 +45581,59 @@ for `internalRaftRequestIs`).
   `nil : Loc → C → IProp` (`True` for the other 29 fields) and `freezeNil : decSt ⊢ |={E}=> roC ∗ nil` in place of
   `freeze`; `TxnRequest`'s likewise for its compares and its ops' range/delete members), law 1 by dropping them, and
   the parents' `Unmarshal`/`Clone` posts at the new `decC`.
+
+## IRR step 2a-ii: `pbutil.MustUnmarshalMessage`'s `InternalRaftRequest` case proved (2026-12-05 · #37 IRR · branch `pb37-irr2aii/2026-12-05`, helper pb37-h-irr2b)
+
+Continues "IRR step 2a" (the route its "Proving `specIRR`" item describes, approved by coordinator-E in the 2a review).
+The axiom `pbutil.MustUnmarshalMessage.wp_proofIRR` is now a theorem; no axiom, `sorry`, opaque, `TrustedCode` or
+premise added, no statement's text changed (`specIRR` is as 2a left it: post `apply.internalRaftRequestIs`).
+
+- **The decoder's variant before the final freeze**: `InternalRaftRequest.PbModelUnmarshal.specDec` (beside `spec`,
+  in its Spec file), post `irrDecSt l c` instead of `irrOwnC l c`; `wp_proofDec` is `wp_proof` without its last
+  `irrDecSt_freeze`. A new spec proved from the same code, not a change of `PbCodecOk` (whose `PbModelUnmarshal`
+  stays at `decC = irrOwnC`). Linked at `HasLC.hasLC` (`PbInternalRaftRequestUnmarshalDecLinked.lean`, the same term
+  as `wp_PbModelUnmarshal`), as the sub-message types' linked decoders are.
+- **`proto.UnmarshalIRR.spec`** (`Spec/google_golang_org/protobuf/proto/UnmarshalIRR.lean`): `proto.Unmarshal` into a
+  `*pb.InternalRaftRequest`, post `match irrDecodeC bs` (`nil` and `irrDecSt p c`, or a non-`nil` error and some
+  value), `UnmarshalConfChange`'s template; proved over `proto.modelOfTyped` and `specDec`. Its proof is stated at
+  `HasLC.hasLC` only (its callee is linked there), so `etc/gen-link.py` places it, and `pbutil.MustUnmarshalMessage`'s
+  results over it, in the `links_hasLC` sections (apply: `pbutil.wp_MustUnmarshalMessageIRR`; server:
+  `pbutil.wp_MustUnmarshalMessage`, whose only user, `EtcdServer.wp_apply`, was there already).
+  `MustUnmarshalMessage.wp_proof` takes `proto.UnmarshalIRR.spec` beside `proto.UnmarshalConfChange.spec`.
+- **The bridge** `apply.irrDecSt_is : irrDecSt l c ⊢ |={E}=> internalRaftRequestIs l (irrOfC c)` for `irrRepr c` and
+  `irrUfValid c` (`apply/IrrDecoded.lean`, a defs module; the decoded content's `irrUfValid` is `irrDecodeC_valid`).
+  From the decoding state every sub-message is owned whole, `PutRequest`s inside a transaction too
+  (`txnReqDecSt`/`reqOpDecSt` hold their elements decoded, not frozen), so the three predicates with an invariant of
+  their own on a size cache get it allocated here: `txn.putRequestIs` (`putReqDecSt_is`, at IRR level and in every
+  operation of a transaction at any depth), `auth.userOptsIs` (`authUserAddDecSt_is`, through the auth package's
+  `userOptsIs_freeze`) and `auth.ownPermW` (`grantPermDecSt_is`, through `ownPermW_freeze`); the trusted predicates
+  are unchanged. The transaction by structural recursion mirroring `reqOpDecSt_freezeRo` (`reqOpDecSt_isW`,
+  `reqOpUDec_isW`, `txnReqDecSt_isW`, `reqOpsDec_isW`). The other sub-messages are frozen by their `SubO.freeze`
+  and read off their `roC`'s cells (`<t>_ro`), the requests passed on unread by presence (`optDecO_present`).
+- **Nil range ends without a new `decC`.** The plan of "(B)" (above: `SubO` gaining `nil`/`freezeNil` by changing
+  `gen_subo.py`, `irrDecC`, `TxnRequest`'s `decC` one level down) is not needed: the bridge starts from the decoding
+  states, whose `Key`/`RangeEnd` fields are `bytesNilOwn` (`RangeRequest`, `DeleteRangeRequest`, `Compare`), so it
+  reads `esl = slice.nil ∨ e ≠ []` and `rangeEndOf esl e = e` (`rangeEndOf_dec`) there directly. `irrOwnC`, the
+  IRR's and `TxnRequest`'s `decC`, the generated `SubO` are unchanged. (A client of the frozen decoded IRR, `pbIrrC`'s
+  `decC`, still gets no nil fact; none needs it.)
+- **Comparisons**: `cmpCOk` gives the operator and target codes back (`cmpOpOfCode_code`, `cmpTargetOfCode_code`)
+  and the operand of the target's kind (`cmpTU_is`: `compareUnionAt` and the member's non-`nil` pointer).
+- **Abstraction**: `proto.UnmarshalIRR`'s post is the instance's exported decoding state `irrDecSt`; the bridge is
+  the apply package's, stated over `irrDecSt` and its own `internalRaftRequestIs`; its proof unfolds the
+  sub-messages' decoding states and `roC`s (all public), as the instance's own freeze proofs do. *Superseded
+  (laws first, 2026-12-05, pb37-h-irrlaws; coordinator-E #37 7429622152):* the proof now goes through laws of the
+  owning modules only, unfolding none of their definitions. **etcdserverpb** (`PbIrrElim.lean`; `membershippb/PbElim`,
+  `authpb/PbElim`): one shape of elimination law, `<t>DecSt_elim : <t>DecSt l c ⊢ |={E}=> ⌜l ≠ null⌝ ∗ (∃ sc, <size
+  cache> ↦ sc) ∗ ∃ …, <fields ↦□, contents ↦*□> ∗ <sub-messages' own states> ∗ ⌜<empty bytes fields nil>⌝` (the
+  size cache owned, for a client keeping it in an invariant of its own) and `<t>RoC_elim : <t>RoC l c ⊢ ⌜l ≠ null⌝ ∗
+  <its cells' fields>`; `irrDecSt_elim`, `irrUfValid_<f>`, `irrW<F>_C`; authpb's two decoded options/permission as
+  their structs (what the auth store's freeze laws take). The `RoC_elim`s, `irrDecSt_elim` and the projections are
+  generated (pb37-h-irrlaws's scratch `py/gen_roelim.py`, `gen_irr.py`; no generator of this kind lives in `etc/`).
+  **txn, auth, client/v3, apply**: introduction laws beside the definitions, in modules of their own
+  (`txn/RequestsIntro`, `auth/RequestsIntro`, `client/v3/InvCmpIntro`, `apply/InvRequestIntro`): the plain
+  predicates' `<p>_intro : <body> ⊢ <p>` (generated from the definitions, `py/gen_intro.py`), `putRequestIs_alloc`,
+  `requestOpIsW_{get,put,delete,txn}_intro`, `requestOpsIsW_{nil,cons}_intro`, `comparesIs_of_sepL2`,
+  `compareUnionAt_{nil,value,version,create,mod,lease}`, `roleGrantPermissionReqIs_{none,some}_intro`,
+  `userOptsUfOk_some`, `optReqIs_{none,some}_intro`; the model's equations in `apply/IrrModelEqs` (`irrOfC_<field>`,
+  `rangeOfC_eq`, `cmpOfC`'s projections, the cases of `txnOfC`/`reqOpOfC`/`reqOpCOk`/`cmpNumOf`/…, `irrRepr`'s
+  conjuncts). No definition, statement or trusted text changed.
