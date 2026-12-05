@@ -82,7 +82,7 @@ theorem storage.OpenBackend.wp_proof
   wp_apply wp_fork_tok_body $$ [Hfile Hmk hooks]
   · iintro Htk
     (try wp_auto)
-    wp_apply wp_newBackend $$ [Hfile Htk Hmk] as %b %γB ⟨Hnew, Hhk, Hbf,, Hout, Htk⟩
+    wp_apply wp_newBackend $$ [Hfile Htk Hmk] as %b %γB ⟨Hnew, Hhk, Hbf, Hout, Htk⟩
     · iframe Hfile Htk
       iunfold openPre
       iframe Hmk
@@ -114,7 +114,7 @@ theorem storage.OpenBackend.wp_proof
     iapply handshake_receive_au γ ch _ _ _ $$ [$Hlc1 $Hlc2] Hhs []
     · itrivial
     inext
-    iintro %v ⟨%b, %γB, %Hv, Hnew, Hhk, Hbf,, Hout⟩
+    iintro %v ⟨%b, %γB, %Hv, Hnew, Hhk, Hbf, Hout⟩
     subst Hv
     (try wp_auto)
     repeat (any_goals (first
@@ -145,7 +145,7 @@ theorem storage.OpenBackend.wp_proof
        iintro %_ -)
     | (wp_apply wp_Info $$ [$Hzl])); all_goals (try wp_auto))
   wp_apply (wp_handshake_receive (t := go_etcd_io.etcd.server.v3.storage.backend.Backend.ty) γ ch _ _)
-    $$ [$Hhs] as %v ⟨%b, %γB, %Hv, Hnew, Hhk, Hbf,, Hout⟩
+    $$ [$Hhs] as %v ⟨%b, %γB, %Hv, Hnew, Hhk, Hbf, Hout⟩
   subst Hv
   (try wp_auto)
   repeat (any_goals (first

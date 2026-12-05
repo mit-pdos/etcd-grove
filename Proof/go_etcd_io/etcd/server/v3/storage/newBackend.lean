@@ -104,7 +104,7 @@ theorem storage.newBackend.wp_proof
         isplitr
         · iexact Hh
         ipureintro; exact Hvoff
-      icases Hr with (⟨%b, %γB, %Hr, Hnew, Hhk, Hbf,, Htok, Hout⟩ | %Hpan)
+      icases Hr with (⟨%b, %γB, %Hr, Hnew, Hhk, Hbf, Htok, Hout⟩ | %Hpan)
       rotate_left
       · exact absurd trivial Hpan.1
       subst Hr
@@ -144,7 +144,7 @@ theorem storage.newBackend.wp_proof
         isplitr
         · iexact Hh
         ipureintro; exact Hvoff
-      icases Hr with (⟨%b, %γB, %Hr, Hnew, Hhk, Hbf,, Htok, Hout⟩ | %Hpan)
+      icases Hr with (⟨%b, %γB, %Hr, Hnew, Hhk, Hbf, Htok, Hout⟩ | %Hpan)
       rotate_left
       · exact absurd trivial Hpan.1
       subst Hr
