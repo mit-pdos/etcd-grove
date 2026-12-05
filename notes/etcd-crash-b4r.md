@@ -5,6 +5,15 @@ Agent B4R-1 of etcd-grove-03. Branch `etcd-crash-b4r/2026-12-04` (off `etcd-cras
 `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`. Read with `etcd-crash-b4.md` (§3.4, F2)
 and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
+## START HERE (agent B4R-11, 2026-12-05; B4R-10's below)
+
+- **`bkRowNext_law_holds` GREEN** (b86b9a9442; fk-lean1 targeted `…crash.CrashImageKLaw`, exit 0, no warnings on it).
+  `srvKBW` IS independent of the local GS, but only semantically: mvcc's `mvccImage` is `@[no_expose]` with a
+  `HeapGS` argument, so `.rfl`/`iexact` could not see through it (every other piece's instances are global and
+  reduce). Fix: `srvKBW_ctx` stated at `etcd_dist.atCtx L1/L2` and proved from mvcc's law `mvccImage_gen` through a
+  new `bkImgAny_ctx` (`sep_mono`/`exists_mono`/`intuitionistically_mono`). No statement or trusted change.
+- **Not done** (coordinator: stop at budget): full build, `tcb-report --check`, `tier-check --check` (expected 331/0/74, 204).
+
 ## START HERE (agent B4R-10, 2026-12-05; B4R-9's below)
 
 - **Task 1, credits, GREEN** (5ef52a8aeb; fk-lean1 targeted `…crash.MemberCrashBoot` + `…crash.MemberKeepSlot`, exit 0):
