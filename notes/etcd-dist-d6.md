@@ -5704,3 +5704,64 @@ name `γp0`, allocated before `bootstrap` (`fun _ => γp0`). A snapshot backend 
   - `kvBk`'s four are unchanged from 13.7. With F1 fixed by the retire token, `kvBk` keeps 13.6's form, so its
     review is 13.7's.
   - `kvStoreInv` is reached by no axiom under that name. The client axioms reach `kvStoreInvG` (13.7).
+
+**13.10.7 As built** (2026-12-05, branch `bootlk/2026-12-05`; review (c2)'s D1/D2 fixes and coordinator-E's `bootEnded`
+guard; ledger "the boot posts take the server's link and row, as built", proposed). 13.10.1-2's texts with three
+changes; the rest (the `∀ Ir'` of `HmetaSnap`/`srvMetaSnap`/`specSnapM`, `metaTMR`'s plain `∗ Ir`) is as 13.10.1.
+
+- **D1, the link's boot part and the `bootEnded` guard** (`InvApply.lean`). 13.10's premise `∀ s, Lk.IL s` is one
+  resource, while the boot moves `consInv`'s state after allocating it (`ci_reset_au`, the loads, the boot swaps), so
+  `consInv ∋ Lk.IL s` was unprovable at the boot's later states. As built:
+  ```lean
+  structure TLink (GF : BundledGFunctors) where
+    B : IProp GF                      -- the boot part: state-free, what the axioms' premise gives
+    IL : ApplyState → IProp GF        -- the steady part, from the boot's end on
+    tlB : Timeless B
+    tl : ∀ s, Timeless (IL s)
+  abbrev TLink.triv : TLink GF := ⟨iprop(True), fun _ => iprop(True), inferInstance, fun _ => inferInstance⟩
+  def consLk (γ : ApplyNames) (Lk : TLink GF) (s : ApplyState) : IProp GF :=
+    iprop(Lk.B ∨ (bootEnded γ ∗ Lk.IL s))
+  def consInv (γ : ApplyNames) (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv) : IProp GF :=
+    iprop(∃ π l s mi w, ghostVar γ.cur ½ π ∗ (consInvAt (γ.withPh π) s mi w ∨ consFrozen (γ.withPh π) s mi w) ∗
+      consRest (γ.withPh π) l (ciEff (γ.withPh π) s.k) ∗ □ Rw.IR s.eff s.p ∗ consLk γ Lk s)
+  ```
+  The boot thread's `bootTok γ` refutes `bootEnded γ`, so while it is held the right arm is impossible and any move
+  keeps `consLk` (`consLk_move`). The boot-only movers take the token and give it back (`ci_reset_au`,
+  `rs_wp_ci_reset`; `ci_swap_bootR` passes its own); `ci_load_store_au`/`ci_get_au`/`wp_ci_getAt`, shared with the
+  runtime's `wp_ci_get`, take a frame `M` with `lkMove γ Lk M` (default `M := True` at `TLink.triv`,
+  `lkMove_triv`; the boot passes `M := bootTok γ`, `lkMove_boot`). `consInv_alloc` takes `Lk.B`.
+- **D2, the row at the open's names.** `Ir : backend.BNames → IProp GF`, premise `∀ γB, Ir γB`, held as
+  `metaTMR … γB d.P (Ir γB)` inside `Hnew`'s `fun γB` (13.10.1 had `Ir d`, naming `d.be` before the open returns it).
+  `snap_create`, `hooksOk_server_fut`, the hooks and `snapOpenK` take `Ir`. `bootstrapBackend`'s restart arm splits on
+  the opened index against the snapshot's before the first open (`Ir0`/`IrN`): the row goes to the first open when
+  it is kept, to the recovery's otherwise; `recoverSnapshot.specAt`'s torn revival opens at `fun _ => True` (its
+  outcome returns no backend, and the revival's wand is separate from the main recovery's, so both could not take
+  the one premise).
+- **The four statements, as built** (premise `Lk.B`, not `∀ s, Lk.IL s`):
+  ```lean
+  -- bootstrap.specOne, specDist (specUnserved: the binders before `(addrs)`, the premises after `wal.bootRes cfg`)
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg) (U : BootURLs) (γ : SrvRaft) (N : Nat)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+  …
+  {{ isPkgInit … ∗ … ∗ srvTermPos γ.cl ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+    (App (Val (@! bootstrap)) (Val #cfg))
+  {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
+      ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+        bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
+          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (Ir := Ir) }}
+  -- bootstrapRestartContract, each conjunct
+  □ ∀ … (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF), …
+    {{ … ∗ threadTok ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }} (App (Val (@! bootstrap)) (Val #cfg))
+    {{ …; threadTok ∗ (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+          bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (Ir := Ir) ∗ …) }}
+  ```
+  `bootOk`/`bootOkR`: `(Rw := TRow.triv) (Lk := TLink.triv) (Ir := fun _ => iprop(True))`, `#Hcons` at
+  `consInv γA Rw Lk`, `Hnew` at `metaTMR γ.cl γA.ph γB d.P (Ir γB)`, `HmetaSnap` `∀ Ir'`.
+- **Proved in place, at the parameters**: `bootstrap.spec` (`bootstrap.wp_proof`), `bootstrapBackend.spec`/`specRestartAt`,
+  `recoverSnapshot.specAt`, `bootstrap.specRestartBranchAt`/`specRestartRecoverAt`, `bootOk_of_parts`,
+  `bootOkR_of_parts`, `bootRestart.okR`, `walFromSnap_wp`, `bootMetaAt_gate`. `bootstrap.specOne_of_spec` and
+  `bootstrapRestartContract_of_core` (with `kept_of_core`/`recover_of_core`) derive the new texts; the crash
+  contract's `bootstrapCrashContract.*_of_core` use the cores at the defaults. Every user of an axiom is at
+  `TLink.triv`, `fun _ => iprop(True)` (`etcdstart.BootOne`/`BootBridge`/`BootUnserved`, `dist.BootDist`,
+  `NewServerRAt.bootstrapAtR_of_restart`).
+- **Reach**: RESULTS.

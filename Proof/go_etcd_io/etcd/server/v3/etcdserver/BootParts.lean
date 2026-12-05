@@ -609,7 +609,8 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
     (hlog : srvBootLogOk (bootGo.ps U cfg.InitialClusterToken') γ.boot)
     (hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken')
     (hok : bootGo.membersOk cfg U) (hid : bc.nodeID' = bootGo.id cfg U)
-    (hrm : bc.remotes' = slice.nil) (hD : bootBackendData γA d D) :
+    (hrm : bc.remotes' = slice.nil) (hD : bootBackendData γA d D) (Lk : TLink GF := TLink.triv)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) :
     (b ↦ bs : IProp GF) ∗ bs.storage' ↦ sto ∗ sto.backend' ↦ bk ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗
       bs.raft' ↦ bv ∗
       ⌜∃ t : Loc, bs.prt' =
@@ -619,11 +620,11 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
       snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
       snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
       bootRaftBuilt cfg U bv ∗ bootClusterDone U cfg bc.cl' d.be ∗
-      bootBackendRows cfg bk γA cil d γ.cl ∗ bootBackendNew γ.cl N γA d (bootGo.withMemBkts D) ∗
+      bootBackendRows cfg bk γA cil d γ.cl (Lk := Lk) ∗ bootBackendNew γ.cl N γA d (bootGo.withMemBkts D) (Ir := Ir) ∗
       -- (AR-10 graceful rows, 2026-12-03) the data and member directories (`bootOk`'s `HrDirs`)
       srvRestartDirs cfg.DataDir' ⊢
     bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-      (bootGo.dir U cfg.InitialClusterToken') b := by
+      (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (Ir := Ir) := by
   obtain ⟨hm0, hrk0, hkv, hdr, hme⟩ := bootBackendData_withMemBkts γA d D hD
   obtain ⟨-, hnd, hnz, hin⟩ := hok
   iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, %Hprt, Hwal, #Hss, Hsdo, Hsfree, Hr, Hcl, Hbe, Hnew, HrDirs⟩

@@ -18403,6 +18403,61 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     - `mvccBackend_join.law` (new, proved mvcc API) for (2b)'s whole-share windows.
 - **Decision.** Proposed. It waits for coordinator-E and the fresh in-depth review (c) of §13.10.2's texts. B1 and
   the `obsInW` deletion wait for it (coordinator-E 7443786745).
+## 2026-12-05 — the boot posts take the server's link and row, as built (§13.10 (P) with review (c2)'s D1/D2 and the `bootEnded` guard; **proposed**; branch `bootlk/2026-12-05`; design `notes/etcd-dist-d6.md` §13.10.7)
+
+- **Spec.** Trusted text: the statements of the four `bootstrap.wp_proof*` axioms, `bootstrap.specOne`, `specUnserved`,
+  `specDist` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrap{One,Unserved,Dist}.lean`) and both conjuncts of
+  `bootstrapRestartContract` (`Proof/…/etcdserver/InvRestart.lean`, which `bootstrap.specRestart` states), and the
+  definitions they are written in: `consInv` and the new `TLink`/`consLk` (`InvApply.lean`), `metaTMR`
+  (`CindexBackend.lean`), `bootOk` (`InvBoot.lean`) and `bootOkR` (`InvRestart.lean`). Untrusted, generalized in place
+  and re-proved: `bootstrap.spec`, `bootstrapBackend.spec`/`specRestartAt`, `recoverSnapshot.specAt`, the restart
+  cores `bootstrap.specRestartBranchAt`/`specRestartRecoverAt`, and their lemmas. Also (no axiom's statement):
+  `HmetaSnap`'s text in `bootOk`/`bootOkR`/`bootBackendRows*`, `srvMetaSnap`, the two `specSnapM` premises and the link
+  hypothesis `bootstrapBackend.metaSnap.law` become `∀ Ir'` (the law also `∀ Lk`). SpecPlan: none.
+- **Defect.** §13.10's (P) (ledger entry above) as reviewed by review (c2) (`notes/axiom-review/`, commit
+  `b21716156a`) has two provability defects: D1, the premise `∀ s, Lk.IL s` is one resource, but `consInv` must hold
+  `Lk.IL s` at every state the boot moves it to (`ci_reset_au`, the loads, the boot swaps), so the posts cannot be
+  proved; D2, `Ir : mvcc.KBReal → IProp` names the backend `d` before the open returns it, inside `Hnew`'s `fun γB`.
+  And D1's fix as review (c2) proposed it (the premise at the boot state only) is unprovable too: the boot moves the
+  state after the allocation, and nothing ties `Lk.IL` to the new state.
+- **Evidence.** Review (c2) §§D1-D2; the attempt on this branch (the boot's state movers `ci_reset_au`,
+  `ci_load_store_au`/`wp_ci_getAt`, `ci_swap_bootR` each change `s`; `consInv` is allocated before them, in
+  `consInv_alloc`).
+- **Change** (exact texts: §13.10.7).
+  - **The link's boot part and the `bootEnded` guard (beyond (P)+D1+D2; it needs a fresh non-author reviewer).**
+    `TLink` gets a state-free boot part `B : IProp GF` (timeless; `TLink.triv`'s `B := True`), and `consInv`'s link
+    conjunct is `consLk γ Lk s := Lk.B ∨ (bootEnded γ ∗ Lk.IL s)`, in place of §13.10's `Lk.IL s`. The axioms'
+    premise is `Lk.B` (in place of `∀ s, Lk.IL s`). While the boot thread holds `bootTok γ`, which refutes
+    `bootEnded γ` (`dghostVar_agree` on `γ.bt`), the left arm is the only one, so every boot move keeps `consLk`
+    (`consLk_move`); after `boot_end` the server's steady state must give `Lk.IL s'` at each move (the server's
+    instance, §13.10.4, which no axiom names).
+  - **The boot movers take the boot token** where they are boot-only (`ci_reset_au`, `rs_wp_ci_reset`: `bootTok γ`
+    in and out). `ci_load_store_au`/`wp_ci_getAt` are shared with the runtime (`wp_ci_get`), so instead of the token
+    they take a frame `M` with `lkMove γ Lk M` (`∀ s s', M ∗ consLk γ Lk s ⊢ M ∗ consLk γ Lk s'`): the boot passes
+    `M := bootTok γ` (`lkMove_boot`), the runtime `M := True` at `TLink.triv` (`lkMove_triv`, the default). This
+    deviates from the coordinator's "take `bootTok`" wording, forced by the runtime use; no axiom sees it.
+    `ci_swap_auG` takes the link at the new state when no token is given.
+  - **D2.** `Ir : backend.BNames → IProp GF`, held as `metaTMR … (Ir γB)` inside `Hnew`'s `fun γB` (the open's
+    names), with the premise `∀ γB, Ir γB`; `metaTMR` gets a plain conjunct `∗ Ir` (§13.10.1). `bootstrapBackend`'s
+    restart arm gives the row to the backend it ends with: split on the opened index against the snapshot's
+    (`Ir0`/`IrN`), the row to the first open when it is kept, to the recovery's otherwise; a torn revival's open
+    gets `True` (its outcome returns no backend).
+  - **Monotone.** At `Lk := TLink.triv`, `Ir := fun _ => True` each axiom's premises are `True` and its post is
+    today's up to `∗ True` conjuncts (`consLk γ TLink.triv s` is `True ∨ …`), so new ⊢ old; every user is at the
+    defaults (`TLink.triv`, `fun _ => iprop(True)`), discharging the premises with `True`.
+  - **Before → after of the four statements:**
+    - `bootstrap.specOne`, `specDist`: binders `(cfg) (U) (γ) (N)` → `(cfg) (U) (γ) (N) (Lk : TLink GF)
+      (Ir : backend.BNames → IProp GF)`; precondition `… ∗ srvTermPos γ.cl }}` → `… ∗ srvTermPos γ.cl ∗ Lk.B ∗
+      (∀ γB : backend.BNames, Ir γB) }}`; post `bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U …) N (bootGo.dir U …) b`
+      → `… b (Lk := Lk) (Ir := Ir)`.
+    - `bootstrap.specUnserved`: the same, the binders before `(addrs)`, the premises after `wal.bootRes cfg`.
+    - `bootstrapRestartContract`, each conjunct: binders `… (γd γm : GName) (c : Nat)` → `… (c : Nat) (Lk : TLink GF)
+      (Ir : backend.BNames → IProp GF)`; precondition `… ∗ threadTok }}` → `… ∗ threadTok ∗ Lk.B ∗ (∀ γB :
+      backend.BNames, Ir γB) }}`; post `bootOkR cfg γ id N dir σ Hs i L D M b ∗` (second: `… j Ls Ds M b ∗ R' ∗`) →
+      `… b (Lk := Lk) (Ir := Ir) ∗`.
+  - Reach (§13.10.7): the four `bootstrap.wp_proof*` only.
+- **Decision.** Proposed. The `bootEnded` guard (`consLk`, `Lk.B`) is a change beyond (P)+D1+D2 and gets a fresh
+  non-author review before B1/B2/B3 build on it.
 ## 2026-12-05 — `ProtoMsg.wireLen`'s and `StreamMsg.wireLen`'s docstrings: the size bound's real scope (F10 sweep; decided: coordinator-E #81 7444218492)
 
 - **Spec.** Trusted text, docstrings only: `ProtoMsg.wireLen` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and
