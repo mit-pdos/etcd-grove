@@ -18,9 +18,9 @@ the `Get`'s error end the workload without a check.
 **The triple:** from the package's `isPkgInit`, the machine's thread token (whole: `Cache.Watch` takes it,
 where the other workloads take its level-`0` part, `threadTok_level0`), the endpoints `eps`
 and the writer machines' addresses `nodes` (read-only), a `ready` safe to call, and the orchestrator's
-share `cacheShare addrs ns` (global, the start's: the watch workload's, `CacheWorkDefs.lean`: the
-cluster's view, every endpoint serving a member of it, the cluster's client half at the boot's state,
-the writer machines' share), `RunCache` returns (no panic: every check holds), the token given back (`defer c.Close()` ran: the cache's
+share `cacheShare addrs ns nops` (global, the start's, `CacheShareH.lean`: kv-style, the cluster's view,
+every endpoint serving a member of it, the store of Put inputs `kvR isPut` with the cache's pending-writes
+invariant at the boot's state, the call slots, the writer machines' addresses serving the store), `RunCache` returns (no panic: every check holds), the token given back (`defer c.Close()` ran: the cache's
 goroutines are stopped).
 
 **The pure premises** (facts of the deployment or of the logic): `RunWatch.spec`'s (a watch environment,
@@ -32,6 +32,7 @@ any context, whose errors are then client errors, `ctxErrClientAllW_of`).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheWorkDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheShareH
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Base
 
 @[expose] public section
@@ -63,7 +64,7 @@ abbrev RunCache.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       threadTok ∗ eps ↦*□ addrs ∗ nodes ↦*□ ns ∗
       ({{ True }} (App (Val #ready) (Val #())) {{ RET #(); True }}) ∗
-      cacheShare (Gg := hG.goose_globalGS) addrs ns }}
+      cacheShare (Gg := hG.goose_globalGS) addrs ns nops }}
     (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunCache))
       (Val #eps)) (Val #nodes)) (Val #nops)) (Val #ready))
   {{ (r : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Result), RET #r; threadTok }}
