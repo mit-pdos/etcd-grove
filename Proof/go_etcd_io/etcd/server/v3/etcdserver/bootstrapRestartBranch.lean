@@ -200,7 +200,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specRestartBranchAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
-  intro _ cfg U γ id N dir ps σ Hs i L D M a Rk hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir Hpure Hsot
+  intro _ cfg U γ id N dir ps σ Hs i L D M a Rk γd img Rm hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir Hpure Hsot
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hcv, Hit, Hbnd⟩ := Hpure
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
@@ -311,9 +311,9 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hSnap cfg false (fun h => nomatch h) Hlen
+  have hSnapT := hSnap cfg false γd img Rm (fun h => nomatch h) Hlen
   simp only [Bool.false_eq_true, ↓reduceIte] at hSnapT
-  wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, -⟩
+  wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
   · iframe Hsd Hab1; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
@@ -641,7 +641,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   iright
   isplitr
   · ipureintro; rfl
-  iframe Hok HMc HRk
+  iframe Hok HMc HRk Hsdo
 
 /-- **The core's second case** (the `.snap.db` recovery; `Spec/.../bootstrapRestartBranch.lean`,
 `bootstrap.specRestartRecoverAt`): the first case's proof with `bootstrapBackend`'s recovery arm (the skip arm excluded
@@ -686,7 +686,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specRestartRecoverAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
-  intro _ cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a Rk hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir HmD
+  intro _ cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a Rk γd img Rm hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir HmD
     Hbeq Hpure
   obtain ⟨Hij, Hjb, -, Hrf, -, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hcv, -, HDne, Hbnd⟩ := Hpure
   have Hjbase : j = σ.base.index' := by
@@ -807,9 +807,9 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hSnap cfg false (fun h => nomatch h) Hlen
+  have hSnapT := hSnap cfg false γd img Rm (fun h => nomatch h) Hlen
   simp only [Bool.false_eq_true, ↓reduceIte] at hSnapT
-  wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, -⟩
+  wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
   · iframe Hsd Hab1; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
@@ -1132,7 +1132,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   iright
   isplitr
   · ipureintro; rfl
-  iframe Hok HR' HMc HRk
+  iframe Hok HR' HMc HRk Hsdo
 
 /-- **The core at the files not torn** (`walFilesR`), from `bootstrapBackend`'s spec (`specRestartAt_R`). -/
 theorem bootstrap.wp_proofRestartBranch
@@ -1218,7 +1218,7 @@ theorem bootstrap.wp_proofRestartBranchT
     bootstrap.specRestartBranchT (GF := GF) (hG := hG) :=
   bootstrap.wp_proofRestartBranchAt walFilesRT false
     (X := GName × (w64 → backend.Data → IProp GF) × (w64 → IProp GF))
-    (fun x dd => snapDirInvH (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
+    (fun x dd => snapDirInvB (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
     hTouch hSnap hEx hUn (fun x => hBack x.1 x.2.1 x.2.2) hWD hBW (fun _ => hBWT) hClus hStor hImg hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
 
 
@@ -1306,7 +1306,7 @@ theorem bootstrap.wp_proofRestartRecoverT
     bootstrap.specRestartRecoverT (GF := GF) (hG := hG) :=
   bootstrap.wp_proofRestartRecoverAt walFilesRT false
     (X := GName × (w64 → backend.Data → IProp GF) × (w64 → IProp GF))
-    (fun x dd => snapDirInvH (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
+    (fun x dd => snapDirInvB (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
     hTouch hSnap hEx hUn (fun x => hBack x.1 x.2.1 x.2.2) hWD hBW (fun _ => hBWT) hClus hStor hImg hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
 
 /-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract from the core's two cases** at the crash

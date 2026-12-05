@@ -53,6 +53,13 @@ directory exists: `TouchDirAll` and the three `RemoveMatchFile`s touch only name
 which the invariant's right claims (`bootstrapSnapDirClean.spec`, the law of this prefix), and `snap.New` is as
 at a first start. No error result.
 
+(F1 option 2, 2026-12-04, #50 7420468359, 7422122844; ledger 2026-12-04) At a restart the snapshot directory's handle
+is at the binders `γd img Rm` (until then at some names in the pre), and is either the prefix's (`snapDirPre`, a crash
+image's: the restart cleans with the claim pinned, `bootstrapSnapDirClean.spec`, then ends the prefix,
+`snapDirPre_open`) or the open one (`snapDirInvH`, a graceful stop's image: the named `?` law
+`bootstrapSnapDirCleanOpen.spec`); the post gives the open handle at the same names, which the server's later users
+(`Transport.Start`, the apply thread) take.
+
 (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881, lend-and-return) At a first start it also takes the
 data directory's leftover (`bootFs.dataLeft`: its spine's fraction and its `.touch` claim, no call permission) and
 gives back both directories as a restart's `TouchDirAll`s take them (`srvRestartDirs`): the member directory keeps a
@@ -60,14 +67,15 @@ fraction of its spine, its `.touch` claim (split off its names, naming nothing: 
 `snap`), and a share of the call permission (the data directory's key, one root), of which a part is the data
 directory's. -/
 abbrev bootstrapSnapshot.spec : Prop :=
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fresh : Bool),
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fresh : Bool)
+    (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
   (fresh = true → Fs.DirFits cfg.DataDir') → cfg.DataDir'.length < 2 ^ 60 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗
       (if fresh then bootFs.dirFresh (path.joinModel [cfg.DataDir', go!"member"]) ∗
         -- (AR-10 graceful rows, 2026-12-03) the data directory's leftover, lent
         bootFs.dataLeft cfg.DataDir'
-       else (∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+       else (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm ∨
           snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗ backend.onFs Fs.osAboveInv) }}
     (App (Val (@! bootstrapSnapshot)) (Val #cfg))
   {{ (ss : Loc), RET #ss;
@@ -78,7 +86,7 @@ abbrev bootstrapSnapshot.spec : Prop :=
         snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
         -- (AR-10 graceful rows, 2026-12-03) the data and member directories as a restart's `TouchDirAll`s take them
         srvRestartDirs cfg.DataDir'
-       else True) }}
+       else snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) }}
 
 end spec
 
