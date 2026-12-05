@@ -264,7 +264,17 @@ entry Perennial.EtcdGrove.bootstrap.wp_proofUnserved 3:Pre:produced2/consumed1,7
 # handler does over the same `isServerReqM`/`srvNetMember` (etcdstart.NewMember); `NewPeerHandler_dist` only
 # builds the mux. Their walks truncate where `Serve_dist`'s does, in the same handles (`cd.4`, raft's log and
 # campaign definitions, `(netRh γn).γn.N.1 st`): a subset of `Serve_dist`'s notes.
-entry Perennial.EtcdGrove.etcd_dist.NewPeerHandler_dist.wp_proof 3:Ψ:produced1/consumed0,7:Φ:Unit-n>IPropGF,7:sDoneAny:context.ContextDesc(IPropGF)  see the paragraph above: inside the consumed `isServerReqM`; the post is an opaque with no law
+# (#85 S2, 2026-12-05, coordinator-E #85 7429507165) The restated pre also consumes `srvPeerServeOk s E ρ` (persistent:
+# the gRPC run pool, the lessor's reader side, a read view `isServerReadM`, `hkvSrvOk`, `dgSrvOk`) and lends `srvLgReader
+# s` (given back in the post), and the handler lends each request `peerReqRes γn τ ∗ threadTok`. The new keys (rule 3
+# `A`/`Dep`/`Pre`/`Y`, rule 7 `A`/`C`/`Dep`/`GA`/`Lk`/`Sw`/`Locked`/`Pw`/`Qw`/`Rd`/`T`/`U`) are all inside the consumed
+# `srvPeerServeOk`, whose every conjunct is a handle of `memberUpL`/`memberUpOnL` (`srvPeerServeOk_intro`, from their
+# `isServerReqM`/`isServerReadM`/`srvLeaseRd`/`srvRunPool`): a subset of `Serve_dist`'s keys over the same handles (its
+# two entries above), with the same argument; nothing new is returned (the post gives back the `srvLgReader s` it took,
+# and the handler's `Rs` is what `http.Serve_ok` supplies, its token the forked goroutine's). The rule-5 findings of the
+# `net/http` axioms this walk reported before these keys were its cascade (the opaques `reqCtxRaw`, `reqRestRaw`,
+# `respWriter` of the post's `handlerOk`).
+entry Perennial.EtcdGrove.etcd_dist.NewPeerHandler_dist.wp_proof 3:Ψ:produced1/consumed0,7:Φ:Unit-n>IPropGF,7:sDoneAny:context.ContextDesc(IPropGF),3:A:produced3/consumed2,3:Dep:produced1/consumed0,3:Pre:produced2/consumed1,3:Y:produced1/consumed0,7:A:IPropGF,7:C:IPropGF,7:Dep:IPropGF,7:GA:w64→IPropGF,7:Lk:auth.AuthState→IPropGF→IPropGF,7:Sw:auth.AuthSess→IPropGF,7:Locked:mvcc.Puts→IPropGF,7:Pw:IPropGF,7:Qw:IPropGF,7:Rd:GoSlice→GoString→IPropGF,7:T:IPropGF,7:U:IPropGF,7:U:Nat→IPropGF  see the paragraphs above: inside the consumed `isServerReqM` and (#85 S2) `srvPeerServeOk`, a subset of `Serve_dist`'s keys over `memberUpL`/`memberUpOnL`'s handles; nothing the user can use is returned (`srvLgReader s` back, the handler's `Rs` supplied by `Serve_ok`)
 # (#84 S4, 2026-12-04) `etcd_dist.NewServer_dist.wp_proof` is a theorem (from `wp_NewServerGAtA`): its entry,
 # its notes (the capped walk, the moved `γn`, `γm`/`γrn`, `3:Wb`) and its trunc line deleted with the axiom.
 # --- the full line's newly reached client axioms (etcd-safe-full, 2026-11-26; traced from the raw walk and an

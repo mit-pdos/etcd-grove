@@ -215,13 +215,18 @@ theorem MainLogger.wp_runC
   subst Hle
   (try wp_auto)
   -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`
-  icases memberUpLK_req K srv ρ E₀ lg γn idm lm γl $$ Hup with ⟨Hup, %onr, %Er, %ρr, #Hreq⟩
-  wp_apply (wp_NewPeerHandler_dist lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact Hdir)) $$ [] as %h Hh
+  icases memberUpLK_req K srv ρ E₀ lg γn idm lm γl $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, #Hreq, #Hpso⟩
+  wp_apply (wp_NewPeerHandler_dist lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact Hdir)) $$ [Hlg] as %h ⟨Hh, Hlg⟩
   · isplitr
     · iexact Hzlg
     isplitr
     · iexact Hnm'
-    iexact Hreq
+    isplitr
+    · iexact Hreq
+    isplitr
+    · iexact Hpso
+    iexact Hlg
+  ihave Hup := Hup $$ Hlg
   (try wp_auto)
   wp_apply wp_fork $$ [Hsr Hlo Hh]
   · (try wp_auto)
