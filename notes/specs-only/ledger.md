@@ -16147,6 +16147,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the old precondition. The proof goes through `UnsafeDetectSchemaVersion.spec` unchanged, over a ghost view of the
   last value read (`metaReaderAny_view`, proof-internal).
 - **Decision.** OK: coordinator-E, #85 7426660907 ("DetectSchemaVersion.spec's weakening go[es] ahead"), 2026-12-04.
+## 2026-12-05 — the encoding/json model's `Encoder.Encode` is stuck with HTML escaping off (#85, CX4; worker-b57933be)
+
+- **Spec** (trusted text: the model `models/encoding/json/v2_stream.go`, `Encoder.Encode` and the `Encoder`'s doc
+  comment; and `encOkModel`, `Proof/encoding/json/EncoderModel.lean`).
+- **Defect.** The model's `Encode` ignored `SetEscapeHTML(false)`: every route (the generated methods, the codec)
+  escapes `<`, `>`, `&` in strings, where Go then writes them as they are. The `Encoder`'s doc comment said the
+  setting changes nothing the codec writes, which is false of the generated methods' strings.
+- **Evidence.** `notes/axiom-review/json-marshal-elems.md`, CX4 (measured: `Encode([]*Str{{S:"<a&b>"}})` after
+  `SetEscapeHTML(false)`, real unescaped, the model escaped). No translated program calls `SetEscapeHTML`. Test:
+  `models/internal/jsonpkgtest`'s `TestEncodeEscapeHTMLOff` (real: unescaped; the model: stuck).
+- **Change (before → after).** `Encode` after a successful marshal: before, the bytes are written; after,
+  `if !enc.escapeHTML { stuck() }` first (the model claims less: an unfaithful path becomes not modelled).
+  `encOkModel` gains `e.escapeHTML' = true` (what `NewEncoder` builds), so `NewEncoder`'s, `Encode_conn`'s and
+  `Encode_resp`'s proofs are unchanged in statement. The stream test's encoder no longer turns escaping off.
+- **Decision.** coordinator-E, #85 7428732763 (OK: a trusted-model change that makes the model claim less),
+  2026-12-05.
 
 ## 2026-12-05 — `etcdstart.memberUpL`/`memberUpLK`/`memberUpOnL` hold the gRPC run pool, built at `Start` (#85 S3, h30; decided, coordinator-E #85 7429684748)
 

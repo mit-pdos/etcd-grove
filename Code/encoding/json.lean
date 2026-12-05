@@ -2673,7 +2673,7 @@ noncomputable def Decoder.fetch.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- NewEncoder returns a new encoder that writes to w.
 
-    go: v2_stream.go:271:6 -/
+    go: v2_stream.go:273:6 -/
 noncomputable def NewEncoder.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Encoder.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Encoder.ty)))) (Val #())))
@@ -2695,9 +2695,10 @@ noncomputable def NewEncoder.impl [GooseExts] [GoGlobalContext] : val :=
     See the documentation for [Marshal] for details about the
     conversion of Go values to JSON.
 
-    MODEL: v's own model method or the program's codec encodes (model.go, marshalAny); indentation (SetIndent) is not modelled (stuck).
+    MODEL: v's own model method or the program's codec encodes (model.go, marshalAny); indentation (SetIndent) and
+    SetEscapeHTML(false) are not modelled (stuck).
 
-    go: v2_stream.go:282:21 -/
+    go: v2_stream.go:285:21 -/
 noncomputable def Encoder.Encode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "enc"
   (Lam "v"
@@ -2714,6 +2715,7 @@ noncomputable def Encoder.Encode.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r1" (Var "$ret1")
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2758,6 +2760,11 @@ noncomputable def Encoder.Encode.impl [GooseExts] [GoGlobalContext] : val :=
   (Var "$r0"))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Encoder.ty go!"escapeHTML"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Encoder.ty)))) (Var "enc")))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
+  (App (Val doExecute)
+  (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Encoder.ty go!"indentPrefix"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Encoder.ty)))) (Var "enc"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Encoder.ty go!"indentValue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Encoder.ty)))) (Var "enc"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$a0"))))) (Val #(W64 0)))))
