@@ -5,7 +5,7 @@ member, `ready()`, fillers granted through the first, then the last member's lis
 the last filler, when it must list the first lease too.
 
 **The triple** (leasecatchup's argument, at the cluster view `Γ`): in monotone lease mode
-(`Γ.kv.lm = .mono`: no lease of the program expires, the deployment's `EtcdEnv.noExpiry` at a deployment with
+(`Γ.kv.lm = .mono`: no lease of the program expires, the deployment's interim premise `Hexp` (#89; until then `EtcdEnv.noExpiry`) at a deployment with
 leaseCatchup), with at least one endpoint, each a valid address serving etcd's table for a member of `Γ`
 (`leaseMember`), and `ready` a call that returns, it does not panic: the first lease is granted at the last
 member's lessor (`Lease_Grant_dist`), so every listing of that member has it (`Lease_LeasesGranted_dist`),
