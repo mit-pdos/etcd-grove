@@ -8,6 +8,37 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-05: `proto.Marshal.spec` (`KeyValue`) admits unknown fields and keeps `state'` (grpc lead 8 s8w, #81; F2)
+
+- **Spec** (trusted: the axiom `proto.Marshal.wp_proof`). `proto.Marshal.spec`
+  (`Spec/google_golang_org/protobuf/proto/Marshal.lean`). SpecPlan: `Proto.Marshal.spec` is content-based (`msgAt`,
+  `encodes`), the unknown fields part of the content; the fix moves no further from it.
+- **Defect.** The precondition admits any `x.unknownFields'` while the post claims the bytes `kvEncode kv` (and the
+  length bound); the post keeps `state'` unchanged.
+- **Evidence.** protobuf-go v1.36.12 `internal/impl/encode.go`, `marshalAppendPointer`: the unknown bytes are appended
+  after the known fields; the generated `(*KeyValue).ProtoReflect` stores the message info into an unset `state`
+  (every fresh literal). Unreachable: both callers (`storeTxnWrite.put`, `.delete`) marshal fresh literals.
+  `notes/axiom-review/warn-request-size-frame.md`, F2; `notes/audit.md`'s row (suspect since phase A).
+- **Change (before → after).** Pre: `⌜… ∧ x.Lease' = kv.lease⌝` → `⌜… ∧ x.Lease' = kv.lease ∧ x.unknownFields' =
+  slice.nil⌝`. Post: `∃ sc, p ↦ {x with sizeCache' := sc}` → `∃ st sc, p ↦ {x with state' := st, sizeCache' := sc}`.
+  The two callers discharge the premise by `rfl` and re-pack `mvcc.kvPtrIs` (which quantifies `st`).
+- **Decision.** coordinator-E, #81 7429556514 (the brief of grpc lead 8's s8w).
+
+## 2026-12-05: `txn.WarnOfExpensiveRequest.spec`/`WarnOfFailedRequest.spec` take no resource for the reply that `proto.Size` writes (grpc lead 8 s8w, #81; F1) — recorded, not changed
+
+- **Spec** (trusted: the two axioms). `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean`.
+  SpecPlan: `SpecPlan/Spec/.../txn/WarnOf*.lean`, to be checked against the same defect when R-W is decided.
+- **Defect.** `proto.Size(resp)` (`txn/util.go`) stores the reply's and its sub-messages' `sizeCache` (and `state`);
+  the triples own none of them, and `dispatch`'s proofs frame whole-struct points-tos of them across
+  `WarnOfExpensiveRequest`: Compaction's `apply.cmpRespOk` (`rp ↦ cv`, `cv.Header' ↦ hv`) and Authenticate's
+  `apply.authnOut` (`rp ↦ v`). False as stated.
+- **Evidence.** `notes/axiom-review/warn-request-size-frame.md`, F1 (protobuf-go `sizePointerSlow`; the caller table).
+- **Change (proposed, not made).** Pre and post gain `txn.warnRespRt resp`: nil, a typed nil, or the runtime cells of
+  every message reachable from the reply (under route R-W: the persistent `pbMsg` witness). Blocked: the persisted
+  replies (Put/DeleteRange/Range/Txn, LeaseGrant/Revoke, the admin replies) and Authenticate's header drop the cells at
+  allocation (`newHeader`'s `hdrFields`, the reply literals), so `dispatch` cannot give them without R-W's D1-D9.
+- **Decision.** Pending: with route R-W (coordinator-E, #81).
+
 ## 2026-12-04: `pbcodec.CopyBytesOrNil.spec` does not say the copy of an empty slice is `nil`, so a decoded `RangeRequest`/`DeleteRangeRequest`/`Compare` cannot record its empty `RangeEnd` as `nil` (#37, pb37-h-decc; #81 7422887989 ask 3, IRR step 2a-ii)
 
 - **Spec.** `models_lab.pbcodec.CopyBytesOrNil.spec` (`Net/Spec/models_lab/pbcodec/CopyBytesOrNil.lean`), proved
