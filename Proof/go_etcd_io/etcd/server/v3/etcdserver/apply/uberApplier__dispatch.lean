@@ -9,6 +9,7 @@ public import Spec.errors.Is
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.ApplySecObserve
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRequest
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.DispatchLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WriteLemmas
 
@@ -42,36 +43,59 @@ local macro "persist_ar" : tactic => `(tactic| (
   iStructNamed H0'))
 
 set_option hygiene false in
-/-- The deferred metrics with `success` (`ar.Err == nil`). -/
-local macro "ok_path" : tactic => `(tactic| (
+/-- A warning's precondition (#81 F1, F5): the logger, a fresh stringer `s` of the decoded request
+`ip` (`Hirr`), the reply's lent resources `HPw` and what the warning takes of the reply (`Hdw`). -/
+local macro "warn_pre" s:ident Hs:ident : tactic => `(tactic| (
+  isplitr
+  · iexact HlgN
+  isplitl [$Hs:ident]
+  · iexists $s:ident, ip
+    iframe $Hs:ident
+    isplitr
+    · ipureintro; exact ⟨rfl, Hipn⟩
+    iexists rq
+    iexact Hirr
+  isplitl [HPw]
+  · iexact HPw
+  iexact Hdw))
+
+set_option hygiene false in
+/-- The deferred metrics with `success` (`ar.Err == nil`), lending `Pw` to the warning. -/
+local macro "ok_path" Pw:term : tactic => `(tactic| (
   wp_apply time.wp_Since as %d -
   wp_apply hASO $$ []
   · ipureintro; exact ⟨by decide, by first | exact Hop | decide⟩
   wp_alloc s1 as Hs1
   wp_auto
-  wp_apply hWER $$ [Hs1]
-  · isplitr
-    · iexact HlgN
-    iexists s1, _
-    iframe Hs1
-    ipureintro; exact ⟨rfl, Hipn⟩))
+  wp_apply (hWER _ _ _ _ _ _ $Pw) $$ [Hs1 HPw] as HPw
+  · warn_pre s1 Hs1))
+
+set_option hygiene false in
+/-- The deferred metrics of a result whose reply is the nil interface (`ar` as allocated). -/
+local macro "ok_path_nil" : tactic => `(tactic| (
+  ihave HPw : iprop(True) $$ []
+  · itrivial
+  ihave #Hdw := apply.warnRespOk_nil (GF := GF) iprop(True)
+  wp_apply time.wp_Since as %d -
+  wp_apply hASO $$ []
+  · ipureintro; exact ⟨by decide, by first | exact Hop | decide⟩
+  wp_alloc s1 as Hs1
+  wp_auto
+  wp_apply (hWER _ _ _ _ _ _ iprop(True)) $$ [Hs1 HPw]
+  · warn_pre s1 Hs1))
 
 set_option hygiene false in
 /-- The failure's warning (`WarnOfFailedRequest`), with a fresh stringer of the request. -/
-local macro "wfr_step" : tactic => `(tactic| (
+local macro "wfr_step" Pw:term : tactic => `(tactic| (
   wp_alloc s2 as Hs2
   wp_auto
-  wp_apply hWFR $$ [Hs2]
-  · isplitr
-    · iexact HlgN
-    iexists s2, _
-    iframe Hs2
-    ipureintro; exact ⟨rfl, Hipn⟩))
+  wp_apply (hWFR _ _ _ _ _ $Pw) $$ [Hs2 HPw] as HPw
+  · warn_pre s2 Hs2))
 
 set_option hygiene false in
 /-- The deferred metrics with `ar.Err` not nil: `errors.Is(ar.Err, ErrCompacted)`, then the
 warnings (the failure's if not `success`). -/
-local macro "err_path" : tactic => `(tactic| (
+local macro "err_path" Pw:term : tactic => `(tactic| (
   ihave #HeIu := applyErrIs_tree _ $$ HeI
   ihave ⟨%S, %M, #Htree, %HS⟩ := HeIu $$ %(GoInterface.ok ec)
   wp_apply (hIs S M _ (GoInterface.ok ec) (fun tii h => by cases h; exact Hecl.1)
@@ -83,18 +107,14 @@ local macro "err_path" : tactic => `(tactic| (
   · ipureintro; exact ⟨by decide, by first | exact Hop | decide⟩
   wp_alloc s1 as Hs1
   wp_auto
-  wp_apply hWER $$ [Hs1]
-  · isplitr
-    · iexact HlgN
-    iexists s1, _
-    iframe Hs1
-    ipureintro; exact ⟨rfl, Hipn⟩
-  cases b <;> (try wp_auto) <;> (try wfr_step)))
+  wp_apply (hWER _ _ _ _ _ _ $Pw) $$ [Hs1 HPw] as HPw
+  · warn_pre s1 Hs1
+  cases b <;> (try wp_auto) <;> (try wfr_step $Pw)))
 
 set_option hygiene false in
-/-- The deferred metrics, whatever `ar.Err`. -/
+/-- The deferred metrics, whatever `ar.Err`, lending `Pw` (`HPw`, `Hdw`) to the warnings. -/
 local macro "dtail" : tactic => `(tactic| (
-  cases err <;> (try wp_auto) <;> first | ok_path | err_path))
+  cases err <;> (try wp_auto) <;> first | ok_path Pw | err_path Pw))
 
 set_option hygiene false in
 /-- The half of the live set and the rest buckets of a request that is not a grant dispatched with
@@ -303,7 +323,8 @@ theorem apply.uberApplier.dispatch.wp_proof
     (hASO : txn.ApplySecObserve.spec (GF := GF) (hG := hG))
     (hWER : txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG))
     (hWFR : txn.WarnOfFailedRequest.spec (GF := GF) (hG := hG))
-    (hAlarm : apply.uberApplier.Alarm.spec (GF := GF) (hG := hG)) :
+    (hAlarm : apply.uberApplier.Alarm.spec (GF := GF) (hG := hG))
+    (hWL : apply.warnLend.law (GF := GF) (hG := hG)) :
     apply.uberApplier.dispatch.spec (GF := GF) (hG := hG) := by
   intro E p opts c a r rq skip v3 log F Pre Q Post rs info crev T U
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, #Hcpr, #Hgp, HLt, HEv, #HGf, Hrv, %HcE, #HF,
@@ -405,7 +426,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       iapply apply.kvOwnPre_mPreV
       iframe Hkv Hres
     persist_ar
-    ok_path
+    ok_path_nil
     ihave HRO : iprop(E.RO (apply.restAfter rq v3 rs)) $$ [HRO]
     · rw [show apply.restAfter rq v3 rs = (apply.ClusterReq.ver x).eff v3 rs by
         simp [apply.restAfter, apply.ClusterReq.eff, hs]]
@@ -437,7 +458,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       iapply apply.kvOwnPre_mPreV
       iframe Hkv Hres
     persist_ar
-    ok_path
+    ok_path_nil
     ihave HRO : iprop(E.RO (apply.restAfter rq v3 rs)) $$ [HRO]
     · rw [show apply.restAfter rq v3 rs = (apply.ClusterReq.attr x).eff v3 rs by
         simp [apply.restAfter, apply.ClusterReq.eff, zClusterVersionSet, hs]]
@@ -471,7 +492,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       · rfl
     have hk : dispatchKind rq = .downgradeVersionTest := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, hs]
     persist_ar
-    ok_path
+    ok_path_nil
     iapply HΦ
     iframe HFS
     ihave ⟨Hkv, Hrt, HPP⟩ := apply.kvOwnPre_kvOwn v3 E log Pre Q Post $$ Hkv
@@ -485,7 +506,7 @@ theorem apply.uberApplier.dispatch.wp_proof
   cases v3
   · -- not `shouldApplyV3`: nil
     (try wp_auto)
-    ok_path
+    ok_path_nil
     iapply HΦ
     iframe HFS
     ihave ⟨Hkv, Hrt, Hc⟩ := apply.kvOwnPre_kvOwn false E log Pre Q Post $$ Hkv
@@ -1070,13 +1091,21 @@ theorem apply.uberApplier.dispatch.wp_proof
   -- after the join: `return ar` and the deferred metrics
   iintro Hj
   imod Hj with ⟨%resp, %err, %physc, %trace, %opS, a, r, ar, op, %Hop, #H0, #HeI, Hpost⟩
+  -- (#81 F1) the reply lent to the warnings (`apply.warnLend_uber`), and back
+  icases Hpost with ⟨Hq1, Hq2, Hq3, Hq4, %a', %c', %o, Hq5, Hq6, Hq7, Hq8, Hq9, Hq10, Hq11, Hq12, Hq13,
+    Hq14, Hq15, Hgr, Hrv, Hq16, Hdr⟩
+  icases apply.warnLend_uber hWL E rq log skip «$r0_ptr» o _ E.lm Hok.1 Hok.2.1.1 $$ [$H0 $Hgr $Hrv $Hdr]
+    with ⟨%Pw, HPw, #Hdw, Hbw⟩
   ihave #H0' := H0
   iStructNamed H0'
   dtail
   all_goals
+    ihave ⟨Hgr, Hrv, Hdr⟩ := Hbw $$ HPw
     iapply HΦ
     iframe HFS
-    iexact Hpost
+    iframe Hq1 Hq2 Hq3 Hq4
+    iexists a', c', o
+    iframe
 
 end proof
 

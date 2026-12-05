@@ -125,6 +125,7 @@ public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.Stringer
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLendLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Link
 
@@ -614,7 +615,7 @@ theorem uberApplier.wp_Alarm :
 
 theorem uberApplier.wp_dispatch :
     EtcdGrove.apply.uberApplier.dispatch.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.uberApplier.dispatch.wp_proof errors.wp_Is txn.wp_ApplySecObserve txn.wp_WarnOfExpensiveRequest txn.wp_WarnOfFailedRequest uberApplier.wp_Alarm
+  EtcdGrove.apply.uberApplier.dispatch.wp_proof errors.wp_Is txn.wp_ApplySecObserve txn.wp_WarnOfExpensiveRequest txn.wp_WarnOfFailedRequest uberApplier.wp_Alarm apply.warnLend_law_holds
 
 theorem uberApplier.wp_Apply :
     EtcdGrove.apply.uberApplier.Apply.spec (GF := GF) (hG := hG) :=

@@ -148,7 +148,8 @@ newApplierV3: newApplierV3Backend newQuotaApplierV3 newAuthApplierV3
 uberApplier__restoreAlarms: newApplierV3Capped newApplierV3Corrupt
 NewUberApplier: newApplierV3 uberApplier__restoreAlarms
 uberApplier__Alarm: uberApplier__restoreAlarms
-uberApplier__dispatch: errors_Is txn_ApplySecObserve txn_WarnOfExpensiveRequest txn_WarnOfFailedRequest uberApplier__Alarm
+# (#81 F1, 2026-12-05) the size triples of the replies its deferred warnings take, one law
+uberApplier__dispatch: errors_Is txn_ApplySecObserve txn_WarnOfExpensiveRequest txn_WarnOfFailedRequest uberApplier__Alarm =apply.warnLend_law_holds
 uberApplier__Apply: uberApplier__dispatch
 Apply: pbutil_MustUnmarshalMessage+IRR zap_Stringer zap_Logger__Debug noSideEffect
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,

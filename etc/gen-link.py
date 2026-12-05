@@ -716,8 +716,10 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  # API's laws, `NewReadOnlyTxnWrite`'s API spec; the `origin/lean` merge, 2026-11-06)
                  "--txn": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults"],
                  # the same for the apply proofs (`newHeader`'s and `Compaction`'s `shapes.law`;
-                 # the reader tokens, 2026-11-06)
-                 "--apply": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults"],
+                 # the reader tokens, 2026-11-06); (#81 F1, 2026-12-05) `dispatch`'s size law
+                 # (`=apply.warnLend_law_holds`)
+                 "--apply": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults",
+                             "Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLendLinked"],
                  # Perennial's `time` and `sync/atomic` results minibolt's proofs take as terms (`=` callees)
                  "--bboltfs": ["Perennial.Proof.time.Link", "Perennial.Proof.sync.atomic.Link",
                                # (fs single view) the shared open, `Open`'s `=` callee

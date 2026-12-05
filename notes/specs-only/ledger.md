@@ -16877,3 +16877,37 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `resultΨ`), in their preconditions; no new axiom reached.
 - **Decision.** OK: coordinator-E, #81 7435036923 ((d): `adminRespRo`'s error arm becomes `⌜err ≠ nil ∧ resp = null⌝`),
   2026-12-05.
+
+## 2026-12-05 — `txn.WarnOfExpensiveRequest.spec`, `txn.WarnOfFailedRequest.spec`: the reply lent with its `Size` triple (F1) and the stringer's decoded request (F5) (#81, helper s8r11 of grpc lead 10; decided, coordinator-E #81 7430111726 (F1's text), 7433908807 (F5 in the same commit))
+
+- **Spec** (trust-boundary axioms `txn.WarnOfExpensiveRequest.wp_proof`, `txn.WarnOfFailedRequest.wp_proof`;
+  `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean`; callers: `dispatch`'s three
+  proofs, `apply/uberApplier__dispatch.lean`, `DispatchKVL.lean`, `DispatchAdmin.lean`). SpecPlan:
+  `WarnOfExpensiveRequest.spec` takes `msgOpt msg o` (nil or a message at a fraction, lent and returned): the same
+  direction.
+- **Defect.** F1 (`notes/axiom-review/warn-request-size-frame.md`): nothing was taken for `resp`, but
+  `proto.Size(resp)` (`util.go:35,44`) stores every walked level's `sizeCache` (and `state`) and reads its fields;
+  the frame rule let `dispatch` keep the Compaction and Authenticate replies' whole-struct points-tos across the
+  call. F5 (`notes/axiom-review/warn-fix-review.md`, non-author review of F1's text): the stringer premise asked only
+  `p ≠ null` of the request, but `InternalRaftStringer.String()`, evaluated eagerly (`util.go:49,98`), dereferences
+  nested elements and oneof payloads (`raft_internal_stringer.go:122,149,172`): a request with `Success:
+  []*RequestOp{nil}` meets every premise and panics.
+- **Evidence.** The two reviews; protobuf-go v1.36.12 `internal/impl/encode.go:118-129`; s9v's Go tests
+  (`nonissues/etcd-internal-raft-stringer-nil-nested/`).
+- **Change.** Both specs: `∀ … (P : IProp GF)`; the stringer conjunct before `∃ sp p, ⌜req = *InternalRaftStringer
+  sp ∧ p ≠ null⌝ ∗ sp ↦ InternalRaftStringer.mk p`, after `∃ sp p, ⌜req = *InternalRaftStringer sp ∧ p ≠ null⌝ ∗ sp
+  ↦ InternalRaftStringer.mk p ∗ ∃ rq : apply.IRRModel, apply.internalRaftRequestIs p rq`; pre gains `P ∗ (⌜resp =
+  GoInterface.nil⌝ ∨ ∃ (T : go.GoType) (l : Loc), ⌜resp = interface.mkOk (go.GoType.PointerType T) #l⌝ ∗ (⌜l =
+  null⌝ ∨ txn.sizeOk resp P))`; post before `True`, after `P`. New imports (defs tier): `txn.InvWarn`
+  (`sizeOk`), `apply.InvRequest` (`internalRaftRequestIs`; no cycle). Weaker claims (more pre), so every use must
+  supply them: `dispatch` per arm, from its result's views (new `apply/WarnLend.lean`: `warnLend_ans`,
+  `warnLend_grant`, `warnLend_uber`, `warnRespOk_authnOut`; `DispatchAdmin.lean`'s `warnLend_admin`) and its
+  request's `internalRaftRequestIs` (from `irrWrapperIs`). The size triples are one law the three proofs take,
+  `apply.warnLend.law` (`proto.SizePb.spec`, the seven `PbModelSize.specHdrLent`, `PbCodecOk` of the twelve admin
+  replies and `Authenticate`'s), discharged by `apply.warnLend_law_holds` (`WarnLendLinked.lean`, from proofs:
+  no axiom); `etc/link-lean-first-apply.txt` passes it to `uberApplier.dispatch.wp_proof` (`=apply.warnLend_law_holds`),
+  `Results.lean` to `wp_kvL` and `wp_admin`.
+- **Axioms reaching the changed specs** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s8r11/reach-final.txt`): only the two axioms themselves.
+- **Decision.** OK: coordinator-E, #81 7430111726 (F1's text, `WARN-FIX.md` §1), 7433908807 (F5 fixed in the same
+  commit by the request's decoded view), 2026-12-05.

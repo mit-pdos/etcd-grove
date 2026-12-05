@@ -4,7 +4,7 @@ Found by the reply-producer survey of #81 (`PRODUCERS.md` §5, F1 and F2, in the
 confirmed here by reading the Lean proofs and the pinned code (etcd at the fork's pin, protobuf-go v1.36.12). No Lean
 counterexample was built (below, "Why no counterexample").
 
-## F1: `txn.WarnOfExpensiveRequest.wp_proof`, `txn.WarnOfFailedRequest.wp_proof`: **false as stated; not fixed (needs route R-W)**
+## F1: `txn.WarnOfExpensiveRequest.wp_proof`, `txn.WarnOfFailedRequest.wp_proof`: **false as stated; fixed 2026-12-05 (route R-W, below)**
 
 **The axioms.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean`: for any
 `resp : GoInterface`, from `isPkgInit txn ∗ zapLoggerOk lg ∗` the stringer, the call returns. Nothing is taken for
@@ -136,3 +136,46 @@ must own the unknown fields' bytes, or no mvcc `KeyValue` can be frozen); the Wa
 whose header ids are lent: `rangeRespLent`) and 3 (a read-only `TxnResponse`, with `TxnResponse.specHdrLent`), and
 clause 1 (a `PutRequest`) through its instance's `PbModelSize`; once the R-W views carry the witnesses, the axiom
 `proto.Size.wp_proof` (`Proof/google_golang_org/protobuf/proto/Size.lean`) can be retired in favour of those proofs.
+
+## F1 fixed (grpc lead 10 s8r11, 2026-12-05)
+
+The decided text is in both specs (ledger 2026-12-05, "the Warn specs' reply lent with its `Size` triple and the
+stringer's decoded request"): pre `… ∗ P ∗ (⌜resp = nil⌝ ∨ ∃ T l, ⌜resp = *T l⌝ ∗ (⌜l = null⌝ ∨ txn.sizeOk resp
+P))`, post `P`. `dispatch`'s three proofs (`uberApplier.dispatch.wp_proof`, `wp_kvL`, `wp_admin`) lend, after the
+join, what their result holds of the reply (`apply/WarnLend.lean`): `warnLend_ans` from `dispatchAnswer` (and
+`revokeAnsR` for a revocation) for every kind whose answer names the reply (`warnKind`: put, delete, range, txn,
+compaction, revocation, the cluster setters, the twelve admin kinds), `warnLend_grant` from `grantRes`,
+`warnLend_admin` (`DispatchAdmin.lean`) for `Authenticate` from `adminDone`'s `authnOut`; the reply's way back is
+the lent view's wand, so nothing of the reply is framed across the call. The size triples are one law
+(`apply.warnLend.law`: `proto.SizePb`, the seven `PbModelSize.specHdrLent`, thirteen `PbCodecOk`), discharged in
+`WarnLendLinked.lean` from proofs only (`#print axioms`: Lean's three). Every admitted kind's error reply is a typed
+nil or a lent view: the admin error arm since `adminRespRo`'s `resp = null` (ledger 2026-12-05, coordinator-E
+7435036923 (d)), the grant's and revocation's since D7's extension (7434714421 (c)). The early returns (cluster
+setters, `DowngradeVersionTest`, `!shouldApplyV3`) pass the nil interface. Non-author review of the text:
+[warn-fix-review](warn-fix-review.md) (the `resp` part survives; it found F5).
+
+## F5: the stringer premise (found by s9v, `warn-fix-review.md`; fixed with F1, coordinator-E #81 7433908807)
+
+**False as stated (Go-side refutation; Lean triple not built).** Both functions evaluate
+`InternalRaftStringer.String()` eagerly (`util.go:49`, `:98`), which dereferences the request's nested elements and
+oneof payloads without nil checks (`api/etcdserverpb/raft_internal_stringer.go:122, :149, :172`). The premise (B4b,
+`notes/audit.md`) asked only `p ≠ null` of the request: `&InternalRaftRequest{Txn: &TxnRequest{Success:
+[]*RequestOp{nil}}}` meets it and panics (s9v's Go tests, copied to
+`nonissues/etcd-internal-raft-stringer-nil-nested/`). Not an etcd bug: `dispatch` stringifies decoded requests
+(`nonissues/etcd-internal-raft-stringer-nil-nested.md`).
+
+**Fix (in the same commit as F1's).** The stringer conjunct gains the request's decoded view, read-only: `… ∗ sp ↦
+InternalRaftStringer.mk p ∗ ∃ rq, apply.internalRaftRequestIs p rq` (persistent; every field of the request `↦□`, and
+its nested requests their `*Is` views, which describe decoded messages: no nil element, no nil oneof payload).
+`dispatch` holds it of its request (`irrWrapperIs`'s `internalRaftRequestIs ip rq`) and passes it at each call; it
+is not consumed. It also covers the read side of the semantic gaps s9v noted (`String()` reads fields the old
+triple took no permission for).
+
+**Left (recorded): the store of message info into each nested message's `state`** by the generated `String()`s that
+`InternalRaftStringer.String` reaches (`as.Request.Header.String()`, `c.String()`, ...): only protobuf's runtime reads
+`state`, as F1 said of `sizeCache`; the view does not carry the nested messages' `pbMsg` witnesses. **Retirement
+path:** a proved spec of `InternalRaftStringer.String` over `internalRaftRequestIs` (with the nested messages' `pbMsg`
+in the view, as R-W did for the replies), and then the two functions proved over the model, as unit P4 proved
+`WarnOfExpensiveReadOnly{Range,Txn}Request` (the spec would take `txn.stringerOk req` like those): the two axioms
+retire.
+
