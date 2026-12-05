@@ -411,6 +411,25 @@ UserGrantRole, RoleGrantPermission, AuthEnable}_dist`) state their verdicts for 
 * **When it closes.** With M1 (decided: prove) and M2. Until then the gap is a property of the model, not
   a new assumption, and no axiom text changes for it.
 
+### R1 restated (C1's review, 2026-12-05)
+
+R1 as stated above (`tokIssued (Γ.au mid) t u ⊢ tokLogD Γ.kv.rlog t u`, the spike's `R1goal`) is **false
+at a member**:
+* `authStore.WithRoot` (`server/auth/store.go:1181-1210`) assigns `<prefix>.0` to `root` in the simple
+  provider's table, with no log entry.
+* It is used for lease revocation (`etcdserver/server.go:886`) and the health checks
+  (`etcdhttp/health.go:222`, `:434`).
+
+The restated R1 is `tokIssued (Γ.au mid) t u ∗ ⌜tokIdxPos t⌝ ⊢ tokLogD Γ.kv.rlog t u` (`tokIdxPos`: the
+simple shape at index `≥ 1`). Consequences:
+* **`tokLogD`** gains `1 ≤ uint.Z (tokIdxOf m)`, so the readers get the premise from the client's own
+  `tokLogD` (`notes/p2-AO-C1.md` §1 and §4).
+* **M2** must model `WithRoot`'s index-0 tokens as not issued by the log: in `tokAuth`'s provenance they
+  are a separate case, with no entry.
+* **M1 has Go evidence:** the token index is the applied index minus one, after plain entries, a conf
+  change, and an auth disable and re-enable (`examples/axiomcx/tokidx`). Snapshot restore and v2-only
+  entries stay its proof obligations.
+
 ### The `kvCongr` name lemmas (done, 2026-12-05)
 
 `Proof/go_etcd_io/etcd/server/v3/etcdserver/KVCongrOn.lean` (new module, additive). The lemmas:

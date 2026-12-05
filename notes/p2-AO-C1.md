@@ -18,6 +18,14 @@ by someone who did not write it, of the exact text below. Background: `notes/p2-
   issued, by the log, to `cfg.Username'`.
 * The client predicates carry that binding, so a reading contract's proof can get its principal from it.
 
+**Reviewed.** The independent review SURVIVES, with five fixes, all applied below
+(`notes/axiom-review/p2-AO-C1.md`; Go evidence `examples/axiomcx/tokidx`):
+1. the refresh triggers;
+2. the simple-token tie;
+3. `tokLogD`'s index `≥ 1`;
+4. R1 restated, because `WithRoot`'s index-0 tokens are in no log entry;
+5. the review write-up.
+
 Nothing here is in Lean. The text enters in one commit, after the review, with ledger entries first
 (`notes/specs-only/ledger.md`), since it edits `Spec/` files.
 
@@ -38,7 +46,8 @@ Nothing here is in Lean. The text enters in one commit, after the review, with l
   definitions without editing them. Proposed: a new defs module
   `Proof/go_etcd_io/etcd/server/v3/etcdserver/TokLog.lean`, the spike's text moved there unchanged,
   importable by `AuthViewDist` and later by R1's proof (M1/M2, which is in `auth/` and the apply).
-* **What does need `auth/`.** R1 (`tokIssued (Γ.au mid) t u ⊢ tokLogD Γ.kv.rlog t u`), i.e. M1 and M2.
+* **What does need `auth/`.** R1 (restated after the review: `tokIssued (Γ.au mid) t u ∗ ⌜tokIdxPos t⌝ ⊢
+  tokLogD Γ.kv.rlog t u`), i.e. M1 and M2.
   That is the proof of the strengthened `New_user_dist` (and of the readers), not C1's statement change.
   It waits on the N3 lead, as decided.
 
@@ -66,11 +75,28 @@ def tokLogD (γl : GName) (t u : GoString) : IProp GF :=
   iprop(∃ (L : List EntryModel) (i : Nat) (m : EntryModel) (am : apply.AuthenticateModel),
     monoListLbOwn γl L ∗
     ⌜idxStrict L ∧ L[i]? = some m ∧ authnEntry m am ∧ am.name = u ∧ auth.tokShape t ∧
-      t = auth.simpleTok am.simpleToken (tokIdxOf m)⌝)
+      1 ≤ uint.Z (tokIdxOf m) ∧ t = auth.simpleTok am.simpleToken (tokIdxOf m)⌝)
+
+/-- **A token whose index is a log entry's** (pure): the simple shape at an index `≥ 1`. Index `0` is
+`authStore.WithRoot`'s internal root token (`server/auth/store.go:1181-1210`), which no log entry
+issues. -/
+def tokIdxPos (t : GoString) : Prop :=
+  ∃ (pre : GoString) (idx : w64), t = auth.simpleTok pre idx ∧ auth.tokPrefixOk pre ∧ 1 ≤ uint.Z idx
 
 theorem tokLogD_agree (γl : GName) (t u u' : GoString) :
     tokLogD (GF := GF) γl t u ∗ tokLogD γl t u' ⊢ ⌜u = u'⌝   -- proved in the spike
+
+theorem tokIdxPos_of_tokLogD (γl : GName) (t u : GoString) :
+    tokLogD (GF := GF) γl t u ⊢ ⌜tokIdxPos t⌝                  -- from the new conjunct
 ```
+
+The new conjunct `1 ≤ uint.Z (tokIdxOf m)` (review fix 3):
+* **Why it is needed.** Without it, an entry at index 1 would give index `0`, `WithRoot`'s index, and an
+  entry at index 0 would wrap.
+* **Why it costs nothing in etcd.** Index 1 is always a bootstrap configuration change, never an
+  `Authenticate`.
+* **The alternative** was to strengthen `idxStrict` to entry indices `≥ 2`. It was not taken: that would
+  change `idxStrict`'s meaning for its other uses.
 
 Plus one abbreviation, in `AuthViewDist.lean`:
 
@@ -113,9 +139,23 @@ After:
 ```
 
 The docstring's "`clientTokAt` dropped from the post: the contracts read the principal from `cfg`"
-becomes: "`clientTokAt` at the log's binding (`userTokAt`): every token the client sends, `getToken`'s
-first and every refresh after `ErrInvalidAuthToken`/`ErrAuthOldRevision`, was issued by an
-`Authenticate` entry of the log to `cfg.Username'`."
+becomes (review fixes 1 and 2):
+
+> `clientTokAt` at the log's binding (`userTokAt`): every token the client sends was issued by an
+> `Authenticate` entry of the log to `cfg.Username'`. The client gets every token it sends from `getToken`,
+> which authenticates `c.Username` (`client.go:285-307`; `cfg.Token = []` by `clientCfgOk`, so never a
+> preset token). It calls `getToken` at `New`, at every stream's start (`retry_interceptor.go:123`), and
+> on a refresh after `ErrInvalidAuthToken`, `ErrAuthOldRevision` or `ErrUserEmpty`
+> (`retry_interceptor.go:162-166`, `shouldRefreshToken`).
+>
+> **Simple tokens only.** The binding is the simple provider's (`<prefix>.<index>`, `auth.simpleTok`).
+> * Every server configuration under `examples/` sets `AuthToken: "simple"`
+>   (`examples/lib/etcdstart/common.go:115`, `examples/lib/etcdstart/auth.go:39`,
+>   `examples/etcd/dist/server/server.go:133`).
+> * The view's member names (`etcdAddrAt`, `membersAt`) come only from the `Serve` axioms, whose members
+>   are those servers.
+>
+> So no premise is needed.
 
 **Why it is true of etcd (for the reviewer to attack).** `New` sends only tokens `getToken` received from
 `Auth.Authenticate` at some endpoint. Its refresh path calls `getToken` again; `cfg.Token` is `[]`, by
@@ -130,18 +170,16 @@ first and every refresh after `ErrInvalidAuthToken`/`ErrAuthOldRevision`, was is
     prefix (`monoListLbOwn Γ.kv.rlog L`).
   * `am.name = cfg.Username'`: `getToken` sends `cfg.Username'`, and the apply assigns the token to
     the request's name.
-* Points the review must check:
-  * **Only the simple token provider.** A JWT token's string is not `<prefix>.<index>`.
-    * `tokShape` and `tokLogD` exclude it, so the post would be false for a JWT cluster.
-    * The deployments run `etcdstart`'s configuration, which sets `AuthToken: "simple"`
-      (`examples/lib/etcdstart/common.go:115`, `auth.go:39`), and `Γ.au mid`'s mode is `.on`, the simple
-      provider's model (`auth.simpleTok`).
-    * Is that tie explicit enough, or does the post need a premise saying the cluster uses simple tokens?
-  * **`tokIdxOf`'s off-by-one.** Is it the previous entry's index for every path that moves `ci`
-    (conf changes, v2-only entries, snapshot restore)? That is M1's open item in `notes/p2-AO.md`.
-  * **Refreshes:** a token from a later `Authenticate` at a different member gets the same argument.
-  * **Proposals that fail:** a duplicate prefix, or a timeout. No token comes back, so there is nothing
-    to bind.
+* What the review settled (`notes/axiom-review/p2-AO-C1.md`):
+  * **Simple tokens only:** the tie is in the docstring, with no premise (fix 2).
+  * **`tokIdxOf`'s off-by-one.** Measured on the pinned fork: the token index is the applied index minus
+    one, after plain entries, a conf change, and an auth disable and re-enable (`examples/axiomcx/tokidx`).
+    Snapshot restore and v2-only entries remain M1's proof obligations.
+  * **Refreshes:** they all go through `getToken` (fix 1).
+  * **Failed proposals** (a duplicate prefix, a timeout) return no token.
+  * **`WithRoot`'s index-0 root token** never reaches a client. It exists only in the server's own
+    contexts: lease revocation, `etcdserver/server.go:886`, and the health checks,
+    `etcdhttp/health.go:222`, `:434`. But it is in the provider's table, hence fix 4.
 
 The proof of this post (replacing the axiom) needs R1 at every member, so it waits on M1/M2. Until
 then `New_user_dist` stays an interim axiom with the stronger post.
@@ -254,8 +292,12 @@ member-local form. The same chain runs in every row:
    `□ (T -∗ False)`, gives one of two things:
    * the empty user; or
    * `auth.tokOk (.on (Γ.au mid)) t' hm.username`, so `tokIssued (Γ.au mid) t' hm.username`.
-4. **R1 at `mid`.** This is the member fact from `Serve_dist.specOn`, M1 plus M2:
-   `tokIssued (Γ.au mid) t' u ⊢ tokLogD Γ.kv.rlog t' u`.
+4. **R1 at `mid`.** This is the member fact from `Serve_dist.specOn`, M1 plus M2, restated by review
+   fix 4: `tokIssued (Γ.au mid) t' u ∗ ⌜tokIdxPos t'⌝ ⊢ tokLogD Γ.kv.rlog t' u`.
+   * Its premise comes from the client's side: `t' = t`, and `tokIdxPos t` follows from the client's
+     `tokLogD Γ.kv.rlog t cfg.Username'` (`tokIdxPos_of_tokLogD`).
+   * Without the premise, R1 is false at a member: `WithRoot` puts `<prefix>.0` for `root` in the
+     provider's table, with no log entry.
 5. **Agreement.** `tokLogD_agree` with `t' = t`, so `hm.username = cfg.Username'`. Then `userOk`
    follows; `principalOf cfg = some cfg.Username'` or `none` with the empty user
    (`spikeAO.userOk_of_attempt`, proved).
