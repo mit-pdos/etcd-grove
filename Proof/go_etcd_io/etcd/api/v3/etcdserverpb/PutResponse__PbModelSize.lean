@@ -461,6 +461,134 @@ theorem PutResponse.PbModelSize.wp_proofOwned
                      first | exact ⟨rfl, by omega⟩ | omega)
                   | itrivial)))
 
+
+set_option maxHeartbeats 400000000 in
+/-- `specHdrLent`: `wp_proof`'s uncached walk, the header by its `specLent`, the store by
+`pbCacheSt_store_lent` over the whole lent reply (`putRespLent_cells`). -/
+theorem PutResponse.PbModelSize.wp_proofHdrLent
+    (wp_SizeVarint : models_lab.pbcodec.SizeVarint.spec (GF := GF) (hG := hG))
+    (wp_StoreInt32 : sync.atomic.StoreInt32.spec (GF := GF) (hG := hG))
+    (wp_HdrSizeLent : ResponseHeader.PbModelSize.specLent (GF := GF) (hG := hG))
+    (wp_KvSize : mvccpb.KeyValue.PbModelSize.spec (GF := GF) (hG := hG)) :
+    PutResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG) := by
+  intro l c dqI dqR
+  wp_start as Hlent
+  iunfold putRespLent at Hlent
+  icases Hlent with ⟨%Hl, ⟨%ph, %pk, #HH, #HP, Hh, #Hk⟩, #Hpb, %Huf⟩
+  ihave #Hpb' := Hpb
+  iunfold pbMsg at Hpb'
+  icases Hpb' with ⟨⟨%γ, #Hinv⟩, ⟨%us, #HU, #HUs⟩, -⟩
+  ihave %Hul := ownSlice_len _ _ _ $$ HUs
+  wp_auto; simp only [decide_eq_false Hl]; wp_auto
+  obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
+  rcases c with ⟨_ | h, _ | k, u⟩
+  all_goals simp only [optHdrLent, optKv] at Huf Hul ⊢
+  -- `Header`
+  all_goals first
+    | (icases Hh with %Hph
+       try wp_auto
+       try simp only [Hph, decide_true, Bool.not_true]
+       try wp_auto)
+    | (iunfold hdrLent at Hh
+       icases Hh with ⟨%Hphn, Hhr⟩
+       try wp_auto
+       try simp only [decide_eq_false Hphn, Bool.not_false]
+       try wp_auto
+       wp_apply (wp_HdrSizeLent ph _ dqI dqR) $$ [$Hpkg Hhr] as %k1 ⟨%Hk1, Hh⟩
+       · iunfold hdrLent
+         isplitr
+         · ipureintro; exact Hphn
+         iexact Hhr
+       wp_apply wp_SizeVarint
+       try wp_auto)
+  -- `PrevKv`
+  all_goals first
+    | (ihave %Hpk : ⌜pk = null⌝ $$ [Hk]
+       · iexact Hk
+       try wp_auto
+       try simp only [Hpk, decide_true, Bool.not_true]
+       try wp_auto)
+    | (ihave %Hpkn : ⌜pk ≠ null⌝ $$ [Hk]
+       · iunfold kvRoC at Hk; icases Hk with ⟨%H, -⟩; ipureintro; exact H
+       try wp_auto
+       try simp only [decide_eq_false Hpkn, Bool.not_false]
+       try wp_auto
+       wp_apply (wp_KvSize pk _ false false) $$ [$Hpkg $Hk] as %k2 ⟨%Hk2, -⟩
+       · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+       wp_apply wp_SizeVarint
+       try wp_auto)
+  all_goals
+    have hul : uint.nat us.len = u.length := models_lab.pbcodec.uintOfSint _ _ Hul
+  all_goals wp_if_destruct
+  all_goals
+    first
+      | obtain ⟨M, hM⟩ := w64_name_lt Hif
+      | obtain ⟨M, hM⟩ := w64_name_nlt Hif
+    have key : putRespSize rc < 2 ^ 63 → sint.Z M = putRespSize rc := by
+      intro hsz
+      subst hM hrc
+      try clear Hif
+      simp only [putRespSize, optLenSize, Option.map] at hsz ⊢
+      try (have e1 : uint.nat k1 = hdrSize h := by
+             have := Hk1 (by omega)
+             word
+           rw [e1, models_lab.pbcodec.w64OfNat k1 _ e1])
+      try (have e2 : uint.nat k2 = kvSize k := by
+             have := Hk2 (Or.inl rfl) (by omega)
+             word
+           rw [e2, models_lab.pbcodec.w64OfNat k2 _ e2])
+      rw [models_lab.pbcodec.w64OfNat us.len u.length hul]
+      try generalize varintSize (hdrSize h) = A at hsz ⊢
+      try generalize varintSize (kvSize k) = B at hsz ⊢
+      try generalize hdrSize h = SH at hsz ⊢
+      try generalize kvSize k = SK at hsz ⊢
+      try rw [show (0 : w64) = W64 0 from rfl]
+      simp only [W64, ← BitVec.ofInt_add]
+      rw [← W64, models_lab.pbcodec.sintW64 _ (by omega) (by omega)]
+      omega
+    subst hrc
+    rw [← hM] at Hif ⊢
+    wp_apply (wp_StoreInt32 _ _)
+    iinv Hinv with >Hi Hclose
+    all_goals (try (show (_ : CoPset) ⊆ _; first | solve_ndisj | simp | trace_state))
+    icases Hi with ⟨%st', %sc', %o', Hst, Hsc, Ho⟩
+    iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
+    iintro Hclose2
+    inext
+    iexists sc'
+    iframe Hsc
+    iintro Hsc
+    imod Hclose2 with -
+    first
+      | imod pbCacheSt_store_lent etcdserverpb.PutResponse l _ γ sc' o' _ _
+          (fun hsz => cacheStore_of_sum M _ _ (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩)
+            (key hsz)) _ _ (putRespLent_cells l dqI dqR _)
+          $$ Ho [Hh] with ⟨HR, %o'', Ho⟩
+      | imod pbCacheSt_store_lent etcdserverpb.PutResponse l _ γ sc' o' _ _
+          (fun hsz => cacheStore_of_sum M _ _ (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩)
+            (key hsz)) _ _ (putRespLent_cells l dqI dqR _)
+          $$ Ho [] with ⟨HR, %o'', Ho⟩
+    · iunfold putRespLent
+      isplitr
+      · ipureintro; exact Hl
+      isplitl
+      · iexists _, _
+        iframe HH HP
+        simp only [optHdrLent, optKv]
+        isplitl
+        · first | iexact Hh | (ipureintro; first | assumption | rfl | trivial)
+        · first | iexact Hk | (ipureintro; first | assumption | rfl | trivial)
+      isplitr
+      · iexact Hpb
+      · ipureintro; exact Huf
+    imod Hclose $$ [Hst Hsc Ho] with -
+    · inext; iexists st', _, o''; iframe
+    imodintro
+    wp_auto
+    iapply HΦ
+    iframe HR
+    ipureintro; exact key
+
 end proof
 
 end EtcdGrove

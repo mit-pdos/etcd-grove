@@ -59,18 +59,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- Loading `ci` changes only `k`, and not `ciEff`. -/
-theorem stLoaded_facts (γ : ApplyNames) (st : ApplyState) :
-    (stLoaded γ st).pending = st.pending ∧ (stLoaded γ st).p = st.p ∧
-      (stLoaded γ st).eff = st.eff ∧ ciEff γ (stLoaded γ st).k = ciEff γ st.k := by
-  unfold stLoaded
-  split
-  · rename_i h
-    refine ⟨rfl, rfl, rfl, ?_⟩
-    unfold ciEff
-    rw [ite_eq_left h]
-    split <;> rfl
-  · exact ⟨rfl, rfl, rfl, rfl⟩
+-- The tactic macros come before the proofs: a `macro` command waits for every proof above it
+-- in the file (it compiles its expansion), so one placed between two proofs serializes them.
 
 set_option hygiene false in
 /-- A conf change, after `applyConfChange` (`xj` unchanged: no KV effect): the KV model's step,
@@ -139,6 +129,94 @@ local macro "cc_respond" : tactic => `(tactic| (
     wp_for_post
     iframe
   ))
+
+set_option hygiene false in
+/-- A conf change, after `applyConfChange` (`xj` unchanged: no KV effect): the KV model's step,
+the applied index (`setAppliedIndex`) and term (both conf-change branches: applied, or
+skipped by the consistent index). -/
+local macro "cc_kv_appliedOn" : tactic => `(tactic| (
+    (try wp_auto)
+    wp_apply hGI $$ [He] as -
+    · iframe He
+    imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait xj saj $$ Hkvi HKV with
+      ⟨HKV, #Hcert, -, -, %Hwf⟩
+    have Hlxj : xj.log.length < 2 ^ 63 := by obtain ⟨_, _, hw⟩ := Hwf; omega
+    have hcc0 : kvEntryOn γr.kv.c0 xj.chain (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) m =
+        (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) :=
+      kvEntryOn_cc _ _ _ m (by rw [h1]; decide)
+    imod kv_applied_step_on E γr (A ++ ms.take (sint.nat j)) m xj saj _
+      (by rw [hcc0]; exact Hlxj) $$ Hkvi Hka HlbJ with ⟨%Hpe, Hka⟩
+    ihave Hka : kvAppliedLOn γr.raft γr.kv (A ++ ms.take (sint.nat j) ++ [m])
+        (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) $$ [Hka]
+    · irevert Hka; rw [hcc0]; iintro Hka; iexact Hka
+    ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr (A ++ ms.take (sint.nat j)) m xj saj _ m.index hiA
+      Hpe.2.2.1 $$ Hka
+    imod applied_predepositM true s E γr aw m.index xj.log xj.log (by omega) (List.prefix_refl _)
+      $$ Hainv Hao Hlog HkL with Hpre
+    -- (E3u) the auth state at the log through `m.index` published, for the applied index
+    imod srvApplyKVOn_appliedPub s E ρ.wait xj saj γa hM γr _ m.index
+      (by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega) $$
+          HKV Hka
+      with ⟨HKV, Hka, #HpubI⟩
+    wp_apply (hSet1 s E γr aw m.index xj.log) $$ [Hpre] as ⟨Hao, -, #Hlog'⟩
+    · rw [hAuthOn]; iframe #; iframe Hpre
+    (try wp_auto)
+    wp_apply hGT $$ [He] as -
+    · iframe He
+    wp_apply hSet2 $$ [$(frameH `HatM)]
+    (try wp_auto)
+  ))
+
+set_option hygiene false in
+/-- A conf change's response (both conf-change branches, either value of the loop's
+`shouldStop`): `GetId`, the cluster's members, the `Trigger` of the wait (no waiter), the next
+iteration up to its witnesses. -/
+local macro "cc_respondOn" : tactic => `(tactic| (
+    (try wp_auto)
+    wp_apply (wp_ownCCV1_GetId hId cc_ptr DFrac.discard cm' (ccIdOf m.data)
+      (by rw [hIdEq, ccIdOf_of_decode Hdec])) $$ [Hcc] as Hcc
+    · iframe Hcc
+    (try wp_auto)
+    wp_apply (membership.RaftCluster.Members.spec_static hMem sv.cluster) $$ [] as %msl -
+    · iframe #
+    (try wp_auto)
+    wp_alloc rsp as Hrsp
+    (try wp_auto)
+    ihave #Hwok2 := Hwok
+    iunfold waitInvM at Hwok2
+    icases Hwok2 with ⟨⟨%RD0, Hwok2⟩, -⟩
+    iunfold isWait at Hwok2
+    icases Hwok2 with ⟨%wi, %hw, -, #Htrig, -⟩
+    simp only [hw]
+    (try wp_auto)
+    wp_apply Htrig
+    · iright; iright
+      iunfold waitTrig
+      iintro %Ψ HR
+      iexfalso
+      iapply HccfM $$ HR
+    (try wp_auto)
+    wp_apply hGI $$ [He] as -
+    · iframe He
+    wp_apply hGT $$ [He] as -
+    · iframe He
+    (try wp_auto)
+    wp_for_post
+    iframe
+  ))
+
+/-- Loading `ci` changes only `k`, and not `ciEff`. -/
+theorem stLoaded_facts (γ : ApplyNames) (st : ApplyState) :
+    (stLoaded γ st).pending = st.pending ∧ (stLoaded γ st).p = st.p ∧
+      (stLoaded γ st).eff = st.eff ∧ ciEff γ (stLoaded γ st).k = ciEff γ st.k := by
+  unfold stLoaded
+  split
+  · rename_i h
+    refine ⟨rfl, rfl, rfl, ?_⟩
+    unfold ciEff
+    rw [ite_eq_left h]
+    split <;> rfl
+  · exact ⟨rfl, rfl, rfl, rfl⟩
 
 
 set_option maxHeartbeats 1600000 in
@@ -270,7 +348,7 @@ theorem EtcdServer.apply.wp_proofOff
   iunfold srvFieldsAt at Hfl
   icases Hfl with ⟨#Hlg, #Hlgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hls, #Hlok, #Hfc, #Hals,
     #Hcl, #Hrc, #Hq, #Hlgmu, #Hmid, #Hlead, #Het, #Htm, #Hnot, #Halm⟩
-  obtain ⟨γB, Hobj, HROeq, -, dB, alB, stB, lpB, hkbB, hgbB, hHB⟩ := HEo.2.2.2
+  obtain ⟨γB, Hobj, HROeq, -, dB, alB, stB, lpB, hkbB, hgbB, hHB, hmbB⟩ := HEo.2.2.2
   subst hHB
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
@@ -756,7 +834,7 @@ theorem EtcdServer.apply.wp_proofOff
               simp only [hρr] at this ⊢
               exact this),
             (by rw [restLeasesWith_lookup_other _ _ _ _ (by decide)]; exact hmm.1),
-            (by rw [restLeasesWith_lookup_other _ _ _ _ (by decide)]; exact hmm.2)⟩))
+            (by rw [restLeasesWith_lookup_other _ _ _ _ (by decide)]; exact hmm.2), hmbB⟩))
           $$ [Hcc Hcs Hst Happ Hrtm Hbe HRS Hua Hdvp Hlr Hmr Hrt HplP HthT Hwt]
           as %removed %err ⟨%Hrem, Hlr, Hua, ⟨%cm', %cs', Hcc, %hIdEq, Hcs, Hcsv⟩, HRS, Hpost, Hdvq, Hmr,
             Hrt, HplP, HthT⟩
@@ -1152,81 +1230,6 @@ theorem EtcdServer.apply.wp_proofOff
     · rw [hp', hc', ← hmi, hidx, hjZ]; omega
     · rw [hc', ← hmi, hidx, hjZ]; omega
 
-set_option hygiene false in
-/-- A conf change, after `applyConfChange` (`xj` unchanged: no KV effect): the KV model's step,
-the applied index (`setAppliedIndex`) and term (both conf-change branches: applied, or
-skipped by the consistent index). -/
-local macro "cc_kv_appliedOn" : tactic => `(tactic| (
-    (try wp_auto)
-    wp_apply hGI $$ [He] as -
-    · iframe He
-    imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait xj saj $$ Hkvi HKV with
-      ⟨HKV, #Hcert, -, -, %Hwf⟩
-    have Hlxj : xj.log.length < 2 ^ 63 := by obtain ⟨_, _, hw⟩ := Hwf; omega
-    have hcc0 : kvEntryOn γr.kv.c0 xj.chain (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) m =
-        (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) :=
-      kvEntryOn_cc _ _ _ m (by rw [h1]; decide)
-    imod kv_applied_step_on E γr (A ++ ms.take (sint.nat j)) m xj saj _
-      (by rw [hcc0]; exact Hlxj) $$ Hkvi Hka HlbJ with ⟨%Hpe, Hka⟩
-    ihave Hka : kvAppliedLOn γr.raft γr.kv (A ++ ms.take (sint.nat j) ++ [m])
-        (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) $$ [Hka]
-    · irevert Hka; rw [hcc0]; iintro Hka; iexact Hka
-    ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr (A ++ ms.take (sint.nat j)) m xj saj _ m.index hiA
-      Hpe.2.2.1 $$ Hka
-    imod applied_predepositM true s E γr aw m.index xj.log xj.log (by omega) (List.prefix_refl _)
-      $$ Hainv Hao Hlog HkL with Hpre
-    -- (E3u) the auth state at the log through `m.index` published, for the applied index
-    imod srvApplyKVOn_appliedPub s E ρ.wait xj saj γa hM γr _ m.index
-      (by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega) $$
-          HKV Hka
-      with ⟨HKV, Hka, #HpubI⟩
-    wp_apply (hSet1 s E γr aw m.index xj.log) $$ [Hpre] as ⟨Hao, -, #Hlog'⟩
-    · rw [hAuthOn]; iframe #; iframe Hpre
-    (try wp_auto)
-    wp_apply hGT $$ [He] as -
-    · iframe He
-    wp_apply hSet2 $$ [$(frameH `HatM)]
-    (try wp_auto)
-  ))
-
-set_option hygiene false in
-/-- A conf change's response (both conf-change branches, either value of the loop's
-`shouldStop`): `GetId`, the cluster's members, the `Trigger` of the wait (no waiter), the next
-iteration up to its witnesses. -/
-local macro "cc_respondOn" : tactic => `(tactic| (
-    (try wp_auto)
-    wp_apply (wp_ownCCV1_GetId hId cc_ptr DFrac.discard cm' (ccIdOf m.data)
-      (by rw [hIdEq, ccIdOf_of_decode Hdec])) $$ [Hcc] as Hcc
-    · iframe Hcc
-    (try wp_auto)
-    wp_apply (membership.RaftCluster.Members.spec_static hMem sv.cluster) $$ [] as %msl -
-    · iframe #
-    (try wp_auto)
-    wp_alloc rsp as Hrsp
-    (try wp_auto)
-    ihave #Hwok2 := Hwok
-    iunfold waitInvM at Hwok2
-    icases Hwok2 with ⟨⟨%RD0, Hwok2⟩, -⟩
-    iunfold isWait at Hwok2
-    icases Hwok2 with ⟨%wi, %hw, -, #Htrig, -⟩
-    simp only [hw]
-    (try wp_auto)
-    wp_apply Htrig
-    · iright; iright
-      iunfold waitTrig
-      iintro %Ψ HR
-      iexfalso
-      iapply HccfM $$ HR
-    (try wp_auto)
-    wp_apply hGI $$ [He] as -
-    · iframe He
-    wp_apply hGT $$ [He] as -
-    · iframe He
-    (try wp_auto)
-    wp_for_post
-    iframe
-  ))
-
 set_option maxHeartbeats 1600000 in
 /-- **`apply.specAt` with auth on** (R2d'a swap batch 3, 2026-11-06: the restart form, until then
 `ApplyROn.lean`'s `wp_proofROn`; the first-start `wp_proofOn` deleted): over the replays' specs. -/
@@ -1322,7 +1325,7 @@ theorem EtcdServer.apply.wp_proofOn
   iunfold srvFieldsAtM at Hfl
   icases Hfl with ⟨#Hlg, #Hlgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hls, #Hlok, #Hfc, #Hals,
     #Hcl, #Hrc, #Hq, #Hlgmu, #Hmid, #Hlead, #Het, #Htm, #Hnot, #Halm⟩
-  obtain ⟨γB, Hobj, HROeq, -, dB, alB, stB, lpB, hkbB, hgbB, hHB⟩ := HEo.2.2.2
+  obtain ⟨γB, Hobj, HROeq, -, dB, alB, stB, lpB, hkbB, hgbB, hHB, hmbB⟩ := HEo.2.2.2
   subst hHB
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
@@ -1869,7 +1872,7 @@ theorem EtcdServer.apply.wp_proofOn
               simp only [hρr] at this ⊢
               exact this),
             (by rw [restLeasesWith_lookup_other _ _ _ _ (by decide)]; exact hmm.1),
-            (by rw [restLeasesWith_lookup_other _ _ _ _ (by decide)]; exact hmm.2)⟩))
+            (by rw [restLeasesWith_lookup_other _ _ _ _ (by decide)]; exact hmm.2), hmbB⟩))
           $$ [Hcc Hcs Hst Happ Hrtm Hbe HRS Hua Hdvp Hlr Hmr Hrt HplP HthT Hwt]
           as %removed %err ⟨%Hrem, Hlr, Hua, ⟨%cm', %cs', Hcc, %hIdEq, Hcs, Hcsv⟩, HRS, Hpost, Hdvq, Hmr,
             Hrt, HplP, HthT⟩

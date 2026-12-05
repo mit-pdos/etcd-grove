@@ -41,23 +41,23 @@ theorem keyReadSnapR_false (View : Qp → Bucket → IProp GF) (RT NC NC' : IPro
 
 /-- **The contract with the records from today's and the records' `ReadTx`** (a backend's
 `isKeyBackendG` at any no-compaction resource `NC'`, with its `ReadTx` at the records). -/
-theorem isKeyBackendGR_of_G (bi : GoInterfaceOk) (View : Qp → Bucket → IProp GF)
+theorem isKeyBackendGR_of_G {RO : IProp GF} (bi : GoInterfaceOk) (View : Qp → Bucket → IProp GF)
     (RT WT NC NC' : IProp GF) (r : CmpRecs) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF)
     (HF : val → IProp GF) (Req : IProp GF → IProp GF → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
     isKeyBackendG (GF := GF) (GoInterface.ok bi) View RT WT NC' PutOk Del W Wi Dep Cmp P HF Req
-        Rb Bt SR SRh MW HN ∗
+        Rb Bt SR SRh MW HN RO ∗
       □ (∀ (q : Qp) (m : Bucket),
         {{ View q m ∗ RT }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
         {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); View q m ∗
             ∃ L : IProp GF, L ∗ keyReadSnapR View RT NC r Del true rt m L }}) ⊢
     isKeyBackendGR (GoInterface.ok bi) View RT WT NC r PutOk Del W Wi Dep Cmp P HF Req Rb Bt SR
-      SRh MW HN := by
+      SRh MW HN RO := by
   iintro ⟨#H, #HR⟩
   iunfold isKeyBackendG at H
-  icases H with ⟨%bi', %hb, #HC, -, #HB, #HFC, #HS, #HSU, #HCmp⟩
+  icases H with ⟨%bi', %hb, #HC, -, #HB, #HFC, #HS, #HSU, #HWk, #HCmp⟩
   have hb' : bi' = bi := by injection hb with h; exact h.symm
   subst hb'
   iunfold isKeyBackendGR
@@ -65,7 +65,7 @@ theorem isKeyBackendGR_of_G (bi : GoInterfaceOk) (View : Qp → Bucket → IProp
   iexists bi'
   isplitr
   · ipureintro; rfl
-  iframe HC HR HB HFC HS HSU HCmp
+  iframe HC HR HB HFC HS HSU HWk HCmp
 
 /-- **The held read transaction at the records, of a snapshot** (`rt_lockedR` without the clean
 buffer: the records' meta clause, `rt_metaRecs`, does not need it). -/
@@ -178,6 +178,7 @@ theorem kbRecs_some (d : KBReal) (γb : GName) (r : CmpRecs) :
 compaction mode, `storeBackendTR`, its `restoreFixM` being the registration `storeDlReg`). -/
 theorem storeBackendTR_of_backendC [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
+    (hrFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
     (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG))
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
@@ -214,7 +215,7 @@ theorem storeBackendTR_of_backendC [package_sem : go_etcd_io.etcd.server.v3.stor
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be) s γ Pk r := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hsz, #Hreg, #Hfv⟩ %s %γ %hγ
-  ihave #HT := storeBackendT_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+  ihave #HT := storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi
     $$ [$Hpkg $Hsch $Hb $Hsz $Hreg $Hfv] %s %γ %hγ
   obtain ⟨-, hk, hi⟩ := hγ

@@ -135,7 +135,7 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
   rotate_left
   · iunfold apply.traceRes; iright; iexists te'; iexact Htrc
   iapply apply.kvPostF_backend
-  icases Hout with (⟨%Herr, ⟨%Hσ, Hw⟩, #Hresp, Hhdr, Hown⟩ | ⟨%Hnd, -⟩)
+  icases Hout with (⟨%Herr, ⟨%Hσ, Hw⟩, #Hresp, Hhdr, #Hrt, Hown⟩ | ⟨%Hnd, -⟩)
   · -- the delete committed
     subst Hσ
     simp only [txn.delPend, ↓reduceIte, srvApi.stAt] at *
@@ -146,7 +146,7 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
       exact ⟨hstep, fun _ _ _ => HFl⟩
     simp only [apply.deleteAnswerIs, apply.deleteOutcomeIs, apply.noSpaceErrIs, apply.Outcome.logAfter,
       Bool.false_eq_true, ↓reduceIte, apply.appliedHdr]
-    iframe Hres Hresp Hhdr
+    iframe Hres Hresp Hhdr Hrt
     isplitl []
     · ipureintro; exact ⟨Herr, h2, by unfold apply.delOk at hlen; omega⟩
     isplitl [Hw Hbk Hhk Htie Hown Hrdo Hrvk Hard HltL]

@@ -57,9 +57,10 @@ theorem apply.applierV3backend.Range.wp_proof
   wp_auto
   wp_apply hTODO
   obtain ⟨hr, hk, hlen, hsort⟩ := Hrq
+  iapply wp_fupd
   wp_apply (hRange todoCtxVal mvcc.neverCd true opts.Logger' opts.KV' E.γ r o true none false _)
       $$ [$Hkv $Hmr $Hr $Hau]
-    as %resp %trace %err ⟨Hmr, %Htr, ⟨%te', Htrc⟩, -, %σ, ⟨%Hσ, Hw⟩, %Hreach, Hout, -, %Hnd⟩
+    as %resp %trace %err ⟨Hmr, %Htr, ⟨%te', Htrc⟩, -, %σ, ⟨%Hσ, Hw⟩, %Hreach, Hout, Hhdr, #Hrt, %Hnd⟩
   · isplitr
     · iapply mvcc.txnCtx_todo
     isplitr
@@ -79,6 +80,10 @@ theorem apply.applierV3backend.Range.wp_proof
   have hcr : (srvApi.stAt log c).crev = c := rfl
   have hlg : (srvApi.stAt log c).log = log := rfl
   rw [hrev, hcr, hlg] at *
+  -- the reply frozen (#81 R-W D5', F1): nobody fills the header of the apply thread's range
+  imod txn.rangeRespFz_intro resp err $$ [Hhdr Hrt] with #Hfz
+  · iframe Hhdr Hrt
+  imodintro
   iapply HΦ
   iunfold apply.applyTok
   iframe Hmr
@@ -94,7 +99,8 @@ theorem apply.applierV3backend.Range.wp_proof
   simp only [apply.rangeOutcomeIs, apply.Outcome.logAfter]
   iframe Hres
   isplitl [Hout]
-  · iexists c; iframe Hout; ipureintro
+  · iframe Hfz
+    iexists c; iframe Hout; ipureintro
     have := Hnd rfl
     simp only [srvApi.stAt, mvcc.api.MvccState.rev] at this
     rwa [show ((log.length - 1 : Nat) : Int) = (log.length : Int) - 1 by omega] at this

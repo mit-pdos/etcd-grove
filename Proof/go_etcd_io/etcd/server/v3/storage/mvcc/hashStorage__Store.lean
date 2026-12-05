@@ -53,7 +53,7 @@ theorem mvcc.hashStorage.Store.wp_proof
   intro hp h
   wp_start as #Hok
   iunfold mvcc.hashStorageOk at Hok
-  icases Hok with ⟨%lg, #Hlg, #Hzap, #Hg⟩
+  icases Hok with ⟨%lg, #Hlg, #Hzap, #Hg, -⟩
   wp_apply wp_with_defer as %defer defer
   wp_apply hUint32 as %f1 -
   (try wp_auto)

@@ -157,6 +157,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newLogUnaryIn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newStreamInterceptor
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newUnaryInterceptor
 public import Proof.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.NewServerHandler
+public import Proof.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.WithPropagators
+public import Proof.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.WithTracerProvider
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
 public import Proof.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.NewServerMetrics
@@ -224,7 +226,7 @@ namespace v3rpc
 open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3 _root_.Perennial.go_etcd_io.etcd.pkg.v3
 
 section links
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -447,7 +449,7 @@ end links
 /-! The specs stated at `HeapGS HasLC.hasLC GF`: those using channels, `sync.Once` or
 `context` (Perennial states them there: their invariants need later credits). -/
 section links_hasLC
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -537,7 +539,7 @@ theorem wp_membersToProtoMembers :
     EtcdGrove.v3rpc.membersToProtoMembers.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.membersToProtoMembers.wp_proof
 
-theorem ClusterServer.wp_MemberAdd :
+theorem ClusterServer.wp_MemberAdd [HasExt reflectExt] :
     EtcdGrove.v3rpc.ClusterServer.MemberAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberAdd.wp_proof EtcdServer.wp_AddMember types.wp_NewURLs ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
@@ -545,7 +547,7 @@ theorem ClusterServer.wp_MemberList :
     EtcdGrove.v3rpc.ClusterServer.MemberList.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberList.wp_proof EtcdServer.wp_MemberList ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
-theorem ClusterServer.wp_MemberPromote :
+theorem ClusterServer.wp_MemberPromote [HasExt reflectExt] :
     EtcdGrove.v3rpc.ClusterServer.MemberPromote.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberPromote.wp_proof EtcdServer.wp_PromoteMember ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
@@ -553,7 +555,7 @@ theorem ClusterServer.wp_MemberRemove :
     EtcdGrove.v3rpc.ClusterServer.MemberRemove.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberRemove.wp_proof EtcdServer.wp_RemoveMember ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
-theorem ClusterServer.wp_MemberUpdate :
+theorem ClusterServer.wp_MemberUpdate [HasExt reflectExt] :
     EtcdGrove.v3rpc.ClusterServer.MemberUpdate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberUpdate.wp_proof EtcdServer.wp_UpdateMember ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
@@ -980,6 +982,14 @@ theorem storage.wp_NewBackendQuota :
 theorem wp_newBackendQuota :
     EtcdGrove.v3rpc.newBackendQuota.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.newBackendQuota.wp_proof EtcdServer.wp_Logger EtcdServer.wp_Backend storage.wp_NewBackendQuota
+
+theorem otelgrpc.wp_WithPropagators :
+    EtcdGrove.otelgrpc.WithPropagators.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.otelgrpc.WithPropagators.wp_proof
+
+theorem otelgrpc.wp_WithTracerProvider :
+    EtcdGrove.otelgrpc.WithTracerProvider.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.otelgrpc.WithTracerProvider.wp_proof
 
 theorem quotaAlarmer.wp_check :
     EtcdGrove.v3rpc.quotaAlarmer.check.spec (GF := GF) (hG := hG) :=

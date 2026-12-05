@@ -101,7 +101,7 @@ abbrev EtcdServer.applyAll.specBatch : Prop :=
       notifyRcv γnc ∗ es ↦*□ ents ∗ entriesAt ents ms ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epConfState ep cs ∗ epCsAt ρ.raft (ghostOf rp A) cs ∗
       srvSnapState s ep mst γs ai (W64 0) ∗ applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗
-      srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReaderAt s E.γbe ∗ srvApplyKVC C s E ρ.wait x sa ∗ srvAppliedOwn γr g ∗
+      srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvApplyKVC C s E ρ.wait x sa ∗ srvAppliedOwn γr g ∗
       appliedLogAt γr g x.log ∗ batchCommittedIdx γr ms ∗ srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗
       kvAppliedM C.isOn γr.raft γr.kv (ghostOf rp A) x sa ∗ srvRestRM C.isOn E γr rp A ∗
       kvBatchR γr (ciEff γ st.k) ai rp A (unapplied ai ms) ∗
@@ -140,7 +140,7 @@ abbrev EtcdServer.applyAll.specBatch : Prop :=
         epAppliedIAddr ep ↦ ai' ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs' ∗
         epCsAt ρ.raft (ghostOf rp (A ++ unapplied ai ms)) cs' ∗
         srvSnapState s ep mst γs ai' (W64 0) ∗ applyThread γ' st' ∗ acTok C (ciEff γ' st'.k) ∗ applyBackend γ' ci b' ∗ ciApplying ci a' t' ∗
-        srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E'.γ 1 ∗ srvBemuReaderAt s E.γbe ∗ srvAppliedOwn γr g' ∗ appliedAtLeast γr g' ∗
+        srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E'.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvAppliedOwn γr g' ∗ appliedAtLeast γr g' ∗
         srvWTTaken γp.cnt (w + (unapplied ai ms).length) ∗
         (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVC C s E' ρ.wait x' sa' ∗
           ⌜entriesStep (ciEff γ st.k) (unapplied ai ms) x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
@@ -193,9 +193,9 @@ applied index split, as inside a restart window: Go's `ai` (`ep.appliedi`, `srvS
 the ghost index `g` (`srvAppliedOwn`, `appliedLogAt`, the ghost log `A` with `uint.Z g = |A|`; since
 restart S6's CP2 route (C), 2026-11-13, also `srvSnapOwn`'s removal counter, at most `g + 1`), the snapshot strictly above `g` (A8, derived since S1:
 `rnRestartOk_winAbove`), the consistent index at most `g`, and the rest buckets at an image `r0`
-whose members have the model's ids (`srvRestRp`;
-inside the window the replay's, `restReplay_memKeys`). The post is unchanged: past the snapshot
-every index is its. At `g = ai`, `r0` the model of `A` (`hids` by `rfl`, `srvRestRp_model`) it is
+whose members have the model's ids and peer URLs (`srvRestRp`;
+inside the window the replay's, `restReplay_memPeers`; B6′, 2026-12-04: until then the ids only). The post is unchanged: past the snapshot
+every index is its. At `g = ai`, `r0` the model of `A` (the members' premise by `rfl`, `srvRestRp_model`) it is
 the statement before the swap (a first start's). -/
 abbrev EtcdServer.applyAll.specSnapM : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
@@ -220,9 +220,11 @@ abbrev EtcdServer.applyAll.specSnapM : Prop :=
   (γr.raft.raft.boot.length : Int) ≤ uint.Z sv.Metadata'.Index' →
   -- the applied log `A` through `ai`, the consistent index at most the applied one
   uint.Z g = A.length → uint.Z (ciEff γ st.k) ≤ uint.Z g →
-  -- (R2d'a task 4) the image's members have the model's ids (`restReplay_memKeys`)
-  (∀ k, (r0.mem !! k).isSome =
-    ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).isSome) →
+  -- (R2d'a task 4) the image's members have the model's ids (`restReplay_memKeys`); (B6′, 2026-12-04,
+  -- coordinator-E #50 7402647883) and their peer URLs (`restReplay_memPeers`), which `applySnapshot`
+  -- passes to `RaftCluster.Recover.spec`
+  (∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
+    ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs) →
   -- a fresh cluster's start (`snapRecv_image`'s), in either compaction mode (review R1's F7: a
   -- mode-on committed log has no compaction, `plainLogOn`, so its records are at `-1` in both)
   γr.raft = ⟨γr.raft.raft, [], W64 0⟩ → γr.kv.c0 = W64 0 →
@@ -259,7 +261,7 @@ abbrev EtcdServer.applyAll.specSnapM : Prop :=
       -- the apply thread's resources, as `spec`'s
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epConfState ep cs ∗
       srvSnapState s ep mst γs ai (W64 0) ∗ applyThread γ st ∗ applyBackend γ ci b ∗
-      ciApplying ci a t ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReaderAt s E.γbe ∗
+      ciApplying ci a t ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗
       srvApplyKVM E.authOn s E ρ.wait x sa ∗ srvAppliedOwn γr g ∗ appliedLogAt γr g x.log ∗
       srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗ kvAppliedM E.authOn γr.raft γr.kv A x sa ∗ srvRestRpM E.authOn E γr A r0 ∗
       srvApRes s γr A ∗ (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗
@@ -294,7 +296,7 @@ abbrev EtcdServer.applyAll.specSnapM : Prop :=
         epConfState ep cs' ∗ epCsAt ρ.raft A' cs' ∗
         srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) ∗ applyThread γ' st' ∗
         applyBackend γ' ci b' ∗ ciApplying ci a t ∗
-        srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E'.γ 1 ∗ srvBemuReaderAt s E.γbe ∗
+        srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E'.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗
         srvAppliedOwn γr sv.Metadata'.Index' ∗ appliedAtLeast γr sv.Metadata'.Index' ∗
         srvWTTaken γp.cnt w ∗
         (∃ x' : apply.ApplyKV, srvApplyKVM E.authOn s E' ρ.wait x' (kvAuth γr.kv A') ∗

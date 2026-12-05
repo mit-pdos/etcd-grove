@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `authUserChangePasswordRespFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `authUserChangePasswordRespDecodeC_enc`, the decoded size bound `authUserChangePasswordRespDecodeC_size`
-(`PbAuthUserChangePasswordResponseWire.lean`). Closed in `PbAuthUserChangePasswordResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbAuthUserChangePasswordResponseWire.lean`). Closed in `PbAuthUserChangePasswordResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -216,8 +216,8 @@ theorem pbAuthUserChangePasswordRespC_ownedOk
     pbAuthUserChangePasswordRespO_ownCFresh, pbAuthUserChangePasswordRespO_anyC, pbEncC_pbAuthUserChangePasswordRespC]
   try dsimp only [pbAuthUserChangePasswordRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthUserChangePasswordRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthUserChangePasswordRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthUserChangePasswordResponse) : IProp GF) ⊢ authUserChangePasswordRespAny l

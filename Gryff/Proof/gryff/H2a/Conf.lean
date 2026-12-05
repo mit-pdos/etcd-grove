@@ -74,10 +74,6 @@ theorem updE_idem (o : Option w32) (x : w32) : updE (some (updE o x)) x = updE o
 def imAt (o : Option w32) (x : w32) (j : Nat) (op : w8) : Option w32 :=
   if op ∈ opsAll.take j then some (updE o x) else if op ∈ opsAll then o else none
 
-theorem imAt_zero (o : Option w32) (x : w32) (op : w8) :
-    imAt o x 0 op = if op ∈ opsAll then o else none := by
-  simp [imAt]
-
 theorem imAt_at (o : Option w32) (x : w32) (j : Nat) (op : w8) (hj : opsAll[j]? = some op) :
     imAt o x j op = o := by
   rcases j with _ | _ | _ | j <;> simp [opsAll] at hj <;> subst hj <;>

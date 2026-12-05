@@ -92,8 +92,8 @@ def PutgetBoot : Prop :=
     (_Hbg : etcdstart.BootGo1 name peer client id ctxs boot) (_Hfips : crypto.fips140.GodebugFips140Off)
     (σm σc : state) (_Hm : MemberFiles σm) (_Hc : ClientFiles σc)
     (_Hlp : peer.length + 1 < 2 ^ 63) (_Hlc : client.length + 1 < 2 ^ 63)
-    (_HEnv : σm.env go!"ETCD_VERIFY" = go!"")
-    (_Hbinlog : ∀ σ ∈ [σm, σc], σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""),
+    (_HEnv : (extLocal Fs.fsExt σm.world).env go!"ETCD_VERIFY" = go!"")
+    (_Hbinlog : ∀ σ ∈ [σm, σc], (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!""),
     ∀ [GooseGlobalGS .hasLC putgetGF], receiptBound putgetGF ≤ putgetSteps →
       ⊢ ([∗list] a ∈ startAddrs peer client, Net.addrUnset a) ={⊤}=∗
         ∃ Ps : Nat → IProp putgetGF,
@@ -186,11 +186,11 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
       go!"k" go!"v") $$ Hetcd with ⟨%γf, #Hinv⟩
   imod (putget_addr peer client
       (etcd_dist.ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
-        fun _ => γa⟩) id)
+        fun _ => γa, 0⟩) id)
     $$ Hreg Hs with #Ha'
   imodintro
   iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
-        fun _ => γa⟩
+        fun _ => γa, 0⟩
   iunfold memberShareIf
   iunfold clientShareIf
   isplitl [Hsl Hl Ha]
@@ -213,7 +213,7 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
     · ipureintro; rfl
     iexists γf
     rw [show (etcd_dist.ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
-        fun _ => γa⟩).kv = γk
+        fun _ => γa, 0⟩).kv = γk
       from rfl]
     iexact Hinv
 

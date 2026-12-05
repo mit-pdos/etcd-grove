@@ -33,6 +33,202 @@ variable [bvi : go.BasicIntoValInj]
 set_option goose.wp.extras true
 
 
+-- The tactic macros come before the proofs: a `macro` command waits for every proof above it
+-- in the file (it compiles its expansion), so one placed between two proofs serializes them.
+
+set_option hygiene false in
+/-- The last step of a struct encoder's proof: its bytes are `Wire.lean`'s. -/
+macro "enc_close" : tactic => `(tactic| (
+  iapply HΦ
+  isimp only [strct, fld, fStr, fU64, fU8, fStrs, fBool, encBool, List.flatten_cons, List.flatten_nil,
+    List.append_assoc, List.cons_append, List.nil_append, List.singleton_append, List.append_nil,
+    _root_.decide_true, _root_.decide_false, ne_eq, not_true_eq_false, not_false_eq_true, ite_true, ite_false,
+    Bool.false_eq_true, ↓reduceIte, *]
+  (try isimp only [List.append_assoc, List.cons_append, List.nil_append, List.singleton_append] at Hb)
+  iframe))
+
+set_option hygiene false in
+/-- A decoding failure: `rpcErrDecode()`, with `Hd` (the data back) and `HΨ0 : Ψ false`. -/
+macro "dec_fail" : tactic => `(tactic| (
+  wp_apply wp_rpcErrDecode
+  iintro %e #He
+  wp_auto
+  ihave %Hne := decErr_ne_nil e $$ He
+  iapply HΦ $$ %e %false Hd %(Iff.intro (fun h => absurd h Hne) nofun) HΨ0
+  simp only [Bool.false_eq_true, ite_false]
+  iexact He))
+
+set_option hygiene false in
+/-- One field of a struct decoder: the state is `Hr : R ↦*{dq} cur`, `Hback` (back to `b`),
+`hlR` (`R`'s length); `L` decodes the field into `F` (pure decoder `D`); `ft` closes a failure
+(with `Hb : b ↦*{dq} bs`). -/
+macro "fld_step " L:term:max D:term:max F:ident " fail " ft:tacticSeq : tactic => `(tactic| (
+  rcases cur with _ | ⟨c, cur⟩
+  · rw [decide_eq_true (show sint.Z R.len < sint.Z (W64 1) by
+      rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_nil] at hlR; omega)]
+    wp_auto
+    ihave Hb := Hback $$ Hr
+    ($ft)
+  rw [decide_eq_false (show ¬ sint.Z R.len < sint.Z (W64 1) by
+    rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_cons] at hlR; omega)]
+  wp_auto
+  rw [if_pos]
+  case hc => rw [show sint.Z (W64 0) = 0 from rfl]; simp only [List.length_cons] at hlR; omega
+  wp_apply wp_load_slice_index R _ _ dq _ (by decide) $$ [Hr] with Hr
+  · iframe; ipureintro; rfl
+  by_cases h1 : 1 < uint.Z c
+  · rw [decide_eq_true (show uint.Z (W8 1) < uint.Z c from h1)]
+    wp_auto
+    ihave Hb := Hback $$ Hr
+    ($ft)
+  rw [decide_eq_false (show ¬ uint.Z (W8 1) < uint.Z c from h1)]
+  wp_auto
+  rw [if_pos]
+  case hc => rw [show sint.Z (W64 0) = 0 from rfl]; simp only [List.length_cons] at hlR; omega
+  wp_apply wp_load_slice_index R _ _ dq _ (by decide) $$ [Hr] with Hr
+  · iframe; ipureintro; rfl
+  by_cases h2 : c = W8 1
+  subst h2
+  simp only [_root_.decide_true]
+  wp_auto
+  rw [if_pos]
+  case hc => rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_cons] at hlR; omega
+  icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlR1, Hr, HbackT⟩
+  rw [HR1]
+  wp_auto
+  wp_apply ($L R1 cur dq _ _) $$ Hr $F:ident
+  iintro %R %okd Hd2
+  rcases hd : $D cur with _ | ⟨v, cur⟩
+  · simp only [hd]
+    icases Hd2 with ⟨%Hok, $F:ident, Hr⟩
+    subst Hok
+    wp_auto
+    ihave Hb := Hback $$ [HbackT Hr]
+    · iapply HbackT $$ Hr
+    ($ft)
+  simp only [hd]
+  icases Hd2 with ⟨%Hok, $F:ident, Hr, Hback2⟩
+  subst Hok
+  wp_auto
+  ihave %hlR := ownSlice_lenZ _ _ _ $$ Hr
+  ihave HbackT := wand_trans _ _ _ $$ Hback2 HbackT
+  ihave Hback := wand_trans _ _ _ $$ HbackT Hback
+  rotate_left
+  simp only [h2, decide_false]
+  wp_auto
+  rw [if_pos]
+  case hc => rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_cons] at hlR; omega
+  icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R, %HR1, %hlR, Hr, HbackT⟩
+  rw [HR1]
+  wp_auto
+  ihave Hback := wand_trans _ _ _ $$ HbackT Hback))
+
+set_option hygiene false in
+/-- Close a struct decoder's proof: the pure decoder `D` computed, the struct put back together. -/
+macro "struct_close " D:ident : tactic => `(tactic| (
+  iapply HΦ
+  simp only [$D:ident, decHdr, decFld, decFldO, Option.map, ↓reduceIte, *]
+  iframe
+  (try first | iexists _, _, _, _, _ | iexists _, _, _ | iexists _, _ | iexists _)
+  iapply typedPointsto_combine _ _ _ Hnn
+  simp only [TypedPointsto.typedPointstoDef]
+  iframe))
+
+set_option hygiene false in
+/-- A struct decoder's header byte, after `iStructNamed`: leaves `Hr : R ↦*{dq} cur`, `Hback`,
+`hlR`. -/
+macro "hdr_step " D:ident : tactic => `(tactic| (
+  ihave %Hl := ownSlice_len _ _ _ $$ Hb
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+  wp_func_call
+  wp_call
+  wp_auto
+  rcases bs with _ | ⟨c, rest⟩
+  · rw [decide_eq_true (show sint.Z b.len < sint.Z (W64 1) by simp at Hl; word)]
+    wp_auto
+    struct_close $D:ident
+  have hlen : sint.Z b.len = rest.length + 1 := by
+    have := Hl.1; simp only [List.length_cons] at this
+    have h2 : ((sint.Z b.len).toNat : Int) = sint.Z b.len := Int.toNat_of_nonneg Hl.2
+    rw [show sint.nat b.len = (sint.Z b.len).toNat from rfl] at this; omega
+  rw [decide_eq_false (show ¬ sint.Z b.len < sint.Z (W64 1) by
+    rw [show sint.Z (W64 1) = 1 from rfl]; omega)]
+  wp_auto
+  rw [if_pos (show 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z b.len by
+    rw [show sint.Z (W64 0) = 0 from rfl]; omega)]
+  wp_apply wp_load_slice_index b _ _ dq _ (by decide) $$ [Hb] with Hb
+  · iframe; ipureintro; rfl
+  by_cases hc : c = W8 1
+  rotate_left
+  · simp only [hc, decide_false, Bool.not_false]
+    wp_auto
+    struct_close $D:ident
+  subst hc
+  simp only [_root_.decide_true, Bool.not_true]
+  wp_auto
+  rw [if_pos (show 0 ≤ sint.Z (W64 1) ∧ sint.Z (W64 1) ≤ sint.Z b.len ∧ sint.Z b.len ≤ sint.Z b.cap by
+    rw [show sint.Z (W64 1) = 1 from rfl]; omega)]
+  icases ownSlice_tail b dq _ _ $$ Hb with ⟨%R, %HR, %hlR, Hr, Hback⟩
+  rw [HR]
+  wp_auto
+  generalize hcur : rest = cur at *
+  clear hcur))
+
+set_option hygiene false in
+macro "pa_close" : tactic => `(tactic| (
+  iapply HΦ
+  simp only [decPA, decHdr, decFld, ↓reduceIte, *]
+  iframe
+  first
+  | (iapply typedPointsto_combine _ _ _ Hnn
+     simp only [TypedPointsto.typedPointstoDef]
+     iframe; done)
+  | (iexists _
+     iapply typedPointsto_combine _ _ _ Hnn
+     simp only [TypedPointsto.typedPointstoDef]
+     iframe; done)
+))
+
+set_option hygiene false in
+macro "rr_close" : tactic => `(tactic| (
+  iapply HΦ
+  simp only [decRR, decHdr, decFld, decFldO, Option.map, ↓reduceIte, *]
+  iframe
+  first
+  | (icases NodeList with ⟨%sl, NodeList, Hsl⟩
+     iexists sl
+     iframe Hsl
+     iapply typedPointsto_combine _ _ _ Hnn
+     simp only [TypedPointsto.typedPointstoDef]
+     iframe; done)
+  | (iapply typedPointsto_combine _ _ _ Hnn
+     simp only [TypedPointsto.typedPointstoDef]
+     iframe; done)
+  | (icases NodeList with ⟨%sl, NodeList, -⟩
+     iexists _, _, _
+     iapply typedPointsto_combine _ _ _ Hnn
+     simp only [TypedPointsto.typedPointstoDef]
+     iframe; done)
+  | (icases NodeList with ⟨%sl, NodeList⟩
+     iexists _, _, _
+     iapply typedPointsto_combine _ _ _ Hnn
+     simp only [TypedPointsto.typedPointstoDef]
+     iframe; done)
+  | (iexists _, _, _
+     iapply typedPointsto_combine _ _ _ Hnn
+     simp only [TypedPointsto.typedPointstoDef]
+     iframe; done)))
+
+set_option hygiene false in
+/-- The end of a top-level decoding: the data back, nothing left, `nil`. -/
+macro "dec_done" : tactic => `(tactic| (
+  ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
+  wp_auto
+  ihave Hd := Hback $$ [Hback2 Hr2]
+  · iapply Hback2 $$ Hr2
+  rw [show r2.len = W64 0 by simp at Hl2; word]
+  wp_auto))
+
 /-- `rpcPutU64(b, x)`: `b` with `x`'s 8 bytes (little-endian) appended. -/
 theorem wp_rpcPutU64 (b : GoSlice) (bs : List w8) (x : w64) :
     {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
@@ -211,17 +407,6 @@ theorem wp_rpcEnc_t11 (sl : GoSlice) (dq : DFrac) (x : List GoString) :
         rw [hn, List.take_length]]
     iexact Hb
 
-
-set_option hygiene false in
-/-- The last step of a struct encoder's proof: its bytes are `Wire.lean`'s. -/
-macro "enc_close" : tactic => `(tactic| (
-  iapply HΦ
-  isimp only [strct, fld, fStr, fU64, fU8, fStrs, fBool, encBool, List.flatten_cons, List.flatten_nil,
-    List.append_assoc, List.cons_append, List.nil_append, List.singleton_append, List.append_nil,
-    _root_.decide_true, _root_.decide_false, ne_eq, not_true_eq_false, not_false_eq_true, ite_true, ite_false,
-    Bool.false_eq_true, ↓reduceIte, *]
-  (try isimp only [List.append_assoc, List.cons_append, List.nil_append, List.singleton_append] at Hb)
-  iframe))
 
 theorem wp_rpcEnc_t15 (addr : GoString) (port : w64) :
     encFn (GF := GF) examples.gryffnet.rpcEnc_t15 #(src.masterproto.RegisterArgs.mk addr port)
@@ -1017,17 +1202,6 @@ theorem decErr_ne_nil (e : GoInterface) : net.rpc.decErr (GF := GF) e ⊢ ⌜e �
   rw [Hp.1]
   nofun
 
-set_option hygiene false in
-/-- A decoding failure: `rpcErrDecode()`, with `Hd` (the data back) and `HΨ0 : Ψ false`. -/
-macro "dec_fail" : tactic => `(tactic| (
-  wp_apply wp_rpcErrDecode
-  iintro %e #He
-  wp_auto
-  ihave %Hne := decErr_ne_nil e $$ He
-  iapply HΦ $$ %e %false Hd %(Iff.intro (fun h => absurd h Hne) nofun) HΨ0
-  simp only [Bool.false_eq_true, ite_false]
-  iexact He))
-
 theorem ownSlice_lenZ (r : GoSlice) (dq : DFrac) (vs : List w8) :
     (r ↦*{dq} vs : IProp GF) ⊢ ⌜sint.Z r.len = vs.length ∧ sint.Z r.len ≤ sint.Z r.cap⌝ := by
   iintro Hr
@@ -1443,122 +1617,6 @@ def decFldO {α : Type} (d : List w8 → Option (α × List w8)) (bs : List w8) 
   | c :: r => if 1 < uint.Z c then none else if c = W8 1 then (d r).map (fun x => (some x.1, x.2))
     else some (none, r)
 
-set_option hygiene false in
-/-- One field of a struct decoder: the state is `Hr : R ↦*{dq} cur`, `Hback` (back to `b`),
-`hlR` (`R`'s length); `L` decodes the field into `F` (pure decoder `D`); `ft` closes a failure
-(with `Hb : b ↦*{dq} bs`). -/
-macro "fld_step " L:term:max D:term:max F:ident " fail " ft:tacticSeq : tactic => `(tactic| (
-  rcases cur with _ | ⟨c, cur⟩
-  · rw [decide_eq_true (show sint.Z R.len < sint.Z (W64 1) by
-      rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_nil] at hlR; omega)]
-    wp_auto
-    ihave Hb := Hback $$ Hr
-    ($ft)
-  rw [decide_eq_false (show ¬ sint.Z R.len < sint.Z (W64 1) by
-    rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_cons] at hlR; omega)]
-  wp_auto
-  rw [if_pos]
-  case hc => rw [show sint.Z (W64 0) = 0 from rfl]; simp only [List.length_cons] at hlR; omega
-  wp_apply wp_load_slice_index R _ _ dq _ (by decide) $$ [Hr] with Hr
-  · iframe; ipureintro; rfl
-  by_cases h1 : 1 < uint.Z c
-  · rw [decide_eq_true (show uint.Z (W8 1) < uint.Z c from h1)]
-    wp_auto
-    ihave Hb := Hback $$ Hr
-    ($ft)
-  rw [decide_eq_false (show ¬ uint.Z (W8 1) < uint.Z c from h1)]
-  wp_auto
-  rw [if_pos]
-  case hc => rw [show sint.Z (W64 0) = 0 from rfl]; simp only [List.length_cons] at hlR; omega
-  wp_apply wp_load_slice_index R _ _ dq _ (by decide) $$ [Hr] with Hr
-  · iframe; ipureintro; rfl
-  by_cases h2 : c = W8 1
-  subst h2
-  simp only [_root_.decide_true]
-  wp_auto
-  rw [if_pos]
-  case hc => rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_cons] at hlR; omega
-  icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlR1, Hr, HbackT⟩
-  rw [HR1]
-  wp_auto
-  wp_apply ($L R1 cur dq _ _) $$ Hr $F:ident
-  iintro %R %okd Hd2
-  rcases hd : $D cur with _ | ⟨v, cur⟩
-  · simp only [hd]
-    icases Hd2 with ⟨%Hok, $F:ident, Hr⟩
-    subst Hok
-    wp_auto
-    ihave Hb := Hback $$ [HbackT Hr]
-    · iapply HbackT $$ Hr
-    ($ft)
-  simp only [hd]
-  icases Hd2 with ⟨%Hok, $F:ident, Hr, Hback2⟩
-  subst Hok
-  wp_auto
-  ihave %hlR := ownSlice_lenZ _ _ _ $$ Hr
-  ihave HbackT := wand_trans _ _ _ $$ Hback2 HbackT
-  ihave Hback := wand_trans _ _ _ $$ HbackT Hback
-  rotate_left
-  simp only [h2, decide_false]
-  wp_auto
-  rw [if_pos]
-  case hc => rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_cons] at hlR; omega
-  icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R, %HR1, %hlR, Hr, HbackT⟩
-  rw [HR1]
-  wp_auto
-  ihave Hback := wand_trans _ _ _ $$ HbackT Hback))
-
-set_option hygiene false in
-/-- Close a struct decoder's proof: the pure decoder `D` computed, the struct put back together. -/
-macro "struct_close " D:ident : tactic => `(tactic| (
-  iapply HΦ
-  simp only [$D:ident, decHdr, decFld, decFldO, Option.map, ↓reduceIte, *]
-  iframe
-  (try first | iexists _, _, _, _, _ | iexists _, _, _ | iexists _, _ | iexists _)
-  iapply typedPointsto_combine _ _ _ Hnn
-  simp only [TypedPointsto.typedPointstoDef]
-  iframe))
-
-set_option hygiene false in
-/-- A struct decoder's header byte, after `iStructNamed`: leaves `Hr : R ↦*{dq} cur`, `Hback`,
-`hlR`. -/
-macro "hdr_step " D:ident : tactic => `(tactic| (
-  ihave %Hl := ownSlice_len _ _ _ $$ Hb
-  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
-  wp_func_call
-  wp_call
-  wp_auto
-  rcases bs with _ | ⟨c, rest⟩
-  · rw [decide_eq_true (show sint.Z b.len < sint.Z (W64 1) by simp at Hl; word)]
-    wp_auto
-    struct_close $D:ident
-  have hlen : sint.Z b.len = rest.length + 1 := by
-    have := Hl.1; simp only [List.length_cons] at this
-    have h2 : ((sint.Z b.len).toNat : Int) = sint.Z b.len := Int.toNat_of_nonneg Hl.2
-    rw [show sint.nat b.len = (sint.Z b.len).toNat from rfl] at this; omega
-  rw [decide_eq_false (show ¬ sint.Z b.len < sint.Z (W64 1) by
-    rw [show sint.Z (W64 1) = 1 from rfl]; omega)]
-  wp_auto
-  rw [if_pos (show 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z b.len by
-    rw [show sint.Z (W64 0) = 0 from rfl]; omega)]
-  wp_apply wp_load_slice_index b _ _ dq _ (by decide) $$ [Hb] with Hb
-  · iframe; ipureintro; rfl
-  by_cases hc : c = W8 1
-  rotate_left
-  · simp only [hc, decide_false, Bool.not_false]
-    wp_auto
-    struct_close $D:ident
-  subst hc
-  simp only [_root_.decide_true, Bool.not_true]
-  wp_auto
-  rw [if_pos (show 0 ≤ sint.Z (W64 1) ∧ sint.Z (W64 1) ≤ sint.Z b.len ∧ sint.Z b.len ≤ sint.Z b.cap by
-    rw [show sint.Z (W64 1) = 1 from rfl]; omega)]
-  icases ownSlice_tail b dq _ _ $$ Hb with ⟨%R, %HR, %hlR, Hr, Hback⟩
-  rw [HR]
-  wp_auto
-  generalize hcur : rest = cur at *
-  clear hcur))
-
 
 /-- The pure `rpcDec_t15` (`RegisterArgs`), into `{a0, p0}`. -/
 def decRA (a0 : GoString) (p0 : w64) (bs : List w8) : Option ((GoString × w64) × List w8) :=
@@ -1600,21 +1658,6 @@ def decPA (a0 : w8) (bs : List w8) : Option (w8 × List w8) :=
     | none => none
     | some (a, r) => some (a, r)
 
-set_option hygiene false in
-macro "pa_close" : tactic => `(tactic| (
-  iapply HΦ
-  simp only [decPA, decHdr, decFld, ↓reduceIte, *]
-  iframe
-  first
-  | (iapply typedPointsto_combine _ _ _ Hnn
-     simp only [TypedPointsto.typedPointstoDef]
-     iframe; done)
-  | (iexists _
-     iapply typedPointsto_combine _ _ _ Hnn
-     simp only [TypedPointsto.typedPointstoDef]
-     iframe; done)
-))
-
 theorem wp_rpcDec_t63 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (a0 : w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ src.genericsmrproto.PingArgs.mk a0 -∗
@@ -1649,36 +1692,6 @@ def decRR (id0 : w64) (rd0 : Bool) (bs : List w8) :
         match decFld decBool rd0 r with
         | none => none
         | some (rd, r) => some ((i, nl, rd), r)
-
-set_option hygiene false in
-macro "rr_close" : tactic => `(tactic| (
-  iapply HΦ
-  simp only [decRR, decHdr, decFld, decFldO, Option.map, ↓reduceIte, *]
-  iframe
-  first
-  | (icases NodeList with ⟨%sl, NodeList, Hsl⟩
-     iexists sl
-     iframe Hsl
-     iapply typedPointsto_combine _ _ _ Hnn
-     simp only [TypedPointsto.typedPointstoDef]
-     iframe; done)
-  | (iapply typedPointsto_combine _ _ _ Hnn
-     simp only [TypedPointsto.typedPointstoDef]
-     iframe; done)
-  | (icases NodeList with ⟨%sl, NodeList, -⟩
-     iexists _, _, _
-     iapply typedPointsto_combine _ _ _ Hnn
-     simp only [TypedPointsto.typedPointstoDef]
-     iframe; done)
-  | (icases NodeList with ⟨%sl, NodeList⟩
-     iexists _, _, _
-     iapply typedPointsto_combine _ _ _ Hnn
-     simp only [TypedPointsto.typedPointstoDef]
-     iframe; done)
-  | (iexists _, _, _
-     iapply typedPointsto_combine _ _ _ Hnn
-     simp only [TypedPointsto.typedPointstoDef]
-     iframe; done)))
 
 theorem wp_rpcDec_t17 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (id0 : w64) (rd0 : Bool)
     (Φ : val → IProp GF) :
@@ -1836,16 +1849,6 @@ theorem len_fStrs (l : List GoString) :
     simp only [fStrs, fld, ne_eq, hl, not_false_eq_true, decide_true, ↓reduceIte, List.length_cons,
       encStrs, List.length_append, u64Le_length]
     exact ⟨by omega, fun s hs => by have := this.2 s hs; omega⟩
-
-set_option hygiene false in
-/-- The end of a top-level decoding: the data back, nothing left, `nil`. -/
-macro "dec_done" : tactic => `(tactic| (
-  ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
-  wp_auto
-  ihave Hd := Hback $$ [Hback2 Hr2]
-  · iapply Hback2 $$ Hr2
-  rw [show r2.len = W64 0 by simp at Hl2; word]
-  wp_auto))
 
 theorem decA_RegisterArgs : decA_RegisterArgs.spec (GF := GF) := by
   intro p addr port Ψ

@@ -19,7 +19,9 @@ parameter, so that nothing here waits for `grpcAddrAt` to point at the call libr
   a broadcast channel closed exactly when `closed` is set (`Close`).
 * `srvTransIs t Svc Ps sc γ` (persistent): the read-only fields of the served connection (`SrvConn`:
   the `*TCPConn`, its end and addresses, the peer's location, `maxRecv`, the stats handler), the
-  `done` channel's receive side, and the two locks.
+  `done` channel's receive side, the two locks, and (2026-12-04, ledger) that the stats handler is `nil` or
+  has `grpcStatsHandlerOk` (the server's, `srvStatsIs_ok`), which the stream's `writeHeaderLocked` and
+  `WriteStatus` call.
 * `srvStreamH s` (persistent): a dispatched stream's queue, its cancel function (`cancelFnOk`), its
   state lock, and the one law `closeStream` uses: from a state other than `streamDone`, an end error
   (`srvEndErr`: a `connectionError` or a `*status.Error`, never `io.EOF`) may be queued and the state
@@ -31,6 +33,8 @@ module
 
 public import Proof.google_golang_org.grpc.InvGrpcCallLib
 public import Proof.google_golang_org.grpc.InvGrpcRecvQueue
+public import Proof.google_golang_org.grpc.InvGrpcStats
+public import Proof.google_golang_org.grpc.HeaderFields
 public import Net.Proof.net.Base
 import all Proof.google_golang_org.grpc.InvGrpcCallLib
 
@@ -203,6 +207,10 @@ theorem srvEndErr_of_statusErr (e : GoInterface) (hne : e ≠ interface.nil)
     cases ii
     simp_all [interface.mkOk]
 
+/-- An end error is not `nil`. -/
+theorem srvEndErr_ne_nil {e : GoInterface} (h : srvEndErr e) : e ≠ interface.nil := by
+  rcases h with ⟨d, rfl⟩ | ⟨l, rfl⟩ <;> (intro h; cases h)
+
 /-- The queue item of a stream's end with the error `err` (`recvMsg{err: err}`). -/
 abbrev endItem (err : GoInterface) : google_golang_org.grpc.recvMsg :=
   google_golang_org.grpc.recvMsg.mk zeroValDef slice.nil err
@@ -253,7 +261,8 @@ def srvTransIs (t : Loc) (Svc : GrpcSvc GF) (Ps : Proto GF) (sc : SrvConn) (γ :
     sync.isMutex (structFieldRef google_golang_org.grpc.serverTransport go!"wmu" t)
       (srvWireLk Svc Ps sc.cn γ) ∗
     sync.isMutex (structFieldRef google_golang_org.grpc.serverTransport go!"mu" t)
-      (srvConnLk t γ dch γd))
+      (srvConnLk t γ dch γd) ∗
+    (⌜sc.stats = GoInterface.nil⌝ ∨ grpcStatsHandlerOk sc.stats))
 
 instance srvTransIs_persistent (t : Loc) (Svc : GrpcSvc GF) (Ps : Proto GF) (sc : SrvConn)
     (γ : SrvConnNames) : Persistent (srvTransIs t Svc Ps sc γ) := by
@@ -364,6 +373,73 @@ theorem srvWire_acc (Svc : GrpcSvc GF) (Ps : Proto GF) (cn : Nat) (γ : SrvConnN
         iexists W ++ w, dn + srvDataCount f
         iframe Hwp Hdn
         iright; iexact Hcl
+
+
+/-! ## The stream's header state (`hdrMu`; #81 stage A11-A13, the design's `srvHdrLk`) -/
+
+/-- **`s.hdrMu`'s lock invariant** (the design `S32-DESIGN.md` §1.3): `header` and `trailer` `nil` (no
+`SetHeader`/`SetTrailer`/`SendHeader` with metadata is specified, so none reaches them), and whether
+the header was sent (`headerSent`). -/
+def srvHdrLk (s : Loc) : IProp GF :=
+  iprop(∃ hs : Bool,
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"header" s ↦ (map.nil : GoMap) ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"trailer" s ↦ (map.nil : GoMap) ∗
+    structFieldRef google_golang_org.grpc.serverTransportStream go!"headerSent" s ↦ hs)
+
+/-- **The header fields `writeHeaderLocked` writes** with no `sendCompress` and a `nil` header:
+`:status: 200` and the stream's `content-type`. -/
+def srvHdrFields (csub : GoString) : List google_golang_org.grpc.headerField :=
+  [google_golang_org.grpc.headerField.mk go!":status" go!"200",
+   google_golang_org.grpc.headerField.mk go!"content-type" (grpcHdr.contentTypeOf csub)]
+
+/-- **The frame update a header-block writer takes** (`writeHeaderBlock`'s premise): for whichever
+frame `f` it writes of the fields `hs` of the kind `kind`, at the position `o` the response counter
+agrees with, the frame's fact, the counter advanced, and the caller's `Q f`. -/
+def srvBlockUpd (Svc : GrpcSvc GF) (sc : SrvConn) (γ : SrvConnNames) (kind : w8)
+    (hs : List google_golang_org.grpc.headerField) (Q : SrvFrame → IProp GF) : IProp GF :=
+  iprop(∀ (f : SrvFrame), ⌜srvBlockFrame kind (hfPairs hs) f⌝ -∗
+    ∀ (o : Option Nat) (dn : Nat), ⌜∀ j, o = some j → j = dn⌝ -∗
+    dghostVar γ.dn (DFrac.own (1 : Qp).half) dn ={⊤}=∗
+      srvFrameOkOpt Svc sc.cn o f ∗
+      dghostVar γ.dn (DFrac.own (1 : Qp).half) (dn + srvDataCount f) ∗ Q f)
+
+/-- **The frame update a writer takes for the one frame `f`** (`write`'s premise): at the position `o`
+the response counter agrees with, the frame's fact, the counter advanced, and the caller's `Q`. -/
+def srvFrameUpd (Svc : GrpcSvc GF) (sc : SrvConn) (γ : SrvConnNames) (f : SrvFrame) (Q : IProp GF) :
+    IProp GF :=
+  iprop(∀ (o : Option Nat) (dn : Nat), ⌜∀ j, o = some j → j = dn⌝ -∗
+    dghostVar γ.dn (DFrac.own (1 : Qp).half) dn ={⊤}=∗
+      srvFrameOkOpt Svc sc.cn o f ∗
+      dghostVar γ.dn (DFrac.own (1 : Qp).half) (dn + srvDataCount f) ∗ Q)
+
+
+/-! ## `WriteStatus`'s trailer (#81 stage A12) -/
+
+/-- **The status `st` carries no details** (persistent): its `*spb.Status` (`st.s`, non-nil, read-only)
+has an empty `Details` list. `WriteStatus` then sends no `grpc-status-details-bin` (its branch marshals the
+status with protobuf-go, which has no spec here); the statuses a handler returns through etcd's
+`v3rpc` (`status.Error`/`New`) have none. -/
+def srvStatusNoDetails (st : Loc) : IProp GF :=
+  iprop(∃ (p : Loc) (d : GoSlice),
+    st.[google_golang_org.grpc.internal.status.Status, go!"s"] ↦□ p ∗ ⌜p ≠ null⌝ ∗
+    p.[google_golang_org.genproto.googleapis.rpc.status.Status, go!"Details"] ↦□ d ∗
+    d ↦*□ ([] : List Loc))
+
+instance srvStatusNoDetails_persistent (st : Loc) : Persistent (srvStatusNoDetails (GF := GF) st) := by
+  unfold srvStatusNoDetails; infer_instance
+
+/-- `grpc-status`'s value of the code `c`: `strconv.Itoa(int(c))`. -/
+def srvCodeStr (c : w32) : GoString :=
+  _root_.Perennial.internal.strconv.fmtInt (W64 (uint.Z c)) (W64 10)
+
+/-- **The trailer fields `WriteStatus` writes** for the code `c` and message `m`: after `:status: 200` and
+the stream's `content-type` when the header was not sent (a trailers-only response, `first`),
+`grpc-status` and `grpc-message` (`encodeGrpcMessage`). -/
+def srvTrailerFields (first : Bool) (csub : GoString) (c : w32) (m : GoString) :
+    List google_golang_org.grpc.headerField :=
+  (if first then srvHdrFields csub else []) ++
+  [google_golang_org.grpc.headerField.mk go!"grpc-status" (srvCodeStr c),
+   google_golang_org.grpc.headerField.mk go!"grpc-message" (grpcHdr.grpcMsgEnc m)]
 
 end defs
 

@@ -303,6 +303,17 @@ stopping server proved once for both triggers -- the removed member's own stop a
   `etc/tcb-collections/<example>.txt`; the trust check; STATUS, decisions.
 - **M9. Adding a member** (Q1 (B)): a separate plan once M8 is in, on T-S's snapshot work (a
   newcomer needs the log from index 1 or a snapshot) and the join bootstrap.
+- **Named limit B6′ (static membership in `RaftCluster.Recover.spec`, 2026-12-04; coordinator-E, #50
+  7402647883).** `Recover.spec` takes B6′: the image's members are the cluster's in-memory ones by id with
+  their peer URLs (`∀ k, (mem' !! k).map peerURLs = (mem !! k).map peerURLs`), i.e. no member's peer URLs
+  change between the applied log and the image's (longer) committed log. It holds while no workload changes
+  membership: past the boot log every committed conf change is refused or a no-op and
+  `ClusterMemberAttrSet` changes only names and client URLs (`committed_peerURLs_eq`, `RestPeers.lean`,
+  proves it at `applySnapshot`). `MemberUpdate` (a `ConfChangeUpdateNode` changing a member's peer URLs)
+  breaks it, and so does any added or removed member (M4-M9): when membership changes are covered, the
+  premise must be generalized (the members the image holds against the transport's and `Members()`'s
+  view after the snapshot, not equality with the members before it), and its discharge at `applySnapshot`
+  redone over the dynamic model.
 
 ## Costs and risks
 

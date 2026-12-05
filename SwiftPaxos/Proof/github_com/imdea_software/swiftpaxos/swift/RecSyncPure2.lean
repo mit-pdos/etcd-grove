@@ -18,13 +18,6 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 
 namespace swift.rec
 
-/-- `U`: the pairs of the highest `cballot`. -/
-theorem recU_eq (prsA : List Pr) (maxC : Nat) (h : sp.recMaxC (prsA.map Prod.snd) = maxC) :
-    sp.recU (prsA.map Prod.snd) = (prsA.filter (fun q => q.2.2.cbal == maxC)).map Prod.snd := by
-  unfold sp.recU
-  rw [h, List.filter_map]
-  rfl
-
 /-- Rule 1's step on one entry `e` of the report `a` (the model's inner function). -/
 def r1e (oldL : Nat) (a : Nat × sp.Report) (k : sp.Kept) (e : sp.RepEntry) : sp.Kept :=
   if !sp.okPhase oldL a e then k else
@@ -504,18 +497,6 @@ theorem r3cmd_eq {r0 : Nat × sp.Report} {ids : List sp.CmdId} {k : sp.Kept} {c 
       | some pc => if ec.cls == 0 then k else ids.foldl (sp.rule3bPair r0 c pc) k := by
   unfold sp.rule3bCmd; rw [hc]; cases sp.recPos r0 c <;> rfl
 
-theorem r3pair_KS {r0 : Nat × sp.Report} {c : sp.CmdId} {pc : Nat} {k3 k : sp.Kept} {w : sp.CmdId}
-    (h : KS k3 k) : KS k3 (sp.rule3bPair r0 c pc k w) := by
-  unfold sp.rule3bPair
-  split
-  · rename_i ew ec pw _ hc _
-    split
-    · exact h
-    · split
-      · exact h
-      · exact h.setDep hc _
-  · exact h
-
 theorem noscan_of {N : Nat} {reps : List (Nat × sp.Report)} (hok : swift.RepsOk N reps)
     {Am : List (Nat × sp.Report)} (hA : ∀ a ∈ Am, a ∈ reps) {k : sp.Kept} (hc : sp.CmdFrom Am k) :
     ∀ y e, k.get y = some e → e.cmd.op ≠ swift.opSCAN := by
@@ -527,18 +508,6 @@ theorem r4cmd_eq {ids : List sp.CmdId} {k : sp.Kept} {c : sp.CmdId} {ec : sp.Rec
     (hc : k.get c = some ec) :
     sp.rule4Cmd ids k c = if ec.cls == 0 then k else ids.foldl (sp.rule4Pair c) k := by
   unfold sp.rule4Cmd; rw [hc]
-
-theorem r4pair_KS {c : sp.CmdId} {k3 k : sp.Kept} {a : sp.CmdId} (h : KS k3 k) :
-    KS k3 (sp.rule4Pair c k a) := by
-  unfold sp.rule4Pair
-  split
-  · rename_i ea ec _ hc
-    split
-    · exact h
-    · split
-      · exact h.setDep hc _
-      · exact h
-  · exact h
 
 theorem KS_len {k3 k : sp.Kept} (h : KS k3 k) (h3 : (k3.map Prod.fst).Nodup) :
     k.length = k3.length := by

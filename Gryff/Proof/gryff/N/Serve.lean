@@ -47,8 +47,6 @@ variable [wire.BinaryVarintHyps GF]
 
 /-! ## The request grammar (pure) -/
 
-theorem reqShape_iff_D {c : w8} {m : List w8} : reqShape c m ↔ reqShapeD c m := Iff.rfl
-
 /-- After whole requests, the next byte of a stream of whole requests is a request's opcode. -/
 theorem next_code {P B : List (List w8)} {c : w8} {rest : List w8}
     (hP : ∀ x ∈ P, ∃ d, reqShapeD d x) (hB : ∀ y ∈ B, ∃ d, reqShapeD d y)

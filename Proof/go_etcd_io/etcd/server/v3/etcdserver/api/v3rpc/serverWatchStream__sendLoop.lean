@@ -25,7 +25,8 @@ public import Spec.go_uber_org.zap.Logger__Debug
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Error
 public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchLemmas
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIface
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchSendModel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchSendPure
 
@@ -50,14 +51,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-/-- An mvcc response's message reads the same at any source index (`watchRespMsg` reads the wire's
-fields only). -/
-theorem v3rpc.watchRespMsg_mvccResp (l : Loc) (n n' : Nat) (x : mvcc.api.WResp) (h : HdrM)
+/-- An mvcc response's message reads the same at any source index (the source is not on the wire:
+`pbWatchResponse_send_wire`). -/
+theorem v3rpc.watchRespSend_mvccResp (l : Loc) (n n' : Nat) (x : mvcc.api.WResp) (h : HdrM)
     (evs : List mvcc.EvM) :
-    v3rpc.watchRespMsg (GF := GF) l (v3rpc.mvccResp n x h evs) ⊢
-      v3rpc.watchRespMsg l (v3rpc.mvccResp n' x h evs) := by
-  unfold v3rpc.watchRespMsg v3rpc.mvccResp
-  iintro H; iexact H
+    (v3rpc.pbWatchResponse (GF := GF)).send l (v3rpc.mvccResp n x h evs) ⊢
+      (v3rpc.pbWatchResponse (GF := GF)).send l (v3rpc.mvccResp n' x h evs) :=
+  v3rpc.pbWatchResponse_send_wire l _ _ rfl
 
 /-! ### The events loop of `sendWatch` (k8s 7f-3b) -/
 
@@ -170,11 +170,11 @@ theorem v3rpc.kvPtrIs_fixed (p : Loc) (kv : EtcdKv) :
     mvcc.kvPtrIs (GF := GF) true p kv ⊢ |==> mvcc.kvPtrFixed p kv := by
   unfold mvcc.kvPtrIs
   simp only [↓reduceIte]
-  iintro ⟨%ks, %st, %uf, %sc, #Hks, %vs, #Hvs, Hp⟩
+  iintro ⟨%ks, %st, %sc, #Hks, %vs, #Hvs, Hp⟩
   imod (typedPointsto_dfractional (GF := GF) p _).dfractional_persist _ $$ Hp with #Hp
   imodintro
   iunfold mvcc.kvPtrFixed
-  iexists ks, vs, st, uf, sc
+  iexists ks, vs, st, slice.nil, sc
   iframe Hks Hvs Hp
 
 omit [GooseSemantics] [GooseInterp] go_gctx sem mvcc_sem in
@@ -191,14 +191,14 @@ theorem v3rpc.rangeTaken_key (log : mvcc.Log) (k e : GoString) (atRev limit : w6
 /-- **A slice of buffered responses** (persistent): `sl` holds the responses `ls`, the `i`th the
 response the send loop made of the mvcc response at index `P[i]` of those received `rcv` (with the
 server's header, its revision the response's; its message at the source index `0`, which the wire
-does not carry: `watchRespMsg_mvccResp`; k8s 7f-3b: with the events it carries, `evsSentOk`). -/
+does not carry: `watchRespSend_mvccResp`; k8s 7f-3b: with the events it carries, `evsSentOk`). -/
 def v3rpc.pendSl (r : v3rpc.WRun GF) (rcv : List mvcc.api.WResp) (P : List Nat) (sl : GoSlice) :
     IProp GF :=
   iprop(∃ (ls : List Loc) (xs : List (mvcc.api.WResp × HdrM)), sl ↦*□ ls ∗
     ⌜ls.length = xs.length ∧ P.map (fun n => rcv[n]?) = xs.map (fun p => some p.1) ∧
       ∀ p ∈ xs, p.2.clusterId = r.srv.cid ∧ p.2.memberId = r.srv.mid ∧ p.2.revision = p.1.rev⌝ ∗
     [∗list] q ∈ ls.zip xs, ∃ evs : List mvcc.EvM,
-      v3rpc.watchRespMsg q.1 (v3rpc.mvccResp 0 q.2.1 q.2.2 evs) ∗ v3rpc.evsSentOk r q.2.1 evs)
+      (v3rpc.pbWatchResponse (GF := GF)).send q.1 (v3rpc.mvccResp 0 q.2.1 q.2.2 evs) ∗ v3rpc.evsSentOk r q.2.1 evs)
 
 instance v3rpc.pendSl_persistent (r : v3rpc.WRun GF) (rcv : List mvcc.api.WResp) (P : List Nat)
     (sl : GoSlice) : Persistent (v3rpc.pendSl r rcv P sl) := by
@@ -628,11 +628,12 @@ local macro "send_return" : tactic => `(tactic| (
         have hz : (ls.zip xs)[(sint.Z j).toNat]? = some (l, xp) := by
           rw [List.getElem?_zip_eq_some]; exact ⟨hl, hxp⟩
         ihave #Hm0 := BigSepL.bigSepL_lookup
-          (Φ := fun _ q => iprop(∃ evs : List mvcc.EvM, v3rpc.watchRespMsg (GF := GF) q.1
+          (Φ := fun _ q => iprop(∃ evs : List mvcc.EvM, (v3rpc.pbWatchResponse (GF := GF)).send q.1
             (v3rpc.mvccResp 0 q.2.1 q.2.2 evs) ∗ v3rpc.evsSentOk r q.2.1 evs)) hz $$ Hmsgs
         icases Hm0 with ⟨%evsD, #Hm, -⟩
-        iunfold v3rpc.watchRespMsg at Hm
-        icases Hm with ⟨%Hln, %h, %esl, %eps, -, -, -, -, -, -, -, -, #HEv, #HEsl, -⟩
+        ihave #Hm := v3rpc.pbWatchResponse_send_fz _ _ $$ Hm
+        iunfold v3rpc.watchRespFz at Hm
+        icases Hm with ⟨%Hln, %h, %esl, %eps, -, -, -, -, -, -, -, #HEv, #HEsl, -⟩
         ihave %HEsl' := ownSlice_len _ _ _ $$ HEsl
         have Hbnd : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z sl.len := ⟨Hj, Hif'⟩
         simp only [Hbnd, _root_.and_self, ↓reduceIte]
@@ -1136,28 +1137,25 @@ local macro "watch_resp" : tactic => `(tactic| (
     isplitr
     · ipureintro; rw [He1, Hpsl]
     iexact Hpw
-  wp_apply hHdr sws r Up Dn st ci tok cd wv.Revision' as %hh ⟨%tt, %ll, #Hhdr⟩
+  wp_apply hHdr sws r Up Dn st ci tok cd wv.Revision' as %hh ⟨%tt, %ll, %hc, #Hhdr, %Hhc⟩
   · iframe #
   (try wp_auto)
   irename «$r0» => Hwr
-  ihave %Hwrn := typedPointsto_not_null _ _ _ $$ Hwr
-  ipersist Hwr
   -- (watches across a compaction, D6) the compaction revision as mvcc's response has it, canceled
   -- if set
   have hCR : wv.CompactRevision' = x.compactRev := HwvI.2.2
-  ihave #Hmsg : v3rpc.watchRespMsg «$r0_ptr»
-      (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) $$ []
-  · iapply (v3rpc.watchRespMsg_intro «$r0_ptr»
+  ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponse (GF := GF)).send «$r0_ptr»
+      (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1)) $$ [Hwr]
+  · iapply (v3rpc.pbWatchResponse_send_intro «$r0_ptr»
       (etcdserverpb.WatchResponse.mk _ hh wv.WatchID' false (!decide (wv.CompactRevision' = W64 0))
-        wv.CompactRevision' [] false esl slice.nil 0)
-      (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) ps
+        wv.CompactRevision' [] false esl slice.nil 0) hc ps DFrac.discard
+      (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) rfl Hhc.2
       (by simp [v3rpc.mvccResp, HwvI.1]) rfl (by simp [v3rpc.mvccResp, hCR])
       (by simp [v3rpc.mvccResp, hCR]) rfl rfl (by simp [v3rpc.mvccResp, He1]))
-    simp only [v3rpc.mvccResp]
     iframe Hwr Hhdr Hesl
-    isplitr
-    · ipureintro; exact Hwrn
+    simp only [v3rpc.mvccResp]
     iexact Hevs
+  imod Hmsg with #Hmsg
   rw [HwvI.1]
   by_cases hd : ((IM !! x.id).isSome = true ∨ x.id = W64 (-1))
   · -- an announced id, or `-1`: the response is sent (after the `if` on the id, once)
@@ -1416,7 +1414,7 @@ local macro "watch_resp" : tactic => `(tactic| (
       iapply BigSepL.bigSepL_singleton.2
       iexists evs1
       iframe Hes
-      iapply v3rpc.watchRespMsg_mvccResp $$ Hmsg
+      iapply v3rpc.watchRespSend_mvccResp $$ Hmsg
     ihave ⟨Hcaps, Hpsl3⟩ := v3rpc.pendMaps_insert r (rcv ++ [x]) pend PM x.id sl'
       (pend x.id ++ [rcv.length]) $$ [Hcaps Hcap']
     · iframe Hcaps Hcap' Hpsl2 Hnew
@@ -1523,13 +1521,13 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
     have hz : (ls.zip xs)[(sint.Z j).toNat]? = some (l, xp) := by
       rw [List.getElem?_zip_eq_some]; exact ⟨hl, hxp⟩
     ihave #Hml0 := BigSepL.bigSepL_lookup
-      (Φ := fun _ q => iprop(∃ evs : List mvcc.EvM, v3rpc.watchRespMsg (GF := GF) q.1
+      (Φ := fun _ q => iprop(∃ evs : List mvcc.EvM, (v3rpc.pbWatchResponse (GF := GF)).send q.1
         (v3rpc.mvccResp 0 q.2.1 q.2.2 evs) ∗ v3rpc.evsSentOk r q.2.1 evs)) hz $$ Hmsgs
     icases Hml0 with ⟨%evsF, #Hml, #HesF⟩
-    ihave #Hml2 := v3rpc.watchRespMsg_mvccResp l 0 n xp.1 xp.2 evsF $$ Hml
-    ihave #Hml' := Hml
-    iunfold v3rpc.watchRespMsg at Hml'
-    icases Hml' with ⟨%Hln', %h', %esl', %eps', -, -, -, -, -, -, -, -, #HEv', #HEsl, -⟩
+    ihave #Hml2 := v3rpc.watchRespSend_mvccResp l 0 n xp.1 xp.2 evsF $$ Hml
+    ihave #Hml' := v3rpc.pbWatchResponse_send_fz _ _ $$ Hml
+    iunfold v3rpc.watchRespFz at Hml'
+    icases Hml' with ⟨%Hln', %h', %esl', %eps', -, -, -, -, -, -, -, #HEv', #HEsl, -⟩
     ihave %HEsl' := ownSlice_len _ _ _ $$ HEsl
     have Hbnd : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z ((PM !! $X).getD (zero_val GoSlice)).len := ⟨Hj0, Hif'⟩
     simp only [Hbnd, _root_.and_self, ↓reduceIte]
@@ -1790,10 +1788,10 @@ local macro "ctrl_rest" : tactic => `(tactic| (
   iintro !> %serr Hsr
   icases Hsr with (⟨%Hserr, Hst⟩ | ⟨%Hne, #Hse, #Hsok, Hst⟩)
   · subst Hserr
-    ihave #Hmsg' := Hmsg
-    iunfold v3rpc.watchRespMsg at Hmsg'
-    icases Hmsg' with ⟨%Hln, %hh, %esl, %eps, #HfH, #Hhdr, #HfId, #HfCr, #HfCa, #HfCR, #HfRe, #HfFr,
-      #HfEv, #Heps, %Hepsl, #Hevs⟩
+    ihave #Hmsg' := v3rpc.pbWatchResponse_send_fz _ _ $$ Hmsg
+    iunfold v3rpc.watchRespFz at Hmsg'
+    icases Hmsg' with ⟨%Hln, %hh, %esl, %eps, #HfH, #HfId, #HfCr, #HfCa, #HfCR, #HfRe, #HfFr,
+      #HfEv, #Heps, %Hepsl⟩
     have Hcc : m.canceled = true → m.created = true → m.watchId = W64 (-1) := by
       intro h1 h2
       unfold v3rpc.ctrlAnswers at Hans
@@ -2150,9 +2148,9 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof
     icases Hco with ⟨%ireq, %req, #Hupat, %Hans, Hcw, Hat⟩
     wp_auto
     -- `if c.Created`: the watch responses queued before it go first (unit W-K)
-    ihave #Hmsg0 := Hmsg
-    iunfold v3rpc.watchRespMsg at Hmsg0
-    icases Hmsg0 with ⟨%Hln0, %hh0, %esl0, %eps0, -, -, -, #HfCr0, -, -, -, -, -, -, -, -⟩
+    ihave #Hmsg0 := v3rpc.pbWatchResponse_send_fz _ _ $$ Hmsg
+    iunfold v3rpc.watchRespFz at Hmsg0
+    icases Hmsg0 with ⟨%Hln0, %hh0, %esl0, %eps0, -, -, #HfCr0, -, -, -, -, -, -, -⟩
     wp_auto
     wp_bind (If _ _ _)
     iapply (wp_wand (Φ := v3rpc.ctrlMid r tok sws idsL pendL req m)) $$ [Hst Hwc HA Htt HS Hmu Hcw]

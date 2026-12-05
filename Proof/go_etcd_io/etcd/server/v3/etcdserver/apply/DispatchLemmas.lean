@@ -300,7 +300,7 @@ theorem rangeOutcomeIs_errIs (log : mvcc.Log) (o : OpFull) (resp : Loc) (err : G
   · icases H with ⟨-, H⟩
     iapply rejErrIs_errIs _ k err ?_ $$ Hv H
     iintro - %h; exact h.elim
-  · icases H with ⟨%crev, H, %Hne⟩
+  · icases H with ⟨⟨%crev, H, %Hne⟩, -⟩
     iunfold txn.rangeResult at H
     icases H with (⟨-, %ef, #Hef, %Herr⟩ | ⟨%Hce, #Hef⟩ | ⟨%Hok, -⟩ | ⟨-, %ec, #Hec, %Herr⟩)
     · icases Hv with ⟨-, -, -, -, #HF, -⟩

@@ -83,7 +83,15 @@ theorem fkAbsD_withMemBkts [GooseExts] (D : backend.Data) :
 
 theorem fkWfD_withMemBkts [GooseExts] (P : backend.BParams) (D : backend.Data) :
     backend.fkWfD P (withMemBkts D) = backend.fkWfD P D := by
-  unfold backend.fkWfD; rw [dget_withMemBkts]
+  unfold backend.fkWfD backend.entWfD; rw [dget_withMemBkts]
+
+theorem hvWfD_withMemBkts [GooseExts] (P : backend.BParams) (D : backend.Data) :
+    backend.hvWfD P (withMemBkts D) = backend.hvWfD P D := by
+  unfold backend.hvWfD backend.entWfD; rw [dget_withMemBkts]
+
+theorem hvWInit_withMemBkts [GooseExts] (P : backend.BParams) (D : backend.Data) :
+    backend.hvWInit P (withMemBkts D) = backend.hvWInit P D := by
+  unfold backend.hvWInit; rw [hvWfD_withMemBkts]
 
 theorem fkInit_withMemBkts [GooseExts] (D : backend.Data) :
     backend.fkInit (withMemBkts D) = backend.fkInit D := by
@@ -109,7 +117,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 theorem fkCl_withMemBkts (γ : backend.BNames) (P : backend.BParams) (D : backend.Data) :
     backend.fkCl (GF := GF) γ P (withMemBkts D) = backend.fkCl γ P D := by
   unfold backend.fkCl
-  rw [fkInit_withMemBkts, fkWInit_withMemBkts, fkVals_withMemBkts]
+  rw [fkInit_withMemBkts, fkWInit_withMemBkts, hvWInit_withMemBkts, fkVals_withMemBkts]
 
 end iprops
 

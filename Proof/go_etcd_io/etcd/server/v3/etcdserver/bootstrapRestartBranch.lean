@@ -22,6 +22,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaft
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedBackend__Close
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWalDirWriteable
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootClusterImageR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestPeers
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__MemberDir
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__WALDir
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__PeerDialTimeout
@@ -199,7 +200,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specRestartBranchAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
-  intro _ cfg U γ id N dir ps σ Hs i L D M a Rk hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir Hpure Hsot
+  intro _ cfg U γ id N dir ps σ Hs i L D M a Rk γd img Rm hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir Hpure Hsot
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hcv, Hit, Hbnd⟩ := Hpure
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
@@ -310,9 +311,9 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hSnap cfg false (fun h => nomatch h) Hlen
+  have hSnapT := hSnap cfg false γd img Rm (fun h => nomatch h) Hlen
   simp only [Bool.false_eq_true, ↓reduceIte] at hSnapT
-  wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, -⟩
+  wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
   · iframe Hsd Hab1; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
@@ -500,10 +501,10 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N D (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok⟩)
+      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, restModel_local_size ps γ.boot L id Hst Hlog Hidps⟩)
       Hbe1 HbeM HbeR HbeC
   simp only [↓reduceIte] at hFinT
-  wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, Hfin⟩
+  wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, #HnNC, Hfin⟩
   · iframe Hc Hs Hbk Hbw Hnew Hwbt Hcb; try iframe #
   rw [imageRestAt_withMemBkts HI] at *
   icases Hfin with (%Hne | ⟨%Heq, Hdone⟩)
@@ -512,9 +513,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
       | nil => exact absurd rfl Hne
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
-    ihave Hnew := bootNewPostIn_newPostK _ _ _ _ _ _ _ $$ Hnew
-    iunfold backend.newPostK at Hnew
-    iunfold backend.newPostKM at Hnew
+    iunfold bootNewPostIn at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
@@ -531,7 +530,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   try wp_auto
   rw [Hbe1]
   wp_apply (bootRestart.confState_wp hBCS Hbnd cfg.Logger' d (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N D (membersDecode_rbData_of_image d HI))
+      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N D (membersDecode_rbData_of_image d HI) HbeM HbeR)
     $$ [Htok Hnew] as %csv ⟨Htok, Hnew, %keys, ⟨%Hkeys, %Hknd, %Hcsv⟩, Hvs, Hls⟩
   · iframe Htok Hnew; try iframe #
     ipureintro; exact Hlgnn
@@ -640,7 +639,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   iright
   isplitr
   · ipureintro; rfl
-  iframe Hok HMc HRk
+  iframe Hok HMc HRk Hsdo
 
 /-- **The core's second case** (the `.snap.db` recovery; `Spec/.../bootstrapRestartBranch.lean`,
 `bootstrap.specRestartRecoverAt`): the first case's proof with `bootstrapBackend`'s recovery arm (the skip arm excluded
@@ -685,7 +684,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specRestartRecoverAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
-  intro _ cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a Rk hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir HmD
+  intro _ cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a Rk γd img Rm hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir HmD
     Hbeq Hpure
   obtain ⟨Hij, Hjb, -, Hrf, -, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hcv, -, HDne, Hbnd⟩ := Hpure
   have Hjbase : j = σ.base.index' := by
@@ -806,9 +805,9 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hSnap cfg false (fun h => nomatch h) Hlen
+  have hSnapT := hSnap cfg false γd img Rm (fun h => nomatch h) Hlen
   simp only [Bool.false_eq_true, ↓reduceIte] at hSnapT
-  wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, -⟩
+  wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
   · iframe Hsd Hab1; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
@@ -991,10 +990,10 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N Ds (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok⟩)
+      (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, restModel_local_size ps γ.boot Ls id Hst Hlog Hidps⟩)
       Hbe1 HbeM HbeR HbeC
   simp only [↓reduceIte] at hFinT
-  wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, Hfin⟩
+  wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, #HnNC, Hfin⟩
   · iframe Hc Hs Hbk Hbw Hnew Hwbt Hcb; try iframe #
   rw [imageRestAt_withMemBkts HI] at *
   icases Hfin with (%Hne | ⟨%Heq, Hdone⟩)
@@ -1003,9 +1002,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       | nil => exact absurd rfl Hne
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
-    ihave Hnew := bootNewPostIn_newPostK _ _ _ _ _ _ _ $$ Hnew
-    iunfold backend.newPostK at Hnew
-    iunfold backend.newPostKM at Hnew
+    iunfold bootNewPostIn at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
@@ -1022,7 +1019,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   try wp_auto
   rw [Hbe1]
   wp_apply (bootRestart.confState_wp hBCS Hbnd cfg.Logger' d (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N Ds (membersDecode_rbData_of_image d HI))
+      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N Ds (membersDecode_rbData_of_image d HI) HbeM HbeR)
     $$ [Htok Hnew] as %csv ⟨Htok, Hnew, %keys, ⟨%Hkeys, %Hknd, %Hcsv⟩, Hvs, Hls⟩
   · iframe Htok Hnew; try iframe #
     ipureintro; exact Hlgnn
@@ -1131,7 +1128,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   iright
   isplitr
   · ipureintro; rfl
-  iframe Hok HR' HMc HRk
+  iframe Hok HR' HMc HRk Hsdo
 
 /-- **The core at the files not torn** (`walFilesR`), from `bootstrapBackend`'s spec (`specRestartAt_R`). -/
 theorem bootstrap.wp_proofRestartBranch
@@ -1217,7 +1214,7 @@ theorem bootstrap.wp_proofRestartBranchT
     bootstrap.specRestartBranchT (GF := GF) (hG := hG) :=
   bootstrap.wp_proofRestartBranchAt walFilesRT false
     (X := GName × (w64 → backend.Data → IProp GF) × (w64 → IProp GF))
-    (fun x dd => snapDirInvH (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
+    (fun x dd => snapDirInvB (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
     hTouch hSnap hEx hUn (fun x => hBack x.1 x.2.1 x.2.2) hWD hBW (fun _ => hBWT) hClus hStor hImg hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
 
 
@@ -1305,7 +1302,7 @@ theorem bootstrap.wp_proofRestartRecoverT
     bootstrap.specRestartRecoverT (GF := GF) (hG := hG) :=
   bootstrap.wp_proofRestartRecoverAt walFilesRT false
     (X := GName × (w64 → backend.Data → IProp GF) × (w64 → IProp GF))
-    (fun x dd => snapDirInvH (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
+    (fun x dd => snapDirInvB (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
     hTouch hSnap hEx hUn (fun x => hBack x.1 x.2.1 x.2.2) hWD hBW (fun _ => hBWT) hClus hStor hImg hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
 
 /-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract from the core's two cases** at the crash

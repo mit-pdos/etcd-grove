@@ -16,7 +16,12 @@ stock ^Proof/go_etcd_io/etcd/server/v3/lease/RdPool\.lean$
 # `revokeExpiredLeases`, `findExpiredLeases`, `Lease.expired`): the constructor's forked loop (`runLoop`'s
 # `findExpiredLeases`) calls `l.expired()` → `Remaining()`, borrowing from the leases' `expiryMu` pools
 # (`isLeaseObj`'s, which exist under `threadBound GF ≤ 2^30 - 1`): the pools' owner's own use.
-spec-thread ^Spec/go_etcd_io/etcd/server/v3/lease/(NewLessor|newLessor|Lease__expired|lessor__(findExpiredLeases|revokeExpiredLeases|runLoop))\.lean$
+spec-thread ^Spec/go_etcd_io/etcd/server/v3/lease/(NewLessor|newLessor|Lease__expired|Lease__Demoted|lessor__(findExpiredLeases|revokeExpiredLeases|runLoop))\.lean$
+# (#85, 2026-12-04) `Lease.Demoted` (as `Remaining`) borrows from its lease's `expiryMu` pool: the pools' owner's own use.
+# The peer lease handler (#85, 2026-12-04; follow-up: hold the bound in the lessor's handle, `lessorRdPool`, so that
+# no client spec takes it): `leasehttp.NewHandler` takes the lease package's `threadBound GF ≤ 2^30 - 1` once, into
+# `leaseHandlerOk`, for `ServeHTTP`'s calls of `Remaining`, `Demoted` and `lessor.Renew` (`isLeaseObj`'s pools).
+spec-thread ^Spec/go_etcd_io/etcd/server/v3/lease/leasehttp/NewHandler\.lean$
 # (prove-ps2-newlessor5, 2026-11-21) The lessor's constructor, `le.mu`'s owner: `newLessor` makes the lock
 # (`init_RWMutex`, `NewLessorAlloc`) and hands out its reader slots (one to the expiry loop, the rest to the caller).
 stock ^(Spec|Proof)/go_etcd_io/etcd/server/v3/lease/(newLessor|NewLessorAlloc)\.lean$
@@ -34,6 +39,13 @@ stock ^(Spec|Proof)/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__Close
 # tokens (`NewStoreR`), and `s.mu`'s lock is made from its write-locked memory with every slot
 # (`RWMutexWLocked`'s `init_RWMutex_wlocked`, the lock's construction, as `sync.init_RWMutex`).
 stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/(NewStoreR|RWMutexWLocked)\.lean$
+# The store's late readers, by their owner, the readers' pool (the late-reader stage, 2026-12-05,
+# notes/late-reader-plan.md): `readerPool_detach` moves a slot and its open share into the current
+# epoch's `lateBody`, `readerPool_lateIn` takes them back for a thread token.
+stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/ReaderLate\.lean$
+# The readers' pool's restore (coordinator-E, #8 7436630433, 2026-12-05): `restore`'s switch empties
+# the old pool (idle and late slots) and refills it at the new names.
+stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/RestoreMoves\.lean$
 # The auth store's readers, by their owner, auth (R-D2, 2026-11-04): the currency's invariant
 # (`curInv`) counts the readers' deposited tickets, and `authRd_abandon` takes every reader the
 # constructor made (`authRdTotal`'s count) to abandon the store, for `NewServer`'s error path.
@@ -103,6 +115,12 @@ wire-unfold ^Proof/go_etcd_io/etcd/(client/v3|api/v3/etcdserverpb|server/v3/etcd
 # driver in its owner package: `PerTypeStringValue` owns `stringValueWireLen` and proves rule 7's witness and
 # the send bound from it, and gives its clients `pbStringValueS_wireLen_lt` (the driver's proofs unfold nothing).
 wire-unfold ^Proof/google_golang_org/protobuf/types/known/wrapperspb/PerTypeStringValue\.lean$
+# (#81 K-a2/S6, 2026-12-04) The restated models' codec bridges, beside the per-type models in the same owner
+# packages: each proves its model's `CodecAt` size clause (the instance's size of a sent content is at most the
+# model's `wireLen`, when that is below `grpcMsgMax`) from the model's own `wireLen`; at the switch they replace
+# the `PerType*` files' models.
+wire-unfold ^Proof/go_etcd_io/etcd/(client/v3|api/v3/etcdserverpb|server/v3/etcdserver/api/v3rpc)/[A-Za-z]*Codec\.lean$
+wire-unfold ^Proof/google_golang_org/protobuf/types/known/wrapperspb/StringValue[A-Za-z]*Codec\.lean$
 
 # k8s 7e (decided by etcd-grove-81, 2026-11-10; follow-up: thread `threadTok` through the owner instead,
 # `notes/k8s-7e-1-handoff.md`, "Follow-ups"). The etcd3 store's list path (7e-2): `New` builds

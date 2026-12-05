@@ -12,6 +12,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.server__Bidi
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -73,7 +74,8 @@ theorem server.Bidi.wp_proof : server.Bidi.spec (GF := GF) (hG := hG) := by
     · isplitl [HSt]
       · iexact HSt
       isplitl [Hm]
-      · iexact Hm
+      · iapply pbStringValueS_recv_send
+        iexact Hm
       iapply Hdn
       unfold biDn
       iexact Hat

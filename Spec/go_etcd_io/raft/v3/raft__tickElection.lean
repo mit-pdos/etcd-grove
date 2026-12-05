@@ -73,6 +73,9 @@ abbrev raft.tickElection.spec : Prop :=
   -- (2026-10-14, stage B7 part 2) in either ghost mode (`raft.Step.spec`'s); in the dynamic one
   -- a pre-candidate's campaign guard (`GMode.Guard`; until 2026-10-25 no pre-candidate)
   md.Guard s →
+  -- (2026-12-04, raft boot-pending route (A)) the configuration tie (`raft.Step.spec`'s, `GMode.Tie`;
+  -- until then `ownStepGhost`'s)
+  md.Tie c s →
   -- (2026-11-09, Q8 stage 0 of `notes/trace-validation-plan.md`, until 2026-11-10, slice 12: the
   -- premise `s.gh.tr = none`) the campaign's `Step` takes the caller's resources through its gates
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗

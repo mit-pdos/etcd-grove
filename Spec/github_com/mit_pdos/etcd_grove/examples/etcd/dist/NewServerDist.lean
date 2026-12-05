@@ -1,20 +1,22 @@
 /- Lean-first (no Rocq counterpart).
 
-`etcdserver.NewServer(cfg)` on a member machine of a distributed deployment (interim trust boundary until phase 7
-S5 across machines; `notes/etcd-dist-plan.md`, "Interim transport"): `NewServer.specG` with the in-process raft
-network replaced by the peer addresses. The axiom is `Proof/.../etcd/dist/NewServerDist.lean`.
+`etcdserver.NewServer(cfg)` on a member machine of a distributed deployment: `NewServer.specGAtA` (the in-process
+spec with the caller's lessor and auth names) at the frame `emp`, with the member's auth names' fresh authorities
+written `authNamesFreshD`. Proved: `NewServer_dist.wp_proof` (`Proof/.../etcd/dist/NewServerDist.lean`) is a theorem
+from `NewServer.specGAtA` (#84 S4, 2026-12-04; until then an interim axiom, `notes/etcd-dist-plan.md`, "Interim
+transport").
 
-**What changes from `NewServer.specG`** (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean`; nothing
-else, the rest is its text verbatim, comments and Iris names aside, the premises `etcdURLsFit U.peer → etcdURLsFit
-U.client →` included; `etc/dist-axiom-diff.py` checks this list against the two texts, `etc/dist-axiom-diff-allow.txt`):
-* the binder `[π : Net.NetProtoGS]` (the net extension's protocol ghost state, for `httpAddrAt`);
-* the network's names `γn` are no binder: the post gives them (`∃ γn`, with `γn.N = srvNet γ` and `γn.dir = dir`,
-  what the premise `%Hγn` fixed before), as `StartMember_dist.spec` (`putgetk`) does;
-* `netHttpOk γn id` (the in-process streams' registry, every other member's host registered with raft's protocol
-  through the single-process `http.reserve`) is replaced by `httpAddrAt γ pid a` (`S5Interim.lean`: the deployment's start set `a` to etcd's peer protocols of `γ`'s cluster `γ.cl` and member `pid`; `httpAddrAt` reads `γ`
-  only through `γ.cl`) for every other peer `pid`'s address
-  `a` in the directory;
-* `noProxyEnv` (this process has no HTTP proxy variable set; the program's check, through `os.Getenv`'s spec) is added;
+**What differs from `NewServer.specGAtA`** (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean`; the order of
+the binders `γa γl` and of the precondition's conjuncts aside):
+* the binder `[π : Net.NetProtoGS]` (the net extension's protocol ghost state; unused since #84 S4);
+* no frame `R` (`specGAtA` at `R = emp`), and `bootstrapContract` in place of `bootstrapContractF emp`;
+* `authNamesFreshD γa` in place of `srvAuthNamesFresh γa` (`etcd_dist.authNamesFreshD_iff_srv`).
+(#84 S4, 2026-12-04) The network is the in-process spec's: the network's names `γn` a binder, its HTTP side
+`netHttpOk γn id` with `γn.N = srvNet γ` and `γn.dir = dir`, which a member builds from the start's peer address facts
+(`etcd_dist.netHttpOk_of_facts`: every peer address set once to `raftProto (netRh γn)` by `http.http_set_proto`).
+Until then the precondition had, in their place, every other peer's address set to the opaque `httpPeerSvc γ.cl pid`
+(`httpAddrAt`) and `noProxyEnv`, and the post `∃ γn` (`etc/dist-axiom-diff.py` checked that list; its pair is retired with the axiom).
+History of the other differences, which `specGAtA` has since taken:
 * (F7, P-A1, 2026-11-26) the member's auth names `γa` are the caller's (the start's per-member allocation,
   `DistView.au mid`): the binder `γa`, the premise `"Hγa"` (with auth on, `authNamesFreshD γa`: the fresh
   authorities `NewServer` allocates in one process, `auth.authBoot_alloc`, `tokAlloc`, `srvTpInv_alloc`), and in the
@@ -60,9 +62,8 @@ abbrev NewServer.specG_dist [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
-    -- the URL directory (the raft network's names `γn` are the post's: the network across machines is the
-    -- peer addresses', `httpAddrAt`)
-    (dir : w64 → List GoString)
+    -- the raft network's names (#84 S4: the caller's, as `NewServer.specGAtA`'s) and the URL directory
+    (γn : NetNames GF) (dir : w64 → List GoString)
     -- (2026-10-26, D22 J2, R-loc) the member's snapshot directory's names (`SrvRaft.snapLoc`;
     -- raft's `RaftNames.reSnapLoc` until 2026-10-27)
     (γd : GName)
@@ -229,18 +230,20 @@ abbrev NewServer.specG_dist [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
       -- (D21 M2, 2026-10-19) the raft network, whose payload is the server's (`srvNet`) and
       -- directory `bootstrap`'s (until then the named premise `transportEffectsOk`); (2026-10-24,
       -- rafthttp stage 6d) its HTTP side ready (until then the member's slot, `netSlot γn id`)
-      -- (dist) in place of the in-process network's HTTP side (`netHttpOk γn id`, `γn.N = srvNet γ`,
-      -- `γn.dir = dir`): every other peer's address in the directory set to etcd's peer protocols (the start's
-      -- `http_addr_set`), and no HTTP proxy in this process (the program's check, `noProxyEnv`)
-      "#Hpeers" ∷ (□ ∀ (pid : w64) (a : GoString), ⌜pid ∈ γ.vs ∧ pid ≠ id ∧ go!"http://" ++ a ∈ dir pid⌝ -∗
-        etcd_dist.httpAddrAt (Gg := hG.goose_globalGS) γ pid a) ∗
-      "#Hnoproxy" ∷ etcd_dist.noProxyEnv ∗
+      -- (#84 S4, 2026-12-04) the network's HTTP side, as `NewServer.specGAtA`'s: the streams' registry and every
+      -- other member's host registered with raft's protocol (`netHttpOk`; the start's `peerAddrG`, set once per address
+      -- by `http.http_set_proto`), at names whose payload is the server's and directory `bootstrap`'s (until then the
+      -- peer addresses' opaque `httpAddrAt γ pid a` and `noProxyEnv`, with `γn` the post's)
+      "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       -- (2026-10-26, D22 J2, R-loc) the member's snapshot directory, empty, at the names the
       -- cluster gives the member (raft's `RaftNames.reSnapLoc` until 2026-10-27; until then `NewServer` allocated it,
       -- `snapDir_alloc`; 2026-10-27: at the server's `SrvRaft.snapLoc`). This is the ghost map's
       -- authority only; the directory itself is `bootOk`'s `Hsfree` (its snapshot names, free) and
       -- `Hsdo` (`snap.snapDirOwn`, restart S6a M1; claim #34, 2026-11-23: the claim on its other names),
       -- which the directory's invariant keeps with this map (`snapDir_init`); `snapDir_alloc` is deleted.
+      -- (F1, 2026-12-04, coordinator-E's OK on #50 7402337024) It carries the no-directory fact (no name of the claim
+      -- but `.touch` a directory, in every crash keeping its committed entries), which the constructor keeps: it makes
+      -- no directory under `member/snap` (`snap.New` and the invariant take the claim as it is).
       "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
       -- the named premises of the constructors' axioms (D14e, unit N4): the auth store's record
       -- bound (until 2026-11-12 also the lessor's checkpointer's effects, through `lease.bootCfg`)
@@ -271,13 +274,13 @@ abbrev NewServer.specG_dist [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
   {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err);
       (⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
-        ∃ (γn : NetNames GF) (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+        ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF),
           -- (the auth plan's E3zb, 2026-10-28) with auth on, the mode `.on γa` (`Start.spec`'s at `.on γa`;
           -- F7, P-A1: at the caller's `γa`)
           -- (dist) the member's network names, with the in-process network's payload and directory
           -- (F2, P-L1) the member's lessor at the start's name
-          ⌜γn.N = srvNet γ ∧ γn.dir = dir ∧ envAgree E E₀ ∧ E.authOn = on ∧ (on = true → E.authMode = .on γa) ∧
+          ⌜envAgree E E₀ ∧ E.authOn = on ∧ (on = true → E.authMode = .on γa) ∧
             mvcc.api.mvccLeases E.γ = γl⌝ ∗
           -- (per-type stage B2, 2026-11-11, r5 §4.2) the raw serving stocks: the revocation's built
           -- part, the gRPC run pool's store tokens with `bemu` slots

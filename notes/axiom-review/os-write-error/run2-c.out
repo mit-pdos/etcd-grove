@@ -1,0 +1,28 @@
+go version go1.27.3 linux/amd64
+=== enospc (image 1G)
+check: /tmp/tmp.BUbVmqO2H5/mnt is C (kernel 7.0.0-38-generic, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=5,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+avail after filler: 8384512
+Write #7 (1048676 bytes at 7340732) = (523588, write /tmp/tmp.BUbVmqO2H5/mnt/f: no space left on device); Seek(0,cur) = 7864320; size 7864320
+then Read(16) at 7864320 = (0, EOF); Seek(0,cur) = 7864320
+then Write(10) = (10, <nil>); Seek(0,cur) = 7864330
+bytes at 7864319..7864330: "hZZZZZZZZZZ"
+enospc: OK
+rc=0
+--- the last write(2)/pwrite64(2) calls on the file (fd >= 3):
+2255975 write(4, ""..., 1048676)        = 1048676
+2255984 write(4, ""..., 1048676)        = 1048676
+2255984 write(4, ""..., 1048676)        = 1048676
+2255984 write(4, ""..., 1048676)        = 1048676
+2255985 write(4, ""..., 1048676)        = 1048676
+2255984 write(4, ""..., 1048676)        = 523588
+2255984 write(4, ""..., 525088)         = -1 ENOSPC (No space left on device)
+2255984 write(4, ""..., 10)             = 10
+=== multichunk (image 3G)
+check: /tmp/tmp.43fWFq7PUZ/mnt is C (kernel 7.0.0-38-generic, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=5,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+Write(1073750016 at max-1073746020) = (1073746020, write /tmp/tmp.43fWFq7PUZ/mnt/g: file too large); Seek(0,cur) = 17592186040320 (max 17592186040320); size 17592186040320
+multichunk: OK
+rc=0
+--- the last write(2)/pwrite64(2) calls on the file (fd >= 3):
+2256086 write(4, ""..., 1073741824)     = 1073741824
+2256086 write(4, ""..., 8192)           = 4196
+2256086 write(4, ""..., 3996)           = -1 EFBIG (File too large)

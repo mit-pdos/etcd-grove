@@ -48,6 +48,8 @@ abbrev Main.spec : Prop :=
   srvLevels (GF := GF) → receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
   N + 7 + bootWB ≤ backend.wbInit →
   authRecordsFit → apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →
+  -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
+  net.http.godebugHttpmuxgo121 ≠ go!"1" →
   leasePeersOk →
   v3rpc.ServerMethodSets →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →

@@ -372,6 +372,115 @@ theorem CompactionResponse.PbModelSize.wp_proofOwned
                 first | exact ⟨rfl, by omega⟩ | omega)
              | itrivial)
 
+set_option maxHeartbeats 400000000 in
+/-- `specHdrLent`: `wp_proof`'s uncached walk, the header by its `specLent`, the store by
+`pbCacheSt_store_lent` over the whole lent reply (`compactRespLent_cells`). -/
+theorem CompactionResponse.PbModelSize.wp_proofHdrLent
+    (wp_SizeVarint : models_lab.pbcodec.SizeVarint.spec (GF := GF) (hG := hG))
+    (wp_StoreInt32 : sync.atomic.StoreInt32.spec (GF := GF) (hG := hG))
+    (wp_HdrSizeLent : ResponseHeader.PbModelSize.specLent (GF := GF) (hG := hG)) :
+    CompactionResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG) := by
+  intro l c dqI dqR
+  wp_start as Hlent
+  iunfold compactRespLent at Hlent
+  icases Hlent with ⟨%Hl, Hsubs, #Hpb, %Huf⟩
+  iunfold compactRespSubsLent at Hsubs
+  icases Hsubs with ⟨%ph, #HH, Hh⟩
+  ihave #Hpb' := Hpb
+  iunfold pbMsg at Hpb'
+  icases Hpb' with ⟨⟨%γ, #Hinv⟩, ⟨%us, #HU, #HUs⟩, -⟩
+  ihave %Hul := ownSlice_len _ _ _ $$ HUs
+  wp_auto; simp only [decide_eq_false Hl]; wp_auto
+  -- the size: each present sub-message's, then the unknown fields'
+  all_goals obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
+  all_goals rcases c with ⟨_ | h, u⟩
+  all_goals simp only [optHdrLent] at Huf Hul ⊢
+  -- `Header`
+  all_goals first
+    | (icases Hh with %Hph
+       try wp_auto
+       try simp only [Hph, decide_true, Bool.not_true]
+       try wp_auto)
+    | (iunfold hdrLent at Hh
+       icases Hh with ⟨%Hphn, Hhr⟩
+       try wp_auto
+       try simp only [decide_eq_false Hphn, Bool.not_false]
+       try wp_auto
+       wp_apply (wp_HdrSizeLent ph _ dqI dqR) $$ [$Hpkg Hhr] as %k1 ⟨%Hk1L, Hh⟩
+       · iunfold hdrLent
+         isplitr
+         · ipureintro; exact Hphn
+         iexact Hhr
+       have Hk1 := fun (_ : false = false ∨ false = true) => Hk1L
+       wp_apply wp_SizeVarint
+       try wp_auto)
+  all_goals
+    have hul : uint.nat us.len = u.length := models_lab.pbcodec.uintOfSint _ _ Hul
+  all_goals wp_if_destruct
+  all_goals
+    first
+      | obtain ⟨M, hM⟩ := w64_name_lt Hif
+      | obtain ⟨M, hM⟩ := w64_name_nlt Hif
+    -- the size computed: `compactRespSize`, from the sub-messages' sizes, when it fits an `int`
+    have key : compactRespSize rc < 2 ^ 63 → sint.Z M = compactRespSize rc := by
+      intro hsz
+      subst hM hrc
+      try clear Hif
+      simp only [compactRespSize, optLenSize, Option.map] at hsz ⊢
+      try (have e1 : uint.nat k1 = hdrSize h := by
+             have := Hk1 (by first | exact Or.inl rfl | exact Or.inr (hcf rfl)) (by omega)
+             word
+           rw [e1, models_lab.pbcodec.w64OfNat k1 _ e1])
+      rw [models_lab.pbcodec.w64OfNat us.len u.length hul]
+      try generalize varintSize (hdrSize h) = A at hsz ⊢
+      try generalize hdrSize h = SH at hsz ⊢
+      try rw [show (0 : w64) = W64 0 from rfl]
+      simp only [W64, ← BitVec.ofInt_add]
+      rw [← W64, models_lab.pbcodec.sintW64 _ (by omega) (by omega)]
+      omega
+    subst hrc
+    rw [← hM] at Hif ⊢
+    wp_apply (wp_StoreInt32 _ _)
+    iinv Hinv with >Hi Hclose
+    all_goals (try (show (_ : CoPset) ⊆ _; first | solve_ndisj | simp | trace_state))
+    icases Hi with ⟨%st', %sc', %o', Hst, Hsc, Ho⟩
+    iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
+    iintro Hclose2
+    inext
+    iexists sc'
+    iframe Hsc
+    iintro Hsc
+    imod Hclose2 with -
+    first
+      | imod pbCacheSt_store_lent etcdserverpb.CompactionResponse l _ γ sc' o' _ _
+          (fun hsz => cacheStore_of_sum M _ _ (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩)
+            (key hsz)) _ _ (compactRespLent_cells l dqI dqR _)
+          $$ Ho [Hh] with ⟨HR, %o'', Ho⟩
+      | imod pbCacheSt_store_lent etcdserverpb.CompactionResponse l _ γ sc' o' _ _
+          (fun hsz => cacheStore_of_sum M _ _ (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩)
+            (key hsz)) _ _ (compactRespLent_cells l dqI dqR _)
+          $$ Ho [] with ⟨HR, %o'', Ho⟩
+    · iunfold compactRespLent
+      isplitr
+      · ipureintro; exact Hl
+      isplitl
+      · iunfold compactRespSubsLent
+        simp only [optHdrLent]
+        iexists _
+        iframe HH
+        all_goals first | iexact Hh | (ipureintro; first | assumption | rfl | trivial) | skip
+      isplitr
+      · iexact Hpb
+      · ipureintro; exact Huf
+    imod Hclose $$ [Hst Hsc Ho] with -
+    · inext; iexists st', _, o''; iframe
+    imodintro
+    wp_auto
+    iapply HΦ
+    iframe HR
+    ipureintro; exact key
+
+
 end proof
 
 end EtcdGrove

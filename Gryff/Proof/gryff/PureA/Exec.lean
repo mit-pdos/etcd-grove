@@ -496,7 +496,6 @@ theorem startPhase1_lstep {s t t' : RState} {q i b : w32} {ps : List Proposal} {
   all_goals (cases h; exact lstep_updConf (lstep_setInst ht (fun e => Or.inl (hj e))) _ _ _ _)
 
 set_option maxRecDepth 20000
-theorem crt_setInst (s : RState) (q i : w32) (c : Copy) (p : w32) : (s.setInst q i c).crt p = s.crt p := rfl
 
 theorem side_bump {s : RState} {q j : w32} (hL : Loc s) (hb : ¬ (!inBox q j) = true)
     (hge : sge j (s.crt q) = true) (hq : q = s.id) (t : RState)

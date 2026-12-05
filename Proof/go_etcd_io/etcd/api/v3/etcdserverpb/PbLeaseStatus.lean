@@ -2,7 +2,7 @@
 **`etcdserverpb.LeaseStatus` as a protobuf message type at its wire content** (#37 S4.3, 2026-12-03; by the
 S4.1 recipe from `PbPutRequest.lean`, a proto3 type without message fields): its frozen, owned and
 decoded objects, its `PbModelC` data (its model its content, as `PutResponse`'s), encoder and `PbTypeC`
-instance `pbLeaseStatusC`, and its owned predicates `pbLeaseStatusO` (`PbOwned`). Not registered (`pbModelOf`);
+instance `pbLeaseStatusC`, and its owned predicates `pbLeaseStatusO` (`PbOwned`). Nothing is registered (there is no registry since #37 S5);
 `PbCodecOk pbLeaseStatusC` and `PbOwnedOk pbLeaseStatusC pbLeaseStatusO` are proved (`PbLeaseStatusCodecOk.lean`).
 
 - **Frozen** (`leaseStatusRoC l c`): the visible fields `↦□` (`leaseStatusCells`, the carrier of the size cache's

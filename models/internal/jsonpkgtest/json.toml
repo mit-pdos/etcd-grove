@@ -7,4 +7,4 @@
 [json]
 package = "models.lab/internal/jsonpkgtest"
 imports = { jsonpkgtest = "models.lab/internal/jsonpkgtest" }
-roots = ["jsonpkgtest.Rec", "jsonpkgtest.Ctx", "jsonpkgtest.Batch", "jsonpkgtest.token"]
+roots = ["jsonpkgtest.Rec", "jsonpkgtest.Ctx", "jsonpkgtest.Batch", "jsonpkgtest.token", "jsonpkgtest.Member", "jsonpkgtest.Raw"]

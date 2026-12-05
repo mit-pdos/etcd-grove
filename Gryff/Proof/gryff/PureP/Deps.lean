@@ -197,8 +197,6 @@ theorem ds_updCommitted {t t' : RState} {q : w32} (h : DS t) (hu : updateCommitt
     DS t' := ds_inst h (updateCommitted_inst hu).1
 theorem ds_proposeQ {t : RState} (h : DS t) (x : List Proposal) : DS { t with proposeQ := x } :=
   ds_inst h rfl
-theorem ds_prevValTag {t : RState} (h : DS t) (x : Option ValTag) : DS { t with prevValTag := x } :=
-  ds_inst h rfl
 theorem ds_setCrt {t : RState} (h : DS t) (q x : w32) : DS (t.setCrt q x) := ds_inst h rfl
 theorem ds_overwrite {t : RState} (h : DS t) (v : w64) (tg : model.Tag) : DS (t.overwrite v tg) :=
   ds_inst h (overwrite_frame t v tg).2.1

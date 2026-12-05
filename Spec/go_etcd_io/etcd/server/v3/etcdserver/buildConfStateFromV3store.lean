@@ -35,12 +35,14 @@ needs (`schema.membershipBackend.MustReadMembersFromBackend.spec`: a pooled read
 and the idle membership buckets at `bk`, which decode, `membership.membersDecode bk`): a fresh conf state whose
 voters and learners are the IDs of the members `bk` holds (`membership.membersOfBk`), each once, split by their
 learner flag (`membership.learnerOfBk`), in one enumeration order of the members' map; its other fields zero.
-The pool, the token and the buckets are given back. -/
+The pool, the token and the buckets are given back. (mrm-noax, 2026-12-05, coordinator-E #50 7433436655: with the
+members buckets in the table and never claimed, `d.P.has`, `rbNoClaim`, what the proved read takes.) -/
 abbrev buildConfStateFromV3store.spec : Prop :=
   ∀ (lg : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (bk : GMap GoString backend.BktData),
-  membership.membersDecode bk →
+  membership.membersDecode bk → d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜lg ≠ null⌝ ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
+      backend.rbNoClaim d.γB d.P membership.memberBkts ∗
       backend.rbOwnIn d.γB membership.memberBkts bk }}
     (App (App (Val (@! buildConfStateFromV3store)) (Val #lg))
       (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)

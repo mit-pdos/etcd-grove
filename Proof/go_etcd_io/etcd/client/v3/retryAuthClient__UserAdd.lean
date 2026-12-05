@@ -31,12 +31,13 @@ theorem retryAuthClient.UserAdd.wp_proof
   iunfold retryAuthAt at Hrac
   icases Hrac with ⟨%ac, #Hac, #Hstub⟩
   wp_auto
-  wp_apply wp_authClient_UserAdd ac conn addr Spec Q ctx om cd inp m opts vs $$ [Hlt Hin] as %resp %err Hres
+  wp_apply +noauto wp_authClient_UserAdd ac conn addr Spec Q ctx om cd inp m opts vs $$ [Hlt Hin]
   · iframe #
     iframe
     try (ipureintro; exact Hsz)
+  iintro %resp %err Hres
+  wp_auto
   iapply HΦ
-  simp only [pbAuthUserAddRequest]
   iexact Hres
 
 end proof

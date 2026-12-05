@@ -12,7 +12,11 @@ key is `strings.ToLower("proto")` (`strings.ToLower`'s spec).
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
+public import Perennial.Proof.fmt.Link
+public import Proof.go_etcd_io.raft.v3.Init
 public import Proof.google_golang_org.grpc.encoding.Init
+public import Proof.google_golang_org.grpc.mem.Init
+public import Proof.google_golang_org.protobuf.protoadapt.Init
 public import Proof.google_golang_org.grpc.internal.Hooks
 
 @[expose] public section

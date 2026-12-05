@@ -1,8 +1,8 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeResponse__PbModelUnmarshal.lean`: the reset,
 then `PbModelDecode` at depth 10000 from the empty message; its content's unknown fields are valid
-(`rangeRespDecodeC_valid`), so the decoded message, its sub-messages frozen (`rangeRespDecSt_freeze`), is the
-owned one.
+(`rangeRespDecodeC_valid`), so the decoded message, its sub-messages frozen (`rangeRespDecSt_dec`), is the
+decoded one (`rangeRespDecC`).
 -/
 module
 
@@ -56,7 +56,8 @@ theorem RangeResponse.PbModelUnmarshal.wp_proof
     isplitr
     · iapply ownSlice_nil
     · iapply ownSliceCap_nil
-  wp_apply (wp_Decode l rangeRespEmpty b dq bs (W64 10000) (by decide)) $$ [$Hst $Hb] as %ok ⟨Hb, %c', Hst, %Hok⟩
+  wp_apply (wp_Decode l rangeRespEmpty b dq bs (W64 10000)) $$ [$Hst $Hb] as %ok ⟨Hb, %c', Hst, %Hok⟩
+  rw [show uint.nat (W64 10000) = 9998 + 2 from rfl, rangeRespDecodeD_succ_succ] at Hok
   cases hd : rangeRespDecodeInto rangeRespEmpty bs with
   | none =>
     rw [hd] at Hok; subst Hok
@@ -77,7 +78,7 @@ theorem RangeResponse.PbModelUnmarshal.wp_proof
     rw [hd] at Hok
     obtain ⟨rfl, rfl⟩ := Hok
     have huf : rangeRespUfValid c' := rangeRespDecodeC_valid hd
-    imod (rangeRespDecSt_freeze l c' huf ⊤) $$ Hst with Hst
+    imod (rangeRespDecSt_dec l c' huf ⊤) $$ Hst with Hst
     wp_auto
     iapply HΦ
     rw [show rangeRespDecodeC bs = some c' from hd]

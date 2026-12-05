@@ -182,15 +182,6 @@ theorem memIs_write [SwCfg] (γm : GName) (l : List GoString) :
   iframe Ha Hlb
   ipureintro; exact Hv
 
-/-- Before the write, no configuration fact exists (the writer's authority is empty). -/
-theorem confIs_unwritten (γc : GName) (c : Conf) :
-    monoListAuthOwn (A := Conf) γc 1 [] ∗ confIs γc c ⊢ False := by
-  unfold confIs
-  iintro ⟨Ha, ⟨Hlb, -⟩⟩
-  icases mono_list_auth_lb_valid γc 1 [] [c] $$ Ha Hlb with %H
-  ipureintro
-  simp at H
-
 end slots
 
 /-- The model's key of SwiftPaxos's key `k`: its eight bytes, little-endian (the adapter's

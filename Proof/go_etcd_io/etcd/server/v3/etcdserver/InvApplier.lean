@@ -135,12 +135,12 @@ a request with an id or a header (`irrId`: else `apply.Apply` panics; pre-3.0 en
 compaction nor empty (`dispatchOk`), and satisfying the txn package's premises at `x.log`
 (`rqOk`: `apply.Apply.spec`'s), in a cluster that grants leases or not (`lg`; the lease-grant
 stage's §2.8, 2026-11-03: `rqOk lg`, at `lg = false` what it was). -/
-def entryOk (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) : Prop :=
+def entryOk [GooseExts] (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) : Prop :=
   m.data = [] ∨ ∃ rq, apply.irrDecode m.data = some rq ∧ (∃ id, apply.irrId rq = some id) ∧
     apply.rqOk lm x.log rq ∧ apply.dispatchOk x.chain.authOn rq
 
 /-- **An entry's premise in a cluster that grants none is one in any.** -/
-theorem entryOk_of_false (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) (h : entryOk .none x m) :
+theorem entryOk_of_false [GooseExts] (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) (h : entryOk .none x m) :
     entryOk lm x m := by
   rcases h with h | ⟨rq, hdec, hid, hrq, hd⟩
   · exact Or.inl h
@@ -736,12 +736,14 @@ a `mvcc.KBReal`, the epoch's `B`, which the chain's tie `E.BkTie` names (`srvBkT
 store's names' `E.γ.kb = some d`); the two mode clauses gone, the API's backend always compacting
 and the store having no mode.) (Auth-lease S4 item 7b) No lessor window open (`E.win = none`): the server opens one per
 entry, on a copy of `E`; and (K1, F4) the apply thread's share of the store's state a quarter (`E.stq = ¼`), the
-lessor-window tie (`srvApi.winTieRes`, in `srvKVInvs`) holding the other quarter. -/
+lessor-window tie (`srvApi.winTieRes`, in `srvKVInvs`) holding the other quarter. (msm-noax,
+2026-12-04) The backend's table has the `members` bucket (`bootOk`'s `hmbP`; a snapshot's backend has
+the old one's parameters), which `applyConfChange`'s member save takes. -/
 def srvEnvOk (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (cl : Loc) : Prop :=
   E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧ (E.win = none ∧ E.stq = (1 : Qp).half.half) ∧
     ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = srvRestRWH γB H ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
-        H = srvObjsOn al st lp cl B.be
+        H = srvObjsOn al st lp cl B.be ∧ B.P.has mvcc.membersBI
 
 /-- **The server's current backend, with its hooks** (persistent; 2026-11-02, the user's approval,
 branch `snap-window`): the store's backend `d` (`E.γ.kb`) is the real backend whose batch lock has
@@ -882,9 +884,30 @@ abbrev srvBeIface (be : Loc) : GoInterface :=
 /-- **What a reader of `s.be` knows of the backend `d`** (persistent; D22 receiver epochs, S7b,
 2026-10-23): its contract at the store's late-bound writer resource and some hooks' resource
 (`backend.isBackend`), what the storage-version monitor writes it through. True of every backend
-the server ever holds, so it is kept in `s.bemu`'s lock invariant with the field (`bemuP`). -/
+the server ever holds, so it is kept in `s.bemu`'s lock invariant with the field (`bemuP`). (The
+backend-model predicate stage, part 2, 2026-12-05) And its hook values' bit at `true` (`hvV`: every
+open is of data holding the protocol's meta keys, `KBReal_hvWfD_of_metaIs`), what `StorageVersion`'s
+read of the consistent index and term needs; and the backend's pool of reader slots (`rdPool`,
+persistent), from which a reader of `s.bemu` checks out its slot with its thread token. (mrm-noax,
+2026-12-05, coordinator-E #50 7433436655) With the members buckets never claimed (`backend.rbNoClaim`, persistent:
+every write to them goes through the batch transaction, so no Go code needs their claim) and in its table: what
+`MustReadMembersFromBackend`'s read takes (`ValidateConfigurationChange`'s, `Recover`'s). -/
 def srvBeRO (d : mvcc.KBReal) : IProp GF :=
-  iprop(∃ (gx : GName) (Pk : IProp GF), backend.isBackend d.γB d.P (mvccW gx) Pk d.be)
+  iprop(∃ (gx : GName) (Pk : IProp GF), backend.isBackend d.γB d.P (mvccW gx) Pk d.be ∗
+    backend.hvV d.γB true ∗ backend.rdPool d.γB d.P d.be ∗
+    backend.rbNoClaim d.γB d.P membership.memberBkts ∗
+    ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI⌝)
+
+/-- The apply thread's reader pool holds the backend's (persistent) pool of reader slots. -/
+theorem bkRPool_rdPool (γ : backend.BNames) (P : backend.BParams) (b : Loc) :
+    backend.bkRPool (GF := GF) γ P b ⊢ backend.bkRPool γ P b ∗ backend.rdPool γ P b := by
+  unfold backend.bkRPool
+  iintro ⟨#Hp, Hs⟩
+  isplitl [Hs]
+  · isplitr
+    · iexact Hp
+    · iexact Hs
+  · iexact Hp
 
 instance srvBeRO_persistent (d : mvcc.KBReal) : Persistent (srvBeRO (GF := GF) d) := by
   unfold srvBeRO; infer_instance
@@ -894,7 +917,7 @@ instance srvBeRO_persistent (d : mvcc.KBReal) : Persistent (srvBeRO (GF := GF) d
 theorem srvBeRO_etcdVerifyOff (d : mvcc.KBReal) : srvBeRO (GF := GF) d ⊢ ⌜EtcdVerifyOff (GF := GF)⌝ := by
   iintro #H
   iunfold srvBeRO at H
-  icases H with ⟨%gx, %Pk, #Hb⟩
+  icases H with ⟨%gx, %Pk, #Hb, -⟩
   iapply backend.isBackend_etcdVerifyOff $$ Hb
 
 /-- **The apply thread's part of the server's backend** (D22 receiver epochs, S7b, 2026-10-23;
@@ -912,12 +935,14 @@ backend's to the goroutine closing it, with its other open shares, and holds the
 (`apply.bkRT d`: one slot of the backend's counted stock, `backend.rdStock`, taken at `NewServer`,
 the new backend's at `applySnapshot`), lent to each entry's `Apply`/`dispatch` (`kvOwnPre`) and to
 `applyConfChange`, given back through `apply.bkRTOf E` (`bkRTOf_srv`). Until then mvcc's
-`storeRT` was in the sole writer's `writerOwn`. -/
+`storeRT` was in the sole writer's `writerOwn`. (2026-12-05, `/version`'s item 1, option B, coordinator-E #85
+7434609142) And the server's whole live flag `E.γlv` at `false` (`bemuP`'s closed case), which the stop hands to
+`Cleanup`, the one to flip it. -/
 def srvBeOwn (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
     dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
-    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d)
+    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own 1) false)
 
 /-- **The apply thread's applier state at its current lessor window** (auth-lease S4 item 7b F4, option (A)): the apply
 package's `applyKV` at a copy of `E` with the window `w` the apply thread holds open between entries (the server's base
@@ -1530,7 +1555,7 @@ theorem srvBeOwn_frag (s : Loc) (E : apply.AEnv GF) :
       (dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwn s E) := by
   iintro H
   iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt⟩
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
@@ -1538,7 +1563,7 @@ theorem srvBeOwn_frag (s : Loc) (E : apply.AEnv GF) :
   iintro Hg
   iunfold srvBeOwn
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt
+  iframe Hbe Hg Hro Hpl Hrt Hlv
   ipureintro; exact Hd
 
 /-- **The apply thread's backend facts and pool of readers, lent from its part of `s.be`**
@@ -1550,7 +1575,7 @@ theorem srvBeOwn_pool (s : Loc) (E : apply.AEnv GF) :
       (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ srvBeOwn s E) := by
   iintro H
   iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt⟩
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
@@ -1558,7 +1583,7 @@ theorem srvBeOwn_pool (s : Loc) (E : apply.AEnv GF) :
   iintro Hpl Hrt
   iunfold srvBeOwn
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt
+  iframe Hbe Hg Hro Hpl Hrt Hlv
   ipureintro; exact Hd
 
 omit package_sem in

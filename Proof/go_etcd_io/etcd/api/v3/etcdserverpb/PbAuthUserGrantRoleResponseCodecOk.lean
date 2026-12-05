@@ -3,7 +3,7 @@
 (`PbPutRequestCodecOk.lean`), for the first nested type. The size-cache witness is `authUserGrantRoleRespFresh` (the
 level's flag and its sub-messages' witnesses); the owned message holds frozen sub-messages (s4-design
 amendment 1); the round trip `authUserGrantRoleRespDecodeC_enc`, the decoded size bound `authUserGrantRoleRespDecodeC_size`
-(`PbAuthUserGrantRoleResponseWire.lean`). Closed in `PbAuthUserGrantRoleResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbAuthUserGrantRoleResponseWire.lean`). Closed in `PbAuthUserGrantRoleResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -216,8 +216,8 @@ theorem pbAuthUserGrantRoleRespC_ownedOk
     pbAuthUserGrantRoleRespO_ownCFresh, pbAuthUserGrantRoleRespO_anyC, pbEncC_pbAuthUserGrantRoleRespC]
   try dsimp only [pbAuthUserGrantRoleRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthUserGrantRoleRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthUserGrantRoleRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthUserGrantRoleResponse) : IProp GF) ⊢ authUserGrantRoleRespAny l

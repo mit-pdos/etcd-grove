@@ -212,7 +212,7 @@ local macro "run_msg" : tactic => `(tactic| (
     iframe #
     ipureintro
     exact ⟨rfl, Hst.2.1, Hst.2.2.1, Hst.2.2.2.1⟩
-  ihave #Hperm := stream_perm Rh ty lid pid a R γk γw fr s st Hc HR3.1 $$ Hreg Hfs Hdep
+  ihave #Hperm := stream_perm Rh ty lid pid a R γk γw fr s st Hc HR3.1 HR3.2.2 $$ Hreg Hfs Hdep
   ihave #Hwr := respWriter_writerAt (raftHttpNet Rh) (hWrite _) wi a R γk
   (try wp_auto)
   wp_apply (wp_stream_encode hMsgEnc hV2Enc True ty lid pid fs _ ei rfl wi s _ _ (chainBytes fr) ml st
@@ -325,7 +325,7 @@ local macro "run_hb" : tactic => `(tactic| (
   have Hmar : MsgMarshals m' := Heqv.2 rfl
   ihave #Hdep : frameDep Rh.γn.N γw pid fr.length (wireOf m') $$ []
   · iunfold frameDep; ileft; ipureintro; exact Hhb'
-  ihave #Hperm := stream_perm Rh ty lid pid a R γk γw fr s m' Hc HR3.1 $$ Hreg Hfs Hdep
+  ihave #Hperm := stream_perm Rh ty lid pid a R γk γw fr s m' Hc HR3.1 HR3.2.2 $$ Hreg Hfs Hdep
   ihave #Hwr := respWriter_writerAt (raftHttpNet Rh) (hWrite _) wi a R γk
   wp_apply (wp_stream_encode hMsgEnc hV2Enc True ty lid pid fs _ ei rfl wi s _ _ (chainBytes fr) l' m'
       ⟨Hmar, fun _ => ⟨Hmar, Or.inl ⟨Hhb', Hw'⟩⟩⟩) $$ [HencO Hrw Hl']

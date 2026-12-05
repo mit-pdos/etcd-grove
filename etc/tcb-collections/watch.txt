@@ -48,9 +48,6 @@ axiom v3rpc.ctxCauseOk_cancellable
 axiom v3rpc.pbWatchRequestT_reg
 axiom v3rpc.pbWatchResponseT_reg
 axiom zap.Stack.wp_proof
-opaque apply.irrDecodeRest
-opaque apply.semverAtMostServer
-opaque apply.semverValid
 opaque grpcCliPI
 opaque grpcSrvPI
 opaque mvcc.kvEncode

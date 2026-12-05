@@ -165,7 +165,7 @@ local macro "idx_auto " h:ident : tactic =>
 theorem wp_espImpl (γ : QNames) (k : Nat) (re : Loc) (idx s : w64) (pl : Loc)
     (pv : ProposerMessage_Proposal) (v : pure.Val) (me : Int) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ isRecorder γ k re ∗
-        ptProp pl .discard pv ∗ valRep (propValue pv) v ∗ evIn γ (.send (sint.Z idx) me (sint.Z s) v) ∗
+        fieldsProp pl .discard pv ∗ valRep (propValue pv) v ∗ evIn γ (.send (sint.Z idx) me (sint.Z s) v) ∗
         ⌜1 ≤ sint.Z idx ∧ sint.Z idx < 1000000⌝ }}
       (App (App (App (Val (re @!! go.GoType.PointerType Recorder.ty @!! go!"espImpl")) (Val #idx))
         (Val #s)) (Val #pl))
@@ -242,7 +242,7 @@ theorem wp_espImpl (γ : QNames) (k : Nat) (re : Loc) (idx s : w64) (pl : Loc)
       with ⟨Helem, Hsl⟩
     simp only [Hb, _root_.and_self, ↓reduceIte]
     wp_auto
-    ihave Hpf := ptProp_fields _ _ $$ Hp
+    ihave Hpf := Hp
     iunfold fieldsProp at Hpf
     iNamed Hpf
     wp_join iprop(∃ sv' : RecorderSlot, "Helem" ∷ sliceIndexRef RecorderSlot (sint.Z idx) sl' ↦ sv' ∗

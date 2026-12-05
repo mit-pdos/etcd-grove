@@ -56,11 +56,6 @@ theorem OSim.none_r {o : Option Copy} (h : OSim o none) : o = none := by
   | none => rfl
   | some _ => exact h.elim
 
-theorem OSim.none_l {o : Option Copy} (h : OSim none o) : o = none := by
-  cases o with
-  | none => rfl
-  | some _ => exact h.elim
-
 theorem OSim.some_l {o : Option Copy} {cp : Copy} (h : OSim (some cp) o) :
     ∃ cp', o = some cp' ∧ CopySim cp cp' := by
   cases o with
@@ -232,14 +227,6 @@ theorem SimFrame.of_frame {s t : RState} (h : Frame s t) : SimFrame s t :=
 theorem SimFrame.trans {s t u : RState} (h1 : SimFrame s t) (h2 : SimFrame t u) (hf : Frame s t) :
     SimFrame s u :=
   ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, fun q i => by have := h2.2.2 q i; rwa [hf.2.1] at this⟩
-
-theorem simFrame_setInst {s : RState} {q i : w32} {cp cp' : Copy} (hc : s.inst q i = some cp)
-    (hs : CopySim cp cp') : SimFrame s (s.setInst q i cp') := by
-  refine ⟨rfl, rfl, fun q' i' => ?_⟩
-  rw [setInst_inst]
-  split
-  · rename_i e; obtain ⟨rfl, rfl⟩ := e; rw [hc]; exact hs
-  · exact OSim.refl _
 
 /-- **A near-frame step** keeps the invariant with the same history. -/
 theorem inv_sim {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {e : Ev} {s' : RState} {o : List Out}

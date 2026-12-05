@@ -57,18 +57,20 @@ theorem apply.applierV3backend.ClusterVersionSet.wp_proof
   wp_auto
   wp_apply HVer as %prev Hpv
   wp_apply hMP as %rv Hrv
-  icases Hrv with (⟨-, %nv, %nx, %Hnv, #Hnx, #Hsv⟩ | %Hn)
+  icases Hrv with (⟨%nv, %nx, %Hnv, #Hnx, %Hsv⟩ | %Hn)
   rotate_left
-  · exact absurd Hvalid.1 Hn.1
+  · exact absurd Hvalid.1 (apply.not_semverValid_of_parse Hn.1)
   obtain ⟨rfl, Hnv⟩ := Hnv
   wp_auto
   ihave #Hpmb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
   ihave #Hpapi : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api $$ []
   · iPkgInit
-  wp_apply HSV $$ [$Hpmb $Hpapi $Hcs $Hwt $Hrt $Htie $Hsv $HRO] as ⟨HPP, Hrt, Htie, HRO⟩
+  wp_apply HSV $$ %nv %nx %ver [$Hpmb $Hpapi $Hcs $Hwt $Hrt $Htie $Hnx $HRO] as ⟨HPP, Hrt, Htie, HRO⟩
   · isplitr
     · ipureintro; exact Hnv
+    isplitr
+    · ipureintro; exact Hsv
     ipureintro; exact Hvalid.2
   wp_if_destruct
   · -- no previous version

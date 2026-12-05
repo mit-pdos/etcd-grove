@@ -206,6 +206,11 @@ EtcdServer__FeatureEnabled: @
 grpc_CustomCodec:
 grpc_StatsHandler:
 otelgrpc_NewServerHandler:
+# (grpc-otelopt, 2026-12-04, #81) the two option constructors etcd's `embed` passes in
+# `TracerOptions`, proved over otelgrpc's translated `config.go` to give `otelSrvOptOk`, the premise
+# of `NewServerHandler` (no caller here: every `TracerOptions` is nil)
+otelgrpc_WithPropagators:
+otelgrpc_WithTracerProvider:
 grpc_ChainUnaryInterceptor:
 grpc_ChainStreamInterceptor:
 grpc_MaxRecvMsgSize:

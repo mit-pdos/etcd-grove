@@ -9,6 +9,7 @@ or a status error); a request `v` (the receiver's token at `[v]`) goes, with the
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc._Driver_ServerStream_Handler
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -41,8 +42,7 @@ theorem _Driver_ServerStream_Handler.wp_proof
   subst Hst
   wp_auto
   ihave Hm : iprop((strmT (GF := GF)).own «$r0_ptr») $$ [«$r0»]
-  · simp only [strmT, pbStringValueS]
-    iexists _
+  · iapply pbStringValueS_own_intro
     iexact «$r0»
   have hty : msgAny (strmT (GF := GF)).ty «$r0_ptr» =
       interface.mkOk (go.GoType.PointerType Msg.ty) #«$r0_ptr» := rfl
@@ -69,8 +69,7 @@ theorem _Driver_ServerStream_Handler.wp_proof
     ihave #Hst := hw $$ [ServerStream]
     · iframe #
       iintro !> %l Hl
-      simp only [strmT, pbStringValueS]
-      iexists _
+      iapply pbStringValueS_own_intro
       iexact Hl
     simp only [hsrv, ↓reduceIte]
     wp_auto

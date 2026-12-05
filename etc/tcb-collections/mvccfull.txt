@@ -22,6 +22,7 @@ axiom os.Getpagesize.wp_proof
 axiom prometheus.NewCounter.wp_proof
 axiom prometheus.NewGauge.wp_proof
 axiom prometheus.NewGaugeFunc.wp_proof
+axiom prometheus.NewGaugeVec.wp_proof
 axiom prometheus.NewHistogram.wp_proof
 axiom proto.EqualStatus.wp_proof
 axiom proto.Marshal.wp_proof
@@ -32,8 +33,7 @@ axiom semver.NewVersion.wp_proof
 axiom sort.SliceIsSorted.wp_proof
 axiom strings.ToLower.wp_proof
 axiom zap.Stack.wp_proof
-opaque apply.semverIsCore
-opaque apply.semverValid
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
+opaque prometheus.vecLabels

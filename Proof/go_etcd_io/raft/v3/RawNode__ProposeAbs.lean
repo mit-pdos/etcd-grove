@@ -158,7 +158,7 @@ local macro "prop_tail" : tactic => `(tactic| (
         (by rw [Hfr.2.2.2.2.2.2.2.2.1])) $$ Hsc
     ihave Hrntr := rnTrace_none (GF := GF) γ rnv.raft' id cf rs.delivered s'
       (by rw [LocalFrame.ns Hfr]; exact Hgtr.trans HtrG)
-    iapply HΦ $$ %err %(toRState rs fp s') %(uint.nat s'.logst.inprogress - 1)
+    iapply HΦ $$ %err %(toRState rs fp s' gc) %(uint.nat s'.logst.inprogress - 1)
     simp only [named]
     isplitl [Hrn Hphys Hghost Hsteps Hsteps_cap Hpend Hledger Hrntr Hsc Hdd]
     ihave #Hhist' := restoredSnapHistory_keep γ id Hfr.2.2.2.2.2.1 $$ Hhist
@@ -166,8 +166,14 @@ local macro "prop_tail" : tactic => `(tactic| (
       (by first | exact Href.voteLe.1 | exact Hcv.1.voteLe.1 | exact Hvr.1 | omega)
       (logStoreRec_ksn Hfr.2.2.2.2.2.1) (by first | exact Href.commit_mono | exact Hcv.commit | exact Hc) (by first | exact Href.snapQueue | exact Hcv.queue | exact Hcv.1.snapQueue) $$ Hledger
     ihave #Hsloc' := snapLocOk_keep γ id (.inl Hfr.2.2.2.1) $$ Hsloc
-    · iapply ownRawNodeAt_intro γ rn id rs (toRState rs fp s') qs (uint.nat s'.logst.inprogress - 1) sc
-        s' cf fp rnv sv hprev steps Hwf' Hin Hasync
+    -- (session bp6) a boot-pending node stays one (the role is kept: `LocalFrame`)
+    icases ownRawNode_bootPendR γ rs gc fp _ cf rnv.raft' id s'
+        (fun hd hb => BootPendR.local_step ((Hcftie hd).2.2 hb) rfl Hfr.2.2.2.2.2.2.2.2.2.1 Hc)
+        $$ Hphys Hghost
+      with ⟨%Hbpd, Hphys, Hghost⟩
+    · iapply ownRawNodeAt_intro γ rn id rs (toRState rs fp s' gc) qs (uint.nat s'.logst.inprogress - 1) sc
+        s' cf fp rnv sv hprev steps (Hcftie := RNTie.mono Hcftie rfl rfl rfl rfl fun hd hb _ => Hbpd hd hb)
+        Hwf' Hin Hasync
         (by rw [Hap']; exact Hdlen) (by rw [Hfr.2.2.1]; exact Hunp)
         (by rw [Hfr.2.2.2.1]; exact Hsnap)
         (stepsOk_mono s s' _ Hfr.1 ⟨Hfr.2.2.2.2.1, (logStoreRec_stored Hfr.2.2.2.2.2.1)⟩ Hc Hap'
@@ -193,7 +199,7 @@ local macro "prop_tail" : tactic => `(tactic| (
     intro md hmd
     have Hg := (Hlifted md hmd).2.1
     refine ⟨fun Adm => by
-      rw [← Hps]
+      rw [← Hps, Hgcs md hmd]
       exact recvEndR_of_prop (by simp [absMsg, absMsgFrom, Msg.mkV]) rfl
         (by rw [(HCf md hmd).2.2]; exact (Hlifted md hmd).1) (Hlifted md hmd).2.2 Hfr.2.2.2.1
         Hfr.2.2.2.2.1 ⟨rfl, rfl⟩ hnc, ?_⟩
@@ -223,9 +229,12 @@ theorem RawNode.Propose.wp_absProof
   icases ownRaftPhysC_cq cf rnv.raft' id s $$ Hphys with ⟨#Hcq0, Hphys⟩
   icases ownRaftPhysC_sdr cf rnv.raft' id s $$ Hphys with ⟨#Hsd0, Hphys⟩
   icases ownStepGhost_followerVotes γ _ cf id s $$ Hghost with ⟨%Hfv, Hghost⟩
-  icases ownStepGhost_cfgScope γ rs fp _ cf id s $$ Hghost with ⟨%Hcfm, Hghost⟩
+  icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
   have HCf : ∀ md, sc = some md → CfgScope γ cf ∧ cf.learners = ∅ ∧ rs.cfg.cfg = cf := fun md h =>
     cfgScope_ofMd (hsc0 md h).2.1 (Hscope md h).1 (Hscope md h).2.1 Hcfm
+  -- (session bp6) in the scope the node is not boot-pending (`RnCfgIn`): the ghost configuration the tracker
+  have Hgcs : ∀ md, sc = some md → gc = rs.cfg := fun md h =>
+    RNTie.gc_eq Hcftie (Hscope md h).2.1.2.2.2.2 (Hscope md h).2.1.2.2.2.1
   have Hlift : ∀ md, sc = some md → LiftScopeK rs.k cf id s ∧ AckScope cf := fun md h => by
     obtain ⟨Hs, Hc, Hk, -⟩ := Hscope md h
     obtain ⟨HC, -, -⟩ := HCf md h
@@ -237,7 +246,7 @@ theorem RawNode.Propose.wp_absProof
   wp_apply wp_MessageType_Enum (W32 2) as %pty Hpty
   imod cellRO_alloc $$ Hpty with #cTy
   wp_apply raft.wp_load_idC $$ Hphys as Hphys
-  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied gc (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
   icases ownRaftPhysC_sn cf rnv.raft' id s $$ Hphys with ⟨%Hns0, Hphys⟩
   wp_apply wp_slice_literal_ex (V := Loc)
   wp_alloc l0 as Hl0
@@ -296,7 +305,7 @@ theorem RawNode.Propose.wp_absProof
       (by msg_ne)
       (fun _ => rfl) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
       (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
-      (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne)) (fun h => absurd h (by msg_ne))
+      (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by msg_ne))
       (by tr_none) (Hlift md0 hmd0).2 $$ [$Hphys $Hghost $Hlc1 Hm Htk Hcr]
     · prop_frame
       isplitr
@@ -325,7 +334,7 @@ theorem RawNode.Propose.wp_absProof
       (by msg_ne)
       (fun _ => rfl) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
       (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
-      (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne)) (fun h => absurd h (by msg_ne))
+      (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by msg_ne))
       (by tr_none) $$ [$Hphys $Hghost $Hlc1 Hm Htk Hcr]
     · prop_frame
       · imodintro

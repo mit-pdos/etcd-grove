@@ -5,6 +5,7 @@ Lean-first; see `InvRange.lean`, `RangeModel.lean`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvRange
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ReplyRt
 
 @[expose] public section
 
@@ -28,7 +29,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 /-- `asembleRangeResponse(rr, r)`: a fresh response (read-only from then on) with header revision
 `rr.Rev`, the first `limit` key-values (a positive limit), `More` if more remained
 (`srvTrunc`, `srvMore`), values dropped if keys-only (`respKv`), and `rr.Count`. The result's
-key-values are the response's (shared, read-only). -/
+key-values are the response's (shared, read-only). (#81 R-W D5', 2026-12-05, ledger of that date) And
+the reply's runtime cells (`txn.rangeRespRt`), for `dispatch`'s deferred `proto.Size`. -/
 abbrev txn.asembleRangeResponse.spec : Prop :=
   ∀ (rr r : Loc) (o : OpFull) (rev count : w64) (vs : List EtcdKv),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗
@@ -36,7 +38,8 @@ abbrev txn.asembleRangeResponse.spec : Prop :=
     (App (App (Val (@! txn.asembleRangeResponse)) (Val #rr)) (Val #r))
   {{ (resp : Loc), RET #resp;
       txn.rangeResponseIs resp rev ((txn.srvTrunc o vs).map (txn.respKv o)) (txn.srvMore o vs) count ∗
-      txn.respHdrOwn (structFieldRef etcdserverpb.RangeResponse go!"Header" resp) }}
+      txn.respHdrOwn (structFieldRef etcdserverpb.RangeResponse go!"Header" resp) ∗
+      txn.rangeRespRt resp }}
 
 end spec
 

@@ -4,7 +4,7 @@
 sub-messages. The size-cache witness is `leaseTTLRespFresh` (the level's flag and its `Header`'s witness);
 the owned message holds a frozen `Header` and frozen keys (s4-design amendment 1); the round trip
 `leaseTTLRespDecodeC_enc`, the decoded size bound `leaseTTLRespDecodeC_size`
-(`PbLeaseTimeToLiveResponseWire.lean`). Closed in `PbLeaseTimeToLiveResponseCodecOkLinked.lean`. Not registered (`pbModelOf`).
+(`PbLeaseTimeToLiveResponseWire.lean`). Closed in `PbLeaseTimeToLiveResponseCodecOkLinked.lean`. Nothing is registered (there is no registry since #37 S5).
 -/
 module
 
@@ -218,8 +218,8 @@ theorem pbLeaseTTLRespC_ownedOk
     pbLeaseTTLRespO_ownCFresh, pbLeaseTTLRespO_anyC, pbEncC_pbLeaseTTLRespC]
   try dsimp only [pbLeaseTTLRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : LeaseTTLRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : LeaseTTLRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.LeaseTimeToLiveResponse) : IProp GF) ⊢ leaseTTLRespAny l

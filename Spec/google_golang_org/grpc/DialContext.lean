@@ -5,7 +5,7 @@ Rocq counterpart).
 -/
 module
 
-public import Proof.google_golang_org.grpc.InvDial
+public import Proof.google_golang_org.grpc.InvGrpcDialOk
 
 @[expose] public section
 
@@ -14,13 +14,14 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI
+open Iris Iris.BI Net
 
 section spec
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [π : NetProtoGS]
 
 /-- **`grpc.DialContext(ctx, target, opts...)`, non-blocking, to a target grpc resolves to itself**:
 dial options doing `ds` (`dialOptsAt`) with grpc's insecure transport credentials (`dialInsecure`), no
@@ -32,14 +33,17 @@ reports the one address `target`). Returns no error and a connection that reache
 `target` with the unary interceptor chain the options set (`unaryIcsOf ds`) and no default call
 options, whose attempts carry no per-RPC credentials (`connCredsOk … []`), dialed with the options
 `connOptsOf ds`. Any `ctx`: a non-blocking dial (no option sets `WithBlock`) returns before reading
-it. -/
+it. The target's protocols admit gRPC's client preface (`ccDialOk target`; #81's F1, 2026-12-04, ledger):
+`DialContext` leaves idleness, and the model, as grpc-go, connects to the target at once and writes the
+preface, with no RPC. -/
 abbrev grpc.DialContext.spec : Prop :=
   ∀ (ctx : GoInterface) (target : GoString) (sl : GoSlice) (ds : List GrpcDialOpt)
     (Ok : IProp GF → Prop),
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ dialOptsAt sl ds ∗
       ⌜(∀ rbs, GrpcDialOpt.resolvers rbs ∉ ds) ∧ (∀ s, GrpcDialOpt.defaultScheme s ∉ ds) ∧
         dialInsecure ds ∧ credsOfDial ds = [] ∧ (∀ b ∈ target, passthroughByteOk b) ∧
-        ∃ (b : w8) (rest : GoString), target = b :: rest ∧ 48 ≤ b.toNat ∧ b.toNat ≤ 57⌝ }}
+        ∃ (b : w8) (rest : GoString), target = b :: rest ∧ 48 ≤ b.toNat ∧ b.toNat ≤ 57⌝ ∗
+      ccDialOk target }}
     (App (App (App (Val (@! google_golang_org.grpc.DialContext)) (Val #ctx)) (Val #target))
       (Val #sl))
   {{ (conn : Loc) (err : GoInterface), RET (PairV #conn #err);

@@ -32,7 +32,7 @@ abbrev membership.newMember.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗ sl ↦*□ us }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.membership.newMember)) (Val #name)) (Val #sl)) (Val #id)) (Val #il))
   {{ (m : Loc), RET #m;
-      membership.memberAt m 1 ⟨id, us.map membership.urlStrOf, il, name, []⟩ }}
+      membership.memberAt m 1 ⟨id, us.map membership.urlStrOf, il, name, [], false⟩ }}
 
 end spec
 

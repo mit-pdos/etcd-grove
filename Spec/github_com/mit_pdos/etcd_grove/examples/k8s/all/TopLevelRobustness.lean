@@ -53,6 +53,14 @@ conclusion): every process is launched with `GODEBUG`'s `fips140` setting unset 
 once, at `crypto/internal/fips140`'s `init` (which the program runs: raft imports `crypto/rand`), and it
 cannot change afterwards. Any value other than `on`, `only`, `debug`, `off` or `""` panics there;
 `on`, `only` and `debug` turn on FIPS 140-3 mode, which the models do not describe.
+
+**The `httpmuxgo121` setting** (#85, approved by Upamanyu, #85 7401319480; an initial-state
+assumption of the launch, the plain line after the `fips140` one): every process is launched with
+`GODEBUG`'s `httpmuxgo121` setting not `1` (`net.http.godebugHttpmuxgo121`, the opaque text of the
+setting as net/http's `init` reads it, from the process's `GODEBUG` and the binary's default GODEBUG;
+one constant, so the same condition on every machine). Under `1`, net/http's `ServeMux` routes by Go
+1.21's rules and redirects with `301` (`notes/axiom-review/http-handlefunc.md`), which the models of
+the members' peer mux (`http.mux_handlerOk_spec`) do not describe.
 -/
 module
 
@@ -119,12 +127,17 @@ def k8s_robust_single_process.spec : Prop :=
           ctxs' boot')
     (σ : state) (g : GlobalState) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
     -- initial-state assumption: `ETCD_VERIFY` unset or empty (its value enables no check)
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     -- initial-state assumption: the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
-    (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- (wal-link P2) the members' WAL areas exist at start and hold no WAL
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (k8sProgDirs k₁ k₂)),
     (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
+    -- initial-state assumption of the launch: `GODEBUG` does not set `httpmuxgo121=1` (#85
+    -- 7401319480; net/http's `init` reads it once: under `1` its `ServeMux` routes by Go 1.21's rules and
+    -- redirects with `301`, which the models do not describe; `net.http.godebugHttpmuxgo121`, the
+    -- setting's opaque text)
+    (net.http.godebugHttpmuxgo121 ≠ go!"1") →
     Robustness.Robust [] [(k8sProgram k₁ clients ops watchers wops n₁ k₂ n₂, σ)] g
       (threads := 2 ^ 28) (bound := 2 ^ 48)
 

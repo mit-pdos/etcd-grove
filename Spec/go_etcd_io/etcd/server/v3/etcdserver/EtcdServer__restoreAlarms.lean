@@ -33,7 +33,9 @@ the apply contract at the backend's batch lock `Pk` and any frozen hook, as
 then, false; D22 receiver epochs, S7c: on whichever backend the store's user's half `alarmBeOn`
 names) in `s.alarmStore`, no error, the part **idle**. (2026-11-02, the backend-auth-split stage:
 until then also an error arm, the field unchanged, which `NewAlarmStore` never takes, and the
-writer's half `rbOwn`.) -/
+writer's half `rbOwn`.) (alarm-noax, 2026-12-05, coordinator-E's OK on #50) Two write-back tokens
+and the alarm bucket's claim tokens (`rbClaimToks d.γB d.P (· = "alarm")`, given back), as
+`NewAlarmStore.spec` takes them: until then one token and no claim tokens. -/
 abbrev EtcdServer.restoreAlarms.spec : Prop :=
   ∀ (s lg : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp) (a0 : Loc) (dq : DFrac)
     (S : GoString → Prop) (r : GMap GoString backend.BktData),
@@ -44,12 +46,13 @@ abbrev EtcdServer.restoreAlarms.spec : Prop :=
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be :
           GoInterface) ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ backend.wbTok d.γB ∗
-      backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
-      backend.rbPart d.γB S r ∗ ⌜(r.lookup go!"alarm").getD ∅ = ∅⌝ ∗ srvAlarmStoreAddr s ↦ a0 }}
+      backend.wbTok d.γB ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
+      backend.rbPart d.γB S r ∗ backend.rbClaimToks d.γB d.P (· = go!"alarm") ∗
+      srvAlarmStoreAddr s ↦ a0 ∗ ⌜(r.lookup go!"alarm").getD ∅ = ∅⌝ }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"restoreAlarms")) (Val #()))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ backend.bOpen d.γB qo ∗
       backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
-      backend.rbOwnIn d.γB S (r.insert go!"alarm" ∅) ∗
+      backend.rbOwnIn d.γB S (r.insert go!"alarm" ∅) ∗ backend.rbClaimToks d.γB d.P (· = go!"alarm") ∗
       srvBeAddr s ↦{dq} (interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be :
           GoInterface) ∗

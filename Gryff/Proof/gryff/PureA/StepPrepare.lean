@@ -124,9 +124,6 @@ theorem sentR_single (R j : Fin nR) (msg : Msg) :
     sentR j [.send R msg] = if R = j then [msg] else [] := by
   by_cases h : R = j <;> simp [sentR, h]
 
-theorem setInst_inst' (s : RState) (q i : w32) (c : Copy) (q' i' : w32) :
-    (s.setInst q i c).inst q' i' = if q' = q ∧ i' = i then some c else s.inst q' i' := rfl
-
 /-! ## The history at one instance -/
 
 /-- `G` with `g` at `(q, i)`. -/
@@ -348,10 +345,6 @@ theorem countP_step {c c1 : Cfg gNet} {a : Fin nR} {e : Ev} {z : Msg} {o : List 
     split <;> simp_all <;> omega
   · rw [inflight_other hinf h, List.countP_append]; simp only [h, false_and, ite_false]; omega
 
-theorem st_step {c c1 : Cfg gNet} {a : Fin nR} {s' : RState}
-    (hst : c1.st = fun j => if j = a then s' else c.st j) (j : Fin nR) :
-    c1.st j = if j = a then s' else c.st j := by rw [hst]
-
 /-! ## Statuses -/
 
 theorem st_facts :
@@ -365,9 +358,6 @@ theorem st_facts :
   decide
 
 theorem none_not : ¬ isPre St.NONE ∧ ¬ isCommitted St.NONE := by
-  unfold isPre isCommitted; decide
-
-theorem acc_not : ¬ isPre St.ACCEPTED ∧ ¬ isCommitted St.ACCEPTED := by
   unfold isPre isCommitted; decide
 
 theorem rstBelow_le {g : Gh Val} {b b' : Int} (h : RstBelow g b) (hle : b ≤ b') : RstBelow g b' := by

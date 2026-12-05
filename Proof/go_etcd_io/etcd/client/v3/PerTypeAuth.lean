@@ -585,8 +585,8 @@ theorem pbAuthenticateResponseT_repSat : (pbAuthenticateResponseT (GF := GF)).Re
     ?_, ?_⟩
   · intro m
     simp only [pbAuthenticateResponseT, pbAuthenticateResponse]
-    iintro ⟨%v, Hp, -⟩
-    ihave %H := typedPointsto_not_null $$ Hp
+    unfold EtcdPb.authenticateRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   change GoString at m

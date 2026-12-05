@@ -305,6 +305,7 @@ theorem rafthttp.Transport.Handler_core
     (hPServe : rafthttp.pipelineHandler.ServeHTTP.spec (GF := GF) (hG := hG))
     (hSServe : rafthttp.streamHandler.ServeHTTP.spec (GF := GF) (hG := hG))
     (hSnServe : rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG))
+    (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (Rh : RaftHttp GF) (t : Loc) (lid : w64) (γd : GName) (R : IProp GF) (γs γr : GName)
     (a : GoString) (ss : Loc) (sd : GoString) (Rm : w64 → IProp GF) (Hown : Rh.owner a = lid) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
@@ -313,7 +314,7 @@ theorem rafthttp.Transport.Handler_core
         snapDirInvH sd γd Rh.γn.N.img Rm ∗
         trAddRemoteReq Rh t lid ∗ trAddRemote Rh t lid }}
       (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Handler")) (Val #()))
-    {{ (h : GoInterface), RET #h;
+    {{ (h : GoInterface), RET #h; ⌜http.handlerRegOk h⌝ ∗
         http.handlerOk (raftHttpNet Rh) a iprop(R ∗ trReadTok Rh t lid γd R γs γr) h }} := by
   wp_start as ⟨#Htr, #Hssf, #Hss, #Hdir, #Harr, #HAddR⟩
   ihave #Htr' := Htr
@@ -381,7 +382,9 @@ theorem rafthttp.Transport.Handler_core
   (try wp_auto)
   subst Hhp Hhs Hhsn
   iapply HΦ
-  ihave Hmux := http.mux_handlerOk_ok (raftHttpNet Rh) m _ a
+  isplitr
+  · ipureintro; exact http.handlerRegOk_ptr _ _
+  ihave Hmux := http.mux_handlerOk_ok (raftHttpNet Rh) hmux m _ a
     iprop(R ∗ trReadTok Rh t lid γd R γs γr) $$ Hm
   iapply Hmux
   · -- each registered handler handles what is routed to it
@@ -413,8 +416,11 @@ theorem rafthttp.Transport.Handler_core
     iintro !> %R' %γk %w %_ -
     rw [show (raftHttpNet Rh).proto a = raftProto Rh from rfl]
     isplitr
-    · iapply raftProto_resp_of <;> decide
-    · iapply raftProto_resp_of <;> decide
+    · iintro %hw
+      subst hw
+      iapply raftProto_resp_of' <;> first | decide | exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩
+    · iintro %hw
+      iapply raftProto_resp_of' <;> first | decide | exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩
   · ipureintro
     intro R' loc _
     exact ⟨verHdrOk_nil, verHdrOk_set _ _ _ (by decide) verHdrOk_nil⟩

@@ -596,11 +596,11 @@ theorem watchStreamSpec_eq (γs : StreamNames) (R : WSrv GF) (W : SrvW GF) (tok 
 
 /-! ## One run's `serverWatchStream` (the draft's §6) -/
 
-/-- **A control response** `l` on the control stream: a response holding a model `m` with the
-server's header ids, no ghost source, answering a request of the stream (`ctrlOk`, at the run's
+/-- **A control response** `l` on the control stream: a response holding a model `m` (the reply model's
+message, `pbWatchResponse.send`: #81 S-B for Watch, L4) with the server's header ids, no ghost source, answering a request of the stream (`ctrlOk`, at the run's
 context's token `tok`; with the request's answer token: not persistent). -/
 def ctrlP (r : WRun GF) (tok : Option GoString) (_k : Int) (l : Loc) : IProp GF :=
-  iprop(∃ m : WatchRespM, watchRespMsg l m ∗
+  iprop(∃ m : WatchRespM, (pbWatchResponse (GF := GF)).send l m ∗
     ⌜m.hdr.clusterId = r.srv.cid ∧ m.hdr.memberId = r.srv.mid ∧ m.src = none⌝ ∗
       ctrlOk r tok m)
 

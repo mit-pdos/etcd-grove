@@ -172,13 +172,16 @@ theorem metaReadTx_gate (rt : GoInterfaceOk) (E : CoPset) (V V' : MetaCI → IPr
   icases Htx with #Htx
   iunfold metaReadTx
   iintro !> %Φ !> ⟨HRT, HG⟩ HΦ
-  wp_apply Htx $$ [$HRT] as ⟨%Tok, HTok, #Hrd, #HRU⟩
+  wp_apply Htx $$ [$HRT] as ⟨%Tok, HTok, #Hrd, #Hsv, #HRU⟩
   iapply HΦ
   iexists iprop(Tok ∗ G)
   isplitl [HTok HG]
   · iframe HTok HG
   isplitr
   · iapply metaReader_gate $$ HL Hrd
+  isplitr
+  · iintro !>
+    iapply svRangeSpec_frame $$ Hsv
   iintro !> %Φ' !> ⟨HTok, HG⟩ HΦ'
   wp_apply HRU $$ [$HTok] as HRT
   iapply HΦ'
@@ -231,6 +234,21 @@ theorem pureMeta_open_eq (m0 : MetaCI) (E : CoPset) :
   iexists m0
   isplitr
   · ipureintro; rfl
+  isplitr
+  · ipureintro; rfl
+  iintro -
+  imod Hcl with -
+  imodintro
+  itrivial
+
+/-- **The pure view's opener, as `schema.Validate.spec` takes it** (`metaViewOpen`). -/
+theorem pureMeta_viewOpen (m0 : MetaCI) (E : CoPset) :
+    ⊢ metaViewOpen (GF := GF) E (pureMeta m0) := by
+  unfold metaViewOpen
+  iintro !>
+  iapply fupd_mask_intro (show E ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)
+  iintro Hcl
+  iexists m0
   isplitr
   · ipureintro; rfl
   iintro -

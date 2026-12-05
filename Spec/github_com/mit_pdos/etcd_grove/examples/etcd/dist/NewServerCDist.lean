@@ -12,11 +12,10 @@ the peer addresses, as `NewServer.specG_dist` (`NewServerDist.lean`) does for a 
 
 **What changes from `NewServer.specC`** (nothing else; `etc/dist-axiom-diff.py` checks this list against the two
 texts, `etc/dist-axiom-diff-allow.txt`): `NewServer.specG_dist`'s network changes, and only those:
-* the binder `[π : Net.NetProtoGS]` (the net extension's protocol ghost state, for `httpAddrAt`);
-* the network's names `γn` are no binder: the post gives them (`∃ γn`, with `γn.N = srvNet γ` and `γn.dir = dir`,
-  what the premise `%Hγn` fixed before);
-* `netHttpOk γn id` is replaced by `httpAddrAt γ pid a` for every other peer `pid`'s address `a` in the directory
-  (`#Hpeers`, `S5Interim.lean`), and `noProxyEnv` is added (`#Hnoproxy`).
+* the binder `[π : Net.NetProtoGS]` (the net extension's protocol ghost state; unused since #84 S4).
+(#84 S4, 2026-12-04) The network is `specC`'s again (`γn` a binder, `netHttpOk γn id`, `%Hγn`), as
+`NewServer.specG_dist`'s; until then `γn` was the post's and the precondition had the peer addresses' opaque
+`httpAddrAt γ pid a` and `noProxyEnv` in their place.
 `NewServer.specG_dist`'s F7/F2 changes (the caller's auth names and lessor name) are not made: `specC` is auth off
 (`ρ.rd.kv.ch0 = alarmChain false …`, `E.authOn = false`), and a restarted incarnation's lessor is its own
 (`NewLessor` recovers it from the image's `lease` bucket, `specC`'s post): at lease mode `.none` no client axiom
@@ -63,8 +62,8 @@ abbrev NewServer.specC_dist [π : Net.NetProtoGS] : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ρ ρo : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
-    -- (dist) the raft network's names `γn` are the post's, as `NewServer.specG_dist`'s
-    (dir : w64 → List GoString) (m : lease.Mode)
+    -- the raft network's names (#84 S4: the caller's, as `NewServer.specG_dist`'s)
+    (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode)
     -- the image the crash left, at its witnesses (`srvCrashImage`'s)
     (S : RaftState) (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data)
     (mb : Membership) (M : GMap Loc MemStorNamesRec),
@@ -125,12 +124,11 @@ abbrev NewServer.specC_dist [π : Net.NetProtoGS] : Prop :=
       "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
       -- the cluster's KV invariant (the caller has it at `ρo`: `kvInv_restartNames`)
       "#Hkvinv" ∷ kvInvM false ρ.rd.raft ρ.rd.kv ∗
-      -- (dist) in place of the in-process network's HTTP side (`netHttpOk γn id`, `γn.N = srvNet γ`,
-      -- `γn.dir = dir`): every other peer's address in the directory set to etcd's peer protocols of the
-      -- cluster (`httpAddrAt`, as `NewServer.specG_dist`'s `Hpeers`), and no HTTP proxy in this process
-      "#Hpeers" ∷ (□ ∀ (pid : w64) (a : GoString), ⌜pid ∈ γ.vs ∧ pid ≠ id ∧ go!"http://" ++ a ∈ dir pid⌝ -∗
-        etcd_dist.httpAddrAt (Gg := hG.goose_globalGS) γ pid a) ∗
-      "#Hnoproxy" ∷ etcd_dist.noProxyEnv ∗
+      -- (#84 S4, 2026-12-04) the network's HTTP side, as `NewServer.specGAtA`'s: the streams' registry and every
+      -- other member's host registered with raft's protocol (`netHttpOk`; the start's `peerAddrG`, set once per address
+      -- by `http.http_set_proto`), at names whose payload is the server's and directory `bootstrap`'s (until then the
+      -- peer addresses' opaque `httpAddrAt γ pid a` and `noProxyEnv`, with `γn` the post's)
+      "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Haufit" ∷ ⌜authRecordsFit⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
@@ -147,14 +145,14 @@ abbrev NewServer.specC_dist [π : Net.NetProtoGS] : Prop :=
       srvSnapKeep γ id cfg.DataDir' ∗
       ((⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
-        ∃ (γn : NetNames GF) (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+        ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
           (A' : List EntryModel) (D' : backend.Data),
           -- (dist) the member's network names, with the in-process network's payload and directory;
           -- (R3-34 S2, 2026-11-29, `specC`'s) the restarted apply state and backend data: the image's, or,
           -- after the `.snap.db` recovery (a revived WAL snapshot above the image's index), the snapshot
           -- file's, a longer committed log
-          ⌜γn.N = srvNet γ ∧ γn.dir = dir ∧ envAgree E E₀ ∧ E.authOn = false ∧
+          ⌜envAgree E E₀ ∧ E.authOn = false ∧
             ((A', D') = (A, D) ∨ (A <+: A' ∧ A.length < A'.length))⌝ ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗

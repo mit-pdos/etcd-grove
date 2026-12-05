@@ -327,6 +327,102 @@ def watchReqWireLen : WatchReqM → Nat
   | .create c => c.key.length + c.rangeEnd.length + 10 * c.filters.length + wireSlack
   | _ => wireSlack
 
+/-! ### The messages' views (#81 switch step S-B for Watch, 2026-12-05)
+
+What the watch service's consumers see of a message, owned here, beside the models, so that the
+interface laws (`WatchIface.lean`, proved for these models; `WatchIfaceU.lean` at the switch, for
+the restated ones) are stated over them and no consumer unfolds a model's `send`/`recv`. Each is
+weak enough to follow from both the old texts and the restated models (WATCH-SB §2.1). The request
+reader's view is the old text `watchReqRecv` itself. -/
+
+/-- **A received key-value, its fields read-only** (what the client reads: `kvValAt`, `delKvAt`,
+`Key`, `ModRevision`). -/
+def watchKvRd (k : Loc) (kv : EtcdKv) : IProp GF :=
+  iprop(∃ ks vs : GoSlice, structFieldRef mvccpb.KeyValue go!"Key" k ↦□ ks ∗ ks ↦*□ kv.key ∗
+    structFieldRef mvccpb.KeyValue go!"CreateRevision" k ↦□ kv.createRev ∗
+    structFieldRef mvccpb.KeyValue go!"ModRevision" k ↦□ kv.modRev ∗
+    structFieldRef mvccpb.KeyValue go!"Version" k ↦□ kv.version ∗
+    structFieldRef mvccpb.KeyValue go!"Value" k ↦□ vs ∗ vs ↦*□ kv.value ∗
+    structFieldRef mvccpb.KeyValue go!"Lease" k ↦□ kv.lease)
+
+instance watchKvRd_persistent (k : Loc) (kv : EtcdKv) : Persistent (watchKvRd (GF := GF) k kv) := by
+  unfold watchKvRd; infer_instance
+
+/-- **A received event's previous key-value** at `q`: `nil`, or a key-value read-only. -/
+def watchPkRd (q : Loc) (pk : Option EtcdKv) : IProp GF :=
+  match pk with
+  | none => iprop(⌜q = null⌝)
+  | some k => watchKvRd q k
+
+instance watchPkRd_persistent (q : Loc) (pk : Option EtcdKv) : Persistent (watchPkRd (GF := GF) q pk) := by
+  unfold watchPkRd; cases pk <;> infer_instance
+
+/-- **A received event, its fields read-only**: its type, a non-nil key-value, its previous key-value
+or nil. -/
+def watchEvRd (e : Loc) (ev : mvcc.EvM) : IProp GF :=
+  iprop(∃ k q : Loc, ⌜e ≠ null ∧ k ≠ null⌝ ∗ structFieldRef mvccpb.Event go!"Type" e ↦□ mvcc.evType ev ∗
+    structFieldRef mvccpb.Event go!"Kv" e ↦□ k ∗ structFieldRef mvccpb.Event go!"PrevKv" e ↦□ q ∗
+    watchKvRd k ev.kv ∗ watchPkRd q ev.prevKv)
+
+instance watchEvRd_persistent (e : Loc) (ev : mvcc.EvM) : Persistent (watchEvRd (GF := GF) e ev) := by
+  unfold watchEvRd; infer_instance
+
+/-- **A received watch response** (`m`'s wire part): its fields read-only, its header owned (`hdrOwn`:
+the decoded header is the receiver's own allocation, and the client's users write it, `Election.observe`'s
+`hdr.Revision = kv.ModRevision`, through `watchHdrOwn`), its events read-only (`watchEvRd`). -/
+def watchRespRd (p : Loc) (m : WatchRespM) : IProp GF :=
+  iprop(⌜p ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
+    structFieldRef etcdserverpb.WatchResponse go!"Header" p ↦□ h ∗ hdrOwn h m.hdr ∗
+    structFieldRef etcdserverpb.WatchResponse go!"WatchId" p ↦□ m.watchId ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Created" p ↦□ m.created ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Canceled" p ↦□ m.canceled ∗
+    structFieldRef etcdserverpb.WatchResponse go!"CompactRevision" p ↦□ m.compactRev ∗
+    structFieldRef etcdserverpb.WatchResponse go!"CancelReason" p ↦□ m.cancelReason ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Fragment" p ↦□ m.fragment ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Events" p ↦□ sl ∗ sl ↦*□ ps ∗
+    ⌜ps.length = m.evs.length⌝ ∗ [∗list] x ∈ ps.zip m.evs, watchEvRd x.1 x.2)
+
+/-- **A sent watch response's top-level fields** (what the send loop reads back of a response it
+holds: `Created`, `Canceled`, `WatchId`, `len(Events)`). -/
+def watchRespFz (l : Loc) (m : WatchRespM) : IProp GF :=
+  iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
+    structFieldRef etcdserverpb.WatchResponse go!"Header" l ↦□ h ∗
+    structFieldRef etcdserverpb.WatchResponse go!"WatchId" l ↦□ m.watchId ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Created" l ↦□ m.created ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Canceled" l ↦□ m.canceled ∗
+    structFieldRef etcdserverpb.WatchResponse go!"CompactRevision" l ↦□ m.compactRev ∗
+    structFieldRef etcdserverpb.WatchResponse go!"CancelReason" l ↦□ m.cancelReason ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Fragment" l ↦□ m.fragment ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Events" l ↦□ sl ∗ sl ↦*□ ps ∗
+    ⌜ps.length = m.evs.length⌝)
+
+instance watchRespFz_persistent (l : Loc) (m : WatchRespM) : Persistent (watchRespFz (GF := GF) l m) := by
+  unfold watchRespFz; infer_instance
+
+/-- **A watch request the client built and still owns** (`toPB`'s literals, `run`'s cancel request):
+the outer struct and the oneof's wrapper owned, the member's literal owned, no unknown fields at
+either level; its fields `m`'s (a create's slices at any fractions: `toPB` converts the user's
+strings into fresh slices). -/
+def watchReqLit (l : Loc) (m : WatchReqM) : IProp GF :=
+  iprop(∃ v : etcdserverpb.WatchRequest, l ↦ v ∗ ⌜v.unknownFields' = slice.nil⌝ ∗
+    match m with
+    | .create c => ∃ (w q : Loc) (cv : etcdserverpb.WatchCreateRequest) (dk de df : DFrac),
+        ⌜v.RequestUnion' = interface.mkOk (go.GoType.PointerType etcdserverpb.WatchRequest_CreateRequest.ty) #w ∧
+          cv.unknownFields' = slice.nil ∧ cv.StartRevision' = c.startRev ∧
+          cv.ProgressNotify' = c.progressNotify ∧ cv.PrevKv' = c.prevKv ∧ cv.WatchId' = c.watchId ∧
+          cv.Fragment' = c.fragment⌝ ∗
+        w ↦ ({ CreateRequest' := q } : etcdserverpb.WatchRequest_CreateRequest) ∗ q ↦ cv ∗
+        cv.Key' ↦*{dk} c.key ∗ cv.RangeEnd' ↦*{de} c.rangeEnd ∗ cv.Filters' ↦*{df} c.filters
+    | .cancel id => ∃ (w q : Loc) (xv : etcdserverpb.WatchCancelRequest),
+        ⌜v.RequestUnion' = interface.mkOk (go.GoType.PointerType etcdserverpb.WatchRequest_CancelRequest.ty) #w ∧
+          xv.unknownFields' = slice.nil ∧ xv.WatchId' = id⌝ ∗
+        w ↦ ({ CancelRequest' := q } : etcdserverpb.WatchRequest_CancelRequest) ∗ q ↦ xv
+    | .progress => ∃ (w q : Loc) (pv : etcdserverpb.WatchProgressRequest),
+        ⌜v.RequestUnion' = interface.mkOk (go.GoType.PointerType etcdserverpb.WatchRequest_ProgressRequest.ty) #w ∧
+          pv.unknownFields' = slice.nil⌝ ∗
+        w ↦ ({ ProgressRequest' := q } : etcdserverpb.WatchRequest_ProgressRequest) ∗ q ↦ pv
+    | .other => ⌜v.RequestUnion' = GoInterface.nil⌝)
+
 /-! ### The messages' stored forms (moved here from `PerTypeWatch.lean`, phase 7, SW1: `StreamMsg.tree`) -/
 
 /-- **The store of a create request** (`nil` key, range end and filters if empty). -/

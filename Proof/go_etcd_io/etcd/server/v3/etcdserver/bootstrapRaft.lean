@@ -57,7 +57,8 @@ theorem bootstrapRaft.wp_proof
     try rw [Hnc]
     try wp_auto
     -- `cluster.cl.MemberIDs()`
-    wp_apply (hIDs bc.cl' (bootGo.memMap U cfg.InitialClusterToken')) $$ [Hmem]
+    wp_apply (hIDs bc.cl' (bootGo.memMap U cfg.InitialClusterToken')
+        (fun k mm h => (bootGo.memMap_some U _ k mm h).2)) $$ [Hmem]
       as %s ⟨%ids, Hs, %Hids, Hmem⟩
     · iframe Hmem; iframe #
     have hids := bootGo.ids_eq_ps U cfg.InitialClusterToken' Hmok.2.1 ids Hids.1 Hids.2

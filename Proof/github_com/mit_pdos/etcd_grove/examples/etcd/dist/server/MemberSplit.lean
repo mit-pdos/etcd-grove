@@ -5,8 +5,8 @@
 What `server.MainLogger`'s proof uses besides its callees' specs:
 * the facts a well-formed deployment gives of its members (`Deployment.WellFormed.idsLow`, `.peerAddrs`, the
   directory `dirD d` well formed, a member's own entry, a host of the directory a start member's peer address);
-* the peer address facts of the start (`peerAddrFactsAt`, at the cluster's record) at a member's own record
-  (`httpAddrAt` reads the record only through its cluster `γ.cl`: `httpAddrAt_cl`, `peerFactAt`);
+* the peer address facts of the start (`peerAddrFactsAt`) at a member's own network names `memberNet` (`peerFactAt`),
+  and the member's network's HTTP side (`netHttpOk`, what `NewServer` takes) from them (`netHttpOk_of_facts`);
 * **`memberBuilt_split`**: before `Start`, a built member's receiver share of `s.readych` (`srvReadyRecv`), its
   place in the network and what `http.Serve`'s request goroutines borrow (`memberPeerServeRes`) split off
   `memberBuilt`, which is left with its peer address served (`true`);
@@ -23,6 +23,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Defs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MemberLessor
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadyRecv
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Start
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.TransportState
+public import Spec.net.ListenProto
 
 @[expose] public section
 
@@ -180,26 +182,66 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [π : NetProtoGS]
 
-/-- `httpAddrAt` reads the server record only through its cluster. -/
-theorem httpAddrAt_cl (γ γ' : SrvRaft) (hcl : γ'.cl = γ.cl) (id : w64) (a : GoString) :
-    httpAddrAt (Gg := hG.goose_globalGS) γ' id a = httpAddrAt (Gg := hG.goose_globalGS) γ id a := by
-  unfold httpAddrAt; rw [hcl]
-
 /-- `bigSepL_mem` at an abstract `Φ` (no instance search on the predicate's unfolding). -/
 theorem bigSepL_mem_any {A : Type _} (Φ : A → IProp GF) (l : List A) (x : A) (h : x ∈ l) :
     ([∗list] y ∈ l, Φ y) ⊢ Φ x :=
   BigSepL.bigSepL_mem h
 
-/-- **A peer address fact of the start, at a record of the same cluster**: every host `a` of the directory at
-`pid` has `httpAddrAt γ' pid a`. -/
-theorem peerFactAt (γ γ' : SrvRaft) (hcl : γ'.cl = γ.cl) (d : Deployment) (pid : w64) (a : GoString)
+/-- **A peer address fact of the start, at the member's network names**: every host `a` of the directory (at any
+`pid`) serves the raft protocol of `memberNet gr (dirD d) γ`. -/
+theorem peerFactAt (gr : GName) (γ : SrvRaft) (d : Deployment) (pid : w64) (a : GoString)
     (h : go!"http://" ++ a ∈ dirD d pid) :
-    peerAddrFactsAt (GF := GF) (G := hG.goose_globalGS) γ (cmsD d) ⊢
-      httpAddrAt (Gg := hG.goose_globalGS) γ' pid a := by
-  obtain ⟨cm, hcm, hid, hpe⟩ := cmsD_of_dirD d pid a h
-  rw [httpAddrAt_cl γ γ' hcl, ← hid, ← hpe]
-  exact bigSepL_mem_any (fun m : ClusterMember => httpAddrAt (Gg := hG.goose_globalGS) γ m.id m.peer)
-    (cmsD d) cm hcm
+    peerAddrFactsAt (GF := GF) (G := hG.goose_globalGS) gr (dirD d) γ (cmsD d) ⊢
+      http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh (memberNet gr (dirD d) γ))) := by
+  obtain ⟨cm, hcm, -, hpe⟩ := cmsD_of_dirD d pid a h
+  rw [← hpe]
+  iintro H
+  iunfold peerAddrFactsAt at H
+  icases H with ⟨-, Hl⟩
+  iapply peerAddrG_member gr (dirD d) γ cm.peer
+  iapply (bigSepL_mem_any (fun m : ClusterMember => peerAddrG (Gg := hG.goose_globalGS) gr (dirD d) γ m.peer)
+    (cmsD d) cm hcm) $$ Hl
+
+/-- **The member's network's HTTP side from the start's peer facts** (`netHttpOk`, `NewServer`'s `#Hnet`): the
+cluster's stream registry and every other member's host registered with the raft protocol (`netHttpOk_of_dir`), each
+address dialed directly (`noProxyEnv`). -/
+theorem netHttpOk_of_facts (gr : GName) (γ : SrvRaft) (d : Deployment) (lid : w64) (hd0 : dirD d 0 = []) :
+    peerAddrFactsAt (GF := GF) (G := hG.goose_globalGS) gr (dirD d) γ (cmsD d) ∗ noProxyEnv (hG := hG) ⊢
+      netHttpOk (memberNet gr (dirD d) γ) lid := by
+  iintro ⟨#Hpf, #Hnp⟩
+  iapply netHttpOk_of_dir (memberNet gr (dirD d) γ) lid hd0
+  isplitr
+  · iunfold peerAddrFactsAt at Hpf
+    icases Hpf with ⟨Hr, -⟩
+    iunfold peerRegInv at Hr
+    iExactEq Hr; rfl
+  imodintro
+  iintro %id %h %hh
+  iunfold http.httpProtoAt
+  isplitr
+  · iapply (peerFactAt gr γ d id h hh.2) $$ Hpf
+  iunfold http.proxyOk
+  iright
+  iapply noProxyEnv_http $$ Hnp
+
+/-- **`net.Listen("tcp", a)` at an address whose HTTP protocol is set** (`httpProtoAtG`): `net.Listen.specProto` at
+the address's net protocols (net/http's for `P`, at the net library's registry the fact names). -/
+theorem wp_Listen_httpProtoAtG (wp_ListenProto : net.Listen.specProto (GF := GF) (hG := hG))
+    (network a : GoString) (P : http.Proto GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.net ∗ ⌜network = go!"tcp"⌝ ∗
+        http.httpProtoAtG (Gg := hG.goose_globalGS) a P }}
+      (App (App (Val (@! _root_.Perennial.net.Listen)) (Val #network)) (Val #a))
+    {{ (l err : GoInterface), RET (PairV #l #err);
+        (⌜err = GoInterface.nil⌝ ∗ netListenerOpen l a) ∨ ⌜err ≠ GoInterface.nil⌝ }} := by
+  wp_start_folded as ⟨%Hn, Hp⟩
+  iunfold http.httpProtoAtG at Hp
+  icases Hp with ⟨-, %hx, %π', #Hap⟩
+  wp_apply (@wp_ListenProto hx π' network a (http.httpCliP P) (http.httpSrvP P)) $$ [] as %l %err Hl
+  · isplitr
+    · ipureintro; exact Hn
+    iexact Hap
+  iapply HΦ
+  iexact Hl
 
 end facts
 
@@ -405,30 +447,20 @@ theorem memberBuiltL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg 
     iexact Hps
 
 /-- **`memberUp_req` with the lessor at `γl`** (F7 step 3's preparation): the request view split off
-`etcdstart.memberUpL`, which keeps its lessor name; at a mode (auth off's), as `NewPeerHandler_dist` takes it. -/
+`etcdstart.memberUpL`, which keeps its lessor name; at a mode (auth off's), as `NewPeerHandler_dist` takes it, with
+(#85 S2) the peer routes' footprint `srvPeerServeOk` at the same names and the reader slot of `s.lgMu` lent. -/
 theorem memberUpL_req (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (lm : lease.Mode) (γl : GName) :
     etcdstart.memberUpL s ρ E₀ lg γn id lm γl ⊢
-      etcdstart.memberUpL s ρ E₀ lg γn id lm γl ∗ ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames),
-        isServerReqM on s E ρ' := by
+      (srvLgReader s -∗ etcdstart.memberUpL s ρ E₀ lg γn id lm γl) ∗ srvLgReader s ∗
+      ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
   iintro H
-  iunfold etcdstart.memberUpL at H
-  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, #Hreq, Hrest⟩
-  isplitl [Hstk Hrs Hrest]
-  · iunfold etcdstart.memberUpL
-    iexists E, cfg, γw
-    isplitr
-    · ipureintro; exact HE
-    isplitl [Hstk]
-    · iexact Hstk
-    isplitl [Hrs]
-    · iexact Hrs
-    isplitr
-    · iexact Hreq
-    iexact Hrest
-  · iexists false, E, { ρ with wait := γw }
-    rw [isServerReqM_false]
-    iexact Hreq
+  ihave H := etcdstart.memberUpL_K s ρ E₀ lg γn id lm γl $$ H
+  icases etcdstart.memberUpLK_req false s ρ E₀ lg γn id lm γl $$ H with ⟨Hk, Hlg, Hreq⟩
+  iframe Hlg Hreq
+  iintro Hlg
+  iapply etcdstart.memberUpLK_false s ρ E₀ lg γn id lm γl
+  iapply Hk $$ Hlg
 
 /-- **`memberBuiltL_split` with auth on** (#50 F7 S2 step 4): the same split of `etcdstart.memberBuiltOnL`. -/
 theorem memberBuiltOnL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
@@ -490,29 +522,43 @@ theorem memberBuiltOnL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
     iexact Hps
 
 /-- **`memberUpL_req` with auth on** (#50 F7 S2 step 4): the request view (at the auth slot `AuthC.on γa`'s
-mode), split off `etcdstart.memberUpOnL`. -/
+mode), split off `etcdstart.memberUpOnL`, with (#85 S2) the peer routes' footprint `srvPeerServeOk` at the same names
+and the reader slot of `s.lgMu` lent. -/
 theorem memberUpOnL_req (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (γa : auth.AuthNames) (lm : lease.Mode) (γl : GName) :
     etcdstart.memberUpOnL s ρ E₀ lg γn id γa lm γl ⊢
-      etcdstart.memberUpOnL s ρ E₀ lg γn id γa lm γl ∗ ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames),
-        isServerReqM on s E ρ' := by
+      (srvLgReader s -∗ etcdstart.memberUpOnL s ρ E₀ lg γn id γa lm γl) ∗ srvLgReader s ∗
+      ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
   iintro H
   iunfold etcdstart.memberUpOnL at H
-  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, #Hreq, Hrest⟩
-  isplitl [Hstk Hrs Hrest]
-  · iunfold etcdstart.memberUpOnL
+  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, Htls,
+    Hbon, #Hlrd⟩
+  ihave #Hl := srvLeaseRd_lessorRd s E lm $$ Hlrd
+  icases Hl with ⟨#Hl1, #Hl2⟩
+  isplitl [Hlb Hgo Hrr Hwb Hsf Hbemu Hpc Htls Hbon]
+  · iintro Hlg
+    iunfold etcdstart.memberUpOnL
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact HE
-    isplitl [Hstk]
-    · iexact Hstk
-    isplitl [Hrs]
-    · iexact Hrs
-    isplitr
-    · iexact Hreq
-    iexact Hrest
-  · iexists (AuthC.on γa).isOn, E, { ρ with wait := γw }
-    iexact Hreq
+    iframe Hpool Hrs Hcvo Hreq Hrd Hlb Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Htls Hbon Hlrd
+  isplitl [Hlg]
+  · iexact Hlg
+  iexists (AuthC.on γa).isOn, E, { ρ with wait := γw }
+  isplitr
+  · iexact Hreq
+  iapply srvPeerServeOk_intro (AuthC.on γa).isOn s E { ρ with wait := γw }
+  isplitr
+  · iexact Hreq
+  isplitr
+  · iexact Hrd
+  isplitr
+  · iexact Hl1
+  isplitr
+  · iexact Hl2
+  isplitr
+  · iexact Hpool
+  iexact Hcvo
 
 end split
 

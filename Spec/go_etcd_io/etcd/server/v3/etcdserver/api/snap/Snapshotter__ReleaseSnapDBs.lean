@@ -54,7 +54,12 @@ a failed removal (a non-empty directory, I/O) is logged and skipped, not returne
   #34, 2026-11-23: until then an environment clause of the opaque `snapDirOwn`), and the claims of a
   directory are disjoint, so no one else holds a claim on such a name, and no proof's resource
   records a file there or a path through it. A removal is a step on the invariant's claim, which
-  the body updates (its history is existential). The file system has no fd-relative operation
+  the body updates (its history is existential). (F1, 2026-12-04, coordinator-E's OK on #50 7402337024) A
+  removal (`os.Remove(filepath.Join(s.dir, filename))`, `snapshotter.go:65`) only leaves a name absent, so the
+  claim's no-directory fact (every crash keeping its committed entries leaves no name of it but `.touch` a
+  directory) holds after the call as before; with it, the empty-directory case does not arise. A removal also keeps the claim's
+  name-length fact, and the handle's `snapDirOpen` means the invariant is never pinned during the call
+  (F1 option 2, `notes/axiom-review/snapdir-pin.md`). The file system has no fd-relative operation
   (`openat`, `os.Root`) by which a handle on a removed directory could be written.
 * Nothing else is touched: `tmp*` files (a concurrent `SaveDBFrom`'s, under the invariant's claim),
   `*.snap`, the backend's `db` (`OpenSnapshotBackend`'s rename target) do not end in `.snap.db`.

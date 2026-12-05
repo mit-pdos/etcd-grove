@@ -200,7 +200,7 @@ theorem txn.Put.wp_proof
       (mvcc.pendItems σ₀.log [txn.putChangeOf o (mvcc.findKey o.key (mvcc.stateAfter σ₀.log))]) := by
     rw [txn.pendItems_putChangeOf, Hitems]; exact Hwin Hn
   wp_apply hp $$ [$Hctx' $Hct' $Htx $Htrc $Hp $Hprev $Hlok2 $Hown]
-    as %resp ⟨Htx, Htrc, #Hresp, Hhdr, Hown⟩
+    as %resp ⟨Htx, Htrc, #Hresp, Hhdr, #Hrt, Hown⟩
   · isplitl []
     · ipureintro; exact Hn
     ipureintro; exact ⟨hwp, Hob.1, fun _ => Hob.2⟩
@@ -240,7 +240,7 @@ theorem txn.Put.wp_proof
   · ipureintro; exact Hreach0
   iframe HPost HR
   iright
-  iframe Hresp Hhdr Hlok2
+  iframe Hresp Hhdr Hrt Hlok2
   isplitl []
   · ipureintro; exact ⟨rfl, Hn⟩
   iunfold EtcdGrove.lease.lessorUserW; iframe Hrdo Hrvk

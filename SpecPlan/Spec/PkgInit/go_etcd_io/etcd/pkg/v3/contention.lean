@@ -3,6 +3,8 @@ module
 
 public import GeneratedProof.go_etcd_io.etcd.pkg.v3.contention
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.sync.Base
+public import Perennial.Proof.time.Base
 
 @[expose] public section
 noncomputable section

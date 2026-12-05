@@ -421,10 +421,10 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
   · ileft; iexact HPost
   isplitl [Hbe HT Hen HenQ Hca]
   · iunfold authWRxB; iunfold flagAt; iframe HT Hen HenQ Hev Hca Hsnap; iframe Hbe Hbeok
-  isplitl [Header]
+  isplitl [Header state sizeCache unknownFields]
   · iunfold respOk; isplitr
     · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩
-    · iright; iexists _; iexact Header
+    · iright; iexists _, _, _; iframe Header state sizeCache unknownFields
   iexists en
   isplitr
   · ipureintro; rfl

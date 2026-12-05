@@ -1,9 +1,12 @@
 /-
 **The membership buckets of a committed log's image are good for the server's cluster** (D22, J7,
 2026-10-26; `notes/snapshot-sj-plan.md`, J0 decision 9): a fact about the Go code and the
-deployment, not a Go function's triple; an axiom at the trust boundary
-(`Proof/.../membership/clusterImageOk_restModel.lean`), why it is true of the Go code below.
-Lean-first (no Rocq counterpart).
+deployment, not a Go function's triple; why it is true of the Go code below. An axiom at the trust
+boundary until 2026-12-05 (crk-noax); now the theorem `membership.clusterImageOk_restModel_holds`
+(`Proof/.../etcdserver/ClusterImageRest.lean`), proved from the rest model, once the statement took
+`srvRaftLogInv γ` (ledger 2026-12-05, coordinator-E #50 7426861090: without it nothing tied
+`γ.raft.boot` to the committed log, and the statement was false for boot logs with shared peer URLs or
+duplicate ids). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -28,8 +31,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The rest model's membership buckets at a committed log are a good image for the cluster
-`c`** (`membership.clusterImageOk`, what `RaftCluster.Recover`'s axiom takes): for the server's
+/-- **The rest model's membership buckets at a committed log are an image of its members**
+(`membership.clusterImageOk`, what `RaftCluster.Recover`'s axiom takes): for the server's
 raft names `γ` from the fresh cluster's start (`γ.pre = []`, the start's consistent index
 `c0 = 0`), the cluster `c` whose in-memory members are the rest model's at a log `L`
 (`clusterMem`, which only the server's apply thread holds, at its applied log: `bootOk`'s
@@ -38,7 +41,13 @@ extending `L`, at least as long as the boot log, whose conf changes are all ones
 `applyConfChange` takes (`ccLogOk` at raft's configuration, the KV invariant's workload fact:
 promotions admitted past the boot log; route B), those within the boot log's length the boot
 policy's (`srvClusterOk`'s boot fact): the
-model's buckets and members at `L'` satisfy `memBucketsOk c` (`clusterMem` given back). The
+model's buckets and members at `L'` satisfy `memBucketsOk` (`clusterMem` given back). (B1, 2026-12-04,
+coordinator-E #50 7402647883, `notes/axiom-review/membuckets-def.md`: `memBucketsOk` is now defined, a
+predicate of the buckets alone; until then an opaque of `c` whose docstring also claimed the local member
+and the static cluster's members, which the second bullet below argued. The post now claims less: the
+first, fourth and fifth bullets' facts. The second bullet's argument stays as the reason the in-memory
+members' ids and peer URLs are the image's, which `Recover.spec` now takes as its premise B6′, proved at
+`applySnapshot` from the model, `committed_peerURLs_eq`.) The
 members premise is at any map `mem` with the model's ids at `L` (2026-11-06), not only the model's.
 
 Why it is true of the Go code (etcd: `schema/membership.go`, `api/membership/cluster.go`,
@@ -141,10 +150,12 @@ abbrev membership.clusterImageOk_restModel.spec : Prop :=
     -- (2026-11-06, the ids form) any in-memory members with the model's ids
     ∀ (mem : GMap w64 apply.MemberM),
       (∀ k, (mem !! k).isSome = ((restModel c0 γ.raft.boot L).mem !! k).isSome) →
-    ⊢ membership.isRaftCluster (GF := GF) c -∗ srvRLogLb γ L' -∗
+    -- (crk-noax, 2026-12-05) the server's raft log invariant: the committed log starts with the
+    -- boot log, whose conf changes are `AddNode`s of distinct voters with disjoint valid peer URLs
+    ⊢ membership.isRaftCluster (GF := GF) c -∗ srvRaftLogInv γ -∗ srvRLogLb γ L' -∗
       membership.clusterMem c mem -∗
       membership.clusterMem c mem ∗
-      ⌜membership.clusterImageOk c (restModel c0 γ.raft.boot L').bk
+      ⌜membership.clusterImageOk (restModel c0 γ.raft.boot L').bk
         (restModel c0 γ.raft.boot L').mem⌝
 
 end spec

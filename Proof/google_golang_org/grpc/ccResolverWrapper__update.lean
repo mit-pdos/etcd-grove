@@ -8,6 +8,7 @@ public import Spec.google_golang_org.grpc.ccResolverWrapper__update
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
 public import Spec.google_golang_org.grpc.resolver.Address__Equal
+public import Spec.google_golang_org.grpc.ccResolverWrapper__eagerDial
 
 @[expose] public section
 
@@ -19,27 +20,30 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : google_golang_org.grpc.Assumptions]
 variable [resolver_sem : google_golang_org.grpc.resolver.Assumptions]
+variable [π : NetProtoGS]
 
 theorem grpc.ccResolverWrapper.update.wp_proof
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
-    (wp_AddrEqual : resolver.Address.Equal.spec (GF := GF) (hG := hG)) :
+    (wp_AddrEqual : resolver.Address.Equal.spec (GF := GF) (hG := hG))
+    (wp_eagerDial : grpc.ccResolverWrapper.eagerDial.spec (GF := GF) (hG := hG)) :
     grpc.ccResolverWrapper.update.spec (GF := GF) (hG := hG) := by
   intro ccr cc addrs sl dq ads err
-  wp_start as ⟨Hccr, Hsl, %Hads⟩
+  wp_start as ⟨#Hccr, #Hdok, Hsl, %Hads⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hres : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.resolver $$ []
   · iPkgInit
+  ihave #Hccr0 := Hccr
   iunfold ccrOk at Hccr
   icases Hccr with ⟨#Hcc, #Hmu⟩
   wp_apply wp_with_defer as %defer defer
@@ -127,6 +131,11 @@ theorem grpc.ccResolverWrapper.update.wp_proof
         · ipureintro; rfl
         iintro %sl1 ⟨Hsl1, -⟩
         wp_apply wp_slice_append $$ [$Hsl0 $Hcap0 $Hsl1] as %sl' ⟨Hsl0, Hcap0, -⟩
+        try wp_auto
+        wp_apply wp_fork $$ []
+        · wp_apply wp_eagerDial ccr cc addrs h $$ [$Hpkg $Hccr0 $Hdok]
+          · ipureintro; exact Hh_in
+          ipureintro; exact isPanic_intoVal ()
         try wp_auto
         wp_for_post
         iframe
