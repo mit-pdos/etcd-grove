@@ -162,7 +162,11 @@ theorem srvBkRow_shared (B : SrvRowsB GF) (KT KP : IProp GF) (KB : Data → Data
     iintro ⟨⟨%hfs, H1, H2, H3, H4⟩, #Hsh, -⟩
     iframe H1 H2 H3 H4 Hsh
     ipureintro; exact ⟨hfs, hfs⟩
-  | stopped => simp only [srvBkRowT]; iintro ⟨HF, -⟩; iexfalso; iexact HF
+  | stopped =>
+    simp only [srvBkRowT, srvBkRowP]
+    iintro ⟨⟨%hfs, H1, H2, H3, H4⟩, #Hsh, -⟩
+    iframe H1 H2 H3 H4 Hsh
+    ipureintro; exact ⟨hfs, hfs⟩
   | renamed j => simp only [srvBkRowT]; iintro ⟨HF, -⟩; iexfalso; iexact HF
   | open1 j => simp only [srvBkRowT]; iintro ⟨HF, -⟩; iexfalso; iexact HF
 
@@ -265,16 +269,15 @@ theorem bkRowK_next_settled (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState �
     iexact HK
   iexact Hrest
 
-/-- **The backend row's next image, opened** (`bkRowNext_law_holds`'s opened arm at the floored payload
-`srvKBWF`, read as `srvKBW` at the data the crash leaves). (F) on `b4r-r4` will give this row a fraction of the
-claims: this lemma is the one to redo then. -/
-theorem bkRowK_next_open0 (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsState → Prop)
+/-- **The backend row's next image, from the open row** (`bkRowNext_law_holds`'s opened arm at the floored payload
+`srvKBWF`, read as `srvKBW` at the data the crash leaves): the rows `.open0` (`srvBkRow_open0`) and `.stopped`
+(`srvBkRow_stopped`), whose claim on `db` is the share `½` ((F)); the crash leaves it in the old generation. -/
+theorem bkRowK_next_rec (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsState → Prop)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (γ : SrvRaft) (B : SrvRowsB GF) (R' : Roots) (tt : Bool) (Dx : List Ino)
     (hDx : ∀ i, V'.now.entry B.J go!"db" = some (.file i) → i ∉ Dx) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
-    ⊢ srvBkRowT B (srvKBC B.γm B.γf B.Dn) .open0 -∗
-      srvBkRowP B (bkPayload γ B.ρo B.Dn B.Dn) (srvKBWF γ B.ρo B.γm B.γf B.Dn) .open0 -∗
+    ⊢ bkOpenRow B.a.R B.J B.i0 B.Dn (srvKBWF γ B.ρo B.γm B.γf B.Dn) -∗
       crashed (hC := L.goose_crashGS) -∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) Dx tt V' -∗
       (∀ i' : Ino, ⌜V'.now.entry B.J go!"db" = some (.file i')⌝ -∗
@@ -284,9 +287,7 @@ theorem bkRowK_next_open0 (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → 
         srvKBW (hG := ⟨G, etcd_dist.atCtx L'⟩) γ B.ρo B.γm B.γf D' D' ∗
         crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) (i' :: Dx) tt V' := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  iintro HT HP #Hcr Hrest Hnm
-  ihave Hrow := srvBkRow_open0 B _ _ (srvKBWF γ B.ρo B.γm B.γf B.Dn) $$ [HT HP]
-  · iframe HT HP
+  iintro Hrow #Hcr Hrest Hnm
   ihave %hfs : ⌜∃ c, theFs GF = some c⌝ $$ [Hrow]
   · iunfold bkOpenRow at Hrow
     icases Hrow with ⟨%hfs, -⟩
@@ -317,7 +318,8 @@ theorem bkRowK_next_open0 (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → 
   iexact Hrest
 
 /-- **The backend row's next image** (`bkRowNext.law`'s, at the slot's rows, phase by phase; with the file the
-crashed tree names `db`): the settled and opened phases (`.recover`'s rows are `False` until R4 point 3). -/
+crashed tree names `db`): the settled phase, and `.open0` and `.stopped` through the open row (`bkRowK_next_rec`);
+`.renamed`/`.open1`'s rows are still `False`. -/
 theorem bkRowK_next (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsState → Prop)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (γ : SrvRaft) (B : SrvRowsB GF) (b : BkPh) (R' : Roots) (tt : Bool) (Dx : List Ino)
@@ -340,8 +342,14 @@ theorem bkRowK_next (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsStat
     iapply bkRowK_next_settled L L' V' Q γ B R' tt Dx hDx $$ HT HP Hrest Hnm
   | open0 =>
     iintro HT HP Hcr Hrest Hnm
-    iapply bkRowK_next_open0 L L' V' Q hQ γ B R' tt Dx hDx $$ HT HP Hcr Hrest Hnm
-  | stopped => simp only [srvBkRowT]; iintro HF; iexfalso; iexact HF
+    ihave Hrow := srvBkRow_open0 B _ _ (srvKBWF γ B.ρo B.γm B.γf B.Dn) $$ [HT HP]
+    · iframe HT HP
+    iapply bkRowK_next_rec L L' V' Q hQ γ B R' tt Dx hDx $$ Hrow Hcr Hrest Hnm
+  | stopped =>
+    iintro HT HP Hcr Hrest Hnm
+    ihave Hrow := srvBkRow_stopped B _ _ (srvKBWF γ B.ρo B.γm B.γf B.Dn) $$ [HT HP]
+    · iframe HT HP
+    iapply bkRowK_next_rec L L' V' Q hQ γ B R' tt Dx hDx $$ Hrow Hcr Hrest Hnm
   | renamed j => simp only [srvBkRowT]; iintro HF; iexfalso; iexact HF
   | open1 j => simp only [srvBkRowT]; iintro HF; iexfalso; iexact HF
 
