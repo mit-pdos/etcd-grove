@@ -274,6 +274,16 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
   · iexfalso
     iapply token_exclusive γt $$ Htok Ht
 
+open Fs in
+/-- (B4-R N1, 2026-12-05) **The directory's side of the claim on the name `path` = `d/b`** (`nameAtF` without
+the claim `osNames j {b} 1 h` on the entry): the path of the directory `d`, which is the inode `j`, and a share of
+its call permission. -/
+def nameDirF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (path : GoString) (j : Ino) (b : GoString) :
+    IProp GF :=
+  iprop(∃ (R : Roots) (d : GoString) (dq : DFrac) (qc : Qp),
+    ⌜path = child d b ∧ NameOk b ∧ PathFits path⌝ ∗ osInv ∗ osSharedInv R ∗
+    osPathS R d dq j ∗ osCallPerm (callKey R d) qc)
+
 /-- (G1 (β), 2026-11-29) **The file a constructor in the mode `md` takes**, at the path `path`:
 - plain: the file at `path` holding `D` (`fileHolds`);
 - crash mode (`crash i0 KB …`): the database syncing (`noFsync = false`, bbolt's `Open.specC` needs it); the
@@ -283,24 +293,34 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
   route R, 2026-12-05: what the caller's invariant holds in the file's place, which a crash consumes), at a mask
   without OsFs's namespaces (B4-R N1: bbolt's `Open.specC` lends the name's claim from its update to `os.OpenFile`'s);
   and the client's crash payload at `(D, D)`, which goes
-  beside bbolt's crash record in the backend's commit invariant. -/
+  beside bbolt's crash record in the backend's commit invariant. (B4-R N1, 2026-12-05) The claim on the name
+  (`osNames j {b} 1 h`, the entry `b` of the directory `j` naming `i0`) is inside the update, beside the file, and
+  comes back to the caller's invariant at the commit (with `bkRecAt`); outside it only the directory's side
+  (`nameDirF`), which the constructor gives back (`newOutM`). -/
 def newFileM (path : GoString) (noFsync : Bool) (D : Data) (Qc : IProp GF) (P : BParams)
     (W Pk : BNames → IProp GF) : BMode HasLC.hasLC GF → IProp GF
   | .plain => fileHolds path D
-  | .crash i0 KB IC gic γt _ _ => iprop(⌜noFsync = false⌝ ∗ onFs (nameAtF path i0) ∗
-      AU <{ onFs (bbolt.fileHoldsMDurC i0 D) }> @ (((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN, ∅
-        <{ bkRecAt i0 D KB IC gic γt P W Pk, COMM Qc }> ∗ KB D D ∗
+  | .crash i0 KB IC gic γt _ _ => iprop(⌜noFsync = false⌝ ∗
+      onFs iprop(∃ (j : Fs.Ino) (b : GoString) (h : Fs.NamesH), ⌜h.cur !! b = some (.file i0)⌝ ∗
+        nameDirF path j b ∗
+        AU <{ Fs.osNames j (.only [b]) (DFrac.own 1) h ∗ bbolt.fileHoldsMDurC i0 D }>
+            @ (((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN, ∅
+          <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) h, COMM Qc }>) ∗ KB D D ∗
       -- (K-15) the payload's step law and the certificate predicate saved at the mode's name `gic`
       kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC)
 
-/-- (G1 (β)) **What a constructor in the mode `md` gives beyond `newPostKM`**: plain, the crash laws' token
-when the database syncs (`dbOpts`, KC-15, 2026-12-02: until then nothing); in crash mode the
-commit invariant holding bbolt's crash record and the payload (`cmtInvKc`, for the opener's keep), and the caller's
-`Qc`. -/
-def newOutM (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool) (Qc : IProp GF) :
+/-- (G1 (β)) **What a constructor in the mode `md` gives beyond `newPostKM`**: plain, the claim on the file's
+name `path` (`bPath`, S5) and the crash laws' token when the database syncs (`dbOpts`, KC-15, 2026-12-02: until
+then nothing); in crash mode the
+commit invariant holding bbolt's crash record and the payload (`cmtInvKc`, for the opener's keep), the caller's
+`Qc`, and the directory's side of the name (`nameDirF`; B4-R N1, 2026-12-05: the claim itself stays in the
+caller's invariant, where `newFileM`'s update put it back; what persists of the file is `newPostKM`'s
+`tagIno γ (some i0)`). -/
+def newOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool) (Qc : IProp GF) :
     BMode HasLC.hasLC GF → IProp GF
-  | .plain => iprop(⌜noFsync = false⌝ -∗ dbOpts γ.db)
-  | .crash i0 KB IC gic γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC gic γt ∗ Qc)
+  | .plain => iprop(bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ dbOpts γ.db))
+  | .crash i0 KB IC gic γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC gic γt ∗ Qc ∗
+      onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b))
 
 /-- The constructor's post with the payment rights kept is `newPost`. -/
 theorem newPost_of_K (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (b : Loc) (D : Data) :

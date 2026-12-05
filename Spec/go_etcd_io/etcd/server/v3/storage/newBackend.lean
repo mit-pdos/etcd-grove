@@ -45,8 +45,7 @@ abbrev storage.newBackend.spec : Prop :=
       RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
       newPostKM γ P W Pk K b D md.tagOf ∗ hooksAt b h ∗
       bFile γ (config.backendPathOf cfg.DataDir') ∗
-      bPath γ.db (config.backendPathOf cfg.DataDir') ∗
-      openOutM γ P W Pk cfg.UnsafeNoFsync' Qc md ∗ threadTok }}
+      openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qc md ∗ threadTok }}
 
 end spec
 

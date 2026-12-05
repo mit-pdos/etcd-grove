@@ -58,12 +58,12 @@ abbrev backend.New.spec : Prop :=
         ⌜r = #(interface.mkOk (go.GoType.PointerType backend.ty) #b)⌝ ∗ newPostKM γ P W Pk K b D md.tagOf ∗
           hooksAt b cfg.Hooks' ∗
           -- (2026-11-04, R2b-3c part 2) the backend's file is the configuration's path
-          bFile γ cfg.Path' ∗
-          -- (S5, 2026-11-18) and the claim on its name is the caller's (`bPath`: what `Close`'s
-          -- `bClosed` joins back into the file, or what a rename onto the path takes)
-          bPath γ.db cfg.Path' ∗ threadTok ∗
-          -- (G1 (β)) in crash mode, the commit invariant and `Qc`; (KC-15) plain, `dbOpts` when it syncs
-          newOutM γ P W Pk cfg.UnsafeNoFsync' Qc md) ∨
+          bFile γ cfg.Path' ∗ threadTok ∗
+          -- (G1 (β)) in crash mode, the commit invariant, `Qc` and the name's directory side; plain, (S5,
+          -- 2026-11-18) the claim on its name (`bPath`: what `Close`'s `bClosed` joins back into the file, or
+          -- what a rename onto the path takes) and (KC-15) `dbOpts` when it syncs (B4-R N1, 2026-12-05: in
+          -- crash mode the claim stays in the caller's invariant)
+          newOutM cfg.Path' γ P W Pk cfg.UnsafeNoFsync' Qc md) ∨
       -- (2026-11-08) a panic only where bbolt's `Open` failed (`dbOpenOk`, `Open_kv`'s)
       ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }}
 

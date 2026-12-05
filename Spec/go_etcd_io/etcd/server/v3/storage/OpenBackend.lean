@@ -80,11 +80,11 @@ abbrev storage.OpenBackend.spec : Prop :=
       -- (2026-11-04, R2b-3c part 2, the user's approval) the backend's file is the configuration's
       -- backend path
       bFile γ (config.backendPathOf cfg.DataDir') ∗
-      -- (S5, 2026-11-18) and the claim on its name, `backend.New`'s (`bPath`)
-      bPath γ.db (config.backendPathOf cfg.DataDir') ∗
       -- (etcd-dist D6, C-I1, 2026-11-25) the database syncs unless `UnsafeNoFsync`; (G1 (β)) in crash mode, the
-      -- commit invariant and `Qc` (`openOutM`)
-      openOutM γ P W Pk cfg.UnsafeNoFsync' Qc md }}
+      -- commit invariant, `Qc` and the name's directory side (`openOutM`); plain, (S5, 2026-11-18) the claim on
+      -- its name, `backend.New`'s (`bPath`; B4-R N1, 2026-12-05: in `openOutM`, as crash mode leaves it in the
+      -- caller's invariant)
+      openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qc md }}
 
 end spec
 

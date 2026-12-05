@@ -74,15 +74,15 @@ theorem storage.OpenBackend.wp_proof
     (fun v => iprop(∃ (b : Loc) (γB : BNames),
       ⌜v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b⌝ ∗
       newPostKM γB P W Pk K b D md.tagOf ∗ hooksAt b h ∗
-      bFile γB (config.backendPathOf cfg.DataDir') ∗ bPath γB.db (config.backendPathOf cfg.DataDir') ∗
-      openOutM γB P W Pk cfg.UnsafeNoFsync' Qc md))
+      bFile γB (config.backendPathOf cfg.DataDir') ∗
+      openOutM (config.backendPathOf cfg.DataDir') γB P W Pk cfg.UnsafeNoFsync' Qc md))
     iprop(True) γ $$ Hch Hoc with #Hhs
   (try wp_auto)
   ipersist beOpened
   wp_apply wp_fork_tok_body $$ [Hfile Hmk hooks]
   · iintro Htk
     (try wp_auto)
-    wp_apply wp_newBackend $$ [Hfile Htk Hmk] as %b %γB ⟨Hnew, Hhk, Hbf, Hbp, Hout, Htk⟩
+    wp_apply wp_newBackend $$ [Hfile Htk Hmk] as %b %γB ⟨Hnew, Hhk, Hbf,, Hout, Htk⟩
     · iframe Hfile Htk
       iunfold openPre
       iframe Hmk
@@ -91,10 +91,10 @@ theorem storage.OpenBackend.wp_proof
       · ipureintro; exact ⟨Hdb, Hmm, HPwf, Hlim, Hdd⟩
       ipureintro; exact Hvoff
     wp_apply (wp_handshake_send (t := go_etcd_io.etcd.server.v3.storage.backend.Backend.ty) γ ch _ _ _)
-      $$ [Hnew Hhk Hbf Hbp Hout] as -
+      $$ [Hnew Hhk Hbf Hout] as -
     · iframe Hhs
       iexists b, γB
-      iframe Hnew Hhk Hbf Hbp Hout
+      iframe Hnew Hhk Hbf Hout
       ipureintro; rfl
     (try wp_auto)
     iframe Htk
@@ -114,7 +114,7 @@ theorem storage.OpenBackend.wp_proof
     iapply handshake_receive_au γ ch _ _ _ $$ [$Hlc1 $Hlc2] Hhs []
     · itrivial
     inext
-    iintro %v ⟨%b, %γB, %Hv, Hnew, Hhk, Hbf, Hbp, Hout⟩
+    iintro %v ⟨%b, %γB, %Hv, Hnew, Hhk, Hbf,, Hout⟩
     subst Hv
     (try wp_auto)
     repeat (any_goals (first
@@ -125,7 +125,7 @@ theorem storage.OpenBackend.wp_proof
          iintro %_ -)
       | (wp_apply wp_Info $$ [$Hzl])); all_goals (try wp_auto))
     iapply HΦ
-    iframe Hnew Hhk Hbf Hbp Hout
+    iframe Hnew Hhk Hbf Hout
   iapply BigAndL.bigAndL_singleton.2
   simp only [chan.blockingClausePre]
   iexists time.Time, inferInstance, inferInstance, inferInstance, inferInstance, after_ch, γafter
@@ -145,7 +145,7 @@ theorem storage.OpenBackend.wp_proof
        iintro %_ -)
     | (wp_apply wp_Info $$ [$Hzl])); all_goals (try wp_auto))
   wp_apply (wp_handshake_receive (t := go_etcd_io.etcd.server.v3.storage.backend.Backend.ty) γ ch _ _)
-    $$ [$Hhs] as %v ⟨%b, %γB, %Hv, Hnew, Hhk, Hbf, Hbp, Hout⟩
+    $$ [$Hhs] as %v ⟨%b, %γB, %Hv, Hnew, Hhk, Hbf,, Hout⟩
   subst Hv
   (try wp_auto)
   repeat (any_goals (first
@@ -156,7 +156,7 @@ theorem storage.OpenBackend.wp_proof
        iintro %_ -)
     | (wp_apply wp_Info $$ [$Hzl])); all_goals (try wp_auto))
   iapply HΦ
-  iframe Hnew Hhk Hbf Hbp Hout
+  iframe Hnew Hhk Hbf Hout
 
 end proof
 
