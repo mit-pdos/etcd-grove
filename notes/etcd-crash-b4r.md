@@ -5,6 +5,31 @@ Agent B4R-1 of etcd-grove-03. Branch `etcd-crash-b4r/2026-12-04` (off `etcd-cras
 `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`. Read with `etcd-crash-b4.md` (§3.4, F2)
 and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
+## START HERE (agent B4R-5, 2026-12-05; B4R-4's below)
+
+- **N1 step 1 green** (44c3ef6e6d, fk-lean1 targeted: `Proof.os.OpenFileS`, bbolt and wal `Link`, exit 0): the
+  os spec's `qo : Option Qp` (B4R-4's b34f9bfa60) plus two `isplitl []` emp splits in the `none` error exits.
+- **N1 step 2, WIP, RED** (cec5109c59, fk-lean1 targeted build exit 1): bbolt `Open.specC` with the claim
+  `osNames j (.only [b]) 1 h` inside its update (pre and post no longer hold it; the commit gives it back), the
+  update's mask `boltAuMaskC N := ((⊤ \ ↑N) \ ↑osN) \ ↑osShN` (new abbrev in `Spec/go_etcd_io/bbolt/Open.lean`:
+  `os.OpenFile`'s update, at `osAuMask`, takes the claim from it, so OsFs's namespaces must be out of its mask;
+  step false at mask `⊤ \ ↑N`). `open_commit` generic in the mask `E ⊆ ⊤ \ ↑N` and a frame `X`
+  (`fupd_open_maskE`/`fupd_close_maskE`/`closeMask_sub_diff`, `Inv/AuMask.lean`); `openFileDbC.spec` carries the
+  update `A` in and out; `openFileDbC_shared` reads `osLogLb h.next` off the update (opened, `osNames_next`,
+  aborted), builds `os.OpenFile`'s update from it (`atomic_acc_mask_weaken`, outcome `some` refuted by `hi`) and
+  calls with `qo := none`; `kvGlue_OpenC` keeps its spec but moves its claim into the update and gets it back
+  in `Q`; `newFileM`'s crash update and `kvGlue_OpenC`'s pre at the new mask (no caller outside `storage/`
+  builds it). Two errors, both in `Proof/go_etcd_io/bbolt/Open.lean` (the backend modules not reached):
+  - `:2167:104` parse error: two docstrings in a row (the `boltAuMaskC_sub_N` insertion landed between
+    `boltAuMaskC_sub_au`'s docstring and its theorem). Fix: move line 2166's docstring down to `boltAuMaskC_sub_au`.
+  - `:2225:4` `iframe Hau Hlb`: "cannot frame atomic_update (boltAuMaskC N) ∅" (end of the `Hlb` peek in
+    `openFileDbC_shared`): the reopened `Hau` does not match the `ihave`'s stated update syntactically (likely the
+    `try isimp` telescope reduction or the `(GF := GF)` spelling); try `iframe Hlb; iexact Hau`.
+- **Not done:** the fixes above and their build; then `Proof.go_etcd_io.etcd.server.v3.storage.backend.newBackend`,
+  `NewAlloc`, `NewPlain`, `storage.OpenBackendPlain`; then full build, `tcb-report --check`, `tier-check --check`;
+  then N1's rest (`nameAtF` inside `newFileM`'s update, `bPath` as a persistent witness: §R3'); STATUS line not
+  written (budget). No trusted, Ext, Perennial or top-level change.
+
 ## START HERE (agent B4R-4, 2026-12-05; B4R-3's below)
 
 - **Full build green** (41a2468163, fk-lean1, 68811 jobs). `tcb-report --check`, `tier-check --check`: both exit 0, unchanged (331 axioms, 0 sorries, 74 opaques; tier: 204 known violations, none new).
