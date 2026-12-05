@@ -358,3 +358,10 @@ Left: `ConfigChangeContext`'s decoder is still on the subset form (`jdec_S_strin
 - Not covered: a named slice type or named element pointer type (the reflect model's `Interface` covers an
   unnamed pointer only), `[]T` of values, arrays. Their values still take the codec route only if a caller
   proves `marshalElemsNone`, which states the shapes it covers.
+
+## `SetEscapeHTML(false)` not modelled (CX4, 2026-12-05, branch `json-escapehtml/2026-12-05`)
+
+`Encoder.Encode` is stuck when the encoder's HTML escaping is off (`v2_stream.go`): every route escapes `<`, `>`,
+`&`, where Go with `SetEscapeHTML(false)` does not. `encOkModel` (`EncoderModel.lean`) asks `escapeHTML' = true`,
+which `NewEncoder` gives. Test: `models/internal/jsonpkgtest`'s `TestEncodeEscapeHTMLOff`. Review:
+`notes/axiom-review/json-marshal-elems.md`, CX4.
