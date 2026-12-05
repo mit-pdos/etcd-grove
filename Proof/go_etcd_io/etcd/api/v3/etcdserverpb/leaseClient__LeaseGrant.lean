@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseGrant
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
+public import Proof.go_etcd_io.etcd.client.v3.LeaseIface
 
 @[expose] public section
 
@@ -50,27 +51,24 @@ theorem leaseClient.LeaseGrant.wp_proof
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
-  ihave Hsend : pbLeaseGrantRequest (GF := GF) |>.send inp (req.TTL', req.ID') $$ [Hin]
-  · simp only [pbLeaseGrantRequest]
-    iexists req
-    iframe
-    ipureintro; exact ⟨rfl, Hsz⟩
-  ihave Hblank : pbLeaseGrantResponse (GF := GF) |>.blank «$r0_ptr» $$ [«$r0»]
-  · simp only [pbLeaseGrantResponse]
-    iexact «$r0»
+  imod pbLeaseGrantRequest_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
+  ihave Hblank := pbLeaseGrantResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Lease/LeaseGrant" pbLeaseGrantRequestT
     pbLeaseGrantResponseT pbLeaseGrantRequestT_reg pbLeaseGrantResponseT_reg Spec (req.TTL', req.ID') Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
   simp only [pbLeaseGrantRequestT, pbLeaseGrantResponseT] at hI
   rw [show (pbLeaseGrantRequest (GF := GF)).ty = etcdserverpb.LeaseGrantRequest.ty from rfl,
     show (pbLeaseGrantResponse (GF := GF)).ty = etcdserverpb.LeaseGrantResponse.ty from rfl] at hI
   ihave Hpre' := reqPre_box conn _ addr ([sm] ++ vs) _ $$ Hpre
-  wp_apply hI $$ [Hlt Hsend Hblank Hpre'] as %err ⟨Hlt, Hin', Hres⟩
+  wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe
-    try (ipureintro; first | exact Hsz.2 | exact Hsz | exact (by decide : wireSlack < grpcMsgMax))
-  icases Hin' with ⟨%req', Hin', -⟩
-  icases Hres with (⟨%Herr, %m', Hm, -, Hq⟩ | ⟨%Herr, #Hse, -⟩)
+    ipureintro; rw [pbLeaseGrantRequest_wireLen]; exact (by decide : wireSlack < grpcMsgMax)
+  iintro %err ⟨Hlt, Hin', Hres⟩
+  ihave Hin' := pbLeaseGrantRequest_send_own inp _ $$ Hin'
+  icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, -⟩)
   · subst Herr
+    imod pbLeaseGrantResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm
+    · iframe
     wp_auto
     iapply HΦ
     iframe Hlt

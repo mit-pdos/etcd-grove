@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseRevoke
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
+public import Proof.go_etcd_io.etcd.client.v3.LeaseIface
 
 @[expose] public section
 
@@ -50,27 +51,24 @@ theorem leaseClient.LeaseRevoke.wp_proof
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
-  ihave Hsend : pbLeaseRevokeRequest (GF := GF) |>.send inp req.ID' $$ [Hin]
-  · simp only [pbLeaseRevokeRequest]
-    iexists req
-    iframe
-    ipureintro; exact ⟨rfl, Hsz⟩
-  ihave Hblank : pbLeaseRevokeResponse (GF := GF) |>.blank «$r0_ptr» $$ [«$r0»]
-  · simp only [pbLeaseRevokeResponse]
-    iexact «$r0»
+  imod pbLeaseRevokeRequest_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
+  ihave Hblank := pbLeaseRevokeResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Lease/LeaseRevoke" pbLeaseRevokeRequestT
     pbLeaseRevokeResponseT pbLeaseRevokeRequestT_reg pbLeaseRevokeResponseT_reg Spec req.ID' Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
   simp only [pbLeaseRevokeRequestT, pbLeaseRevokeResponseT] at hI
   rw [show (pbLeaseRevokeRequest (GF := GF)).ty = etcdserverpb.LeaseRevokeRequest.ty from rfl,
     show (pbLeaseRevokeResponse (GF := GF)).ty = etcdserverpb.LeaseRevokeResponse.ty from rfl] at hI
   ihave Hpre' := reqPre_box conn _ addr ([sm] ++ vs) _ $$ Hpre
-  wp_apply hI $$ [Hlt Hsend Hblank Hpre'] as %err ⟨Hlt, Hin', Hres⟩
+  wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe
-    try (ipureintro; first | exact Hsz.2 | exact Hsz | exact (by decide : wireSlack < grpcMsgMax))
-  icases Hin' with ⟨%req', Hin', -⟩
-  icases Hres with (⟨%Herr, %m', Hm, -, Hq⟩ | ⟨%Herr, #Hse, -⟩)
+    ipureintro; rw [pbLeaseRevokeRequest_wireLen]; exact (by decide : wireSlack < grpcMsgMax)
+  iintro %err ⟨Hlt, Hin', Hres⟩
+  ihave Hin' := pbLeaseRevokeRequest_send_own inp _ $$ Hin'
+  icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, -⟩)
   · subst Herr
+    imod pbLeaseRevokeResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm
+    · iframe
     wp_auto
     iapply HΦ
     iframe Hlt
