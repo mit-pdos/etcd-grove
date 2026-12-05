@@ -18352,3 +18352,63 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `grpc/s11b/reach-grant-producer.txt`, `reach-grant-chain.txt`): none.
 - **Decision.** OK: coordinator-E, #81 7444666161 (the plan's D11g; the header's `pbMsg` in the shared answer, the
   helper's check that Revoke's producer has it).
+
+## 2026-12-05 — (b): the three lease reply models' `send` frozen (the instance's `roC`), the TimeToLive keys in the model (trusted; #81 (b), helper s11b of grpc lead 11; decided, coordinator-E #81 7443754981 item 2, 7444666161; #84 7441792289 (1): one trusted edit)
+
+- **Spec.** Trusted: the models `pbLeaseGrantResponse` (`Proof/go_etcd_io/etcd/client/v3/InvLease.lean`),
+  `pbLeaseTimeToLiveResponse`, `pbLeaseLeasesResponse` (`InvLeaseRead.lean`), read by the registrations
+  `pbLeaseGrantResponseT_reg`, `pbLeaseTimeToLiveResponseT_reg`, `pbLeaseLeasesResponseT_reg` (`PerTypeLease.lean`; their
+  texts unchanged), and the TimeToLive model's `M` (`LeaseTTLRespM`), `recv` (`leaseTTLRespMsg`) and `tree`
+  (`leaseTTLRespTree`), which the dist service table `etcd_dist.etcdLeaseSvc` also reads (`leaseTTLRespWire`). New
+  definitions in those files: `leaseGrantRespToM`, `leaseTTLRespToM`, `leaseLeasesRespToM` (moved from K-a2's
+  `LeaseRespCodec.lean`/`LeaseLeasesRespCodec.lean`; TTL's gains the keys), `leaseGrantRespSend`, `leaseTTLRespSend`,
+  `leaseLeasesRespSend`. SpecPlan: none (its lease replies are opaque).
+- **Defect.** F10 (`notes/axiom-review/lease-reply-models.md`; F10 sweep `f10-sweep.md`): the three `send`s held the reply
+  field by field and left every level's `unknownFields` (and `state`/`sizeCache`) free: a reply with a record of a
+  declared field (`SetUnknown`, Go-side) is decoded by the client as another message (Go: Grant `ID 7 → 0`, TimeToLive
+  `ID 7 → 8`, Leases `[1] → [1 1]`, `TestGrantUnknownOverridesRecv`, `TestTTLUnknownOverridesRecv`,
+  `TestLeasesUnknownDuplicates`). F9 (fixed by the previous entry) is subsumed. And (#84 7441759406) the TimeToLive
+  model did not carry the keys (the store wrote `Keys` `nil`).
+- **Evidence.** The `…U` models (`LeaseRespCodec.lean`, `LeaseLeasesRespCodec.lean`, `CodecAtE` proved) hold exactly
+  the instance's frozen message; `ufWire` is all the receiver needs (a record of an undeclared number, or a declared
+  number with a wire type the decoder refuses, stays unknown: `internal/impl/decode.go` `errUnknown`;
+  `notes/axiom-review/leasettl-uf.md`'s Go test); `uf = []` would be unprovable for TimeToLive (a follower forwards the
+  leader's decoded reply: T2, `v3rpc.leaseTTLOut`'s `ufWire u`). The client decodes each key by copy
+  (`consumeBytesSlice`, `f9-ttl-keys-review.md` Q1), so the decoded keys are the sender's frozen `c.keys`.
+- **Change (before → after).**
+  - `pbLeaseGrantResponse`: `send := leaseGrantRespMsg` → `send := leaseGrantRespSend`, where
+    `leaseGrantRespSend l m := ∃ c : EtcdPb.LeaseGrantRespC, EtcdPb.leaseGrantRespRoC l c ∗ ⌜leaseGrantRespToM c = m ∧
+    c.header.isSome = true⌝` and `leaseGrantRespToM c := ⟨optHdrM c.header, c.id, c.ttl, c.error⟩`; `recv :=
+    leaseGrantRespMsg` (unchanged); `M`, `tree`, `blank`, `own`, `recvOwn`, `wireLen` unchanged.
+  - `pbLeaseTimeToLiveResponse`: `send := leaseTTLRespMsg` → `send := leaseTTLRespSend`, `leaseTTLRespSend l m := ∃ c :
+    EtcdPb.LeaseTTLRespC, EtcdPb.leaseTTLRespRoC l c ∗ ⌜leaseTTLRespToM c = m ∧ c.header.isSome = true⌝`,
+    `leaseTTLRespToM c := ⟨optHdrM c.header, c.id, c.ttl, c.grantedTtl, c.keys⟩`; `recv := leaseTTLRespMsg`.
+  - `LeaseTTLRespM`: `{hdr, id, ttl, grantedTtl}` → `{hdr, id, ttl, grantedTtl, keys : List (List w8)}` (its
+    `Pos.Countable` encoding gains `r.keys`).
+  - `leaseTTLRespMsg l m` (now the `recv` only): `⌜l ≠ null⌝ ∗ ∃ h ks ss kb, Header ↦□ h ∗ hdrFull h m.hdr ∗ ID ↦□ m.id ∗
+    TTL ↦□ m.ttl ∗ GrantedTTL ↦□ m.grantedTtl ∗ Keys ↦□ ks ∗ ks ↦*□ ss ∗ [∗list] s;k ∈ ss;kb, s ↦*□ k` → the same without
+    `kb`, `[∗list] s;k ∈ ss;m.keys, s ↦*□ k`.
+  - `leaseTTLRespTree m`: its `Keys` leaf `.leaf #slice.nil` → `sliceTree (go.GoType.SliceType go.byte) (m.keys.map fun
+    k => bytesTree go.byte k)` (as the instance's `EtcdPb.leaseTTLRespTreeC`).
+  - `pbLeaseLeasesResponse`: `send := leaseLeasesRespMsg` → `send := leaseLeasesRespSend`, `leaseLeasesRespSend l m :=
+    ∃ c : EtcdPb.LeaseLeasesRespC, EtcdPb.leaseLeasesRespRoC l c ∗ ⌜leaseLeasesRespToM c = m ∧ c.header.isSome =
+    true⌝`, `leaseLeasesRespToM c := ⟨optHdrM c.header, c.leases.map (·.id)⟩`; `recv := leaseLeasesRespMsg`.
+  Proved obligations re-proved: the three `RepSat` (send framed; TTL's store writes the keys, `treeWp_sliceMap` over
+  `treeWp_bytes`); the producers (`etcd_leaseGrantHandlerOk`, the two `LeaseGrantServed` grant handlers: `roC` from
+  D11g's `pbMsg`s, `leaseGrantRespSend_of_cells`, `hdrRoC_of_cells`; the TimeToLive and Leases handlers: `leaseTTLOut_send`,
+  `leaseLeasesOut_send` over `leaseTTLRespMsgU_of_lit`/`leaseLeasesRespMsgU_of_lit` at #37's freeze laws); the client's
+  `lessor.TimeToLive` (destructuring), `LeaseIface`/`LeaseIfaceU` (`recv_view`), the `…U` codec bridges (keys).
+- **Axioms reaching the changed definitions** (`reach4.py`; outputs `grpc/s11b/reach-final-*.txt`): through `send`, the
+  three `_reg` (a stronger `send` in the handler's obligation of `grpc.Server.Serve.wp_proof` and in the served run of
+  `grpcInvokerOk`: the transport **claims less**); through TTL's `recv`, `pbLeaseTimeToLiveResponseT_reg` (a stronger
+  `recv` in `grpcInvokerOk`'s success post: **claims more**, the decoded keys are the model's: true by the copying decode
+  of a frozen send); through `LeaseTTLRespM`/`leaseTTLRespTree` (the dist table's TimeToLive entry, via `etcdLeaseSvc` →
+  `etcdSvc` → `etcdAddrAt`): `etcd_dist.Serve_dist`, `Watch_dist`, `RequestProgress_dist`, and the 15 `etcd_dist.authd.*_dist`
+  axioms (18; the plan's "19" was a miscount); both sides read the same table, the entry's spec `etcdLeaseTTLSpecV` claims nothing of keys, the client's
+  store of the reply now holds the server's keys (claims more, true as above); only `LeaseTimeToLive` calls use the
+  entry. False positives of the textual tool: `DescribeConfChange`, `proto.UnmarshalConfChange(V2)` (an Iris hypothesis
+  named `"#cN"`). `etc/tcb-baseline.txt` unchanged (same names).
+- **Decision.** OK: coordinator-E, #81 7443754981 item 2 ((b) after D-W; one trusted edit with #84's keys) and 7444666161
+  (the plan `grpc/s11b/LU-PLAN.md`: route (i) in place, `ufWire` (P1), `send` frozen only (P2), D11g, the dist axioms
+  on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
+  `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.
