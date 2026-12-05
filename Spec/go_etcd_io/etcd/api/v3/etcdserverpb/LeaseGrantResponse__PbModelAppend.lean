@@ -5,6 +5,9 @@ and its encoding (its `PbModelAppend`), whose length is that size (so the size c
 level's fields at any fraction and its frozen sub-messages, so that it serves a frozen and an owned
 message alike. The result must fit an `int` (`bs.length + leaseGrantRespSize c < 2^48`), and the message must
 marshal (its `Error` valid UTF-8: else the method appends it and returns an error, `ValidString`). Lean-first.
+
+`specFail` (#37, `PbMarshalFailOk`, 2026-12-04): the same call at any content: the method returns `nil`
+only if `error` is valid UTF-8 (the fields and the buffer come back).
 -/
 module
 
@@ -47,6 +50,30 @@ abbrev LeaseGrantResponse.PbModelAppend.spec : Prop :=
       l.[etcdserverpb.LeaseGrantResponse, go!"Error"] ↦{dq} c.error ∗
       l.[etcdserverpb.LeaseGrantResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ leaseGrantRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
+
+/-- See the file header (`specFail`). -/
+abbrev LeaseGrantResponse.PbModelAppend.specFail : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (ph : Loc) (us : GoSlice) (c : LeaseGrantRespC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null → bs.length + leaseGrantRespSize c < 2 ^ 48 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"ID"] ↦{dq} c.id ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"TTL"] ↦{dq} c.ttl ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"Error"] ↦{dq} c.error ∗
+      optHdr ph c.header ∗ (if cached then leaseGrantRespSubFresh ph c else True) ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.LeaseGrantResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[etcdserverpb.LeaseGrantResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"ID"] ↦{dq} c.id ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"TTL"] ↦{dq} c.ttl ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"Error"] ↦{dq} c.error ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
+      ⌜err = GoInterface.nil → models_lab.pbcodec.utf8Valid c.error = true⌝ }}
 
 end spec
 

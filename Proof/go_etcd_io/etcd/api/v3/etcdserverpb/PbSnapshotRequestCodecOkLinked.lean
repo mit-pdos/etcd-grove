@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotRequest__PbModel
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotRequest__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -77,11 +78,20 @@ theorem pbSnapshotReqC_ownedOk_linked : PbOwnedOk (pbSnapshotReqC (GF := GF)) pb
     SnapshotRequest.PbModelIsInit.wp_proof SnapshotRequest.PbModelIsNil.wp_proof SnapshotRequest.wp_PbModelUnmarshal
     SnapshotRequest.PbModelReset.wp_proof
 
+/-- **`pbSnapshotReqC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbSnapshotReqC_marshalFailOk_linked :
+    PbMarshalFailOk (pbSnapshotReqC (GF := GF)) pbSnapshotReqO :=
+  pbMarshalFailOk_of_total _ _ pbSnapshotReqC_codecOk_linked
+    pbSnapshotReqC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbSnapshotReqC_codecOk_linked
 #print axioms pbSnapshotReqC_ownedOk_linked
+#print axioms pbSnapshotReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial
