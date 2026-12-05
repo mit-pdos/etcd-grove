@@ -56,6 +56,7 @@ theorem membership.RaftCluster.Members.wp_proof
   iapply wp_map_for_range (K := w64) (V := Loc) (fun (keys : List w64) (i : Int) => iprop(
       ∃ (sl' : GoSlice) (cl : List (Loc × w64)) (x : Loc),
       "%Hi" ∷ ⌜0 ≤ i ∧ cl.length = i.toNat⌝ ∗
+      "%Hcn" ∷ ⌜∀ p ∈ cl, membership.mRaftAttrAddr p.1 ≠ null ∧ membership.mAttrAddr p.1 ≠ null⌝ ∗
       "ms" ∷ ms_ptr ↦ sl' ∗
       "Hsl" ∷ sl' ↦* cl.map Prod.fst ∗
       "Hcap" ∷ ownSliceCap Loc sl' (DFrac.own 1) ∗
@@ -68,6 +69,8 @@ theorem membership.RaftCluster.Members.wp_proof
   · iexists slice.nil, [], zero_val Loc
     simp only [named, List.map_nil]
     iframe ms m Hmems
+    isplitl []
+    · ipureintro; simp
     isplitl []
     · ipureintro; simp
     isplitl []
@@ -85,7 +88,7 @@ theorem membership.RaftCluster.Members.wp_proof
       (Φ := fun (k : w64) (m : Loc) => membership.memberAt (GF := GF) m (1 : Qp).half
         ((mem !! k).getD default)) Hvv).1 $$ Hmems
       with ⟨Hown, Hmclose⟩
-    wp_apply hClone vv _ _ $$ [Hown] as %mc ⟨Hown, Hmc, -⟩
+    wp_apply hClone vv _ _ $$ [Hown] as %mc ⟨Hown, Hmc, %Hmcn⟩
     · iframe #; iframe Hown
     ihave Hmems := Hmclose $$ [Hown]
     · iexact Hown
@@ -106,6 +109,12 @@ theorem membership.RaftCluster.Members.wp_proof
     iframe ms Hsl Hcap Hmems m
     isplitl []
     · ipureintro; refine ⟨by omega, ?_⟩; simp only [List.length_append, List.length_cons, List.length_nil]; omega
+    isplitl []
+    · ipureintro
+      intro p hp
+      rcases List.mem_append.1 hp with hp | hp
+      · exact Hcn p hp
+      · simp only [List.mem_singleton] at hp; subst hp; exact Hmcn
     iapply BigSepL.bigSepL_snoc.2
     iframe Hcl Hmc
   iintro HP Hmap
@@ -115,7 +124,7 @@ theorem membership.RaftCluster.Members.wp_proof
   · iPkgInit
   ihave #Hsorter := membership.sorter_byID hLen hLess hSwap sl' $$ Hpkg
   wp_apply (hSort (Loc × w64) _ (membership.sorterR sl') (fun a b => decide (uint.Z a.2 < uint.Z b.2))
-      cl membership.idLt_swo) $$ [Hsl Hcl] as %l' ⟨HR, -⟩
+      cl membership.idLt_swo) $$ [Hsl Hcl] as %l' ⟨HR, %Hperm⟩
   · iframe #
     unfold membership.sorterR
     iframe
@@ -140,7 +149,7 @@ theorem membership.RaftCluster.Members.wp_proof
   iexists l'.map Prod.fst
   iunfold membership.membersAt
   iframe Hsl
-  iapply membership.membersL_own $$ Hcl
+  iapply (membership.membersL_own l' (fun p hp => Hcn p (Hperm.1.mem_iff.2 hp))) $$ Hcl
 
 end proof
 

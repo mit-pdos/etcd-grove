@@ -15942,6 +15942,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `membersRead` its consequence `membersReadT_read`; the removed-map conjunct of `membersOf_decode` is the theorem
   `membersOf_decodeRm`. Item 6, `ccValidOn`: text unchanged, its meaning now over the defined `membersOf` (the fold).
 
+## 2026-12-04 — `peerMembersHandler.ServeHTTP`: the package's `isPkgInit`, and the canonical `X-Etcd-Cluster-Id` key (peermembers, worker-b57933be)
+
+- **Spec.** `etcdhttp.peerMembersHandler.ServeHTTP.spec`; `etcdhttp.peerMembersProtoOk`, `peerPromoteProtoOk` (`PeerMuxDefs.lean`).
+- **Defect.** (1) The handler's body calls package-level functions of `etcdhttp` (`allowMethod`) and its dependencies
+  (`membership`, `types`, `net/http`), whose specs take their package's `isPkgInit`; the spec gave none, so no proof
+  could call them. (2) The two protocols admitted the header key `X-Etcd-Cluster-ID`, but `http.hdrSet` stores
+  `canonKey k` (Go's `Header.Set` canonicalizes), `X-Etcd-Cluster-Id`: the handler's own header was never admitted.
+- **Evidence.** The proof (`Proof/.../etcdhttp/peerMembersHandler__ServeHTTP.lean`) stops at both: the callee
+  specs' `isPkgInit` premise, and `rhdr` on `hdrSet [] "X-Etcd-Cluster-ID" sid`. Go: `http.CanonicalHeaderKey("X-Etcd-Cluster-ID")
+  == "X-Etcd-Cluster-Id"`.
+- **Change (before → after).** (1) The spec's first premise `isPkgInit pkg_id…etcdhttp` (the caller, the mux, holds it).
+  (2) The key lists name `go!"X-Etcd-Cluster-Id"`. Neither predicate has another user (`etc/importers.py --uses`).
+- **Decision.** Spec repair inside the OK'd `peerMembersHandler` scope (#85); no trusted text, axiom or premise of a
+  closed result changes (the spec is unlinked).
+- **Addendum (D2, #85 7425551366).** `peerMembersProtoOk` admits a `200` only at `/members` (`membersPath`) and at a
+  body with `membersBodyOk w` and `membersElemsOk w` (`raftRespOk`'s `/members` clause, on `lean` since `i85-boottrust`),
+  where it admitted a `200` at any body: the premise asks less of the protocol, so `raftProto` can discharge it. The
+  `405`/`400` part is unchanged.
 ## 2026-12-04 — `memBucketsOk`: the members' peer-URL nil flag canonical (recover-proof; pending coordinator-E, #50 7423479027)
 
 - **Spec** (trusted). `membership.memBucketsOk` (`InvRest.lean`), the members clause; through it
@@ -16217,6 +16235,41 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** coordinator-E, #85 7428732763 (OK: a trusted-model change that makes the model claim less),
   2026-12-05.
 
+## 2026-12-05 — `membership.ownMember` carries its nested structs' addresses non-null (#85, the members handler; worker-b57933be)
+
+- **Spec** (`membership.ownMember`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/Defs.lean`; through
+  `membersAt`, the post of `RaftCluster.Members.spec`).
+- **Defect.** `ownMember m` gave the member's fields as separate points-tos (`memberIs`, split by `iStructNamed`), but
+  not that the addresses of its two nested structs (`RaftAttributes`, `Attributes`) are non-null. `structFieldRef` has
+  no non-null law, so a client could not join the fields back into one `Member` points-to
+  (`typedPointsto_combine` needs the address non-null). The members handler's `json.Encode` of `Members()`' result
+  marshals each `*Member` whole (`Member.JSONModelMarshalPtr`), so it needs exactly that.
+- **Evidence.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/peerMembersHandler__ServeHTTP.lean`'s Encode
+  step; Go: `Members()` returns clones (`Member.Clone`), each a fresh allocation whose nested structs are at offsets
+  of a non-null address.
+- **Change (before → after).** `ownMember m := ∃ id, memberIs m id` → `∃ id, memberIs m id ∗
+  ⌜mRaftAttrAddr m ≠ null ∧ mAttrAddr m ≠ null⌝`. A stronger post for `Members` (proved: `Clone`'s post gives the
+  facts, carried in its loop invariant; and so for `RaftCluster.MembersOwned`, the same loop); `membersL_own` takes
+  them for each member. The other users
+  (`numConnectedSince`, `v3rpc.membersToProtoMembers`, `ValidateMaxLearnerConfig`) only destructure and rebuild it,
+  re-proved with unchanged statements.
+- **Decision.** Proposed, worker-b57933be, 2026-12-05 (a spec strengthening with its proof, no trust change);
+  posted on #85 for the lead's review with the branch.
+
+## 2026-12-05 — addendum: `etcdhttp.peerMembersProtoOk`'s `405`/`400` narrowed to their requests (#85; worker-b57933be)
+
+- **Spec** (`etcdhttp.peerMembersProtoOk`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp/PeerMuxDefs.lean`;
+  a premise of `peerMembersHandler.ServeHTTP.spec` and of the draft `newPeerHandler.spec`). Addendum to D2's entry.
+- **Defect.** Its `protoAdmits P [405, 400] …` conjunct admitted `405` and `400` at every request and body, which
+  `raftProto` cannot meet: its `/members` clause asks every answer to `GET /members` to be `membersBodyOk`, which a
+  `[null]` body is not. So the premise was not dischargeable at the protocol it is for.
+- **Evidence.** `notes/newpeerhandler-assembly.md` §1, "Defects" (branch `i85-npa/2026-12-05`), #85 7429462919.
+- **Change (before → after).** `protoAdmits P [405, 400] keys ∧ (200 clause)` → `405` admitted at `R.meth ≠ GET`,
+  `400` at `R.path ≠ membersPath`, each at any body; the header clause (`rhdr` of the three keys) and the `200` clause
+  unchanged but for the `200` clause, which also takes `R.meth = GET` (the lead's review, #85 7429753828: Go writes
+  the `200` only past the method check). Exactly what the handler writes them at (`allowMethod`'s `R.meth ≠ m`; the path check). The handler's
+  proof is re-proved with its statement unchanged; at `raftProto` the premise is `raftProto_resp_of'` three times.
+- **Decision.** The #85 lead's fix, 7429462919 (asked of this branch's owner), 2026-12-05.
 ## 2026-12-05 — `etcdstart.memberUpL`/`memberUpLK`/`memberUpOnL` hold the gRPC run pool, built at `Start` (#85 S3, h30; decided, coordinator-E #85 7429684748)
 
 - **Spec** (the premise of the trusted `axiom etcd_dist.Serve_dist.wp_proof`, whose text names `memberUpL`/`memberUpOnL`;
