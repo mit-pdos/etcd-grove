@@ -871,6 +871,11 @@ EXTRA_IMPORTS["--authkv"] += ["Proof.github_com.mit_pdos.etcd_grove.examples.lib
                               # trust-boundary spec, Perennial's `context.WithValue` and `sync/atomic` (`=` callees)
                               "Proof.strings.ToLower", "Perennial.Proof.context.Results",
                               "Perennial.Proof.sync.atomic.Link"]
+# (#81, freeze at birth, 2026-12-05) `cloneCompare`'s proof over `proto.ClonePb` and `Compare`'s proved
+# `PbCodecOk` (`=pbCmpC_codecOk_linked`), in every mode that links it
+for _m in ("--client", "--k8s", "--k8s-etcd3", "--authkv", "--leasing", "--concurrency", "--recipes",
+           "--linkvtxn"):
+    EXTRA_IMPORTS.setdefault(_m, []).append("Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked")
 # The modes whose specs are stated over the clients' model of etcd (the class `EtcdModel`,
 # `cache/v3/EtcdModel.lean`, the vertical slice's unit V1): their sections take it as a variable.
 EM_MODES = {"--cache", "--concurrency", "--leasing", "--recipes", "--v3lock", "--v3election"}

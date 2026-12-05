@@ -18283,7 +18283,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   row `grpc.ClientConn.Invoke` (the size) gains "false again"; regression for S6's review:
   `TestTxnSizeAmplifiedByUnknownFields`.
 
-## 2026-12-05 — Txn requests frozen at birth: the client's comparisons, operations and builder hold protobuf's frozen messages (#81, S6's producer side; worker-b57933be; design approved: coordinator-E #81 7444389945, grpc lead 7444396214; texts PENDING coordinator-E)
+## 2026-12-05 — Txn requests frozen at birth: the client's comparisons, operations and builder hold protobuf's frozen messages (#81, S6's producer side; worker-b57933be; design approved: coordinator-E #81 7444389945, grpc lead 7444396214; texts approved: coordinator-E #81 7444829383)
 
 - **Defect.** The client's Txn request vocabulary (`cmpAt` → `compareAt`; `txnObjAt`'s `comparesAt`/`reqOpsAt`;
   `Op.toRequestOp`'s `reqOpAt`, `Op.toTxnRequest`'s `txnReqFieldsAt`; `kVClient.Txn`'s/`retryKVClient.Txn`'s pre
@@ -18314,14 +18314,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     moved down from `TxnReqCodec.lean`, names and texts unchanged):
     `def compareFrozenAt (p : Loc) (m : CmpModel) : IProp GF := iprop(∃ c : CmpC, cmpRoC p c ∗ ⌜cmpToM c = m ∧ cmpOkM c ∧ c.uf = []⌝)`;
     `def compareOwnFresh (p : Loc) (m : CmpModel) : IProp GF := iprop(∃ c : CmpC, cmpOwnC p c ∗ ⌜cmpToM c = m ∧ cmpOkM c ∧ c.uf = []⌝)`.
-  - `InvKVConn.lean`:
+  - `TxnFrozen.lean` (a new defs module over `TxnReqCodec.lean`; placed there, not in `InvKVConn.lean` as first
+    written, so that the protobuf maps stay where they are):
     `def cmpsFrozenAt (ps : List Loc) (ms : List CmpModel) : IProp GF := iprop(∃ cs : List CmpC, ([∗list] q;x ∈ ps;cs, cmpRoC q x) ∗ ⌜cs.map cmpToM = ms ∧ ∀ x ∈ cs, cmpOkM x ∧ x.uf = []⌝)`;
     `def reqOpFrozenAt (p : Loc) (op : TxnOp) : IProp GF := iprop(∃ r : ReqOpC, reqOpRoC p r ∗ ⌜reqOpToM r = op ∧ reqOpOkM r ∧ ∀ q ∈ reqOpLevels r, q.2 = []⌝)`;
     `def reqOpsFrozenAt (ps : List Loc) (ops : List TxnOp) : IProp GF := iprop(∃ rs : List ReqOpC, reqOpsRoC ps rs ∗ ⌜reqOpsToM rs = ops ∧ reqOpsOkM rs ∧ ∀ r ∈ rs, ∀ q ∈ reqOpLevels r, q.2 = []⌝)`;
     `def txnReqFrozenFieldsAt (r : Loc) (cs : List CmpModel) (ts es : List TxnOp) : IProp GF := iprop(∃ c : TxnReqC, txnReqRoC r c ∗ ⌜txnReqToM c = ⟨cs, ts, es⟩ ∧ txnReqOkM c ∧ txnReqUfNil c⌝)`.
-    (`reqOpToM`, `reqOpsToM`, `txnReqToM`, `reqOpOkM`, `reqOpsOkM`, `txnReqOkM`, `txnReqUfNil` move down from
-    `TxnReqCodec.lean` with them, unchanged.)
+    (`reqOpToM`, `reqOpsToM`, `txnReqToM`, `reqOpOkM`, `reqOpsOkM`, `txnReqOkM`, `txnReqUfNil` stay in
+    `TxnReqCodec.lean`, which `TxnFrozen.lean` imports: no move needed.)
   - `txnReqFrozenAt` (`TxnIface.lean`, on `txn-sb/2026-12-05`) moves down beside them, unchanged.
+  - Laws (defs tier, no trust): `InvCmpFrozen.lean` (a clone freezes, `compareOwnFresh_freeze`; a `Compare` literal or
+    struct is `compareFrozenAt`) and `TxnFrozenLaws.lean` (nil/snoc of the arrays; each `RequestOp` member literal,
+    a `TxnRequest` literal and `txn.Commit`'s value frozen), from protobuf's intro and freeze laws.
 
   Changed (before → after):
   1. `cmpAt` (`InvCmp.lean`, body): `iprop(⌜c.c' ≠ null⌝ ∗ compareAt c.c' m)` →
@@ -18357,4 +18361,12 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `etc/tcb-report.py`'s `nomention cmpAt`/`nomention txnObjAt` criterion at the branch's own build, posted with the
   land request (`reach4.py` is not on this host; a textual closure over-matches, as the 2026-12-05 correction entry
   records).
-- **Decision.** PENDING coordinator-E (texts 1–7, the moves).
+- **Decision.** OK (coordinator-E, #81 7444829383): texts 1–7 and the moves, applied on `freeze-birth/2026-12-05`.
+- **Found while applying (2026-12-05): leasing's `cmpSetAt`.** `leasing/InvLeaseEval.lean`'s `cmpSetAt_cmpAt` derived
+  `cmpAt` from `cmpSetAt`'s plain cells (the uses check had counted `client/v3/leasing` as inside `client/v3`, so
+  it was not read): no longer possible with text 1. Change (definition body, defs; no trust): `cmpSetAt c m`'s
+  existential gains a last conjunct `∗ compareFrozenAt c.c' m` (the plain cells and the operand facts unchanged, so
+  `evalCmp`/`leaseCache.evalCmp`'s field reads are as before; their patterns gain one `-`). Direction: the four
+  leasing specs whose pre takes it (`leasing.evalCmp`, `leaseCache.evalCmp`, `txnLeasing.If`, `leasingKV.Do`) ask
+  more and claim less; no module outside `client/v3/leasing` names `cmpSetAt`/`cmpsSetAt` (the leasing builder's
+  own `cmpsOwn` carries it from `If`'s pre). Reported to coordinator-E with the land request.

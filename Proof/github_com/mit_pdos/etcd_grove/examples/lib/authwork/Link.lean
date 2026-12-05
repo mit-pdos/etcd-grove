@@ -42,7 +42,7 @@ public import Proof.go_etcd_io.etcd.client.v3.getPrefix
 public import Proof.google_golang_org.grpc.metadata.AppendToOutgoingContext
 public import Proof.go_etcd_io.etcd.client.v3.mustInt64
 public import Proof.go_etcd_io.etcd.client.v3.mustInt64orLeaseID
-public import Proof.google_golang_org.protobuf.proto.Clone
+public import Proof.google_golang_org.protobuf.proto.ClonePb
 public import Proof.go_etcd_io.etcd.client.v3.Compare
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
@@ -51,6 +51,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.WorkCal
 public import Proof.strings.ToLower
 public import Perennial.Proof.context.Results
 public import Perennial.Proof.sync.atomic.Link
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked
 public import Proof.context.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
 public import Proof.go_etcd_io.etcd.client.v3.Link
@@ -72,17 +73,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.authwork.Assumptions]
 
-theorem proto.wp_Clone :
-    EtcdGrove.proto.Clone.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.proto.Clone.wp_proof
-
-theorem v3.wp_cloneCompare :
-    EtcdGrove.cloneCompare.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cloneCompare.wp_proof proto.wp_Clone
-
-theorem v3.Cmp.wp_Clone :
-    EtcdGrove.Cmp.Clone.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Cmp.Clone.wp_proof v3.wp_cloneCompare
+theorem proto.wp_ClonePb :
+    EtcdGrove.proto.ClonePb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.ClonePb.wp_proof
 
 theorem v3.Cmp.wp_ensureCompare :
     EtcdGrove.Cmp.ensureCompare.spec (GF := GF) (hG := hG) :=
@@ -111,10 +104,6 @@ theorem v3.wp_OpGet :
 theorem v3.wp_OpPut :
     EtcdGrove.OpPut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.OpPut.wp_proof v3.Op.wp_applyOpts
-
-theorem v3.wp_OpTxn :
-    EtcdGrove.OpTxn.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.OpTxn.wp_proof v3.Cmp.wp_Clone
 
 theorem v3.wp_Value :
     EtcdGrove.Value.spec (GF := GF) (hG := hG) :=
@@ -184,10 +173,6 @@ theorem v3.wp_mustInt64orLeaseID :
     EtcdGrove.mustInt64orLeaseID.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mustInt64orLeaseID.wp_proof v3.wp_mustInt64
 
-theorem v3.wp_Compare :
-    EtcdGrove.Compare.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Compare.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare v3.wp_mustInt64 v3.wp_mustInt64orLeaseID
-
 end links
 
 /-! The specs stated at `HeapGS HasLC.hasLC GF`: those using channels, `sync.Once` or
@@ -198,6 +183,18 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.authwork.Assumptions]
+
+theorem v3.wp_cloneCompare :
+    EtcdGrove.cloneCompare.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.cloneCompare.wp_proof proto.wp_ClonePb pbCmpC_codecOk_linked
+
+theorem v3.Cmp.wp_Clone :
+    EtcdGrove.Cmp.Clone.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Cmp.Clone.wp_proof v3.wp_cloneCompare
+
+theorem v3.wp_OpTxn :
+    EtcdGrove.OpTxn.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.OpTxn.wp_proof v3.Cmp.wp_Clone
 
 theorem context.wp_WithTimeoutBackgroundMd :
     EtcdGrove.context.WithTimeoutBackgroundMd.spec (GF := GF) (hG := hG) :=
@@ -218,6 +215,10 @@ theorem wp_reqCtx [HasExt reflectExt] :
 theorem wp_checkTxnReads :
     EtcdGrove.etcd_auth.checkTxnReads.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.checkTxnReads.wp_proof wp_checkKVs
+
+theorem v3.wp_Compare :
+    EtcdGrove.Compare.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Compare.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare v3.wp_mustInt64 v3.wp_mustInt64orLeaseID
 
 theorem wp_Work [HasExt reflectExt] :
     EtcdGrove.etcd_auth.Work.spec (GF := GF) (hG := hG) :=

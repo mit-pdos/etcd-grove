@@ -87,7 +87,8 @@ def cmpSetAt (c : go_etcd_io.etcd.client.v3.Cmp) (m : CmpModel) : IProp GF :=
     structFieldRef etcdserverpb.Compare go!"Key" c.c' ↦□ ksl ∗ ksl ↦*□ m.key ∗
     structFieldRef etcdserverpb.Compare go!"RangeEnd" c.c' ↦□ esl ∗ esl ↦*□ m.rangeEnd ∗
     structFieldRef etcdserverpb.Compare go!"TargetUnion" c.c' ↦□ u ∗ compareUnionAt u m ∗
-    ⌜u ≠ interface.nil⌝ ∗ ⌜∀ (t : go.GoType) (w : Loc), u = interface.mkOk t #w → w ≠ null⌝)
+    ⌜u ≠ interface.nil⌝ ∗ ⌜∀ (t : go.GoType) (w : Loc), u = interface.mkOk t #w → w ≠ null⌝ ∗
+    compareFrozenAt c.c' m)
 
 instance cmpSetAt_persistent (c : go_etcd_io.etcd.client.v3.Cmp) (m : CmpModel) :
     Persistent (cmpSetAt (GF := GF) c m) := by
@@ -125,11 +126,10 @@ variable [sem : go.Semantics]
 /-- A comparison with its operand set is a comparison. -/
 theorem cmpSetAt_cmpAt (c : go_etcd_io.etcd.client.v3.Cmp) (m : CmpModel) :
     cmpSetAt (GF := GF) c m ⊢ cmpAt c m := by
-  unfold cmpSetAt cmpAt compareAt
-  iintro ⟨%Hc, %ksl, %esl, %u, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, -⟩
+  unfold cmpSetAt cmpAt
+  iintro ⟨%Hc, %ksl, %esl, %u, -, -, -, -, -, -, -, -, -, -, #Hf⟩
   iframe %Hc
-  iexists ksl, esl, u
-  iframe #
+  iexact Hf
 
 /-- Comparisons with their operands set are comparisons. -/
 theorem cmpsSetAt_cmpsAt (sl : GoSlice) (ms : List CmpModel) :

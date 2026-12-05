@@ -68,7 +68,7 @@ theorem leaseCache.evalCmp.wp_proof
     ihave #Hat := Hall $$ %(sint.nat n) %c %m %Hci %Hmi
     ihave #HatC := Hat
     iunfold cmpSetAt at Hat
-    icases Hat with ⟨%Hcnn, %ksl, %esl, %u, #HR, #HT, #HK, #HKs, #HE, #HEs, #HU, #HUa, %Hunn⟩
+    icases Hat with ⟨%Hcnn, %ksl, %esl, %u, #HR, #HT, #HK, #HKs, #HE, #HEs, #HU, #HUa, %Hunn, -⟩
     wp_apply hGC $$ [$cmp] as cmp
     · iframe %
     wp_apply hRE $$ [$HE]
