@@ -16,6 +16,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
 public import Proof.go_etcd_io.etcd.server.v3.auth.Requests
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.IrrModel
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbIrrUf
 public import Proof.github_com.Masterminds.semver.v3.Parse
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Accepts
 
@@ -523,13 +524,26 @@ theorem optReqIs_txnW (l : Loc) (rq : IRRModel) :
   | none => simp only [optReqIs, Option.map]; iintro H; iexact H
   | some tw => simp only [optReqIs, Option.map]; iapply txn.txnRequestIsW_plain
 
+/-- **Every level's unknown fields of the request `rq` at `p`, read-only, as decoded** (#81 F7, 2026-12-05):
+the decoded content `c` of `rq` (`irrOfC c = rq`), each of its messages' unknown fields read-only at `c`'s bytes,
+following the pointers from `p` (`EtcdPb.irrUfRo`), and each level's bytes parse as protowire fields at its schema
+(`irrUfValid c`). What prototext reads, and needs well-formed, when it formats the request
+(`InternalRaftStringer.String`, in the server's warnings `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest`); the
+decoder gives it (`apply.irrDecSt_is`, `irrDecodeC_valid`). -/
+def irrUfIs (p : Loc) (rq : IRRModel) : IProp GF :=
+  iprop(∃ c : EtcdPb.IrrC, EtcdPb.irrUfRo p c ∗ ⌜EtcdPb.irrUfValid c ∧ irrOfC c = rq⌝)
+
+instance irrUfIs_persistent (p : Loc) (rq : IRRModel) : Persistent (irrUfIs (GF := GF) p rq) := by
+  unfold irrUfIs; infer_instance
+
 /-- **The `*InternalRaftRequestWrapper` `r`** (not nil; `apply.Apply` builds it): its request
 `rq` and its `SkipRangeExecution` `skip`, read-only; (S0's F4) `rq` decoded, so its auth strings
-valid UTF-8 (`irrUtf8`, from `irrDecode_utf8`). -/
+valid UTF-8 (`irrUtf8`, from `irrDecode_utf8`); (#81 F7) its unknown fields at every level read-only and
+well-formed (`irrUfIs`, from the decoder). -/
 def irrWrapperIs (r : Loc) (rq : IRRModel) (skip : Bool) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ ∃ p : Loc,
     structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.InternalRaftRequestWrapper
-      go!"InternalRaftRequest" r ↦□ p ∗ internalRaftRequestIs p rq ∗
+      go!"InternalRaftRequest" r ↦□ p ∗ internalRaftRequestIs p rq ∗ irrUfIs p rq ∗
     structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.InternalRaftRequestWrapper
       go!"SkipRangeExecution" r ↦□ skip ∗ ⌜irrUtf8 rq⌝)
 

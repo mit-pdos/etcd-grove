@@ -322,8 +322,9 @@ snapshot is at or below the backend's index `i`, with the removal counter `c` at
 is above it (index `j`), its `.snap.db` was saved (durably) in the member's snapshot directory
 (`snapSaved`), and either the install has not taken it (`c ≤ j`: the directory's invariant still holds
 it) or the install took it and the crash undid the rename (`c = j + 1`; the rename onto `db` and its
-directory sync not durable): the file, back under its name, is an image at `j` (`fileAt`, with its
-certificate). (The fork syncs the directory before it opens the new backend, so nothing has committed
+directory sync not durable): the file, back under its name, is an image at `j` (`fileAtDurS`, durable and settled,
+what a crash leaves of it and what the sealed take `storage.snapHeld` holds: the durable take, 2026-12-05, until then
+`fileAt`; with its certificate). (The fork syncs the directory before it opens the new backend, so nothing has committed
 to the snapshot's file in that window.)
 
 The `.snap.db` case of `bootstrapCrashContract` needs, beside this row (review
@@ -340,7 +341,7 @@ def snapRowB2 (γ : SrvRaft) (dd : GoString) (σ : StorContents) (i : w64) (γd 
   iprop(⌜σ.b ≤ uint.nat i ∧ c ≤ uint.nat i + 1⌝ ∨
     ∃ j : w64, ⌜uint.nat j = σ.b ∧ uint.nat i < σ.b⌝ ∗ snapSaved γd j ∗
       (⌜c ≤ σ.b⌝ ∨ ⌜c = σ.b + 1⌝ ∗ ∃ Ds : backend.Data,
-        backend.fileAt (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM γ.authOn γ j Ds))
+        backend.fileAtDurS (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM γ.authOn γ j Ds))
 
 /-- **Member `id`'s data directory as its last stop left it, at that incarnation's request names
 `ρ`** (DRAFT, R2c; see the file header and `notes/restart-plan.md`, "R2c: the image's content"):

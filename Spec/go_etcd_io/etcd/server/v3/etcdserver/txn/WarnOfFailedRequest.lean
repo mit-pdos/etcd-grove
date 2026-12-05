@@ -25,7 +25,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 /-- `WarnOfFailedRequest(lg, now, req, resp, err)` logs the failure: it returns. The logger, the
-stringer with its decoded request (audit B4b, 2026-10-18; F5, #81 2026-12-05) and the reply lent with
+stringer with its decoded request and its unknown fields (audit B4b, 2026-10-18; F5, F7, #81 2026-12-05) and the
+reply lent with
 its `Size` triple (F1, #81 2026-12-05) as `WarnOfExpensiveRequest`'s: it calls `isNil(resp)` and, if
 not nil, `proto.Size(resp)` the same way. -/
 abbrev txn.WarnOfFailedRequest.spec : Prop :=
@@ -34,7 +35,7 @@ abbrev txn.WarnOfFailedRequest.spec : Prop :=
       (∃ (sp p : Loc), ⌜req = interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer.ty) #sp ∧ p ≠ null⌝ ∗
         sp ↦ (go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer.mk p) ∗
-        ∃ rq : apply.IRRModel, apply.internalRaftRequestIs p rq) ∗
+        ∃ rq : apply.IRRModel, apply.internalRaftRequestIs p rq ∗ apply.irrUfIs p rq) ∗
       P ∗
       (⌜resp = GoInterface.nil⌝ ∨ ∃ (T : go.GoType) (l : Loc),
         ⌜resp = interface.mkOk (go.GoType.PointerType T) #l⌝ ∗ (⌜l = null⌝ ∨ txn.sizeOk resp P)) }}
