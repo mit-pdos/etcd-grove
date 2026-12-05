@@ -68,7 +68,7 @@ def bkRowNext.law : Prop :=
 
 /-- `srvKBW` is ghost state only: the same at every generation's local state. -/
 theorem srvKBW_ctx (L1 L2 : GooseLocalGS GF) (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (Dl Dn : Data) :
-    srvKBW (hG := ⟨G, L1⟩) γ ρo γm γf Dl Dn ⊢ srvKBW (hG := ⟨G, L2⟩) γ ρo γm γf Dl Dn := by
+    srvKBW (GF := GF) (hG := ⟨G, L1⟩) γ ρo γm γf Dl Dn ⊢ srvKBW (GF := GF) (hG := ⟨G, L2⟩) γ ρo γm γf Dl Dn := by
   unfold srvKBW bkPayload bkImgAny bkImg
   exact .rfl
 
