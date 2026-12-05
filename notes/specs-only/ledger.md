@@ -16474,3 +16474,45 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     the same fields. Stronger answers, weaker `Compact` post only in no longer owning the hidden cells, which no caller
     read; the allocation proofs (`applierV3backend.{Compaction,LeaseGrant,LeaseRevoke}`) run `pbMsg_alloc` on the literals.
 - **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 2026-12-05.
+
+## 2026-12-05 — R-W D8/D9: the eleven admin replies frozen by the backend (`auth.respOk`, the backend's admin `stepSpecX`/`fuelSpecX`, `apply.adminTriples`, `apply.dispatchAnswer`) (#81 route R-W, helper s8r4 of grpc lead 9; decided, coordinator-E #81 7429556514, 7430111726: D9 all 11 admin kinds)
+
+- **Spec.** Definitions: `auth.respOk` (`Proof/go_etcd_io/etcd/server/v3/auth/Requests.lean`; in the posts of the nine
+  proved `authStore.*` admin specs, `Spec/go_etcd_io/etcd/server/v3/auth/`, of `auth/LatestTie.lean`'s and of
+  `apply/AuthSteps.lean`'s `isAuthSteps`, `AuthStepsX.lean`'s `isAuthStepsX`); the posts of the eleven proved
+  `applierV3backend.<M>.stepSpecX` and `fuelSpecX` (`apply/AuthStepsX.lean`, M = UserAdd, RoleAdd, UserGrantRole,
+  RoleGrantPermission, AuthEnable, AuthDisable, UserDelete, UserChangePassword, UserRevokeRole, RoleDelete,
+  RoleRevokePermission); `apply.adminTriples` (`apply/AdminChain.lean`, the applier chain's admin triples, which
+  `dispatch.adminSpec` takes); `apply.dispatchAnswer` (`apply/InvUber.lean`), eleven arms. New: `apply.adminRespRo`
+  (`apply/AdminReplyRo.lean`), `apply.AdminReq.respRo`. No axiom's statement names any of them; two reach them
+  transitively, in their pres: `EtcdServer.leaseTimeToLive.wp_proof` and `EtcdServer.rangeStream.wp_proof` take
+  `isServerReadM`, whose `srvKVInvsM` holds `srvUberOn` (the uber applier's admin triples, `isAuthStepsX`, whose posts
+  name `respOk`): their pres now hold stronger triples (more pre, a weaker claim; sound). (Checked by a transitive scan
+  of the def bodies, `s8r4/containers.txt`.) SpecPlan: no counterpart.
+- **Defect.** F1 (`notes/axiom-review/warn-request-size-frame.md`): `dispatch`'s deferred `proto.Size` of an admin
+  reply writes its `sizeCache`/`state` and those of its header; the admin replies reached `dispatch` with nothing
+  (`err = nil → r ≠ null` for five kinds, `True` for six), so no `Size` triple of them can be lent to the true
+  Warn spec (WARN-FIX.md §2: D9 must cover all 11 admitted kinds).
+- **Evidence.** Go: `auth/store.go` (each admin method returns `&pb.Auth*Response{}` on success, `nil, err` on every
+  error), `apply/backend.go` (`resp.Header = a.newHeader()` for the nine; `AuthEnable`/`AuthDisable` return
+  `&pb.Auth{En,Dis}ableResponse{Header: a.newHeader()}`); nothing writes an admin reply after the backend (the v3rpc
+  auth handlers do not `fill` it; `v3_server.go` only reads it). `PbCodecOk` is proved for the eleven reply types
+  (`Pb*ResponseCodecOk.lean`), so `proto.SizePb` sizes a frozen one (`txn.sizeOk_roC`), no new trust.
+- **Change.**
+  - `auth.respOk T resp err`, non-null arm: before `∃ h, resp.Header ↦ h`; after `∃ h st sc, resp.Header ↦ h ∗
+    resp.state ↦ st ∗ resp.sizeCache ↦ sc ∗ resp.unknownFields ↦ slice.nil` (the literal's hidden cells, owned).
+  - `stepSpecX`/`fuelSpecX` of the eleven, post: before `… ∗ ⌜err = nil → resp ≠ null⌝`; after `… ∗ ⌜err = nil →
+    resp ≠ null⌝ ∗ apply.adminRespRo pbAuth<M>RespC resp err`, where `adminRespRo I resp err := ⌜err ≠ nil⌝ ∨ ∃ c,
+    I.data.roC resp c` (the reply frozen: `Header ↦□`, the header's five fields `↦□`, both levels' `pbMsg`,
+    unknown fields nil). The backend proofs persist the header (`newHdr_freeze`, from `newHeader`'s post, D3), run
+    `pbMsg_alloc` on the reply (`adminResp_pbMsg`) and persist its `Header`.
+  - `adminTriples E c ai W Own`, post: before `applyTok ∗ applyErrIs err ∗ W ∗ ∃ k, mPostF … k ∗ ar.result …`;
+    after `applyTok ∗ applyErrIs err ∗ W ∗ ar.respRo resp err ∗ ∃ k, …` (`AdminReq.respRo`: `adminRespRo` at the
+    request's reply type; `True` for `Authenticate`, whose answer is D10's).
+  - `dispatchAnswer`, the arms `authEnable`, `authUserAdd`, `authRoleAdd`, `authUserGrantRole`,
+    `authRoleGrantPermission`: before `∃ r, ⌜resp = *T r ∧ (err = nil → r ≠ null)⌝`; after `∃ r, ⌜resp = *T r ∧
+    (err = nil → r ≠ null)⌝ ∗ adminRespRo pbT r err`. New arms (before: `| _ => True`) of the same form for
+    `authDisable`, `authUserDelete`, `authUserChangePassword`, `authUserRevokeRole`, `authRoleDelete`,
+    `authRoleRevokePermission`. Stronger answers; the one weaker point, `respOk`'s caller no longer free to frame the
+    hidden cells, no proof used.
+- **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 7430111726 (D9: all 11 admin kinds), 2026-12-05.

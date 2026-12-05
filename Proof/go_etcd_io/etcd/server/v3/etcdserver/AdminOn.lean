@@ -241,8 +241,8 @@ theorem dispatchAnswer_admin (rq : apply.IRRModel) (log : mvcc.Log) (skip : Bool
   unfold apply.dispatchAnswer
   revert hT
   cases apply.dispatchKind rq <;> intro hT <;> simp only [adminRespTy, reduceCtorEq] at hT <;>
-    (cases hT; iintro ⟨%r, %h⟩; isplitl
-     · iexists r; ipureintro; exact h
+    (cases hT; iintro ⟨%r, %h, #Hro⟩; isplitl
+     · iexists r; iframe Hro; ipureintro; exact h
      ipureintro; exact ⟨r, h.1⟩)
 
 omit package_sem in
@@ -256,7 +256,7 @@ theorem dispatchAnswer_admin_nn (rq : apply.IRRModel) (log : mvcc.Log) (skip : B
   unfold apply.dispatchAnswer
   revert hT
   cases apply.dispatchKind rq <;> intro hT <;> simp only [adminRespTy, reduceCtorEq] at hT <;>
-    (cases hT; iintro ⟨%r, %h⟩; ipureintro
+    (cases hT; iintro ⟨%r, %h, -⟩; ipureintro
      rw [apply.mkOk_ptr_inj _ _ _ h.1]; exact h.2 rfl)
 
 /-- **The Auth entry points' contract, in the mode `on`** (see the file header): for an admitted

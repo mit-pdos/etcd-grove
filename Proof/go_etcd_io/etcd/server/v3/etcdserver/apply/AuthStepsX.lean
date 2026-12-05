@@ -21,6 +21,7 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.TieRes
 public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__UserAdd_tieSure
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__newHeader
 public import Spec.context.WithValue
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AdminReplyRo
 
 @[expose] public section
 
@@ -972,7 +973,8 @@ abbrev applierV3backend.UserAdd.stepSpecX : Prop :=
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX E.authMode (ownX E.authMode X) hs (auth.stepOf (auth.userAddF name nob)) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthUserAddRespC resp err }}
 
 /-- **`a.RoleAdd(r)` performs the model's step carrying `X`** (`RoleAdd.stepSpec`'s). -/
 abbrev applierV3backend.RoleAdd.stepSpecX : Prop :=
@@ -993,7 +995,8 @@ abbrev applierV3backend.RoleAdd.stepSpecX : Prop :=
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX E.authMode (ownX E.authMode X) hs (auth.stepOf (auth.roleAddF name)) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthRoleAddRespC resp err }}
 
 /-- **`a.UserGrantRole(r)` performs the model's step carrying `X`** (`UserGrantRole.stepSpec`'s). -/
 abbrev applierV3backend.UserGrantRole.stepSpecX : Prop :=
@@ -1016,7 +1019,8 @@ abbrev applierV3backend.UserGrantRole.stepSpecX : Prop :=
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX E.authMode (ownX E.authMode X) hs (auth.userGrantRoleR user role) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthUserGrantRoleRespC resp err }}
 
 /-- **`a.RoleGrantPermission(r)` performs the model's step carrying `X`** (`RoleGrantPermission.stepSpec`'s). -/
 abbrev applierV3backend.RoleGrantPermission.stepSpecX : Prop :=
@@ -1037,7 +1041,8 @@ abbrev applierV3backend.RoleGrantPermission.stepSpecX : Prop :=
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX E.authMode (ownX E.authMode X) hs (auth.roleGrantPermissionR name w) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthRoleGrantPermissionRespC resp err }}
 
 /-- **`a.AuthEnable()` performs the model's step carrying `X`** (`AuthEnable.stepSpec`'s). -/
 abbrev applierV3backend.AuthEnable.stepSpecX : Prop :=
@@ -1058,7 +1063,8 @@ abbrev applierV3backend.AuthEnable.stepSpecX : Prop :=
       ∃ en : Bool, apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (en = true) ∗
         auth.enabledVerdict E.authMode en ∗
         auth.adminOutX E.authMode (ownX E.authMode X) hs (authEnableR E.authMode en) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthEnableRespC resp err }}
 
 /-- **`a.UserAdd(r)` in the mode `on γa`, from the fuel, carrying `X`** (`UserAdd.fuelSpec`'s). -/
 abbrev applierV3backend.UserAdd.fuelSpecX : Prop :=
@@ -1078,7 +1084,8 @@ abbrev applierV3backend.UserAdd.fuelSpecX : Prop :=
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs (auth.stepOf (auth.userAddF name nob)) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthUserAddRespC resp err }}
 
 /-- **`a.RoleAdd(r)` in the mode `on γa`, from the fuel, carrying `X`** (`RoleAdd.fuelSpec`'s). -/
 abbrev applierV3backend.RoleAdd.fuelSpecX : Prop :=
@@ -1098,7 +1105,8 @@ abbrev applierV3backend.RoleAdd.fuelSpecX : Prop :=
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs (auth.stepOf (auth.roleAddF name)) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthRoleAddRespC resp err }}
 
 /-- **`a.UserGrantRole(r)` in the mode `on γa`, from the fuel, carrying `X`** (`UserGrantRole.fuelSpec`'s). -/
 abbrev applierV3backend.UserGrantRole.fuelSpecX : Prop :=
@@ -1119,7 +1127,8 @@ abbrev applierV3backend.UserGrantRole.fuelSpecX : Prop :=
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs (auth.userGrantRoleR user role) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthUserGrantRoleRespC resp err }}
 
 /-- **`a.RoleGrantPermission(r)` in the mode `on γa`, from the fuel, carrying `X`** (`RoleGrantPermission.fuelSpec`'s). -/
 abbrev applierV3backend.RoleGrantPermission.fuelSpecX : Prop :=
@@ -1139,7 +1148,8 @@ abbrev applierV3backend.RoleGrantPermission.fuelSpecX : Prop :=
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs (auth.roleGrantPermissionR name w) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthRoleGrantPermissionRespC resp err }}
 
 /-- **`a.AuthEnable()` in the mode `on γa`, from the fuel, carrying `X`**. -/
 abbrev applierV3backend.AuthEnable.fuelSpecX : Prop :=
@@ -1160,7 +1170,8 @@ abbrev applierV3backend.AuthEnable.fuelSpecX : Prop :=
         auth.enabledVerdict E.authMode en ∗
         auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs
           (authEnableR E.authMode en) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthEnableRespC resp err }}
 
 /-- **`a.AuthDisable()` performs the model's step carrying `X`** (`AuthDisable.stepSpec`'s; nomode D3). -/
 abbrev applierV3backend.AuthDisable.stepSpecX : Prop :=
@@ -1180,7 +1191,8 @@ abbrev applierV3backend.AuthDisable.stepSpecX : Prop :=
       ∃ en : Bool, apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (en = false) ∗
         auth.enabledVerdict E.authMode en ∗
         auth.adminOutX E.authMode (ownX E.authMode X) hs (flagR E.authMode en (auth.stepOf (auth.authDisableF en))) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthDisableRespC resp err }}
 
 /-- **`a.UserDelete(r)` performs the model's step carrying `X`** (`UserDelete.stepSpec`'s; nomode D3). -/
 abbrev applierV3backend.UserDelete.stepSpecX : Prop :=
@@ -1201,7 +1213,8 @@ abbrev applierV3backend.UserDelete.stepSpecX : Prop :=
       applyErrIs err ∗ W ∗
       ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
         auth.adminOutX E.authMode (ownX E.authMode X) hs (flagR E.authMode en (auth.stepOf (auth.userDeleteF en name))) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthUserDeleteRespC resp err }}
 
 /-- **`a.UserChangePassword(r)` performs the model's step carrying `X`** (`UserChangePassword.stepSpec`'s; nomode D3). -/
 abbrev applierV3backend.UserChangePassword.stepSpecX : Prop :=
@@ -1222,7 +1235,8 @@ abbrev applierV3backend.UserChangePassword.stepSpecX : Prop :=
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX E.authMode (ownX E.authMode X) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthUserChangePasswordRespC resp err }}
 
 /-- **`a.UserRevokeRole(r)` performs the model's step carrying `X`** (`UserRevokeRole.stepSpec`'s; nomode D3). -/
 abbrev applierV3backend.UserRevokeRole.stepSpecX : Prop :=
@@ -1244,7 +1258,8 @@ abbrev applierV3backend.UserRevokeRole.stepSpecX : Prop :=
       applyErrIs err ∗ W ∗
       ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
         auth.adminOutX E.authMode (ownX E.authMode X) hs (flagR E.authMode en (auth.stepOf (auth.userRevokeRoleF en name role))) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthUserRevokeRoleRespC resp err }}
 
 /-- **`a.RoleDelete(r)` performs the model's step carrying `X`** (`RoleDelete.stepSpec`'s; nomode D3). -/
 abbrev applierV3backend.RoleDelete.stepSpecX : Prop :=
@@ -1267,7 +1282,8 @@ abbrev applierV3backend.RoleDelete.stepSpecX : Prop :=
       applyErrIs err ∗ W ∗
       ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
         auth.adminOutX E.authMode (ownX E.authMode X) hs (flagR E.authMode en (auth.stepOf (auth.roleDeleteF en role))) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthRoleDeleteRespC resp err }}
 
 /-- **`a.RoleRevokePermission(r)` performs the model's step carrying `X`** (`RoleRevokePermission.stepSpec`'s; nomode D3). -/
 abbrev applierV3backend.RoleRevokePermission.stepSpecX : Prop :=
@@ -1288,7 +1304,8 @@ abbrev applierV3backend.RoleRevokePermission.stepSpecX : Prop :=
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX E.authMode (ownX E.authMode X) hs (auth.roleRevokePermissionR role key rangeEnd) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthRoleRevokePermissionRespC resp err }}
 
 /-- **`a.AuthDisable()` in the mode `on γa`, from the fuel, carrying `X`** (`AuthDisable.fuelSpec`'s; nomode D3). -/
 abbrev applierV3backend.AuthDisable.fuelSpecX : Prop :=
@@ -1309,7 +1326,8 @@ abbrev applierV3backend.AuthDisable.fuelSpecX : Prop :=
         auth.enabledVerdict E.authMode en ∗
         auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs
           (flagR E.authMode en (auth.stepOf (auth.authDisableF en))) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthDisableRespC resp err }}
 
 /-- **`a.UserDelete(r)` in the mode `on γa`, from the fuel, carrying `X`** (`UserDelete.fuelSpec`'s; nomode D3). -/
 abbrev applierV3backend.UserDelete.fuelSpecX : Prop :=
@@ -1331,7 +1349,8 @@ abbrev applierV3backend.UserDelete.fuelSpecX : Prop :=
       ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
         auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs
           (flagR E.authMode en (auth.stepOf (auth.userDeleteF en name))) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthUserDeleteRespC resp err }}
 
 /-- **`a.UserChangePassword(r)` in the mode `on γa`, from the fuel, carrying `X`** (`UserChangePassword.fuelSpec`'s; nomode D3). -/
 abbrev applierV3backend.UserChangePassword.fuelSpecX : Prop :=
@@ -1351,7 +1370,8 @@ abbrev applierV3backend.UserChangePassword.fuelSpecX : Prop :=
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthUserChangePasswordRespC resp err }}
 
 /-- **`a.UserRevokeRole(r)` in the mode `on γa`, from the fuel, carrying `X`** (`UserRevokeRole.fuelSpec`'s; nomode D3). -/
 abbrev applierV3backend.UserRevokeRole.fuelSpecX : Prop :=
@@ -1373,7 +1393,8 @@ abbrev applierV3backend.UserRevokeRole.fuelSpecX : Prop :=
       ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
         auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs
           (flagR E.authMode en (auth.stepOf (auth.userRevokeRoleF en name role))) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthUserRevokeRoleRespC resp err }}
 
 /-- **`a.RoleDelete(r)` in the mode `on γa`, from the fuel, carrying `X`** (`RoleDelete.fuelSpec`'s; nomode D3). -/
 abbrev applierV3backend.RoleDelete.fuelSpecX : Prop :=
@@ -1395,7 +1416,8 @@ abbrev applierV3backend.RoleDelete.fuelSpecX : Prop :=
       ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
         auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs
           (flagR E.authMode en (auth.stepOf (auth.roleDeleteF en role))) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthRoleDeleteRespC resp err }}
 
 /-- **`a.RoleRevokePermission(r)` in the mode `on γa`, from the fuel, carrying `X`** (`RoleRevokePermission.fuelSpec`'s; nomode D3). -/
 abbrev applierV3backend.RoleRevokePermission.fuelSpecX : Prop :=
@@ -1415,7 +1437,8 @@ abbrev applierV3backend.RoleRevokePermission.fuelSpecX : Prop :=
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs (auth.roleRevokePermissionR role key rangeEnd) auth.noExtra err ∗
-        ⌜err = GoInterface.nil → resp ≠ null⌝ }}
+        ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+        apply.adminRespRo EtcdPb.pbAuthRoleRevokePermissionRespC resp err }}
 
 /-- **What an `Authenticate` returns, with auth on** (C1's A2, 2026-10-28): an error (one of the
 auth package's, `auth.authErrOf`) and no response; or no error and the response, owned (the reply
@@ -1484,16 +1507,29 @@ theorem applierV3backend.UserAdd.wp_stepX
   · ipureintro; exact Hnn.2
   wp_if_destruct
   · -- no response
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserAddRespC (GF := GF)) null err $$ []
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
     iframe #
     iapply apply.mPostF_backend
     iframe
-  · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+  · -- a response: its header; the reply frozen (#81 R-W D8/D9)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, Hst, Hsc, Huf⟩)
     · exact absurd Hn Hif
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
+    iapply wp_fupd
+    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
+    imod apply.newHdr_freeze h _ _ $$ [Hhf Hrev] with ⟨%hc, #Hhc⟩
+    · iframe Hhf Hrev Hhpb; ipureintro; exact Hhn
+    imod apply.adminResp_pbMsg etcdserverpb.AuthUserAddResponse resp st0 sc0 _ $$ [Hst Hsc Huf] with #Hrpb
+    · iframe
+    ipersist Hh
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserAddRespC (GF := GF)) resp err $$ []
+    · iunfold apply.adminRespRo; iright
+      iapply apply.authUserAddResp_roC resp h hc
+      iframe Hh Hhc Hrpb; ipureintro; exact Hif
+    imodintro
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -1526,16 +1562,29 @@ theorem applierV3backend.RoleAdd.wp_stepX
   · ipureintro; exact Hnn.2
   wp_if_destruct
   · -- no response
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthRoleAddRespC (GF := GF)) null err $$ []
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
     iframe #
     iapply apply.mPostF_backend
     iframe
-  · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+  · -- a response: its header; the reply frozen (#81 R-W D8/D9)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, Hst, Hsc, Huf⟩)
     · exact absurd Hn Hif
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
+    iapply wp_fupd
+    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
+    imod apply.newHdr_freeze h _ _ $$ [Hhf Hrev] with ⟨%hc, #Hhc⟩
+    · iframe Hhf Hrev Hhpb; ipureintro; exact Hhn
+    imod apply.adminResp_pbMsg etcdserverpb.AuthRoleAddResponse resp st0 sc0 _ $$ [Hst Hsc Huf] with #Hrpb
+    · iframe
+    ipersist Hh
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthRoleAddRespC (GF := GF)) resp err $$ []
+    · iunfold apply.adminRespRo; iright
+      iapply apply.authRoleAddResp_roC resp h hc
+      iframe Hh Hhc Hrpb; ipureintro; exact Hif
+    imodintro
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -1570,16 +1619,29 @@ theorem applierV3backend.UserGrantRole.wp_stepX
   · ipureintro; exact Hnn.2
   wp_if_destruct
   · -- no response
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserGrantRoleRespC (GF := GF)) null err $$ []
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
     iframe #
     iapply apply.mPostF_backend
     iframe
-  · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+  · -- a response: its header; the reply frozen (#81 R-W D8/D9)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, Hst, Hsc, Huf⟩)
     · exact absurd Hn Hif
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
+    iapply wp_fupd
+    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
+    imod apply.newHdr_freeze h _ _ $$ [Hhf Hrev] with ⟨%hc, #Hhc⟩
+    · iframe Hhf Hrev Hhpb; ipureintro; exact Hhn
+    imod apply.adminResp_pbMsg etcdserverpb.AuthUserGrantRoleResponse resp st0 sc0 _ $$ [Hst Hsc Huf] with #Hrpb
+    · iframe
+    ipersist Hh
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserGrantRoleRespC (GF := GF)) resp err $$ []
+    · iunfold apply.adminRespRo; iright
+      iapply apply.authUserGrantRoleResp_roC resp h hc
+      iframe Hh Hhc Hrpb; ipureintro; exact Hif
+    imodintro
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -1612,16 +1674,29 @@ theorem applierV3backend.RoleGrantPermission.wp_stepX
   · ipureintro; exact Hnn.2
   wp_if_destruct
   · -- no response
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthRoleGrantPermissionRespC (GF := GF)) null err $$ []
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
     iframe #
     iapply apply.mPostF_backend
     iframe
-  · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+  · -- a response: its header; the reply frozen (#81 R-W D8/D9)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, Hst, Hsc, Huf⟩)
     · exact absurd Hn Hif
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
+    iapply wp_fupd
+    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
+    imod apply.newHdr_freeze h _ _ $$ [Hhf Hrev] with ⟨%hc, #Hhc⟩
+    · iframe Hhf Hrev Hhpb; ipureintro; exact Hhn
+    imod apply.adminResp_pbMsg etcdserverpb.AuthRoleGrantPermissionResponse resp st0 sc0 _ $$ [Hst Hsc Huf] with #Hrpb
+    · iframe
+    ipersist Hh
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthRoleGrantPermissionRespC (GF := GF)) resp err $$ []
+    · iunfold apply.adminRespRo; iright
+      iapply apply.authRoleGrantPermissionResp_roC resp h hc
+      iframe Hh Hhc Hrpb; ipureintro; exact Hif
+    imodintro
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -1653,26 +1728,41 @@ theorem applierV3backend.AuthEnable.wp_stepX
     wp_auto
     ihave Hrn : ⌜GoInterface.ok ei = GoInterface.nil → (null : Loc) ≠ null⌝ $$ []
     · ipureintro; intro h; cases h
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthEnableRespC (GF := GF)) null (GoInterface.ok ei) $$ []
+    · iunfold apply.adminRespRo; ileft; ipureintro; intro h; cases h
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe Htt HW HeI
     iexists en
-    iframe Hv Hout Hrn
+    iframe Hv Hout Hrn Hro
     iapply apply.mPostF_backend
     iframe
   · -- enabled: a fresh response with the header
     wp_auto
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
+    iapply wp_fupd
+    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
     ihave Hkv := Hkv $$ Hsw
     irename «$r0» => Hl
     generalize «$r0_ptr» = l at *
     ihave %Hlnn := typedPointsto_not_null _ _ _ $$ Hl
+    -- the reply frozen (#81 R-W D8/D9)
+    iStructNamedPrefix Hl "R"
+    imod apply.newHdr_freeze h _ _ $$ [Hhf Hrev] with ⟨%hc, #Hhc⟩
+    · iframe Hhf Hrev Hhpb; ipureintro; exact Hhn
+    imod apply.adminResp_pbMsg etcdserverpb.AuthEnableResponse l _ _ _ $$ [Rstate RsizeCache RunknownFields] with #Hrpb
+    · iframe
+    ipersist RHeader
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthEnableRespC (GF := GF)) l GoInterface.nil $$ []
+    · iunfold apply.adminRespRo; iright
+      iapply apply.authEnableResp_roC l h hc
+      iframe RHeader Hhc Hrpb; ipureintro; exact Hlnn
+    imodintro
     ihave Hrn : ⌜GoInterface.nil = GoInterface.nil → l ≠ null⌝ $$ []
     · ipureintro; intro _; exact Hlnn
     iapply HΦ
     iframe Htt HW HeI
     iexists en
-    iframe Hv Hout Hrn
+    iframe Hv Hout Hrn Hro
     iapply apply.mPostF_backend
     iframe
 
@@ -1691,7 +1781,7 @@ theorem applierV3backend.UserAdd.wp_fuelX
     hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userAdd name nob hn) Hfk Hlt
   iapply (h E X W p r log Pre Q Post info hs name nob hn hok) $$ [Hr Hsure Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
-  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn⟩
+  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn, #Hro⟩
   rw [hM]
   ihave Hout := auth.adminOutX_fu γa X hs _ _ err (auth.stepSmall_userAdd name nob hn) $$ [Hf Hout]
   · iframe
@@ -1713,7 +1803,7 @@ theorem applierV3backend.RoleAdd.wp_fuelX
     hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_roleAdd name hn) Hfk Hlt
   iapply (h E X W p r log Pre Q Post info hs name hn hok) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
-  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn⟩
+  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn, #Hro⟩
   rw [hM]
   ihave Hout := auth.adminOutX_fu γa X hs _ _ err (auth.stepSmall_roleAdd name hn) $$ [Hf Hout]
   · iframe
@@ -1746,7 +1836,7 @@ theorem applierV3backend.UserGrantRole.wp_fuelX
     omega
   iapply (h E X W p r log Pre Q Post info hs user role hn hroles hok) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
-  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn⟩
+  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn, #Hro⟩
   rw [hM]
   ihave Hout := auth.adminOutX_fu γa X hs _ _ err (auth.stepSmall_userGrantRole user role hu8) $$ [Hf Hout]
   · iframe
@@ -1772,7 +1862,7 @@ theorem applierV3backend.RoleGrantPermission.wp_fuelX
     hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_roleGrantPermission name w) Hfk Hlt
   iapply (h E X W p r log Pre Q Post info hs name w hn hok) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
-  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn⟩
+  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn, #Hro⟩
   rw [hM]
   ihave Hout := auth.adminOutX_fu γa X hs _ _ err (auth.stepSmall_roleGrantPermission name w) $$ [Hf Hout]
   · iframe
@@ -1795,14 +1885,14 @@ theorem applierV3backend.AuthEnable.wp_fuelX
   have hon : E.authMode.isOn = true := by rw [hM]; rfl
   iapply (h E X W p log Pre Q Post info hs hon hok) $$ [Ho HX HW Hw1 Hw2 Hw3 Htt Hpre]
   · rw [hM]; iframe; iframe #
-  iintro !> %resp %err ⟨Htt, #He, HW, %en, Hpost, #Hv, Hout, Hrn⟩
+  iintro !> %resp %err ⟨Htt, #He, HW, %en, Hpost, #Hv, Hout, Hrn, #Hro⟩
   rw [hM]
   ihave Hout := auth.adminOutX_fu γa X hs _ _ err (stepSmall_authEnableR _ en) $$ [Hf Hout]
   · iframe
   iapply HΦ
   iframe Htt He HW
   iexists en
-  iframe Hpost Hv Hout Hrn
+  iframe Hpost Hv Hout Hrn Hro
 
 /-- **`Authenticate.specX`** (C1's A2): the context's two values from `context.WithValue`'s
 `Value` (the index at the inner one, the prefix at the outer one, whose key is of another type),
@@ -1975,11 +2065,24 @@ theorem applierV3backend.AuthDisable.wp_stepX
   rw [Hai]
   wp_apply HM $$ %hs %Pre %Q %Post [$Ho $HX $HW $Hw1 $Hw2 $Hw3 $Hcs] as ⟨HW, %en, HPP, #Hv, Hout⟩
   · iframe Hcap; ipureintro; exact hok
-  wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
+  iapply wp_fupd
+  wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
   ihave Hkv := Hkv $$ Hsw
   irename «$r0» => Hl
   generalize «$r0_ptr» = l at *
   ihave %Hlnn := typedPointsto_not_null _ _ _ $$ Hl
+  -- the reply frozen (#81 R-W D8/D9)
+  iStructNamedPrefix Hl "R"
+  imod apply.newHdr_freeze h _ _ $$ [Hhf Hrev] with ⟨%hc, #Hhc⟩
+  · iframe Hhf Hrev Hhpb; ipureintro; exact Hhn
+  imod apply.adminResp_pbMsg etcdserverpb.AuthDisableResponse l _ _ _ $$ [Rstate RsizeCache RunknownFields] with #Hrpb
+  · iframe
+  ipersist RHeader
+  ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthDisableRespC (GF := GF)) l GoInterface.nil $$ []
+  · iunfold apply.adminRespRo; iright
+    iapply apply.authDisableResp_roC l h hc
+    iframe RHeader Hhc Hrpb; ipureintro; exact Hlnn
+  imodintro
   ihave Hrn : ⌜GoInterface.nil = GoInterface.nil → l ≠ null⌝ $$ []
   · ipureintro; intro _; exact Hlnn
   ihave #HeI : applyErrIs (GF := GF) GoInterface.nil $$ []
@@ -1987,7 +2090,7 @@ theorem applierV3backend.AuthDisable.wp_stepX
   iapply HΦ
   iframe Htt HW HeI
   iexists en
-  iframe Hv Hout Hrn
+  iframe Hv Hout Hrn Hro
   iapply apply.mPostF_backend
   iframe
 
@@ -2014,16 +2117,29 @@ theorem applierV3backend.UserDelete.wp_stepX
   · ipureintro; exact Hnn.2
   wp_if_destruct
   · -- no response
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserDeleteRespC (GF := GF)) null err $$ []
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
     iframe #
     iapply apply.mPostF_backend
     iframe
-  · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+  · -- a response: its header; the reply frozen (#81 R-W D8/D9)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, Hst, Hsc, Huf⟩)
     · exact absurd Hn Hif
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
+    iapply wp_fupd
+    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
+    imod apply.newHdr_freeze h _ _ $$ [Hhf Hrev] with ⟨%hc, #Hhc⟩
+    · iframe Hhf Hrev Hhpb; ipureintro; exact Hhn
+    imod apply.adminResp_pbMsg etcdserverpb.AuthUserDeleteResponse resp st0 sc0 _ $$ [Hst Hsc Huf] with #Hrpb
+    · iframe
+    ipersist Hh
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserDeleteRespC (GF := GF)) resp err $$ []
+    · iunfold apply.adminRespRo; iright
+      iapply apply.authUserDeleteResp_roC resp h hc
+      iframe Hh Hhc Hrpb; ipureintro; exact Hif
+    imodintro
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -2056,16 +2172,29 @@ theorem applierV3backend.UserChangePassword.wp_stepX
   · ipureintro; exact Hnn.2
   wp_if_destruct
   · -- no response
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserChangePasswordRespC (GF := GF)) null err $$ []
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
     iframe #
     iapply apply.mPostF_backend
     iframe
-  · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+  · -- a response: its header; the reply frozen (#81 R-W D8/D9)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, Hst, Hsc, Huf⟩)
     · exact absurd Hn Hif
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
+    iapply wp_fupd
+    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
+    imod apply.newHdr_freeze h _ _ $$ [Hhf Hrev] with ⟨%hc, #Hhc⟩
+    · iframe Hhf Hrev Hhpb; ipureintro; exact Hhn
+    imod apply.adminResp_pbMsg etcdserverpb.AuthUserChangePasswordResponse resp st0 sc0 _ $$ [Hst Hsc Huf] with #Hrpb
+    · iframe
+    ipersist Hh
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserChangePasswordRespC (GF := GF)) resp err $$ []
+    · iunfold apply.adminRespRo; iright
+      iapply apply.authUserChangePasswordResp_roC resp h hc
+      iframe Hh Hhc Hrpb; ipureintro; exact Hif
+    imodintro
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -2098,16 +2227,29 @@ theorem applierV3backend.UserRevokeRole.wp_stepX
   · ipureintro; exact Hnn.2
   wp_if_destruct
   · -- no response
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserRevokeRoleRespC (GF := GF)) null err $$ []
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
     iframe #
     iapply apply.mPostF_backend
     iframe
-  · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+  · -- a response: its header; the reply frozen (#81 R-W D8/D9)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, Hst, Hsc, Huf⟩)
     · exact absurd Hn Hif
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
+    iapply wp_fupd
+    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
+    imod apply.newHdr_freeze h _ _ $$ [Hhf Hrev] with ⟨%hc, #Hhc⟩
+    · iframe Hhf Hrev Hhpb; ipureintro; exact Hhn
+    imod apply.adminResp_pbMsg etcdserverpb.AuthUserRevokeRoleResponse resp st0 sc0 _ $$ [Hst Hsc Huf] with #Hrpb
+    · iframe
+    ipersist Hh
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserRevokeRoleRespC (GF := GF)) resp err $$ []
+    · iunfold apply.adminRespRo; iright
+      iapply apply.authUserRevokeRoleResp_roC resp h hc
+      iframe Hh Hhc Hrpb; ipureintro; exact Hif
+    imodintro
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -2140,16 +2282,29 @@ theorem applierV3backend.RoleDelete.wp_stepX
   · ipureintro; exact Hnn.2
   wp_if_destruct
   · -- no response
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthRoleDeleteRespC (GF := GF)) null err $$ []
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
     iframe #
     iapply apply.mPostF_backend
     iframe
-  · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+  · -- a response: its header; the reply frozen (#81 R-W D8/D9)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, Hst, Hsc, Huf⟩)
     · exact absurd Hn Hif
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
+    iapply wp_fupd
+    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
+    imod apply.newHdr_freeze h _ _ $$ [Hhf Hrev] with ⟨%hc, #Hhc⟩
+    · iframe Hhf Hrev Hhpb; ipureintro; exact Hhn
+    imod apply.adminResp_pbMsg etcdserverpb.AuthRoleDeleteResponse resp st0 sc0 _ $$ [Hst Hsc Huf] with #Hrpb
+    · iframe
+    ipersist Hh
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthRoleDeleteRespC (GF := GF)) resp err $$ []
+    · iunfold apply.adminRespRo; iright
+      iapply apply.authRoleDeleteResp_roC resp h hc
+      iframe Hh Hhc Hrpb; ipureintro; exact Hif
+    imodintro
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -2182,16 +2337,29 @@ theorem applierV3backend.RoleRevokePermission.wp_stepX
   · ipureintro; exact Hnn.2
   wp_if_destruct
   · -- no response
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthRoleRevokePermissionRespC (GF := GF)) null err $$ []
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
     iframe #
     iapply apply.mPostF_backend
     iframe
-  · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+  · -- a response: its header; the reply frozen (#81 R-W D8/D9)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, Hst, Hsc, Huf⟩)
     · exact absurd Hn Hif
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
+    iapply wp_fupd
+    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
+    imod apply.newHdr_freeze h _ _ $$ [Hhf Hrev] with ⟨%hc, #Hhc⟩
+    · iframe Hhf Hrev Hhpb; ipureintro; exact Hhn
+    imod apply.adminResp_pbMsg etcdserverpb.AuthRoleRevokePermissionResponse resp st0 sc0 _ $$ [Hst Hsc Huf] with #Hrpb
+    · iframe
+    ipersist Hh
+    ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthRoleRevokePermissionRespC (GF := GF)) resp err $$ []
+    · iunfold apply.adminRespRo; iright
+      iapply apply.authRoleRevokePermissionResp_roC resp h hc
+      iframe Hh Hhc Hrpb; ipureintro; exact Hif
+    imodintro
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -2214,14 +2382,14 @@ theorem applierV3backend.AuthDisable.wp_fuelX
     fun en => hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_authDisable en) Hfk Hlt
   iapply (h E X W p log Pre Q Post info hs hok) $$ [Ho HX HW Hw1 Hw2 Hw3 Htt Hpre]
   · rw [hM]; iframe; iframe #
-  iintro !> %resp %err ⟨Htt, #He, HW, %en, Hpost, #Hv, Hout, Hrn⟩
+  iintro !> %resp %err ⟨Htt, #He, HW, %en, Hpost, #Hv, Hout, Hrn, #Hro⟩
   rw [hM]
   ihave Hout := auth.adminOutX_fu γa X hs _ _ err (stepSmall_flagR _ en _ (auth.stepSmall_authDisable en)) $$ [Hf Hout]
   · iframe
   iapply HΦ
   iframe Htt He HW
   iexists en
-  iframe Hpost Hv Hout Hrn
+  iframe Hpost Hv Hout Hrn Hro
 
 theorem applierV3backend.UserDelete.wp_fuelX
     (h : applierV3backend.UserDelete.stepSpecX (GF := GF) (hG := hG)) :
@@ -2238,7 +2406,7 @@ theorem applierV3backend.UserDelete.wp_fuelX
     fun en => hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userDelete en name) Hfk Hlt
   iapply (h E X W p r log Pre Q Post info hs name hok) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
-  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, %en, #Hv, Hout, Hrn⟩
+  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, %en, #Hv, Hout, Hrn, #Hro⟩
   rw [hM]
   ihave Hout := auth.adminOutX_fu γa X hs _ _ err (stepSmall_flagR _ en _ (auth.stepSmall_userDelete en name)) $$ [Hf Hout]
   · iframe
@@ -2264,7 +2432,7 @@ theorem applierV3backend.UserChangePassword.wp_fuelX
     hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userChangePassword name _) Hfk Hlt
   iapply (h E X W p r log Pre Q Post info hs name pw hpw hn hok) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
-  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn⟩
+  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn, #Hro⟩
   rw [hM]
   ihave Hout := auth.adminOutX_fu γa X hs _ _ err (auth.stepSmall_userChangePassword name _) $$ [Hf Hout]
   · iframe
@@ -2290,7 +2458,7 @@ theorem applierV3backend.UserRevokeRole.wp_fuelX
     fun en => hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userRevokeRole en name role) Hfk Hlt
   iapply (h E X W p r log Pre Q Post info hs name role hn hok) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
-  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, %en, #Hv, Hout, Hrn⟩
+  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, %en, #Hv, Hout, Hrn, #Hro⟩
   rw [hM]
   ihave Hout := auth.adminOutX_fu γa X hs _ _ err (stepSmall_flagR _ en _ (auth.stepSmall_userRevokeRole en name role)) $$ [Hf Hout]
   · iframe
@@ -2317,7 +2485,7 @@ theorem applierV3backend.RoleDelete.wp_fuelX
     exact (auth.fuelOk_last γa hs k s Hfk hl).2.names n hn
   iapply (h E X W p r log Pre Q Post info hs role hok hnames) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
-  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, %en, #Hv, Hout, Hrn⟩
+  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, %en, #Hv, Hout, Hrn, #Hro⟩
   rw [hM]
   ihave Hout := auth.adminOutX_fu γa X hs _ _ err (stepSmall_flagR _ en _ (auth.stepSmall_roleDelete en role)) $$ [Hf Hout]
   · iframe
@@ -2343,7 +2511,7 @@ theorem applierV3backend.RoleRevokePermission.wp_fuelX
     hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_roleRevokePermission role key rangeEnd) Hfk Hlt
   iapply (h E X W p r log Pre Q Post info hs role key rangeEnd hn hok) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
-  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn⟩
+  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn, #Hro⟩
   rw [hM]
   ihave Hout := auth.adminOutX_fu γa X hs _ _ err (auth.stepSmall_roleRevokePermission role key rangeEnd) $$ [Hf Hout]
   · iframe
