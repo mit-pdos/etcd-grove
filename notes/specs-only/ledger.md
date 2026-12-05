@@ -18531,3 +18531,11 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - `runClient.spec` likewise, with `([∗list] o ∈ hc, Q id o.Input' o.Output')`.
   - `Run.spec`'s premise is `applySpecId S inOk (fun _ _ _ => iprop(True)) libState …`, and `remote.Run` passes `True`. Their meaning is unchanged.
 - **Decision.** OK, coordinator-E #84 7445415301.
+
+## 2026-12-05 — the cache kind's node runs `kvremote.Node` (cachelin step 6a)
+
+- **Specs.** `NodeMain.specKv` (`Spec/.../dist/client/`): its kind premise `w.kind = W64 0` becomes `w.kind = W64 0 ∨ w.kind = W64 2`; `NodeMainWatch.spec`: its kind premise narrows to `w.kind = W64 1`; `wlNodeShare`'s cache arm is `kvNodePre isPut c addr (rotateL eps c)`.
+- **Defect.** After phase 1 (`cachelin/2026-12-05`, approved by Upamanyu), Go's `NodeMain` dispatches `deployment.KV, deployment.Cache` both to `kvremote.Node` (`examples/etcd/dist/client/nodes.go`); the old specs described the cache kind's writers as the watch kind's.
+- **Evidence.** The retranslation; `NodeMainWatch.lean:101` failed against the new code.
+- **Proposed change.** As above; `NodeMain.wp_proof` takes `kvremote.Node`'s spec at every `G` (used at `kvAll` and `isPut`).
+- **Decision.** Follows the approved Go change and coordinator-E's OK of the cache's store at `isPut` (#84 7445634471); reported in the land request.
