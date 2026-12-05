@@ -160,7 +160,7 @@ theorem metricsTxnWrite_FirstRevW (mw s : Loc) (γ : StoreNames) (trace : Loc) (
   iframe Htoks Htok Htw Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt
     Hcres Hlrd
   iframe #
-  ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
 
 /-- **`Txn.FirstRev.contract` at `*metricsTxnWrite`**: a read transaction's compaction revision
 (`metricsTxnWrite.FirstRev.spec`); a write transaction's `firstRev` field, `0` (`storeTxnCommon`'s,

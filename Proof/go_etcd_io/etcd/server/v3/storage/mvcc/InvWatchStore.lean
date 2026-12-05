@@ -2248,7 +2248,7 @@ theorem isWatchTxnWrite_bt (tw s st : Loc) (γ : WsNames) (trace : Loc) (ilog : 
     simp only [named]
     iframe
     iframe #
-    ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+    ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
   iexists bt; iexact HbtB
 
 /-- **The range deleter `rd`** of the watchable store `s` (inner store `st`, names `γ`;
