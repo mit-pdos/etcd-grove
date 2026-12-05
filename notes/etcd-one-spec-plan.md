@@ -41,7 +41,7 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   `wal.Create` and the first image commit. (b) still needs a non-`srvKB` payload, so it saves nothing.
   The triple's text does not change. Only `srvMemberDir`'s crashed case and the backend keep's definition do.
 - **For Upamanyu** (§5): the triple and the predicate list, ready to post. Not posted.
-- **M0 (2026-12-05) STOPPED** at five type-check mismatches against today's pieces (§4, "M0"): `gen`'s keeps are dist's, `gen` needs the fs instances, its pieces sit above `NewServer`, `ctxs` is unbound, `srvCfgOk` needs `ρ` and etcdstart's `bootGo` ties (and two name clashes). M1 decides them first.
+- **M0 (2026-12-05)**: OS-M0 stopped at five mismatches, which etcd-grove-03 decided ("M0 decisions", end of file). OS-M0b (§4, "M0b") then moved the `gen` rows into etcdserver's `KeepSlotRows.lean` and wrote the drafts: `MemberDir.lean` (state, custody, `srvMemberDir`, the bundles in namespace `MemberDir`) and `NewServer.specOne` (`NewServerOne.lean`). (a′)'s Go check: Go keeps the backend at `i = 0`, but `bootstrapCrashContract.kept` excludes `i = 0` (AR-11, G13), so (a′) needs a third contract case, `.preImage`. **M1 next**: seal the bundles in their owners' modules, with their laws.
 - Open checks, before M2: §1.5.
 - **Modes** (§Modes, 2026-12-04, for Upamanyu's #50 7420414025): none of `on`/`cmp`/`m` is cheap to remove now (`on`:
   no-mode N3–N5 in progress; `m`'s `mono`: #89; `cmp`: 3–5 weeks, no owner). The triple binds none of them: they are read
@@ -458,14 +458,53 @@ What typechecks as written (checked by reading, not compiled): `DirImage`/`DirSt
 `auth.namesFresh` as written in §2.3-2.6; the post's `srvBuiltS` over `srvBuiltRC` with `AuthC` (`.off | .on γa`;
 no `authC on γa` helper exists yet); `srvLeaseRun` over `lease.srvInvAt` (its first-start case is `lease.srvInv`).
 
-**(a′)'s Go check (§2.1a) not done** (budget): still to do first in M1, R1-sized: in `bootstrap.go`, a member with a
-WAL and an existing meta-only `db` (`beExist`, consistent index 0) must take the `.kept` case at `i = 0`.
+**(a′)'s Go check (§2.1a): done by OS-M0b, below.**
 
-**What M1 should do first:** decide items 1-4 (they fix `srvMemberDir`'s signature and the triple's context), then
-move `wal.bootResK`/`srvCrashImageRest`/`srvKeepRowF` down into etcdserver defs (item 3), then write the M0 drafts
-(`MemberDir.lean` defs, the bundles in a draft namespace to avoid item 5's clashes, `NewServer.specOne` in a new
-spec file beside `NewServer.lean`, not in it, so `NewServer.lean`'s importers do not rebuild) and compile them on
-fk-lean2 (`remote-build.sh --host fk-lean2 --pin e52e`).
+### M0b (2026-12-05, agent OS-M0b of etcd-grove-03): the drafts per the M0 decisions, and (a′)'s Go check
+
+**Lean** (branch `one-spec-m0/2026-12-05`):
+- M1's first step (decision 3): `walAreaFreshK`, `wal.bootResK`, `srvCrashImageRest`, `srvKeepRowF` moved, names and
+  statements unchanged, from dist's `NewServerDistCanonical.lean` to the new etcdserver defs module
+  `Proof/.../etcdserver/KeepSlotRows.lean` (same section context, the file extension's instances included), which
+  `NewServerDistCanonical.lean` imports.
+- `Proof/.../etcdserver/MemberDir.lean` (defs, not sealed): `DirImage`, `DirState` (`fresh ctxs | stopped w | crashed
+  w`, decision 4), `dsStart`, `srvModeOk`, `SrvKeepCtx` (the three fs instances, decision 2), `SrvCustody` (`solo | gen X
+  L γph γt kr KbL KbcL`, decision 1), `SrvCustody.keeps`, `srvMemberDir`'s six cases over today's pieces (`gen,
+  stopped` is `False`: no run keeps a stopped image), `srvDirRun`, `srvDirErr`; the bundles in namespace `MemberDir`
+  (decision 5): `envOk`, `cfgOk … ρ …`, `bootContract R … ds` (today's contracts by the state, the crash case with
+  `specC`'s `bootGo` ties, until M2), `reqIds`, `kvFresh`, `kvMember`, `lessorFresh`, `authNamesFresh`, `memberNet`,
+  `snapDirFresh`, and the post's `startKV`, `srvBuiltS`, `srvServed`, `memberNetUp`, `srvLeaseRun`.
+- `Spec/.../etcdserver/NewServerOne.lean`: `NewServer.specOne` (§1.2 with the decisions; the bootstrap contract a
+  conjunct `#Hboot` until M2; `R` explicit). Nothing imports it.
+- Drafting choices M1 should confirm: `Φs` is dropped (its only occurrence is the premise `Φs ρ.ids.pfx = srvFloorFact
+  E₀`, so `∀ Φs, Φs x = y → P` is `P`); `γd` is existential inside the directory (`snapDirFresh`, the `gen` cases);
+  `¬ clusterNoSnap γ.cl` is in the image cases, `clusterNoSnap → 2^48 ≤ SnapshotCatchUpEntries` in `cfgOk`; `cfgOk`
+  takes §3's `bootCfgFresh` and `ForceNewCluster = false` unconditionally (§3's open check against the restart
+  contract stands); `startKV` has two cases (§1.5.1).
+
+**(a′)'s Go check** (§2.1a; pinned fork `.lake/go-src/etcd.proph`, `server/etcdserver/bootstrap.go` unless named).
+The case: a member crashed between `wal.Create` and the first image commit restarts with a WAL (`wal.Create`'s empty
+snapshot record, index 0) and a `db` that exists, empty or meta-only (consistent index 0).
+- **Go takes the backend-kept path at `i = 0`.** `haveWAL` (77); `bootstrapBackend` (259): `beExist` true (260), the
+  meta bucket created (270), `recoverSnapshot` (281-282). There `ValidSnapshotEntries` returns the index-0 record, so
+  `snapshot` is non-nil at index 0 (465-480), and `RecoverSnapshotBackend` (484-485; `server/storage/backend.go:106-113`)
+  returns the old backend because `0 <= consistentIndex = 0` (no `.snap.db` revival). The `beExist` check (492-504)
+  passes, since `kvindex = 0` is not `< 0`. `schema.Validate` (296) returns nil on a `db` whose version it cannot detect
+  (`server/storage/schema/schema.go:36-40`). The cluster starts with no members (`bootstrapClusterWithWAL`,
+  427), `Finalize` (512-526) recovers the backend's empty membership, and `databaseFileMissing` is false (`beExist`).
+  So Go restarts with `σ.b = 0 ≤ i = 0` and the old backend: CS-26's case (1), the kept case.
+- **The Lean `.kept` case excludes it.** `bootstrapCrashContract.kept` (`InvCrashImage.lean:146`) assumes
+  `γ.cl.bootLen ≤ uint.nat i` (AR-11, line 156) and `0 < γ.cl.bootLen` (G13, line 159), which are false at `i = 0`. AR-11's
+  reason is exactly this case's Go behaviour: below the bootstrap log, `Members()` is the backend's prefix (here empty)
+  until the replayed conf changes apply. `.recover` needs `i < σ.b`, also false.
+- **So (a′) needs a third crash-contract case, `.preImage`** (`i = 0`, the backend pre-image, `σ.b = 0`), proved over
+  `bootstrap`'s code with an empty starting membership. This is new proof work in the restart core: the bootstrap log
+  replayed from the WAL rather than read from the backend. It is not a Go bug. A sub-case to bound: if the crash also
+  came before raft's first `Ready` was saved, the WAL has no committed `HardState` (commit 0). G13's premise then fails
+  as well, and Go restarts raft with an empty configuration (no voters: the member never campaigns, but does not
+  panic). That sub-case needs its own decision: either G13 extended, or the pre-image restricted to `0 < σ.commit`.
+  **Verdict: (a′) holds Go-wise, but it is not free. It costs the `.preImage` case of `bootstrapCrashContract` (with
+  AR-11's member-list question at `i = 0`), and G13 at `σ.commit = 0`.**
 
 ## 5. For Upamanyu's review (ready to post; not posted)
 
