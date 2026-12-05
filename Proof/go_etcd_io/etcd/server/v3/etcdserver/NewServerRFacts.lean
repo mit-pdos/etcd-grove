@@ -89,6 +89,16 @@ theorem restart_peerURLs (γ : ServerRaftNames) (γk : KVNames) (A : List EntryM
   iintro - #Hinv #HA
   iapply committed_peerURLs γ A hpre $$ Hinv HA
 
+/-- (#84 (ii), 2026-12-05) **The members at a committed log are voters** (`committed_voters`, with the KV
+invariant): the restart contract's antecedent beside clause (G), which `Finalize`'s restart takes for the
+cluster's lock invariant. -/
+theorem restart_voters (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
+    (hpre : γ.pre = []) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+      ⌜membership.allVoters (restModel (W64 0) γ.raft.boot A).mem⌝ := by
+  iintro - #Hinv #HA
+  iapply committed_voters γ A hpre $$ Hinv HA
+
 open srvApi mvcc.api in
 /-- (The restart's store invariant; `srvApi.bootStore_holds`' restart form) **The store invariant at
 the image's state**: the fresh store-state names moved to the image's history `kvModel A` and

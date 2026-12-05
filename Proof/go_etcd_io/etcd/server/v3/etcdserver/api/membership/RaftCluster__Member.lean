@@ -47,7 +47,7 @@ theorem membership.RaftCluster.Member.wp_proof
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
   icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, Hrem⟩
-  icases membership.memAt_dom c _ mm mem $$ Hmem with ⟨Hmem, %Hdom⟩
+  icases membership.memAt_dom c _ mm mem $$ Hmem with ⟨%Hdom, Hmem⟩
   icases membership.memAt_open c _ mm mem $$ Hmem with ⟨%mp, Hfl, Hmap, Hmems, Hmf⟩
   wp_auto
   wp_apply wp_map_lookup1 _ _ mp mm id (DFrac.own (1 : Qp).half) $$ [$Hmap] as Hmap

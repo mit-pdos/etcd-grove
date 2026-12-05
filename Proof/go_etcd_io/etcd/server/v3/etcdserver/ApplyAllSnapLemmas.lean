@@ -119,6 +119,8 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
         -- (B6′, 2026-12-04) the image's members `r0`'s by id and peer URLs (`Recover.spec`'s premise)
         ⌜∀ k, ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem !! k).map
             apply.MemberM.peerURLs = (r0.mem !! k).map apply.MemberM.peerURLs⌝ ∗
+        -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: `Recover.spec`'s premise)
+        ⌜membership.allVoters (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem⌝ ∗
         mvcc.api.mvccImage D (kvModel γr.kv A') (crevOf γr.kv A') u ∗ E.Cp (crevOf γr.kv A') := by
   have hpre0 : γr.raft.pre = [] := by rw [hraft]
   have hai0 : γr.raft.ai0 = W64 0 := by rw [hraft]
@@ -200,6 +202,10 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
     have e2 := hpeers k
     simp only [hc0, hpre0, List.nil_append] at e1 e2 ⊢
     exact e1.trans e2.symm
+  imod committed_voters γr.raft (γr.raft.pre ++ A') hpre0 $$ HrI HA'' with %Hvot0
+  have hvotI : membership.allVoters
+      (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem := by
+    rw [hc0]; exact Hvot0
   imodintro
   isplitl [Hhi]
   · iunfold kvApplied
@@ -239,6 +245,8 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
       hA' := ⟨restModel_bk_of_NL d hrest, rfl⟩ }
   isplitr
   · ipureintro; exact hpeerI
+  isplitr
+  · ipureintro; exact hvotI
   rw [Hcm.2.2.2]
   iunfold kvCpOk
   iframe Hp
@@ -267,6 +275,8 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
         -- (B6′, 2026-12-04) the image's members `r0`'s by id and peer URLs (`Recover.spec`'s premise)
         ⌜∀ k, ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem !! k).map
             apply.MemberM.peerURLs = (r0.mem !! k).map apply.MemberM.peerURLs⌝ ∗
+        -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: `Recover.spec`'s premise)
+        ⌜membership.allVoters (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem⌝ ∗
         mvcc.api.mvccImage D (kvModel γr.kv A') (crevOf γr.kv A') u ∗
         E.Cp (crevOf γr.kv A') := by
   have hpre0 : γr.raft.pre = [] := by rw [hraft]
@@ -349,6 +359,10 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     have e2 := hpeers k
     simp only [hc0, hpre0, List.nil_append] at e1 e2 ⊢
     exact e1.trans e2.symm
+  imod committed_voters γr.raft (γr.raft.pre ++ A') hpre0 $$ HrI HA'' with %Hvot0
+  have hvotI : membership.allVoters
+      (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem := by
+    rw [hc0]; exact Hvot0
   -- the image's clauses at the member's names
   obtain ⟨hci, htm, hrest, hauth⟩ := himA
   rw [hsa] at hauth
@@ -406,6 +420,8 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   · ipureintro; exact hfacts
   isplitr
   · ipureintro; exact hpeerI
+  isplitr
+  · ipureintro; exact hvotI
   isplitr
   · rw [← hk, ← hcr]; iexact Him0
   -- the compaction revision's permit: `-1`

@@ -201,7 +201,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specRestartBranchAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
   intro _ cfg U γ id N dir ps σ Hs i L D M a Rk γd img Rm hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir Hpure Hsot
-  obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hcv, Hit, Hbnd⟩ := Hpure
+  obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd⟩ := Hpure
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
   iintro #Hpkg Himg #Hpair
@@ -501,7 +501,8 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N D (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, restModel_local_size ps γ.boot L id Hst Hlog Hidps⟩)
+      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, (restModel_local_size ps γ.boot L id Hst Hlog Hidps).1,
+        (restModel_local_size ps γ.boot L id Hst Hlog Hidps).2, Hvot⟩)
       Hbe1 HbeM HbeR HbeC
   simp only [↓reduceIte] at hFinT
   wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, #HnNC, Hfin⟩
@@ -686,7 +687,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     bootstrap.specRestartRecoverAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
   intro _ cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a Rk γd img Rm hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir HmD
     Hbeq Hpure
-  obtain ⟨Hij, Hjb, -, Hrf, -, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hcv, -, HDne, Hbnd⟩ := Hpure
+  obtain ⟨Hij, Hjb, -, Hrf, -, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, -, HDne, Hbnd⟩ := Hpure
   have Hjbase : j = σ.base.index' := by
     have : σ.b = uint.nat σ.base.index' := rfl
     simp only [uint.nat] at this Hjb
@@ -990,7 +991,8 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N Ds (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, restModel_local_size ps γ.boot Ls id Hst Hlog Hidps⟩)
+      (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, (restModel_local_size ps γ.boot Ls id Hst Hlog Hidps).1,
+        (restModel_local_size ps γ.boot Ls id Hst Hlog Hidps).2, Hvot⟩)
       Hbe1 HbeM HbeR HbeC
   simp only [↓reduceIte] at hFinT
   wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, #HnNC, Hfin⟩

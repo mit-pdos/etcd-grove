@@ -181,7 +181,7 @@ def srvIdsOk (s : Loc) : IProp GF :=
     {{ (c : GoInterface), RET #c; ∃ ci : GoInterfaceOk, ⌜c = GoInterface.ok ci⌝ ∗
         {{ True }} (App (Val #(methods ci.ty go!"ID" ci.v)) (Val #()))
         {{ (id : w64), RET #id; True }} }} ∗
-    {{ True }} (App (Val (srvM s go!"MemberID")) (Val #())) {{ (id : w64), RET #id; True }})
+    {{ True }} (App (Val (srvM s go!"MemberID")) (Val #())) {{ (id : w64), RET #id; structFieldRef EtcdServer go!"memberID" s ↦□ id }})
 
 instance srvIdsOk_persistent (s : Loc) : Persistent (srvIdsOk (GF := GF) s) := by
   unfold srvIdsOk; infer_instance

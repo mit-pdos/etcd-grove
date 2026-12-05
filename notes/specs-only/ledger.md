@@ -8,6 +8,7 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## <date>: <spec> -- <one-line defect>
 ## 2026-12-04: three nullary or workload `Prop`s of the spec plan converge to #89's forms: `Grpc.msgsFit`, `Lease.leasesOutliveRun`, `Auth.recordsFit`'s value bound (#89, its plan's F-a; #89 lead, helper specplan)
 
 - **Spec.** `SpecPlan/Spec/google_golang_org/grpc/Api.lean` (`opaque msgsFit`, taken by `start.spec`/`startHTTP.spec`,
@@ -58,6 +59,78 @@ One entry per defect, newest first, in this format:
     spec that the drivers discharge): #89 §6, after #81 group S.
 - **Decision.** Upamanyu, #89 7420568193 (answer 6: correct the three through ledger entries); the `recordsFit`
   simplification by the #89 lead (proof-internal: it removes a premise, adds none).
+
+## 2026-12-05: `auth.NewAuthStore`'s off-mode admin clauses claimed, though no closed theorem uses them: `apply.adminAdmitted M := False` (#89 step 1d.0, route B; decided, coordinator-E #89 7444500563)
+
+- **Spec.** `apply.adminAdmitted` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Contracts.lean`), the premise of
+  `isAuthStore`'s/`isAuthStoreAdmin`'s admin clauses (`AuthEnable`, `AuthDisable`, `Authenticate`, the 13 user and role
+  requests: `authReqContract`, `authReqContractN`), and through them of the trusted `auth.NewAuthStore.wp_proof`'s
+  off-mode apply contract (`authApplyOk`); also of `apply.reqFacts` (`apply/Chain.lean`) and of the proved apply specs
+  that pass it on (`applierV3backend.{AuthEnable,AuthDisable,Authenticate,UserAdd,...}`, `authApplierV3.{UserGet,RoleGet}`).
+  SpecPlan not changed (its auth store has no such clause).
+- **Defect / why.** Step 1d makes `NewAuthStore.wp_proof` a theorem in the mode off. Its off-mode admin clauses claim
+  a contract for 15 write and read methods of the real store (the batch lock, the frozen hook, the records' encoding)
+  that no closed result uses: the server's workload admits no admin request in the mode off (`rqOkM .off` is
+  `rqOk .none`, which admits none, `apply/Chain.lean` ~340-434), so the clauses are only ever applied under a premise
+  the server never discharges. Claiming them is trusted text with no user; proving them is work for no result.
+- **Evidence.** The users of `adminAdmitted` (grep, 2026-12-05): `apply/{Contracts,AuthDerive,Chain}.lean`,
+  `etcdserver/{AuthApplyOn,Results,SnapRO}.lean` (docstrings), `Spec/.../auth/NewAuthStore.lean` (docstring), the apply
+  specs above (as a premise passed on). No proof discharges `adminAdmitted .off` for a closed result: after the
+  change the full build (73949 jobs) broke in one proof only, `authApplierV3.RoleGet.wp_proof`, which used the
+  premise (as `M.isOn = false`) to exclude `HasRole`'s branch; it now excludes it by `False`. No closed statement
+  changes.
+- **Change (before → after).** `def adminAdmitted (M : auth.AuthMode) : Prop := M.isOn = false` →
+  `def adminAdmitted (_M : auth.AuthMode) : Prop := False` (docstring: no admin request is admitted in any mode; an
+  auth-on/off switch of the server, a workload admitting admin requests, would revisit it). The admin clauses become
+  vacuous in every mode: claims removed from the axiom, none added. `adminAdmitted_on` stays (now trivial).
+- **Decision.** OK coordinator-E #89 7444500563.
+
+## 2026-12-05: `auth.NewAuthStore`'s write-back budget is the code's two tokens, the proved backend specs charge four (#89 step 1d.1; decided, coordinator-E #89 7444500563)
+
+- **Spec.** `auth.NewAuthStore.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`), its pre's
+  `ownToks d.γB.wb 2`; the server's `authKitIn` (`etcdserver/AuthSrv.lean`), what the store's construction takes beside
+  the backend in each mode.
+- **Defect / why.** Step 1d proves the constructor over the proved backend specs, which charge a write-back token at
+  each of `CreateAuthBuckets`'s `Unlock` (1), `authBatchTx.Unlock` (batch `Unlock` and `Commit`: 2) and `ForceCommit`
+  (1): four, as `auth.newAuthStore_on` (`auth/NewAuthStoreOn.lean`) already takes in the mode on. Go writes back only
+  twice (`Commit`/`ForceCommit` write nothing back after an `Unlock`'s write-back); the backend specs' accounting is
+  coarser. With two tokens the theorem cannot be proved over those specs.
+- **Evidence.** `newAuthStore_on`'s pre (four `wbTok`s: the kit's two and `authKitIn (.on γa)`'s two, auth-schema-fix
+  F1); the server already makes the two extra tokens in every mode (`NewServer.lean`/`NewServerR.lean`, two time
+  receipts of the write budget's stock, `Hwk1`/`Hwk2`) and drops them in the mode off (`authKitIn_take`).
+- **Change (before → after).** The pre's `ownToks d.γB.wb 2` → `ownToks d.γB.wb 4` (a stronger premise: the axiom
+  claims less); docstring: "two tokens" → the code's two write-backs, the backend specs' four. `authKitIn M d`'s
+  non-`on` arm `iprop(True)` → `iprop(backend.wbTok d.γB ∗ backend.wbTok d.γB)`, so the server passes the two it made
+  (`authKitIn_take`) and `authStoreKit_off` supplies four to the axiom. No closed statement changes.
+- **Decision.** OK coordinator-E #89 7444500563.
+
+## 2026-12-05: the server's write right lends the auth buckets idle and decodable; the cluster's lens narrowed to its buckets (#89 step 1c-A; decided, coordinator-E #89 7442619791, option (1); exact text and review pending)
+
+- **Specs.** The server's write right `srvRestRW` (`etcdserver/InvRest.lean`), and through it the trusted
+  `auth.NewAuthStore.wp_proof`'s off-mode contract (`authApplyOk`'s lens `rwLens RW (srvRestRW d.γB ∗ authBeOn stl d.be)`,
+  text unchanged); `clusterApplyOk`/`clusterApplyRest`'s lens target (`etcdserver/SnapRO.lean`; `clusterApplyRest` is in
+  the post of the premise `bootClusterRows.spec`); the lens lemma `srvRestRWH_lens_cluster` (`SnapApplyOptsLemmas.lean`).
+  Unchanged text, re-proved: `srvRestRW_alarmLens` (`v3alarm/NewAlarmStore.lean`; `alarmApplyOk` and
+  `NewAlarmStore.spec` unchanged), `srvRestRWH_lessor`, `srvRestRWH_lessorLens`. SpecPlan not changed.
+- **Defect.** A of `notes/axiom-review/newauthstore-reqclause.md`, and its refuted first fix
+  (`notes/axiom-review/newauthstore-1c.md`, `examples/axiomcx/newauthstore1c/` `TestReadViewGarbageUnderHeldLock`, 25/25
+  panics): `authRecsOk` of the writer's view does not constrain what `UserGet`/`UserList`/`RoleGet`'s `ReadTx` sees while
+  a write is pending (garbage written back to the read buffer, fixed under a held batch session).
+- **Change (before → after).**
+  `srvRestRW γB := ∃ r, backend.rbOwn γB r ∗ ⌜restPresent r⌝` →
+  `∃ r, backend.rbOwnIn γB auth.authBkts r ∗ backend.rbPart γB (fun n => ¬ auth.authBkts n) r ∗ ⌜restPresent r ∧ authRecsOk r⌝`
+  (the auth buckets idle, no write pending, so a later read transaction sees `r` there, and decodable; the other buckets
+  as before). New `srvClusterRW γB := ∃ r, backend.rbPart γB membership.clusterBkts r ∗ ⌜∀ n, membership.clusterBkts n →
+  (r.lookup n).isSome⌝`; `clusterApplyOk`'s and `clusterApplyRest`'s `rwLens RW iprop(srvRestRW d.γB ∗ clusterBeOn c d.be)`
+  → `rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOn c d.be)` (the trusted `SetDowngradeInfo` row now lends and gives back
+  only the cluster's buckets). New lemmas (`InvRest.lean`): `authRecsOk_congr`, `rbMerge_exists`, `srvRestRW_lend` (the
+  right lends the part of any finite set of non-auth buckets, given back with them present; the auth buckets kept), which
+  the alarm, lessor and cluster lenses use. `alarmApplyOk` not narrowed (the store is proved; its lens keeps the auth
+  part). No proof constructs `srvRestRW`; no top-level statement changes; no axiom, `sorry` or opaque added. Trust base:
+  the trusted `NewAuthStore` now names `authRecsOk`, so `opaque auth.userEncode`/`auth.roleEncode` (hand-written opaques,
+  `auth/Buckets.lean`, already the vocabulary of the trusted `proto.Unmarshal{User,Role}` specs) enter the collections
+  reaching it. Exact text: the 1c-A text file sent to the lead.
+- **Decision.** coordinator-E #89 7442619791 (direction, option (1)); exact text and review pending.
 
 ## 2026-12-05: `etcd_dist.bootRTOk` names one network for all peers: one `∃ γn` outside the `□ ∀` (#89 step 2, item 1; #85's restatement; decided)
 
@@ -160,6 +233,139 @@ One entry per defect, newest first, in this format:
 - **Change.** As in **Specs**; branch `i89-authclause`.
 - **Decision.** Accepted (coordinator-E, #89 7421089722; the UTF-8 fact on `UserGrantRole`'s clause, 7421225171).
 
+- **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
+  `<pred>_<law>.spec`), and the real spec it corresponds to (`Spec/<pkg>/<fn>.lean`), if any.
+- **Defect.** What is wrong: unprovable (false of the Go code), too weak for a user, too strong (a
+  premise no caller can meet), not local, vacuous, ...
+- **Evidence.** What shows it: the proof step that fails (file:line, the goal), the Go path (a
+  panic, an error the post omits), the user or snippet (`examples/specreq/<alias>/`) it breaks, a
+  failing test.
+- **Proposed change.** The new statement (or its delta), and what else it moves: the snippets, the
+  callers' and callees' specs and proof sketches, the open questions it touches.
+- **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
+```
+
+A change that needs the user's approval (a spec's statement at the client boundary, new
+client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-12-05: `client.etcdLeaseTTLSpecMdW` and its wire model `LeaseTTLRespM` omit the reply's keys, which `Lease_TimeToLiveOn_dist`'s keys conjunct needs (#84 part 2, AO2 group 4a; pending)
+
+- **Spec.** `Proof/go_etcd_io/etcd/client/v3/LeaseSpecs.lean`, `etcdLeaseTTLSpecMdW` (the member's gRPC-level
+  `LeaseTimeToLive` spec, what `etcd_leaseTTLHandlerOk` proves); its reply model `LeaseTTLRespM`
+  (`InvLeaseRead.lean:50`: header, `id`, `ttl`, `grantedTtl`), read off the content by `leaseTTLRespToM`
+  (`LeaseRespCodec.lean:188`, "`Keys` not in the model") and stored by `leaseTTLRespTree` (`InvLeaseRead.lean:121`,
+  `Keys` as `.leaf #slice.nil`). The dist axiom it is to retire: `Spec/.../etcd/dist/LeaseTimeToLiveOnDist.lean`,
+  `Lease_TimeToLiveOn_dist.spec`, the keys conjunct (F7 fork, `f7fork-ttl-dist-keys.md`, SOUND). No SpecPlan
+  counterpart at this level.
+- **Defect.** Too weak for a user. With `WithAttachedKeys` the axiom's post gives the reply's `Keys` (`kss`) with
+  `leaseCheckD … (fun info => [∗list] k ∈ kss, permVerdictFrom (.on (Γ.au mid)) n info k [] .read nil)`. The member's
+  spec says nothing of the reply's keys (its model has none), so no entry built from it gives that conjunct, and the
+  axiom cannot be retired (AO2's `_D` direction). The server's in-process spec has it:
+  `EtcdServer.LeaseTimeToLive.spec` (`Spec/.../EtcdServer__LeaseTimeToLive.lean:97-106`) owns the reply's keys and
+  carries the second check (`checkLeaseTimeToLiveKeys`) on exactly them; the gRPC layer drops it.
+- **Evidence.** `dist/AuthOnLease.lean` (group 4a): `LeaseLeases`'s entry proves both directions; `LeaseTimeToLive`'s
+  `_D` has nothing to give the keys conjunct from. `leaseTTLRespTree` transmits `Keys` as `nil` whatever the sender's
+  `send` holds (`leaseTTLRespMsg`'s `Keys ↦□ ks` is unpinned), so in the old model the client receives no keys at
+  all; the restated codec (`CodecAtE`) carries the content's keys on the wire, but `leaseTTLRespToM` forgets them.
+- **Proposed change.** `LeaseTTLRespM` gains `keys : List (List w8)` (`leaseTTLRespToM` reads `c.keys`;
+  `leaseTTLRespTree` stores them); `etcdLeaseTTLSpecMdW`'s reply gains, when the request asks for keys,
+  `leaseCheckFrom T E (auth.mdTokenOf md) n (fun info => [∗list] k ∈ r.keys, auth.permVerdictFrom E.authMode n info k []
+  .read GoInterface.nil)` (from `EtcdServer.LeaseTimeToLive.spec`'s second check); threaded through
+  `etcd_leaseTTLHandlerOk` (`C/LeaseReadServed.lean:84`), the client's `TimeToLive` proof (the reply's `Keys` read off
+  the model), and the codec bridge (`LeaseRespCodec.lean`, #81 K-a2's). The trusted wire model changes (the `tree`
+  and `M` of a `ProtoMsg` instance), so it needs review; it overlaps #81 K-a2 (the frozen lease replies).
+- **Decision.** Pending (reported to coordinator-E with group 4a). Until then the auth-on `LeaseTimeToLive` entry is
+  not built.
+
+## 2026-12-05: `EtcdServer.Txn.spec`'s read-only post omits the published bound at its check's index, which `Txn_CommitOn_dist`'s post needs (#84 part 2, AO2 group 2b; decided)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Txn.lean`, `EtcdServer.Txn.spec`, the read-only success
+  arm. With it, `v3rpc.txnAuthed` (`ServerKVOn.lean:164`) and the rows that carry it (`v3rpc/Results.lean:612`, `:673`,
+  `client.txnAuthOn`). SpecPlan's `EtcdServer.Txn.spec` (`SpecPlan/Spec/…/EtcdServer__Txn.lean`) states the read "as
+  `Range`" through `SrvCallTriple`, over opaque predicates with no auth index: nothing to change there, and the
+  change converges the real spec toward its "as `Range`".
+- **Defect.** Too weak for a user. The arm gives `∃ info m, ⌜n ≤ m⌝ ∗ txnClassFrom E.authMode m info t ∗ infoBoundM … ∗
+  (if serializable then True else authFloorAt E.authMode γr c m)`, but not `auth.authPubLbM E.authMode m`.
+  `EtcdServer.Range.spec`'s arm gives it (`EtcdServer__Range.lean:72`, added for auth3's A2 read barrier).
+  `Txn_CommitOn_dist`'s read-only post `txnReadCheckedD` holds `authFloorD Γ γR mid L₀ m`, whose first conjunct is
+  `auth.authPubLbM (.on (Γ.au mid)) m`. So the auth-on view's `Txn` entry cannot be proved from the member's spec
+  (AO2 group 2b, `notes/p2-AO.md`), and `Txn_CommitOn_dist` cannot be retired.
+- **Evidence.** Neither `txnClassFrom` nor `authFloorAt` implies a published lower bound: `authStateAt` is a
+  recorded state, and the history can run ahead of the published index. The proof already holds the fact:
+  `EtcdServer__Txn.lean`, the `wp_join`'s postcondition `□ (∃ nA, ⌜n ≤ nA⌝ ∗ auth.authPubLbM (.on γa) nA ∗ (… authFloorAt
+  (.on γa) γr c nA))`, and the success arm is built with `m := nA` (`iexists infoc, nA`). The post drops it.
+- **Proposed change.** A strengthening, as `Range.spec`'s. The read-only success arm becomes `∃ info m, ⌜n ≤ m⌝ ∗
+  txnClassFrom E.authMode m info t ∗ infoBoundM E.authOn s E tok info ∗ auth.authPubLbM E.authMode m ∗ (if … else
+  authFloorAt …)`. `v3rpc.txnAuthed` gains the same conjunct (`rangeAuthed`'s shape), threaded through the server's
+  `Txn` proof (the fact is in context), `ServerKVOn`'s `txnAuthed` construction (one more `iframe`), and
+  `v3rpc/Results.lean`'s rows. Callers only gain a conjunct; `txnAuthed_mono` and the client theorems are
+  unaffected beyond the definition. Until it lands, `authon.txnAuthedL` (`dist/AuthOnTxn.lean`) is `txnAuthed` with
+  the conjunct, and `Serve_dist.kvWriteC2.law` takes the member's `Txn` contract at it.
+- **Decision.** OK: coordinator-E, #84 7440891152, 2026-12-05. Applied as proposed; `authon.txnAuthedL` and
+  `authon.txnAuthOnL` retired (the view's `Txn` entry and `kvWriteC2.law` take `v3rpc.txnAuthed`/`client.txnAuthOn`).
+
+## 2026-12-05: `New_user_dist`'s post drops the client's token binding, so no auth-on reading contract can be proved (C1, #84 part 2; decided)
+
+- **Specs.**
+  * `Spec/.../etcd/dist/NewUserDist.lean`: `New_user_dist.spec`'s post gains `userTokAt cl eps Γ cfg`, which is
+    `clientTokAt` at `fun t => ∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u` (corrected from
+    `tokLogD Γ.kv.rlog · cfg.Username'`, which AO2 group 1 found too weak for a client with a user name and an
+    empty password; `notes/p2-AO-C1.md` §2, "Correction"; coordinator-E OK 7440330124).
+  * `WatchOnDist.lean`: the inline client becomes `watchUserAt`.
+  * `dist/client/newClient.lean`: the post regains `NewClients`' `clientTokAt cl addrs (fun _ => False)`.
+  * `dist/client/newUserClient.lean`: `userCli` gains `Γ` and the binding.
+  * The 13 reading specs over `AuthViewDist`'s `userClientAt`/`authClientAt`/`leaseUserAt`: their text
+    stays, but their meaning changes through those definitions (a stronger premise).
+  * The exact text is in `notes/p2-AO-C1.md`. No SpecPlan counterpart.
+- **Defect.** `userClientAt` and its siblings carry `cfg` but nothing that ties the connection's tokens to
+  `cfg`'s user (`New_user_dist`'s post dropped `clientTokAt` on purpose). So no proof of a reading contract
+  can derive its `userOk (principalOf cfg) …`; the 14 are sound only as axioms.
+- **Evidence.**
+  * The AO0 spike (`notes/p2-AO.md`, "AO0 findings", (b) C1).
+  * The independent review: SURVIVES with fixes (`notes/axiom-review/p2-AO-C1.md`; Go test
+    `examples/axiomcx/tokidx`).
+  * The simple-token tie check (`notes/p2-AO-C1.md` §6): every deployment reaching `New_user_dist` runs
+    `examples/etcd/dist/server`, with `AuthToken: "simple"` a literal.
+- **Change.** The text of `notes/p2-AO-C1.md`, entered in one commit after this entry.
+  * **Retirement:** `New_user_dist` stays an interim axiom, now with the stronger post. Its path to a proof:
+    1. **R1, restated** with `tokIdxPos`: `tokIssued (Γ.au mid) t u ∗ ⌜tokIdxPos t⌝ ⊢ tokLogD Γ.kv.rlog t u`
+       at every member. As first stated, R1 was false: `WithRoot`'s index-0 root token.
+    2. R1 needs **M1**: the token's index is a function of the log, `ciEff` pinned at an `Authenticate`.
+    3. R1 needs **M2**: the token's provenance in `auth/`, with `WithRoot`'s index-0 tokens not issued by
+       the log.
+    4. Then `clientv3.New.spec` over `Invoke` and `etcdSvc`'s auth-on `Authenticate` entry
+       (`notes/etcd-dist-plan.md`'s retirement table).
+- **Decision.** Accepted (coordinator-E, #84 7439829191, after the review; C1 decided yes in 7439488860),
+  with the condition that the simple-token tie hold for every deployment that reaches the axiom. It holds;
+  see `notes/p2-AO-C1.md` §6. The correction binding `userTokAt` to `principalOf cfg` (above): accepted
+  (coordinator-E, #84 7440330124).
+
+## 2026-12-05: the membership readers return "some boolean"; the cluster's lock knows no learner flag (#84 (ii), step 1; pending)
+
+- **Specs.** `membership.RaftCluster.IsLocalMemberLearner.spec`, `RaftCluster.IsMemberExist.spec`,
+  `EtcdServer.IsLearner.spec`, `EtcdServer.IsMemberExist.spec`: the answer read from a state the lock's side
+  condition holds of (`IsIDRemoved.spec`'s form), `IsLearner.spec_static` `RET #false`. Vocabulary: `RcSide`
+  also takes the members' values; `rcStatic`/`rcLockInv` gain `allVoters mem`; `rcLockInv_boot` takes it;
+  `AddMember.spec`'s side law takes the value; `RaftCluster.Recover.spec`/`specFolded` gain `allVoters mem'`.
+  SpecPlan: `EtcdServer.IsMemberExist.spec` ("some answer" over `srvMember`) should follow: the answer is the
+  member's view.
+- **Defect.** "Some boolean" leaves the unary interceptor's learner refusal (`interceptor.go:54`) reachable in
+  every proof, so `etcd_noRefusal`/`etcd_noOtherRefusal` assume the voter fact (their docstrings). Upamanyu's
+  (d) route (#84 7400833522): the readers return the member's flags from the cluster state, with a voter
+  invariant for a fresh cluster.
+- **Evidence.** `cluster.go`'s `IsLocalMemberLearner`/`IsMemberExist` read `c.members` under the mutex; the
+  model's conf changes are `ccApplyOk`'s (voter `AddNode`s, promotions); `RestConf.memOk` proves every
+  in-memory member of a committed log's rest model a voter; `bootGo.memberOf` is a voter.
+- **Change.** As in #84 7437173969, and, to discharge `Recover`'s new premise at its callers (found while proving):
+  `EtcdServer.applySnapshot.spec` (and `SnapApplyWalk`) gain `(hvoters : allVoters memI)` beside B6′;
+  `snapRecv_imageR`/`snapRecv_imageOnR` posts gain the voters fact (`committed_voters`);
+  `bootstrappedCluster.Finalize.spec`'s B9 restart conjunct gains `allVoters mem'` (its restart arm rebuilds
+  `rcLockInv` at the recovered members); and beside each clause (G) peer-URL conjunct of the restart chain,
+  `allVoters (restModel (W64 0) γ.boot L).mem` (`bootstrap.specRestartBranchAt`/`specRestartRecoverAt`,
+  `bootstrapRestartContract` and its `kept_of_core`/`recover_of_core`, `bootstrapCrashContract.kept`/`recover`,
+  `bootstrapAtR`), produced by `NewServerR`'s `restart_voters`. New lemmas `committed_voters`, `restart_voters`,
+  `bootGo.memMap_voters`.
+- **Decision.** Pending coordinator-E (#84 7437173969; the restart-chain additions in the land request).
 ## 2026-12-05: mvcc's `restore_switch` returns the old backend's reader tokens whole, which a late reader cannot give (the late-reader stage; decided)
 
 - **Specs.** `KV.Restore.contract` stays as it is. (Amended 2026-12-05, while building: the entry first said no
@@ -3308,25 +3514,6 @@ One entry per defect, newest first, in this format:
   (`ps.Pairwise permLt`: distinct ranges), as the users' records already are (`roles.Pairwise GoStringLt`);
   `roleGetOut` gives the state's permissions in order. Strengthening only; no axiom or top-level premise moves.
 - **Decision.** Accepted (coordinator, design X, 2026-11-27: "roleOut uses equality instead of permutation").
-
-## <date>: <spec> -- <one-line defect>
-
-- **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
-  `<pred>_<law>.spec`), and the real spec it corresponds to (`Spec/<pkg>/<fn>.lean`), if any.
-- **Defect.** What is wrong: unprovable (false of the Go code), too weak for a user, too strong (a
-  premise no caller can meet), not local, vacuous, ...
-- **Evidence.** What shows it: the proof step that fails (file:line, the goal), the Go path (a
-  panic, an error the post omits), the user or snippet (`examples/specreq/<alias>/`) it breaks, a
-  failing test.
-- **Proposed change.** The new statement (or its delta), and what else it moves: the snippets, the
-  callers' and callees' specs and proof sketches, the open questions it touches.
-- **Decision.** Pending / accepted (by whom, date; the commit that applied it) / rejected (why).
-```
-
-
-A change that needs the user's approval (a spec's statement at the client boundary, new
-client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
-
 
 ## 2026-11-29: `RunStore` without Kubernetes' checker; `realCheck_of_shared` (k8s-dist K12a-8, D1/D3 of `/shared/tmp/k12/CHECKER-GAP.md`)
 
@@ -17979,6 +18166,49 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** No separate decision is recorded: these changes are part of B4-R's route R design
   (`notes/etcd-crash-b4r.md` §R3', agent B4R-3). etcd-grove-03 OK'd landing them with B4-R's base (#50 7437563977).
   This entry was written at landing, for the land self-check.
+## 2026-12-05 — `MemberID()`'s id carried to the watch server: `kvGetOk`/`srvIdsOk`, `v3rpc.NewWatchServer.spec`, `v3rpc.Server.spec` (#84 part 2, `Serve_dist.servesOff.law`'s Watch entry; OK: coordinator-E, #84 7438517319)
+
+- **Specs.** `v3rpc.NewWatchServer.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/NewWatchServer.lean`) and
+  `v3rpc.Server.spec` (`Spec/.../v3rpc/Server.lean`), both proved; and the defs predicates they and their producers read,
+  `v3rpc.kvGetOk` (`InvKV.lean`) and `v3rpc.srvIdsOk` (`InvWatch.lean`). SpecPlan: `EtcdServer.MemberID.spec` already returns
+  the member's id (`srvFields s γ id ⊢ … RET #(W64 id)`), as does the main tree's `EtcdServer.MemberID.spec`
+  (`srvMemberIDAddr s ↦□ id ⊢ … RET #id`). SpecPlan's `NewWatchServer.spec`/`Server.spec` keep the ids inside the abstract
+  `watchServerAt p γ`/`watchMemberAt s γ` (over the cluster `γ`, whose member is `s`), so they carry them by construction;
+  the change converges toward that.
+- **Defect.** The posts drop the member id the Go code returns. `kvGetOk`'s and `srvIdsOk`'s `MemberID()` triple ends
+  `{{ id; True }}` (any id), `NewWatchServer.spec`'s post is `∃ p lg cid mid, isWatchServer p ⟨…, cid, mid, …⟩` with `mid` free,
+  and `Server.spec`'s post ties the watch server `R` to the configuration `C` in `s`, `E`, `wsl` and `tag` but not `mid`.
+- **Evidence.** v3rpc's `watch.go` (`NewWatchServer`) writes `memberID: int64(s.MemberID())`, and every watch response's header
+  carries it (`newResponseHeader`). `Serve_dist.servesOff.law`'s Watch entry must prove `watchSrvAtV`'s `R.mid = mid` (the
+  view's member, whose `srvPeerCtl` holds `srvMemberIDAddr s ↦□ mid`; `grpcCfgOk` holds `srvMemberIDAddr s ↦□ C.mid`), which
+  nothing gives today.
+- **Change (before → after); strengthening only.**
+  - `kvGetOk s A`, `srvIdsOk s`: `{{ True }} MemberID() {{ (id : w64), RET #id; True }}` →
+    `{{ True }} MemberID() {{ (id : w64), RET #id; srvMemberIDAddr s ↦□ id }}`.
+  - `NewWatchServer.spec`'s post: `∃ p lg cid mid, ⌜ws = …⌝ ∗ isWatchServer p ⟨s, E, wsl, tag, cid, mid, lg, …⟩` →
+    the same `∗ srvMemberIDAddr s ↦□ mid`.
+  - `Server.spec`'s post: `⌜R.s = s ∧ R.E = C.E ∧ R.wsl = C.wsl ∧ R.tag = C.tag⌝` →
+    `⌜R.s = s ∧ R.E = C.E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧ R.mid = C.mid⌝`.
+  Producers re-proved from `EtcdServer.MemberID.spec` (`kvGetOk_of_serverM` already takes it). Pre-conditions unchanged, so
+  no caller of the two specs needs more.
+- **Decision.** OK: coordinator-E, #84 7438517319, 2026-12-05 (asked in 7438488373; strengthening only, dbc8f49a8e).
+
+## 2026-12-05 — `etcd_dist.Serve_dist.spec`'s auth-on claim strengthened by AO3: `etcdSvc`'s auth-on arm is `etcdSvcOn` (#84 part 2 AO3, branch `p2-AO3/2026-12-05`; OK: coordinator-E, #84 7443027214)
+
+- **Spec.** `etcd_dist.Serve_dist.spec` (`Spec/.../examples/etcd/dist/ServeDist.lean`, an axiom); its text is unchanged, its
+  meaning changes through the table it serves, `etcdSvc Γ mid` (`Proof/.../dist/S2Interim.lean`).
+- **Defect.** At an auth-on view the table was `etcdSvcRest`'s (no law), so `Serve_dist`'s auth-on claim said nothing a
+  client could use, and the auth-on client axioms (`*On_dist`, `Auth_*_dist`, `Watch*_dist`) could never be derived.
+- **Evidence.** AO2's `_M` lemmas (`notes/p2-AO.md`) prove each auth-on entry's server side from the member's specs plus named
+  member facts; the axiom review `notes/axiom-review/p2-AO3.md` found the claim true of etcd modulo those facts. Its first
+  form (`df11a127bb`, `Authenticate` defined) was refuted and replaced by interim (b), re-reviewed sound (§5).
+- **Change (before → after); strengthening.** `etcdSvc`'s auth-on arm `etcdSvcRest Γ mid name` → `etcdSvcOn Γ mid name`: 14
+  defined entries (KV `Put`/`Range`/`DeleteRange`/`Txn`, Lease `LeaseGrant`/`LeaseRevoke`/`LeaseLeases`, `Watch`, Auth
+  `UserAdd`/`UserGrantRole`/`RoleAdd`/`RoleGrantPermission`/`AuthEnable`), `LeaseTimeToLive` and `Authenticate` still
+  `etcdSvcRest`'s. The claim is added (reviewed true) and retires with its hypotheses: R1 (`memberWV`'s `R1At`, the N3 lead
+  #84 7439464209), `Serve_dist.kvWriteC2.law` and `Serve_dist.leaseWriteC2.law` (C2: the N3 lead's apply-state invariant and
+  `writeGrantG`), and `authFloorV_M.law` (proved, `authFloorV_M_law_holds`).
+- **Decision.** OK: coordinator-E, #84 7443027214, 2026-12-05 (AO3 interim).
 ## 2026-12-05 — mvcc's `mvccImage_commit.law`: the image of the batch lock's data at an `Unlock`, with `mvccRegd`, `mvccStLb` and `mvccStLb_state.law` (assignment (1), coordinator-E #50 7436522641; decided, etcd-grove-03 #50 7436683203, consumer 94365971 #50 7436706156)
 
 - **Spec.** New laws of mvcc's API (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`), the consumer's
@@ -18033,6 +18263,58 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (persistent): excluding a freezer's loan of the registration (`regLent`) needs the writer's invariant (its frozen
   and restoring states hold the whole share token, which `mvccBackend γ q` excludes; its free state's frozen flag
   down excludes the loan), which `mvccBackend` does not carry.
+## 2026-12-05 — `proto.UnmarshalUser.spec` takes the roles' UTF-8 (#89 i89-unmuser; decided, coordinator-E #89 7443786555)
+
+- **Spec.** `proto.UnmarshalUser.spec` (`Spec/google_golang_org/protobuf/proto/UnmarshalUser.lean`), the trust-boundary
+  axiom `proto.UnmarshalUser.wp_proof` (`Proof/google_golang_org/protobuf/proto/UnmarshalUser.lean`). SpecPlan: the
+  general `proto.Unmarshal` (`SpecPlan/Spec/google_golang_org/protobuf/proto/Unmarshal.lean`) decodes by a schema
+  function and is not affected. cc the #37 protobuf trust-boundary lead: the vocabulary of the `proto.*` specs stays
+  theirs; this change only adds a premise of existing vocabulary (`utf8Valid`).
+- **Defect.** For every record `x`, `b ↦*{dq} auth.userEncode x` gave `RET nil` and `auth.ownUserX p x`. False for a
+  record with a role that is not valid UTF-8: `authpb.User.roles` is a proto3 `repeated string` (`api/v3/authpb/
+  auth.proto:14`), which protobuf-go v1.36.12 validates on decode, so no bytes decode to such a record and `Unmarshal`
+  returns an error. Unreachable today: nothing produces `userEncode x` for such an `x` (`proto.MarshalUser.spec`
+  requires `∀ r ∈ x.roles, utf8Valid r`, its only producer). Found by the 1c-A axiom review
+  (`notes/axiom-review/newauthstore-1c-a.md`).
+- **Evidence.** protobuf-go v1.36.12 `internal/impl/codec_gen.go:5263-5272` (`consumeStringSliceValidateUTF8`: `if
+  !utf8.Valid(v) { return out, errInvalidUTF8{} }`, the coder `codec_tables.go:106` picks for a proto3 `[]string`);
+  Go test `examples/axiomcx/unmarshaluser/` (`TestInvalidUTF8RoleRefused`: wire bytes with a role `"\xff"`, `"ok\x80"`
+  or `"\xc3"` give "string field contains invalid UTF-8"; `TestValidRoleDecodes`: the same bytes with a valid role
+  decode to the record, and are `proto.Marshal`'s).
+- **Change.** The spec gains `(∀ r ∈ x.roles, utf8Valid r) →` after its binders, exactly as `proto.MarshalUser.spec`;
+  nothing else. Its callers (`schema.unsafeGetUser`, `schema.unsafeGetAllUsers`) take `x = dU n` under
+  `schema.usersDec m dU`, which gains the conjunct per entry (`∀ r ∈ (dU n).roles, utf8Valid r`); so do the
+  vocabulary definitions that give it, `schema.usersAt` (per entry) and `schema.authBucketsAre` (per user record);
+  their writers supply it (`usersAt_put` from `UnsafePutUser`'s UTF-8 premise, which the caller of `MarshalUser`
+  already holds; empty buckets vacuously). `schema.usersWf_dec` (unused) is deleted: `usersWf` does not carry it.
+- **Other `proto.Unmarshal*` specs checked, no gap.** The byte-indexed ones (`UnmarshalIRR`, `UnmarshalConfChange`,
+  `UnmarshalConfChangeV2` (and `…Empty`), `UnmarshalPb`, `UnmarshalPbReuse`, `UnmarshalWalRecord`,
+  `UnmarshalWalRecordE`, `modelUnmarshalLease`, `modelUnmarshalRecord`) compute defined decoders on any bytes, with an
+  error branch (for the IRR, `irrDecodeC_valid` gives `irrStrOk` of a successful decode); the record-indexed
+  `proto.Unmarshal` (`mvccpb.KeyValue`: `bytes` and `int64` fields only, `mvccpb/kv.proto`), `UnmarshalLease`
+  (`leasepb.Lease`: three `int64`, `server/lease/leasepb/lease.proto`) and `UnmarshalRole` (`authpb.Role` and
+  `Permission`: `bytes`, the enum and a repeated message, `authpb/auth.proto:25-36`) have no proto3 `string` field,
+  so no UTF-8 check on decode.
+- **Decision.** OK: coordinator-E, #89 7443786555, 2026-12-05.
+- **Amendment (2026-12-05, H1 of the re-review `notes/axiom-review/unmarshaluser-utf8.md`).** **Defect.** `auth.UserRec`
+  admitted `noPassword = true` with `optsUF = none`, a record no Go `authpb.User` is (`NoPassword` is a field of
+  `UserAddOptions`, `api/v3/authpb/auth.proto:6-15`: `User.options`, `UserAddOptions.no_password`; `GetNoPassword()` of
+  a `User` with nil `Options` is false, `TestNoPasswordWithoutOptions`). `ownUser`/`ownUserX` of it are unsatisfiable
+  (`userOptsIs o true none` is false), so `proto.MarshalUser.spec` held there vacuously and `proto.UnmarshalUser.spec`
+  only by reading the opaque `userEncode x` as a string no slice holds. **Change.** Route (b) of the decision: the
+  record carries it, a new field `UserRec.npOk : noPassword = true → optsUF ≠ none`
+  (`Proof/go_etcd_io/etcd/server/v3/auth/Buckets.lean`), so every `UserRec` is a Go message's record and no spec gains
+  a premise. Its constructions: the `Inhabited` instance (`noPassword = false`), `UserAdd`'s three proofs
+  (`authStore__UserAdd{,_sure,_tieSure}`: a no-password user's `Options` is the request's non-nil message, whose
+  `userOptsIs` gives `ou = some u`), `UserChangePassword`'s four (carry `ur.npOk`); record updates
+  (`{ ur with roles := … }`) keep it (`UserRevokeRole`'s `putUserRec_same` side goal now states its sides, as a `rw`
+  under the literal no longer type-checks). Statements whose meaning narrows (only by excluding those records): every one
+  quantifying over a `UserRec` (`proto.MarshalUser.spec`, `proto.UnmarshalUser.spec`, the schema specs), and the
+  existential `∃ ur : auth.UserRec, v = auth.userEncode ur ∧ …` of `etcdserver.authRecsOk`, which
+  `auth.NewAuthStore.wp_proof` takes and gives back (`srvRestRW`): its post now says the stored user values are
+  encodings of records with a message, true of etcd (every stored value is `proto.Marshal` of an `authpb.User`).
+  **Decision.** OK: coordinator-E, #89 7444500563, 2026-12-05 ("a premise on the spec or `UserRec`'s invariant,
+  whichever reads cleaner").
 
 ## 2026-12-05 — the cluster's members keep their boot peer URLs (`rcUrlsIs`), `RaftCluster.Member`/`waitLeader` say so, and `peerAddrsOk` (T4 of `notes/ttlhttp-plan.md`; decided, coordinator-E #89 7438601593)
 
@@ -18484,6 +18766,37 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `fileAtCrashFS_mono`). Nothing else broke (`snapDir_takeQ` takes only the saved arm; `ReleaseSnapDBs`, an axiom,
   only removes). Part of the approved trusted diff, through `SaveDBFrom`'s unfolding; reviewed separately.
 
+## 2026-12-05 — the auth-off member's TLS fallback off: `memberUpL`/`memberUpLK` (and `memberBuiltL`/`memberBuiltLK`) gain `srvCfgFieldAddr s "ClientCertAuthEnabled" ↦□ false`; `Serve_dist.kvNR.law` gains it and `srvInterceptorNR iu`; `Serve_dist.servesOff.law` and `wp_proofOff` gain the named law `Serve_dist.unaryNR.law` (#84 part 2 / (ii) lead's 7442943734; OK: coordinator-E, #84 7442947622)
+
+- **Specs.** Defs-level predicates the dist specs are written in: `etcdstart.memberUpL`, `memberUpLK`
+  (`dist/MemberLessor.lean`), `memberBuiltL` (same file), `memberBuiltLK` (`dist/server/MemberBuiltK.lean`). They appear in
+  the preconditions of the axioms `Serve_dist`, `ServeK`, `ServeDistR` (and `Serve_dist.specCanon`'s `memberUpLK` row, text
+  unchanged) and in the posts of proved specs (`StartMemberDist`, `etcdstart.newServer`/`newServerMode`, `Start`'s
+  wrappers). The laws `Serve_dist.kvNR.law`, `Serve_dist.servesOff.law` (`dist/ServeOffLaws.lean`) are hypotheses of the
+  unlinked `Serve_dist.wp_proofOff`, not axioms.
+- **Defect.** (ii)'s no-refusal proof of the KV entries (`kvNR.law`, `notes/p2-serve-nr-interface.md`) needs, at the
+  member: no TLS identity (the auth check's TLS fallback, `ClientCertAuthEnabled`, off: `srvTLSId_false`), and etcd's unary
+  interceptor's own errors carrying no refusal's description (`srvInterceptorNR`, #84 7442885421: the learner branch dead
+  under the static cluster, the other own errors `rpctypes` variables). `memberUpL` holds neither: `isServerReq`'s
+  `srvReqFieldsAt` has the field at an unknown value, and `grpcUpMAt` has `srvInterceptorOk iu` only.
+- **Evidence.** Every auth-off member program's configuration leaves `ClientCertAuthEnabled` false (`memberCfg`, the
+  deployments' configs; `NewServer*_dist`'s posts give `srvCfgFieldAddr srv "ClientCertAuthEnabled" ↦□
+  cfg.ClientCertAuthEnabled'`). `newUnaryInterceptor`'s own errors: (ii) lead's S9 statement, #84 7442885421.
+- **Change (before → after); the axioms' preconditions strengthen (they weaken), the proved posts strengthen.**
+  - `memberUpL`, `memberUpLK`, `memberBuiltL`, `memberBuiltLK`: `… ∗ srvLeaseRd s E m ∗ …` → the same `∗
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false`.
+  - `Serve_dist.kvNR.law`'s premise: `… ∗ srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗ …` → `… ∗
+    srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
+    srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗ …`.
+  - New named law `Serve_dist.unaryNR.law` (an auth-off member's `isServerReq s E ρ` and `v3rpc.isUnaryIc iu s` give
+    `srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk`), a hypothesis of `servesOff.law` and `wp_proofOff`;
+    `servesOff.law`'s premise gains `srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false`. Discharged by
+    `newUnaryInterceptor.spec`'s post once the (ii) lead's S9 lands (#84 7442943734).
+  - `srvInterceptorNR` is a copy of #84 7442885421's statement in the temporary defs module
+    `dist/SrvInterceptorNRTmp.lean`, replaced by `InvGrpcBase`'s when (ii) lands.
+  Builders discharge the new conjunct from their `NewServer*_dist` post and their program's configuration (`false`).
+- **Decision.** OK: coordinator-E, #84 7442947622 (the `memberUpL` TLS fact), 2026-12-05; the `kvNR.law` premise per the (ii)
+  lead's 7442943734 and the coordinator's B brief.
 ## 2026-12-05 — `ProtoMsg.wireLen`'s and `StreamMsg.wireLen`'s docstrings: the size bound's real scope (F10 sweep; decided: coordinator-E #81 7444218492)
 
 - **Spec.** Trusted text, docstrings only: `ProtoMsg.wireLen` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and
@@ -18512,3 +18825,38 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Applied (coordinator-E #81 7444218492: items 1–3 together on `f10-wirelen/2026-12-05`); `notes/audit.md`
   row `grpc.ClientConn.Invoke` (the size) gains "false again"; regression for S6's review:
   `TestTxnSizeAmplifiedByUnknownFields`.
+## 2026-12-05 — F9: the old trusted `LeaseTimeToLiveResponse` model (`leaseTTLRespMsg`, `send` = `recv`) holds the `Keys` elements and their bytes read-only (#81 lead 11, helper s11f9; decided, coordinator-E #81 7443754981 item 1 (a), fix-first)
+
+- **Spec.** `leaseTTLRespMsg` (`Proof/go_etcd_io/etcd/client/v3/InvLeaseRead.lean`), the `send` and the `recv` of the
+  trusted reply model `pbLeaseTimeToLiveResponse`, registered by the axiom `pbLeaseTimeToLiveResponseT_reg`
+  (`PerTypeLease.lean`); through it, the generic transport axioms that consume the registry (`grpc.Server.Serve.wp_proof`'s
+  handler post `Rep.send resp m'`, `grpcInvokerOk`'s attempt `Rep.recv out m' ∗ Rep.recvOwn out m'`) and the specs
+  whose answer is `leaseTTLCallOut` (`leaseClient.LeaseTimeToLive`, `retryLeaseClient.LeaseTimeToLive`,
+  `lessor.TimeToLive`, all proved).
+- **Defect (FALSE, F9 of the non-author review `grpc/s11l/REVIEW.md`).** As a `send`, `leaseTTLRespMsg` holds the
+  reply's `Keys` cell (`Keys ↦□ ks`) but neither the elements of `ks` (each a `[]byte` slice header) nor their bytes.
+  A handler can therefore return the reply with a provable `send` while it keeps writing `ks`'s elements, which grpc
+  reads when it marshals the reply: the success post of `Serve.wp_proof` is then provable for a program that crashes.
+- **Evidence.** Go: `s11l/leasetest/lease_test.go`, `TestTTLKeysElementRace`: a `LeaseTimeToLive` handler returns
+  `{Header, ID: 7, Keys: kbs}` and keeps alternating `kbs[0] = nil` / `kbs[0] = big` in a goroutine; grpc's marshal
+  faults in protobuf's `appendBytesSlice` (`fatal error: fault`, SIGSEGV) 5/5 runs (`norace{1..5}.out`), a data race
+  under `-race` (`race.out`); reachable by translated code (a handler's goroutine writing a slice it owns). Not
+  reachable by etcd's own handler (its `Keys` are fresh per call and never written after), so no etcd bug: a false
+  trusted model. Step 0 scan (E #84 7441792289 (2), `s11f9/SCAN.md`): no proof ties the received `ks` to
+  `leaseTTLRespTree`'s nil leaf, nor any `ProtoMsg` law `recv`'s contents to `tree` (imprecise, not unsound there).
+- **Change (before → after).** Before:
+  `⌜l ≠ null⌝ ∗ ∃ (h : Loc) (ks : GoSlice), Header ↦□ h ∗ hdrFull h m.hdr ∗ ID ↦□ m.id ∗ TTL ↦□ m.ttl ∗
+  GrantedTTL ↦□ m.grantedTtl ∗ Keys ↦□ ks`. After: the same, with `∃ (h : Loc) (ks : GoSlice) (ss : List GoSlice)
+  (kb : List (List w8))` and, after `Keys ↦□ ks`, `∗ ks ↦*□ ss ∗ [∗list] s;k ∈ ss;kb, s ↦*□ k` (the shape of the
+  restated instance's `leaseTTLRespSubs`/`keysFz`). The model `M` is unchanged (no keys: that is (b), the instance-backed
+  restatement, #84 (1)). True of a decoded reply (protobuf allocates the outer slice and each element fresh, and the
+  receiver writes neither). Directions: as `send` (handler post, a premise of `Serve.wp_proof` on the handler) it is
+  stronger, so the axiom claims less; as `recv` (`grpcInvokerOk`'s post, `leaseTTLCallOut`'s) it is stronger, so the
+  transport claims more: the received outer slice and each key's bytes read-only (true: fresh, and the server's copy
+  is never written by etcd's handler after it returns, nor by grpc after decoding). Producers re-proved: the handler
+  proofs (`LeaseReadServed`, `LeaseGrantServed`: `leaseTTLOut` already gives `w.Keys' ↦* kbs ∗ [∗list] kb;k, kb ↦* k`,
+  now persisted), `pbLeaseTimeToLiveResponseT_repSat` (the store's `Keys` nil: `slice.nil ↦*□ []`),
+  `leaseTTLRespMsgU_msg` (the restated `roC`'s `ks ↦*□ ss ∗ keysFz ss c.keys`).
+- **Decision.** coordinator-E #81 7443754981 item 1 (a): fix now, ahead of D-W; ledger first, reach gate, a short fresh
+  `axiom` review with the torn-marshal program as regression (it must be unprovable: the handler cannot keep a write
+  permission to `kbs[0]` after giving `ks ↦*□ ss`). Subsumed later by (b).
