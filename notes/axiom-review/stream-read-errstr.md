@@ -49,6 +49,8 @@ returned: review `http-stream-close.md`, Q3). The exact reader is inside `snap.N
 of a word-sized `int64` see only some value that was written (no tearing on 64-bit targets), so the comparison
 gives one of the two results and `closeErr` holds under the race too. The axiom is not falsified. If the exact reader
 is ever translated, its proof cannot rely on this, since a racy non-atomic access is undefined in Perennial; it
-would need `Close` serialized after the last `Read`. Noted for coordinator-E, not an `issues/` entry: a benign race.
+would need `Close` serialized after the last `Read`. etcd's snapshot sender reaches it (the peer stopped mid-send,
+or the receiver answering early, while net/http's writeLoop still reads the body): `issues/etcd-rafthttp-snapshot-
+close-races-body-read.md` (coordinator-E #89 7444353840 asked for the entry), `blocks-proof: no`.
 
 **Verdict:** true of Go for every writer error the premise admits.
