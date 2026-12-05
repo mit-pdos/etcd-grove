@@ -179,6 +179,10 @@ is what names that environment assumption precisely, in place of the opaque.
   The axiom is removed and `Link` regenerated. One to two sessions.
 - **T6, retire `leasePeersOk`** (gap 5): the premise dropped from every statement, the TCB baseline and
   collections (`server`, `v3rpc`, `etcd-dist`, `k8s-dist`), PremiseWitness and the Go test. One session.
+  (#89 7439512974, 2026-12-05) With it go #84 part 2's interim axioms `etcd_putget_dist.leasePeersOk_holds`
+  and `etcd_putgetk_dist.leasePeersOk_holds` and `EtcdEnv.leasePeers`; their Go tests
+  (`examples/etcd/dist/{putget,putgetk}/leasepeers_test.go`: refused, or a 404 on every member pair) are
+  where proving the deployments' case starts.
 
 Net trust:
 - removed: one axiom (`leaseTimeToLive.wp_proof`) and one opaque (`leasePeersOk`);

@@ -7,6 +7,7 @@ axiom until 2026-11-21 (S4, 2026-11-18).
 module
 
 public import Spec.io.CopyN
+public import Proof.io.LimitedReader
 
 @[expose] public section
 
@@ -189,18 +190,7 @@ theorem io.wp_limReader_Read (l sr : Loc) (r : GoInterfaceOk) (off n W : w64) (P
     obtain ⟨h1, h2, h3, h4⟩ := Hk
     exact ⟨h1, h2, by omega, h3, h4⟩
 
-/-- `LimitReader(src, n)`: a fresh `*LimitedReader`. -/
-theorem io.wp_LimitReader (src : GoInterface) (n : w64) :
-    {{ (True : IProp GF) }}
-      (App (App (Val (@! _root_.Perennial.io.LimitReader)) (Val #src)) (Val #n))
-    {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty)
-        #l); l ↦ ({ R' := src, N' := n } : _root_.Perennial.io.LimitedReader) }} := by
-  wp_start
-  wp_auto
-  wp_alloc l as Hl
-  wp_auto
-  iapply HΦ
-  iexact Hl
+-- (`io.wp_LimitReader`: in `Proof/io/LimitedReader.lean` since 2026-12-05)
 
 /-- A call of `Write`, with `writerOk` kept folded in the caller's context. -/
 theorem io.wp_writer_Write (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF) (p : GoSlice)

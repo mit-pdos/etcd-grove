@@ -622,10 +622,14 @@ instance hdrValOk_dec (v : GoString) : Decidable (hdrValOk v) := by
 headers Go's HTTP/2 server drops (`Keep-Alive`, `Proxy-Connection`, `Upgrade`), and (second
 review, 2026-11-14) `Pragma`: of `Pragma: no-cache`, Go's client adds `Cache-Control: no-cache`
 on reading the response (`fixPragmaCacheControl`, `response.go:201,218`;
-`examples/premisefix/httppragma`). -/
+`examples/premisefix/httppragma`); and (http-respread-eof, 2026-12-05) the framing keys `Content-Length`
+and `Transfer-Encoding`: a declared `Content-Length` makes a later `Write` fail at `n = 0` after committing
+`200` (`ErrContentLength`), and `Transfer-Encoding: identity` makes the body close-delimited, so a panic
+after a partial flush ends it with `io.EOF` at a state no `Write` asked `resp` of (`respRead_spec`'s EOF
+clause; `examples/axiomcx/respreadeof`, `notes/axiom-review/http-respread-eof.md`). -/
 def respNoKeys : List GoString :=
   [go!"Content-Encoding", go!"Trailer", go!"Keep-Alive", go!"Proxy-Connection", go!"Upgrade",
-    go!"Pragma"]
+    go!"Pragma", go!"Content-Length", go!"Transfer-Encoding"]
 
 /-- **Response headers a handler may commit** (http-boundary-fix, independent review, 2026-11-14):
 each key non-empty, of token bytes (Go's server drops a header of another key,
@@ -1379,15 +1383,21 @@ def ReadFull_stream_spec : Prop :=
 `io.Reader`'s contract (`0 ≤ n ≤ len(p)`, `sint.Z n = ys.length ≤ xs.length`), an error whose `Error()`
 returns (`errStrOk`, net/http's, `io`'s or the transport's) and a pointer if its type is one
 (`io.ptrTyped`: Go's typing, what `err == io.EOF` needs to step), and **a read that returns `io.EOF`
-has delivered the whole body** (for any method but `HEAD`): `□ resp R γk st (r ++ ys)`. Go's client
-returns `io.EOF` only at the message body's end (RFC 9112 §6: at the `Content-Length`th byte, after a
-chunked body's last chunk, or for HTTP/2 at the stream's end), `ErrUnexpectedEOF` or a stream error on
-a truncated one; and what the handler's writes had reported written then is the writer's last state,
-of which every `Write` asked `resp` (`respWrite_spec`, `respWriteHeader_spec` at `[]`), committed even
-if the handler then panics (`handlerDone`'s first arm: a flushed `Content-Length` body is delivered
-whole). `HEAD`: Go's server drops the body its `Write`s report written. Go check:
-`examples/axiomcx/readallresp`'s `TestReadAllEOFWhole` (every case of its matrix on HTTP/1, etcd's
-timeout transport and HTTP/2, and three commit-then-panic cases). -/
+has delivered the whole body** (for any method but `HEAD` and `CONNECT`): `□ resp R γk st (r ++ ys)`.
+Go's client returns `io.EOF` only at the message body's end (RFC 9112 §6: at the `Content-Length`th byte,
+after a chunked body's last chunk, or for HTTP/2 at the stream's end), `ErrUnexpectedEOF` or a stream
+error on a truncated one. A body of `Serve_spec`'s server (HTTP/1.1) is chunked or has the server's own
+`Content-Length`, as the handler sets neither framing key (`respNoKeys`), so `io.EOF` comes only after
+`finishRequest`, at the writer's final state, after the handler returned normally; that state is one
+`resp` was asked of (`respWrite_spec`, `respWriteHeader_spec` at `[]`, `Error_spec`), since a failed
+`Write` returns `n = 0` and leaves the writer's previous, asked state, or follows a connection failure
+that ends the body without `io.EOF`. `HEAD`: Go's server drops the body its `Write`s report written;
+`CONNECT` (no spec builds one): a 2xx answer is an unframed tunnel. (http-respread-eof, 2026-12-05) The
+review found the clause false while a handler could set `Content-Length` or `Transfer-Encoding` or call
+`Error` with 204 or 304, now excluded (`respNoKeys`, `Error_spec`): `notes/axiom-review/http-respread-eof.md`.
+Go checks: `examples/axiomcx/readallresp`'s `TestReadAllEOFWhole` (every case of its matrix on HTTP/1,
+etcd's timeout transport and HTTP/2, and three commit-then-panic cases) and
+`examples/axiomcx/respreadeof`'s `TestEOFAsked`, `TestSrvAnswerEOF` and `TestReadErrTypes`. -/
 def respRead_spec (H : HttpNet GF) : Prop :=
   ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (γk : GName) (st : w64) (r : List w8)
     (p : GoSlice) (xs : List w8) (eof : GoInterface),
@@ -1399,7 +1409,8 @@ def respRead_spec (H : HttpNet GF) : Prop :=
           (□ ∃ w, ⌜r ++ ys <+: w⌝ ∗ (H.proto R.host).resp R γk st w) ∗
           p ↦* (ys ++ xs.drop ys.length) ∗ respReader H rd R γk st (r ++ ys) ∗
           errStrOk err ∗ ⌜io.ptrTyped err⌝ ∗
-          (⌜err = eof ∧ R.meth ≠ go!"HEAD"⌝ → □ (H.proto R.host).resp R γk st (r ++ ys)) }}
+          (⌜err = eof ∧ R.meth ≠ go!"HEAD" ∧ R.meth ≠ go!"CONNECT"⌝ →
+            □ (H.proto R.host).resp R γk st (r ++ ys)) }}
 
 /-- `ResponseWriter.Write(b)`: needs the protocol of what has then been written; writes the first
 `n` bytes, all of them unless it fails (`io.Writer`'s contract: an error if `n < len(b)`; 2026-10-23,
@@ -1562,11 +1573,15 @@ def Flush_spec (H : HttpNet GF) : Prop :=
       {{ RET #(); respWriter H wr a R γk st w }}
 
 /-- `http.Error(w, msg, code)` before any write: the status `code`, the body `msg` and a newline.
-(Stage 4e) A final status, as `WriteHeader`'s (`respWriteHeader_spec`), which it calls. -/
+(Stage 4e) A final status, as `WriteHeader`'s (`respWriteHeader_spec`), which it calls.
+(http-respread-eof, 2026-12-05) Not 204 or 304: Go's `Error` writes the message with `fmt.Fprintln`,
+whose `Write` returns `0, ErrBodyNotAllowed` there, and the client reads an empty body and `io.EOF`
+at a state `resp` was not asked of (`examples/axiomcx/respreadeof`). -/
 def Error_spec (H : HttpNet GF) : Prop :=
   ∀ (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName) (msg : GoString) (code : w64),
     ⊢ {{ respWriter H wr a R γk none [] ∗ □ (H.proto a).resp R γk code (msg ++ [W8 10]) ∗
-          ⌜200 ≤ sint.Z code ∧ sint.Z code ≤ 999⌝ ∗ hdrsReady H wr a R none }}
+          ⌜200 ≤ sint.Z code ∧ sint.Z code ≤ 999 ∧ sint.Z code ≠ 204 ∧ sint.Z code ≠ 304⌝ ∗
+          hdrsReady H wr a R none }}
         (App (App (App (Val (@! _root_.Perennial.net.http.Error)) (Val #wr)) (Val #msg))
           (Val #code))
       {{ RET #(); respWriter H wr a R γk (some code) (msg ++ [W8 10]) }}

@@ -17734,5 +17734,5 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Reach.**
   - Axioms whose statements mention `namesOnlyReq`/`namesOnlyOk`/`raftProto`'s `req`: listed at landing (`etc/tcb-report.py`).
   - `NewServer_dist`'s and the start laws' `httpProtoAtG … (raftProto …)` now carry the new `req` clause, which constrains what may be sent to a peer's `/leases/internal`: a narrowing of what a client may assume it can send.
-- **Decision.** Pending: coordinator-E.
+- **Decision.** OK, all four texts including the path exclusion: coordinator-E, #89 7439345772, 2026-12-05. To list at landing, with polarity: the axioms that mention `namesOnlyReq`, `namesOnlyOk` or `raftProto`.
 

@@ -61,36 +61,40 @@ request `doReq`. Go (go1.27.3 `client.go:603-767`, `176-310`): no `Timeout`, so 
 `RequestURI`, a header map: `NewRequest`'s), calls `rt.RoundTrip` once, and wraps an error in a
 `*url.Error` (with `Unwrap`); a `3xx` is returned as it is (with no `Location` before `CheckRedirect`,
 else `CheckRedirect` answers `ErrUseLastResponse`, compared with `==`; an unparsable `Location` is a
-`*url.Error`). Two forms:
+`*url.Error`). Both forms take a fixed body (`.fixed bs`: both senders' `bytes.NewReader`): a streamed
+body's reader errors come back as `Do`'s error, and its `Close` runs on the transport's goroutine
+(the review, `notes/axiom-review/leasehttp-clientdo.md`, F1, F2). Two forms:
 - **at a protocol** (`TimeToLiveHTTP` at a peer address): `roundTripperOk H rt`, the host's protocol
   `httpProtoAt`, its `req` of `R`, the body's `reqSendOk` and the ticket, as `RoundTrip` asks; the
   response is `H`'s at `R`. Beyond `RoundTrip`'s contract, the request's context is `doReq`'s, not
   `reqCtxBg`: the transport's `WithCancelCause(req.Context())` and its reads of `httptrace`'s and
-  `nettrace`'s keys are safe on it (`RenewHTTP.spec`'s docstring), and a cancelled or expired call
-  returns a `*url.Error` of the context's cause (`ctxCauseOk`: a context error or etcd's no-leader
-  error), never a response;
-- **names-only** (`RenewHTTP`, any URL): a request every registered protocol admits (`namesOnlyReq`, a
-  fixed body: `Proto.namesOnlyOk`), no fact of the host; the response is that of the protocol the host's
-  server keeps, of some network `H'` (what `respRead_spec`, stated for every network, reads). -/
+  `nettrace`'s keys are safe on it (`RenewHTTP.spec`'s docstring), and a call cancelled or expired
+  before the response's headers arrive returns a `*url.Error` of the context's cause (`ctxCauseOk`: a
+  context error or etcd's no-leader error);
+- **names-only** (`RenewHTTP`): a request every registered protocol admits (`namesOnlyReq`, a fixed body:
+  `Proto.namesOnlyOk`), at an HTTP address of any protocol `P` (`httpProtoAt R.host P`: without it the
+  request could reach an address whose program is not an HTTP server, the review's F3); the response is
+  that of the protocol the host's server keeps, of some network `H'` (what `respRead_spec`, stated for
+  every network, reads). -/
 def leasehttp.ClientDo.spec : Prop :=
   (∀ (H : http.HttpNet GF) (c : Loc) (rt : GoInterface) (ti : GoInterfaceOk) (cr : GoFunc)
-      (r : Loc) (R : http.HReq) (γk : GName) (K : http.Body) (ctx : GoInterfaceOk)
+      (r : Loc) (R : http.HReq) (γk : GName) (bs : List w8) (ctx : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)),
     rt = GoInterface.ok ti → ti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty →
     ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ http.clientAt c rt (W64 0) cr ∗
-          http.redirLastOk cr ∗ http.roundTripperOk H rt ∗ leasehttp.doReq r R K ctx cd ∗
-          http.reqSendOk H R γk K ∗ http.reqTicket γk ∗
+          http.redirLastOk cr ∗ http.roundTripperOk H rt ∗ leasehttp.doReq r R (.fixed bs) ctx cd ∗
+          http.reqSendOk H R γk (.fixed bs) ∗ http.reqTicket γk ∗
           http.httpProtoAt R.host (H.proto R.host) ∗ □ (H.proto R.host).req R γk }}
         (App (Val (c @!! go.GoType.PointerType _root_.Perennial.net.http.Client.ty @!! go!"Do"))
           (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
           leasehttp.doResp H R γk resp err }}) ∧
   (∀ (c : Loc) (rt : GoInterface) (t : Loc) (cr : GoFunc) (r : Loc) (R : http.HReq) (bs : List w8)
-      (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
+      (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (P : http.Proto GF),
     rt = GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩ →
     http.namesOnlyReq R →
     ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ http.clientAt c rt (W64 0) cr ∗
-          http.redirLastOk cr ∗ leasehttp.doReq r R (.fixed bs) ctx cd }}
+          http.redirLastOk cr ∗ leasehttp.doReq r R (.fixed bs) ctx cd ∗ http.httpProtoAt R.host P }}
         (App (Val (c @!! go.GoType.PointerType _root_.Perennial.net.http.Client.ty @!! go!"Do"))
           (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
