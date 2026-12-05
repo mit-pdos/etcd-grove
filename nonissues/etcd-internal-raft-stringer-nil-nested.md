@@ -61,7 +61,8 @@ unknown field wire type: 6`); the controls `TestUnmarshalRejects` and `TestSizeM
 ## Proof
 
 no: the warnings' trust-boundary specs (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean`)
-take the request decoded and read-only (`∃ rq, apply.internalRaftRequestIs p rq`), which `dispatch` holds of its
-request (`irrWrapperIs`); until 2026-12-05 they asked only `p ≠ null`, which made both false
-(`notes/axiom-review/warn-fix-review.md`, `notes/axiom-review/warn-request-size-frame.md`, F5). The view says nothing
-of the unknown fields, so both are still false through them (F7, open: `warn-request-size-frame.md`).
+take the request decoded and read-only (`∃ rq, apply.internalRaftRequestIs p rq ∗ apply.irrUfIs p rq`: its decoded view,
+and every level's unknown fields read-only at the decoded content's bytes, which parse as protowire fields), which
+`dispatch` holds of its request (`irrWrapperIs`, filled from the decoder by `pbutil.MustUnmarshalMessage.specIRR`); until
+2026-12-05 they asked only `p ≠ null`, which made both false (F5), and then said nothing of the unknown fields (F7)
+(`notes/axiom-review/warn-fix-review.md`, `notes/axiom-review/warn-request-size-frame.md`).

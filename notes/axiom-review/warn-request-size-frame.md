@@ -179,7 +179,7 @@ in the view, as R-W did for the replies), and then the two functions proved over
 `WarnOfExpensiveReadOnly{Range,Txn}Request` (the spec would take `txn.stringerOk req` like those): the two axioms
 retire.
 
-## F7: the request's unknown fields (found by s10c's final-text check, `warn-fix-review.md`; **false, open**)
+## F7: the request's unknown fields (found by s10c's final-text check, `warn-fix-review.md`; **false; fixed 2026-12-05**)
 
 **False as stated, on `lean` and in the F1/F5 text (Go-side refutation; Lean triple not built).** The pre's request
 view `apply.internalRaftRequestIs p rq` (F5) constrains no message's hidden `unknownFields`, and `String()` formats the
@@ -199,3 +199,19 @@ decoded content's unknown fields, read-only and well-formed (`∃ c, <every leve
 rq⌝`), carried by `dispatch` from the decode; or the retirement path above (`txn.stringerOk req` from a proved
 `InternalRaftStringer.String` spec over the decoded content).
 
+**Fixed (grpc lead 10 s10f, 2026-12-05; coordinator-E #81 7436185886; ledger 2026-12-05, "the stringer's request also
+with its unknown fields at every level").** The first direction: both specs' stringer conjunct is now `… ∗ ∃ rq,
+apply.internalRaftRequestIs p rq ∗ apply.irrUfIs p rq`, where `apply.irrUfIs p rq := ∃ c, EtcdPb.irrUfRo p c ∗
+⌜irrUfValid c ∧ irrOfC c = rq⌝`: the decoded content `c`, every level's unknown fields read-only at `c`'s bytes
+(`irrUfRo`, `etcdserverpb/PbIrrUf.lean`: the request's own and each sub-message's tree, a transaction's comparisons and
+operations recursively, the checkpoints, options, permission and attributes; each level `pbUfRo`, protobuf's `pbMsg`'s
+middle conjunct), well-formed at every level's schema (`irrUfValid`). Every level, not the branch-dependent subset
+`String()` formats (the default branch formats the whole request). The decoder gives it: `apply.irrDecSt_is` persists
+each level's unknown fields as it consumes the decoding state (the etcdserverpb elimination laws now return them; the
+frozen levels through `pbMsg_ufRo`), `irrDecodeC_valid` gives `irrUfValid`; `pbutil.MustUnmarshalMessage.specIRR`'s post
+carries `irrUfIs` out, `apply.Apply` puts it into `irrWrapperIs`, and `dispatch`'s three proofs pass it to both warnings.
+Reach: `irrWrapperIs` reaches only four of the seven axioms of the R-W correction entry (`leaseTimeToLive`,
+`rangeStream`, `NewPeerHandler_dist`, `Serve_dist`, through `apply.uberKVC`'s `Apply` triple in their pre: they claim
+more), the Warn specs only themselves. It also closes the read-permission gap on the unknown fields (a concurrent
+`SetUnknown` is no longer allowed: the cells are `↦□`). Still left (as F5 said): the `state` stores of the generated
+`String()`s at the levels whose hidden-field invariant the view does not carry.

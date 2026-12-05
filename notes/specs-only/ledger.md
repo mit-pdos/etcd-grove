@@ -17137,6 +17137,55 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `/shared/tmp/zeldovich-proving-3/grpc/s8r11/reach-final.txt`): only the two axioms themselves.
 - **Decision.** OK: coordinator-E, #81 7430111726 (F1's text, `WARN-FIX.md` §1), 7433908807 (F5 fixed in the same
   commit by the request's decoded view), 2026-12-05.
+## 2026-12-05 — `txn.WarnOfExpensiveRequest.spec`, `txn.WarnOfFailedRequest.spec`: the stringer's request also with its unknown fields at every level, read-only and well-formed (F7); carried from the decoder by `pbutil.MustUnmarshalMessage.specIRR` and `apply.irrWrapperIs` (#81, helper s10f of grpc lead 10; decided, coordinator-E #81 7436185886)
+
+- **Spec** (trust-boundary axioms `txn.WarnOfExpensiveRequest.wp_proof`, `txn.WarnOfFailedRequest.wp_proof`;
+  `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean`); the proved
+  `pbutil.MustUnmarshalMessage.specIRR` (`Spec/go_etcd_io/etcd/pkg/v3/pbutil/MustUnmarshalMessage.lean`); the definition
+  `apply.irrWrapperIs` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/InvRequest.lean`: the pre of `apply.Apply`'s
+  method contract, `uberApplier.Apply.spec`/`kvSpecL`/`adminSpecL`, `authApplierV3.Apply.spec`, `uberApplier.dispatch.spec`,
+  and `apply.uberKVC`). SpecPlan: `WarnOfExpensiveRequest.spec` takes the request as a stringer over a decoded message
+  (`stringerAt`), the same direction; not changed.
+- **Defect.** F7 (`notes/axiom-review/warn-request-size-frame.md`, found by s10c's final-text check,
+  `notes/axiom-review/warn-fix-review.md`): the request view `apply.internalRaftRequestIs p rq` constrains no message's
+  hidden `unknownFields`, but `InternalRaftStringer.String()` formats the request and its nested messages with prototext
+  (`EmitUnknown`), whose `marshalUnknown` panics on malformed bytes: `p.ProtoReflect().SetUnknown(RawFields{0x80})` meets
+  every premise and panics in both functions. The pre also granted no read access to any level's `unknownFields`.
+- **Evidence.** protobuf-go v1.36.12 `encoding/prototext/encode.go:305-342`; s10c's Go tests
+  (`nonissues/etcd-internal-raft-stringer-nil-nested/unknown_test.go`); `proto.Unmarshal` keeps only well-formed unknown
+  fields (`TestUnmarshalRejects`), as the Lean decoder does (`irrDecodeC_valid`).
+- **Change.**
+  - Both Warn specs, the stringer conjunct: before `… ∗ sp ↦ InternalRaftStringer.mk p ∗ ∃ rq : apply.IRRModel,
+    apply.internalRaftRequestIs p rq`; after `… ∗ sp ↦ InternalRaftStringer.mk p ∗ ∃ rq : apply.IRRModel,
+    apply.internalRaftRequestIs p rq ∗ apply.irrUfIs p rq` (more pre: a weaker claim).
+  - New definitions: `apply.irrUfIs p rq := ∃ c : EtcdPb.IrrC, EtcdPb.irrUfRo p c ∗ ⌜EtcdPb.irrUfValid c ∧ irrOfC c = rq⌝`
+    (`InvRequest.lean`); `EtcdPb.irrUfRo` and its parts (`Proof/go_etcd_io/etcd/api/v3/etcdserverpb/PbIrrUf.lean`):
+    `pbUfRo T l uf := ∃ us, l.[T, "unknownFields"] ↦□ us ∗ us ↦*□ uf` (`pbMsg`'s middle conjunct), `optUfRo`, the
+    transaction's mutual `txnReqUfRo`/`reqOpUfRo`/`reqOpUUfRo`/`reqOpsUfRo` (compares, success, failure, each operation's
+    oneof member, recursively), `leaseCheckpointReqUfRo` (+ checkpoints), `authUserAddReqUfRo` (+ options),
+    `grantPermReqUfRo` (+ permission), `memberAttrSetReqUfRo` (+ attributes), `irrUfField`, and `irrUfRo l c`: the
+    request's own unknown fields and each of its 31 sub-message fields' tree, every level read-only at `c`'s bytes.
+  - `apply.irrWrapperIs r rq skip`: before `⌜r ≠ null⌝ ∗ ∃ p, …InternalRaftRequest ↦□ p ∗ internalRaftRequestIs p rq ∗
+    …SkipRangeExecution ↦□ skip ∗ ⌜irrUtf8 rq⌝`; after `… ∗ internalRaftRequestIs p rq ∗ irrUfIs p rq ∗ …` (persistent).
+  - `pbutil.MustUnmarshalMessage.specIRR` post: before `internalRaftRequestIs p rq ∗ d ↦*{dq} bs`; after
+    `internalRaftRequestIs p rq ∗ apply.irrUfIs p rq ∗ d ↦*{dq} bs` (stronger post of a proved spec).
+  - Lemmas (statements of theorems, no spec): `apply.irrDecSt_is` returns `internalRaftRequestIs l (irrOfC c) ∗ irrUfRo l c`
+    (and its per-level lemmas their trees); the decoding-state elimination laws of etcdserverpb (`PbIrrElim.lean`: range,
+    delete-range, put, compare, request-op, txn, auth-user-add, grant-permission, the request) also return their level's
+    `pbUfRo` (persisted where they dropped it); new `pbMsg_ufRo` and `<t>RoC_ufRo` (the frozen levels), auth's
+    `userOptsIs_ufRo` and `ownPermW_freeze_uf` (`auth/RequestsIntro.lean`). `dispatch`'s three proofs pass `irrUfIs ip rq`
+    (from `irrWrapperIs`) to both warnings; `apply.Apply` and `ApplyFnAdmin` put the decoder's into the wrapper.
+  `apply.internalRaftRequestIs` is not changed (it also reaches `proto.MarshalIRR.wp_proof`).
+- **Axioms reaching the changed definitions and specs** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s10f/reach.txt`): through `apply.irrWrapperIs` (and so `irrUfIs`, `irrUfRo` and
+  its parts) only `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof` (via `srvUberOn` ← `apply.uberKVC`, where the
+  wrapper is in the pre of the persistent `Apply` triple their pre holds: that triple is weaker, so they claim more: an
+  uber-applier contract that may assume a decoded request's unknown fields; four of the seven of the R-W correction
+  entry); through the Warn specs only the two Warn axioms; `pbutil.MustUnmarshalMessage.specIRR` none.
+- **Decision.** OK: coordinator-E, #81 7436185886 (F7 next: the Warn pre also takes every level's unknown fields read-only
+  and well-formed, `irrUfValid`, carried by `dispatch` from the decode; ledger, reach gate, non-author check by the lead),
+  2026-12-05.
 ## 2026-12-05 — `EtcdServer.leaseTimeToLive.spec` (trusted): the reply's and its header's unknown fields owned at their schemas (#81 R-W T2, helper s9l of grpc lead 9; decided, coordinator-E #81 7431743772)
 
 - **Spec.** The trust-boundary `EtcdServer.leaseTimeToLive.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`,
