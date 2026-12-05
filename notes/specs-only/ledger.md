@@ -16905,3 +16905,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`CrashPure.lean`); `walCrashWal`'s new map and past at `raiseM s'`; `walDiskAt_crash_keepS` returns
   `walSyncedLb dir 0 I.length` in place of `n` (both callers discard it). No trusted definition changes.
 - **Decision.** OK: etcd-grove-03 (#50 7435433612, with the check answered in 7435452987) and fd2397cc (#50 7435437060).
+
+## 2026-12-05 — `wal.Exist.spec`'s client update made crash-aware, in place (B4-R R4 item A; no twin spec, coordinator after etcd-grove-03's OK #50 7435240546)
+
+- **Spec.** `wal.Exist.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Exist.lean`). SpecPlan: no counterpart
+  (its `Exist` has no update over a crash-aware invariant).
+- **Defect.** The update was a plain `AU`: its accessor gets no `notCrashed`, so a client whose WAL row rests on a
+  crash-aware invariant (the server's keep slot, opened through `srvFilesLent`, whose opening takes `notCrashed`) cannot
+  open it inside the update, and nothing else the code holds refutes the slot's crashed side.
+- **Evidence.** `Exist` linearizes at a ghost step under `wp_notCrashed_acc` (`walInv_existStartNc`, `ExistPin.lean`),
+  where the token is held; the lent probe `wal.Exist.wp_filesLent` (`RestartWalProbeLent.lean`) needs it.
+- **Change.** The update is `notCrashed -∗ AU <{…}> @ walAuMask, ∅ <{…, COMM notCrashed ∗ Q o}>` (bbolt's `ncAU`
+  shape); the post is unchanged. A plain update gives one (`au_frameR`, `wal.Exist.au_nc`, in the spec file): the plain
+  callers (`BootFsLaws`, `RestartWalProbe.wp_filesFw`, the WAL tester's `Boot`) add one line. The R4 twin
+  `wal.Exist.specNc` (`ExistNc.lean`) is deleted; `wal.Exist.wp_proof` proves the new form, the Link unchanged.
+- **Decision.** Directed by the coordinator (no twin spec); the statement before/after is in the R4 report.

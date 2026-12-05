@@ -2,7 +2,7 @@
 (R4 item A, 2026-12-05, `notes/etcd-crash-b4r-r4.md`) **`bootstrap`'s probe `wal.Exist(cfg.WALDir())` over the lent
 files**: `wal.Exist.wp_filesFw` (`RestartWalProbe.lean`) with the WAL's durable state lent by `srvFilesLent` in
 place of owned (`Fw`): the client's update opens the lent rows inside `Exist`'s start step, with the token
-`wal.Exist.specNc` hands it (`srvFilesLent`'s opening needs `notCrashed`), reads the WAL row, and puts it back at the
+`wal.Exist.spec` hands it (`srvFilesLent`'s opening needs `notCrashed`), reads the WAL row, and puts it back at the
 same phase. The first consumer of `srvFilesLent`: it decides that the callees' updates need the crash-aware form
 (`…Nc`, bbolt's `ncAU`). Lean-first; defs tier (the callee spec a hypothesis). Prototype: not linked yet.
 -/
@@ -10,7 +10,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalProbe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
-public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ExistNc
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 
 @[expose] public section
 
@@ -45,7 +45,7 @@ def walRowAt {Ph : Type} (RowsT : Ph → IProp GF) (a : WalA GF) (iw : Nat) (o :
 /-- **`Exist(a.dir)` on the lent files**: `true`; the witness, the code-held part and the share back. -/
 theorem wal.Exist.wp_filesLent
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
-      wal.Exist.specNc (GF := GF) walCodec walSrvMr)
+      wal.Exist.spec (GF := GF) walCodec walSrvMr)
     [go.BasicIntoValInj] {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF)
     (a : WalA GF) (iw : Nat) (qp : Qp) (o : Ph)
     (hia : WalFs.InArea a.r a.dir go!"wal") (hNk : (↑Nk : CoPset) ⊆ WalFs.walAuMask)

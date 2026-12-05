@@ -68,6 +68,7 @@ theorem wal.Exist.wp_filesFw
   have hnm : NameOk go!"wal" := by unfold NameOk; decide
   iunfold WalFs.walDiskAtI at Hdisk
   ihave Hau := au_own (WalFs.walDirIsI a.dir i) (some d) (fun x => x) WalFs.walAuMask $$ Hdisk
+  ihave Hau := wal.Exist.au_nc a.dir i _ $$ Hau
   wp_apply (hEx a.R a.jr a.r a.dir go!"wal" qp
       (fun o => iprop(⌜o = some d⌝ ∗ WalFs.walDirIsI a.dir i (some d))) i hia hnm)
     $$ [Hpath Hres Hcp Htok Hau] as %b ⟨Hpath, Hres, Hcp, Htok, %o, ⟨%ho, Hdisk⟩, %hb, -⟩

@@ -10,7 +10,6 @@ the AU committed unchanged (`wal.Exist.wp_proof`), or nothing (`wal.Exist.wp_spe
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
-public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ExistNc
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ExistCallees
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.CreateCallees
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.WithExt
@@ -173,46 +172,13 @@ theorem wal.Exist.wp_core (C : WalCodec) (Mr : WalMarshal)
       · ipureintro; intro hc; cases hc
       ipureintro; intro hn; exact absurd hn hc
 
-/-- **`wal.Exist.spec`**: the core with the client's update committed unchanged
-(`walInvBody_existAU`). -/
+/-- **`wal.Exist.spec`** (crash-aware since R4 item A, 2026-12-05): the core with the client's update given the start
+step's `notCrashed`, committed unchanged (`walInvBody_existAU` at the commit `notCrashed ∗ Q o`), the token back. -/
 theorem wal.Exist.wp_proof (C : WalCodec) (Mr : WalMarshal)
     (wp_WithExt : go_etcd_io.etcd.client.pkg.v3.fileutil.WithExt.spec (GF := GF) (hG := hG))
     (wp_RDabs : fileutil.ReadDir.specAbsentIs (GF := GF) (hG := hG))
     (wp_RDchild : fileutil.ReadDir.specChildIs (GF := GF) (hG := hG)) :
     wal.Exist.spec (GF := GF) C Mr := by
-  intro R jr r dir nm qp Q ic hin hnmO
-  iintro %Φ Hpre HΦ
-  iapply (wal.Exist.wp_core C Mr wp_WithExt wp_RDabs wp_RDchild R jr r dir nm qp _
-    (fun od => iprop(∃ o, Q o ∗ ⌜walOptLe o od⌝))
-    (fun s => by
-      iintro HA Hnc Hb
-      imod walInvBody_existAU C Mr R jr r s dir Q ic $$ HA Hb with ⟨Hb, HL⟩
-      imodintro
-      iframe) hin hnmO) $$ Hpre
-  inext
-  iintro %b ⟨Hp, Hres, Hperm, Hu, %od, ⟨%o, HQ, %ho⟩, %hb, %hn⟩
-  iapply HΦ
-  iframe
-  isplitl [Hres]
-  · icases Hres with (⟨-, Hres⟩ | ⟨-, Hres⟩)
-    · iexact Hres
-    · iapply walAreaResFree_res; iexact Hres
-  isplitr
-  · ipureintro
-    intro hf
-    exact existFalseOk_of_le ho (hb hf)
-  ipureintro
-  intro hon
-  subst hon
-  exact hn ((walOptLe_none_iff od).1 ho)
-
-/-- **`wal.Exist.specNc`** (R4 item A, 2026-12-05): the core with the client's crash-aware update given the start
-step's `notCrashed`, committed unchanged (`walInvBody_existAU` at the commit `notCrashed ∗ Q o`), the token back. -/
-theorem wal.Exist.wp_proofNc (C : WalCodec) (Mr : WalMarshal)
-    (wp_WithExt : go_etcd_io.etcd.client.pkg.v3.fileutil.WithExt.spec (GF := GF) (hG := hG))
-    (wp_RDabs : fileutil.ReadDir.specAbsentIs (GF := GF) (hG := hG))
-    (wp_RDchild : fileutil.ReadDir.specChildIs (GF := GF) (hG := hG)) :
-    wal.Exist.specNc (GF := GF) C Mr := by
   intro R jr r dir nm qp Q ic hin hnmO
   iintro %Φ Hpre HΦ
   iapply (wal.Exist.wp_core C Mr wp_WithExt wp_RDabs wp_RDchild R jr r dir nm qp _

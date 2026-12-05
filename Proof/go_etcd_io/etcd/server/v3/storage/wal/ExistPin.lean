@@ -242,7 +242,7 @@ theorem walInvBody_existUnpin (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr :
   ipureintro; exact ⟨hAt, Hbd⟩
 
 /-- **`walInv_step` with the generation's `notCrashed` handed to the step** (R4 item A, 2026-12-05): the step may
-run a client update that opens a crash-aware invariant of its own (`wal.Exist.specNc`). -/
+run a client update that opens a crash-aware invariant of its own (`wal.Exist.spec`). -/
 theorem walInv_stepNc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (P Q : IProp GF) (E : CoPset) (hE : ↑walN ⊆ E)
     (hstep : ∀ s, ⊢ walInvBody (L := L) (W := W) C Mr R jr r s -∗ P -∗ notCrashed (hC := L.goose_crashGS) ={E \ ↑walN}=∗
@@ -260,7 +260,7 @@ theorem walInv_stepNc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r
   iframe
 
 /-- **`Exist`'s start step with a crash-aware update** (R4 item A, 2026-12-05): `walInv_existStart` with the update
-`A` run given the generation's `notCrashed` (`hA` takes it and gives it back), for `wal.Exist.specNc`. -/
+`A` run given the generation's `notCrashed` (`hA` takes it and gives it back), for `wal.Exist.spec`. -/
 theorem walInv_existStartNc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir nm : GoString) (N : NameSet) (h : NamesH) (Wn : List GoString) (A : IProp GF)
     (Lin : Option WalDur → IProp GF)
