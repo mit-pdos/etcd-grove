@@ -59,7 +59,7 @@ theorem cacheGet.wp_proof
     (wp_ResolveU64 : github_com.goose_lang.primitive.ProphId.ResolveU64.spec (GF := GF) (hG := hG)) :
     cacheGet.spec (GF := GF) (hG := hG) := by
   intro c cf γr γd cap γkm γ L cl j x k K hx hpk hAs
-  wp_start as ⟨Htok, #Hcf, Hrd, #Hinv, #Hb0, #Hslots, Hslot, HU⟩
+  wp_start as ⟨Hlt, #Hcf, Hrd, #Hinv, #Hb0, #Hslots, Hslot, HU⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   ihave #Pcache : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.cache.v3 $$ []
@@ -80,7 +80,6 @@ theorem cacheGet.wp_proof
   have hnp : ¬ opGetPanics ([] : List (OpFull → OpFull)) := by simp [opGetPanics, op_simps]
   ihave #Prpc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
   · iPkgInit
-  icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, Htok1⟩
   by_cases Hw0 : ws.headD (W64 0) = W64 0
   · -- the prophecy says `0` (an error): lintest's update is kept for the failed read
     ihave ⟨#Hr1, -⟩ := client.km_reached_of γkm [[]] 1 (by simp) (by decide) $$ Hb0
@@ -108,8 +107,8 @@ theorem cacheGet.wp_proof
         · iframe
         iapply HΦ
         iframe Hused Hrd
-        isplitl [Hlt Htok1]
-        · iapply (threadTok_level0 (GF := GF)).2; iframe
+        isplitl [Hlt]
+        · iexact Hlt
         isplitl [HK]
         · have hc : ∀ y : Output, y = errOut → (K (boxOut errOut) ⊢ K (boxOut y)) :=
             fun y h => h ▸ .rfl
@@ -243,8 +242,8 @@ theorem cacheGet.wp_proof
         (try wp_auto)
         iapply HΦ
         iframe Hused Hrd
-        isplitl [Hlt Htok1]
-        · iapply (threadTok_level0 (GF := GF)).2; iframe
+        isplitl [Hlt]
+        · iexact Hlt
         isplitl [HK]
         · iapply hc o.1 _ (by rw [ho]; rfl)
           iexact HK
@@ -258,8 +257,8 @@ theorem cacheGet.wp_proof
         (try wp_auto)
         iapply HΦ
         iframe Hused Hrd
-        isplitl [Hlt Htok1]
-        · iapply (threadTok_level0 (GF := GF)).2; iframe
+        isplitl [Hlt]
+        · iexact Hlt
         isplitl [HK]
         · iapply hc o.1 _ (by rw [ho]; rfl)
           iexact HK
