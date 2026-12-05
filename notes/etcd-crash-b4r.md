@@ -20,6 +20,11 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
   the WAL directory's call permission, the slots, the snapshot directory's path/permission/other-names pieces, the
   `bkNameF@L'` wand, and `crashRest … Dw true V'`. Use: WAL files first (`Dw`), then `treeSplitK`, then
   `bkRowNext.law` at `tt = true`, `Dx = Dw`.
+- **v2, `treeSplitKW`** (same module; for the keep-form WAL row at `L'`): `treeSplitK` takes every directory's claim
+  for the snapshot directory, which `walBootCrash` (the area rebuilt at `L'`, `walImgRow`'s `walAreaHeld`) also needs.
+  `treeSplitKW` runs `walInv_crash` → `crashRest_treeS'` → `walBootCrash` → `snapClaims_newIn` over `bootRest`
+  (`spine_bootRest`: the spine is under `dd`'s root, not the area's; roots do not nest) → `snapDir_split`, from the
+  row's `walAreaOk@L` and `walCrashTok`: `memberWal_crashBoot`'s outputs at a `WalA`, plus v1's.
 
 ## START HERE (agent B4R-11, 2026-12-05; B4R-10's below)
 
