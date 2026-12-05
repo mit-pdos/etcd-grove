@@ -44,36 +44,23 @@ theorem restBootBk_alarm : (restBootBk.lookup go!"alarm").isSome = true := by
 
 /-- **The tracked buckets' write right lends the alarm bucket's part** (present: the write right's
 buckets are, `restPresent`), given back at any buckets keeping it present (as `srvRestRWH_lessorLens`
-lends the lease bucket's). -/
+lends the lease bucket's; #89 step 1c-A: through `srvRestRW_lend`, the auth buckets kept idle). -/
 theorem srvRestRW_alarmLens (γB : backend.BNames) :
     srvRestRW (GF := GF) γB ⊢ ∃ r : GMap GoString backend.BktData,
       backend.rbPart γB (· = go!"alarm") r ∗ ⌜(r.lookup go!"alarm").isSome⌝ ∗
       (∀ r' : GMap GoString backend.BktData, ⌜(r'.lookup go!"alarm").isSome⌝ -∗
         backend.rbPart γB (· = go!"alarm") r' -∗ srvRestRW γB) := by
   iintro Hrw
-  iunfold srvRestRW at Hrw
-  icases Hrw with ⟨%r, Hrw, %Hpr⟩
-  ihave ⟨Hl, Hn⟩ := (backend.rbOwn_split (GF := GF) γB (· = go!"alarm") r).1 $$ Hrw
+  ihave ⟨%r, Hl, %Hpr, Hback⟩ := srvRestRW_lend (GF := GF) γB (· = go!"alarm") [go!"alarm"]
+    (fun n => by simp) (fun n hn => by subst hn; unfold auth.authBkts; decide) $$ Hrw
   iexists r
   iframe Hl
   isplitr
   · ipureintro; exact Hpr go!"alarm" restBootBk_alarm
   iintro %r' %hr' Hl'
-  iunfold srvRestRW
-  obtain ⟨v, hlk⟩ := Option.isSome_iff_exists.mp hr'
-  iexists r.insert go!"alarm" v
-  isplitl [Hl' Hn]
-  · iapply (backend.rbOwn_split (GF := GF) γB (· = go!"alarm") (r.insert go!"alarm" v)).2
-    isplitl [Hl']
-    · iapply (backend.rbPart_congr (GF := GF) γB _ r' (r.insert go!"alarm" v)
-        (fun n hn => by subst hn; rw [GMap.lookup_insert, hlk])).1 $$ Hl'
-    · iapply (backend.rbPart_congr (GF := GF) γB _ r (r.insert go!"alarm" v)
-        (fun n hn => by rw [GMap.lookup_insert_ne _ _ (Ne.symm hn)])).1 $$ Hn
+  iapply Hback $$ %r' [] Hl'
   ipureintro
-  intro n hn
-  by_cases e : n = go!"alarm"
-  · subst e; rw [GMap.lookup_insert]; rfl
-  · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)]; exact Hpr n hn
+  intro n hn; subst hn; exact hr'
 
 /-- **The store's apply contract** (`alarmApplyOk`) from its lock and the proved `Get`, `Activate` and
 `Deactivate`: at a backend `d` whose table has the alarm bucket, the write right lending the tracked

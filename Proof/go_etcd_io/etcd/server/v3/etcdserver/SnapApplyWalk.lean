@@ -138,6 +138,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     -- (B6′, 2026-12-04, coordinator-E #50 7402647883) the image's members the apply thread's in-memory ones
     -- (`r0`'s) by id and peer URLs: `RaftCluster.Recover.spec`'s premise (its named limit: static membership)
     (hpeer : ∀ k, (memI !! k).map apply.MemberM.peerURLs = (r0.mem !! k).map apply.MemberM.peerURLs)
+    -- (#84 (ii), 2026-12-05) and voters: `RaftCluster.Recover.spec`'s premise
+    (hvoters : membership.allVoters memI)
     (hRAP : rafthttp.Transport.RemoveAllPeers.spec (GF := GF) (hG := hG))
     (hAP : rafthttp.Transport.AddPeer.spec (GF := GF) (hG := hG))
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
@@ -1057,7 +1059,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     with ⟨HnRC, HnRB⟩
   ihave HnRB := backend.rbOwnIn_part (GF := GF) _ _ _ $$ HnRB
   wp_apply hCRec cl d' (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
-      ((((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅)) _ memI himg' hpeer
+      ((((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅)) _ memI himg' hpeer hvoters
       (by rw [hP']; exact hmbP.2.2) (by rw [hP']; exact hmbP.1) (by rw [hP']; exact hmbP.2.1)
     $$ [HnCl HnPl HthT HnRC HnTokC HoMem] as ⟨HnCl, HnPl, HthT, HnRC, -, HnMem⟩
   · rw [hP']; (try rw [hgx']); iframe Hclgz; iframe #; iframe HnCl HnPl HthT HnRC HnTokC HoMem

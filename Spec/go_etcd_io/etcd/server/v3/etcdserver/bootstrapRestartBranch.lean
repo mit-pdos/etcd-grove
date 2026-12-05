@@ -76,6 +76,8 @@ abbrev bootstrap.specRestartBranchAt (nt : Bool) (Fw : WalA GF → w64 → w64 �
       storage.dbOpensOk ∧ N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
+      membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
       clusterVerLogOk L ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       threadBound GF ≤ backend.rdPoolN →
     -- (S6) the files maybe torn: a revival's recovery opens a `.snap.db`
@@ -165,6 +167,8 @@ abbrev bootstrap.specRestartRecoverAt (nt : Bool) (Fw : WalA GF → w64 → w64 
       storage.dbOpensOk ∧ storage.snapOpensOk ∧ N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
+      membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
       clusterVerLogOk Ls ∧ (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧ D ≠ ∅ ∧
       threadBound GF ≤ backend.rdPoolN →
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
@@ -248,10 +252,10 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   unfold bootstrapCrashContract.kept
   imodintro
   iintro %σ %Hs %i %L %D %M %a %γd %γm %c %Hp
-  obtain ⟨h1, h2, h3, h4, h5, h6, hpos, hbl, h7, h8, h9, h10, hso, h11, h12, h13, h14, h15, h16⟩ := Hp
+  obtain ⟨h1, h2, h3, h4, h5, h6, hpos, hbl, h7, h8, h9, h10, hso, h11, h12, hvot, h13, h14, h15, h16⟩ := Hp
   have hc := h cfg U γ id N dir ps σ Hs i L D M a (monoNatAuthOwn γm 1 c) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) TLink.triv (fun _ => iprop(True))
     walFilesRT_opens Hvs Hvsb Hpsne Hpsnd
-    Hps0 Hidps Hlog hpos hbl Hid HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h16⟩
+    Hps0 Hidps Hlog hpos hbl Hid HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, hvot, h13, h14, h16⟩
     (fun _ => hso)
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
@@ -314,12 +318,12 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   unfold bootstrapCrashContract.recover
   imodintro
   iintro %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %Hp
-  obtain ⟨h1, h2, hmeta, h4, h5, hbl, hbb, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := Hp
+  obtain ⟨h1, h2, hmeta, h4, h5, hbl, hbb, h6, h7, h8, h9, h10, h11, h12, h13, hvot, h14, h15, h16, h17, h18⟩ := Hp
   have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a (monoNatAuthOwn γm 1 c) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) TLink.triv (fun _ => iprop(True))
     walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0
     Hidps Hlog
     Hid HidOk Hdir hmeta hbl
-    ⟨h1, h2, hmeta.1, h4, h5, hbb, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h18⟩
+    ⟨h1, h2, hmeta.1, h4, h5, hbb, h6, h7, h8, h9, h10, h11, h12, h13, hvot, h14, h15, h16, h18⟩
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
   -- (S6, F2) the contract's handle (at the images and the removal counter, the counter at most `σ.b + 1` in both
@@ -428,6 +432,8 @@ theorem bootstrapRestartContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
       storage.dbOpensOk ∧ storage.snapOpensOk ∧ N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
+      membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
       clusterVerLogOk L ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       threadBound GF ≤ backend.rdPoolN) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
@@ -456,10 +462,10 @@ theorem bootstrapRestartContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }} := by
   iintro #Hpkg
-  obtain ⟨h1, h2, h3, h4, h5, h6, hpos, hbl, h7, h8, h9, h10, hso, h11, h12, h13, h14, h16⟩ := Hp
+  obtain ⟨h1, h2, h3, h4, h5, h6, hpos, hbl, h7, h8, h9, h10, hso, h11, h12, hvot, h13, h14, h16⟩ := Hp
   have hc := h cfg U γ id N dir ps σ Hs i L D M a (monoNatAuthOwn γm 1 c) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) Lk Ir
     walFilesRT_opens Hvs Hvsb Hpsne Hpsnd
-    Hps0 Hidps Hlog hpos hbl Hid HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h16⟩
+    Hps0 Hidps Hlog hpos hbl Hid HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, hvot, h13, h14, h16⟩
     (fun _ => hso)
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
@@ -513,6 +519,8 @@ theorem bootstrapRestartContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
       storage.dbOpensOk ∧ storage.snapOpensOk ∧ N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
+      membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
       clusterVerLogOk Ls ∧ (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧ D ≠ ∅ ∧
       threadBound GF ≤ backend.rdPoolN) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
@@ -543,11 +551,11 @@ theorem bootstrapRestartContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }} := by
   iintro #Hpkg
-  obtain ⟨h1, h2, hmeta, h4, h5, hbl, hbb, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h18⟩ := Hp
+  obtain ⟨h1, h2, hmeta, h4, h5, hbl, hbb, h6, h7, h8, h9, h10, h11, h12, h13, hvot, h14, h15, h16, h18⟩ := Hp
   have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a (monoNatAuthOwn γm 1 c) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) Lk Ir
     walFilesRT_opens Hvs Hvsb Hpsne
     Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir hmeta hbl
-    ⟨h1, h2, hmeta.1, h4, h5, hbb, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h18⟩
+    ⟨h1, h2, hmeta.1, h4, h5, hbb, h6, h7, h8, h9, h10, h11, h12, h13, hvot, h14, h15, h16, h18⟩
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
   iintro HpairD Himg Hpair %Φ

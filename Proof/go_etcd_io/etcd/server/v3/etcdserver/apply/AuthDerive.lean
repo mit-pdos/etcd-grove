@@ -48,7 +48,8 @@ variable [sem : go.Semantics]
 /-- **`isAuthStore`'s clauses assumed of the real store** (see the file header): the admin requests, each a `csContract`
 (`AuthEnable`, `AuthDisable`, `Authenticate`, the user and role requests: their write side is not
 translated), with the write right `RW` of the auth buckets (D22, 2026-10-23), admitted in the mode
-`M` only (`adminAdmitted`, the auth plan's E2i: in the mode `on` vacuous, `isAuthStoreAdmin_on`). -/
+`M` only (`adminAdmitted`, the auth plan's E2i: in the mode `on` vacuous, `isAuthStoreAdmin_on`; since
+#89 step 1d.0, 2026-12-05, in every mode). -/
 def isAuthStoreAdmin (st : GoInterface) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
     (RW : IProp GF) (M : auth.AuthMode) : IProp GF :=
   iprop(∃ ai : GoInterfaceOk, ⌜st = GoInterface.ok ai⌝ ∗

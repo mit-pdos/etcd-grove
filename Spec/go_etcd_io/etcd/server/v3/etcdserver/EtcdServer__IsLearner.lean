@@ -24,26 +24,44 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- `s.IsLearner()` (`s.cluster.IsLocalMemberLearner()`: the local member's `IsLearner`, read
-under the cluster's mutex, `isRaftCluster`) returns some boolean. (Until D43 M4, 2026-10-26, given
+under the cluster's mutex, `isRaftClusterG`) returns the local member's learner flag (`learnerOf`), of
+a state of which the side condition says `P` (#84 (ii), 2026-12-05; until then some boolean): `false`
+at the static cluster, whose members are voters (`spec_static`). (Until D43 M4, 2026-10-26, given
 that the local member is in the members map, `membership.localKept`: `IsLocalMemberLearner`
 panicked otherwise; the fork's fix returns `false`.) -/
 abbrev EtcdServer.IsLearner.spec : Prop :=
   -- (D43 M4, 2026-10-26) at any side condition of the cluster's lock invariant
-  ∀ (s c : Loc) (RM : membership.RcSide GF),
+  ∀ (s c : Loc) (RM : membership.RcSide GF)
+    (P : w64 → GMap w64 Loc → GMap w64 apply.MemberM → Prop),
+  (∀ lid ms mem rm, RM lid ms mem rm ⊢ ⌜P lid ms mem⌝ ∗ RM lid ms mem rm) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvClusterAddr s ↦□ c ∗ membership.isRaftClusterG c RM }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"IsLearner")) (Val #()))
-  {{ (b : Bool), RET #b; True }}
+  {{ (b : Bool), RET #b; ⌜∃ lid ms mem, P lid ms mem ∧ b = membership.learnerOf mem lid⌝ }}
 
-/-- The static cluster's (`isRaftCluster`). -/
+/-- The static cluster's (`isRaftCluster`): its members are voters, so `false` (#84 (ii),
+2026-12-05; until then some boolean). -/
 theorem EtcdServer.IsLearner.spec_static (h : EtcdServer.IsLearner.spec (GF := GF) (hG := hG))
     (s c : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvClusterAddr s ↦□ c ∗ membership.isRaftCluster c }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"IsLearner")) (Val #()))
-  {{ (b : Bool), RET #b; True }} := by
+  {{ RET #false; True }} := by
   rw [(membership.isRaftCluster_static c).to_eq]
-  exact h s c _
+  iintro %Φ Hpre HΦ
+  iapply (h s c membership.rcStatic (fun _ _ mem => membership.allVoters mem)
+    (fun lid ms mem rm => by
+      unfold membership.rcStatic
+      iintro %H
+      isplitr <;> ipureintro
+      · exact H.2.2
+      · exact H)) $$ Hpre
+  iintro %b %Hb
+  obtain ⟨lid, ms, mem, Hv, Hb⟩ := Hb
+  rw [membership.learnerOf_allVoters mem lid Hv] at Hb
+  subst Hb
+  iapply HΦ
+  itrivial
 
 end spec
 

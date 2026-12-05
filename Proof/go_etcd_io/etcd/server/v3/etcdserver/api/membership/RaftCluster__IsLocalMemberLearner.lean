@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem membership.RaftCluster.IsLocalMemberLearner.wp_proof :
     membership.RaftCluster.IsLocalMemberLearner.spec (GF := GF) (hG := hG) := by
-  intro c RM
+  intro c RM P hP
   wp_start as #Hrc
   iunfold membership.isRaftClusterG at Hrc
   icases Hrc with ⟨%γcv, #Hrc⟩
@@ -40,7 +40,9 @@ theorem membership.RaftCluster.IsLocalMemberLearner.wp_proof :
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
-  icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, HRM⟩
+  icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, HRM, Hver, Hdg⟩
+  icases hP lid mm mem rm $$ HRM with ⟨%HP, HRM⟩
+  icases membership.memAt_dom c _ mm mem $$ Hmem with ⟨%Hdom, Hmem⟩
   icases membership.memAt_open c _ mm mem $$ Hmem with ⟨%mp, Hfl, Hmap, Hmems, Hmf⟩
   (try wp_auto)
   wp_apply wp_map_lookup2 _ _ mp mm lid (DFrac.own (1 : Qp).half) $$ [$Hmap] as Hmap
@@ -50,7 +52,7 @@ theorem membership.RaftCluster.IsLocalMemberLearner.wp_proof :
       mp ↦${DFrac.own (1 : Qp).half} mm -∗
       ([∗map] k ↦ m ∈ mm, membership.memberAt m (1 : Qp).half ((mem !! k).getD default)) -∗
       membership.rcLockInvG c RM γcv)
-    $$ [Hmf Hrf Hrm HRM]
+    $$ [Hmf Hrf Hrm HRM Hver Hdg]
   · iintro Hfl Hmap Hmems
     iunfold membership.rcLockInvG
     iexists mm, mem
@@ -73,7 +75,10 @@ theorem membership.RaftCluster.IsLocalMemberLearner.wp_proof :
       iapply Hclose $$ Hfl Hmap Hmems
     (try wp_auto)
     iapply HΦ
-    itrivial
+    ipureintro
+    have hn : mem !! lid = none := by
+      have := Hdom.1 lid; rw [Hm] at this; exact Option.not_isSome_iff_eq_none.mp (by simp [← this])
+    exact ⟨lid, mm, mem, HP, by simp [membership.learnerOf, hn]⟩
   | some m =>
     simp only [Option.getD_some, Option.isSome_some, _root_.decide_true]
     (try wp_auto)
@@ -90,7 +95,13 @@ theorem membership.RaftCluster.IsLocalMemberLearner.wp_proof :
       iapply Hclose $$ Hfl Hmap Hmems
     (try wp_auto)
     iapply HΦ
-    itrivial
+    ipureintro
+    refine ⟨lid, mm, mem, HP, ?_⟩
+    have hs := Hdom.1 lid
+    rw [Hm] at hs
+    cases hx : mem !! lid with
+    | none => rw [hx] at hs; cases hs
+    | some x => simp [membership.learnerOf, hx]
 
 end proof
 

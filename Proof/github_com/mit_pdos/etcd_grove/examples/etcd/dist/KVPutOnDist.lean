@@ -35,7 +35,12 @@ etcd member over the net extension.
 **Why it is an axiom** (the standing rule's order): the real Go is translated and in one
 process its in-process counterpart (the spec's docstring names it) is proved over `Invoke`'s registration; across
 machines the call goes through grpc's `Invoke` over the net extension, where no proof establishes the protocols of
-any bytes and `etcdSvc`'s entry is `etcdSvcRest`'s, with no law. A Go model with the same behaviour is the grpc model itself (the same gap).
+any bytes. Since #84 part 2 AO3 `etcdSvc`'s auth-on entry for this method is defined (`etcdSvcOn`,
+`SvcOnDefs.lean`), and AO2's `_D` lemma derives this axiom's post from it given the token's binding in the
+requested log (`tokAttV`), which only an `Authenticate` entry would give (`notes/axiom-review/p2-AO3.md` §5,
+follow-up (a)); what is missing besides is the client side's proof over the transport (`Invoke` over the net
+extension, reading the entry off the address's table). A Go model with the same behaviour is the grpc model
+itself (the same gap).
 
 **Why it is true.** It is the in-process contract with the registration replaced by the address facts of the view
 (`servedBy`/`etcdAddrAt`: a success is answered only by `Serve_dist` at the member named), the token's binding

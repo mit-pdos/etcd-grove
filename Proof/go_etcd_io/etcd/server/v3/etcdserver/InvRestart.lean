@@ -1058,6 +1058,8 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
+      membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
       -- (restart S6, 2026-11-13, CP2) the image's committed log's cluster requests are ones `Recover` accepts
       clusterVerLogOk L ∧
       -- (A-1, 2026-11-28) the hard state's term is non-zero when the index is
@@ -1117,6 +1119,8 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
+      membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
       clusterVerLogOk Ls ∧
       (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (G7) the backend file exists
