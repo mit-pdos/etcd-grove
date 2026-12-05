@@ -2,6 +2,7 @@
 directions. Not part of the build; `notes/p2-AO.md`, "AO0 findings". -/
 import Proof.go_etcd_io.etcd.client.v3.KVServiceV
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthViewDist
+import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVCongrOn
 
 set_option linter.unusedSectionVars false
 
@@ -195,13 +196,13 @@ theorem putReplied_stOn (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (
       exact List.prefix_refl _
 
 /-- **Server side: a caller of the entry meets the member's `etcdPutSpecOnW`** (after an update), for
-a member whose auth names are the view's (`hM`), whose KV names are the view's (`hk`, an equality
-here; the real tie is `kvCongr` with `hist`), whose requested log is the view's (`hr`), with no TLS
+a member whose auth names are the view's (`hM`), whose KV names are congruent to the view's with its auth history (`hk`, `hh`: `KVCongrOn`'s
+lemmas), whose requested log is the view's (`hr`), with no TLS
 identity (`□ (T -∗ False)`, `memberUpOn`'s) and the member fact `hB` (R1, at `B := tokLogD`). -/
 theorem etcdPutSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Persistent T]
     (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) (Γ : DistView)
     (B : GoString → GoString → IProp GF)
-    (hM : E.authMode = .on (Γ.au mid)) (hk : ρ.kv = Γ.kv) (hr : ρ.raft.raft.log = Γ.kv.rlog) :
+    (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog) :
     ∀ md o Φ Ψe, (□ (T -∗ False) ∗ □ (∀ t u, auth.tokIssued (Γ.au mid) t u -∗ B t u)) ∗
         etcdPutSpecVOn B Γ md o Φ Ψe ⊢ |==> etcdPutSpecOnW T E ρ cid mid md o Φ Ψe := by
   intro md o Φ Ψe
@@ -211,7 +212,7 @@ theorem etcdPutSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Pers
         writeGrantG Γ.kv (hdrBoundV B (auth.mdTokenOf md)) (irrPut o) L₀ σ := by
     intro L₀ σ
     simp only [v3rpc.opGrantT]
-    rw [hk]
+    rw [writeGrantG_kvCongr hk hh]
     refine writeGrantG_mono_with Γ.kv _ _ (irrPut o) L₀ σ _ (fun hm => ?_)
     rw [hM]
     exact hdrBoundV_of_T T (Γ.au mid) B (auth.mdTokenOf md) hm
@@ -226,13 +227,13 @@ theorem etcdPutSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Pers
   · iexact HF
   iexists Q
   isplitr
-  · ipureintro; rw [hk]; exact Hl
+  · ipureintro; rw [hk.2.2.2.2.2.2.2.2.2.1]; exact Hl
   isplitl [Hau]
   · unfold v3rpc.kvOpAuOn
     iexists L₀
     isplitr
     · unfold srvReqLogLb; rw [hr]; iexact HL0
-    rw [hk]
+    rw [kvAu1G_kvCongr hk]
     iapply (kvAu1G_mono_with Γ.kv _ _ _ Q _ (hG L₀)) $$ [HP Hau]
     iframe HP Hau
   iintro %m Hm Hg
@@ -245,7 +246,7 @@ theorem etcdPutSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Pers
   unfold writeGrantVOn
   iexists hm, L
   isplitr
-  · ipureintro; rw [← hk]; exact Hgr
+  · ipureintro; exact (grantedAt_kvCongr hk _ _).1 Hgr
   iexact Hb'
 
 /-- **Client side, the principal's step**: a header bound at the view, on an attempt whose token is one

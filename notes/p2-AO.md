@@ -376,3 +376,53 @@ outgoing metadata, gives `userOk (some user) hm.username`. It uses `B`'s agreeme
 | rest (AO3, A, O1–O4, S) | 9.5–12 | unchanged | |
 
 **Total about 18–25 session-days** (was 13–16), or about 15–20 with a named assumption in place of M1.
+
+## AO0 decisions (coordinator-E, #84 7439488860, 2026-12-05)
+
+* **M1: prove it.** `ciEff` gets pinned to the entry's index at an `Authenticate` in the apply state's
+  invariant. No named assumption. It is scheduled with the N3 lead (nomode) and keepfix, since both
+  rewrite that invariant. Not started. Nothing here touches `auth/` or the apply-state invariant until the
+  N3 lead answers (#84 7439464209). M2 (token provenance) waits on the same answer.
+* **C1: yes,** subject to a fresh axiom review by someone who did not write it, of the exact text. The text
+  is drafted in `notes/p2-AO-C1.md`, not yet in Lean. The coordinator gets the review separately.
+* **C2: option (i).** `writeGrantG` gains a lower bound of the requested log at its `L`
+  (`monoListLbOwn γk.rlog L`), supplied by the apply at commit. This changes the vocabulary of a member
+  spec, so it gets a ledger entry (`notes/specs-only/ledger.md`) before the edit.
+* **The `*On_dist` model gap: recorded here, no review.** See below.
+
+### The `*On_dist` model gap (recorded, not reviewed)
+
+The 14 auth-on reading axioms (`KV_{PutOn, DeleteOn, GetOn}_dist`, `Txn_CommitOn_dist`,
+`Lease_{GrantOn, RevokeOn, LeasesOn, TimeToLiveOn}_dist`, `WatchOn_dist`, `Auth_{UserAdd, RoleAdd,
+UserGrantRole, RoleGrantPermission, AuthEnable}_dist`) state their verdicts for the principal
+`principalOf cfg` (`userOk`, `leaseCheckD`, `adminRepliedD`).
+
+* **Etcd does give this.** A simple token `<prefix>.<index>` names one `Authenticate` entry:
+  * the index is the entry's own;
+  * `applyEntryNormal`'s deferred `SetConsistentIndex` (`server.go:1975-1983`) and the hook at
+    `server.go:2483-2489` leave the consistent index at the previous entry's index when `Authenticate`
+    reads it (`apply/backend.go:158`);
+  * so every member binds the token to that entry's user.
+* **The model does not, today.** The apply state only bounds the index (`stOk`: `eff ≤ ciEff ≤ p`). So
+  two members may give one token to two users (AO0 (a), M1), and the posts claim more than the model
+  justifies.
+* **What this costs.** The posts are true of Go etcd, so the axioms are not false. They are only not
+  derivable yet. Proving them (AO2 onward) needs M1 and M2.
+* **When it closes.** With M1 (decided: prove) and M2. Until then the gap is a property of the model, not
+  a new assumption, and no axiom text changes for it.
+
+### The `kvCongr` name lemmas (done, 2026-12-05)
+
+`Proof/go_etcd_io/etcd/server/v3/etcdserver/KVCongrOn.lean` (new module, additive). The lemmas:
+* `kvAu1G_kvCongr`: the update reads only `st`.
+* `grantedAt_kvCongr` and `grantedAt_kvCongr_eq`; `kvFold`/`kvModel`/`kvAuth`/`kvLeases`/`admStates_kvCongr`:
+  the log models read only `c0`, `ch0` and `log0`.
+* `authHistLb_hist`.
+* `writeGrantG_kvCongr`: needs `kvCongr` plus `γk.hist = γk'.hist`, since `hist` is not in `kvCongr`.
+* `kvAu1G_writeGrantG_kvCongr`.
+
+The spike's `etcdPutSpecVOn_M` now takes `hk : kvCongr ρ.kv Γ.kv` and `hh : ρ.kv.hist = Γ.kv.hist` in
+place of `ρ.kv = Γ.kv`, and still checks (no `sorry`). The `hist` equality is the view's: "the cluster's
+auth history is `Γ.kv.hist`, one name for every member", `etcdstart.memberGOkOn`
+(`AuthViewDist.lean`'s header). `Serve_dist`'s auth-on member premise must therefore carry it next to
+`kvCongr` (AO2's `Serve_dist.specOn`).
