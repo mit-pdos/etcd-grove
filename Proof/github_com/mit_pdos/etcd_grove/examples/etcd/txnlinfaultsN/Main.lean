@@ -70,7 +70,7 @@ theorem Main.wp_proof
     (wp_Check : etcd_partition.Check.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
   intro k N ids ps ctxs boot clients ops sched steps hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN
-    HwbN Haf Hbuq Hrf Hdbo Hmux Hms hAs H0 H31 Hops Hmul
+    HwbN Hbuq Hrf Hdbo Hmux Hms hAs H0 H31 Hops Hmul
   wp_start as ⟨Hstart, Hbrs, #Hsched, Htok, #Hprem⟩
   -- `k == 0` is false
   have hk0 : decide ((W64 (k : Int)) = W64 0) = false := by
@@ -84,8 +84,7 @@ theorem Main.wp_proof
   wp_apply wp_NewNop as %lg #Hlgz
   (try wp_auto)
   -- the cluster and its clients
-  wp_apply (wp_startCluster k N ids ps ctxs boot lg hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Haf
-      Hbuq Hrf Hdbo Hmux Hms) $$ [Hstart Hbrs Htok] as %srvs %brs %clis %ok Hup
+  wp_apply (wp_startCluster k N ids ps ctxs boot lg hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux Hms) $$ [Hstart Hbrs Htok] as %srvs %brs %clis %ok Hup
   · iframe; iframe #
   icases Hup with (%Hok | ⟨%Hok, Htok, Hup⟩)
   · subst Hok

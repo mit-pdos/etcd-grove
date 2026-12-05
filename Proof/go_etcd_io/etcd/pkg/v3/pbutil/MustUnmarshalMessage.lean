@@ -32,7 +32,8 @@ variable [package_sem' : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 /-- **The `InternalRaftRequest` case**: `MustUnmarshalMessage`'s body over `proto.Unmarshal` at
 `InternalRaftRequest`, which returns `nil` on bytes that decode (`irrDecode bs = some rq`: `irrDecodeC bs = some c`
 with `irrRepr c` and `irrOfC c = rq`); the decoded message, before its final freeze, holds the request
-(`apply.irrDecSt_is`, its unknown fields as the decoder leaves them: `irrDecodeC_valid`). -/
+(`apply.irrDecSt_is`, its unknown fields as the decoder leaves them: `irrDecodeC_valid`), and so do its unknown fields
+at every level, with the transaction's nesting within the decoder's depth bound (`apply.irrUfIs`). -/
 theorem pbutil.MustUnmarshalMessage.wp_proofIRR [go_etcd_io.etcd.pkg.v3.pbutil.Assumptions]
     (wp_Unmarshal : proto.UnmarshalIRR.spec (GF := GF) (hG := hG)) :
     pbutil.MustUnmarshalMessage.specIRR (GF := GF) (hG := hG) := by
@@ -43,12 +44,20 @@ theorem pbutil.MustUnmarshalMessage.wp_proofIRR [go_etcd_io.etcd.pkg.v3.pbutil.A
   wp_apply (wp_Unmarshal d bs dq p x) $$ [$Hd $Hp] as %err ⟨Hd, Hr⟩
   rw [hc]
   icases Hr with ⟨%Herr, Hst⟩
-  imod (apply.irrDecSt_is p c hr (irrDecodeC_valid hc).1 ⊤) $$ Hst with #Hst
+  imod (apply.irrDecSt_is p c hr (irrDecodeC_valid hc).1 ⊤) $$ Hst with ⟨#Hst, #Huf⟩
   subst Herr
   wp_auto
+  ihave #Hu : iprop(apply.irrUfIs (GF := GF) p (apply.irrOfC c)) $$ []
+  · iunfold apply.irrUfIs
+    iexists c
+    iframe Huf
+    ipureintro
+    have hs := (irrDecodeC_valid hc).2
+    unfold irrStrOk at hs
+    exact ⟨(irrDecodeC_valid hc).1, hs.2.2.2.1, rfl⟩
   iapply HΦ
   iframe
-  iexact Hst
+  iframe Hst Hu
 
 /-- **The `ConfChange` case**: `MustUnmarshalMessage`'s body over `proto.Unmarshal` at `ConfChange`,
 which returns `nil` on the bytes of a conf-change entry (`isConfChangeEncoding`). -/

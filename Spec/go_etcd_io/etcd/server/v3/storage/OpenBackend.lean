@@ -4,9 +4,11 @@ backend's mode `md`, as `backend.New.spec` — plain: the text below (`storage.O
 mode: `New.spec`'s crash file and post (`notes/axiom-review/openbackend-crash.md`). The backend over the
 database file at `cfg.BackendPath()`, opened by `newBackend(cfg, hooks)` (`backend.New` of the
 configuration's backend settings) on a goroutine, the caller waiting for it (a log line if it
-takes over 10 s). The trust boundary (D22 S-f, 2026-10-19; an axiom in
-`Proof/go_etcd_io/etcd/server/v3/storage/OpenBackend.lean`: the goroutine can panic, see
-`InvOpen.lean`'s `dbOpensOk`). Lean-first (no Rocq counterpart).
+takes over 10 s). Proved since KC-16 (2026-12-02; until then the trust boundary of D22 S-f, an axiom):
+`Proof/go_etcd_io/etcd/server/v3/storage/OpenBackend.lean`'s `wp_proof` (the goroutine can panic, see
+`InvOpen.lean`'s `dbOpensOk`). (B4-R route R, 2026-12-05) In crash mode the caller's update over the file commits
+with the record's handoff `bkRecAt` (`newFileM`), so a caller lending the file from a keep holds something a
+crash consumes from bbolt's commit point on. Lean-first (no Rocq counterpart).
 
 The pre: the file holding `D` (`fileHolds`, S5: the concrete claim on the name, what `backend.New` takes; until then the abstract `srvFileHolds`) and `openPre` (`InvOpen.lean`; since 2026-10-29 with
 `openMmapOk cfg`, a quota whose mmap size bbolt can map: `newBackend` panics otherwise,
@@ -70,7 +72,7 @@ abbrev storage.OpenBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
     (D : Data) (W Pk K : BNames → IProp GF) (md : BMode HasLC.hasLC GF) (Qc : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
-      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc md ∗ openPre cfg h P D W Pk K md }}
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk md ∗ openPre cfg h P D W Pk K md }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenBackend)) (Val #cfg)) (Val #h))
   {{ (b : Loc) (γ : BNames),
       RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
@@ -78,11 +80,11 @@ abbrev storage.OpenBackend.spec : Prop :=
       -- (2026-11-04, R2b-3c part 2, the user's approval) the backend's file is the configuration's
       -- backend path
       bFile γ (config.backendPathOf cfg.DataDir') ∗
-      -- (S5, 2026-11-18) and the claim on its name, `backend.New`'s (`bPath`)
-      bPath γ.db (config.backendPathOf cfg.DataDir') ∗
       -- (etcd-dist D6, C-I1, 2026-11-25) the database syncs unless `UnsafeNoFsync`; (G1 (β)) in crash mode, the
-      -- commit invariant and `Qc` (`openOutM`)
-      openOutM γ P W Pk cfg.UnsafeNoFsync' Qc md }}
+      -- commit invariant, `Qc` and the name's directory side (`openOutM`); plain, (S5, 2026-11-18) the claim on
+      -- its name, `backend.New`'s (`bPath`; B4-R N1, 2026-12-05: in `openOutM`, as crash mode leaves it in the
+      -- caller's invariant)
+      openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qc md }}
 
 end spec
 

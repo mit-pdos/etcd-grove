@@ -56,7 +56,7 @@ theorem backend.New.spec_plain (h : backend.New.spec (GF := GF) (hG := hG))
   inext
   iintro %r Hr
   iapply HΦ
-  icases Hr with (⟨%b, %γ, %Hr, Hp, Hh, Hbf, Hbp, Ht, -⟩ | Hbad)
+  icases Hr with (⟨%b, %γ, %Hr, Hp, Hh, Hbf, Ht, Hbp, -⟩ | Hbad)
   · ileft
     iexists b, γ
     iframe Hh Hbf Hbp Ht

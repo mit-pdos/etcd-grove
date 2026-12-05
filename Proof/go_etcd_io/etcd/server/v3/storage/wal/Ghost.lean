@@ -915,27 +915,49 @@ instance walDirKeysAuth_timeless (K : GMap GoString (Fs.Ino × List GoString)) :
   unfold walDirKeysAuth; infer_instance
 
 /-- **Incarnation `i` of `dir` met a torn type** (W1 Type bytes, design §2.2; persistent): the reader of
-its files meets a `Type`-0 record; fixed for the incarnation. -/
+its files meets a `Type`-0 record; fixed for the incarnation. The torn map's value `true`. -/
 def walTornI (dir : GoString) (i : Nat) : IProp GF :=
   letI := walAllG (W := W)
-  iprop((dir, i) ↪[W.γtz]□ ())
+  iprop((dir, i) ↪[W.γtz]□ true)
 
 instance walTornI_persistent (dir : GoString) (i : Nat) : Persistent (walTornI (W := W) dir i) := by
   unfold walTornI; infer_instance
 
-/-- **The torn incarnations' authority, `Tc` the directories whose current incarnation is torn** (W1 Type
-bytes, design §2.2, §9.3; `Inv.lean`'s `walTailsRes`): the ghost map, a copy of every element, a sixteenth
-of the incarnations (`walIncS`), so that `Tc` is the current incarnations' projection; elements only at
-incarnations up to the current one (a bump of `dir`'s incarnation takes `dir` out of `Tc`,
-`walTornAuth_bump`). -/
-def walTornAuth (Tc : GSet GoString) : IProp GF :=
+/-- **Incarnation `i` of `dir` is clean** (`hNT`, WT-1's route (1); persistent): minted when its tail is zeros
+past the frames found at the generation's start (`TailZeros`), the torn map's value `false`, so the
+incarnation is never recorded torn (`walCleanI_not_torn`, ghost-map agreement alone). -/
+def walCleanI (dir : GoString) (i : Nat) : IProp GF :=
   letI := walAllG (W := W)
-  iprop(∃ (Tm : GMap (GoString × Nat) Unit) (I : GMap GoString Nat),
-    ghostMapAuth W.γtz 1 Tm ∗ ([∗map] k ↦ u ∈ Tm, k ↪[W.γtz]□ u) ∗ walIncS (W := W) I ∗
-    ⌜∀ dir, dir ∈ Tc ↔ Tm !! (dir, incOf I dir) = some ()⌝ ∗
-    ⌜∀ dir i, Tm !! (dir, i) = some () → i ≤ incOf I dir⌝)
+  iprop((dir, i) ↪[W.γtz]□ false)
 
-instance walTornAuth_timeless (Tc : GSet GoString) : Timeless (walTornAuth (W := W) Tc) := by
+instance walCleanI_persistent (dir : GoString) (i : Nat) : Persistent (walCleanI (W := W) dir i) := by
+  unfold walCleanI; infer_instance
+
+/-- **A clean incarnation is never recorded torn.** -/
+theorem walCleanI_not_torn (dir : GoString) (i : Nat) :
+    walCleanI (W := W) dir i ⊢ □ (walTornI (W := W) dir i -∗ False) := by
+  unfold walCleanI walTornI
+  letI := walAllG (W := W)
+  iintro #Hc
+  imodintro
+  iintro #Ht
+  icases ghostMapElem_agree (dir, i) W.γtz _ _ false true $$ Hc Ht with %h
+  cases h
+
+/-- **The torn incarnations' authority, `Tc` the directories whose current incarnation is torn, `Cc` those
+whose current incarnation is clean** (W1 Type bytes, design §2.2, §9.3; `hNT`; `Inv.lean`'s `walTailsRes`):
+the ghost map (`true` torn, `false` clean), a copy of every element, a sixteenth of the incarnations
+(`walIncS`), so that `Tc` and `Cc` are the current incarnations' projections; elements only at incarnations up
+to the current one (a bump of `dir`'s incarnation takes `dir` out of both, `walTornAuth_bump`). -/
+def walTornAuth (Tc Cc : GSet GoString) : IProp GF :=
+  letI := walAllG (W := W)
+  iprop(∃ (Tm : GMap (GoString × Nat) Bool) (I : GMap GoString Nat),
+    ghostMapAuth W.γtz 1 Tm ∗ ([∗map] k ↦ u ∈ Tm, k ↪[W.γtz]□ u) ∗ walIncS (W := W) I ∗
+    ⌜∀ dir, dir ∈ Tc ↔ Tm !! (dir, incOf I dir) = some true⌝ ∗
+    ⌜∀ dir, dir ∈ Cc ↔ Tm !! (dir, incOf I dir) = some false⌝ ∗
+    ⌜∀ dir i b, Tm !! (dir, i) = some b → i ≤ incOf I dir⌝)
+
+instance walTornAuth_timeless (Tc Cc : GSet GoString) : Timeless (walTornAuth (W := W) Tc Cc) := by
   unfold walTornAuth; infer_instance
 
 /-- **The WAL in `dir` of incarnation `i` has its directory `j`, claimed on all names but `X`**
@@ -1769,40 +1791,47 @@ theorem walDirKeysAuth_get (K : GMap GoString (Fs.Ino × List GoString)) (dir : 
   iapply walDirKeysAuth_getG $$ Ha HI <;> assumption
 
 /-- **The torn incarnations' authority across a bump of the incarnations** (as `walDirKeysAuth_bump`): its
-sixteenth `walIncS I` out; given back at `I'` (every incarnation at least as high), `Tc'` keeps the
-directories of `Tc` whose incarnation is unchanged. -/
-theorem walTornAuth_bump (Tc : GSet GoString) :
-    walTornAuth (W := W) Tc ⊢ ∃ I : GMap GoString Nat, walIncS (W := W) I ∗
-      ∀ (I' : GMap GoString Nat) (Tc' : GSet GoString),
-        ⌜(∀ d, incOf I d ≤ incOf I' d) ∧ ∀ d, d ∈ Tc' ↔ (incOf I' d = incOf I d ∧ d ∈ Tc)⌝ -∗
-        walIncS (W := W) I' -∗ walTornAuth (W := W) Tc' := by
+sixteenth `walIncS I` out; given back at `I'` (every incarnation at least as high), `Tc'`/`Cc'` keep the
+directories of `Tc`/`Cc` whose incarnation is unchanged. -/
+theorem walTornAuth_bump (Tc Cc : GSet GoString) :
+    walTornAuth (W := W) Tc Cc ⊢ ∃ I : GMap GoString Nat, walIncS (W := W) I ∗
+      ∀ (I' : GMap GoString Nat) (Tc' Cc' : GSet GoString),
+        ⌜(∀ d, incOf I d ≤ incOf I' d) ∧ (∀ d, d ∈ Tc' ↔ (incOf I' d = incOf I d ∧ d ∈ Tc)) ∧
+          ∀ d, d ∈ Cc' ↔ (incOf I' d = incOf I d ∧ d ∈ Cc)⌝ -∗
+        walIncS (W := W) I' -∗ walTornAuth (W := W) Tc' Cc' := by
   unfold walTornAuth
   letI := walAllG (W := W)
-  iintro ⟨%Tm, %I, Ha, #Hm, HI, %hTa, %hTi⟩
+  iintro ⟨%Tm, %I, Ha, #Hm, HI, %hTa, %hCa, %hTi⟩
   iexists I
   iframe HI
-  iintro %I' %Tc' %hh HI'
+  iintro %I' %Tc' %Cc' %hh HI'
   iexists Tm, I'
   iframe Ha Hm HI'
   ipureintro
-  refine ⟨fun d => ?_, fun d i hx => Nat.le_trans (hTi d i hx) (hh.1 d)⟩
-  rw [hh.2 d]
-  constructor
-  · rintro ⟨e, hk⟩; rw [e]; exact (hTa d).1 hk
-  · intro hk
-    have e : incOf I' d = incOf I d := Nat.le_antisymm (hTi _ _ hk) (hh.1 d)
-    exact ⟨e, (hTa d).2 (by rw [← e]; exact hk)⟩
+  have key : ∀ (S : GSet GoString) (b : Bool), (∀ d, d ∈ S ↔ Tm !! (d, incOf I d) = some b) →
+      ∀ S' : GSet GoString, (∀ d, d ∈ S' ↔ (incOf I' d = incOf I d ∧ d ∈ S)) →
+      ∀ d, d ∈ S' ↔ Tm !! (d, incOf I' d) = some b := by
+    intro S b hS S' hS' d
+    rw [hS' d]
+    constructor
+    · rintro ⟨e, hk⟩; rw [e]; exact (hS d).1 hk
+    · intro hk
+      have e : incOf I' d = incOf I d := Nat.le_antisymm (hTi _ _ _ hk) (hh.1 d)
+      exact ⟨e, (hS d).2 (by rw [← e]; exact hk)⟩
+  exact ⟨key Tc true hTa Tc' hh.2.1, key Cc false hCa Cc' hh.2.2,
+    fun d i b hx => Nat.le_trans (hTi d i b hx) (hh.1 d)⟩
 
 /-- **A torn incarnation recorded** (W1 Type bytes, `ValidSnapshotEntries`' pin, design §15.3): `dir`, at the
-incarnation of a share `I` (current), joins the torn directories, with its persistent element (the existing
-one if `dir` was already torn). -/
-theorem walTornAuth_insertG (Tc : GSet GoString) (dir : GoString) (q : Qp) (I : GMap GoString Nat) :
-    ⊢@{IProp GF} walTornAuth (W := W) Tc -∗ (letI := walAllG (W := W); ghostVar W.γI q I) ==∗
-      walTornAuth (W := W) (<[dir := ()]> Tc) ∗ walTornI (W := W) dir (incOf I dir) ∗
+incarnation of a share `I` (current), not clean, joins the torn directories, with its persistent element (the
+existing one if `dir` was already torn). -/
+theorem walTornAuth_insertG (Tc Cc : GSet GoString) (dir : GoString) (q : Qp) (I : GMap GoString Nat)
+    (hc : dir ∉ Cc) :
+    ⊢@{IProp GF} walTornAuth (W := W) Tc Cc -∗ (letI := walAllG (W := W); ghostVar W.γI q I) ==∗
+      walTornAuth (W := W) (<[dir := ()]> Tc) Cc ∗ walTornI (W := W) dir (incOf I dir) ∗
       (letI := walAllG (W := W); ghostVar W.γI q I) := by
   unfold walTornAuth walTornI walIncS
   letI := walAllG (W := W)
-  iintro ⟨%Tm, %I', Ha, #Hm, HI', %hTa, %hTi⟩ HI
+  iintro ⟨%Tm, %I', Ha, #Hm, HI', %hTa, %hCa, %hTi⟩ HI
   icases ghostVar_agree $$ HI' HI with %e
   subst e
   have hmem : ∀ d, d ∈ (<[dir := ()]> Tc : GSet GoString) ↔ d = dir ∨ d ∈ Tc := by
@@ -1814,33 +1843,33 @@ theorem walTornAuth_insertG (Tc : GSet GoString) (dir : GoString) (q : Qp) (I : 
   cases hk : Tm !! (dir, incOf I' dir) with
   | some u =>
     cases u
+    · exact absurd ((hCa dir).2 hk) hc
     iframe HI
     imodintro
     isplitl [Ha HI']
     · iexists Tm, I'
       iframe Ha Hm HI'
       ipureintro
-      refine ⟨fun d => ?_, hTi⟩
+      refine ⟨fun d => ?_, hCa, hTi⟩
       rw [hmem d]
       constructor
       · rintro (rfl | h); exact hk; exact (hTa d).1 h
       · intro h; exact Or.inr ((hTa d).2 h)
-    · iapply (BigSepM.bigSepM_lookup (Φ := fun (k : GoString × Nat) (u : Unit) =>
+    · iapply (BigSepM.bigSepM_lookup (Φ := fun (k : GoString × Nat) (u : Bool) =>
         iprop(k ↪[W.γtz]□ u)) hk) $$ Hm
   | none =>
-    imod ghost_map_insert_persist (dir, incOf I' dir) () hk $$ Ha with ⟨Ha, #Hs⟩
+    imod ghost_map_insert_persist (dir, incOf I' dir) true hk $$ Ha with ⟨Ha, #Hs⟩
     imodintro
     iframe HI Hs
-    iexists <[(dir, incOf I' dir) := ()]> Tm, I'
+    iexists <[(dir, incOf I' dir) := true]> Tm, I'
     iframe Ha HI'
     isplitl [Hm]
-    · iapply (BigSepM.bigSepM_insert (Φ := fun (k : GoString × Nat) (u : Unit) =>
+    · iapply (BigSepM.bigSepM_insert (Φ := fun (k : GoString × Nat) (u : Bool) =>
         iprop(k ↪[W.γtz]□ u)) hk).2
       iframe Hs Hm
     ipureintro
-    constructor
-    · intro d
-      rw [hmem d]
+    refine ⟨fun d => ?_, fun d => ?_, fun d i b hx => ?_⟩
+    · rw [hmem d]
       by_cases hd : d = dir
       · subst hd; simp [GMap.lookup_insert_eq]
       · rw [GMap.lookup_insert_ne]
@@ -1848,18 +1877,87 @@ theorem walTornAuth_insertG (Tc : GSet GoString) (dir : GoString) (q : Qp) (I : 
           · rintro (h | h); exact absurd h hd; exact (hTa d).1 h
           · intro h; exact Or.inr ((hTa d).2 h)
         · intro h; exact hd (congrArg Prod.fst h).symm
-    · intro d i hx
-      by_cases hdi : (d, i) = (dir, incOf I' dir)
+    · by_cases hd : d = dir
+      · subst hd; simp [GMap.lookup_insert_eq, hc]
+      · rw [GMap.lookup_insert_ne]
+        · exact hCa d
+        · intro h; exact hd (congrArg Prod.fst h).symm
+    · by_cases hdi : (d, i) = (dir, incOf I' dir)
       · simp only [Prod.mk.injEq] at hdi; obtain ⟨rfl, rfl⟩ := hdi; exact Nat.le_refl _
-      · rw [GMap.lookup_insert_ne _ _ (Ne.symm hdi)] at hx; exact hTi d i hx
+      · rw [GMap.lookup_insert_ne _ _ (Ne.symm hdi)] at hx; exact hTi d i b hx
+
+/-- **A clean incarnation recorded** (`hNT`, WT-1's route (1)): `dir`, at the incarnation of a share `I`
+(current), not torn, joins the clean directories, with its persistent element (the existing one if `dir` was
+already clean). -/
+theorem walTornAuth_mintG (Tc Cc : GSet GoString) (dir : GoString) (q : Qp) (I : GMap GoString Nat)
+    (ht : dir ∉ Tc) :
+    ⊢@{IProp GF} walTornAuth (W := W) Tc Cc -∗ (letI := walAllG (W := W); ghostVar W.γI q I) ==∗
+      walTornAuth (W := W) Tc (<[dir := ()]> Cc) ∗ walCleanI (W := W) dir (incOf I dir) ∗
+      (letI := walAllG (W := W); ghostVar W.γI q I) := by
+  unfold walTornAuth walCleanI walIncS
+  letI := walAllG (W := W)
+  iintro ⟨%Tm, %I', Ha, #Hm, HI', %hTa, %hCa, %hTi⟩ HI
+  icases ghostVar_agree $$ HI' HI with %e
+  subst e
+  have hmem : ∀ d, d ∈ (<[dir := ()]> Cc : GSet GoString) ↔ d = dir ∨ d ∈ Cc := by
+    intro d
+    rw [GMap.mem_iff, GMap.mem_iff]
+    by_cases hd : d = dir
+    · subst hd; simp [GMap.lookup_insert_eq]
+    · rw [GMap.lookup_insert_ne _ _ (Ne.symm hd)]; simp [hd]
+  cases hk : Tm !! (dir, incOf I' dir) with
+  | some u =>
+    cases u
+    case true => exact absurd ((hTa dir).2 hk) ht
+    iframe HI
+    imodintro
+    isplitl [Ha HI']
+    · iexists Tm, I'
+      iframe Ha Hm HI'
+      ipureintro
+      refine ⟨hTa, fun d => ?_, hTi⟩
+      rw [hmem d]
+      constructor
+      · rintro (rfl | h); exact hk; exact (hCa d).1 h
+      · intro h; exact Or.inr ((hCa d).2 h)
+    · iapply (BigSepM.bigSepM_lookup (Φ := fun (k : GoString × Nat) (u : Bool) =>
+        iprop(k ↪[W.γtz]□ u)) hk) $$ Hm
+  | none =>
+    imod ghost_map_insert_persist (dir, incOf I' dir) false hk $$ Ha with ⟨Ha, #Hs⟩
+    imodintro
+    iframe HI Hs
+    iexists <[(dir, incOf I' dir) := false]> Tm, I'
+    iframe Ha HI'
+    isplitl [Hm]
+    · iapply (BigSepM.bigSepM_insert (Φ := fun (k : GoString × Nat) (u : Bool) =>
+        iprop(k ↪[W.γtz]□ u)) hk).2
+      iframe Hs Hm
+    ipureintro
+    refine ⟨fun d => ?_, fun d => ?_, fun d i b hx => ?_⟩
+    · by_cases hd : d = dir
+      · subst hd; simp [GMap.lookup_insert_eq, ht]
+      · rw [GMap.lookup_insert_ne]
+        · exact hTa d
+        · intro h; exact hd (congrArg Prod.fst h).symm
+    · rw [hmem d]
+      by_cases hd : d = dir
+      · subst hd; simp [GMap.lookup_insert_eq]
+      · rw [GMap.lookup_insert_ne]
+        · constructor
+          · rintro (h | h); exact absurd h hd; exact (hCa d).1 h
+          · intro h; exact Or.inr ((hCa d).2 h)
+        · intro h; exact hd (congrArg Prod.fst h).symm
+    · by_cases hdi : (d, i) = (dir, incOf I' dir)
+      · simp only [Prod.mk.injEq] at hdi; obtain ⟨rfl, rfl⟩ := hdi; exact Nat.le_refl _
+      · rw [GMap.lookup_insert_ne _ _ (Ne.symm hdi)] at hx; exact hTi d i b hx
 
 /-- **A torn incarnation, current by a quarter of the incarnations, is among the torn directories.** -/
-theorem walTornAuth_lookup (Tc : GSet GoString) (dir : GoString) (I : GMap GoString Nat) :
-    ⊢@{IProp GF} walTornAuth (W := W) Tc -∗ walTornI (W := W) dir (incOf I dir) -∗ walIncQ (W := W) I -∗
-      ⌜dir ∈ Tc⌝ ∗ walTornAuth (W := W) Tc ∗ walIncQ (W := W) I := by
+theorem walTornAuth_lookup (Tc Cc : GSet GoString) (dir : GoString) (I : GMap GoString Nat) :
+    ⊢@{IProp GF} walTornAuth (W := W) Tc Cc -∗ walTornI (W := W) dir (incOf I dir) -∗ walIncQ (W := W) I -∗
+      ⌜dir ∈ Tc⌝ ∗ walTornAuth (W := W) Tc Cc ∗ walIncQ (W := W) I := by
   unfold walTornAuth walTornI walIncS walIncQ
   letI := walAllG (W := W)
-  iintro ⟨%Tm, %I', Ha, #Hm, HI', %hTa, %hTi⟩ #Ht HI
+  iintro ⟨%Tm, %I', Ha, #Hm, HI', %hTa, %hCa, %hTi⟩ #Ht HI
   icases ghostVar_agree $$ HI' HI with %e
   subst e
   icases ghost_map_lookup $$ Ha Ht with %h
@@ -1868,15 +1966,40 @@ theorem walTornAuth_lookup (Tc : GSet GoString) (dir : GoString) (I : GMap GoStr
   · ipureintro; exact (hTa dir).2 h
   iexists Tm, I'
   iframe Ha Hm HI'
-  ipureintro; exact ⟨hTa, hTi⟩
+  ipureintro; exact ⟨hTa, hCa, hTi⟩
+
+/-- **A clean incarnation, current by a quarter of the incarnations, is among the clean directories.** -/
+theorem walTornAuth_cleanLookup (Tc Cc : GSet GoString) (dir : GoString) (I : GMap GoString Nat) :
+    ⊢@{IProp GF} walTornAuth (W := W) Tc Cc -∗ walCleanI (W := W) dir (incOf I dir) -∗ walIncQ (W := W) I -∗
+      ⌜dir ∈ Cc⌝ ∗ walTornAuth (W := W) Tc Cc ∗ walIncQ (W := W) I := by
+  unfold walTornAuth walCleanI walIncS walIncQ
+  letI := walAllG (W := W)
+  iintro ⟨%Tm, %I', Ha, #Hm, HI', %hTa, %hCa, %hTi⟩ #Ht HI
+  icases ghostVar_agree $$ HI' HI with %e
+  subst e
+  icases ghost_map_lookup $$ Ha Ht with %h
+  iframe HI
+  isplitr
+  · ipureintro; exact (hCa dir).2 h
+  iexists Tm, I'
+  iframe Ha Hm HI'
+  ipureintro; exact ⟨hTa, hCa, hTi⟩
 
 /-- `walTornAuth_insertG` with a quarter. -/
-theorem walTornAuth_insert (Tc : GSet GoString) (dir : GoString) (I : GMap GoString Nat) :
-    ⊢@{IProp GF} walTornAuth (W := W) Tc -∗ walIncQ (W := W) I ==∗
-      walTornAuth (W := W) (<[dir := ()]> Tc) ∗ walTornI (W := W) dir (incOf I dir) ∗ walIncQ (W := W) I := by
+theorem walTornAuth_insert (Tc Cc : GSet GoString) (dir : GoString) (I : GMap GoString Nat) (hc : dir ∉ Cc) :
+    ⊢@{IProp GF} walTornAuth (W := W) Tc Cc -∗ walIncQ (W := W) I ==∗
+      walTornAuth (W := W) (<[dir := ()]> Tc) Cc ∗ walTornI (W := W) dir (incOf I dir) ∗ walIncQ (W := W) I := by
   unfold walIncQ
   iintro Ha HI
-  iapply walTornAuth_insertG $$ Ha HI
+  iapply walTornAuth_insertG Tc Cc dir _ I hc $$ Ha HI
+
+/-- `walTornAuth_mintG` with a quarter. -/
+theorem walTornAuth_mint (Tc Cc : GSet GoString) (dir : GoString) (I : GMap GoString Nat) (ht : dir ∉ Tc) :
+    ⊢@{IProp GF} walTornAuth (W := W) Tc Cc -∗ walIncQ (W := W) I ==∗
+      walTornAuth (W := W) Tc (<[dir := ()]> Cc) ∗ walCleanI (W := W) dir (incOf I dir) ∗ walIncQ (W := W) I := by
+  unfold walIncQ
+  iintro Ha HI
+  iapply walTornAuth_mintG Tc Cc dir _ I ht $$ Ha HI
 
 /-- **The keys' authority across a bump of the incarnations** (P6b state C, `Discard`'s commits): its eighth
 `walIncS I` out (W1 Type bytes: a sixteenth, `walTornAuth` holding the other); given back at `I'` (every incarnation at least as high), the authority holds the keys of the
@@ -2867,19 +2990,36 @@ end ghostInv
 
 /-! ## A generation's start -/
 
+/-- **The boot's clean keys** (`hNT`, WT-1's route (1)): `(d, 0) ↦ false` for each `d` of `Cb`, the WALs whose layout
+at the generation's start has F-Z. -/
+def cleanMap0 (Cb : GSet GoString) : GMap (GoString × Nat) Bool :=
+  ⟨fun k => if k.2 = 0 ∧ (Cb.lookup k.1).isSome then some false else none, by
+    obtain ⟨l, hl⟩ := Cb.finite
+    refine ⟨l.map (fun d => (d, 0)), fun k h => ?_⟩
+    by_cases hk : k.2 = 0 ∧ (Cb.lookup k.1).isSome
+    · obtain ⟨a, b⟩ := k
+      simp only at hk
+      obtain ⟨rfl, hk2⟩ := hk
+      exact List.mem_map.2 ⟨a, hl a hk2, rfl⟩
+    · simp [hk] at h⟩
+
+theorem cleanMap0_lookup (Cb : GSet GoString) (k : GoString × Nat) :
+    cleanMap0 Cb !! k = if k.2 = 0 ∧ (Cb !! k.1).isSome then some false else none := rfl
+
 section init
 variable {GF : BundledGFunctors} {hlc : HasLC} [GooseExts] [GooseInterp] [G : GooseGlobalGS hlc GF]
 
 /-- **A new generation's ghost state** at the real state `s` (every WAL key in the area): the
 invariant's part, the program's map at `s.wal`, `s`'s fact, the lock token and the crash token; the
 WALs' step bound carried over (`walStepsLb`: a crash keeps a prefix of each history). -/
-theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (s : AbsDiskState) (hk : walKeysInArea s) :
+theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (s : AbsDiskState) (hk : walKeysInArea s)
+    (Cb : GSet GoString) :
     ⊢@{IProp GF} walStepsLb s -∗ |==> ∃ W : WalGS GF, ⌜W.roots = R⌝ ∗ walGhost (W := W) s ∗ walOwn (W := W) s.wal ∗
       walIncQ (W := W) ∅ ∗ walPastI (W := W) (s, ∅) ∗ walUnlockedTok (W := W) ∗ walCrashTok (W := W) ∗
       walCreatingAuth (W := W) ∅ ∗ walTailsAuth (W := W) ∅ ∗ walParkAuth (W := W) true ∗
       walDirKeysAuth (W := W) ∅ ∗ walCutAuth (W := W) none ∗ walOutAuth (W := W) WalOut.empty ∗
       walNamesAuth (W := W) none ∗ walSplitAuth (W := W) [] ∗ walSplitFrag (W := W) [] ∗
-      walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) ∅ := by
+      walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) ∅ Cb ∗ □ (∀ d, ⌜d ∈ Cb⌝ -∗ walCleanI (W := W) d 0) := by
   iintro #Hstp
   imod absDisk_local_init hPre s hk with ⟨%hA, Hctx, Hst⟩
   letI := hA.absDiskAllG
@@ -2900,7 +3040,10 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
   imod (ghost_map_alloc_empty (GF := GF) (K := GoString) (V := GName × Nat × Bool × Bool)) with ⟨%γl, Hl⟩
   imod (ghostVar_alloc (GF := GF) (∅ : GMap GoString Nat)) with ⟨%γlk, Hlk⟩
   imod (ghostVar_alloc (GF := GF) (∅ : GMap GoString Nat)) with ⟨%γI, HI⟩
-  imod (ghost_map_alloc_empty (GF := GF) (K := GoString × Nat) (V := Unit)) with ⟨%γtz, Htz⟩
+  imod (ghost_map_alloc_empty (GF := GF) (K := GoString × Nat) (V := Bool)) with ⟨%γtz, Htz⟩
+  imod ghost_map_insert_persist_big (GF := GF) (cleanMap0 Cb) (fun _ _ h => by simp at h) $$ Htz
+    with ⟨Htz, #Htze⟩
+  rw [GMap.map_union_empty] at *
   icases (ghostVar_split_half (GF := GF) γI 1 (∅ : GMap GoString Nat)).1 $$ HI with ⟨HI1, HI2⟩
   icases (ghostVar_split_half (GF := GF) γI (1 : Qp).half (∅ : GMap GoString Nat)).1 $$ HI2 with ⟨HI2, HI3⟩
   icases (ghostVar_split_half (GF := GF) γI (1 : Qp).half.half (∅ : GMap GoString Nat)).1 $$ HI2 with ⟨HIk, HIr⟩
@@ -2981,14 +3124,24 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
     isplitl [HIr]
     · unfold walIncEAny walIncE
       iexists ∅; iexact HIr
-    · unfold walTornAuth walIncS
-      iexists ∅, ∅
-      iframe Htz HItz
-      isplitl
-      · iapply BigSepM.bigSepM_empty.2; iempintro
-      · ipureintro
-        exact ⟨fun d => by simp [GMap.not_elem_of_empty, GMap.lookup_empty],
-          fun d i h => by simp [GMap.lookup_empty] at h⟩
+    · isplitl [Htz HItz]
+      · unfold walTornAuth walIncS
+        iexists cleanMap0 Cb, ∅
+        iframe Htz HItz Htze
+        ipureintro
+        refine ⟨fun d => ?_, fun d => ?_, fun d i b h => ?_⟩
+        · rw [cleanMap0_lookup]; simp [GMap.not_elem_of_empty]
+        · rw [cleanMap0_lookup, GMap.mem_iff]; cases Cb !! d <;> simp
+        · rw [cleanMap0_lookup] at h
+          by_cases hc : i = 0 ∧ (Cb !! d).isSome
+          · rw [hc.1]; exact Nat.zero_le _
+          · simp only [hc, ite_false] at h; cases h
+      · iintro !> %d %hd
+        unfold walCleanI
+        have hl : cleanMap0 Cb !! (d, 0) = some false := by
+          rw [cleanMap0_lookup, (GMap.mem_iff _ _).1 hd]; simp
+        iapply (BigSepM.bigSepM_lookup (Φ := fun (k : GoString × Nat) (u : Bool) =>
+          iprop(k ↪[γtz]□ u)) hl) $$ Htze
 
 end init
 

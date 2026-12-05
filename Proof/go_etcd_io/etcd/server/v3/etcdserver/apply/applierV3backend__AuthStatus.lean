@@ -38,7 +38,7 @@ theorem apply.applierV3backend.AuthStatus.wp_proof
   iunfold apply.backendOptsOk at Hok
   icases Hok with ⟨-, -, -, -, -, #Has, -⟩
   iunfold apply.isAuthStore at Has
-  icases Has with ⟨%ai, %Hai, -, -, -, -, -, #HEn, #HRev, -⟩
+  icases Has with ⟨%ai, %Hai, -, -, -, -, #HEn, #HRev, -⟩
   iStructNamed Hopts
   wp_auto
   rw [Hai]

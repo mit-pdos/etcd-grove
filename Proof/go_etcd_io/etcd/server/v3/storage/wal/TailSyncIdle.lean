@@ -386,13 +386,14 @@ theorem walInvBody_syncIdle (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : I
       iexists ∅
       ihave HL := walLentRes_insert_same (W := W) ∅ Ls dir lay (syncLay lay pre g0) hl rfl id
         (fun h => absurd (GMap.lookup_empty _) h) (fun _ => id) (fun h => absurd (GMap.lookup_empty _) h) $$ HL
-      ihave HL := walLentRes_tt (W := W) _ (tornIn_lay (lay' := syncLay lay pre g0) hl rfl rfl rfl
+      ihave HL := walLentRes_tt (W := W) (tornClean C Mr s (<[dir := syncLay lay pre g0]> Ls))
+        (tornIn_lay (lay' := syncLay lay pre g0) hl rfl rfl rfl
         (fun _ h g' hg' => by
           have e : g' = syncTail g0 := by simp [syncLay] at hg'; exact hg'.symm
           subst e
           have e2 : (syncTail g0).bs.map (·.1) = g0.bs.map (·.1) := by simp [syncTail, durB]
           show TornAt _ ((syncTail g0).bs.map (·.1)) lay.z0 _
-          rw [e2]; exact h g0 (by rw [hs]; simp))) $$ HL
+          rw [e2]; exact h g0 (by rw [hs]; simp))) (cleanZ_lay (lay' := syncLay lay pre g0) hl rfl rfl) $$ HL
       iframe HTa HL
       isplitr
       · ipureintro; intro i hi; exact absurd (he0 i) hi

@@ -56,7 +56,7 @@ theorem Member.wp_proof
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Member.spec (GF := GF) (hG := hG) := by
-  intro π TB RB peer client id ctxs boot c Hbf hlp hlc HLv Haf Hbuq Hrf Hdbo Hms
+  intro π TB RB peer client id ctxs boot c Hbf hlp hlc HLv Hbuq Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := RB.receiptBound_le
   have HrbN : receiptBound GF ≤ 2 ^ 48 - 1 + 1 := Nat.le_trans RB.receiptBound_le (by decide)
@@ -115,7 +115,7 @@ theorem Member.wp_proof
   ihave Hstart := etcdstart.memberStartRes_one (GF := GF) name $$ [Hwa]
   · iframe; iframe #
   wp_apply (etcd_dist.wp_StartServer1_slice wp_StartServer wp_MarshalBoot hne (2 ^ 48 - 1) name peer client lg id
-      ctxs boot Hbf hpl (by decide) (by decide) Hpf Hcf Htb Hrb48 HrbN HwbN Haf Hbuq Hdbo c Hcok (c.ls id))
+      ctxs boot Hbf hpl (by decide) (by decide) Hpf Hcf Htb Hrb48 HrbN HwbN Hbuq Hdbo c Hcok (c.ls id))
     $$ [Hlh Hlslot Htok Hstart Hsl] as %srv %err Hr
   · isplitl [Hlh Hlslot]
     · isplitl [Hlh]

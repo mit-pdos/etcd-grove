@@ -286,11 +286,28 @@ private def isMvccWatchStreamRest (ws : GoInterface) (γ : MvccName) (ι : WsNam
 /-- **The stream's state is `S`** (exclusive, timeless; the client's). -/
 @[no_expose] def wsState (ι : WsName) (S : StreamState) : IProp GF := api.wsStateI ι S
 
+end vocab
+
+section vocabG
+variable [GooseExts] [GooseInterp]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+
 /-- **The stream has sent at least `n` responses** (persistent; round 14, A1): `Watch` gives it at
 the watcher's stamp `k`, so that a client can match a stream-wide progress response (the `j`-th
 received, `j ≥ k`) with the watchers registered before it; the non-blocking receive's empty case
-bounds it by what was received (`wsChan_recv`). -/
+bounds it by what was received (`wsChan_recv`). (#84 W(c), 2026-12-04: stated over the
+global ghost state `GooseGlobalGS`, which is all its body reads, as `mvccImage`, so that the
+watch stream's content can sit in a service table; meaning unchanged.) -/
 @[no_expose] def wsSentLb (ι : WsName) (n : Nat) : IProp GF := api.wsSentLbI ι n
+
+end vocabG
+
+section vocab
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- **The consumer has received `rs`**, in order (exclusive, timeless). -/
 @[no_expose] def wsRecv (ι : WsName) (rs : List WResp) : IProp GF := api.wsRecvI ι rs

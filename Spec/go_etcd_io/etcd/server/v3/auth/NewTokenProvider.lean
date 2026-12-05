@@ -10,6 +10,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
 public import Proof.go_etcd_io.etcd.server.v3.auth.TokenSimpleAdmin
+public import Proof.go_etcd_io.etcd.server.v3.auth.TokenOff
 
 @[expose] public section
 
@@ -35,7 +36,11 @@ interface). For the options `"simple"` and a positive TTL (2026-10-25, the auth 
 provider is the simple one, with `newTokenProviderSimple`'s facts: its index waiter `iw`
 (read-only; the provider's `info` calls it, whose contract, `simpleWaitOk`, its caller states) and,
 under fresh names, `simpleOk`, `simpleAdmin` and the rights' authority, from which
-`tokenSimple_okA` gives the token provider's contract. No path panics (`decomposeOpts`'s
+`tokenSimple_okA` gives the token provider's contract. Otherwise, on success, the provider a
+disabled auth store needs (`auth.tokenProviderOff`, `NewAuthStore`'s premise: one of the package's
+three providers, the simple one with the admin half of its keeper field; #89 step 1c, 2026-12-05,
+`notes/axiom-review/newauthstore-reqclause.md`, D: until then `NewAuthStore` took only `tp ≠ nil`);
+in the simple case it follows from `simpleOk ∗ simpleAdmin` (`auth.tokenProviderOff_simple`). No path panics (`decomposeOpts`'s
 `strings.Split` has a first field; the JWT constructor returns: its axiom). The logger is nil or a zap logger (`zapLoggerOrNil`; premise fixes 6): Go
 logs under `lg != nil`, and the providers replace nil by `zap.NewNop()`. -/
 abbrev auth.NewTokenProvider.spec : Prop :=
@@ -45,7 +50,7 @@ abbrev auth.NewTokenProvider.spec : Prop :=
       (Val #opts)) (Val #iw)) (Val #ttl))
   {{ (tp err : GoInterface), RET (PairV #tp #err);
       ⌜err = GoInterface.nil → tp ≠ GoInterface.nil⌝ ∗
-      (⌜opts ≠ go!"simple" ∨ sint.Z ttl ≤ 0⌝ ∨
+      ((⌜opts ≠ go!"simple" ∨ sint.Z ttl ≤ 0⌝ ∗ (⌜err = GoInterface.nil⌝ -∗ auth.tokenProviderOff tp)) ∨
         ∃ (p : Loc) (γt γf : GName), ⌜err = GoInterface.nil ∧
           tp = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.tokenSimple.ty) #p⌝ ∗
           auth.tsF go!"indexWaiter" p ↦□ iw ∗ auth.simpleOk p γt γf ∗ auth.simpleAdmin p ∗
@@ -62,7 +67,7 @@ abbrev auth.NewTokenProvider.specAt : Prop :=
       (Val #opts)) (Val #iw)) (Val #ttl))
   {{ (tp err : GoInterface), RET (PairV #tp #err);
       ⌜err = GoInterface.nil → tp ≠ GoInterface.nil⌝ ∗
-      (⌜opts ≠ go!"simple" ∨ sint.Z ttl ≤ 0⌝ ∨
+      ((⌜opts ≠ go!"simple" ∨ sint.Z ttl ≤ 0⌝ ∗ (⌜err = GoInterface.nil⌝ -∗ auth.tokenProviderOff tp)) ∨
         ∃ (p : Loc), ⌜err = GoInterface.nil ∧
           tp = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.tokenSimple.ty) #p⌝ ∗
           auth.tsF go!"indexWaiter" p ↦□ iw ∗ auth.simpleOk p γt γf ∗ auth.simpleAdmin p) }}

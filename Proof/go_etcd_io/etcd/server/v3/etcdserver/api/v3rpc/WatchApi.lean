@@ -144,7 +144,15 @@ def srvOnce (W : SrvW GF) : IProp GF :=
   iprop(□ ∀ (L : mvcc.Log) (c : Int) (lo : Nat), W.histLb L -∗ W.crevOk c ={⊤}=∗
     ⌜mvcc.api.onceUpTo L lo c⌝)
 
-/-! ## One run's ghost state (the draft's §3) -/
+end defs
+
+section defsG
+variable [GooseExts] [GooseInterp]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+
+/-! (#84 W(c), 2026-12-04: the definitions below read only the global ghost state, so they are
+declared over `GooseGlobalGS`, as `mvccImage` (S2), for the watch stream's content in a service
+table; meaning unchanged; under `[HeapGS]` the instance is `hG.goose_globalGS`.) -/
 
 /-- The registry's entry (persistent). -/
 def regIs (γreg : GName) (id : w64) (i : RegInfo) : IProp GF :=
@@ -188,6 +196,29 @@ instance rcvLb_persistent (γr : GName) (l : List mvcc.api.WResp) :
     Persistent (rcvLb (GF := GF) γr l) := by
   unfold rcvLb; infer_instance
 
+/-- **The send loop's snapshot of the received responses `rs`** (the draft's `rcvSnap`, at the
+server's side `W`, the registry `γreg` and the cancel requests `cq`; `InvWatch.lean`'s
+`rcvSnap r`): the API's watch guarantee at some state `σ` and stream state `S` of a moment after the
+receive of `rs`'s last, the notified log's certified lower bound and the compaction revision's
+permit at it, each of `S`'s watchers registered (`regIs`) and live or cancelled at the client's
+request. -/
+def rcvSnapG (W : SrvW GF) (γreg : GName) (cq : w64 → IProp GF) (rs : List mvcc.api.WResp)
+    (σ : mvcc.api.MvccState) (S : mvcc.api.StreamState) : IProp GF :=
+  iprop(⌜mvcc.api.wsRecvOk σ S rs ∧ ∀ id w, S.ws !! id = some w → w.fs = []⌝ ∗
+    W.histLb σ.notifiedLog ∗ W.crevOk σ.crev ∗
+    □ ([∗map] id ↦ w ∈ S.ws, regIs γreg id (regInfoOf w) ∗ (⌜w.live = true⌝ ∨ cq id)))
+
+end defsG
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+
+/-! ## One run's ghost state (the draft's §3) -/
+
 /-- The close token (exclusive; `close`'s until it closes the stream). -/
 def closeTok (γcl : GName) : IProp GF := dghostVar γcl (DFrac.own 1) ()
 
@@ -220,18 +251,6 @@ def wsInvG (ι : mvcc.api.WsName) (γreg γtok γpk γcl : GName) (cq : w64 → 
     ([∗map] id ↦ w ∈ S.ws, ⌜w.live = true⌝ ∨ cq id) ∗
     (⌜S.closed = false⌝ ∨ closeTok γcl) ∗
     (∃ P : GMap w64 Bool, ghostMapAuth γpk 1 P ∗ ⌜∀ id, (P !! id).isSome → (T !! id).isSome⌝))
-
-/-- **The send loop's snapshot of the received responses `rs`** (the draft's `rcvSnap`, at the
-server's side `W`, the registry `γreg` and the cancel requests `cq`; `InvWatch.lean`'s
-`rcvSnap r`): the API's watch guarantee at some state `σ` and stream state `S` of a moment after the
-receive of `rs`'s last, the notified log's certified lower bound and the compaction revision's
-permit at it, each of `S`'s watchers registered (`regIs`) and live or cancelled at the client's
-request. -/
-def rcvSnapG (W : SrvW GF) (γreg : GName) (cq : w64 → IProp GF) (rs : List mvcc.api.WResp)
-    (σ : mvcc.api.MvccState) (S : mvcc.api.StreamState) : IProp GF :=
-  iprop(⌜mvcc.api.wsRecvOk σ S rs ∧ ∀ id w, S.ws !! id = some w → w.fs = []⌝ ∗
-    W.histLb σ.notifiedLog ∗ W.crevOk σ.crev ∗
-    □ ([∗map] id ↦ w ∈ S.ws, regIs γreg id (regInfoOf w) ∗ (⌜w.live = true⌝ ∨ cq id)))
 
 /-- The update `Watch` commits for a fresh, unfiltered watcher (the draft's O1 `COMM`): on a
 closed stream the id `-1`; on an open one its registry entry, its token, the stream's sent count

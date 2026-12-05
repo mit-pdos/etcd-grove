@@ -544,46 +544,56 @@ theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data)
   iapply BigSepM.bigSepM_empty.2
   iempintro
 
-/-- (G1 (β), the crash-mode `New`) **The record's handoff** from bbolt's `Open` to the backend's commit
-invariant: bbolt's crash record of the new database `γd`, file `i0`, at `(D, D)`, with the client's payload,
-from `Open`'s commit point (where its update allocates this invariant, inside `Open.specC`'s `COMM`) until
-`New` moves both into its commit invariant (`cmt_alloc_crash`); then the handoff's token `gh`, which `New`
-holds until that move. So the record is never in a local frame. -/
-def recInv (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (gh : GName) : IProp GF :=
-  inv (bN.@"rec") iprop((dbCrashKeep γd i0 D D ∗ KB D D) ∨ ghostVar gh 1 ())
-
-instance recInv_persistent (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
-    (gh : GName) : Persistent (recInv (GF := GF) γd i0 D KB gh) := by
-  unfold recInv; infer_instance
+-- `recInv`, `bkRecAt` and `bkRecAt_crash`: in `InvNew.lean` (B4-R route R, 2026-12-05: `newFileM`'s update names them).
 
 /-- (G1 (β)) **The crash-mode commit invariant** from the record's handoff (with its token) and the fresh
-parts, in one ghost step: the record and the payload move from `recInv` (the token in their place) into
-`cmtInvKc`'s running branch, at the committed data `D` with the fallback `D`. -/
-theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data) (i0 : Fs.Ino)
+parts, in one ghost step: the record and the payload move from `recInv` (the token and the forward link to the new
+invariant in their place) into `cmtInvKc`'s running branch, at the committed data `D` with the fallback `D`; if a
+crash handler already took the record (the handoff's crashed side), the commit invariant starts on its crashed side
+with the token found there. -/
+theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (D : Data) (i0 : Fs.Ino)
     (KB : Data → Data → IProp GF) (IC : Data → IProp GF) (gic γt : GName)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (gh : GName) :
-    (recInv γ.db i0 D KB gh ∗ ghostVar gh 1 ()) ∗ (kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC) ∗
-      kbIcLaw γ P W Pk IC ∗ bModeGic γ gic ∗ cmtFresh γ P D ⊢
-      |={⊤}=> cmtInvM γ P W Pk (BMode.crash i0 KB IC gic γt rfl hKBt : BMode HasLC.hasLC GF) := by
+    (recInv γ.db i0 D KB gh P W Pk IC gic γt ∗ ghostVar gh 1 ()) ∗
+      (kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC) ∗
+      kbIcLaw γ P (W γ) (Pk γ) IC ∗ bModeGic γ gic ∗ cmtFresh γ P D ⊢
+      |={⊤}=> cmtInvM γ P (W γ) (Pk γ) (BMode.crash i0 KB IC gic γt rfl hKBt : BMode HasLC.hasLC GF) := by
   iintro ⟨⟨#Hri, Htok⟩, ⟨#Hks, #Hsp⟩, #Hl, #Hg, Hf⟩
   iunfold cmtFresh at Hf
   icases Hf with ⟨%gm, %gc, #Hn, Hregm, Hregc, #Hfkr, Hrt⟩
   iunfold recInv at Hri
   iinv Hri with Hb Hclose
-  icases Hb with (Hb | >Htok')
+  icases Hb with (Hb | ⟨>Htok', -⟩ | ⟨Hcr, Htk⟩)
   rotate_left
   · ihave %Hv := ghostVar_valid_2 gh () 1 () 1 $$ Htok Htok'
     exfalso
     have : ((1 : Qp) : Rat) + 1 ≤ 1 := Hv.1
     have : (0 : Rat) < (1 : Qp) := (1 : Qp).2
     grind
-  imod Hclose $$ [Htok] with -
-  · inext; iright; iexact Htok
-  unfold cmtInvM cmtInvKc
-  imod inv_alloc cmtN ⊤ iprop(cmtBodyK γ P W Pk i0 KB ∨ (crashed ∗ token γt)) $$ [Hb Hregm Hregc Hrt]
-    with #Hinv
+  · -- the crash handler took the record: the commit invariant on its crashed side
+    imod inv_alloc cmtN (⊤ \ ↑(bN.@"rec")) iprop(cmtBodyK γ P (W γ) (Pk γ) i0 KB ∨ (crashed ∗ token γt))
+      $$ [Hcr Htk] with #Hinv
+    rotate_left
+    · imod Hclose $$ [Htok] with -
+      · inext; iright; ileft; iframe Htok; iexists γ
+        unfold cmtInvKc
+        iframe Hks Hl Hg Hsp Hinv
+        ipureintro; rfl
+      unfold cmtInvM cmtInvKc
+      dsimp only
+      imodintro
+      iframe Hks Hl Hg Hsp Hinv
+    inext; iright; iframe Hcr Htk
+  imod inv_alloc cmtN (⊤ \ ↑(bN.@"rec")) iprop(cmtBodyK γ P (W γ) (Pk γ) i0 KB ∨ (crashed ∗ token γt))
+    $$ [Hb Hregm Hregc Hrt] with #Hinv
   rotate_left
-  · dsimp only
+  · imod Hclose $$ [Htok] with -
+    · inext; iright; ileft; iframe Htok; iexists γ
+      unfold cmtInvKc
+      iframe Hks Hl Hg Hsp Hinv
+      ipureintro; rfl
+    unfold cmtInvM cmtInvKc
+    dsimp only
     imodintro
     iframe Hks Hl Hg Hsp Hinv
   inext

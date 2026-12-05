@@ -68,8 +68,7 @@ theorem MainPartition.wp_proof
     (wp_writer : writer.spec (GF := GF) (hG := hG))
     (wp_apiserver : apiserver.spec (GF := GF) (hG := hG)) :
     MainPartition.spec (GF := GF) (hG := hG) := by
-  intro k N ids ps ctxs boot sched steps hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Haf
-    Hbuq Hrf Hdbo Hmux Hms hAs
+  intro k N ids ps ctxs boot sched steps hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux Hms hAs
   haveI : ThreadBoundLe GF (2 ^ 28) := ⟨Htb⟩
   haveI : ReceiptBoundLe GF (2 ^ 48) := ⟨Hrb48⟩
   haveI : ReceiptBoundLe GF (N + 1) := ⟨HrbN⟩
@@ -108,7 +107,7 @@ theorem MainPartition.wp_proof
   wp_apply wp_NewNop as %lg #Hlgz
   (try wp_auto)
   -- `startCluster(k, lg)`, in compaction mode
-  wp_apply (wp_startCluster k N ids ps ctxs boot lg hk1 hk Hlen Hbf HLv HwbN Haf Hbuq Hrf Hdbo Hmux Hms)
+  wp_apply (wp_startCluster k N ids ps ctxs boot lg hk1 hk Hlen Hbf HLv HwbN Hbuq Hrf Hdbo Hmux Hms)
     $$ [Hstart Hbrs Htok] as %srvs %brs %baddrs %ok Hup
   · iframe; iframe #
   icases Hup with (%Hok | ⟨%Hok, Htok, Hup⟩)
