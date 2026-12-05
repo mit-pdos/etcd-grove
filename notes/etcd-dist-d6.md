@@ -4047,8 +4047,9 @@ run's keep `KeepB`, i.e. the opener's `cmtInvK`, never from `isBackend`). **Plan
 
 Branch `imgrow/2026-12-05` off `lean` `9a0bef5920`. Owner: upamanyus worker, session 94365971 (#50 7438313714,
 7438333340; assignment 7436522641). It serves theorem A's `hR` (the crash instance of `kbIcLaw`, which B4-R takes as
-an explicit hypothesis) and the backend part of `hF0e`. **Plan only: no Lean was changed. Stopped for the go-ahead,
-because the decided route (A) cannot be carried out as stated (§2), so the route needs a decision first.**
+an explicit hypothesis) and the backend part of `hF0e`. **Status (2026-12-05): §10 is the START HERE.** (2a) part 1:
+the variant `mvccImage_commitE.law` is built; (T)'s texts are ledgered and await review. §§1-9 are the plan and
+design, written before any Lean.
 
 ### 0. What landed since the T10 design (reconciliation)
 
@@ -4644,3 +4645,29 @@ So (B′)'s total grows from 1400-2900 to about 2200-4500.
 3. (e): IC's retired disjunct, and whether a renamed-over backend's crash payload may be dropped.
 4. Whether the size now argues for revisiting (A) with an exact `Pk` mirror written by every unlocker. §2's finding 1
    still rules that out, because the unlockers are generic in `Pk`.
+
+### 10. (2a) part 1: the variant built; (T)'s texts ledgered, stopped on the fallout (2026-12-05, same branch)
+
+**START HERE.** Assignment: (2a) part 1, mvcc only (#50 7439256040, coordinator-E's OK of 7439235468).
+- **Done: the variant (V).** `mvccImage_commitE.law` replaces `mvccImage_commitSt.law` in place
+  (`Spec/…/mvcc/EtcdBackend.lean`, section `commit`). It is proved by `mvccImage_commitE.law_holds`
+  (`storage/mvcc/Api/SnapLaws.lean`) and exported as `mvccApi_mvccImage_commitE_law_holds` (`ApiResults`). Its axioms
+  are Lean's three.
+  - `lateW_regd` now takes `E` with `↑mvccN ⊆ E`, by `mvccN_writer_reg` (`writerN ⊆ E`, `regN ⊆ E ∖ writerN`).
+  - `σ.pending = none` comes from the checked-in slot's `pndPart (pndW γ) none` against `mvccStateI`'s half.
+  - The ledger entry is applied.
+- **(T) is not implemented; its texts are ledgered as proposed** (the ledger's 2026-12-05 entry "the open-write ticket
+  `mvccWOpen`", with exact before and after texts, for fd2397cc's review). The design is refined from §9 (d): the
+  ticket comes in `Write`'s begin update (`β`) and goes back in `End`'s bump update (`α`), so txn's specs pass it
+  through untouched. The server's begin builder deposits it in `kvStoreInv`, and its end builder takes it back.
+- **Why it stopped.** Re-proving the clients needs the ticket stored between two separate builders:
+  - the server's `auBegin`/`auEnd` builders (`KVStoreCore.lean`), so `kvStoreInv` needs a new row;
+  - mvccfull's builders, so mvccfull's invariant needs one too.
+
+  That is server and example design beyond "mvcc only", and the fallout, counted in the ledger entry, is about 12-15
+  client files plus about 18 mvcc files.
+- **Next:**
+  1. fd2397cc reviews (T)'s texts; coordinator-E decides whether (T)'s client side lands with the (2a) row.
+  2. Then implement mvcc's side: `AbsNames.wo`, the token in `writerL`, `writeCb` and the bump callback, and
+     `mvccWOpen_excl.law`.
+  3. Then the clients, in the order of the ledger's list.
