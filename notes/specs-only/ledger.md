@@ -23,6 +23,26 @@ One entry per defect, newest first, in this format:
 - **Change (before → after).** Post `s ↦* vs ∗ v ↦*{dq} vs` → `s ↦* vs ∗ v ↦*{dq} vs ∗ ⌜vs = [] → s = slice.nil⌝`
   (a strengthening; proved from the body; the ten calls, in nine generated `*__PbModelDecodeField` proofs, re-checked).
 - **Decision.** pb37 lead; coordinator-E to confirm.
+## 2026-12-04: `contention.NewTimeoutDetector.spec`'s precondition `True` is unprovable once the package has bodies (contention-noax)
+
+- **Spec** (trusted until now: the axiom `contention.NewTimeoutDetector.wp_proof`).
+  `contention.NewTimeoutDetector.spec` (`Spec/go_etcd_io/etcd/pkg/v3/contention/NewTimeoutDetector.lean`); its post
+  `isRNTimeoutDetector` (`InvRaftNode.lean`) is unchanged. SpecPlan: no counterpart.
+- **Defect.** With `pkg/v3/contention` translated with its bodies, `Observe` calls `time.Now()`, whose spec takes
+  `isPkgInit time`. The precondition `True` puts no init fact in scope, so the `Observe` triple inside
+  `isRNTimeoutDetector` cannot be proved. The spec is true of Go; it is only unprovable.
+- **Evidence.** `Code/go_etcd_io/etcd/pkg/v3/contention.lean` (`TimeoutDetector.Observe.impl` resolves
+  `time.Now`); Perennial's `time.Now.spec` (`Perennial/Spec/time/Now.lean`: `{{ isPkgInit time }}`).
+- **Change.** The precondition becomes the standard package-init premise.
+  - Before: `{{ (True : IProp GF) }} NewTimeoutDetector #d {{ td, RET #td; isRNTimeoutDetector td }}`.
+  - After: `{{ isPkgInit contention }} NewTimeoutDetector #d {{ td, RET #td; isRNTimeoutDetector td }}`.
+  - `isRNTimeoutDetector` keeps its `True`-precondition method triples: their proofs take the persistent init facts
+    and the mutex invariant from `NewTimeoutDetector`'s proof. The only caller, `newRaftNode.wp_proof`, holds
+    `isPkgInit etcdserver`, which imports `contention`, so it discharges the premise by `iPkgInit`. No top-level
+    statement changes.
+- **Decision.** Posted per coordinator-E #50 7426734304 ("ledger first and post it if `isPkgInit contention` is
+  needed"); the post is #50 7426799875 (proceeding unless coordinator-E objects).
+
 ## 2026-12-04: net/http's server-made answers admitted any body; no `Client.Get` spec; `ErrUseLastResponse` skipped (#85 T0, T1, T4: `bootstrap`'s network leg)
 
 - **Spec.** T4: `http.Proto.srvOk` (`Proof/net/http/Boundary.lean`; reached by the trust-boundary axiom

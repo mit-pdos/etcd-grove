@@ -1,6 +1,8 @@
-# Types and names only: function and method bodies are axiomatized.
-translate = ["!*"]
-imports = ["!*"]
+# The raft loop's timeout detector (contention.go), with bodies: `TimeoutDetector`,
+# `NewTimeoutDetector`, `Reset`, `Observe`.
+translate = ["!*", "TimeoutDetector", "NewTimeoutDetector", "TimeoutDetector.Reset",
+  "TimeoutDetector.Observe"]
+imports = ["!*", "sync", "time"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
