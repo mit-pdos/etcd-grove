@@ -33,7 +33,8 @@ forks per connection, `http.Serve_spec` since S1): every answer it writes keeps 
 `raftProto` admits keeps the member's invariants (the spec's docstring says why each path does). It takes (#85 S2) what
 the routes' constructors read: `etcdhttp`'s initialization, the server's footprint `srvPeerServeOk` (the gRPC run
 pool the hashKV, downgrade and version routes borrow from per request, the lessor `leasehttp.NewHandler` takes, the
-read view `ApplyWaitCommit` takes, the hashKV and downgrade handlers' cluster and KV fields), and `s.Logger()`'s reader
+read view `ApplyWaitCommit` takes, the hashKV and downgrade handlers' cluster and KV fields, and (#85 h36) the
+`/version` handler's, `etcdhttp.verSrvOk`), and `s.Logger()`'s reader
 slot (`srvLgReader s`, borrowed by `HashKVHandler` and `DowngradeEnabledHandler`, given back). The approved premise
 `net.http.godebugHttpmuxgo121 ≠ go!"1"` (`ServeMux`'s Go 1.22 patterns; the mux's axioms take it) is deferred until
 the top level assumes it (S4, #85 7430678351). **Known gap** (#85 7397578144, `notes/axiom-review/peerserve-promote-confid.md`):

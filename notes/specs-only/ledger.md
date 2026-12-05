@@ -8,6 +8,48 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-05: `srvPeerServeOk` lacks the `/version` route's server facts `etcdhttp.verSrvOk`, which no started-member predicate carries (#85, helper h36; pre-approved "when derivable", coordinator-E #85 7431467374)
+
+- **Spec.** `srvPeerServeOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/PeerServeOk.lean`, in the precondition of the
+  interim trusted `axiom etcd_dist.NewPeerHandler_dist.wp_proof`), and the definitions that carry its new conjunct from
+  `NewServer` to the `memberUp*_req` lemmas: `clusterVersionOk` (`etcdserver/InvStart.lean`), `etcdstart.memberUpL`,
+  `etcdstart.memberUpLK`, `etcdstart.memberUpOnL` (`examples/etcd/dist/MemberLessor.lean`); proved statements restated
+  with them: `memberUpOnL_eq` (by `rfl`), `memberUpOnL_intro` (`etcdstart/Start.lean`), `srvPeerServeOk_intro`. No
+  SpecPlan counterpart.
+- **Defect.** `NewPeerHandler_dist`'s precondition asks too little of its caller (S2's open item): the `/version` route's
+  handler needs `etcdhttp.verSrvOk s` (`∃ cl, srvClusterAddr s ↦□ cl ∗ clusterVersionMono cl`), which S2 could not put in
+  `srvPeerServeOk` because nothing in `memberUpL`/`memberUpLK`/`memberUpOnL` gives `clusterVersionMono cl`: it is proved
+  only inside `NewServer`'s proofs (`clusterVersionMono_ex`, `Hcvm`, from `RaftCluster.Version.spec`, `membership`'s
+  initialization and `cl ≠ nil`), where it is used to build `clusterVersionOk s` (the `ClusterVersion()` triple) and then
+  dropped.
+- **Evidence.** `NewServer.lean` (`ihave #Hcvm := clusterVersionMono_ex …`, used only for `clusterVersionOk`),
+  `NewServerR.lean` (the same); `clusterVersionOk s` is a conjunct of `isServerBuilt`/`isServerBuiltOn`/`srvBuiltRC`
+  (`"#Hcv"`), so it reaches the `Start` wrappers in `memberBuiltL`/`memberBuiltLK`/`memberBuiltOnL`.
+- **Change (before → after).**
+  * `clusterVersionOk s`: `∃ cl, srvClusterAddr s ↦□ cl ∗ □ (∀ h, {{rcVerTok cl h}} s.ClusterVersion() {{…}})` →
+    `∃ cl, srvClusterAddr s ↦□ cl ∗ clusterVersionMono cl ∗ □ (∀ h, …)` (the same `cl`; the triple unchanged).
+    Its two constructors (`NewServer`'s and `NewServerR`'s proofs) frame the `Hcvm` they already have; its one
+    destructor (`EtcdServer.start`'s proof) drops it.
+  * `memberUpL`, `memberUpLK`, `memberUpOnL` (and `memberUpOnL_eq`'s right side): `… srvRunPool s E ρ.rd ∗
+    srvRevokeBuilt s E ∗ …` → `… srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗ …`; the three `Start`
+    wrappers take it out of the built server before `Start` consumes it (new law `isServerBuiltC_cv`, persistent);
+    `memberUpOnL_intro` takes it as one more premise.
+  * `srvPeerServeOk s E ρ`: one more conjunct `etcdhttp.verSrvOk s` (its module imports `etcdhttp.VersionDefs`, a defs
+    module: no tier change); `srvPeerServeOk_intro` takes `clusterVersionOk s` as one more premise (`verSrvOk` follows:
+    the same `cl`); new elimination law `srvPeerServeOk_ver : srvPeerServeOk s E ρ ⊢ etcdhttp.verSrvOk s`.
+  * Unchanged: every axiom's text, every top-level statement, `memberBuilt*`, the `NewServer*` specs' text.
+- **Axioms whose meaning changes** (through the changed definitions; found by following every definition that mentions
+  them, transitively, to the axioms' statements):
+  * `etcd_dist.NewPeerHandler_dist.wp_proof` (through `srvPeerServeOk`, in its precondition): it takes more (the
+    `/version` route's server facts) and claims the same, so it asks more of its caller and stays true; it is now closer
+    to the route's proved spec (`versionHandler.spec`'s `□ etcdhttp.verSrvOk sp`).
+  * `etcd_dist.Serve_dist.wp_proof` (through `memberUpL`/`memberUpOnL`, in its precondition only): it takes one more
+    persistent conjunct and claims the same, so it stays true (a weaker statement).
+  * `clusterVersionOk` reaches no axiom: the definitions mentioning it transitively (`isServerBuilt*`, `srvBuilt*`,
+    `memberBuilt*`, the `NewServer`/`newServer`/`BuildServer`/`build`/`Start`/`start` specs and the restart specs) are
+    statements of proved theorems only; the posts that now claim `clusterVersionMono cl` (`NewServer*`) are proved.
+- **Decision.** Pre-approved, coordinator-E #85 7431467374 ("add it to `srvPeerServeOk` when derivable": it narrows the
+  axiom with a larger premise).
 ## 2026-12-05: `NewAlarmStore.spec` does not say the schema backend's pointer is not nil, which `restore`'s `ForceCommit` loads (alarm-noax; decided)
 
 - **Spec.** `v3alarm.NewAlarmStore.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3alarm/NewAlarmStore.lean`). No

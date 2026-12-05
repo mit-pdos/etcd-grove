@@ -47,7 +47,8 @@ the routes' constructors read once, at `NewPeerHandler` time (`notes/newpeerhand
 package initialization (which gives `etcdserver`'s and `leasehttp`'s), the server's persistent footprint
 `srvPeerServeOk s E ρ` (the gRPC run pool the hashKV, downgrade and version routes borrow from per request, the
 lessor `leasehttp.NewHandler` takes, the read view `ApplyWaitCommit` takes, the cluster and KV fields of the hashKV and
-downgrade handlers), and a reader slot of `s.lgMu` (`srvLgReader s`, which `HashKVHandler` and
+downgrade handlers, and, #85 h36, the `/version` handler's cluster field and its `Version()` contract,
+`etcdhttp.verSrvOk`), and a reader slot of `s.lgMu` (`srvLgReader s`, which `HashKVHandler` and
 `DowngradeEnabledHandler` borrow for `s.Logger()`), given back. **Deferred** (#85 7430678351): the approved text also
 takes `net.http.godebugHttpmuxgo121 ≠ go!"1"` (the mux's axioms and `RaftHandler.spec` do); the dist line's callers get
 it only with the top-level change S4, so it is not a premise yet (its slot is marked in the statement). Stronger
