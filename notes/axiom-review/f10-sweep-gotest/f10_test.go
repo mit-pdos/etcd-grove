@@ -31,6 +31,8 @@ import (
 	"go.etcd.io/etcd/api/v3/mvccpb"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/encoding"
+	gproto "google.golang.org/grpc/encoding/proto"
 	"google.golang.org/protobuf/encoding/prototext"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
@@ -376,4 +378,46 @@ func TestTxnEndToEnd(t *testing.T) {
 	if v == cmp.GetVersion() {
 		t.Fatal("expected the injected version")
 	}
+}
+
+// TestTxnSizeAmplifiedByUnknownFields: `ProtoMsg.wireLen`'s bound (`txnWireLen`) does not count a
+// nested level's unknown fields, and `txnReqAt` holds the nested requests read-only, so they may
+// be shared. 2^20 `RequestOp`s pointing to one put whose unknown fields hold one 2^28-byte record
+// of an undeclared field (valid wire format) have a `txnWireLen` near 2^28 (key, value and slack
+// per operation: below `grpcMsgMax = 2^32`, so `Invoke`'s premise holds), while `proto.Size`
+// counts the shared put at each reference (2^48 and more). grpc's codec allocates `proto.Size`
+// bytes before its size check: the allocation panics (above Go's `maxAlloc`).
+func TestTxnSizeAmplifiedByUnknownFields(t *testing.T) {
+	const n = 1 << 20
+	const ufLen = 1 << 28
+	payload := make([]byte, ufLen-16)
+	uf := protowire.AppendTag(nil, 100, protowire.BytesType) // field 100: undeclared in PutRequest
+	uf = protowire.AppendBytes(uf, payload)
+	put := &pb.PutRequest{Key: []byte("k"), Value: []byte("v")}
+	put.ProtoReflect().SetUnknown(protoreflect.RawFields(uf))
+	op := &pb.RequestOp{Request: &pb.RequestOp_RequestPut{RequestPut: put}}
+	ops := make([]*pb.RequestOp, n)
+	for i := range ops {
+		ops[i] = op
+	}
+	req := &pb.TxnRequest{Success: ops}
+	sz := proto.Size(req)
+	t.Logf("proto.Size = %d (about 2^%d); the model counts key+value+256 per operation: %d in all",
+		sz, bits(sz), n*(1+1+256))
+	defer func() {
+		r := recover()
+		t.Logf("grpc's proto codec Marshal: recovered %v", r)
+		if r == nil {
+			t.Fatal("expected a panic")
+		}
+	}()
+	_, _ = encoding.GetCodecV2(gproto.Name).Marshal(req)
+}
+
+func bits(n int) int {
+	b := 0
+	for ; n > 1; n >>= 1 {
+		b++
+	}
+	return b
 }
