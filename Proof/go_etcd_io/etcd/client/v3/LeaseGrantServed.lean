@@ -155,11 +155,11 @@ theorem etcd_leaseGrantHandlerOkGR (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   inext
   iintro %resp %err ⟨HS, Hout, Hg, #HSe⟩
   iunfold v3rpc.leaseGrantOut at Hout
-  icases Hout with (⟨%Hok, Hh, #Hf⟩ | %Herr)
+  icases Hout with (⟨%Hok, Hh, #Hf, -⟩ | %Herr)
   · icases Hg with (%Hne | ⟨%id', #Hid', Hgr, -⟩)
     · exact absurd Hok.1 Hne
     iunfold v3rpc.leaseHdrOut at Hh
-    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach⟩
+    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, -⟩
     iunfold v3rpc.hdrFilled at Hfd
     icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
     ipersist Hcid
@@ -225,11 +225,11 @@ theorem etcdLeaseGrantHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   inext
   iintro %resp %err ⟨HS, Hout, Hg, #HSe⟩
   iunfold v3rpc.leaseGrantOut at Hout
-  icases Hout with (⟨%Hok, Hh, #Hf⟩ | %Herr)
+  icases Hout with (⟨%Hok, Hh, #Hf, -⟩ | %Herr)
   · icases Hg with (%Hne | ⟨%id', #Hid', Hgr, Hres, #Hck⟩)
     · exact absurd Hok.1 Hne
     iunfold v3rpc.leaseHdrOut at Hh
-    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach⟩
+    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, -⟩
     iunfold v3rpc.hdrFilled at Hfd
     icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
     ipersist Hcid
@@ -299,7 +299,7 @@ theorem etcdLeaseRevokeHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   · icases Hg with (%Hne | ⟨Hres, #Hck⟩)
     · exact absurd Hok.1 Hne
     iunfold v3rpc.leaseHdrOut at Hh
-    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach⟩
+    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, -⟩
     iunfold v3rpc.hdrFilled at Hfd
     icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
     ipersist Hcid

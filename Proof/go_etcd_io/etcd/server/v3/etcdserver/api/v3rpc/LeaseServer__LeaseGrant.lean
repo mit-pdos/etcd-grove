@@ -45,11 +45,11 @@ theorem v3rpc.LeaseServer.LeaseGrant.wp_proof
   wp_apply HL $$ %ci %tok %cd %r %m %Q %n [HS Hid Hp] as %resp %err ⟨HS, Hans, Hg⟩
   · iframe; iframe #; ipureintro; exact HR
   iunfold v3rpc.leaseGrantAns at Hans
-  icases Hans with (⟨%Hok, Hh, #Hf⟩ | #Hse)
+  icases Hans with (⟨%Hok, Hh, #Hf, #Hrpb⟩ | #Hse)
   · obtain ⟨He, Hrn⟩ := Hok
     subst He
     iunfold v3rpc.leaseHdrAns at Hh
-    icases Hh with ⟨%h, %rv, #Hhf, Hw, %Hr0, #Hrev, #Hreach⟩
+    icases Hh with ⟨%h, %rv, #Hhf, Hw, %Hr0, #Hrev, #Hreach, #Hhpb⟩
     ihave Hin : v3rpc.hdrRevIn A.revR h rv $$ []
     · iunfold v3rpc.hdrRevIn
       ileft
@@ -73,7 +73,7 @@ theorem v3rpc.LeaseServer.LeaseGrant.wp_proof
       iframe
       iframe #
       ipureintro; exact Hr0
-    iexact Hf
+    iframe Hf Hrpb
   · ihave #Hse' := Hse
     iunfold v3rpc.srvErrIs at Hse'
     icases Hse' with ⟨%Hen, -⟩

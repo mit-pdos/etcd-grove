@@ -18317,3 +18317,38 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Applied (coordinator-E #81 7444218492: items 1–3 together on `f10-wirelen/2026-12-05`); `notes/audit.md`
   row `grpc.ClientConn.Invoke` (the size) gains "false again"; regression for S6's review:
   `TestTxnSizeAmplifiedByUnknownFields`.
+
+## 2026-12-05 — D11g: the lease grant's answers keep the reply's and the header's runtime cells (`pbMsg`) (#81 (b), helper s11b of grpc lead 11; decided, coordinator-E #81 7444666161, the plan `grpc/s11b/LU-PLAN.md` §3.1)
+
+- **Spec.** Proved specs and the definitions they name, none named by a trusted statement: `leaseGrantedResp`
+  (`Proof/…/etcdserver/LeaseGrant.lean`, in `EtcdServer.LeaseGrant.spec`'s post) and its twin `leaseGrantedRespAt`
+  (`LeaseReqOn.lean`); `leaseRevokedResp` (`LeaseRevoke.lean`, in `EtcdServer.LeaseRevoke.spec`'s post); `v3rpc.leaseHdrAns`,
+  `v3rpc.leaseGrantAns`, `v3rpc.leaseHdrOut`, `v3rpc.leaseGrantOut` (`Proof/…/api/v3rpc/InvLease.lean`; in the contract
+  `lessorGrantOkGM`/`lessorRevokeOkM` (`LeaseOn.lean`) and the posts of `LeaseServer.LeaseGrant.spec`/`LeaseRevoke.spec`).
+  Spec texts unchanged. SpecPlan: no counterpart (its lease specs are over opaque predicates).
+- **Defect.** Too weak for the producer of the frozen `LeaseGrantResponse` send of (b) (next entry): the grant's answers
+  forget the reply's and its header's hidden cells (`state`, `sizeCache`, `unknownFields`), which the applier's answer
+  has (`apply.grantRespIs`: `pbMsg LeaseGrantResponse r []`; `apply.grantHdr`: `pbMsg ResponseHeader h []`, R-W D7). The
+  header's `pbMsg` goes in the shared `leaseHdrAns`/`leaseHdrOut`: the revocation's producer has it at no cost
+  (`apply.revokeRespIs`'s `grantHdr`), and the revocation reply's own switch will need it.
+- **Evidence.** Go: `backend.go`'s `LeaseGrant` (`resp := &pb.LeaseGrantResponse{}`, `resp.Header = a.newHeader()`: both
+  literals, unknown fields `nil`); nothing between the applier and the handler's return writes either message's hidden
+  cells (`EtcdServer.LeaseGrant` returns the applier's reply; `LeaseServer.LeaseGrant` only `fill`s the header's ids;
+  no `proto.Size` on the lease path before the handler returns but `dispatch`'s Warn, which is before the applier's answer
+  is handed out and is already accounted for by `pbMsg`'s invariant, R-W D7/F1).
+- **Change (before → after).**
+  - `leaseGrantedResp E resp reqTTL` and `leaseGrantedRespAt E resp reqTTL id`: `… ∗ Error ↦□ e ∗ ∃ l, …` → `… ∗ Error ↦□ e
+    ∗ pbMsg etcdserverpb.ResponseHeader h [] ∗ pbMsg etcdserverpb.LeaseGrantResponse resp [] ∗ ∃ l, …`.
+  - `leaseRevokedResp E resp`: `… ∗ txn.respHdrOwn (…Header resp)` → `… ∗ txn.respHdrOwn (…Header resp) ∗ pbMsg
+    etcdserverpb.ResponseHeader h []`.
+  - `v3rpc.leaseHdrAns E hf`, `v3rpc.leaseHdrOut E cid mid hf`: `… ∗ srvRevLb E (sint.Z r)` → `… ∗ srvRevLb E (sint.Z r) ∗
+    pbMsg etcdserverpb.ResponseHeader h []`.
+  - `v3rpc.leaseGrantAns`, `v3rpc.leaseGrantOut`, success arm: `… ∗ leaseGrantFields resp` → `… ∗ leaseGrantFields resp ∗
+    pbMsg etcdserverpb.LeaseGrantResponse resp []`.
+  Every change gives more; the producers (`EtcdServer.LeaseGrant`/`LeaseRevoke`, `lessorGrantOkLive_of_server`,
+  `lessorRevokeOk_of_server`, the two handlers) pass on what they already held; the consumers (`client/v3/Results.lean`,
+  `LeaseGrantServed.lean`) drop it until the next entry.
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; outputs
+  `grpc/s11b/reach-grant-producer.txt`, `reach-grant-chain.txt`): none.
+- **Decision.** OK: coordinator-E, #81 7444666161 (the plan's D11g; the header's `pbMsg` in the shared answer, the
+  helper's check that Revoke's producer has it).
