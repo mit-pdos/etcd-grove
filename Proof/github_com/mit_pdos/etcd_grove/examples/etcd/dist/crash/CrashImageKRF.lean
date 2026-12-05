@@ -21,7 +21,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 namespace crashK
-open Iris Iris.BI Fs backend go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+open Iris Iris.BI Fs backend bkImage go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
 section law
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -55,6 +55,45 @@ def srvKeepRF_crash.law (Q : OsState → OsState → Prop) : Prop :=
           { ρo with rd := { ρo.rd with raft := ⟨{ γ with reg := r }, [], W64 0⟩ } } id ∗
         srvCrashImageK (hG := ⟨G, etcd_dist.atCtx L'⟩) { γ with reg := r }
           { ρo with rd := { ρo.rd with raft := ⟨{ γ with reg := r }, [], W64 0⟩ } } id dd)
+
+/-- **The snapshot row at the new generation from the WAL's snapshot hook** (step 7; `memberBackend_phase2`'s
+argument, on `srvKeepRF`'s rows): the WAL's snapshot durable at the hook `srvSnapSd γd γf` (saved, or at most the
+floor), the floor's authority `f ≤ i` and the counter's bound `c ≤ i + 1` give `snapRowB2` (never its `fileAt`
+case: `c ≤ σ.b` there). -/
+theorem snapRowB2_ofK (L L' : GooseLocalGS GF) (γ : SrvRaft) (dd : GoString) (σ : StorContents) (i : w64)
+    (γd γf : GName) (c f : Nat) (hc : c ≤ uint.nat i + 1) (hf : f ≤ uint.nat i) (hrf : walReadFacts σ) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
+    ⊢ walSnapDur (srvSnapSd γd γf) σ -∗
+      monoNatAuthOwn (GF := GF) γf 1 f -∗
+      snapRowB2 (hG := ⟨G, etcd_dist.atCtx L'⟩) γ dd σ i γd c := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+  iintro #Hsd Hfa
+  iunfold snapRowB2
+  rcases hrf.2.2.2.2 with ⟨-, hb0⟩ | ⟨ms, hsn, hb⟩
+  · ileft; ipureintro
+    have : σ.b = 0 := by simp [StorContents.b, hb0]
+    omega
+  · have hbm : σ.b = uint.nat ms.Index' := by simp [StorContents.b, hb]
+    iunfold walSnapDur at Hsd
+    icases Hsd with (%hn | ⟨%m', %hm', #Hj⟩)
+    · rw [hsn] at hn; cases hn
+    rw [hsn] at hm'
+    cases hm'
+    iunfold srvSnapSd at Hj
+    icases Hj with (#Hsv | #Hlbf)
+    · by_cases hbi : σ.b ≤ uint.nat i
+      · ileft; ipureintro; omega
+      · iright
+        iexists ms.Index'
+        isplitr; · ipureintro; omega
+        isplitr
+        · iapply (show snapSaved (hG := ⟨G, etcd_dist.atCtx L⟩) γd ms.Index' ⊢
+            snapSaved (hG := ⟨G, etcd_dist.atCtx L'⟩) γd ms.Index' from .rfl)
+          iexact Hsv
+        ileft; ipureintro; omega
+    · ihave %hle := monoNatLbOwn_valid γf 1 f (uint.nat ms.Index') $$ Hfa Hlbf
+      have hle := hle.2
+      ileft; ipureintro; omega
 
 end law
 
