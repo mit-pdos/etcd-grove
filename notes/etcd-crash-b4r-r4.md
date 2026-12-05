@@ -219,13 +219,14 @@ before B4-R goes to the land queue.**
    return them at `∃ dq`, `bkRowNext.law`'s post `∃ N dq h`. If 03 picks (C), `bkRenNameF` changes again.
    Full VM build at `53e2fb1116` exit 0 (73919 jobs); fresh reach scan (10189 roots): no axiom mentions the changed
    definitions (ledger).
-3. **The `.recover` rows: STOPPED for 03 (2026-12-05; ledger "the `.recover` rows … PROPOSED").** 03 decided A′
-   (a separate session: `DBFilePath` at a fraction and the snapshot file's `c1 s1`; do not touch `snap/`,
-   `Snapshotter__DBFilePath`, the specs' `c1 s1`, the goose configuration) and the share `½` (#50 7438061588). Designing
-   the rows found a blocker: after the crash-mode `Close` the old file and the payload (with its exclusive counters)
-   stay in `cmtInvKc`'s stopped side, and nothing takes them out without `crashed`; so `.renamed j` cannot hold
-   `bkRenRow`'s parts and `.open1 j`'s new open has no payload. Proposed: a taken side and `bkRecAt_take` (backend
-   package), with a witness from `Close`'s crash-mode post; the rows' texts under it are in the ledger entry.
+3. **The `.recover` rows.** A′ blocked, option C decided (#50 7438107634): `bkRenNameF` holds `db`'s claim only, at
+   some `r`, with `nameCrash h J db (durOldNew i0 is)` (minted by `nameCrash_rename`); `CrashLeaves2`/`nameCrash2` and
+   their lemmas removed; code keeps `c1 = 1`, `s1 = none`. **Done:** `.open0` at `bkNameHQ … srvRowShare` (`½`),
+   `.stopped` = `.open0`'s row (the old file and payload stay in the record's commit invariant after the crash-mode
+   `Close`; `srvBkRow_stopped` gives `bkOpenRow`). **Blocked (for 03, ledger "the `.recover` rows … PROPOSED"):**
+   `.renamed j`/`.open1 j` need the old backend's payload (its exclusive counters) out of `cmtInvKc`'s stopped side,
+   which nothing allows without `crashed`; proposed a taken side and `bkRecAt_take` (backend package) with a closed
+   witness from `Close`'s crash-mode post.
 4. Then step 4's crash instances: `renStep`'s lent instance (accessor opens `srvFilesLent`, adds the row's share,
    steps `stopped → renamed j`, mints with `nameCrash2_rename`), `recoverSnapshot`/`bootstrapBackend` passing `bm`/`Qr`/the
    fractions (`bootOkRK`'s tag), the certificate law as an explicit hypothesis (#50 7436498119).

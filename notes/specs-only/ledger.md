@@ -17258,3 +17258,30 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `snapHeld`, i.e. `fileAt` with the plain `fileHoldsM`; the crash-mode open takes `fileHoldsMDurC` inside its update):
   A′'s side or step 4.
 - **Nothing applied.**
+
+## 2026-12-05 — option C: `bkRenNameF` over `db`'s claim only, with a one-claim old-or-new promise; the `.open0`/`.stopped` rows at `½` (B4-R R4 point 3; decided, etcd-grove-03 #50 7438107634 (C, A′ blocked) and 7438061588 (`½`); supersedes the snapshot-file parts of the two entries above)
+
+- **Spec (defs).** `InvCrashImage.lean`, `dist/crash/CrashImageK.lean`, `dist/crash/CrashImageKLaw.lean` (proof only).
+- **Change (applied).**
+  - `bkRenNameF`, before: `bkRenNameF R J i0 is j := osSharedInv R ∗ ∃ (r r' : Qp) (h h' : NamesH), osNames J {db} (own r) h
+    ∗ osNames J {<j>.snap.db} (own r') h' ∗ nameCrash2 h h' J J db (snapDBName j) (fun v v' => (v = some (.file i0) ∧
+    v' = some (.file is)) ∨ (v = some (.file is) ∧ v' = none))`; after: `bkRenNameF R J i0 is := osSharedInv R ∗ ∃ (r :
+    Qp) (h : NamesH), osNames J {db} (own r) h ∗ nameCrash h J db (durOldNew i0 is)` (`j` dropped; `bkRenRow R J i0 is j
+    D Ds KB` keeps its binders, its body `onFs (bkRenNameF R J i0 is)`).
+  - The promise is the existing one-claim `nameCrash` at the new `durOldNew i0 is v := v = some (.file i0) ∨ v = some
+    (.file is)`, minted by `crashLeaves_rename`/`nameCrash_rename` (from `nameCrash hd J db (durNamed i0)`, the rename's
+    entry writing `db`, `cd !! db = some (.file is)`) and read by `nameCrash_crash`: simpler than a one-claim
+    `nameCrash2`. Removed (unused under C): `CrashLeaves2`, `nameCrash2`, `crashLeaves2_rename`, `nameCrash2_rename`,
+    `crashLeaves2_entry`, `nameCrash2_crash`.
+  - `bkRenRow_crash`'s last conjunct: `∃ (dq dq' : DFrac) (h h' : NamesH), osNames J {db} dq h ∗ osNames J {<j>.snap.db}
+    dq' h'` → `∃ (dq : DFrac) (h : NamesH), osNames J {db} dq h`. `bkRowNext.law`: statement unchanged (proof pattern).
+  - Rows: new `bkNameHQ J i0 r` (`bkNameH` at `own r`), `srvRowShare : Qp := (1 : Qp).half`. `srvBkRowT … .open0`:
+    `onFs (bkNameH B.J B.i0)` → `onFs (bkNameHQ B.J B.i0 srvRowShare)`; `.stopped` (was `False`): `⌜∃ c, theFs GF = some
+    c⌝ ∗ onFs (bkNameHQ B.J B.i0 srvRowShare) ∗ £ 1 ∗ £ 1 ∗ token B.γt` (`.open0`'s); `srvBkRowP … .stopped` (was
+    `True`): `.open0`'s (`onFs (osSharedInv B.a.R) ∗ ∃ IC gic P W Pk, bkRecAt B.i0 B.Dn KB IC gic B.γt P W Pk`). New
+    `srvBkRow_stopped` (`.stopped` gives `bkOpenRow`, so its crash is `.opened`'s). `srvRowsT_timeless`,
+    `srvKeepRF_lends` re-proved (built).
+  - `.renamed j`, `.open1 j`: still `False`/`True`: the locked payload (the PROPOSED entry above, which still applies under
+    C without the snapshot claim: a taken side for `cmtInvKc` and `bkRecAt_take`; then `.renamed j` T `⌜fs⌝ ∗ onFs
+    (fileHoldsMDurC i0 Dn) ∗ onFs (fileHoldsMDurC is Ds) ∗ onFs (bkRenNameHQ J i0 is ½) ∗ KT ∗ £ 1 ∗ £ 1`, `.open1 j`
+    `.open0`'s at `is`, `Ds`, `γt1`; `BkPh.stopped` keeps no index under C).
