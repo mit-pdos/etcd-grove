@@ -16166,7 +16166,8 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   of a non-null address.
 - **Change (before → after).** `ownMember m := ∃ id, memberIs m id` → `∃ id, memberIs m id ∗
   ⌜mRaftAttrAddr m ≠ null ∧ mAttrAddr m ≠ null⌝`. A stronger post for `Members` (proved: `Clone`'s post gives the
-  facts, carried in its loop invariant); `membersL_own` takes them for each member. The other users
+  facts, carried in its loop invariant; and so for `RaftCluster.MembersOwned`, the same loop); `membersL_own` takes
+  them for each member. The other users
   (`numConnectedSince`, `v3rpc.membersToProtoMembers`, `ValidateMaxLearnerConfig`) only destructure and rebuild it,
   re-proved with unchanged statements.
 - **Decision.** Proposed, worker-b57933be, 2026-12-05 (a spec strengthening with its proof, no trust change);
