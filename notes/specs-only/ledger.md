@@ -18503,3 +18503,11 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** coordinator-E #81 7443754981 item 1 (a): fix now, ahead of D-W; ledger first, reach gate, a short fresh
   `axiom` review with the torn-marshal program as regression (it must be unprovable: the handler cannot keep a write
   permission to `kbs[0]` after giving `ks ↦*□ ss`). Subsumed later by (b).
+
+## 2026-12-05 — `Cache.serverRevision.spec`/`Cache.Get.spec` give no real-time order: a linearizable `Get`'s server revision is not known to be at least a revision etcd reached before the call (cachelin, #84 7444865098; decided: coordinator-E #84 7445161758 item 5)
+
+- **Specs.** `Cache.serverRevision.spec`, `Cache.Get.spec` (with `cacheGetOk`/`cacheGetResult`), the internal `Cache.get` (`Spec/go_etcd_io/etcd/cache/v3/`), all proved.
+- **Defect (too weak, not false).** For a default (linearizable) `Get`, `cacheGetOk` gives `etcdHasState serverRev cf.pfx` with `o.rev ≤ serverRev ≤ st.latestRev`, but nothing ties `serverRev` to the time of the call. The cache workload's linearizability proof (cachelin: a cache `Get` linearizes when etcd's revision becomes the header revision `r`, registered when etcd is at `ρ`) needs `ρ ≤ serverRev ≤ r`.
+- **Evidence.** `serverRevision` makes a count-only `Get` through `c.kv`. `isEtcdKV`'s `Get` already takes `etcdReached lo` and answers at a revision of at least `lo` (`kvGetResult pfx lo …`). `serverRevision` passes `lo = 0` in today's proof.
+- **Change.** `Cache.serverRevision.spec`: new binder `r1 : w64`, pre `∗ etcdReadAt r1`, success arm `⌜err = nil⌝ ∗ etcdHasState r cf.pfx ∗ ⌜sint.Z r1 ≤ sint.Z r⌝`. `Cache.Get.spec` (and `Cache.get`): new binder `r1`, pre `∗ etcdReadAt r1`, `cacheGetOk`'s non-serializable arm `⌜sint.Z o.rev ≤ sint.Z serverRev ∧ sint.Z r1 ≤ sint.Z serverRev ∧ sint.Z serverRev ≤ sint.Z st.latestRev⌝`, `cacheGetResult`/`cacheGetOk` take `r1`. These are stronger proved specs, so they are re-proved. Callers pass `etcdReadAt 0` where they have nothing better.
+- **Decision.** coordinator-E #84 7445161758 item 5: OK, ledger first, and a reach check (`nomention Cache.Get`: no axiom may name either spec).
