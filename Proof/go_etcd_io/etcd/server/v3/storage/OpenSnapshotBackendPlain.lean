@@ -1,7 +1,7 @@
 /-
 (B4-R R4 point 3, Q3, 2026-12-05) **`OpenSnapshotBackend` for a plain caller**: `storage.OpenSnapshotBackend.spec`
 (generalized in place: the rename's commit lent to the caller, the open in any mode) at the plain update
-(`renStep_plain`), the plain mode and the plain continuation (`fileAtI_fileAt`, `fileAt_fileHolds`), its text as before
+(`renStep_plain`), the plain mode and the plain continuation (`fileAtI_durS_fileAt`, `fileAt_fileHolds`), its text as before
 the generalization (word for word), for `applySnapshot` and `RecoverSnapshotBackend.spec_plain`. A defs-tier module:
 a lemma over the spec.
 -/
@@ -55,15 +55,16 @@ theorem storage.OpenSnapshotBackend.spec_plain (hOSB : storage.OpenSnapshotBacke
             renameOk (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir'))⌝ ∗
           snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗ bPath γo (config.backendPathOf cfg.DataDir'))) }} := by
   intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' hdd hmo
-  have h' := hOSB cfg ss sn mp hk dq dq' md o P D W Pk K γo R' 1 none .plain iprop(True) (fun _ => iprop(True)) hdd hmo rfl
+  have h' := hOSB cfg ss sn mp hk dq dq' md o P D W Pk K γo R' 1 none .plain iprop(True)
+    (fun i => onFs (bbolt.fileHoldsMDurS i D)) hdd hmo rfl
   simp only [newFileM, openOutM, BMode.tagOf, bPathQ_one] at h'
   iintro %Φ ⟨Hpkg, Hss, Hmdp, Hsm, Hhd, Hpo, Hpre⟩ HΦ
   iapply h' $$ [$Hpkg $Hss $Hmdp $Hsm $Hhd $Hpo $Hpre]
   · isplitr
     · iapply renStep_plain
-    · iintro %is - Hf -
+    · iintro %is Hf -
       iapply fileAt_fileHolds
-      iapply fileAtI_fileAt $$ Hf
+      iapply fileAtI_durS_fileAt $$ Hf
   inext
   iintro %be %err ⟨Hmdp, Hsm, Hr⟩
   iapply HΦ

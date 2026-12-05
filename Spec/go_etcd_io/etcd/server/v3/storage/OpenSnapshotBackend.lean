@@ -73,7 +73,10 @@ continuation from `Qr is`, the file at the renamed inode `is` and the durable re
 #50 7437431476, ledger) The backend path's claim at code's fraction `c2` (`bPathQ`, back at `c2` on an error), the
 caller's update adding its row's share `s2` (`fracRest c2 s2`), and the continuation over the renamed file at `c2`;
 the snapshot file's claim stays whole in code (`snapHeld`, `renStep … none s2`): `DBFilePath`'s axiom takes the file
-whole (`fileAt`). The plain caller is at `1 none`. -/
+whole (`fileAt`). The plain caller is at `1 none`. ((a), 2026-12-05, etcd-grove-03 #50 7440876005, ledger) The
+update receives the snapshot file as `snapHeld` keeps it (`renStep … (fun i => onFs (bbolt.fileHoldsMDurS i D)) Qr`:
+settled, `os.Rename.spec`'s file predicate), and the continuation the renamed name with what the update leaves
+(`fileAtI (backendPathOf …) c2 is Qr`); until then the file stayed with code (`Qr is -∗ fileAtI … c2 is D -∗ …`). -/
 abbrev storage.OpenSnapshotBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss sn mp hk : Loc) (dq dq' : DFrac)
@@ -93,8 +96,9 @@ abbrev storage.OpenSnapshotBackend.spec : Prop :=
       openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
         P D W Pk K bm ∗
       -- (B4-R R4 point 3) the caller's update at the rename's commit, and the new open's file input after it
-      renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γo none s2 Qr ∗
-      (∀ is : Fs.Ino, Qr is -∗ fileAtI (config.backendPathOf cfg.DataDir') c2 is D -∗
+      renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γo none s2
+        (fun i => onFs (bbolt.fileHoldsMDurS i D)) Qr ∗
+      (∀ is : Fs.Ino, fileAtI (config.backendPathOf cfg.DataDir') c2 is Qr -∗
         renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
         newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm) }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend)) (Val #cfg))

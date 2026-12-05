@@ -18428,3 +18428,49 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (persistent): excluding a freezer's loan of the registration (`regLent`) needs the writer's invariant (its frozen
   and restoring states hold the whole share token, which `mvccBackend γ q` excludes; its free state's frozen flag
   down excludes the loan), which `mvccBackend` does not carry.
+
+## 2026-12-05 — (a): the moved file through `renStep`'s update; `os.Rename.spec` over the file predicate (B4-R R4 step 4; decided, etcd-grove-03 #50 7440876005)
+
+- **Spec.** `os.Rename.spec` (`Spec/os/Rename.lean`; its `wp_proof` is a proof, `Proof/os/Rename.lean`, not an axiom);
+  `backend.renStep`, `backend.fileAtQ`, `backend.fileAtI`, `renStep_plain`, `fileAtQ_one`, `fileAtI_fileAt`
+  (`Proof/.../storage/backend/RenStep.lean`, defs); `storage.OpenSnapshotBackend.spec` and `storage.rsbRecPreM`
+  (`RecoverSnapshotBackend.spec`'s bundle), which pass `renStep` and the continuation through. SpecPlan: none (no
+  counterpart of the lent rename). Trusted text: none (`DBFilePath`'s axiom is over `nameAtFQH` since (α), untouched).
+- **Defect.** The `.renamed j` row (`srvBkRow_renameStep`) needs the snapshot backend's settled file
+  (`fileHoldsMDurC B.is B.Ds`, exclusive) at the rename's commit, but `renStep`'s update saw only the names' fractions:
+  the file stayed framed in `os.Rename`'s proof (`Hf`) and came back to code after the call.
+- **Change (before → after).**
+  - `renStep src dst γ s1 s2 Qr` → `renStep src dst γ s1 s2 F Qr` (new `F : Ino → IProp GF`, the moved file's predicate):
+    the update's binder list gains `F is -∗` after the two lent claims (`… -∗ osNames j' … l2 h' -∗ F is -∗ osAUnc …`);
+    its commit output is unchanged in form (`renFileOut … l1 l2 o ∗ (⌜o.isSome⌝ -∗ Qr is)`), `Qr is` now being what the
+    update leaves of the file (and whatever else it gives code).
+  - `fileAtQ path q D := onFs (∃ i, nameAtFQ path q i ∗ bbolt.fileHoldsM i D)` → `fileAtQ path q F := onFs (∃ i,
+    nameAtFQ path q i ∗ F i)`; `fileAtI path q i D := onFs (nameAtFQ path q i ∗ bbolt.fileHoldsM i D)` → `fileAtI path q i
+    F := onFs (nameAtFQ path q i ∗ F i)` (generalized in place: today's at `F := (bbolt.fileHoldsM · D)`);
+    `fileAtQ_one : fileAtQ path 1 (bbolt.fileHoldsM · D) = fileAt path D`, `fileAtI_fileAt : fileAtI path 1 i
+    (bbolt.fileHoldsM · D) ⊢ fileAt path D`.
+  - `renStep_plain src dst γ : ⊢ renStep src dst γ none none (fun _ => True)` → `renStep_plain src dst γ F : ⊢ renStep src
+    dst γ none none F F` (the plain update passes the file through).
+  - `os.Rename.spec`, before:
+    ```
+    ∀ src dst D γ c1 c2 s1 s2 Qr, parentOf src = parentOf dst → src ≠ dst → fracRest c1 s1 → fracRest c2 s2 →
+    {{ fileAtQ src c1 D ∗ bPathQ γ dst c2 ∗ renStep src dst γ s1 s2 Qr }} os.Rename #src #dst
+    {{ err, ⌜err = nil⌝ ∗ ∃ is, fileAtI dst c2 is D ∗ fileFreeQ src c1 ∗ renamed src dst ∗ Qr is }}
+    ```
+    after (one spec, generalized in place over the file predicate `F`):
+    ```
+    ∀ src dst (F : Ino → IProp GF) γ c1 c2 s1 s2 Qr, parentOf src = parentOf dst → src ≠ dst → fracRest c1 s1 → fracRest c2 s2 →
+    {{ fileAtQ src c1 F ∗ bPathQ γ dst c2 ∗ renStep src dst γ s1 s2 F Qr }} os.Rename #src #dst
+    {{ err, ⌜err = nil⌝ ∗ ∃ is, fileAtI dst c2 is Qr ∗ fileFreeQ src c1 ∗ renamed src dst }}
+    ```
+    (`os.Rename` passes the file part to the update at the commit; today's is `F := (bbolt.fileHoldsM · D)` with
+    `renStep_plain`, `Qr := F`.)
+  - `storage.OpenSnapshotBackend.spec` and `rsbRecPreM`: the update `renStep (snapDBPath …) (backendPathOf …) γ none s2 Qr`
+    → `renStep … γ none s2 (fun i => bbolt.fileHoldsMDurS i D) Qr` (the snapshot file as `snapHeld` keeps it: settled,
+    `fileAtDurS`'s file part); the continuation `∀ is, Qr is -∗ fileAtI (backendPathOf …) c2 is D -∗ renamedDur … -∗
+    newFileM …` → `∀ is, fileAtI (backendPathOf …) c2 is Qr -∗ renamedDur … -∗ newFileM …`. Everything else unchanged.
+    The plain callers' statements (`OpenSnapshotBackend.spec_plain`, `RecoverSnapshotBackend.spec_plain`, `rsbRecPre_M`)
+    unchanged: `Qr := (bbolt.fileHoldsMDurS · D)`, `renStep_plain`, the continuation by `fileHoldsMDurS_dur`.
+- **Why.** The restart's `.recover` row takes the snapshot file at the rename's commit (where `db` starts naming it), and
+  the crash-mode open of the snapshot backend borrows it back from the row at `renamed → open1`.
+- **Decision.** (a), etcd-grove-03 #50 7440876005 (R2 accepted as built).

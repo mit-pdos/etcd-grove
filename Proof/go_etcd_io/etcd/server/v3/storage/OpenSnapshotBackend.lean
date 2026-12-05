@@ -76,8 +76,10 @@ theorem storage.OpenSnapshotBackend.wp_proof
   ihave Hf := Hback $$ Hnm
   icases Hp with (%Hp | ⟨%Herr, Hok⟩)
   · obtain ⟨rfl, rfl⟩ := Hp
-    -- the plain file for the rename (`os.Rename.spec` takes `fileAtQ`)
-    icases Hf with ⟨-, Hf⟩
+    -- ((a)) the settled file for the rename (`os.Rename.spec` takes `fileAtQ` over the file predicate), passed to the
+    -- caller's update at the commit
+    icases Hf with ⟨Hf, -⟩
+    ihave Hf := backend.fileAtDurS_fileAtQ _ _ $$ Hf
     wp_auto
     ipersist cfg
     ihave #Hcf := cfg
@@ -88,10 +90,9 @@ theorem storage.OpenSnapshotBackend.wp_proof
     have hpar := snap.snapDBPath_parent cfg.DataDir' md.Index'
     -- ((F)) the snapshot file's claim whole in code (`1`, no share; since (α) `DBFilePath` takes the name at any fraction), the backend
     -- path's at code's `c2` with the caller's share `s2`
-    have hRn := wp_Rename _ _ D γo 1 c2 none s2 Qr hpar (snap.snapDBPath_ne_backendPath cfg.DataDir' md.Index')
-      rfl hc2
-    rw [backend.fileAtQ_one] at hRn
-    wp_apply hRn $$ [$Hf $Hpo $Hst] as %err2 ⟨%Hr, %is, Hf, -, Hrn, HQr⟩
+    have hRn := wp_Rename _ _ (fun i => onFs (bbolt.fileHoldsMDurS i D)) γo 1 c2 none s2 Qr hpar
+      (snap.snapDBPath_ne_backendPath cfg.DataDir' md.Index') rfl hc2
+    wp_apply hRn $$ [$Hf $Hpo $Hst] as %err2 ⟨%Hr, %is, Hf, -, Hrn⟩
     subst Hr
     wp_auto
     -- (pin e94f33b50) the snapshot directory synced after the rename, with no error (`theFs`'s
@@ -128,14 +129,14 @@ theorem storage.OpenSnapshotBackend.wp_proof
     · simp only [backend.renamedDur, onFs_some hfs]
       iexists x
       iframe Hent Hcm
-    ihave Hf : backend.fileAtI (config.backendPathOf cfg.DataDir') c2 is D $$ [Hp Hcp Hn Hfh]
+    ihave Hf : backend.fileAtI (config.backendPathOf cfg.DataDir') c2 is Qr $$ [Hp Hcp Hn Hfh]
     · simp only [backend.fileAtI, onFs_some hfs, backend.nameAtFQ]
       iframe Hfh
       iexists R, config.snapDirOf cfg.DataDir', b, dq0, j, qc, h
       iframe Hinv Hsh Hp Hcp Hn
       ipureintro; exact ⟨hpath, hb, hi, hfit⟩
     -- (B4-R R4 point 3) the caller's continuation makes the open's file input
-    ihave Hnf := Hkn $$ %is HQr Hf Hdur2
+    ihave Hnf := Hkn $$ %is Hf Hdur2
     wp_apply (wp_OpenBackend cfg _ P D W Pk K bm Qc) $$ [$Hpkg $Hnf $Hpre] as %b %γ ⟨Hnew, #Hhka, #Hbf, Hout⟩
     iapply HΦ
     iframe Hmdp Hsm

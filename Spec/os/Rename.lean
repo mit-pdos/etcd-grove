@@ -50,14 +50,18 @@ finds, runs at the step that logs the rename, and its `Qr is` comes back with th
 gets them back at the same fractions; the caller's update adds its shares `s1`, `s2` (`fracRest`: `c + s = 1`, or
 `c = 1` with no share: the plain caller), so that a caller whose row keeps a fraction of each claim across the call
 (the restart's keep slot) can read the names at a crash. The two names distinct (`src ≠ dst`: the claims' validity
-no longer separates them). -/
+no longer separates them). ((a), 2026-12-05, etcd-grove-03 #50 7440876005; ledger) Generalized in place over the
+moved file's predicate `F` (`fileAtQ src c1 F`; until then the plain `bbolt.fileHoldsM · D`): `os.Rename` passes the
+file part to the caller's update at the commit (`renStep … F Qr`), and the renamed name comes back with what the update
+leaves (`fileAtI dst c2 is Qr`); the plain caller passes the file through (`renStep_plain`, `Qr := F`). -/
 abbrev os.Rename.spec : Prop :=
-  ∀ (src dst : GoString) (D : Data) (γ : DBNames) (c1 c2 : Qp) (s1 s2 : Option Qp) (Qr : Fs.Ino → IProp GF),
+  ∀ (src dst : GoString) (F : Fs.Ino → IProp GF) (γ : DBNames) (c1 c2 : Qp) (s1 s2 : Option Qp)
+    (Qr : Fs.Ino → IProp GF),
   parentOf src = parentOf dst → src ≠ dst → fracRest c1 s1 → fracRest c2 s2 →
-  {{ fileAtQ (GF := GF) src c1 D ∗ bPathQ γ dst c2 ∗ renStep src dst γ s1 s2 Qr }}
+  {{ fileAtQ (GF := GF) src c1 F ∗ bPathQ γ dst c2 ∗ renStep src dst γ s1 s2 F Qr }}
     (App (App (Val (@! _root_.Perennial.os.Rename)) (Val #src)) (Val #dst))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ ∃ is : Fs.Ino, fileAtI dst c2 is D ∗
-      fileFreeQ src c1 ∗ renamed src dst ∗ Qr is }}
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ ∃ is : Fs.Ino, fileAtI dst c2 is Qr ∗
+      fileFreeQ src c1 ∗ renamed src dst }}
 
 end spec
 

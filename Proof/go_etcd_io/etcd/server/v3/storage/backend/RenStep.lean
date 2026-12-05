@@ -3,16 +3,18 @@
 
 `os.Rename(<j>.snap.db, db)` (`storage.OpenSnapshotBackend`, `storage/backend.go`) logs one entry. A caller whose
 crash promise is about the two names (the restart's keep slot, `srvFilesLent`: `stopped → renamed j`) must change
-it at that step, not after it. `renStep src dst γ Qr` is the caller's update at the rename's commit: given the
+it at that step, not after it. `renStep src dst γ s1 s2 F Qr` is the caller's update at the rename's commit: given the
 inode-level values the rename finds (the directory spines, the two claims' histories `h h'`, the renamed file `is`,
-the open database `γ`'s old file `i0`) and fractions `r1`, `r2` of the two claims, an `osAUnc` (its opening gets
+the open database `γ`'s old file `i0`), fractions `r1`, `r2` of the two claims and the moved file `F is` ((a),
+etcd-grove-03 #50 7440876005), an `osAUnc` (its opening gets
 the generation's `notCrashed`, `Proof/os/SharedAu.lean`) that gives the fractions back with the outcome and, when
-the rename took effect, the caller's `Qr is`. The claims themselves stay with code (`fileAt`, `bPath`): the update
-gets only the fractions the proof lends it.
+the rename took effect, the caller's `Qr is` (what it leaves of the file, for code). The claims themselves stay
+with code (`fileAt`, `bPath`): the update gets only the fractions the proof lends it, and the file.
 
-* `renStep_plain`: the update that keeps its fractions and commits unchanged (`Qr := True`), what a caller with no
+* `renStep_plain`: the update that keeps its fractions and commits unchanged, passing the file through (`Qr := F`),
+  what a caller with no
   crash promise passes (`applySnapshot`, `recoverSnapshot`'s plain route).
-* `fileAtI path i D`: `fileAt path D` at a known inode (`fileAtI_fileAt`).
+* `fileAtI path q i F`: the claim on `path` at `q` naming the inode `i`, with `F i` (`fileAtI_fileAt`).
 
 Lean-first (no Rocq counterpart).
 -/
@@ -72,12 +74,14 @@ finds, the fractions `l1`, `l2` of code's claims lent, an `osAUnc` over them wit
 (`fracPlus`: the row's fractions, which the caller's opening adds), that gives code's lent fractions back with the
 outcome, and `Qr is` if the rename took effect. (Trivial without the file system's instances, where `fileAtQ` is
 `False`: so that the plain update needs no premise.) ((F), 2026-12-05) The shares `s1 s2` added; until then the update
-had code's lent fractions only. -/
-def renStep (src dst : GoString) (γ : DBNames) (s1 s2 : Option Qp) (Qr : Ino → IProp GF) : IProp GF :=
+had code's lent fractions only. ((a), 2026-12-05, etcd-grove-03 #50 7440876005) The moved file's predicate `F`: the
+update receives `F is` (code passes the file part to it at the commit) and `Qr is` is what it leaves; until then the
+file stayed framed in code across the call. -/
+def renStep (src dst : GoString) (γ : DBNames) (s1 s2 : Option Qp) (F Qr : Ino → IProp GF) : IProp GF :=
   iprop(⌜theFs GF = none⌝ ∨ onFs iprop(∀ (R : Roots) (d bs bt : GoString) (j j' is i0 : Ino) (h h' : NamesH) (l1 l2 : Qp),
     ⌜src = child d bs ∧ dst = child d bt ∧ h.cur !! bs = some (.file is) ∧ h'.cur !! bt = some (.file i0)⌝ -∗
     bbolt.boltIno γ i0 -∗ osNames j (.only [bs]) (DFrac.own l1) h -∗ osNames j' (.only [bt]) (DFrac.own l2) h' -∗
-    osAUnc iprop(osNames j (.only [bs]) (DFrac.own (fracPlus l1 s1)) h ∗
+    F is -∗ osAUnc iprop(osNames j (.only [bs]) (DFrac.own (fracPlus l1 s1)) h ∗
         osNames j' (.only [bt]) (DFrac.own (fracPlus l2 s2)) h')
       (renFileOut j j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own (fracPlus l1 s1))
         (DFrac.own (fracPlus l2 s2)))
@@ -96,9 +100,10 @@ def fileFreeFQ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (path : GoString) (
     ⌜path = child d b ∧ NameOk b ∧ h.cur !! b = none ∧ PathFits path⌝ ∗ osInv ∗ osSharedInv R ∗
     osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own q) h)
 
-/-- `fileAt` at code's fraction `q` of the claim ((F)). -/
-def fileAtQ (path : GoString) (q : Qp) (D : Data) : IProp GF :=
-  onFs iprop(∃ i : Ino, nameAtFQ path q i ∗ bbolt.fileHoldsM i D)
+/-- `fileAt` at code's fraction `q` of the claim ((F)), the file `F i` ((a), 2026-12-05: generalized in place over the
+file predicate; today's `fileAt` at `F := fun i => onFs (bbolt.fileHoldsM i D)`; `F` over the instances by `onFs`). -/
+def fileAtQ (path : GoString) (q : Qp) (F : Ino → IProp GF) : IProp GF :=
+  onFs iprop(∃ i : Ino, nameAtFQ path q i ∗ F i)
 
 /-- `bPath` at code's fraction `q` of the claim ((F)). -/
 def bPathQ (γ : DBNames) (path : GoString) (q : Qp) : IProp GF :=
@@ -109,7 +114,6 @@ def fileFreeQ (path : GoString) (q : Qp) : IProp GF := onFs (fileFreeFQ path q)
 
 theorem nameAtFQ_one [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (path : GoString) (i : Ino) :
     nameAtFQ (GF := GF) path 1 i = nameAtF path i := rfl
-theorem fileAtQ_one (path : GoString) (D : Data) : fileAtQ (GF := GF) path 1 D = fileAt path D := rfl
 theorem bPathQ_one (γ : DBNames) (path : GoString) : bPathQ (GF := GF) γ path 1 = bPath γ path := rfl
 theorem fileFreeQ_one (path : GoString) : fileFreeQ (GF := GF) path 1 = fileFree path := rfl
 
@@ -117,13 +121,14 @@ instance renameEntF_persistent [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (sr
     Persistent (renameEntF (GF := GF) src dst x) := by
   unfold renameEntF; infer_instance
 
-/-- **The file at `path` holding `D`, at the inode `i`** (`fileAt` with its inode known), at code's fraction `q` of the
-claim ((F), 2026-12-05: generalized in place, `q := 1` the whole claim). -/
-def fileAtI (path : GoString) (q : Qp) (i : Ino) (D : Data) : IProp GF :=
-  onFs iprop(nameAtFQ path q i ∗ bbolt.fileHoldsM i D)
+/-- **The file at `path` at the inode `i`, `F i`** (`fileAt` with its inode known), at code's fraction `q` of the
+claim ((F), 2026-12-05: generalized in place, `q := 1` the whole claim; (a), 2026-12-05: over the file predicate `F`,
+today's at `F := fun i => onFs (bbolt.fileHoldsM i D)`). -/
+def fileAtI (path : GoString) (q : Qp) (i : Ino) (F : Ino → IProp GF) : IProp GF :=
+  onFs iprop(nameAtFQ path q i ∗ F i)
 
 theorem fileAtI_fileAt (path : GoString) (i : Ino) (D : Data) :
-    fileAtI (GF := GF) path 1 i D ⊢ fileAt path D := by
+    fileAtI (GF := GF) path 1 i (fun i => onFs (bbolt.fileHoldsM i D)) ⊢ fileAt path D := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [fileAtI, onFs_none hfs]
     iintro H; iexfalso; iexact H
@@ -132,20 +137,21 @@ theorem fileAtI_fileAt (path : GoString) (i : Ino) (D : Data) :
     iexists i
     iexact H
 
-/-- **The plain caller's update** (see the file header): it keeps the fractions it is given, and commits unchanged. -/
-theorem renStep_plain (src dst : GoString) (γ : DBNames) :
-    ⊢ renStep (GF := GF) src dst γ none none (fun _ => iprop(True)) := by
+/-- **The plain caller's update** (see the file header): it keeps the fractions it is given, and commits unchanged,
+the file passed through. -/
+theorem renStep_plain (src dst : GoString) (γ : DBNames) (F : Ino → IProp GF) :
+    ⊢ renStep (GF := GF) src dst γ none none F F := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · unfold renStep
     ileft; ipureintro; exact hfs
   · unfold renStep
     iright
     simp only [onFs_some hfs]
-    iintro %R %d %bs %bt %j %j' %is %i0 %h %h' %r1 %r2 %_ #_ H1 H2
+    iintro %R %d %bs %bt %j %j' %is %i0 %h %h' %r1 %r2 %_ #_ H1 H2 HF
     simp only [fracPlus]
-    iapply osAUnc_coiter _ _ _ iprop(osNames j (.only [bs]) (DFrac.own r1) h ∗
-        osNames j' (.only [bt]) (DFrac.own r2) h') $$ [] [$H1 $H2]
-    iintro !> Hα
+    iapply osAUnc_coiter _ _ _ iprop((osNames j (.only [bs]) (DFrac.own r1) h ∗
+        osNames j' (.only [bt]) (DFrac.own r2) h') ∗ F is) $$ [] [$H1 $H2 $HF]
+    iintro !> ⟨Hα, HF⟩
     unfold osAUncPre
     iintro Hnc
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
@@ -155,14 +161,52 @@ theorem renStep_plain (src dst : GoString) (γ : DBNames) :
     · iintro Hα
       imod Hmask with -
       imodintro
-      iexact Hα
+      isplitl [Hα]
+      · iexact Hα
+      · iexact HF
     · iintro %o Hβ
       imod Hmask with -
       imodintro
       isplitl [Hβ]
       · iexact Hβ
       · iintro %_
-        itrivial
+        iexact HF
+
+/-- ((a), 2026-12-05) **A durable settled file is `fileAtQ` at the whole claim with its settled file**: what
+`OpenSnapshotBackend` hands `os.Rename` of the snapshot file (`snapHeld`'s `fileAtDurS`), its crash promise dropped. -/
+theorem fileAtDurS_fileAtQ (path : GoString) (D : Data) :
+    fileAtDurS (GF := GF) path D ⊢ fileAtQ path 1 (fun i => onFs (bbolt.fileHoldsMDurS i D)) := by
+  unfold fileAtDurS fileAtQ
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [onFs_none hfs]
+    iintro H; iexact H
+  · letI := S; letI := ok; letI := has
+    simp only [onFs_some hfs]
+    iintro H
+    icases fileAtCrashFS_split path D durNamed $$ H with ⟨%j, %b, %h, %i, Hn, -, Hf⟩
+    iexists i
+    iframe Hf
+    iunfold nameAtFQH at Hn
+    icases Hn with ⟨%R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hc, Hn⟩
+    iunfold nameAtFQ
+    iexists R, d, b, dq, j, qc, h
+    iframe Hp Hc Hn Hinv Hsh
+    ipureintro; exact hp
+
+/-- ((a)) The renamed settled file at the whole claim is the plain `fileAt` (the plain callers' continuation). -/
+theorem fileAtI_durS_fileAt (path : GoString) (i : Ino) (D : Data) :
+    fileAtI (GF := GF) path 1 i (fun i => onFs (bbolt.fileHoldsMDurS i D)) ⊢ fileAt path D := by
+  refine .trans ?_ (fileAtI_fileAt path i D)
+  unfold fileAtI
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [onFs_none hfs]
+    iintro H; iexact H
+  · letI := S; letI := ok; letI := has
+    simp only [onFs_some hfs]
+    iintro ⟨Hn, Hf⟩
+    iframe Hn
+    iapply bbolt.fileHoldsMDur_holds
+    iapply bbolt.fileHoldsMDurS_dur $$ Hf
 
 end defs
 

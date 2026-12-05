@@ -56,7 +56,7 @@ theorem osNames_keys_ne [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (j j' : In
 /-- See the file header. -/
 theorem os.Rename.wp_proof [os.Assumptions] :
     os.Rename.spec (GF := GF) (hG := hG) := by
-  intro src dst D γ c1 c2 s1 s2 Qr hpar hsd hc1 hc2
+  intro src dst F γ c1 c2 s1 s2 Qr hpar hsd hc1 hc2
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.fileAtQ, onFs_none hfs]
     iintro %Φ ⟨H, -⟩ HΦ
@@ -103,7 +103,8 @@ theorem os.Rename.wp_proof [os.Assumptions] :
       rwa [hh2] at e
     icases (hj1 h).1 $$ Hn with ⟨Hn1, Hr1⟩
     icases (hj2 hh).1 $$ Hn' with ⟨Hn2, Hr2⟩
-    ihave Hau := Hst $$ %R %d %bs %bt %j %j' %i %i' %h %hh %(c1.half) %(c2.half) [] Hino Hr1 Hr2
+    -- ((a)) the file part passed to the caller's update
+    ihave Hau := Hst $$ %R %d %bs %bt %j %j' %i %i' %h %hh %(c1.half) %(c2.half) [] Hino Hr1 Hr2 Hf
     · ipureintro; exact ⟨rfl, rfl, hi, hi'⟩
     have hne : Fs.FsNoErrOn (· = Fs.child d bt) := ⟨Sio, hino, h1, h2, fun p _ => hpS p⟩
     wp_apply (hcore d bs d bt j j' i (.only [bs]) (.only [bt]) R dq dq' h hh c1.half (backend.fracPlus c1.half s1)
@@ -130,9 +131,8 @@ theorem os.Rename.wp_proof [os.Assumptions] :
     isplitr
     · ipureintro; rfl
     iexists i
-    iframe HQr
-    isplitl [Hp' Hcp' Hn2 Hf]
-    · iframe Hf
+    isplitl [Hp' Hcp' Hn2 HQr]
+    · iframe HQr
       iexists R, d, bt, dq', j', qc', _
       iframe Hinv Hsh Hp' Hcp' Hn2
       ipureintro
