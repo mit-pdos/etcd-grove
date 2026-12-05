@@ -120,3 +120,13 @@ helper's mandate:
 The handler's protocol would admit `405` (`Allow`), `400` (bad path, a body read error, an unmarshal error, a
 `HashByRev` error), `412` (cluster-id mismatch), `500` (marshal error, unreachable: `json.Marshal(resp)` returns no
 error), `200` (`X-Etcd-Cluster-ID`, `Content-Type: application/json`), in the form of `dgProtoOk`.
+
+**Since (2026-12-05, h24, branch `i85-hkvh/2026-12-05`): proved, not linked.** The three gaps closed: (1) by the
+`ReadAll_spec`/`bodyFailed` changes (coordinator-E, ledger 2026-12-04/05); (2) `hashStoreOk γ h` gained a `HashByRev`
+clause under the premise `mvcc.api.hashByRev.law` (`store.hashByRev.spec`, sealed), the `hashMu` slot from a level-0
+pool in `hashStorageOk`, the store reader from a reader token (ledger addendum of 2026-12-04's entry); (3) `hashErrOk`
+(and the law `mvcc.hashErrOk_error`). `hashKVHandler.ServeHTTP.wp_proof` and `EtcdServer.HashKVHandler.wp_proof`
+(`Proof/go_etcd_io/etcd/server/v3/etcdserver/`, vocabulary `HashKVHandlerDefs.lean`: `hkvPath`, `hkvProtoOk`,
+`hkvSrvOk`, `hkvHandlerOk`, `hkvProtoOk_raft`) take `mvcc.api.hashByRev.law` and are in no `Link.lean`. The protocol
+premise has no `500`: `json.Marshal` of a `*HashKVResponse` returns no error (`MarshalHashKVResponsePtr.spec`).
+`PeerHashKVPath` is translated (it was an opaque constant: the handler's path check was unprovable).
