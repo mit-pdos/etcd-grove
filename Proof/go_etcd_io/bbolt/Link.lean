@@ -1371,7 +1371,7 @@ theorem DB.wp_validMetaOverPages :
 
 theorem DB.wp_needsInit :
     _root_.Perennial.EtcdGrove.bbolt.DB.needsInit.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.needsInit.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.File.wp_ReadAtRacyLt _root_.Perennial.EtcdGrove.bbolt.DB.wp_initImage _root_.Perennial.EtcdGrove.bbolt.DB.wp_validMetaOverPages
+  _root_.Perennial.EtcdGrove.bbolt.DB.needsInit.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.File.wp_ReadAtRacyLt _root_.Perennial.EtcdGrove.bbolt.DB.wp_initImage _root_.Perennial.EtcdGrove.bbolt.DB.wp_validMetaOverPages _root_.Perennial.EtcdGrove.bbolt.DB.wp_pageInBuffer_own _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Validate
 
 theorem DB.wp_pageInBuffer :
     _root_.Perennial.EtcdGrove.bbolt.DB.pageInBuffer.spec (GF := GF) (hG := hG) :=

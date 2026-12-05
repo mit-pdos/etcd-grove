@@ -233,7 +233,7 @@ theorem mvcc.store.Write.wp_proof (hNew : mvcc.newMetricsTxnWrite.spec (GF := GF
   · iunfold mvcc.changesAre
     iapply BigSepL.bigSepL_nil_intro
     iempintro
-  ipureintro; exact ⟨Hne, Htrnn, HcM, by have := Hpre0.length_le; omega⟩
+  ipureintro; exact ⟨Hne, Hsh, Htrnn, HcM, by have := Hpre0.length_le; omega⟩
 
 end proof
 

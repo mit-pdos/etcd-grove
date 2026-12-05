@@ -80,7 +80,7 @@ theorem isTxnWriteT_names (mw s : Loc) (γ : StoreNames) (p p' : PhysNames) (tra
     iframe Htoks Htok Htw Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt
       Hcres Hlrd
     iframe #
-    ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+    ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
   ipureintro; exact Hv.2
 
 /-- The watchable handle's reader of its inner store, for a reader token, with its way back (the
@@ -172,7 +172,7 @@ theorem isTxnWriteT_cert (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Lo
   simp only [named]
   iframe
   iframe #
-  ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
 
 /-- **`KV.Write.contract` at `*watchableStore`** (no hypothesis since 2026-11-06: the inner store's
 writer state keeps the revision tokens and the pin, the lock the whole notified log, so a writer

@@ -11,8 +11,9 @@ granted (`start.spec`), so `Serve` itself takes only that right.
 
 Changes: from `specs-ref/Spec/google_golang_org/grpc/Server__Serve.lean` and the old `grpc.serve`
 axiom: the handler pool (`S`, `n`, chosen by the caller: `notes/per-type-blockers.md` (a)) is gone;
-each run borrows a token from the caller's pool (round 1, 2f's `Http.handlerPool`); the replies' size premise (`grpcRepliesFit`) is `msgsFit`, taken
-by `start`.
+each run borrows a token from the caller's pool (round 1, 2f's `Http.handlerPool`); the replies' size premise (`grpcRepliesFit`) is each
+registered handler's bound on its replies (`unaryOut`'s and `srvSend_send`'s `Content.fits`, through
+`start`'s `regsOk`; until 2026-12-04 the nullary `msgsFit` taken by `start`, retired by #89).
 
 Margin: none.
 -/

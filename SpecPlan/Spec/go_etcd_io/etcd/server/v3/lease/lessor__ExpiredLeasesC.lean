@@ -6,12 +6,13 @@
 
 **Proof sketch.** Returns `le.expiredC`, a read-only field: `isLessor`'s `expiredCh γ c ch`. Its
 receive law (`expiredCh_recv`): the run loop (`revokeExpiredLeases` of the lessor, every 500 ms)
-sends slices of live objects it found expired, only when primary, and only with the expiry mode on
-(with it off, an expiry would contradict the trusted `leasesOutliveRun` taken at `NewLessor`).
+sends slices of live objects it found expired, only when primary (any live lease may be found
+expired at any time: Perennial's clock is arbitrary).
 
 **Changes** (from `specs-ref`'s `lessor__ExpiredLeasesC.lean`, the payload `⌜¬ leasesNoExpiry⌝ ∗
 ∃ id, GA id` of the grant guard): the payload is the objects (`expiredSl`, 2d's provisional
-`expiredLeases`), gated by the configuration's expiry mode. **Margin.** Which leases are sent
+`expiredLeases`); 2026-12-04 (#89, `notes/specs-only/ledger.md`): no longer gated by an expiry
+mode (leases expire in every mode). **Margin.** Which leases are sent
 (time).
 -/
 module
