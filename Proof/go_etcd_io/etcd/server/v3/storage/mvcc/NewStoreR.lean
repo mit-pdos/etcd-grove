@@ -292,7 +292,7 @@ theorem mvcc.NewStore.wp_proofR
   imod dghostVar_persist γx 1 stopc $$ Hx with #Hx
   (try wp_auto)
   iStructNamed «$r0»
-  wp_apply hHash as %hp #Hhs
+  wp_apply hHash as %hp ⟨#Hhs, #HhsSt⟩
   · iexact Hlz
   (try wp_auto)
   wp_alloc rv as Hrv

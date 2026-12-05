@@ -1,6 +1,8 @@
 /-
 The proof of `Spec/.../mvcc/hashStorage__HashByRev.lean` (#85, 2026-12-04): `hashMu` read-locked by
-the caller's slot over the stored hashes (`hashesR`); a hash stored for `rev`: `hashMu` released,
+a slot borrowed from the hash storage's pool with the caller's level-0 token (given back after
+`RUnlock`; 2026-12-05) over the stored hashes (`hashesR`); the store's reader from the caller's loan
+(`readerLoan`), with a step's later credit; a hash stored for `rev`: `hashMu` released,
 `currentRev` read under the store's `revMu` (the reader's slot, `revMuInv_currentRev_acc`); else
 `hashMu` released and `store.hashByRev` (its spec, a hypothesis).
 -/
@@ -30,9 +32,18 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 theorem mvcc.hashStorage.HashByRev.wp_proof
     (hHBR : mvcc.store.hashByRev.spec (GF := GF) (hG := hG)) :
     mvcc.hashStorage.HashByRev.spec (GF := GF) (hG := hG) := by
-  intro hp s γ rev
-  wp_start as ⟨#Hok, #Hst, #Hs, Hhm, Hrd⟩
+  intro _ hp s γ rev T
+  wp_start as ⟨#Hok, #Hst, #Hs, Htk0, HT, #Hloan⟩
+  iunfold mvcc.readerLoan at Hloan
+  ihave #Hok' := Hok
+  iunfold mvcc.hashStorageOk at Hok'
+  icases Hok' with ⟨%lg, -, -, -, Hpool⟩
+  ihave Hpl := Hpool $$ %(ThreadBoundLe.le (GF := GF) (2 ^ 30))
+  icases Hpl with ⟨%γp, #Hpl⟩
   wp_auto_lc 1
+  -- a reader slot of `hashMu` from the pool, for the level-0 token
+  imod threadPool.borrowL_lc mvcc.hashPoolN 0 γp _ ⊤ CoPset.subseteq_top $$ [$Hlc1 $Hpl $Htk0]
+    with ⟨Hhm, Hln⟩
   wp_apply +noauto sync.RWMutex.wp_RLock $$ [$Hhm] as ⟨Hhl, HP⟩
   wp_auto_lc 2
   imod (lc_fupd_elim_later (E := ⊤) (P := mvcc.hashesR hp sync.rfrac)) $$ Hlc2 HP with HP
@@ -67,7 +78,10 @@ theorem mvcc.hashStorage.HashByRev.wp_proof
         iexists sl, xs
         iframe
         ipureintro; exact Hlen
+      imod threadPool.giveBackL mvcc.hashPoolN 0 γp _ ⊤ CoPset.subseteq_top $$ [$Hpl $Hln $Hhm]
+        with Htk0
       wp_auto_lc 1
+      imod Hloan $$ [$Hlc1 $HT] with ⟨Hrd, Hback⟩
       iunfold mvcc.storeReaderC at Hrd
       iNamedSuffix Hrd "R"
       wp_apply +noauto sync.RWMutex.wp_RLock $$ [$HrevMuR] as ⟨Hrevl, HP⟩
@@ -78,14 +92,15 @@ theorem mvcc.hashStorage.HashByRev.wp_proof
       ihave HP := Hback $$ Hcur
       wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hrevl HP] as HrevMuR
       · inext; iexact HP
+      ihave Hrd : mvcc.storeReaderC s γ $$ [HmuR HrevMuR HtkR]
+      · iunfold mvcc.storeReaderC
+        iframe
+      imod Hback $$ Hrd with HT
       (try wp_auto)
       wp_for_post
       iapply HΦ
-      iframe Hhm
-      isplitl
-      · iunfold mvcc.storeReaderC
-        iframe
-      · iunfold mvcc.hashErrOk; ileft; ipureintro; rfl
+      iframe Htk0 HT
+      iunfold mvcc.hashErrOk; ileft; ipureintro; rfl
     · wp_for_post
       iframe
       iexists (j + 1), x
@@ -102,12 +117,16 @@ theorem mvcc.hashStorage.HashByRev.wp_proof
       iexists sl, xs
       iframe
       ipureintro; exact Hlen
-    (try wp_auto)
-    wp_apply (hHBR s γ rev) $$ [$Hrd] as %h %cur %err ⟨Hrd, #Herr⟩
+    imod threadPool.giveBackL mvcc.hashPoolN 0 γp _ ⊤ CoPset.subseteq_top $$ [$Hpl $Hln $Hhm]
+      with Htk0
+    wp_auto_lc 1
+    imod Hloan $$ [$Hlc1 $HT] with ⟨Hrd, Hback⟩
+    wp_apply +noauto (hHBR s γ rev) $$ [$Hrd] as %h %cur %err ⟨Hrd, #Herr⟩
     · iframe #
+    imod Hback $$ Hrd with HT
     (try wp_auto)
     iapply HΦ
-    iframe
+    iframe Htk0 HT
     iexact Herr
 
 end proof

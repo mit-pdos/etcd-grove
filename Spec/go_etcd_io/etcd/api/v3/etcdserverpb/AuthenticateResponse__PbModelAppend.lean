@@ -7,7 +7,7 @@ message alike. The result must fit an `int` (`bs.length + authenticateRespSize c
 marshal (its `Token` valid UTF-8: else the method appends it and returns an error, `ValidString`). Lean-first.
 
 `specFail` (#37, `PbMarshalFailOk`, 2026-12-04): the same call at any content: the method returns `nil`
-only if `token` is valid UTF-8 (the fields and the buffer come back).
+only if `token` is valid UTF-8 (the fields and the buffer come back, and `b`'s array: `sliceKeep`).
 -/
 module
 
@@ -64,7 +64,7 @@ abbrev AuthenticateResponse.PbModelAppend.specFail : Prop :=
       l.[etcdserverpb.AuthenticateResponse, go!"Header"] ↦{dq} ph ∗
       l.[etcdserverpb.AuthenticateResponse, go!"Token"] ↦{dq} c.token ∗
       l.[etcdserverpb.AuthenticateResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
-      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
       ⌜err = GoInterface.nil → models_lab.pbcodec.utf8Valid c.token = true⌝ }}
 
 end spec
