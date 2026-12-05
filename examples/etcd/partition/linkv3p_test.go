@@ -294,7 +294,7 @@ func warmUp(t *testing.T, i int, cli *clientv3.Client) {
 
 // cutRun runs linkvtxn's workload (3 workers of n operations each, each operation after a pause
 // of pause) through the clients clis, each operation through the one pick returns (given whether
-// the operation is a read: a Get or a List), or if pick is nil through one picked at random, with
+// the operation is a read: a Range), or if pick is nil through one picked at random, with
 // the partitioner on sched and, if control is not nil, control on its own goroutine (given the
 // operations so far and the time since the run's start); it checks porcupine's verdict is Ok and
 // returns the operations.
@@ -308,7 +308,7 @@ func cutRun(t *testing.T, srvs []*etcdserver.EtcdServer, brs []bridge.Bridge,
 	apply := func(input any) any {
 		time.Sleep(pause)
 		kind := input.(txnwork.Input).Kind
-		read := kind == txnwork.KGet || kind == txnwork.KList || kind == txnwork.KRange
+		read := kind == txnwork.KRange
 		var i int
 		if pick != nil {
 			i = pick(read)

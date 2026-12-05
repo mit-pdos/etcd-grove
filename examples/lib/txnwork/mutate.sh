@@ -6,11 +6,6 @@
 #
 #   examples/lib/txnwork/mutate.sh BUG [TXNWORK_OPS]
 #
-# The workload is drawn with $TXNWORK_SIZES (default small: member_test.go's smallSizes, the same
-# uniform distributions over 8 keys and up to 4 operations a branch; at the Full sizes almost every
-# transaction is refused for too many operations or a key written twice, so a run hits the trigger
-# too rarely to finish).
-#
 # BUG is one of:
 #   delete-then-ignore-put   issues/etcd-txn-delete-then-ignore-put: checkIntervals reads a
 #                            from-key delete's range end "\x00" literally (the fix, etcd-io/etcd#22395,
@@ -21,7 +16,7 @@
 set -euo pipefail
 
 bug=${1:?usage: mutate.sh BUG [TXNWORK_OPS]}
-ops=${2:-3000}
+ops=${2:-10000}
 here=$(cd "$(dirname "$0")/../.." && pwd) # examples/
 cd "$here"
 
@@ -49,6 +44,5 @@ esac
 cp go.mod "$work/test.mod"
 cp go.sum "$work/test.sum"
 go mod edit -modfile="$work/test.mod" -replace=go.etcd.io/etcd/server/v3="$work/server"
-sizes=${TXNWORK_SIZES:-small}
-echo "mutation $bug: $work/server; TestMember with TXNWORK_OPS=$ops TXNWORK_SIZES=$sizes"
-TXNWORK_SIZES=$sizes TXNWORK_OPS=$ops go test -modfile="$work/test.mod" ./lib/txnwork -run '^TestMember$' -count=1 -v
+echo "mutation $bug: $work/server; TestMember with TXNWORK_OPS=$ops"
+TXNWORK_OPS=$ops go test -modfile="$work/test.mod" ./lib/txnwork -run '^TestMember$' -count=1 -v

@@ -186,8 +186,6 @@ func decKVs(d *enc.Dec) []txnwork.KV {
 
 func encTRes(e *enc.Enc, r txnwork.TRes) {
 	e.Int(r.Kind)
-	e.Bool(r.Found)
-	encVR(e, r.R)
 	e.I64(r.N)
 	e.Bool(r.Ok)
 	encKVs(e, r.KVs)
@@ -198,8 +196,6 @@ func encTRes(e *enc.Enc, r txnwork.TRes) {
 func decTRes(d *enc.Dec) txnwork.TRes {
 	var r txnwork.TRes
 	r.Kind = d.Int()
-	r.Found = d.Bool()
-	r.R = decVR(d)
 	r.N = d.I64()
 	r.Ok = d.Bool()
 	r.KVs = decKVs(d)
@@ -254,8 +250,6 @@ func EncOutput(o txnwork.Output) []byte {
 	e.Bool(o.Err)
 	e.Int(o.Fail)
 	e.I64(o.Rev)
-	e.Bool(o.Found)
-	encVR(e, o.R)
 	e.I64(o.N)
 	e.Bool(o.Ok)
 	e.Int(len(o.Res))
@@ -275,8 +269,6 @@ func DecOutput(b []byte) (txnwork.Output, bool) {
 	o.Err = d.Bool()
 	o.Fail = d.Int()
 	o.Rev = d.I64()
-	o.Found = d.Bool()
-	o.R = decVR(d)
 	o.N = d.I64()
 	o.Ok = d.Bool()
 	n := decLen(d)

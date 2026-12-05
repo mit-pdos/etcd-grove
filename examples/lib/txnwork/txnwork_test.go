@@ -20,11 +20,25 @@ func seq(ios ...any) []porcupine.Operation {
 	return ops
 }
 
-func get(k string) Input     { return Input{Kind: KGet, Key: k} }
+// get is a range of the key k alone; list a range of every key.
+func get(k string) Input     { return Input{Kind: KRange, Key: k} }
+func list() Input            { return Input{Kind: KRange, Key: listFrom, End: listTo} }
 func putI(k, v string) Input { return Input{Kind: KPut, Key: k, Val: v} }
 func del(k string) Input     { return Input{Kind: KDel, Key: k} }
+
+// got is a range's output at revision rev: the key k with r.
+func got(k string, rev int64, r VR) Output {
+	return Output{Rev: rev, KVs: []KV{{Key: k, R: r}}, Count: 1}
+}
+
+// found is got of k0.
 func found(rev int64, v string, mod, ver, create int64) Output {
-	return Output{Rev: rev, Found: true, R: VR{Val: v, Mod: mod, Ver: ver, Create: create}}
+	return got("k0", rev, VR{Val: v, Mod: mod, Ver: ver, Create: create})
+}
+
+// gotT is a transaction range's result: the key k with r.
+func gotT(k string, r VR) TRes {
+	return TRes{Kind: TRange, KVs: []KV{{Key: k, R: r}}, Count: 1}
 }
 
 func accepts(t *testing.T, name string, ops []porcupine.Operation) {
@@ -69,7 +83,7 @@ func TestModel(t *testing.T) {
 		get("k0"), found(4, "b", 4, 1, 4)))
 	cas := func(v string) Input {
 		return mkTxn([]Cmp{{Kind: CValue, Key: "k0", Val: v}},
-			[]TOp{{Kind: TPut, Key: "k0", Val: "z"}}, []TOp{{Kind: TGet, Key: "k0"}})
+			[]TOp{{Kind: TPut, Key: "k0", Val: "z"}}, []TOp{{Kind: TRange, Key: "k0"}})
 	}
 	accepts(t, "a compare-and-set that matches", seq(
 		putI("k0", "a"), Output{Rev: 2},
@@ -77,22 +91,22 @@ func TestModel(t *testing.T) {
 		get("k0"), found(3, "z", 3, 2, 2)))
 	accepts(t, "a compare-and-set that does not match", seq(
 		putI("k0", "a"), Output{Rev: 2},
-		cas("b"), withRes(Output{Rev: 2, Ok: false}, []TRes{{Kind: TGet, Found: true, R: VR{"a", 2, 1, 2}}})))
+		cas("b"), withRes(Output{Rev: 2, Ok: false}, []TRes{gotT("k0", VR{"a", 2, 1, 2})})))
 	rejects(t, "a transaction run in the wrong branch", seq(
 		putI("k0", "a"), Output{Rev: 2},
 		cas("b"), withRes(Output{Rev: 3, Ok: true}, []TRes{{Kind: TPut}})))
-	multi := mkTxn(nil, []TOp{{Kind: TPut, Key: "k0", Val: "a"}, {Kind: TGet, Key: "k0"},
+	multi := mkTxn(nil, []TOp{{Kind: TPut, Key: "k0", Val: "a"}, {Kind: TRange, Key: "k0"},
 		{Kind: TDel, Key: "k1"}}, nil)
 	accepts(t, "a transaction's get sees its own put, one revision", seq(
 		multi, withRes(Output{Rev: 2, Ok: true}, []TRes{{Kind: TPut},
-			{Kind: TGet, Found: true, R: VR{"a", 2, 1, 2}}, {Kind: TDel, N: 0}})))
+			gotT("k0", VR{"a", 2, 1, 2}), {Kind: TDel, N: 0}})))
 	rejects(t, "a transaction's get missing its own put", seq(
 		multi, withRes(Output{Rev: 2, Ok: true}, []TRes{{Kind: TPut},
-			{Kind: TGet, Found: false}, {Kind: TDel, N: 0}})))
+			{Kind: TRange}, {Kind: TDel, N: 0}})))
 	accepts(t, "a list", seq(
 		putI("k1", "b"), Output{Rev: 2},
 		putI("k0", "a"), Output{Rev: 3},
-		Input{Kind: KList}, withKVs(Output{Rev: 3}, []KV{{"k0", VR{"a", 3, 1, 3}}, {"k1", VR{"b", 2, 1, 2}}})))
+		list(), withKVs(Output{Rev: 3, Count: 2}, []KV{{"k0", VR{"a", 3, 1, 3}}, {"k1", VR{"b", 2, 1, 2}}})))
 	// failed writes
 	accepts(t, "a failed put taking effect late", []porcupine.Operation{
 		op(0, 0, 1, putI("k0", "a"), Output{Err: true}),
@@ -110,7 +124,7 @@ func TestModel(t *testing.T) {
 	})
 	accepts(t, "a failed read constrains nothing", []porcupine.Operation{
 		op(0, 0, 1, get("k0"), Output{Err: true}),
-		op(0, 2, 3, Input{Kind: KList}, Output{Err: true}),
+		op(0, 2, 3, list(), Output{Err: true}),
 	})
 }
 
@@ -137,18 +151,18 @@ func TestModelExt(t *testing.T) {
 	accepts(t, "IgnoreValue keeps the value, bumps the version", seq(
 		putI("k0", "a"), Output{Rev: 2},
 		ign("k0", IgnValue), Output{Rev: 3},
-		get("k0"), Output{Rev: 3, Found: true, R: vr("a", 3, 2, 2)}))
+		get("k0"), got("k0", 3, vr("a", 3, 2, 2))))
 	accepts(t, "IgnoreLease is a put of an existing key", seq(
 		ign("k0", IgnLease), notFound,
 		putI("k0", "a"), Output{Rev: 2},
 		Input{Kind: KPut, Key: "k0", Val: "b", Ign: IgnLease}, Output{Rev: 3},
-		get("k0"), Output{Rev: 3, Found: true, R: vr("b", 3, 2, 2)}))
+		get("k0"), got("k0", 3, vr("b", 3, 2, 2))))
 	accepts(t, "a delete from a key counts what it deleted", seq(
 		putI("k0", "a"), Output{Rev: 2},
 		putI("k1", "a"), Output{Rev: 3},
 		putI("k2", "a"), Output{Rev: 4},
 		Input{Kind: KDel, Key: "k1", End: FromKey}, Output{Rev: 5, N: 2},
-		Input{Kind: KList}, withKVs(Output{Rev: 5}, []KV{{"k0", vr("a", 2, 1, 2)}})))
+		list(), withKVs(Output{Rev: 5, Count: 1}, []KV{{"k0", vr("a", 2, 1, 2)}})))
 	accepts(t, "a delete of [k0, k2)", seq(
 		putI("k0", "a"), Output{Rev: 2},
 		putI("k2", "a"), Output{Rev: 3},
@@ -208,7 +222,7 @@ func TestModelExt(t *testing.T) {
 		putI("k1", "a"), Output{Rev: 2},
 		nested, withRes(Output{Rev: 3, Ok: true}, []TRes{{Kind: TDel, N: 1}, {Kind: TTxn, Ok: true},
 			{Kind: TPut}, {Kind: TTxn, Ok: true}}),
-		get("k0"), Output{Rev: 3, Found: true, R: vr("x", 3, 1, 3)}))
+		get("k0"), got("k0", 3, vr("x", 3, 1, 3))))
 	nestedDup := nested
 	nestedDup.Subs = []Node{{Cmps: nested.Subs[0].Cmps, Then: nested.Subs[0].Then,
 		Else: []TOp{{Kind: TPut, Key: "k1", Val: "y"}}}, {}}
@@ -222,7 +236,7 @@ func TestModelRefusals(t *testing.T) {
 	gets := func(n int) []TOp {
 		out := []TOp{}
 		for i := 0; i < n; i++ {
-			out = append(out, TOp{Kind: TGet, Key: "k0"})
+			out = append(out, TOp{Kind: TRange, Key: "k0"})
 		}
 		return out
 	}
@@ -244,7 +258,7 @@ func TestModelRefusals(t *testing.T) {
 	}
 	ok := func(b bool) Output {
 		if b {
-			return withRes(Output{Rev: 2, Ok: true}, []TRes{{Kind: TGet, Found: true, R: VR{"a", 2, 1, 2}}})
+			return withRes(Output{Rev: 2, Ok: true}, []TRes{gotT("k0", VR{"a", 2, 1, 2})})
 		}
 		return Output{Rev: 2}
 	}

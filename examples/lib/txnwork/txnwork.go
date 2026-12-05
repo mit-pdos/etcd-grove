@@ -1,7 +1,7 @@
-// Package txnwork is the KV workload over etcd's KV API, as a library: gets, lists, ranges (sorted,
-// limited, keys only), puts (also with IgnoreValue and IgnoreLease), deletes (of a key, a range, or
-// from a key on) and transactions (comparisons of any kind and result; up to MaxOps operations per
-// branch, nested to any depth) over NKeys keys, every choice uniform (Gen, Call, Apply), and a model
+// Package txnwork is the KV workload over etcd's KV API, as a library: its RPCs Range (of a key, a
+// range or from a key on; sorted, limited, keys only), Put (also with IgnoreValue and IgnoreLease), deletes (of a key, a range, or
+// from a key on) and transactions (comparisons of any kind and result; up to MaxTxnOps operations
+// per branch, nested to any depth) over NKeys keys, every choice uniform (Gen, Call, Apply), and a model
 // of etcd's KV for porcupine (Model, the Go form of the Lean model
 // Proof/github_com/mit_pdos/etcd_grove/examples/lib/txnwork/TxnModel.lean: robustness's EtcdState,
 // a key's value, mod revision, version and create revision, the store's revision), with etcd's
@@ -9,7 +9,7 @@
 // (2026-11-27), so that the multi-machine example (examples/etcd/dist) imports no driver.
 //
 // Apply resolves a prophecy with whether the call returned no error (as the retired examples/linkv did), and,
-// for a read (a get, a list, a range, a transaction with no write), another with the revision the
+// for a read (a range, a transaction with no write), another with the revision the
 // reply was read at. A prophecy has no effect when the program runs.
 //
 // The requests that trigger the three KV bugs live at the etcd fork's pin are not generated
@@ -30,14 +30,13 @@ import (
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 )
 
-// The kinds of operation (Input.Kind).
+// The kinds of operation (Input.Kind): etcd's KV RPCs Range, Put, DeleteRange and Txn (a get of a
+// key and a list of every key are ranges).
 const (
-	KGet   = 0
-	KList  = 1
-	KPut   = 2
-	KDel   = 3
-	KTxn   = 4
-	KRange = 5
+	KRange = 0
+	KPut   = 1
+	KDel   = 2
+	KTxn   = 3
 )
 
 // The targets of a transaction's comparison (Cmp.Kind): a key's value, version, mod revision or
@@ -57,13 +56,13 @@ const (
 	RLess     = 3
 )
 
-// The kinds of a transaction's operation (TOp.Kind).
+// The kinds of a transaction's operation (TOp.Kind): etcd's RequestOp's Range, Put, DeleteRange and
+// Txn.
 const (
-	TGet   = 0
+	TRange = 0
 	TPut   = 1
 	TDel   = 2
-	TRange = 3
-	TTxn   = 4
+	TTxn   = 3
 )
 
 // A put's flags (Input.Ign, TOp.Ign): IgnoreValue (keep the key's value) and IgnoreLease (keep its
@@ -78,7 +77,9 @@ const (
 //   - FDupKey: a transaction writing a key twice in one branch (ErrDuplicateKey, from the gRPC
 //     handler's checkIntervals, before it is proposed);
 //   - FTooManyOps: a transaction over the deployment's --max-txn-ops (ErrTooManyOps, from the gRPC
-//     handler's checkTxnRequest, before checkIntervals): tooManyOps.
+//     handler's checkTxnRequest, before checkIntervals): tooManyOps. Part of etcd's semantics, so the
+//     model keeps it, though Gen draws no transaction over the limit (each count at most MaxTxnOps,
+//     nested ones within the budget left): TestModelRefusals covers it.
 const (
 	FNone        = 0
 	FKeyNotFound = 1
@@ -104,31 +105,31 @@ const (
 const FromKey = "\x00"
 
 // The workload's sizes (Gen's: Full). NKeys keys (keyName); values one of NVals; a transaction's
-// branches up to MaxOps operations each and up to MaxCmps comparisons, its nested transactions'
-// operations up to MaxOps in all; comparisons' numbers up to MaxNum; limits up to NKeys. MaxTxnOps
-// is the deployment's --max-txn-ops (etcd's default; etcdstart and examples/etcd/dist/server).
+// comparisons and each of its branches' operations up to MaxTxnOps, the deployment's --max-txn-ops
+// (etcd's default, embed.DefaultMaxTxnOps; etcdstart and examples/etcd/dist/server, whose test
+// checks it is this); its nested transactions' operations up to MaxNested in all (a bound on the
+// request's size, TestRequestSize); comparisons' numbers up to MaxNum; limits up to NKeys.
 const (
 	NKeys     = 1024
 	NVals     = 8
-	MaxOps    = 1024
-	MaxCmps   = 8
-	MaxNum    = 64
 	MaxTxnOps = 128
+	MaxNested = 1024
+	MaxNum    = 64
 )
 
-// Sizes are the generator's bounds: Gen's are Full; the tests may draw with smaller ones (a key
-// space of Keys keys, Keys <= NKeys; ...), the same distributions over fewer choices.
+// Sizes are the generator's bounds (Gen's: Full).
 type Sizes struct {
-	Keys int
-	Vals int
-	Ops  int
-	Cmps int
-	Num  int
+	Keys   int
+	Vals   int
+	Ops    int
+	Cmps   int
+	Nested int
+	Num    int
 }
 
 // Full are Gen's sizes.
 func Full() Sizes {
-	return Sizes{Keys: NKeys, Vals: NVals, Ops: MaxOps, Cmps: MaxCmps, Num: MaxNum}
+	return Sizes{Keys: NKeys, Vals: NVals, Ops: MaxTxnOps, Cmps: MaxTxnOps, Nested: MaxNested, Num: MaxNum}
 }
 
 // A Cmp is a comparison of a transaction: the key's value (CValue: Val), version, mod revision or
@@ -150,9 +151,9 @@ type ROpt struct {
 	KeysOnly bool
 }
 
-// A TOp is an operation of a transaction: a get of Key; a put of Key with Val and the flags Ign; a
-// delete of Key, or of the range [Key, End) (End FromKey: from Key on); a range [Key, End) with the
-// options Opt; or the nested transaction Input.Subs[Sub].
+// A TOp is an operation of a transaction: a range of Key (End empty), [Key, End) or from Key on (End
+// FromKey) with the options Opt; a put of Key with Val and the flags Ign; a delete of Key, [Key, End)
+// or from Key on; or the nested transaction Input.Subs[Sub].
 type TOp struct {
 	Kind int
 	Key  string
@@ -170,8 +171,8 @@ type Node struct {
 	Else []TOp
 }
 
-// An Input is an operation: a get of Key, a list of the keys, a put of Key with Val (and the flags
-// Ign), a delete of Key (or of [Key, End)), a range [Key, End) with the options Opt, or a
+// An Input is an operation: a range of Key, [Key, End) or from Key on with the options Opt; a put of
+// Key with Val (and the flags Ign); a delete of Key, [Key, End) or from Key on; or a
 // transaction (If(Cmps).Then(Then).Else(Else)) whose nested transactions are Subs, an operation of
 // Subs[i] referring only to Subs[j], j > i (nodeTx: nesting ends). Its slices are its own: the
 // model never changes them, and a decoded Input shares nothing (kvremote.DecInput).
@@ -225,13 +226,10 @@ type KV struct {
 	R   VR
 }
 
-// A TRes is a transaction operation's result: a get's (Found, R), a put's, a delete's count N, a
-// range's KVs, Count and More, a nested transaction's verdict Ok (its operations' results follow
-// it in the output).
+// A TRes is a transaction operation's result: a range's KVs, Count and More, a put's, a delete's
+// count N, a nested transaction's verdict Ok (its operations' results follow it in the output).
 type TRes struct {
 	Kind  int
-	Found bool
-	R     VR
 	N     int64
 	Ok    bool
 	KVs   []KV
@@ -241,15 +239,13 @@ type TRes struct {
 
 // An Output is an operation's result: Err if the call returned an error with an unknown outcome;
 // Fail if it returned one of the deterministic refusals; otherwise the reply's revision and, by the
-// input's kind, a get's (Found, R), a list's or a range's KVs (a range's Count and More), a delete's
-// count N, a transaction's verdict Ok and its operations' results Res, in order, each nested
-// transaction's result followed by its operations' results.
+// input's kind, a range's KVs, Count and More, a delete's count N, a transaction's verdict Ok and its
+// operations' results Res, in order, each nested transaction's result followed by its operations'
+// results.
 type Output struct {
 	Err   bool
 	Fail  int
 	Rev   int64
-	Found bool
-	R     VR
 	N     int64
 	Ok    bool
 	Res   []TRes
@@ -258,7 +254,7 @@ type Output struct {
 	More  bool
 }
 
-// The workload's keys and what List lists: the range [listFrom, listTo), which holds them.
+// A range [listFrom, listTo) holds every key of the workload (the tests' lists).
 const listFrom = "k"
 const listTo = "l"
 
@@ -669,11 +665,7 @@ func runTx(in Input, pre []entry, kvs []entry, r int64, t tx) ([]entry, []TRes, 
 	rops := []TOp{}
 	changed := false
 	for _, op := range ops {
-		if op.Kind == TGet {
-			v, found := lookup(kvs, op.Key)
-			res = append(res, TRes{Kind: TGet, Found: found, R: v})
-			rops = append(rops, op)
-		} else if op.Kind == TPut {
+		if op.Kind == TPut {
 			kvs = putIgn(kvs, r, op.Key, op.Val, op.Ign)
 			res = append(res, TRes{Kind: TPut})
 			rops = append(rops, op)
@@ -711,17 +703,6 @@ func runTx(in Input, pre []entry, kvs []entry, r int64, t tx) ([]entry, []TRes, 
 // results (TxnModel.lean's mStep). A transaction's refusals in etcd's order: too many operations,
 // a key written twice (both before it is proposed), a flagged put of a missing key (at the apply).
 func mrun(in Input, st store) (store, Output, []TOp) {
-	if in.Kind == KGet {
-		v, ok := lookup(st.kvs, in.Key)
-		return st, Output{Rev: st.rev, Found: ok, R: v}, nil
-	}
-	if in.Kind == KList {
-		kvs := make([]KV, 0, len(st.kvs))
-		for _, e := range st.kvs {
-			kvs = append(kvs, KV{Key: e.key, R: e.r})
-		}
-		return st, Output{Rev: st.rev, KVs: kvs}, nil
-	}
 	if in.Kind == KRange {
 		all, count := rangeAll(st.kvs, in.Key, in.End, in.Opt)
 		return st, Output{Rev: st.rev, KVs: all, Count: count, More: more(in.Opt, count)}, nil
@@ -858,20 +839,6 @@ func outEqual(in Input, ops []TOp, a, b Output) bool {
 		return false
 	}
 	kind := in.Kind
-	if kind == KGet {
-		return a.Found == b.Found && (!a.Found || vrEqual(a.R, b.R))
-	}
-	if kind == KList {
-		if len(a.KVs) != len(b.KVs) {
-			return false
-		}
-		for i := range a.KVs {
-			if !kvEqual(a.KVs[i], b.KVs[i]) {
-				return false
-			}
-		}
-		return true
-	}
 	if kind == KRange {
 		return rangeMatch(in.Opt, a.KVs, a.Count, a.More, b.KVs, b.Count, b.More)
 	}
@@ -893,14 +860,11 @@ func outEqual(in Input, ops []TOp, a, b Output) bool {
 }
 
 // resEqual compares a transaction operation's result with the model's, op the operation (only
-// the fields its kind answers: a get's (Found, R), a delete's N, a range's as rangeMatch, a nested
-// transaction's verdict).
+// the fields its kind answers: a delete's N, a range's as rangeMatch, a nested transaction's
+// verdict).
 func resEqual(op TOp, x, y TRes) bool {
 	if x.Kind != y.Kind {
 		return false
-	}
-	if x.Kind == TGet {
-		return x.Found == y.Found && (!x.Found || vrEqual(x.R, y.R))
 	}
 	if x.Kind == TDel {
 		return x.N == y.N
@@ -1261,7 +1225,7 @@ func Model() porcupine.Model {
 // The workload: every choice uniform
 
 // A gen draws an operation: pick(m) is uniform in [0, m); budget is what the nested transactions'
-// operations may still number (MaxOps in all); subs the nested transactions so far.
+// operations may still number (Sizes.Nested in all); subs the nested transactions so far.
 type gen struct {
 	sz     Sizes
 	pick   func(m uint64) uint64
@@ -1330,11 +1294,11 @@ func (g *gen) cmps() []Cmp {
 	return out
 }
 
-// op is a transaction's operation, its kind uniform among get, put, delete, range and nested
-// transaction; a nested transaction's sizes are drawn with the budget nb that etcd leaves it
-// (--max-txn-ops less its parent's count, tooManyOps).
+// op is a transaction's operation, its kind uniform among range, put, delete and nested transaction
+// (etcd's RequestOp's); a nested transaction's sizes are drawn with the budget nb that etcd leaves
+// it (--max-txn-ops less its parent's count, tooManyOps).
 func (g *gen) op(nb int) TOp {
-	kind := int(g.pick(5))
+	kind := int(g.pick(4))
 	if kind == TPut {
 		k := g.key()
 		ign, v := g.ign()
@@ -1343,13 +1307,10 @@ func (g *gen) op(nb int) TOp {
 	if kind == TDel {
 		return TOp{Kind: TDel, Key: g.key(), End: g.end()}
 	}
-	if kind == TRange {
-		return TOp{Kind: TRange, Key: g.key(), End: g.end(), Opt: g.opt()}
-	}
 	if kind == TTxn {
 		return TOp{Kind: TTxn, Sub: g.node(nb)}
 	}
-	return TOp{Kind: TGet, Key: g.key()}
+	return TOp{Kind: TRange, Key: g.key(), End: g.end(), Opt: g.opt()}
 }
 
 func (g *gen) ops(n int, nb int) []TOp {
@@ -1372,32 +1333,23 @@ func opCount(cmps []Cmp, then []TOp, els []TOp) int {
 }
 
 // node adds a nested transaction with etcd's budget b (>= 0) and returns its index: its sizes
-// uniform within that budget, so that etcd never refuses it for too many operations (only the
-// top-level transaction may be over --max-txn-ops): comparisons in [0, min(MaxCmps, b)], each
-// branch's operations in [0, b], and at most the nested operations left (gen.budget, MaxOps in all
-// the request's nested transactions).
+// uniform within that budget, so that etcd never refuses it for too many operations: comparisons in
+// [0, min(Sizes.Cmps, b)], each branch's operations in [0, b], each also at most the nested
+// comparisons and operations left (gen.budget, Sizes.Nested in all the request's nested
+// transactions: a bound on the request's size, TestRequestSize).
 func (g *gen) node(b int) int {
 	i := len(g.subs)
 	g.subs = append(g.subs, Node{})
-	nc := g.sz.Cmps
-	if nc > b {
-		nc = b
-	}
-	cmps := make([]Cmp, 0, nc)
-	for n := g.upTo(nc); n > 0; n-- {
+	nc := g.left(g.sz.Cmps, b)
+	n := g.upTo(nc)
+	g.budget -= n
+	cmps := make([]Cmp, 0, n)
+	for ; n > 0; n-- {
 		cmps = append(cmps, g.cmp())
 	}
-	c := b
-	if c > g.budget {
-		c = g.budget
-	}
-	nt := g.upTo(c)
+	nt := g.upTo(g.left(b, b))
 	g.budget -= nt
-	c = b
-	if c > g.budget {
-		c = g.budget
-	}
-	ne := g.upTo(c)
+	ne := g.upTo(g.left(b, b))
 	g.budget -= ne
 	nb := b - opCount(cmps, make([]TOp, nt), make([]TOp, ne))
 	then := g.ops(nt, nb)
@@ -1406,29 +1358,34 @@ func (g *gen) node(b int) int {
 	return i
 }
 
-// genAny is an operation, every choice uniform: the kind among get, list, range, put, delete and
-// transaction; a key among the NKeys; a value among the NVals; a range end (gen.end); a range's
-// options (gen.opt); a put's flags; a transaction's comparisons (0 to MaxCmps; each's target and
-// result uniform, its number 0 to MaxNum), then- and else-operations (0 to MaxOps each; gen.op),
-// its nested transactions' sizes within the budget etcd leaves them (gen.node).
+// left is the least of x, y and the nested budget left.
+func (g *gen) left(x int, y int) int {
+	if x > y {
+		x = y
+	}
+	if x > g.budget {
+		x = g.budget
+	}
+	return x
+}
+
+// genAny is an operation, every choice uniform: the kind among etcd's KV RPCs Range, Put,
+// DeleteRange and Txn; a key among the NKeys; a value among the NVals; a range end (gen.end); a range's
+// options (gen.opt); a put's flags; a transaction's comparisons (0 to Sizes.Cmps; each's target
+// and result uniform, its number 0 to Sizes.Num), then- and else-operations (0 to Sizes.Ops each;
+// gen.op), its nested transactions' sizes within the budget etcd leaves them (gen.node).
 func genAny(pick func(uint64) uint64, sz Sizes) Input {
-	g := &gen{sz: sz, pick: pick, budget: sz.Ops, subs: []Node{}}
-	kind := g.pick(6)
-	if kind == 0 {
-		return Input{Kind: KGet, Key: g.key()}
-	}
-	if kind == 1 {
-		return Input{Kind: KList}
-	}
-	if kind == 2 {
+	g := &gen{sz: sz, pick: pick, budget: sz.Nested, subs: []Node{}}
+	kind := int(g.pick(4))
+	if kind == KRange {
 		return Input{Kind: KRange, Key: g.key(), End: g.end(), Opt: g.opt()}
 	}
-	if kind == 3 {
+	if kind == KPut {
 		k := g.key()
 		ign, v := g.ign()
 		return Input{Kind: KPut, Key: k, Val: v, Ign: ign}
 	}
-	if kind == 4 {
+	if kind == KDel {
 		return Input{Kind: KDel, Key: g.key(), End: g.end()}
 	}
 	cmps := g.cmps()
@@ -1669,9 +1626,6 @@ func putOpts(ign int) []clientv3.OpOption {
 }
 
 func opOf(in Input, from int, op TOp) clientv3.Op {
-	if op.Kind == TGet {
-		return clientv3.OpGet(op.Key)
-	}
 	if op.Kind == TPut {
 		return clientv3.OpPut(op.Key, op.Val, putOpts(op.Ign)...)
 	}
@@ -1712,22 +1666,6 @@ func failOf(err error) Output {
 // (etcdstart.RequestTimeout, cancelled after the call), as etcd's clients are used in practice: a
 // call that takes longer fails (context.DeadlineExceeded) and the operation is recorded as failed.
 
-// callGet runs a get of key through the client cli: its output.
-func callGet(cli *clientv3.Client, key string) Output {
-	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
-	resp, err := cli.Get(ctx, key)
-	cancel()
-	if err != nil {
-		return Output{Err: true}
-	}
-	out := Output{Rev: resp.Header.Revision}
-	if len(resp.Kvs) > 0 {
-		out.Found = true
-		out.R = vrOf(resp.Kvs[0])
-	}
-	return out
-}
-
 // kvsFrom is the KVs of a reply's key-values.
 func kvsFrom(kvs []*mvccpb.KeyValue) []KV {
 	out := make([]KV, 0, len(kvs))
@@ -1735,17 +1673,6 @@ func kvsFrom(kvs []*mvccpb.KeyValue) []KV {
 		out = append(out, KV{Key: string(kv.Key), R: vrOf(kv)})
 	}
 	return out
-}
-
-// callList runs a list of the keys through the client cli: its output.
-func callList(cli *clientv3.Client) Output {
-	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
-	resp, err := cli.Get(ctx, listFrom, clientv3.WithRange(listTo))
-	cancel()
-	if err != nil {
-		return Output{Err: true}
-	}
-	return Output{Rev: resp.Header.Revision, KVs: kvsFrom(resp.Kvs)}
 }
 
 // callRange runs a range [key, end) with the options o through the client cli: its output.
@@ -1791,19 +1718,11 @@ func txnRes(in Input, t tx, ok bool, resps []*etcdserverpb.ResponseOp) []TRes {
 	}
 	res := make([]TRes, 0, len(resps))
 	for i, r := range resps {
-		op := TOp{Kind: TGet}
+		op := TOp{Kind: TRange}
 		if i < len(ops) {
 			op = ops[i]
 		}
-		if op.Kind == TGet {
-			rr := r.GetResponseRange()
-			x := TRes{Kind: TGet}
-			if rr != nil && len(rr.Kvs) > 0 {
-				x.Found = true
-				x.R = vrOf(rr.Kvs[0])
-			}
-			res = append(res, x)
-		} else if op.Kind == TPut {
+		if op.Kind == TPut {
 			res = append(res, TRes{Kind: TPut})
 		} else if op.Kind == TDel {
 			x := TRes{Kind: TDel}
@@ -1847,12 +1766,6 @@ func callTxn(cli *clientv3.Client, in Input) Output {
 
 // call runs one operation through the client cli: its output.
 func call(cli *clientv3.Client, in Input) Output {
-	if in.Kind == KGet {
-		return callGet(cli, in.Key)
-	}
-	if in.Kind == KList {
-		return callList(cli)
-	}
 	if in.Kind == KRange {
 		return callRange(cli, in.Key, in.End, in.Opt)
 	}
@@ -1891,9 +1804,4 @@ func Apply(cli *clientv3.Client, input any) any {
 	p.ResolveBool(!out.Err)
 	rp.ResolveU64(rev)
 	return out
-}
-
-// GenSized is Gen with the sizes sz: the tests' workload at smaller sizes.
-func GenSized(sz Sizes) func(int) any {
-	return func(int) any { return genFrom(primitive.RandomUint64, sz) }
 }

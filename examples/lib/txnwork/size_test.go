@@ -11,11 +11,11 @@ import (
 // TestRequestSize bounds the encoded size of every transaction Gen can draw below the deployment's
 // --max-request-bytes (1.5 MiB, etcdstart and examples/etcd/dist/server): so ErrRequestTooLarge (and
 // gRPC's receive limit, larger) never refuses one, and the model has no such refusal. The request
-// here is larger than any Gen draws: MaxOps operations in each branch and, besides, 2*MaxTxnOps +
-// MaxOps nested transactions (more than Gen's nested operations allow) of MaxCmps comparisons and an
-// operation each, every operation the largest (a range with every option), every string the
-// longest. (A top-level transaction over MaxTxnOps operations has nested ones with no operation and
-// no comparison; within it, its nested operations number at most MaxOps.)
+// here is larger than any Gen draws: MaxTxnOps comparisons and operations in each branch and,
+// besides, 2*MaxTxnOps + MaxNested nested transactions (at most 2*MaxTxnOps at the top and
+// MaxNested below, nested comparisons and operations numbering at most MaxNested) of a comparison
+// and an operation each, every operation the largest (a range with every option), every string the
+// longest.
 func TestRequestSize(t *testing.T) {
 	k := keyName(NKeys - 1)
 	rng := &etcdserverpb.RequestOp{Request: &etcdserverpb.RequestOp_RequestRange{RequestRange: &etcdserverpb.RangeRequest{
@@ -36,17 +36,18 @@ func TestRequestSize(t *testing.T) {
 	}
 	cmps := func() []*etcdserverpb.Compare {
 		out := []*etcdserverpb.Compare{}
-		for i := 0; i < MaxCmps; i++ {
+		for i := 0; i < 1; i++ {
 			out = append(out, cmp)
 		}
 		return out
 	}
-	r := &etcdserverpb.TxnRequest{Compare: cmps()}
-	for i := 0; i < MaxOps; i++ {
+	r := &etcdserverpb.TxnRequest{}
+	for i := 0; i < MaxTxnOps; i++ {
+		r.Compare = append(r.Compare, cmp)
 		r.Success = append(r.Success, rng)
 		r.Failure = append(r.Failure, rng)
 	}
-	for i := 0; i < 2*MaxTxnOps+MaxOps; i++ {
+	for i := 0; i < 2*MaxTxnOps+MaxNested; i++ {
 		r.Success = append(r.Success, &etcdserverpb.RequestOp{Request: &etcdserverpb.RequestOp_RequestTxn{
 			RequestTxn: &etcdserverpb.TxnRequest{Compare: cmps(), Success: []*etcdserverpb.RequestOp{rng}}}})
 	}

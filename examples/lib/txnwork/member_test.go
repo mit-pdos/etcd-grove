@@ -79,6 +79,12 @@ func triggers(in Input) []string {
 	switch in.Kind {
 	case KRange:
 		add("range (top)")
+		if in.End == "" {
+			add("range of one key (top)")
+		}
+		if in.End == FromKey {
+			add("range from a key (top)")
+		}
 		rangeOpt(in.Opt)
 	case KDel:
 		del(in.End)
@@ -187,21 +193,6 @@ func logCounts(t *testing.T, counts map[string]int, n int) {
 	}
 }
 
-// smallSizes are the tests' smaller sizes: 8 keys, 4 values, up to 4 operations per branch, 2
-// comparisons, numbers up to 8 (so that transactions within --max-txn-ops writing no key twice,
-// which run, are common).
-func smallSizes() Sizes {
-	return Sizes{Keys: 8, Vals: 4, Ops: 4, Cmps: 2, Num: 8}
-}
-
-// envSizes is $TXNWORK_SIZES: "small" (smallSizes), else Full.
-func envSizes() Sizes {
-	if os.Getenv("TXNWORK_SIZES") == "small" {
-		return smallSizes()
-	}
-	return Full()
-}
-
 // genTriggers counts, over n inputs drawn with the sizes sz, the inputs holding each trigger; it
 // counts how often the exclusion (liveBugShape) draws again, and checks that genFrom never returns
 // an excluded shape. The triggers in want must occur.
@@ -225,8 +216,7 @@ func genTriggers(t *testing.T, name string, sz Sizes, n int, want []string) {
 	t.Logf("%s sizes %+v: %d inputs in %v (%d drawn again by liveBugShape)", name, sz, n,
 		time.Since(t0).Round(time.Millisecond), excluded)
 	logCounts(t, counts, n)
-	t.Logf("kinds: get %d, list %d, range %d, put %d, del %d, txn %d", kinds[KGet], kinds[KList],
-		kinds[KRange], kinds[KPut], kinds[KDel], kinds[KTxn])
+	t.Logf("kinds: range %d, put %d, del %d, txn %d", kinds[KRange], kinds[KPut], kinds[KDel], kinds[KTxn])
 	for _, s := range want {
 		if counts[s] == 0 {
 			t.Errorf("%s: never generated: %s", name, s)
@@ -240,27 +230,17 @@ func genTriggers(t *testing.T, name string, sz Sizes, n int, want []string) {
 	}
 }
 
-// TestGenTriggers counts, over Gen's inputs (Full sizes) and over the small sizes', the requests
-// that trigger the KV bugs (and other requests); each must occur (at the Full sizes, the
-// transactions that run are too rare to require).
+// TestGenTriggers counts, over Gen's inputs, the requests that trigger the KV bugs (and other
+// requests); each must occur.
 func TestGenTriggers(t *testing.T) {
-	n := envInt(t, "TXNWORK_GEN", 20000)
-	common := []string{"delete from a key", "delete of a range", "put IgnoreValue",
-		"put IgnoreLease", "put IgnoreValue (txn)", "txn refused: too many ops",
-		"txn refused: duplicate key", "txn delete then put of a key",
+	genTriggers(t, "full", Full(), envInt(t, "TXNWORK_GEN", 20000), []string{"delete from a key",
+		"delete of a range", "put IgnoreValue", "put IgnoreLease", "put IgnoreValue (txn)",
+		"txn refused: duplicate key", "txn run (no duplicate key)", "txn run with writes",
+		"txn run with nested txns", "txn delete then put of a key", "txn put then put of a key",
 		"txn delete from a key then flagged put (delete-then-ignore-put)", "nested txn",
 		"nested txn, depth 3 or more", "nested compare-only txn", "sibling nested txns",
 		"range sorted", "range with a limit", "range sorted with a limit", "range keys only",
-		"range sorted by create revision", "range (top)", "range (txn)"}
-	genTriggers(t, "full", Full(), n, common)
-	small := []string{"txn run (no duplicate key)", "txn run with writes", "txn run with nested txns",
-		"txn put then put of a key"}
-	for _, s := range common {
-		if s != "txn refused: too many ops" { // never at 4 operations a branch
-			small = append(small, s)
-		}
-	}
-	genTriggers(t, "small", smallSizes(), n, small)
+		"range sorted by create revision", "range (top)", "range (txn)"})
 }
 
 // memberRun runs clients workers of ops operations each (Gen, Apply) against the client address
@@ -325,16 +305,13 @@ func startMember(t *testing.T, pfx string) string {
 }
 
 // TestMember runs the workload against one in-process member ($TXNWORK_CLIENTS clients, default 4,
-// of $TXNWORK_OPS operations each, default 300, drawn with the sizes $TXNWORK_SIZES: envSizes) and
-// checks porcupine accepts the history; it logs
+// of $TXNWORK_OPS operations each, default 300) and checks porcupine accepts the history; it logs
 // how many requests had each outcome. Against a fork with a bug's fix reverted (mutate.sh) it must
 // fail.
 func TestMember(t *testing.T) {
 	cl := startMember(t, "txnwork")
 	t1 := time.Now()
-	sz := envSizes()
-	t.Logf("sizes %+v", sz)
-	hist := memberRun(t, cl, envInt(t, "TXNWORK_CLIENTS", 4), envInt(t, "TXNWORK_OPS", 300), GenSized(sz))
+	hist := memberRun(t, cl, envInt(t, "TXNWORK_CLIENTS", 4), envInt(t, "TXNWORK_OPS", 300), Gen)
 	run := time.Since(t1)
 
 	counts := map[string]int{}
@@ -352,7 +329,7 @@ func TestMember(t *testing.T) {
 		case out.Fail == FTooManyOps:
 			counts["refused: too many ops"]++
 		default:
-			if in.Kind == KList && len(out.KVs) > keys {
+			if in.Kind == KRange && len(out.KVs) > keys {
 				keys = len(out.KVs)
 			}
 			if in.Kind == KRange && out.More {
@@ -381,7 +358,7 @@ func TestMember(t *testing.T) {
 		}
 	}
 	logCounts(t, counts, len(hist))
-	t.Logf("most keys a list saw: %d", keys)
+	t.Logf("most keys a range returned: %d", keys)
 	t2 := time.Now()
 	r := porcupine.CheckOperationsTimeout(Model(), hist, 10*time.Minute)
 	t.Logf("%d operations in %v; porcupine: %v in %v", len(hist), run.Round(time.Millisecond), r,

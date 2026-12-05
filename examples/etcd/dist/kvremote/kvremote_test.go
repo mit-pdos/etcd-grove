@@ -33,7 +33,7 @@ func randKVs() []txnwork.KV {
 }
 
 func randTRes() txnwork.TRes {
-	return txnwork.TRes{Kind: rand.IntN(5), Found: rand.IntN(2) == 0, R: randVR(), N: rand.Int64N(4) - 1,
+	return txnwork.TRes{Kind: rand.IntN(4), N: rand.Int64N(4) - 1,
 		Ok: rand.IntN(2) == 0, KVs: randKVs(), Count: rand.Int64N(4), More: rand.IntN(2) == 0}
 }
 
@@ -42,8 +42,8 @@ func randOutput() txnwork.Output {
 	for i := rand.IntN(5); i > 0; i-- {
 		res = append(res, randTRes())
 	}
-	return txnwork.Output{Err: rand.IntN(2) == 0, Fail: rand.IntN(4), Rev: rand.Int64(), Found: rand.IntN(2) == 0,
-		R: randVR(), N: rand.Int64N(3), Ok: rand.IntN(2) == 0, Res: res, KVs: randKVs(),
+	return txnwork.Output{Err: rand.IntN(2) == 0, Fail: rand.IntN(4), Rev: rand.Int64(),
+		N: rand.Int64N(3), Ok: rand.IntN(2) == 0, Res: res, KVs: randKVs(),
 		Count: rand.Int64N(4), More: rand.IntN(2) == 0}
 }
 

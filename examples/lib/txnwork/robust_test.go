@@ -22,7 +22,7 @@ func toRange(k string) model.RangeOptions { return model.RangeOptions{Start: k} 
 
 func toOp(op TOp) model.EtcdOperation {
 	switch op.Kind {
-	case TGet:
+	case TRange:
 		return model.EtcdOperation{Type: model.RangeOperation, Range: toRange(op.Key)}
 	case TPut:
 		return model.EtcdOperation{Type: model.PutOperation,
@@ -50,11 +50,9 @@ func toCond(c Cmp) model.EtcdCondition {
 
 func toRequest(in Input) model.EtcdRequest {
 	switch in.Kind {
-	case KGet:
-		return model.EtcdRequest{Type: model.Range, Range: &model.RangeRequest{RangeOptions: toRange(in.Key)}}
-	case KList:
+	case KRange:
 		return model.EtcdRequest{Type: model.Range,
-			Range: &model.RangeRequest{RangeOptions: model.RangeOptions{Start: listFrom, End: listTo}}}
+			Range: &model.RangeRequest{RangeOptions: model.RangeOptions{Start: in.Key, End: in.End}}}
 	case KPut:
 		return model.EtcdRequest{Type: model.Txn, Txn: &model.TxnRequest{
 			OperationsOnSuccess: toOps([]TOp{{Kind: TPut, Key: in.Key, Val: in.Val}})}}
@@ -76,25 +74,23 @@ func toKV(k string, r VR) model.KeyValue {
 		ModRevision: r.Mod, Version: r.Ver}}
 }
 
+// toRangeResp is a range's reply, robustness's.
+func toRangeResp(kvs []KV, count int64) model.RangeResponse {
+	rr := model.RangeResponse{KVs: []model.KeyValue{}, Count: count}
+	for _, kv := range kvs {
+		rr.KVs = append(rr.KVs, toKV(kv.Key, kv.R))
+	}
+	return rr
+}
+
 func toResponse(in Input, out Output) model.MaybeEtcdResponse {
 	if out.Err {
 		return model.MaybeEtcdResponse{Error: "error"}
 	}
 	resp := model.EtcdResponse{Revision: out.Rev}
 	switch in.Kind {
-	case KGet:
-		rr := model.RangeResponse{KVs: []model.KeyValue{}}
-		if out.Found {
-			rr.KVs = append(rr.KVs, toKV(in.Key, out.R))
-			rr.Count = 1
-		}
-		resp.Range = &rr
-	case KList:
-		rr := model.RangeResponse{KVs: []model.KeyValue{}}
-		for _, kv := range out.KVs {
-			rr.KVs = append(rr.KVs, toKV(kv.Key, kv.R))
-		}
-		rr.Count = int64(len(out.KVs))
+	case KRange:
+		rr := toRangeResp(out.KVs, out.Count)
 		resp.Range = &rr
 	case KPut:
 		resp.Txn = &model.TxnResponse{Results: []model.EtcdOperationResult{{}}}
@@ -106,19 +102,11 @@ func toResponse(in Input, out Output) model.MaybeEtcdResponse {
 			ops = in.Then
 		}
 		results := []model.EtcdOperationResult{}
-		for i, r := range out.Res {
-			key := ""
-			if i < len(ops) {
-				key = ops[i].Key
-			}
+		_ = ops
+		for _, r := range out.Res {
 			switch r.Kind {
-			case TGet:
-				rr := model.RangeResponse{KVs: []model.KeyValue{}}
-				if r.Found {
-					rr.KVs = append(rr.KVs, toKV(key, r.R))
-					rr.Count = 1
-				}
-				results = append(results, model.EtcdOperationResult{RangeResponse: rr})
+			case TRange:
+				results = append(results, model.EtcdOperationResult{RangeResponse: toRangeResp(r.KVs, r.Count)})
 			case TPut:
 				results = append(results, model.EtcdOperationResult{})
 			default:
@@ -133,8 +121,9 @@ func toResponse(in Input, out Output) model.MaybeEtcdResponse {
 // diffKeys are the differential test's keys (robustness's model is given them).
 func diffKeys() []string { return []string{"k0", "k1", "k2"} }
 
-// genInput is an operation robustness can express (the old workload's): a get, a list, a put or a
-// delete of one key, or a transaction of one to three gets, puts and deletes of distinct keys,
+// genInput is an operation robustness can express (the old workload's): a range of one key or of
+// every key, a put or a delete of one key, or a transaction of one to three ranges of one key,
+// puts and deletes of distinct keys,
 // with at most one comparison of a version or mod revision for equality.
 func genInput(rng *rand.Rand) Input {
 	keys := diffKeys()
@@ -142,9 +131,9 @@ func genInput(rng *rand.Rand) Input {
 	v := []string{"a", "b", "c", "d"}[rng.Intn(4)]
 	switch rng.Intn(5) {
 	case 0:
-		return Input{Kind: KGet, Key: k}
+		return Input{Kind: KRange, Key: k}
 	case 1:
-		return Input{Kind: KList}
+		return Input{Kind: KRange, Key: listFrom, End: listTo}
 	case 2:
 		return Input{Kind: KPut, Key: k, Val: v}
 	case 3:
@@ -158,7 +147,7 @@ func genInput(rng *rand.Rand) Input {
 	}
 	if rng.Intn(2) == 0 {
 		in.Cmps = []Cmp{{Kind: CVersion + rng.Intn(2), Key: k, Num: int64(rng.Intn(4))}}
-		in.Else = []TOp{{Kind: TGet, Key: k}}
+		in.Else = []TOp{{Kind: TRange, Key: k}}
 	}
 	return in
 }
@@ -169,8 +158,7 @@ func corrupt(rng *rand.Rand, in Input, out Output) Output {
 	case 0:
 		out.Rev += int64(rng.Intn(3)) - 1
 	case 1:
-		out.Found = !out.Found
-		out.R.Ver++
+		out.Count = 1 - out.Count
 	case 2:
 		out.N = 1 - out.N
 		out.Ok = !out.Ok
@@ -178,12 +166,11 @@ func corrupt(rng *rand.Rand, in Input, out Output) Output {
 		if len(out.KVs) > 0 {
 			out.KVs = out.KVs[1:]
 		}
-		if len(out.Res) > 0 && out.Res[0].Kind == TGet {
+		if len(out.Res) > 0 && out.Res[0].Kind == TRange {
 			res := append([]TRes{}, out.Res...)
-			res[0].Found = !res[0].Found
+			res[0].Count = 1 - res[0].Count
 			out.Res = res
 		}
-		out.R.Mod++
 	}
 	return out
 }
