@@ -42,7 +42,7 @@ abbrev backend.New.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       -- (premise fixes 6, D2a) the logger nil (replaced by `zap.NewNop()`) or a zap logger
       zapLoggerOrNil cfg.Logger' ∗
-      newFileM cfg.Path' cfg.UnsafeNoFsync' D Qc md ∗
+      newFileM cfg.Path' cfg.UnsafeNoFsync' D Qc P W Pk md ∗
       -- (S3e) `Mlock` off (bbolt's proved `Open` does not model `mlock`); no `Timeout` and an mmap
       -- size `mmapSize` accepts (`Open` has then no error of its own, `bbolt.optsNoErr`)
       ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧

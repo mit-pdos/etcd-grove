@@ -408,18 +408,20 @@ private theorem bbolt.kvGlue_OpenC
     (h : bbolt.Open.specC (GF := GF) (hG := hG))
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (path : GoString) (u : Bool) (hu : u = false)
     (D : backend.Data) (i0 : Fs.Ino) (KB : backend.Data → backend.Data → IProp GF)
-    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (Qc Z : IProp GF) :
+    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (P : backend.BParams) (W Pk : backend.BNames → IProp GF)
+    (IC : backend.Data → IProp GF) (gic γt : GName) (Qc Z : IProp GF) :
   ∀ (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗
       (onFs (nameAtF path i0) ∗
-        AU <{ onFs (bbolt.fileHoldsMDurC i0 D) }> @ ⊤ \ ↑(dbNs path), ∅ <{ ⌜True⌝, COMM Qc }> ∗ KB D D ∗ Z) ∗
+        AU <{ onFs (bbolt.fileHoldsMDurC i0 D) }> @ ⊤ \ ↑(dbNs path), ∅
+          <{ bkRecAt i0 D KB IC gic γt P W Pk, COMM Qc }> ∗ KB D D ∗ Z) ∗
       backend.optsAtS opts dq o u u ∗ ⌜o.ok ∧ o.noErr⌝ ∗
       (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #path)) (Val #mode)) (Val #opts))
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
       (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
       ⌜err = GoInterface.nil⌝ ∗ ∃ γ : DBNames, ownDB db γ D ∗
-        ((∃ gh : GName, recInv γ i0 D KB gh ∗ ghostVar gh 1 ()) ∗ Z) ∗
+        ((∃ gh : GName, recInv γ i0 D KB gh P W Pk IC gic γt ∗ ghostVar gh 1 ()) ∗ Z) ∗
         tagIno γ (some i0) ∗ wrTok γ ∗
         isDB db γ ∗ dbFile db γ path ∗ bPath γ path ∗ Qc }} := by
   intro mode opts dq o
@@ -450,7 +452,7 @@ private theorem bbolt.kvGlue_OpenC
     imod ghostVar_alloc (GF := GF) () with ⟨%gh, Hgh⟩
     ihave Hau' : AU <{ bbolt.fileHoldsMDurC i0 D }> @ ⊤ \ ↑(dbNs (child d b)), ∅
         <{ ∀∀ (γ : bbolt.BoltName), ⌜γ.ns = dbNs (child d b)⌝ ∗ bbolt.boltCrashRec γ i0 D D,
-           COMM iprop(recInv γ i0 D KB gh ∗ Qc) }> $$ [Hau HKB]
+           COMM iprop(recInv γ i0 D KB gh P W Pk IC gic γt ∗ Qc) }> $$ [Hau HKB]
     · iauintro
       ihave Hacc := aupd_aacc $$ Hau
       unfold atomic_acc
@@ -470,7 +472,9 @@ private theorem bbolt.kvGlue_OpenC
       · -- commit: the record and the payload into the handoff invariant, the caller's update committed
         iintro %γ ⟨%hns, Hrec⟩
         icases Hcl with ⟨-, Hcommit⟩
-        imod inv_alloc (bN.@"rec") ∅ iprop((dbCrashKeep γ i0 D D ∗ KB D D) ∨ ghostVar gh 1 ())
+        imod inv_alloc (bN.@"rec") ∅ iprop((dbCrashKeep γ i0 D D ∗ KB D D) ∨
+            (ghostVar gh 1 () ∗ ∃ γ' : BNames, ⌜γ'.db = γ⌝ ∗ cmtInvKc γ' P (W γ') (Pk γ') i0 KB IC gic γt) ∨
+            (crashed ∗ token γt))
           $$ [Hrec HKB] with #Hri
         · inext
           ileft
@@ -478,13 +482,15 @@ private theorem bbolt.kvGlue_OpenC
           isimp only [dbCrashKeep, onFs_some hfs]
           iexact Hrec
         imod Hcommit $$ [] with HQc
-        · ipureintro; trivial
+        · iexists γ, gh
+          unfold recInv
+          iexact Hri
         imodintro
         iframe HQc
         unfold recInv
         iexact Hri
     wp_apply (h' (dbNs (child d b)) R d b dqp j qc hn i0 mode opts dq (o.toBolt false f) D
-        (fun γ => iprop(recInv γ i0 D KB gh ∗ Qc)) hb hcur hne)
+        (fun γ => iprop(recInv γ i0 D KB gh P W Pk IC gic γt ∗ Qc)) hb hcur hne)
       $$ [$Hpkg $Hinv $Hsh $Hpath $Hcp $Hnm $Hbo $Hlog' $Hau']
       as %db %err ⟨Hbo, Hpath, Hcp, Hnm, Hres⟩
     · iframe %Hok'
@@ -560,16 +566,17 @@ theorem backend.newBackend.wp_proof
     iapply (backend.newBackend.wp_core hLog hMmap hNop hStr hErr hPanic hNew hRun cfg P D W Pk K
       (BMode.crash i0 KB IC gic γt hh hKBt)
       iprop(onFs (nameAtF cfg.Path' i0) ∗
-        AU <{ onFs (bbolt.fileHoldsMDurC i0 D) }> @ ⊤ \ ↑(dbNs cfg.Path'), ∅ <{ ⌜True⌝, COMM Qc }> ∗ KB D D ∗
+        AU <{ onFs (bbolt.fileHoldsMDurC i0 D) }> @ ⊤ \ ↑(dbNs cfg.Path'), ∅
+          <{ bkRecAt i0 D KB IC gic γt P W Pk, COMM Qc }> ∗ KB D D ∗
           (kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC))
-      (fun _ => Qc) (fun γd => iprop((∃ gh : GName, recInv γd i0 D KB gh ∗ ghostVar gh 1 ()) ∗
+      (fun _ => Qc) (fun γd => iprop((∃ gh : GName, recInv γd i0 D KB gh P W Pk IC gic γt ∗ ghostVar gh 1 ()) ∗
         (kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC)))
-      (bbolt.kvGlue_OpenC hOpenC cfg.Path' cfg.UnsafeNoFsync' hu D i0 KB hKBt Qc
+      (bbolt.kvGlue_OpenC hOpenC cfg.Path' cfg.UnsafeNoFsync' hu D i0 KB hKBt P W Pk IC gic γt Qc
         iprop(kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC))
       (fun γ g => by
         simp only [kbIcM, BMode.gicOr]
         iintro ⟨⟨⟨%gh, #Hri, Hgh⟩, #Hks', #Hsp'⟩, Hf, #Hl, #Hg⟩
-        iapply cmt_alloc_crash γ P (W γ) (Pk γ) D i0 KB IC gic γt hKBt gh
+        iapply cmt_alloc_crash γ P W Pk D i0 KB IC gic γt hKBt gh
         iframe Hri Hgh Hf Hks' Hsp' Hl Hg)) $$ [Hnm Hau HKB Hmk Htok]
     · iframe Hpkg Hzl Hnm Hau HKB Hhk Hvoff Hmk Htok Hks Hsp
       ipureintro; exact HP
