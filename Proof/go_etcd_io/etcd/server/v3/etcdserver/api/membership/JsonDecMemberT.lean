@@ -372,7 +372,7 @@ def membership.errOwn (e : Loc) (set : Bool) : IProp GF :=
 include sem package_sem in
 open go_etcd_io.etcd.server.v3.etcdserver.api in
 /-- **A `*Member` `p` in decoding state `st`**, field by field (as `memOwn`): each URL list owned,
-and nil while `st` says so. -/
+and nil while `st` says so; the peer URLs non-nil otherwise (recover-proof item 2, 2026-12-04). -/
 def membership.memOwnT (p : Loc) (st : membership.MemSt) : IProp GF :=
   iprop(∃ (sp sc : GoSlice),
     structFieldRef membership.Member go!"ID" p ↦ (st.m.id : go_etcd_io.etcd.client.pkg.v3.types.ID) ∗
@@ -385,18 +385,21 @@ def membership.memOwnT (p : Loc) (st : membership.MemSt) : IProp GF :=
     structFieldRef membership.Attributes go!"ClientURLs"
       (structFieldRef membership.Member go!"Attributes" p) ↦ sc ∗
     sp ↦* st.m.peerURLs ∗ sc ↦* st.m.clientURLs ∗
-    ⌜(st.peerNil = true → sp = slice.nil) ∧ (st.clientNil = true → sc = slice.nil)⌝)
+    ⌜(st.peerNil = true ↔ sp = slice.nil) ∧ (st.clientNil = true → sc = slice.nil)⌝)
 
 include sem package_sem in
 open go_etcd_io.etcd.server.v3.etcdserver.api in
 /-- **What decoding into `*p` leaves in state `st`**: the struct with `st`'s fields and URL lists, each
-URL list nil if `st` says so (B3 option (b): `null` or no key leaves it nil). -/
+URL list nil if `st` says so (B3 option (b): `null` or no key leaves it nil), and (recover-proof item 2,
+2026-12-04, ledger; pending coordinator-E) the peer URLs non-nil otherwise (an array, `[]` included, decodes to a
+fresh non-nil slice, as Go's `encoding/json`). -/
 def membership.memDecPostT (p : Loc) (st : membership.MemSt) : IProp GF :=
   iprop(∃ v' : membership.Member, p ↦ v' ∗ v'.RaftAttributes'.PeerURLs' ↦* st.m.peerURLs ∗
     v'.Attributes'.ClientURLs' ↦* st.m.clientURLs ∗
     ⌜v'.ID' = st.m.id ∧ v'.RaftAttributes'.IsLearner' = st.m.isLearner ∧ v'.Attributes'.Name' = st.m.name ∧
       (st.peerNil = true → v'.RaftAttributes'.PeerURLs' = slice.nil) ∧
-      (st.clientNil = true → v'.Attributes'.ClientURLs' = slice.nil)⌝)
+      (st.clientNil = true → v'.Attributes'.ClientURLs' = slice.nil) ∧
+      (st.peerNil = false → v'.RaftAttributes'.PeerURLs' ≠ slice.nil)⌝)
 
 end defs
 

@@ -105,30 +105,6 @@ theorem swift.depWhy_congr (γ : sp.Names) (γxm : GName) (N r b : Nat) (x : swi
     swift.depWhy γ γxm N r b x dv ⊢ swift.depWhy γ γxm N r b x dv' := by
   unfold swift.depWhy; rw [h1, h2, h3]
 
-/-- The owner's frame `A` out of the owner state (and back). -/
-theorem swift.descOwn_frame (c : swift.DC) (RC : Loc → w32 → IProp netDistGF)
-    (MP : GoInterface → IProp netDistGF) (γd : ChanNames) (d : Loc) (x : swift.CommandId) (b : Nat)
-    (A Do : IProp netDistGF) :
-    swift.descOwn c RC MP γd d x b iprop(swift.descCore c d x b ∗ (A ∗ Do)) ⊢
-      A ∗ (A -∗ swift.descOwn c RC MP γd d x b iprop(swift.descCore c d x b ∗ (A ∗ Do))) := by
-  unfold swift.descOwn
-  iintro ⟨%s, %f, %qS, %qF, %szS, %szF, %memS, %memF, %hd, #HhS, #HhF, HdS, HR⟩
-  iunfold swift.setR at HR
-  iunfold swift.descSt at HR
-  icases HR with ⟨%qe, %bw, %stp, %rcp, %dv, %rv, Hrd, Hsh, HRC, Hd, Htok, Hcom, #Hra, %Hph,
-    #Hpw, #Hdw, %Hrp, #HsB, ⟨HsF, HfF, HdF, ⟨Hcore, ⟨HA, HDo⟩⟩⟩⟩
-  iframe HA
-  iintro HA
-  iexists s, f, qS, qF, szS, szF, memS, memF, hd
-  iframe HhS HhF HdS
-  iunfold swift.setR
-  iunfold swift.descSt
-  iexists qe, bw, stp, rcp, dv, rv
-  iframe Hsh Hrd HRC Hd Htok Hcom Hra HsF HfF HdF Hcore HA HDo Hpw Hdw HsB
-  isplitr
-  · ipureintro; exact Hph
-  ipureintro; exact Hrp
-
 end lemmas
 
 section proof

@@ -31,7 +31,7 @@ theorem grpc.mem.newBuffer.wp_proof : grpc.mem.newBuffer.spec (GF := GF) (hG := 
       (hG := hG) : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.mem.memInit
-  icases Hfact with ⟨%f, %Hf, #Hpool⟩
+  icases Hfact with ⟨⟨%f, %Hf, #Hpool⟩, -⟩
   ihave #Hdeps := isPkgInit_unfold_deps pkg_id.google_golang_org.grpc.mem $$ Hpkg
   isimp only [isPkgInitDeps] at Hdeps
   icases Hdeps with ⟨-, -, -, -, #Hsync, -⟩

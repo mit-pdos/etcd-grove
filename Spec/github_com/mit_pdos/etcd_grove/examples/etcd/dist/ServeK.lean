@@ -20,7 +20,9 @@ post. On success (`err = nil`) at auth off it gives back the right to stop the g
 the member's right to stop its etcd server (`srvStopRight s E ρ.rd.raft.raft ρ mid dd`), which `memberUpL` holds and
 `Serve_dist` consumes with it; at auth on it gives nothing (`memberUpOnL` holds no `srvStopRight`; review F3 of
 `notes/axiom-review/gracefulstop-dist.md`). The stop's scope (`E.authOn = false ∧ E.cmp = E₀.cmp`) is
-`memberUp_stop`'s.
+`memberUp_stop`'s. `G gs E` is made from the gRPC run pool `memberUpL` holds (since #85 S3, 2026-12-05, built at
+`Start`; until then the raw stocks), which the peer server's routes borrow from too: the constraint on the stop this
+puts (it must drain the peer server) is `GracefulStopDist.lean`'s header.
 
 **Scope** (AR-2's C4, C5, `/shared/tmp/ar2/verdict.md` §2; SOUND WITH CAVEATS): stated over `f` only while
 `server.serve` is untranslated. As an axiom it is stated only at the concrete translated `f := @! …dist.server.serve`,

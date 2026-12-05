@@ -155,9 +155,6 @@ theorem outbox_update (γ : EpNames) (S S' : Sys) (i to : Nat) (ms : List Msg)
       S'.execIdx = S.execIdx ∧ ∀ j, (S.proposeChan j).Subperm (S'.proposeChan j)) :
     sysAuth (GF := GF) γ S -∗ outboxFrag γ i to ms ==∗ sysAuth γ S' ∗ outboxFrag γ i to (S'.outbox i to) := outbox_updateB γ S S' i to ms h hrest
 
-theorem pend_agree (γ : EpNames) (S : Sys) (i : Nat) (ob : Option Bcast) :
-    sysAuth (GF := GF) γ S -∗ pendFrag γ i ob -∗ ⌜S.pending i = ob⌝ := pend_agreeB γ S i ob
-
 theorem cur_agree (γ : EpNames) (S : Sys) (i : Nat) (cur : List InstId) (idx : Nat) :
     sysAuth (GF := GF) γ S -∗ curFrag γ i cur idx -∗ ⌜S.execCur i = cur ∧ S.execIdx i = idx⌝ := cur_agreeB γ S i cur idx
 

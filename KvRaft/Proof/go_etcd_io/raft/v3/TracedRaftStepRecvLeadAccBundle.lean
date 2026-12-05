@@ -98,8 +98,8 @@ theorem leadAcc_closeAt (γd : GName) (γ : RaftNames) (c : CfgM) (r : Loc) (id 
   iapply trCapB_monoΛ (some γd) γ r id c true _ _ _ (fun o h => .inr h) $$ Hc
 
 /-- **`raft.Step`'s traced bundle on a leader's accepted `MsgAppResp` of its term** (see the header). -/
-theorem stepBundle_traced_leadAcc : stepBundle_traced.on (GF := GF) (hG := hG) LeadAcc := by
-  intro γ md c r id s m ents sn ctx rs γd Λ bfl hp htr hpv hcq hty hwf hloc hhup hto hT hmT hok hfit hlrn hdom
+theorem stepBundle_traced_leadAcc : stepBundle_traced.onT (GF := GF) (hG := hG) LeadAcc := by
+  intro γ md c r id s m ents sn ctx rs γd Λ bfl hp htie htr hpv hcq hty hwf hloc hhup hto hT hmT hok hfit hlrn hdom
     hnpc hsh hboot
   have hp0 := hp
   obtain ⟨hTy, hrej, hterm, hrole, hfp, hfv, hpok⟩ := hp0
@@ -235,7 +235,7 @@ theorem stepBundle_traced_leadAcc : stepBundle_traced.on (GF := GF) (hG := hG) L
           iintro %_ %Hran %pvs' %b %N %Hpvs %Hout Hlc ⟨-, Hgh, Hc⟩
           rw [htr]
           iapply leadAccGate_commit γd γ md c r id s m ents Λ tn.voters _ P0 pvs' b N htr hp hto' Hran Hpvs
-            Hout hT hfit
+            Hout hT hfit htie
           iframe Hlc Hm Hgh Hc
         isplitr
         · imodintro

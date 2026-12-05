@@ -28,9 +28,11 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Pipe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.MsgAppV2
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.MembersElems
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDStr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Net.Proof.models_lab.jsoncodec.Scan.Def
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseWire
 
 @[expose] public section
 
@@ -369,6 +371,26 @@ def membersBodyOk (w : List w8) : Prop := ¬ membersNullElem w
 
 end members
 
+/-! ## `/leases/internal` answers (pure; #89 Q1, 2026-12-04) -/
+
+section leaseInternal
+
+/-- The path of etcd's peer lease handler's time-to-live endpoint (`leasehttp.LeaseInternalPrefix`,
+`"/leases/internal"`), which a member's `leaseTimeToLive` asks of the leader (`leasehttp.TimeToLiveHTTP`,
+`POST <leader>/leases/internal`). -/
+def leaseInternalPath : GoString := go!"/leases/internal"
+
+/-- **A `/leases/internal` answer a forwarding member can use** (pure; #89 Q1, #85 7420890644): the body is
+protobuf-go's encoding of a `leasepb.LeaseInternalResponse` (`EtcdPb.leaseIntRespEnc`, which is
+`pbEncC pbLeaseIntRespC`) whose `LeaseTimeToLiveResponse` and its `Header` are set, so `TimeToLiveHTTP`'s
+`proto.Unmarshal` gives a response it can dereference. etcd's lease handler meets it on its `200`
+(`proto.Marshal` of `&leasepb.LeaseInternalResponse{LeaseTimeToLiveResponse: {Header: {}, ...}}`). -/
+def leaseTTLBodyOk (w : List w8) : Prop :=
+  ∃ c : EtcdPb.LeaseIntRespC, w = EtcdPb.leaseIntRespEnc c ∧
+    ∃ t h, c.ttlResp = some t ∧ t.header = some h
+
+end leaseInternal
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -554,6 +576,15 @@ instance snapSReq_persistent (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
     (Pre Φ : List w8 → Prop) : Persistent (snapSReq Rh R γk Pre Φ) := by
   unfold snapSReq; infer_instance
 
+/-- **What a raft member's answer claims, purely** (`raftProto.resp`'s pure part; #89 Q1, 2026-12-04, gathered in
+one definition so that a new clause edits only this file): a `/raft` or snapshot answer is not a `403`, no answer is
+a `410`, a `GET /members` answer of any status is `membersBodyOk` and (P1 of #85) `membersElemsOk`, and a `200`
+to a `POST /leases/internal` is `leaseTTLBodyOk`. -/
+abbrev raftRespOk (R : http.HReq) (st : w64) (w : List w8) : Prop :=
+  (R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
+    (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w) ∧
+    (R.meth = go!"POST" ∧ R.path = leaseInternalPath ∧ st = W64 200 → leaseTTLBodyOk w)
+
 /-- **A raft member's address's protocol** (stage 4: the pipeline's part; stage 5a: the streams';
 stage 6c: the prober's): a `POST` to `/raft` is a pipeline request, a `GET` of another path than
 the prober's (`probingPath`) a stream request; a `/raft` response is not a `403` (the status
@@ -573,44 +604,28 @@ answers them `404`. (renewhttp-fix, 2026-12-03) Each of the three premises, and 
 request carrying a cluster id (`clusterHdrOk`), which the handlers check before they use the premise: so
 etcd's names-only peer clients' requests (`leasehttp.RenewHTTP`'s `POST`, at any path) are in the
 protocol with no premise and none is streamed (`raftProto_namesOnlyOk`, which `http.reserve` asks). (#84 O-2,
-2026-12-04, Upamanyu's decision #84 7396694380) An answer to a `GET` of the members handler's path (`membersPath`)
-of a status the server stack does not make itself (`http.srvStatuses`) has a body `bootstrap` cannot crash on
-(`membersBodyOk`): keyed on the path and the method, not the status, since `getClusterFromRemotePeers` never reads
-the status (`raftProto_resp_members`, the client's law). -/
+2026-12-04, Upamanyu's decision #84 7396694380) An answer to a `GET` of the members handler's path (`membersPath`),
+of any status, the server's own answers included (#85 T4, 2026-12-04: until then only of a status the server stack
+does not make itself, `http.srvStatuses`; their bodies, `http.srvAnswers`, are not JSON arrays,
+`membersBodyOk_srvAnswers`), has a body `bootstrap` cannot crash on (`membersBodyOk`) and (P1 of #85, 2026-12-04, coordinator-E 7421090032)
+whose elements the encoding/json model decodes without getting stuck (`membersElemsOk`,
+`notes/axiom-review/raftproto-members-elemsok.md`): keyed on the path and the
+method, not the status, since `getClusterFromRemotePeers` never reads the status (`raftProto_resp_members`, the
+client's law). (#89 Q1, 2026-12-04) A `200` to a `POST` of the lease
+handler's time-to-live path (`leaseInternalPath`) is `leaseTTLBodyOk`, what `leaseTimeToLive` decodes
+(`raftProto_resp_leaseInternal`, the client's law). The pure clauses are `raftRespOk`. -/
 def raftProto (Rh : RaftHttp GF) : http.Proto GF where
   req R γk := iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
     (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk))
   req_pers R γk := by infer_instance
-  resp R γk st w := iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-    (R.meth = go!"GET" ∧ R.path = membersPath ∧ st ∉ http.srvStatuses → membersBodyOk w)⌝ ∗
+  resp R γk st w := iprop(⌜raftRespOk R st w⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
   resp_pers R γk st w := by infer_instance
   rhdr _ hs := verHdrOk hs
   streamed R := snapStreamed R
   sreq R γk Pre Φ := snapSReq Rh R γk Pre Φ
   sreq_pers R γk Pre Φ := by infer_instance
-
-/-- (http-boundary-fix, 2026-11-14) **The raft protocol admits the server's own answers**
-(`http.Proto.srvOk`, which `http.reserve` asks): none is `200`, `403` or `410`. -/
-theorem raftProto_srvOk (Rh : RaftHttp GF) : (raftProto Rh).srvOk := by
-  refine ⟨fun R γk st w hst => ?_, fun _ => verHdrOk_nil⟩
-  have h200 : st ≠ W64 200 := by
-    intro h; subst h; simp [http.srvStatuses] at hst
-  have h403 : st ≠ W64 403 := by
-    intro h; subst h; simp [http.srvStatuses] at hst
-  have h410 : st ≠ W64 410 := by
-    intro h; subst h; simp [http.srvStatuses] at hst
-  show ⊢ iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-    (R.meth = go!"GET" ∧ R.path = membersPath ∧ st ∉ http.srvStatuses → membersBodyOk w)⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
-  iintro
-  isplitr
-  · ipureintro; exact ⟨fun _ => h403, h410, fun h => absurd hst h.2.2⟩
-  · iintro %_
-    unfold streamResp
-    iintro %h
-    exfalso; exact h200 h
 
 /-- (renewhttp-fix, 2026-12-03) **The raft protocol admits etcd's names-only clients' requests**
 (`http.Proto.namesOnlyOk`, which `http.reserve` asks): such a request carries no cluster id
@@ -682,6 +697,39 @@ theorem probingPath_ne_members : probingPath ≠ membersPath := by decide
 theorem streamPfx_ne_members (p : GoString) (h : streamPfx <+: p) : p ≠ membersPath := by
   intro hp; subst hp; revert h; decide
 
+/-- Every answer Go's server makes itself (`http.srvAnswers`, #85 T4) has a body `bootstrap` cannot crash on: none
+starts with `[` (after blanks). -/
+theorem membersBodyOk_srvAnswers : ∀ p ∈ http.srvAnswers, membersBodyOk p.2 := by
+  intro p hp
+  apply membersBodyOk_of_head
+  revert p; decide
+
+/-- (P1 of #85) Every answer Go's server makes itself is not a JSON array: its elements meet `membersElemsOk`. -/
+theorem membersElemsOk_srvAnswers [GooseExts] : ∀ p ∈ http.srvAnswers, membersElemsOk p.2 := by
+  intro p hp
+  apply membersElemsOk_of_head
+  revert p; decide
+
+/-- (P1 of #85) A body starting with a byte that is neither JSON whitespace nor `[` is not a JSON array. -/
+theorem membersElemsOk_of_cons [GooseExts] (c : w8) (t : List w8) (hs : JsonScan.spB c = false)
+    (hc : c ≠ 91#8) : membersElemsOk (c :: t) := by
+  apply membersElemsOk_of_head
+  rw [List.dropWhile_cons_of_neg (by simp [hs])]
+  simpa using hc
+
+/-- (P1 of #85) Go's `404` body is not a JSON array. -/
+theorem membersElemsOk_notFound [GooseExts] : membersElemsOk http.notFoundBody :=
+  membersElemsOk_of_cons _ _ (by decide) (by decide)
+
+/-- (P1 of #85) Go's redirect bodies are not JSON arrays. -/
+theorem membersElemsOk_redir [GooseExts] (w : List w8) (h : http.muxRedirBody w) : membersElemsOk w := by
+  rcases h with rfl | ⟨t, rfl⟩
+  · exact membersElemsOk_of_head _ (by simp)
+  · exact membersElemsOk_of_cons _ _ (by decide) (by decide)
+
+/-- The prober's path is not the lease handler's time-to-live path. -/
+theorem probingPath_ne_leaseInternal : probingPath ≠ leaseInternalPath := by decide
+
 end membersLemmas
 
 /-! ## Lemmas -/
@@ -691,6 +739,31 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+
+/-- (http-boundary-fix, 2026-11-14; #85 T4, 2026-12-04: over `http.srvAnswers`) **The raft protocol admits the
+server's own answers** (`http.Proto.srvOk`, which `http.reserve` asks): none is `200`, `403` or `410`, and none
+has a body starting with `[` (`membersBodyOk_srvAnswers`). -/
+theorem raftProto_srvOk (Rh : RaftHttp GF) : (raftProto Rh).srvOk := by
+  refine ⟨fun R γk st w hsw => ?_, fun _ => verHdrOk_nil⟩
+  have hst := http.srvAnswers_statuses _ hsw
+  simp only at hst
+  have h200 : st ≠ W64 200 := by
+    intro h; subst h; simp [http.srvStatuses] at hst
+  have h403 : st ≠ W64 403 := by
+    intro h; subst h; simp [http.srvStatuses] at hst
+  have h410 : st ≠ W64 410 := by
+    intro h; subst h; simp [http.srvStatuses] at hst
+  have hm : membersBodyOk w := membersBodyOk_srvAnswers _ hsw
+  have he : membersElemsOk w := membersElemsOk_srvAnswers _ hsw
+  show ⊢ iprop(⌜raftRespOk R st w⌝ ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
+  iintro
+  isplitr
+  · ipureintro; exact ⟨fun _ => h403, h410, fun _ => ⟨hm, he⟩, fun h => absurd h.2.2 h200⟩
+  · iintro %_
+    unfold streamResp
+    iintro %h
+    exfalso; exact h200 h
 
 /-- A response other than a `200` carries nothing of a stream. -/
 theorem streamResp_not200 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
@@ -703,13 +776,12 @@ theorem streamResp_not200 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st :
 `bootstrap` cannot crash on if it answers its `GET /members` (#84 O-2). -/
 theorem raftProto_resp_of' (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
     (w : List w8) (h403 : st ≠ W64 403) (h200 : st ≠ W64 200) (h410 : st ≠ W64 410)
-    (hm : R.meth = go!"GET" ∧ R.path = membersPath ∧ st ∉ http.srvStatuses → membersBodyOk w) :
+    (hm : R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w) :
     ⊢ (raftProto Rh).resp R γk st w := by
-  show ⊢ iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-    (R.meth = go!"GET" ∧ R.path = membersPath ∧ st ∉ http.srvStatuses → membersBodyOk w)⌝ ∗
+  show ⊢ iprop(⌜raftRespOk R st w⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
   isplitr
-  · ipureintro; exact ⟨fun _ => h403, h410, hm⟩
+  · ipureintro; exact ⟨fun _ => h403, h410, hm, fun h => absurd h.2.2 h200⟩
   · iintro -; iapply streamResp_not200 Rh R γk st w h200
 
 /-- **A member's response of a status other than `403`, `200` and `410`, to a request of another path than the
@@ -719,19 +791,39 @@ theorem raftProto_resp_of (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st :
     (w : List w8) (h403 : st ≠ W64 403) (h200 : st ≠ W64 200) (h410 : st ≠ W64 410)
     (hp : R.path ≠ membersPath) :
     ⊢ (raftProto Rh).resp R γk st w :=
-  raftProto_resp_of' Rh R γk st w h403 h200 h410 (fun h => absurd h.2.1 hp)
+  raftProto_resp_of' Rh R γk st w h403 h200 h410 (fun h => absurd h.2 hp)
 
 /-- **What a client learns of a `GET /members` answer** (#84 O-2; the law `bootstrap`'s client proof uses, #85): a
-response of a status the server stack does not make itself has a body that does not decode as a members list with a
-`null` element (`membersBodyOk`), so `membership.NewClusterFromMembers` gets no nil member from it. -/
+response of any status (#85 T4, 2026-12-04: until then of a status the server stack does not make itself) has a body
+that does not decode as a members list with a `null` element (`membersBodyOk`), so
+`membership.NewClusterFromMembers` gets no nil member from it. -/
 theorem raftProto_resp_members (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64) (w : List w8)
-    (hm : R.meth = go!"GET") (hp : R.path = membersPath) (hs : st ∉ http.srvStatuses) :
+    (hm : R.meth = go!"GET") (hp : R.path = membersPath) :
     (raftProto Rh).resp R γk st w ⊢ ⌜membersBodyOk w⌝ := by
-  show iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-    (R.meth = go!"GET" ∧ R.path = membersPath ∧ st ∉ http.srvStatuses → membersBodyOk w)⌝ ∗
+  show iprop(⌜raftRespOk R st w⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
   iintro ⟨%h, -⟩
-  ipureintro; exact h.2.2 ⟨hm, hp, hs⟩
+  ipureintro; exact (h.2.2.1 ⟨hm, hp⟩).1
+
+/-- (P1 of #85) **What a client learns of a `GET /members` answer's elements**: the encoding/json model decodes each
+non-`null` one without getting stuck (`membersElemsOk`), which `UnmarshalMembers.spec` asks. -/
+theorem raftProto_resp_membersElems (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64) (w : List w8)
+    (hm : R.meth = go!"GET") (hp : R.path = membersPath) :
+    (raftProto Rh).resp R γk st w ⊢ ⌜membersElemsOk w⌝ := by
+  show iprop(⌜raftRespOk R st w⌝ ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
+  iintro ⟨%h, -⟩
+  ipureintro; exact (h.2.2.1 ⟨hm, hp⟩).2
+
+/-- **What a client learns of a `POST /leases/internal` answer's `200`** (#89 Q1; the law `leaseTimeToLive`'s client
+proof uses): its body is `leaseTTLBodyOk`. -/
+theorem raftProto_resp_leaseInternal (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (w : List w8)
+    (hm : R.meth = go!"POST") (hp : R.path = leaseInternalPath) :
+    (raftProto Rh).resp R γk (W64 200) w ⊢ ⌜leaseTTLBodyOk w⌝ := by
+  show iprop(⌜raftRespOk R (W64 200) w⌝ ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w)) ⊢ _
+  iintro ⟨%h, -⟩
+  ipureintro; exact h.2.2.2 ⟨hm, hp, rfl⟩
 
 /-- Nothing sent is a stream's bytes. -/
 theorem streamSent_nil (C : StreamCodec) (N : NetPayload GF) (γw : GName) (rid : w64) :
@@ -747,12 +839,14 @@ theorem streamSent_nil (C : StreamCodec) (N : NetPayload GF) (γw : GName) (rid 
 protocol, for a request registered as a stream's, of a path other than `/raft` and the
 snapshot's. -/
 theorem raftProto_resp_stream_200 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (c : StreamKey)
-    (hp : R.path ≠ go!"/raft" ∧ R.path ≠ snapPath) :
+    (hp : R.path ≠ go!"/raft" ∧ R.path ≠ snapPath ∧ R.path ≠ leaseInternalPath) :
     ⊢ streamReg Rh γk c -∗ (raftProto Rh).resp R γk (W64 200) [] := by
   iintro #Hreg
   simp only [raftProto]
   isplitr
-  · ipureintro; exact ⟨fun h => h.elim (absurd · hp.1) (absurd · hp.2), by decide, fun _ => membersBodyOk_nil⟩
+  · ipureintro
+    exact ⟨fun h => h.elim (absurd · hp.1) (absurd · hp.2.1), by decide, fun _ => ⟨membersBodyOk_nil, membersElemsOk_of_head _ (by simp)⟩,
+      fun h => absurd h.2.1 hp.2.2⟩
   iintro -
   unfold streamResp
   iintro -
@@ -766,6 +860,12 @@ theorem streamPath_ne_raft (t : StreamTy) (rid : w64) : streamPath t rid ≠ go!
   have := congrArg List.length h
   cases t <;> simp [streamPath, StreamTy.endpoint] at this <;> omega
 
+/-- A stream's path is not the lease handler's time-to-live path. -/
+theorem streamPath_ne_leaseInternal (t : StreamTy) (rid : w64) : streamPath t rid ≠ leaseInternalPath := by
+  intro h
+  have := congrArg (List.take 6) h
+  cases t <;> simp [streamPath, StreamTy.endpoint, leaseInternalPath] at this
+
 /-- A stream's path is not the snapshot's. -/
 theorem streamPath_ne_snap (t : StreamTy) (rid : w64) : streamPath t rid ≠ snapPath := by
   intro h
@@ -776,8 +876,7 @@ theorem streamPath_ne_snap (t : StreamTy) (rid : w64) : streamPath t rid ≠ sna
 theorem raftProto_resp_403 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
     (w : List w8) :
     (raftProto Rh).resp R γk st w ⊢ ⌜R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403⌝ := by
-  show iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-    (R.meth = go!"GET" ∧ R.path = membersPath ∧ st ∉ http.srvStatuses → membersBodyOk w)⌝ ∗
+  show iprop(⌜raftRespOk R st w⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
   iintro ⟨%h, -⟩
   ipureintro; exact h.1
@@ -786,8 +885,7 @@ theorem raftProto_resp_403 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
 `netRaftOk`'s `IsIDRemoved` is `false`, so the stream handler does not answer it). -/
 theorem raftProto_resp_410 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
     (w : List w8) : (raftProto Rh).resp R γk st w ⊢ ⌜st ≠ W64 410⌝ := by
-  show iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-    (R.meth = go!"GET" ∧ R.path = membersPath ∧ st ∉ http.srvStatuses → membersBodyOk w)⌝ ∗
+  show iprop(⌜raftRespOk R st w⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
   iintro ⟨%h, -⟩
   ipureintro; exact h.2.1
@@ -884,7 +982,8 @@ theorem raftProto_resp_probing (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) 
   simp only [raftProto]
   isplitr
   · ipureintro
-    refine ⟨fun h => ?_, h410, fun h => absurd (by rw [← hp]; exact h.2.1) probingPath_ne_members⟩
+    refine ⟨fun h => ?_, h410, fun h => absurd (by rw [← hp]; exact h.2) probingPath_ne_members,
+      fun h => absurd (by rw [← hp]; exact h.2.1) probingPath_ne_leaseInternal⟩
     rw [hp] at h
     exact absurd h (by simp [probingPath, snapPath])
   iintro %h

@@ -1,9 +1,12 @@
 /-
 **The membership buckets of a committed log's image are good for the server's cluster** (D22, J7,
 2026-10-26; `notes/snapshot-sj-plan.md`, J0 decision 9): a fact about the Go code and the
-deployment, not a Go function's triple; an axiom at the trust boundary
-(`Proof/.../membership/clusterImageOk_restModel.lean`), why it is true of the Go code below.
-Lean-first (no Rocq counterpart).
+deployment, not a Go function's triple; why it is true of the Go code below. An axiom at the trust
+boundary until 2026-12-05 (crk-noax); now the theorem `membership.clusterImageOk_restModel_holds`
+(`Proof/.../etcdserver/ClusterImageRest.lean`), proved from the rest model, once the statement took
+`srvRaftLogInv γ` (ledger 2026-12-05, coordinator-E #50 7426861090: without it nothing tied
+`γ.raft.boot` to the committed log, and the statement was false for boot logs with shared peer URLs or
+duplicate ids). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -147,7 +150,9 @@ abbrev membership.clusterImageOk_restModel.spec : Prop :=
     -- (2026-11-06, the ids form) any in-memory members with the model's ids
     ∀ (mem : GMap w64 apply.MemberM),
       (∀ k, (mem !! k).isSome = ((restModel c0 γ.raft.boot L).mem !! k).isSome) →
-    ⊢ membership.isRaftCluster (GF := GF) c -∗ srvRLogLb γ L' -∗
+    -- (crk-noax, 2026-12-05) the server's raft log invariant: the committed log starts with the
+    -- boot log, whose conf changes are `AddNode`s of distinct voters with disjoint valid peer URLs
+    ⊢ membership.isRaftCluster (GF := GF) c -∗ srvRaftLogInv γ -∗ srvRLogLb γ L' -∗
       membership.clusterMem c mem -∗
       membership.clusterMem c mem ∗
       ⌜membership.clusterImageOk (restModel c0 γ.raft.boot L').bk

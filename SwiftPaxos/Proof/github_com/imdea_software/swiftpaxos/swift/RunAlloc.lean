@@ -411,38 +411,6 @@ def swift.epHaltedAt (rp : Loc) (x : swift.RunX) (ev : swift.EpV) (γp : GName) 
   iprop(swift.epochRun (x.epN rp) ev (1 : Qp).half.half γp ∗ swift.epochRest (x.epN rp) ev ∗
     swift.replyCellRes rp ev.bw ∗ swift.rmTok x.γrm none ∗ ⌜ev.st = swift.stNORMAL⌝)
 
-theorem swift.epRun_at (γ : sp.Names) (γc γm : GName) (rp : Loc) (x : swift.RunX) :
-    swift.epRun γ γc γm rp x ⊣⊢ ∃ (ev : swift.EpV) (γp : GName), swift.epRunAt γ γc γm rp x ev γp := by
-  constructor
-  · iintro H
-    iunfold swift.epRun at H
-    icases H with ⟨%ev, %γp, %γl, H⟩
-    iexists ev, γp
-    iunfold swift.epRunAt
-    iexists γl
-    iexact H
-  · iintro ⟨%ev, %γp, H⟩
-    iunfold swift.epRunAt at H
-    icases H with ⟨%γl, H⟩
-    iunfold swift.epRun
-    iexists ev, γp, γl
-    iexact H
-
-theorem swift.epHalted_at (rp : Loc) (x : swift.RunX) :
-    swift.epHalted rp x ⊣⊢ ∃ (ev : swift.EpV) (γp : GName), swift.epHaltedAt rp x ev γp := by
-  constructor
-  · iintro H
-    iunfold swift.epHalted at H
-    icases H with ⟨%ev, %γp, H⟩
-    iexists ev, γp
-    iunfold swift.epHaltedAt
-    iexact H
-  · iintro ⟨%ev, %γp, H⟩
-    iunfold swift.epHaltedAt at H
-    iunfold swift.epHalted
-    iexists ev, γp
-    iexact H
-
 /-- **`r.repchan.stop()` at given epoch values and pool name** (`epRun_stop`'s `At` form: `ev`
 and `γp` are kept). -/
 theorem swift.epRunAt_stop (wp_stop : swift.replyChan.stop.specR (hG := hG)) (γ : sp.Names)

@@ -92,7 +92,7 @@ theorem MainLogger.wp_proof
       _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
     (hne : mvcc.api.names_nonempty.law) :
     MainLogger.spec (GF := GF) (hG := hG) := by
-  intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth Hfips Hbf Hbgo Hrun HLv Haf Hbuq Hrf Hdbo Hms
+  intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth Hfips Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := RB.receiptBound_le
   have HrbN : receiptBound GF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
@@ -219,7 +219,7 @@ theorem MainLogger.wp_proof
         iexact Ha
       iapply HΦ; itrivial
     iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_Start wp_ListenProto
-        wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 false (· = c.ls idm)
+        wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv false (· = c.ls idm)
         (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe)
       $$ [Htok Hmb Hwa Hlh Hlslot]
     · isplitr
@@ -342,8 +342,6 @@ theorem MainLogger.wp_proof
           iExactEq Hwa; rfl
         isplitr
         · ipureintro; exact Hsloc
-        isplitr
-        · ipureintro; exact Haf
         isplitr
         · ipureintro; exact Hbuq
         isplitr
@@ -594,8 +592,6 @@ theorem MainLogger.wp_proof
       isplitr
       · ipureintro; exact Hsloc
       isplitr
-      · ipureintro; exact Haf
-      isplitr
       · ipureintro; exact Hbuq
       isplitr
       · ipureintro; exact Hdbo
@@ -710,13 +706,21 @@ theorem MainLogger.wp_proof
     (try wp_auto)
     -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`, the request view at auth on
     icases memberUpOnL_req srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd true) false) lg γn idm
-      (c.au idm) lm (c.ls idm) $$ Hup with ⟨Hup, %onr, %Er, %ρr, #Hreq⟩
-    wp_apply (wp_NewPeerHandler_dist lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact Hdir)) $$ [] as %h Hh
+      (c.au idm) lm (c.ls idm) $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, #Hreq, #Hpso⟩
+    -- (#85 h39) the thread bound `2 ^ 29` (the `haveI` above, from the dist line's `2 ^ 28`), `srvLevels`, and the
+    -- directory's distinct hosts (`dirD_ok`)
+    wp_apply (wp_NewPeerHandler_dist HLv lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact Hdok.2.1)
+        (by rw [Hγndir]; exact Hdir)) $$ [Hlg] as %h ⟨Hh, Hlg⟩
     · isplitr
       · iexact Hzlg
       isplitr
       · iexact Hnm'
-      iexact Hreq
+      isplitr
+      · iexact Hreq
+      isplitr
+      · iexact Hpso
+      iexact Hlg
+    ihave Hup := Hup $$ Hlg
     (try wp_auto)
     wp_apply wp_fork $$ [Hsr Hlo Hh]
     · (try wp_auto)

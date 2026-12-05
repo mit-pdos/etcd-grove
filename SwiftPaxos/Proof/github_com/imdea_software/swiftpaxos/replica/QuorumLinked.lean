@@ -69,8 +69,6 @@ theorem replica.QuorumSystem.wp_NumAQ : replica.QuorumSystem.NumAQ.spec :=
   replica.QuorumSystem.NumAQ.wp_proof
 theorem replica.QuorumSystem.wp_AQ : replica.QuorumSystem.AQ.spec :=
   replica.QuorumSystem.AQ.wp_proof replica.QuorumSet.wp_AQ
-theorem replica.QuorumSystem.wp_SameHigher : replica.QuorumSystem.SameHigher.spec :=
-  replica.QuorumSystem.SameHigher.wp_proof replica.wp_Leader
 
 end link
 

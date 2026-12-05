@@ -3,6 +3,8 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import GeneratedProof.net.textproto
+public import GeneratedProof.net.url
+public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.net.http
 
@@ -16,25 +18,6 @@ namespace Perennial
 open Iris Iris.BI
 noncomputable section
 namespace net.http
-
-namespace Client
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance Client_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.Client :=
-  sorry -- axiomatized type
-
-noncomputable instance Client_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.Client net.http.Client.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Client
 
 namespace cancelTimerBody
 section def_
@@ -132,25 +115,6 @@ noncomputable instance http1ClientConn_access_store_pconn (l : Loc) (v : net.htt
 
 end def_
 end http1ClientConn
-
-namespace Cookie
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance Cookie_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.Cookie :=
-  sorry -- axiomatized type
-
-noncomputable instance Cookie_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.Cookie net.http.Cookie.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Cookie
 
 namespace CrossOriginProtection
 section def_
@@ -593,12 +557,220 @@ variable [sem : go.Semantics]
 variable [package_sem' : net.http.Assumptions]
 
 noncomputable instance HTTP2Config_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.HTTP2Config :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) net.http.HTTP2Config where
+  typedPointstoDef l v dq := iprop(
+    "MaxConcurrentStreams" ∷ typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxConcurrentStreams" l) v.MaxConcurrentStreams' dq ∗
+    "StrictMaxConcurrentRequests" ∷ typedPointsto (structFieldRef net.http.HTTP2Config go!"StrictMaxConcurrentRequests" l) v.StrictMaxConcurrentRequests' dq ∗
+    "MaxDecoderHeaderTableSize" ∷ typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxDecoderHeaderTableSize" l) v.MaxDecoderHeaderTableSize' dq ∗
+    "MaxEncoderHeaderTableSize" ∷ typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxEncoderHeaderTableSize" l) v.MaxEncoderHeaderTableSize' dq ∗
+    "MaxReadFrameSize" ∷ typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReadFrameSize" l) v.MaxReadFrameSize' dq ∗
+    "MaxReceiveBufferPerConnection" ∷ typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReceiveBufferPerConnection" l) v.MaxReceiveBufferPerConnection' dq ∗
+    "MaxReceiveBufferPerStream" ∷ typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReceiveBufferPerStream" l) v.MaxReceiveBufferPerStream' dq ∗
+    "SendPingTimeout" ∷ typedPointsto (structFieldRef net.http.HTTP2Config go!"SendPingTimeout" l) v.SendPingTimeout' dq ∗
+    "PingTimeout" ∷ typedPointsto (structFieldRef net.http.HTTP2Config go!"PingTimeout" l) v.PingTimeout' dq ∗
+    "WriteByteTimeout" ∷ typedPointsto (structFieldRef net.http.HTTP2Config go!"WriteByteTimeout" l) v.WriteByteTimeout' dq ∗
+    "PermitProhibitedCipherSuites" ∷ typedPointsto (structFieldRef net.http.HTTP2Config go!"PermitProhibitedCipherSuites" l) v.PermitProhibitedCipherSuites' dq ∗
+    "CountError" ∷ typedPointsto (structFieldRef net.http.HTTP2Config go!"CountError" l) v.CountError' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance HTTP2Config_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.HTTP2Config net.http.HTTP2Config.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) net.http.HTTP2Config net.http.HTTP2Config.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance HTTP2Config_access_load_MaxConcurrentStreams (l : Loc) (v : net.http.HTTP2Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxConcurrentStreams" l) v.MaxConcurrentStreams' dq)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxConcurrentStreams" l) v.MaxConcurrentStreams' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_store_MaxConcurrentStreams (l : Loc) (v : net.http.HTTP2Config) (MaxConcurrentStreams' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxConcurrentStreams" l) v.MaxConcurrentStreams' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxConcurrentStreams" l) MaxConcurrentStreams' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MaxConcurrentStreams' := MaxConcurrentStreams' } : net.http.HTTP2Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_load_StrictMaxConcurrentRequests (l : Loc) (v : net.http.HTTP2Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"StrictMaxConcurrentRequests" l) v.StrictMaxConcurrentRequests' dq)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"StrictMaxConcurrentRequests" l) v.StrictMaxConcurrentRequests' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_store_StrictMaxConcurrentRequests (l : Loc) (v : net.http.HTTP2Config) (StrictMaxConcurrentRequests' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"StrictMaxConcurrentRequests" l) v.StrictMaxConcurrentRequests' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"StrictMaxConcurrentRequests" l) StrictMaxConcurrentRequests' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with StrictMaxConcurrentRequests' := StrictMaxConcurrentRequests' } : net.http.HTTP2Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_load_MaxDecoderHeaderTableSize (l : Loc) (v : net.http.HTTP2Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxDecoderHeaderTableSize" l) v.MaxDecoderHeaderTableSize' dq)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxDecoderHeaderTableSize" l) v.MaxDecoderHeaderTableSize' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_store_MaxDecoderHeaderTableSize (l : Loc) (v : net.http.HTTP2Config) (MaxDecoderHeaderTableSize' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxDecoderHeaderTableSize" l) v.MaxDecoderHeaderTableSize' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxDecoderHeaderTableSize" l) MaxDecoderHeaderTableSize' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MaxDecoderHeaderTableSize' := MaxDecoderHeaderTableSize' } : net.http.HTTP2Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_load_MaxEncoderHeaderTableSize (l : Loc) (v : net.http.HTTP2Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxEncoderHeaderTableSize" l) v.MaxEncoderHeaderTableSize' dq)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxEncoderHeaderTableSize" l) v.MaxEncoderHeaderTableSize' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_store_MaxEncoderHeaderTableSize (l : Loc) (v : net.http.HTTP2Config) (MaxEncoderHeaderTableSize' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxEncoderHeaderTableSize" l) v.MaxEncoderHeaderTableSize' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxEncoderHeaderTableSize" l) MaxEncoderHeaderTableSize' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MaxEncoderHeaderTableSize' := MaxEncoderHeaderTableSize' } : net.http.HTTP2Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_load_MaxReadFrameSize (l : Loc) (v : net.http.HTTP2Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReadFrameSize" l) v.MaxReadFrameSize' dq)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReadFrameSize" l) v.MaxReadFrameSize' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_store_MaxReadFrameSize (l : Loc) (v : net.http.HTTP2Config) (MaxReadFrameSize' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReadFrameSize" l) v.MaxReadFrameSize' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReadFrameSize" l) MaxReadFrameSize' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MaxReadFrameSize' := MaxReadFrameSize' } : net.http.HTTP2Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_load_MaxReceiveBufferPerConnection (l : Loc) (v : net.http.HTTP2Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReceiveBufferPerConnection" l) v.MaxReceiveBufferPerConnection' dq)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReceiveBufferPerConnection" l) v.MaxReceiveBufferPerConnection' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_store_MaxReceiveBufferPerConnection (l : Loc) (v : net.http.HTTP2Config) (MaxReceiveBufferPerConnection' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReceiveBufferPerConnection" l) v.MaxReceiveBufferPerConnection' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReceiveBufferPerConnection" l) MaxReceiveBufferPerConnection' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MaxReceiveBufferPerConnection' := MaxReceiveBufferPerConnection' } : net.http.HTTP2Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_load_MaxReceiveBufferPerStream (l : Loc) (v : net.http.HTTP2Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReceiveBufferPerStream" l) v.MaxReceiveBufferPerStream' dq)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReceiveBufferPerStream" l) v.MaxReceiveBufferPerStream' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_store_MaxReceiveBufferPerStream (l : Loc) (v : net.http.HTTP2Config) (MaxReceiveBufferPerStream' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReceiveBufferPerStream" l) v.MaxReceiveBufferPerStream' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"MaxReceiveBufferPerStream" l) MaxReceiveBufferPerStream' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MaxReceiveBufferPerStream' := MaxReceiveBufferPerStream' } : net.http.HTTP2Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_load_SendPingTimeout (l : Loc) (v : net.http.HTTP2Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"SendPingTimeout" l) v.SendPingTimeout' dq)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"SendPingTimeout" l) v.SendPingTimeout' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_store_SendPingTimeout (l : Loc) (v : net.http.HTTP2Config) (SendPingTimeout' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"SendPingTimeout" l) v.SendPingTimeout' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"SendPingTimeout" l) SendPingTimeout' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with SendPingTimeout' := SendPingTimeout' } : net.http.HTTP2Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_load_PingTimeout (l : Loc) (v : net.http.HTTP2Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"PingTimeout" l) v.PingTimeout' dq)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"PingTimeout" l) v.PingTimeout' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_store_PingTimeout (l : Loc) (v : net.http.HTTP2Config) (PingTimeout' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"PingTimeout" l) v.PingTimeout' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"PingTimeout" l) PingTimeout' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with PingTimeout' := PingTimeout' } : net.http.HTTP2Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_load_WriteByteTimeout (l : Loc) (v : net.http.HTTP2Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"WriteByteTimeout" l) v.WriteByteTimeout' dq)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"WriteByteTimeout" l) v.WriteByteTimeout' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_store_WriteByteTimeout (l : Loc) (v : net.http.HTTP2Config) (WriteByteTimeout' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"WriteByteTimeout" l) v.WriteByteTimeout' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"WriteByteTimeout" l) WriteByteTimeout' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with WriteByteTimeout' := WriteByteTimeout' } : net.http.HTTP2Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_load_PermitProhibitedCipherSuites (l : Loc) (v : net.http.HTTP2Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"PermitProhibitedCipherSuites" l) v.PermitProhibitedCipherSuites' dq)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"PermitProhibitedCipherSuites" l) v.PermitProhibitedCipherSuites' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_store_PermitProhibitedCipherSuites (l : Loc) (v : net.http.HTTP2Config) (PermitProhibitedCipherSuites' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"PermitProhibitedCipherSuites" l) v.PermitProhibitedCipherSuites' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"PermitProhibitedCipherSuites" l) PermitProhibitedCipherSuites' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with PermitProhibitedCipherSuites' := PermitProhibitedCipherSuites' } : net.http.HTTP2Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_load_CountError (l : Loc) (v : net.http.HTTP2Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"CountError" l) v.CountError' dq)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"CountError" l) v.CountError' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTP2Config_access_store_CountError (l : Loc) (v : net.http.HTTP2Config) (CountError' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"CountError" l) v.CountError' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.HTTP2Config go!"CountError" l) CountError' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with CountError' := CountError' } : net.http.HTTP2Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end HTTP2Config
@@ -817,25 +989,6 @@ noncomputable instance transportConfig_access_store_t (l : Loc) (v : net.http.tr
 
 end def_
 end transportConfig
-
-namespace CookieJar
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance CookieJar_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.CookieJar :=
-  sorry -- axiomatized type
-
-noncomputable instance CookieJar_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.CookieJar net.http.CookieJar.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end CookieJar
 
 namespace mapping
 section def_
@@ -1290,177 +1443,6 @@ noncomputable instance maxBytesReader_into_val_typed :
 
 end def_
 end maxBytesReader
-
-namespace Response
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance Response_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.Response :=
-  sorry -- axiomatized type
-
-noncomputable instance Response_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.Response net.http.Response.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Response
-
-namespace routingIndex
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance routingIndex_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.routingIndex where
-  typedPointstoDef l v dq := iprop(
-    "segments" ∷ typedPointsto (structFieldRef net.http.routingIndex go!"segments" l) v.segments' dq ∗
-    "multis" ∷ typedPointsto (structFieldRef net.http.routingIndex go!"multis" l) v.multis' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance routingIndex_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.routingIndex net.http.routingIndex.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance routingIndex_access_load_segments (l : Loc) (v : net.http.routingIndex) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.routingIndex go!"segments" l) v.segments' dq)
-      (typedPointsto (structFieldRef net.http.routingIndex go!"segments" l) v.segments' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance routingIndex_access_store_segments (l : Loc) (v : net.http.routingIndex) (segments' : GoMap) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.routingIndex go!"segments" l) v.segments' (DFrac.own 1))
-      (typedPointsto (structFieldRef net.http.routingIndex go!"segments" l) segments' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with segments' := segments' } : net.http.routingIndex) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance routingIndex_access_load_multis (l : Loc) (v : net.http.routingIndex) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.routingIndex go!"multis" l) v.multis' dq)
-      (typedPointsto (structFieldRef net.http.routingIndex go!"multis" l) v.multis' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance routingIndex_access_store_multis (l : Loc) (v : net.http.routingIndex) (multis' : GoSlice) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.routingIndex go!"multis" l) v.multis' (DFrac.own 1))
-      (typedPointsto (structFieldRef net.http.routingIndex go!"multis" l) multis' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with multis' := multis' } : net.http.routingIndex) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end routingIndex
-
-namespace routingIndexKey
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance routingIndexKey_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.routingIndexKey where
-  typedPointstoDef l v dq := iprop(
-    "pos" ∷ typedPointsto (structFieldRef net.http.routingIndexKey go!"pos" l) v.pos' dq ∗
-    "s" ∷ typedPointsto (structFieldRef net.http.routingIndexKey go!"s" l) v.s' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance routingIndexKey_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.routingIndexKey net.http.routingIndexKey.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance routingIndexKey_access_load_pos (l : Loc) (v : net.http.routingIndexKey) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.routingIndexKey go!"pos" l) v.pos' dq)
-      (typedPointsto (structFieldRef net.http.routingIndexKey go!"pos" l) v.pos' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance routingIndexKey_access_store_pos (l : Loc) (v : net.http.routingIndexKey) (pos' : w64) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.routingIndexKey go!"pos" l) v.pos' (DFrac.own 1))
-      (typedPointsto (structFieldRef net.http.routingIndexKey go!"pos" l) pos' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pos' := pos' } : net.http.routingIndexKey) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance routingIndexKey_access_load_s (l : Loc) (v : net.http.routingIndexKey) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.routingIndexKey go!"s" l) v.s' dq)
-      (typedPointsto (structFieldRef net.http.routingIndexKey go!"s" l) v.s' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance routingIndexKey_access_store_s (l : Loc) (v : net.http.routingIndexKey) (s' : GoString) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.routingIndexKey go!"s" l) v.s' (DFrac.own 1))
-      (typedPointsto (structFieldRef net.http.routingIndexKey go!"s" l) s' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with s' := s' } : net.http.routingIndexKey) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end routingIndexKey
-
-namespace serveMux121
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance serveMux121_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.serveMux121 :=
-  sorry -- axiomatized type
-
-noncomputable instance serveMux121_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.serveMux121 net.http.serveMux121.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end serveMux121
-
-namespace Hijacker
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance Hijacker_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.Hijacker :=
-  sorry -- axiomatized type
-
-noncomputable instance Hijacker_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.Hijacker net.http.Hijacker.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Hijacker
 
 end net.http
 end

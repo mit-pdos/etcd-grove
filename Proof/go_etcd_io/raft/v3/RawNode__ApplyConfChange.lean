@@ -56,11 +56,11 @@ theorem RawNode.ApplyConfChange.wp_proof
       subst Hcv
       wp_auto_lc 1
       wp_apply wp_ConfChange_AsV2 p dq m $$ [$Hc1] as %v2 ⟨Hc1, Hch⟩
-      wp_apply wp_applyConf_dyn (raft.applyConfChange.untraced wp_raft_applyConfChange) γ rn id rs dec c0 h0 h1 hm k0 e0
-          cs0 v2 m.asV2 (DFrac.own 1) rs.delivered ds (Hpre.mono_dec (effDec_base dec ds)) s cf fp rnv sv hprev steps Hwf Hin
+      wp_apply wp_applyConf_dyn (raft.applyConfChange.untraced wp_raft_applyConfChange) γ rn id rs dec c0 h0 h1 hm k0 false e0
+          cs0 v2 m.asV2 (DFrac.own 1) rs.delivered ds (.inl ⟨Hpre.1, Hpre.2.mono_dec (effDec_base dec ds)⟩) s cf fp rnv sv hprev steps Hwf Hin
           Hasync Hdlen Hunp Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs HDc
           (fun l hl => (Hloan.2.2.1 l hl).2.2.2.2.2.2.1.length_le) (fun _ => Nat.le_refl _)
-          Hgtr HtrG
+          Hgtr HtrG (Hcftie := Hcftie)
         $$ [$Hrn $Hphys $Hghost $Hsdrf $Hsoft $Hhard $Hsteps $Hsteps_cap $Hpend $Hdeliv $Hstrecs
           $Hloanc $Hsloc $Hhist $Hledger $Hch $Hlc1 $Hdur $Hdd] as %cs %xs %os %ls %lns ⟨Hrn, -, Hcs, %Hcs0⟩
       try wp_auto
@@ -75,6 +75,8 @@ theorem RawNode.ApplyConfChange.wp_proof
       iright
       isplitr
       · ipureintro; rw [hm]; rfl
+      rw [← RNState.with_bpend_false rs Hpre.1 (c := cs0) (k := k0 + 1)
+        (b := false)]
       iframe Hrn
       ipureintro; exact ⟨Hcs0.1, Hcs0.2.1, Hcs0.2.2.1, Hcs0.2.2.2, trivial⟩
     · simp only [ownConfChangeI]
@@ -82,11 +84,11 @@ theorem RawNode.ApplyConfChange.wp_proof
       subst Hcv
       wp_auto_lc 1
       wp_apply wp_ConfChangeV2_AsV2
-      wp_apply wp_applyConf_dyn (raft.applyConfChange.untraced wp_raft_applyConfChange) γ rn id rs dec c0 h0 h1 hm k0 e0
-          cs0 p m dq rs.delivered ds (Hpre.mono_dec (effDec_base dec ds)) s cf fp rnv sv hprev steps Hwf Hin
+      wp_apply wp_applyConf_dyn (raft.applyConfChange.untraced wp_raft_applyConfChange) γ rn id rs dec c0 h0 h1 hm k0 false e0
+          cs0 p m dq rs.delivered ds (.inl ⟨Hpre.1, Hpre.2.mono_dec (effDec_base dec ds)⟩) s cf fp rnv sv hprev steps Hwf Hin
           Hasync Hdlen Hunp Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs HDc
           (fun l hl => (Hloan.2.2.1 l hl).2.2.2.2.2.2.1.length_le) (fun _ => Nat.le_refl _)
-          Hgtr HtrG
+          Hgtr HtrG (Hcftie := Hcftie)
         $$ [$Hrn $Hphys $Hghost $Hsdrf $Hsoft $Hhard $Hsteps $Hsteps_cap $Hpend $Hdeliv $Hstrecs
           $Hloanc $Hsloc $Hhist $Hledger $Hch $Hlc1 $Hdur $Hdd] as %cs %xs %os %ls %lns ⟨Hrn, Hch, Hcs, %Hcs0⟩
       try wp_auto
@@ -101,6 +103,8 @@ theorem RawNode.ApplyConfChange.wp_proof
       iright
       isplitr
       · ipureintro; rw [hm]; rfl
+      rw [← RNState.with_bpend_false rs Hpre.1 (c := cs0) (k := k0 + 1)
+        (b := false)]
       iframe Hrn
       ipureintro; exact ⟨Hcs0.1, Hcs0.2.1, Hcs0.2.2.1, Hcs0.2.2.2, trivial⟩
   have Hm := hm

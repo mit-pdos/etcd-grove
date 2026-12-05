@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeRequest__PbModelUnmarshal.lean`: the reset,
 then `PbModelDecode` at depth 10000 from the empty message; its content's unknown fields are valid
-(`rangeReqDecodeC_uf`), so the decoded message is the owned one (`rangeReqDecSt_own`).
+(`rangeReqDecodeC_uf`), so the decoded message is the decoded object (`rangeReqDecSt_dec`).
 -/
 module
 
@@ -42,9 +42,9 @@ theorem RangeRequest.PbModelUnmarshal.wp_proof
     iframe Hl
     simp only [rangeReqEmpty]
     isplitr
-    · iapply ownSlice_nil
+    · iapply bytesNilOwn_nil
     isplitr
-    · iapply ownSlice_nil
+    · iapply bytesNilOwn_nil
     isplitr
     · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
     isplitr
@@ -79,7 +79,7 @@ theorem RangeRequest.PbModelUnmarshal.wp_proof
     iframe Hb
     isplitr
     · ipureintro; first | rfl | trivial
-    iapply rangeReqDecSt_own l c' huf
+    iapply rangeReqDecSt_dec l c' huf
     iexact Hst
 
 end proof

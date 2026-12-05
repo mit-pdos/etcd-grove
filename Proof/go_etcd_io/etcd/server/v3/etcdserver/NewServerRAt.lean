@@ -90,15 +90,20 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         -- and removal counter `γm`, the counter's authority at most the backend's index plus one: what a torn
         -- restart's revival takes a `.snap.db` with; given back on success
         (⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          -- (F1 option 2, 2026-12-04) the prefix's handle (a crash image's) or the open one (a graceful stop's)
+          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
+            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
           monoNatAuthOwn γm 1 c) ∗
         -- (B2) the boot thread's token, lent and given back
         threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b ∗
-          memStorCells M ∗ monoNatAuthOwn γm 1 c) }}) ∗
+          memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}) ∗
   -- the `.snap.db` recovery (R3-34; `bootstrapCrashContract.recover`'s, with the changes of the first case)
   (□ ∀ (Hs : WalHist) (j : w64) (Ls : List EntryModel) (Ds : backend.Data) (R' : IProp GF) (a : WalA GF)
       (γd γm : GName) (c : Nat),
@@ -137,14 +142,19 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         -- (AR-10 graceful, 2026-12-04) the handle as the first case's, the counter at most the WAL's base plus one
         -- (the revival takes above it); given back on success
         (⌜γ.snapLoc id = some γd ∧ c ≤ σ.b + 1⌝ ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          -- (F1 option 2, 2026-12-04) the prefix's handle (a crash image's) or the open one (a graceful stop's)
+          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
+            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
           monoNatAuthOwn γm 1 c) ∗
         threadTok }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R' ∗
-          memStorCells M ∗ monoNatAuthOwn γm 1 c) }}))
+          memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}))
 
 instance bootstrapAtR_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
@@ -246,7 +256,7 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   obtain ⟨hc, hb, hbl⟩ := hg
   unfold srvCrashImageAt srvDiskImageAt wal.crashImageR snapRowB2
   iintro ⟨#Hsrl, ⟨Hvac, HrS, %Hρ, #HA, %Himp, Hmv, #Hpair, #Hconf, Hcrow, ⟨%Hw, #Hcert, Hl⟩, Hreg, Hfiles,
-    ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hmn⟩⟩, Hrt, Hsh, Hrd⟩
+    ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hpre, Hmn⟩⟩, Hrt, Hsh, Hrd⟩
   -- (T10s3b B8) the stored `confState` is the index's in both cases of `confRowW`: the configurations
   -- at `i` and `i + 1` are both the boot one
   ihave Hcs : |={E}=> ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m⌝ $$ [Hcrow]
@@ -264,7 +274,6 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   icases Hrow with (%Hrow | ⟨%j, %Hj, -, -⟩)
   rotate_left
   · iexfalso; ipureintro; omega
-  icases snapDirKeep_handle _ _ _ _ $$ Hsdi with ⟨#Hsdh, Hsdi⟩
   imod nodeVacant_arm γ.cl id E $$ Hvac with ⟨%x, Hvac, Hct⟩
   ihave Hws := wal.stopImage_intro γ.cl S σ i Hw.1 hc Hw.2 $$ [Hcert Hl]
   · iframe Hcert Hl
@@ -283,7 +292,7 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   imod Hrd
   imodintro
   ileft
-  isplitl [Hvac HrS Hmv Hws Hreg HMc Hfiles Hrd Hmn]
+  isplitl [Hvac HrS Hmv Hws Hreg HMc Hfiles Hrd Hmn Hpre]
   · iframe Hvac HrS HA Hmv Hpair Hconf Hws Hreg HMc Hfiles Hrd
     isplitr
     · ipureintro; exact Hρ
@@ -294,7 +303,14 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
     isplitr
     · ipureintro; exact hcs
     iexists γd, γm, c
-    iframe Hsdh Hmn
+    -- (F1 option 2, 2026-12-04) the prefix's handle kept: the restart cleans the directory under the crash
+    -- route's law (`bootstrapSnapDirClean.spec`)
+    ihave Hpre : iprop(snapDirPre (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+        (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
+      snapDirInvH (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+        (fun j => monoNatLbOwn γm (uint.nat j + 1))) $$ [Hpre]
+    · ileft; iexact Hpre
+    iframe Hpre Hmn
     isplitr
     · ipureintro; exact Hsl
     ileft; ipureintro; exact Hrow
@@ -385,7 +401,6 @@ abbrev NewServer.specRAt : Prop :=
       -- the cluster's KV invariant (the caller has it at `ρo`: `kvInv_restartNames`)
       "#Hkvinv" ∷ kvInvM false ρ.rd.raft ρ.rd.kv ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
-      "%Haufit" ∷ ⌜authRecordsFit⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
       "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
@@ -441,7 +456,6 @@ theorem NewServer.specR_of_RAt (h : NewServer.specRAt (GF := GF) (hG := hG)) :
   iapply h' $$ [-HΦ] HΦ
   iframe
   iframe %Hγn
-  iframe %Haufit
   iframe %Hbuq
   iframe %Hdisk
   iframe %Hmmap

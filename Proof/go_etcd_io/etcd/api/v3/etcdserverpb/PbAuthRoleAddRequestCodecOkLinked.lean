@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest__PbMo
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest__PbModelReset
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleAddRequestMarshalFailOk
 
 @[expose] public section
 
@@ -78,11 +79,22 @@ theorem pbAuthRoleAddReqC_ownedOk_linked : PbOwnedOk (pbAuthRoleAddReqC (GF := G
     AuthRoleAddRequest.PbModelIsInit.wp_proof AuthRoleAddRequest.PbModelIsNil.wp_proof AuthRoleAddRequest.wp_PbModelUnmarshal
     AuthRoleAddRequest.PbModelReset.wp_proof
 
+theorem AuthRoleAddRequest.wp_PbModelAppendFail : AuthRoleAddRequest.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  AuthRoleAddRequest.PbModelAppend.wp_proofFail models_lab.pbcodec.AppendTag.wp
+    models_lab.pbcodec.AppendString.wp models_lab.pbcodec.ValidString.wp
+
+/-- **`etcdserverpb.AuthRoleAddRequest`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`), over its methods' linked proofs. -/
+theorem pbAuthRoleAddReqC_marshalFailOk_linked : PbMarshalFailOk (pbAuthRoleAddReqC (GF := GF)) pbAuthRoleAddReqO :=
+  pbAuthRoleAddReqC_marshalFailOk AuthRoleAddRequest.wp_PbModelSize AuthRoleAddRequest.wp_PbModelAppendFail
+    AuthRoleAddRequest.PbModelIsInit.wp_proof
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthRoleAddReqC_codecOk_linked
 #print axioms pbAuthRoleAddReqC_ownedOk_linked
+#print axioms pbAuthRoleAddReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

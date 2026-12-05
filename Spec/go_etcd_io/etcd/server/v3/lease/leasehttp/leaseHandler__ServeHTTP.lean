@@ -27,7 +27,8 @@ variable [sem : go.Semantics]
 
 /-- **`h.ServeHTTP(w, r)`** of a request to `a` on a lease path, as the peer mux hands it, with the
 level-0 token: it returns, or panics (`Serve` recovers), with the token back and the writer
-(`handlerDone`); every answer is one of `leaseStatuses`, which `a`'s protocol admits. -/
+(`handlerDone`); every answer is an error status of `leaseErrStatuses` or a `200` (a time-to-live's at a
+`leaseTTLBodyOk` body), which `a`'s protocol admits (`leaseProtoOk`). -/
 abbrev leasehttp.leaseHandler.ServeHTTP.spec : Prop :=
   ∀ (H : http.HttpNet GF) (a : GoString) (γl : GName) (h : Loc) (wi : GoInterfaceOk) (r : Loc)
     (R : http.HReq) (γk : GName) (rd : GoInterface),

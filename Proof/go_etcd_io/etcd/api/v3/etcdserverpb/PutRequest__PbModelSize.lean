@@ -10,6 +10,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest__PbModelSize
 public import Net.Spec.models_lab.pbcodec.SizeVarint
 public import Net.Spec.models_lab.pbcodec.EncodeBool
 public import Net.Proof.models_lab.pbcodec.WireDefs
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbSizeStep
 public import Perennial.Spec.sync.atomic.LoadInt32
 public import Perennial.Spec.sync.atomic.StoreInt32
 
@@ -97,86 +98,153 @@ theorem PutRequest.PbModelSize.wp_proof
         simp only [hle, ↓reduceIte] at Hif
         word
     · iintro %h; cases h.1
-  -- the size, field by field
-  all_goals obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
-  all_goals rcases c with ⟨k, v, x, b1, b2, b3, u⟩
-  all_goals simp only at Huf Hkl Hvl Hul ⊢
-  all_goals wp_if_destruct
-  all_goals (try wp_apply wp_SizeVarint)
-  all_goals (try wp_auto)
-  all_goals wp_if_destruct
-  all_goals (try wp_apply wp_SizeVarint)
-  all_goals (try wp_auto)
-  all_goals wp_if_destruct
-  all_goals (try wp_apply wp_SizeVarint)
-  all_goals (try wp_auto)
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply wp_EncodeBool; wp_apply wp_SizeVarint))
-  all_goals (try wp_auto)
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply wp_EncodeBool; wp_apply wp_SizeVarint))
-  all_goals (try wp_auto)
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply wp_EncodeBool; wp_apply wp_SizeVarint))
-  all_goals (try wp_auto)
+  -- the size, field by field: the running size joined after each field (`wp_join`), the sum of
+  -- the fields so far (`pbSz_*`)
+  all_goals try wp_auto
   all_goals
-    have hkl : uint.nat ks.len = k.length := models_lab.pbcodec.uintOfSint _ _ Hkl
-    have hvl : uint.nat vs.len = v.length := models_lab.pbcodec.uintOfSint _ _ Hvl
-    have hul : uint.nat us.len = u.length := models_lab.pbcodec.uintOfSint _ _ Hul
-    have hk0 : k = [] ↔ ¬ (sint.Z (W64 0) < sint.Z ks.len) := by
-      constructor
-      · intro h; subst h; simp at Hkl; word
-      · intro h; apply List.eq_nil_of_length_eq_zero; word
-    have hv0 : v = [] ↔ ¬ (sint.Z (W64 0) < sint.Z vs.len) := by
-      constructor
-      · intro h; subst h; simp at Hvl; word
-      · intro h; apply List.eq_nil_of_length_eq_zero; word
-    have hb1 : varintSize (uint.nat (W64 1)) = 1 := by
-      simp [uint.nat, varintSize, Wire.varintEnc_lt128]
+    ihave HN : (∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn0" ∷ ⌜EtcdPb.putReqSize c < 2 ^ 63 → sint.Z nv = ((0 : Nat) : Int)⌝ : IProp GF) $$ [n]
+    · iexists _
+      iframe
+      ipureintro
+      intro _; rfl
+    icases HN with ⟨%nv0, n, %Hn0⟩
+  all_goals imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ m with #m
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜EtcdPb.putReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key : Nat) : Int)⌝) at next with [n] as ⟨%nv1, n, %Hn1⟩
+    · wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_lenX _ _ c.key ks.len _ Hkl (by assumption) (by unfold EtcdPb.putReqSize; omega) Hn0)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_len0 _ _ c.key ks.len _ Hkl (by assumption) Hn0)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜EtcdPb.putReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value : Nat) : Int)⌝) at next with [n] as ⟨%nv2, n, %Hn2⟩
+    · wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_lenX _ _ c.value vs.len _ Hvl (by assumption) (by unfold EtcdPb.putReqSize; omega) Hn1)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_len0 _ _ c.value vs.len _ Hvl (by assumption) Hn1)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜EtcdPb.putReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease : Nat) : Int)⌝) at next with [n] as ⟨%nv3, n, %Hn3⟩
+    · wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_varX _ _ c.lease _ (by assumption) (by simp only [EtcdPb.putReqSize, EtcdPb.varSize]; omega) Hn2)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_var0 _ _ c.lease _ (by first | rfl | assumption | simp_all) Hn2)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜EtcdPb.putReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0) : Nat) : Int)⌝) at next with [n] as ⟨%nv4, n, %Hn4⟩
+    · try wp_auto
+      obtain ⟨gb, hgb⟩ : ∃ gb, gb = c.prevKv := ⟨_, rfl⟩
+      rw [← hgb]
+      wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_EncodeBool; wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           first | exact pbSz_boolX _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease) true _ rfl (by simp only [EtcdPb.putReqSize, EtcdPb.varSize, ← hgb]; omega) Hn3 | exact pbSz_boolX' _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease) true _ rfl (by simp only [EtcdPb.putReqSize, EtcdPb.varSize, ← hgb]; omega) Hn3)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_bool0 _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease) false _ rfl Hn3)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜EtcdPb.putReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0) + (if c.ignoreValue then 2 else 0) : Nat) : Int)⌝) at next with [n] as ⟨%nv5, n, %Hn5⟩
+    · try wp_auto
+      obtain ⟨gb, hgb⟩ : ∃ gb, gb = c.ignoreValue := ⟨_, rfl⟩
+      rw [← hgb]
+      wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_EncodeBool; wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           first | exact pbSz_boolX _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0)) true _ rfl (by simp only [EtcdPb.putReqSize, EtcdPb.varSize, ← hgb]; omega) Hn4 | exact pbSz_boolX' _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0)) true _ rfl (by simp only [EtcdPb.putReqSize, EtcdPb.varSize, ← hgb]; omega) Hn4)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_bool0 _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0)) false _ rfl Hn4)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜EtcdPb.putReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0) + (if c.ignoreValue then 2 else 0) + (if c.ignoreLease then 2 else 0) : Nat) : Int)⌝) at next with [n] as ⟨%nv6, n, %Hn6⟩
+    · try wp_auto
+      obtain ⟨gb, hgb⟩ : ∃ gb, gb = c.ignoreLease := ⟨_, rfl⟩
+      rw [← hgb]
+      wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_EncodeBool; wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           first | exact pbSz_boolX _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0) + (if c.ignoreValue then 2 else 0)) true _ rfl (by simp only [EtcdPb.putReqSize, EtcdPb.varSize, ← hgb]; omega) Hn5 | exact pbSz_boolX' _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0) + (if c.ignoreValue then 2 else 0)) true _ rfl (by simp only [EtcdPb.putReqSize, EtcdPb.varSize, ← hgb]; omega) Hn5)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_bool0 _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0) + (if c.ignoreValue then 2 else 0)) false _ rfl Hn5)
+  -- the unknown fields, then the cache
+  all_goals try wp_auto
+  all_goals
+    have hul : uint.nat us.len = c.uf.length := models_lab.pbcodec.uintOfSint _ _ Hul
   all_goals wp_if_destruct
   all_goals
     first
       | obtain ⟨M, hM⟩ := w64_name_lt Hif
       | obtain ⟨M, hM⟩ := w64_name_nlt Hif
-    -- the size computed: `putReqSize`, field by field, when it fits an `int`
-    have key : putReqSize rc < 2 ^ 63 → sint.Z M = putReqSize rc := by
-      intro hsz
-      subst hM hrc
-      try clear Hif
-      have h00 : sint.Z (W64 0) = 0 := rfl
-      have hkz : k = [] ↔ sint.Z ks.len = 0 := by
-        constructor
-        · intro h; subst h; simp at Hkl; word
-        · intro h; apply List.eq_nil_of_length_eq_zero; word
-      have hvz : v = [] ↔ sint.Z vs.len = 0 := by
-        constructor
-        · intro h; subst h; simp at Hvl; word
-        · intro h; apply List.eq_nil_of_length_eq_zero; word
-      have hw0 : (W64 0 : w64) = 0 := rfl
-      simp only [putReqSize, EtcdPb.lenSize, hkz, hvz, hw0, Bool.false_eq_true, ite_true, ite_false,
-        ] at hsz ⊢
-      have hb1' : varintSize 1 = 1 := by simp [varintSize, Wire.varintEnc_lt128]
-      try simp only [hb1, hb1'] at hsz ⊢
-      try simp only [hw0] at *
-      first
-        | (by_cases hx : x = 0 <;> simp only [hx, ite_true, ite_false] at hsz ⊢)
-        | skip
-      all_goals (try (exfalso; contradiction))
-      all_goals by_cases hk : sint.Z ks.len = 0 <;> by_cases hv : sint.Z vs.len = 0 <;>
-      simp only [hk, hv, ite_true, ite_false] at hsz ⊢ <;> (try (exfalso; omega)) <;>
-      ( try rw [hkl]
-        try rw [hvl]
-        rw [models_lab.pbcodec.w64OfNat us.len u.length hul]
-        try rw [models_lab.pbcodec.w64OfNat ks.len k.length hkl]
-        try rw [models_lab.pbcodec.w64OfNat vs.len v.length hvl]
-        try generalize varintSize k.length = A at hsz ⊢
-        try generalize varintSize v.length = B at hsz ⊢
-        try generalize varintSize (uint.nat x) = C at hsz ⊢
-        try rw [show (0 : w64) = W64 0 from rfl]
-        simp only [W64, ← BitVec.ofInt_add]
-        rw [← W64, models_lab.pbcodec.sintW64 _ (by omega) (by omega)]
-        omega)
-    subst hrc
+    have key : EtcdPb.putReqSize c < 2 ^ 63 → sint.Z M = EtcdPb.putReqSize c := by
+      rw [hM]
+      exact pbSz_end _ _ c.uf _ us.len hul (by simp only [EtcdPb.putReqSize, EtcdPb.varSize]; omega) Hn6
     rw [← hM] at Hif ⊢
     wp_apply (wp_StoreInt32 _ _)
     iinv Hinv with >Hi Hclose
@@ -225,10 +293,8 @@ theorem PutRequest.PbModelSize.wp_proofOwned
   ihave %Hul := ownSlice_len _ _ _ $$ HUs
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
   obtain ⟨hL, hP, hI, hJ, Huf⟩ := Hvals
-  obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
-  rcases c with ⟨k, v, x, b1, b2, b3, u⟩
   rcases sv with ⟨st, ks, vs, L, P, I, J, us, S⟩
-  simp only at hL hP hI hJ Huf Hsc Hkl Hvl Hul hcached hrc ⊢
+  simp only at hL hP hI hJ Huf Hsc Hkl Hvl Hul hcached ⊢
   subst L P I J S
   iStructNamed Hl
   cases cached
@@ -277,82 +343,159 @@ theorem PutRequest.PbModelSize.wp_proofOwned
     · rename_i hle
       simp only [hle, ↓reduceIte] at Hif
       word
-  -- the size, field by field
-  all_goals wp_if_destruct
-  all_goals (try wp_apply wp_SizeVarint)
-  all_goals (try wp_auto)
-  all_goals wp_if_destruct
-  all_goals (try wp_apply wp_SizeVarint)
-  all_goals (try wp_auto)
-  all_goals wp_if_destruct
-  all_goals (try wp_apply wp_SizeVarint)
-  all_goals (try wp_auto)
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply wp_EncodeBool; wp_apply wp_SizeVarint))
-  all_goals (try wp_auto)
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply wp_EncodeBool; wp_apply wp_SizeVarint))
-  all_goals (try wp_auto)
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply wp_EncodeBool; wp_apply wp_SizeVarint))
-  all_goals (try wp_auto)
+  -- the size, field by field: the running size joined after each field (`wp_join`), the sum of
+  -- the fields so far (`pbSz_*`)
+  all_goals try wp_auto
   all_goals
-    have hkl : uint.nat ks.len = k.length := models_lab.pbcodec.uintOfSint _ _ Hkl
-    have hvl : uint.nat vs.len = v.length := models_lab.pbcodec.uintOfSint _ _ Hvl
-    have hul : uint.nat us.len = u.length := models_lab.pbcodec.uintOfSint _ _ Hul
-    have hk0 : k = [] ↔ ¬ (sint.Z (W64 0) < sint.Z ks.len) := by
-      constructor
-      · intro h; subst h; simp at Hkl; word
-      · intro h; apply List.eq_nil_of_length_eq_zero; word
-    have hv0 : v = [] ↔ ¬ (sint.Z (W64 0) < sint.Z vs.len) := by
-      constructor
-      · intro h; subst h; simp at Hvl; word
-      · intro h; apply List.eq_nil_of_length_eq_zero; word
-    have hb1 : varintSize (uint.nat (W64 1)) = 1 := by
-      simp [uint.nat, varintSize, Wire.varintEnc_lt128]
+    ihave HN : (∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn0" ∷ ⌜EtcdPb.putReqSize c < 2 ^ 63 → sint.Z nv = ((0 : Nat) : Int)⌝ : IProp GF) $$ [n]
+    · iexists _
+      iframe
+      ipureintro
+      intro _; rfl
+    icases HN with ⟨%nv0, n, %Hn0⟩
+  all_goals imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ m with #m
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜EtcdPb.putReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key : Nat) : Int)⌝ ∗
+          "Key" ∷ l.[etcdserverpb.PutRequest, go!"Key"] ↦ ks) at next with [n Key] as ⟨%nv1, n, %Hn1, Key⟩
+    · wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_lenX _ _ c.key ks.len _ Hkl (by assumption) (by unfold EtcdPb.putReqSize; omega) Hn0)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_len0 _ _ c.key ks.len _ Hkl (by assumption) Hn0)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜EtcdPb.putReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value : Nat) : Int)⌝ ∗
+          "Value" ∷ l.[etcdserverpb.PutRequest, go!"Value"] ↦ vs) at next with [n Value] as ⟨%nv2, n, %Hn2, Value⟩
+    · wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_lenX _ _ c.value vs.len _ Hvl (by assumption) (by unfold EtcdPb.putReqSize; omega) Hn1)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_len0 _ _ c.value vs.len _ Hvl (by assumption) Hn1)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜EtcdPb.putReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease : Nat) : Int)⌝ ∗
+          "Lease" ∷ l.[etcdserverpb.PutRequest, go!"Lease"] ↦ c.lease) at next with [n Lease] as ⟨%nv3, n, %Hn3, Lease⟩
+    · wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_varX _ _ c.lease _ (by assumption) (by simp only [EtcdPb.putReqSize, EtcdPb.varSize]; omega) Hn2)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_var0 _ _ c.lease _ (by first | rfl | assumption | simp_all) Hn2)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜EtcdPb.putReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0) : Nat) : Int)⌝ ∗
+          "PrevKv" ∷ l.[etcdserverpb.PutRequest, go!"PrevKv"] ↦ c.prevKv) at next with [n PrevKv] as ⟨%nv4, n, %Hn4, PrevKv⟩
+    · try wp_auto
+      obtain ⟨gb, hgb⟩ : ∃ gb, gb = c.prevKv := ⟨_, rfl⟩
+      rw [← hgb]
+      wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_EncodeBool; wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           first | exact pbSz_boolX _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease) true _ rfl (by simp only [EtcdPb.putReqSize, EtcdPb.varSize, ← hgb]; omega) Hn3 | exact pbSz_boolX' _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease) true _ rfl (by simp only [EtcdPb.putReqSize, EtcdPb.varSize, ← hgb]; omega) Hn3)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_bool0 _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease) false _ rfl Hn3)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜EtcdPb.putReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0) + (if c.ignoreValue then 2 else 0) : Nat) : Int)⌝ ∗
+          "IgnoreValue" ∷ l.[etcdserverpb.PutRequest, go!"IgnoreValue"] ↦ c.ignoreValue) at next with [n IgnoreValue] as ⟨%nv5, n, %Hn5, IgnoreValue⟩
+    · try wp_auto
+      obtain ⟨gb, hgb⟩ : ∃ gb, gb = c.ignoreValue := ⟨_, rfl⟩
+      rw [← hgb]
+      wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_EncodeBool; wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           first | exact pbSz_boolX _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0)) true _ rfl (by simp only [EtcdPb.putReqSize, EtcdPb.varSize, ← hgb]; omega) Hn4 | exact pbSz_boolX' _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0)) true _ rfl (by simp only [EtcdPb.putReqSize, EtcdPb.varSize, ← hgb]; omega) Hn4)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_bool0 _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0)) false _ rfl Hn4)
+  all_goals
+    wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn" ∷ ⌜EtcdPb.putReqSize c < 2 ^ 63 → sint.Z nv = ((0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0) + (if c.ignoreValue then 2 else 0) + (if c.ignoreLease then 2 else 0) : Nat) : Int)⌝ ∗
+          "IgnoreLease" ∷ l.[etcdserverpb.PutRequest, go!"IgnoreLease"] ↦ c.ignoreLease) at next with [n IgnoreLease] as ⟨%nv6, n, %Hn6, IgnoreLease⟩
+    · try wp_auto
+      obtain ⟨gb, hgb⟩ : ∃ gb, gb = c.ignoreLease := ⟨_, rfl⟩
+      rw [← hgb]
+      wp_if_destruct
+      all_goals first
+        | (try wp_auto
+           wp_apply wp_EncodeBool; wp_apply wp_SizeVarint
+           try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           first | exact pbSz_boolX _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0) + (if c.ignoreValue then 2 else 0)) true _ rfl (by simp only [EtcdPb.putReqSize, EtcdPb.varSize, ← hgb]; omega) Hn5 | exact pbSz_boolX' _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0) + (if c.ignoreValue then 2 else 0)) true _ rfl (by simp only [EtcdPb.putReqSize, EtcdPb.varSize, ← hgb]; omega) Hn5)
+        | (try wp_auto
+           first | wp_join_done | skip
+           iexists _
+           iframe
+           ipureintro
+           exact pbSz_bool0 _ (0 + EtcdPb.lenSize c.key + EtcdPb.lenSize c.value + EtcdPb.varSize c.lease + (if c.prevKv then 2 else 0) + (if c.ignoreValue then 2 else 0)) false _ rfl Hn5)
+  -- the unknown fields, then the cache
+  all_goals try wp_auto
+  all_goals
+    have hul : uint.nat us.len = c.uf.length := models_lab.pbcodec.uintOfSint _ _ Hul
   all_goals wp_if_destruct
   all_goals
     first
       | obtain ⟨M, hM⟩ := w64_name_lt Hif
       | obtain ⟨M, hM⟩ := w64_name_nlt Hif
-    have key : putReqSize rc < 2 ^ 63 → sint.Z M = putReqSize rc := by
-      intro hsz
-      subst hM hrc
-      try clear Hif
-      have h00 : sint.Z (W64 0) = 0 := rfl
-      have hkz : k = [] ↔ sint.Z ks.len = 0 := by
-        constructor
-        · intro h; subst h; simp at Hkl; word
-        · intro h; apply List.eq_nil_of_length_eq_zero; word
-      have hvz : v = [] ↔ sint.Z vs.len = 0 := by
-        constructor
-        · intro h; subst h; simp at Hvl; word
-        · intro h; apply List.eq_nil_of_length_eq_zero; word
-      have hw0 : (W64 0 : w64) = 0 := rfl
-      simp only [putReqSize, EtcdPb.lenSize, hkz, hvz, hw0, Bool.false_eq_true, ite_true, ite_false,
-        ] at hsz ⊢
-      have hb1' : varintSize 1 = 1 := by simp [varintSize, Wire.varintEnc_lt128]
-      try simp only [hb1, hb1'] at hsz ⊢
-      try simp only [hw0] at *
-      first
-        | (by_cases hx : x = 0 <;> simp only [hx, ite_true, ite_false] at hsz ⊢)
-        | skip
-      all_goals (try (exfalso; contradiction))
-      all_goals by_cases hk : sint.Z ks.len = 0 <;> by_cases hv : sint.Z vs.len = 0 <;>
-      simp only [hk, hv, ite_true, ite_false] at hsz ⊢ <;> (try (exfalso; omega)) <;>
-      ( try rw [hkl]
-        try rw [hvl]
-        rw [models_lab.pbcodec.w64OfNat us.len u.length hul]
-        try rw [models_lab.pbcodec.w64OfNat ks.len k.length hkl]
-        try rw [models_lab.pbcodec.w64OfNat vs.len v.length hvl]
-        try generalize varintSize k.length = A at hsz ⊢
-        try generalize varintSize v.length = B at hsz ⊢
-        try generalize varintSize (uint.nat x) = C at hsz ⊢
-        try rw [show (0 : w64) = W64 0 from rfl]
-        simp only [W64, ← BitVec.ofInt_add]
-        rw [← W64, models_lab.pbcodec.sintW64 _ (by omega) (by omega)]
-        omega)
-    subst hrc
+    have key : EtcdPb.putReqSize c < 2 ^ 63 → sint.Z M = EtcdPb.putReqSize c := by
+      rw [hM]
+      exact pbSz_end _ _ c.uf _ us.len hul (by simp only [EtcdPb.putReqSize, EtcdPb.varSize]; omega) Hn6
     rw [← hM] at Hif ⊢
     wp_apply (wp_StoreInt32 _ _)
     iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ from Std.LawfulSet.empty_subset)

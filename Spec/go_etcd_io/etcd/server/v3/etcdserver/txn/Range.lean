@@ -5,6 +5,7 @@ Lean-first; see `InvRange.lean`, `RangeModel.lean`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ReplyRt
 
 @[expose] public section
 
@@ -37,7 +38,8 @@ nil or a zap logger (`EnsureTrace`'s; the sort's `lg.Panic` is unreachable at a 
 premise fixes 6, for `lg ≠ null`).
 
 (Strict M1, 2026-11-05: restated over mvcc's API as `notes/mvcc-api-clients/TxnSpecs.lean`
-drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`.) -/
+drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`. #81 R-W D5', 2026-12-05, ledger of that date: and the
+reply's runtime cells if it answered, `txn.rangeRtIf`.) -/
 abbrev txn.Range.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (nd : Bool) (lg : Loc)
     (kv : GoInterface) (γ : MvccName) (r : Loc) (o : OpFull) (withTotal : Bool) (ot : Option Loc)
@@ -55,7 +57,7 @@ abbrev txn.Range.spec : Prop :=
       ⌜∀ t0, ot = some t0 → te = false → trace = t0⌝ ∗
       ∃ σ : MvccState, Q σ ∗ ⌜txn.Reach σ⌝ ∗
         txn.rangeResult resp err σ.log (W64 (σ.rev : Int)) σ.crev o withTotal ∗
-        txn.rangeHdr resp err ∗
+        txn.rangeHdr resp err ∗ txn.rangeRtIf resp err ∗
         ⌜nd = true → err = GoInterface.nil ∨ sint.Z (W64 (σ.rev : Int)) < sint.Z o.base.rev ∨
           sint.Z (mvcc.rangeRev (W64 (σ.rev : Int)) o.base.rev) < σ.crev⌝ }}
 

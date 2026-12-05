@@ -215,8 +215,8 @@ theorem pbQpDrBatchC_ownedOk
     pbQpDrBatchO_ownCFresh, pbQpDrBatchO_anyC, pbEncC_pbQpDrBatchC]
   try dsimp only [pbQpDrBatchO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : QpDrBatchC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : QpDrBatchC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val raxos.replica.src.DecideResponse_ClientBatch) : IProp GF) ⊢ qpDrBatchAny l

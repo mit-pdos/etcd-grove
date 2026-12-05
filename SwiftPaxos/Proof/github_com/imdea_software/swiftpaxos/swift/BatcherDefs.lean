@@ -172,10 +172,6 @@ instance swift.optNL_persistent (γc γm : GName) (me b0 : w32) (aps : List (swi
   unfold swift.optNL; infer_instance
 
 omit [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [swift.Assumptions] [replica.Assumptions] in
-theorem swift.optNL_nil (γc γm : GName) (me b0 : w32) : ⊢ swift.optNL γc γm me b0 [] := by
-  iunfold swift.optNL; ileft; ipureintro; intro p hp; simp at hp
-
-omit [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [swift.Assumptions] [replica.Assumptions] in
 /-- Appending a fast-shaped entry. -/
 theorem swift.optNL_snoc (γc γm : GName) (me b0 : w32) (aps : List (swift.Ack × sp.Ack))
     (q : swift.Ack × sp.Ack) (h : q.2.dep ≠ [q.2.id]) :

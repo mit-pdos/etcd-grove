@@ -282,7 +282,7 @@ theorem rafthttp.Transport.Handler_full
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
         trState γn t c }}
       (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Handler")) (Val #()))
-    {{ (h : GoInterface), RET #h;
+    {{ (h : GoInterface), RET #h; ⌜http.handlerRegOk h⌝ ∗
         http.handlerOk (raftHttpNet (netRh γn)) a iprop(c.R ∗ transportTok γn t c) h }} := by
   wp_start_folded as #Hst
   tr_state Hst
@@ -290,11 +290,13 @@ theorem rafthttp.Transport.Handler_full
     (netRh γn) t c.lid c.γd c.R c.γs c.γr c.L Hcov $$ Hpkg Hfix Hstp Hgd
   ihave #HARR := trAddRemoteReq_of hARR (netRh γn) t c.lid $$ Hpkg HAR
   wp_apply (rafthttp.Transport.Handler_core hNPH hNSH hNSnH hNewHandler hGet hPServe hSServe hSnServe hmux
-      (netRh γn) t c.lid c.γd c.R c.γs c.γr a sst ssd Rm Hown) $$ [] as %h Hh
+      (netRh γn) t c.lid c.γd c.R c.γs c.γr a sst ssd Rm Hown) $$ [] as %h ⟨%Hreg, Hh⟩
   · iframe #
     rw [show (netRh γn).γn = γn from rfl]
     iexact Hdir
   iapply HΦ
+  isplitr
+  · ipureintro; exact Hreg
   iunfold transportTok
   iexact Hh
 

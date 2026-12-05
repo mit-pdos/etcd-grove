@@ -280,7 +280,7 @@ theorem stepCert_of_watch (V : WEnv GF) (L : mvcc.Log) (rg : mvcc.WatchRange) (p
     (hAne : mvcc.watchEvents L rg b (b + 1) ≠ []) :
     □ V.W.histLb L ∗ srvWLaws V.W ∗
       □ (∀ (k : Nat) (ev : mvcc.EvM) (kv : Loc), ⌜(mvcc.watchEvents L rg b (b + 1))[k]? = some ev⌝ →
-        ⌜kvs[k]? = some kv⌝ → mvcc.kvPtrFixed kv ev.kv) ∗ □ V.WL L ∗ watchLaws V ⊢
+        ⌜kvs[k]? = some kv⌝ → v3rpc.watchKvRd kv ev.kv) ∗ □ V.WL L ∗ watchLaws V ⊢
       etcdStepCertBody (EM := V.WM) pfx (W64 (p : Int))
         (List.zipWith evModelOf (mvcc.watchEvents L rg b (b + 1)) kvs) := by
   iintro ⟨#HL, #Hsm, #Hkv, #HWL, #Hlaws⟩
@@ -341,7 +341,7 @@ theorem stepCert_of_watch (V : WEnv GF) (L : mvcc.Log) (rg : mvcc.WatchRange) (p
         simp only [Option.map_some, Option.some.injEq] at he hc
         subst he; subst hc
         ihave #Hk := Hkv $$ %i %ev %kv %hai %hki
-        ihave ⟨#Hv, -⟩ := kvPtrFixed_facts kv ev.kv $$ Hk
+        ihave ⟨#Hv, -⟩ := watchKvRd_facts kv ev.kv $$ Hk
         simp only [evModelOf, v3rpc.evmToEtcd]
         iexact Hv
   isplitr
@@ -365,7 +365,7 @@ theorem watchChain_of_watch (V : WEnv GF) (L : mvcc.Log) (rg : mvcc.WatchRange) 
       kvs.length = (mvcc.watchEvents L rg b d).length →
       □ V.W.histLb L ∗ srvWLaws V.W ∗
         □ (∀ (k : Nat) (ev : mvcc.EvM) (kv : Loc), ⌜(mvcc.watchEvents L rg b d)[k]? = some ev⌝ →
-          ⌜kvs[k]? = some kv⌝ → mvcc.kvPtrFixed kv ev.kv) ∗ □ V.WL L ∗ watchLaws V ⊢
+          ⌜kvs[k]? = some kv⌝ → v3rpc.watchKvRd kv ev.kv) ∗ □ V.WL L ∗ watchLaws V ⊢
       watchChain (EM := V.WM) pfx (W64 (p : Int))
         (splitBatches (List.zipWith evModelOf (mvcc.watchEvents L rg b d) kvs))
   | 0, p, b, kvs, hn, _, _, _ => by
@@ -572,7 +572,7 @@ theorem cmpl_events (V : WEnv GF) (γs : StreamNames) (rr : w64) (Dm : List v3rp
     (run : v3rpc.WRun GF) (hrW : run.W = V.W) :
     cur2Ok V γs rr Dm X rg lo c2 ∗ □ V.W.histLb L2 ∗ srvWLaws V.W ∗
       □ (∀ (k : Nat) (ev : mvcc.EvM) (kv : Loc), ⌜evs[k]? = some ev⌝ → ⌜kvs[k]? = some kv⌝ →
-        mvcc.kvPtrFixed kv ev.kv) ∗ v3rpc.pkIs run.γpk X o.base.prevKV ∗
+        v3rpc.watchKvRd kv ev.kv) ∗ v3rpc.pkIs run.γpk X o.base.prevKV ∗
       □ (∀ (k : Nat) (ev0 : mvcc.EvM) (e : EvModel), ⌜evs[k]? = some ev0⌝ → ⌜r.events[k]? = some e⌝ →
         pkSent run X ev0 e.prevKv) ⊢
       ∃ c2' : w64, rawRespOk V.W o c2 c2' v r ∗

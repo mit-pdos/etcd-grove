@@ -1609,8 +1609,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
     -- the committed entry's shape (the KV invariant's, `kv_log_plain_on`)
     imod kv_log_plain_on γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hpc0
     -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvsOn`'s `lm = E.lm`)
-    have Hpe : plainEntryOn E.lm m := by
-      obtain ⟨-, hlmE, -⟩ := Hrows; rw [← hlmE]; exact Hpc0.1 m HmA
+    have Hpe : plainEntryOn false E.lm m := by
+      obtain ⟨hcmE, hlmE, -⟩ := Hrows; have h := Hpc0.1 m HmA; rw [hcmE, hlmE] at h; exact h
     have Hch : x.chain = apply.alarmChain true false false := Hxch.trans Hpc0.2.2
     imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait x sa $$ Hkvi HKV with
       ⟨HKV, #Hcx, -, -, %Hwf⟩
@@ -1687,7 +1687,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       · iframe Hwt Hrt; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
       ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
       · iunfold apply.applyTok; iexact Hmr
-      rcases Hpe Htyp hdata rq hdec with hpl0 | ⟨hadm, hns⟩
+      rcases plainEntryOn_false Hpe Htyp hdata rq hdec with hpl0 | ⟨hadm, hns⟩
       · -- a plain request, a grant or a revocation: `apply.Apply`, nothing written
         obtain ⟨hpl, hnadm⟩ := plainOrCmpG_of_entryOn E.lm rq hpl0
         have hrq' : apply.rqOk E.lm x.log rq := hrq.resolve_right hnadm
@@ -1844,7 +1844,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
   -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvsOn`'s `lm = E.lm`)
   have hlmE : γr.kv.lm = E.lm := Hrows'.2.1
   have hpreE : γr.raft.pre = [] := Hrows'.2.2
-  have Hpe : plainEntryOn E.lm m := by rw [← hlmE]; exact Hpe
+  have Hpe : plainEntryOn false E.lm m := by rw [← hlmE]; exact Hpe
   imod (kvInvOn_keysA γr (A ++ [m])) $$ HkI' HrI' HAm with %HkeysA
   icases kvAppliedLOn_nx _ _ _ _ HkeysA $$ Hka with ⟨Hka, #Hkc⟩
   have hiA : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1 := by omega
@@ -2013,7 +2013,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       icases Hai with ⟨-, -, #Hev⟩
       hook_pre
       ihave ⟨%f, %Hfb, HRS, HLt, #HGI, #HRq, HEv⟩ := srvRestM_open true E γr A $$ HRS
-      rcases Hpe Htyp hdata rq hdec with ((hpL | hgr | hgr) | ⟨hadm, hns⟩)
+      rcases plainEntryOn_false Hpe Htyp hdata rq hdec with ((hpL | hgr | hgr) | ⟨hadm, hns⟩)
       rotate_left
       · -- (auth-lease S3a §6) a grant: `apply.Apply` (the auth layer passes a grant through), the
         -- log kept, the table the model's step (`kvEntryOn_grant`)

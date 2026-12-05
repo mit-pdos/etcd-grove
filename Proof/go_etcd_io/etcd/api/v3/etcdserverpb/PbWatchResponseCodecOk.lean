@@ -228,8 +228,8 @@ theorem pbWatchRespC_ownedOk
     pbWatchRespO_ownCFresh, pbWatchRespO_anyC, pbEncC_pbWatchRespC]
   try dsimp only [pbWatchRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : WatchRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : WatchRespC) E; exact watchRespDecC_own l c E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.WatchResponse) : IProp GF) ⊢ watchRespAny l

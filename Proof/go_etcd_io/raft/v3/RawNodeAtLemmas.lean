@@ -197,7 +197,7 @@ the protocol reading, the in-progress boundary and the scope. -/
 theorem ownRawNodeAt_intro (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState)
     (qs : List Msg) (ip : Nat) (sc : Option RnMode)
     (s : NState) (c : CfgM) (fp : List EntryM) {ds : DecMap} (rnv : RawNode) (sv : SoftState)
-    (hprev : HardStateM) (steps : List Loc)
+    (hprev : HardStateM) (steps : List Loc) {gc : CCState}
     (Hwf : NStateWf s) (Hin : rs.mode = .static → id ∈ γ.reCfg)
     (Hasync : rnv.asyncStorageWrites' = scAsync sc)
     (Hdlen : rs.delivered.length = (uint.Z s.logst.applying).toNat)
@@ -209,10 +209,11 @@ theorem ownRawNodeAt_intro (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
     (Hrs_unst : rs.unst = s.gh.unst) (Hrs_clb : uint.Z rs.clb ≤ uint.Z s.logst.committed)
     (Hrnfl : RNFl rs s) (Hloan : LoanOk rs s) (Hsdt : SdtTie rs s)
     (Hrole : rs.role = sv.RaftState') (Hphs : PhsOk rs s)
-    (Hps : toRState rs fp s = r) (Hip : uint.nat s.logst.inprogress = ip + 1)
-    (Hgtr : s.gh.tr = γ.reTrace := by tr_keep) (Hglq : s.gh.lq = [] := by tr_keep) :
+    (Hps : toRState rs fp s gc = r) (Hip : uint.nat s.logst.inprogress = ip + 1)
+    (Hgtr : s.gh.tr = γ.reTrace := by tr_keep) (Hglq : s.gh.lq = [] := by tr_keep)
+    (Hcftie : RNTie γ rs gc c s := by cftie_tac) :
     ⊢ rawNodeOwn rn rnv -∗ ownRaftPhysCV c c.voters rnv.raft' id s -∗
-      ownStepGhost (GF := GF) γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) c id s -∗
+      ownStepGhost (GF := GF) γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) c id s -∗
       sdrOk rnv.raft' rs.mode -∗
       rnv.prevSoftSt' ↦□ sv -∗ prevHS γ rnv.prevHardSt' hprev rs.phs -∗ rnv.stepsOnAdvance' ↦* steps -∗
       ownSliceCap Loc rnv.stepsOnAdvance' (DFrac.own 1) -∗
@@ -232,13 +233,13 @@ theorem ownRawNodeAt_intro (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
   iintro Hrn Hphys Hghost #Hsdrf #Hsoft #Hhard Hsteps Hcap Hpend #Hdeliv #Hstrecs #Hloanc #Hsloc #Hhist
     Hledger #Hdur Hrntr Hsc Hdd
   unfold ownRawNodeAt
-  iexists s, c, fp, ds, rnv, sv, hprev, steps
+  iexists s, c, fp, ds, rnv, sv, hprev, steps, gc
   simp only [named]
   iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger
     Hdur Hrntr Hsc Hdd
   ipureintro
   exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok, Htrm, Hstor, Hpvoff, Hrs_out,
-    Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hps, Hip⟩
+    Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hcftie, Hps, Hip⟩
 
 /-- (antithesis parity B1) `ownRawNode` does not read the node constant `rs.k`. -/
 theorem ownRawNode_with_k (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (k : NodeK) :
@@ -263,8 +264,8 @@ theorem ownRawNode_at : ownRawNode_at.law (GF := GF) := by
   icases ownRaftPhysC_inprogress_pos cf rnv.raft' id s $$ Hphys with ⟨%Hip1, Hphys⟩
   icases lentPend_pendAt γ id rs.bw rs.slent steps rs.steps $$ Hpend with ⟨%qs, Hpend⟩
   ihave Hsc := rnScopeAt_none (GF := GF) (γ := γ) (id := id) rs s
-  iexists toRState rs fp s, qs, uint.nat s.logst.inprogress - 1
-  iapply ownRawNodeAt_intro γ rn id rs (toRState rs fp s) qs (uint.nat s.logst.inprogress - 1) none s cf fp
+  iexists toRState rs fp s gc, qs, uint.nat s.logst.inprogress - 1
+  iapply ownRawNodeAt_intro γ rn id rs (toRState rs fp s gc) qs (uint.nat s.logst.inprogress - 1) none s cf fp
     rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp Hsnap Hstok
     Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs rfl (by omega) Hgtr Hglq
     $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist

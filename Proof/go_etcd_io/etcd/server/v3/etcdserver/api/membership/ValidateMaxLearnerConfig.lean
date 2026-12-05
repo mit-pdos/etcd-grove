@@ -65,18 +65,20 @@ theorem membership.ValidateMaxLearnerConfig.wp_proof :
     icases (BigSepL.bigSepL_lookup_acc (Φ := fun _ (m : Loc) => membership.ownMember (GF := GF) m)
       Hmv_lookup).1 $$ Hown with ⟨Hm1, Hmcl⟩
     iunfold membership.ownMember at Hm1
-    icases Hm1 with ⟨%mid, Hm1⟩
+    icases Hm1 with ⟨%mid, Hm1, %Hna⟩
     iunfold membership.memberIs at Hm1
     icases Hm1 with ⟨%Hmnn, %pu, %cu, %il, %nm, %pus, %cus, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩
     (try wp_auto)
     ihave Hm1 : membership.ownMember (GF := GF) mv $$ [Hid Hpu Hil Hnm Hcu Hpus Hcus]
     · iunfold membership.ownMember
       iexists mid
-      iunfold membership.memberIs
-      isplitr
-      · ipureintro; exact Hmnn
-      iexists pu, cu, il, nm, pus, cus
-      iframe
+      isplitl
+      · iunfold membership.memberIs
+        isplitr
+        · ipureintro; exact Hmnn
+        iexists pu, cu, il, nm, pus, cus
+        iframe
+      ipureintro; exact Hna
     ihave Hown := Hmcl $$ Hm1
     have hset : ms.set (sint.nat k) mv = ms := by
       obtain ⟨hlt, hget⟩ := List.getElem?_eq_some_iff.1 Hmv_lookup

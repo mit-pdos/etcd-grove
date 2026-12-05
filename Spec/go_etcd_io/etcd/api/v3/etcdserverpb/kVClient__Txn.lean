@@ -5,6 +5,7 @@ KV stub; translated for unit C1, the client meets the server). Lean-first (no Ro
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.client.v3.TxnModelDepth
 
 @[expose] public section
 
@@ -29,7 +30,10 @@ deliver (`attemptPre`): `Invoke` of
 `"/etcdserverpb.KV/Txn"` with `grpc.StaticMethod()` before the options, into a new
 `*TxnResponse`: the call's answer (`txnCallOut`, the run's `Φ`); the request comes back. The
 request has no unknown fields (a struct literal) and its encoding is below `grpcMsgMax` (2026-10-30:
-grpc marshals before it checks a size, `grpcInvokerOk`). -/
+grpc marshals before it checks a size, `grpcInvokerOk`), and the transaction is nested within protobuf-go's
+recursion limit (`txnModelDepth t ≤ pbRecursionLimit`; 2026-12-05, #81's option (1): the restated `TxnRequest`
+model's send carries `marshals`, whose depth part Go's `Marshal` does not check, so the caller proves it; the
+client's plain transactions are nested three levels). -/
 abbrev kVClient.Txn.spec : Prop :=
   ∀ (kc conn : Loc) (addr : List GoString) (Spec : GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse)
     (Φ : TxnRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
@@ -39,7 +43,8 @@ abbrev kVClient.Txn.spec : Prop :=
       isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.KV/Txn" Spec ∗
       metadata.outMD ctx om ∗ reqPre conn go!"/etcdserverpb.KV/Txn" addr vs (attemptPre conn om Spec t Φ) ∗ ctxOk ctx cd ∗ inp ↦ req ∗ txnReqAt req t ∗
       opts ↦*□ vs ∗ callOptsOk vs ∗
-      ⌜req.unknownFields' = slice.nil ∧ (pbTxnRequest (GF := GF)).wireLen (t) < grpcMsgMax⌝) }}
+      ⌜req.unknownFields' = slice.nil ∧ (pbTxnRequest (GF := GF)).wireLen t < grpcMsgMax ∧
+        txnModelDepth t ≤ EtcdPb.pbRecursionLimit⌝) }}
     (App (App (App (Val (kc @!! go.GoType.PointerType etcdserverpb.kVClient.ty @!! go!"Txn"))
       (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.TxnRequest, inp ↦ req') ∗ txnCallOut Φ resp err) }}

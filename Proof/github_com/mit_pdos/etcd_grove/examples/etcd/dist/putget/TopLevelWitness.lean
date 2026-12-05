@@ -20,7 +20,7 @@ client address `10.77.1.1:2379`.
   empty (`fsRoots`, `MemberFiles`); the client machine's the root `/tmp`, empty (`ClientFiles`); no
   listener, no connection, an empty issue record.
 - **Left out** (`etc/premise-witness-baseline.txt`, class `opaque`): the environment premises stated over
-  opaque propositions or values, which no Lean proof can establish: `Haf` (`authRecordsFit`), `Hbuq`
+  opaque propositions or values, which no Lean proof can establish: `Hbuq`
   (`apply.backendUnderQuota`), `Hrf` (`grpcRepliesFit`), `Hdbo` (`storage.diskOk`: the opaque
   `dbOpensOk`, `snap.dirReadOk`, `backend.renameOk`), `Hfips` (`GodebugFips140Off`, over the opaque
   `godebugFips140`) and `HEnv` (`EtcdVerifyOff`, over the opaque `etcdVerifyEnv`; its value predicate
@@ -64,7 +64,7 @@ def pgId : w64 := W64 391467619526221008
 
 /-- The member `NewMember` makes (`bootGo.memberOf`): its id, its peer URL, a voter, its name, no client
 URLs. -/
-def pgMember : apply.MemberM := ⟨pgId, [go!"http://" ++ peerA], false, name, []⟩
+def pgMember : apply.MemberM := ⟨pgId, [go!"http://" ++ peerA], false, name, [], false⟩
 
 /-- Its context, `json.Marshal` of it. -/
 def pgCtx : List w8 := bootGo.memberJSON pgMember
@@ -150,7 +150,7 @@ theorem pgBootCore : BootCore [pgId] [pgCtx] pgBoot := by
     refine ⟨rfl, (GMap.elem_of_list_to_set _ _).2 (List.mem_singleton_self _), ?_, ?_⟩
     · exact bootGo.ccContextOf_memberJSON pgMember pgMember_plain
     · rw [show (⟨W32 0, pgId, pgCtx, W64 0⟩ : ConfChangeM).context = bootGo.memberJSON pgMember from rfl,
-        bootGo.ccMemberOf_memberJSON pgMember pgMember_plain]
+        bootGo.ccMemberOf_memberJSON pgMember pgMember_plain rfl]
       rfl
   · have hm : bootMembers (LogEntry.toEntries pgBoot 0) = [pgMember] := by
       simp only [bootMembers, pgBoot, LogEntry.toEntries, List.mapIdx_cons, List.mapIdx_nil,
@@ -158,7 +158,7 @@ theorem pgBootCore : BootCore [pgId] [pgCtx] pgBoot := by
       rw [show (LogEntry.toEntryM _ _ : EntryM).Data' = ccBootWire pgId pgCtx from rfl, pgDecode]
       simp only [Option.map_some]
       show [membership.ccMemberOf (bootGo.memberJSON pgMember)] = [pgMember]
-      rw [bootGo.ccMemberOf_memberJSON pgMember pgMember_plain]
+      rw [bootGo.ccMemberOf_memberJSON pgMember pgMember_plain rfl]
     rw [bootURLsOk, hm]
     refine ⟨?_, by simp⟩
     intro mm hmm u hu
@@ -293,7 +293,7 @@ theorem tmp_rootForm : RootForm (slashB :: go!"tmp") := rootForm_one _ (by decid
 
 
 theorem putget_safe.premisesSat :
-    premise_sat% putget_safe.spec without [Haf, Hbuq, Hrf, Hdbo, Hfips] := by
+    premise_sat% putget_safe.spec without [Hbuq, Hrf, Hdbo, Hfips] := by
   intros
   refine ⟨peerA, clientA, pgId, [pgCtx], pgBoot, pgBootCore, pgBootGo,
     freshState ((∅ : IdIssueState), fsRoots memberRoots, (default : Net.NetLocal), ((), ())),

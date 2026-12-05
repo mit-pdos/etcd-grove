@@ -293,9 +293,9 @@ theorem apply.newQuotaApplierV3.wp_proof
     iapply HStatus $$ %log %info [Htt Hkv Hres]
     · iframe
     inext
-    iintro %resp %err ⟨Htt, Hkv, Hres, #HeI⟩
+    iintro %resp %err ⟨Htt, Hkv, Hres, #HeI, #Hrn, #Hro⟩
     iapply HΦ'
-    iframe Htt HeI Hkv
+    iframe Htt HeI Hkv Hrn Hro
     iapply apply.chainRes_quota_in c p (.ok bi) info $$ applierV3 Hres
   isplitr
   · -- the cluster's methods: the inner applier's (promoted)

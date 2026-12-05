@@ -49,9 +49,9 @@ theorem Compare.PbModelClone.wp_proof
     iframe «$r0»
     simp only [cmpEmpty]
     isplitr
-    · iapply ownSlice_nil
+    · iapply bytesNilOwn_nil
     isplitr
-    · iapply ownSlice_nil
+    · iapply bytesNilOwn_nil
     isplitr
     · ipureintro; exact ⟨rfl, rfl⟩
     isplitr
@@ -68,7 +68,7 @@ theorem Compare.PbModelClone.wp_proof
   iexists «$r0_ptr»
   isplitr
   · ipureintro; rfl
-  iapply cmpDecSt_own _ c Huf
+  iapply cmpDecSt_dec _ c Huf
   iexact Hst
 
 end proof

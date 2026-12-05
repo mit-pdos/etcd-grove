@@ -397,13 +397,13 @@ theorem zipWith_evModelOf_erase (evs : List mvcc.EvM) (kvs : List Loc) :
 
 /-- **An event's `PrevKv` pointer at the server's level** (persistent; k8s 7f-3a/3c): `prevKvOk`
 with a watched log's state at the revision before (`mvcc.stateAt L (r - 1)`, which the send loop's
-range at `ModRevision - 1` reads), the key-value fixed (`mvcc.kvPtrFixed`, as the event's own). -/
+range at `ModRevision - 1` reads), the key-value fixed (`v3rpc.watchKvRd`, as the event's own). -/
 def prevKvLogOk (o : OpFull) (L : mvcc.Log) (ev : mvcc.EvM) (pk : Loc) : IProp GF :=
   if o.base.prevKV then
     iprop(⌜pk = null⌝ ∨
       ∃ kv : EtcdKv, ⌜¬ v3rpc.evIsCreate ev ∧
           mvcc.findKey ev.kv.key (mvcc.stateAt L (sint.nat ev.kv.modRev - 1)) = some kv⌝ ∗
-        mvcc.kvPtrFixed pk kv)
+        v3rpc.watchKvRd pk kv)
   else iprop(⌜pk = null⌝)
 
 instance prevKvLogOk_persistent (o : OpFull) (L : mvcc.Log) (ev : mvcc.EvM) (pk : Loc) :
@@ -414,7 +414,7 @@ instance prevKvLogOk_persistent (o : OpFull) (L : mvcc.Log) (ev : mvcc.EvM) (pk 
 file header): as `watchStateRespOk`, but the events and the progress notification's revision are
 a watched log's of the server's watch facts `W` (strict M1: a certified lower bound of its
 notified log, `□ W.histLb`; until M1 mvcc's `evLog`, sealed and certified), the events'
-key-values fixed (`mvcc.kvPtrFixed`, the API's `evIs`'s); (k8s 7f-3c, the Draft's `rawRespOkP`)
+key-values fixed (`v3rpc.watchKvRd`, the API's `evIs`'s); (k8s 7f-3c, the Draft's `rawRespOkP`)
 the events the log's up to their `PrevKv` pointers, each pointer `prevKvLogOk` of its event. -/
 def rawRespOk (W : v3rpc.SrvW GF) (o : OpFull) (c c' : w64)
     (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel) : IProp GF :=
@@ -432,7 +432,7 @@ def rawRespOk (W : v3rpc.SrvW GF) (o : OpFull) (c c' : w64)
             List.zipWith evModelOf (rangeLogEvents L o (sint.nat c + 1) (sint.nat c' + 1)) kvs⌝ ∗
         □ (∀ (k : Nat) (ev : mvcc.EvM) (kv : Loc),
           ⌜(rangeLogEvents L o (sint.nat c + 1) (sint.nat c' + 1))[k]? = some ev⌝ →
-          ⌜kvs[k]? = some kv⌝ → mvcc.kvPtrFixed kv ev.kv) ∗
+          ⌜kvs[k]? = some kv⌝ → v3rpc.watchKvRd kv ev.kv) ∗
         □ (∀ (k : Nat) (ev : mvcc.EvM) (e : EvModel),
           ⌜(rangeLogEvents L o (sint.nat c + 1) (sint.nat c' + 1))[k]? = some ev⌝ →
           ⌜r.events[k]? = some e⌝ → prevKvLogOk o L ev e.prevKv)))

@@ -23,6 +23,7 @@ public import Perennial.Spec.context.Background
 public import Perennial.Proof.strings.JoinBounded
 public import Proof.context.LibKeysChain
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -184,7 +185,7 @@ theorem «meta».wp_proof (wp_below : below.spec (GF := GF) (hG := hG))
         · ipureintro; exact hJlen
         ipureintro; rfl
       isplitl [Hinp]
-      · simp only [pbStringValueT, pbStringValue]
+      · iapply pbStringValueT_send_intro
         iexact Hinp
       isplitl []
       · iapply (ownSlice_nil (V := GoInterface) DFrac.discard)
@@ -201,8 +202,7 @@ theorem «meta».wp_proof (wp_below : below.spec (GF := GF) (hG := hG))
       have hr := Hresp rfl
       subst hr
       subst Hm'
-      simp only [pbStringValueRT, pbStringValueR]
-      icases Hrecv with ⟨%Hnn, -, #Hval⟩
+      icases pbStringValueRT_recv_view _ _ $$ Hrecv with ⟨%Hnn, -, #Hval⟩
       try wp_auto
       wp_apply (strings.Join_bounded_of wp_Join s vals (DFrac.own 1) go!"," 16 hB
         (by unfold strings.joinMax; omega)) $$ [Hsl] as Hsl

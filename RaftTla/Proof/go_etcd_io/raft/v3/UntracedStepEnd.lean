@@ -98,6 +98,8 @@ abbrev raft.tickElection.untracedEndTriple : Prop :=
   NStateWf s →
   uint.Z s.logst.fl ≤ uint.Z s.logst.applied →
   md.Guard s →
+  -- (2026-12-04, raft boot-pending route (A)) the configuration tie
+  md.Tie c s →
   s.gh.tr = none →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
@@ -115,13 +117,13 @@ abbrev raft.tickElection.untracedEndTriple : Prop :=
 at `untracedR`, its closing resource its end state (`stepBundle_end`). -/
 theorem raft.tickElection.untracedEnd (h : raft.tickElection.spec (GF := GF) (hG := hG)) :
     raft.tickElection.untracedEndTriple (GF := GF) (hG := hG) := by
-  intro c md γ r id s Hterm Htc Hwf Hfla Hpc htr
+  intro c md γ r id s Hterm Htc Hwf Hfla Hpc Htie htr
   iintro %Φ ⟨#Hinit, Hphys, Hghost⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
   ihave ⟨Hgates, Hclose⟩ := stepBundle_end (GF := GF) γ md c r id s (tickMsg MsgHup id) [] none [] [] tl
     (StepEndOut c id (tickMsg MsgHup id) [] [] s) (fun _ h => h) htr Htlok $$ Htl
   iapply h c md γ r id s (untracedR γ md c id s)
-    (fun s' => iprop(⌜StepEndOut c id (tickMsg MsgHup id) [] [] s s'⌝)) Hterm Htc Hwf Hfla Hpc
+    (fun s' => iprop(⌜StepEndOut c id (tickMsg MsgHup id) [] [] s s'⌝)) Hterm Htc Hwf Hfla Hpc Htie
     $$ [Hphys Hghost Hgates Hclose]
   · iframe Hinit Hphys Hghost Hgates Hclose
     iempintro
@@ -139,6 +141,8 @@ abbrev raft.tickHeartbeat.untracedEndTriple : Prop :=
   ∀ (c : CfgM) (md : GMode) (γ : RaftNames) (r : Loc) (id : w64) (s : NState),
   NStateWf s →
   md.Guard s →
+  -- (2026-12-04, raft boot-pending route (A)) the configuration tie
+  md.Tie c s →
   s.gh.tr = none →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
@@ -157,13 +161,13 @@ its state, its closing resource its end state (`stepBundle_end`): the quorum che
 (`TickCqEnd`) and the heartbeat's, from the state the first part left. -/
 theorem raft.tickHeartbeat.untracedEnd (h : raft.tickHeartbeat.spec (GF := GF) (hG := hG)) :
     raft.tickHeartbeat.untracedEndTriple (GF := GF) (hG := hG) := by
-  intro c md γ r id s Hwf Hpc htr
+  intro c md γ r id s Hwf Hpc Htie htr
   iintro %Φ ⟨#Hinit, Hphys, Hghost⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
   iapply h c md γ r id s (untracedR γ md c id s) (fun s1 => iprop(⌜TickCqEnd c id s s1⌝))
     (fun s' => iprop(⌜∃ s1 s2, TickCqEnd c id s s1 ∧ s2.gh = s.gh ∧ s2.role = .leader ∧
       (s2 = s1 ∨ s2 = { s1 with lt := W64 0 }) ∧ StepEndOut c id (tickMsg MsgBeat id) [] [] s2 s'⌝))
-    Hwf Hpc $$ [Hphys Hghost]
+    Hwf Hpc Htie $$ [Hphys Hghost]
   · iframe Hinit Hphys Hghost
     isplitr
     · iempintro

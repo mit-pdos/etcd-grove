@@ -26,7 +26,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 /-- `newTxnResp(rt, txnPath)`, the path `txnPath` of `rt` at a state `s0` (and anything after
 it): the response skeleton of the branch the path's first verdict chooses (`txnSkel`: each
-operation's wrapper, nested transactions recursively by their verdicts), and the number of
+operation's wrapper, nested transactions recursively by their verdicts; every level's hidden
+cells in protobuf's invariant and a nested header's ids read-only, #81 R-W D6'), and the number of
 nested transactions. -/
 abbrev txn.newTxnResp.spec : Prop :=
   ∀ (rt : Loc) (t : TxnModel) (s0 : List EtcdKv) (pl : GoSlice) (rest : List Bool),

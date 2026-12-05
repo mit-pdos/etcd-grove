@@ -120,11 +120,12 @@ instance mvccfullGF_gooseGpreS : GooseGpreS mvccfullGF where
 
 /-! ## The closed theorem -/
 
-/-- The IDs the program's packages register (auth's, the lessor's, the backend's and mvcc's metric
+/-- The IDs the program's packages register (auth's, membership's (since msm-noax: schema imports it), the lessor's, the backend's and mvcc's metric
 names' label-free descriptor IDs, in `regQs`' order; computed with cespare/xxhash v2.3.0, and checked by
 the kernel in `mvccfull_regQsOk`). -/
 def mvccfullRegKeys : List w64 :=
-  [0x12ecdedc778f3f77, 0x79b607416929bc6b, 0xb617c6d2d636f8d3, 0x8cdefdfd7fbe0f89,
+  [0x12ecdedc778f3f77, 0x6ac118629bed5903, 0x4aa04489ac2b734b, 0x4ab58b8498228b63,
+   0x79b607416929bc6b, 0xb617c6d2d636f8d3, 0x8cdefdfd7fbe0f89,
    0x4d5dbff2abdff296, 0x7d293418f489e89, 0x1cf0310f1f3cbc4d, 0xaf13cf18762e0410,
    0xab20cb33e635a4d3, 0x4ea7aecf35604fe8, 0xdfccb0d5dbf98fee, 0x1329a594e50076ed,
    0xe21d9196734675f, 0x4f14727af435217b, 0x93f9374046090575, 0x1f18f72ac56b959b,

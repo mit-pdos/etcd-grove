@@ -195,8 +195,8 @@ theorem pbQpEmptyC_ownedOk
     pbQpEmptyO_ownCFresh, pbQpEmptyO_anyC, pbEncC_pbQpEmptyC]
   dsimp only [pbQpEmptyO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : QpEmptyC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : QpEmptyC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val raxos.replica.src.Empty) : IProp GF) ⊢ qpEmptyAny l

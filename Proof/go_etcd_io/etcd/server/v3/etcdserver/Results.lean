@@ -56,6 +56,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthBound
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Authenticate
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Results
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLendLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthSteps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthFuel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AdminChain
@@ -1146,7 +1147,7 @@ into `Meta`), by Löb induction. For backend parameters whose hook's own keys ar
 index's (`ciKeys`) and that let the hook save the `confState` (`hooksParams`: `Meta` a hook's
 bucket, its `confState` key not a hook's own key, `hookMax ≥ 3`). Its trust base adds
 `schema.MustUnsafeSaveConfStateToBackend` (its `json.Marshal`) to the consistent index's. -/
-theorem backend_server_hooks (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames)
+theorem backend_server_hooks [HasExt reflectExt] (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames)
     (P : backend.BParams) (W : IProp GF) (b bh lgh : Loc) (hP : ciKeys P)
     (hH : storage.hooksParams P) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
@@ -1889,6 +1890,7 @@ theorem apply_dispatch_kv_latest :
   EtcdGrove.apply.uberApplier.dispatch.wp_kvL Perennial.EtcdGrove.apply.errors.wp_Is
     Perennial.EtcdGrove.txn.wp_ApplySecObserve Perennial.EtcdGrove.apply.txn.wp_WarnOfExpensiveRequest
     Perennial.EtcdGrove.apply.txn.wp_WarnOfFailedRequest
+    EtcdGrove.apply.warnLend_law_holds
 
 /-- **The uber-applier's `Apply` on a KV request with no alarm set, the verdict at the latest state
 for the request's principal** (the auth plan's E2y, `apply/ApplyKVL.lean`). -/
@@ -1972,6 +1974,7 @@ theorem apply_dispatch_admin :
   EtcdGrove.apply.uberApplier.dispatch.wp_admin Perennial.EtcdGrove.apply.errors.wp_Is
     Perennial.EtcdGrove.txn.wp_ApplySecObserve Perennial.EtcdGrove.apply.txn.wp_WarnOfExpensiveRequest
     Perennial.EtcdGrove.apply.txn.wp_WarnOfFailedRequest
+    EtcdGrove.apply.warnLend_law_holds
 
 /-- **The uber-applier's `Apply` on an admitted admin request with no alarm set, the admin check at
 the latest state** (the auth plan's E3c, `apply/ApplyAdminL.lean`). -/

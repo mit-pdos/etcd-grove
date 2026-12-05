@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteRequest__P
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteRequest__PbModelReset
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserDeleteRequestMarshalFailOk
 
 @[expose] public section
 
@@ -78,11 +79,22 @@ theorem pbAuthUserDeleteReqC_ownedOk_linked : PbOwnedOk (pbAuthUserDeleteReqC (G
     AuthUserDeleteRequest.PbModelIsInit.wp_proof AuthUserDeleteRequest.PbModelIsNil.wp_proof AuthUserDeleteRequest.wp_PbModelUnmarshal
     AuthUserDeleteRequest.PbModelReset.wp_proof
 
+theorem AuthUserDeleteRequest.wp_PbModelAppendFail : AuthUserDeleteRequest.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  AuthUserDeleteRequest.PbModelAppend.wp_proofFail models_lab.pbcodec.AppendTag.wp
+    models_lab.pbcodec.AppendString.wp models_lab.pbcodec.ValidString.wp
+
+/-- **`etcdserverpb.AuthUserDeleteRequest`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`), over its methods' linked proofs. -/
+theorem pbAuthUserDeleteReqC_marshalFailOk_linked : PbMarshalFailOk (pbAuthUserDeleteReqC (GF := GF)) pbAuthUserDeleteReqO :=
+  pbAuthUserDeleteReqC_marshalFailOk AuthUserDeleteRequest.wp_PbModelSize AuthUserDeleteRequest.wp_PbModelAppendFail
+    AuthUserDeleteRequest.PbModelIsInit.wp_proof
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthUserDeleteReqC_codecOk_linked
 #print axioms pbAuthUserDeleteReqC_ownedOk_linked
+#print axioms pbAuthUserDeleteReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

@@ -20,6 +20,7 @@ public import Perennial.Spec.context.Background
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 public import Proof.context.LibKeysChain
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -130,14 +131,15 @@ theorem clientStream.wp_proof (wp_randomWord : randomWord.spec (GF := GF) (hG :=
           isplitl [HSt]
           · iexact HSt
           isplitl [Hl]
-          · iexact Hl
+          · iapply pbStringValueS_send_intro
+            iexact Hl
           isplitr
           · unfold csUp
             ipureintro
             exact ⟨List.length_take_le _ _, by rw [Hk.2.2.1]; word⟩
           ipureintro
           have := List.length_take_le 1 (v.drop (sint.nat k))
-          exact stringValueWireLen_lt (by simp only [stringValueMax]; omega)
+          exact pbStringValueS_wireLen_lt (GF := GF) (by simp only [stringValueMax]; omega)
         iintro !> %err1 ⟨-, -, Hres1⟩
         icases Hres1 with (⟨%He1, HSt⟩ | ⟨#Hce1, -⟩)
         · subst He1
@@ -195,9 +197,8 @@ theorem clientStream.wp_proof (wp_randomWord : randomWord.spec (GF := GF) (hG :=
         subst Heq
         have hmv : m = v := by rw [HmL, hSv]
         subst hmv
-        isimp only [strmMsg, pbStringValueS, stringValueSend, stringValueSendB] at Hm
-        icases Hm with ⟨%sv, Hsv, %Hsvp⟩
-        obtain ⟨hval, -, -⟩ := Hsvp
+        icases pbStringValueS_recv_view _ _ $$ Hm with ⟨%sv, Hsv, -, %Hsvp⟩
+        obtain ⟨hval, -⟩ := Hsvp
         icases typedPointsto_split _ _ _ $$ Hsv with Hsv
         simp only [TypedPointsto.typedPointstoDef]
         icases Hsv with ⟨-, HV, -, -, -⟩

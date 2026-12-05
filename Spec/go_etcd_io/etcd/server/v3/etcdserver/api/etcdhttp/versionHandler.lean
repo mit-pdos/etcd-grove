@@ -3,7 +3,9 @@
 2026-12-04), at `s` the server `sp` (a `*EtcdServer` as an `etcdserver.Server`): a non-nil function
 that handles any request the mux routes to `/version` (`http.handlerFnFor`, for any patterns), on an
 address whose protocol admits the handler's answers (`verProtoOk`), each request borrowing a reader
-slot of `sp.bemu` (`StorageVersion`'s) and giving it back. It reads the cluster's and the storage's
+slot of `sp.bemu` (`StorageVersion`'s) and giving it back; lent under a later (#85 h39, 2026-12-05, ledger: as
+the route axiom `versionHandler.specRaft`, which the peer mux can lend from the gRPC run pool; the call's first step
+strips it). It reads the cluster's and the storage's
 versions (`ClusterVersion()`, `StorageVersion()`; `"not_decided"`, `"unknown"` when nil) and answers
 by `serveVersion`. Lean-first.
 -/
@@ -41,7 +43,7 @@ abbrev etcdhttp.versionHandler.spec : Prop :=
       (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVersion)))
   {{ (f : GoFunc), RET #f;
       ⌜f ≠ func.nil⌝ ∗ □ ∀ pats : List GoString,
-        http.handlerFnFor H a (srvBemuReader sp) pats etcdhttp.verPath f }}
+        http.handlerFnFor H a iprop(▷ srvBemuReader sp) pats etcdhttp.verPath f }}
 
 end spec
 

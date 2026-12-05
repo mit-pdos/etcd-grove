@@ -114,17 +114,6 @@ theorem optAcks_elem {hdr : List w8} {n : Nat} {prev : List sp.Ack} {d : List w8
     (by simpa [List.append_assoc] using hu)
   exact ⟨y, w', hy, hd⟩
 
-theorem optAcks_end {hdr : List w8} {n : Nat} {al : List sp.Ack}
-    (hl8 : hdr.length = 8) (hp : ∀ a ∈ al, a.wf) (hl : al.length = n)
-    (h : sp.nextOk (W8 14) (hdr ++ sp.varintLen n ++ (al.map sp.Ack.enc).flatten)) :
-    n < 2 ^ 62 := by
-  obtain ⟨r, b, al', w, hw, u, hu⟩ := optAcks_of_next h
-  simp only [sp.Msg.body, List.append_assoc] at hu
-  rw [← List.append_assoc (sp.le32 r)] at hu
-  obtain ⟨-, hu⟩ := List.append_inj hu (by rw [hl8]; simp [sp.le32, u32Le_length])
-  obtain ⟨hn, -⟩ := sp.cw.varintLen_peel hu
-  have := hw.1; omega
-
 end swift.tbl
 
 end Perennial.github_com.imdea_software.swiftpaxos

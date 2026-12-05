@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest__PbMod
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -77,11 +78,20 @@ theorem pbCompactReqC_ownedOk_linked : PbOwnedOk (pbCompactReqC (GF := GF)) pbCo
     CompactionRequest.PbModelIsInit.wp_proof CompactionRequest.PbModelIsNil.wp_proof CompactionRequest.wp_PbModelUnmarshal
     CompactionRequest.PbModelReset.wp_proof
 
+/-- **`pbCompactReqC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbCompactReqC_marshalFailOk_linked :
+    PbMarshalFailOk (pbCompactReqC (GF := GF)) pbCompactReqO :=
+  pbMarshalFailOk_of_total _ _ pbCompactReqC_codecOk_linked
+    pbCompactReqC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbCompactReqC_codecOk_linked
 #print axioms pbCompactReqC_ownedOk_linked
+#print axioms pbCompactReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__Range
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
+public import Proof.go_etcd_io.etcd.client.v3.KVIface
 
 @[expose] public section
 
@@ -46,28 +47,25 @@ theorem kVClient.Range.wp_proof
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
-  ihave Hsend : pbRangeRequest (GF := GF) |>.send inp (rangeReqOp req k e) $$ [Hin]
-  · simp only [pbRangeRequest]
-    iexists req, k, e
-    iframe
-    iframe #
-    ipureintro; exact ⟨rfl, Hsz.1⟩
-  ihave Hblank : pbRangeResponse (GF := GF) |>.blank «$r0_ptr» $$ [«$r0»]
-  · simp only [pbRangeResponse]
-    iexact «$r0»
+  imod pbRangeRequest_send_intro (GF := GF) inp req k e Hsz.1 Hsz.2 $$ [Hin] with Hsend
+  · iframe Hin Hk He
+  ihave Hblank := pbRangeResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMdE wp_Invoke conn addr go!"/etcdserverpb.KV/Range" pbRangeRequestT pbRangeResponseT pbRangeRequestT_reg pbRangeResponseT_reg Spec (rangeReqOp req k e) Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbRangeRequestT, pbRangeResponseT] at hI
   rw [show (pbRangeRequest (GF := GF)).ty = etcdserverpb.RangeRequest.ty from rfl,
     show (pbRangeResponse (GF := GF)).ty = etcdserverpb.RangeResponse.ty from rfl] at hI
   ihave Hpre' := reqPre_box conn _ addr ([sm] ++ vs) _ $$ Hpre
-  wp_apply hI $$ [Hlt Hsend Hblank Hpre'] as %err ⟨Hlt, Hin', Hres⟩
+  wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe
-    try (ipureintro; first | exact Hsz.2 | exact Hsz | exact (by decide : wireSlack < grpcMsgMax))
-  icases Hin' with ⟨%req', %k', %e', Hin', -⟩
+    ipureintro; exact Hsz.2
+  iintro %err ⟨Hlt, Hin', Hres⟩
+  ihave Hin' := pbRangeRequest_send_own inp _ $$ Hin'
   icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, #Hcl, Heo⟩)
   · subst Herr
+    imod pbRangeResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm
+    · iframe
     wp_auto
     iapply HΦ
     iframe Hlt
@@ -78,7 +76,6 @@ theorem kVClient.Range.wp_proof
       isplitl []
       · ipureintro; rfl
       iexists m'
-      unfold rangeRespMsgO
       iframe
     · iintro %h; exact absurd rfl h
   · obtain ⟨Hne, Hce⟩ := Herr

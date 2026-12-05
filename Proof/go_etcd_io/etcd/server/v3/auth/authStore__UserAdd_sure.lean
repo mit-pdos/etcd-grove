@@ -310,10 +310,10 @@ theorem auth.authStore.UserAdd.wp_sure
       · ileft; iexact HPost
       isplitl [Hbe HT Hen Hca]
       · iunfold authWR; iframe HT Hen Hca; iexists (GoInterface.ok bi); iframe Hbe Hbeok
-      isplitl [Header]
+      isplitl [Header state sizeCache unknownFields]
       · iunfold respOk; isplitr
         · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩
-        · iright; iexists _; iexact Header
+        · iright; iexists _, _, _; iframe Header state sizeCache unknownFields
       iunfold adminOut
       iright
       iexists st0, (.next (bump (putUserRec st0 urN)))
@@ -406,10 +406,10 @@ theorem auth.authStore.UserAdd.wp_sure
     · ileft; iexact HPost
     isplitl [Hbe HT Hen Hca]
     · iunfold authWR; iframe HT Hen Hca; iexists (GoInterface.ok bi); iframe Hbe Hbeok
-    isplitl [Header]
+    isplitl [Header state sizeCache unknownFields]
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩
-      · iright; iexists _; iexact Header
+      · iright; iexists _, _, _; iframe Header state sizeCache unknownFields
     iunfold adminOut
     iright
     iexists st0, (.next (bump (putUserRec st0 urN)))

@@ -497,7 +497,9 @@ run pool's raw stocks: `NewServer`'s (`srvServeStock`, with the revocation's bui
 run borrows the inner pool `I` at level 2, `srvRevokeBuilt_innerBorrow`, and `raftPool` at level 1)
 and the read loop's share (`srvRunReadStock`), from which the serve step builds the run pool at
 level 3 (`srvRunPool_init`; raw here, r5's D6, so that a member that never serves returns the store's
-tokens to its stop, `memberUp_stop`). (Until stage B3 also `srvServeBuilt`'s 64-stocks and the
+tokens to its stop, `memberUp_stop`). The dist line's `memberUpL`/`memberUpLK`/`memberUpOnL`
+(`dist/MemberLessor.lean`) hold the pool instead, built at `Start` (#85 S3, 2026-12-05): their peer routes borrow
+from it, and they have no stop that gathers the store's tokens. (Until stage B3 also `srvServeBuilt`'s 64-stocks and the
 watch service's 64 reader tokens: the gRPC runs borrow the run pools.) -/
 def memberUp (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode := .none) : IProp GF :=

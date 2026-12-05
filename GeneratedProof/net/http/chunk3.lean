@@ -3,6 +3,8 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import GeneratedProof.net.textproto
+public import GeneratedProof.net.url
+public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.net.http
 
@@ -16,6 +18,175 @@ namespace Perennial
 open Iris Iris.BI
 noncomputable section
 namespace net.http
+
+namespace persistConnWriter
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance persistConnWriter_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.persistConnWriter where
+  typedPointstoDef l v dq := iprop(
+    "pc" ∷ typedPointsto (structFieldRef net.http.persistConnWriter go!"pc" l) v.pc' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance persistConnWriter_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.persistConnWriter net.http.persistConnWriter.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance persistConnWriter_access_load_pc (l : Loc) (v : net.http.persistConnWriter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.persistConnWriter go!"pc" l) v.pc' dq)
+      (typedPointsto (structFieldRef net.http.persistConnWriter go!"pc" l) v.pc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance persistConnWriter_access_store_pc (l : Loc) (v : net.http.persistConnWriter) (pc' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.persistConnWriter go!"pc" l) v.pc' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.persistConnWriter go!"pc" l) pc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pc' := pc' } : net.http.persistConnWriter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end persistConnWriter
+
+namespace connectMethodKey
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance connectMethodKey_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.connectMethodKey where
+  typedPointstoDef l v dq := iprop(
+    "proxy" ∷ typedPointsto (structFieldRef net.http.connectMethodKey go!"proxy" l) v.proxy' dq ∗
+    "scheme" ∷ typedPointsto (structFieldRef net.http.connectMethodKey go!"scheme" l) v.scheme' dq ∗
+    "addr" ∷ typedPointsto (structFieldRef net.http.connectMethodKey go!"addr" l) v.addr' dq ∗
+    "onlyH1" ∷ typedPointsto (structFieldRef net.http.connectMethodKey go!"onlyH1" l) v.onlyH1' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance connectMethodKey_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.connectMethodKey net.http.connectMethodKey.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance connectMethodKey_access_load_proxy (l : Loc) (v : net.http.connectMethodKey) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"proxy" l) v.proxy' dq)
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"proxy" l) v.proxy' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance connectMethodKey_access_store_proxy (l : Loc) (v : net.http.connectMethodKey) (proxy' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"proxy" l) v.proxy' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"proxy" l) proxy' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with proxy' := proxy' } : net.http.connectMethodKey) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance connectMethodKey_access_load_scheme (l : Loc) (v : net.http.connectMethodKey) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"scheme" l) v.scheme' dq)
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"scheme" l) v.scheme' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance connectMethodKey_access_store_scheme (l : Loc) (v : net.http.connectMethodKey) (scheme' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"scheme" l) v.scheme' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"scheme" l) scheme' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with scheme' := scheme' } : net.http.connectMethodKey) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance connectMethodKey_access_load_addr (l : Loc) (v : net.http.connectMethodKey) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"addr" l) v.addr' dq)
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"addr" l) v.addr' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance connectMethodKey_access_store_addr (l : Loc) (v : net.http.connectMethodKey) (addr' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"addr" l) v.addr' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"addr" l) addr' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with addr' := addr' } : net.http.connectMethodKey) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance connectMethodKey_access_load_onlyH1 (l : Loc) (v : net.http.connectMethodKey) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"onlyH1" l) v.onlyH1' dq)
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"onlyH1" l) v.onlyH1' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance connectMethodKey_access_store_onlyH1 (l : Loc) (v : net.http.connectMethodKey) (onlyH1' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"onlyH1" l) v.onlyH1' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.connectMethodKey go!"onlyH1" l) onlyH1' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with onlyH1' := onlyH1' } : net.http.connectMethodKey) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end connectMethodKey
+
+namespace persistConn
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance persistConn_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.persistConn :=
+  sorry -- axiomatized type
+
+noncomputable instance persistConn_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.persistConn net.http.persistConn.underlying :=
+  sorry -- axiomatized type
+
+end def_
+end persistConn
+
+namespace readWriteCloserBody
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance readWriteCloserBody_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.readWriteCloserBody :=
+  sorry -- axiomatized type
+
+noncomputable instance readWriteCloserBody_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.readWriteCloserBody net.http.readWriteCloserBody.underlying :=
+  sorry -- axiomatized type
+
+end def_
+end readWriteCloserBody
 
 namespace nothingWrittenError
 section def_

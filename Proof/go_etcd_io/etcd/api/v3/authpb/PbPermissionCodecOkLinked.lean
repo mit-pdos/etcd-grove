@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.authpb.Permission__PbModelUnmarshal
 public import Proof.go_etcd_io.etcd.api.v3.authpb.Permission__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.authpb.Permission__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.authpb.Permission__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -78,11 +79,20 @@ theorem pbPermC_ownedOk_linked : PbOwnedOk (pbPermC (GF := GF)) pbPermO :=
     Permission.PbModelIsInit.wp_proof Permission.PbModelIsNil.wp_proof Permission.wp_PbModelUnmarshal
     Permission.PbModelReset.wp_proof
 
+/-- **`pbPermC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbPermC_marshalFailOk_linked :
+    PbMarshalFailOk (pbPermC (GF := GF)) pbPermO :=
+  pbMarshalFailOk_of_total _ _ pbPermC_codecOk_linked
+    pbPermC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbPermC_codecOk_linked
 #print axioms pbPermC_ownedOk_linked
+#print axioms pbPermC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

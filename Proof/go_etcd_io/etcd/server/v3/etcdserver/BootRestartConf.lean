@@ -36,9 +36,10 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The restart's conf-state read** (see the file header). -/
 theorem bootRestart.confState_wp (hBCS : buildConfStateFromV3store.spec (GF := GF) (hG := hG))
     (hT : threadBound GF ≤ backend.rdPoolN) (lg : Loc) (d : mvcc.KBReal) (W Pk : backend.BNames → IProp GF)
-    (N : Nat) (D : backend.Data) (hdec : membership.membersDecode (backend.rbData d.P D)) :
+    (N : Nat) (D : backend.Data) (hdec : membership.membersDecode (backend.rbData d.P D))
+    (hm : d.P.has mvcc.membersBI) (hmr : d.P.has mvcc.membersRemovedBI) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜lg ≠ null⌝ ∗ threadTok ∗
-        bootNewPostIn d.γB d.P W Pk (bootLeft N) d.be D }}
+        bootNewPostIn d.γB d.P W Pk (bootLeft N) d.be D ∗ backend.rbNoClaim d.γB d.P membership.memberBkts }}
       (App (App (Val (@! buildConfStateFromV3store)) (Val #lg))
         (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface)))
@@ -48,7 +49,7 @@ theorem bootRestart.confState_wp (hBCS : buildConfStateFromV3store.spec (GF := G
             cs = { (zero_val raftpb.ConfState) with Voters' := cs.Voters', Learners' := cs.Learners' }⌝ ∗
           cs.Voters' ↦* (keys.filter (fun k => !(membership.learnerOfBk (backend.rbData d.P D) k))) ∗
           cs.Learners' ↦* (keys.filter (membership.learnerOfBk (backend.rbData d.P D))) }} := by
-  iintro %Φ ⟨#Hpkg, %Hlg, Htok, Hn⟩ HΦ
+  iintro %Φ ⟨#Hpkg, %Hlg, Htok, Hn, #HnNC⟩ HΦ
   iunfold bootNewPostIn at Hn
   icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl⟩
   icases (backend.rbOwnIn_split_compl d.γB membership.memberBkts (backend.rbData d.P D)).1 $$ HRB
@@ -58,14 +59,14 @@ theorem bootRestart.confState_wp (hBCS : buildConfStateFromV3store.spec (GF := G
   iunfold bootLeft at HK
   icases HK with ⟨Hwb, HO⟩
   icases (backend.bOpen_one_pool d.γB).1 $$ HO with ⟨HOh, HOp, HOs⟩
-  icases backend.bkRPool_intro d.γB d.P d.be $$ [HPool HOp] with ⟨HkP, HO1⟩
+  icases backend.bkRPool_intro d.γB d.P d.be $$ [HPool HOp] with ⟨HkP, HO1, HO2⟩
   · iframe HOp; iexact HPool
-  wp_apply (hBCS lg d (W d.γB) (Pk d.γB) (backend.rbData d.P D) hdec) $$ [Htok HkP HRm]
+  wp_apply (hBCS lg d (W d.γB) (Pk d.γB) (backend.rbData d.P D) hdec hm hmr) $$ [Htok HkP HRm]
     as %cs ⟨HkP, Htok, HRm, Hcs⟩
-  · iframe HkP Htok HRm HB
+  · iframe HkP Htok HRm HB HnNC
     ipureintro; exact Hlg
-  icases backend.bkRPool_shares d.γB d.P d.be $$ [HkP HO1] with ⟨-, HOp⟩
-  · iframe HkP HO1
+  icases backend.bkRPool_shares d.γB d.P d.be $$ [HkP HO1 HO2] with ⟨-, HOp⟩
+  · iframe HkP HO1 HO2
   ihave HO : backend.bOpen d.γB 1 $$ [HOh HOp HOs]
   · iapply (backend.bOpen_one_pool d.γB).2
     iframe HOh HOp HOs
@@ -76,9 +77,13 @@ theorem bootRestart.confState_wp (hBCS : buildConfStateFromV3store.spec (GF := G
     · iapply backend.rbOwnIn_part $$ HRo
   imodintro
   iapply HΦ
-  iframe Htok Hcs
+  iframe Htok
+  isplitr [Hcs]
+  rotate_left
+  · iExactEq Hcs
+    rfl
   iunfold bootNewPool
-  iframe HB HSC HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl
+  iframe HB HSC HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl HnNC
   iunfold bootLeft
   iframe Hwb HO
 

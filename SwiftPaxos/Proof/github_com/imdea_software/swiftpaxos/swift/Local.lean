@@ -122,8 +122,6 @@ def swift.viewOf (st : sp.RState) : swift.LView := (st.ballot, st.cballot, st.no
 def swift.LView.locAt (w : swift.LView) (b : Nat) : List sp.CmdId :=
   ((w.2.2.2.find? (·.1 == b)).map Prod.snd).getD []
 
-theorem swift.viewOf_locAt (st : sp.RState) (b : Nat) : (swift.viewOf st).locAt b = st.locAt b := rfl
-
 /-- No row of `b` in the view: its sequence of `b` is empty (round N3). -/
 theorem swift.LView.locAt_nil_of_rows {w : swift.LView} {b : Nat} (h : ∀ o, (b, o) ∉ w.2.2.2) :
     w.locAt b = [] := by

@@ -45,7 +45,8 @@ abbrev types.URLs.StringSlice.spec : Prop :=
 
 /-- **`us.StringSlice()` of plain URLs** (claim #34, stage 2, 2026-11-25: `computeMemberID`'s and
 `newMember`'s, whose ids and members name the strings): as `spec`, the strings `http://` and each
-URL's host (`url.URL.String`'s of a plain URL, `http.urlRootPlain`). -/
+URL's host (`url.URL.String`'s of a plain URL, `http.urlRootPlain`), and not the nil slice (B3,
+2026-12-04: `make([]string, len(us))`; `newMember`'s member is not `peerNil`). -/
 abbrev types.URLs.StringSlice.specP : Prop :=
   ∀ (p : Loc) (dq : DFrac) (sl : GoSlice) (us : List _root_.Perennial.net.url.URL),
   (∀ u ∈ us, http.urlRootPlain u) →
@@ -54,7 +55,7 @@ abbrev types.URLs.StringSlice.specP : Prop :=
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.types.URLs.ty @!!
       go!"StringSlice")) (Val #()))
   {{ (out : GoSlice), RET #out; p ↦{dq} sl ∗
-      out ↦* us.map (fun u => go!"http://" ++ u.Host') }}
+      out ↦* us.map (fun u => go!"http://" ++ u.Host') ∗ ⌜out ≠ slice.nil⌝ }}
 
 end spec
 

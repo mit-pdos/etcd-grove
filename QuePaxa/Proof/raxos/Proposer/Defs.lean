@@ -6,6 +6,7 @@ module
 
 public import QuePaxa.Proof.raxos.Wire
 public import QuePaxa.Proof.raxos.Proto
+public import QuePaxa.Proof.raxos.replica.src.ConsensusIface
 
 @[expose] public section
 
@@ -101,18 +102,18 @@ for the ESP request's size, plan §8 F7). -/
 def propRep (γ : QNames) (x : ProposerMessage_Proposal) (v : pure.Val) : IProp GF :=
   iprop(∃ (bps : List Loc) (bs : List Batch),
     ⌜sint.Z x.Priority' = v.prio ∧ sint.Z x.ProposerId' = v.pid ∧ sint.Z x.ThreadId' = v.tid⌝ ∗
-    x.Ids' ↦*□ v.ids ∗ x.ClientBatches' ↦*□ bps ∗ repList repPMBatch bps .discard bs ∗
+    x.Ids' ↦*□ v.ids ∗ x.ClientBatches' ↦*□ bps ∗ repListS pmBatchS bps bs ∗
     ([∗list] b ∈ bs, batchReg γ b.id b) ∗ ⌜(∀ b ∈ bs, batchFit b) ∧ bs.length ≤ 50⌝)
 
 /-- Decided slots `ds` in a slice of `*ProposerMessage_DecidedSlot` (persistent). -/
 def dsRep (γ : QNames) (sl : GoSlice) (ds : List DSlot) : IProp GF :=
-  iprop(∃ sps : List Loc, sl ↦*□ sps ∗ repList repPMSlot sps .discard ds ∗
+  iprop(∃ sps : List Loc, sl ↦*□ sps ∗ repListS pmSlotS sps ds ∗
     [∗list] d ∈ ds, decided γ d.index d.ids)
 
-/-- A recorder's proposal at `l` (persistent): shared (its runtime fields in `pbRtN`; the program reads
-its fields and never copies it). -/
+/-- A recorder's proposal at `l` (persistent): its program's fields, read-only (the program reads them
+and never copies it). -/
 def rpRep (l : Loc) (v : pure.Val) : IProp GF :=
-  iprop(∃ x : RecorderResponse_Proposal, ptRRProp l .discard x ∗
+  iprop(∃ x : RecorderResponse_Proposal, fieldsRRProp l .discard x ∗
     ⌜sint.Z x.Priority' = v.prio ∧ sint.Z x.ProposerId' = v.pid ∧ sint.Z x.ThreadId' = v.tid⌝ ∗
     x.Ids' ↦*□ v.ids)
 

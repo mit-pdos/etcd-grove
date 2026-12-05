@@ -1,0 +1,65 @@
+/-
+**The `/members` route at the raft network's protocol** (#85, 2026-12-05; `notes/newpeerhandler-assembly.md`, §5
+item 3): `etcdhttp.peerMembersProtoOk_raft`, the raft member's protocol admits what `peerMembersHandler.ServeHTTP`
+writes (`405` off `GET`, `400` off `/members`, `200` at `GET /members` with a members body, the handler's three
+headers). No trusted text: a proved lemma. Lean-first (no Rocq counterpart).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerHandlerDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.PeerMuxDefs
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode
+
+section lemmas
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **The raft member's protocol admits the members handler's answers**: its `405` (only off `GET`) and `400`
+(only off `/members`) are neither `200`, `403` nor `410`, and are not answers to `GET /members`
+(`raftProto_resp_of'`); its `200` at `GET /members` carries a body `raftProto`'s `/members` clause allows, is not
+to `POST /leases/internal` and not under the stream prefix; its headers carry no `X-Server-Version`. -/
+theorem etcdhttp.peerMembersProtoOk_raft (Rh : RaftHttp GF) :
+    etcdhttp.peerMembersProtoOk (raftProto Rh) := by
+  refine ⟨fun R γk w hm => ?_, fun R γk w hp => ?_, fun R hs hk => ?_,
+    fun R γk w hm hp hb he => ?_⟩
+  · iapply raftProto_resp_of' <;> first | decide | exact fun h => absurd h.1 hm
+  · iapply raftProto_resp_of' <;> first | decide | exact fun h => absurd h.2 hp
+  · show verHdrOk hs
+    left
+    apply hdrGet_absent
+    intro kv hkv heq
+    have h1 := hk kv hkv
+    rw [heq] at h1
+    revert h1; decide
+  · show ⊢ iprop(⌜raftRespOk R (W64 200) w⌝ ∗
+      (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w))
+    iintro
+    isplitr
+    · ipureintro
+      refine ⟨fun _ => by decide, by decide, fun _ => ⟨hb, he⟩, fun h => ?_⟩
+      exfalso
+      have h1 := h.1
+      rw [hm] at h1
+      revert h1; decide
+    · iintro %h
+      exfalso
+      have h2 := h.2
+      rw [hp] at h2
+      revert h2; unfold streamPfx membersPath; decide
+
+end lemmas
+
+end EtcdGrove
+end Perennial

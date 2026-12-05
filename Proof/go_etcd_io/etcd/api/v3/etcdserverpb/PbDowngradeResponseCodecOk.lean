@@ -219,8 +219,8 @@ theorem pbDowngradeRespC_ownedOk
     pbDowngradeRespO_ownCFresh, pbDowngradeRespO_anyC, pbEncC_pbDowngradeRespC]
   try dsimp only [pbDowngradeRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : DowngradeRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : DowngradeRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.DowngradeResponse) : IProp GF) ⊢ downgradeRespAny l

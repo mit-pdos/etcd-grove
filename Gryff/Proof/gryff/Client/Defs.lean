@@ -47,9 +47,6 @@ variable [Perennial.gryff.model.GrN] [GryffCfg]
 /-- Client `c`'s replica's peer-and-client port. -/
 def replicaOf (c : Nat) : GoString := portAddr (c % model.nR)
 
-theorem replicaOf_mem (c : Nat) : replicaOf c ∈ replicaAddrs :=
-  mem_replicaAddrs.2 ⟨c % model.nR, Nat.mod_lt _ model.nR_pos, rfl⟩
-
 end addrs
 
 section preds

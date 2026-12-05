@@ -11,6 +11,7 @@ public import Spec.go_etcd_io.etcd.client.v3.credentials.perRPCCredentialBundle_
 public import Spec.errors.IsStatusErr
 public import Proof.go_etcd_io.etcd.client.v3.InvLessor
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Init
+public import Proof.go_etcd_io.etcd.client.v3.AuthIface
 
 @[expose] public section
 
@@ -144,8 +145,7 @@ theorem Client.getToken.wp_proof
   icases Hres with (⟨%Herr, %t, Hrecv, #Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · -- a token: stored
     subst Herr
-    iunfold pbAuthenticateResponse at Hrecv
-    icases Hrecv with ⟨%Hrn, Htk⟩
+    imod pbAuthenticateResponse_recv_view (GF := GF) resp t $$ Hrecv with ⟨%Hrn, Htk⟩
     ihave #Htk' : iprop(structFieldRef etcdserverpb.AuthenticateResponse go!"Token" resp ↦□
         (show GoString from t))
       $$ [Htk]

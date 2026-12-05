@@ -67,7 +67,7 @@ theorem Compare.PbModelMergeFrom.wp_proof :
   -- `Result`
   all_goals
     wp_join iprop(∃ v1 : etcdserverpb.Compare, "Hl" ∷ l ↦ v1 ∗ "m" ∷ m_ptr ↦ l ∗ "src" ∷ src_ptr ↦ src ∗
-        "HB3" ∷ v1.Key' ↦* c.key ∗ "HB4" ∷ v1.RangeEnd' ↦* c.rangeEnd ∗
+        "HB3" ∷ bytesNilOwn v1.Key' c.key ∗ "HB4" ∷ bytesNilOwn v1.RangeEnd' c.rangeEnd ∗
         "HT" ∷ cmpTUAt v1.TargetUnion' (DFrac.own 1) (DFrac.own 1) c.targetUnion ∗
         "Hu" ∷ v1.unknownFields' ↦* c.uf ∗ "Hucap" ∷ ownSliceCap w8 v1.unknownFields' (DFrac.own 1) ∗
         "%Hv" ∷ ⌜v1.Result' = (if f1 = 0 then c.result else f1) ∧ v1.Target' = c.target⌝)
@@ -137,7 +137,7 @@ theorem Compare.PbModelMergeFrom.wp_proof :
   -- `Target`
   all_goals
     wp_join iprop(∃ v2 : etcdserverpb.Compare, "Hl" ∷ l ↦ v2 ∗ "m" ∷ m_ptr ↦ l ∗ "src" ∷ src_ptr ↦ src ∗
-        "HB3" ∷ v2.Key' ↦* c.key ∗ "HB4" ∷ v2.RangeEnd' ↦* c.rangeEnd ∗
+        "HB3" ∷ bytesNilOwn v2.Key' c.key ∗ "HB4" ∷ bytesNilOwn v2.RangeEnd' c.rangeEnd ∗
         "HT" ∷ cmpTUAt v2.TargetUnion' (DFrac.own 1) (DFrac.own 1) c.targetUnion ∗
         "Hu" ∷ v2.unknownFields' ↦* c.uf ∗ "Hucap" ∷ ownSliceCap w8 v2.unknownFields' (DFrac.own 1) ∗
         "%Hv" ∷ ⌜v2.Result' = (if f1 = 0 then c.result else f1) ∧ v2.Target' = (if f2 = 0 then c.target else f2)⌝)
@@ -207,7 +207,7 @@ theorem Compare.PbModelMergeFrom.wp_proof :
   -- `Key`
   all_goals
     wp_join iprop(∃ v3 : etcdserverpb.Compare, "Hl" ∷ l ↦ v3 ∗ "m" ∷ m_ptr ↦ l ∗ "src" ∷ src_ptr ↦ src ∗
-        "HB3" ∷ v3.Key' ↦* (if f3 = [] then c.key else f3) ∗ "HB4" ∷ v3.RangeEnd' ↦* c.rangeEnd ∗
+        "HB3" ∷ bytesNilOwn v3.Key' (if f3 = [] then c.key else f3) ∗ "HB4" ∷ bytesNilOwn v3.RangeEnd' c.rangeEnd ∗
         "HT" ∷ cmpTUAt v3.TargetUnion' (DFrac.own 1) (DFrac.own 1) c.targetUnion ∗
         "Hu" ∷ v3.unknownFields' ↦* c.uf ∗ "Hucap" ∷ ownSliceCap w8 v3.unknownFields' (DFrac.own 1) ∗
         "%Hv" ∷ ⌜v3.Result' = (if f1 = 0 then c.result else f1) ∧ v3.Target' = (if f2 = 0 then c.target else f2)⌝)
@@ -220,6 +220,7 @@ theorem Compare.PbModelMergeFrom.wp_proof :
            wp_auto
            wp_apply wp_slice_append $$ [$Hsl3 $Hslc3 $HS3] as %d3 ⟨HB3', -, -⟩
            iclear HB3
+           ihave HB3' := bytesNilOwn_of_ne (GF := GF) _ _ (show ([] : List w8) ++ f3 ≠ [] by rw [List.nil_append]; intro h; subst h; simp at HSl3; word) $$ HB3'
            try wp_auto
            first | wp_join_done | skip
            (first
@@ -262,6 +263,7 @@ theorem Compare.PbModelMergeFrom.wp_proof :
            wp_auto
            wp_apply wp_slice_append $$ [$Hsl3 $Hslc3 $HS3] as %d3 ⟨HB3', -, -⟩
            iclear HB3
+           ihave HB3' := bytesNilOwn_of_ne (GF := GF) _ _ (show ([] : List w8) ++ f3 ≠ [] by rw [List.nil_append]; intro h; subst h; simp at HSl3; word) $$ HB3'
            try wp_auto
            first | wp_join_done | skip
            (first
@@ -299,7 +301,7 @@ theorem Compare.PbModelMergeFrom.wp_proof :
   -- `RangeEnd`
   all_goals
     wp_join iprop(∃ v4 : etcdserverpb.Compare, "Hl" ∷ l ↦ v4 ∗ "m" ∷ m_ptr ↦ l ∗ "src" ∷ src_ptr ↦ src ∗
-        "HB3" ∷ v4.Key' ↦* (if f3 = [] then c.key else f3) ∗ "HB4" ∷ v4.RangeEnd' ↦* (if f4 = [] then c.rangeEnd else f4) ∗
+        "HB3" ∷ bytesNilOwn v4.Key' (if f3 = [] then c.key else f3) ∗ "HB4" ∷ bytesNilOwn v4.RangeEnd' (if f4 = [] then c.rangeEnd else f4) ∗
         "HT" ∷ cmpTUAt v4.TargetUnion' (DFrac.own 1) (DFrac.own 1) c.targetUnion ∗
         "Hu" ∷ v4.unknownFields' ↦* c.uf ∗ "Hucap" ∷ ownSliceCap w8 v4.unknownFields' (DFrac.own 1) ∗
         "%Hv" ∷ ⌜v4.Result' = (if f1 = 0 then c.result else f1) ∧ v4.Target' = (if f2 = 0 then c.target else f2)⌝)
@@ -312,6 +314,7 @@ theorem Compare.PbModelMergeFrom.wp_proof :
            wp_auto
            wp_apply wp_slice_append $$ [$Hsl4 $Hslc4 $HS4] as %d4 ⟨HB4', -, -⟩
            iclear HB4
+           ihave HB4' := bytesNilOwn_of_ne (GF := GF) _ _ (show ([] : List w8) ++ f4 ≠ [] by rw [List.nil_append]; intro h; subst h; simp at HSl4; word) $$ HB4'
            try wp_auto
            first | wp_join_done | skip
            (first
@@ -354,6 +357,7 @@ theorem Compare.PbModelMergeFrom.wp_proof :
            wp_auto
            wp_apply wp_slice_append $$ [$Hsl4 $Hslc4 $HS4] as %d4 ⟨HB4', -, -⟩
            iclear HB4
+           ihave HB4' := bytesNilOwn_of_ne (GF := GF) _ _ (show ([] : List w8) ++ f4 ≠ [] by rw [List.nil_append]; intro h; subst h; simp at HSl4; word) $$ HB4'
            try wp_auto
            first | wp_join_done | skip
            (first
@@ -391,7 +395,7 @@ theorem Compare.PbModelMergeFrom.wp_proof :
   -- `TargetUnion`: the type switch on `src`'s member, then on `m`'s
   all_goals
     wp_join iprop(∃ v5 : etcdserverpb.Compare, "Hl" ∷ l ↦ v5 ∗ "m" ∷ m_ptr ↦ l ∗ "src" ∷ src_ptr ↦ src ∗
-        "HB3" ∷ v5.Key' ↦* (if f3 = [] then c.key else f3) ∗ "HB4" ∷ v5.RangeEnd' ↦* (if f4 = [] then c.rangeEnd else f4) ∗
+        "HB3" ∷ bytesNilOwn v5.Key' (if f3 = [] then c.key else f3) ∗ "HB4" ∷ bytesNilOwn v5.RangeEnd' (if f4 = [] then c.rangeEnd else f4) ∗
         "HT" ∷ cmpTUAt v5.TargetUnion' (DFrac.own 1) (DFrac.own 1) (f5.or c.targetUnion) ∗
         "Hu" ∷ v5.unknownFields' ↦* c.uf ∗ "Hucap" ∷ ownSliceCap w8 v5.unknownFields' (DFrac.own 1) ∗
         "%Hv" ∷ ⌜v5.Result' = (if f1 = 0 then c.result else f1) ∧ v5.Target' = (if f2 = 0 then c.target else f2)⌝) at next

@@ -123,7 +123,7 @@ theorem initOf_of_urlsN (d : Deployment) (m : GMember) (U : BootURLs) (h : urlsN
 
 /-- **The member of a deployment member's entry** (`bootGo.memberOf`): its id `memberId`, its one peer URL. -/
 def memberD (d : Deployment) (mm : Member) : apply.MemberM :=
-  ⟨memberId (go!"http://" ++ mm.peer) d.token, [go!"http://" ++ mm.peer], false, mm.name, []⟩
+  ⟨memberId (go!"http://" ++ mm.peer) d.token, [go!"http://" ++ mm.peer], false, mm.name, [], false⟩
 
 theorem foldl_cast (l : List w8) (acc : Nat) :
     l.foldl (fun (acc : Int) b => acc * 256 + ((b.toNat : Nat) : Int)) (acc : Int) =

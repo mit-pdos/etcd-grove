@@ -36,7 +36,7 @@ theorem NewEncoder.wp_proof : NewEncoder.spec (GF := GF) (hG := hG) := by
   iexists _
   iframe
   ipureintro
-  exact ⟨rfl, rfl, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 end proof
 

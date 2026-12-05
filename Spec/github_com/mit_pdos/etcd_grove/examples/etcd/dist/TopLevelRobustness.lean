@@ -38,7 +38,7 @@ passes on random deployments, rejects malformed ones, and the real path runs.
 - *bootstrap's log*, `BootFacts d boot` (pure): `boot` is the node API's bootstrap log of the peers and
   contexts Go computes from the deployment (`distPs d`, `distCtxs d`: `bootGo`'s values at its initial
   cluster and token, Lean functions of the deployment), with `BootCore`'s facts of it;
-- *environment and workload*, `EtcdEnv`: `authRecordsFit`, `backendUnderQuota`, `grpcRepliesFit`,
+- *environment and workload*, `EtcdEnv`: `backendUnderQuota`, `grpcRepliesFit`,
   `diskOk`, `leasePeersOk` (conditional `leasesNoExpiry` is the separate interim premise `Hexp`, #89); its `peerRequests` field is `True`, a
   PLACEHOLDER until etcd's peer clients are over the net extension (phase 7 S5);
 - *initial-state assumptions* (plain conditions on each machine's initial state, written in the
