@@ -19,7 +19,7 @@ import (
 // (etcdContract γ ep). A restart after a stop reuses both as they are; after a crash, the next
 // generation's: srvEp_gen, Http.protoFam_gen, then protoFam_at at the new generation, whose
 // contract names the new generation's lease views (the old generation's clients died with it); a
-// pool of the program's thread tokens (Http.handlerPool); the program's messages fit (Grpc.msgsFit).
+// pool of the program's thread tokens (Http.handlerPool); each handler's replies fit (Grpc.unaryOut's Content.fits).
 // Specs: Server.spec, Grpc.srvBuild_ne_null, Grpc.start.spec, Grpc.Server.Serve.spec; laws:
 // servesAt_addr.
 func ReqServe(s *etcdserver.EtcdServer, lis net.Listener) {

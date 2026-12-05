@@ -58,7 +58,7 @@ credential base64-encoded (`b64 cred`, `authReqAt`). `CheckPassword` passes for 
 Pure: `AuthErr` (the package's error variables) with `AuthErr.etcd` (`togRPCError`'s table),
 `AuthErr.global` (its package variable), `AuthErr.msg` (its message),
 `rngInverted` (W0's `KeyRange.inverted`), `validPerms` (W0's `KeyRange.validPerm` of every
-permission), `recordsFit` (opaque: bbolt's limits, 4b's `Schema.putFits` of 3h's `authpb` encoding), `admStep rq a a' res` (W0's `authStep` effect of an admin request at an authorized
+permission), `recordsFit` (opaque: the records' names within bbolt's key limit, 4b's `Schema.keyFits`, and the revision within `uint64`), `admStep rq a a' res` (W0's `authStep` effect of an admin request at an authorized
 caller), `storeNext rq cred a` (the store's next state, a function), `AuthReach`,
 `checkOk`/`checkDenied`, `mdToken`, `tokKeysOk`, `trimBearer`, `simpleTok`, `b64` (opaque,
 provisional: `encoding/base64`'s boundary).
@@ -248,14 +248,17 @@ non-empty key, and a single key, a proper range, or open-ended. -/
 def validPerms (a : AuthState) : Prop :=
   ∀ r ps, a.roles r = some ps → ∀ p ∈ ps, p.range.validPerm
 
-/-- **Every user's and role's record of `a`, encoded, fits bbolt's limits** (its name at most
-`MaxKeySize`, `32768` bytes; its `authpb` encoding at most `MaxValueSize`): a write past them is
-fatal on every member
-(`issues/etcd-auth-useradd-long-name-fatal.md`, `nonissues/etcd-auth-record-too-large-fatal.md`),
+/-- **Every user's and role's name of `a` is a key bbolt accepts** (non-empty, at most `MaxKeySize`,
+`32768` bytes: a write past it is fatal on every member, `issues/etcd-auth-useradd-long-name-fatal.md`),
 and its revision fits the `uint64` atomic (`a.rev < 2 ^ 64`: the cluster's step budget, W0).
 A scope restriction of the admin steps (the request was committed; the apply cannot refuse it).
-Intended realization (integration I5): for each record, every `authpb` encoding `bs` of it
-(`Proto.encodes authpb.User.ty c bs`, `c` the record's content) has `Schema.putFits name bs` (4b's
+**No bound on a record's encoding** (2026-12-04, #89, `notes/specs-only/ledger.md`: until then its
+`authpb` encoding at most bbolt's value limit, `Schema.putFits`): a record over bbolt's entry limit
+makes the backend's put `lg.Fatal`, an exit on every member, which the robustness statement covers
+(`nonissues/etcd-auth-record-too-large-fatal.md`); the real proofs never used the bound. (Marshal's
+`Proto.Content.fits` of a record, under `2 ^ 48` bytes, is the store's sketch's: the stored record was
+accepted by bbolt and one admin request adds at most `--max-request-bytes`.)
+Intended realization (integration I5): for each record, `Schema.keyFits name` (4b's
 `authBatchTx.UnsafePutUser`/`UnsafePutRole` premise), and `a.rev < 2 ^ 64`. Opaque until 3h gives the
 `authpb` record contents (`req/go_etcd_io_etcd_api_v3_etcdserverpb.md`, "from 3d"). -/
 opaque recordsFit (a : AuthState) : Prop

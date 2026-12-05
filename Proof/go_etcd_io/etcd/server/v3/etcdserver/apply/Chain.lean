@@ -2086,9 +2086,12 @@ theorem mPostF_backend {E : AEnv GF} {a : GoInterface} {log : mvcc.Log} {Pre Pos
   iapply chainResAny_backend
 
 /-- The request facts of a one-argument method that leaves the log as it is, by method: what
-the layers read of the request (`R r`); `True` for those passed on unread to the auth store. The
-auth store's requests are admitted in the environment's mode only (`adminAdmitted`, the auth plan's
-E2i). -/
+the layers read of the request (`R r`), or what the auth store reads of it (its request clauses,
+`isAuthStore`: #89 step 1b, 2026-12-04, `notes/axiom-review/newauthstore-nofit.md`; until then
+`True` for the requests passed on to the store, whose clauses took any `r`), `UserGrantRole`'s
+role valid UTF-8 (`irrUtf8`); `True` only for `UserList`/`RoleList`, whose requests nothing reads.
+The auth store's requests are admitted in the environment's mode only (`adminAdmitted`, the auth
+plan's E2i). -/
 def reqFacts (E : AEnv GF) (m : GoString) (r : Loc) : IProp GF :=
   if m = go!"LeaseCheckpoint" then
     iprop((∃ cms : List CheckpointModel, leaseCheckpointIs r cms ∗ ⌜cms.length ≤ 1⌝) ∗ E.RW)
@@ -2105,6 +2108,25 @@ def reqFacts (E : AEnv GF) (m : GoString) (r : Loc) : IProp GF :=
       ⌜adminAdmitted E.authMode⌝)
   else if m = go!"RoleGet" then
     iprop(((∃ n : GoString, authRoleGetIs r n) ∗ E.RW) ∗ ⌜adminAdmitted E.authMode⌝)
+  else if m = go!"UserDelete" then
+    iprop(((∃ n : GoString, authUserDeleteIs r n) ∗ E.RW) ∗ ⌜adminAdmitted E.authMode⌝)
+  else if m = go!"UserChangePassword" then
+    iprop(((∃ cm : ChangePasswordModel, authUserChangePasswordIs r cm) ∗ E.RW) ∗
+      ⌜adminAdmitted E.authMode⌝)
+  else if m = go!"UserGrantRole" then
+    iprop(((∃ ur : GoString × GoString, authUserGrantRoleIs r ur ∗ ⌜utf8Valid ur.2⌝) ∗ E.RW) ∗
+      ⌜adminAdmitted E.authMode⌝)
+  else if m = go!"UserRevokeRole" then
+    iprop(((∃ nr : GoString × GoString, authUserRevokeRoleIs r nr) ∗ E.RW) ∗
+      ⌜adminAdmitted E.authMode⌝)
+  else if m = go!"RoleGrantPermission" then
+    iprop(((∃ nw : GoString × Option auth.PermW, authRoleGrantPermissionIs r nw) ∗ E.RW) ∗
+      ⌜adminAdmitted E.authMode⌝)
+  else if m = go!"RoleRevokePermission" then
+    iprop(((∃ rke : GoString × GoString × GoString, authRoleRevokePermissionIs r rke) ∗ E.RW) ∗
+      ⌜adminAdmitted E.authMode⌝)
+  else if m = go!"RoleDelete" then
+    iprop(((∃ n : GoString, authRoleDeleteIs r n) ∗ E.RW) ∗ ⌜adminAdmitted E.authMode⌝)
   else iprop(E.RW ∗ ⌜adminAdmitted E.authMode⌝)
 
 /-- **A cluster method's request facts** (D22, 2026-10-23): the request `r` of the method `m`

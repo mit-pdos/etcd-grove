@@ -203,7 +203,7 @@ theorem compactLend_sched (s : Loc) (γ : StoreNames) (h : kbCmpM γ.kb) (rev : 
   imod storeW_open s γ (⊤ \ ↑writerN) (by solve_ndisj) (slotFl γ 1 false) (slotFl_regLent γ)
     $$ Hrg Hfz HW with ⟨HWr, #Hreg, Hfz⟩
   iunfold writerRes at HWr
-  icases HWr with ⟨%Lb, HwkB, HwvB, HbvB, #HcertB, %HneB, Hcres, HpinB⟩
+  icases HWr with ⟨%Lb, HwkB, HwvB, HbvB, #HcertB, %HneB, %HshB, Hcres, HpinB⟩
   icases HT with (⟨Hwl, #Hwreg⟩ | ⟨Hwk', -, -⟩)
   rotate_left 1
   · iexfalso
@@ -266,6 +266,8 @@ theorem compactLend_sched (s : Loc) (γ : StoreNames) (h : kbCmpM γ.kb) (rev : 
     · ipureintro; exact Hbudget
     isplitr
     · ipureintro; exact Hne
+    isplitr
+    · ipureintro; exact Hsh
     iunfold slotY
     iexists (sint.Z rev)
     iframe HYa HYp HYr HYw
@@ -294,6 +296,8 @@ theorem compactLend_sched (s : Loc) (γ : StoreNames) (h : kbCmpM γ.kb) (rev : 
   iframe HwkB HwvB HbvB HcertB HpinB
   isplitr
   · ipureintro; exact HneB
+  isplitr
+  · ipureintro; exact HshB
   iunfold compactRes
   iexists (some rev), fin, n, m
   iunfold metaCompact
