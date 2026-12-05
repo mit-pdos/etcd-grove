@@ -16194,7 +16194,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   entry's rendering. (2) Wait for #85's T3a (escape decoding), after which the fold is defined over the full decoder.
   (3) A Perennial change modelling `reflect.New`/`Zero`/`Value.Set` (and a slice grow) over `reflectcore`, or jsongen
   per-target methods (`JSONModelUnmarshalPtr` on `*T` for `**T`; nothing found for `*[]*T` without a registry).
-- **Decision.** Pending (coordinator-E). Nothing applied.
+- **Decision.** OK: coordinator-E, #88 7447875331 (`hashState`'s post stays "some `w64`": its only use is porcupine's `Hash`, whose cache is sound for any hash). Nothing applied.
 ## 2026-12-04: `grpcFieldsMd`'s `-bin` clause stated through the server's decoder (H2)
 
 - **Spec.** `grpcFieldsMd` (`Proof/google_golang_org/grpc/InvGrpcWire.lean`), and through it `callDeposit`,
