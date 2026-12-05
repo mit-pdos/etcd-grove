@@ -182,7 +182,8 @@ theorem srvKBW_at (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (Dl Dn D : D
 vacancy's crash token, the snapshot directory's keep at `γd'`/`γm`, the key at `(ρo, γm, Dn)`), plus the image's
 persistent rows at `(σ, i, A, Dn, m)` (`srvCrashImageAtK`'s pure and persistent rows), the WAL row (`walImgRow`, or
 after `openWALFromSnapshot` the open WAL's history handle at `walRestartHist Hs` beside the crash rows), and the
-backend row: closed (`bkImgRow` and the payload at `(Dn, Dn)`) or open (`bkOpenRow` over the open's record
+backend row: closed (`bkImgRow`, the payload at `(Dn, Dn)` and the two credits the open arm's `bkOpenRow` holds for
+`bkRecAt_crash`, which the open's atomic commit cannot make: the slot's allocation supplies them) or open (`bkOpenRow` over the open's record
 `bkRecAt` at `Dn` with the payload `srvKBW`; B4-R R5). -/
 def srvKeepRF (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : SrvKeepKey GF) (o : Bool) :
     IProp GF :=
@@ -197,7 +198,8 @@ def srvKeepRF (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : S
     (walImgRow dd id σ Hs a J ∨
       (∃ h : WalH GF, ⌜h.toWalA = a⌝ ∗ walHistH h (walRestartHist Hs) true ∗ srvCrashRowsK dd a J)) ∗
     walDanglingValid γ.cl (γ.snapLoc id) Hs ∗
-    (if o then bkOpenRow a.R J i0 Dn (srvKBW γ ρo γm γf) else bkImgRow a.R J i0 Dn ∗ srvKBW γ ρo γm γf Dn Dn))
+    (if o then bkOpenRow a.R J i0 Dn (srvKBW γ ρo γm γf)
+      else bkImgRow a.R J i0 Dn ∗ srvKBW γ ρo γm γf Dn Dn ∗ £ 1 ∗ £ 1))
 
 end slot
 
