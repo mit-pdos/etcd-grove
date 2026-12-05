@@ -38,6 +38,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BucketLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BucketRange
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
 public import Perennial.Ghost.GhostVar
+public import Perennial.Ghost.GhostMap
 public import Perennial.Ghost.SavedProp
 public import Perennial.Ghost.DGhostVar
 public import Perennial.Proof.TokSet
@@ -100,11 +101,12 @@ def metaRevVal (v : GoString) : Prop := ∃ x : w64, 0 ≤ sint.Z x ∧ v = revB
 
 /-- **The values a real instance's hook may write at its own keys** (the backend-model predicate
 stage, 2026-12-05): the consistent index's and term's 8 bytes big-endian
-(`UnsafeUpdateConsistentIndex`'s `PutUint64`; `UnsafeDetectSchemaVersion` decodes them); the raft
-term's key unconstrained. -/
+(`UnsafeUpdateConsistentIndex`'s `PutUint64`; `UnsafeDetectSchemaVersion` decodes them), of a nonzero
+value (`unsafeUpdateConsistentIndex` never saves index `0` and saves the term only above `0`: a stored
+`0` would read as no value, `metaValsA`); the raft term's key unconstrained. -/
 def kbHV (k v : GoString) : Prop :=
   (k = go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes ∨
-    k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes) → ∃ x : w64, v = u64Be x
+    k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes) → ∃ x : w64, x ≠ W64 0 ∧ v = u64Be x
 
 /-- The backend's parameters of a real instance: the hook's buckets all but `Key`, `Key` the one
 safe-range bucket, the hook's own keys the consistent index's three in `Meta` (its index, its term and,
@@ -252,6 +254,12 @@ structure StoreNames where
   bound minted by `updateCompactRev` at the revision it schedules (`cmpLb`, in the job's premise),
   so that the job's revision is at most the records' -/
   rcl : GName := 0
+  /-- (the late-reader stage, 2026-12-05; logical) the readers' pool's epochs (`ghostMap Nat (GName ×
+  PhysNames)`, `lateBody`): epoch `e ↦ (g, p)`, the late readers' ticket name of the epoch and the
+  physical names it was of; a `store.Restore` starts a new epoch. A late reader (`readerPool_detach`)
+  holds its epoch's entry, persistent, and a ticket of `g`, and learns at `readerPool_lateIn` whether
+  its epoch is still the current one -/
+  rc : GName := 0
 
 instance idxNames_countable : Pos.Countable IdxNames :=
   countableOfLeftInverse (fun x : IdxNames => (x.hist, x.nev, x.log, x.crev, x.cmp))
@@ -288,8 +296,8 @@ instance kbReal_countable : Pos.Countable KBReal :=
 
 instance storeNames_countable : Pos.Countable StoreNames :=
   countableOfLeftInverse
-    (fun x : StoreNames => (((((((x.idx, x.bucket, x.clog, x.leases, x.revs, x.hook, x.hookFn, x.kb, x.cmeta, x.fin, x.sch, x.cok, x.watchQ, x.wr, x.wk, x.wv, x.cur, x.rst, x.tk, x.tko, x.wsd, x.tkw), x.tkr), x.mwk), x.cm, x.sx), x.cperm), x.api), (x.rcv, x.jc, x.rcl)))
-    (fun r3 => let r2 := r3.1; let r1 := r2.1; let r0 := r1.1; let r := r0.1; let q := r.1; let p := q.1; ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, q.2, r.2, r0.2.1, r0.2.2, r1.2, r2.2, r3.2.1, r3.2.2.1, r3.2.2.2⟩)
+    (fun x : StoreNames => (((((((x.idx, x.bucket, x.clog, x.leases, x.revs, x.hook, x.hookFn, x.kb, x.cmeta, x.fin, x.sch, x.cok, x.watchQ, x.wr, x.wk, x.wv, x.cur, x.rst, x.tk, x.tko, x.wsd, x.tkw), x.tkr), x.mwk), x.cm, x.sx), x.cperm), x.api), (x.rcv, x.jc, x.rcl, x.rc)))
+    (fun r3 => let r2 := r3.1; let r1 := r2.1; let r0 := r1.1; let r := r0.1; let q := r.1; let p := q.1; ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, q.2, r.2, r0.2.1, r0.2.2, r1.2, r2.2, r3.2.1, r3.2.2.1, r3.2.2.2.1, r3.2.2.2.2⟩)
     (fun _ => rfl)
 
 /-- **The store's physical ghost names** (D22 receiver epochs, S5b, 2026-10-22): those of one
@@ -334,7 +342,7 @@ def StoreNames.phys (γ : StoreNames) : PhysNames :=
 def StoreNames.withPhys (γ : StoreNames) (p : PhysNames) : StoreNames :=
   ⟨⟨γ.idx.hist, p.nev, γ.idx.log, γ.idx.crev, p.cmp⟩, p.bucket, γ.clog, γ.leases, γ.revs, p.hook,
     p.hookFn, p.kb, p.cmeta, p.fin, p.sch, γ.cok, γ.watchQ, γ.wr, p.wk, p.wv, γ.cur, γ.rst, γ.tk,
-    γ.tko, γ.wsd, γ.tkw, γ.tkr, p.mwk, γ.cm, p.sx, γ.cperm, γ.api, p.rcv, p.jc, p.rcl⟩
+    γ.tko, γ.wsd, γ.tkw, γ.tkr, p.mwk, γ.cm, p.sx, γ.cperm, γ.api, p.rcv, p.jc, p.rcl, γ.rc⟩
 
 @[simp] theorem StoreNames.withPhys_phys (γ : StoreNames) (p : PhysNames) :
     (γ.withPhys p).phys = p := rfl
@@ -388,6 +396,9 @@ def StoreNames.withPhys (γ : StoreNames) (p : PhysNames) : StoreNames :=
 
 @[simp] theorem StoreNames.withPhys_tkr (γ : StoreNames) (p : PhysNames) :
     (γ.withPhys p).tkr = γ.tkr := rfl
+
+@[simp] theorem StoreNames.withPhys_rc (γ : StoreNames) (p : PhysNames) :
+    (γ.withPhys p).rc = γ.rc := rfl
 
 @[simp] theorem StoreNames.withPhys_idx_hist (γ : StoreNames) (p : PhysNames) :
     (γ.withPhys p).idx.hist = γ.idx.hist := rfl
@@ -1050,16 +1061,20 @@ instance metaReadTx_persistent (rt : GoInterfaceOk) (RT : IProp GF) :
 either compaction mode (`isKeyBackendG`'s clause outside `Cmp`; D22's received backends do not
 compact): `RLock` gives a reader's token `Tok` (from the reader's budget token `RT`, as
 `metaReadTx`), under which `UnsafeForEach` walks the `Key` bucket (`keyForEach`), every key a
-revision key (`bucketKeyOk`), and `RUnlock` takes it. -/
-def keyWalkTx (rt : GoInterfaceOk) (RT : IProp GF) : IProp GF :=
+revision key (`bucketKeyOk`), and `RUnlock` takes it. (The late-reader stage, 2026-12-05) `RLock` hands
+the token's open part `RO` back at once (the real backend's open share, `bOpen … rdOpen`: its `RLock`
+takes one and gives it back), and `RUnlock` gives back the rest `RD` (a reader's slot), which with
+`RO` makes `RT` again: a late reader (`hashByRev`) leaves `RO` in the readers' pool before its
+`RUnlock`. -/
+def keyWalkTx (rt : GoInterfaceOk) (RT RO : IProp GF) : IProp GF :=
   iprop(□ ({{ RT }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #()))
-    {{ RET #(); ∃ Tok : IProp GF, Tok ∗
+    {{ RET #(); ∃ Tok RD : IProp GF, Tok ∗ RO ∗ □ (RD ∗ RO -∗ RT) ∗
         (∃ es : List (GoString × GoString), ⌜∀ e ∈ es, mvcc.bucketKeyOk e.1⌝ ∗
           mvcc.keyForEach (GoInterface.ok rt) Tok es) ∗
-        □ ({{ Tok }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); RT }}) }}))
+        □ ({{ Tok }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); RD }}) }}))
 
-instance keyWalkTx_persistent (rt : GoInterfaceOk) (RT : IProp GF) :
-    Persistent (keyWalkTx (GF := GF) rt RT) := by
+instance keyWalkTx_persistent (rt : GoInterfaceOk) (RT RO : IProp GF) :
+    Persistent (keyWalkTx (GF := GF) rt RT RO) := by
   unfold keyWalkTx; infer_instance
 
 /-- **Two readers of one read transaction** (the restore plan's R5b): its token splits into a
@@ -1930,7 +1945,8 @@ def isKeyBackendG (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT N
     (Req : IProp GF → IProp GF → IProp GF := fun X Y => iprop(□ (X -∗ Y)))
     (Rb : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (Bt : GoInterfaceOk → IProp GF := fun _ => iprop(True))
-    (SR SRh : IProp GF := iprop(True)) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF := fun _ => iprop(False)) :
+    (SR SRh : IProp GF := iprop(True)) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF := fun _ => iprop(False))
+    (RO : IProp GF := iprop(True)) :
     IProp GF :=
   iprop(∃ bi : GoInterfaceOk, ⌜b = GoInterface.ok bi⌝ ∗
     □ (∀ (q : Qp) (m : Bucket),
@@ -1952,7 +1968,7 @@ def isKeyBackendG (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT N
     □ ({{ True }} (App (Val #(methods bi.ty go!"SizeInUse" bi.v)) (Val #()))
       {{ (n : w64), RET #n; True }}) ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
-      {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); keyWalkTx rt RT }}) ∗
+      {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); keyWalkTx rt RT RO }}) ∗
     □ (⌜Cmp⌝ -∗
       □ ({{ SR }} (App (Val #(methods bi.ty go!"LockForSafeRangeDelete" bi.v)) (Val #()))
         {{ RET #(); SRh }}) ∗
@@ -1961,12 +1977,12 @@ def isKeyBackendG (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT N
       □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
         {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); metaReadTx rt RT }})))
 
-instance isKeyBackendG_persistent (b : GoInterface) (View : Qp → Bucket → IProp GF)
+instance isKeyBackendG_persistent {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF) (HF : val → IProp GF)
     (Req : IProp GF → IProp GF → IProp GF) (Rb : GMap GoString backend.BktData → IProp GF)
     (Bt : GoInterfaceOk → IProp GF) (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    Persistent (isKeyBackendG b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Rb Bt SR SRh MW HN) := by
+    Persistent (isKeyBackendG b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Rb Bt SR SRh MW HN RO) := by
   unfold isKeyBackendG; infer_instance
 
 /-- The batch transaction without its nil-hook clause (`HN := False`; `batchTxSpecG_noNil`). -/
@@ -1987,14 +2003,14 @@ theorem isBatchTxG_noNil (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF
 
 /-- **The contract without its nil-hook clause** (`HN := False`): what the specs taking the contract
 without it see (the store's own uses but the resumed compaction's lock). -/
-theorem isKeyBackendG_noNil (b : GoInterface) (View : Qp → Bucket → IProp GF)
+theorem isKeyBackendG_noNil {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF)
     (HF : val → IProp GF) (Req : IProp GF → IProp GF → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Rb Bt SR SRh MW HN ⊢
-    isKeyBackendG b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Rb Bt SR SRh MW := by
+    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Rb Bt SR SRh MW HN RO ⊢
+    isKeyBackendG b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Rb Bt SR SRh MW (RO := RO) := by
   iintro #H
   iunfold isKeyBackendG at H
   iunfold isKeyBackendG
@@ -2151,6 +2167,26 @@ def kbRT (kb : Option KBReal) : IProp GF :=
   match kb with
   | none => iprop(True)
   | some d => iprop(backend.rdTok d.γB d.P d.be ∗ backend.bOpen d.γB backend.rdOpen)
+
+/-- A reader's open share in the instance `kb` (the late-reader stage, 2026-12-05): `kbRT`'s second
+half, what a late reader leaves in the readers' pool (`lateSlot`) and a restore hands to the old
+backend's `Close`. -/
+def kbOpen (kb : Option KBReal) : IProp GF :=
+  match kb with
+  | none => iprop(True)
+  | some d => backend.bOpen d.γB backend.rdOpen
+
+/-- A reader's slot in the instance `kb` (the late-reader stage): `kbRT`'s first half, what a
+late reader's read transaction holds (`rtHeld`) until its `RUnlock`. -/
+def kbRdTok (kb : Option KBReal) : IProp GF :=
+  match kb with
+  | none => iprop(True)
+  | some d => backend.rdTok d.γB d.P d.be
+
+theorem kbRT_split (kb : Option KBReal) : kbRT (GF := GF) kb ⊣⊢ kbRdTok kb ∗ kbOpen kb := by
+  cases kb with
+  | none => unfold kbRT kbRdTok kbOpen; exact true_sep.symm
+  | some d => unfold kbRT kbRdTok kbOpen; exact .rfl
 
 /-- A write session's token in the instance `kb`: for the real backend, a write-back's budget
 (every `Unlock` may increment the read buffer's version, a `uint64`: `backend.wbTok`). -/
@@ -2350,6 +2386,9 @@ theorem bucketViewC_bucketView (γ : StoreNames) (q : Qp) (m : Bucket) :
 /-- The store's reader token (`kbRT`). -/
 abbrev storeRT (γ : StoreNames) : IProp GF := kbRT γ.kb
 
+/-- The store's reader open share (`kbOpen`; the late-reader stage). -/
+abbrev storeOpen (γ : StoreNames) : IProp GF := kbOpen γ.kb
+
 /-- The store's write token (`kbWT`): `store.Write` spends one. -/
 abbrev storeWT (γ : StoreNames) : IProp GF := kbWT γ.kb
 
@@ -2377,17 +2416,17 @@ theorem storeReq_true (γ : StoreNames) : ⊢ storeReq (GF := GF) γ iprop(True)
 /-- **A backend contract serving the store's requests serves plain wands** (`isKeyBackendG`'s
 default `Req`; D22 the stored-index window, 2026-10-23): what the callers that ask nothing of a
 commit take. -/
-theorem isKeyBackendG_wand {b : GoInterface} {View : Qp → Bucket → IProp GF} {RT WT NC : IProp GF}
+theorem isKeyBackendG_wand {RO : IProp GF} {b : GoInterface} {View : Qp → Bucket → IProp GF} {RT WT NC : IProp GF}
     {PutOk : Bucket → Puts → GoString → GoString → Prop} {Del : GoString → IProp GF}
     {W Wi Dep : IProp GF} {Cmp : Prop} {P : IProp GF} {HF : val → IProp GF} {γ : StoreNames}
     {Rb : GMap GoString backend.BktData → IProp GF} {Bt : GoInterfaceOk → IProp GF}
     {SR SRh : IProp GF} {MW : backend.FkVals → backend.VData → IProp GF} {HN : DFrac → IProp GF} :
     isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF (storeReq γ) Rb Bt
-        SR SRh MW HN ⊢
+        SR SRh MW HN RO ⊢
       isKeyBackendG b View RT WT NC PutOk Del W Wi Dep Cmp P HF (Rb := Rb) (Bt := Bt) (SR := SR)
-        (SRh := SRh) (MW := MW) := by
+        (SRh := SRh) (MW := MW) (RO := RO) := by
   iintro #H
-  ihave #H := isKeyBackendG_noNil b View RT WT NC PutOk Del W Wi Dep Cmp P HF (storeReq γ) Rb Bt
+  ihave #H := isKeyBackendG_noNil (RO := RO) b View RT WT NC PutOk Del W Wi Dep Cmp P HF (storeReq γ) Rb Bt
     SR SRh MW HN $$ H
   unfold isKeyBackendG
   icases H with ⟨%bi, %Hbi, #H1, #H2, #H3, #HFc, #H5, #H6, #Hwk, #H7⟩
@@ -3344,6 +3383,27 @@ theorem bucketViewL_join (γ : StoreNames) (q : Qp) (L1 L2 : Log) :
   iapply (bucketView_halves γ q m1).2
   iframe H1 H2
 
+/-- **The shape of a store's log** (`mvccImage_commit.law`, 2026-12-05): two empty revisions (the
+log's revision 0 and the store's first revision 1), then revisions with a change each (a write
+transaction commits a revision only with a change, `storeTxnWrite.End`). What the image of a
+backend's data needs of the writer's log (`imageOk_of_snapObsOk`'s use of reachability); kept in the
+writer's resource and state. -/
+def LogShape (L : Log) : Prop := ∃ R : Log, L = [[], []] ++ R ∧ ∀ cs ∈ R, cs ≠ []
+
+theorem LogShape.ne {L : Log} (h : LogShape L) : L ≠ [] := by
+  obtain ⟨R, rfl, -⟩ := h; simp
+
+theorem LogShape.init {R : Log} (h : ∀ cs ∈ R, cs ≠ []) : LogShape ([[], []] ++ R) := ⟨R, rfl, h⟩
+
+theorem LogShape.append {L : Log} {cs : List Change} (h : LogShape L) (hc : cs ≠ []) :
+    LogShape (L ++ [cs]) := by
+  obtain ⟨R, rfl, hR⟩ := h
+  refine ⟨R ++ [cs], by simp, ?_⟩
+  intro c hm
+  rcases List.mem_append.1 hm with h' | h'
+  · exact hR c h'
+  · rw [List.mem_singleton.1 h']; exact hc
+
 /-- **The writer's pin's view the store keeps in its batch lock's resource** (track A, request 3,
 2026-11-06; for a watchable store too since the watchable lock holds the whole notified log,
 2026-11-06): a quarter of the bucket's view at the log. -/
@@ -3364,6 +3424,7 @@ def writerRes (s : Loc) (γ : StoreNames) : IProp GF :=
     "Hbv" ∷ bucketViewL γ (1 : Qp).half.half.half L ∗
     "#Hcert" ∷ idxCert γ.idx L ∗
     "%Hne" ∷ ⌜L ≠ []⌝ ∗
+    "%Hsh" ∷ ⌜LogShape L⌝ ∗
     "Hcres" ∷ compactRes γ L ∗
     "Hpin" ∷ wrPin γ L)
 
@@ -3442,6 +3503,7 @@ def writerL (s : Loc) (γ : StoreNames) : IProp GF :=
       (W64 ((ilog.length : Int) - 1) : w64) : IProp GF) ∗
     "#Hcert" ∷ idxCert γ.idx ilog ∗
     "%Hne" ∷ ⌜ilog ≠ []⌝ ∗
+    "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hlrd" ∷ lease.lessorRdOf γ.leases ∗
     "HY" ∷ slotY γ ilog ∗
     "Hrtk" ∷ wrState γ (2 ^ 63 - 3 - ilog.length) ilog)
@@ -3847,11 +3909,11 @@ theorem isKeyBackendG_cmpOn (b : GoInterface) (s : Loc) (γ : StoreNames) (Dep P
     isKeyBackendG (GF := GF) b (bucketView γ) (storeRT γ) (storeWT γ) iprop(False)
       (storePutOk γ) (delKey γ)
       (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) P HF (storeReq γ) (storeRb γ) (storeBt γ)
-      (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) ⊢
+      (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ) ⊢
     isKeyBackendG b (bucketView γ) (storeRT γ) (storeWT γ) iprop(False)
       (storePutOk γ) (delKey γ)
       (storeW s γ) (kbWi γ.kb) Dep True P HF (storeReq γ) (storeRb γ) (storeBt γ)
-      (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) := by
+      (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ) := by
   rw [eq_true h]
 
 /-- A store whose backend supports the compaction compacts (`kbCmpM`: its resources are on). -/
@@ -4646,7 +4708,7 @@ def physOk (s : Loc) (γ : StoreNames) (o : StoreObjs) : IProp GF :=
     "#Hbk" ∷ isKeyBackendG o.b (bucketView γ) (storeRT γ) (storeWT γ) iprop(False)
       (storePutOk γ) (delKey γ)
       (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) Ph (hookFn γ) (storeReq γ) (storeRb γ) (storeBt γ)
-      (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) ∗
+      (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ) ∗
     "#Hdep" ∷ □ Dep ∗
     "#Hti" ∷ isTreeIndex o.ti γ.idx ∗
     "#HisSched" ∷ schedule.isFifo o.ssched γ.sch ∗
@@ -4842,6 +4904,30 @@ deposit ghost (`StoreNames.wsd`, held by the watchable store's `s.mu` at its fra
 it has a slot out. -/
 def wsDep (γ : StoreNames) : IProp GF := ghostVar γ.wsd 1 ()
 
+/-- **A late reader's slot** (the late-reader stage, 2026-12-05): what a reader that has given its
+slot back before its read transaction's `RUnlock` (`hashByRev`, which releases `s.mu` first) leaves in
+the readers' pool: its slot of the index's lock and its open share of the backend; its backend slot
+(`kbRdTok`) stays in its read transaction until the `RUnlock`. -/
+def lateSlot (γ : StoreNames) (o : StoreObjs) : IProp GF :=
+  iprop(idxReader o.ti γ.idx ∗ storeOpen γ)
+
+/-- **A past epoch's stash** (the late-reader stage): for the late readers of an epoch a restore has
+ended, the authority over their tickets `g` and as many idle readers' tickets, which they collect
+at `readerPool_lateIn` (their slots, refilled from the new backend's tokens, are idle ones). -/
+def lateStash (γ : StoreNames) (g : GName) : IProp GF :=
+  iprop(∃ a : Nat, ownTokAuth g a ∗ ownToks γ.tk a)
+
+/-- **The readers' pool's late readers** (the late-reader stage, 2026-12-05): the epochs' map
+(`StoreNames.rc`): the past epochs `M`, all below the current epoch `e`, and `e ↦ (g, γ.phys)` (kept
+persistent, for `readerPool_detach` to hand out); the current epoch's `l` late readers' slots, as
+many as `g`'s tickets; and each past epoch's stash. -/
+def lateBody (γ : StoreNames) (o : StoreObjs) (l : Nat) : IProp GF :=
+  iprop(∃ (e : Nat) (g : GName) (M : GMap Nat (GName × PhysNames)),
+    ghostMapAuth γ.rc 1 (M.insert e (g, γ.phys)) ∗ ⌜∀ e' v, M.lookup e' = some v → e' < e⌝ ∗
+    e ↪[γ.rc]□ (g, γ.phys) ∗ ownTokAuth g l ∗
+    ([∗list] _x ∈ List.replicate l (), lateSlot γ o) ∗
+    [∗map] _e' ↦ v ∈ M, lateStash γ v.1)
+
 /-- The readers' pool's invariant name. -/
 abbrev poolN : Namespace := (nroot .@ "mvcc") .@ "readers"
 
@@ -4863,11 +4949,11 @@ known to the store's creator (half of `γ.tkr`, `retiredAt`; until then an upper
 tickets), so that a restore returns exactly the old backend's tokens it held and the creator knows
 how many: with the retired ones, all of them, for the old backend's `Close`. -/
 def poolBody (γ : StoreNames) (o : StoreObjs) : IProp GF :=
-  iprop(∃ k j w r : Nat, ownTokAuth γ.tk k ∗ ownTokAuth γ.tko j ∗ ownTokAuth γ.tkw w ∗
+  iprop(∃ k j w r l : Nat, ownTokAuth γ.tk k ∗ ownTokAuth γ.tko j ∗ ownTokAuth γ.tkw w ∗
     ghostVar γ.tkr (1 : Qp).half r ∗
     ([∗list] _x ∈ List.replicate k (), idxSlot γ o) ∗
     ([∗list] _x ∈ List.replicate j (), wDep γ) ∗
-    ([∗list] _x ∈ List.replicate w (), wsDep γ) ∗ ⌜k + j + w + r = nReaders⌝)
+    ([∗list] _x ∈ List.replicate w (), wsDep γ) ∗ lateBody γ o l ∗ ⌜k + j + w + r + l = nReaders⌝)
 
 /-- **The readers' pool's retired count is `r`** (D22 receiver epochs, S8d, W7, 2026-10-25; the
 store's creator's half of `γ.tkr`, `NewStore` gives it at `0`): each retirement
@@ -5315,7 +5401,7 @@ def storeBackend (b : GoInterface) (s : Loc) (γ : StoreNames) (P : IProp GF) : 
   iprop(∃ Dep : IProp GF, isKeyBackendG b (bucketView γ) (storeRT γ) (storeWT γ)
     (kbNoCmpF γ.kb γ.bucket) (storePutOk γ)
     (delKey γ) (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) P (hookFn γ) (storeReq γ) (storeRb γ) (storeBt γ)
-    (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb))
+    (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ))
 
 instance storeBackend_persistent (b : GoInterface) (s : Loc) (γ : StoreNames) (P : IProp GF) :
     Persistent (storeBackend (GF := GF) b s γ P) := by
@@ -5330,7 +5416,7 @@ def storeBackendT (b : GoInterface) (s : Loc) (γ : StoreNames) (P : IProp GF) :
   isKeyBackendG b (bucketView γ) (storeRT γ) (storeWT γ) (kbNoCmpF γ.kb γ.bucket) (storePutOk γ)
     (delKey γ) (storeW s γ)
     (kbWi γ.kb) iprop(True) (storeCmp γ) P (hookFn γ) (storeReq γ) (storeRb γ) (storeBt γ)
-    (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb)
+    (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ)
 
 instance storeBackendT_persistent (b : GoInterface) (s : Loc) (γ : StoreNames) (P : IProp GF) :
     Persistent (storeBackendT (GF := GF) b s γ P) := by
@@ -5634,21 +5720,24 @@ instance isReadView_persistent (rv s : Loc) (γ : StoreNames) :
 
 /-- A fresh `*mvccpb.KeyValue` holding the model's `kv`: all its fields (`full`), or, for a
 keys-only read, its key and revisions and version (value and lease zero); the key and value
-as read-only slices. -/
+as read-only slices. (#81 R-W D1, 2026-12-05, ledger of that date) Its unknown fields nil: every
+producer builds it as a literal (`kvstore_txn.go`, `put`/`delete`) or decodes it with `proto.Unmarshal`
+(`rangeKeys`, at `KeyValue`: nil, T1-nil), so that a reply holding it can put its hidden cells in
+protobuf's invariant (`mvcc.kvPtrIs_roC`, `txn/KvPtrRoC.lean`; F1). -/
 def kvPtrIs (full : Bool) (p : Loc) (kv : EtcdKv) : IProp GF :=
   iprop(∃ (ks : GoSlice) (st : google_golang_org.protobuf.internal.impl.MessageState)
-    (uf : GoSlice) (sc : w32),
+    (sc : w32),
     ks ↦*□ kv.key ∗
     if full then
       ∃ vs : GoSlice, vs ↦*□ kv.value ∗
         p ↦ ({
           state' := st, Key' := ks, CreateRevision' := kv.createRev, ModRevision' := kv.modRev,
-          Version' := kv.version, Value' := vs, Lease' := kv.lease, unknownFields' := uf,
+          Version' := kv.version, Value' := vs, Lease' := kv.lease, unknownFields' := slice.nil,
           sizeCache' := sc } : go_etcd_io.etcd.api.v3.mvccpb.KeyValue)
     else
       p ↦ ({
         state' := st, Key' := ks, CreateRevision' := kv.createRev, ModRevision' := kv.modRev,
-        Version' := kv.version, Value' := slice.nil, Lease' := W64 0, unknownFields' := uf,
+        Version' := kv.version, Value' := slice.nil, Lease' := W64 0, unknownFields' := slice.nil,
         sizeCache' := sc } : go_etcd_io.etcd.api.v3.mvccpb.KeyValue))
 
 /-- The key-values of a `RangeResult` (`KVs`): fresh, one per answer of the index, in order,
@@ -5935,6 +6024,7 @@ def storeTxnWriteIs (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (p
     "Htko" ∷ ownToks γ.tko 1 ∗
     "#Hcert" ∷ idxCert γ.idx ilog ∗
     "%Hne" ∷ ⌜ilog ≠ []⌝ ∗
+    "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hmu" ∷ muHeld s γ crev ti ∗
     "HrevMu" ∷ sync.ownRWMutex (revMuAddr s) (revMuInv s γ) ∗
     "Hti" ∷ idxReader ti γ.idx ∗
@@ -5982,6 +6072,7 @@ def storeTxnWriteCore (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) 
     "Htko" ∷ ownToks γ.tko 1 ∗
     "#Hcert" ∷ idxCert γ.idx ilog ∗
     "%Hne" ∷ ⌜ilog ≠ []⌝ ∗
+    "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hmu" ∷ muHeld s γ crev ti ∗
     "HrevMu" ∷ sync.ownRWMutex (revMuAddr s) (revMuInv s γ) ∗
     "Hti" ∷ idxReader ti γ.idx ∗
@@ -6041,7 +6132,7 @@ theorem storeTxnWriteIs_split (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend 
   simp only [named, idxWriterB_false]
   iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
-  ipureintro; exact ⟨Hbudget, ⟨Hps, Hlen.1, Hlen.2⟩, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, ⟨Hps, Hlen.1, Hlen.2⟩, Hne, Hsh, Htrnn, Hcrev⟩
 
 theorem storeTxnWriteIs_join (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
     (chs : GoSlice) (ps : List Loc) (crev : Int) (Z : IProp GF := iprop(True))
@@ -6057,7 +6148,7 @@ theorem storeTxnWriteIs_join (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend :
   simp only [named]
   iframe Htoks Htok Htw Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
-  ipureintro; exact ⟨Hbudget, Hps.1, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, Hps.1, Hne, Hsh, Htrnn, Hcrev⟩
 
 /-- **The lessor's delete under the write transaction's lock** (leases T3, 2026-10-25): the
 transaction's batch transaction `bt` deletes a key of the `Lease` bucket (`batchTxSpecG`'s last
@@ -6095,7 +6186,7 @@ theorem storeTxnWriteIs_leaseDel (tw s : Loc) (γ : StoreNames) (ilog : Log) (pe
   simp only [named]
   iframe
   iframe #
-  ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
 
 /-- **Seal** the write transaction's pending revision (not empty): the log with the revision
 committed is sealed (`idxSealed`: its history's lower bound and its well-formedness),
@@ -6118,7 +6209,7 @@ theorem storeTxnWriteCore_seal (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend
   simp only [named, idxWriterB_true]
   iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
-  ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
 
 /-- The write transaction's facts: the writer's log is well formed, and its committed log is
 the store's view of `currentRev` (kept). -/
@@ -6139,7 +6230,7 @@ theorem storeTxnWriteCore_wf (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend :
     simp only [named]
     iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
     iframe #
-    ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+    ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
   ipureintro; exact ⟨Hwf, Hps.1, Hps.2.1, Hps.2.2, Hne⟩
 
 /-- The write transaction `store.Write` returns, as the caller sees it: the `metricsTxnWrite`
@@ -6258,7 +6349,7 @@ theorem isTxnWrite_cert (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log
   simp only [named]
   iframe
   iframe #
-  ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
 
 theorem isTxnWriteCore_seal (mw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
     (puts deletes putSize : w64) (chs : GoSlice) (ps : List Loc) (hne : pend ≠ [])
@@ -6297,7 +6388,7 @@ theorem isTxnWrite_frozen (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : L
     simp only [named]
     iframe
     iframe #
-    ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+    ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
   ipureintro; exact Hc
 
 /-- The log a write transaction commits at `End`: the pending revision appended, if it has a
@@ -6758,7 +6849,7 @@ theorem writerInv_checkoutG (s : Loc) (γ : StoreNames) (G : IProp GF)
   icases HP with (⟨Hfz, (⟨HL, Hrg⟩ | ⟨Hk', -, #Hreg'⟩)⟩ | ⟨-, HF⟩)
   · imod writerReg_get s γ _ (by solve_ndisj) $$ [$HW $Hrg $Hfz] with ⟨HWr, #Hreg, Hfz⟩
     iunfold writerRes at HWr
-    icases HWr with ⟨%L, Hwk, Hwv, Hbv, #Hcert, %Hne, Hcres, Hpin'⟩
+    icases HWr with ⟨%L, Hwk, Hwv, Hbv, #Hcert, %Hne, %Hsh, Hcres, Hpin'⟩
     imod Hclose $$ [Hc Hwk Hd Hfz] with -
     · inext; iunfold writerInvBody; ileft; iexists γ.phys, o'; rw [StoreNames.withPhys_self]
       iframe Hc; ileft; iframe Hfz; iright; iframe Hwk Hd Hreg
@@ -6845,21 +6936,21 @@ theorem readerPool_checkout (γ : StoreNames) (dq : DFrac) (o : StoreObjs) :
   obtain ⟨rfl, rfl⟩ := Hv
   rw [StoreNames.withPhys_self]
   iunfold poolBody at HP
-  icases HP with ⟨%k, %j, %w, %r, Ha, Hao, Haw, Har, Hs, Hds, Hws, %Hk⟩
+  icases HP with ⟨%k, %j, %w, %r, %l, Ha, Hao, Haw, Har, Hs, Hds, Hws, Hlt, %Hk⟩
   icombine Ha Ht gives %Hle
   obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
   imod ownTokAuth_delete_S γ.tk k' $$ Ha Ht with Ha
   imod ownTokAuth_S γ.tko _ $$ Hao with ⟨Hao, Hto⟩
   rw [List.replicate_succ]
   icases BigSepL.bigSepL_cons.1 $$ Hs with ⟨H1, Hs⟩
-  imod Hclose $$ [Hc Ha Hao Haw Har Hs Hds Hws Hd] with -
+  imod Hclose $$ [Hc Hlt Ha Hao Haw Har Hs Hds Hws Hd] with -
   · inext
     iexists γ.phys, o'
     rw [StoreNames.withPhys_self]
     iframe Hc
     iunfold poolBody
-    iexists k', j + 1, w, r
-    iframe Ha Hao Haw Har Hs Hws
+    iexists k', j + 1, w, r, l
+    iframe Hlt Ha Hao Haw Har Hs Hws
     isplitl [Hds Hd]
     · rw [List.replicate_succ]; iapply BigSepL.bigSepL_cons.2; iframe Hd Hds
     ipureintro; omega
@@ -6893,21 +6984,21 @@ theorem readerPool_checkin (γ : StoreNames) (dq : DFrac) (o : StoreObjs) :
   obtain ⟨rfl, rfl⟩ := Hv
   rw [StoreNames.withPhys_self]
   iunfold poolBody at HP
-  icases HP with ⟨%k, %j, %w, %r, Ha, Hao, Haw, Har, Hs, Hds, Hws, %Hk⟩
+  icases HP with ⟨%k, %j, %w, %r, %l, Ha, Hao, Haw, Har, Hs, Hds, Hws, Hlt, %Hk⟩
   icombine Hao Hto gives %Hle
   obtain ⟨j', rfl⟩ : ∃ j', j = j' + 1 := ⟨j - 1, by omega⟩
   imod ownTokAuth_delete_S γ.tko j' $$ Hao Hto with Hao
   imod ownTokAuth_S γ.tk k $$ Ha with ⟨Ha, Ht⟩
   rw [List.replicate_succ]
   icases BigSepL.bigSepL_cons.1 $$ Hds with ⟨Hd, Hds⟩
-  imod Hclose $$ [Hc Ha Hao Haw Har Hs Hds Hws H1] with -
+  imod Hclose $$ [Hc Hlt Ha Hao Haw Har Hs Hds Hws H1] with -
   · inext
     iexists γ.phys, o'
     rw [StoreNames.withPhys_self]
     iframe Hc
     iunfold poolBody
-    iexists k + 1, j', w, r
-    iframe Ha Hao Haw Har Hds Hws
+    iexists k + 1, j', w, r, l
+    iframe Hlt Ha Hao Haw Har Hds Hws
     isplitl [Hs H1]
     · rw [List.replicate_succ]; iapply BigSepL.bigSepL_cons.2; iframe H1 Hs
     ipureintro; omega
@@ -6935,21 +7026,21 @@ theorem readerPool_checkout_ws (γ : StoreNames) (dq : DFrac) (o : StoreObjs) :
   obtain ⟨rfl, rfl⟩ := Hv
   rw [StoreNames.withPhys_self]
   iunfold poolBody at HP
-  icases HP with ⟨%k, %j, %w, %r, Ha, Hao, Haw, Har, Hs, Hds, Hws, %Hk⟩
+  icases HP with ⟨%k, %j, %w, %r, %l, Ha, Hao, Haw, Har, Hs, Hds, Hws, Hlt, %Hk⟩
   icombine Ha Ht gives %Hle
   obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
   imod ownTokAuth_delete_S γ.tk k' $$ Ha Ht with Ha
   imod ownTokAuth_S γ.tkw _ $$ Haw with ⟨Haw, Htw⟩
   rw [List.replicate_succ]
   icases BigSepL.bigSepL_cons.1 $$ Hs with ⟨H1, Hs⟩
-  imod Hclose $$ [Hc Ha Hao Haw Har Hs Hds Hws Hd] with -
+  imod Hclose $$ [Hc Hlt Ha Hao Haw Har Hs Hds Hws Hd] with -
   · inext
     iexists γ.phys, o'
     rw [StoreNames.withPhys_self]
     iframe Hc
     iunfold poolBody
-    iexists k', j, w + 1, r
-    iframe Ha Hao Haw Har Hs Hds
+    iexists k', j, w + 1, r, l
+    iframe Hlt Ha Hao Haw Har Hs Hds
     isplitl [Hws Hd]
     · rw [List.replicate_succ]; iapply BigSepL.bigSepL_cons.2; iframe Hd Hws
     ipureintro; omega
@@ -6976,21 +7067,21 @@ theorem readerPool_checkin_ws (γ : StoreNames) (dq : DFrac) (o : StoreObjs) :
   obtain ⟨rfl, rfl⟩ := Hv
   rw [StoreNames.withPhys_self]
   iunfold poolBody at HP
-  icases HP with ⟨%k, %j, %w, %r, Ha, Hao, Haw, Har, Hs, Hds, Hws, %Hk⟩
+  icases HP with ⟨%k, %j, %w, %r, %l, Ha, Hao, Haw, Har, Hs, Hds, Hws, Hlt, %Hk⟩
   icombine Haw Htw gives %Hle
   obtain ⟨w', rfl⟩ : ∃ w', w = w' + 1 := ⟨w - 1, by omega⟩
   imod ownTokAuth_delete_S γ.tkw w' $$ Haw Htw with Haw
   imod ownTokAuth_S γ.tk k $$ Ha with ⟨Ha, Ht⟩
   rw [List.replicate_succ]
   icases BigSepL.bigSepL_cons.1 $$ Hws with ⟨Hd, Hws⟩
-  imod Hclose $$ [Hc Ha Hao Haw Har Hs Hds Hws H1] with -
+  imod Hclose $$ [Hc Hlt Ha Hao Haw Har Hs Hds Hws H1] with -
   · inext
     iexists γ.phys, o'
     rw [StoreNames.withPhys_self]
     iframe Hc
     iunfold poolBody
-    iexists k + 1, j, w', r
-    iframe Ha Hao Haw Har Hds Hws
+    iexists k + 1, j, w', r, l
+    iframe Hlt Ha Hao Haw Har Hds Hws
     isplitl [Hs H1]
     · rw [List.replicate_succ]; iapply BigSepL.bigSepL_cons.2; iframe H1 Hs
     ipureintro; omega
@@ -7031,7 +7122,7 @@ theorem readerPool_retire (γ : StoreNames) (dq : DFrac) (o : StoreObjs) (n : Na
   obtain ⟨rfl, rfl⟩ := Hv
   rw [StoreNames.withPhys_self]
   iunfold poolBody at HP
-  icases HP with ⟨%k, %j, %w, %r, Ha, Hao, Haw, Har, Hs, Hds, Hws, %Hk⟩
+  icases HP with ⟨%k, %j, %w, %r, %l, Ha, Hao, Haw, Har, Hs, Hds, Hws, Hlt, %Hk⟩
   icombine Ha Ht gives %Hle
   obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
   imod ownTokAuth_delete_S γ.tk k' $$ Ha Ht with Ha
@@ -7041,14 +7132,14 @@ theorem readerPool_retire (γ : StoreNames) (dq : DFrac) (o : StoreObjs) (n : Na
   imod ghostVar_update_halves (GF := GF) (r + 1) γ.tkr r r $$ Har Hret with ⟨Har, Htr⟩
   rw [List.replicate_succ]
   icases BigSepL.bigSepL_cons.1 $$ Hs with ⟨H1, Hs⟩
-  imod Hclose $$ [Hc Ha Hao Haw Har Hs Hds Hws] with -
+  imod Hclose $$ [Hc Hlt Ha Hao Haw Har Hs Hds Hws] with -
   · inext
     iexists γ.phys, o'
     rw [StoreNames.withPhys_self]
     iframe Hc
     iunfold poolBody
-    iexists k', j, w, r + 1
-    iframe Ha Hao Haw Har Hs Hds Hws
+    iexists k', j, w, r + 1, l
+    iframe Hlt Ha Hao Haw Har Hs Hds Hws
     ipureintro; omega
   iunfold idxSlot at H1
   icases H1 with ⟨-, Hrt⟩

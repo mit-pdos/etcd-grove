@@ -189,14 +189,14 @@ theorem mvcc.storeTxnWrite.delete.wp_proof
     · iapply (mvcc.changesAre_snoc ps ilog pend (.del k) «$r0_ptr» _ Hps hkvm') $$ [Hkvs Hkv]
       iframe Hkvs
       iunfold mvcc.kvPtrIs
-      iexists key, st, _, sc
+      iexists key, st, sc
       iframe Hkey
       simp only [↓reduceIte]
       iexists slice.nil
       isplitl []
       · iexact Hnil
       iexact Hkv
-    ipureintro; exact ⟨Hne, Htrnn, Hcrev⟩
+    ipureintro; exact ⟨Hne, Hsh, Htrnn, Hcrev⟩
   -- `item := lease.LeaseItem{Key: string(key)}`; `leaseID := tw.s.le.GetLease(item)`
   wp_apply (wp_bytes_to_string key k DFrac.discard) $$ [$Hkey] as -
   (try wp_auto)

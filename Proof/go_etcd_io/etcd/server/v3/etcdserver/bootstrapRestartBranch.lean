@@ -504,7 +504,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
       (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, restModel_local_size ps γ.boot L id Hst Hlog Hidps⟩)
       Hbe1 HbeM HbeR HbeC
   simp only [↓reduceIte] at hFinT
-  wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, Hfin⟩
+  wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, #HnNC, Hfin⟩
   · iframe Hc Hs Hbk Hbw Hnew Hwbt Hcb; try iframe #
   rw [imageRestAt_withMemBkts HI] at *
   icases Hfin with (%Hne | ⟨%Heq, Hdone⟩)
@@ -513,9 +513,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
       | nil => exact absurd rfl Hne
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
-    ihave Hnew := bootNewPostIn_newPostK _ _ _ _ _ _ _ $$ Hnew
-    iunfold backend.newPostK at Hnew
-    iunfold backend.newPostKM at Hnew
+    iunfold bootNewPostIn at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
@@ -532,7 +530,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   try wp_auto
   rw [Hbe1]
   wp_apply (bootRestart.confState_wp hBCS Hbnd cfg.Logger' d (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N D (membersDecode_rbData_of_image d HI))
+      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N D (membersDecode_rbData_of_image d HI) HbeM HbeR)
     $$ [Htok Hnew] as %csv ⟨Htok, Hnew, %keys, ⟨%Hkeys, %Hknd, %Hcsv⟩, Hvs, Hls⟩
   · iframe Htok Hnew; try iframe #
     ipureintro; exact Hlgnn
@@ -995,7 +993,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, restModel_local_size ps γ.boot Ls id Hst Hlog Hidps⟩)
       Hbe1 HbeM HbeR HbeC
   simp only [↓reduceIte] at hFinT
-  wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, Hfin⟩
+  wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, #HnNC, Hfin⟩
   · iframe Hc Hs Hbk Hbw Hnew Hwbt Hcb; try iframe #
   rw [imageRestAt_withMemBkts HI] at *
   icases Hfin with (%Hne | ⟨%Heq, Hdone⟩)
@@ -1004,9 +1002,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       | nil => exact absurd rfl Hne
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
-    ihave Hnew := bootNewPostIn_newPostK _ _ _ _ _ _ _ $$ Hnew
-    iunfold backend.newPostK at Hnew
-    iunfold backend.newPostKM at Hnew
+    iunfold bootNewPostIn at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
@@ -1023,7 +1019,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   try wp_auto
   rw [Hbe1]
   wp_apply (bootRestart.confState_wp hBCS Hbnd cfg.Logger' d (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N Ds (membersDecode_rbData_of_image d HI))
+      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N Ds (membersDecode_rbData_of_image d HI) HbeM HbeR)
     $$ [Htok Hnew] as %csv ⟨Htok, Hnew, %keys, ⟨%Hkeys, %Hknd, %Hcsv⟩, Hvs, Hls⟩
   · iframe Htok Hnew; try iframe #
     ipureintro; exact Hlgnn

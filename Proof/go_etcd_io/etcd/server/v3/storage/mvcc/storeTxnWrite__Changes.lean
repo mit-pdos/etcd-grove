@@ -40,7 +40,7 @@ theorem mvcc.storeTxnWrite.Changes.wp_proof :
   simp only [named, mvcc.idxWriterB_false]
   iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
-  ipureintro; exact ⟨Hbudget, ⟨Hps, Hlen⟩, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, ⟨Hps, Hlen⟩, Hne, Hsh, Htrnn, Hcrev⟩
 
 end proof
 

@@ -77,7 +77,7 @@ theorem mvcc.restoreChunk.wp_proof
     iunfold mvcc.rdCap at Hrc
     icases Hrc $$ %vsl %(mvcc.kvEncode e.kv) Hvsl Htok with ⟨%dqv, Hvb, Hvback⟩
     wp_apply (hUnm vsl e.kv «$r0_ptr» _ dqv) $$ [$Hvb $«$r0»]
-      as ⟨Hvb, %ks', %vs', %st, %uf, %sc, Hp, #Hks', #Hvs'⟩
+      as ⟨Hvb, %ks', %vs', %st, %sc, Hp, #Hks', #Hvs'⟩
     ihave Htok := Hvback $$ Hvb
     ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hp
     iStructNamedPrefix Hp "K"
@@ -96,7 +96,7 @@ theorem mvcc.restoreChunk.wp_proof
     cases ht : e.tomb
     · -- not a tombstone: the lease, if any, is recorded
       (try wp_auto)
-      ihave Hkvp : iprop(«$r0_ptr» ↦ mvcc.kvMsgOf st ks' vs' uf sc e.kv) $$
+      ihave Hkvp : iprop(«$r0_ptr» ↦ mvcc.kvMsgOf st ks' vs' slice.nil sc e.kv) $$
           [Kstate KKey KCreateRevision KModRevision KVersion KValue KLease KunknownFields KsizeCache]
       · iapply (typedPointsto_combine _ _ _ Hpnn)
         simp only [TypedPointsto.typedPointstoDef, mvcc.kvMsgOf]
@@ -120,7 +120,7 @@ theorem mvcc.restoreChunk.wp_proof
           iframe Hksl
           isplitr
           · ipureintro; rfl
-          iexists ks', vs', uf, st, sc
+          iexists ks', vs', slice.nil, st, sc
           iframe Hkvp Hks' Hvs'
         ihave HP := Hob $$ %(sint.nat n) %e %(revKeyValue.mk ksl «$r0_ptr» e.kv.key) %He HQe Hrkv
         have hlenS : ((sent ++ new).length : Int) = (sent.length : Int) + (sint.nat n : Int) := by
@@ -160,7 +160,7 @@ theorem mvcc.restoreChunk.wp_proof
           iframe Hksl
           isplitr
           · ipureintro; rfl
-          iexists ks', vs', uf, st, sc
+          iexists ks', vs', slice.nil, st, sc
           iframe Hkvp Hks' Hvs'
         ihave HP := Hob $$ %(sint.nat n) %e %(revKeyValue.mk ksl «$r0_ptr» e.kv.key) %He HQe Hrkv
         have hlenS : ((sent ++ new).length : Int) = (sent.length : Int) + (sint.nat n : Int) := by
@@ -184,7 +184,7 @@ theorem mvcc.restoreChunk.wp_proof
         refine ⟨by word, by omega, ?_⟩
         rw [List.length_append, Hn.2.2]; rfl
     · -- a tombstone: `delete`
-      ihave Hkvp : iprop(«$r0_ptr» ↦ mvcc.kvMsgOf st ks' vs' uf sc e.kv) $$
+      ihave Hkvp : iprop(«$r0_ptr» ↦ mvcc.kvMsgOf st ks' vs' slice.nil sc e.kv) $$
           [Kstate KKey KCreateRevision KModRevision KVersion KValue KLease KunknownFields KsizeCache]
       · iapply (typedPointsto_combine _ _ _ Hpnn)
         simp only [TypedPointsto.typedPointstoDef, mvcc.kvMsgOf]
@@ -206,7 +206,7 @@ theorem mvcc.restoreChunk.wp_proof
         iframe Hksl
         isplitr
         · ipureintro; rfl
-        iexists ks', vs', uf, st, sc
+        iexists ks', vs', slice.nil, st, sc
         iframe Hkvp Hks' Hvs'
       ihave HP := Hob $$ %(sint.nat n) %e %(revKeyValue.mk ksl «$r0_ptr» e.kv.key) %He HQe Hrkv
       have hlenS : ((sent ++ new).length : Int) = (sent.length : Int) + (sint.nat n : Int) := by

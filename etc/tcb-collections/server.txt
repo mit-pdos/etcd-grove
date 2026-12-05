@@ -92,7 +92,6 @@ axiom proto.UnmarshalUser.wp_proof
 axiom rafthttp.addPeerToProber.wp_proof
 axiom rafthttp.netErrNotRemoved_ok
 axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom semver.NewVersion.wp_proof
 axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof

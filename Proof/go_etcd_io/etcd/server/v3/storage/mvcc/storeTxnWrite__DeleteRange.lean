@@ -101,7 +101,7 @@ theorem mvcc.storeTxnWrite.DeleteRange.wp_proof
       simp only [named]
       iframe Htoks Htok Htw Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
       iframe #
-      ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+      ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
       ipureintro
       refine ⟨rfl, ?_⟩
       rw [hrev]; unfold mvcc.writeRev; rw [ite_eq_right hpne]
@@ -121,7 +121,7 @@ theorem mvcc.storeTxnWrite.DeleteRange.wp_proof
       simp only [named]
       iframe Htoks Htok Htw Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
       iframe #
-      ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+      ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
       ipureintro
       refine ⟨rfl, ?_⟩
       unfold mvcc.writeRev; rw [ite_eq_left hp]; congr 1
@@ -139,7 +139,7 @@ theorem mvcc.storeTxnWrite.DeleteRange.wp_proof
     simp only [named]
     iframe Htoks Htok Htw Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
     iframe #
-    ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+    ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
     ipureintro
     refine ⟨rfl, ?_⟩
     rw [hrev]; unfold mvcc.writeRev

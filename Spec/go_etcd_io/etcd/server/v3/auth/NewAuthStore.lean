@@ -86,7 +86,11 @@ at the etcd pin):
   contract's `RW`), which the server's apply thread never lends (no auth request is admitted). Its
   keys: a new user's or role's name, bounded by the contract (`authReqContractN`,
   `issues/etcd-auth-useradd-long-name-fatal.md`); its values: within bbolt's value bound
-  (`authRecordsFit`, a named workload premise).
+  (`authRecordsFit`, a named workload premise). Its requests: each admin request clause takes the
+  request `r` read-only and not nil (`apply.authReqContract`'s `Is`), and `UserGrantRole`'s a
+  valid-UTF-8 role, which the user record's `Roles` (a proto3 `string`) needs at `UnsafePutUser`'s
+  `Marshal` (#89 step 1b, 2026-12-04; `notes/axiom-review/newauthstore-nofit.md`: until then any
+  `r`, and `UserGrantRole(nil)` or a grant of a role named `"\xff"` panics).
 * The reader resource `RD` is a reader slot of the store's `enabledMu` (a `sync.RWMutex`, made by
   `NewAuthStore`): the lock's slots, one per reader (D14i, 2026-10-17: the request path's and the
   apply thread's each hold one; the Go `RWMutex` panics only beyond `2 ^ 30` readers); likewise of

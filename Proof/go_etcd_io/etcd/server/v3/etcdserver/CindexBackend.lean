@@ -95,6 +95,32 @@ theorem metaTermOf_of_metaIs {S : Data} {m : MetaCI} (h : metaIs S m) : metaTerm
     simp only
     rw [List.take_of_length_le (Nat.le_of_eq (u64Be_length _)), beToU64_u64Be]
 
+/-- **Data holding the meta keys `m` has a real instance's well-formed hook values** (the
+backend-model predicate stage, part 2, 2026-12-05): `KBReal.P`'s hook keys are `Meta`'s, and its
+consistent index and term are absent or a nonzero `u64Be` (`encMeta`), what `kbHV` asks; so the
+constructor's bit `hvWInit` is `true` at the server's every open (`hvWInit_of_wf`). -/
+theorem KBReal_hvWfD_of_metaIs (d : mvcc.KBReal) {D : Data} {m : MetaCI} (h : metaIs D m) :
+    hvWfD (mvcc.KBReal.P d) D := by
+  unfold hvWfD entWfD hvEnt
+  intro n k v hv hk
+  by_cases hn : n = schema.metaName
+  · subst hn
+    show mvcc.kbHV k v
+    rintro (rfl | rfl)
+    · rw [h.1] at hv
+      unfold encMeta at hv
+      split at hv
+      · cases hv
+      · rename_i h0
+        exact ⟨m.1, h0, (Option.some.inj hv).symm⟩
+    · rw [h.2] at hv
+      unfold encMeta at hv
+      split at hv
+      · cases hv
+      · rename_i h0
+        exact ⟨m.2, h0, (Option.some.inj hv).symm⟩
+  · exact mvcc.KBReal.P_hv_of_ne d hn hk
+
 /-- The backend's parameters make the consistent index's three keys in `Meta` the hook's own
 (`Meta` in the table, a hook's bucket, the index, term and (keepfix (c)) raft-term keys `HK`), with room for
 the hook's three puts, and (D22, 2026-10-23) `Meta` not a tracked bucket (`RB`). -/
@@ -477,7 +503,7 @@ theorem hookTM_put_ci (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) 
   have hhk' : P.hk schema.metaName schema.ciKeyBytes = true := ciKeys_hk hP (Or.inl rfl)
   wp_apply (hPut γ P W Pk b t st bk mvcc.metaBI key val schema.ciKeyBytes (u64Be x) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
-      (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, rfl⟩)) false false)
+      (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩)) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
     rw [fkPut_eq γ _ _ (by decide)]
@@ -546,7 +572,7 @@ theorem hookTM_put_term (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF
   have hhk' : P.hk schema.metaName schema.termKeyBytes = true := ciKeys_hk hP (Or.inr rfl)
   wp_apply (hPut γ P W Pk b t st bk mvcc.metaBI key val schema.termKeyBytes (u64Be x) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
-      (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, rfl⟩)) false false)
+      (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩)) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
     rw [fkPut_eq γ _ _ (by decide)]

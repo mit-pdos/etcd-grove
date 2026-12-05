@@ -58,11 +58,16 @@ close each of what it closes (`server.go`'s `Cleanup`; each field's `nil` check 
   `backend.Close`, whose post `Cleanup`
   passes on (the data `D` the stop's commit left, what the
   stopped batch lock held at it, `bStopView`, and the file holding `D`, or bbolt's close error);
+* (2026-12-05, `/version`'s item 1, option B, coordinator-E #85 7434609142) the server's whole live flag `γlv` at
+  `false`: under `bemu`'s write side `Cleanup` takes `bemuP`'s open share of `d` (refuting its closed case by the
+  flag), which the census update takes too (a pool share of `d`'s open token, `bkRPool_intro`'s freed one), and,
+  once `d` is closed, flips the flag to `true` for good and leaves `bemuP`'s closed case, which no reader holding a
+  part of the flag at `false` can meet; the flag is not given back;
 * the compactor (`s.compactor`), nil or with its contract (`compactorOk`, whose `Stop` needs
   nothing). -/
 abbrev EtcdServer.Cleanup.spec : Prop :=
   ∀ (s lp : Loc) (kv : GoInterface) (γ : mvcc.api.MvccName) (q : Qp) (Pkm : IProp GF) (stl : Loc)
-    (K : IProp GF) (γbe : GName) (d : mvcc.KBReal) (dq : DFrac) (W Pk : IProp GF) (cp : GoInterface)
+    (K : IProp GF) (γbe γlv : GName) (d : mvcc.KBReal) (dq : DFrac) (W Pk : IProp GF) (cp : GoInterface)
     (X Y : IProp GF) (tg : Option Fs.Ino),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp ∗
@@ -70,18 +75,18 @@ abbrev EtcdServer.Cleanup.spec : Prop :=
       mvcc.api.mvccReaders γ mvcc.api.mvccReaderN ∗
       mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm ∗
       srvAuthStoreAddr s ↦□ auth.authIface stl ∗ authCloser stl K ∗ K ∗
-      srvBemuReaderAt s γbe ∗ srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
-      dghostVar γbe dq (bkKey d) ∗
+      srvBemuReaderAt s γbe γlv ∗ srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
+      dghostVar γbe dq (bkKey d) ∗ dghostVar γlv (DFrac.own 1) false ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.isStopChansM d.γB d.P W Pk d.be tg ∗
       (mvcc.api.mvccClosed γ ∗ mvcc.api.mvccReaders γ mvcc.api.mvccReaderN ∗
-        mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm ={⊤}=∗
+        mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm ∗ backend.bOpen d.γB backend.rdOpen ={⊤}=∗
         backend.bOpen d.γB 1 ∗ mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm) ∗
       -- (2026-11-04, R2b-3d stage 3) a request `X ⇒ Y` of the backend's stop commit
       X ∗ backend.commitReq d.γB d.P Pk d.be X Y ∗
       srvCompactorAddr s ↦□ cp ∗ compactorOk cp }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Cleanup")) (Val #()))
   {{ RET #(); K ∗ mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm ∗
-      srvBemuReaderAt s γbe ∗ srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
+      srvBemuReaderAt s γbe γlv ∗ srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
       dghostVar γbe dq (bkKey d) ∗ Y ∗
       ∃ D : backend.Data, backend.bStopView d.γB d.P W Pk D ∗
         -- (S5, 2026-11-18) the closed backend's file (`backend.Close`'s `bClosed`: its inode, which

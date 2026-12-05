@@ -28,6 +28,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.NewStoreImage
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.NewStoreLineup
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RWMutexWLocked
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.NewStorePool
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderLate
 
 @[expose] public section
 
@@ -355,6 +356,7 @@ theorem mvcc.NewStore.wp_proofR
   imod ownTokAuth_alloc (GF := GF) with ⟨%γtkw, Htkwa⟩
   imod ghostVar_alloc (GF := GF) (mvcc.nJobRd (some d) + 1) with ⟨%γtkr, Htkr0⟩
   icases ghostVar_halves γtkr _ $$ Htkr0 with ⟨Htkra, Hret0⟩
+  imod (ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName × mvcc.PhysNames)) with ⟨%γrc, HrcM⟩
   imod mvcc.crevPermIs_alloc Perm with ⟨%γcp, #Hcp⟩
   -- the API's ghost names at the image's log and compaction revision
   obtain ⟨pr, hpr⟩ := mvcc.pndW_compl wq
@@ -362,24 +364,26 @@ theorem mvcc.NewStore.wp_proofR
     with ⟨%γa, HXa, HYa, HFla, HCa, HCp, HCc1, HCc4, #HClb, HCt, HCn, #HCl0, HwY, HwM, HCrdk⟩
   obtain ⟨γ, hγi, hγb, hγc, hγl, hγr, hγh, hγhf, hγk, hγm, hγfin, hγs, hγok, hγw, hγwr, hγwk,
       hγwv, hγcur, hγrst, hγtk, hγtko, hγwsd, hγtkw, hγtkr, hγmk, hγcm, hγsx, hγcp, hγapi, hγrcv,
-      hγjc, hγrcl⟩ :
+      hγjc, hγrcl, hγrc⟩ :
       ∃ γ : mvcc.StoreNames,
       γ.idx = γi ∧ γ.bucket = γb ∧ γ.clog = γc ∧ γ.leases = γl ∧ γ.revs = γr ∧ γ.hook = γh ∧
       γ.hookFn = γhf ∧ γ.kb = some d ∧ γ.cmeta = γm ∧ γ.fin = γfin ∧ γ.sch = γs ∧ γ.cok = γok ∧
       γ.watchQ = wq ∧ γ.wr = γwr ∧ γ.wk = γwk ∧ γ.wv = γwv ∧ γ.cur = γcur ∧ γ.rst = γrst ∧
       γ.tk = γtk ∧ γ.tko = γtko ∧ γ.wsd = γwsd ∧ γ.tkw = γtkw ∧ γ.tkr = γtkr ∧ γ.mwk = γmk ∧
       γ.cm = d.cm ∧ γ.sx = γx ∧ γ.cperm = γcp ∧ γ.api = γa ∧ γ.rcv = γrcv ∧
-      γ.jc = γjc ∧ γ.rcl = γrcl :=
+      γ.jc = γjc ∧ γ.rcl = γrcl ∧ γ.rc = γrc :=
     ⟨⟨γi, γb, γc, γl, γr, γh, γhf, some d, γm, γfin, γs, γok, wq, γwr, γwk, γwv, γcur, γrst, γtk,
-        γtko, γwsd, γtkw, γtkr, γmk, d.cm, γx, γcp, γa, γrcv, γjc, γrcl⟩,
+        γtko, γwsd, γtkw, γtkr, γmk, d.cm, γx, γcp, γa, γrcv, γjc, γrcl, γrc⟩,
       rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   have hkγ : γ.kb = some d := hγk
   have hcmγ : mvcc.kbCmpM γ.kb ↔ d.cm = true := by rw [hγk]; simp [mvcc.kbCmpM]
   ihave #HcpIs : mvcc.crevPermIs γ Perm $$ []
   · iunfold mvcc.crevPermIs; rw [hγcp]; iexact Hcp
   rw [← hγrst] at *
   rw [← hγtk, ← hγtko, ← hγtkw, ← hγtkr]
+  ihave HrcM : ghostMapAuth (GF := GF) γ.rc 1 (∅ : GMap Nat (GName × mvcc.PhysNames)) $$ [HrcM]
+  · rw [hγrc]; iexact HrcM
   ihave Hwsd : mvcc.wsDep γ $$ [Hwsd]
   · iunfold mvcc.wsDep; rw [hγwsd]; iexact Hwsd
   rw [← hγwr] at *
@@ -606,7 +610,7 @@ theorem mvcc.NewStore.wp_proofR
       |={⊤}=> mvcc.nsReady «$r0_ptr» γ d r ([[], []] ++ R) ti
       $$ [HiwNR Hil Hc1 Hc2 Hauth HauthR Htoks Hwv1 Hwv2 Hwk HviewW HviewP Hcres Hrg Hmrest HvalsL HbkT
         Hlrd HYa HwY Hrcv1 HXa HFla HcurWi HcurRev HcurPool HcurF HrstF HrstR Htka Htkoa Htkwa Htkra
-        Hrts fifoSched stopc HcuR HcuM Hright Hcmp0 Hjc1 Hsrm Hq0 HsStop Hstop Hwr HwM HwsdL]
+        Hrts fifoSched stopc HcuR HcuM Hright Hcmp0 Hjc1 Hsrm Hq0 HsStop Hstop Hwr HwM HwsdL HrcM]
   · iintro HD
     iunfold mvcc.restoreDone at HD
     icases HD with ⟨⟨Hrt, Hreg⟩, Hnc, -, HQ, HcurA, HcmA, Hfb, Hfidx⟩
@@ -691,7 +695,7 @@ theorem mvcc.NewStore.wp_proofR
       iframe Hauth Hiw Hc1 Hwv1 HcurA Hlrd HY Hrtk
       iframe #
       ipureintro
-      exact ⟨by omega, by simp⟩
+      exact ⟨by omega, by simp, mvcc.LogShape.init hR.1⟩
     -- the batch lock's resource at `L'`, its registration pending
     ihave HviewW := mvcc.bucketViewL_image γ d hkγ _ _ hlb r ents hcut hoff hcge $$ [HviewW]
     · iframe HviewW Hclbc Hcert
@@ -706,7 +710,7 @@ theorem mvcc.NewStore.wp_proofR
       iunfold mvcc.writerKey
       iframe Hwk Hwv2 HviewW Hcres HwPin
       iframe #
-      ipureintro; simp
+      ipureintro; exact ⟨by simp, mvcc.LogShape.init hR.1⟩
     ihave Hrg : mvcc.kbRegRight (GF := GF) γ.kb $$ [Hrg]
     · rw [hγk]; iexact Hrg
     imod mvcc.writerReg_allocP «$r0_ptr» γ ⊤ $$ [Hrg HW] with #HrgI
@@ -733,18 +737,19 @@ theorem mvcc.NewStore.wp_proofR
     ihave Hslots := mvcc.idxSlots_of γ (⟨GoInterface.ok bi, ti, sc, stopc⟩ : mvcc.StoreObjs) _
       $$ [Hird Hrts]
     · iframe Hird Hrts
+    imod mvcc.lateBody_alloc γ (⟨GoInterface.ok bi, ti, sc, stopc⟩ : mvcc.StoreObjs) $$ HrcM with Hlate
     imod (inv_alloc mvcc.poolN ⊤ iprop(∃ (p : mvcc.PhysNames) (o : mvcc.StoreObjs),
         mvcc.curAt (γ.withPhys p) (DFrac.own (1 : Qp).half.half.half) o ∗
           mvcc.poolBody (γ.withPhys p) o))
-      $$ [Htka Htkoa Htkwa Htkra Hslots HcurPool] with #Hpool
+      $$ [Htka Htkoa Htkwa Htkra Hslots HcurPool Hlate] with #Hpool
     · inext
       iexists γ.phys, _
       rw [mvcc.StoreNames.withPhys_self]
       iframe HcurPool
       iunfold mvcc.poolBody
-      iexists mvcc.nReaders - mvcc.nJobRd (some d) - 1, 0, 0, mvcc.nJobRd (some d) + 1
+      iexists mvcc.nReaders - mvcc.nJobRd (some d) - 1, 0, 0, mvcc.nJobRd (some d) + 1, 0
       rw [List.replicate_zero]
-      iframe Htka Htkoa Htkwa Htkra Hslots
+      iframe Htka Htkoa Htkwa Htkra Hslots Hlate
       isplitl []
       · iapply BigSepL.bigSepL_nil_intro; iempintro
       isplitl []
@@ -1032,7 +1037,8 @@ theorem mvcc.NewStore.wp_proofR
       (mvcc.hookFn γ) iprop(mvcc.storeRT γ ∗ mvcc.restoreRegM d) (mvcc.storeWT γ)
       (mvcc.storeW «$r0_ptr» γ) (mvcc.kbWi γ.kb) iprop(True) (mvcc.kbRecs γ.kb γ.bucket r)
       (mvcc.storeCmp γ) (mvcc.storePutOk γ) (mvcc.storeRb γ) (mvcc.storeBt γ)
-      (mvcc.kbMWv γ.kb γ.bucket) (mvcc.kbSR γ.kb) (mvcc.kbSRh γ.kb) (DFrac.own 1) (DFrac.own 1) R
+      (mvcc.kbMWv γ.kb γ.bucket) (mvcc.kbSR γ.kb) (mvcc.kbSRh γ.kb) (mvcc.storeOpen γ) (DFrac.own 1)
+      (DFrac.own 1) R
       (mvcc.nsRevP0 «$r0_ptr») (mvcc.nsRevP «$r0_ptr» r) (mvcc.nsRevK «$r0_ptr» r)
       (mvcc.nsRevQ «$r0_ptr» γ r ([[], []] ++ R) ents ti)
       (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) (1 : Qp).half (1 : Qp).half r ents

@@ -42,6 +42,8 @@ abbrev Lease_LeasesGranted_dist.spec : Prop :=
   ∀ [π : NetProtoGS] (cl lp : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (G : List w64),
   Γ.kv.lm = .mono →
+  -- (#84 part 2, group L, 2026-12-04) an auth-off view: its lease entries are defined (`etcdLeaseSvc`)
+  Γ.auth = false →
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (see the docstring)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗

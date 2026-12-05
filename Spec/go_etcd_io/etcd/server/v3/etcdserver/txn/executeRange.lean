@@ -6,6 +6,7 @@ transaction or read-only wrapper). Lean-first; see `InvRange.lean`, `RangeModel.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ReplyRt
 
 @[expose] public section
 
@@ -35,7 +36,8 @@ local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.
 from its `Txn.Range` call's `stateOk` at the revision read (`srvPre_stateOk`, below).
 
 (Strict M1, 2026-11-05: restated over mvcc's API as `notes/mvcc-api-clients/TxnSpecs.lean`
-drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`.) -/
+drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`. #81 R-W D5', 2026-12-05, ledger of that date: and the
+reply's runtime cells if it answered, `txn.rangeRtIf`.) -/
 abbrev txn.executeRange.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (nd : Bool) (lg : Loc)
     (tw : GoInterface) (γ : MvccName) (trace : Loc) (te : Bool) (k : MTxn) (r : Loc) (o : OpFull)
@@ -49,6 +51,7 @@ abbrev txn.executeRange.spec : Prop :=
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       mvcc.api.mvccTxn tw γ trace k ∗ traceutil.ownTrace trace te ∗
       txn.rangeResult resp err k.readLog k.readRev k.state.crev o withTotal ∗ txn.rangeHdr resp err ∗
+      txn.rangeRtIf resp err ∗
       ⌜nd = true → err = GoInterface.nil ∨ sint.Z k.readRev < sint.Z o.base.rev ∨
         sint.Z (mvcc.rangeRev k.readRev o.base.rev) < k.state.crev⌝ }}
 

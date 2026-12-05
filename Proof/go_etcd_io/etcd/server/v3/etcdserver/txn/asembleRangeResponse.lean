@@ -39,7 +39,7 @@ theorem txn.kvsAt_append' (A B : List (Loc × EtcdKv)) :
 theorem txn.kvAt_persist' (p : Loc) (v : EtcdKv) :
     txn.kvAt (GF := GF) p v ⊢ |==> txn.kvIs p v := by
   simp only [txn.kvAt, mvcc.kvPtrIs, ↓reduceIte]
-  iintro ⟨%ks, %st, %uf, %sc, #Hk, %vsl, #Hv, Hp⟩
+  iintro ⟨%ks, %st, %sc, #Hk, %vsl, #Hv, Hp⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hp with ⟨Hp, %Hnn⟩
   iStructNamed Hp
   ipersist Key
@@ -110,6 +110,12 @@ theorem txn.asembleRangeResponse.wp_proof : txn.asembleRangeResponse.spec (GF :=
   have hvl : vs.length = l.length := by rw [← Hl]; simp
   ihave %HrespNN := typedPointsto_not_null _ _ _ $$ «$r0»
   iStructNamed «$r0»
+  -- the reply's hidden cells into protobuf's invariant (#81 R-W D5', F1)
+  ihave Hu1 : (slice.nil ↦* ([] : List w8)) $$ []
+  · iapply ownSlice_nil
+  imod pbMsg_alloc etcdserverpb.RangeResponse _ _ _ _ [] _ (ufWire_nil _)
+    $$ [state sizeCache unknownFields Hu1] with #Hpb1
+  · iframe
   wp_join iprop(∃ (sl' : GoSlice) (l' : List (Loc × EtcdKv)),
       rr ↦ ({ KVs' := sl', Rev' := rev, Count' := count } : go_etcd_io.etcd.server.v3.storage.mvcc.RangeResult) ∗
       sl' ↦* l'.map Prod.fst ∗ txn.kvsAt l' ∗
@@ -211,14 +217,14 @@ theorem txn.asembleRangeResponse.wp_proof : txn.asembleRangeResponse.spec (GF :=
       wp_apply wp_load_slice_index sl' (sint.Z (W64 (n : Int))) _ (DFrac.own 1) x.1 (by omega) $$ [Hsl] as Hsl
       · iframe; ipureintro; rw [hnN, List.getElem?_map, hx]; rfl
       simp only [txn.kvAt, mvcc.kvPtrIs, ↓reduceIte]
-      icases Hx with ⟨%ksx, %stx, %ufx, %scx, #Hkx, %vsx, #Hvx, Hpx⟩
+      icases Hx with ⟨%ksx, %stx, %scx, #Hkx, %vsx, #Hvx, Hpx⟩
       wp_auto
       rw [show txn.respKv o x.2 = { x.2 with value := [] } by simp [txn.respKv, hko]]
       isplitl []
       · ipureintro; rfl
       ihave #Hnil := ownSlice_nil (V := w8) (GF := GF) DFrac.discard
       iframe Hsl rr Hrr Hgi
-      iexists ksx, stx, ufx, scx
+      iexists ksx, stx, scx
       iframe Hkx
       iexists slice.nil
       iframe Hnil
@@ -273,7 +279,13 @@ theorem txn.asembleRangeResponse.wp_proof : txn.asembleRangeResponse.spec (GF :=
     ipersist Count
     ipersist Hks
     iclear Hrest
-    imod txn.kvsAt_persist' _ $$ Hdone with #Hdone
+    imod txn.kvsAt_roC _ _ $$ Hdone with #Hro
+    ihave #Hdone := txn.kvsRoC_kvsIs _ _ $$ Hro
+    ihave Hu2 : (slice.nil ↦* ([] : List w8)) $$ []
+    · iapply ownSlice_nil
+    imod pbMsg_alloc etcdserverpb.ResponseHeader _ _ _ _ [] _ (ufWire_nil _)
+      $$ [stateH sizeCacheH unknownFieldsH Hu2] with #Hpb2
+    · iframe
     wp_auto
     iapply HΦ
     have e1 : (l'.map (fun x => (x.1, txn.respKv o x.2))).map Prod.fst = l'.map Prod.fst := by
@@ -289,13 +301,18 @@ theorem txn.asembleRangeResponse.wp_proof : txn.asembleRangeResponse.spec (GF :=
       iexists «$v0_ptr», ks, l'.map Prod.fst
       iframe #
       ipureintro; exact Hv0nn
-    unfold txn.respHdrOwn
-    iexists «$v0_ptr»
-    iframe Header
-    isplitl []
-    · ipureintro; exact Hv0nn
-    iexists _, _, _, _
-    iframe
+    isplitl [ClusterIdH MemberIdH RaftTermH LeaderIdH]
+    · unfold txn.respHdrOwn
+      iexists «$v0_ptr»
+      iframe Header
+      isplitl []
+      · ipureintro; exact Hv0nn
+      iexists _, _, _, _
+      iframe
+    unfold txn.rangeRespRt
+    iframe Hpb1
+    iexists «$v0_ptr», ks, l'.map Prod.fst, ((txn.srvTrunc o vs).map (txn.respKv o)).map mvcc.kvCOf
+    iframe Header Hpb2 Kvs Hks Hro
 
 end proof
 

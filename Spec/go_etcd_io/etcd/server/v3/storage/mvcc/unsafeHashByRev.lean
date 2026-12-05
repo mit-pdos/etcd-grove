@@ -27,7 +27,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 entries `es` under its token `Tok` (`keyForEach`; the token since the backend-model predicate stage,
 2026-12-05: the real backend walks only a held reader), every key one `BytesToBucketKey` accepts (`bucketKeyOk`: the hasher
 decodes each), and the map `keep` at any fraction (given back): it returns (some hash, the walk's
-error). The hash's value is not stated (no client of the spec reads it yet). -/
+error, `nil`: the hasher's visitor never fails; stated since the late-reader stage, 2026-12-05, for
+`store.hashByRev`'s `hashErrOk`). The hash's value is not stated (no client of the spec reads it yet). -/
 abbrev mvcc.unsafeHashByRev.spec : Prop :=
   ∀ (tx : GoInterface) (Tok : IProp GF) (es : List (GoString × GoString)) (prev rev : w64)
     (keep : GoMap) (dq : DFrac) (K : GMap Revision Unit),
@@ -35,7 +36,8 @@ abbrev mvcc.unsafeHashByRev.spec : Prop :=
       mvcc.keyForEach tx Tok es ∗ ⌜∀ e ∈ es, mvcc.bucketKeyOk e.1⌝ ∗ Tok ∗ ownMap keep dq K }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.mvcc.unsafeHashByRev))
       (Val #tx)) (Val #prev)) (Val #rev)) (Val #keep))
-  {{ (r : KeyValueHash) (err : GoInterface), RET (PairV #r #err); Tok ∗ ownMap keep dq K }}
+  {{ (r : KeyValueHash) (err : GoInterface), RET (PairV #r #err); ⌜err = GoInterface.nil⌝ ∗ Tok ∗
+      ownMap keep dq K }}
 
 end spec
 

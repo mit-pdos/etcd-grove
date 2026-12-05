@@ -77,7 +77,7 @@ theorem storeTxnWriteCore_takeYc (tw s : Loc) (γ : StoreNames) (trace : Loc) (i
   simp only [named]
   iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY' Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
-  ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
 
 /-- A write transaction leaves room for its revision (its token is counted by the budget). -/
 theorem storeTxnWriteCore_room (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
@@ -98,7 +98,7 @@ theorem storeTxnWriteCore_room (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilo
     unfold revToken
     iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
     iframe #
-    ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+    ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
   ipureintro; omega
 
 end defs

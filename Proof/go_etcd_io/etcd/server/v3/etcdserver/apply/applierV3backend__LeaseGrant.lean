@@ -78,7 +78,22 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
     cases err with
     | nil => exact absurd rfl Hne.1
     | ok ei =>
+      iapply wp_fupd
       wp_auto
+      -- (#81 R-W D7 extended) the reply, returned with the error: the literal's hidden cells into
+      -- protobuf's invariant, its fields read-only
+      icases (typedPointsto_not_null_dup _ _ _) $$ «$r0» with ⟨Hr0, %Hnn⟩
+      iStructNamed Hr0
+      ipersist ID
+      ipersist TTL
+      ipersist Error
+      ipersist Header
+      ihave Hu : (slice.nil ↦* ([] : List w8)) $$ []
+      · iapply ownSlice_nil
+      imod pbMsg_alloc etcdserverpb.LeaseGrantResponse _ _ _ _ [] _ (ufWire_nil _)
+        $$ [state sizeCache unknownFields Hu] with #Hrpb
+      · iframe
+      imodintro
       iapply HΦ
       iframe Htt
       iexists (Outcome.rejected .backend)
@@ -113,7 +128,20 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
       iexists _
       isplitr
       · ipureintro; rfl
-      iright; ipureintro; exact Hne.1
+      iright; isplitr
+      · ipureintro; exact Hne.1
+      iunfold apply.grantErrRespIs
+      iright
+      isplitr
+      · ipureintro; exact Hnn
+      isplitr
+      · iexists _; iexact ID
+      isplitr
+      · iexists _; iexact TTL
+      isplitr
+      · iexists _; iexact Error
+      iframe Hrpb
+      ileft; iexact Header
   · obtain ⟨He, Hgi⟩ := Hok
     subst He
     ihave HPP : iprop(Post ∨ (Pre ∗ ⌜∃ e, Outcome.applied log false = .rejected e⌝)) $$ [HPost]
@@ -134,12 +162,18 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
     wp_auto
     wp_apply HTTL as %tt -
     iapply wp_fupd
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hh, Hhf, Hrev, Hnx, Hlbh, %Hlen, -⟩
+    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hh, Hhf, Hrev, Hnx, Hlbh, %Hlen, #Hhpb⟩
     ipersist ID
     ipersist TTL
     ipersist Error
     ipersist Header
     ipersist Hrev
+    -- the literal's hidden cells into protobuf's invariant (#81 R-W D7)
+    ihave Hu : (slice.nil ↦* ([] : List w8)) $$ []
+    · iapply ownSlice_nil
+    imod pbMsg_alloc etcdserverpb.LeaseGrantResponse _ _ _ _ [] _ (ufWire_nil _)
+      $$ [state sizeCache unknownFields Hu] with #Hrpb
+    · iframe
     imodintro
     iapply HΦ
     iframe Htt
@@ -184,6 +218,9 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
       · iexists _; iexact TTL
       isplitr
       · iexists _; iexact Error
+      isplitl [Hhf Hnx Hlbh]
+      rotate_left
+      · iexact Hrpb
       iexists log
       iunfold apply.grantHdr
       isplitl [Hhf]
@@ -195,7 +232,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
         iunfold apply.hdrFields at Hhf
         iexact Hhf
       iexists h, _
-      iframe Header Hrev Hnx Hlbh
+      iframe Header Hrev Hnx Hlbh Hhpb
       ipureintro
       refine ⟨?_, Hlen.1, Hlen.2⟩
       word

@@ -8,6 +8,126 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: three nullary or workload `Prop`s of the spec plan converge to #89's forms: `Grpc.msgsFit`, `Lease.leasesOutliveRun`, `Auth.recordsFit`'s value bound (#89, its plan's F-a; #89 lead, helper specplan)
+
+- **Spec.** `SpecPlan/Spec/google_golang_org/grpc/Api.lean` (`opaque msgsFit`, taken by `start.spec`/`startHTTP.spec`,
+  the right to `Server.Serve`, and by `NewClient.spec`; carried by `ApiClient`'s `cfgOk`/`clientPre` to `Client.dial`);
+  `SpecPlan/Spec/go_etcd_io/etcd/server/v3/lease/Api.lean` (`opaque leasesOutliveRun`, taken by `NewLessor.spec` at
+  its expiry mode `exp = false`; `etcdserver/ApiBoot.lean`'s `leaseBootRes` at `EnvCfg.leaseExpiry = false`);
+  `SpecPlan/Spec/go_etcd_io/etcd/server/v3/auth/Api.lean` (`opaque recordsFit a`, its value bound: each record's
+  `authpb` encoding within `Schema.putFits`, whose entry bound is bbolt's `bboltEntryMax`), with the schema's
+  `authBatchTx.UnsafePutUser`/`UnsafePutRole` premise and `txWr`'s put premise `putFits`.
+- **Defect.** Issue #89 (Upamanyu): a top-level statement takes no argument-free opaque `Prop`; each one is proved,
+  replaced by a plain checkable condition, or narrowed to a per-function axiom over a real, argument-carrying fact.
+  The spec plan, which `Spec/` converges to, still had two such premises (`msgsFit`, `leasesOutliveRun`), and the
+  value-bound part of `recordsFit`, which the real proofs show is not needed.
+- **Evidence.** The #89 plan (`/shared/tmp/zeldovich-coordinator/issue89/PLAN.md`, §2, §4, §6), approved with its six
+  answers (#89 7420568193). For `recordsFit`'s value bound, the #89 step 1 finding: no real proof used `authRecordsFit`;
+  the real backend's `batchTx.unsafePut` returns only for an entry within `bboltEntryMax` (bbolt's fork refuses a
+  larger one since 3f8520bd, and the backend `lg.Fatal`s), so a record over it is an exit
+  (`nonissues/etcd-auth-record-too-large-fatal.md`), and the opaque was deleted (branch `i89-authfit`;
+  `notes/axiom-review/newauthstore-nofit.md`). The real `schema.authBatchTx.UnsafePutUser.spec` has no size premise.
+- **Change (done).**
+  - `recordsFit a`: keeps the name bound (now `Schema.keyFits`: non-empty, at most `MaxKeySize`) and the revision
+    bound; the encoding bound goes. `Schema.keyFits` is new (`putFits` = `keyFits` and the entry bound); `txWr`'s put
+    takes `keyFits k` (was `putFits k v`), and `UnsafePutUser`/`UnsafePutRole` take `keyFits (userName c)` (was
+    `∀ bs, encodes c bs → putFits name bs`). **Left open:** the backend's realization of `txWr`'s put (`SchemaTx`'s
+    `btWr` row, marked) needs SpecPlan's 4a puts (`batchTx.unsafePut`, `UnsafePut`, `UnsafeSeqPut`,
+    `batchTxBuffered.UnsafePut`/`UnsafeSeqPut`, all taking the entry bound as a premise) and 4c's `Bucket.Put` (the
+    bound a premise, `bboltEntryMax = 2^28`) restated as the real tree's: the fork's `Put` refuses an entry above
+    `maxEntrySize = 2^31 - 17`, the backend's put returns only within it. Until then that row is not provable from 4a.
+    Marshal's `Proto.Content.fits` of a record (under `2^48`) stays `UnsafePut{User,Role}`'s premise, the auth store's
+    sketch's to discharge (a stored record was accepted by bbolt; one admin request adds at most `--max-request-bytes`).
+  - `leasesOutliveRun`: deleted. Leases expire in every mode: `Lease.Cfg` loses its `expiry` field, `NewLessor.spec` its
+    `exp` and the premise `exp = false → leasesOutliveRun` (the run loop may send any lease it finds expired, at any
+    time, as Perennial's clock is arbitrary), `expiredCh_recv` its `c.expiry = true` gate, and `leaseBootRes cfg ecfg`
+    is `⌜ecfg.leaseExpiry = true⌝` (was `⌜ecfg.leaseExpiry = false → leasesOutliveRun⌝`): no etcd server realizes
+    W0's `EnvCfg.leaseExpiry = false` any more (its docstring says so). #89 §4's target; `Spec/` keeps
+    `lease.leasesNoExpiry` until that target lands.
+  - `msgsFit`: deleted (the minimal form; the rest is follow-up). A request's size is an argument-carrying premise of
+    the call that sends it: `⌜Content.fits c⌝` of the request's content in `attemptOk_call` (the invoker `Invoke`
+    runs) and `cliSend_send`. A reply's is each registered handler's bound: `unaryOut`'s reply carries
+    `Content.fits c` (was `depth c < depthMax`, which `fits` includes), `srvSend_send` takes `⌜Content.fits c⌝`, both
+    reached by `start`'s `regsOk`. A decoded request fits (`decOk_call`'s post, grpc's receive limit; was its depth).
+    `NewClient.spec`, `start.spec`, `startHTTP.spec` and `ApiClient`'s `cfgOk` lose `⌜msgsFit⌝`.
+  - **Follow-ups (msgsFit).** The client's realization of `AttemptTriple`/`RemoteCallTriple` and its stream sends
+    (watch, lease keep-alive) must discharge the request's `fits` from the caller's data: a `fits` (or KV-shape)
+    premise on the client's call specs' arguments. Each v3rpc handler's reply bound (`HandlerTriple`s, `unaryOut`'s
+    and `srvSend`'s `fits`) from the request's limits and the state it reads, with the KV-shape law owned by the KV
+    API (a cluster parameter "keys in `K`, values at most `V` bytes", an argument-carrying premise of each write's
+    spec that the drivers discharge): #89 §6, after #81 group S.
+- **Decision.** Upamanyu, #89 7420568193 (answer 6: correct the three through ledger entries); the `recordsFit`
+  simplification by the #89 lead (proof-internal: it removes a premise, adds none).
+
+## 2026-12-05: `auth.NewAuthStore`'s off-mode admin request clauses take any `r : Loc`, false of Go (#89 step 1b; decided, coordinator-E #89 7421089722, corrected form 7421225171)
+
+- **Specs.** `apply.authReqContract` (`Proof/.../etcdserver/apply/Contracts.lean`) gains a request predicate
+  `Is : Loc → IProp GF` in its pre; `apply.isAuthStore`'s instances pass the apply package's request models
+  (`authUserDeleteIs`, `authUserChangePasswordIs`, `authUserGetIs`, `authUserRevokeRoleIs`,
+  `authRoleGrantPermissionIs`, `authRoleGetIs`, `authRoleRevokePermissionIs`, `authRoleDeleteIs`: `r ≠ null`, fields
+  `↦□`), and `UserGrantRole`'s `∃ ur, authUserGrantRoleIs r ur ∗ ⌜utf8Valid ur.2⌝`; `UserList`/`RoleList` keep
+  `True` (they read nothing of `r`); `UserAdd`/`RoleAdd` (`authReqContractN`) unchanged. So the triple of the
+  trusted `auth.NewAuthStore.wp_proof` (its post's `authApplyOk`) claims less. The appliers that call these
+  (`applierV3backend.{UserDelete,UserChangePassword,UserGrantRole,UserGet,UserRevokeRole,RoleGrantPermission,
+  RoleGet,RoleRevokePermission,RoleDelete}`) take the request fact in their specs, which `apply.reqFacts`
+  (`apply/Chain.lean`) supplies from the decoded `InternalRaftRequest` (`irrUtf8` for the role). No statement
+  of a top-level result changes. No SpecPlan counterpart to change: SpecPlan's `authStore.*.spec` already take
+  the request model `authReqAt r rq c`.
+- **Defect.** The clauses claimed no panic for any request. Go panics on `UserGrantRole(nil)`, `UserDelete(nil)`,
+  `RoleGrantPermission(nil)`, `RoleGet(nil)`, ... (nil dereference, `auth/store.go:549`, `:820`), and on
+  `RoleAdd{"\xff"}`, `UserAdd{"u"}`, `UserGrantRole{"u", "\xff"}`: the role is appended to `User.roles`, a proto3
+  `string`, and `UnsafePutUser`'s `Marshal` fails, `lg.Panic` (`storage/schema/auth_users.go:40-45`). Present on
+  `lean` before #89. Not an etcd bug: the apply layer passes only decoded, non-nil requests.
+- **Evidence.** `notes/axiom-review/newauthstore-nofit.md` (the `axiom` skill, 2026-12-04; Go tests
+  `examples/axiomcx/newauthstorenofit/`: `TestNilRequestPanics`, `TestInvalidUTF8RolePanics`). The UTF-8 fact
+  goes on `UserGrantRole`, not on `RoleAdd` as first proposed: `apply.irrUtf8` (`apply/InvRequest.lean`) states
+  UTF-8 only for a decoded `AuthUserGrantRole`'s role, and a role reaches `User.roles` only through a grant
+  (`Role.name` is `bytes`), as the on-mode `AdminReq.nameOk` already has it. Fresh review of the fixed text
+  (`notes/axiom-review/newauthstore-reqclause.md`, 2026-12-05): the narrowing holds (the request models complete, no
+  non-UTF-8 string reaches `User.roles` through the store's methods, both regressions pass), but the axiom stays
+  **false** through four gaps on `lean` before 1b: (A) `RW`'s lens leaves the auth buckets' contents free, (B, C)
+  `HasRole`'s clause has no hook contract and no open share, (D) the token provider is only `≠ nil`. 1b lands as
+  a narrowing with A–D open (coordinator-E #89 7437255471); 1c (B, C, D, and A's interim lens) and 1d (the
+  off-mode clauses derived from the proved method specs) follow, each with its own entry.
+- **Change.** As in **Specs**; branch `i89-authclause`.
+- **Decision.** Accepted (coordinator-E, #89 7421089722; the UTF-8 fact on `UserGrantRole`'s clause, 7421225171).
+
+## 2026-12-05: mvcc's `restore_switch` returns the old backend's reader tokens whole, which a late reader cannot give (the late-reader stage; decided)
+
+- **Specs.** `KV.Restore.contract` stays as it is. (Amended 2026-12-05, while building: the entry first said no
+  `Spec/` text changes, but two mvcc-internal specs return the old pool's readers as whole `storeRT`s.)
+  `Spec/.../mvcc/store__Restore.lean` and `watchableStore__Restore.lean` change their posts' old readers,
+  `replicate (nReaders - 1 - nJobRd γ.kb) (storeRT γ)` → `(storeOpen γ)`, the open shares alone (`storeOpen γ =
+  kbOpen γ.kb`, `kbRT`'s second half). So does `watchableStore.Restore.specOff` (`RestoreOff.lean`). Their one
+  consumer, `RestoreApi`'s `storageRest`, keeps only the open shares. Internal statements change too:
+  `restore_switch` (`RestoreMoves.lean`), `restoreOnRest`, the readers' pool `poolBody` (`InvStore.lean`), and
+  `StoreNames`, which gains the epochs' map `rc`. No SpecPlan counterpart.
+- **Defect.** `store.hashByRev` calls `s.mu.RUnlock()` with its read transaction still held (`kvstore.go:186-191`).
+  Its pool slot is out under `s.mu`, which `restore_switch` refutes (`j = 0`). And a reader that leaves before
+  `Restore` cannot give its `rdTok` back to the switch, whose post returns `nReaders - rt` whole `storeRT`s.
+- **Evidence.** Review 3e's F8. `backend.Close.spec` needs only `bOpen γ 1` (no `rdTok`). The switch's one consumer
+  path, `storeRTs_shares` → `storageRest`, uses open shares only.
+- **Change.** The switch returns `nReaders - rt` old open shares (`storeOpen γ`) instead of `storeRT`s. The pool gains
+  late slots (`notes/late-reader-plan.md`; per epoch, amendment (2) below), `readerPool_detach`/`readerPool_lateIn`,
+  and the switch's stale conversion.
+- **Decision.** Accepted (coordinator-E, #85 7434069829; to confirm in the land request that `KV.Restore.contract`
+  and the server's close assembly keep their text).
+- **Amended while building (2), 2026-12-05.** What the stage needed beyond the entry above:
+  - **Epochs, not receipts.** The pool's late slots are per epoch, not per reader. `lateBody` (`InvStore.lean`) keeps
+    the epochs' map `rc` (an epoch's ticket set `g` and its physical names). A late reader's ticket is
+    `lateTicket γ e g` (`ReaderLate.lean`). A past epoch's returning tickets are its stash's (`lateStash`).
+  - **`keyWalkTx` returns the open share at `RLock`.** `isKeyBackendG`/`isKeyBackendGR` gain a last parameter `RO`
+    (default `True`). `keyWalkTx rt RT RO`'s `RLock` now returns `∃ Tok RD, Tok ∗ RO ∗ □ (RD ∗ RO -∗ RT) ∗ walk ∗
+    {{Tok}} RUnlock {{RD}}` instead of `∃ Tok, … {{Tok}} RUnlock {{RT}}`. The store's instances pass
+    `storeOpen γ`; the real backend's bridge passes `bOpen γ rdOpen`, with `RD := rdTok` (`BackendBridge.lean`,
+    `Results.lean`'s `mvcc_backend_bridge`). Generic lemmas take an implicit `RO`. Two internal specs gain a binder
+    `RO` beside `SR SRh`, passed as `(RO := RO)`: `Spec/.../mvcc/rangeEvents.lean` and `store__restore.lean`.
+  - **`unsafeHashByRev`'s post states `err = nil`** (`Spec/.../mvcc/unsafeHashByRev.lean`): its visitor never fails.
+    This gives `store.hashByRev`'s `hashErrOk`. A strengthening; the spec had no caller.
+  - **`mvccInit` gains `hashRevSec`'s histogram** (`∃ h, globalAddr hashRevSec ↦□ ok h ∗ histSpec h`, in its last
+    conjunct; `etc/gen-init.py` keeps it). It was already initialized but not exported.
+  - **Result.** `store.hashByRev.wp_proof` is proved (`store__hashByRev.lean`), and its interim axiom (#85 S6 (B))
+    is deleted.
 ## 2026-12-05: `srvPeerServeOk` lacks the `/version` route's server facts `etcdhttp.verSrvOk`, which no started-member predicate carries (#85, helper h36; pre-approved "when derivable", coordinator-E #85 7431467374)
 
 - **Spec.** `srvPeerServeOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/PeerServeOk.lean`, in the precondition of the
@@ -63,6 +183,67 @@ One entry per defect, newest first, in this format:
 - **Change (before → after).** Pre `… ⌜ab = interface.mkOk (*alarmBackend) #abl⌝ ∗ …` → `… ⌜ab = …⌝ ∗ ⌜abl ≠ null⌝ ∗ …`
   (a stronger precondition; its one caller, `restoreAlarms`' proof, passes `NewAlarmBackend`'s fact).
 - **Decision.** Accepted (coordinator-E, #50 7431081479).
+## 2026-12-05: `EtcdServer.StorageVersion.spec`'s reader has no open share of the backend, and nothing excludes a call after `Cleanup` closed it (`/version`'s item 1; decided)
+
+- **Specs.** `EtcdServer.StorageVersion.spec`, `EtcdServer.Cleanup.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`);
+  `s.bemu`'s lock invariant `bemuP` and `srvBemuReaderAt`/`srvBemuReader` (`InvApplyAll.lean`); the apply thread's
+  `srvBeOwn` (`InvApplier.lean`); the apply environment `apply.AEnv` (new field `γlv`); the backend's
+  `bkRPool` (`storage/backend/RdPool.lean`), whose count drops by one. No SpecPlan counterpart.
+- **Defect.** Unprovable as stated, for two reasons:
+  - `StorageVersion` runs `s.be.ReadTx().RLock()` under `s.bemu.RLock()`. The real `RLock` takes an open share of
+    the backend (`bOpen`), and `bemuP` held none: every share of `bOpen 1` is held elsewhere (`bOpen_one_pool`).
+  - Once `Cleanup` has closed the backend (`bemu.Lock(); be.Close(); bemu.Unlock()`), a `StorageVersion` call
+    dereferences a nil read transaction (etcd-io/etcd#22189, the root of `issues/etcd-read-after-backend-close-panic.md`).
+    The spec has no premise excluding such a call.
+- **Evidence.** `notes/version-handler-bemu.md`, "Item (1)". `readTx.RLock.spec` takes `bOpen γ qo`. `backend.Close.spec`
+  takes `bOpen γ 1`.
+- **Change (before → after).**
+  - **`bkRPool`:** `rdPoolN + authRdN - 1` → `rdPoolN + authRdN - 2` open shares. `bkRPool_intro` yields the freed
+    share, which goes to `bemuP`, and `bkRPool_shares` takes it back.
+  - **`bemuP s γbe q` → `bemuP s γbe γlv q`.** It gains one of two cases:
+    - open: `bOpen d.γB (QpMul q rdOpen)`;
+    - closed: `dghostVar γlv □ true` (as built: `backend.Close`'s post gives no `bStopped`, and the flag alone
+      refutes the case; a closed part joined with an open one is closed).
+  - **`srvBemuReaderAt`** gains `γlv`, and `srvBemuReader s := ∃ γbe γlv, …`.
+  - **`AEnv`** gains a field `γlv` (default `0`), the server's live flag, allocated at `false` by `NewServer`/`NewServerR`.
+  - **`srvBeOwn`** (the apply thread's) holds the whole flag at `false` (option B; first planned in the serve stock
+    and `srvStopReaders`, moved: see the decision).
+  - **`Cleanup.spec`:**
+    - its pre gains the whole flag at `false`;
+    - its census update gains `bOpen d.γB rdOpen` as an input, `bemuP 1`'s share, which `Cleanup` takes under
+      `bemu.Lock`;
+    - it flips the flag to `true` (persistent) and leaves the closed case in `bemuP`.
+  - **`StorageVersion.spec`** (the follow-up stage C, not this change): pre `srvBemuReader s` → `∃ γbe γlv, srvBemuReaderAt s γbe γlv ∗ dghostVar γlv (own r)
+    false ∗ threadTok`, all given back. Under `RLock` the closed case contradicts the caller's share, and the open case
+    lends `bOpen (QpMul rfrac rdOpen)` to the read. A reader slot comes from `srvBeRO`'s `rdPool` with the thread
+    token.
+- **Decision.** Accepted (coordinator-E: #85 7428312886, the `bkRPool` share and route (i); #85 7434353006, the live
+  flag; condition: list the axioms whose meaning moves, with polarity, and bring any moving post to coordinator-E
+  before landing). **Option B** (#85 7434609142, 7434633745): this change lands the mechanism only (`bemuP`'s two
+  cases, `Cleanup`'s flip, the `bkRPool` share), with the flag in `srvBeOwn`. `StorageVersion.spec`,
+  `versionHandler.spec`, `RouteAxCheck` and the route axiom `versionHandler.wp_proofRaft` are unchanged. The new
+  `StorageVersion.spec` reaches the proved `versionHandler.spec`, whose lend `▷ srvBemuReader sp` yields neither a
+  flag part nor a thread token. So that `RouteAxCheck`'s "implied by the proved spec" survives, the route axiom is
+  to be narrowed with it (stage C: the route lends a named `bemu` slot, a flag part and the call's `threadTok`). That
+  needs the gRPC run pool's item to hold a named slot `srvBemuReaderAt s E.γbe E.γlv` and a flag part, and the flag's
+  parts to follow the store tokens (stock → pool → `G` → `srvStopReaders` → `Cleanup`). Both are C's design.
+
+## 2026-12-05: `kbHV` allows an 8-byte consistent index or term of `0`, which `metaRangeAny`'s reader reads as no value (backend-model predicate stage, part 2a; decided)
+
+- **Specs.** The real backend's hook-value predicate `mvcc.kbHV` (`Proof/.../mvcc/InvStore.lean`), through `ciKeys`'
+  eighth conjunct (`Proof/.../etcdserver/CindexBackend.lean`), which the four `bootstrap` axioms' posts mention. No
+  SpecPlan counterpart.
+- **Defect.** `kbHV k v` said only that `v` is 8 bytes (`∃ x, v = u64Be x`). `metaRangeAny` returns `metaValsA Tok vs x`,
+  which reads `x = 0` as "no value" (an empty `vs`). So a stored `u64Be 0` could not be returned as the one value, and
+  the real-backend law `bk_metaReadTxAny` was unprovable.
+- **Evidence.** Go never stores `0` at either key: `unsafeUpdateConsistentIndex` (`cindex.go`) stores the index only if it
+  is above `0` and the term only if it is above `0`. `metaPutSpec` already takes `x ≠ 0`, and the hook's two puts
+  discharge it.
+- **Change (before → after).** `kbHV k v := (k = ci ∨ k = term) → ∃ x, v = u64Be x` →
+  `… → ∃ x, x ≠ W64 0 ∧ v = u64Be x`. `ciKeys`' conjunct `∀ k v, kbHV k v → P.HV k v` is weaker, so the four `bootstrap`
+  axioms' posts claim less.
+- **Decision.** Accepted (coordinator-E, #85 7433639979: "`kbHV`'s nonzero weakening … list them").
+
 ## 2026-12-05: the backend's puts and the store's viewless reader say nothing of the `Key` bucket's keys or the hook's values, so `store.hashByRev` and `EtcdServer.StorageVersion` cannot be proved (backend-model predicate stage; decided, coordinator-E #85 7431846769)
 
 - **Specs.** `backend.batchTxBuffered.UnsafePut.spec`, `UnsafeSeqPut.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/backend/`);
@@ -16590,6 +16771,492 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   precondition for no caller other than that glue (the method's one caller); no other statement changes.
 - **Decision.** OK: coordinator-E, #81 7430971738, 2026-12-05.
 
+## 2026-12-05 — `proto.Unmarshal.spec` at `KeyValue`: the decoded message's unknown fields are `nil` (T1-nil; #81 route R-W, helper s8r3 of grpc lead 9; decided, coordinator-E #81 7431144090, 7431743772)
+
+- **Spec.** `proto.Unmarshal.spec` (`Spec/google_golang_org/protobuf/proto/Unmarshal.lean`), the trust-boundary axiom
+  `proto.Unmarshal.wp_proof` at `*mvccpb.KeyValue` (trusted). SpecPlan: no counterpart at this instance.
+- **Defect.** Its post leaves the decoded message's `unknownFields'` an unowned existential `uf`, so no proof can freeze
+  a KeyValue mvcc decoded (`kvRoC`'s `pbMsg` needs `us ↦*□ u ∗ ufWire`): every KV reply (Put's `PrevKv`, DeleteRange's
+  `PrevKvs`, Range's `Kvs`, Txn's) reaching `dispatch`'s deferred `Warn*` lacks `KeyValue.PbModelSize.spec`'s
+  precondition (route R-W D1, PRODUCERS F2).
+- **Evidence.** `notes/axiom-review/t1-nil-unmarshal-kv.md` (survives): protobuf-go v1.36.12 resets the message
+  (`*x = KeyValue{}`, `kv.pb.go:94`) and appends unknown bytes only on `errUnknown` (`internal/impl/decode.go:218-231`),
+  which `kvEncode kv` (fixed by `proto.Marshal.spec` to protobuf-go's encoding of a KeyValue with no unknown fields)
+  never triggers; Go test, 200 000 round trips into fresh, dirty and empty-non-nil destinations.
+- **Change.** Post: `unknownFields' := uf` becomes `unknownFields' := slice.nil`, `uf` dropped from the `∃`. Stronger
+  post; the axiom's users (`storeTxnCommon.rangeKeys`, `restoreChunk`, `kvsToEvents`) prove it with the field read as `slice.nil` (a pattern each). Retirement path
+  (a defined `kvEncode` and the proved `KeyValue` decoder): in the review.
+- **Decision.** OK: coordinator-E, #81 7431144090 (the form), 7431743772 (the review), 2026-12-05.
+
+## 2026-12-05 — R-W D7: the compaction, lease-grant and lease-revoke replies carry protobuf's hidden-cell witnesses (`apply.cmpRespOk`, `grantHdr`, `grantRespIs`, `revokeRespIs`, `compactResultIs`, `EtcdServer.Compact`'s `compactOutIs`) (#81 route R-W, helper s8r3 of grpc lead 9; decided, coordinator-E #81 7429556514)
+
+- **Spec.** Definitions in `Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Chain.lean` (`cmpRespOk`, `grantHdr`,
+  `grantRespIs`, `revokeRespIs`: the apply layer's answers, in `dispatchAnswer`/`grantAnswer`/`revokeAnswer`),
+  `CompactMode.lean` (`compactResultIs`) and the post of the proved `EtcdServer.Compact.spec` (`compactOutIs`,
+  `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Compact.lean`). No axiom names any of them (checked: the
+  only trusted statement naming an R-W definition is `proto.Size.wp_proof`, which names `respHdrOwn`,
+  `rangeResponseIs`, `roTxnRespRd`). SpecPlan: no counterpart.
+- **Defect.** F1 (`notes/axiom-review/warn-request-size-frame.md`): `cmpRespOk` owns the two whole structs
+  (`rp ↦ cv ∗ cv.Header' ↦ hv`), which `dispatch` frames across `txn.WarnOfExpensiveRequest`, whose `proto.Size` writes
+  their `sizeCache`/`state`; the grant and revoke replies dropped their hidden cells at allocation, so no `Size` triple
+  of them can be lent to the true Warn spec.
+- **Evidence.** Go: `apply/backend.go:67-79` (Compaction's two literals, `Header.Revision` its last write there),
+  `:85-97` (grant, revoke: literals, `newHeader()`), `v3_server.go:425-430` (`Compact` writes `Header.Revision`; its
+  `resp == nil`/`Header == nil` fallbacks are never taken after the applier's success). The lent `Size` variants
+  (`compactRespLent`, `leaseGrantRespLent`, `leaseRevokeRespLent`, `PbReplyLent.lean`) take exactly these pieces.
+- **Change.**
+  - `cmpRespOk rp`: before `⌜rp ≠ null⌝ ∗ ∃ cv, rp ↦ cv ∗ ∃ hv, cv.Header' ↦ hv`; after `⌜rp ≠ null⌝ ∗ ∃ h,
+    rp.Header ↦□ h ∗ ⌜h ≠ null⌝ ∗ hdrFields h ∗ (∃ rv, h.Revision ↦ rv) ∗ pbMsg CompactionResponse rp [] ∗
+    pbMsg ResponseHeader h []`.
+  - `grantHdr E log hf`: gains `∗ pbMsg ResponseHeader h []` inside its `∃ h rv` (from `newHeader`'s post, D3).
+  - `grantRespIs E r g`: gains `∗ pbMsg LeaseGrantResponse r []` (last conjunct; the `∃ log, grantHdr …` parenthesized).
+  - `revokeRespIs E r`: gains `∗ pbMsg LeaseRevokeResponse r []` likewise.
+  - `compactResultIs res`, success arm: before `∃ rp, ⌜Resp = rp⌝ ∗ (⌜rp = null⌝ ∨ ∃ cv, rp ↦ cv ∗ (⌜cv.Header' = null⌝ ∨
+    ∃ hv, cv.Header' ↦ hv))`; after `∃ rp, ⌜Resp = rp⌝ ∗ apply.cmpRespOk rp`.
+  - `compactOutIs E resp err` (`EtcdServer.Compact`'s post), success arm: before `∃ h v log, resp.Header ↦ h ∗ h ↦ v ∗
+    kvLogLb log ∗ ⌜log ≠ [] ∧ 2 ≤ |log| ∧ v.Revision' = W64 (|log| - 1)⌝`; after `∃ h log, resp.Header ↦□ h ∗ ⌜h ≠ null⌝ ∗
+    hdrFields h ∗ h.Revision ↦ W64 (|log| - 1) ∗ pbMsg CompactionResponse resp [] ∗ pbMsg ResponseHeader h [] ∗
+    kvLogLb log ∗ ⌜log ≠ [] ∧ 2 ≤ |log|⌝`. Its one consumer (`client/v3/Results.lean`, the compaction handler) reads
+    the same fields. Stronger answers, weaker `Compact` post only in no longer owning the hidden cells, which no caller
+    read; the allocation proofs (`applierV3backend.{Compaction,LeaseGrant,LeaseRevoke}`) run `pbMsg_alloc` on the literals.
+- **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 2026-12-05.
+
+## 2026-12-05 — R-W D8/D9: the eleven admin replies frozen by the backend (`auth.respOk`, the backend's admin `stepSpecX`/`fuelSpecX`, `apply.adminTriples`, `apply.dispatchAnswer`) (#81 route R-W, helper s8r4 of grpc lead 9; decided, coordinator-E #81 7429556514, 7430111726: D9 all 11 admin kinds)
+
+- **Spec.** Definitions: `auth.respOk` (`Proof/go_etcd_io/etcd/server/v3/auth/Requests.lean`; in the posts of the nine
+  proved `authStore.*` admin specs, `Spec/go_etcd_io/etcd/server/v3/auth/`, of `auth/LatestTie.lean`'s and of
+  `apply/AuthSteps.lean`'s `isAuthSteps`, `AuthStepsX.lean`'s `isAuthStepsX`); the posts of the eleven proved
+  `applierV3backend.<M>.stepSpecX` and `fuelSpecX` (`apply/AuthStepsX.lean`, M = UserAdd, RoleAdd, UserGrantRole,
+  RoleGrantPermission, AuthEnable, AuthDisable, UserDelete, UserChangePassword, UserRevokeRole, RoleDelete,
+  RoleRevokePermission); `apply.adminTriples` (`apply/AdminChain.lean`, the applier chain's admin triples, which
+  `dispatch.adminSpec` takes); `apply.dispatchAnswer` (`apply/InvUber.lean`), eleven arms. New: `apply.adminRespRo`
+  (`apply/AdminReplyRo.lean`), `apply.AdminReq.respRo`. No axiom's statement names any of them; two reach them
+  transitively, in their pres: `EtcdServer.leaseTimeToLive.wp_proof` and `EtcdServer.rangeStream.wp_proof` take
+  `isServerReadM`, whose `srvKVInvsM` holds `srvUberOn` (the uber applier's admin triples, `isAuthStepsX`, whose posts
+  name `respOk`): their pres now hold stronger triples (more pre, a weaker claim; sound). (Checked by a transitive scan
+  of the def bodies, `s8r4/containers.txt`.) SpecPlan: no counterpart.
+- **Defect.** F1 (`notes/axiom-review/warn-request-size-frame.md`): `dispatch`'s deferred `proto.Size` of an admin
+  reply writes its `sizeCache`/`state` and those of its header; the admin replies reached `dispatch` with nothing
+  (`err = nil → r ≠ null` for five kinds, `True` for six), so no `Size` triple of them can be lent to the true
+  Warn spec (WARN-FIX.md §2: D9 must cover all 11 admitted kinds).
+- **Evidence.** Go: `auth/store.go` (each admin method returns `&pb.Auth*Response{}` on success, `nil, err` on every
+  error), `apply/backend.go` (`resp.Header = a.newHeader()` for the nine; `AuthEnable`/`AuthDisable` return
+  `&pb.Auth{En,Dis}ableResponse{Header: a.newHeader()}`); nothing writes an admin reply after the backend (the v3rpc
+  auth handlers do not `fill` it; `v3_server.go` only reads it). `PbCodecOk` is proved for the eleven reply types
+  (`Pb*ResponseCodecOk.lean`), so `proto.SizePb` sizes a frozen one (`txn.sizeOk_roC`), no new trust.
+- **Change.**
+  - `auth.respOk T resp err`, non-null arm: before `∃ h, resp.Header ↦ h`; after `∃ h st sc, resp.Header ↦ h ∗
+    resp.state ↦ st ∗ resp.sizeCache ↦ sc ∗ resp.unknownFields ↦ slice.nil` (the literal's hidden cells, owned).
+  - `stepSpecX`/`fuelSpecX` of the eleven, post: before `… ∗ ⌜err = nil → resp ≠ null⌝`; after `… ∗ ⌜err = nil →
+    resp ≠ null⌝ ∗ apply.adminRespRo pbAuth<M>RespC resp err`, where `adminRespRo I resp err := ⌜err ≠ nil⌝ ∨ ∃ c,
+    I.data.roC resp c` (the reply frozen: `Header ↦□`, the header's five fields `↦□`, both levels' `pbMsg`,
+    unknown fields nil). The backend proofs persist the header (`newHdr_freeze`, from `newHeader`'s post, D3), run
+    `pbMsg_alloc` on the reply (`adminResp_pbMsg`) and persist its `Header`.
+  - `adminTriples E c ai W Own`, post: before `applyTok ∗ applyErrIs err ∗ W ∗ ∃ k, mPostF … k ∗ ar.result …`;
+    after `applyTok ∗ applyErrIs err ∗ W ∗ ar.respRo resp err ∗ ∃ k, …` (`AdminReq.respRo`: `adminRespRo` at the
+    request's reply type; `True` for `Authenticate`, whose answer is D10's).
+  - `dispatchAnswer`, the arms `authEnable`, `authUserAdd`, `authRoleAdd`, `authUserGrantRole`,
+    `authRoleGrantPermission`: before `∃ r, ⌜resp = *T r ∧ (err = nil → r ≠ null)⌝`; after `∃ r, ⌜resp = *T r ∧
+    (err = nil → r ≠ null)⌝ ∗ adminRespRo pbT r err`. New arms (before: `| _ => True`) of the same form for
+    `authDisable`, `authUserDelete`, `authUserChangePassword`, `authUserRevokeRole`, `authRoleDelete`,
+    `authRoleRevokePermission`. Stronger answers; the one weaker point, `respOk`'s caller no longer free to frame the
+    hidden cells, no proof used.
+- **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 7430111726 (D9: all 11 admin kinds), 2026-12-05.
+
+## 2026-12-05 — R-W D1: mvcc's fresh key-value has nil unknown fields (`mvcc.kvPtrIs`) (#81 route R-W, helper s8r4 of grpc lead 9; decided, coordinator-E #81 7429556514)
+
+- **Spec.** Definition `mvcc.kvPtrIs` (`Proof/go_etcd_io/etcd/server/v3/storage/mvcc/InvStore.lean`), in `rangeKvs`
+  (a `RangeResult`'s `KVs`: the posts of the range reads, `storeTxnCommon.rangeKeys`, `Range`, …), the `put`/`delete`
+  previous key-value (`txn/Write.lean`), `changesAre` (`watchableStoreTxnWrite.End`), `txn.kvAt`, and mvcc's API contracts
+  (`mvcc/Api/{RangeApi,ReadOpsApi,TxnOpsApi}.lean`, through `rangeOutcome`/`changesAre`, in `isMvcc`). No axiom's
+  statement names it; two reach it in their pres: `EtcdServer.rangeStream.wp_proof` and
+  `EtcdServer.leaseTimeToLive.wp_proof` take `isServerReadM`, which holds `□ isMvcc` (more pre, a weaker claim;
+  sound). (`proto.Size.wp_proof` names `respHdrOwn`, `rangeResponseIs`, `roTxnRespRd`, none of which contains it; T1's
+  `proto.Unmarshal.wp_proof` names none.) SpecPlan: no counterpart.
+- **Defect.** F1: a fresh key-value's unknown fields were any slice (`∃ uf`), so a reply holding it (`PrevKv`, a
+  range's `Kvs`) could not put its hidden cells in protobuf's invariant with the content protobuf's `KeyValue` view
+  (`kvRoC`) needs (nil unknown fields: `pbMsg_alloc` needs `uf ↦* bytes` with valid wire bytes).
+- **Evidence.** Every producer builds it with nil unknown fields: the literals of `kvstore_txn.go` (`put`, `delete`:
+  `&mvccpb.KeyValue{…}`), and `rangeKeys`' `kv.Unmarshal(vs[i])`, at `KeyValue` nil by T1-nil (ledger 2026-12-05,
+  `notes/axiom-review/` T1-nil review).
+- **Change.** `kvPtrIs full p kv`: before `∃ ks st uf sc, ks ↦*□ kv.key ∗ (… p ↦ {…, unknownFields' := uf, …})`;
+  after `∃ ks st sc, ks ↦*□ kv.key ∗ (… p ↦ {…, unknownFields' := slice.nil, …})` (both arms). More precise, the
+  producers prove it with the field read as `slice.nil`; the consumers' patterns drop `uf`. New lemma
+  `mvcc.kvPtrIs_roC : kvPtrIs true p kv ⊢ |={E}=> kvRoC p (kvCOf kv)` (`txn/KvPtrRoC.lean`: fields persisted,
+  `pbMsg_alloc`).
+- **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 2026-12-05.
+
+## 2026-12-05 — R-W D5': the put, delete and range replies' runtime cells, beside the shared views (#81 route R-W, helper s8r5 of grpc lead 9; decided, coordinator-E #81 7429556514, 7431743772)
+
+- **Spec.** Proved posts `txn.put.spec`, `txn.Put.spec`, `txn.deleteRange.spec`, `txn.DeleteRange.spec`,
+  `txn.asembleRangeResponse.spec`, `txn.executeRange.spec`, `txn.Range.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/`),
+  and the apply layer's server-only definitions `apply.putAnswerIs`, `apply.deleteAnswerIs`, `apply.rangeOutcomeIs`
+  (`Proof/.../etcdserver/apply/Chain.lean`). New defs module `txn/ReplyRt.lean`: `txn.putRespRt`, `txn.delRangeRespRt`,
+  `txn.rangeRespRt`, `txn.rangeRtIf`, `txn.rangeRespFz` (persistent), the bridges `txn.putRespRt_lent`,
+  `txn.delRangeRespRt_lent`, `txn.rangeRespFz_lent` (to `putRespLent`/`delRangeRespLent`/`rangeRespLent`, the views the
+  proved `PbModelSize.specHdrLent` triples take), and `zip_kvsRoC`/`rangeOutcome_selRoC`/`kvsAt_roC`/`kvsRoC_kvsIs`.
+  The shared views (`txn.putResponseIs`, `deleteRangeResponseIs`, `rangeResponseIs`, `respHdrOwn`, `rangeResult`,
+  `rangeHdr`) are unchanged: the client side derives them from decoded messages, and `proto.Size.wp_proof` names
+  `respHdrOwn`/`rangeResponseIs`. Axioms reaching the changed definitions and posts: see the last bullet. SpecPlan: no
+  counterpart (the specs-only plan does not model protobuf's hidden cells).
+- **Defect.** F1: `dispatch`'s deferred `WarnOfExpensiveRequest`/`WarnOfFailedRequest` size the reply (`proto.Size`), which
+  writes every walked level's hidden cells; the apply layer's answers held only the shared read-only views, with nothing
+  for the reply's and its header's `state`/`sizeCache` (nor the nested key-values' `pbMsg`), so no `sizeOk` could be
+  supplied for a put, delete or range reply.
+- **Evidence.** `txn/put.go`, `delete.go`, `range.go` (etcd pin): `&pb.PutResponse{Header: &pb.ResponseHeader{}}`,
+  `&pb.DeleteRangeResponse{Header: …}`, `asembleRangeResponse`'s `&pb.RangeResponse{Header: &pb.ResponseHeader{…}}`:
+  fresh literals (unknown fields nil), the nested key-values fresh (`kvPtrIs`, D1). The apply path's range reply goes
+  back through the wait registry to no caller that fills its header (the backend's `Range` post dropped `rangeHdr`).
+- **Change.** `txn.put.spec` post: before `… ∗ txn.respHdrOwn (…PutResponse.Header resp) ∗ lease.leaseOwnW …`; after
+  `… ∗ txn.respHdrOwn (…) ∗ txn.putRespRt resp (if o.base.prevKV then findKey o.key (pendState σ.log pend) else none) ∗
+  lease.leaseOwnW …`. `txn.Put.spec`: the same conjunct after `respHdrOwn` (at `stateAfter σ₀.log`). `txn.deleteRange.spec`
+  / `txn.DeleteRange.spec`: `∗ txn.delRangeRespRt resp (if o.base.prevKV then rangeIn (…) o else [])` after `respHdrOwn`.
+  `txn.asembleRangeResponse.spec`: `… ∗ txn.respHdrOwn (…)` → `… ∗ txn.respHdrOwn (…) ∗ txn.rangeRespRt resp`.
+  `txn.executeRange.spec`, `txn.Range.spec`: `txn.rangeHdr resp err ∗` → `txn.rangeHdr resp err ∗ txn.rangeRtIf resp err ∗`.
+  `apply.putAnswerIs` applied arm: `putOutcomeIs … ∗ appliedHdr …` → `putOutcomeIs … ∗ appliedHdr … ∗ txn.putRespRt resp
+  (if o.base.prevKV then findKey o.key (stateAfter log) else none)`; `apply.deleteAnswerIs`: likewise with
+  `txn.delRangeRespRt`; `apply.rangeOutcomeIs` applied arm: `∃ crev, rangeResult … ∗ ⌜…⌝` → `(∃ crev, rangeResult … ∗ ⌜…⌝) ∗
+  txn.rangeRespFz resp err` (the backend freezes the header's ids it held, `txn.rangeRespFz_intro`). Stronger posts
+  (more resources, all allocated by the literals: `pbMsg_alloc` both levels, `mvcc.kvPtrIs_roC` per key-value); the
+  callers that do not use them drop them (`EtcdServer.Put`/`DeleteRange`/`Range`, `Count`, `executeTxn`).
+- **Axioms reaching the changed definitions** (through `dispatchAnswer`, `applierTriples`; a name-propagation scan of
+  def bodies over `etc/tcb-baseline.txt`, approximate): in their pres (more pre, a weaker claim; sound):
+  `EtcdServer.rangeStream.wp_proof`, `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.monitorClusterVersions.wp_proof`,
+  `EtcdServer.monitorStorageVersion.wp_proof` (`isServerReqM`), `etcd_noRefusal` (`isServerReq`). (Corrected by the
+  next entry: this bullet also listed `bootstrap.wp_proofRestart` and `grpcCliPI_preface` as reaching them in a claim;
+  both were the scan's over-matches, and two further axioms reach them.) The axioms naming spec posts
+  changed here: none. `proto.Size.wp_proof` names `respHdrOwn`/`rangeResponseIs`, unchanged.
+- **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 7431743772 (D5'/D6' server-only witness
+  definitions), 2026-12-05.
+
+## 2026-12-05 — Correction: which axioms the R-W changes reach (D7, D8/D9, D1, D5' entries above) (#81 route R-W, helper s8r6 of grpc lead 9; facts only, no statement change; decided, coordinator-E #81 7433611824)
+
+- **Spec.** None changed by this entry: it corrects the "axioms reaching" statements of the D7, D8/D9, D1 and D5' entries
+  above (D7's said none; D8/D9's and D1's named two; D5''s named seven, two of them wrongly).
+- **Evidence.** A namespace-aware scan (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `s8r6/reach-final.txt`) of every definition and spec whose text the branch changes or adds (`s8r6/changed.txt`, 44),
+  through `def`/`abbrev` bodies, to the axioms of `etc/tcb-baseline.txt`. The earlier scan (`s8r5/py/reach3.py`) matched
+  names by their last component in its final step, so `bootstrap.specRestart` (the restart axiom's statement) matched
+  `BuildServer.specRestart`, which does reach `applierTriples`; read directly, `bootstrap.specRestart` is
+  `bootstrapRestartContract` (`InvRestart.lean:1040`), the WAL/backend image contract, and names no applier, uber-applier,
+  dispatch result or server invariant (its forward closure holds none). `grpcCliPI_preface` names no etcd definition
+  (lead 9's narrowing, 7433142712).
+- **Result.** Reached: `EtcdServer.rangeStream.wp_proof`, `EtcdServer.leaseTimeToLive.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof` (through `isServerReadM`/`memberUpOnL` → `srvKVInvsM` → `srvUberOn`; also, for
+  `mvcc.kvPtrIs`, `isApplyLessor` → `revokeClause` → `mvccDeleter` → ... → `changesAre`),
+  `EtcdServer.monitorClusterVersions.wp_proof`, `EtcdServer.monitorStorageVersion.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof` (through `isServerReqM` → `waitInvM` → `resultΨM` → `applyResultIs` →
+  `dispatchResult` → `dispatchAnswer`), `etcd_noRefusal` (the same through `isServerReq`); and `proto.Unmarshal.wp_proof`
+  by T1-nil (its own entry). Every one in its precondition; **not** reached: `bootstrap.wp_proofRestart`,
+  `grpcCliPI_preface`. The admin `stepSpecX`/`fuelSpecX`, `adminTriples`, `compactResultIs`, `compactOutIs` and the
+  changed `txn.*` spec posts reach no axiom.
+- **Polarity inside those preconditions** (by reading the definitions): `srvUberOn` (`ServerOnDefs.lean:254`) is
+  `□ ∀ E γa ua, srvUberBase s ua E -∗ (uberKVC … ∗ (isAuthStepsX … -∗ uberAdmC …))`. `applierTriples` (in
+  `srvUberBase`, through `uberBaseAuth`/`uberIs`, and in `uberKVC`/`uberAdmC`'s pres, through `uberOwn`) and `auth.respOk`
+  (in `isAuthStepsX`) stand to the left of a wand or in a triple's pre inside it: in an axiom's precondition they are in
+  a positive place, so their strengthening (D7, D8/D9, D5') makes `rangeStream`, `leaseTimeToLive` and `Serve_dist` claim
+  more, formally. `dispatchAnswer` (in `uberKVC`'s post) is in a negative place there (they claim less); in the wait
+  registry's invariant (`resultΨ`, the other four) it is under `inv`, both ways. None of the seven axioms' Go code runs
+  an applier: `rangeStream` and `leaseTimeToLive` are read paths, `Serve` starts the gRPC server
+  (`examples/lib/etcdstart/common.go:217`), and the other four at most propose and wait for a result (the apply thread,
+  proved, runs the applier). `srvUberOn` is read only by
+  the proved apply thread (`srvKVInvsM_uberOn`).
+- **Why any F1 fix moves `srvUberOn`.** `srvUberOn` is proved (`uberKitM`) for every uber-applier with `srvUberBase`, by
+  `dispatch`'s proof from the applier triples `srvUberBase`/`uberOwn` hold. With the true Warn spec, `dispatch` must lend
+  each reply's `Size` triple, which needs the reply's `pbMsg` witnesses; `applierTriples` at its meaning on `lean` gives
+  none (the outcome definitions drop the hidden cells), and the applier's shape (`baseShape`, `uberShape`) cannot
+  rebuild them (the quota layer's `isQuota q` is in no shape fact). So `srvUberOn` at its `lean` meaning is not provable
+  with a true Warn, whichever definitions carry the witnesses: keeping `applierTriples` unchanged (route (b) of
+  7433170332) does not keep these three axioms' claims fixed either.
+- **Which scan to use.** The axiom-reach check of a statement change (this family's gate, and the land queue's check of
+  a branch that changes definitions) uses `reach4.py`, not `reach3.py`. `reach3.py` resolves a name only by its last
+  component in its final step (the axiom's statement against the reached set), so any two declarations sharing a last
+  component are confused: `bootstrap.specRestart`, the restart axiom's statement, matched `BuildServer.specRestart`,
+  which does reach `applierTriples`, and the restart axiom was reported as claiming the applier triples (the false hit
+  behind route (b) of 7433170332, withdrawn). `reach4.py` gives every declaration its full name from the file's
+  `namespace … end` blocks, matches a token only to declarations whose name ends in all of the token's components, and
+  disambiguates a short token by the use site's namespaces and `open`s. It is still textual: it can over-match (a bare
+  short token naming several declarations) and judge nothing of polarity, which each hit's reader settles; it under-matches
+  only through notation and instances.
+- **Decision.** Decided: coordinator-E #81 7433611824: (a') accepted (the branch as built, the seven axioms' formal claim
+  changes through `srvUberOn` accepted), (c') review (of `rangeStream`, `leaseTimeToLive`, `Serve_dist`) in parallel, by a
+  separate reviewer.
+
+## 2026-12-05 — R-W D6': the transaction reply's runtime cells, beside the shared view (`txn.opSkel`, `putSkel`, `txnSkel`; `txn.executeTxn.spec`, `txn.txn.spec`, `txn.Txn.specSole`; `apply.txnAnswerIs`) (#81 route R-W, helper s8r7 of grpc lead 9; decided, coordinator-E #81 7429556514, 7431743772)
+
+- **Spec.** Definitions `txn.opSkel`, `txn.putSkel`, `txn.txnSkel` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/InvTxn.lean`:
+  `newTxnResp`'s result, `executeTxn`'s input); the proved posts `txn.executeTxn.spec`, `txn.txn.spec`, `txn.Txn.specSole`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/`); the apply layer's server-only `apply.txnAnswerIs`
+  (`apply/Chain.lean`). New: `txn.hdrIdsRo` (`InvTxn.lean`); defs module `txn/TxnReplyRt.lean`: `txn.respsRt`,
+  `txn.txnRespRt` (persistent), the bridge `txn.txnRespRt_lent` (to `txnRespLent`, the view the proved
+  `TxnResponse.PbModelSize.specHdrLent` takes: `txn.sizeOk_txnRespLent`), and the freezing lemmas
+  `putRespRoC_of`, `delRangeRespRoC_of`, `rangeRespRoC_of`, `txnRespRoC_nested`, `respOpRoC_{range,put,delRange,txn}`,
+  `respOpsRoC_snoc`. The shared views (`txn.txnResponseIs`, `responseOpIs`, `respsIs`, `roTxnRespRd`, `respHdrOwn`) are
+  unchanged; `txn.Txn.specRead` (the read-only path's) is unchanged. SpecPlan: no counterpart (the specs-only plan does
+  not model protobuf's hidden cells).
+- **Defect.** F1: `dispatch`'s deferred `WarnOfExpensiveRequest`/`WarnOfFailedRequest` size the reply (`proto.Size`), which
+  writes every walked level's hidden cells: the `TxnResponse`, its header, every `ResponseOp`, each nested reply and its
+  header, recursively. The transaction's answer held only the shared read-only view, so no `sizeOk` could be supplied for a
+  transaction reply. F3 (PRODUCERS): a nested reply's header ids are never written after allocation (only the outer header
+  is filled, by v3rpc), so they can be frozen when the nested reply is built.
+- **Evidence.** `txn/txn.go` (etcd pin): `newTxnResp` allocates `&pb.TxnResponse{…, Header: &pb.ResponseHeader{}}` and each
+  `&pb.ResponseOp{Response: &pb.ResponseOp_Response<Kind>{}}` (a nested transaction's reply from the recursive call);
+  `executeTxn` stores each kind's reply into its wrapper's field once (`put`, `deleteRange`, `executeRange`, or the skip
+  path's `&pb.RangeResponse{Header: &pb.ResponseHeader{Revision: rev}}`), and recurses into a nested transaction's
+  allocated reply; nothing writes a nested header afterwards (`txn` sets only `txnResp.Header.Revision`; v3rpc's
+  `header.fill` only the outer header).
+- **Change.**
+  - `opSkel s0 p op`, every case: before `⌜p ≠ null⌝ ∗ ∃ w, … ↦□ (… #w) ∗ …`; after `⌜p ≠ null⌝ ∗ pbMsg ResponseOp p [] ∗
+    ∃ w, ⌜w ≠ null⌝ ∗ … ↦□ (… #w) ∗ …` (likewise `putSkel`); the nested-transaction case also: after `⌜r ≠ null⌝ ∗` it gains
+    `pbMsg TxnResponse r [] ∗`, and after the nested header's `Revision ↦□ 0 ∗` it gains `pbMsg ResponseHeader h [] ∗
+    txn.hdrIdsRo h ∗` (the four ids `↦□`).
+  - `txnSkel s0 resp ok ops`: before `⌜resp ≠ null⌝ ∗ ∃ h, Header ↦□ h ∗ ⌜h ≠ null⌝ ∗ Revision ↦ 0 ∗ …`; after
+    `⌜resp ≠ null⌝ ∗ pbMsg TxnResponse resp [] ∗ ∃ h, Header ↦□ h ∗ ⌜h ≠ null⌝ ∗ pbMsg ResponseHeader h [] ∗ Revision ↦ 0 ∗ …`.
+    (`txn.newTxnResp.spec`'s text is unchanged; its post means this.)
+  - `txn.executeTxn.spec` post, success arm: `… ∗ txn.respsIs skip tresp ops run.2 ∗ …` → `… ∗ txn.respsIs skip tresp ops
+    run.2 ∗ txn.respsRt tresp ∗ …`, where `respsRt resp := ∃ sl ps cs, Responses ↦□ sl ∗ sl ↦*□ ps ∗ respOpsRoC ps cs`.
+  - `txn.txn.spec` and `txn.Txn.specSole` posts, success arm: `… ∗ txn.respHdrOwn (Header resp) ∗ …` → `… ∗ txn.respHdrOwn
+    (Header resp) ∗ txn.txnRespRt resp ∗ …`, where `txnRespRt resp := pbMsg TxnResponse resp [] ∗ ∃ h, Header ↦□ h ∗
+    pbMsg ResponseHeader h [] ∗ respsRt resp`.
+  - `apply.txnAnswerIs`, applied arm: `txnOutcomeIs … ∗ appliedHdr …` → `txnOutcomeIs … ∗ appliedHdr … ∗ txn.txnRespRt resp`.
+  Stronger posts (more resources, all allocated by the literals: `pbMsg_alloc` per level; the nested replies frozen from
+  `put`/`deleteRange`/`executeRange`'s runtime cells, D5', their header ids made read-only). `executeTxn`'s pre is
+  stronger only through `opSkel`, which its one caller (`txn`) gets from `newTxnResp`. `txnRespRt` is not itself a
+  recursive definition: the recursion over the response tree is protobuf's own `respOpsRoC` (`PbTxnResponse.lean`), which
+  the bridge needs as it is.
+- **Axioms reaching the changed definitions and posts** (`s8r6/py/reach4.py` over `opSkel`, `putSkel`, `txnSkel`,
+  `hdrIdsRo`, `respsRt`, `txnRespRt`, the three changed specs and `txnAnswerIs`; output `s8r7/reach-d6.txt`): only through
+  `apply.txnAnswerIs` → `dispatchAnswer`, the seven axioms of the correction entry above and no other:
+  `EtcdServer.rangeStream.wp_proof`, `EtcdServer.leaseTimeToLive.wp_proof`, `etcd_dist.Serve_dist.wp_proof` (through
+  `srvUberOn`'s `uberKVC`, in a negative place there: they claim less), `EtcdServer.monitorClusterVersions.wp_proof`,
+  `EtcdServer.monitorStorageVersion.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_noRefusal` (through the
+  wait registry's `resultΨ`, under `inv`); all in their preconditions. The skeleton definitions, `respsRt`, `txnRespRt`
+  and the `txn.*` spec posts reach no axiom by themselves.
+- **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 7431743772 (D5'/D6' server-only witness
+  definitions), 2026-12-05.
+
+## 2026-12-05 — R-W D10 + F6: the `Authenticate` reply frozen by the backend (`apply.authnOut`, `authnAnsM`, `EtcdServer.Authenticate.spec`, `pbAuthenticateResponse.send`, `authenticateRespSendU`) (#81 route R-W, helper s8r8 of grpc lead 9; decided, coordinator-E #81 7429556514 (D10, F6), 7434352830 (the reach to `pbAuthenticateResponseT_reg`))
+
+- **Spec.** Definitions: `apply.authnOut` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/AuthStepsX.lean`: the post of the
+  proved `applierV3backend.Authenticate.specX`; in `apply.AdminReq.result`'s `.authenticate` arm, `AdminChain.lean`, so in
+  `adminTriples`, and in `adminAuthnAr`/`authnArM`, `ReqOn.lean`, the apply thread's result registered in the wait
+  registry), `authnAnsM` (`ReqOn.lean`: `raftRequest`'s answer with auth on, in `appliedOkM`); the lemmas'
+  statements `appliedOkM_authn`, `authnRaft_on` (`AuthnOn.lean`); the post of the proved `EtcdServer.Authenticate.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Authenticate.lean`); client side: `authnAns`
+  (`client/v3/AuthnServedOn.lean`), `pbAuthenticateResponse.send` (`client/v3/InvClientAuth.lean`: the `ProtoMsg` of the
+  method's reply, registered by the axiom `pbAuthenticateResponseT_reg`, `PerTypeAuth.lean`), and F6's
+  `authenticateRespSendU` (`client/v3/AuthMsgCodec.lean`, `pbAuthenticateResponseU.send`). New: `apply.authenticateResp_roC`
+  (`apply/AdminReplyRo.lean`). Dropped: `authenticateResp_literal_sendU` (the owned producer's route to the old
+  `authenticateRespSendU`; no user). SpecPlan: no counterpart (the specs-only plan does not model protobuf's hidden cells).
+- **Defect.** F1 (`notes/axiom-review/warn-request-size-frame.md`): `dispatch`'s deferred `proto.Size` of an `Authenticate`
+  reply writes its and its header's `sizeCache`/`state`; the reply reached `dispatch` owned (`rp ↦ v`), framed across the
+  call, with nothing of its header, so no `Size` triple of it can be lent to the true Warn spec (WARN-FIX.md §2: the
+  admin replies and `Authenticate` are frozen by the backend, `P := emp`, `txn.sizeOk_roC`). F6: the restated `send`
+  (`authenticateRespSendU`) owned the message, which the frozen reply cannot give.
+- **Evidence.** Go (etcd pin): `apply/backend.go` (`Authenticate`: `resp, err := a.options.AuthStore.Authenticate(ctx, …)`;
+  `if resp != nil { resp.Header = a.newHeader() }`, its last write), `auth/store.go` (`Authenticate` returns
+  `&pb.AuthenticateResponse{Token: token}`, a fresh literal, or `nil, err`), `v3_server.go` (`Authenticate` returns the
+  reply of `raftRequest` as it is), `api/v3rpc/auth.go` (`AuthServer.Authenticate` returns it, no `fill`). Nothing writes
+  the reply after the backend. `PbCodecOk pbAuthenticateRespC` is proved (`PbAuthenticateResponseCodecOkLinked.lean`), so
+  `proto.SizePb` sizes the frozen reply (`txn.sizeOk_roC`), no new trust.
+- **Change.**
+  - `apply.authnOut γa name resp err`, success arm: before `⌜err = nil⌝ ∗ ∃ v : AuthenticateResponse, resp ↦ v ∗
+    ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' name`; after `⌜err = nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
+    EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name`. The backend proof persists the
+    header (`newHdr_freeze`, from `newHeader`'s post, D3), runs `pbMsg_alloc` on the reply's hidden cells
+    (`adminResp_pbMsg`) and persists its `Header` and `Token` (`authenticateResp_roC`).
+  - `authnAnsM true E rq resp` at `.on γa`, `Authenticate` arm: before `∃ am rp (v : AuthenticateResponse), ⌜…⌝ ∗ rp ↦ v ∗
+    ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' am.name`; after `∃ am rp (c : EtcdPb.AuthenticateRespC),
+    ⌜…⌝ ∗ EtcdPb.authenticateRespRoC rp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token am.name`. `appliedOkM_authn` and
+    `authnRaft_on` (their conclusions) the same way.
+  - `EtcdServer.Authenticate.spec` post, success arm: before `⌜err = nil⌝ ∗ ∃ v : AuthenticateResponse, resp ↦ v ∗
+    ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' name`; after `⌜err = nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
+    EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name`. Its users (`Results.lean`'s
+    `server_authenticate_on`, `ClientPortTable.lean`'s row, `etcd_authenticateHandlerOk`) pass it on.
+  - `authnAns s E γr γa r name resp err` (`AuthnServedOn.lean`), its last conjunct: `∃ v, resp ↦ v ∗ ⌜v.unknownFields' =
+    slice.nil⌝ ∗ auth.tokIssued γa v.Token' name` → `∃ c, EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗
+    auth.tokIssued γa c.token name`.
+  - `pbAuthenticateResponse.send r t`: before `∃ v : AuthenticateResponse, r ↦ v ∗ ⌜v.Token' = t ∧ v.unknownFields' =
+    slice.nil⌝`; after `∃ c : EtcdPb.AuthenticateRespC, EtcdPb.authenticateRespRoC r c ∗ ⌜c.token = t ∧ c.uf = []⌝` (as
+    `pbRangeResponse`'s `send`, `rangeRespMsg`, already frozen). `recv`, `tree`, `blank`, `own` unchanged.
+  - F6: `authenticateRespSendU l t`: before `∃ c, pbAuthenticateRespO.ownC l c ∗ ⌜authenticateRespToM c = t ∧ c.uf = []⌝`;
+    after `∃ c, pbAuthenticateRespC.data.roC l c ∗ ⌜authenticateRespToM c = t ∧ c.uf = []⌝` (as `rangeRespSendU`);
+    `pbAuthenticateResponseU_codecAt`'s sender case now holds the message `PbHold.frozen`.
+  Stronger answers (more persistent knowledge: the header and the hidden cells); weaker only in no longer owning the
+  struct, which no caller after the backend wrote (the handler returns the reply, grpc marshals it).
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `s8r8/reach-d10.txt`): through `apply.authnOut` → `adminAuthnAr` → `authnArM` → `resultIsWOn` → `resultΨOn` → the wait
+  registry (`reqWaitRM`, `waitInvM`, `srvReqFieldsAtM`, `isServerReqM`), and through `adminTriples` → `srvUberOn`: the seven
+  axioms of the correction entry above (`EtcdServer.rangeStream.wp_proof`, `EtcdServer.leaseTimeToLive.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof`, `EtcdServer.monitorClusterVersions.wp_proof`, `EtcdServer.monitorStorageVersion.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_noRefusal`), in their preconditions; `authnAnsM`, the
+  `Authenticate.spec` post, `authnAns`, `authenticateRespSendU`: no axiom.
+- **Reach not in the decided family: `pbAuthenticateResponseT_reg`** (`client/v3/PerTypeAuth.lean`, trusted: `grpcRepModelOf
+  GF AuthenticateResponse.ty = some pbAuthenticateResponseT`). The served `Authenticate` (`etcd_authenticateHandlerOk`)
+  must produce the method's reply model's `send`, which the old owned text cannot get from a frozen reply, so the
+  registered model's `send` changes, and with it what the grpc transport's generic axioms (over the registry,
+  `InvGrpcRun.lean`) are trusted to do with an `AuthenticateResponse` they send: a frozen message (fields and the
+  header's `↦□`, both levels' `pbMsg`) instead of an owned struct that held nothing of its header. Neither text implies
+  the other: the new one asks for the header (the old one let the transport read a header it did not own: F1's class,
+  request side of the wire) and gives up the struct's ownership (which the real marshal does not need: it reads the
+  fields and writes only the hidden cells, protobuf's invariant's). Same shape as the already registered frozen reply
+  models (`pbRangeResponseT`'s `rangeRespMsg`).
+- **Decision.** D10 and F6: OK, coordinator-E #81 7429556514 (R-W, D1-D11 as one family; F6 by name). The reach to
+  `pbAuthenticateResponseT_reg` (the change of the trusted registered `pbAuthenticateResponse.send`): OK, coordinator-E
+  #81 7434352830, 2026-12-05, with a fresh non-author axiom review of the new `send`/`recv` pair required before landing
+  (run by the grpc track's lead).
+
+## 2026-12-05 — R-W D9 extended to `AuthStatus`: its reply frozen by the backend (`apply.applierV3backend.AuthStatus.spec`, `apply.applierTriples`, `apply.dispatchAnswer`) (#81 route R-W, helper s8r9 of grpc lead 10; decided, coordinator-E #81 7434352830)
+
+- **Spec.** The post of the proved `apply.applierV3backend.AuthStatus.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/applierV3backend__AuthStatus.lean`); `apply.applierTriples`
+  (`apply/Chain.lean`), its `AuthStatus` triple's post (the chain's triple, which `dispatch` takes through `applierSpec`
+  and every wrapper's proof passes on: `newApplierV3Backend`, `newAuthApplierV3`, `newQuotaApplierV3`,
+  `newApplierV3Capped`, `newApplierV3Corrupt`); `apply.dispatchAnswer` (`apply/InvUber.lean`), a new arm `.authStatus`
+  (before: `| _ => True`). Moved, text unchanged: `apply.adminRespRo` and its `Persistent` instance, from
+  `apply/AdminReplyRo.lean` down to `apply/Chain.lean` (the chain's triple names it). New: `apply.authStatusResp_roC`
+  (`AdminReplyRo.lean`). SpecPlan: no counterpart (the specs-only plan does not model protobuf's hidden cells).
+- **Defect.** F1 (`notes/axiom-review/warn-request-size-frame.md`): `AuthStatus` is the twelfth kind `dispatch` admits
+  (`rqOk`, read-only), and its deferred `WarnOfExpensiveRequest` sizes the reply (`proto.Size`), writing its and its
+  header's `sizeCache`/`state`; the reply reached `dispatch` with nothing (the triple's post named no reply,
+  `dispatchAnswer`'s `| _ => True`), so no `Size` triple of it can be lent to the true Warn spec (s8r8's survey,
+  `WARN-PLAN.txt` §2).
+- **Evidence.** Go (etcd pin): `apply/backend.go:151-155` (`AuthStatus` returns `&pb.AuthStatusResponse{Header:
+  a.newHeader(), Enabled: enabled, AuthRevision: authRevision}, nil`, a fresh literal, complete when returned; every
+  wrapper applier promotes the backend's method); `v3_server.go:862-868` (`EtcdServer.AuthStatus` returns the reply of
+  `raftRequest` as it is) and `api/v3rpc/auth.go:51-57` (`AuthServer.AuthStatus` returns it, no `fill`): nothing writes
+  the reply after the backend. `PbCodecOk pbAuthStatusRespC` is proved (`PbAuthStatusResponseCodecOk.lean`), so
+  `proto.SizePb` sizes the frozen reply (`txn.sizeOk_roC`), no new trust.
+- **Change.**
+  - `apply.applierV3backend.AuthStatus.spec`, post: before `applyTok E ∗ kvOwn E log ∗ applyErrIs err`; after
+    `applyTok E ∗ kvOwn E log ∗ applyErrIs err ∗ ⌜err = GoInterface.nil → resp ≠ null⌝ ∗ apply.adminRespRo
+    EtcdPb.pbAuthStatusRespC resp err` (the reply frozen: `Header`, `Enabled`, `AuthRevision` `↦□`, the header's five
+    fields `↦□`, both levels' `pbMsg`, unknown fields nil). The proof persists the header (`newHdr_freeze`, from
+    `newHeader`'s post, D3), runs `pbMsg_alloc` on the reply (`adminResp_pbMsg`) and persists its three fields
+    (`authStatusResp_roC`).
+  - `apply.applierTriples E c ai`, the `AuthStatus` triple's post: before `applyTok E ∗ kvOwn E log ∗ chainRes c (.ok
+    ai) info ∗ applyErrIs err`; after `applyTok E ∗ kvOwn E log ∗ chainRes c (.ok ai) info ∗ applyErrIs err ∗ ⌜err =
+    GoInterface.nil → resp ≠ null⌝ ∗ adminRespRo EtcdPb.pbAuthStatusRespC resp err`.
+  - `apply.dispatchAnswer`, new arm (before: `| _ => True`): `| .authStatus => ∃ r, ⌜resp = interface.mkOk (*
+    AuthStatusResponse) #r ∧ (err = nil → r ≠ null)⌝ ∗ adminRespRo pbAuthStatusRespC r err`, the form of the other
+    eleven admin arms (D8/D9).
+  Stronger posts and answers (more persistent knowledge); weaker only in the triple's caller no longer free to frame
+  the reply's hidden cells, which no proof used (the reply is not owned by anyone after the backend).
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s8r9/reach-final.txt`): `applierTriples` and `dispatchAnswer` reach the seven
+  axioms of the correction entry above (`EtcdServer.rangeStream.wp_proof`, `EtcdServer.leaseTimeToLive.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof` through `srvUberOn`; `EtcdServer.monitorClusterVersions.wp_proof`,
+  `EtcdServer.monitorStorageVersion.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_noRefusal` through the
+  wait registry's `resultΨ`), in their preconditions, with the polarities stated there; the backend spec's post reaches
+  no axiom. No new axiom reached.
+- **Decision.** OK: coordinator-E, #81 7434352830 ((b): D9 extends to `AuthStatus`, the twelfth admitted kind), 2026-12-05.
+
+## 2026-12-05 — R-W D7 extended to the lease grant's and revocation's error replies (`apply.grantAnswer`, `apply.revokeAnswer`, new `apply.grantErrRespIs`) (#81 route R-W, helper s8r10 of grpc lead 10; decided, coordinator-E #81 7434714421 (c))
+
+- **Spec.** Definitions in `Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Chain.lean`: `grantAnswer` and
+  `revokeAnswer` (in `grantPost`, `revokeResAfter`, the chain's `LeaseGrant`/`LeaseRevoke` triples of `applierTriples`,
+  and through `grantRes`/`revokeAnsR` in `dispatch`'s post and the wait registry's `resultΨ`), their error arms; new
+  `grantErrRespIs` (the refused grant's reply). The specs whose posts name them, text unchanged: the backend's, the quota
+  layer's, the capped, corrupt and auth appliers' `LeaseGrant`/`LeaseRevoke`. `revokeOutcomeIs` is **not** changed: it
+  stands beside `revokeAnswer` in the same triple's post, and the reply's header ids are owned (`grantHdr`'s
+  `respHdrOwn`), so its witnesses can be in one of the two only; `dispatch` holds `revokeAnsR`. SpecPlan: no counterpart.
+- **Defect.** F1 (`notes/axiom-review/warn-request-size-frame.md`), found by s8r9 while designing the Warn commit
+  (`/shared/tmp/zeldovich-proving-3/grpc/s8r9/STOP-GRANT-REVOKE-ERR.md`): the backend's `LeaseGrant` on the lessor's error
+  and `LeaseRevoke` on `ErrLeaseNotFound` return a **non-nil** reply with the error, which `dispatch`'s deferred
+  `WarnOfExpensiveRequest`/`WarnOfFailedRequest` size (`proto.Size` on any non-nil pointer, error or not); the error arms
+  carried only `⌜err ≠ nil⌝`, so `dispatch` could supply neither `l = null` nor a `Size` triple to the true Warn spec.
+- **Evidence.** Go (etcd pin, `server/etcdserver/apply/`): `backend.go:83-92` (`LeaseGrant`: `resp :=
+  &pb.LeaseGrantResponse{}`, returned with the lessor's error: `Header` nil, `ID`/`TTL` 0); `backend.go:94-97`
+  (`LeaseRevoke`: `&pb.LeaseRevokeResponse{Header: a.newHeader()}, err` in both arms); `quota.go:54-61` (`ErrNoSpace` on
+  the backend's complete reply; excluded in the proofs by the quota's `Available` triple at a grant, kept in the
+  definition as Go has it); `uber_applier.go:94-103` (the deferred loggers size `ar.Resp` whatever `ar.Err`);
+  `capped.go:44`, `corrupt.go:49-55`, `auth.go:191-195` return `nil, err`. After `dispatch` nothing writes an error
+  reply: `EtcdServer.LeaseGrant`/`LeaseRevoke` and the v3rpc lease handlers return `nil, err` on an error.
+- **Change.**
+  - New `grantErrRespIs E r`: `⌜r = null⌝ ∨ ⌜r ≠ null⌝ ∗ (∃ i, r.ID ↦□ i) ∗ (∃ t, r.TTL ↦□ t) ∗ (∃ e, r.Error ↦□ e) ∗
+    (r.Header ↦□ null ∨ ∃ log, grantHdr E log r.Header) ∗ pbMsg LeaseGrantResponse r []`.
+  - `grantAnswer E rq resp err`, `some g` arm: before `∃ r, ⌜resp = *LeaseGrantResponse r⌝ ∗ ((⌜err = nil⌝ ∗ grantRespIs
+    E r g ∗ …) ∨ ⌜err ≠ nil⌝)`; after `… ∨ (⌜err ≠ nil⌝ ∗ grantErrRespIs E r))`.
+  - `revokeAnswer E rq resp err`, `some _` arm: before `∃ r, ⌜resp = *LeaseRevokeResponse r⌝ ∗ ((⌜err = nil⌝ ∗
+    revokeRespIs E r) ∨ ⌜err ≠ nil⌝)`; after `… ∨ (⌜err ≠ nil⌝ ∗ (⌜r = null⌝ ∨ revokeRespIs E r)))`.
+  - Lemma `revokeAnswer_err`: gains the premise `resp = null` (an autoParam; its three users pass `null`).
+  The producers: the backend's `LeaseGrant` error arm runs `pbMsg_alloc` on the literal and persists its four fields;
+  the backend's `LeaseRevoke` error arm keeps `newHeader`'s post (as the success arm) and builds `revokeRespIs`; the
+  rejecting layers give `r = null`. The consumers (`EtcdServer.LeaseGrant`/`LeaseRevoke`, `ApplyCmpArm`) drop the new
+  conjunct. Stronger answers (more knowledge in the error arm); weaker only in a producer's caller no longer framing the
+  error reply's cells, which no proof did.
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s8r10/reach-task1.txt`): `grantAnswer`, `revokeAnswer` and `grantErrRespIs`
+  reach exactly the seven axioms of the correction entry above, in their preconditions: through the wait registry's
+  `resultΨ` (`grantArM`/`revokeArM`: `EtcdServer.monitorClusterVersions.wp_proof`, `EtcdServer.monitorStorageVersion.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_noRefusal`, and also `rangeStream`, `leaseTimeToLive`, `Serve_dist`;
+  under `inv`, both polarities) and, for `revokeAnswer`, `srvUberOn` (`uberKVC`'s post, `revokeAnsRA`: a negative place,
+  the axioms claim less). No new axiom reached.
+- **Decision.** OK: coordinator-E, #81 7434714421 ((c): D7 extends to the lease grant/revoke error arms), 2026-12-05.
+
+## 2026-12-05 — R-W D8/D9: a failed admin request's reply is a typed nil (`apply.adminRespRo`'s error arm) (#81 route R-W, helper s8r11 of grpc lead 10; decided, coordinator-E #81 7435036923 (d))
+
+- **Spec.** The definition `apply.adminRespRo` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Chain.lean`), its error
+  arm; named, text unchanged, by `apply.AdminReq.respRo` (`apply/AdminChain.lean`, in `adminTriples`' post), the eleven
+  admin `stepSpecX`/`fuelSpecX` posts (`apply/AuthStepsX.lean`), `apply.applierV3backend.AuthStatus.spec`'s post and its
+  triple in `apply.applierTriples`, and the twelve admin arms of `apply.dispatchAnswer` (`apply/InvUber.lean`). Lemma
+  `apply.adminRespRo_err` (`apply/AdminReplyRo.lean`, no user) gains the premise `resp = null`. SpecPlan: no counterpart.
+- **Defect.** F1 (`notes/axiom-review/warn-request-size-frame.md`), found by s8r10 while designing the Warn commit
+  (`/shared/tmp/zeldovich-proving-3/grpc/s8r10/STOP-ADMIN-ERR.md`): with `err ≠ nil` the twelve admin arms said nothing
+  of the reply (`resp = *T r`, `r` unconstrained, no witness), so `dispatch`'s deferred
+  `WarnOfExpensiveRequest`/`WarnOfFailedRequest` could be given neither `l = null` nor a `Size` triple of it (the true
+  Warn spec, WARN-FIX §1). The D8/D9 entry above states `err ≠ nil → r = null` as true, but no definition carried it.
+- **Evidence.** Go (etcd pin): `server/etcdserver/apply/backend.go:138-144` (`AuthEnable` returns `nil, err` on the
+  store's error); `:146-155` (`AuthDisable`, `AuthStatus` never return an error); `:166-252` (the nine others: `resp, err
+  := a.options.AuthStore.X(r); if resp != nil { resp.Header = a.newHeader() }; return resp, err`), and
+  `server/auth/store.go` returns `nil, err` on every error (e.g. `UserAdd`, `:428-431`); no wrapper applier overrides an
+  admin method. The store specs' `auth.respOk` already has `err ≠ nil → resp = null` (`auth/Requests.lean`), which the
+  backend's step proofs hold.
+- **Change.** `apply.adminRespRo I resp err`: before `⌜err ≠ GoInterface.nil⌝ ∨ ∃ c, I.data.roC resp c`; after
+  `⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∨ ∃ c, I.data.roC resp c`. Producers: the backend's admin step proofs (the
+  no-reply branch, `resp = null` by the branch, `err ≠ nil` from `respOk`; `AuthEnable`'s error branch returns `nil`);
+  `AuthDisable`/`AuthStatus` and every success branch build the right arm, unchanged. Consumers pass it on. Stronger (more
+  persistent knowledge in the error arm); no proof framed anything of an error reply.
+- **Axioms reaching the changed definition** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s8r11/reach-final.txt`): `adminRespRo` reaches the seven axioms of the
+  correction entry above, as for D8/D9 (through `dispatchAnswer`/`applierTriples`: `srvUberOn` and the wait registry's
+  `resultΨ`), in their preconditions; no new axiom reached.
+- **Decision.** OK: coordinator-E, #81 7435036923 ((d): `adminRespRo`'s error arm becomes `⌜err ≠ nil ∧ resp = null⌝`),
+  2026-12-05.
+
+## 2026-12-05 — `txn.WarnOfExpensiveRequest.spec`, `txn.WarnOfFailedRequest.spec`: the reply lent with its `Size` triple (F1) and the stringer's decoded request (F5) (#81, helper s8r11 of grpc lead 10; decided, coordinator-E #81 7430111726 (F1's text), 7433908807 (F5 in the same commit))
+
+- **Spec** (trust-boundary axioms `txn.WarnOfExpensiveRequest.wp_proof`, `txn.WarnOfFailedRequest.wp_proof`;
+  `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean`; callers: `dispatch`'s three
+  proofs, `apply/uberApplier__dispatch.lean`, `DispatchKVL.lean`, `DispatchAdmin.lean`). SpecPlan:
+  `WarnOfExpensiveRequest.spec` takes `msgOpt msg o` (nil or a message at a fraction, lent and returned): the same
+  direction.
+- **Defect.** F1 (`notes/axiom-review/warn-request-size-frame.md`): nothing was taken for `resp`, but
+  `proto.Size(resp)` (`util.go:35,44`) stores every walked level's `sizeCache` (and `state`) and reads its fields;
+  the frame rule let `dispatch` keep the Compaction and Authenticate replies' whole-struct points-tos across the
+  call. F5 (`notes/axiom-review/warn-fix-review.md`, non-author review of F1's text): the stringer premise asked only
+  `p ≠ null` of the request, but `InternalRaftStringer.String()`, evaluated eagerly (`util.go:49,98`), dereferences
+  nested elements and oneof payloads (`raft_internal_stringer.go:122,149,172`): a request with `Success:
+  []*RequestOp{nil}` meets every premise and panics.
+- **Evidence.** The two reviews; protobuf-go v1.36.12 `internal/impl/encode.go:118-129`; s9v's Go tests
+  (`nonissues/etcd-internal-raft-stringer-nil-nested/`).
+- **Change.** Both specs: `∀ … (P : IProp GF)`; the stringer conjunct before `∃ sp p, ⌜req = *InternalRaftStringer
+  sp ∧ p ≠ null⌝ ∗ sp ↦ InternalRaftStringer.mk p`, after `∃ sp p, ⌜req = *InternalRaftStringer sp ∧ p ≠ null⌝ ∗ sp
+  ↦ InternalRaftStringer.mk p ∗ ∃ rq : apply.IRRModel, apply.internalRaftRequestIs p rq`; pre gains `P ∗ (⌜resp =
+  GoInterface.nil⌝ ∨ ∃ (T : go.GoType) (l : Loc), ⌜resp = interface.mkOk (go.GoType.PointerType T) #l⌝ ∗ (⌜l =
+  null⌝ ∨ txn.sizeOk resp P))`; post before `True`, after `P`. New imports (defs tier): `txn.InvWarn`
+  (`sizeOk`), `apply.InvRequest` (`internalRaftRequestIs`; no cycle). Weaker claims (more pre), so every use must
+  supply them: `dispatch` per arm, from its result's views (new `apply/WarnLend.lean`: `warnLend_ans`,
+  `warnLend_grant`, `warnLend_uber`, `warnRespOk_authnOut`; `DispatchAdmin.lean`'s `warnLend_admin`) and its
+  request's `internalRaftRequestIs` (from `irrWrapperIs`). The size triples are one law the three proofs take,
+  `apply.warnLend.law` (`proto.SizePb.spec`, the seven `PbModelSize.specHdrLent`, `PbCodecOk` of the twelve admin
+  replies and `Authenticate`'s), discharged by `apply.warnLend_law_holds` (`WarnLendLinked.lean`, from proofs:
+  no axiom); `etc/link-lean-first-apply.txt` passes it to `uberApplier.dispatch.wp_proof` (`=apply.warnLend_law_holds`),
+  `Results.lean` to `wp_kvL` and `wp_admin`.
+- **Axioms reaching the changed specs** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s8r11/reach-final.txt`): only the two axioms themselves.
+- **Decision.** OK: coordinator-E, #81 7430111726 (F1's text, `WARN-FIX.md` §1), 7433908807 (F5 fixed in the same
+  commit by the request's decoded view), 2026-12-05.
 ## 2026-12-05 — `EtcdServer.leaseTimeToLive.spec` (trusted): the reply's and its header's unknown fields owned at their schemas (#81 R-W T2, helper s9l of grpc lead 9; decided, coordinator-E #81 7431743772)
 
 - **Spec.** The trust-boundary `EtcdServer.leaseTimeToLive.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`,
@@ -17675,3 +18342,89 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Stopped (for 03): the settled snapshot file into the `.renamed` row at the rename's commit.** See
   `notes/etcd-crash-b4r-r4.md` START HERE: `os.Rename.spec` (one user) generalizes over the framed file predicate, but
   `renStep`'s update sees only the names' fractions; proposed (a): the update also receives the file `F is` and returns `F' is`.
+## 2026-12-05 — `schema.membershipBackend.MustReadMembersFromBackend.spec` takes the members buckets' table entries and `rbNoClaim` (mrm-noax; decided, coordinator-E #50 7433436655)
+
+- **Spec.** `schema.membershipBackend.MustReadMembersFromBackend.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/schema/membershipBackend__MustReadMembersFromBackend.lean`), until now the
+  trust-boundary axiom `.wp_proof`. SpecPlan: `SpecPlan/Spec/.../schema/membershipBackend__MustReadMembersFromBackend.lean`.
+- **Defect.** Unprovable from the body: the read of the two buckets through `be.ReadTx()` sees `bk` only by the idle-read
+  law (`backend.rtHeld_rbOwnIn_idle`), which needs the bucket's claim token and its table entry (`P.has`); the pre has only
+  `rbOwnIn d.γB memberBkts bk`. True of Go (only one client quarter of a bucket exists, so no one claims it while the
+  caller holds `rbOwnIn`), but the claim invariant's claimed branch (5/8 of the bucket's element) and the caller's quarter
+  make 7/8: no contradiction without the batch lock's quarter, which is inside the lock. And `rtForEach_mem` needs
+  `P.has` of each bucket, which `mvcc.KBReal` does not give.
+- **Evidence.** `rtHeldF_rbOwnIn_idle`'s claimed branch (`Proof/.../storage/backend/IdleRead.lean`), the same class as
+  B5/B8 of `notes/recover-proof.md` (the cluster reads' tokens and `P.has mvcc.clusterBI`).
+- **Change (before → after).** Before: `membersDecode bk → {{ … ∗ bkRPool ∗ threadTok ∗ rbOwnIn d.γB memberBkts bk }} …
+  {{ mp rp, …; bkRPool ∗ threadTok ∗ rbOwnIn … bk ∗ membersReadT mp bk ∗ rp ↦$ (membersOfBk bk).2 }}`. After:
+  `membersDecode bk → d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI → {{ … ∗ backend.rbNoClaim d.γB d.P
+  memberBkts ∗ rbOwnIn d.γB memberBkts bk }} … {{ (post unchanged) }}`, `rbNoClaim` persistent. Option (B): a proved
+  backend law turns a bucket set's claim tokens into the permanent `rbNoClaim` (an invariant holding them: the buckets
+  are never claimed afterwards, which no Go code needs, every write going through the batch tx), with an idle-read law
+  over it; both in the backend's API (`IdleRead`). The places that dropped the members' tokens (`NewServer`,
+  `applySnapshot` after `Recover`, the boot) convert them; the fact sits beside `isBackend` in the server's persistent
+  facts (`srvBeRO`: `isBackend ∗ rbNoClaim d.γB d.P memberBkts ∗ ⌜P.has membersBI ∧ P.has membersRemovedBI⌝`).
+  Callers: `RaftCluster.UnsafeLoad`/`Recover`/`RecoverFolded` take `rbClaimToks (· = "cluster")` (was `clusterBkts`, given
+  back), `rbNoClaim memberBkts` and the two `P.has`; `buildConfStateFromV3store` takes `rbNoClaim` and the two `P.has`;
+  `applyConfChange` gets them from `srvBeRO`. `bootstrappedCluster.Finalize.spec`'s post gives the members buckets'
+  tokens apart from `bootNewPostIn` (whose tokens are the rest): `if haveWAL then rbNoClaim memberBkts else rbClaimToks
+  memberBkts` (a restart's made permanent for `Recover` and `buildConfStateFromV3store`; `spec_fresh`'s statement
+  unchanged); `bootNewPool` likewise holds the rest and `rbNoClaim`. The four functions
+  (`MustReadMembersFromBackend`, `readMembersFromBackend`, `UnsafeReadMembers`, `mustParseMemberIDFromBytes`) translated
+  with bodies and proved; the axiom retired. (Option (A), the tokens through `srvRestOwn`, not taken.)
+- **Decision.** OK: coordinator-E, #50 7433436655, 2026-12-05 (option (B)).
+
+## 2026-12-05 — mvcc's `mvccImage_commit.law`: the image of the batch lock's data at an `Unlock`, with `mvccRegd`, `mvccStLb` and `mvccStLb_state.law` (assignment (1), coordinator-E #50 7436522641; decided, etcd-grove-03 #50 7436683203, consumer 94365971 #50 7436706156)
+
+- **Spec.** New laws of mvcc's API (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`), the consumer's
+  entry being "the certificate law needs an image row in the batch lock and mvcc's `mvccImage_commit.law`" (branch
+  `b4r-r4/2026-12-05`, B4-R R4 point 4; its item (1)).
+- **Defect** (of the consumer's proposed text, `mvccW gx ∗ viewAtD γ P (sData P S) X ∗ dlsOwn γ X ⊢ ∃ σ u, □ mvccImage
+  S σ.log σ.crev u ∗ mvccStLb gx σ`). Not provable as written, for four reasons:
+  1. `mvccW gx = lateW gx` is unset (`dghostVar gx ½ none`) from `backend.New` until `NewStore`'s first `Unlock`
+     registers the store, and there is no image then: no store, no receipt;
+  2. the image is read by agreement with the registered store's backend names, so `gx` alone does not fix `γB`/`P`,
+     and `snapObs` needs a compacting store (`d.cm = true`);
+  3. the compaction revision and `u` are read off the compaction keys' values (`snapObs_writerRes`), which the premises
+     lacked;
+  4. an `MvccState` needs reachability, which lives only in the client's `mvccState`, out of reach of a wand with no
+     update.
+- **Evidence.** `InvStore.lean` `lateW`/`writerRes`; `Api/SnapFreeze.lean` `snapObs_writerRes`, `snapObs`,
+  `imageOk_of_snapObsOk` (whose only use of reachability is `reach_shape`, the log's shape, and `reach_logWf`, given
+  by `idxCert`); `Api/SnapLaws.lean` `mvccImage_stop.law_holds`.
+- **Change** (no axiom; mvcc's API gains laws, nothing restated):
+  ```
+  @[no_expose] def mvccRegd (bk : KBReal) : IProp GF      -- persistent: the store registered at bk.gx, its kb = some bk, bk.cm
+  @[no_expose] def mvccStLb (bk : KBReal) (L : Log) (c : Int) : IProp GF   -- persistent: the registered store's certificate of L at c
+  abbrev mvccRegd_open.law : Prop :=      -- the lock holder registers a pending store (`storeW_open`)
+    ∀ kv γ q bk Pk, isMvcc kv γ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ={⊤}=∗
+      mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗ □ mvccRegd bk
+  abbrev mvccImage_commit.law : Prop :=
+    ∀ (bk : KBReal) (S : backend.Data) (X : backend.VData),
+    □ mvccRegd bk ∗ mvccW bk.gx ∗ backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗
+      backend.dlsOwn bk.γB X ∗ backend.fkdOwn bk.γB (backend.fkVals S) ⊢
+    ∃ (L : Log) (c : Int) (u : Bool), □ mvccImage S L c u ∗ mvccStLb bk L c
+  abbrev mvccStLb_prefix.law : Prop :=
+    ∀ bk L c L' c', mvccStLb bk L c ∗ mvccStLb bk L' c' ⊢ ⌜L <+: L' ∨ L' <+: L⌝
+  abbrev mvccImage_commitSt.law : Prop :=  -- at the apply thread's state: no transaction open while mvccW is held
+    ∀ kv γ σ q bk Pk S X, isMvcc kv γ ∗ mvccState γ σ ∗ ⌜σ.pending = none⌝ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
+      backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗ backend.fkdOwn bk.γB (backend.fkVals S) ={⊤}=∗
+    (the same) ∗ ∃ u, □ mvccImage S σ.log σ.crev u
+  ```
+  - Internally, `writerRes`, `writerL` and the write transaction's core gain `⌜LogShape L⌝` (`[[], []] ++ R`, each
+    change of `R` non-empty: `storeTxnWrite.End` commits a revision only with a change).
+  - The consumer (2) applies `mvccImage_commit.law` at each `Unlock`, as the unlocker, and records its output in the
+    batch lock's image row. At the free point the certificate law only reads the row: the data does not move while the
+    lock is free. So no exact fragment of the writer's log is needed (94365971 withdrew that ask, #50 7436706156).
+  - `mvccImage_commitSt.law` gives the image at the apply thread's client state at an `Unlock`: holding `mvccW` means
+    no write transaction is open, so the writer's state is in its invariant, agreeing with `mvccState`. Plain form
+    (`mvccState γ σ` held) for now; an atomic-update form if (2)'s call sites hold the state only through one.
+- **Decision.** OK: etcd-grove-03, #50 7436683203 (amendments 1–4 and the texts); 94365971, #50 7436706156 (no exact
+  fragment, `mvccStLb_state.law` plain form). Corrected while building (#50 7436741761): `mvccBackend_regd.law` (false
+  after `store.Restore`, whose new backend's lock holds an unregistered `lateW` until its first holder registers it,
+  `writerReg`) replaced by the update law `mvccRegd_open.law`; and `mvccStLb_state.law` (false: `mvccStLb` is a persistent lower
+  bound, so it cannot give `L = σ.log` after a later commit) replaced by `mvccImage_commitSt.law` (#50 7436809999).
+  Amended while proving (#50 7437025670): `mvccRegd_open.law` and `mvccImage_commitSt.law` take `isMvcc kv γ`
+  (persistent): excluding a freezer's loan of the registration (`regLent`) needs the writer's invariant (its frozen
+  and restoring states hold the whole share token, which `mvccBackend γ q` excludes; its free state's frozen flag
+  down excludes the loan), which `mvccBackend` does not carry.

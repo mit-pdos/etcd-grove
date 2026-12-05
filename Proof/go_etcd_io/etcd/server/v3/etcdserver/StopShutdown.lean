@@ -108,7 +108,7 @@ def applyResStopR (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List Entry
     epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗ epConfState C.ep cs ∗
     epCsAt C.ρ.raft (ghostOf rp A) cs ∗
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThread B.γ st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
-    srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗
+    srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe C.E.γlv ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗
     srvApplyKVC K C.s B.E C.γw x sa ∗
     srvAppliedOwn C.γr g ∗ appliedLogAt C.γr g x.log ∗ kvRunM K.isOn C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa ∗
     srvRestRM K.isOn B.E C.γr rp A ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
@@ -428,6 +428,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- the current backend's environment is the start's on another backend
   obtain ⟨-, pB, PB, fB, cB, ROB, RWB, hEB⟩ := hB
   have hBbe : B.E.γbe = C.E.γbe := by rw [hEB]; rfl
+  have hBlv : B.E.γlv = C.E.γlv := by rw [hEB]; rfl
   have hBam : B.E.authMode = .off := by rw [hEB]; exact hM
   have hBγ : B.E.γ = C.E.γ := by rw [hEB]; rfl
   -- the apply thread's view of the server: its backend `d`, with its hooks
@@ -528,19 +529,16 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave Hws : srvApi.wStQ B.E.γs B.E.stq x.log x.crev $$ [Hws1 Hws2]
   · iunfold srvApi.wStQ; iframe Hws1 Hws2
   iunfold srvBeOwn at Hbo
-  icases Hbo with ⟨%d3, %hd3, Hbe, Hg, -, HbPl, Hrt⟩
+  icases Hbo with ⟨%d3, %hd3, Hbe, Hg, -, HbPl, Hrt, Hlv⟩
   have hd3' : d3 = d := srvBkTie_inj d3 d (hd3.symm.trans hBT)
   subst d3
   -- (2026-11-29, the meta-read fix) with the apply thread's meta reader's share (`applyMeta`)
   iunfold applyBackend at Hab
   icases Hab with ⟨-, Hmo⟩
   ihave HoMeta := applyMeta_share B.γ B.b d.γB hbo hbc $$ Hmo
-  ihave HbPl := backend.bkRPool_shares _ _ _ $$ [HbPl HoMeta]
-  · iframe HbPl HoMeta
-  icases HbPl with ⟨-, HoPs⟩
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨-, HoA⟩
-  rw [hBbe]
+  rw [hBbe, hBlv]
   -- the monitor's read token's open share (H2)
   icases (lc_split (n := 1) (m := 1)).1 $$ Hlc with ⟨Hlc1, Hlc2⟩
   ihave #Hrf' := Hrf
@@ -563,8 +561,19 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave Hrs := (hRS C.E.γ (srvKeepRdN + 1 + srvRevokePoolN) 1).2 $$ [Hrs Hrdk]
   · iframe Hrs Hrdk
   rw [srvKeepRdN_total]
-  ihave Hwand := stop_census_open hCR C.E.γ d 1 (B.E.Pk d) $$ [HoA HoM Hhalf HoPs]
-  · iframe HoA HoM Hhalf HoPs
+  -- (2026-12-05, `/version`'s item 1) with `bemu`'s pool share, which `Cleanup` takes under the lock
+  ihave Hwand : iprop(mvcc.api.mvccClosed C.E.γ ∗ mvcc.api.mvccReaders C.E.γ mvcc.api.mvccReaderN ∗
+        mvcc.api.mvccBackend C.E.γ 1 (mvcc.api.etcdStorage d) (B.E.Pk d) ∗ backend.bOpen d.γB backend.rdOpen ={⊤}=∗
+      backend.bOpen d.γB 1 ∗ mvcc.api.mvccBackend C.E.γ 1 (mvcc.api.etcdStorage d) (B.E.Pk d))
+    $$ [HoA HoM Hhalf HbPl HoMeta]
+  · iintro ⟨Hc, Hr, Hm, HoB⟩
+    ihave HbPl := backend.bkRPool_shares _ _ _ $$ [HbPl HoMeta HoB]
+    · iframe HbPl HoMeta HoB
+    icases HbPl with ⟨-, HoPs⟩
+    ihave Hw := stop_census_open hCR C.E.γ d 1 (B.E.Pk d) $$ [HoA HoM Hhalf HoPs]
+    · iframe HoA HoM Hhalf HoPs
+    iapply Hw
+    iframe Hc Hr Hm
   -- the stop commit's request (`commitReq_freeze`)
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
   · iPkgInit
@@ -591,13 +600,13 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hkv with ⟨%kv, #Hkva, #HisKV, %HkvE⟩
   -- `s.Cleanup()`
   iapply wp_fupd
-  wp_apply hCl C.s lp kv C.E.γ 1 (B.E.Pk d) stl iprop(True) C.E.γbe d
+  wp_apply hCl C.s lp kv C.E.γ 1 (B.E.Pk d) stl iprop(True) C.E.γbe C.E.γlv d
       (DFrac.own (1 : Qp).half.half.half) (mvcc.api.mvccW d.gx)
       (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) v.compactor (applyThread B.γ st) (freezeY B.γ st)
-    $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hwand Hst]
+    $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst]
     as ⟨-, HmB, -, -, -, HY, %D, Hsv, Hfile⟩
   · rw [hcp]
-    iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Hbr Hbe Hg HB HSC Hwand Hst Hreq Hcpa Hcpok
+    iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Hbr Hbe Hg Hlv HB HSC Hwand Hst Hreq Hcpa Hcpok
   -- the stopped backend's data: the image of the applied log at `ai`
   have hci : ciEff B.γ st.k = ai := by
     obtain ⟨-, -, hJ, hle, -⟩ := hp

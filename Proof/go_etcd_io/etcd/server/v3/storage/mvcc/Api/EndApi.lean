@@ -82,7 +82,7 @@ theorem isTxnWriteT_endY (mw s : Loc) (γ : StoreNames) (p p' : PhysNames) (trac
     iframe #
     iunfold Yat
     iframe HYa HYp HYr HYw
-    ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+    ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
   ipureintro; exact Hv.2
 
 /-- **`Txn.End.contract` at `*metricsTxnWrite`.** -/

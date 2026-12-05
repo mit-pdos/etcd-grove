@@ -79,7 +79,7 @@ theorem mvcc.kvsToEvents.wp_proof
     iunfold mvcc.rdCap at Hrc
     icases Hrc $$ %vsl %(mvcc.kvEncode e.kv) Hvsl Htok with ⟨%dqv, Hvb, Hvback⟩
     wp_apply (hUnm vsl e.kv «$r0_ptr» _ dqv) $$ [$Hvb $«$r0»]
-      as ⟨Hvb, %ks', %vs', %st, %uf, %sc, Hp, #Hks', #Hvs'⟩
+      as ⟨Hvb, %ks', %vs', %st, %sc, Hp, #Hks', #Hvs'⟩
     ihave Htok := Hvback $$ Hvb
     ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hp
     iStructNamedPrefix Hp "K"
@@ -128,7 +128,7 @@ theorem mvcc.kvsToEvents.wp_proof
         ihave Hpk : («$r0_ptr» ↦
             ({ state' := st, Key' := ks', CreateRevision' := e.kv.createRev,
                ModRevision' := e.kv.modRev, Version' := e.kv.version, Value' := vs',
-               Lease' := e.kv.lease, unknownFields' := uf, sizeCache' := sc } :
+               Lease' := e.kv.lease, unknownFields' := slice.nil, sizeCache' := sc } :
               go_etcd_io.etcd.api.v3.mvccpb.KeyValue) : IProp GF) $$
             [Kstate KKey KCreateRevision KModRevision KVersion KValue KLease KunknownFields KsizeCache]
         · iapply typedPointsto_combine _ _ _ Hpnn
@@ -147,7 +147,7 @@ theorem mvcc.kvsToEvents.wp_proof
           · ipureintro; exact ⟨Henn, Hpnn⟩
           isplitr
           · iunfold mvcc.kvPtrFixed
-            iexists ks', vs', st, uf, sc
+            iexists ks', vs', st, slice.nil, sc
             iframe Hks' Hvs' Hpk
           first | (ipureintro; rfl) | (ipureintro; trivial) | itrivial
         wp_apply wp_slice_literal (V := Loc) [«$sl0_ptr»]
@@ -185,7 +185,7 @@ theorem mvcc.kvsToEvents.wp_proof
         ihave Hpk : («$r0_ptr» ↦
             ({ state' := st, Key' := ks', CreateRevision' := e.kv.createRev,
                ModRevision' := e.rev.main, Version' := e.kv.version, Value' := vs',
-               Lease' := e.kv.lease, unknownFields' := uf, sizeCache' := sc } :
+               Lease' := e.kv.lease, unknownFields' := slice.nil, sizeCache' := sc } :
               go_etcd_io.etcd.api.v3.mvccpb.KeyValue) : IProp GF) $$
             [Kstate KKey KCreateRevision KModRevision KVersion KValue KLease KunknownFields KsizeCache]
         · iapply typedPointsto_combine _ _ _ Hpnn
@@ -204,7 +204,7 @@ theorem mvcc.kvsToEvents.wp_proof
           · ipureintro; exact ⟨Henn, Hpnn⟩
           isplitr
           · iunfold mvcc.kvPtrFixed
-            iexists ks', vs', st, uf, sc
+            iexists ks', vs', st, slice.nil, sc
             iframe Hks' Hvs' Hpk
           first | (ipureintro; rfl) | (ipureintro; trivial) | itrivial
         wp_apply wp_slice_literal (V := Loc) [«$sl0_ptr»]
