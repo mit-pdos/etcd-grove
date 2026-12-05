@@ -82,7 +82,8 @@ ok).
    - `kv.go:181`: `RangeStream`'s EOF.
    - `lease.go:485`: the keep-alive loop.
 
-   None of these makes a success out of a server's error.
+   None of these makes a success out of a server's error. (Missed here: `streamClientInterceptor`'s `getToken`
+   before every stream open; §5 item 2.)
 
 3. **`ServeDistCanonical`'s L and C3 survive.**
    - The defined auth-on entries read `Γ.ls mid` (the lease entries) and `Γ.au mid` (all of them) only
@@ -358,3 +359,38 @@ Open for (a)'s review: whether a member at `Γ.au mid` can answer `ErrAuthNotEna
 
 `ServeDist.lean:60` and `NewServerDistCanonical.lean:257` mention `etcdSvcRest` as history or a plan.
 They stay true.
+
+## 5. Re-review of (b) (`b19ef05b23`; 2026-12-05, narrow fresh review)
+
+**Verdict: SURVIVES on all three points.** The reviewer's Go check is copied to
+`examples/axiomcx/authnounimpl`. It runs a fake server that serves other auth-on names (`KV.Range` answering
+`ErrAuthNotEnabled`, `Auth.UserAdd`) but not `Authenticate`. `New` with a user name then fails with
+`Unimplemented: unknown method Authenticate`. With `examples/go.mod` the test passes.
+
+1. **`New` against a fake server fails.**
+   - Under `clientCfgOk`, `New` issues exactly one RPC, `getToken`'s `Authenticate`
+     (`client/v3/client.go:297`). `NewClient` dials lazily, `autoSync` returns at once, `checkVersion` is
+     skipped, and there is no health check.
+   - With `Authenticate` at `etcdSvcRest` (no law), a program proving `grpcServes` for its server must leave
+     the method unregistered.
+   - `unknownStreamDesc = null` closes `UnknownServiceHandler`, so the call gets `Unimplemented`.
+   - clientv3 neither maps `Unimplemented` to `ErrAuthNotEnabled` nor retries it, so `New` fails. That is
+     `New_user_dist`'s error arm, which allows it.
+2. **Sweep of error-to-success conversions.** `getToken`'s `ErrAuthNotEnabled` is clientv3's only
+   conversion of an error into a success. It is reached three ways:
+   - `New`;
+   - `refreshToken`, which then retries the original call, so the call's own result is still the server's;
+   - `streamClientInterceptor`, before every stream open: `WatchOn_dist`'s `Watch`.
+
+   **The stream path is new to this review**: §2 above, and the first review, missed it. Its two cases:
+   - A fake server gives `Unimplemented`, then `isHaltErr`, then a canceled response.
+   - A real member with auth not yet enabled gives an anonymous stream, which `watchCheckedD`'s `""` user
+     allows.
+
+   Everywhere else errors stay errors (`toErr` is never `nil`, ...).
+3. **What (b) leaves open.**
+   - The 14 entries' `_M` lemmas do not depend on `Authenticate`.
+   - The `_D` lemmas take `tokAttV`, whose log arm needs `tokLogD`. Only the `Authenticate` entry supplies
+     `tokLogD`, and the table no longer uses it. So **retiring the client axioms over the entries is blocked
+     on follow-up (a)** (§3.2).
+   - `Serve_dist.authnPos.law` is currently unused.
