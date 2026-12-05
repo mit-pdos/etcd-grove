@@ -243,11 +243,13 @@ admin request clause takes the request read-only (the apply package's request mo
 decoded `InternalRaftRequest` holds it, so not nil), and `UserGrantRole`'s a valid-UTF-8 role
 (the decoded request's, `irrUtf8`; as the mode `on`'s `AdminReq.nameOk`): `UserGrantRole` appends
 it to the user's `Roles`, a proto3 `string`, which `UnsafePutUser`'s `Marshal` refuses otherwise
-(`lg.Panic`; `nonissues/etcd-auth-putuser-invalid-utf8-role.md`). **Still false (A, open; #89 step 1c-A):** the
-write right lends the auth buckets with any contents, so a holder of it can put undecodable records or
-non-UTF-8 roles there, which every reader of a record `lg.Panic`s on
-(`notes/axiom-review/newauthstore-reqclause.md`, `newauthstore-1c.md`); vacuous in the server's results
-today (no proof constructs `srvRestRW`).
+(`lg.Panic`; `nonissues/etcd-auth-putuser-invalid-utf8-role.md`). **The auth buckets idle and decodable** (#89 step
+1c-A, 2026-12-05, coordinator-E #89 7442619791): the server's write right (`srvRestRW`, which `authApplyOk`'s lens
+lends) holds the auth buckets idle (`rbOwnIn`: no write pending, so the store's `ReadTx` readers, `UserGet`,
+`UserList`, `RoleGet`, see the lent contents) and decodable (`authRecsOk`: user records with UTF-8 roles, role
+records), and every clause gives them back so; until then any contents with any write pending, and every reader of
+a record `lg.Panic`ed on garbage a holder put there (`notes/axiom-review/newauthstore-reqclause.md`, A;
+`newauthstore-1c.md`, the read view under a held batch session).
 
 **No `HasRole`** (#89 step 1c, the same review's B and C): until then a clause
 `{{ ⌜adminAdmitted M⌝ }} HasRole u r {{ True }}`, false of Go (the method takes the batch lock,
