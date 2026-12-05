@@ -111,30 +111,11 @@ theorem filter_len {α : Type} (l : List α) (p : α → Bool) :
   rw [List.countP_eq_length_filter, List.countP_eq_length_filter] at this
   omega
 
-theorem two_le_of_mem {α : Type} {l : List α} {a b : α} (ha : a ∈ l) (hb : b ∈ l) (hab : a ≠ b) :
-    2 ≤ l.length := by
-  match l, ha, hb with
-  | [], ha, _ => cases ha
-  | [c], ha, hb =>
-    simp only [List.mem_singleton] at ha hb; exact absurd (ha.trans hb.symm) hab
-  | _ :: _ :: _, _, _ => simp
-
 theorem nodup_of_map {α β : Type} (f : α → β) : ∀ {l : List α}, (l.map f).Nodup → l.Nodup
   | [], _ => List.nodup_nil
   | a :: l, h => by
     rw [List.map_cons, List.nodup_cons] at h
     exact List.nodup_cons.mpr ⟨fun ha => h.1 (List.mem_map_of_mem ha), nodup_of_map f h.2⟩
-
-theorem le_one_of_eq {l : List Nat} (hl : l.Nodup) (c : Nat) (h : ∀ a ∈ l, a = c) :
-    l.length ≤ 1 := by
-  match l, hl, h with
-  | [], _, _ => simp
-  | [_], _, _ => simp
-  | a :: b :: _, hl, h =>
-    have h1 := h a List.mem_cons_self
-    have h2 := h b (List.mem_cons_of_mem _ List.mem_cons_self)
-    simp only [List.nodup_cons, List.mem_cons, not_or] at hl
-    exact absurd (h1.trans h2.symm) hl.1.1
 
 theorem notCommitted_of_stGe {s : w8} (h : stGe s stCOMMITTED = false) : ¬ isCommitted s := by
   unfold isCommitted stGe at *; rintro (rfl | rfl) <;> revert h <;> decide

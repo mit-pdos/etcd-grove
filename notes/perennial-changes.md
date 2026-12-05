@@ -17,6 +17,25 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### A field address of a non-nil struct pointer is non-nil (2026-12-04, msm-noax)
+
+- **Limitation.** `structFieldRef` (`Golang/Defn/PostLang.lean`) is opaque with no law about `null`, so a struct
+  whose embedded structs were split into leaf fields cannot be put back together: `typedPointsto_combine` at
+  `structFieldRef T f l` needs `structFieldRef T f l ≠ null`, which no lemma gives from `l ≠ null` (the
+  `structFieldRef_step` FIXME: computing the address of a nil base panics in Go, so such an address is never
+  nil). Only plain layouts have `structFieldRef_offset`.
+- **Who needs it.** `schema.membershipBackend.MustSaveMemberToBackend.wp_proof` (msm-noax): `json.Marshal(m)`
+  (`encoding.json.MarshalMemberPtr.spec`) takes the member's record whole, and `membership.memberAt` holds its
+  leaf fields under the embedded `RaftAttributes`/`Attributes`.
+- **Workaround.** `membership.memberAt`'s last pure conjunct holds `mRaftAttrAddr m ≠ null ∧ mAttrAddr m ≠ null`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/Defs.lean`), from the record's points-to where a
+  member is made (`typedPointsto_not_null` before `iStructNamed`); ledger 2026-12-04 (msm-noax), coordinator-E
+  #50 7426982427. Drop the conjunct once the lemma exists.
+- **Proposed change.** A law of `GoSemanticsFunctions` (or a theorem from the semantics, if it can be derived):
+  `l ≠ null → structFieldRef V f l ≠ null`, for every struct type and field; with it `typedPointsto_combine`
+  of a nested struct needs only the outer pointer's non-nil-ness (a `typedPointsto_combine_field` helper).
+- **Status.** Proposed, not started.
+
 ### `io.ReadAll`'s spec asks more of the reader than Go does (2026-12-04, #85 leasehttp)
 
 - **Limitation.** `io.ReadAll.spec` takes `io.readerOk`, whose `Read` leaves the bytes of `p` past `n`
@@ -5536,3 +5555,19 @@ predicates `ownSliceCapZero V s dq` and `ownSliceCapZeroFrom V s k dq` (`Golang/
 `make3`/`MakeSlice` give the former, `Value.Grow` the latter from the old capacity on. The pin is at it
 on `json-slice/2026-12-04`; the only break here was a name clash (bbolt's `slice_prefix_len`, renamed
 `bbolt_slice_prefix_len`).
+
+## `io.ReadAll` over a reader that fails: a spec with no `Read` from the failed state (2026-12-05, #85 hashkv3)
+
+**Needed by** `http.ReadAll_ok` (`Proof/net/http/Axioms.lean`), the trust-boundary `io.ReadAll` of a request body.
+Since the body reader has a failed state with no `Read` triple (`http.bodyFailed`, coordinator-E #85 7426660907;
+`notes/axiom-review/http-bodyread-failed.md`), `ReadAll_spec` takes `prefixReaderOk rd Src Fail B e`, whose `Read`
+leaves `Fail` after an error other than `EOF`. Perennial's proved `io.ReadAll.spec` takes `io.readerOk`, a `Read`
+triple from every state the reader reaches, so `ReadAll_spec` is no longer an instance of it (it was, modulo
+`ptrTyped` and the `2^60` bound, `notes/axiom-review/http-readall-src.md`). True of Go regardless: `io.ReadAll`
+(`io/io.go:709-750`) returns at the first error.
+
+**The general fix** (a Perennial change on its own): a reader contract "up to the first error" in `Proof/io/Reader.lean`
+(this repository's `http.readerOkUntil Out ri S F E`: `io.readerOkOut`'s triple from `S`, an error leaving `F`), with
+`io.readerOkOut ⊢ readerOkUntil` at `F := S`, and `io.ReadAll.spec` (and `io.ReadFull`, `io.Copy`, which also stop at
+an error) proved over it, giving back `F` on an error. With it, and the request body's missing length bound (the
+`2^60` premise), `http.ReadAll_ok` would be proved.

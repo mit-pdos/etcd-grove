@@ -31,7 +31,6 @@ axiom auth.newTokenProviderJWT.wp_proof
 axiom backend.newBoltLoggerZap.wp_proof
 axiom binary.WriteUint8.wp_proof
 axiom bootstrap.wp_proofOne
-axiom contention.NewTimeoutDetector.wp_proof
 axiom context.WithValue.wp_proof
 axiom endpoint.RequiresCredentials.wp_proof
 axiom etcd_dist.Serve_dist.wp_proof
@@ -94,7 +93,6 @@ axiom rafthttp.netErrNotRemoved_ok
 axiom rand.Float64.wp_proof
 axiom reflect.DeepEqual.wp_proof_pgidSet
 axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
-axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
 axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof

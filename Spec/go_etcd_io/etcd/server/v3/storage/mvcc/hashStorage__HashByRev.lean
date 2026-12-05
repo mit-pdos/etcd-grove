@@ -27,7 +27,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 /-- `hp.HashByRev(rev)` of the hash storage `hp` (`hashStorageOk`) of the store `s` (its `store`
 field), with a reader slot of `hp.hashMu` (over what it guards, `hashesR`) and the store's reader
 (`storeReaderC`), both given back: it returns (some hash, some revision, some error). The values are
-not stated (the peer handler only marshals them). -/
+not stated (the peer handler only marshals them); the error is `nil`, `ErrCompacted` or `ErrFutureRev`
+(`hashErrOk`, #85 hashkv3, ledger). -/
 abbrev mvcc.hashStorage.HashByRev.spec : Prop :=
   ∀ (hp s : Loc) (γ : mvcc.StoreNames) (rev : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
@@ -37,7 +38,7 @@ abbrev mvcc.hashStorage.HashByRev.spec : Prop :=
     (App (Val (hp @!! go.GoType.PointerType hashStorage.ty @!! go!"HashByRev")) (Val #rev))
   {{ (h : KeyValueHash) (cur : w64) (err : GoInterface), RET (PairV (PairV #h #cur) #err);
       sync.ownRWMutex (structFieldRef hashStorage go!"hashMu" hp) (mvcc.hashesR hp) ∗
-      mvcc.storeReaderC s γ }}
+      mvcc.storeReaderC s γ ∗ mvcc.hashErrOk err }}
 
 end spec
 
