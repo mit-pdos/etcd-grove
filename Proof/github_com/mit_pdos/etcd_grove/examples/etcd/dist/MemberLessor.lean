@@ -17,6 +17,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthApplyRes
 public import Proof.go_etcd_io.etcd.server.v3.auth.Boot
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorSlot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerServeOk
 
 @[expose] public section
 
@@ -164,30 +165,41 @@ theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) 
   simp only [srvStopReqK, Bool.cond_false]
   iexact Hright
 
-/-- **`memberUpL_req` at `K`**: the request view split off `memberUpLK`. -/
+/-- **`memberUpL_req` at `K`**: the request view split off `memberUpLK`, with (#85 S2) the peer routes' footprint
+`srvPeerServeOk` at the same names, and the reader slot of `s.lgMu` lent (`NewPeerHandler_dist`'s, given back). -/
 theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (lm : lease.Mode) (γl : GName) :
     memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl ⊢
-      memberUpLK K s ρ E₀ lg γn id lm γl ∗ ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames),
-        isServerReqM on s E ρ' := by
+      (srvLgReader s -∗ memberUpLK K s ρ E₀ lg γn id lm γl) ∗ srvLgReader s ∗
+      ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
   iintro H
   iunfold memberUpLK at H
-  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, #Hreq, Hrest⟩
-  isplitl [Hstk Hrs Hrest]
-  · iunfold memberUpLK
+  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hreq, #Hrd, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
+    Hright⟩
+  ihave #Hl := srvLeaseRd_lessorRd s E lm $$ Hlrd
+  icases Hl with ⟨#Hl1, #Hl2⟩
+  isplitl [Hgo Hrr Hwb Hsf Hbemu Hpc Hright]
+  · iintro Hlg
+    iunfold memberUpLK
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact HE
-    isplitl [Hstk]
-    · iexact Hstk
-    isplitl [Hrs]
-    · iexact Hrs
-    isplitr
-    · iexact Hreq
-    iexact Hrest
-  · iexists false, E, { ρ with wait := γw }
-    rw [isServerReqM_false]
-    iexact Hreq
+    iframe Hpool Hrs Hreq Hrd Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright
+  isplitl [Hlg]
+  · iexact Hlg
+  iexists false, E, { ρ with wait := γw }
+  isplitr
+  · rw [isServerReqM_false]; iexact Hreq
+  iapply srvPeerServeOk_intro false s E { ρ with wait := γw }
+  isplitr
+  · rw [isServerReqM_false]; iexact Hreq
+  isplitr
+  · rw [isServerReadM_false]; iexact Hrd
+  isplitr
+  · iexact Hl1
+  isplitr
+  · iexact Hl2
+  iexact Hpool
 
 /-- **`memberBuilt` with the lessor at `γl`** (F7 step 2): `etcdstart.memberBuilt`'s body verbatim, and
 `mvcc.api.mvccLeases E.γ = γl` for its environment `E` (`NewServer.specGAt`'s post); `Start` turns it into
