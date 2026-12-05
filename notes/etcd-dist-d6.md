@@ -4721,7 +4721,7 @@ under `Proof/go_etcd_io/etcd/server/v3/` unless they start with `Spec/`. No Lean
   `readTx.Unlock()` (`batch_tx.go:334`) and the commit's `readTx.Lock()` (`:376`) a new reader sees the deleted
   entry through the old bbolt transaction, so the readers' quarter of the view cannot stand at `relog`. The sound
   placement is one step later, **at the commit point** (`batch_tx.go:291`, under `readTx.Lock()` from `:376`, with the
-  readers drained by `readTx.reset()` at `:391`). The texts below are for that placement; it needs etcd-grove-03's
+  readers drained by `readTx.reset()` at `:397`). The texts below are for that placement; it needs etcd-grove-03's
   confirmation. Neither (W1′) nor (W-mvcc) is needed.
 - B1's polarity per axiom: 13.7.
 - **No placement of B1 keeps `isBackend`'s text** (13.8, coordinator-E's timeboxed try): `cmtInvKc`'s pure `kbIcLaw`
@@ -4851,7 +4851,7 @@ to the `End` it restates. Only the inner `∀` and two lines change:
 *Check 1: no other committer runs inside the window.* Holds.
 - **Go.** Every commit of the backend's batch transaction takes the batch lock first: `batchTx.Commit` and
   `CommitAndStop` (`batch_tx.go:262-273`), `batchTxBuffered.Commit`/`CommitAndStop` (`:362-372`), hence `ForceCommit`
-  (`backend.go:377-379`), `Snapshot` (`:381-382`) and the timer `run` (`:471`, `:475`); `Defrag`'s
+  (`backend.go:380-382`), `Snapshot` (`:384`) and the timer `run` (`:474`, `:478`); `Defrag`'s
   `unsafeCommit(true)` runs under `LockOutsideApply` (`:635`/`:673`, `:747`/`:765`). The other `Commit` calls in
   `backend.go` (`:836`-`:1032`) are of the defragmentation's temporary database. The unlocking writer holds
   `batchTx.Mutex` from `Lock` to `t.batchTx.Unlock()` (`batch_tx.go:359` → `:129-134`, `t.Mutex.Unlock()` at `:133`),
@@ -4896,8 +4896,8 @@ the session deleted an entry readers see:
   `sData P st.S ⊆ relog`, and the write-back placement would be sound; it is the delete case that fails.
 
 *The placement that works: the commit point.* At bbolt's commit (`batch_tx.go:291`, inside `t.batchTx.commit`, `:400`),
-the committer holds `readTx.Lock()` (`:376`, until `:378`) and has reset the shared read transaction (`:391`); new
-readers wait, and the next one begins on the new bbolt transaction (`:403`), whose data `st.S` is thin of `relog`
+the committer holds `readTx.Lock()` (`:376`, until `:378`) and has reset the shared read transaction (`:397`); new
+readers wait, and the next one begins on the new bbolt transaction (`:404`), whose data `st.S` is thin of `relog`
 (`thinV γ (sData P st.S) L'`, the window's premise). The commit's frame `F` (`batchTxBuffered__unsafeCommit.lean`, the
 `F` defined before `hFo`) already holds every fraction the move needs: the caller's wand, the readers' quarter in
 `rtCm`, the batch lock's quarter at `Lb`, and `cacheInv` (the clients' half, deposited at the window's key; `cacheInv`'s
@@ -5185,14 +5185,14 @@ branch; coordinator-E's rule 7442987630).** Notes only, no Lean. (W-real) at bbo
 - No axiom mentions `certK`, `cmtCert` or the commit specs (13.7, and the scan below).
 
 *(1) The caller-supplied update ((O5)'s pattern).* Feasible for the use, not for the creation.
-- **Where it would run.** In `unsafeCommit`'s proof, after `readTx.reset()` (proof `:223`, Go `batch_tx.go:391`) and
+- **Where it would run.** In `unsafeCommit`'s proof, after `readTx.reset()` (proof `:223`, Go `batch_tx.go:397`) and
   before `batchTx.commit` (proof `:300`/`:414`). Under (W-real) the view's move is done for real at this point, so `W`
   is direct.
 - **Why that is sound.** The update runs at `⊤`, nothing open, on the frame's `obsInX st'.S X`, and gives `□ IC st'.S`
   for `certK`'s right disjunct. The certificate is persistent, and `st'.S` is fixed there (after the hook's step and
   the write-back), so deriving it before the commit point is sound.
 - **The committers, and where each would get the update:**
-  - `run`, the timer goroutine (`backend.go:471`, `:475`). It is forked by `newBackend` (`newBackend.lean:350`) with
+  - `run`, the timer goroutine (`backend.go:474`, `:478`). It is forked by `newBackend` (`newBackend.lean:350`) with
     `isBackend`, its channels and tokens (`backend__run.lean`'s pre), and commits with `commitReq_true`
     (`backend__run.lean:116`). Its caller is `newBackend`, so a persistent update must be held from creation.
   - **The crux, answered.** "From creation" need not mean `isBackend`. The update can come in `newBackend.spec`'s
@@ -5294,3 +5294,413 @@ branch; coordinator-E's rule 7442987630).** Notes only, no Lean. (W-real) at bbo
    `kvBk`'s four and the four `bootstrap` posts (B2/B3) are reviewed with them.
 3. Then build, in order: (O5) (mvcc, txn, lessor, mvccfull), (W-real) (backend), B1, B2 with Q3, B3, `kbIcLaw_srvICF`.
    Sizes as `52cec4e736`'s §13.7 (1230-2750 lines).
+4. (2026-12-05, after reviews (a)-(c)) B1 and the `obsInW` deletion wait for 13.10, the boot posts' restatement
+   (coordinator-E 7443786745). 13.10 is the START HERE for B2/B3.
+
+**13.10 The boot posts restated so that the server can use B2's link and B3's row** (2026-12-05, branch
+`imgrow4/2026-12-05` off `imgrow3/2026-12-05` @ `6df362412f`, `origin/lean` merged; notes only, no Lean, no axiom
+changed). **START HERE for B2/B3.** Review (c) (`notes/axiom-review/b1-c-bootstrap.md`) found that 13.5-13.6 give
+the four `bootstrap.wp_proof*` posts no text the server could use. `consInv` (`#Hcons`) and the boot backend's `Pk`
+(`Hnew`) are allocated inside the axioms at `TLink.triv`/`fun _ => True`. Plan: #50 7443778844, OK'd by
+coordinator-E 7443786745 ("prefer the form that changes the four bootstrap axioms least"). Ledger: "the boot posts
+take the server's link and row as parameters" (proposed).
+
+**Summary.**
+- **Chosen: (P), caller parameters.** The four axioms take the link `Lk : TLink GF` and the row
+  `Ir : mvcc.KBReal → IProp GF` as Lean `∀` binders. The precondition gets two resources, `∀ s, Lk.IL s` and
+  `∀ d, Ir d`, which the posts place into `consInv` and into the boot backend's `metaTMR`. `HmetaSnap` becomes
+  `∀ Ir'`.
+  - **No row or link content is in the axioms:** they name only the parameters.
+  - At `Lk := TLink.triv`, `Ir := fun _ => True` each axiom is today's: the premises are `True`, and the posts
+    gain `∗ True`. So the new axioms imply the old ones.
+- **The server's content is late-bound in its own definitions, not in any axiom.** The server allocates a one-shot
+  slot `γw` before `bootstrap`: a `dghostVar` of first-order names, so timeless. It publishes the slot once
+  `mvcc.New` and the raft names exist. The link's and the row's published arms pin their names by agreement on
+  `γw`, without a later.
+- **Two more defects of 13.6, found while designing and fixed here:**
+  - **The nested invariants cannot be used in the law.** 13.6's `srvRowBody` keeps `kvStoreInv` and `inv shareN …`
+    inside `inv srvRowN`.
+    - `kbIcLaw_srvICF` is an update with no program step. Opening `srvRowN` gives both only under `▷`, and neither
+      is timeless (`isMvcc`, `inv`).
+    - Fix: the row holds them directly, as a persistent part of `Pk`'s row. The law receives `Pk` as a resource
+      (`obsInX`'s `Pk`). `srvRowN` and `srvRowBody` are dropped.
+  - **`srvShare`'s self-reference** (review (c)) is broken by an existential `Pk'`. `mvccImage_commitE.law` is
+    generic in the share's `Pk` (`Spec/…/mvcc/EtcdBackend.lean:402-412`), so the law loses nothing.
+- **F1** (review (b)) is fixed by a per-backend retire token held in that backend's `Pk` row. `srvShare` gets a
+  third arm, the retired one, and the lend token `E.γl` stays one name.
+
+*Candidates evaluated.*
+
+| candidate | what fails, or what it costs |
+|---|---|
+| (1) pre-allocate the late names and pass them to `bootstrap` | `kv` (a Go interface value), `γm` (`mvcc.New`'s post `∃ γ`, `Spec/…/mvcc/New.lean:95-97`) and the backend `d` exist only at run time, after `bootstrap` (`server.go:367`). `mvcc.New.spec` takes no names. Only the raft and KV-mirror names could be pre-allocated. |
+| (2) `savedProp`/`savedPred` names in `consInv`/`Pk`, set later | Agreement of saved propositions holds only under `▷`. `consInv`'s link must be timeless (`TLink.tl`, as `TRow.tl`), because step-free updates open `consInv` (the hooks, the law). The law has no step and no credit to strip the later. |
+| (3) the row in a separate invariant the server allocates after `mvcc.New`, with only a handle in the boot post | The row's content (`isMvcc`, `inv kvsN …`, `inv shareN …`) is not timeless. Read through a handle into another invariant, it is under `▷`, which the law cannot use (the defect above). The link cannot live outside `consInv` either. It relates to `consInv`'s state `s`, and the halves of `s`'s ghost variable `γ.st` belong to the invariant and the apply thread (`consInvAt`, `applyThread`, `InvApply.lean:276`, `:485`). |
+| (N) the axiom allocates and exposes a fresh name, with fixed late-binding content (`lateLink γw`, `lateRow γw`) in `consInv`/`Pk` | Works, but the published arm's content (`ixLink`, `srvImgIr`: the mirror, `kvStoreInv`, the share) would be in the axioms' text, which coordinator-E asked to avoid. Every later change to the server's row would then reopen the four reviews. |
+| **(P) caller parameters + the server's late slot** | **Chosen.** The axioms name only `Lk`/`Ir`, and the late binding is the server's untrusted design. This is T10 step 3's option (i) (the specs take a row, with a premise at the boot state). Option (ii)'s late binding moves into the caller's instance, so no raft name is needed before `bootstrap`. |
+
+*(P)'s premises ask more than they need, which is the safe direction.* (P) asks the caller for `∀ s, Lk.IL s` and
+`∀ d, Ir d`, at every state and backend rather than only the boot ones. Asking more of the caller makes the axiom
+claim less. The server's instance meets it, because its boot arm does not depend on the state.
+
+**13.10.1 The definitions (before → after).** Paths under `Proof/go_etcd_io/etcd/server/v3/etcdserver/`.
+
+*`TLink`, `consInv`*: as 13.5 (`InvApply.lean:441-459`), unchanged by this section:
+`consInv (γ : ApplyNames) (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)`, with `∗ Lk.IL s` after
+`□ Rw.IR s.eff s.p`.
+
+*`metaTMR`* (`CindexBackend.lean:343-348`). 13.6 had `(Ir : MetaCI → IProp GF)` under `□`. Here it is a plain
+`IProp`, not under `□`, because the server's row carries an exclusive retire token (F1 below). The hooks only frame
+it.
+```lean
+-- before
+def metaTMR (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (m : MetaCI) : IProp GF :=
+  iprop(∃ S : Data, hkOwn γ (hkData P S) ∗ ⌜metaIs S m⌝ ∗
+    (⌜m.1 = W64 0⌝ ∨ □ srvCIPair cl m.1 m.2) ∗
+    (⌜m.1 = π.m0.1 ∧ metaRaftTermOf S = π.rk0⌝ ∨
+     ∃ rt : w64, ⌜metaRaftTermOf S = some (m.1, rt) ∧ rt ≠ W64 0⌝))
+-- after: the batch lock's row `Ir` (the caller's), carried through every save
+def metaTMR (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (Ir : IProp GF) (m : MetaCI) :
+    IProp GF :=
+  iprop((∃ S : Data, hkOwn γ (hkData P S) ∗ ⌜metaIs S m⌝ ∗
+    (⌜m.1 = W64 0⌝ ∨ □ srvCIPair cl m.1 m.2) ∗
+    (⌜m.1 = π.m0.1 ∧ metaRaftTermOf S = π.rk0⌝ ∨
+     ∃ rt : w64, ⌜metaRaftTermOf S = some (m.1, rt) ∧ rt ≠ W64 0⌝)) ∗ Ir)
+```
+The hooks (`ci_hook_backend_run`, `ci_hook_freeze_run`) open `metaTMR … Ir mm` and close `metaTMR … Ir
+(metaAfterSave mm k)`, framing `Ir`. `batchLockInv`'s text does not change.
+
+*`bootOk`* (`InvBoot.lean:307-309`, `:443`, `:519-520`) and *`bootOkR`* (`InvRestart.lean:708-711`, `:837`,
+`:929-930`): two parameters and three lines change.
+```lean
+-- before (bootOk; bootOkR the same at its own binders)
+def bootOk (cfg …) (γ : SrvRaft) (id : w64) (ctxs …) (N : Nat) (dir …) (b : Loc)
+    (Rw : TRow GF := TRow.triv) : IProp GF :=
+  …
+    "#Hcons" ∷ inv applyN (consInv γA Rw) ∗
+  …
+    "#HmetaSnap" ∷ □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
+        ⌜…⌝ -∗ backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
+        backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
+        ∀ (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR γ.cl π γB P)) b -∗ metaSlot γB P b -∗
+          applyMetaAt (γA.withPh π) γB P b (…)) ∗
+  …
+    "Hnew" ∷ backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) (bootLeft N) d.be D ∗
+-- after
+def bootOk (cfg …) (γ : SrvRaft) (id : w64) (ctxs …) (N : Nat) (dir …) (b : Loc)
+    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
+    (Ir : mvcc.KBReal → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  …
+    "#Hcons" ∷ inv applyN (consInv γA Rw Lk) ∗
+  …
+    "#HmetaSnap" ∷ □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
+        ⌜…⌝ -∗ backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
+        backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
+        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR γ.cl π γB P Ir')) b -∗
+          metaSlot γB P b -∗ applyMetaAt (γA.withPh π) γB P b (…)) ∗
+  …
+    "Hnew" ∷ backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir d))) (bootLeft N) d.be D ∗
+```
+- `bootOkR`'s `Hnew` becomes `bootNewPool d.γB d.P (fun _ => mvcc.api.mvccW d.gx) (fun γB => batchLockInv γA
+  (metaTMR γ.cl γA.ph γB d.P (Ir d))) (bootLeft N) d.be D`.
+- `Ir d` is taken at the post's own backend `d` (bound by the post's `∃`), so the server's row can name the
+  backend's `KBReal`: its `gx` for `mvccW`, its `be`.
+- `applyMetaAt` and `metaSlot` do not mention `Pk`, and `HmetaB`'s `applyMeta γA bk.be'` is unchanged.
+
+*`srvMetaSnap`* (`InvRunRes.lean:409-416`): the same `∀ Ir'` before `W`.
+- It is `HmetaSnap`'s text by name. `NewServer` passes it to `run` (`srvBuilt`, `isServerRunC`) for the premise of
+  the same text in `applyAll.specSnapM`/`applySnapshot.specSnapM` (`Spec/…/EtcdServer__applyAll.lean:276-282`,
+  `Spec/…/EtcdServer__applySnapshot.lean:276-282`).
+- Both premises become `∀ Ir'`, so the snapshot path may open a backend with the server's row. Reach: 13.10.3.
+
+**13.10.2 The four axioms' affected text (before → after).** Under `Spec/go_etcd_io/etcd/server/v3/etcdserver/`.
+
+*`bootstrap.specOne`* (`bootstrapOne.lean`), and identically `bootstrap.specUnserved` (`bootstrapUnserved.lean:50-79`)
+and `bootstrap.specDist` (`bootstrapDist.lean:57-85`):
+```lean
+-- before
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : …) (U : BootURLs) (γ : SrvRaft) (N : Nat),
+  …
+  {{ isPkgInit … ∗ … ∗ srvTermPos γ.cl }}
+    (App (Val (@! bootstrap)) (Val #cfg))
+  {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
+      ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+        bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
+          (bootGo.dir U cfg.InitialClusterToken') b }}
+-- after
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : …) (U : BootURLs) (γ : SrvRaft) (N : Nat)
+    (Lk : TLink GF) (Ir : mvcc.KBReal → IProp GF),
+  …
+  {{ isPkgInit … ∗ … ∗ srvTermPos γ.cl ∗
+      -- (d6 §13.10) the caller's link and row, at every state and backend: `bootstrap` puts the link into
+      -- the apply protocol's invariant and the row into the boot backend's batch-lock resource
+      (∀ s : ApplyState, Lk.IL s) ∗ (∀ d : mvcc.KBReal, Ir d) }}
+    (App (Val (@! bootstrap)) (Val #cfg))
+  {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
+      ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+        bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
+          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (Ir := Ir) }}
+```
+On the error arm the premises are lost. They are ghost resources, and the caller (`NewServer`) stops on an error.
+
+*`bootstrapRestartContract`* (`InvRestart.lean:1041-1110`; `bootstrap.specRestart` is `isPkgInit ⊢` it,
+`Spec/…/bootstrapRestart.lean:51-64`). Both conjuncts (the graceful restart and the `.snap.db` recovery) get the same
+change: two binders, two premises in the precondition, and the parameters in the post.
+```lean
+-- before
+  iprop((□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
+      (M : GMap Loc MemStorNamesRec) (a : WalA GF) (γd γm : GName) (c : Nat),
+    ⌜…⌝ -∗ (∃ γk A u, …) -∗ (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    {{ … ∗ threadTok }} (App (Val (@! bootstrap)) (Val #cfg))
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b ∗ …) }}) ∗
+   (□ ∀ … , … bootOkR … (recovery) …))
+-- after
+  iprop((□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
+      (M : GMap Loc MemStorNamesRec) (a : WalA GF) (γd γm : GName) (c : Nat)
+      (Lk : TLink GF) (Ir : mvcc.KBReal → IProp GF),
+    ⌜…⌝ -∗ (∃ γk A u, …) -∗ (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    {{ … ∗ threadTok ∗ (∀ s : ApplyState, Lk.IL s) ∗ (∀ d : mvcc.KBReal, Ir d) }}
+      (App (Val (@! bootstrap)) (Val #cfg))
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+          bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (Ir := Ir) ∗ …) }}) ∗
+   (□ ∀ … (Lk : TLink GF) (Ir : mvcc.KBReal → IProp GF), … {{ … ∗ (∀ s, Lk.IL s) ∗ (∀ d, Ir d) }} …
+      bootOkR … (Lk := Lk) (Ir := Ir) … ))
+```
+`Rw` stays at `TRow.triv` in all four: the server's link can carry what T10's row would (13.10.4).
+
+*Monotone, axiom by axiom.* For each of the four, the new statement at `Lk := TLink.triv`,
+`Ir := fun _ => True` gives the old one:
+- the premises `∀ s, True` and `∀ d, True` are free;
+- `consInv γA Rw TLink.triv ⊣⊢ consInv γA Rw` (the extra `∗ True`);
+- `metaTMR … True m ⊣⊢` today's `metaTMR … m`;
+- `HmetaSnap` at `Ir' := True` is today's.
+
+So new ⊢ old. The axioms claim more, and each needs review (c), the fresh in-depth review, again. The only extra
+claim is generality: in `Lk`/`Ir`, and in `HmetaSnap`'s `Ir'`.
+
+**13.10.3 What each new claim says of Go** (against review (c)'s §4 crash-point analysis, at the pin `d60ae0595`).
+- **`#Hcons` at `Lk`, from `∀ s, Lk.IL s`: nothing of Go.**
+  - `bootstrap` allocates the apply protocol's invariant (`consInv_alloc`/`consInv_allocR` under `bootstrapBackend`)
+    at `⟨0, m0.1, 0, false⟩`, then reaches `Hthr`'s `⟨m0.1, m0.1, 0, false⟩` (the consistent index loaded,
+    `bootstrap.go:316/324`). It puts the caller's resource there at that state.
+  - None of `bootstrap`'s steps moves the state except the protocol's own steps. Those only frame `Lk.IL`, and only
+    at states the caller has covered (`∀ s`).
+  - The allocation lemmas are already generic in `Rw`. Framing makes them generic in `Lk`.
+- **`Hnew`'s `Pk` at `Ir d`, from `∀ d, Ir d`: nothing of Go.**
+  - The boot backend's batch-lock resource is made at `boot_create`, from the open's fresh-names update.
+  - The hooks of `bootstrap`'s own commits (its two write-backs, `bootWB`) close it. Each hook only frames `Ir`
+    (`metaTMR`'s new conjunct), and none of them reads it.
+  - The restart's first conjunct opens one backend (`σ.b ≤ i`: no `.snap.db`).
+  - The recovery conjunct knows from its premise `i < σ.b` that the `.snap.db` backend is the final one, so the
+    proof gives `Ir d` to that open alone. A backend `bootstrap` closes (the old one in the recovery) gets
+    `fun _ => True`, and a closed backend's `Pk` comes back anyway (`backend.Close.spec`'s `bStopView`).
+- **`HmetaSnap`'s `∀ Ir'`: nothing of Go.** The meta reads (`applyMetaAt`) read the hook keys under the batch lock's
+  token. They open `Pk` and frame its row, so they hold at every row.
+- **Where Go is checked: the server's instance.** The instance (13.10.4) is the server's untrusted proof, and it is
+  in no axiom. It must prove what (c)'s §4 checks:
+  - the KV at the stored index is the image of the committed prefix through it (crash points 1-4);
+  - an entry with no KV write is the identity (Q3);
+  - the boot window's commits re-store `m0.1` (the post-lock hook is installed at `server.go:410`, after `mvcc.New`
+    at `:367`).
+
+  If the instance were wrong, `kbIcLaw_srvICF` would be unprovable, not the axioms false.
+
+*The fresh reach scan.* A VM full build of this branch, then `etc/tcb-report.py` with a scratch collection
+(`roots .`, `axioms ^$`, one `nomention` per name; not committed). Results: 13.10.6.
+
+**13.10.4 The server's instance** (untrusted, server-internal: new definitions beside `KVStoreApi`'s, none of them in
+an axiom's text).
+```lean
+/-- (d6 §13.10) The names the server's link and row need that do not exist at `bootstrap`: the KV mirror's
+names, the KV model's names and the raft log's start (`ReadNames`' `kv` and `raft.pre`/`raft.ai0`; `raft.raft`
+is `bootstrap`'s own `γ`). First-order, so a `dghostVar` agrees on them without a later. -/
+structure SrvLate where
+  γs : KVSNames
+  γk : KVNames
+  pre : List EntryModel
+  ai0 : w64
+-- (obligation) `Pos.Countable SrvLate` (KVNames holds `apply.Chain`, `mvcc.Log`, `IdNames`; if one has no
+-- instance, pin their `GName`s here and the data by a second `dghostVar`)
+
+/-- The late slot: unpublished (`none`, its halves in `consInv`'s link and with the server, until `NewServer`
+publishes), or published for good. -/
+def latePub (γw : GName) (nm : SrvLate) : IProp GF := dghostVar γw DFrac.discard (some nm)
+
+/-- B2's link (13.5's `ixLink`) at the published names. -/
+def ixLinkAt (γ : SrvRaft) (nm : SrvLate) (s : ApplyState) : IProp GF :=
+  iprop(∃ (pd : Option (List mvcc.Change)) (A : List EntryModel),
+    ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A, pd) ∗ srvRLogLb ⟨γ, nm.pre, nm.ai0⟩ A ∗
+    ⌜(uint.Z s.eff ≤ uint.Z nm.ai0 + A.length ∧ uint.Z nm.ai0 + A.length ≤ uint.Z s.p) ∨
+     (s.pending = true ∧ uint.Z nm.ai0 + A.length = uint.Z s.p + 1)⌝)
+
+/-- The server's `Lk`: the boot arm (half the slot at `none`) until `NewServer` publishes, then the link. -/
+def srvLink (γ : SrvRaft) (γw : GName) : TLink GF :=
+  ⟨fun s => iprop(dghostVar γw (DFrac.own (1 : Qp).half) none ∨ ∃ nm, latePub γw nm ∗ ixLinkAt γ nm s),
+   fun _ => inferInstance⟩
+
+/-- B3's share (13.6's `srvShare`), with the self-reference broken (`∃ Pk'`) and F1's retired arm: the share's
+half, or the apply thread's lend token, or the backend's retire token (put here at the backend's `Close`, so
+that the lend token comes back). -/
+def srvShare (γm : MvccName) (bk : mvcc.KBReal) (γl γx : GName) : IProp GF :=
+  iprop((∃ Pk' : IProp GF, mvccBackend γm (1 : Qp).half (etcdStorage bk) Pk') ∨ token γl ∨ token γx)
+
+/-- B3's persistent row of a published backend `bk` (13.6's `srvImgIr`, without `consInv` and `srvRowN`):
+the store and the share's invariant, held directly, with no invariant around them, so that the law reads them
+with no step. -/
+def srvImgIr (nm : SrvLate) (kv : GoInterface) (γm : MvccName) (γr : ReadNames) (on : Bool)
+    (bk : mvcc.KBReal) (γl γx : GName) : IProp GF :=
+  iprop(⌜γr.kv = nm.γk ∧ γr.raft.pre = nm.pre ∧ γr.raft.ai0 = nm.ai0⌝ ∗
+    kvStoreInv kv γm γr on nm.γs ∗ inv shareN (srvShare γm bk γl γx))
+
+/-- The server's `Ir` for the backend `bk`: pending (half of the backend's flag `γp bk`), or published: the slot,
+the retire token, the persistent row. -/
+def srvRow (γ : SrvRaft) (γw γl : GName) (γp : mvcc.KBReal → GName) (bk : mvcc.KBReal) : IProp GF :=
+  iprop(dghostVar (γp bk) (DFrac.own (1 : Qp).half) false ∨
+    ∃ (nm : SrvLate) (kv : GoInterface) (γm : MvccName) (γr : ReadNames) (on : Bool) (γx : GName),
+      ⌜γr.raft.raft = γ⌝ ∗ latePub γw nm ∗ token γx ∗ □ srvImgIr nm kv γm γr on bk γl γx)
+```
+A Lean function from fresh names (`γp : KBReal → GName`) cannot be chosen in advance. So the boot backend takes one
+name `γp0`, allocated before `bootstrap` (`fun _ => γp0`). A snapshot backend is opened through `HmetaSnap`'s
+`∀ Ir'`, either at a fresh `γp'` of its own or directly in the published arm.
+
+- **Before `bootstrap`** (in `NewServer`'s proof):
+  - allocate `γw` at `none`, whole: one half gives `∀ s, (srvLink γ γw).IL s`, the server keeps the other;
+  - allocate `γp0` at `false`, whole: one half gives `∀ d, srvRow … d`, the server keeps the other;
+  - pass `Lk := srvLink γ γw` and `Ir := srvRow γ γw γl (fun _ => γp0)`.
+- **Publication** (in `NewServer`, once `mvcc.New` (`:367`), the KV mirror and the raft names exist; before
+  `start`). No `Pk` is needed.
+  - Open `consInv` (`applyN`). Its link is in the boot arm, and the server holds the slot's other half, so it
+    updates the slot to `some nm` and discards it.
+  - Close `consInv` with `ixLinkAt γ nm s0`:
+    - `s0 = ⟨m0.1, m0.1, 0, false⟩`, by agreement with `Hthr`'s half, since no apply has run;
+    - the mirror's eighth at `kvModel nm.γk A`, from the apply side's quarter (13.5);
+    - at a first start, `A = []` and `0 ≤ ai0 ≤ m0.1 = 0`;
+    - at a restart, `A` is the prefix of the image premise (`bootstrapRestartContract`'s `∃ γk A u`, which the
+      server supplied), with `ai0 + |A| = i = m0.1`.
+- **The boot backend's row is published at its first `writes_done`**, the server's wand that re-closes `Pk`.
+  - The wand holds the old `metaTMR … (Ir d)`, with the pending half, from the post-lock hook's open.
+  - It flips `γp0` with the server's kept half (to `true`, discarded).
+  - It closes `Pk` with the published arm, which it can build now: `latePub`, a fresh `token γx`, and
+    `□ srvImgIr …`, with the share's invariant allocated at this point.
+  - Before this first `writes_done`, no apply write has reached the backend. Under (O5) the close runs before
+    `End`'s `Unlock`, so no commit sees an apply write while the row is pending.
+- **F1.** `Close` of a retired backend gives back its `Pk` (`bStopView`).
+  - The apply thread takes `token γx` out of the row, puts it into that backend's share invariant (the retired arm)
+    and takes `token E.γl` back. It can leave the share arm because it holds the whole share for `Close`.
+  - One `E.γl` serves for the server's life, and `kvBk` keeps 13.6's form (`mvccBackend E.γ ½ B (E.Pk B) ∗
+    token E.γl`).
+- **Joining the halves** (the apply thread's whole-share windows: `Restore` at `server.go:1106`, `Close` at
+  `:955`).
+  - The apply thread's half is at `E.Pk B`, and the invariant's at some `Pk'`.
+  - A proved mvcc law joins them, `mvccBackend_join.law`: `mvccBackend γ q1 B P1 ∗ mvccBackend γ q2 B P2 ∗ £ 1
+    ={E}=∗ mvccBackend γ (q1+q2) B P1`, by `hookP`'s agreement (as `storeTxnWrite.End`'s `hookP_agree_lc2`).
+  - The windows are program code, so a credit is at hand.
+  - It is a new (untrusted) mvcc API law, ledgered with (2b).
+- **T10's row.** `Rw` can stay at `TRow.triv` for good. `ixLinkAt`'s published arm may also carry `srvImgRowM on
+  γr` at `(eff, p)` (timeless), the row T10 step 3 (A) stopped on.
+
+*`kbIcLaw_srvICF`, sketched.* At `⊤ ∖ ↑γ.db.ns ∖ ↑cmtN`, given `obsInX S X` with `W = mvccW d.gx`,
+`Pk = batchLockInv γA' (metaTMR cl π γB P (srvRow … d))`:
+1. Split `Pk`: `metaIs S mm`, the term rows, `token γA'.pend` and the row.
+2. **If the row is pending** (`γp0`'s half at `false`), no apply write has reached the backend since its open. That
+   is (2b)'s boot window and restore window, with R1-c1's boot facts; F2 applies there.
+3. **If the row is published:** `latePub γw nm`, `token γx` and `□ srvImgIr nm kv γm γr on d γl γx`.
+4. Open `consInv` (`applyN`). The law's proof captures `inv applyN (consInv γA Rw (srvLink γ γw))`:
+   - for a snapshot backend, from `isServer` in `applySnapshot`'s open, where the server supplies `kbIcM`;
+   - for the boot backend, as the wand premise of the future crash-mode `bootstrap` (13.10.5).
+
+   Then:
+   - refute `pending = true` by `token γA'.pend` (13.1), so `stOk` holds;
+   - the link is in its published arm, because `latePub γw nm` refutes its boot arm's `dghostVar γw ½ none`. It is
+     at the same `nm` (`dghostVar` agreement), with its first disjunct `eff ≤ ai0 + |A| ≤ p`;
+   - `mm.1 ∈ [eff, p]` by `commitOk`, and the floor by `consInvAt`;
+   - for a retired backend (`γA'.ph` not the current one), use `retiredInv`'s mirror instead (F2's case, (2b)).
+5. Open `kvsN` (from `kvStoreInv kv γm γr on nm.γs`): `mvccState γm σ`, and the mirror's half at `(σ.log, σ.pending)`.
+   With the link's eighth, `σ.log = kvModel nm.γk A`.
+6. Open `shareN`:
+   - the share arm gives `mvccBackend γm ½ (etcdStorage d) Pk'`;
+   - the lent arm is (2b)'s;
+   - the row's `token γx` refutes the retired arm (`token γx`).
+7. Apply `mvccImage_commitE.law` at `kv`, `γm`, `σ` and `Pk'`, with `mvccW d.gx` from `obsInX`. It gives
+   `σ.pending = none` and `□ mvccImage S σ.log σ.crev u`.
+8. `imageRestAt` from `rbOwn`/`hkOwn`, `bkTermRow` from `metaTMR`, and `confRowW`, as 13.6.
+9. **The close:** put back `mvccState`, the mirror's half and the share, each invariant unchanged, and the link's
+   state untouched. `obsInX S X` comes back as it was: the row's `token γx` and its persistent part are framed.
+
+**13.10.5 Open questions.**
+1. **The boot backend's law needs a crash-mode `bootstrap`.**
+   - All four axioms open the boot backend in plain mode (tag `none`), so they ask no law of it.
+   - A crash-mode restatement (`openbackend-crash.md`'s crash instance, reached through `bootstrap`) must take the
+     server's law as a premise from the caller. Shape: `□ ∀ γA γB, inv applyN (consInv γA Rw Lk) -∗ kbIcLaw γB P
+     (W γB) (Pk γB) IC`, which `bootstrap` applies after it allocates `consInv`.
+   - That is the next restatement, written over this section's parameters.
+2. **Which `ρo`/`SrvRaft` the certificate names.**
+   - B4-R's `srvICF γ ρo D0` names the request names `ρo`, which the server makes after `bootstrap`.
+   - The published `nm` must agree with `ρo.kv`/`ρo.raft`. Either `srvICF` takes its names from the slot
+     (`∃ nm, latePub γw nm ∗ …`), or B4-R fixes `ρo` before the member's `bootstrap`.
+   - This is for B4-R's owner.
+3. **`Pos.Countable SrvLate`** (13.10.4's obligation), or the split pin.
+4. **The pending arm's content** is (2b)'s: the boot window's and the restore window's certificate, with F2's
+   concurrent commits (below).
+5. **`mvccBackend_join.law`**, a new mvcc API law, proved through `hookP`'s agreement; ledgered with (2b).
+
+**(2b)'s notes: F2 folded in** (review (b), `b1-b-server.md`, F2).
+- **The lent windows overlap real concurrent commits.** In those windows the apply thread holds the share whole and
+  `srvShare` is in its lent arm. So (2b)'s law needs a route that does not use the half share.
+- **The concurrent commits during `applySnapshot`:**
+  - between `s.bemu.Lock()` (`server.go:1072`) and the old backend's `Close` (`:1151-1159`), the old backend's timer
+    still commits (`backend.go:477-478`);
+  - `lessor.Recover` commits on the new backend before `Restore` (`server.go:1096-1099`, the comment at
+    `:1087-1091`).
+- **The concurrent commits during the merged-snapshot freeze:** the timer, the compaction goroutine
+  (`kvstore_compaction.go:56-90`) and the storage-version monitor (`adapters.go:78-84`; `bemu` is not write-locked
+  there).
+- **What the law can use there:**
+  - After the swap the old backend is retired (`retiredInv`), and once the new file is renamed into place a restart
+    no longer reads its data.
+  - Before `Restore` the new backend holds the snapshot's image (the restore window's pending row).
+  - Under 13.10's row both are pending-arm or retired-backend cases, which (2b) states. Neither needs the share.
+- **A risk to building (2b), not to soundness:** the axioms are generic in the mode and in `Pk`.
+
+**Line numbers corrected per reviews (b) F3 and (c) §5** (etcd at the pin `d60ae0595`, checked):
+- `readTx.reset()` is `batch_tx.go:397`; `:391` is the deferred rollback goroutine;
+- the next read transaction begins at `:404`;
+- the timer's commits are `backend.go:474` (`CommitAndStop`) and `:478` (`Commit`);
+- `ForceCommit` is `:380-382`, and `Snapshot` starts at `:384`.
+
+13.3 and 13.8 are corrected in place.
+
+**13.10.6 The reach scan.**
+- **How it was run.** A VM full build of this branch at `ee2fe96a21` (`origin/lean` merged; this section's edits are
+  notes only): 73919 jobs, exit 0, 1337 s. Then `etc/tcb-report.py` on the VM with a scratch collection: `roots .`,
+  `axioms ^$`, one `nomention` per name, bare names. A first run under `etcdserver.`-prefixed names matched nothing,
+  because these names are in `Perennial.EtcdGrove`, the slip 13.8 also made. The collection was not committed.
+- **The result: 79 (axiom, name) pairs.**
+
+| name | axioms mentioning it |
+|---|---|
+| `bootOk` | `bootstrap.wp_proofOne`, `wp_proofUnserved`, `wp_proof_dist` |
+| `bootOkR`, `bootstrapRestartContract` | `bootstrap.wp_proofRestart` |
+| `consInv`, `consInvAt`, `TRow`, `applyThread`, `metaTMR`, `batchLockInv`, `applyMeta`, `applyMetaAt`, `clusterApplyRest` | the four `bootstrap.wp_proof*` |
+| `backend.newPostK` | the three first-start ones (the restart's `Hnew` is `bootNewPool`) |
+| `srvMetaSnap`, `kvStoreInv`, `bootBackendRows`, `bootBackendRowsR` | **none** |
+| `apply.kvBk`, `api.mvccBackend` | `leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist` (as 13.7) |
+| `backend.isBackend` | the 27 of 13.7 |
+
+- **What it settles:**
+  - **The restatement reaches exactly the four `bootstrap.wp_proof*`.** Every name 13.10.1-2 changes (`consInv`,
+    `metaTMR`, `bootOk`, `bootOkR`, `bootstrapRestartContract`) is mentioned by these four and by no other axiom.
+  - `srvMetaSnap`'s `∀ Ir'` and the two `specSnapM` premises reach no axiom, so the snapshot path's change is
+    axiom-free.
+  - `TLink` is new and reaches only through `consInv`.
+  - The server's instance (13.10.4: `SrvLate`, `latePub`, `ixLinkAt`, `srvLink`, `srvShare`, `srvImgIr`, `srvRow`)
+    is in no axiom's text, by construction.
+  - `kvBk`'s four are unchanged from 13.7. With F1 fixed by the retire token, `kvBk` keeps 13.6's form, so its
+    review is 13.7's.
+  - `kvStoreInv` is reached by no axiom under that name. The client axioms reach `kvStoreInvG` (13.7).

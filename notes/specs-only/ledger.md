@@ -18117,3 +18117,46 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the snapshot directory's crash law (`fileOldF`'s pending arm at `fileAtCrashFS`, `step_index`'s pending case: new
   `fileAtCrashFS_mono`). Nothing else broke (`snapDir_takeQ` takes only the saved arm; `ReleaseSnapDBs`, an axiom,
   only removes). Part of the approved trusted diff, through `SaveDBFrom`'s unfolding; reviewed separately.
+
+## 2026-12-05 — the boot posts take the server's link and row as parameters (B2/B3's boot restatement; **proposed**; branch `imgrow4/2026-12-05`; design `notes/etcd-dist-d6.md` §13.10; plan #50 7443778844, OK coordinator-E 7443786745)
+
+- **Spec.**
+  - The four `bootstrap.wp_proof*` axioms' statements: `bootstrap.specOne`, `specUnserved`, `specDist`
+    (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrap{One,Unserved,Dist}.lean`) and `bootstrapRestartContract`
+    (`etcdserver/InvRestart.lean:1041`, both conjuncts).
+  - Their posts `bootOk` (`InvBoot.lean:307`) and `bootOkR` (`InvRestart.lean:708`), with `HmetaSnap`'s text in each
+    and in `srvMetaSnap` (`InvRunRes.lean:409`) and the two `specSnapM` premises
+    (`Spec/…/EtcdServer__applyAll.lean:276-282`, `Spec/…/EtcdServer__applySnapshot.lean:276-282`).
+  - `metaTMR` (`CindexBackend.lean:343`).
+- **Defect** (review (c), `notes/axiom-review/b1-c-bootstrap.md`).
+  - **The server can never use B2's link or B3's row.** `consInv` and the boot backend's `Pk` are allocated inside
+    the four axioms, and §13.5-13.6's defaults (`TLink.triv`, `fun _ => True`) are what the posts pass. An
+    invariant's content cannot change after allocation.
+  - **§13.6's row cannot be written into a boot post:**
+    - `kv`/`γm` and the backend come after `bootstrap` (`server.go:367`);
+    - `ixLink` names the KV mirror and the raft names, which do not exist at boot;
+    - `srvShare` refers to `Pk` and `Pk` to it.
+  - **Found in this design, §13.10:** `srvRowBody` nests `kvStoreInv` and `inv shareN` inside `inv srvRowN`, so the
+    step-free certificate law gets them only under `▷`, where it cannot use them.
+  - **Review (b)'s F1:** the single lend token is stuck in the first retired backend's share invariant.
+- **Evidence.** Review (c) §§1-3, 6; §13.10's candidate table; review (b) F1.
+- **Proposed change** (§13.10.1-2).
+  - **The axioms.** The four take `(Lk : TLink GF) (Ir : mvcc.KBReal → IProp GF)` as `∀` binders. The
+    precondition gets `(∀ s : ApplyState, Lk.IL s) ∗ (∀ d : mvcc.KBReal, Ir d)`. The posts become
+    `bootOk … (Lk := Lk) (Ir := Ir)` (and `bootOkR`'s likewise).
+  - **The posts.** `bootOk`/`bootOkR` gain the two parameters, with defaults:
+    - `#Hcons` becomes `inv applyN (consInv γA Rw Lk)`;
+    - `Hnew`'s `Pk` becomes `fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir d))`;
+    - `HmetaSnap` becomes `∀ Ir'`, before `W`.
+  - **The definitions.** `metaTMR` gains a plain `(Ir : IProp GF)` conjunct, which the hooks frame. `srvMetaSnap`
+    and the two `specSnapM` premises become `∀ Ir'`.
+  - **Monotone.** At the defaults each axiom is today's text: new ⊢ old. The axioms claim only generality, and no
+    claim of Go behaviour changes. They still need the fresh review (c) on this text.
+  - **The server's instance** (§13.10.4, untrusted, in no axiom):
+    - a one-shot late slot `γw` of first-order names, published in `NewServer` through `consInv` alone;
+    - the boot backend's row, pending until its first `writes_done`;
+    - `srvImgIr` holding `kvStoreInv` and `inv shareN` directly, and `srvRowN` dropped;
+    - `srvShare` with `∃ Pk'` and a retired arm `token γx`, whose retire token lives in the backend's row (F1);
+    - `mvccBackend_join.law` (new, proved mvcc API) for (2b)'s whole-share windows.
+- **Decision.** Proposed. It waits for coordinator-E and the fresh in-depth review (c) of §13.10.2's texts. B1 and
+  the `obsInW` deletion wait for it (coordinator-E 7443786745).
