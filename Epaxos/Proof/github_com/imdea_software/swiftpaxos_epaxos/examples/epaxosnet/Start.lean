@@ -219,10 +219,6 @@ theorem repStarts (γ : EpNames) :
     · exact .rfl
   iapply bigSepL_range_le _ nRep (i + 1) hi5 $$ Hdt
 
-/-- The replica addresses' protocols as `clientInvs` names them. -/
-def repProtos (γ : EpNames) : IProp GF :=
-  [∗list] a ∈ replicaAddrs, addrProto a (repDialP γ a) (repAccP γ a)
-
 /-- **The ghost start** (over the global ghost state only): from the registry and the replicas'
 peer addresses unset, the names `γ`, the rpc world `W₀ = { SS := rpcSS γ, reg := γw, hs := fun _ => connectReq defaultRPCPath,
 hsAns := fun _ => connectAns }` (models-rpc-http's fields; dsv-gryff's start) with its services

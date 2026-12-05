@@ -1,6 +1,6 @@
 /-
 `(*etcdserverpb.WatchRequest).PbModelClone()` (#37 S4.3 batch G): a frozen `WatchRequest` (or nil) cloned: a
-new owned one holding its content (`watchReqOwnC`), its member frozen. Lean-first.
+new decoded one holding its content (`watchReqDecC`), a create member owned, the others frozen. Lean-first.
 -/
 module
 
@@ -29,7 +29,7 @@ abbrev WatchRequest.PbModelClone.spec : Prop :=
   {{ (i : GoInterface), RET #i;
       if l = null then ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.WatchRequest.ty) #l⌝
       else ∃ l' : Loc, ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.WatchRequest.ty) #l'⌝ ∗
-        watchReqOwnC l' c }}
+        watchReqDecC l' c }}
 
 end spec
 

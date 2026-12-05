@@ -1,6 +1,6 @@
 /-
-`(*etcdserverpb.WatchRequest).PbModelUnmarshal(b)` (#37 S4.3 batch G): `proto.Unmarshal(b, m)`: the owned
-message holding `watchReqDecodeC b`, or the model's error. Lean-first.
+`(*etcdserverpb.WatchRequest).PbModelUnmarshal(b)` (#37 S4.3 batch G): `proto.Unmarshal(b, m)`: the decoded
+message holding `watchReqDecodeC b` (`watchReqDecC`), or the model's error. Lean-first.
 -/
 module
 
@@ -33,7 +33,7 @@ abbrev WatchRequest.PbModelUnmarshal.spec : Prop :=
           ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
           e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)) ∗
           watchReqAny l
-      | some c => ⌜err = GoInterface.nil⌝ ∗ watchReqOwnC l c }}
+      | some c => ⌜err = GoInterface.nil⌝ ∗ watchReqDecC l c }}
 
 end spec
 

@@ -219,8 +219,8 @@ theorem pbAuthenticateRespC_ownedOk
     pbAuthenticateRespO_ownCFresh, pbAuthenticateRespO_anyC, pbEncC_pbAuthenticateRespC]
   try dsimp only [pbAuthenticateRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthenticateRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthenticateRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthenticateResponse) : IProp GF) ⊢ authenticateRespAny l

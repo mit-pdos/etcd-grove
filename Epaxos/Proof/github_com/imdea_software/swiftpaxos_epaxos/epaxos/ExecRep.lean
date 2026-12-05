@@ -55,9 +55,6 @@ def ownLbF (γ : EpNames) (i : Nat) (f : Nat → Bool) (lbp : Loc) (lb : LbRec) 
     (y.prepareReplies' ↦* prs ∗ ownSliceCap Loc y.prepareReplies' (DFrac.own 1)) ∗ ⌜prs.length = lb.prepareReplies.length⌝ ∗
     [∗list] k ↦ l ∈ prs, ownPReply l (lb.prepareReplies.getD k default))
 
-theorem ownLb_F (γ : EpNames) (i : Nat) (b : Bool) (lbp : Loc) (lb : LbRec) :
-    ownLb (GF := GF) γ i b lbp lb = ownLbF γ i (fun _ => b) lbp lb := rfl
-
 /-- `Index`/`Lowlink` as the search has them: `none`, not visited in this pass (`Index = 0`
 unless executed); `some (a, b)`, visited with `Index = a`, `Lowlink = b`. -/
 def ixOk (y : epaxos.Instance) (w : InstRec) : Option (Nat × Nat) → Prop
@@ -80,9 +77,6 @@ def ownInstG (γ : EpNames) (i : Nat) (x : InstId) (p : Loc) (w : InstRec)
 def ownInstT (γ : EpNames) (i : Nat) (x : InstId) (p : Loc) (w : InstRec)
     (il : Option (Nat × Nat)) : IProp GF :=
   ownInstG γ i x p w il (fun _ => decide (w.status = stEXECUTED))
-
-theorem ownInst_T (γ : EpNames) (i : Nat) (x : InstId) (p : Loc) (w : InstRec) :
-    ownInst (GF := GF) γ i x p w = ownInstT γ i x p w none := rfl
 
 /-- An executed instance forgets its search state. -/
 theorem ownInstT_forget (γ : EpNames) (i : Nat) (x : InstId) (p : Loc) (w : InstRec)

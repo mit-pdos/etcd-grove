@@ -197,8 +197,8 @@ theorem pbDowngradeVersionTestReqC_ownedOk
     pbDowngradeVersionTestReqO_ownCFresh, pbDowngradeVersionTestReqO_anyC, pbEncC_pbDowngradeVersionTestReqC]
   dsimp only [pbDowngradeVersionTestReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : DowngradeVersionTestReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : DowngradeVersionTestReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.DowngradeVersionTestRequest) : IProp GF) ⊢ downgradeVersionTestReqAny l

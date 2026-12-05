@@ -73,32 +73,6 @@ theorem mem_respOf (es : List PEnt) (k : GoString) (x : GoString) (v : w64) :
   rw [mem_fold_respStep]
   simp
 
-theorem isSome_fold_respStep (es : List PEnt) (r : GMap GoString (List (GoString × w64)))
-    (k : GoString) :
-    ((es.foldl respStep r) !! k).isSome ↔ (r !! k).isSome ∨ ∃ e ∈ es, e.1 = k := by
-  induction es generalizing r with
-  | nil => simp
-  | cons e es ih =>
-    simp only [List.foldl_cons, ih, respStep_lookup, List.mem_cons]
-    by_cases hk : e.1 = k
-    · simp only [hk, ↓reduceIte, Option.isSome_some, true_or, true_iff]
-      exact Or.inr ⟨e, Or.inl rfl, hk⟩
-    · simp only [hk, ↓reduceIte]
-      constructor
-      · rintro (h | ⟨e', he', hk'⟩)
-        · exact Or.inl h
-        · exact Or.inr ⟨e', Or.inr he', hk'⟩
-      · rintro (h | ⟨e', rfl | he', hk'⟩)
-        · exact Or.inl h
-        · exact absurd hk' hk
-        · exact Or.inr ⟨e', he', hk'⟩
-
-theorem respOf_isSome (es : List PEnt) (k : GoString) :
-    ((respOf es) !! k).isSome ↔ ∃ e ∈ es, e.1 = k := by
-  unfold respOf
-  rw [isSome_fold_respStep]
-  simp
-
 section prop
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]

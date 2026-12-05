@@ -195,8 +195,8 @@ theorem pbWatchCreateReqC_ownedOk
     pbWatchCreateReqO_ownCFresh, pbWatchCreateReqO_anyC, pbEncC_pbWatchCreateReqC]
   dsimp only [pbWatchCreateReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : WatchCreateReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : WatchCreateReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.WatchCreateRequest) : IProp GF) ⊢ watchCreateReqAny l

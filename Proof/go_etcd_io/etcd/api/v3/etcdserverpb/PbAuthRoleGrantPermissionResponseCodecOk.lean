@@ -216,8 +216,8 @@ theorem pbAuthRoleGrantPermissionRespC_ownedOk
     pbAuthRoleGrantPermissionRespO_ownCFresh, pbAuthRoleGrantPermissionRespO_anyC, pbEncC_pbAuthRoleGrantPermissionRespC]
   try dsimp only [pbAuthRoleGrantPermissionRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthRoleGrantPermissionRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthRoleGrantPermissionRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthRoleGrantPermissionResponse) : IProp GF) ⊢ authRoleGrantPermissionRespAny l

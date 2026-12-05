@@ -221,8 +221,8 @@ theorem pbAuthRoleListRespC_ownedOk
     pbAuthRoleListRespO_ownCFresh, pbAuthRoleListRespO_anyC, pbEncC_pbAuthRoleListRespC]
   try dsimp only [pbAuthRoleListRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthRoleListRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthRoleListRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthRoleListResponse) : IProp GF) ⊢ authRoleListRespAny l
