@@ -710,13 +710,18 @@ theorem MainLogger.wp_proof
     (try wp_auto)
     -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`, the request view at auth on
     icases memberUpOnL_req srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd true) false) lg γn idm
-      (c.au idm) lm (c.ls idm) $$ Hup with ⟨Hup, %onr, %Er, %ρr, #Hreq⟩
-    wp_apply (wp_NewPeerHandler_dist lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact Hdir)) $$ [] as %h Hh
+      (c.au idm) lm (c.ls idm) $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, #Hreq, #Hpso⟩
+    wp_apply (wp_NewPeerHandler_dist lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact Hdir)) $$ [Hlg] as %h ⟨Hh, Hlg⟩
     · isplitr
       · iexact Hzlg
       isplitr
       · iexact Hnm'
-      iexact Hreq
+      isplitr
+      · iexact Hreq
+      isplitr
+      · iexact Hpso
+      iexact Hlg
+    ihave Hup := Hup $$ Hlg
     (try wp_auto)
     wp_apply wp_fork $$ [Hsr Hlo Hh]
     · (try wp_auto)

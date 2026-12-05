@@ -4,7 +4,8 @@
 phase 7 S5 and the translation of `etcdhttp`; `notes/etcd-dist-plan.md`, "Interim transport"): on a started member
 (`isServerReqM`, `Start`'s post) of its network (`srvNetMember`, `NewServer_dist`'s post), it returns a handler of
 its peer address over the raft network's protocol (`http.handlerOk`), what `PeerServe_dist` serves. The axiom is
-`Proof/.../etcd/dist/NewPeerHandlerDist.lean`.
+`Proof/.../etcd/dist/NewPeerHandlerDist.lean`. (#85 S2, 2026-12-05: the handler lends each request `Serve`'s goroutine
+token too, and the precondition takes what the routes' constructors read, `srvPeerServeOk`.)
 -/
 module
 
@@ -14,6 +15,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
 public import Spec.go_uber_org.zap.Defs
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvPeerHandler
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerServeOk
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Base
 public import Proof.net.http.Boundary
 
 @[expose] public section
@@ -36,7 +39,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assump
 /-- **`NewPeerHandler`'s restated statement** (#84 track A, 2026-12-04, `notes/net-http-multimachine-axioms.md`
 §1.7, approved by Upamanyu, #84 7396694380): on a started member `id` of the network `γn` (`srvNetMember`,
 `isServerReqM`) whose peer address is `pa` (its directory entry), the handler returned is a handler of `pa` over the
-raft network's protocol (`http.handlerOk (raftHttpNet (netRh γn))`), lending each request `peerReqRes γn τ`. Stronger
+raft network's protocol (`http.handlerOk (raftHttpNet (netRh γn))`), lending each request `peerReqRes γn τ` and the
+thread token of the goroutine `http.Serve` runs it on (#85 S2, 2026-12-05, coordinator-E #85 7429507165: S1 made
+`http.Serve_spec` pass it; the lease and hashKV routes need a `levelTok 0` of it). Its precondition also takes what
+the routes' constructors read once, at `NewPeerHandler` time (`notes/newpeerhandler-assembly.md` §2): `etcdhttp`'s
+package initialization (which gives `etcdserver`'s and `leasehttp`'s), the server's persistent footprint
+`srvPeerServeOk s E ρ` (the gRPC run pool the hashKV, downgrade and version routes borrow from per request, the
+lessor `leasehttp.NewHandler` takes, the read view `ApplyWaitCommit` takes, the cluster and KV fields of the hashKV and
+downgrade handlers), and a reader slot of `s.lgMu` (`srvLgReader s`, which `HashKVHandler` and
+`DowngradeEnabledHandler` borrow for `s.Logger()`), given back. **Deferred** (#85 7430678351): the approved text also
+takes `net.http.godebugHttpmuxgo121 ≠ go!"1"` (the mux's axioms and `RaftHandler.spec` do); the dist line's callers get
+it only with the top-level change S4, so it is not a premise yet (its slot is marked in the statement). Stronger
 than the statement it replaced (#84 S4 track B, 2026-12-04: whose post was the opaque `peerHandlerOf`, which only
 `PeerServe_dist`'s axiom read; both deleted):
 it says every answer of etcd's peer handler keeps `raftProto`, and that serving every request `raftProto` admits
@@ -54,10 +67,14 @@ abbrev NewPeerHandler_dist.spec : Prop :=
   ∀ (lg s : Loc) (γn : NetNames GF) (id : w64) (τ : SrvTr GF) (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames)
     (pa : GoString),
   go!"http://" ++ pa ∈ γn.dir id →
-  {{ zapLoggerOk lg ∗ srvNetMember γn s id τ ∗ isServerReqM on s E ρ }}
+  -- (#85 S2, deferred to S4, #85 7430678351: `net.http.godebugHttpmuxgo121 ≠ go!"1" →`)
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗
+      zapLoggerOk lg ∗ srvNetMember γn s id τ ∗ isServerReqM on s E ρ ∗ srvPeerServeOk s E ρ ∗
+      srvLgReader s }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.NewPeerHandler)) (Val #lg))
       (Val #(interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface)))
-  {{ (h : GoInterface), RET #h; http.handlerOk (raftHttpNet (netRh γn)) pa (peerReqRes γn τ) h }}
+  {{ (h : GoInterface), RET #h;
+      http.handlerOk (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok) h ∗ srvLgReader s }}
 
 end spec
 
