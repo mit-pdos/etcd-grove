@@ -179,8 +179,44 @@ def codecRoute (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool →
     IProp GF :=
   iprop(∃ fm fu : GoFunc, codecSetWith fm fu ∗ codecOkWith (jc := J) F fm fu)
 
+/-- **The marshal element dispatch takes no route** at a dynamic type `T` (`model.go`,
+`marshalElems`, #85 M1, 2026-12-04): by reflection `marshalElems` finds no slice of a `*E` with the
+generated `JSONModelMarshalPtr` to encode through, so it returns `false` having done nothing and the
+codec encodes: `T`'s kind is not slice (a struct, a pointer, a basic value: every value before the
+dispatch), or `T` is a slice of a non-pointer `E`, or a slice of an unnamed `*E` whose `*E` lacks
+the method. (A `T` with `MarshalJSON` or `MarshalText` takes no route either: true of every
+constructor, not needed by any caller.) -/
+inductive MarshalElemsNone : go.GoType → Prop
+  | other (T uT : go.GoType) [T ↓u uT] [go.NotLayoutModelled T] (k : Nat) :
+      go.kindOf uT = some k → k ≠ 23 → MarshalElemsNone T
+  | slice (T E uE : go.GoType) [T ↓u go.SliceType E] [E ↓u uE] [go.NotLayoutModelled T]
+      [go.NotLayoutModelled E] (kE : Nat) :
+      go.kindOf uE = some kE → kE ≠ 22 → MarshalElemsNone T
+  | slicePtr (T E : go.GoType) [T ↓u go.SliceType (go.PointerType E)] [go.NotLayoutModelled T] :
+      go.typeSetContains (go.PointerType E) encoding.json.modelMarshalerPtr.ty = false →
+      MarshalElemsNone T
+
+/-- `MarshalElemsNone` of a value (`nil`: `marshalElems` returns `false` at once). -/
+def marshalElemsNone : GoInterface → Prop
+  | .ok ii => MarshalElemsNone (GF := GF) ii.ty
+  | .nil => True
+
+/-- **The slice route of `Marshal(v)`** (`marshalElems`, #85 M1): `marshalElems(v)` meets `J` at `v`,
+as `marshalAt` says of a method: from `J.enc v Ψ`, it returns `true` and the encoding in a fresh
+slice with `Ψ (some bs)`, or `true` and an error with `Ψ none`. Proved for a `[]*T` from its elements'
+methods (`marshalElemsAt_slice`, `Proof/encoding/json/SliceMarshal.lean`). -/
+def marshalElemsAt (J : models_lab.jsoncodec.JsonCodec GF) (v : GoInterface) : IProp GF :=
+  iprop(∀ (Ψ : Option (List w8) → IProp GF) (Φ : val → IProp GF),
+    J.enc v Ψ -∗
+    ▷ ((∀ (s : GoSlice) (bs : List w8), s ↦* bs -∗ ownSliceCap w8 s (DFrac.own 1) -∗
+          Ψ (some bs) -∗ Φ (PairV (PairV #true #s) #(interface.nil : GoInterface))) ∧
+       (∀ (s : GoSlice) (err : GoInterface), ⌜err ≠ interface.nil⌝ -∗ Ψ none -∗
+          Φ (PairV (PairV #true #s) #err))) -∗
+    WP (App (Val (@! encoding.json.marshalElems)) (Val #v)) {{ Φ }})
+
 /-- **Dispatch of `Marshal(v)`** (`marshalAny`): by `v`'s dynamic type's method set, the method it
-calls, else the registered codec. -/
+calls; else (#85 M1, 2026-12-04) the element dispatch `marshalElems`, which either takes no route
+(`marshalElemsNone`: the registered codec encodes) or encodes a slice of `*T` (`marshalElemsAt`). -/
 def marshalVia (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool → w64 × w64)
     (v : GoInterface) : IProp GF :=
   match v with
@@ -189,7 +225,7 @@ def marshalVia (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool →
       marshalAt J #(methods ii.ty go!"JSONModelMarshalPtr" ii.v) v
     else if go.typeSetContains ii.ty encoding.json.modelMarshaler.ty then
       marshalAt J #(methods ii.ty go!"JSONModelMarshal" ii.v) v
-    else codecRoute J F
+    else iprop((⌜marshalElemsNone (GF := GF) (.ok ii)⌝ ∗ codecRoute J F) ∨ marshalElemsAt J (.ok ii))
   | .nil => codecRoute J F
 
 /-- **The element dispatch takes no route** for a target of dynamic type `P` (`model.go`,

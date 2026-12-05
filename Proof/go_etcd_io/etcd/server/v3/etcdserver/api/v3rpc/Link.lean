@@ -539,7 +539,7 @@ theorem wp_membersToProtoMembers :
     EtcdGrove.v3rpc.membersToProtoMembers.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.membersToProtoMembers.wp_proof
 
-theorem ClusterServer.wp_MemberAdd :
+theorem ClusterServer.wp_MemberAdd [HasExt reflectExt] :
     EtcdGrove.v3rpc.ClusterServer.MemberAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberAdd.wp_proof EtcdServer.wp_AddMember types.wp_NewURLs ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
@@ -547,7 +547,7 @@ theorem ClusterServer.wp_MemberList :
     EtcdGrove.v3rpc.ClusterServer.MemberList.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberList.wp_proof EtcdServer.wp_MemberList ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
-theorem ClusterServer.wp_MemberPromote :
+theorem ClusterServer.wp_MemberPromote [HasExt reflectExt] :
     EtcdGrove.v3rpc.ClusterServer.MemberPromote.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberPromote.wp_proof EtcdServer.wp_PromoteMember ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
@@ -555,7 +555,7 @@ theorem ClusterServer.wp_MemberRemove :
     EtcdGrove.v3rpc.ClusterServer.MemberRemove.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberRemove.wp_proof EtcdServer.wp_RemoveMember ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
-theorem ClusterServer.wp_MemberUpdate :
+theorem ClusterServer.wp_MemberUpdate [HasExt reflectExt] :
     EtcdGrove.v3rpc.ClusterServer.MemberUpdate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberUpdate.wp_proof EtcdServer.wp_UpdateMember ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
