@@ -15819,6 +15819,29 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Direction: coordinator-E, #85 7426660907 (fold into `i85-hashkv3`; post the exact text with a fresh
   review before queueing). Exact text (1-6 as posted, #85 7427533935, including `MaxBytesReader_spec`'s `readerOkUntil`
   and the `axiom-tok` entry for `ReadAll_ok`): OK, coordinator-E #85 7427575803.
+## 2026-12-04 — `MustSaveMemberToBackend.spec` takes the `members` bucket in the backend's table; `memberAt` holds its embedded structs' addresses (msm-noax; decided, coordinator-E #50 7426982427)
+
+- **Spec.** (1) `schema.membershipBackend.MustSaveMemberToBackend.spec` gains the premise `d.P.has mvcc.membersBI`
+  (as `MustDeleteMemberFromBackend.spec`'s, 2026-11-22). Threaded: `EtcdServer.applyConfChange.spec`'s `v3 = true`
+  conjunct gains `d.P.has mvcc.membersBI`, last; `srvEnvOk` (`InvApplier.lean`, the environment fact of
+  `srvFieldsAt`, `HEo`) gains `B.P.has mvcc.membersBI`, last, from `srvSnapRO`'s/`bootOk`'s `hmbP` at `NewServer` and
+  `NewServerR`, and at `applySnapshot`'s new backend (`snap_isServer` and `srvSnapApplied_of_walk` take it: the new
+  backend's parameters are the old one's). (2) `membership.memberAt`'s last pure conjunct gains
+  `membership.mRaftAttrAddr m ≠ null ∧ membership.mAttrAddr m ≠ null`; `memberAt_of_owned` takes the two facts.
+- **Defect.** Found proving the axiom over the translated body. (1) `UnsafePut(Members, …)` needs `P.has bi`
+  (`batchTxBuffered.UnsafePut.spec`); `KBReal.BT` is free, nothing derives it. (2) `json.Marshal(m)`
+  (`encoding.json.MarshalMemberPtr.spec`) needs the record's points-to whole; `memberAt`'s leaf fields put it back
+  together (`typedPointsto_combine`, twice) only with the embedded structs' addresses non-nil, which nothing gives
+  (Perennial's `structFieldRef` is opaque: `notes/perennial-changes.md`, the general lemma that would retire it).
+- **Evidence.** Branch `msm-noax/2026-12-04`; the premises of `batchTxBuffered.UnsafePut.spec` and
+  `typedPointsto_combine`.
+- **Why true of the code.** (1) As 2026-11-22's: bootstrap's `cl.SetBackend(be)` creates the bucket and the table is
+  the ghost naming of the backend's buckets the contract picks; the server's backend is only replaced by a snapshot's
+  with the same parameters. (2) The fields of a struct a non-nil pointer points to are at non-nil addresses (Go
+  computes `&m.RaftAttributes` as `m` plus an offset inside the allocation); every `memberAt` comes from a record's
+  points-to, which gives both.
+- **Decision.** OK: coordinator-E, #50 7426982427 (item 2 a local workaround, on conditions: the land request lists
+  every axiom whose post reaches `memberAt`; the Perennial lemma recorded in `notes/perennial-changes.md`).
 ## 2026-12-04 — the members read's records: a peer-URL slice decoded from an array is non-nil (recover-proof item 2; pending coordinator-E, #50 7423479027)
 
 - **Spec** (trusted). `membership.memDecPostT` (`api/membership/JsonDecMemberT.lean`), and through it

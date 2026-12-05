@@ -84,6 +84,46 @@ theorem cmpOwnC_freeze (l : Loc) (c : CmpC) (E : CoPset) :
   ipureintro; exact hu0
 
 open Iris.ProofMode in
+/-- **A decoded `Compare` freezes, its empty `bytes` fields `nil`** (`PbModelC`'s `decC` to its `roC` and
+`cmpBytesNil`, any mask: what a server reads off a compare it decoded). -/
+theorem cmpDecC_freeze (l : Loc) (c : CmpC) (E : CoPset) :
+    (pbCmpC (GF := GF)).data.decC l c ⊢ |={E}=> (pbCmpC (GF := GF)).data.roC l c ∗ cmpBytesNil l c := by
+  show cmpDecC l c ⊢ |={E}=> cmpRoC l c ∗ cmpBytesNil l c
+  unfold cmpDecC cmpOwnV cmpRoC cmpCells cmpFields cmpBytesNil cmpNilV
+  iintro ⟨%v, Hl, ⟨⟨%dk, Hk⟩, ⟨%dr, Hr⟩, ⟨%du, HUs⟩, ⟨%dt, %db, Ht⟩, %Hv⟩, %Hn⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, rs, tg, s3, iu, s4, us, sc'⟩
+  simp only at Hv Hn
+  obtain ⟨h1, h2, hu0⟩ := Hv
+  subst h1 h2
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Result with #F1
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Target with #F2
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Key with #F3
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ TargetUnion with #F4
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ RangeEnd with #F5
+  imod ownSlice_persist _ _ _ $$ Hk with #Hk
+  imod ownSlice_persist _ _ _ $$ Hr with #Hr
+  imod (cmpTUAt_persistAny iu dt db c.targetUnion) $$ Ht with #Ht
+  imod pbMsg_alloc_frac etcdserverpb.Compare l st _ us c.uf du E
+    (by show ufWire (pbSchemaOf etcdserverpb.Compare.ty) c.uf
+        rw [pbSchemaOf_cmp]; exact ufWire_nilSchema hu0) $$ [state sizeCache unknownFields HUs]
+    with #Hpb
+  · iframe
+  imodintro
+  isplitr
+  · isplitr
+    · ipureintro; exact Hl0
+    isplitr
+    · iexists s3, s4, iu
+      iframe F1 F2 F3 F4 F5 Hk Hr Ht
+    iframe Hpb
+    ipureintro; exact hu0
+  iexists s3, s4
+  iframe F3 F5
+  ipureintro; exact Hn
+
+open Iris.ProofMode in
 /-- **An owned `RequestOp` freezes** (`PbOwned`'s `ownC` to `PbModelC`'s `roC`, any mask). -/
 theorem reqOpOwnC_freeze (l : Loc) (c : ReqOpC) (E : CoPset) :
     (pbReqOpO (GF := GF)).ownC l c ⊢ |={E}=> (pbReqOpC (GF := GF)).data.roC l c := by
