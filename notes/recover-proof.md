@@ -1244,3 +1244,32 @@ Both are already in `etc/tcb-baseline.txt` and in `server.txt`, so the global tr
 none new. The collection would still gain two lines, which the brief's "removals only" rules out.
 **Decided (coordinator, 2026-12-04):** OK, since a callee axiom already in the baseline is not new trust. Both lines
 were added to `snapshot.txt` (`--check --update`), and every collection now matches.
+
+## crk-noax (2026-12-05): `clusterImageOk_restModel` proved, its axiom retired
+
+Branch `crk-noax/2026-12-04` (off `origin/lean` 2026-12-05).
+
+- **The statement was false.** Nothing in its premises tied `γ.raft.boot` to the committed log or to the boot policy. Two
+  boot `AddNode`s whose contexts share a peer URL (or two with one id) meet every pure premise, but the second is refused
+  (`ccValidOn`), so the model keeps a member the `members` bucket lacks. The facts the docstring's argument uses are
+  `srvRaftLogInv`'s. Ledger 2026-12-05; **decided** by coordinator-E, #50 7426861090: the spec gains the persistent
+  `srvRaftLogInv γ -∗` before `srvRLogLb γ L' -∗`, and the post is unchanged.
+- **The proof** is `etcdserver/ClusterImageRest.lean` (defs tier), `membership.clusterImageOk_restModel_holds : spec`.
+  - The committed log is `boot.map ofM ++ R` (`srvRLogLb_prefix` against the invariant's boot lower bound, and the
+    length premise). `R`'s entries are above `0` (`srvIdxOkW`), so every write is `v3`.
+  - The invariant `imgInv` says the `members` bucket is exactly the in-memory members' encodings under their ids, their
+    names and client URLs are valid UTF-8, the `cluster` version is an accepted one's `semverNorm`, and there is no
+    downgrade record.
+  - It holds after the boot (`imgInv_boot`, from `boot_fold`'s `bootSaved` bucket, `bootFold_mem`, `memBoot_lookup` and
+    the new `memBoot_lookup_some`). It is kept by every later entry (`imgInv_step`): attribute writes save the member
+    they overwrite, version requests store an accepted version, and conf changes are refused as in `restEntry_sync`.
+  - UTF-8: the boot members' strings are plain JSON strings (`ccFold_plain`, then `utf8Valid_of_ascii`). The
+    attributes are protobuf strings, which `irrDecodeC_valid`'s `irrStrOk` validates (`attr_utf8`). `peerNil` comes
+    from `restModel_peerCanon`, peer URLs and ids from `memSync`.
+- **Callers:** `snapRecv_image` (`SnapRecvFacts`), `snapRecv_imageR` and `snapRecv_imageOnR` (`ApplyAllSnapLemmas`), and
+  `SnapRecvOn`'s call now use `_holds` and pass `HrI`.
+- **Retired:** the proof module `api/membership/clusterImageOk_restModel.lean` (the axiom) is deleted, and the spec file
+  stays as the statement. `SnapRecvFacts` now imports the defs module, so its defs→proof tier-baseline line is gone.
+  The axiom is removed from `etc/tcb-baseline.txt` and the six collections naming it (`server`, `etcd-dist`,
+  `putget-dist`, `k8s-dist`, `etcd-all-single-process`, `k8s-all-single-process`). `etc/axiom-tok-allow.txt` had no
+  line for it. It was never in a `Link`: no function's `wp_proof`, so `gen-link --server` is unchanged.

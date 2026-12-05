@@ -16692,3 +16692,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   shape of `endpoint.Interpret.spec`); the caller passes its `plainEndpoint ep`. `RequiresCredentials` is translated
   with its body and proved as `Interpret` is (`HasPrefix` twice, `Contains`, the last case); the axiom is retired.
 - **Decision.** OK: coordinator-E, #50 7431549156, 2026-12-05 (option A).
+## 2026-12-05 — `membership.clusterImageOk_restModel.spec` takes `srvRaftLogInv γ` (crk-noax; decided, coordinator-E #50 7426861090)
+
+- **Spec.** `membership.clusterImageOk_restModel.spec` (`Spec/.../api/membership/clusterImageOk_restModel.lean`), until
+  now the trust-boundary axiom `.wp_proof`. SpecPlan: no counterpart.
+- **Defect.** Its post depends on `γ.raft.boot` (through `restModel … γ.raft.boot …`), but no premise ties the boot log
+  to the committed log or to the boot policy: `srvRLogLb γ L'` reads only `γ.pre`, `γ.ai0` and `γ.raft.cl`, and
+  `isRaftCluster c`/`clusterMem c mem` are heap facts. False as stated.
+- **Evidence.** Two boot `AddNode`s (`Type' = 1`, indices 1 and 2) of voters `k1`, `k2` whose contexts share a peer URL
+  (raft's bootstrap takes any contexts), `L = []`, `L'` the two entries, `mem` with keys `{k1, k2}`: every pure premise
+  holds (`ccWideOk`/`ccBootOk` of each, `clusterVerLogOk` vacuous, the ids premise at `memBoot`), the second change is
+  refused (`ccValidOn` false: its URL taken), so the model's `mem` holds `k2` while `members` has no `memberKey k2`, and
+  `memBucketsOk`'s first clause fails. Duplicate boot ids with different contexts break it the same way. The facts the
+  docstring's first bullet uses are `srvRaftLogInv`'s (`srvRLogLb γ (boot.map ofM)`, `srvBootLogOk`, `srvClusterOk`'s
+  `bootURLsOk` and boot `ccBootOk`), which `committed_peerURLs` takes for the same reason.
+- **Change.** The spec gains the persistent premise `srvRaftLogInv (GF := GF) γ -∗` before `srvRLogLb γ L' -∗`; the post
+  is unchanged. It is then a theorem, `membership.clusterImageOk_restModel_holds` (`etcdserver/ClusterImageRest.lean`,
+  defs tier), and the axiom is deleted; the four callers (`snapRecv_image`, `snapRecv_imageR`, `snapRecv_imageOnR`, the
+  `SnapRecvOn` one) pass the invariant they already hold (`HrI`).
+- **Decision.** OK: coordinator-E, #50 7426861090, 2026-12-05.
