@@ -935,12 +935,12 @@ type is in `io.ReadCloser`'s type set, its `Close` returns, from any goroutine, 
 with no resource (concurrently with a `Read` included). Go's `NewRequest` keeps such a body as it is
 (else it wraps it in `io.NopCloser`), and the transport closes it after writing it, on its own
 `writeLoop` goroutine (go1.27.3 `transfer.go:392-394`), or on an error path (`req.closeBody()`), maybe
-after `RoundTrip` returned; `Client.Do` itself on a `301`-`303` hop. Nothing is said of its error. -/
+after `RoundTrip` returned; `Client.Do` itself on a `301`-`303` hop. Its error is an `errStrOk` one (F2b-1, 2026-12-05): on HTTP/1.1 a `Close` error fails the exchange, wrapped (`*fmt.wrapError`), and `roundTripperOk` claims `errStrOk` of `RoundTrip`'s error (`notes/axiom-review/http-stream-close.md`, F2b). -/
 def streamCloseOk (rd : GoInterface) : IProp GF :=
   iprop(□ ∀ ri : GoInterfaceOk,
     ⌜rd = GoInterface.ok ri ∧ go.typeSetContains ri.ty _root_.Perennial.io.ReadCloser.ty = true⌝ -∗
     {{ (True : IProp GF) }} (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
-      {{ (err : GoInterface), RET #err; True }})
+      {{ (err : GoInterface), RET #err; errStrOk err }})
 
 instance streamCloseOk_persistent (rd : GoInterface) : Persistent (streamCloseOk (GF := GF) rd) := by
   unfold streamCloseOk; infer_instance

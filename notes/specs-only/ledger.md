@@ -17767,3 +17767,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - F2b, the `errStrOk` of a streamed body's errors (`notes/audit.md`).
   - `RenewHTTP.spec`'s and `promoteHTTPOk`'s host premise, at T5.
 - **Decision.** As cited in the header. FW and the `ctxDoneErr` form of the law's F1 fix were applied by the worker after their reviews; they are reported in the land request.
+
+## 2026-12-05 — F2b-1: a snapshot body's `Close` error is `nil` or an `*errors.errorString` (`io.rcCloseOk`, `snap.Message.fields`, `rafthttp.rdCloseOk`, `http.streamCloseOk`) (F2b of `notes/axiom-review/http-stream-close.md`; (c) ordered by coordinator-E, #89 7440624053; split proposed 7440656140)
+
+- **Specs.**
+  - `io.rcCloseOk` (`Proof/io/Defs.lean`), and so `io.Pipe.spec`'s post and `snap.NewMessage`'s premise;
+  - `snap.Message.fields.spec`'s `Close` triple;
+  - `rafthttp.rdCloseOk`;
+  - `http.streamCloseOk` (`Proof/net/http/Boundary.lean`).
+- **Defect.** `streamCloseOk`'s post said nothing of `Close`'s error. On HTTP/1.1 a body's `Close` error fails the exchange (`writeBody` returns it, wrapped by `*fmt.wrapError`), and `roundTripperOk` claims `errStrOk` of that error. So a `Close` error whose `Is` panics met every premise, and a caller's `errors.Is` panicked (review F2b, 20/20).
+- **Evidence.**
+  - Go `io/pipe.go`: `(*PipeReader).Close` is `r.CloseWithError(nil)`, which returns `nil`.
+  - `pkg/ioutil`: `exactReadCloser.Close` returns `rc.Close()`'s error, then `ErrShortRead` (`fmt.Errorf` without a verb: an `*errors.errorString`) if the stream was short, else `nil`. `ReaderAndCloser`'s `Close` is the embedded `Closer`'s.
+  - Checked in Go: `examples/axiomcx/pipeclose`, 5/5 PASS. Its first version expected `nil` from the body as well, and failed on the short-read case. That is what corrected this entry's first text, "returns `nil`", before any commit.
+- **Change.**
+  - `io.rcCloseOk`'s post goes from `True` to `⌜err = nil⌝` (the pipe reader).
+  - `snap.msgRO`'s and `snap.Message.fields`' `Close` posts, and `rafthttp.rdCloseOk`'s, go from `True` to `snap.closeErr err` (new): `nil`, or an `*errors.errorString` whose `Error()` returns.
+  - Trusted text: `snap.NewMessage.wp_proof`'s post, through `msgRO`.
+  - `streamCloseOk`'s post goes from `True` to `errStrOk err`, which `createSnapBody` gives by `errStrOk_nil`.
+  - Trusted text: `io.Pipe.wp_proof`'s post (through `rcCloseOk`), which needs a short `axiom` review with a Go check.
+- **Reach.**
+  - `io.Pipe.wp_proof` and `snap.NewMessage.wp_proof`, axioms, claim more of `Close` (`nil`; `closeErr`).
+  - `NewMessage`'s and `newSnapshotReaderCloser`'s `rcCloseOk` (premise, post) are stronger.
+  - `streamCloseOk` is a premise of `NewRequest_spec`'s stream case, discharged only by `createSnapBody`.
+- **Not in this entry.** F2b's `Read` half (F2b-2), proposed in 7440656140.
+- **Decision.** Ordered by coordinator-E (7440624053: "(c) first"); the exact text is to be reported at landing.
