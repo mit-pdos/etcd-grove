@@ -185,6 +185,37 @@ theorem putPins (σ σ' : KVState) (x : VIn isPut) {k v : GoString} (hx : decIn 
     obtain ⟨rfl, rfl⟩ := mstore_put_inj _ _ k k' v v' hkv
     rw [← ht]
 
+/-- **The plan's shape** (`planOk`'s): the first revision empty, every later one a single change. -/
+def PlanShape (chs : List (List mvcc.Change)) : Prop :=
+  ∀ i (h : i < chs.length), (i = 0 → chs[i] = []) ∧ (i ≠ 0 → chs[i].length = 1)
+
+theorem PlanShape.prefix {l L : List (List mvcc.Change)} (hL : PlanShape L) (h : l <+: L) :
+    PlanShape l := by
+  intro i hi
+  have hiL : i < L.length := Nat.lt_of_lt_of_le hi h.length_le
+  have he : l[i] = L[i] := by
+    obtain ⟨t, rfl⟩ := h
+    simp [List.getElem_append_left hi]
+  rw [he]
+  exact hL i hiL
+
+theorem PlanShape.boot : PlanShape [[]] := by
+  intro i hi
+  simp at hi
+  subst hi
+  simp
+
+theorem PlanShape.snoc {chs : List (List mvcc.Change)} (h : PlanShape chs) (hne : chs ≠ [])
+    (c : mvcc.Change) : PlanShape (chs ++ [[c]]) := by
+  intro i hi
+  rw [List.length_append, List.length_singleton] at hi
+  rcases Nat.lt_or_ge i chs.length with hl | hl
+  · rw [List.getElem_append_left hl]; exact h i hl
+  · have hi' : i = chs.length := by omega
+    subst hi'
+    have : chs.length ≠ 0 := by simpa using hne
+    simp [this]
+
 /-- **An abort at the cache's store**: the far side's state has the same changes. -/
 theorem abortPins (σ σ' : KVState) (hb : BootForm σ) (hb' : BootForm σ')
     (hp : σ.changes <+: σ'.changes) (hrev : σ'.rev = σ.rev) : σ'.changes = σ.changes := by
@@ -390,9 +421,10 @@ def slotsCtx (γ : PendHNames) (L : List (Nat × Nat)) : IProp GF := inv slotsN 
 instance slotsCtx_persistent γ L : Persistent (slotsCtx (GF := GF) γ L) := by
   unfold slotsCtx; infer_instance
 
-/-- **The plan**: every change of `chs` is the put (lease `0`) of an attempted Put input (persistent). -/
+/-- **The plan**: the first revision (the boot's) is empty, every later one has one change, and every change
+of `chs` is the put (lease `0`) of an attempted Put input (persistent). -/
 def planOk (γ : PendHNames) (chs : List (List mvcc.Change)) : IProp GF :=
-  iprop([∗list] cs ∈ chs, [∗list] c ∈ cs,
+  iprop(⌜PlanShape chs⌝ ∗ [∗list] cs ∈ chs, [∗list] c ∈ cs,
     ∃ k v, ⌜c = mvcc.Change.put k v (W64 0)⌝ ∗ attemptedPut γ k v)
 
 instance planOk_persistent γ chs : Persistent (planOk (GF := GF) γ chs) := by
@@ -531,15 +563,19 @@ theorem sysIn (γkm : client.KMNames) (σ : KVState)
 /-- A prefix of a plan is a plan. -/
 theorem planOk_prefix (γ : PendHNames) {l L : List (List mvcc.Change)} (h : l <+: L) :
     planOk (GF := GF) γ L ⊢ planOk γ l := by
-  obtain ⟨t, rfl⟩ := h
   unfold planOk
-  iintro H
+  iintro ⟨%Hs, H⟩
+  isplitr
+  · ipureintro; exact Hs.prefix h
+  obtain ⟨t, rfl⟩ := h
   ihave ⟨H1, -⟩ := BigSepL.bigSepL_append.1 $$ H
   iexact H1
 
 /-- The boot's changes are a plan. -/
 theorem planOk_boot (γ : PendHNames) : ⊢ planOk (GF := GF) γ [[]] := by
   unfold planOk
+  isplitr
+  · ipureintro; exact PlanShape.boot
   iapply BigSepL.bigSepL_cons.2
   isplitl []
   · iapply BigSepL.bigSepL_nil.2; iempintro
@@ -547,10 +583,12 @@ theorem planOk_boot (γ : PendHNames) : ⊢ planOk (GF := GF) γ [[]] := by
 
 /-- A plan extended by an attempted Put's change. -/
 theorem planOk_snoc (γ : PendHNames) (chs : List (List mvcc.Change)) (x : Input) {k v : GoString}
-    (hx : decIn x = some (.put k v)) :
+    (hx : decIn x = some (.put k v)) (hne : chs ≠ []) :
     planOk (GF := GF) γ chs ∗ attempted γ x ⊢ planOk γ (chs ++ [[mvcc.Change.put k v (W64 0)]]) := by
   unfold planOk
-  iintro ⟨#Hp, #Ha⟩
+  iintro ⟨⟨%Hs, #Hp⟩, #Ha⟩
+  isplitr
+  · ipureintro; exact Hs.snoc hne _
   iapply BigSepL.bigSepL_snoc.2
   iframe Hp
   iapply BigSepL.bigSepL_cons.2
@@ -757,7 +795,9 @@ theorem putClose (γkm : client.KMNames) (γ : PendHNames) (x : VIn isPut) {k v 
   imod fireAll γkm γ ((⊤ \ (kvR (GF := GF) isPut γkm.kv γkm.ch).Eop) \ ↑pendHCtxN) readHN_sub eappH_subR c.σ.rev σ' hrev ⟨hb', hg', hk'⟩ M1 c.nx c.rs h1 s1
     ⟨Hr1, Hp1⟩ $$ [Hl Hv] with ⟨Hl, %h2, %s2, Hv, %Hok2⟩
   · iframe Hl Hv Hlb
-  ihave #Hp' := planOk_snoc γ c.σ.changes x.1 hx $$ [Hp Hatt]
+  have hne : c.σ.changes ≠ [] := by
+    intro h0; have := hb.rev; rw [h0] at this; simp at this; omega
+  ihave #Hp' := planOk_snoc γ c.σ.changes x.1 hx hne $$ [Hp Hatt]
   · iframe Hp Hatt
   imodintro
   iframe Hlb
