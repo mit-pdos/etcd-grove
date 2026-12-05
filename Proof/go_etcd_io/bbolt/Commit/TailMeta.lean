@@ -3,13 +3,14 @@
 working state `wtxW` and its database side `wdbLive` (`wLive`), with the commit point
 `commitStep_commit`: the new tree's slots `S` (`slotsOwn`), the data's writer quarter and the
 client's update go in; out comes either the published writer side at `C'` (the store's writer
-state's publish flag set, a receipt more, the quarter at `Dn`, the update's `Q`), or, with an
+state's publish flag set, a receipt more, the quarter at `Dn`, the update's `Q` of the new version and, B8, its synced mark `syncedB`), or, with an
 error, everything as it was.
 -/
 module
 
 public import Proof.go_etcd_io.bbolt.Commit.TailAcc
 public import Proof.go_etcd_io.bbolt.Commit.Step
+public import Proof.go_etcd_io.bbolt.Inv.BFileSynced
 
 @[expose] public section
 
@@ -145,8 +146,9 @@ variable [sem : go.Semantics]
 (`l` bytes), the store's writer state `wLive v w.C`, publishing `pubC w.C X.t.mv pages`. -/
 theorem cm_meta_step (wp_writeMeta : Tx.writeMeta.spec (GF := GF) (hG := hG))
     (K : BC) (tx : Loc) (r : TxReg) (X : WX) (v : View) (w : WDb) (b : Loc) (l : Nat)
-    (N' : Namespace) (S : List Nat) (bs : Nat → List w8) (pages : Pages) (Dn : Data) (Q A : IProp GF)
-    {nc : Bool} (hA : A ⊢ ncAU nc (commitAU K N' (treeData w.C) Dn) Q) (hN' : (↑(K.N .@ "crash") : CoPset) ⊆ ↑N')
+    (N' : Namespace) (S : List Nat) (bs : Nat → List w8) (pages : Pages) (Dn : Data)
+    (Q : Nat → IProp GF) (A : IProp GF)
+    {nc : Bool} (hA : A ⊢ ncAUd nc (commitAU K N' (treeData w.C) Dn) Q) (hN' : (↑(K.N .@ "crash") : CoPset) ⊆ ↑N')
     (Fb : GMap Nat (List w8)) (hms : w.ms = some (b, l)) (hmaps : w.m.maps = GMap.singleton b l)
     (hroot : uint.Z X.t.mv.root'.root' < uint.Z X.t.mv.pgid')
     (hflp : uint.Z X.t.mv.freelist' < uint.Z X.t.mv.pgid' ∨
@@ -172,7 +174,8 @@ theorem cm_meta_step (wp_writeMeta : Tx.writeMeta.spec (GF := GF) (hG := hG))
         (⌜err = interface.nil⌝ ∨ ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err) ∗
         ((wdbLive K.B K.db K.p K.sp K.t0 tx ((some v, some (w.C.txid + 1), true, true) : WSt)
             ((w.reslot m' w.W w.wb).withC (pubC w.C X.t.mv pages)) ∗
-          ghostVar K.B.st (1 : Qp).half.half (Dn, w.C.txid + 1) ∗ Q) ∨
+          ghostVar K.B.st (1 : Qp).half.half (Dn, w.C.txid + 1) ∗ Q (w.C.txid + 1) ∗
+          syncedB K.B (w.C.txid + 1)) ∨
          (⌜err ≠ interface.nil⌝ ∗
           wdbLive K.B K.db K.p K.sp K.t0 tx (wLive v w.C) (w.reslot m' w.W w.wb) ∗
           ghostVar K.B.st (1 : Qp).half.half (treeData w.C, w.C.txid) ∗
@@ -191,6 +194,8 @@ theorem cm_meta_step (wp_writeMeta : Tx.writeMeta.spec (GF := GF) (hG := hG))
     hDn htree hhwm hdrop hS hbytes hfl hnp hSb hC'fl hfreed hhwmb w.m hin hlh hN' $$ [Hres HS Hfb Hau]
   · iframe; iframe #
   icases dbPathLk_syncs _ _ _ $$ Hpath with ⟨Hpath, #Hsy⟩
+  ihave #Hmd := BC.core_mode K $$ Hcore
+  iapply wp_fupd
   wp_apply wp_writeMeta K tx r false 1 (DFrac.own (txDbQ 1)) X.t.t.meta' X.t.mv w.f w.fd w.C
     (pubC w.C X.t.mv pages) w.m b l
     (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) _ hroot hflp haddr hsz hmaps hl
@@ -205,23 +210,28 @@ theorem cm_meta_step (wp_writeMeta : Tx.writeMeta.spec (GF := GF) (hG := hG))
   have hX2 : flxS (pubC w.C X.t.mv pages) w.fl w.wb = [] := by
     unfold flxS; rw [hC'fl]
   ihave Hw := Hwb $$ %(metaSummed X.t.mv) Hst Hdb Hme Hmv
-  iapply HΦ
-  iexists om'
-  isplitr
-  · ipureintro; exact Hom'
-  iframe Hw Herr
   unfold cpPost
   icases Hpost with (⟨%hj, Hres, Hrc1, HQ⟩ | ⟨%hj, Hres, HS, Hfb, Hau⟩)
-  · ileft
-    rw [if_pos hj]
-    unfold cpRes
-    icases Hres with ⟨Hout, Hcur, Hfl, Hmap, Hwv, Hopn, Hmc, Hmb, Hstq⟩
+  · rw [if_pos hj]
     have hC'tx : (pubC w.C X.t.mv pages).txid = w.C.txid + 1 := by
       rw [show (pubC w.C X.t.mv pages).txid = (metaSummed X.t.mv).txid'.toNat from rfl,
         metaSummed_txid]; exact htx
+    -- B8: the synced mark of the new version (the meta's second sync done, `bMeta` at `C'`)
+    imod bMeta_syncedB K.B K.N K.db K.p (pubC w.C X.t.mv pages) [] om' $$ Hmd Hom with ⟨Hom, #Hsyn⟩
+    ihave #Hsyn' : syncedB (GF := GF) K.B (w.C.txid + 1) $$ []
+    · rw [← hC'tx]; iexact Hsyn
+    imodintro
+    iapply HΦ
+    iexists om'
+    isplitr
+    · ipureintro; exact Hom'
+    iframe Hw Herr
+    ileft
+    unfold cpRes
+    icases Hres with ⟨Hout, Hcur, Hfl, Hmap, Hwv, Hopn, Hmc, Hmb, Hstq⟩
     ihave Hstq : ghostVar K.B.st (1 : Qp).half.half (Dn, w.C.txid + 1) $$ [Hstq]
     · rw [← hC'tx]; iexact Hstq
-    iframe Hstq HQ
+    iframe Hstq HQ Hsyn'
     ihave Hrc := receipt_succ_sub (GF := GF) w.C.txid K.t0 $$ [Hrc Hrc1]
     · iframe
     simp only [WDb.withC, WDb.reslot]
@@ -229,7 +239,13 @@ theorem cm_meta_step (wp_writeMeta : Tx.writeMeta.spec (GF := GF) (hG := hG))
     iframe
     rw [hX2, ← hX1]
     iexact Hwbs
-  · iright
+  · imodintro
+    iapply HΦ
+    iexists om'
+    isplitr
+    · ipureintro; exact Hom'
+    iframe Hw Herr
+    iright
     isplitr
     · ipureintro
       intro he

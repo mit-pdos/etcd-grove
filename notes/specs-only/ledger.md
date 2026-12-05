@@ -15876,6 +15876,70 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retired).
 - **Decision.** Approved by coordinator-E, #50 7399957543 (the restatement of
   `notes/axiom-review/semver-parse.md`, verbatim).
+## 2026-12-04: `Tx.Commit.spec` gives no synced mark: an acknowledged commit may fall back after a crash (B8, #88)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Tx__Commit.lean` (`Tx.Commit.spec`'s success post); `ApiCrash.lean`'s `boltCrashRec`.
+- **Defect.** On success the post gives only the update's `Q`. A client's crash record keeps falling back to the previous
+  version's data (`Dl`) until a later `Begin(true)` mints the synced mark (`boltCrashRec_new`). A client that acknowledges
+  a commit before beginning again, such as `examples/bbolt/etcdapi`'s server, cannot show the acknowledged data
+  survives a crash. That data is durable in Go: with syncing options, `Commit` returns after `writeMeta`'s `fdatasync`.
+- **Evidence.** `notes/bbolt-netscw-proof-plan.md` B8; `notes/bbolt-durability-core.md`, "B8".
+- **Proposed change.** The canonical `Tx.Commit.spec` is generalized (one spec per function, no variant, no adapter
+  corollary; coordinator-E, #88 7410821635, Upamanyu's rule): the update is the family `ncAUd` with `COMM Q' (ν+1)`,
+  the success post `∃ ν, Q ν ∗ boltSynced γ ν`, the error post `(∃ ν, Q ν) ∨` the update. Its callers move to
+  `Q := fun _ => Q₀` and drop the mark (etcd's backend, `batchTx__commit.lean`'s four commits). The internal
+  `Tx.Commit_err.spec` is generalized the same way (its mark `syncedB`). Add `boltSynced` (sealed: `syncedB` at γ's
+  names) and the law `boltCrashRec_synced`.
+- **Decision.** Posted for review, #88 7404187727; proof before landing, no axiom. Proved on `i88-b8/2026-12-04`
+  (no axiom, no `sorry`): the commit point's machinery (`Commit/Fire`, `Step`, `TailMeta`, `PoolR`) carries the
+  family, `cm_meta_step` mints `syncedB` of the new version after `writeMeta` (`bMeta_syncedB`). First written as a
+  variant `Tx.Commit.specV` beside the frozen spec; reworked into the canonical spec per #88 7410821635.
+- **SpecPlan convergence (2026-12-05, #88 lead).** Not converged. `SpecPlan`'s `Tx.Commit.spec` is written over its
+  own vocabulary (`BoltSt`, `commitAU`'s nested commit and settling updates, `T.noSync`, `T.managed`, `txLive`), and
+  already carries the synced fact, as the settling update's `synced` (`S true (!T.noSync) false false` on success).
+  `Spec/`'s generalized spec gives the same fact in `Spec/`'s vocabulary (`boltSynced γ ν`), with no `noSync` case:
+  `Spec/`'s bbolt is opened with syncing options only. Converging means moving `Spec/`'s bbolt API to `BoltSt`, which
+  is beyond B8. Left open, to take up with the API's convergence.
+## 2026-12-04: `DB.Begin.spec`'s read update gives no durability of the version read (B9, #88)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/DB__Begin.lean` (`DB.Begin.spec`'s read arm).
+- **Defect.** The read update fires on unversioned `boltState` and gives the reader nothing about whether what it read
+  is durable. With the fork's F1 fix (`9084601`: `metalock` held across the meta's `fdatasync`) every version a reader
+  copies is synced. A client that answers a read before any write is synced cannot use that fact. The client in
+  question is `bbolt_etcd_robust`'s server: strict serializability across crashes needs a known read to be durable.
+- **Evidence.** `issues/bbolt-reader-sees-unsynced-commit.md` (the bug and the fix); `notes/bbolt-durability-core.md`, "B9".
+- **Proposed change.** The canonical `DB.Begin.spec` is generalized (one spec per function, no variant, no adapter
+  corollary; #88 7410821635): the read update over `boltStateV`, a family `ncAUd` with `COMM Q' (D, ν)`, and the read
+  post `∃ ν, Q (D, ν) ∗ boltSynced γ ν`; the error arm gives the update back; the write arm unchanged. The docstring
+  names the F1 fix `upamanyus/bbolt@9084601`. Callers move to `Q (D, _) := Q₀ D` (lemma `readAU_of_unversioned`)
+  and drop the mark (etcd's backend: `backend__unsafeBegin.lean`, `backend__Snapshot.lean`'s two glues). The
+  internal `DB.Begin_err.spec` and `DB.beginTx.spec` are generalized the same way (mark `syncedB`). Internally,
+  `metalock`'s resource holds `syncedB` of the committed version.
+- **Decision.** Posted for review, #88 7404187727; proof before landing, no axiom. Proved on `i88-b9/2026-12-04` (no
+  axiom, no `sorry`): `metaR` carries the mark (`S C.txid`, default `syncedB B`); `commitStep`'s closer gives it back
+  weakened (`syncedB ν ∨ ⌜ν = C'.txid⌝`) between the meta's `pwrite` and its `fdatasync`, and `writeMeta` restores it
+  after the sync, still under `metalock` (`metaR_synced`), which is where the F1 fix is used; `Open` mints it
+  (`open_core_fl`, now at mask `⊤`); `beginTx` copies it out at the meta copy.
+- **SpecPlan convergence (2026-12-05, #88 lead).** `SpecPlan`'s `DB.Begin.spec` has the same defect: its read update
+  is a family over `σ : BoltSt`, but it commits to `Q' σ.data`, which drops what `σ` says of the version's sync.
+  Applied (coordinator-E, #88 7437441933): `SpecPlan`'s `DB.Begin.spec` and `DB.beginTx.spec` now commit to `Q' σ`
+  (the whole state read, `Q : BoltSt → IProp GF`; the read post `∃ σ, ⌜σ.data = D⌝ ∗ … ∗ Q σ`), so a client reads the
+  version's durability off `σ`; `DB.View`'s sketch takes `Q σ := P σ.data`. The vocabularies (`BoltSt` against
+  `boltStateV`/`boltSynced`) stay to converge with the API.
+## 2026-12-04: no crash-aware spec of a first `Open` (an absent or partly initialized file) (B7, #88, #50)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Open.lean` (`Open.specC` takes only a settled durable file, `fileHoldsMDurC`);
+  `ApiCrash.lean`'s `boltCrashRec_crash` (it excludes the `init` phase).
+- **Defect.** A server that opens its database at every boot cannot start from a first boot under crashes. On a first
+  boot the name may be absent; after a crash in `init` the file may be partly initialized. The next `Open` re-initializes
+  such a file (the fork's crash-safe `init`, `openOK_initPartial`). `memberFirstCrash.law` (etcd's crash line) needs the
+  same.
+- **Evidence.** `notes/bbolt-netscw-proof-plan.md` B7; `notes/bbolt-durability-core.md`, "B7".
+- **Proposed change.** Add `fileInitC`, `fileHoldsMDurCI`, the law `boltCrashRec_crashI` (the crash law over the `init`
+  phase), and new variants `Open.specCI` (over `fileHoldsMDurCI`) and `Open.specCN` (the name absent: the record
+  allocated at the create, phase `init`), with a law that drops a record whose inode the crash does not name.
+  `Open.specC` is unchanged and is a corollary.
+- **Decision.** Posted for review, #88 7404187727 (cc etcd-grove-03 on #50 7404187993); proof before landing, no axiom.
 ## 2026-12-04: B3's approved restatements (`memberEnc`, `membersOf`, `ccValidOn`) not applied: `memberEnc := memberJson` is unsound, and the read is outside the model decoder's subset (Recover B3)
 
 - **Spec.** `apply.memberEnc` (opaque, `apply/RestModel.lean`) in `schema.membershipBackend.MustSaveMemberToBackend.spec`
@@ -17735,3 +17799,223 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (persistent): excluding a freezer's loan of the registration (`regLent`) needs the writer's invariant (its frozen
   and restoring states hold the whole share token, which `mvccBackend γ q` excludes; its free state's frozen flag
   down excludes the loan), which `mvccBackend` does not carry.
+
+## 2026-12-05 — mvcc's `mvccImage_commitSt.law` runs only at `⊤` and assumes nothing pending, so the server's certificate law cannot apply it inside bbolt's commit accessor (the batch lock's image row, step 1′; **applied** 2026-12-05, branch `imgrow/2026-12-05`)
+
+- **Spec.** `mvccImage_commitSt.law` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`, section
+  `commit`; proof `Api/SnapLaws.lean`, exported in `ApiResults`). Consumer: route (B′)'s certificate law
+  `kbIcLaw_srvICF` (`notes/etcd-dist-d6.md`, "The batch lock's image row", §3, §8, §9).
+- **Defect.**
+  1. The law is `={⊤}=∗`. The certificate's update runs inside `cmtK_commitAU`'s accessor, at mask
+     `⊤ ∖ ↑γ.db.ns ∖ ↑cmtN` (`storage/backend/CommitK.lean:114`, `:269`).
+  2. It takes `⌜σ.pending = none⌝` as a premise. The server needs it as a conclusion, but it is not enough to exclude
+     B2's gap (d6 §9 (d)).
+- **Evidence.**
+  - The proof opens only `writerN` (at `⊤`) and, through `lateW_regd`/`storeW_open`, `regN`. Both are children of
+    `mvccN`.
+  - The checked-in slot `slotY` holds `pndPart (pndW γ) none`, which agrees with `mvccStateI`'s `pndPart ½ σ.pending`.
+  - The share's fraction stays the witness. mvcc's writes take any fraction (`Spec/…/mvcc/Api.lean:77-80`,
+    `Txn.End.contract`), so the server can keep half of it in `kvStoreInv`, contrary to §8 check 2.
+  - The batch lock's held state cannot replace the share. The freeze does not take the batch lock, and
+    `backend.Snapshot`'s own commit runs with the writer frozen (`Api/SnapFreeze.lean`, `snapObs`).
+- **Change** (in place; the law had no client):
+  ```lean
+  abbrev mvccImage_commitE.law : Prop :=
+    ∀ (E : CoPset) (kv : GoInterface) (γ : MvccName) (σ : MvccState) (q : Qp) (bk : KBReal)
+      (Pk : IProp GF) (S : backend.Data) (X : backend.VData),
+    ↑mvccN ⊆ E →
+    isMvcc kv γ ∗ mvccState γ σ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
+      backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
+      backend.fkdOwn bk.γB (backend.fkVals S) ={E}=∗
+    mvccState γ σ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
+      backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
+      backend.fkdOwn bk.γB (backend.fkVals S) ∗
+      ⌜σ.pending = none⌝ ∗ □ mvccRegd bk ∗ ∃ u : Bool, □ mvccImage S σ.log σ.crev u
+  ```
+  - `mvccImage_commitSt.law` is replaced by it.
+  - No axiom. About 40-80 lines.
+- **Not covered by this entry** (each needs its own entry once decided; d6 §9):
+  - (F) a freeze ticket from `mvccImage_snapshot.law` for the commit inside `backend.Snapshot`;
+  - (T) an open-write ticket from `KV.Write`/`Txn.End.contract` for B2's gap;
+  - (R) a restore ticket from `KV.Restore.contract` for the new backend's commits during `Restore` (the blocker);
+  - (e) IC's retired disjunct (B1/B4-R).
+- **Decision.** OK: coordinator-E, #50 7439256040 (scope (2a): the variant, (T), the steady-state row; on
+  94365971's summary 7439235468); fd2397cc to review the text as the mvcc API's owner.
+- **Applied** (2026-12-05, `imgrow/2026-12-05`): the statement as above, in `EtcdBackend.lean`'s section `commit`;
+  proved by `mvccImage_commitE.law_holds` (`Api/SnapLaws.lean`; axioms: Lean's three), exported as
+  `mvccApi_mvccImage_commitE_law_holds` (`ApiResults`). `lateW_regd` now runs at any `E ⊇ ↑mvccN`
+  (`mvccN_writer_reg`: `writerN ⊆ E`, `regN ⊆ E ∖ writerN`); `mvccRegd_open.law` calls it at `⊤`.
+  `σ.pending = none` from the checked-in slot's `pndPart (pndW γ) none` against `mvccStateI`'s half.
+
+## 2026-12-05 — no witness held at a commit says a write transaction is open, so B2's gap (`writes_done` to `notify`) cannot be excluded: the open-write ticket `mvccWOpen` (T) (the batch lock's image row, (2a); **proposed, superseded by the §9 (d) placement (coordinator-E 7439694983); not applied**)
+
+- **Spec.** mvcc's `KV.Write.contract`, `mvccDeleter` (and its restatement `mvccDeleter_intro`), `Txn.End.contract`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean`, `ApiLaws.lean`), `mvccTxn_leaseDelete.law`
+  (`EtcdBackend.lean`, which restates `End`); new: `mvccWOpen`, `mvccWOpen_excl.law`. The clients' copies of the two
+  updates: txn's `txn.beginAU`/`txn.commitAU` (`Proof/…/etcdserver/txn/ApiVocab.lean`), the server's and the lessor's
+  `srvApi.auBegin`/`srvApi.auEnd` (`Proof/…/lease/MvccShapes.lean`), mvccfull's (`examples/mvccfull/WriterLemmas.lean`).
+  Consumer: B2's link in `kvStoreInv` and the certificate law (`notes/etcd-dist-d6.md`, "The batch lock's image row",
+  §9 (d), §10).
+- **Defect.** `writes_done` (the server's wand, run before `End`) sets `eff = p = k = i` while `σ.log` is still at
+  `i - 1`. `watchableStoreTxnWrite.End` then `notify`s (pending becomes `some`), bumps (`commitPending`), checks in
+  and `Unlock`s. From `writes_done` to `notify`, `σ.pending = none` and `ix + 1 = p`: B2's link must allow that state,
+  and the certificate law must exclude it at a commit. No commit runs there (the transaction holds the batch lock, and
+  `mvccImage_commitE.law`'s writer key excludes the checked-out writer internally), but nothing the server holds says so.
+- **Evidence.** `etcdserver/EtcdServer__applyEntryNormal.lean:330-343` (the wand), `InvApply.lean:986-988`
+  (`writes_done`), `Spec/…/mvcc/metricsTxnWrite__End.lean:37-45` (`End`'s pre takes `P`); `watchableStoreTxnWrite.End`'s
+  order (`server/storage/mvcc/watchable_store_txn.go`). mvcc's begin step (`writeCb`, `Api/WriteApi.lean`) runs with the
+  writer's slot in hand (checked out), and the bump runs before the check-in (`storeTxnWrite__End.lean`).
+- **Proposed change.** The ticket is given in `Write`'s begin update (its private post `β`) and taken back in `End`'s
+  bump update (its atomic precondition `α`), not in `Write`'s Hoare post:
+  - the server's begin builder opens `kvStoreInv` there and deposits it, and its end builder (`au_end_tie`) takes it
+    back;
+  - txn's specs (`txn.Put`, `txn.DeleteRange`, `txn.Txn`) pass the two updates through unchanged: only the vocabulary
+    `beginAU`/`commitAU` changes;
+  - in the Hoare-post form, the ticket would cross txn's specs into `csA`'s wand.
+  ```lean
+  -- new (Api.lean, vocabulary): the open write's ticket, exclusive. Internally `ghostVar γ.api.wo 1 ()` (a new
+  -- name of `AbsNames`, allocated by `NewStore`, kept by `Restore`), in `writerL` while the writer is checked in,
+  -- with the client from `Write`'s begin to `End`'s bump, with the transaction from the bump to its check-in.
+  @[no_expose] def mvccWOpen (γ : MvccName) : IProp GF
+
+  -- new (EtcdBackend.lean, section commit): at a commit, no write transaction is open
+  abbrev mvccWOpen_excl.law : Prop :=
+    ∀ (E : CoPset) (kv : GoInterface) (γ : MvccName) (q : Qp) (bk : KBReal) (Pk : IProp GF),
+    ↑mvccN ⊆ E →
+    isMvcc kv γ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗ mvccWOpen γ ={E}=∗ False
+  ```
+  `KV.Write.contract`, before and after (only the begin update's `β` changes):
+  ```lean
+      AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
+        <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ, COMM R σ }> }}
+  -- after
+      AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
+        <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ ∗ mvccWOpen γ, COMM R σ }> }}
+  ```
+  `mvccDeleter` and `mvccDeleter_intro`: the same change to their begin update (the deleter is the store's `Write`).
+
+  `Txn.End.contract`, before and after (only the bump update's `α` changes; the read arm is unchanged):
+  ```lean
+                AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' }> @ ⊤ \ ↑mvccN, ∅
+                  <{ ⌜σ' = σ₀.notify pend⌝ ∗ mvccState γ σ'.commitPending, COMM Q }> }>) }}
+  -- after
+                AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' ∗ mvccWOpen γ }> @ ⊤ \ ↑mvccN, ∅
+                  <{ ⌜σ' = σ₀.notify pend⌝ ∗ mvccState γ σ'.commitPending, COMM Q }> }>) }}
+  ```
+  `mvccTxn_leaseDelete.law`: the same change to its inner `AU <{ ∃∃ (σ2 : MvccState), mvccState γ σ2 }>`, which
+  becomes `AU <{ ∃∃ (σ2 : MvccState), mvccState γ σ2 ∗ mvccWOpen γ }>`.
+
+  The clients' vocabulary takes the same two changes:
+  - `txn.beginAU`'s `β`, `⌜σ.pending = none⌝ ∗ mvcc.api.mvccState γ σ`, becomes
+    `⌜σ.pending = none⌝ ∗ mvcc.api.mvccState γ σ ∗ mvcc.api.mvccWOpen γ`;
+  - `txn.commitAU`'s inner `α`, `mvcc.api.mvccState γ σ'`, becomes `mvcc.api.mvccState γ σ' ∗ mvcc.api.mvccWOpen γ`;
+  - likewise `srvApi.auBegin`'s `β`, `srvApi.auEnd`'s inner `α`, and mvccfull's begin update.
+
+  Unchanged: `KV.Put.contract` and `KV.DeleteRange.contract` (the store's own `Write`/`End` run inside, so the ticket
+  stays internal), the reads, `Compact`, `Restore`, the snapshot and stop laws, and `mvccImage_commitE.law`.
+
+  No axiom. Inside mvcc:
+  - `writeCb` (the begin's callback) gains the ticket, taken from `writerL` at the check-out;
+  - `End`'s bump callback takes it from the update, and the check-in returns it to `writerL`;
+  - in the law, the share excludes the frozen and restoring arms, `mvccW`'s writer key the checked-out arm, and the
+    ticket itself the checked-in arm (two exclusive tokens).
+- **Fallout** (2026-12-05; counted, not built). These are the clients that build or open these updates. They are over
+  the assignment's threshold (about 15 files), so work stopped after the texts:
+  - txn: `ApiVocab.lean` (texts), `ApiLemmas.lean` (`txn.beginAU_reach`);
+  - lease: `MvccShapes.lean` (texts, `auBegin`'s lemma), `lessor__Revoke.lean` (`:166`, `:412`, `:432`), and its spec's
+    docstring;
+  - server: `KVStoreCore.lean` (the begin and end builders), `KVStoreApi.lean` (`kvStoreInv`), `WinTie.lean`
+    (`au_end_tie`), `apply/KVBuild.lean` (`:36`, `:64`, `:143`), and possibly `SnapApplyWalk.lean` (the deleter from
+    `Write`). `kvStoreInv` must hold the ticket between the begin and end builders: a new row, the first piece of the
+    (2a) row;
+  - mvccfull: `WriterLemmas.lean` (its begin update's text) and `RevokeLemmas.lean` (`:131`, `:250`). Its own
+    invariant must hold the ticket between its begin and end builders (`Writer.lean`, `runner__apply.lean`);
+  - mvcc itself (internal):
+    - `InvStore.lean` (`writerL`), `Api/Ghost.lean` (`AbsNames.wo`), `NewStore*` (allocation), `RestoreMoves.lean`;
+    - `Api/WriteApi.lean`, `store__Write.lean`, `watchableStore__Write.lean`;
+    - `Api/EndSteps.lean`, `Api/WsEndSteps.lean`, `Api/EndApi.lean`, `storeTxnWrite__End.lean`,
+      `watchableStoreTxnWrite__End.lean`;
+    - `Api/LeaseDelApi.lean`, `Api/DeleterApi.lean`, `Api/WriteViewApi.lean`, `writeView__Put/DeleteRange.lean`;
+    - the new law's proof and `ApiResults`.
+- **Decision.** Superseded, not applied: coordinator-E, #50 7439694983, ruled the §9 (d) placement instead (the
+  ticket in mvcc's `Write` triple's post and `End`'s pre, not in the begin and bump updates). The texts above are kept
+  as the record of the earlier proposal; nothing in this entry is in the code. The restructured texts get their own
+  entry (branch `mvccopen/2026-12-05`).
+## 2026-12-05 — the trusted diff (α)+(iii′) and the durable take: `DBFilePath` over the name's claim, the snapshot directory's saved files settled, `snapHeld` durable (B4-R R4 point 3, gap 2; decided: (iii′) coordinator-E #50 7439045295 and Frans via etcd-grove-03 7439081520; (α) coordinator-E 7439080696 and Frans via etcd-grove-03 7439081520; the durable take etcd-grove-03 7439004809)
+
+- **Spec.** Trusted: `snap.Snapshotter.DBFilePath.spec` (`Spec/.../snap/Snapshotter__DBFilePath.lean`, axiom
+  `snap.Snapshotter.DBFilePath.wp_proof`); `snapFileAt` (`Proof/.../rafthttp/Net.lean`), which
+  `snap.Snapshotter.SaveDBFrom.wp_proof` unfolds to through `snapDirInvH` → `snapDirInvK` → `snapDirBody`;
+  `storage.snapHeld` (`Proof/.../storage/SnapHeld.lean`), which `bootstrap.wp_proofRestart` names in a pre. Defs:
+  `snapRowB2`'s plain-file arm (`InvRestart.lean`); new `bbolt.fileHoldsMDurS`, `bbolt.boltImage_pos`,
+  `backend.fileAtCrashFS`, `backend.fileAtDurS`, `backend.nameAtFQH`, `backend.fileHoldsMDurS_crash`. SpecPlan: none
+  (the plan's `DBFilePath` is over `snapDbs`, a different vocabulary).
+- **Defects.** (1) (iii′, 7439014255) `SaveDBFrom`'s saved file was kept as `fileAtDur` (`fileHoldsMDur`), without the
+  settled bookkeeping (`cut = none`, the crash sizes known) the crash-mode `Open` needs, and no law recovers it; (iii)'s
+  `fileHoldsMDurC` would have claimed `0 < length`, false of Go (`boltImage [] ∅`; an empty stream saves an empty
+  file). (2) (α, 7439051747) `DBFilePath` took and gave back the whole `backend.fileAt`, so every durable or settled
+  fact of the snapshot file died at it: the durable take could not be in place (the error re-seal), nor reach the
+  rename. (3) (the durable take) `snapDir_take` handed out `snapHeld := fileAt ∗ R'`, dropping durability.
+- **Change.**
+  - `DBFilePath.spec`, before: `∀ ss sd id (D : backend.Data), {{ isSnapshotter ss sd ∗ backend.fileAt (snapDBPath sd
+    id) D }} … {{ p err, RET (p, err); backend.fileAt (snapDBPath sd id) D ∗ (⌜err = nil ∧ p = snapDBPath sd id⌝ ∨
+    (⌜err ≠ nil ∧ ¬ dirReadOk ss⌝ ∗ fmtErrorOk err)) }}`; after: `∀ ss sd id (q : Qp) (j : Fs.Ino) (b : GoString) (h :
+    Fs.NamesH) (i : Fs.Ino), {{ isSnapshotter ss sd ∗ backend.onFs (backend.nameAtFQH (snapDBPath sd id) q j b h i) }} …
+    {{ p err, RET (p, err); backend.onFs (backend.nameAtFQH (snapDBPath sd id) q j b h i) ∗ (same disjunction) }}`.
+    `nameAtFQH path q j b h i` is `nameAtFQ path q i` with the claim's directory `j`, name `b` and history `h` as
+    parameters (`∃ R d dq qc, ⌜path = child d b ∧ NameOk b ∧ h.cur !! b = some (.file i) ∧ PathFits path⌝ ∗ osInv ∗
+    osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own q) h`): the
+    binders `i` "needs" — the caller's crash promise `nameCrash h j b _` is about that `h`, which `nameAtFQ`'s `∃ h`
+    would not give back (no lemma ties two `osPathS` of one path to one directory). Docstring of the axiom: the ground
+    (`ReadDir`: `os.Open` of the directory, `Readdirnames`; `Exist`: `os.Stat`; it never opens the file).
+  - `snapFileAt`'s saved arm, before: `⌜E.lookup i ≠ none⌝ ∗ backend.fileAtDur (snap.snapDBPath sd i) D`; after:
+    `⌜E.lookup i ≠ none⌝ ∗ backend.fileAtDurS (snap.snapDBPath sd i) D`, `fileAtDurS path D := onFs (fileAtCrashFS path D
+    durNamed)`, `fileAtCrashFS` being `fileAtCrashF` with `fileHoldsMDurS i D` for `fileHoldsMDur i D`, and
+    `fileHoldsMDurS i D` being `fileHoldsMDurC i D` without `0 < bs.length` (`fileHoldsMDur`'s facts and `m.cut = none ∧
+    ∃ l, m.xs = some l ∧ ∀ x ∈ l, x = bs.length`). The pending arm unchanged (`fileAtPend`). Laws `fileHoldsMDurC_S`,
+    `fileHoldsMDurS_C` (with `D ≠ ∅`, by `boltImage_pos : boltImage bs D → D ≠ ∅ → 0 < bs.length`, from
+    `fileImage_nil_not`), `fileHoldsMDurS_dur`. `SaveDBFrom`'s axiom: an interim docstring (why true of Go; the
+    follow-up, proving it from its body).
+  - `snapHeld`, before: `backend.fileAt p D ∗ R'`; after: `backend.fileAtDurS p D ∗ R'`; `snapHeld_intro` the same.
+    `snapRowB2`'s file arm, before: `backend.fileAt (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM …`;
+    after: `backend.fileAtDurS … Ds ∗ □ srvImageM …` (no producer makes that arm today: `StopShutdown`, `BackendKeep`,
+    `snapRowB2_ofK` all take its other cases; its one consumer, `NewServerR`, seals it with `snapHeld_intro`).
+  - Proofs: `snapDir_takeQ` drops `fileAtDur_fileAt`; `OpenSnapshotBackend` lends the name with `fileAtDurS_name` and
+    re-seals the durable file on the error branch; the snapshot directory's crash law (`step_file`) gives a kept file
+    settled (`fileHoldsMDurS_crash`, `fileHoldsMDur_crash`'s proof with a stronger post); docstrings citing the
+    nonexistent `fileHoldsMDur_crashC` corrected (`ApiCrash.lean`; on `b4r-r4/2026-12-05` also `InvCrashImage.lean`'s `bkImgRow` and `notes/etcd-crash-b4r.md`,
+    which are not on `lean`).
+- **Decision.** Applied under the approvals above; one non-author `axiom` review of the three axioms by name
+  (`DBFilePath`, `SaveDBFrom`, `bootstrap.wp_proofRestart`) before landing (coordinator-E 7439080696): **passed, all
+  three sound, no refutation, no bug in the verified Go** (#50 7439833775: a fresh read-only session at `b5e28c4f5d`,
+  the etcd pin `d60ae05955`; `DBFilePath`: `db.go:102-119`, `read_dir.go:44-69`, `fileutil.go:123-126`, it never
+  opens the file; `SaveDBFrom`: `CreateTemp` `db.go:42` gives `cut = none`, `Fsync` `db.go:50` sets `xs := some [size]`,
+  the `Link` `db.go:62` only after both; the pending arm true in all three crash cases, the boot removing only
+  `tmp*` names, `bootstrap.go:251-259`; `wp_proofRestart`: `snapHeld` in the pre only, the restart prefix
+  `bootstrap.go:243-282` removing no canonical `.snap.db`; reach: `*.snap.db` created and linked only at
+  `db.go:42,62` from `rafthttp/http.go:279`, renamed only by `OpenSnapshotBackend`, `backend.go:71`, removed only by
+  `ReleaseSnapDBs`; the docstring nit on `wp_osFsyncB` applied). Its aside, defragmentation's `db.tmp.*` in
+  `member/snap` under `snapDirOwn` (`storage/backend/backend.go:519,591`), is an open item (`notes/audit.md`,
+  `notes/rafthttp-plan.md`). Split off B4-R onto `lean` alone (`snapax/2026-12-05`, the trusted diff and its
+  re-proofs only, from `b4r-r4/2026-12-05`'s `140e5cd968`, `4d74d0630e`, `f63a748768`); the exact texts are this
+  entry's before/after and the axioms' docstrings. On `snapax/2026-12-05`: full VM build (`vmlake -j 40 build`) 73917 jobs, exit 0; `etc/tcb-report.py --check` matches the baseline (309
+  axioms, 0 `sorry`s, 62 opaques: no name changed); the 77 collections `--check` exit 0; tier ok (202 known); bounds ok
+  (379); gen-init, gen-link (every Link), api, issues and recursive-groups checks ok. Reach scan (fresh, all 10196 roots;
+  `nomention` of `nameAtFQ nameAtFQH snapHeld snapFileAt fileAtCrashF fileAtCrashFS fileAtDurS fileAtPend snapDirBody
+  fileHoldsMDurS fileHoldsMDurC snapRowB2`): the new and changed names reach exactly the review's list:
+  `DBFilePath.wp_proof` (`nameAtFQH`; no axiom mentions `nameAtFQ`); `SaveDBFrom.wp_proof`, `ReleaseSnapDBs.wp_proof`,
+  `bootstrap.wp_proofRestart`, `etcd_dist.Serve_dist.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof` (`snapFileAt`,
+  `snapDirBody`, `fileAtDurS`, `fileAtPend`, `fileAtCrashFS`, `fileHoldsMDurS`, through the snapshot directory's
+  invariant handle); `snapHeld` only `bootstrap.wp_proofRestart` (pre); `snapRowB2` only `Serve_dist`. No axiom
+  mentions `fileAtCrashF` any more (both arms settled). `fileHoldsMDurC` (definition unchanged, docstring only) the
+  27 axioms through `isBackend`'s crash mode, as on `lean` before.
+- **Addendum (2026-12-05, coordinator-E #50 7439731848): the pending arm settled too.** Defect: at a kept file
+  (`os.Link` gives `ErrExist`) `SaveDBFrom`'s sync step moved a pending file (`fileAtPend`, `fileHoldsMDur` only) to
+  the saved arm (`fileAtDurS`), asserting settled facts of a file it did not write. Change, `storage/backend/FileDur.lean`:
+  `fileAtPend path D`, before `onFs (fileAtCrashF path D pendNamed)`, after `onFs (fileAtCrashFS path D pendNamed)`
+  (so `snapFileAt`'s pending arm `⌜E.lookup i = none⌝ ∗ backend.fileAtPend (snap.snapDBPath sd i) D` holds
+  `fileHoldsMDurS`, text of `snapFileAt` unchanged). `SaveDBFrom` now claims `S` at its link (true of Go for the same
+  reasons as the saved arm, before the link) and the kept path's step keeps facts it has. Re-proved: `fileAtPend_fileAt`;
+  the snapshot directory's crash law (`fileOldF`'s pending arm at `fileAtCrashFS`, `step_index`'s pending case: new
+  `fileAtCrashFS_mono`). Nothing else broke (`snapDir_takeQ` takes only the saved arm; `ReleaseSnapDBs`, an axiom,
+  only removes). Part of the approved trusted diff, through `SaveDBFrom`'s unfolding; reviewed separately.
