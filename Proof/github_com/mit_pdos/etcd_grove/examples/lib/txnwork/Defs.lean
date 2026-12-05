@@ -109,6 +109,19 @@ def storeOwn (s : store) (g : GSt) : IProp GF := iprop(s.kvs' ↦*□ g.kvs ∗ 
 instance storeOwn_persistent (s : store) (g : GSt) : Persistent (storeOwn (GF := GF) s g) := by
   unfold storeOwn; infer_instance
 
+omit package_sem in
+/-- An entry's fields, read-only. -/
+theorem entry_fields_disc (l : Loc) (v : entry) :
+    (l ↦□ v : IProp GF) ⊢ l.[entry, go!"key"] ↦□ v.key' ∗ l.[entry, go!"r"] ↦□ v.r' := by
+  iintro #H
+  icases (AccessStrict.access_strict (A := l.[entry, go!"key"] ↦□ v.key')
+      (A' := l.[entry, go!"key"] ↦□ v.key') (P := l ↦□ v)) $$ H with ⟨H1, -⟩
+  icases (AccessStrict.access_strict (A := l.[entry, go!"r"] ↦□ v.r')
+      (A' := l.[entry, go!"r"] ↦□ v.r') (P := l ↦□ v)) $$ H with ⟨H2, -⟩
+  isplitl [H1]
+  · iexact H1
+  · iexact H2
+
 /-- A Go configuration holds `g`, read-only: its store, its pending inputs. -/
 def cfgOwn (c : mcfg) (g : GCfg) : IProp GF :=
   iprop(storeOwn c.st' g.st ∗ ∃ xs : List Input, c.pend' ↦*□ xs ∗ [∗list] x;m ∈ xs;g.pend, inOwn x m)
