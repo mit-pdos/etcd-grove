@@ -23,9 +23,11 @@ One entry per defect, newest first, in this format:
 - **Change (before → after).** Pure premise `req.unknownFields' = slice.nil ∧ (pbTxnRequest (GF := GF)).wireLen t <
   grpcMsgMax` → `… ∧ txnModelDepth t ≤ EtcdPb.pbRecursionLimit` (`txnModelDepth`, protobuf's nesting on `TxnModel`,
   `Proof/go_etcd_io/etcd/client/v3/TxnModelDepth.lean`, defs), in both specs. `retryKVClient.Txn.wp_proof` passes it
-  on; `txn.Commit` discharges it from `TxnModel.plain b.model` (`txnModelDepth_wire_plain_limit`: a plain
-  transaction is nested 3 levels), with `txn.Commit.specG` (defs, `KVMembers.lean`) taking `TxnModel.plain b.model`
-  beside `txnSizeOk`, as its two callers already have it.
+  on; `txn.Commit.spec`/`specM` discharge it from `TxnModel.plain b.model` (`txnModelDepth_wire_plain_limit`: a
+  plain transaction is nested 3 levels); `txn.Commit.specG` (defs, `KVMembers.lean`; nested transactions allowed)
+  takes the same depth premise beside `txnSizeOk`, and so does its one other user, `client_txn_on` (`ResultsOn.lean`,
+  a hypothesis next to `hsz`), whose callers (authwork's `WorkCallsLinked`, authlease's `run`) discharge it (plain,
+  or the concrete nested transaction's depth).
 - **Decision.** OK, coordinator-E, #81 7428629658.
 
 ## 2026-12-04: `pbcodec.CopyBytesOrNil.spec` does not say the copy of an empty slice is `nil`, so a decoded `RangeRequest`/`DeleteRangeRequest`/`Compare` cannot record its empty `RangeEnd` as `nil` (#37, pb37-h-decc; #81 7422887989 ask 3, IRR step 2a-ii)

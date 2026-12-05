@@ -26,6 +26,13 @@ theorem txnOpsDepth_plain {os : List TxnOp} (h : ∀ o ∈ os, TxnOp.plain o) : 
     have := h o ho
     cases o <;> simp_all [TxnOp.plain, txnOpDepth]
 
+/-- **A plain transaction is nested three levels.** -/
+theorem txnModelDepth_plain (t : TxnModel) (h : TxnModel.plain t) : txnModelDepth t ≤ 3 := by
+  have h1 := txnOpsDepth_plain h.1
+  have h2 := txnOpsDepth_plain h.2
+  unfold txnModelDepth
+  split <;> omega
+
 /-- **A plain transaction is nested three levels** on the wire (`txnWireOf`): the request, its
 comparisons, a `RequestOp` and its member. -/
 theorem txnModelDepth_wire_plain (t : TxnModel) (h : TxnModel.plain t) : txnModelDepth (txnWireOf t) ≤ 3 := by
