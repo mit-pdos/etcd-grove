@@ -17575,3 +17575,45 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `CrashImageKRFHolds.lean` (worker-b57933be's) breaks at its `.renamed j`/`.open1 j` cases (it refuted them as
   `False`) and at `srvBkRowT`'s/`srvRowsT`'s new parameter: theirs to redo via `srvBkRow_renamed`/`bkRenRow_crash` and
   `srvBkRow_open1`/`bkOpenRow_crash`.
+
+## 2026-12-05 — decision (4), a retired disjunct in the certificate: the path check done; the witness's text STOPPED for a design question (B4-R R4 point 3; decided in principle, etcd-grove-03 #50 7439281788; nothing applied)
+
+- **Spec (defs, proposed).** `srvICF` (`dist/crash/KBStep.lean`), so `kbIcLaw … (srvICF …)` (the certificate law B4-R takes
+  as an explicit hypothesis), and the payload `srvKBWF` (`CrashImageK.lean`), whose step law `srvKBWF_step` must still
+  hold at the new `IC`.
+- **The server's paths (pinned fork; the Go of the stale `.lake/go-src/etcd` checkout, whose `OpenSnapshotBackend` lacks
+  the pin's `syncDir` after the rename, read for the rest).**
+  - `storage.RecoverSnapshotBackend` (`server/storage/backend.go`, pin `:113`): `oldbe.Close()` **before**
+    `OpenSnapshotBackend`'s rename, so `db` still names the old file: this `Close`'s commit must keep the image (its
+    pre-commit hook writes the consistent index the old backend already stores: `ci.SetBackend(be)` at
+    `bootstrap.go:265`, `unsafeUpdateConsistentIndex` never decreases). Proof: `RecoverSnapshotBackend.lean:168`.
+  - `bootstrapBackend`'s deferred `be.Close()` on error (`bootstrap.go:262`): the old backend (`maybeDefragBackend`'s,
+    `ValidSnapshotEntries`' errors) or the new one (the `kvindex < snapshot index` error after a recovery); `db` names it
+    in both: image. Proof: `bootstrapBackend.lean:479,631,891`.
+  - `bootstrap`'s `backend.Close()` on `bootstrapCluster`/`Finalize` errors (`bootstrap.go:95,103` →
+    `bootstrappedBackend.Close`, `:181`): `db` names it: image. Proof: `bootstrappedBackend__Close.lean:42`.
+  - `EtcdServer.Cleanup` (`server.go:957`), under `bemu`: `applySnapshot` holds `bemu` from before the rename until
+    `s.be = newbe`, so `s.be` is what `db` names: image. Proof: `EtcdServer__Cleanup.lean:56`.
+  - `applySnapshot` (`server.go:1032-1158`): `OpenSnapshotBackend` (rename, then the pin's `syncDir`), `SetBackend(newbe)`,
+    `Restore`, `s.be = newbe`, then `oldbe.Close()` in a goroutine (`:1155`): `db` names the new inode and the rename is
+    durable: **the retired case**. Also every old-backend commit after `SetBackend(newbe)` writes the new index (the
+    shared hooks), so all of them are retired, not only `Close`'s. No error path closes `newbe` (its open's and
+    `Restore`'s errors panic), and none closes a backend before its rename but `RecoverSnapshotBackend`'s, above.
+  - So the condition holds on every path: the only commits that are not images come after a durable rename.
+- **The design question (stopped).** The retired disjunct must be refutable wherever `db` still names the backend:
+  `srvKBWF` has to admit retired data (the step at a retired `S` makes `S` the payload's second data), so
+  `srvKBWF_srvKBW` (the crash lemma's read, `CrashImageKRFHolds.lean:316`, worker-b57933be's) must refute it at every
+  crash reading the old file, e.g. from the `.open0`/`.stopped` rows' `bkNameHQ B.J B.i0 ½` (`nameCrash h0 J db
+  (durNamed i0)`). A witness "from the rename's log entry" (`nameCrash h J db (durNamed is)`, `is ≠ i0`, after the pin's
+  `syncDir`; or `osLogEnt x e ∗ osCommitLb (x+1)` with `e` writing `db := is`) is about another history `h`, and the file
+  extension has no law relating two `nameCrash` facts at different histories, nor a logged entry to a claim's history,
+  nor "an unlinked inode is never relinked". Candidates:
+  - (R1) a file-extension law (Perennial's extension, its own change): a committed entry writing `(J, b)` lies in every
+    later claim's history on `b`, plus "an inode a rename unlinked is never named again"; the witness the committed
+    rename entry.
+  - (R2) a witness minted at the rename's commit point by the lent `renStep` instance, exclusive with a half the backend
+    row holds while `db` names `i0` (a `dghostVar gR` of `Bool`, `gR` an outer, caller-chosen name like `γt`): not a
+    bare flag, since only the rename's commit can mint it, but not a file-extension fact either.
+  - (R3) keep the image everywhere and handle `applySnapshot`'s late commits otherwise (the old backend's commit
+    invariant at a frozen certificate once its file is unlinked).
+- **Nothing applied.**

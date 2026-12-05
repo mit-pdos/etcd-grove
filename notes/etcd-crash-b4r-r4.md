@@ -334,6 +334,23 @@ before B4-R goes to the land queue.**
    directory's crash law (`step_file` gives a kept file settled). Nothing else broke. **Not yet:** the success path
    still drops the durable form at `os.Rename` (whose spec takes `fileAtQ`); carrying `S`/`C` to `.renamed j` is
    step 4's lent rename. **Before landing:** one non-author `axiom` review of the three axioms by name.
+   **Session of 2026-12-05 (later), state at the end (branch head, see the ledger's three newest entries):**
+   - **Trusted-diff additions** (pending arm at `S`, `4d74d0630e`; `SaveDBFrom` docstring and the defrag note,
+     `f63a748768`): split off and landed by another session (coordinator-E #50 7439865782). Do not edit `snapFileAt`,
+     `SnapHeld.lean`, `DBFilePath`, `SaveDBFrom` here.
+   - **`.renamed j`/`.open1 j` DONE** (ledger "the `.recover` rows' last two phases"): `SrvRowsB` gains `is Ds γt1`;
+     `bkRenRow` in the `if` form with `∃ Dl Dn` (no `D` parameter); `srvBkRowT B KT KB` (new payload parameter, so
+     `srvRowsT id B KT KB o`); `srvBkRow_renamed` (→ `bkRenRow … ∗ £ 2`), `srvBkRow_open1` (→ `bkOpenRow` at `B.is B.Ds`);
+     `bkRenRow_crash` and `bkRowNext.law`'s renamed case re-proved. **Breaks `CrashImageKRFHolds.lean`**
+     (worker-b57933be's): its `False` refutations of the two phases and the new parameter.
+   - **`γb`: not added** (design question): `SrvRowsB` is fixed before the old backend's names exist. Proposed: the
+     `stopped → renamed j` step uses code's own `cmtInvKc γo` (`openOutM … bm`) with `Close`'s `recClosed γo` and the
+     row's `token B.γt` (`cmtKc_take`); the row needs no `cmtInvKc`.
+   - **Decision (4): path check done, the witness STOPPED** (ledger "decision (4) …"): every non-image commit comes after
+     a durable rename (the pin's `syncDir`), but no witness "from the rename's log entry" is refutable against the rows'
+     `nameCrash … (durNamed i0)` without a file-extension law (R1) or a ghost mint at the rename (R2). For 03.
+   - **Open for step 4:** `metaIdxOf B.Dn = c` (the caller's `View` at the old backend's data); `srvKBWF`'s timelessness
+     (`srvRowsT_timeless`'s new hypothesis, and `BMode.crash`'s `hKBt`); the settled snapshot file through `os.Rename`.
 4. Then step 4's crash instances: `renStep`'s lent instance (accessor opens `srvFilesLent`, adds the row's share,
    steps `stopped → renamed j`, mints with `nameCrash2_rename`), `recoverSnapshot`/`bootstrapBackend` passing `bm`/`Qr`/the
    fractions (`bootOkRK`'s tag), the certificate law as an explicit hypothesis (#50 7436498119).
