@@ -15,15 +15,13 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
   drafts (`srvKBW`, `bkOpenRow`, `srvKeepRF`).
 - **`snapDirPre`: not mirrored yet.** `snapdir-pin/2026-12-04` is not in this repository's refs (local or origin), so
   `srvCrashImageAtK`'s docstring records the binders to add on merge.
-- **Route R (§R3'), written, last build NOT VERIFIED:** `InvNew` (with `bkRecAt_crash`), `NewAlloc`, `OpenBackendPlain`, the four specs
-  built green; `newBackend.lean` failed at 485 (`iexists` on `bkRecAt` without unfolding it), fixed in the last commit, whose
-  build (fk-lean1 log `build-etcd-crash-b4r-2026-12-04.log`) was still running at the stop. Check it first. `recInv` with the forward link and the crashed side, `bkRecAt`,
-  `bkRecAt_crash` (`backend/InvNew.lean`); `newFileM … P W Pk md` whose crash update commits with `bkRecAt`;
-  `cmt_alloc_crash` without `|NC=>`; the four specs pass `P W Pk`; stale "axiom" docstrings fixed.
+- **Route R (§R3'), done, green** (65890fcb91, fk-lean1 targeted build, exit 0): `recInv` with the forward link and the
+  crashed side, `bkRecAt`, `bkRecAt_crash` (`backend/InvNew.lean`); `newFileM … P W Pk md` whose crash update commits with
+  `bkRecAt`; `cmt_alloc_crash` without `|NC=>`; the four specs pass `P W Pk`; stale "axiom" docstrings fixed.
 - **N1 check: atomicity holds** (§R3'); N1 not started (budget).
 - **R4 #50 draft: §R4 below** (ready for the coordinator to post).
 - **Not done:** full build, `tcb-report --check`, `tier-check --check` (the coordinator stopped them for budget).
-- **Next:** if route R is red, fix it (backend's `Link`, `storage.OpenBackend`); then the full build + checks; then N1
+- **Next:** the full build + checks (agent B4R-4); then N1
   (§R3'), R5's `bkOpenRow` over `bkRecAt`, and R4 after #50.
 
 ## 1. Crash points of a restart before `newRaftNode`, and the next start
