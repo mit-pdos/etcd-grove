@@ -5,6 +5,8 @@
 // Marshal, Unmarshal and Encoder.Encode give the same results.
 package jsonpkgtest
 
+import "encoding/json"
+
 // Attrs is embedded in Rec (its fields promoted), as membership's RaftAttributes in Member.
 type Attrs struct {
 	URLs    []string `json:"urls,omitempty"`
@@ -73,4 +75,10 @@ type Member struct {
 	ID MemberID `json:"id"`
 	RaftAttrs
 	MemberAttrs
+}
+
+// Raw holds a RawMessage, whose bytes nest as deep as they are written: the marshal dispatch's
+// nesting bound (notes/axiom-review/json-marshal-elems.md, CX1).
+type Raw struct {
+	R json.RawMessage `json:"r"`
 }

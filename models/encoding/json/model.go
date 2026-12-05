@@ -318,7 +318,8 @@ func jsonKind(c byte) string {
 }
 
 // marshalAny is Marshal: by v's own method if its dynamic type has one (JSONModelMarshalPtr first:
-// a *T has both, and only that one is nil-safe), else by the registered codec.
+// a *T has both, and only that one is nil-safe), else by the element dispatch (marshalElems: a
+// slice of *T), else by the registered codec.
 func marshalAny(v any) ([]byte, error) {
 	if m, ok := v.(modelMarshalerPtr); ok {
 		return m.JSONModelMarshalPtr(v)
@@ -326,7 +327,139 @@ func marshalAny(v any) ([]byte, error) {
 	if m, ok := v.(modelMarshaler); ok {
 		return m.JSONModelMarshal(v)
 	}
+	if ok, b, err := marshalElems(v); ok {
+		return b, err
+	}
 	return getCodec().Marshal(v)
+}
+
+// textMarshaler is encoding.TextMarshaler's method set (the model imports no encoding).
+type textMarshaler interface {
+	MarshalText() ([]byte, error)
+}
+
+// textAppender is encoding.TextAppender's method set, which encoding/json/v2 calls before
+// MarshalText (`v2/arshal_methods.go`:204).
+type textAppender interface {
+	AppendText(b []byte) ([]byte, error)
+}
+
+// maxNesting is encoding/json's limit on the nesting of arrays and objects (jsontext's maxNestingDepth):
+// a value nesting deeper is an error.
+const maxNesting = 10000
+
+// nesting returns the deepest nesting of arrays and objects in b, a valid JSON text (0 for a scalar).
+// A copy of models.lab/jsoncodec.Nesting (a standard-library package cannot import that package).
+func nesting(b []byte) uint64 {
+	depth := uint64(0)
+	max := uint64(0)
+	inStr := false
+	i := 0
+	for i < len(b) {
+		c := b[i]
+		if inStr {
+			if c == '\\' {
+				i++
+			} else if c == '"' {
+				inStr = false
+			}
+		} else if c == '"' {
+			inStr = true
+		} else if c == '[' || c == '{' {
+			depth++
+			if depth > max {
+				max = depth
+			}
+		} else if c == ']' || c == '}' {
+			depth--
+		}
+		i++
+	}
+	return max
+}
+
+// The element dispatch of Marshal (MODEL: not in Go's encoding/json, which encodes every type by
+// reflection: encoding/json/v2's arshalers, `v2/arshal_default.go`; mit-pdos/etcd-grove#85, M1,
+// coordinator-E's OK 7426660907). Marshal and Encoder.Encode of a v with no model method of its own
+// (above), no MarshalJSON and no MarshalText, whose dynamic type is a slice (any slice type, named or
+// not) of an unnamed *T where *T has the generated JSONModelMarshalPtr, encode as Go's reflection
+// does, through reflect's TypeOf, Kind, Elem, Zero, ValueOf, Interface, IsNil, Len and Index, and *T's
+// JSONModelMarshalPtr for each element: for that shape the generated method is the encoding of a
+// *T (nil included: `null`), and the rest is encoding/json/v2's slice arshaler under the v1 options
+// (makeSliceArshaler's marshal, `v2/arshal_default.go`:1477-1532, FormatNilSliceAsNull: v1's default),
+// transcribed:
+//   - a nil slice is `null`;
+//   - otherwise `[`, each element's encoding in order, separated by `,`, then `]` (an empty
+//     non-nil slice is `[]`): a nil element is `null`, written here without calling a method (Go's
+//     pointer arshaler, makePointerArshaler, `v2/arshal_default.go`:1744-1745; calling *T's method on a nil *U that has it by
+//     promotion through an embedded T would dereference nil: the test's []*Wrap{nil}), with no
+//     whitespace (v1's Marshal and Encoder are compact; each
+//     element's encoding is compact, as the generated method's is Marshal's);
+//   - an element's error ends the encoding: Marshal returns an error (only its nil-ness is
+//     observed, the model's claim) and no bytes;
+//   - an element whose encoding nests maxNesting deep or more is not modelled (stuck): inside the
+//     slice's `[` Go counts it one level deeper than the generated method, which counts from the top
+//     (Go's error at a total nesting above maxNesting; notes/axiom-review/json-marshal-elems.md, CX1).
+// A *T with JSONModelMarshalPtr only by promotion through an embedded field (a []*Wrap) is taken too,
+// and its non-nil elements are stuck (the generated method's type check, as for a *Wrap alone).
+// Every other shape goes on as before (a codec, or stuck); in particular a slice of T (not *T), a
+// slice of a named pointer type (which has no methods), and a slice type with MarshalJSON,
+// AppendText or MarshalText of its own (which Go calls first, makeMethodArshaler). Excluded from the
+// model's claim: a slice type with v2's MarshalJSONTo, which names encoding/json/jsontext's Encoder,
+// which no program of the model can import (the review's CX3).
+// Evidence: models/internal/jsonpkgtest/dispatch_marshal_elems_test.go, against the real
+// encoding/json (notes/json-model.md, "The marshal half").
+func marshalElems(v any) (bool, []byte, error) {
+	if v == nil {
+		return false, nil, nil
+	}
+	if _, ok := v.(Marshaler); ok {
+		return false, nil, nil
+	}
+	if _, ok := v.(textAppender); ok {
+		return false, nil, nil
+	}
+	if _, ok := v.(textMarshaler); ok {
+		return false, nil, nil
+	}
+	t := reflect.TypeOf(v)
+	if t.Kind() != reflect.Slice {
+		return false, nil, nil
+	}
+	et := t.Elem()
+	if et.Kind() != reflect.Pointer {
+		return false, nil, nil
+	}
+	if _, ok := reflect.Zero(et).Interface().(modelMarshalerPtr); !ok {
+		return false, nil, nil
+	}
+	rv := reflect.ValueOf(v)
+	if rv.IsNil() {
+		return true, []byte("null"), nil
+	}
+	b := []byte("[")
+	n := rv.Len()
+	for i := 0; i < n; i++ {
+		if i > 0 {
+			b = append(b, ',')
+		}
+		ev := rv.Index(i)
+		if ev.IsNil() {
+			b = append(b, "null"...)
+			continue
+		}
+		e := ev.Interface()
+		eb, err := e.(modelMarshalerPtr).JSONModelMarshalPtr(e)
+		if err != nil {
+			return true, nil, err
+		}
+		if nesting(eb) >= maxNesting {
+			stuck() // MODEL: not modelled (stuck): encoding/json model: a slice element nesting maxNesting deep (Go's depth error)
+		}
+		b = append(b, eb...)
+	}
+	b = append(b, ']')
+	return true, b, nil
 }
 
 func getCodec() *Codec {
