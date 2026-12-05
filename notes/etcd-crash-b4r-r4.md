@@ -91,3 +91,43 @@ def srvFilesLent {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt Ro
 - **What phase 1 shows.** The carrier does not mention the rows' contents. The first consumer's lens
   (`walRowAt`) asks only for `walDiskAtI a.dir iw d` and `d.H ≠ []`. So point 1's `walFilesK` changes neither
   `srvFilesLent` nor `wal.Exist.wp_filesLent`.
+
+## Point 3: stopped on three design questions (2026-12-05, after step 0 at `ff8cdee506`)
+
+Point 3 (`.recover`: the old backend in crash mode, the lent `OpenSnapshotBackend`/`RecoverSnapshotBackend`, `<j>.snap.db`
+in the slot) needs three decisions of etcd-grove-03 before any statement is written. What the code says:
+
+- `OpenSnapshotBackend`'s proof (`Proof/.../storage/OpenSnapshotBackend.lean:82-111`) renames with the path-level
+  `os.Rename.spec` (`fileAt src D ∗ bPath γ dst`, whole claims, no AU), then `syncDir` (`Spec/.../storage/syncDir.lean`):
+  a plain triple, `osLogLb n` in, `osCommitLb n` out. There is no atomic step at the sync.
+- The AU rename is `os.Rename.specFileSnc` (`Spec/os/RenameS.lean:90`): two claims `(j, N) ≠ (j', N')` (here `J`,
+  `.only [<j>.snap.db]` and `.only [db]`), the caller holding `q1`/`q2` across the call, the update the rest `r1`/`r2`
+  (`q + r = 1`, both positive), the outcome `renFileOut` given to the caller's `Q o`.
+- `newFileM` takes `onFs (nameAtF db is)`, the whole claim on `db`, before its AU (`InvNew.lean`, route R).
+- `wp_notCrashed_acc` (Perennial `GooseLang/NotCrashed.lean:142`) gives `notCrashed` before any non-value expression at
+  any mask, not only at an atomic one. A ghost step that opens `srvFilesLent` can therefore happen between two calls.
+
+**Q1. The sync has no atomic step.** Proposal: there is no `renamed j → settledS j` step of its own. The `renamed j` row
+(the joint old-or-new crash promise) stays true after the sync, and `newFileM`'s opening steps `renamed j → open1 j`
+directly, given the persistent `osCommitLb (x+1)` that `syncDir` returns. `settledS` stays in `BkPh`, unused by
+`.recover`'s chain (or a ghost step after `syncDir` through `wp_notCrashed_acc`, if 03 wants the slot at `settledS`).
+
+**Q2. The `renamed j` row cannot hold a fraction of the name claims.** The rename's update returns its `r1`/`r2` to the
+caller's `Q`, and `newFileM` then needs the whole `db` claim from code. So the claims are code-held (as
+`walFilesH`, and as the review's "name claims out of the backend rows"), and the row must state the crash outcome
+persistently, jointly for both names (R1.4 c4). `nameCrash` (`FileDur.lean:110`) is per name. Proposal: a persistent
+`nameCrash2 h J [db, <j>.snap.db] P n` (one `CrashLeaves` over both names, `P` the pair `(i0, is)` or `(is, none)`), built at
+the rename's commit from `renFileOut`'s log entry. This is the crash lemma's vocabulary (03's), so it is 03's call.
+
+**Q3. Layering of the two storage specs.** They cannot name `srvFilesLent`/`RowPh`. Proposal, generalized in place (no
+twin): the rename's resources become caller-supplied: inode-level binders (`R J h h' is i0`) and the `osAUnc` the
+caller builds (the plain instance, today's `applySnapshot`, commits unchanged and keeps the fractions). The sync is
+untouched (Q1). The new open is `OpenBackend.spec`'s `md` as a binder (crash mode for `bootstrap`, `.plain` for
+`applySnapshot`). Their post loses `renamedDur` only in the lent caller's reading: the caller gets `osCommitLb` and
+`renFileOut`. `applySnapshot`'s proof changes accordingly. Alternative: keep the path-level spec and give
+`bootstrap` the whole claims (no lent rename). Then a crash between the rename and the open finds the rows at `stopped`,
+which is false once the rename is logged. So this alternative is unsound for B4-R.
+
+Also for 03 (from the review, still open): the old backend's crash-mode open changes `bootstrapBackend`'s post mode tag
+(`bootNewPoolM … (some i0)`), which `bootOkR` (reached by `axiom bootstrap.wp_proofRestart`) cannot take. Proposal:
+a `bootOkRK` beside `bootOkR`, over `restartOkL` and the tag, used only by the crash contract.
