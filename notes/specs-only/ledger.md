@@ -17217,3 +17217,44 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Reach scan (steps 1-2)** (fresh, every root: 10189, on the VM after the full build at `53e2fb1116`, 73919 jobs, exit 0):
   no axiom mentions `bkNameFQ`, `bkOpenRow`, `bkRenNameF`, `bkRowNext.law`, `rsbRecPreM`, `OpenSnapshotBackend.spec`,
   `RecoverSnapshotBackend.spec`, `bkOpenRow_crash`, `bkRenRow_crash`.
+
+## 2026-12-05 — the `.recover` rows (`srvBkRowT`/`srvBkRowP` at `.stopped`, `.renamed j`, `.open1 j`) at the row's `½`: PROPOSED, not applied, STOPPED for a decision (B4-R R4 point 3, step 3; etcd-grove-03 #50 7438061588: A′, the share `½`)
+
+- **Spec (defs).** `InvCrashImage.lean` (`SrvRowsB`, `BkPh`, `srvBkRowT`, `srvBkRowP`, `srvRowsT_timeless`), `SrvFilesLent.lean`
+  (`srvKeepRF_lends`).
+- **Blocker found while designing (why stopped).** After the old backend's crash-mode `Close`, its durable file and its
+  payload stay in the commit invariant's stopped side: `cmtBodyK`'s `bStopped γ ∗ (recTok γ ∗ ∃ Dl Dn, dbFileDurC i0 Dn ∗
+  KB Dl Dn)` (`InvBackend.lean:2004`), inside `cmtInvKc`'s `inv cmtN (cmtBodyK … ∨ crashed ∗ token γt)`. Nothing takes them
+  out short of a crash: every disjunct holds the content, and the only other side needs `crashed`. The payload
+  (`srvKBWF`) holds the exclusive counters `monoNatAuthOwn γm 1 c`, `monoNatAuthOwn γf 1 f`. So
+  - `.renamed j` cannot hold `bkRenRow`'s settled old file `fileHoldsMDurC i0 D` and one payload `KB D Ds`;
+  - more seriously, `.open1 j` cannot exist at all: the snapshot backend's crash-mode open (`newFileM`'s update) makes a
+    record at `(is, Ds)` with a payload `KB`, and the counters it needs are locked in the old invariant.
+  Keeping the old record in the rows through `.renamed j` (crash through `bkRecAt_crash`) handles a crash, but not the
+  new open's payload.
+- **Proposal (a backend-package change; for etcd-grove-03).** A taken side for the crash-mode commit invariant, with a
+  take law: `cmtInvKc`'s body `cmtBodyK … ∨ (crashed ∗ token γt) ∨ (bStopped γ ∗ recTok γ ∗ token γt)`, and
+  `bkRecAt_take : bkRecAt i0 D KB IC gic γt P W Pk ∗ token γt ∗ <Close's crash-mode witness> ∗ notCrashed ={E}=∗
+  notCrashed ∗ ∃ Dl Dn, dbFileDurC i0 Dn ∗ KB Dl Dn` (`bkRecAt_crash` unchanged: with the token taken, a crash finds the
+  file in the rows). `Close`'s crash-mode post (`bClosedM γ (some i0) _ := onFs (boltIno γ i0)`) gives no witness that
+  its commit moved the content to the `recTok` side; the take needs one (e.g. `Close`'s post carrying a persistent
+  `bStoppedLb γ`, or `bClosedM … (some i0)` a fraction of a closed flag). The step `open0 → stopped j` (a ghost step after
+  `Close`, `wp_notCrashed_acc`) takes them.
+- **The rows, assuming the take (texts proposed).** `SrvRowsB` gains `is : Fs.Ino` (the snapshot file), `Ds : Data` (its
+  data), `γt1 : GName` (the new open's crashed-side token); `BkPh.stopped` becomes `stopped (j : w64)` (the snapshot name
+  needs `j` from `.stopped` on; rank 2, `idx = some j`). New: `bkNameHQ J i r` (`bkNameH` at `own r`), `snapNameHQ J j is r
+  := ∃ h, osNames J {snapDBName j} (own r) h ∗ nameCrash h J (snapDBName j) (durNamed is)`, `bkRenNameHQ J i0 is j r r'`
+  (`bkRenNameF` without `osSharedInv`, at `r r'`).
+  - `.open0`: T `⌜fs⌝ ∗ onFs (bkNameHQ J i0 ½) ∗ £ 1 ∗ £ 1 ∗ token γt`; P unchanged.
+  - `.stopped j`: T `⌜fs⌝ ∗ onFs (fileHoldsMDurC i0 Dn) ∗ onFs (bkNameHQ J i0 ½) ∗ onFs (fileHoldsMDurC is Ds) ∗
+    onFs (snapNameHQ J j is ½) ∗ KT ∗ £ 1 ∗ £ 1`; P `onFs (osSharedInv R) ∗ KP`, where the payload over both images is
+    the closed payload's `KT`/`KP` at `(Dn, Ds)` (the take gives `KB Dl Dn` with `Dl = Dn = B.Dn` only if the old backend
+    is not written between `.open0` and `Close`; else `Dn` becomes a binder).
+  - `.renamed j`: T as `.stopped j` with `onFs (bkRenNameHQ J i0 is j ½ ½)` for the two names (`bkRenRow`'s parts);
+    P the same.
+  - `.open1 j`: T `⌜fs⌝ ∗ onFs (bkNameHQ J is ½) ∗ £ 1 ∗ £ 1 ∗ token γt1`; P `onFs (osSharedInv R) ∗ ∃ IC gic P W Pk,
+    bkRecAt is Ds KB IC gic γt1 P W Pk` (`.open0`'s at `is`, `Ds`, `γt1`).
+- **Also open:** where the snapshot file's durable `fileHoldsMDurC is Ds` comes from at `open0 → stopped j` (code holds
+  `snapHeld`, i.e. `fileAt` with the plain `fileHoldsM`; the crash-mode open takes `fileHoldsMDurC` inside its update):
+  A′'s side or step 4.
+- **Nothing applied.**

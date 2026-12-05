@@ -219,12 +219,13 @@ before B4-R goes to the land queue.**
    return them at `∃ dq`, `bkRowNext.law`'s post `∃ N dq h`. If 03 picks (C), `bkRenNameF` changes again.
    Full VM build at `53e2fb1116` exit 0 (73919 jobs); fresh reach scan (10189 roots): no axiom mentions the changed
    definitions (ledger).
-3. **The `.recover` rows** (`srvBkRowT`/`srvBkRowP` at `.stopped`, `.renamed j`, `.open1 j`): after 03's answer to
-   step 1's question. `.open0`'s claim becomes a fraction `r` (`bkNameH` at `own r`; `r` fixed, e.g. `½`, or a
-   `SrvRowsB` field: code's `c2 = 1 - r` must be known for `fracRest`), `.stopped` the old file closed in crash mode
-   plus (per 03's answer) the `.snap.db` file and the claims' fractions with their durable promises, `.renamed j`
-   `bkRenRow`'s parts, `.open1 j` as `.open0` at `is`. Re-prove `srvKeepRF_lends`, `srvRowsT_timeless`. The crash-mode
-   `newFileM`'s update (N1) merges code's `q` (captured) with the row's `r`.
+3. **The `.recover` rows: STOPPED for 03 (2026-12-05; ledger "the `.recover` rows … PROPOSED").** 03 decided A′
+   (a separate session: `DBFilePath` at a fraction and the snapshot file's `c1 s1`; do not touch `snap/`,
+   `Snapshotter__DBFilePath`, the specs' `c1 s1`, the goose configuration) and the share `½` (#50 7438061588). Designing
+   the rows found a blocker: after the crash-mode `Close` the old file and the payload (with its exclusive counters)
+   stay in `cmtInvKc`'s stopped side, and nothing takes them out without `crashed`; so `.renamed j` cannot hold
+   `bkRenRow`'s parts and `.open1 j`'s new open has no payload. Proposed: a taken side and `bkRecAt_take` (backend
+   package), with a witness from `Close`'s crash-mode post; the rows' texts under it are in the ledger entry.
 4. Then step 4's crash instances: `renStep`'s lent instance (accessor opens `srvFilesLent`, adds the row's share,
    steps `stopped → renamed j`, mints with `nameCrash2_rename`), `recoverSnapshot`/`bootstrapBackend` passing `bm`/`Qr`/the
    fractions (`bootOkRK`'s tag), the certificate law as an explicit hypothesis (#50 7436498119).
