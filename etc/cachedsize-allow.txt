@@ -1153,3 +1153,17 @@ spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedPbFail.lean proto.
 spec Spec/google_golang_org/protobuf/proto/MarshalAppendCachedPbOwnedFail.lean proto.MarshalAppendCachedPbOwnedFail.spec 2
 spec Spec/google_golang_org/protobuf/proto/MarshalCachedPbFail.lean proto.MarshalCachedPbFail.spec 2
 spec Spec/google_golang_org/protobuf/proto/MarshalCachedPbOwnedFail.lean proto.MarshalCachedPbOwnedFail.spec 2
+# (#81 s8r/s8r2, F1's fix, W-b, 2026-12-05) the uncached size of a reply whose header is lent (specHdrLent/specLent),
+# and the sizeOk lemmas over them: each calls PbModelSize(#false), which reads no cache; its stores keep every
+# flag's claim (pbCacheSt_store_lent: a set flag's frozen cells agree with the lent fields, so the stored size
+# is the recorded one; an unset flag stays unset). No witness is given (no cached read can follow on its say-so).
+spec Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnSizeOk.lean sizeOk_of_modelSize 1
+spec Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnSizeOk.lean wp_Size_of_modelSize 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/CompactionResponse__PbModelSize.lean CompactionResponse.PbModelSize.specHdrLent 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelSize.lean DeleteRangeResponse.PbModelSize.specHdrLent 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseGrantResponse__PbModelSize.lean LeaseGrantResponse.PbModelSize.specHdrLent 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeResponse__PbModelSize.lean LeaseRevokeResponse.PbModelSize.specHdrLent 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutResponse__PbModelSize.lean PutResponse.PbModelSize.specHdrLent 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeResponse__PbModelSize.lean RangeResponse.PbModelSize.specHdrLent 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseHeader__PbModelSize.lean ResponseHeader.PbModelSize.specLent 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnResponse__PbModelSize.lean TxnResponse.PbModelSize.specHdrLent 1
