@@ -8,7 +8,7 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
-## 2026-12-05: `NewAlarmStore.spec` does not say the schema backend's pointer is not nil, which `restore`'s `ForceCommit` loads (alarm-noax; pending coordinator-E)
+## 2026-12-05: `NewAlarmStore.spec` does not say the schema backend's pointer is not nil, which `restore`'s `ForceCommit` loads (alarm-noax; decided)
 
 - **Spec.** `v3alarm.NewAlarmStore.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3alarm/NewAlarmStore.lean`). No
   SpecPlan counterpart.
@@ -20,7 +20,7 @@ One entry per defect, newest first, in this format:
   gives it (`⌜l ≠ null⌝`), which `restoreAlarms`' proof dropped.
 - **Change (before → after).** Pre `… ⌜ab = interface.mkOk (*alarmBackend) #abl⌝ ∗ …` → `… ⌜ab = …⌝ ∗ ⌜abl ≠ null⌝ ∗ …`
   (a stronger precondition; its one caller, `restoreAlarms`' proof, passes `NewAlarmBackend`'s fact).
-- **Decision.** Pending coordinator-E.
+- **Decision.** Accepted (coordinator-E, #50 7431081479).
 ## 2026-12-05: `alarmApplyOk` quantifies over every backend `d`, but the store's writes need the alarm bucket in `d`'s table (`d.P.has mvcc.alarmBI`) (alarm-noax; decided)
 
 - **Spec.** `alarmApplyOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapRO.lean`), the apply contract in the post of
