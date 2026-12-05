@@ -257,10 +257,11 @@ variable [MemStorReg GF]
 /-- **`bootBackendRowsR` with the raft-term mirror at `t`** (`bootstrapBackend` leaves it at `0`; the restart's
 `bootstrapWALFromSnapshot` sets it to the hard state's term, `rtMax 0 t = t`). -/
 def bootBackendRowsRAt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
-    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) : IProp GF :=
+    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) (Lk : TLink GF := TLink.triv) :
+    IProp GF :=
   iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
     "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
-    "#Hcons" ∷ inv applyN (consInv γA) ∗
+    "#Hcons" ∷ inv applyN (consInv γA TRow.triv Lk) ∗
     "#Hbh" ∷ (∃ lgh : Loc, storage.isBackendHooks bk.beHooks'
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩
       lgh) ∗

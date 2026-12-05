@@ -260,8 +260,8 @@ theorem pureMeta_viewOpen (m0 : MetaCI) (E : CoPset) :
 variable {Rw : TRow GF}
 
 /-- **The apply thread's half at a window state lends the boot view from the pure view of `γ.m0`.** -/
-theorem bootLend (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) :
-    inv applyN (consInv γ Rw) ⊢
+theorem bootLend (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢
       metaLend (⊤ \ ↑applyN) (pureMeta γ.m0) (bootView γ) (applyThread γ s) := by
   iintro #Hinv
   iunfold metaLend
@@ -273,7 +273,7 @@ theorem bootLend (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) :
   imod HΨ with HΨ
   imodintro
   subst hm
-  iapply read_boot_au γ s hs (fun m => iprop(applyThread γ s ∗ Ψ m)) $$ Hinv Hst
+  iapply read_boot_au (Lk := Lk) γ s hs (fun m => iprop(applyThread γ s ∗ Ψ m)) $$ Hinv Hst
   iintro Hst
   try dsimp only
   iframe Hst HΨ
@@ -296,14 +296,14 @@ supply `catchUpWithBackend.spec`'s, `bootstrapWALFromSnapshot.spec`'s and the pr
 `RecoverSnapshotBackend.spec`'s premise) for the reader slot with the apply thread's half (given back by
 every `RUnlock`, at `s`); the unlocked reads, for the batch lock's token and a slot with it. -/
 theorem bootMetaAt_gate {Rw : TRow GF} (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams)
-    (bl : Loc) (b : GoInterface) (s : ApplyState) (hs : bootWinSt γ s) :
-    inv applyN (consInv γ Rw) ⊢ bootMetaAt γ γB P bl b -∗
+    (bl : Loc) (b : GoInterface) (s : ApplyState) (hs : bootWinSt γ s) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ bootMetaAt γ γB P bl b -∗
       isMetaBackend b (⊤ \ ↑applyN) (pureMeta γ.m0) iprop(metaSlot γB P bl ∗ applyThread γ s)
         iprop(iprop(token γ.pend ∗ metaSlot γB P bl) ∗ applyThread γ s) := by
   iintro #Hinv Hm
   iunfold bootMetaAt at Hm
   icases Hm with ⟨-, #Hmb⟩
-  ihave #HL := bootLend γ s hs $$ Hinv
+  ihave #HL := bootLend (Lk := Lk) γ s hs $$ Hinv
   iapply isMetaBackend_gate $$ HL Hmb
 
 end gate

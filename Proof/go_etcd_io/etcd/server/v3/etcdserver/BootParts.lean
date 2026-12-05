@@ -443,10 +443,10 @@ def bootBackendData (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data) : Pr
 /-- **The backend constructor's post at the server's resources**, `bootOk`'s `Hnew` (`backend.New`'s
 `newPostK` at the apply protocol `γA`'s batch lock, the store's late registration, and `bootLeft N`),
 over the data `D`. -/
-def bootBackendNew (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data) :
-    IProp GF :=
+def bootBackendNew (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
   backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P)) (bootLeft N) d.be D
+    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D
 
 /-- **The rows of `bootOk` that `bootstrapBackend` makes, but `Hnew`** (`bootstrap.go:259-309`):
 `Hci HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HγB HmetaSnap Hbe HhkAt Hlate Hpath Hbfile`, verbatim (keepfix (c): at
@@ -454,10 +454,10 @@ the cluster `cl`, the raft-term mirror `Hrt`; bootstrap restart S4-A, 2026-12-02
 `srvCIP cl γA.reg γA.dn`, until then `srvCITriple0 cl`, and the boot ended, `HbtEnd`). -/
 def bootBackendRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
     (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster)
-    (Rw : TRow GF := TRow.triv) : IProp GF :=
+    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv) : IProp GF :=
   iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
     "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
-    "#Hcons" ∷ inv applyN (consInv γA Rw) ∗
+    "#Hcons" ∷ inv applyN (consInv γA Rw Lk) ∗
     "#Hbh" ∷ (∃ lgh : Loc, storage.isBackendHooks bk.beHooks'
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩
       lgh) ∗
