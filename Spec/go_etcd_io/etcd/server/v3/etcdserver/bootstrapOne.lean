@@ -51,7 +51,8 @@ variable [MemStorReg GF]
 initial cluster's map is the one entry `cfg.Name` (some slice), whose URLs are one URL; otherwise
 `bootstrap.spec`'s premises, precondition and post, unchanged. -/
 abbrev bootstrap.specOne : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat),
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   -- the restriction: one member, one peer URL
   (∃ sl : GoSlice, U.initMap = GMap.insert cfg.Name' sl ∅) → (U.initURLs cfg.Name').length = 1 →
   cfg.UnsafeNoFsync' = false → bootGo.idRaftOk cfg U → bootGo.urlsNe U →
@@ -70,12 +71,16 @@ abbrev bootstrap.specOne : Prop :=
       -- (keepfix (c), 2026-11-28) a committed entry of the cluster has a non-zero term (`srvTermPos`, from
       -- raft's `isCommittedLogLb_term_pos` at the caller's `isCluster`): what the backend hooks `bootstrap`
       -- builds need to keep the batch lock's resource `metaTMR γ.cl` across a save
-      srvTermPos γ.cl }}
+      srvTermPos γ.cl ∗
+      -- (d6 §13.10, 2026-12-05) the caller's link (its boot part) and row (at every backend's names):
+      -- `bootstrap` puts the link into the apply protocol's invariant and the row into the boot backend's
+      -- batch-lock resource
+      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
     (App (Val (@! bootstrap)) (Val #cfg))
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-          (bootGo.dir U cfg.InitialClusterToken') b }}
+          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (Ir := Ir) }}
 
 end spec
 

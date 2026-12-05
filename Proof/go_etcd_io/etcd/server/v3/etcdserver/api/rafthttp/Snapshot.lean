@@ -78,11 +78,12 @@ the merged message's reader (in `Φ`). -/
 def snapPhi (bs : List w8) (Φ : List w8 → Prop) (x : List w8) : Prop :=
   ∃ t, x = msgFrame bs ++ t ∧ Φ t
 
-/-- **A reader whose `Close` returns** (persistent): from any goroutine, any number of times. -/
+/-- **A reader whose `Close` returns** (persistent): from any goroutine, any number of times, `nil` or
+an `*errors.errorString` (`snap.closeErr`, F2b-1, 2026-12-05: the merged message's exact-size reader's). -/
 def rdCloseOk (ri : GoInterfaceOk) : IProp GF :=
   iprop(□ {{ (True : IProp GF) }}
       (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
-    {{ (err : GoInterface), RET #err; True }})
+    {{ (err : GoInterface), RET #err; snap.closeErr err }})
 
 instance rdCloseOk_persistent (ri : GoInterfaceOk) : Persistent (rdCloseOk (GF := GF) ri) := by
   unfold rdCloseOk; infer_instance

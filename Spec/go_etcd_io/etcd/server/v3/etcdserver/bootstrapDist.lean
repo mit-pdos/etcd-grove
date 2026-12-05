@@ -61,7 +61,8 @@ initial-cluster entry, at most `etcd_dist.typed.maxMembers` entries, this member
 round-tripper contract `bootRTOk` for the other members' peer URLs, and (B4, interim) a first start's leftovers
 `wal.bootResLeftD` in place of `wal.bootRes`; otherwise `bootstrap.spec`'s premises, precondition and post. -/
 abbrev bootstrap.specDist [π : Net.NetProtoGS] : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat),
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   -- the restriction: `etcd_safe`'s shape
   (∀ k, (U.initMap.lookup k).isSome → (U.initURLs k).length = 1) → GMap.size U.initMap ≤ etcd_dist.typed.maxMembers →
   U.peer = U.initURLs cfg.Name' → U.client.length = 1 →
@@ -86,12 +87,16 @@ abbrev bootstrap.specDist [π : Net.NetProtoGS] : Prop :=
       -- (keepfix (c), 2026-11-28) a committed entry of the cluster has a non-zero term (`srvTermPos`, from
       -- raft's `isCommittedLogLb_term_pos` at the caller's `isCluster`): what the backend hooks `bootstrap`
       -- builds need to keep the batch lock's resource `metaTMR γ.cl` across a save
-      srvTermPos γ.cl }}
+      srvTermPos γ.cl ∗
+      -- (d6 §13.10, 2026-12-05) the caller's link (its boot part) and row (at every backend's names):
+      -- `bootstrap` puts the link into the apply protocol's invariant and the row into the boot backend's
+      -- batch-lock resource
+      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
     (App (Val (@! bootstrap)) (Val #cfg))
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-          (bootGo.dir U cfg.InitialClusterToken') b }}
+          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (Ir := Ir) }}
 
 end spec
 

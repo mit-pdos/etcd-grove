@@ -97,8 +97,8 @@ theorem bootstrap.wp_proof
   have hStor := bootstrapStorage.spec_fresh hStor
   have hFin := bootstrappedCluster.Finalize.spec_fresh hFin
   have hRaft := bootstrapRaft.spec_fresh hRaft
-  intro _ _ cfg U γ N Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
-  wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp⟩
+  intro _ _ cfg U γ N Lk Ir Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
+  wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp, HLB, HIr⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
   wp_auto
   ipersist cfg
@@ -223,9 +223,9 @@ theorem bootstrap.wp_proof
   wp_apply (hExist cfg) $$ [Hwa] as Hwp
   · iframe #; iunfold bootFs.walPart; iframe Hwa; ipureintro; exact Hwd
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (bootstrapBackend.spec_fresh hBack cfg N γ.cl Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hff] as %bkl %berr
-    ⟨%Hberr, %bk, %γA, %cil, %d, %D, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩
-  · iframe Hfg Hvoff Hff Htp; iframe #
+  wp_apply (bootstrapBackend.spec_fresh hBack cfg N γ.cl Lk Ir Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hff HLB HIr]
+    as %bkl %berr ⟨%Hberr, %bk, %γA, %cil, %d, %D, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩
+  · iframe Hfg Hvoff Hff Htp HLB HIr; iframe #
   subst Hberr
   wp_auto
   iunfold bootBackendRows at Hrows
@@ -248,7 +248,7 @@ theorem bootstrap.wp_proof
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
-    wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P))
+    wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
       d.be) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
     iapply HΦ; ileft; ipureintro; exact Hne
@@ -269,7 +269,7 @@ theorem bootstrap.wp_proof
   ihave Hbk : (sto.backend' ↦ bk : IProp GF) $$ [Hbk]
   · rw [hstob]; iexact Hbk
   wp_apply (hFin cfg U c sl bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) N D (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
+      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
       (DFrac.own 1) Hbc.2.2 HiOk Hbc.1 hhw Hbe.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1
       Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2)
     $$ [Hc Hs Hbk Hbw Hnew Hwbt Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc]
@@ -292,7 +292,7 @@ theorem bootstrap.wp_proof
     ihave Hbk : (bkl ↦ bk : IProp GF) $$ [Hbk]
     · rw [← hstob]; iexact Hbk
     ipersist Hbk
-    wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P))
+    wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
       d.be) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
     iapply HΦ; ileft; ipureintro; exact Hne
@@ -319,7 +319,7 @@ theorem bootstrap.wp_proof
   ihave Hwal : wal.bootOk cfg (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') bw.w' $$ [Hwal]
   · rw [← Hbc.1]; iexact Hwal
   iapply (bootOk_of_parts cfg U γ N _ _ sto bk bw bc bv γA cil d D Hvs hlog Hmem Hbc.2.2 Hbc.1
-    Hbc.2.1 Hbk0.2)
+    Hbc.2.1 Hbk0.2 (Lk := Lk) (Ir := Ir))
   isplitl [«$r0»]
   · iexact «$r0»
   isplitl [Hs]

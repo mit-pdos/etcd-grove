@@ -78,6 +78,7 @@ public import GeneratedProof.net.http
 public import Proof.net.http.Base
 public import Proof.errors.NewVar
 public import Proof.bytes.Reader
+public import Proof.errors.ErrStr
 public import Perennial.Proof.io.Reader
 public import GeneratedProof.net.url
 public import Perennial.Code.io
@@ -812,73 +813,8 @@ def reqCtxBg (r : Loc) : IProp GF :=
 instance reqCtxBg_persistent (r : Loc) : Persistent (reqCtxBg (GF := GF) r) := by
   unfold reqCtxBg; infer_instance
 
-/-- **An error `ei` is of a well-formed error tree** (persistent; Perennial's `errors.errorIsTree`):
-for a pointer target, it is in a tree `S` whose `Is` and `Unwrap` methods return, and whose errors
-of the target's type hold pointers (`errors.TreeTyped`, Go's typing): what `errors.Is(err, target)`
-needs (`errors.Is.spec`). (2026-10-23, rafthttp stage 5c: the stream reader's `run` asks
-`errors.Is` of the errors `dial` and `decodeLoop` return.) -/
-def errTreeOk (ei : GoInterfaceOk) : IProp GF :=
-  iprop(□ ∀ target : GoInterface,
-    ⌜∀ tii, target = GoInterface.ok tii → _root_.Perennial.errors.IsPointerError tii⌝ -∗
-    ∃ (S : GoInterface → Prop) (M : GoInterfaceOk → Prop),
-      ⌜S (GoInterface.ok ei) ∧ _root_.Perennial.errors.TreeTyped S target⌝ ∗
-      _root_.Perennial.errors.errorIsTree S M target)
-
-instance errTreeOk_persistent (ei : GoInterfaceOk) : Persistent (errTreeOk (GF := GF) ei) := by
-  unfold errTreeOk; infer_instance
-
-/-- **An error whose `Error()` returns** (persistent; `nil`, or a value whose `Error` method
-returns some string, of a well-formed error tree, `errTreeOk`, and which has no `Format` method):
-what net/http's errors are (rafthttp logs them, `err.Error()`, and asks `errors.Is` of them; the
-tree since 2026-10-23, stage 5c). No `Format` (premise-fixes-4, 2026-11-10): `fmt` prints such an
-error with its `Error` (`fmt.argOk`); none of the errors net/http and rafthttp return has one
-(`examples/premisefix/fmtarg`). Its `Error` is `Error() string` (fmt soundness 2, 2026-11-18: what
-`fmt.argOk` asks since; true of every non-nil Go `error` value's dynamic type). -/
-def errStrOk (e : GoInterface) : IProp GF :=
-  iprop(⌜e = GoInterface.nil⌝ ∨ ∃ ei : GoInterfaceOk, ⌜e = GoInterface.ok ei⌝ ∗
-    □ (∀ Φ : val → IProp GF, ▷ (∀ s : GoString, Φ #s) -∗
-      WP (App (Val #(methods ei.ty go!"Error" ei.v)) (Val #())) {{ Φ }}) ∗ errTreeOk ei ∗
-    ⌜methodSet ei.ty !! go!"Format" = none ∧
-      methodSet ei.ty !! go!"Error" = some (go.signature.Signature [] false [go.string])⌝)
-
-instance errStrOk_persistent (e : GoInterface) : Persistent (errStrOk (GF := GF) e) := by
-  unfold errStrOk; infer_instance
-
-/-- An `errors.New` error's `Error()` returns (`errorsNewVar`'s method fact), and it is a leaf of
-an error tree (`ErrorStringLeaf`). (prove-http3, 2026-11-21: moved from rafthttp's `Codec.lean`.) -/
-theorem errorString_errStrOk [_root_.Perennial.errors.Assumptions] (x : Loc) (msg : GoString) :
-    ⊢ (□ ∀ Φ : val → IProp GF, ▷ Φ #msg -∗
-        WP (App (Val #(methods (go.GoType.PointerType _root_.Perennial.errors.errorString.ty)
-          go!"Error" #x)) (Val #())) {{ Φ }}) -∗
-      errStrOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) := by
-  iintro #HM
-  unfold errStrOk
-  iright
-  iexists ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩
-  isplitr
-  · ipureintro; rfl
-  isplitr
-  · iintro !> %Φ HΦ
-    iapply HM
-    inext
-    iapply HΦ
-  have hl := errorString_leaf x
-  isplitl
-  rotate_left
-  · ipureintro; exact ⟨ErrorStringLeaf.noFormat, EtcdGrove.errorString_errorSig⟩
-  unfold errTreeOk
-  iintro !> %target %Ht
-  iexists (· = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x),
-    (fun _ => False)
-  isplitr
-  · ipureintro
-    exact ⟨rfl, _root_.Perennial.errors.treeTyped_pointer _ _ hl.1⟩
-  iapply _root_.Perennial.errors.errorIsTree_leaf _ _ _ hl.2.1 hl.2.2
-
-/-- `nil` is an error whose `Error()` returns (vacuously). -/
-theorem errStrOk_nil : ⊢ errStrOk (GF := GF) GoInterface.nil := by
-  unfold errStrOk
-  ileft; ipureintro; rfl
+-- `errTreeOk`, `errStrOk`, `errorString_errStrOk`, `errStrOk_nil`: in `Proof/errors/ErrStr.lean` (F2b-2 (a),
+-- 2026-12-05: moved, unchanged, so the error sources below `net/http` can state them).
 
 /-- **The `*bytes.Buffer` at `l` holds the unread bytes `bs`, for reading** (exclusive): its slice
 `buf` holds `all`, its read offset `off` is within it, and `bs = all[off:]`. It does not own `buf`'s
@@ -912,9 +848,11 @@ connection (`streamHas`, `bodyStream_streamReaderOk`), and of a reader wrapping 
 1, S3, 2026-11-08) The bytes of `p` past `n` are unspecified: Go's `io.Reader` lets a `Read` use all
 of `p` as scratch space during the call (`io/io.go:59`), and the snapshot body's exact-size reader
 reads into `p` and then returns `0, ErrExpectEOF`, which `MultiReader` passes on; until then the
-tail was claimed unchanged (`notes/axiom-review/snap-stream.md`, Scratch). -/
+tail was claimed unchanged (`notes/axiom-review/snap-stream.md`, Scratch). (F2b-2's chain,
+2026-12-05) Its error is `nil`, `io.EOF` (`e`) or an `E`-error (`E` defaults to `True`; a streamed
+request body's is `errStrOk`, `streamHas`). -/
 def streamReaderOk (rd : GoInterface) (Src : List w8 → IProp GF) (Pre Φ : List w8 → Prop)
-    (e : GoInterface) : IProp GF :=
+    (e : GoInterface) (E : GoInterface → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ ri : GoInterfaceOk, ⌜rd = GoInterface.ok ri⌝ ∗
     □ (∀ (r : List w8) (p : GoSlice) (xs : List w8),
       {{ Src r ∗ p ↦* xs ∗ ioEOF e }}
@@ -922,17 +860,19 @@ def streamReaderOk (rd : GoInterface) (Src : List w8 → IProp GF) (Pre Φ : Lis
       {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
           ∃ ys zs : List w8, ⌜ys.length = sint.nat n ∧ zs.length = xs.length - ys.length ∧
             Pre (r ++ ys) ∧ (err = e → Φ (r ++ ys))⌝ ∗
-          p ↦* (ys ++ zs) ∗ Src (r ++ ys) }}))
+          p ↦* (ys ++ zs) ∗ Src (r ++ ys) ∗ (⌜err = GoInterface.nil ∨ err = e⌝ ∨ E err) }}))
 
 instance streamReaderOk_persistent (rd : GoInterface) (Src : List w8 → IProp GF)
-    (Pre Φ : List w8 → Prop) (e : GoInterface) : Persistent (streamReaderOk rd Src Pre Φ e) := by
+    (Pre Φ : List w8 → Prop) (e : GoInterface) (E : GoInterface → IProp GF) :
+    Persistent (streamReaderOk rd Src Pre Φ e E) := by
   unfold streamReaderOk; infer_instance
 
 /-- **The right to read the stream of `rd`, in `Pre` and `Φ`** (exclusive, D42): a reader keeping
 the contract, at its start. (ttlhttp F2, 2026-12-05) Its reads only: a streamed body is `streamHas`,
-which adds its `Close`. -/
-def streamReads (rd : GoInterface) (Pre Φ : List w8 → Prop) : IProp GF :=
-  iprop(∃ (Src : List w8 → IProp GF) (e : GoInterface), ioEOF e ∗ streamReaderOk rd Src Pre Φ e ∗
+which adds its `Close`. (F2b-2's chain, 2026-12-05) Its errors other than `io.EOF` are `E`-errors. -/
+def streamReads (rd : GoInterface) (Pre Φ : List w8 → Prop)
+    (E : GoInterface → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(∃ (Src : List w8 → IProp GF) (e : GoInterface), ioEOF e ∗ streamReaderOk rd Src Pre Φ e E ∗
     Src [] ∗ ⌜prefixClosed Pre⌝)
 
 /-- **A stream reader's `Close`, if it has one, returns** (persistent; ttlhttp F2, 2026-12-05,
@@ -941,12 +881,12 @@ type is in `io.ReadCloser`'s type set, its `Close` returns, from any goroutine, 
 with no resource (concurrently with a `Read` included). Go's `NewRequest` keeps such a body as it is
 (else it wraps it in `io.NopCloser`), and the transport closes it after writing it, on its own
 `writeLoop` goroutine (go1.27.3 `transfer.go:392-394`), or on an error path (`req.closeBody()`), maybe
-after `RoundTrip` returned; `Client.Do` itself on a `301`-`303` hop. Nothing is said of its error. -/
+after `RoundTrip` returned; `Client.Do` itself on a `301`-`303` hop. Its error is an `errStrOk` one (F2b-1, 2026-12-05): on HTTP/1.1 a `Close` error fails the exchange, wrapped (`*fmt.wrapError`), and `roundTripperOk` claims `errStrOk` of `RoundTrip`'s error (`notes/axiom-review/http-stream-close.md`, F2b). -/
 def streamCloseOk (rd : GoInterface) : IProp GF :=
   iprop(□ ∀ ri : GoInterfaceOk,
     ⌜rd = GoInterface.ok ri ∧ go.typeSetContains ri.ty _root_.Perennial.io.ReadCloser.ty = true⌝ -∗
     {{ (True : IProp GF) }} (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
-      {{ (err : GoInterface), RET #err; True }})
+      {{ (err : GoInterface), RET #err; errStrOk err }})
 
 instance streamCloseOk_persistent (rd : GoInterface) : Persistent (streamCloseOk (GF := GF) rd) := by
   unfold streamCloseOk; infer_instance
@@ -957,9 +897,12 @@ instance streamCloseOk_persistent (rd : GoInterface) : Persistent (streamCloseOk
 the body with `io.CopyBuffer` (go1.27.3 `transfer.go`, `writeBody`, after unwrapping `NopCloser`), which
 calls the source's `WriteTo` in place of `Read` when it has one, and `streamReads` says nothing of a
 `WriteTo` (one that panics, or writes bytes outside `Pre`, met `streamHas` until then). What
-`NewRequest` takes as a streamed body. -/
+`NewRequest` takes as a streamed body. (F2b-2's chain, 2026-12-05, `notes/audit.md` F2b) Its `Read`
+errors other than `io.EOF` are `errStrOk`: Go's `RoundTrip` returns such an error itself (HTTP/1.1
+and HTTP/2), and `roundTripperOk` claims `errStrOk` of its error
+(`notes/axiom-review/http-stream-close.md`, `stream-read-errstr.md`). -/
 def streamHas (rd : GoInterface) (Pre Φ : List w8 → Prop) : IProp GF :=
-  iprop(streamReads rd Pre Φ ∗ streamCloseOk rd ∗
+  iprop(streamReads rd Pre Φ errStrOk ∗ streamCloseOk rd ∗
     ⌜∀ ri : GoInterfaceOk, rd = GoInterface.ok ri → methodSet ri.ty !! go!"WriteTo" = none⌝)
 
 /-- **A request body as its client gives it** (D42): fixed bytes, or a stream in `Pre` and `Φ`. -/
@@ -2128,8 +2071,10 @@ theorem bodyStream_streamReaderOk (hR : bodyStreamRead_spec (GF := GF)) (rd : Go
     iapply HΨ
     iexists ys, xs.drop ys.length
     iframe
-    ipureintro
-    exact ⟨by rw [show sint.nat n = (sint.Z n).toNat from rfl, Hy.1]; simp, List.length_drop .., Hy.2⟩
+    isplitr
+    · ipureintro
+      exact ⟨by rw [show sint.nat n = (sint.Z n).toNat from rfl, Hy.1]; simp, List.length_drop .., Hy.2⟩
+    iright; itrivial
 
 end defs
 

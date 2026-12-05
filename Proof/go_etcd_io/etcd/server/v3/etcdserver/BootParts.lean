@@ -453,10 +453,10 @@ def bootBackendData (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data) : Pr
 /-- **The backend constructor's post at the server's resources**, `bootOk`'s `Hnew` (`backend.New`'s
 `newPostK` at the apply protocol `γA`'s batch lock, the store's late registration, and `bootLeft N`),
 over the data `D`. -/
-def bootBackendNew (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data) :
-    IProp GF :=
+def bootBackendNew (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
   backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P)) (bootLeft N) d.be D
+    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D
 
 /-- **The rows of `bootOk` that `bootstrapBackend` makes, but `Hnew`** (`bootstrap.go:259-309`):
 `Hci HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HγB HmetaSnap Hbe HhkAt Hlate Hpath Hbfile`, verbatim (keepfix (c): at
@@ -464,10 +464,10 @@ the cluster `cl`, the raft-term mirror `Hrt`; bootstrap restart S4-A, 2026-12-02
 `srvCIP cl γA.reg γA.dn`, until then `srvCITriple0 cl`, and the boot ended, `HbtEnd`). -/
 def bootBackendRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
     (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster)
-    (Rw : TRow GF := TRow.triv) : IProp GF :=
+    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv) : IProp GF :=
   iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
     "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
-    "#Hcons" ∷ inv applyN (consInv γA Rw) ∗
+    "#Hcons" ∷ inv applyN (consInv γA Rw Lk) ∗
     "#Hbh" ∷ (∃ lgh : Loc, storage.isBackendHooks bk.beHooks'
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩
       lgh) ∗
@@ -484,8 +484,8 @@ def bootBackendRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : 
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (W : IProp GF) (b : Loc),
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P)) b -∗ metaSlot γB P b -∗
+        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗ metaSlot γB P b -∗
           applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
     "%Hbe" ∷ ⌜bk.be' = interface.mkOk
@@ -619,7 +619,8 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
     (hlog : srvBootLogOk (bootGo.ps U cfg.InitialClusterToken') γ.boot)
     (hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken')
     (hok : bootGo.membersOk cfg U) (hid : bc.nodeID' = bootGo.id cfg U)
-    (hrm : bc.remotes' = slice.nil) (hD : bootBackendData γA d D) :
+    (hrm : bc.remotes' = slice.nil) (hD : bootBackendData γA d D) (Lk : TLink GF := TLink.triv)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) :
     (b ↦ bs : IProp GF) ∗ bs.storage' ↦ sto ∗ sto.backend' ↦ bk ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗
       bs.raft' ↦ bv ∗
       transport.peerRtOk bs.prt' ∗
@@ -628,11 +629,11 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
       snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
       snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
       bootRaftBuilt cfg U bv ∗ bootClusterDone U cfg bc.cl' d.be ∗
-      bootBackendRows cfg bk γA cil d γ.cl ∗ bootBackendNew γ.cl N γA d (bootGo.withMemBkts D) ∗
+      bootBackendRows cfg bk γA cil d γ.cl (Lk := Lk) ∗ bootBackendNew γ.cl N γA d (bootGo.withMemBkts D) (Ir := Ir) ∗
       -- (AR-10 graceful rows, 2026-12-03) the data and member directories (`bootOk`'s `HrDirs`)
       srvRestartDirs cfg.DataDir' ⊢
     bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-      (bootGo.dir U cfg.InitialClusterToken') b := by
+      (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (Ir := Ir) := by
   obtain ⟨hm0, hrk0, hkv, hdr, hme⟩ := bootBackendData_withMemBkts γA d D hD
   obtain ⟨-, hnd, hnz, hin⟩ := hok
   iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, #Hss, Hsdo, Hsfree, Hr, Hcl, Hbe, Hnew, HrDirs⟩

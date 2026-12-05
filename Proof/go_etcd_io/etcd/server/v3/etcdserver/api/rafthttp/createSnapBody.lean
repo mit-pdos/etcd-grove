@@ -122,8 +122,12 @@ theorem rafthttp.createSnapBody.wp_proof
       subst Hrd
       rw [go_etcd_io.etcd.pkg.v3.ioutil.ReaderAndCloser.TypeAssumptions.ptr_Close_unfold.method_unfold]
       wp_auto
-      wp_apply Hclose
-      iexact HΨ
+      wp_apply Hclose as %cerr Hce
+      iapply HΨ
+      iunfold snap.closeErr at Hce
+      icases Hce with (%Hn | ⟨%x, %msg, %Hx, #HM⟩)
+      · subst Hn; iapply http.errStrOk_nil
+      · subst Hx; iapply http.errorString_errStrOk $$ HM
     iunfold http.streamReads
     iexists Src, e
     iframe #; iframe HSrc

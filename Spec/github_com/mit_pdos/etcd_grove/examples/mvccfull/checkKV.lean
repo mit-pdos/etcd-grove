@@ -2,7 +2,9 @@
 
 `checkKV(kv, k, e, keysOnly)` (`examples/mvccfull/mvccfull.go`): returns when the key-value at
 `kv` is the model's `e` of the key `k` (`kvMatches`: the key, the create and mod revisions, the
-version; a keys-only read's value empty, else the value and the lease), as mvccrand's.
+version; a keys-only read's value empty, else the value and the lease), as mvccrand's. It reads the
+six visible fields of `*kv` only, so the precondition holds just those (at any fraction; the struct's
+runtime cells may be protobuf's, as a watch event's frozen key-value's are, D-W), and gives them back.
 -/
 module
 
@@ -42,9 +44,23 @@ abbrev checkKV.spec : Prop :=
   ∀ (p : Loc) (v : go_etcd_io.etcd.api.v3.mvccpb.KeyValue) (dq dk dv : DFrac) (kk vv : GoString)
     (k : GoString) (e : kvRec) (keysOnly : Bool),
   kvMatches v kk vv k e keysOnly →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.mvccfull ∗ p ↦{dq} v ∗ v.Key' ↦*{dk} kk ∗ v.Value' ↦*{dv} vv }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.mvccfull ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"Key"] ↦{dq} v.Key' ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"CreateRevision"] ↦{dq} v.CreateRevision' ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"ModRevision"] ↦{dq} v.ModRevision' ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"Version"] ↦{dq} v.Version' ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"Value"] ↦{dq} v.Value' ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"Lease"] ↦{dq} v.Lease' ∗
+      v.Key' ↦*{dk} kk ∗ v.Value' ↦*{dv} vv }}
     (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.mvccfull.checkKV)) (Val #p)) (Val #k)) (Val #e)) (Val #keysOnly))
-  {{ RET #(); v.Key' ↦*{dk} kk ∗ v.Value' ↦*{dv} vv }}
+  {{ RET #();
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"Key"] ↦{dq} v.Key' ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"CreateRevision"] ↦{dq} v.CreateRevision' ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"ModRevision"] ↦{dq} v.ModRevision' ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"Version"] ↦{dq} v.Version' ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"Value"] ↦{dq} v.Value' ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"Lease"] ↦{dq} v.Lease' ∗
+      v.Key' ↦*{dk} kk ∗ v.Value' ↦*{dv} vv }}
 
 end spec
 
