@@ -22,7 +22,7 @@ that may still take effect (`pend`, a list of `Input`s). Here are the pure forms
 A Go state represents a model state (`GOk gs S`): its configurations, closed under late effects,
 are `S`'s up to the order of the pending writes (`setOf`); `Bounded n g` is what a configuration of
 a value made by `n` steps keeps (a store sorted by key, its revision and pending writes at most
-`n`).
+`n`, its pending writes of the workload's size).
 -/
 module
 
@@ -173,11 +173,12 @@ def ClosureOk (gs out : List GCfg) : Prop :=
   (∀ g' ∈ out, ∃ g ∈ gs, linkv.PReach TS (absCfg g) (absCfg g')) ∧
   (∀ g ∈ gs, ∀ c, linkv.PReach TS (absCfg g) c → ∃ g' ∈ out, CfgEquiv (absCfg g') c)
 
-/-- A store sorted strictly by key (what `find`'s binary search needs). -/
-def GoodSt (st : GSt) : Prop := st.kvs.Pairwise (fun a b => go.GoStringLt a.key' b.key')
+/-- A store sorted strictly by key (what `find`'s binary search needs), of workload keys. -/
+def GoodSt (st : GSt) : Prop := KeysSorted st.kvs ∧ ∀ e ∈ st.kvs, e.key' ∈ wksL
 
 /-- The invariant of a configuration of a value made by `n` steps (see the file header). -/
-def Bounded (n : Nat) (g : GCfg) : Prop := GoodSt g.st ∧ uint.nat g.st.rev + g.pend.length ≤ n
+def Bounded (n : Nat) (g : GCfg) : Prop :=
+  GoodSt g.st ∧ (∀ p ∈ g.pend, WorkIn p) ∧ uint.nat g.st.rev + g.pend.length ≤ n
 
 end go
 

@@ -139,9 +139,21 @@ def linkvtxnS (L : List (OpV × (InM × OutM))) :
   M := tM (decL L)
   rep k := stRepB (k + 1)
   ioOk i o := iprop(∃ (x : Input) (y : Output) (xm : InM) (ym : OutM),
-    ⌜i = boxIn x ∧ o = boxOut y ∧ (L.find? fun e => decide (e.1 = (i, o))).map Prod.snd = some (xm, ym)⌝ ∗
-      inOwn x xm ∗ outOwn y ym)
+    ⌜i = boxIn x ∧ o = boxOut y ∧ (L.find? fun e => decide (e.1 = (i, o))).map Prod.snd = some (xm, ym) ∧
+      WorkIn xm⌝ ∗ inOwn x xm ∗ outOwn y ym)
   ioOk_pers _ _ := by infer_instance
+
+/-- **`Apply`'s input** (`lintest`'s `inOk`): a boxed `Input` holding an input `Gen` may return
+(`GenIn`). -/
+def genInOk (i : GoInterface) : IProp GF :=
+  iprop(∃ (x : Input) (m : InM), ⌜i = boxIn x ∧ GenIn m⌝ ∗ inOwn x m)
+
+instance genInOk_persistent (i : GoInterface) : Persistent (genInOk (GF := GF) i) := by
+  unfold genInOk; infer_instance
+
+/-- A random number source's contract (`primitive.RandomUint64`'s): it returns some word. -/
+def rndSpec (f : GoFunc) : IProp GF :=
+  iprop({{ True }} (App (Val #f) (Val #())) {{ (n : w64), RET #n; True }})
 
 end defs
 

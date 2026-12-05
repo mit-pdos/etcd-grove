@@ -492,6 +492,91 @@ def liveBugShapeL (x : InM) : Bool :=
     else if txHasRangeL x t sortNoneLimitL then true
     else [t.thn, t.els].any fun ops => (etcdIntervalsL x t.idx ops).2.2 && !(branchOkL x t.idx ops).2
 
+/-! ## The workload's names and the generator's inputs -/
+
+/-- `keyName(i)`: `k` and `i`'s last four decimal digits (`k0000` to `k1023` for the workload). -/
+def keyNameL (i : Nat) : GoString :=
+  [W8 107, W8 (48 + (i / 1000 % 10 : Nat)), W8 (48 + (i / 100 % 10 : Nat)), W8 (48 + (i / 10 % 10 : Nat)),
+    W8 (48 + (i % 10 : Nat))]
+
+/-- `valName(i)`: `v` and the byte `'0' + i`. -/
+def valNameL (i : Nat) : GoString := [W8 118, W8 (48 + (i : Int))]
+
+/-- The workload's keys (`workloadKeys()`, `NKeys` of them). -/
+def wksL : List GoString := (List.range 1024).map keyNameL
+
+/-- The workload's values (`NVals` of them). -/
+def valsL : List GoString := (List.range 8).map valNameL
+
+/-- Entries sorted strictly by key (what `find`'s binary search needs). -/
+def KeysSorted (es : List entry) : Prop := es.Pairwise (fun a b => go.GoStringLt a.key' b.key')
+
+/-- Every nested-transaction reference of an input (its operations' and its nodes'). -/
+def allRefs (x : InM) : List Int :=
+  ((x.thn ++ x.els ++ x.subs.flatMap (fun n => n.thn ++ n.els)).filter
+    (fun op => decide (op.Kind' = W64 3))).map fun op => sint.Z op.Sub'
+
+/-- An input's size: its comparisons, operations and nodes, at every level. -/
+def sizeIn (x : InM) : Nat :=
+  x.cmps.length + x.thn.length + x.els.length +
+    (x.subs.map fun n => 1 + n.cmps.length + n.thn.length + n.els.length).sum
+
+/-- The keys an input puts, at every level. -/
+def putKeys (x : InM) : List GoString :=
+  (if x.kind = W64 1 then [x.key] else []) ++
+    ((x.thn ++ x.els ++ x.subs.flatMap (fun n => n.thn ++ n.els)).filter
+      (fun op => decide (op.Kind' = W64 1))).map TOp.Key'
+
+/-- **An input of the workload's size**: no node referenced twice (so that a transaction's run
+visits each node at most once: shared nodes would make its results exponential), at most `2^32`
+comparisons, operations and nodes, its puts of workload keys (so that the store stays at most
+`NKeys` entries). What every input `Gen` returns has; the model's specs take it. -/
+def WorkIn (x : InM) : Prop := (allRefs x).Nodup ∧ sizeIn x < 2 ^ 32 ∧ ∀ k ∈ putKeys x, k ∈ wksL
+
+/-- A range end `Gen` draws: the key alone, from the key on, or a workload key. -/
+def endOkG (e : GoString) : Prop := e = [] ∨ e = fromKeyS ∨ e ∈ wksL
+
+/-- A range's options `Gen` draws (`gen.opt`: not the excluded `sortNoneLimit`). -/
+def optOkG (o : ROpt) : Prop :=
+  0 ≤ sint.Z o.Target' ∧ sint.Z o.Target' < 5 ∧ 0 ≤ sint.Z o.Order' ∧ sint.Z o.Order' < 3 ∧
+    0 ≤ sint.Z o.Limit' ∧ sint.Z o.Limit' ≤ 1024 ∧ sortNoneLimitL o = false
+
+/-- A put's flags and value `Gen` draws (`gen.ign`: no value with `IgnValue`). -/
+def ignValOkG (ign : w64) (v : GoString) : Prop :=
+  0 ≤ sint.Z ign ∧ sint.Z ign < 4 ∧ (if ign &&& W64 1 ≠ W64 0 then v = [] else v ∈ valsL)
+
+/-- A comparison `Gen` draws (`gen.cmp`). -/
+def cmpOkG (c : Cmp) : Prop :=
+  0 ≤ sint.Z c.Kind' ∧ sint.Z c.Kind' < 4 ∧ 0 ≤ sint.Z c.Result' ∧ sint.Z c.Result' < 4 ∧
+    c.Key' ∈ wksL ∧ c.Val' ∈ valsL ∧ 0 ≤ sint.Z c.Num' ∧ sint.Z c.Num' ≤ 64
+
+/-- A transaction operation `Gen` draws (`gen.op`; a nested transaction's own operations are
+checked as its node's). -/
+def opOkG (op : TOp) : Prop :=
+  0 ≤ sint.Z op.Kind' ∧ sint.Z op.Kind' < 4 ∧
+    (op.Kind' = W64 0 → op.Key' ∈ wksL ∧ endOkG op.End' ∧ optOkG op.Opt') ∧
+    (op.Kind' = W64 1 → op.Key' ∈ wksL ∧ ignValOkG op.Ign' op.Val') ∧
+    (op.Kind' = W64 2 → op.Key' ∈ wksL ∧ endOkG op.End')
+
+/-- **An input `genAny` may return**: the shapes it draws (a transaction: at most `MaxTxnOps`
+comparisons and operations per branch, at least one operation, its nested transactions' at most
+`MaxNested` in all, never refused for too many operations). -/
+def GenShape (x : InM) : Prop :=
+  0 ≤ sint.Z x.kind ∧ sint.Z x.kind < 4 ∧
+    (x.kind = W64 0 → x.key ∈ wksL ∧ endOkG x.end_ ∧ optOkG x.opt) ∧
+    (x.kind = W64 1 → x.key ∈ wksL ∧ ignValOkG x.ign x.val) ∧
+    (x.kind = W64 2 → x.key ∈ wksL ∧ endOkG x.end_) ∧
+    WorkIn x ∧
+    (x.kind = W64 3 → x.cmps.length ≤ 128 ∧ x.thn.length ≤ 128 ∧ x.els.length ≤ 128 ∧
+      x.thn ++ x.els ≠ [] ∧
+      (∀ c ∈ x.cmps ++ x.subs.flatMap NodeM.cmps, cmpOkG c) ∧
+      (∀ op ∈ x.thn ++ x.els ++ x.subs.flatMap (fun n => n.thn ++ n.els), opOkG op) ∧
+      (x.subs.map fun n => n.cmps.length + n.thn.length + n.els.length).sum ≤ 1024 ∧
+      tooManyOpsL x (topTxL x) (W64 128) = false)
+
+/-- **An input `Gen` may return** (`genFrom`: `genAny`'s, not an excluded shape). -/
+def GenIn (x : InM) : Prop := GenShape x ∧ liveBugShapeL x = false
+
 /-! ## Answers -/
 
 /-- `rangeMatch(o, got, gc, gm, all, mc, mm)`: the same count and more, the first `Limit` of the

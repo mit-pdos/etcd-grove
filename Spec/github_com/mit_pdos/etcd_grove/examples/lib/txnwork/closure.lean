@@ -1,8 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`closure(s)` (etcd_txnlin.go): `s` with every configuration reachable by pending writes taking
-effect (`ClosureOk`), closed (`GClosed`), and the invariant `Bounded n` kept (its premise: the
-configurations of `s` keep it, `mstep`'s bound follows).
+`closure(s)` (txnwork.go): every configuration reachable by pending writes taking effect (`ClosureOk`), sorted, closed, `Bounded` as its argument's.
 -/
 module
 
@@ -18,7 +16,6 @@ namespace etcd_txnlin
 
 open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 
-
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -28,14 +25,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev closure.spec : Prop :=
-  ∀ (s : GoSlice) (cs : List mcfg) (gs : List GCfg) (dq : DFrac) (n : Nat),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
-      s ↦*{dq} cs ∗ ([∗list] c;g ∈ cs;gs, cfgOwn c g) ∗ ⌜n < 2 ^ 63 ∧ ∀ g ∈ gs, Bounded n g⌝ }}
-    (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.closure)) (Val #s))
-  {{ (out : GoSlice) (cs' : List mcfg) (gs' : List GCfg), RET #out;
-      s ↦*{dq} cs ∗ out ↦* cs' ∗ ownSliceCap mcfg out (DFrac.own 1) ∗
-      ([∗list] c;g ∈ cs';gs', cfgOwn c g) ∗
-      ⌜ClosureOk gs gs' ∧ GClosed gs' ∧ ∀ g ∈ gs', Bounded n g⌝ }}
+  ∀ (sl : GoSlice) (cs : List mcfg) (gs : List GCfg) (dq : DFrac) (n : Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ sl ↦*{dq} cs ∗ ([∗list] c;g ∈ cs;gs, cfgOwn c g) ∗ ⌜n < 2 ^ 62 ∧ (∀ g ∈ gs, Bounded n g)⌝ }}
+    (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.closure)) (Val #sl))
+  {{ (out : GoSlice) (ocs : List mcfg) (ogs : List GCfg), RET #out; sl ↦*{dq} cs ∗ out ↦*□ ocs ∗ ([∗list] c;g ∈ ocs;ogs, cfgOwn c g) ∗ ⌜ClosureOk gs ogs ∧ GClosed ogs ∧ CfgSorted ogs ∧ ∀ g ∈ ogs, Bounded n g⌝ }}
 
 end spec
 
