@@ -5,6 +5,22 @@ Agent B4R-1 of etcd-grove-03. Branch `etcd-crash-b4r/2026-12-04` (off `etcd-cras
 `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`. Read with `etcd-crash-b4.md` (§3.4, F2)
 and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
+## START HERE (agent B4R-10, 2026-12-05; B4R-9's below)
+
+- **Task 1, credits, GREEN** (5ef52a8aeb; fk-lean1 targeted `…crash.MemberCrashBoot` + `…crash.MemberKeepSlot`, exit 0):
+  `wp_deploymentLit_lc` gives `£ 6` (two more `wp_pure_lc` after the Members literal), `Rg` takes `£ 6`;
+  `srvKeepRestart_alloc` takes `£ 4` and puts two in the slot; `srvKeepAt`'s `.restart false o` arm (`SrvKeep.lean`)
+  gains `(if o then True else £ 1 ∗ £ 1)`, the closed-backend credits of `srvKeepRF`. The arm is NOT yet `srvKeepRF`:
+  that needs the restart alloc to supply the keep-form rows (`walImgRow`, `bkImgRow`, `srvKBW`), which come from
+  `srvCrashImageAtK`, which the boot (`hboot`, bootstrap's contract) does not give; it waits for R4 (item (3)/(4)
+  below). Also `srvKBW`/`bkPayload` live in `dist/crash`, below which `SrvKeep.lean` sits: the move needs them in etcdserver.
+- **Task 2, `bkRowNext_law_holds`, UNBUILT** (296d324e0a, WIP): proof of `bkRowNext.law` in `CrashImageKLaw.lean`
+  (defs tier), per phase: closed by `nameCrash_crash` + `fileHoldsMDurC_crash`, opened by `bkOpenRow_crash`, renamed
+  by `bkRenRow_crash`, payload by `srvKBW_at`; helper `srvKBW_ctx` (srvKBW the same at any generation, by `.rfl`
+  after unfolding: the riskiest step; if the kernel refuses, the law's `srvKBW` at `L'` needs a statement fix).
+  Next: targeted build `…crash.CrashImageKLaw`, fix, then the full build.
+- **Not done**: full build, `tcb-report --check`, `tier-check --check` (stopped at budget, coordinator's order).
+
 ## START HERE (agent B4R-9, 2026-12-05; B4R-8's below)
 
 - **Task 1, GREEN**: `nameCrash2_persistent` (etcdserver `InvCrashImage.lean`), 070ac53957; fk-lean1 targeted
