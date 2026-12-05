@@ -5764,4 +5764,11 @@ changes; the rest (the `∀ Ir'` of `HmetaSnap`/`srvMetaSnap`/`specSnapM`, `meta
   contract's `bootstrapCrashContract.*_of_core` use the cores at the defaults. Every user of an axiom is at
   `TLink.triv`, `fun _ => iprop(True)` (`etcdstart.BootOne`/`BootBridge`/`BootUnserved`, `dist.BootDist`,
   `NewServerRAt.bootstrapAtR_of_restart`).
-- **Reach**: RESULTS.
+- **Checks** (VM, at this commit's parent): full build exit 0 (73949 jobs); `etc/tcb-report.py --check` exit 0 (309
+  axioms, 0 `sorry`s, 61 opaques, as the baseline); `etc/tier-check.py --check` and `etc/bounds-check.py --check` ok.
+- **Reach** (`etc/tcb-report.py` with a scratch collection, `roots .`, `axioms ^$`, one `nomention` per changed name:
+  `consInv`, `consLk`, `TLink`, `metaTMR`, `bootOk`, `bootOkR`, `bootstrapRestartContract`, `srvMetaSnap`,
+  `bootBackendRows`/`R`/`RAt`, `bootBackendNew`, `snapOpenK`, `recSnapPre`, `lkMove`; not committed): 21 pairs, all
+  four `bootstrap.wp_proof*` and no other axiom. `wp_proofOne`, `wp_proofUnserved`, `wp_proof_dist`: `consInv`,
+  `consLk`, `TLink`, `metaTMR`, `bootOk`; `wp_proofRestart`: those with `bootOkR` and `bootstrapRestartContract` in
+  place of `bootOk`. `srvMetaSnap`, `lkMove`, `snapOpenK`, `recSnapPre` and the `bootBackend*` rows reach none.
