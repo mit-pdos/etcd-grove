@@ -17624,3 +17624,54 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   fileAtCrashFS`: no axiom mentions the rows' definitions; `fileAtPend`/`fileAtCrashFS` (the pending arm, split off)
   are mentioned by the five axioms of the (iii′) scan through the snapshot directory's invariant handle
   (`SaveDBFrom`, `ReleaseSnapDBs`, `bootstrap.wp_proofRestart`, `Serve_dist`, `NewPeerHandler_dist`).
+
+## 2026-12-05 — R2: the retired disjunct in the certificate and the payload, the generations' live tokens in the rows, the rename's row step (B4-R R4 point 3/step 4; decided, etcd-grove-03 #50 7440349588: R2, no `γb` field)
+
+- **Spec (defs).** `dist/crash/KBStep.lean`: `srvICF` (so `kbIcLaw … (srvICF …)`, the certificate law B4-R takes as an
+  explicit hypothesis), `srvKBWF_step`; `dist/crash/CrashImageK.lean`: `srvKBWF`, `srvKBWF_srvKBW` (replaced by
+  `srvKBWF_notRetired`), `srvKBWF_open`, `srvKeepRF`/`srvKeepRF_lends` (the payload family); `etcdserver/InvCrashImage.lean`:
+  `SrvRowsB` (two fields), `srvBkRowT`, `srvBkRowP`, `srvRowsT`, `srvRowsP`, `srvRowsT_timeless`, `srvBkRow_settled/open0/
+  stopped/renamed/open1`; mvcc's API (`Spec/.../mvcc/EtcdBackend.lean`): new instance `mvccImage_timeless`. SpecPlan: none.
+  Trusted text: none.
+- **Defect.** `srvICF` asked an image of every committed data, which `applySnapshot`'s late `oldbe.Close()` (`server.go:1155`,
+  after the rename and its `syncDir`, the only such commit: previous entry's path check) does not give; `srvKBWF` was not
+  timeless (`srvRowsT_timeless`'s and `BMode.crash`'s `hKBt`, `cmtKc_take`'s).
+- **Change (before → after).**
+  - `srvICF γ ρo D0 S := □ bkImgAny γ ρo S ∗ ⌜metaIdxOf D0 ≤ metaIdxOf S⌝` → `srvICF γ ρo γr D0 S := srvRetired γr ∨
+    □ bkImgAny γ ρo S ∗ ⌜metaIdxOf D0 ≤ metaIdxOf S⌝` (the `uint.nat` casts as before).
+  - `srvKBWF γ ρo γm γf D0 Dl Dn := bkPayload γ ρo Dl Dn ∗ ⌜floors⌝ ∗ counters` → `srvKBWF γ ρo γm γf γr D0 Dl Dn :=
+    (srvRetired γr ∨ bkPayload γ ρo Dl Dn ∗ ⌜floors⌝) ∗ counters` (counters unchanged).
+  - `kbIcLaw` itself unchanged (generic in `IC`); at `srvICF` its text is now `kbIcLaw γ P W Pk (srvICF γs ρo γr D0)`.
+  - New (`InvCrashImage.lean`): `srvLive γr := dghostVar γr (own 1) false` (timeless), `srvRetired γr := dghostVar γr
+    □ true` (persistent, timeless), `srvLive_retired : srvLive γr ∗ srvRetired γr ⊢ False`, `srvLive_retire : srvLive γr
+    ⊢ |==> srvRetired γr`, `srvLive_alloc`.
+  - `SrvRowsB`: new fields `γr γr1 : GName` (the old backend's generation, the snapshot backend's).
+  - The rows' payload is a family over the generation: `KB : Data → Data → IProp` → `KB : GName → Data → Data → IProp` in
+    `srvBkRowT`, `srvBkRowP`, `srvRowsT`, `srvRowsP` (`srvKeepRF` passes `fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn`);
+    `.open0`/`.stopped`'s record at `KB B.γr`, `.open1`'s at `KB B.γr1`, `.renamed`'s payload `KB B.γr1 (if …) B.Ds`.
+  - `srvBkRowT`: `.settled`, `.open0`, `.stopped` gain `∗ srvLive B.γr ∗ srvLive B.γr1`; `.renamed j`, `.open1 j` gain
+    `∗ srvLive B.γr1`.
+  - Laws' posts gain the tokens: `srvBkRow_settled … ∗ token B.γt ∗ srvLive B.γr ∗ srvLive B.γr1`; `srvBkRow_open0`/
+    `_stopped`: `bkOpenRow … (KB B.γr) ∗ srvLive B.γr ∗ srvLive B.γr1`; `srvBkRow_renamed`: `bkRenRow … (KB B.γr1) ∗ £ 2 ∗
+    srvLive B.γr1`; `srvBkRow_open1`: `bkOpenRow … B.is B.Ds (KB B.γr1) ∗ srvLive B.γr1`.
+  - `srvKBWF_srvKBW : srvKBWF … ⊢ srvKBW …` (false now) → `srvKBWF_notRetired : srvKBWF γ ρo γm γf γr D0 Dl Dn ∗ srvLive γr
+    ⊢ srvKBW γ ρo γm γf Dl Dn ∗ srvLive γr`; new `srvKBWF_regen` (a live generation's payload at another name),
+    `srvKBWF_timeless`, `bkImgAny_timeless`.
+  - New `srvBkRow_renameStep` (`KBStep.lean`): the stopped row's tokens and credits, the take's file and payload at `B.γr`,
+    the snapshot file settled at `B.Ds` with `□ bkImgAny B.Ds` and `metaIdxOf B.Dn ≤ metaIdxOf B.Ds`, and `db`'s renamed
+    claim give `|={E}=>` the `.renamed j` row (payload regenerated to `B.γr1` and stepped) and `srvRetired B.γr`.
+- **Why two generations.** The rename retires the old backend (`db` names `is` from then on), so the snapshot backend's
+  payload cannot be at the same name (its crash read at `.open1` must refute the retired arm): `γr1`, live from the
+  rows' start; `applySnapshot` later retires it (the running server's row, not the restart's).
+- **For worker-b57933be (`CrashImageKRFHolds.lean`).** The read at `:316` uses `srvKBWF_notRetired` with the row's
+  `srvLive` (`srvBkRow_open0`/`_stopped` give `srvLive B.γr` for the payload `KB B.γr`; `_open1` and `_renamed` give
+  `srvLive B.γr1` for `KB B.γr1`); the new outputs of `srvBkRow_*` are to be destructured; the next generation's rows need
+  `srvLive` of fresh `γr γr1` (`srvLive_alloc`, under the law's update) in `.settled`.
+- **Build and reach (at this entry's commit).** Full VM build: the one failure is `CrashImageKRFHolds.lean` (worker-b57933be's;
+  lines 152, 153, 227, 228, 280, 316, 328, 329: the rows' new outputs, `KB` a family, `srvKBWF_srvKBW` gone; nothing imports
+  it). `tcb-report --check`: matches (316 axioms, 0 `sorry`s, 62 opaques); tier ok (202); bounds ok (384). Fresh scan, all
+  10189 roots, `nomention srvICF srvKBWF srvBkRowT srvBkRowP srvRowsT srvRowsP SrvRowsB srvLive srvRetired bkRenRow
+  srvKeepRF`: no axiom mentions any of them (either polarity). `mvccImage_timeless` adds an instance and changes no statement.
+- **Stopped (for 03): the settled snapshot file into the `.renamed` row at the rename's commit.** See
+  `notes/etcd-crash-b4r-r4.md` START HERE: `os.Rename.spec` (one user) generalizes over the framed file predicate, but
+  `renStep`'s update sees only the names' fractions; proposed (a): the update also receives the file `F is` and returns `F' is`.
