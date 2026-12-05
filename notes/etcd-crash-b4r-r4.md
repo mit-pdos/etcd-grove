@@ -202,7 +202,57 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-05, step 4 (J1) session; branch `b4r-r4/2026-12-05`; decision etcd-grove-03 #50 7442029890).**
+**START HERE (2026-12-05, step 4 (P1) session; branch `b4r-r4/2026-12-05`; decision etcd-grove-03 #50 7442867425).**
+- **Done (ledger "(P1): the payload inside `newFileM`'s crash update"):** the check held: the crash-mode `New`
+  (`newBackend.wp_proof` → `wp_core` over the private `bbolt.kvGlue_OpenC`) uses `KB D D` only at bbolt's commit point
+  (into `recInv` with the record; the abort hands it back). `newFileM`'s crash arm now has `KB D D` in its update's `α`
+  (`AU <{ osNames j {b} 1 h ∗ fileHoldsMDurC i0 D ∗ KB D D }> … <{ bkRecAt … ∗ osNames …, COMM Qc }>`), not beside it;
+  `kvGlue_OpenC`'s pre follows (`… ∗ Z`, no `KB D D`), its opening takes the payload out of the caller's update and its
+  abort puts it back. No spec text changes (every spec naming `newFileM` is generic in the mode).
+- **STOPPED on a design question (for 03), item 4 (`renamed → open1`), and the same for `.kept`'s `settled → open0`:**
+  `newFileM`'s crash update is a **plain** `AU`, and so is bbolt's `Open.specC`'s, which it feeds
+  (`Spec/go_etcd_io/bbolt/Open.lean`). Its accessor must open the rows (`srvFilesLent` at `⟨w, .renamed j⟩`: the
+  file `is`, the payload and the row's `½` of `db`'s claim are there), and `srvFilesLent`'s opening takes
+  `notCrashed`, which a plain `AU` never hands its accessor (this file's "The decision": "the callee updates need
+  crash-aware (`…Nc`) forms"). Taking them out before `OpenBackend` is the crash window (P1) closed. So `Open.specC`
+  and `newFileM` need the crash-aware form. Where `Open`'s proof opens the update (`Proof/go_etcd_io/bbolt/Open.lean`):
+  (i) `openFileDbC_shared`'s peek for the log's bound (`Hlb`, a ghost step before `os.OpenFile`: `wp_ncfupd` gives the
+  token there, as in `DB.Close`'s proof); (ii) `os.OpenFile`'s update, which lends the claim from bbolt's update
+  (`Hoau'`): it must become `os.OpenFile.specCreateSnc`, the `osAUnc` variant (`OpenFileS.lean`, which exists: its opening
+  gets `notCrashed`), so `Open.specC`'s callee `hCS` changes, and `Link`'s; (iii) the commit (`open_commit` at `⊤`
+  inside the WP: `wp_ncfupd` again). Candidates: (C1) as `wal.Exist` (step 0, `ff8cdee506`): `Open.specC`'s update
+  becomes the crash-aware form itself, `notCrashed -∗ AU <{…}> … <{…, COMM notCrashed ∗ Q γ}>` (its only caller is
+  `kvGlue_OpenC`), and `newFileM`'s crash update the same (`notCrashed -∗ AU … COMM notCrashed ∗ Qc`), the crash-mode
+  `New` passing the token through; (C2) bbolt's `ncAU nc` with a parameter `nc` (as `DB.Close.specC`/`Tx.Commit`), the
+  restart passing `nc := true`: more general, but no caller wants `false` today. (C1) looks least invasive.
+- **03 chose (C1) (#50 7443092245), and (C1) in `wal.Exist.spec`'s shape does not work for `Open` (found before
+  writing; STOPPED again, for 03).** The shape `notCrashed -∗ AU <{α}> @ M, ∅ <{β, COMM notCrashed ∗ Q}>` hands the token
+  over once, for good: an abort gives back the `AU`, with the token still inside it (the client keeps it in its
+  `iauintro` frame, as `wal.Exist.wp_filesLent` does). `wal.Exist`'s proof opens its update once and commits. `Open`'s
+  proof opens the caller's update and aborts it twice: (i) `openFileDbC_shared`'s peek for the log's bound (`Hlb`); there
+  `wp_ncfupd` must get the token back before the step, but it is gone into the `AU`; (ii) every opening of
+  `os.OpenFile`'s update (`Hoau'`), which aborts bbolt's update (outcome `none`, or an abort); under
+  `specCreateSnc` each opening of the `osAUnc` gets `notCrashed` and must hand it back at once (`osAUncPre`), which the
+  wand form cannot do. What works is the `osAUnc` shape: each opening takes `notCrashed` and gives it back right away
+  (`notCrashed -∗ |={M, ∅}=> α ∗ notCrashed ∗ ((α ={∅, M}=∗ itself) ∧ ∀∀ γ, β γ ={∅, M}=∗ Q γ)`, a greatest fixpoint).
+  The restart's accessor is exactly that (`srvFilesLent` returns the token at the opening). Candidates: (C1') a bbolt
+  `osAUnc`-shaped update (`boltAUnc`: `osAUnc`'s definition with bbolt's mask `boltAuMaskC N` and a binder in the
+  commit; in bbolt's `Api.lean`, or as `osAUnc` with the mask a parameter, `Proof/os/SharedAu.lean`, `osAUnc M α β Q`, the
+  existing one at `osAuMask`). `Open.specC`'s update and `newFileM`'s crash update both become that, in place. `Open`'s
+  proof: the peek under `wp_ncfupd`, `os.OpenFile`'s `osAUnc` from it (each opening passes its token to bbolt's
+  update's), the commit under `wp_ncfupd` (`open_commit` needs a plain `AU`: unfold the fixpoint once, or a variant of
+  `open_commit` over the accessor). `kvGlue_OpenC` builds bbolt's from `newFileM`'s by coinduction (`…_coiter`). No
+  generic one exists in Perennial (`grep`: only `osAUnc`, fixed at `osAuMask`); a generic `AUnc` there would be a
+  Perennial change (`notes/perennial-changes.md`), so a local definition here first.
+- **Not started:** items 4 (the `renamed → open1` update itself), the `.kept` `settled → open0` update, item 5
+  (`.kept`/`.recover` over `srvFilesLent`, with `srvRenStepLent`'s index premise discharged in the wiring). The plan for
+  item 4 stands once the update can open the rows: open them at `.renamed j` (the row's `KB B.γr1 (if Ds = Dn then Dl
+  else Dn) Ds` gives `srvKBWF … Ds Ds` by `bkPayload`'s persistence and `□ bkImgAny Ds`), join `fileAtI … ½ is B.J Qr`'s
+  claim with the row's `½` at `B.J`, upgrade the promise with `syncDir`'s `osCommitLb (x+1)`, close at `.open1 j` with
+  `bkRecAt` and `token B.γt1`.
+- **For worker-b57933be:** nothing in this session touches `CrashImageKRF*.lean`.
+
+**Earlier START HERE (2026-12-05, step 4 (J1) session; branch `b4r-r4/2026-12-05`; decision etcd-grove-03 #50 7442029890).**
 - **Done (ledger "(J1): the destination's directory named …"):** `nameAtFQJ path q i J` (`nameAtFQ` with the directory a
   parameter; `nameAtFQ_J`), `bPathQ γ path q J` and `fileAtI path q i J F` generalized in place (`bPath_bPathQ` replaces
   `bPathQ_one`), `renStep src dst γ s1 s2 j' F Qr` (the update's `j'` binder now the parameter, and its pure facts gain
