@@ -7,7 +7,7 @@ fits (`sliceKeep`). Stated over the visible fields and the unknown fields at any
 
 `specFail` (#37, `PbMarshalFailOk`, 2026-12-04): the same call at any content, its strings UTF-8 or
 not: the method returns `nil` only if `Name` and `Password` are valid UTF-8 (the fields and the buffer come
-back).
+back, and `b`'s array: `sliceKeep`).
 -/
 module
 
@@ -56,7 +56,7 @@ abbrev AuthenticateRequest.PbModelAppend.specFail : Prop :=
   {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
       authenticateReqFields l dq c ∗
       l.[etcdserverpb.AuthenticateRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
-      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
       ⌜err = GoInterface.nil → authenticateReqStrOk c⌝ }}
 
 end spec
