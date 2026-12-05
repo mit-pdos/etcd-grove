@@ -249,8 +249,12 @@ def watchUpV (_i : Nat) (m : v3rpc.WatchReqM) : IProp GF := iprop(⌜v3rpc.watch
 heap-free; no raft or member ghost state): `R` is the member `mid`'s, in auth mode `off` (its tag's
 mode, `auth.modeTag`, which `watchAuthedT` reads); a log `W` certifies (`W.histLb`) is a prefix of a
 state of `γk`'s KV that any read update at `γk` fires at (`client.srvKVFacts_fire`'s statement, at
-`γk`); a compaction revision `W` permits (`W.crevOk`) is `-1` or `γk`'s permit (`srvKVFacts_cmp`'s).
-What binds a stream's events and compaction responses to the cluster's KV (`WatchDist.lean`'s
+`γk`); a compaction revision `W` permits (`W.crevOk`) is `-1` or `γk`'s permit (`srvKVFacts_cmp`'s); and
+`W.histLb` is persistent (`v3rpc.srvWOk`'s law `□ ∀ L, W.histLb L -∗ □ W.histLb L`). The last is what makes the
+fire law bind: it takes `□ W.histLb L`, while a response (`watchDnT` → `mvccOk` → `rcvSnapG`, `ctrlWatcherT`'s
+`startRev = 0` arm) carries only `W.histLb L`; without it a `W` whose `histLb` is exclusive (`□ W.histLb L ⊢ False`)
+meets the fire law vacuously and its server sends invented events (axiom review of 2026-12-05, refuted on paper:
+`notes/axiom-review/p2-watch-c.md`). What binds a stream's events and compaction responses to the cluster's KV (`WatchDist.lean`'s
 trigger (2): "the entry must bind the handler to `Γ`'s members"); a member at KV names `kvSame` to
 `γk` has it from `srvKVFacts`. -/
 def watchSrvAtV (γk : KVNames) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) : IProp GF :=
@@ -259,14 +263,15 @@ def watchSrvAtV (γk : KVNames) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW 
       □ (AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γk σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) -∗
       |={⊤}=> ∃ (C : mvcc.Log) (lt : LeaseTable), □ Q (kvStateOf C lt) ∗ ⌜L <+: C⌝) ∗
-    (□ ∀ c : Int, W.crevOk c -∗ ⌜c = -1⌝ ∨ kvCmpPermit γk c))
+    (□ ∀ c : Int, W.crevOk c -∗ ⌜c = -1⌝ ∨ kvCmpPermit γk c) ∗
+    (□ ∀ L : mvcc.Log, W.histLb L -∗ □ W.histLb L))
 
 instance watchSrvAtV_persistent (γk : KVNames) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) :
     Persistent (watchSrvAtV γk mid R W) := by
   unfold watchSrvAtV; infer_instance
 
-/-- **The server's content of the `j`-th response `m` of a watch stream `γs` at the view** (persistent):
-the in-process `v3rpc.watchDn` (over `watchDnT`, at the stream's token `auth.mdTokenOf md`) of some
+/-- **The server's content of the `j`-th response `m` of a watch stream `γs` at the view** (not persistent:
+`watchDnT` holds the response's exclusive tokens, `idTok`/`ansTok`): the in-process `v3rpc.watchDn` (over `watchDnT`, at the stream's token `auth.mdTokenOf md`) of some
 member `mid`'s watch server and facts bound to `γk` (`watchSrvAtV`). The TLS fact is `True`:
 `watchAuthedT` reads it only in an auth-on mode, and `watchSrvAtV` fixes the mode `off`. -/
 def etcdWatchDnV (γk : KVNames) (mid : w64) (md : GrpcMd) (γs : StreamNames) (j : Nat)

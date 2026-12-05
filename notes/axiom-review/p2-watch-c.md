@@ -15,7 +15,7 @@ narrows what a table entry says, and every attack below ends at a fact the in-pr
   - `up₀ = watchUpV`, which is `⌜watchReqOk m⌝`. This is `v3rpc.watchUp R` at an auth-off `R`, because `authPubLbM .off` is `True`.
   - `dn₀ md γs j m = ∃ R W, watchSrvAtV γk mid R W ∗ v3rpc.watchDnT (fun _ => True) γs R W (auth.mdTokenOf md) j m`;
   - `spec₀ md γs Dn = □ ∀ j m, Dn j m -∗ dn₀ md γs j m`. This is the one-way form. `□ spec₀ md γ (dn₀ md γ)` is `etcdWatchSpecV_own`.
-- **`watchSrvAtV γk mid R W`** (persistent, heap-free) has four parts:
+- **`watchSrvAtV γk mid R W`** (persistent, heap-free) had four parts at `c600619af9`; the fix of §2a adds a fifth, `□ ∀ L, W.histLb L -∗ □ W.histLb L`:
   - `⌜R.mid = mid ∧ R.E.authMode = .off⌝`;
   - `auth.modeTag R.tag .off`;
   - **the fire law:** `□ ∀ L Q, □ W.histLb L -∗ □ AU⟨etcdKV γk⟩ … COMM □ Q σ -∗ |={⊤}=> ∃ C lt, □ Q (kvStateOf C lt) ∗ ⌜L <+: C⌝`. This is `client.srvKVFacts_fire`'s statement at `γk`.
@@ -30,8 +30,12 @@ No axiom's statement text changes. The meaning of three axioms changes through `
 
 ## Verdict
 
-**Survives: no counterexample, and no fix needed.** There are three open points for step C and route (a), below.
-None is a soundness problem of today's statements.
+**Refuted at `c600619af9` (on paper), fixed after.** This self-review's first verdict ("survives, no fix needed")
+was wrong. An independent axiom review the same day refuted trigger (2) of the entry as committed at `c600619af9`
+(§2a): the fire law took `□ W.histLb L`, and nothing made `W.histLb` persistent. The fix adds `srvWOk`'s
+persistence law to `watchSrvAtV`. After the fix, the review found no further attack on `Watch_dist` or
+`RequestProgress_dist` (`RequestProgress_dist` claims nothing of the answer). There are three open points for step C
+and route (a), below.
 
 ## 1. `Serve_dist` now claims the entry. Is that true of an auth-off member?
 
@@ -95,6 +99,32 @@ So the events and compaction revisions of any response a proof can claim come fr
 the fire and compaction laws (a `dn₀` that is `∃ R W, watchDnT …` alone), the attack works on paper: the fake's
 `W` is arbitrary. That is why they are in the entry.
 
+## 2a. The refutation of `c600619af9`: the fire law under `□` (independent review, 2026-12-05; paper only)
+
+The argument above missed a `□` gap. At `c600619af9` the fire law was
+`□ ∀ L Q, □ W.histLb L -∗ □ AU⟨etcdKV γk⟩ … -∗ |={⊤}=> ∃ C lt, □ Q (kvStateOf C lt) ∗ ⌜L <+: C⌝`: it takes
+`□ W.histLb L`. But a response needs only an unboxed `W.histLb`: `watchDnT` → `mvccOk` → `rcvSnapG`, and
+`ctrlWatcherT`'s `startRev = 0` arm. Nothing in the entry forced `W.histLb` to be persistent.
+
+**Counterexample (on paper; no Go program or Lean proof was written).** A fake server picks
+`W.histLb L := ∃ k, ghostMapElem γ k (DFrac.own 1) () ∗ ⌜L = Lf⌝`, with `Lf` an invented log. Then
+`□ W.histLb L ⊢ False` (an exclusive fragment cannot be duplicated), so the fire law holds vacuously. The server
+holds the unboxed `W.histLb Lf` and sends `Lf`'s events, meeting `dn₀`. `Watch_dist`'s post then lets a client
+prove `if len(resp.Events) > 0 { panic(...) }` unreachable on a fresh store, while the fake makes it panic.
+
+**Fix.** `watchSrvAtV` gains a fifth conjunct, `srvWOk`'s persistence law (`WatchApi.lean`'s `srvWOk`):
+- before: `⌜R.mid = mid ∧ R.E.authMode = .off⌝ ∗ auth.modeTag R.tag .off ∗ (fire law) ∗ (compaction law)`;
+- after: the same `∗ (□ ∀ L : mvcc.Log, W.histLb L -∗ □ W.histLb L)`.
+
+A response's `W.histLb L` is then boxed and the fire law applies, so its certified log is a prefix of `Γ.kv`'s
+state. A real member has the law from `srvWOk`, so `Serve_dist` stays provable (step C's discharge takes it from the
+member's `srvWOk` beside `srvKVFacts`). `etcdWatchDnV`'s docstring is corrected too: it said "persistent", but
+`watchDnT` holds the response's exclusive tokens (`idTok`/`ansTok`).
+
+**After the fix**, the review found no further attack on `Watch_dist` or `RequestProgress_dist`
+(`RequestProgress_dist` claims nothing of the answer). Lesson for the checklist: a law that takes a boxed
+premise is vacuous unless something boxes what the guarded use holds.
+
 **Attack: trigger (2)'s encapsulation (section C of `wenv-isnewclient.md`).** A program takes these steps:
 1. it `Listen`s at `a`;
 2. it `grpc.start`s a server `gs` with the `Watch` handler (`grpc.serveStream` gives the registration that `watchSrvFacts V` holds);
@@ -125,6 +155,11 @@ Before, they were `etcdSvcRest`'s, with no law, so no proof could call them eith
 them (§1). The axioms that read such methods are auth-on (`authd.*`) and still read `etcdSvcRest` through the
 auth-on arm. No auth-off axiom names a method that is now `none`: the method names in `examples/etcd/dist/` are
 the five KV, the three lease and `Watch`.
+
+**Caveat for future axioms.** A `none` entry constrains nothing: `grpcServes` lets a server register *any* handler
+under a `none` name. So `none` is safe only while no auth-off client axiom reads such a name. Any future auth-off
+client axiom on one of these methods needs the same scrutiny as `Watch` got here: its name must first get an entry
+that binds the handler to `Γ`.
 
 ## 4. Gates (this branch, after the change)
 

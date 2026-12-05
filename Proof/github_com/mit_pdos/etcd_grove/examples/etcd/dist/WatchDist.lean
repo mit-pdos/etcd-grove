@@ -49,7 +49,8 @@ any other way to make `grpcServes` provable for a server with a `Watch` registra
 **Trigger (2) fired** (#84 part 2 W (c), 2026-12-05; `notes/axiom-review/p2-watch-c.md`): an auth-off view's
 `Watch` entry is defined (`etcdWatchSvc Γ.kv mid`, `S2Interim.lean`), and it binds the handler to `Γ`
 (`watchSrvAtV`: a response is a member `mid`'s `watchDn`, auth off, whose certified logs are prefixes of states
-of `Γ.kv` any read update fires at and whose compaction revisions are `Γ.kv`'s permits). For an auth-on view the
+of `Γ.kv` any read update fires at, persistent (since the review's refutation of 2026-12-05: without it an
+exclusive `histLb` made the fire law vacuous), and whose compaction revisions are `Γ.kv`'s permits). For an auth-on view the
 entry is still `etcdSvcRest`'s and the argument above stands. For an auth-off view a program like C's can now
 prove `grpcServes` for its `grpc.start`ed server only by serving every defined entry with a handler bound to
 `Γ`; then the streams these axioms open at `a` are answered by that server's own `Watch` handler, the one whose

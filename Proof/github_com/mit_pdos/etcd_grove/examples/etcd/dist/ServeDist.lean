@@ -41,8 +41,9 @@ or none, and metadata meeting `outTokOkS`; the handler's refusal path is `isWatc
 process: `watchon-dist.md` F5, `f9-auth-combined-review.md` D1), which the member's watch handler meets as in
 its in-process proof (`watchUp`; with auth off, since #84 part 2 W (c), 2026-12-05, at the table's defined entry
 `etcdWatchSvc Γ.kv mid`: each response the handler's `watchDn` at its own watch server and facts, which
-`watchSrvAtV` binds to `mid`, auth mode `off` and `Γ.kv`'s history and compaction permits, what the member's
-`srvKVFacts` at KV names `kvSame` to `Γ.kv` give: `srvKVFacts_fire`, `srvKVFacts_cmp`;
+`watchSrvAtV` binds to `mid`, auth mode `off` and `Γ.kv`'s history and compaction permits, with its certified logs
+persistent, what the member's `srvKVFacts` at KV names `kvSame` to `Γ.kv` and `srvWOk` give: `srvKVFacts_fire`,
+`srvKVFacts_cmp`, `srvWOk`'s persistence law;
 `notes/axiom-review/p2-watch-c.md`), and raw writes, which establish no protocol (grpc-go closes a connection
 on a bad preface). `etcdAddrAt`'s `addrProto` lets another program dial, listen and accept at `a` or serve an
 empty grpc server there, none of which answers a call successfully (not an HTTP server: `http.register`
