@@ -86,7 +86,7 @@ def kaDn (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames) (tok : 
 instance kaDn_persistent (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames)
     (tok : Option GoString) (j : Nat) (r : w64 × w64) :
     Persistent (kaDn (GF := GF) s E γl γs tok j r) := by
-  unfold kaDn; infer_instance
+  unfold kaDn upAt; infer_instance
 
 /-- **The keep-alive stream's specification** (persistent): the handler's `Dn` is `kaDn`. -/
 def kaStreamSpec (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames)

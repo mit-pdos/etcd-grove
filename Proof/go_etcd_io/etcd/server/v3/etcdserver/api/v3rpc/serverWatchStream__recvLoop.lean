@@ -83,7 +83,7 @@ theorem v3rpc.srvRecvTok_upAtW (γ : v3rpc.StreamNames) (L : List v3rpc.WatchReq
     v3rpc.srvRecvTok (GF := GF) (Req := v3rpc.pbWatchRequest) γ (L ++ [m]) ⊢
       v3rpc.srvRecvTok (Req := v3rpc.pbWatchRequest) γ (L ++ [m]) ∗ v3rpc.upAtW γ L.length m := by
   rw [v3rpc.upAtW_eq_upAt]
-  exact srvRecvTok_upAt γ L m
+  exact srvRecvTok_upAt (Req := v3rpc.pbWatchRequest) γ L m
 
 /-- The answer token of the request received at position `L.length`. -/
 theorem v3rpc.ansPool_mint_snoc (γa : GName) (L : List v3rpc.WatchReqM) (m : v3rpc.WatchReqM) :

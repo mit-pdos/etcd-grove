@@ -570,8 +570,8 @@ theorem watchGRPCStream.run.wp_proof
                 exact Or.inr (Or.inr ⟨hl, ⟨_, rfl⟩, rfl, rfl⟩)
               ihave Hu := upLb_at (Req := v3rpc.pbWatchRequest) γs _ S.L.length
                 (.create (createOf P0.key P0.ed P0.rev P0.pn P0.sr P0.bd P0.o.base.prevKV)) (by simp) $$ Hlb
+              ihave Hu := v3rpc.upAtW_of_upAt _ _ _ $$ Hu
               unfold client.upAtOpt
-              rw [v3rpc.upAtW_eq_upAt]
               iexact Hu
           icases Hres with (⟨-, Htok⟩ | ⟨-, %L2, %HL2, Htok⟩)
           · iapply Hmk $$ %_ %(Or.inr rfl) Htok
@@ -1767,8 +1767,8 @@ theorem watchGRPCStream.run.wp_proof
                   exact Or.inr ⟨⟨_, rfl⟩, rfl, rfl, hne2⟩
                 ihave Hu := upLb_at (Req := v3rpc.pbWatchRequest) γs _ S1.L.length
                   (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) (by simp) $$ Hlb
+                ihave Hu := v3rpc.upAtW_of_upAt _ _ _ $$ Hu
                 unfold client.upAtOpt
-                rw [v3rpc.upAtW_eq_upAt]
                 iexact Hu
             icases Hres' with (⟨-, Htok⟩ | ⟨-, %L2, %HL2, Htok⟩)
             · iapply Hmk $$ %_ %(Or.inr rfl) Htok
@@ -2897,8 +2897,8 @@ theorem watchGRPCStream.run.wp_proof
                 exact Or.inr ⟨⟨_, rfl⟩, rfl, rfl, hne2⟩
               ihave Hu := upLb_at (Req := v3rpc.pbWatchRequest) γs' _ 0
                 (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) (by simp) $$ Hlb
+              ihave Hu := v3rpc.upAtW_of_upAt _ _ _ $$ Hu
               unfold client.upAtOpt
-              rw [v3rpc.upAtW_eq_upAt]
               iexact Hu
           icases Hres' with (⟨-, Htok⟩ | ⟨-, %L2, %HL2, Htok⟩)
           · iapply Hmk $$ %_ %(Or.inr rfl) Htok
