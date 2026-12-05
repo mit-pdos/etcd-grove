@@ -45275,6 +45275,162 @@ grpc's S6 (#81 7421090393) needs, for each reply type a server hands out and eac
   (re-proving `DecodeField`, `Decode`, `Unmarshal`, the `CodecOk` closure, and `MergeFrom` where its post is `decC`).
   The client then reads the facts by a law over `decC` (`decC l c ⊢ …`). Steps and files: `pb37-h-frz/READY-4.txt`.
 
+## `PbMarshalFailOk`: what is provable (2026-12-04 · #37 for #81's attack F · branch `pb37-failok/2026-12-04`, helper pb37-h-failok)
+
+`PbMarshalFailOk I O` (`Proof/google_golang_org/protobuf/proto/PbMarshalFailOk.lean`) is defined with the
+text coordinator-E approved (#81 7425570899): `appendOk`/`initOk` splitting `marshals`, `PbModelAppend(b,
+cached)` returning `nil` only under `appendOk` at any caches (frozen `roC`, and owned `ownC` given back), and
+`PbModelIsInit()` returning `true` only under `initOk` (frozen and owned). Proved at `wrapperspb.StringValue`
+(`pbStrValC_marshalFailOk`, linked `pbStrValC_marshalFailOk_linked`), over a second triple of its
+`PbModelAppend`, `specFail` (any content, `nil` only for a valid UTF-8 `Value`; the success `spec` is
+unchanged). Two parts of the planned work are not provable as planned; nothing was changed to get around them.
+
+**The generic failing specs** (`proto.MarshalPbFail` and the cached `Marshal`/`MarshalAppend`, from the success
+specs' pres minus `marshals`, plus `PbMarshalFailOk I O` and `¬ marshals c`): the model's `modelMarshal`, after
+an append returning `nil` (so `appendOk c`), calls `PbModelIsInit()`; the contract allows `false` there
+(`initOk c` fails, which `¬ marshals c` and `appendOk c` imply), and then the model returns `errRequiredNotSet`,
+a package variable its trusted no-op initializer never allocates (`TrustedCode/google_golang_org/protobuf/proto.lean`):
+the load is stuck, with no WP rule, so no failing spec has a proof. (The success specs never get there, since
+`PbCodecOk` makes `PbModelIsInit()` true for a content that marshals.) Ways out, each needing the lead's or
+coordinator-E's decision: (a) the failing specs take one more premise, the type's `PbModelIsInit()` returns `true`
+on every content (`roC`, and `ownC` given back), true of every translated type (all `PbModelIsInit` bodies are
+the constant `true`), proved per type from its `IsInit` spec; (b) the trusted model allocates `errRequiredNotSet`
+(a non-nil error, with a `proto` package fact saying so), which makes the specs provable as planned; (c) an
+amendment of the contract.
+
+**The any-caches append clauses at a type with a message-holding level below the root** (TxnRequest: `RequestOp`
+holds `RangeRequest`, ...; TxnResponse: `ResponseOp` holds `RangeResponse`; WatchResponse: `Event` holds
+`KeyValue`; QuePaxa's `DecideResponse`: `ClientBatch` holds `SingleMessage`): `PbModelAppend(b, true)` sizes every level below the root with
+`PbModelSize(true)` for its length prefix, and that call, at a level whose cache reads 0, recomputes it from its
+children's caches (`PbModelSize(true)` again) and stores the result. A child frozen with a stale cache makes that
+store stale-derived; if another thread's `proto.Size` refreshed the level between the load of 0 and the store,
+`pbMsg`'s flag (`InvPbCore.lean`: once set, the cache is `cacheStore n` in every later state) forbids it. This is
+protobuf-go's D-A race (`PbCacheFresh.lean`, `TestCachedSizeConcurrentStaleExcluded`), real in Go, so the clause
+is not just unproved but inconsistent with the freshness invariant, frozen or owned (an owned root's frozen
+sub-messages are `roC`). At a type whose levels below the root hold no message (StringValue, RangeResponse,
+PutResponse, ...) such a recomputation reads no cache and stores the size, and the clause is provable. This is the
+brief's stop condition: the approved fallback (`cached = false`, plus `cached = true` under `pbCacheFresh I l c`,
+and `ownCFresh` for the owned clause) goes back to coordinator-E through the lead.
+
+**Superseded in part (2026-12-04, helper pb37-h-failok2): the amended contract and the generic failing specs.**
+Coordinator-E OK'd the amendment (#81 7426412243; the text in the pb37 lead's `post-81-failok3.md`), which takes
+the fallback for the append and way (c) for `PbModelIsInit`: the contract names its own size-cache witness
+`fresh` (persistent), with a `PbModelSize(false)` clause producing it (as `PbCodecOk`'s) and a cached
+`PbModelSize(true)` clause; its append clauses are `PbModelAppend(b, true)` on a fresh message only (frozen with
+`fresh`, owned with `O.ownCFresh`), returning `nil` only for an `appendOk` content, and `appendOk` implies
+`marshals`; `PbModelIsInit()` returns `true` (frozen and owned). The text is in `PbMarshalFailOk.lean`, verbatim;
+`pbStrValC_marshalFailOk` re-proved with `strValFresh` (the witness of `pbStrValC_codecOk`).
+
+The generic failing specs are theorems (no axiom): `proto.MarshalPbFail` (uncached `Marshal`: its own
+`PbModelSize(false)` gives the witness), `proto.SizePbFail` (an uncached `proto.Size` giving `pbFailFresh`,
+`PbFailFresh.lean`: the analogue of `pbCacheFresh`, some witness meeting `PbFailFreshOk`, the contract's clauses on
+its witness), `proto.MarshalCachedPbFail` and `proto.MarshalAppendCachedPbFail` over `pbFailFresh`, and the owned
+`proto.MarshalCachedPbOwnedFail` and `proto.MarshalAppendCachedPbOwnedFail` over `ownCFresh` (from
+`proto.SizePbOwned`, which needs no `marshals`: no owned size variant is needed). The model's steps are in
+`PbMarshalFailWp.lean`: the fresh append returns an error (an `appendOk` content would marshal), and
+`modelMarshal` returns it before its `PbModelIsInit` check, so the stuck `errRequiredNotSet` load is never
+reached and the IsInit clauses are not used by these specs. Their posts give back the options and the owned
+message, **not the buffer**: the contract's failing append keeps it (the post is only `⌜err = nil → appendOk c⌝`),
+and `modelMarshal` appends into `b`'s array when the size fits. grpc's `codecV2.Marshal` returns its pooled
+buffer to the pool on that error (`pool.Put(buf)`, `models/grpc/encoding/proto/proto.go`), whose spec takes the
+buffer's ownership (`grpc.internal.mem.BinaryTieredBufferPool__Put.spec`, `ownBuf`): the failing pooled branch of
+the codec proof cannot be proved over these specs as they are. Fixing that needs the contract's failing append
+posts to give the buffer back (a text change for coordinator-E), not done here.
+
+**Known gap of the protobuf model: the required-field error.** `modelMarshal` (and the generated `PbModelUnmarshal`
+of a type that reaches a required field) returns `errRequiredNotSet`, whose initializer is trusted as a no-op
+(`TrustedCode/google_golang_org/protobuf/proto.lean`): the variable is never allocated, so a load of it is stuck,
+and the model does not model the `IsInit = false` path. pbgen does accept proto2 `required` fields
+(`models/protobuf/pbgen_core.py`'s doc, THE SUBSET and "required fields (proto2)"; `needs_init`, and the
+`PbModelIsInit` it writes for such a type, which is not constant), but no translated type reaches one: all 158
+translated `PbModelIsInit` bodies (main tree and parts, 2026-12-04) are the constant `true`. So every proof
+that reaches the check proves `PbModelIsInit()` returns `true` from its spec, and the path is unreachable in
+everything proved today; a type that reaches a required field would need the initializer modelled first.
+
+**The deep types: the amendment's test (2026-12-04, pb37-h-failok2).** The caches no longer stand in the way
+(the fresh append's sub-message sizes and appends are the success proofs', under the same witness), but four of
+the deep types cannot meet `PbMarshalFailOk` for another reason: their `marshals` is stricter than Go's marshal.
+`RequestOp`, `TxnRequest`, `ResponseOp` and `TxnResponse` (`PbTxnRequestOwn.lean`, `PbTxnResponseOwn.lean`; and
+the IRR's `TxnRequest` sub-instance, `PbInternalRaftRequestSubs.lean`: `txnReqDepth m + 1 ≤ pbRecursionLimit`)
+define `marshals` as the nesting within protobuf-go's recursion limit (10000), a condition of `Unmarshal` only:
+neither protobuf-go's marshal nor the generated `PbModelAppend` checks a depth (pbgen's `depth` is in
+`PbModelDecode` only), so a content nested deeper appends with `nil`, and no `appendOk` implying `marshals` can
+hold of it: `PbMarshalFailOk` is false at these types, not merely unproved. Measured against the real code: a
+`TxnRequest` nested 10001 times through `RequestOp.RequestTxn` marshals to 74,461 bytes without error and only
+its `Unmarshal` fails ("exceeded maximum recursion depth"; go.etcd.io/etcd/api/v3 v3.7.4, the module cache's
+protobuf-go; the test in the helper's scratch, `pb37-h-failok2/deeptxn/deep_test.go`). This is #81's attack F
+in a real instance: wherever grpc's codec models state a send's failure as `¬ marshals` at these types, a too-deep
+Txn request is a send Go performs and the model says fails. Not changed here (an instance's `marshals` is a
+statement the codec contracts are written over); reported to the lead. `WatchResponse` (`marshals` = its
+`CancelReason` valid UTF-8, not recursive) and the string-only types remain provable: there the failing triple
+is the success triple when the strings are valid, and the method's prefix up to the failing `ValidString`
+otherwise (not written yet: the remaining per-type instances, generated, are left to a later helper).
+
+## Decoded states stronger than `ownC`: the first step, and why the Watch asks wait (2026-12-04 · #37 for #81 and IRR 2a-ii · branch `pb37-decc/2026-12-04`, helper pb37-h-decc)
+
+Continues "Planned, not done: decoded states that say more than `ownC`" (the freeze-laws section above). Stopped
+early by the pb37 lead (the helper slot moved to `PbMarshalFailOk`); landed: the first step only.
+
+- **Landed: `pbcodec.CopyBytesOrNil.spec` says an empty copy is `nil`.** Post `s ↦* vs ∗ v ↦*{dq} vs` →
+  `… ∗ ⌜vs = [] → s = slice.nil⌝`, proved from the helper's body (`models/pbcodec`'s `if len(v) == 0 { return nil }`;
+  the proof already took that branch). This is the bytes fact every decoded implicit-presence `bytes` field rests on;
+  ledger entry 2026-12-04 (`notes/specs-only/ledger.md`). Its ten calls, in nine generated `*__PbModelDecodeField`
+  proofs (`PutRequest`, `RangeRequest`, `DeleteRangeRequest`, `Compare`, `WatchCreateRequest`,
+  `AuthRoleRevokePermissionRequest`, `SnapshotResponse`, `authpb.Permission`, `mvccpb.KeyValue`) drop the new
+  conjunct (`⟨Hs2, Hbody, -⟩`) until their decoding states use it. No axiom's statement names the spec.
+- **Designed, not done: (B) and (C)** (`/shared/tmp/zeldovich-proving-3/pb37/pb37-h-decc/DESIGN.md` §2-3, with the
+  exported laws `<t>DecC_freeze : decC ⊢ |={E}=> roC ∗ <t>BytesNil` and `rangeRespDecC_split : decC ⊢ |={E}=>
+  rangeRespRest ∗ rangeRespKvsOwn`). A work-in-progress patch for `RangeRequest` (`<t>NilV`, `<t>DecC`, the decoding
+  state's new last conjunct, `Unmarshal`/`Clone` posts at `<t>DecC`, `DecodeField`'s bytes case from the new post) is
+  in that directory (`wip-rangereq-B.patch`, not built). What it found: `MergeFrom` must carry the nil facts through
+  each of its `wp_join` invariants (`Clone`'s post is `decC`, and `Clone` is `MergeFrom` into an empty message), since
+  an empty source leaves the field and a non-empty one is copied by `append([]byte{}, …)` into a non-empty slice,
+  which is where most of the remaining work is.
+- **Why the Watch asks wait: `PbOwnedOk`'s first law has no update.** `decC l c ⊢ ownC l c`
+  (`PbOwned.lean:89`). A `WatchRequest` `decC` holding the create member owned, or a `WatchResponse` `decC` holding the
+  header owned, cannot entail today's `ownC`, which holds both frozen: freezing allocates `pbMsg`'s invariant
+  (`|={E}=>`). Option (a), `∀ E, decC ⊢ |={E}=> ownC`, consumes nothing (no generic proof uses the first component;
+  `InvGrpcCodec`'s receive clauses are over `decC` and already under `|={⊤}=>`) and costs one line per instance;
+  it is `PbOwnedOk` text, so it goes to coordinator-E (analysis: DESIGN.md §1). Option (b), an `ownC` whose member is
+  "frozen or owned", re-proves both types' `PbOwnedOk` closures. `WatchCreateRequest` needs no nil fact: etcd's
+  `recvLoop` normalizes `Key`/`RangeEnd` itself.
+
+### Continued (helper pb37-h-decc2, same branch)
+
+- **(C) done: `RangeResponse`'s decoded reply holds its `Kvs` slice whole.** `decC` is `rangeRespDecC`
+  (`PbRangeResponse.lean`): `rangeRespOwnP`'s struct, header and elements, with the slice at `DFrac.own 1` (the
+  decoder's and `Clone`'s own allocation; `rangeRespDecSt_dec` is the old freeze without forgetting the fraction,
+  `rangeRespDecSt_freeze` now its composition with `rangeRespDecC_own`, the first `PbOwnedOk` law). The client's law,
+  `rangeRespDecC_split : decC ⊢ |={E}=> rangeRespRest ∗ rangeRespKvsOwn`, persists the four visible fields and
+  drops the unknown fields and the cache: `rangeRespRest` (persistent: not `null`, `Header` with the header's own
+  `hdrRoC`, `More`, `Count`) and `rangeRespKvsOwn` (`Kvs ↦□ ss ∗ ss ↦* ps ∗ [∗list] kvRoC`, mvccpb's own frozen
+  `KeyValue`). Nothing of another component but its exported predicates. No `pbMsg` in either half: once the
+  cells are owned the message is never frozen again. `RangeResponse.PbModelUnmarshal`/`Clone`'s posts are
+  `rangeRespDecC` (the instance's closure only); `client/v3/RangeRespCodec.lean`'s receive goes through
+  `rangeRespDecC_own` (its restated `recvOwn` is unchanged; switching it to the split is grpc's).
+- **`PbOwnedOk`'s first law under a fancy update** (coordinator-E, #81 7425570899): `∀ l c E, decC l c ⊢ |={E}=>
+  ownC l c`, so that an instance's `decC` may hold more than `ownC` (a sub-message owned that `ownC` holds frozen) and
+  freeze it in the law. No generic proof consumed the component (DESIGN.md §1 of the first helper); every one of the
+  123 instance proofs (etcd's, wrapperspb, leasepb, membershippb, QuePaxa's) now ends `pbOwned_dec_of_ent h E` (the
+  generic lemma beside the law, `P ⊢ Q → P ⊢ |={E}=> Q`), rewritten by a script; no `ownC` was widened.
+- **WatchRequest's decoded state: the create member owned.** `decC` is `watchReqDecC`: the struct owned, its member
+  `watchReqUDecC` (a create request owned whole in its wrapper, the decoder's `watchCreateReqDecSt`; cancel and
+  progress frozen as in `ownC`), every level's unknown fields valid. The decoder's state, not `WatchCreateRequest`'s
+  `ownC`, so that the first law freezes it by the existing `watchCreateReqDecSt_freeze` (no copy of pb37-intro's
+  `watchCreateReqOwnC_freeze`, not yet on `lean`). The server's elimination law `watchReqDecC_elim : decC ⊢ |={E}=>
+  watchReqSrv` gives `⌜l ≠ null⌝`, the `RequestUnion` field `↦□`, and `watchReqUSrv`: the create request as
+  `WatchCreateRequest`'s own `(pbWatchCreateReqO).ownC` (by `watchCreateReqDecSt_own`), its wrapper's field `↦□`,
+  the others at their own `roC`. No nil-`RangeEnd` fact for `WatchCreateRequest` (etcd's `recvLoop` normalizes
+  `Key`/`RangeEnd` itself).
+- **WatchResponse's decoded state: the header owned.** `decC` is `watchRespDecC`: `watchRespOwnP` with the header
+  owned whole (`optHdrDec`, i.e. `hdrDecSt`, `ResponseHeader`'s owned predicate; it has no `PbOwned` instance) and its
+  unknown fields valid. The client's law `watchRespDecC_split : decC ⊢ |={E}=> watchRespRest ∗ watchRespHdrOwn`:
+  the six scalars, the events' slice `↦*□` and the frozen events (`eventRoC`) persisted, and the `Header` field `↦□`
+  with the header owned (`hdrDecSt`, which unfolds to the fields at `1` the old client model's `v3rpc.hdrOwn` holds).
+  The `dec` of both instances (`PbModelC`'s model-level object, whose `decC_dec` has no update) is restated over the
+  new `decC`; nothing outside the instance unfolds it. `WatchRequest`/`WatchResponse.PbModelUnmarshal`/`Clone`'s
+  posts are the new `decC` (`<t>DecSt_dec`; `<t>DecSt_freeze` keeps its statement, the law composed after it).
+
 ## Intro and freeze laws for grpc's K-a S6: TxnRequest, WatchRequest, QuePaxa's sub-messages (2026-12-04 · #37 for #81 · branch `pb37-intro/2026-12-04`, helper pb37-h-intro)
 
 grpc's switch (#81 7424210101, 7424970976) needs a producer to build every request it sends from struct literals and

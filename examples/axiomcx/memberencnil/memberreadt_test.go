@@ -409,6 +409,30 @@ func TestMemDecodeTMirror(t *testing.T) {
 		{`{"id":1,"peerURLs":["a"],"peerURLs":[]}`, ok},
 		{`{"id":1,"peerURLs":null,"peerURLs":["b"]}`, ok},
 		{`{"id":1,"id":2}`, ok},
+		// review-item2 (2026-12-04): the peer URLs' nil-ness where the decoder says non-nil.
+		{`{"id":1,"peerURLs":[ ]}`, ok},
+		{"{\"id\":1,\"peerURLs\":[\t\n\r ]}", ok},
+		{`{"id":1,"PeerURLs":[]}`, ok},
+		{`{"id":1,"peerurls":[]}`, ok},
+		{`{"id":1,"PEERURLS":["a"]}`, ok},
+		{`{"id":1,"peerURL` + q + `u017f":[]}`, ok}, // U+017F folds to s
+		{"{\"id\":1,\"peerURLſ\":[]}", ok},
+		{`{"id":1,"peerURLs":null,"peerURLs":[]}`, ok},
+		{`{"id":1,"peerURLs":[],"peerURLs":null}`, ok},
+		{`{"id":1,"peerURLs":[],"PeerURLs":null}`, ok},
+		{`{"id":1,"peerURLs":null,"PEERURLS":[ ]}`, ok},
+		{`{"id":1,"peerURLs":[],"peerURLs":[]}`, ok},
+		{`{"id":1,"peerURLs":["a"],"peerURLs":[ ]}`, ok},
+		{`{"id":1,"peerURLs":[],"peerURLs":["b"]}`, stuck},
+		{`{"id":1,"peerURLs":[],"peerURLs":true}`, bad},
+		{`{"id":1,"peerURLs":{}}`, bad},
+		{`{"id":1,"peerURLs":[""]}`, ok},
+		{`{"id":1,"peerURLs":[null]}`, ok},
+		{"{\"id\":1,\"peerURLs\":[\"\xff\xfe\"]}", ok},
+		{`{"id":1,"RaftAttributes":{"peerURLs":["a"]}}`, ok},
+		{`{"id":1,"RaftAttributes":{"peerURLs":[]},"peerURLs":[]}`, ok},
+		{`{"id":1,"Attributes":{"clientURLs":[]}}`, ok},
+		{`{"id":1,"peer_urls":[]}`, ok},
 		{`[1]`, bad},
 		{`"x"`, bad},
 		{`{"id":1`, bad},
@@ -455,7 +479,7 @@ func TestMemberSaveReadT(t *testing.T) {
 	mb.MustCreateBackendBuckets()
 	r := rand.New(rand.NewSource(2))
 	ids := []uint64{0, 1, 9, 10, 0x1234, 1<<63 - 1, 1 << 63, ^uint64(0)}
-	nonEmptyNil, total := 0, 0
+	nonEmptyNil, total, emptyPeer := 0, 0, 0
 	for round := 0; round < 400; round++ {
 		saved := map[uint64]*membership.Member{}
 		for i := 0; i < 50; i++ {
@@ -508,6 +532,13 @@ func TestMemberSaveReadT(t *testing.T) {
 			if st.peerNil && m.PeerURLs != nil {
 				t.Fatalf("saved %q: empty non-nil peer URLs read nil", v)
 			}
+			// review-item2: a saved non-nil peer slice (`[]` included) decodes non-nil and reads non-nil.
+			if m.PeerURLs != nil && (st.peerNil || got.PeerURLs == nil) {
+				t.Fatalf("saved %q: non-nil peer URLs, decoder peerNil %v, read %#v", v, st.peerNil, got.PeerURLs)
+			}
+			if m.PeerURLs != nil && len(m.PeerURLs) == 0 {
+				emptyPeer++
+			}
 			if m.ClientURLs != nil && len(m.ClientURLs) == 0 {
 				nonEmptyNil++
 			}
@@ -516,9 +547,10 @@ func TestMemberSaveReadT(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if total != 20000 || nonEmptyNil == 0 {
-		t.Fatalf("total %d, empty non-nil client URLs %d", total, nonEmptyNil)
+	if total != 20000 || nonEmptyNil == 0 || emptyPeer == 0 {
+		t.Fatalf("total %d, empty non-nil client URLs %d, peer URLs %d", total, nonEmptyNil, emptyPeer)
 	}
+	t.Logf("empty non-nil URL slices saved and read back non-nil: client %d, peer %d", nonEmptyNil, emptyPeer)
 }
 
 // rawMembers: the members bucket's values by key, through a read transaction.

@@ -197,8 +197,8 @@ theorem pbAuthUserChangePasswordReqC_ownedOk
     pbAuthUserChangePasswordReqO_ownCFresh, pbAuthUserChangePasswordReqO_anyC, pbEncC_pbAuthUserChangePasswordReqC]
   dsimp only [pbAuthUserChangePasswordReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthUserChangePasswordReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthUserChangePasswordReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthUserChangePasswordRequest) : IProp GF) ⊢ authUserChangePasswordReqAny l

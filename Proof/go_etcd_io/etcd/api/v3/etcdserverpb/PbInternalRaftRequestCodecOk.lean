@@ -195,8 +195,8 @@ theorem pbIrrC_ownedOk
     pbIrrO_ownCFresh, pbIrrO_anyC, pbEncC_pbIrrC]
   try dsimp only [pbIrrO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : IrrC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : IrrC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.InternalRaftRequest) : IProp GF) ⊢ irrAny l

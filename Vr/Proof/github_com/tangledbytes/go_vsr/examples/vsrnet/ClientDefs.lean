@@ -38,10 +38,6 @@ namespace github_com.tangledbytes.go_vsr.examples.vsrnet
 section pure
 variable [GooseExts]
 
-theorem storeOf_snoc' (l : List Entry) (e : Entry) :
-    storeOf (l ++ [e]) = (handle (storeOf l) e.op).1 := by
-  simp [storeOf, List.foldl_append]
-
 theorem handle_ok' (m : VsrModel.Store) {i : KvInput GoString GoString} (hi : InputOk i) :
     handle m (encOp i) = svcStep m i := by
   apply handle_encOp
