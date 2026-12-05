@@ -1,8 +1,8 @@
 ---
 upstream: none
-checked: 2026-11-04
+checked: 2026-12-05
 links: []
-blocks-proof: no
+blocks-proof: yes
 ---
 
 # bbolt: a read transaction of txid 0 lets `ReleasePendingPages` free pages it reads
@@ -28,9 +28,23 @@ was torn, or a damaged meta 1. `db.meta()` then picks meta 0; read transactions 
 finding 6); no test. A fresh database's current meta has txid 1 and txids only grow, so the
 reachable case needs a damaged meta page 1 at `Open`.
 
+**Correction (2026-12-05, #88 B7):** the "why not" above is wrong for a crash. The fork's crash-safe
+`init` (`db.go:751-776` at the pin) writes the freelist and root pages, syncs, then writes **both meta
+pages in one 8 KiB `writeAt`** and syncs. A power loss during that second write may leave meta page 0
+whole (txid 0) and meta page 1 torn, with pages 2 and 3 whole and durable. The fork's `needsInit`
+(`db.go:822`) keeps such a file, since meta 0 validates over its pages, so the next `Open` opens a
+database whose current meta has txid 0, and read transactions take txid 0: the release bug above is
+reachable after one power loss during a database's first creation (upstream too, where `init` is one
+4-page write that can tear the same way). Found by code reading while proving B7 (the crash-aware first
+`Open`, `notes/bbolt-durability-core.md`); no test yet. Candidate fork fixes, for review: (a)
+`needsInit` re-initializes every file of at most four pages that is not `init`'s whole image (such a
+file holds no committed data); (b) `init` writes meta page 1, syncs, then meta page 0, so a torn write
+leaves txid 1 current or no valid meta.
+
 ## Proof
 
-no: `fileHolds` excludes it: a well-formed file's current meta has txid at least 1
+yes, for B7 (2026-12-05): `Open.specC`'s generalized pre admits the partly initialized file a crash in
+`init` leaves, and the kept txid-0 file is outside `openOK` (every txid at least 1). Before B7: `fileHolds` excludes it: a well-formed file's current meta has txid at least 1
 (`Inv/FileHolds.lean`'s `fileOK`, the `fileHolds` docstring in `Spec/go_etcd_io/bbolt/Api.lean`;
 decided 2026-11-04: bbolt never leaves a current meta of txid 0 after `init`, since an in-process
 torn write is excluded (D22), the fork's `init` is crash-safe, and `WriteTo` copies a database of
