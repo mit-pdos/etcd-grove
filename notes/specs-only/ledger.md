@@ -30,8 +30,11 @@ One entry per defect, newest first, in this format:
   `etcdTxnSpecV` splits on the input check at the deployment's budget (`etcdMaxTxnOps = 128`): refused, exactly that
   description and no update; else nested Txns (`txnNestOk`) and lease-0 keep-lease puts, with a key-not-found arm;
   the M-specs and the proved specs under them carry the same arms (proved, no new trust). Auth-on entries unchanged.
-- **Decision.** Direction OK: coordinator-E #84 7446907886 (one entry per method, in-process side proved). Exact text:
-  pending.
+- **Decision.** Direction OK: coordinator-E #84 7446907886 (one entry per method, in-process side proved). Exact texts
+  T1-T4 (#84 7447245412) OK: coordinator-E #84 7447263748; gate before landing: a fresh non-author `axiom` review of
+  T1-T3 with Go regressions (flagged put on a missing key, duplicate-key Txn, 129-op Txn, and a refused Txn holding a
+  flagged put of a missing key: the check wins), confirming `etcdMaxTxnOps = 128` at every deployment. P1-P5 (proved)
+  texts in the land request.
 
 ## 2026-12-04: three nullary or workload `Prop`s of the spec plan converge to #89's forms: `Grpc.msgsFit`, `Lease.leasesOutliveRun`, `Auth.recordsFit`'s value bound (#89, its plan's F-a; #89 lead, helper specplan)
 
