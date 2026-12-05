@@ -15822,11 +15822,39 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   such a file (the fork's crash-safe `init`, `openOK_initPartial`). `memberFirstCrash.law` (etcd's crash line) needs the
   same.
 - **Evidence.** `notes/bbolt-netscw-proof-plan.md` B7; `notes/bbolt-durability-core.md`, "B7".
-- **Proposed change.** Add `fileInitC`, `fileHoldsMDurCI`, the law `boltCrashRec_crashI` (the crash law over the `init`
-  phase), and new variants `Open.specCI` (over `fileHoldsMDurCI`) and `Open.specCN` (the name absent: the record
-  allocated at the create, phase `init`), with a law that drops a record whose inode the crash does not name.
-  `Open.specC` is unchanged and is a corollary.
+- **Proposed change (2026-12-04, superseded).** Add `fileInitC`, `fileHoldsMDurCI`, the law `boltCrashRec_crashI` (the
+  crash law over the `init` phase), and new variants `Open.specCI` (over `fileHoldsMDurCI`) and `Open.specCN` (the name
+  absent: the record allocated at the create, phase `init`), with a law that drops a record whose inode the crash does
+  not name. `Open.specC` is unchanged and is a corollary.
+- **Correction (2026-12-05, #88 7410821635, the standing rule of one canonical spec per function: no variants, no adapter
+  corollaries).** `Open.specC` itself is generalized in place; `Open.specCI`/`Open.specCN` are not added.
+- **Proposed change (2026-12-05, in place).**
+  - Vocabulary (`ApiCrash.lean`): `fileInitC i` (sealed: a partly initialized durable file, every byte zero or
+    `initImg`'s, at most four pages, settled, no sync cut; the empty file is one) and `fileHoldsMDurCI i D :=
+    fileHoldsMDurC i D ∨ (⌜D = ∅⌝ ∗ fileInitC i)`.
+  - `Open.specC`, one triple, a case split on the input `h.cur !! b` inside it: the caller gives a share `q` of the
+    claim on `b`, and the update takes the other share `r` with the file (`openFileC h b D`: `fileHoldsMDurCI i D` when
+    `b` holds the file `i`, `⌜D = ∅⌝` when `b` is absent). The update commits right after `os.OpenFile` for an existing
+    file, and at the create step inside `os.OpenFile` when `b` is absent; it gives the record `boltCrashRec γ i D D`
+    and the share `r` as `crOut` leaves it (the create logged), `crIno b h oc i` naming the inode. The success post
+    gives the share `q` as `crOut` leaves it.
+  - The crash law `boltCrashRec_crash` generalized in place: its file is `fileHoldsMDurCI i0 D'`, so it covers a record
+    in `init` (the `init` phase's crash images, `bCrash`: `bGoodInit` or `bGood ∅`, give `fileInitC`); internally
+    `bR`'s phase restriction is lifted.
+  - `fileHoldsMDurCI_crash`: a `fileHoldsMDurCI` file not yet taken survives a crash (replacing the backend's
+    `fileHoldsMDurC_crash` on such files).
+  - A crash before the creation is durable leaves no `db`. No bbolt law is needed for it: the record is dropped
+    (affine), and the caller reads `b`'s absence off its share of the claim (`crOut`'s logged create, the names'
+    crash law). After the creation is durable, the generalized `boltCrashRec_crash` applies.
+  - Prerequisite found (2026-12-05): the record must exist from the create step on, since a crash right after the
+    create may leave `b` naming the new empty file, whose new-generation resources no one could claim otherwise. So
+    the create step's commit must hand over the new file's `OsMeta` (`crMeta`), which `os.OpenFile.specCreateS` gives
+    only in its post. That is an in-place generalization of `os.OpenFile.specCreateS`/`specCreateSnc` (the update's
+    outcome resource `crOut o ∗ crMeta o`, `crMeta` dropped from the post), proved locally in
+    `Proof/os/OpenFileS.lean` (the meta is in hand at the commit). Its callers (the WAL, bbolt's shared open,
+    fileutil's lock files, walfs) take `crMeta` from their update's post. Pending review with the statement.
 - **Decision.** Posted for review, #88 7404187727 (cc etcd-grove-03 on #50 7404187993); proof before landing, no axiom.
+  The in-place form: statement sent to the #88 lead for review (2026-12-05).
 ## 2026-12-04: B3's approved restatements (`memberEnc`, `membersOf`, `ccValidOn`) not applied: `memberEnc := memberJson` is unsound, and the read is outside the model decoder's subset (Recover B3)
 
 - **Spec.** `apply.memberEnc` (opaque, `apply/RestModel.lean`) in `schema.membershipBackend.MustSaveMemberToBackend.spec`
