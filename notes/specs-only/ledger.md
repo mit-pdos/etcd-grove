@@ -59,6 +59,24 @@ One entry per defect, newest first, in this format:
 - **Decision.** Upamanyu, #89 7420568193 (answer 6: correct the three through ledger entries); the `recordsFit`
   simplification by the #89 lead (proof-internal: it removes a premise, adds none).
 
+## 2026-12-05: `etcd_dist.bootRTOk` names one network for all peers: one `∃ γn` outside the `□ ∀` (#89 step 2, item 1; #85's restatement; decided)
+
+- **Spec.** `etcd_dist.bootRTOk` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/S5Interim.lean`), a premise
+  in the pre of the interim axiom `bootstrap.wp_proof_dist` (`bootstrap.specDist`,
+  `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean`). No SpecPlan counterpart.
+- **Defect.** The network names sat inside the `□ ∀`, one `∃ γn` per peer, so a proof of `bootstrap` had no single
+  `http.HttpNet` to pass to `rafthttp.NewRoundTripper` and to `isMemberBootstrapped.specNet` (which takes one fixed
+  `H` with `∀ a, (H.proto a).membersOk`). The deployment has one network names for all peers (`memberNet gr dir γ`).
+- **Evidence.** #85 7423295951 (`isMemberBootstrapped` proved and linked as `wp_isMemberBootstrappedNet` over
+  `specNet`); both discharge sites (`dist/server/MainLogger.lean`, `dist/crash/MemberCrashBoot.lean`) already derive
+  every peer's protocol at the one `memberNet gr dir γ` (`peerFactAt`).
+- **Change (before → after).** Before: `(□ ∀ pid a, ⌜pid ∈ γ.vs ∧ pid ≠ id ∧ "http://" ++ a ∈ dir pid⌝ -∗ ∃ γn,
+  httpProtoAtG a (raftProto (netRh γn))) ∗ noProxyEnv`. After: `∃ γn, (□ ∀ pid a, ⌜pid ∈ γ.vs ∧ pid ≠ id ∧
+  "http://" ++ a ∈ dir pid⌝ -∗ httpProtoAtG a (raftProto (netRh γn))) ∗ noProxyEnv`. A stronger premise: the interim
+  axiom narrows. Only the two discharge sites' proof terms move the `∃`; no `Spec`/`TopLevel` file changes.
+- **Decision.** OK: coordinator-E, the text of #85 7423295951; "land alone now", #89 7437599709 (etcd-grove-03 agreed,
+  no conflict with B4: #89 7437497573). (Item 2 of #89 step 2, retiring `leasePeersOk` through this fact, is off:
+  option (c), #89 7437599709.)
 ## 2026-12-05: `auth.NewAuthStore`'s off-mode admin request clauses take any `r : Loc`, false of Go (#89 step 1b; decided, coordinator-E #89 7421089722, corrected form 7421225171)
 
 - **Specs.** `apply.authReqContract` (`Proof/.../etcdserver/apply/Contracts.lean`) gains a request predicate
