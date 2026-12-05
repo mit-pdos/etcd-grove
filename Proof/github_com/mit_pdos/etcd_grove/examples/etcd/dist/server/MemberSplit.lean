@@ -531,7 +531,7 @@ theorem memberUpOnL_req (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
       ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
   iintro H
   iunfold etcdstart.memberUpOnL at H
-  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hreq, #Hrd, Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, Htls,
+  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, Htls,
     Hbon, #Hlrd⟩
   ihave #Hl := srvLeaseRd_lessorRd s E lm $$ Hlrd
   icases Hl with ⟨#Hl1, #Hl2⟩
@@ -541,7 +541,7 @@ theorem memberUpOnL_req (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact HE
-    iframe Hpool Hrs Hreq Hrd Hlb Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Htls Hbon Hlrd
+    iframe Hpool Hrs Hcvo Hreq Hrd Hlb Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Htls Hbon Hlrd
   isplitl [Hlg]
   · iexact Hlg
   iexists (AuthC.on γa).isOn, E, { ρ with wait := γw }
@@ -556,7 +556,9 @@ theorem memberUpOnL_req (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
   · iexact Hl1
   isplitr
   · iexact Hl2
-  iexact Hpool
+  isplitr
+  · iexact Hpool
+  iexact Hcvo
 
 end split
 

@@ -123,6 +123,9 @@ theorem wp_Start_builtL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid .off s γA ci TM E ρ ρ.rd (srvEr ρ E₀ (W64 0) (W64 0) bootKV id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) (W64 0) (W64 0) bootKV N $$ Hsb with ⟨Hsb, #HmidS, -⟩
+  -- (#85 h36) the server's `ClusterVersion()` contract, kept for the peer `/version` route
+  icases isServerBuiltC_cv .off s γA ci TM E ρ ρ.rd (srvEr ρ E₀ (W64 0) (W64 0) bootKV id (srvTrKey γn γk) (srvTrStopK γk))
+    γrn b (W64 0) (W64 0) (W64 0) bootKV N $$ Hsb with ⟨Hsb, #Hcvo⟩
   ihave #Hnm' := Hnm
   iunfold srvNetMember at Hnm'
   icases Hnm' with ⟨⟨%γdp, #Hpok⟩, -⟩
@@ -185,24 +188,25 @@ def memberBuiltOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (
     □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.RD)
 
 /-- **A member started with auth on, with the lessor at `γl`, from its parts** (`memberUpOn_intro`'s, for
-`memberUpOnL`): its conjuncts, the views at the slot `AuthC.on γa`'s mode, and the lessor's name. -/
+`memberUpOnL`): its conjuncts, the views at the slot `AuthC.on γa`'s mode, and the lessor's name; (#85 h36) with the
+server's `clusterVersionOk`. -/
 theorem memberUpOnL_intro (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
     (γn : NetNames GF) (id : w64) (γa : auth.AuthNames) (E : apply.AEnv GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (m : lease.Mode) (γl : GName) :
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
         cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-      srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗
+      srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
       isServerReqM (AuthC.on γa).isOn s E { ρ with wait := γw } ∗ isServerReadM (AuthC.on γa).isOn s E ρ.rd ∗
       srvAuthLb s E ∗ srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
       srvGoRes s ∗ srvLgReader s ∗ srvBemuReader s ∗
       ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
       srvPeerCtl γn s id ∗ □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.RD ∗ srvLeaseRd s E m ⊢
     memberUpOnL (GF := GF) s ρ E₀ lg γn id γa m γl := by
-  iintro ⟨%HEc, #Hrp, #Hrvb, #Hreq, #Hrd, #Hlb, #Hwb, #Hsf, Hgo, Hlg3, Hbemu, Hrslots, Hctl, #Htls, #HBF, #Hlrd⟩
+  iintro ⟨%HEc, #Hrp, #Hrvb, #Hcvo, #Hreq, #Hrd, #Hlb, #Hwb, #Hsf, Hgo, Hlg3, Hbemu, Hrslots, Hctl, #Htls, #HBF, #Hlrd⟩
   iunfold memberUpOnL
   iexists E, cfg, γw
   isplitr; · ipureintro; exact HEc
-  iframe Hrp Hrvb Hreq Hrd Hlb Hwb Hsf Htls HBF Hlrd
+  iframe Hrp Hrvb Hcvo Hreq Hrd Hlb Hwb Hsf Htls HBF Hlrd
   iframe
 
 /-- `wp_Start_builtL` with auth on (#50 F7 S2 step 4): from `memberBuiltOnL`, `memberUpOnL` (`Start` at the auth
@@ -241,6 +245,11 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
     (srvErM (AuthC.on γa).isOn ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
       (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N $$ Hsb
     with ⟨Hsb, #HmidS, -⟩
+  -- (#85 h36) the server's `ClusterVersion()` contract, kept for the peer `/version` route
+  icases isServerBuiltC_cv (.on γa) s γA ci TM E ρ ρ.rd
+    (srvErM (AuthC.on γa).isOn ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
+      (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N $$ Hsb
+    with ⟨Hsb, #Hcvo⟩
   ihave #Hnm' := Hnm
   iunfold srvNetMember at Hnm'
   icases Hnm' with ⟨⟨%γdp, #Hpok⟩, -⟩
@@ -271,6 +280,8 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
     · iexact Hrp
     isplitr
     · iexact Hrvb
+    isplitr
+    · iexact Hcvo
     iframe Hreq Hrd Hlb Hwb Hsf Htls HBF Hlr
     iframe
     iunfold srvPeerCtl

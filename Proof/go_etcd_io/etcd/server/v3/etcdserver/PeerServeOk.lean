@@ -12,18 +12,19 @@ the member's whole `memberUpL`:
   `leasehttp.NewHandler` takes of the lessor (inside `s.LeaseHandler()`);
 * `isServerReadM on s E ρ.rd` (some auth mode `on`): what `s.ApplyWaitCommit` takes (`NewHandler`'s `waitch`);
 * `hkvSrvOk s E.γ`: what `s.HashKVHandler()` takes (the cluster's id, the KV);
-* `dgSrvOk s ρ.rd F` (some read-side state function `F`): what `s.DowngradeEnabledHandler()` takes.
-`srvPeerServeOk_intro` builds it from a started server's request and read views, its lessor's reader side and the
-run pool (all in `etcdstart.memberUpL`/`memberUpLK`/`memberUpOnL`); one elimination law per conjunct.
-Not here (not derivable from those today): the `/version` route's `etcdhttp.verSrvOk` (its `clusterVersionMono`
-of the cluster needs `RaftCluster.Version.spec`, `membership`'s initialization and the cluster non-nil) and the
-`/members` route's cluster contract (`rcClusterOk`, on the `peermembers` branch).
+* `dgSrvOk s ρ.rd F` (some read-side state function `F`): what `s.DowngradeEnabledHandler()` takes;
+* `etcdhttp.verSrvOk s` (#85 h36, 2026-12-05): what the `/version` route's handler reads, the cluster field and its
+  `Version()` contract (`clusterVersionMono`, which `NewServer` proves and `clusterVersionOk` carries).
+`srvPeerServeOk_intro` builds it from a started server's request and read views, its lessor's reader side, the
+run pool and `clusterVersionOk s` (all in `etcdstart.memberUpL`/`memberUpLK`/`memberUpOnL`); one elimination law per
+conjunct. Not here: the `/members` route's cluster contract (`rcClusterOk`, on the `peermembers` branch).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HashKVHandlerDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheck
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.VersionDefs
 
 @[expose] public section
 
@@ -50,20 +51,21 @@ header). -/
   iprop(srvRunPool s E ρ.rd ∗
     srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗
     (∃ on : Bool, isServerReadM on s E ρ.rd) ∗
-    hkvSrvOk s E.γ ∗ (∃ F : List EntryModel → KVState, dgSrvOk s ρ.rd F))
+    hkvSrvOk s E.γ ∗ (∃ F : List EntryModel → KVState, dgSrvOk s ρ.rd F) ∗
+    etcdhttp.verSrvOk s)
 
 instance srvPeerServeOk_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     Persistent (srvPeerServeOk (GF := GF) s E ρ) := by
   unfold srvPeerServeOk; infer_instance
 
 /-- **`srvPeerServeOk` from a started server's views** (`memberUp*_req`): the request and read views at one auth
-mode `on`, the lessor's reader side, and the run pool. -/
+mode `on`, the lessor's reader side, the run pool, and the server's `clusterVersionOk` (#85 h36). -/
 theorem srvPeerServeOk_intro (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isServerReqM (GF := GF) on s E ρ ∗ isServerReadM on s E ρ.rd ∗
       srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗
-      srvRunPool s E ρ.rd ⊢
+      srvRunPool s E ρ.rd ∗ clusterVersionOk s ⊢
     srvPeerServeOk s E ρ := by
-  iintro ⟨#Hreq, #Hrd, #Hlr, #Hlp, #Hpool⟩
+  iintro ⟨#Hreq, #Hrd, #Hlr, #Hlp, #Hpool, #Hcvo⟩
   ihave #Hreq' := (isServerReqM_split on s E ρ).1 $$ Hreq
   icases Hreq' with ⟨⟨%v, #Hf⟩, -⟩
   iunfold srvReqFieldsAtM at Hf
@@ -79,14 +81,20 @@ theorem srvPeerServeOk_intro (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
   iframe Hpool Hlr Hlp
   isplitr
   · iexists on; iexact Hrd
+  iunfold clusterVersionOk at Hcvo
+  icases Hcvo with ⟨%clv, #Hclv, #Hcvm, -⟩
   isplitr
   · iunfold hkvSrvOk
     iexists v.cluster, v.cid, rv.kv
     iframe Hcl Hcid Hkva Hmvcc
-  iexists kvStM on ρ.rd.kv
-  iunfold dgSrvOk
-  iexists v.cluster, v.cid, v.electionTicks, v.tickMs, rv.read
-  iframe Hcl Hrc Hcid Het Htm Hra Hrn
+  isplitr
+  · iexists kvStM on ρ.rd.kv
+    iunfold dgSrvOk
+    iexists v.cluster, v.cid, v.electionTicks, v.tickMs, rv.read
+    iframe Hcl Hrc Hcid Het Htm Hra Hrn
+  iunfold etcdhttp.verSrvOk
+  iexists clv
+  iframe Hclv Hcvm
 
 /-- The gRPC run pool, out of `srvPeerServeOk`. -/
 theorem srvPeerServeOk_runPool (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
@@ -126,8 +134,16 @@ theorem srvPeerServeOk_dg (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     srvPeerServeOk (GF := GF) s E ρ ⊢ ∃ F : List EntryModel → KVState, dgSrvOk s ρ.rd F := by
   iintro #H
   iunfold srvPeerServeOk at H
-  icases H with ⟨-, -, -, -, -, #Hd⟩
+  icases H with ⟨-, -, -, -, -, #Hd, -⟩
   iexact Hd
+
+/-- The `/version` route's server facts (`versionHandler`'s premise), out of `srvPeerServeOk` (#85 h36). -/
+theorem srvPeerServeOk_ver (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    srvPeerServeOk (GF := GF) s E ρ ⊢ etcdhttp.verSrvOk s := by
+  iintro #H
+  iunfold srvPeerServeOk at H
+  icases H with ⟨-, -, -, -, -, -, #Hv⟩
+  iexact Hv
 
 end defs
 
