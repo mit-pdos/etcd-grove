@@ -39,7 +39,7 @@ theorem v3rpc.AuthAdmin.requireAuthInfo.wp_proof
   iunfold srvAuthAt at Hau
   icases Hau with ⟨%st, %cca, #Has, #Hreq, #Hreqb, #Hcca, #Hast⟩
   iunfold apply.isAuthStore at Hast
-  icases Hast with ⟨%ai, %Hai, -, -, -, -, -, #HEn, -⟩
+  icases Hast with ⟨%ai, %Hai, -, -, -, -, #HEn, -⟩
   subst Hai
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit

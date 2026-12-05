@@ -613,13 +613,37 @@ def srvRestOwn (M : auth.AuthMode) (γB : backend.BNames) (c : Loc) (r : apply.R
     ⌜memIdOk r.mem ∧ restPresent r.bk⌝)
 
 
+/-- **The auth buckets of the buckets `r` decode** (#89 step 1c, 2026-12-05;
+`notes/axiom-review/newauthstore-reqclause.md`, A): every value of `authUsers` is a user record's
+encoding (`proto.Marshal` of an `authpb.User`) whose roles are valid UTF-8, every value of
+`authRoles` a role record's. What every reader of a record needs: `UnsafeGetUser`/`UnsafeGetAllUsers`
+and `UnsafeGetRole`/`UnsafeGetAllRoles` `lg.Panic` when `proto.Unmarshal` fails
+(`storage/schema/auth_users.go:56-70`, `:96-105`, `auth_roles.go` likewise), and protobuf-go's
+decoder refuses a non-UTF-8 proto3 `string` (`User.roles`). True of etcd: the auth store is the only
+writer of the two buckets, and it puts only `Marshal`'s output, of roles granted by decoded requests
+(`UserGrantRole`'s valid-UTF-8 role). -/
+def authRecsOk (r : GMap GoString backend.BktData) : Prop :=
+  (∀ n v, ((r.lookup go!"authUsers").getD ∅).lookup n = some v →
+    ∃ ur : auth.UserRec, v = auth.userEncode ur ∧ ∀ x ∈ ur.roles, utf8Valid x) ∧
+  (∀ n v, ((r.lookup go!"authRoles").getD ∅).lookup n = some v →
+    ∃ rr : auth.RoleRec, v = auth.roleEncode rr)
+
+/-- `authRecsOk` reads only the two auth buckets: a put into another bucket keeps it. -/
+theorem authRecsOk_insert_ne (r : GMap GoString backend.BktData) (b : GoString) (v : backend.BktData)
+    (hu : b ≠ go!"authUsers") (hr : b ≠ go!"authRoles") (h : authRecsOk r) :
+    authRecsOk (r.insert b v) := by
+  unfold authRecsOk at *
+  rw [GMap.lookup_insert_ne _ _ hu, GMap.lookup_insert_ne _ _ hr]
+  exact h
+
 /-- **The server's `AEnv.RW`**: the backend's tracked buckets' client half at some value, **the
 rest buckets present** (what the stores' writers the workload does not reach would need:
 `SetDowngradeInfo`'s `MustSaveDowngradeToBackend` puts in `cluster`, the alarm store's
 `MustPutAlarm` in `alarm`, the auth store's writers in theirs, each fatal on a missing bucket;
 2026-11-02, the cluster-rows stage, until then any value; the lessor's put right, drawn from it
 without the presence fact, is a separate follow-up; the apply thread holds the half at its model
-in `srvRestOwn` and never lends it). -/
+in `srvRestOwn` and never lends it). (#89 step 1c-A, to come: the auth buckets lent idle and
+well formed, `authRecsOk`; `notes/axiom-review/newauthstore-1c.md`.) -/
 def srvRestRW (γB : backend.BNames) : IProp GF :=
   iprop(∃ r, backend.rbOwn γB r ∗ ⌜restPresent r⌝)
 

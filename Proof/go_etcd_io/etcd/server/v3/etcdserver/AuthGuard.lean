@@ -220,7 +220,7 @@ theorem adminNilOk_of_isAuthStore (st : GoInterface) (Pk : mvcc.KBReal → IProp
     apply.isAuthStore st Pk f BT RD M RW ⊢ adminNilOk st RD M := by
   iintro H
   iunfold apply.isAuthStore at H
-  icases H with ⟨%ai, %Hai, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+  icases H with ⟨%ai, %Hai, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     #HNil⟩
   iunfold adminNilOk
   iexists ai
