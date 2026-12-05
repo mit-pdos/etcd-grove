@@ -288,6 +288,20 @@ theorem fileAtCrashF_mono (L : GooseLocalGS GF) (p : GoString) (D : Data)
   iframe Hlb
   ipureintro; exact crashLeaves_mono hc (hP x)
 
+/-- `fileAtCrashFS` is monotone in its crash promise. -/
+theorem fileAtCrashFS_mono (L : GooseLocalGS GF) (p : GoString) (D : Data)
+    (P P' : Ino → Option Node → Prop) (hP : ∀ x v, P x v → P' x v) :
+    fileAtCrashFS (hG := ⟨G, L⟩) p D P ⊢ fileAtCrashFS (hG := ⟨G, L⟩) p D P' := by
+  unfold fileAtCrashFS nameCrash
+  iintro ⟨%R, %d, %b, %dq, %j, %qc, %h, %x, %hp, #Hinv, #Hsh, Hp, Hc, Hn, ⟨%n, #Hlb, %hc⟩, Hf⟩
+  iexists R, d, b, dq, j, qc, h, x
+  iframe Hinv Hsh Hp Hc Hn Hf
+  isplitr
+  · ipureintro; exact hp
+  iexists n
+  iframe Hlb
+  ipureintro; exact crashLeaves_mono hc (hP x)
+
 /-- The old generation's claim on index `i`'s name is in the directory the crashed tree has at `sd`. -/
 theorem old_dir (L : GooseLocalGS GF) (R : Roots) (V' : Hist) (sd d b : GoString) (i : w64)
     (J j : Ino) (dq : DFrac) (hJ : lookupH R V' sd = some (.dir J)) (hb : NameOk b)
@@ -468,7 +482,7 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 def fileOldF (L : GooseLocalGS GF) (sd : GoString) (img : w64 → Data → IProp GF) (E : GMap w64 Unit)
     (i : w64) (D : Data) : IProp GF :=
   iprop(((⌜E !! i ≠ none⌝ ∗ fileAtCrashFS (hG := ⟨G, L⟩) (snap.snapDBPath sd i) D durNamed) ∨
-    (⌜E !! i = none⌝ ∗ fileAtCrashF (hG := ⟨G, L⟩) (snap.snapDBPath sd i) D pendNamed)) ∗ □ img i D)
+    (⌜E !! i = none⌝ ∗ fileAtCrashFS (hG := ⟨G, L⟩) (snap.snapDBPath sd i) D pendNamed)) ∗ □ img i D)
 
 /-- What the old generation holds at index `i`. -/
 def oldAt (L : GooseLocalGS GF) (sd : GoString) (img : w64 → Data → IProp GF) (E : GMap w64 Unit)
@@ -529,7 +543,8 @@ theorem step_index (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
         · ileft; iframe Hf; ipureintro; exact hE
         iexact Himg
       iempintro
-    · imod step_file Q L L' Dl tt V' hV R J sd i D hJ hDl pendNamed
+    · ihave Hf := fileAtCrashFS_F (hG := ⟨G, L⟩) _ _ _ $$ Hf
+      imod step_file Q L L' Dl tt V' hV R J sd i D hJ hDl pendNamed
         (fun x v h => h) $$ Hk HshR Hcr Hf Hs with ⟨%Dn, %hDn, -, Hcr, Hout⟩
       icases Hout with (⟨%hv, Hfr⟩ | ⟨%hv, Hf⟩)
       · have hkp : ¬ keepP V' J E i := by
@@ -555,8 +570,7 @@ theorem step_index (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
           · iright
             isplitr
             · ipureintro; exact hE
-            iapply fileAtCrashF_mono L' _ _ durNamed pendNamed (fun x v h => Or.inr h)
-            iapply fileAtCrashFS_F (hG := ⟨G, L'⟩) _ _ _ $$ Hf
+            iapply fileAtCrashFS_mono L' _ _ durNamed pendNamed (fun x v h => Or.inr h) $$ Hf
           iexact Himg
         iempintro
   | none =>

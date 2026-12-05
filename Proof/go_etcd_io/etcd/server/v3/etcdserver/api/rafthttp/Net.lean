@@ -210,7 +210,8 @@ def snapFreeAll (p : w64 → GoString) : IProp GF :=
 /-- **A file of the snapshot directory `sd` at index `i`, holding `D`** (D6-T6, 2026-11-25): durable
 (`backend.fileAtDurS`: its bytes and its name survive every crash) when its index is saved (`E`), linked
 but not yet durable (`backend.fileAtPend`: its bytes durable, its name maybe not, `SaveDBFrom` between its
-`os.Link` and its directory sync) otherwise. ((iii′), B4-R R4, 2026-12-05; etcd-grove-03 #50 7439081520, coordinator-E
+`os.Link` and its directory sync) otherwise; settled in both arms since (iii′)'s pending arm (coordinator-E #50
+7439731848, 2026-12-05: `fileAtPend` over `bbolt.fileHoldsMDurS`). ((iii′), B4-R R4, 2026-12-05; etcd-grove-03 #50 7439081520, coordinator-E
 7439045295) A saved file is settled too (`fileAtDurS`, `bbolt.fileHoldsMDurS`: no sync cut, its crash sizes known):
 `SaveDBFrom` creates it (`os.CreateTemp`, so `cut = none`) and syncs it with its bytes (`Fsync`, `xs := some [size]`)
 before its link, and a crash leaves a durable file so (`backend.fileHoldsMDurS_crash`); until then `fileAtDur`. -/

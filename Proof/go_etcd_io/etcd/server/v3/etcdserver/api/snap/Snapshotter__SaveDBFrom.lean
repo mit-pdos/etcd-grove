@@ -32,7 +32,9 @@ create starts a file's `OsMeta` with `cut = none`), writes it, and syncs it with
 extension's `wp_osFsync`: `lo = hi = size`, `xs := some [size]`, `cut` untouched; never `wp_osFsyncB`, the only
 operation that sets a cut), before its `os.Link` and the directory's sync, which touch names, not the file's
 `OsMeta`. A kept file (`ErrExist`) is one an earlier save made so, or one a crash left (`initMeta`: no cut, the crash
-sizes the size). It claims no `0 < length`: an empty stream of `∅` (`boltImage [] ∅`) saves an empty file. -/
+sizes the size). (coordinator-E #50 7439731848) The pending arm is settled too (`backend.fileAtPend` over
+`fileHoldsMDurS`): the link's step puts the file there settled (true by the same reasons, before the link), and the
+kept-file path's step from the pending arm to the saved one keeps the settled facts the pending file already has. It claims no `0 < length`: an empty stream of `∅` (`boltImage [] ∅`) saves an empty file. -/
 axiom snap.Snapshotter.SaveDBFrom.wp_proof : snap.Snapshotter.SaveDBFrom.spec (GF := GF) (hG := hG)
 
 end proof

@@ -242,8 +242,11 @@ def pendNamed (i : Ino) (v : Option Node) : Prop := v = none ∨ v = some (.file
 /-- **The file at `path` holds `D`, durably** (exclusive; see the file header). -/
 def fileAtDur (path : GoString) (D : Data) : IProp GF := onFs (fileAtCrashF path D durNamed)
 
-/-- **The file at `path` holds `D`, its bytes durable, its name not yet** (exclusive). -/
-def fileAtPend (path : GoString) (D : Data) : IProp GF := onFs (fileAtCrashF path D pendNamed)
+/-- **The file at `path` holds `D`, its bytes durable and settled, its name not yet** (exclusive). ((iii′)'s pending
+arm, coordinator-E #50 7439731848, 2026-12-05) The file `fileHoldsMDurS` (no sync cut, the crash sizes known), as
+`fileAtDurS`'s: so the snapshot directory's step from a pending file to a saved one (`SaveDBFrom`'s kept-file path)
+keeps facts it already has instead of asserting new ones. -/
+def fileAtPend (path : GoString) (D : Data) : IProp GF := onFs (fileAtCrashFS path D pendNamed)
 
 /-- **The file at `path` holds `D`, durably and settled** (exclusive; (iii′), 2026-12-05): `fileAtDur` with
 the file `fileHoldsMDurS`. -/
@@ -308,7 +311,11 @@ theorem fileAtPend_fileAt (path : GoString) (D : Data) :
   unfold fileAtPend fileAt
   cases hc : theFs GF with
   | none => rw [onFs_none hc, onFs_none hc]
-  | some c => rw [onFs_some hc, onFs_some hc]; exact @fileAtCrashF_fileAtF _ _ _ _ c.S c.ok c.has _ _ _ _ _ _ _
+  | some c =>
+    obtain ⟨S, ok, has, ne⟩ := c
+    letI := S; letI := ok; letI := has
+    simp only [onFs_some hc]
+    exact (fileAtCrashFS_F path D pendNamed).trans (fileAtCrashF_fileAtF path D pendNamed)
 
 theorem fileFreeDur_fileFree (path : GoString) :
     fileFreeDur (GF := GF) path ⊢ fileFree path := by

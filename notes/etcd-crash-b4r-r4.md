@@ -485,6 +485,19 @@ def fileHoldsMDurS (i : Ino) (D : Data) : IProp GF :=
 - **Follow-up (recorded here, per coordinator-E 7439045295):** prove `SaveDBFrom` from `snap/db.go`'s body over the
   file extension (`os.CreateTemp`, `io.Copy`, `Fsync`, `Link`, the directory sync), retiring this interim claim.
 
+**Addendum (2026-12-05, coordinator-E #50 7439731848): the pending arm settled too.** `fileAtPend` (the pending arm of
+`snapFileAt`), before:
+```lean
+def fileAtPend (path : GoString) (D : Data) : IProp GF := onFs (fileAtCrashF path D pendNamed)
+```
+after:
+```lean
+def fileAtPend (path : GoString) (D : Data) : IProp GF := onFs (fileAtCrashFS path D pendNamed)
+```
+So the kept-file path's step (pending → saved) keeps the settled facts, and `SaveDBFrom` claims them at its link
+instead. Re-proved: `fileAtPend_fileAt`, the crash law's `fileOldF`/`step_index` (new `fileAtCrashFS_mono`). The
+"For the review: the kept-file path" item above is resolved by this.
+
 ### 3. `bootstrap.wp_proofRestart`: its `snapHeld`
 
 Statement text unchanged. `snapHeld` occurs once, in the pre of `bootstrapRestartContract`'s `.snap.db` recovery

@@ -17517,3 +17517,13 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   texts: `notes/etcd-crash-b4r-r4.md`, "Trusted diff (α)+(iii′)". Full VM build 73921 jobs exit 0; tcb, the 77
   collections, tier and bounds checks unchanged; reach scan (67 pairs; also `ReleaseSnapDBs`, `Serve_dist`,
   `NewPeerHandler_dist` through the snapshot directory's invariant handle): in that section.
+- **Addendum (2026-12-05, coordinator-E #50 7439731848): the pending arm settled too.** Defect: at a kept file
+  (`os.Link` gives `ErrExist`) `SaveDBFrom`'s sync step moved a pending file (`fileAtPend`, `fileHoldsMDur` only) to
+  the saved arm (`fileAtDurS`), asserting settled facts of a file it did not write. Change, `storage/backend/FileDur.lean`:
+  `fileAtPend path D`, before `onFs (fileAtCrashF path D pendNamed)`, after `onFs (fileAtCrashFS path D pendNamed)`
+  (so `snapFileAt`'s pending arm `⌜E.lookup i = none⌝ ∗ backend.fileAtPend (snap.snapDBPath sd i) D` holds
+  `fileHoldsMDurS`, text of `snapFileAt` unchanged). `SaveDBFrom` now claims `S` at its link (true of Go for the same
+  reasons as the saved arm, before the link) and the kept path's step keeps facts it has. Re-proved: `fileAtPend_fileAt`;
+  the snapshot directory's crash law (`fileOldF`'s pending arm at `fileAtCrashFS`, `step_index`'s pending case: new
+  `fileAtCrashFS_mono`). Nothing else broke (`snapDir_takeQ` takes only the saved arm; `ReleaseSnapDBs`, an axiom,
+  only removes). Part of the approved trusted diff, through `SaveDBFrom`'s unfolding; reviewed separately.
