@@ -1639,17 +1639,6 @@ theorem stepNewState_inv (s : Sys) (r : Nat) (logs : List Entry) (c k rid : Nat)
 
 /-! ## What the replicas and clients learn from the invariant -/
 
-/-- Two committed logs are prefixes of one another. -/
-theorem committed_comparable (s : Sys) (h : Inv s) (l1 l2 : List Entry)
-    (h1 : Committed s l1) (h2 : Committed s l2) : l1 <+: l2 ∨ l2 <+: l1 := by
-  exact h.comparable h1 h2
-
-/-- A prefix of a committed log is committed. -/
-theorem committed_prefix (s : Sys) (l1 l2 : List Entry) (h : l1 <+: l2)
-    (h2 : Committed s l2) : Committed s l1 := by
-  obtain ⟨w, Q, hq, hQ⟩ := h2
-  exact ⟨w, Q, hq, fun a ha => h.trans (hQ a ha)⟩
-
 /-- The primary's commit: a quorum's PrepareOKs for op `k` of view `v` commit the view's log up
 to `k` (`onPrepareOK`). -/
 theorem committed_of_prepareOKs (s : Sys) (h : Inv s) (v k : Nat) (Q : List Nat) (L : List Entry)
@@ -1795,11 +1784,6 @@ theorem committed_of_startView (s : Sys) (v k c rid : Nat) (logs : List Entry)
     (hm : MsgValid s (.startView v k c logs rid)) : CommittedBy s v (logs.take c) := by
   exact hm.2.2.2
 
-/-- A replica's log's entries are registered. -/
-theorem registered_of_inv (s : Sys) (h : Inv s) (r : Nat) (hr : r < s.n) :
-    Registered s (s.reps r).log := by
-  exact (h.rep hr).2.1
-
 /-- Every string of a valid message is plain: operations are `encOp` of registered (`InputOk`)
 inputs, results are registered put values or `""`. -/
 private theorem foldl_plain (s : Sys) (h : Inv s) :
@@ -1875,16 +1859,6 @@ theorem msgValid_plain (s : Sys) (h : Inv s) (m : Msg) (hm : MsgValid s m) : Pla
     rw [heq] at he
     exact hvl v L hL e (List.mem_of_mem_take (List.mem_of_mem_drop he))
   | heartbeat => trivial
-
-/-- Once view `u` has started, the replicas at a view `w < u` or below are no quorum (the
-"may still accept" disjunct of `PossCommitted` in the safety clause). -/
-theorem started_past (s : Sys) (h : Inv s) (u w : Nat) (I : List Entry)
-    (hI : s.vinit u = some I) (hw : w < u) (Q : List Nat) (hq : Quorum s.n Q)
-    (hQ : ∀ a ∈ Q, (s.reps a).view ≤ w) : False := by
-  have h' := h.safety hI hw (l := I ++ [default]) ⟨Q, hq, fun a ha => .inr (hQ a ha)⟩
-  have := h'.length_le
-  simp at this
-  omega
 
 /-! ## The service's linearization -/
 
