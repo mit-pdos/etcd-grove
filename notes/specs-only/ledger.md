@@ -25,6 +25,35 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-05: `client.etcdLeaseTTLSpecMdW` and its wire model `LeaseTTLRespM` omit the reply's keys, which `Lease_TimeToLiveOn_dist`'s keys conjunct needs (#84 part 2, AO2 group 4a; pending)
+
+- **Spec.** `Proof/go_etcd_io/etcd/client/v3/LeaseSpecs.lean`, `etcdLeaseTTLSpecMdW` (the member's gRPC-level
+  `LeaseTimeToLive` spec, what `etcd_leaseTTLHandlerOk` proves); its reply model `LeaseTTLRespM`
+  (`InvLeaseRead.lean:50`: header, `id`, `ttl`, `grantedTtl`), read off the content by `leaseTTLRespToM`
+  (`LeaseRespCodec.lean:188`, "`Keys` not in the model") and stored by `leaseTTLRespTree` (`InvLeaseRead.lean:121`,
+  `Keys` as `.leaf #slice.nil`). The dist axiom it is to retire: `Spec/.../etcd/dist/LeaseTimeToLiveOnDist.lean`,
+  `Lease_TimeToLiveOn_dist.spec`, the keys conjunct (F7 fork, `f7fork-ttl-dist-keys.md`, SOUND). No SpecPlan
+  counterpart at this level.
+- **Defect.** Too weak for a user. With `WithAttachedKeys` the axiom's post gives the reply's `Keys` (`kss`) with
+  `leaseCheckD … (fun info => [∗list] k ∈ kss, permVerdictFrom (.on (Γ.au mid)) n info k [] .read nil)`. The member's
+  spec says nothing of the reply's keys (its model has none), so no entry built from it gives that conjunct, and the
+  axiom cannot be retired (AO2's `_D` direction). The server's in-process spec has it:
+  `EtcdServer.LeaseTimeToLive.spec` (`Spec/.../EtcdServer__LeaseTimeToLive.lean:97-106`) owns the reply's keys and
+  carries the second check (`checkLeaseTimeToLiveKeys`) on exactly them; the gRPC layer drops it.
+- **Evidence.** `dist/AuthOnLease.lean` (group 4a): `LeaseLeases`'s entry proves both directions; `LeaseTimeToLive`'s
+  `_D` has nothing to give the keys conjunct from. `leaseTTLRespTree` transmits `Keys` as `nil` whatever the sender's
+  `send` holds (`leaseTTLRespMsg`'s `Keys ↦□ ks` is unpinned), so in the old model the client receives no keys at
+  all; the restated codec (`CodecAtE`) carries the content's keys on the wire, but `leaseTTLRespToM` forgets them.
+- **Proposed change.** `LeaseTTLRespM` gains `keys : List (List w8)` (`leaseTTLRespToM` reads `c.keys`;
+  `leaseTTLRespTree` stores them); `etcdLeaseTTLSpecMdW`'s reply gains, when the request asks for keys,
+  `leaseCheckFrom T E (auth.mdTokenOf md) n (fun info => [∗list] k ∈ r.keys, auth.permVerdictFrom E.authMode n info k []
+  .read GoInterface.nil)` (from `EtcdServer.LeaseTimeToLive.spec`'s second check); threaded through
+  `etcd_leaseTTLHandlerOk` (`C/LeaseReadServed.lean:84`), the client's `TimeToLive` proof (the reply's `Keys` read off
+  the model), and the codec bridge (`LeaseRespCodec.lean`, #81 K-a2's). The trusted wire model changes (the `tree`
+  and `M` of a `ProtoMsg` instance), so it needs review; it overlaps #81 K-a2 (the frozen lease replies).
+- **Decision.** Pending (reported to coordinator-E with group 4a). Until then the auth-on `LeaseTimeToLive` entry is
+  not built.
+
 ## 2026-12-05: `EtcdServer.Txn.spec`'s read-only post omits the published bound at its check's index, which `Txn_CommitOn_dist`'s post needs (#84 part 2, AO2 group 2b; decided)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Txn.lean`, `EtcdServer.Txn.spec`, the read-only success

@@ -648,3 +648,33 @@ view (`hkr`, `hhr`, `hrr`), `hrb`, and R3's law. `etcdRangeSpecVOn_M'` has R3 di
 false`), `tokAttV`, `srvReqLogLb γR L₀` and the update premise give the entry's precondition at any member `mid`.
 `getOnAu_readAu` turns the axiom's premise, `□ (⌜Q = True⌝ ∨ AU …)` as stated, into that form. The reply gives
 `rangePostD`: `∀ servedBy`, the axiom's state facts and `readCheckedD` (`userOk_of_bindV`, `authFloorD_of_V`).
+
+## AO2 group 4a: the lease check and `LeaseLeases` (2026-12-05)
+
+Lease is split. **4a**: the lease check at the view and the read-only `LeaseLeases`. **4b**: `LeaseGrant` and
+`LeaseRevoke`, which are writes and take C2's form as `Put`'s. `LeaseTimeToLive` is **blocked** (below).
+
+**`dist/AuthOnLease.lean`** (defs; `etcdSvc` unchanged; no `Spec/`, axiom or `sorry` change):
+* **The lease check at the view**, `leaseCheckV γa γl tok n K`: `leaseCheckFrom` at `.on γa`, its principal bound by
+  `principalBindV γl tok u`. That is `hdrBindV` without its empty-user arm, as `principalBound` is `hdrBoundT`
+  without it.
+  * Server: `leaseCheckV_M` (`principalBindV_of_T`, `hdrBindV_of_T`'s argument: the TLS arm refuted by `memberWV`,
+    the token bound by R1).
+  * Client: `leaseCheckD_of_V` gives the dist axioms' `leaseCheckD`; its `⌜P = some info.Username'⌝` comes from
+    `principal_of_bindV` (`userOk_of_bindV`'s argument; with no empty user, both token cases fix `P`).
+* **`LeaseLeases`**, `etcdLeaseLeasesSpecVOn Γ mid`: the member's `etcdLeaseLeasesSpecMdW` at `.on (Γ.au mid)` and the
+  lessor `Γ.ls mid`, its check `leaseCheckV`.
+  * `_M` (`etcdLeaseLeasesSpecVOn_M`): proved, into the member's real spec. Hypotheses: `hM`, the lessor tie
+    `γl = Γ.ls mid`, and `memberWV` (R1).
+  * `_D` (`etcdLeaseLeasesSpecVOn_D`): proved, from `Lease_LeasesOn_dist`'s `authPubLbM n₀`, `lessorLb m₀` and
+    `tokAttV` to the axiom's post at the reply's model (`leasesPostD`).
+
+**`LeaseTimeToLive`: blocked on the reply's keys** (ledger 2026-12-05, pending).
+* `Lease_TimeToLiveOn_dist`'s post has a keys conjunct: with `WithAttachedKeys`, the reply's `Keys` each pass the
+  read check (`leaseCheckD … permVerdictFrom … k [] .read`).
+* The member's `etcdLeaseTTLSpecMdW` says nothing of the reply's keys: its model `LeaseTTLRespM` has none
+  (`leaseTTLRespToM` forgets them; the old `leaseTTLRespTree` stores `Keys` as `nil`).
+* The server's in-process `EtcdServer.LeaseTimeToLive.spec` has the keys and their check; the gRPC layer drops them.
+* So no entry built from the member's spec gives the conjunct. The fix changes the wire model (`LeaseTTLRespM` gains
+  `keys`), the member spec, and the handler and client proofs. It touches the trusted `ProtoMsg` instance, and
+  overlaps #81 K-a2. It waits for coordinator-E.
