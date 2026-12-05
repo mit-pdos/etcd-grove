@@ -106,7 +106,6 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.M2StorageDraftRestore
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.M2StorageDraftSealed
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.PlainRWMutex
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.NewStoreSess
-importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderSpecs
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreChunks
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreCut
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreImageOpen
@@ -146,7 +145,6 @@ importable Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__HashStorage
 importable Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__Read
 importable Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__Restore
 importable Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__Rev
-importable Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__Write
 importable Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__restore
 importable Spec.go_etcd_io.etcd.server.v3.storage.mvcc.txnReadWrite__Changes
 importable Spec.go_etcd_io.etcd.server.v3.storage.mvcc.txnReadWrite__End
@@ -163,5 +161,4 @@ importable Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStoreTxnWrite__E
 importable Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore__Close
 importable Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore__NewWatchStream
 importable Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore__Restore
-importable Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore__Write
 importable Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore__rev
