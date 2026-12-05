@@ -17805,9 +17805,11 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - **Two proofs drop the ticket** (affine), noted in their docstrings: `mvcc.watchableStore.Write.wp_proof` (its only
     consumer `newWatchableStore`, building the internal `rdIs`; the exported `mvccDeleter` comes from
     `KV.Write.contract`, which carries the ticket) and `mvcc.store_Write_backend` (no user); no exported result goes
-    through either (coordinator-E, #50 7440765670). Not acted on: `etc/api/mvcc.txt` still lists `store__Write`,
-    `watchableStore__Write`, `ReaderSpecs`, `InvWatchStore` and `New`, so a future client outside mvcc could reach a
-    ticket-free path; none does today.
+    through either (coordinator-E, #50 7440765670). The review noted that `etc/api/mvcc.txt` still listed
+    `store__Write`, `watchableStore__Write`, `ReaderSpecs`, `InvWatchStore` and `New`, so a future client outside
+    mvcc could reach a ticket-free path; narrowed (coordinator-E, #50 7440988848): the first three removed; `New`
+    kept (imported by `etcdserver/BuildLemmas.lean`), `InvWatchStore` kept (publicly imported by the importable
+    `Api.TxnSteps`, `InvWatchSync`, `KVView`, `WatchRecv`, `watchableStore__Restore`, `watchableStore__rev`).
 
 ## 2026-12-05 — the open-write ticket (T) in the §9 (d) placement: `Write`'s post, `End`'s pre (the batch lock's image row, (2a); **superseded by coordinator-E 7439996882 (reversal)**; not applied)
 
