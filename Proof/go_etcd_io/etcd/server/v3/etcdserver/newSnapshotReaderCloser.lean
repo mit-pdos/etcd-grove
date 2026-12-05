@@ -65,6 +65,9 @@ theorem newSnapshotReaderCloser.wp_proof
   wp_auto
   wp_apply hPipe (fun bs => backend.boltImage bs D) (backend.snapOpenQ sp D γ (1 : Qp).half)
     as %pr %pw ⟨#Hwok, Hpw, Hrs⟩
+  -- (F2b-2 (c), 2026-12-05) the pipe writer's errors are `errStrOk`; `snapshot.WriteTo` takes the
+  -- contract at `True` until F2b-2's chain step
+  ihave #Hwok := io.writerOk_true _ _ _ $$ Hwok
   (try wp_auto)
   -- (2026-11-06, `notes/begin-tok-plan.md`) the fork's fresh token comes back to the caller; the
   -- goroutine exits with the one `snapshot.Close` gives back

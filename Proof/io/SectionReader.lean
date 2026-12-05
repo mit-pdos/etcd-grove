@@ -106,6 +106,37 @@ instance io.writerOk_persistent (w : GoInterfaceOk) (Wr : Bool → List w8 → I
     (E : GoInterface → IProp GF) : Persistent (io.writerOk w Wr E) := by
   unfold io.writerOk; infer_instance
 
+/-- **The writer's contract at a weaker error predicate** (F2b-2 (c), 2026-12-05). -/
+theorem io.writerOk_weaken (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (E E' : GoInterface → IProp GF) :
+    (□ ∀ e, E e -∗ E' e) ⊢ io.writerOk w Wr E -∗ io.writerOk w Wr E' := by
+  iintro #HEE #Hw
+  iunfold io.writerOk at Hw
+  iunfold io.writerOk
+  imodintro
+  iintro %p %dq %chunk %bs %c %Φ !> Hpre HΦ
+  iapply Hw $$ %p %dq %chunk %bs %c Hpre
+  inext
+  iintro %n %err ⟨%k, Hp, HWr, %h, #Hf, HE⟩
+  iapply HΦ
+  iexists k
+  iframe
+  isplitr
+  · ipureintro; exact h
+  isplitl []
+  · iexact Hf
+  icases HE with (%h0 | HE)
+  · ileft; ipureintro; exact h0
+  · iright; iapply HEE $$ HE
+
+/-- The writer's contract at `True`, its default. -/
+theorem io.writerOk_true (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (E : GoInterface → IProp GF) : io.writerOk w Wr E ⊢ io.writerOk w Wr := by
+  iintro #Hw
+  iapply io.writerOk_weaken w Wr E (fun _ => iprop(True)) $$ [] Hw
+  iintro !> %e _
+  itrivial
+
 end defs
 
 end EtcdGrove

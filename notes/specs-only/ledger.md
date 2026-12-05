@@ -17828,3 +17828,14 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.** The model's failed `pread` returns `f.wrapErr("read", Errno(e))` for `e ≠ 0` (`os.modelWrapErrno`, `wp_wrapErrno_errno`), a `*PathError` whose `Err` is the errno; proved over it.
 - **Reach.** Strengthens a proved post; its users destructure the arm with a trailing `-` and are unchanged.
 - **Decision.** Step (d) of F2b-2 (coordinator-E 7440891435: "exposing the errno in `ReadAt`'s proved spec is fine"); exposed as `osErrKnown`, the errno inside it.
+
+## 2026-12-05 — F2b-2 step (c): `io.Pipe`'s writer contract states its `Write` error's `errStrOk` (F2b-2 of `notes/audit.md`; coordinator-E #89 7440891435)
+
+- **Specs.** `io.Pipe.spec` (`Spec/io/Pipe.lean`, the axiom `io.Pipe.wp_proof`: **trusted text**); new: `io.writerOk_weaken`, `io.writerOk_true` (`Proof/io/SectionReader.lean`); `newSnapshotReaderCloser`'s proof.
+- **Defect.** The pipe writer's contract said its `Write` error is one `fmt` formats (`fmtErrorOkOrNil`), not its tree, so `bbolt.Tx.WriteTo`'s copy error (through `io.CopyN`'s `E`, step (b)) cannot be `errStrOk` (F2b-2's chain).
+- **Change.**
+  - `io.Pipe.spec`'s post: `io.writerOk pw (io.pipeW pw Φ T) http.errStrOk`, in place of `backend.writerOk pw (io.pipeW pw Φ T)` (`E := True`).
+  - `io.writerOk_weaken`: the contract at `E` gives it at any `E'` that `E` implies; `io.writerOk_true` at `True`. `newSnapshotReaderCloser` passes `snapshot.WriteTo` the contract at `True` until the chain step.
+- **Evidence.** Go's `io/pipe.go`: a `Write` fails with `ErrClosedPipe` (an `errors.New` error) unless the reader end was closed with `CloseWithError(e)`, `e ≠ nil`, which then returns `e`. The model gives the reader end only its `Read` (`readerStreams`) and its `Close` (`rcCloseOk`, `CloseWithError(nil)`), never `CloseWithError`, so the fact is the pipe's and no premise carries it (coordinator-E's question). Review `notes/axiom-review/pipe-write-errstr.md`; Go check `examples/axiomcx/pipewriteerr` (5 tests, PASS ×3, `-race`), whose excluded case shows the reader's `CloseWithError` of a custom error (an `Is` claiming any target, or panicking) reaching `Write`.
+- **Reach.** The axiom's post gets stronger (the contract at `E := errStrOk` implies it at `True`); its one user, `newSnapshotReaderCloser`, weakens it back. No other axiom mentions `io.Pipe.spec`.
+- **Decision.** Step (c) of F2b-2 (coordinator-E 7440891435); the trusted text needs coordinator-E's OK at the land request.
