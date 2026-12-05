@@ -33,8 +33,8 @@ P12's lemmas, for every deployment or the run's environment (#50):
 - `witnessDeployment` (the witness member, one KV workload, two client machines; its `BootFacts`
   `witnessDeployment_boot`) and `pwDeployment` (`dist_test.go`'s shape, three members; its names valid).
 
-Not here, because no Lean proof can establish them: `EtcdEnv`'s fields (`authRecordsFit`,
-`apply.backendUnderQuota`, `grpcRepliesFit`, `storage.diskOk`, `leasePeersOk`), `EtcdVerifyOff` and
+Not here, because no Lean proof can establish them: `EtcdEnv`'s fields
+(`apply.backendUnderQuota`, `grpcRepliesFit`, `storage.diskOk`, `leasePeersOk`), `EtcdVerifyOff` and
 `GodebugFips140Off`, all stated over opaque values. A witness leaves them out (class `opaque` of
 `etc/premise-witness-baseline.txt`).
 -/
@@ -335,20 +335,20 @@ theorem robustStart_crash [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctio
 /-- **`EtcdEnv` is the opaque environment propositions**, at a deployment with no workload that needs
 no lease to expire: its `noExpiry` and `peerRequests` fields hold. -/
 theorem etcdEnv_iff (d : Deployment) (h : ∀ w ∈ d.workloads, w.needsNoExpiry = false) :
-    EtcdEnv d ↔ (authRecordsFit ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ storage.diskOk ∧
+    EtcdEnv d ↔ (apply.backendUnderQuota ∧ grpcRepliesFit ∧ storage.diskOk ∧
       leasePeersOk) := by
   constructor
-  · intro he; exact ⟨he.authRecords, he.underQuota, he.repliesFit, he.disk, he.leasePeers⟩
-  · rintro ⟨h1, h2, h3, h4, h5⟩
-    refine ⟨h1, h2, h3, h4, h5, ?_, trivial⟩
+  · intro he; exact ⟨he.underQuota, he.repliesFit, he.disk, he.leasePeers⟩
+  · rintro ⟨h2, h3, h4, h5⟩
+    refine ⟨h2, h3, h4, h5, ?_, trivial⟩
     rintro ⟨w, hw, hn⟩
     rw [h w hw] at hn
     exact absurd hn (by decide)
 
 theorem etcdEnv_of (d : Deployment) (h : ∀ w ∈ d.workloads, w.needsNoExpiry = false)
-    (h1 : authRecordsFit) (h2 : apply.backendUnderQuota) (h3 : grpcRepliesFit) (h4 : storage.diskOk)
+    (h2 : apply.backendUnderQuota) (h3 : grpcRepliesFit) (h4 : storage.diskOk)
     (h5 : leasePeersOk) : EtcdEnv d :=
-  (etcdEnv_iff d h).2 ⟨h1, h2, h3, h4, h5⟩
+  (etcdEnv_iff d h).2 ⟨h2, h3, h4, h5⟩
 
 /-! ## The run's environment variables -/
 

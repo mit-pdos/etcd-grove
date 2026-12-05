@@ -128,6 +128,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__checkPrevCompa
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__compact
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__compactBarrier
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__compactLockfree
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__hashByRev
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__restore
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__scheduleCompaction
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__setupMetricsReporter
@@ -135,6 +136,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__updateCompactR
 public import Proof.strings.ToLower
 public import Proof.syscall.Getenv
 public import Proof.syscall.envGet
+public import Proof.time.Duration__Seconds
 public import Proof.time.Time__Unix
 public import Proof.go_opentelemetry_io.otel.trace.SpanFromContext
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.TODO
@@ -159,6 +161,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.txnReadWrite__FirstRe
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.txnReadWrite__Put
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.txnReadWrite__Range
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.txnReadWrite__Rev
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.unsafeHashByRev
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Assert
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.IsVerificationEnabled
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Verify
@@ -651,6 +654,14 @@ theorem mvcc.treeIndex.wp_Keep :
     mvcc.treeIndex.Keep.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.Keep.wp_proof btree.BTree.wp_Ascend mvcc.keyIndex.wp_keep
 
+theorem mvcc.wp_unsafeHashByRev :
+    mvcc.unsafeHashByRev.spec (GF := GF) (hG := hG) :=
+  mvcc.unsafeHashByRev.wp_proof mvcc.wp_newKVHasher mvcc.kvHasher.wp_WriteKeyValue mvcc.kvHasher.wp_Hash
+
+theorem time.Duration.wp_Seconds :
+    time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
+  time.Duration.Seconds.wp_proof
+
 end links
 
 /-! The specs stated at `HeapGS HasLC.hasLC GF`: those using channels, `sync.Once` or
@@ -961,6 +972,10 @@ theorem mvcc.store.wp_Restore :
 theorem mvcc.store.wp_Rev :
     mvcc.store.Rev.spec (GF := GF) (hG := hG) :=
   mvcc.store.Rev.wp_proof traceutil.wp_TODO mvcc.store.wp_Read mvcc.storeTxnCommon.wp_Rev mvcc.metricsTxnWrite.wp_End
+
+theorem mvcc.store.wp_hashByRev :
+    mvcc.store.hashByRev.spec (GF := GF) (hG := hG) :=
+  mvcc.store.hashByRev.wp_proof mvcc.treeIndex.wp_Keep mvcc.wp_unsafeHashByRev time.Duration.wp_Seconds
 
 theorem trace.wp_SpanFromContext :
     trace.SpanFromContext.spec (GF := GF) (hG := hG) :=

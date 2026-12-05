@@ -31,7 +31,7 @@ kept may not depend on one left out):
   witnessed here;
 * the binders named in `without [h₁, …]`: the witness's header says why each is left out,
   e.g. an opaque environment
-  proposition (`authRecordsFit`), which no Lean proof can establish.
+  proposition (`apply.backendUnderQuota`), which no Lean proof can establish.
 
 Untrusted: a witness only adds evidence; nothing uses it.
 -/

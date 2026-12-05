@@ -3484,6 +3484,8 @@ WatchableKV = (*watchableStore)(nil)`) are translated too (until then the trust-
             [f'ipersist H{x}' for x in list(_mv_custom)] + [f'ipersist H{x}' for x, _ in _MV_METRICS] +
             # (prove-ps2-metrics, 2026-11-22) `ReportEventReceived`'s counter, in the fact's last conjunct
             ['ipersist HtotalEventsCounter'] +
+            # (the late-reader stage, 2026-12-05) `hashByRev`'s histogram, in the fact's last conjunct
+            ['ipersist HhashRevSec'] +
             ['ipersist HdefaultCompactionBatchLimit', 'ipersist HdefaultCompactionSleepInterval'] +
             ['ipersist HchanBufLen', 'ipersist HmaxWatchersPerSync', 'ipersist HwatchResyncPeriod',
              'ipersist HwatchBatchMaxRevs', 'ipersist HrestoreChunkKeys',

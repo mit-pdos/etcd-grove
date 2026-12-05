@@ -1485,9 +1485,11 @@ D14f) and the mode `M`:
   realization had to make them from nothing: S0's F1.)
 This is the store's view of the backend's contract (`authBatchTxLkR`, which states `Lock()` and
 `Unlock()` without the admin side's authority: `authBatchTxLk_of_R`).
-The records' sizes are not bounded here (the real backend's put of a record above bbolt's value
-bound is fatal: `nonissues/etcd-auth-record-too-large-fatal.md`, the premise `authRecordsFit` of
-`NewAuthStore`'s axiom, which the derivation of this contract from the real backend will take). -/
+The records' sizes are not bounded here: the real backend's put of a record above bbolt's value
+bound is fatal (`lg.Fatal`, an exit: the call does not return,
+`nonissues/etcd-auth-record-too-large-fatal.md`), which the realization over the real backend
+(`real_batchTxLkR`) shows needs no premise. (#89, 2026-12-04: until then `NewAuthStore`'s axiom took the
+opaque premise `authRecordsFit` for it, which no proof used.) -/
 def authBatchTxLk (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
     (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF) : IProp GF :=
   iprop(□ (∀ (hs : List AuthState) (Pre Q Post : IProp GF),

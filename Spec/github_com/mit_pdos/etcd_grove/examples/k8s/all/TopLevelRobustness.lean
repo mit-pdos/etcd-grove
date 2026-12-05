@@ -129,7 +129,7 @@ def k8s_robust_single_process.spec : Prop :=
     (Hbf' : k8s_compactorN.BootFacts ids' ps' ctxs' boot')
     -- the process's every member: their ids' 16 low bits distinct (idutil's trusted model)
     (Hlow : ((ids ++ ids').map (fun id => uint.Z id % 2 ^ 16)).Nodup)
-    (Haf : authRecordsFit) (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
+    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     -- the store's workload and the two schedules' lengths (any values: `MainChecked` checks them)
     (clients ops watchers wops n₁ n₂ : w64)

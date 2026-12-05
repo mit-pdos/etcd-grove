@@ -34,7 +34,7 @@ colliding id prefixes); `TestMemberIDEtcd`: `MemberID` is etcd's id on 3000.
   one conf change per peer, ...): what `bootstrap` produces, at the ids etcd computes (`idsOf`); the ids'
   own conditions are the program's check, not an assumption;
 - carried over from `putget_safe` until converted to axioms in their functions' files (the survey of
-  2026-11-24): the server's workload and environment assumptions (`authRecordsFit`, ...) (`context`'s two
+  2026-11-24): the server's workload and environment assumptions (`backendUnderQuota`, ...) (`context`'s two
   classes `Hctx`, `Hcec` until ctx-leaf-fix, 2026-11-25: theorems since);
 - what `bootstrap` computes at each member's URLs (`Hbgo : BootGoK peers clients ps ctxs`: the peers `ps`,
   the contexts `ctxs`, the peer-URL directory and each member's id are Go's values, `bootGo.*`, and the
@@ -97,7 +97,7 @@ def putgetK_safe.spec : Prop :=
     (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (Hbl : BootLogFacts (idsOf peers) ps ctxs boot)
     -- the server's workload and environment (putget_safe's)
-    (Haf : authRecordsFit) (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
+    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     -- what bootstrap computes at each member's URLs, and at most `etcd_dist.typed.maxMembers` members (the interim axiom's shape)
     (Hbgo : BootGoK peers clients ps ctxs)

@@ -142,7 +142,7 @@ def etcd_restart_robust_single_process.spec : Prop :=
     -- the process's every member: their ids' 16 low bits distinct (idutil's trusted model)
     (Hlow : ((ids₅ ++ [rId]).map (fun id => uint.Z id % 2 ^ 16)).Nodup)
     -- the server's workload and environment
-    (Haf : authRecordsFit) (Hbuq : apply.backendUnderQuota) (Hdbo : storage.diskOk)
+    (Hbuq : apply.backendUnderQuota) (Hdbo : storage.diskOk)
     -- the program's addresses, data directories and environment
     (HAs : addrsUnclaimed (etcdProgram k₅) (etcdProgAddrs k₅))
     (HDs : dataDirsAbsent (etcdProgram k₅) (etcdProgDirs k₅))

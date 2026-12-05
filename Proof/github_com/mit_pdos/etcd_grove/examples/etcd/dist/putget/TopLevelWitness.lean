@@ -20,7 +20,7 @@ client address `10.77.1.1:2379`.
   empty (`fsRoots`, `MemberFiles`); the client machine's the root `/tmp`, empty (`ClientFiles`); no
   listener, no connection, an empty issue record.
 - **Left out** (`etc/premise-witness-baseline.txt`, class `opaque`): the environment premises stated over
-  opaque propositions or values, which no Lean proof can establish: `Haf` (`authRecordsFit`), `Hbuq`
+  opaque propositions or values, which no Lean proof can establish: `Hbuq`
   (`apply.backendUnderQuota`), `Hrf` (`grpcRepliesFit`), `Hdbo` (`storage.diskOk`: the opaque
   `dbOpensOk`, `snap.dirReadOk`, `backend.renameOk`), `Hfips` (`GodebugFips140Off`, over the opaque
   `godebugFips140`) and `HEnv` (`EtcdVerifyOff`, over the opaque `etcdVerifyEnv`; its value predicate
@@ -293,7 +293,7 @@ theorem tmp_rootForm : RootForm (slashB :: go!"tmp") := rootForm_one _ (by decid
 
 
 theorem putget_safe.premisesSat :
-    assumption_sat% putget_safe.spec without [Haf, Hbuq, Hrf, Hdbo, Hfips] := by
+    assumption_sat% putget_safe.spec without [Hbuq, Hrf, Hdbo, Hfips] := by
   intros
   refine ⟨peerA, clientA, pgId, [pgCtx], pgBoot, pgBootCore, pgBootGo,
     freshState ((∅ : IdIssueState), fsRoots memberRoots, (default : Net.NetLocal), ((), ())),

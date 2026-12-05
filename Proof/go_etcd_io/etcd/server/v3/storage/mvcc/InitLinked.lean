@@ -673,6 +673,7 @@ theorem wp_initialize'_res [HasExt reflectExt]
   ipersist HdbCompactionPauseMs
   ipersist HdbCompactionTotalMs
   ipersist HtotalEventsCounter
+  ipersist HhashRevSec
   ipersist HdefaultCompactionBatchLimit
   ipersist HdefaultCompactionSleepInterval
   ipersist HchanBufLen

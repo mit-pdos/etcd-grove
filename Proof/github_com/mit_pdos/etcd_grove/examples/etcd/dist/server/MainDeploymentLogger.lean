@@ -45,14 +45,14 @@ theorem MainDeploymentLogger.wp_proof
     (wp_ConfigOf : ConfigOf.spec (GF := GF) (hG := hG))
     (wp_MainLogger : MainLogger.spec (GF := GF) (hG := hG)) :
     MainDeploymentLogger.spec (GF := GF) (hG := hG) := by
-  intro CS π TB RB v d i m lg ps ctxs boot lm Hm Hauth Hfips Hmux Hbf Hbgo Hrun HLv Haf Hbuq Hrf Hdbo Hms
+  intro CS π TB RB v d i m lg ps ctxs boot lm Hm Hauth Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
   wp_start_folded as ⟨#Hzlg, Htok, #Hrepr, #Hvoff, Hwa, Hshare⟩
   -- `MainDeploymentLogger.wp_runR` at the start's share
   wp_apply (MainDeploymentLogger.wp_runR wp_WellFormed wp_ConfigOf
       iprop(⌜EtcdVerifyOff⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
         ∃ c : ClusterNames, memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i)
       v d i m lg Hm Hfips
-      (fun cv Hd => wp_MainLogger cv lg d i m ps ctxs boot lm Hd Hm Hauth Hfips Hmux Hbf Hbgo Hrun HLv Haf Hbuq Hrf
+      (fun cv Hd => wp_MainLogger cv lg d i m ps ctxs boot lm Hd Hm Hauth Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf
         Hdbo Hms)) $$ [Htok Hwa Hshare]
   · iframe; iframe #
     iintro %Hd
