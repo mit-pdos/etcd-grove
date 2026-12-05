@@ -416,10 +416,10 @@ private theorem bbolt.kvGlue_OpenC
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗
       (onFs iprop(∃ (j : Fs.Ino) (b : GoString) (hn : Fs.NamesH), ⌜hn.cur !! b = some (.file i0)⌝ ∗
           nameDirF path j b ∗
-          AU <{ osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurC i0 D }>
+          AU <{ osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurC i0 D ∗ KB D D }>
               @ bbolt.boltAuMaskC (dbNs path), ∅
             <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ osNames j (.only [b]) (DFrac.own 1) hn, COMM Qc }>) ∗
-        KB D D ∗ Z) ∗
+        Z) ∗
       backend.optsAtS opts dq o u u ∗ ⌜o.ok ∧ o.noErr⌝ ∗
       (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #path)) (Val #mode)) (Val #opts))
@@ -440,7 +440,7 @@ private theorem bbolt.kvGlue_OpenC
       hfs, onFs_some hfs]
     obtain ⟨Sio, hino, hpath, hs1, hs2⟩ := nex.ok
     have hne : Fs.FsNoErr := Fs.fsNoErr_of Sio hino hpath
-    iintro %Φ ⟨#Hpkg, ⟨Hnm, HKB, HZ⟩, Hbo, %Hok, #Hlog⟩ HΦ
+    iintro %Φ ⟨#Hpkg, ⟨Hnm, HZ⟩, Hbo, %Hok, #Hlog⟩ HΦ
     icases Hnm with ⟨%j, %b, %hn, %hcur, Hdir, Hau⟩
     iunfold nameDirF at Hdir
     icases Hdir with ⟨%R, %d, %dqp, %qc, %hpb, #Hinv, #Hsh, Hpath, Hcp⟩
@@ -461,25 +461,25 @@ private theorem bbolt.kvGlue_OpenC
         <{ ∀∀ (γ : bbolt.BoltName), ⌜γ.ns = dbNs (child d b)⌝ ∗ bbolt.boltCrashRec γ i0 D D ∗
              osNames j (.only [b]) (DFrac.own 1) hn,
            COMM iprop(recInv γ i0 D KB gh P W Pk IC gic γt ∗ Qc) }>
-        $$ [Hau HKB]
+        $$ [Hau]
     · iauintro
       ihave Hacc := aupd_aacc $$ Hau
       unfold atomic_acc
       imod Hacc with Hacc
       isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
       isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-      icases Hacc with ⟨⟨Hn, Hf⟩, Hcl⟩
+      icases Hacc with ⟨⟨Hn, Hf, HKB⟩, Hcl⟩
       imodintro
       iframe Hn Hf
       isplit
-      · -- abort: the caller's update back
+      · -- abort: the caller's update back, with the payload
         iintro ⟨Hn, Hf⟩
         icases Hcl with ⟨Habort, -⟩
-        ihave Hab := Habort $$ [Hn Hf]
-        · iframe Hn Hf
+        ihave Hab := Habort $$ [Hn Hf HKB]
+        · iframe Hn Hf HKB
         imod Hab with Hau
         imodintro
-        iframe Hau HKB
+        iexact Hau
       · -- commit: the record and the payload into the handoff invariant, the caller's update committed
         iintro %γ ⟨%hns, Hrec, Hnm⟩
         icases Hcl with ⟨-, Hcommit⟩
@@ -580,15 +580,15 @@ theorem backend.newBackend.wp_proof
     · iright; iexact Hbad
   | crash i0 KB IC gic γt hh hKBt =>
     simp only [newFileM, newOutM]
-    iintro %Φ ⟨#Hpkg, #Hzl, ⟨%hu, Hau, HKB, #Hks, #Hsp⟩, %HP, #Hhk, #Hvoff, Hmk, Htok⟩ HΦ
+    iintro %Φ ⟨#Hpkg, #Hzl, ⟨%hu, Hau, #Hks, #Hsp⟩, %HP, #Hhk, #Hvoff, Hmk, Htok⟩ HΦ
     iapply (backend.newBackend.wp_core hLog hMmap hNop hStr hErr hPanic hNew hRun cfg P D W Pk K
       (BMode.crash i0 KB IC gic γt hh hKBt)
       iprop(onFs iprop(∃ (j : Fs.Ino) (b : GoString) (hn : Fs.NamesH), ⌜hn.cur !! b = some (.file i0)⌝ ∗
           nameDirF cfg.Path' j b ∗
-          AU <{ Fs.osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurC i0 D }>
+          AU <{ Fs.osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurC i0 D ∗ KB D D }>
               @ bbolt.boltAuMaskC (dbNs cfg.Path'), ∅
             <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) hn, COMM Qc }>) ∗
-        KB D D ∗ (kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC))
+        (kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC))
       (fun _ => iprop(Qc ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF cfg.Path' j b))) (fun γd => iprop((∃ gh : GName, recInv γd i0 D KB gh P W Pk IC gic γt ∗ ghostVar gh 1 ()) ∗
         (kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC)))
       (bbolt.kvGlue_OpenC hOpenC cfg.Path' cfg.UnsafeNoFsync' hu D i0 KB hKBt P W Pk IC gic γt Qc
@@ -597,8 +597,8 @@ theorem backend.newBackend.wp_proof
         simp only [kbIcM, BMode.gicOr]
         iintro ⟨⟨⟨%gh, #Hri, Hgh⟩, #Hks', #Hsp'⟩, Hf, #Hl, #Hg⟩
         iapply cmt_alloc_crash γ P W Pk D i0 KB IC gic γt hKBt gh
-        iframe Hri Hgh Hf Hks' Hsp' Hl Hg)) $$ [Hau HKB Hmk Htok]
-    · iframe Hpkg Hzl Hau HKB Hhk Hvoff Hmk Htok Hks Hsp
+        iframe Hri Hgh Hf Hks' Hsp' Hl Hg)) $$ [Hau Hmk Htok]
+    · iframe Hpkg Hzl Hau Hhk Hvoff Hmk Htok Hks Hsp
       ipureintro; exact HP
     inext
     iintro %r Hr

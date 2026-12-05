@@ -18638,3 +18638,44 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   0. `tcb-report --check`: matches (309 axioms, 0 `sorry`s, 62 opaques); tier ok (202); bounds ok (379). Fresh scan, all
   10196 roots, `nomention bPathQ nameAtFQJ fileAtI renStep renStep_plain os.Rename.spec OpenSnapshotBackend.spec
   RecoverSnapshotBackend.spec rsbRecPreM rsbRecPre bPath_bPathQ nameAtFQ_J srvRenStepLent`: no axiom mentions any of them.
+
+## 2026-12-05 — (P1): the payload inside `newFileM`'s crash update (B4-R R4 step 4; decided, etcd-grove-03 #50 7442867425)
+
+- **Spec.** `backend.newFileM` (`Proof/.../storage/backend/InvNew.lean`, defs), the file input of `backend.New.spec`,
+  `backend.newBackend.spec`, `storage.newBackend.spec`, `storage.OpenBackend.spec`, `storage.OpenSnapshotBackend.spec`
+  and `storage.RecoverSnapshotBackend.spec` (each generic in the mode, so none of their texts changes: only the crash
+  arm of the definition they name); the private glue `bbolt.kvGlue_OpenC` (`newBackend.lean`, not a spec) follows.
+  SpecPlan: none (no crash-mode open there). Trusted text: none.
+- **Defect.** The crash arm handed the client's payload `KB D D` over **outside** the caller's atomic update, as a
+  conjunct of `newFileM` itself, so a caller had to give it up when it built `newFileM`, before the constructor ran.
+  The restart's `renamed → open1` (and `.kept`'s `settled → open0`) keeps the payload in the slot's row, where the row's
+  crash law (`bkRenRow_crash`) reads it: taking it out before bbolt's commit point leaves a window in which a crash finds
+  the row without its payload.
+- **Check (the decision's condition).** The crash-mode `New` (`newBackend.wp_proof`'s crash case → `newBackend.wp_core`
+  over `bbolt.kvGlue_OpenC`) uses `KB D D` only at bbolt's commit point: `kvGlue_OpenC` builds bbolt's update from the
+  caller's, and its commit branch allocates `recInv` with `dbCrashKeep γ i0 D D ∗ KB D D` (from there `cmt_alloc_crash`
+  moves it into `cmtInvKc`); its abort branch hands `KB D D` back unused. Nothing before the commit reads it. So the
+  change is a restatement in place of proved specs.
+- **Change (before → after).** `newFileM path noFsync D Qc P W Pk (.crash i0 KB IC gic γt _ _)`, before:
+  ```
+  ⌜noFsync = false⌝ ∗ onFs (∃ j b h, ⌜h.cur !! b = some (.file i0)⌝ ∗ nameDirF path j b ∗
+      AU <{ osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC i0 D }> @ (((⊤ \ ↑(dbNs path)) \ ↑osN) \ ↑osShN), ∅
+        <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ osNames j (.only [b]) (DFrac.own 1) h, COMM Qc }>) ∗ KB D D ∗
+    kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC
+  ```
+  after:
+  ```
+  ⌜noFsync = false⌝ ∗ onFs (∃ j b h, ⌜h.cur !! b = some (.file i0)⌝ ∗ nameDirF path j b ∗
+      AU <{ osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC i0 D ∗ KB D D }> @ (((⊤ \ ↑(dbNs path)) \ ↑osN) \ ↑osShN), ∅
+        <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ osNames j (.only [b]) (DFrac.own 1) h, COMM Qc }>) ∗
+    kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC
+  ```
+  The payload is in the update's `α`, beside the file: the caller's invariant keeps it until bbolt's commit takes it
+  (into `recInv`, which `bkRecAt` names), as N1 did for the claim on the name. The plain arm unchanged.
+  `kvGlue_OpenC`'s precondition `onFs (… AU <{ osNames … ∗ fileHoldsMDurC i0 D }> …) ∗ KB D D ∗ Z` becomes `onFs (… AU
+  <{ osNames … ∗ fileHoldsMDurC i0 D ∗ KB D D }> …) ∗ Z` (its post unchanged).
+- **Why.** One change for both opens of the restart's slot (`renamed → open1`, `.kept`'s `settled → open0`), which use
+  the same `newFileM`. (P2), the counters moving out of the payload into the rows, changes `srvKBWF`, the crash law's
+  reader and `.kept`'s rows; (P3), a sub-phase whose crash case tolerates the payload's absence, still needs the
+  payload's data at a crash. 03 chose (P1), conditional on the check above.
+- **Decision.** (P1), etcd-grove-03 #50 7442867425.
