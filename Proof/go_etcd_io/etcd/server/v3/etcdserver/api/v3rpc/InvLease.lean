@@ -99,11 +99,12 @@ instance leaseRevokeReqIs_persistent (r : Loc) (id : w64) :
 
 /-- **A lease answer's header**, at the address `hf` of the response's `Header` field (see the
 file header): a header whose id fields are owned (`hdrW`) and whose revision is read-only, not
-`0` and reached. -/
+`0` and reached; (#81 D11g, 2026-12-05, ledger of that date) its hidden cells in protobuf's invariant
+(`pbMsg`, unknown fields `nil`: the applier's `newHeader()`), so that the handler's reply can be frozen for the wire. -/
 def leaseHdrAns (E : apply.AEnv GF) (hf : Loc) : IProp GF :=
   iprop(∃ (h : Loc) (r : w64), hf ↦□ h ∗ hdrW h ∗ ⌜r ≠ W64 0⌝ ∗
     structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ r ∗
-    srvRevLb E (sint.Z r))
+    srvRevLb E (sint.Z r) ∗ pbMsg etcdserverpb.ResponseHeader h [])
 
 /-- **A grant's fields** (read-only): the lease ID, not `NoLease`, the TTL, the error string. -/
 def leaseGrantFields (resp : Loc) : IProp GF :=
@@ -120,7 +121,7 @@ instance leaseGrantFields_persistent (resp : Loc) :
 def leaseGrantAns (E : apply.AEnv GF) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗
       leaseHdrAns E (structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" resp) ∗
-      leaseGrantFields resp) ∨
+      leaseGrantFields resp ∗ pbMsg etcdserverpb.LeaseGrantResponse resp []) ∨
     srvErrIs err)
 
 /-- **The server's answer to a revoke** (see the file header). -/
@@ -132,11 +133,11 @@ def leaseRevokeAns (E : apply.AEnv GF) (resp : Loc) (err : GoInterface) : IProp 
 /-! ## The handlers' answers -/
 
 /-- **A lease handler's header**, filled (`hdrFilled`: the cluster `cid`, the member `mid`), its
-revision read-only, not `0` and reached. -/
+revision read-only, not `0` and reached, its hidden cells in protobuf's invariant (#81 D11g, 2026-12-05). -/
 def leaseHdrOut (E : apply.AEnv GF) (cid mid : w64) (hf : Loc) : IProp GF :=
   iprop(∃ (h : Loc) (r : w64), hf ↦□ h ∗ hdrFilled h cid mid ∗ ⌜r ≠ W64 0⌝ ∗
     structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ r ∗
-    srvRevLb E (sint.Z r))
+    srvRevLb E (sint.Z r) ∗ pbMsg etcdserverpb.ResponseHeader h [])
 
 /-- **`LeaseServer.LeaseGrant`'s answer**: the server's response with its header filled, or `nil`
 and a non-nil error. -/
@@ -144,7 +145,7 @@ def leaseGrantOut (E : apply.AEnv GF) (cid mid : w64) (resp : Loc) (err : GoInte
     IProp GF :=
   iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗
       leaseHdrOut E cid mid (structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" resp) ∗
-      leaseGrantFields resp) ∨
+      leaseGrantFields resp ∗ pbMsg etcdserverpb.LeaseGrantResponse resp []) ∨
     ⌜resp = null ∧ err ≠ GoInterface.nil⌝)
 
 /-- **`LeaseServer.LeaseRevoke`'s answer** (as `leaseGrantOut`). -/

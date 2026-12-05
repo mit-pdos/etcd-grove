@@ -5,9 +5,10 @@
 (`RepSat`), with their registrations. Each instance is today's `ProtoMsg` (`InvLease.lean`,
 `InvLeaseRead.lean`) with its normalizing store (`tree`).
 
-The `LeaseTimeToLiveResponse` model does not carry the keys' contents (`LeaseTTLRespM`), so its store
-leaves `Keys` `nil` whatever the sender's keys: what the store gives is what the model says, not
-what protobuf-go's decoder leaves when the sender attached keys.
+The `LeaseTimeToLiveResponse` model carries the keys' contents (`LeaseTTLRespM.keys`, #81 (b), 2026-12-05), and
+its store writes them, each a fresh byte slice. (Until then the model did not carry them and the store left `Keys`
+`nil` whatever the sender's keys.) Since (b) the replies' `send` is the frozen message (`lease*RespSend`): a `RepSat`
+frames it, and builds the field-wise `recv` from the store, as before.
 -/
 module
 
@@ -102,13 +103,13 @@ theorem pbLeaseGrantResponseT_repSat : (pbLeaseGrantResponseT (GF := GF)).RepSat
         etcdserverpb.LeaseGrantResponse.ty), fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    show leaseGrantRespMsg (GF := GF) null m ⊢ False
-    unfold leaseGrantRespMsg
-    iintro ⟨%H, -⟩
+    show leaseGrantRespSend (GF := GF) null m ⊢ False
+    unfold leaseGrantRespSend EtcdPb.leaseGrantRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l (m : LeaseGrantRespM)
-  show leaseGrantRespMsg (GF := GF) ls m ∗ (∃ v : etcdserverpb.LeaseGrantResponse, l ↦ v) ⊢
-    WP (storeInto etcdserverpb.LeaseGrantResponse.ty l (leaseGrantRespTree m)) {{ _v, leaseGrantRespMsg ls m ∗ leaseGrantRespMsg l m }}
+  show leaseGrantRespSend (GF := GF) ls m ∗ (∃ v : etcdserverpb.LeaseGrantResponse, l ↦ v) ⊢
+    WP (storeInto etcdserverpb.LeaseGrantResponse.ty l (leaseGrantRespTree m)) {{ _v, leaseGrantRespSend ls m ∗ leaseGrantRespMsg l m }}
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.LeaseGrantResponse)
@@ -301,6 +302,14 @@ theorem pbLeaseTimeToLiveRequestT_wireLen_ok :
   ⟨(0, false), by simp [pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveRequest, wireSlack,
     grpcMsgMax]⟩
 
+/-- **A key's store**: a fresh byte slice holding it (`nil` if empty), owned. -/
+theorem treeWp_keyBytes (k : List w8) (Φ : val → IProp GF) :
+    (∀ s : GoSlice, s ↦* k -∗ Φ #s) ⊢ treeWp (bytesTree go.byte k) Φ := by
+  iintro H
+  iapply treeWp_bytes
+  iintro %s %_ Hs -
+  iapply H $$ Hs
+
 /-- **`pbLeaseTimeToLiveResponse` with its store.** -/
 def pbLeaseTimeToLiveResponseT : ProtoMsgT GF :=
   { pbLeaseTimeToLiveResponse with }
@@ -316,13 +325,13 @@ theorem pbLeaseTimeToLiveResponseT_repSat : (pbLeaseTimeToLiveResponseT (GF := G
         etcdserverpb.LeaseTimeToLiveResponse.ty), fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    show leaseTTLRespMsg (GF := GF) null m ⊢ False
-    unfold leaseTTLRespMsg
-    iintro ⟨%H, -⟩
+    show leaseTTLRespSend (GF := GF) null m ⊢ False
+    unfold leaseTTLRespSend EtcdPb.leaseTTLRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l (m : LeaseTTLRespM)
-  show leaseTTLRespMsg (GF := GF) ls m ∗ (∃ v : etcdserverpb.LeaseTimeToLiveResponse, l ↦ v) ⊢
-    WP (storeInto etcdserverpb.LeaseTimeToLiveResponse.ty l (leaseTTLRespTree m)) {{ _v, leaseTTLRespMsg ls m ∗ leaseTTLRespMsg l m }}
+  show leaseTTLRespSend (GF := GF) ls m ∗ (∃ v : etcdserverpb.LeaseTimeToLiveResponse, l ↦ v) ⊢
+    WP (storeInto etcdserverpb.LeaseTimeToLiveResponse.ty l (leaseTTLRespTree m)) {{ _v, leaseTTLRespSend ls m ∗ leaseTTLRespMsg l m }}
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.LeaseTimeToLiveResponse)
@@ -331,6 +340,11 @@ theorem pbLeaseTimeToLiveResponseT_repSat : (pbLeaseTimeToLiveResponseT (GF := G
   iapply treeWp_hdr
   iintro %h Hh
   repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  iapply (treeWp_sliceMap (V := GoSlice) (fun k => bytesTree go.byte k)
+    (fun k s => iprop(s ↦* k)) (fun a Φ => treeWp_keyBytes a Φ))
+  iintro %ss %ksl %Hss Hkb Hksl -
+  isplitr
+  · ipureintro; exact isPanic_intoVal ksl
   try simp only [isPanic_intoVal]
   simp [litBody, strctKes, kesσ, envσ]
   repeat (isplitr; · ipureintro; trivial)
@@ -348,17 +362,18 @@ theorem pbLeaseTimeToLiveResponseT_repSat : (pbLeaseTimeToLiveResponseT (GF := G
   imod (typedPointsto_dfractional (GF := GF) _ m.id).dfractional_persist _ $$ HI with #HI
   imod (typedPointsto_dfractional (GF := GF) _ m.ttl).dfractional_persist _ $$ HT with #HT
   imod (typedPointsto_dfractional (GF := GF) _ m.grantedTtl).dfractional_persist _ $$ HG with #HG
-  imod (typedPointsto_dfractional (GF := GF) _ slice.nil).dfractional_persist _ $$ HK with #HK
+  imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
+  ihave Hkb := (BigSepL2.bigSepL2_flip (Φ := fun _ (s : GoSlice) (k : List w8) => iprop(s ↦* k))).1 $$ Hkb
+  icombine Hksl Hkb as Hk
+  ihave Hk := leaseTTLKeys_persist ⊤ ksl ss m.keys $$ Hk
+  imod Hk with ⟨#Hksl, #Hkb'⟩
   imodintro
   iframe Hs
   unfold leaseTTLRespMsg
   isplitr
   · ipureintro; exact Hnn
-  iexists h, slice.nil, ([] : List GoSlice), ([] : List (List w8))
-  iframe HH Hh HI HT HG HK
-  isplitl []
-  · iapply (ownSlice_nil (V := GoSlice) DFrac.discard)
-  · iapply (BigSepL2.bigSepL2_nil).2; iempintro
+  iexists h, ksl, ss
+  iframe HH Hh HI HT HG HK Hksl Hkb'
 
 /-! ## `LeaseLeases` -/
 
@@ -467,13 +482,13 @@ theorem pbLeaseLeasesResponseT_repSat : (pbLeaseLeasesResponseT (GF := GF)).RepS
         etcdserverpb.LeaseLeasesResponse.ty), fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    show leaseLeasesRespMsg (GF := GF) null m ⊢ False
-    unfold leaseLeasesRespMsg
-    iintro ⟨%H, -⟩
+    show leaseLeasesRespSend (GF := GF) null m ⊢ False
+    unfold leaseLeasesRespSend EtcdPb.leaseLeasesRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l (m : LeaseLeasesRespM)
-  show leaseLeasesRespMsg (GF := GF) ls m ∗ (∃ v : etcdserverpb.LeaseLeasesResponse, l ↦ v) ⊢
-    WP (storeInto etcdserverpb.LeaseLeasesResponse.ty l (leaseLeasesRespTree m)) {{ _v, leaseLeasesRespMsg ls m ∗ leaseLeasesRespMsg l m }}
+  show leaseLeasesRespSend (GF := GF) ls m ∗ (∃ v : etcdserverpb.LeaseLeasesResponse, l ↦ v) ⊢
+    WP (storeInto etcdserverpb.LeaseLeasesResponse.ty l (leaseLeasesRespTree m)) {{ _v, leaseLeasesRespSend ls m ∗ leaseLeasesRespMsg l m }}
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.LeaseLeasesResponse)

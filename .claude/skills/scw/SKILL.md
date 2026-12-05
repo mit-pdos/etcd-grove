@@ -26,12 +26,24 @@ what we rely on. Write it as a spec, not as a test:
 - **As nondeterministic as possible.** Random choices (`rand`), concurrent goroutines, arbitrary
   interleavings, arbitrary inputs within what the API accepts. Every choice the driver leaves open
   widens the set of executions the theorem covers. The theorem is proved for **all** of them, so
-  breadth costs nothing at run time and is the whole point.
+  breadth costs nothing in the proof and is the whole point.
 - **Do not steer toward interesting executions.** No weighting, retry loops, sleeps or
   orchestration whose only purpose is to make a rare case likely in testing. The proof covers every
   execution the program can have *in principle*; a driver complicated to reach corner cases in
   practice is harder to read and proves nothing more. Prefer the simplest program whose set of
-  possible executions contains the corner cases.
+  possible executions contains the corner cases. Choices are **uniform** over the whole space the
+  API accepts (operation kinds and each parameter), not a weighted mix.
+- **Cover a wide range of executions; performance is not a goal.** An scw exists to cover LOTS of
+  tricky executions, not to run fast. Make its ranges generous: large key spaces, transactions from
+  0 operations up to a large number (on the order of 1024, past the server's own limits so the
+  refusals are exercised too), nesting, many clients and operations. Don't shrink a range, cap a
+  size or simplify a checker's model so that the workload or its checker (porcupine) runs faster or
+  fits in memory: executions that take long to reach are still covered by the theorem, and covering
+  them is a feature. A slow or memory-hungry run is a limit of the Go *tests*, not of the program:
+  run the non-vacuity tests at deployment sizes that finish (they only need to show the system is
+  really exercised), and keep the program's own ranges wide. (Upamanyu, 2026-12-05: the kv scw's
+  weights, 3-key space and 3-operation transactions were too narrow; the cache scw's porcupine
+  blowup under heavy faults is not a reason to change its model.)
 - **Easy to read.** One clearly named section per behavior relied on, each with a one-line comment
   stating the property, exercising it, and panicking (`panic(...)`) if it fails. A reader should be
   able to review the driver as the spec of the system or library.

@@ -750,6 +750,9 @@ entry's (`etcdWatchSvc`, `S2Interim.lean`) with the auth-on binding. `etcdSvc` i
 
 ### O4 recheck plan: `Watch_dist` and `RequestProgress_dist` at auth-on views
 
+**Done 2026-12-05** (fresh non-author review after AO3 landed): all three axioms survive, statements unchanged;
+`notes/axiom-review/p2-watch-c.md`, "O4". What is left is for retiring `WatchOn_dist`, not soundness (its (a), (b)).
+
 When AO3 puts `etcdWatchSvcOn Γ mid` in `etcdSvc`'s auth-on branch, `WatchDist.lean`'s trigger (2) fires for auth-on
 views (today they are covered by `etcdSvcRest`'s opacity, the encapsulation argument). To recheck, at that commit:
 1. **The binding argument carries over.** A program proving `grpcServes` for its server at an address of

@@ -9,12 +9,15 @@ Lean-first (no Rocq counterpart).
 - a `LeaseTimeToLiveRequest`'s model is its `(ID, Keys)`, held by the sender as the owned struct and
   by the server's decoded copy read-only as a whole (`LeaseServer.LeaseTimeToLive` takes
   `r ↦{dq} v`); a `LeaseLeasesRequest`'s is nothing (the server reads none of it);
-- a `LeaseTimeToLiveResponse`'s model (`LeaseTTLRespM`) is its header, `ID`, `TTL` and
-  `GrantedTTL`: the `Keys` slice the client copies is a field it reads (some slice), but its
-  contents are not modelled (no spec states them: `issues/etcd-lease-timetolive-keys-toctou.md`);
+- a `LeaseTimeToLiveResponse`'s model (`LeaseTTLRespM`) is its header, `ID`, `TTL`,
+  `GrantedTTL` and (#81 (b), 2026-12-05) its `Keys`' contents, in order (until then not modelled:
+  the store left `Keys` `nil`);
 - a `LeaseLeasesResponse`'s model (`LeaseLeasesRespM`) is its header and the IDs of its `Leases`,
   in order (each a `*LeaseStatus` the client reads the `ID` of).
-Responses are held read-only by the server's response and the client's decoded reply alike.
+Responses (#81 (b), 2026-12-05, ledger of that date; F10) are held by the server frozen, as protobuf's instance
+holds them (`roC`: every level's fields read-only, its hidden cells in protobuf's invariant, its unknown fields
+`ufWire` at its schema), and by the client's decoded reply read-only, field by field. Until then both sides were
+the field-wise form, which pinned no level's unknown fields.
 
 **etcd's specs** (`etcdLeaseTTLSpec`, `etcdLeaseLeasesSpecAny`): a `LeaseTimeToLive` reply is about the
 lease asked (`ID`: on the leader `v3_server.go`'s `ID: r.ID`, or the handler's own not-found reply;
@@ -25,6 +28,8 @@ on a follower the leader's reply, which `leasehttp.TimeToLiveHTTP` checks has th
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvLease
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseTimeToLiveResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseLeasesResponse
 
 @[expose] public section
 
@@ -46,12 +51,13 @@ section model
 variable [GooseExts]
 
 /-- A `*pb.LeaseTimeToLiveResponse` as the wire carries it: its header, `ID`, `TTL`,
-`GrantedTTL` (not its keys' contents). -/
+`GrantedTTL` and (#81 (b), 2026-12-05) its keys' contents, in order. -/
 structure LeaseTTLRespM where
   hdr : HdrM
   id : w64
   ttl : w64
   grantedTtl : w64
+  keys : List (List w8)
 
 /-- A `*pb.LeaseLeasesResponse` as the wire carries it: its header and its leases' IDs. -/
 structure LeaseLeasesRespM where
@@ -59,7 +65,7 @@ structure LeaseLeasesRespM where
   ids : List w64
 
 instance LeaseTTLRespM.msgCountable : Pos.Countable LeaseTTLRespM :=
-  .ofInjective (fun r => Pos.Countable.encode (r.hdr, r.id, r.ttl, r.grantedTtl))
+  .ofInjective (fun r => Pos.Countable.encode (r.hdr, r.id, r.ttl, r.grantedTtl, r.keys))
     (fun a b h => by
       have := Pos.encode_inj h
       cases a; cases b; simp_all)
@@ -79,26 +85,25 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **The `*pb.LeaseTimeToLiveResponse` `l` holds the message `m`** (read-only; its `Keys` some
-slice `ks`, its elements `ss` and each element's bytes read-only too, which `m` does not model). As
-`pbLeaseTimeToLiveResponse`'s `send`, the elements and their bytes are what grpc's marshal reads:
-until 2026-12-05 the model held `Keys ↦□ ks` alone, so a handler could keep writing `ks`'s elements
-while grpc marshaled the reply, which crashes protobuf's marshal (F9, `notes/specs-only/ledger.md`,
-2026-12-05; the stage A Freeze review's L2). As its `recv`, true of a decoded reply (protobuf
-allocates the slice and each element fresh). -/
+slice `ks` whose elements `ss` hold the model's keys `m.keys`, the slice's cells and each element's bytes
+read-only too). `pbLeaseTimeToLiveResponse`'s `recv`: true of a decoded reply (protobuf allocates the slice
+and each element fresh, and copies each key: `consumeBytesSlice`). (F9, 2026-12-05: the cells and bytes, until
+then not held; #81 (b), 2026-12-05: the bytes the model's, until then some bytes, and no longer the `send`,
+which is `leaseTTLRespSend`.) -/
 def leaseTTLRespMsg (l : Loc) (m : LeaseTTLRespM) : IProp GF :=
-  iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (ks : GoSlice) (ss : List GoSlice) (kb : List (List w8)),
+  iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (ks : GoSlice) (ss : List GoSlice),
     structFieldRef etcdserverpb.LeaseTimeToLiveResponse go!"Header" l ↦□ h ∗ hdrFull h m.hdr ∗
     structFieldRef etcdserverpb.LeaseTimeToLiveResponse go!"ID" l ↦□ m.id ∗
     structFieldRef etcdserverpb.LeaseTimeToLiveResponse go!"TTL" l ↦□ m.ttl ∗
     structFieldRef etcdserverpb.LeaseTimeToLiveResponse go!"GrantedTTL" l ↦□ m.grantedTtl ∗
     structFieldRef etcdserverpb.LeaseTimeToLiveResponse go!"Keys" l ↦□ ks ∗ ks ↦*□ ss ∗
-    [∗list] s;k ∈ ss;kb, s ↦*□ k)
+    [∗list] s;k ∈ ss;m.keys, s ↦*□ k)
 
 instance leaseTTLRespMsg_persistent (l : Loc) (m : LeaseTTLRespM) :
     Persistent (leaseTTLRespMsg (GF := GF) l m) := by
   unfold leaseTTLRespMsg; infer_instance
 
-/-- **Owned keys made read-only** (a producer of `leaseTTLRespMsg`: the handler's own reply keys,
+/-- **Owned keys made read-only** (a producer of `leaseTTLRespSend`'s `keysFz`: the handler's own reply keys,
 `v3rpc.leaseTTLOut`'s). -/
 theorem leaseTTLKeys_persist (E : CoPset) (ks : GoSlice) (ss : List GoSlice) (kb : List (List w8)) :
     (ks ↦* ss ∗ [∗list] s;k ∈ ss;kb, s ↦* k : IProp GF) ⊢
@@ -130,14 +135,16 @@ def leaseTTLReqTree (m : w64 × Bool) : VTree :=
   .strct etcdserverpb.LeaseTimeToLiveRequest.ty [(go!"ID", go.int64), (go!"Keys", go.bool)]
     [.leaf #m.1, .leaf #m.2]
 
-/-- **The store of a lease time-to-live response**: its header, `ID`, `TTL`, `GrantedTTL`; its
-`Keys` `nil` (the model does not carry them: see the file header). -/
+/-- **The store of a lease time-to-live response**: its header, `ID`, `TTL`, `GrantedTTL`, and its keys,
+each a fresh byte slice (`nil` if empty), the slice `nil` if no key (as the instance's
+`EtcdPb.leaseTTLRespTreeC`; #81 (b), 2026-12-05: until then `Keys` `nil`, the keys not in the model). -/
 def leaseTTLRespTree (m : LeaseTTLRespM) : VTree :=
   .strct etcdserverpb.LeaseTimeToLiveResponse.ty
     [(go!"Header", go.GoType.PointerType etcdserverpb.ResponseHeader.ty), (go!"ID", go.int64),
      (go!"TTL", go.int64), (go!"GrantedTTL", go.int64),
      (go!"Keys", go.GoType.SliceType (go.GoType.SliceType go.byte))]
-    [hdrTree m.hdr, .leaf #m.id, .leaf #m.ttl, .leaf #m.grantedTtl, .leaf #slice.nil]
+    [hdrTree m.hdr, .leaf #m.id, .leaf #m.ttl, .leaf #m.grantedTtl,
+     sliceTree (go.GoType.SliceType go.byte) (m.keys.map fun k => bytesTree go.byte k)]
 
 /-- **The store of a lease-list request** (no field). -/
 def leaseLeasesReqTree (_ : Unit) : VTree :=
@@ -176,12 +183,32 @@ def pbLeaseTimeToLiveRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.LeaseTimeToLiveRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.LeaseTimeToLiveResponse`** on the wire (`leaseTTLRespMsg`). -/
+/-- **A `*pb.LeaseTimeToLiveResponse`'s model, read off its content** (#81 K-a2's, moved here and given the
+keys at (b), 2026-12-05). -/
+def leaseTTLRespToM (c : EtcdPb.LeaseTTLRespC) : LeaseTTLRespM :=
+  ⟨optHdrM c.header, c.id, c.ttl, c.grantedTtl, c.keys⟩
+
+/-- **A sender's `*pb.LeaseTimeToLiveResponse` holding `m`** (#81 (b), 2026-12-05, ledger of that date; F10, F9):
+frozen (`EtcdPb.leaseTTLRespRoC`: `Header`, `ID`, `TTL`, `GrantedTTL`, `Keys` read-only, the slice's cells and
+each key's bytes read-only (`keysFz`: what grpc's marshal reads, F9), the header frozen (`hdrRoC`), both levels'
+hidden cells in protobuf's invariant (`pbMsg`), each level's unknown fields `ufWire` at its schema: no record of a
+declared field) at a content whose model is `m`, with a header. -/
+def leaseTTLRespSend (l : Loc) (m : LeaseTTLRespM) : IProp GF :=
+  iprop(∃ c : EtcdPb.LeaseTTLRespC, EtcdPb.leaseTTLRespRoC l c ∗
+    ⌜leaseTTLRespToM c = m ∧ c.header.isSome = true⌝)
+
+instance leaseTTLRespSend_persistent (l : Loc) (m : LeaseTTLRespM) :
+    Persistent (leaseTTLRespSend (GF := GF) l m) := by
+  unfold leaseTTLRespSend; infer_instance
+
+/-- **A `*pb.LeaseTimeToLiveResponse`** on the wire: the sender's frozen (`leaseTTLRespSend`), the receiver's
+decoded copy field by field (`leaseTTLRespMsg`). Until 2026-12-05 both were `leaseTTLRespMsg`, which pinned no
+level's unknown fields (F10, `notes/axiom-review/lease-reply-models.md`; #81 (b), ledger 2026-12-05). -/
 def pbLeaseTimeToLiveResponse : ProtoMsg GF where
   ty := etcdserverpb.LeaseTimeToLiveResponse.ty
   M := LeaseTTLRespM
   tree := leaseTTLRespTree
-  send := leaseTTLRespMsg
+  send := leaseTTLRespSend
   recv := leaseTTLRespMsg
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.LeaseTimeToLiveResponse))
@@ -202,12 +229,32 @@ def pbLeaseLeasesRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.LeaseLeasesRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.LeaseLeasesResponse`** on the wire (`leaseLeasesRespMsg`). -/
+/-- **A `*pb.LeaseLeasesResponse`'s model, read off its content**: the header's model and the leases' `ID`s
+(#81 K-a2's, moved here at (b), 2026-12-05). -/
+def leaseLeasesRespToM (c : EtcdPb.LeaseLeasesRespC) : LeaseLeasesRespM :=
+  ⟨optHdrM c.header, c.leases.map (·.id)⟩
+
+/-- **A sender's `*pb.LeaseLeasesResponse` holding `m`** (#81 (b), 2026-12-05, ledger of that date; F10): frozen
+(`EtcdPb.leaseLeasesRespRoC`: `Header` and `Leases` read-only, the slice's cells read-only, each `LeaseStatus`
+frozen (`leaseStatusRoC`), the header frozen (`hdrRoC`), every level's hidden cells in protobuf's invariant
+(`pbMsg`) and its unknown fields `ufWire` at its schema: no record of a declared field) at a content whose model is
+`m`, with a header. -/
+def leaseLeasesRespSend (l : Loc) (m : LeaseLeasesRespM) : IProp GF :=
+  iprop(∃ c : EtcdPb.LeaseLeasesRespC, EtcdPb.leaseLeasesRespRoC l c ∗
+    ⌜leaseLeasesRespToM c = m ∧ c.header.isSome = true⌝)
+
+instance leaseLeasesRespSend_persistent (l : Loc) (m : LeaseLeasesRespM) :
+    Persistent (leaseLeasesRespSend (GF := GF) l m) := by
+  unfold leaseLeasesRespSend; infer_instance
+
+/-- **A `*pb.LeaseLeasesResponse`** on the wire: the sender's frozen (`leaseLeasesRespSend`), the receiver's
+decoded copy field by field (`leaseLeasesRespMsg`). Until 2026-12-05 both were `leaseLeasesRespMsg`, which pinned
+no level's unknown fields (F10, `notes/axiom-review/lease-reply-models.md`; #81 (b), ledger 2026-12-05). -/
 def pbLeaseLeasesResponse : ProtoMsg GF where
   ty := etcdserverpb.LeaseLeasesResponse.ty
   M := LeaseLeasesRespM
   tree := leaseLeasesRespTree
-  send := leaseLeasesRespMsg
+  send := leaseLeasesRespSend
   recv := leaseLeasesRespMsg
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.LeaseLeasesResponse))

@@ -47,13 +47,15 @@ instance leaseRevokeReqRO_persistent (r : Loc) (id : w64) :
 /-- **The server's revocation response** `resp` (the apply thread's `LeaseRevoke`, `backend.go`),
 as its receiver (the Lease service's handler, `v3rpc.leaseHdrAns`) needs it: its header's four id
 fields owned (`txn.respHdrOwn`) and its revision read-only, not `0`, a revision the store has reached
-(`srvRevLb`: the log the revocation committed, certified). -/
+(`srvRevLb`: the log the revocation committed, certified); (#81 D11g, 2026-12-05) the header's hidden cells
+in protobuf's invariant (`pbMsg`, `apply.grantHdr`'s), as `v3rpc.leaseHdrAns` asks. -/
 def leaseRevokedResp (E : apply.AEnv GF) (resp : Loc) : IProp GF :=
   iprop(∃ (h : Loc) (rv : w64),
     structFieldRef etcdserverpb.LeaseRevokeResponse go!"Header" resp ↦□ h ∗
     structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rv ∗ ⌜rv ≠ W64 0⌝ ∗
     srvRevLb E (sint.Z rv) ∗
-    txn.respHdrOwn (structFieldRef etcdserverpb.LeaseRevokeResponse go!"Header" resp))
+    txn.respHdrOwn (structFieldRef etcdserverpb.LeaseRevokeResponse go!"Header" resp) ∗
+    pbMsg etcdserverpb.ResponseHeader h [])
 
 end defs
 

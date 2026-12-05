@@ -2,6 +2,8 @@
 
 **Recorded by grpc lead 11 (2026-12-05) as F9 (the `LeaseTimeToLiveResponse` model's `Keys` elements: a crash of grpc's marshal) and F10 (the three lease reply models leave `unknownFields` unconstrained: F7 class on the reply side, the client decodes another message); both false; F9 fixed 2026-12-05 by branch `grpc-f9/2026-12-05` (review `f9-ttl-keys-review.md`), F10 open.** Not etcd bugs. Reproduce: `cd notes/axiom-review/lease-reply-models && GOTOOLCHAIN=go1.27.3 GOFLAGS=-mod=mod go test -count=1 -run '^TestTTLKeysElementRace$' .` (F9) and `-v -run Unknown .` (F10). Fix direction: the switch's instance-backed models (`pbLease*ResponseU`, `roC` with `c.uf = []`), as for Watch/Authenticate.
 
+**Fixed by (b) (2026-12-05, branch `grpc-lu/2026-12-05`, #81; coordinator-E #81 7443754981, 7444666161; ledger 2026-12-05 "(b)"):** F10 for the three lease replies (`send` is the instance's frozen message, `lease{Grant,TTL,Leases}RespSend`: every level's unknown fields `ufWire` at its schema, no record of a declared field; hidden cells in protobuf's invariant), F9 subsumed (`keysFz`); `recv` stays field-wise, the TimeToLive keys now in the model. Fresh non-author review pending.
+
 2026-12-05, helper s11l, non-author, read-only. Worktree `/shared/etcd-grove-wt/grpc-l11rv` at `origin/lean`
 `370c3a7eba`. Method: the `axiom` skill (claims, Go code at the pin, attacks, Go evidence); no Lean run, no VM.
 Pins: etcd fork `d60ae0595` (`.lake/go-src/etcd`), grpc-go v1.84.0, protobuf-go v1.36.12, golang/protobuf v1.5.4,
