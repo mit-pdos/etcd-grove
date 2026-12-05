@@ -3,17 +3,19 @@
 `client/v3/KVIface.lean` and QuePaxa's `ConsensusIface.lean`): what gRPC's robustness driver
 (`examples/lib/grpcdriver`) uses of the unary request model `pbStringValueT`, the unary reply model
 `pbStringValueRT` and the stream model `pbStringValueST` (`PerTypeStringValue.lean`), stated over the
-wrappers' projections (the terms the driver's specs name), so that no consumer unfolds a model's
-`send`/`recv`/`blank`/`own`:
+terms the driver's specs and goals name: the unary wrappers' projections (`(pbStringValueT (GF :=
+GF)).toProtoMsg.send`), the stream model `pbStringValueS` itself (the driver's `strmMsg`, `strmT`; an
+`abbrev`, which the goals' projections reduce through, while a law over `pbStringValueST`'s would not
+apply to them), so that no consumer unfolds a model's `send`/`recv`/`blank`/`own`:
 
 - **Producer laws** (`*_send_intro`): the sender's message `wrapperspb.String` returns
   (`stringValueSendB` at the model's bound; `stringValueSend` at `stringValueMax`) is the model's `send`.
-- **Size laws** (`*_send_wire`, `pbStringValueST_wireLen_lt`): a sent message fits gRPC's message bound.
+- **Size laws** (`*_send_wire`, `pbStringValueS_wireLen_lt`): a sent message fits gRPC's message bound.
   The request's is `pbStringValueT_send_wire` (`PerTypeStringValue.lean`).
 - **Reader laws** (`*_recv_view`): a unary message received is not `null` and holds its `Value`,
   read-only, below the model's bound; a stream message received is owned and holds its `Value`, its
   unknown fields a slice holding no bytes (SWITCH §2.5(d): the old text's `= slice.nil` is not kept, the
-  restated model does not have it), and may be sent back (`pbStringValueST_recv_send`).
+  restated model does not have it), and may be sent back (`pbStringValueS_recv_send`).
 - **Blank and own laws** (`*_blank_intro`, `*_own_intro`): a zero struct is the model's `blank`, any
   struct its `own`.
 
@@ -99,16 +101,16 @@ theorem pbStringValueRT_own_intro (l : Loc) (v : wrapperspb.StringValue) :
   change l ↦ v ⊢ iprop(∃ v : wrapperspb.StringValue, l ↦ v)
   iintro H; iexists v; iexact H
 
-/-! ## The stream message (`pbStringValueST`) -/
+/-! ## The stream message (`pbStringValueS`, `pbStringValueST`'s message: the driver's `strmMsg`) -/
 
-theorem pbStringValueST_send_intro (l : Loc) (s : GoString) :
-    stringValueSend (GF := GF) l s ⊢ (pbStringValueST (GF := GF)).toStreamMsg.send l s :=
+theorem pbStringValueS_send_intro (l : Loc) (s : GoString) :
+    stringValueSend (GF := GF) l s ⊢ (pbStringValueS (GF := GF)).send l s :=
   .rfl
 
-theorem pbStringValueST_send_wire (l : Loc) (s : GoString) :
-    (pbStringValueST (GF := GF)).toStreamMsg.send l s ⊢
-      (pbStringValueST (GF := GF)).toStreamMsg.send l s ∗
-        ⌜(pbStringValueST (GF := GF)).toStreamMsg.wireLen s < grpcMsgMax⌝ := by
+theorem pbStringValueS_send_wire (l : Loc) (s : GoString) :
+    (pbStringValueS (GF := GF)).send l s ⊢
+      (pbStringValueS (GF := GF)).send l s ∗
+        ⌜(pbStringValueS (GF := GF)).wireLen s < grpcMsgMax⌝ := by
   change stringValueSendB stringValueMax l s ⊢
     stringValueSendB stringValueMax l s ∗ ⌜stringValueWireLen s < grpcMsgMax⌝
   unfold stringValueSendB
@@ -117,18 +119,26 @@ theorem pbStringValueST_send_wire (l : Loc) (s : GoString) :
   · iexists v; iframe; ipureintro; exact Hv
   · ipureintro; exact stringValueWireLen_lt Hv.2.2
 
+/-- The registered stream model's form of `pbStringValueS_send_wire` (what the registry hands a
+client, `streamRepModelOf`). -/
+theorem pbStringValueST_send_wire (l : Loc) (s : GoString) :
+    (pbStringValueST (GF := GF)).toStreamMsg.send l s ⊢
+      (pbStringValueST (GF := GF)).toStreamMsg.send l s ∗
+        ⌜(pbStringValueST (GF := GF)).toStreamMsg.wireLen s < grpcMsgMax⌝ :=
+  pbStringValueS_send_wire l s
+
 /-- A stream message whose `Value` is below `stringValueMax` fits gRPC's message bound. -/
-theorem pbStringValueST_wireLen_lt {s : GoString} (h : s.length < stringValueMax) :
-    (pbStringValueST (GF := GF)).toStreamMsg.wireLen s < grpcMsgMax :=
+theorem pbStringValueS_wireLen_lt {s : GoString} (h : s.length < stringValueMax) :
+    (pbStringValueS (GF := GF)).wireLen s < grpcMsgMax :=
   stringValueWireLen_lt h
 
 /-- A stream message received may be sent back. -/
-theorem pbStringValueST_recv_send (l : Loc) (s : GoString) :
-    (pbStringValueST (GF := GF)).toStreamMsg.recv l s ⊢ (pbStringValueST (GF := GF)).toStreamMsg.send l s :=
+theorem pbStringValueS_recv_send (l : Loc) (s : GoString) :
+    (pbStringValueS (GF := GF)).recv l s ⊢ (pbStringValueS (GF := GF)).send l s :=
   .rfl
 
-theorem pbStringValueST_recv_view (l : Loc) (s : GoString) :
-    (pbStringValueST (GF := GF)).toStreamMsg.recv l s ⊢
+theorem pbStringValueS_recv_view (l : Loc) (s : GoString) :
+    (pbStringValueS (GF := GF)).recv l s ⊢
       ∃ v : wrapperspb.StringValue, l ↦ v ∗ (∃ du, v.unknownFields' ↦*{du} ([] : List w8)) ∗
         ⌜v.Value' = s ∧ s.length < stringValueMax⌝ := by
   change stringValueSendB stringValueMax l s ⊢ _
@@ -143,8 +153,8 @@ theorem pbStringValueST_recv_view (l : Loc) (s : GoString) :
     iapply (ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1))
   · ipureintro; exact ⟨hval, hlen⟩
 
-theorem pbStringValueST_own_intro (l : Loc) (v : wrapperspb.StringValue) :
-    l ↦ v ⊢ (pbStringValueST (GF := GF)).toStreamMsg.own l := by
+theorem pbStringValueS_own_intro (l : Loc) (v : wrapperspb.StringValue) :
+    l ↦ v ⊢ (pbStringValueS (GF := GF)).own l := by
   change l ↦ v ⊢ iprop(∃ v : wrapperspb.StringValue, l ↦ v)
   iintro H; iexists v; iexact H
 

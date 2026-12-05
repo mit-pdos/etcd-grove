@@ -11,6 +11,7 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.server__ServerStream
 public import Spec.google_golang_org.protobuf.types.known.wrapperspb.String
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -77,7 +78,8 @@ theorem server.ServerStream.wp_proof
       · isplitl [HSt]
         · iexact HSt
         isplitl [Hl]
-        · iexact Hl
+        · iapply pbStringValueS_send_intro
+          iexact Hl
         iapply Hdn
         unfold ssDn
         iexists sv.Value'

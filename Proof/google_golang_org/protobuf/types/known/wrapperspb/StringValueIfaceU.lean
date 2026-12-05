@@ -1,8 +1,8 @@
 /-
 **`StringValueIface.lean`'s laws, proved for the models restated over protobuf's instance** (#81 step
-S-B, helper s8v, 2026-12-05): the same statements over `pbStringValueTU`, `pbStringValueRTU` and
-`pbStringValueSTU`, the restated `pbStringValueU`, `pbStringValueRU` (`StringValueCodec.lean`,
-`StringValueReplyCodec.lean`) and `pbStringValueSU` wrapped as the registered names wrap the old texts. At
+S-B, helper s8v, 2026-12-05): the same statements over `pbStringValueTU` and `pbStringValueRTU`, the
+restated `pbStringValueU` and `pbStringValueRU` (`StringValueCodec.lean`, `StringValueReplyCodec.lean`)
+wrapped as the registered names wrap the old texts, and over the restated stream model `pbStringValueSU`. At
 the switch (M1: each old model's text replaced in place by its restated one) these proofs replace
 `StringValueIface.lean`'s, the `U` suffixes dropped. No proof here unfolds an old model's text: a producer
 builds the instance's owned message from the literal (`stringValueSendB_sendU`), a unary reader reads the
@@ -110,14 +110,14 @@ theorem pbStringValueRTU_own_intro (l : Loc) (v : wrapperspb.StringValue) :
 
 /-! ## The stream message -/
 
-theorem pbStringValueSTU_send_intro (l : Loc) (s : GoString) :
-    stringValueSend (GF := GF) l s ⊢ (pbStringValueSTU (GF := GF)).toStreamMsg.send l s :=
+theorem pbStringValueSU_send_intro (l : Loc) (s : GoString) :
+    stringValueSend (GF := GF) l s ⊢ (pbStringValueSU (GF := GF)).send l s :=
   stringValueSendB_sendU stringValueMax l s
 
-theorem pbStringValueSTU_send_wire (l : Loc) (s : GoString) :
-    (pbStringValueSTU (GF := GF)).toStreamMsg.send l s ⊢
-      (pbStringValueSTU (GF := GF)).toStreamMsg.send l s ∗
-        ⌜(pbStringValueSTU (GF := GF)).toStreamMsg.wireLen s < grpcMsgMax⌝ := by
+theorem pbStringValueSU_send_wire (l : Loc) (s : GoString) :
+    (pbStringValueSU (GF := GF)).send l s ⊢
+      (pbStringValueSU (GF := GF)).send l s ∗
+        ⌜(pbStringValueSU (GF := GF)).wireLen s < grpcMsgMax⌝ := by
   change stringValueSendU stringValueMax l s ⊢
     stringValueSendU stringValueMax l s ∗ ⌜stringValueWireLen s < grpcMsgMax⌝
   unfold stringValueSendU
@@ -126,23 +126,29 @@ theorem pbStringValueSTU_send_wire (l : Loc) (s : GoString) :
   · iexists c; iframe Hc; ipureintro; exact Hc
   · ipureintro; exact stringValueWireLen_lt Hc.2.2
 
-theorem pbStringValueSTU_wireLen_lt {s : GoString} (h : s.length < stringValueMax) :
-    (pbStringValueSTU (GF := GF)).toStreamMsg.wireLen s < grpcMsgMax :=
+theorem pbStringValueSTU_send_wire (l : Loc) (s : GoString) :
+    (pbStringValueSTU (GF := GF)).toStreamMsg.send l s ⊢
+      (pbStringValueSTU (GF := GF)).toStreamMsg.send l s ∗
+        ⌜(pbStringValueSTU (GF := GF)).toStreamMsg.wireLen s < grpcMsgMax⌝ :=
+  pbStringValueSU_send_wire l s
+
+theorem pbStringValueSU_wireLen_lt {s : GoString} (h : s.length < stringValueMax) :
+    (pbStringValueSU (GF := GF)).wireLen s < grpcMsgMax :=
   stringValueWireLen_lt h
 
-theorem pbStringValueSTU_recv_send (l : Loc) (s : GoString) :
-    (pbStringValueSTU (GF := GF)).toStreamMsg.recv l s ⊢
-      (pbStringValueSTU (GF := GF)).toStreamMsg.send l s :=
+theorem pbStringValueSU_recv_send (l : Loc) (s : GoString) :
+    (pbStringValueSU (GF := GF)).recv l s ⊢
+      (pbStringValueSU (GF := GF)).send l s :=
   .rfl
 
-theorem pbStringValueSTU_recv_view (l : Loc) (s : GoString) :
-    (pbStringValueSTU (GF := GF)).toStreamMsg.recv l s ⊢
+theorem pbStringValueSU_recv_view (l : Loc) (s : GoString) :
+    (pbStringValueSU (GF := GF)).recv l s ⊢
       ∃ v : wrapperspb.StringValue, l ↦ v ∗ (∃ du, v.unknownFields' ↦*{du} ([] : List w8)) ∗
         ⌜v.Value' = s ∧ s.length < stringValueMax⌝ :=
   stringValueSendU_fields stringValueMax l s
 
-theorem pbStringValueSTU_own_intro (l : Loc) (v : wrapperspb.StringValue) :
-    l ↦ v ⊢ (pbStringValueSTU (GF := GF)).toStreamMsg.own l := by
+theorem pbStringValueSU_own_intro (l : Loc) (v : wrapperspb.StringValue) :
+    l ↦ v ⊢ (pbStringValueSU (GF := GF)).own l := by
   change l ↦ v ⊢ iprop(∃ v : wrapperspb.StringValue, l ↦ v)
   iintro H; iexists v; iexact H
 

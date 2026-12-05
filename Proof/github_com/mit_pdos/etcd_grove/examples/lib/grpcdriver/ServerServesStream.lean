@@ -88,6 +88,8 @@ theorem serverStream_methodOk (wp_SS : server.ServerStream.spec (GF := GF) (hG :
   iunfold grpcStreamSpecAt at HSpec
   icases HSpec with ⟨%md, -, #Hdn⟩
   iunfold drvStrmSpec at Hdn
+  -- S-B leftover: `server.ServerStream.spec` takes the old `stringValueSend`, which the restated stream
+  -- model's `recv` does not give (SWITCH §2.5(d)); its precondition must name `strmMsg.recv` (a Spec change).
   isimp only [strmMsg, pbStringValueS] at Hr
   iapply (wp_SS s r v st γ Dn ci cd md) $$ [Hst Hr HRt HSt]
   · iframe; iframe #
@@ -352,12 +354,8 @@ theorem drv_unaryBound (Spec : GrpcSpecMd (GF := GF) (pbStringValueT (GF := GF))
   obtain rfl : Rep = pbStringValueRT (GF := GF) :=
     (Option.some.inj ((pbStringValueRT_repReg (GF := GF)).symm.trans hR)).symm
   iintro !> %l %m Hs
-  isimp only [pbStringValueRT, pbStringValueR, stringValueSend, stringValueSendB] at Hs
-  icases Hs with ⟨%v, -, %Hv⟩
-  ipureintro
-  have hb : stringValueMax + 11 < grpcMsgMax := by decide
-  simp only [pbStringValueRT, pbStringValueR, stringValueWireLen]
-  omega
+  icases pbStringValueRT_send_wire l m $$ Hs with ⟨-, %Hw⟩
+  ipureintro; exact Hw
 
 /-- A stream entry of the table's: its registered reply model bounds every reply. -/
 theorem drv_streamBound (up : Nat → GoString → IProp GF)
@@ -372,12 +370,8 @@ theorem drv_streamBound (up : Nat → GoString → IProp GF)
   obtain rfl : Rep = pbStringValueST (GF := GF) :=
     (Option.some.inj ((pbStringValueST_repReg (GF := GF)).symm.trans hR)).symm
   iintro !> %l %m Hs
-  isimp only [pbStringValueST, pbStringValueS, stringValueSend, stringValueSendB] at Hs
-  icases Hs with ⟨%v, -, %Hv⟩
-  ipureintro
-  have hb : stringValueMax + 11 < grpcMsgMax := by decide
-  simp only [pbStringValueST, pbStringValueS, stringValueWireLen]
-  omega
+  icases pbStringValueST_send_wire l m $$ Hs with ⟨-, %Hw⟩
+  ipureintro; exact Hw
 
 /-- **Every reply the driver's table lets a handler send marshals** (`grpcRepliesBounded`): every
 entry's reply is a `StringValue`, below `stringValueMax`. -/
