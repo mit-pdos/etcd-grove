@@ -202,7 +202,55 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-05, task 4 session; branch `b4r-r4/2026-12-05`; STOPPED on two design questions, for 03).**
+**START HERE (2026-12-05, (M1) session; branch `b4r-r4/2026-12-05`; (Q1) = (M1) decided by coordinator-E #50 7447471832;
+(Q2) still open with 03/b57933be).**
+- **(M1) done (ledger "(M1): …").** `OpenSnapshotBackend.spec`, `rsbRecPreM`, `RecoverSnapshotBackend.spec` take `bm :
+  Fs.Ino → BMode`: `∀ is, openPre … (bm is)` (the mode enters `openPre` only through `kbIcM`: (M1)'s reading of the one
+  other place the mode is in the pre), the continuation's `newFileM … (bm is)`, the success post under `∃ is` with
+  `(bm is).tagOf` and `openOutM … (bm is)`. Plain corollaries and `rsbRecPre` unchanged (`fun _ => .plain`).
+  `srvRecLent`'s continuation is already the family `fun is => .crash is …` (docstring updated); `snapHeld` untouched.
+- **`recoverSnapshot`'s crash-mode arm, as a generalization (ledger "`recoverSnapshot.specAtM`").** New proved spec
+  `recoverSnapshot.specAtM` (`Spec/…/etcdserver/recoverSnapshot.lean`): `specAt` plus the base recovery's `c2 s2 bm Qc Qr`
+  and the revival's `bmR QcR QrR` (functions of the revival pair `p` and its data `D1`, so the plain instance can read
+  the post back), premise `fracRest c2 s2`; `recSnapPreM` (over `rsbRecPreM`), `recSnapNewM` (tag), `recSnapNew_eq`.
+  `recoverSnapshot.wp_proofAtM` is the old proof generalized (about 30 local edits: Hrd's existentials gain the mode,
+  the RSB call is `hRSB` at the mode, the posts carry `is`). `recoverSnapshot.specAt_of_M` derives `specAt` (text
+  unchanged; `recSnapPre_M`, `recSnapPreM_plain`); `wp_proofAt` is its instance, so `Link.lean` is untouched.
+- **The crash bundle (`dist/crash/RecPreK.lean`, new, defs).** `srvRecMode γ B gic : Fs.Ino → BMode` (the family
+  `srvRecLent` opens at), `srvRowShare_fracRest`, and `srvRsbRecPreK`: the old backend's crash-mode `Close` premises
+  (stop channels at `some B.i0`, its `cmtInvKc γo … B.i0`), `snapHeld`, code's `bPathQ γd (backendPathOf dd) srvRowShare
+  B.J`, `∀ is, openPre … (srvRecMode … is)` and `srvRecLent`'s inputs give `rsbRecPreM … (some B.i0) … srvRowShare (some
+  srvRowShare) (srvRecMode γ B gic) (Wt ⟨w, .open1 j⟩) (fun is => Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Ds)`; the
+  update's `recClosedM γo (some B.i0)` is `recClosed γo`, which `RecoverSnapshotBackend`'s `Close` supplies (T1).
+- **Ordering decided here (no statement needed):** `srvStopLent` (`open0 → stopped`) runs in the caller **before**
+  `recoverSnapshot`, on the recovery branch (known from `m0.1 < σ.base.index'`, a pure fact): `srvRecLent` needs `Wt
+  ⟨w, .stopped⟩` when the recovery wand is applied, which is before `Close` (inside `RecoverSnapshotBackend`), and that
+  wand is not an update. The two phases' rows are the same text, so stopping early is sound; the skip branch keeps
+  `.open0` (`.kept`). A revival (torn files) recovers at `p.1 > σ.base.index'` and needs the same, at `bmR p D1`.
+- **Next (START HERE for the crash-mode `bootstrapBackend` arm, about 1512 lines plain):**
+  1. its statement (new proved spec, ledger first): `specRestartAt`'s with the slot's rows in place of
+     `backend.fileHolds (backendPathOf dd) D`: `srvFilesLent Nk Wt (srvRowsT …) (srvRowsP …)`, `Wt ⟨w, .settled⟩`, the
+     rows' `B` (`B.Dn = D`, `B.i0`, `B.J`), **(Q2) where `nameDirF` enters: the arm's pre takes code's half
+     `onFs (nameAtFQJ (backendPathOf dd) srvRowShare B.i0 B.J)` (`srvOpen0Lent`'s input), the product of `nameDirF`
+     at the split site (`srvBkRow_init` = `bkNameH_split` of code's `onFs (nameDirF (backendPathOf dd) B.J db)` and the
+     image's whole claim, run where the rows are formed at `RowPh.init`, before the arm); so `nameDirF` is a premise of
+     the split site, not of the arm, and (Q2)'s answer changes only who calls `srvBkRow_init`**, the certificate law `kbIcLaw … (srvICF
+     …)` as an explicit hypothesis (#50 7436498119, option (A)), `token B.γt`, `token B.γt1`, `□ bkImgAny γ B.ρo Ds` on
+     the recovery branch, and fresh `gic`s (`savedPredOwn gic □ (srvICF …)`, allocatable in the arm); post: today's
+     with the new backend's tag `some _` (`newPostKM … (some B.i0)` kept / `(some is)` recovered) and `Wt` at `.open0` /
+     `.open1 j`.
+  2. the proof: `OpenBackend.spec` at `.crash B.i0 (srvKBWF … B.γr B.Dn) (srvICF …) gic B.γt` with `srvOpen0Lent`
+     (`newFileM`), then on the recovery branch `srvStopLent` (needs `notCrashed`: `wp_ncfupd` around a step), then
+     `recoverSnapshot.specAtM` at `srvRowShare (some srvRowShare) (srvRecMode γ B gic1) (Wt ⟨w, .open1 j⟩) (…)`, its
+     recovery wand from `srvRsbRecPreK` plus `recSnapPreM`'s ghost vars (`recSnapPre`'s, as today); the old backend's
+     `cmtInvKc γo …` comes from `OpenBackend`'s `openOutM … (.crash B.i0 …)`.
+  3. then `bootstrap`'s crash-mode caller to `bootOkRK … (some _)`, and the `.kept` path.
+- **Build and gates:** full VM build 74015 jobs, exit 0; `tcb-report --check` matches (309 axioms, 0 `sorry`s, 61
+  opaques); tier ok (202); bounds ok (379). Fresh reach scan, all 10199 roots, `nomention OpenSnapshotBackend.spec
+  RecoverSnapshotBackend.spec rsbRecPreM rsbRecPre rsbRecPre_M recSnapPreM recSnapPre recSnapNewM recSnapNew
+  recoverSnapshot.specAtM recoverSnapshot.specAt srvRecMode srvRsbRecPreK`: no axiom mentions any of them.
+
+**Earlier START HERE (2026-12-05, task 4 session; branch `b4r-r4/2026-12-05`; STOPPED on two design questions, for 03).**
 - **Setup change:** `notes/etcd-crash-b4r-r4-krf.patch` is folded in (commit `c621731206`, OK worker-b57933be #50
   7447202762: the three proof-internal lines of `CrashImageKRFHolds.lean`); the branch builds without applying it. The
   patch file stays for reference; delete it once b57933be's branch has merged this.
