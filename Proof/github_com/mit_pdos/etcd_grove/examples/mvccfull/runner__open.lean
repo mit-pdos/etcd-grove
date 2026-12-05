@@ -271,7 +271,7 @@ theorem runner.open.wp_proof
     wp_apply wp_check
     · ipureintro; simp [hσcrev]
     (try wp_auto)
-    wp_apply (hTEnd γk trc (.read σ) 1 (etcdStorage (mvccfull.rcKB γB bnb gx (limOf cfg))) iprop(True) iprop(True)) $$ [Htx]
+    wp_apply (hTEnd γk trc (.read σ) 1 (etcdStorage (mvccfull.rcKB γB bnb gx (limOf cfg))) iprop(True) iprop(True) iprop(True)) $$ [Htx]
       as ⟨Hr1, -⟩
     · iframe #; iframe
     (try wp_auto)
