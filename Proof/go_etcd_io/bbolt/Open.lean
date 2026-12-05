@@ -1244,7 +1244,10 @@ private theorem bNsOk_crash {p : BFile} {c : CsN} {N : Namespace} (h : p.cs = so
   exact CoPset.in_diff.2 ⟨CoPset.subseteq_top x hx, fun hp =>
     hd x ⟨nclose_subseteq N "crash" x (hN' ▸ hp), hx⟩⟩
 
-set_option maxHeartbeats 10000000 in
+/-- `initC`'s txid is one step's. -/
+private theorem initC_txid_le : initC.txid ≤ 0 + 1 := Nat.le_of_eq rfl
+
+set_option maxHeartbeats 4000000 in
 /-- **`Open` of an existing file in crash mode, generic in how the file is opened**
 (`Open.wp_proofG`'s shape): right after `OpenFile` the atomic update commits (`open_commit`), so
 the file is in its crash invariant from then on and every later error is refuted (crash mode records
@@ -1392,7 +1395,10 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   -- a persistent receipt of one step (`initC.txid`: a created file's record, `open_au_create`),
   -- from the step of `lg`'s zero value
   imod preceipt_zero (GF := GF) with #Hrc1
-  repeat (fail_if_success wp_bind (App (Val (GoInstruction (GoZeroVal _))) (Val _)); wp_pure)
+  -- (two explicit steps, `$r0`'s and `lg`'s `let`s: a `repeat (fail_if_success wp_bind …; wp_pure)`
+  -- here made the declaration time out at `whnf`)
+  wp_pure
+  wp_pure
   wp_bind (App (Val (GoInstruction (GoZeroVal _))) (Val _))
   iapply wp_go_step_preceipt'
   case hv => exact isPanic_intoVal _
@@ -1403,7 +1409,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   iintro - #Hrc1 -
   iapply wp_value'
   ihave #Hrci : ⧖ initC.txid $$ []
-  · iapply (preceipt_mono (GF := GF) (show initC.txid ≤ 0 + 1 by simp [initC])) $$ Hrc1
+  · iapply (preceipt_mono (GF := GF) initC_txid_le) $$ Hrc1
   try wp_auto
   rcases lg with li | _
   rotate_left
@@ -1670,7 +1676,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
         (dbl.[DB, go!"ops"]).[dbOps, go!"writeAt"] ↦
           methods (go.GoType.PointerType os.File.ty) go!"WriteAt" #f ∗
         fileOwn f fd p.path (DFrac.own 1) ∗ osFd fd (DFrac.own 1) (dbFd p.ino) ∗
-        err_ptr ↦ GoInterface.nil)) at next with [Hdisj file pageSize writeAt Hf Hfdo err]
+        err_ptr ↦ GoInterface.nil ∗ db_ptr ↦ dbl)) at next with [Hdisj file pageSize writeAt Hf Hfdo err db]
   · try wp_auto
     unfold openStC
     icases Hdisj with (⟨%C, %Hc, Hm, Hb, #HrcC, Hnames, Hcst⟩ | ⟨%Hc, Hfi, Hnames, Hcst⟩)
@@ -1694,8 +1700,8 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
       rotate_left
       · exact absurd hfs Hge.2
       obtain ⟨rfl, rfl⟩ := Hg
-      try wp_auto
       ipersist pageSize
+      try wp_auto
       wp_join_done
       iexists C, m, xs
       iframe
@@ -1726,7 +1732,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
       exact ⟨openOK_init m' xs' hm3 hm2, hm1, hm2, by omega, by omega, by omega, by omega, hm4, hm5,
         initC_treeData⟩
   iintro ⟨%Hv, %C, %m, %xs, %Hj, Hm, Hb, #HrcC, Hnames, Hcst, #pageSize, file, writeAt, Hf, Hfdo,
-    err⟩
+    err, db⟩
   subst Hv
   obtain ⟨hok, hmaps, hxl, h8, hlt, hal, hmx, hmlo, hmhi, hCD⟩ := Hj
   try wp_auto
@@ -1794,7 +1800,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
       · iframe
       ihave Hb1' : bBytes p (0 + (xs.take (4096 * pzSlot C)).length) (DFrac.own 1)
           (ys' ++ xs.drop (4096 * pzSlot C + 4096)) $$ [Hb1]
-      · rw [htl, Nat.zero_add]; iexact Hb1
+      · rw [htl, Nat.zero_add (4096 * pzSlot C)]; iexact Hb1
       ihave Hb := (bBytes_append p 0 (DFrac.own 1) _ _).2 $$ [Hb0 Hb1']
       · iframe
       have hx : (xs.take (4096 * pzSlot C) ++ (ys' ++ xs.drop (4096 * pzSlot C + 4096))).map
