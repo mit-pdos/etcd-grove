@@ -34,6 +34,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.WriteApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.WriteOpsApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.WriteViewApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.WsOpsApi
+-- (#85 hashkv3, 2026-12-05) `hashStoreOk`'s `HashByRev` clause, given `store.hashByRev`'s spec
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.hashStorage__HashByRev
 
 @[expose] public section
 
@@ -82,11 +84,11 @@ theorem mvccApi_watchableStore_Commit_wp_api : watchableStore.Commit.spec (GF :=
 
 theorem mvccApi_store_HashStorage_wp_api : store.HashStorage.spec (GF := GF) :=
   store.HashStorage.wp_api
-    mvcc.hashStorage.wp_Store
+    mvcc.hashStorage.wp_Store (fun h => mvcc.hashStorage.HashByRev.wp_proof h)
 
 theorem mvccApi_watchableStore_HashStorage_wp_api : watchableStore.HashStorage.spec (GF := GF) :=
   watchableStore.HashStorage.wp_api
-    mvcc.hashStorage.wp_Store
+    mvcc.hashStorage.wp_Store (fun h => mvcc.hashStorage.HashByRev.wp_proof h)
 
 theorem mvccApi_metricsTxnWrite_End_wp_api : metricsTxnWrite.End.spec (GF := GF) :=
   metricsTxnWrite.End.wp_api

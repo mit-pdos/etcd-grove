@@ -6,6 +6,7 @@ Package `proposer`: the conversions between message types (`getProposeClientBatc
 module
 
 public import QuePaxa.Proof.raxos.Proposer.Persist
+public import QuePaxa.Proof.raxos.replica.src.ConsensusIface
 
 @[expose] public section
 
@@ -38,7 +39,7 @@ theorem wp_convertToClientBtchMessages (p : Loc) (sl : GoSlice) (ps : List Loc)
         repList repCSingle ps .discard ms }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"convertToClientBtchMessages"))
         (Val #sl))
-    {{ (r : GoSlice), RET #r; ∃ qs, r ↦*□ qs ∗ repList repPMSingle qs .discard ms }} := by
+    {{ (r : GoSlice), RET #r; ∃ qs, r ↦*□ qs ∗ repListS pmSingleS qs ms }} := by
   wp_start as ⟨#Hsl, #Hms⟩
   wp_auto
   wp_apply wp_slice_make2 (V := Loc) (W64 0) as %rA ⟨HrA, HrAc⟩
@@ -50,7 +51,7 @@ theorem wp_convertToClientBtchMessages (p : Loc) (sl : GoSlice) (ps : List Loc)
   ihave HI : (∃ (i : w64) (r : GoSlice) (qs : List Loc),
       "i" ∷ i_ptr ↦ i ∗ "rA" ∷ rA_ptr ↦ r ∗ "#Hr" ∷ r ↦*□ qs ∗
       "Hrc" ∷ ownSliceCap Loc r (DFrac.own 1) ∗
-      "#Hq" ∷ repList repPMSingle qs .discard (ms.take (sint.nat i)) ∗
+      "#Hq" ∷ repListS pmSingleS qs (ms.take (sint.nat i)) ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z sl.len⌝ : IProp GF) $$ [i rA HrAc]
   · iexists W64 0, rA, []
     iframe
@@ -72,8 +73,8 @@ theorem wp_convertToClientBtchMessages (p : Loc) (sl : GoSlice) (ps : List Loc)
     unfold repCSingle
     icases Hqm with ⟨%x, #Hx, %Hxm⟩
     wp_auto
-    imod ptPMSingle_share ⊤ _ _ ?st $$ «$sl0» with #«$sl0»
-    case st => exact stateOk_zero _
+    imod pmSingleS_intro _ _ ?lit $$ [$«$sl0»] with #Hq0
+    case lit => exact ⟨rfl, rfl⟩
     wp_bind (App (Val (GoInstruction (CompositeLiteral _))) (Val (LiteralValueV _)))
     iapply wp_slice_literal (V := Loc) [«$sl0_ptr»]
     wp_auto
@@ -86,13 +87,11 @@ theorem wp_convertToClientBtchMessages (p : Loc) (sl : GoSlice) (ps : List Loc)
     wp_apply wp_slice_append_persistent (V := Loc) r qs _ [«$sl0_ptr»] (DFrac.own 1)
       $$ [$Hr $Hrc Hsp] as %r' ⟨#Hr', Hrc', -⟩
     · iexact Hsp
-    ihave #Hq2 : repList repPMSingle (qs ++ [«$sl0_ptr»]) .discard
+    ihave #Hq2 : repListS pmSingleS (qs ++ [«$sl0_ptr»])
         (List.take (sint.nat i) ms ++ [m]) $$ []
     · iapply repList_snoc $$ Hq
-      unfold repPMSingle
-      iexists _
-      iframe «$sl0»
-      ipureintro; exact ⟨rfl, by simp [Hxm]⟩
+      have hxm : x.Message' = m := by simp [Hxm]
+      rw [← hxm]; iexact Hq0
     wp_for_post
     iframe
     iexists i + W64 1, r', qs ++ [«$sl0_ptr»]
@@ -114,7 +113,7 @@ theorem wp_convertToClientBtchMessages (p : Loc) (sl : GoSlice) (ps : List Loc)
 theorem wp_convertToClientBatchMessages (p : Loc) (sl : GoSlice) (ps : List Loc)
     (ms : List GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sl ↦*□ ps ∗
-        repList repDRSingle ps .discard ms }}
+        repList repDRSingleF ps .discard ms }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"convertToClientBatchMessages"))
         (Val #sl))
     {{ (r : GoSlice), RET #r; ∃ qs, r ↦*□ qs ∗ repList repCSingle qs .discard ms }} := by
@@ -148,7 +147,7 @@ theorem wp_convertToClientBatchMessages (p : Loc) (sl : GoSlice) (ps : List Loc)
     rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨Hi.1, Hlt⟩)]
     wp_apply wp_load_slice_index sl (sint.Z i) ps _ q Hi.1 $$ [Hsl] as -
     · iframe #; ipureintro; exact Hq_lookup
-    unfold repDRSingle
+    unfold repDRSingleF
     icases Hqm with ⟨%x, #Hx, %Hxm⟩
     wp_auto
     imod ptCSingle_share ⊤ _ _ ?st $$ «$sl0» with #«$sl0»
@@ -195,7 +194,7 @@ theorem wp_getProposeClientBatches (γ : QNames) (p : Loc) (sl : GoSlice)
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sl ↦*□ vs ∗ batchesP γ vs bs }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"getProposeClientBatches"))
         (Val #sl))
-    {{ (r : GoSlice), RET #r; ∃ bps, r ↦*□ bps ∗ repList repPMBatch bps .discard bs }} := by
+    {{ (r : GoSlice), RET #r; ∃ bps, r ↦*□ bps ∗ repListS pmBatchS bps bs }} := by
   wp_start as ⟨#Hsl, #Hbs⟩
   iunfold batchesP at Hbs
   icases Hbs with ⟨%Hbl, #Hbs⟩
@@ -208,7 +207,7 @@ theorem wp_getProposeClientBatches (γ : QNames) (p : Loc) (sl : GoSlice)
   ihave HI : (∃ (i : w64) (r : GoSlice) (qs : List Loc),
       "i" ∷ i_ptr ↦ i ∗ "rA" ∷ rA_ptr ↦ r ∗ "#Hr" ∷ r ↦*□ qs ∗
       "Hrc" ∷ ownSliceCap Loc r (DFrac.own 1) ∗
-      "#Hq" ∷ repList repPMBatch qs .discard (bs.take (sint.nat i)) ∗
+      "#Hq" ∷ repListS pmBatchS qs (bs.take (sint.nat i)) ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z sl.len⌝ : IProp GF) $$ [i rA HrAc]
   · iexists W64 0, rA, []
     iframe
@@ -234,8 +233,8 @@ theorem wp_getProposeClientBatches (γ : QNames) (p : Loc) (sl : GoSlice)
     wp_apply wp_convertToClientBtchMessages p _ mps b.cmds $$ [] as %ms ⟨%qs2, #Hms, #Hms2⟩
     · iframe #
     repeat (first | rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] | wp_auto)
-    imod ptPMBatch_share ⊤ _ _ ?st $$ «$sl0» with #«$sl0»
-    case st => exact stateOk_zero _
+    imod pmBatchS_intro _ _ qs2 b.cmds ?lit $$ [$«$sl0» $Hms $Hms2] with #Hq0
+    case lit => exact ⟨rfl, rfl⟩
     wp_bind (App (Val (GoInstruction (CompositeLiteral _))) (Val (LiteralValueV _)))
     iapply wp_slice_literal (V := Loc) [«$sl0_ptr»]
     wp_auto
@@ -248,13 +247,11 @@ theorem wp_getProposeClientBatches (γ : QNames) (p : Loc) (sl : GoSlice)
     wp_apply wp_slice_append_persistent (V := Loc) r qs _ [«$sl0_ptr»] (DFrac.own 1)
       $$ [$Hr $Hrc Hsp] as %r' ⟨#Hr', Hrc', -⟩
     · iexact Hsp
-    ihave #Hq2 : repList repPMBatch (qs ++ [«$sl0_ptr»]) .discard
+    ihave #Hq2 : repListS pmBatchS (qs ++ [«$sl0_ptr»])
         (List.take (sint.nat i) bs ++ [b]) $$ []
     · iapply repList_snoc $$ Hq
-      unfold repPMBatch
-      iexists _, qs2
-      iframe #
-      ipureintro; exact ⟨rfl, Hvf.1, Hvf.2.1⟩
+      have hbv : b = ⟨v.Id', sint.Z v.Sender', b.cmds⟩ := by rw [Hvf.2.1, Hvf.1]
+      rw [hbv]; iexact Hq0
     wp_for_post
     iframe
     iexists i + W64 1, r', qs ++ [«$sl0_ptr»]
@@ -301,7 +298,7 @@ theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
   ihave HI : (∃ (i : w64) (r : GoSlice) (qs : List Loc) (dacc : List DSlot),
       "i" ∷ i_ptr ↦ i ∗ "rA" ∷ rA_ptr ↦ r ∗ "#Hr" ∷ r ↦*□ qs ∗
       "Hrc" ∷ ownSliceCap Loc r (DFrac.own 1) ∗
-      "#Hq" ∷ repList repPMSlot qs .discard dacc ∗
+      "#Hq" ∷ repListS pmSlotS qs dacc ∗
       "#Hdec" ∷ ([∗list] d ∈ dacc, decided γ d.index d.ids) ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z isl.len ∧ dacc.length = sint.nat i ∧
         ∀ d ∈ dacc, dslotOk d⌝ : IProp GF) $$ [i rA HrAc]
@@ -336,8 +333,8 @@ theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
       (wp_apply wp_load_slice_index psl (sint.Z i) ps _ pp Hi.1 $$ [Hps] as -;
         · iframe #; ipureintro; exact Hpp_lookup) |
       wp_auto)
-    imod ptPMSlot_share ⊤ _ _ ?st $$ «$sl0» with #«$sl0»
-    case st => exact stateOk_zero _
+    imod pmSlotS_intro _ _ d ?lit $$ [$«$sl0» $Hdsl0] with #Hq0
+    case lit => exact ⟨rfl, rfl⟩
     wp_bind (App (Val (GoInstruction (CompositeLiteral _))) (Val (LiteralValueV _)))
     iapply wp_slice_literal (V := Loc) [«$sl0_ptr»]
     wp_auto
@@ -350,13 +347,10 @@ theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
     wp_apply wp_slice_append_persistent (V := Loc) r qs _ [«$sl0_ptr»] (DFrac.own 1)
       $$ [$Hr $Hrc Hsp] as %r' ⟨#Hr', Hrc', -⟩
     · iexact Hsp
-    ihave #Hq2 : repList repPMSlot (qs ++ [«$sl0_ptr»]) .discard
+    ihave #Hq2 : repListS pmSlotS (qs ++ [«$sl0_ptr»])
         (dacc ++ [⟨sint.Z ix, d, sint.Z (W64 (sint.Z pp) : w64)⟩]) $$ []
     · iapply repList_snoc $$ Hq
-      unfold repPMSlot
-      iexists _
-      iframe #
-      ipureintro; exact ⟨rfl, rfl, rfl⟩
+      iexact Hq0
     wp_for_post
     iframe
     iexists i + W64 1, r', qs ++ [«$sl0_ptr»], _
@@ -391,7 +385,7 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
       (App (App (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"extractDecisionSlots"))
         (Val #isl)) (Val #dsl)) (Val #psl))
     {{ (r : GoSlice), RET #r; ∃ (sps : List Loc) (ds : List DSlot), r ↦*□ sps ∗
-        repList repDecSlot sps .discard ds ∗ ([∗list] d ∈ ds, decided γ d.index d.ids) ∗
+        repListS decSlotS sps ds ∗ ([∗list] d ∈ ds, decided γ d.index d.ids) ∗
         ⌜ds.length ≤ tickets.length⌝ ∗ ⌜∀ d ∈ ds, dslotOk d⌝ }} := by
   wp_start as #Hds
   iunfold decidedSlotsP at Hds
@@ -412,7 +406,7 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
   ihave HI : (∃ (i : w64) (r : GoSlice) (qs : List Loc) (dacc : List DSlot),
       "i" ∷ i_ptr ↦ i ∗ "arr" ∷ arr_ptr ↦ r ∗ "#Hr" ∷ r ↦*□ qs ∗
       "Hrc" ∷ ownSliceCap Loc r (DFrac.own 1) ∗
-      "#Hq" ∷ repList repDecSlot qs .discard dacc ∗
+      "#Hq" ∷ repListS decSlotS qs dacc ∗
       "#Hdec" ∷ ([∗list] d ∈ dacc, decided γ d.index d.ids) ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z isl.len ∧ dacc.length = sint.nat i ∧
         ∀ d ∈ dacc, dslotOk d⌝ : IProp GF) $$ [i arr HrAc]
@@ -447,8 +441,8 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
       (wp_apply wp_load_slice_index psl (sint.Z i) ps _ pp Hi.1 $$ [Hps] as -;
         · iframe #; ipureintro; exact Hpp_lookup) |
       wp_auto)
-    imod ptDecSlot_share ⊤ _ _ ?st $$ «$sl0» with #«$sl0»
-    case st => exact stateOk_zero _
+    imod decSlotS_intro _ _ d ?lit $$ [$«$sl0» $Hdsl0] with #Hq0
+    case lit => exact ⟨rfl, rfl⟩
     wp_bind (App (Val (GoInstruction (CompositeLiteral _))) (Val (LiteralValueV _)))
     iapply wp_slice_literal (V := Loc) [«$sl0_ptr»]
     wp_auto
@@ -461,13 +455,10 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
     wp_apply wp_slice_append_persistent (V := Loc) r qs _ [«$sl0_ptr»] (DFrac.own 1)
       $$ [$Hr $Hrc Hsp] as %r' ⟨#Hr', Hrc', -⟩
     · iexact Hsp
-    ihave #Hq2 : repList repDecSlot (qs ++ [«$sl0_ptr»]) .discard
+    ihave #Hq2 : repListS decSlotS (qs ++ [«$sl0_ptr»])
         (dacc ++ [⟨sint.Z ix, d, sint.Z (W64 (sint.Z pp) : w64)⟩]) $$ []
     · iapply repList_snoc $$ Hq
-      unfold repDecSlot
-      iexists _
-      iframe #
-      ipureintro; exact ⟨rfl, rfl, rfl⟩
+      iexact Hq0
     wp_for_post
     iframe
     iexists i + W64 1, r', qs ++ [«$sl0_ptr»], _
@@ -496,7 +487,7 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
 /-- `convertToClientBatches(batches)`: the batches as `client.ClientBatch` values. -/
 theorem wp_convertToClientBatches (p : Loc) (sl : GoSlice) (ps : List Loc) (bs : List Batch) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sl ↦*□ ps ∗
-        repList repDRBatch ps .discard bs }}
+        repList repDRBatchF ps .discard bs }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"convertToClientBatches"))
         (Val #sl))
     {{ (r : GoSlice), RET #r; ∃ vs : List raxos.proto.client.ClientBatch, r ↦*□ vs ∗
@@ -529,7 +520,7 @@ theorem wp_convertToClientBatches (p : Loc) (sl : GoSlice) (ps : List Loc) (bs :
       first | done | (intro h'; cases h')
     list_elem ps (sint.nat i) as q
     ihave ⟨%b, %Hb, #Hqb⟩ := repList_lookup _ _ _ _ _ _ Hq_lookup $$ Hbs
-    unfold repDRBatch
+    unfold repDRBatchF
     icases Hqb with ⟨%x, %mps, #Hx, %Hxu, %Hxf, #Hmps, #Hmr⟩
     have hb : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z sl.len := ⟨Hi.1, Hlt⟩
     repeat (first | rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] |

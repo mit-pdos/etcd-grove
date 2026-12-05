@@ -8,6 +8,59 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-05: the interim dist axiom `Txn_CommitOn_dist.spec` has no depth premise, unlike its in-process source `client_txn_on` (#81, option (1); grpc-s8t)
+
+- **Spec** (trusted: the interim axiom `Txn_CommitOn_dist.wp_proof`). `Txn_CommitOn_dist.spec`
+  (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TxnCommitOnDist.lean`), aligned to `client.client_txn_on` by
+  `etc/dist-axiom-diff.py`. No SpecPlan counterpart.
+- **Defect.** After the entry below, `client_txn_on` takes `hdp : txnModelDepth (txnWireOf b.model) ≤ pbRecursionLimit`
+  (it cannot be derived: nested transactions are allowed, `txnSizeOk` bounds bytes only); the axiom claimed the call
+  for any nesting, more than its source.
+- **Evidence.** `etc/dist-axiom-diff.py` (unlisted difference `hdp`); the entry below.
+- **Change (before → after).** The pre's last pure premise `⌜txnSizeOk (txnWireOf b.model)⌝` →
+  `⌜txnSizeOk (txnWireOf b.model) ∧ txnModelDepth (txnWireOf b.model) ≤ EtcdPb.pbRecursionLimit⌝` (a weakening of the
+  axiom). Callers discharge it: `RunAuthLease` (`leaseTxn`, by computation), `WorkCallsDist` (`work_commitD` from its
+  plain transaction, `txnModelDepth_wire_plain_limit`; T4's `t4M` by computation); the allow-list's two existing
+  `hsz` lines (`etc/dist-axiom-diff-allow.txt`) updated, no new deviation.
+- **Decision.** OK, coordinator-E, #81 7429198297 (option (1)).
+
+## 2026-12-05: `kVClient.Txn.spec` and `retryKVClient.Txn.spec` quantify over any nesting depth, but the restated `TxnRequest` model's send needs depth ≤ `pbRecursionLimit` for `marshals` (#81, option (1); grpc-s8t)
+
+- **Spec.** `kVClient.Txn.spec` (`Spec/go_etcd_io/etcd/api/v3/etcdserverpb/kVClient__Txn.lean`) and
+  `retryKVClient.Txn.spec` (`Spec/go_etcd_io/etcd/client/v3/retryKVClient__Txn.lean`). SpecPlan has both specs, in
+  another form (WP over `unaryStubWP`, without the pure premise this change edits): not changed.
+- **Defect.** Too weak a premise for the switch: the generated client's spec takes any transaction `t`, while the
+  restated `TxnRequest` model (`pbTxnRequestU`, `TxnReqCodec.lean`) meets grpc's codec contract only through the
+  strict send clause (`SendMarshalsW`), whose `marshals` includes the nesting within protobuf-go's recursion limit,
+  a decode-only check that `Marshal` does not make (no `PbMarshalFailOk` at this type). Without the premise the
+  caller's request cannot be shown to be the restated model's `send`.
+- **Evidence.** protobuf-go marshals a 10001-deep `TxnRequest` without an error and `Unmarshal` refuses it (the
+  instances' docstrings, commit b24e242af6, `PbTxnRequestOwn.lean`).
+- **Change (before → after).** Pure premise `req.unknownFields' = slice.nil ∧ (pbTxnRequest (GF := GF)).wireLen t <
+  grpcMsgMax` → `… ∧ txnModelDepth t ≤ EtcdPb.pbRecursionLimit` (`txnModelDepth`, protobuf's nesting on `TxnModel`,
+  `Proof/go_etcd_io/etcd/client/v3/TxnModelDepth.lean`, defs), in both specs. `retryKVClient.Txn.wp_proof` passes it
+  on; `txn.Commit.spec`/`specM` discharge it from `TxnModel.plain b.model` (`txnModelDepth_wire_plain_limit`: a
+  plain transaction is nested 3 levels); `txn.Commit.specG` (defs, `KVMembers.lean`; nested transactions allowed)
+  takes the same depth premise beside `txnSizeOk`, and so does its one other user, `client_txn_on` (`ResultsOn.lean`,
+  a hypothesis next to `hsz`), whose callers (authwork's `WorkCallsLinked`, authlease's `run`) discharge it (plain,
+  or the concrete nested transaction's depth).
+- **Decision.** OK, coordinator-E, #81 7428629658 (the two specs); `txn.Commit.specG`'s and `client_txn_on`'s premise:
+  OK, coordinator-E, #81 7429198297.
+## 2026-12-05: `PbMarshalFailOk`'s failing append gives the buffer back but not `b`'s array, so grpc's `codecV2.Marshal` cannot `pool.Put` the original buffer on error (#37, pb37-h-failok4; #81 7428628354)
+
+- **Spec.** The contract `PbMarshalFailOk` (`Proof/google_golang_org/protobuf/proto/PbMarshalFailOk.lean`), proved per
+  type, never assumed; the failing generic specs `proto.MarshalAppendCachedPbFail.spec` and
+  `proto.MarshalAppendCachedPbOwnedFail.spec`, and the 13 per-type `X.PbModelAppend.specFail`s (all proved). SpecPlan:
+  unchanged.
+- **Defect.** Too weak: the failing append's post `∃ bs', b' ↦* bs' ∗ ownSliceCap w8 b'` relates `b'` to nothing, while
+  `codecV2.Marshal` (`models/grpc/encoding/proto/proto.go`) puts the original `*[]byte` back in its pool on error.
+- **Evidence.** The generated append only extends `b` on every path, the failing one included (the success clauses
+  already give `sliceKeep w8 b b'`).
+- **Change.** Both failing append clauses' posts gain `sliceKeep w8 b b'` (`b'` is `b[0:N]`, or `b`'s array is owned
+  again); the two generic failing specs' posts gain `⌜b'.ptr = b.ptr ∧ b'.cap = b.cap⌝ ∨ ∃ ys, b ↦* ys ∗
+  ownSliceCap w8 b (DFrac.own 1)` (through `sliceKeep_ptr`). Posts strengthen only; no premise, no trust change.
+- **Decision.** coordinator-E, #81 7428661352.
+
 ## 2026-12-04: `pbcodec.CopyBytesOrNil.spec` does not say the copy of an empty slice is `nil`, so a decoded `RangeRequest`/`DeleteRangeRequest`/`Compare` cannot record its empty `RangeEnd` as `nil` (#37, pb37-h-decc; #81 7422887989 ask 3, IRR step 2a-ii)
 
 - **Spec.** `models_lab.pbcodec.CopyBytesOrNil.spec` (`Net/Spec/models_lab/pbcodec/CopyBytesOrNil.lean`), proved
@@ -15911,6 +15964,33 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change.** (2) each spec's post gains `⌜err = nil ∨ err = ErrCompacted's value ∨ err = ErrFutureRev's value⌝`
   (stated over the package variables); (1) `hashStoreOk` gains a persistent `HashByRev` triple with that post.
 - **Decision.** coordinator-E, #85 7426055636 (proof-internal, the lead's item 2).
+- **Addendum (2026-12-05, h24; the form chosen, per coordinator-E's (a)/(b) on the lead's brief).**
+  - `hashStoreOk h` → `hashStoreOk γ h` (`Spec/.../mvcc/Api.lean`; `KV.HashStorage.contract`'s post `hashStoreOk γ
+    h`): `∃ ty v, ⌜h = interface.mkOk ty v⌝ ∗ (□ ∀ kh, {{ True }} methods ty "Store" v #kh {{ RET #(); True }}) ∗ □ ∀
+    rev, ⌜hashByRev.law⌝ -∗ ⌜ThreadBoundLe GF (2 ^ 30)⌝ -∗ {{ levelTok 0 ∗ mvccReaders γ 1 }} methods ty "HashByRev"
+    v #rev {{ kh cur err, RET ((kh, cur), err); levelTok 0 ∗ mvccReaders γ 1 ∗ mvcc.hashErrOk err }}`. The
+    existential is new too: the old `Store` clause, `∀ ty v, ⌜h = interface.mkOk ty v⌝ -∗ …`, held of a `nil` `h`
+    (whose method calls panic), so a client could not call `Store` either (none did).
+  - `hashByRev.law : Prop` (new, sealed `@[no_expose]` in `Api.lean`) is `mvcc.store.hashByRev.spec`: the clause takes
+    the unproved spec as its own premise (b), so `store.HashStorage.wp_api`/`watchableStore.HashStorage.wp_api` take
+    `hHBR : store.hashByRev.spec → hashStorage.HashByRev.spec` (`ApiResults` passes `hashStorage.HashByRev.wp_proof`,
+    proved over its hypothesis), and no mvcc result rests on `store.hashByRev`; a client calling `HashByRev` takes
+    `hashByRev.law` as a hypothesis (the hashKV handler's `wp_proof`).
+  - (a) The `hashMu` reader slot: a thread pool at level 0 of all of `hashMu`'s reader slots, kept in `hashStorageOk`
+    (`HashDefs.lean`) under `threadBound GF ≤ 2 ^ 30` (`∀ _ : threadBound GF ≤ 2 ^ 30, ∃ γp,
+    threadPool.isThreadPoolL hashPoolN 0 γp (ownRWMutex hashMu (hashesR h))`, as `CapPool`'s `capInit`), made by
+    `NewHashStorage` (`init_RWMutex_threadPoolL`; until then the slots were dropped). The caller pays with a level-0
+    token (`levelTok 0`, what the lease handler takes per request) rather than a whole `threadTok` (from which a caller
+    splits it): `HashByRev` holds no other pooled read lock while it holds the slot.
+  - `mvcc.hashStorage.HashByRev.spec` (internal, unlinked): pre `ownRWMutex hashMu (hashesR hp) ∗ storeReaderC s γ`
+    → `∀ [ThreadBoundLe GF (2 ^ 30)] … (T : IProp GF)`, `levelTok 0 ∗ T ∗ mvcc.readerLoan s γ T` (`readerLoan s γ T :=
+    □ (£ 1 ∗ T ={⊤}=∗ storeReaderC s γ ∗ (storeReaderC s γ ={⊤}=∗ T))`, `HashByRevLemmas.lean`), post likewise
+    `levelTok 0 ∗ T ∗ hashErrOk err`. Why the loan: both borrows (the pool's slot, the handle's reader for a reader
+    token) cost a later credit, and the API clause, a triple on the method value itself, has no step to take one
+    before the call; `HashByRev`'s own body does.
+  - `NewHashStorage`'s post gains `h.store ↦□ s`, and `isStore` gains `"#HhsSt" ∷ shs.store ↦□ s` (the hash
+    storage's `store` field is the store: `HashByRev`'s spec needs it).
+  - `mvcc.hashErrOk_error` (new law, `ErrLaws.lean`): a non-`nil` `hashErrOk` error's `Error()` returns.
 
 ## 2026-12-05 — `http.bodyRead_spec` is false after a failed `Read`: a failed state only `Close` takes (#85 hashkv3, session 5; decided, coordinator-E #85 7426660907, 7427575803)
 
@@ -16034,6 +16114,27 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `schema`: `applySnapshot_walk`'s `Hschpkg`, `Finalize`'s `Hspkg`), framed by `iframe #`. No new predicate.
 - **Decision.** OK, coordinator-E #50 7426569313, 2026-12-04. The proof (`Recover.wp_proof`) is written over it, in commits after this entry.
 
+## 2026-12-04 — `schema.DetectSchemaVersion.spec`'s reader: any 8-byte value, no view or opener (#85, h25; decided, coordinator-E #85 7426660907)
+
+- **Spec** (proved and linked: `schema.wp_DetectSchemaVersion`, `etcdserver/Link.lean`). `schema.DetectSchemaVersion.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/schema/DetectSchemaVersion.lean`). Its only caller is
+  `EtcdServer.StorageVersion` (unproved, a callee hypothesis of the `/version` handler). SpecPlan: no counterpart.
+- **Defect.** Too strong a precondition: it takes a `ReadTx` whose meta reads are a linearizable view `View` with a
+  persistent opener (`metaReadTx rt E View RT ∗ metaViewOpen E View`), but `DetectSchemaVersion` discards what it reads
+  of the consistent index and term (`UnsafeDetectSchemaVersion` tests only `term == 0` and returns either way): Go needs
+  only that each read returns no value or an 8-byte one (`binary.BigEndian.Uint64` panics on a shorter value). The view
+  forces the caller to supply a linearizable view of the stored pair, which no reader of the running backend has
+  (`notes/version-handler-bemu.md`, (2)).
+- **Evidence.** `schema.go:85-89`, `version.go`'s `UnsafeDetectSchemaVersion` at the etcd pin;
+  `UnsafeDetectSchemaVersion.wp_proof`, whose continuation after the reads is the same for every value read
+  (`readCIAU_of_open`).
+- **Change.** The precondition becomes `metaReadTxAny rt RT ∗ RT` (`InvCindexAny.lean`): `RLock` takes `RT` and gives a
+  token `Tok` under which each read of the two keys returns no value or one value `u64Be x` for some `x`
+  (`metaReaderAny`: `metaValsA Tok vs x`, `x` existential per read), the raw `storageVersion` read (`svRangeSpec`, as
+  before) and `RUnlock` back to `RT`. No `View`, `E` or opener. Weaker for the caller: `metaReadTx_any` derives it from
+  the old precondition. The proof goes through `UnsafeDetectSchemaVersion.spec` unchanged, over a ghost view of the
+  last value read (`metaReaderAny_view`, proof-internal).
+- **Decision.** OK: coordinator-E, #85 7426660907 ("DetectSchemaVersion.spec's weakening go[es] ahead"), 2026-12-04.
 ## 2026-12-05 — the encoding/json model's `Encoder.Encode` is stuck with HTML escaping off (#85, CX4; worker-b57933be)
 
 - **Spec** (trusted text: the model `models/encoding/json/v2_stream.go`, `Encoder.Encode` and the `Encoder`'s doc
@@ -16085,3 +16186,33 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the `200` only past the method check). Exactly what the handler writes them at (`allowMethod`'s `R.meth ≠ m`; the path check). The handler's
   proof is re-proved with its statement unchanged; at `raftProto` the premise is `raftProto_resp_of'` three times.
 - **Decision.** The #85 lead's fix, 7429462919 (asked of this branch's owner), 2026-12-05.
+## 2026-12-05 — `etcdstart.memberUpL`/`memberUpLK`/`memberUpOnL` hold the gRPC run pool, built at `Start` (#85 S3, h30; decided, coordinator-E #85 7429684748)
+
+- **Spec** (the premise of the trusted `axiom etcd_dist.Serve_dist.wp_proof`, whose text names `memberUpL`/`memberUpOnL`;
+  of the draft definitions `Serve_dist.specCanon` (its proved instance `specCanon_inst`), `Serve_distR.spec`,
+  `serve_dist.spec`, the `StartMember_dist.spec` placeholder; and the post of the proved `etcdstart.StartServer.specAt`).
+  `etcdstart.memberUpL`, `memberUpLK`, `memberUpOnL` and `memberUpOnL_eq`'s right side (`dist/MemberLessor.lean`).
+  SpecPlan: no counterpart.
+- **Defect.** Too strong a premise for the dist serve path: the three predicates hand `Serve_dist` the raw stocks
+  (`srvServeStock s E ∗ srvRunReadStock s ρ.rd`), which only the serve step turns into the gRPC run pool. The peer
+  server's routes (`/version`, hashKV), which Go starts after `s.Start()` and beside the client server
+  (`examples/etcd/dist` `server.go:182`, then `NewPeerHandler` at `:192`), must borrow from that same pool, so the pool
+  has to exist when the member is up, not inside `Serve_dist`.
+- **Evidence.** The in-process proof (`etcdstart.Serve.wp_proof`) uses the stocks only through `kvServeStocks_pools`
+  (`etcdstart/Served.lean:162-175`), which is `srvRunPool_init` (`InvServe.lean`); the pool's item holds `srvReadReader`
+  slots, which only `Start` creates (`srvStartReaders`), so it is built after `Start`; the check against the crash line
+  and the stop's drain (`/shared/tmp/zeldovich-coordinator/issue85/s5/post-s3.md`): `member_crash_boot` passes
+  `memberUpLK` whole and no crash/keep state holds the stocks; `srvStopReaders` is taken from the raw stock only by the
+  non-dist `memberUp_stop` and `restart1`, which keep the raw `memberUp`.
+- **Change.** In the three predicates (and `memberUpOnL_eq`), `srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗` becomes
+  `srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗` (both persistent), built by `srvRunPool_init` inside the three `Start`
+  wrappers after `Start` returns (`wp_Start_builtL`, `wp_Start_builtLK`, `wp_Start_builtOnL` through
+  `memberUpOnL_intro`). `memberUpL_memberUp` (unused, false after the change) is deleted. Unchanged: the `NewServer*`
+  dist specs, `memberBuiltL`/`memberBuiltLK`, the non-dist `memberUp`, `Served.lean`, the crash laws, every top-level
+  statement. `Serve_dist`'s axiom text is unchanged; its meaning changes through `memberUpL*`: it now takes the pool
+  the stocks give, so it asks less of its caller and claims more, and its argument (docstring) gains why that is
+  still true of Go. Constraint recorded (not caused by this change): the restart design's stop must drain the peer
+  server too (peer requests hold pool loans and read the backend; a read after `Cleanup` is
+  `issues/etcd-read-after-backend-close-panic.md`).
+- **Decision.** OK: coordinator-E, #85 7429684748, 2026-12-05, in this form (the pool built in the `Start` wrappers,
+  not at `memberBuilt*_split`).

@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleReques
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleRequest__PbModelReset
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserRevokeRoleRequestMarshalFailOk
 
 @[expose] public section
 
@@ -78,11 +79,22 @@ theorem pbAuthUserRevokeRoleReqC_ownedOk_linked : PbOwnedOk (pbAuthUserRevokeRol
     AuthUserRevokeRoleRequest.PbModelIsInit.wp_proof AuthUserRevokeRoleRequest.PbModelIsNil.wp_proof AuthUserRevokeRoleRequest.wp_PbModelUnmarshal
     AuthUserRevokeRoleRequest.PbModelReset.wp_proof
 
+theorem AuthUserRevokeRoleRequest.wp_PbModelAppendFail : AuthUserRevokeRoleRequest.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  AuthUserRevokeRoleRequest.PbModelAppend.wp_proofFail models_lab.pbcodec.AppendTag.wp
+    models_lab.pbcodec.AppendString.wp models_lab.pbcodec.ValidString.wp
+
+/-- **`etcdserverpb.AuthUserRevokeRoleRequest`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`), over its methods' linked proofs. -/
+theorem pbAuthUserRevokeRoleReqC_marshalFailOk_linked : PbMarshalFailOk (pbAuthUserRevokeRoleReqC (GF := GF)) pbAuthUserRevokeRoleReqO :=
+  pbAuthUserRevokeRoleReqC_marshalFailOk AuthUserRevokeRoleRequest.wp_PbModelSize AuthUserRevokeRoleRequest.wp_PbModelAppendFail
+    AuthUserRevokeRoleRequest.PbModelIsInit.wp_proof
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthUserRevokeRoleReqC_codecOk_linked
 #print axioms pbAuthUserRevokeRoleReqC_ownedOk_linked
+#print axioms pbAuthUserRevokeRoleReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

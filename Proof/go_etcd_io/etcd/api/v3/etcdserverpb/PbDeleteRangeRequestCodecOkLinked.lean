@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest__PbMo
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -78,11 +79,20 @@ theorem pbDelRangeReqC_ownedOk_linked : PbOwnedOk (pbDelRangeReqC (GF := GF)) pb
     DeleteRangeRequest.PbModelIsInit.wp_proof DeleteRangeRequest.PbModelIsNil.wp_proof DeleteRangeRequest.wp_PbModelUnmarshal
     DeleteRangeRequest.PbModelReset.wp_proof
 
+/-- **`pbDelRangeReqC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbDelRangeReqC_marshalFailOk_linked :
+    PbMarshalFailOk (pbDelRangeReqC (GF := GF)) pbDelRangeReqO :=
+  pbMarshalFailOk_of_total _ _ pbDelRangeReqC_codecOk_linked
+    pbDelRangeReqC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbDelRangeReqC_codecOk_linked
 #print axioms pbDelRangeReqC_ownedOk_linked
+#print axioms pbDelRangeReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial
