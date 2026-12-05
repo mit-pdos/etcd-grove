@@ -31,7 +31,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Assumptions]
 
 theorem runClient.wp_proof : runClient.spec (GF := GF) (hG := hG) :=
-    fun σ S inOk libState P clockVal Eapp Eclk n γ apply gen clock id ops lr clients HEapp HEclk Hid
+    fun σ S inOk Q libState P clockVal Eapp Eclk n γ apply gen clock id ops lr clients HEapp HEclk Hid
       Hidc => by
   wp_start as ⟨#Happly, #Hgen, #Hclock, #Hinv, Htok, Hcalls, Htt⟩
   wp_auto
@@ -46,7 +46,8 @@ theorem runClient.wp_proof : runClient.spec (GF := GF) (hG := hG) :=
       "%Hok" ∷ ⌜ClientOk id hc Lc⌝ ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ (Lc.length : Int) = sint.Z i ∧
         (sint.Z i = 0 ∨ sint.Z i ≤ sint.Z ops)⌝ ∗
-      "#Hio" ∷ opsIoOk S hc ∗ "#Hins" ∷ ([∗list] o ∈ hc, □ inOk id o.Input') : IProp GF) $$ [i history Hnil Hcap Htok Htt Hcalls]
+      "#Hio" ∷ opsIoOk S hc ∗ "#Hins" ∷ ([∗list] o ∈ hc, □ inOk id o.Input') ∗
+      "HQ" ∷ ([∗list] o ∈ hc, Q id o.Input' o.Output') : IProp GF) $$ [i history Hnil Hcap Htok Htt Hcalls]
   · iexists W64 0, slice.nil, [], [], lr
     rw [show sint.nat ops - sint.nat (W64 0) = sint.nat ops by
       rw [show sint.nat (W64 0) = 0 from rfl, Nat.sub_zero]]
@@ -63,6 +64,9 @@ theorem runClient.wp_proof : runClient.spec (GF := GF) (hG := hG) :=
     isplitr
     · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
       iempintro
+    isplitr
+    · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
+      iempintro
     iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
     iempintro
   wp_for HI
@@ -76,9 +80,9 @@ theorem runClient.wp_proof : runClient.spec (GF := GF) (hG := hG) :=
     · ipureintro; exact Hid
     wp_apply (lc := 2) wp_clock_read S.M libState clockVal Eclk n γ clock (sint.nat id) (Lc, lr')
       HEclk $$ [$Hclock $Hinv $Hlc1 $Htok] as %call ⟨Htok, %Hcall⟩
-    wp_apply (lc := 1) wp_apply_commit_id S inOk libState P clockVal Eapp n γ apply clients id
+    wp_apply (lc := 1) wp_apply_commit_id S inOk Q libState P clockVal Eapp n γ apply clients id
       (sint.nat id) (Lc, call) input HEapp ⟨Hid, Hidc⟩ $$ [$Happly $Hin $Htt $HP $Hinv $Hlc1 $Hlc2 $Htok]
-      as %output %τ ⟨Htok, %Hτ, #Hioo, Htt⟩
+      as %output %τ ⟨Htok, %Hτ, #Hioo, HQo, Htt⟩
     wp_apply wp_clock_read S.M libState clockVal Eclk n γ clock (sint.nat id)
       (Lc ++ [((input, output), τ)], call) HEclk $$ [$Hclock $Hinv $Hlc1 $Htok]
       as %ret ⟨Htok, %Hret⟩
@@ -106,8 +110,11 @@ theorem runClient.wp_proof : runClient.spec (GF := GF) (hG := hG) :=
     isplitr
     · iapply BigSepL.bigSepL_snoc.2
       iframe # ∗
-    iapply BigSepL.bigSepL_snoc.2
-    iframe # ∗
+    isplitr
+    · iapply BigSepL.bigSepL_snoc.2
+      iframe # ∗
+    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
+    iempintro
   · have Hge : ¬ sint.Z i < sint.Z ops := by simpa [intoVal_eq_iff] using Hif
     iapply HΦ
     iexists hc, Lc, lr'

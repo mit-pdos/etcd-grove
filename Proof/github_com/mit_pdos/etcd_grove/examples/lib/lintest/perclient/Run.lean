@@ -38,8 +38,8 @@ theorem Run.wp_proof
     fun σ S m apply gen clock inOk libState P clockVal t0 Eapp Eclk clients ops dur => by
   wp_start as ⟨#Hcc, #Hmodel, #Happly, #Hgen, #Hclock, Hlib, Hclk, Hcalls, %Hpre⟩
   wp_auto
-  wp_apply wp_History σ S apply gen clock inOk libState P clockVal t0 Eapp Eclk clients ops
-    $$ [Hlib Hclk Hcalls] as %osl %hs ⟨Hops, -, #Hio, -, %Hh⟩
+  wp_apply wp_History σ S apply gen clock inOk (fun _ _ _ => iprop(True)) libState P clockVal t0 Eapp Eclk clients ops
+    $$ [Hlib Hclk Hcalls] as %osl %hs ⟨Hops, -, #Hio, -, -, %Hh⟩
   · iframe #
     iframe
     ipureintro; exact Hpre

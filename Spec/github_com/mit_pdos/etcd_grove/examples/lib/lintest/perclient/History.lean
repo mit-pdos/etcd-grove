@@ -3,7 +3,7 @@
 `perclient.History(apply, gen, clock, clients, ops)` (perclient.go): `perclient.Run`'s clients
 (`Spec/.../lib/lintest/perclient/Run.lean`, whose premises these are), without porcupine's check:
 it returns their trace, every operation of a client `0 ≤ id < clients`, with the generator's fact
-`inOk id` on its input (`genSpecId`), what porcupine's check needs of it (`opsIoOk`, `HistOk`), and
+`inOk id` on its input (`genSpecId`), the call's resource `Q id i o` (`applySpecId`'s, exclusive), what porcupine's check needs of it (`opsIoOk`, `HistOk`), and
 `clients * ops` operations in all, whose history is linearizable against the model.
 -/
 module
@@ -30,10 +30,11 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.lintest.perc
 /-- See the file header. -/
 abbrev History.spec : Prop :=
   ∀ (σ : Type) (S : ModelSpec GF σ) (apply gen clock : GoFunc)
-    (inOk : w64 → GoInterface → IProp GF) (libState : σ → IProp GF) (P : Nat → IProp GF)
+    (inOk : w64 → GoInterface → IProp GF) (Q : w64 → GoInterface → GoInterface → IProp GF)
+    (libState : σ → IProp GF) (P : Nat → IProp GF)
     (clockVal : w64 → IProp GF) (t0 : w64) (Eapp Eclk : CoPset) (clients ops : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient ∗
-      applySpecId S inOk libState Eapp clients P apply ∗ genSpecId gen inOk ∗
+      applySpecId S inOk Q libState Eapp clients P apply ∗ genSpecId gen inOk ∗
       clockSpec clockVal Eclk clock ∗ libState S.M.init ∗ clockVal t0 ∗
       ([∗list] c ∈ List.range (sint.nat clients), calls (P c) (sint.nat ops)) ∗
       ⌜(↑lintestN : CoPset) ⊆ ⊤ \ Eapp ∧ (↑lintestN : CoPset) ⊆ ⊤ \ Eclk ∧ 0 ≤ sint.Z clients ∧
@@ -43,6 +44,7 @@ abbrev History.spec : Prop :=
   {{ (sl : GoSlice) (hs : List Operation), RET #sl;
       sl ↦* hs ∗ ownSliceCap Operation sl (DFrac.own 1) ∗ opsIoOk S hs ∗
       ([∗list] o ∈ hs, □ inOk o.ClientId' o.Input') ∗
+      ([∗list] o ∈ hs, Q o.ClientId' o.Input' o.Output') ∗
       ⌜HistOk hs ∧ Linearizable S.M (histOf hs) ∧ (hs.length : Int) = sint.Z clients * sint.Z ops ∧
         ∀ o ∈ hs, 0 ≤ sint.Z o.ClientId' ∧ sint.Z o.ClientId' < sint.Z clients⌝ }}
 
