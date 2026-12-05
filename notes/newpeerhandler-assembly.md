@@ -287,3 +287,14 @@ request's token for the run pool), and the owner of `pa` (`RaftHandler.spec` tak
 Left to replace the axiom: the S2 addendum (those premises) and S4; h36's `verSrvOk`; the three strengthened callee
 statements; the lease route's two `sorry`s (`leaseHandler.ServeHTTP`); `store.hashByRev` (axiom, approved); M1/members
 linking; then the Link (`etc/link-lean-first-server.txt` / the dist line's), `tcb-report --check --update`, gates.
+
+## 9. The S2 addendum and the routes under a later (h39, 2026-12-05; coordinator-E #85 7432141209, ledger)
+
+`NewPeerHandler_dist.spec` gains `∀ [ThreadBoundLe GF (2 ^ 29)]`, `srvLevels →` and `dirHostsDistinct γn.dir →` (the
+callers supply the dist line's `2 ^ 28`, by `ThreadBoundLe.pow_succ`, `Serve_dist`'s `srvLevels` and `dirD_ok`;
+`MainLogger.wp_runC` takes the bound and `srvLevels`). `specG` is now `godebugHttpmuxgo121 ≠ "1" → spec`. The downgrade
+route's proved specs are at `▷ srvReadReader s γr` (`ServeHTTP`'s proof strips it by a later credit of its first
+step), the axiom `versionHandler.specRaft` at `iprop(▷ (srvBemuReader sp ∗ mvccReaders γ 1))` (the review's addendum
+survives) and the proved, unlinked `versionHandler.spec` at `▷ srvBemuReader sp` (for `specRaft_of_spec`);
+`specLater`/`specRaftLater` deleted. `wp_proofG` now takes beyond its callees' specs only the GODEBUG premise and `hVer`
+(h36's `verSrvOk`); `hLease` is the lease route's spec as on `i85-lease-route` (two `sorry`s in its proof).

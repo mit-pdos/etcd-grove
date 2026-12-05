@@ -14,10 +14,9 @@ Lean-first (no Rocq counterpart).
   (`etcdhttp.peerLend_dgL`, `etcdhttp.peerLend_verL`, at `▷ X`). The run pool's item is not timeless (the two
   reader slots are `sync.ownRWMutex`, which holds the lock's invariant), `borrowL` gives `▷ R`, and nothing in a
   request's `handlerFor` contract (no later credit, unlike grpc's run contract, which has `£ 1`) strips it
-  before the route's handler runs. So these two routes are lent at `▷ X`, and the assembly needs their route
-  specs at the need `▷ X` (`EtcdServer.DowngradeEnabledHandler.specLater`, `etcdhttp.versionHandler.specRaftLater`
-  below: the same triples at the need `▷ X`, true of Go since a handler takes a step, the call, before it reads
-  `X`; not proved here).
+  before the route's handler runs. So these two routes are lent at `▷ X`, and their route specs are stated at the
+  need `▷ X` (h39, 2026-12-05, coordinator-E #85 7432141209: `EtcdServer.DowngradeEnabledHandler.spec` and the
+  axiom's `etcdhttp.versionHandler.specRaft`), true of Go since a handler takes a step, the call, before it reads `X`.
 * `etcdhttp.giveBackL_later`: `threadPool.giveBackL` for a copy under a later (the pool's invariant holds its
   copies under a later anyway). A fact of Perennial's `isThreadPoolL` (`notes/perennial-changes.md`).
 -/
@@ -202,48 +201,6 @@ theorem etcdhttp.peerLend_verL (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s : 
   iframe
 
 end lends
-
-section specs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- **`s.DowngradeEnabledHandler()`, its route at the need `▷ srvReadReader s γr`**
-(`EtcdServer.DowngradeEnabledHandler.spec`'s triple, the handler's per-request need under a later): what the
-assembly can lend from the gRPC run pool (`etcdhttp.peerLend_dgL`). True of Go as the spec is: the handler's
-`ServeHTTP` takes a step (its call) before it read-locks the read loop's lock. A hypothesis of
-`NewPeerHandler_dist.wp_proofG` until the spec (and `downgradeEnabledHandler.ServeHTTP.spec`) is restated. -/
-abbrev EtcdServer.DowngradeEnabledHandler.specLater : Prop :=
-  ∀ (s lg : Loc) (γr : ReadNames) (F : List EntryModel → KVState),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗ srvLgReader s ∗ dgSrvOk s γr F }}
-    (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"DowngradeEnabledHandler"))
-      (Val #()))
-  {{ (h : GoInterface), RET #h; srvLgReader s ∗ ⌜http.handlerRegOk h⌝ ∗
-      □ ∀ (H : http.HttpNet GF) (a : GoString) (pats : List GoString), ⌜dgProtoOk (H.proto a)⌝ -∗
-        http.handlerFor H a iprop(▷ srvReadReader s γr) pats dgPath h }}
-
-/-- **The `/version` route axiom's triple at the need `▷ (srvBemuReader sp ∗ mvccReaders γ 1)`**
-(`etcdhttp.versionHandler.specRaft`, the per-request need under a later): what the assembly can lend from the
-gRPC run pool (`etcdhttp.peerLend_verL`). True of Go as the axiom is (the returned function's call is a step
-before it reads either). A hypothesis of `NewPeerHandler_dist.wp_proofG`: the approved axiom is at the need
-without the later, which the run pool cannot lend (a statement change for coordinator-E). -/
-abbrev etcdhttp.versionHandler.specRaftLater : Prop :=
-  ∀ (γn : NetNames GF) (pa : GoString) (sp lg : Loc) (γ : mvcc.api.MvccName),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗
-      □ etcdhttp.verSrvOk sp ∗ srvLgAddr sp ↦□ lg ∗ zapLoggerOk lg ∗ etcdhttp.verStoreOk sp γ }}
-    (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.versionHandler))
-      (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)
-        #sp)))
-      (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVersion)))
-  {{ (f : GoFunc), RET #f;
-      ⌜f ≠ func.nil⌝ ∗ □ ∀ pats : List GoString,
-        http.handlerFnFor (raftHttpNet (netRh γn)) pa
-          iprop(▷ (srvBemuReader sp ∗ mvcc.api.mvccReaders γ 1)) pats etcdhttp.verPath f }}
-
-end specs
 
 end EtcdGrove
 end Perennial

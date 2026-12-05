@@ -41,7 +41,12 @@ the promote handler's conf-change proposal (a nonzero id, a waiter) is not admit
 `entryShape`/`entryWaitOk`, so this statement is not yet true of Go for a promote request (`POST
 /members/promote/<voter id>`, which any program may send: `promoteHTTPOk`) reaching the leader; Upamanyu decides
 between proving it (membership M7) and keeping promotions off peer addresses (the gap `PeerServe_dist.wp_proof`'s
-axiom carried until then).
+axiom carried until then). (#85 h39, 2026-12-05, coordinator-E #85 7432141209: it also takes three premises of its
+routes' proofs, the spec's docstring says why each: the thread bound `ThreadBoundLe GF (2 ^ 29)` (the lease route's;
+the hashKV route needs `2 ^ 30`, which `2 ^ 29` implies, and the dist line's `2 ^ 28` implies both), `srvLevels`
+(level 3 of a request's goroutine token, for the gRPC run pool), and `dirHostsDistinct γn.dir` (the member is the
+owner of `pa`, which the raft route takes). `NewPeerHandler_dist.wp_proofG` (unlinked) proves the statement under the
+deferred GODEBUG premise from its callees' specs and `srvPeerServeOk`'s `/version` fact `verSrvOk` (h36).)
 
 Why it is true: `NewPeerHandler` is `newPeerHandler(lg, s, s.RaftHandler(), s.LeaseHandler(), s.HashKVHandler(),
 s.DowngradeEnabledHandler())`, which reads fields `NewServer` set and no thread writes afterwards (the transport's,

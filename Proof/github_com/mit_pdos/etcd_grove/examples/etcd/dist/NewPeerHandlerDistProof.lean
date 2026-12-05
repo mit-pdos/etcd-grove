@@ -10,16 +10,15 @@ per-request resource `Rs_peer = peerReqRes γn τ ∗ threadTok`, each route's n
 (`etcdhttp/PeerLend.lean`) and its protocol premise discharged at `raftProto`.
 
 What separates it from replacing the axiom (the hypotheses beyond the callees' own specs):
-* the premises `NewPeerHandler_dist.specG` adds to `NewPeerHandler_dist.spec`: the thread bound
-  `[ThreadBoundLe GF (2 ^ 29)]` (`LeaseHandler.spec`'s, `HashKVHandler.spec`'s at `2 ^ 30`), `srvLevels`
-  (level 3 of a request's goroutine token, for the run pool), `net.http.godebugHttpmuxgo121 ≠ go!"1"` (S4), and
-  `dirHostsDistinct γn.dir` (`RaftHandler.spec` takes the address's owner, `netOwner_of_mem`);
+* the premise `NewPeerHandler_dist.specG` adds to `NewPeerHandler_dist.spec`: `net.http.godebugHttpmuxgo121 ≠ go!"1"`
+  (S4). (h39, 2026-12-05: the thread bound, `srvLevels` and `dirHostsDistinct γn.dir` are premises of
+  `NewPeerHandler_dist.spec` itself now, coordinator-E #85 7432141209.)
 * `hVer`: `srvPeerServeOk` gives the `/version` route's `etcdhttp.verSrvOk` (h36, `i85-pso`);
-* `hDg`, `hVerH`: two callee triples in a stronger form than the specs/axiom state today
-  (`PeerLend.lean`: the downgrade and version routes at their need under a later,
-  since the run pool's item is not timeless and a request's contract gives no later credit);
 * `hLease`: `EtcdServer.LeaseHandler.spec` as on `i85-lease-route/2026-12-05` (its proof rests on
   `leaseHandler.ServeHTTP`'s two `sorry`s).
+The downgrade and `/version` routes are lent at their need under a later (`PeerLend.lean`: the run pool's item is not
+timeless and a request's contract gives no later credit); since h39 their specs (`DowngradeEnabledHandler.spec`, the
+axiom's `versionHandler.specRaft`) are stated at that need.
 -/
 module
 
@@ -28,6 +27,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.newPeerHand
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseHandler
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__HashKVHandler
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RaftHandler
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__DowngradeEnabledHandler
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler__ServeHTTP
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.PeerLend
@@ -119,31 +119,6 @@ theorem etcdhttp.membersRouteOk_of_spec
   · rw [Hcv]; iexact Hrc
   iapply (hMem H a Rs hl hv wi r R γk rd hP Hr.1) $$ Hpkg Hhl Hzl' Hrc' Hra Htk Hbody Hw Hhd %Hfl HRs
 
-/-- **The `/version` obligation from the route triple at the need under a later**
-(`etcdhttp.versionHandler.specRaftLater`; as `verRouteOk_of_specRaft`). -/
-theorem etcdhttp.verRouteOk_of_specRaftLater
-    (hAx : etcdhttp.versionHandler.specRaftLater (GF := GF) (hG := hG))
-    (γn : NetNames GF) (pa : GoString) (Rs : IProp GF) (sp lg : Loc) (γ : mvcc.api.MvccName) :
-    □ etcdhttp.verSrvOk sp ∗ srvLgAddr sp ↦□ lg ∗ zapLoggerOk lg ∗ etcdhttp.verStoreOk sp γ ∗
-      http.rsLends Rs iprop(▷ (srvBemuReader sp ∗ mvcc.api.mvccReaders γ 1)) ⊢
-    etcdhttp.verRouteOk (raftHttpNet (netRh γn)) pa Rs sp := by
-  iintro ⟨#Hsrv, #Hlg, #Hzl, #Hst, #HL⟩
-  iunfold etcdhttp.verRouteOk
-  iintro !> %Φ !> #Hpkg HΦ
-  iapply (hAx γn pa sp lg γ) $$ [] [HΦ]
-  · iframe Hpkg Hsrv Hlg Hzl Hst
-  iintro %f
-  inext
-  iintro ⟨%Hf, #Hh⟩
-  iapply HΦ
-  isplitr
-  · ipureintro; exact Hf
-  iintro !> %pats
-  ihave Hlend := (http.handlerFnFor_lend (raftHttpNet (netRh γn)) pa Rs
-    iprop(▷ (srvBemuReader sp ∗ mvcc.api.mvccReaders γ 1)) pats etcdhttp.verPath f) $$ HL
-  iapply Hlend
-  iexact Hh
-
 end routes
 
 namespace etcd_dist
@@ -160,21 +135,10 @@ local instance handlerOk_persistent' (H : http.HttpNet GF) (a : GoString) (Rs : 
     Persistent (http.handlerOk H a Rs h) := by
   unfold http.handlerOk; infer_instance
 
-/-- **`NewPeerHandler_dist.spec` under the premises its proof needs** (h37, 2026-12-05; see the file header): the
-thread bound and the levels of a request's token (`[ThreadBoundLe GF (2 ^ 29)]`, `srvLevels`), the run's
-`httpmuxgo121` setting (S4), and the directory's distinct hosts (the address's owner is the member). -/
+/-- **`NewPeerHandler_dist.spec` under the premise its proof needs** (h37, 2026-12-05; h39: the statement's other
+premises moved into `NewPeerHandler_dist.spec`, coordinator-E #85 7432141209): the run's `httpmuxgo121` setting (S4). -/
 abbrev NewPeerHandler_dist.specG : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 29)], srvLevels (GF := GF) → net.http.godebugHttpmuxgo121 ≠ go!"1" →
-  ∀ (lg s : Loc) (γn : NetNames GF) (id : w64) (τ : SrvTr GF) (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames)
-    (pa : GoString),
-  dirHostsDistinct γn.dir → go!"http://" ++ pa ∈ γn.dir id →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗
-      zapLoggerOk lg ∗ srvNetMember γn s id τ ∗ isServerReqM on s E ρ ∗ srvPeerServeOk s E ρ ∗
-      srvLgReader s }}
-    (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.NewPeerHandler)) (Val #lg))
-      (Val #(interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface)))
-  {{ (h : GoInterface), RET #h;
-      http.handlerOk (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok) h ∗ srvLgReader s }}
+  net.http.godebugHttpmuxgo121 ≠ go!"1" → NewPeerHandler_dist.spec (GF := GF) (hG := hG)
 
 /-- **`NewPeerHandler` on a started member, from its routes** (not linked; see the file header). -/
 theorem NewPeerHandler_dist.wp_proofG
@@ -183,14 +147,14 @@ theorem NewPeerHandler_dist.wp_proofG
     (hRaft : EtcdServer.RaftHandler.spec (GF := GF) (hG := hG))
     (hLease : EtcdServer.LeaseHandler.spec (GF := GF) (hG := hG))
     (hHKV : EtcdServer.HashKVHandler.spec (GF := GF) (hG := hG))
-    (hDg : EtcdServer.DowngradeEnabledHandler.specLater (GF := GF) (hG := hG))
+    (hDg : EtcdServer.DowngradeEnabledHandler.spec (GF := GF) (hG := hG))
     (hMem : etcdhttp.peerMembersHandler.ServeHTTP.spec (GF := GF) (hG := hG) etcdhttp.rcClusterOk)
     (hPro : etcdhttp.peerMemberPromoteHandler.ServeHTTP.specRaft (GF := GF) (hG := hG))
-    (hVerH : etcdhttp.versionHandler.specRaftLater (GF := GF) (hG := hG))
+    (hVerH : etcdhttp.versionHandler.specRaft (GF := GF) (hG := hG))
     (hVer : ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames), srvPeerServeOk (GF := GF) s E ρ ⊢
       etcdhttp.verSrvOk s) :
     NewPeerHandler_dist.specG (GF := GF) (hG := hG) := by
-  intro _ HL hgo lg s γn id τ on E ρ pa hDd hdir
+  intro hgo _ HL lg s γn id τ on E ρ pa hDd hdir
   have hown : (netRh γn).owner pa = id := by
     rw [netRh_owner]; exact netOwner_of_mem γn.dir hDd id pa hdir
   have hMR : ∀ γ n, Timeless (mvcc.api.mvccReaders (GF := GF) γ n) := hMvccP.2.2.2.2.2.2.2.1
@@ -258,7 +222,7 @@ theorem NewPeerHandler_dist.wp_proofG
   ihave #Hpror := etcdhttp.promoteRouteOk_of_specRaft hPro γn id τ on E ρ pa
     iprop(peerReqRes γn τ ∗ threadTok) lg s v.cluster hdir $$ [Hpkg Hm Hrq Hcl Hzl HLreq]
   · iframe #
-  ihave #Hverr := etcdhttp.verRouteOk_of_specRaftLater hVerH γn pa iprop(peerReqRes γn τ ∗ threadTok)
+  ihave #Hverr := etcdhttp.verRouteOk_of_specRaft hVerH γn pa iprop(peerReqRes γn τ ∗ threadTok)
     s rv.lg E.γ $$ [Hvs Hlga Hlgz Hvst HLver]
   · iframe #
   ihave #Hraftr := http.handlerOk_lend (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)

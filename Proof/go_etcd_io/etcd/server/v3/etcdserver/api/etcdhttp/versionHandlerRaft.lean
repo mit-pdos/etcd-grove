@@ -30,7 +30,10 @@ serveVersion)` (`etcdserver/api/etcdhttp/version.go:34-47`), at `s` the `*EtcdSe
 is read-only with a monotone version (`verSrvOk`), whose `lg` field holds a zap logger, and whose `kv` field holds the
 mvcc store of names `γ` (`verStoreOk`), returns a non-nil function `f`; and every call `f(w, r)` the peer mux makes
 for a request to `pa` that it routes to `/version`, on a network whose protocol at `pa` is `raftProto (netRh γn)`,
-with a reader slot of `sp.bemu` and a reader token of the store `γ` lent for the call, returns (no panic, no stuck
+with a reader slot of `sp.bemu` and a reader token of the store `γ` lent for the call (under a later, as
+`iprop(▷ (srvBemuReader sp ∗ mvccReaders γ 1))`: #85 h39, 2026-12-05, coordinator-E #85 7432141209; the review's
+addendum, `notes/axiom-review/peer-routes-s6.md`, 2026-12-05, survives: `mvccReaders` is timeless, so the handler holds
+the token before it executes anything, and the `bemu` slot is used many steps after the call's first step), returns (no panic, no stuck
 thread, no goroutine left), gives both back and commits the writer with an answer `raftProto` admits: `405`
 (`allowMethod`, `utils.go:28-35`, `Allow: GET`) or the versions' JSON (`serveVersion`, `version.go:49-65`,
 `Content-Type`).

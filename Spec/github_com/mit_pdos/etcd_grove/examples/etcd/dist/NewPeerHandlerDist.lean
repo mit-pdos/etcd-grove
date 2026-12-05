@@ -18,6 +18,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvPeerHandler
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerServeOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Base
 public import Proof.net.http.Boundary
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 
 @[expose] public section
 
@@ -62,11 +63,24 @@ waiter) is not admitted by the KV invariant's `entryShape`/`entryWaitOk`, so thi
 a promote request (`POST /members/promote/<voter id>`, which any program may send: `promoteHTTPOk`) reaching the
 leader; Upamanyu decides between proving it (membership M7) and keeping promotions off peer addresses. The axiom
 `NewPeerHandler_dist.wp_proof` states it (since #84 S4 track B, whose callers serve the handler by
-`PeerServe_dist.wp_proofG`); #85 proves it. `s` is passed as etcd's `ServerPeerV2` interface (the `*EtcdServer`). -/
+`PeerServe_dist.wp_proofG`); #85 proves it. `s` is passed as etcd's `ServerPeerV2` interface (the `*EtcdServer`).
+
+**Premises of the proof's routes** (#85 h39, 2026-12-05, coordinator-E #85 7432141209; ledger 2026-12-05;
+`NewPeerHandler_dist.wp_proofG`, unlinked, proves this statement under the GODEBUG premise from its callees' specs
+and h36's `verSrvOk`):
+* `[ThreadBoundLe GF (2 ^ 29)]`: the lease route (`EtcdServer.LeaseHandler.spec`) needs `ThreadBoundLe GF (2 ^ 29)`,
+  the hashKV route (`EtcdServer.HashKVHandler.spec`) `2 ^ 30`; `2 ^ 29` implies `2 ^ 30` (`ThreadBoundLe.pow_succ`),
+  and the dist line's `2 ^ 28` (`Serve_dist.spec`'s) implies both;
+* `srvLevels`: a request to the hashKV, downgrade or `/version` route borrows the gRPC run pool's item with level 3
+  of its goroutine token (as `Serve_dist.spec` takes it);
+* `dirHostsDistinct γn.dir`: the raft route (`EtcdServer.RaftHandler.spec`) is at the member as the owner of `pa`
+  (`(netRh γn).owner pa = id`), which follows from `pa`'s URL in `γn.dir id` only when no two members share a host
+  (part of `netDirOk`, which the dist callers hold by `dirD_ok`). -/
 abbrev NewPeerHandler_dist.spec : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)], srvLevels (GF := GF) →
   ∀ (lg s : Loc) (γn : NetNames GF) (id : w64) (τ : SrvTr GF) (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames)
     (pa : GoString),
-  go!"http://" ++ pa ∈ γn.dir id →
+  dirHostsDistinct γn.dir → go!"http://" ++ pa ∈ γn.dir id →
   -- (#85 S2, deferred to S4, #85 7430678351: `net.http.godebugHttpmuxgo121 ≠ go!"1" →`)
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗
       zapLoggerOk lg ∗ srvNetMember γn s id τ ∗ isServerReqM on s E ρ ∗ srvPeerServeOk s E ρ ∗

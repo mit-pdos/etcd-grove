@@ -52,7 +52,7 @@ instance etcdhttp.verStoreOk_persistent (sp : Loc) (γ : mvcc.api.MvccName) :
 
 /-- **The `/version` route's obligation** (persistent): `versionHandler(sp, serveVersion)` (`peer.go:78`) returns a
 non-nil function that handles, lending `Rs`, what the mux routes to `/version`. Met by `versionHandler.spec` (with
-`verSrvOk`, `verProtoOk` and `Rs` lending `srvBemuReader sp`: `etcdhttp.verRouteOk_of_spec`), or, at the raft
+`verSrvOk`, `verProtoOk` and `Rs` lending `▷ srvBemuReader sp`: `etcdhttp.verRouteOk_of_spec`), or, at the raft
 network's protocol, by the interim axiom `versionHandler.specRaft` (`etcdhttp.verRouteOk_of_specRaft`). -/
 def etcdhttp.verRouteOk (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (sp : Loc) : IProp GF :=
   iprop(□ {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp }}
