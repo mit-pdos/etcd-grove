@@ -16339,6 +16339,26 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   handler's `handlerOk`, `routeOk` of the three `nil`-checked handlers). The proof runs the two constructors as
   translated (their structs' fields are what `membersRouteOk`/`promoteRouteOk` quantify over). Decision:
   proof-internal (the #85 lead's brief to h34).
+## 2026-12-05 — `applierV3backend.newHeader.spec`'s post gains the header's `pbMsg` (R-W D3, F1's fix; #81 s8r2)
+
+- **Spec** (proved, `Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/applierV3backend__newHeader.lean`). Callers: the
+  backend applier's methods that set `resp.Header = a.newHeader()` (the admin and auth methods, `Authenticate`,
+  `LeaseGrant`, `LeaseRevoke`, `LeaseCheckpoint`, `AuthStatus`, `AuthSteps`). No axiom names it. SpecPlan: no counterpart.
+- **Defect.** Too weak a post for F1's fix: `newHeader` returns a fresh `&pb.ResponseHeader{…}` literal, but its post
+  keeps only the four ids (`apply.hdrFields h`) and `Revision`, dropping the literal's `state`, `sizeCache` and
+  `unknownFields` cells. Without them no reply carrying this header can lend `proto.Size` what it writes
+  (`txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest`'s new `sizeOk`, coordinator-E #81 7430111726): neither the
+  lent view (`hdrLent`) nor the frozen one (`hdrRoC`) can be built.
+- **Evidence.** `apply/apply.go`'s `newHeader` (a composite literal, `unknownFields` nil);
+  `notes/axiom-review/warn-request-size-frame.md` (F1, the Authenticate and lease rows); PRODUCERS.md §3 D3.
+- **Change.** The post gains `∗ pbMsg etcdserverpb.ResponseHeader h []` (the literal's hidden cells in protobuf's
+  invariant, allocated by `pbMsg_alloc`; unknown fields nil, `ufWire_nil`), as its last conjunct. A stronger post of a
+  proved spec: no caller loses anything (the callers' patterns end in `-`, but `LeaseGrant`'s and `LeaseRevoke`'s, which
+  drop it explicitly until D7 uses it). **Placement differs from D3's text** (which put it inside `apply.hdrFields`):
+  `hdrFields` is also `txn.respHdrOwn`'s body (named by the trusted `proto.Size.spec`) and is unfolded at 13 sites;
+  the witness is the header's, not the ids', and its consumers (`hdrLent`, `hdrRoC`) hold it beside the ids. Same
+  meaning for `newHeader`'s callers; `hdrFields` and `respHdrOwn` unchanged (so no axiom's meaning changes here).
+- **Decision.** Within D1-D11 (coordinator-E #81 7429556514); the placement is a proof-internal choice, reported to the lead.
 ## 2026-12-05 — the encoding/json model's `Encoder.Encode` is stuck with HTML escaping off (#85, CX4; worker-b57933be)
 
 - **Spec** (trusted text: the model `models/encoding/json/v2_stream.go`, `Encoder.Encode` and the `Encoder`'s doc
@@ -16438,3 +16458,48 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   handlers also having `hv.cluster' = interface.mkOk (PointerType RaftCluster.ty) #cl`; `newPeerHandler.spec` passes
   its `cl`; `promoteRouteOk_of_excluded` takes `cl` (proof unchanged: it ignores the handler's fields).
 - **Decision.** Proof-internal (an unlinked draft); recorded for the #85 lead.
+## 2026-12-05 — `server.ServerStream.spec` takes the stream model's received message, not `stringValueSend` (#81 S-B for StringValue, helper s8v of grpc lead 8; decided, coordinator-E #81 7430971738)
+
+- **Spec.** `server.ServerStream.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/lib/grpcdriver/server__ServerStream.lean`),
+  the driver's `ServerStream` method. SpecPlan: no counterpart.
+- **Defect.** Its precondition names the first request as `stringValueSend r v`, the sender form `wrapperspb.String`
+  returns (its unknown fields `= slice.nil`), not as what the stream model gives a handler, `strmMsg.recv r v`. The two
+  agree only by the old model's text (`pbStringValueS.recv := stringValueSend`), so `serverStream_methodOk` had to unfold
+  the model; the restated stream model (`pbStringValueSU`, the switch's M1) receives an owned message whose unknown fields
+  are a slice holding `[]`, which does not give `stringValueSend` (SWITCH §2.5(d)).
+- **Evidence.** `ServerServesStream.serverStream_methodOk` (`isimp only [strmMsg, pbStringValueS] at Hr`, the one
+  consumer left unfolding a StringValue model after S-B); `stringValueSendU_fields` (`StringValueReplyCodec.lean`) is
+  the strongest reader view of the restated `recv`. The method's code reads only the request's `Value`
+  (`grpcdriver.go`: `m.Value`), which the view gives.
+- **Change.** The precondition's `stringValueSend r v` becomes `(strmMsg (GF := GF)).recv r v`; the proof reads it
+  through `pbStringValueS_recv_view` (`StringValueIface.lean`, proved again for the restated model in
+  `StringValueIfaceU.lean`), and `serverStream_methodOk` passes the handler's `recv` through unchanged. Weaker
+  precondition for no caller other than that glue (the method's one caller); no other statement changes.
+- **Decision.** OK: coordinator-E, #81 7430971738, 2026-12-05.
+## 2026-12-05 — `NewPeerHandler_dist.spec` lends each request the goroutine's token and takes the routes' constructors' resources; `PeerServe_dist.specG` likewise (#85 S2, h32; decided, coordinator-E #85 7429507165; the `httpmuxgo121` premise deferred, #85 7430678351 pending)
+
+- **Spec.** `etcd_dist.NewPeerHandler_dist.spec` (`Spec/.../examples/etcd/dist/NewPeerHandlerDist.lean`, the statement
+  of the interim trusted `axiom NewPeerHandler_dist.wp_proof`) and `PeerServe_dist.specG` (`Spec/.../dist/PeerServeDist.lean`,
+  a theorem's statement, `PeerServe_dist.wp_proofG`). SpecPlan: no counterpart.
+- **Defect.** The statement cannot be proved from the peer mux's routes (`notes/newpeerhandler-assembly.md` on
+  `i85-npa`, §2, §4 S2): (a) the post's handler lends each request only `peerReqRes γn τ`, but the lease and hashKV
+  routes need a `levelTok 0` per request, which only `Serve`'s forked goroutine can supply (S1 made `http.Serve_spec`
+  pass it, `handlerOk H a iprop(Rs ∗ threadTok) h`); (b) the precondition lacks what the routes' constructors read once
+  at construction: `isPkgInit` of `etcdhttp`, the gRPC run pool the hashKV/downgrade/version routes borrow from
+  (`srvRunPool`), the lessor (`NewHandler`'s `lessorInv`, `lessorRdPool`), the read side `ApplyWaitCommit` takes, the
+  cluster and KV fields (`hkvSrvOk`, `dgSrvOk`), and `s.Logger()`'s reader slot (`srvLgReader s`, borrowed by
+  `HashKVHandler` and `DowngradeEnabledHandler`).
+- **Evidence.** The routes' specs and constructors' preconditions (the note's §1 table and §2's last paragraph); every
+  new conjunct is derivable from `etcdstart.memberUpL`/`memberUpLK`/`memberUpOnL`, which the callers hold
+  (`srvPeerServeOk_intro`, the restated `memberUp*_req` lemmas).
+- **Change.** Post: `http.handlerOk (raftHttpNet (netRh γn)) pa (peerReqRes γn τ) h` becomes
+  `http.handlerOk (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok) h ∗ srvLgReader s`. Pre gains
+  `isPkgInit etcdhttp ∗ srvPeerServeOk s E ρ ∗ srvLgReader s` (`srvPeerServeOk`, new, sealed and persistent, in
+  `etcdserver/PeerServeOk.lean`). `PeerServe_dist.specG`'s pre takes the handler at `iprop(peerReqRes γn τ ∗ threadTok)`
+  (its `httpProcSlots` copies stay of `peerReqRes γn τ`); its proof passes it to `Serve_ok` without framing. Callers
+  (`MainLogger`, `MainLogger.wp_runC`) supply the new resources from `memberUpOnL_req`/`memberUpLK_req`, restated to also
+  give `srvPeerServeOk` and lend `srvLgReader s`. **Deferred:** the approved text also adds the pure premise
+  `net.http.godebugHttpmuxgo121 ≠ go!"1"`; the dist line's callers cannot discharge it until S4 (the top-level
+  initial-state assumption, held for Upamanyu). It is left out (a marked one-line slot in the statement) until then.
+- **Decision.** OK: coordinator-E, #85 7429507165 ("S2: OK to the text"), 2026-12-05; the GODEBUG premise's deferral
+  asked at #85 7430678351 (pending).

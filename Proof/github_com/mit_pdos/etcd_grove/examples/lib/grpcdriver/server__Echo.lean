@@ -17,6 +17,7 @@ public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
 public import Perennial.Proof.sync.Link
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -47,8 +48,7 @@ theorem server.Echo.wp_proof (wp_FormatUint : strconv.FormatUint.spec (GF := GF)
   · iPkgInit
   ihave #Hsc : isPkgInit (PROP := IProp GF) pkg_id.strconv $$ []
   · iPkgInit
-  isimp only [pbStringValueT, pbStringValue] at Hrecv
-  icases Hrecv with ⟨%Hnn, %Hlen, #Hval⟩
+  icases pbStringValueT_recv_view _ _ $$ Hrecv with ⟨%Hnn, %Hlen, #Hval⟩
   isimp only [echoSpec] at Hspec
   icases Hspec with ⟨%id, %w, %Hvw, Htok, HΦ'⟩
   obtain ⟨Hv, Hw⟩ := Hvw

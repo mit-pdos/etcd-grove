@@ -6,6 +6,7 @@ Lean-first.
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeader
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeaderLent
 
 @[expose] public section
 
@@ -32,6 +33,17 @@ abbrev ResponseHeader.PbModelSize.spec : Prop :=
   {{ (n : w64), RET #n; ⌜(cached = false ∨ fr = true) → hdrSize c < 2 ^ 63 →
         sint.Z n = hdrSize c⌝ ∗
       (⌜cached = false ∧ hdrSize c < 2 ^ 63⌝ -∗ hdrFresh l c) }}
+
+/-- **On a lent header** (`hdrLent`: the ids at `dqI`, `Revision` at `dqR`, not frozen; #81 s8r, W-b,
+coordinator-E #81 7430111726): the uncached call (`proto.Size`'s) returns the size when it fits an
+`int`, the header given back. It stores the size cache without setting its flag
+(`pbCacheSt_store_lent`), so it gives no `hdrFresh`. -/
+abbrev ResponseHeader.PbModelSize.specLent : Prop :=
+  ∀ (l : Loc) (c : HdrC) (dqI dqR : DFrac),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ hdrLent (GF := GF) l dqI dqR c }}
+    (App (Val (l @!! go.GoType.PointerType etcdserverpb.ResponseHeader.ty @!! go!"PbModelSize"))
+      (Val #false))
+  {{ (n : w64), RET #n; ⌜hdrSize c < 2 ^ 63 → sint.Z n = hdrSize c⌝ ∗ hdrLent l dqI dqR c }}
 
 end spec
 
