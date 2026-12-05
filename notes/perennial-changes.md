@@ -17,6 +17,25 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### A field address of a non-nil struct pointer is non-nil (2026-12-04, msm-noax)
+
+- **Limitation.** `structFieldRef` (`Golang/Defn/PostLang.lean`) is opaque with no law about `null`, so a struct
+  whose embedded structs were split into leaf fields cannot be put back together: `typedPointsto_combine` at
+  `structFieldRef T f l` needs `structFieldRef T f l ≠ null`, which no lemma gives from `l ≠ null` (the
+  `structFieldRef_step` FIXME: computing the address of a nil base panics in Go, so such an address is never
+  nil). Only plain layouts have `structFieldRef_offset`.
+- **Who needs it.** `schema.membershipBackend.MustSaveMemberToBackend.wp_proof` (msm-noax): `json.Marshal(m)`
+  (`encoding.json.MarshalMemberPtr.spec`) takes the member's record whole, and `membership.memberAt` holds its
+  leaf fields under the embedded `RaftAttributes`/`Attributes`.
+- **Workaround.** `membership.memberAt`'s last pure conjunct holds `mRaftAttrAddr m ≠ null ∧ mAttrAddr m ≠ null`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/Defs.lean`), from the record's points-to where a
+  member is made (`typedPointsto_not_null` before `iStructNamed`); ledger 2026-12-04 (msm-noax), coordinator-E
+  #50 7426982427. Drop the conjunct once the lemma exists.
+- **Proposed change.** A law of `GoSemanticsFunctions` (or a theorem from the semantics, if it can be derived):
+  `l ≠ null → structFieldRef V f l ≠ null`, for every struct type and field; with it `typedPointsto_combine`
+  of a nested struct needs only the outer pointer's non-nil-ness (a `typedPointsto_combine_field` helper).
+- **Status.** Proposed, not started.
+
 ### `io.ReadAll`'s spec asks more of the reader than Go does (2026-12-04, #85 leasehttp)
 
 - **Limitation.** `io.ReadAll.spec` takes `io.readerOk`, whose `Read` leaves the bytes of `p` past `n`
