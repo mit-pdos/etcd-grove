@@ -41,19 +41,21 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **`db.beginTx()` of a pool-loan reader** (`Begin(false)`): the caller's `threadTok` lends a
 reader-token pair from the pool; the read update commits at the meta copy, at the committed data
-`treeData C` the reader sees; or an error (`beginErr`), the token and the update back. -/
+`treeData C` the reader sees and its version `C.txid`, whose synced mark `metalock`'s resource holds
+(B9: the fork's F1 fix); or an error (`beginErr`), the token and the update back. -/
 abbrev DB.beginTx.spec : Prop :=
-  ∀ (nc : Bool) (K : BC) (Q : Data → IProp GF),
+  ∀ (nc : Bool) (K : BC) (Q : Data × Nat → IProp GF),
   {{ K.full (GF := GF) ∗ threadTok ∗
-      ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data), boltStateDef K.B q D }> @ ⊤ \ ↑K.N, ∅
-        <{ boltStateDef K.B q D, COMM Q' D }>)) Q }}
+      ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateVDef K.B q D ν }> @ ⊤ \ ↑K.N, ∅
+        <{ boltStateVDef K.B q D ν, COMM Q' (D, ν) }>)) Q }}
     (App (Val (K.db @!! go.GoType.PointerType DB.ty @!! go!"beginTx")) (Val #()))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = interface.nil⌝ ∗ ∃ (b : Loc) (C : CommitSt),
-        rdTxK K tx PairSrc.loan 1 (TxView.ro (treeData C)) (View.ofC b C) ∗ Q (treeData C)) ∨
+        rdTxK K tx PairSrc.loan 1 (TxView.ro (treeData C)) (View.ofC b C) ∗ Q (treeData C, C.txid) ∗
+        syncedB K.B C.txid) ∨
       (⌜tx = null⌝ ∗ beginErr err ∗ threadTok ∗
-        ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data), boltStateDef K.B q D }> @ ⊤ \ ↑K.N, ∅
-          <{ boltStateDef K.B q D, COMM Q' D }>)) Q) }}
+        ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateVDef K.B q D ν }> @ ⊤ \ ↑K.N, ∅
+          <{ boltStateVDef K.B q D ν, COMM Q' (D, ν) }>)) Q) }}
 
 end spec
 
@@ -115,7 +117,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   wp_apply sync.Mutex.wp_Lock $$ [$Hsync $Hml] as ⟨Hlk, HR⟩
   wp_apply sync.RWMutex.wp_RLock $$ [$Hsync $Hmtok] as ⟨Hrl, HP⟩
   iunfold metaR at HR
-  icases HR with ⟨%C, %F, %cl, %fli, %wa, Hcur', Hst', Hcls, Hop', Hfl', Hwa, Hmlk, Hfa, Hro, #Hrcm, %Hok, %HF⟩
+  icases HR with ⟨%C, %F, %cl, %fli, %wa, Hcur', Hst', Hcls, Hop', Hfl', Hwa, Hmlk, Hfa, Hro, #Hrcm, #Hsyn, %Hok, %HF⟩
   iunfold Pm at HP
   icases HP with ⟨%ms, Hmap', Hmf, Hmt, Hpf⟩
   cases cl
@@ -132,7 +134,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls Hop' Hfl' Hwa Hmlk Hfa Hro]
     · iunfold metaR
       iexists C, F, true, fli, wa
-      iframe Hrcm
+      iframe Hrcm Hsyn
       iframe
       ipureintro; exact ⟨Hok, HF⟩
     iapply HΦ
@@ -160,7 +162,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls Hop' Hfl' Hwa Hmlk Hfa Hro]
     · iunfold metaR
       iexists C, F, false, fli, wa
-      iframe Hrcm
+      iframe Hrcm Hsyn
       iframe
       ipureintro; exact ⟨Hok, HF⟩
     iapply HΦ
@@ -283,7 +285,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls Hop' Hfl' Hwa Hmlk Hfa Hspr Hro]
     · iunfold metaR
       iexists C, _, false, _, wa
-      iframe Hrcm
+      iframe Hrcm Hsyn
       simp only [Bool.false_eq_true, ↓reduceIte]
       iunfold fltxAuth
       iframe
@@ -322,6 +324,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
       isplitr
       · ipureintro; rfl
       iexists b, C
+      iframe Hsyn
       iframe
 
 end proof
