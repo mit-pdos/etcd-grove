@@ -124,7 +124,7 @@ Prevention: `etc/iris-premise-check.py` (in `etc/gates.sh` and CI) lists every b
 (or an entailment) of every top-level statement and refuses one that `etc/iris-premise-baseline.txt`
 does not list, as `witness:<theorem>` (checked to be declared) or `unwitnessed` (the 19 there when the
 gate came, grandfathered; the list only shrinks). Run on the tree before this fix, it lists `Hctx` and
-`Hcec` of the four statements. The pure-premise witness gate (`premise_sat%`, branch
+`Hcec` of the four statements. The pure-premise witness gate (`premise_sat%` (renamed 2026-12-05: `assumption_sat%`), branch
 `premise-witness/2026-11-24`) leaves these binders out.
 
 A sibling finding of the same review: [bcrypt-invalidcost-false.md](../bcrypt-invalidcost-false.md).

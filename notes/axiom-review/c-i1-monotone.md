@@ -7,7 +7,7 @@ bbolt at the fork's `ea5656d` (P13's init fix; `e1fae5c` is the `WriteTo` fix ci
 
 ## What is reviewed
 
-- `bbolt.BoltCrashWhole I st st'` (`Spec/go_etcd_io/bbolt/CrashPremise.lean`). The setting: a file of `I`
+- `bbolt.BoltCrashWhole I st st'` (`Spec/go_etcd_io/bbolt/CrashPremise.lean` (renamed 2026-12-05: `Spec/go_etcd_io/bbolt/CrashAssumption.lean`)). The setting: a file of `I`
   whose size has not changed since its last sync and with no change in flight past its end, and meta slot
   `j < 2` (bytes `4096j+16 .. 4096j+80`) of the crash image validates. Then the slot's 56 field bytes are as
   of one change `n` (`valAt`), and each of its 8 checksum bytes is as of some change `m ≤ n`.

@@ -82,7 +82,7 @@
   the paths to fit"): (1) member-name bound in `bootCfgFresh`, `PathFits` premises up the stack; (2) flock out of
   `NoIoErr` (NoMapLockErr covers it). Config-C runs recorded (noioerr.md session 9; both pass after 768dbff487).
 - **Done, uncommitted-then-committed in the WIP commit after this handoff** (not yet built past `GooseLang/Ext/Fs`):
-  - trusted text: `Premises.lean` (no `"Flock"` in `IoCovers`, docstrings), Go texts `premise_no_io_err.go`, `doc.go`;
+  - trusted text: `Premises.lean` (renamed 2026-12-05: `Assumptions.lean`) (no `"Flock"` in `IoCovers`, docstrings), Go texts `premise_no_io_err.go`, `doc.go`;
   - `NoMapLockErr.lean`'s `noIoErr_noMapLockErr_keeps` back to "disjoint but open"; `NoIoErr.lean` Flock case gone;
   - new `GooseLang/Ext/Fs/PathFitsLemmas.lean` (`WinOk`, `DirFits`, `winOk_short`, `winOk_child`,
     `pathFits_child`, `pathFits_of_dirFits`; lean-check clean);

@@ -2,7 +2,7 @@
 
 # `raft/kvraft/cmd/kvraft-udp`: its top-level statements' premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): the premises of `kvraft_udp_robust` and
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): the premises of `kvraft_udp_robust` and
 `kvraft_udp_robust_example` hold together with `Robust`'s antecedents, as for kvraft
 (`raft/kvraft/TopLevelWitness.lean`): every machine is fresh, with no listener, no UDP socket, and a
 file system whose only root is `/var/lib/kvraft`, an empty directory (`Robustness/FsStart.lean`); the
@@ -38,7 +38,7 @@ theorem kvraftUdpDir_rootForm : RootForm go!"/var/lib/kvraft" :=
 
 theorem kvraft_udp_robust.premisesSat
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
-    premise_sat% kvraft_udp_robust.spec := by
+    assumption_sat% kvraft_udp_robust.spec := by
   intros
   refine ⟨{ exampleConfig with voters := 1 }, go!"/var/lib/kvraft",
     [(go!"10.0.0.1:7001", freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft",
@@ -59,7 +59,7 @@ theorem kvraft_udp_robust.premisesSat
 
 theorem kvraft_udp_robust_example.premisesSat
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
-    premise_sat% kvraft_udp_robust_example.spec := by
+    assumption_sat% kvraft_udp_robust_example.spec := by
   intros
   refine ⟨freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), ())))),
     freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), ())))),

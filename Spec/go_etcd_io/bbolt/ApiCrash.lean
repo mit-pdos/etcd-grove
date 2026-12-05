@@ -24,7 +24,7 @@ module
 
 public import Spec.go_etcd_io.bbolt.Api
 public import GooseLang.Ext.Fs.FsNoErr
-public import Spec.go_etcd_io.bbolt.CrashPremise
+public import Spec.go_etcd_io.bbolt.CrashAssumption
 import all Spec.go_etcd_io.bbolt.Api
 import Proof.go_etcd_io.bbolt.CrashMode
 import Proof.go_etcd_io.bbolt.Inv.BFileOps

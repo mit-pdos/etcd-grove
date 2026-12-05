@@ -26,20 +26,20 @@ configurations of 1 to 5 members, which `Valid` accepts, and the client's check 
 `TestValidSeeds`: `Valid` accepts 19998 of 20000 random configurations of 1 to 9 members (the two others:
 colliding id prefixes); `TestMemberIDEtcd`: `MemberID` is etcd's id on 3000.
 
-**The premises** (`putget_safe`'s, at `n` members; none on the configuration's values but `DistDeploy`'s):
+**The assumptions** (`putget_safe`'s, at `n` members; none on the configuration's values but `DistDeploy`'s):
 - the deployment: the `2n` addresses distinct and valid, no connection, no listener (`DistDeploy`,
   `putget_safe`'s and the bridge's: below); each machine's files as on disk (`FsInit`, in `MemberFiles` and
   `ClientFiles`), and member `i`'s data directory and WAL area empty on its machine (`MemberFiles i`);
 - `bootstrap`'s log (`BootLogFacts (idsOf peers) ps ctxs boot`: the peers `ps` a permutation of the ids,
   one conf change per peer, ...): what `bootstrap` produces, at the ids etcd computes (`idsOf`); the ids'
-  own conditions are the program's check, not a premise;
+  own conditions are the program's check, not an assumption;
 - carried over from `putget_safe` until converted to axioms in their functions' files (the survey of
-  2026-11-24): the server's workload and environment premises (`authRecordsFit`, ...) (`context`'s two
+  2026-11-24): the server's workload and environment assumptions (`authRecordsFit`, ...) (`context`'s two
   classes `Hctx`, `Hcec` until ctx-leaf-fix, 2026-11-25: theorems since);
 - what `bootstrap` computes at each member's URLs (`Hbgo : BootGoK peers clients ps ctxs`: the peers `ps`,
   the contexts `ctxs`, the peer-URL directory and each member's id are Go's values, `bootGo.*`, and the
   cluster has **at most `etcd_dist.typed.maxMembers` (1000) members**, the interim axiom `bootstrap.wp_proof_dist`'s shape): facts of the
-  configuration, not yet evaluated in Lean. (Until 2026-11-25 the members' named Iris premises `Hprem`, every
+  configuration, not yet evaluated in Lean. (Until 2026-11-25 the members' named Iris assumptions `Hprem`, every
   member's `bootstrap` contract at every ghost-state instance; now the interim axiom
   `bootstrap.wp_proof_dist`, from which the member boot derives the contract);
 - initial-state assumptions (plain conditions on each machine's initial state, written in the statement):
@@ -60,7 +60,7 @@ WAL or bbolt file reaching it) and what the semantics assumes: `putget_safe`'s.
 so member `i`'s boot program is `Member` applied to `i` and the two address lists as Go slice literals
 (`strSliceLit`), the client's `Client` applied to member `0`'s client address (its result discarded).
 
-**`DistDeploy`'s addresses** stay a premise (as `putget_safe`'s): the bridge `robust_of_distBootIL` takes
+**`DistDeploy`'s addresses** stay an assumption (as `putget_safe`'s): the bridge `robust_of_distBootIL` takes
 them. With the program's check, a variant without them (the start claiming no address when the
 configuration is invalid) is a follow-up.
 -/

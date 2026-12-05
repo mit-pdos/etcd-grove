@@ -11,7 +11,7 @@ closed theorems (`examples/{etcd,k8s}/*/Adequacy.lean`) run over this list of ex
 `TrivialExt.lean`'s `trivialExts` (`[idIssueExt]`): `[idIssueExt, fsExt]`, the extension's own
 semantics restricted by `etcdSQ` (`etcdFsSem`: no file I/O error, no error of `flock`, `mmap`,
 `munmap`; S3e, 2026-11-17) and ghost state, as the osfs programs' results do
-(`GooseLang/Ext/Fs/Adequacy.lean`'s `fsExts`). Their premise on the file extension's initial state is
+(`GooseLang/Ext/Fs/Adequacy.lean`'s `fsExts`). Their assumption on the file extension's initial state is
 `FsInit` (the files as on disk, the roots well formed): each says that the program runs on a real file
 system (the user's decision (A), 2026-11-15, `notes/wal-units/lean-integration.md`, session 3).
 
@@ -32,7 +32,7 @@ public import GooseLang.Ext.Fs.Adequacy
 public import GooseLang.Ext.Fs.NoIoErr
 public import GooseLang.Ext.Fs.NoMapLockErr
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
-public import Spec.go_etcd_io.bbolt.CrashPremise
+public import Spec.go_etcd_io.bbolt.CrashAssumption
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.W1
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Codec
 public import Robustness.FsEnv
@@ -58,13 +58,13 @@ def allIo : Fs.IoSet := ⟨fun _ _ => True, fun _ => True⟩
 
 /-- **The file system does not fail** (S3e, 2026-11-17, `notes/bbolt-integration-plan.md`, D-I5): no
 I/O error (`NoIoErr`) and no error of `flock`, `mmap`, `munmap` (`NoMapLockErr`) on any file or path:
-the premise on steps of the etcd examples' closed theorems (the user's accepted "file I/O does not
-fail" premise), which bbolt's error-free `Open` and `Close` need (the backend's `theFs` packs it,
+the assumption on steps of the etcd examples' closed theorems (the user's accepted "file I/O does not
+fail" assumption), which bbolt's error-free `Open` and `Close` need (the backend's `theFs` packs it,
 `FsNoErrAll`). -/
-abbrev etcdSQ : Fs.StepPrem := Fs.StepPrem.and (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)
+abbrev etcdSQ : Fs.StepAssumption := Fs.StepAssumption.and (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)
 
-/-- `etcdFsSem`'s crash premise: two conjuncts.
-* (C★, 2026-11-29) **bbolt's crash premise for the files named `db`** (`bbolt.BoltCrashDb`: a meta page of such a
+/-- `etcdFsSem`'s crash assumption: two conjuncts.
+* (C★, 2026-11-29) **bbolt's crash assumption for the files named `db`** (`bbolt.BoltCrashDb`: a meta page of such a
   file that validates after a crash is not torn; trusted, a property of etcd's programs, see its docstring and
   `notes/axiom-review/cstar-independent.md`).
 * (2026-12-03, the user's decision) **the WAL's `W1` at etcd's codec** (`WalFs.W1 walCodec`, `wal/W1.lean`): every
@@ -131,14 +131,14 @@ then the statements were over the file extension's semantics restricted by `etcd
 (`etcdFsSem`), now a proof device (`etcdstart/EnvTransfer.lean`). -/
 abbrev etcdEnvAssumption [GooseExts] [GooseSemantics] [GoGlobalContext] [ElemExt Fs.fsExt] :
     List Expr → DistCfg → DistCfg → Prop :=
-  Robustness.FsEnvAssumption (Fs.StepPrem.and etcdSQ (Fs.NoFileMax allIo)) etcdCQ
+  Robustness.FsEnvAssumption (Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo)) etcdCQ
 
 /-- The file extension's semantics here: its steps restricted by `etcdSQ`, its crashes by `etcdCQ` (C★,
-2026-11-29; until then not restricted). Until S3e the extension's own (`Fs.fs_semantics`, no premise). -/
+2026-11-29; until then not restricted). Until S3e the extension's own (`Fs.fs_semantics`, no assumption). -/
 @[reducible] def etcdFsSem : ExtSemantics Fs.fsExt := Fs.fsSemWithS etcdSQ etcdCQ
 
 /-- Their semantics: the request ids' issue record's, and the file extension's under `etcdSQ`
-(`etcdFsSem`; until S3e `Fs.fs_semantics`, every step of the model, with no premise on the
+(`etcdFsSem`; until S3e `Fs.fs_semantics`, every step of the model, with no assumption on the
 environment). -/
 @[reducible] def etcdFsExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, etcdFsSem, reflect_semantics, ⟨⟩)⟩
 

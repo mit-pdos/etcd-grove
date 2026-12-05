@@ -41,7 +41,7 @@ variable [GoGlobalContext] {GF : BundledGFunctors}
 `Robustness/Statement.lean`), under P1 as an environment assumption on crashes (`FsEnvAssumption
 AnyStep P1`: every step of the file extension, every crash that keeps P1; until 2026-12-04 the file
 extension's semantics restricted by it, `fsSemWithS AnyStep P1`, #50): the program alone on one machine
-that may crash at any step and restart, a fresh Go process (`Robust`'s premise), its files as on disk,
+that may crash at any step and restart, a fresh Go process (`Robust`'s assumption), its files as on disk,
 its directory a root with no `db` in it: in every execution of fewer than `2 ^ 63` steps along which
 fewer than `2 ^ 30` threads are live at once (`Robust`'s thread bound, the one minibolt's proof
 needs) and every crash keeps P1, no thread is stuck and none has an unrecovered panic, judged against

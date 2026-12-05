@@ -28,13 +28,13 @@ or has an unrecovered panic**. Each client panics if its check fails, so no chec
   lifetime counters of the Go code: `idutil`'s request ids (a 48-bit suffix: distinct for fewer than
   `2 ^ 48` ids per generator), the mvcc store's changes, and the auth store's admin requests (its fuel).
 
-**The deployment is not a premise.** Every machine's program receives the whole deployment as a Go value
+**The deployment is not an assumption.** Every machine's program receives the whole deployment as a Go value
 and checks it first (Go's `deployment.WellFormed`: names, `addrOk` addresses, all distinct, the members'
 ids apart in their low bits, the server configuration in its supported set, the workloads compatible and
 within their bounds), returning at once if it fails; `TestWellFormed` and `TestDist` show the check
 passes on random deployments, rejects malformed ones, and the real path runs.
 
-**The premises**, classified:
+**The assumptions**, classified:
 - *start states* (deployment facts): `ServerStart` (the member's files as on disk, `FsInit`, its data
   directory and WAL area empty) and `ClientStart` (`FsInit`). The rest of the start (fresh processes, no
   listener, no connection) is `Robust`'s own (`extsInitLocal`/`extsInitGlobal`);
@@ -63,7 +63,7 @@ passes on random deployments, rejects malformed ones, and the real path runs.
   models of the members' peer mux (`http.mux_handlerOk_spec`, `NewPeerHandler_dist`) do not describe;
 - the instance binders: the Goose translations' `Assumptions` classes and models.
 
-No function contract is a premise: each is a per-function axiom in the function's own file, or a
+No function contract is an assumption: each is a per-function axiom in the function's own file, or a
 theorem.
 
 **The environment assumptions** (`etcdEnvAssumption`, `examples/lib/etcdstart/FsExts.lean`, on every step
@@ -121,9 +121,9 @@ an unrecovered panic, in every execution etcd's environment assumptions cover (`
 def etcd_robust.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    -- the deployment (checked by the programs, not a premise)
+    -- the deployment (checked by the programs, not an assumption)
     (d : Deployment)
-    -- bootstrap's log at Go's peers and contexts; the environment and workload premises not yet discharged
+    -- bootstrap's log at Go's peers and contexts; the environment and workload assumptions not yet discharged
     (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Henv : EtcdEnv d)
     -- the machines' start states: members, orchestrators, client machines

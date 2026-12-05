@@ -16,36 +16,36 @@ either machine is stuck or has an unrecovered panic** (`RobustWithAssumption`, j
 semantics, `etcdNetExtsReal`). The client panics if the `Get` after an acknowledged `Put` returns another value, so it
 never does.
 
-**The premises.** The deployment's addresses are any strings that Go strings can be (`Hlp`, `Hlc`: shorter than
+**The assumptions.** The deployment's addresses are any strings that Go strings can be (`Hlp`, `Hlc`: shorter than
 `2 ^ 63 - 1` bytes, for `AddrOk`'s loop): the programs check them (`AddrOk`, the net extension's `addrOk`;
-the member also that they differ) and return at once on a bad one, so their validity is not a premise. The
+the member also that they differ) and return at once on a bad one, so their validity is not an assumption. The
 network's and the machines' net states at start (no connection, no listener) are `Robust`'s own
-`extsInitGlobal`/`extsInitLocal`, so not premises either; each machine's files as on disk (`FsInit`, in
+`extsInitGlobal`/`extsInitLocal`, so not assumptions either; each machine's files as on disk (`FsInit`, in
 `MemberFiles` and `ClientFiles`), and
 the member machine's data directory and WAL area empty (`MemberFiles`). Carried over from the
 in-process `putget` (`Spec/.../examples/etcd/putget/Main.lean`) until discharged: `bootstrap`'s results
 (`BootFacts`, and since 2026-11-24 `BootGo1`: the member id, its peers' contexts, its directory and
-its log are Go's at the member's URLs), the server's workload and environment premises (`authRecordsFit`,
+its log are Go's at the member's URLs), the server's workload and environment assumptions (`authRecordsFit`,
 ...), Go's method sets of the gRPC service values and `errors.As`'s target. The run's `fips140` GODEBUG
 setting is unset or `off` (`Hfips`, at the machines' start: Go reads it once, at
 `crypto/internal/fips140`'s `init`, which raft's `crypto/rand` import reaches; another value panics there
 or turns on FIPS 140-3 mode, which the models do not describe; and with `only`, `crypto/sha1.Sum`, which
-computes the member id, panics). No named Iris premise: `bootstrap`'s contract (`Hprem`, `bootstrapContract` at every
+computes the member id, panics). No named Iris assumption: `bootstrap`'s contract (`Hprem`, `bootstrapContract` at every
 ghost-state instance, until 2026-11-24) is the interim axiom `bootstrap.wp_proofOne` (`bootstrap.spec`
 at a one-member initial cluster of one URL; retired when #34 proves `bootstrap`); `bootMarshal` and the
 raft wrapper's contracts are axioms since 2026-11-24, `NewRaftLoggerZap.wp_proof`,
 `contention.NewTimeoutDetector.wp_proof` (a theorem since contention-noax, 2026-12-04; and `bootMarshal`'s was `proto.MarshalBootConfChange.wp_proof`
 until 2026-12-03, a theorem since, `proto.wp_MarshalBootConfChange`, #37 S3d). (`context`'s two classes `Hctx`,
 `Hcec` until ctx-leaf-fix, 2026-11-25: theorems since, `notes/axiom-review/ctx-readerrs-vacuity.md`; no
-premise on the programs' metric names, `HNs`, since prom-registry, 2026-11-23: each machine's boot proof
+assumption on the programs' metric names, `HNs`, since prom-registry, 2026-11-23: each machine's boot proof
 allocates its registration rights itself.) `ETCD_VERIFY` (etcd's runtime checks, which panic outside
 the apply loop) is off, as in the single-process theorems, by an initial-state assumption (a plain condition on the
 machine's initial state, written in the statement: `HEnv`, the member's environment leaves the variable empty,
 `(extLocal Fs.fsExt σm.world).env go!"ETCD_VERIFY" = go!""`, env80 2026-12-02; and `Hbinlog`, gRPC's binary logging off on both
 machines; until then `EtcdVerifyOff`, the run's one opaque value,
 `Proof/go_etcd_io/etcd/client/pkg/v3/verify/Env.lean`; the owner's decision, 2026-11-25, which replaced
-the per-machine axiomatized `verifyEnvOff` and its token premise `HEnvTok : ⊢ envVerifyOff`). No proxy
-premise: the client dials with `grpc.WithNoProxy()` (`etcdstart.NewClients`, since 2026-11-24), so it
+the per-machine axiomatized `verifyEnvOff` and its token assumption `HEnvTok : ⊢ envVerifyOff`). No proxy
+assumption: the client dials with `grpc.WithNoProxy()` (`etcdstart.NewClients`, since 2026-11-24), so it
 ignores `HTTPS_PROXY`, and no other verified step reads the proxy variables before phase 7 S5's HTTP
 client (`notes/putget-dist-plan.md`, sections 11 and 12).
 
@@ -102,7 +102,7 @@ execution they cover, no thread of either machine is stuck or has an unrecovered
 def putget_safe.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Assumptions]
-    -- `os`'s struct field steps (the single-process theorems' premise; `etcdstart`'s linked results take
+    -- `os`'s struct field steps (the single-process theorems' assumption; `etcdstart`'s linked results take
     -- them since `NewStorage`'s contract is proved over the real WAL, wal-nostorageok)
     -- the deployment's addresses (the member's peer and client addresses)
     (peer client : GoString)
@@ -113,7 +113,7 @@ def putget_safe.spec : Prop :=
     (Hdbo : storage.diskOk)
     -- (2026-11-24) `bootstrap`'s results for the member are Go's (its id, its peers' contexts, its log,
     -- at the member's URLs), and the run's `fips140` GODEBUG setting unset or off: the interim bootstrap
-    -- axiom's pure premises (until then the named Iris premise `Hprem`, `bootstrap`'s contract)
+    -- axiom's pure assumptions (until then the named Iris assumption `Hprem`, `bootstrap`'s contract)
     (Hbg : etcdstart.BootGo1 name peer client id ctxs boot)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
       crypto.fips140.godebugFips140 = go!"off")

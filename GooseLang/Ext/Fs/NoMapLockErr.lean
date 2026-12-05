@@ -1,6 +1,6 @@
 /-
 The premise **no error of `flock`, `mmap`, `munmap` on chosen files** (`NoMapLockErr S`,
-`Premises.lean`; pending the user's review) keeps a step from every state the semantics has one
+`Assumptions.lean`; pending the user's review) keeps a step from every state the semantics has one
 from (`noMapLockErr_keeps : StepKeeps (NoMapLockErr S)`), so the specs hold over
 `fsSemWithS (NoMapLockErr S) Q` and over its conjunction with `NoIoErr` (`stepKeeps_and`).
 Untrusted.
@@ -265,15 +265,15 @@ theorem noMapLockErr_keeps (S : IoSet) : StepKeeps (NoMapLockErr S) := by
   · exact hcov.elim
 
 /-- Two premises on steps, together. -/
-def StepPrem.and (P Q : StepPrem) : StepPrem := fun o v st e' st' => P o v st e' st' ∧ Q o v st e' st'
+def StepAssumption.and (P Q : StepAssumption) : StepAssumption := fun o v st e' st' => P o v st e' st' ∧ Q o v st e' st'
 
 /-- **Two premises that keep steps keep them together** when they constrain different operations:
 every step of one's operations satisfies the other (`hPQ`, `hQP`, as `NoIoErr` and `NoMapLockErr`,
 which name disjoint operations: `noIoErr_noMapLockErr_keeps`). -/
-theorem stepKeeps_and (P Q : StepPrem) (hP : StepKeeps P) (hQ : StepKeeps Q)
+theorem stepKeeps_and (P Q : StepAssumption) (hP : StepKeeps P) (hQ : StepKeeps Q)
     (hdisj : ∀ [GooseExts] [GoGlobalContext] (o : String) (v : val) (st : OsState),
       (∀ e' st', P o v st e' st') ∨ (∀ e' st', Q o v st e' st')) :
-    StepKeeps (StepPrem.and P Q) := by
+    StepKeeps (StepAssumption.and P Q) := by
   intro _ _ o v h st e' h' st' huniq hs
   rcases hdisj o v st with hp | hq
   · obtain ⟨e'', h'', st'', hs'', hq⟩ := hQ o v h st e' h' st' huniq hs
@@ -287,7 +287,7 @@ a free fd and the rest only `NoIoErr`. An `open` with no free fd (both may name 
 errno 0 if the semantics has one (both hold of it), and otherwise its `EINTR` (`NoIoErr` then says
 nothing). -/
 theorem noIoErr_noMapLockErr_keeps (S T : IoSet) :
-    StepKeeps (StepPrem.and (NoIoErr S) (NoMapLockErr T)) := by
+    StepKeeps (StepAssumption.and (NoIoErr S) (NoMapLockErr T)) := by
   intro _ _ o v h st e' h' st' huniq hs
   by_cases hO : o = "Open" ∧ ∀ fd, ¬ FdFree st fd
   · obtain ⟨rfl, hnf⟩ := hO
@@ -329,11 +329,11 @@ theorem noIoErr_noMapLockErr_keeps (S T : IoSet) :
     exact ⟨e'', h'', st'', hs'', hp, hq _ _⟩
 
 /-- A semantics whose steps satisfy two premises together satisfies each. -/
-theorem fsStepSat_and_left (P Q : StepPrem) [S : ExtSemantics fsExt] [h : FsStepSat (StepPrem.and P Q)] :
+theorem fsStepSat_and_left (P Q : StepAssumption) [S : ExtSemantics fsExt] [h : FsStepSat (StepAssumption.and P Q)] :
     FsStepSat P :=
   ⟨fun o v h0 st g e' h' st' g' hs => (h.sat o v h0 st g e' h' st' g' hs).1⟩
 
-theorem fsStepSat_and_right (P Q : StepPrem) [S : ExtSemantics fsExt] [h : FsStepSat (StepPrem.and P Q)] :
+theorem fsStepSat_and_right (P Q : StepAssumption) [S : ExtSemantics fsExt] [h : FsStepSat (StepAssumption.and P Q)] :
     FsStepSat Q :=
   ⟨fun o v h0 st g e' h' st' g' hs => (h.sat o v h0 st g e' h' st' g' hs).2⟩
 

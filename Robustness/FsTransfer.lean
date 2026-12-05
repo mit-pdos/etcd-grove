@@ -33,7 +33,7 @@ variable [GoGlobalContext]
 
 /-- A real extension step that satisfies `SQ` when it is the file extension's is one of
 `fsExtsSemanticsWithS SQ Q`. -/
-theorem fsExts_extStep_env (SQ : StepPrem) (Q : OsState → OsState → Prop) [ElemExt fsExt]
+theorem fsExts_extStep_env (SQ : StepAssumption) (Q : OsState → OsState → Prop) [ElemExt fsExt]
     {ext op : String} {v : val} {σ : state} {g : GlobalState} {e' : Expr} {σ' : state}
     {g' : GlobalState} (h : @extStep _ fsExtsSemantics _ ext op v (σ, g) e' (σ', g'))
     (ha : ext = fsExt.name → SQ op v (extLocal fsExt σ.world) e' (extLocal fsExt σ'.world)) :
@@ -56,7 +56,7 @@ theorem fsExts_extStep_env (SQ : StepPrem) (Q : OsState → OsState → Prop) [E
     | there m => cases m
 
 /-- An extension step of `fsExtsSemanticsWithS SQ Q` is a real one. -/
-theorem fsExts_extStep_sub (SQ : StepPrem) (Q : OsState → OsState → Prop) {ext op : String}
+theorem fsExts_extStep_sub (SQ : StepAssumption) (Q : OsState → OsState → Prop) {ext op : String}
     {v : val} {σg : CfgState} {e' : Expr} {σg' : CfgState}
     (h : @extStep _ (fsExtsSemanticsWithS SQ Q) _ ext op v σg e' σg') :
     @extStep _ fsExtsSemantics _ ext op v σg e' σg' := by
@@ -75,7 +75,7 @@ theorem fsExts_extStep_sub (SQ : StepPrem) (Q : OsState → OsState → Prop) {e
     | there m => cases m
 
 /-- A real crash that satisfies `Q` is one of `fsExtsSemanticsWithS SQ Q`. -/
-theorem fsExts_crash_env (SQ : StepPrem) (Q : OsState → OsState → Prop) [ElemExt fsExt]
+theorem fsExts_crash_env (SQ : StepAssumption) (Q : OsState → OsState → Prop) [ElemExt fsExt]
     {σ σ' : state} (h : @Crash _ fsExtsSemantics σ σ')
     (hq : Q (extLocal fsExt σ.world) (extLocal fsExt σ'.world)) :
     @Crash _ (fsExtsSemanticsWithS SQ Q) σ σ' := by
@@ -85,7 +85,7 @@ theorem fsExts_crash_env (SQ : StepPrem) (Q : OsState → OsState → Prop) [Ele
 
 /-- **A statement over Linux files under `FsEnvAssumption SQ Q`, from a proof over
 `fsExtsSemanticsWithS SQ Q`** (see the file header). -/
-theorem fsExts_robust (SQ : StepPrem) (Q : OsState → OsState → Prop) [lctx : GoLocalContext]
+theorem fsExts_robust (SQ : StepAssumption) (Q : OsState → OsState → Prop) [lctx : GoLocalContext]
     [hfs : ElemExt fsExt] {crashing stable : List (Expr × state)} {g : GlobalState}
     {threads bound : Nat}
     (h : @Robust _ (fsExtsSemanticsWithS SQ Q) _ lctx crashing stable g threads bound) :
@@ -98,14 +98,14 @@ theorem fsExts_robust (SQ : StepPrem) (Q : OsState → OsState → Prop) [lctx :
     (fun _ _ _ _ _ _ hx => fsExts_extStep_sub SQ Q hx) (fun h => h) (fun _ h => h) h
 
 /-- **`fsExts_robust` under a narrower assumption**: a statement under `FsEnvAssumption SQ Q` gives it
-under `FsEnvAssumption (StepPrem.and SQ SQ') Q`, which covers fewer executions (the WAL tester's
+under `FsEnvAssumption (StepAssumption.and SQ SQ') Q`, which covers fewer executions (the WAL tester's
 `NoFileMax`, #50 7436803699). -/
-theorem fsExts_robust_and (SQ SQ' : StepPrem) (Q : OsState → OsState → Prop) [lctx : GoLocalContext]
+theorem fsExts_robust_and (SQ SQ' : StepAssumption) (Q : OsState → OsState → Prop) [lctx : GoLocalContext]
     [hfs : ElemExt fsExt] {crashing stable : List (Expr × state)} {g : GlobalState}
     {threads bound : Nat}
     (h : @Robust _ (fsExtsSemanticsWithS SQ Q) _ lctx crashing stable g threads bound) :
     @RobustWithAssumption _ fsExtsSemantics _ lctx
-      (@FsEnvAssumption _ fsExtsSemantics _ hfs (StepPrem.and SQ SQ') Q)
+      (@FsEnvAssumption _ fsExtsSemantics _ hfs (StepAssumption.and SQ SQ') Q)
       crashing stable g threads bound := by
   letI := fsExtsSemantics
   exact RobustWithAssumption.mono

@@ -3,7 +3,7 @@ Lean-first (no Rocq counterpart).
 
 # A restricted file semantics with a proof-only stall (#50, 7436803699)
 
-An environment assumption may leave a call no step at all: `NoFileMax` (`GooseLang/Ext/Fs/Premises.lean`)
+An environment assumption may leave a call no step at all: `NoFileMax` (`GooseLang/Ext/Fs/Assumptions.lean`)
 excludes every outcome of the second step of a `pwrite` that starts at or past `maxBytes`, and of a
 resize past it (the semantics has only `EFBIG` there). The semantics restricted by such an assumption
 (`fsSemWithS SQ Q`: step `FsStep ∧ SQ`) then has a thread stuck where the real one is not, which no
@@ -46,7 +46,7 @@ def StallOp (o : String) : Prop := o = "PWriteFinish" ∨ o = "FtruncateFinish" 
 /-- **The proof-only stall**: the call `o` on `v` (one of `StallOp`'s), from a state where the real
 semantics has a step (`FsStep`) and none satisfies `SQ`, steps to itself, the heap and the state
 unchanged. -/
-def FsStallStep [GooseExts] [GoGlobalContext] (SQ : StepPrem) (o : String) (v : val)
+def FsStallStep [GooseExts] [GoGlobalContext] (SQ : StepAssumption) (o : String) (v : val)
     (h : GMap Loc (NonAtomic val)) (st : OsState) (e' : Expr) (h' : GMap Loc (NonAtomic val))
     (st' : OsState) : Prop :=
   StallOp o ∧ (∃ e0 h0 st0, FsStep o v h st () e0 h0 st0 ()) ∧
@@ -55,7 +55,7 @@ def FsStallStep [GooseExts] [GoGlobalContext] (SQ : StepPrem) (o : String) (v : 
 
 /-- **The semantics restricted by `SQ` and `Q`, with the proof-only stall**: `fsSemWithS SQ Q`'s steps
 (`FsStep ∧ SQ`) and `FsStallStep SQ`; its crashes and initial states are `fsSemWithS`'s. -/
-@[instance_reducible] def fsSemStall (SQ : StepPrem) (Q : OsState → OsState → Prop) :
+@[instance_reducible] def fsSemStall (SQ : StepAssumption) (Q : OsState → OsState → Prop) :
     ExtSemantics fsExt where
   step _ o v h st _ e' h' st' _ :=
     (FsStep o v h st () e' h' st' () ∧ SQ o v st e' st') ∨ FsStallStep SQ o v h st e' h' st'
@@ -64,7 +64,7 @@ def FsStallStep [GooseExts] [GoGlobalContext] (SQ : StepPrem) (o : String) (v : 
 
 /-- A step of `fsSemStall` is one of the real semantics, or the real semantics has a step from the
 same state. -/
-theorem fsSemStall_step_ex [GooseExts] [GoGlobalContext] (SQ : StepPrem) (Q : OsState → OsState → Prop)
+theorem fsSemStall_step_ex [GooseExts] [GoGlobalContext] (SQ : StepAssumption) (Q : OsState → OsState → Prop)
     {o : String} {v : val} {h : GMap Loc (NonAtomic val)} {st : OsState} {e' : Expr}
     {h' : GMap Loc (NonAtomic val)} {st' : OsState}
     (hs : (FsStep o v h st () e' h' st' () ∧ SQ o v st e' st') ∨ FsStallStep SQ o v h st e' h' st') :
@@ -75,7 +75,7 @@ theorem fsSemStall_step_ex [GooseExts] [GoGlobalContext] (SQ : StepPrem) (Q : Os
 
 /-- The semantics of a program with Linux files, the file extension's restricted by `SQ` and `Q`, with
 the proof-only stall. -/
-@[reducible] def fsExtsSemanticsStall (SQ : StepPrem) (Q : OsState → OsState → Prop) :
+@[reducible] def fsExtsSemanticsStall (SQ : StepAssumption) (Q : OsState → OsState → Prop) :
     @GooseSemantics fsExts := @GooseSemantics.mk fsExts (fsSemStall SQ Q, reflect_semantics, ⟨⟩)
 
 section fs
@@ -84,7 +84,7 @@ variable [GoGlobalContext]
 
 /-- A real extension step that satisfies `SQ` when it is the file extension's is one of
 `fsExtsSemanticsStall SQ Q` (never its stall). -/
-theorem fsExtsStall_extStep_env (SQ : StepPrem) (Q : OsState → OsState → Prop) [ElemExt fsExt]
+theorem fsExtsStall_extStep_env (SQ : StepAssumption) (Q : OsState → OsState → Prop) [ElemExt fsExt]
     {ext op : String} {v : val} {σ : state} {g : GlobalState} {e' : Expr} {σ' : state}
     {g' : GlobalState} (h : @extStep _ fsExtsSemantics _ ext op v (σ, g) e' (σ', g'))
     (ha : ext = fsExt.name → SQ op v (extLocal fsExt σ.world) e' (extLocal fsExt σ'.world)) :
@@ -107,7 +107,7 @@ theorem fsExtsStall_extStep_env (SQ : StepPrem) (Q : OsState → OsState → Pro
     | there m => cases m
 
 /-- An extension step of `fsExtsSemanticsStall SQ Q` from a state gives a real one from it. -/
-theorem fsExtsStall_extStep_ex (SQ : StepPrem) (Q : OsState → OsState → Prop) {ext op : String}
+theorem fsExtsStall_extStep_ex (SQ : StepAssumption) (Q : OsState → OsState → Prop) {ext op : String}
     {v : val} {σg : CfgState} {e' : Expr} {σg' : CfgState}
     (h : @extStep _ (fsExtsSemanticsStall SQ Q) _ ext op v σg e' σg') :
     ∃ e'' σg'', @extStep _ fsExtsSemantics _ ext op v σg e'' σg'' := by
@@ -129,7 +129,7 @@ theorem fsExtsStall_extStep_ex (SQ : StepPrem) (Q : OsState → OsState → Prop
     | there m => cases m
 
 /-- A real crash that satisfies `Q` is one of `fsExtsSemanticsStall SQ Q`. -/
-theorem fsExtsStall_crash_env (SQ : StepPrem) (Q : OsState → OsState → Prop) [ElemExt fsExt]
+theorem fsExtsStall_crash_env (SQ : StepAssumption) (Q : OsState → OsState → Prop) [ElemExt fsExt]
     {σ σ' : state} (h : @Crash _ fsExtsSemantics σ σ')
     (hq : Q (extLocal fsExt σ.world) (extLocal fsExt σ'.world)) :
     @Crash _ (fsExtsSemanticsStall SQ Q) σ σ' := by
@@ -140,7 +140,7 @@ theorem fsExtsStall_crash_env (SQ : StepPrem) (Q : OsState → OsState → Prop)
 /-- **A statement over Linux files under `FsEnvAssumption SQ Q`, from a proof over
 `fsExtsSemanticsStall SQ Q`** (see the file header): a covered step is one of its real steps, never its
 stall, and where it stalls the real semantics has a step. -/
-theorem fsExts_robust_stall (SQ : StepPrem) (Q : OsState → OsState → Prop) [lctx : GoLocalContext]
+theorem fsExts_robust_stall (SQ : StepAssumption) (Q : OsState → OsState → Prop) [lctx : GoLocalContext]
     [hfs : ElemExt fsExt] {crashing stable : List (Expr × state)} {g : GlobalState}
     {threads bound : Nat}
     (h : @Robust _ (fsExtsSemanticsStall SQ Q) _ lctx crashing stable g threads bound) :

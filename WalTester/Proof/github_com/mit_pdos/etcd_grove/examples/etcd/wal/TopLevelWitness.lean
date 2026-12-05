@@ -2,7 +2,7 @@
 
 # The WAL tester: its top-level statement's premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): `etcd_wal_safe`'s premises hold together with
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): `etcd_wal_safe`'s premises hold together with
 `Robust`'s antecedents (under the tester's semantics, whose `initLocal` is Perennial's default). The
 machine's file system has two roots, the area `/w` (inode 0) and the oracle directory `/o` (inode 1),
 both empty, and nothing else (`fsRoots`, `Robustness/FsStart.lean`): so the first boot's facts
@@ -46,7 +46,7 @@ def tEnv0 : TEnv := ⟨go!"/w", go!"/o", (fsRoots tRoots).fs.roots, 0, 1⟩
 
 theorem etcd_wal_safe.premisesSat
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
-    premise_sat% etcd_wal_safe.spec := by
+    assumption_sat% etcd_wal_safe.spec := by
   intros
   exact ⟨freshState (fsRoots tRoots, ((), ())), ⟨((), ((), ())), ∅⟩, tEnv0,
     tRoots_init, rfl, by decide, by decide, by decide,

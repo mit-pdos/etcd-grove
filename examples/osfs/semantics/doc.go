@@ -2,7 +2,7 @@
 // file extension's trusted semantics (GooseLang/Ext/Fs/{Impl,Tree,Paths}.lean,
 // with the trusted models TrustedCode/{os,syscall}.lean and
 // TrustedCode/golang_org/x/sys/unix.lean) and of the client premises a theorem
-// may state beyond it (GooseLang/Ext/Fs/Premises.lean).
+// may state beyond it (GooseLang/Ext/Fs/Assumptions.lean).
 //
 // Each file is one decision: its doc comment says what the model does, the
 // Lean names that encode it, the outcome it allows or excludes, and why
@@ -109,7 +109,7 @@
 //	locks_blocking.go             blocking requests wait (a step     LockStep (nb, self), ErrnoZero "OfdLock",
 //	                              to itself, 2026-11-20) or fail     MapLockOk "Flock"
 //	locks_spurious_eagain.go      EAGAIN with no conflict in the     LockStep (failure arm), Close's comment;
-//	                              model, non-blocking (2026-11-19)   Premises.lean: IoCovers (blocking OFD only),
+//	                              model, non-blocking (2026-11-19)   Assumptions.lean: IoCovers (blocking OFD only),
 //	                                                                 MapLockOk "Flock" (2026-11-20)
 //	locks_close_crash.go          released at close and at a crash   Close, MachineCrash, FsInit
 //	locks_mmap_close.go           a mapping keeps them past close    MapDesc, ProcState.mapDesc, Close,

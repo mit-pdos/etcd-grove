@@ -2,7 +2,7 @@
 
 # `raft/tracecheck`: its top-level statement's premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): `raft_tracecheck_robust`
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): `raft_tracecheck_robust`
 (`RaftTla/Spec/github_com/mit_pdos/etcd_grove/examples/raft/tracecheck/TopLevelRobustness.lean`) has
 premises that hold together with `Robust`'s antecedents (one fresh machine, its extension `idIssueExt`
 in any state). It has no premise of its own (2026-11-28: the Iris premise `Hprem`, `proto.Marshal`'s
@@ -17,7 +17,7 @@ is the witnesses' hypothesis `hfips`: the premises hold together when the settin
 module
 
 public import RaftTla.Spec.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.TopLevelRobustness
-public import Robustness.PremiseSat
+public import Robustness.AssumptionSat
 
 @[expose] public section
 
@@ -33,7 +33,7 @@ open Robustness
 
 theorem raft_tracecheck_robust.premisesSat
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
-    premise_sat% raft_tracecheck_robust.spec := by
+    assumption_sat% raft_tracecheck_robust.spec := by
   intros
   exact ⟨freshState ((∅ : IdIssueState), ((), ())), ⟨((), ((), ())), ∅⟩,
     hfips, (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩

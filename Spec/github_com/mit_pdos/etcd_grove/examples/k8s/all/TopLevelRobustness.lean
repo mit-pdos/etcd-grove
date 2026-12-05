@@ -12,23 +12,23 @@ history against the driver's model of the store, and the driver panics if it is 
 Kubernetes' compactor run by five API servers and a writer on `k₂` more members under a schedule of
 `n₂` steps (each API server panics if its compactor's revision decreases or runs ahead of the cluster):
 so no such check fails, for every value of the program's arguments (`MainChecked`, `TopLevelDefs.lean`'s
-`k8sProgram`; the pure-premises plan's P5, 2026-11-24): it runs both when the member counts and the
+`k8sProgram`; the pure-assumptions plan's P5, 2026-11-24): it runs both when the member counts and the
 workload are in the ranges the proof covers (`ParamsOk`: `1 ≤ k₁ ≤ 1000`, `1 ≤ k₂ ≤ 600`, clients and
 watchers nonnegative and fewer than `2^31` together, `clients·ops + watchers·wops < 2^60`), under fault
 schedules it draws itself (`cluster3.RandomSchedule`), and otherwise returns at once. Until then those
-ranges and the two schedules (lists given to the program) were premises; the Go test
+ranges and the two schedules (lists given to the program) were assumptions; the Go test
 `TestMainCheckedRun` (`examples/k8s/all/checked_test.go`) shows the check passes and both drivers run
 at `k₁ = 3`, `k₂ = 3` with drawn schedules, and `TestParamsOk` that `ParamsOk` agrees with the former
-premises on 200 000 boundary draws. It
+assumptions on 200 000 boundary draws. It
 replaces the two drivers' five separate theorems (retired 2026-11-20); the compactor's cluster has `k₂`
 members since 2026-11-20 (`notes/k8s-compactor-n-plan.md`, approved by the user), three before. This file only states it (to audit); the proof
 is in `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/TopLevelRobustness.lean`.
 
-**The premises** are the union of the two drivers' theorems' (`k8s_etcd3_partition_safe`'s and
+**The assumptions** are the union of the two drivers' theorems' (`k8s_etcd3_partition_safe`'s and
 `k8s_compactor_partition_safe`'s, now retired): each cluster's member ids and bootstrap log
-(`BootFacts`), the server's four opaque workload and environment premises once, the program's addresses and data directories (both
-clusters', concatenated), each cluster's named premises (`Hprem₁`, `Hprem₂`, at one
-step bound), the file system's initial state and the members' WAL areas; two initial-state assumptions, plain conditions on the machine's initial state written in the statement (`HEnv`: `ETCD_VERIFY` unset or empty; `Hbinlog`: `GRPC_BINARY_LOG_FILTER` unset or empty, gRPC's binary logging off); and one new premise, `Hlow`:
+(`BootFacts`), the server's four opaque workload and environment assumptions once, the program's addresses and data directories (both
+clusters', concatenated), each cluster's named assumptions (`Hprem₁`, `Hprem₂`, at one
+step bound), the file system's initial state and the members' WAL areas; two initial-state assumptions, plain conditions on the machine's initial state written in the statement (`HEnv`: `ETCD_VERIFY` unset or empty; `Hbinlog`: `GRPC_BINARY_LOG_FILTER` unset or empty, gRPC's binary logging off); and one new assumption, `Hlow`:
 the 16 low bits of the ids of the process's every member (both clusters') are distinct, the precondition of the trusted model of etcd's request-id generator
 (`TrustedCode/go_etcd_io/etcd/pkg/v3/idutil.lean`: no two generators of the process issue one id),
 checked for every `k₁ ≤ 1000` and `k₂ ≤ 600` by `examples/k8s/all`'s `TestMemberIDs` (the bound on
@@ -36,7 +36,7 @@ checked for every `k₁ ≤ 1000` and `k₂ ≤ 600` by `examples/k8s/all`'s `Te
 The proof does not use it: it
 states the condition under which that trusted model is faithful (each cluster's own `BootFacts` states
 it for that cluster, `BootCore.lowNodup`). The counts are the program's `uint64` arguments, any
-value: the premises indexed by them (`Hlen`, `Hbf`, `Hprem₁`, `Hprem₂`, `Hlow`) are stated at `uint.nat kᵢ`,
+value: the assumptions indexed by them (`Hlen`, `Hbf`, `Hprem₁`, `Hprem₂`, `Hlow`) are stated at `uint.nat kᵢ`,
 and the addresses and data directories (`HAs`, `HDs`, `HWal`) are `k8sProgAddrs`/`k8sProgDirs`
 (`TopLevelDefs.lean`): the clusters' at counts in range, none outside, where `MainChecked` starts no
 member (as leaseexpiryN's `cluster k`, P6).
@@ -44,7 +44,7 @@ member (as leaseexpiryN's `cluster k`, P6).
 (2026-11-23, etcd-grove#28, `notes/single-process-restore.md`: retired at the net swap, tag
 `single-process-final`, and restored over the net extension, `etcdNetExts`, under the `_single_process`
 name; against the tag the statement gains the instance argument `` (dropped since, 2026-11-24, Go-model overlays S6), and its
-semantics the net extension; the network's initial state is `Robust`'s own premise.)
+semantics the net extension; the network's initial state is `Robust`'s own assumption.)
 
 **The environment assumptions** (`etcdEnvAssumption`, `Proof/.../examples/lib/etcdstart/FsExts.lean`, on
 every step of the execution; the statement is over each extension's own semantics, `etcdNetExtsReal`, and
@@ -62,7 +62,7 @@ different facts, and the proof uses the former, as before 2026-12-04. So this st
 restricted semantics (`Fs.fsSemWithS etcdSQ etcdCQ`) in the definitions it is written in, through these
 two hypotheses only.
 
-**The `fips140` setting** (a premise on the machines' initial state, the plain line before the
+**The `fips140` setting** (an assumption on the machines' initial state, the plain line before the
 conclusion): every process is launched with `GODEBUG`'s `fips140` setting unset or `off`
 (`crypto.fips140.godebugFips140`, Perennial's opaque text of the setting). The model has one
 `godebugFips140` for all machines, which is the same condition on each of them. Go reads the setting
@@ -112,7 +112,7 @@ variable [go_gctx : GoGlobalContext]
 
 /-- **`k8s_safe_single_process` as a robustness statement** (`Robustness.Robust`, `Robustness/Statement.lean`; see
 the file header): the program alone on one machine that never crashes, a fresh Go process (`Robust`'s
-premise), under `k8s_safe_single_process`'s other hypotheses (its boot premises `Hprem₁`/`Hprem₂` at every `n` with
+assumption), under `k8s_safe_single_process`'s other hypotheses (its boot assumptions `Hprem₁`/`Hprem₂` at every `n` with
 `n + 1 ≤ 2 ^ 48`, as `etcd_robust`'s): in every execution of fewer than `2 ^ 48` steps along
 which fewer than `2 ^ 28` threads are live and every step satisfies etcd's environment assumptions
 (`etcdEnvAssumption`), no thread is stuck and none has an unrecovered panic. -/

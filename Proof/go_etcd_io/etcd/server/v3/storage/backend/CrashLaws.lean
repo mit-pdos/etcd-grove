@@ -14,7 +14,7 @@ loss, the inode holds `Dl` or `Dn`, every byte durable and its crash bookkeeping
 not yet taken, settled again at the new generation).
 
 **The one remaining premise**: `BoltCrashDb` (C★, 2026-11-29; `dbCrash`'s `hQ`, the first conjunct of the run's crash
-premise `etcdCQ`; `Spec/go_etcd_io/bbolt/CrashPremise.lean`: for the files the crash's tree names `db`, a torn meta page
+premise `etcdCQ`; `Spec/go_etcd_io/bbolt/CrashAssumption.lean`: for the files the crash's tree names `db`, a torn meta page
 that validates is one change's, FNV-64a collision aside; `dbCrash`'s file is named `db`, `hN`), never vacuous at a
 crash (`boltCrashDb_exists`). `dbOpts` comes from the axiom `storage.OpenBackend` (`DbOpts.lean`). A record
 exists only for a database past `Open` (`issues/bbolt-init-not-crash-safe.md`).
@@ -27,7 +27,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DbOpts
 public import Spec.go_etcd_io.bbolt.ApiCrash
-public import Spec.go_etcd_io.bbolt.CrashPremise
+public import Spec.go_etcd_io.bbolt.CrashAssumption
 public import GooseLang.Ext.Fs.CrashTok
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.FileDur
 public import GooseLang.Ext.Fs.Tests
@@ -43,7 +43,7 @@ namespace backend
 open Iris Iris.BI Iris.ProofMode
 
 /-- (C-I1) **The crash premise** (`dbCrash`'s `hQ`): bbolt's `BoltCrashWhole`
-(`Spec/go_etcd_io/bbolt/CrashPremise.lean`, which states it and its evidence; one definition). The
+(`Spec/go_etcd_io/bbolt/CrashAssumption.lean`, which states it and its evidence; one definition). The
 checksum bytes are as of a change no later than the fields' (review `notes/axiom-review/c-i1-monotone.md`). -/
 abbrev BoltCrashWhole (I : Fs.Ino → Prop) (st st' : Fs.OsState) : Prop :=
   bbolt.BoltCrashWhole I st st'

@@ -16,7 +16,7 @@ import (
 // byte-wise mix (data_crash_candidates.go); this premise removes the mixes
 // within a sector, for the covered files only.
 //
-// Lean: Premises.lean: SectorWhole (covers), valAt, fsSemWithS (the premise as
+// Lean: Assumptions.lean: SectorWhole (covers), valAt, fsSemWithS (the premise as
 // a crash filter); Tests.lean: sectorWhole_durable (a crash satisfying it
 // always exists).
 //

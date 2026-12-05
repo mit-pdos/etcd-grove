@@ -3,8 +3,8 @@
 # `etcd/dist/kvremote`: M1, `etcd_kv_safe_nocrash`, stated
 
 **`etcd_kv_safe_nocrash.spec` is `etcd_robust_nocrash.spec` (`etcd_safe_nocrash`,
-`Spec/.../etcd/dist/TopLevelRobustness.lean`) with one more premise, the scope `Hscope : KvOnly d ∧
-d.cfg.auth = false`.** Its binders, premises and conclusion are the full statement's, in the same
+`Spec/.../etcd/dist/TopLevelRobustness.lean`) with one more assumption, the scope `Hscope : KvOnly d ∧
+d.cfg.auth = false`.** Its binders, assumptions and conclusion are the full statement's, in the same
 order, written with the same definitions (`TopLevelDefs.lean`: `BootFacts`, `EtcdEnv`, `ServerStart`,
 `ClientStart`, `machines`, `etcdThreads`, `etcdSteps`). `etcd_kv_safe_nocrash_of_full`
 (`Proof/.../dist/kvremote/TopLevelRobustness.lean`) proves that the full statement implies this one, so
@@ -28,8 +28,8 @@ never fails.
 - `d.cfg.auth = false`: the members run with auth off (`deployment.ServerCfg.Auth`). The kv calls rest
   on etcd's table's KV entries (`etcdSvc`) and `Serve_dist`, which are for members with auth off.
 
-No other premise is added (the launch condition `Hmux`, `GODEBUG`'s `httpmuxgo121` not `1`, is the full
-statement's, #85 S4, as its other initial-state assumptions). The deployment is still checked by the programs, not by a premise: a
+No other assumption is added (the launch condition `Hmux`, `GODEBUG`'s `httpmuxgo121` not `1`, is the full
+statement's, #85 S4, as its other initial-state assumptions). The deployment is still checked by the programs, not by an assumption: a
 malformed deployment of the scope is covered too, with every machine returning after its check.
 -/
 module
@@ -56,7 +56,7 @@ def etcd_kv_safe_nocrash.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     (d : Deployment)
-    -- M1's scope (the only premise beyond `etcd_robust_nocrash.spec`'s)
+    -- M1's scope (the only assumption beyond `etcd_robust_nocrash.spec`'s)
     (Hscope : KvOnly d ∧ d.cfg.auth = false)
     (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Henv : EtcdEnv d)

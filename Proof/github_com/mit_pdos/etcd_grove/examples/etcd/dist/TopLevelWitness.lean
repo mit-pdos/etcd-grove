@@ -2,7 +2,7 @@
 
 # `etcd/dist`: the distributed theorems' premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): the premises of `etcd_robust.spec` and
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): the premises of `etcd_robust.spec` and
 `etcd_robust_nocrash.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelRobustness.lean`)
 hold together with `Robust`'s antecedents, at the deployment `witnessDeployment` (the witness member
 `putgetd` alone, one KV workload with two client machines), from the per-premise lemmas of
@@ -42,7 +42,7 @@ attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp et
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
 
 theorem etcd_robust_nocrash.premisesSat :
-    premise_sat% etcd_robust_nocrash.spec without [Henv, Hfips, Hmux] := by
+    assumption_sat% etcd_robust_nocrash.spec without [Henv, Hfips, Hmux] := by
   intros
   exact ⟨witnessDeployment, _, witnessDeployment_boot, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,
@@ -51,7 +51,7 @@ theorem etcd_robust_nocrash.premisesSat :
     robustStart_nocrash _ witnessDeployment_names⟩
 
 theorem etcd_robust.premisesSat :
-    premise_sat% etcd_robust.spec without [Henv, Hfips, Hmux] := by
+    assumption_sat% etcd_robust.spec without [Henv, Hfips, Hmux] := by
   intros
   exact ⟨witnessDeployment, _, witnessDeployment_boot, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,

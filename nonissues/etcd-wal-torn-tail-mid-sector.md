@@ -67,7 +67,7 @@ buffer at the file offset's in-page offset).
 
 **In the proofs:** the file extension's general crash rule allows this image (each byte of a file
 any of its crash candidates, `GooseLang/Ext/Fs/Impl.lean`). A theorem about etcd's WAL may assume
-it away only by stating `SectorWhole` (`GooseLang/Ext/Fs/Premises.lean`: each 512-byte sector of
+it away only by stating `SectorWhole` (`GooseLang/Ext/Fs/Assumptions.lean`: each 512-byte sector of
 the WAL's files comes back as one state of it), which this finding shows is not guaranteed by
 Linux; it is recorded as a known limitation (`notes/STATUS.md`, "Known limitations";
 `examples/osfs/semantics/premise_sector_whole.go`).

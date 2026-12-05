@@ -9,7 +9,7 @@ Proved in `Proof/.../wal/encoder__encodeTailNoErr.lean`. Lean-first.
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.encoder__encodeTail
-public import GooseLang.Ext.Fs.Premises
+public import GooseLang.Ext.Fs.Assumptions
 public import GooseLang.Ext.Fs.FilteredSem
 
 @[expose] public section

@@ -40,14 +40,14 @@ store's changes, the auth store's fuel). The k8s side's own caps (`2 ^ 30` threa
 store's revisions below `2 ^ 61`) are above them; the workload's operation count
 (`Clients·Ops + Watchers·WOps < 2 ^ 48`) is checked in Go.
 
-**The deployment is not a premise.** Every k8s machine's program receives the whole deployment as a Go
+**The deployment is not an assumption.** Every k8s machine's program receives the whole deployment as a Go
 value and checks it first (Go's `dist.WellFormed`: the cluster etcd-dist's well-formed deployment with no
 auth, no etcd compactor and no etcd workload; the workloads' kinds and bounds; every client machine
 address valid, distinct and apart from the members'), the members the cluster (`deployment.WellFormed`),
 returning at once if it fails; `TestWellFormed` and `TestDist` show the check passes on random
 deployments, refuses malformed ones, and the real path runs.
 
-**The premises**, classified (all etcd-dist's, at the deployment's cluster):
+**The assumptions**, classified (all etcd-dist's, at the deployment's cluster):
 - *start states*: `ServerStart` (a member's files as on disk, its data directory and WAL area empty) and
   `ClientStart` (`FsInit`) for the orchestrators and the client machines. The rest of the start (fresh
   processes, no listener, no connection) is `Robust`'s own;
@@ -70,7 +70,7 @@ deployments, refuses malformed ones, and the real path runs.
   (`examples/etcd/dist/server`'s and `examples/k8s/dist`'s, which include their imports' classes) and
   the `log` model.
 
-No function contract is a premise: each is a per-function axiom in the function's own file, or a
+No function contract is an assumption: each is a per-function axiom in the function's own file, or a
 theorem.
 
 **The environment assumptions** (`etcdEnvAssumption`, on every step of the execution, on every machine;
@@ -130,9 +130,9 @@ def k8s_robust_nocrash.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
-    -- the deployment (checked by the programs, not a premise)
+    -- the deployment (checked by the programs, not an assumption)
     (d : Deployment)
-    -- bootstrap's log at Go's peers and contexts of the cluster; the environment premises not yet discharged
+    -- bootstrap's log at Go's peers and contexts of the cluster; the environment assumptions not yet discharged
     (boot : List LogEntry) (Hbf : etcd_dist.BootFacts d.cluster boot)
     (Henv : etcd_dist.EtcdEnv d.cluster)
     -- the machines' start states: members, orchestrators, client machines

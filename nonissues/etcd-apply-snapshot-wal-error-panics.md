@@ -32,7 +32,7 @@ model and no WAL specification refutes it: the apply goroutine's `SaveSnapshot` 
 WAL unit `wal-stuck`'s writer-token design (only the raft loop writes) rested on a false premise (branch
 `wal-stuck/2026-12-04`, `notes/wal-units/stuck.md`, "Second blocker found 2026-12-05"). Upamanyu chose (a)
 (#50 7436803699): the statements over `etcdEnvAssumption` (and the WAL tester's) now assume that no file
-reaches ext4's largest file size (`NoFileMax`, `GooseLang/Ext/Fs/Premises.lean`: no `pwrite` starts at or
+reaches ext4's largest file size (`NoFileMax`, `GooseLang/Ext/Fs/Assumptions.lean`: no `pwrite` starts at or
 past `maxBytes`, no resize targets past it). The panic needs the WAL tail at that size, so it is outside the
 executions those theorems cover: a precondition the environment, not etcd, meets. The proofs see it through
 the restricted semantics with a proof-only stall at `maxBytes` (`Robustness/FsStall.lean`).

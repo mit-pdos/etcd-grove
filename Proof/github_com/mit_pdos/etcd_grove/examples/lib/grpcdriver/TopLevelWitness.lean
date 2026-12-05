@@ -2,7 +2,7 @@
 
 # `lib/grpcdriver`: its top-level statement's premises can hold
 
-`grpcdriver_robust.premisesSat` (`Robustness/PremiseSat.lean`): two fresh machines with the net
+`grpcdriver_robust.premisesSat` (`Robustness/AssumptionSat.lean`): two fresh machines with the net
 extension's initial local state and the root `/tmp` (`fsOneRoot`, #80: the machines run over
 `NetFs.kvraftExts`), the empty global state, and the deployment's address valid and
 distinct (by `decide`), as net/rpc's driver's witness.
@@ -10,7 +10,7 @@ distinct (by `decide`), as net/rpc's driver's witness.
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.TopLevelRobustness
-public import Robustness.PremiseSat
+public import Robustness.AssumptionSat
 public import Robustness.FsStart
 
 @[expose] public section
@@ -30,7 +30,7 @@ open Robustness Fs
 theorem tmpDir_rootForm : RootForm go!"/tmp" :=
   ⟨[go!"tmp"], by simp, by decide, by decide⟩
 
-theorem grpcdriver_robust.premisesSat : premise_sat% grpcdriver_robust.spec := by
+theorem grpcdriver_robust.premisesSat : assumption_sat% grpcdriver_robust.spec := by
   intros
   have hs : ∀ m, m ∈ [] ++ system (freshState ((default : Net.NetLocal), (fsOneRoot go!"/tmp", ((), ()))))
       (freshState ((default : Net.NetLocal), (fsOneRoot go!"/tmp", ((), ())))) →

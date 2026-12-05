@@ -1,16 +1,16 @@
 /-
 Lean-first (no Rocq counterpart).
 
-# Satisfiability witnesses of a top-level statement's premises
+# Satisfiability witnesses of a top-level statement's assumptions
 
 A top-level statement (`def X.spec : Prop`, `Spec/**/TopLevelRobustness.lean`) is
 `∀ binders, Robust crashing stable g threads bound` (or `RobustWithAssumption step_assumption crashing
-stable g threads bound`, with the same antecedents). If its premises, together with `Robust`'s own
+stable g threads bound`, with the same antecedents). If its assumptions, together with `Robust`'s own
 antecedents (fresh machines in their extensions' initial states, `RobustStart`), cannot all hold,
-the statement is vacuous. `premise_sat% X.spec` is the proposition that they can:
+the statement is vacuous. `assumption_sat% X.spec` is the proposition that they can:
 older examples prove it by a theorem (no gate requires one: CLAUDE.md, "Top-level results and trust")
 
-    theorem X.premisesSat : premise_sat% X.spec := …
+    theorem X.premisesSat : assumption_sat% X.spec := …
 
 in `Proof/<the example's path>/TopLevelWitness.lean` (a part's under its root), which the build
 checks. The proposition is computed from `X.spec`'s definition, so it cannot drift from the
@@ -19,14 +19,14 @@ statement. Walking `X.spec`'s `∀` binders in order:
 * the definition's own parameters and the instance binders (`[sem : go.Semantics]`, the packages'
   `Assumptions`, …) stay universal: the witness must work for every instance;
 * data binders (`σ`, `g`, `k`, `dir`, …) become `∃`;
-* premises (binders whose type is a `Prop`) become conjuncts;
+* assumptions (binders whose type is a `Prop`) become conjuncts;
 * a `let` is substituted into what follows;
 * the conclusion `Robust crashing stable g threads bound` (or `RobustWithAssumption step_assumption
   crashing stable g threads bound`) becomes `RobustStart crashing stable g`.
 
 Some binders are **left out** (with every binder whose type depends on one left out; a binder
 kept may not depend on one left out):
-* a premise that mentions `HeapGS` or a constant of the namespace `Iris`: an Iris contract (class
+* an assumption that mentions `HeapGS` or a constant of the namespace `Iris`: an Iris contract (class
   (a) of `notes/` and the coordinator's survey), which rule 36 turns into per-function axioms, not
   witnessed here;
 * the binders named in `without [h₁, …]`: the witness's header says why each is left out,
@@ -52,7 +52,7 @@ variable [GooseExts] [GooseSemantics]
 
 /-- **`Robust`'s antecedents** (`Robust`, `Statement.lean`): every machine of `crashing ++ stable`
 is a fresh Go process with the context `lctx`, in its extensions' initial state, on the shared state
-`g`, itself in its extensions' initial state. A statement whose premises cannot hold together with
+`g`, itself in its extensions' initial state. A statement whose assumptions cannot hold together with
 these is vacuous. -/
 def RobustStart [GoGlobalContext] [lctx : GoLocalContext] (crashing stable : List (Expr × state)) (g : GlobalState) :
     Prop :=
@@ -99,20 +99,20 @@ macro "exts_init" : tactic =>
 end Robustness
 end Perennial
 
-namespace PremiseSatMeta
+namespace AssumptionSatMeta
 
 open Lean Meta Elab Term
 
-/-- Whether `t` mentions `HeapGS` or a constant of the namespace `Iris` (an Iris premise). -/
-meta def isIrisPremise (t : Expr) : Bool :=
+/-- Whether `t` mentions `HeapGS` or a constant of the namespace `Iris` (an Iris assumption). -/
+meta def isIrisAssumption (t : Expr) : Bool :=
   (t.find? fun e => match e with
     | .const n _ => Bool.or (n == ``Perennial.HeapGS) ((`Iris).isPrefixOf n)
     | _ => false).isSome
 
-/-- The proposition `premise_sat%` builds from the body `e` of a statement (see the file header):
+/-- The proposition `assumption_sat%` builds from the body `e` of a statement (see the file header):
 `drop` are the names given in `without`, `dropped` the binders left out so far. Returns the
 proposition and the names of the binders it left out. -/
-meta partial def premiseSatOf (drop : List Name) (dropped : Array FVarId) (e : Expr) :
+meta partial def assumptionSatOf (drop : List Name) (dropped : Array FVarId) (e : Expr) :
     MetaM (Expr × Array Name) := do
   let e ← instantiateMVars e
   match e with
@@ -121,22 +121,22 @@ meta partial def premiseSatOf (drop : List Name) (dropped : Array FVarId) (e : E
       let b' := b.instantiate1 x
       let tIsProp ← isProp t
       let dep := t.hasAnyFVar (dropped.contains ·)
-      if Bool.or dep (Bool.or (drop.contains n) (Bool.and tIsProp (isIrisPremise t))) then
-        let (rest, names) ← premiseSatOf drop (dropped.push x.fvarId!) b'
+      if Bool.or dep (Bool.or (drop.contains n) (Bool.and tIsProp (isIrisAssumption t))) then
+        let (rest, names) ← assumptionSatOf drop (dropped.push x.fvarId!) b'
         if rest.containsFVar x.fvarId! then
-          throwError "premise_sat%: the binder {n} is left out, but what follows depends on it"
+          throwError "assumption_sat%: the binder {n} is left out, but what follows depends on it"
         return (rest, names.push n)
-      let (rest, names) ← premiseSatOf drop dropped b'
+      let (rest, names) ← assumptionSatOf drop dropped b'
       if bi.isInstImplicit then
         return (← mkForallFVars #[x] rest, names)
       if tIsProp then
         if rest.containsFVar x.fvarId! then
-          throwError "premise_sat%: what follows the premise {n} depends on its proof"
+          throwError "assumption_sat%: what follows the assumption {n} depends on its proof"
         return (mkAnd t rest, names)
       return (← mkAppM ``Exists #[← mkLambdaFVars #[x] rest], names)
   | .letE _ _ v b _ =>
     -- a `let` in the statement (`let addrs := …; Robust …`): substituted
-    premiseSatOf drop dropped (b.instantiate1 v)
+    assumptionSatOf drop dropped (b.instantiate1 v)
   | _ =>
     let args := e.getAppArgs
     let lvls := e.getAppFn.constLevels!
@@ -148,28 +148,28 @@ meta partial def premiseSatOf (drop : List Name) (dropped : Array FVarId) (e : E
     if e.isAppOf ``Perennial.Robustness.RobustWithAssumption && args.size == 10 then
       return (mkAppN (mkConst ``Perennial.Robustness.RobustStart lvls)
         (args.extract 0 4 ++ args.extract 5 8), #[])
-    throwError "premise_sat%: the statement's conclusion is not `Robust …` or \
+    throwError "assumption_sat%: the statement's conclusion is not `Robust …` or \
       `RobustWithAssumption …`:{indentExpr e}"
 
-/-- `premise_sat% X.spec` (optionally `without [h, …]`): the premises of the statement `X.spec`
+/-- `assumption_sat% X.spec` (optionally `without [h, …]`): the assumptions of the statement `X.spec`
 are satisfiable together with `Robust`'s antecedents (see the file header). -/
-syntax (name := premiseSatStx) "premise_sat% " ident (" without " "[" ident,* "]")? : term
+syntax (name := assumptionSatStx) "assumption_sat% " ident (" without " "[" ident,* "]")? : term
 
-@[term_elab premiseSatStx] meta def elabPremiseSat : TermElab := fun stx _ => do
+@[term_elab assumptionSatStx] meta def elabAssumptionSat : TermElab := fun stx _ => do
   let declName ← realizeGlobalConstNoOverloadWithInfo stx[1]
   let drop : List Name :=
     if stx[2].isNone then [] else (stx[2][2].getSepArgs.map (·.getId)).toList
   let info ← getConstInfo declName
-  let some val := info.value? | throwError "premise_sat%: {declName} has no definition"
+  let some val := info.value? | throwError "assumption_sat%: {declName} has no definition"
   let lvls := info.levelParams.map mkLevelParam
   let val := val.instantiateLevelParams info.levelParams lvls
   lambdaTelescope val fun params body => do
-    let (p, names) ← premiseSatOf drop #[] body
+    let (p, names) ← assumptionSatOf drop #[] body
     for n in drop do
       unless names.contains n do
-        throwError "premise_sat%: {declName} has no binder {n} to leave out"
+        throwError "assumption_sat%: {declName} has no binder {n} to leave out"
     mkForallFVars params p
 
-end PremiseSatMeta
+end AssumptionSatMeta
 
 end

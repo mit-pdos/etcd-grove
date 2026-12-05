@@ -41,7 +41,7 @@ variable [go_gctx : GoGlobalContext]
 
 /-- **`mvccfull_safe` as a robustness statement** (`Robustness.RobustWithAssumption`,
 `Robustness/Statement.lean`): the program alone on one machine that never crashes, a fresh Go
-process (`Robust`'s premise): in every execution of fewer than `mvccfullSteps` (`2 ^ 48`) steps along
+process (`Robust`'s assumption): in every execution of fewer than `mvccfullSteps` (`2 ^ 48`) steps along
 which fewer than `mvccfullThreads` (`2 ^ 28`) threads are live and every step satisfies etcd's
 environment assumptions (`etcdEnvAssumption`), no thread is stuck and none has an unrecovered panic, so
 none of the tester's checks fails.
@@ -64,7 +64,7 @@ positive: `HashByRev`, `Hashes`, and `Run`'s final `hashes()`, excluded until st
 stores' reader tokens are sized for `2 ^ 28` threads), not a limit of the code. `mvccfullSteps`: the
 proof's cap, the run's receipt budget (`n` steps take `n + 1` receipts).
 
-**The premises.** The package assumptions of the translations (`mvccfull`'s, the server's, the
+**The assumptions.** The package assumptions of the translations (`mvccfull`'s, the server's, the
 cache's) and the `os` structs' field layouts, trusted; the file system at start (`Hfs`, `Fs.FsInit`) with `r` one of its roots (`Hr`). The extensions
 are the etcd examples' (`etcdFsExts`), each with its own semantics (`etcdFsExtsReal`).
 

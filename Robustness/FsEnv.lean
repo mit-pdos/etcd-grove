@@ -7,7 +7,7 @@ Lean-first (no Rocq counterpart).
 "Environment assumptions") that a theorem over the Linux file extension's own semantics
 (`Fs.fs_semantics`, `GooseLang/Ext/Fs/Impl.lean`) states on each step of the executions it covers:
 every step of a file operation satisfies `SQ` (an assumption on the extension's steps,
-`GooseLang/Ext/Fs/Premises.lean`: `NoIoErr`, `NoMapLockErr`, ...), read on the file extension's state
+`GooseLang/Ext/Fs/Assumptions.lean`: `NoIoErr`, `NoMapLockErr`, ...), read on the file extension's state
 before and after the step, and every crash satisfies `Q`, read on the file extension's state before
 and after the crash. The conditions are today's (`fsSemWithS SQ Q`, the semantics they restrict, is a
 proof device: a covered execution is one of its executions, `Robustness/Transfer.lean`; so is
@@ -17,7 +17,7 @@ proof device: a covered execution is one of its executions, `Robustness/Transfer
 module
 
 public import Robustness.Statement
-public import GooseLang.Ext.Fs.Premises
+public import GooseLang.Ext.Fs.Assumptions
 
 @[expose] public section
 
@@ -33,7 +33,7 @@ variable [GooseExts] [GooseSemantics] [GoGlobalContext]
 `op` of the file extension (`Fs.fsExt`) on `v` satisfies `SQ op v st e' st'`, from the file extension's
 state `st` to `st'` with the result `e'`, and every crash of a machine satisfies `Q st st'`, from the
 file extension's state `st` before the crash to `st'` after it. -/
-def FsEnvAssumption [ElemExt Fs.fsExt] (SQ : Fs.StepPrem) (Q : Fs.OsState → Fs.OsState → Prop) :
+def FsEnvAssumption [ElemExt Fs.fsExt] (SQ : Fs.StepAssumption) (Q : Fs.OsState → Fs.OsState → Prop) :
     List Expr → DistCfg → DistCfg → Prop :=
   EnvAssumption
     (fun ext op v σ e' σ' => ext = Fs.fsExt.name →

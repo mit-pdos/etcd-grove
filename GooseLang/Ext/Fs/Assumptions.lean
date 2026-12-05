@@ -1,13 +1,13 @@
 /-
-Premises a client's theorem may state on its executions, beyond the Linux file extension's
-semantics (`Impl.lean`) [Trusted definitions!]: the semantics restricted by a premise `SQ` on
-steps and a premise `Q` on crashes (`fsSemWithS SQ Q`: step `FsStep ∧ SQ`, crash `OsCrash ∧ Q`). A
+Assumptions a client's theorem may state on its executions, beyond the Linux file extension's
+semantics (`Impl.lean`) [Trusted definitions!]: the semantics restricted by an assumption `SQ` on
+steps and an assumption `Q` on crashes (`fsSemWithS SQ Q`: step `FsStep ∧ SQ`, crash `OsCrash ∧ Q`). A
 theorem proved over it holds of the executions that satisfy both: an assumption on the environment,
 which the theorem states, and which none of the semantics' own rules make.
 
-`SectorWhole` is a premise on crashes: a known limitation, assumed only for etcd's WAL
+`SectorWhole` is an assumption on crashes: a known limitation, assumed only for etcd's WAL
 (`notes/STATUS.md`, "Known limitations"; `nonissues/etcd-wal-torn-tail-mid-sector.md`).
-`NoIoErr` is a premise on steps: no I/O error on the files a set covers, an environment assumption
+`NoIoErr` is an assumption on steps: no I/O error on the files a set covers, an environment assumption
 (approved by the user 2026-11-15, `notes/decisions.md`, "fsExt: no I/O errors on chosen files"; the
 lock requests and directory reads added with the user's approval of 2026-11-19, option (a) of
 `notes/wal-units/noioerr.md`, "Blocked"; the errnos of the `unlink`s and `rmdir`s that cannot succeed,
@@ -28,17 +28,17 @@ noncomputable section
 namespace Perennial
 namespace Fs
 
-/-- A premise on the extension's steps: of the operation `op` on `v`, from `st` to `st'` with the
+/-- An assumption on the extension's steps: of the operation `op` on `v`, from `st` to `st'` with the
 result `e'`. -/
-abbrev StepPrem := ∀ [GooseExts] [GoGlobalContext], String → val → OsState → Expr → OsState → Prop
+abbrev StepAssumption := ∀ [GooseExts] [GoGlobalContext], String → val → OsState → Expr → OsState → Prop
 
 /-- The semantics whose steps are `FsStep`s satisfying `SQ` and whose crashes are `OsCrash`es
 satisfying `Q`, and whose initial states are `fs_semantics`'s (`FsInit`, its `initLocal`: the
 environment's "durable at first start" and a fresh process's nothing open; since etcd-dist D4a,
 2026-11-24, before which this semantics kept `ExtSemantics`'s default, any state, and its theorems
-stated `FsInit` as a premise). The premises restrict steps and crashes only; they add nothing at the
+stated `FsInit` as an assumption). The assumptions restrict steps and crashes only; they add nothing at the
 start. Satisfiable: `TestsInit.lean`'s `fsInit0`. -/
-@[instance_reducible] def fsSemWithS (SQ : StepPrem) (Q : OsState → OsState → Prop) :
+@[instance_reducible] def fsSemWithS (SQ : StepAssumption) (Q : OsState → OsState → Prop) :
     ExtSemantics fsExt where
   step _ o v h st g e' h' st' g' := FsStep o v h st g e' h' st' g' ∧ SQ o v st e' st'
   crash st st' := OsCrash st st' ∧ Q st st'
@@ -52,10 +52,10 @@ mixes, within one sector, two changes, or a change's prefix with what was there 
 What it assumes, exactly: changes on a file never overlap in time (at most one is in flight, the
 semantics' rule), so `valAt · m` is the page cache right after change `m` *when each change landed
 all it announced*. A change that landed short (a short `pwrite`, or one that failed part way)
-leaves the page cache in a state that is no stamp's, and this premise excludes a crash that keeps
+leaves the page cache in a state that is no stamp's, and this assumption excludes a crash that keeps
 such a state in a covered sector, as it excludes a sector torn by writeback.
 
-A premise on executions, not a property of Linux: on configuration C one `pwrite` can reach disk
+An assumption on executions, not a property of Linux: on configuration C one `pwrite` can reach disk
 torn mid-sector (`notes/axiom-review/fs-v2-r6/e2e/`, mechanisms A and B). It is assumed only where
 a client relies on it, etcd's WAL (`decoder.go`'s `isTornEntry` takes a torn tail to leave whole
 sectors of zeros), as a known limitation (`notes/STATUS.md`, "Known limitations";
@@ -73,7 +73,7 @@ def SectorWhole (covers : GoString → Prop) (st st' : OsState) : Prop :=
 
 /-! ## No I/O errors on chosen files -/
 
-/-- The files a `NoIoErr` premise covers: by inode, at the state of the step (the calls on an fd or
+/-- The files a `NoIoErr` assumption covers: by inode, at the state of the step (the calls on an fd or
 on a change's token: `fsync`/`fdatasync`, `pwrite`'s end, `ftruncate`'s end, `fallocate`'s end,
 `fstat`, `pread`, `close`, the OFD lock, and a directory fd's `fsync`, `close` and
 read), and by path, the call's own argument (the calls on a path: `open`, `rename` (either path),
@@ -106,7 +106,7 @@ are covered on an fd of a covered inode (since 2026-11-19), a lock call only whe
 (`fcntl(F_OFD_SETLKW)`): a non-blocking one may fail with `EAGAIN` whatever the model's locks
 (`LockStep`, `locks_spurious_eagain.go`); a covered blocking one ends with errno 0 or waits (its wait, a
 step since 2026-11-20, counts as `ErrnoZero`: the user's approval of option (A)). `flock` is not covered here: `NoMapLockErr` covers it (in the
-same form, its non-blocking `EAGAIN` allowed; the user's decision of 2026-11-20: one premise per call, but for an `open` with no free fd, which both may name, `noIoErr_noMapLockErr_keeps`). A path call is covered only on
+same form, its non-blocking `EAGAIN` allowed; the user's decision of 2026-11-20: one assumption per call, but for an `open` with no free fd, which both may name, `noIoErr_noMapLockErr_keeps`). A path call is covered only on
 paths that fit (`PathFits`, each of `rename`'s two). -/
 def IoCovers (S : IoSet) (o : String) (v : val) (st : OsState) : Prop :=
   match o with
@@ -177,7 +177,7 @@ def PathErrno (o : String) (v : val) (st : OsState) (e' : Expr) : Prop :=
 
 end noIoErr
 
-/-- **No I/O error on the files `S` covers**, a premise on steps: a step of a call on a file or path
+/-- **No I/O error on the files `S` covers**, an assumption on steps: a step of a call on a file or path
 `S` covers (`IoCovers`) has errno 0 whenever the semantics has an outcome with errno 0 for that call
 from that state (`ErrnoZero`). It excludes, on those files: a failing `fsync`/`fdatasync` (`EIO`,
 `ENOSPC`, `EDQUOT`); a `pwrite` ending with an errno (`EIO`, `ENOSPC`, `EDQUOT`, `EINTR`) where a write
@@ -196,7 +196,7 @@ read (`getdents64`, a step of `Readdirnames`) of a covered directory ending with
 `ENOENT` (`EIO`, `EINTR`, ...) while the directory has a name to return or is at its end.
 
 What it does **not** exclude, because the semantics then has no success: `EFBIG` at `maxBytes`
-(ext4's `s_maxbytes`; `NoFileMax` excludes it, where a theorem takes that premise too), the failures of a path call that cannot succeed
+(ext4's `s_maxbytes`; `NoFileMax` excludes it, where a theorem takes that assumption too), the failures of a path call that cannot succeed
 in that state (`ENOENT`, `EEXIST`, `ENOTEMPTY`, `EISDIR`, ...); `ENOENT` from a read of
 a directory (the semantics gives it only for a removed one); and nothing about a call `IoCovers`
 does not name (`mmap`, `flock`, `lstat`, ...), a non-blocking OFD lock request (which may fail with `EAGAIN` while
@@ -234,20 +234,20 @@ and the system's open files are below `fs.file-max` (no `EMFILE`/`ENFILE`; measu
 It is the condition under which etcd's server is shown not to panic where it calls `lg.Panic` on a
 WAL error (`Create`, `SaveSnapshot`, `ReleaseLockTo`, `Close`, ...): approved by the user
 2026-11-15 (`notes/decisions.md`, "fsExt: no I/O errors on chosen files"). It never leaves a state
-without a step: whenever the semantics has a step, it has one the premise allows (`noIoErr_keeps`,
+without a step: whenever the semantics has a step, it has one the assumption allows (`noIoErr_keeps`,
 `GooseLang/Ext/Fs/NoIoErr.lean`). -/
-def NoIoErr (S : IoSet) : StepPrem := fun o v st e' _ =>
+def NoIoErr (S : IoSet) : StepAssumption := fun o v st e' _ =>
   IoCovers S o v st →
     let succ := ∃ e'' st'', IsFsStep o v st e'' st'' ∧ ErrnoZero o e''
     (succ → ErrnoZero o e') ∧ (¬ succ → PathErrno o v st e')
 
-/-- **No file `S` covers reaches ext4's largest file size**, a premise on steps (2026-12-05,
+/-- **No file `S` covers reaches ext4's largest file size**, an assumption on steps (2026-12-05,
 Upamanyu's choice (a) on #50, 7436803699): the second step of a `pwrite`, `ftruncate` or `fallocate` on
 a file `S` covers (`IoCovers`, by inode at the step) is never one at `maxBytes`, where the semantics has
 no success (`EFBIG`, `data_maxbytes.go`): a `pwrite` (`PWriteFinish`) starts below `maxBytes`, and a
 resize (`FtruncateFinish`, `FallocFinish`) targets a size of at most `maxBytes`. It is exactly the case
 `NoIoErr` leaves open on these calls (a write crossing `maxBytes` is still cut there, a success with a
-short count, which `NoIoErr` asks of it; the retry of its rest is the write this premise excludes).
+short count, which `NoIoErr` asks of it; the retry of its rest is the write this assumption excludes).
 
 An environment assumption, not a property of Linux (evidence: assumed): no covered call asks for an
 offset at or past, or a size past, `maxBytes` (16 TiB, `2^44 - 4096` bytes). For a program whose sizes and
@@ -255,7 +255,7 @@ offsets all come from data it wrote (etcd's WAL and bbolt), that is: no covered 
 a theorem that takes it covers no execution in which a covered file reaches it, up to the call that can
 only fail there. (It also excludes such a call on a small file, a program's own error: the theorem then
 says nothing of it.) -/
-def NoFileMax (S : IoSet) : StepPrem := fun o v st _ _ =>
+def NoFileMax (S : IoSet) : StepAssumption := fun o v st _ _ =>
   IoCovers S o v st → ∀ (t : Nat) (c : OsChange), v = osTokV t → st.proc.inflight !! t = some c →
     (o = "PWriteFinish" → ∀ off data, c.kind = .write off data → off < maxBytes) ∧
     (o = "FtruncateFinish" ∨ o = "FallocFinish" → c.target ≤ maxBytes)
@@ -310,7 +310,7 @@ def MapLockOk (o : String) (v : val) (e' : Expr) : Prop :=
 end noMapLockErr
 
 /-- **No error of `flock`, `mmap` or `munmap` on the files `S` covers** (pending the user's review),
-a premise on steps beside `NoIoErr`: a step of one of these calls on a file `S` covers
+an assumption on steps beside `NoIoErr`: a step of one of these calls on a file `S` covers
 (`MapLockCovers`) has an outcome `MapLockOk` whenever the semantics has such an outcome for that call
 from that state. It excludes, on those files: a failing `flock` lock request where it can succeed
 (no conflicting lock: `ENOLCK`, `EINTR`, ...), a non-blocking one failing with another errno than
@@ -333,14 +333,14 @@ covered `open` that resolves its path never fail. Linux's own limit is far below
 (`EMFILE` at `RLIMIT_NOFILE`, `examples/osfs/semantics/premise_no_map_lock_err.go`), and `NoIoErr`
 already excludes `EMFILE` on a covered path wherever the model has a free fd; the model's state with
 none takes `2 ^ 63` opens, more than a run's steps (`receiptBound`). With a free fd this clause says
-nothing (the two premises name disjoint steps, `noIoErr_noMapLockErr_keeps`).
+nothing (the two assumptions name disjoint steps, `noIoErr_noMapLockErr_keeps`).
 
 What it does **not** exclude: a blocking `flock` request's wait on a conflict (the semantics has no
 success there, `LockStep`; since 2026-11-20, the user's approval of option (A), the wait is a step and
 the failures there are excluded: such a request waits, as on Linux, `locks_blocking.go`); `mmap`'s step to itself when the address space has no room (the process's
-address space is shared by the mappings and the Go heap, both in `(0, maxAddr]`, and a premise on
+address space is shared by the mappings and the Go heap, both in `(0, maxAddr]`, and an assumption on
 steps does not see the heap: the stall, a step of the semantics that sees it, is what is left from a
-state whose heap leaves no room, so the premise keeps a step there, `StepKeeps`; the model treats
+state whose heap leaves no room, so the assumption keeps a step there, `StepKeeps`; the model treats
 running out of address space as the Go runtime's out of memory, outside the model, as Perennial's
 `AllocOOMS`). Nor anything about the OFD lock (`fcntl`): `NoIoErr` covers its blocking requests.
 
@@ -355,7 +355,7 @@ which bbolt's `Close` is shown to return no error (`Spec/go_etcd_io/bbolt/DB__Cl
 where etcd's backend panics on its error (`applySnapshot`), and the one `Open` (its `flock` and
 `mmap`) needs too (`NoMapLockErrSpecs.lean`). It never leaves a state without a step
 (`noMapLockErr_keeps`, `GooseLang/Ext/Fs/NoMapLockErr.lean`). -/
-def NoMapLockErr (S : IoSet) : StepPrem := fun o v st e' _ =>
+def NoMapLockErr (S : IoSet) : StepAssumption := fun o v st e' _ =>
   MapLockCovers S o v st → (∃ e'' st'', IsFsStep o v st e'' st'' ∧ MapLockOk o v e'') →
     MapLockOk o v e'
 

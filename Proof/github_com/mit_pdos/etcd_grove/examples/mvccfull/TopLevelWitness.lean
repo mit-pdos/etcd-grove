@@ -2,7 +2,7 @@
 
 # `mvccfull`: its top-level statement's premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): the statement of
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): the statement of
 `Spec/github_com/mit_pdos/etcd_grove/examples/mvccfull/TopLevelRobustness.lean` has premises that hold
 together with `Robust`'s antecedents: the directory `r = /w` (a root), the machine's file system that
 root alone, empty (`Robustness/FsStart.lean`) (P3, 2026-11-24: that `r` fits and the run's file names
@@ -10,7 +10,7 @@ are free are no longer premises, the program checks them; the etcd file semantic
 `FsInit`: `Hfs` is a premise of its own here, witnessed by `fsInit_fsOneRoot`). Left out:
 `HEnv` (`EtcdVerifyOff`, over the opaque value `etcdVerifyEnv`: no Lean proof can establish it, but its
 value predicate holds of the unset variable, `etcdVerifyOffValue_unset`; `etc/premise-witness-baseline.txt`);
-`Hsort`, an Iris contract, is left out by `premise_sat%` itself. Checked by `etc/premise-witness.py`.
+`Hsort`, an Iris contract, is left out by `assumption_sat%` itself. Checked by `etc/premise-witness.py`.
 
 The `fips140` premise (an opaque fact about the run's environment, `crypto.fips140.godebugFips140`)
 is the witnesses' hypothesis `hfips`: the premises hold together when the setting is unset or `off`.
@@ -35,7 +35,7 @@ open Robustness Fs
 
 theorem mvccfull_robust.premisesSat
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
-    premise_sat% mvccfull_robust.spec := by
+    assumption_sat% mvccfull_robust.spec := by
   intros
   have hr : RootForm (slashB :: go!"w") := rootForm_one _ (by decide)
   exact ⟨slashB :: go!"w", freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ((), ())),

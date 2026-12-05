@@ -20,7 +20,7 @@ again, or starts late, is one it does not pick), the crashes, and the faults the
 semantics allow (the net extension: a direction cut at any read or write, any delay, a dial
 failing; a partition is such an execution).
 
-**Every machine starts as a fresh Go process** (`Fresh`, a premise inside `Robust`, so that no
+**Every machine starts as a fresh Go process** (`Fresh`, an assumption inside `Robust`, so that no
 instance repeats it): its Go context is the one the theorem's Go semantics is about (`lctx`, the
 instance `[GoLocalContext]`: the meaning of the Go instructions, shared by the machines as echo's
 three programs share one), no package is initialized, and it has its main thread only. **Every
@@ -28,7 +28,7 @@ machine and the shared state start in their extensions' initial states** (Perenn
 `ExtSemantics.initLocal`/`initGlobal`, through `extsInitLocal`/`extsInitGlobal`: e.g. the net
 extension's no listener and no connection, `Net.net_semantics`, and the Linux file extension's files
 as on disk, `Fs.fs_semantics`, both stated by the extensions since 2026-11-22; an extension that
-states none starts anywhere, Perennial's default `True`; premises inside `Robust` too, 2026-11-21,
+states none starts anywhere, Perennial's default `True`; assumptions inside `Robust` too, 2026-11-21,
 for kvraft's statement). What an instance needs beyond them (a directory
 that is empty, its addresses) stays the instance's.
 
@@ -59,7 +59,7 @@ conclusion (`NoPanics`) judged against the real semantics.
 
 The step bound is the proofs' (time receipts, as the closed adequacy theorems' `n < 2^61`).
 
-**The thread bound is a premise about the execution, not about the program**, and independent of
+**The thread bound is an assumption about the execution, not about the program**, and independent of
 the step bound (until 2026-11-20 `Robust` had none, and an instance's step bound had to stay below
 the thread bound its proof needed: `2^28 - 1` steps for the etcd examples). What it excludes: an
 execution in which some machine reaches `threads` live threads is covered up to the configuration

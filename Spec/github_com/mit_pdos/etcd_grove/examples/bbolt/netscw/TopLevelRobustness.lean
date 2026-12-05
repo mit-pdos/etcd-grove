@@ -6,7 +6,7 @@
 `netscw.Deployment`: the server's address, the server's database directory), passed to both machines'
 programs as a Go value (`deploymentLit d`). Both programs first check `d` (Go's `netscw.WellFormed`: the
 address valid, `scw.AddrOk`, the net extension's `Net.addrOk`) and return at once if the check fails, so
-the statement takes no premise on `d`.
+the statement takes no assumption on `d`.
 
 The machines (`bbolt_netscw.crashing d σs`, `bbolt_netscw.stable d σc`; `TopLevelDefs.lean`):
 
@@ -62,7 +62,7 @@ outside the deployment listens at or dials the server's address).
 **Trusted** beyond Lean's axioms and these extensions' semantics: the Goose translations of the programs
 and of what they reach (netscw, bbolt, porcupine, `scw`, the standard library's models), the trusted
 `net` model, the package assumptions the statement takes (`netscw.Assumptions`, which includes those of
-every package netscw imports), bbolt's crash premise, and `TopLevelDefs.lean`'s definitions.
+every package netscw imports), bbolt's crash assumption, and `TopLevelDefs.lean`'s definitions.
 -/
 module
 

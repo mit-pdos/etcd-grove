@@ -45,7 +45,7 @@ open Robustness
 /-- The file extension restricted by all of `etcdEnvAssumption`'s conditions on steps (`NoFileMax`
 included) and on crashes, with the proof-only stall where they leave a call no step. -/
 @[reducible] def etcdFsSemStall : ExtSemantics Fs.fsExt :=
-  Robustness.fsSemStall (Fs.StepPrem.and etcdSQ (Fs.NoFileMax allIo)) etcdCQ
+  Robustness.fsSemStall (Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo)) etcdCQ
 
 section net
 attribute [local instance] etcdNetExts
@@ -133,7 +133,7 @@ theorem etcdNetExts_robust [lctx : GoLocalContext] [hfs : ElemExt Fs.fsExt]
 theorem etcdNetExtsStall_extStep_env [ElemExt Fs.fsExt] {ext op : String} {v : val} {σ : state}
     {g : GlobalState} {e' : Expr} {σ' : state} {g' : GlobalState}
     (h : @extStep _ etcdNetExtsReal _ ext op v (σ, g) e' (σ', g'))
-    (ha : ext = Fs.fsExt.name → Fs.StepPrem.and etcdSQ (Fs.NoFileMax allIo) op v
+    (ha : ext = Fs.fsExt.name → Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo) op v
       (extLocal Fs.fsExt σ.world) e' (extLocal Fs.fsExt σ'.world)) :
     @extStep _ etcdNetExtsStall _ ext op v (σ, g) e' (σ', g') := by
   unfold extStep at h ⊢
@@ -287,7 +287,7 @@ theorem etcdFsExts_robust [lctx : GoLocalContext] [hfs : ElemExt Fs.fsExt]
 theorem etcdFsExtsStall_extStep_env [ElemExt Fs.fsExt] {ext op : String} {v : val} {σ : state}
     {g : GlobalState} {e' : Expr} {σ' : state} {g' : GlobalState}
     (h : @extStep _ etcdFsExtsReal _ ext op v (σ, g) e' (σ', g'))
-    (ha : ext = Fs.fsExt.name → Fs.StepPrem.and etcdSQ (Fs.NoFileMax allIo) op v
+    (ha : ext = Fs.fsExt.name → Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo) op v
       (extLocal Fs.fsExt σ.world) e' (extLocal Fs.fsExt σ'.world)) :
     @extStep _ etcdFsExtsStall _ ext op v (σ, g) e' (σ', g') := by
   unfold extStep at h ⊢

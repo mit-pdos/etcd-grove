@@ -2,7 +2,7 @@
 
 # `osfs/crashlog`: its top-level statement's premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): `crash_robust`'s premises hold together with
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): `crash_robust`'s premises hold together with
 `Robust`'s antecedents: the directory `/w`, the machine's file system that root alone, empty
 (`Robustness/FsStart.lean`), so that nothing is at `/w/log` (`fsOneRoot_lookup_append`). Checked by
 `etc/premise-witness.py`.
@@ -26,7 +26,7 @@ attribute [local instance] fsExts fsExtsSemantics fsExtsInterp fsExts_hasFs fsEx
 
 open Robustness
 
-theorem crash_robust.premisesSat : premise_sat% crash_robust.spec := by
+theorem crash_robust.premisesSat : assumption_sat% crash_robust.spec := by
   intros
   have hr : RootForm (slashB :: go!"w") := rootForm_one _ (by decide)
   have h0 : ∀ b, (fsOneRoot (slashB :: go!"w")).lookup (child (slashB :: go!"w") b) = none :=

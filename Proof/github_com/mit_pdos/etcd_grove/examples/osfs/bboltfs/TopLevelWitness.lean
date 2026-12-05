@@ -2,7 +2,7 @@
 
 # `osfs/bboltfs`: its top-level statement's premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): `bootCrashRobust`'s premises hold together with
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): `bootCrashRobust`'s premises hold together with
 `Robust`'s antecedents (under P1's semantics, whose `initLocal` is Perennial's default): the
 directory `/w`, the machine's file system that root alone, empty (`Robustness/FsStart.lean`), so
 that nothing is at `/w/db` (`fsOneRoot_lookup_append`). Checked by `etc/premise-witness.py`.
@@ -34,7 +34,7 @@ local instance : HasExt reflectExt := fsExtsWithS_hasReflect AnyStep P1
 
 open Robustness
 
-theorem bootCrashRobust.premisesSat : premise_sat% bootCrashRobust.spec := by
+theorem bootCrashRobust.premisesSat : assumption_sat% bootCrashRobust.spec := by
   intros
   have hr : RootForm (slashB :: go!"w") := rootForm_one _ (by decide)
   exact ⟨slashB :: go!"w", freshState (fsOneRoot (slashB :: go!"w"), ((), ())), ⟨((), ((), ())), ∅⟩,

@@ -2,7 +2,7 @@
 
 # `etcd/dist/putget`: its top-level statement's premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): the premises of `putget_safe`
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): the premises of `putget_safe`
 (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/putget/TopLevelRobustness.lean`) hold together
 with `Robust`'s antecedents, at the deployment `putget_test.go` runs (`robust.NewNetwork`'s first machine,
 the member, at `10.77.1.1`): the member `putgetd` (`name`) at the peer address `10.77.1.1:2380` and the
@@ -293,7 +293,7 @@ theorem tmp_rootForm : RootForm (slashB :: go!"tmp") := rootForm_one _ (by decid
 
 
 theorem putget_safe.premisesSat :
-    premise_sat% putget_safe.spec without [Haf, Hbuq, Hrf, Hdbo, Hfips] := by
+    assumption_sat% putget_safe.spec without [Haf, Hbuq, Hrf, Hdbo, Hfips] := by
   intros
   refine ⟨peerA, clientA, pgId, [pgCtx], pgBoot, pgBootCore, pgBootGo,
     freshState ((∅ : IdIssueState), fsRoots memberRoots, (default : Net.NetLocal), ((), ())),

@@ -230,7 +230,7 @@
 - **Branch** `wal-link` in `/shared/etcd-grove-wallink`, head a50580df93 (+ handoff commit); pin f551a1b46,
   `--packages=/shared/tmp/manifest-f55.json` (`.lake/package-overrides.json` its copy). Last green full build
   `20261119-080329-2994864` (b5ba70baa2); since then only lean-checks (NoIoErr, NoIoErrSpecs: 0 errors).
-- **Done (a50580df93):** item 3 narrowed: `PathErrno` (`Premises.lean`; ENOENT/EISDIR/ENOTEMPTY, asked only
+- **Done (a50580df93):** item 3 narrowed: `PathErrno` (`Premises.lean` (renamed 2026-12-05: `Assumptions.lean`); ENOENT/EISDIR/ENOTEMPTY, asked only
   when no errno-0 outcome exists), `noIoErr_good`/`noIoErr_keeps` (`NoIoErr.lean`), `noIoErr_pathErrno`
   (`NoIoErrSpecs.lean`); Go example `NoIoErrPathErrno` + `TestNoIoErrPathErrno` (passes here, not on C), doc.go;
   C's environment: no LSM denies a lock (`Impl.lean`, `env_config.go`); F1/F2 rows in `notes/audit.md`; F2 a known

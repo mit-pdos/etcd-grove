@@ -25,7 +25,7 @@ import (
 // (data_failed_fsync.go, data_short_io.go, ...); the premise removes those
 // failures for the covered files only.
 //
-// Lean: Premises.lean: IoSet, IoCovers, ErrnoZero, NoIoErr (the premise on
+// Lean: Assumptions.lean: IoSet, IoCovers, ErrnoZero, NoIoErr (the premise on
 // steps, a filter of fsSemWithS); NoIoErr.lean: noIoErr_keeps (it keeps a step
 // from every state the semantics steps from, so the restriction is not
 // vacuous); NoIoErrSpecs.lean: the error-free specs of the operations over it.
@@ -136,7 +136,7 @@ import (
 // directory (unlink(2), rmdir(2): the last component's lookup finds nothing),
 // EISDIR for an unlink of a directory (may_delete, fs/namei.c), ENOTEMPTY for
 // an rmdir of a directory with an entry (ext4_rmdir, fs/ext4/namei.c; POSIX
-// also allows EEXIST, ext4 never gives it). Lean: PathErrno (Premises.lean),
+// also allows EEXIST, ext4 never gives it). Lean: PathErrno (Assumptions.lean),
 // asked by NoIoErr only where the semantics has no outcome with errno 0;
 // NoIoErr.lean: noIoErr_good keeps a step; NoIoErrSpecs.lean: noIoErr_pathErrno.
 // Still allowed: every other failing case (an rmdir of a file, ENOTDIR; a
@@ -163,7 +163,7 @@ import (
 // approval for claim #34, wal.Exist): an open without O_CREAT of a covered path
 // with no entry whose parent is a directory, from a state with a free fd,
 // fails with ENOENT (open(2): the last component's lookup finds nothing), not
-// any errno. Lean: PathErrno's "Open" case (Premises.lean); NoIoErr.lean:
+// any errno. Lean: PathErrno's "Open" case (Assumptions.lean); NoIoErr.lean:
 // noIoErr_good keeps the step (the semantics' failure arm allows ENOENT exactly
 // where the path does not resolve, Impl.lean's "Open"); NoMapLockErr.lean:
 // noIoErr_noMapLockErr_keeps (with no free fd NoMapLockErr's EINTR, so the

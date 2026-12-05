@@ -175,7 +175,7 @@ name, `os.OpenFile.specCreateS`), `Close` giving the file back (`fileHolds i D`)
 * 2026-11-17: **S3a** (D-I5, bbolt's side; session `bbolt-files`, branch `bbolt-files` off
   `bbolt-integrate`). Done: items 1, 2 (`Close.specNoErr`; not `Close.specOwn`), 3 (`Open.specS`;
   not `Open.specSNoErr`), 4. No new `axiom` or `sorry`, no closed theorem's statement changed.
-  - **The premise** (`GooseLang/Ext/Fs/Premises.lean`, trusted, **pending the user's review**;
+  - **The premise** (`GooseLang/Ext/Fs/Premises.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/Assumptions.lean`), trusted, **pending the user's review**;
     `examples/osfs/semantics/premise_no_map_lock_err.go`, indexed in `doc.go`): a separate
     definition beside the approved `NoIoErr` (which stays as approved):
     `NoMapLockErr (S : IoSet) : StepPrem := fun o v st e' _ => MapLockCovers S o v st →
@@ -184,7 +184,7 @@ name, `os.OpenFile.specCreateS`), `Close` giving the file back (`fileHolds i D`)
     one, and `MapLockOk` is errno 0, or `EAGAIN` for a non-blocking lock request
     (`flockReq how = some (some ex, true)`, the conflict bbolt's `flock` retries on), or `ENOMEM` for
     `mmap`. `noMapLockErr_keeps : StepKeeps (NoMapLockErr S)` (`NoMapLockErr.lean`, untrusted);
-    `StepPrem.and`, `noIoErr_noMapLockErr_keeps` (the two together keep steps: they name disjoint
+    `StepPrem.and` (renamed 2026-12-05: `StepAssumption.and`), `noIoErr_noMapLockErr_keeps` (the two together keep steps: they name disjoint
     operations), `fsStepSat_and_left/right`: a closed theorem runs over
     `fsSemWithS (StepPrem.and (NoIoErr S) (NoMapLockErr S)) Q`. Error-free specs of the steps
     (`NoMapLockErrSpecs.lean`: `wp_osMunmapNE`, `wp_osFlockNE`, `wp_osCloseNE`, `mmap_noErr`).
@@ -192,7 +192,7 @@ name, `os.OpenFile.specCreateS`), `Close` giving the file back (`fileHolds i D`)
     premise on steps does not see the heap, so excluding it would leave no step from a state whose
     heap leaves no room (`StepKeeps` fails). For the user: `Open` (its `mmap`) and every remap
     (`Commit`'s `allocate`) may still fail with `ENOMEM` under the premise; excluding it needs a
-    premise that sees the heap (a `StepPrem` with the heap: a change to the trusted `fsSemWithS`) or
+    premise that sees the heap (a `StepPrem` (renamed 2026-12-05: `StepAssumption`) with the heap: a change to the trusted `fsSemWithS`) or
     a named premise on the closed theorems.
   - **`DB.Close_noErr.spec`** (`Spec/go_etcd_io/bbolt/DB__Close_noErr.lean`; the task's
     `DB.Close.specNoErr`, named by the package's layout rule, as `DB.Begin_err`):
@@ -312,7 +312,7 @@ name, `os.OpenFile.specCreateS`), `Close` giving the file back (`fileHolds i D`)
     `maxAddr`), and the step to itself (`e' = ExternalOp fsExt.name "Mmap" (Val v)`, `h' = h`,
     `st' = st`), as Perennial's `AllocOOMS`. `IsFsStep`'s `mmap` unchanged (any nonzero errno,
     `ENOMEM` included).
-  - **The premise** (`Premises.lean`, pending review): `MapLockOk "Mmap" v e' := (∃ r, e' = osRes r 0)
+  - **The premise** (`Premises.lean` (renamed 2026-12-05: `Assumptions.lean`), pending review): `MapLockOk "Mmap" v e' := (∃ r, e' = osRes r 0)
     ∨ e' = ExternalOp fsExt.name "Mmap" (Val v)`: under `NoMapLockErr`, a covered `mmap` returns a
     mapping or does not return. `noMapLockErr_keeps` re-proved (`heapRendered_map`).
   - **The proofs' side**: `mmap` is not atomic any more (`fsOp_atomic` needs `[FsRetOp o]`); the
@@ -365,7 +365,7 @@ name, `os.OpenFile.specCreateS`), `Close` giving the file back (`fileHolds i D`)
     maps that may hold all `2 ^ 63` nonnegative fds: from such a state `open` has no success, so
     `NoIoErr` keeps every errno there (its doc: "`EMFILE` with no free fd"), and no spec can state
     "no error" without knowing the state has a free fd, which no resource of the logic says (fds are
-    not counted). Either a premise (a bound on open fds, the closed theorems' or a `StepPrem`), or a
+    not counted). Either a premise (a bound on open fds, the closed theorems' or a `StepPrem` (renamed 2026-12-05: `StepAssumption`)), or a
     semantics change as S3b's for `mmap`: `open` with no free fd does not return (a stall, like
     `MmapStall`, Go's out of file descriptors outside the model). Both trusted, so not made here. With
     either, the rest is mechanical, and was drafted (not committed): `wp_fs_stepM` handing the
@@ -442,7 +442,7 @@ name, `os.OpenFile.specCreateS`), `Close` giving the file back (`fileHolds i D`)
   `DB.Close_ownNoErr`; item 3 (`Open_sharedNoErr.spec`) **not done: as written it is false**, below. No new
   `axiom` or `sorry`, no closed theorem's statement changed. `notes/decisions.md`, "fsExt: `open` with no
   free fd does not return (a premise, not a stall rule); `madvise` a step of the extension".
-  - **`open` with no free fd** (premise, `Premises.lean`, pending review; Go example
+  - **`open` with no free fd** (premise, `Premises.lean` (renamed 2026-12-05: `Assumptions.lean`), pending review; Go example
     `premise_no_map_lock_err.go`): `NoMapLockErr`'s new clause, `MapLockCovers "Open"` (a covered path,
     no free fd) and `MapLockOk "Open"` (`EINTR`, fd `-1`, or errno 0): the models retry `EINTR`, so the
     call does not return out of fds. Not a stall rule in `FsStep`: that makes `open` non-atomic, and

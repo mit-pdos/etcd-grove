@@ -1,6 +1,6 @@
 /-
 Crash adequacy for a program with Linux files under premises on its executions: on the extension's
-steps (`SQ`) and on crashes (`Q`), `fsSemWithS SQ Q` (`Premises.lean`). The proof of the program
+steps (`SQ`) and on crashes (`Q`), `fsSemWithS SQ Q` (`Assumptions.lean`). The proof of the program
 is over the restricted semantics, which the specs hold over when `SQ` keeps a step (`FsSemOk`,
 `fsSemWithS_ok`). Untrusted.
 -/
@@ -24,24 +24,24 @@ attribute [local instance] fsExts fsExtsInterp fsExts_hasReflect
 /-! ## Crash adequacy under premises on steps and crashes -/
 
 /-- The semantics of a program with Linux files, steps restricted by `SQ` and crashes by `Q`. -/
-@[reducible] def fsExtsSemanticsWithS (SQ : StepPrem) (Q : OsState → OsState → Prop) :
+@[reducible] def fsExtsSemanticsWithS (SQ : StepAssumption) (Q : OsState → OsState → Prop) :
     @GooseSemantics fsExts := @GooseSemantics.mk fsExts (fsSemWithS SQ Q, reflect_semantics, ⟨⟩)
 
-@[reducible] def fsExtsCrashInterpWithS (SQ : StepPrem) (Q : OsState → OsState → Prop) :
+@[reducible] def fsExtsCrashInterpWithS (SQ : StepAssumption) (Q : OsState → OsState → Prop) :
     @GooseCrashInterp fsExts (fsExtsSemanticsWithS SQ Q) fsExtsInterp :=
   @GooseCrashInterp.mk fsExts (fsExtsSemanticsWithS SQ Q) fsExtsInterp (fs_crash_interpS SQ Q, reflect_crash_interp, ⟨⟩)
 
 set_option linter.defProp false in
 /-- The program's extension is the file extension, with the restricted semantics: the specs, stated
 over a semantics with `FsSemOk` (`fsSemWithS_ok`), apply to it. -/
-@[reducible] def fsExtsWithS_hasFs (SQ : StepPrem) (Q : OsState → OsState → Prop) :
+@[reducible] def fsExtsWithS_hasFs (SQ : StepAssumption) (Q : OsState → OsState → Prop) :
     letI := fsExtsSemanticsWithS SQ Q; letI := fsSemWithS SQ Q; HasExt fsExt :=
   letI := fsExtsSemanticsWithS SQ Q; letI := fsSemWithS SQ Q
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
 set_option linter.defProp false in
 /-- The program has Go's reflection extension, with the restricted semantics (by computation). -/
-@[reducible] def fsExtsWithS_hasReflect (SQ : StepPrem) (Q : OsState → OsState → Prop) :
+@[reducible] def fsExtsWithS_hasReflect (SQ : StepAssumption) (Q : OsState → OsState → Prop) :
     letI := fsExtsSemanticsWithS SQ Q; HasExt reflectExt :=
   letI := fsExtsSemanticsWithS SQ Q
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
@@ -50,7 +50,7 @@ section adequacySQ
 variable [GoGlobalContext] {GF : BundledGFunctors}
 
 /-- The start resources of `[fsExt]`, as `fs_start`, for the restricted semantics. -/
-theorem fs_startS (SQ : StepPrem) (Q : OsState → OsState → Prop) (hk : StepKeeps SQ)
+theorem fs_startS (SQ : StepAssumption) (Q : OsState → OsState → Prop) (hk : StepKeeps SQ)
     [hG : HeapGS .hasLC GF] :
     letI := fsExtsSemanticsWithS SQ Q; letI := fsSemWithS SQ Q; letI := fsExtsWithS_hasFs SQ Q
     ∀ (σ : state) (_ : FsInit (extLocal fsExt σ.world)), (⊢ extsLocalStart (GF := GF) σ.world ={⊤}=∗
@@ -92,7 +92,7 @@ and whose crashes are `OsCrash ∧ Q` (`fsExtsSemanticsWithS SQ Q`). The proof o
 in the terms of that semantics (the specs hold over it when `SQ` keeps a step, `fsSemWithS_ok`), and
 after a crash gets `crashRest Q`. With `SQ` true of every step, the executions are
 `fsQ_crash_adequacy`'s. -/
-theorem fsSQ_crash_adequacy (SQ : StepPrem) (Q : OsState → OsState → Prop) (hk : StepKeeps SQ)
+theorem fsSQ_crash_adequacy (SQ : StepAssumption) (Q : OsState → OsState → Prop) (hk : StepKeeps SQ)
     [hPre : GooseGpreS GF] :
     letI := fsExtsSemanticsWithS SQ Q; letI := fsSemWithS SQ Q
     letI := fsExtsWithS_hasFs SQ Q
@@ -168,7 +168,7 @@ theorem fsSQ_crash_adequacy (SQ : StepPrem) (Q : OsState → OsState → Prop) (
 /-- `fsSQ_crash_adequacy` with the thread bound on the execution (Perennial's
 `goose_crash_adequacy_below`): about every execution with crashes along which fewer than `T`
 threads are live (`RealCrashNstepsBelow`), so the step count is not bounded by `T`. -/
-theorem fsSQ_crash_adequacy_below (SQ : StepPrem) (Q : OsState → OsState → Prop) (hk : StepKeeps SQ)
+theorem fsSQ_crash_adequacy_below (SQ : StepAssumption) (Q : OsState → OsState → Prop) (hk : StepKeeps SQ)
     [hPre : GooseGpreS GF] :
     letI := fsExtsSemanticsWithS SQ Q; letI := fsSemWithS SQ Q
     letI := fsExtsWithS_hasFs SQ Q
