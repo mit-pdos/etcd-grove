@@ -5772,3 +5772,10 @@ changes; the rest (the `∀ Ir'` of `HmetaSnap`/`srvMetaSnap`/`specSnapM`, `meta
   four `bootstrap.wp_proof*` and no other axiom. `wp_proofOne`, `wp_proofUnserved`, `wp_proof_dist`: `consInv`,
   `consLk`, `TLink`, `metaTMR`, `bootOk`; `wp_proofRestart`: those with `bootOkR` and `bootstrapRestartContract` in
   place of `bootOk`. `srvMetaSnap`, `lkMove`, `snapOpenK`, `recSnapPre` and the `bootBackend*` rows reach none.
+- **Reviews:** (c2b) re-check of D1/D2 as built (`notes/axiom-review/b1-c2b-recheck.md`) and (g) the `bootEnded` guard
+  and every other deviation (`b1-g-guard-deviations.md`): the four axioms survive. Signed off to land alone, ahead of
+  B1 (coordinator-E, #50 7445634145).
+- **Open item for B2's proof (not trust; review (g)):** `lkMove γ srvLink True` is false as stated (`∀ s s'`), since
+  `ixLinkAt` depends on `eff`, `p` and `pending`. `ci_load_store_au` changes only `k`, and the runtime reaches it after
+  a snapshot swap's `SetBackend`. So once the server's link is in place, `wp_ci_get` needs a narrower mover that only
+  changes `k` (e.g. `lkMoveK γ Lk M := □ ∀ s k, M -∗ consLk γ Lk s -∗ M ∗ consLk γ Lk {s with k}`).
