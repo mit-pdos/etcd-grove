@@ -148,34 +148,34 @@ theorem srvWalRowT_crash (id : w64) (B : SrvRowsB GF) (w : WalPh) :
     ipureintro; exact hf
 
 /-- The backend row's file system and the old generation's shared mode (every phase whose row is not `False`). -/
-theorem srvBkRow_shared (B : SrvRowsB GF) (KT KP : IProp GF) (KB : Data → Data → IProp GF) (b : BkPh) :
+theorem srvBkRow_shared (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data → Data → IProp GF) (b : BkPh) :
     srvBkRowT B KT KB b ∗ □ srvBkRowP B KP KB b ⊢
       srvBkRowT B KT KB b ∗ ⌜∃ c, theFs GF = some c⌝ ∗ onFs (osSharedInv B.a.R) := by
   cases b with
   | settled =>
     simp only [srvBkRowT, srvBkRowP]
-    iintro ⟨⟨%hfs, H1, H2, H3, H4, H5, H6⟩, #Hsh, -⟩
-    iframe H1 H2 H3 H4 H5 H6 Hsh
+    iintro ⟨⟨%hfs, H1, H2, H3, H4, H5, H6, H7, H8⟩, #Hsh, -⟩
+    iframe H1 H2 H3 H4 H5 H6 H7 H8 Hsh
     ipureintro; exact ⟨hfs, hfs⟩
   | open0 =>
     simp only [srvBkRowT, srvBkRowP]
-    iintro ⟨⟨%hfs, H1, H2, H3, H4⟩, #Hsh, -⟩
-    iframe H1 H2 H3 H4 Hsh
+    iintro ⟨⟨%hfs, H1, H2, H3, H4, H5, H6⟩, #Hsh, -⟩
+    iframe H1 H2 H3 H4 H5 H6 Hsh
     ipureintro; exact ⟨hfs, hfs⟩
   | stopped =>
     simp only [srvBkRowT, srvBkRowP]
-    iintro ⟨⟨%hfs, H1, H2, H3, H4⟩, #Hsh, -⟩
-    iframe H1 H2 H3 H4 Hsh
+    iintro ⟨⟨%hfs, H1, H2, H3, H4, H5, H6⟩, #Hsh, -⟩
+    iframe H1 H2 H3 H4 H5 H6 Hsh
     ipureintro; exact ⟨hfs, hfs⟩
   | renamed j =>
     simp only [srvBkRowT, srvBkRowP]
-    iintro ⟨⟨%hfs, H1, H2⟩, #Hsh⟩
-    iframe H1 H2 Hsh
+    iintro ⟨⟨%hfs, H1, H2, H3⟩, #Hsh⟩
+    iframe H1 H2 H3 Hsh
     ipureintro; exact ⟨hfs, hfs⟩
   | open1 j =>
     simp only [srvBkRowT, srvBkRowP]
-    iintro ⟨⟨%hfs, H1, H2, H3, H4⟩, #Hsh, -⟩
-    iframe H1 H2 H3 H4 Hsh
+    iintro ⟨⟨%hfs, H1, H2, H3, H4, H5⟩, #Hsh, -⟩
+    iframe H1 H2 H3 H4 H5 Hsh
     ipureintro; exact ⟨hfs, hfs⟩
 
 /-- An image's pure facts. -/
@@ -232,8 +232,8 @@ theorem bkRowK_next_settled (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState �
     (γ : SrvRaft) (B : SrvRowsB GF) (R' : Roots) (tt : Bool) (Dx : List Ino)
     (hDx : ∀ i, V'.now.entry B.J go!"db" = some (.file i) → i ∉ Dx) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
-    ⊢ srvBkRowT B (srvKBC B.γm B.γf B.Dn) (srvKBWF γ B.ρo B.γm B.γf B.Dn) .settled -∗
-      srvBkRowP B (bkPayload γ B.ρo B.Dn B.Dn) (srvKBWF γ B.ρo B.γm B.γf B.Dn) .settled -∗
+    ⊢ srvBkRowT B (srvKBC B.γm B.γf B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) .settled -∗
+      srvBkRowP B (bkPayload γ B.ρo B.Dn B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) .settled -∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) Dx tt V' -∗
       (∀ i' : Ino, ⌜V'.now.entry B.J go!"db" = some (.file i')⌝ -∗
         bkNameF (hG := ⟨G, etcd_dist.atCtx L'⟩) R' B.J i') ={⊤}=∗
@@ -243,7 +243,7 @@ theorem bkRowK_next_settled (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState �
         crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) (i' :: Dx) tt V' := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro HT HP Hrest Hnm
-  icases srvBkRow_settled B _ _ (srvKBWF γ B.ρo B.γm B.γf B.Dn) $$ [HT HP] with ⟨Hrow, HKC, HKP, -, -, -⟩
+  icases srvBkRow_settled B _ _ (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) $$ [HT HP] with ⟨Hrow, HKC, HKP, -, -, -, -, -⟩
   · iframe HT HP
   ihave HK := (srvKBW_split γ B.ρo B.γm B.γf B.Dn).2 $$ [HKP HKC]
   · iframe HKP HKC
@@ -283,10 +283,10 @@ theorem bkRowK_next_settled (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState �
 `B.is` and `B.Ds`; their claim on `db` is the share `½` ((F)); the crash leaves it in the old generation. -/
 theorem bkRowK_next_rec (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsState → Prop)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
-    (γ : SrvRaft) (B : SrvRowsB GF) (i0 : Ino) (D0 : Data) (R' : Roots) (tt : Bool) (Dx : List Ino)
+    (γ : SrvRaft) (B : SrvRowsB GF) (γr : GName) (i0 : Ino) (D0 : Data) (R' : Roots) (tt : Bool) (Dx : List Ino)
     (hDx : ∀ i, V'.now.entry B.J go!"db" = some (.file i) → i ∉ Dx) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
-    ⊢ bkOpenRow B.a.R B.J i0 D0 (srvKBWF γ B.ρo B.γm B.γf B.Dn) -∗
+    ⊢ bkOpenRow B.a.R B.J i0 D0 (srvKBWF γ B.ρo B.γm B.γf γr B.Dn) -∗ srvLive γr -∗
       crashed (hC := L.goose_crashGS) -∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) Dx tt V' -∗
       (∀ i' : Ino, ⌜V'.now.entry B.J go!"db" = some (.file i')⌝ -∗
@@ -296,7 +296,7 @@ theorem bkRowK_next_rec (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → Os
         srvKBW (hG := ⟨G, etcd_dist.atCtx L'⟩) γ B.ρo B.γm B.γf D' D' ∗
         crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) (i' :: Dx) tt V' := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  iintro Hrow #Hcr Hrest Hnm
+  iintro Hrow Hv #Hcr Hrest Hnm
   ihave %hfs : ⌜∃ c, theFs GF = some c⌝ $$ [Hrow]
   · iunfold bkOpenRow at Hrow
     icases Hrow with ⟨%hfs, -⟩
@@ -319,10 +319,11 @@ theorem bkRowK_next_rec (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → Os
     isplitl [Hf']
     · iexact Hf'
     iexact Hnm
-  isplitl [HK]
-  · iapply (srvKBW_ctx L L' γ B.ρo B.γm B.γf D' D')
+  isplitl [HK Hv]
+  · icases srvKBWF_notRetired (hG := ⟨G, etcd_dist.atCtx L⟩) γ B.ρo B.γm B.γf γr B.Dn Dl Dn $$ [HK Hv] with ⟨HK, -⟩
+    · iframe HK Hv
+    iapply (srvKBW_ctx L L' γ B.ρo B.γm B.γf D' D')
     iapply (srvKBW_at (hG := ⟨G, etcd_dist.atCtx L⟩) γ B.ρo B.γm B.γf Dl Dn D' hD')
-    iapply (srvKBWF_srvKBW (hG := ⟨G, etcd_dist.atCtx L⟩) γ B.ρo B.γm B.γf B.Dn Dl Dn)
     iexact HK
   iexact Hrest
 
@@ -331,10 +332,10 @@ theorem bkRowK_next_rec (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → Os
 with its data `B.Ds`), its data `D'`, one of the payload's two images (`D' = Ka ∨ D' = Kb`), and the payload
 `srvKBWF … Ka Kb`, read as `srvKBW` at `D'` (`srvKBWF_srvKBW`, `srvKBW_at`). -/
 theorem bkRowK_next_ren (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsState → Prop)
-    (γ : SrvRaft) (B : SrvRowsB GF) (j : w64) (R' : Roots) (tt : Bool) (Dx : List Ino)
+    (γ : SrvRaft) (B : SrvRowsB GF) (γr : GName) (j : w64) (R' : Roots) (tt : Bool) (Dx : List Ino)
     (hDx : ∀ i, V'.now.entry B.J go!"db" = some (.file i) → i ∉ Dx) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
-    ⊢ bkRenRow B.a.R B.J B.i0 B.is j B.Ds (srvKBWF γ B.ρo B.γm B.γf B.Dn) -∗
+    ⊢ bkRenRow B.a.R B.J B.i0 B.is j B.Ds (srvKBWF γ B.ρo B.γm B.γf γr B.Dn) -∗ srvLive γr -∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) Dx tt V' -∗
       (∀ i' : Ino, ⌜V'.now.entry B.J go!"db" = some (.file i')⌝ -∗
         bkNameF (hG := ⟨G, etcd_dist.atCtx L'⟩) R' B.J i') ={⊤}=∗
@@ -343,7 +344,7 @@ theorem bkRowK_next_ren (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → Os
         srvKBW (hG := ⟨G, etcd_dist.atCtx L'⟩) γ B.ρo B.γm B.γf D' D' ∗
         crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) (i' :: Dx) tt V' := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  iintro Hrow Hrest Hnm
+  iintro Hrow Hv Hrest Hnm
   ihave %hfs : ⌜∃ c, theFs GF = some c⌝ $$ [Hrow]
   · iunfold bkRenRow at Hrow
     icases Hrow with ⟨%hfs, -⟩
@@ -367,10 +368,11 @@ theorem bkRowK_next_ren (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → Os
     isplitl [Hf']
     · iexact Hf'
     iexact Hnm
-  isplitl [HK]
-  · iapply (srvKBW_ctx L L' γ B.ρo B.γm B.γf D' D')
+  isplitl [HK Hv]
+  · icases srvKBWF_notRetired (hG := ⟨G, etcd_dist.atCtx L⟩) γ B.ρo B.γm B.γf γr B.Dn Ka Kb $$ [HK Hv] with ⟨HK, -⟩
+    · iframe HK Hv
+    iapply (srvKBW_ctx L L' γ B.ρo B.γm B.γf D' D')
     iapply (srvKBW_at (hG := ⟨G, etcd_dist.atCtx L⟩) γ B.ρo B.γm B.γf Ka Kb D' hD')
-    iapply (srvKBWF_srvKBW (hG := ⟨G, etcd_dist.atCtx L⟩) γ B.ρo B.γm B.γf B.Dn Ka Kb)
     iexact HK
   iexact Hrest
 
@@ -382,8 +384,8 @@ theorem bkRowK_next (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsStat
     (γ : SrvRaft) (B : SrvRowsB GF) (b : BkPh) (R' : Roots) (tt : Bool) (Dx : List Ino)
     (hDx : ∀ i, V'.now.entry B.J go!"db" = some (.file i) → i ∉ Dx) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
-    ⊢ srvBkRowT B (srvKBC B.γm B.γf B.Dn) (srvKBWF γ B.ρo B.γm B.γf B.Dn) b -∗
-      srvBkRowP B (bkPayload γ B.ρo B.Dn B.Dn) (srvKBWF γ B.ρo B.γm B.γf B.Dn) b -∗
+    ⊢ srvBkRowT B (srvKBC B.γm B.γf B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) b -∗
+      srvBkRowP B (bkPayload γ B.ρo B.Dn B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) b -∗
       crashed (hC := L.goose_crashGS) -∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) Dx tt V' -∗
       (∀ i' : Ino, ⌜V'.now.entry B.J go!"db" = some (.file i')⌝ -∗
@@ -399,25 +401,28 @@ theorem bkRowK_next (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsStat
     iapply bkRowK_next_settled L L' V' Q γ B R' tt Dx hDx $$ HT HP Hrest Hnm
   | open0 =>
     iintro HT HP Hcr Hrest Hnm
-    ihave Hrow := srvBkRow_open0 B _ _ (srvKBWF γ B.ρo B.γm B.γf B.Dn) $$ [HT HP]
+    ihave Hrow := srvBkRow_open0 B _ _ (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) $$ [HT HP]
     · iframe HT HP
-    iapply bkRowK_next_rec L L' V' Q hQ γ B B.i0 B.Dn R' tt Dx hDx $$ Hrow Hcr Hrest Hnm
+    icases Hrow with ⟨Hrow, Hv, -⟩
+    iapply bkRowK_next_rec L L' V' Q hQ γ B B.γr B.i0 B.Dn R' tt Dx hDx $$ Hrow Hv Hcr Hrest Hnm
   | stopped =>
     iintro HT HP Hcr Hrest Hnm
-    ihave Hrow := srvBkRow_stopped B _ _ (srvKBWF γ B.ρo B.γm B.γf B.Dn) $$ [HT HP]
+    ihave Hrow := srvBkRow_stopped B _ _ (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) $$ [HT HP]
     · iframe HT HP
-    iapply bkRowK_next_rec L L' V' Q hQ γ B B.i0 B.Dn R' tt Dx hDx $$ Hrow Hcr Hrest Hnm
+    icases Hrow with ⟨Hrow, Hv, -⟩
+    iapply bkRowK_next_rec L L' V' Q hQ γ B B.γr B.i0 B.Dn R' tt Dx hDx $$ Hrow Hv Hcr Hrest Hnm
   | renamed j =>
     iintro HT HP - Hrest Hnm
-    ihave Hrow := srvBkRow_renamed B _ _ (srvKBWF γ B.ρo B.γm B.γf B.Dn) j $$ [HT HP]
+    ihave Hrow := srvBkRow_renamed B _ _ (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) j $$ [HT HP]
     · iframe HT HP
-    icases Hrow with ⟨Hrow, -⟩
-    iapply bkRowK_next_ren L L' V' Q γ B j R' tt Dx hDx $$ Hrow Hrest Hnm
+    icases Hrow with ⟨Hrow, -, Hv⟩
+    iapply bkRowK_next_ren L L' V' Q γ B B.γr1 j R' tt Dx hDx $$ Hrow Hv Hrest Hnm
   | open1 j =>
     iintro HT HP Hcr Hrest Hnm
-    ihave Hrow := srvBkRow_open1 B _ _ (srvKBWF γ B.ρo B.γm B.γf B.Dn) j $$ [HT HP]
+    ihave Hrow := srvBkRow_open1 B _ _ (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) j $$ [HT HP]
     · iframe HT HP
-    iapply bkRowK_next_rec L L' V' Q hQ γ B B.is B.Ds R' tt Dx hDx $$ Hrow Hcr Hrest Hnm
+    icases Hrow with ⟨Hrow, Hv⟩
+    iapply bkRowK_next_rec L L' V' Q hQ γ B B.γr1 B.is B.Ds R' tt Dx hDx $$ Hrow Hv Hcr Hrest Hnm
 
 /-- **`srvKeepRF_crash.law` holds** (B4-R item 5; `notes/etcd-crash-b4r.md`): the backend row's file system and the
 old generation's shared mode (`srvBkRow_shared`), the old tree's spine to the snapshot directory
