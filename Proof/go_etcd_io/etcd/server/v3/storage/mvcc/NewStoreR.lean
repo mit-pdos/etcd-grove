@@ -361,7 +361,7 @@ theorem mvcc.NewStore.wp_proofR
   -- the API's ghost names at the image's log and compaction revision
   obtain ⟨pr, hpr⟩ := mvcc.pndW_compl wq
   imod (mvcc.api.absNames_alloc_store (GF := GF) ([[], []] ++ R) r.crev _ pr hpr «$r0_ptr»)
-    with ⟨%γa, HXa, HYa, HFla, HCa, HCp, HCc1, HCc4, #HClb, HCt, HCn, #HCl0, HwY, HwM, HCrdk⟩
+    with ⟨%γa, HXa, HYa, HFla, HCa, HCp, HCc1, HCc4, #HClb, HCt, HCn, #HCl0, HwY, HwM, HCrdk, HCwo⟩
   obtain ⟨γ, hγi, hγb, hγc, hγl, hγr, hγh, hγhf, hγk, hγm, hγfin, hγs, hγok, hγw, hγwr, hγwk,
       hγwv, hγcur, hγrst, hγtk, hγtko, hγwsd, hγtkw, hγtkr, hγmk, hγcm, hγsx, hγcp, hγapi, hγrcv,
       hγjc, hγrcl, hγrc⟩ :
@@ -609,7 +609,7 @@ theorem mvcc.NewStore.wp_proofR
       (mvcc.nsRevQ «$r0_ptr» γ r ([[], []] ++ R) ents ti) -∗
       |={⊤}=> mvcc.nsReady «$r0_ptr» γ d r ([[], []] ++ R) ti
       $$ [HiwNR Hil Hc1 Hc2 Hauth HauthR Htoks Hwv1 Hwv2 Hwk HviewW HviewP Hcres Hrg Hmrest HvalsL HbkT
-        Hlrd HYa HwY Hrcv1 HXa HFla HcurWi HcurRev HcurPool HcurF HrstF HrstR Htka Htkoa Htkwa Htkra
+        Hlrd HYa HwY HCwo Hrcv1 HXa HFla HcurWi HcurRev HcurPool HcurF HrstF HrstR Htka Htkoa Htkwa Htkra
         Hrts fifoSched stopc HcuR HcuM Hright Hcmp0 Hjc1 Hsrm Hq0 HsStop Hstop Hwr HwM HwsdL HrcM]
   · iintro HD
     iunfold mvcc.restoreDone at HD
@@ -688,11 +688,13 @@ theorem mvcc.NewStore.wp_proofR
       iapply mvcc.rcvW_intro; iexact Hrcv1
     ihave Hlrd : lease.lessorRdOf γ.leases $$ [Hlrd]
     · rw [hγl]; iexact Hlrd
-    ihave HL : mvcc.writerL «$r0_ptr» γ $$ [Hauth Hiw Hc1 Hwv1 HcurA Hlrd HY Hrtk]
+    ihave Hwo : mvcc.api.woTok γ.api $$ [HCwo]
+    · rw [hγapi]; iexact HCwo
+    ihave HL : mvcc.writerL «$r0_ptr» γ $$ [Hauth Hiw Hc1 Hwv1 HcurA Hlrd HY Hrtk Hwo]
     · iunfold mvcc.writerL
       iexists ([[], []] ++ R), 2 ^ 63 - 3 - ([[], []] ++ R).length
       simp only [named]
-      iframe Hauth Hiw Hc1 Hwv1 HcurA Hlrd HY Hrtk
+      iframe Hauth Hiw Hc1 Hwv1 HcurA Hlrd HY Hrtk Hwo
       iframe #
       ipureintro
       exact ⟨by omega, by simp, mvcc.LogShape.init hR.1⟩

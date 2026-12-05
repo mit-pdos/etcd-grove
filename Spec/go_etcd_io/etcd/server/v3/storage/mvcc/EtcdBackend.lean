@@ -249,7 +249,10 @@ backend's batch session admits only `Unlock` after an `UnsafeDelete`, and the de
 at `End`: the review of round 14): what comes back is `End` for the transaction, as
 `Txn.End.contract` states it at a write view, **once** (2026-11-06: a one-shot wand, until then a
 Hoare triple, which is persistent: it would let `End` run twice on one transaction, whose second
-`Unlock` of the batch lock panics, so the law was false; `lessor.Revoke` calls it once). -/
+`Unlock` of the batch lock panics, so the law was false; `lessor.Revoke` calls it once). The open
+write's ticket (`mvccWOpen`, (T), 2026-12-05) goes back to mvcc in the inner bump update, as in
+`Txn.End.contract`; the law gives no ticket out itself: the lessor's revoke holds it only between
+its deleter's begin update and this bump update, inside its own pair of updates. -/
 abbrev mvccTxn_leaseDelete.law : Prop :=
   ∀ (tw : GoInterfaceOk) γ trace σ pend (q : Qp) (bk : KBReal) (Pk : IProp GF) (t : Loc)
     (b : GoInterface) (key : GoSlice) (k : GoString) (dq : DFrac) (S : GoString → Prop)
@@ -265,7 +268,7 @@ abbrev mvccTxn_leaseDelete.law : Prop :=
               mvccBackend γ q (etcdStorage bk) Pk ∗ Pk ∗
               AU <{ ∃∃ (σ1 : MvccState), mvccState γ σ1 }> @ ⊤ \ ↑mvccN, ∅
                 <{ ⌜σ1 = σ⌝ ∗ mvccState γ (σ1.notify pend) ∗ ⧖ (logCh (σ1.log ++ [pend])), COMM
-                    AU <{ ∃∃ (σ2 : MvccState), mvccState γ σ2 }> @ ⊤ \ ↑mvccN, ∅
+                    AU <{ ∃∃ (σ2 : MvccState), mvccState γ σ2 ∗ mvccWOpen γ }> @ ⊤ \ ↑mvccN, ∅
                       <{ ⌜σ2 = σ.notify pend⌝ ∗ mvccState γ σ2.commitPending, COMM Q }> }> -∗
             ▷ (mvccReaders γ 1 ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ Q -∗ Ψ #()) -∗
             WP (App (Val #(methods tw.ty go!"End" tw.v)) (Val #())) {{ Ψ }}) -∗ Φ #()) ⊢
@@ -410,6 +413,24 @@ abbrev mvccImage_commitE.law : Prop :=
     backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
     backend.fkdOwn bk.γB (backend.fkVals S) ∗
     ⌜σ.pending = none⌝ ∗ □ mvccRegd bk ∗ ∃ u : Bool, □ mvccImage S σ.log σ.crev u
+
+/-- **The open write's ticket is timeless** (it is sealed; for a client that keeps it in an
+invariant, `kvStoreInv`'s row). -/
+abbrev mvccWOpen_timeless.law : Prop :=
+  ∀ γ : MvccName, Timeless (mvccWOpen (GF := GF) γ)
+
+/-- **At a commit, no write transaction is open** ((T), 2026-12-05, coordinator-E #50 7439996882):
+with the store's handle, a share of its backend and the batch lock's resource (what a commit of
+the batch lock holds), the open write's ticket is refuted. In Go: the batch lock is
+`batchTx.Mutex` (`server/storage/backend/batch_tx.go:94`), and every commit runs under it; the
+writer holds it from `Write`'s `LockInsideApply` to `End`'s `Unlock`, and the ticket is out only
+in between (the non-author review, #50 7440191891). Proof:
+checked in, the writer's state holds the ticket (two tickets are a contradiction); checked out,
+`mvccW bk.gx`'s writer key excludes it; frozen or restoring, the share. -/
+abbrev mvccWOpen_excl.law : Prop :=
+  ∀ (E : CoPset) (kv : GoInterface) (γ : MvccName) (q : Qp) (bk : KBReal) (Pk : IProp GF),
+  ↑mvccN ⊆ E →
+  isMvcc (GF := GF) kv γ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗ mvccWOpen γ ={E}=∗ False
 
 end commit
 

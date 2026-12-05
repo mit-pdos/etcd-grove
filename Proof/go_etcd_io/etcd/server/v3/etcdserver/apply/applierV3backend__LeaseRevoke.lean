@@ -131,11 +131,11 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
     · simp only [hid, decide_true, ↓reduceIte]
       isplitl
       · iapply HauB $$ %log %c %_ Hw
-        iintro Hw
+        iintro Hw Hwo
         rw [show (srvApi.stAt log c).log = log from rfl]
         iintro #Hwit
         iapply HauE $$ %log %c %_ %E.win Hw HWt Hnx
-          %(fun _ => apply.revokeWinTgt E.win rq id log L Hwt Hrq.1 Hrq.2.1) Hwit
+          %(fun _ => apply.revokeWinTgt E.win rq id log L Hwt Hrq.1 Hrq.2.1) Hwit Hwo
       itrivial
     · simp only [hid, decide_false, Bool.false_eq_true, ↓reduceIte]
       isplitr

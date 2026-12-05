@@ -193,9 +193,9 @@ theorem runner.apply.wp_proof
     wp_apply (hKW v.ι.kv trc true 1 _ iprop(True) (hookPre mp (W64 ((v.ops + 1 : Nat) : Int)) s0)
         iprop(True ∗ hookPost mp (W64 ((v.ops + 1 : Nat) : Int))) f
         (fun σ' => iprop(⌜σ' = σOf ks ops v.ops⌝ ∗ ghostVar v.ι.ret qw () ∗
-          ghostVar m.σ (1 : Qp).half (σOf ks ops v.ops))))
+          ghostVar m.σ (1 : Qp).half (σOf ks ops v.ops) ∗ mvccWOpen v.ι.kv)))
       $$ [Hr1 Htrc Hback Happ Hsav Hau]
-      as %tw ⟨Htrc, Hback, ⟨%σ0, Htw, %Hσ0, Hret, Hσw⟩, -, Hpost⟩
+      as %tw ⟨Htrc, Hback, ⟨%σ0, Htw, %Hσ0, Hret, Hσw, Hwo⟩, -, Hpost⟩
     · iframe #; iframe
       isplitr; · ipureintro; exact Htrn
       isplitl; · iunfold hookPre; iframe; ipureintro; omega
@@ -291,9 +291,9 @@ theorem runner.apply.wp_proof
         iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
           mvccTxn (interface.mkOk tty tv) v.ι.kv trc
             (.write (σOf ks ops v.ops) ([] ++ [.put o.key o.val o.lease])) ∗
-          mvccBackend v.ι.kv 1 (etcdStorage v.bk) iprop(True))
+          mvccBackend v.ι.kv 1 (etcdStorage v.bk) iprop(True) ∗ mvccWOpen v.ι.kv)
         (mvccBackend v.ι.kv 1 (etcdStorage v.bk) iprop(True)) lead hokP hlenH hpnH hb1 (by omega))
-      $$ [Hrd Hrev Hkv Hinc Hpp Hlead Hcb Htw Hback] as ⟨Hrd, Hrev, Hkv, Hinc, Hr1, Hback, Hlead⟩
+      $$ [Hrd Hrev Hkv Hinc Hpp Hlead Hcb Htw Hback Hwo] as ⟨Hrd, Hrev, Hkv, Hinc, Hr1, Hback, Hlead⟩
     · iframe; iframe #
     (try wp_auto)
     ihave Hrdrs := hR1.2 $$ [$Hrdrs $Hr1]
@@ -377,9 +377,9 @@ theorem runner.apply.wp_proof
     wp_apply (hKW v.ι.kv trc true 1 _ iprop(True) (hookPre mp (W64 ((v.ops + 1 : Nat) : Int)) s0)
         iprop(True ∗ hookPost mp (W64 ((v.ops + 1 : Nat) : Int))) f
         (fun σ' => iprop(⌜σ' = σOf ks ops v.ops⌝ ∗ ghostVar v.ι.ret qw () ∗
-          ghostVar m.σ (1 : Qp).half (σOf ks ops v.ops))))
+          ghostVar m.σ (1 : Qp).half (σOf ks ops v.ops) ∗ mvccWOpen v.ι.kv)))
       $$ [Hr1 Htrc Hback Happ Hsav Hau]
-      as %tw ⟨Htrc, Hback, ⟨%σ0, Htw, %Hσ0, Hret, Hσw⟩, -, Hpost⟩
+      as %tw ⟨Htrc, Hback, ⟨%σ0, Htw, %Hσ0, Hret, Hσw, Hwo⟩, -, Hpost⟩
     · iframe #; iframe
       isplitr; · ipureintro; exact Htrn
       isplitl; · iunfold hookPre; iframe; ipureintro; omega
@@ -458,9 +458,9 @@ theorem runner.apply.wp_proof
         iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
           mvccTxn (interface.mkOk tty tv) v.ι.kv trc
             (.write (σOf ks ops v.ops) ([] ++ pend')) ∗
-          mvccBackend v.ι.kv 1 (etcdStorage v.bk) iprop(True))
+          mvccBackend v.ι.kv 1 (etcdStorage v.bk) iprop(True) ∗ mvccWOpen v.ι.kv)
         (mvccBackend v.ι.kv 1 (etcdStorage v.bk) iprop(True)) lead hokP hlenH hpnH hb1 (by omega))
-      $$ [Hrd Hrev Hkv Hinc Hpp Hlead Hcb Htw Hback] as ⟨Hrd, Hrev, Hkv, Hinc, Hr1, Hback, Hlead⟩
+      $$ [Hrd Hrev Hkv Hinc Hpp Hlead Hcb Htw Hback Hwo] as ⟨Hrd, Hrev, Hkv, Hinc, Hr1, Hback, Hlead⟩
     · iframe; iframe #
     (try wp_auto)
     ihave Hrdrs := hR1.2 $$ [$Hrdrs $Hr1]

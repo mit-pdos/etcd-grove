@@ -62,12 +62,17 @@ structure AbsNames where
   (`rdkPool`) holds the authority, with a reader's lock slots and ticket for each token out, so a
   token is the right to one reader of the store, without a thread token -/
   rdk : GName := 0
+  /-- the open write's ticket (`mvccWOpen`, (T), 2026-12-05, coordinator-E #50 7439996882): a unit
+  ghost variable, whole; in the writer's checked-in state (`writerL`), with the client from
+  `Write`'s begin update to `End`'s bump update, with the transaction from the bump to its
+  check-in. Exclusive: at most one write is open, the one holding the batch lock. -/
+  wo : GName := 0
 
 instance absNames_countable : Pos.Countable AbsNames :=
   countableOfLeftInverse
-    (fun x : AbsNames => (x.abs, x.pnd, x.crevLb, x.tok, x.frz, x.nl, x.loc, x.wcr, x.rdk))
+    (fun x : AbsNames => (x.abs, x.pnd, x.crevLb, x.tok, x.frz, x.nl, x.loc, x.wcr, x.rdk, x.wo))
     (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1,
-      p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2⟩)
+      p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2⟩)
     (fun _ => rfl)
 
 /-- A compaction revision as the lower bound's count (`-1` is `0`). -/
@@ -112,6 +117,19 @@ theorem wcrPart_update (γ : AbsNames) (q1 q2 : Qp) (h : q1 + q2 = 1) (c1 c2 c' 
   unfold wcrPart
   iintro ⟨H1, H2⟩
   iapply ghostVar_update_2 c' γ.wcr c1 q1 c2 q2 h $$ H1 H2
+
+/-- **The open write's ticket** (`AbsNames.wo`, whole; `mvccWOpen`'s body). -/
+def woTok (γ : AbsNames) : IProp GF := ghostVar γ.wo 1 ()
+
+instance woTok_timeless (γ : AbsNames) : Timeless (woTok (GF := GF) γ) := by
+  unfold woTok; infer_instance
+
+/-- Two tickets are a contradiction. -/
+theorem woTok_excl (γ : AbsNames) : woTok (GF := GF) γ ∗ woTok γ ⊢ False := by
+  unfold woTok
+  iintro ⟨H1, H2⟩
+  ihave %Hv := ghostVar_valid_2 γ.wo () 1 () 1 $$ H1 H2
+  exact absurd Hv.1 (Qp_one_add_not_le 1)
 
 /-- A share `q` of the backend share token. -/
 def shareTok (γ : AbsNames) (q : Qp) : IProp GF := dghostVar γ.tok (.own q) ()
@@ -251,7 +269,7 @@ pending revision, the compaction authority, the whole share token and the frozen
 theorem absNames_alloc (L : Log) (c : Int) (p : Option (List Change)) (N : Log) (l : Loc) :
     ⊢ |==> ∃ γ : AbsNames, absPart (GF := GF) γ 1 L c ∗ pndPart γ 1 p ∗ crevAuth γ 1 c ∗
       crevAtLeast γ c ∗ shareTok γ 1 ∗ ghostVar γ.frz 1 false ∗ nlAuth γ 1 N ∗ locIs γ l ∗
-      wcrPart γ 1 c ∗ ownTokAuth γ.rdk 0 := by
+      wcrPart γ 1 c ∗ ownTokAuth γ.rdk 0 ∗ woTok γ := by
   imod ghostVar_alloc (GF := GF) (L, c) with ⟨%ga, Ha⟩
   imod ghostVar_alloc (GF := GF) p with ⟨%gp, Hp⟩
   imod mono_nat_own_alloc (GF := GF) (crevN c) with ⟨%gc, Hc, Hlb⟩
@@ -262,9 +280,10 @@ theorem absNames_alloc (L : Log) (c : Int) (p : Option (List Change)) (N : Log) 
   imod dghostVar_persist gl _ _ $$ Hl with #Hl
   imod ghostVar_alloc (GF := GF) c with ⟨%gw, Hw⟩
   imod ownTokAuth_alloc (GF := GF) with ⟨%gr, Hr⟩
+  imod ghostVar_alloc (GF := GF) () with ⟨%go, Ho⟩
   imodintro
-  iexists ⟨ga, gp, gc, gt, gf, gn, gl, gw, gr⟩
-  unfold absPart pndPart crevAuth crevAtLeast shareTok nlAuth locIs wcrPart
+  iexists ⟨ga, gp, gc, gt, gf, gn, gl, gw, gr, go⟩
+  unfold absPart pndPart crevAuth crevAtLeast shareTok nlAuth locIs wcrPart woTok
   iframe
   iexact Hl
 
@@ -327,9 +346,10 @@ theorem absNames_alloc_store (L : Log) (c : Int) (pw pr : Qp) (hp : pw + pr = 1)
       (absPart a (1 : Qp).half.half L c ∗ pndPart a pw none) ∗ ghostVar a.frz 1 false ∗
       absPart a (1 : Qp).half L c ∗ pndPart a pr none ∗ crevAuth a (1 : Qp).half c ∗
       crevAuth a (1 : Qp).half.half c ∗ crevAtLeast a c ∗ shareTok a 1 ∗ nlAuth a 1 L ∗
-      locIs a l ∗ wcrPart a (1 : Qp).half c ∗ wcrPart a (1 : Qp).half c ∗ ownTokAuth a.rdk 0 := by
+      locIs a l ∗ wcrPart a (1 : Qp).half c ∗ wcrPart a (1 : Qp).half c ∗ ownTokAuth a.rdk 0 ∗
+      woTok a := by
   iintro
-  imod absNames_alloc (GF := GF) L c none L l with ⟨%a, Ha, Hp, Hc, #Hlb, Ht, Hf, Hn, #Hl, Hw, Hr⟩
+  imod absNames_alloc (GF := GF) L c none L l with ⟨%a, Ha, Hp, Hc, #Hlb, Ht, Hf, Hn, #Hl, Hw, Hr, Ho⟩
   have hw := (wcrPart_fractional (GF := GF) a c).fractional (1 : Qp).half (1 : Qp).half
   rw [Qp.half_add_half] at hw
   icases hw.1 $$ Hw with ⟨Hw1, Hw2⟩
@@ -350,7 +370,7 @@ theorem absNames_alloc_store (L : Log) (c : Int) (pw pr : Qp) (hp : pw + pr = 1)
   icases hp'.1 $$ Hp with ⟨Hpw, Hpr⟩
   imodintro
   iexists a
-  iframe Hf Ha1 Hpr Hc1 Hc4 Ht Hlb Hn Hl Hw1 Hw2 Hr
+  iframe Hf Ha1 Hpr Hc1 Hc4 Ht Hlb Hn Hl Hw1 Hw2 Hr Ho
   isplitl [Ha3 Hc3]
   · iunfold revMuAbs; iframe Ha3 Hc3
   · iframe Ha4 Hpw

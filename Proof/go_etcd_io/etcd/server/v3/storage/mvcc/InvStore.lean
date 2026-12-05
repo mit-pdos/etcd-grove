@@ -236,7 +236,7 @@ structure StoreNames where
   M1, no scaffold") the API's ghost names (`api.AbsNames`: the client's view, the pending revision,
   the compaction authority, the share token, the frozen flag), which the slots (`slotX`, `slotY`,
   `slotF`, `slotFr`, `slotFl`) hold; logical, `withPhys` keeps it -/
-  api : api.AbsNames := ⟨0, 0, 0, 0, 0, 0, 0, 0, 0⟩
+  api : api.AbsNames := ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩
   /-- (the snapshot image's (c), 2026-11-05; physical) the meta keys' records' compaction revision
   (`ghostVar Int`, a compacting real backend's): half in the batch lock's resource (`compactRes`'s
   `cmpTrack`, at the records' `CmpRecs.crev`), half in the writer's slot (`slotY`, at its view's
@@ -3491,7 +3491,9 @@ resource, which `store.Restore` never takes): the index writer's handle at the c
 resource), half of `currentRev` (`store.Write` reads it under the batch lock and `s.mu` shared),
 the certificate of `ilog`, half the revision budget's authority (the other half under `s.revMu`),
 and a reader slot of the lessor. It is in the writer's invariant (`writerInv`), checked out by a
-writer holding `s.mu` shared and the batch lock. -/
+writer holding `s.mu` shared and the batch lock. ((T), 2026-12-05) With the open write's ticket
+(`api.woTok`, `mvccWOpen`'s body): `store.Write` gives it to its begin callback (`writeCb`), the
+end's step gives it back (`endCb`). -/
 def writerL (s : Loc) (γ : StoreNames) : IProp GF :=
   iprop(∃ (ilog : Log) (ntok : Nat),
     "Htoks" ∷ ownTokAuthDfrac γ.revs (DFrac.own (1 : Qp).half) ntok ∗
@@ -3506,7 +3508,18 @@ def writerL (s : Loc) (γ : StoreNames) : IProp GF :=
     "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hlrd" ∷ lease.lessorRdOf γ.leases ∗
     "HY" ∷ slotY γ ilog ∗
-    "Hrtk" ∷ wrState γ (2 ^ 63 - 3 - ilog.length) ilog)
+    "Hrtk" ∷ wrState γ (2 ^ 63 - 3 - ilog.length) ilog ∗
+    "Hwo" ∷ api.woTok γ.api)
+
+/-- **The checked-in writer's state excludes another open write's ticket** ((T)). -/
+theorem writerL_woTok_excl (s : Loc) (γ : StoreNames) :
+    writerL (GF := GF) s γ ∗ api.woTok γ.api ⊢ False := by
+  iintro ⟨HL, Ht⟩
+  iunfold writerL at HL
+  icases HL with ⟨%ilog, %ntok, HL⟩
+  iNamed HL
+  iapply api.woTok_excl γ.api $$ [Ht Hwo]
+  iframe Ht Hwo
 
 /-! ### The batch lock's resource, late-bound (the real backend)
 

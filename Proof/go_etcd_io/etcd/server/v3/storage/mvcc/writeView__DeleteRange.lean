@@ -50,7 +50,7 @@ theorem mvcc.writeView.DeleteRange.wp_proof
   wp_apply hTODO as %t ⟨%Ht, Htrc⟩
   (try wp_auto)
   -- `wv.kv.Write(t)`
-  wp_apply (hWrite s γ t P Pre Q f true G) $$ [$Hs $Hrd $Hwt $Hhook $Hpre $Htr $Htrc $HG $HFG] as %mw ⟨⟨%ilog, %crev, Htx, -⟩, HQ, Hhook, HG⟩
+  wp_apply (hWrite s γ t P Pre Q f true G) $$ [$Hs $Hrd $Hwt $Hhook $Hpre $Htr $Htrc $HG $HFG] as %mw ⟨⟨%ilog, %crev, Htx, -, Hwo⟩, HQ, Hhook, HG⟩
   · ipureintro; exact Ht
   -- the writer's hook back: its facts kept (D22 receiver epochs, S5b)
   icases (mvcc.hookIs_split γ P f).1 $$ Hhook with ⟨#HhookOk, Hfrag⟩
@@ -77,6 +77,7 @@ theorem mvcc.writeView.DeleteRange.wp_proof
   ihave Htx' := mvcc.isTxn_toEnd _ _ _ _ crev $$ Htx'
   ihave Htx' := mvcc.isTxnEnd_Y_write _ _ _ _ _ _ _ _ _ crev _ $$ Htx'
   ihave Hcb := Hcb $$ %ilog %crev
+  ihave Hcb := mvcc.endCb_of_N γ ilog _ crev _ R $$ [$Hwo $Hcb]
   -- the caller's update: the lock's invariant back for `Unlock`
   imod Hupd $$ HQ with ⟨HP, HPost⟩
   wp_apply (hEnd t mw s γ _ _ (mvcc.slotY γ ilog) G R) $$ [$Htx' Hhook HP HG Hcb] as ⟨Hrd, Hcert, -, HX⟩

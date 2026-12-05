@@ -351,11 +351,12 @@ theorem histLb_bootG (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.
 
 /-! ## The builders (`kvAus.law`), one per update shape -/
 
-/-- **A write's begin** (`auBegin`, continuation form), from the writer's half. -/
+/-- **A write's begin** (`auBegin`, continuation form), from the writer's half; the continuation gets the
+open write's ticket (`mvccWOpen`, (T), 2026-12-05), which the end builder (`au_end`) gives back to mvcc. -/
 theorem au_begin (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : MvccName)
     (γs : KVSNames) {q : Qp} (log : mvcc.Log) (c : Int) (X : IProp GF) :
     kvStoreInvG (GF := GF) kv γ Nx Cp γs ⊢
-      wStQ γs q log c -∗ (wStQ γs q log c -∗ X) -∗ auBegin γ (stAt log c) X := by
+      wStQ γs q log c -∗ (wStQ γs q log c -∗ mvccWOpen γ -∗ X) -∗ auBegin γ (stAt log c) X := by
   haveI := fun σ => Hp.2.2.2.2.2.1 γ σ
   haveI := kvStoreInvG_persistent Hp kv γ Nx Cp γs
   iintro #Hk Hw HX
@@ -381,7 +382,7 @@ theorem au_begin (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : MvccN
       iframe Hs Hst Hcr Hsl Hnl Hnx1 Hnx2 Hrc Hco
     imodintro
     iframe Hw HX
-  · iintro ⟨%Hpn, Hs⟩
+  · iintro ⟨%Hpn, Hs, Hwo⟩
     imod Hclose2 with -
     iunfold wStQ at Hw
     icases Hw with ⟨Hw1, Hw2⟩
@@ -394,7 +395,7 @@ theorem au_begin (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : MvccN
     imodintro
     isplitr
     · ipureintro; exact stAt_of σ log c H1.2 H2.2
-    iapply HX
+    iapply HX $$ [Hw1 Hw2] Hwo
     iunfold wStQ
     iframe Hw1 Hw2
 
@@ -616,15 +617,16 @@ theorem writer_floor (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : M
 
 /-- **A write's end** (`auEnd`'s two nested updates), from the writer's half and the committed
 log's witness: the notify step moves the pending revision's halves and the notified log (its
-receipt mvcc's), the commit step the committed log's. -/
+receipt mvcc's), the commit step the committed log's and gives mvcc the open write's ticket back
+(`mvccWOpen`, which the begin's continuation got, (T)). -/
 theorem au_end (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : MvccName)
     (γs : KVSNames) (log : mvcc.Log) (c : Int) (pend : List mvcc.Change) :
     kvStoreInvG (GF := GF) kv γ Nx Cp γs ⊢
-      wSt γs log c -∗ Nx (mvcc.commitLog log pend) -∗
+      wSt γs log c -∗ Nx (mvcc.commitLog log pend) -∗ mvccWOpen γ -∗
         auEnd γ (stAt log c) pend (wSt γs (mvcc.commitLog log pend) c) := by
   haveI := fun σ => Hp.2.2.2.2.2.1 γ σ
   haveI := kvStoreInvG_persistent Hp kv γ Nx Cp γs
-  iintro #Hk Hw #Hnx
+  iintro #Hk Hw #Hnx Hwo
   iunfold kvStoreInvG at Hk
   icases Hk with ⟨#Hm, #Hinv⟩
   iunfold wSt at Hw
@@ -648,7 +650,7 @@ theorem au_end (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : MvccNam
       iexists σ
       iframe Hs Hst Hcr Hsl Hnl Hnx1 Hnx2 Hrc Hco
     imodintro
-    iframe Hw1 Hw2
+    iframe Hw1 Hw2 Hwo
   · iintro ⟨%Hσ, Hs, #Hrc'⟩
     imod Hclose2 with -
     subst Hσ
@@ -674,16 +676,16 @@ theorem au_end (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : MvccNam
     iintro Hclose2
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
     iexists σ2
-    iframe Hs
+    iframe Hs Hwo
     isplit
-    · iintro Hs
+    · iintro ⟨Hs, Hwo⟩
       imod Hclose2 with -
       imod Hclose $$ [Hs Hst Hcr Hsl Hnl] with -
       · inext
         iexists σ2
         iframe Hs Hst Hcr Hsl Hnl Hnx1' Hnx2' Hrc2 Hco'
       imodintro
-      iframe Hw1 Hw2
+      iframe Hw1 Hw2 Hwo
     · iintro ⟨%Hσ2, Hs⟩
       imod Hclose2 with -
       subst Hσ2
@@ -873,13 +875,13 @@ snapshot's update, the end, a compaction, a restore, anyone's read, the writer's
 theorem kvAusG (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
     (kv : GoInterface) (γ : MvccName) (γs : KVSNames) :
     kvStoreInvG (GF := GF) kv γ Nx Cp γs ⊢
-    □ (∀ log c (X : IProp GF), wSt γs log c -∗ (wSt γs log c -∗ X) -∗
+    □ (∀ log c (X : IProp GF), wSt γs log c -∗ (wSt γs log c -∗ mvccWOpen γ -∗ X) -∗
         auBegin γ (stAt log c) X) ∗
     □ (∀ log c (X : IProp GF), wSt γs log c -∗ (wSt γs log c -∗ X) -∗
         auRead γ (fun σ => iprop(⌜σ = stAt log c⌝ ∗ X))) ∗
     □ (∀ log c (X : IProp GF), wSt γs log c -∗ (wSt γs log c -∗ X) -∗
         auSnap γ (fun σ => iprop(⌜σ = stAt log c⌝ ∗ X))) ∗
-    □ (∀ log c pend, wSt γs log c -∗ Nx (mvcc.commitLog log pend) -∗
+    □ (∀ log c pend, wSt γs log c -∗ Nx (mvcc.commitLog log pend) -∗ mvccWOpen γ -∗
         auEnd γ (stAt log c) pend (wSt γs (mvcc.commitLog log pend) c)) ∗
     □ (∀ log c (rev : w64), ⌜sint.Z rev < log.length⌝ → wSt γs log c -∗ crOwn γs c -∗
         Cp (sint.Z rev) -∗
@@ -904,8 +906,8 @@ theorem kvAusG (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.law (G
   · iintro !> %log %c %X Hw HX
     iapply au_snap Nx Cp Hp kv γ γs log c X $$ Hk Hw HX
   isplitr
-  · iintro !> %log %c %pend Hw #Hnx
-    iapply au_end Nx Cp Hp kv γ γs log c pend $$ Hk Hw Hnx
+  · iintro !> %log %c %pend Hw #Hnx Hwo
+    iapply au_end Nx Cp Hp kv γ γs log c pend $$ Hk Hw Hnx Hwo
   isplitr
   · iintro !> %log %c %rev %hrev Hw Hc #Hcp
     iapply au_compact Nx Cp Hp kv γ γs log c rev hrev $$ Hk Hw Hc Hcp

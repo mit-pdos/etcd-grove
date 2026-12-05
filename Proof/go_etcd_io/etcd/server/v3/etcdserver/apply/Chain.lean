@@ -953,9 +953,12 @@ the writer's floor: its log extends every floor `kvLogLb E.γs F` (`KVStoreCore.
 `newHeader`'s, so the lease responses' headers, `grantHdr`, whose `srvRevLb` needs both).
 (Auth-lease S4 item 7b, F4) The end builder takes the window token `E.Wt w`, the lessor's witness at `w` for the items
 after the commit and, for a commit that changes the log (`pend ≠ []`), that they are the window's target; an empty
-commit leaves the log, so the window has nothing to record (a context error's commit, before the backend runs). -/
+commit leaves the log, so the window has nothing to record (a context error's commit, before the backend runs).
+((T), 2026-12-05) The begin's continuation gets the open write's ticket (`mvccWOpen`), and the end builder takes it
+back for mvcc's bump update: the end nests in the begin's payload, so the ticket is threaded, with no row of the
+store invariant. -/
 def envAus (E : AEnv GF) : IProp GF :=
-  iprop(□ (∀ log c (X : IProp GF), wStQ E.γs E.stq log c -∗ (wStQ E.γs E.stq log c -∗ X) -∗
+  iprop(□ (∀ log c (X : IProp GF), wStQ E.γs E.stq log c -∗ (wStQ E.γs E.stq log c -∗ mvcc.api.mvccWOpen E.γ -∗ X) -∗
         auBegin E.γ (stAt log c) X) ∗
     □ (∀ log c (X : IProp GF), wStQ E.γs E.stq log c -∗ (wStQ E.γs E.stq log c -∗ X) -∗
         auRead E.γ (fun σ => iprop(⌜σ = stAt log c⌝ ∗ X))) ∗
@@ -963,6 +966,7 @@ def envAus (E : AEnv GF) : IProp GF :=
         ⌜pend ≠ [] → ∀ (s : Nat) (T : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64), w = some (s, T) →
           T = mvcc.leaseItemsOf (mvcc.stateAfter (mvcc.commitLog log pend))⌝ -∗
         lease.winWit (mvccLeases E.γ) w (mvcc.leaseItemsOf (mvcc.stateAfter (mvcc.commitLog log pend))) -∗
+        mvcc.api.mvccWOpen E.γ -∗
         auEnd E.γ (stAt log c) pend iprop(wStQ E.γs E.stq (mvcc.commitLog log pend) c ∗ E.Wt w)) ∗
     □ (∀ log c (rev : w64), ⌜sint.Z rev < log.length⌝ → wStQ E.γs E.stq log c -∗ crOwn E.γs c -∗
         E.Cp (sint.Z rev) -∗ auCompact E.γ rev (fun σ => iprop(⌜σ = stAt log c⌝ ∗

@@ -95,7 +95,8 @@ abbrev mvcc.store.Write.specR : Prop :=
     (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"Write")) (Val #trace))
   {{ (mw : Loc), RET #(interface.mkOk (go.GoType.PointerType metricsTxnWrite.ty) #mw);
       (∃ (ilog : mvcc.Log) (crev : Int),
-        mvcc.isTxnWrite mw s γ trace ilog [] (W64 0) (W64 0) (W64 0) crev ∗ mvcc.crevLb γ.idx crev) ∗
+        mvcc.isTxnWrite mw s γ trace ilog [] (W64 0) (W64 0) (W64 0) crev ∗ mvcc.crevLb γ.idx crev ∗
+        mvcc.api.woTok γ.api) ∗
       Q ∗ mvcc.hookIs γ P f ∗ G }}
 
 open Iris.ProofMode in
@@ -113,16 +114,16 @@ theorem mvcc.store.Write.spec_R (h : mvcc.store.Write.spec (GF := GF) (hG := hG)
   icases Hfrag with ⟨%ow, Hfrag⟩
   ihave Hwt : (mvcc.storeWT (GF := GF) γ ∨ □ (⧗ 1 ={⊤}=∗ mvcc.storeWT γ)) $$ [Hwt]
   · ileft; iexact Hwt
-  ihave Hcb : mvcc.writeCb (GF := GF) γ (fun _ _ => iprop(True)) $$ []
-  · iapply mvcc.writeCb_true
+  ihave Hcb : mvcc.writeCb (GF := GF) γ (fun _ _ => mvcc.api.woTok γ.api) $$ []
+  · iapply mvcc.writeCb_tok
   iapply (h s γ trace P Pre Q (some f) DFrac.discard te (-1) iprop(True) _ ow G
-      (fun _ _ => iprop(True))) $$ %Φ [Hrd Hwt Hpre Htrc Hfrag Hcb HG]
+      (fun _ _ => mvcc.api.woTok γ.api)) $$ %Φ [Hrd Hwt Hpre Htrc Hfrag Hcb HG]
   · rw [mvcc.writeCtxM_some]
     iframe Hrd Hwt Hpre Htrc Hfrag Hcb Hh Htr Hx HG; iframe #
     isplitr; · imodintro; itrivial
     ipureintro; exact Ht
   inext
-  iintro %mw ⟨⟨%ilog, %crev, Htx, #Hlb', -⟩, Htrc, HQ, Hh', Hfrag, HG⟩
+  iintro %mw ⟨⟨%ilog, %crev, Htx, #Hlb', -, -, Hwo⟩, Htrc, HQ, Hh', Hfrag, HG⟩
   rw [mvcc.lockBackM_some]
   -- the trace back into the transaction (today's callers' `isTxnWrite`)
   icases mvcc.isTxnWriteT_tr _ _ _ _ _ _ _ _ _ _ _ _ _ $$ Htx with ⟨-, Htx⟩
@@ -132,7 +133,7 @@ theorem mvcc.store.Write.spec_R (h : mvcc.store.Write.spec (GF := GF) (hG := hG)
   iapply HΦ
   iframe HQ HG
   isplitr [Hfrag Hh']
-  · iexists ilog, crev; iframe Htx Hlb'
+  · iexists ilog, crev; iframe Htx Hlb' Hwo
   iunfold mvcc.hookIs; iframe Hh'; iunfold mvcc.writerFrag; iexists ow; iexact Hfrag
 
 /-! ### `store__Rev` -/

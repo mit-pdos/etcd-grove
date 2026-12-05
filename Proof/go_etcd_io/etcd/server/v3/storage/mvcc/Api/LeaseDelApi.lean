@@ -102,7 +102,7 @@ private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG :
       pkgInit ∗ mvccBackend γ q B P ∗ P ∗
           AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
             <{ ⌜σ = σ₀⌝ ∗ mvccState γ (σ.notify pend) ∗ ⧖ (logCh (σ.log ++ [pend])), COMM
-                AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' }> @ ⊤ \ ↑mvccN, ∅
+                AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' ∗ mvccWOpen γ }> @ ⊤ \ ↑mvccN, ∅
                   <{ ⌜σ' = σ₀.notify pend⌝ ∗ mvccState γ σ'.commitPending, COMM Q }> }> -∗
         ▷ (mvccReaders γ 1 ∗ mvccBackend γ q B P ∗ Q -∗ Φ #()) -∗
         WP (App (Val #(methods ty go!"End" v)) (Val #())) {{ Φ }} := by
@@ -121,6 +121,7 @@ private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG :
     subst hpp
     have hwq' : (γ.withPhys p).watchQ = false := by simpa using Hwq
     iunfold mvccState at Hau
+    iunfold mvccWOpen at Hau
     have hcb := endCb_of_au (GF := GF) (γ.withPhys p) σ₀ σ₀.log pend σ₀.crev Q hwq' rfl Hpn Hpl
     simp only [endAU, StoreNames.withPhys_api] at hcb
     ihave Hcb := hcb $$ Hau
@@ -176,6 +177,7 @@ private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG :
     ihave Htw := wsWrap_join tw sw s γw mw trace σ₀.log pend puts deletes putSize σ₀.crev ld
       iprop(True) $$ [$Hwrap $Htx]
     iunfold mvccState at Hau
+    iunfold mvccWOpen at Hau
     have hcb := wsEndCbY_of_au (GF := GF) γw σ₀ pend Q Hwq Hpn Hpl
     have ha : γw.st.api = γ.api := by rw [hγw]; rfl
     simp only [endAU, ha] at hcb

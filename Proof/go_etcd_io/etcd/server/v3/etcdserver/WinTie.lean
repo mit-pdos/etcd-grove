@@ -489,7 +489,8 @@ theorem tie_anchor (γl : GName) (γt : WTNames) {ws : List LWinRec} {log : mvcc
 /-- **A write's end at the server** (F4: `envAus`' end builder at the apply thread's quarter `wStQ γs ¼`): both steps
 open the store invariant and the tie; the notify step moves the tie's quarter of `γs.st` with the pending changes, the
 commit step to the committed log, recording the commit's anchor in the open window `w` (the window token says which:
-the lessor's witness `winWit` gives the anchor's snapshot). -/
+the lessor's witness `winWit` gives the anchor's snapshot). The commit step gives mvcc the open write's ticket back
+(`mvccWOpen`, (T), 2026-12-05). -/
 theorem au_end_tie (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : MvccName)
     (γs : KVSNames) (Fr : Prop) (γl : GName) (γt : WTNames) (log : mvcc.Log) (c : Int)
     (pend : List mvcc.Change) (w : Option LWin) :
@@ -497,12 +498,12 @@ theorem au_end_tie (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : Mvc
       wStQ γs (1 : Qp).half.half log c -∗ winTok γt w -∗ Nx (mvcc.commitLog log pend) -∗
       ⌜pend ≠ [] → ∀ (s : Nat) (T : GMap LeaseItem w64), w = some (s, T) →
         T = itemsOfLog (mvcc.commitLog log pend)⌝ -∗
-      winWit γl w (itemsOfLog (mvcc.commitLog log pend)) -∗
+      winWit γl w (itemsOfLog (mvcc.commitLog log pend)) -∗ mvccWOpen γ -∗
         auEnd γ (stAt log c) pend
           iprop(wStQ γs (1 : Qp).half.half (mvcc.commitLog log pend) c ∗ winTok γt w) := by
   haveI := fun σ => Hp.2.2.2.2.2.1 γ σ
   haveI := kvStoreInvG_persistent Hp kv γ Nx Cp γs
-  iintro #Hk #Ht Hw Hwt #Hnx %HT #Hwit
+  iintro #Hk #Ht Hw Hwt #Hnx %HT #Hwit Hwo
   iunfold kvStoreInvG at Hk
   icases Hk with ⟨#Hm, #Hinv⟩
   iunfold winTieInv at Ht
@@ -537,7 +538,7 @@ theorem au_end_tie (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : Mvc
       iexists σ
       iframe Hs Hst Hcr Hsl Hnl Hnx1 Hnx2 Hrc Hco
     imodintro
-    iframe Hw1 Hw2 Hwt
+    iframe Hw1 Hw2 Hwt Hwo
   · iintro ⟨%Hσ, Hs, #Hrc'⟩
     imod Hclose2 with -
     subst Hσ
@@ -577,9 +578,9 @@ theorem au_end_tie (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : Mvc
     iintro Hclose2
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
     iexists σ2
-    iframe Hs
+    iframe Hs Hwo
     isplit
-    · iintro Hs
+    · iintro ⟨Hs, Hwo⟩
       imod Hclose2 with -
       imod Hclose' $$ [Hwt' Hgw Hts Htw Han] with -
       · inext
@@ -592,7 +593,7 @@ theorem au_end_tie (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : Mvc
         iexists σ2
         iframe Hs Hst Hcr Hsl Hnl Hnx1' Hnx2' Hrc2 Hco'
       imodintro
-      iframe Hw1 Hw2 Hwt
+      iframe Hw1 Hw2 Hwt Hwo
     · iintro ⟨%Hσ2, Hs⟩
       imod Hclose2 with -
       subst Hσ2

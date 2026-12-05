@@ -30,7 +30,8 @@ map `I` is that of every log the store certifies (the caller does not know which
 transaction finds: satisfiable by a store whose keys never had a lease, `I = ∅`); after, the
 committed state's. (M4, track B, 2026-11-06) The commit's ghost step is the caller's
 (`endCb`, at the committed log the transaction found and its compaction revision), the frozen
-state excluded by the caller's `G` (`storeTxnWrite.End`'s). -/
+state excluded by the caller's `G` (`storeTxnWrite.End`'s). ((T), 2026-12-05) The step without
+the open write's ticket (`endCbN`): the ticket stays inside, from `Write` to `End`. -/
 abbrev mvcc.writeView.Put.spec : Prop :=
   ∀ (wv s : Loc) (γ : mvcc.StoreNames) (P Pre Q Post : IProp GF) (f : val)
     (key value : GoSlice) (k v : GoString) (leaseID : w64) (L : List w64)
@@ -46,7 +47,7 @@ abbrev mvcc.writeView.Put.spec : Prop :=
       ⌜γ.watchQ = false⌝ ∗
       G ∗ □ (mvcc.slotF γ ∗ G -∗ False) ∗
       (∀ (ilog : mvcc.Log) (crev : Int),
-        mvcc.endCb γ ilog [.put k v leaseID] crev (mvcc.slotY γ ilog) R) }}
+        mvcc.endCbN γ ilog [.put k v leaseID] crev (mvcc.slotY γ ilog) R) }}
     (App (App (App (Val (wv @!! go.GoType.PointerType writeView.ty @!! go!"Put")) (Val #key))
       (Val #value)) (Val #leaseID))
   {{ (rev : w64), RET #rev; mvcc.storeReader s γ ∗ Post ∗ G ∗ R ∗

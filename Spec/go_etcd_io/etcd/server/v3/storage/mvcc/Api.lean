@@ -243,6 +243,18 @@ internal transaction without its trace, at the state it began at, with the reade
 @[no_expose] def mvccTxn (t : GoInterface) (γ : MvccName) (trace : Loc) (k : MTxn) : IProp GF :=
   api.mvccTxnI t (γ : StoreNames) trace k
 
+/-- **The open write's ticket** (exclusive: at most one write transaction of `γ` is open, the one
+holding the batch lock; `mvccWOpen_excl.law` refutes it at a commit; timeless,
+`mvccWOpen_timeless.law`). `Write`'s begin update gives it to the client (`KV.Write.contract`'s
+`β`, and `mvccDeleter`'s), `End`'s bump update takes it back (`Txn.End.contract`'s second `α`, and
+`mvccTxn_leaseDelete.law`'s); between the two the client keeps it ((T), 2026-12-05, coordinator-E
+#50 7439996882). Defined: `ghostVar γ.api.wo 1 ()` (a name of `AbsNames`, allocated by `NewStore`,
+kept by `Restore`), in the writer's checked-in state (`writerL`) while no write is open, with the
+transaction from the writer's check-out to the begin update and from the bump update to the
+check-in. -/
+@[no_expose] def mvccWOpen (γ : MvccName) : IProp GF :=
+  api.woTok (γ : StoreNames).api
+
 /-- **A write transaction's puts are short** (a law of the vocabulary, proved here; S1b of
 `notes/bbolt-integration-plan.md`, 2026-11-17): the state it began at is reachable (its puts at most
 `etcdKeyMax` bytes, `reach_putsLe`), and so is every pending put's key and value. -/
@@ -469,7 +481,7 @@ def mvccDeleter (rd : GoFunc) (γ : MvccName) : IProp GF :=
   iprop(⌜rd ≠ func.nil⌝ ∗ □ ∀ (q : Qp) (B : MvccStorage) (P Pre Q : IProp GF) (f : GoFunc) (R : MvccState → IProp GF),
     {{ mvccReaders γ 1 ∗ mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q ∗
         AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
-          <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ, COMM R σ }> }}
+          <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ ∗ mvccWOpen γ, COMM R σ }> }}
       (App (Val #rd) (Val #()))
     {{ (t : GoInterface), RET #t; mvccBackend γ q B P ∗
         (∃ (trace : Loc) (σ : MvccState), mvccTxn t γ trace (.write σ []) ∗ R σ) ∗ Q }})
@@ -504,7 +516,8 @@ abbrev KV.Read.contract (ty : go.GoType) (v : val) : Prop :=
       ∃ σ : MvccState, mvccTxn t γ trace (.read σ) ∗ Q σ }}
 
 /-- **`Write(trace)`**: a write transaction begun at the state, by the caller's update (at its
-begin revision; nothing pending); the hook run under the batch lock, `Pre` to `Q`. The transaction
+begin revision; nothing pending), which gets the open write's ticket (`mvccWOpen`; `End`'s bump
+update takes it back); the hook run under the batch lock, `Pre` to `Q`. The transaction
 holds the reader token until its `End`. -/
 abbrev KV.Write.contract (ty : go.GoType) (v : val) : Prop :=
   ∀ (γ : MvccName) (trace : Loc) (te : Bool) (q : Qp) (B : MvccStorage) (P Pre Q : IProp GF)
@@ -512,7 +525,7 @@ abbrev KV.Write.contract (ty : go.GoType) (v : val) : Prop :=
   {{ pkgInit ∗ isMvcc (interface.mkOk ty v) γ ∗ mvccReaders γ 1 ∗ ⌜trace ≠ null⌝ ∗
       traceutil.ownTrace trace te ∗ mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q ∗
       AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
-        <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ, COMM R σ }> }}
+        <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ ∗ mvccWOpen γ, COMM R σ }> }}
     (App (Val #(methods ty go!"Write" v)) (Val #trace))
   {{ (t : GoInterface), RET #t; traceutil.ownTrace trace te ∗ mvccBackend γ q B P ∗
       (∃ σ : MvccState, mvccTxn t γ trace (.write σ []) ∗ R σ) ∗ Q }}
@@ -778,7 +791,8 @@ too); a write transaction's commits in two steps of
 the caller's updates at the state it began at (`σ₀`), with the batch lock's invariant `P` back. The
 notify step gives the update the receipt of the history it makes (`⧖ (logCh ..)`, round 16: what the
 caller's model of the history needs, client/v3's `kvLogOk`, at the step that makes it; `Put`,
-`DeleteRange` and `Restore` too). -/
+`DeleteRange` and `Restore` too). The bump update takes the open write's ticket back (`mvccWOpen`,
+which `Write`'s begin update gave). -/
 abbrev Txn.End.contract (ty : go.GoType) (v : val) : Prop :=
   ∀ (γ : MvccName) (trace : Loc) (k : MTxn) (q : Qp) (B : MvccStorage) (P Q : IProp GF),
   {{ pkgInit ∗ mvccTxn (interface.mkOk ty v) γ trace k ∗
@@ -787,7 +801,7 @@ abbrev Txn.End.contract (ty : go.GoType) (v : val) : Prop :=
       | .write σ₀ pend => iprop(mvccBackend γ q B P ∗ P ∗
           AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
             <{ ⌜σ = σ₀⌝ ∗ mvccState γ (σ.notify pend) ∗ ⧖ (logCh (σ.log ++ [pend])), COMM
-                AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' }> @ ⊤ \ ↑mvccN, ∅
+                AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' ∗ mvccWOpen γ }> @ ⊤ \ ↑mvccN, ∅
                   <{ ⌜σ' = σ₀.notify pend⌝ ∗ mvccState γ σ'.commitPending, COMM Q }> }>) }}
     (App (Val #(methods ty go!"End" v)) (Val #()))
   {{ RET #(); mvccReaders γ 1 ∗

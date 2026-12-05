@@ -49,7 +49,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 /-- `Write`'s begin update (and `mvccDeleter`'s), committing to `X` at the state `σ₀`. -/
 def auBegin (γ : MvccName) (σ₀ : MvccState) (X : IProp GF) : IProp GF :=
   iprop(AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
-    <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ, COMM ⌜σ = σ₀⌝ ∗ X }>)
+    <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ ∗ mvccWOpen γ, COMM ⌜σ = σ₀⌝ ∗ X }>)
 
 /-- A read's update (`Read`, `Rev`, `FirstRev`, `Range`), committing to `Q σ`. -/
 def auRead (γ : MvccName) (Q : MvccState → IProp GF) : IProp GF :=
@@ -61,7 +61,7 @@ notify step gives the receipt of the history it makes (round 16). -/
 def auEnd (γ : MvccName) (σ₀ : MvccState) (pend : List mvcc.Change) (Y : IProp GF) : IProp GF :=
   iprop(AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
     <{ ⌜σ = σ₀⌝ ∗ mvccState γ (σ.notify pend) ∗ ⧖ (mvcc.logCh (σ.log ++ [pend])), COMM
-        AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' }> @ ⊤ \ ↑mvccN, ∅
+        AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' ∗ mvccWOpen γ }> @ ⊤ \ ↑mvccN, ∅
           <{ ⌜σ' = σ₀.notify pend⌝ ∗ mvccState γ σ'.commitPending, COMM Y }> }>)
 
 /-- **`mvccImage_snapshot.law`'s update**: at a state with nothing pending, left unchanged,

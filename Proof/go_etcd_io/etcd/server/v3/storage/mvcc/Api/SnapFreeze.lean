@@ -131,7 +131,8 @@ def writerLR (s : Loc) (γ : StoreNames) (L : Log) : IProp GF :=
     idxWriter γ.idx L [] ∗ ghostVar γ.clog (1 : Qp).half L ∗
     (s.[store, go!"currentRev"] ↦{DFrac.own (1 : Qp).half} (W64 ((L.length : Int) - 1) : w64) :
       IProp GF) ∗
-    ⌜L ≠ []⌝ ∗ ⌜LogShape L⌝ ∗ lease.lessorRdOf γ.leases ∗ wrState γ (2 ^ 63 - 3 - L.length) L)
+    ⌜L ≠ []⌝ ∗ ⌜LogShape L⌝ ∗ lease.lessorRdOf γ.leases ∗ wrState γ (2 ^ 63 - 3 - L.length) L ∗
+    api.woTok γ.api)
 
 /-- **The writer's state, split** at its log: the view of the log, the API's slot and the
 certificate (timeless: the freezer holds them out of the later), and the rest. -/
@@ -141,13 +142,13 @@ theorem writerL_split (s : Loc) (γ : StoreNames) :
   unfold writerL writerLR
   simp only [named]
   constructor
-  · iintro ⟨%L, %n, Ht, %Hb, Hw, Hcl, Hwv, Hcur, #Hc, %Hne, %Hsh, Hl, HY, Hrt⟩
+  · iintro ⟨%L, %n, Ht, %Hb, Hw, Hcl, Hwv, Hcur, #Hc, %Hne, %Hsh, Hl, HY, Hrt, Hwo⟩
     iexists L
     iframe Hwv HY Hc
     iexists n
     iframe
     ipureintro; exact ⟨Hb, Hne, Hsh⟩
-  · iintro ⟨%L, Hwv, HY, #Hc, %n, Ht, %Hb, Hw, Hcl, Hcur, %Hne, %Hsh, Hl, Hrt⟩
+  · iintro ⟨%L, Hwv, HY, #Hc, %n, Ht, %Hb, Hw, Hcl, Hcur, %Hne, %Hsh, Hl, Hrt, Hwo⟩
     iexists L, n
     iframe
     iframe #

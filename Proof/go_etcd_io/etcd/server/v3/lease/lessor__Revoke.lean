@@ -407,7 +407,7 @@ theorem lease.lessor.Revoke.wp_proof
                   AU <{ ∃∃ (σ1 : MvccState), mvccState γ σ1 }> @ ⊤ \ ↑mvccN, ∅
                     <{ ⌜σ1 = σ₀⌝ ∗ mvccState γ (σ1.notify (ks'.map mvcc.Change.del)) ∗
                         ⧖ (mvcc.logCh (σ1.log ++ [ks'.map mvcc.Change.del])), COMM
-                        AU <{ ∃∃ (σ2 : MvccState), mvccState γ σ2 }> @ ⊤ \ ↑mvccN, ∅
+                        AU <{ ∃∃ (σ2 : MvccState), mvccState γ σ2 ∗ mvccWOpen γ }> @ ⊤ \ ↑mvccN, ∅
                           <{ ⌜σ2 = σ₀.notify (ks'.map mvcc.Change.del)⌝ ∗
                               mvccState γ σ2.commitPending, COMM Q' }> }> -∗
                 ▷ (mvccReaders γ 1 ∗ mvccBackend γ q B P ∗ Q' -∗ Ψ #()) -∗

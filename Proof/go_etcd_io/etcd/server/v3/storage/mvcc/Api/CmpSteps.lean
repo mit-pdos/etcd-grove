@@ -247,7 +247,7 @@ theorem compactLend_sched (s : Loc) (γ : StoreNames) (h : kbCmpM γ.kb) (rev : 
     with ⟨HYw, HwcM⟩
   · iframe HYw HwcM
   -- the writer's state back, at the moved view
-  imod Hclose $$ [Hc Hfz HYa HYp HYr HYw Htoks Hw Hclog Hwv Hcur Hlrd Hrtk] with -
+  imod Hclose $$ [Hc Hfz HYa HYp HYr HYw Htoks Hw Hclog Hwv Hcur Hlrd Hrtk Hwo] with -
   · inext
     iunfold writerInvBody
     ileft
@@ -261,7 +261,7 @@ theorem compactLend_sched (s : Loc) (γ : StoreNames) (h : kbCmpM γ.kb) (rev : 
     iunfold writerL
     iexists L, ntok
     simp only [named]
-    iframe Htoks Hw Hclog Hwv Hcur Hlrd Hcert Hrtk
+    iframe Htoks Hw Hclog Hwv Hcur Hlrd Hcert Hrtk Hwo
     isplitr
     · ipureintro; exact Hbudget
     isplitr

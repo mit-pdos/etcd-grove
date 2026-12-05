@@ -849,6 +849,83 @@ theorem mvccImage_commitE.law_holds : mvccImage_commitE.law (GF := GF) := by
   iframe Hrcp
   ipureintro; exact hu
 
+/-- **`mvccWOpen_timeless.law`** ((T), 2026-12-05): a ghost variable. -/
+theorem mvccWOpen_timeless.law_holds : mvccWOpen_timeless.law (GF := GF) := by
+  intro γ
+  unfold mvccWOpen
+  infer_instance
+
+/-- **`mvccWOpen_excl.law`** ((T), 2026-12-05; see its statement): the store registered
+(`lateW_regd`, at `E`), the writer's invariant opened at `E`: the restoring and the frozen writer
+excluded by the share, the open one by the writer's key (the lock's resource's), and the checked-in
+one by its own ticket (`writerL_woTok_excl`). -/
+theorem mvccWOpen_excl.law_holds : mvccWOpen_excl.law (GF := GF) := by
+  intro E kv
+  intro (γ : StoreNames)
+  intro q bk Pk hE
+  iintro ⟨Hmv, HB, HW, Hwo⟩
+  ihave ⟨%s, #Hs⟩ := isMvcc_store kv γ $$ Hmv
+  iunfold mvccBackend at HB
+  icases HB with ⟨HF, %p, %o, %d, Hcur, %Hd, #Hbk, #⟨%s', #Hrg⟩, #Hhp, #Hwt⟩
+  obtain ⟨hpk, hcm, hd⟩ := Hd
+  have hd' : d = bk := hd
+  subst hd'
+  have hk : ((γ : StoreNames).withPhys p).kb = some d := hpk
+  ihave #Hs0 := Hs
+  iunfold isStore at Hs0
+  iNamed Hs0
+  ihave #Hwp : writerInv (GF := GF) s ((γ : StoreNames).withPhys p) $$ []
+  · rw [show writerInv (GF := GF) s ((γ : StoreNames).withPhys p) = writerInv s γ from rfl]
+    iexact Hwi
+  unfold mvccW
+  imod lateW_regd E hE s s' ((γ : StoreNames).withPhys p) (γ : StoreNames).api rfl d hk q _ o $$
+    Hwp Hrg HF Hcur HW with ⟨HF, Hcur, #Hreg, HWr⟩
+  have : Inhabited PhysNames := ⟨γ.phys⟩
+  have : Inhabited StoreObjs := ⟨o⟩
+  ihave #Hwp' := Hwp
+  iunfold writerInv at Hwp'
+  imod inv_acc (E := E) (N := writerN)
+    (P := writerInvBody (GF := GF) s ((γ : StoreNames).withPhys p))
+    (mvccN_writer_reg hE).1 $$ Hwp' with ⟨HP, -⟩
+  iunfold writerInvBody at HP
+  icases HP with (⟨%p', %o', >Hc, HP⟩ | ⟨-, -, >HFr, -⟩)
+  rotate_left 1
+  · iexfalso
+    icases (slotFr_some (γ := (γ : StoreNames).withPhys p) (a := (γ : StoreNames).api) rfl).1 $$ HFr with HFr
+    iapply shareTok_excl (γ : StoreNames).api q $$ [HFr HF]
+    iframe HFr HF
+  ihave %Hv := curAt_pin ((γ : StoreNames).withPhys p) p' _ _ o o' $$ [Hcur Hc]
+  · iframe Hcur Hc
+  obtain ⟨rfl, hp'⟩ := Hv
+  subst hp'
+  rw [StoreNames.withPhys_self]
+  icases HP with (⟨-, HT⟩ | ⟨-, >HF'⟩)
+  rotate_left 1
+  · iexfalso
+    icases (slotF_some (γ := (γ : StoreNames).withPhys p) (a := (γ : StoreNames).api) rfl).1 $$ HF' with HF'
+    iapply shareTok_excl (γ : StoreNames).api q $$ [HF' HF]
+    iframe HF' HF
+  icases HT with (⟨HwL, -⟩ | ⟨>Hwk', -⟩)
+  rotate_left 1
+  · iexfalso
+    iunfold writerRes at HWr
+    icases HWr with ⟨%Lb, Hwk, -⟩
+    iunfold writerKey at Hwk Hwk'
+    ihave %Hv := ghostVar_valid_2 _ () 1 () 1 $$ Hwk Hwk'
+    exact absurd Hv.1 (Qp_one_add_not_le _)
+  iunfold mvccWOpen at Hwo
+  ihave Hx : ▷ (False : IProp GF) $$ [HwL Hwo]
+  · inext
+    iapply writerL_woTok_excl s ((γ : StoreNames).withPhys p)
+    iframe HwL
+    simp only [StoreNames.withPhys_api]
+    iexact Hwo
+  ihave Hx : ◇ (False : IProp GF) $$ [Hx]
+  · iapply Timeless.timeless; iexact Hx
+  imod Hx
+  iexfalso
+  iexact Hx
+
 end commit
 
 #print axioms mvccImage_fresh.law_holds

@@ -144,7 +144,7 @@ theorem wsEndCbY_of_au (γw : WsNames) (σ₀ : MvccState) (pend : List Change) 
   unfold atomic_acc
   imod Hacc with Hacc
   isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
-  icases Hacc with ⟨%σ', Hσ, Hucl⟩
+  icases Hacc with ⟨%σ', ⟨Hσ, Hwo⟩, Hucl⟩
   icases Hucl with ⟨-, Hcommit⟩
   isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
   iunfold mvccStateI at Hσ
@@ -192,7 +192,7 @@ theorem wsEndCbY_of_au (γw : WsNames) (σ₀ : MvccState) (pend : List Change) 
     iframe Ha Hp Hcr Hnl
     iframe Hr; ipureintro; exact hreach2
   imodintro
-  iframe HQ
+  iframe HQ Hwo
   isplitl [HXa HXc]
   · iunfold slotX; iunfold revMuAbs; iframe HXa HXc
   isplitl [HYa HYp HYr HYw]

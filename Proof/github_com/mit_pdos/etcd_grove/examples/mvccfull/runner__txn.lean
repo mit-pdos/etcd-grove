@@ -261,8 +261,8 @@ theorem runner.txn.wp_proof
     wp_apply (hKW v.ι.kv trc2 true 1 (etcdStorage v.bk) iprop(True) (hookPre mp a s)
         iprop(True ∗ hookPost mp a) f
         (fun σ' => iprop(⌜σ' = σOf ks ops v.ops⌝ ∗ ghostVar v.ι.ret qw () ∗
-          ghostVar m.σ (1 : Qp).half (σOf ks ops v.ops))))
-      $$ [Hr1 Htrc2 Hback Hhp Hau] as %tw ⟨Htrc2, Hback, ⟨%σ0, Htw, %Hσ0, Hret, Hσw⟩, -, Hpost⟩
+          ghostVar m.σ (1 : Qp).half (σOf ks ops v.ops) ∗ mvccWOpen v.ι.kv)))
+      $$ [Hr1 Htrc2 Hback Hhp Hau] as %tw ⟨Htrc2, Hback, ⟨%σ0, Htw, %Hσ0, Hret, Hσw, Hwo⟩, -, Hpost⟩
     · iframe #; iframe
       isplitr
       · ipureintro; exact Htr2
@@ -438,10 +438,10 @@ theorem runner.txn.wp_proof
           (methods tty go!"End" tv)
           iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
             mvccTxn (interface.mkOk tty tv) v.ι.kv trc2 (.write (σOf ks ops v.ops) pend) ∗
-            mvccBackend v.ι.kv 1 (etcdStorage v.bk) iprop(True))
+            mvccBackend v.ι.kv 1 (etcdStorage v.bk) iprop(True) ∗ mvccWOpen v.ι.kv)
           (mvccBackend v.ι.kv 1 (etcdStorage v.bk) iprop(True)) lead hokj hσl.symm rfl
           (by show sint.Z (W64 ((σOf ks ops v.ops).rev + 1 : Int)) = _; word) (by omega))
-        $$ [$Hpm $HrH $Hcrevs $Hrd $Hrev $Hkv $Hinc $Hp $Hlead' $Hcb $Htw $Hback]
+        $$ [$Hpm $HrH $Hcrevs $Hrd $Hrev $Hkv $Hinc $Hp $Hlead' $Hcb $Htw $Hback $Hwo]
         as ⟨Hrd, Hrev, Hkv, Hinc, Hr1, Hback, Hlead⟩
       have hrev1 : revAfter ks ops (v.ops + 1) = (commitSt (σOf ks ops v.ops) pend).rev := by
         rw [← σOf_rev, hσ1]

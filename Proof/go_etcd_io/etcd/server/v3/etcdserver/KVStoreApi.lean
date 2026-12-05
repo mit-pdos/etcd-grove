@@ -165,7 +165,7 @@ abbrev kvAus.law : Prop :=
   ∀ (kv : GoInterface) (γ : MvccName) (γr : ReadNames) (on : Bool) (γs : KVSNames),
   kvStoreInv (GF := GF) kv γ γr on γs ⊢
     -- a write's begin (`Write`, `mvccDeleter`), continuation form (the end nests in `X`)
-    □ (∀ log c (X : IProp GF), wSt γs log c -∗ (wSt γs log c -∗ X) -∗
+    □ (∀ log c (X : IProp GF), wSt γs log c -∗ (wSt γs log c -∗ mvccWOpen γ -∗ X) -∗
         auBegin γ (stAt log c) X) ∗
     -- the writer's own read (the apply's `Range`, `Txn`'s pinned read, the header after `Compact`)
     □ (∀ log c (X : IProp GF), wSt γs log c -∗ (wSt γs log c -∗ X) -∗
@@ -175,7 +175,7 @@ abbrev kvAus.law : Prop :=
     □ (∀ log c (X : IProp GF), wSt γs log c -∗ (wSt γs log c -∗ X) -∗
         auSnap γ (fun σ => iprop(⌜σ = stAt log c⌝ ∗ X))) ∗
     -- a write's end: the committed log's witness
-    □ (∀ log c pend, wSt γs log c -∗ kvNx γr on (mvcc.commitLog log pend) -∗
+    □ (∀ log c pend, wSt γs log c -∗ kvNx γr on (mvcc.commitLog log pend) -∗ mvccWOpen γ -∗
         auEnd γ (stAt log c) pend (wSt γs (mvcc.commitLog log pend) c)) ∗
     -- a compaction at `rev`, one of the log's, permitted
     □ (∀ log c (rev : w64), ⌜sint.Z rev < log.length⌝ → wSt γs log c -∗ crOwn γs c -∗

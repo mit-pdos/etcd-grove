@@ -55,7 +55,7 @@ theorem mvccDeleter_of (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
   iintro !> %q %B %P %Pre %Q %f %R %Φ !> ⟨Hrt, HB, #Hhk, HPre, Hrun, Hau⟩ HΦ
   ihave Hc' := Hc $$ %(iprop(mvccReaders γ 1 ∗ mvccBackend γ q B P ∗ Pre ∗ hookRun P f Pre Q ∗
       AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
-        <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ, COMM R σ }>))
+        <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ ∗ mvccWOpen γ, COMM R σ }>))
       %(fun t => iprop(mvccBackend γ q B P ∗
         (∃ (trace : Loc) (σ : MvccState), mvccTxn t γ trace (.write σ []) ∗ R σ) ∗ Q)) %hTODO
   ihave Hc'' := Hc' $$ []

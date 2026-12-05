@@ -4649,10 +4649,9 @@ So (B′)'s total grows from 1400-2900 to about 2200-4500.
 ### 10. (2a) part 1: the variant built; (T)'s texts ledgered, stopped on the fallout (2026-12-05, same branch)
 
 **START HERE.** Assignment: (2a) part 1, mvcc only (#50 7439256040, coordinator-E's OK of 7439235468).
-- **Superseded (later the same day):** the (T) placement below (begin and bump updates) was not adopted.
-  coordinator-E (#50 7439694983) ruled the §9 (d) placement: the ticket in mvcc's `Write` triple's post and `End`'s
-  pre. The ledger entry is marked "proposed, superseded; not applied"; the restructured texts are on branch
-  `mvccopen/2026-12-05`.
+- **(T)'s placement here (begin and bump updates) is the one applied** (§12): coordinator-E first ruled the §9 (d)
+  placement instead (#50 7439694983, §11), then reversed that ruling (#50 7439996882) after §11 found it still reached
+  the same axioms and left two gaps.
 - **Done: the variant (V).** `mvccImage_commitE.law` replaces `mvccImage_commitSt.law` in place
   (`Spec/…/mvcc/EtcdBackend.lean`, section `commit`). It is proved by `mvccImage_commitE.law_holds`
   (`storage/mvcc/Api/SnapLaws.lean`) and exported as `mvccApi_mvccImage_commitE_law_holds` (`ApiResults`). Its axioms
@@ -4695,7 +4694,10 @@ So (B′)'s total grows from 1400-2900 to about 2200-4500.
 
 ### 11. (T) in the §9 (d) placement: texts and reach scan, stopped before code (2026-12-05, branch `mvccopen/2026-12-05`)
 
-**START HERE.** Assignment: restructure (T) to coordinator-E's §9 (d) placement (#50 7439694983), with fd2397cc's
+**Superseded** by coordinator-E #50 7439996882 (reversal of 7439694983): the begin/bump placement of §10 is applied
+instead (§12); the §9 (d) texts are dropped from the ledger (in git at `f1059248b2`). Kept as the record of why.
+
+Assignment: restructure (T) to coordinator-E's §9 (d) placement (#50 7439694983), with fd2397cc's
 points (7439703259). The texts, the fallout and the reach scan are in the ledger's entry "the open-write ticket (T) in
 the §9 (d) placement". Summary:
 - **Texts:** `KV.Write.contract`'s post gains `mvccWOpen γ`, `Txn.End.contract`'s write pre takes it; `txn.csA γ`'s
@@ -4713,3 +4715,43 @@ the §9 (d) placement". Summary:
   `EtcdServer.rangeStream`, `etcd_dist.NewPeerHandler_dist` and `etcd_dist.Serve_dist` (`leaseTimeToLive` retires at
   `ttlhttp` T5).
 - **Next:** coordinator-E's decision on G1, G2 and the axioms' sign-off; fd2397cc's review of the texts. No Lean changed.
+
+### 12. (T) applied: the open-write ticket in the begin/bump placement (2026-12-05, branch `mvccopen/2026-12-05`)
+
+**START HERE.** coordinator-E #50 7439996882 reversed the §9 (d) ruling and approved §10's begin/bump placement; the
+non-author review passed (#50 7440191891). Ledger: "the open-write ticket `mvccWOpen`" (decided, applied).
+- **Texts** (as ledgered): `KV.Write.contract`'s and `mvccDeleter`'s begin `β` give `mvccWOpen γ`;
+  `Txn.End.contract`'s and `mvccTxn_leaseDelete.law`'s bump `α` take it back; new sealed `mvccWOpen`,
+  `mvccWOpen_timeless.law`, `mvccWOpen_excl.law` (both proved in `Api/SnapLaws.lean`, exported in `ApiResults` as
+  `mvccApi_mvccWOpen_{excl,timeless}_law_holds`; Lean's three axioms). Clients' vocabulary follows:
+  `txn.beginAU`/`commitAU`, `srvApi.auBegin`/`auEnd`, mvccfull's.
+- **mvcc:** `AbsNames.wo`, `api.woTok` (allocated with the names); the ticket `"Hwo"` in `writerL` (and `writerLR`);
+  `writeCb` consumes it (to the client's begin update), `endCb` (= `endCbN` at `woTok ∗ R`) gives it back for the
+  check-in; `Restore` carries it in `restoreHeld`/`restoreWriter` from the takeover to the finish; compaction
+  re-deposits it. The store's own `Put`/`DeleteRange` keep it internal (`endCb_of_N`, `bumpAU_wopen`).
+  `store.Write.specR`'s post carries it; `watchableStore.Write.wp_proof` and `store_Write_backend` (internal, no API
+  result uses them) drop it.
+- **Clients: no `kvStoreInv` row.** Each begin builder's continuation receives the ticket and builds its own end update
+  (the end update is inside the begin's payload), so the ticket is threaded directly: `au_begin`'s continuation gains
+  `mvccWOpen γ -∗`, `au_end`/`au_end_tie` take it; the appliers (Put, DeleteRange, Txn, LeaseRevoke), the lessor's
+  `Revoke` and mvccfull's `write_au`/`end_au`/`revoke_au` likewise. Abort paths frame it back. The (2a) steady-state row
+  is therefore still to be designed when B2's link needs the ticket at a commit.
+  - Changed beside the prescribed texts: `apply.envAus` (`apply/Chain.lean`, inside `backendOptsOk`), `kvAus.law`,
+    `kvAusG` (forced by `auEnd`'s new `α`).
+- **Ticket path against the code:** no mismatch found. A write that begins and never ends just never returns its
+  ticket (nothing requires its return; a later write could then not begin, which matches the batch lock never being
+  released).
+- **Gates** (VM, at the commit below): full build exit 0 (73915 jobs); `tcb-report --check` 309/0/62 unchanged; all
+  `etc/tcb-collections` `--check` pass; tier, bounds, recursive groups, `gen-init --check`, every `gen-link` mode, api
+  checks pass.
+- **Reach scan** (fresh, all roots, scratch collection with `nomention` of every changed name):
+  - the begin/bump texts (`mvccWOpen`, `mvccDeleter`, `auBegin`, `auEnd`) and `envAus`/`backendOptsOk`:
+    `EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`, `etcd_dist.NewPeerHandler_dist`, `etcd_dist.Serve_dist`
+    (the four the review covered);
+  - `csContractA` (unchanged) also `auth.NewAuthStore` and the four `bootstrap.wp_proof*`;
+  - **new finding:** `woTok`/`writerL` (mvcc's sealed writer state, unfolded through `isMvcc`'s invariant) are also
+    reached by `etcd_dist.RequestProgress_dist`, `Watch_dist` and the 15 `etcd_dist.authd.*_dist` axioms. They reach
+    only the store's internal invariant (the ticket held checked in), not the begin/bump texts;
+  - none mentions `KV.Write.contract`, `Txn.End.contract`, `mvccTxn_leaseDelete.law`, `beginAU`/`commitAU`,
+    `kvStoreInv`, `writeCb`, `endCb(N)`, `restoreHeld`/`restoreWriter`, the writeView specs, `specR`, `kvAus.law`,
+    `kvAusG` or the two new laws.

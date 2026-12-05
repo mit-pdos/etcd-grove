@@ -66,7 +66,8 @@ theorem opAU_write (γ : MvccName) (I : GMap go_etcd_io.etcd.server.v3.lease.Lea
     (ds : MvccState → List Change) (Q : MvccState → IProp GF) :
     opAU (GF := GF) γ I ds Q ⊢
       AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
-        <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ, COMM opAU γ I ds Q ∗ ⌜pendItems σ.log [] = I⌝ }> := by
+        <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ ∗ mvccWOpen γ,
+           COMM opAU γ I ds Q ∗ ⌜pendItems σ.log [] = I⌝ ∗ mvccWOpen γ }> := by
   refine (BI.and_intro BI.true_intro .rfl).trans (aupd_intro ?_)
   iintro ⟨-, HAU⟩
   ihave HAC := aupd_aacc $$ HAU
@@ -91,7 +92,7 @@ theorem opAU_write (γ : MvccName) (I : GMap go_etcd_io.etcd.server.v3.lease.Lea
       ipureintro; exact Hpi
     imodintro
     iexact HAU
-  · iintro ⟨%Hpn, Hst⟩
+  · iintro ⟨%Hpn, Hst, Hwo⟩
     icases Hcl with ⟨Habort, -⟩
     imod Habort $$ [Hst] with HAU
     · isimp only [Std.Tele.app, ULift.down]
@@ -101,20 +102,66 @@ theorem opAU_write (γ : MvccName) (I : GMap go_etcd_io.etcd.server.v3.lease.Lea
     imodintro
     isplitl [HAU]
     · iexact HAU
+    iframe Hwo
     ipureintro; exact Hpi
 
+/-- **A bump update with the open write's ticket** ((T), 2026-12-05): the caller's bump update (its
+`α` without the ticket) and the ticket give `Txn.End.contract`'s, whose `α` takes the ticket
+(aborted, the ticket is the caller's again; committed, it is consumed). -/
+theorem bumpAU_wopen (γ : MvccName) (σn : MvccState) (Φ : IProp GF) :
+    mvccWOpen (GF := GF) γ ∗
+      AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' }> @ ⊤ \ ↑mvccN, ∅
+        <{ ⌜σ' = σn⌝ ∗ mvccState γ σ'.commitPending, COMM Φ }> ⊢
+      AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' ∗ mvccWOpen γ }> @ ⊤ \ ↑mvccN, ∅
+        <{ ⌜σ' = σn⌝ ∗ mvccState γ σ'.commitPending, COMM Φ }> := by
+  refine (BI.and_intro BI.true_intro .rfl).trans (aupd_intro ?_)
+  iintro ⟨-, Hwo, HAU⟩
+  ihave HAC := aupd_aacc $$ HAU
+  iunfold atomic_acc at HAC
+  unfold atomic_acc
+  imod HAC with HAC
+  isimp only [texist_cons, texist_nil] at HAC
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  icases HAC with ⟨%σ, Hst, Hcl⟩
+  isimp only [Std.Tele.app, ULift.down] at Hst
+  imodintro
+  iexists σ
+  iframe Hst Hwo
+  isplit
+  · iintro ⟨Hst, Hwo⟩
+    icases Hcl with ⟨Habort, -⟩
+    imod Habort $$ [Hst] with HAU
+    · isimp only [Std.Tele.app, ULift.down]
+      iexact Hst
+    imodintro
+    iframe Hwo
+    try isimp only [Std.Tele.app, ULift.down] at HAU
+    try isimp only [Std.Tele.app, ULift.down]
+    iexact HAU
+  · iintro ⟨%Heq, Hst⟩
+    icases Hcl with ⟨-, Hcommit⟩
+    ispecialize Hcommit $$ %Std.Tele.Arg.nil
+    imod Hcommit $$ [Hst] with HΦ
+    · isimp only [Std.Tele.app, ULift.down]
+      isplitr
+      · ipureintro; exact Heq
+      iexact Hst
+    imodintro
+    isimp only [Std.Tele.app, ULift.down] at HΦ
+    iexact HΦ
+
 /-- **`End`'s update, from the write's**, at the state the transaction began at (nothing pending
-there). -/
+there); ((T)) with the open write's ticket, which its bump update takes. -/
 theorem opAU_end (γ : MvccName) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
     (ds : MvccState → List Change) (Q : MvccState → IProp GF) (σ₀ : MvccState)
     (hpn : σ₀.pending = none) :
-    opAU (GF := GF) γ I ds Q ⊢
+    mvccWOpen (GF := GF) γ ∗ opAU γ I ds Q ⊢
       AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
         <{ ⌜σ = σ₀⌝ ∗ mvccState γ (σ.notify (ds σ₀)) ∗ ⧖ (logCh (σ.log ++ [ds σ₀])), COMM
-            AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' }> @ ⊤ \ ↑mvccN, ∅
+            AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' ∗ mvccWOpen γ }> @ ⊤ \ ↑mvccN, ∅
               <{ ⌜σ' = σ₀.notify (ds σ₀)⌝ ∗ mvccState γ σ'.commitPending, COMM Q σ₀ }> }> := by
   refine (BI.and_intro BI.true_intro .rfl).trans (aupd_intro ?_)
-  iintro ⟨-, HAU⟩
+  iintro ⟨-, Hwo, HAU⟩
   ihave HAC := aupd_aacc $$ HAU
   iunfold atomic_acc at HAC
   unfold atomic_acc
@@ -136,6 +183,7 @@ theorem opAU_end (γ : MvccName) (I : GMap go_etcd_io.etcd.server.v3.lease.Lease
       · iexact Hst
       ipureintro; exact Hpi
     imodintro
+    iframe Hwo
     iexact HAU
   · iintro ⟨%Heq, Hst, Hrc⟩
     subst Heq
@@ -149,8 +197,15 @@ theorem opAU_end (γ : MvccName) (I : GMap go_etcd_io.etcd.server.v3.lease.Lease
       · iexact Hst
       iexact Hrc
     imodintro
-    isimp only [Std.Tele.app, ULift.down] at HΦ
-    iexact HΦ
+    ihave HΦ' : iprop(AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' }> @ ⊤ \ ↑mvccN, ∅
+        <{ ⌜σ' = σ.notify (ds σ)⌝ ∗ mvccState γ σ'.commitPending, COMM Q σ }>) $$ [HΦ]
+    · try isimp only [Std.Tele.app, ULift.down]
+      try isimp only [Std.Tele.app, ULift.down] at HΦ
+      iexact HΦ
+    ihave H := bumpAU_wopen γ (σ.notify (ds σ)) (Q σ) $$ [$Hwo $HΦ']
+    try isimp only [Std.Tele.app, ULift.down] at H
+    try isimp only [Std.Tele.app, ULift.down]
+    iexact H
 
 /-- **A write transaction's type has `Put`, `DeleteRange` and `End`'s contracts** (the hypothesis
 `writeView_Put_api`/`_DeleteRange_api` take; `wtxnHyp_holds`). -/
@@ -225,9 +280,10 @@ theorem writeView_Put_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
   ihave Hwau := opAU_write γ I (fun _ => [.put k vv leaseID]) Q $$ Hau
   -- `wv.kv.Write(t)`: the client's update peeked at
   wp_apply (hW γ t true q B P Pre Q' f
-      (fun σ => iprop(opAU γ I (fun _ => [.put k vv leaseID]) Q ∗ ⌜pendItems σ.log [] = I⌝)))
+      (fun σ => iprop(opAU γ I (fun _ => [.put k vv leaseID]) Q ∗ ⌜pendItems σ.log [] = I⌝ ∗
+        mvccWOpen γ)))
       $$ [Hrt Htrc HB Hpre Hrun Hwau]
-    as %tw ⟨Htrc, HB, ⟨%σ, Htx, Hau, %Hpi⟩, HQ'⟩
+    as %tw ⟨Htrc, HB, ⟨%σ, Htx, Hau, %Hpi, Hwo⟩, HQ'⟩
   · iframe Hmv Hrt Htrc HB Hhk Hpre Hrun Hwau
     ipureintro; exact Ht
   ihave %Hty := hTx tw γ t σ [] $$ [$Htx]
@@ -244,7 +300,7 @@ theorem writeView_Put_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
   -- the deferred `tw.End()`: the client's update, at the begin state
   rw [List.nil_append] at *
   imod Hupd $$ HQ' with ⟨HP, HPost⟩
-  ihave Heau := opAU_end γ (pendItems σ.log []) (fun _ => [.put k vv leaseID]) Q σ Hpn $$ Hau
+  ihave Heau := opAU_end γ (pendItems σ.log []) (fun _ => [.put k vv leaseID]) Q σ Hpn $$ [$Hwo $Hau]
   wp_apply (hEnd γ t (.write σ [.put k vv leaseID]) q B P (Q σ)) $$ [Htx HB HP Heau]
     as ⟨Hrt, HB, HQ⟩
   · dsimp only
@@ -286,9 +342,9 @@ theorem writeView_DeleteRange_api (hTODO : traceutil.TODO.spec (GF := GF) (hG :=
   ihave Hwau := opAU_write γ I ds Q $$ Hau
   -- `wv.kv.Write(t)`: the client's update peeked at
   wp_apply (hW γ t true q B P Pre Q' f
-      (fun σ => iprop(opAU γ I ds Q ∗ ⌜pendItems σ.log [] = I⌝)))
+      (fun σ => iprop(opAU γ I ds Q ∗ ⌜pendItems σ.log [] = I⌝ ∗ mvccWOpen γ)))
       $$ [Hrt Htrc HB Hpre Hrun Hwau]
-    as %tw ⟨Htrc, HB, ⟨%σ, Htx, Hau, %Hpi⟩, HQ'⟩
+    as %tw ⟨Htrc, HB, ⟨%σ, Htx, Hau, %Hpi, Hwo⟩, HQ'⟩
   · iframe Hmv Hrt Htrc HB Hhk Hpre Hrun Hwau
     ipureintro; exact Ht
   ihave %Hty := hTx tw γ t σ [] $$ [$Htx]
@@ -305,7 +361,7 @@ theorem writeView_DeleteRange_api (hTODO : traceutil.TODO.spec (GF := GF) (hG :=
   -- the deferred `tw.End()`: the client's update, at the begin state
   rw [List.nil_append] at *
   imod Hupd $$ HQ' with ⟨HP, HPost⟩
-  ihave Heau := opAU_end γ (pendItems σ.log []) ds Q σ Hpn $$ Hau
+  ihave Heau := opAU_end γ (pendItems σ.log []) ds Q σ Hpn $$ [$Hwo $Hau]
   wp_apply (hEnd γ t (.write σ (ds σ)) q B P (Q σ)) $$ [Htx HB HP Heau]
     as ⟨Hrt, HB, HQ⟩
   · dsimp only

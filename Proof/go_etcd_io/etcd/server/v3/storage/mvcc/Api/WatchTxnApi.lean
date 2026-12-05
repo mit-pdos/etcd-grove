@@ -241,6 +241,7 @@ theorem watchableStore.Write.wp_api (hW : mvcc.store.Write.spec (GF := GF) (hG :
       ipureintro; exact ⟨rfl, hf⟩
   -- the begin's step, from the client's update
   iunfold mvccState at Hau
+  iunfold mvccWOpen at Hau
   ihave Hcb := writeCb_of_au γw.st p R $$ Hau
   ihave #Hx : □ (slotF (γw.st.withPhys p) ∗ api.shareTok γw.st.api q -∗ False) $$ []
   · iintro !> H
@@ -338,6 +339,7 @@ theorem watchableStoreTxnWrite.End.wp_api
       iprop(True) $$ [$Hwrap $Htx]
     -- the steps from the client's update
     iunfold mvccState at Hau
+    iunfold mvccWOpen at Hau
     have hcb := wsEndCbY_of_au (GF := GF) γw σ₀ pend Q Hwq Hpn Hpl
     have ha : γw.st.api = γ.api := by rw [hγw]; rfl
     simp only [endAU, ha] at hcb

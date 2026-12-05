@@ -74,15 +74,15 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
       with ⟨HbvP, Hbv⟩
     -- the caller's step: the writer's slot back at the committed log
     ihave Hcb := (mvcc.endCb_nil_iff γ ilog crev Y R).1 $$ Hcb
-    imod Hcb $$ Hcert HY with ⟨HY, HR⟩
+    imod Hcb $$ Hcert HY with ⟨HY, Hwo, HR⟩
     -- the token, the loan and the pin's view: to the writer's state and the batch lock's
     -- resource, or the caller's (track A, request 3)
     icases mvcc.wr_nil γ ilog Hsm $$ [$Htok $Hrtk $HbvP $Hloan] with ⟨Hrtk, HwPin⟩
-    ihave HL : mvcc.writerL s γ $$ [Htoks Hw Hclog Hwv Hcur Hlrd HY Hrtk]
+    ihave HL : mvcc.writerL s γ $$ [Htoks Hw Hclog Hwv Hcur Hlrd HY Hrtk Hwo]
     · iunfold mvcc.writerL
       iexists ilog, ntok
       simp only [named]
-      iframe Htoks Hw Hclog Hwv Hcur Hlrd HY Hrtk
+      iframe Htoks Hw Hclog Hwv Hcur Hlrd HY Hrtk Hwo
       iframe #
       ipureintro; exact ⟨Hbudget, Hne, Hsh⟩
     icases mvcc.muHeld_cur s γ crev ti $$ Hmu with ⟨%o, %Ho, Hpin, Hmub⟩
@@ -204,14 +204,14 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
     icases mvcc.muHeld_crevUB s γ crev ti _ cL HcL1 $$ [$Hmu $HcrevL] with ⟨Hmu, HcrevL, %HcLe⟩
     subst HcLe
     ihave Hcb := (mvcc.endCb_cons_iff γ ilog pend hne' crev Y R).1 $$ Hcb
-    imod Hcb $$ Hcert' [HXL HY] with ⟨HXL, HY, HR⟩
+    imod Hcb $$ Hcert' [HXL HY] with ⟨HXL, HY, Hwo, HR⟩
     · iframe HXL HY
     ihave Hrtk := mvcc.wr_commit γ ilog pend hne' $$ [$Hrtk $Hloan]
-    ihave HL : mvcc.writerL s γ $$ [Htoks Hw Hclog Hwv Hcur Hlrd HY Hrtk]
+    ihave HL : mvcc.writerL s γ $$ [Htoks Hw Hclog Hwv Hcur Hlrd HY Hrtk Hwo]
     · iunfold mvcc.writerL
       iexists (ilog ++ [pend]), n
       simp only [named]
-      iframe Htoks Hw Hclog Hwv Hcur Hlrd HY Hrtk
+      iframe Htoks Hw Hclog Hwv Hcur Hlrd HY Hrtk Hwo
       iframe #
       ipureintro
       exact ⟨by simp; omega, by simp, Hsh.append hne'⟩

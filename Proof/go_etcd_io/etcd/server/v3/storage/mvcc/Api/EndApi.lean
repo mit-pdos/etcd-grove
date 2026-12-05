@@ -135,6 +135,7 @@ theorem metricsTxnWrite.End.wp_api (hEnd : mvcc.metricsTxnWrite.End.spec (GF := 
     have hwq' : (γ.withPhys p).watchQ = false := by simpa using Hwq
     -- the commit's step from the client's update
     iunfold mvccState at Hau
+    iunfold mvccWOpen at Hau
     have hcb := endCb_of_au (GF := GF) (γ.withPhys p) σ₀ σ₀.log pend σ₀.crev Q hwq' rfl Hpn Hpl
     simp only [endAU, StoreNames.withPhys_api] at hcb
     ihave Hcb := hcb $$ Hau

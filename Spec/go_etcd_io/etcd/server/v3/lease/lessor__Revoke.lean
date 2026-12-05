@@ -29,7 +29,9 @@ variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 `notes/mvcc-api-clients/ServerSpecs.lean` §5, over mvcc's API; xreview §3): one update, the deleter's `Write`'s begin at `σ₀`
 whose payload is the end updates of exactly the lease's deletions (`auBegin γ σ₀ (auEnd γ σ₀ dels
 Y)`: the builders' continuation form; the writer's half is exclusive, so the two cannot be built
-apart). `rd ≠ nil` is `mvccDeleter`'s (round 15). The sort's premise `(stateAfter σ₀.log).length ≤
+apart). The open write's ticket (`mvccWOpen`, (T), 2026-12-05) travels inside that pair: the begin
+update gives it to the builder of the payload, whose end update gives it back to mvcc through
+`mvccTxn_leaseDelete.law`'s bump; the lessor holds no row of its own. `rd ≠ nil` is `mvccDeleter`'s (round 15). The sort's premise `(stateAfter σ₀.log).length ≤
 2 ^ 62` stays a premise, which the caller now derives from the writer's receipt (`⧖ (logCh σ₀.log)`,
 the writer's facts; a live key-value is a change, `receiptBound ≤ 2 ^ 48`; the tester from its keys).
 * `id` not live: `ErrLeaseNotFound`, `Pre` back (no update taken);

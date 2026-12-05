@@ -117,7 +117,7 @@ theorem endCb_txnEnd {ty : go.GoType} {v : val}
     ⊢ endCb (GF := GF) (methods ty go!"End" v) ks γh i mp m ι kv qw σ b pend Hs'
         iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
           mvccTxn (interface.mkOk ty v) ι.kv trace (.write σ pend) ∗
-          mvccBackend ι.kv q B iprop(True))
+          mvccBackend ι.kv q B iprop(True) ∗ mvccWOpen ι.kv)
         (mvccBackend ι.kv q B iprop(True)) := by
   haveI := memberInv_timeless hpers ks γh mp m ι
   haveI := isInc_persistent hpers
@@ -127,12 +127,12 @@ theorem endCb_txnEnd {ty : go.GoType} {v : val}
       ghostVar m.bnd (1 : Qp).half b)
   dsimp only at hE
   unfold endCb
-  iintro %Φ ⟨Hw, #Hlb, #Hpkg, Htx, Hbk⟩ HΦ
+  iintro %Φ ⟨Hw, #Hlb, #Hpkg, Htx, Hbk, Hwo⟩ HΦ
   iunfold incW at Hw
   icases Hw with ⟨#Hinc, Hret, Hσw, Hbw⟩
   ihave #Hinv : inv (memberN i) (memberInv (GF := GF) ks γh mp m ι) $$ []
   · iunfold isInc at Hinc; icases Hinc with ⟨#H, -, -⟩; iexact H
-  iapply hE $$ [Htx Hbk Hret Hσw Hbw]
+  iapply hE $$ [Htx Hbk Hret Hσw Hbw Hwo]
   · iframe Hpkg Htx Hbk
     isplitr
     · itrivial
@@ -209,9 +209,9 @@ theorem endCb_txnEnd {ty : go.GoType} {v : val}
       iintro Hclose2
       isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
       iexists σ1.notify pend
-      iframe Hs
+      iframe Hs Hwo
       isplit
-      · iintro Hs
+      · iintro ⟨Hs, Hwo⟩
         imod Hclose2 with -
         imod Hclose $$ [Hs Hσi Hrl Hrh Hcl Hch Hbi Hrev Hcrev Hnrev Hlb2] with -
         · inext; iunfold memberInv; ileft; iunfold memberState; iexists σ1.notify pend, b2, Hl2
@@ -248,9 +248,9 @@ theorem write_au (hpers : mvcc.api.persistent.law (GF := GF) (hG := hG)) (ks : L
     (qw : Qp) (σf : MvccState) (_hpn : σf.pending = none) :
     isInc (GF := GF) ks γh i mp m ι kv ∗ ghostVar ι.ret qw () ∗ ghostVar m.σ (1 : Qp).half σf ⊢
       AU <{ ∃∃ (σ : MvccState), mvccState ι.kv σ }> @ ⊤ \ ↑mvccN, ∅
-        <{ ⌜σ.pending = none⌝ ∗ mvccState ι.kv σ,
+        <{ ⌜σ.pending = none⌝ ∗ mvccState ι.kv σ ∗ mvccWOpen ι.kv,
            COMM (fun (σ : MvccState) => iprop(⌜σ = σf⌝ ∗ ghostVar ι.ret qw () ∗
-             ghostVar m.σ (1 : Qp).half σf)) σ }> := by
+             ghostVar m.σ (1 : Qp).half σf ∗ mvccWOpen ι.kv)) σ }> := by
   haveI := memberInv_timeless hpers ks γh mp m ι
   have Hm := memberN_mask i
   unfold isInc
@@ -285,7 +285,7 @@ theorem write_au (hpers : mvcc.api.persistent.law (GF := GF) (hG := hG)) (ks : L
     · inext; iunfold memberInv; ileft; iunfold memberState; iexists σ, b0, Hl; iframe
     imodintro
     iframe
-  · iintro ⟨-, Hs⟩
+  · iintro ⟨-, Hs, Hwo⟩
     imod Hclose2 with -
     imod Hclose $$ [Hs Hσi Hrest] with -
     · inext; iunfold memberInv; ileft; iunfold memberState; iexists σ, b0, Hl; iframe

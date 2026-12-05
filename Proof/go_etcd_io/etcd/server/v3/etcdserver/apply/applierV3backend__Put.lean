@@ -99,7 +99,7 @@ theorem apply.applierV3backend.Put.wp_proof
       unfold txn.putAUW
       iapply (apply.beginAU_of_auBegin E.γ (srvApi.stAt log c))
       iapply HauB $$ %log %c %_ Hw
-      iintro Hw
+      iintro Hw Hwo
       isplitr
       · ipureintro
         refine ⟨rfl, fun hn => ?_⟩
@@ -117,7 +117,7 @@ theorem apply.applierV3backend.Put.wp_proof
       · rw [← txn.pendItems_commitLog]; simp only [srvApi.stAt] at *; iexact Hwit
       iapply apply.commitAU_of_auEnd
       ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx
-        %(fun _ => apply.putWinTgt E.win rq o log c L Hwt Hrq.1 Hrq.2.1 hl) Hwit'
+        %(fun _ => apply.putWinTgt E.win rq o log c L Hwt Hrq.1 Hrq.2.1 hl) Hwit' Hwo
       iapply apply.auEnd_wand $$ He
       iintro HY
       isplitr

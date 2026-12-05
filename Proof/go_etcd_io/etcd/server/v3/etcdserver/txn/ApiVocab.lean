@@ -158,7 +158,7 @@ state unchanged, `R σ` (the caller gives `R σ`: for the sole writer, its pin a
 updates). -/
 abbrev txn.beginAU (γ : MvccName) (R : MvccState → IProp GF) : IProp GF :=
   iprop(AU <{ ∃∃ (σ : MvccState), mvcc.api.mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
-    <{ ⌜σ.pending = none⌝ ∗ mvcc.api.mvccState γ σ, COMM R σ }>)
+    <{ ⌜σ.pending = none⌝ ∗ mvcc.api.mvccState γ σ ∗ mvcc.api.mvccWOpen γ, COMM R σ }>)
 
 /-- **The caller's two updates at a write transaction's `End`** (`Txn.End`'s, at the state `σ₀` it
 began at, with the changes `pend`): the notification (mvcc gives with it the receipt of the history
@@ -167,7 +167,7 @@ abbrev txn.commitAU (γ : MvccName) (σ₀ : MvccState) (pend : List mvcc.Change
     IProp GF :=
   iprop(AU <{ ∃∃ (σ : MvccState), mvcc.api.mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
     <{ ⌜σ = σ₀⌝ ∗ mvcc.api.mvccState γ (σ.notify pend) ∗ ⧖ (mvcc.logCh (σ.log ++ [pend])), COMM
-      AU <{ ∃∃ (σ' : MvccState), mvcc.api.mvccState γ σ' }> @ ⊤ \ ↑mvccN, ∅
+      AU <{ ∃∃ (σ' : MvccState), mvcc.api.mvccState γ σ' ∗ mvcc.api.mvccWOpen γ }> @ ⊤ \ ↑mvccN, ∅
         <{ ⌜σ' = σ₀.notify pend⌝ ∗ mvcc.api.mvccState γ σ'.commitPending, COMM Q }> }>)
 
 /-- **The critical section under the store's batch lock** (today's `csContract`, in the API's

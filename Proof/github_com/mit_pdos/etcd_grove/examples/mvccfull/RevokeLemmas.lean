@@ -119,13 +119,13 @@ theorem end_au (hpers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     (honce : onceUpToAll (commitSt σ pend).log)
     (hb : ((commitSt σ pend).rev : Int) ≤ sint.Z b.2.1) :
     isInc (GF := GF) ks γh i mp m ι kv ∗ monoListLbOwn γh.l Hs' ∗ ghostVar ι.ret qw () ∗
-        ghostVar m.σ (1 : Qp).half σ ∗ ghostVar m.bnd (1 : Qp).half b ⊢
+        ghostVar m.σ (1 : Qp).half σ ∗ ghostVar m.bnd (1 : Qp).half b ∗ mvccWOpen ι.kv ⊢
       srvApi.auEnd ι.kv σ pend iprop(ghostVar ι.ret qw () ∗
         ghostVar m.σ (1 : Qp).half (commitSt σ pend) ∗ ghostVar m.bnd (1 : Qp).half b) := by
   haveI := memberInv_timeless hpers ks γh mp m ι
   haveI := isInc_persistent hpers
   have Hm := memberN_mask i
-  iintro ⟨#Hinc, #Hlb, Hret, Hσw, Hbw⟩
+  iintro ⟨#Hinc, #Hlb, Hret, Hσw, Hbw, Hwo⟩
   ihave #Hinv : inv (memberN i) (memberInv (GF := GF) ks γh mp m ι) $$ []
   · iunfold isInc at Hinc; icases Hinc with ⟨#H, -, -⟩; iexact H
   unfold srvApi.auEnd
@@ -202,9 +202,9 @@ theorem end_au (hpers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     iintro Hclose2
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
     iexists σ1.notify pend
-    iframe Hs
+    iframe Hs Hwo
     isplit
-    · iintro Hs
+    · iintro ⟨Hs, Hwo⟩
       imod Hclose2 with -
       imod Hclose $$ [Hs Hσi Hrl Hrh Hcl Hch Hbi Hrev Hcrev Hnrev Hlb2] with -
       · inext; iunfold memberInv; ileft; iunfold memberState; iexists σ1.notify pend, b2, Hl2
@@ -278,7 +278,7 @@ theorem revoke_au (hpers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     · inext; iunfold memberInv; ileft; iunfold memberState; iexists σ1, b0, Hl; iframe
     imodintro
     iframe
-  · iintro ⟨-, Hs⟩
+  · iintro ⟨-, Hs, Hwo⟩
     imod Hclose2 with -
     imod Hclose $$ [Hs Hσi Hrest] with -
     · inext; iunfold memberInv; ileft; iunfold memberState; iexists σ1, b0, Hl; iframe

@@ -115,7 +115,8 @@ restored log `L'`: the committed log's ghost variable and its authority, whole; 
 budget's authority, no token out (the tokens of the old log deleted: the restored log's are made at
 the unlock, when its length is known to be small); `s.revMu`'s quarter of the compaction
 revision's authority, at the compaction revision `c` (M2's item 15: `-1` off); the writer's reader
-slot of the lessor; the lower bounds of the history and the committed log at `L'`. -/
+slot of the lessor; the lower bounds of the history and the committed log at `L'`; ((T),
+2026-12-05) the open write's ticket, which the writer's state held checked in. -/
 def restoreHeld (γ : StoreNames) (L' : Log) (c : Int) : IProp GF :=
   iprop("Hclog" ∷ ghostVar γ.clog 1 L' ∗
     "Hlog" ∷ idxLogAuth γ.idx 1 L' ∗
@@ -124,7 +125,8 @@ def restoreHeld (γ : StoreNames) (L' : Log) (c : Int) : IProp GF :=
     "Hlrd" ∷ lease.lessorRdOf γ.leases ∗
     "Hhist" ∷ monoListAuthOwn γ.idx.hist (1 : Qp).half (histOf L') ∗
     "#Hhlb" ∷ monoListLbOwn γ.idx.hist (histOf L') ∗
-    "#Hllb" ∷ monoListLbOwn γ.idx.log L')
+    "#Hllb" ∷ monoListLbOwn γ.idx.log L' ∗
+    "Hwo" ∷ api.woTok γ.api)
 
 /-- **The takeover** (one later credit; `store.Restore` holds `s.mu` exclusively, `s.revMu` locked):
 `s.revMu`'s body (not restoring: `s.mu`'s share of the fields holds the flag down) and the writer's
@@ -286,10 +288,10 @@ theorem restore_takeover (s : Loc) (γ : StoreNames) (o : StoreObjs) (L L' : Log
   iframe Hcm Hrst Hcur Hcur2 Hc HcrevB HfzK
   isplitl [Hcr]
   · iexists _; iexact Hcr
-  isplitl [Hclog Hla Htoks Hcrev Hlrd Hhist]
+  isplitl [Hclog Hla Htoks Hcrev Hlrd Hhist Hwo]
   · iunfold restoreHeld
     simp only [named]
-    iframe Hclog Hla Htoks Hcrev Hlrd Hhist
+    iframe Hclog Hla Htoks Hcrev Hlrd Hhist Hwo
     iframe #
   isplitr [Hwc HXn HYa HYp HRr]
   · rw [histShape_nil]
@@ -328,7 +330,8 @@ theorem idxSlots_out (γ : StoreNames) (o : StoreObjs) : ∀ (n : Nat),
 /-- **The writer's state at the restored log `L'`, but its index handle** (what `store.Restore` keeps
 from `restore`'s last unlock of `s.revMu` to its return, which gives the receipts and `currentRev`'s
 other half): half the committed log's ghost variable and of its authority, half the revision
-budget's authority with its bound, the lessor's reader slot, the certificate of `L'`. -/
+budget's authority with its bound, the lessor's reader slot, the certificate of `L'`, ((T)) the
+open write's ticket. -/
 def restoreWriter (γ : StoreNames) (L' : Log) : IProp GF :=
   iprop(∃ ntok : Nat,
     "Hclog" ∷ ghostVar γ.clog (1 : Qp).half L' ∗
@@ -337,7 +340,8 @@ def restoreWriter (γ : StoreNames) (L' : Log) : IProp GF :=
     "%Hbudget" ∷ ⌜L'.length + ntok + 3 ≤ 2 ^ 63⌝ ∗
     "Hlrd" ∷ lease.lessorRdOf γ.leases ∗
     "Hhist" ∷ monoListAuthOwn γ.idx.hist (1 : Qp).half (histOf L') ∗
-    "#Hcert" ∷ idxCert γ.idx L')
+    "#Hcert" ∷ idxCert γ.idx L' ∗
+    "Hwo" ∷ api.woTok γ.api)
 
 /-- The restored log's view, as `s.revMu`'s body holds it. -/
 theorem restoreViewOut_bucketView (γ : StoreNames) (q : Qp) (R : Log) :
@@ -547,11 +551,11 @@ theorem restore_switch (s : Loc) (γ : StoreNames) (o o' : StoreObjs) (p' : Phys
   iframe Hr2 Hn1 Hn4 Hrv HlogQ Hwsd Htkr
   isplitl [Hn3]
   · iunfold writerFrag; iexists o'; iexact Hn3
-  isplitl [HclogW Hlw HtoksW Hlrd Hhist]
+  isplitl [HclogW Hlw HtoksW Hlrd Hhist Hwo]
   · iunfold restoreWriter
     iexists (2 ^ 63 - 3 - ([[], []] ++ R).length)
     simp only [named]
-    iframe HclogW Hlw HtoksW Hlrd Hhist Hcert
+    iframe HclogW Hlw HtoksW Hlrd Hhist Hcert Hwo
     ipureintro; omega
   iframe Hold Hcert
 
@@ -646,7 +650,7 @@ theorem restore_finish (s : Loc) (γ : StoreNames) (o' : StoreObjs) (p' : PhysNa
     isplitl [HwvR]
     · simp only [StoreNames.withPhys_wv]; iexact HwvR
     ipureintro; exact ⟨hne, hsh⟩
-  imod Hclose $$ [Hc Htoks Hhist Hlw Hclog Hwv Hcur Hlrd Hfl HY HwSt] with -
+  imod Hclose $$ [Hc Htoks Hhist Hlw Hclog Hwv Hcur Hlrd Hfl HY HwSt Hwo] with -
   · inext
     iunfold writerInvBody
     ileft
@@ -655,13 +659,13 @@ theorem restore_finish (s : Loc) (γ : StoreNames) (o' : StoreObjs) (p' : PhysNa
     ileft
     iframe Hfl
     ileft
-    isplitl [Htoks Hhist Hlw Hclog Hwv Hcur Hlrd HY HwSt]
+    isplitl [Htoks Hhist Hlw Hclog Hwv Hcur Hlrd HY HwSt Hwo]
     · iunfold writerL
       iexists L', ntok
       simp only [named]
       withPhys_simp
-      simp only [StoreNames.withPhys_wv]
-      iframe Htoks Hclog Hwv Hcur Hlrd HY HwSt
+      simp only [StoreNames.withPhys_wv, StoreNames.withPhys_api]
+      iframe Htoks Hclog Hwv Hcur Hlrd HY HwSt Hwo
       iframe #
       isplitr
       · ipureintro; exact Hbudget

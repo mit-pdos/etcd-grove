@@ -93,7 +93,7 @@ at the store's names `γ`). -/
 abbrev endAU (γ : StoreNames) (σ₀ : MvccState) (pend : List Change) (Q : IProp GF) : IProp GF :=
   iprop(AU <{ ∃∃ (σ : MvccState), mvccStateI γ.api σ }> @ ⊤ \ ↑mvccN, ∅
     <{ ⌜σ = σ₀⌝ ∗ mvccStateI γ.api (σ.notify pend) ∗ ⧖ (logCh (σ.log ++ [pend])), COMM
-        AU <{ ∃∃ (σ' : MvccState), mvccStateI γ.api σ' }> @ ⊤ \ ↑mvccN, ∅
+        AU <{ ∃∃ (σ' : MvccState), mvccStateI γ.api σ' ∗ woTok γ.api }> @ ⊤ \ ↑mvccN, ∅
           <{ ⌜σ' = σ₀.notify pend⌝ ∗ mvccStateI γ.api σ'.commitPending, COMM Q }> }>)
 
 theorem absPart_quarters (a : AbsNames) (L : Log) (c : Int) :
@@ -154,7 +154,7 @@ theorem endCb_nil_of_au (γ : StoreNames) (σ₀ : MvccState) (crev : Int) (Q : 
   unfold atomic_acc
   imod Hacc with Hacc
   isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
-  icases Hacc with ⟨%σ', Hσ, Hucl⟩
+  icases Hacc with ⟨%σ', ⟨Hσ, Hwo⟩, Hucl⟩
   icases Hucl with ⟨-, Hcommit⟩
   isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
   iunfold mvccStateI at Hσ
@@ -173,7 +173,7 @@ theorem endCb_nil_of_au (γ : StoreNames) (σ₀ : MvccState) (crev : Int) (Q : 
     iframe Ha Hp Hcr Hnl
     iframe Hrcm'; ipureintro; exact Hreach'
   imodintro
-  iframe HQ
+  iframe HQ Hwo
   iapply Yat_slotY
   iunfold Yat
   iframe HYa HYp HYr HYw
@@ -252,7 +252,7 @@ theorem endCb_of_au (γ : StoreNames) (σ₀ : MvccState) (ilog : Log) (pend : L
     unfold atomic_acc
     imod Hacc with Hacc
     isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
-    icases Hacc with ⟨%σ', Hσ, Hucl⟩
+    icases Hacc with ⟨%σ', ⟨Hσ, Hwo⟩, Hucl⟩
     icases Hucl with ⟨-, Hcommit⟩
     isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
     iunfold mvccStateI at Hσ
@@ -295,7 +295,7 @@ theorem endCb_of_au (γ : StoreNames) (σ₀ : MvccState) (ilog : Log) (pend : L
       iframe Ha Hp Hcr Hnl
       iframe Hr; ipureintro; exact hreach2
     imodintro
-    iframe HQ
+    iframe HQ Hwo
     isplitl [HXa HXc]
     · iunfold slotX; iunfold revMuAbs; iframe HXa HXc
     iunfold slotY

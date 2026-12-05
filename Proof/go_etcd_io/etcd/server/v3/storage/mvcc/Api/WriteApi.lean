@@ -48,13 +48,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 /-- The begin's step, from the client's update (see the header). -/
 theorem writeCb_of_au (γ : StoreNames) (p : PhysNames) (R : MvccState → IProp GF) :
     iprop(AU <{ ∃∃ (σ : MvccState), mvccStateI γ.api σ }> @ ⊤ \ ↑mvccN, ∅
-        <{ ⌜σ.pending = none⌝ ∗ mvccStateI γ.api σ, COMM R σ }>) ⊢
+        <{ ⌜σ.pending = none⌝ ∗ mvccStateI γ.api σ ∗ woTok γ.api, COMM R σ }>) ⊢
       writeCb (γ.withPhys p) (fun L c => iprop(∃ σ : MvccState, R σ ∗
         ⌜σ.log = L ∧ σ.crev = c ∧ σ.pending = none ∧ MvccReachable σ⌝)) := by
   iintro Hau
   iunfold writeCb
   simp only [StoreNames.withPhys_api]
-  iintro %L %c ⟨Ha, Hp⟩
+  iintro %L %c ⟨Ha, Hp, Hwo⟩
   ihave Hau := atomic_update_mask_weaken (Eo1 := ⊤ \ ↑mvccN) (Eo2 := ⊤)
     (fun _ _ => CoPset.mem_full) $$ Hau
   ihave Hacc := aupd_aacc $$ Hau
@@ -70,12 +70,14 @@ theorem writeCb_of_au (γ : StoreNames) (p : PhysNames) (R : MvccState → IProp
   · iframe Ha' Ha
   ihave %Hpg := pndPart_agree _ _ _ _ _ $$ [Hp' Hp]
   · iframe Hp' Hp
-  imod Hcommit $$ [Ha' Hp' Hcr Hnl] with HR
+  imod Hcommit $$ [Ha' Hp' Hcr Hnl Hwo] with HR
   · isplitr
     · ipureintro; exact Hpg
-    iunfold mvccStateI
-    iframe Ha' Hp' Hcr Hnl
-    iframe Hrcm; ipureintro; exact Hreach
+    isplitr [Hwo]
+    · iunfold mvccStateI
+      iframe Ha' Hp' Hcr Hnl
+      iframe Hrcm; ipureintro; exact Hreach
+    iexact Hwo
   imodintro
   iframe Ha Hp
   iexists σ
@@ -149,6 +151,7 @@ theorem store.Write.wp_api (hW : mvcc.store.Write.spec (GF := GF) (hG := hG)) :
       ipureintro; exact ⟨rfl, hf⟩
   -- the begin's step, from the client's update
   iunfold mvccState at Hau
+  iunfold mvccWOpen at Hau
   ihave Hcb := writeCb_of_au γ p R $$ Hau
   ihave #Hx : □ (slotF (γ.withPhys p) ∗ api.shareTok γ.api q -∗ False) $$ []
   · iintro !> H

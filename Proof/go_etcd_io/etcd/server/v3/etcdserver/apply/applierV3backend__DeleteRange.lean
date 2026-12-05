@@ -78,7 +78,7 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
   · unfold txn.delAUW
     iapply (apply.beginAU_of_auBegin E.γ (srvApi.stAt log c))
     iapply HauB $$ %log %c %_ Hw
-    iintro Hw
+    iintro Hw Hwo
     isplitr
     · ipureintro; rfl
     iintro %ok #Hwit
@@ -90,7 +90,7 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
     · simp only [txn.delPend, Bool.false_eq_true, ↓reduceIte]
       ihave Hnx : E.Nx (mvcc.commitLog log []) $$ []
       · unfold mvcc.commitLog; simp only [↓reduceIte]; iexact Hnx0
-      ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx %(fun h => absurd rfl h) Hwit'
+      ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx %(fun h => absurd rfl h) Hwit' Hwo
       iapply apply.auEnd_wand $$ He
       iintro HY
       isplitr
@@ -99,7 +99,7 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
     · simp only [txn.delPend, ↓reduceIte, srvApi.stAt]
       ihave Hnx := apply.certPre_backend_applied E rq log _ false hstep $$ Hcp
       ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx
-        %(fun _ => apply.delWinTgt E.win rq o log Tw Hwt hdel hk) Hwit'
+        %(fun _ => apply.delWinTgt E.win rq o log Tw Hwt hdel hk) Hwit' Hwo
       iapply apply.auEnd_wand $$ He
       iintro HY
       isplitr

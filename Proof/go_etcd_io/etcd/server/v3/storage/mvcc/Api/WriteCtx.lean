@@ -55,18 +55,21 @@ theorem writeCtxM_none (γ : StoreNames) (P : IProp GF) (Pre Q : IProp GF) (dq :
 /-- **The write's begin callback** (§3, "`Write`'s begin": after the writer's checkout, at mask `⊤`):
 run once by `store.Write` with the writer's quarter of the view and its part of the pending revision
 (`slotY`'s, at the committed log `L` and the writer slot's compaction revision `c`, which is the
-transaction's), giving `F L c` and the parts back. The API's `Write` fires its client's update by
-agreement there; a caller with no update passes `writeCb_true`. -/
+transaction's), giving `F L c` and the parts back. ((T), 2026-12-05) It is given the open write's
+ticket (`api.woTok`, from the writer's state), which the API's `Write` hands to its client's update
+(`mvccWOpen`); a caller with no update keeps it in `F` (`writeCb_tok`). The API's `Write` fires its
+client's update by agreement there. -/
 def writeCb (γ : StoreNames) (F : Log → Int → IProp GF) : IProp GF :=
   iprop(∀ (L : Log) (c : Int),
-    api.absPart γ.api (1 : Qp).half.half L c ∗ api.pndPart γ.api (pndW γ) none ={⊤}=∗
+    api.absPart γ.api (1 : Qp).half.half L c ∗ api.pndPart γ.api (pndW γ) none ∗ api.woTok γ.api ={⊤}=∗
       api.absPart γ.api (1 : Qp).half.half L c ∗ api.pndPart γ.api (pndW γ) none ∗ F L c)
 
 open Iris.ProofMode in
-theorem writeCb_true (γ : StoreNames) : ⊢ writeCb (GF := GF) γ (fun _ _ => iprop(True)) := by
+/-- A caller with no update keeps the ticket. -/
+theorem writeCb_tok (γ : StoreNames) : ⊢ writeCb (GF := GF) γ (fun _ _ => api.woTok γ.api) := by
   unfold writeCb
-  iintro %L %c ⟨Ha, Hp⟩
-  imodintro; iframe Ha Hp
+  iintro %L %c ⟨Ha, Hp, Ht⟩
+  imodintro; iframe Ha Hp Ht
 
 open Iris.ProofMode in
 /-- **A transaction's compaction revision is the writer slot's** (the two shares of `wcr` agree:

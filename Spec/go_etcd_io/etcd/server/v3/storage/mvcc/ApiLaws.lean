@@ -42,7 +42,7 @@ theorem mvccDeleter_intro (rd : GoFunc) (γ : MvccName) :
         (R : MvccState → IProp GF),
       {{ mvccReaders γ 1 ∗ mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q ∗
           AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
-            <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ, COMM R σ }> }}
+            <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ ∗ mvccWOpen γ, COMM R σ }> }}
         (App (Val #rd) (Val #()))
       {{ (t : GoInterface), RET #t; mvccBackend γ q B P ∗
           (∃ (trace : Loc) (σ : MvccState), mvccTxn t γ trace (.write σ []) ∗ R σ) ∗ Q }}) ⊢

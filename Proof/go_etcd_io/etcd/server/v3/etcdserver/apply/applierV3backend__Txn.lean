@@ -95,7 +95,7 @@ theorem apply.applierV3backend.Txn.wp_proof
       unfold txn.txnBeginAUW
       iapply (apply.beginAU_of_auBegin E.γ (srvApi.stAt log c))
       iapply HauB $$ %log %c %_ Hw
-      iintro Hw
+      iintro Hw Hwo
       isplitr
       · ipureintro; exact ⟨rfl, apply.txnWinOps E.win rq t log L Hwt ht hk hro hnd hig⟩
       iintro #Hwit
@@ -114,7 +114,7 @@ theorem apply.applierV3backend.Txn.wp_proof
           exact ⟨fun _ => hig.2, fun _ h => by cases h⟩)
       simp only [apply.Outcome.logAfter]
       ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx
-        %(fun _ => apply.txnWinTgt E.win rq t log L Hwt ht hk hro hig) Hwit'
+        %(fun _ => apply.txnWinTgt E.win rq t log L Hwt ht hk hro hig) Hwit' Hwo
       iapply apply.auEnd_wand $$ He
       iintro HY
       isplitr

@@ -393,12 +393,12 @@ theorem txn.beginAU_reach (hpers : mvcc.api.persistent.law (GF := GF) (hG := hG)
   · iintro Hx
     icases Hcl with ⟨Hab, -⟩
     iapply Hab $$ Hx
-  · iintro ⟨%Hpn, Hx⟩
+  · iintro ⟨%Hpn, Hx, Hwo⟩
     icases (persistent_entails_right (hreach kv γ x)) $$ [$Hkv $Hx] with ⟨%Hr, -, Hx⟩
     icases Hcl with ⟨-, Hco⟩
     isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hco
-    imod Hco $$ [Hx] with HR
-    · iframe Hx; ipureintro; exact Hpn
+    imod Hco $$ [Hx Hwo] with HR
+    · iframe Hx Hwo; ipureintro; exact Hpn
     imodintro
     iframe HR
     ipureintro; exact ⟨Hr, Hpn⟩

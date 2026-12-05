@@ -214,6 +214,12 @@ theorem mvccApi_mvccStLb_prefix_law_holds : mvccStLb_prefix.law (GF := GF) :=
 theorem mvccApi_mvccImage_commitE_law_holds : mvccImage_commitE.law (GF := GF) :=
   mvccImage_commitE.law_holds
 
+theorem mvccApi_mvccWOpen_excl_law_holds : mvccWOpen_excl.law (GF := GF) :=
+  mvccWOpen_excl.law_holds
+
+theorem mvccApi_mvccWOpen_timeless_law_holds : mvccWOpen_timeless.law (GF := GF) :=
+  mvccWOpen_timeless.law_holds
+
 theorem mvccApi_etcdStorage_open_law_holds : etcdStorage_open.law (GF := GF) :=
   etcdStorage_open.law_holds
 
@@ -404,6 +410,8 @@ set_option pp.fullNames true
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccImage_commit_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccStLb_prefix_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccImage_commitE_law_holds
+#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccWOpen_excl_law_holds
+#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccWOpen_timeless_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_etcdStorage_open_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_metricsTxnWrite_Rev_wp_api
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_metricsTxnWrite_FirstRev_wp_api

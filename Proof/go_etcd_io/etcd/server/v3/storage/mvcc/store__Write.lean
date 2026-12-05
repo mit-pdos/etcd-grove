@@ -191,7 +191,7 @@ theorem mvcc.store.Write.wp_proof (hNew : mvcc.newMetricsTxnWrite.spec (GF := GF
   icases mvcc.muHeld_wcr s γ cm ow.ti _ cy $$ [$Hmuh $HYw] with ⟨Hmuh, HYw, %Hcy⟩
   subst Hcy
   iunfold mvcc.writeCb at Hwcb
-  imod Hwcb $$ %ilog %cm [$HYa $HYp] with ⟨HYa, HYp, HF⟩
+  imod Hwcb $$ %ilog %cm [$HYa $HYp $Hwo] with ⟨HYa, HYp, HF⟩
   ihave HY : mvcc.slotY γ ilog $$ [HYa HYp HYr HYw]
   · iunfold mvcc.slotY; iexists cm; iframe HYa HYp HYr HYw
   -- the compaction revision is a revision of the committed log (`s.mu`'s certified log is below

@@ -70,7 +70,7 @@ theorem restoreHeld_raise (γ : StoreNames) (L' : Log) (c c2 : Int) (h : c ≤ c
   iframe H1 H2 Hlb Hllb
   iunfold restoreHeld
   simp only [named]
-  iframe Hclog Hlog Htoks H3 Hlrd Hhist
+  iframe Hclog Hlog Htoks H3 Hlrd Hhist Hwo
   iframe #
 
 /-- **A cut image's bucket is a thin bucket of the log** (`entsCutAt`): every key it has is the

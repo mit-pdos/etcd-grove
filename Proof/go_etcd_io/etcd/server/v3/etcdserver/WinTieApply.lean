@@ -72,8 +72,8 @@ theorem envAus_tie (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.la
   · iintro !> %log %c %X Hw HX
     iapply (au_wread E.Nx E.Cp Hp E.kv E.γ E.γs log c X) $$ Hk Hw HX
   isplitr
-  · iintro !> %log %c %pend %w Hw Hwt Hnx %HT #Hwit
-    iapply (au_end_tie E.Nx E.Cp Hp E.kv E.γ E.γs Fr (mvccLeases E.γ) γt log c pend w) $$ Hk Hti Hw Hwt Hnx [] Hwit
+  · iintro !> %log %c %pend %w Hw Hwt Hnx %HT #Hwit Hwo
+    iapply (au_end_tie E.Nx E.Cp Hp E.kv E.γ E.γs Fr (mvccLeases E.γ) γt log c pend w) $$ Hk Hti Hw Hwt Hnx [] Hwit Hwo
     ipureintro; exact HT
   isplitr
   · iintro !> %log %c %rev %hrev Hw Hc Hcp

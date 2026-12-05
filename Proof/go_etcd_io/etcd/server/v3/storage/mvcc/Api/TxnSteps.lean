@@ -17,7 +17,10 @@ instead of moving the slots themselves (strict M1's placeholders `slotX_step_M1`
   the check-in, `Y` back to the writer's slot at `ilog`, giving `R`; with a change, at the bump
   (`currentRev++` under `s.revMu`, held), given the committed log's certificate: `s.revMu`'s slot
   (the whole lock's, at the transaction's compaction revision `crev`, which the lock's agrees with)
-  and `Y` to both slots at `ilog ++ [pend]`, giving `R`.
+  and `Y` to both slots at `ilog ++ [pend]`, giving `R`. ((T), 2026-12-05) It gives the open write's
+  ticket back too (`api.woTok`, for the writer's state at the check-in): `endCb` is `endCbN`, the
+  step without it, at `api.woTok ∗ R`; a caller holding the ticket makes one from the other
+  (`endCb_of_N`).
 * `txnEndX`, `txnEndXPost`: what `metricsTxnWrite.End` takes and gives beside `txnEndPre`/`Post`
   (nothing for a read transaction; for a write one the excluder `G` and the step).
 * `wsEndCb γ ilog pend crev R`: the watchable `End`'s step: with a change, at its notification
@@ -337,31 +340,63 @@ theorem isTxnEnd_Y_read (mw s : Loc) (γ : StoreNames) (trace : Loc) (log : Log)
     isTxnEnd (GF := GF) mw s γ trace (.read log rev) crev Z ⊢
       isTxnEndY mw s γ trace (.read log rev) crev Z Y := .rfl
 
-/-- **The commit's ghost step** (`storeTxnWrite.End`'s; see the file header). -/
-def endCb (γ : StoreNames) (ilog : Log) (pend : List Change) (crev : Int) (Y R : IProp GF) :
+/-- **The commit's ghost step without the ticket** (see the file header). -/
+def endCbN (γ : StoreNames) (ilog : Log) (pend : List Change) (crev : Int) (Y R : IProp GF) :
     IProp GF :=
   if pend = [] then iprop(idxCert γ.idx ilog -∗ Y ={⊤}=∗ slotY γ ilog ∗ R)
   else iprop(idxCert γ.idx (ilog ++ [pend]) -∗ slotX γ 1 ilog crev ∗ Y ={⊤}=∗
     slotX γ 1 (ilog ++ [pend]) crev ∗ slotY γ (ilog ++ [pend]) ∗ R)
 
+/-- **The commit's ghost step** (`storeTxnWrite.End`'s; see the file header): the open write's
+ticket given back with `R` ((T), 2026-12-05). -/
+def endCb (γ : StoreNames) (ilog : Log) (pend : List Change) (crev : Int) (Y R : IProp GF) :
+    IProp GF :=
+  endCbN γ ilog pend crev Y iprop(api.woTok γ.api ∗ R)
+
+/-- A caller holding the ticket gives it back at the step. -/
+theorem endCb_of_N (γ : StoreNames) (ilog : Log) (pend : List Change) (crev : Int) (Y R : IProp GF) :
+    api.woTok (GF := GF) γ.api ∗ endCbN γ ilog pend crev Y R ⊢ endCb γ ilog pend crev Y R := by
+  unfold endCb endCbN
+  by_cases h : pend = []
+  · simp only [h, ↓reduceIte]
+    iintro ⟨Ht, Hcb⟩ #Hc HY
+    imod Hcb $$ Hc HY with ⟨HY, HR⟩
+    imodintro; iframe HY HR Ht
+  · simp only [h, ↓reduceIte]
+    iintro ⟨Ht, Hcb⟩ #Hc HXY
+    imod Hcb $$ Hc HXY with ⟨HX, HY, HR⟩
+    imodintro; iframe HX HY HR Ht
+
 /-- The step that does nothing, with no change, at the writer's slot. -/
-theorem endCb_nil (γ : StoreNames) (ilog : Log) (crev : Int) :
-    ⊢ endCb (GF := GF) γ ilog [] crev (slotY γ ilog) iprop(True) := by
-  unfold endCb
+theorem endCbN_nil (γ : StoreNames) (ilog : Log) (crev : Int) :
+    ⊢ endCbN (GF := GF) γ ilog [] crev (slotY γ ilog) iprop(True) := by
+  unfold endCbN
   simp only [↓reduceIte]
   iintro #_ HY
   imodintro; iframe HY
 
+theorem endCbN_nil_iff (γ : StoreNames) (ilog : Log) (crev : Int) (Y R : IProp GF) :
+    endCbN (GF := GF) γ ilog [] crev Y R ⊣⊢ iprop(idxCert γ.idx ilog -∗ Y ={⊤}=∗ slotY γ ilog ∗ R) := by
+  unfold endCbN; simp only [↓reduceIte]; exact .rfl
+
+theorem endCbN_cons_iff (γ : StoreNames) (ilog : Log) (pend : List Change) (h : pend ≠ [])
+    (crev : Int) (Y R : IProp GF) :
+    endCbN (GF := GF) γ ilog pend crev Y R ⊣⊢
+      iprop(idxCert γ.idx (ilog ++ [pend]) -∗ slotX γ 1 ilog crev ∗ Y ={⊤}=∗
+        slotX γ 1 (ilog ++ [pend]) crev ∗ slotY γ (ilog ++ [pend]) ∗ R) := by
+  unfold endCbN; simp only [h, ↓reduceIte]; exact .rfl
+
 theorem endCb_nil_iff (γ : StoreNames) (ilog : Log) (crev : Int) (Y R : IProp GF) :
-    endCb (GF := GF) γ ilog [] crev Y R ⊣⊢ iprop(idxCert γ.idx ilog -∗ Y ={⊤}=∗ slotY γ ilog ∗ R) := by
-  unfold endCb; simp only [↓reduceIte]; exact .rfl
+    endCb (GF := GF) γ ilog [] crev Y R ⊣⊢
+      iprop(idxCert γ.idx ilog -∗ Y ={⊤}=∗ slotY γ ilog ∗ api.woTok γ.api ∗ R) := by
+  unfold endCb endCbN; simp only [↓reduceIte]; exact .rfl
 
 theorem endCb_cons_iff (γ : StoreNames) (ilog : Log) (pend : List Change) (h : pend ≠ [])
     (crev : Int) (Y R : IProp GF) :
     endCb (GF := GF) γ ilog pend crev Y R ⊣⊢
       iprop(idxCert γ.idx (ilog ++ [pend]) -∗ slotX γ 1 ilog crev ∗ Y ={⊤}=∗
-        slotX γ 1 (ilog ++ [pend]) crev ∗ slotY γ (ilog ++ [pend]) ∗ R) := by
-  unfold endCb; simp only [h, ↓reduceIte]; exact .rfl
+        slotX γ 1 (ilog ++ [pend]) crev ∗ slotY γ (ilog ++ [pend]) ∗ api.woTok γ.api ∗ R) := by
+  unfold endCb endCbN; simp only [h, ↓reduceIte]; exact .rfl
 
 /-- The caller's excluder, with its proof, as a resource the writer's check-in takes. -/
 theorem slotF_excl_of (γ : StoreNames) (G : IProp GF) :
