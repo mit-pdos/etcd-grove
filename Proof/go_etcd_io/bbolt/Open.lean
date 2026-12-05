@@ -2391,6 +2391,7 @@ private theorem openFileDbC_shared
   | none =>
   iapply HΦ
   iexists ()
+  dsimp only
   iframe Hp Hperm
   icases Hr with (⟨%fd, %i', %hres, Hf, -, Hfd⟩ | ⟨%herr, #Hok⟩)
   · obtain ⟨rfl, hfd, hi'⟩ := hres
