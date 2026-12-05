@@ -17621,3 +17621,82 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (persistent): excluding a freezer's loan of the registration (`regLent`) needs the writer's invariant (its frozen
   and restoring states hold the whole share token, which `mvccBackend γ q` excludes; its free state's frozen flag
   down excludes the loan), which `mvccBackend` does not carry.
+
+## 2026-12-05 — the trusted diff (α)+(iii′) and the durable take: `DBFilePath` over the name's claim, the snapshot directory's saved files settled, `snapHeld` durable (B4-R R4 point 3, gap 2; decided: (iii′) coordinator-E #50 7439045295 and Frans via etcd-grove-03 7439081520; (α) coordinator-E 7439080696 and Frans via etcd-grove-03 7439081520; the durable take etcd-grove-03 7439004809)
+
+- **Spec.** Trusted: `snap.Snapshotter.DBFilePath.spec` (`Spec/.../snap/Snapshotter__DBFilePath.lean`, axiom
+  `snap.Snapshotter.DBFilePath.wp_proof`); `snapFileAt` (`Proof/.../rafthttp/Net.lean`), which
+  `snap.Snapshotter.SaveDBFrom.wp_proof` unfolds to through `snapDirInvH` → `snapDirInvK` → `snapDirBody`;
+  `storage.snapHeld` (`Proof/.../storage/SnapHeld.lean`), which `bootstrap.wp_proofRestart` names in a pre. Defs:
+  `snapRowB2`'s plain-file arm (`InvRestart.lean`); new `bbolt.fileHoldsMDurS`, `bbolt.boltImage_pos`,
+  `backend.fileAtCrashFS`, `backend.fileAtDurS`, `backend.nameAtFQH`, `backend.fileHoldsMDurS_crash`. SpecPlan: none
+  (the plan's `DBFilePath` is over `snapDbs`, a different vocabulary).
+- **Defects.** (1) (iii′, 7439014255) `SaveDBFrom`'s saved file was kept as `fileAtDur` (`fileHoldsMDur`), without the
+  settled bookkeeping (`cut = none`, the crash sizes known) the crash-mode `Open` needs, and no law recovers it; (iii)'s
+  `fileHoldsMDurC` would have claimed `0 < length`, false of Go (`boltImage [] ∅`; an empty stream saves an empty
+  file). (2) (α, 7439051747) `DBFilePath` took and gave back the whole `backend.fileAt`, so every durable or settled
+  fact of the snapshot file died at it: the durable take could not be in place (the error re-seal), nor reach the
+  rename. (3) (the durable take) `snapDir_take` handed out `snapHeld := fileAt ∗ R'`, dropping durability.
+- **Change.**
+  - `DBFilePath.spec`, before: `∀ ss sd id (D : backend.Data), {{ isSnapshotter ss sd ∗ backend.fileAt (snapDBPath sd
+    id) D }} … {{ p err, RET (p, err); backend.fileAt (snapDBPath sd id) D ∗ (⌜err = nil ∧ p = snapDBPath sd id⌝ ∨
+    (⌜err ≠ nil ∧ ¬ dirReadOk ss⌝ ∗ fmtErrorOk err)) }}`; after: `∀ ss sd id (q : Qp) (j : Fs.Ino) (b : GoString) (h :
+    Fs.NamesH) (i : Fs.Ino), {{ isSnapshotter ss sd ∗ backend.onFs (backend.nameAtFQH (snapDBPath sd id) q j b h i) }} …
+    {{ p err, RET (p, err); backend.onFs (backend.nameAtFQH (snapDBPath sd id) q j b h i) ∗ (same disjunction) }}`.
+    `nameAtFQH path q j b h i` is `nameAtFQ path q i` with the claim's directory `j`, name `b` and history `h` as
+    parameters (`∃ R d dq qc, ⌜path = child d b ∧ NameOk b ∧ h.cur !! b = some (.file i) ∧ PathFits path⌝ ∗ osInv ∗
+    osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own q) h`): the
+    binders `i` "needs" — the caller's crash promise `nameCrash h j b _` is about that `h`, which `nameAtFQ`'s `∃ h`
+    would not give back (no lemma ties two `osPathS` of one path to one directory). Docstring of the axiom: the ground
+    (`ReadDir`: `os.Open` of the directory, `Readdirnames`; `Exist`: `os.Stat`; it never opens the file).
+  - `snapFileAt`'s saved arm, before: `⌜E.lookup i ≠ none⌝ ∗ backend.fileAtDur (snap.snapDBPath sd i) D`; after:
+    `⌜E.lookup i ≠ none⌝ ∗ backend.fileAtDurS (snap.snapDBPath sd i) D`, `fileAtDurS path D := onFs (fileAtCrashFS path D
+    durNamed)`, `fileAtCrashFS` being `fileAtCrashF` with `fileHoldsMDurS i D` for `fileHoldsMDur i D`, and
+    `fileHoldsMDurS i D` being `fileHoldsMDurC i D` without `0 < bs.length` (`fileHoldsMDur`'s facts and `m.cut = none ∧
+    ∃ l, m.xs = some l ∧ ∀ x ∈ l, x = bs.length`). The pending arm unchanged (`fileAtPend`). Laws `fileHoldsMDurC_S`,
+    `fileHoldsMDurS_C` (with `D ≠ ∅`, by `boltImage_pos : boltImage bs D → D ≠ ∅ → 0 < bs.length`, from
+    `fileImage_nil_not`), `fileHoldsMDurS_dur`. `SaveDBFrom`'s axiom: an interim docstring (why true of Go; the
+    follow-up, proving it from its body).
+  - `snapHeld`, before: `backend.fileAt p D ∗ R'`; after: `backend.fileAtDurS p D ∗ R'`; `snapHeld_intro` the same.
+    `snapRowB2`'s file arm, before: `backend.fileAt (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM …`;
+    after: `backend.fileAtDurS … Ds ∗ □ srvImageM …` (no producer makes that arm today: `StopShutdown`, `BackendKeep`,
+    `snapRowB2_ofK` all take its other cases; its one consumer, `NewServerR`, seals it with `snapHeld_intro`).
+  - Proofs: `snapDir_takeQ` drops `fileAtDur_fileAt`; `OpenSnapshotBackend` lends the name with `fileAtDurS_name` and
+    re-seals the durable file on the error branch; the snapshot directory's crash law (`step_file`) gives a kept file
+    settled (`fileHoldsMDurS_crash`, `fileHoldsMDur_crash`'s proof with a stronger post); docstrings citing the
+    nonexistent `fileHoldsMDur_crashC` corrected (`ApiCrash.lean`; on `b4r-r4/2026-12-05` also `InvCrashImage.lean`'s `bkImgRow` and `notes/etcd-crash-b4r.md`,
+    which are not on `lean`).
+- **Decision.** Applied under the approvals above; one non-author `axiom` review of the three axioms by name
+  (`DBFilePath`, `SaveDBFrom`, `bootstrap.wp_proofRestart`) before landing (coordinator-E 7439080696): **passed, all
+  three sound, no refutation, no bug in the verified Go** (#50 7439833775: a fresh read-only session at `b5e28c4f5d`,
+  the etcd pin `d60ae05955`; `DBFilePath`: `db.go:102-119`, `read_dir.go:44-69`, `fileutil.go:123-126`, it never
+  opens the file; `SaveDBFrom`: `CreateTemp` `db.go:42` gives `cut = none`, `Fsync` `db.go:50` sets `xs := some [size]`,
+  the `Link` `db.go:62` only after both; the pending arm true in all three crash cases, the boot removing only
+  `tmp*` names, `bootstrap.go:251-259`; `wp_proofRestart`: `snapHeld` in the pre only, the restart prefix
+  `bootstrap.go:243-282` removing no canonical `.snap.db`; reach: `*.snap.db` created and linked only at
+  `db.go:42,62` from `rafthttp/http.go:279`, renamed only by `OpenSnapshotBackend`, `backend.go:71`, removed only by
+  `ReleaseSnapDBs`; the docstring nit on `wp_osFsyncB` applied). Its aside, defragmentation's `db.tmp.*` in
+  `member/snap` under `snapDirOwn` (`storage/backend/backend.go:519,591`), is an open item (`notes/audit.md`,
+  `notes/rafthttp-plan.md`). Split off B4-R onto `lean` alone (`snapax/2026-12-05`, the trusted diff and its
+  re-proofs only, from `b4r-r4/2026-12-05`'s `140e5cd968`, `4d74d0630e`, `f63a748768`); the exact texts are this
+  entry's before/after and the axioms' docstrings. On `snapax/2026-12-05`: full VM build (`vmlake -j 40 build`) 73917 jobs, exit 0; `etc/tcb-report.py --check` matches the baseline (309
+  axioms, 0 `sorry`s, 62 opaques: no name changed); the 77 collections `--check` exit 0; tier ok (202 known); bounds ok
+  (379); gen-init, gen-link (every Link), api, issues and recursive-groups checks ok. Reach scan (fresh, all 10196 roots;
+  `nomention` of `nameAtFQ nameAtFQH snapHeld snapFileAt fileAtCrashF fileAtCrashFS fileAtDurS fileAtPend snapDirBody
+  fileHoldsMDurS fileHoldsMDurC snapRowB2`): the new and changed names reach exactly the review's list:
+  `DBFilePath.wp_proof` (`nameAtFQH`; no axiom mentions `nameAtFQ`); `SaveDBFrom.wp_proof`, `ReleaseSnapDBs.wp_proof`,
+  `bootstrap.wp_proofRestart`, `etcd_dist.Serve_dist.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof` (`snapFileAt`,
+  `snapDirBody`, `fileAtDurS`, `fileAtPend`, `fileAtCrashFS`, `fileHoldsMDurS`, through the snapshot directory's
+  invariant handle); `snapHeld` only `bootstrap.wp_proofRestart` (pre); `snapRowB2` only `Serve_dist`. No axiom
+  mentions `fileAtCrashF` any more (both arms settled). `fileHoldsMDurC` (definition unchanged, docstring only) the
+  27 axioms through `isBackend`'s crash mode, as on `lean` before.
+- **Addendum (2026-12-05, coordinator-E #50 7439731848): the pending arm settled too.** Defect: at a kept file
+  (`os.Link` gives `ErrExist`) `SaveDBFrom`'s sync step moved a pending file (`fileAtPend`, `fileHoldsMDur` only) to
+  the saved arm (`fileAtDurS`), asserting settled facts of a file it did not write. Change, `storage/backend/FileDur.lean`:
+  `fileAtPend path D`, before `onFs (fileAtCrashF path D pendNamed)`, after `onFs (fileAtCrashFS path D pendNamed)`
+  (so `snapFileAt`'s pending arm `⌜E.lookup i = none⌝ ∗ backend.fileAtPend (snap.snapDBPath sd i) D` holds
+  `fileHoldsMDurS`, text of `snapFileAt` unchanged). `SaveDBFrom` now claims `S` at its link (true of Go for the same
+  reasons as the saved arm, before the link) and the kept path's step keeps facts it has. Re-proved: `fileAtPend_fileAt`;
+  the snapshot directory's crash law (`fileOldF`'s pending arm at `fileAtCrashFS`, `step_index`'s pending case: new
+  `fileAtCrashFS_mono`). Nothing else broke (`snapDir_takeQ` takes only the saved arm; `ReleaseSnapDBs`, an axiom,
+  only removes). Part of the approved trusted diff, through `SaveDBFrom`'s unfolding; reviewed separately.
