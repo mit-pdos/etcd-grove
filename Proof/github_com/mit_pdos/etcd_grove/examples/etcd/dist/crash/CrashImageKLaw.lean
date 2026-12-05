@@ -1,5 +1,5 @@
 /- Lean-first (no Rocq counterpart).
-# B4-R stage R5: how `hNS`'s crash arm consumes the backend row's phases (draft law, not proved)
+# B4-R stage R5: how `hNS`'s crash arm consumes the backend row's phases (`bkRowNext.law`, proved: `bkRowNext_law_holds`)
 
 `bkRowNext.law` states what the next start's backend image is, from each phase of the slot's backend row at a
 crash (`notes/etcd-crash-b4r.md` §R5): closed (`bkImgRow` with the payload at `(D, D)` and the two credits,
@@ -8,7 +8,7 @@ each, the next generation `L'` gets `srvCrashImageAtK`'s backend row `bkImgRow` 
 names `db` and a data `D'` the payload is read at (`srvKBW_at`), which is what `hNS`'s crash arm takes as the
 restart image's `D`. The name row at `L'` (`bkNameF`, an `osNames` claim on `db` with its `nameCrash`) is an input
 (a wand from the crashed tree's entry): it comes from the new generation's tree (`treeLeft`), which the WAL row's crash also takes, so whoever
-splits the tree for both rows supplies it (what is left for `hR`: the note's START HERE). Draft: nothing uses it.
+splits the tree for both rows supplies it (what is left for `hR`: the note's START HERE). Nothing uses it yet.
 -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.CrashImageK
@@ -44,8 +44,8 @@ def bkPhaseRow (L : GooseLocalGS GF) (R : Roots) (J i0 : Ino) (D : Data) (KB : D
   | .opened => bkOpenRow (hG := ⟨G, etcd_dist.atCtx L⟩) R J i0 D KB
   | .renamed is j Ds => bkRenRow (hG := ⟨G, etcd_dist.atCtx L⟩) R J i0 is j D Ds KB
 
-/-- **The next start's backend image from each phase** (B4-R R5; the law `hNS`'s crash arm consumes, draft, not
-proved): at a crash of `L` (crash premise `hQ`, bbolt's), the slot's backend row in any phase, with the slot's
+/-- **The next start's backend image from each phase** (B4-R R5; the law `hNS`'s crash arm consumes; proved by
+`bkRowNext_law_holds`): at a crash of `L` (crash premise `hQ`, bbolt's), the slot's backend row in any phase, with the slot's
 payload `srvKBW`, and the next generation's name row for whatever file the crashed tree names `db` (a wand,
 from the tree split), give at `L'` the restart image's backend row `bkImgRow R' J i' D'` and the payload at
 `(D', D')` (the image's data `D := D'` of `srvCrashImageAtK`, `hNS`'s `.crash … D …`), the crash rest with `i'`
@@ -65,6 +65,117 @@ def bkRowNext.law : Prop :=
         crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [i'] false V' ∗
         osSharedInv (L := etcd_dist.atCtx L) R ∗
         ∃ (N : NameSet) (h : NamesH), osNames (L := etcd_dist.atCtx L) J N (DFrac.own 1) h
+
+/-- `srvKBW` is ghost state only: the same at every generation's local state. -/
+theorem srvKBW_ctx (L1 L2 : GooseLocalGS GF) (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (Dl Dn : Data) :
+    srvKBW (hG := ⟨G, L1⟩) γ ρo γm γf Dl Dn ⊢ srvKBW (hG := ⟨G, L2⟩) γ ρo γm γf Dl Dn := by
+  unfold srvKBW bkPayload bkImgAny bkImg
+  exact .rfl
+
+/-- **`bkRowNext.law` holds** (B4-R R5, B4R-10): the closed phase by the name's crash promise (`nameCrash_crash`)
+and the settled file's crash (`fileHoldsMDurC_crash`), the open phase by `bkOpenRow_crash`, the renamed by
+`bkRenRow_crash`; the payload read at the data the crash left (`srvKBW_at`). -/
+theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
+  unfold bkRowNext.law
+  intro L L' V' Q hQ γ ρo γm γf R R' J i0 D ph
+  cases ph with
+  | closed =>
+    simp only [bkPhaseRow]
+    iintro ⟨Hrow, HK, -, -⟩ - Hrest Hnm
+    iunfold bkImgRow at Hrow
+    icases Hrow with ⟨%hfs, Hf0, Hdn⟩
+    obtain ⟨⟨Sc, okc, hasc, nec⟩, hfc⟩ := hfs
+    have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+    subst hSc
+    have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+    isimp only [backend.onFs_some hfs', bkNameF] at Hf0 Hdn
+    icases Hdn with ⟨#Hsh, %h, Hn, #Hnc⟩
+    imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' R J go!"db" (DFrac.own 1) h
+        (durNamed i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, Hn⟩
+    unfold durNamed at hdb
+    icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' i0 (by simp)
+        ⟨J, go!"db", hdb⟩ D $$ Hrest Hf0 with ⟨Hf', Hrest⟩
+    ispecialize Hnm $$ %i0 %hdb
+    imodintro
+    iexists i0, D
+    isplitl [Hf' Hnm]
+    · iunfold bkImgRow
+      isimp only [backend.onFs_some hfs']
+      isplitr
+      · ipureintro; exact ⟨_, hfs'⟩
+      isplitl [Hf']
+      · iexact Hf'
+      iexact Hnm
+    isplitl [HK]
+    · iapply (srvKBW_ctx (etcd_dist.atCtx L) (etcd_dist.atCtx L') γ ρo γm γf D D)
+      iexact HK
+    iframe Hrest Hsh
+    iexists _, h; iexact Hn
+  | opened =>
+    simp only [bkPhaseRow]
+    iintro Hrow #Hcr Hrest Hnm
+    iunfold bkOpenRow at Hrow
+    icases Hrow with ⟨%hfs, Hr2⟩
+    imod bkOpenRow_crash L L' V' Q hQ R J i0 D _ $$ [Hr2] Hcr Hrest
+      with ⟨%hdb, ⟨%D', %Dl, %Dn, %hD', Hf', HK⟩, Hrest, #Hsh, %h, Hn⟩
+    · iunfold bkOpenRow
+      isplitr
+      · ipureintro; exact hfs
+      iexact Hr2
+    obtain ⟨⟨Sc, okc, hasc, nec⟩, hfc⟩ := hfs
+    have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+    subst hSc
+    have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+    ispecialize Hnm $$ %i0 %hdb
+    imodintro
+    iexists i0, D'
+    isplitl [Hf' Hnm]
+    · iunfold bkImgRow
+      isimp only [backend.onFs_some hfs']
+      isplitr
+      · ipureintro; exact ⟨_, hfs'⟩
+      isplitl [Hf']
+      · iexact Hf'
+      iexact Hnm
+    isplitl [HK]
+    · iapply (srvKBW_ctx (etcd_dist.atCtx L) (etcd_dist.atCtx L') γ ρo γm γf D' D')
+      iapply (srvKBW_at (hG := ⟨G, etcd_dist.atCtx L⟩) γ ρo γm γf Dl Dn D' hD')
+      iexact HK
+    iframe Hrest Hsh
+    iexists _, h; iexact Hn
+  | renamed is j Ds =>
+    simp only [bkPhaseRow]
+    iintro Hrow - Hrest Hnm
+    iunfold bkRenRow at Hrow
+    icases Hrow with ⟨%hfs, Hr2⟩
+    imod bkRenRow_crash L L' V' Q R J i0 is j D Ds _ $$ [Hr2] Hrest
+      with ⟨%i', %D', %Dl, %Dn, %hp, Hf', HK, Hrest, #Hsh, %h, Hn⟩
+    · iunfold bkRenRow
+      isplitr
+      · ipureintro; exact hfs
+      iexact Hr2
+    obtain ⟨hdb, -, hD'⟩ := hp
+    obtain ⟨⟨Sc, okc, hasc, nec⟩, hfc⟩ := hfs
+    have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+    subst hSc
+    have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+    ispecialize Hnm $$ %i' %hdb
+    imodintro
+    iexists i', D'
+    isplitl [Hf' Hnm]
+    · iunfold bkImgRow
+      isimp only [backend.onFs_some hfs']
+      isplitr
+      · ipureintro; exact ⟨_, hfs'⟩
+      isplitl [Hf']
+      · iexact Hf'
+      iexact Hnm
+    isplitl [HK]
+    · iapply (srvKBW_ctx (etcd_dist.atCtx L) (etcd_dist.atCtx L') γ ρo γm γf D' D')
+      iapply (srvKBW_at (hG := ⟨G, etcd_dist.atCtx L⟩) γ ρo γm γf Dl Dn D' hD')
+      iexact HK
+    iframe Hrest Hsh
+    iexists _, h; iexact Hn
 
 end law
 
