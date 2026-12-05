@@ -40,7 +40,6 @@ axiom bcrypt.GenerateFromPassword.wp_proof
 axiom binary.WriteUint8.wp_proof
 axiom bootstrap.wp_proof_dist
 axiom context.WithValue.wp_proof
-axiom endpoint.RequiresCredentials.wp_proof
 axiom etcd_dist.NewPeerHandler_dist.wp_proof
 axiom etcd_dist.RequestProgress_dist.wp_proof
 axiom etcd_dist.Serve_dist.wp_proof
