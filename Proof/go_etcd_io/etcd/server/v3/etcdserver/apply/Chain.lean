@@ -280,6 +280,51 @@ theorem leaseExactL_other (ids : List w64) (rq : IRRModel) (log : mvcc.Log) (oc 
   · rename_i h; exact absurd h ht
   · trivial
 
+/-- **With auth off, the auth layer rejects no KV request** (#84 (ii) S2, 2026-12-05): through a
+chain whose auth layer is disabled (`c.authOn = false`), a put, a range, a delete or a transaction
+that needs no admin permission never comes to the auth store's rejection (`authMayReject` is false,
+and the backend's relation rejects only with its own errors). -/
+theorem chainStep_noAuthRej (c : Chain) (rq : IRRModel) (log : mvcc.Log)
+    (hc : c.authOn = false) (hk : isKVKind (dispatchKind rq) = true)
+    (hna : needAdminPermission rq = false) :
+    ¬ chainStep backendStep c rq log (.rejected .auth) := by
+  have hkv : dispatchKind rq = .put ∨ dispatchKind rq = .range ∨ dispatchKind rq = .deleteRange ∨
+      dispatchKind rq = .txn := by
+    revert hk; cases dispatchKind rq <;> simp [isKVKind]
+  induction c with
+  | backend =>
+    simp only [chainStep, backendStep]
+    rcases hkv with h | h | h | h <;> simp [h]
+  | corrupt c ih =>
+    simp only [Chain.authOn] at hc
+    simp only [chainStep]; split
+    · intro h; cases h
+    · exact ih hc
+  | capped c ih =>
+    simp only [Chain.authOn] at hc
+    simp only [chainStep]; split
+    · intro h; cases h
+    · split
+      · rintro (h | h)
+        · cases h
+        · exact ih hc h
+      · exact ih hc
+  | auth on c ih =>
+    simp only [Chain.authOn, Bool.or_eq_false_iff] at hc
+    obtain ⟨hon, hc⟩ := hc
+    simp only [chainStep]; split
+    · rintro (⟨hm, -⟩ | h)
+      · unfold authMayReject at hm
+        rcases hm with h | h | ⟨h1, h2, h3, h4, -⟩
+        · rw [hon] at h; cases h
+        · rw [hna] at h; cases h
+        · rcases hkv with h | h | h | h <;> simp_all
+      · exact ih hc h
+    · exact ih hc
+  | quota c ih =>
+    simp only [Chain.authOn] at hc
+    simp only [chainStep]; exact ih hc
+
 /-! ## The per-request premises -/
 
 /-- A put's premise at the sole writer's log: room for one more revision. -/

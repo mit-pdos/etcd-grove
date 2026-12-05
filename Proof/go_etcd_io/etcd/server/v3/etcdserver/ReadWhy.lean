@@ -103,10 +103,12 @@ instance txnWhy_persistent (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option
 
 /-- **A failed read-only `Txn`'s error, with why if refused** (persistent): a refusal with its reason
 (`txnWhy`), the read index's error (`readErrIs`), or the read's own (`checkTxn`'s, `txn.checkErrIs`, or
-a done context's, `mvcc.ctxErrorf`). -/
+a done context's, wrapped by `executeTxn`'s `"applyTxn: failed Range: %w"`: `mvcc.ctxErrorfAt`, its
+prefix pinned since #84 (ii) S6, 2026-12-05). -/
 def txnWhyOut (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (t : TxnModel)
     (err : GoInterface) : IProp GF :=
-  iprop(txnWhy s M n tok t err ∨ readErrIs err ∨ txn.checkErrIs err ∨ mvcc.ctxErrorf err)
+  iprop(txnWhy s M n tok t err ∨ readErrIs err ∨ txn.checkErrIs err ∨
+    mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err)
 
 instance txnWhyOut_persistent (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString)
     (t : TxnModel) (err : GoInterface) : Persistent (txnWhyOut (GF := GF) s M n tok t err) := by

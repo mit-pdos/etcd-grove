@@ -539,6 +539,82 @@ def srvMaybeDeposited (ρ : ReqNames) (rq : apply.IRRModel) : IProp GF :=
       ⌜apply.irrDecode d = some rq' ∧ rq' = apply.withHeader rq hm⌝)
     else iprop(True))
 
+/-- **`parseProposeCtxErr`'s errors** (persistent; #84 (ii) S1, 2026-12-05): `ErrCanceled`, `ErrTimeout`,
+`ErrTimeoutDueToLeaderFail` or `ErrTimeoutDueToConnectionLost` (`v3_server.go`'s `parseProposeCtxErr`; its
+`default` branch is not reached). -/
+def ctxPropErrIs (err : GoInterface) : IProp GF :=
+  iprop(txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCanceled err ∨ txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeout err ∨
+    txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeoutDueToLeaderFail err ∨
+    txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeoutDueToConnectionLost err)
+
+instance ctxPropErrIs_persistent (err : GoInterface) : Persistent (ctxPropErrIs (GF := GF) err) := by
+  unfold ctxPropErrIs; infer_instance
+
+/-- **The marshal's error** (persistent; #84 (ii) S1, 2026-12-05): open, `MarshalIRR`'s failure arm (#84 (ii)
+F3): for now only what that axiom gives (`applyErrIs`), to be narrowed once its failure arm is. -/
+def marshalErrIs (err : GoInterface) : IProp GF :=
+  applyErrIs err
+
+instance marshalErrIs_persistent (err : GoInterface) : Persistent (marshalErrIs (GF := GF) err) := by
+  unfold marshalErrIs; infer_instance
+
+/-- **The error `processInternalRaftRequestOnce` fails with, identified** (persistent; #84 (ii) S1,
+2026-12-05; `v3_server.go:1092-1167`): the request limit's `ErrTooManyRequests`, the auth store's error
+(`AuthInfoFromCtx`'s, `authErrVarIs`), the marshal's (`marshalErrIs`), the size limit's
+`ErrRequestTooLarge`, raft's `Propose`'s (`raftPropErrIs`), the context's (`parseProposeCtxErr`'s,
+`ctxPropErrIs`), or the server's stop (`ErrStopped`). -/
+def propFailIs (err : GoInterface) : IProp GF :=
+  iprop(txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests err ∨ authErrVarIs err ∨ marshalErrIs err ∨
+    txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge err ∨ raftPropErrIs err ∨ ctxPropErrIs err ∨
+    txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped err)
+
+instance propFailIs_persistent (err : GoInterface) : Persistent (propFailIs (GF := GF) err) := by
+  unfold propFailIs; infer_instance
+
+/-! The cases of `propFailIs`. -/
+
+theorem propFailIs_tmr (e : GoInterfaceOk) :
+    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests ↦□ GoInterface.ok e ⊢ propFailIs (GF := GF) (GoInterface.ok e) := by
+  unfold propFailIs txn.errVarIs
+  iintro #H
+  ileft; iexists e; iframe H; ipureintro; rfl
+
+theorem propFailIs_auth (err : GoInterface) :
+    authErrVarIs (GF := GF) err ⊢ propFailIs err := by
+  unfold propFailIs
+  iintro #H
+  iright; ileft; iexact H
+
+theorem propFailIs_marshal (err : GoInterface) :
+    applyErrIs (GF := GF) err ⊢ propFailIs err := by
+  unfold propFailIs marshalErrIs
+  iintro #H
+  iright; iright; ileft; iexact H
+
+theorem propFailIs_rtl (e : GoInterfaceOk) :
+    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge ↦□ GoInterface.ok e ⊢ propFailIs (GF := GF) (GoInterface.ok e) := by
+  unfold propFailIs txn.errVarIs
+  iintro #H
+  iright; iright; iright; ileft; iexists e; iframe H; ipureintro; rfl
+
+theorem propFailIs_raft (err : GoInterface) :
+    raftPropErrIs (GF := GF) err ⊢ propFailIs err := by
+  unfold propFailIs
+  iintro #H
+  iright; iright; iright; iright; ileft; iexact H
+
+theorem propFailIs_ctx (err : GoInterface) :
+    ctxPropErrIs (GF := GF) err ⊢ propFailIs err := by
+  unfold propFailIs
+  iintro #H
+  iright; iright; iright; iright; iright; ileft; iexact H
+
+theorem propFailIs_stop (e : GoInterfaceOk) :
+    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped ↦□ GoInterface.ok e ⊢ propFailIs (GF := GF) (GoInterface.ok e) := by
+  unfold propFailIs txn.errVarIs
+  iintro #H
+  iright; iright; iright; iright; iright; iright; iexists e; iframe H; ipureintro; rfl
+
 /-- **The apply thread's answer to `rq'` was a success** with the response `resp`: it dispatched
 the request at the KV state `x` (its log `x.log`, the log the entry met), to `x'`
 (`apply.applyStep`, outcome `o`, `skip` the wrapper's `SkipRangeExecution`), the response is the
@@ -567,6 +643,131 @@ def appliedErr (E : apply.AEnv GF) (rq' : apply.IRRModel) (F : mvcc.Log) (err : 
     IProp GF :=
   iprop(∃ (ar : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result),
     ar ↦□ v ∗ ⌜v.Err' = err⌝ ∗ resultIs E rq' F ar)
+
+/-- **A KV write request**: a put, a delete or a transaction (`irrPut`, `irrDeleteRange`, `irrTxn`),
+what `Put`, `DeleteRange` and a writing `Txn` propose. -/
+def kvWriteIrr (rq : apply.IRRModel) : Prop :=
+  (∃ o, rq = irrPut o) ∨ (∃ o, rq = irrDeleteRange o) ∨ (∃ tw, rq = irrTxn tw)
+
+/-- A KV write, with any header, needs no admin permission and is a put, a delete or a
+transaction (#84 (ii) S2, 2026-12-05). -/
+theorem needAdminPermission_withHeader_kv (rq : apply.IRRModel) (hm : apply.HeaderModel)
+    (h : kvWriteIrr rq) :
+    apply.needAdminPermission (apply.withHeader rq hm) = false ∧
+      (apply.dispatchKind (apply.withHeader rq hm) = .put ∨
+        apply.dispatchKind (apply.withHeader rq hm) = .deleteRange ∨
+        apply.dispatchKind (apply.withHeader rq hm) = .txn) := by
+  rcases h with ⟨o, rfl⟩ | ⟨o, rfl⟩ | ⟨tw, rfl⟩ <;>
+    simp [apply.needAdminPermission, apply.dispatchKind, apply.withHeader, irrPut, irrDeleteRange,
+      irrTxn, apply.irrEmpty]
+
+/-- **The errors the apply thread answers a KV write with, auth off** (#84 (ii) S2, 2026-12-05,
+`appliedErr_kvApplyErrIs`): the corrupt applier's `ErrCorrupt`, the capped applier's or the quota's
+`ErrNoSpace`, or the backend's own (`txn.checkErrIs`: the lessor's `ErrLeaseNotFound`, etcdserver's
+`ErrKeyNotFound`, mvcc's `ErrFutureRev` and `ErrCompacted`); never the auth store's. -/
+def kvApplyErrIs (err : GoInterface) : IProp GF :=
+  iprop(txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt err ∨
+    txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace err ∨ txn.checkErrIs err)
+
+instance kvApplyErrIs_persistent (err : GoInterface) : Persistent (kvApplyErrIs (GF := GF) err) := by
+  unfold kvApplyErrIs; infer_instance
+
+/-- A rejection's error, other than the auth store's, over a backend error of `txn.checkErrIs`. -/
+theorem rejErrIs_kvApply (bk : GoInterface → IProp GF) (k : apply.RejectKind) (err : GoInterface)
+    (hk : k ≠ .auth) (hbk : ∀ e, bk e ⊢ txn.checkErrIs e) :
+    apply.rejErrIs bk k err ⊢ kvApplyErrIs err := by
+  unfold kvApplyErrIs
+  cases k <;> simp only [apply.rejErrIs]
+  · iintro H; ileft; iexact H
+  · iintro H; iright; ileft; iexact H
+  · exact absurd rfl hk
+  · iintro H; iright; iright; iapply hbk; iexact H
+
+/-- A put's backend rejection is one of `txn.checkErrIs`. -/
+theorem putRejErr_check (e : GoInterface) :
+    iprop(txn.errVarIs go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound e ∨
+      txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound e) ⊢
+      txn.checkErrIs (GF := GF) e := by
+  unfold txn.checkErrIs
+  iintro (H | H)
+  · ileft; iexact H
+  · iright; ileft; iexact H
+
+/-- An applied write's error, not `nil`: the quota's `ErrNoSpace`. -/
+theorem noSpaceErrIs_kvApply (ns : Bool) (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    apply.noSpaceErrIs (GF := GF) ns err ⊢ kvApplyErrIs err := by
+  unfold kvApplyErrIs
+  cases ns <;> simp only [apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
+  · iintro %h; exact absurd h hne
+  · iintro H; iright; ileft; iexact H
+
+/-- **A KV write's error from the apply thread, auth off, is no auth store's** (#84 (ii) S2,
+2026-12-05): the result's chain is in the environment's mode (`resultIs`), whose auth layer, off,
+rejects no put, delete or transaction (`apply.chainStep_noAuthRej`); the admin rejection needs
+admin permission, the skipped outcome a `nil` result; what is left is `kvApplyErrIs`. -/
+theorem appliedErr_kvApplyErrIs (E : apply.AEnv GF) (rq : apply.IRRModel) (hm : apply.HeaderModel)
+    (F : mvcc.Log) (err : GoInterface) (hrq : kvWriteIrr rq) (hoff : E.authOn = false)
+    (hne : err ≠ GoInterface.nil) :
+    appliedErr E (apply.withHeader rq hm) F err ⊢ kvApplyErrIs err := by
+  obtain ⟨hna, hkd⟩ := needAdminPermission_withHeader_kv rq hm hrq
+  unfold appliedErr
+  iintro ⟨%ar, %v, #Hv, %He, Hr⟩
+  subst He
+  iunfold resultIs at Hr
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
+  rcases out with _ | _ | ⟨o, skip⟩
+  · simp only [apply.applyResultIs]
+    icases Hres with %Hn
+    exact absurd Hn Hnn
+  · have h1 : apply.needAdminPermission (apply.withHeader rq hm) = true := Hs.1.1
+    rw [hna] at h1; cases h1
+  · have hds := Hs.1.2.1
+    have hstep : apply.chainStep apply.backendStep y.chain (apply.withHeader rq hm) y.log o := by
+      unfold apply.dispatchStep at hds
+      rcases hkd with h | h | h <;> simpa [h, apply.preV3Kind, apply.storeKind] using hds
+    have hnauth : o ≠ .rejected .auth := fun h =>
+      apply.chainStep_noAuthRej _ _ _ (by rw [Hao, hoff])
+        (by rcases hkd with h | h | h <;> simp [h, apply.isKVKind]) hna (h ▸ hstep)
+    simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
+    icases Hres with ⟨-, %v', #Hv', Hans, -⟩
+    icombine Hv Hv' gives %Hvv
+    subst Hvv
+    rcases hkd with h | h | h
+    · isimp only [apply.dispatchAnswer, h] at Hans
+      icases Hans with ⟨%op, %r, -, Hans⟩
+      cases o with
+      | rejected k =>
+        isimp only [apply.putAnswerIs, apply.putOutcomeIs] at Hans
+        icases Hans with ⟨-, Hans⟩
+        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk])) putRejErr_check) $$ Hans
+      | applied l ns =>
+        isimp only [apply.putAnswerIs, apply.putOutcomeIs] at Hans
+        icases Hans with ⟨⟨-, Hans⟩, -⟩
+        iapply (noSpaceErrIs_kvApply ns _ hne) $$ Hans
+    · isimp only [apply.dispatchAnswer, h] at Hans
+      icases Hans with ⟨%op, %r, -, Hans⟩
+      cases o with
+      | rejected k =>
+        isimp only [apply.deleteAnswerIs, apply.deleteOutcomeIs] at Hans
+        icases Hans with ⟨-, Hans⟩
+        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk])) (fun e => by
+          exact false_elim)) $$ Hans
+      | applied l ns =>
+        isimp only [apply.deleteAnswerIs, apply.deleteOutcomeIs] at Hans
+        icases Hans with ⟨⟨-, Hans⟩, -⟩
+        iapply (noSpaceErrIs_kvApply ns _ hne) $$ Hans
+    · isimp only [apply.dispatchAnswer, h] at Hans
+      icases Hans with ⟨%t, %r, -, Hans⟩
+      cases o with
+      | rejected k =>
+        isimp only [apply.txnAnswerIs, apply.txnOutcomeIs] at Hans
+        icases Hans with ⟨-, Hans⟩
+        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk]))
+          (fun e => by iintro H; iexact H)) $$ Hans
+      | applied l ns =>
+        isimp only [apply.txnAnswerIs, apply.txnOutcomeIs] at Hans
+        icases Hans with ⟨⟨-, Hans⟩, -⟩
+        iapply (noSpaceErrIs_kvApply ns _ hne) $$ Hans
 
 end srv
 

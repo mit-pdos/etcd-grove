@@ -330,15 +330,55 @@ instance _root_.Perennial.EtcdGrove.v3rpc.watchPkgVars_persistent :
     Persistent (EtcdGrove.v3rpc.watchPkgVars (GF := GF)) := by
   unfold EtcdGrove.v3rpc.watchPkgVars; infer_instance
 
+/-- **The package variable `g` holds an error whose description is `m`** (persistent; #84 (ii) S8,
+2026-12-05): what a handler that returns the variable's error as it is (not through `togRPCError`)
+needs to tell its description from the refusals'. -/
+def errVarDesc (g m : GoString) : IProp GF :=
+  iprop(∃ e : GoInterfaceOk, globalAddr g ↦□ GoInterface.ok e ∗
+    go_etcd_io.etcd.cache.v3.descIs (GoInterface.ok e) m)
+
+instance errVarDesc_persistent (g m : GoString) : Persistent (errVarDesc (GF := GF) g m) := by
+  unfold errVarDesc; infer_instance
+
+/-- **The descriptions of the `rpctypes` errors the checks and interceptors return** (#84 (ii) S8,
+2026-12-05; `rpctypes`' facts, `error.go`): the seven of `checkErrVars` and the four of
+`interceptorVars` but the learner's (`ErrGRPCNoSpace`, `ErrGRPCNotCapable`,
+`ErrGRPCInvalidClientAPIVersion`, `ErrGRPCNoLeader`), each with its literal description, none a
+refusal's. -/
+abbrev errVarDescs : IProp GF :=
+  iprop(errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCEmptyKey
+      go!"etcdserver: key is not provided" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCInvalidSortOption
+      go!"etcdserver: invalid sort option" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCValueProvided
+      go!"etcdserver: value is provided" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCLeaseProvided
+      go!"etcdserver: lease is provided" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCTooManyOps
+      go!"etcdserver: too many operations in txn request" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCDuplicateKey
+      go!"etcdserver: duplicate key given in txn request" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCKeyNotFound
+      go!"etcdserver: key not found" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNoSpace
+      go!"etcdserver: mvcc: database space exceeded" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNotCapable
+      go!"etcdserver: not capable" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCInvalidClientAPIVersion
+      go!"etcdserver: invalid client api version" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNoLeader
+      go!"etcdserver: no leader")
+
 /-- The package's facts: the error map, the checks' errors, the sort-name maps,
 `context.Canceled`, (unit P3b) what the quota wrapper and the interceptors read, and (item 8,
 2026-10-17: until then premises of `getServerMetrics` and `Server`) `metricsServerLock` and what it
 guards (`metricsVars`) and `etcdserverpb`'s six `ServiceDesc`s (`svcDescsOk`), and (D19j,
-2026-10-18) what `watch.go` reads but `io.EOF` (`watchPkgVars`). -/
+2026-10-18) what `watch.go` reads but `io.EOF` (`watchPkgVars`), the context errors' descriptions
+(`ctxErrDescs`) and (#84 (ii) S8) the checks' and interceptors' errors' descriptions (`errVarDescs`). -/
 abbrev v3rpcInit : IProp GF :=
   iprop(grpcErrMap ∗ checkErrVars ∗ sortNameMaps ∗ ctxCanceledPtr ∗ interceptorVars ∗
     EtcdGrove.v3rpc.metricsVars ∗ EtcdGrove.v3rpc.svcDescsOk ∗ EtcdGrove.v3rpc.watchPkgVars ∗
-    ctxErrDescs)
+    ctxErrDescs ∗ errVarDescs)
 
 instance isPkgInit_inst :
     IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc :=

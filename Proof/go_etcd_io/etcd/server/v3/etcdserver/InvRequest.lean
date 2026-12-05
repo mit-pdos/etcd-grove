@@ -2452,11 +2452,15 @@ instance srvFloorFact_timeless (E : apply.AEnv GF) (id : w64) (d : List w8) (γf
 at some KV state `y`, to `y'` (`apply.applyStep`, `apply.applyResultIs`), with mvcc's
 certificate of the log after, and what the step minted (`revMinted`: the token of the revision
 it appended, if it appended one; the vertical slice's unit V1); and (unit V2) a KV write met the
-floor `F` (`apply.applyFloorOk`: it ran at a log `y.log` extending `F`). -/
+floor `F` (`apply.applyFloorOk`: it ran at a log `y.log` extending `F`). (#84 (ii) S2, 2026-12-05)
+And the chain the step ran through is in the environment's auth mode (`y.chain.authOn = E.authOn`,
+the apply thread's `applyKV_authOn`): with auth off its auth layer rejects no KV request
+(`apply.chainStep_noAuthRej`). `resultIsW`, `resultIsWOn`, `resultIsM` and `resPostM` carry it too. -/
 def resultIs (E : apply.AEnv GF) (rq : apply.IRRModel) (F : mvcc.Log) (ar : Loc) : IProp GF :=
   iprop(⌜ar ≠ null⌝ ∗
     ∃ (y y' : apply.ApplyKV) (out : apply.ApplyOut),
       ⌜apply.applyStep rq true y y' out ∧ apply.applyFloorOk rq true F y.log out⌝ ∗
+      ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log)
 
@@ -2625,6 +2629,7 @@ def resultIsW (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F : m
     ∃ (y y' : apply.ApplyKV) (out : apply.ApplyOut),
       ⌜apply.applyStep rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧ y.log = lb ∧
         out.waived = false⌝ ∗
+      ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ appliedWit γr y'.log ∗
       E.Nx y'.log ∗
@@ -2758,6 +2763,16 @@ instance batchWaitOk_persistent (ρ : ReqNames) (E : apply.AEnv GF) (ms : List E
 
 /-! ## The raft contract -/
 
+/-- **The error raft's `Propose` returns, identified** (persistent; #84 (ii) S1, 2026-12-05): `nil`, raft's
+`ErrStopped` or `ErrProposalDropped`, or a done context's error (`node.Propose`'s `propErr`). -/
+def raftPropErrIs (err : GoInterface) : IProp GF :=
+  iprop(⌜err = GoInterface.nil⌝ ∨ (globalAddr go_etcd_io.raft.v3.ErrStopped ↦□ err : IProp GF) ∨
+    (globalAddr go_etcd_io.raft.v3.ErrProposalDropped ↦□ err : IProp GF) ∨
+    _root_.Perennial.context.isCtxErr err)
+
+instance raftPropErrIs_persistent (err : GoInterface) : Persistent (raftPropErrIs (GF := GF) err) := by
+  unfold raftPropErrIs; infer_instance
+
 /-- **The server's raft node `n`** (persistent; the `Node` field of the server's `raftNode`):
 its `Propose(ctx, data)`, from any goroutine, at any context, with `data`'s slice read-only, is
 the verified `node.Propose`'s statement over the server's ghost names (see the file header), and
@@ -2779,7 +2794,7 @@ def raftPropose (γ : ServerRaftNames) (n : GoInterface) : IProp GF :=
           srvPropArg γ data Q ∗ £ 1 }}
         (App (App (Val #(methods ni.ty go!"Propose" ni.v)) (Val #(GoInterface.ok ctx)))
           (Val #data_sl))
-      {{ (err : GoInterface), RET #err; srvPropRes γ data Q ∗ applyErrIs err }}))
+      {{ (err : GoInterface), RET #err; srvPropRes γ data Q ∗ applyErrIs err ∗ raftPropErrIs err }}))
 
 instance raftPropose_persistent (γ : ServerRaftNames) (n : GoInterface) :
     Persistent (raftPropose (GF := GF) γ n) := by
