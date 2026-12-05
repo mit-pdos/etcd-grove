@@ -1297,7 +1297,7 @@ theorem EtcdServer.Txn.wp_proof
     · -- auth off
       have hMoff : E.authMode = .off := by
         unfold apply.AEnv.authOn at hon
-        cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+        first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
       have hDS := EtcdServer.doSerialize.spec_off hDS
       simp only [txnReadOkM_false, srvAppliedInvM_false, srvKVInvsM_false, kvStM_false,
         isServerReqM_false, isServerReadM_false]

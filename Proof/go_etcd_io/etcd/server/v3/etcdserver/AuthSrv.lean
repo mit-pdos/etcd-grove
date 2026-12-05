@@ -406,7 +406,7 @@ theorem authSrvTP_off (h25 : auth.NewTokenProvider.spec (GF := GF) (hG := hG))
   imodintro
   iexists .off
   isplitr
-  · ipureintro; exact ⟨rfl, fun h => absurd h (by decide), fun _ h => by cases h, fun _ => rfl⟩
+  · ipureintro; exact ⟨rfl, fun h => absurd h (by decide), (fun _ h => by cases h), fun _ => rfl⟩
   iapply (authStoreKit_off h30 tp) $$ Htpo
 
 /-- **`authSrvTPAt` at auth off, of `authSrvTP`** (#50 F7 S2, P-A1; until the F9 AuthC-slot refactor,
@@ -835,11 +835,11 @@ theorem authKitOut_join (M : auth.AuthMode) (d : mvcc.KBReal) (r : GMap GoString
     iapply (backend.rbOwnIn_set (GF := GF) d.γB (fun n => ¬ authBkts n) (kitSet (.on γa)) _
       (fun n => Iff.rfl)).1
     iexact Hn
-  | offN _ =>
+  | offN γo =>
     simp only [authKitOut]
     ihave H := (backend.rbOwnIn_split_compl (GF := GF) d.γB authBkts _).2 $$ [Hk Hn]
     · iframe Hk Hn
-    iapply (backend.rbOwnIn_set (GF := GF) d.γB (fun _ => True) (kitSet .off) _
+    iapply (backend.rbOwnIn_set (GF := GF) d.γB (fun _ => True) (kitSet (.offN γo)) _
       (fun n => Iff.rfl)).1
     iexact H
   | any =>

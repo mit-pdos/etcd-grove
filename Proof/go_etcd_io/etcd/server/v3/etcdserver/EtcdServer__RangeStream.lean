@@ -353,7 +353,7 @@ theorem EtcdServer.RangeStream.wp_proof
   · -- auth off
     have hMoff : E.authMode = .off := by
       unfold apply.AEnv.authOn at hon
-      cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+      first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
     ihave #Hau' := Hau
     iunfold apply.isAuthStore at Hau'
     icases Hau' with ⟨%aui, %Haui, -, #HIRP, -⟩

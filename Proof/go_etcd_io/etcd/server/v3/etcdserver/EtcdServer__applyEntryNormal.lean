@@ -2199,7 +2199,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
             (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend)
               rq x.log (srvIds E (appliedTableM true γr A).ids)) $$ []
         · iapply certPreVW_kvOutLT_other E true x.chain rq x.log _ _ _ _ _
-          rw [hM, Hch]
+          simp only [hM, Hch]
           iapply kv_certPreVW_revoke_on E γr.raft γr.kv HNx γr.kv.c0
             (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hv hr γa hs Hhl hlive h0 Hdet
           rw [← Hch]; iexact Hkc
@@ -2359,7 +2359,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
               (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend)
                 rq x.log (srvIds E (appliedTableM true γr A).ids)) $$ []
           · iapply certPreVW_kvOutLT_tie E true x.chain rq x.log _ _ _ _ _ _ hTids
-            rw [hM, Hch]
+            simp only [hM, Hch]
             iapply kv_certPreVW_on E γr.raft γr.kv HNx γr.kv.c0 (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hv hna hkv
               hpK hlmK γa hs Hhl Hdet
             rw [← Hch]; iexact Hkc

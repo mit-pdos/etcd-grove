@@ -716,6 +716,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 /-! ## The environment and the thread's resources -/
 
+/-- **An off mode is the server's** (#89 1d.2): `M.isOn = false → M = .off` (named, so that tactics
+which use every hypothesis, `word`, `simp_all`, leave it alone). -/
+def offFixed (M : auth.AuthMode) : Prop := M.isOn = false → M = auth.AuthMode.off
+
 /-- **A chain's environment** (strict M1, 2026-11-05: the frozen draft's `AEnvA`,
 `notes/mvcc-api-clients/ServerSpecs.lean` §4, restated in place): the store handle `kv` the
 backend's KV is and its name `γ` (mvcc's API), the server's names of the store's state `γs`
@@ -742,10 +746,8 @@ structure AEnv (GF : BundledGFunctors) where
   /-- (#89 1d.2, 2026-12-05) the server's off mode is `auth.AuthMode.off`, at fixed names: an off-mode
   store built at fresh names (`auth.AuthMode.offN γo`, its constructor's) reaches the server only
   through its contracts carried to `.off` (`isAuthStore_offN`), so the server's modes stay the three
-  of before the payload; filled by `assumption` from a hypothesis `M.isOn = false → M = .off` in
-  scope, or by computation for a literal mode -/
-  authOff : authMode.isOn = false → authMode = auth.AuthMode.off := by
-    first | assumption | (intro h; first | rfl | cases h)
+  of before the payload; by computation for a literal mode -/
+  authOff : offFixed authMode := by intro h; first | rfl | cases h
   /-- the apply thread's right to `ForceSnapshot` (D14i, 2026-10-17: the server's
   `s.forceDiskSnapshot`, which `ForceSnapshot` writes), threaded to the cluster methods -/
   FS : IProp GF
