@@ -332,10 +332,10 @@ theorem bkRowK_next_rec (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → Os
 with its data `B.Ds`), its data `D'`, one of the payload's two images (`D' = Ka ∨ D' = Kb`), and the payload
 `srvKBWF … Ka Kb`, read as `srvKBW` at `D'` (`srvKBWF_srvKBW`, `srvKBW_at`). -/
 theorem bkRowK_next_ren (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsState → Prop)
-    (γ : SrvRaft) (B : SrvRowsB GF) (γr : GName) (j : w64) (R' : Roots) (tt : Bool) (Dx : List Ino)
+    (γ : SrvRaft) (B : SrvRowsB GF) (γr : GName) (j : w64) (is : Ino) (Ds : Data) (R' : Roots) (tt : Bool) (Dx : List Ino)
     (hDx : ∀ i, V'.now.entry B.J go!"db" = some (.file i) → i ∉ Dx) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
-    ⊢ bkRenRow B.a.R B.J B.i0 B.is j B.Ds (srvKBWF γ B.ρo B.γm B.γf γr B.Dn) -∗ srvLive γr -∗
+    ⊢ bkRenRow B.a.R B.J B.i0 is j Ds (srvKBWF γ B.ρo B.γm B.γf γr B.Dn) -∗ srvLive γr -∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) Dx tt V' -∗
       (∀ i' : Ino, ⌜V'.now.entry B.J go!"db" = some (.file i')⌝ -∗
         bkNameF (hG := ⟨G, etcd_dist.atCtx L'⟩) R' B.J i') ={⊤}=∗
@@ -349,7 +349,7 @@ theorem bkRowK_next_ren (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → Os
   · iunfold bkRenRow at Hrow
     icases Hrow with ⟨%hfs, -⟩
     ipureintro; exact hfs
-  imod bkRenRow_crash L L' V' Q B.a.R B.J B.i0 B.is j B.Ds _ Dx hDx $$ Hrow Hrest
+  imod bkRenRow_crash L L' V' Q B.a.R B.J B.i0 is j Ds _ Dx hDx $$ Hrow Hrest
     with ⟨%i', %D', %Ka, %Kb, %hp, Hf', HK, Hrest, -, -⟩
   obtain ⟨hdb, -, hD'⟩ := hp
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hfc⟩ := hfs
@@ -415,14 +415,14 @@ theorem bkRowK_next (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsStat
     iintro HT HP - Hrest Hnm
     ihave Hrow := srvBkRow_renamed B _ _ (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) j $$ [HT HP]
     · iframe HT HP
-    icases Hrow with ⟨Hrow, -, Hv⟩
-    iapply bkRowK_next_ren L L' V' Q γ B B.γr1 j R' tt Dx hDx $$ Hrow Hv Hrest Hnm
+    icases Hrow with ⟨%is, %Ds, -, Hrow, -, Hv⟩
+    iapply bkRowK_next_ren L L' V' Q γ B B.γr1 j is Ds R' tt Dx hDx $$ Hrow Hv Hrest Hnm
   | open1 j =>
     iintro HT HP Hcr Hrest Hnm
     ihave Hrow := srvBkRow_open1 B _ _ (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) j $$ [HT HP]
     · iframe HT HP
-    icases Hrow with ⟨Hrow, Hv⟩
-    iapply bkRowK_next_rec L L' V' Q hQ γ B B.γr1 B.is B.Ds R' tt Dx hDx $$ Hrow Hv Hcr Hrest Hnm
+    icases Hrow with ⟨%is, %Ds, -, Hrow, Hv⟩
+    iapply bkRowK_next_rec L L' V' Q hQ γ B B.γr1 is Ds R' tt Dx hDx $$ Hrow Hv Hcr Hrest Hnm
 
 /-- **`srvKeepRF_crash.law` holds** (B4-R item 5; `notes/etcd-crash-b4r.md`): the backend row's file system and the
 old generation's shared mode (`srvBkRow_shared`), the old tree's spine to the snapshot directory
