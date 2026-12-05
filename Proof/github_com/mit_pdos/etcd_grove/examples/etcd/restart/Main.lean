@@ -30,13 +30,13 @@ theorem Main.wp_proof
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_Run : Run.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
-  intro N id₁ id₂ id₃ ps ctxs boot ThB RcB RcN Hbf HLv HwbN Haf Hbuq Hdbo Hmux
+  intro N id₁ id₂ id₃ ps ctxs boot ThB RcB RcN Hbf HLv HwbN Hbuq Hdbo Hmux
   wp_start as ⟨Hs₁, Hs₂, Hs₃, Htok, #Hprem⟩
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   wp_apply wp_NewNop as %lg #Hlgz
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hlgz
-  wp_apply (wp_Run lg N id₁ id₂ id₃ ps ctxs boot Hbf HLv HwbN Haf Hbuq Hdbo Hmux) $$ [Hs₁ Hs₂ Hs₃ Htok]
+  wp_apply (wp_Run lg N id₁ id₂ id₃ ps ctxs boot Hbf HLv HwbN Hbuq Hdbo Hmux) $$ [Hs₁ Hs₂ Hs₃ Htok]
   · iframe; iframe #
   iintro %b -
   wp_auto

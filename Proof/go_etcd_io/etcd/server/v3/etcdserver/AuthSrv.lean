@@ -150,7 +150,7 @@ def authStoreKit (M : auth.AuthMode) (tp : GoInterface) : IProp GF :=
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
         ⌜receiptBound GF ≤ 2 ^ 48⌝ ∗
-        ⌜tp ≠ GoInterface.nil⌝ ∗ ⌜authRecordsFit⌝ ∗ ⌜ab = authBkIface abl⌝ ∗
+        ⌜tp ≠ GoInterface.nil⌝ ∗ ⌜ab = authBkIface abl⌝ ∗
         structFieldRef go_etcd_io.etcd.server.v3.storage.schema.authBackend go!"be" abl ↦□
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be : GoInterface) ∗
@@ -313,7 +313,7 @@ theorem authStoreKit_off (h30 : auth.NewAuthStore.spec (GF := GF) (hG := hG)) (t
   iexists iprop(True)
   isplitr
   · itrivial
-  iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Φ !> ⟨-, #Hpkg, #Hlg, -, -, -, %Htp, %Hfit, %Hab, #Habbe,
+  iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Φ !> ⟨-, #Hpkg, #Hlg, -, -, -, %Htp, %Hab, #Habbe,
     #Hablg, #HB, Ho, Hh, Hwb, Hrb, -, %Hr, %Hhas⟩ HΦ
   -- (the auth-on snapshot plan's Prove step) the axiom at the auth buckets, idle
   ihave Hrb := backend.rbOwnIn_part _ _ _ $$ Hrb
@@ -322,7 +322,7 @@ theorem authStoreKit_off (h30 : auth.NewAuthStore.spec (GF := GF) (hG := hG)) (t
   · iframe Hpkg Habbe Hablg HB Ho Hh Hwb Hrb
     isplitr
     · iapply zapLoggerOk_orNil; iexact Hlg
-    ipureintro; exact ⟨Htp, Hfit, Hab, Hr.1.imp_right And.right, Hr.2⟩
+    ipureintro; exact ⟨Htp, Hab, Hr.1.imp_right And.right, Hr.2⟩
   iintro !> %st ⟨Ho, Hh, Hr, %RD, %stl, %Hst, Hbe, Hsl, #Hreq, #Hok, #HauR, #HauC⟩
   iapply HΦ
   iframe Ho Hh
@@ -572,7 +572,7 @@ theorem authStoreKit_on
     auth.authSucc γa ∗ ghostVar γa.bk 1 γ0 ∗ auth.authPubQ γa (1 : Qp).half 0)
   iframe HA Hown Hcur HI Hfr Hcap Hsucc Hbk HpubQ
   iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Φ !> ⟨⟨HA, Hown, Hcur, HI, Hfr, Hcap, Hsucc, Hbk,
-    HpubQ⟩, #Hpkg, #Hlg, #Hbpkg, #Hspkg, %HRB, %Htp, %Hfit, %Hab, #Habbe, #Hablg, #HB, Hopen, Hhook, Hwb,
+    HpubQ⟩, #Hpkg, #Hlg, #Hbpkg, #Hspkg, %HRB, %Htp, %Hab, #Habbe, #Hablg, #HB, Hopen, Hhook, Hwb,
     Hrbo, HkIn, %Hr, %Hhas⟩ HΦ
   simp only [authKitIn]
   icases HkIn with ⟨HopQ, Hslots0, Hwb3, Hwb4⟩

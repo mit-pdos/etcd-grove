@@ -47,7 +47,7 @@ abbrev MainChecked.spec : Prop :=
   ids₅.length = uint.nat k₅ → etcd_restartN.BootFacts ids₅ ps₅ ctxs₅ boot₅ →
   etcd_restart1.BootFacts rId ctxsR bootR →
   N + 7 + bootWB ≤ backend.wbInit →
-  authRecordsFit → apply.backendUnderQuota → storage.diskOk →
+  apply.backendUnderQuota → storage.diskOk →
   -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.all ∗
