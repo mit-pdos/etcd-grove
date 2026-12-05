@@ -1,0 +1,21 @@
+    lease_test.go:92: client decoded: ID=0 TTL=99 Header.Revision=1
+--- FAIL: TestGrantUnknownOverridesRecv (0.00s)
+panic: recv: the decoded reply is not the model the server's send held [recovered, repanicked]
+	/shared/tmp/zeldovich-proving-3/grpc/s11l/leasetest/lease_test.go:95 +0x1f5
+FAIL	s11l.test/leasemodels	0.017s
+FAIL
+    lease_test.go:110: client decoded: ID=8 (asked 7)
+--- FAIL: TestTTLUnknownOverridesRecv (0.00s)
+panic: recv: TimeToLive reply about another lease than the one the server's send held [recovered, repanicked]
+	/shared/tmp/zeldovich-proving-3/grpc/s11l/leasetest/lease_test.go:112 +0x17b
+FAIL	s11l.test/leasemodels	0.017s
+FAIL
+    lease_test.go:134: client decoded leases: [1 1] (server's send: [1])
+--- FAIL: TestLeasesUnknownDuplicates (0.00s)
+panic: recv: ps.length = m.ids.length fails; lease listed twice [recovered, repanicked]
+	/shared/tmp/zeldovich-proving-3/grpc/s11l/leasetest/lease_test.go:137 +0x22d
+FAIL	s11l.test/leasemodels	0.016s
+FAIL
+    lease_test.go:151: client error: rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: cannot parse invalid wire-format data
+--- PASS: TestMalformedUnknownIsAnError (0.00s)
+ok  	s11l.test/leasemodels	0.015s
