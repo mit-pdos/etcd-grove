@@ -16216,3 +16216,20 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `issues/etcd-read-after-backend-close-panic.md`).
 - **Decision.** OK: coordinator-E, #85 7429684748, 2026-12-05, in this form (the pool built in the `Start` wrappers,
   not at `memberBuilt*_split`).
+
+## 2026-12-05 — `etcdhttp.promoteRouteOk` (the draft `newPeerHandler.spec`'s promote obligation) names the cluster (#85 S5, h33; proof-internal: an unlinked draft)
+
+- **Spec** (draft, unlinked). `etcdhttp.promoteRouteOk H a Rs lg si`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp/PeerAssembly.lean`), a premise of the draft
+  `etcdhttp.newPeerHandler.spec`. SpecPlan: no counterpart.
+- **Defect.** Not dischargeable by any true statement of the promote handler: it quantifies over every
+  `peerMemberPromoteHandler` value whose `lg` and `server` are the mux's, at any `cluster` field, but
+  `ServeHTTP` calls `h.cluster.ID()` first (`peer.go:129`), which panics at a `nil` interface and depends on the
+  value elsewhere. The handler `newPeerHandler` builds has `cluster: s.Cluster()` (`peer.go:97`), the server's
+  `cluster` field, which the spec's precondition already names (`srvClusterAddr sp ↦□ cl`).
+- **Evidence.** `peer.go:94-100,125-129` at the etcd pin `d60ae05`; the interim promote axiom (S5,
+  `peerMemberPromoteHandler.ServeHTTP.specRaft`) has to fix `hv.cluster'` to be true of Go.
+- **Change (before → after).** `promoteRouteOk H a Rs lg si` → `promoteRouteOk H a Rs lg si cl`, the obligation's
+  handlers also having `hv.cluster' = interface.mkOk (PointerType RaftCluster.ty) #cl`; `newPeerHandler.spec` passes
+  its `cl`; `promoteRouteOk_of_excluded` takes `cl` (proof unchanged: it ignores the handler's fields).
+- **Decision.** Proof-internal (an unlinked draft); recorded for the #85 lead.
