@@ -163,18 +163,27 @@ theorem srvKB_of_W (k : SrvKN GF) (γf : GName) (Dl Dn : Data) (hsd : k.νk.sd =
   iframe Hp Hc
   iexists γf, f; iframe Hf; ipureintro; exact ⟨hsd, hf⟩
 
-/-- **The open backend row** (`KeepB` witness-free): the crash-mode commit invariant at the payload `srvKBW`, its
-crashed side's token, a later credit, the name `db`. -/
-def bkOpenRow (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (R : Roots) (J i0 : Fs.Ino) : IProp GF :=
-  iprop(∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) (gic γt : GName),
-    cmtInvKc γb P W Pk i0 (srvKBW γ ρo γm γf) IC gic γt ∗ token γt ∗ £ 1 ∗
-    ⌜∃ c, theFs GF = some c⌝ ∗ onFs (bkNameF R J i0))
+/-- `srvKB_at` for the witness-free payload: the payload at `(Dl, Dn)` is the payload at `(D, D)` for either. -/
+theorem srvKBW_at (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (Dl Dn D : Data) (hD : D = Dl ∨ D = Dn) :
+    srvKBW (GF := GF) γ ρo γm γf Dl Dn ⊢ srvKBW γ ρo γm γf D D := by
+  unfold srvKBW bkPayload
+  iintro ⟨⟨#Hl, #Hn⟩, ⟨%c, Ha, %hc⟩, ⟨%f, Hfa, %hf⟩⟩
+  rcases hD with rfl | rfl
+  · iframe Hl
+    isplitr [Hfa]
+    · iexists c; iframe Ha; ipureintro; omega
+    · iexists f; iframe Hfa; ipureintro; omega
+  · iframe Hn
+    isplitr [Hfa]
+    · iexists c; iframe Ha; ipureintro; omega
+    · iexists f; iframe Hfa; ipureintro; omega
 
 /-- **The slot's `.restart false o` contents** (draft of `srvKeepAt`'s arm): today's (raft's state `Sr`, the
 vacancy's crash token, the snapshot directory's keep at `γd'`/`γm`, the key at `(ρo, γm, Dn)`), plus the image's
 persistent rows at `(σ, i, A, Dn, m)` (`srvCrashImageAtK`'s pure and persistent rows), the WAL row (`walImgRow`, or
 after `openWALFromSnapshot` the open WAL's history handle at `walRestartHist Hs` beside the crash rows), and the
-backend row: closed (`bkImgRow` and the payload at `(Dn, Dn)`) or open (`bkOpenRow`). -/
+backend row: closed (`bkImgRow` and the payload at `(Dn, Dn)`) or open (`bkOpenRow` over the open's record
+`bkRecAt` at `Dn` with the payload `srvKBW`; B4-R R5). -/
 def srvKeepRF (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : SrvKeepKey GF) (o : Bool) :
     IProp GF :=
   iprop(∃ (ρo : ReqNames) (γm γd' γf : GName) (Dn : backend.Data) (σ : StorContents) (Hs : WalHist)
@@ -188,9 +197,148 @@ def srvKeepRF (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : S
     (walImgRow dd id σ Hs a J ∨
       (∃ h : WalH GF, ⌜h.toWalA = a⌝ ∗ walHistH h (walRestartHist Hs) true ∗ srvCrashRowsK dd a J)) ∗
     walDanglingValid γ.cl (γ.snapLoc id) Hs ∗
-    (if o then bkOpenRow γ ρo γm γf a.R J i0 else bkImgRow a.R J i0 Dn ∗ srvKBW γ ρo γm γf Dn Dn))
+    (if o then bkOpenRow a.R J i0 Dn (srvKBW γ ρo γm γf) else bkImgRow a.R J i0 Dn ∗ srvKBW γ ρo γm γf Dn Dn))
 
 end slot
+
+/-! ## R5: what a crash leaves of the backend row's open and renamed phases -/
+
+section crashRows
+
+/-- What a region concludes of a crash (one claim on two names) meets `CrashLeaves2`. -/
+theorem crashLeaves2_entry [GooseExts] {h : NamesH} {j : Ino} {b b' : GoString}
+    {P : Option Fs.Node → Option Fs.Node → Prop} {n : Nat} {m' : Tree}
+    (hc : CrashLeaves2 h j b b' P n) (hr : RegionCrashed [(j, .only [b, b'], h)] n m') :
+    P (m'.entry j b) (m'.entry j b') := by
+  obtain ⟨K, -, hK, hv⟩ := hr
+  have hmem : ((j, .only [b, b'], h) : Claim) ∈ [(j, .only [b, b'], h)] := List.mem_singleton_self _
+  rw [hv _ hmem b (by simp [NameSet.Mem]), hv _ hmem b' (by simp [NameSet.Mem])]
+  exact hc K (fun xe hxe hlt => hK _ hmem xe.1 xe.2.1 xe.2.2 hxe hlt)
+
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **What a crash left at two names** of one directory whose joint claim the old generation `L` held, with
+`nameCrash2` (`nameCrash_crash` for a pair): the two entries satisfying `P` jointly; the claim comes back. -/
+theorem nameCrash2_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino)
+    (tt : Bool) (V' : Hist) (R : Roots) (j : Ino) (b b' : GoString) (dq : DFrac) (h : NamesH)
+    (P : Option Fs.Node → Option Fs.Node → Prop) (E : CoPset) (hE : ↑osShN ⊆ E) :
+    ⊢ osSharedInv (L := L) R -∗ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
+      osNames (L := L) j (.only [b, b']) dq h -∗ nameCrash2 (hG := ⟨G, L⟩) h j b b' P ={E}=∗
+      ⌜P (V'.now.entry j b) (V'.now.entry j b')⌝ ∗ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' ∗
+      osNames (L := L) j (.only [b, b']) dq h := by
+  unfold nameCrash2
+  iintro #Hsi Hr Hn ⟨%n, #Hlb, %hc⟩
+  imod crashRest_region' Q L L' D tt V' R [((j, .only [b, b'], h), dq)] n E hE $$ Hsi Hr [Hn] Hlb
+    with ⟨%hrc, Hr, Hcl⟩
+  · unfold osClaims; iapply BigSepL.bigSepL_singleton.2; iexact Hn
+  unfold osClaims
+  icases BigSepL.bigSepL_singleton.1 $$ Hcl with Hn
+  imodintro
+  iframe Hr Hn
+  ipureintro
+  exact crashLeaves2_entry hc hrc
+
+/-- **What a crash leaves of the backend row's open phase** (B4-R R5; `memberBackendF_law_KeepB` over the open's
+record instead of the commit invariant): the name `db`'s crash promise gives the crashed tree's entry (the file
+`i0`); the row's credits and token give the record or the commit invariant it moved to (`bkRecAt_crash`), and bbolt's
+crash (`backend.dbCrash`, under the crash premise `hQ`) or the settled file's (`fileHoldsMDurC_crash`) gives the file
+at the new generation, settled, at a data `D'` the payload covers (`D' ∈ {Dl, Dn}` with `KB Dl Dn`: for the slot's
+`srvKBW`, `srvKBW_at` reads it at `(D', D')`, whose `bkPayload` makes `D'` a committed image); the crash rest with
+`i0` taken; back, the old generation's shared mode and its claim on `db`. -/
+theorem bkOpenRow_crash (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsState → Prop)
+    (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (R : Roots) (J i0 : Ino) (D : Data)
+    (KB : Data → Data → IProp GF) :
+    ⊢ bkOpenRow (hG := ⟨G, etcd_dist.atCtx L⟩) R J i0 D KB -∗ crashed (hC := L.goose_crashGS) -∗
+      crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
+      ⌜V'.now.entry J go!"db" = some (.file i0)⌝ ∗
+      (∃ D' Dl Dn : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗
+        bbolt.fileHoldsMDurC (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 D' ∗ KB Dl Dn) ∗
+      crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [i0] false V' ∗
+      osSharedInv (L := etcd_dist.atCtx L) R ∗
+      ∃ h : NamesH, osNames (L := etcd_dist.atCtx L) J (.only [go!"db"]) (DFrac.own 1) h := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+  iintro Hk #Hcr Hrest
+  iunfold bkOpenRow at Hk
+  icases Hk with ⟨%hfs, ⟨%IC, %gic, %γt, %P, %W, %Pk, #Hrec, Htok⟩, Hlc1, Hlc2, Hdn⟩
+  obtain ⟨⟨Sc, okc, hasc, nec⟩, hfc⟩ := hfs
+  have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+  subst hSc
+  have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+  isimp only [backend.onFs_some hfs', bkNameF] at Hdn
+  icases Hdn with ⟨#Hsh, %h, Hn, #Hnc⟩
+  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' R J go!"db" (DFrac.own 1) h
+      (durNamed i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, Hn⟩
+  unfold durNamed at hdb
+  imod bkRecAt_crash i0 D KB IC gic γt P W Pk $$ [Hrec Htok Hcr Hlc1 Hlc2] with Hbody
+  · iframe Hrec Htok Hcr Hlc1 Hlc2
+  icases Hbody with (⟨%γd, %Dl, %Dn, Hrec', HK⟩ | ⟨%Dl, %Dn, Hfd, HK⟩)
+  · imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') γd i0
+        Dl Dn hQ [] (by simp) V' ⟨J, hdb⟩ ⊤ $$ Hrec' Hcr Hrest with ⟨%D', %hD', Hf', Hrest⟩
+    imodintro
+    isplitr; · ipureintro; exact hdb
+    isplitl [Hf' HK]
+    · iexists D', Dl, Dn; iframe Hf' HK; ipureintro; exact hD'
+    iframe Hrest Hsh
+    iexists h; iexact Hn
+  · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
+    icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' i0 (by simp)
+        ⟨J, go!"db", hdb⟩ Dn $$ Hrest Hfd with ⟨Hf', Hrest⟩
+    imodintro
+    isplitr; · ipureintro; exact hdb
+    isplitl [Hf' HK]
+    · iexists Dn, Dl, Dn; iframe Hf' HK; ipureintro; exact Or.inr rfl
+    iframe Hrest Hsh
+    iexists h; iexact Hn
+
+/-- **What a crash leaves of the backend row's renamed phase** (B4-R R5, check c4): the joint promise of `db` and
+`<j>.snap.db` (`nameCrash2_crash`) gives the old pair (`db` naming the old file `i0`) or the new (`db` naming the
+snapshot's `is`); the file `db` names moves to the new generation, settled (`fileHoldsMDurC_crash`), at its data
+(`D` or `Ds`), which the payload `KB D Ds` covers; the crash rest with that file taken; back, the old generation's
+shared mode and its joint claim. Old or new under `db`, never a mix. -/
+theorem bkRenRow_crash (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsState → Prop) (R : Roots)
+    (J i0 is : Ino) (j : w64) (D Ds : Data) (KB : Data → Data → IProp GF) :
+    ⊢ bkRenRow (hG := ⟨G, etcd_dist.atCtx L⟩) R J i0 is j D Ds KB -∗
+      crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
+      ∃ (i' : Ino) (D' Dl Dn : Data),
+        ⌜V'.now.entry J go!"db" = some (.file i') ∧ (i' = i0 ∧ D' = D ∨ i' = is ∧ D' = Ds) ∧ (D' = Dl ∨ D' = Dn)⌝ ∗
+        bbolt.fileHoldsMDurC (hG := ⟨G, etcd_dist.atCtx L'⟩) i' D' ∗ KB Dl Dn ∗
+        crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [i'] false V' ∗
+        osSharedInv (L := etcd_dist.atCtx L) R ∗
+        ∃ h : NamesH, osNames (L := etcd_dist.atCtx L) J (.only [go!"db", snap.snapDBName j]) (DFrac.own 1) h := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+  iintro Hk Hrest
+  iunfold bkRenRow at Hk
+  icases Hk with ⟨%hfs, Hf0, Hfs, Hdn, HK⟩
+  obtain ⟨⟨Sc, okc, hasc, nec⟩, hfc⟩ := hfs
+  have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+  subst hSc
+  have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+  isimp only [backend.onFs_some hfs', bkRenNameF] at Hf0 Hfs Hdn
+  icases Hdn with ⟨#Hsh, %h, Hn, #Hnc⟩
+  imod nameCrash2_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' R J go!"db" (snap.snapDBName j)
+      (DFrac.own 1) h _ ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, Hn⟩
+  rcases hdb with ⟨hdb, -⟩ | ⟨hdb, -⟩
+  · icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' i0 (by simp)
+        ⟨J, go!"db", hdb⟩ D $$ Hrest Hf0 with ⟨Hf', Hrest⟩
+    imodintro
+    iexists i0, D, D, Ds
+    isplitr; · ipureintro; exact ⟨hdb, Or.inl ⟨rfl, rfl⟩, Or.inl rfl⟩
+    iframe Hf' HK Hrest Hsh
+    iexists h; iexact Hn
+  · icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' is (by simp)
+        ⟨J, go!"db", hdb⟩ Ds $$ Hrest Hfs with ⟨Hf', Hrest⟩
+    imodintro
+    iexists is, Ds, D, Ds
+    isplitr; · ipureintro; exact ⟨hdb, Or.inr ⟨rfl, rfl⟩, Or.inr rfl⟩
+    iframe Hf' HK Hrest Hsh
+    iexists h; iexact Hn
+
+end crashRows
 
 end crashK
 end EtcdGrove

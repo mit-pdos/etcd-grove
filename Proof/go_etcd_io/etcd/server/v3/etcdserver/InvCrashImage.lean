@@ -299,6 +299,40 @@ def srvFilesLent (Nk : Namespace) (Rows : Bool → IProp GF) : IProp GF :=
 
 end keepRows
 
+/-! ### The backend row's open and renamed phases (B4-R R5, 2026-12-05; `notes/etcd-crash-b4r.md` §R5) -/
+
+section openRows
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+open Fs backend
+
+/-- **The backend row after the crash-mode open's commit point** (the `.bkOpen` phase; B4-R R5, route R): in the
+file's place the open's record (`bkRecAt`, persistent: the handoff invariant from bbolt's commit point, which a crash
+finds, `bkRecAt_crash`) at the image's data `D` with the payload `KB` (the slot's `srvKBW`), the token of its crashed
+side, two later credits for the crash handler (`bkRecAt_crash` opens two invariants whose contents are not timeless:
+they cannot come from the commit's step, so the closed phase of the slot carries them in), and the name `db` with its
+crash promise, as in the closed phase (`newFileM`'s update gives the claim back unchanged with `bkRecAt`). -/
+def bkOpenRow (R : Roots) (J i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) : IProp GF :=
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗
+    (∃ (IC : Data → IProp GF) (gic γt : GName) (P : BParams) (W Pk : BNames → IProp GF),
+      bkRecAt i0 D KB IC gic γt P W Pk ∗ token γt) ∗
+    £ 1 ∗ £ 1 ∗ onFs (bkNameF R J i0))
+
+/-- **The backend row after the `.recover` case's rename** (the `.renamed j` phase; B4-R R5): the old backend file
+`i0` settled at `D` and the snapshot's file `is` settled at `Ds` (both closed: the rename comes after the old
+backend's `Close` and before the snapshot backend's open), the joint names `db`/`<j>.snap.db` (`bkRenNameF`: old pair
+or new pair after a crash), and one payload `KB D Ds` covering both images (a crash leaves `D` or `Ds` under `db`,
+and the payload is read at the one it leaves, as `srvKB_at`). -/
+def bkRenRow (R : Roots) (J i0 is : Fs.Ino) (j : w64) (D Ds : Data) (KB : Data → Data → IProp GF) : IProp GF :=
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC i0 D) ∗ onFs (bbolt.fileHoldsMDurC is Ds) ∗
+    onFs (bkRenNameF R J i0 is j) ∗ KB D Ds)
+
+end openRows
+
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
