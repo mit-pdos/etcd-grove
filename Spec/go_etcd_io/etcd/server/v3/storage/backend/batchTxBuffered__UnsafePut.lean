@@ -34,7 +34,8 @@ bucket, `rbPut` (since decision 3, 2026-11-01, of its bucket only; a holder of `
 2026-10-29) with the client's half of their flag, `fkPut`, given back at some value: the code
 raises it to at least `1`, which the post does not say, no caller needing it), and a well-formed
 value (`P.FV`, question 4, 2026-10-29: so the backend's bit `fkV` stays true); in a safe-range
-bucket not a deleted entry (`st.dl`; the user's decision, 2026-11-04, probe M2: the deleted entries
+bucket a well-formed key (`P.KV`), and at a hook's own key a well-formed value (`P.HV`; the
+backend-model predicate stage, 2026-12-05: so `fkV` and `hvV` stay true), and not a deleted entry (`st.dl`; the user's decision, 2026-11-04, probe M2: the deleted entries
 stay missing from the writer's contents). A value above `MaxValueSize` makes bbolt fail and the backend's `lg.Fatal`
 exit: the call does not return (`nonissues/etcd-backend-put-value-too-large-fatal.md`). A key may be put
 again in one session: the write-back keeps the last value (the fork's fix, etcd-io/etcd#21987;
@@ -47,8 +48,8 @@ abbrev backend.batchTxBuffered.UnsafePut.spec : Prop :=
   P.has bi → 0 < kb.length → kb.length ≤ maxKeySize →
   sint.Z st.pend + 1 < 2 ^ 58 →
   (P.SB bi.name = true → (∀ kc vc, (bktOf st.C bi.name).lookup kc = some vc → strLt kc kb) ∧
-    st.dl.lookup (bi.name, kb) = none) →
-  (fkKey bi.name kb → P.FV vb) →
+    st.dl.lookup (bi.name, kb) = none ∧ P.KV kb) →
+  (fkKey bi.name kb → P.FV vb) → (P.hk bi.name kb = true → P.HV kb vb) →
   ∀ (c k : Bool) {_hkc : k ≤ c},
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗ key ↦*□ kb ∗ value ↦*□ vb ∗ hkPut γ P bi.name kb st.S ∗ rbPut γ P bi.name st.S k ∗ fkPut γ bi.name kb }}
     (App (App (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"UnsafePut")) (Val #bk)) (Val #key)) (Val #value))

@@ -112,7 +112,8 @@ theorem bootBackend_of_bootLeft
     [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPset)
     (γ : backend.BNames) (P : backend.BParams)
     (W Pk : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) (N : Nat)
-    (hD : mvcc.keyView (backend.vData P (D, ⟨∅, W64 0⟩)) ∅) (hnc : mvcc.noCmpData D) :
+    (hD : mvcc.keyView (backend.vData P (D, ⟨∅, W64 0⟩)) ∅) (hnc : mvcc.noCmpData D)
+    (hkv : ∀ n k v, P.SB n = true → backend.dget D n k = some v → P.KV k) :
     backend.newPostK γ P W Pk (bootLeft N) b D ⊢ |={E}=>
       backend.isBackend γ P (W γ) (Pk γ) b ∗ backend.isStopChans γ P (W γ) (Pk γ) b ∗ backend.plHook γ func.nil ∗
       backend.bOpen γ (1 : Qp).half ∗ mvcc.bkView γ 1 (∅ : mvcc.Bucket) ∗
@@ -138,7 +139,7 @@ theorem bootBackend_of_bootLeft
   ihave ⟨HbkP, -⟩ := backend.bkRPool_intro γ P b $$ [$HnPool $Hop]
   imodintro
   iframe HnB HnSC HnH HnRB HnDl HnSr HbkP HnRA HnWb HnTok
-  ihave ⟨Hnc, Hfv⟩ := mvcc.bkNoCmp_fkV_of_fkCl γ _ hnc $$ HnFk
+  ihave ⟨Hnc, Hfv⟩ := mvcc.bkNoCmp_fkV_of_fkCl γ _ hnc hkv $$ HnFk
   iframe Hnc Hfv
   iunfold backend.rdStock at HnRT
   ihave Hrts := bkRTx_of_rdToks γ P b _ $$ [$HnRT $Hos]
