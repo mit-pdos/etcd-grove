@@ -15500,7 +15500,9 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Proposed change.** (1) `MemberIDs.specMem` takes `membership.memIdsOk mem` (every entry's `ID` is its key), which
   `bootstrapRaft` discharges from `memMap_some` (`BootParts.lean`). (2) `nopLogger` gains the three fields: it is
   reached from axioms' statements (`zapLoggerOk`), so it is trusted text: to coordinator-E.
-- **Decision.** Pending (#85 lead).
+- **Decision.** (1) Taken (#85 lead, 7432979257, 2026-12-05): `specMem` takes `memIdsOk mem`, proved
+  (`RaftCluster__MemberIDsMem.lean`, over the sort specs, as the owned `MemberIDs`), discharged at `bootstrapRaft` by
+  `bootGo.memMap_some`, linked. (2) Pending (coordinator-E).
 ## 2026-12-04: `PeerServe_dist` (and the restated `NewPeerHandler_dist`) excludes promotion (#85)
 
 - **Spec.** `etcd_dist.PeerServe_dist.spec` (axiom), and #84's restated `NewPeerHandler_dist.spec`.
