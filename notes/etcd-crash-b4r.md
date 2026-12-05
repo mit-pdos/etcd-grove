@@ -303,3 +303,80 @@ snap) ∈ {(i0, is), (is, none)}⌝`; the next directory sync (or journal commit
 > (`walRestartHist Hs`) and an image backend. `openWALFromSnapshot.spec`/`wal.restartOk` keep `walHistH` with the
 > slot. Before: exclusive files. After: lent. The graceful `bootstrapRestartContract` is the instance where the
 > rows sit in a fresh invariant (`srvFilesLent_own`). Blocked on the crash-mode open's commit (R1.3) first.
+
+## R3'. Route R and the N1 check (agent B4R-3, 2026-12-05)
+
+c3's resolution (`/shared/tmp/coord-03/ob1-openbackend.md`): `storage.OpenBackend.spec` has been a proved theorem since
+KC-16, so the commit-point fix is internal (class (a)); §R1.3's "trusted text change" is withdrawn.
+
+**Route R (done, in Lean).** `backend/InvNew.lean`:
+- `recInv γd i0 D KB gh P W Pk IC gic γt := inv (bN.@"rec") ((dbCrashKeep γd i0 D D ∗ KB D D) ∨ (ghostVar gh 1 () ∗
+  ∃ γ, ⌜γ.db = γd⌝ ∗ cmtInvKc γ P (W γ) (Pk γ) i0 KB IC gic γt) ∨ (crashed ∗ token γt))` (generalized in place:
+  the forward link and the crashed side).
+- `bkRecAt i0 D KB IC gic γt P W Pk := ∃ γd gh, recInv …` (persistent).
+- `bkRecAt_crash : bkRecAt … ∗ token γt ∗ crashed ∗ £ 1 ∗ £ 1 ⊢ |={⊤}=> (∃ γd Dl Dn, dbCrashKeep γd i0 Dl Dn ∗ KB Dl Dn)
+  ∨ (∃ Dl Dn, dbFileDurC i0 Dn ∗ KB Dl Dn)` (the same two outcomes `memberBackend_law_KeepB` takes from `cmtInvKc`).
+- `newFileM path noFsync D Qc P W Pk md`: the crash update `AU <{ onFs (fileHoldsMDurC i0 D) }> @ ⊤∖↑(dbNs path), ∅
+  <{ bkRecAt i0 D KB IC gic γt P W Pk, COMM Qc }>` (was `⌜True⌝`). `New.spec`, `newBackend.spec`, `storage.newBackend.spec`,
+  `storage.OpenBackend.spec` pass `P W Pk` (all proved; no caller outside `storage/` uses crash mode).
+- `cmt_alloc_crash` (`NewAlloc.lean`) needs no `|NC=>`: on the handoff's crashed side it starts `cmtInvKc` on its crashed
+  side with the token found there; on the record side it moves the record and leaves `ghostVar gh ∗ Ω`.
+So from bbolt's commit point the slot holds `bkRecAt` in the file's place and `token γt` (`bkOpenRow`'s token), which a
+crash consumes. `bkOpenRow` (`CrashImageK.lean`) still holds `cmtInvKc` directly; R5 replaces it by `bkRecAt` (or keeps
+both, `cmtInvKc` from `newOutM` after the return).
+
+**N1's check (atomicity holds; not started for budget).** `wp_osOpenFileSNE`/`wp_osOpenFileSQ`
+(`GooseLang/Ext/Fs/TreeSharedCreate.lean:569`) use the claim `osNames j N dqn h` only inside the one step's pre-update of
+`wp_fs_stepMX` (mask `E∖↑osN`, before the `ExternalOp` step), to read the entry `h.cur !! b` (`osNames_entry`), and give it
+back unchanged. So an AU form (claim taken from the caller's update at `E∖↑osN∖↑osShN`, read, and committed back unchanged
+in the same step) is a copy of that proof: internal to this repository's proved Specs, no `Impl` change, no class (c).
+`O_CREAT` on an existing name: `wp_osOpenCreateSNE`'s first disjunct (`h.cur !! b = some (.file i)`, claim unchanged),
+the create disjunct refuted by the claim's `hi`. The begin/end tokens (`osCallS`) do not need the claim. N1 is then:
+`wp_osOpenFileSA`/`wp_osOpenCreateSA` (AU forms), `os.OpenFile.specCreateS` in AU form for the lent name, bbolt
+`Open.specC` with `osNames j {b} 1 h` inside its AU (back at the commit, not in the post), `kvGlue_OpenC` and
+`newFileM`'s crash arm with `nameAtF` inside the update, `bPath` replaced by a persistent witness. ~1.5–2 sessions.
+
+## R4. The restart crash contract's lent form: the #50 message (draft, agent B4R-3, 2026-12-05; the coordinator posts it)
+
+> **to:** Upamanyu's S5/S6 worker **from:** etcd-grove-03 (B4-R) **re:** `bootstrapCrashContract.kept`/`.recover`'s files
+> (proved contract, class (a); no Go claim, no trusted text)
+>
+> B4-R (a crash during a restarted member's `NewServer` before `newRaftNode`) needs the restart's files to stay in the keep
+> slot, lent to `bootstrap` one atomic step at a time, so a crash at any point finds them. Proposed restatement, both cases.
+>
+> **Before** (pre of `.kept`, `InvCrashImage.lean`; `.recover` the same):
+> ```lean
+>   srvFilesRTA cfg.DataDir' id σ Hs D a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
+> ```
+> **After** (`srvFilesLent`, `walImgRow`, `bkImgRow`, `bkRenNameF` are etcdserver's, `InvCrashImage.lean`):
+> ```lean
+>   srvFilesLent Nk (srvRowsLent cfg.DataDir' id σ Hs D a) ∗ srvTermPos γ.cl ∗
+> ```
+> with `Nk : Namespace` a new parameter of the case (disjoint from `walN`, `osN`, `osShN`, `dbNs _`: `srvKeepN` is,
+> `CrashImageK.lean`'s `srvKeepN_*`), and `srvRowsLent dd id σ Hs D a : RowPh → IProp` the rows at each phase:
+> - `.closed`: `walImgRow dd id σ Hs a J ∗ bkImgRow a.R J i0 D` (the WAL files at `Hs` or `walRestartHist Hs`, the area's
+>   share and crash rows; the settled backend file and its name `db`);
+> - `.walOpen`: the WAL's history handle `walHistH h (walRestartHist Hs) true ∗ srvCrashRowsK dd a J` in place of the files
+>   (after `openWALFromSnapshot`), the backend as before;
+> - `.bkOpen`: the backend row is the crash-mode open's `bkRecAt i0 D KB … ∗ token γt` (route R, `newFileM`'s update now
+>   commits with it) and the name `db`;
+> - `.recover` only, `.renamed j`: `bkRenNameF a.R J i0 is j` (the names `db`, `<j>.snap.db` with their joint old-or-new
+>   crash promise: the rename has no directory sync) and the snapshot file's row at `(j, Ls, Ds)`.
+>
+> Every step a crash can observe takes the rows and gives them back in one atomic step at a phase no earlier (`srvFilesLent`'s
+> `o → o'`, generalized to the phase order): `wal.Open`, `WAL.ReadAll`, `wal.Repair` (history unchanged), `RecordSnapshotDrop`
+> (`Hs ↦ walRestartHist Hs`), the crash-mode `OpenBackend` (`md := .crash i0 (srvKBW …) IC gic γt`, its `Qc` the phase
+> step to `.bkOpen`), `os.Rename(<j>.snap.db, db)` (`.renamed j`). All are AUs the proved specs already take.
+>
+> **Post**: `bootOkR`'s `wal.restartOk` without `walHistH` (`walReopened`: the handle stays in the rows); its backend part
+> with `newOutM (.crash …)` (`cmtInvKc ∗ Qc`), so `bootstrap`'s caller gets the commit invariant while the slot keeps
+> `bkRecAt`. `openWALFromSnapshot.spec` changes the same way.
+>
+> **The graceful contract** `bootstrapRestartContract` stays as is: it is the instance where the rows sit in a fresh
+> invariant `Nk` allocated from exclusive ownership (`srvFilesLent_own`) and taken back after the call. Its users do not
+> change. The core (`bootstrapCrashContract.kept_of_core`) changes only where it threads the files to the callee specs.
+>
+> Open questions for you: (1) does the core read anything of `srvFilesRTA` other than through the callees above (if so,
+> that read becomes a phase-invariant pure fact of `srvRowsLent`); (2) the `.recover` case's old backend `Close`: crash mode
+> too, or plain (the old backend was opened plain before the rename)? We propose crash mode, so the slot keeps `bkRecAt`
+> throughout.

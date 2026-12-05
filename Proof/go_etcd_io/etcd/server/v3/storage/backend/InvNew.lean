@@ -229,6 +229,7 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
     bkRecAt i0 D KB IC gic γt P W Pk ∗ token γt ∗ crashed ∗ £ 1 ∗ £ 1 ⊢
       |={⊤}=> ((∃ (γd : DBNames) (Dl Dn : Data), dbCrashKeep γd i0 Dl Dn ∗ KB Dl Dn) ∨
         (∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn)) := by
+  unfold bkRecAt
   iintro ⟨⟨%γd, %gh, #Hri⟩, Htok, #Hcr, Hlc1, Hlc2⟩
   iunfold recInv at Hri
   iinv Hri with Hb Hclose
