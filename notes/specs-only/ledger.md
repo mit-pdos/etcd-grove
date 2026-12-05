@@ -17736,3 +17736,34 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - `NewServer_dist`'s and the start laws' `httpProtoAtG … (raftProto …)` now carry the new `req` clause, which constrains what may be sent to a peer's `/leases/internal`: a narrowing of what a client may assume it can send.
 - **Decision.** OK, all four texts including the path exclusion: coordinator-E, #89 7439345772, 2026-12-05. To list at landing, with polarity: the axioms that mention `namesOnlyReq`, `namesOnlyOk` or `raftProto`.
 
+
+## 2026-12-05 — net/http's client boundary for leasehttp: `respRead_spec`'s EOF clause, `ClientDo`, `transportErr`, and a streamed body's `Close`/`WriteTo` (T1 and F2 of `notes/ttlhttp-plan.md`; decided, coordinator-E #89 7439197748, 7439521205, 7439683810, 7439866161; as built, entry written at the land request, after the edits)
+
+- **Specs.**
+  - `http.respRead_spec`, `http.Error_spec` and `http.respNoKeys` (`Proof/net/http/Boundary.lean`).
+  - `http.streamHas`, the new `streamReads`/`streamCloseOk`, and `io.MultiReader.spec`.
+  - New: `leasehttp.ClientDo.spec`, `leasehttp.readResponse.spec`, the opaques `http.readErrOf`/`http.transportErr`, and the axiom `leasehttp.transportErr_notLeaseNotFound`.
+- **Defects.**
+  - (a) `respRead_spec` gave no fact at `io.EOF`, so `readResponse` could not conclude the whole body. Its first EOF clause was false at `HEAD`/`CONNECT`, at a handler-set `Content-Length` or `Transfer-Encoding`, and at `Error` with 204/304.
+  - (b) The `Do` draft admitted a streamed body (F1, F2) and, in its names-only form, any host (F3).
+  - (c) `streamHas` said nothing of the body's `Close` (F2) or `WriteTo` (FW).
+  - (d) `transportErr`'s first meaning missed HTTP/2's `ctx.Err()` (its review's F1).
+- **Evidence.** Reviews with Go checks:
+  - `notes/axiom-review/http-respread-eof.md` (`examples/axiomcx/respreadeof`);
+  - `leasehttp-clientdo.md` and `leasehttp-transporterr.md` (`examples/axiomcx/leasehttpclientdo`);
+  - `http-stream-close.md` (`examples/axiomcx/streamclose`).
+- **Changes.**
+  - `respRead_spec`: `io.EOF` with `R.meth` neither `HEAD` nor `CONNECT` gives `□ resp R γk st r`. Its post also gains `readErrOf rd err`.
+  - `respNoKeys` excludes `Content-Length` and `Transfer-Encoding`; `Error_spec` asks the code to be neither 204 nor 304.
+  - `ClientDo`: one form, at a protocol, with a `.fixed` body. `doResp`'s errors are `transportErr ctx`, and the body reads' are too.
+  - The law takes `ctxDoneErr ∗ ctxCauseOk ∗ transportErr` to `notLeaseNotFound`.
+  - `streamHas` is `streamReads ∗ streamCloseOk ∗ ⌜no WriteTo⌝`. `io.MultiReader.spec`'s post is weakened to `streamReads`.
+- **Reach.**
+  - The narrowed `respRead_spec`/`Error_spec` are proved users' premises. Their callers (the handlers, `readResponse`) were rebuilt.
+  - `streamHas` is a premise of `NewRequest_spec`'s stream case, which only `createSnapBody`'s body meets (proved).
+  - `io.MultiReader.wp_proof` claims less.
+  - `ClientDo`, the law and `readResponse` reach no linked result yet: T5 links them.
+- **Open.**
+  - F2b, the `errStrOk` of a streamed body's errors (`notes/audit.md`).
+  - `RenewHTTP.spec`'s and `promoteHTTPOk`'s host premise, at T5.
+- **Decision.** As cited in the header. FW and the `ctxDoneErr` form of the law's F1 fix were applied by the worker after their reviews; they are reported in the land request.
