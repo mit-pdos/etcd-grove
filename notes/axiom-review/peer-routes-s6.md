@@ -154,3 +154,41 @@ All three survive. Two changes are suggested and not applied:
   it makes the proved route linked.
 - Correct both drafts' sentence on the `Key` bucket's well-formedness (A1). The view does track it; the
   missing piece is the `Key`-bucket walk's spec.
+
+## Addendum (2026-12-05): T1 with each request's resource under a later
+
+The restatement approved by coordinator-E (#85 7432141209) changes one thing: the handler is lent
+`iprop(▷ (srvBemuReader sp ∗ mvccReaders γ 1))` instead of the same resource without the later
+(`etcdhttp.versionHandler.specRaftLater`, `PeerLend.lean:251`, on `i85-nph/2026-12-05`). It is lent through
+`handlerFnFor`, as `Rs -∗ WP f w r {{ Rs ∗ handlerDone … }}` with `Rs` the later-guarded resource. The reason
+is that the gRPC run pool's `threadPool.borrowL` gives `▷ R`, and `http.handlerFor` has no later credit to
+strip it. **Verdict: survives.** The later changes nothing the review relied on.
+
+- **Is `Cleanup` still excluded at the backend read?** Yes. `mvccReaders` is timeless (mvcc's
+  `persistent.law`, `Api.lean:1093`), so `▷ mvccReaders γ 1 ⊢ ◇ mvccReaders γ 1`, and a WP removes the `◇`
+  without taking a step. So the handler holds the token itself, not only a promise of it, before it executes
+  anything.
+  - With the token in hand, `Cleanup.spec`'s `mvccReaders γ mvccReaderN` gives one token too many. The
+    `Cleanup` that A3 needs to rule out has therefore not started, and it cannot start while the handler
+    keeps the token until it returns.
+  - The one other outcome of the `◇` is the step-0 world (`▷ False`), which adequacy never reaches.
+- **The `bemu` reader slot (`ownRWMutex`, not timeless)** needs a real step before use. The returned
+  closure's application is a head step (beta), and `f`'s first statements are `ClusterVersion()`; the
+  `s.bemu.RLock()` inside `StorageVersion` is many steps later. So a proof of the triple would strip the
+  later at the call. The lock's invariant then arrives agreed (`▷` of the agreement, stripped by the step).
+  - The post gives back only `▷ X`, which `X` implies, so it asks less of the handler than before.
+  - The caller returns it to the pool with `giveBackL_later`, since the pool holds its copies under a
+    later anyway.
+- **Can an adversarial proof use a later-guarded resource without the handler stepping?**
+  - The caller lends `▷ X` and gets `▷ X` back, so it can neither use `X` now nor keep it during the
+    call: it hands the resource over.
+  - Making `▷ X` without owning `X` needs `▷ False`, for example from a contradiction inside an opened
+    invariant. Then the caller's own context is inconsistent one step on, and the handler's `False` after
+    its first step adds nothing the caller could not already prove. Adequacy excludes that state in a real
+    run.
+  - So the later admits no request whose real execution lacks the token or the slot when the backend is
+    read.
+- **Anything else?** No other part of the statement moved: no new pure fact, and nothing is minted. The
+  restated triple follows from the unrestated one at handlers whose WP begins with a step, which holds of
+  `f`. That implication is not proved in Lean, and no one proved it as an addendum to this review either.
+  The axiom is no stronger about Go than T1 was, so A1-A6 carry over unchanged.
