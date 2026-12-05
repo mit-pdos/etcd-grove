@@ -615,3 +615,36 @@ continuation under `|={⊤}=>`, as the admin entries'.
 
 So the `Txn` entry's server side now rests only on the member's contract in C2's form (`kvWriteC2.law`: C2 alone,
 since `Txn.spec`'s published bound landed, #84 7440891152).
+
+## AO2 group 3: `Range` (2026-12-05)
+
+`dist/AuthOnRange.lean`: the entry `etcdRangeSpecVOn Γ mid`, both directions. `etcdSvc` is unchanged; no `Spec/`,
+axiom or `sorry` change.
+
+**The entry.** It is the member's `client.etcdRangeSpecOnW` at the view's names, with a lower bound `L₀` of the
+requested log for the read's floor.
+* The update is the member's: `⌜Q = True⌝` or, for a linearizable read, `kvReadAu Γ.kv Q`.
+* The reply's state facts are the auth-off view's `rangeStOkV`; `rangeReplyOk_stV` proves them (`rangeAns_st`'s
+  argument at one member's reply).
+* The reply's check is `rangeAuthedV`:
+  * the class at `Γ.au mid` (`apply.rangeClassFrom`);
+  * the info's user bound by `infoBindV`;
+  * the published bound `auth.authPubLbM (.on (Γ.au mid)) m`;
+  * for a linearizable read, `authFloorV Γ mid L₀ m` (`Txn`'s) and `readPermV Γ L₀ info o`.
+* **`readPermV`** is the check's permission at a committed requested prefix `L ⊒ L₀`
+  (`auth.permitted (kvAuth Γ.kv L) (authInfoM info) o.key e .read`, with `monoListLbOwn Γ.kv.rlog L`). It is what
+  `KV_GetOn_dist`'s `readCheckedD` asks beyond `txnReadCheckedD`: `readAuthedD` and `srvReqLogLb γR L`.
+  * It is derived on the server side (`readPermV_of_floor`): the verdict's recorded state is at an index
+    `i ≥ m ≥` the floor's, so the floor's `□` conjunct, applied at `⊤`, makes it `kvAuth` of a committed `L' ⊒ L₀`.
+  * The member continuation is already under `|={⊤}=>`, so the client side opens no member invariant (the floor's
+    wand opens the member's tie).
+
+**`_M` (server), `etcdRangeSpecVOn_M`: proved.** It gives the member's real spec, `client.etcdRangeSpecOnW`, with its
+continuation under `|={⊤}=>`, over `memberWV`, the member's read facts (`isServerReadM`), its read names tied to the
+view (`hkr`, `hhr`, `hrr`), `hrb`, and R3's law. `etcdRangeSpecVOn_M'` has R3 discharged
+(`authFloorV_M_law_holds`): **no named law is left on `Range`'s server side** (no write, so neither C2 nor R1).
+
+**`_D` (client), `etcdRangeSpecVOn_D`: proved.** For a linearizable read `o` (`KV_GetOn_dist`'s `serializable =
+false`), `tokAttV`, `srvReqLogLb γR L₀` and the update premise give the entry's precondition at any member `mid`.
+`getOnAu_readAu` turns the axiom's premise, `□ (⌜Q = True⌝ ∨ AU …)` as stated, into that form. The reply gives
+`rangePostD`: `∀ servedBy`, the axiom's state facts and `readCheckedD` (`userOk_of_bindV`, `authFloorD_of_V`).
