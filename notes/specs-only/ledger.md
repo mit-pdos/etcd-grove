@@ -16576,10 +16576,50 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Axioms reaching the changed definitions** (through `dispatchAnswer`, `applierTriples`; a name-propagation scan of
   def bodies over `etc/tcb-baseline.txt`, approximate): in their pres (more pre, a weaker claim; sound):
   `EtcdServer.rangeStream.wp_proof`, `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.monitorClusterVersions.wp_proof`,
-  `EtcdServer.monitorStorageVersion.wp_proof` (`isServerReqM`), `etcd_noRefusal` (`isServerReq`); in a statement's
-  claim: `bootstrap.wp_proofRestart` (the interim restart axiom: its post's built server carries `applierTriples`,
-  whose put/delete/range triples now return more; true of the code: the backend's proofs give it) and
-  `grpcCliPI_preface` (`grpcCliPI` of a service whose dist law names `applierTriples`). The axioms naming spec posts
+  `EtcdServer.monitorStorageVersion.wp_proof` (`isServerReqM`), `etcd_noRefusal` (`isServerReq`). (Corrected by the
+  next entry: this bullet also listed `bootstrap.wp_proofRestart` and `grpcCliPI_preface` as reaching them in a claim;
+  both were the scan's over-matches, and two further axioms reach them.) The axioms naming spec posts
   changed here: none. `proto.Size.wp_proof` names `respHdrOwn`/`rangeResponseIs`, unchanged.
 - **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 7431743772 (D5'/D6' server-only witness
   definitions), 2026-12-05.
+
+## 2026-12-05 — Correction: which axioms the R-W changes reach (D7, D8/D9, D1, D5' entries above) (#81 route R-W, helper s8r6 of grpc lead 9; facts only, no statement change)
+
+- **Spec.** None changed by this entry: it corrects the "axioms reaching" statements of the D7, D8/D9, D1 and D5' entries
+  above (D7's said none; D8/D9's and D1's named two; D5''s named seven, two of them wrongly).
+- **Evidence.** A namespace-aware scan (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `s8r6/reach-final.txt`) of every definition and spec whose text the branch changes or adds (`s8r6/changed.txt`, 44),
+  through `def`/`abbrev` bodies, to the axioms of `etc/tcb-baseline.txt`. The earlier scan (`s8r5/py/reach3.py`) matched
+  names by their last component in its final step, so `bootstrap.specRestart` (the restart axiom's statement) matched
+  `BuildServer.specRestart`, which does reach `applierTriples`; read directly, `bootstrap.specRestart` is
+  `bootstrapRestartContract` (`InvRestart.lean:1040`), the WAL/backend image contract, and names no applier, uber-applier,
+  dispatch result or server invariant (its forward closure holds none). `grpcCliPI_preface` names no etcd definition
+  (lead 9's narrowing, 7433142712).
+- **Result.** Reached: `EtcdServer.rangeStream.wp_proof`, `EtcdServer.leaseTimeToLive.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof` (through `isServerReadM`/`memberUpOnL` → `srvKVInvsM` → `srvUberOn`; also, for
+  `mvcc.kvPtrIs`, `isApplyLessor` → `revokeClause` → `mvccDeleter` → ... → `changesAre`),
+  `EtcdServer.monitorClusterVersions.wp_proof`, `EtcdServer.monitorStorageVersion.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof` (through `isServerReqM` → `waitInvM` → `resultΨM` → `applyResultIs` →
+  `dispatchResult` → `dispatchAnswer`), `etcd_noRefusal` (the same through `isServerReq`); and `proto.Unmarshal.wp_proof`
+  by T1-nil (its own entry). Every one in its precondition; **not** reached: `bootstrap.wp_proofRestart`,
+  `grpcCliPI_preface`. The admin `stepSpecX`/`fuelSpecX`, `adminTriples`, `compactResultIs`, `compactOutIs` and the
+  changed `txn.*` spec posts reach no axiom.
+- **Polarity inside those preconditions** (by reading the definitions): `srvUberOn` (`ServerOnDefs.lean:254`) is
+  `□ ∀ E γa ua, srvUberBase s ua E -∗ (uberKVC … ∗ (isAuthStepsX … -∗ uberAdmC …))`. `applierTriples` (in
+  `srvUberBase`, through `uberBaseAuth`/`uberIs`, and in `uberKVC`/`uberAdmC`'s pres, through `uberOwn`) and `auth.respOk`
+  (in `isAuthStepsX`) stand to the left of a wand or in a triple's pre inside it: in an axiom's precondition they are in
+  a positive place, so their strengthening (D7, D8/D9, D5') makes `rangeStream`, `leaseTimeToLive` and `Serve_dist` claim
+  more, formally. `dispatchAnswer` (in `uberKVC`'s post) is in a negative place there (they claim less); in the wait
+  registry's invariant (`resultΨ`, the other four) it is under `inv`, both ways. None of the seven axioms' Go code runs
+  an applier: `rangeStream` and `leaseTimeToLive` are read paths, `Serve` starts the gRPC server
+  (`examples/lib/etcdstart/common.go:217`), and the other four at most propose and wait for a result (the apply thread,
+  proved, runs the applier). `srvUberOn` is read only by
+  the proved apply thread (`srvKVInvsM_uberOn`).
+- **Why any F1 fix moves `srvUberOn`.** `srvUberOn` is proved (`uberKitM`) for every uber-applier with `srvUberBase`, by
+  `dispatch`'s proof from the applier triples `srvUberBase`/`uberOwn` hold. With the true Warn spec, `dispatch` must lend
+  each reply's `Size` triple, which needs the reply's `pbMsg` witnesses; `applierTriples` at its meaning on `lean` gives
+  none (the outcome definitions drop the hidden cells), and the applier's shape (`baseShape`, `uberShape`) cannot
+  rebuild them (the quota layer's `isQuota q` is in no shape fact). So `srvUberOn` at its `lean` meaning is not provable
+  with a true Warn, whichever definitions carry the witnesses: keeping `applierTriples` unchanged (route (b) of
+  7433170332) does not keep these three axioms' claims fixed either.
+- **Decision.** Pending: reported to grpc lead 9 (helper s8r6), for coordinator-E.
