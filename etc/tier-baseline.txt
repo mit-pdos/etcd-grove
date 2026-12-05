@@ -172,7 +172,6 @@ Proof.go_etcd_io.etcd.client.v3.WatchResponse__Err Proof.go_etcd_io.etcd.api.v3.
 Proof.go_etcd_io.etcd.server.v3.auth.TokenKeeperRun Proof.go_etcd_io.etcd.server.v3.auth.newTokenProviderSimple  # defs->proof
 Proof.go_etcd_io.etcd.server.v3.auth.authStore__UserGrantRole Proof.go_etcd_io.etcd.server.v3.auth.hasRootRole  # proof->proof
 Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__applyAll Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyAllSnap  # proof->proof
-Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRecvFacts Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.clusterImageOk_restModel  # defs->proof
 Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Read__sendReadIndex Proof.go_etcd_io.etcd.server.v3.etcdserver.read.isStopped  # proof->proof
 Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.NewStoreApi Proof.go_etcd_io.etcd.server.v3.storage.mvcc.NewStore  # proof->proof
 Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.WatchTxnApi Proof.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore__Write  # defs->proof
