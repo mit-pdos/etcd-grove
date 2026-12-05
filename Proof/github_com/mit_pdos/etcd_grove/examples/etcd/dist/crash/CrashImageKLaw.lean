@@ -42,7 +42,7 @@ def bkPhaseRow (L : GooseLocalGS GF) (R : Roots) (J i0 : Ino) (D : Data) (KB : D
     BkPhase → IProp GF
   | .closed => iprop(bkImgRow (hG := ⟨G, etcd_dist.atCtx L⟩) R J i0 D ∗ KB D D ∗ £ 1 ∗ £ 1)
   | .opened => bkOpenRow (hG := ⟨G, etcd_dist.atCtx L⟩) R J i0 D KB
-  | .renamed is j Ds => bkRenRow (hG := ⟨G, etcd_dist.atCtx L⟩) R J i0 is j D Ds KB
+  | .renamed is j Ds => bkRenRow (hG := ⟨G, etcd_dist.atCtx L⟩) R J i0 is j Ds KB
 
 /-- **The next start's backend image from each phase** (B4-R R5; the law `hNS`'s crash arm consumes; proved by
 `bkRowNext_law_holds`): at a crash of `L` (crash premise `hQ`, bbolt's), the slot's backend row in any phase, with the slot's
@@ -162,7 +162,7 @@ theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
     iintro Hrow - Hrest Hnm
     iunfold bkRenRow at Hrow
     icases Hrow with ⟨%hfs, Hr2⟩
-    imod bkRenRow_crash L L' V' Q R J i0 is j D Ds _ Dx hDx $$ [Hr2] Hrest
+    imod bkRenRow_crash L L' V' Q R J i0 is j Ds _ Dx hDx $$ [Hr2] Hrest
       with ⟨%i', %D', %Dl, %Dn, %hp, Hf', HK, Hrest, #Hsh, %dq, %h, Hn⟩
     · iunfold bkRenRow
       isplitr

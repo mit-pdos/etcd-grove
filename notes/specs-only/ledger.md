@@ -17527,3 +17527,51 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the snapshot directory's crash law (`fileOldF`'s pending arm at `fileAtCrashFS`, `step_index`'s pending case: new
   `fileAtCrashFS_mono`). Nothing else broke (`snapDir_takeQ` takes only the saved arm; `ReleaseSnapDBs`, an axiom,
   only removes). Part of the approved trusted diff, through `SaveDBFrom`'s unfolding; reviewed separately.
+
+## 2026-12-05 — the `.recover` rows' last two phases: `.renamed j` in the `if` form, `.open1 j` at the snapshot backend (B4-R R4 point 3, step 3; (3a) decided, etcd-grove-03 #50 7439004809; landing condition, 7436436528)
+
+- **Spec (defs).** `etcdserver/InvCrashImage.lean`: `SrvRowsB` (new fields), `bkRenRow`, `srvBkRowT`, `srvBkRowP`,
+  `srvRowsT` (new parameter), new `bkRenNameHQ`, `srvBkRow_renamed`, `srvBkRow_open1`; `dist/crash/CrashImageK.lean`:
+  `srvKeepRF`, `srvKeepRF_lends` (pass the payload), `bkRenRow_crash` (post); `dist/crash/CrashImageKLaw.lean`:
+  `bkPhaseRow`'s renamed arm (so `bkRowNext.law`'s renamed case). SpecPlan: none. Trusted text: none.
+- **Defect.** `srvBkRowT`/`srvBkRowP` were `False`/`True` at `.renamed j`/`.open1 j` (landing condition); `bkRenRow`
+  wanted one payload `KB D Ds` at the old file's data, which the take (`cmtKc_take`: `KB Dl Dn` at unknown `Dl Dn`,
+  check (a)) stepped by `kbStepI` with `Ds`'s certificate gives only as `KB (if Ds = Dn then Dl else Dn) Ds`.
+- **Change.**
+  - `SrvRowsB`: new fields `is : Fs.Ino`, `Ds : backend.Data`, `γt1 : GName` (the snapshot backend's file, data and
+    open token name). No `γb` field (see Open below).
+  - `bkRenRow`, before: `bkRenRow R J i0 is j D Ds KB := ⌜∃ c, theFs GF = some c⌝ ∗ onFs (fileHoldsMDurC i0 D) ∗
+    onFs (fileHoldsMDurC is Ds) ∗ onFs (bkRenNameF R J i0 is) ∗ KB D Ds`; after: `bkRenRow R J i0 is j Ds KB :=
+    ⌜∃ c, theFs GF = some c⌝ ∗ ∃ Dl Dn, onFs (fileHoldsMDurC i0 Dn) ∗ onFs (fileHoldsMDurC is Ds) ∗ onFs (bkRenNameF
+    R J i0 is) ∗ KB (if Ds = Dn then Dl else Dn) Ds` (the parameter `D` gone, `Dl Dn` bound).
+  - `bkPhaseRow`'s renamed arm: `bkRenRow … R J i0 is j D Ds KB` → `bkRenRow … R J i0 is j Ds KB` (`bkRowNext.law`'s text
+    otherwise unchanged; its proof unchanged but for the call).
+  - `bkRenRow_crash`'s post, before: `∃ i' D' Dl Dn, ⌜db = i' ∧ (i' = i0 ∧ D' = D ∨ i' = is ∧ D' = Ds) ∧ (D' = Dl ∨ D' =
+    Dn)⌝ ∗ fileHoldsMDurC i' D' ∗ KB Dl Dn ∗ …`; after: `∃ i' D' Ka Kb, ⌜db = i' ∧ (i' = i0 ∨ i' = is ∧ D' = Ds) ∧ (D' = Ka
+    ∨ D' = Kb)⌝ ∗ fileHoldsMDurC i' D' ∗ KB Ka Kb ∗ …` (rest unchanged).
+  - new `bkRenNameHQ J i0 is r := ∃ h, osNames J (.only [db]) (own r) h ∗ nameCrash h J db (durOldNew i0 is)`.
+  - `srvBkRowT B KT` → `srvBkRowT B KT KB` (the open backend's payload, which `.renamed` holds); new arms:
+    `.renamed _ => ⌜∃ c, theFs GF = some c⌝ ∗ (∃ Dl Dn, onFs (fileHoldsMDurC B.i0 Dn) ∗ onFs (fileHoldsMDurC B.is B.Ds) ∗
+    onFs (bkRenNameHQ B.J B.i0 B.is srvRowShare) ∗ KB (if B.Ds = Dn then Dl else Dn) B.Ds) ∗ £ 2`;
+    `.open1 _ => ⌜∃ c, theFs GF = some c⌝ ∗ onFs (bkNameHQ B.J B.is srvRowShare) ∗ £ 1 ∗ £ 1 ∗ token B.γt1`
+    (before: both `False`).
+  - `srvBkRowP`: `.renamed _ => onFs (osSharedInv B.a.R)`; `.open1 _ => onFs (osSharedInv B.a.R) ∗ ∃ IC gic P W Pk,
+    bkRecAt B.is B.Ds KB IC gic B.γt1 P W Pk` (before: both `True`).
+  - `srvRowsT id B KT o` → `srvRowsT id B KT KB o := srvWalRowT id B o.w ∗ srvBkRowT B KT KB o.b`; `srvRowsT_timeless`
+    takes `[∀ Dl Dn, Timeless (KB Dl Dn)]` (the slot's `srvKBWF`'s timelessness is an open obligation: no instance yet,
+    `bkImgAny` is over sealed predicates; the crash-mode `BMode.crash` needs the same `hKBt`).
+  - New laws `srvBkRow_renamed : srvBkRowT B KT KB (.renamed j) ∗ srvBkRowP B KP KB (.renamed j) ⊢ bkRenRow B.a.R B.J
+    B.i0 B.is j B.Ds KB ∗ £ 2` and `srvBkRow_open1 : … (.open1 j) ⊢ bkOpenRow B.a.R B.J B.is B.Ds KB`.
+- **Open.** (1) The `γb` field cannot be an outer binder: `SrvRowsB` is fixed when the lent rows are made (the
+  restart's start, from the crash image), before `backend.New` allocates the old backend's names. Proposed instead: no
+  row field; the step `stopped → renamed j` (the lent `renStep` instance, step 4) uses code's own `cmtInvKc γo …`
+  (`openOutM … bm`, at `bm = .crash B.i0 (srvKBWF … B.Dn) IC gic B.γt …`), `Close`'s `recClosed γo` (`rsbRecPreM`'s
+  wand), and the row's `token B.γt` with `cmtKc_take`. (2) The certificate's `metaIdxOf B.Dn ≤ metaIdxOf Ds` at the step:
+  `metaIdxOf Ds = j` follows from the snapshot's image (`metaIdxOf_encMeta`, `imageRestAt`'s first row); `metaIdxOf
+  B.Dn = c` is not in the rows: it must come from the caller's `View` (`RecoverSnapshotBackend.spec`'s `isMetaBackend`
+  view reading `c`) being the old backend's at `B.Dn`, to check in step 4. (3) The success path still loses the
+  snapshot file's settled form at `os.Rename` (`fileAtQ`): step 4.
+- **Decision.** (3a) etcd-grove-03 #50 7439004809; the rows' contents per the brief of 2026-12-05 (session 94365971).
+  `CrashImageKRFHolds.lean` (worker-b57933be's) breaks at its `.renamed j`/`.open1 j` cases (it refuted them as
+  `False`) and at `srvBkRowT`'s/`srvRowsT`'s new parameter: theirs to redo via `srvBkRow_renamed`/`bkRenRow_crash` and
+  `srvBkRow_open1`/`bkOpenRow_crash`.
