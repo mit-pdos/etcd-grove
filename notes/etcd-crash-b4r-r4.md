@@ -234,6 +234,28 @@ before B4-R goes to the land queue.**
    (gap 2, check (b)) the snapshot directory keeps `fileHoldsMDur` (not the settled `C` form) and `snapDir_take` drops
    even that. Check (a): `Dl Dn` are binders (pinned only by `srvKBWF … B.Dn`'s floor). Merged `b4r-item5` (`19a6539085`,
    clean). Nothing of the take applied.
+   **Gap 2, option (i) checked (read-only, 2026-12-05, for coordinator-E after #50 7438514244).** The entailment
+   `fileHoldsMDur i D ⊢ fileHoldsMDurC i D` is **false**. `C` adds three facts: `m.cut = none`, `m.xs = some l` with
+   every size in `l` equal to the length, and `0 < length`. These are ghost bookkeeping in `OsMeta`
+   (`GooseLang/Ext/Fs/Ghost.lean`), and `fileHoldsMDur` allows `xs = none` (a `pwrite` past the size) or `cut = some c`
+   (after `wp_osFsyncB`). No ghost update resets them; only an operation does.
+   No extension-semantics change is needed: the current `Impl`/`Specs` already decide them for an fsync'd file.
+   `wp_osFsync` (the sync with the bytes, `Specs.lean:843`) gives `m.synced` (`lo = hi = size`, `xs := some [size]`)
+   and leaves `cut` alone; `cut` becomes `some c` only through `wp_osFsyncB`. `SaveDBFrom` creates the temporary
+   file (so `cut = none`), writes it and syncs it with its bytes, and the `os.Link` and the directory sync touch
+   names, not the file's meta. So the file it saves is in the settled form, but no law gets that out of `fileHoldsMDur`.
+   **Proposal instead of a law:** carry the `C` form where the file is kept.
+   - `snapFileAt`'s saved arm over `fileAtCrashF` with `fileHoldsMDurC` in place of `fileHoldsMDur`. That is a variant
+     or parameter of `fileAtCrashF` in `storage/backend/FileDur.lean`; `fileAtPend` can stay `MDur` or also become `C`.
+   - Since `snap.Snapshotter.SaveDBFrom.wp_proof` is an axiom whose ghost steps build `snapDirBody`, this strengthens
+     what that axiom asserts. It needs an axiom review, but it is justified by the `Impl` facts above.
+   - Re-prove `snapDir_crash_law_holds` (a crash gives `C`, `fileHoldsMDur_crashC`), `ReleaseSnapDBs`'s side and
+     `snapDir_take(Q)`.
+   - A durable take: `snapDir_take` returning a sealed `snapHeldDur p D R'` (`fileAtCrashF … durNamed` with `C`, plus
+     `R'`, with `snapHeldDur ⊢ snapHeld`). It goes in `storage/SnapHeld.lean` beside `snapHeld`.
+   - `0 < length` should follow from `boltImage` (the meta pages); not checked.
+   (Option (ii), `Open.specC` taking `fileHoldsMDur`, would change bbolt's crash-mode `Open`, which needs `cut = none`
+   for its crash invariant.)
 4. Then step 4's crash instances: `renStep`'s lent instance (accessor opens `srvFilesLent`, adds the row's share,
    steps `stopped → renamed j`, mints with `nameCrash2_rename`), `recoverSnapshot`/`bootstrapBackend` passing `bm`/`Qr`/the
    fractions (`bootOkRK`'s tag), the certificate law as an explicit hypothesis (#50 7436498119).
