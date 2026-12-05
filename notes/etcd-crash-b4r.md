@@ -5,6 +5,19 @@ Agent B4R-1 of etcd-grove-03. Branch `etcd-crash-b4r/2026-12-04` (off `etcd-cras
 `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`. Read with `etcd-crash-b4.md` (§3.4, F2)
 and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
+## START HERE (agent B4R-7, 2026-12-05; B4R-6's below)
+
+- **Name clash fixed** (d8f72f6e31): the os abbrevs renamed `osCrOwn`, `osCrSplit`, `osCrOutO` (`Spec/os/OpenFileS.lean`,
+  `Proof/os/OpenFileS.lean`, bbolt `Open.lean`); no other definition in the tree shares a name with `crEnt`, `crIno`,
+  `crOut`, `crMeta`.
+- **B4R-6's task 3 (f138dc2533) green**: two `Hbf,,` slots left by `bPath`'s move removed (adb129831b). **Full build at
+  adb129831b green** (fk-lean1, 68811 jobs); `tcb-report --check` 331/0/74, `tier-check --check` 204.
+- **Reading of §R3''s "persistent witness"**: crash mode gives `newPostKM`'s `tagIno γ (some i0)` (`boltIno γ i0`,
+  persistent) where `bPath` was; the claim `osNames j {b} 1 h` stays in the caller's invariant (back from `newFileM`'s
+  update with `bkRecAt`). `newOutM`/`openOutM` also return `nameDirF path j b` (the directory's path share and call
+  permission share), which is not persistent: more than a witness, not less; consistent with §R3'.
+- **Left (N1):** R5 (`bkOpenRow` over `bkRecAt`), R4 after #50.
+
 ## START HERE (agent B4R-6, 2026-12-05; B4R-5's below)
 
 - **Task 1 green** (2241aa3404, fk-lean1 targeted: bbolt `Link`, `backend.newBackend`, `NewAlloc`, `NewPlain`,
