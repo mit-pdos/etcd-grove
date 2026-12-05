@@ -119,6 +119,17 @@ abbrev DB.Begin.specV : Prop :=
 
 ## B7: the crash-aware first `Open`
 
+**Status (2026-12-05): restated, not proved** (`i88-b7/2026-12-05`). As for B8/B9 (#88 7410821635, one spec per
+function), not the variants `Open.specCI`/`Open.specCN` below but `Open.specC` itself, generalized in place: the claim
+on `b` split (`q` to `Open`, `r` in the update), the update's file `openFileC h b D` (a case split on `h.cur !! b`:
+`fileHoldsMDurCI i D`, or `⌜D = ∅⌝` for an absent name), its commit giving `crOut j b h r oc` and the record,
+`Q γ i`; `boltCrashRec_crash` generalized in place to `fileHoldsMDurCI`; no record-dropping law (affine; the caller
+reads the absence off its claim). The text is in the ledger entry "2026-12-04: no crash-aware spec of a first `Open`".
+**Prerequisite found:** the absent case needs the record from the create step on (a crash right after the create may
+leave `b` naming the new empty file durably), so `os.OpenFile.specCreateS` must hand over the new file's `OsMeta`
+(`crMeta`) at its update's commit, not only in its post: an in-place generalization of that proved spec, pending a
+decision.
+
 **Vocabulary** (`ApiCrash.lean`):
 ```lean
 /-- **The file of inode `i` is a partly initialized database, durable** (what a crash in `init` leaves, by
