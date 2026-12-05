@@ -49,6 +49,10 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # commit, for `AlarmStore.restore`, proved over the backend's specs
   "alarmBackend.CreateAlarmBucket", "alarmBackend.GetAllAlarms", "alarmBackend.unsafeGetAllAlarms",
   "alarmBackend.ForceCommit",
+  # (alarm-noax, 2026-12-05) the alarm backend's put and delete, for `AlarmStore.Activate`/`Deactivate`,
+  # proved over the backend's specs and `proto.Marshal`'s of an `AlarmMember`
+  "alarmBackend.MustPutAlarm", "alarmBackend.mustUnsafePutAlarm", "alarmBackend.MustDeleteAlarm",
+  "alarmBackend.mustUnsafeDeleteAlarm",
   # (bootstrap restart S4-A, 2026-12-02, #34) `bootstrapBackend`'s schema check `Validate` (schema.go)
   # with its body and its callees' in this package: the storage version's detection
   # (`unsafeValidate`, `UnsafeDetectSchemaVersion`, version.go's `UnsafeReadStorageVersion`), the local

@@ -8,8 +8,11 @@ hand.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__Activate
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__Deactivate
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__Get
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__Recover
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__addToMap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__restore
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest__GetPhysical
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest__GetRevision
@@ -687,6 +690,10 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.Validate
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__CreateAlarmBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__ForceCommit
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__GetAllAlarms
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__MustDeleteAlarm
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__MustPutAlarm
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__mustUnsafeDeleteAlarm
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__mustUnsafePutAlarm
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__unsafeGetAllAlarms
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authBackend__BatchTx
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authBackend__CreateAuthBuckets
@@ -890,6 +897,7 @@ public import Net.Proof.models_lab.jsoncodec.Linked
 public import Proof.bytes.BufferLinked
 public import Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PbMessageCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmMemberCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecEnvSupply
@@ -938,6 +946,10 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+theorem proto.wp_MarshalPb :
+    proto.MarshalPb.spec (GF := GF) (hG := hG) :=
+  proto.MarshalPb.wp_proof
 
 theorem v3alarm.AlarmStore.wp_Get :
     v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG) :=
@@ -1410,10 +1422,6 @@ theorem types.wp_NewURLs :
 theorem fmt.wp_ErrorfPlain :
     fmt.ErrorfPlain.spec (GF := GF) (hG := hG) :=
   fmt.ErrorfPlain.wp_proof
-
-theorem proto.wp_MarshalPb :
-    proto.MarshalPb.spec (GF := GF) (hG := hG) :=
-  proto.MarshalPb.wp_proof
 
 theorem pbutil.wp_MustMarshalMessage :
     pbutil.MustMarshalMessage.spec (GF := GF) (hG := hG) :=
@@ -2433,6 +2441,34 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+theorem v3alarm.AlarmStore.wp_addToMap :
+    v3alarm.AlarmStore.addToMap.spec (GF := GF) (hG := hG) :=
+  v3alarm.AlarmStore.addToMap.wp_proof
+
+theorem schema.alarmBackend.wp_mustUnsafePutAlarm :
+    schema.alarmBackend.mustUnsafePutAlarm.spec (GF := GF) (hG := hG) :=
+  schema.alarmBackend.mustUnsafePutAlarm.wp_proof proto.wp_MarshalPb pbAlarmMemC_codecOk_linked
+
+theorem schema.alarmBackend.wp_MustPutAlarm :
+    schema.alarmBackend.MustPutAlarm.spec (GF := GF) (hG := hG) :=
+  schema.alarmBackend.MustPutAlarm.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply schema.alarmBackend.wp_mustUnsafePutAlarm backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+
+theorem v3alarm.AlarmStore.wp_Activate :
+    v3alarm.AlarmStore.Activate.spec (GF := GF) (hG := hG) :=
+  v3alarm.AlarmStore.Activate.wp_proof v3alarm.AlarmStore.wp_addToMap schema.alarmBackend.wp_MustPutAlarm
+
+theorem schema.alarmBackend.wp_mustUnsafeDeleteAlarm :
+    schema.alarmBackend.mustUnsafeDeleteAlarm.spec (GF := GF) (hG := hG) :=
+  schema.alarmBackend.mustUnsafeDeleteAlarm.wp_proof proto.wp_MarshalPb pbAlarmMemC_codecOk_linked
+
+theorem schema.alarmBackend.wp_MustDeleteAlarm :
+    schema.alarmBackend.MustDeleteAlarm.spec (GF := GF) (hG := hG) :=
+  schema.alarmBackend.MustDeleteAlarm.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply schema.alarmBackend.wp_mustUnsafeDeleteAlarm backend.batchTxBuffered.wp_UnsafeDelete backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+
+theorem v3alarm.AlarmStore.wp_Deactivate :
+    v3alarm.AlarmStore.Deactivate.spec (GF := GF) (hG := hG) :=
+  v3alarm.AlarmStore.Deactivate.wp_proof schema.alarmBackend.wp_MustDeleteAlarm
 
 theorem schema.alarmBackend.wp_CreateAlarmBucket :
     schema.alarmBackend.CreateAlarmBucket.spec (GF := GF) (hG := hG) :=
@@ -3748,7 +3784,7 @@ theorem EtcdServer.wp_requireAuthInfo :
 
 theorem v3alarm.wp_NewAlarmStore :
     v3alarm.NewAlarmStore.spec (GF := GF) (hG := hG) :=
-  v3alarm.NewAlarmStore.wp_proof
+  v3alarm.NewAlarmStore.wp_proof v3alarm.AlarmStore.wp_restore v3alarm.AlarmStore.wp_Get v3alarm.AlarmStore.wp_Activate v3alarm.AlarmStore.wp_Deactivate
 
 theorem EtcdServer.wp_restoreAlarms :
     EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG) :=
