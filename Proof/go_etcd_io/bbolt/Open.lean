@@ -2223,6 +2223,9 @@ private theorem openFileDbC_shared
     imod (fupd_close_maskE (boltAuMaskC N) _) $$ Hab with Hau
     imodintro
     iframe Hlb
+    -- `Hau`'s telescope was reduced with `Hacc`'s: reduce the goal's the same way
+    try isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hau
+    try isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down]
     iexact Hau
   imod Hlb with ⟨#Hlb, Hau⟩
   -- `os.OpenFile`'s update: the claim lent by `A` for the one step, `A` back (aborted) at the outcome
