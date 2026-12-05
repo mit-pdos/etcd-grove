@@ -15908,3 +15908,37 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `Encode_resp`'s proofs are unchanged in statement. The stream test's encoder no longer turns escaping off.
 - **Decision.** coordinator-E, #85 7428732763 (OK: a trusted-model change that makes the model claim less),
   2026-12-05.
+
+## 2026-12-05 — `membership.ownMember` carries its nested structs' addresses non-null (#85, the members handler; worker-b57933be)
+
+- **Spec** (`membership.ownMember`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/Defs.lean`; through
+  `membersAt`, the post of `RaftCluster.Members.spec`).
+- **Defect.** `ownMember m` gave the member's fields as separate points-tos (`memberIs`, split by `iStructNamed`), but
+  not that the addresses of its two nested structs (`RaftAttributes`, `Attributes`) are non-null. `structFieldRef` has
+  no non-null law, so a client could not join the fields back into one `Member` points-to
+  (`typedPointsto_combine` needs the address non-null). The members handler's `json.Encode` of `Members()`' result
+  marshals each `*Member` whole (`Member.JSONModelMarshalPtr`), so it needs exactly that.
+- **Evidence.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/peerMembersHandler__ServeHTTP.lean`'s Encode
+  step; Go: `Members()` returns clones (`Member.Clone`), each a fresh allocation whose nested structs are at offsets
+  of a non-null address.
+- **Change (before → after).** `ownMember m := ∃ id, memberIs m id` → `∃ id, memberIs m id ∗
+  ⌜mRaftAttrAddr m ≠ null ∧ mAttrAddr m ≠ null⌝`. A stronger post for `Members` (proved: `Clone`'s post gives the
+  facts, carried in its loop invariant); `membersL_own` takes them for each member. The other users
+  (`numConnectedSince`, `v3rpc.membersToProtoMembers`, `ValidateMaxLearnerConfig`) only destructure and rebuild it,
+  re-proved with unchanged statements.
+- **Decision.** Proposed, worker-b57933be, 2026-12-05 (a spec strengthening with its proof, no trust change);
+  posted on #85 for the lead's review with the branch.
+
+## 2026-12-05 — addendum: `etcdhttp.peerMembersProtoOk`'s `405`/`400` narrowed to their requests (#85; worker-b57933be)
+
+- **Spec** (`etcdhttp.peerMembersProtoOk`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp/PeerMuxDefs.lean`;
+  a premise of `peerMembersHandler.ServeHTTP.spec` and of the draft `newPeerHandler.spec`). Addendum to D2's entry.
+- **Defect.** Its `protoAdmits P [405, 400] …` conjunct admitted `405` and `400` at every request and body, which
+  `raftProto` cannot meet: its `/members` clause asks every answer to `GET /members` to be `membersBodyOk`, which a
+  `[null]` body is not. So the premise was not dischargeable at the protocol it is for.
+- **Evidence.** `notes/newpeerhandler-assembly.md` §1, "Defects" (branch `i85-npa/2026-12-05`), #85 7429462919.
+- **Change (before → after).** `protoAdmits P [405, 400] keys ∧ (200 clause)` → `405` admitted at `R.meth ≠ GET`,
+  `400` at `R.path ≠ membersPath`, each at any body; the header clause (`rhdr` of the three keys) and the `200` clause
+  unchanged. Exactly what the handler writes them at (`allowMethod`'s `R.meth ≠ m`; the path check). The handler's
+  proof is re-proved with its statement unchanged; at `raftProto` the premise is `raftProto_resp_of'` three times.
+- **Decision.** The #85 lead's fix, 7429462919 (asked of this branch's owner), 2026-12-05.

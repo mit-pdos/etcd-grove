@@ -286,7 +286,7 @@ theorem membership.scanL_encB_app (pn : Bool) (mm : apply.MemberM) (rest : List 
 /-- The array's bytes after its first element: each later element after a `,`. -/
 def sepT (es : List (List w8)) : List w8 := (es.map (fun x => 44#8 :: x)).flatten
 
-theorem intersperse_flatten_cons (e : List w8) (es : List (List w8)) :
+theorem intersperse_flatten_sepT (e : List w8) (es : List (List w8)) :
     (List.intersperse [W8 44] (e :: es)).flatten = e ++ sepT es := by
   induction es generalizing e with
   | nil => simp [sepT]
@@ -380,7 +380,7 @@ theorem encoding.json.arrElems_arrBytes (bss : List (List w8)) (t : List w8)
       | cons c r => exact ⟨c, r, rfl⟩
     simp only [List.head?_cons, Option.some.injEq] at he1
     subst he1
-    rw [intersperse_flatten_cons]
+    rw [intersperse_flatten_sepT]
     have hk : encoding.json.skipFrom
         (91#8 :: ((123#8 :: r) ++ sepT es ++ ([W8 93] ++ t))) (0 + 1) = 1 := by
       unfold encoding.json.skipFrom
