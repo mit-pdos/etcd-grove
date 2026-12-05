@@ -35,8 +35,8 @@ what we rely on. Write it as a spec, not as a test:
   API accepts (operation kinds and each parameter), not a weighted mix.
 - **Cover a wide range of executions; performance is not a goal.** An scw exists to cover LOTS of
   tricky executions, not to run fast. Make its ranges generous: large key spaces, transactions from
-  0 operations up to a large number (on the order of 1024, past the server's own limits so the
-  refusals are exercised too), nesting, many clients and operations. Don't shrink a range, cap a
+  0 operations up to the server's own limit (etcd's `MaxTxnOps`, 128 by default: going far past it
+  only makes nearly every transaction a refusal), nesting, many clients and operations. Don't shrink a range, cap a
   size or simplify a checker's model so that the workload or its checker (porcupine) runs faster or
   fits in memory: executions that take long to reach are still covered by the theorem, and covering
   them is a feature. A slow or memory-hungry run is a limit of the Go *tests*, not of the program:
