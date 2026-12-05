@@ -12,7 +12,9 @@ axiom (`bootstrap.specDist`), as `etcdstart.BootBridge` does from `bootstrap.spe
   as a further hypothesis (the caller has it where it builds the server: `NewServer.specG_dist`'s `#Hpeers`,
   `#Hnoproxy`);
 * `bootstrapContract_of_specDist`, `bootPremiseDist_of_specDist`: the contract from the axiom;
-* `bootstrap.specDist_of_spec`: `bootstrap.spec` implies the axiom's statement (the retirement is a swap).
+(Until the B4 widening, 2026-12-04, also `bootstrap.specDist_of_spec`: `bootstrap.spec` implied the axiom's
+statement. The axiom now asks a first start's leftovers `wal.bootResLeftD` where `bootstrap.spec` asks fresh areas
+`wal.bootRes`, so it is dropped; `bootstrapContract_of_specDist` applies `wal.bootRes_bootResLeftD`.)
 
 A defs module: it takes the axiom's statement as a hypothesis and imports no proof.
 -/
@@ -71,17 +73,6 @@ instance bootPremiseDist_persistent (N : Nat) (ps : List w64) (bootLog : List En
     Persistent (bootPremiseDist (GF := GF) N ps bootLog ctxs dir token name Uok id) := by
   unfold bootPremiseDist; infer_instance
 
-/-- **`bootstrap.spec` implies `bootstrap.specDist`**: the latter asks more (the shape, and the round tripper's
-contract, framed away) and gives the same post. -/
-theorem bootstrap.specDist_of_spec [MemStorReg GF]
-    (hb : _root_.Perennial.EtcdGrove.bootstrap.spec (GF := GF) (hG := hG)) :
-    _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG) := by
-  intro _ _ cfg U γ N _ _ _ _ hnf hidr hune hplain hfips hiok hvs hbl hmem
-  iintro %Φ Hpre HΦ
-  icases Hpre with ⟨-, Hrest⟩
-  iapply (hb cfg U γ N hnf hidr hune hplain hfips hiok hvs hbl hmem) $$ [Hrest] HΦ
-  iexact Hrest
-
 /-- **`bootstrapContract` at Go's values, from `bootstrap.specDist`**: for raft names `γ` meeting the spec's
 conditions, given the package's initialization and the round tripper's contract (both persistent). -/
 theorem bootstrapContract_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
@@ -106,17 +97,30 @@ theorem bootstrapContract_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundL
   iunfold bootstrapContract
   imodintro
   iintro %Φ !> Hpre HΦ
-  icases Hpre with ⟨%Hpure, Hrest⟩
+  icases Hpre with ⟨%Hpure, Hz, Hfg, Hv, Hro, Hms, Hwal, Htp⟩
   have hnf : cfg.UnsafeNoFsync' = false := by
     obtain ⟨⟨-, -, -, -, -, -, h⟩, -⟩ := Hpure; exact h
-  iapply (hb cfg U γ N h1 h64 hpeer hcl hnf hidr hune hplain hfips hiok hvs hbl hmem) $$ [Hrest] HΦ
+  iapply (hb cfg U γ N h1 h64 hpeer hcl hnf hidr hune hplain hfips hiok hvs hbl hmem) $$
+    [Hz Hfg Hv Hro Hms Hwal Htp] HΦ
   isplitr
   · iexact Hrt
-  · isplitr
-    · iexact Hpkg
-    · isplitr
-      · ipureintro; exact Hpure
-      · iexact Hrest
+  isplitr
+  · iexact Hpkg
+  isplitr
+  · ipureintro; exact Hpure
+  isplitl [Hz]
+  · iexact Hz
+  isplitl [Hfg]
+  · iexact Hfg
+  isplitl [Hv]
+  · iexact Hv
+  isplitl [Hro]
+  · iexact Hro
+  isplitl [Hms]
+  · iexact Hms
+  isplitl [Hwal]
+  · iapply wal.bootRes_bootResLeftD $$ Hwal
+  · iexact Htp
 
 /-- **`bootPremiseDist` from `bootstrap.specDist`**: for member `name` of the cluster with token `token`, at the
 peers `ps`, bootstrap log `bootLog`, contexts `ctxs`, directory `dir` and id `id`, when, for every URLs `U` the

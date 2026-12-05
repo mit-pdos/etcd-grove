@@ -75,6 +75,8 @@ segment, its records (`saveCrc`, the metadata, the empty snapshot) fdatasynced a
 (F-N1), so every crash after the rename decodes to the fresh WAL or (the rename lost) finds `nm`
 absent: the fresh WAL's `CrashOk`. The parent's fsync after it commits the rename (`osCommitLb`):
 `walNamed dir i`.
+In both arms after the commit, the incarnation is recorded clean (`walCleanI dir i`, `hNT`, ledger 2026-12-05): the
+fresh layout's tail is zeroed, so no torn record of `(dir, i)` can follow.
 
 *The incarnation* `i` (P6b, `notes/wal-p6b-design.md`): the client names the incarnation of `dir` its view
 has (`walDirIsI dir i o`); the facts of the success post are of it.
@@ -115,11 +117,12 @@ abbrev wal.Create.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
       osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗
       ((⌜err = interface.nil⌝ ∗ Q ∗ walOpenWFI P Mr w dir i ∗ WalFs.walNamed dir i ∗ WalFs.walLenLb w dir i 0 ∗
-          WalFs.walSyncedLb dir i 0 ∗ WalFs.walPurgeW w dir ∗ osCallPerm (callKey R r) (1 : Qp).half) ∨
+          WalFs.walSyncedLb dir i 0 ∗ WalFs.walPurgeW w dir ∗ osCallPerm (callKey R r) (1 : Qp).half ∗
+          WalFs.walCleanI dir i) ∨
         (⌜err ≠ interface.nil⌝ ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
           AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir i o ∗ ⌜Pv o⌝ }> @ walAuMask, ∅
         <{ WalFs.walDiskAtI dir i (walDurFresh md), COMM Q }>) ∨
-        (⌜err ≠ interface.nil⌝ ∗ Q ∗ osCallPerm (callKey R r) (1 : Qp).half)) }}
+        (⌜err ≠ interface.nil⌝ ∗ Q ∗ osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i)) }}
 
 end spec
 
