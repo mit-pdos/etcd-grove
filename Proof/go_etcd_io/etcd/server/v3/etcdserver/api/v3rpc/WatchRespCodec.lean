@@ -183,8 +183,9 @@ theorem pbWatchResponseU_codecAtW :
     have hcc : c' = c := huniq c' ((EtcdPb.pbWatchRespC_marshals c').2 hu8)
       ((EtcdPb.pbWatchRespC_ufValid c').2 hu') he.symm
     subst hcc
-    change EtcdPb.watchRespOwnC l c' ⊢ |={⊤}=> watchRespRecvU l m
+    change EtcdPb.watchRespDecC l c' ⊢ |={⊤}=> watchRespRecvU l m
     iintro H
+    imod (EtcdPb.watchRespDecC_own l c' ⊤) $$ H with H
     imodintro
     unfold watchRespRecvU
     rw [pbWatchRespO_ownC_eq]
