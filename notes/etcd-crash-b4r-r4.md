@@ -17,7 +17,9 @@ Branch `b4r-r4/2026-12-05`, off `b4r-lean/2026-12-05` (`7fe545aaa9`). This answe
   `inv (P ∨ crashed ∗ Q)` works without it. Code holds no other token that could stand in for it.
   - **`wal.Exist`'s form was cheap.** Its proof already holds the token at the start step. The changes:
     `walInv_stepNc` and `walInv_existStartNc` (ExistPin; the old `walInv_existStart` is now derived from the new
-    one), `wal.Exist.wp_core`'s `hA` takes and returns the token, and `wal.Exist.specNc`/`wp_proofNc` are new.
+    one), `wal.Exist.wp_core`'s `hA` takes and returns the token. Step 0 (`ff8cdee506`): no twin spec, `wal.Exist.spec`
+    itself is the crash-aware form (ledger 2026-12-05), plain callers pass `wal.Exist.au_nc` of their plain update
+    (BootFsLaws, RestartWalProbe, the WAL tester's Boot: one line each); `specNc`/`ExistNc.lean`/`wp_proofNc` gone.
   - **The other callees should go the same way** wherever the commit is a ghost step under `wp_notCrashed_acc`.
 
 ## Phase type: parametric, with `RowPh` proposed
@@ -67,7 +69,7 @@ def srvFilesLent {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt Ro
   - hypotheses: `↑Nk ⊆ walAuMask`, and the row lens `walRowAt RowsT a iw o` (the WAL at the outer-binder
     incarnation `iw`, `d.H ≠ []`);
   - post: `b = true` and everything back;
-  - it uses `wal.Exist.specNc`. It is not linked: `wal.Exist.wp_proofNc` is proved but not in `Link.lean` yet.
+  - it uses `wal.Exist.spec`, which the WAL Link proves (`wal.wp_Exist`); the lemma itself is not used yet.
 
 ## Open (for point 3/1/4 and 03)
 
