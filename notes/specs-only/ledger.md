@@ -17699,3 +17699,36 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (persistent): excluding a freezer's loan of the registration (`regLent`) needs the writer's invariant (its frozen
   and restoring states hold the whole share token, which `mvccBackend γ q` excludes; its free state's frozen flag
   down excludes the loan), which `mvccBackend` does not carry.
+## 2026-12-05 — `proto.UnmarshalUser.spec` takes the roles' UTF-8 (#89 i89-unmuser; decided, coordinator-E #89 7443786555)
+
+- **Spec.** `proto.UnmarshalUser.spec` (`Spec/google_golang_org/protobuf/proto/UnmarshalUser.lean`), the trust-boundary
+  axiom `proto.UnmarshalUser.wp_proof` (`Proof/google_golang_org/protobuf/proto/UnmarshalUser.lean`). SpecPlan: the
+  general `proto.Unmarshal` (`SpecPlan/Spec/google_golang_org/protobuf/proto/Unmarshal.lean`) decodes by a schema
+  function and is not affected. cc the #37 protobuf trust-boundary lead: the vocabulary of the `proto.*` specs stays
+  theirs; this change only adds a premise of existing vocabulary (`utf8Valid`).
+- **Defect.** For every record `x`, `b ↦*{dq} auth.userEncode x` gave `RET nil` and `auth.ownUserX p x`. False for a
+  record with a role that is not valid UTF-8: `authpb.User.roles` is a proto3 `repeated string` (`api/v3/authpb/
+  auth.proto:14`), which protobuf-go v1.36.12 validates on decode, so no bytes decode to such a record and `Unmarshal`
+  returns an error. Unreachable today: nothing produces `userEncode x` for such an `x` (`proto.MarshalUser.spec`
+  requires `∀ r ∈ x.roles, utf8Valid r`, its only producer). Found by the 1c-A axiom review
+  (`notes/axiom-review/newauthstore-1c-a.md`).
+- **Evidence.** protobuf-go v1.36.12 `internal/impl/codec_gen.go:5263-5272` (`consumeStringSliceValidateUTF8`: `if
+  !utf8.Valid(v) { return out, errInvalidUTF8{} }`, the coder `codec_tables.go:106` picks for a proto3 `[]string`);
+  Go test `examples/axiomcx/unmarshaluser/` (`TestInvalidUTF8RoleRefused`: wire bytes with a role `"\xff"`, `"ok\x80"`
+  or `"\xc3"` give "string field contains invalid UTF-8"; `TestValidRoleDecodes`: the same bytes with a valid role
+  decode to the record, and are `proto.Marshal`'s).
+- **Change.** The spec gains `(∀ r ∈ x.roles, utf8Valid r) →` after its binders, exactly as `proto.MarshalUser.spec`;
+  nothing else. Its callers (`schema.unsafeGetUser`, `schema.unsafeGetAllUsers`) take `x = dU n` under
+  `schema.usersDec m dU`, which gains the conjunct per entry (`∀ r ∈ (dU n).roles, utf8Valid r`); so do the
+  vocabulary definitions that give it, `schema.usersAt` (per entry) and `schema.authBucketsAre` (per user record);
+  their writers supply it (`usersAt_put` from `UnsafePutUser`'s UTF-8 premise, which the caller of `MarshalUser`
+  already holds; empty buckets vacuously). `schema.usersWf_dec` (unused) is deleted: `usersWf` does not carry it.
+- **Other `proto.Unmarshal*` specs checked, no gap.** The byte-indexed ones (`UnmarshalIRR`, `UnmarshalConfChange`,
+  `UnmarshalConfChangeV2` (and `…Empty`), `UnmarshalPb`, `UnmarshalPbReuse`, `UnmarshalWalRecord`,
+  `UnmarshalWalRecordE`, `modelUnmarshalLease`, `modelUnmarshalRecord`) compute defined decoders on any bytes, with an
+  error branch (for the IRR, `irrDecodeC_valid` gives `irrStrOk` of a successful decode); the record-indexed
+  `proto.Unmarshal` (`mvccpb.KeyValue`: `bytes` and `int64` fields only, `mvccpb/kv.proto`), `UnmarshalLease`
+  (`leasepb.Lease`: three `int64`, `server/lease/leasepb/lease.proto`) and `UnmarshalRole` (`authpb.Role` and
+  `Permission`: `bytes`, the enum and a repeated message, `authpb/auth.proto:25-36`) have no proto3 `string` field,
+  so no UTF-8 check on decode.
+- **Decision.** OK: coordinator-E, #89 7443786555, 2026-12-05.
