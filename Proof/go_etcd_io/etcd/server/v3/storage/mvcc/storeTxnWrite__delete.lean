@@ -196,7 +196,7 @@ theorem mvcc.storeTxnWrite.delete.wp_proof
       isplitl []
       · iexact Hnil
       iexact Hkv
-    ipureintro; exact ⟨Hne, Htrnn, Hcrev⟩
+    ipureintro; exact ⟨Hne, Hsh, Htrnn, Hcrev⟩
   -- `item := lease.LeaseItem{Key: string(key)}`; `leaseID := tw.s.le.GetLease(item)`
   wp_apply (wp_bytes_to_string key k DFrac.discard) $$ [$Hkey] as -
   (try wp_auto)

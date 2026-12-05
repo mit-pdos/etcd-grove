@@ -16997,3 +16997,58 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`MustReadMembersFromBackend`, `readMembersFromBackend`, `UnsafeReadMembers`, `mustParseMemberIDFromBytes`) translated
   with bodies and proved; the axiom retired. (Option (A), the tokens through `srvRestOwn`, not taken.)
 - **Decision.** OK: coordinator-E, #50 7433436655, 2026-12-05 (option (B)).
+
+## 2026-12-05 — mvcc's `mvccImage_commit.law`: the image of the batch lock's data at an `Unlock`, with `mvccRegd`, `mvccStLb` and `mvccStLb_state.law` (assignment (1), coordinator-E #50 7436522641; decided, etcd-grove-03 #50 7436683203, consumer 94365971 #50 7436706156)
+
+- **Spec.** New laws of mvcc's API (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`), the consumer's
+  entry being "the certificate law needs an image row in the batch lock and mvcc's `mvccImage_commit.law`" (branch
+  `b4r-r4/2026-12-05`, B4-R R4 point 4; its item (1)).
+- **Defect** (of the consumer's proposed text, `mvccW gx ∗ viewAtD γ P (sData P S) X ∗ dlsOwn γ X ⊢ ∃ σ u, □ mvccImage
+  S σ.log σ.crev u ∗ mvccStLb gx σ`). Not provable as written, for four reasons:
+  1. `mvccW gx = lateW gx` is unset (`dghostVar gx ½ none`) from `backend.New` until `NewStore`'s first `Unlock`
+     registers the store, and there is no image then: no store, no receipt;
+  2. the image is read by agreement with the registered store's backend names, so `gx` alone does not fix `γB`/`P`,
+     and `snapObs` needs a compacting store (`d.cm = true`);
+  3. the compaction revision and `u` are read off the compaction keys' values (`snapObs_writerRes`), which the premises
+     lacked;
+  4. an `MvccState` needs reachability, which lives only in the client's `mvccState`, out of reach of a wand with no
+     update.
+- **Evidence.** `InvStore.lean` `lateW`/`writerRes`; `Api/SnapFreeze.lean` `snapObs_writerRes`, `snapObs`,
+  `imageOk_of_snapObsOk` (whose only use of reachability is `reach_shape`, the log's shape, and `reach_logWf`, given
+  by `idxCert`); `Api/SnapLaws.lean` `mvccImage_stop.law_holds`.
+- **Change** (no axiom; mvcc's API gains laws, nothing restated):
+  ```
+  @[no_expose] def mvccRegd (bk : KBReal) : IProp GF      -- persistent: the store registered at bk.gx, its kb = some bk, bk.cm
+  @[no_expose] def mvccStLb (bk : KBReal) (L : Log) (c : Int) : IProp GF   -- persistent: the registered store's certificate of L at c
+  abbrev mvccRegd_open.law : Prop :=      -- the lock holder registers a pending store (`storeW_open`)
+    ∀ kv γ q bk Pk, isMvcc kv γ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ={⊤}=∗
+      mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗ □ mvccRegd bk
+  abbrev mvccImage_commit.law : Prop :=
+    ∀ (bk : KBReal) (S : backend.Data) (X : backend.VData),
+    □ mvccRegd bk ∗ mvccW bk.gx ∗ backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗
+      backend.dlsOwn bk.γB X ∗ backend.fkdOwn bk.γB (backend.fkVals S) ⊢
+    ∃ (L : Log) (c : Int) (u : Bool), □ mvccImage S L c u ∗ mvccStLb bk L c
+  abbrev mvccStLb_prefix.law : Prop :=
+    ∀ bk L c L' c', mvccStLb bk L c ∗ mvccStLb bk L' c' ⊢ ⌜L <+: L' ∨ L' <+: L⌝
+  abbrev mvccImage_commitSt.law : Prop :=  -- at the apply thread's state: no transaction open while mvccW is held
+    ∀ kv γ σ q bk Pk S X, isMvcc kv γ ∗ mvccState γ σ ∗ ⌜σ.pending = none⌝ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
+      backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗ backend.fkdOwn bk.γB (backend.fkVals S) ={⊤}=∗
+    (the same) ∗ ∃ u, □ mvccImage S σ.log σ.crev u
+  ```
+  - Internally, `writerRes`, `writerL` and the write transaction's core gain `⌜LogShape L⌝` (`[[], []] ++ R`, each
+    change of `R` non-empty: `storeTxnWrite.End` commits a revision only with a change).
+  - The consumer (2) applies `mvccImage_commit.law` at each `Unlock`, as the unlocker, and records its output in the
+    batch lock's image row. At the free point the certificate law only reads the row: the data does not move while the
+    lock is free. So no exact fragment of the writer's log is needed (94365971 withdrew that ask, #50 7436706156).
+  - `mvccImage_commitSt.law` gives the image at the apply thread's client state at an `Unlock`: holding `mvccW` means
+    no write transaction is open, so the writer's state is in its invariant, agreeing with `mvccState`. Plain form
+    (`mvccState γ σ` held) for now; an atomic-update form if (2)'s call sites hold the state only through one.
+- **Decision.** OK: etcd-grove-03, #50 7436683203 (amendments 1–4 and the texts); 94365971, #50 7436706156 (no exact
+  fragment, `mvccStLb_state.law` plain form). Corrected while building (#50 7436741761): `mvccBackend_regd.law` (false
+  after `store.Restore`, whose new backend's lock holds an unregistered `lateW` until its first holder registers it,
+  `writerReg`) replaced by the update law `mvccRegd_open.law`; and `mvccStLb_state.law` (false: `mvccStLb` is a persistent lower
+  bound, so it cannot give `L = σ.log` after a later commit) replaced by `mvccImage_commitSt.law` (#50 7436809999).
+  Amended while proving (#50 7437025670): `mvccRegd_open.law` and `mvccImage_commitSt.law` take `isMvcc kv γ`
+  (persistent): excluding a freezer's loan of the registration (`regLent`) needs the writer's invariant (its frozen
+  and restoring states hold the whole share token, which `mvccBackend γ q` excludes; its free state's frozen flag
+  down excludes the loan), which `mvccBackend` does not carry.
