@@ -66,7 +66,7 @@ theorem kVClient.Txn.wp_proof
     isplitl []
     · change Iris.ProofMode.Entails' _ (isGrpcRpcsMd (Req := pbTxnRequest) (Rep := pbTxnResponse) addr _ Spec)
       iexact Hrpc
-    try (ipureintro; first | exact Hsz.2.1 | exact Hsz.2 | exact Hsz | exact (by decide : wireSlack < grpcMsgMax))
+    try (ipureintro; first | exact Hsz.2.1 | exact Hsz | exact (by decide : wireSlack < grpcMsgMax))
   icases Hin' with ⟨%req', Hin', -⟩
   icases Hres with (⟨%Herr, %m', Hm, -, Hq⟩ | ⟨%Herr, #Hse⟩)
   · subst Herr
