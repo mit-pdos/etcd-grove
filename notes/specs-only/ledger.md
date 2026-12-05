@@ -38,6 +38,58 @@ One entry per defect, newest first, in this format:
   replies (Put/DeleteRange/Range/Txn, LeaseGrant/Revoke, the admin replies) and Authenticate's header drop the cells at
   allocation (`newHeader`'s `hdrFields`, the reply literals), so `dispatch` cannot give them without R-W's D1-D9.
 - **Decision.** Pending: with route R-W (coordinator-E, #81).
+## 2026-12-05: the interim dist axiom `Txn_CommitOn_dist.spec` has no depth premise, unlike its in-process source `client_txn_on` (#81, option (1); grpc-s8t)
+
+- **Spec** (trusted: the interim axiom `Txn_CommitOn_dist.wp_proof`). `Txn_CommitOn_dist.spec`
+  (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TxnCommitOnDist.lean`), aligned to `client.client_txn_on` by
+  `etc/dist-axiom-diff.py`. No SpecPlan counterpart.
+- **Defect.** After the entry below, `client_txn_on` takes `hdp : txnModelDepth (txnWireOf b.model) ≤ pbRecursionLimit`
+  (it cannot be derived: nested transactions are allowed, `txnSizeOk` bounds bytes only); the axiom claimed the call
+  for any nesting, more than its source.
+- **Evidence.** `etc/dist-axiom-diff.py` (unlisted difference `hdp`); the entry below.
+- **Change (before → after).** The pre's last pure premise `⌜txnSizeOk (txnWireOf b.model)⌝` →
+  `⌜txnSizeOk (txnWireOf b.model) ∧ txnModelDepth (txnWireOf b.model) ≤ EtcdPb.pbRecursionLimit⌝` (a weakening of the
+  axiom). Callers discharge it: `RunAuthLease` (`leaseTxn`, by computation), `WorkCallsDist` (`work_commitD` from its
+  plain transaction, `txnModelDepth_wire_plain_limit`; T4's `t4M` by computation); the allow-list's two existing
+  `hsz` lines (`etc/dist-axiom-diff-allow.txt`) updated, no new deviation.
+- **Decision.** OK, coordinator-E, #81 7429198297 (option (1)).
+
+## 2026-12-05: `kVClient.Txn.spec` and `retryKVClient.Txn.spec` quantify over any nesting depth, but the restated `TxnRequest` model's send needs depth ≤ `pbRecursionLimit` for `marshals` (#81, option (1); grpc-s8t)
+
+- **Spec.** `kVClient.Txn.spec` (`Spec/go_etcd_io/etcd/api/v3/etcdserverpb/kVClient__Txn.lean`) and
+  `retryKVClient.Txn.spec` (`Spec/go_etcd_io/etcd/client/v3/retryKVClient__Txn.lean`). SpecPlan has both specs, in
+  another form (WP over `unaryStubWP`, without the pure premise this change edits): not changed.
+- **Defect.** Too weak a premise for the switch: the generated client's spec takes any transaction `t`, while the
+  restated `TxnRequest` model (`pbTxnRequestU`, `TxnReqCodec.lean`) meets grpc's codec contract only through the
+  strict send clause (`SendMarshalsW`), whose `marshals` includes the nesting within protobuf-go's recursion limit,
+  a decode-only check that `Marshal` does not make (no `PbMarshalFailOk` at this type). Without the premise the
+  caller's request cannot be shown to be the restated model's `send`.
+- **Evidence.** protobuf-go marshals a 10001-deep `TxnRequest` without an error and `Unmarshal` refuses it (the
+  instances' docstrings, commit b24e242af6, `PbTxnRequestOwn.lean`).
+- **Change (before → after).** Pure premise `req.unknownFields' = slice.nil ∧ (pbTxnRequest (GF := GF)).wireLen t <
+  grpcMsgMax` → `… ∧ txnModelDepth t ≤ EtcdPb.pbRecursionLimit` (`txnModelDepth`, protobuf's nesting on `TxnModel`,
+  `Proof/go_etcd_io/etcd/client/v3/TxnModelDepth.lean`, defs), in both specs. `retryKVClient.Txn.wp_proof` passes it
+  on; `txn.Commit.spec`/`specM` discharge it from `TxnModel.plain b.model` (`txnModelDepth_wire_plain_limit`: a
+  plain transaction is nested 3 levels); `txn.Commit.specG` (defs, `KVMembers.lean`; nested transactions allowed)
+  takes the same depth premise beside `txnSizeOk`, and so does its one other user, `client_txn_on` (`ResultsOn.lean`,
+  a hypothesis next to `hsz`), whose callers (authwork's `WorkCallsLinked`, authlease's `run`) discharge it (plain,
+  or the concrete nested transaction's depth).
+- **Decision.** OK, coordinator-E, #81 7428629658 (the two specs); `txn.Commit.specG`'s and `client_txn_on`'s premise:
+  OK, coordinator-E, #81 7429198297.
+## 2026-12-05: `PbMarshalFailOk`'s failing append gives the buffer back but not `b`'s array, so grpc's `codecV2.Marshal` cannot `pool.Put` the original buffer on error (#37, pb37-h-failok4; #81 7428628354)
+
+- **Spec.** The contract `PbMarshalFailOk` (`Proof/google_golang_org/protobuf/proto/PbMarshalFailOk.lean`), proved per
+  type, never assumed; the failing generic specs `proto.MarshalAppendCachedPbFail.spec` and
+  `proto.MarshalAppendCachedPbOwnedFail.spec`, and the 13 per-type `X.PbModelAppend.specFail`s (all proved). SpecPlan:
+  unchanged.
+- **Defect.** Too weak: the failing append's post `∃ bs', b' ↦* bs' ∗ ownSliceCap w8 b'` relates `b'` to nothing, while
+  `codecV2.Marshal` (`models/grpc/encoding/proto/proto.go`) puts the original `*[]byte` back in its pool on error.
+- **Evidence.** The generated append only extends `b` on every path, the failing one included (the success clauses
+  already give `sliceKeep w8 b b'`).
+- **Change.** Both failing append clauses' posts gain `sliceKeep w8 b b'` (`b'` is `b[0:N]`, or `b`'s array is owned
+  again); the two generic failing specs' posts gain `⌜b'.ptr = b.ptr ∧ b'.cap = b.cap⌝ ∨ ∃ ys, b ↦* ys ∗
+  ownSliceCap w8 b (DFrac.own 1)` (through `sliceKeep_ptr`). Posts strengthen only; no premise, no trust change.
+- **Decision.** coordinator-E, #81 7428661352.
 
 ## 2026-12-04: `pbcodec.CopyBytesOrNil.spec` does not say the copy of an empty slice is `nil`, so a decoded `RangeRequest`/`DeleteRangeRequest`/`Compare` cannot record its empty `RangeEnd` as `nil` (#37, pb37-h-decc; #81 7422887989 ask 3, IRR step 2a-ii)
 

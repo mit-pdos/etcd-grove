@@ -6,6 +6,9 @@ the events last, one record each. Over the level's fields at any fraction and it
 serves a frozen and an owned message alike. The result must fit an `int` (`bs.length + watchRespSize c < 2^48`),
 and the message must marshal (its `CancelReason` valid UTF-8: else the method appends it and returns an error,
 `ValidString`). Lean-first.
+
+`specFail` (#37, `PbMarshalFailOk`, 2026-12-05): the same call at any content: the method returns `nil`
+only if `CancelReason` is valid UTF-8 (the fields and the buffer come back, and `b`'s array: `sliceKeep`).
 -/
 module
 
@@ -57,6 +60,39 @@ abbrev WatchResponse.PbModelAppend.spec : Prop :=
       l.[etcdserverpb.WatchResponse, go!"Events"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
       l.[etcdserverpb.WatchResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ watchRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
+
+/-- See the file header (`specFail`). -/
+abbrev WatchResponse.PbModelAppend.specFail : Prop :=
+  ∀ (l : Loc) (dq ds du : DFrac) (ph : Loc) (ss : GoSlice) (ps : List Loc) (us : GoSlice) (c : WatchRespC)
+    (b : GoSlice) (bs : List w8) (cached : Bool),
+  l ≠ null → bs.length + watchRespSize c < 2 ^ 48 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.WatchResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.WatchResponse, go!"WatchId"] ↦{dq} c.watchId ∗
+      l.[etcdserverpb.WatchResponse, go!"Created"] ↦{dq} c.created ∗
+      l.[etcdserverpb.WatchResponse, go!"Canceled"] ↦{dq} c.canceled ∗
+      l.[etcdserverpb.WatchResponse, go!"CompactRevision"] ↦{dq} c.compactRevision ∗
+      l.[etcdserverpb.WatchResponse, go!"CancelReason"] ↦{dq} c.cancelReason ∗
+      l.[etcdserverpb.WatchResponse, go!"Fragment"] ↦{dq} c.fragment ∗
+      l.[etcdserverpb.WatchResponse, go!"Events"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      optHdr ph c.header ∗ ([∗list] p;e ∈ ps;c.events, eventRoC p e) ∗
+      (if cached then watchRespSubFresh ph ps c else True) ∗
+      l.[etcdserverpb.WatchResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.WatchResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[etcdserverpb.WatchResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.WatchResponse, go!"WatchId"] ↦{dq} c.watchId ∗
+      l.[etcdserverpb.WatchResponse, go!"Created"] ↦{dq} c.created ∗
+      l.[etcdserverpb.WatchResponse, go!"Canceled"] ↦{dq} c.canceled ∗
+      l.[etcdserverpb.WatchResponse, go!"CompactRevision"] ↦{dq} c.compactRevision ∗
+      l.[etcdserverpb.WatchResponse, go!"CancelReason"] ↦{dq} c.cancelReason ∗
+      l.[etcdserverpb.WatchResponse, go!"Fragment"] ↦{dq} c.fragment ∗
+      l.[etcdserverpb.WatchResponse, go!"Events"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      l.[etcdserverpb.WatchResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
+      ⌜err = GoInterface.nil → models_lab.pbcodec.utf8Valid c.cancelReason = true⌝ }}
 
 end spec
 
