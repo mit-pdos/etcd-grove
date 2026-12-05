@@ -1677,7 +1677,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
       · exfalso
         rcases hzm rfl with ⟨j, hj, hjn⟩ | hall
         · rcases hzp rfl with h0 | hp
-          · simp only [List.length_map] at h0; omega
+          · omega
           · exact hnr (.inr ⟨hp, j, hj, hjn⟩)
         · exact hall _ (Nat.mod_lt _ (by decide)) (openOK_metaOverPages C D m xs hok hxl)
       try wp_auto
@@ -1709,7 +1709,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
       have hz : z = true := by
         rcases hr with h0 | h
         · simp only [List.length_map] at h0; exact hz0 h0
-        · exact hzr rfl (.inr h)
+        · exact hzr trivial (.inr h)
       subst hz
       try wp_auto
       ipersist pageSize
