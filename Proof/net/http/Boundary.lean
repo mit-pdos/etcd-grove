@@ -77,6 +77,7 @@ public import Proof.context.BgCancel
 public import GeneratedProof.net.http
 public import Proof.net.http.Base
 public import Proof.errors.NewVar
+public import Proof.errors.ErrStr
 public import Perennial.Proof.io.Reader
 public import GeneratedProof.net.url
 public import Perennial.Code.io
@@ -622,10 +623,14 @@ instance hdrValOk_dec (v : GoString) : Decidable (hdrValOk v) := by
 headers Go's HTTP/2 server drops (`Keep-Alive`, `Proxy-Connection`, `Upgrade`), and (second
 review, 2026-11-14) `Pragma`: of `Pragma: no-cache`, Go's client adds `Cache-Control: no-cache`
 on reading the response (`fixPragmaCacheControl`, `response.go:201,218`;
-`examples/premisefix/httppragma`). -/
+`examples/premisefix/httppragma`); and (http-respread-eof, 2026-12-05) the framing keys `Content-Length`
+and `Transfer-Encoding`: a declared `Content-Length` makes a later `Write` fail at `n = 0` after committing
+`200` (`ErrContentLength`), and `Transfer-Encoding: identity` makes the body close-delimited, so a panic
+after a partial flush ends it with `io.EOF` at a state no `Write` asked `resp` of (`respRead_spec`'s EOF
+clause; `examples/axiomcx/respreadeof`, `notes/axiom-review/http-respread-eof.md`). -/
 def respNoKeys : List GoString :=
   [go!"Content-Encoding", go!"Trailer", go!"Keep-Alive", go!"Proxy-Connection", go!"Upgrade",
-    go!"Pragma"]
+    go!"Pragma", go!"Content-Length", go!"Transfer-Encoding"]
 
 /-- **Response headers a handler may commit** (http-boundary-fix, independent review, 2026-11-14):
 each key non-empty, of token bytes (Go's server drops a header of another key,
@@ -807,73 +812,8 @@ def reqCtxBg (r : Loc) : IProp GF :=
 instance reqCtxBg_persistent (r : Loc) : Persistent (reqCtxBg (GF := GF) r) := by
   unfold reqCtxBg; infer_instance
 
-/-- **An error `ei` is of a well-formed error tree** (persistent; Perennial's `errors.errorIsTree`):
-for a pointer target, it is in a tree `S` whose `Is` and `Unwrap` methods return, and whose errors
-of the target's type hold pointers (`errors.TreeTyped`, Go's typing): what `errors.Is(err, target)`
-needs (`errors.Is.spec`). (2026-10-23, rafthttp stage 5c: the stream reader's `run` asks
-`errors.Is` of the errors `dial` and `decodeLoop` return.) -/
-def errTreeOk (ei : GoInterfaceOk) : IProp GF :=
-  iprop(□ ∀ target : GoInterface,
-    ⌜∀ tii, target = GoInterface.ok tii → _root_.Perennial.errors.IsPointerError tii⌝ -∗
-    ∃ (S : GoInterface → Prop) (M : GoInterfaceOk → Prop),
-      ⌜S (GoInterface.ok ei) ∧ _root_.Perennial.errors.TreeTyped S target⌝ ∗
-      _root_.Perennial.errors.errorIsTree S M target)
-
-instance errTreeOk_persistent (ei : GoInterfaceOk) : Persistent (errTreeOk (GF := GF) ei) := by
-  unfold errTreeOk; infer_instance
-
-/-- **An error whose `Error()` returns** (persistent; `nil`, or a value whose `Error` method
-returns some string, of a well-formed error tree, `errTreeOk`, and which has no `Format` method):
-what net/http's errors are (rafthttp logs them, `err.Error()`, and asks `errors.Is` of them; the
-tree since 2026-10-23, stage 5c). No `Format` (premise-fixes-4, 2026-11-10): `fmt` prints such an
-error with its `Error` (`fmt.argOk`); none of the errors net/http and rafthttp return has one
-(`examples/premisefix/fmtarg`). Its `Error` is `Error() string` (fmt soundness 2, 2026-11-18: what
-`fmt.argOk` asks since; true of every non-nil Go `error` value's dynamic type). -/
-def errStrOk (e : GoInterface) : IProp GF :=
-  iprop(⌜e = GoInterface.nil⌝ ∨ ∃ ei : GoInterfaceOk, ⌜e = GoInterface.ok ei⌝ ∗
-    □ (∀ Φ : val → IProp GF, ▷ (∀ s : GoString, Φ #s) -∗
-      WP (App (Val #(methods ei.ty go!"Error" ei.v)) (Val #())) {{ Φ }}) ∗ errTreeOk ei ∗
-    ⌜methodSet ei.ty !! go!"Format" = none ∧
-      methodSet ei.ty !! go!"Error" = some (go.signature.Signature [] false [go.string])⌝)
-
-instance errStrOk_persistent (e : GoInterface) : Persistent (errStrOk (GF := GF) e) := by
-  unfold errStrOk; infer_instance
-
-/-- An `errors.New` error's `Error()` returns (`errorsNewVar`'s method fact), and it is a leaf of
-an error tree (`ErrorStringLeaf`). (prove-http3, 2026-11-21: moved from rafthttp's `Codec.lean`.) -/
-theorem errorString_errStrOk [_root_.Perennial.errors.Assumptions] (x : Loc) (msg : GoString) :
-    ⊢ (□ ∀ Φ : val → IProp GF, ▷ Φ #msg -∗
-        WP (App (Val #(methods (go.GoType.PointerType _root_.Perennial.errors.errorString.ty)
-          go!"Error" #x)) (Val #())) {{ Φ }}) -∗
-      errStrOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) := by
-  iintro #HM
-  unfold errStrOk
-  iright
-  iexists ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩
-  isplitr
-  · ipureintro; rfl
-  isplitr
-  · iintro !> %Φ HΦ
-    iapply HM
-    inext
-    iapply HΦ
-  have hl := errorString_leaf x
-  isplitl
-  rotate_left
-  · ipureintro; exact ⟨ErrorStringLeaf.noFormat, EtcdGrove.errorString_errorSig⟩
-  unfold errTreeOk
-  iintro !> %target %Ht
-  iexists (· = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x),
-    (fun _ => False)
-  isplitr
-  · ipureintro
-    exact ⟨rfl, _root_.Perennial.errors.treeTyped_pointer _ _ hl.1⟩
-  iapply _root_.Perennial.errors.errorIsTree_leaf _ _ _ hl.2.1 hl.2.2
-
-/-- `nil` is an error whose `Error()` returns (vacuously). -/
-theorem errStrOk_nil : ⊢ errStrOk (GF := GF) GoInterface.nil := by
-  unfold errStrOk
-  ileft; ipureintro; rfl
+-- `errTreeOk`, `errStrOk`, `errorString_errStrOk`, `errStrOk_nil`: in `Proof/errors/ErrStr.lean` (F2b-2 (a),
+-- 2026-12-05: moved, unchanged, so the error sources below `net/http` can state them).
 
 /-- **The `*bytes.Buffer` at `l` holds the unread bytes `bs`, for reading** (exclusive): its slice
 `buf` holds `all`, its read offset `off` is within it, and `bs = all[off:]`. It does not own `buf`'s
@@ -902,9 +842,11 @@ connection (`streamHas`, `bodyStream_streamReaderOk`), and of a reader wrapping 
 1, S3, 2026-11-08) The bytes of `p` past `n` are unspecified: Go's `io.Reader` lets a `Read` use all
 of `p` as scratch space during the call (`io/io.go:59`), and the snapshot body's exact-size reader
 reads into `p` and then returns `0, ErrExpectEOF`, which `MultiReader` passes on; until then the
-tail was claimed unchanged (`notes/axiom-review/snap-stream.md`, Scratch). -/
+tail was claimed unchanged (`notes/axiom-review/snap-stream.md`, Scratch). (F2b-2's chain,
+2026-12-05) Its error is `nil`, `io.EOF` (`e`) or an `E`-error (`E` defaults to `True`; a streamed
+request body's is `errStrOk`, `streamHas`). -/
 def streamReaderOk (rd : GoInterface) (Src : List w8 → IProp GF) (Pre Φ : List w8 → Prop)
-    (e : GoInterface) : IProp GF :=
+    (e : GoInterface) (E : GoInterface → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ ri : GoInterfaceOk, ⌜rd = GoInterface.ok ri⌝ ∗
     □ (∀ (r : List w8) (p : GoSlice) (xs : List w8),
       {{ Src r ∗ p ↦* xs ∗ ioEOF e }}
@@ -912,17 +854,50 @@ def streamReaderOk (rd : GoInterface) (Src : List w8 → IProp GF) (Pre Φ : Lis
       {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
           ∃ ys zs : List w8, ⌜ys.length = sint.nat n ∧ zs.length = xs.length - ys.length ∧
             Pre (r ++ ys) ∧ (err = e → Φ (r ++ ys))⌝ ∗
-          p ↦* (ys ++ zs) ∗ Src (r ++ ys) }}))
+          p ↦* (ys ++ zs) ∗ Src (r ++ ys) ∗ (⌜err = GoInterface.nil ∨ err = e⌝ ∨ E err) }}))
 
 instance streamReaderOk_persistent (rd : GoInterface) (Src : List w8 → IProp GF)
-    (Pre Φ : List w8 → Prop) (e : GoInterface) : Persistent (streamReaderOk rd Src Pre Φ e) := by
+    (Pre Φ : List w8 → Prop) (e : GoInterface) (E : GoInterface → IProp GF) :
+    Persistent (streamReaderOk rd Src Pre Φ e E) := by
   unfold streamReaderOk; infer_instance
 
 /-- **The right to read the stream of `rd`, in `Pre` and `Φ`** (exclusive, D42): a reader keeping
-the contract, at its start. What `NewRequest` takes as a streamed body. -/
-def streamHas (rd : GoInterface) (Pre Φ : List w8 → Prop) : IProp GF :=
-  iprop(∃ (Src : List w8 → IProp GF) (e : GoInterface), ioEOF e ∗ streamReaderOk rd Src Pre Φ e ∗
+the contract, at its start. (ttlhttp F2, 2026-12-05) Its reads only: a streamed body is `streamHas`,
+which adds its `Close`. (F2b-2's chain, 2026-12-05) Its errors other than `io.EOF` are `E`-errors. -/
+def streamReads (rd : GoInterface) (Pre Φ : List w8 → Prop)
+    (E : GoInterface → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(∃ (Src : List w8 → IProp GF) (e : GoInterface), ioEOF e ∗ streamReaderOk rd Src Pre Φ e E ∗
     Src [] ∗ ⌜prefixClosed Pre⌝)
+
+/-- **A stream reader's `Close`, if it has one, returns** (persistent; ttlhttp F2, 2026-12-05,
+coordinator-E #89 7439683810, `notes/axiom-review/leasehttp-clientdo.md`, F2): when `rd`'s dynamic
+type is in `io.ReadCloser`'s type set, its `Close` returns, from any goroutine, any number of times,
+with no resource (concurrently with a `Read` included). Go's `NewRequest` keeps such a body as it is
+(else it wraps it in `io.NopCloser`), and the transport closes it after writing it, on its own
+`writeLoop` goroutine (go1.27.3 `transfer.go:392-394`), or on an error path (`req.closeBody()`), maybe
+after `RoundTrip` returned; `Client.Do` itself on a `301`-`303` hop. Its error is an `errStrOk` one (F2b-1, 2026-12-05): on HTTP/1.1 a `Close` error fails the exchange, wrapped (`*fmt.wrapError`), and `roundTripperOk` claims `errStrOk` of `RoundTrip`'s error (`notes/axiom-review/http-stream-close.md`, F2b). -/
+def streamCloseOk (rd : GoInterface) : IProp GF :=
+  iprop(□ ∀ ri : GoInterfaceOk,
+    ⌜rd = GoInterface.ok ri ∧ go.typeSetContains ri.ty _root_.Perennial.io.ReadCloser.ty = true⌝ -∗
+    {{ (True : IProp GF) }} (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; errStrOk err }})
+
+instance streamCloseOk_persistent (rd : GoInterface) : Persistent (streamCloseOk (GF := GF) rd) := by
+  unfold streamCloseOk; infer_instance
+
+/-- **The right to read the stream of `rd`, in `Pre` and `Φ`, and to close it** (exclusive, D42):
+`streamReads`, and (ttlhttp F2, 2026-12-05) its `Close` returns (`streamCloseOk`), and (FW, review
+`notes/axiom-review/http-stream-close.md`) its dynamic type has no `WriteTo` method: the transport copies
+the body with `io.CopyBuffer` (go1.27.3 `transfer.go`, `writeBody`, after unwrapping `NopCloser`), which
+calls the source's `WriteTo` in place of `Read` when it has one, and `streamReads` says nothing of a
+`WriteTo` (one that panics, or writes bytes outside `Pre`, met `streamHas` until then). What
+`NewRequest` takes as a streamed body. (F2b-2's chain, 2026-12-05, `notes/audit.md` F2b) Its `Read`
+errors other than `io.EOF` are `errStrOk`: Go's `RoundTrip` returns such an error itself (HTTP/1.1
+and HTTP/2), and `roundTripperOk` claims `errStrOk` of its error
+(`notes/axiom-review/http-stream-close.md`, `stream-read-errstr.md`). -/
+def streamHas (rd : GoInterface) (Pre Φ : List w8 → Prop) : IProp GF :=
+  iprop(streamReads rd Pre Φ errStrOk ∗ streamCloseOk rd ∗
+    ⌜∀ ri : GoInterfaceOk, rd = GoInterface.ok ri → methodSet ri.ty !! go!"WriteTo" = none⌝)
 
 /-- **A request body as its client gives it** (D42): fixed bytes, or a stream in `Pre` and `Φ`. -/
 inductive Body where
@@ -1374,18 +1349,75 @@ def ReadFull_stream_spec : Prop :=
             (err = GoInterface.nil → ys.length = xs.length) ∧ Pre (r ++ ys)⌝ ∗
           p ↦* (ys ++ xs.drop ys.length) ∗ bodyStream rd Pre Φ (r ++ ys) ∗ errStrOk err }}
 
+/-- `readErrOf`'s fact, raw (opaque). -/
+opaque readErrOfRaw (rd err : GoInterface) : IProp GF
+
+/-- **`err` was returned by a `Read` of the response body `rd`** (persistent; ttlhttp, 2026-12-05,
+coordinator-E #89 7439683810): opaque, so that it means nothing by itself. A client's contract says
+what such errors are (`leasehttp.doResp`: `transportErr`, the request context's cause or net/http's
+own). -/
+def readErrOf (rd err : GoInterface) : IProp GF := iprop(□ readErrOfRaw rd err)
+
+instance readErrOf_persistent (rd err : GoInterface) : Persistent (readErrOf (GF := GF) rd err) := by
+  unfold readErrOf; infer_instance
+
+/-- `transportErr`'s fact, raw (opaque). -/
+opaque transportErrRaw (ctx : GoInterfaceOk) (err : GoInterface) : IProp GF
+
+/-- **`err` is an error net/http returned for a request whose context is `ctx`** (persistent; ttlhttp,
+2026-12-05, coordinator-E #89 7439683810, 7439866161): `Client.Do`'s, or a `Read`'s of the response's
+body (`readErrOf`). Opaque; what it means, which a client's law may use: every value in `err`'s error
+tree (its `Unwrap`s) was allocated by the standard library (net/http and its HTTP/2, `net/url`, `net`,
+`os`, `syscall`, `internal/poll`, `crypto/tls`, `crypto/x509`, `io`, `fmt`, `errors`, ...: a
+`*url.Error`, a `*net.OpError`, an `*os.SyscallError`, a `syscall.Errno`, `io.ErrUnexpectedEOF`,
+net/http's and HTTP/2's framing and stream errors, `errRequestCanceled`, a `*tls.CertificateVerificationError`
+over an `x509.UnknownAuthorityError`, ...) or by the transport's dial and TLS callbacks (etcd's
+`client/pkg/v3/transport`'s, `NewTimeoutTransport`), but for at most two foreign values: `context.Cause(ctx)`
+(HTTP/1.1's, of its own `WithCancelCause` child) and `ctx.Err()` read once `ctx.Done()` is closed
+(HTTP/2's, go1.27.3 `net/http/internal/http2/transport.go:443, 1227`); and the tree's `Error`, `Is` and
+`Unwrap` methods return (review `notes/axiom-review/leasehttp-transporterr.md`, F1, F2: until then the
+list named fewer packages and only the cause). No law is stated here:
+`leasehttp.transportErr_notLeaseNotFound` is the one target a client needs (a general law waits for
+per-allocation provenance of error values in Perennial, `notes/perennial-changes.md`). -/
+def transportErr (ctx : GoInterfaceOk) (err : GoInterface) : IProp GF := iprop(□ transportErrRaw ctx err)
+
+instance transportErr_persistent (ctx : GoInterfaceOk) (err : GoInterface) :
+    Persistent (transportErr (GF := GF) ctx err) := by
+  unfold transportErr; infer_instance
+
 /-- A response body's `Read(p)`: some bytes, still a prefix of some `w` the handler wrote with
-`□ resp R st w`. -/
+`□ resp R st w`. (T1 (B) of `notes/ttlhttp-plan.md`, 2026-12-05; coordinator-E #89 7439197748) With
+`io.Reader`'s contract (`0 ≤ n ≤ len(p)`, `sint.Z n = ys.length ≤ xs.length`), an error whose `Error()`
+returns (`errStrOk`, net/http's, `io`'s or the transport's) and a pointer if its type is one
+(`io.ptrTyped`: Go's typing, what `err == io.EOF` needs to step), and **a read that returns `io.EOF`
+has delivered the whole body** (for any method but `HEAD` and `CONNECT`): `□ resp R γk st (r ++ ys)`.
+Go's client returns `io.EOF` only at the message body's end (RFC 9112 §6: at the `Content-Length`th byte,
+after a chunked body's last chunk, or for HTTP/2 at the stream's end), `ErrUnexpectedEOF` or a stream
+error on a truncated one. A body of `Serve_spec`'s server (HTTP/1.1) is chunked or has the server's own
+`Content-Length`, as the handler sets neither framing key (`respNoKeys`), so `io.EOF` comes only after
+`finishRequest`, at the writer's final state, after the handler returned normally; that state is one
+`resp` was asked of (`respWrite_spec`, `respWriteHeader_spec` at `[]`, `Error_spec`), since a failed
+`Write` returns `n = 0` and leaves the writer's previous, asked state, or follows a connection failure
+that ends the body without `io.EOF`. `HEAD`: Go's server drops the body its `Write`s report written;
+`CONNECT` (no spec builds one): a 2xx answer is an unframed tunnel. (http-respread-eof, 2026-12-05) The
+review found the clause false while a handler could set `Content-Length` or `Transfer-Encoding` or call
+`Error` with 204 or 304, now excluded (`respNoKeys`, `Error_spec`): `notes/axiom-review/http-respread-eof.md`.
+Go checks: `examples/axiomcx/readallresp`'s `TestReadAllEOFWhole` (every case of its matrix on HTTP/1,
+etcd's timeout transport and HTTP/2, and three commit-then-panic cases) and
+`examples/axiomcx/respreadeof`'s `TestEOFAsked`, `TestSrvAnswerEOF` and `TestReadErrTypes`. -/
 def respRead_spec (H : HttpNet GF) : Prop :=
   ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (γk : GName) (st : w64) (r : List w8)
-    (p : GoSlice) (xs : List w8),
+    (p : GoSlice) (xs : List w8) (eof : GoInterface),
     rd = GoInterface.ok ri →
-    ⊢ {{ respReader H rd R γk st r ∗ p ↦* xs }}
+    ⊢ {{ respReader H rd R γk st r ∗ p ↦* xs ∗ globalAddr _root_.Perennial.io.EOF ↦□ eof }}
         (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
       {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-          ∃ ys : List w8, ⌜ys.length = sint.nat n⌝ ∗
+          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
           (□ ∃ w, ⌜r ++ ys <+: w⌝ ∗ (H.proto R.host).resp R γk st w) ∗
-          p ↦* (ys ++ xs.drop ys.length) ∗ respReader H rd R γk st (r ++ ys) }}
+          p ↦* (ys ++ xs.drop ys.length) ∗ respReader H rd R γk st (r ++ ys) ∗
+          errStrOk err ∗ readErrOf rd err ∗ ⌜io.ptrTyped err⌝ ∗
+          (⌜err = eof ∧ R.meth ≠ go!"HEAD" ∧ R.meth ≠ go!"CONNECT"⌝ →
+            □ (H.proto R.host).resp R γk st (r ++ ys)) }}
 
 /-- `ResponseWriter.Write(b)`: needs the protocol of what has then been written; writes the first
 `n` bytes, all of them unless it fails (`io.Writer`'s contract: an error if `n < len(b)`; 2026-10-23,
@@ -1548,11 +1580,15 @@ def Flush_spec (H : HttpNet GF) : Prop :=
       {{ RET #(); respWriter H wr a R γk st w }}
 
 /-- `http.Error(w, msg, code)` before any write: the status `code`, the body `msg` and a newline.
-(Stage 4e) A final status, as `WriteHeader`'s (`respWriteHeader_spec`), which it calls. -/
+(Stage 4e) A final status, as `WriteHeader`'s (`respWriteHeader_spec`), which it calls.
+(http-respread-eof, 2026-12-05) Not 204 or 304: Go's `Error` writes the message with `fmt.Fprintln`,
+whose `Write` returns `0, ErrBodyNotAllowed` there, and the client reads an empty body and `io.EOF`
+at a state `resp` was not asked of (`examples/axiomcx/respreadeof`). -/
 def Error_spec (H : HttpNet GF) : Prop :=
   ∀ (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName) (msg : GoString) (code : w64),
     ⊢ {{ respWriter H wr a R γk none [] ∗ □ (H.proto a).resp R γk code (msg ++ [W8 10]) ∗
-          ⌜200 ≤ sint.Z code ∧ sint.Z code ≤ 999⌝ ∗ hdrsReady H wr a R none }}
+          ⌜200 ≤ sint.Z code ∧ sint.Z code ≤ 999 ∧ sint.Z code ≠ 204 ∧ sint.Z code ≠ 304⌝ ∗
+          hdrsReady H wr a R none }}
         (App (App (App (Val (@! _root_.Perennial.net.http.Error)) (Val #wr)) (Val #msg))
           (Val #code))
       {{ RET #(); respWriter H wr a R γk (some code) (msg ++ [W8 10]) }}
@@ -2029,8 +2065,10 @@ theorem bodyStream_streamReaderOk (hR : bodyStreamRead_spec (GF := GF)) (rd : Go
     iapply HΨ
     iexists ys, xs.drop ys.length
     iframe
-    ipureintro
-    exact ⟨by rw [show sint.nat n = (sint.Z n).toNat from rfl, Hy.1]; simp, List.length_drop .., Hy.2⟩
+    isplitr
+    · ipureintro
+      exact ⟨by rw [show sint.nat n = (sint.Z n).toNat from rfl, Hy.1]; simp, List.length_drop .., Hy.2⟩
+    iright; itrivial
 
 end defs
 

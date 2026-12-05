@@ -67,8 +67,10 @@ def io.secReader (sr : Loc) (r : GoInterfaceOk) (off n : w64) : IProp GF :=
       _root_.Perennial.io.SectionReader))
 
 /-- **The `io.ReaderAt` `r`'s contract, by `P` and the byte relation `Hd`** (persistent; see the
-file header). -/
-def io.readerAtOk (r : GoInterfaceOk) (P : IProp GF) (Hd : Nat → w8 → Prop) : IProp GF :=
+file header); its error is `nil` or an `E`-error (F2b-2 (b), 2026-12-05: what `io.CopyN` passes on;
+`E` defaults to `True`). -/
+def io.readerAtOk (r : GoInterfaceOk) (P : IProp GF) (Hd : Nat → w8 → Prop)
+    (E : GoInterface → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(□ ∀ (b : GoSlice) (vs : List w8) (o : w64),
     {{ ⌜0 ≤ sint.Z o ∧ vs.length ≤ 32768 ∧ o.toNat + vs.length < 2 ^ 63⌝ ∗ P ∗ b ↦* vs }}
       (App (App (Val #(methods r.ty go!"ReadAt" r.v)) (Val #b)) (Val #o))
@@ -76,10 +78,10 @@ def io.readerAtOk (r : GoInterfaceOk) (P : IProp GF) (Hd : Nat → w8 → Prop) 
         P ∗ ∃ vs' : List w8, b ↦* vs' ∗
           ⌜vs'.length = vs.length ∧ n.toNat ≤ vs.length ∧
             (∀ i x, vs'[i]? = some x → i < n.toNat → Hd (o.toNat + i) x) ∧
-            _root_.Perennial.io.ptrTyped err⌝ }})
+            _root_.Perennial.io.ptrTyped err⌝ ∗ (⌜err = GoInterface.nil⌝ ∨ E err) }})
 
-instance io.readerAtOk_persistent (r : GoInterfaceOk) (P : IProp GF) (Hd : Nat → w8 → Prop) :
-    Persistent (io.readerAtOk r P Hd) := by
+instance io.readerAtOk_persistent (r : GoInterfaceOk) (P : IProp GF) (Hd : Nat → w8 → Prop)
+    (E : GoInterface → IProp GF) : Persistent (io.readerAtOk r P Hd E) := by
   unfold io.readerAtOk; infer_instance
 
 /-- **The `io.Writer` `w`'s contract** (persistent; moved here from the backend's `InvSnapshot`,
@@ -88,19 +90,52 @@ without the backend), by `Wr c bs`, the bytes `bs` written so far (`c`: whether 
 returned): `Write(p)` of a slice holding `chunk` (read at `dq`, given back) appends the first `k`
 bytes of `chunk` and returns `k`, all of them unless the error is non-nil; (session S4) its error is
 one `fmt` formats (`fmtErrorOkOrNil`: bbolt's `Tx.WriteTo` wraps it with `fmt.Errorf`; a pipe's
-writer returns `io.ErrClosedPipe`, its reader end being only closed, `io.rcCloseOk`). -/
-def io.writerOk (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF) : IProp GF :=
+writer returns `io.ErrClosedPipe`, its reader end being only closed, `io.rcCloseOk`); and (F2b-2 (b),
+2026-12-05) it is `nil` or an `E`-error (what `io.CopyN` passes on; `E` defaults to `True`). -/
+def io.writerOk (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (E : GoInterface → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(□ ∀ (p : GoSlice) (dq : DFrac) (chunk bs : List w8) (c : Bool),
     {{ p ↦*{dq} chunk ∗ Wr c bs }}
       (App (Val #(methods w.ty go!"Write" w.v)) (Val #p))
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
         ∃ k : Nat, p ↦*{dq} chunk ∗ Wr true (bs ++ chunk.take k) ∗
           ⌜sint.Z n = k ∧ k ≤ chunk.length ∧ (err = GoInterface.nil → k = chunk.length)⌝ ∗
-          fmtErrorOkOrNil err }})
+          fmtErrorOkOrNil err ∗ (⌜err = GoInterface.nil⌝ ∨ E err) }})
 
-instance io.writerOk_persistent (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF) :
-    Persistent (io.writerOk w Wr) := by
+instance io.writerOk_persistent (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (E : GoInterface → IProp GF) : Persistent (io.writerOk w Wr E) := by
   unfold io.writerOk; infer_instance
+
+/-- **The writer's contract at a weaker error predicate** (F2b-2 (c), 2026-12-05). -/
+theorem io.writerOk_weaken (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (E E' : GoInterface → IProp GF) :
+    (□ ∀ e, E e -∗ E' e) ⊢ io.writerOk w Wr E -∗ io.writerOk w Wr E' := by
+  iintro #HEE #Hw
+  iunfold io.writerOk at Hw
+  iunfold io.writerOk
+  imodintro
+  iintro %p %dq %chunk %bs %c %Φ !> Hpre HΦ
+  iapply Hw $$ %p %dq %chunk %bs %c Hpre
+  inext
+  iintro %n %err ⟨%k, Hp, HWr, %h, #Hf, HE⟩
+  iapply HΦ
+  iexists k
+  iframe
+  isplitr
+  · ipureintro; exact h
+  isplitl []
+  · iexact Hf
+  icases HE with (%h0 | HE)
+  · ileft; ipureintro; exact h0
+  · iright; iapply HEE $$ HE
+
+/-- The writer's contract at `True`, its default. -/
+theorem io.writerOk_true (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (E : GoInterface → IProp GF) : io.writerOk w Wr E ⊢ io.writerOk w Wr := by
+  iintro #Hw
+  iapply io.writerOk_weaken w Wr E (fun _ => iprop(True)) $$ [] Hw
+  iintro !> %e _
+  itrivial
 
 end defs
 

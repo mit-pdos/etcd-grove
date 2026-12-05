@@ -525,10 +525,9 @@ theorem stream.receive.wp_proof
         have hz : (ps.zip r.evs)[sint.nat j]? = some (pk, evk) := by
           rw [List.getElem?_zip_eq_some]; exact ⟨hpk, hevk⟩
         ihave #Hevk := BigSepL.bigSepL_lookup hz $$ Hevs
-        iunfold evRd at Hevk
-        icases Hevk with ⟨%pp, %st', %uf, %sc, %Hnn, #HstE, #HtyE, #Hept, #HufE, #HscE, #Hkvf⟩
-        iunfold kvPtrFixed at Hkvf
-        icases Hkvf with ⟨%kks, %vs, %st2, %uf2, %sc2, #Hks, #Hvs, #Hkp⟩
+        icases evRd_fields _ _ $$ Hevk with ⟨%pp, %Hnn, #HtyE, #Hept, #Hkvf⟩
+        icases kvPtrFixed_fields _ _ $$ Hkvf with
+          ⟨-, %kks, %vs, #HkK, #Hks, #HkC, #HkM, #HkV, #HkVa, #Hvs, #HkL⟩
         obtain ⟨⟨r1, ch1⟩, hEp, hevp⟩ := recv_ev_get hE hevk
         have hpE := List.mem_of_getElem? hEp
         obtain ⟨hmod, hpl, hplo⟩ := hpmem _ hpE
@@ -537,7 +536,6 @@ theorem stream.receive.wp_proof
         have hr1Z : sint.Z (W64 (r1 : Int)) = r1 := by word
         have hle := hevle evk (List.mem_of_getElem? hevk)
         simp only at Hnn
-        iStructNamedSuffix Hkp "K"
         (try wp_auto)
         wp_apply wp_check
         · ipureintro; simp only [decide_eq_true_eq]; rw [Hfl.2.1]; exact hle
@@ -646,8 +644,13 @@ theorem stream.receive.wp_proof
             wp_apply wp_check
             · ipureintro; simp [hkv, evType]
             (try wp_auto)
-            wp_apply wp_checkKV pp _ DFrac.discard DFrac.discard DFrac.discard evk.kv.key evk.kv.value
-              ch.key' ch.kv' false (by rw [hkv]; simp [kvMatches, kvOfRec]) $$ [$Hkp $Hks $Hvs] as -
+            wp_apply wp_checkKV pp
+              { state' := zero_val _, Key' := kks, CreateRevision' := evk.kv.createRev,
+                ModRevision' := evk.kv.modRev, Version' := evk.kv.version, Value' := vs,
+                Lease' := evk.kv.lease, unknownFields' := slice.nil, sizeCache' := W32 0 }
+              DFrac.discard DFrac.discard DFrac.discard evk.kv.key evk.kv.value
+              ch.key' ch.kv' false (by rw [hkv]; simp [kvMatches, kvOfRec])
+              $$ [$HkK $HkC $HkM $HkV $HkVa $HkL $Hks $Hvs] as -
             (try wp_auto)
             iframe; ipureintro; rfl
           · -- a delete

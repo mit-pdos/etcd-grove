@@ -9,6 +9,38 @@ One entry per defect, newest first, in this format:
 
 ```
 ## <date>: <spec> -- <one-line defect>
+## 2026-12-05: `v3rpc.checkIntervals`, `txn.IsTxnSerializable`, `txn.rangeLimit` (and `executeRange`/`sortRangeResults` through them) -- their models describe the code before the fork's three kv fixes (#84 7445988085; fork-fixes lead)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/checkIntervals.lean` (over `v3rpc.ivCheck`/`ivFinish`,
+  `Proof/.../api/v3rpc/Defs.lean`); `Spec/.../etcdserver/txn/IsTxnSerializable.lean` (`RET #(txn.txnSerializable t)`);
+  `Spec/.../etcdserver/txn/rangeLimit.lean` (`RET #(txn.rangeLimitOf o)`, `Proof/.../txn/RangeModel.lean`), which
+  `executeRange` (`srvPre`, `srvCount`) and `cutEarly` are written over. The spec plan's
+  `SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/Api.lean` (`rangeLimitZ`), `IsTxnSerializable.spec`
+  (`TxnReq.serializable`) and `api/v3rpc/checkIntervals.lean` say the same.
+- **Defect.** The etcd pin moves to the fork's a86c6b486 (`goose-lean-kvfixes/2026-12-05`): `checkIntervals` adds a
+  reverse pass (a nested txn's puts against the deletes of the nested txns after it,
+  issues/etcd-txn-check-intervals-sibling.md); `IsTxnSerializable` is false for a txn without operations
+  (issues/etcd-txn-empty-serializable.md); `rangeLimit` takes `rangeSortOrder(r)` (NONE with a non-key target is
+  ASCEND) in place of `r.SortOrder` (issues/etcd-range-sort-none-limit.md). The three models describe the old code,
+  so the three proofs no longer go through.
+- **Evidence.** The retranslation (`Code/.../api/v3rpc.lean`, `Code/.../txn.lean`); the build at the bump fails in
+  `rangeLimit`, `sortRangeResults`, `IsTxnSerializable` and `checkIntervals`'s proofs.
+- **Proposed change.** Stage 1, the pin bump (no premise dropped, no axiom's text changed):
+  (a) `ivFinish ops nest` is `none` also when a nested txn's puts (either branch) hit a delete (either branch,
+  `unionSel`) of a nested txn after it at that level, else as before;
+  (b) `IsTxnSerializable.spec` returns `txn.txnServedLocally t := !(t.thenOps ++ t.elseOps).isEmpty &&
+  txn.txnSerializable t`; `txnSerializable` itself and the specs over it (`EtcdServer.Txn`, `txn.Commit`,
+  `Txn_CommitOn_dist`) unchanged at this stage; the restated result `txn.txn_serializable_iff`
+  (`etcdserver/txn/Results.lean`, `RET #(!t.linearizable)`, false of a transaction without operations after the fix)
+  returns `!(t.thenOps ++ t.elseOps).isEmpty && !t.linearizable` (kvfix-rl: no proof uses it);
+  (c) `rangeLimitOf` reads `isDefaultOrd o.sortTarget (rangeSortOrderOf o)` with `rangeSortOrderOf o := if
+  o.sortTarget ≠ 0 ∧ o.sortOrder = 0 then 1 else o.sortOrder`, the new `rangeSortOrder.spec` returning it;
+  `cutEarly` keeps its meaning through `rangeLimitOfOld` (the old body, unchanged text).
+  Stage 2, separately posted: drop the premises the bugs forced (`siblingSafeL`, `¬ cutEarly` in
+  `txnModelIn`/`txnGetsOk`, txnlin's compare-only exclusion), and `txnSerializable` -> `txnServedLocally` in the
+  client and server specs; and the spec plan's three statements follow.
+- **Decision.** OK to stage 1, (a), (b), (c) (coordinator-E, #84 7446384652); gate: a non-author review of the seven axioms reaching the changed range model, with the Lean `nomention` result at the gates.
+
 ## 2026-12-04: three nullary or workload `Prop`s of the spec plan converge to #89's forms: `Grpc.msgsFit`, `Lease.leasesOutliveRun`, `Auth.recordsFit`'s value bound (#89, its plan's F-a; #89 lead, helper specplan)
 
 - **Spec.** `SpecPlan/Spec/google_golang_org/grpc/Api.lean` (`opaque msgsFit`, taken by `start.spec`/`startHTTP.spec`,
@@ -19332,6 +19364,236 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** (C1′) and placement (i) proposed by 94365971; pending etcd-grove-03's confirmation (worked on the
   branch; nothing lands before review).
 - **Build and reach (2026-12-05).** Full VM build (`vmlake -j 40 build`, at `3f281d010f` plus notes) 74011 jobs, exit 0. `tcb-report --check`: matches (309 axioms, 0 `sorry`s, 61 opaques); tier ok (202); bounds ok (379). Fresh reach scan, all 10199 roots, `nomention osAUnc osAUncPre osAUnc_mask_weaken osAUnc_au Open.specC newFileM specCreateSnc specCreateS kvGlue_OpenC openFileDbC boltAuMaskC`: no axiom mentions any of them.
+## 2026-12-05 — the cluster's members keep their boot peer URLs (`rcUrlsIs`), `RaftCluster.Member`/`waitLeader` say so, and `peerAddrsOk` (T4 of `notes/ttlhttp-plan.md`; decided, coordinator-E #89 7438601593)
+
+- **Specs.**
+  - `membership.RaftCluster.Member.spec` (and `spec_static`, `specMem`);
+  - `EtcdServer.waitLeader.spec`;
+  - `membership.RaftCluster.AddMember.spec` (internal: its one runtime caller is `applyConfChange`);
+  - the lock invariants `membership.rcLockInv`/`rcLockInvG` (`api/membership/Defs.lean`);
+  - (3) `NewServer`'s premise.
+
+  SpecPlan: no counterpart for the URL clause.
+- **Defect.** `leaseTimeToLive`'s follower arm POSTs to each of the leader's `PeerURLs` (`waitLeader`, then
+  `TimeToLiveHTTP`), and its safety needs every such URL to answer `raftProto`'s `/leases/internal` clause
+  (`issues/etcd-leasehttp-timetolive-nil-response-panic.md`). Today:
+  - `waitLeader`'s post, like `Member`'s, says nothing of `urls`;
+  - the cluster's lock invariant keeps no fact of the members' URLs;
+  - so the opaque premise `leasePeersOk` stands in for the fact.
+- **Evidence.** The URLs are fixed after boot:
+  - `committed_peerURLs` (`RestPeers.lean:148`): a committed log's members have `memBoot`'s peer URLs;
+  - `Recover`'s B6′ keeps them;
+  - `UpdateAttributes`'s row keeps them (`foldMem_peerURLs`);
+  - `BootRestartCore.lean:96`: `memBoot`'s URLs are the directory's (`some (dir f)`);
+  - `types.plainPeerURL s` gives `s = "http://" ++ s.drop 7`, and `types.parsedPeerURL` gives the dialed host.
+
+  So the fact is true and only unrecorded.
+- **Change.**
+  1. **Membership.** A persistent agreement `membership.rcUrlsIs c U` (`U : w64 → Option (List GoString)`, the boot
+     members' peer URLs, allocated at `bootstrappedCluster.Finalize`, in a loc-indexed slot like `rcVerSlot`/`rcDgSlot`).
+     `rcLockInv`/`rcLockInvG` gain `∃ U, rcUrlsIs c U ∗ ⌜∀ k mm, mem !! k = some mm → U k = some mm.peerURLs⌝`.
+     `isRaftCluster`'s and `isRaftClusterG`'s signatures are unchanged.
+     - **Member, before:** `… ∃ v pus cus, m ↦ v ∗ v.RaftAttributes'.PeerURLs' ↦* pus ∗ v.Attributes'.ClientURLs' ↦* cus`.
+     - **Member, after:** the same plus `∗ ∃ U, membership.rcUrlsIs c U ∗ ⌜U v.ID' = some pus⌝`.
+     - **`waitLeader`, before:** `m ↦□ v ∗ v.RaftAttributes'.PeerURLs' ↦*□ urls`.
+     - **`waitLeader`, after:** the same plus `∗ ∃ U, membership.rcUrlsIs cl U ∗ ⌜U v.ID' = some urls⌝`, with `cl` the
+       server's cluster (`srvPeersOk`).
+     - The `RcSide` premise of `isRaftClusterG` is untouched.
+  2. **`RaftCluster.AddMember`** gains the premise `membership.rcUrlsIs c U ∗ ⌜U mm.id = some mm.peerURLs⌝`.
+     `applyConfChange` discharges it from `committed_peerURLs`: the applied log, the conf change included, is
+     committed. `EtcdServer.AddMember`'s spec (the client's `MemberAdd`) is unchanged.
+  3. **`peerAddrsOk γn`** joins `NewServer`'s rafthttp/peer predicate. Its exact place is etcd-grove-03's one-triple
+     text (`rafthttp.memberNet …`), not a separate conjunct; to be recorded here when placed.
+     - Definition: `peerAddrsOk γn := □ ∀ id h, ⌜go!"http://" ++ h ∈ γn.dir id⌝ -∗ http.httpProtoAt h (raftProto (netRh γn))`.
+       It covers the local member, which `netHttpOk`'s `pipeReg` excludes.
+     - The server keeps it with `rcUrlsIs cl U` and `U`'s agreement with `γn.dir` in `srvPeersOk`.
+     - The dist start supplies it from `peerAddrFactsAt` (every member) and `noProxyEnv`; the in-process starts from
+       their `□ ∀ h ∈ L, httpProtoAt h …`.
+- **Decision.** OK: coordinator-E, #89 7438601593, 2026-12-05.
+  - (1)–(2) as proposed in 7438590955, with `rcDirIs c dir` refined to `rcUrlsIs c U`: `Finalize` has no `dir` in
+    scope, and `U` is what `Recover`'s B6′ and `committed_peerURLs` speak in.
+  - (3) narrows `NewServer_dist`'s interim axiom: coordinator-E's to OK, OK'd, and listed in the land request.
+- **As built (2026-12-05, `ttlhttp/2026-12-05`; amends (1)–(2) above, no change of intent).**
+  - **No ghost slot.** `rcUrlsIs c U` is realized as a parameter of the mutex's invariant: `rcLockInv c γcv U`,
+    `rcLockInvG c RM γcv U` hold `⌜memSzOk U ms mem⌝` (`GMap.size ms ≤ 2^62 ∧ memUrlsOk U mem`,
+    `memUrlsOk U mem := ∀ k mm, mem !! k = some mm → U k = some mm.peerURLs`). The persistent agreement
+    is then `isRaftClusterU c U := ∃ γcv, isRaftClusterV c γcv U` (the mutex at `U`), and
+    `isRaftClusterGU c RM U` likewise; `isRaftCluster c := ∃ U, isRaftClusterU c U` and
+    `isRaftClusterG c RM := ∃ U, isRaftClusterGU c RM U` keep their signatures. `Finalize` makes the mutex
+    at `memUrls mem` (`(mem !! k).map peerURLs`) of its first members.
+  - **`Member`'s post is key-based.** It reads `… ∗ ⌜U id = some pus⌝` (`id` the argument; its clone's
+    `ID'` is `id`), its precondition `isRaftClusterGU c RM U`; `spec_static` is over `isRaftClusterU c U`.
+    `waitLeader` takes the cluster's `U` from `srvPeersOk`'s `isRaftCluster` and its loop keeps
+    `⌜∃ k, U k = some pus⌝`; its post's form waits on (3).
+  - **`AddMember`'s premise is `U`-free:** `v3 = true → (mem !! mm.id).map peerURLs = some mm.peerURLs`
+    (a re-add keeps the present member's URLs, so `memUrlsOk` is kept; `memUrlsOk_insert_same`).
+  - **`applyConfChange` gains the premise** `v3 = true → m.type = W32 0 → ccValidOn rs.bk m = true →
+    (rs.mem !! m.nodeId).map peerURLs = some (ccMemberAt m).peerURLs`. `EtcdServer.apply` discharges it with
+    `committed_peerURLs_eq` at the log before and after the entry plus `restModel_append`/`ccRest`'s
+    insert. That needs `c0 = 0`: for an arbitrary `c0` it is false in the model (a boot id's `AddNode`
+    validates on the model's empty `members` bucket, where Go's backend rejects it, `ErrIDExists`).
+  - **`dvOk` gains `kc0 = W64 0`** (etcd-grove-03, #89 7439004985, option (a)). Its producers: only
+    `EtcdServer__run.lean`'s `run_job_body` (`hdv`); `applyAll`/`applyEntries` pass it on. There `kc0 = 0`
+    is `γr.kv.c0 = c₀` (`kvRunM_split`'s `Hkc`) with `c₀ ≤ ai₀` (`hdvs`) and `ai₀ = 0` (`ha00`, the
+    fresh start); no snapshot path re-bases `c0`.
+  - `membership.memAt_dom` (the domain fact kept across `memAt_open`) is new, for `Member`'s proof.
+  - **(3) `peerAddrsOk γn`:** etcd-grove-03 (#89 7439141306) placed it beside `netHttpOk` in `NewServer`'s premise, to fold into
+    `rafthttp.memberNet` with the one-triple migration. Proposed (7439166577) to add it only at T5, its one consumer: now it would be
+    a premise on about 30 `NewServer` variants that one-spec-v2 rewrites, and `netHttpOk_single` has no fact of the own address.
+
+## 2026-12-05 — no names-only request reaches `/leases/internal`: `namesOnlyReq` excludes the path, `raftProto`'s `req` asks a `ttlReq`, the names-only senders' URLs are pathless (option 1 of #85 7439174663; decided in shape, coordinator-E #89 7439197748; this exact text PROPOSED)
+
+- **Specs.**
+  - `http.namesOnlyReq` (`Proof/net/http/Boundary.lean`), hence `Proto.namesOnlyOk`;
+  - `raftProto`'s `req` field (`api/rafthttp/Stream.lean:617`);
+  - `promoteHTTPOk` (`etcdserver/MemberContracts.lean`);
+  - `leasehttp.RenewHTTP.spec` (an axiom until `ttlhttp`'s step 2 proves it).
+
+  SpecPlan: none.
+- **Defect** (worker-b57933be, #85 7439174663; `nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`).
+  - `Proto.namesOnlyOk` makes every protocol's `req` hold, with no premise, of every `POST`/`GET` whose header keys are among `namesOnlyHdrKeys`, at any path and with any body.
+  - The lease handler checks no cluster id, so a clause "`POST /leases/internal` ⇒ `ttlReq` set" in `raftProto`'s `req` contradicts `namesOnlyOk`.
+  - Two names-only senders whose trusted specs allow any URL send bodies that decode with `ttlReq = none`: `RenewHTTP` (any `ID`) and `promoteMemberHTTP` (an empty body). Measured with protobuf-go.
+  - The handler's `sorry` (`leaseHandler__ServeHTTP.lean:600`) is that case.
+- **Evidence.** The senders' URLs are pathless peer URLs plus a fixed suffix:
+  - `RenewHTTP`: `peerURL + "/leases"` (`EtcdServer.LeaseRenew`);
+  - `promoteMemberHTTP`: `peerURL + "/members/promote/<id>"`;
+  - `TimeToLiveHTTP`: `peerURL + "/leases/internal"`.
+
+  `netDirOk` gives `types.plainPeerURL` of every directory URL (`"http://" ++ hostport`, no path), and T4's `U` (the cluster's peer URLs, `notes/ttlhttp-plan.md`) is the directory's.
+- **Change** (exact, before → after).
+  1. `http.namesOnlyReq`:
+     - before: `(R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ ∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys`
+     - after: the same `∧ R.path ≠ go!"/leases/internal"`.
+     - Generic: no lease codec in `Proof/net/http`.
+     - This is a narrowing: `namesOnlyOk` asks less of every protocol, so the registration theorems (`reserveAddr`, `reserveAddr_at`, `http_set_proto`'s users) ask less.
+  2. `raftProto`'s `req` gains the conjunct `R.meth = go!"POST" ∧ R.path = leaseInternalPath → leaseTTLReqOk R.body`, with `leaseTTLReqOk b := ∃ c : LeaseIntReqC, b = leaseIntReqEnc c ∧ c.ttlReq.isSome`.
+     - The handler's proof takes it and its `sorry` closes, through the codec's decode of `leaseIntReqEnc c`.
+     - `TimeToLiveHTTP` (T3/T5) proves it of its body (`proto.Marshal` of a `LeaseInternalRequest` with `LeaseTimeToLiveRequest` set) and uses `ClientDo`'s protocol form, whose `httpProtoAt` it needs anyway for the response's `leaseTTLBodyOk`.
+  3. `promoteHTTPOk id Qfw`'s triple gains the precondition `⌜types.plainPeerURL url⌝`. `PromoteMember`'s proof discharges it from the leader's URLs: `U` is the directory's, and `netDirOk`.
+  4. `leasehttp.RenewHTTP.spec`, while still an axiom, gains `⌜∃ u, url = u ++ go!"/leases" ∧ types.plainPeerURL u⌝`. `LeaseRenew` discharges it the same way. Once proved (step 2), this premise is what puts its request outside `/leases/internal`.
+  - **The internal fact both discharges need:** `srvPeersOk` (`InvProposer.lean`) holds the cluster at its URLs with their agreement with the directory, `∃ U dir, isRaftClusterU cl U ∗ ⌜netDirOk dir ∧ ∀ k us, U k = some us → us = dir k⌝`. It is proved where `srvPeersOk` is made: boot (`memBoot`'s URLs are `dir`'s, `BootRestartCore.lean:96`) and restart (`committed_peerURLs`). It is not trusted-visible.
+- **Reach.**
+  - Axioms whose statements mention `namesOnlyReq`/`namesOnlyOk`/`raftProto`'s `req`: listed at landing (`etc/tcb-report.py`).
+  - `NewServer_dist`'s and the start laws' `httpProtoAtG … (raftProto …)` now carry the new `req` clause, which constrains what may be sent to a peer's `/leases/internal`: a narrowing of what a client may assume it can send.
+- **Decision.** OK, all four texts including the path exclusion: coordinator-E, #89 7439345772, 2026-12-05. To list at landing, with polarity: the axioms that mention `namesOnlyReq`, `namesOnlyOk` or `raftProto`.
+
+
+## 2026-12-05 — net/http's client boundary for leasehttp: `respRead_spec`'s EOF clause, `ClientDo`, `transportErr`, and a streamed body's `Close`/`WriteTo` (T1 and F2 of `notes/ttlhttp-plan.md`; decided, coordinator-E #89 7439197748, 7439521205, 7439683810, 7439866161; as built, entry written at the land request, after the edits)
+
+- **Specs.**
+  - `http.respRead_spec`, `http.Error_spec` and `http.respNoKeys` (`Proof/net/http/Boundary.lean`).
+  - `http.streamHas`, the new `streamReads`/`streamCloseOk`, and `io.MultiReader.spec`.
+  - New: `leasehttp.ClientDo.spec`, `leasehttp.readResponse.spec`, the opaques `http.readErrOf`/`http.transportErr`, and the axiom `leasehttp.transportErr_notLeaseNotFound`.
+- **Defects.**
+  - (a) `respRead_spec` gave no fact at `io.EOF`, so `readResponse` could not conclude the whole body. Its first EOF clause was false at `HEAD`/`CONNECT`, at a handler-set `Content-Length` or `Transfer-Encoding`, and at `Error` with 204/304.
+  - (b) The `Do` draft admitted a streamed body (F1, F2) and, in its names-only form, any host (F3).
+  - (c) `streamHas` said nothing of the body's `Close` (F2) or `WriteTo` (FW).
+  - (d) `transportErr`'s first meaning missed HTTP/2's `ctx.Err()` (its review's F1).
+- **Evidence.** Reviews with Go checks:
+  - `notes/axiom-review/http-respread-eof.md` (`examples/axiomcx/respreadeof`);
+  - `leasehttp-clientdo.md` and `leasehttp-transporterr.md` (`examples/axiomcx/leasehttpclientdo`);
+  - `http-stream-close.md` (`examples/axiomcx/streamclose`).
+- **Changes.**
+  - `respRead_spec`: `io.EOF` with `R.meth` neither `HEAD` nor `CONNECT` gives `□ resp R γk st r`. Its post also gains `readErrOf rd err`.
+  - `respNoKeys` excludes `Content-Length` and `Transfer-Encoding`; `Error_spec` asks the code to be neither 204 nor 304.
+  - `ClientDo`: one form, at a protocol, with a `.fixed` body. `doResp`'s errors are `transportErr ctx`, and the body reads' are too.
+  - The law takes `ctxDoneErr ∗ ctxCauseOk ∗ transportErr` to `notLeaseNotFound`.
+  - `streamHas` is `streamReads ∗ streamCloseOk ∗ ⌜no WriteTo⌝`. `io.MultiReader.spec`'s post is weakened to `streamReads`.
+- **Reach.**
+  - The narrowed `respRead_spec`/`Error_spec` are proved users' premises. Their callers (the handlers, `readResponse`) were rebuilt.
+  - `streamHas` is a premise of `NewRequest_spec`'s stream case, which only `createSnapBody`'s body meets (proved).
+  - `io.MultiReader.wp_proof` claims less.
+  - `ClientDo`, the law and `readResponse` reach no linked result yet: T5 links them.
+- **Open.**
+  - F2b, the `errStrOk` of a streamed body's errors (`notes/audit.md`).
+  - `RenewHTTP.spec`'s and `promoteHTTPOk`'s host premise, at T5.
+- **Decision.** As cited in the header. FW and the `ctxDoneErr` form of the law's F1 fix were applied by the worker after their reviews; they are reported in the land request.
+
+## 2026-12-05 — F2b-1: a snapshot body's `Close` error is `nil` or an `*errors.errorString` (`io.rcCloseOk`, `snap.Message.fields`, `rafthttp.rdCloseOk`, `http.streamCloseOk`) (F2b of `notes/axiom-review/http-stream-close.md`; (c) ordered by coordinator-E, #89 7440624053; split proposed 7440656140)
+
+- **Specs.**
+  - `io.rcCloseOk` (`Proof/io/Defs.lean`), and so `io.Pipe.spec`'s post and `snap.NewMessage`'s premise;
+  - `snap.Message.fields.spec`'s `Close` triple;
+  - `rafthttp.rdCloseOk`;
+  - `http.streamCloseOk` (`Proof/net/http/Boundary.lean`).
+- **Defect.** `streamCloseOk`'s post said nothing of `Close`'s error. On HTTP/1.1 a body's `Close` error fails the exchange (`writeBody` returns it, wrapped by `*fmt.wrapError`), and `roundTripperOk` claims `errStrOk` of that error. So a `Close` error whose `Is` panics met every premise, and a caller's `errors.Is` panicked (review F2b, 20/20).
+- **Evidence.**
+  - Go `io/pipe.go`: `(*PipeReader).Close` is `r.CloseWithError(nil)`, which returns `nil`.
+  - `pkg/ioutil`: `exactReadCloser.Close` returns `rc.Close()`'s error, then `ErrShortRead` (`fmt.Errorf` without a verb: an `*errors.errorString`) if the stream was short, else `nil`. `ReaderAndCloser`'s `Close` is the embedded `Closer`'s.
+  - Checked in Go: `examples/axiomcx/pipeclose`, 5/5 PASS. Its first version expected `nil` from the body as well, and failed on the short-read case. That is what corrected this entry's first text, "returns `nil`", before any commit.
+- **Change.**
+  - `io.rcCloseOk`'s post goes from `True` to `⌜err = nil⌝` (the pipe reader).
+  - `snap.msgRO`'s and `snap.Message.fields`' `Close` posts, and `rafthttp.rdCloseOk`'s, go from `True` to `snap.closeErr err` (new): `nil`, or an `*errors.errorString` whose `Error()` returns.
+  - Trusted text: `snap.NewMessage.wp_proof`'s post, through `msgRO`.
+  - `streamCloseOk`'s post goes from `True` to `errStrOk err`, which `createSnapBody` gives by `errStrOk_nil`.
+  - Trusted text: `io.Pipe.wp_proof`'s post (through `rcCloseOk`), which needs a short `axiom` review with a Go check.
+- **Reach.**
+  - `io.Pipe.wp_proof` and `snap.NewMessage.wp_proof`, axioms, claim more of `Close` (`nil`; `closeErr`).
+  - `NewMessage`'s and `newSnapshotReaderCloser`'s `rcCloseOk` (premise, post) are stronger.
+  - `streamCloseOk` is a premise of `NewRequest_spec`'s stream case, discharged only by `createSnapBody`.
+- **Not in this entry.** F2b's `Read` half (F2b-2), proposed in 7440656140.
+- **Decision.** Ordered by coordinator-E (7440624053: "(c) first"); the exact text is to be reported at landing.
+
+## 2026-12-05 — F2b-2 step (a): the error vocabulary `http.errStrOk`/`errTreeOk` moves to `Proof/errors/ErrStr.lean`; bbolt's meta-page error is an `*errors.errorString` (F2b-2 of `notes/audit.md`; plan OK'd, coordinator-E #89 7440891435)
+
+- **Specs.** `http.errTreeOk`, `http.errStrOk` and their lemmas `errorString_errStrOk`, `errStrOk_nil` (`Proof/net/http/Boundary.lean`); `bbolt.Tx.WriteTo`'s proof (its post is unchanged here).
+- **Defect.** F2b-2's sources (bbolt, `io`, `os`) must state their errors' `errStrOk`, but the vocabulary is in `net/http`'s boundary module, which those packages do not import (and should not: the fact is about `errors`).
+- **Change.**
+  - Moved, statements and names unchanged, to the new defs module `Proof/errors/ErrStr.lean` (namespace `http`, so no user changes); `Boundary` imports it publicly.
+  - `Tx.WriteTo`'s meta-page error, `fmt.Errorf("meta %d copy: %s", i, werr)` (no `%w`), is proved through `fmt.ErrorfPlain.spec` (an `*errors.errorString` with its `Error`), in place of `fmt.Errorf.spec`: so the error's `errStrOk` follows, for the post change at F2b-2's end.
+- **Evidence.** A move: the definitions mention only `errors`' vocabulary (`errorIsTree`, `TreeTyped`, `IsPointerError`) and Goose's `methods`; Go's `fmt.Errorf` without `%w` returns `errors.New(s)` (go1.27.3 `fmt/errors.go`), `ErrorfPlain.spec`'s post.
+- **Reach.** None: no statement changes.
+- **Decision.** Step (a) of F2b-2 (coordinator-E 7440891435: "F2b-2 on `f2b/2026-12-05` in the order (a), (b), (d), (c)"); the move is the vocabulary those steps need.
+
+## 2026-12-05 — F2b-2 step (b): `io.CopyN`'s error is `nil`, `io.EOF` or an error of its writer's `Write` or its reader's `ReadAt` (F2b-2 of `notes/audit.md`; plan OK'd, coordinator-E #89 7440891435)
+
+- **Specs.** `io.writerOk`, `io.readerAtOk` (`Proof/io/SectionReader.lean`, the `io.Writer`/`io.ReaderAt` contracts); `io.CopyN.spec` (`Spec/io/CopyN.lean`, proved).
+- **Defect.** `CopyN`'s post says nothing of its error but whether it is `nil`, so `bbolt.Tx.WriteTo` cannot say its copy error's `errStrOk`, which the chain up to `streamReaderOk` needs (F2b-2).
+- **Change.**
+  - The two contracts take an error predicate `E : GoInterface → IProp GF` (default `fun _ => True`, so their users are unchanged): `Write`'s and `ReadAt`'s error is `nil` or an `E`-error.
+  - `CopyN.spec` quantifies `E` and takes both contracts at it; its post gains `http.errStrOk err ∨ E err` (`nil` or `io.EOF`, an `errors.New` error; or what a `Write` or `ReadAt` returned).
+  - Steps (c) and (d) instantiate `E` with `errStrOk` at the pipe's writer and the `*os.File`'s `ReadAt`.
+  - `http.errTreeOk`/`errStrOk` (`Proof/errors/ErrStr.lean`) are generic in `HasLC` (they were at `HasLC.hasLC` only), as `CopyN`'s spec is; the statements are otherwise unchanged.
+- **Evidence.** Go 1.27's `io.go`: `copyBuffer` returns `ew` (the writer's error) or `er` (the reader's, unless `io.EOF`), and `ErrShortWrite`/`errInvalidWrite` only when the writer breaks its contract (`0 ≤ nw ≤ nr`, `nw = nr` when `ew == nil`); a `LimitedReader` returns its source's error or `io.EOF`; a `SectionReader` within its section returns `ReadAt`'s; `CopyN` returns `nil`, or `io.EOF` in place of a `nil` error. Proved over the translation.
+- **Reach.** `CopyN`'s one caller, `bbolt.Tx.WriteTo`, takes `E` as `True` until its post changes at F2b-2's end.
+- **Decision.** Step (b) of F2b-2 (coordinator-E 7440891435).
+
+## 2026-12-05 — F2b-2 step (d): `os.File.ReadAt`'s `*PathError` states its tree (`osErrKnown`), and an error with `fmtErrorOk` and `osErrKnown` is `http.errStrOk` (F2b-2 of `notes/audit.md`; plan OK'd, coordinator-E #89 7440891435)
+
+- **Specs.** `os.File.ReadAt.specRacyLt` (`Spec/os/File__ReadAt.lean`, proved) and `wp_proofRacyLtQ`'s post; new: `os.wp_wrapErrno_okKP` (`Proof/os/WrapErrnoKnown.lean`), `errStrOk_of_osErrKnown` (`Proof/errors/ErrStrKnown.lean`).
+- **Defect.** `specRacyLt`'s failure arm says the error is a `*PathError` that `fmt` formats, but not its tree, so `io.readerAtOk`'s error predicate (F2b-2 (b)) cannot be `errStrOk` at bbolt's file (F2b-2's chain).
+- **Change.**
+  - The arm `∃ pe, ⌜err = *PathError pe⌝ ∗ fmtErrorOk err ∗ ⌜¬ FsNoErr⌝` gains `osErrKnown err` (a `*PathError` of a nonzero errno: `WAL.ReadAll`'s path states the same of its `os` errors, `readall-errterm`, 2026-12-02).
+  - Proved by `wp_wrapErrno_okKP`, `wp_wrapErrno_okK` with the pointer exposed.
+  - `errStrOk_of_osErrKnown`: from `syscall`'s initialization, `fmtErrorOk err ∗ osErrKnown err ⊢ http.errStrOk err` (the tree from `errTreeTerm_osErrKnown`).
+- **Evidence.** The model's failed `pread` returns `f.wrapErr("read", Errno(e))` for `e ≠ 0` (`os.modelWrapErrno`, `wp_wrapErrno_errno`), a `*PathError` whose `Err` is the errno; proved over it.
+- **Reach.** Strengthens a proved post; its users destructure the arm with a trailing `-` and are unchanged.
+- **Decision.** Step (d) of F2b-2 (coordinator-E 7440891435: "exposing the errno in `ReadAt`'s proved spec is fine"); exposed as `osErrKnown`, the errno inside it.
+
+## 2026-12-05 — F2b-2 step (c): `io.Pipe`'s writer contract states its `Write` error's `errStrOk` (F2b-2 of `notes/audit.md`; coordinator-E #89 7440891435)
+
+- **Specs.** `io.Pipe.spec` (`Spec/io/Pipe.lean`, the axiom `io.Pipe.wp_proof`: **trusted text**); new: `io.writerOk_weaken`, `io.writerOk_true` (`Proof/io/SectionReader.lean`); `newSnapshotReaderCloser`'s proof.
+- **Defect.** The pipe writer's contract said its `Write` error is one `fmt` formats (`fmtErrorOkOrNil`), not its tree, so `bbolt.Tx.WriteTo`'s copy error (through `io.CopyN`'s `E`, step (b)) cannot be `errStrOk` (F2b-2's chain).
+- **Change.**
+  - `io.Pipe.spec`'s post: `io.writerOk pw (io.pipeW pw Φ T) http.errStrOk`, in place of `backend.writerOk pw (io.pipeW pw Φ T)` (`E := True`).
+  - `io.writerOk_weaken`: the contract at `E` gives it at any `E'` that `E` implies; `io.writerOk_true` at `True`. `newSnapshotReaderCloser` passes `snapshot.WriteTo` the contract at `True` until the chain step.
+- **Evidence.** Go's `io/pipe.go`: a `Write` fails with `ErrClosedPipe` (an `errors.New` error) unless the reader end was closed with `CloseWithError(e)`, `e ≠ nil`, which then returns `e`. The model gives the reader end only its `Read` (`readerStreams`) and its `Close` (`rcCloseOk`, `CloseWithError(nil)`), never `CloseWithError`, so the fact is the pipe's and no premise carries it (coordinator-E's question). Review `notes/axiom-review/pipe-write-errstr.md`; Go check `examples/axiomcx/pipewriteerr` (5 tests, PASS ×3, `-race`), whose excluded case shows the reader's `CloseWithError` of a custom error (an `Is` claiming any target, or panicking) reaching `Write`.
+- **Reach.** The axiom's post gets stronger (the contract at `E := errStrOk` implies it at `True`); its one user, `newSnapshotReaderCloser`, weakens it back. No other axiom mentions `io.Pipe.spec`.
+- **Decision.** Step (c) of F2b-2 (coordinator-E 7440891435); the trusted text needs coordinator-E's OK at the land request.
+
+## 2026-12-05 — F2b-2's chain: a streamed request body's `Read` errors are `errStrOk` (F2b of `notes/audit.md`; coordinator-E #89 7440891435)
+
+- **Specs.** `http.streamReaderOk`, `http.streamReads` (parameter `E`, default `True`) and `http.streamHas` (`Proof/net/http/Boundary.lean`: **trusted text**, what `NewRequest_spec` takes); `io.MultiReader.spec` (**trusted**); `io.PipeWriter.CloseWithError.spec` (**trusted**); `backend.readerStreams`' meaning (opaque, its docstring: **trusted**); `backend.writerOk` (parameter `E`); `bbolt.Tx.WriteTo.spec`, `backend.snapshot.WriteTo.spec` (proved); `os.readerAtOk` of `Proof/os/ReaderAt.lean` (proved lemma).
+- **Defect.** `roundTripperOk` claims `errStrOk` of `RoundTrip`'s error, and Go's `RoundTrip` returns a streamed body's `Read` error itself (review `notes/axiom-review/http-stream-close.md`, F2b), but `streamHas` said nothing of those errors. F2b-1 fixed `Close`; this fixes `Read`.
+- **Change.**
+  - `streamReaderOk`'s post adds `⌜err = nil ∨ err = e⌝ ∨ E err`; `streamHas` reads at `E := http.errStrOk`. The server side (`bodyStream_streamReaderOk`) stays at `True`.
+  - `io.MultiReader.spec`'s post: `http.streamReads mr … http.errStrOk`, its `readerStreams` reader's errors being `errStrOk` (its meaning, now stated in the docstring).
+  - `io.PipeWriter.CloseWithError.spec`'s pre adds `http.errStrOk err` (the reader's `Read`s return `err` itself).
+  - Discharged: `newSnapshotReaderCloser` passes `snapshot.WriteTo`'s error, whose post now gives `errStrOk err` (pre: the writer at `E := errStrOk`); `bbolt.Tx.WriteTo` likewise, through `io.CopyN` at `E := errStrOk` over `os.readerAtOk`'s file errors (`errStrOk_of_osErrKnown`, step (d)) and the pipe's writer errors (step (c)); the meta-page error via `errorString_errStrOk`. `newSnapshotReaderCloser` no longer weakens the pipe's contract to `True`.
+- **Evidence.** Go: `bytes.Buffer.Read` fails only with `io.EOF` (swallowed by `MultiReader`); the exact reader adds `ErrShortRead`/`ErrExpectEOF` (`*errors.errorString`); the pipe reader returns `io.EOF`, `ErrClosedPipe` or the writer's `CloseWithError` value itself. Review `notes/axiom-review/stream-read-errstr.md`; Go check `examples/axiomcx/streamreaderr` (6 tests, PASS ×30, `-race`), whose excluded case shows a writer error with a panicking `Is` reaching the body's `Read`.
+- **Reach.** `streamHas` gets stronger (what `NewRequest` takes), proved by its one producer `createSnapBody` (unchanged: `MultiReader`'s post gives it); `MultiReader`'s post stronger, its `readerStreams` premise's meaning stated; `CloseWithError`'s pre stronger, its one caller (`newSnapshotReaderCloser`) discharges it. Trust base unchanged in count (309 axioms, 62 opaques).
+- **Decision.** The chain step of F2b-2 (coordinator-E 7440891435); the trusted texts need coordinator-E's OK at the land request. (This entry was written after the edits, at the commit: an oversight, recorded here.)
 ## 2026-12-05 — mvcc's `mvccImage_commitSt.law` runs only at `⊤` and assumes nothing pending, so the server's certificate law cannot apply it inside bbolt's commit accessor (the batch lock's image row, step 1′; **applied** 2026-12-05, branch `imgrow/2026-12-05`)
 
 - **Spec.** `mvccImage_commitSt.law` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`, section
@@ -19756,6 +20018,82 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - Reach (§13.10.7): the four `bootstrap.wp_proof*` only.
 - **Decision.** Proposed. The `bootEnded` guard (`consLk`, `Lk.B`) is a change beyond (P)+D1+D2 and gets a fresh
   non-author review before B1/B2/B3 build on it.
+## 2026-12-05 — mvccfull's `checkKV.spec` takes the key-value's six visible fields, not its whole struct (#81 D-W, helper s11w of grpc lead 11; decided: grpc lead 11, proof-internal, example helper)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/mvccfull/checkKV.lean` (`checkKV.spec`, the example's test
+  helper `checkKV`; callers `checkRangeAt.wp_proof`, `stream.receive.wp_proof`). Not in the spec plan.
+- **Defect.** The precondition took the whole `p ↦{dq} v` (`mvccpb.KeyValue`, its `state`, `unknownFields`, `sizeCache`
+  included) and the post gave nothing of it back, though `checkKV` reads only the six visible fields. After D-W
+  (`mvcc.kvPtrFixed` = protobuf's frozen `KeyValue`, `EtcdPb.kvRoC`, its runtime cells in protobuf's invariant, F3) a
+  watch event's key-value has no whole-struct points-to, so `stream.receive` (which checks the events it receives
+  with `checkKV`) cannot meet the old precondition.
+- **Evidence.** `examples/mvccfull/mvccfull.go`'s `checkKV` reads `kv.Key`, `CreateRevision`, `ModRevision`,
+  `Version`, `Value`, `Lease` only; `checkKV.wp_proof` uses only those points-tos.
+- **Change (done, commit "D-W C1b").** Before: pre `p ↦{dq} v ∗ v.Key' ↦*{dk} kk ∗ v.Value' ↦*{dv} vv`, post
+  `v.Key' ↦*{dk} kk ∗ v.Value' ↦*{dv} vv`. After: pre and post both `p.[KeyValue, F] ↦{dq} v.F'` for the six fields
+  `F` ∈ {`Key`, `CreateRevision`, `ModRevision`, `Version`, `Value`, `Lease`} `∗ v.Key' ↦*{dk} kk ∗ v.Value' ↦*{dv} vv`
+  (`kvMatches` unchanged). Weaker pre, stronger post. `checkRangeAt` splits its owned struct (`iStructNamed`) and
+  passes the fields (it dropped the struct after the call before, and still does); `stream.receive` passes
+  `mvcc.kvPtrFixed_fields`' fields.
+- **Decision.** grpc lead 11 (#81, D-W scope; proof-internal, an example's helper: no axiom, no trust change).
+
+## 2026-12-05 — D-W: mvcc's watch events and key-values are protobuf's frozen messages (`mvcc.kvPtrFixed`, `mvcc.evIs`, `mvcc.evRd`; `mvcc.kvCOf` moved, `mvcc.evCOf` new) (#81 F3's model half, helper s11w of grpc lead 11; decided, coordinator-E #81 7432509805 and 7442947810)
+
+- **Spec.** The definitions, all in `Proof/go_etcd_io/etcd/server/v3/storage/mvcc/InvWatchBatch.lean` (importable,
+  `etc/api/mvcc.txt`): `mvcc.kvPtrFixed`, `mvcc.evIs`, `mvcc.evRd`. Unchanged text whose meaning moves through them:
+  `prevKvIs`, `evPk`, `evOwn`, `ownEventBatch`, `ownWatcherBatch`, the watchable store's invariant (`InvWatchStore`
+  `watchStoreBody`/`watchStoreInv`/`isWatchableStore`), `isMvcc` (`Spec/.../mvcc/Api.lean`, sealed), `wrespIs`; the
+  specs naming them (mvcc's `kvsToEvents`, `rangeEvents`, `newWatcherBatch`, `watchableStore.notify`,
+  `eventBatch.add`, `watcherBatch.add`, `watcher.send`; v3rpc's `IsCreateEvent`, `filterNoPut`, `filterNoDelete`); the
+  old trusted Watch reply model `watchRespMsg`/`watchRespRecv` (`v3rpc/InvWatchStream.lean`, registered by the axiom
+  `v3rpc.pbWatchResponseT_reg`). No `TopLevelRobustness` statement is reached. SpecPlan's `ApiWatch` already holds a
+  reply's events as protobuf's instance: D-W moves toward it.
+- **Defect.** F3 (`notes/axiom-review/watch-keepalive-size-frame.md`): false as stated. `kvPtrFixed` held the whole
+  `KeyValue` struct `↦□`, `evIs` the whole `Event` struct `↦□`, `evRd` the `state`/`unknownFields`/`sizeCache` cells
+  `↦□`. These events (the per-watcher copies, the store's `KeyValue`s they point to) are what grpc's `Send` marshals,
+  and `proto.Marshal` stores each level's size cache and `MessageState` (protobuf-go `internal/impl/encode.go`), so the
+  persistent facts described cells Go overwrites; through `evIs` the old trusted Watch model's `send` and `recv`
+  repeated the claim.
+- **Evidence.** Go: `watch.go:441-455` (`sendWatch` copies each event, writes `PrevKv` into the copy),
+  `watcher_group.go:89-93` (the per-watcher copies), `watchable_store.go:459-474`, `watchable_store_txn.go:31-38` (the
+  store's key-values and events), grpc's codec `Marshal` (`proto.Size`, then a marshal). Every producer builds a
+  literal or a decode with nil unknown fields, still owned at allocation, so `pbMsg_alloc` applies: `kvsToEvents`
+  (T1-nil), `watchableStoreTxnWrite.End`, `newWatcherBatch`, `sendWatch`'s `PrevKv` (`rangeKeys`' `kvPtrIs`, D1), the
+  tree store (`PerTypeWatch`'s `treeWp_kvFixed`/`treeWp_ev`); all re-proved over the new bodies through the laws of
+  commit C1 (`kvPtrFixed_intro`, `evIs_intro`, `evOwn_intro`, `mvcc.kvPtrIs_fixed`).
+- **Change (done, commit "D-W C2").**
+  - `mvcc.kvCOf` moved unchanged from `txn/KvPtrRoC.lean` into `InvWatchBatch.lean` (`⟨kv.key, kv.createRev,
+    kv.modRev, kv.version, kv.value, kv.lease, []⟩`); `mvcc.evCOf ev := ⟨evType ev, some (kvCOf ev.kv),
+    ev.prevKv.map kvCOf, []⟩` new.
+  - `kvPtrFixed p kv`: before `∃ ks vs st uf sc, ks ↦*□ kv.key ∗ vs ↦*□ kv.value ∗ p ↦□ {state' := st, Key' := ks,
+    CreateRevision' := kv.createRev, ModRevision' := kv.modRev, Version' := kv.version, Value' := vs, Lease' :=
+    kv.lease, unknownFields' := uf, sizeCache' := sc}`; after `EtcdPb.kvRoC p (kvCOf kv)`.
+  - `evIs e ev`: before `∃ p q st uf sc, ⌜e ≠ null ∧ p ≠ null⌝ ∗ e ↦□ {state' := st, Type' := evType ev, Kv' := p,
+    PrevKv' := q, unknownFields' := uf, sizeCache' := sc} ∗ kvPtrFixed p ev.kv ∗ (match ev.prevKv with none => ⌜q =
+    null⌝ | some pk => kvPtrFixed q pk)`; after `EtcdPb.eventRoC e (evCOf ev)`.
+  - `evRd e ev`: before `∃ p st uf sc, ⌜e ≠ null ∧ p ≠ null⌝ ∗ state ↦□ st ∗ Type ↦□ evType ev ∗ Kv ↦□ p ∗
+    unknownFields ↦□ uf ∗ sizeCache ↦□ sc ∗ kvPtrFixed p ev.kv`; after `∃ p, ⌜e ≠ null ∧ p ≠ null⌝ ∗ Type ↦□ evType ev
+    ∗ Kv ↦□ p ∗ kvPtrFixed p ev.kv ∗ pbMsg mvccpb.Event e []`.
+  - Laws re-proved over the new bodies (the only proofs that unfold them): C1's six, `evRd_modRev`, `evOwn_intro`,
+    `evOwn_persist`; new `prevKvIs_optKv` (`prevKvIs q pk = EtcdPb.optKv q (pk.map kvCOf)`) and `evIs_roC` (`evIs e ev
+    ⊣⊢ EtcdPb.eventRoC e (evCOf ev)`). Removed, unused: `evIs_evRd` (its proof would need `eventRoC`'s body),
+    `kv_fields`, `event_fields`. `InvWatchBatch` now imports `mvccpb.PbEventIntro` and `PbKeyValueIntro` (which bring
+    `etcdserverpb.PbPutResponse`'s `optKv`: a layering oddity, mvcc depending on etcdserverpb's proof modules).
+  - Polarity (no spec text changes): posts and invariants that give `evIs`/`evRd`/`kvPtrFixed` no longer give
+    hidden-cell `↦□` facts; they give `pbMsg` and unknown fields `[]`. Pres that take them ask for the same.
+  - The axioms whose meaning moves (`reach4.py mvcc.kvPtrFixed mvcc.evIs mvcc.evRd` on lean `2d50a22eeb`): 22, as
+    DW-PLAN2 §2 lists (`v3rpc.pbWatchResponseT_reg`, send a pre of the stream contract and recv a post;
+    `EtcdServer.rangeStream`, `EtcdServer.leaseTimeToLive`, `Serve_dist`, `NewPeerHandler_dist`, 16 client-op dist
+    axioms, all pres; `etcd_dist.authd.New_user_dist`, a post). Through the new bodies they newly reach
+    `EtcdPb.eventRoC` (18: those reaching `evIs`; the `evRd`-only paths reach `kvRoC` and `pbMsg`),
+    `EtcdPb.kvRoC`/`optKv` (18) and `pbMsg` (1, `pbWatchResponseT_reg`); checked again after C2 with `reach4.py`.
+  - Pending: the old model's recv now claims the received events' and key-values' unknown fields are `[]`; whether
+    that is new trust (a peer of another etcd version sending unknown fields) is for the fresh `axiom` review of
+    `pbWatchResponseT_reg` and `New_user_dist` (Q2/Q3, run by the grpc lead).
+- **Decision.** coordinator-E #81 7432509805 ("D-W: OK, as its own step after F1's fix branch") and 7442947810 (Q1: the
+  direct form over `eventRoC`/`kvRoC`; Q2: OK, recv's claim pending the review's Go evidence; Q3: in-depth reviews of
+  `pbWatchResponseT_reg` and `New_user_dist`, the precondition-only ones (26 at the plan, 20 on lean now) on the shared argument; Q4: the old model may
+  depend on `kvRoC`/`eventRoC`/`optKv`/`pbMsg`).
 ## 2026-12-05 — the auth-off member's TLS fallback off: `memberUpL`/`memberUpLK` (and `memberBuiltL`/`memberBuiltLK`) gain `srvCfgFieldAddr s "ClientCertAuthEnabled" ↦□ false`; `Serve_dist.kvNR.law` gains it and `srvInterceptorNR iu`; `Serve_dist.servesOff.law` and `wp_proofOff` gain the named law `Serve_dist.unaryNR.law` (#84 part 2 / (ii) lead's 7442943734; OK: coordinator-E, #84 7442947622)
 
 - **Specs.** Defs-level predicates the dist specs are written in: `etcdstart.memberUpL`, `memberUpLK`
@@ -19850,6 +20188,36 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** coordinator-E #81 7443754981 item 1 (a): fix now, ahead of D-W; ledger first, reach gate, a short fresh
   `axiom` review with the torn-marshal program as regression (it must be unprovable: the handler cannot keep a write
   permission to `kbs[0]` after giving `ks ↦*□ ss`). Subsumed later by (b).
+
+## 2026-12-05 — C2b: the Watch reply models' `send` pins the unknown fields to `[]` at every level (`v3rpc.watchRespMsg`, `v3rpc.watchRespSendU`) (#81 D-W, helper s11w of grpc lead 11; decided, coordinator-E #81 7445198853)
+
+- **Spec.** `v3rpc.watchRespMsg` (`v3rpc/InvWatchStream.lean`, the old trusted Watch reply model's `send`, registered
+  by the axiom `v3rpc.pbWatchResponseT_reg`); `v3rpc.watchRespSendU` (`v3rpc/WatchRespCodec.lean`, the restated,
+  untrusted model's `send`). The models' `recv` (`watchRespRecv`, `watchRespRecvU`) are separate definitions and do
+  not change. The producer laws W1/W1c (`WatchIface.lean`, `WatchIfaceU.lean`) gain the premise `hc.uf = []`.
+- **Defect.** F10 class (coordinator-E #81 7443754981 item 3): after D-W the old model's `send` pinned the events',
+  key-values' and previous key-values' unknown fields (`eventRoC`/`kvRoC` at `uf = []`) but not the reply's own nor
+  its header's (`hdrFull`: five fields); the restated `send` pinned none (`watchRespToW` ignores them). A sender's
+  unknown bytes would then be free, and they override what the client decodes.
+- **Evidence.** Every producer meets the pin: the reply literals of `sendLoop`/`recvLoop` (`unknownFields: nil`, W1's
+  `hu`), their headers from `newResponseHeader` (its post gives `c.uf = []`), the events from mvcc (`evCOf`'s `uf =
+  []`, `evCOf_noUf`). grpc's marshal never writes `unknownFields`, so `↦□ slice.nil` of the reply's own cell stays true.
+- **Change (done, commit "D-W C2b").**
+  - `watchRespMsg l m`: before `⌜l ≠ null⌝ ∗ ∃ h sl ps, Header ↦□ h ∗ hdrFull h m.hdr ∗ WatchId ↦□ … ∗ … ∗ Fragment ↦□
+    … ∗ Events ↦□ sl ∗ sl ↦*□ ps ∗ ⌜ps.length = m.evs.length⌝ ∗ [∗list] mvcc.evIs`; after `⌜l ≠ null⌝ ∗ ∃ h sl ps hc,
+    Header ↦□ h ∗ EtcdPb.hdrRoC h hc ∗ ⌜hc.uf = [] ∧ watchHdrToM hc = m.hdr⌝ ∗ unknownFields ↦□ slice.nil ∗ WatchId ↦□
+    … ∗ … (the rest unchanged)`. (`watchHdrToM`'s module `WatchWire` now imports `WatchMsgModel` instead of
+    `InvWatchStream`, which imports it: no definition moved.)
+  - `watchRespSendU l m`: the pure part gains `watchRespNoUf c` (new: `c.uf = []`, the header's `uf = []`, every event
+    `evNoUf`: its `uf`, its key-value's and its previous key-value's `= []`).
+  - Both docstrings: `[]`, not `ufWire`, only because watch replies are built locally and never relayed; if a relaying
+    path (e.g. grpcproxy's watch) is ever served, the pin must become `ufWire`.
+  - Direction: `send` is what a sender gives up (a pre of the stream contract's `Send`), so the old model's
+    registration claims less. Reach (`reach4.py v3rpc.watchRespMsg`): `pbWatchResponseT_reg` (send) and, through
+    `watchConnFacts`' `isGrpcStreamsMd (Rep := pbWatchResponse)`, the 16 client-op dist axioms (pres, inside the watcher
+    mutex guard's antecedent) and `New_user_dist` (post); the client only receives replies, so for them too the change
+    is on the senders' side. `watchRespSendU`, `watchRespNoUf`: no axiom reaches them.
+- **Decision.** coordinator-E #81 7445198853 (C2b OK).
 ## 2026-12-05 — `ProtoMsg.wireLen`'s and `StreamMsg.wireLen`'s docstrings: the size bound's real scope (F10 sweep; decided: coordinator-E #81 7444218492)
 
 - **Spec.** Trusted text, docstrings only: `ProtoMsg.wireLen` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and

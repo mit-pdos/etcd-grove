@@ -67,7 +67,7 @@ theorem os.File.ReadAt.wp_heldW (hRead : os.File.ReadAt.specRacyLt (GF := GF) (h
   have held : ∀ i, i < xs.length → ∀ b, (xs[i]?).map Prod.fst = some b →
       os.heldByte [(0, dqb, xs)] i b := fun i _ b hb =>
     ⟨_, List.Mem.head _, Nat.zero_le _, by simpa using hb⟩
-  icases Hr with (%hc | ⟨%pe, %hpe, #Hek, %hne⟩)
+  icases Hr with (%hc | ⟨%pe, %hpe, #Hek, -, %hne⟩)
   · rcases hc with ⟨rfl, hfull⟩ | ⟨rfl, hlt, hall⟩
     · iapply HΦ
       iframe Hfo Hfd Hb

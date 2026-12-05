@@ -11,7 +11,7 @@ exact-size reader `NewMessage` wrapped
 around `rc` (`pioutil.NewExactReadCloser(rc, size)`), whose complete streams are `rc`'s (it returns
 `io.EOF` only with `rc`'s, every byte passed through; on a short or long stream an error) and
 whose `Close` (closing `rc`, the pipe's reader end: from any goroutine, concurrently with a `Read`,
-more than once) returns: true of every `msgIs` because only `NewMessage` makes it, of a reader whose
+more than once) returns `nil` or `ErrShortRead` (`snap.closeErr`, F2b-1, 2026-12-05): true of every `msgIs` because only `NewMessage` makes it, of a reader whose
 `Close` returns (`io.rcCloseOk`, its premise; sweep repairs 1, S1, 2026-11-08). (Proved from `msgIs`'s definition since 2026-11-19.)
 -/
 module
@@ -49,7 +49,7 @@ abbrev snap.Message.fields.spec : Prop :=
       □ (∀ Φ : List w8 → Prop, backend.readerStreams rc Φ -∗ backend.readerStreams rd Φ) ∗
       □ {{ (True : IProp GF) }}
           (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
-        {{ (err : GoInterface), RET #err; True }}
+        {{ (err : GoInterface), RET #err; snap.closeErr err }}
 
 end spec
 
