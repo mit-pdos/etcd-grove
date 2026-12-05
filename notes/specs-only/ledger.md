@@ -15970,6 +15970,17 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   change: `needsInit` re-initializes every ≤ 4-page mixture but init's whole image (such a file holds `∅`,
   `openOK_initPartial`), or (3) a fork change to `init`'s meta order (slot 1, sync, slot 0), which still needs the two
   facts. Pending the lead (recommended: (2)).
+- **Correction (2026-12-05, #88 7444423560, coordinator-E option 1): `Open.specC`'s error arm.** The text approved in
+  7437308762 returns `osNames j (.only [b]) (DFrac.own q) h` unchanged on `¬ PathFits (child d b)`; unprovable at an absent
+  name, since `os.OpenFile.specCreateS`'s error arm does not exclude a create (`wp_oldCreateS` in the `¬ PathFits` case).
+  The arm becomes `∃ oc, crOut j b h (DFrac.own q) oc` (as `Open.wp_proofCN` states it). Not yet in the public text
+  (step E).
+- **Step C decision (2026-12-05, the #88 lead): option (i), no further fork change.** `needsInit` keeps a ≤ 4-page
+  zero/`initImg` mixture whose two metas validate and one of which is over its pages; its proof needs (a) the init
+  ordering (some meta byte nonzero ⇒ pages 2 and 3 are `init`'s whole pages: the fork's `init` syncs them before any
+  meta byte) and (b) a validating mixed meta is `init`'s (a kernel-checked FNV-64a computation over the ≤ 2^5
+  zero-subsets). `fileInitC` gains the ordering conjunct (its body is sealed: the approved statement's shape is
+  unchanged; the crash law gives the stronger form). Not yet applied.
 ## 2026-12-04: B3's approved restatements (`memberEnc`, `membersOf`, `ccValidOn`) not applied: `memberEnc := memberJson` is unsound, and the read is outside the model decoder's subset (Recover B3)
 
 - **Spec.** `apply.memberEnc` (opaque, `apply/RestModel.lean`) in `schema.membershipBackend.MustSaveMemberToBackend.spec`
