@@ -1,7 +1,8 @@
 /-
-`(*membershipBackend).MustSaveMemberToBackend(m)` (`membership.go`): the trust boundary for the
-member backend's save (D43 M5b′, 2026-10-26, the user's decision: a contract axiom over the
-tracked buckets, not proved through the batch lock's hook). Lean-first (no Rocq counterpart).
+`(*membershipBackend).MustSaveMemberToBackend(m)` (`membership.go`): the member backend's save. Until
+2026-12-04 a trust boundary (D43 M5b′, 2026-10-26, the user's decision: a contract axiom over the
+tracked buckets); since msm-noax proved over its body (`Proof/.../schema/membershipBackend__MustSaveMemberToBackend.lean`).
+Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -51,7 +52,9 @@ it puts the member `m` (owned, read: `json.Marshal`) as `members/<id> := json(m)
 the read buffer, the file header's Go basis: a read transaction right after sees it,
 `TestBksSaveThenRead`, and every other bucket as the writer has it, `TestBks2WriterAnySIdle`;
 2026-11-01, the backend-auth-split stage: until then the whole writer's half `rbOwn`), and returns
-`Post`. The `members` bucket exists (`UnsafePut` into a missing bucket is fatal). (R8, 2026-11-07:
+`Post`. The `members` bucket exists (`UnsafePut` into a missing bucket is fatal), and is in the backend's
+table (`d.P.has mvcc.membersBI`, msm-noax 2026-12-04, the ledger's entry: what `UnsafePut` takes, as
+`MustDeleteMemberFromBackend`'s). (R8, 2026-11-07:
 restated over mvcc's API, the same meaning: until then over mvcc's store names `γ` with `γ.kb =
 some d`, `mvcc.hookOk γ P f` (the store's batch-lock invariant `P`, its frozen non-`nil` hook `f`:
 here `isBackend` at `P`, `plHookRO d.γB f`, `f ≠ nil`), `mvcc.csContract` (the same as
@@ -61,7 +64,7 @@ abbrev schema.membershipBackend.MustSaveMemberToBackend.spec : Prop :=
   ∀ (mb lg : Loc) (d : mvcc.KBReal) (P : IProp GF) (f : GoFunc)
     (Pre Q Post : IProp GF) (S : GoString → Prop) (bk : GMap GoString backend.BktData) (m : Loc)
     (mm : apply.MemberM) (W : IProp GF),
-  S go!"members" → (bk.lookup go!"members").isSome →
+  S go!"members" → (bk.lookup go!"members").isSome → d.P.has mvcc.membersBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       schema.mbF go!"be" mb ↦□
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
