@@ -154,7 +154,18 @@ explicit hypothesis of the wiring until the batch-lock image row lands (#50 7436
   the same through `rsbRecPreM` (`rsbRecPre` kept, `rsbRecPre_M`). Plain corollaries, today's text word for word:
   `OpenSnapshotBackendPlain.lean`, `RecoverSnapshotBackendPlain.lean`; `SnapApplyWalk` (applySnapshot) and
   `recoverSnapshot` call them (one line each).
-- Next: Q4 (`bootOkRK`), then Q2 (`nameCrash2` over two claims), Q1 (`BkPh` without `settledS`), the `.recover` rows.
+
+**Q4 (ledger 2026-12-05 "`bootOkR` from one source"; commit `4730a6cc82`; NOT for landing before coordinator-E's sign-off).**
+`bootNewPoolM … t` (`isStopChansM … t`), `bootNewPool := bootNewPoolM … none` (`abbrev`); `bootOkRK … t Rw` (`Hnew` at
+`t`), `bootOkR … Rw := bootOkRK … none Rw`, `bootOkR_eq` by `rfl` (built). Full VM build 73919 jobs, exit 0.
+- **Reach scan** (fresh, every root: 10189 roots; `vmlake env python3 etc/tcb-report.py --collection <scan>` with
+  `nomention` of `bootOkR bootOkRK bootNewPool bootNewPoolM renStep fileAtI os.Rename.spec rsbRecPreM rsbRecPre`):
+  one axiom mentions the changed definitions, `bootstrap.wp_proofRestart`, through `bootOkR`, `bootOkRK` and
+  `bootNewPoolM` (`bootNewPool`, an `abbrev`, is unfolded away). Polarity: **post** only. `bootOkR` occurs in
+  `bootstrapRestartContract`'s two triples (`InvRestart.lean`, the success branch `⌜err = nil⌝ ∗ bootOkR …` of
+  each RET), which `bootstrap.specRestart` concludes. No axiom mentions `renStep`, `fileAtI`, `os.Rename.spec` or
+  `rsbRecPre(M)` (Q3's new text reaches no axiom).
+- Next: Q2 (`nameCrash2` over two claims), Q1 (`BkPh` without `settledS`), the `.recover` rows.
 
 ## Point 4: the payload's step law (2026-12-05; `KBStep.lean` in `dist/crash/`, VM build exit 0)
 
