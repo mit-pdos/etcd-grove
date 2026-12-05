@@ -15,7 +15,9 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
   drafts (`srvKBW`, `bkOpenRow`, `srvKeepRF`).
 - **`snapDirPre`: not mirrored yet.** `snapdir-pin/2026-12-04` is not in this repository's refs (local or origin), so
   `srvCrashImageAtK`'s docstring records the binders to add on merge.
-- **Route R (§R3'), written; see the build line below:** `recInv` with the forward link and the crashed side, `bkRecAt`,
+- **Route R (§R3'), written, last build NOT VERIFIED:** `InvNew` (with `bkRecAt_crash`), `NewAlloc`, `OpenBackendPlain`, the four specs
+  built green; `newBackend.lean` failed at 485 (`iexists` on `bkRecAt` without unfolding it), fixed in the last commit, whose
+  build (fk-lean1 log `build-etcd-crash-b4r-2026-12-04.log`) was still running at the stop. Check it first. `recInv` with the forward link and the crashed side, `bkRecAt`,
   `bkRecAt_crash` (`backend/InvNew.lean`); `newFileM … P W Pk md` whose crash update commits with `bkRecAt`;
   `cmt_alloc_crash` without `|NC=>`; the four specs pass `P W Pk`; stale "axiom" docstrings fixed.
 - **N1 check: atomicity holds** (§R3'); N1 not started (budget).
