@@ -100,11 +100,12 @@ def metaRevVal (v : GoString) : Prop := ∃ x : w64, 0 ≤ sint.Z x ∧ v = revB
 
 /-- **The values a real instance's hook may write at its own keys** (the backend-model predicate
 stage, 2026-12-05): the consistent index's and term's 8 bytes big-endian
-(`UnsafeUpdateConsistentIndex`'s `PutUint64`; `UnsafeDetectSchemaVersion` decodes them); the raft
-term's key unconstrained. -/
+(`UnsafeUpdateConsistentIndex`'s `PutUint64`; `UnsafeDetectSchemaVersion` decodes them), of a nonzero
+value (`unsafeUpdateConsistentIndex` never saves index `0` and saves the term only above `0`: a stored
+`0` would read as no value, `metaValsA`); the raft term's key unconstrained. -/
 def kbHV (k v : GoString) : Prop :=
   (k = go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes ∨
-    k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes) → ∃ x : w64, v = u64Be x
+    k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes) → ∃ x : w64, x ≠ W64 0 ∧ v = u64Be x
 
 /-- The backend's parameters of a real instance: the hook's buckets all but `Key`, `Key` the one
 safe-range bucket, the hook's own keys the consistent index's three in `Meta` (its index, its term and,

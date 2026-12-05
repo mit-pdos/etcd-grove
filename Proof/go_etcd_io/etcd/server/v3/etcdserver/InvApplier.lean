@@ -884,9 +884,25 @@ abbrev srvBeIface (be : Loc) : GoInterface :=
 /-- **What a reader of `s.be` knows of the backend `d`** (persistent; D22 receiver epochs, S7b,
 2026-10-23): its contract at the store's late-bound writer resource and some hooks' resource
 (`backend.isBackend`), what the storage-version monitor writes it through. True of every backend
-the server ever holds, so it is kept in `s.bemu`'s lock invariant with the field (`bemuP`). -/
+the server ever holds, so it is kept in `s.bemu`'s lock invariant with the field (`bemuP`). (The
+backend-model predicate stage, part 2, 2026-12-05) And its hook values' bit at `true` (`hvV`: every
+open is of data holding the protocol's meta keys, `KBReal_hvWfD_of_metaIs`), what `StorageVersion`'s
+read of the consistent index and term needs; and the backend's pool of reader slots (`rdPool`,
+persistent), from which a reader of `s.bemu` checks out its slot with its thread token. -/
 def srvBeRO (d : mvcc.KBReal) : IProp GF :=
-  iprop(∃ (gx : GName) (Pk : IProp GF), backend.isBackend d.γB d.P (mvccW gx) Pk d.be)
+  iprop(∃ (gx : GName) (Pk : IProp GF), backend.isBackend d.γB d.P (mvccW gx) Pk d.be ∗
+    backend.hvV d.γB true ∗ backend.rdPool d.γB d.P d.be)
+
+/-- The apply thread's reader pool holds the backend's (persistent) pool of reader slots. -/
+theorem bkRPool_rdPool (γ : backend.BNames) (P : backend.BParams) (b : Loc) :
+    backend.bkRPool (GF := GF) γ P b ⊢ backend.bkRPool γ P b ∗ backend.rdPool γ P b := by
+  unfold backend.bkRPool
+  iintro ⟨#Hp, Hs⟩
+  isplitl [Hs]
+  · isplitr
+    · iexact Hp
+    · iexact Hs
+  · iexact Hp
 
 instance srvBeRO_persistent (d : mvcc.KBReal) : Persistent (srvBeRO (GF := GF) d) := by
   unfold srvBeRO; infer_instance
@@ -896,7 +912,7 @@ instance srvBeRO_persistent (d : mvcc.KBReal) : Persistent (srvBeRO (GF := GF) d
 theorem srvBeRO_etcdVerifyOff (d : mvcc.KBReal) : srvBeRO (GF := GF) d ⊢ ⌜EtcdVerifyOff (GF := GF)⌝ := by
   iintro #H
   iunfold srvBeRO at H
-  icases H with ⟨%gx, %Pk, #Hb⟩
+  icases H with ⟨%gx, %Pk, #Hb, -⟩
   iapply backend.isBackend_etcdVerifyOff $$ Hb
 
 /-- **The apply thread's part of the server's backend** (D22 receiver epochs, S7b, 2026-10-23;

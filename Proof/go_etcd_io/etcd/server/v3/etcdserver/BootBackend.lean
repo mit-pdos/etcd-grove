@@ -164,6 +164,17 @@ def bootNewPool [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : ba
     backend.rdAuth γ P b ∗ backend.rdStock γ P b ∗
     backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot b ∗ backend.rbClaimToks γ P (fun _ => True))
 
+/-- **`bootNewPool` gives the hook values' bit at `hvWInit P D`**, keeping it (the backend-model
+predicate stage, part 2; as `backend.newPostK_hvV`). -/
+theorem bootNewPool_hvV [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : backend.BNames)
+    (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) :
+    bootNewPool γ P W Pk K b D ⊢ bootNewPool γ P W Pk K b D ∗ backend.hvV γ (backend.hvWInit P D) := by
+  unfold bootNewPool
+  iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, Hfk, H13, H14⟩
+  icases backend.fkCl_hvV_keep γ P D $$ Hfk with ⟨Hfk, #Hv⟩
+  iframe
+  iexact Hv
+
 end boot
 
 end EtcdGrove
