@@ -94,7 +94,9 @@ whose WAL slot carries the share) gives them back: `bootstrap` only probes the d
 -- (#88 B9, 2026-12-05, coordinator-E's OK #88 7437441933) The backend's `isBolt` in the post now holds, under
 -- `metalock`, the committed version's synced mark (`metaR`'s `syncedB B C.txid`): exactly what the proved `bolt.Open`
 -- mints, and true of the translated bbolt fork only by its F1 fix (`upamanyus/bbolt@9084601`: `writeMeta` holds
--- `metalock` across the meta's `fdatasync`). A pin bump that drops F1 breaks `Open`'s proof, not this axiom silently.
+-- `metalock` across the meta's `fdatasync`) and `Open`'s sync of the whole file before mapping it (c5a6065/2f6fcff:
+-- a restart after a kill between a meta write and its sync). A pin bump that drops either breaks a bbolt proof, not
+-- this axiom silently. Review: `notes/axiom-review/bootstrap-synced.md` (survives).
 axiom bootstrap.wp_proofRestart : bootstrap.specRestart (GF := GF) (hG := hG)
 
 end proof
