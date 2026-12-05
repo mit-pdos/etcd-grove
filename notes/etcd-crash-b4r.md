@@ -18,12 +18,15 @@ keep-form image at `L'`.
   needs: `bkRowK_next_settled`, `bkRowK_next_open0` at the floored payload `srvKBWF`; the `.recover` rows are `False`),
   `snapDir_crash_law_holds` (the law's credit), `restartFactsK`, `nodeCrash`, `imageRowsK`, `snapRowB2_ofK`; the
   instances of the law's crash rest and `osInv` moved to the WAL area's (`crashRest_walA`, `osInv_walA`).
-- **One `sorry`, `walHandleK_crash` (the WAL row's `.handle` phase): not provable as the row stands.** `srvWalRowT …
-  .handle` holds `walHistH h (walRestartHist Hs) true` but neither `walSyncedLb h.dir h.γ.inc |Hs|` nor the history's
-  facts at `σ` (`walFilesFactsC`), so a crash may leave any prefix (`walHistH_crashRT` at mark 0) whose contents need
-  not be `σ`, which the image's `StorageHoldsHF Sr σ` needs. Proposed fix (point 1's `srvWalRowT`, R4's owner and 03 to
-  OK, a ledger entry first): the `.handle` arm keeps the files' synced mark and `walFilesFactsC`'s facts at
-  `walRestartHist Hs` (what `.files` had before `openWALFromSnapshot`); no producer of `.handle` exists yet.
+- **The `.handle` arm, strengthened** (ledger 2026-12-05, "the WAL row's `.handle` arm keeps the files' synced mark
+  and read facts"; OK 94365971 #50 7437780657, etcd-grove-03's OK on the definition pending): `srvWalRowT … .handle` now
+  holds the open WAL at the files' incarnation (`h.γ.inc = B.iw`: `wal.Open.spec` keeps the incarnation, its update
+  `walDirIsI dir ic o → walDirIsI dir ic _` and handle `walOpeningF w dir s ic`) with `h.md = walMetaEnc id B.cid`,
+  the mark `walSyncedLb B.a.dir B.iw |walRestartHist B.Hs|` (the restart's post `wal.restartOkL` gives it at
+  `h.γ.inc`), and `walRead B.Hs = some B.σ ∧ walCommitLe ∧ walCommitMono ∧ walIdxLe` (what `walFilesK` needs of the
+  history; not `walFilesFactsC` whole). With it `walHandleK_crash` is proved (the mark is the history's length, so a
+  crash leaves all of `walRestartHist B.Hs`): **`srvKeepRF_crash_law_holds` has no `sorry`.** No producer of `.handle`
+  exists yet: whoever writes the `.files → .handle` step supplies these from `wal.restartOkL` and the files row.
 - **Left:** the `.recover` rows' arms of `bkRowK_next` once R4 point 3 gives them rows (`bkRowNext_law_holds`'s renamed
   arm is the model); `bkRowK_next_open0` again when (F) gives `.open0` a fraction of the claims.
 - **Before the land queue:** `.recover` phases' `False`/`True` placeholders in `srvRowsT`/`srvRowsP` must be filled by R4

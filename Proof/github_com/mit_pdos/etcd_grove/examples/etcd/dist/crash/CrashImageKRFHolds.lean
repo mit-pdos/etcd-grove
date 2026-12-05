@@ -13,6 +13,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.Cras
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashSteps
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalCrashRead
+import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -85,19 +86,41 @@ theorem walFilesK_crashK (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (iw 
     ipureintro
     exact ⟨by rw [ht, hH]; exact hr, by rw [ht, hH]; exact hcl, hmono', hidx'⟩
 
-/-- **The open WAL's history across a crash** (the `.handle` phase; NOT PROVABLE as the row stands, 2026-12-05):
-the `.handle` row (`srvWalRowT … .handle`) holds the open WAL's history `walRestartHist Hs` but neither the
-synced mark `walSyncedLb … |Hs|` nor the history's facts at `σ` (`walFilesFactsC`), so a crash may leave any
-prefix of the history (`walHistH_crashRT` at mark `0`), whose contents need not be `σ`, which the image's
-`StorageHoldsHF Sr σ` needs. The fix is the row's (R4 point 1's `srvWalRowT`): the `.handle` arm keeps the
-files' `walSyncedLb h.dir h.γ.inc |Hs|` and `walFilesFactsC`'s facts at `walRestartHist Hs` (what the files phase
-had before `openWALFromSnapshot`). Isolated here until the row carries them. -/
-theorem walHandleK_crash (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
+/-- **The open WAL's history across a crash** (the `.handle` phase): the open WAL at the files' incarnation `iw`
+(`wal.Open` keeps it), its history `walRestartHist Hs` synced to its end and reading to `σ` (the row's facts, ledger
+2026-12-05, "the WAL row's `.handle` arm keeps the files' synced mark and read facts"): a crash leaves the whole
+history (the mark is its length), as the kept files at the new generation's first incarnation, undropped. -/
+theorem walHandleK_crash (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (iw : Nat) (σ : StorContents)
+    (Hs : WalHist) :
     (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
-      (∃ h : WalH GF, ⌜h.toWalA = a⌝ ∗ walHistH h (walRestartHist Hs) true) ⊢
+      (∃ h : WalH GF, ⌜h.toWalA = a ∧ h.γ.inc = iw ∧ h.md = walMetaEnc id cid⌝ ∗
+        walHistH h (walRestartHist Hs) true) ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       WalFs.walSyncedLb a.dir iw (walRestartHist Hs).length) ∗
+      ⌜walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs ∧ walIdxLe (2 ^ 61 - 1) Hs⌝ ⊢
       ∃ Hs' : WalHist, ⌜Hs' = Hs ∨ Hs' = walRestartHist Hs⌝ ∗
         walFilesK { a with W := W' } id cid 0 σ Hs' false := by
-  sorry
+  iintro ⟨Hcs, ⟨%h, ⟨%ha, %hinc, %hmd⟩, Hh⟩, #Hsy, %hf⟩
+  obtain ⟨hr, hcl, hmono, hidx⟩ := hf
+  rcases h with ⟨a', inj, w, γ, md, γh⟩
+  simp only at ha hinc hmd
+  subst ha hinc hmd
+  letI := a'.ext; letI := a'.semOk; letI := a'.has
+  iunfold walHistH at Hh
+  icases Hh with ⟨%d, Hd, -, Hn, %hf2⟩
+  obtain ⟨hm, hsz, hes, hH, -, hpur⟩ := hf2
+  icases walFilesK_crash a' W' γ.inc d (walRestartHist Hs).length id cid hm hsz (hes rfl) hpur
+      $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hw⟩
+  · iframe Hcs Hd Hsy Hn
+  have ht : (walSrvHist d.H).take j = walRestartHist Hs := by
+    rw [hH]; exact List.take_of_length_le hj.1
+  iexists (walSrvHist d.H).take j
+  isplitr; · ipureintro; rw [ht]; exact .inr rfl
+  iapply Hw
+  ipureintro
+  rw [ht]
+  exact ⟨by rw [walRead_restartHist]; exact hr, (walCommitLe_restartHist Hs).2 hcl,
+    walCommitMono_restartHist hmono, walIdxLe_restartHist.2 hidx⟩
 
 /-- **The WAL row across a crash** (both phases): its crash token now (`treeSplitKW` takes it), and, given the WAL's
 new generation `W'` (`walCrashWal`), the kept files at `W'`'s first incarnation, at `Hs` or its restart form. -/
@@ -117,11 +140,12 @@ theorem srvWalRowT_crash (id : w64) (B : SrvRowsB GF) (w : WalPh) :
     iframe Hcs Hf
   | handle =>
     simp only [srvWalRowT]
-    iintro ⟨Hh, Ht⟩
+    iintro ⟨Hh, #Hsy, %hf, Ht⟩
     iframe Ht
     iintro %W' Hcs
-    iapply walHandleK_crash B.a W' id B.cid B.σ B.Hs
-    iframe Hcs Hh
+    iapply walHandleK_crash B.a W' id B.cid B.iw B.σ B.Hs
+    iframe Hcs Hh Hsy
+    ipureintro; exact hf
 
 /-- The backend row's file system and the old generation's shared mode (every phase whose row is not `False`). -/
 theorem srvBkRow_shared (B : SrvRowsB GF) (KT KP : IProp GF) (KB : Data → Data → IProp GF) (b : BkPh) :
