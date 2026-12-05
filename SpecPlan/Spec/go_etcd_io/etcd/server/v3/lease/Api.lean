@@ -22,9 +22,10 @@ range deleter; the lease list; recover; renew and the primary; the expiry channe
 ## The model (transparent)
 
 * `Cfg`: what the specs need of the lessor's configuration: its minimum TTL (`MinLeaseTTL`, every
-  grant and every recovered lease raised to it) and the **expiry mode** chosen at `NewLessor`
-  (`true`: the expiry channel may deliver any live lease at any time; `false`: under the trusted
-  deployment premise `leasesOutliveRun`, it never delivers).
+  grant and every recovered lease raised to it). Leases expire in every configuration: the expiry
+  channel may deliver any live lease at any time (Perennial's clock is arbitrary). (Until
+  2026-12-04 an expiry mode chosen at `NewLessor`, its `false` under the opaque deployment premise
+  `leasesOutliveRun`: retired by #89, `notes/specs-only/ledger.md`.)
 * `LessorState`: **the lessor's state as its writer sees it**: `leases` (the live leases: id to the
   `*Lease` object and its granted TTL), `items` (`itemMap`: a key's lease, `0` for none), `keys` (the
   item set of every `*Lease` object, live or not: a reader holding a revoked lease's object still
@@ -88,9 +89,6 @@ range deleter; the lease list; recover; renew and the primary; the expiry channe
   mvcc identifies `beTxHeld` with its `Mvcc.kbHeld` (`Mvcc.mvccDeleter_rdOk`'s premise).
 * `clusterOk cl` (transparent; verify round, A9 3c F3): the `cluster` interface value's `Version()`
   triple, which any client proves for its own type (mvccrand's `noCluster`; 2e's `*RaftCluster`).
-* `leasesOutliveRun` (opaque `Prop`): **the trusted deployment premise about time** (W0's
-  `EnvCfg.leaseExpiry = false`, `top.md` K2): no run loop of this run's lessors finds a lease
-  expired. Taken by `NewLessor` for the expiry mode `false`; nothing proves it.
 
 ## Intended realization
 
@@ -114,9 +112,9 @@ lock and `ForceCommit`) and one of the reader tokens. Each `*Lease`'s `mu` invar
 and `l.mu` together: `Keys()` reads under `l.mu` alone); `leaseObj γ l id ttl`: `l.ID ↦□ id`,
 `l.ttl ↦□ ttl`, the locks' invariants. `lessorReaders γ n`: `n` reader slots of each `RWMutex`.
 The run loop: holds `isLessor`, its own reader token and its fork's `threadTok` (what the
-checkpointer it calls needs; re-review RR4: not the caller's, which `NewLessor` gives back); it sends live objects on `expiredC` only
-with `c.expiry = true` (with `false`, an expiry found would contradict `leasesOutliveRun`: the run
-loop's time reasoning is the trusted part, `runLoop` being untranslated).
+checkpointer it calls needs; re-review RR4: not the caller's, which `NewLessor` gives back); it sends live objects on `expiredC`
+(any it finds expired, at any time: the run loop's time reasoning is the trusted part, `runLoop`
+being untranslated, and it constrains nothing, Perennial's clock being arbitrary).
 
 ## Laws
 
@@ -154,11 +152,10 @@ opaque Names : Type := Unit
 
 /-! ## The model -/
 
-/-- What the specs need of a lessor's configuration: the minimum TTL (`LessorConfig.MinLeaseTTL`)
-and the expiry mode chosen at `NewLessor` (see the header). -/
+/-- What the specs need of a lessor's configuration: the minimum TTL (`LessorConfig.MinLeaseTTL`).
+Leases expire in every configuration (see the header). -/
 structure Cfg where
   minTTL : Int
-  expiry : Bool
 
 /-- The TTL a lease asked with `ttl` is granted (or recovered with): raised to the minimum. -/
 def grantTTL (c : Cfg) (ttl : Int) : Int := max ttl c.minTTL
@@ -238,13 +235,6 @@ def LessorState.loaded (c : Cfg) (be : GoInterface) (rd : GoFunc) (B : Int → O
     bkt := B, be := be, rd := rd }
 
 end model
-
-/-- **Trusted deployment premise about time** (W0's `EnvCfg.leaseExpiry = false`, `top.md` K2): no
-run loop of this run's lessors finds a lease expired (`Remaining() ≤ 0` of a lease in its notifier
-while primary: the expiry `refresh` set from the checkpointed remaining TTL, or the TTL, plus
-`Promote`'s extension, has not passed). Opaque: nothing proves it; the program that starts the
-cluster takes it. -/
-opaque leasesOutliveRun : Prop
 
 /-! ## Resources -/
 
@@ -527,15 +517,15 @@ def lessorState_bkt.spec : Prop := ∀ γ n ls,
 def lessorState_beOk.spec : Prop := ∀ γ n ls,
   lessorState (GF := GF) γ n ls ⊢ beOk ls.be ∗ (beOk ls.be -∗ lessorState γ n ls)
 
-/-- **The expiry channel's receive** (`run`'s `select` arm): with the expiry mode on, expired leases'
-objects (`expiredSl`); with it off, nothing is ever received (the trusted premise
-`leasesOutliveRun` taken at `NewLessor`). The channel is never closed. -/
+/-- **The expiry channel's receive** (`run`'s `select` arm): expired leases' objects (`expiredSl`),
+in every configuration (any live lease may be found expired at any time). The channel is never
+closed. -/
 def expiredCh_recv.spec : Prop :=
   ∀ (γ : Names) (c : Cfg) (ch : GoChan) (Φ : GoSlice → Bool → IProp GF),
     expiredCh (GF := GF) γ c ch ⊢
       ∃ (_ : Pos.Countable GoSlice) (γc : ChanNames),
         isChan ch γc GoSlice ∗
-        (£ 1 ∗ £ 1 -∗ (▷ ∀ sl, (∃ ids, ⌜c.expiry = true⌝ ∗ expiredSl γ sl ids) -∗ Φ sl true) -∗
+        (£ 1 ∗ £ 1 -∗ (▷ ∀ sl, (∃ ids, expiredSl γ sl ids) -∗ Φ sl true) -∗
           recvAu γc GoSlice Φ)
 
 open go_etcd_io.etcd.server.v3.lease in

@@ -321,11 +321,11 @@ theorem leaseMembers_of (d : Deployment) (Hd : d.WellFormed) (c : ClusterNames) 
   · iexact Hs
 
 /-- **A lease workload's share** (kinds 7-9), from every member's `leaseMember` at a view with the lease mode its
-kind needs and injective lessor names. -/
+kind needs, injective lessor names and auth off. -/
 theorem lease_arm [ρ : RemoteGS] {w : Workload} {eps ns : List GoString} (Γ : DistView)
     (hk : w.kind = W64 7 ∨ w.kind = W64 8 ∨ w.kind = W64 9)
     (h8 : w.kind = W64 8 → Γ.kv.lm = .mono) (h9 : w.kind = W64 9 → Γ.kv.lm = .revocable)
-    (hinj : ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) :
+    (hinj : ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) (hauth : Γ.auth = false) :
     ([∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a) ⊢ wlShare (Gg := Gg) w eps ns := by
   rcases hk with h | h | h
   · rw [wlShare_leaseRead h]
@@ -333,21 +333,21 @@ theorem lease_arm [ρ : RemoteGS] {w : Workload} {eps ns : List GoString} (Γ : 
     iintro #H
     iexists Γ
     isplitr
-    · ipureintro; trivial
+    · ipureintro; exact ⟨hauth, trivial⟩
     · iexact H
   · rw [wlShare_leaseCatchup h]
     unfold leaseShare
     iintro #H
     iexists Γ
     isplitr
-    · ipureintro; exact ⟨h8 h, hinj⟩
+    · ipureintro; exact ⟨hauth, h8 h, hinj⟩
     · iexact H
   · rw [wlShare_leaseExpiry h]
     unfold leaseShare
     iintro #H
     iexists Γ
     isplitr
-    · ipureintro; exact ⟨h9 h, hinj⟩
+    · ipureintro; exact ⟨hauth, h9 h, hinj⟩
     · iexact H
 
 theorem budUnits_one [ρ : RemoteGS] (a : GoString) : budUnits (Gg := Gg) a 1 ⊢ budUnit (Gg := Gg) a := by
@@ -557,7 +557,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     exact lease_arm c.view hk
       (fun h8 => by show c.γk.lm = _; rw [hlm]; exact lmOf_catchup Hd ⟨w, List.mem_of_getElem? hj, h8⟩)
       (fun h9 => by show c.γk.lm = _; rw [hlm]; exact lmOf_expiry ⟨w, List.mem_of_getElem? hj, h9⟩)
-      hinj.1
+      hinj.1 rfl
   rcases class_authOff Hd ha with ⟨hw0, hn0⟩ | ⟨-, hls, hn0⟩ |
       ⟨j, s, ns, hj, hns, hsk, hoth, hnoth, hsb, hlmn⟩ | ⟨-, hpk, hn0, hlmn⟩
   · -- E: the members only

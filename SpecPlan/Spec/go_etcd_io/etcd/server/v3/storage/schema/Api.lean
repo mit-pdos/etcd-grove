@@ -22,8 +22,8 @@ abstractions it builds on"), as mvcc states its store over its storage contract:
   `lentKVs`), never readable after it (4c's `txBytes`).
 * `txRange tx S R`: an interval `UnsafeRange` of a whole bucket, in key order (a batch transaction,
   or a read transaction of `key` only).
-* `txWr tx S R` (transparent, persistent): **writing through `tx`**: `UnsafePut` (an entry bbolt
-  accepts: `putFits`), `UnsafeDelete`, `UnsafeCreateBucket` (a bucket `S` may create:
+* `txWr tx S R` (transparent, persistent): **writing through `tx`**: `UnsafePut` (a key bbolt
+  accepts: `keyFits`; an entry over bbolt's entry limit is the backend's `lg.Fatal`, an exit), `UnsafeDelete`, `UnsafeCreateBucket` (a bucket `S` may create:
   `S.canCreate`, separate from owning its keys) move `R V` to `R` of the changed view.
 * `R : View → IProp` is the **caller's** family (its share of the backend: a lock-held batch view of
   its part, a read transaction's snapshot of it); `S : Scope` says which buckets and which keys of a
@@ -475,20 +475,26 @@ def txRange (tx : GoInterface) (S : Scope) (R : View → IProp GF) : IProp GF :=
       WP (App (App (App (App (Val #(methods i.ty go!"UnsafeRange" i.v)) (Val #bv)) (Val #ks))
         (Val #es)) (Val #limit)) {{ Φ }}))
 
-/-- **An entry bbolt accepts**: a non-empty key within `maxKeySize`, key and value within
-`bboltEntryMax` (else `batchTx.unsafePut` is `Fatal`). -/
+/-- **A key bbolt accepts**: non-empty, within `maxKeySize` (else `batchTx.unsafePut` is `Fatal`). -/
+def keyFits (k : GoString) : Prop :=
+  k ≠ [] ∧ k.length ≤ Bbolt.maxKeySize
+
+/-- **An entry bbolt accepts**: a key it accepts (`keyFits`), key and value within `bboltEntryMax`
+(else `batchTx.unsafePut` is `Fatal`). -/
 def putFits (k v : GoString) : Prop :=
-  k ≠ [] ∧ k.length ≤ Bbolt.maxKeySize ∧ k.length + v.length ≤ Bbolt.bboltEntryMax
+  keyFits k ∧ k.length + v.length ≤ Bbolt.bboltEntryMax
 
 /-- **Writing through `tx`** (the batch transaction, its lock held, the caller's view `R V` of its
-scope `S`; see the header): `UnsafePut` (a key of the caller's, of an existing bucket, an entry
-bbolt accepts: `putFits`; the bytes read-only for good, the backend's buffer keeps them),
+scope `S`; see the header): `UnsafePut` (a key of the caller's, of an existing bucket, a key bbolt
+accepts: `keyFits`; the value unbounded: an entry over bbolt's limit makes the backend's put
+`lg.Fatal`, an exit, so no return; 2026-12-04, #89, `notes/specs-only/ledger.md`: was `putFits`, the
+entry bound a premise; the bytes read-only for good, the backend's buffer keeps them),
 `UnsafeDelete`, `UnsafeCreateBucket` (a bucket the caller may create). -/
 def txWr (tx : GoInterface) (S : Scope) (R : View → IProp GF) : IProp GF :=
   iprop(∃ i : GoInterfaceOk, ⌜tx = GoInterface.ok i⌝ ∗
     (□ ∀ (b : Bkt) (bv : GoInterface) (V : View) (m : BData) (ks vs : GoSlice) (k v : GoString)
         (Φ : val → IProp GF),
-      bucketAt b bv -∗ R V -∗ ⌜V b = some m ∧ S.has b k ∧ putFits k v⌝ -∗ ks ↦*□ k -∗ vs ↦*□ v -∗
+      bucketAt b bv -∗ R V -∗ ⌜V b = some m ∧ S.has b k ∧ keyFits k⌝ -∗ ks ↦*□ k -∗ vs ↦*□ v -∗
       ▷ (R (V.put b k v) -∗ Φ #()) -∗
       WP (App (App (App (Val #(methods i.ty go!"UnsafePut" i.v)) (Val #bv)) (Val #ks)) (Val #vs))
         {{ Φ }}) ∗

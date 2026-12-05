@@ -43,6 +43,8 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 abbrev leaseList.spec : Prop :=
   ∀ [π : NetProtoGS] (cl : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64),
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
+  -- (#84 part 2, group L, 2026-12-04) an auth-off view (the lease calls' theorems need it)
+  Γ.auth = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ memberCli cl ep V Γ mid }}
     (App (Val (@! client.leaseList)) (Val #cl))
@@ -57,6 +59,8 @@ and the ids of a snapshot of that history at an index `j ≥ n`, or an error. -/
 abbrev leaseList.specLive : Prop :=
   ∀ [π : NetProtoGS] (cl : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64) (n : Nat),
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
+  -- (#84 part 2, group L, 2026-12-04) an auth-off view (the lease calls' theorems need it)
+  Γ.auth = false →
   Γ.kv.lm = .revocable →
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (the lessor axioms' premise)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
@@ -75,6 +79,8 @@ lessor: `nil` and a listing with no id twice that has every lease of `G`, or an 
 abbrev leaseList.specGranted : Prop :=
   ∀ [π : NetProtoGS] (cl : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64) (G : List w64),
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
+  -- (#84 part 2, group L, 2026-12-04) an auth-off view (the lease calls' theorems need it)
+  Γ.auth = false →
   Γ.kv.lm = .mono →
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (the lessor axioms' premise)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →

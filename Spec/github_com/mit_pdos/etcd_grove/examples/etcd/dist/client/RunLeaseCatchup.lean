@@ -48,6 +48,8 @@ abbrev RunLeaseCatchup.spec : Prop :=
   Nonempty (WEnv GF) →
   threadBound GF ≤ 2 ^ 30 →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
+  -- (#84 part 2, group L, 2026-12-04) an auth-off view (the lease calls' theorems need it)
+  Γ.auth = false →
   Γ.kv.lm = .mono →
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (the lessor axioms' premise)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
