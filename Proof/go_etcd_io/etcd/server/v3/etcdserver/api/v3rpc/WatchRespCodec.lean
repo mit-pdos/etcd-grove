@@ -36,6 +36,7 @@ module
 
 public import Proof.google_golang_org.grpc.InvGrpcCodec
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatchStream
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchWire
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreeze
 
@@ -53,9 +54,6 @@ namespace v3rpc
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3
 
-/-- **A watch response's wire part**: the model without its ghost source. -/
-def watchRespWire (m : WatchRespM) : WatchRespM := { m with src := none }
-
 /-- A `KeyValue`'s content as etcd's key-value. -/
 def watchKvToM (k : EtcdPb.KvC) : EtcdKv :=
   ⟨k.key, k.createRevision, k.modRevision, k.version, k.value, k.lease⟩
@@ -64,9 +62,6 @@ def watchKvToM (k : EtcdPb.KvC) : EtcdKv :=
 def watchEvToM (e : EtcdPb.EventC) : mvcc.EvM :=
   { del := decide (e.type = W32 1), kv := (e.kv.map watchKvToM).getD ⟨[], 0, 0, 0, [], 0⟩,
     prevKv := e.prevKv.map watchKvToM }
-
-/-- A `ResponseHeader`'s content as the header model. -/
-def watchHdrToM (h : EtcdPb.HdrC) : HdrM := ⟨h.clusterId, h.memberId, h.revision, h.raftTerm, h.leaderId⟩
 
 /-- **A `*pb.WatchResponse`'s wire part, read off its content** (no header: the zero one; no source). -/
 def watchRespToW (c : EtcdPb.WatchRespC) : WatchRespM :=
