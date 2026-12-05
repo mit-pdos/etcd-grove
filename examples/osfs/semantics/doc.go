@@ -149,19 +149,19 @@
 //
 // Client premises (not part of the semantics; a theorem states them):
 //
-//	premise_sector_whole.go       WAL sectors come back whole        SectorWhole, valAt (a known limitation)
-//	premise_p1.go                 no torn meta validates (minibolt)  P1 (bboltfs/BootP1.lean), valAt
-//	premise_w1_one_moment.go      an accepted WAL frame's core (but  W1, W1Bytes, AsOfOne, AsOfW,
+//	assumption_sector_whole.go       WAL sectors come back whole        SectorWhole, valAt (a known limitation)
+//	assumption_p1.go                 no torn meta validates (minibolt)  P1 (bboltfs/BootP1.lean), valAt
+//	assumption_w1_one_moment.go      an accepted WAL frame's core (but  W1, W1Bytes, AsOfOne, AsOfW,
 //	                              its Type, bytes 8-9) is as of one  frameCore, acceptsFiles, W1Sat
 //	                              moment (etcd's WAL; approved       (wal/W1.lean)
 //	                              2026-11-29; Type exempt, 2026-12-01;
 //	                              in etcd's crash premise etcdCQ,    etcdCQ, etcdFsSem, w1_durCrash
 //	                              2026-12-03)                        (lib/etcdstart/FsExts.lean)
-//	premise_no_io_err.go          no I/O error on chosen files       NoIoErr, IoSet, IoCovers, ErrnoZero
+//	assumption_no_io_err.go          no I/O error on chosen files       NoIoErr, IoSet, IoCovers, ErrnoZero
 //	                              (assumed; user, 2026-11-15)        (NoIoErr.lean: noIoErr_keeps)
 //	                              + OFD lock requests, dir reads     IoCovers "OfdLock"/"DirReadNext",
 //	                              (assumed, measured as support:     ErrnoZero "DirReadNext" (ENOENT kept)
-//	                              premise_no_io_err_test.go; user,
+//	                              assumption_no_io_err_test.go; user,
 //	                              2026-11-19)
 //	                              + errnos of a failing unlink/rmdir PathErrno (ENOENT, EISDIR, ENOTEMPTY;
 //	                              (assumed, measured as support:     NoIoErr.lean: noIoErr_good)
@@ -189,7 +189,7 @@
 //	                              TestNoIoErrEmfile; user, 2026-11-19)
 //	                              - flock (NoMapLockErr's: one       IoCovers (no "Flock")
 //	                              premise per call; user, 2026-11-20)
-//	premise_no_map_lock_err.go    no flock/mmap/munmap/madvise error NoMapLockErr, MapLockCovers, MapLockOk
+//	assumption_no_map_lock_err.go    no flock/mmap/munmap/madvise error NoMapLockErr, MapLockCovers, MapLockOk
 //	                              on chosen files (mmap: a mapping,  (NoMapLockErr.lean: noMapLockErr_keeps,
 //	                              or no return with no room left);   isFsStep_open_eintr)
 //	                              open with no free fd does not

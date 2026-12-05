@@ -4,14 +4,14 @@
 
 `assumption_sat%` (`Robustness/AssumptionSat.lean`): the premises of `seglog_crash_robust`,
 `dirswap_crash_robust` and `crash_robust` hold together with `Robust`'s antecedents: the directory
-`/w`, the machine's file system that root alone, empty (`Robustness/FsStart.lean`), so that nothing
+`/w`, the machine's file system that root alone, empty (`GooseLang/Ext/Fs/Start.lean`), so that nothing
 is below it (no `wal`, `seg` or `seg.tmp`: `fsOneRoot_entry`, `fsOneRoot_lookup_append`). Checked by
 `etc/premise-witness.py`.
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.osfs.walfs.TopLevelRobustness
-public import Robustness.FsStart
+public import GooseLang.Ext.Fs.Start
 
 @[expose] public section
 

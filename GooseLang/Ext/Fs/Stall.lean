@@ -16,7 +16,7 @@ It is not a step of the real semantics and never a covered one: a covered step s
 step of `fsSemStall`'s first kind (`fsExtsStall_extStep_env`). What the transfer needs of it is only
 that a real step exists where it does (`fsSemStall_step_ex`): a thread not stuck in `fsSemStall` is not
 stuck in the real semantics (`Robustness.noPanics_ex`). So `fsExts_robust_stall` turns `Robust` over
-`fsSemStall` into `RobustWithAssumption (FsEnvAssumption SQ Q)` over the real semantics
+`fsSemStall` into `RobustWithAssumption (Fs.EnvAssumption SQ Q)` over the real semantics
 (`RobustWithAssumption.of_filtered_ex`, `Robustness/Transfer.lean`); `etcdstart/EnvTransfer.lean` does
 the same for the etcd deployments' extensions (`etcdNetExts_robust_stall`, `etcdFsExts_robust_stall`).
 
@@ -27,7 +27,7 @@ admit the stall, is the WAL proofs' to add when they drop the `EFBIG` case.)
 module
 
 public import Robustness.Transfer
-public import Robustness.FsEnv
+public import GooseLang.Ext.Fs.EnvAssumption
 public import GooseLang.Ext.Fs.AdequacyS
 
 @[expose] public section
@@ -35,9 +35,10 @@ public import GooseLang.Ext.Fs.AdequacyS
 noncomputable section
 
 namespace Perennial
-namespace Robustness
+namespace Fs
 
-open Fs
+open Robustness
+
 
 /-- The calls a stall may stop: the second steps of `pwrite`, `ftruncate` and `fallocate`, where
 `NoFileMax` may leave no step. -/
@@ -137,14 +138,14 @@ theorem fsExtsStall_crash_env (SQ : StepAssumption) (Q : OsState → OsState →
   obtain ⟨hw1, hw2⟩ := hw
   exact @Crash.mk _ (fsExtsSemanticsStall SQ Q) σ σ' h1 h2 (And.intro (And.intro hw1 hq) hw2) h4
 
-/-- **A statement over Linux files under `FsEnvAssumption SQ Q`, from a proof over
+/-- **A statement over Linux files under `Fs.EnvAssumption SQ Q`, from a proof over
 `fsExtsSemanticsStall SQ Q`** (see the file header): a covered step is one of its real steps, never its
 stall, and where it stalls the real semantics has a step. -/
 theorem fsExts_robust_stall (SQ : StepAssumption) (Q : OsState → OsState → Prop) [lctx : GoLocalContext]
     [hfs : ElemExt fsExt] {crashing stable : List (Expr × state)} {g : GlobalState}
     {threads bound : Nat}
     (h : @Robust _ (fsExtsSemanticsStall SQ Q) _ lctx crashing stable g threads bound) :
-    @RobustWithAssumption _ fsExtsSemantics _ lctx (@FsEnvAssumption _ fsExtsSemantics _ hfs SQ Q)
+    @RobustWithAssumption _ fsExtsSemantics _ lctx (@Fs.EnvAssumption _ fsExtsSemantics _ hfs SQ Q)
       crashing stable g threads bound :=
   RobustWithAssumption.of_filtered_ex
     (fun _ _ _ hs ha => distCrashStep_of_env
@@ -154,7 +155,7 @@ theorem fsExts_robust_stall (SQ : StepAssumption) (Q : OsState → OsState → P
 
 end fs
 
-end Robustness
+end Fs
 end Perennial
 
 end

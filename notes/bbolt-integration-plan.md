@@ -176,7 +176,7 @@ name, `os.OpenFile.specCreateS`), `Close` giving the file back (`fileHolds i D`)
   `bbolt-integrate`). Done: items 1, 2 (`Close.specNoErr`; not `Close.specOwn`), 3 (`Open.specS`;
   not `Open.specSNoErr`), 4. No new `axiom` or `sorry`, no closed theorem's statement changed.
   - **The premise** (`GooseLang/Ext/Fs/Premises.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/Assumptions.lean`), trusted, **pending the user's review**;
-    `examples/osfs/semantics/premise_no_map_lock_err.go`, indexed in `doc.go`): a separate
+    `examples/osfs/semantics/premise_no_map_lock_err.go` (renamed 2026-12-05: `examples/osfs/semantics/assumption_no_map_lock_err.go`), indexed in `doc.go`): a separate
     definition beside the approved `NoIoErr` (which stays as approved):
     `NoMapLockErr (S : IoSet) : StepPrem := fun o v st e' _ => MapLockCovers S o v st →
     (∃ e'' st'', IsFsStep o v st e'' st'' ∧ MapLockOk o v e'') → MapLockOk o v e'`, where
@@ -443,7 +443,7 @@ name, `os.OpenFile.specCreateS`), `Close` giving the file back (`fileHolds i D`)
   `axiom` or `sorry`, no closed theorem's statement changed. `notes/decisions.md`, "fsExt: `open` with no
   free fd does not return (a premise, not a stall rule); `madvise` a step of the extension".
   - **`open` with no free fd** (premise, `Premises.lean` (renamed 2026-12-05: `Assumptions.lean`), pending review; Go example
-    `premise_no_map_lock_err.go`): `NoMapLockErr`'s new clause, `MapLockCovers "Open"` (a covered path,
+    `premise_no_map_lock_err.go` (renamed 2026-12-05: `assumption_no_map_lock_err.go`)): `NoMapLockErr`'s new clause, `MapLockCovers "Open"` (a covered path,
     no free fd) and `MapLockOk "Open"` (`EINTR`, fd `-1`, or errno 0): the models retry `EINTR`, so the
     call does not return out of fds. Not a stall rule in `FsStep`: that makes `open` non-atomic, and
     every tree lifting lemma and ~10 crash-aware `wp_atomic` proofs of `open` would need re-proving; the

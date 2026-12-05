@@ -4,13 +4,13 @@
 
 `assumption_sat%` (`Robustness/AssumptionSat.lean`): `crash_robust`'s premises hold together with
 `Robust`'s antecedents: the directory `/w`, the machine's file system that root alone, empty
-(`Robustness/FsStart.lean`), so that nothing is at `/w/log` (`fsOneRoot_lookup_append`). Checked by
+(`GooseLang/Ext/Fs/Start.lean`), so that nothing is at `/w/log` (`fsOneRoot_lookup_append`). Checked by
 `etc/premise-witness.py`.
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.osfs.crashlog.TopLevelRobustness
-public import Robustness.FsStart
+public import GooseLang.Ext.Fs.Start
 
 @[expose] public section
 

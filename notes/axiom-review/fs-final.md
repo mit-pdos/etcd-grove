@@ -291,7 +291,7 @@ Run the Lean files with `lake env lean <file>`, after `lake build` of `BootP1`, 
   `#print axioms` of both there); `fsInit0`, `root0` and `db_none` into
   `GooseLang/Ext/Fs/TestsInit.lean`. `BootP1.lean`'s "fair premise" paragraph and STATUS's P1 entry now
   give the exact argument (the two-state pairs per slot between syncs, the enumeration in
-  `fs-final/p1mix/`). A Go example for P1 (`examples/osfs/semantics/premise_p1.go`), indexed in
+  `fs-final/p1mix/`). A Go example for P1 (`examples/osfs/semantics/premise_p1.go` (renamed 2026-12-05: `examples/osfs/semantics/assumption_p1.go`)), indexed in
   `doc.go`, as CLAUDE.md asks of a trace-level assumption.
 - **D1.** `examples/osfs/bboltfs/README.md` (the extension's files, the crash relation, P1) and
   `page.go`'s package doc (roots in place of allowed paths) rewritten.

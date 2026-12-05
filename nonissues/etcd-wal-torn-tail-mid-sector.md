@@ -70,4 +70,4 @@ any of its crash candidates, `GooseLang/Ext/Fs/Impl.lean`). A theorem about etcd
 it away only by stating `SectorWhole` (`GooseLang/Ext/Fs/Assumptions.lean`: each 512-byte sector of
 the WAL's files comes back as one state of it), which this finding shows is not guaranteed by
 Linux; it is recorded as a known limitation (`notes/STATUS.md`, "Known limitations";
-`examples/osfs/semantics/premise_sector_whole.go`).
+`examples/osfs/semantics/assumption_sector_whole.go`).

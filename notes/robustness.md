@@ -96,8 +96,8 @@ executions it covers, over the **real** semantics (each extension's own):
 `A boots c₁ c₂`; `NoPanics c` is `Robust`'s old conclusion, named (and `Robust` now ends in it, with the
 same meaning). `EnvAssumption extA crashA` reads a step as an extension step (`TakesExtStep`, which names
 the semantics' own `extStep` and the configuration change) or as a crash (`CrashesNode`, with the boot
-programs), and asks `extA`/`crashA` under every reading; `FsEnvAssumption SQ Q`
-(`Robustness/FsEnv.lean`) is the Linux file extension's, and `etcdEnvAssumption = FsEnvAssumption etcdSQ
+programs), and asks `extA`/`crashA` under every reading; `FsEnvAssumption SQ Q` (renamed 2026-12-05: `Fs.EnvAssumption SQ Q`)
+(`Robustness/FsEnv.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/EnvAssumption.lean`)) is the Linux file extension's, and `etcdEnvAssumption = FsEnvAssumption etcdSQ
 etcdCQ` etcd's. Until then such a theorem was `Robust` over the file extension's semantics restricted by
 the conditions (`Fs.fsSemWithS SQ Q`), which stays the proofs' device: `RobustWithAssumption.of_filtered`
 (`Robustness/Transfer.lean`, untrusted; per tuple `etcdNetExts_robust`, `etcdFsExts_robust`,

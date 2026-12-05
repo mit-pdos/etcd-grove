@@ -27,7 +27,7 @@ and usable inside Iris. Approved to add a trusted premise; `Impl.lean` unchanged
   failing open/rename/mkdir/unlink/rmdir that could succeed. It keeps EFBIG at `maxBytes`, EMFILE with no
   free fd, the path errors of a call that cannot succeed (ENOENT, EEXIST, ...), short writes/reads with
   errno 0, and everything on calls it does not name.
-- Documented: `examples/osfs/semantics/premise_no_io_err.go` (indexed in `doc.go`; evidence: assumed),
+- Documented: `examples/osfs/semantics/premise_no_io_err.go` (renamed 2026-12-05: `examples/osfs/semantics/assumption_no_io_err.go`) (indexed in `doc.go`; evidence: assumed),
   `notes/decisions.md` ("fsExt: no I/O errors on chosen files").
 
 ### `StepKeeps` (proved, no `sorry`: `GooseLang/Ext/Fs/NoIoErr.lean`)
@@ -312,8 +312,8 @@ inode); `ErrnoZero "DirReadNext"` is errno 0 **or `ENOENT`** (the semantics give
 directory, as Linux, `meta_enoent.go`; excluding it there would make the premise false of Linux; the
 shared-mode specs already exclude it for a directory reachable through a claim,
 `wp_osDirReadNextChildS`). `noIoErr_keeps` extended (`lockStep_maps`; the reads change only `dfds`). Go
-example `premise_no_io_err.go` (excluded/allowed lists, the further assumptions: memory for lock records,
-no other process locking, no fatal signal), measurement `premise_no_io_err_test.go` (support only; for
+example `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`) (excluded/allowed lists, the further assumptions: memory for lock records,
+no other process locking, no fatal signal), measurement `premise_no_io_err_test.go` (renamed 2026-12-05: `assumption_no_io_err_test.go`) (support only; for
 the user's run on C with `run-models-on-c.sh`).
 
 **Not covered, though named in the approval:** `LstatDir` (its outcome `isDir = 0` is both a
@@ -387,7 +387,7 @@ before its end) instead of spurious `ENOENT`. Recorded in `notes/audit.md`.
 (`unlink` of a directory) or `ENOTEMPTY` (`rmdir` of a directory with an entry); `NoIoErr` asks it only when
 the semantics has no success (the cases are disjoint from the successes, but the model's `#` is not known
 injective on `w64`, so the guard keeps `noIoErr_keeps` provable). `noIoErr_good` (`NoIoErr.lean`) gives the
-kept step; `noIoErr_pathErrno` (`NoIoErrSpecs.lean`) is what specs use. Go example: `premise_no_io_err.go`
+kept step; `noIoErr_pathErrno` (`NoIoErrSpecs.lean`) is what specs use. Go example: `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`)
 (`NoIoErrPathErrno`), measurement `TestNoIoErrPathErrno` (passes here, not yet on C).
 
 **F1's approved fix (Close stuck while the description holds a lock and a live mapping exists) breaks bbolt
@@ -448,7 +448,7 @@ Then the user split the work: these go to the follow-up branch `wal-fsfix` (brie
   Go example `locks_mmap_close.go`, measurement `TestLocksMmapKeepsDescription` (passes here; not yet on C);
   `locks_close_crash.go`'s false "Excluded" fixed; doc.go row.
 - **A2, done (trusted text only):** C's permissions in `Impl.lean`'s Environment, `NoIoErr`'s docstring,
-  `env_config.go`, `premise_no_io_err.go`; contrast measurement `TestNoIoErrPermissions` (EACCES as nobody, measured
+  `env_config.go`, `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`); contrast measurement `TestNoIoErrPermissions` (EACCES as nobody, measured
   here; immutable/append-only EPERM where `FS_IOC_SETFLAGS` is permitted, not here).
 - **A3, done:** "only ENOENT guarantees that os.RemoveAll returns nil".
 - **A1, NOT implemented (cost):** "stuck" for names > 255 / paths ≥ 4096 puts a length premise on every path WP
@@ -481,7 +481,7 @@ Then the user split the work: these go to the follow-up branch `wal-fsfix` (brie
   blocking unlocks. Enough for the WAL (`fileutil.LockFile`: `F_OFD_SETLKW` or `flock(LOCK_EX)`); the non-blocking
   `TryLockFile` (wal.Open) keeps its error arm.
 - **(2) Permissions** (trusted text): `Impl.lean`'s Environment, `NoIoErr`'s docstring, `env_config.go`,
-  `premise_no_io_err.go` extended with each gap: search of the roots' ancestors, read/write of the covered files,
+  `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`) extended with each gap: search of the roots' ancestors, read/write of the covered files,
   `fs.protected_symlinks` (a trailing symlink only: measured that an inner symlink component is followed) and
   `fs.protected_regular`, the idmapped mount's `EOVERFLOW`, seccomp, fanotify. Contrasts: `TestNoIoErrPermAncestor`,
   `TestNoIoErrPermFileWrite`, `TestNoIoErrProtectedSymlinks` (pass here on tmpfs; `/shared` is idmapped, so `lchown`
@@ -527,9 +527,9 @@ bbolt's proofs do not reach is recorded as a known model gap, not fixed):
   `TryLockFile` return the file only after the lock call) and bbolt (flock/funlock on the goroutine owning the file)
   meet it.
 - **F2'**: environment clause "fewer fds than the `RLIMIT_NOFILE` soft limit, system below `fs.file-max`" (no
-  `EMFILE`/`ENFILE`); `NoIoErr`'s and `premise_no_io_err.go`'s false "does not exclude EMFILE" removed, the exclusion
+  `EMFILE`/`ENFILE`); `NoIoErr`'s and `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`)'s false "does not exclude EMFILE" removed, the exclusion
   stated. Measured as a contrast: `TestNoIoErrEmfile`.
-- **F3'**: `PathFits`'s and `premise_no_io_err.go`'s ENAMETOOLONG wording (when the walk reaches the long component;
+- **F3'**: `PathFits`'s and `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`)'s ENAMETOOLONG wording (when the walk reaches the long component;
   ENOENT/ENOTDIR first); `TestNoIoErrNameTooLong` measures the order.
 - **Nits**: "short reference" → a moment for a /proc reader, indefinitely for a `pidfd_getfd`/ptrace copy (Impl.lean
   header, `LockStep`, `Close`); "no other process locks or unlocks them, through any description";
@@ -591,7 +591,7 @@ Programs and outputs: `/shared/tmp/walfsfix-attack9/` (`symlen/`, `joinfit/`).
 1. **`IoCovers` without `"Flock"`**: survives (for a blocking `flock` the old clause asked what `MapLockOk "Flock"`
    asks; the two premises are always assumed together; no inconsistency). **False text** `Premises.lean` (renamed 2026-12-05: `Assumptions.lean`) ("Nor
    anything about the OFD lock (`fcntl`), which `NoIoErr` does not name either": `IoCovers "OfdLock"` exists),
-   fixed; stale Go texts (`locks_spurious_eagain.go`, `doc.go`, `premise_no_io_err.go`, `TestNoIoErrLocks`'s
+   fixed; stale Go texts (`locks_spurious_eagain.go`, `doc.go`, `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`), `TestNoIoErrLocks`'s
    comment) and "one premise per call" (an `open` with no free fd is named by both) fixed. Open: `NoMapLockErr` is
    still marked "pending the user's review" and now carries `flock`; `cut.specNoErr` will need
    `FsStepSat (NoMapLockErr Sio)` too (`fileutil`'s flock fallback, `TrustedCode/syscall.lean`).

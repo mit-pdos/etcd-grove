@@ -207,7 +207,7 @@ name is. It is what lets `RemoveMatchFile`'s `filepath.Join(sd, name)` of a name
 the names etcd writes in this claim are `os.CreateTemp(s.dir, "tmp")`'s temporary files (`snap/db.go:40`: `tmp`
 and a decimal number) and the probe's `.touch`; the canonical `%016x.snap.db` names are not this claim's; and ext4 on
 configuration C refuses a path component over 255 bytes (`ENAMETOOLONG`, `TestNoIoErrNameTooLong`,
-`examples/osfs/semantics/premise_no_io_err.go`), so no longer name ever exists there. At the committed bound, as the
+`examples/osfs/semantics/assumption_no_io_err.go`), so no longer name ever exists there. At the committed bound, as the
 no-directory fact, so that a first start's carve establishes it (the claim of a reused inode keeps old entries).
 
 (F1 option 2, 2026-12-04, #50 7422122844) At the claim's directory `J` and history `h`: `snapDirOwnAt p J h`, which

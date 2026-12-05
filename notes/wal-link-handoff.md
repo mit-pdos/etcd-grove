@@ -255,7 +255,7 @@
 - **Done:** 7934a6240e Hm1 (A) reverted (CloneConfState conjunct, callers' .2.1, its Go test; RaftNoAx copies
   stay regenerated); 3778c95957 `NoIoErr` (a): `IoCovers` + `Flock`/`OfdLock`/`DirReadNext`, `ErrnoZero
   "DirReadNext"` keeps `ENOENT`, `noIoErr_keeps` extended (lean-check 0 errors), Go example + measurement
-  `premise_no_io_err_test.go` (passes here, not C); d9fd3d9ae6 noioerr.md session 4 (item 3 needed by Create).
+  `premise_no_io_err_test.go` (renamed 2026-12-05: `assumption_no_io_err_test.go`) (passes here, not C); d9fd3d9ae6 noioerr.md session 4 (item 3 needed by Create).
 - **Attack** (noioerr.md, "The independent attack on (a)"): F1 refutation (lock outlives close under a live
   mmap; pre-existing in `Impl.lean`, (a) makes any error excluded); F2 premise false of real runs (RemoveAll
   chunking vs `Unlink` coverage; pre-existing). No proof uses (a).

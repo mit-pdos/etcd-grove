@@ -31,7 +31,7 @@ Checked by `etc/premise-witness.py`.
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.TopLevelRobustness
-public import Robustness.FsStart
+public import GooseLang.Ext.Fs.Start
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Varint
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBuild
 

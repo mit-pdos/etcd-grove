@@ -5,7 +5,7 @@
 `assumption_sat%` (`Robustness/AssumptionSat.lean`): the premises of `kvraft_udp_robust` and
 `kvraft_udp_robust_example` hold together with `Robust`'s antecedents, as for kvraft
 (`raft/kvraft/TopLevelWitness.lean`): every machine is fresh, with no listener, no UDP socket, and a
-file system whose only root is `/var/lib/kvraft`, an empty directory (`Robustness/FsStart.lean`); the
+file system whose only root is `/var/lib/kvraft`, an empty directory (`GooseLang/Ext/Fs/Start.lean`); the
 network has no connection and no datagram. For `kvraft_udp_robust`: one replica at `10.0.0.1:7001`,
 the example's options with one bootstrap voter. Checked by `etc/premise-witness.py`.
 
@@ -15,7 +15,7 @@ is the witnesses' hypothesis `hfips`: the premises hold together when the settin
 module
 
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.cmd.kvraft_udp.TopLevelRobustness
-public import Robustness.FsStart
+public import GooseLang.Ext.Fs.Start
 
 @[expose] public section
 

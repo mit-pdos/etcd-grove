@@ -35,7 +35,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Spec.go_etcd_io.bbolt.CrashAssumption
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.W1
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Codec
-public import Robustness.FsEnv
+public import GooseLang.Ext.Fs.EnvAssumption
 
 @[expose] public section
 
@@ -71,7 +71,7 @@ abbrev etcdSQ : Fs.StepAssumption := Fs.StepAssumption.and (Fs.NoIoErr allIo) (F
   frame a fresh WAL reader accepts in the `.wal` files of a directory of the crashed tree has its core (but bytes
   8-9, its record's `Type` field) as of one moment: the last sync, or one change since it (no CRC-32C collision on a
   torn frame; the WAL theorem's crash filter `tQ`, `notes/axiom-review/w1-etcdfssem.md`). Semantics example:
-  `examples/osfs/semantics/premise_w1_one_moment.go`.
+  `examples/osfs/semantics/assumption_w1_one_moment.go`.
 Until C★ none (`True`). Satisfiable at every crash (`etcdCQ_exists`: the crash keeping every file as of its last
 sync satisfies both). **Guard (C★ review F4, and W1's):** both conjuncts are properties of the programs run under
 `etcdFsSem`: a program run under it must name no file `db` but bbolt's database opened writable and syncing, or a
@@ -131,7 +131,7 @@ then the statements were over the file extension's semantics restricted by `etcd
 (`etcdFsSem`), now a proof device (`etcdstart/EnvTransfer.lean`). -/
 abbrev etcdEnvAssumption [GooseExts] [GooseSemantics] [GoGlobalContext] [ElemExt Fs.fsExt] :
     List Expr → DistCfg → DistCfg → Prop :=
-  Robustness.FsEnvAssumption (Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo)) etcdCQ
+  Fs.EnvAssumption (Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo)) etcdCQ
 
 /-- The file extension's semantics here: its steps restricted by `etcdSQ`, its crashes by `etcdCQ` (C★,
 2026-11-29; until then not restricted). Until S3e the extension's own (`Fs.fs_semantics`, no assumption). -/

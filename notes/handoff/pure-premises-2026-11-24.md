@@ -56,14 +56,14 @@ each needs his look):
   are redundant. **But** the etcd examples run the file extension under `etcdFsSem`, which keeps
   Perennial's default `initLocal := True`. There `Hfs` is **not** redundant; the mvcc witnesses prove it.
 - **Fs and Net had no satisfiability lemma for their initial states,** although Perennial's
-  `ExtSemantics.initLocal` docstring asks for one. `Robustness/FsStart.lean` now provides `fsOneRoot`
+  `ExtSemantics.initLocal` docstring asks for one. `Robustness/FsStart.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/Start.lean`) now provides `fsOneRoot`
   and `fsInit_fsOneRoot`.
 
 ## Branches (all on github.com/upamanyus/etcd-grove)
 
 | Branch | Head | What | State |
 |---|---|---|---|
-| `premise-witness/2026-11-24` | see below (this handoff's commit) | The gate: `Robustness/PremiseSat.lean` (renamed 2026-12-05: `Robustness/AssumptionSat.lean`) (`premise_sat% X.spec [without [h,…]]`, `RobustStart`, `freshState`, `exts_init`), `Robustness/FsStart.lean`, `etc/premise-witness.py` (`--list`, `--check [--update]`), `etc/premise-witness-baseline.txt`, wiring in `etc/gates.sh` (`sec_api`) and `.github/workflows/lean.yml`; 24 `TopLevelWitness.lean` files (29 of 47 statements witnessed, 20 baseline lines) | Untrusted. `f1c3f2b4a1`: all 26 modules built on the VM (exit 0, no sorry), on lean `b0a063163c`. `66eac57c9f`: merge of origin/lean `32df6865ea` plus a baseline line for the new `etcd_wal_safe`; source gates ok; **the witnesses were not rebuilt on the merged tree** (the build was stopped at wrap-up). Not yet queued. |
+| `premise-witness/2026-11-24` | see below (this handoff's commit) | The gate: `Robustness/PremiseSat.lean` (renamed 2026-12-05: `Robustness/AssumptionSat.lean`) (`premise_sat% X.spec [without [h,…]]`, `RobustStart`, `freshState`, `exts_init`), `Robustness/FsStart.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/Start.lean`), `etc/premise-witness.py` (`--list`, `--check [--update]`), `etc/premise-witness-baseline.txt`, wiring in `etc/gates.sh` (`sec_api`) and `.github/workflows/lean.yml`; 24 `TopLevelWitness.lean` files (29 of 47 statements witnessed, 20 baseline lines) | Untrusted. `f1c3f2b4a1`: all 26 modules built on the VM (exit 0, no sorry), on lean `b0a063163c`. `66eac57c9f`: merge of origin/lean `32df6865ea` plus a baseline line for the new `etcd_wal_safe`; source gates ok; **the witnesses were not rebuilt on the merged tree** (the build was stopped at wrap-up). Not yet queued. |
 | `premise-kvN-range/2026-11-24` | `c87e85ec2b` | P2: the raft kv family's `MainN(k)` range check (kv, kvreconf, kvdurable, RaftNoAx kvdurablenoax); the four kvN statements drop `hk1 : 1 ≤ k`, `hk : k ≤ 1000` | Built on the VM (5944 + 4250 jobs), gates ok. Based on premise-witness `f1c3f2b4a1`. NV `TestMainNRange`: kv and kvreconf pass; kvdurable and noax timed out under machine load in the in-range runs (early returns passed; passed earlier unloaded): rerun. A statement change: **needs his OK**. |
 | `premise-leaseexpiryN-range/2026-11-24` | `74e04c603b` | P6: leaseexpiryN's `Main(k)` range check; `hk1`/`hk` dropped; `k : w64` (decision 4) | Built on the VM (10,615 jobs), no sorry, axioms match `etc/tcb-collections/leaseexpiryN-single-process.txt`. Based on premise-witness `f1c3f2b4a1`. NV: `TestMainRange` plus the existing `TestMainRun` pass. **Needs his OK** (statement text). |
 | `premise-tracecheck-nodes/2026-11-24` | `75ab183ca6` | P1: (1) concrete `ccDecodeV1` (**trusted**); (2) the bootstrap log computed, `boot`/`Hbf : BootLogFacts` dropped, witness added; (3) `Main` draws `cfg.Nodes = 1 + below(5)`, harness proof generic in the voter count, `Hprem` per size | Full VM `lake build` exit 0 on the tree of `4b8bb1d373` (identical to `75ab183ca6`). Based on premise-witness `f1c3f2b4a1` + `tracecheck-nonvacuous/2026-11-24` `8002a9eab4`. NV `TestMainRandomNodes` (`-tags with_tla`): sizes 1..5 pass TLC. **Needs his review** (decisions 5, 6). `p1-tracecheck-s3-local` @ `4b8bb1d373` is a redundant intermediate. |
@@ -159,7 +159,7 @@ liveness stall (kvdurable k=3 twice, on two machines; kvdurablenoax k=4 once): e
 ## Step 5: Fs witnesses (2026-11-24, third pickup), branch `premise-witness-fs/2026-11-24`
 Off `premise-witness/2026-11-24` `b3ead60186` (lean `366ab8486d`), untrusted and additive; VM key
 `f7ad316f5f81b2a4` (fresh). The packet branches (P1-P6) are untouched.
-- `Robustness/FsStart.lean`: `lookup_root_or_none` (with every directory empty, a path names something
+- `Robustness/FsStart.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/Start.lean`): `lookup_root_or_none` (with every directory empty, a path names something
   only if it is a root), `fsOneRoot_lookup_append`/`_joinPath`, `fsOneRoot_root_mem`; the multi-root
   state `fsRoots rs` (`rootsFrom`, `emptyDirs`) with `fsInit_fsRoots` (premises: `rs.Nodup`, each a
   `RootForm`, none `IsUnder` another), `fsRoots_entry`, `fsRoots_mem`, `fsRoots_root`,

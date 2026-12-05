@@ -6,7 +6,7 @@ Lean-first (no Rocq counterpart).
 `RobustWithAssumption A …` (`Robustness/Statement.lean`) is stated over the real semantics `Real`, for
 the executions every step of which satisfies the environment assumption `A`. The proofs are made over a
 semantics `Filt` whose steps are the real steps the assumption allows (for the Linux file extension,
-`Fs.fsSemWithS SQ Q`: step `FsStep ∧ SQ`, crash `OsCrash ∧ Q`). `RobustWithAssumption.of_filtered`
+`fsSemWithS SQ Q`: its steps that satisfy `SQ`, its crashes that satisfy `Q`). `RobustWithAssumption.of_filtered`
 transfers `Robust` over `Filt` to `RobustWithAssumption A` over `Real`:
 
 * **a covered execution is one of `Filt`'s, its steps that change nothing left out**: each of its steps
@@ -17,11 +17,11 @@ transfers `Robust` over `Filt` to `RobustWithAssumption A` over `Real`:
 * **a step of `Filt` is a real step**: `Filt`'s extension steps are real ones (`hsub`), so a thread that
   is not stuck in `Filt` is not stuck in `Real` (`noPanics_mono`), and the conclusion `NoPanics`
   carries over;
-* the initial states: `Filt`'s are at least `Real`'s (`hig`, `hil`; for the file extension the same,
-  `FsInit`).
+* the initial states: `Filt`'s are at least `Real`'s (`hig`, `hil`; for the file extension the same
+  initial states).
 
 `RobustWithAssumption.of_filtered_ex` is the same for a `Filt` with steps of its own, a proof-only stall
-where the assumption leaves a call no step (`Robustness/FsStall.lean`, #50 7436803699): it needs only that
+where the assumption leaves a call no step (the file extension's `fsSemStall`, #50 7436803699): it needs only that
 each of `Filt`'s extension steps from a state gives a real one from it (`noPanics_ex`); a covered step is
 still one of `Filt`'s real steps, never the stall. `RobustWithAssumption.mono`: a statement under an
 assumption gives it under a narrower one.
@@ -171,7 +171,7 @@ theorem distCrashStep_of_env {Real Filt : GooseSemantics}
 
 /-- **A head step of one semantics gives one of another**, from the same expression and state, if its
 extension step, when it is one, gives one (to some result: `Filt`'s step may be its own, a proof-only
-stall, `Robustness/FsStall.lean`). -/
+stall, the file extension's `fsSemStall`). -/
 theorem headStep_ex_at {Sa Sb : GooseSemantics} {e : Expr} {σ : CfgState} {κ : List Observation}
     {e' : Expr} {σ' : CfgState} {efs : List Expr}
     (hext : ∀ ext op v, e = ExternalOp ext op (Val v) → efs = [] →
@@ -216,7 +216,7 @@ theorem noPanics_ex {Sa Sb : GooseSemantics}
     exact .inr ⟨κ, e'', σ'', efs, hp'⟩
 
 /-- **`RobustWithAssumption.of_filtered`, for a restricted semantics with steps of its own** (a
-proof-only stall, `Robustness/FsStall.lean`): every extension step of `Filt` from a state gives a real
+proof-only stall, the file extension's `fsSemStall`): every extension step of `Filt` from a state gives a real
 one from it (`hsub`), not necessarily the same. The covered executions are still `Filt`'s (`hstep`: a
 covered step is one of `Filt`'s real steps, never one of its own). -/
 theorem RobustWithAssumption.of_filtered_ex [lctx : GoLocalContext] {Real Filt : GooseSemantics}

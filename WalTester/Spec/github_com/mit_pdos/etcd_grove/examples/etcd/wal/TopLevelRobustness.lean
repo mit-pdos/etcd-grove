@@ -12,7 +12,7 @@ step and restart. The tester checks the WAL against its oracle and panics on a v
 robustness is the WAL's crash correctness as `Main` checks it (`notes/wal-units/tester.md`).
 
 Its semantics is the file extension's own (`fsExtsSemantics`), and its **environment assumptions**
-(`FsEnvAssumption (StepAssumption.and tSQ (NoFileMax tIo)) tQ`, on every step of the execution; an execution
+(`Fs.EnvAssumption (StepAssumption.and tSQ (NoFileMax tIo)) tQ`, on every step of the execution; an execution
 that takes a step they exclude is covered up to that step) are `tSQ` (no I/O error where a success exists,
 no lock or mapping error, on any file or path: `NoIoErr`, `NoMapLockErr`), **no file reaching ext4's
 largest file size** (`NoFileMax tIo`, 2026-12-05, #50 7436803699: no `pwrite` starts at or past
@@ -51,7 +51,7 @@ module
 
 public import WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.TopLevelDefs
 public import Robustness.Statement
-public import Robustness.FsEnv
+public import GooseLang.Ext.Fs.EnvAssumption
 
 @[expose] public section
 
@@ -75,7 +75,7 @@ may crash at any step and restart, a fresh Go process (`Robust`'s assumption), i
 the area and the oracle directory two distinct roots (`e.jr`, `e.jo` of the roots `e.R`) and the first
 boot's facts (`tFirst`: no WAL in the area, no oracle file): in every execution of fewer than
 `tStepBound` steps every step of which satisfies the environment assumptions
-(`FsEnvAssumption (StepAssumption.and tSQ (NoFileMax tIo)) tQ`),
+(`Fs.EnvAssumption (StepAssumption.and tSQ (NoFileMax tIo)) tQ`),
 no thread is stuck and none has an unrecovered panic. -/
 def etcd_wal_safe.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
@@ -98,7 +98,7 @@ def etcd_wal_safe.spec : Prop :=
     (hr : (e.area, e.jr) ∈ e.R) (ho : (e.orDir, e.jo) ∈ e.R) (hne : e.jo ≠ e.jr)
     (Hfirst : tFirst e ((extLocal fsExt σ.world).fs.treeDur, [])),
     (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
-    Robustness.RobustWithAssumption (Robustness.FsEnvAssumption (StepAssumption.and tSQ (NoFileMax tIo)) tQ)
+    Robustness.RobustWithAssumption (Fs.EnvAssumption (StepAssumption.and tSQ (NoFileMax tIo)) tQ)
       [(bootWal e.area e.orDir, σ)] []
       g (threads := tThreads) (bound := tStepBound)
 

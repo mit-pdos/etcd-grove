@@ -26,7 +26,7 @@ import (
 // on disk, size 2 reading 00 07). A write into an allocated block updates the
 // size at write_end, and the next journal commit can carry it without the
 // data. Programs must not trust a grown length: etcd's WAL checks every
-// record's CRC (and treats a zero sector as torn, premise_sector_whole.go).
+// record's CRC (and treats a zero sector as torn, assumption_sector_whole.go).
 func AppendOldBlock(dir string) {
 	f, _ := os.Create(dir + "/f")
 	f.Write([]byte{0x00})

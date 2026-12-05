@@ -5,7 +5,7 @@
 `assumption_sat%` (`Robustness/AssumptionSat.lean`): `etcd_wal_safe`'s premises hold together with
 `Robust`'s antecedents (under the tester's semantics, whose `initLocal` is Perennial's default). The
 machine's file system has two roots, the area `/w` (inode 0) and the oracle directory `/o` (inode 1),
-both empty, and nothing else (`fsRoots`, `Robustness/FsStart.lean`): so the first boot's facts
+both empty, and nothing else (`fsRoots`, `GooseLang/Ext/Fs/Start.lean`): so the first boot's facts
 (`tFirst`) hold. Checked by `etc/premise-witness.py`.
 
 The `fips140` premise (an opaque fact about the run's environment, `crypto.fips140.godebugFips140`)
@@ -14,7 +14,7 @@ is the witnesses' hypothesis `hfips`: the premises hold together when the settin
 module
 
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.TopLevelRobustness
-public import Robustness.FsStart
+public import GooseLang.Ext.Fs.Start
 
 @[expose] public section
 

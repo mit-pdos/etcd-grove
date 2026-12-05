@@ -26,9 +26,10 @@ public import GooseLang.Ext.Fs.PathFitsLemmas
 noncomputable section
 
 namespace Perennial
-namespace Robustness
+namespace Fs
 
-open Fs
+open Robustness
+
 
 /-- The file extension's state with one root, the path `r`, an empty directory of inode `0`, and no
 file. -/
@@ -270,7 +271,7 @@ theorem fsRoots_lookup_none (rs : List GoString) (p : GoString) (hp : p ∉ rs) 
   · exact h
   · exact absurd (hpr ▸ rootsFrom_mem_fst hm) hp
 
-end Robustness
+end Fs
 end Perennial
 
 end

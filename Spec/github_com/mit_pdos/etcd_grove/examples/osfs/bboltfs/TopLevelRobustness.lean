@@ -13,7 +13,7 @@ states it (to audit); the proof is in
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.TopLevelDefs
-public import Robustness.FsEnv
+public import GooseLang.Ext.Fs.EnvAssumption
 
 @[expose] public section
 
@@ -38,7 +38,7 @@ section adequacy
 variable [GoGlobalContext] {GF : BundledGFunctors}
 
 /-- **`bootCrashSafety` as a robustness statement** (`Robustness.RobustWithAssumption`,
-`Robustness/Statement.lean`), under P1 as an environment assumption on crashes (`FsEnvAssumption
+`Robustness/Statement.lean`), under P1 as an environment assumption on crashes (`Fs.EnvAssumption
 AnyStep P1`: every step of the file extension, every crash that keeps P1; until 2026-12-04 the file
 extension's semantics restricted by it, `fsSemWithS AnyStep P1`, #50): the program alone on one machine
 that may crash at any step and restart, a fresh Go process (`Robust`'s assumption), its files as on disk,
@@ -55,7 +55,7 @@ def bootCrashRobust.spec : Prop :=
     (Hinit : FsInit (extLocal fsExt σ.world))
     (Hdir : ∃ j, (dir, j) ∈ (extLocal fsExt σ.world).fs.roots)
     (Hnone : (extLocal fsExt σ.world).lookup (dir ++ go!"/db") = none),
-    Robustness.RobustWithAssumption (Robustness.FsEnvAssumption AnyStep P1) [(boot dir, σ)] [] g
+    Robustness.RobustWithAssumption (Fs.EnvAssumption AnyStep P1) [(boot dir, σ)] [] g
       (threads := 2 ^ 30) (bound := 2 ^ 63)
 
 end adequacy

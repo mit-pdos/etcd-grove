@@ -18,7 +18,7 @@ statement over the former (`Robustness.RobustWithAssumption.of_filtered`, `Robus
 `etcdEnvAssumption`'s `NoFileMax` (2026-12-05, #50 7436803699) is not a filter of `etcdFsSem`: a covered
 step satisfies `etcdSQ`, which is all these use of it. The restricted semantics with it as a filter has
 calls with no step (a `pwrite` at `maxBytes`), and so gets a proof-only stall there
-(`Robustness/FsStall.lean`): `etcdNetExtsStall`, `etcdFsExtsStall` below, and `etcdNetExts_robust_stall`,
+(`GooseLang/Ext/Fs/Stall.lean`): `etcdNetExtsStall`, `etcdFsExtsStall` below, and `etcdNetExts_robust_stall`,
 `etcdFsExts_robust_stall`, the same transfer from proofs over them (`of_filtered_ex`: a covered step is
 one of their real steps, never the stall, and where they stall the real semantics has a step). No proof
 is over them yet: the WAL's, which would drop the `EFBIG` case, need the program logic to admit the stall.
@@ -28,7 +28,7 @@ Untrusted: a proof device.
 module
 
 public import Robustness.Transfer
-public import Robustness.FsStall
+public import GooseLang.Ext.Fs.Stall
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NetExts
 
 @[expose] public section
@@ -40,12 +40,12 @@ namespace EtcdGrove
 
 open Robustness
 
-/-! ## With the proof-only stall (`Robustness/FsStall.lean`) -/
+/-! ## With the proof-only stall (`GooseLang/Ext/Fs/Stall.lean`) -/
 
 /-- The file extension restricted by all of `etcdEnvAssumption`'s conditions on steps (`NoFileMax`
 included) and on crashes, with the proof-only stall where they leave a call no step. -/
 @[reducible] def etcdFsSemStall : ExtSemantics Fs.fsExt :=
-  Robustness.fsSemStall (Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo)) etcdCQ
+  Fs.fsSemStall (Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo)) etcdCQ
 
 section net
 attribute [local instance] etcdNetExts
@@ -174,7 +174,7 @@ theorem etcdNetExtsStall_extStep_ex {ext op : String} {v : val} {σg : CfgState}
     | here =>
       unfold extStepAt at hst ⊢
       obtain ⟨h', s', g'', hs, -⟩ := hst
-      obtain ⟨e'', h'', st'', hr⟩ := Robustness.fsSemStall_step_ex _ etcdCQ hs
+      obtain ⟨e'', h'', st'', hr⟩ := Fs.fsSemStall_step_ex _ etcdCQ hs
       exact ⟨e'', _, h'', st'', (), hr, rfl⟩
     | there m => cases m with
       | here => exact ⟨e', σg', hst⟩
@@ -326,7 +326,7 @@ theorem etcdFsExtsStall_extStep_ex {ext op : String} {v : val} {σg : CfgState} 
     | here =>
       unfold extStepAt at hst ⊢
       obtain ⟨h', s', g'', hs, -⟩ := hst
-      obtain ⟨e'', h'', st'', hr⟩ := Robustness.fsSemStall_step_ex _ etcdCQ hs
+      obtain ⟨e'', h'', st'', hr⟩ := Fs.fsSemStall_step_ex _ etcdCQ hs
       exact ⟨e'', _, h'', st'', (), hr, rfl⟩
     | there m => cases m with
       | here => exact ⟨e', σg', hst⟩

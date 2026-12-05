@@ -40525,7 +40525,7 @@ that success) and makes it exclude nothing the configuration's limits force: `EF
 `EMFILE`, a path call that cannot succeed, stay. The lock calls are not covered (independent of the lock
 semantics being added on `wal-c-locks`). In Iris, `FsStepSat (NoIoErr S)` with `wp_ext_post`/`wp_ext_postS`
 (`WpPost.lean`) turns the existing specs into error-free ones without re-proving them. Go example:
-`examples/osfs/semantics/premise_no_io_err.go` (evidence: assumed).
+`examples/osfs/semantics/premise_no_io_err.go` (renamed 2026-12-05: `examples/osfs/semantics/assumption_no_io_err.go`) (evidence: assumed).
 
 **Open** (`notes/wal-units/noioerr.md`): the Iris specs so far take every inode covered; restricting to the
 WAL's files needs a data-step lifting that sees the tree. Recommended for the server's theorem: every
@@ -40567,8 +40567,8 @@ only for a removed directory, as Linux does, and a premise excluding it there wo
 Not covered, though named in the approval: `LstatDir` (its outcome `isDir = 0` is both a non-directory and a
 failed `lstat` of a directory, so there is no success to name; the WAL never reaches it on a directory) and
 the queries `PathKind`, `FdKind` (one answer from each state; "covering" them would add text and exclude
-nothing). Go example: `premise_no_io_err.go` (assumed; measured as support on C:
-`premise_no_io_err_test.go`).
+nothing). Go example: `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`) (assumed; measured as support on C:
+`premise_no_io_err_test.go` (renamed 2026-12-05: `assumption_no_io_err_test.go`)).
 
 **Not an I/O error: `EFBIG` at `maxBytes`** (unit `noioerr`, second session). A write that reaches ext4's
 `s_maxbytes` fails whatever the premise (no success exists there), so an error-free flush needs the tail's
@@ -40770,7 +40770,7 @@ a program whose heap finds no room with a fatal error).
 step to itself (`e' = ExternalOp fsExt.name "Mmap" (Val v)`), no longer `ENOMEM`: a covered `mmap`
 returns a mapping or does not return. `noMapLockErr_keeps` is still proved: from a failing `mmap`,
 the success where the heap has room (`heapRendered_map`, the given failure's heap with the new
-cells), the stall where it has none. Go example: `premise_no_map_lock_err.go` (updated).
+cells), the stall where it has none. Go example: `premise_no_map_lock_err.go` (renamed 2026-12-05: `assumption_no_map_lock_err.go`) (updated).
 
 **What it cost.** An operation of the extension was atomic (every step a value); `mmap` no longer is.
 `fsOp_atomic` takes `[FsRetOp o]` (an instance per operation but `"Mmap"`); the lifting lemmas
@@ -40806,7 +40806,7 @@ call does not return when the model is out of fds: fd exhaustion treated as memo
 of an accepted `open`: `isFsStep_open_eintr`) and `noIoErr_noMapLockErr_keeps` (no longer through
 disjointness alone: with no free fd both premises name `open`; the kept step is the outcome with errno 0
 if the semantics has one, else `EINTR`, where `NoIoErr` says nothing) are proved. Go example:
-`examples/osfs/semantics/premise_no_map_lock_err.go` (updated; evidence: `EMFILE` at
+`examples/osfs/semantics/premise_no_map_lock_err.go` (renamed 2026-12-05: `examples/osfs/semantics/assumption_no_map_lock_err.go`) (updated; evidence: `EMFILE` at
 `RLIMIT_NOFILE` documented, open(2); the non-returning outcome assumed).
 
 *Why a premise and not a stall rule in `FsStep`* (the task's first suggestion, as S3b's `MmapStall`):

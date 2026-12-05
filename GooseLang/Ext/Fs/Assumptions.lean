@@ -59,7 +59,7 @@ An assumption on executions, not a property of Linux: on configuration C one `pw
 torn mid-sector (`notes/axiom-review/fs-v2-r6/e2e/`, mechanisms A and B). It is assumed only where
 a client relies on it, etcd's WAL (`decoder.go`'s `isTornEntry` takes a torn tail to leave whole
 sectors of zeros), as a known limitation (`notes/STATUS.md`, "Known limitations";
-`nonissues/etcd-wal-torn-tail-mid-sector.md`; `examples/osfs/semantics/premise_sector_whole.go`).
+`nonissues/etcd-wal-torn-tail-mid-sector.md`; `examples/osfs/semantics/assumption_sector_whole.go`).
 For the WAL (one appender, each `pwrite` over preallocated zeros, a short write retried by Go's
 loop) it says what `isTornEntry` needs: a torn tail sector is a sector of zeros or one write's.
 Evidence: none that it holds; the WAL test on C (`notes/axiom-review/fs-v2-r6/wal/`) caught no
@@ -89,7 +89,7 @@ component, `ext4_lookup`'s check, unless an earlier component is missing or not 
 `ENOTDIR` first). The semantics does not bound lengths (a longer path is given the outcomes of
 a short one, a success included, which Linux never takes: more behaviours, sound); `NoIoErr` covers
 only the paths that fit (2026-11-19, the user's decision on the attack's finding A1;
-`examples/osfs/semantics/premise_no_io_err.go`, measured: `TestNoIoErrNameTooLong`). -/
+`examples/osfs/semantics/assumption_no_io_err.go`, measured: `TestNoIoErrNameTooLong`). -/
 def PathFits (p : GoString) : Prop :=
   p.length < 4096 ∧ ∀ q : GoString, q <:+: p → q.length = 256 → slashB ∈ q
 
@@ -215,7 +215,7 @@ error, the filesystem has room for these files, the kernel has memory for their 
 no signal interrupts these calls; and no other process locks or unlocks them, through any description
 (its own open, or a copy of the program's: `pidfd_getfd`, `SCM_RIGHTS`) (as the semantics' lock rule
 already takes the roots' files to be the process's own, `examples/osfs/semantics/locks_ofd.go`)
-(`examples/osfs/semantics/premise_no_io_err.go`). **Permissions** (configuration C's environment,
+(`examples/osfs/semantics/assumption_no_io_err.go`). **Permissions** (configuration C's environment,
 `Impl.lean`'s "Environment"; 2026-11-19, the user's approvals via etcd-grove-03): the process may search
 every ancestor of a root and search and write every covered directory, and read and write every covered
 file (no `EACCES`, on the walk or on an `open` for writing), no covered directory's sticky bit denies a
@@ -224,7 +224,7 @@ removal or rename, no covered file or directory has the immutable or append-only
 process's fsuid and fsgid (no `EOVERFLOW` from `may_create`), and no Linux security module, seccomp
 filter or fanotify permission event denies or fails a call on them (no `EPERM`/`EACCES` from
 `may_delete`, `may_create`, `inode_permission` or an LSM hook; no `SECCOMP_RET_ERRNO`; no `FAN_DENY`);
-measured as contrasts in `premise_no_io_err_test.go` (`TestNoIoErrPermissions`, `TestNoIoErrPermAncestor`,
+measured as contrasts in `assumption_no_io_err_test.go` (`TestNoIoErrPermissions`, `TestNoIoErrPermAncestor`,
 `TestNoIoErrPermFileWrite`, `TestNoIoErrProtectedSymlinks`, `TestNoIoErrProtectedRegular`).
 **Fds and locks** (configuration C's environment too; 2026-11-19, the user's decisions on the attack's
 findings F2' and F1'): at every `open` the process holds fewer fds than its `RLIMIT_NOFILE` soft limit
@@ -330,7 +330,7 @@ Go call does not return there: fd exhaustion is treated as memory exhaustion (`m
 `AllocOOMS`), outside the model. The semantics' `open` has no success with no free fd, so `NoIoErr`
 (which asks errno 0 only where a success exists) keeps every errno there; this clause is what makes a
 covered `open` that resolves its path never fail. Linux's own limit is far below the model's
-(`EMFILE` at `RLIMIT_NOFILE`, `examples/osfs/semantics/premise_no_map_lock_err.go`), and `NoIoErr`
+(`EMFILE` at `RLIMIT_NOFILE`, `examples/osfs/semantics/assumption_no_map_lock_err.go`), and `NoIoErr`
 already excludes `EMFILE` on a covered path wherever the model has a free fd; the model's state with
 none takes `2 ^ 63` opens, more than a run's steps (`receiptBound`). With a free fd this clause says
 nothing (the two assumptions name disjoint steps, `noIoErr_noMapLockErr_keeps`).
@@ -350,7 +350,7 @@ their blocking `flock` requests (the Go runtime installs every handler with `SA_
 `locks_blocking.go`), no other process locks them (as `NoIoErr`'s assumption), the process is
 below its map count (`vm.max_map_count`) and its `RLIMIT_AS`, and no seal, `noexec` mount or
 file-system type refuses a shared read-only mapping
-(`examples/osfs/semantics/premise_no_map_lock_err.go`). It is the condition (with `NoIoErr`) under
+(`examples/osfs/semantics/assumption_no_map_lock_err.go`). It is the condition (with `NoIoErr`) under
 which bbolt's `Close` is shown to return no error (`Spec/go_etcd_io/bbolt/DB__Close_noErr.lean`),
 where etcd's backend panics on its error (`applySnapshot`), and the one `Open` (its `flock` and
 `mmap`) needs too (`NoMapLockErrSpecs.lean`). It never leaves a state without a step

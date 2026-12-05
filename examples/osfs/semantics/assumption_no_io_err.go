@@ -45,7 +45,7 @@ import (
 // other description holds a conflicting lock (another fd's, or one a live
 // mapping keeps after its fd's close, locks_mmap_close.go; ENOLCK, EINTR,
 // ...), a blocking OFD unlock (F_OFD_SETLKW with F_UNLCK) failing (flock's
-// requests: premise_no_map_lock_err.go, NoMapLockErr, which covers them in the
+// requests: assumption_no_map_lock_err.go, NoMapLockErr, which covers them in the
 // same form: one premise per call but for an open with no free fd, which both may name; the user's decision of 2026-11-20); a step
 // of Readdirnames (getdents64) on a covered directory failing with an errno
 // other than ENOENT (EIO, ...) while the directory has a name left to return
@@ -123,7 +123,7 @@ import (
 // sysctl is set), TestNoIoErrProtectedRegular (EACCES for root's O_CREAT open
 // of another user's file in a sticky world-writable directory, where the
 // sysctl is set; skipped where it is 0). Measured on
-// C, as support only (premise_no_io_err_test.go, run by run-models-on-c.sh):
+// C, as support only (assumption_no_io_err_test.go, run by run-models-on-c.sh):
 // uncontended OFD (F_OFD_SETLKW) locks and their unlocks, and the Readdirnames
 // of a small directory, succeed every time over many rounds; so do flock's
 // (LOCK_EX), which since 2026-11-20 support NoMapLockErr's MapLockOk "Flock",
@@ -146,7 +146,7 @@ import (
 // renameWAL starts with RemoveAll(w.dir) of a directory that does not exist at
 // a first start, and RemoveAll of a crash's leftover dir.tmp meets EISDIR and
 // ENOTEMPTY: with any errno allowed, Create's error (on which etcd panics) was
-// not excluded. Evidence: measured on C as support (premise_no_io_err_test.go,
+// not excluded. Evidence: measured on C as support (assumption_no_io_err_test.go,
 // TestNoIoErrPathErrno); the further assumptions are the premise's (the
 // permissions above: a permission check comes before the lookup's ENOENT,
 // EACCES/EPERM; no memory pressure, no I/O error on the directory's blocks).
@@ -174,7 +174,7 @@ import (
 // os.Open of dir, and answers false only when errors.Is(err, os.ErrNotExist),
 // true on any other error; with any errno allowed, Exist of an absent WAL
 // directory could answer true and bootstrap would take a fresh member for a
-// restart. Evidence: measured on C as support (premise_no_io_err_test.go,
+// restart. Evidence: measured on C as support (assumption_no_io_err_test.go,
 // TestNoIoErrOpenAbsent, with its contrasts: ENOTDIR under a file, an O_CREAT
 // open's success, EMFILE at RLIMIT_NOFILE); the further assumptions are the
 // premise's (the permissions above: a search denied on the walk is EACCES).

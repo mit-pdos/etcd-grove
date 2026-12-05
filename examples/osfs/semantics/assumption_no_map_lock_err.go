@@ -12,7 +12,7 @@ import (
 // NoMapLockErr: a client premise, an environment assumption (2026-11-17,
 // pending the user's review; mmap's ENOMEM excluded too, 2026-11-17, with
 // map_mmap_no_room.go; madvise and open with no free fd, 2026-11-17, session
-// S3d, with map_madvise.go), beside NoIoErr (premise_no_io_err.go).
+// S3d, with map_madvise.go), beside NoIoErr (assumption_no_io_err.go).
 //
 // Decision: not part of the semantics. A theorem may assume, of its steps, that
 // flock, mmap and munmap on a chosen set of files (IoSet, by inode at the

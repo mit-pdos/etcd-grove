@@ -50,7 +50,7 @@ connection; the files as on disk, `Fs.FsInit`).
 
 **The extensions are fixed**: `kvraftExts` (the net extension, the Linux file extension, Go's
 reflection), each at its own semantics (`kvraftExtsSemantics`). **The environment assumptions**
-(`FsEnvAssumption etcdSQ bbolt.BoltCrashDb`, on every step of the execution; an execution that takes a step
+(`Fs.EnvAssumption etcdSQ bbolt.BoltCrashDb`, on every step of the execution; an execution that takes a step
 they exclude is covered up to that step; until 2026-12-04 the file extension's semantics restricted by
 them, `netscwSemantics`, #50): no file operation returns an I/O error where it could succeed and no
 `flock`/`mmap`/`munmap` error (`etcdSQ`: `NoIoErr`, `NoMapLockErr`), and every crash keeps bbolt's crash
@@ -67,7 +67,7 @@ every package netscw imports), bbolt's crash assumption, and `TopLevelDefs.lean`
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.netscw.TopLevelDefs
-public import Robustness.FsEnv
+public import GooseLang.Ext.Fs.EnvAssumption
 
 @[expose] public section
 
@@ -90,7 +90,7 @@ def netscw_robust.spec : Prop :=
     (d : Deployment) (σs σc : state) (g : GlobalState),
     -- initial state: `d.dir` is a root of the server machine's file system, with nothing in it
     (d.dir ∈ (fsOf σs).fs.roots.map (·.1) ∧ ∀ c, (fsOf σs).lookup (joinPath d.dir [c]) = none) →
-    Robustness.RobustWithAssumption (Robustness.FsEnvAssumption etcdSQ bbolt.BoltCrashDb)
+    Robustness.RobustWithAssumption (Fs.EnvAssumption etcdSQ bbolt.BoltCrashDb)
       (crashing d σs) (stable d σc) g netscwThreads netscwStepBound
 
 end bbolt_netscw

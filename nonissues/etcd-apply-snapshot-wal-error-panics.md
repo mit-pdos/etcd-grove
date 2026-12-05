@@ -35,7 +35,7 @@ WAL unit `wal-stuck`'s writer-token design (only the raft loop writes) rested on
 reaches ext4's largest file size (`NoFileMax`, `GooseLang/Ext/Fs/Assumptions.lean`: no `pwrite` starts at or
 past `maxBytes`, no resize targets past it). The panic needs the WAL tail at that size, so it is outside the
 executions those theorems cover: a precondition the environment, not etcd, meets. The proofs see it through
-the restricted semantics with a proof-only stall at `maxBytes` (`Robustness/FsStall.lean`).
+the restricted semantics with a proof-only stall at `maxBytes` (`GooseLang/Ext/Fs/Stall.lean`).
 
 ## Notes
 
