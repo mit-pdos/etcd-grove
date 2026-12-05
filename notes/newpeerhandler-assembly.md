@@ -236,3 +236,16 @@ lemmas `etcdhttp/RouteAxCheck.lean`. To use them, `newPeerHandler.spec` replaces
 (`verSrvOk`, `verProtoOk`, `rsLends Rs (srvBemuReader sp)`) by `verRouteOk H a Rs sp`, and its `/members` ones
 (`clusterOk`, `peerMembersProtoOk`) by `membersRouteOk H a Rs lg cl` (the lead's call). Go evidence:
 `examples/axiomcx/peerroutes`.
+
+## 7. `newPeerHandler.wp_proof` (h34, 2026-12-05; branch `i85-nph/2026-12-05`, not linked)
+
+`etcdhttp.newPeerHandler.spec` now takes each mux-built route as its obligation (ledger addendum): `membersRouteOk H a
+Rs lg cl`, `promoteRouteOk … cl`, `verRouteOk H a Rs sp`, `peerMuxAnsOk` for `/` (premises `peerMembersProtoOk`,
+`verProtoOk`, `clusterOk`, `verSrvOk`, `rsLends Rs (srvBemuReader sp)` dropped). Proved
+(`Proof/.../etcdhttp/newPeerHandler.lean`) over `NewServeMux_spec`, `Handle_spec`, `HandleFunc_spec`,
+`mux_handlerOk_spec`, `NotFound.spec`, `EtcdServer.Cluster.spec`: the members and promote constructors run as translated
+(their read-only structs are what the two obligations quantify over), the ten registrations over a local invariant
+`nphMuxInv` (registrations at patterns of a known list, each a `handlerFor` under any pattern list), the three `nil`
+checks (`lease`, `downgrade`, `hashKV`) by `wp_bind` of the `if`. No axiom or `sorry`. Left: §2's `rsLends Rs_peer X_r`
+lemmas, `NewPeerHandler_dist`'s proof and the Link (§5, item 4); the hashKV route is the proved
+`EtcdServer.HashKVHandler.spec` (its `hashByRev` callee now an axiom, coordinator-E #85 7431609045).
