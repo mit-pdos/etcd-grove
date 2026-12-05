@@ -60,7 +60,7 @@ theorem Node.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
   iunfold kvNodePreL at Hpre
   icases Hpre with ⟨Hlt, %htb, Hpre⟩
   iunfold kvNodePre at Hpre
-  icases Hpre with ⟨%Γ, %Hp, #Hm, #Hra⟩
+  icases Hpre with ⟨%Γ, %γc, %Hp, #Hm, #Hra⟩
   obtain ⟨hauth, hpl, hAs, hV⟩ := Hp
   ihave #Hrp : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote $$ []
@@ -100,8 +100,8 @@ theorem Node.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
   icases Hkv with ⟨#Hk1, #Hk2, #Hk3, #Hk4⟩
   wp_auto
   ipersist cli
-  wp_apply (wp_Codec Γ.kv) as %cd #Hcd
-  wp_apply wp_ServeClient (RBase.svc (Gg := hG.goose_globalGS) (kvR Γ.kv)) c addr _ _ cd _
+  wp_apply (wp_Codec Γ.kv γc) as %cd #Hcd
+  wp_apply wp_ServeClient (RBase.svc (Gg := hG.goose_globalGS) (kvR Γ.kv γc)) c addr _ _ cd _
     (fun sys => iprop(⌜sys = interface.mkOk
       (go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty) #cl⌝ ∗ levelTok 0)) $$ [Hlt]
     as ⟨⟩
@@ -115,10 +115,10 @@ theorem Node.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     iintro %sys %x %Ψ
     iintro !> %Φr ⟨⟨%Hsys, Hlt⟩, Hupd, -⟩ HΦr
     subst Hsys
-    rw [show ((kvR (GF := GF) Γ.kv).iv x : GoInterface) = boxIn x.1 from rfl]
+    rw [show ((kvR (GF := GF) Γ.kv γc).iv x : GoInterface) = boxIn x.1 from rfl]
     wp_auto_lc 1
     imod token_alloc (GF := GF) with ⟨%γt, Htok⟩
-    ihave HU := slotUpd_callUpd Γ.kv γt x Ψ $$ Hupd
+    ihave HU := slotUpd_callUpd Γ.kv γc γt x Ψ $$ Hupd
     wp_apply_core (wp_Call_dist cl api epsL (Classical.choice hV) Γ hauth hAs x.1 (kvMi x)
       (if (kvMi x).isWrite then nodeQ x Ψ else nodeRQ γt x Ψ) (kvMi_dec x) x.2) $$ [Hlt HU]
     · iframe #

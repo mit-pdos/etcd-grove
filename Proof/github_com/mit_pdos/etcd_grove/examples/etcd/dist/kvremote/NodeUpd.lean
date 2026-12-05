@@ -101,8 +101,8 @@ instance nodeRQ_persistent (γt : GName) (x : VIn) (Φ : VOut → IProp GF) (σ 
   unfold nodeRQ; infer_instance
 
 /-- **A write's update** (see the file header). -/
-theorem lin_kvOpAu1 (γk : KVNames) (x : VIn) (Φ : VOut → IProp GF) :
-    lin (Gg := hG.goose_globalGS) (kvR γk) x Φ ⊢ kvOpAu1 γk (opIn (kvMi x)) (nodeQ x Φ) := by
+theorem lin_kvOpAu1 (γk : KVNames) (γc : GName) (x : VIn) (Φ : VOut → IProp GF) :
+    lin (Gg := hG.goose_globalGS) (kvR γk γc) x Φ ⊢ kvOpAu1 γk (opIn (kvMi x)) (nodeQ x Φ) := by
   unfold lin kvOpAu1 kvAu1
   simp only [kvR]
   rw [kvEop_mask]
@@ -115,8 +115,8 @@ theorem lin_kvOpAu1 (γk : KVNames) (x : VIn) (Φ : VOut → IProp GF) :
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   imod HL with ⟨%st, Hs, HL⟩
   iunfold kvSys at Hs
-  icases Hs with ⟨%σ, Hσ, %hσ⟩
-  obtain ⟨hg, hst, hk⟩ := hσ
+  icases Hs with ⟨%σ, Hσ, Hc, %hσ⟩
+  obtain ⟨hg, hst, hk, hcg⟩ := hσ
   subst hst
   imodintro
   iexists σ
@@ -128,26 +128,27 @@ theorem lin_kvOpAu1 (γk : KVNames) (x : VIn) (Φ : VOut → IProp GF) :
     iapply HL
     iunfold kvSys
     iexists σ
-    iframe Hσ
-    ipureintro; exact ⟨hg, rfl, hk⟩
+    iframe Hσ Hc
+    ipureintro; exact ⟨hg, rfl, hk, hcg⟩
   · -- commit: `lin` commits at the server's step
     iintro ⟨Hσ, %hroom⟩
     icases HL with ⟨-, HL⟩
     obtain ⟨hg', habs, hk'⟩ := kvSys_step x σ hg hk hroom
-    imod HL $$ [Hσ] with HΦ
+    imod monoListAuthOwn_update _ (kvOpStep_changes_prefix (opIn (kvMi x)) σ) $$ Hc with ⟨Hc, -⟩
+    imod HL $$ [Hσ Hc] with HΦ
     · iunfold kvSys
-      iexists _
-      iframe Hσ
-      ipureintro; exact ⟨hg', habs, hk'⟩
+      iexists (kvOpStep (opIn (kvMi x)) σ)
+      iframe Hσ Hc
+      ipureintro; exact ⟨hg', habs, hk', changesGen_step x σ hg hcg⟩
     imodintro
     iunfold nodeQ
     iframe HΦ
     ipureintro; exact ⟨hg, hk⟩
 
 /-- **A read's update** (see the file header). -/
-theorem lin_kvReadAu (γk : KVNames) (γt : GName) (x : VIn) (Φ : VOut → IProp GF)
+theorem lin_kvReadAu (γk : KVNames) (γc : GName) (γt : GName) (x : VIn) (Φ : VOut → IProp GF)
     (hw : (kvMi x).isWrite = false) :
-    □ lin (Gg := hG.goose_globalGS) (kvR γk) x Φ ⊢ kvReadAu γk (nodeRQ γt x Φ) := by
+    □ lin (Gg := hG.goose_globalGS) (kvR γk γc) x Φ ⊢ kvReadAu γk (nodeRQ γt x Φ) := by
   unfold lin kvReadAu kvAu
   simp only [kvR]
   rw [kvEop_mask]
@@ -161,8 +162,8 @@ theorem lin_kvReadAu (γk : KVNames) (γt : GName) (x : VIn) (Φ : VOut → IPro
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   imod HL' with ⟨%st, Hs, HL'⟩
   iunfold kvSys at Hs
-  icases Hs with ⟨%σ, Hσ, %hσ⟩
-  obtain ⟨hg, hst, hk⟩ := hσ
+  icases Hs with ⟨%σ, Hσ, Hc, %hσ⟩
+  obtain ⟨hg, hst, hk, hcg⟩ := hσ
   subst hst
   have hstay : (TSo.step (kvMi x) (linkv.absSt σ)).1 = linkv.absSt σ :=
     linkv.mStep_read wks (kvMi x) (linkv.absSt σ) hw
@@ -173,21 +174,21 @@ theorem lin_kvReadAu (γk : KVNames) (γt : GName) (x : VIn) (Φ : VOut → IPro
   · -- abort: this copy of `lin` aborts
     iintro Hσ
     icases HL' with ⟨HL', -⟩
-    imod HL' $$ [Hσ] with -
+    imod HL' $$ [Hσ Hc] with -
     · iunfold kvSys
       iexists σ
-      iframe Hσ
-      ipureintro; exact ⟨hg, rfl, hk⟩
+      iframe Hσ Hc
+      ipureintro; exact ⟨hg, rfl, hk, hcg⟩
     imodintro
     itrivial
   · -- commit: this copy commits at the same state; its result goes to an invariant
     iintro ⟨Hσ, %hroom⟩
     icases HL' with ⟨-, HL'⟩
-    imod HL' $$ [Hσ] with HΦ
+    imod HL' $$ [Hσ Hc] with HΦ
     · iunfold kvSys
       iexists σ
-      iframe Hσ
-      ipureintro; exact ⟨hg, hstay.symm, by rw [hstay]; exact hk⟩
+      iframe Hσ Hc
+      ipureintro; exact ⟨hg, hstay.symm, by rw [hstay]; exact hk, hcg⟩
     imod inv_alloc nodeN _ (iprop(Φ (TSo.step (kvMi x) (linkv.absSt σ)).2 ∨ token γt)) $$ [HΦ]
       with #Hi
     · iintro !>
@@ -201,23 +202,23 @@ theorem lin_kvReadAu (γk : KVNames) (γt : GName) (x : VIn) (Φ : VOut → IPro
 
 /-- **A slot's update is the update `Call` takes**, at the result `nodeQ` (a write) or `nodeRQ γt`
 (a read). -/
-theorem slotUpd_callUpd (γk : KVNames) (γt : GName) (x : VIn) (Φ : VOut → IProp GF) :
-    slotUpd (Gg := hG.goose_globalGS) (kvR γk) x Φ ⊢
+theorem slotUpd_callUpd (γk : KVNames) (γc : GName) (γt : GName) (x : VIn) (Φ : VOut → IProp GF) :
+    slotUpd (Gg := hG.goose_globalGS) (kvR γk γc) x Φ ⊢
       callUpd γk (kvMi x) (if (kvMi x).isWrite then nodeQ x Φ else nodeRQ γt x Φ) := by
   cases hw : (kvMi x).isWrite
-  · have hw' : (kvR (GF := GF) γk).B.isWrite ((kvR (GF := GF) γk).mi x) = false := hw
+  · have hw' : (kvR (GF := GF) γk γc).B.isWrite ((kvR (GF := GF) γk γc).mi x) = false := hw
     rw [slotUpd_read _ hw']
     unfold callUpd
     simp only [hw, Bool.false_eq_true, ↓reduceIte]
     iintro #HL
     iright
-    iapply lin_kvReadAu γk γt x Φ hw
+    iapply lin_kvReadAu γk γc γt x Φ hw
     iexact HL
-  · have hw' : (kvR (GF := GF) γk).B.isWrite ((kvR (GF := GF) γk).mi x) = true := hw
+  · have hw' : (kvR (GF := GF) γk γc).B.isWrite ((kvR (GF := GF) γk γc).mi x) = true := hw
     rw [slotUpd_write _ hw']
     unfold callUpd
     simp only [hw, ↓reduceIte]
-    exact lin_kvOpAu1 γk x Φ
+    exact lin_kvOpAu1 γk γc x Φ
 
 /-- **A write's result is `Φ` of a store output** that is `Call`'s answer `y`. -/
 theorem nodeQ_out (x : VIn) (Φ : VOut → IProp GF) (σ : KVState) (y : Output)

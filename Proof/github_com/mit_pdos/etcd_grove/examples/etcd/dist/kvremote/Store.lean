@@ -400,13 +400,104 @@ instance VOut.countable : Pos.Countable VOut :=
     (fun _ _ h => Subtype.ext (outT_inj (Pos.encode_inj h)))
 
 /-- **Each revision's changes are one wire input's** (see the file header): the changes of the
-`i`-th revision after the compaction are what the server's step of some wire input `x` commits at a
-good state `τ` at that revision, with the state's key-values there. Generic in the workload's inputs
-(`VIn`, `GenIn`'s), it holds of every state the far side reaches (`changesGen_step`). -/
+`i`-th revision after the compaction are none (the boot's revision), or what the server's step of
+some wire input `x` commits at a good state `τ` at that revision, with the state's key-values there.
+Generic in the workload's inputs (`VIn`, `GenIn`'s), it holds of every state the far side reaches
+(`changesGen_nil`, `changesGen_step`). -/
 def ChangesGen (σ : KVState) : Prop :=
-  ∀ i (h : i < σ.changes.length), ∃ (x : VIn) (τ : KVState), GoodKV τ ∧
+  ∀ i (h : i < σ.changes.length), σ.changes[i] = [] ∨ ∃ (x : VIn) (τ : KVState), GoodKV τ ∧
     τ.rev = σ.compacted + i ∧ τ.kvs = (σ.at (σ.compacted + i)).kvs ∧
     (kvOpStep (opIn (kvMi x)) τ).changes = τ.changes ++ [σ.changes[i]]
+
+/-- A state whose revisions change nothing (the boot's) is `ChangesGen`. -/
+theorem changesGen_nil (σ : KVState) (h : ∀ cs ∈ σ.changes, cs = []) : ChangesGen σ :=
+  fun i hi => Or.inl (h _ (List.getElem_mem hi))
+
+/-- An operation's step keeps the compaction and the base, and commits some changes. -/
+theorem kvOpStep_fields (op : KVOp) (σ : KVState) : ∃ cs,
+    (kvOpStep op σ).changes = (σ.commit cs).changes ∧
+    (kvOpStep op σ).compacted = σ.compacted ∧ (kvOpStep op σ).base = σ.base := by
+  have hc : ∀ cs, (σ.commit cs).compacted = σ.compacted ∧ (σ.commit cs).base = σ.base := by
+    intro cs; unfold KVState.commit; split <;> exact ⟨rfl, rfl⟩
+  have hn : ∃ cs, σ.changes = (σ.commit cs).changes ∧ σ.compacted = σ.compacted ∧
+      σ.base = σ.base := ⟨[], by rw [KVState.commit_nil]; exact ⟨rfl, rfl, rfl⟩⟩
+  cases op with
+  | put o =>
+    simp only [kvOpStep]
+    split
+    · exact hn
+    split
+    · exact hn
+    · exact ⟨_, rfl, hc _⟩
+  | range o => exact hn
+  | deleteRange o => exact ⟨_, rfl, hc _⟩
+  | txn t =>
+    simp only [kvOpStep]
+    split
+    · exact ⟨_, rfl, hc _⟩
+    · exact hn
+  | leaseGrant id ttl =>
+    simp only [kvOpStep]
+    split
+    · exact hn
+    · exact hn
+  | leaseRevoke id =>
+    simp only [kvOpStep]
+    split
+    · exact ⟨_, rfl, hc _⟩
+    · exact hn
+
+/-- An operation's step extends the changes (the far side's change list only grows). -/
+theorem kvOpStep_changes_prefix (op : KVOp) (σ : KVState) :
+    σ.changes <+: (kvOpStep op σ).changes := by
+  obtain ⟨cs, h, -, -⟩ := kvOpStep_fields op σ
+  rw [h]; unfold KVState.commit; split
+  · exact List.prefix_refl _
+  · exact List.prefix_append _ _
+
+/-- A state with the same compaction and base and more revisions keeps the earlier stores. -/
+theorem kvAt_of_append (σ σ' : KVState) (hc : σ'.compacted = σ.compacted)
+    (hb : σ'.base = σ.base) (t : List (List Change)) (ht : σ'.changes = σ.changes ++ t)
+    (r : Nat) (hr : r ≤ σ.rev) : σ'.at r = σ.at r := by
+  unfold KVState.at
+  rw [hc, hb, ht]
+  split
+  · rfl
+  · have : r - σ.compacted ≤ σ.changes.length := by unfold KVState.rev at hr; omega
+    rw [List.take_append_of_le_length this]
+
+/-- **The far side's step keeps `ChangesGen`**: the step of a wire input `x` at a good state either
+changes nothing or commits one revision, whose changes are `x`'s at that state. -/
+theorem changesGen_step (x : VIn) (σ : KVState) (hg : GoodKV σ) (hcg : ChangesGen σ) :
+    ChangesGen (kvOpStep (opIn (kvMi x)) σ) := by
+  obtain ⟨cs, hch, hcp, hb⟩ := kvOpStep_fields (opIn (kvMi x)) σ
+  have hch' : (kvOpStep (opIn (kvMi x)) σ).changes =
+      σ.changes ++ (if cs = [] then [] else [cs]) := by
+    rw [hch]; unfold KVState.commit; split <;> simp
+  have hat : ∀ r, r ≤ σ.rev → (kvOpStep (opIn (kvMi x)) σ).at r = σ.at r :=
+    fun r hr => kvAt_of_append σ _ hcp hb _ hch' r hr
+  have hget : ∀ (l : List (List Change)) t i (hi : i < l.length) (hi' : i < σ.changes.length),
+      l = σ.changes ++ t → l[i] = σ.changes[i] := by
+    intro l t i hi hi' e; subst e; exact List.getElem_append_left hi'
+  intro i hi
+  by_cases hiσ : i < σ.changes.length
+  · rw [hget _ _ i hi hiσ hch']
+    rcases hcg i hiσ with h0 | ⟨y, τ, hτg, hτr, hτk, hτc⟩
+    · exact Or.inl h0
+    · refine Or.inr ⟨y, τ, hτg, by rw [hcp]; exact hτr, ?_, hτc⟩
+      rw [hcp, hat _ (by unfold KVState.rev; omega)]; exact hτk
+  · have hne : cs ≠ [] := by
+      intro h; rw [hch', if_pos h, List.append_nil] at hi; exact hiσ hi
+    have hi' : i = σ.changes.length := by
+      rw [hch', if_neg hne] at hi; simp only [List.length_append, List.length_singleton] at hi
+      omega
+    have hci : (kvOpStep (opIn (kvMi x)) σ).changes[i] = cs := by
+      have e : ∀ (l : List (List Change)) (hl : i < l.length), l = σ.changes ++ [cs] → l[i] = cs := by
+        intro l hl e; subst e; simp [hi']
+      exact e _ hi (by rw [hch', if_neg hne])
+    refine Or.inr ⟨x, σ, hg, by rw [hcp, hi']; rfl, ?_, ?_⟩
+    · rw [hcp, hat _ (by unfold KVState.rev; omega), hi']; rfl
+    · rw [hci, hch', if_neg hne]
 
 end store
 

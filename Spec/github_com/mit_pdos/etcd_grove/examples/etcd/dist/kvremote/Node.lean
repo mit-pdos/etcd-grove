@@ -6,8 +6,8 @@ operation is `txnlin.Call` through that client. It is safe (it never returns in 
 made; the post claims nothing), from `kvNodePreL c addr eps`: the level token `Call` takes, the thread
 bound `NewClients` takes, and the machine's share `kvNodePre c addr eps` (at the global ghost state only,
 what the machine's boot is handed): for some view `Γ` of the cluster (auth off), every endpoint a member
-of `Γ` (`membersAt`, the start's share: the address facts), and `addr` serving the store `kvR Γ.kv`'s
-calls (`remoteAddr`, at the cluster's KV names); the pure facts `NewClients` and `Call` take (plain
+of `Γ` (`membersAt`, the start's share: the address facts), and `addr` serving the store `kvR Γ.kv γc`'s
+calls (`remoteAddr`, at the cluster's KV names and some change-list name `γc`); the pure facts `NewClients` and `Call` take (plain
 endpoints, `EtcdError` an `errors.As` target, a watch environment to name the client at). The level token
 and the thread bound are of the machine's local ghost state, which its boot makes.
 
@@ -45,12 +45,12 @@ variable [π : NetProtoGS] [ρ : RemoteGS]
 `addr` and its endpoints `eps`; at the global ghost state only. -/
 def kvNodePre (_c : w64) (addr : GoString)
     (eps : List GoString) : IProp GF :=
-  iprop(∃ Γ : DistView,
+  iprop(∃ (Γ : DistView) (γc : GName),
     ⌜Γ.auth = false ∧ plainEndpoints eps ∧
       errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty ∧
       Nonempty (client.WEnv GF)⌝ ∗
     membersAt (Gg := Gg) eps Γ ∗
-    remoteAddr (Gg := Gg) (kvR (GF := GF) Γ.kv) addr)
+    remoteAddr (Gg := Gg) (kvR (GF := GF) Γ.kv γc) addr)
 
 end share
 

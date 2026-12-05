@@ -6,9 +6,11 @@
 `member_boot_dist.law d MS`, for any members' shares `MS`. Here it is proved at N5's shares:
 - `membersShareKv d boot Γ`: some cluster names `c` whose view is `Γ`, with every member's `memberShareD c …`
   (what `member_boot_dist` takes, `server/AdequacyMember.lean`, one member at a time);
-- `kvSys_boot`: the cluster's `etcdKV` at the boot state is the kv store's state at the model's start
-  (`(kvR γk).sysState (kvR γk).B.init`): the boot log changes no KV state (`linkv.kvRaftOf_boot`), so the state
-  has no key, at revision `1` (`GoodKV`, `absSt` the model's start, `kvGood`);
+- `kvSys_boot`: the cluster's `etcdKV` at the boot state, with a new change list `γc` allocated at its
+  changes (`[[]]`: revision `1`, the boot entries', changes nothing), is the kv store's state at the model's start
+  (`(kvR γk γc).sysState (kvR γk γc).B.init`): the boot log changes no KV state (`linkv.kvRaftOf_boot`), so the
+  state has no key, at revision `1` (`GoodKV`, `absSt` the model's start, `kvGood`, `ChangesGen`); with the lower
+  bound `monoListLbOwn γc [[]]` (for the cache workload's reads);
 - `member_boot_dist_law`: the law, from `server/ClusterStartD.lean`'s `clusterStartD` (the cluster's allocation,
   the peer addresses at the cluster's raft names, the client addresses at its view) and `kvSys_boot`.
 
@@ -63,21 +65,31 @@ def membersShareKv (d : Deployment) (boot : List LogEntry) (Γ : DistView) : IPr
 /-- **The cluster's KV at the boot state is the kv store's state at the model's start** (see the file header). -/
 theorem kvSys_boot (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w64) (bl : List EntryM)
     (hb : srvBootLogOk ps bl) :
-    etcdKV (Gg := Gg) γk (kvModelSt γk (bootEntries bl)) ⊢
-      (kvR (GF := GF) γk).sysState (kvR (GF := GF) γk).B.init := by
+    etcdKV (Gg := Gg) γk (kvModelSt γk (bootEntries bl)) ⊢ |==> ∃ γc : GName,
+      (kvR (GF := GF) γk γc).sysState (kvR (GF := GF) γk γc).B.init ∗
+      monoListLbOwn (GF := GF) γc ([[]] : List (List mvcc.Change)) := by
   have h : kvModel γk (bootEntries bl) = [[], []] := by
     rw [kvModel_bootE _ ps bl hb, hlog]
-  show _ ⊢ kvSys γk TSo.init
-  unfold kvSys
+  have hch : (kvModelSt γk (bootEntries bl)).changes = [[]] := by
+    unfold kvModelSt kvStateOf; rw [h]; rfl
+  show _ ⊢ |==> ∃ γc : GName, kvSys γk γc TSo.init ∗
+    monoListLbOwn (GF := GF) γc ([[]] : List (List mvcc.Change))
   iintro H
+  imod mono_list_own_alloc (GF := GF) ([[]] : List (List mvcc.Change)) with ⟨%γc, Ha, #Hlb⟩
+  imodintro
+  iexists γc
+  iframe Hlb
+  unfold kvSys
   iexists kvModelSt γk (bootEntries bl)
-  isplitl [H]
-  · iexact H
-  · ipureintro
-    unfold kvModelSt
-    refine ⟨goodKV_empty _ (by rw [h, kvStateOf_kvs]; rfl),
-      linkv.absSt_init _ (by rw [h, kvStateOf_kvs]; rfl) (by rw [h, kvStateOf_rev]; rfl), ?_⟩
-    unfold kvGood
+  rw [hch]
+  iframe H Ha
+  ipureintro
+  refine ⟨?_, ?_, ?_, changesGen_nil _ (by rw [hch]; simp)⟩
+  · unfold kvModelSt
+    exact goodKV_empty _ (by rw [h, kvStateOf_kvs]; rfl)
+  · unfold kvModelSt
+    exact linkv.absSt_init _ (by rw [h, kvStateOf_kvs]; rfl) (by rw [h, kvStateOf_rev]; rfl)
+  · unfold kvGood
     refine ⟨?_, ?_⟩
     · first | decide | (show (1 : Nat) < 2 ^ 63; omega) | simp [TSo, linkv.txnSpec, linkv.mInit]
     · intro k r hr
@@ -92,14 +104,16 @@ theorem member_boot_dist_law (d : Deployment) (Hd : d.WellFormed) (boot : List L
   unfold member_boot_dist.law
   iintro #Hreg Hs
   imod (clusterStartD (G := Gg) d Hd boot Hbf Hrb Hauth) $$ Hreg Hs with ⟨%c, %Hlog, Hkv, #Hcs, Hms⟩
+  imod (kvSys_boot c.γk Hlog (distPs d) _ (srvBootLogOk_of_BootLog _ _ _ Hbc.boot)) $$ Hkv
+    with ⟨%γc, Hsys, -⟩
   imodintro
-  iexists c.view
+  iexists c.view, γc
   isplitr
   · ipureintro
     rfl
-  isplitl [Hkv]
+  isplitl [Hsys]
   · rw [show c.view.kv = c.γk from rfl]
-    iapply (kvSys_boot c.γk Hlog (distPs d) _ (srvBootLogOk_of_BootLog _ _ _ Hbc.boot)) $$ Hkv
+    iexact Hsys
   isplitr
   · rw [clusterMembersOf_eq]
     iexact Hcs

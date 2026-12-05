@@ -618,8 +618,8 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       exact hlease k x hx (Or.inl (hoth k x hx hkj))
     rcases hsk with hk0 | hk12
     · -- kv: M1's start of the store
-      ihave Hsys := kvSys_boot (Gg := Gg) c.γk hlog (distPs d) _ hbl $$ Hetcd
-      imod (kv_start (Gg := Gg) c.γk ns s.ops hnsnd ⟨by omega, hsb.1, hsb.2.2.1, hsb.2.2.2.2 hk0⟩) $$ Hreg Hn Hsys
+      imod kvSys_boot (Gg := Gg) c.γk hlog (distPs d) _ hbl $$ Hetcd with ⟨%γc, Hsys, -⟩
+      imod (kv_start (Gg := Gg) c.γk γc ns s.ops hnsnd ⟨by omega, hsb.1, hsb.2.2.1, hsb.2.2.2.2 hk0⟩) $$ Hreg Hn Hsys
         with ⟨%ρ, Ho, #Ha⟩
       imodintro
       iexists ρ
@@ -633,13 +633,13 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         rw [wlShare_kv hk0]
         iexact Ho
       · have hX : ∀ (c' : Nat) (a : GoString), a ∈ ns →
-            membersAt (Gg := Gg) eps c.view ∗ remoteAddr (Gg := Gg) (kvR (GF := GF) c.γk) a ⊢
+            membersAt (Gg := Gg) eps c.view ∗ remoteAddr (Gg := Gg) (kvR (GF := GF) c.γk γc) a ⊢
               wlNodeShare (Gg := Gg) (ρ := ρ) s (W64 c') a eps := by
           intro c' a _
           rw [wlNodeShare_kv hk0]
           iintro ⟨#Hm', #Ha'⟩
           iunfold kvNodePre
-          iexists c.view
+          iexists c.view, γc
           isplitr
           · ipureintro; exact ⟨rfl, rotateL_plain Hd _, hAs, hV⟩
           isplitl []
@@ -647,7 +647,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
           · rw [show c.view.kv = c.γk from rfl]
             iexact Ha'
         iapply (nodes_of_sole (ρ := ρ) boot hj hns hnoth (membersAt (Gg := Gg) eps c.view)
-          (fun a => remoteAddr (Gg := Gg) (kvR (GF := GF) c.γk) a) hX)
+          (fun a => remoteAddr (Gg := Gg) (kvR (GF := GF) c.γk γc) a) hX)
         imodintro
         isplitl []
         · iexact Hmem
