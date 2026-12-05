@@ -17,8 +17,13 @@ public import Code.github_com.anishathalye.porcupine
 public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc
 public import Net.Code.github_com.mit_pdos.etcd_grove.examples.lib.remote
+public import Perennial.Code.fmt
+public import Perennial.Code.github_com.goose_lang.primitive
 public import Code.go_etcd_io.etcd.api.v3.mvccpb
 public import Code.go_etcd_io.etcd.cache.v3
+public import Code.github_com.mit_pdos.etcd_grove.examples.lib.lintest
+public import Code.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient
+public import Code.github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -297,6 +302,27 @@ noncomputable def RunWatch [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def RunCache [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunCache"
+
+noncomputable def cacheKey [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.cacheKey"
+
+noncomputable def cacheGen [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.cacheGen"
+
+noncomputable def cacheGet [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.cacheGet"
+
+noncomputable def cacheHistory [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.cacheHistory"
+
+noncomputable def checkCacheLin [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.checkCacheLin"
+
+noncomputable def cachePuts [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.cachePuts"
+
+noncomputable def cacheNote [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.cacheNote"
 
 noncomputable def cacheCollect [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.cacheCollect"
@@ -2286,7 +2312,7 @@ noncomputable def CallAll.impl [GooseExts] [GoGlobalContext] (I O : go.GoType) :
 
 /-- checked and ended are a workload's results.
 
-    go: client.go:55:6 -/
+    go: client.go:61:6 -/
 noncomputable def checked.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Result.ty))) (App (Val (GoInstruction (GoZeroVal Result.ty))) (Val #())))
@@ -2300,7 +2326,7 @@ noncomputable def checked.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0")))))
 
-/-- go: client.go:56:6 -/
+/-- go: client.go:62:6 -/
 noncomputable def ended.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "why"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Result.ty))) (App (Val (GoInstruction (GoZeroVal Result.ty))) (Val #())))
@@ -2315,13 +2341,14 @@ noncomputable def ended.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0")))))
 
-/-- go: client.go:57:17 -/
+/-- go: client.go:63:17 -/
 noncomputable def Result.String.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "r" (App (Val (GoInstruction (GoAlloc Result.ty))) (Var "r"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"ended: ")) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Result.ty go!"Why"))) (Var "r")))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2338,12 +2365,21 @@ noncomputable def Result.String.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #()))))))
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Result.ty go!"Checked"))) (Var "r"))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Result.ty go!"Note"))) (Var "r"))) (Val #(go!""))))) (Val #false))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"checked (")) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Result.ty go!"Note"))) (Var "r"))))) (Val #(go!")"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
 /-- newClient connects a client of the endpoints eps (etcdstart.NewClients: the examples' timeouts
     and etcd's default retries).
 
-    go: client.go:75:6 -/
+    go: client.go:84:6 -/
 noncomputable def newClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Val #())))
@@ -2372,7 +2408,7 @@ noncomputable def newClient.impl [GooseExts] [GoGlobalContext] : val :=
     nothing, so trying it again is safe, where a workload's first write (auth's set-up) cannot be
     retried after an unknown outcome. It reports whether one returned.
 
-    go: client.go:90:6 -/
+    go: client.go:99:6 -/
 noncomputable def AwaitCluster.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -2477,7 +2513,7 @@ noncomputable def AwaitCluster.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Main runs w with no observer of its set-up (MainReady).
 
-    go: client.go:109:6 -/
+    go: client.go:118:6 -/
 noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "eps"
@@ -2507,7 +2543,7 @@ noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
     outcome cannot be redone (auth's users and AuthEnable, authLease's leases, leaseCatchup's first
     lease) or that must precede the writes (the watch and the cache opened before any write).
 
-    go: client.go:116:6 -/
+    go: client.go:125:6 -/
 noncomputable def hasSetUp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -2534,7 +2570,7 @@ noncomputable def hasSetUp.impl [GooseExts] [GoGlobalContext] : val :=
     listen is the harness's (examples/etcd/dist's Cluster.Run, before it starts the orchestrators),
     not the program's.
 
-    go: client.go:133:6 -/
+    go: client.go:142:6 -/
 noncomputable def MainReady.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "eps"
@@ -2696,7 +2732,7 @@ noncomputable def MainReady.impl [GooseExts] [GoGlobalContext] : val :=
     if d is well formed (deployment.WellFormed) and has a workload j, MainReady of that workload, the
     members' client endpoints and the workload's client machines; otherwise it returns at once.
 
-    go: client.go:173:6 -/
+    go: client.go:182:6 -/
 noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "j"
@@ -2746,7 +2782,7 @@ noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
     clientProg d j): MainDeployment with no set-up signal (the binary's signal, a line on its output,
     is the harness's), its result discarded (a failed check panics).
 
-    go: client.go:186:6 -/
+    go: client.go:195:6 -/
 noncomputable def Orchestrator.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "j"
@@ -2769,7 +2805,7 @@ noncomputable def Orchestrator.impl [GooseExts] [GoGlobalContext] : val :=
     has an n-th client machine, NodeMain, client machine c of workload j at its address
     d.Nodes[j][c]; otherwise it returns at once.
 
-    go: client.go:194:6 -/
+    go: client.go:203:6 -/
 noncomputable def NodeDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "n"
@@ -4597,7 +4633,7 @@ noncomputable def RunLeaseExpiry.impl [GooseExts] [GoGlobalContext] : val :=
     Put within the request timeout), a principal's whole authwork.Work (a dozen requests and a refused
     watch's wait). A call that takes longer is a call without an answer (see above).
 
-    go: nodes.go:42:6 -/
+    go: nodes.go:46:6 -/
 noncomputable def writerAttempt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nops"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
@@ -4613,7 +4649,7 @@ noncomputable def writerAttempt.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- writerCodec is a writer's call: its Puts in, its log of those that returned out.
 
-    go: nodes.go:49:6 -/
+    go: nodes.go:53:6 -/
 noncomputable def writerCodec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Val #())))
@@ -4818,7 +4854,7 @@ noncomputable def writerCodec.impl [GooseExts] [GoGlobalContext] : val :=
 /-- writerOp is a writer machine's call: its Puts through its own client (etcdstart.Writer), and the
     log of those that returned.
 
-    go: nodes.go:95:6 -/
+    go: nodes.go:99:6 -/
 noncomputable def writerOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sys"
   (Lam "in"
@@ -4875,7 +4911,7 @@ noncomputable def writerOp.impl [GooseExts] [GoGlobalContext] : val :=
     (c+1)*nops), all at once, and returns the successful Puts their logs report (none of a writer
     that did not answer).
 
-    go: nodes.go:111:6 -/
+    go: nodes.go:115:6 -/
 noncomputable def remoteWriters.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nodes"
   (Lam "tried"
@@ -4951,7 +4987,7 @@ noncomputable def remoteWriters.impl [GooseExts] [GoGlobalContext] : val :=
 /-- principalCodec is a principal's call: its name in, whether authwork.Work ran out (false: its client
     failed to connect).
 
-    go: nodes.go:128:6 -/
+    go: nodes.go:132:6 -/
 noncomputable def principalCodec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Val #())))
@@ -5062,7 +5098,7 @@ noncomputable def principalCodec.impl [GooseExts] [GoGlobalContext] : val :=
     through eps[1 mod k], v through eps[2 mod k] as their users, the client with no token through
     eps[0]).
 
-    go: nodes.go:156:6 -/
+    go: nodes.go:160:6 -/
 noncomputable def principalClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Lam "who"
@@ -5151,7 +5187,7 @@ noncomputable def principalClient.impl [GooseExts] [GoGlobalContext] : val :=
 /-- principalOp is a principal machine's call for principal who: authwork.Work through a client of its
     own (sys is the endpoints), made for the call and closed after it.
 
-    go: nodes.go:171:6 -/
+    go: nodes.go:175:6 -/
 noncomputable def principalOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sys"
   (Lam "in"
@@ -5213,7 +5249,7 @@ noncomputable def principalOp.impl [GooseExts] [GoGlobalContext] : val :=
 /-- remotePrincipals runs every principal's authwork.Work at its client machine (nodes[c] is principal
     authwork.Principals()[c]'s), all at once, and reports how many answered that it ran.
 
-    go: nodes.go:184:6 -/
+    go: nodes.go:188:6 -/
 noncomputable def remotePrincipals.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nodes"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -5289,7 +5325,7 @@ noncomputable def remotePrincipals.impl [GooseExts] [GoGlobalContext] : val :=
 /-- ConnectRetry makes a client of eps, trying every 100ms until it succeeds (k8s/dist's; etcd_safe's
     client machines connect once, NodeMain).
 
-    go: nodes.go:202:6 -/
+    go: nodes.go:206:6 -/
 noncomputable def ConnectRetry.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Val #())))
@@ -5334,7 +5370,7 @@ noncomputable def ConnectRetry.impl [GooseExts] [GoGlobalContext] : val :=
     machines, or when its client of the members fails to be made (no retry: the orchestrator's calls
     to it then go unanswered).
 
-    go: nodes.go:217:6 -/
+    go: nodes.go:221:6 -/
 noncomputable def NodeMain.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "c"
@@ -5347,7 +5383,7 @@ noncomputable def NodeMain.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "w" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload.ty))) (Var "w"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$sw" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload.ty go!"Kind"))) (Var "w")))
-  (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind.ty))) (Pair (Var "$sw") (Val #(W64 0))))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind.ty))) (Pair (Var "$sw") (Val #(W64 2)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind.ty))) (Pair (Var "$sw") (Val #(W64 0)))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "c"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
@@ -5355,7 +5391,7 @@ noncomputable def NodeMain.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "c"))
   (App (App (App (Val (GoInstruction (FuncResolve Rotate [go.string]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Node []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
-  (If (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind.ty))) (Pair (Var "$sw") (Val #(W64 2)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind.ty))) (Pair (Var "$sw") (Val #(W64 1)))))
+  (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind.ty))) (Pair (Var "$sw") (Val #(W64 1))))
   (Let "__p" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "eps"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "c"))
   (App (App (App (Val (GoInstruction (FuncResolve Rotate [go.string]))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -5438,7 +5474,7 @@ noncomputable def NodeMain.impl [GooseExts] [GoGlobalContext] : val :=
 /-- reportAll runs remote.Report at every client machine nodes[c] with input ins[c], all at once
     (CallAll), and returns their outputs and whether each answered.
 
-    go: nodes.go:239:6 -/
+    go: nodes.go:243:6 -/
 noncomputable def reportAll.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nodes"
   (Lam "ins"
@@ -5503,7 +5539,7 @@ noncomputable def reportAll.impl [GooseExts] [GoGlobalContext] : val :=
     response is an end, never "complete") and checked against the writes (etcdstart.Check: exactly
     the writes, gap-free from revision 2, so the deployment's only workload writing keys).
 
-    go: watch.go:28:6 -/
+    go: watch.go:36:6 -/
 noncomputable def RunWatch.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Lam "nodes"
@@ -5654,17 +5690,21 @@ noncomputable def RunWatch.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0"))))))))
 
 /-- RunCache is the cache workload (cache.Main minus its start, copied with its unexported helpers
-    cacheCollect, awaitProgress, checkProgress, lastVal, hasKey, checkGet; Lean: Workload.cache):
-    etcd's watch cache of cachePrefix over a client of its own, a cache watch of the prefix from
-    revision 2 opened before any write, len(nodes) writers of nops Puts each, at their own machines
-    through their own clients (remoteWriters);
-    then the watch read until it has reported every successful Put and checked as the watch
-    workload's; a progress notification requested and awaited, whose revision must be at most the
-    last event's; and the cache's Get of the prefix at the highest successful Put's revision, which
-    must answer each key's last watched value at or below it. The deployment's only workload writing
-    keys.
+    cacheCollect, awaitProgress, checkProgress, lastVal, hasKey, checkGet, and a linearizability
+    check of the cache's reads; Lean: Workload.cache): etcd's watch cache of cachePrefix over a client
+    of its own, a cache watch of the prefix from revision 2 opened before any write; then, all at
+    once, len(nodes) writers of nops Puts each, at their own machines through their own clients
+    (kvremote.Node), each Put a call of its own stamped here, and len(nodes) readers here of nops
+    default (linearizable) cache Gets each (cacheHistory); the history of the Puts and the Gets
+    checked by porcupine against txnlin's model (txnwork.Model: from an empty store at revision 1, a
+    failed or unanswered Put may take effect at any later time or never, a failed Get constrains
+    nothing; porcupine without a timeout, as the kv workload's); then the watch read until it has
+    reported every successful Put and checked as the watch workload's; a progress notification
+    requested and awaited, whose revision must be at most the last event's; and the cache's Get of
+    the prefix at the highest successful Put's revision, which must answer each key's last watched
+    value at or below it. The deployment's only workload writing keys.
 
-    go: watch.go:61:6 -/
+    go: watch.go:73:6 -/
 noncomputable def RunCache.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Lam "nodes"
@@ -5677,15 +5717,6 @@ noncomputable def RunCache.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "nops" (App (Val (GoInstruction (GoAlloc go.int))) (Var "nops"))
   (Let "nodes" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "nodes"))
   (Let "eps" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "eps"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "nodes"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "nops"))))
-  (Let "$a1" (Let "$v0" (Val #(go!"ck/k0"))
-  (Let "$v1" (Val #(go!"ck/k1"))
-  (Let "$v2" (Val #(go!"ck/k2"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1"))), (KeyedElement none (ElementExpression go.string (Var "$v2")))])))))
-  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.GenAll []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "tried" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "eps"))
   (App (App (Val (GoInstruction (FuncResolve newClient []))) (Val #())) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
@@ -5731,11 +5762,24 @@ noncomputable def RunCache.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "wch" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.client.v3.WatchChan.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.client.v3.WatchChan.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "nodes"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (Var "tried"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.cache.v3.Cache.ty)))) (Var "c"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "nodes"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.int))) (Var "nops"))
-  (App (App (App (App (Val (GoInstruction (FuncResolve remoteWriters []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve cacheHistory []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "ops" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "ops"))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "nodes"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (FuncResolve cachePuts []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
   (Let "oks" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)))) (Val #())))
+  (Let "tried" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val readTimeout)
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.CancelFunc.ty))) (Var "cancel"))
@@ -5779,11 +5823,23 @@ noncomputable def RunCache.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve checked []))) (Val #())) (Val #()))
+  (Let "res" (App (Val (GoInstruction (GoAlloc Result.ty))) (App (Val (GoInstruction (GoZeroVal Result.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "ops"))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "nodes"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (FuncResolve cacheNote []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Result.ty))) (Var "res"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Result.ty go!"Note"))) (Var "res")) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "res") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "r")) (Val #(W64 0))))))
   (Let "__p" (Let "$a0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.context.Background []))) (Val #())) (Val #()))
   (Let "$a1" (Val #(W64 5000000000))
@@ -5897,7 +5953,22 @@ noncomputable def RunCache.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.time.Timer.ty)))) (Pair (Var "t") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)))) (Pair (Var "oks") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)))) (Pair (Var "oks") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (Pair (Var "tried") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "ops"))
+  (App (App (Val (GoInstruction (FuncResolve checkCacheLin []))) (Val #())) (Var "$a0"))))
+  (Let "$r0" (Let "$a0" (Val #(go!"cache: porcupine timed out (Unknown)"))
+  (App (App (Val (GoInstruction (FuncResolve ended []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Pair (Var "ops") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "ready")) (Val #()))))))
   (App (Val doExecute)
@@ -5945,16 +6016,473 @@ noncomputable def RunCache.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Pair (Var "ccli") (Var "$r0"))))))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (Pair (Var "tried") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Pair (Var "ccli") (Var "$r0"))))))))))))))))))
   (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0"))))))))
+
+/-- cacheKey is the key of cachePrefix the random number n picks (k0, k1, k2).
+
+    go: watch.go:122:6 -/
+noncomputable def cacheKey.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "n"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "n"))
+  (Let "$r0" (Let "$v0" (Val #(go!"ck/k0"))
+  (Let "$v1" (Val #(go!"ck/k1"))
+  (Let "$v2" (Val #(go!"ck/k2"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1"))), (KeyedElement none (ElementExpression go.string (Var "$v2")))])))))
+  (Let "keys" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "keys")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoRemainder go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")) (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "keys"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "keys") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
+
+/-- cacheGen is the cache workload's operation of client id, of w writers (cacheHistory): a writer's
+    (id < w) a Put of a random key of cachePrefix with a random value (etcdstart.Gen, as the watch
+    workload's writers), a reader's a get of a random key of cachePrefix.
+
+    go: watch.go:130:6 -/
+noncomputable def cacheGen.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "w"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "w" (App (Val (GoInstruction (GoAlloc go.int))) (Var "w"))
+  (Let "$r0" (Lam "id"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "id" (App (Val (GoInstruction (GoAlloc go.int))) (Var "id"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty go.any))) (Let "$v0" (Val #(W64 0))
+  (Let "$v1" (Let "$a0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.goose_lang.primitive.RandomUint64 []))) (Val #())) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve cacheKey []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Kind")) (ElementExpression go.int (Var "$v0"))), (KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v1")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "id")) (App (Val (GoInstruction (GoLoad go.int))) (Var "w")))))
+  (Let "$r0" (Let "$a0" (Let "$v0" (Val #(go!"ck/k0"))
+  (Let "$v1" (Val #(go!"ck/k1"))
+  (Let "$v2" (Val #(go!"ck/k2"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1"))), (KeyedElement none (ElementExpression go.string (Var "$v2")))])))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Gen []))) (Val #())) (Var "$a0")))
+  (Let "p" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty go.any))) (Let "$v0" (Val #(W64 2))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty go!"Key"))) (Var "p")))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty go!"Val"))) (Var "p")))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Kind")) (ElementExpression go.int (Var "$v0"))), (KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"Val")) (ElementExpression go.string (Var "$v2")))]))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty))) (Pair (Var "p") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Var "$res0")))))
+
+/-- cacheGet runs a default get of key through the cache c (no WithSerializable, no WithRev: it reads
+    the server's revision linearizably, waits till the cache has reached it and answers from the cache
+    at its latest revision), in a context with the request timeout: its output as txnwork's get's
+    (txnwork's callGet over the cache: the reply's revision, and the key's value, mod revision and
+    version if it is found), Err on an error.
+
+    go: watch.go:145:6 -/
+noncomputable def cacheGet.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "key"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "key" (App (Val (GoInstruction (GoAlloc go.string))) (Var "key"))
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.cache.v3.Cache.ty)))) (Var "c"))
+  (Let "__p" (Let "$a0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.context.Background []))) (Val #())) (Val #()))
+  (Let "$a1" (Val #(W64 5000000000))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.context.WithTimeout []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "cancel" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.CancelFunc.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.CancelFunc.ty))) (Val #())))
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.Context.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
+  (Let "$a2" (Val #slice.nil)
+  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.cache.v3.Cache.ty) go!"Get"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.cache.v3.Cache.ty)))) (Var "c"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "resp" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.GetResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.GetResponse.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader.ty go!"Revision"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.v3.GetResponse.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.GetResponse.ty)))) (Var "resp"))))))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Rev")) (ElementExpression go.int64 (Var "$v0")))])))
+  (Let "out" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (Var "out"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.v3.GetResponse.ty go!"Kvs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.GetResponse.ty)))) (Var "resp"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.v3.GetResponse.ty go!"Kvs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.GetResponse.ty)))) (Var "resp")))) (Val #(W64 0)))))
+  (Let "kv" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty go!"Value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (Var "kv")))))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty go!"ModRevision"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (Var "kv"))))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty go!"Version"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (Var "kv"))))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.VR.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Val")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Mod")) (ElementExpression go.int64 (Var "$v1"))), (KeyedElement (some (KeyField go!"Ver")) (ElementExpression go.int64 (Var "$v2")))])))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.VR.ty))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty go!"R"))) (Var "out")) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty go!"Found"))) (Var "out")) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (Pair (Var "kv") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (Pair (Var "out") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Let "$v0" (Val #true)
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Err")) (ElementExpression go.bool (Var "$v0")))])))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (GoLoad _root_.Perennial.context.CancelFunc.ty))) (Var "cancel")) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.GetResponse.ty)))) (Pair (Var "resp") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.CancelFunc.ty))) (Pair (Var "cancel") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (Var "$res0"))))))
+
+/-- cacheHistory runs the cache workload's clients all at once and returns their history
+    (perclient.History, with a counter clock: every call and return stamped on this machine):
+    len(nodes) writers, writer c's nops Puts each a call to its client machine nodes[c] (remote.Do
+    with kvremote's codec: one attempt, an unknown outcome, Output{Err: true}, if it gets no answer),
+    and len(nodes) readers, each nops gets through the cache c (cacheGet).
+
+    go: watch.go:166:6 -/
+noncomputable def cacheHistory.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "nodes"
+  (Lam "nops"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "nops" (App (Val (GoInstruction (GoAlloc go.int))) (Var "nops"))
+  (Let "nodes" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "nodes"))
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.cache.v3.Cache.ty)))) (Var "c"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "nodes"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")))
+  (Let "w" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Lam "id"
+  (Lam "in"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "in" (App (Val (GoInstruction (GoAlloc go.any))) (Var "in"))
+  (Let "id" (App (Val (GoInstruction (GoAlloc go.int))) (Var "id"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty go.any))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.cache.v3.Cache.ty)))) (Var "c"))
+  (Let "$a1" (App (Val (GoInstruction (StructFieldGet _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty go!"Key"))) (App (Val (GoInstruction (TypeAssert _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty))) (App (Val (GoInstruction (GoLoad go.any))) (Var "in"))))
+  (App (App (App (Val (GoInstruction (FuncResolve cacheGet []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "id")) (App (Val (GoInstruction (GoLoad go.int))) (Var "w")))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "nodes")) (App (Val (GoInstruction (GoLoad go.int))) (Var "id")))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.any))) (Var "in"))
+  (Let "$a2" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Codec []))) (Val #())) (Val #()))
+  (Let "$a3" (Val #(W64 10000000000))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Do []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0"))))))
+  (Let "apply" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.int, go.any] false [go.any]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [go.int, go.any] false [go.any]))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.int, go.any] false [go.any]))))) (Var "apply"))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "w"))
+  (App (App (Val (GoInstruction (FuncResolve cacheGen []))) (Val #())) (Var "$a0")))
+  (Let "$a2" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.CounterClock []))) (Val #())) (Val #()))
+  (Let "$a3" (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (Val #(W64 2)) (App (Val (GoInstruction (GoLoad go.int))) (Var "w"))))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad go.int))) (Var "nops"))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.History []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [go.int, go.any] false [go.any]))))) (Pair (Var "apply") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "w") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "$res0")))))))
+
+/-- checkCacheLin panics unless porcupine finds the history ops linearizable against txnlin's model
+    (txnwork.Model), searched without a timeout (0) as the kv workload's (RunKV): it reports whether the
+    verdict is Ok (the false branch is kept as RunKV's Unknown branch: a timeout of 0 never sets it).
+
+    go: watch.go:180:6 -/
+noncomputable def checkCacheLin.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ops"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ops" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "ops"))
+  (Let "__p" (Let "$a0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Model []))) (Val #())) (Val #()))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "ops"))
+  (Let "$a2" (Val #(W64 0))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.anishathalye.porcupine.CheckOperationsVerbose []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "r" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (Var "r")) (Val #(go!"Ok"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (Var "r")) (Val #(go!"Illegal")))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"dist cache: porcupine found the history not linearizable")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (Pair (Var "r") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
+
+/-- cachePuts is the Puts of the history ops of the cache workload with w writers (the operations of
+    clients below w): every Put tried, and those that returned no error, with their replies'
+    revisions (the watch workload's writers' logs).
+
+    go: watch.go:191:6 -/
+noncomputable def cachePuts.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ops"
+  (Lam "w"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "w" (App (Val (GoInstruction (GoAlloc go.int))) (Var "w"))
+  (Let "ops" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "ops"))
+  (Let "tried" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (Val #())))
+  (Let "oks" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (Var "tried"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)))) (Var "oks"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "ops"))
+  (Let "op" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (Val #())))
+  (App (App (Val (slice.forRange _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"ClientId"))) (Var "op"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "w")))))
+  (Let "$r0" (App (Val (GoInstruction (TypeAssert _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"Input"))) (Var "op"))))
+  (Let "in" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (TypeAssert _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"Output"))) (Var "op"))))
+  (Let "out" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (Var "tried"))
+  (Let "$a1" (Let "$sl0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty go!"Key"))) (Var "in")))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty go!"Val"))) (Var "in")))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Val")) (ElementExpression go.string (Var "$v1")))]))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty go!"Err"))) (Var "out"))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)))) (Var "oks"))
+  (Let "$a1" (Let "$sl0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty go!"Rev"))) (Var "out")))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty go!"Key"))) (Var "in")))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty go!"Val"))) (Var "in")))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Rev")) (ElementExpression go.int64 (Var "$v0"))), (KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"Val")) (ElementExpression go.string (Var "$v2")))])))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)))) (Pair (Var "oks") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (Pair (Var "tried") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (Pair (Var "out") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty))) (Pair (Var "in") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (Pair (Var "op") (Var "$value"))))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.PutRec.ty)))) (Var "$res1"))))))))
+
+/-- cacheNote reports, of the history ops of the cache workload with w writers, how many Puts and
+    gets returned no error, how many (get, Put) pairs of those overlapped in time (each called before
+    the other returned), and how many of the gets found their key (read a Put's value): for the test
+    (Result.Note), never a check.
+
+    go: watch.go:211:6 -/
+noncomputable def cacheNote.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ops"
+  (Lam "w"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "w" (App (Val (GoInstruction (GoAlloc go.int))) (Var "w"))
+  (Let "ops" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "ops"))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (Val #(W64 0))
+  (Let "$r2" (Val #(W64 0))
+  (Let "$r3" (Val #(W64 0))
+  (Let "found" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "overlaps" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "gets" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "puts" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"puts %d, gets %d, overlapping %d, found %d"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (Var "puts")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (Var "gets")))
+  (Let "$sl2" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (Var "overlaps")))
+  (Let "$sl3" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (Var "found")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2"))), (KeyedElement none (ElementExpression go.any (Var "$sl3")))]))))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "ops"))
+  (Let "p" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (Val #())))
+  (App (App (Val (slice.forRange _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (If (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"ClientId"))) (Var "p"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "w")))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (StructFieldGet _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty go!"Err"))) (App (Val (GoInstruction (TypeAssert _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"Output"))) (Var "p")))))) (Val #false))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "puts") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "puts")) (Val #(W64 1)))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (Pair (Var "p") (Var "$value")))))))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "ops"))
+  (Let "g" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (Val #())))
+  (App (App (Val (slice.forRange _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "ops"))
+  (Let "p" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (Val #())))
+  (App (App (Val (slice.forRange _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (If (If (If (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"ClientId"))) (Var "p"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "w")))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (StructFieldGet _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty go!"Err"))) (App (Val (GoInstruction (TypeAssert _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"Output"))) (Var "p")))))) (Val #false)) (App (Val (GoInstruction (GoOp GoLt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"Call"))) (Var "p"))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"Return"))) (Var "g"))))) (Val #false)) (App (Val (GoInstruction (GoOp GoLt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"Call"))) (Var "g"))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"Return"))) (Var "p"))))) (Val #false))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "overlaps") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "overlaps")) (Val #(W64 1)))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (Pair (Var "p") (Var "$value"))))))))))))
+  (If (App (Val (GoInstruction (StructFieldGet _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty go!"Found"))) (App (Val (GoInstruction (TypeAssert _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"Output"))) (Var "g")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "found") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "found")) (Val #(W64 1)))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "gets") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "gets")) (Val #(W64 1))))))))))
+  (If (If (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"ClientId"))) (Var "g"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "w")))) (Val #true) (App (Val (GoInstruction (StructFieldGet _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty go!"Err"))) (App (Val (GoInstruction (TypeAssert _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"Output"))) (Var "g"))))))
+  (App (Val doContinue) (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (Pair (Var "g") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "found") (Var "$r3")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "overlaps") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "gets") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "puts") (Var "$r0"))))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
 /-- cacheCollect is cache's collect (copied): it reads the cache's watch channel wch until an event
     at revision upTo or above (at once if upTo is 0), returning the events read and true; false if
     the channel closed, or a response was a cancel or a compaction's, before.
 
-    go: watch.go:107:6 -/
+    go: watch.go:238:6 -/
 noncomputable def cacheCollect.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "wch"
   (Lam "upTo"
@@ -6057,7 +6585,7 @@ noncomputable def cacheCollect.impl [GooseExts] [GoGlobalContext] : val :=
     the responses before it to evs: the notification's revision, the events, and whether it came
     before the channel closed or a response was a cancel or a compaction's.
 
-    go: watch.go:132:6 -/
+    go: watch.go:263:6 -/
 noncomputable def awaitProgress.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "wch"
   (Lam "evs"
@@ -6149,7 +6677,7 @@ noncomputable def awaitProgress.impl [GooseExts] [GoGlobalContext] : val :=
     the last watched event's revision (1 if none): with a put under the prefix at every revision from
     2 on, a notification above it would claim the watch complete past an event it did not send.
 
-    go: watch.go:151:6 -/
+    go: watch.go:282:6 -/
 noncomputable def checkProgress.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "evs"
   (Lam "p"
@@ -6180,7 +6708,7 @@ noncomputable def checkProgress.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- lastVal (cache's, copied) is the value of the last of the events evs of key at or below r.
 
-    go: watch.go:162:6 -/
+    go: watch.go:293:6 -/
 noncomputable def lastVal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "evs"
   (Lam "key"
@@ -6237,7 +6765,7 @@ noncomputable def lastVal.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- hasKey (cache's, copied) reports whether one of kvs has the key key.
 
-    go: watch.go:173:6 -/
+    go: watch.go:304:6 -/
 noncomputable def hasKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "key"
@@ -6277,7 +6805,7 @@ noncomputable def hasKey.impl [GooseExts] [GoGlobalContext] : val :=
 /-- checkGet (cache's, copied) panics unless kvs, a Get of the prefix at revision r, are exactly the
     last values of the watch's events evs at or below r.
 
-    go: watch.go:184:6 -/
+    go: watch.go:315:6 -/
 noncomputable def checkGet.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "evs"
   (Lam "r"
@@ -6342,12 +6870,17 @@ noncomputable def checkGet.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.google_golang_org.grpc.metadata, pkg_id.net, pkg_id.sync, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment, pkg_id.strconv, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.go_etcd_io.etcd.cache.v3]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.google_golang_org.grpc.metadata, pkg_id.net, pkg_id.sync, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment, pkg_id.strconv, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.fmt, pkg_id.github_com.goose_lang.primitive, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.go_etcd_io.etcd.cache.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -6398,21 +6931,33 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.github_com.goose_lang.primitive.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val _root_.Perennial.go_etcd_io.etcd.cache.v3.initialize') (Val #()))))))))
+  (App (Val _root_.Perennial.go_etcd_io.etcd.cache.v3.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.initialize') (Val #()))))))))
 
 structure Result [GooseExts] where
   mk ::
   Checked' : Bool
   Why' : GoString
+  Note' : GoString
 
 noncomputable instance Result.zero_val [GooseExts] : ZeroVal Result :=
-  ⟨Result.mk zeroValDef zeroValDef⟩
+  ⟨Result.mk zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Result.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Checked" go.bool),
-(go.field_decl.FieldDecl go!"Why" go.string)]
+(go.field_decl.FieldDecl go!"Why" go.string),
+(go.field_decl.FieldDecl go!"Note" go.string)]
 
 @[irreducible] noncomputable def Result.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Result.fieldsUnsealed
@@ -6431,6 +6976,8 @@ class Result.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_Checked : ∀ (x : Result) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Result.underlying go!"Checked") (PairV #x #y) (Val #(({ x with Checked' := y } : Result)))
   get_Why : ∀ (x : Result), go.IsGoStepPureDetTagged under (StructFieldGet Result.underlying go!"Why") #x (Val #(x.Why'))
   set_Why : ∀ (x : Result) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Result.underlying go!"Why") (PairV #x #y) (Val #(({ x with Why' := y } : Result)))
+  get_Note : ∀ (x : Result), go.IsGoStepPureDetTagged under (StructFieldGet Result.underlying go!"Note") #x (Val #(x.Note'))
+  set_Note : ∀ (x : Result) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Result.underlying go!"Note") (PairV #x #y) (Val #(({ x with Note' := y } : Result)))
   method_set : go.MethodSetIs Result.ty [(go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Result.ty) [(go!"String", (some (go.signature.Signature [] false [go.string])))]
   String_unfold : MethodUnfold Result.ty go!"String" Result.String.impl
@@ -6443,6 +6990,8 @@ attribute [instance] Result.TypeAssumptions.type_repr
   Result.TypeAssumptions.set_Checked
   Result.TypeAssumptions.get_Why
   Result.TypeAssumptions.set_Why
+  Result.TypeAssumptions.get_Note
+  Result.TypeAssumptions.set_Note
   Result.TypeAssumptions.method_set
   Result.TypeAssumptions.ptr_method_set
   Result.TypeAssumptions.String_unfold
@@ -6504,6 +7053,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   reportAll_unfold : FuncUnfold reportAll [] reportAll.impl
   RunWatch_unfold : FuncUnfold RunWatch [] RunWatch.impl
   RunCache_unfold : FuncUnfold RunCache [] RunCache.impl
+  cacheKey_unfold : FuncUnfold cacheKey [] cacheKey.impl
+  cacheGen_unfold : FuncUnfold cacheGen [] cacheGen.impl
+  cacheGet_unfold : FuncUnfold cacheGet [] cacheGet.impl
+  cacheHistory_unfold : FuncUnfold cacheHistory [] cacheHistory.impl
+  checkCacheLin_unfold : FuncUnfold checkCacheLin [] checkCacheLin.impl
+  cachePuts_unfold : FuncUnfold cachePuts [] cachePuts.impl
+  cacheNote_unfold : FuncUnfold cacheNote [] cacheNote.impl
   cacheCollect_unfold : FuncUnfold cacheCollect [] cacheCollect.impl
   awaitProgress_unfold : FuncUnfold awaitProgress [] awaitProgress.impl
   checkProgress_unfold : FuncUnfold checkProgress [] checkProgress.impl
@@ -6526,8 +7082,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_kvremote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions
   import_enc_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Assumptions
   import_remote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions
+  import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
+  import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
   import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
   import_cache_Assumption : _root_.Perennial.go_etcd_io.etcd.cache.v3.Assumptions
+  import_lintest_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions
+  import_perclient_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Assumptions
+  import_txnwork_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions
 
 attribute [instance] Assumptions.Result_instance
   Assumptions.newUserClient_unfold
@@ -6584,6 +7145,13 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.reportAll_unfold
   Assumptions.RunWatch_unfold
   Assumptions.RunCache_unfold
+  Assumptions.cacheKey_unfold
+  Assumptions.cacheGen_unfold
+  Assumptions.cacheGet_unfold
+  Assumptions.cacheHistory_unfold
+  Assumptions.checkCacheLin_unfold
+  Assumptions.cachePuts_unfold
+  Assumptions.cacheNote_unfold
   Assumptions.cacheCollect_unfold
   Assumptions.awaitProgress_unfold
   Assumptions.checkProgress_unfold
@@ -6606,8 +7174,13 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.import_kvremote_Assumption
   Assumptions.import_enc_Assumption
   Assumptions.import_remote_Assumption
+  Assumptions.import_fmt_Assumption
+  Assumptions.import_primitive_Assumption
   Assumptions.import_mvccpb_Assumption
   Assumptions.import_cache_Assumption
+  Assumptions.import_lintest_Assumption
+  Assumptions.import_perclient_Assumption
+  Assumptions.import_txnwork_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
 
