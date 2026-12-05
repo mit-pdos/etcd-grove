@@ -12,7 +12,17 @@ review on #89**; nothing in Lean changed yet.
   `WithCancel(Background())` child, while `TimeToLiveHTTP`'s context is `WithTimeout` of the gRPC request's. So a
   bodied `TimeToLiveHTTP` would need a `Do` axiom, a widened transport law (new `rtctx` evidence) and the
   `ReadAll` strengthening: three trusted-text changes.
-- **Proposed instead** (pending coordinator-E): one per-function axiom `leasehttp.TimeToLiveHTTP.wp_proof`, written
+- **Decided** (coordinator-E, #89 7438548417): **the body-verified route**, gaps 1-2 as first planned:
+  - `TimeToLiveHTTP` is translated with its body, with `Client.Do`'s path as far as it needs;
+  - `roundTripperOk` is widened to the `ctxCauseOk` contexts, with new `rtctx` evidence;
+  - `ReadAll` on a response body is strengthened.
+
+  Each of the three trusted-text changes gets its exact text, a fresh `axiom` review and a Go check, all to
+  coordinator-E before landing. The reason: Upamanyu's rule (#85 7436767608) is that the client *proves* it meets
+  the handler's clause, which a per-function axiom would trust instead.
+  - `RenewHTTP` (a per-function axiom today) follows the same route afterwards, or in the same stage if it shares
+    most of the work.
+- **Rejected** (kept for the record): one per-function axiom `leasehttp.TimeToLiveHTTP.wp_proof`, written
   like `leasehttp.RenewHTTP`'s, over the same context facts (`ctxDoneErr`, `http.netCtxOk`, `v3rpc.ctxCauseOk`),
   with the premise that the URL is `"http://"++h` with `httpProtoAt h (raftProto Rh)`. Its `err = nil` post is
   `leaseTimeToLive`'s follower arm.
