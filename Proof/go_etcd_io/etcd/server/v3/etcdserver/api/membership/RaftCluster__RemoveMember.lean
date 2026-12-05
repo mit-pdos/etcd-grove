@@ -56,7 +56,8 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
   intro c γ rm mem id dqb v3 lg cid bi Pd Qd
   wp_start as ⟨#Hrc, Hw, Hcm, #Hlg, #Hlgnn, #Hcid, Hbe, Hd⟩
   iunfold membership.isRaftClusterG at Hrc
-  icases Hrc with ⟨%γcv, #Hrc⟩
+  iunfold membership.isRaftClusterGU at Hrc
+  icases Hrc with ⟨%U, %γcv, #Hrc⟩
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -142,7 +143,9 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
     (try wp_auto)
     wp_apply wp_metric c lid id false $$ [$Hlid]
     (try wp_auto)
-    have Hsz' : GMap.size (GMap.delete id mm) ≤ 2 ^ 62 := by
+    have Hsz' : membership.memSzOk U (GMap.delete id mm) (GMap.delete id mem) := by
+      refine ⟨?_, membership.memUrlsOk_delete id Hsz.2⟩
+      have := Hsz.1
       rw [GMap.map_size_delete]; split <;> omega
     cases Hm : mm !! id with
     | none =>

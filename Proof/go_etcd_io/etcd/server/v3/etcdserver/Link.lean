@@ -360,7 +360,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstCompareKey
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpKey
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpType
-public import Proof.fmt.ErrorfPlain
 public import Proof.fmt.SprintfArgs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getClusterFromRemotePeers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRemotePeerURLs
@@ -1267,9 +1266,13 @@ theorem zap.wp_Uint64 :
     zap.Uint64.spec (GF := GF) (hG := hG) :=
   zap.Uint64.wp_proof
 
+theorem membership.Member.wp_CloneVals :
+    membership.Member.Clone.specVals (GF := GF) (hG := hG) :=
+  membership.Member.Clone.wp_proofVals
+
 theorem membership.RaftCluster.wp_Member :
     membership.RaftCluster.Member.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.Member.wp_proof membership.Member.wp_Clone
+  membership.RaftCluster.Member.wp_proof membership.Member.wp_CloneVals
 
 theorem lease.lessor.wp_Lookup :
     lease.lessor.Lookup.spec (GF := GF) (hG := hG) :=
@@ -1418,10 +1421,6 @@ theorem time.Duration.wp_String_ptr :
 theorem types.wp_NewURLs :
     types.NewURLs.spec (GF := GF) (hG := hG) :=
   types.NewURLs.wp_proof
-
-theorem fmt.wp_ErrorfPlain :
-    fmt.ErrorfPlain.spec (GF := GF) (hG := hG) :=
-  fmt.ErrorfPlain.wp_proof
 
 theorem pbutil.wp_MustMarshalMessage :
     pbutil.MustMarshalMessage.spec (GF := GF) (hG := hG) :=
@@ -1938,10 +1937,6 @@ theorem etcdserverpb.wp_jencA_HashKVResponse :
 theorem etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr :
     etcdserverpb.HashKVResponse.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
   etcdserverpb.HashKVResponse.JSONModelMarshalPtr.wp_proof etcdserverpb.wp_jencA_HashKVResponse
-
-theorem membership.Member.wp_CloneVals :
-    membership.Member.Clone.specVals (GF := GF) (hG := hG) :=
-  membership.Member.Clone.wp_proofVals
 
 theorem membership.MembersByID.wp_LessVals :
     membership.MembersByID.Less.specVals (GF := GF) (hG := hG) :=

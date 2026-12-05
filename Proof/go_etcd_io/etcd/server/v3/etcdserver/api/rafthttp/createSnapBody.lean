@@ -103,9 +103,32 @@ theorem rafthttp.createSnapBody.wp_proof
   · ipureintro; exact ⟨rfl, Hwire, Hwe.enc, Hbl⟩
   isplitl [Hmr]
   · unfold snapPre snapPhi
-    iunfold http.streamHas at Hmr
+    iunfold http.streamReads at Hmr
     icases Hmr with ⟨%Src, %e, #He, #Hsr, HSrc, %Hpc⟩
     iunfold http.streamHas
+    isplitl; rotate_left
+    · -- (FW) a `*ReaderAndCloser` has no `WriteTo`
+      isplitl; rotate_left
+      · ipureintro
+        intro ri' h; cases h
+        have := go.method_set_is (t := go.GoType.PointerType
+          go_etcd_io.etcd.pkg.v3.ioutil.ReaderAndCloser.ty) go!"WriteTo"
+        simpa [go.methodSetLookup] using this
+      -- (ttlhttp F2) the body's `Close`: the merged message's reader's
+      iunfold http.streamCloseOk
+      iintro !> %ri' ⟨%Hri', -⟩
+      cases Hri'
+      iintro !> %Ψ - HΨ
+      subst Hrd
+      rw [go_etcd_io.etcd.pkg.v3.ioutil.ReaderAndCloser.TypeAssumptions.ptr_Close_unfold.method_unfold]
+      wp_auto
+      wp_apply Hclose as %cerr Hce
+      iapply HΨ
+      iunfold snap.closeErr at Hce
+      icases Hce with (%Hn | ⟨%x, %msg, %Hx, #HM⟩)
+      · subst Hn; iapply http.errStrOk_nil
+      · subst Hx; iapply http.errorString_errStrOk $$ HM
+    iunfold http.streamReads
     iexists Src, e
     iframe #; iframe HSrc
     isplitl
