@@ -263,8 +263,8 @@ theorem walTail_append (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
     ⊢ walInv (L := L) (W := W) C Mr R jr r -∗ notCrashed (hC := L.goose_crashGS) -∗
       walTailKey (W := W) dir γ -∗ tailVar (W := W) γ tg -∗ walOpenWI (W := W) w dir i -∗
       osMeta (L := L) ino (DFrac.own (1 : Qp).half) m -∗
-      (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir i d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
-        <{ walDiskAtI (W := W) dir i { d with H := d.H ++ [o] }, COMM Q d }>) -∗ ⧖ (tg.1.length + 1) -∗
+      (notCrashed (hC := L.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir i d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
+        <{ walDiskAtI (W := W) dir i { d with H := d.H ++ [o] }, COMM notCrashed (hC := L.goose_crashGS) ∗ Q d }>) -∗ ⧖ (tg.1.length + 1) -∗
       |={⊤}=> notCrashed (hC := L.goose_crashGS) ∗ walTailKey (W := W) dir γ ∗
         tailVar (W := W) γ (tg.1 ++ [o], tg.2) ∗ walOpenWI (W := W) w dir i ∗
         walLenLb (W := W) w dir i (tg.1.length + 1) ∗ (∃ d : WalDur, Q d ∗ ⌜d.H = tg.1⌝) ∗
@@ -272,6 +272,7 @@ theorem walTail_append (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
         osMeta (L := L) ino (DFrac.own (1 : Qp).half) m := by
   iintro #Hinv Hnc Hk Hv Hw Hom Hau #Hst
   imod walInv_open C Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
+  ihave Hau := Hau $$ Hnc
   icases (walOpenWI_cut (W := W) w dir i).1 $$ Hw with ⟨Hwc, Hpf, Hcf⟩
   ihave Hau := atomic_update_mask_weaken walAuMask_sub_top $$ Hau
   ihave Hacc := aupd_aacc $$ Hau
@@ -292,7 +293,7 @@ theorem walTail_append (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
     exact walDurLe_trans hle0 h1
   icases Hucl with ⟨-, Hcommit⟩
   isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
-  imod Hcommit $$ [HM HI] with HQ
+  imod Hcommit $$ [HM HI] with ⟨Hnc, HQ⟩
   · iexists (walAppS s dir d o).wal, I
     iframe HM HI
     ipureintro

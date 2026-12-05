@@ -16906,17 +16906,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `walSyncedLb dir 0 I.length` in place of `n` (both callers discard it). No trusted definition changes.
 - **Decision.** OK: etcd-grove-03 (#50 7435433612, with the check answered in 7435452987) and fd2397cc (#50 7435437060).
 
-## 2026-12-05 — `wal.openAtIndex`, `Open`, `OpenForRead`: the update in the `Nc` form (B4-R item 3; R4 point 2, etcd-grove-03 #50 7435240546, list #50 7435610035)
+## 2026-12-05 — the WAL callees of the restart route: the update in the `Nc` form (B4-R item 3; R4 point 2, etcd-grove-03 #50 7435240546, list #50 7435610035)
 
-- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/{openAtIndex,Open,OpenForRead}.lean`, and the commit lemma
-  `walInv_openAt` (`OpenAtPin.lean`). SpecPlan: no counterpart (its WAL specs are over the opaque WAL state).
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/`: `{openAtIndex,Open,OpenForRead}.lean` (commit lemma
+  `walInv_openAt`, `OpenAtPin.lean`), `WAL__ReadAll.lean` (`walInv_readCommitReg`), `{openLast,Repair}.lean`
+  (`walInv_openLast`, `RepairPin.lean`), `{ValidSnapshotEntries,Unsaved}.lean` (`walInv_openAll`, `VsePin.lean`),
+  `WAL__RecordSnapshotDrop.lean` (`walTail_append`, `Append.lean`, shared with `Save`'s `HandleAppend` and
+  `SaveSnapshot`, whose specs keep the plain update; and `walAu_same` in its `none` arm). `Repair.specHeld` and
+  `openLast.specHeld` have no update and are unchanged. SpecPlan: no counterpart (its WAL specs are over the opaque WAL state).
 - **Defect.** The update's commit ran without the generation's `notCrashed`, which the WAL's invariant step holds there
   (`walInv_open`). The server's restart route commits into `srvFilesLent`'s carrier (R4, point 1), whose invariant needs
   `notCrashed` to be opened at the commit.
-- **Evidence.** `walInv_openAt` opens `walInv` with `notCrashed` (`wp_notCrashed_acc` in `openAtIndex`) and commits the
-  update before closing it, so the token is in hand at the commit.
+- **Evidence.** Each commit lemma opens `walInv` with `notCrashed` (`wp_notCrashed_acc` in the caller) and commits
+  the update before closing it, so the token is in hand at the commit; `RecordSnapshotDrop`'s `none` arm takes it
+  with `wp_notCrashed_acc` around `walAu_same`.
 - **Change.** The update is `notCrashed -∗ AU <…> <…, COMM notCrashed ∗ Q o>`, in place (one spec per function, 03's
   ruling). The proofs feed the token to the update and take it back from its commit. Plain callers meet it with
   `au_frameComm` (`storage/wal/AuFrame.lean`, new: a resource framed through a commit, over `walAupd_wand_post`, a copy
-  of raft's `aupd_wand_post`, `notes/perennial-changes.md`): `openWALFromSnapshot`, WalTester's `restartRead`.
+  of raft's `aupd_wand_post`, `notes/perennial-changes.md`): `openWALFromSnapshot`, `RestartSnaps`, `RestartWalProbe`,
+  WalTester's `restartRead`, and inside the WAL `HandleAppend` and `SaveSnapshot` before `walTail_append`.
 - **Decision.** OK: etcd-grove-03 (the `Nc` form as THE spec, #50 7435240546); fd2397cc (#50 7435620466, "take them all").

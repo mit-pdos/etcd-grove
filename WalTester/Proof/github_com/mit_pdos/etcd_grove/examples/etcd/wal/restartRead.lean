@@ -82,6 +82,7 @@ theorem restartRead.wp_proof
       $$ [Hzap Harea Hpath Hres Hperm Htok Hwo]
     as %sl %err ⟨Hpath, Hres, Hperm, Htok, %od1, ⟨%hod, Hwo⟩, Hvs⟩
   · iframe; iframe #
+    iapply au_frameComm
     iapply tInv_dirAu W e γ od
     iframe; iframe #
   subst hod
@@ -313,6 +314,7 @@ theorem restartRead.wp_proof
       $$ [Hpath Hph Hopening Hwo]
     as %mdp %hp %esl %err3 ⟨Hpath, Hph, %dd, ⟨%hdd, Hwo⟩, Hr3⟩
   · iframe; iframe #
+    iapply au_frameComm
     iapply tInv_readAu W e γ (walOpenRaise pr dc)
       (fun dd => walOpenPos (dd.H.map WalOpG.toM) pr.1 ≤ dd.unl ∧ walCommitMono (dd.H.map WalOpG.toM))
       (fun dd => some pr = walNewestPair (walValidSnaps (dd.H.map WalOpG.toM) dd.cut)) hnp1
@@ -368,6 +370,7 @@ theorem restartRead.wp_proof
         0 hia hnm hca hpf) $$ [Hpath Hres Hperm Htok Hwo]
       as %b ⟨Hpath, Hres, Hperm, Htok, %od, ⟨%hod, Hwo⟩⟩
     · iframe; iframe #
+      iapply au_frameComm
       iapply tInv_dirAu W e γ (some (walOpenRaise pr dc))
       iframe; iframe #
     cases b
@@ -415,6 +418,7 @@ theorem restartRead.wp_proof
         tWalOwn γ (some (walDropD (walOpenRaise pr dc)))))) $$ [Hwf Ho Hwo]
     as %errD HD
   · iframe; iframe #
+    iapply au_frameComm
     iapply tInv_dropAu W e γ (tWithOpens o (l ++ [pr.1])) cd (walOpenRaise pr dc) _ hcd hokD
     iframe; iframe #
   icases HD with (⟨%herrD, Hwf, %dd, ⟨%hdd, Ho, Hwo⟩, HslD⟩ | ⟨%herrD, %dd, ⟨%hdd, Ho, Hwo⟩⟩)

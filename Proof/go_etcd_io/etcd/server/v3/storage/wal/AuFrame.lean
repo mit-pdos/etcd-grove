@@ -16,16 +16,15 @@ namespace EtcdGrove
 open Iris Iris.BI
 
 section auFrame
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
+-- Over any logic with fancy updates, so that the update's instance is its caller's (a WAL lemma over a
+-- `GooseGlobalGS`/`GooseLocalGS` pair, a proof over `HeapGS`).
+variable {PROP : Type _} [BI PROP] [BIFUpdate PROP]
 
 /-- An atomic update's postcondition weakened: Rocq Iris's `atomic_update_wand`, absent from the Lean port
 (`notes/perennial-changes.md`, "Iris-Lean lacks `atomic_update_wand`"). A copy of raft's `aupd_wand_post`
 (`Proof/go_etcd_io/raft/v3/TracedCap.lean`), which the WAL does not import; both go once Perennial has it. -/
-theorem walAupd_wand_post {TA TB : Std.Tele} {Eo Ei : CoPset} {α : TA.Arg → IProp GF}
-    {β Φ1 Φ2 : TA.Arg → TB.Arg → IProp GF} :
+theorem walAupd_wand_post {TA TB : Std.Tele} {Eo Ei : CoPset} {α : TA.Arg → PROP}
+    {β Φ1 Φ2 : TA.Arg → TB.Arg → PROP} :
     iprop(atomic_update Eo Ei α β Φ1 ∗ (∀.. x, ∀.. y, Φ1 x y -∗ Φ2 x y)) ⊢ atomic_update Eo Ei α β Φ2 := by
   have h := aupd_intro (P := iprop(True))
     (Q := iprop(atomic_update Eo Ei α β Φ1 ∗ (∀.. x, ∀.. y, Φ1 x y -∗ Φ2 x y))) (α := α) (β := β)
@@ -46,7 +45,7 @@ theorem walAupd_wand_post {TA TB : Std.Tele} {Eo Ei : CoPset} {α : TA.Arg → I
 /-- **A resource framed through an update's commit**: given `R`, an update gives it back at its commit. What a
 caller that does not need the generation's `notCrashed` passes to a WAL callee's `Nc` spec, as raft's
 `restartAu_nc`. -/
-theorem au_frameComm {X : Type} (P P' Q : X → IProp GF) (R : IProp GF) (E : CoPset) :
+theorem au_frameComm {X : Type} (P P' Q : X → PROP) (R : PROP) (E : CoPset) :
     iprop(AU <{ ∃∃ x : X, P x }> @ E, ∅ <{ P' x, COMM Q x }>) ⊢
       iprop(R -∗ AU <{ ∃∃ x : X, P x }> @ E, ∅ <{ P' x, COMM R ∗ Q x }>) := by
   iintro HAU HR
