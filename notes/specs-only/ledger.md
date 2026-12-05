@@ -18370,3 +18370,9 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   leasing specs whose pre takes it (`leasing.evalCmp`, `leaseCache.evalCmp`, `txnLeasing.If`, `leasingKV.Do`) ask
   more and claim less; no module outside `client/v3/leasing` names `cmpSetAt`/`cmpsSetAt` (the leasing builder's
   own `cmpsOwn` carries it from `If`'s pre). Reported to coordinator-E with the land request.
+- **Reach, measured (2026-12-05, the branch's full build):** `etc/tcb-report.py` over all 10198 roots with
+  `nomention` of `cmpAt`, `txnObjAt`, `cmpSetAt`, `cmpsSetAt` and the seven new names: one axiom,
+  `etcd_dist.authd.Txn_CommitOn_dist.wp_proof`, through `txnObjAt` (and `cmpsFrozenAt`/`reqOpsFrozenAt`, its body),
+  as predicted; nothing else. **Trust base shrinks:** `proto.Clone.wp_proof` is no longer reached by any result
+  (`cloneCompare` was its last user), removed from `etc/tcb-baseline.txt` and ten collections' baselines
+  (`--check --update`, one line each); the axiom's text stays in its file, unused (deleting it is the follow-up).
