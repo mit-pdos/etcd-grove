@@ -32,9 +32,21 @@ keep-form image at `L'`.
   arm, `bkOpenRow_crash`) needs only some fraction, so one lemma, `bkRowK_next_rec` (the former `bkRowK_next_open0`
   over `bkOpenRow`), proves both arms of `bkRowK_next`; `srvBkRow_shared`'s `.stopped` arm is `.open0`'s. Still no
   `sorry`.
-- **Left:** `.renamed j`/`.open1 j` are still `False` rows in `srvBkRowT` (dismissed); once R4 point 3 gives them rows,
-  their arms of `bkRowK_next` and `srvBkRow_shared` (`bkRowNext_law_holds`'s renamed arm, `bkRenRow_crash`, is the
-  model).
+- **After merging `b4r-r4` `d6fe7b7dd8`** (`.renamed j`/`.open1 j` filled at `32861fa7c7`, #50 7440276114; R2's witness at
+  `d6fe7b7dd8`, #50 7440832598): every
+  arm of `bkRowK_next` is proved. `.open1` is `bkOpenRow` at the snapshot's `B.is B.Ds` (`srvBkRow_open1`), so
+  `bkRowK_next_rec` now takes the file and data (`B.i0 B.Dn` for `.open0`/`.stopped`, `B.is B.Ds` for `.open1`; the
+  payload stays floored at `B.Dn`). `.renamed` is `bkRowK_next_ren`: `srvBkRow_renamed` (the `£ 2` dropped), then
+  `bkRenRow_crash`, whose post names the file `i'` the crashed tree's `db` names (the image's name: the old `B.i0`, or
+  `B.is` with `D' = B.Ds`) and one of the payload's images (`D' = Ka ∨ D' = Kb`, the payload `srvKBWF … Ka Kb`, Ka/Kb
+  the `if B.Ds = Dn then Dl else Dn` form's pair), read as `srvKBW D' D'` by `srvKBWF_notRetired` and `srvKBW_at`. The
+  image's data `D'` and name `i'` are the crash's, as `srvCrashImageAtK` takes them. `srvBkRow_shared`'s new arms: the
+  row's file-system fact and `srvBkRowP`'s shared mode. R2: the payload is `srvKBWF … g …` at the generation `g`
+  (`B.γr` for `.open0`/`.stopped`, `B.γr1` for `.renamed`/`.open1`); the row laws give that generation's `srvLive`,
+  which `bkRowK_next_rec`/`_ren` take and spend on `srvKBWF_notRetired` (refuting `srvRetired`) at the crash read; the
+  target `srvCrashImageAtK` holds no `srvLive`, so the next generation allocates none here, and the old tokens are
+  dropped. Still no `sorry`.
+- **Left:** nothing in item 5's crash law.
 - **Before the land queue:** `.recover` phases' `False`/`True` placeholders in `srvRowsT`/`srvRowsP` must be filled by R4
   point 3 before B4-R goes to the land queue (03, #50 7436436528).
 - **Statement** `srvKeepRF_crash.law` (`P/CrashImageKRF.lean`, defs; OK'd by etcd-grove-03, #50 7435105775):
