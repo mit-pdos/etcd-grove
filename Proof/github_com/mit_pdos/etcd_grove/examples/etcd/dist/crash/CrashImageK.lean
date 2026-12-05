@@ -184,7 +184,11 @@ persistent rows at `(σ, i, A, Dn, m)` (`srvCrashImageAtK`'s pure and persistent
 after `openWALFromSnapshot` the open WAL's history handle at `walRestartHist Hs` beside the crash rows), and the
 backend row: closed (`bkImgRow`, the payload at `(Dn, Dn)` and the two credits the open arm's `bkOpenRow` holds for
 `bkRecAt_crash`, which the open's atomic commit cannot make: the slot's allocation supplies them) or open (`bkOpenRow` over the open's record
-`bkRecAt` at `Dn` with the payload `srvKBW`; B4-R R5). -/
+`bkRecAt` at `Dn` with the payload `srvKBW`; B4-R R5). (B4-R item 5, 2026-12-05, etcd-grove-03's decisions on #50
+7434975895) What the crash law needs that the rows above do not give: the restart's facts at the writer `ρo`
+(`memberRestartFacts`: `ρo.rd.raft = ⟨γ, [], 0⟩`, `c0 = 0`; gap 1), the WAL snapshot's durability at the snapshot
+hook `srvSnapSd γd' γf` (`walSnapDur`, for `snapRowB2`; gap 2), and `srvKNOk`'s geometry of the snapshot directory
+(gap 5). -/
 def srvKeepRF (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : SrvKeepKey GF) (o : Bool) :
     IProp GF :=
   iprop(∃ (ρo : ReqNames) (γm γd' γf : GName) (Dn : backend.Data) (σ : StorContents) (Hs : WalHist)
@@ -195,6 +199,9 @@ def srvKeepRF (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : S
     ⌜ρo.rd.raft.raft = γ ∧ uint.Z i = uint.Z ρo.rd.raft.ai0 + A.length ∧
       imageRestAt ρo.rd.kv γ.boot i (ρo.rd.raft.pre ++ A) Dn⌝ ∗
     srvRLogLb ρo.rd.raft A ∗ confAt γ.cl (uint.nat i) m ∗ wal.crashImageR γ.cl Sr σ ∗
+    etcdstart.memberRestartFacts γ ρo id ∗ walSnapDur (srvSnapSd γd' γf) σ ∗
+    ⌜config.snapDirOf dd = joinPath dd [go!"member", go!"snap"] ∧
+      ∀ j, PathFits (snap.snapDBPath (config.snapDirOf dd) j)⌝ ∗
     (walImgRow dd id σ Hs a J ∨
       (∃ h : WalH GF, ⌜h.toWalA = a⌝ ∗ walHistH h (walRestartHist Hs) true ∗ srvCrashRowsK dd a J)) ∗
     walDanglingValid γ.cl (γ.snapLoc id) Hs ∗
