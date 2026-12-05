@@ -170,7 +170,8 @@ system's crash rest (with the files `Dx` other crash lemmas took, not `i0`) of a
 still names `i0` (`Named`): the inode `i0` holds `Dl` or `Dn` at the new generation, whole, with its
 txid's receipt, every byte durable, its size settled, no sync cut and its crash sizes known, as the
 crash-mode `Open` (`Open.specC`) takes it (`bbolt.fileHoldsMDurC`; `fileHoldsMDurC_dur` gives
-`fileHoldsMDur`), and the crash rest with
+`fileHoldsMDur`), or, a crash in `Open`'s `init` (B7), partly initialized at the empty data
+(`bbolt.fileHoldsMDurCI`), and the crash rest with
 `i0` taken. The mask holds bbolt's crash invariant's namespace (`hE`). From bbolt's
 `boltCrashRec_crash`, the record's instances being the program's (`HasExt.sem_eq`). -/
 theorem dbCrash [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.fsExt] [G : GooseGlobalGS HasLC.hasLC GF]
@@ -183,7 +184,7 @@ theorem dbCrash [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.f
     ⊢ dbCrashKeep (hG := ⟨G, L⟩) γ i0 Dl Dn -∗ crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) Dx false V' ={E}=∗
       ∃ D' : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗
-        bbolt.fileHoldsMDurC (hG := ⟨G, L'⟩) i0 D' ∗
+        bbolt.fileHoldsMDurCI (hG := ⟨G, L'⟩) i0 D' ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) (i0 :: Dx) false V' := by
   unfold dbCrashKeep onFs
   split
@@ -235,6 +236,24 @@ theorem fileHoldsMDurC_crash (Q : OsState → OsState → Prop) (L L' : GooseLoc
     exact ⟨rfl, hfs, hfs, hfs, hpos, rfl, ⟨[f.size], rfl, fun x hx => by
       rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, himg, hlen⟩
   iapply bbolt.boltImageRcpt_gen G L L' f.contents $$ Hrc
+
+open Fs in
+/-- **What a crash left of a database's file, the new tree naming it, at the new generation, the same**
+(B7): a settled durable database (`fileHoldsMDurC_crash`) or a partly initialized one
+(`bbolt.fileInitC_crash`): what a crash leaves of a file the crash-mode `Open` (`Open.specC`) has not
+yet taken, which it can then take. -/
+theorem fileHoldsMDurCI_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino)
+    (tt : Bool) (V' : Hist) (i : Ino) (hi : i ∉ D) (hn : Named V'.now i) (Dt : Data) :
+    ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
+      bbolt.fileHoldsMDurCI (hG := ⟨G, L⟩) i Dt -∗
+      bbolt.fileHoldsMDurCI (hG := ⟨G, L'⟩) i Dt ∗
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: D) tt V' := by
+  unfold bbolt.fileHoldsMDurCI
+  iintro Hr (Hf | ⟨%hD, Hf⟩)
+  · icases fileHoldsMDurC_crash Q L L' D tt V' i hi hn Dt $$ Hr Hf with ⟨Hf, Hr⟩
+    iframe Hr; ileft; iexact Hf
+  · icases bbolt.fileInitC_crash Q L L' D tt V' i hi hn $$ Hr Hf with ⟨Hf, Hr⟩
+    iframe Hr; iright; iframe Hf; ipureintro; exact hD
 
 end crash
 

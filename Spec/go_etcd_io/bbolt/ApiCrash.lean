@@ -473,6 +473,55 @@ theorem boltCrashRec_crash_one (Q : OsState → OsState → Prop) (L L' : GooseL
   exact hrcpt
 
 
+/-- **A partly initialized file the new tree names, at the new generation, again one** (B7; the `init`
+half of the backend's `fileHoldsMDurCI_crash`): every byte durable and the size settled, the crash
+leaves the bytes (`fileCrashed_dur`); past the size, in the size's last page, each byte is one of the
+candidates the old `OsMeta` knew (`crashSeen_past`), zero or `initImg`'s; the new generation's
+`OsMeta` is `initMeta`'s. -/
+theorem fileInitC_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino)
+    (tt : Bool) (V' : Hist) (i : Ino) (hi : i ∉ D) (hn : Named V'.now i) :
+    ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
+      fileInitC (hG := ⟨G, L⟩) i -∗
+      fileInitC (hG := ⟨G, L'⟩) i ∗
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: D) tt V' := by
+  unfold fileInitC
+  iintro Hr ⟨%m, %bs, Hm, Hb, %hm⟩
+  obtain ⟨-, hsize, hlo, hhi, hlen, -, -, hbs, hpc⟩ := hm
+  icases osCrash_take_runs_keep Q L L' D tt V' i hi (DFrac.own 1) m [(0, DFrac.own 1, bs.map durB)]
+    $$ Hr Hm [Hb] with ⟨%fo, %hfo, Hf, Hr, -, -⟩
+  · iapply BigSepL.bigSepL_singleton.2; iexact Hb
+  obtain ⟨hfc, hnm, hseen⟩ := hfo
+  obtain ⟨f, rfl⟩ := Option.isSome_iff_exists.1 (hnm hn)
+  have hct : f.contents = bs := fileCrashed_dur hlo hhi hfc
+  have hdisk := (hfc f rfl).1
+  have hpast := crashSeen_past hseen
+  subst hct
+  have hfs : f.size = f.contents.length := (contents_length' f).symm
+  have hcache : ∀ b, pageIn f.size b = true → f.cache b = 0 ∨ f.cache b = initByte b := by
+    intro b hpg
+    have hb16 : b < 16384 := by simp only [pageIn, decide_eq_true_eq] at hpg; omega
+    by_cases hb : b < f.size
+    · exact hbs b _ (contents_getElem? f b hb)
+    · obtain ⟨c, hc, hq⟩ := hpc b (by omega) hb16
+      rcases hpast b c hpg (by omega) hc with ⟨q, hm⟩ | h0
+      · exact hq _ hm
+      · exact .inl h0
+  have hI : InitImg f := by
+    refine ⟨by omega, hcache, fun b hpg q hq => ?_⟩
+    obtain ⟨img, hf⟩ := hdisk
+    have hcd : f.cand b = [(f.cache b, 0)] := by rw [hf]; rfl
+    rw [hcd, List.mem_singleton] at hq
+    rw [hq]; exact hcache b hpg
+  unfold osFileStartO osFileStart
+  icases Hf with ⟨Hm', Hb'⟩
+  iframe Hr
+  iexists initMeta f, f.contents
+  iframe Hm' Hb'
+  ipureintro
+  exact ⟨rfl, hfs, hfs, hfs, hlen, rfl, ⟨[f.size], rfl, fun x hx => by
+    rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, hbs,
+    fun k hk _ => initMeta_pc_init hI k (by omega)⟩
+
 /-- **C-I1's `dbCrash` under C★'s scoped premise** (2026-11-29): `boltCrashRec_crash_one` with the crash
 premise `BoltCrashDb` (bbolt's premise for the files the crashed tree names `db`) and a crash whose tree names
 `i0` `db` (`DbNamed`): the crash rest's premise is narrowed to the crash it records (`crashRest_mono`), where the
