@@ -52,7 +52,6 @@ axiom dataDirAbsent
 axiom dataDirFresh
 axiom dataDirsApart
 axiom encoding.json.Marshal.wp_proof
-axiom endpoint.RequiresCredentials.wp_proof
 axiom etcd_noRefusal
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof
