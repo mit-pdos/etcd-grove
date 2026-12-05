@@ -249,7 +249,7 @@ either
     (2026-11-04: `init` writes its current meta with txid 1, the fork's `init` is crash-safe,
     a commit only raises it, and `WriteTo` copies a database of txid at least 1; a reader of
     txid 0 would make `ReleasePendingPages` release pages a reader sees,
-    `nonissues/bbolt-txid0-reader-release.md`).
+    `issues/bbolt-init-torn-meta-reader-pages-reused.md`).
   (Round 1's clause "no user value holds a valid meta at a probed offset" is gone: D18's fork
   change makes it unnecessary, and no `Commit` could keep it, since `Put` takes arbitrary bytes.
   The one valid meta this list requires stops the probe at page 0 or page 1.)

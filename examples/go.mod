@@ -108,4 +108,4 @@ require (
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
 
-replace go.etcd.io/bbolt => github.com/upamanyus/bbolt v0.0.0-20261204004040-908460147c60
+replace go.etcd.io/bbolt => github.com/upamanyus/bbolt v0.0.0-20261205174812-8ca0aa7c0435

@@ -8,6 +8,26 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-05: `DB.needsInit.spec` says a re-initialized file has no valid meta over its pages, false of the fork's 8ca0aa7 (#88 B7, decision (a); i88-txid0 helper)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/DB__needsInit.lean` (`DB.needsInit.spec`), its post's third conjunct
+  `z = true → ∀ i < 2, ¬ metaOverPages B i` (`B = xs.map Prod.fst`). No `SpecPlan/` counterpart.
+- **Defect.** The bbolt pin moves to `upamanyus/bbolt@8ca0aa7` (branch `goose-lean-init-torn`, approved: #88 7442579941),
+  whose `needsInit` also re-initializes a file of at most four pages, every byte zero or `init`'s, not `init`'s whole
+  image, when one of its two meta pages is not in the file or does not validate, before it tests `validMetaOverPages`.
+  Such a file can have a valid meta over its pages in the other slot (a torn `init` whose meta 0 is whole), so the
+  conjunct no longer holds.
+- **Evidence.** The fork's `db.go` `needsInit` (`issues/bbolt-init-torn-meta-reader-pages-reused.md`,
+  `TestOpen_TornInitMetaReaderPagesKept`); the retranslated `DB.needsInit.impl`.
+- **Change (done).** The conjunct becomes `z = true → (∃ i < 2, ¬ (i < B.length / 4096 ∧ metaValid (metaOf (bytesAt B
+  (4096 * i) 4096)))) ∨ ∀ i < 2, ¬ metaOverPages B i`. Its users: `Open.wp_proofG` uses only the first two conjuncts
+  (unchanged); `Open.wp_proofGC` (crash-mode `Open` of an existing file) refuted re-initialization by
+  `openOK_metaOverPages`, which no longer suffices: an `openOK` file can be re-initialized (below, OPEN).
+- **Open.** `initImg` with one byte of meta 0's checksum zeroed is `openOK initC ∅` (`openOK_init`'s facts; slot 0 is
+  not the current slot, `metaOk` allows it invalid), `initPartial`, not the whole image, and its slot 0 does not
+  validate: the fork's `needsInit` re-initializes it, and `fileHoldsMDurC i ∅` admits it, so `Open.wp_proofGC` needs a
+  crash-mode re-initialization branch (`init`'s writes under the crash invariant's init phase), which no proof has yet.
+
 ## 2026-12-04: three nullary or workload `Prop`s of the spec plan converge to #89's forms: `Grpc.msgsFit`, `Lease.leasesOutliveRun`, `Auth.recordsFit`'s value bound (#89, its plan's F-a; #89 lead, helper specplan)
 
 - **Spec.** `SpecPlan/Spec/google_golang_org/grpc/Api.lean` (`opaque msgsFit`, taken by `start.spec`/`startHTTP.spec`,
