@@ -67,8 +67,8 @@ theorem storage.RecoverSnapshotBackend.spec_plain
   := by
   intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh hdd hmo
   have h' := hRSB cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh
-    .plain iprop(True) (fun _ => iprop(True)) hdd hmo
-  simp only [openOutM, BMode.tagOf] at h'
+    1 none .plain iprop(True) (fun _ => iprop(True)) hdd hmo rfl
+  simp only [openOutM, BMode.tagOf, bPathQ_one] at h'
   iintro %Φ ⟨Hpkg, Hlg, Hmdp, Hsm, Hbe, HRh, Hw⟩ HΦ
   iapply h' $$ [$Hpkg $Hlg $Hmdp $Hsm $Hbe $HRh Hw]
   · iintro %hlt HRT HRh

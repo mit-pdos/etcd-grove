@@ -382,16 +382,27 @@ def bkNameF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 : Fs
   iprop(osSharedInv R ∗
     ∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own 1) h ∗ nameCrash h J go!"db" (durNamed i0))
 
+/-- `bkNameF` with the claim on `db` at the fraction `r` ((F), etcd-grove-03 #50 7437431476: the restart's rows keep a
+fraction of the claim from `.open0` on, code the rest; `bkNameFQ_one`: the whole claim is `bkNameF`). -/
+def bkNameFQ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 : Fs.Ino) (r : Qp) : IProp GF :=
+  iprop(osSharedInv R ∗
+    ∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own r) h ∗ nameCrash h J go!"db" (durNamed i0))
+
+theorem bkNameFQ_one [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 : Fs.Ino) :
+    bkNameFQ (GF := GF) R J i0 1 = bkNameF R J i0 := rfl
+
 /-- **The names `db` and `<j>.snap.db` after the `.recover` case's rename** (`os.Rename(<j>.snap.db, db)`,
 `storage/backend.go:71`, no directory sync; check c4, `notes/etcd-crash-b4r.md` §R1.4): the rename's two claims of
 `J` (`db`'s and `<j>.snap.db`'s, R4 point 3 Q2), whose crash promise is joint (one crash's `K`, the rename one log
 entry): the old pair (`db` naming the old file `i0`, `<j>.snap.db` naming the snapshot's `is`) or the new (`db` naming
-`is`, `<j>.snap.db` gone). A later directory sync, or the journal commit past it, makes it `bkNameF R J is`. -/
+`is`, `<j>.snap.db` gone). A later directory sync, or the journal commit past it, makes it `bkNameF R J is`. ((F),
+2026-12-05, etcd-grove-03 #50 7437431476) The two claims at some fractions `r r'` (the row's shares; code holds the
+rest); until then whole.) -/
 def bkRenNameF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 is : Fs.Ino) (j : w64) :
     IProp GF :=
   iprop(osSharedInv R ∗
-    ∃ h h' : NamesH, osNames J (.only [go!"db"]) (DFrac.own 1) h ∗
-      osNames J (.only [snap.snapDBName j]) (DFrac.own 1) h' ∗
+    ∃ (r r' : Qp) (h h' : NamesH), osNames J (.only [go!"db"]) (DFrac.own r) h ∗
+      osNames J (.only [snap.snapDBName j]) (DFrac.own r') h' ∗
       nameCrash2 h h' J J go!"db" (snap.snapDBName j) (fun v v' =>
         (v = some (.file i0) ∧ v' = some (.file is)) ∨ (v = some (.file is) ∧ v' = none)))
 
@@ -474,12 +485,14 @@ file's place the open's record (`bkRecAt`, persistent: the handoff invariant fro
 finds, `bkRecAt_crash`) at the image's data `D` with the payload `KB` (the slot's `srvKBW`), the token of its crashed
 side, two later credits for the crash handler (`bkRecAt_crash` opens two invariants whose contents are not timeless:
 they cannot come from the commit's step, so the closed phase of the slot carries them in), and the name `db` with its
-crash promise, as in the closed phase (`newFileM`'s update gives the claim back unchanged with `bkRecAt`). -/
+crash promise, as in the closed phase (`newFileM`'s update gives the claim back unchanged with `bkRecAt`). ((F),
+2026-12-05, etcd-grove-03 #50 7437431476) The claim at some fraction `r` (`bkNameFQ`: the row's share, code holding the
+rest); until then whole (`bkNameF`). -/
 def bkOpenRow (R : Roots) (J i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) : IProp GF :=
   iprop(⌜∃ c, theFs GF = some c⌝ ∗
     (∃ (IC : Data → IProp GF) (gic γt : GName) (P : BParams) (W Pk : BNames → IProp GF),
       bkRecAt i0 D KB IC gic γt P W Pk ∗ token γt) ∗
-    £ 1 ∗ £ 1 ∗ onFs (bkNameF R J i0))
+    £ 1 ∗ £ 1 ∗ onFs iprop(∃ r : Qp, bkNameFQ R J i0 r))
 
 /-- **The backend row after the `.recover` case's rename** (the `.renamed j` phase; B4-R R5): the old backend file
 `i0` settled at `D` and the snapshot's file `is` settled at `Ds` (both closed: the rename comes after the old
@@ -709,7 +722,8 @@ theorem srvBkRow_open0 (B : SrvRowsB GF) (KT KP : IProp GF) (KB : Data → Data 
   isplitl [Ht]
   · iexists IC, gic, B.γt, P, W, Pk
     iframe Hrec Ht
-  unfold bkNameF
+  iexists 1
+  unfold bkNameFQ
   iunfold bkNameH at Hn
   iframe Hsh Hn
 

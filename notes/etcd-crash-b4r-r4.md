@@ -204,19 +204,25 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 
 **START HERE for the next session (point 3; branch `b4r-r4/2026-12-05`; Q4 signed off, #50 7436969112: `bootOkRK` may
 be built on).** Do not edit `dist/crash/CrashImageKRF.lean` (worker-b57933be assembles `srvKeepRF_crash_law_holds` on
-`b4r-item5/2026-12-05`); keep `srvBkRowT/P .settled` and the WAL arms stable.
-1. **(F) through the storage specs.** `OpenSnapshotBackend.spec` and `RecoverSnapshotBackend.spec` (`rsbRecPreM`): code's
-   fractions `c1 c2` and shares `s1 s2` as binders (`snapHeld` and `bPath γo` at `c`: either generalize `snapHeld` in place
-   or take `fileAtQ src c1 D ∗ R'`; the error case returns them at `c`), `renStep … s1 s2 Qr`, the continuation over
-   `fileAtI dst c2 is D`. The plain corollaries (`OpenSnapshotBackendPlain`, `rsbRecPre_M`) at `1 1 none none`. Ledger first.
-2. **`bkRenNameF` at fractions**: `osNames J {db} (own r) h ∗ osNames J {<j>.snap.db} (own r') h'` (or `∃ r r'`), and
-   `bkRowNext.law`'s post `∃ N dq h` (any fraction; ask b57933be to take that last, as the coordinator arranged).
-   `nameCrash2_crash` already takes any fractions.
-3. **The `.recover` rows** (`srvBkRowT`/`srvBkRowP` at `.stopped`, `.renamed j`, `.open1 j`; placeholders must go before
-   the land queue): `.open0`'s claim becomes a fraction `r` from `.open0` on (`bkNameH` at `own r`), `.stopped` the old
-   file closed in crash mode plus the `.snap.db` file and both claims' fractions with their durable promises,
-   `.renamed j` `bkRenRow`'s parts, `.open1 j` as `.open0` at `is`. Re-prove `srvKeepRF_lends`, `srvRowsT_timeless`.
-   The crash-mode `newFileM`'s update (N1) merges code's `q` (captured) with the row's `r`.
+`b4r-item5/2026-12-05`); keep `srvBkRowT/P .settled` and the WAL arms stable. **Landing condition (03, #50
+7436436528): the `.recover` rows' `False`/`True` placeholders (`.stopped`, `.renamed j`, `.open1 j`) must be filled
+before B4-R goes to the land queue.**
+1. **(F) through the storage specs: the backend path's side DONE (2026-12-05, ledger "(F) through the snapshot
+   backend's storage specs"); the snapshot file's side STOPPED for 03.** `OpenSnapshotBackend.spec`/`rsbRecPreM`/
+   `RecoverSnapshotBackend.spec` take `c2 s2` (`fracRest c2 s2`, `bPathQ γo … c2`, `renStep … none s2`, `fileAtI … c2`);
+   plain at `1 none`. The `<j>.snap.db` claim cannot be at `c1 < 1`: `DBFilePath`'s axiom takes `fileAt` whole, so
+   `s1 = none` and the rename's update can give the row no share of the source. Candidates (A) `DBFilePath` over
+   `fileAtQ` (axiom change), (B) the update keeps part of the lent source claim, (C) the renamed row holds only `db`'s
+   claim with a per-name old-or-new promise: in the ledger entry. `snapHeld` unchanged.
+2. **Done, db side and both claims' fractions (2026-12-05):** `bkNameFQ R J i0 r` (`bkNameFQ_one`: `bkNameF`),
+   `bkOpenRow`'s name `∃ r, bkNameFQ R J i0 r`, `bkRenNameF`'s claims at `∃ r r'`, `bkOpenRow_crash`/`bkRenRow_crash`
+   return them at `∃ dq`, `bkRowNext.law`'s post `∃ N dq h`. If 03 picks (C), `bkRenNameF` changes again.
+3. **The `.recover` rows** (`srvBkRowT`/`srvBkRowP` at `.stopped`, `.renamed j`, `.open1 j`): after 03's answer to
+   step 1's question. `.open0`'s claim becomes a fraction `r` (`bkNameH` at `own r`; `r` fixed, e.g. `½`, or a
+   `SrvRowsB` field: code's `c2 = 1 - r` must be known for `fracRest`), `.stopped` the old file closed in crash mode
+   plus (per 03's answer) the `.snap.db` file and the claims' fractions with their durable promises, `.renamed j`
+   `bkRenRow`'s parts, `.open1 j` as `.open0` at `is`. Re-prove `srvKeepRF_lends`, `srvRowsT_timeless`. The crash-mode
+   `newFileM`'s update (N1) merges code's `q` (captured) with the row's `r`.
 4. Then step 4's crash instances: `renStep`'s lent instance (accessor opens `srvFilesLent`, adds the row's share,
    steps `stopped → renamed j`, mints with `nameCrash2_rename`), `recoverSnapshot`/`bootstrapBackend` passing `bm`/`Qr`/the
    fractions (`bootOkRK`'s tag), the certificate law as an explicit hypothesis (#50 7436498119).

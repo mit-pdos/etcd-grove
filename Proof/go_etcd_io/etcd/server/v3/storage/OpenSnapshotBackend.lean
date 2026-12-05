@@ -58,7 +58,7 @@ theorem storage.OpenSnapshotBackend.wp_proof
     (wp_syncDir : storage.syncDir.spec (GF := GF) (hG := hG))
     (wp_OpenBackend : storage.OpenBackend.spec (GF := GF) (hG := hG)) :
     storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' bm Qc Qr hdd hmo
+  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' c2 s2 bm Qc Qr hdd hmo hc2
   wp_start as ⟨#Hss, Hmdp, Hsm, Hhd, Hpo, Hpre, Hst, Hkn⟩
   iunfold snapHeld at Hhd
   icases Hhd with ⟨Hf, HR'⟩
@@ -80,10 +80,11 @@ theorem storage.OpenSnapshotBackend.wp_proof
     -- (S5) the rename, with no error: the file at the backend path, the snapshot's name free; (B4-R R4 point 3)
     -- the caller's update run at its commit
     have hpar := snap.snapDBPath_parent cfg.DataDir' md.Index'
-    -- ((F)) code's claims whole (`1`, no share)
-    have hRn := wp_Rename _ _ D γo 1 1 none none Qr hpar (snap.snapDBPath_ne_backendPath cfg.DataDir' md.Index')
-      rfl rfl
-    rw [backend.fileAtQ_one, backend.bPathQ_one] at hRn
+    -- ((F)) the snapshot file's claim whole in code (`1`, no share: `DBFilePath` took it whole), the backend
+    -- path's at code's `c2` with the caller's share `s2`
+    have hRn := wp_Rename _ _ D γo 1 c2 none s2 Qr hpar (snap.snapDBPath_ne_backendPath cfg.DataDir' md.Index')
+      rfl hc2
+    rw [backend.fileAtQ_one] at hRn
     wp_apply hRn $$ [$Hf $Hpo $Hst] as %err2 ⟨%Hr, %is, Hf, -, Hrn, HQr⟩
     subst Hr
     wp_auto
@@ -121,7 +122,7 @@ theorem storage.OpenSnapshotBackend.wp_proof
     · simp only [backend.renamedDur, onFs_some hfs]
       iexists x
       iframe Hent Hcm
-    ihave Hf : backend.fileAtI (config.backendPathOf cfg.DataDir') 1 is D $$ [Hp Hcp Hn Hfh]
+    ihave Hf : backend.fileAtI (config.backendPathOf cfg.DataDir') c2 is D $$ [Hp Hcp Hn Hfh]
     · simp only [backend.fileAtI, onFs_some hfs, backend.nameAtFQ]
       iframe Hfh
       iexists R, config.snapDirOf cfg.DataDir', b, dq0, j, qc, h

@@ -17168,3 +17168,49 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** (F) by etcd-grove-03 (#50 7437431476). No extension-spec change (`specFileS` as is).
 - **Reach scan** (fresh, every root, after the full build): no axiom mentions `renStep`, `fileAtI`, `fileAtQ`, `bPathQ`,
   `fileFreeQ`, `nameAtFQ`, `fileFreeFQ`, `fracPlus`, `fracRest`, `os.Rename.spec`, `rsbRecPreM`.
+
+## 2026-12-05 — (F) through the snapshot backend's storage specs: the backend path's claim at code's fraction, the caller's share (B4-R R4 point 3, step 1; the backend path's side applied under (F), etcd-grove-03 #50 7437431476; the snapshot file's side STOPPED for a decision)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/OpenSnapshotBackend.lean` (`OpenSnapshotBackend.spec`),
+  `RecoverSnapshotBackend.lean` (`rsbRecPreM`, `RecoverSnapshotBackend.spec`). SpecPlan: no rename step there; no change.
+- **Defect.** After (F)'s rename layer the two storage specs still passed the plain instance (`bPath`, `renStep … none
+  none`, `fileAtI … 1`): the keep slot's rows could keep no fraction of the backend path's claim across the open.
+- **Change (applied), the backend path's side.**
+  - `OpenSnapshotBackend.spec`: new binders `(c2 : Qp) (s2 : Option Qp)` (after `R'`) and premise `fracRest c2 s2`;
+    `bPath γo (backendPathOf …)` → `bPathQ γo (backendPathOf …) c2` (pre and error post); `renStep … γo none none Qr` →
+    `renStep … γo none s2 Qr`; the continuation's `fileAtI (backendPathOf …) 1 is D` → `fileAtI (backendPathOf …) c2 is D`.
+  - `rsbRecPreM … γd R' bm Qc Qr` → `rsbRecPreM … γd R' c2 s2 bm Qc Qr`, the same three replacements in its body;
+    `RecoverSnapshotBackend.spec`: binders `(c2 : Qp) (s2 : Option Qp)`, premise `fracRest c2 s2`, the wand's
+    `rsbRecPreM … c2 s2 …`, the error post's `bPath γd` → `bPathQ γd … c2`.
+  - Plain: `rsbRecPre_M` at `1 none` (`bPathQ_one`), `spec_plain` of both at `1 none rfl`: their statements unchanged.
+  - Proofs: `os.Rename.spec` at `1 c2 none s2`; `RecoverSnapshotBackend` passes `c2 s2` through.
+- **The snapshot file's side (not applied; for etcd-grove-03).** Code cannot hold the `<j>.snap.db` claim at a fraction
+  `c1 < 1` across `OpenSnapshotBackend`: its first call, `ss.DBFilePath(index)`, is the axiom
+  `snap.Snapshotter.DBFilePath.wp_proof`, whose pre and post are `backend.fileAt (snapDBPath sd id) D` (the whole claim).
+  `fracRest 1 s1` forces `s1 = none`, so the rename's update has no row share of the source, and its private post gives
+  code all it lent: a `.renamed j` row cannot get a fraction of `<j>.snap.db`'s claim at the commit. Candidates:
+  (A) `DBFilePath.spec` over `fileAtQ (snapDBPath sd id) q D` (an axiom's statement: a directory read needs only a share
+  of the name's claim; needs the user's / coordinator's sign-off and the axiom review); (B) the rename's update keeps a
+  part of code's lent source claim (code drops `fileFree src` after the open anyway): `renStep`'s private post at
+  `l1 - t` and `os.Rename.spec`'s `fileFreeQ src` at less than `c1` (Q3's text again); (C) the `.stopped`/`.renamed j`
+  rows hold only `db`'s claim, with a per-name promise for `db` (old or new file) projected from the joint one, and the
+  `<j>.snap.db` side of the crash left to the snapshot directory's row.
+
+## 2026-12-05 — (F) in the crash rows: `bkOpenRow`'s and `bkRenNameF`'s claims at fractions, `bkRowNext.law`'s post at any fraction (B4-R R4 point 3, step 2; decided, etcd-grove-03 #50 7437431476)
+
+- **Spec (defs).** `InvCrashImage.lean` (`bkNameFQ`, new, with `bkNameFQ_one : bkNameFQ R J i0 1 = bkNameF R J i0`;
+  `bkOpenRow`, `bkRenNameF`); `dist/crash/CrashImageK.lean` (`bkOpenRow_crash`, `bkRenRow_crash`);
+  `dist/crash/CrashImageKLaw.lean` (`bkRowNext.law`). SpecPlan: none.
+- **Defect.** The rows held the claims whole, so code could hold no fraction across the rename and the open ((F)).
+- **Change (applied).**
+  - `bkOpenRow`: `… ∗ £ 1 ∗ £ 1 ∗ onFs (bkNameF R J i0)` → `… ∗ £ 1 ∗ £ 1 ∗ onFs iprop(∃ r : Qp, bkNameFQ R J i0 r)`.
+  - `bkRenNameF`: `∃ h h' : NamesH, osNames J {db} (own 1) h ∗ osNames J {<j>.snap.db} (own 1) h' ∗ nameCrash2 …` →
+    `∃ (r r' : Qp) (h h' : NamesH), osNames J {db} (own r) h ∗ osNames J {<j>.snap.db} (own r') h' ∗ nameCrash2 …`.
+  - `bkOpenRow_crash`'s last conjunct `∃ h, osNames J {db} (own 1) h` → `∃ (dq : DFrac) (h : NamesH), osNames J {db} dq h`;
+    `bkRenRow_crash`'s `∃ h h', osNames … (own 1) h ∗ osNames … (own 1) h'` → `∃ (dq dq' : DFrac) (h h' : NamesH),
+    osNames … dq h ∗ osNames … dq' h'`.
+  - `bkRowNext.law`'s last conjunct, before: `∃ (N : NameSet) (h : NamesH), osNames (L := etcd_dist.atCtx L) J N
+    (DFrac.own 1) h`; after: `∃ (N : NameSet) (dq : DFrac) (h : NamesH), osNames (L := etcd_dist.atCtx L) J N dq h`.
+  - `srvBkRow_open0` gives `bkOpenRow` at `r := 1` (the `.open0` row still holds `bkNameH` whole until step 3).
+- **Decision.** (F), etcd-grove-03 (#50 7437431476). If the snapshot file's side (previous entry) goes to (C),
+  `bkRenNameF` changes again.

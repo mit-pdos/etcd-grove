@@ -72,19 +72,20 @@ def rsbRecPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc
 /-- (B4-R R4 point 3, Q3, 2026-12-05, decided by etcd-grove-03, ledger) **What the recovery branch spends, in any
 mode**: `rsbRecPre`'s, with the new backend's open in the mode `bm`, the caller's update at the rename's commit
 (`renStep`) and the open's file input after it (`OpenSnapshotBackend.spec`'s, generalized in place). `rsbRecPre` is
-the plain caller's (`rsbRecPre_M`). -/
+the plain caller's (`rsbRecPre_M`). ((F), 2026-12-05) The backend path's claim at code's fraction `c2`, the update
+adding the caller's share `s2` (`OpenSnapshotBackend.spec`'s). -/
 def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
-    (bm : BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF) : IProp GF :=
+    (c2 : Qp) (s2 : Option Qp) (bm : BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF) : IProp GF :=
   iprop(isBackend γo P0 W0 Pk0 bo ∗ isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
     commitReq γo P0 Pk0 bo X Y ∗
     snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
-    bPath γd (config.backendPathOf cfg.DataDir') ∗
+    bPathQ γd (config.backendPathOf cfg.DataDir') c2 ∗
     openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
       P D W Pk K bm ∗
-    renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd none none Qr ∗
-    (∀ is : Fs.Ino, Qr is -∗ fileAtI (config.backendPathOf cfg.DataDir') 1 is D -∗
+    renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd none s2 Qr ∗
+    (∀ is : Fs.Ino, Qr is -∗ fileAtI (config.backendPathOf cfg.DataDir') c2 is D -∗
       renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
       newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm))
 
@@ -93,8 +94,9 @@ theorem rsbRecPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF) :
     rsbRecPre (GF := GF) cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' ⊢
-      rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' .plain iprop(True) (fun _ => iprop(True)) := by
+      rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' 1 none .plain iprop(True) (fun _ => iprop(True)) := by
   unfold rsbRecPre rsbRecPreM
+  rw [bPathQ_one]
   iintro ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hpath, Hopre⟩
   iframe HB HSC Hopen HX Hreq Hheld Hpath Hopre
   isplitr
@@ -125,7 +127,9 @@ a metadata `smOpt` holds); until then `smOpt mp dq' md`. (B4-R R4 point 3, Q3, 2
 etcd-grove-03, ledger) Generalized in place with `OpenSnapshotBackend.spec`: the wand gives `rsbRecPreM` (the open in
 the mode `bm`, the caller's update at the rename's commit, the open's file input), the success post's open part is
 `newPostKM … bm.tagOf` and `openOutM … bm`; the plain caller's statement is `RecoverSnapshotBackend.spec_plain`
-(`RecoverSnapshotBackendPlain.lean`, derived): today's. (S4-A, 2026-12-02, the recovery wand's leak) A
+(`RecoverSnapshotBackendPlain.lean`, derived): today's. (B4-R R4 point 3, (F), 2026-12-05) With
+`OpenSnapshotBackend.spec`: the backend path's claim at code's `c2` and the caller's share `s2` (`rsbRecPreM`'s, and the
+error post's `bPathQ`). (S4-A, 2026-12-02, the recovery wand's leak) A
 held resource `Rh`, given beside the wand, which the wand takes on the recovery branch and the skip post
 returns: what the caller lends the recovery (the old backend's whole open token, its stop resources) is not
 lost when the recovery does not happen; until then the skip lost the wand and what it held. -/
@@ -136,10 +140,12 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
     (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF)
-    (bm : BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF),
+    (c2 : Qp) (s2 : Option Qp) (bm : BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   -- (bootstrap restart S4-A, 2026-12-02) the metadata at its wire content `o`, whose model is `md`
   (o.map SnapMetaC.model).getD metaZero = md →
+  -- (B4-R R4 point 3, (F)) code's fraction `c2` of the backend path's claim, the caller's row share `s2`
+  fracRest c2 s2 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ zapLoggerOk cfg.Logger' ∗
       sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
       (if beExist then
@@ -147,7 +153,7 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
           □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜m.1 = c⌝ ∗ (View m ={E,⊤}=∗ True)))
        else iprop(⌜c = W64 0⌝)) ∗ Rh ∗
       (⌜uint.Z c < uint.Z md.Index'⌝ -∗ (if beExist then RT else iprop(True)) -∗ Rh -∗
-        rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' bm Qc Qr ∗ Kr) }}
+        rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' c2 s2 bm Qc Qr ∗ Kr) }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackend))
       (Val #cfg)) (Val #(rsbBe bo))) (Val #sn)) (Val #beExist)) (Val #hk))
   {{ (be err : GoInterface), RET (PairV #be #err);
@@ -168,7 +174,7 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
               ¬ (snap.dirReadOk ss ∧ renameOk (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
                 (config.backendPathOf cfg.DataDir'))⌝ ∗
               snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
-              bPath γd (config.backendPathOf cfg.DataDir'))))) }}
+              bPathQ γd (config.backendPathOf cfg.DataDir') c2)))) }}
 
 end spec
 

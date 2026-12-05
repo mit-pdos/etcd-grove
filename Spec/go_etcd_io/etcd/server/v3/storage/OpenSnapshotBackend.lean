@@ -69,25 +69,32 @@ names (the restart's keep slot): the rename's commit runs the caller's update `r
 and the new backend opens in any mode `bm` (`OpenBackend.spec`'s), its file input `newFileM` made by the caller's
 continuation from `Qr is`, the file at the renamed inode `is` and the durable rename; the post's open part is
 `newPostKM … bm.tagOf` and `openOutM … bm`. The plain caller's statement is `OpenSnapshotBackend.spec_plain`
-(`OpenSnapshotBackendPlain.lean`, derived): today's. -/
+(`OpenSnapshotBackendPlain.lean`, derived): today's. (B4-R R4 point 3, (F), 2026-12-05, decided by etcd-grove-03
+#50 7437431476, ledger) The backend path's claim at code's fraction `c2` (`bPathQ`, back at `c2` on an error), the
+caller's update adding its row's share `s2` (`fracRest c2 s2`), and the continuation over the renamed file at `c2`;
+the snapshot file's claim stays whole in code (`snapHeld`, `renStep … none s2`): `DBFilePath`'s axiom takes the file
+whole (`fileAt`). The plain caller is at `1 none`. -/
 abbrev storage.OpenSnapshotBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss sn mp hk : Loc) (dq dq' : DFrac)
     (md : SnapshotMetadataM) (o : Option SnapMetaC) (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γo : DBNames)
-    (R' : IProp GF) (bm : BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF),
+    (R' : IProp GF) (c2 : Qp) (s2 : Option Qp)
+    (bm : BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF),
   -- (bkarea, 2026-11-22) a data directory shorter than `2^60` bytes (`BackendPath`'s, proved:
   -- `filepath.Join`'s premise)
   cfg.DataDir'.length < 2 ^ 60 →
   -- (bootstrap restart S4-A, 2026-12-02) the metadata at its wire content `o`, whose model is `md`
   (o.map SnapMetaC.model).getD metaZero = md →
+  -- (B4-R R4 point 3, (F)) code's fraction `c2` of the backend path's claim, the caller's row share `s2`
+  fracRest c2 s2 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
       sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
-      snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗ bPath γo (config.backendPathOf cfg.DataDir') ∗
+      snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗ bPathQ γo (config.backendPathOf cfg.DataDir') c2 ∗
       openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
         P D W Pk K bm ∗
       -- (B4-R R4 point 3) the caller's update at the rename's commit, and the new open's file input after it
-      renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γo none none Qr ∗
-      (∀ is : Fs.Ino, Qr is -∗ fileAtI (config.backendPathOf cfg.DataDir') 1 is D -∗
+      renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γo none s2 Qr ∗
+      (∀ is : Fs.Ino, Qr is -∗ fileAtI (config.backendPathOf cfg.DataDir') c2 is D -∗
         renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
         newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm) }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend)) (Val #cfg))
@@ -110,7 +117,7 @@ abbrev storage.OpenSnapshotBackend.spec : Prop :=
        (⌜err ≠ GoInterface.nil ∧ be = GoInterface.nil ∧
           ¬ (snap.dirReadOk ss ∧
             renameOk (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir'))⌝ ∗
-          snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗ bPath γo (config.backendPathOf cfg.DataDir'))) }}
+          snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗ bPathQ γo (config.backendPathOf cfg.DataDir') c2)) }}
 
 end spec
 
