@@ -1,30 +1,34 @@
 /-
 Lean-first (no Rocq counterpart).
 
-# linkvtxn: the Go model's pure form, against the robustness model (linkv-txn stage E)
+# txnwork: the Go model's pure form (kv scw, 2026-12-05)
 
-`examples/lib/txnwork/etcd_txnlin.go`'s `Model()` computes on Go values: a state is a list of
-configurations (`mcfg`), each a store (`store`: a list of `entry`s sorted by key, and the
-revision) and the pending failed writes (a list of `Input`s). Here are the pure functions its
-helpers compute, as their specs state them (`Spec/.../linkvtxn/<fn>.lean`), and how they abstract
-to `linkvtxn/TxnModel.lean`'s model (`txnSpec`, as `linkvtxn/PendModel.lean`'s `pSeq`):
+`examples/lib/txnwork/txnwork.go`'s model (`Model()`'s `mrun`, over a store of `entry`s sorted by
+key) as pure functions, one per Go function, computing what it computes (its spec,
+`Spec/.../txnwork/<fn>.lean`, says the Go function returns the pure one's value):
 
-- the store's helpers: `lookupL`, `setKeyL` (`setR`), `delKeyL`, `putL`, `holdsL`, `runOpsL`;
-  the input's and output's fields as lists (`cmpsOfL`, `thenOfL`, `elseOfL`, `resOfL`,
-  `kvsOfL`, `withResL`, `withKVsL`); `mstepL` (`mstep`); `isWriteL`; the equalities
-  (`outEqualL`, the configurations' `=`);
-- the abstraction: `absSt` (a key's value its first entry's, `absVR`; the revision as a
-  number), the decoders `decIn` (an input `Gen` may produce, `ValidIn`) and `decOut` (an output,
-  by its input's kind), and the store's invariant `GoodSt` (sorted, the workload's keys, a
-  revision far from overflow);
-- **`mstepL_abs`**: `mstep` is the model's `mStep` on good stores, and keeps them good.
+- the records over lists: `NodeM`, `InM` (an `Input`: its slices as lists, its nested
+  transactions `subs`), `TxM` (a `tx`: its place `idx` as an integer, `-1` the top), `TResM`,
+  `OutM`, `WSetM`, and the store `GSt`; the Go structs without slices (`Cmp`, `ROpt`, `TOp`, `VR`,
+  `KV`, `entry`) are used as they are;
+- the store's helpers: `findL`, `lookupL`, `setKeyL`, `inRangeL`, `delRangeL`, `putL`, `putIgnL`,
+  `holdsL`, `holdsAllL`; a range's: `effOrderL`, `tgtCmpL`, `sortKVsL` (`mergeL`), `rangeAllL`,
+  `moreL`;
+- the transaction's: `topTxL`, `nodeTxL`, `tooManyOpsL`, `unionL`, `coversL`, `branchOkL`,
+  `ignOkL`, `runTxL`, `txWritesL`; `mrunL`, `mstepL`, `isWriteL`;
+- the comparisons of answers: `rangeMatchL`, `resEqualL`, `outEqualL`;
+- the orders of the records with lists (`cmpNodeO`, `cmpInO`, `cmpStO`; the others are
+  `Order.lean`'s).
 
-This file has the definitions and the store-level lemmas; `Steps.lean` has the configurations'.
+The functions recursive over nested transactions (`nodeTxL` refers only to a later node, or gives
+the empty transaction) terminate by `txMeasure`/`brMeasure` (`msr_nodeTx`). A Go `int` index or
+length is an `Int`/`Nat` here (a slice's length fits); a Go `int64`/`int` that the code adds or
+subtracts with wrapping (revisions, counts, the budget) is a `w64`.
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.TxnModel
-public import Code.github_com.mit_pdos.etcd_grove.examples.lib.txnwork
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Order
+public import Perennial.Std.Word.Automation
 
 @[expose] public section
 
@@ -38,200 +42,544 @@ namespace etcd_txnlin
 
 open github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 open Classical
+open Std
 
 section go
 variable [GooseExts]
 
-/-! ## Decidable equality of the Go records -/
+/-! ## The records -/
 
-instance VR_decEq : DecidableEq VR := fun a b =>
-  decidable_of_iff (a.Val' = b.Val' ∧ a.Mod' = b.Mod' ∧ a.Ver' = b.Ver')
-    (by cases a; cases b; simp)
+/-- A nested transaction (`Node`). -/
+structure NodeM where
+  cmps : List Cmp
+  thn : List TOp
+  els : List TOp
 
-instance entry_decEq : DecidableEq entry := fun a b =>
-  decidable_of_iff (a.key' = b.key' ∧ a.r' = b.r') (by cases a; cases b; simp)
+/-- An operation (`Input`): its slices as lists. -/
+structure InM where
+  kind : w64
+  key : GoString
+  val : GoString
+  end_ : GoString
+  ign : w64
+  opt : ROpt
+  cmps : List Cmp
+  thn : List TOp
+  els : List TOp
+  subs : List NodeM
 
-instance Cmp_decEq : DecidableEq Cmp := fun a b =>
-  decidable_of_iff (a.Kind' = b.Kind' ∧ a.Key' = b.Key' ∧ a.Val' = b.Val' ∧ a.Num' = b.Num')
-    (by cases a; cases b; simp)
+/-- A transaction and its place (`tx`): `-1` the top, `i` the input's `subs[i]`. -/
+structure TxM where
+  cmps : List Cmp
+  thn : List TOp
+  els : List TOp
+  idx : Int
 
-instance TOp_decEq : DecidableEq TOp := fun a b =>
-  decidable_of_iff (a.Kind' = b.Kind' ∧ a.Key' = b.Key' ∧ a.Val' = b.Val')
-    (by cases a; cases b; simp)
+/-- A transaction operation's result (`TRes`). -/
+structure TResM where
+  kind : w64
+  n : w64
+  ok : Bool
+  kvs : List KV
+  count : w64
+  more : Bool
 
-instance Input_decEq : DecidableEq Input := fun a b =>
-  decidable_of_iff (a.Kind' = b.Kind' ∧ a.Key' = b.Key' ∧ a.Val' = b.Val' ∧ a.NCmps' = b.NCmps' ∧
-      a.Cmp0' = b.Cmp0' ∧ a.NThen' = b.NThen' ∧ a.Then0' = b.Then0' ∧ a.Then1' = b.Then1' ∧
-      a.Then2' = b.Then2' ∧ a.NElse' = b.NElse' ∧ a.Else0' = b.Else0')
-    (by cases a; cases b; simp)
+/-- An operation's result (`Output`). -/
+structure OutM where
+  err : Bool
+  fail : w64
+  rev : w64
+  n : w64
+  ok : Bool
+  res : List TResM
+  kvs : List KV
+  count : w64
+  more : Bool
 
-/-! ## The store's helpers -/
+/-- A branch's writes (`wset`). -/
+structure WSetM where
+  puts : List GoString
+  delKeys : List GoString
+  delEnds : List GoString
 
-/-- The zero `VR` (`VR{}`). -/
-def zVR : VR := ⟨[], W64 0, W64 0⟩
-
-/-- `lookup(kvs, k)`: `k`'s first entry's value. -/
-def lookupL (es : List entry) (k : GoString) : VR × Bool :=
-  match es.find? (fun e => decide (e.key' = k)) with
-  | some e => (e.r', true)
-  | none => (zVR, false)
-
-/-- One iteration of `setKey`'s loop on `(out, done)`. -/
-def setStep (k : GoString) (r : VR) (st : List entry × Bool) (e : entry) : List entry × Bool :=
-  if st.2 = false ∧ go.GoStringLe k e.key' then
-    if e.key' = k then (st.1 ++ [⟨k, r⟩], true) else (st.1 ++ [⟨k, r⟩, e], true)
-  else (st.1 ++ [e], st.2)
-
-/-- The end of `setKey`: `k ↦ r` appended if not yet written. -/
-def setFin (k : GoString) (r : VR) (st : List entry × Bool) : List entry :=
-  if st.2 then st.1 else st.1 ++ [⟨k, r⟩]
-
-/-- `setKey(kvs, k, r)`. -/
-def setKeyL (es : List entry) (k : GoString) (r : VR) : List entry :=
-  setFin k r (es.foldl (setStep k r) ([], false))
-
-/-- `setKey`, recursively. -/
-def setR (k : GoString) (r : VR) : List entry → List entry
-  | [] => [⟨k, r⟩]
-  | e :: es =>
-    if go.GoStringLe k e.key' then (if e.key' = k then ⟨k, r⟩ :: es else ⟨k, r⟩ :: e :: es)
-    else e :: setR k r es
-
-/-- `delKey(kvs, k)`. -/
-def delKeyL (es : List entry) (k : GoString) : List entry := es.filter (fun e => !decide (e.key' = k))
-
-/-- `put(kvs, r, k, v)`: the key's version one more (`1` for a new key). -/
-def putL (es : List entry) (r : w64) (k v : GoString) : List entry :=
-  setKeyL es k ⟨v, r, if (lookupL es k).2 then (lookupL es k).1.Ver' + W64 1 else W64 1⟩
-
-/-- `holds(kvs, c)`. -/
-def holdsL (es : List entry) (c : Cmp) : Bool :=
-  if c.Kind' = W64 0 then (lookupL es c.Key').2 && decide ((lookupL es c.Key').1.Val' = c.Val')
-  else if c.Kind' = W64 1 then decide ((lookupL es c.Key').1.Ver' = c.Num')
-  else decide ((lookupL es c.Key').1.Mod' = c.Num')
-
-/-- A get's result (`TRes{Kind: TGet, Found: ok, R: v}`). -/
-def getRes (p : VR × Bool) : TRes := ⟨W64 0, p.2, p.1, W64 0⟩
-
-/-- A put's result (`TRes{Kind: TPut}`). -/
-def putRes : TRes := ⟨W64 1, false, zVR, W64 0⟩
-
-/-- A delete's result (`TRes{Kind: TDel, N: n}`). -/
-def delRes (n : w64) : TRes := ⟨W64 2, false, zVR, n⟩
-
-/-- One iteration of `runOps`'s loop on `(kvs, res, changed)`. -/
-def runStep (r : w64) (acc : List entry × List TRes × Bool) (op : TOp) :
-    List entry × List TRes × Bool :=
-  if op.Kind' = W64 0 then (acc.1, acc.2.1 ++ [getRes (lookupL acc.1 op.Key')], acc.2.2)
-  else if op.Kind' = W64 1 then (putL acc.1 r op.Key' op.Val', acc.2.1 ++ [putRes], true)
-  else if (lookupL acc.1 op.Key').2 then (delKeyL acc.1 op.Key', acc.2.1 ++ [delRes (W64 1)], true)
-  else (acc.1, acc.2.1 ++ [delRes (W64 0)], acc.2.2)
-
-/-- `runOps(kvs, r, ops)`. -/
-def runOpsL (es : List entry) (r : w64) (ops : List TOp) : List entry × List TRes × Bool :=
-  ops.foldl (runStep r) (es, [], false)
-
-/-! ## The input's and output's fields as lists -/
-
-/-- `cmpsOf(in)`. -/
-def cmpsOfL (x : Input) : List Cmp := if 0 < sint.Z x.NCmps' then [x.Cmp0'] else []
-
-/-- `thenOf(in)`. -/
-def thenOfL (x : Input) : List TOp :=
-  (if 0 < sint.Z x.NThen' then [x.Then0'] else []) ++
-  (if 1 < sint.Z x.NThen' then [x.Then1'] else []) ++
-  (if 2 < sint.Z x.NThen' then [x.Then2'] else [])
-
-/-- `elseOf(in)`. -/
-def elseOfL (x : Input) : List TOp := if 0 < sint.Z x.NElse' then [x.Else0'] else []
-
-/-- `resOf(o)`. -/
-def resOfL (o : Output) : List TRes :=
-  (if 0 < sint.Z o.NRes' then [o.Res0'] else []) ++
-  (if 1 < sint.Z o.NRes' then [o.Res1'] else []) ++
-  (if 2 < sint.Z o.NRes' then [o.Res2'] else [])
-
-/-- `kvsOf(o)`. -/
-def kvsOfL (o : Output) : List KV :=
-  (if 0 < sint.Z o.NKVs' then [o.KV0'] else []) ++
-  (if 1 < sint.Z o.NKVs' then [o.KV1'] else []) ++
-  (if 2 < sint.Z o.NKVs' then [o.KV2'] else [])
-
-/-- `withRes(o, rs)`. -/
-def withResL (o : Output) (rs : List TRes) : Output :=
-  { o with NRes' := W64 (rs.length : Int), Res0' := rs.getD 0 o.Res0', Res1' := rs.getD 1 o.Res1',
-           Res2' := rs.getD 2 o.Res2' }
-
-/-- `withKVs(o, kvs)`. -/
-def withKVsL (o : Output) (kvs : List KV) : Output :=
-  { o with NKVs' := W64 (kvs.length : Int), KV0' := kvs.getD 0 o.KV0', KV1' := kvs.getD 1 o.KV1',
-           KV2' := kvs.getD 2 o.KV2' }
-
-/-- The zero `Output` (`Output{}`). -/
-def zOut : Output := ⟨false, W64 0, false, zVR, W64 0, false, W64 0, putRes0, putRes0, putRes0, W64 0,
-    kv0, kv0, kv0⟩
-where
-  putRes0 : TRes := ⟨W64 0, false, zVR, W64 0⟩
-  kv0 : KV := ⟨[], zVR⟩
-
-/-! ## One operation -/
-
-/-- A store's contents: its entries and revision. -/
+/-- A store (`store`): its entries, sorted by key, and its revision. -/
 structure GSt where
   kvs : List entry
   rev : w64
 
-instance GSt_decEq : DecidableEq GSt := fun a b =>
-  decidable_of_iff (a.kvs = b.kvs ∧ a.rev = b.rev) (by cases a; cases b; simp)
+/-- The zero `VR` (`VR{}`). -/
+def zVR : VR := ⟨[], W64 0, W64 0, W64 0⟩
 
-/-- The verdict of a transaction's comparisons (`mstep`'s loop). -/
-def cmpsOk (es : List entry) (cs : List Cmp) : Bool := cs.all (holdsL es)
+/-- The zero `TRes` of kind `k` (`TRes{Kind: k}`). -/
+def zRes (k : w64) : TResM := ⟨k, W64 0, false, [], W64 0, false⟩
+
+/-- The zero `TOp` (`TOp{}`). -/
+def zTOp : TOp := ⟨W64 0, [], [], [], W64 0, ⟨W64 0, W64 0, W64 0, false⟩, W64 0⟩
+
+/-- The zero `Output` (`Output{}`). -/
+def zOut : OutM := ⟨false, W64 0, W64 0, W64 0, false, [], [], W64 0, false⟩
+
+/-- The empty `wset`. -/
+def zW : WSetM := ⟨[], [], []⟩
+
+/-- `FromKey`, as a range end: every key from the range's key on. -/
+def fromKeyS : GoString := [W8 0]
+
+/-! ## The store -/
+
+/-- `find(kvs, k)`: the place of `k` in the sorted `kvs`, the first entry not below it (the
+binary search's result on a sorted list). -/
+def findL (es : List entry) (k : GoString) : Nat :=
+  (es.takeWhile (fun e => decide (go.GoStringLt e.key' k))).length
+
+/-- `lookup(kvs, k)`: `k`'s value, if it is at its place. -/
+def lookupL (es : List entry) (k : GoString) : VR × Bool :=
+  match es[findL es k]? with
+  | some e => if e.key' = k then (e.r', true) else (zVR, false)
+  | none => (zVR, false)
+
+/-- `setKey(kvs, k, r)`: `kvs` with `k`'s value `r` at its place. -/
+def setKeyL (es : List entry) (k : GoString) (r : VR) : List entry :=
+  let i := findL es k
+  let j := if (es[i]?.map entry.key') = some k then i + 1 else i
+  es.take i ++ ⟨k, r⟩ :: es.drop j
+
+/-- `inRange(k, key, end)`: `k` itself if `end` is empty, from `key` on if `end` is `FromKey`,
+else `[key, end)`. -/
+def inRangeL (k key e : GoString) : Bool :=
+  if e = [] then decide (k = key)
+  else if e = fromKeyS then !decide (go.GoStringLt k key)
+  else !decide (go.GoStringLt k key) && decide (go.GoStringLt k e)
+
+/-- `delRange(kvs, key, end)`: `kvs` without the range's keys, and how many it removed. -/
+def delRangeL (es : List entry) (key e : GoString) : List entry × w64 :=
+  (es.filter (fun x => !inRangeL x.key' key e),
+    W64 (es.filter (fun x => inRangeL x.key' key e)).length)
+
+/-- `put(kvs, r, k, v)`: the key's version one more, its create revision kept (`r` if new). -/
+def putL (es : List entry) (r : w64) (k v : GoString) : List entry :=
+  let p := lookupL es k
+  setKeyL es k ⟨v, r, if p.2 then p.1.Ver' + W64 1 else W64 1, if p.2 then p.1.Create' else r⟩
+
+/-- `putIgn(kvs, r, k, v, ign)`: with `IgnValue` the key keeps its value. -/
+def putIgnL (es : List entry) (r : w64) (k v : GoString) (ign : w64) : List entry :=
+  if ign &&& W64 1 ≠ W64 0 then putL es r k (lookupL es k).1.Val' else putL es r k v
+
+/-- `holds(kvs, c)`: a comparison's verdict (a value comparison of a missing key fails). -/
+def holdsL (es : List entry) (c : Cmp) : Bool :=
+  let p := lookupL es c.Key'
+  if c.Kind' = W64 0 ∧ p.2 = false then false
+  else
+    let d : Ordering :=
+      if c.Kind' = W64 0 then cmpS p.1.Val' c.Val'
+      else if c.Kind' = W64 1 then cmpW p.1.Ver' c.Num'
+      else if c.Kind' = W64 3 then cmpW p.1.Create' c.Num'
+      else cmpW p.1.Mod' c.Num'
+    if c.Result' = W64 1 then decide (d ≠ .eq)
+    else if c.Result' = W64 2 then decide (d = .gt)
+    else if c.Result' = W64 3 then decide (d = .lt)
+    else decide (d = .eq)
+
+/-- `holdsAll(kvs, cmps)`. -/
+def holdsAllL (es : List entry) (cs : List Cmp) : Bool := cs.all (holdsL es)
+
+/-! ## Ranges -/
+
+/-- `effOrder(o)`. -/
+def effOrderL (o : ROpt) : w64 :=
+  if o.Target' = W64 0 then (if o.Order' = W64 2 then W64 2 else W64 0)
+  else if o.Order' = W64 0 then W64 1 else o.Order'
+
+/-- `tgtCmp(a, b, target)`. -/
+def tgtCmpL (a b : KV) (target : w64) : Ordering :=
+  if target = W64 1 then cmpW a.R'.Ver' b.R'.Ver'
+  else if target = W64 2 then cmpW a.R'.Create' b.R'.Create'
+  else if target = W64 3 then cmpW a.R'.Mod' b.R'.Mod'
+  else if target = W64 4 then cmpS a.R'.Val' b.R'.Val'
+  else cmpS a.Key' b.Key'
+
+/-- `sortKVs`'s merge of `a` and `b`: `b`'s head first when it is below `a`'s by the target in
+the order `ord` (descending: reversed). -/
+def mergeL (target ord : w64) : List KV → List KV → List KV
+  | [], ys => ys
+  | xs, [] => xs
+  | a :: xs, b :: ys =>
+    let c := tgtCmpL b a target
+    let c := if ord = W64 2 then c.swap else c
+    if c = .lt then b :: mergeL target ord (a :: xs) ys else a :: mergeL target ord xs (b :: ys)
+termination_by xs ys => xs.length + ys.length
+
+/-- `sortKVs(kvs, target, ord)`: a merge sort, split at the middle. -/
+def sortKVsL (kvs : List KV) (target ord : w64) : List KV :=
+  if h : kvs.length ≤ 1 then kvs
+  else
+    mergeL target ord (sortKVsL (kvs.take (kvs.length / 2)) target ord)
+      (sortKVsL (kvs.drop (kvs.length / 2)) target ord)
+termination_by kvs.length
+decreasing_by all_goals (simp only [List.length_take, List.length_drop]; omega)
+
+/-- `rangeAll(kvs, key, end, o)`: the range's key-values sorted as etcd sorts them, without values
+if keys-only, before the limit; and their count. -/
+def rangeAllL (es : List entry) (key e : GoString) (o : ROpt) : List KV × w64 :=
+  let out : List KV := (es.filter (fun x => inRangeL x.key' key e)).map fun x => ⟨x.key', x.r'⟩
+  let ord := effOrderL o
+  let out := if ord ≠ W64 0 then sortKVsL out o.Target' ord else out
+  let out := if o.KeysOnly' then out.map (fun kv => ⟨kv.Key', { kv.R' with Val' := [] }⟩) else out
+  (out, W64 out.length)
+
+/-- `more(o, count)`: a limit below the count. -/
+def moreL (o : ROpt) (count : w64) : Bool :=
+  decide (0 < sint.Z o.Limit') && decide (sint.Z o.Limit' < sint.Z count)
+
+/-! ## Transactions -/
+
+/-- `topTx(in)`. -/
+def topTxL (x : InM) : TxM := ⟨x.cmps, x.thn, x.els, -1⟩
+
+/-- `nodeTx(in, from, sub)`: `subs[sub]` if `sub` is after `from`, else the empty transaction
+(after every node). -/
+def nodeTxL (x : InM) (fr sub : Int) : TxM :=
+  if fr < sub ∧ sub < x.subs.length then
+    let n := x.subs.getD sub.toNat ⟨[], [], []⟩
+    ⟨n.cmps, n.thn, n.els, sub⟩
+  else ⟨[], [], [], x.subs.length⟩
+
+/-- The recursions' measure at place `i`, of a non-empty transaction or branch (`ne`). -/
+def msr (x : InM) (i : Int) (ne : Bool) : Nat := (x.subs.length - i).toNat + (if ne then 1 else 0)
+
+/-- A transaction's measure. -/
+def txMeasure (x : InM) (t : TxM) : Nat := msr x t.idx (decide (t.thn ≠ [] ∨ t.els ≠ []))
+
+theorem msr_nodeTx (x : InM) (fr s : Int) (b : Bool)
+    (hb : b = true → (nodeTxL x fr s).thn ≠ [] ∨ (nodeTxL x fr s).els ≠ []) :
+    msr x (nodeTxL x fr s).idx b < msr x fr true := by
+  by_cases h : fr < s ∧ s < x.subs.length
+  · simp only [nodeTxL, h, and_self, ↓reduceIte, msr]; split <;> omega
+  · simp only [nodeTxL, h, ↓reduceIte, ne_eq, not_true_eq_false, or_self, imp_false,
+      Bool.not_eq_true] at hb ⊢
+    subst hb
+    simp [msr]
+
+theorem txMeasure_lt (x : InM) (t : TxM) (s : Int) (hne : t.thn ≠ [] ∨ t.els ≠ []) :
+    txMeasure x (nodeTxL x t.idx s) < txMeasure x t := by
+  have h := msr_nodeTx x t.idx s (decide ((nodeTxL x t.idx s).thn ≠ [] ∨ (nodeTxL x t.idx s).els ≠ []))
+    (fun h => of_decide_eq_true h)
+  simpa [txMeasure, hne] using h
+
+theorem ne_of_mem_app {α : Type} {a : α} {l₁ l₂ : List α} (h : a ∈ l₁ ++ l₂) : l₁ ≠ [] ∨ l₂ ≠ [] := by
+  rcases List.mem_append.1 h with h | h
+  · exact Or.inl (List.ne_nil_of_mem h)
+  · exact Or.inr (List.ne_nil_of_mem h)
+
+theorem ne_of_mem_ite {α : Type} {a : α} {c : Prop} [Decidable c] {l₁ l₂ : List α}
+    (h : a ∈ (if c then l₁ else l₂)) : l₁ ≠ [] ∨ l₂ ≠ [] := by
+  split at h
+  · exact Or.inl (List.ne_nil_of_mem h)
+  · exact Or.inr (List.ne_nil_of_mem h)
+
+/-- `tooManyOps(in, t, budget)`: etcd's `checkTxnRequest` against `--max-txn-ops`: the most of a
+transaction's comparisons and branches' operations above the budget, at any depth (a nested one
+gets the budget less its parent's count). -/
+def tooManyOpsL (x : InM) (t : TxM) (budget : w64) : Bool :=
+  let opc : Nat := max (max t.cmps.length t.thn.length) t.els.length
+  if sint.Z budget < opc then true
+  else (t.thn ++ t.els).attach.any fun ⟨op, _⟩ =>
+    decide (op.Kind' = W64 3) && tooManyOpsL x (nodeTxL x t.idx (sint.Z op.Sub')) (budget - W64 opc)
+termination_by txMeasure x t
+decreasing_by exact txMeasure_lt x t _ (ne_of_mem_app ‹_›)
+
+/-- `hasKey`'s membership, as `unionL` adds `b`'s puts not yet in `a`'s. -/
+def addNew (acc : List GoString) (p : GoString) : List GoString := if p ∈ acc then acc else acc ++ [p]
+
+/-- `union(a, b)`. -/
+def unionL (a b : WSetM) : WSetM :=
+  ⟨b.puts.foldl addNew a.puts, a.delKeys ++ b.delKeys, a.delEnds ++ b.delEnds⟩
+
+/-- `w.covers(k)`: put, or in a deleted range (`delKeys[i]`, `delEnds[i]`). -/
+def coversL (w : WSetM) (k : GoString) : Bool :=
+  Bool.or (decide (k ∈ w.puts)) ((w.delKeys.zip w.delEnds).any fun p => inRangeL k p.1 p.2)
+
+/-- A branch's measure. -/
+def brMeasure (x : InM) (fr : Int) (ops : List TOp) : Nat := msr x fr (decide (ops ≠ []))
+
+theorem brMeasure_lt (x : InM) (fr s : Int) (ops : List TOp) (hne : ops ≠ [])
+    (l : List TOp) (hl : l = (nodeTxL x fr s).thn ∨ l = (nodeTxL x fr s).els) :
+    brMeasure x (nodeTxL x fr s).idx l < brMeasure x fr ops := by
+  have h := msr_nodeTx x fr s (decide (l ≠ [])) (by
+    intro h; have h := of_decide_eq_true h
+    rcases hl with rfl | rfl
+    · exact Or.inl h
+    · exact Or.inr h)
+  simpa [brMeasure, hne] using h
+
+/-- Whether two of a branch's items write a common key: a put of one covered by another
+(`branchOk`'s loops). -/
+def pairsBad (items : List WSetM) : Bool :=
+  (List.range items.length).any fun i => (List.range items.length).any fun j =>
+    decide (i ≠ j) && (items.getD i zW).puts.any (coversL (items.getD j zW))
+
+/-- `branchOk(in, from, ops)`: etcd's rule against writing a key twice in a branch (a nested
+transaction's two branches as one item); its writes. -/
+def branchOkL (x : InM) (fr : Int) (ops : List TOp) : WSetM × Bool :=
+  let items : Option (List WSetM) := ops.attach.foldl (fun acc ⟨op, _⟩ =>
+    acc.bind fun items =>
+      if op.Kind' = W64 1 then some (items ++ [⟨[op.Key'], [], []⟩])
+      else if op.Kind' = W64 2 then some (items ++ [⟨[], [op.Key'], [op.End']⟩])
+      else if op.Kind' = W64 3 then
+        let t := nodeTxL x fr (sint.Z op.Sub')
+        let rt := branchOkL x t.idx t.thn
+        let re := branchOkL x t.idx t.els
+        if rt.2 && re.2 then some (items ++ [unionL rt.1 re.1]) else none
+      else some items) (some [])
+  match items with
+  | none => (zW, false)
+  | some items => if pairsBad items then (zW, false) else (items.foldl unionL zW, true)
+termination_by brMeasure x fr ops
+decreasing_by
+  all_goals first
+    | exact brMeasure_lt x fr _ ops (List.ne_nil_of_mem ‹_›) _ (Or.inl rfl)
+    | exact brMeasure_lt x fr _ ops (List.ne_nil_of_mem ‹_›) _ (Or.inr rfl)
+
+/-- `ignOk(in, pre, t)`: every flagged put the transaction runs (in the branches its comparisons
+choose on `pre`) is of a key in `pre`. -/
+def ignOkL (x : InM) (pre : List entry) (t : TxM) : Bool :=
+  (if holdsAllL pre t.cmps then t.thn else t.els).attach.all fun ⟨op, _⟩ =>
+    Bool.and (Bool.or (!(decide (op.Kind' = W64 1) && decide (op.Ign' ≠ W64 0))) (lookupL pre op.Key').2)
+      (Bool.or (!decide (op.Kind' = W64 3)) (ignOkL x pre (nodeTxL x t.idx (sint.Z op.Sub'))))
+termination_by txMeasure x t
+decreasing_by exact txMeasure_lt x t _ (ne_of_mem_ite ‹_›)
+
+/-- `runTx`'s loop state: the store, the results, their operations, whether it changed. -/
+abbrev RunAcc := List entry × List TResM × List TOp × Bool
+
+/-- `runTx(in, pre, kvs, r, t)`: its comparisons on `pre`, the chosen branch's operations in order
+on the store as it goes, every write at revision `r`; the store, the results and their operations
+(a nested transaction's followed by its operations'), whether the store changed, the verdict. -/
+def runTxL (x : InM) (pre kvs : List entry) (r : w64) (t : TxM) :
+    List entry × List TResM × List TOp × Bool × Bool :=
+  let ok := holdsAllL pre t.cmps
+  let acc : RunAcc := (if ok then t.thn else t.els).attach.foldl (fun (acc : RunAcc) ⟨op, _⟩ =>
+    let (kvs, res, rops, ch) := acc
+    if op.Kind' = W64 1 then
+      (putIgnL kvs r op.Key' op.Val' op.Ign', res ++ [zRes (W64 1)], rops ++ [op], true)
+    else if op.Kind' = W64 2 then
+      let d := delRangeL kvs op.Key' op.End'
+      (d.1, res ++ [{ zRes (W64 2) with n := d.2 }], rops ++ [op], Bool.or ch (decide (0 < sint.Z d.2)))
+    else if op.Kind' = W64 0 then
+      let a := rangeAllL kvs op.Key' op.End' op.Opt'
+      (kvs, res ++ [{ zRes (W64 0) with kvs := a.1, count := a.2, more := moreL op.Opt' a.2 }],
+        rops ++ [op], ch)
+    else if op.Kind' = W64 3 then
+      let q := runTxL x pre kvs r (nodeTxL x t.idx (sint.Z op.Sub'))
+      (q.1, res ++ { zRes (W64 3) with ok := q.2.2.2.2 } :: q.2.1, rops ++ op :: q.2.2.1,
+        Bool.or ch q.2.2.2.1)
+    else acc) (kvs, [], [], false)
+  (acc.1, acc.2.1, acc.2.2.1, acc.2.2.2, ok)
+termination_by txMeasure x t
+decreasing_by exact txMeasure_lt x t _ (ne_of_mem_ite ‹_›)
+
+/-- `mrun(in, st)`: an operation's effect on the store, its output (a range's key-values before
+the limit) and, for a transaction, the operations of its results; a transaction's refusals in
+etcd's order (too many operations, a key written twice, a flagged put of a missing key). Any
+kind but `KRange`, `KPut`, `KDel` is run as a transaction. -/
+def mrunL (x : InM) (st : GSt) : GSt × OutM × List TOp :=
+  if x.kind = W64 0 then
+    let a := rangeAllL st.kvs x.key x.end_ x.opt
+    (st, { zOut with rev := st.rev, kvs := a.1, count := a.2, more := moreL x.opt a.2 }, [])
+  else if x.kind = W64 1 then
+    if x.ign ≠ W64 0 ∧ (lookupL st.kvs x.key).2 = false then (st, { zOut with fail := W64 1 }, [])
+    else
+      let r := st.rev + W64 1
+      (⟨putIgnL st.kvs r x.key x.val x.ign, r⟩, { zOut with rev := r }, [])
+  else if x.kind = W64 2 then
+    let d := delRangeL st.kvs x.key x.end_
+    if 0 < sint.Z d.2 then (⟨d.1, st.rev + W64 1⟩, { zOut with rev := st.rev + W64 1, n := d.2 }, [])
+    else (st, { zOut with rev := st.rev, n := W64 0 }, [])
+  else
+    let t := topTxL x
+    if tooManyOpsL x t (W64 128) then (st, { zOut with fail := W64 3 }, [])
+    else if Bool.or (!(branchOkL x t.idx t.thn).2) (!(branchOkL x t.idx t.els).2) then
+      (st, { zOut with fail := W64 2 }, [])
+    else if !ignOkL x st.kvs t then (st, { zOut with fail := W64 1 }, [])
+    else
+      let q := runTxL x st.kvs st.kvs (st.rev + W64 1) t
+      let rev := if q.2.2.2.1 then st.rev + W64 1 else st.rev
+      (⟨q.1, rev⟩, { zOut with rev := rev, ok := q.2.2.2.2, res := q.2.1 }, q.2.2.1)
 
 /-- `mstep(in, st)`. -/
-def mstepL (x : Input) (st : GSt) : GSt × Output :=
-  if x.Kind' = W64 0 then
-    (st, { zOut with Rev' := st.rev, Found' := (lookupL st.kvs x.Key').2,
-                     R' := (lookupL st.kvs x.Key').1 })
-  else if x.Kind' = W64 1 then
-    (st, withKVsL { zOut with Rev' := st.rev } (st.kvs.map fun e => ⟨e.key', e.r'⟩))
-  else if x.Kind' = W64 2 then
-    (⟨putL st.kvs (st.rev + W64 1) x.Key' x.Val', st.rev + W64 1⟩,
-      { zOut with Rev' := st.rev + W64 1 })
-  else if x.Kind' = W64 3 then
-    if (lookupL st.kvs x.Key').2 then
-      (⟨delKeyL st.kvs x.Key', st.rev + W64 1⟩, { zOut with Rev' := st.rev + W64 1, N' := W64 1 })
-    else (st, { zOut with Rev' := st.rev, N' := W64 0 })
+def mstepL (x : InM) (st : GSt) : GSt × OutM := ((mrunL x st).1, (mrunL x st).2.1)
+
+/-- `txWrites(in, t)`: a put or a delete, at any depth. -/
+def txWritesL (x : InM) (t : TxM) : Bool :=
+  (t.thn ++ t.els).attach.any fun ⟨op, _⟩ =>
+    Bool.or (Bool.or (decide (op.Kind' = W64 1)) (decide (op.Kind' = W64 2)))
+      (decide (op.Kind' = W64 3) && txWritesL x (nodeTxL x t.idx (sint.Z op.Sub')))
+termination_by txMeasure x t
+decreasing_by exact txMeasure_lt x t _ (ne_of_mem_app ‹_›)
+
+/-- `isWrite(in)`: a put, a delete, or a transaction with a write (only kind `KTxn`). -/
+def isWriteL (x : InM) : Bool :=
+  Bool.or (Bool.or (decide (x.kind = W64 1)) (decide (x.kind = W64 2)))
+    (decide (x.kind = W64 3) && txWritesL x (topTxL x))
+
+/-! ## The generator's one exclusion (`liveBugShape`) -/
+
+/-- `sortNoneLimit(o)`: a target other than the key, no order, a limit. -/
+def sortNoneLimitL (o : ROpt) : Bool :=
+  decide (o.Order' = W64 0) && decide (o.Target' ≠ W64 0) && decide (0 < sint.Z o.Limit')
+
+/-- `txHasRange(in, t, f)`: a range of the transaction, at any depth, with options `f` holds of. -/
+def txHasRangeL (x : InM) (t : TxM) (f : ROpt → Bool) : Bool :=
+  (t.thn ++ t.els).attach.any fun ⟨op, _⟩ =>
+    Bool.or (decide (op.Kind' = W64 0) && f op.Opt')
+      (decide (op.Kind' = W64 3) && txHasRangeL x (nodeTxL x t.idx (sint.Z op.Sub')) f)
+termination_by txMeasure x t
+decreasing_by exact txMeasure_lt x t _ (ne_of_mem_app ‹_›)
+
+/-- `ks`'s keys appended in order, refused (`none`) at the first that `bad` rejects. -/
+def addKeys (bad : List GoString → GoString → Bool) (ks : List GoString) (puts : List GoString) :
+    Option (List GoString) :=
+  ks.foldl (fun acc k => acc.bind fun ps => if bad ps k then none else some (ps ++ [k])) (some puts)
+
+/-- `etcdIntervals(in, from, ops)`: etcd's `checkIntervals` at the pin on a branch (this level's
+deletes first; each nested transaction's puts against the puts and deletes so far, its else-puts
+may repeat its then-puts, then its deletes added; then this level's puts): the puts, the deletes
+(so far, on a refusal), and whether it accepts. -/
+def etcdIntervalsL (x : InM) (fr : Int) (ops : List TOp) : List GoString × WSetM × Bool :=
+  let dl := ops.filter (fun op => decide (op.Kind' = W64 2))
+  let dels0 : WSetM := ⟨[], dl.map TOp.Key', dl.map TOp.End'⟩
+  let st : Sum WSetM (List GoString × WSetM) := ops.attach.foldl (fun acc ⟨op, _⟩ =>
+    match acc with
+    | .inl d => .inl d
+    | .inr (puts, dels) =>
+      if op.Kind' ≠ W64 3 then .inr (puts, dels)
+      else
+        let t := nodeTxL x fr (sint.Z op.Sub')
+        let a := etcdIntervalsL x t.idx t.thn
+        if !a.2.2 then .inl dels
+        else
+          let b := etcdIntervalsL x t.idx t.els
+          if !b.2.2 then .inl dels
+          else match addKeys (fun ps k => Bool.or (decide (k ∈ ps)) (coversL dels k)) a.1 puts with
+            | none => .inl dels
+            | some ps =>
+              match addKeys (fun ps k => Bool.or (decide (k ∈ ps ∧ k ∉ a.1)) (coversL dels k)) b.1 ps with
+              | none => .inl dels
+              | some ps => .inr (ps, unionL (unionL dels ⟨[], a.2.1.delKeys, a.2.1.delEnds⟩)
+                  ⟨[], b.2.1.delKeys, b.2.1.delEnds⟩)) (.inr ([], dels0))
+  match st with
+  | .inl d => ([], d, false)
+  | .inr (puts, dels) =>
+    match addKeys (fun ps k => Bool.or (decide (k ∈ ps)) (coversL dels k))
+        ((ops.filter fun op => decide (op.Kind' = W64 1)).map TOp.Key') puts with
+    | none => ([], dels, false)
+    | some ps => (ps, dels, true)
+termination_by brMeasure x fr ops
+decreasing_by
+  all_goals first
+    | exact brMeasure_lt x fr _ ops (List.ne_nil_of_mem ‹_›) _ (Or.inl rfl)
+    | exact brMeasure_lt x fr _ ops (List.ne_nil_of_mem ‹_›) _ (Or.inr rfl)
+
+/-- `liveBugShape(in)`: an input that triggers a KV bug live at the etcd fork's pin, unless etcd
+refuses it first for too many operations. -/
+def liveBugShapeL (x : InM) : Bool :=
+  if x.kind = W64 0 then sortNoneLimitL x.opt
+  else if x.kind ≠ W64 3 then false
   else
-    let ok := cmpsOk st.kvs (cmpsOfL x)
-    let q := runOpsL st.kvs (st.rev + W64 1) (if ok then thenOfL x else elseOfL x)
-    let rev := if q.2.2 then st.rev + W64 1 else st.rev
-    (⟨q.1, rev⟩, withResL { zOut with Rev' := rev, Ok' := ok } q.2.1)
+    let t := topTxL x
+    if tooManyOpsL x t (W64 128) then false
+    else if t.thn.length + t.els.length = 0 then true
+    else if txHasRangeL x t sortNoneLimitL then true
+    else [t.thn, t.els].any fun ops => (etcdIntervalsL x t.idx ops).2.2 && !(branchOkL x t.idx ops).2
 
-/-- `isWrite(in)`. -/
-def isWriteL (x : Input) : Bool :=
-  if x.Kind' = W64 2 ∨ x.Kind' = W64 3 then true
-  else if x.Kind' ≠ W64 4 then false
-  else (thenOfL x).any (fun op => decide (op.Kind' ≠ W64 0)) ||
-    (elseOfL x).any (fun op => decide (op.Kind' ≠ W64 0))
+/-! ## Answers -/
 
-/-- `resEqual(x, y)`. -/
-def resEqualL (x y : TRes) : Bool :=
-  if x.Kind' ≠ y.Kind' then false
-  else if x.Kind' = W64 0 then decide (x.Found' = y.Found') && (!x.Found' || decide (x.R' = y.R'))
-  else if x.Kind' = W64 2 then decide (x.N' = y.N')
+/-- `rangeMatch(o, got, gc, gm, all, mc, mm)`: the same count and more, the first `Limit` of the
+model's key-values in number, each with the model's sort-target value at its place; by key, the
+model's key-value itself, else one of the range's, with distinct keys. -/
+def rangeMatchL (o : ROpt) (got : List KV) (gc : w64) (gm : Bool) (all : List KV) (mc : w64)
+    (mm : Bool) : Bool :=
+  let n : Nat := if 0 < sint.Z o.Limit' ∧ sint.Z o.Limit' < all.length then (sint.Z o.Limit').toNat
+    else all.length
+  decide (gc = mc ∧ gm = mm ∧ got.length = n ∧
+    ∀ i < got.length, tgtCmpL (got.getD i ⟨[], zVR⟩) (all.getD i ⟨[], zVR⟩) o.Target' = .eq ∧
+      (if o.Target' = W64 0 then got.getD i ⟨[], zVR⟩ = all.getD i ⟨[], zVR⟩
+       else got.getD i ⟨[], zVR⟩ ∈ all ∧
+         ∀ j < i, (got.getD j ⟨[], zVR⟩).Key' ≠ (got.getD i ⟨[], zVR⟩).Key'))
+
+/-- `resEqual(op, x, y)`: only the fields its kind answers. -/
+def resEqualL (op : TOp) (a b : TResM) : Bool :=
+  if a.kind ≠ b.kind then false
+  else if a.kind = W64 2 then decide (a.n = b.n)
+  else if a.kind = W64 0 then rangeMatchL op.Opt' a.kvs a.count a.more b.kvs b.count b.more
+  else if a.kind = W64 3 then decide (a.ok = b.ok)
   else true
 
-/-- `outEqual(kind, a, b)`. -/
-def outEqualL (kind : w64) (a b : Output) : Bool :=
-  if a.Err' || b.Err' || decide (a.Rev' ≠ b.Rev') then false
-  else if kind = W64 0 then decide (a.Found' = b.Found') && (!a.Found' || decide (a.R' = b.R'))
-  else if kind = W64 1 then
-    if a.NKVs' ≠ b.NKVs' ∨ 3 < sint.Z a.NKVs' then false
-    else ((kvsOfL a).zip (kvsOfL b)).all fun p => decide (p.1.Key' = p.2.Key' ∧ p.1.R' = p.2.R')
-  else if kind = W64 2 then true
-  else if kind = W64 3 then decide (a.N' = b.N')
-  else if a.Ok' ≠ b.Ok' ∨ a.NRes' ≠ b.NRes' ∨ 3 < sint.Z a.NRes' then false
-  else ((resOfL a).zip (resOfL b)).all fun p => resEqualL p.1 p.2
+/-- `outEqual(in, ops, a, b)`: an output against the model's, only the fields the input's kind
+answers; `ops` the operations of the model's transaction results. -/
+def outEqualL (x : InM) (ops : List TOp) (a b : OutM) : Bool :=
+  if a.err ∨ b.err ∨ a.fail ≠ b.fail then false
+  else if a.fail ≠ W64 0 then true
+  else if a.rev ≠ b.rev then false
+  else if x.kind = W64 0 then rangeMatchL x.opt a.kvs a.count a.more b.kvs b.count b.more
+  else if x.kind = W64 1 then true
+  else if x.kind = W64 2 then decide (a.n = b.n)
+  else decide (a.ok = b.ok ∧ a.res.length = b.res.length ∧ ops.length = b.res.length ∧
+    ∀ i < a.res.length, resEqualL (ops.getD i zTOp) (a.res.getD i (zRes (W64 0)))
+      (b.res.getD i (zRes (W64 0))) = true)
+
+/-! ## The records' orders (`cmpNode`, `cmpInput`, `cmpStore`) -/
+
+/-- `cmpNode`'s order. -/
+def cmpNodeO : NodeM → NodeM → Ordering :=
+  compareLex (cmpOn NodeM.cmps (cmpLenLex cmpCmpO)) (compareLex (cmpOn NodeM.thn (cmpLenLex cmpTOpO))
+    (cmpOn NodeM.els (cmpLenLex cmpTOpO)))
+
+instance : TransCmp cmpNodeO := by unfold cmpNodeO; infer_instance
+
+instance : LawfulEqCmp cmpNodeO where
+  compare_self {a} := ReflCmp.compare_self (cmp := cmpNodeO)
+  eq_of_compare {a b} h := by
+    simp only [cmpNodeO, compareLex_eq_eq] at h
+    obtain ⟨h1, h2, h3⟩ := h
+    cases a; cases b
+    simp only [NodeM.mk.injEq]
+    exact ⟨cmpOn_eq h1, cmpOn_eq h2, cmpOn_eq h3⟩
+
+/-- `cmpInput`'s order: field by field, slices by length then element by element. -/
+def cmpInO : InM → InM → Ordering :=
+  compareLex (cmpOn InM.kind cmpW) (compareLex (cmpOn InM.key cmpS)
+    (compareLex (cmpOn InM.val cmpS) (compareLex (cmpOn InM.end_ cmpS)
+    (compareLex (cmpOn InM.ign cmpW) (compareLex (cmpOn InM.opt cmpROptO)
+    (compareLex (cmpOn InM.cmps (cmpLenLex cmpCmpO)) (compareLex (cmpOn InM.thn (cmpLenLex cmpTOpO))
+    (compareLex (cmpOn InM.els (cmpLenLex cmpTOpO)) (cmpOn InM.subs (cmpLenLex cmpNodeO))))))))))
+
+instance : TransCmp cmpInO := by unfold cmpInO; infer_instance
+
+instance : LawfulEqCmp cmpInO where
+  compare_self {a} := ReflCmp.compare_self (cmp := cmpInO)
+  eq_of_compare {a b} h := by
+    simp only [cmpInO, compareLex_eq_eq] at h
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
+    cases a; cases b
+    simp only [InM.mk.injEq]
+    exact ⟨cmpOn_eq h1, cmpOn_eq h2, cmpOn_eq h3, cmpOn_eq h4, cmpOn_eq h5, cmpOn_eq h6,
+      cmpOn_eq h7, cmpOn_eq h8, cmpOn_eq h9, cmpOn_eq h10⟩
+
+/-- `cmpStore`'s order: the revision, then the entries. -/
+def cmpStO : GSt → GSt → Ordering :=
+  compareLex (cmpOn GSt.rev cmpW) (cmpOn GSt.kvs (cmpLenLex cmpEntO))
+
+instance : TransCmp cmpStO := by unfold cmpStO; infer_instance
+
+instance : LawfulEqCmp cmpStO where
+  compare_self {a} := ReflCmp.compare_self (cmp := cmpStO)
+  eq_of_compare {a b} h := by
+    simp only [cmpStO, compareLex_eq_eq] at h
+    obtain ⟨h1, h2⟩ := h
+    cases a; cases b
+    simp only [GSt.mk.injEq]
+    exact ⟨cmpOn_eq h2, cmpOn_eq h1⟩
 
 end go
 
