@@ -1,0 +1,45 @@
+=== RUN   TestI2Child
+runtime: goroutine stack exceeds 1000000000-byte limit
+runtime: sp=0x2787570e0348 stack=[0x2787570e0000, 0x2787770e0000]
+fatal error: stack overflow
+
+runtime stack:
+runtime.throw({0xa63b8c?, 0x424401?})
+	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/runtime/panic.go:1243 +0x48 fp=0x7f7029e08ca0 sp=0x7f7029e08c70 pc=0x493408
+runtime.newstack()
+	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/runtime/stack.go:1207 +0x5dd fp=0x7f7029e08dd0 sp=0x7f7029e08ca0 pc=0x47255d
+runtime.morestack()
+	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/runtime/asm_amd64.s:650 +0x7b fp=0x7f7029e08dd8 sp=0x7f7029e08dd0 pc=0x49901b
+
+goroutine 51 gp=0x27871914d680 m=16 mp=0x2787193d5008 [running]:
+go.etcd.io/etcd/api/v3/etcdserverpb.(*txnRequestStringer).String(0x2787570e0390)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:85 +0x7bb fp=0x2787570e0358 sp=0x2787570e0350 pc=0x92b3db
+go.etcd.io/etcd/api/v3/etcdserverpb.(*requestOpStringer).String(0x0?)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:126 +0x5b fp=0x2787570e03b8 sp=0x2787570e0358 pc=0x92b45b
+go.etcd.io/etcd/api/v3/etcdserverpb.(*txnRequestStringer).String(0x2787570e05a0)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:98 +0x3ed fp=0x2787570e0568 sp=0x2787570e03b8 pc=0x92b00d
+go.etcd.io/etcd/api/v3/etcdserverpb.(*requestOpStringer).String(0x0?)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:126 +0x5b fp=0x2787570e05c8 sp=0x2787570e0568 pc=0x92b45b
+go.etcd.io/etcd/api/v3/etcdserverpb.(*txnRequestStringer).String(0x2787570e07b0)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:98 +0x3ed fp=0x2787570e0778 sp=0x2787570e05c8 pc=0x92b00d
+go.etcd.io/etcd/api/v3/etcdserverpb.(*requestOpStringer).String(0x0?)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:126 +0x5b fp=0x2787570e07d8 sp=0x2787570e0778 pc=0x92b45b
+go.etcd.io/etcd/api/v3/etcdserverpb.(*txnRequestStringer).String(0x2787570e09c0)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:98 +0x3ed fp=0x2787570e0988 sp=0x2787570e07d8 pc=0x92b00d
+go.etcd.io/etcd/api/v3/etcdserverpb.(*requestOpStringer).String(0x0?)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:126 +0x5b fp=0x2787570e09e8 sp=0x2787570e0988 pc=0x92b45b
+go.etcd.io/etcd/api/v3/etcdserverpb.(*txnRequestStringer).String(0x2787570e0bd0)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:98 +0x3ed fp=0x2787570e0b98 sp=0x2787570e09e8 pc=0x92b00d
+go.etcd.io/etcd/api/v3/etcdserverpb.(*requestOpStringer).String(0x0?)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:126 +0x5b fp=0x2787570e0bf8 sp=0x2787570e0b98 pc=0x92b45b
+go.etcd.io/etcd/api/v3/etcdserverpb.(*txnRequestStringer).String(0x2787570e0de0)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:98 +0x3ed fp=0x2787570e0da8 sp=0x2787570e0bf8 pc=0x92b00d
+go.etcd.io/etcd/api/v3/etcdserverpb.(*requestOpStringer).String(0x0?)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:126 +0x5b fp=0x2787570e0e08 sp=0x2787570e0da8 pc=0x92b45b
+go.etcd.io/etcd/api/v3/etcdserverpb.(*txnRequestStringer).String(0x2787570e0ff0)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:98 +0x3ed fp=0x2787570e0fb8 sp=0x2787570e0e08 pc=0x92b00d
+go.etcd.io/etcd/api/v3/etcdserverpb.(*requestOpStringer).String(0x0?)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:126 +0x5b fp=0x2787570e1018 sp=0x2787570e0fb8 pc=0x92b45b
+go.etcd.io/etcd/api/v3/etcdserverpb.(*txnRequestStringer).String(0x2787570e1200)
+	/shared/etcd-grove/.lake/go-src/etcd/api/etcdserverpb/raft_internal_stringer.go:98 +0x3ed fp=0x2787570e11c8 sp=0x2787570e1018 pc=0x92b00d
+go.

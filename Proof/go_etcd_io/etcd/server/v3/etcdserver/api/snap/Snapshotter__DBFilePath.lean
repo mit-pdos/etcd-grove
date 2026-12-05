@@ -28,7 +28,17 @@ file exists (`fileutil.Exist`), else `ErrNoDBSnapshot` (an `errors.New` error, a
 the snapshotter's logger), or the directory read's `*os.PathError`; it writes nothing. What would
 discharge it: translating `snap/db.go` with its body over specs of `fileutil.ReadDir`,
 `fileutil.Exist` and `filepath.Join` (a file-system model). (S5, 2026-11-18) Over the concrete `backend.fileAt` (the claim on the name with the file), which
-it gives back unchanged: it reads the directory, creating nothing. -/
+it gives back unchanged: it reads the directory, creating nothing.
+
+((α), B4-R R4, 2026-12-05; approved by Frans via etcd-grove-03 #50 7439081520, coordinator-E 7439080696) Over the
+name's claim only (`backend.nameAtFQH`, at any fraction `q`), given back unchanged, in place of the whole
+`backend.fileAt`. **The ground:** `DBFilePath` (`snap/db.go`) reads the directory (`fileutil.ReadDir(s.dir)`:
+`os.Open` of the directory, `Readdirnames`, a sort) and stats the name (`fileutil.Exist(fn)`: `os.Stat`, which
+follows the path to the entry and reads its inode's attributes); it never opens, reads or writes the file, and
+writes nothing. So the file's content and metadata (`fileHoldsM*`, durable or settled, its sync bookkeeping) are
+untouched and stay with the caller, framed; the name's claim, at whatever fraction the caller has, is what lets it
+find the file there (`h.cur !! b = some (.file i)`: the success case). An error is the directory read's
+(`¬ dirReadOk ss`), as before. -/
 axiom snap.Snapshotter.DBFilePath.wp_proof : snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG)
 
 end proof

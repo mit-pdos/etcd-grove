@@ -73,6 +73,47 @@ back to (see the file header). -/
 
 variable [sem : go.Semantics]
 
+/-- **Version `ν` of `γ` finished its commit's second `fdatasync`** (persistent; `True` outside crash
+mode, B8 of `notes/bbolt-durability-core.md`): the synced mark's lower bound at `γ`'s registered crash
+names. What `Tx.Commit.spec`'s success post gives; `boltCrashRec_synced` drops the record's fallback
+with it. -/
+@[no_expose] def boltSynced (γ : BoltName) (ν : Nat) : IProp GF :=
+  syncedB (bnsOf γ.gs) ν
+
+@[instance] theorem boltSynced_persistent (γ : BoltName) (ν : Nat) :
+    Persistent (boltSynced (GF := GF) γ ν) := by
+  unfold boltSynced; infer_instance
+
+/-- **A synced version's record falls back to its own data** (B8): the client's share of the
+committed data pins the record's version (`boltStateV_agree`), and the synced mark of that version
+is the evidence's left disjunct (the registered names agree, `cnReg_agree`), so `Dl` can be
+dropped. -/
+theorem boltCrashRec_synced (γ : BoltName) (i0 : Ino) (Dl Dn : Data) (q : Qp) (ν : Nat) :
+    boltCrashRec (GF := GF) γ i0 Dl Dn ∗ boltStateV γ q Dn ν ∗ boltSynced γ ν ⊢
+      boltCrashRec γ i0 Dn Dn ∗ boltStateV γ q Dn ν := by
+  iintro ⟨Hrec, Hs, #Hsy⟩
+  unfold boltCrashRec
+  icases Hrec with ⟨%ν', %c, Hs', #Hrec⟩
+  ihave %hv := boltStateV_agree (GF := GF) γ (1 : Qp).half q Dn Dn ν' ν $$ [Hs' Hs]
+  · iframe
+  obtain ⟨-, rfl⟩ := hv
+  iframe Hs
+  iexists _, c
+  iframe Hs'
+  unfold cRecDef
+  icases Hrec with ⟨%hc, #Hinv, #Hreg, -⟩
+  iframe Hinv Hreg
+  isplitr
+  · ipureintro; exact hc
+  ileft
+  unfold boltSynced syncedB
+  icases Hsy with ⟨%o, #Hro, #Hso⟩
+  ihave %ho := cnReg_agree _ (some c.cg) o $$ [Hreg Hro]
+  · iframe #
+  subst ho
+  unfold syncedM
+  iexact Hso
+
 /-- The committed data's crash part, in crash mode, holds the history's element of its version. -/
 private theorem crashPart_histE (B : BNs) (g : CsG) (q : Qp) (D : Data) (ν : Nat) :
     cnReg (GF := GF) B (some g) ∗ crashPart B q D ν ⊢ crashPart B q D ν ∗ histE g ν D := by
@@ -244,8 +285,10 @@ theorem fileHoldsMDur_holds (i : Ino) (D : Data) :
 /-- **`fileHoldsMDur` with the file's crash bookkeeping settled** (W6; what the crash-mode `Open`,
 `Open.specC`, takes): as `fileHoldsMDur`, not empty (an empty file is initialized by `Open`, which
 writes it), and the `OsMeta` has no sync cut (`cut = none`: the byte resources' candidates are the
-state's, as after a crash or a sync with the bytes) and knows the crash sizes, each the size (`xs`). What `bbolt`'s crash invariant needs of a file it takes in: a file
-after a crash has it (`fileHoldsMDur_crashC`), and so has the file `DB.Close.specC` gives back. -/
+state's, as after a crash or a sync with the bytes) and knows the crash sizes, each the size (`xs`). What `bbolt`'s crash invariant needs of a file it takes in: a settled
+file after a crash has it (`backend.fileHoldsMDurC_crash`), and so has the file `DB.Close.specC` gives back; a
+settled file of known non-empty data (`fileHoldsMDurS_C`). ((iii′), 2026-12-05: the citation was of a
+`fileHoldsMDur_crashC` that never existed.) -/
 def fileHoldsMDurC (i : Ino) (D : Data) : IProp GF :=
   iprop(∃ (m : OsMeta) (bs : List w8), osMeta i (DFrac.own 1) m ∗
     osBytes i 0 (DFrac.own 1) (bs.map durB) ∗
@@ -259,6 +302,53 @@ theorem fileHoldsMDurC_dur (i : Ino) (D : Data) :
   unfold fileHoldsMDurC fileHoldsMDur
   iintro ⟨%m, %bs, Hm, Hb, %h, Hr⟩
   obtain ⟨h1, h2, h3, h4, -, -, -, h7, h8⟩ := h
+  iexists m, bs
+  iframe Hm Hb Hr
+  ipureintro; exact ⟨h1, h2, h3, h4, h7, h8⟩
+
+/-- **`fileHoldsMDur` with the file's crash bookkeeping settled, possibly empty** ((iii′), B4-R R4, 2026-12-05;
+etcd-grove-03 #50 7439081520, coordinator-E 7439045295): `fileHoldsMDurC` without `0 < length`. No sync cut
+(`cut = none`) and the crash sizes known, each the size (`xs`). What the file extension gives a file created
+(`cut = none`) and synced with its bytes (`xs := some [size]`), as `SaveDBFrom`'s file (the snapshot directory's
+saved files, `snapFileAt`), and what a crash leaves of a durable file (`backend.fileHoldsMDurS_crash`). An empty
+file of `∅` is one (`boltImage [] ∅`), so the crash-mode `Open`'s `fileHoldsMDurC` follows only with the data
+non-empty (`fileHoldsMDurS_C`). -/
+def fileHoldsMDurS (i : Ino) (D : Data) : IProp GF :=
+  iprop(∃ (m : OsMeta) (bs : List w8), osMeta i (DFrac.own 1) m ∗
+    osBytes i 0 (DFrac.own 1) (bs.map durB) ∗
+    ⌜m.maps = ∅ ∧ m.size = bs.length ∧ m.lo = bs.length ∧ m.hi = bs.length ∧
+      m.cut = none ∧ (∃ l, m.xs = some l ∧ ∀ x ∈ l, x = bs.length) ∧ bbolt.boltImage bs D ∧
+      bs.length ≤ bbolt.boltMaxMapSize⌝ ∗ bbolt.boltImageRcpt bs)
+
+instance fileHoldsMDurS_timeless (i : Ino) (D : Data) : Timeless (fileHoldsMDurS (GF := GF) i D) := by
+  unfold fileHoldsMDurS boltImageRcpt fileRcpt; infer_instance
+
+/-- The settled file is a settled possibly-empty one. -/
+theorem fileHoldsMDurC_S (i : Ino) (D : Data) :
+    fileHoldsMDurC (GF := GF) i D ⊢ fileHoldsMDurS i D := by
+  unfold fileHoldsMDurC fileHoldsMDurS
+  iintro ⟨%m, %bs, Hm, Hb, %h, Hr⟩
+  obtain ⟨h1, h2, h3, h4, -, h6, h7, h8, h9⟩ := h
+  iexists m, bs
+  iframe Hm Hb Hr
+  ipureintro; exact ⟨h1, h2, h3, h4, h6, h7, h8, h9⟩
+
+/-- A settled file of non-empty data is not empty (`boltImage_pos`), so it is `fileHoldsMDurC`. -/
+theorem fileHoldsMDurS_C (i : Ino) (D : Data) (hD : D ≠ ∅) :
+    fileHoldsMDurS (GF := GF) i D ⊢ fileHoldsMDurC i D := by
+  unfold fileHoldsMDurS fileHoldsMDurC
+  iintro ⟨%m, %bs, Hm, Hb, %h, Hr⟩
+  obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9⟩ := h
+  iexists m, bs
+  iframe Hm Hb Hr
+  ipureintro; exact ⟨h1, h2, h3, h4, boltImage_pos h8 hD, h6, h7, h8, h9⟩
+
+/-- The settled file is a durable one. -/
+theorem fileHoldsMDurS_dur (i : Ino) (D : Data) :
+    fileHoldsMDurS (GF := GF) i D ⊢ fileHoldsMDur i D := by
+  unfold fileHoldsMDurS fileHoldsMDur
+  iintro ⟨%m, %bs, Hm, Hb, %h, Hr⟩
+  obtain ⟨h1, h2, h3, h4, -, -, h7, h8⟩ := h
   iexists m, bs
   iframe Hm Hb Hr
   ipureintro; exact ⟨h1, h2, h3, h4, h7, h8⟩
@@ -287,15 +377,15 @@ with the record: its current state is the record's `(Dn, ν)` (the version varia
 data is `Dl` or `Dn` (the history's element of `ν - 1`, or the synced mark of `ν` making the previous
 state the current one), not `init`; its crash images are good of these (`bDur_okST`) and name no txid
 past `ν`, whose receipt the resource holds. -/
-theorem boltCrashRec_crash_one (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
+theorem boltCrashRec_crash_one {tt : Bool} (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     [sem : @go.Semantics _ L.goose_go_local_context _] (γ : BoltName)
     (i0 : Ino) (Dl Dn : Data) (hQ : ∀ st st', Q st st' → BoltCrashWhole (· = i0) st st')
     (Dx : List Ino) (hi : i0 ∉ Dx) (V' : Hist) (hN : Named V'.now i0) (E : CoPset)
     (hE : (↑(crashN γ.ns) : CoPset) ⊆ E) :
     ⊢ boltCrashRec (hG := ⟨G, L⟩) γ i0 Dl Dn -∗
-      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dx false V' ={E}=∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dx tt V' ={E}=∗
       ∃ D' : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ fileHoldsMDurC (hG := ⟨G, L'⟩) i0 D' ∗
-        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i0 :: Dx) false V' := by
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i0 :: Dx) tt V' := by
   unfold boltCrashRec cRecDef boltStateV boltStateVDef
   iintro ⟨%ν, %c, ⟨Hs, Hbq, Hcp⟩, %hc, #Hinv, #Hreg, Hev⟩ Hr
   obtain ⟨hcgc, hcN, hfs⟩ := hc
@@ -306,7 +396,7 @@ theorem boltCrashRec_crash_one (Q : OsState → OsState → Prop) (L L' : GooseL
   subst ho
   icases (cpart_some (hG := ⟨G, L⟩) c.cg _ Dn ν).1 $$ Hcp with ⟨Hcv, #Hhe⟩
   rw [← hcgc]
-  imod csInvIR_crash_keep Q L L' Dx false V' c.N i0 c.g c.ga c.gc bCsOk (bR (hG := ⟨G, L⟩) c.cg)
+  imod csInvIR_crash_keep Q L L' Dx tt V' c.N i0 c.g c.ga c.gc bCsOk (bR (hG := ⟨G, L⟩) c.cg)
     (fun a fo => FsNoErr → bOkT a fo) E (by rw [hcN]; exact hE) hi
     (fun a s h hcut f hfc hseen hfs' => fileOkS_mono hQ (bDur_okST i0 a s (h hfs')) hcut f hfc hseen)
     _ iprop(ghostVar c.cg.cv (1 : Qp).half.half (Dn, ν) ∗
@@ -389,24 +479,24 @@ theorem boltCrashRec_crash_one (Q : OsState → OsState → Prop) (L L' : GooseL
 premise `BoltCrashDb` (bbolt's premise for the files the crashed tree names `db`) and a crash whose tree names
 `i0` `db` (`DbNamed`): the crash rest's premise is narrowed to the crash it records (`crashRest_mono`), where the
 premise is `BoltCrashWhole` of `i0`, and widened back after. -/
-theorem boltCrashRec_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
+theorem boltCrashRec_crash {tt : Bool} (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     [sem : @go.Semantics _ L.goose_go_local_context _] (γ : BoltName)
     (i0 : Ino) (Dl Dn : Data) (hQ : ∀ st st', Q st st' → BoltCrashDb st st')
     (Dx : List Ino) (hi : i0 ∉ Dx) (V' : Hist) (hN : DbNamed V'.now i0) (E : CoPset)
     (hE : (↑(crashN γ.ns) : CoPset) ⊆ E) :
     ⊢ boltCrashRec (hG := ⟨G, L⟩) γ i0 Dl Dn -∗
-      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dx false V' ={E}=∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dx tt V' ={E}=∗
       ∃ D' : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ fileHoldsMDurC (hG := ⟨G, L'⟩) i0 D' ∗
-        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i0 :: Dx) false V' := by
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i0 :: Dx) tt V' := by
   have hN' : Named V'.now i0 := by obtain ⟨j, hj⟩ := hN; exact ⟨j, _, hj⟩
   have hQ' : ∀ st st', (Q st st' ∧ DbNamed st'.fs.treeDur i0) → BoltCrashWhole (· = i0) st st' :=
     fun st st' h => boltCrashWhole_anti (fun i hi => hi ▸ h.2) (hQ st st' h.1)
   iintro Hrec Hr
-  ihave Hr := crashRest_mono Q (fun st st' => Q st st' ∧ DbNamed st'.fs.treeDur i0) _ _ Dx false V'
+  ihave Hr := crashRest_mono Q (fun st st' => Q st st' ∧ DbNamed st'.fs.treeDur i0) _ _ Dx tt V'
     (fun st st' hq hV => ⟨hq, by subst hV; simpa [Hist.now, Hist.ops, replay] using hN⟩) $$ Hr
   imod (boltCrashRec_crash_one _ L L' γ i0 Dl Dn hQ' Dx hi V' hN' E hE) $$ Hrec Hr
     with ⟨%D', %hD, Hf, Hr⟩
-  ihave Hr := crashRest_mono (fun st st' => Q st st' ∧ DbNamed st'.fs.treeDur i0) Q _ _ (i0 :: Dx) false V'
+  ihave Hr := crashRest_mono (fun st st' => Q st st' ∧ DbNamed st'.fs.treeDur i0) Q _ _ (i0 :: Dx) tt V'
     (fun st st' hq _ => hq.1) $$ Hr
   imodintro
   iexists D'

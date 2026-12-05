@@ -53,11 +53,12 @@ abbrev wal.Create.specFresh (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
       osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗
       ((⌜err = interface.nil⌝ ∗ Q ∗ walOpenWFI P Mr w dir i ∗ WalFs.walNamed dir i ∗ WalFs.walLenLb w dir i 0 ∗
-          WalFs.walSyncedLb dir i 0 ∗ WalFs.walPurgeW w dir ∗ osCallPerm (callKey R r) (1 : Qp).half) ∨
+          WalFs.walSyncedLb dir i 0 ∗ WalFs.walPurgeW w dir ∗ osCallPerm (callKey R r) (1 : Qp).half ∗
+          WalFs.walCleanI dir i) ∨
         (⌜err ≠ interface.nil⌝ ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
           AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir i o ∗ ⌜wal.ExistFalseOk o⌝ }> @ walAuMask, ∅
         <{ WalFs.walDiskAtI dir i (walDurFresh md), COMM Q }>) ∨
-        (⌜err ≠ interface.nil⌝ ∗ Q ∗ osCallPerm (callKey R r) (1 : Qp).half)) }}
+        (⌜err ≠ interface.nil⌝ ∗ Q ∗ osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i)) }}
 
 end spec
 

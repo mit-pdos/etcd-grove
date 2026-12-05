@@ -85,7 +85,7 @@ theorem wp_removeTx (wp_Txid : internal.common.Meta.Txid.spec (GF := GF) (hG := 
   · iunfold Pm; iexists _; iframe
   wp_apply sync.Mutex.wp_Lock $$ [$Hsync $Hml] as ⟨Hlk, HR⟩
   iunfold metaR at HR
-  icases HR with ⟨%C, %F, %cl, %fli, %wa, Hcur, Hst', Hcls, Hop, Hfl, Hwa, Hmlk, Hfa, Hro, #Hrcm,
+  icases HR with ⟨%C, %F, %cl, %fli, %wa, Hcur, Hst', Hcls, Hop, Hfl, Hwa, Hmlk, Hfa, Hro, #Hrcm, #Hsyn,
     %Hok, %HF⟩
   iunfold fltxAuth at Hfa
   icases Hfa with ⟨Hfa, %o, Ho, Hcl⟩
@@ -159,7 +159,7 @@ theorem wp_removeTx (wp_Txid : internal.common.Meta.Txid.spec (GF := GF) (hG := 
     wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur Hst' Hcls Hop Hfl Hwa Hmlk Hfa Hspr Hro]
     · iunfold metaR
       iexists C, _, cl, _, wa
-      iframe Hrcm
+      iframe Hrcm Hsyn
       iunfold fltxAuth
       iframe
       ipureintro

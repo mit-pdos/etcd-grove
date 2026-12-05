@@ -61,7 +61,6 @@ theorem NewServer_dist.wp_proof
     iframe Hkvinv Hnet Hsdir Hcci
     iframe %Hγn
     iframe %Hsloc
-    iframe %Haufit
     iframe %Hbuq
     iframe %Hdisk
     ipureintro; exact Hmmap

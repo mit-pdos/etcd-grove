@@ -52,26 +52,48 @@ def laysFull (L : GooseLocalGS GF) (Ls : GMap GoString WalLay) : IProp GF :=
 /-- **The WAL's start in the generation `(L, W)`**, the WAL state being `s` and the tree `m`: the
 ghost authorities; the files `is`, each with its start resources (as a crash's `fileStart` gives
 them: `fo`, each the tree names on disk); the layouts (`WalsStart`), every segment one of `is`, its `OsMeta` and bytes those of its
-file on disk, the segments' inodes distinct. -/
+file on disk, the segments' inodes distinct; the torn incarnations' authority, the directories `Cb` clean at incarnation
+`0`, each with a zeroed layout (`hNT`). -/
 def walStart (L : GooseLocalGS GF) (W : WalGS GF) (C : WalCodec) (Mr : WalMarshal) (R : Roots)
     (jr : Ino) (r : GoString) (s : AbsDiskState) (m : Tree) : IProp GF :=
   iprop(∃ (Ls : GMap GoString WalLay) (is : List Ino) (fo : Ino → Option Fs.OsFile),
     walGhost (W := W) s ∗ walCreatingAuth (W := W) ∅ ∗ walTailsAuth (W := W) ∅ ∗
     walParkAuth (W := W) true ∗ walDirKeysAuth (W := W) ∅ ∗ walCutAuth (W := W) none ∗
     walOutAuth (W := W) WalOut.empty ∗ walNamesAuth (W := W) none ∗ walSplitAuth (W := W) [] ∗
-    walSplitFrag (W := W) [] ∗ (walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) ∅) ∗ ⌜s.area = r⌝ ∗
+    walSplitFrag (W := W) [] ∗
+    (walLentAuth (W := W) ∅ ∗ ∃ Cb : GSet GoString, walTornAuth (W := W) ∅ Cb ∗ ⌜∀ d ∈ Cb, cleanZ Ls d⌝) ∗
+    ⌜s.area = r⌝ ∗
     ([∗list] i ∈ is, osFileStartO (L := L) i (fo i)) ∗
     ⌜is.Nodup ∧ (∀ i ∈ is, Named m i → (fo i).isSome) ∧
       ((segsAll Ls).map (·.ino)).Nodup ∧ WalsStart C Mr R jr s Ls m ∧
       ∀ dir lay, Ls !! dir = some lay → ∀ g ∈ lay.segs,
       g.ino ∈ is ∧ ∃ f, fo g.ino = some f ∧ g.om = initMeta f ∧ g.bs = f.contents.map durB⌝)
 
+/-- **The crash's clean incarnations** (`hNT`, WT-1's route (1)): the old generation's torn incarnations' authority,
+frozen at the crash (`Cc` the directories clean at their current incarnation), and the new generation's clean key at
+incarnation `0` of every one of them whose WAL had the empty history and survived the crash (`walGhost_init`'s
+`Cb`: its boot layout has F-Z, `walCrash_pure`). -/
+def walCrashCl (W W' : WalGS GF) (s s' : AbsDiskState) : IProp GF :=
+  iprop(∃ Tc Cc : GSet GoString, walTornAuth (W := W) Tc Cc ∗
+    □ (∀ d, ⌜d ∈ Cc ∧ (∃ dd, s.wal !! d = some dd ∧ dd.H = []) ∧ (s'.wal !! d).isSome⌝ -∗
+      walCleanI (W := W') d 0))
+
+/-- The boot's clean set: the elements of `X` with `P`. -/
+theorem gset_mem_filterP (P : GoString → Prop) (X : GSet GoString) (d : GoString) :
+    d ∈ GMap.filter (fun k _ => @decide (P k) (Classical.propDecidable _)) X ↔ d ∈ X ∧ P d := by
+  rw [GMap.mem_iff, GMap.mem_iff, GMap.lookup_filter]
+  cases X !! d <;> simp [Option.filter]
+
 /-- **The crash view** (as `absDiskCrashWal`): the old generation's ghost authorities at the old
 real state `s`, the new generation's program map at the crashed state `s'`, its quarter of the
-incarnations (all `0`: a new generation starts at `∅`, P6b) and its fact. -/
+incarnations (all `0`: a new generation starts at `∅`, P6b) and its fact. The new generation's state is
+the crashed one with every synced mark raised to its history's length (`raiseM`, B4-R gap 3(b),
+2026-12-05: at the start every byte is durable; `CrashPure.lean` says why this is sound); the crash
+relation is the unraised state's; the crash's clean incarnations (`walCrashCl`, `hNT`). -/
 def walCrashWal (W W' : WalGS GF) : IProp GF :=
   iprop(∃ s s' : AbsDiskState, ⌜walStCrashS s s'⌝ ∗ walGhost (W := W) s ∗
-    walOwn (W := W') s'.wal ∗ walIncQ (W := W') ∅ ∗ walPastI (W := W') (s', ∅))
+    walOwn (W := W') (raiseM s').wal ∗ walIncQ (W := W') ∅ ∗ walPastI (W := W') (raiseM s', ∅) ∗
+    walCrashCl W W' s s')
 
 /-- **A crash keeps the WALs' step bound**: each history becomes an image of it, no longer
 (`walImg_length_le`); no WAL appears. -/
@@ -289,8 +311,15 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
   · inext; iright; iframe Hcrd Htok
   icases Hb with ⟨%s, >Hb⟩
   iunfold walInvBody at Hb
-  icases Hb with ⟨%Ls, %cl, %n, %F, Hg, %Har, Hcl, #Hcm, Hlays, %Hok, -, -, -, %Han, %Hnm, Hpk,
+  icases Hb with ⟨%Ls, %cl, %n, %F, Hg, %Har, Hcl, #Hcm, Hlays, %Hok, -, -, Htl, %Han, %Hnm, Hpk,
     ⟨%K, %cp, -, -, %HDK⟩, %HAt, -, %Hbd⟩
+  -- the old generation's torn incarnations' authority (`hNT`): its clean directories have zeroed layouts
+  iunfold walTailsRes at Htl
+  iunfold walLentRes at Htl
+  icases Htl with ⟨%-, -, %-, %-, -, %-, -, %-, %-, Htr, -⟩
+  iunfold walTornRes at Htr
+  icases Htr with ⟨%Tc, %Cc, Htc, %htc⟩
+  have hCcZ : ∀ d ∈ Cc, cleanZ Ls d := fun d hd => htc.2.2 d hd
   -- the pipeline names' invariant quarters: no directory there after the crash
   iunfold walParked at Hpk
   icases Hpk with ⟨%-, %-, -, -, %-, -, -, Htp, -⟩
@@ -317,7 +346,7 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
     (fun g _ ht hgD => hD g.ino hgD (of_decide_eq_true ht)) (walsOk_nodup Hok)
     (walsOk_cut Hok) $$ Hcr Hlays with ⟨%st, %st', %Hfs, Hstarts, Hcr, -⟩
   obtain ⟨hQs, htree, hfiles⟩ := Hfs
-  obtain ⟨s', Ls', hcrashS, harea', hk', hstart, hnd', hsegs, hLL⟩ :=
+  obtain ⟨s', Ls', hcrashS, harea', hk', hstart, hnd', hsegs, hLL, hFZ⟩ :=
     walCrash_pure C hC Mr R jr s Ls cl n V'.now st st' Hok Han.1 Hnm hk (fun _ _ hl => HAt.ne hl) Hreg htree (hQ _ _ hQs) hfiles
   have hcrash := hcrashS.1
   -- the taken segments' starts
@@ -416,24 +445,42 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
     rw [hl] at hl'; cases hl'
     exact ⟨lay.j, g.name, nm, he, hj⟩
   -- the new generation's ghost state
-  ihave #Hst' := walStepsLb_mono s s' (fun _ hn => walsStepped_crash hcrash hn) $$ Hst
-  imod walGhost_init hPre R s' hk' $$ Hst' with
-    ⟨%W', %hWR', Hg', HM', HI', #Hp', Hu', Hc', Hcr', Ht', Hpk', Hdk', Hcp', Hpo', Hnm', Hnw', Hnwf', Hlt'⟩
+  ihave #Hst' := walStepsLb_mono s (raiseM s') (fun _ hn => walsStepped_raise (walsStepped_crash hcrash hn)) $$ Hst
+  -- the boot's clean directories (`hNT`): clean at the crash, with the empty history, still present
+  let PB : GoString → Prop := fun d => (∃ dd, s.wal !! d = some dd ∧ dd.H = []) ∧ (s'.wal !! d).isSome
+  have hCb : ∀ d ∈ GMap.filter (fun k _ => @decide (PB k) (Classical.propDecidable _)) Cc, cleanZ Ls' d := by
+    intro d hd
+    obtain ⟨hdC, ⟨dd, hdd, hH⟩, hs'⟩ := (gset_mem_filterP PB Cc d).1 hd
+    obtain ⟨lay, hl, hz⟩ := hCcZ d hdC
+    obtain ⟨d2, hd2⟩ : ∃ d2, s'.wal !! d = some d2 := Option.isSome_iff_exists.1 hs'
+    obtain ⟨lay', -, hl', -⟩ := hstart.1 d d2 hd2
+    exact ⟨lay', hl', hFZ d dd lay lay' hdd hl hl' hH hz⟩
+  imod walGhost_init hPre R (raiseM s') (walKeysInArea_raise hk')
+    (GMap.filter (fun k _ => @decide (PB k) (Classical.propDecidable _)) Cc) $$ Hst' with
+    ⟨%W', %hWR', Hg', HM', HI', #Hp', Hu', Hc', Hcr', Ht', Hpk', Hdk', Hcp', Hpo', Hnm', Hnw', Hnwf', Hla', Hta',
+      #Hcb'⟩
   imodintro
-  iexists W', s', (((bootFiles V'.now jr).filter (fun i => decide (i ∉ segT))) ++ segT)
+  iexists W', raiseM s', (((bootFiles V'.now jr).filter (fun i => decide (i ∉ segT))) ++ segT)
   rw [List.append_assoc]
-  ihave #Hpp : walPast (W := W') s' $$ []
+  ihave #Hpp : walPast (W := W') (raiseM s') $$ []
   · unfold walPast; iexists ∅; iexact Hp'
   iframe Hu' Hc' Hcr Hpp HB
-  isplitl [Hg HM' HI']
-  · unfold walCrashWal
+  isplitl [Hg HM' HI' Htc]
+  · unfold walCrashWal walCrashCl
     iexists s, s'
     iframe Hg HM' HI' Hp'
-    ipureintro; exact hcrashS
+    isplitr
+    · ipureintro; exact hcrashS
+    iexists Tc, Cc
+    iframe Htc
+    iintro !> %d %hd
+    iapply Hcb'
+    ipureintro; exact (gset_mem_filterP PB Cc d).2 hd
   isplitr
   · ipureintro
-    refine ⟨hWR', by rw [harea', Har], fun dd hdd => Han.2 dd ?_, walsBounded_crash hcrash Hbd.1,
-      dirsRoots_crash hcrash Hbd.2, hwf, crash_noDirX Hnm HDK Hreg hstart hLL,
+    refine ⟨hWR', by rw [raiseM_area, harea', Har], fun dd hdd => Han.2 dd ?_,
+      walsBounded_raise (walsBounded_crash hcrash Hbd.1),
+      (dirsRoots_crash hcrash Hbd.2).congr (raiseM_dirs s'), hwf, crash_noDirX Hnm HDK Hreg hstart hLL,
       crash_tmpNoDir hstart hLL hJh hTd, fun i hi => ?_⟩
     · rw [← hcrash.2.1]; exact hdd
     · rcases List.mem_append.1 hi with h | h
@@ -441,10 +488,12 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
       · exact (hsegT i h).2
   unfold walStart
   iexists Ls', segT.filter (fun i => !decide (i ∈ (bootFiles V'.now jr))), (fun i => st'.fs.files !! i)
-  iframe Hg' Hstarts Hcr' Ht' Hpk' Hdk' Hcp' Hpo' Hnm' Hnw' Hnwf' Hlt'
+  iframe Hg' Hstarts Hcr' Ht' Hpk' Hdk' Hcp' Hpo' Hnm' Hnw' Hnwf' Hla'
+  isplitl [Hta']
+  · iexists _; iframe Hta'; ipureintro; exact hCb
   ipureintro
-  refine ⟨by rw [harea', Har], hsegN.filter _, fun i hi hn => hsome i (List.mem_filter.1 hi).1 hn,
-    hnd', hstart, fun dir lay hl g hg => ?_⟩
+  refine ⟨by rw [raiseM_area, harea', Har], hsegN.filter _, fun i hi hn => hsome i (List.mem_filter.1 hi).1 hn,
+    hnd', walsStart_raise hstart, fun dir lay hl g hg => ?_⟩
   obtain ⟨h1, h2⟩ := hsegs dir lay hl g hg
   refine ⟨List.mem_filter.2 ⟨?_, ?_⟩, h2⟩
   · rw [← hsT]
@@ -836,7 +885,8 @@ theorem walInv_alloc (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (L : GooseLoca
           osNames (L := L) c.1 c.2.1 (DFrac.own (1 : Qp).half) c.2.2 := by
   iintro Hst Hcl Htmp Hsp Hoth
   unfold walStart
-  icases Hst with ⟨%Ls, %is, %fo, Hg, Hcr, Htl, Hpk, Hdk, Hcp, Hpo, Hnm, Hnw, Hnwf, Hlt, %Har, Hfs, %Hp⟩
+  icases Hst with ⟨%Ls, %is, %fo, Hg, Hcr, Htl, Hpk, Hdk, Hcp, Hpo, Hnm, Hnw, Hnwf, ⟨Hla, %Cb, Hta, %hCb⟩, %Har, Hfs,
+    %Hp⟩
   obtain ⟨-, -, hnd, hstart, hsegs⟩ := Hp
   have hpg0 : ∀ dir lay, Ls !! dir = some lay → lay.pg = [] := fun dir lay hl =>
     (hstart.2.2.2.2.2 dir lay hl).2.1
@@ -930,7 +980,7 @@ theorem walInv_alloc (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (L : GooseLoca
   imod hcm0 with #Hcm
   imod inv_alloc walN E (iprop((∃ s : AbsDiskState, walInvBody (L := L) (W := W) C Mr R jr r s) ∨
       (crashed (hC := L.goose_crashGS) ∗ walCrashTok (W := W)))) $$
-      [Hg Hc1 Hi Hcr Htl Hpk Hpo Hp Hc2 Hdk Hcp Htmp Hnm Hnw Hsp Hns Hlt Hoth]
+      [Hg Hc1 Hi Hcr Htl Hpk Hpo Hp Hc2 Hdk Hcp Htmp Hnm Hnw Hsp Hns Hla Hta Hoth]
       with #Hinv
   · inext; ileft; iexists s
     unfold walInvBody
@@ -952,16 +1002,18 @@ theorem walInv_alloc (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (L : GooseLoca
       ipureintro
       intro dir N h J hd
       simp at hd
-    isplitl [Htl Hlt]
+    isplitl [Htl Hla Hta]
     · unfold walTailsRes
       iexists ∅
-      ihave Hlt := walLentRes_init (W := W) ∅ Ls (fun _ _ h _ => (h (GMap.lookup_empty _)).elim)
+      ihave Hlt := walLentRes_init (W := W) (tt := tornClean C Mr s Ls) ∅ Ls
+        (fun _ _ h _ => (h (GMap.lookup_empty _)).elim)
         (fun dir lay _ hl => by
           cases hd : s.wal !! dir with
           | none => rw [hstart.2.1 dir hd] at hl; cases hl
           | some d =>
             obtain ⟨lay', nm, hl', -, -, -, -, -, -, -, hwz, -⟩ := hstart.1 dir d hd
-            rw [hl] at hl'; cases hl'; exact Or.inr hwz) $$ Hlt
+            rw [hl] at hl'; cases hl'; exact Or.inr hwz) Cb (fun d hd => hCb d hd) $$ [Hla Hta]
+      · iframe Hla Hta
       iframe Htl Hlt
       isplitr
       · ipureintro; intro i hi; exact absurd (GMap.lookup_empty (K := Ino) (V := SegFl) i) hi
@@ -1091,10 +1143,10 @@ theorem walCrash_view_keep (M : GMap GoString WalDur) (I : GMap GoString Nat) :
     ⊢@{IProp GF} walCrashWal W W' -∗ walOwn (W := W) M -∗ walIncQ (W := W) I -∗
       walOwn (W := W) M ∗ walIncQ (W := W) I ∗
       ∃ s s' : AbsDiskState, ⌜walStCrash s s' ∧ walMapLe M s.wal⌝ ∗
-        walGhostI (W := W) s I ∗ walOwn (W := W') s'.wal ∗ walIncQ (W := W') ∅ ∗
-        walPastI (W := W') (s', ∅) := by
+        walGhostI (W := W) s I ∗ walOwn (W := W') (raiseM s').wal ∗ walIncQ (W := W') ∅ ∗
+        walPastI (W := W') (raiseM s', ∅) := by
   unfold walCrashWal
-  iintro ⟨%s, %s', %hc, Hg, HM', HI', Hp'⟩ HM HI
+  iintro ⟨%s, %s', %hc, Hg, HM', HI', Hp', -⟩ HM HI
   icases walOwn_agree (W := W) s M $$ Hg HM with %HMs
   icases walGhost_inc (W := W) s I $$ Hg HI with ⟨Hg, HI⟩
   iframe HM HI
@@ -1137,11 +1189,12 @@ theorem walDiskAt_crash_keep (dir : GoString) (i : Nat) (d : WalDur) (n : Nat) :
     · rw [hle.1]; exact hj3
     · rw [hle.2.2.1]; exact hk
   isplitl [HM' HI']
-  · iexists s'.wal, ∅; iframe HM' HI'; ipureintro
-    exact ⟨by rw [hs']; exact walDurLe_crash hle, incOf_empty dir⟩
+  · iexists (raiseM s').wal, ∅; iframe HM' HI'; ipureintro
+    exact ⟨by rw [raiseM_lookup, hs']; exact walDurLe_trans (walDurLe_crash hle) (walDurLe_raise _),
+      incOf_empty dir⟩
   isplitr
-  · iexists s', ∅; iframe Hp'; ipureintro; exact Or.inl ⟨incOf_empty dir, _, hs', hn⟩
-  · iexists s', ∅; iframe Hp'; ipureintro; exact Or.inl ⟨incOf_empty dir, _, hs', hnamed⟩
+  · iexists raiseM s', ∅; iframe Hp'; ipureintro; exact Or.inl ⟨incOf_empty dir, _, by rw [raiseM_lookup, hs']; rfl, Nat.le_trans hn (Nat.le_max_left _ _)⟩
+  · iexists raiseM s', ∅; iframe Hp'; ipureintro; exact Or.inl ⟨incOf_empty dir, _, by rw [raiseM_lookup, hs']; rfl, by exact hnamed⟩
 
 theorem walDiskAt_crash_any_keep (dir : GoString) (i : Nat) (d : WalDur) (n : Nat) :
     ⊢@{IProp GF} walCrashWal W W' -∗
@@ -1166,7 +1219,8 @@ theorem walDiskAt_crash_any_keep (dir : GoString) (i : Nat) (d : WalDur) (n : Na
   rcases hcw dir dr hdr with ⟨hnf, hnone⟩ | ⟨I, k, hI, hk, hs'⟩
   · ileft
     isplitl [HM' HI']
-    · iexists s'.wal, ∅; iframe HM' HI'; ipureintro; rw [hnone]; exact ⟨trivial, incOf_empty dir⟩
+    · iexists (raiseM s').wal, ∅; iframe HM' HI'; ipureintro; rw [raiseM_lookup, hnone]
+      exact ⟨trivial, incOf_empty dir⟩
     · ipureintro
       cases hdn : d.named
       · rfl
@@ -1181,9 +1235,10 @@ theorem walDiskAt_crash_any_keep (dir : GoString) (i : Nat) (d : WalDur) (n : Na
     · rw [hle.1]; exact hj3
     · rw [hle.2.2.1]; exact hk
   isplitl [HM' HI']
-  · iexists s'.wal, ∅; iframe HM' HI'; ipureintro
-    exact ⟨by rw [hs']; exact walDurLe_crash hle, incOf_empty dir⟩
-  · iexists s', ∅; iframe Hp'; ipureintro; exact Or.inl ⟨incOf_empty dir, _, hs', hn⟩
+  · iexists (raiseM s').wal, ∅; iframe HM' HI'; ipureintro
+    exact ⟨by rw [raiseM_lookup, hs']; exact walDurLe_trans (walDurLe_crash hle) (walDurLe_raise _),
+      incOf_empty dir⟩
+  · iexists raiseM s', ∅; iframe Hp'; ipureintro; exact Or.inl ⟨incOf_empty dir, _, by rw [raiseM_lookup, hs']; rfl, Nat.le_trans hn (Nat.le_max_left _ _)⟩
 
 theorem walDiskAt_crash_any_keep0 (dir : GoString) (i : Nat) (d : WalDur) :
     ⊢@{IProp GF} walCrashWal W W' -∗
@@ -1201,7 +1256,8 @@ theorem walDiskAt_crash_any_keep0 (dir : GoString) (i : Nat) (d : WalDur) :
   rcases hcw dir dr hdr with ⟨hnf, hnone⟩ | ⟨I, k, hI, hk, hs'⟩
   · ileft
     isplitl [HM' HI']
-    · iexists s'.wal, ∅; iframe HM' HI'; ipureintro; rw [hnone]; exact ⟨trivial, incOf_empty dir⟩
+    · iexists (raiseM s').wal, ∅; iframe HM' HI'; ipureintro; rw [raiseM_lookup, hnone]
+      exact ⟨trivial, incOf_empty dir⟩
     · ipureintro
       cases hdn : d.named
       · rfl
@@ -1215,8 +1271,98 @@ theorem walDiskAt_crash_any_keep0 (dir : GoString) (i : Nat) (d : WalDur) :
     · rw [hle.1]; exact hj2
     · rw [hle.1]; exact hj3
     · rw [hle.2.2.1]; exact hk
-  iexists s'.wal, ∅; iframe HM' HI'; ipureintro
-  exact ⟨by rw [hs']; exact walDurLe_crash hle, incOf_empty dir⟩
+  iexists (raiseM s').wal, ∅; iframe HM' HI'; ipureintro
+  exact ⟨by rw [raiseM_lookup, hs']; exact walDurLe_trans (walDurLe_crash hle) (walDurLe_raise _),
+    incOf_empty dir⟩
+
+/-- **`walDiskAt_crash_any_keep0` for a clean incarnation with the empty history** (`hNT`, WT-1's route (1)): the
+WAL kept at the new generation is clean there (`walCrashCl`: it was clean at the crash, with the empty history, and
+survived it). -/
+theorem walDiskAt_crash_clean_keep0 (dir : GoString) (i : Nat) (d : WalDur) (hH : d.H = []) :
+    ⊢@{IProp GF} walCrashWal W W' -∗
+      walDiskAtI (W := W) dir i d -∗ walCleanI (W := W) dir i -∗
+      walDiskAtI (W := W) dir i d ∗ ((walAbsentI (W := W') dir 0 ∗ ⌜d.named = false⌝) ∨
+        ∃ (I : List (WalOpG WalEnt)) (k : Nat), ⌜walImg d.H 0 I ∧ k ≤ min d.pur I.length⌝ ∗
+          walDiskAtI (W := W') dir 0 { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } ∗
+          walCleanI (W := W') dir 0) := by
+  unfold walCrashWal walCrashCl walDiskAtI walAbsentI walDirIsI
+  iintro ⟨%s, %s', %hc, Hg, HM', HI', -, %Tc, %Cc, Htc, #Hw⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩ #Hcl
+  subst hi
+  icases walTornAuth_cleanLookup (W := W) Tc Cc dir Iv $$ Htc Hcl HI with ⟨%hCc, -, HI⟩
+  icases walOwn_agree (W := W) s M $$ Hg HM with %HMs
+  obtain ⟨dr, hdr, hle⟩ := walDiskAt_crash_real HMd HMs
+  obtain ⟨-, -, hcw, -⟩ := hc.1
+  isplitl [HM HI]
+  · iexists M, Iv; iframe HM HI; ipureintro; exact ⟨HMd, rfl⟩
+  rcases hcw dir dr hdr with ⟨hnf, hnone⟩ | ⟨I, k, hI, hk, hs'⟩
+  · ileft
+    isplitl [HM' HI']
+    · iexists (raiseM s').wal, ∅; iframe HM' HI'; ipureintro; rw [raiseM_lookup, hnone]
+      exact ⟨trivial, incOf_empty dir⟩
+    · ipureintro
+      cases hdn : d.named
+      · rfl
+      · rw [hle.2.2.2.2.2.2.2 hdn] at hnf; cases hnf
+  obtain ⟨j, -, hj2, hj3⟩ := hI
+  iright
+  iexists I, k
+  isplitr
+  · ipureintro
+    refine ⟨⟨j, Nat.zero_le _, ?_, ?_⟩, ?_⟩
+    · rw [hle.1]; exact hj2
+    · rw [hle.1]; exact hj3
+    · rw [hle.2.2.1]; exact hk
+  isplitl [HM' HI']
+  · iexists (raiseM s').wal, ∅; iframe HM' HI'; ipureintro
+    exact ⟨by rw [raiseM_lookup, hs']; exact walDurLe_trans (walDurLe_crash hle) (walDurLe_raise _),
+      incOf_empty dir⟩
+  iapply Hw
+  ipureintro
+  exact ⟨hCc, ⟨dr, hdr, by rw [← hle.1]; exact hH⟩, by rw [hs']; rfl⟩
+
+/-- **A named, clean WAL with the empty history across a crash** (`hNT`, WT-1's route (1)): as
+`walDiskAt_crash_named_keep` at the bound `0` (the WAL survives: it is named), without the synced mark, and its
+incarnation `0` at the new generation recorded clean (`walCrashCl`). -/
+theorem walDiskAt_crash_clean_named_keep (dir : GoString) (i : Nat) (d : WalDur) (hH : d.H = []) :
+    ⊢@{IProp GF} walCrashWal W W' -∗
+      walDiskAtI (W := W) dir i d -∗ walNamed (W := W) dir i -∗ walCleanI (W := W) dir i -∗
+      walDiskAtI (W := W) dir i d ∗ ∃ (I : List (WalOpG WalEnt)) (k : Nat),
+        ⌜walImg d.H 0 I ∧ k ≤ min d.pur I.length⌝ ∗
+        walDiskAtI (W := W') dir 0 { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } ∗
+        walCleanI (W := W') dir 0 := by
+  unfold walCrashWal walCrashCl walDiskAtI walDirIsI walNamed
+  iintro ⟨%s, %s', %hc, Hg, HM', HI', -, %Tc, %Cc, Htc, #Hw⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩ ⟨%q, %Iq, #Hq, %Hdq⟩
+    #Hcl
+  subst hi
+  icases walTornAuth_cleanLookup (W := W) Tc Cc dir Iv $$ Htc Hcl HI with ⟨%hCc, -, HI⟩
+  icases walOwn_agree (W := W) s M $$ Hg HM with %HMs
+  icases walGhost_inc (W := W) s Iv $$ Hg HI with ⟨Hg, HI⟩
+  icases walPastI_ghost_le (W := W) s Iv (q, Iq) $$ Hg Hq with %Hlq
+  obtain ⟨he2, dq, hdq, hnq⟩ := Hdq.cur (p := (q, Iq)) Hlq
+  obtain ⟨d2, h2, -, -, hn2⟩ := Hlq.2.2.2 dir dq hdq he2.symm
+  obtain ⟨dr, hdr, hle⟩ := walDiskAt_crash_real HMd HMs
+  obtain rfl : d2 = dr := by rw [hdr] at h2; exact (Option.some.inj h2).symm
+  have hnamed : d2.named = true := hn2 hnq
+  obtain ⟨-, -, hcw, -⟩ := hc.1
+  isplitl [HM HI]
+  · iexists M, Iv; iframe HM HI; ipureintro; exact ⟨HMd, rfl⟩
+  rcases hcw dir d2 hdr with ⟨hnf, -⟩ | ⟨I, k, hI, hk, hs'⟩
+  · rw [hnamed] at hnf; cases hnf
+  obtain ⟨j, -, hj2, hj3⟩ := hI
+  iexists I, k
+  isplitr
+  · ipureintro
+    refine ⟨⟨j, Nat.zero_le _, ?_, ?_⟩, ?_⟩
+    · rw [hle.1]; exact hj2
+    · rw [hle.1]; exact hj3
+    · rw [hle.2.2.1]; exact hk
+  isplitl [HM' HI']
+  · iexists (raiseM s').wal, ∅; iframe HM' HI'; ipureintro
+    exact ⟨by rw [raiseM_lookup, hs']; exact walDurLe_trans (walDurLe_crash hle) (walDurLe_raise _),
+      incOf_empty dir⟩
+  iapply Hw
+  ipureintro
+  exact ⟨hCc, ⟨d2, hdr, by rw [← hle.1]; exact hH⟩, by rw [hs']; rfl⟩
 
 theorem walAbsent_crash_keep (dir : GoString) (i : Nat) :
     ⊢@{IProp GF} walCrashWal W W' -∗
@@ -1230,31 +1376,75 @@ theorem walAbsent_crash_keep (dir : GoString) (i : Nat) :
     exact (walOptLe_none_iff _).1 h
   isplitl [HM HI]
   · iexists M, Iv; iframe HM HI; ipureintro; exact ⟨HMd, hi⟩
-  iexists s'.wal, ∅; iframe HM' HI'; ipureintro; rw [hc.2.2.2 dir hs]; exact ⟨trivial, incOf_empty dir⟩
+  iexists (raiseM s').wal, ∅; iframe HM' HI'; ipureintro; rw [raiseM_lookup, hc.2.2.2 dir hs]
+  exact ⟨trivial, incOf_empty dir⟩
+
+/-- (B4 S19, 2026-12-04) **A durable WAL entry stays durable across a crash**: the WAL in `dir` at incarnation `i`
+with its entry durable (`walNamed`) survives the crash (`walCrash` drops only an unnamed WAL, and keeps `named`), so
+its entry is durable at the new generation, incarnation `0`. The crash view and the old WAL are given back. -/
+theorem walNamed_crash_keep (dir : GoString) (i : Nat) (d : WalDur) :
+    ⊢@{IProp GF} walCrashWal W W' -∗ walDiskAtI (W := W) dir i d -∗ walNamed (W := W) dir i -∗
+      walCrashWal W W' ∗ walDiskAtI (W := W) dir i d ∗ walNamed (W := W') dir 0 := by
+  unfold walCrashWal walDiskAtI walDirIsI walNamed
+  iintro ⟨%s, %s', %hc, HG, HM', HI', #Hp', HCl⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩ ⟨%q, %Iq, #Hq, %Hdq⟩
+  icases walGhost_inc (W := W) s Iv $$ HG HI with ⟨HG, HI⟩
+  icases walPastI_ghost_le (W := W) s Iv (q, Iq) $$ HG Hq with %Hlq
+  subst hi
+  obtain ⟨he2, dq, hdq, hnq⟩ := Hdq.cur (p := (q, Iq)) Hlq
+  obtain ⟨d2, h2, -, -, hn2⟩ := Hlq.2.2.2 dir dq hdq he2.symm
+  have hnamed : d2.named = true := hn2 hnq
+  rcases hc.1.2.2.1 dir d2 h2 with ⟨hnf, -⟩ | ⟨I, k, -, -, hs'⟩
+  · rw [hnamed] at hnf; cases hnf
+  ihave HG := walGhostI_ghost (W := W) s Iv $$ HG
+  isplitl [HG HM' HI' HCl]
+  · iexists s, s'; iframe HG HM' HI' Hp' HCl; ipureintro; exact hc
+  isplitl [HM HI]
+  · iexists M, Iv; iframe HM HI; ipureintro; exact ⟨HMd, rfl⟩
+  iexists raiseM s', ∅; iframe Hp'; ipureintro; exact Or.inl ⟨incOf_empty dir, _, by rw [raiseM_lookup, hs']; rfl, by exact hnamed⟩
+
+/-- (B4 S20, 2026-12-04) **A named WAL survives a crash**: `walDiskAt_crash_keep` at the synced bound `0`, which
+`walNamed` gives (`0 ≤ d.m`), so the WAL in `dir` is present at the new generation, with an image of its history. -/
+theorem walDiskAt_crash_named_keep (dir : GoString) (i : Nat) (d : WalDur) :
+    ⊢@{IProp GF} walCrashWal W W' -∗ walDiskAtI (W := W) dir i d -∗ walNamed (W := W) dir i -∗
+      walDiskAtI (W := W) dir i d ∗ ∃ (I : List (WalOpG WalEnt)) (k : Nat),
+        ⌜walImg d.H 0 I ∧ k ≤ min d.pur I.length⌝ ∗
+        walDiskAtI (W := W') dir 0 { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } ∗
+        walNamed (W := W') dir 0 := by
+  iintro Hcs Hd #Hn
+  ihave #Hs : walSyncedLb (W := W) dir i 0 $$ [Hn]
+  · unfold walNamed walSyncedLb
+    icases Hn with ⟨%q, %Iq, #Hq, %Hdq⟩
+    iexists q, Iq; iframe Hq; ipureintro
+    exact Hdq.mono (fun ⟨d, hd, _⟩ => ⟨d, hd, Nat.zero_le _⟩)
+  icases walDiskAt_crash_keep W W' dir i d 0 $$ Hcs Hd Hs Hn with ⟨Hd, %I, %k, %hI, Hd', -, #Hn'⟩
+  iframe Hd
+  iexists I, k
+  iframe Hd' Hn'
+  ipureintro; exact hI
 
 theorem dirDurable_crash_keep (d : GoString) :
     ⊢@{IProp GF} walCrashWal W W' -∗ dirDurable (W := W) d -∗
       walCrashWal W W' ∗ dirDurable (W := W') d := by
   unfold walCrashWal dirDurable
-  iintro ⟨%s, %s', %hc, HG, HM', HI', #Hp'⟩ ⟨%p, Hp, %Hd⟩
+  iintro ⟨%s, %s', %hc, HG, HM', HI', #Hp', HCl⟩ ⟨%p, Hp, %Hd⟩
   icases walPast_ghost_le (W := W) s p $$ HG Hp with %Hlp
-  isplitl [HG HM' HI']
-  · iexists s, s'; iframe HG HM' HI' Hp'; ipureintro; exact hc
-  · iexists s'; isplitl
+  isplitl [HG HM' HI' HCl]
+  · iexists s, s'; iframe HG HM' HI' Hp' HCl; ipureintro; exact hc
+  · iexists raiseM s'; isplitl
     · unfold walPast; iexists ∅; iexact Hp'
-    ipureintro; rw [hc.1.2.1]; exact Hlp.2 d Hd
+    ipureintro; rw [raiseM_dirs, hc.1.2.1]; exact Hlp.2 d Hd
 
 theorem walArea_crash_keep (r : GoString) :
     ⊢@{IProp GF} walCrashWal W W' -∗ walArea (W := W) r -∗
       walCrashWal W W' ∗ walArea (W := W') r := by
   unfold walCrashWal walArea
-  iintro ⟨%s, %s', %hc, HG, HM', HI', #Hp'⟩ ⟨%p, Hp, %Hr⟩
+  iintro ⟨%s, %s', %hc, HG, HM', HI', #Hp', HCl⟩ ⟨%p, Hp, %Hr⟩
   icases walPast_ghost_le (W := W) s p $$ HG Hp with %Hlp
-  isplitl [HG HM' HI']
-  · iexists s, s'; iframe HG HM' HI' Hp'; ipureintro; exact hc
-  · iexists s'; isplitl
+  isplitl [HG HM' HI' HCl]
+  · iexists s, s'; iframe HG HM' HI' Hp' HCl; ipureintro; exact hc
+  · iexists raiseM s'; isplitl
     · unfold walPast; iexists ∅; iexact Hp'
-    ipureintro; rw [hc.1.1, Hlp.1, Hr]
+    ipureintro; rw [raiseM_area, hc.1.1, Hlp.1, Hr]
 
 end crash
 
