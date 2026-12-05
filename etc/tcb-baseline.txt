@@ -326,7 +326,6 @@ opaque Perennial.raxos.msg.replicaMI
 opaque apply.backendUnderQuota
 opaque auth.roleEncode
 opaque auth.userEncode
-opaque authRecordsFit
 opaque backend.readerStreams
 opaque ccDecodeV1
 opaque ccDecodeV2
