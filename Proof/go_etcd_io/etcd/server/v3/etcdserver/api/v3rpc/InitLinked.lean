@@ -1171,23 +1171,10 @@ theorem wp_initialize'_res [HasExt reflectExt]
   ihave ⟨#HCL, -⟩ := EtcdGrove.ContextReadErrs.errs_strong $$ Hd1
   -- (incomingof Part B) the context errors are keys of the map, so neither read error's description
   ihave #HCD : (ctxErrDescs : IProp GF) $$ []
-  · ihave #Hci : (_root_.Perennial.context.isInit : IProp GF) $$ []
-    · iapply _root_.Perennial.context.isInit_access $$ Hd1
-    iNamed Hci
-    icases HCanceledCell with ⟨%xc, #Hxc, -⟩
-    unfold ctxErrDescs
+  · unfold ctxErrDescs
     isplitl []
-    · iexists _; iframe Hxc
-      ihave %hs := KtoGRPCErrorMap $$ %_root_.Perennial.context.Canceled %_ %(by mem_tac) Hxc
-      obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hs
-      ihave ⟨%m1, #D1, %h1⟩ := grpcErrMapOk_key $$ PtoGRPCErrorMap %hv
-      iexists m1; iframe D1; ipureintro; exact h1
-    · iexists _; iframe HDeadlineExceededTy
-      ihave %hs := KtoGRPCErrorMap $$ %_root_.Perennial.context.DeadlineExceeded %_ %(by mem_tac)
-        HDeadlineExceededTy
-      obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hs
-      ihave ⟨%m1, #D1, %h1⟩ := grpcErrMapOk_key $$ PtoGRPCErrorMap %hv
-      iexists m1; iframe D1; ipureintro; exact h1
+    · iexists k51; iframe KP51; iexists _; iframe KD51; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide
+    · iexists k52; iframe KP52; iexists _; iframe KD52; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide
   ihave #HCP : (∃ e : GoInterfaceOk, globalAddr _root_.Perennial.context.Canceled ↦□ GoInterface.ok e ∗
       ⌜_root_.Perennial.errors.IsPointerError e⌝ : IProp GF) $$ []
   · iunfold EtcdGrove.errVarLeaf at HCL

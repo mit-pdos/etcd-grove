@@ -1311,7 +1311,7 @@ theorem etcd_rangeHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (
         exact ⟨Hkeys, Hlog.2.1, Hlog.2.2.1, rfl, rfl, rfl, Hx.1, rfl, Hsel, Hlog.2.2.2.2⟩
     · ihave #Hcore := srvKVCoreM_of_readM E.authOn s E γr $$ Hsrd
       iunfold rangeErrDesc at HrD
-      icases HrD with ⟨%md, #Hmd, Hfu, Hcp⟩
+      icases HrD with ⟨%md, #Hmd, Hfu, Hcp, %Hkv⟩
       imod rangeErrReply_of_errAt E γr c F o d Q _ _ Hdd $$ Hcore Hfu with Hfu
       imod rangeErrReply_of_errAt E γr c F o d Q _ _ Hdd $$ Hcore Hcp with Hcp
       imodintro
@@ -1322,7 +1322,12 @@ theorem etcd_rangeHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (
         iintro %Hm
         have hm := Hm.2
         simp only [handlerDescs, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hm
-        rcases hm with hm | hm
+        rcases hm with hm | hm | hm | hm | hm
+        rotate_left 2
+        -- (kvscw, #84) a range error has no KV refusal's description (`rangeErrDesc`)
+        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv
+        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv
+        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv
         · icases Hfu with (%Hfu | Hfu)
           · exact absurd hm Hfu
           icases HΨr with ⟨HΨf, -⟩

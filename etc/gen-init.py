@@ -3746,6 +3746,13 @@ _V_HIST = ['watchSendLoopWatchStreamDuration', 'watchSendLoopWatchStreamDuration
            'watchSendLoopControlStreamDuration', 'watchSendLoopProgressDuration']
 _V_WERRS = ['ErrGRPCInvalidAuthToken', 'ErrGRPCAuthOldRevision', 'ErrGRPCUserEmpty',
             'ErrGRPCPermissionDenied', 'ErrGRPCWatchCanceled']
+# (kvscw, #84, 2026-12-05) the indices of `context.Canceled`/`DeadlineExceeded` among `toGRPCErrorMap`'s
+# keys (checked against the literal below, `_EMKEYS`), and the unfolding that decides their messages are
+# neither read error's description nor a KV refusal's (`ctxErrDescs`)
+_EMKEYS_CTX = (51, 52)
+_UNF_ALLD = ('unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc '
+             'go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc '
+             'go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide')
 SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc'] = dict(
     doc="""Its fact (`v3rpcInit`, `Base.lean`): its error map `toGRPCErrorMap` and counter vector
 `clientRequests` with its label names (the map untranslated: the trust-boundary axiom
@@ -3786,7 +3793,12 @@ specs; until 2026-11-19 the trust-boundary axioms `<X>_init`),
              'ihave Hpi : (go_etcd_io.etcd.cache.v3.etcdserverpbInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hd2',
              'icases Hpi with ⟨#HSO, #HST, -, #HDescs⟩',
-             'ihave ⟨#HCL, -⟩ := EtcdGrove.ContextReadErrs.errs_strong $$ Hd1', "-- (incomingof Part B) the context errors are keys of the map, so neither read error's description", 'ihave #HCD : (ctxErrDescs : IProp GF) $$ []', '· ihave #Hci : (_root_.Perennial.context.isInit : IProp GF) $$ []', '  · iapply _root_.Perennial.context.isInit_access $$ Hd1', '  iNamed Hci', '  icases HCanceledCell with ⟨%xc, #Hxc, -⟩', '  unfold ctxErrDescs', '  isplitl []', '  · iexists _; iframe Hxc', '    ihave %hs := KtoGRPCErrorMap $$ %_root_.Perennial.context.Canceled %_ %(by mem_tac) Hxc', '    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hs', '    ihave ⟨%m1, #D1, %h1⟩ := grpcErrMapOk_key $$ PtoGRPCErrorMap %hv', '    iexists m1; iframe D1; ipureintro; exact h1', '  · iexists _; iframe HDeadlineExceededTy', '    ihave %hs := KtoGRPCErrorMap $$ %_root_.Perennial.context.DeadlineExceeded %_ %(by mem_tac)', '      HDeadlineExceededTy', '    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hs', '    ihave ⟨%m1, #D1, %h1⟩ := grpcErrMapOk_key $$ PtoGRPCErrorMap %hv', '    iexists m1; iframe D1; ipureintro; exact h1',
+             'ihave ⟨#HCL, -⟩ := EtcdGrove.ContextReadErrs.errs_strong $$ Hd1', "-- (incomingof Part B) the context errors are keys of the map, so neither read error's description", 'ihave #HCD : (ctxErrDescs : IProp GF) $$ []',
+             # (kvscw, #84, 2026-12-05) the map's keys `context.Canceled`, `context.DeadlineExceeded`, with
+             # their messages as descriptions (`KV<i>`): neither read error's nor a KV refusal's
+             '· unfold ctxErrDescs', '  isplitl []',
+             f'  · iexists k{_EMKEYS_CTX[0]}; iframe KP{_EMKEYS_CTX[0]}; iexists _; iframe KD{_EMKEYS_CTX[0]}; ipureintro; {_UNF_ALLD}',
+             f'  · iexists k{_EMKEYS_CTX[1]}; iframe KP{_EMKEYS_CTX[1]}; iexists _; iframe KD{_EMKEYS_CTX[1]}; ipureintro; {_UNF_ALLD}',
              'ihave #HCP : (∃ e : GoInterfaceOk, globalAddr _root_.Perennial.context.Canceled ↦□ GoInterface.ok e ∗',
              '    ⌜_root_.Perennial.errors.IsPointerError e⌝ : IProp GF) $$ []',
              '· iunfold EtcdGrove.errVarLeaf at HCL', '  icases HCL with ⟨%e, #He, %Hl, -⟩',
@@ -3964,6 +3976,7 @@ _GA = r'\(App \(Val \(GoInstruction \(GoLoad go\.error\)\)\) \(App \(Val \(GoIns
 _EMKEYS = re.findall(r'\(Let "\$k\d+" ' + _GA, _V3C)
 _EMVALS = re.findall(r'\(Let "\$v\d+" ' + _GA, _V3C)
 assert len(_EMKEYS) == 53 and len(_EMVALS) == 53, (len(_EMKEYS), len(_EMVALS))
+assert (_EMKEYS.index('context.Canceled'), _EMKEYS.index('context.DeadlineExceeded')) == _EMKEYS_CTX, _EMKEYS
 _RT = 'go_etcd_io.etcd.api.v3.v3rpc.rpctypes.'
 _VIDX = {x: j for j, (x, _) in enumerate(_RPC_MAPVALS)}
 _VMSG = dict(_RPC_MAPVALS)
