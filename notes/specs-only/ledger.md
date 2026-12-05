@@ -39,7 +39,7 @@ One entry per defect, newest first, in this format:
   Stage 2, separately posted: drop the premises the bugs forced (`siblingSafeL`, `¬ cutEarly` in
   `txnModelIn`/`txnGetsOk`, txnlin's compare-only exclusion), and `txnSerializable` -> `txnServedLocally` in the
   client and server specs; and the spec plan's three statements follow.
-- **Decision.** Pending (coordinator-E, #84).
+- **Decision.** OK to stage 1, (a), (b), (c) (coordinator-E, #84 7446384652); gate: a non-author review of the seven axioms reaching the changed range model, with the Lean `nomention` result at the gates.
 
 ## 2026-12-04: three nullary or workload `Prop`s of the spec plan converge to #89's forms: `Grpc.msgsFit`, `Lease.leasesOutliveRun`, `Auth.recordsFit`'s value bound (#89, its plan's F-a; #89 lead, helper specplan)
 
