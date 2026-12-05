@@ -216,8 +216,8 @@ theorem pbLeaseCheckpointRespC_ownedOk
     pbLeaseCheckpointRespO_ownCFresh, pbLeaseCheckpointRespO_anyC, pbEncC_pbLeaseCheckpointRespC]
   try dsimp only [pbLeaseCheckpointRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : LeaseCheckpointRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : LeaseCheckpointRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.LeaseCheckpointResponse) : IProp GF) ⊢ leaseCheckpointRespAny l

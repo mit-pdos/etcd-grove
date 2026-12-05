@@ -237,8 +237,9 @@ theorem pbWatchRequestU_codecAtW :
     have hcc : c' = c := huniq c' trivial
       ((EtcdPb.pbWatchReqC_ufValid c').2 (watchReqNoUf_ufOk hu')) he.symm
     subst hcc
-    change EtcdPb.watchReqOwnC l c' ⊢ |={⊤}=> watchReqRecvU l m
+    change EtcdPb.watchReqDecC l c' ⊢ |={⊤}=> watchReqRecvU l m
     iintro H
+    imod (EtcdPb.watchReqDecC_own l c' ⊤) $$ H with H
     imodintro
     unfold watchReqRecvU
     rw [pbWatchReqO_ownC_eq]

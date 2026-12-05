@@ -930,9 +930,6 @@ lease_lessor__Stop:
 # (prove-ps2-members, 2026-11-22) the cluster's `SetBackend`, proved from its body (an axiom until then)
 schema_membershipBackend__MustCreateBackendBuckets: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 membership_RaftCluster__SetBackend: schema_membershipBackend__MustCreateBackendBuckets
-# (D22 receiver epochs, S8d, W6, 2026-10-25) `applySnapshot`'s cluster `Recover`, an axiom true of
-# the Go code over an image good for the cluster (its spec's docstring).
-membership_RaftCluster__Recover:
 apply_NewUberApplier: @
 # (D21 M2, 2026-10-19) the inbound path from the transport (`rafthttp.Raft`, NetBridge.lean):
 # `Process` and the reports with their bodies, the node API's methods (`NodeApiLink.lean`, `=`),
@@ -1056,6 +1053,10 @@ etcdserver_bootstrapCluster: etcdserver_bootstrapNewClusterNoWAL etcdserver_boot
 membership_RaftCluster__ID+O:
 membership_RaftCluster__buildMembershipMetric: types_ID__String_ptr prometheus_GaugeVec__WithLabelValues prometheus_gauge__Set
 membership_RaftCluster__SetID: membership_RaftCluster__buildMembershipMetric
+# (D22 receiver epochs, S8d, W6, 2026-10-25) `applySnapshot`'s cluster `Recover`: an axiom until
+# recover-proof (2026-12-04), now proved from its body, with `UnsafeLoad`'s.
+membership_RaftCluster__UnsafeLoad: schema_membershipBackend__ClusterVersionFromBackend schema_membershipBackend__MustReadMembersFromBackend schema_membershipBackend__DowngradeInfoFromBackend
+membership_RaftCluster__Recover: membership_RaftCluster__UnsafeLoad membership_RaftCluster__buildMembershipMetric v3_MustParse version_MustDetectDowngrade api_UpdateCapability setIsLearnerMetric types_ID__String_ptr zap_Logger__Info zap_String zap_Strings zap_Bool Version__String version_Cluster prometheus_GaugeVec__With
 membership_ValidateMaxLearnerConfig:
 schema_membershipBackend__MustCreateBackendBuckets+Fresh: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 membership_RaftCluster__SetBackend+Fresh: schema_membershipBackend__MustCreateBackendBuckets+Fresh

@@ -195,8 +195,8 @@ theorem pbHashKVReqC_ownedOk
     pbHashKVReqO_ownCFresh, pbHashKVReqO_anyC, pbEncC_pbHashKVReqC]
   dsimp only [pbHashKVReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : HashKVReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : HashKVReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.HashKVRequest) : IProp GF) ⊢ hashKVReqAny l

@@ -200,8 +200,8 @@ theorem pbStrValC_ownedOk
     pbStrValO_ownCFresh, pbStrValO_anyC, pbEncC_pbStrValC]
   dsimp only [pbStrValO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : StrValC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : StrValC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val wrapperspb.StringValue) : IProp GF) ⊢ strValAny l

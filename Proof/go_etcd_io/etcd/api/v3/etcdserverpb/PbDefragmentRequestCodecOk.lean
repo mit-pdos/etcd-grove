@@ -195,8 +195,8 @@ theorem pbDefragReqC_ownedOk
     pbDefragReqO_ownCFresh, pbDefragReqO_anyC, pbEncC_pbDefragReqC]
   dsimp only [pbDefragReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : DefragReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : DefragReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.DefragmentRequest) : IProp GF) ⊢ defragReqAny l

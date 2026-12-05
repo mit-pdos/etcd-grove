@@ -195,8 +195,8 @@ theorem pbAuthRoleListReqC_ownedOk
     pbAuthRoleListReqO_ownCFresh, pbAuthRoleListReqO_anyC, pbEncC_pbAuthRoleListReqC]
   dsimp only [pbAuthRoleListReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthRoleListReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthRoleListReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthRoleListRequest) : IProp GF) ⊢ authRoleListReqAny l

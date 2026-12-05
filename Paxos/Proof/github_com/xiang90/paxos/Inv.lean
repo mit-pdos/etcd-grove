@@ -121,10 +121,6 @@ structure PaxosOK (acc : AccMap) (pf : PfMap) (props : PropMap) (reg : RegMap) (
 
 theorem sintZ_inj {m m' : w64} (h : sint.Z m = sint.Z m') : m = m' := BitVec.toInt_inj.mp h
 
-theorem chosen_choosable {acc : AccMap} {st m v} (h : chosen acc m v) : choosable acc st m v := by
-  obtain ⟨Q, hQ, h⟩ := h
-  exact ⟨Q, hQ, fun a ha => .inl (h a ha)⟩
-
 /-- Agreement: two chosen proposals have the same value. -/
 theorem chosen_agree {acc pf props reg st d} (H : PaxosOK acc pf props reg st d)
     (m m' : w64) (v v' : GoString) (h : chosen acc m v) (h' : chosen acc m' v') : v = v' := by
@@ -1062,46 +1058,6 @@ theorem inv_pf_prop (Γ : Names) (E : CoPset) (a n k : w64) (w : GoString) (hE :
   · simp only [hk0, ↓reduceIte]
     obtain ⟨-, hp, -⟩ := HOK.acc_wf a k w (hacc hk0)
     iapply BigSepM.bigSepM_lookup (Φ := fun n w => propW (GF := GF) Γ n w) hp $$ Hpropss
-
-/-- An issued proposal's number is positive. -/
-theorem inv_prop_pos (Γ : Names) (E : CoPset) (n : w64) (w : GoString) (hE : ↑paxosN ⊆ E) :
-    isPaxos (GF := GF) Γ ⊢ propW Γ n w ={E}=∗ ⌜0 < sint.Z n⌝ := by
-  unfold isPaxos
-  iintro #Hinv Hp
-  iinv Hinv with Hi Hclose
-  unfold paxosInv
-  icases Hi with ⟨%acc, %pf, %props, %reg, %st, %d, >Hacc, >Hpf, >Hprops, >Hreg, >Hst, >Hdec,
-    >Hshot, >#Haccs, >#Hpfs, >#Hpropss, Hshotw, >Hptoks, Hregs, >%HOK⟩
-  ihave %h := propW_lookup $$ Hprops Hp
-  imod Hclose $$ [Hacc Hpf Hprops Hreg Hst Hdec Hshot Hshotw Hptoks Hregs] with -
-  · inext
-    iexists acc, pf, props, reg, st, d
-    iframe # ∗
-    ipureintro; exact HOK
-  imodintro; ipureintro; exact (HOK.props_wf n w h).1
-
-/-- One value per number: two acceptances of number `n` have the same value. -/
-theorem inv_acc_agree (Γ : Names) (E : CoPset) (a b n : w64) (v v' : GoString)
-    (hE : ↑paxosN ⊆ E) :
-    isPaxos (GF := GF) Γ ⊢ accW Γ a n v -∗ accW Γ b n v' ={E}=∗ ⌜v = v'⌝ := by
-  unfold isPaxos
-  iintro #Hinv Ha Hb
-  iinv Hinv with Hi Hclose
-  unfold paxosInv
-  icases Hi with ⟨%acc, %pf, %props, %reg, %st, %d, >Hacc, >Hpf, >Hprops, >Hreg, >Hst, >Hdec,
-    >Hshot, >#Haccs, >#Hpfs, >#Hpropss, Hshotw, >Hptoks, Hregs, >%HOK⟩
-  ihave %ha := accW_lookup $$ Hacc Ha
-  ihave %hb := accW_lookup $$ Hacc Hb
-  obtain ⟨-, hpa, -⟩ := HOK.acc_wf a n v ha
-  obtain ⟨-, hpb, -⟩ := HOK.acc_wf b n v' hb
-  imod Hclose $$ [Hacc Hpf Hprops Hreg Hst Hdec Hshot Hshotw Hptoks Hregs] with -
-  · inext
-    iexists acc, pf, props, reg, st, d
-    iframe # ∗
-    ipureintro; exact HOK
-  imodintro
-  ipureintro
-  rw [hpa] at hpb; cases hpb; rfl
 
 /-- A quorum `Q` accepted proposals numbered `n`, one of them `(n, v)`: `v` is chosen (one value
 per number). -/

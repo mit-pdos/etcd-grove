@@ -20,7 +20,8 @@ its instance (`etcdserverpb/PbRangeResponse.lean`), with the bridge `CodecAtE`, 
 `rangeRespOwnP`), although its decoder owns it fully (`rangeRespDecSt`); the old pair follows but for that
 fraction (`rangeRespRecvU_recv`, the slice at `∃ ds`). Closing it needs a law of the instance (an ask for
 #37): the decoded message (`decC`) holding its `Kvs` slice at `DFrac.own 1`, e.g. `decC` an owned form whose
-slice fraction is full (`rangeRespDecSt_freeze` already produces it before it forgets the fraction).
+slice fraction is full (`rangeRespDecSt_freeze` already produces it before it forgets the fraction). (#37, 2026-12-04:
+the instance now has it: `decC` is `rangeRespDecC`, the slice whole, and `rangeRespDecC_split` gives `rangeRespKvsOwn`.)
 -/
 module
 
@@ -228,9 +229,10 @@ theorem pbRangeResponseU_codecAt :
     obtain ⟨c', hc', ⟨hu', hs'⟩, heq⟩ := henc
     have hcc : c' = c := huniq c' trivial ((pbRangeRespC_ufValid c').2 hu') heq.symm
     subst hcc
-    change rangeRespOwnC l c' ⊢
+    change rangeRespDecC l c' ⊢
       |={⊤}=> rangeRespRecvU l (rangeRespToM c') ∗ rangeRespRecvOwnU l (rangeRespToM c')
     iintro H
+    ihave H := rangeRespDecC_own l c' $$ H
     icases rangeRespOwnC_nn l c' $$ H with ⟨H, %Hnn⟩
     imodintro
     unfold rangeRespRecvU rangeRespRecvOwnU
