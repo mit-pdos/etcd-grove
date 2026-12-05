@@ -59,7 +59,7 @@ def walStart (L : GooseLocalGS GF) (W : WalGS GF) (C : WalCodec) (Mr : WalMarsha
     walGhost (W := W) s ∗ walCreatingAuth (W := W) ∅ ∗ walTailsAuth (W := W) ∅ ∗
     walParkAuth (W := W) true ∗ walDirKeysAuth (W := W) ∅ ∗ walCutAuth (W := W) none ∗
     walOutAuth (W := W) WalOut.empty ∗ walNamesAuth (W := W) none ∗ walSplitAuth (W := W) [] ∗
-    walSplitFrag (W := W) [] ∗ (walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) ∅) ∗ ⌜s.area = r⌝ ∗
+    walSplitFrag (W := W) [] ∗ (walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) ∅ ∅) ∗ ⌜s.area = r⌝ ∗
     ([∗list] i ∈ is, osFileStartO (L := L) i (fo i)) ∗
     ⌜is.Nodup ∧ (∀ i ∈ is, Named m i → (fo i).isSome) ∧
       ((segsAll Ls).map (·.ino)).Nodup ∧ WalsStart C Mr R jr s Ls m ∧

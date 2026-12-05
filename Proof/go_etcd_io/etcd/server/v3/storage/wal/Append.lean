@@ -120,7 +120,7 @@ theorem walTailsRes_append (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState)
   iintro ⟨%T, HTa, %HTo, %HTi, HTm, HL⟩ Hk Hv
   icases walTailKey_lookup T dir γ $$ HTa Hk with %HT
   icases walLentRes_zeros T Ls dir γ $$ Hk HL with ⟨%HZk, Hk, HL⟩
-  icases walLentRes_tt_key (W := W) dir γ (by rw [HT]; simp) (fun d => d ≠ dir ∧ tornIn C Mr s Ls d)
+  icases walLentRes_tt_key (W := W) dir γ (by rw [HT]; simp) (tcOff dir (tornClean C Mr s Ls))
     (fun d e h => ⟨e, h⟩) $$ Hk HL with ⟨Hk, HL⟩
   ihave ⟨Hent, HTm⟩ := (BigSepM.bigSepM_delete (Φ := fun (dir : GoString) (γ : GName) =>
     iprop(∃ (d : WalDur) (lay : WalLay) (g : SegG),
@@ -139,7 +139,7 @@ theorem walTailsRes_append (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState)
   iframe Hk Hv
   iintro %hc
   iexists T
-  ihave HL := walLentRes_tt (W := W) _ (tornIn_off (s' := walAppS s dir d o) (Ls' := Ls)
+  ihave HL := walLentRes_tt (W := W) (tornClean C Mr (walAppS s dir d o) Ls) (tornIn_off (s' := walAppS s dir d o) (Ls' := Ls)
     (fun k hk => walAppS_lookup_ne s dir d o hk) (fun _ _ => rfl)) $$ HL
   iframe HTa HL
   isplitr
