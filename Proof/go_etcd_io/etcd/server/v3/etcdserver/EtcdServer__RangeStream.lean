@@ -419,7 +419,7 @@ theorem EtcdServer.RangeStream.wp_proof
     obtain ⟨γa, hM⟩ : ∃ γa, E.authMode = .on γa := by
       unfold apply.AEnv.authOn at hon
       cases hM : E.authMode with
-      | off => simp_all [auth.AuthMode.isOn]
+      | offN γo => obtain rfl := E.offN_default hM; simp_all [auth.AuthMode.isOn]
       | any => exact absurd hM hany
       | on γa => exact ⟨γa, rfl⟩
     -- the store's range check at the reader's lower bound `n`

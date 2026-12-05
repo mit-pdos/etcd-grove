@@ -395,7 +395,8 @@ theorem srvSnapAppliedM_of_G (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci
       srvSnapAppliedM E.authOn s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl := by
   cases hM : E.authMode with
   | any => exact absurd hM hany
-  | off =>
+  | offN γo =>
+    obtain rfl := E.offN_default hM
     have hon : E.authOn = false := by simp [apply.AEnv.authOn, hM]
     rw [hon]
     exact srvSnapAppliedG_off s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl hM

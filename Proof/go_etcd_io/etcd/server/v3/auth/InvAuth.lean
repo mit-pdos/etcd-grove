@@ -227,7 +227,7 @@ theorem cacheOk_lookup (M : AuthMode) (Mp : GMap GoString Loc) (user : GoString)
     iexists i, sta
     iframe Hst
     ipureintro; exact Hent
-  | off =>
+  | offN _ =>
     unfold cacheOk entryVerdict
     iintro Hall
     ihave #Hp := BigSepM.bigSepM_lookup (Φ := fun (_ : GoString) (p : Loc) =>
@@ -256,7 +256,7 @@ theorem cacheOk_absent (M : AuthMode) (Mp : GMap GoString Loc) (user k e : GoStr
     iframe Hst
     ipureintro
     exact cacheVerdictP_absent sta Mp user k e pt Hdom h
-  | off => unfold cacheVerdict; iintro -; itrivial
+  | offN _ => unfold cacheVerdict; iintro -; itrivial
   | any => unfold cacheVerdict; iintro -; itrivial
 
 /-- **The check's result over the entry's trees is the verdict**: the point query
@@ -277,7 +277,7 @@ theorem cacheVerdict_entry (M : AuthMode) (user k e : GoString)
     iframe Hst
     ipureintro
     exact cacheVerdictP_entry sta user k e pt b Lr Lw hpt Hent hb
-  | off => unfold cacheVerdict; iintro -; itrivial
+  | offN _ => unfold cacheVerdict; iintro -; itrivial
   | any => unfold cacheVerdict; iintro -; itrivial
 
 theorem cacheVerdict_any (user k e : GoString) (pt : go_etcd_io.etcd.api.v3.authpb.Permission_Type)
@@ -285,7 +285,7 @@ theorem cacheVerdict_any (user k e : GoString) (pt : go_etcd_io.etcd.api.v3.auth
   unfold cacheVerdict; itrivial
 
 theorem cacheVerdict_off (user k e : GoString) (pt : go_etcd_io.etcd.api.v3.authpb.Permission_Type)
-    (b : Bool) : ⊢ cacheVerdict (GF := GF) .off user k e pt b := by
+    (b : Bool) {γo : OffNames} : ⊢ cacheVerdict (GF := GF) (.offN γo) user k e pt b := by
   unfold cacheVerdict; itrivial
 
 /-- **A share `q` of the field `enabled`'s ghost variable at `b`** in the mode `M` (the auth plan's
@@ -304,7 +304,7 @@ theorem enG_split (M : AuthMode) (q1 q2 : Qp) (b : Bool) :
     enG (GF := GF) M (q1 + q2) b ⊣⊢ enG M q1 b ∗ enG M q2 b := by
   cases M with
   | on γa => exact (ghostVar_fractional γa.fen b).fractional q1 q2
-  | off =>
+  | offN _ =>
     simp only [enG]
     constructor
     · iintro -; isplitl []; itrivial; itrivial
@@ -322,23 +322,138 @@ theorem enG_agree (M : AuthMode) (q1 q2 : Qp) (b1 b2 : Bool) (hM : M.isOn = true
     simp only [enG]
     iintro ⟨H1, H2⟩
     iapply (ghostVar_agree γa.fen b1 q1 b2 q2) $$ H1 H2
-  | off => cases hM
+  | offN _ => cases hM
   | any => exact absurd rfl hA
 
-/-- What `enabledMu` guards at `q` in the mode `M`: half of `enabled` (the other half is the
+/-- **The guard's share of a field at `q`** in the mode `M` (#89 1d.2, 2026-12-05): in the off modes
+all of `q` (no admin side holds the other half: `flagAt`, `cacheAt` are pure off), otherwise half. -/
+def guardQ (M : AuthMode) (q : Qp) : Qp :=
+  match M with
+  | .offN _ => q
+  | _ => q.half
+
+theorem guardQ_add (M : AuthMode) (q1 q2 : Qp) : guardQ M (q1 + q2) = guardQ M q1 + guardQ M q2 := by
+  cases M <;> simp only [guardQ] <;> first | rfl | exact Subtype.ext (by grind)
+
+theorem guardQ_ne_off (M : AuthMode) (q : Qp) (h : M.isOn = true) : guardQ M q = q.half := by
+  cases M with
+  | offN _ => cases h
+  | any => rfl
+  | on _ => rfl
+
+/-- What `enabledMu` guards at `q` in the mode `M` (off: all of `q`, `guardQ`; #89 1d.2): half of `enabled` (the other half is the
 admin side's, `enabledHalf`: `UserDelete`, `UserRevokeRole` and `RoleDelete` read the flag
 outside the lock, in the apply thread, which alone writes it, under the lock, with both halves;
 S4), a recorded state's flag (`enabledVerdict`: in `off` false, in `on γa` some recorded state's;
 the auth plan's S3). -/
 def enabledP (st : Loc) (M : AuthMode) (q : Qp) : IProp GF :=
-  iprop(∃ b : Bool, aF go!"enabled" st ↦{DFrac.own q.half} b ∗ enabledVerdict M b ∗ enG M q.half b)
+  iprop(∃ b : Bool, aF go!"enabled" st ↦{DFrac.own (guardQ M q)} b ∗ enabledVerdict M b ∗ enG M q.half b)
 
-/-- **The admin side's half of `enabled` at `b`** (the auth plan's E2r): the field at half, for
+/-- **The admin side's half of `enabled` at `b`** (the auth plan's E2r; off, only `b = false`: the
+guard holds the field whole, #89 1d.2): the field at half, for
 the apply thread's checks (`IsAuthEnabled.specL`: the guard's half agrees), with (E3h) a quarter of
 its value's ghost variable (`enG`; the guard holds a half, the store's freshness the other
 quarter, `revFresh`). -/
 def flagAt (st : Loc) (M : AuthMode) (b : Bool) : IProp GF :=
-  iprop(aF go!"enabled" st ↦{DFrac.own (1 : Qp).half} b ∗ enG M (1 : Qp).half.half b)
+  match M with
+  | .offN _ => iprop(⌜b = false⌝)
+  | _ => iprop(aF go!"enabled" st ↦{DFrac.own (1 : Qp).half} b ∗ enG M (1 : Qp).half.half b)
+
+/-- `flagAt` outside the off modes. -/
+theorem flagAt_ne_off (st : Loc) (M : AuthMode) (b : Bool) (h : M.isOn = true) :
+    flagAt (GF := GF) st M b =
+      iprop(aF go!"enabled" st ↦{DFrac.own (1 : Qp).half} b ∗ enG M (1 : Qp).half.half b) := by
+  cases M with
+  | offN _ => cases h
+  | any => rfl
+  | on _ => rfl
+
+theorem flagAt_F (st : Loc) (M : AuthMode) (b : Bool) (h : M.isOn = true) :
+    flagAt (GF := GF) st M b ⊢
+      aF go!"enabled" st ↦{DFrac.own (1 : Qp).half} b ∗ enG M (1 : Qp).half.half b := by
+  rw [flagAt_ne_off st M b h] <;> exact .rfl
+
+theorem flagAt_of_F (st : Loc) (M : AuthMode) (b : Bool) (h : M.isOn = true) :
+    aF go!"enabled" st ↦{DFrac.own (1 : Qp).half} b ∗ enG M (1 : Qp).half.half b ⊢
+      flagAt (GF := GF) st M b := by
+  rw [flagAt_ne_off st M b h] <;> exact .rfl
+
+theorem flagAt_off (st : Loc) (γo : OffNames) : ⊢ flagAt (GF := GF) st (.offN γo) false := by
+  unfold flagAt; ipureintro; rfl
+
+/-- **The flag's field whole under the write lock** (`Recover`, `AuthEnable`, `AuthDisable`; #89 1d.2):
+the guard's share (`guardQ`) with the admin side's `flagAt` at the same value, and the admin side's
+quarter of the ghost variable (`enG`; nothing off). -/
+theorem enabled_join (st : Loc) (M : AuthMode) (b : Bool) :
+    aF go!"enabled" st ↦{DFrac.own (guardQ M 1)} b ∗ flagAt (GF := GF) st M b ⊢
+      aF go!"enabled" st ↦{DFrac.own 1} b ∗ enG M (1 : Qp).half.half b := by
+  cases M with
+  | offN _ =>
+    simp only [guardQ, flagAt, enG]
+    iintro ⟨H, -⟩; iframe H
+  | any =>
+    simp only [guardQ, flagAt]
+    iintro ⟨H, H0, Hq⟩
+    iframe Hq
+    iapply (typedPointsto_half_split _ _ (1 : Qp)).2; iframe H H0
+  | on γa =>
+    simp only [guardQ, flagAt]
+    iintro ⟨H, H0, Hq⟩
+    iframe Hq
+    iapply (typedPointsto_half_split _ _ (1 : Qp)).2; iframe H H0
+
+/-- **The flag's field split back** (#89 1d.2): the guard's share and the admin side's `flagAt` at a
+value of the mode (off, `false`: the verdict). -/
+theorem enabled_split (st : Loc) (M : AuthMode) (b : Bool) :
+    enabledVerdict (GF := GF) M b ∗ aF go!"enabled" st ↦{DFrac.own 1} b ∗ enG M (1 : Qp).half.half b ⊢
+      aF go!"enabled" st ↦{DFrac.own (guardQ M 1)} b ∗ flagAt st M b := by
+  cases M with
+  | offN _ =>
+    simp only [guardQ, flagAt, enabledVerdict]
+    iintro ⟨%Hb, H, -⟩; iframe H; ipureintro; exact Hb
+  | any =>
+    simp only [guardQ, flagAt]
+    iintro ⟨-, H, Hq⟩
+    icases (typedPointsto_half_split _ _ (1 : Qp)).1 $$ H with ⟨H, H0⟩
+    iframe H H0 Hq
+  | on γa =>
+    simp only [guardQ, flagAt]
+    iintro ⟨-, H, Hq⟩
+    icases (typedPointsto_half_split _ _ (1 : Qp)).1 $$ H with ⟨H, H0⟩
+    iframe H H0 Hq
+
+/-- `IsAuthEnabled` answered `true`: not an off mode. -/
+theorem enabledVerdict_true_isOn (M : AuthMode) :
+    enabledVerdict (GF := GF) M true ⊢ ⌜M.isOn = true⌝ := by
+  cases M with
+  | offN _ => unfold enabledVerdict; iintro %H; cases H
+  | any => iintro -; ipureintro; rfl
+  | on γa => iintro -; ipureintro; rfl
+
+/-- **The guard's flag agrees with the admin side's** (`IsAuthEnabled` under the admin side's
+`flagAt`): in the off modes both are `false` (the verdict, `flagAt`), otherwise the field's halves. -/
+theorem flagAt_agree (st : Loc) (M : AuthMode) (q : Qp) (b b' : Bool) :
+    enabledVerdict (GF := GF) M b' ⊢ aF go!"enabled" st ↦{DFrac.own (guardQ M q)} b' -∗ flagAt st M b -∗
+      ⌜b' = b⌝ ∗ aF go!"enabled" st ↦{DFrac.own (guardQ M q)} b' ∗ flagAt st M b := by
+  cases M with
+  | offN γo =>
+    simp only [enabledVerdict, flagAt]
+    iintro %Hv Hb %Hf
+    iframe Hb
+    isplitr; · ipureintro; rw [Hv, Hf]
+    ipureintro; exact Hf
+  | any =>
+    simp only [flagAt]
+    iintro - Hb ⟨Hf, Hq⟩
+    icombine Hb Hf gives %h
+    iframe Hb Hf Hq
+    ipureintro; first | exact h | exact h.symm | exact h.2 | exact h.2.symm
+  | on γa =>
+    simp only [flagAt]
+    iintro - Hb ⟨Hf, Hq⟩
+    icombine Hb Hf gives %h
+    iframe Hb Hf Hq
+    ipureintro; first | exact h | exact h.symm | exact h.2 | exact h.2.symm
 
 /-- **The admin side's half of `enabled`** (S4): the flag at half, with its verdict. -/
 def enabledHalf (st : Loc) (M : AuthMode) : IProp GF :=
@@ -452,7 +567,7 @@ theorem caGM_split (M : AuthMode) (q1 q2 : Qp) (mp : GoMap) (Mp : GMap GoString 
       iexists j, sj
       iframe Hs Hc
       iapply ((ghostVar_fractional γa.fca (mp, j)).fractional q1 q2).2 $$ [$H1 $H2]
-  | off =>
+  | offN _ =>
     simp only [caGM]
     constructor
     · iintro -; isplitl []; itrivial; itrivial
@@ -480,7 +595,7 @@ theorem caA_congr (M : AuthMode) (mp : GoMap) (sa sb : AuthState) (h : permView 
     simp only [caA]
     iintro ⟨%j, %sj, H, #Hs, %Hp⟩
     iexists j, sj; iframe H Hs; ipureintro; rw [Hp, h]
-  | off => simp only [caA]; iintro -; itrivial
+  | offN _ => simp only [caA]; iintro -; itrivial
   | any => simp only [caA]; iintro -; itrivial
 
 /-- What `rangePermCacheMu` guards at `q` in the mode `M`: half of the field `rangePermCache`
@@ -489,17 +604,86 @@ theorem caA_congr (M : AuthMode) (mp : GoMap) (sa sb : AuthState) (h : permView 
 it points to, read-only (`refreshRangePermCache` builds a new map and never writes it again), its
 model `cacheOk`, and (E3h) half of the cache's ghost variable at the map (`caGM`). -/
 def cacheP (st : Loc) (M : AuthMode) (q : Qp) : IProp GF :=
-  iprop(∃ (mp : GoMap) (Mp : GMap GoString Loc), aF go!"rangePermCache" st ↦{DFrac.own q.half} mp ∗
+  iprop(∃ (mp : GoMap) (Mp : GMap GoString Loc), aF go!"rangePermCache" st ↦{DFrac.own (guardQ M q)} mp ∗
     mp ↦${DFrac.discard} Mp ∗ cacheOk M Mp ∗ caGM M q.half mp Mp)
 
 /-- **The admin side's half of the cache at the state `sta`** (the auth plan's E2r): half of the
 field `rangePermCache`, the map it points to (read-only) and the map's model, `sta`'s cache
 (`cacheOf`); what `refreshRangePermCache` gives the apply thread back; with (E3h) a quarter of the
-cache's ghost variable at the map (`caA`). -/
+cache's ghost variable at the map (`caA`). Off, nothing (the guard holds the field whole; #89 1d.2). -/
 def cacheAt (st : Loc) (M : AuthMode) (sta : AuthState) : IProp GF :=
-  iprop(∃ (mp : GoMap) (Mp : GMap GoString Loc),
+  match M with
+  | .offN _ => iprop(True)
+  | _ => iprop(∃ (mp : GoMap) (Mp : GMap GoString Loc),
     aF go!"rangePermCache" st ↦{DFrac.own (1 : Qp).half} mp ∗ mp ↦${DFrac.discard} Mp ∗ cacheOf sta Mp ∗
     caA M mp sta)
+
+/-- `cacheAt` outside the off modes. -/
+theorem cacheAt_ne_off (st : Loc) (M : AuthMode) (sta : AuthState) (h : M.isOn = true) :
+    cacheAt (GF := GF) st M sta = iprop(∃ (mp : GoMap) (Mp : GMap GoString Loc),
+      aF go!"rangePermCache" st ↦{DFrac.own (1 : Qp).half} mp ∗ mp ↦${DFrac.discard} Mp ∗
+        cacheOf sta Mp ∗ caA M mp sta) := by
+  cases M with
+  | offN _ => cases h
+  | any => rfl
+  | on _ => rfl
+
+theorem cacheAt_F (st : Loc) (M : AuthMode) (sta : AuthState) (h : M.isOn = true) :
+    cacheAt (GF := GF) st M sta ⊢ ∃ (mp : GoMap) (Mp : GMap GoString Loc),
+      aF go!"rangePermCache" st ↦{DFrac.own (1 : Qp).half} mp ∗ mp ↦${DFrac.discard} Mp ∗
+        cacheOf sta Mp ∗ caA M mp sta := by
+  rw [cacheAt_ne_off st M sta h] <;> exact .rfl
+
+theorem cacheAt_of_F (st : Loc) (M : AuthMode) (sta : AuthState) (h : M.isOn = true) :
+    (∃ (mp : GoMap) (Mp : GMap GoString Loc),
+      aF go!"rangePermCache" st ↦{DFrac.own (1 : Qp).half} mp ∗ mp ↦${DFrac.discard} Mp ∗
+        cacheOf sta Mp ∗ caA M mp sta) ⊢ cacheAt (GF := GF) st M sta := by
+  rw [cacheAt_ne_off st M sta h] <;> exact .rfl
+
+/-- **The cache's field whole under the write lock** (`refreshRangePermCache`; #89 1d.2): the guard's
+share (`guardQ`) with the admin side's `cacheAt` (in the off modes the guard's is all of it). -/
+theorem cache_join (st : Loc) (M : AuthMode) (mp : GoMap) (sta : AuthState) :
+    aF go!"rangePermCache" st ↦{DFrac.own (guardQ M 1)} mp ∗ cacheAt (GF := GF) st M sta ⊢
+      aF go!"rangePermCache" st ↦{DFrac.own 1} mp ∗ caA M mp sta := by
+  cases M with
+  | offN _ =>
+    simp only [guardQ, cacheAt, caA]
+    iintro ⟨H, -⟩; iframe H
+  | any =>
+    simp only [guardQ, cacheAt]
+    iintro ⟨H, ⟨%mp0, %Mp0, H0, -, -, Hq⟩⟩
+    icombine H H0 gives %Heq
+    subst Heq
+    iframe Hq
+    iapply (typedPointsto_half_split _ _ (1 : Qp)).2; iframe H H0
+  | on γa =>
+    simp only [guardQ, cacheAt]
+    iintro ⟨H, ⟨%mp0, %Mp0, H0, -, -, Hq⟩⟩
+    icombine H H0 gives %Heq
+    subst Heq
+    iframe Hq
+    iapply (typedPointsto_half_split _ _ (1 : Qp)).2; iframe H H0
+
+/-- **The cache's field split back** (`refreshRangePermCache`; #89 1d.2): the guard's share and the
+admin side's `cacheAt` at the new map of `sta`. -/
+theorem cache_split (st : Loc) (M : AuthMode) (mp : GoMap) (Mp : GMap GoString Loc) (sta : AuthState) :
+    aF go!"rangePermCache" st ↦{DFrac.own 1} mp ∗ caA (GF := GF) M mp sta ∗
+      mp ↦${DFrac.discard} Mp ∗ cacheOf sta Mp ⊢
+      aF go!"rangePermCache" st ↦{DFrac.own (guardQ M 1)} mp ∗ cacheAt st M sta := by
+  cases M with
+  | offN _ =>
+    simp only [guardQ, cacheAt]
+    iintro ⟨H, -, -, -⟩; iframe H
+  | any =>
+    simp only [guardQ, cacheAt]
+    iintro ⟨H, Hq, #HM, #Hof⟩
+    icases (typedPointsto_half_split _ _ (1 : Qp)).1 $$ H with ⟨H, H0⟩
+    iframe H; iexists mp, Mp; iframe H0 HM Hof Hq
+  | on γa =>
+    simp only [guardQ, cacheAt]
+    iintro ⟨H, Hq, #HM, #Hof⟩
+    icases (typedPointsto_half_split _ _ (1 : Qp)).1 $$ H with ⟨H, H0⟩
+    iframe H; iexists mp, Mp; iframe H0 HM Hof Hq
 
 /-- **The admin side's half of the cache** in the mode `M` (the auth plan's E2r; in `authWR`): at
 some state of the mode (`authSnap`). -/
@@ -638,6 +822,8 @@ buffer before the next read transaction begins); and, for a reader holding a low
 history's published index (`authPubLbM`), each bucket at a state no older than `i` (`authViewSnapFrom`; the auth
 plan's E3g, 2026-10-27, the reads' freshness the user chose: a state is published only once its
 batch is committed, so a real backend's read transaction begun afterwards sees it or a later one).
+Off (#89 1d.2, R19), the latest state also fits the permission cache (`permsFit`: `Recover` refreshes
+the cache from it; an off store's states have no users).
 (The auth plan's S1, 2026-10-23; until then: a token holding no state, `UnsafeGetUser` returning
 any pointer.) In `on γa`, for the backend `γc` (the auth-on snapshot plan's Freeze, 2026-11-03;
 `notes/decisions.md`, "The auth-on snapshot install"): the readers' clause and the freshness clause
@@ -668,7 +854,7 @@ def authReadTxOk (tx : GoInterface) (R : IProp GF) (M : AuthMode) (γc : AuthBkN
     □ (∀ hs : List AuthState,
       {{ R ∗ authOwn M hs }} (App (Val #(methods ti.ty go!"RLock" ti.v)) (Val #()))
       {{ RET #(); ∃ st : AuthState, Hs (BkView.uni st) ∗ authSnap M st ∗ authOwn M hs ∗
-          ⌜histLast M hs st⌝ }}) ∗
+          ⌜histLast M hs st ∧ (M.isOn = false → permsFit st)⌝ }}) ∗
     □ (∀ i : Nat,
       {{ R ∗ authPubLbM M i }} (App (Val #(methods ti.ty go!"RLock" ti.v)) (Val #()))
       {{ RET #(); ∃ v : BkView, Hs v ∗ authViewSnapFrom M i v }}) ∗
@@ -800,9 +986,10 @@ instance tokenProviderOkA_persistent (tp : GoInterface) (M : AuthMode) (A : IPro
     Persistent (tokenProviderOkA (GF := GF) tp M A) := by
   unfold tokenProviderOkA; infer_instance
 
-/-- **The token provider's contract** (what the store's invariant holds, `authInv`): some admin
-resource `A` (`tokenProviderOkA`), whose holder is the store's admin side (`tpAdmin`). -/
-def tokenProviderOk (tp : GoInterface) (M : AuthMode) : IProp GF :=
+/-- **The token provider's contract** outside the off modes (what the store's invariant holds,
+`authInv`, through `tokenProviderOk`): some admin resource `A` (`tokenProviderOkA`), whose holder is the
+store's admin side (`tpAdmin`). -/
+def tokenProviderOkF (tp : GoInterface) (M : AuthMode) : IProp GF :=
   iprop(∃ (A : IProp GF) (ti : GoInterfaceOk), ⌜tp = GoInterface.ok ti⌝ ∗
     □ (∀ (ci : GoInterfaceOk) (token : GoString) (rev : w64),
       {{ tpReady M ∗ auth.ctxDoneRecv ci }}
@@ -825,9 +1012,36 @@ def tokenProviderOk (tp : GoInterface) (M : AuthMode) : IProp GF :=
       {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
           ⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ }}))
 
+instance tokenProviderOkF_persistent (tp : GoInterface) (M : AuthMode) :
+    Persistent (tokenProviderOkF (GF := GF) tp M) := by
+  unfold tokenProviderOkF; infer_instance
+
+/-- **The token provider's contract in the mode `M`** (#89 1d.2, 2026-12-05): off, nothing (every
+caller of the provider returns early when auth is disabled; JWT's provider meets no contract here);
+otherwise `tokenProviderOkF`. -/
+def tokenProviderOk (tp : GoInterface) (M : AuthMode) : IProp GF :=
+  match M with
+  | .offN _ => iprop(True)
+  | _ => tokenProviderOkF tp M
+
 instance tokenProviderOk_persistent (tp : GoInterface) (M : AuthMode) :
     Persistent (tokenProviderOk (GF := GF) tp M) := by
-  unfold tokenProviderOk; infer_instance
+  unfold tokenProviderOk; cases M <;> infer_instance
+
+theorem tokenProviderOk_ne_off (tp : GoInterface) (M : AuthMode) (h : M.isOn = true) :
+    tokenProviderOk (GF := GF) tp M = tokenProviderOkF tp M := by
+  cases M with
+  | offN _ => cases h
+  | any => rfl
+  | on _ => rfl
+
+theorem tokenProviderOk_F (tp : GoInterface) (M : AuthMode) (h : M.isOn = true) :
+    tokenProviderOk (GF := GF) tp M ⊢ tokenProviderOkF tp M := by
+  rw [tokenProviderOk_ne_off tp M h] <;> exact .rfl
+
+theorem tokenProviderOk_of_F (tp : GoInterface) (M : AuthMode) :
+    tokenProviderOkF (GF := GF) tp M ⊢ tokenProviderOk tp M := by
+  cases M <;> simp only [tokenProviderOk] <;> iintro #H <;> first | itrivial | iexact H
 
 /-! ### The currency's invariant (R-D2, 2026-11-04)
 
@@ -987,7 +1201,7 @@ theorem beCurM_split (M : AuthMode) (q1 q2 : Qp) (γc : AuthBkNames) :
     · iintro ⟨⟨Hb1, #Hi⟩, ⟨Hb2, -⟩⟩
       iframe Hi
       iapply ((ghostVar_fractional γa.bk γc).fractional q1.half.half q2.half.half).2 $$ [$Hb1 $Hb2]
-  | off =>
+  | offN _ =>
     simp only [beCurM]
     constructor
     · iintro -; isplitl [] <;> itrivial
@@ -1040,7 +1254,7 @@ theorem authReadTxOk_latest (tx : GoInterface) (R : IProp GF) (M : AuthMode) (γ
       · iframe HT Hb'
       ipureintro; exact Hl
     iapply authTxReadsV_uni $$ Hr
-  | off =>
+  | offN _ =>
     simp only [authReadTxOk]
     iintro ⟨%ti, %h, %Hs, -, #H2, -, #Hr⟩
     iexists ti
@@ -1056,7 +1270,7 @@ theorem authReadTxOk_latest (tx : GoInterface) (R : IProp GF) (M : AuthMode) (γ
       iapply HΦ
       iexists st
       iframe Hst Hsn Hown Hw Hc
-      ipureintro; exact Hl
+      ipureintro; exact Hl.1
     iapply authTxReadsV_uni $$ Hr
   | any =>
     simp only [authReadTxOk]
@@ -1074,7 +1288,7 @@ theorem authReadTxOk_latest (tx : GoInterface) (R : IProp GF) (M : AuthMode) (γ
       iapply HΦ
       iexists st
       iframe Hst Hsn Hown Hw Hc
-      ipureintro; exact Hl
+      ipureintro; exact Hl.1
     iapply authTxReadsV_uni $$ Hr
 
 /-- Two shares merge, at the first's names (in `on γa` the names agree). -/
@@ -1091,10 +1305,38 @@ theorem beCurM_merge (M : AuthMode) (q1 q2 : Qp) (γ1 γ2 : AuthBkNames) :
       ipureintro; exact h.2
     subst h
     iapply (beCurM_split (.on γa) q1 q2 γ1).2 $$ [$H1 $H2]
-  | off => simp only [beCurM]; iintro -; itrivial
+  | offN _ => simp only [beCurM]; iintro -; itrivial
   | any => simp only [beCurM]; iintro -; itrivial
 
-/-- What `beMu` guards at `q`: the backend `be` at half the fraction, with its contract
+/-- **The backend's read contract in the mode `M`** (#89 1d.2, 2026-12-05): off, nothing (no reader
+reads the backend off: every reader returns early when auth is disabled, so `R` is unused); otherwise
+`authBackendOk`. -/
+def beOkM (be : GoInterface) (R : IProp GF) (M : AuthMode) (γc : AuthBkNames) : IProp GF :=
+  match M with
+  | .offN _ => iprop(True)
+  | _ => authBackendOk be R M γc
+
+instance beOkM_persistent (be : GoInterface) (R : IProp GF) (M : AuthMode) (γc : AuthBkNames) :
+    Persistent (beOkM (GF := GF) be R M γc) := by
+  unfold beOkM; cases M <;> infer_instance
+
+theorem beOkM_ne_off (be : GoInterface) (R : IProp GF) (M : AuthMode) (γc : AuthBkNames)
+    (h : M.isOn = true) : beOkM (GF := GF) be R M γc = authBackendOk be R M γc := by
+  cases M with
+  | offN _ => cases h
+  | any => rfl
+  | on _ => rfl
+
+theorem beOkM_ok (be : GoInterface) (R : IProp GF) (M : AuthMode) (γc : AuthBkNames)
+    (h : M.isOn = true) : beOkM (GF := GF) be R M γc ⊢ authBackendOk be R M γc := by
+  rw [beOkM_ne_off be R M γc h] <;> exact .rfl
+
+theorem beOkM_of_ok (be : GoInterface) (R : IProp GF) (M : AuthMode) (γc : AuthBkNames) :
+    authBackendOk (GF := GF) be R M γc ⊢ beOkM be R M γc := by
+  cases M <;> simp only [beOkM] <;> iintro #H <;> first | itrivial | iexact H
+
+/-- What `beMu` guards at `q`: the backend `be` at half the fraction, with its contract (off, none:
+`beOkM`; #89 1d.2)
 (`Recover` replaces it under the write lock). (D22 receiver epochs, S7c, 2026-10-23: the other half
 of `be` is the store's user's, the server's apply thread, `authBeOn`, which `Recover` takes with
 the write lock; so the user's half names the backend the store's writes go to. Until then `beMu`
@@ -1103,7 +1345,7 @@ auth-on snapshot plan's Freeze, 2026-11-03; R-D2, 2026-11-04: with the currency'
 currency, which the invariant holds). -/
 def beP (st : Loc) (R : IProp GF) (M : AuthMode) (q : Qp) : IProp GF :=
   iprop(∃ (be : AuthBackend) (γc : AuthBkNames), aF go!"be" st ↦{DFrac.own q.half} be ∗
-    authBackendOk be R M γc ∗ beCurM M q γc)
+    beOkM be R M γc ∗ beCurM M q γc)
 
 /-- **The read contract's clauses for a reader, in any mode**: the readers' clause and the
 freshness clause, each over `authCurM M q γc` (in `on γa`, the currency `authCur γc q` they take;
@@ -1145,7 +1387,7 @@ theorem authReadTxOk_rd (tx : GoInterface) (R : IProp GF) (M : AuthMode) (γc : 
       iexists st
       iframe Hst Hsn Hc
     iexact Hr
-  | off =>
+  | offN _ =>
     simp only [authReadTxOk, authCurM]
     iintro ⟨%ti, %h, %Hs, #H1, -, #H2, #Hr⟩
     iexists ti
@@ -1215,12 +1457,14 @@ def authReadTxLockedL (tx : GoInterface) (R : IProp GF) (M : AuthMode) (hs : Lis
 
 /-- The latest state's revision (S4): in `on γa`, half the ghost variable of the latest state
 (`authCurHalf`; the admin side's authority holds the other, `authOwn`), whose revision the atomic
-holds; in the other modes nothing. -/
+holds; in `offN γo` half the revision tie (`offTie`; #89 1d.2: owned by the constructor, then frozen
+at `1`); in `any` nothing. -/
 def revCur (M : AuthMode) (r : w64) : IProp GF :=
   match M with
   | .on γa => iprop(∃ st : AuthState, authCurHalf γa st ∗ ⌜uint.nat r = st.revision⌝ ∗
       ∃ hs : List AuthState, authHistRev γa hs ∗ capLb γa hs)
-  | _ => iprop(True)
+  | .offN γo => offTie γo (1 : Qp).half (uint.nat r)
+  | .any => iprop(True)
 
 instance revCur_timeless (M : AuthMode) (r : w64) : Timeless (revCur (GF := GF) M r) := by
   unfold revCur authCurHalf; cases M <;> infer_instance
@@ -1831,18 +2075,42 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 plan's S5d, 2026-10-25): the store's provider with its contract at some admin resource `A`, and
 `A`. The operations that call the provider's `enable`, `disable` or `invalidateUser` (`AuthEnable`,
 `AuthDisable`, `Recover`, `UserDelete`, `UserChangePassword`) take and give it back; like the
-authority `authOwn` it is the apply thread's (the store's only admin caller). -/
+authority `authOwn` it is the apply thread's (the store's only admin caller). Off, nothing (#89 1d.2:
+the off store calls no provider). -/
 def tpAdmin (st : Loc) (M : AuthMode) : IProp GF :=
-  iprop(∃ (tp : TokenProvider) (A : IProp GF), aF go!"tokenProvider" st ↦□ tp ∗
+  match M with
+  | .offN _ => iprop(True)
+  | _ => iprop(∃ (tp : TokenProvider) (A : IProp GF), aF go!"tokenProvider" st ↦□ tp ∗
     tokenProviderOkA tp M A ∗ A)
 
+theorem tpAdmin_ne_off (st : Loc) (M : AuthMode) (h : M.isOn = true) :
+    tpAdmin (GF := GF) st M = iprop(∃ (tp : TokenProvider) (A : IProp GF),
+      aF go!"tokenProvider" st ↦□ tp ∗ tokenProviderOkA tp M A ∗ A) := by
+  cases M with
+  | offN _ => cases h
+  | any => rfl
+  | on _ => rfl
+
+theorem tpAdmin_F (st : Loc) (M : AuthMode) (h : M.isOn = true) :
+    tpAdmin (GF := GF) st M ⊢ ∃ (tp : TokenProvider) (A : IProp GF),
+      aF go!"tokenProvider" st ↦□ tp ∗ tokenProviderOkA tp M A ∗ A := by
+  rw [tpAdmin_ne_off st M h] <;> exact .rfl
+
+theorem tpAdmin_of_F (st : Loc) (M : AuthMode) (h : M.isOn = true) :
+    (∃ (tp : TokenProvider) (A : IProp GF), aF go!"tokenProvider" st ↦□ tp ∗
+      tokenProviderOkA tp M A ∗ A) ⊢ tpAdmin (GF := GF) st M := by
+  rw [tpAdmin_ne_off st M h] <;> exact .rfl
+
+theorem tpAdmin_off (st : Loc) (γo : OffNames) : ⊢ tpAdmin (GF := GF) st (.offN γo) := by
+  unfold tpAdmin; itrivial
+
 /-- The revision the batch transaction holds after `commitRevision` at the pending state `sta`:
-in `on γa` the model's (`bump`); in the other modes the atomic's value plus one, not tied to the
-model. -/
+in `on γa` and the off modes the model's (`bump`; off since #89 1d.2, through the revision tie); in
+`any` the atomic's value plus one, not tied to the model. -/
 def revAfter (M : AuthMode) (sta : AuthState) (rev : Nat) : Prop :=
   match M with
-  | .on _ => rev = sta.revision + 1
-  | _ => True
+  | .on _ | .offN _ => rev = sta.revision + 1
+  | .any => True
 
 /-- The authority a reader may hold: none, or the admin side's at `hs` (`Revision`'s spec: with
 it, the value read is the latest state's). -/
@@ -1859,7 +2127,7 @@ theorem authOwnOpt_none (M : AuthMode) : authOwnOpt (GF := GF) M none = iprop(Tr
 halves of the latest state's ghost variable agree). -/
 theorem revCur_agree (M : AuthMode) (hs : List AuthState) (r : w64) :
     ⊢ authOwnF (GF := GF) M hs -∗ revCur M r -∗ authOwnF M hs ∗ revCur M r ∗
-      ⌜∀ stl : AuthState, histLast M hs stl → M.isOn = true → M ≠ .any → uint.nat r = stl.revision⌝ := by
+      ⌜∀ stl : AuthState, histLast M hs stl → M ≠ .any → uint.nat r = stl.revision⌝ := by
   cases M with
   | on γa =>
     simp only [authOwnF, revCur, histLast]
@@ -1871,25 +2139,33 @@ theorem revCur_agree (M : AuthMode) (hs : List AuthState) (r : w64) :
     isplitl [Hc2 Hq]
     · iexists stl; iframe Hc2 Hq; ipureintro; exact Hr
     · ipureintro
-      intro st' Hl' _ _
+      intro st' Hl' _
       rw [Hl] at Hl'; cases Hl'
       exact Hr
-  | off =>
+  | offN γo =>
     simp only [authOwnF, revCur]
-    iintro %H -
-    isplitr
-    · ipureintro; exact H
-    · isplitr; itrivial; ipureintro; intro _ _ h; cases h
+    iintro ⟨%H, %l, %Hl, Hg, Hm⟩ Ht
+    icases offTie_agreeO γo _ _ _ _ $$ [Hg Hm Ht] with ⟨%Heq, Hg, Hm, Hg', Hm'⟩
+    · iframe Hg Hm Ht
+    isplitl [Hg Hm]
+    · isplitr; ipureintro; exact H
+      iexists l; iframe Hg Hm; ipureintro; exact Hl
+    isplitl [Hg' Hm']
+    · unfold offTie; ileft; iframe Hg' Hm'
+    · ipureintro
+      intro stl hl _
+      simp only [histLast] at hl
+      rw [hl.2 l Hl, Heq]
   | any =>
     simp only [authOwnF, revCur]
     iintro - -
-    isplitr; itrivial; isplitr; itrivial; ipureintro; intro _ _ _ h; exact absurd rfl h
+    isplitr; itrivial; isplitr; itrivial; ipureintro; intro _ _ h; exact absurd rfl h
 
 /-- With the admin side's authority (`revCur_agree`'s, between transactions), the atomic's value is the latest state's revision (`on γa`: the two
 halves of the latest state's ghost variable agree). -/
 theorem revCur_agree_own (M : AuthMode) (hs : List AuthState) (r : w64) :
     ⊢ authOwn (GF := GF) M hs -∗ revCur M r -∗ authOwn M hs ∗ revCur M r ∗
-      ⌜∀ stl : AuthState, histLast M hs stl → M.isOn = true → M ≠ .any → uint.nat r = stl.revision⌝ := by
+      ⌜∀ stl : AuthState, histLast M hs stl → M ≠ .any → uint.nat r = stl.revision⌝ := by
   cases M with
   | on γa =>
     simp only [authOwn, revCur, histLast]
@@ -1901,27 +2177,35 @@ theorem revCur_agree_own (M : AuthMode) (hs : List AuthState) (r : w64) :
     isplitl [Hc2 Hq]
     · iexists stl; iframe Hc2 Hq; ipureintro; exact Hr
     · ipureintro
-      intro st' Hl' _ _
+      intro st' Hl' _
       rw [Hl] at Hl'; cases Hl'
       exact Hr
-  | off =>
+  | offN γo =>
     simp only [authOwn, revCur]
-    iintro %H -
-    isplitr
-    · ipureintro; exact H
-    · isplitr; itrivial; ipureintro; intro _ _ h; cases h
+    iintro ⟨%H, %l, %Hl, Ht1⟩ Ht
+    icases offTie_agreeK γo _ _ _ _ $$ [Ht1 Ht] with ⟨Ht1, Ht, %Heq⟩
+    · iframe Ht1 Ht
+    isplitl [Ht1]
+    · isplitr; ipureintro; exact H
+      iexists l; iframe Ht1; ipureintro; exact Hl
+    isplitl [Ht]
+    · iexact Ht
+    · ipureintro
+      intro stl hl _
+      simp only [histLast] at hl
+      rw [hl.2 l Hl, Heq]
   | any =>
     simp only [authOwn, revCur]
     iintro - -
-    isplitr; itrivial; isplitr; itrivial; ipureintro; intro _ _ _ h; exact absurd rfl h
+    isplitr; itrivial; isplitr; itrivial; ipureintro; intro _ _ h; exact absurd rfl h
 
 /-- **The admin side appends `st'`** (the step's state) while the atomic is set to its
 revision: in `on γa` both halves of the latest state's ghost variable move to `st'` and the
 history grows (`st'` recorded, its revision the new value's verdict); in `off` the states stay
 disabled; in `any` nothing. -/
 theorem authOwnF_revCur_append (M : AuthMode) (hs : List AuthState) (st' : AuthState) (r r' : w64)
-    (hk : M.isOn = true → M ≠ .any → permKeysOk st') (hoff : M = .off → st'.enabled = false)
-    (hr' : M.isOn = true → M ≠ .any → uint.nat r' = st'.revision) :
+    (hk : M.isOn = true → M ≠ .any → permKeysOk st') (hoff : M.isOn = false → st'.enabled = false)
+    (hr' : M ≠ .any → uint.nat r' = st'.revision) :
     ⊢ authOwnF (GF := GF) M hs -∗ revCur M r -∗ capNext M hs st' -∗
       |==> (authOwnF M (hs ++ [st']) ∗ revCur M r' ∗ revisionVerdict M r') := by
   cases M with
@@ -1941,22 +2225,29 @@ theorem authOwnF_revCur_append (M : AuthMode) (hs : List AuthState) (st' : AuthS
     · iexists st'; iframe Hc1; ipureintro; simp
     isplitl [Hc2 Hq]
     · iexists st'; iframe Hc2; isplitr
-      · ipureintro; exact hr' rfl (by intro h; cases h)
+      · ipureintro; exact hr' (by intro h; cases h)
       · iexists hs ++ [st']; iframe Hq Hcap
-    · iexists hs.length, st'; iframe Hst; ipureintro; exact hr' rfl (by intro h; cases h)
-  | off =>
+    · iexists hs.length, st'; iframe Hst; ipureintro; exact hr' (by intro h; cases h)
+  | offN γo =>
     simp only [authOwnF, revCur, revisionVerdict]
-    iintro %H - -
+    iintro ⟨%H, %l, %Hl, Hg, Hm⟩ Ht -
+    icases offTie_agreeO γo _ _ _ _ $$ [Hg Hm Ht] with ⟨-, Hg, Hm, Hg', Hm'⟩
+    · iframe Hg Hm Ht
+    imod (ghostVar_update_halves st'.revision γo.rev _ _) $$ Hg Hg' with ⟨Hg, Hg'⟩
     imodintro
-    isplitr
-    · ipureintro
-      refine ⟨by simp, ?_⟩
-      intro x hx
-      rw [List.mem_append, List.mem_singleton] at hx
-      rcases hx with hx | rfl
-      · exact H.2 x hx
-      · exact hoff rfl
-    · isplitr <;> itrivial
+    isplitl [Hg Hm]
+    · isplitr
+      · ipureintro
+        refine ⟨by simp, ?_⟩
+        intro x hx
+        rw [List.mem_append, List.mem_singleton] at hx
+        rcases hx with hx | rfl
+        · exact H.2 x hx
+        · exact hoff rfl
+      iexists st'; iframe Hg Hm; ipureintro; simp
+    isplitl [Hg' Hm']
+    · unfold offTie; ileft; rw [hr' (by intro h; cases h)]; iframe Hg' Hm'
+    · itrivial
   | any =>
     simp only [authOwnF, revCur, revisionVerdict]
     iintro - - -
@@ -1965,7 +2256,7 @@ theorem authOwnF_revCur_append (M : AuthMode) (hs : List AuthState) (st' : AuthS
 
 /-- The atomic set to the latest state's revision again (no append): the new value's verdict. -/
 theorem authOwnF_revCur_keep (M : AuthMode) (hs : List AuthState) (stl : AuthState) (r r' : w64)
-    (hl : histLast M hs stl) (hr' : M.isOn = true → M ≠ .any → uint.nat r' = stl.revision) :
+    (hl : histLast M hs stl) (hr' : M ≠ .any → uint.nat r' = stl.revision) :
     ⊢ authOwnF (GF := GF) M hs -∗ revCur M r -∗
       |==> (authOwnF M hs ∗ revCur M r' ∗ revisionVerdict M r') := by
   cases M with
@@ -1985,15 +2276,22 @@ theorem authOwnF_revCur_keep (M : AuthMode) (hs : List AuthState) (stl : AuthSta
     isplitl [Hc1]
     · iexists stl; iframe Hc1; ipureintro; exact hl
     isplitl [Hc2 Hq]
-    · iexists stl; iframe Hc2 Hq; ipureintro; exact hr' rfl (by intro h; cases h)
-    · iexists hs.length - 1, stl; iframe Hst; ipureintro; exact hr' rfl (by intro h; cases h)
-  | off =>
-    simp only [authOwnF, revCur, revisionVerdict]
-    iintro %H -
+    · iexists stl; iframe Hc2 Hq; ipureintro; exact hr' (by intro h; cases h)
+    · iexists hs.length - 1, stl; iframe Hst; ipureintro; exact hr' (by intro h; cases h)
+  | offN γo =>
+    simp only [authOwnF, revCur, revisionVerdict, histLast] at hl ⊢
+    iintro ⟨%H, %l, %Hl, Hg, Hm⟩ Ht
+    icases offTie_agreeO γo _ _ _ _ $$ [Hg Hm Ht] with ⟨%Heq, Hg, Hm, Hg', Hm'⟩
+    · iframe Hg Hm Ht
     imodintro
-    isplitr
-    · ipureintro; exact H
-    · isplitr <;> itrivial
+    isplitl [Hg Hm]
+    · isplitr; ipureintro; exact H
+      iexists l; iframe Hg Hm; ipureintro; exact Hl
+    isplitl [Hg' Hm']
+    · unfold offTie; ileft
+      have h' : uint.nat r' = uint.nat r := by rw [hr' (by intro h; cases h), hl.2 l Hl, Heq]
+      rw [h']; iframe Hg' Hm'
+    · itrivial
   | any =>
     simp only [authOwnF, revCur, revisionVerdict]
     iintro - -
@@ -2043,7 +2341,7 @@ theorem authOwnPM_nil (M : AuthMode) (hs : List AuthState) :
 the latest state's halves move to the last of `hs ++ N`, the authority is no longer pending, and
 the new value's verdict. -/
 theorem authOwnPM_revCur_set (M : AuthMode) (hs N : List AuthState) (stl : AuthState) (r r' : w64)
-    (hl : histLast M (hs ++ N) stl) (hr' : M.isOn = true → M ≠ .any → uint.nat r' = stl.revision) :
+    (hl : histLast M (hs ++ N) stl) (hr' : M ≠ .any → uint.nat r' = stl.revision) :
     ⊢ authOwnPM (GF := GF) M hs N -∗ revCur M r -∗
       |==> (authOwn M (hs ++ N) ∗ revCur M r' ∗ revisionVerdict M r') := by
   cases M with
@@ -2059,15 +2357,21 @@ theorem authOwnPM_revCur_set (M : AuthMode) (hs N : List AuthState) (stl : AuthS
     isplitl [Hc1]
     · iexists stl; iframe Hc1; ipureintro; exact hl
     isplitl [Hc2 Hq]
-    · iexists stl; iframe Hc2 Hq; ipureintro; exact hr' rfl (by intro h; cases h)
-    · iexists (hs ++ N).length - 1, stl; iframe Hst; ipureintro; exact hr' rfl (by intro h; cases h)
-  | off =>
-    simp only [authOwnPM, authOwn, revCur, revisionVerdict]
-    iintro %H -
+    · iexists stl; iframe Hc2 Hq; ipureintro; exact hr' (by intro h; cases h)
+    · iexists (hs ++ N).length - 1, stl; iframe Hst; ipureintro; exact hr' (by intro h; cases h)
+  | offN γo =>
+    simp only [authOwnPM, authOwn, revCur, revisionVerdict, histLast] at hl ⊢
+    iintro ⟨%H, %l, %Hl, Ht1⟩ Ht
+    icases offTie_agreeK γo _ _ _ _ $$ [Ht1 Ht] with ⟨Ht1, Ht, %Heq⟩
+    · iframe Ht1 Ht
     imodintro
-    isplitr
-    · ipureintro; exact H
-    · isplitr <;> itrivial
+    isplitl [Ht1]
+    · isplitr; ipureintro; exact H
+      iexists l; iframe Ht1; ipureintro; exact Hl
+    isplitl [Ht]
+    · have h' : uint.nat r' = uint.nat r := by rw [hr' (by intro h; cases h), hl.2 l Hl, Heq]
+      rw [h']; iexact Ht
+    · itrivial
   | any =>
     simp only [authOwnPM, authOwn, revCur, revisionVerdict]
     iintro - -
@@ -2077,7 +2381,7 @@ theorem authOwnPM_revCur_set (M : AuthMode) (hs N : List AuthState) (stl : AuthS
 /-- `authOwnF_revFresh` from the admin side's authority alone. -/
 theorem authOwn_revFresh (M : AuthMode) (hs : List AuthState) (s : AuthState) (r r' : w64)
     (hl : ∀ γa, M = .on γa → hs.getLast? = some s)
-    (hr' : M.isOn = true → M ≠ .any → uint.nat r' = s.revision) :
+    (hr' : M ≠ .any → uint.nat r' = s.revision) :
     ⊢ authOwn (GF := GF) M hs -∗ revFresh M r -∗ |==> (authOwn M hs ∗ revFresh M r') := by
   cases M with
   | on γa =>
@@ -2101,8 +2405,8 @@ theorem authOwn_revFresh (M : AuthMode) (hs : List AuthState) (s : AuthState) (r
     iexists hs.length - 1, s
     iframe Hst
     ipureintro
-    exact ⟨by omega, hr' rfl (by intro h; cases h)⟩
-  | off =>
+    exact ⟨by omega, hr' (by intro h; cases h)⟩
+  | offN _ =>
     simp only [revFresh]
     iintro H -
     imodintro
@@ -2132,11 +2436,14 @@ def recoverOut (M : AuthMode) (γc₀ γc : AuthBkNames) : IProp GF :=
   | _ => iprop(True)
 
 /-- The read state's facts: in `on γa`, it is the caught-up history's last, `stI`, and fits the
-cache; in the other modes nothing is appended (`N = []`) and every state of the mode fits. -/
+cache; in the off modes nothing is appended (`N = []`; the read contract gives the fit, #89 1d.2 R19:
+until then also "every disabled state fits", false); in `any` nothing is appended and every state of
+the mode fits. -/
 def recoverFit (M : AuthMode) (hs N : List AuthState) (stI : AuthState) : IProp GF :=
   match M with
   | .on _ => iprop(⌜(hs ++ N).getLast? = some stI ∧ permsFit stI⌝)
-  | M => iprop(⌜N = []⌝ ∗ □ (∀ s : AuthState, authSnap M s -∗ ⌜permsFit s⌝))
+  | .offN _ => iprop(⌜N = []⌝)
+  | .any => iprop(⌜N = []⌝ ∗ □ (∀ s : AuthState, authSnap .any s -∗ ⌜permsFit s⌝))
 
 /-- **`Recover`'s swap of the current backend's names**: with `beMu`'s share of the old backend's
 names (at the write lock, all of `beP`'s), the new backend's names become current (`beP`'s share
@@ -2188,7 +2495,7 @@ theorem recover_swap (M : AuthMode) (γc₀ γc γ1 : AuthBkNames) :
     · -- abandoned: its half of the name beside the whole: too much
       iexfalso
       iapply authBkCur_excess γa _ γc₀ γc₀ $$ Hb Hh
-  | off =>
+  | offN _ =>
     simp only [recoverIn, recoverOut, beCurM]
     iintro - -; imodintro; isplitl [] <;> itrivial
   | any =>
@@ -2205,7 +2512,7 @@ theorem authReadTxOk_recover (tx : GoInterface) (R : IProp GF) (M : AuthMode) (�
         {{ R ∗ authOwnPM M hs N ∗ recoverOut M γc₀ γc }}
           (App (Val #(methods ti.ty go!"RLock" ti.v)) (Val #()))
         {{ RET #(); ∃ st : AuthState, Hs st ∗ authSnap M st ∗ authOwnPM M hs N ∗
-            recoverOut M γc₀ γc ∗ ⌜histLast M (hs ++ N) st⌝ }}) ∗
+            recoverOut M γc₀ γc ∗ ⌜histLast M (hs ++ N) st ∧ (M.isOn = false → permsFit st)⌝ }}) ∗
       authTxReads ti R Hs := by
   cases M with
   | on γa =>
@@ -2224,9 +2531,9 @@ theorem authReadTxOk_recover (tx : GoInterface) (R : IProp GF) (M : AuthMode) (�
       iapply HΦ
       iexists st
       iframe Hst Hsn Hhh Hcur HT Hb Hcu
-      ipureintro; exact Hl
+      ipureintro; exact ⟨Hl, fun h => by cases h⟩
     iapply authTxReadsV_uni $$ Hr
-  | off =>
+  | offN _ =>
     simp only [authReadTxOk, authOwnPM, recoverOut]
     iintro ⟨%ti, %h, %Hs, -, #H2, -, #Hr⟩
     iexists ti
@@ -2268,7 +2575,7 @@ authority at `hs` whose latest state `s` has the revision `r'`, the published in
 `hs`) is at most `s`'s, so the atomic at `r'` is fresh. -/
 theorem authOwnF_revFresh (M : AuthMode) (hs : List AuthState) (s : AuthState) (r r' : w64)
     (hl : ∀ γa, M = .on γa → hs.getLast? = some s)
-    (hr' : M.isOn = true → M ≠ .any → uint.nat r' = s.revision) :
+    (hr' : M ≠ .any → uint.nat r' = s.revision) :
     ⊢ authOwnF (GF := GF) M hs -∗ revFresh M r -∗ |==> (authOwnF M hs ∗ revFresh M r') := by
   cases M with
   | on γa =>
@@ -2294,8 +2601,8 @@ theorem authOwnF_revFresh (M : AuthMode) (hs : List AuthState) (s : AuthState) (
     iexists hs.length - 1, s
     iframe Hst
     ipureintro
-    exact ⟨by omega, hr' rfl (by intro h; cases h)⟩
-  | off =>
+    exact ⟨by omega, hr' (by intro h; cases h)⟩
+  | offN _ =>
     simp only [revFresh]
     iintro H -
     imodintro
@@ -2407,7 +2714,7 @@ theorem enG_update (st : Loc) (R : IProp GF) (M : AuthMode) (hs : List AuthState
       exact ⟨Hl.2, hb γa stl rfl Hl.1⟩
     imodintro
     iframe Hown Hg Hq
-  | off =>
+  | offN _ =>
     simp only [enG]
     iintro - Hown - -
     imodintro
@@ -2486,7 +2793,7 @@ theorem caG_update (st : Loc) (R : IProp GF) (M : AuthMode) (hs : List AuthState
     isplitl [Hg]
     · iunfold caGM; iexists hs.length - 1, stl; iframe Hg Hst Hof
     · iunfold caA; iexists hs.length - 1, stl; iframe Hq Hst; ipureintro; rfl
-  | off =>
+  | offN _ =>
     simp only [caGM, caA]
     iintro - Hown - - -
     imodintro
@@ -2507,14 +2814,12 @@ theorem authOwnF_exists_last (M : AuthMode) (hs : List AuthState) :
     simp only [authOwnF, histLast]
     iintro ⟨-, ⟨%st, %Hl, -⟩⟩
     ipureintro; exact ⟨st, Hl⟩
-  | off =>
+  | offN _ =>
     simp only [authOwnF, histLast]
-    iintro %H
+    iintro ⟨%H, %l, %Hl, -⟩
     ipureintro
-    obtain ⟨hne, hall⟩ := H
-    cases hl : hs.getLast? with
-    | none => exact absurd (List.getLast?_eq_none_iff.1 hl) hne
-    | some st => exact ⟨st, hall st (List.mem_of_getLast? hl)⟩
+    refine ⟨l, H.2 l (List.mem_of_getLast? Hl), fun l' h => ?_⟩
+    rw [Hl] at h; cases h; rfl
   | any =>
     simp only [authOwnF, histLast]
     iintro -; ipureintro; exact ⟨default, trivial⟩
@@ -2530,7 +2835,7 @@ theorem authOwnF_last_permKeysOk (M : AuthMode) (hs : List AuthState) :
     ipureintro
     intro st hl _ _
     exact Hk st (List.mem_of_getLast? hl)
-  | off => iintro -; ipureintro; intro _ _ h; cases h
+  | offN _ => iintro -; ipureintro; intro _ _ h; cases h
   | any => iintro -; ipureintro; intro _ _ _ h; exact absurd rfl h
 
 /-- The latest state is a state of the mode (`authSnap`: recorded in `on γa`). -/
@@ -2548,8 +2853,8 @@ theorem authSnapF_of_last (M : AuthMode) (hs : List AuthState) (st : AuthState)
     simp only [authSnap]
     iexists hs.length - 1
     iexact Hst
-  | off =>
-    iintro Hown; imodintro; iframe Hown; simp only [authSnap]; ipureintro; exact hl
+  | offN _ =>
+    iintro Hown; imodintro; iframe Hown; simp only [authSnap]; ipureintro; exact hl.1
   | any =>
     iintro Hown; imodintro; iframe Hown; simp only [authSnap]; itrivial
 
@@ -2572,8 +2877,8 @@ theorem authSnap_of_last (M : AuthMode) (hs : List AuthState) (st : AuthState)
     simp only [authSnap]
     iexists hs.length - 1
     iexact Hst
-  | off =>
-    iintro Hown; imodintro; iframe Hown; simp only [authSnap]; ipureintro; exact hl
+  | offN _ =>
+    iintro Hown; imodintro; iframe Hown; simp only [authSnap]; ipureintro; exact hl.1
   | any =>
     iintro Hown; imodintro; iframe Hown; simp only [authSnap]; itrivial
 
@@ -2581,14 +2886,18 @@ theorem authSnap_of_last (M : AuthMode) (hs : List AuthState) (st : AuthState)
 the transaction's state (the revision written, `revAfter`) is the latest of the history with
 `bump x` appended. -/
 theorem histLast_after (M : AuthMode) (hs : List AuthState) (x : AuthState) (rev : Nat)
-    (hen : M = .off → x.enabled = false) (hrev : revAfter M x rev) :
+    (hen : M.isOn = false → x.enabled = false) (hrev : revAfter M x rev) :
     histLast M (hs ++ [bump x]) { x with revision := rev } := by
   cases M with
   | on γa =>
     simp only [histLast, revAfter] at hrev ⊢
     subst hrev
     simp [bump]
-  | off => simp only [histLast]; exact hen rfl
+  | offN _ =>
+    simp only [histLast, revAfter] at hrev ⊢
+    refine ⟨hen rfl, fun l hl => ?_⟩
+    simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or, Option.some.injEq] at hl
+    subst hl; subst hrev; simp [bump]
   | any => trivial
 
 theorem permsFit_rev (x : AuthState) (rev : Nat) (h : permsFit (bump x)) :
@@ -2629,7 +2938,7 @@ as stored): the atomic is unchanged, so the store's revision invariant is reopen
 its half of the latest state's ghost variable. -/
 theorem authOwnF_append_same (st : Loc) (R : IProp GF) (M : AuthMode) (hs : List AuthState)
     (st0 x : AuthState) (hl : histLast M hs st0) (hrev : x.revision = st0.revision)
-    (hk : M.isOn = true → M ≠ .any → permKeysOk x) (hoff : M = .off → x.enabled = false) :
+    (hk : M.isOn = true → M ≠ .any → permKeysOk x) (hoff : M.isOn = false → x.enabled = false) :
     authInv (GF := GF) st R M ⊢ authOwnF M hs -∗ capNext M hs x ={⊤}=∗ authOwnF M (hs ++ [x]) := by
   iintro #Hinv Hown #Hcap
   iunfold authInv at Hinv
@@ -2639,8 +2948,8 @@ theorem authOwnF_append_same (st : Loc) (R : IProp GF) (M : AuthMode) (hs : List
   icases Hi with ⟨%r, >Hr, -, >Hc, >Hf⟩
   ihave H := revCur_agree M hs r $$ Hown Hc
   icases H with ⟨Hown, Hc, %Hag⟩
-  imod (authOwnF_revCur_append M hs x r r hk hoff (fun h1 h2 => by
-    rw [hrev]; exact Hag st0 hl h1 h2)) $$ Hown Hc Hcap with ⟨Hown, Hc, #Hv⟩
+  imod (authOwnF_revCur_append M hs x r r hk hoff (fun h2 => by
+    rw [hrev]; exact Hag st0 hl h2)) $$ Hown Hc Hcap with ⟨Hown, Hc, #Hv⟩
   imod Hclose $$ [Hr Hc Hf] with -
   · inext; iunfold revInv; iexists r; iframe Hr Hc Hf; iexact Hv
   imodintro
@@ -2654,14 +2963,12 @@ theorem authOwn_exists_last (M : AuthMode) (hs : List AuthState) :
     simp only [authOwn, histLast]
     iintro ⟨-, ⟨%st, %Hl, -⟩⟩
     ipureintro; exact ⟨st, Hl⟩
-  | off =>
+  | offN _ =>
     simp only [authOwn, histLast]
-    iintro %H
+    iintro ⟨%H, %l, %Hl, -⟩
     ipureintro
-    obtain ⟨hne, hall⟩ := H
-    cases hl : hs.getLast? with
-    | none => exact absurd (List.getLast?_eq_none_iff.1 hl) hne
-    | some st => exact ⟨st, hall st (List.mem_of_getLast? hl)⟩
+    refine ⟨l, H.2 l (List.mem_of_getLast? Hl), fun l' h => ?_⟩
+    rw [Hl] at h; cases h; rfl
   | any =>
     simp only [authOwn, histLast]
     iintro -; ipureintro; exact ⟨default, trivial⟩
@@ -2677,7 +2984,7 @@ theorem authOwn_last_permKeysOk (M : AuthMode) (hs : List AuthState) :
     ipureintro
     intro st hl _ _
     exact Hk st (List.mem_of_getLast? hl)
-  | off => iintro -; ipureintro; intro _ _ h; cases h
+  | offN _ => iintro -; ipureintro; intro _ _ h; cases h
   | any => iintro -; ipureintro; intro _ _ _ h; exact absurd rfl h
 
 /-- A state of the mode gives its flag's verdict. -/
@@ -2688,7 +2995,7 @@ theorem enabledVerdict_of_snap (M : AuthMode) (sta : AuthState) :
     simp only [authSnap, enabledVerdict]
     iintro ⟨%i, #Hst⟩
     iexists i, sta; iframe Hst; ipureintro; rfl
-  | off => simp only [authSnap, enabledVerdict]; iintro %H; ipureintro; exact H
+  | offN _ => simp only [authSnap, enabledVerdict]; iintro %H; ipureintro; exact H
   | any => simp only [enabledVerdict]; iintro -; itrivial
 
 /-- Every error variable of the model (`AuthErr`) holds an error (the package's facts). -/
@@ -2862,7 +3169,7 @@ theorem beCurM_lend (M : AuthMode) (γc : AuthBkNames) :
         exfalso; omega
     · icases toks_bound γa.rdt K 2 K $$ Hauth Ht Hab with ⟨%hbad, -, -⟩
       exfalso; omega
-  | off =>
+  | offN _ =>
     simp only [beCurM, rdTicketM, authCurM]
     iintro - -
     imodintro

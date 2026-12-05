@@ -1064,9 +1064,12 @@ theorem NewServer.wp_proofRG
   · ipureintro; rfl
   -- (the mode's equation kept in the Iris context: `word` would substitute `on` in the Lean one)
   imod Hkit with ⟨%M, #HM, Hkit⟩
+  ihave %HMoff0 := HM
+  -- (#89 1d.2) the server's off mode is at the fixed names (`apply.AEnv.authOff`)
+  have hMoff : M.isOn = false → M = .off := fun h => HMoff0.2.2.2 (HMoff0.1.symm.trans h)
   ihave %HM0 := HM
   -- (restart) the mode `off`: its kit takes the image's auth bucket at `authBoot` (restart S5)
-  have hMo : M = .off := (auth.AuthMode.isOn_false_iff M).1 HM0.1
+  have hMo : M = .off := HM0.2.2.2 rfl
   iunfold authStoreKit at Hkit
   icases Hkit with ⟨%K, HK, #HKt⟩
   (try wp_auto)
@@ -2460,7 +2463,7 @@ theorem NewServer.wp_proofRG
   ihave Htpp' : srvTpPend s M $$ [Htpp]
   · icases HM with %HM0
     iunfold srvTpPend; iexists γy, srv_ptr; iframe Htpp Htpinv srv
-    ipureintro; exact HM0.2.2
+    ipureintro; exact HM0.2.2.1
   -- (restart) the post: `srvBuiltR` (= `srvBuiltRC .off`), `wp_proofG`'s assembly of `srvBuiltG`
   -- retargeted at `srvBuiltRC`'s rows (handoff, "B2 proof in progress"), and the lessor's records
   isplitr [HLsrv]

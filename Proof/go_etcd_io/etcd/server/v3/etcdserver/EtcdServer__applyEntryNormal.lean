@@ -2739,7 +2739,8 @@ theorem EtcdServer.applyEntryNormal.wp_proof
   intro s γ ci TM E ρ b e m st v3 x γr ot v A sa A₀ r rt hany hrt0
   cases hm : E.authMode with
   | any => exact absurd hm hany
-  | off =>
+  | offN γo =>
+    obtain rfl := E.offN_default hm
     have hoff : E.authOn = false := by rw [apply.AEnv.authOn_eq, hm]; rfl
     have hT : ∀ k, srvTokRights (GF := GF) E k = iprop(True) := by
       intro k; unfold srvTokRights; rw [hm]

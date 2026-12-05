@@ -2309,7 +2309,7 @@ theorem EtcdServer.apply.wp_proof
   intro s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr rp A γp dv w g sa rt hany
   cases hm : E.authMode with
   | any => exact absurd hm hany
-  | off => exact hOff s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr rp A γp dv w g sa rt hm
+  | offN γo => obtain rfl := E.offN_default hm; exact hOff s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr rp A γp dv w g sa rt hm
   | on γa => exact hOn s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr rp A γp dv w g sa rt ⟨γa, hm⟩
 
 end proof

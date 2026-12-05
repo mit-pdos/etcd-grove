@@ -1008,6 +1008,9 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   · ipureintro; rfl
   -- (the mode's equation kept in the Iris context: `word` would substitute `on` in the Lean one)
   imod Hkit with ⟨%M, #HM, Hkit⟩
+  ihave %HMoff0 := HM
+  -- (#89 1d.2) the server's off mode is at the fixed names (`apply.AEnv.authOff`)
+  have hMoff : M.isOn = false → M = .off := fun h => HMoff0.2.2.2 (HMoff0.1.symm.trans h)
   iunfold authStoreKit at Hkit
   icases Hkit with ⟨%K, HK, #HKt⟩
   (try wp_auto)
@@ -2412,7 +2415,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   ihave Htpp' : srvTpPend s M $$ [Htpp]
   · icases HM with %HM0
     iunfold srvTpPend; iexists γy, srv_ptr; iframe Htpp Htpinv srv
-    ipureintro; exact HM0.2.2
+    ipureintro; exact HM0.2.2.1
   unfold srvBuiltGK srvBuiltG
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl $$ []
   · rw [HρRaft]; iexact HsCI

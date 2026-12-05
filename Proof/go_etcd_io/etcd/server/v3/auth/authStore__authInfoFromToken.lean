@@ -29,11 +29,11 @@ theorem auth.authStore.authInfoFromToken.wp_proof
     (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG)) :
     auth.authStore.authInfoFromToken.spec (GF := GF) (hG := hG) := by
   intro st R M ctx token
-  wp_start as ⟨#Hinv, #Hrdy, #Hda⟩
+  wp_start as ⟨#Hinv, #Hrdy, #Hda, %HMon⟩
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, -, -, -, ⟨%tp, #Htp, #Htpok⟩, -, -⟩
-  iunfold tokenProviderOk at Htpok
+  ihave Htpok := tokenProviderOk_F _ _ HMon $$ Htpok; iunfold tokenProviderOkF at Htpok
   icases Htpok with ⟨%Atp, %ti, %Hti, #Hinfo, -⟩
   subst Hti
   (try wp_auto)
