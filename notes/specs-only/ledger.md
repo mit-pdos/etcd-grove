@@ -17932,11 +17932,31 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   are non-monotone (`isBackend` inside mvcc's `muInv` or `bemuP`, or in `mvccDeleter`'s/`clusterApplyRest`'s
   contracts). `kvBk`: `leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist` (the appliers' pre and
   post: non-monotone). `consInv`/`metaTMR`/`batchLockInv`: the four `bootstrap.wp_proof*` (posts, inside invariants).
-- **Decision.** Open:
-  - etcd-grove-03: (W-real) at the commit point instead of the write-back (defect 4);
-  - fd2397cc: (O5)'s `Txn.End.contract` text and its Go order (d6 §13.2);
-  - coordinator-E: B1's polarity listing (d6 §13.7) and the `axiom` reviews it calls for; B3's reach through `metaTMR`
-    and `kvBk`.
+- **Correction to the reach** (d6 §13.8): (W-real)'s deletion of `obsInW` removes a disjunct of `kbIcLaw`'s left side,
+  so on its own it reaches B1's 27 axioms, in B1's direction. Only its spec changes reach no axiom. Under B1 the
+  deletion is absorbed. Without B1, keep `obsInW` and `kbIcLaw`'s disjunct, unused, and drop it from `certK` only.
+- **B1's placement keeping `isBackend`'s text** (coordinator-E 7442987630, one timeboxed session; d6 §13.8): **neither
+  works.**
+  - (1) The caller-supplied certificate (`certK`'s right disjunct, run in `unsafeCommit` after `readTx.reset()`,
+    before `batchTx.commit`) can serve every committer. The timer's `run` would get it from `newBackend.spec`'s pre,
+    beside `kbIcM`, not from `isBackend`.
+  - (2) A server-owned law in `consInv`/`metaTMR`'s row is reachable only by an update. A certificate stashed in `Pk`
+    is tied to the committed data only on the hooks' buckets.
+  - Neither discharges `cmtInvKc`'s `kbIcLaw`/`kbStepI` at the mode's `IC`, which `isBackend`'s existential mode
+    requires of a crash-mode opener (`NewAlloc.lean:562-567`). The old law derives `□ IC S` with no update, and
+    `kbStepI` consumes it by a mask-free update. The server's `IC` must carry `bkImgAny` (an exact committed prefix at
+    the stored index). With no update, `obsIn` gives only mvcc's `mvccImage_commit.law`: some committed history, with
+    a lower bound. Exactness needs `mvccState` (`kvsN`) and `consInv` (`applyN`). B1 stays as in §13.4.
+  - Fresh VM scan (full build at `b09dae550e`, exit 0): (1)'s inputs (`certK`, `cmtCert`, `kbIcM`, `run.spec`,
+    `newBackend.spec`, the commit specs) reach no axiom. `kbIcLaw`, `kbStepI`, `cmtInvKc`, `batchFree` and `hooksSpec`
+    reach the 27; `hooksReq`/`commitReq` reach 25.
+- **Decision.**
+  - (W-real) at bbolt's commit point: **decided** (etcd-grove-03, #50 7443017096); the texts as proposed.
+  - (O5)'s `Txn.End.contract` text and Go order: **OK** (fd2397cc, 7443003056). Its two port notes and the `pend = []`
+    answer (reachable; covered by Q3) are recorded in d6 §13.2. Docstring wording corrected.
+  - Still open, coordinator-E: no placement keeps `isBackend`'s text, so B1's 27 axioms go to the grouped reviews of
+    7442987630 ((a) the 17 client dist axioms, (b) the server four with `monitorStorageVersion`, (c) the four
+    `bootstrap` posts, (d) `NewAuthStore`, a stronger premise, no review). B3's `kvBk` half share goes with B1's route.
 ## 2026-12-05 — the trusted diff (α)+(iii′) and the durable take: `DBFilePath` over the name's claim, the snapshot directory's saved files settled, `snapHeld` durable (B4-R R4 point 3, gap 2; decided: (iii′) coordinator-E #50 7439045295 and Frans via etcd-grove-03 7439081520; (α) coordinator-E 7439080696 and Frans via etcd-grove-03 7439081520; the durable take etcd-grove-03 7439004809)
 
 - **Spec.** Trusted: `snap.Snapshotter.DBFilePath.spec` (`Spec/.../snap/Snapshotter__DBFilePath.lean`, axiom
