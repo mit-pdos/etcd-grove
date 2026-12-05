@@ -96,7 +96,7 @@ per-member lease reads use (`ApiLease.lean`).
   configured literal, or `NewCtxClient`'s `nil`) every client has (`Ctx`, `GetLogger`, `Close`'s
   cancel, the `From*Client` constructors); `clientPre c γ who` the client
   under construction (`clientBase`, configuration, credentials, `epMu` with endpoints serving `γ`,
-  resolver, `callOpts`, grpc's `msgsFit` from `cfgOk`); `clientCore c γ who` the built client (`clientPre`, the connection, the
+  resolver, `callOpts`); `clientCore c γ who` the built client (`clientPre`, the connection, the
   members' fields). Laws: `clientCore_pre`, `clientPre_base`, `clientRest_core` (W0's
   `clientRest`), `isClient_core`, `clientMut_core`.
 * `clientBare c who` (exclusive): a `NewCtxClient`'s client before its fields are set
@@ -251,9 +251,10 @@ def idUpd (γ : Cluster) : IProp GF :=
     <{ etcdState γ σ, COMM True }>)
 
 /-- **The configuration `New` takes** for a client of `γ` with default principal `who`. `LogConfig`
-(a zap configuration the client would build) is out of scope unless a `Logger` is given. Grpc's
-workload premise `Grpc.msgsFit` (2a: `Grpc.NewClient.spec` takes it, every message the connection
-carries fits) is carried here for `dial`'s `grpc.NewClient`. -/
+(a zap configuration the client would build) is out of scope unless a `Logger` is given. (Until
+2026-12-04 it carried grpc's nullary workload premise `Grpc.msgsFit` for `dial`'s
+`grpc.NewClient`; retired by #89: a request's size is now a premise of the call that sends it, 2a's
+`attemptOk_call`.) -/
 def cfgOk (cfg : go_etcd_io.etcd.client.v3.Config) (γ : Cluster) (who : Principal) : IProp GF :=
   iprop(∃ eps : List GoString, cfg.Endpoints' ↦*□ eps ∗ ([∗list] ep ∈ eps, servesAt γ ep) ∗
     cfgPrincipal γ cfg who ∗ dialOptsOk cfg.DialOptions' ∗
@@ -261,7 +262,7 @@ def cfgOk (cfg : go_etcd_io.etcd.client.v3.Config) (γ : Cluster) (who : Princip
     (⌜cfg.Logger' = null ∧ cfg.LogConfig' = null⌝ ∨ Zap.isLogger cfg.Logger') ∗
     (⌜cfg.Context' = GoInterface.nil⌝ ∨ Context.ctxOk cfg.Context' ∗ ctxPrin who cfg.Context' who) ∗
     ⌜cfg.AutoSyncInterval' = W64 0⌝ ∗
-    idUpd γ ∗ ⌜Grpc.msgsFit⌝)
+    idUpd γ)
 
 /-- **A client's context, cancel function, logger and call options** (persistent; see the
 header). -/
