@@ -233,7 +233,7 @@ theorem tokenSimple_new (h_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
         ghostMapAuth γf 1 (∅ : GMap GoString Unit) }} := by
   iintro %Φ ⟨#Hpkg, #Hzl, #Hiw⟩ HΦ
   wp_apply newTokenProviderSimple.wp_proof h_NewNop lg iw ttl $$ [$Hpkg $Hzl] as %p ⟨#Hw, Hp⟩
-  icases Hp with (%Hneg | ⟨%γt, %γf, #Hok, Had, Hf⟩)
+  icases Hp with (⟨%Hneg, -⟩ | ⟨%γt, %γf, #Hok, Had, Hf⟩)
   · exact absurd hpos (by omega)
   iapply HΦ
   iexists γt, γf
