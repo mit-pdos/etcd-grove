@@ -80,14 +80,16 @@ abbrev Serve_dist.kvNR.law : Prop :=
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
           (client.etcdCompactSpecV (GF := GF) γk)))
 
-/-- **The rest of the `grpcServes` step** (see the file header): given `kvNR.law`, an auth-off member's serving
-resources (`memberUpL`'s, past `serveViews_off`) and `Serve`'s built server at the address (`grpcUpMAt`), the
-server's configuration being built on the open listener, its names distinct, serving etcd's auth-off table. -/
+/-- **The rest of the `grpcServes` step** (see the file header): given `kvNR.law` and the service values' method
+sets (`v3rpc.ServerMethodSets`, the `Watch` stream's), an auth-off member's serving resources (`memberUpL`'s, past
+`serveViews_off`; its peer control `srvPeerCtl γn s mid`, which ties the member id `mid` the table is at to the
+server's field) and `Serve`'s built server at the address (`grpcUpMAt`), the server's configuration being built on
+the open listener, its names distinct, serving etcd's auth-off table. -/
 abbrev Serve_dist.servesOff.law : Prop :=
-  Serve_dist.kvNR.law (GF := GF) (hG := hG) →
+  Serve_dist.kvNR.law (GF := GF) (hG := hG) → v3rpc.ServerMethodSets →
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] [π : NetProtoGS]
     (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView) (γn : NetNames GF)
     (gs : Loc) (lis : GoInterface) (cid mid' : w64) (R : v3rpc.WSrv GF),
   Γ.auth = false → leasePeersOk → E.authOn = false → mvcc.api.mvccLeases E.γ = Γ.ls mid →
   kvCongr ρ.rd.kv Γ.kv → srvLevels (GF := GF) → grpcRepliesFit →
@@ -97,6 +99,7 @@ abbrev Serve_dist.servesOff.law : Prop :=
       isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E ρ.rd ∗ srvAuthLb s E ∗
       srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ etcdstart.srvLeaseRd s E Γ.kv.lm ∗
       ([∗list] _x ∈ List.replicate etcdstart.memberReadN (), srvReadReader s ρ.rd) ∗
+      etcdstart.srvPeerCtl γn s mid ∗
       etcdstart.grpcUpMAt E.authOn s E ρ ρ.rd gs lis a cid mid' R ={⊤}=∗
     ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
       grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗

@@ -90,7 +90,7 @@ What is in (branch `p2-serve/2026-12-04`):
 - **The two laws:**
   - `Serve_dist.kvNR.law` is the KV entries' `grpcRunNRMd` interface for part (ii)
     (`notes/p2-serve-nr-interface.md`).
-  - `Serve_dist.servesOff.law` (premise `kvNR.law`) is the rest of the `grpcServes` step, this lane's next item:
+  - `Serve_dist.servesOff.law` (premise `kvNR.law`) is the rest of the `grpcServes` step (proved since, §7):
     - the KV entries through the registry, `grpc_regs_unique` and the `kvServerIs`→`kvServerAt` bridge, plus `idCred`;
     - the Lease entries;
     - the Watch entry, from `etcd_watch_served_chain` with `srvKVFacts` and `srvWOk`'s persistence law (since
@@ -98,3 +98,23 @@ What is in (branch `p2-serve/2026-12-04`):
 
 The trusted text is unchanged by step C: no axiom, statement or `sorry` is added or removed. The swap (axiom → `specOn`,
 `Serve_dist.spec` from `spec_of_split`) waits until both laws are proved.
+
+## 7. `servesOff.law` proved (2026-12-05)
+
+`Serve_dist.servesOff_law_holds` (`ServeOffLinked.lean`, a linking module) proves `Serve_dist.servesOff.law`. What is
+left for `specOff`: `kvNR.law` (part (ii)) and the link (`Serve.wp_proofAt`, `wp_proofOff`, `spec_of_split`).
+- **Statement changes** (`Proof/` defs, not `Spec/`):
+  - (approved by the #84 part 2 worker, 2026-12-05) the law takes `v3rpc.ServerMethodSets` (the `Watch` stream's method set) and `etcdstart.srvPeerCtl γn s mid`, which
+    `wp_proofOff` now passes (until then it dropped it). `srvProcOk`'s `srvMemberIDAddr s ↦□ mid` agrees with
+    `grpcCfgOk`'s `↦□ C.mid`, and that makes `R.mid = mid` (with dbc8f49a8e's `R.mid = C.mid`);
+  - (this worker's, a strengthening that only `ServeAt.lean` produces) `etcdstart.grpcUpMAt`'s pure part gains `R.mid = C.mid`, the names' `Nodup` past it (from `Server.spec`'s post).
+- **Watch** (`watchEnt_served`): `etcd_watch_served_chain`, with `ServeOffWatch.lean`'s `watchSrvAtV_of_member`
+  and `watchDn_off`. The handler's token is `auth.mdTokenOf md` (`watchMethod`'s `dn`). No WatchResponse size
+  bound is needed: `grpcRepliesFit` is a premise of `wp_proofOff`.
+- **KV** (`kvEnts_served`): the five `grpcRunNRMd` of `kvNR.law`'s conclusion, at the registrations `kvRegs q`
+  (`unaryNREnt_served`). `pbXRequestT` is `{ pbXRequest with }`, equal to `pbXRequest` only by structure eta, so
+  each case is applied in term mode (`refine .trans ?_ …`, default transparency) and not with `iapply`.
+- **Lease** (`leaseEnts_served`): the member's lease run contracts in its mode (`kv_lease_served_core`'s prefix:
+  `client.etcd_lease{Read,Grant,GrantLive}MethodsOk`, `client.srvRunOks_of_slot`, from `grpcUpMAt`'s
+  `grpcLeaseUp`). Then each view entry is reached by `grpcRunOkMd_mono_with` and the `etcdLease*V_M` bridges, with
+  the lessor's lower bound `0` (`leaseEnts_none`/`_mono`/`_rev`). Mode `none` has no `LeaseGrant` entry.
