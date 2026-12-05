@@ -153,3 +153,23 @@ a `bootOkRK` beside `bootOkR`, over `restartOkL` and the tag, used only by the c
 - **Open: the certificate law** `kbIcLaw γ P W Pk (srvICF … D0)`, i.e. `obsIn`/`obsInW` at `S` give an image at an index
   at least `D0`'s. It needs `W`'s instance for the bootstrap backend (the meta writes of `CreateMetaBucket`/`UnsafeSave`
   keep the image; R1-c1) and the index's monotonicity. Not started.
+
+## Point 1: the rows lent over outer binders (2026-12-05, prototype; awaiting etcd-grove-03's OK)
+
+Merged `b4r-split` at `a86a66f5fb` first (clean). Ledger entry 2026-12-05 "the restart's rows lent from the keep slot".
+- **Why outer binders.** `srvFilesLent_keep` needs `srvArmLends` for *fixed* `RowsT RowsP`; `srvKeepRF` bound the rows'
+  binders existentially, so no fixed family could match. They are now one record `SrvRowsB` (`ρo γm γf Dn σ Hs a J i0
+  cid iw γt`), a parameter of `srvKeepRF` with the rows' phase name `γp` (and so of `srvKeepAt` when 03 wires it, as `Sr`
+  and `kr` are). A ghost variable cannot carry them instead: `WalA` is not countable.
+- **`γt` outer.** `bkOpenRow` binds the crashed side's token name existentially, shared by the token (timeless) and
+  `bkRecAt` (an invariant): the split `RowsT ∗ □ RowsP` would lose the link. So `γt` is an outer binder and `token γt`
+  sits in the backend row from `.settled` on; the crash-mode open's mode names `γt := B.γt`.
+- **Rows** (`InvCrashImage.lean`, `srvRowsT`/`srvRowsP`, generic in the payload `KT KP KB` so the contract can name
+  them later): see the ledger entry. `.recover`'s backend phases are `False`/`True` until point 3.
+- `RowPh`/`WalPh`/`BkPh` moved to `InvCrashImage.lean`; `RowPh.slotPh` (the `phOf`) and `srvArmLends_congr` in
+  `SrvFilesLent.lean`; `srvKBWF` and its two conversions moved from `KBStep.lean` to `CrashImageK.lean`.
+- New laws: `fileHoldsMDurC_timeless` (bbolt `ApiCrash.lean`), `walFilesK_crash`, `walFilesK_RT`, `srvWalRow_files`,
+  `srvBkRow_settled`, `srvBkRow_open0`, `srvKBW_split`, `srvKeepRF_lends`, `wal.restartOkL` + `wal.restartOkL_bundle`.
+- **Statement changes outside my files:** `srvKeepRF_crash.law` (`CrashImageKRF.lean`) gains `(γp : GName) (B : SrvRowsB GF)`.
+- **For the crash law:** `bkRowNext.law` is stated over `srvKBW` as the open row's payload; the open row now carries
+  `srvKBWF … Dn`, so its `.opened` case goes through `bkOpenRow_crash` (generic in `KB`) and `srvKBWF_srvKBW`.

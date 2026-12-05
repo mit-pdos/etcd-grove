@@ -348,7 +348,9 @@ def bkImgRow (R : Roots) (J i0 : Fs.Ino) (D : Data) : IProp GF :=
 `bkImgRow`. The snapshot row: when `snapdir-pin` (Upamanyu's worker, queued) adds `snapDirPre` beside
 `snapDirKeep` in `srvCrashImageAt`, it is added here the same way, with the same binders
 (`(config.snapDirOf dd) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))`): it goes with the
-image to `NewServer`, not into the keep slot (`/shared/tmp/coord-03/snaprow-ok.md`). -/
+image to `NewServer`, not into the keep slot (`/shared/tmp/coord-03/snaprow-ok.md`). (R4 point 1, 2026-12-05) The
+WAL row at the outer binders `cid`, `iw`, undropped, with what it no longer holds beside it: the WAL directory's place,
+the code-held part `walFilesH` and the area's share (what goes to `bootstrap`, the row to the keep slot). -/
 def srvCrashImageAtK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
     (M : GMap Loc MemStorNamesRec) : IProp GF :=
@@ -632,7 +634,7 @@ theorem srvBkRow_settled (B : SrvRowsB GF) (KT KP : IProp GF) (KB : Data → Dat
   isplitr
   · ipureintro; exact ⟨c, hc⟩
   unfold bkNameF
-  unfold bkNameH at Hn
+  iunfold bkNameH at Hn
   iframe Hsh Hn
 
 /-- **The opened backend row is the image's open row** (`bkOpenRow`, payload `KB`). -/
@@ -651,7 +653,7 @@ theorem srvBkRow_open0 (B : SrvRowsB GF) (KT KP : IProp GF) (KB : Data → Data 
   · iexists IC, gic, B.γt, P, W, Pk
     iframe Hrec Ht
   unfold bkNameF
-  unfold bkNameH at Hn
+  iunfold bkNameH at Hn
   iframe Hsh Hn
 
 end rowsLent
