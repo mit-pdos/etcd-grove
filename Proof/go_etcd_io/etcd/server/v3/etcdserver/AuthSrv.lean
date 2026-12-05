@@ -306,23 +306,24 @@ theorem authCloser_of_inv (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)
   · iframe Hpkg Hinv Ht
   iexact HΦ
 
-/-- **The kit in the mode `off`**, of `NewAuthStore`'s axiom. -/
+/-- **The kit in the mode `off`**, of `NewAuthStore`'s axiom, holding the token provider a disabled
+store needs (`auth.tokenProviderOff tp`, #89 step 1c: the axiom's premise, `NewTokenProvider`'s). -/
 theorem authStoreKit_off (h30 : auth.NewAuthStore.spec (GF := GF) (hG := hG)) (tp : GoInterface) :
-    ⊢ authStoreKit (GF := GF) .off tp := by
+    auth.tokenProviderOff tp ⊢ authStoreKit (GF := GF) .off tp := by
+  iintro Htpo
   iunfold authStoreKit
-  iexists iprop(True)
-  isplitr
-  · itrivial
-  iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Φ !> ⟨-, #Hpkg, #Hlg, -, -, -, %Htp, %Hfit, %Hab, #Habbe,
+  iexists (auth.tokenProviderOff tp)
+  iframe Htpo
+  iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Φ !> ⟨Htpo, #Hpkg, #Hlg, -, -, -, -, %Hfit, %Hab, #Habbe,
     #Hablg, #HB, Ho, Hh, Hwb, Hrb, -, %Hr, %Hhas⟩ HΦ
   -- (the auth-on snapshot plan's Prove step) the axiom at the auth buckets, idle
   ihave Hrb := backend.rbOwnIn_part _ _ _ $$ Hrb
   iapply (h30 lg ab tp cost abl d W Pk qo authBkts r (fun _ h => h) Hhas.1 Hhas.2.1
-    Hhas.2.2) $$ [Ho Hh Hwb Hrb]
-  · iframe Hpkg Habbe Hablg HB Ho Hh Hwb Hrb
+    Hhas.2.2) $$ [Ho Hh Hwb Hrb Htpo]
+  · iframe Hpkg Habbe Hablg HB Ho Hh Hwb Hrb Htpo
     isplitr
     · iapply zapLoggerOk_orNil; iexact Hlg
-    ipureintro; exact ⟨Htp, Hfit, Hab, Hr.1.imp_right And.right, Hr.2⟩
+    ipureintro; exact ⟨Hfit, Hab, Hr.1.imp_right And.right, Hr.2⟩
   iintro !> %st ⟨Ho, Hh, Hr, %RD, %stl, %Hst, Hbe, Hsl, #Hreq, #Hok, #HauR, #HauC⟩
   iapply HΦ
   iframe Ho Hh
@@ -377,16 +378,22 @@ theorem authSrvTP_off (h25 : auth.NewTokenProvider.spec (GF := GF) (hG := hG))
   iintro %Φ ⟨#Hpkg, #Hlg, -, -⟩ HΦ
   iapply (h25 lg opts iw ttl) $$ [Hpkg]
   · iframe Hpkg; iapply zapLoggerOk_orNil; iexact Hlg
-  iintro !> %tp %err ⟨%Htp, -⟩
+  iintro !> %tp %err ⟨%Htp, Hres⟩
   iapply HΦ
   isplitr
   · ipureintro; exact Htp
-  iintro -
+  iintro %Herr
+  -- (#89 step 1c) the provider a disabled store needs, of either case of `NewTokenProvider`'s post
+  ihave Htpo : auth.tokenProviderOff tp $$ [Hres]
+  · icases Hres with (⟨-, Hoff⟩ | ⟨%p, %γt, %γf, ⟨%Herr', %Htp'⟩, -, #Hok, Had, -⟩)
+    · iapply Hoff; ipureintro; exact Herr
+    · subst Htp'
+      iapply auth.tokenProviderOff_simple p γt γf $$ [$Hok $Had]
   imodintro
   iexists .off
   isplitr
   · ipureintro; exact ⟨rfl, fun h => absurd h (by decide), fun _ h => by cases h⟩
-  iapply (authStoreKit_off h30 tp)
+  iapply (authStoreKit_off h30 tp) $$ Htpo
 
 /-- **`authSrvTPAt` at auth off, of `authSrvTP`** (#50 F7 S2, P-A1; until the F9 AuthC-slot refactor,
 2026-11-26, `authSrvTPAt_off`, a copy of `authSrvTP_off`'s proof): with auth off the names `γa` are unused, the

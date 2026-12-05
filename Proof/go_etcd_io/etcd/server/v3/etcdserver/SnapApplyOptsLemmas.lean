@@ -207,10 +207,11 @@ theorem srvRestRWH_lessorLens [go_etcd_io.etcd.server.v3.storage.backend.Assumpt
       · iapply (backend.rbPart_congr (GF := GF) γB _ r (r.insert mvcc.leaseName v)
           (fun n hn => by rw [GMap.lookup_insert_ne _ _ (Ne.symm hn)])).1 $$ Hn
     ipureintro
+    refine ⟨?_, authRecsOk_insert_ne r _ v (by decide) (by decide) Hpr.2⟩
     intro n hn
     by_cases e : n = mvcc.leaseName
     · subst e; rw [GMap.lookup_insert]; rfl
-    · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)]; exact Hpr n hn
+    · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)]; exact Hpr.1 n hn
 
 /-- **The new options' lessor** (R4, 2026-11-07: over mvcc's API, `apply.isApplyLessor_of_lessorInv`
 as restated by R2, at the store's name `γ`, the tie `srvBkTie d'`, the batch lock `Pk` and hook `g`;

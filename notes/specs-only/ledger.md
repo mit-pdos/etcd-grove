@@ -9,6 +9,48 @@ One entry per defect, newest first, in this format:
 
 ```
 
+## 2026-12-05: `auth.NewAuthStore` still false after 1b: the auth buckets' contents free, the token provider only `≠ nil` (`HasRole`'s clause frameless: open) (#89 step 1c; decided, coordinator-E #89 7437255471)
+
+- **Specs.** The trusted `auth.NewAuthStore.wp_proof` (`Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`) and
+  the contract its post gives in the mode `off` (`authApplyOk` = `apply.isAuthStore … .off RW`,
+  `etcdserver/apply/Contracts.lean`, and its twin `apply.isAuthStoreAdmin`, `apply/AuthDerive.lean`); the proved
+  `auth.NewTokenProvider.spec`/`.specAt` and `auth.newTokenProviderSimple.spec`/`.specAt`; the server's write right
+  `srvRestRW` (`etcdserver/InvRest.lean`). SpecPlan: `SpecPlan/Spec/.../auth/{NewAuthStore,NewTokenProvider,
+  newTokenProviderSimple}.lean` not changed (their vocabulary is the plan's own; to converge when 1d derives the
+  off-mode clauses).
+- **Defect.** `notes/axiom-review/newauthstore-reqclause.md` (Go tests `examples/axiomcx/newauthstorereqclause/`),
+  all present on `lean` before #89, none an etcd bug: (A) every clause lends `RW` with `srvRestRW d.γB`, any
+  contents of the auth buckets, so a holder of the client half puts undecodable bytes (or a user whose role is not
+  UTF-8) into `authUsers`/`authRoles` between two calls and every reader of a record `lg.Panic`s (13 calls);
+  (B) `HasRole`'s clause, `{{ ⌜adminAdmitted M⌝ }} … {{ True }}`, holds no hook contract, and `HasRole` takes the batch
+  lock (`LockInsideApply`, which runs a frozen panicking hook); (C) nor an open share, and after `Close` its
+  `UnsafeRange` dereferences the nil transaction; (D) `⌜tp ≠ nil⌝` admits `struct{ auth.TokenProvider }{}`, whose
+  `invalidateUser` (called by `UserDelete`/`UserChangePassword` of an existing user) dereferences a nil interface.
+- **Change (before → after).**
+  (B, C) **not changed** (blocked): the planned `∀ u r B Pre Q Post, {{ ⌜adminAdmitted M⌝ ∗ csContractA (Pk B) f
+  Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RW }} HasRole u r {{ b, (Post ∨ Pre) ∗ bkRT B ∗ BT B ∗ RW }}` (with `RW`: only
+  its lens, `authBeOn stl d.be`, ties `B` to the store's own backend) breaks the proved
+  `apply.authApplierV3.RoleGet.wp_proof`, which calls `HasRole` (after `IsAdminPermitted` fails, `apply/auth.go:235`)
+  and then the inner `RoleGet` with the request's one write bundle (`mPreW`: one hook contract, one write-back
+  token); Go runs the hook twice. Fixing it needs `RoleGet`'s spec (and its callers) to carry a second bundle, or
+  the clause deleted and `RoleGet` restated: back to the lead.
+  (D) `NewAuthStore`'s pre `⌜tp ≠ GoInterface.nil⌝` → `auth.tokenProviderOff tp` (new, `auth/TokenOff.lean`, defs
+  tier): `tp` a `*tokenNop` or `*tokenJWT` (their `invalidateUser` empty), or a `*tokenSimple` `p` with the admin
+  half of its keeper field at some `k`, and `k = nil` or the provider's mutex (`simpleOk`). `NewTokenProvider`'s
+  post's left disjunct `⌜opts ≠ "simple" ∨ ttl ≤ 0⌝` → `⌜…⌝ ∗ (⌜err = nil⌝ -∗ auth.tokenProviderOff tp)` (the right
+  disjunct unchanged, `auth.tokenProviderOff_simple` from its `simpleOk ∗ simpleAdmin`);
+  `newTokenProviderSimple`'s left disjunct `⌜ttl ≤ 0⌝` → `⌜ttl ≤ 0⌝ ∗ tsF "simpleTokenKeeper" p ↦{1/2} null`.
+  Threaded through `authStoreKit_off` (`auth.tokenProviderOff tp ⊢ authStoreKit .off tp`, the kit's held resource)
+  and `authSrvTP_off`; `authStoreKit`'s, `authSrvTP`'s and `authSrvTPAt`'s text unchanged.
+  (A) `srvRestRW γB := ∃ r, rbOwn γB r ∗ ⌜restPresent r⌝` → `∃ r, rbOwn γB r ∗ ⌜restPresent r ∧ authRecsOk r⌝`,
+  `authRecsOk r` (new, `InvRest.lean`): every `authUsers` value is `auth.userEncode ur` with `ur.roles` valid UTF-8,
+  every `authRoles` value `auth.roleEncode rr`. So every `RW` lens the server's contracts take lends well-formed
+  auth buckets (also the alarm's and cluster's: their clauses claim less). No proof constructs `srvRestRW` (the
+  server's `E.RW` is never held); the alarm's and lessor's lenses, which put into `alarm`/`Lease`, keep it
+  (`authRecsOk_insert_ne`). No statement of a top-level result changes; no axiom, `sorry` or opaque added.
+- **Decision.** OK: coordinator-E, #89 7437255471, 2026-12-05 (D and A's interim lens done; B/C open, above); 1d (the off-mode clauses
+  derived from the proved method specs, the trusted clauses retired) follows.
+
 ## 2026-12-05: `auth.NewAuthStore`'s off-mode admin request clauses take any `r : Loc`, false of Go (#89 step 1b; decided, coordinator-E #89 7421089722, corrected form 7421225171)
 
 - **Specs.** `apply.authReqContract` (`Proof/.../etcdserver/apply/Contracts.lean`) gains a request predicate

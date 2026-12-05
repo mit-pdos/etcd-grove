@@ -243,9 +243,12 @@ admin request clause takes the request read-only (the apply package's request mo
 decoded `InternalRaftRequest` holds it, so not nil), and `UserGrantRole`'s a valid-UTF-8 role
 (the decoded request's, `irrUtf8`; as the mode `on`'s `AdminReq.nameOk`): `UserGrantRole` appends
 it to the user's `Roles`, a proto3 `string`, which `UnsafePutUser`'s `Marshal` refuses otherwise
-(`lg.Panic`; `nonissues/etcd-auth-putuser-invalid-utf8-role.md`). Every role a user record holds
-came through such a grant, so the other writers of user records (`UserChangePassword`,
-`UserRevokeRole`, `RoleDelete`) need nothing more.
+(`lg.Panic`; `nonissues/etcd-auth-putuser-invalid-utf8-role.md`). The records already in the
+buckets are well formed (#89 step 1c, 2026-12-05, `notes/axiom-review/newauthstore-reqclause.md`, A:
+the write right the server's environment lends, `srvRestRW`, carries `authRecsOk`: every user record
+decodes with valid-UTF-8 roles, every role record decodes; until then a holder of the right could put
+any bytes there between two calls, and every reader of a record panics on them), so the other writers
+of user records (`UserChangePassword`, `UserRevokeRole`, `RoleDelete`) copy only valid roles.
 
 **`IsAdminPermitted(nil)`** (the last clause; the auth plan's S3, 2026-10-23): the API layer's
 admin guards pass `AuthInfoFromCtx`'s answer, `nil` for a request without a token, and the real

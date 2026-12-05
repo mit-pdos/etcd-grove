@@ -57,7 +57,7 @@ theorem srvRestRW_alarmLens (γB : backend.BNames) :
   iexists r
   iframe Hl
   isplitr
-  · ipureintro; exact Hpr go!"alarm" restBootBk_alarm
+  · ipureintro; exact Hpr.1 go!"alarm" restBootBk_alarm
   iintro %r' %hr' Hl'
   iunfold srvRestRW
   obtain ⟨v, hlk⟩ := Option.isSome_iff_exists.mp hr'
@@ -70,10 +70,11 @@ theorem srvRestRW_alarmLens (γB : backend.BNames) :
     · iapply (backend.rbPart_congr (GF := GF) γB _ r (r.insert go!"alarm" v)
         (fun n hn => by rw [GMap.lookup_insert_ne _ _ (Ne.symm hn)])).1 $$ Hn
   ipureintro
+  refine ⟨?_, authRecsOk_insert_ne r _ v (by decide) (by decide) Hpr.2⟩
   intro n hn
   by_cases e : n = go!"alarm"
   · subst e; rw [GMap.lookup_insert]; rfl
-  · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)]; exact Hpr n hn
+  · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)]; exact Hpr.1 n hn
 
 /-- **The store's apply contract** (`alarmApplyOk`) from its lock and the proved `Get`, `Activate` and
 `Deactivate`: at a backend `d` whose table has the alarm bucket, the write right lending the tracked
