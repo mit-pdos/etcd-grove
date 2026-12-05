@@ -161,12 +161,14 @@ theorem openPre_keep (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : 
   itrivial
 
 /-- (G1 (β), 2026-11-29) **What `OpenBackend` gives beyond `newPostKM`, in the backend's mode `md`**: plain, the
-crash laws' token when the database syncs (`dbOpts`, as before); in crash mode, the commit invariant holding
-bbolt's crash record and the payload (`cmtInvKc`), and the caller's `Qc` (`backend.New.spec`'s `newOutM`). -/
-def openOutM (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool) (Qc : IProp GF) :
+claim on the file's name `path` (`bPath`) and the crash laws' token when the database syncs (`dbOpts`, as
+before); in crash mode, the commit invariant holding bbolt's crash record and the payload (`cmtInvKc`), the
+caller's `Qc` and the directory's side of the name (`nameDirF`) (`backend.New.spec`'s `newOutM`). -/
+def openOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool) (Qc : IProp GF) :
     BMode HasLC.hasLC GF → IProp GF
-  | .plain => iprop(⌜noFsync = false⌝ -∗ backend.dbOpts γ.db)
-  | .crash i0 KB IC gic γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC gic γt ∗ Qc)
+  | .plain => iprop(backend.bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ backend.dbOpts γ.db))
+  | .crash i0 KB IC gic γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC gic γt ∗ Qc ∗
+      onFs iprop(∃ (j : Fs.Ino) (b : GoString), backend.nameDirF path j b))
 
 end preds
 

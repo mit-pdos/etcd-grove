@@ -45,6 +45,18 @@ must be reviewed again, on**: (1) a change to `watcherMu` or `wgsGuard` that yie
 any other way to make `grpcServes` provable for a server with a `Watch` registration at an address of
 `membersAt` (check when route (a) defines `etcdSvc`: the entry must bind the handler to `Γ`'s members);
 (3) a spec that frees or closes a `grpc.start`ed listener (a `Stop`); (4) a new axiom that locks `w.mu`.
+
+**Trigger (2) fired** (#84 part 2 W (c), 2026-12-05; `notes/axiom-review/p2-watch-c.md`): an auth-off view's
+`Watch` entry is defined (`etcdWatchSvc Γ.kv mid`, `S2Interim.lean`), and it binds the handler to `Γ`
+(`watchSrvAtV`: a response is a member `mid`'s `watchDn`, auth off, whose certified logs are prefixes of states
+of `Γ.kv` any read update fires at, persistent (since the review's refutation of 2026-12-05: without it an
+exclusive `histLb` made the fire law vacuous), and whose compaction revisions are `Γ.kv`'s permits). For an auth-on view the
+entry is still `etcdSvcRest`'s and the argument above stands. For an auth-off view a program like C's can now
+prove `grpcServes` for its `grpc.start`ed server only by serving every defined entry with a handler bound to
+`Γ`; then the streams these axioms open at `a` are answered by that server's own `Watch` handler, the one whose
+registration `watchSrvFacts V` holds (one server per address, `grpcAddrIs_agree`), so a guard an axiom
+inserted describes responses that really are `watchDn` at `V`'s member values: true, not only encapsulated. The
+review found no counterexample; the statements are unchanged.
 -/
 module
 
@@ -79,7 +91,9 @@ with the watch-resume fixes) and grpc-go v1.84 (the model) over the net extensio
    proved (`watcher.Watch.spec`, over `isClientWatcher V w`, whose `watchSrvFacts V` holds the `Watch`
    stream's registration at each member's address). Across machines the stream goes through grpc's
    `NewStream` over the net extension, which reads the stream's entry off the dialed address's table. This
-   line's `GrpcSvc` has unary entries only, and `etcdSvc`'s entry is `etcdSvcRest`'s, with no law. On `lean`, SW1 adds `.stream` entries
+   line's `GrpcSvc` has unary entries only, and `etcdSvc`'s entry is `etcdSvcRest`'s, with no law (since #84
+   part 2 W (c), 2026-12-05, an auth-off view's is defined, `etcdWatchSvc`, per stream: what `Serve_dist`
+   serves; the client proof over it is route (a), file header). On `lean`, SW1 adds `.stream` entries
    and the transport (`NewStream`, `Serve`), but the entry etcd's member would need, `watchMethod pw R W`,
    names the member's server, lock and logger (heap locations allocated at run time), its store handle and
    its whole apply environment (`NewServer`'s existential), none a function of `(Γ, mid)`. So no

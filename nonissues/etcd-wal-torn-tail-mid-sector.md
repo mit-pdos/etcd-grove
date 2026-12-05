@@ -22,6 +22,12 @@ source page being migrated by memory compaction) leaves the file page torn there
 the copy resumes; a writeback taking the page in that window, then a power loss before the Save's
 `fdatasync` completes, leaves the cut on disk.
 
+The same cut in a member's **first** `Save` (in the fork at `d60ae0595`, which discards an unsaved WAL
+on boot) ends the same way. `wal.Unsaved` decodes the cut record as the same CRC or protobuf error and
+returns it. `bootstrap` then keeps the WAL ("cannot tell whether the WAL holds saved state"), and the
+restart's `ReadAll` fails on the record. A first `Save` cut on an all-zero sector chunk reads as
+`io.ErrUnexpectedEOF`, and the WAL is discarded as intended (B4-S2, `notes/etcd-crash-b4-s2.md`).
+
 **Why not an issue:** the crash image of the test is constructed (the WAL written by `Save` as
 etcd does, the file then zeroed from the cut on), not captured: the harness of
 `notes/axiom-review/fs-v2-r6/wal/` caught the cut in the page cache once in about 10^7 WAL writes

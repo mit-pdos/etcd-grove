@@ -9,16 +9,21 @@
 * this member's advertised peer URLs are its entry's (`advertiseMatchesCluster` compares equal strings and
   resolves nothing), and it has one client URL;
 * a new cluster with no discovery (`bootCfgFresh`, in the precondition: `InitialClusterState=new`), a fresh WAL
-  area (`wal.bootRes`), so the first-start branch: the restart branch is not covered (`ForceNewCluster` is read
+  area or one holding a blank WAL, and the data directory's first-start leftovers (`wal.bootResLeftD`,
+  `BootLeft.lean`; B4 S1 widening, 2026-12-04, **interim**: retired by #85's proof of the first-start path over
+  `bootResLeftD`), so the first-start branch: the restart branch is not covered (`ForceNewCluster` is read
   only there); no proof of `etcd_safe`'s line takes `bootstrap`'s restart or crash contract
   (`CrashInterim.lean`'s laws are statements no proof uses);
 * the precondition gains the round-tripper contract `etcd_dist.bootRTOk` (`S5Interim.lean`): every other
   member's peer address set to etcd's peer protocols of the cluster `γ`, and no HTTP proxy.
 
-Otherwise its premises, precondition and post are `bootstrap.spec`'s, word for word: the post names the values
+Otherwise its premises, precondition and post are `bootstrap.spec`'s, word for word (but `wal.bootResLeftD` in
+place of `wal.bootRes`, of which `wal.bootRes` is an instance, `wal.bootRes_bootResLeftD`): the post names the values
 Go computes (`bootGo.id`, `bootGo.ctxs`, `bootGo.dir`, the peers `bootGo.ps` as `γ.vs`), and a failure is a
-returned error (`err ≠ nil`), never excluded. `bootstrap.specDist_of_spec` (`dist/BootDist.lean`) derives
-this from `bootstrap.spec`, so when #34's restated spec is proved the axiom retires into that theorem.
+returned error (`err ≠ nil`), never excluded. Until the B4 widening (2026-12-04) `bootstrap.specDist_of_spec`
+(`dist/BootDist.lean`) derived this from `bootstrap.spec`; with the leftovers it no longer does (`bootstrap.spec`
+asks fresh areas), and it was dropped: the axiom retires by #85's proof of the first-start path over
+`bootResLeftD` (and #34's restated spec with the round-tripper contract).
 
 Why the restriction (the ledger, 2026-11-24; `notes/bootstrap-proof-plan.md`, B4): with two or more peer URLs
 in this member's entry `advertiseMatchesCluster` (`config.go:251`) sorts the map's own slice in place, which
@@ -32,6 +37,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S5Interim
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaxMembers
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
 
 @[expose] public section
 
@@ -52,8 +58,8 @@ variable [MemStorReg GF]
 
 /-- **`bootstrap.spec` at `etcd_safe`'s deployment shape** (see the file header): one peer URL per
 initial-cluster entry, at most `etcd_dist.typed.maxMembers` entries, this member's peer URLs its entry's, one client URL, and the
-round-tripper contract `bootRTOk` for the other members' peer URLs; otherwise `bootstrap.spec`'s premises,
-precondition and post. -/
+round-tripper contract `bootRTOk` for the other members' peer URLs, and (B4, interim) a first start's leftovers
+`wal.bootResLeftD` in place of `wal.bootRes`; otherwise `bootstrap.spec`'s premises, precondition and post. -/
 abbrev bootstrap.specDist [π : Net.NetProtoGS] : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat),
   -- the restriction: `etcd_safe`'s shape
@@ -74,7 +80,9 @@ abbrev bootstrap.specDist [π : Net.NetProtoGS] : Prop :=
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
-      wal.bootRes cfg ∗
+      -- (B4 S1, 2026-12-04) a first start's leftovers: the WAL area fresh or holding Create's blank WAL, the data
+      -- directory holding what a crash inside an earlier first start left (`BootLeft.lean`)
+      wal.bootResLeftD cfg ∗
       -- (keepfix (c), 2026-11-28) a committed entry of the cluster has a non-zero term (`srvTermPos`, from
       -- raft's `isCommittedLogLb_term_pos` at the caller's `isCluster`): what the backend hooks `bootstrap`
       -- builds need to keep the batch lock's resource `metaTMR γ.cl` across a save
