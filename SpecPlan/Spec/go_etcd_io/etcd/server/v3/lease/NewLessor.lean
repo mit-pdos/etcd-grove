@@ -15,8 +15,8 @@ leases loaded with fresh objects, TTLs raised to `MinLeaseTTL`, `ForceCommit`); 
 unless full or stopped) and `checkpointScheduledLeases` (when primary with a checkpointer, `cp(...)`
 with the due checkpoints); returns on `stopC`, closing `doneC`). The ghost state: `γ`'s current
 state and history (`lessorState γ 0 _`), each object's lock invariant, `lessorStop`'s close right.
-**The expiry mode `exp`** is the caller's choice: `true` always; `false` only under the trusted
-`leasesOutliveRun` (the run loop's time reasoning: no lease found expired, nothing sent).
+**Leases expire** in every configuration: the run loop may send any lease it finds expired, at any
+time (Perennial's clock is arbitrary), so the spec needs no time reasoning.
 Untranslated (the run loop's time, the float conversions of `scheduleCheckpointIfNeeded`), so
 assumed. **The logger must be a real one** (`Zap.isLogger`): zap's zero `Logger` panics in
 `scheduleCheckpointIfNeeded`'s `Debug` (`specs-ref`'s axiom sweep B3-2, `lessor-methods.md`).
@@ -25,8 +25,10 @@ assumed. **The logger must be a real one** (`Zap.isLogger`): zap's zero `Logger`
 mode, the tracked buckets `S`, `ckptEffectsOk`, `lg ≠ null`): the logger is `isLogger` (the sweep's
 repair); the backend through 4a/4b's `beOk`, `beLeases` (any bucket: a restart's leases are loaded,
 not only an empty bucket); the checkpointer's contract moved to `SetCheckpointer`; the grant guard
-and the monotone mode gone (the lessor accepts any id; the expiry mode replaces the old
-`leasesNoExpiry` gating).
+and the monotone mode gone (the lessor accepts any id; the old
+`leasesNoExpiry` gating is gone). 2026-12-04 (#89, `notes/specs-only/ledger.md`): the expiry mode
+`exp` and its premise `exp = false → leasesOutliveRun` (an opaque `Prop`) are gone: leases expire
+in every mode.
 
 **Round 1.** Premise `0 ≤ leaseRevokeRate` (a negative rate skips `Promote`'s early return on an
 empty map and indexes `leases[0]`: a panic; only `0` is defaulted). The post adds the
@@ -73,20 +75,19 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 /-- **A new lessor over backend `b`**: its state the leases of `b`'s lease bucket (fresh objects,
-TTLs raised to `MinLeaseTTL`, no key attached, no deleter), the writer's token, the stop right; its
-expiry mode `exp` (`false` only under the trusted `leasesOutliveRun`). -/
+TTLs raised to `MinLeaseTTL`, no key attached, no deleter), the writer's token, the stop right;
+its leases may expire at any time. -/
 def NewLessor.spec : Prop :=
   ∀ (lg : Loc) (b cl : GoInterface) (cfg : go_etcd_io.etcd.server.v3.lease.LessorConfig)
-    (B : Int → Option Int) (exp : Bool),
+    (B : Int → Option Int),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ Zap.isLogger lg ∗
-      beOk b ∗ beLeases b B ∗ clusterOk cl ∗ threadTok ∗ ⌜0 ≤ sint.Z cfg.leaseRevokeRate'⌝ ∗
-      ⌜exp = false → leasesOutliveRun⌝ }}
+      beOk b ∗ beLeases b B ∗ clusterOk cl ∗ threadTok ∗ ⌜0 ≤ sint.Z cfg.leaseRevokeRate'⌝ }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.lease.NewLessor)) (Val #lg)) (Val #b))
       (Val #cl)) (Val #cfg))
   {{ (li : GoInterface), RET #li; ∃ (le : Loc) (γ : Names) (objs : Int → Loc),
       ⌜li = lessorIface le⌝ ∗
-      isLessor le γ { minTTL := sint.Z cfg.MinLeaseTTL', expiry := exp } ∗
-      lessorState γ 0 (LessorState.loaded { minTTL := sint.Z cfg.MinLeaseTTL', expiry := exp } b
+      isLessor le γ { minTTL := sint.Z cfg.MinLeaseTTL' } ∗
+      lessorState γ 0 (LessorState.loaded { minTTL := sint.Z cfg.MinLeaseTTL' } b
         func.nil B objs (fun _ _ => False)) ∗
       lessorStop le ∗ lessorCkptTok le ∗ lessorReaders γ lessorTokN ∗ threadTok }}
 

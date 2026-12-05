@@ -245,16 +245,12 @@ func ReqRecover(le lease.Lessor, be2 backend.Backend, rd lease.RangeDeleter, ids
 }
 
 // REQ lease/expired-channel: what the expiry channel delivers are objects of leases the lessor
-// granted (each with its ID readable); with the expiry mode off, nothing is delivered.
+// granted (each with its ID readable). Leases expire in every configuration (#89: no expiry mode).
 // Users: server/etcdserver/server.go:835-845 (run's expiry arm), 855 (revokeExpiredLeases).
-// Assumes: granted holds every id the lessor ever had; expiry says whether the lessor was made
-// with the expiry mode on (off: the deployment premise leasesOutliveRun).
+// Assumes: granted holds every id the lessor ever had.
 // Specs: lessor.ExpiredLeasesC.spec; laws: expiredCh_recv, leaseObj_id, leaseObj_live.
-func ReqExpiredChannel(le lease.Lessor, granted map[lease.LeaseID]bool, expiry bool) {
+func ReqExpiredChannel(le lease.Lessor, granted map[lease.LeaseID]bool) {
 	ls := <-le.ExpiredLeasesC()
-	if !expiry {
-		panic("expired-channel: an expiry with the mode off")
-	}
 	for _, l := range ls {
 		if !granted[l.ID] {
 			panic("expired-channel: a lease never granted")
