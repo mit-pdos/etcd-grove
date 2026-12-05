@@ -364,7 +364,7 @@ theorem txn.executeTxn.wp_proof
         have h0r := txn.readRev_nonneg _ hreach'
         wp_apply (hExec ctx cd nd lg (interface.mkOk tyX vX) γ trace te
             (txn.MTxn.append kt (srvOps s0 r st (ops.take (sint.nat n))).1) rr o true)
-          $$ [$Htw $Htrc $Hctx $Hct $Hnd $Hrr] as %resp %err ⟨Htw, Htrc, #Hres, -, %Hnd'⟩
+          $$ [$Htw $Htrc $Hctx $Hct $Hnd $Hrr] as %resp %err ⟨Htw, Htrc, #Hres, -, -, %Hnd'⟩
         · ipureintro
           exact ⟨hreach', hget.2.1⟩
         icases txn.rangeResult_txn_or_err_et resp err _ _ _ o hget.1 h0r Hcr Hset hget.2.2 $$ Hres
@@ -555,7 +555,7 @@ theorem txn.executeTxn.wp_proof
         · ipureintro; exact hreach
         ipureintro; exact hwd
       rw [hps]
-      icases Hout with (⟨%Herr, Htw, #Hdresp, -, Hown⟩ | ⟨%Hc, -⟩)
+      icases Hout with (⟨%Herr, Htw, #Hdresp, -, -, Hown⟩ | ⟨%Hc, -⟩)
       rotate_left
       · exact Hc.elim
       subst Herr
@@ -798,7 +798,7 @@ theorem txn.executeTxn.wp_proof
         show Perennial.EtcdGrove.lease.winMove wn (mvcc.leaseItemsOf (pendState σ.log _)) (mvcc.leaseItemsOf (pendState σ.log _))
         rw [pendState_append σ.log _ [_], hps, hr]; exact h1
       wp_apply (hPut ctx cd (interface.mkOk tyX vX) γ trace te σ _ pr o pv L wn)
-        $$ [$Hctx $Hct $Htw $Htrc $Hpr Hpv Hown] as %presp ⟨Htw, Htrc, #Hpresp, -, Hown⟩
+        $$ [$Hctx $Hct $Htw $Htrc $Hpr Hpv Hown] as %presp ⟨Htw, Htrc, #Hpresp, -, -, Hown⟩
       · rw [hps]
         iframe Hpv Hlo Hown
         isplitl []

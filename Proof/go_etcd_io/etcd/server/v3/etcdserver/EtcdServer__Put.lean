@@ -214,7 +214,7 @@ theorem EtcdServer.Put.wp_proof
       ihave %Hap := apply.putAnswerIs_nil _ _ _ _ $$ Hpo
       obtain ⟨log', rfl⟩ := Hap
       simp only [apply.putAnswerIs]
-      icases Hpo with ⟨Hpo, Hhdr⟩
+      icases Hpo with ⟨Hpo, Hhdr, -⟩
       wp_auto_lc 1
       -- the put's result, with its token
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
@@ -294,7 +294,7 @@ theorem EtcdServer.Put.wp_proof
       ihave %Hap := apply.putAnswerIs_nil _ _ _ _ $$ Hpo
       obtain ⟨log', rfl⟩ := Hap
       simp only [apply.putAnswerIs]
-      icases Hpo with ⟨Hpo, Hhdr⟩
+      icases Hpo with ⟨Hpo, Hhdr, -⟩
       wp_auto_lc 1
       -- the put's result, with its token
       icases putQhOn_res ρ.kv op γc Q hm Lq x.log log' skip Hmo $$ HQq with ⟨%Hlt, #HQr⟩

@@ -54,6 +54,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Write
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvRange
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ReplyRt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvTxn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnRun
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeModel
@@ -1424,14 +1425,17 @@ def deleteOutcomeIs (log : mvcc.Log) (o : OpFull) (resp : Loc) (err : GoInterfac
 /-- **A range's answer** (`txn.Range` at the sole writer): `rangeResult` at `log`'s last
 revision (with the total count) and the compaction revision `crev` the read observed, without the
 context error (at `context.TODO()`, never done: `txn.Range`'s `nd`): no error, or `ErrFutureRev`,
-or (M2, `notes/m2-plan.md`, S1) `ErrCompacted` below `crev`. -/
+or (M2, `notes/m2-plan.md`, S1) `ErrCompacted` below `crev`. (#81 R-W D5', 2026-12-05, ledger of that date;
+F1) And, if it answered, the reply frozen (`txn.rangeRespFz`: its runtime cells, its header's ids read-only:
+nobody fills the header of the apply thread's range), for `dispatch`'s deferred `proto.Size`. -/
 def rangeOutcomeIs (log : mvcc.Log) (o : OpFull) (resp : Loc) (err : GoInterface) :
     Outcome → IProp GF
   | .rejected k => iprop(⌜resp = null⌝ ∗ rejErrIs (fun _ => iprop(False)) k err)
-  | .applied _ _ => iprop(∃ crev : Int,
+  | .applied _ _ => iprop((∃ crev : Int,
       txn.rangeResult resp err log (W64 ((log.length : Int) - 1)) crev o true ∗
       ⌜err = GoInterface.nil ∨ sint.Z (W64 ((log.length : Int) - 1)) < sint.Z o.base.rev ∨
-        sint.Z (mvcc.rangeRev (W64 ((log.length : Int) - 1)) o.base.rev) < crev⌝)
+        sint.Z (mvcc.rangeRev (W64 ((log.length : Int) - 1)) o.base.rev) < crev⌝) ∗
+      txn.rangeRespFz resp err)
 
 /-- **A transaction's answer** (`txn.Txn` at the sole writer): `checkTxn`'s error, or the
 response of the server's run `srvRunTxn` at the revision `writeRev` (`skip`: ranges header-only). -/
@@ -1457,19 +1461,24 @@ def appliedHdr (log : mvcc.Log) (hf : Loc) : IProp GF :=
   iprop(txn.respHdrOwn hf ∗ ⌜2 ≤ log.length ∧ log.length + 4 ≤ 2 ^ 63⌝)
 
 /-- **A put's answer, with the response header** (not persistent): `putOutcomeIs`, and, if
-applied, the response header's id fields owned (`appliedHdr`). What `Put`'s triple returns. -/
+applied, the response header's id fields owned (`appliedHdr`). What `Put`'s triple returns.
+(#81 R-W D5', 2026-12-05, ledger of that date; F1) And the reply's runtime cells (`txn.putRespRt`:
+both levels' `pbMsg`, its `PrevKv` frozen), which `dispatch`'s deferred `proto.Size` needs. -/
 def putAnswerIs (log : mvcc.Log) (o : OpFull) (resp : Loc) (err : GoInterface) :
     Outcome → IProp GF
   | .rejected k => putOutcomeIs log o resp err (.rejected k)
   | .applied l ns => iprop(putOutcomeIs log o resp err (.applied l ns) ∗
-      appliedHdr log (structFieldRef etcdserverpb.PutResponse go!"Header" resp))
+      appliedHdr log (structFieldRef etcdserverpb.PutResponse go!"Header" resp) ∗
+      txn.putRespRt resp (if o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter log) else none))
 
-/-- **A delete's answer, with the response header** (as `putAnswerIs`). -/
+/-- **A delete's answer, with the response header** (as `putAnswerIs`; #81 R-W D5', 2026-12-05,
+ledger of that date: and the reply's runtime cells, `txn.delRangeRespRt`). -/
 def deleteAnswerIs (log : mvcc.Log) (o : OpFull) (resp : Loc) (err : GoInterface) :
     Outcome → IProp GF
   | .rejected k => deleteOutcomeIs log o resp err (.rejected k)
   | .applied l ns => iprop(deleteOutcomeIs log o resp err (.applied l ns) ∗
-      appliedHdr log (structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" resp))
+      appliedHdr log (structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" resp) ∗
+      txn.delRangeRespRt resp (if o.base.prevKV then rangeIn (mvcc.stateAfter log) o else []))
 
 /-- **A transaction's answer, with the response header** (as `putAnswerIs`; 2026-10-12, the
 request path's unit 3b: `newTxnResp` allocates the header). -/

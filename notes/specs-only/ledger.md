@@ -16539,3 +16539,47 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `mvcc.kvPtrIs_roC : kvPtrIs true p kv ⊢ |={E}=> kvRoC p (kvCOf kv)` (`txn/KvPtrRoC.lean`: fields persisted,
   `pbMsg_alloc`).
 - **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 2026-12-05.
+
+## 2026-12-05 — R-W D5': the put, delete and range replies' runtime cells, beside the shared views (#81 route R-W, helper s8r5 of grpc lead 9; decided, coordinator-E #81 7429556514, 7431743772)
+
+- **Spec.** Proved posts `txn.put.spec`, `txn.Put.spec`, `txn.deleteRange.spec`, `txn.DeleteRange.spec`,
+  `txn.asembleRangeResponse.spec`, `txn.executeRange.spec`, `txn.Range.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/`),
+  and the apply layer's server-only definitions `apply.putAnswerIs`, `apply.deleteAnswerIs`, `apply.rangeOutcomeIs`
+  (`Proof/.../etcdserver/apply/Chain.lean`). New defs module `txn/ReplyRt.lean`: `txn.putRespRt`, `txn.delRangeRespRt`,
+  `txn.rangeRespRt`, `txn.rangeRtIf`, `txn.rangeRespFz` (persistent), the bridges `txn.putRespRt_lent`,
+  `txn.delRangeRespRt_lent`, `txn.rangeRespFz_lent` (to `putRespLent`/`delRangeRespLent`/`rangeRespLent`, the views the
+  proved `PbModelSize.specHdrLent` triples take), and `zip_kvsRoC`/`rangeOutcome_selRoC`/`kvsAt_roC`/`kvsRoC_kvsIs`.
+  The shared views (`txn.putResponseIs`, `deleteRangeResponseIs`, `rangeResponseIs`, `respHdrOwn`, `rangeResult`,
+  `rangeHdr`) are unchanged: the client side derives them from decoded messages, and `proto.Size.wp_proof` names
+  `respHdrOwn`/`rangeResponseIs`. Axioms reaching the changed definitions and posts: see the last bullet. SpecPlan: no
+  counterpart (the specs-only plan does not model protobuf's hidden cells).
+- **Defect.** F1: `dispatch`'s deferred `WarnOfExpensiveRequest`/`WarnOfFailedRequest` size the reply (`proto.Size`), which
+  writes every walked level's hidden cells; the apply layer's answers held only the shared read-only views, with nothing
+  for the reply's and its header's `state`/`sizeCache` (nor the nested key-values' `pbMsg`), so no `sizeOk` could be
+  supplied for a put, delete or range reply.
+- **Evidence.** `txn/put.go`, `delete.go`, `range.go` (etcd pin): `&pb.PutResponse{Header: &pb.ResponseHeader{}}`,
+  `&pb.DeleteRangeResponse{Header: …}`, `asembleRangeResponse`'s `&pb.RangeResponse{Header: &pb.ResponseHeader{…}}`:
+  fresh literals (unknown fields nil), the nested key-values fresh (`kvPtrIs`, D1). The apply path's range reply goes
+  back through the wait registry to no caller that fills its header (the backend's `Range` post dropped `rangeHdr`).
+- **Change.** `txn.put.spec` post: before `… ∗ txn.respHdrOwn (…PutResponse.Header resp) ∗ lease.leaseOwnW …`; after
+  `… ∗ txn.respHdrOwn (…) ∗ txn.putRespRt resp (if o.base.prevKV then findKey o.key (pendState σ.log pend) else none) ∗
+  lease.leaseOwnW …`. `txn.Put.spec`: the same conjunct after `respHdrOwn` (at `stateAfter σ₀.log`). `txn.deleteRange.spec`
+  / `txn.DeleteRange.spec`: `∗ txn.delRangeRespRt resp (if o.base.prevKV then rangeIn (…) o else [])` after `respHdrOwn`.
+  `txn.asembleRangeResponse.spec`: `… ∗ txn.respHdrOwn (…)` → `… ∗ txn.respHdrOwn (…) ∗ txn.rangeRespRt resp`.
+  `txn.executeRange.spec`, `txn.Range.spec`: `txn.rangeHdr resp err ∗` → `txn.rangeHdr resp err ∗ txn.rangeRtIf resp err ∗`.
+  `apply.putAnswerIs` applied arm: `putOutcomeIs … ∗ appliedHdr …` → `putOutcomeIs … ∗ appliedHdr … ∗ txn.putRespRt resp
+  (if o.base.prevKV then findKey o.key (stateAfter log) else none)`; `apply.deleteAnswerIs`: likewise with
+  `txn.delRangeRespRt`; `apply.rangeOutcomeIs` applied arm: `∃ crev, rangeResult … ∗ ⌜…⌝` → `(∃ crev, rangeResult … ∗ ⌜…⌝) ∗
+  txn.rangeRespFz resp err` (the backend freezes the header's ids it held, `txn.rangeRespFz_intro`). Stronger posts
+  (more resources, all allocated by the literals: `pbMsg_alloc` both levels, `mvcc.kvPtrIs_roC` per key-value); the
+  callers that do not use them drop them (`EtcdServer.Put`/`DeleteRange`/`Range`, `Count`, `executeTxn`).
+- **Axioms reaching the changed definitions** (through `dispatchAnswer`, `applierTriples`; a name-propagation scan of
+  def bodies over `etc/tcb-baseline.txt`, approximate): in their pres (more pre, a weaker claim; sound):
+  `EtcdServer.rangeStream.wp_proof`, `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.monitorClusterVersions.wp_proof`,
+  `EtcdServer.monitorStorageVersion.wp_proof` (`isServerReqM`), `etcd_noRefusal` (`isServerReq`); in a statement's
+  claim: `bootstrap.wp_proofRestart` (the interim restart axiom: its post's built server carries `applierTriples`,
+  whose put/delete/range triples now return more; true of the code: the backend's proofs give it) and
+  `grpcCliPI_preface` (`grpcCliPI` of a service whose dist law names `applierTriples`). The axioms naming spec posts
+  changed here: none. `proto.Size.wp_proof` names `respHdrOwn`/`rangeResponseIs`, unchanged.
+- **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 7431743772 (D5'/D6' server-only witness
+  definitions), 2026-12-05.

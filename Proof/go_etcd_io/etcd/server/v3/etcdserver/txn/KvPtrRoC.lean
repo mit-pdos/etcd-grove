@@ -23,7 +23,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 EtcdPb
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- The protobuf content of the model's key-value `kv` (no unknown fields). -/
