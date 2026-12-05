@@ -17257,6 +17257,93 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `/shared/tmp/zeldovich-proving-3/grpc/s8r11/reach-final.txt`): only the two axioms themselves.
 - **Decision.** OK: coordinator-E, #81 7430111726 (F1's text, `WARN-FIX.md` §1), 7433908807 (F5 fixed in the same
   commit by the request's decoded view), 2026-12-05.
+## 2026-12-05 — `txn.WarnOfExpensiveRequest.spec`, `txn.WarnOfFailedRequest.spec`: the stringer's request also with its unknown fields at every level, read-only and well-formed (F7); carried from the decoder by `pbutil.MustUnmarshalMessage.specIRR` and `apply.irrWrapperIs` (#81, helper s10f of grpc lead 10; decided, coordinator-E #81 7436185886)
+
+- **Spec** (trust-boundary axioms `txn.WarnOfExpensiveRequest.wp_proof`, `txn.WarnOfFailedRequest.wp_proof`;
+  `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean`); the proved
+  `pbutil.MustUnmarshalMessage.specIRR` (`Spec/go_etcd_io/etcd/pkg/v3/pbutil/MustUnmarshalMessage.lean`); the definition
+  `apply.irrWrapperIs` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/InvRequest.lean`: the pre of `apply.Apply`'s
+  method contract, `uberApplier.Apply.spec`/`kvSpecL`/`adminSpecL`, `authApplierV3.Apply.spec`, `uberApplier.dispatch.spec`,
+  and `apply.uberKVC`). SpecPlan: `WarnOfExpensiveRequest.spec` takes the request as a stringer over a decoded message
+  (`stringerAt`), the same direction; not changed.
+- **Defect.** F7 (`notes/axiom-review/warn-request-size-frame.md`, found by s10c's final-text check,
+  `notes/axiom-review/warn-fix-review.md`): the request view `apply.internalRaftRequestIs p rq` constrains no message's
+  hidden `unknownFields`, but `InternalRaftStringer.String()` formats the request and its nested messages with prototext
+  (`EmitUnknown`), whose `marshalUnknown` panics on malformed bytes: `p.ProtoReflect().SetUnknown(RawFields{0x80})` meets
+  every premise and panics in both functions. The pre also granted no read access to any level's `unknownFields`.
+- **Evidence.** protobuf-go v1.36.12 `encoding/prototext/encode.go:305-342`; s10c's Go tests
+  (`nonissues/etcd-internal-raft-stringer-nil-nested/unknown_test.go`); `proto.Unmarshal` keeps only well-formed unknown
+  fields (`TestUnmarshalRejects`), as the Lean decoder does (`irrDecodeC_valid`).
+- **Change.**
+  - Both Warn specs, the stringer conjunct: before `… ∗ sp ↦ InternalRaftStringer.mk p ∗ ∃ rq : apply.IRRModel,
+    apply.internalRaftRequestIs p rq`; after `… ∗ sp ↦ InternalRaftStringer.mk p ∗ ∃ rq : apply.IRRModel,
+    apply.internalRaftRequestIs p rq ∗ apply.irrUfIs p rq` (more pre: a weaker claim).
+  - New definitions: `apply.irrUfIs p rq := ∃ c : EtcdPb.IrrC, EtcdPb.irrUfRo p c ∗ ⌜EtcdPb.irrUfValid c ∧ irrOfC c = rq⌝`
+    (`InvRequest.lean`); `EtcdPb.irrUfRo` and its parts (`Proof/go_etcd_io/etcd/api/v3/etcdserverpb/PbIrrUf.lean`):
+    `pbUfRo T l uf := ∃ us, l.[T, "unknownFields"] ↦□ us ∗ us ↦*□ uf` (`pbMsg`'s middle conjunct), `optUfRo`, the
+    transaction's mutual `txnReqUfRo`/`reqOpUfRo`/`reqOpUUfRo`/`reqOpsUfRo` (compares, success, failure, each operation's
+    oneof member, recursively), `leaseCheckpointReqUfRo` (+ checkpoints), `authUserAddReqUfRo` (+ options),
+    `grantPermReqUfRo` (+ permission), `memberAttrSetReqUfRo` (+ attributes), `irrUfField`, and `irrUfRo l c`: the
+    request's own unknown fields and each of its 31 sub-message fields' tree, every level read-only at `c`'s bytes.
+  - `apply.irrWrapperIs r rq skip`: before `⌜r ≠ null⌝ ∗ ∃ p, …InternalRaftRequest ↦□ p ∗ internalRaftRequestIs p rq ∗
+    …SkipRangeExecution ↦□ skip ∗ ⌜irrUtf8 rq⌝`; after `… ∗ internalRaftRequestIs p rq ∗ irrUfIs p rq ∗ …` (persistent).
+  - `pbutil.MustUnmarshalMessage.specIRR` post: before `internalRaftRequestIs p rq ∗ d ↦*{dq} bs`; after
+    `internalRaftRequestIs p rq ∗ apply.irrUfIs p rq ∗ d ↦*{dq} bs` (stronger post of a proved spec).
+  - Lemmas (statements of theorems, no spec): `apply.irrDecSt_is` returns `internalRaftRequestIs l (irrOfC c) ∗ irrUfRo l c`
+    (and its per-level lemmas their trees); the decoding-state elimination laws of etcdserverpb (`PbIrrElim.lean`: range,
+    delete-range, put, compare, request-op, txn, auth-user-add, grant-permission, the request) also return their level's
+    `pbUfRo` (persisted where they dropped it); new `pbMsg_ufRo` and `<t>RoC_ufRo` (the frozen levels), auth's
+    `userOptsIs_ufRo` and `ownPermW_freeze_uf` (`auth/RequestsIntro.lean`). `dispatch`'s three proofs pass `irrUfIs ip rq`
+    (from `irrWrapperIs`) to both warnings; `apply.Apply` and `ApplyFnAdmin` put the decoder's into the wrapper.
+  `apply.internalRaftRequestIs` is not changed (it also reaches `proto.MarshalIRR.wp_proof`).
+- **Axioms reaching the changed definitions and specs** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s10f/reach.txt`): through `apply.irrWrapperIs` (and so `irrUfIs`, `irrUfRo` and
+  its parts) only `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof` (via `srvUberOn` ← `apply.uberKVC`, where the
+  wrapper is in the pre of the persistent `Apply` triple their pre holds: that triple is weaker, so they claim more: an
+  uber-applier contract that may assume a decoded request's unknown fields; four of the seven of the R-W correction
+  entry); through the Warn specs only the two Warn axioms; `pbutil.MustUnmarshalMessage.specIRR` none.
+- **Decision.** OK: coordinator-E, #81 7436185886 (F7 next: the Warn pre also takes every level's unknown fields read-only
+  and well-formed, `irrUfValid`, carried by `dispatch` from the decode; ledger, reach gate, non-author check by the lead),
+  2026-12-05.
+## 2026-12-05 — `EtcdPb.optUfRo`, `EtcdPb.reqOpUUfRo` (in `apply.irrUfIs`, the Warn specs' pre): an absent level pins its pointer nil (F8; #81, helper s10h of grpc lead 10; decided, coordinator-E #81 7436969403)
+
+- **Spec** (trust-boundary axioms `txn.WarnOfExpensiveRequest.wp_proof`, `txn.WarnOfFailedRequest.wp_proof`, through
+  their pre's `apply.irrUfIs p rq`; text of both specs unchanged); the definitions `EtcdPb.optUfRo` and
+  `EtcdPb.reqOpUUfRo` (`Proof/go_etcd_io/etcd/api/v3/etcdserverpb/PbIrrUf.lean`), which every `irrUfRo` level of an
+  optional sub-message and of a `RequestOp`'s oneof member is written in. SpecPlan: not changed (no unknown-field view).
+- **Defect.** F8 (`notes/axiom-review/warn-request-size-frame.md`, found by s10g's non-author check of F7's fix,
+  `/shared/tmp/zeldovich-proving-3/grpc/s10g/CHECK.md`): `irrUfIs p rq := ∃ c, irrUfRo p c ∗ ⌜irrUfValid c ∧ irrOfC c =
+  rq⌝` ties `c` to the request only through `irrOfC c = rq`, which forgets whether a `ClusterMemberAttrSetRequest` has
+  its `MemberAttributes` (`getD []`), and `optUfRo U p none = True` says nothing of an absent level's pointer. So `c` may
+  say "no attributes" of a request whose `MemberAttributes` is a non-nil empty `Attributes` (as `memberAttrSetIs`
+  requires): that level's unknown fields are unconstrained, and `String()`'s default branch formats it with prototext.
+  Likewise `reqOpUUfRo none = True` let `c` say "no member" of a `RequestOp` holding an empty `RequestTxn` (harmless:
+  `txnRequestStringer` formats nothing of it).
+- **Evidence.** Go: `a := &membershippb.Attributes{}; a.ProtoReflect().SetUnknown(RawFields{0x80})`, the request
+  `{ClusterMemberAttrSet: {Member_ID: 1, MemberAttributes: a}}`, `txn.WarnOfFailedRequest(zap.NewNop(), …,
+  &InternalRaftStringer{Request: r}, nil, nil)` panics (`slice bounds out of range [-1:]`, `prototext/encode.go:310`;
+  wire type 6: `encode.go:337`; `WarnOfExpensiveRequest` the same), every premise met
+  (`nonissues/etcd-internal-raft-stringer-nil-nested/unknown_test.go`, `TestF8*`). The decoder leaves an absent level's
+  pointer nil (`optDecO`'s, `optUaoDec`'s, `optGrPermDec`'s and `optAttributes`' none are `⌜p = null⌝`; a decoded
+  `RequestOp` always has a member, `reqOpCOk`).
+- **Change.**
+  - `EtcdPb.optUfRo U p none`: before `True`; after `⌜p = null⌝`.
+  - `EtcdPb.reqOpUUfRo iv none`: before `True`; after `⌜iv = interface.nil⌝`.
+  So `c`'s shape is the memory's at every level `irrOfC` might forget (more pre of the two axioms: a weaker claim).
+  Producers: `apply.optDecO_req`/`optDecO_present` (`IrrDecoded.lean`), `authUserAddDecSt_is`, `grantPermDecSt_is`,
+  `EtcdPb.clusterMemberAttrSetReqRoC_ufRo` (`PbIrrElim.lean`) give the decoder's `⌜p = null⌝`; `reqOpUDec_isW`'s none
+  case is excluded by `reqOpCOk`. Statements of lemmas, specs and `irrUfIs` unchanged. Not chosen: (ii)
+  `⌜irrRepr c⌝` in `irrUfIs` (the decoder's proof has it), kept as the fallback had the decoder not given `null`.
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s10h/reach.txt`): as F7's. `optUfRo`/`reqOpUUfRo` reach only `irrUfRo`'s parts
+  and `irrUfRo`, whose one user is `apply.irrUfIs` (`InvRequest.lean`, by grep: reach4 loses the edge, the namespace after
+  a `mutual … end`); through it `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof` (via `srvUberOn` ← `apply.uberKVC`/`uberAdmC`
+  ← `apply.irrWrapperIs`: the `Apply` triple in their pre is weaker, so they claim more) and the two Warn axioms (more
+  pre).
+- **Decision.** OK: coordinator-E, #81 7436969403 (option (i): an absent level pins its pointer; fall back to (ii) only if
+  the decoder does not give `null`), 2026-12-05.
 ## 2026-12-05 — `EtcdServer.leaseTimeToLive.spec` (trusted): the reply's and its header's unknown fields owned at their schemas (#81 R-W T2, helper s9l of grpc lead 9; decided, coordinator-E #81 7431743772)
 
 - **Spec.** The trust-boundary `EtcdServer.leaseTimeToLive.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`,
@@ -17850,3 +17937,81 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - fd2397cc: (O5)'s `Txn.End.contract` text and its Go order (d6 §13.2);
   - coordinator-E: B1's polarity listing (d6 §13.7) and the `axiom` reviews it calls for; B3's reach through `metaTMR`
     and `kvBk`.
+## 2026-12-05 — the trusted diff (α)+(iii′) and the durable take: `DBFilePath` over the name's claim, the snapshot directory's saved files settled, `snapHeld` durable (B4-R R4 point 3, gap 2; decided: (iii′) coordinator-E #50 7439045295 and Frans via etcd-grove-03 7439081520; (α) coordinator-E 7439080696 and Frans via etcd-grove-03 7439081520; the durable take etcd-grove-03 7439004809)
+
+- **Spec.** Trusted: `snap.Snapshotter.DBFilePath.spec` (`Spec/.../snap/Snapshotter__DBFilePath.lean`, axiom
+  `snap.Snapshotter.DBFilePath.wp_proof`); `snapFileAt` (`Proof/.../rafthttp/Net.lean`), which
+  `snap.Snapshotter.SaveDBFrom.wp_proof` unfolds to through `snapDirInvH` → `snapDirInvK` → `snapDirBody`;
+  `storage.snapHeld` (`Proof/.../storage/SnapHeld.lean`), which `bootstrap.wp_proofRestart` names in a pre. Defs:
+  `snapRowB2`'s plain-file arm (`InvRestart.lean`); new `bbolt.fileHoldsMDurS`, `bbolt.boltImage_pos`,
+  `backend.fileAtCrashFS`, `backend.fileAtDurS`, `backend.nameAtFQH`, `backend.fileHoldsMDurS_crash`. SpecPlan: none
+  (the plan's `DBFilePath` is over `snapDbs`, a different vocabulary).
+- **Defects.** (1) (iii′, 7439014255) `SaveDBFrom`'s saved file was kept as `fileAtDur` (`fileHoldsMDur`), without the
+  settled bookkeeping (`cut = none`, the crash sizes known) the crash-mode `Open` needs, and no law recovers it; (iii)'s
+  `fileHoldsMDurC` would have claimed `0 < length`, false of Go (`boltImage [] ∅`; an empty stream saves an empty
+  file). (2) (α, 7439051747) `DBFilePath` took and gave back the whole `backend.fileAt`, so every durable or settled
+  fact of the snapshot file died at it: the durable take could not be in place (the error re-seal), nor reach the
+  rename. (3) (the durable take) `snapDir_take` handed out `snapHeld := fileAt ∗ R'`, dropping durability.
+- **Change.**
+  - `DBFilePath.spec`, before: `∀ ss sd id (D : backend.Data), {{ isSnapshotter ss sd ∗ backend.fileAt (snapDBPath sd
+    id) D }} … {{ p err, RET (p, err); backend.fileAt (snapDBPath sd id) D ∗ (⌜err = nil ∧ p = snapDBPath sd id⌝ ∨
+    (⌜err ≠ nil ∧ ¬ dirReadOk ss⌝ ∗ fmtErrorOk err)) }}`; after: `∀ ss sd id (q : Qp) (j : Fs.Ino) (b : GoString) (h :
+    Fs.NamesH) (i : Fs.Ino), {{ isSnapshotter ss sd ∗ backend.onFs (backend.nameAtFQH (snapDBPath sd id) q j b h i) }} …
+    {{ p err, RET (p, err); backend.onFs (backend.nameAtFQH (snapDBPath sd id) q j b h i) ∗ (same disjunction) }}`.
+    `nameAtFQH path q j b h i` is `nameAtFQ path q i` with the claim's directory `j`, name `b` and history `h` as
+    parameters (`∃ R d dq qc, ⌜path = child d b ∧ NameOk b ∧ h.cur !! b = some (.file i) ∧ PathFits path⌝ ∗ osInv ∗
+    osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own q) h`): the
+    binders `i` "needs" — the caller's crash promise `nameCrash h j b _` is about that `h`, which `nameAtFQ`'s `∃ h`
+    would not give back (no lemma ties two `osPathS` of one path to one directory). Docstring of the axiom: the ground
+    (`ReadDir`: `os.Open` of the directory, `Readdirnames`; `Exist`: `os.Stat`; it never opens the file).
+  - `snapFileAt`'s saved arm, before: `⌜E.lookup i ≠ none⌝ ∗ backend.fileAtDur (snap.snapDBPath sd i) D`; after:
+    `⌜E.lookup i ≠ none⌝ ∗ backend.fileAtDurS (snap.snapDBPath sd i) D`, `fileAtDurS path D := onFs (fileAtCrashFS path D
+    durNamed)`, `fileAtCrashFS` being `fileAtCrashF` with `fileHoldsMDurS i D` for `fileHoldsMDur i D`, and
+    `fileHoldsMDurS i D` being `fileHoldsMDurC i D` without `0 < bs.length` (`fileHoldsMDur`'s facts and `m.cut = none ∧
+    ∃ l, m.xs = some l ∧ ∀ x ∈ l, x = bs.length`). The pending arm unchanged (`fileAtPend`). Laws `fileHoldsMDurC_S`,
+    `fileHoldsMDurS_C` (with `D ≠ ∅`, by `boltImage_pos : boltImage bs D → D ≠ ∅ → 0 < bs.length`, from
+    `fileImage_nil_not`), `fileHoldsMDurS_dur`. `SaveDBFrom`'s axiom: an interim docstring (why true of Go; the
+    follow-up, proving it from its body).
+  - `snapHeld`, before: `backend.fileAt p D ∗ R'`; after: `backend.fileAtDurS p D ∗ R'`; `snapHeld_intro` the same.
+    `snapRowB2`'s file arm, before: `backend.fileAt (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM …`;
+    after: `backend.fileAtDurS … Ds ∗ □ srvImageM …` (no producer makes that arm today: `StopShutdown`, `BackendKeep`,
+    `snapRowB2_ofK` all take its other cases; its one consumer, `NewServerR`, seals it with `snapHeld_intro`).
+  - Proofs: `snapDir_takeQ` drops `fileAtDur_fileAt`; `OpenSnapshotBackend` lends the name with `fileAtDurS_name` and
+    re-seals the durable file on the error branch; the snapshot directory's crash law (`step_file`) gives a kept file
+    settled (`fileHoldsMDurS_crash`, `fileHoldsMDur_crash`'s proof with a stronger post); docstrings citing the
+    nonexistent `fileHoldsMDur_crashC` corrected (`ApiCrash.lean`; on `b4r-r4/2026-12-05` also `InvCrashImage.lean`'s `bkImgRow` and `notes/etcd-crash-b4r.md`,
+    which are not on `lean`).
+- **Decision.** Applied under the approvals above; one non-author `axiom` review of the three axioms by name
+  (`DBFilePath`, `SaveDBFrom`, `bootstrap.wp_proofRestart`) before landing (coordinator-E 7439080696): **passed, all
+  three sound, no refutation, no bug in the verified Go** (#50 7439833775: a fresh read-only session at `b5e28c4f5d`,
+  the etcd pin `d60ae05955`; `DBFilePath`: `db.go:102-119`, `read_dir.go:44-69`, `fileutil.go:123-126`, it never
+  opens the file; `SaveDBFrom`: `CreateTemp` `db.go:42` gives `cut = none`, `Fsync` `db.go:50` sets `xs := some [size]`,
+  the `Link` `db.go:62` only after both; the pending arm true in all three crash cases, the boot removing only
+  `tmp*` names, `bootstrap.go:251-259`; `wp_proofRestart`: `snapHeld` in the pre only, the restart prefix
+  `bootstrap.go:243-282` removing no canonical `.snap.db`; reach: `*.snap.db` created and linked only at
+  `db.go:42,62` from `rafthttp/http.go:279`, renamed only by `OpenSnapshotBackend`, `backend.go:71`, removed only by
+  `ReleaseSnapDBs`; the docstring nit on `wp_osFsyncB` applied). Its aside, defragmentation's `db.tmp.*` in
+  `member/snap` under `snapDirOwn` (`storage/backend/backend.go:519,591`), is an open item (`notes/audit.md`,
+  `notes/rafthttp-plan.md`). Split off B4-R onto `lean` alone (`snapax/2026-12-05`, the trusted diff and its
+  re-proofs only, from `b4r-r4/2026-12-05`'s `140e5cd968`, `4d74d0630e`, `f63a748768`); the exact texts are this
+  entry's before/after and the axioms' docstrings. On `snapax/2026-12-05`: full VM build (`vmlake -j 40 build`) 73917 jobs, exit 0; `etc/tcb-report.py --check` matches the baseline (309
+  axioms, 0 `sorry`s, 62 opaques: no name changed); the 77 collections `--check` exit 0; tier ok (202 known); bounds ok
+  (379); gen-init, gen-link (every Link), api, issues and recursive-groups checks ok. Reach scan (fresh, all 10196 roots;
+  `nomention` of `nameAtFQ nameAtFQH snapHeld snapFileAt fileAtCrashF fileAtCrashFS fileAtDurS fileAtPend snapDirBody
+  fileHoldsMDurS fileHoldsMDurC snapRowB2`): the new and changed names reach exactly the review's list:
+  `DBFilePath.wp_proof` (`nameAtFQH`; no axiom mentions `nameAtFQ`); `SaveDBFrom.wp_proof`, `ReleaseSnapDBs.wp_proof`,
+  `bootstrap.wp_proofRestart`, `etcd_dist.Serve_dist.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof` (`snapFileAt`,
+  `snapDirBody`, `fileAtDurS`, `fileAtPend`, `fileAtCrashFS`, `fileHoldsMDurS`, through the snapshot directory's
+  invariant handle); `snapHeld` only `bootstrap.wp_proofRestart` (pre); `snapRowB2` only `Serve_dist`. No axiom
+  mentions `fileAtCrashF` any more (both arms settled). `fileHoldsMDurC` (definition unchanged, docstring only) the
+  27 axioms through `isBackend`'s crash mode, as on `lean` before.
+- **Addendum (2026-12-05, coordinator-E #50 7439731848): the pending arm settled too.** Defect: at a kept file
+  (`os.Link` gives `ErrExist`) `SaveDBFrom`'s sync step moved a pending file (`fileAtPend`, `fileHoldsMDur` only) to
+  the saved arm (`fileAtDurS`), asserting settled facts of a file it did not write. Change, `storage/backend/FileDur.lean`:
+  `fileAtPend path D`, before `onFs (fileAtCrashF path D pendNamed)`, after `onFs (fileAtCrashFS path D pendNamed)`
+  (so `snapFileAt`'s pending arm `⌜E.lookup i = none⌝ ∗ backend.fileAtPend (snap.snapDBPath sd i) D` holds
+  `fileHoldsMDurS`, text of `snapFileAt` unchanged). `SaveDBFrom` now claims `S` at its link (true of Go for the same
+  reasons as the saved arm, before the link) and the kept path's step keeps facts it has. Re-proved: `fileAtPend_fileAt`;
+  the snapshot directory's crash law (`fileOldF`'s pending arm at `fileAtCrashFS`, `step_index`'s pending case: new
+  `fileAtCrashFS_mono`). Nothing else broke (`snapDir_takeQ` takes only the saved arm; `ReleaseSnapDBs`, an axiom,
+  only removes). Part of the approved trusted diff, through `SaveDBFrom`'s unfolding; reviewed separately.

@@ -44,7 +44,7 @@ theorem startServer.wp_proof
     (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) :
     startServer.spec (GF := GF) (hG := hG) := by
   intro N lg bootLog ctxs dir id γ ρ E₀ Φs γn Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2
-    Hdirok Hdir Hdirps Haf Hbuq Hdbo
+    Hdirok Hdir Hdirps Hbuq Hdbo
   wp_start as ⟨#Hzlg, Htok, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   iunfold etcdstart.memberBootOn at Hmb
@@ -138,7 +138,6 @@ theorem startServer.wp_proof
     · iapply etcdstart.memberFreshRes_boot go!"authkv" _ _ rfl (srvWalDirOf_lit go!"authkv"); iexact Hfresh
     isplitr; · ipureintro; exact ⟨Hγn1, Hγn2⟩
     isplitr; · ipureintro; exact Hsloc
-    isplitr; · ipureintro; exact Haf
     isplitr; · ipureintro; exact Hbuq
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl

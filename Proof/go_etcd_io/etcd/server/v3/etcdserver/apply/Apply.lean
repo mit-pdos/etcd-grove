@@ -47,7 +47,7 @@ theorem apply.Apply.wp_proof
   · iPkgInit
   ihave ⟨%Hen, %d, #Hfd, #Hds⟩ := entryAt_fields _ _ $$ He
   wp_auto
-  wp_apply (hMU raftReq_ptr _ d m.data DfracDiscarded rq) $$ [raftReq] as ⟨#Hirr, -⟩
+  wp_apply (hMU raftReq_ptr _ d m.data DfracDiscarded rq) $$ [raftReq] as ⟨#Hirr, #Hufw, -⟩
   · iframe raftReq Hds
     ipureintro; exact Hdec
   wp_apply hZS as %f -
