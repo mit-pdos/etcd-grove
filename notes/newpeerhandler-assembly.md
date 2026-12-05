@@ -210,3 +210,23 @@ or S5 (a)/(b).
 
 **Blockers**: S1 (no token source for the lease and hashKV routes without it), S3 (the pool), S5 and S6 (what stands
 in for the two routes that stay unproved); M1 and `store.hashByRev` for linking `/members` and `/members/hashkv`.
+
+## 6. S5/S6 drafts (h33, 2026-12-05; branch `i85-rax/2026-12-05`, not linked)
+
+coordinator-E's rulings (#85 7429507165): S5 (c), S6 (ii). Each route axiom is a per-function triple at
+`raftHttpNet (netRh γn)`, named `<F>.specRaft`/`<F>.wp_proofRaft` beside the function's own `.spec`:
+
+| Route | Axiom | Per-request need | Consumed through |
+|---|---|---|---|
+| `/members/promote/` (S5) | `etcdhttp.peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` | `peerReqRes γn τ` (the whole-handler axiom's) | `promoteRouteOk_of_specRaft` (`promoteRouteOk` now names the cluster: ledger) |
+| `/version` | `etcdhttp.versionHandler.wp_proofRaft` | `srvBemuReader sp ∗ mvccReaders γ 1` (`verStoreOk sp γ`) | `verRouteOk_of_specRaft` |
+| `/members/hashkv` | `EtcdServer.HashKVHandler.wp_proofRaft` | `levelTok 0 ∗ mvccReaders γ 1` (as proved) | the constructor's post, as `HashKVHandler.spec`'s |
+| `/members` | `etcdhttp.peerMembersHandler.ServeHTTP.wp_proofRaft` (drop once `peermembers` lands) | any `Rs` | `membersRouteOk_of_specRaft` |
+
+`/version`'s store token is the witness that `Cleanup` has not run (it takes all `mvccReaderN` tokens and returns
+none); the run pool's item carries it. `versionHandler.specRaft_of_spec` and `HashKVHandler.specRaft_of_spec` show
+the two S6 axioms are implied by the proved specs (with their unproved callees). Vocabulary `etcdhttp/RouteAxDefs.lean`,
+lemmas `etcdhttp/RouteAxCheck.lean`. To use them, `newPeerHandler.spec` replaces its `/version` premises
+(`verSrvOk`, `verProtoOk`, `rsLends Rs (srvBemuReader sp)`) by `verRouteOk H a Rs sp`, and its `/members` ones
+(`clusterOk`, `peerMembersProtoOk`) by `membersRouteOk H a Rs lg cl` (the lead's call). Go evidence:
+`examples/axiomcx/peerroutes`.
