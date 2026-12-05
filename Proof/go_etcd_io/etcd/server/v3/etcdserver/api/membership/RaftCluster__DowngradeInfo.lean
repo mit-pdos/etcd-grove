@@ -31,7 +31,8 @@ theorem membership.RaftCluster.DowngradeInfo.wp_proof :
   intro c
   wp_start as #Hrc
   iunfold membership.isRaftCluster at Hrc
-  icases Hrc with ⟨%γcv, #Hrc⟩
+  iunfold membership.isRaftClusterU at Hrc
+  icases Hrc with ⟨%U, %γcv, #Hrc⟩
   iunfold membership.isRaftClusterV at Hrc
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit

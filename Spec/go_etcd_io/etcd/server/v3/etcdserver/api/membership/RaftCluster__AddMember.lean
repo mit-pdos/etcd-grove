@@ -51,6 +51,9 @@ abbrev membership.RaftCluster.AddMember.spec : Prop :=
     (mm : apply.MemberM) (v3 : Bool) (lg : Loc) (cid : w64) (bi : GoInterfaceOk) (Ps Qs : IProp GF),
   (∀ lid ms rm, RM lid ms rm ⊢ RM lid (GMap.insert mm.id m ms) rm) →
   GMap.size (GMap.insert mm.id mm mem) ≤ 2 ^ 62 →
+  -- (T4 of `notes/ttlhttp-plan.md`, 2026-12-05) with `v3`, the member at `mm.id` has `mm`'s peer URLs (a
+  -- static cluster's `AddNode` re-adds a boot member: `committed_peerURLs`), so the lock's URL clause holds
+  (v3 = true → (mem !! mm.id).map apply.MemberM.peerURLs = some mm.peerURLs) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
       membership.isRaftClusterG c RM ∗ membership.clusterMem c mem ∗ membership.memberAt m 1 mm ∗
       membership.rcLgAddr c ↦□ lg ∗ zapLoggerOk lg ∗ membership.rcCidAddr c ↦□ cid ∗

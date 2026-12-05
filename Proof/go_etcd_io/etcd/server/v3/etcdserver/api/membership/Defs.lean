@@ -211,6 +211,30 @@ def membership.rcDgSlot (c : Loc) : IProp GF :=
   iprop(∃ dp : Loc, membership.rcDowngradeInfoAddr c ↦ dp ∗
     (⌜dp = null⌝ ∨ ∃ d : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo, dp ↦□ d))
 
+/-- **The members' peer URLs are `U`'s** (T4 of `notes/ttlhttp-plan.md`, 2026-12-05, coordinator-E #89
+7438601593; `notes/specs-only/ledger.md`): every member's peer URLs are what `U` gives its id. `U` is fixed
+when the cluster's mutex is made (`bootstrappedCluster.Finalize`: the first members' URLs) and nothing
+changes it: a static cluster's members keep their peer URLs (`committed_peerURLs`, `AddMember`'s premise;
+`Recover`'s B6′; `PromoteMember` and the attribute updates keep them). -/
+def membership.memUrlsOk (U : w64 → Option (List GoString)) (mem : GMap w64 apply.MemberM) : Prop :=
+  ∀ k mm, mem !! k = some mm → U k = some mm.peerURLs
+
+/-- **The peer URLs of the members `mem`, by id** (T4): the `U` a cluster's mutex is made with, of its
+first members (`bootstrappedCluster.Finalize`). -/
+def membership.memUrls (mem : GMap w64 apply.MemberM) : w64 → Option (List GoString) :=
+  fun k => (mem !! k).map apply.MemberM.peerURLs
+
+theorem membership.memUrlsOk_self (mem : GMap w64 apply.MemberM) :
+    membership.memUrlsOk (membership.memUrls mem) mem := by
+  intro k mm h
+  simp [membership.memUrls, h]
+
+/-- The lock invariant's pure part: the members map's size bound, and (T4, 2026-12-05) the URL clause
+(`memUrlsOk`). -/
+def membership.memSzOk (U : w64 → Option (List GoString)) (ms : GMap w64 Loc)
+    (mem : GMap w64 apply.MemberM) : Prop :=
+  GMap.size ms ≤ 2 ^ 62 ∧ membership.memUrlsOk U mem
+
 /-- What `c`'s mutex guards (of it, what `Members`, `IsLocalMemberLearner` and `IsIDRemoved`
 read): the members map, its members (since D43 M5b, 2026-10-26, half of the map and of each member,
 `memAt`: the apply thread's `clusterMem` holds the other half, which its writers combine with this
@@ -219,21 +243,21 @@ one under the lock; owned whole until then), the local member among them (`rcLoc
 cluster booted once removes none (`removed`'s writers, `RemoveMember` and `UnsafeLoad` from
 `Recover` -- a restart or an applied snapshot -- are outside the run; `NewClusterFromURLsMap`
 makes it empty); and (#34 stage 1, 2026-11-23) the version slot (`rcVerSlot c γcv`); and (#85, 2026-12-04)
-the downgrade slot (`rcDgSlot c`). -/
-def membership.rcLockInv (c : Loc) (γcv : GName) : IProp GF :=
+the downgrade slot (`rcDgSlot c`); and (T4, 2026-12-05) the members' peer URLs `U`'s (`memSzOk`). -/
+def membership.rcLockInv (c : Loc) (γcv : GName) (U : w64 → Option (List GoString)) : IProp GF :=
   iprop(∃ (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
-    membership.memAt c (1 : Qp).half ms mem ∗ ⌜GMap.size ms ≤ 2 ^ 62⌝ ∗
+    membership.memAt c (1 : Qp).half ms mem ∗ ⌜membership.memSzOk U ms mem⌝ ∗
     membership.rcLocalIn c ms ∗
     ∃ rp : Loc, membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool) ∗
       membership.rcVerSlot c γcv ∗ membership.rcDgSlot c)
 
-/-- **The cluster `c` at the version name `γcv`** (persistent): its mutex, guarding
-`rcLockInv c γcv`. -/
-def membership.isRaftClusterV (c : Loc) (γcv : GName) : IProp GF :=
-  sync.isMutex (membership.rcMutexAddr c) (membership.rcLockInv c γcv)
+/-- **The cluster `c` at the version name `γcv` and the URLs `U`** (persistent): its mutex, guarding
+`rcLockInv c γcv U`. -/
+def membership.isRaftClusterV (c : Loc) (γcv : GName) (U : w64 → Option (List GoString)) : IProp GF :=
+  sync.isMutex (membership.rcMutexAddr c) (membership.rcLockInv c γcv U)
 
-instance membership.isRaftClusterV_persistent (c : Loc) (γcv : GName) :
-    Persistent (membership.isRaftClusterV (GF := GF) c γcv) := by
+instance membership.isRaftClusterV_persistent (c : Loc) (γcv : GName) (U : w64 → Option (List GoString)) :
+    Persistent (membership.isRaftClusterV (GF := GF) c γcv U) := by
   unfold membership.isRaftClusterV; infer_instance
 
 /-- **The apply thread's share of the cluster `c`'s version slot, at the version name `γcv` and the
@@ -243,7 +267,7 @@ value `b`** (AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`): the 
 changing it takes both, so the writers of `c.version` (`SetVersion`, `Recover`, both called by the apply
 thread under the lock) hold this. -/
 def membership.rcVerAppAt (c : Loc) (γcv : GName) (b : Bool) : IProp GF :=
-  iprop(membership.isRaftClusterV c γcv ∗ ghostVar γcv (1 : Qp).half b)
+  iprop((∃ U, membership.isRaftClusterV c γcv U) ∗ ghostVar γcv (1 : Qp).half b)
 
 /-- **The apply thread's share of the cluster `c`'s version slot**, at some version name and value
 (`rcVerAppAt`; AR-8): part of `clusterBeOn`, the apply thread's owned part of the cluster. -/
@@ -265,10 +289,19 @@ theorem membership.rcVerTok_some (c : Loc) (γcv : GName) (b : Bool) :
 def membership.verRet (v : Loc) (h : Option (GName × Bool)) : Prop :=
   ∀ (γcv : GName) (b : Bool), h = some (γcv, b) → (v = null ↔ b = false)
 
-/-- **The cluster `c`** (persistent): its mutex, guarding `rcLockInv c γcv` at some version name
-`γcv` (#34 stage 1: `isRaftClusterV`). -/
+/-- **The cluster `c` with the members' peer URLs `U`** (persistent; T4, 2026-12-05): its mutex, guarding
+`rcLockInv c γcv U` at some version name `γcv`. -/
+def membership.isRaftClusterU (c : Loc) (U : w64 → Option (List GoString)) : IProp GF :=
+  iprop(∃ γcv : GName, membership.isRaftClusterV c γcv U)
+
+instance membership.isRaftClusterU_persistent (c : Loc) (U : w64 → Option (List GoString)) :
+    Persistent (membership.isRaftClusterU (GF := GF) c U) := by
+  unfold membership.isRaftClusterU; infer_instance
+
+/-- **The cluster `c`** (persistent): its mutex, guarding `rcLockInv c γcv U` at some version name
+`γcv` (#34 stage 1: `isRaftClusterV`) and some URLs `U` (T4: `isRaftClusterU`). -/
 def membership.isRaftCluster (c : Loc) : IProp GF :=
-  iprop(∃ γcv : GName, membership.isRaftClusterV c γcv)
+  iprop(∃ U, membership.isRaftClusterU c U)
 
 instance membership.isRaftCluster_persistent (c : Loc) :
     Persistent (membership.isRaftCluster (GF := GF) c) := by
@@ -305,17 +338,28 @@ abbrev membership.RcSide (GF : BundledGFunctors) := w64 → GMap w64 Loc → GMa
 condition `RM` of the local id (`c.localID`, read-only: `SetID` writes it at bootstrap), the
 members map and the removed map (`rcLockInv` is the static instance, `rcStatic`; the dynamic one
 tracks the removed map, `rcDyn`); half of the members (`memAt`, D43 M5b, as `rcLockInv`). -/
-def membership.rcLockInvG (c : Loc) (RM : membership.RcSide GF) (γcv : GName) : IProp GF :=
+def membership.rcLockInvG (c : Loc) (RM : membership.RcSide GF) (γcv : GName)
+    (U : w64 → Option (List GoString)) : IProp GF :=
   iprop(∃ (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
-    membership.memAt c (1 : Qp).half ms mem ∗ ⌜GMap.size ms ≤ 2 ^ 62⌝ ∗
+    membership.memAt c (1 : Qp).half ms mem ∗ ⌜membership.memSzOk U ms mem⌝ ∗
     ∃ (lid : w64) (rp : Loc) (rm : GMap w64 Bool), membership.rcLocalIDAddr c ↦□ lid ∗
       membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ rm ∗ RM lid ms rm ∗ membership.rcVerSlot c γcv ∗
       membership.rcDgSlot c)
 
-/-- **The cluster `c`, generally** (persistent): its mutex, guarding `rcLockInvG c RM γcv` at some
-version name `γcv` (#34 stage 1). -/
+/-- **The cluster `c`, generally, with the members' peer URLs `U`** (persistent; T4, 2026-12-05): its
+mutex, guarding `rcLockInvG c RM γcv U` at some version name `γcv` (#34 stage 1). -/
+def membership.isRaftClusterGU (c : Loc) (RM : membership.RcSide GF) (U : w64 → Option (List GoString)) :
+    IProp GF :=
+  iprop(∃ γcv : GName, sync.isMutex (membership.rcMutexAddr c) (membership.rcLockInvG c RM γcv U))
+
+instance membership.isRaftClusterGU_persistent (c : Loc) (RM : membership.RcSide GF)
+    (U : w64 → Option (List GoString)) :
+    Persistent (membership.isRaftClusterGU (GF := GF) c RM U) := by
+  unfold membership.isRaftClusterGU; infer_instance
+
+/-- **The cluster `c`, generally** (persistent): `isRaftClusterGU` at some URLs `U`. -/
 def membership.isRaftClusterG (c : Loc) (RM : membership.RcSide GF) : IProp GF :=
-  iprop(∃ γcv : GName, sync.isMutex (membership.rcMutexAddr c) (membership.rcLockInvG c RM γcv))
+  iprop(∃ U, membership.isRaftClusterGU c RM U)
 
 instance membership.isRaftClusterG_persistent (c : Loc) (RM : membership.RcSide GF) :
     Persistent (membership.isRaftClusterG (GF := GF) c RM) := by
@@ -335,8 +379,8 @@ def membership.rcRemovedOwn (γ : GName) (rm : GMap w64 Bool) : IProp GF :=
   dghostVar γ (DFrac.own (1 : Qp).half) rm
 
 /-- `rcLockInv` is the static instance. -/
-theorem membership.rcLockInv_static (c : Loc) (γcv : GName) :
-    membership.rcLockInv (GF := GF) c γcv ⊣⊢ membership.rcLockInvG c membership.rcStatic γcv := by
+theorem membership.rcLockInv_static (c : Loc) (γcv : GName) (U : w64 → Option (List GoString)) :
+    membership.rcLockInv (GF := GF) c γcv U ⊣⊢ membership.rcLockInvG c membership.rcStatic γcv U := by
   unfold membership.rcLockInv membership.rcLockInvG membership.rcStatic membership.rcLocalIn
   constructor
   · iintro ⟨%ms, %mem, Hmems, %Hsz, ⟨%lid, #Hlid, %Hin⟩, %rp, Hrf, Hrm, Hver, Hdg⟩
@@ -360,17 +404,31 @@ theorem membership.rcLockInv_static (c : Loc) (γcv : GName) :
     iframe
 
 /-- `isRaftCluster` is the static instance. -/
-theorem membership.isRaftCluster_static (c : Loc) :
-    membership.isRaftCluster (GF := GF) c ⊣⊢ membership.isRaftClusterG c membership.rcStatic := by
-  unfold membership.isRaftCluster membership.isRaftClusterV membership.isRaftClusterG
+theorem membership.isRaftClusterU_static (c : Loc) (U : w64 → Option (List GoString)) :
+    membership.isRaftClusterU (GF := GF) c U ⊣⊢ membership.isRaftClusterGU c membership.rcStatic U := by
+  unfold membership.isRaftClusterU membership.isRaftClusterV membership.isRaftClusterGU
   constructor
   · iintro ⟨%γcv, H⟩
     iexists γcv
-    rw [(membership.rcLockInv_static c γcv).to_eq]
+    rw [(membership.rcLockInv_static c γcv U).to_eq]
     iexact H
   · iintro ⟨%γcv, H⟩
     iexists γcv
-    rw [(membership.rcLockInv_static c γcv).to_eq]
+    rw [(membership.rcLockInv_static c γcv U).to_eq]
+    iexact H
+
+/-- `isRaftCluster` is the static instance. -/
+theorem membership.isRaftCluster_static (c : Loc) :
+    membership.isRaftCluster (GF := GF) c ⊣⊢ membership.isRaftClusterG c membership.rcStatic := by
+  unfold membership.isRaftCluster membership.isRaftClusterG
+  constructor
+  · iintro ⟨%U, H⟩
+    iexists U
+    rw [← (membership.isRaftClusterU_static c U).to_eq]
+    iexact H
+  · iintro ⟨%U, H⟩
+    iexists U
+    rw [(membership.isRaftClusterU_static c U).to_eq]
     iexact H
 
 /-- **The version slot at boot** (#34 stage 1, I2): `NewCluster`'s literal leaves `c.version` nil;
@@ -419,11 +477,11 @@ theorem membership.rcDgSlot_null (c : Loc) :
 other fields as before, and `c.version` nil; (AR-8) with the apply thread's half of the version
 slot's ghost variable, at `false`; (#85) and the downgrade slot. -/
 theorem membership.rcLockInv_boot (c : Loc) (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM)
-    (rp : Loc) (hsz : GMap.size ms ≤ 2 ^ 62) :
+    (U : w64 → Option (List GoString)) (rp : Loc) (hsz : membership.memSzOk U ms mem) :
     membership.memAt (GF := GF) c (1 : Qp).half ms mem ∗ membership.rcLocalIn c ms ∗
       membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool) ∗
       membership.rcVersionAddr c ↦ (null : Loc) ∗ membership.rcDgSlot c ⊢
-    |==> ∃ γcv : GName, membership.rcLockInv c γcv ∗ ghostVar γcv (1 : Qp).half false := by
+    |==> ∃ γcv : GName, membership.rcLockInv c γcv U ∗ ghostVar γcv (1 : Qp).half false := by
   iintro ⟨Hmem, #Hloc, Hrf, Hrm, Hv, Hdg⟩
   imod membership.rcVerSlot_boot c $$ Hv with ⟨%γcv, Hslot, Ha⟩
   imodintro
@@ -436,6 +494,58 @@ theorem membership.rcLockInv_boot (c : Loc) (ms : GMap w64 Loc) (mem : GMap w64 
   · ipureintro; exact hsz
   iexists rp
   iframe
+
+/-- The URL clause after an insert at `k` of a member whose URLs are `U`'s at `k`. -/
+theorem membership.memUrlsOk_insert {U : w64 → Option (List GoString)} {mem : GMap w64 apply.MemberM}
+    {k : w64} {mm : apply.MemberM} (h : membership.memUrlsOk U mem) (hk : U k = some mm.peerURLs) :
+    membership.memUrlsOk U (GMap.insert k mm mem) := by
+  intro j mj hj
+  by_cases hjk : k = j
+  · subst hjk
+    rw [GMap.lookup_insert] at hj
+    cases hj
+    exact hk
+  · rw [GMap.lookup_insert_ne _ _ hjk] at hj
+    exact h j mj hj
+
+/-- The URL clause after an insert at `k` of a member with the URLs of the member already at `k`
+(`AddMember` of a boot member: T4). -/
+theorem membership.memUrlsOk_insert_same {U : w64 → Option (List GoString)}
+    {mem : GMap w64 apply.MemberM} {k : w64} {mm : apply.MemberM} (h : membership.memUrlsOk U mem)
+    (hk : (mem !! k).map apply.MemberM.peerURLs = some mm.peerURLs) :
+    membership.memUrlsOk U (GMap.insert k mm mem) := by
+  apply membership.memUrlsOk_insert h
+  cases hm : mem !! k with
+  | none => rw [hm] at hk; simp at hk
+  | some mo =>
+    rw [hm] at hk
+    simp only [Option.map_some, Option.some.injEq] at hk
+    rw [h k mo hm, hk]
+
+/-- The URL clause after a delete. -/
+theorem membership.memUrlsOk_delete {U : w64 → Option (List GoString)} {mem : GMap w64 apply.MemberM}
+    (k : w64) (h : membership.memUrlsOk U mem) : membership.memUrlsOk U (GMap.delete k mem) := by
+  intro j mj hj
+  by_cases hjk : k = j
+  · subst hjk
+    simp at hj
+  · rw [GMap.lookup_delete_ne _ hjk] at hj
+    exact h j mj hj
+
+/-- The URL clause carried to members with the same peer URLs by id (`Recover`'s B6′). -/
+theorem membership.memUrlsOk_of_map {U : w64 → Option (List GoString)}
+    {mem mem' : GMap w64 apply.MemberM} (h : membership.memUrlsOk U mem)
+    (hp : ∀ k, (mem' !! k).map apply.MemberM.peerURLs = (mem !! k).map apply.MemberM.peerURLs) :
+    membership.memUrlsOk U mem' := by
+  intro k mm hk
+  have := hp k
+  rw [hk] at this
+  cases hm : mem !! k with
+  | none => rw [hm] at this; simp at this
+  | some mo =>
+    rw [hm] at this
+    simp only [Option.map_some, Option.some.injEq] at this
+    rw [h k mo hm, this]
 
 end defs
 

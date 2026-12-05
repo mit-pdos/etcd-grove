@@ -104,6 +104,10 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
   (m.type = W32 1 → m.nodeId ≠ lid) →
   (m.type = W32 0 →
     GMap.size (GMap.insert m.nodeId (membership.ccMemberAt m) rs.mem) ≤ 2 ^ 62) →
+  -- (T4 of `notes/ttlhttp-plan.md`, 2026-12-05) with `v3`, an `AddNode` re-adds a member with its peer URLs
+  -- (a static cluster: `committed_peerURLs`), what the cluster's lock keeps (`AddMember`'s premise)
+  (v3 = true → m.type = W32 0 →
+    (rs.mem !! m.nodeId).map apply.MemberM.peerURLs = some (membership.ccMemberAt m).peerURLs) →
   -- (S1b, 2026-11-17) at most `2 ^ 20` voters (`srvMemOk`'s bound): the conf state it hands the
   -- backend hooks fits their bound (`SetConfState`'s `csOkN`)
   GMap.size γs.raft.cfg ≤ 2 ^ 20 →

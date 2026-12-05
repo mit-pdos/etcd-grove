@@ -39,7 +39,8 @@ theorem membership.RaftCluster.Members.wp_proof
   intro c RM
   wp_start as #Hrc
   iunfold membership.isRaftClusterG at Hrc
-  icases Hrc with ⟨%γcv, #Hrc⟩
+  iunfold membership.isRaftClusterGU at Hrc
+  icases Hrc with ⟨%U, %γcv, #Hrc⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -49,6 +50,7 @@ theorem membership.RaftCluster.Members.wp_proof
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
   icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, Hrem⟩
+  have Hsz1 := Hsz.1
   icases membership.memAt_open c _ mm mem $$ Hmem with ⟨%mp, Hfl, Hmap, Hmems, Hmf⟩
   wp_auto
   wp_func_lits
