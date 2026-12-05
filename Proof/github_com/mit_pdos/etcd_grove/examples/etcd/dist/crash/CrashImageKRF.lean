@@ -130,6 +130,47 @@ theorem restartFactsK (L L' : GooseLocalGS GF) (γ : SrvRaft) (ρo : ReqNames) (
 
 end law
 
+section rows
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+include sem package_sem in
+/-- **The image rows of `srvCrashImageAtK` from an image of the data a crash leaves** (step 6; `crashImage_ofR`'s
+middle, at the fresh registry `r`): an image `bkImg γ ρo i A D m` at a writer at raft's start (`ρo.rd.raft =
+⟨γ, [], 0⟩`, `c0 = 0`) gives the rows at `γ' = {γ with reg := r}` and `ρ` (`ρo` with raft's names at `γ'`), the
+committed-pair row from the term row (`bkTermRow_pair`). -/
+theorem imageRowsK (γ : SrvRaft) (ρo : ReqNames) (r : GName) (i : w64) (A : List EntryModel) (D : backend.Data)
+    (m : Membership) (hρ : ρo.rd.raft = ⟨γ, [], W64 0⟩) (hc0 : ρo.rd.kv.c0 = W64 0) :
+    bkImg γ ρo i A D m ⊢
+      iprop(⌜({ ρo with rd := { ρo.rd with raft := ⟨{ γ with reg := r }, [], W64 0⟩ } } : ReqNames).rd.raft.raft =
+          { γ with reg := r } ∧ ρo.rd.kv.c0 = W64 0⌝ ∗
+        srvRLogLb (⟨{ γ with reg := r }, [], W64 0⟩ : ServerRaftNames) A ∗
+        ⌜uint.Z i = uint.Z (W64 0) + A.length ∧
+          imageRestAt ρo.rd.kv γ.boot i ([] ++ A) D ∧
+          imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A)⌝ ∗
+        (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u) ∗
+        (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
+        confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m) := by
+  unfold bkImg
+  rw [hρ]
+  iintro ⟨#HA, %hi, Hmv, #Hconf, Hcw⟩
+  obtain ⟨hi1, hi2, hi3, hi4⟩ := hi
+  ihave #Hpair := bkTermRow_pair ⟨γ, [], W64 0⟩ A D i rfl rfl hi1 hi4 $$ HA
+  have e1 : srvRLogLb (GF := GF) ⟨γ, [], W64 0⟩ A ⊢ srvRLogLb ⟨{ γ with reg := r }, [], W64 0⟩ A := .rfl
+  isplitr; · ipureintro; exact ⟨rfl, hc0⟩
+  isplitr; · iapply e1; iexact HA
+  isplitr; · ipureintro; exact ⟨hi1, hi2, hi3⟩
+  isplitl [Hmv]; · iexact Hmv
+  isplitr; · iexact Hpair
+  isplitr; · iexact Hconf
+  iexact Hcw
+
+end rows
+
 end crashK
 end EtcdGrove
 end Perennial
