@@ -17,6 +17,34 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### Soundness: a field address through a nil pointer does not panic (2026-12-05, #85 leasehttp; worker-b57933be)
+
+- **Gap (unsound).** `go.structFieldRef_step` (`Perennial/Golang/Defn/PostLang.lean:424`, its own FIXME) steps
+  `StructFieldRef t f #l` to `#(structFieldRef V f l)` at every `l`, `null` included. Go panics: with
+  `var p *struct{ A, B int64 }`, all three of these give `runtime error: invalid memory address or nil pointer
+  dereference` (go1.27.3, recovered):
+  - `&p.A` (offset 0 included);
+  - `&p.B`;
+  - `p.B`.
+
+  The model continues where Go panics. The load that follows is stuck, since no points-to is at that address.
+- **Who needs it.** `leasehttp.leaseHandler.ServeHTTP.wp_proof` (`leaseHandler__ServeHTTP.lean`, the `c.ttlReq = none`
+  case; `nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`): a `/leases/internal` body without its
+  `LeaseTimeToLiveRequest` dereferences the nil field. With the panic modelled, `net/http`'s recover
+  (`http.handlerDone`'s `v.isPanic`) closes the case with no premise. A `raftProto` premise was ruled out: the only
+  sender, `TimeToLiveHTTP`, is names-only (coordinator-E, #85 7430828538).
+- **Workaround.** None: the case is a `sorry`, and the handler stays unlinked.
+- **Proposed change** (#85 7430849203; Perennial's `fix-semantics`, the sibling of its Case 16):
+  `⟦StructFieldRef t f, #l⟧ ⤳[under] (if #l = #null then Panic "nil pointer dereference" else #(structFieldRef V f l))`.
+  - Mitigations, proof side only: `iStructNamed` keeps `⌜l ≠ null⌝`, and the field-address step discharges the
+    guard from the context.
+  - The cost to existing proofs (field accesses on split structs) is being measured by a prototype and a VM build
+    before any decision.
+  - It does not give the law of the entry below (a field address of a non-nil base is non-nil): the guard says
+    nothing of `structFieldRef`'s value at a non-nil base.
+- **Status.** Prototype and measurement approved, steps 1–3 (coordinator-E, #85 7430857462). Whether to land is
+  Upamanyu's decision.
+
 ### A field address of a non-nil struct pointer is non-nil (2026-12-04, msm-noax)
 
 - **Limitation.** `structFieldRef` (`Golang/Defn/PostLang.lean`) is opaque with no law about `null`, so a struct
