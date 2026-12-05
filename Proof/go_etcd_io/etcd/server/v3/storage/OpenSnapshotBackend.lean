@@ -156,13 +156,15 @@ theorem storage.OpenSnapshotBackend.wp_proof
       ipureintro; exact ⟨hpath, hb, hi, hfit⟩
     -- (B4-R R4 point 3) the caller's continuation makes the open's file input
     ihave Hnf := Hkn $$ %is Hf Hdur2
-    wp_apply (wp_OpenBackend cfg _ P D W Pk K bm Qc) $$ [$Hpkg $Hnf $Hpre] as %b %γ ⟨Hnew, #Hhka, #Hbf, Hout⟩
+    -- ((M1)) the open at the renamed inode's mode
+    ihave Hpre := Hpre $$ %is
+    wp_apply (wp_OpenBackend cfg _ P D W Pk K (bm is) Qc) $$ [$Hpkg $Hnf $Hpre] as %b %γ ⟨Hnew, #Hhka, #Hbf, Hout⟩
     iapply HΦ
     iframe Hmdp Hsm
     ileft
     isplitr
     · ipureintro; rfl
-    iexists b, γ
+    iexists is, b, γ
     iframe Hnew Hhka Hout Hbf HR' Hdur
     ipureintro; rfl
   · obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by

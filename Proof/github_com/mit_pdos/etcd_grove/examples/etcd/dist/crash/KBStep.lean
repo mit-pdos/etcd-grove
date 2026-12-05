@@ -666,8 +666,9 @@ invariant (`cmtInvKc γo … B.i0`, from its crash-mode open), the snapshot's ce
 * the update at the rename (`srvRenStepLent`), given `Close`'s `recClosed γo` (`recClosedM γo (some B.i0)`);
 * the continuation at the renamed inode `is` (`srvOpen1Lent`, its `kbStepI` by `srvKBWF_step`, the shot
   `srvSnapShot B.γs is Ds` read from the renamed name's file part): the crash-mode open's file input **at the mode of
-  `is`** (`.crash is …`). `rsbRecPreM`/`OpenSnapshotBackend.spec` fix the mode before the call, when code does not know
-  `is` (`snapHeld` hides it): the design question this leaves (`notes/etcd-crash-b4r-r4.md`, START HERE). -/
+  `is`** (`.crash is …`), i.e. `rsbRecPreM`'s continuation at the mode family `fun is => .crash is (srvKBWF … B.γr1 B.Dn)
+  (srvICF …) gic B.γt1 …` ((M1), coordinator-E #50 7447471832: the three specs take `bm : Fs.Ino → BMode`, since code
+  learns `is` only inside the call, `snapHeld` hiding it). -/
 theorem srvRecLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     (hcmt : (↑cmtN : CoPset) ⊆ osAuMask \ ↑Nk)
     (Wt : RowPh → IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString) (B : SrvRowsB GF) (KT KP : IProp GF)

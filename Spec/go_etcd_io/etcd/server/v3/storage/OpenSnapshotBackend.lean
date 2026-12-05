@@ -84,13 +84,18 @@ continuation's renamed name comes back durable (`fileAtID`: also `nameCrash h J 
 `h` of the claim), the directory synced past every entry of `h` (`syncDir` at `max (x + 1) h.next`), for the restart's
 `renamed → open1` row. This matches Go: the rename is durable only after the directory's fsync, which `OpenSnapshotBackend` does
 (`server/storage/backend.go:75`, `syncDir(filepath.Dir(cfg.BackendPath()))` right after the `os.Rename` of line 71;
-`syncDir`, lines 128-133, `fileutil.Fsync` of the directory; the etcd pin `d60ae0595`). -/
+`syncDir`, lines 128-133, `fileutil.Fsync` of the directory; the etcd pin `d60ae0595`). ((M1), 2026-12-05, decided by
+coordinator-E #50 7447471832, ledger) The mode a family over the renamed inode (`bm : Fs.Ino → BMode`): a crash-mode
+open's mode names its file's inode, which is the renamed `is` that the caller learns only from the rename inside the
+call (`snapHeld` hides the snapshot file's inode); the open's pre at every mode of the family (`∀ is, openPre … (bm is)`),
+the continuation's file input at `bm is`, and the success post at the renamed inode (`∃ is, newPostKM … (bm is).tagOf ∗
+… ∗ openOutM … (bm is)`). The plain caller's family is constant (`fun _ => .plain`). -/
 abbrev storage.OpenSnapshotBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss sn mp hk : Loc) (dq dq' : DFrac)
     (md : SnapshotMetadataM) (o : Option SnapMetaC) (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γo : DBNames)
     (R' : IProp GF) (c2 : Qp) (s2 : Option Qp) (J : Fs.Ino)
-    (bm : BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF),
+    (bm : Fs.Ino → BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF),
   -- (bkarea, 2026-11-22) a data directory shorter than `2^60` bytes (`BackendPath`'s, proved:
   -- `filepath.Join`'s premise)
   cfg.DataDir'.length < 2 ^ 60 →
@@ -101,25 +106,26 @@ abbrev storage.OpenSnapshotBackend.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
       sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
       snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗ bPathQ γo (config.backendPathOf cfg.DataDir') c2 J ∗
-      openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
-        P D W Pk K bm ∗
+      -- ((M1)) the open's pre at every mode of the family (the caller's at the renamed inode)
+      (∀ is : Fs.Ino, openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
+        P D W Pk K (bm is)) ∗
       -- (B4-R R4 point 3) the caller's update at the rename's commit, and the new open's file input after it
       renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γo none s2 J
         (fun i => onFs (bbolt.fileHoldsMDurS i D)) Qr ∗
       (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
         renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
-        newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm) }}
+        newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk (bm is)) }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend)) (Val #cfg))
       (Val #ss)) (Val #sn)) (Val #hk))
   {{ (be err : GoInterface), RET (PairV #be #err);
       sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
-      ((⌜err = GoInterface.nil⌝ ∗ ∃ (b : Loc) (γ : BNames),
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ (is : Fs.Ino) (b : Loc) (γ : BNames),
           ⌜be = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b⌝ ∗
-          newPostKM γ P W Pk K b D bm.tagOf ∗
+          newPostKM γ P W Pk K b D (bm is).tagOf ∗
           hooksAt b (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
           -- (B4-R R4 point 3) the open's mode's output (plain: the claim on the name and `dbOpts`; until then
           -- `bPath γ.db` alone)
-          openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qc bm ∗ R' ∗
+          openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qc (bm is) ∗ R' ∗
           -- (2026-11-04, R2b-3c part 2) the backend's file is the backend path (`OpenBackend`'s)
           bFile γ (config.backendPathOf cfg.DataDir') ∗
           -- (pin e94f33b50, 2026-11-25) the rename onto the backend path is durable (the directory

@@ -20063,3 +20063,42 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   srvBkRowT srvBkRowP srvRowsT bkImgRowQ srvBkRow_settled srvOpen1Lent srvOpen0Lent srvKBWF_top srvKBWF_counters bootOkR
   bootOkRK`: only `bootstrap.wp_proofRestart` through `bootOkR`/`bootOkRK` (Q4's, signed off); no axiom mentions a name
   of (O2′) or (T3a).
+
+## 2026-12-05 — (M1): the snapshot backend's open mode a family over the renamed inode (`bm : Fs.Ino → BMode`) in `OpenSnapshotBackend.spec`, `rsbRecPreM` and `RecoverSnapshotBackend.spec`; the success post under `∃ is` (B4-R R4 task 4, design question 1; decided: coordinator-E #50 7447471832, (Q1) = (M1))
+
+- **Specs (proved, no trusted text).** `storage.OpenSnapshotBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/
+  OpenSnapshotBackend.lean`), `storage.rsbRecPreM` and `storage.RecoverSnapshotBackend.spec` (`Spec/.../storage/
+  RecoverSnapshotBackend.lean`). Their plain corollaries (`OpenSnapshotBackend.spec_plain`,
+  `RecoverSnapshotBackend.spec_plain`) and `rsbRecPre` keep their text (at `bm := fun _ => .plain`). SpecPlan: none
+  (SpecPlan's `OpenSnapshotBackend` has no mode).
+- **Defect.** The crash-mode open's mode `BMode.crash i0 …` names the file's inode. `.recover` opens the renamed file,
+  whose inode `is` code learns only from `os.Rename.spec`'s `∃ is` inside `OpenSnapshotBackend` (`snapHeld` hides the
+  snapshot file's inode), but the three specs fix `bm` before the call: the continuation `∀ is, fileAtID … is … -∗
+  renamedDur … -∗ newFileM … bm` cannot be met at `bm := .crash is …` (`crashK.srvRecLent`'s, `notes/etcd-crash-b4r-r4.md`).
+- **Change (before → after).** In each of the three, the binder `(bm : BMode HasLC.hasLC GF)` becomes `(bm : Fs.Ino →
+  BMode HasLC.hasLC GF)`, and:
+  - the open's pre, before `openPre cfg (…#hk) P D W Pk K bm`, after `(∀ is : Fs.Ino, openPre cfg (…#hk) P D W Pk K (bm
+    is))` (the mode enters `openPre` only through `kbIcM`, i.e. its certificate predicate; the caller instantiates it at
+    the renamed inode inside the call);
+  - the continuation, before `∀ is : Fs.Ino, fileAtID … c2 is J Qr -∗ renamedDur … -∗ newFileM … D Qc P W Pk bm`,
+    after `… -∗ newFileM … D Qc P W Pk (bm is)`;
+  - the success post, before
+    ```
+    ⌜err = GoInterface.nil⌝ ∗ ∃ (b : Loc) (γ : BNames), ⌜be = …⌝ ∗ newPostKM γ P W Pk K b D bm.tagOf ∗ hooksAt … ∗
+      openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qc bm ∗ R' ∗ bFile … ∗ renamedDur …
+    ```
+    after
+    ```
+    ⌜err = GoInterface.nil⌝ ∗ ∃ (is : Fs.Ino) (b : Loc) (γ : BNames), ⌜be = …⌝ ∗ newPostKM γ P W Pk K b D (bm is).tagOf ∗
+      hooksAt … ∗ openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qc (bm is) ∗ R' ∗ bFile … ∗
+      renamedDur …
+    ```
+    (`RecoverSnapshotBackend.spec`'s the same, with `⌜be = rsbBe b⌝`). The error post is unchanged.
+  - `rsbRecPre_M`'s conclusion, before `rsbRecPreM … 1 none .plain iprop(True) (fun i => …)`, after `rsbRecPreM … 1 none
+    (fun _ => .plain) iprop(True) (fun i => …)`.
+- **Uses.** `crashK.srvRecLent` (`KBStep.lean`) gives the continuation at the family `fun is => .crash is (srvKBWF …
+  B.γr1 B.Dn) (srvICF …) gic B.γt1 …`; the crash-mode `recoverSnapshot`/`bootstrapBackend` restart arms get the
+  post's tag `some is` under the `∃` (`bootOkRK`'s `t` chosen by the caller; `bootOkRK`'s text unchanged).
+- **Not (M2):** `snapHeld` unchanged.
+- **Decision.** (M1), coordinator-E #50 7447471832 (Q1). The `∀ is` on `openPre` is (M1)'s reading for the one other
+  place the mode occurs in the pre (94365971's session; flagged in the report).

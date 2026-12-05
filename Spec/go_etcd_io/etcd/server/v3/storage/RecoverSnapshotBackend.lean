@@ -83,34 +83,39 @@ named, `J`, chosen by the bundle's maker (`∃ J`): the claim `bPathQ γd … c2
 the renamed name at `J`. ((O2′), 2026-12-05, provisional OK coordinator-E #50 7446561541, ledger) With
 `OpenSnapshotBackend.spec`: the continuation's renamed name durable (`fileAtID`). This matches Go: the rename is durable only after the directory's fsync, which `OpenSnapshotBackend` does
 (`server/storage/backend.go:75`, `syncDir(filepath.Dir(cfg.BackendPath()))` right after the `os.Rename` of line 71;
-`syncDir`, lines 128-133, `fileutil.Fsync` of the directory; the etcd pin `d60ae0595`). -/
+`syncDir`, lines 128-133, `fileutil.Fsync` of the directory; the etcd pin `d60ae0595`). ((M1), 2026-12-05, coordinator-E
+#50 7447471832, ledger) With `OpenSnapshotBackend.spec`: the mode a family over the renamed inode (`bm : Fs.Ino →
+BMode`), `openPre` at every mode of it, the continuation's file input at `bm is`. -/
 def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
-    (c2 : Qp) (s2 : Option Qp) (bm : BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF) : IProp GF :=
+    (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF) : IProp GF :=
   iprop(isBackend γo P0 W0 Pk0 bo ∗ isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
     commitReq γo P0 Pk0 bo X Y ∗
     snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
-    openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
-      P D W Pk K bm ∗
+    (∀ is : Fs.Ino, openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
+      P D W Pk K (bm is)) ∗
     ∃ J : Fs.Ino, bPathQ γd (config.backendPathOf cfg.DataDir') c2 J ∗
     (recClosedM γo t -∗
       renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd none s2 J
         (fun i => onFs (bbolt.fileHoldsMDurS i D)) Qr) ∗
     (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
       renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
-      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm))
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk (bm is)))
 
 /-- The plain caller's bundle is the plain mode's, at the plain update and continuation. -/
 theorem rsbRecPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF) :
     rsbRecPre (GF := GF) cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' ⊢
-      rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' 1 none .plain iprop(True)
+      rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' 1 none (fun _ => .plain) iprop(True)
         (fun i => onFs (bbolt.fileHoldsMDurS i D)) := by
   unfold rsbRecPre rsbRecPreM
   iintro ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hpath, Hopre⟩
-  iframe HB HSC Hopen HX Hreq Hheld Hopre
+  iframe HB HSC Hopen HX Hreq Hheld
+  isplitl [Hopre]
+  · iintro %_
+    iexact Hopre
   icases (bPath_bPathQ _ _).1 $$ Hpath with ⟨%J, Hpath⟩
   iexists J
   iframe Hpath
@@ -149,7 +154,9 @@ the mode `bm`, the caller's update at the rename's commit, the open's file input
 error post's `bPathQ`). (S4-A, 2026-12-02, the recovery wand's leak) A
 held resource `Rh`, given beside the wand, which the wand takes on the recovery branch and the skip post
 returns: what the caller lends the recovery (the old backend's whole open token, its stop resources) is not
-lost when the recovery does not happen; until then the skip lost the wand and what it held. -/
+lost when the recovery does not happen; until then the skip lost the wand and what it held. ((M1), 2026-12-05,
+coordinator-E #50 7447471832, ledger) With `OpenSnapshotBackend.spec`: the mode a family over the renamed inode
+(`rsbRecPreM`'s `bm : Fs.Ino → BMode`), the success post at the renamed inode (`∃ is`, `(bm is).tagOf`, `bm is`). -/
 abbrev storage.RecoverSnapshotBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo sn mp hk : Loc) (dq dq' : DFrac)
@@ -157,7 +164,7 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
     (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF)
-    (c2 : Qp) (s2 : Option Qp) (bm : BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF),
+    (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   -- (bootstrap restart S4-A, 2026-12-02) the metadata at its wire content `o`, whose model is `md`
   (o.map SnapMetaC.model).getD metaZero = md →
@@ -179,11 +186,11 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
           (if beExist then RT else iprop(True)) ∗ Rh) ∨
        (⌜uint.Z c < uint.Z md.Index'⌝ ∗ Y ∗ Kr ∗
           (∃ D0 : Data, bStopView γo P0 W0 Pk0 D0 ∗ (bClosedM γo t D0 ∨ ⌜¬ dbCloseOk⌝)) ∗
-          ((⌜err = GoInterface.nil⌝ ∗ ∃ (b : Loc) (γ : BNames),
-              ⌜be = rsbBe b⌝ ∗ newPostKM γ P W Pk K b D bm.tagOf ∗
+          ((⌜err = GoInterface.nil⌝ ∗ ∃ (is : Fs.Ino) (b : Loc) (γ : BNames),
+              ⌜be = rsbBe b⌝ ∗ newPostKM γ P W Pk K b D (bm is).tagOf ∗
               hooksAt b (interface.mkOk (go.GoType.PointerType
                 go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
-              openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qc bm ∗ R' ∗
+              openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qc (bm is) ∗ R' ∗
               bFile γ (config.backendPathOf cfg.DataDir') ∗
               renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
                 (config.backendPathOf cfg.DataDir')) ∨
