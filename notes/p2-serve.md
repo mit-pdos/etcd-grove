@@ -118,3 +118,52 @@ left for `specOff`: `kvNR.law` (part (ii)) and the link (`Serve.wp_proofAt`, `wp
   `client.etcd_lease{Read,Grant,GrantLive}MethodsOk`, `client.srvRunOks_of_slot`, from `grpcUpMAt`'s
   `grpcLeaseUp`). Then each view entry is reached by `grpcRunOkMd_mono_with` and the `etcdLease*V_M` bridges, with
   the lessor's lower bound `0` (`leaseEnts_none`/`_mono`/`_rev`). Mode `none` has no `LeaseGrant` entry.
+
+## 8. `specOff` linked over `kvNR.law`; the swap recipe (2026-12-05)
+
+`Serve_dist.specOff_of_kvNR : Serve_dist.kvNR.law → Serve_dist.specOff` (`ServeDistOffLinked.lean`, linking) is
+`wp_proofOff` with its callees linked:
+- `etcdstart.Serve.wp_proofAt`, at the callees `etcdstart/Link.lean` passes `Serve.wp_proof` (`grpc.wp_KeepaliveEnforcementPolicy`,
+  `v3rpc.wp_Server`, `grpc.Server.wp_Serve`, `client.grpcCfgOk_of_startedM_law_holds`,
+  `client.raftKV_serverM_law_holds`). `net.Listen.specProto` comes from `net.Listen.wp_proofProto` over Net's
+  `Listen.wp_proof`, as `server/AdequacyMember.lean` passes it;
+- `Serve_dist.servesOff_law_holds` (§7).
+
+It is in no `Link.lean` or top-level result yet. **The swap, once (ii) proves `kvNR.law`** (say `Serve_dist.kvNR_law_holds`,
+in a linking module):
+1. **The axiom.** In `ServeDist.lean`, replace `axiom Serve_dist.wp_proof : Serve_dist.spec` by
+   `axiom Serve_dist.wp_proofOn : Serve_dist.specOn` (the auth-on half, `Γ.auth = true`, `etcdSvcRest`). Keep its
+   docstring's "why true / still true of Go" and narrow them to the auth-on table.
+2. **The theorem.** In a linking module (`ServeDistOffLinked.lean`, or a `ServeDistLinked.lean` beside it),
+   `theorem Serve_dist.wp_proof (hlp : leasePeersOk) : Serve_dist.spec :=
+   Serve_dist.spec_of_split hlp Serve_dist.wp_proofOn (Serve_dist.specOff_of_kvNR Serve_dist.kvNR_law_holds)`.
+   This keeps the name the three callers use. `ServeDist.lean` is a defs module, so the theorem cannot live there
+   (import tiers); the callers already import linking modules.
+3. **`leasePeersOk` at each caller** (`spec_of_split` takes it; the axiom did not):
+   - `server/AdequacyMember.lean:147` (`member_boot_dist`, with `Henv : EtcdEnv d`): `Serve_dist.wp_proof Henv.leasePeers`.
+     This reaches etcd-dist's, k8s-dist's and kvremote's results; their statements already take `EtcdEnv`.
+   - `putget/AdequacyMember.lean:160` (`member_boot`) and `putgetk/AdequacyMember.lean:213` (`member_bootK`): **no
+     source today.** Neither takes `EtcdEnv` or `leasePeersOk`, nor do their callers. A decision for coordinator-E:
+     either their statements take `leasePeersOk` (as etcd-dist's `EtcdEnv.leasePeers`, a premise each top-level
+     statement then carries; the conventions want assumptions as named axioms, not premises, so this is a
+     regression for putget), or they keep a `Serve_dist`-shaped axiom of their own, or `leasePeersOk` is proved for
+     their deployments (their peer listeners serve only raft, so `/leases/internal` answers `404`, which is the
+     case `leasePeersOk`'s docstring allows).
+4. **Collections and baselines** (`etc/tcb-report.py --check --update`, after a full build; review each diff):
+   - `etc/tcb-baseline.txt:102`, `etc/tcb-collections/etcd-dist.txt:45`, `k8s-dist.txt:46`, `putget-dist.txt:35`
+     (if putget is swapped): `axiom etcd_dist.Serve_dist.wp_proof` becomes `axiom etcd_dist.Serve_dist.wp_proofOn`.
+     Expect the proved half's closure to add the in-process axioms it rests on (`kvNR`'s and the lease/watch
+     servers': review the new `axiom` lines, nothing new should be dist-specific), and `opaque leasePeersOk` in
+     putget-dist if putget takes it.
+   - `etc/tcb-collections/etcd-safe-criterion.txt`: `missing EtcdServer.Put.wp_proof` and `missing
+     EtcdServer.Range.wp_proof` (lines 82-83) should go: `kvNR.law`'s proof reaches the server's `Put`/`Range`. The
+     `mention etcd_dist.Serve_dist.wp_proof …` lines (45-49: `etcdSvc`, `raftPropose`, `raftState`,
+     `srvRaftLogInv`, `srvRaftNode`) become `mention etcd_dist.Serve_dist.wp_proofOn …` for whatever `specOn` still
+     mentions (it keeps `memberUpL`'s server handles, so expect all five; `--check --update` only shrinks).
+   - `etc/dist-axiom-diff-allow.txt:20`: `nosource Serve_dist.wp_proof` becomes `nosource Serve_dist.wp_proofOn`.
+   - `etc/axiom-tok-allow.txt:211,328,476`: the `entry`/`trunc` lines of `Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof`
+     move to `…Serve_dist.wp_proofOn`. Rerun its check: `specOn`'s statement is `spec`'s at `Γ.auth = true`, so the keys
+     should be a subset.
+   - Also check `etc/mode-allow.txt` and `etc/bounds-allow.txt`. They name `Serve_dist` only in comments today.
+5. **Docs.** Update the axiom's mentions in the `AdequacyMember` headers (server, putget, putgetk), `PeerServeDist.lean`'s
+   comment and `notes/STATUS.md`. Then do a full build and gates-p2.
