@@ -474,25 +474,6 @@ theorem swift.delivFz_exIn (str : swift.CommandId → GoString) (hinj : Function
   iapply (swift.exLb_exIn γxm bX X e he)
   iexact Hlb
 
-/-- The log's per-entry facts with one more entry (`deliver`'s append). -/
-theorem swift.exEnts_snoc (γ : sp.Names) (N r b : Nat) (X : List swift.ExE)
-    (es : List swift.commandStaticDesc) (e : swift.ExE) (en : swift.commandStaticDesc)
-    (hl : es.length = X.length) :
-    ([∗list] i ↦ e' ∈ X, ∃ esi : swift.commandStaticDesc, ⌜es[i]? = some esi⌝ ∗
-        swift.exEntOk γ N r b e' esi) ∗ swift.exEntOk γ N r b e en ⊢
-      [∗list] i ↦ e' ∈ X ++ [e], ∃ esi : swift.commandStaticDesc, ⌜(es ++ [en])[i]? = some esi⌝ ∗
-        swift.exEntOk γ N r b e' esi := by
-  refine (sep_mono (BigSepL.bigSepL_mono ?_) ?_).trans BigSepL.bigSepL_snoc.2
-  · intro k e' hk
-    have hk' : k < es.length := by
-      rw [hl]; exact (List.getElem?_eq_some_iff.mp hk).1
-    iintro ⟨%esi, %h, H⟩
-    iexists esi; iframe H; ipureintro
-    rw [List.getElem?_append_left hk']; exact h
-  · iintro H
-    iexists en; iframe H; ipureintro
-    rw [← hl]; simp
-
 /-- `delivX` with one more executed command (`deliver`'s `Set`; not in removal mode, the view
 changes freely). -/
 theorem swift.delivX_snoc (γ : sp.Names) (N r : Nat) (γa γxe γrm : GName) (b : Nat)

@@ -88,6 +88,9 @@ abbrev RawNode.Advance.spec : Prop :=
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (rd : Ready),
   (rs.slent = none → rs.unpersisted = []) →
   rs.unst = false →
+  -- (2026-12-04, raft boot-pending, session bp7) a boot-pending node's committed log handed out
+  -- applied: no conf entry handed out past the configuration index (`node.Advance`'s boot premise)
+  (rs.bpend = true → rs.slent = none → rs.delivered.length ≤ rs.capplied) →
   -- (step 4) in place of `γ.reTrace = none`: at a traced node, `acceptReady`'s bounds and no loan
   (γ.reTrace ≠ none → uint.Z rs.tc + 1 < traceNumBound ∧ traceReadyFits GF γ ∧ rs.slent = none) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗

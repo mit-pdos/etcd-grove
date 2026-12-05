@@ -63,6 +63,17 @@ theorem txn.deleteRange.wp_proof
   ihave %Hhn := typedPointsto_not_null _ _ _ $$ Hhdr
   iStructNamedPrefix Hresp "R"
   iStructNamedPrefix Hhdr "H"
+  -- both literals' hidden cells into protobuf's invariant (#81 R-W D5', F1)
+  ihave Hu1 : (slice.nil ↦* ([] : List w8)) $$ []
+  · iapply ownSlice_nil
+  ihave Hu2 : (slice.nil ↦* ([] : List w8)) $$ []
+  · iapply ownSlice_nil
+  imod pbMsg_alloc etcdserverpb.DeleteRangeResponse _ _ _ _ [] _ (ufWire_nil _)
+    $$ [Rstate RsizeCache RunknownFields Hu1] with #Hpb1
+  · iframe
+  imod pbMsg_alloc etcdserverpb.ResponseHeader _ _ _ _ [] _ (ufWire_nil _)
+    $$ [Hstate HsizeCache HunknownFields Hu2] with #Hpb2
+  · iframe
   wp_apply (hGte esl e) $$ [$Hes] as %endk ⟨#Hend, %Hendk⟩
   have hE := txn.srvEnd_mkGte esl endk e hnil Hendk
   rw [← hRE] at hE
@@ -116,9 +127,18 @@ theorem txn.deleteRange.wp_proof
     · iexact Htx
     isplitr [HClusterId HMemberId HRaftTerm HLeaderId]
     rotate_left
-    · iunfold txn.respHdrOwn; iexists _; iframe RHeader
-      isplitr; · ipureintro; exact Hhn
-      iexists _, _, _, _; iframe
+    · isplitl [HClusterId HMemberId HRaftTerm HLeaderId]
+      · iunfold txn.respHdrOwn; iexists _; iframe RHeader
+        isplitr; · ipureintro; exact Hhn
+        iexists _, _, _, _; iframe
+      iunfold txn.delRangeRespRt
+      iframe Hpb1
+      iexists _, _, []
+      iframe RHeader Hpb2 RPrevKvs
+      simp only [Bool.false_eq_true, ↓reduceIte, List.map_nil]
+      isplitl []
+      · iapply ownSlice_nil
+      iapply BigSepL2.bigSepL2_nil.2; itrivial
     iunfold txn.deleteRangeResponseIs
     isplitl []
     · ipureintro; exact Hrn
@@ -142,10 +162,10 @@ theorem txn.deleteRange.wp_proof
     ihave Hout := mvcc.rangeOutcomeC_latest _ _ _ _ _ _ _ _ (zero_val RangeOptions)
       (by rw [show (zero_val RangeOptions).Rev' = W64 0 from rfl]; decide) Hcr $$ Hout
     clear Hcr
-    imod txn.rangeOutcome_sel rr rerr _ _ k _ (zero_val RangeOptions) Hok ⟨rfl, rfl, rfl, rfl⟩
+    imod txn.rangeOutcome_selRoC rr rerr _ _ k _ (zero_val RangeOptions) Hok ⟨rfl, rfl, rfl, rfl⟩ _
       $$ Hout with Hout
     rw [hks, hE1, ← hK, txn.srvSel_srvEnd, hK]
-    icases Hout with (⟨%Hrnull, %Hne⟩ | ⟨%Herr, %kvs, %rv, %cnt, %ps, Hrr, Hkvs, #Hsel⟩)
+    icases Hout with (⟨%Hrnull, %Hne⟩ | ⟨%Herr, %kvs, %rv, %cnt, %ps, Hrr, Hkvs, #Hro⟩)
     · -- the context done: nothing deleted
       cases rerr with
       | nil => exact absurd rfl Hne
@@ -204,9 +224,16 @@ theorem txn.deleteRange.wp_proof
       · iexact Htx
       isplitr [HClusterId HMemberId HRaftTerm HLeaderId]
       rotate_left
-      · iunfold txn.respHdrOwn; iexists _; iframe RHeader
-        isplitr; · ipureintro; exact Hhn
-        iexists _, _, _, _; iframe
+      · isplitl [HClusterId HMemberId HRaftTerm HLeaderId]
+        · iunfold txn.respHdrOwn; iexists _; iframe RHeader
+          isplitr; · ipureintro; exact Hhn
+          iexists _, _, _, _; iframe
+        iunfold txn.delRangeRespRt
+        iframe Hpb1
+        iexists _, _, ps
+        iframe RHeader Hpb2 RPrevKvs Hnsl
+        simp only [↓reduceIte]
+        iexact Hro
       iunfold txn.deleteRangeResponseIs
       isplitl []
       · ipureintro; exact Hrn
@@ -215,7 +242,7 @@ theorem txn.deleteRange.wp_proof
       isplitl []
       · ipureintro; exact Hhn
       simp only [↓reduceIte]
-      iexact Hsel
+      iapply txn.kvsRoC_kvsIs $$ Hro
 
 end proof
 

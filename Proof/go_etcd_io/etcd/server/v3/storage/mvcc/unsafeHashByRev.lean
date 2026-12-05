@@ -32,8 +32,8 @@ theorem mvcc.unsafeHashByRev.wp_proof (hNew : mvcc.newKVHasher.spec (GF := GF) (
     (hWKV : mvcc.kvHasher.WriteKeyValue.spec (GF := GF) (hG := hG))
     (hHash : mvcc.kvHasher.Hash.spec (GF := GF) (hG := hG)) :
     mvcc.unsafeHashByRev.spec (GF := GF) (hG := hG) := by
-  intro tx es prev rev keep dq K
-  wp_start as ⟨#Hfe, %Hks, Hkeep⟩
+  intro tx Tok es prev rev keep dq K
+  wp_start as ⟨#Hfe, %Hks, Htok, Hkeep⟩
   iunfold mvcc.keyForEach at Hfe
   icases Hfe with ⟨%ti, %Htx, #Hfe⟩
   subst Htx
@@ -47,8 +47,8 @@ theorem mvcc.unsafeHashByRev.wp_proof (hNew : mvcc.newKVHasher.spec (GF := GF) (
   icases Hsi with ⟨-, -, -, ⟨%bK, #HKeyG, -⟩, -⟩
   wp_auto
   ihave #Hfe2 := Hfe $$ %bK %(fun (_ : Nat) => iprop(h_ptr ↦ hv ∗ mvcc.kvHasherOk hv ∗ ownMap keep dq K))
-    %(fun (_ : Nat) (_ : GoInterface) => iprop(h_ptr ↦ hv ∗ mvcc.kvHasherOk hv ∗ ownMap keep dq K))
-  wp_apply Hfe2 $$ [$HKeyG h Hok Hkeep] as %err Hr
+    %(fun (_ : Nat) (_ : GoInterface) => iprop(⌜False⌝))
+  wp_apply Hfe2 $$ [$HKeyG $Htok h Hok Hkeep] as %err ⟨Htok, Hr⟩
   · simp only
     iframe
     iintro !> %i %k %v %ks %vs %dk %dv %Hi
@@ -61,17 +61,23 @@ theorem mvcc.unsafeHashByRev.wp_proof (hNew : mvcc.newKVHasher.spec (GF := GF) (
     · ipureintro; exact ⟨Hkb, Hhv.2.2⟩
     (try wp_auto)
     iapply HΦ
-    iframe
+    iframe Hk Hv
     ileft
-    ipureintro; rfl
-  ihave ⟨Hh, Hok, Hkeep⟩ : iprop(h_ptr ↦ hv ∗ mvcc.kvHasherOk hv ∗ ownMap keep dq K) $$ [Hr]
-  · icases Hr with (⟨-, ⟨Hh, Hok, Hkeep⟩⟩ | ⟨%i, -, ⟨Hh, Hok, Hkeep⟩⟩) <;> iframe
+    isplitr
+    · ipureintro; rfl
+    iframe
+  -- the visitor never fails (its error `nil`), so neither does the walk
+  icases Hr with (⟨%Herr, Hh, Hok, Hkeep⟩ | ⟨%i, -, %hf⟩)
+  rotate_left
+  · exact hf.elim
   iclear Hfe Hfe2
   (try wp_auto)
   wp_apply (hHash h_ptr hv) $$ [$Hh $Hok] as %r ⟨Hh, Hok⟩
   (try wp_auto)
   iapply HΦ
-  iexact Hkeep
+  isplitr
+  · ipureintro; exact Herr
+  iframe Htok Hkeep
 
 end proof
 

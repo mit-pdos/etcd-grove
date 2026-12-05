@@ -215,8 +215,8 @@ theorem pbQpPmBatchC_ownedOk
     pbQpPmBatchO_ownCFresh, pbQpPmBatchO_anyC, pbEncC_pbQpPmBatchC]
   try dsimp only [pbQpPmBatchO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : QpPmBatchC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : QpPmBatchC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val raxos.replica.src.ProposerMessage_ClientBatch) : IProp GF) ⊢ qpPmBatchAny l

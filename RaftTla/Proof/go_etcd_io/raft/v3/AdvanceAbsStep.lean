@@ -201,7 +201,7 @@ theorem AdvAbs.ownStepGhost_rinv (γ : RaftNames) (dec : CCDec) (c0 : CCState) (
   simp only [ghostRestM]
   icases Hr with ⟨%HC, #HM, #Hfr⟩
   isplitr
-  · ipureintro; exact HC.2.2
+  · ipureintro; exact HC.2
   iunfold ownStepGhost
   iframe Hg
   iunfold ghostRest
@@ -278,9 +278,9 @@ theorem wp_step_pending_ns
       ∀ x, e = some x → (t = W64 0 ∨ t = s.term) → StableOk s.logst x)
     (Hunp : s.logst.unpersisted = [])
     (Hnw : ∀ pv t, p = .self pv t → s.role = .preCandidate → uint.Z s.term + 1 < 2 ^ 64)
-    (Hghoff : s.gh.unst = false) (Hpf : PreFacts md s)
+    (Hghoff : s.gh.unst = false) (Hpf : PreFacts md s) (Htie : md.Tie c s)
     (Hpre : ∀ ce (m' : MessageM), p = .applyAck ce → m'.Type' = MsgStorageApplyResp →
-      md.Pre m' ce s)
+      md.Pre c m' ce s)
     (Htr : s.gh.tr = none) (Hal : AckScope c)
     (Hprev0 : uint.Z s.logst.prev.index' = 0) (Hns0 : NoSnapL s.outbox) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ ownRaftPhysCV c c.voters r id s ∗
@@ -338,7 +338,7 @@ theorem wp_step_pending_ns
       (by not_self) (by not_self) (by not_self) (by not_self) (by not_self) (by not_self)
       (by not_self) (by not_self)
       (RestMsgOk.of_ne ⟨by not_self, by not_self, by not_self, by not_self, by not_self⟩) Hwf
-      (GMode.Pre.of_facts Hpf (by not_self) (by not_self)) (fun h => absurd h (by not_self))
+      (GMode.Pre.of_facts Hpf (by not_self) (by not_self) Htie) (fun h => absurd h (by not_self))
       Htr Hal $$ [$Hinit $Hphys $Hghost $Hlc Hmin Hcr]
     · have hP : m.Type' ≠ MsgProp := by not_self
       simp only [hP, ↓reduceIte, named]
@@ -433,7 +433,7 @@ theorem wp_step_pending_ns
       (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
       (fun _ => ⟨(fun _ h => by cases h), Hle, Hsok', Hghoff⟩) (by msg_ne) (by msg_ne) (by msg_ne)
       (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
-      (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne)) (fun h => absurd h (by msg_ne))
+      (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne) Htie) (fun h => absurd h (by msg_ne))
       Htr Hal $$ [$Hinit $Hphys $Hghost $Hlc Hmin Hcr]
     · have hP : (appendAckM id t (e.getD ⟨W64 0, W64 0⟩)).Type' ≠ MsgProp := by msg_ne
       simp only [hP, ↓reduceIte, named]

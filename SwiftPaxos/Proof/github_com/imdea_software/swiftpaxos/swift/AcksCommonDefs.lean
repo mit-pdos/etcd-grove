@@ -73,18 +73,6 @@ theorem swift.lightSlowAckOk_intro (γ : sp.Names) (γc γm : GName) (N : Nat) (
   iframe Hcfg
   ipureintro; exact hnl
 
-/-- The strengthened witness's consequence (C16): the sender is not the ballot's leader. -/
-theorem swift.lightSlowAckOk_notLeader (γ : sp.Names) (γc γm : GName) (N : Nat) (fr : Bool)
-    (l : List GoString) (s : sp.SlowAck) :
-    sp.cfg γc γm N fr l ∗ sp.msgOk γ γc γm (.lightSlowAck s) ⊢
-      ⌜sp.rid s.rep ≠ sp.leaderOf N (sp.bal s.bal)⌝ := by
-  simp only [sp.msgOk]
-  iintro ⟨#Hcfg, ⟨-, -, %N', %fr', %l', #Hcfg', %Hne⟩⟩
-  ihave %Hag := sp.cfg_agree (γc := γc) (γm := γm) N N' fr fr' l l' $$ [Hcfg Hcfg']
-  · iframe Hcfg Hcfg'
-  obtain ⟨rfl, -, -⟩ := Hag
-  ipureintro; exact Hne
-
 end c16
 
 set_option hygiene false in

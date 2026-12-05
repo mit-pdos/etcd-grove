@@ -284,7 +284,7 @@ theorem EtcdServer.start.wp_proof
   -- the start's log line (and the cluster version gauge, if the version is known)
   ihave #Hcv' := Hcv
   iunfold clusterVersionOk at Hcv'
-  icases Hcv' with ⟨%clv, #Hclv, #Hcvt⟩
+  icases Hcv' with ⟨%clv, #Hclv, -, #Hcvt⟩
   icombine Hclf Hclv gives %Hclveq
   subst Hclveq
   -- (AR-8) the apply thread's share of the cluster's version slot, borrowed from its built resources

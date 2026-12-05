@@ -45,7 +45,8 @@ theorem stepOut_vote_md {md md' : GMode} {c : CfgM} {id : w64} {m : MessageM} {s
 dynamic premises at `s`). -/
 theorem stepOut_of_stepCD_vote {md : GMode} {c : CfgM} {id : w64} {m : MessageM} {s s' : NState}
     {B : Int} {recv : List Msg} (Hstep : StepCD c id B m s recv s') (hty : m.Type' = MsgVoteResp)
-    (Hdyn : ∀ dec c0 h0 g, md = .dyn dec c0 h0 g → g.cfg.cfg = c ∧ DynHyp (effDec dec g.decs) m s s' g) :
+    (Hdyn : ∀ dec c0 h0 g, md = .dyn dec c0 h0 g →
+      (g.cfg.cfg = c ∨ BootFol s) ∧ DynHyp (effDec dec g.decs) m s s' g) :
     md.StepOut c id m s s' md := by
   cases md with
   | static => exact ⟨rfl, B, recv, Hstep.1⟩
@@ -60,12 +61,13 @@ theorem stepOut_of_stepCD_vote {md : GMode} {c : CfgM} {id : w64} {m : MessageM}
     exact ⟨g, .inr (.inl rfl), rfl, B, recv, HR⟩
 
 /-- The dynamic premises of a vote response at a state that is no pre-candidate. -/
-theorem gmodePre_vote {md : GMode} {m : MessageM} {ents : List EntryM} {s1 : NState}
-    (hty : m.Type' = MsgVoteResp) (hrole : s1.role ≠ .preCandidate) : md.Pre m ents s1 := by
+theorem gmodePre_vote {md : GMode} {c : CfgM} {m : MessageM} {ents : List EntryM} {s1 : NState}
+    (hty : m.Type' = MsgVoteResp) (hrole : s1.role ≠ .preCandidate) (ht : md.Tie c s1) :
+    md.Pre c m ents s1 := by
   cases md with
   | static => trivial
   | dyn dec c0 h0 g =>
-    exact ⟨fun _ hp => absurd hp hrole,
+    exact ⟨ht, fun _ hp => absurd hp hrole,
       fun h => absurd (hty.symm.trans h) (by w32_ne), fun h => absurd (hty.symm.trans h) (by w32_ne)⟩
 
 /-- The won state (the tally recorded, `becomeLeader` run) at a `Progress` map `pvs1`. -/
@@ -172,7 +174,7 @@ rest of the step (`s1` to `s'`, receiving nothing) stepped from there, at the mo
 facts are the whole step's (`s` to `s'`, its model witness `Hout`). -/
 theorem finish_branch_mid (γ : RaftNames) (md : GMode) (c : CfgM) (r : Loc) (id : w64)
     (s s1 s' : NState) (m : MessageM) (err : GoInterface) (Gq : NState → IProp GF) (Φ : val → IProp GF)
-    (Hdh1 : DynHypFor md m s1 s') (Hwf' : NStateWf s')
+    (Hdh1 : DynHypFor md c m s1 s') (Hwf' : NStateWf s')
     (Hstep1 : StepCD c id (plogLastIndexZ (toPState s1).base (toPState s1).log) m s1 [] s')
     (Hfr : m.Type' ≠ MsgSnap → NetFrame s s') (Htm : m.Type' ≠ MsgSnap → TermStep m s s')
     (Hresp : RespStep m s s') (Hng1 : s'.gh = s1.gh ∧ s'.logst.storage = s1.logst.storage)

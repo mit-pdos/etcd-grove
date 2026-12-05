@@ -6,7 +6,8 @@ triples (json-member2, 2026-12-04):
   value; `*e` untouched (and not owned);
 - `.2`, any bytes where it is not stuck (`membership.decStrs bs i isNil = some (r, er', k)`, `*p` nil if
   `isNil`): `*p` as `r` says (kept, nil, or a fresh slice of the decoded strings), nil if the result says
-  so, `k` the index after the value, an error recorded in `*e` if `er'`.
+  so, and (recover-proof item 2, 2026-12-04) non-nil otherwise when it was non-nil or `r` is an array (a fresh
+  slice: `make`, then `append`), `k` the index after the value, an error recorded in `*e` if `er'`.
 -/
 module
 
@@ -42,7 +43,7 @@ abbrev membership.jdec_S_string.spec : Prop :=
   {{ (b ↦*{dq} bs ∗ p ↦ slice.nil : IProp GF) }}
     (App (App (App (App (Val (@! membership.jdec_S_string)) (Val #b)) (Val #i)) (Val #p)) (Val #e))
   {{ RET #(W64 ((uint.nat i + v.json.length : Nat) : Int));
-      b ↦*{dq} bs ∗ ∃ s : GoSlice, p ↦ s ∗ s ↦* xs }}) ∧
+      b ↦*{dq} bs ∗ ∃ s : GoSlice, p ↦ s ∗ s ↦* xs ∗ ⌜v.isNull = true ↔ s = slice.nil⌝ }}) ∧
   (∀ (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc) (sp : GoSlice)
     (xs : List GoString) (isNil er : Bool) (r : membership.SRes) (er' : Bool) (k : Nat),
   membership.decStrs bs (uint.nat i) isNil = some (r, er', k) →
@@ -51,7 +52,9 @@ abbrev membership.jdec_S_string.spec : Prop :=
     (App (App (App (App (Val (@! membership.jdec_S_string)) (Val #b)) (Val #i)) (Val #p)) (Val #e))
   {{ RET #(W64 (k : Int));
       b ↦*{dq} bs ∗ ∃ s : GoSlice, p ↦ s ∗ s ↦* (r.apply xs isNil).1 ∗
-        ⌜(r.apply xs isNil).2 = true → s = slice.nil⌝ ∗ membership.errOwn e (er || er') }})
+        ⌜(r.apply xs isNil).2 = true → s = slice.nil⌝ ∗
+        ⌜(r.apply xs isNil).2 = false → (isNil = false → sp ≠ slice.nil) → s ≠ slice.nil⌝ ∗
+        membership.errOwn e (er || er') }})
 
 end spec
 

@@ -144,21 +144,35 @@ the model's new state: a granted write steps the KV state by its request (`kvMod
 an admin entry or a refused one keeps it (`kvModelOn_snoc_admin`, `kvModelOn_snoc_refused`). -/
 
 /-- **What a newly committed entry `m` must be, after the committed log `L`, in the mode `on`**:
-admitted and determinate at the model's state after `L`. -/
+admitted and determinate at the model's state after `L`. (N3 m3b: admitted outside the compaction mode,
+`plainEntryOn false`: the mode-`on` proposers propose no compaction yet; the invariant's log admits one in
+compaction mode, whose proposer and apply arm come with 3a-ii.) -/
 def commitOkOn (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain) (s₀ : OnState)
     (L : List EntryModel) (m : EntryModel) : Prop :=
-  plainEntryOn lm m ∧ entryDetOn c₀ (kvRaftOfOn c₀ ch s₀ L) m
+  plainEntryOn false lm m ∧ entryDetOn c₀ (kvRaftOfOn c₀ ch s₀ L) m
 
 /-- **The committed log stays a mode-`on` log, determinate**, extended by an entry meeting the
 committer's obligation. -/
-theorem logOn_snoc (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain)
+theorem logOn_snoc {cmp : Bool} (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain)
     (s₀ : OnState) (L : List EntryModel) (m : EntryModel)
-    (hp : plainLogOn lm L) (hd : detLogOn c₀ ch s₀ L) (hc : commitOkOn lm c₀ ch s₀ L m) :
-    plainLogOn lm (L ++ [m]) ∧ detLogOn c₀ ch s₀ (L ++ [m]) := by
+    (hp : plainLogOn cmp lm L) (hd : detLogOn c₀ ch s₀ L) (hc : commitOkOn lm c₀ ch s₀ L m) :
+    plainLogOn cmp lm (L ++ [m]) ∧ detLogOn c₀ ch s₀ (L ++ [m]) := by
   refine ⟨fun x hx => ?_, detLogOn_snoc c₀ ch s₀ L m hd hc.2⟩
   rcases List.mem_append.1 hx with h | h
   · exact hp x h
-  · simp only [List.mem_singleton] at h; subst h; exact hc.1
+  · simp only [List.mem_singleton] at h; subst h; exact plainEntryOn_of_false hc.1
+
+section cmpSnoc
+variable [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+
+/-- **The compactions' claims, one committed entry on** (N3 m3b): an entry meeting the committer's
+obligation compacts nothing, so it claims nothing. -/
+theorem cmpLogOn_snoc (γk : KVNames) {cmp : Bool} (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain)
+    (s₀ : OnState) (L : List EntryModel) (m : EntryModel) (h : cmpLogOk γk cmp L)
+    (hc : commitOkOn lm c₀ ch s₀ L m) : cmpLogOk γk cmp (L ++ [m]) :=
+  cmpLogOk_snoc γk cmp L m h (fun ht hd rq hrq hk => absurd hk (plainEntryOn_false_nonCmp hc.1 ht hd rq hrq))
+
+end cmpSnoc
 
 /-- The auth layer does not change an entry's write (`chainLog`): the start's chain with auth on
 writes as the one with auth off. -/
@@ -511,12 +525,12 @@ theorem kv_applied_step_on (E : apply.AEnv GF) (γr : ReadNames)
     (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m).2.1.length < 2 ^ 63) :
     ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
-      ⌜plainEntryOn γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = γr.kv.ch0 ∧
+      ⌜plainEntryOn false γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = γr.kv.ch0 ∧
         x.chain = apply.alarmChain true false false⌝ ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m) := by
   iintro #Hinvs Ha #Hlb
   iunfold srvKVInvsOn at Hinvs
-  icases Hinvs with ⟨#HkI, #HcI, #HrI, -, -, -⟩
+  icases Hinvs with ⟨#HkI, #HcI, #HrI, -, -, -, -, %Hcm, -⟩
   iunfold kvAppliedOn at Ha
   icases Ha with ⟨Ha, %Hch⟩
   imod kv_log_plain_on γr.raft γr.kv (A ++ [m]) $$ HkI HrI Hlb with %Hpc
@@ -535,7 +549,9 @@ theorem kv_applied_step_on (E : apply.AEnv GF) (γr : ReadNames)
   imodintro
   iframe Ha
   ipureintro
-  exact ⟨Hpl m (by simp), hd, Hch, Hch.trans Hch0⟩
+  have Hpm := Hpl m (by simp)
+  rw [Hcm.1] at Hpm
+  exact ⟨Hpm, hd, Hch, Hch.trans Hch0⟩
 
 /-- **The apply thread's outcome is the model's** (`kv_applied_step_on` with the auth applier's
 outcome, E2s): any outcome `o` the apply thread reaches on `m` (`outcomeOn`) is the next state of
@@ -548,7 +564,7 @@ theorem kv_applied_out_on (E : apply.AEnv GF) (γr : ReadNames)
       outcomeOn γr.kv.c0 x.chain (st, x.log, lt) m o) :
     ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
-      ⌜plainEntryOn γr.kv.lm m ∧ x.chain = apply.alarmChain true false false⌝ ∗
+      ⌜plainEntryOn false γr.kv.lm m ∧ x.chain = apply.alarmChain true false false⌝ ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) o := by
   iintro #Hinvs Ha #Hlb
   imod kv_applied_step_on E γr A m x st lt hlen $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩

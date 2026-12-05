@@ -44,7 +44,7 @@ open Iris.ProofMode
 /-- The delivered events of a watched log's events, their key-values fixed, are the events. -/
 theorem eventsIs_of_fixed (evs : List mvcc.EvM) (kvs : List Loc) (hkl : kvs.length = evs.length) :
     □ (∀ (k : Nat) (ev : mvcc.EvM) (kv : Loc), ⌜evs[k]? = some ev⌝ → ⌜kvs[k]? = some kv⌝ →
-        mvcc.kvPtrFixed (GF := GF) kv ev.kv) ⊢
+        v3rpc.watchKvRd (GF := GF) kv ev.kv) ⊢
       eventsIs (List.zipWith client.evModelOf evs kvs) evs := by
   iintro #Hkv
   unfold eventsIs
@@ -57,7 +57,7 @@ theorem eventsIs_of_fixed (evs : List mvcc.EvM) (kvs : List Loc) (hkl : kvs.leng
     simp [List.getElem?_zipWith, hev, hk] at he
     subst he
     ihave #Hf := Hkv $$ %i %ev %kv %hev %hk
-    ihave ⟨#Hv, -⟩ := client.kvPtrFixed_facts kv ev.kv $$ Hf
+    ihave ⟨#Hv, -⟩ := client.watchKvRd_facts kv ev.kv $$ Hf
     unfold eventIs client.evModelOf
     iframe Hv
     ipureintro
@@ -68,7 +68,7 @@ theorem eventsIs_of_erase (es : List EvModel) (evs : List mvcc.EvM) (kvs : List 
     (hkl : kvs.length = evs.length)
     (he : es.map EvModel.erasePk = List.zipWith client.evModelOf evs kvs) :
     □ (∀ (k : Nat) (ev : mvcc.EvM) (kv : Loc), ⌜evs[k]? = some ev⌝ → ⌜kvs[k]? = some kv⌝ →
-        mvcc.kvPtrFixed (GF := GF) kv ev.kv) ⊢ eventsIs es evs := by
+        v3rpc.watchKvRd (GF := GF) kv ev.kv) ⊢ eventsIs es evs := by
   iintro #Hkv
   ihave #H := eventsIs_of_fixed evs kvs hkl $$ Hkv
   unfold eventsIs
@@ -104,7 +104,7 @@ theorem prevKvLogOk_state (o : OpFull) (L C : mvcc.Log) {lt : LeaseTable} (hLC :
     have hk := findKey_key hf
     iright
     iexists KVRec.ofKv kv
-    ihave ⟨#Hv, -⟩ := client.kvPtrFixed_facts pk kv $$ Hkv
+    ihave ⟨#Hv, -⟩ := client.watchKvRd_facts pk kv $$ Hkv
     isplitr
     · ipureintro
       refine ⟨hnc, ?_⟩

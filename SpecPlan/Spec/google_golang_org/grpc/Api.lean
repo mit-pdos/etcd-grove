@@ -13,11 +13,12 @@ got wrong, and this one avoids (`specs-ref/notes/grpc-msg-models.md`, `per-type-
   handler's reply's (verify-round, A6 F2: a non-`nil` empty `bytes` field arrives `nil`), and every
   decoded message is canonical (`⌜norm c = c⌝`, in place of the old `Proto.decodedAt`). What
   a content means is the message type's owner's law, which nobody can choose per call.
-* **Handler runs borrow their caller's thread tokens** (round 1, as 2f's net/http: the
-  repository's handler-pool decision): `start` takes a pool of `n` of the caller's thread tokens
+* **Handler runs borrow their caller's thread tokens** (round 1, as 2f's net/http had until
+  #85 S1: the repository's handler-pool decision): `start` takes a pool of `n` of the caller's thread tokens
   (2f's `Http.handlerPool`); each run draws one for its life and returns it. The physical premise:
   grpc runs at most `n` handlers of one server at once, a bound the adequacy theorem fixes. On the
-  TLS path the runs are net/http's (`ServeHTTP`), with net/http's pool. No statement here hands out
+  TLS path the runs are net/http's (`ServeHTTP`), each lent its own goroutine's token (2f's
+  `Http.Serve`, #85 S1). No statement here hands out
   a token it did not take.
 * **One address, one protocol** (round 1; per generation since the second crash pass): an address
   is bound through 2f's `Http.protoAt` to the protocol `grpcOver C P` (`addrAt`) in the current

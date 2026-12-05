@@ -39,6 +39,11 @@ theorem fkKey_iff (n k : GoString) :
 theorem fkWInit_of_wf {P : BParams} {D : Data} (h : fkWfD P D) : fkWInit P D = true := by
   unfold fkWInit; simpa using h
 
+/-- Over bbolt's data whose hook values are well formed, the constructor's hook bit is `true`
+(2026-12-05). -/
+theorem hvWInit_of_wf {P : BParams} {D : Data} (h : hvWfD P D) : hvWInit P D = true := by
+  unfold hvWInit; simpa using h
+
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -59,7 +64,16 @@ theorem fkCl_parts (γ : BNames) (P : BParams) (D : Data) :
   · isplitl [Hd]
     · iexists _; iexact Hd
     · iexists _; iexact Hx
-  iexists fkInit D, fkVals D
+  iexists hvWInit P D, fkInit D, fkVals D
+  iexact Hv
+
+/-- **What the hook values' bit is at the constructor** (the backend-model predicate stage,
+2026-12-05): `hvWInit P D`. -/
+theorem fkCl_hvV (γ : BNames) (P : BParams) (D : Data) :
+    fkCl (GF := GF) γ P D ⊢ hvV γ (hvWInit P D) := by
+  unfold fkCl hvV fkVR
+  iintro ⟨-, -, -, #Hv⟩
+  iexists fkWInit P D, fkInit D, fkVals D
   iexact Hv
 
 /-- **What the constructor gives of the compaction keys, exactly** (M3, the exact open, 2026-11-06):
@@ -68,7 +82,7 @@ the deleted entries at none, and the ghost value of the open. -/
 theorem fkCl_exact (γ : BNames) (P : BParams) (D : Data) :
     fkCl (GF := GF) γ P D ⊣⊢ monoNatAuthOwn γ.fk (1 : Qp).half (fkInit D) ∗ fkdOwn γ (fkVals D) ∗
       dlsOwn γ (∅ : GMap (GoString × GoString) GoString) ∗
-      fkVR γ (fkWInit P D, fkInit D, fkVals D) := by
+      fkVR γ ((fkWInit P D, hvWInit P D), fkInit D, fkVals D) := by
   unfold fkCl; exact .rfl
 
 /-- **What the constructor gives of the compaction keys, with the open** (the M2 storage plan's
@@ -87,20 +101,22 @@ theorem fkCl_open (γ : BNames) (P : BParams) (D : Data) :
     · iexists _; iexact Hd
     · iexists _; iexact Hx
   isplitr
-  · iexists fkInit D, fkVals D
+  · iexists hvWInit P D, fkInit D, fkVals D
     iexact Hv
-  · iexists fkWInit P D
+  · iexists (fkWInit P D, hvWInit P D)
     iexact Hv
 
 /-- The bit of an open record, at `true` (the merged ghost: `fkV` and `fkOpen` are one ghost). -/
 theorem fkOpen_fkV (γ : BNames) (n : Nat) (v : FkVals) :
-    fkOpen (GF := GF) γ n v ∗ fkV γ true ⊢ fkVR γ (true, n, v) := by
+    fkOpen (GF := GF) γ n v ∗ fkV γ true ⊢ ∃ h : Bool, fkVR γ ((true, h), n, v) := by
   unfold fkOpen fkV fkVR
-  iintro ⟨⟨%w, #H1⟩, %n', %v', #H2⟩
-  ihave %Hag := dghostVar_agree γ.fkv ((w, n, v) : FkG) DFrac.discard ((true, n', v') : FkG)
+  iintro ⟨⟨%w, #H1⟩, %h', %n', %v', #H2⟩
+  ihave %Hag := dghostVar_agree γ.fkv ((w, n, v) : FkG) DFrac.discard (((true, h'), n', v') : FkG)
     DFrac.discard $$ H1 H2
-  have hw : w = true := congrArg Prod.fst Hag
-  subst hw
+  have hw : w.1 = true := congrArg (fun g : FkG => g.1.1) Hag
+  iexists w.2
+  have hw' : w = (true, w.2) := by rw [← hw]
+  rw [← hw']
   iexact H1
 
 /-- A put of a compaction key needs the client's half of the flag (`fkPut`), at some value. -/

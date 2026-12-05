@@ -1,0 +1,14 @@
+=== RUN   TestRoundTripEdges
+    irr_test.go:71: round trip of 130 bytes: every modelled field kept
+--- PASS: TestRoundTripEdges (0.00s)
+=== RUN   TestUnknownKnownField
+    irr_test.go:99: struct: Put.Key="a" Range=<nil>; decoded: Put.Key="b" Range!=nil=true
+--- PASS: TestUnknownKnownField (0.00s)
+=== RUN   TestUnknownGarbage
+    irr_test.go:116: Marshal ok (0807ff); Unmarshal: proto: cannot parse invalid wire-format data
+--- PASS: TestUnknownGarbage (0.00s)
+=== RUN   TestUnmarshalHeapShape
+    irr_test.go:184: Range.RangeEnd==nil true; Compare.RangeEnd==nil true; Compare_Value.Value==nil false; IRR unknown 200512027a7a; Range unknown 980601
+--- PASS: TestUnmarshalHeapShape (0.00s)
+PASS
+ok  	irr2areview	0.013s

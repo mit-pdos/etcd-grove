@@ -81,66 +81,9 @@ theorem sprintf_colon_d [go.IntoValInj w64] (n : w64) (out : GoString)
 
 end sprintf
 
-/-- Splitting at the last colon. -/
-theorem split_last {c : w8} : ∀ {a a' b b' : GoString}, c ∉ b → c ∉ b' →
-    a ++ c :: b = a' ++ c :: b' → a = a' ∧ b = b'
-  | [], [], _, _, _, _, h => by simp at h; exact ⟨rfl, h⟩
-  | [], x :: a', b, b', hb, _, h => by
-      simp only [List.nil_append, List.cons_append, List.cons.injEq] at h
-      obtain ⟨rfl, h⟩ := h
-      exact absurd (h ▸ List.mem_append_right _ (List.mem_cons_self ..)) hb
-  | x :: a, [], b, b', _, hb', h => by
-      simp only [List.nil_append, List.cons_append, List.cons.injEq] at h
-      obtain ⟨rfl, h⟩ := h
-      exact absurd (h ▸ List.mem_append_right _ (List.mem_cons_self ..)) hb'
-  | x :: a, y :: a', b, b', hb, hb', h => by
-      simp only [List.cons_append, List.cons.injEq] at h
-      obtain ⟨rfl, h⟩ := h
-      obtain ⟨h1, h2⟩ := split_last hb hb' h
-      exact ⟨by rw [h1], h2⟩
-
 theorem digit_toNat {ch : Char} (hd : ch.isDigit) : 48 ≤ ch.toNat ∧ ch.toNat ≤ 57 := by
   have := Char.isDigit_iff_toNat.mp hd
   simpa using this
-
-theorem colon_not_mem_digits (n : Nat) : W8 58 ∉ (Nat.toDigits 10 n).map digitW8 := by
-  intro h
-  obtain ⟨ch, hch, he⟩ := List.mem_map.mp h
-  have hd := digit_toNat (Nat.isDigit_of_mem_toDigits (by decide) (by decide) hch)
-  unfold digitW8 at he
-  have := congrArg BitVec.toNat he
-  rw [w8_toNat_of_lt _ (by omega)] at this
-  have h58 : (W8 58).toNat = 58 := rfl
-  omega
-
-theorem digitW8_inj_digits {l l' : List Char} (hl : ∀ c ∈ l, c.toNat < 256)
-    (hl' : ∀ c ∈ l', c.toNat < 256) (h : l.map digitW8 = l'.map digitW8) : l = l' := by
-  induction l generalizing l' with
-  | nil => cases l' <;> simp_all
-  | cons c l ih =>
-    cases l' with
-    | nil => simp at h
-    | cons c' l' =>
-      simp only [List.map_cons, List.cons.injEq] at h
-      obtain ⟨h1, h2⟩ := h
-      have hc := hl c (List.mem_cons_self ..)
-      have hc' := hl' c' (List.mem_cons_self ..)
-      have e : c.toNat = c'.toNat := by
-        have := congrArg BitVec.toNat h1
-        unfold digitW8 at this
-        rwa [w8_toNat_of_lt _ hc, w8_toNat_of_lt _ hc'] at this
-      rw [Char.toNat_inj.mp e, ih (fun x hx => hl x (List.mem_cons_of_mem _ hx))
-        (fun x hx => hl' x (List.mem_cons_of_mem _ hx)) h2]
-
-theorem digits_lt256 (n : Nat) : ∀ c ∈ Nat.toDigits 10 n, c.toNat < 256 := by
-  intro c hc
-  have hd := digit_toNat (Nat.isDigit_of_mem_toDigits (by decide) (by decide) hc)
-  omega
-
-theorem toDigits_inj {n n' : Nat}
-    (h : (Nat.toDigits 10 n).map digitW8 = (Nat.toDigits 10 n').map digitW8) : n = n' := by
-  have := digitW8_inj_digits (digits_lt256 n) (digits_lt256 n') h
-  rw [← Nat.ofDigitChars_ten_toDigits (n := n), ← Nat.ofDigitChars_ten_toDigits (n := n'), this]
 
 /-- `sp.addrPort ip p` is `ip`, `:`, `p` in decimal. -/
 theorem addrPort_eq (ip : GoString) (p : w64) :

@@ -150,7 +150,7 @@ theorem apply.applierV3backend.Txn.wp_proof
   iunfold apply.applyTok
   iframe Hmr
   icases Hout with (⟨%Herr, #He, HPre, ⟨%Hσ, Hw⟩, Hu, -⟩ |
-    ⟨%Hok, ⟨%te', Htrc⟩, -, #Hresp, Hhdr, #Hknown', Hu, HPP⟩)
+    ⟨%Hok, ⟨%te', Htrc⟩, -, #Hresp, Hhdr, #Hrrt, #Hknown', Hu, HPP⟩)
   · -- checkTxn's error
     isplitl
     rotate_left
@@ -200,7 +200,7 @@ theorem apply.applierV3backend.Txn.wp_proof
           simp only [txn.srvRunTxn]
           iexact Hresp
         ipureintro; exact Hok.1
-      iframe Hhdr
+      iframe Hhdr Hrrt
       ipureintro; exact ⟨h2, hlen⟩
     cases hro : txn.txnReadonly t
     · simp only [Bool.false_eq_true, ↓reduceIte]

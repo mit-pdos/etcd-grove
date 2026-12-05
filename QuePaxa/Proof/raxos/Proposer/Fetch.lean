@@ -185,7 +185,7 @@ theorem wp_handleFetchRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (ms
   ihave HI : (∃ (f : Bool) (c : GoSlice) (cps : List Loc) (cbs : List Batch),
       "found" ∷ found_ptr ↦ f ∗ "cltBatches" ∷ cltBatches_ptr ↦ c ∗ "#Hc" ∷ c ↦*□ cps ∗
       "Hcc" ∷ ownSliceCap Loc c (DFrac.own 1) ∗
-      "#Hcr" ∷ repList repDRBatch cps .discard cbs ∗
+      "#Hcr" ∷ repList repDRBatchF cps .discard cbs ∗
       "#Hcreg" ∷ ([∗list] b ∈ cbs, batchReg γ b.id b) ∗
       "%Hcfit" ∷ ⌜∀ b ∈ cbs, batchFit b⌝ : IProp GF) $$ [found cltBatches Hc0c]
   · iexists false, c0, [], []
@@ -211,19 +211,13 @@ theorem wp_handleFetchRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (ms
     ihave #Hcok := EtcdGrove.ctxOk_of_isContext ctx _ $$ [$Hctx $Hoc]
     rw [Hprc]
     wp_auto
-    imod ptDReq_share ⊤ _ _ ?st $$ «$a1» with #«$a1»
-    case st => exact stateOk_zero _
+    ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src $$ []
+    · iPkgInit
+    imod pbDecideRequestT_send_intro _ _ ids ?lit $$ [$Hpkg $«$a1» $Hids] with #Hsend
+    case lit => exact ⟨rfl, rfl⟩
     have Hr : 1 ≤ jr + 1 ∧ jr + 1 ≤ nS := by omega
     wp_apply wp_FetchBatches γ (jr + 1) l cc ctx _ _ ids $$ [] as %out %err Hres
     · iframe #
-      isplitr
-      · unfold dReqSend
-        isplitr
-        · iPkgInit
-        unfold repDReq
-        iexists _
-        iframe #
-        ipureintro; rfl
       isplitr
       · ipureintro; simpa [EtcdGrove.grpcMsgMax] using encDReq_len ids Hidl
       isplitr
@@ -233,7 +227,7 @@ theorem wp_handleFetchRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (ms
     iapply wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ (f : Bool) (c : GoSlice)
         (cps : List Loc) (cbs : List Batch),
         found_ptr ↦ f ∗ cltBatches_ptr ↦ c ∗ c ↦*□ cps ∗ ownSliceCap Loc c (DFrac.own 1) ∗
-        repList repDRBatch cps .discard cbs ∗ ([∗list] b ∈ cbs, batchReg γ b.id b) ∗
+        repList repDRBatchF cps .discard cbs ∗ ([∗list] b ∈ cbs, batchReg γ b.id b) ∗
         ⌜∀ b ∈ cbs, batchFit b⌝ ∗ numBtches_ptr ↦ msg.ids'.len)) $$ [found cltBatches Hcc resp numBtches Hres]
     · icases Hres with (⟨%Herr, %bs, #Hrr, %Hbfit, #Hbreg⟩ | %Herr)
       · subst Herr
@@ -248,7 +242,7 @@ theorem wp_handleFetchRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (ms
           iframe #
           ipureintro; exact Hcfit
         · rw [_root_.decide_eq_false hnull]
-          iunfold repDResp at Hrr
+          iunfold repDRespF at Hrr
           icases Hrr with ⟨%xr, %rps, #Hxr, %Hxu, #Hrps, #Hrpr⟩
           ihave %Hrpsl := ownSlice_len _ _ _ $$ Hrps
           ihave %Hrpl := repList_length _ _ _ _ $$ Hrpr
@@ -256,7 +250,7 @@ theorem wp_handleFetchRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (ms
           ihave HI2 : (∃ (i : w64) (c : GoSlice) (cps : List Loc) (cbs : List Batch),
               "i" ∷ i_ptr ↦ i ∗ "cltBatches" ∷ cltBatches_ptr ↦ c ∗ "#Hc" ∷ c ↦*□ cps ∗
               "Hcc" ∷ ownSliceCap Loc c (DFrac.own 1) ∗
-              "#Hcr" ∷ repList repDRBatch cps .discard cbs ∗
+              "#Hcr" ∷ repList repDRBatchF cps .discard cbs ∗
               "#Hcreg" ∷ ([∗list] b ∈ cbs, batchReg γ b.id b) ∗
               "%Hcfit" ∷ ⌜(∀ b ∈ cbs, batchFit b) ∧ 0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z xr.ClientBatches'.len⌝
               : IProp GF) $$ [i cltBatches Hcc]
@@ -283,7 +277,7 @@ theorem wp_handleFetchRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (ms
               · iexists W64 0, false
                 iframe
                 ipureintro; constructor <;> word
-              unfold repDRBatch
+              unfold repDRBatchF
               icases Hqb with ⟨%qx, %qms, #Hqx, %Hqxf, -⟩
               wp_for HI3
               by_cases hj : sint.Z j < sint.Z c.len
@@ -482,23 +476,15 @@ theorem wp_handleDecisionRequest (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) 
     wp_apply wp_fork $$ [Hdone]
     · wp_pures
       wp_apply wp_with_defer as %defer Hdefer
-      imod ptDecs_share ⊤ _ _ ?st $$ «$a1» with #«$a1»
-      case st => exact stateOk_zero _
+      ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src $$ []
+      · iPkgInit
+      imod pbDecisionsT_send_intro _ _ sps ds ?lit $$ [$Hpkg $«$a1» $Hsps $Hspsr] with #Hsend
+      case lit => exact ⟨rfl, rfl⟩
       rw [Hprc]
       wp_auto
       have Hr : 1 ≤ sint.nat n + 1 ∧ sint.nat n + 1 ≤ nS := by word
       wp_apply wp_InformDecision γ (sint.nat n + 1) lc cc ctx _ _ ds $$ [] as %o %e -
       · iframe #
-        isplitr
-        · unfold decsSend
-          isplitr
-          · ipureintro; intro d hd; exact ⟨(Hdsok d hd).1, (Hdsok d hd).2.1⟩
-          isplitr
-          · iPkgInit
-          unfold repDecs
-          iexists _, sps
-          iframe #
-          ipureintro; rfl
         isplitr
         · ipureintro
           simpa [EtcdGrove.grpcMsgMax] using

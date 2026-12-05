@@ -94,6 +94,9 @@ theorem downgradeEnabledHandler.ServeHTTP.wp_proof
   ihave #Perr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
   · iPkgInit
   rw [method_unfold (t := go.GoType.PointerType downgradeEnabledHandler.ty) (m := go!"ServeHTTP")]
+  -- the reader slot comes under a later (what the peer mux can lend): the call's first step strips it
+  wp_pure_lc Hlc
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc Hrrd with Hrrd
   wp_pures
   iunfold http.reqAt at HR
   icases HR with ⟨#HMeth, ⟨%u, #HU, #HUP⟩, -, -, -, -⟩

@@ -45,7 +45,7 @@ def mvcc.storeSessT (b : GoInterface) (s : Loc) (γ : mvcc.StoreNames) (P : IPro
       (mvcc.kbNoCmpF γ.kb γ.bucket) (mvcc.storePutOk γ) Del (mvcc.storeW s γ) (mvcc.kbWi γ.kb)
       iprop(True) (mvcc.storeCmp γ) P (mvcc.hookFn γ) (mvcc.storeReq γ) (mvcc.storeRb γ)
       (mvcc.storeBt γ) (mvcc.kbSR γ.kb) (mvcc.kbSRh γ.kb) (mvcc.kbMWv γ.kb γ.bucket)
-      (mvcc.kbHookNilAt γ.kb))
+      (mvcc.kbHookNilAt γ.kb) (mvcc.storeOpen γ))
 
 instance mvcc.storeSessT_persistent (b : GoInterface) (s : Loc) (γ : mvcc.StoreNames) (P : IProp GF) :
     Persistent (mvcc.storeSessT (GF := GF) b s γ P) := by

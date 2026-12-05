@@ -187,9 +187,9 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
   -- (route B) the entries within the boot log's length the boot policy's
   ihave %hbcc' := srv_bootPrefix_ccBoot γr.raft (γr.raft.pre ++ A') $$ [HrI HA'']
   · iframe HrI HA''
-  ihave Hax := membership.clusterImageOk_restModel.wp_proof cl γr.raft γr.kv.c0
+  ihave Hax := membership.clusterImageOk_restModel_holds cl γr.raft γr.kv.c0
     (γr.raft.pre ++ A) (γr.raft.pre ++ A') hpre0 hc0 hLL hbl hcc' hbcc'
-    (by rw [hpre0, List.nil_append]; exact Hver) _ hids $$ Hrc HA'' Hmem
+    (by rw [hpre0, List.nil_append]; exact Hver) _ hids $$ Hrc HrI HA'' Hmem
   icases Hax with ⟨Hmem, %Himg⟩
   -- (B6′) the members' peer URLs at `A'` are those at `A` (`committed_peerURLs_eq`), so `r0`'s
   imod committed_peerURLs_eq γr.raft _ _ hpre0 $$ HrI HA HA' with %Hpe
@@ -335,10 +335,10 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   -- (route B) the entries within the boot log's length the boot policy's
   ihave %hbcc' := srv_bootPrefix_ccBoot γr.raft (γr.raft.pre ++ A') $$ [HrI HA'']
   · iframe HrI HA''
-  ihave Hax := membership.clusterImageOk_restModel.wp_proof cl γr.raft γr.kv.c0
+  ihave Hax := membership.clusterImageOk_restModel_holds cl γr.raft γr.kv.c0
     (γr.raft.pre ++ A) (γr.raft.pre ++ A') hpre0 hc0 hLL hbl hcc' hbcc'
     (by rw [hpre0, List.nil_append]; exact Hver) _ (fun k => by rw [apply.restLeasesWith_mem]; exact hids k)
-    $$ Hrc HA'' Hmem
+    $$ Hrc HrI HA'' Hmem
   icases Hax with ⟨Hmem, %Himg⟩
   -- (B6′) the members' peer URLs at `A'` are those at `A` (`committed_peerURLs_eq`), so `r0`'s
   imod committed_peerURLs_eq γr.raft _ _ hpre0 $$ HrI HA HA' with %Hpe
@@ -360,7 +360,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     rw [hT] at hf hb
     refine ⟨f, hf, fun n hn hna => ?_⟩
     rw [hb n hn hna, hpre0, hrr, hc0, h0', List.nil_append]
-  have hcrev : crevOf γr.kv A' = -1 := crevOf_plainOn γr.kv A' Hpl
+  have hcrev : crevOf γr.kv A' = -1 := crevOf_plainOn γr.kv A' (Hrows1.1 ▸ Hpl)
   -- (auth-lease S3a, Draft rev 5 §5) the image's leased keys' leases are live in the mode's table
   have hl0 : mvcc.LogNoLease ([[], []] : mvcc.Log) := by
     intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs

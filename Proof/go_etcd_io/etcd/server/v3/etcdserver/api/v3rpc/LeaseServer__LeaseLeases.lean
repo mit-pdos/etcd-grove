@@ -71,13 +71,19 @@ theorem v3rpc.LeaseServer.LeaseLeases.wp_proof
     have hb : b = false := by simpa using Hb1 (Or.inl rfl)
     subst hb
     iunfold leasesRespIs at Hresp
-    icases Hresp with ⟨%w, Hw, Hh, Hlist⟩
+    icases Hresp with ⟨%w, Hw, Hh, Hlist, %Hwu⟩
     iunfold srvHeaderAt at Hh
     icases Hh with ⟨%hv, %log, Hhv, #Hcert, -, -, %Hlog⟩
     ihave %Hh := typedPointsto_not_null _ _ _ $$ Hhv
     wp_auto
     -- `ls.hdr.fill(resp.Header)`
     iStructNamed Hhv
+    -- the header's runtime cells into protobuf's invariant, its unknown fields `nil` (R-W D11)
+    ihave Hu0 : (hv.unknownFields' ↦* ([] : List w8)) $$ []
+    · rw [Hlog.2.2.2.2.2]; iapply ownSlice_nil
+    imod pbMsg_alloc etcdserverpb.ResponseHeader w.Header' _ _ _ [] ⊤ (ufWire_nil _)
+      $$ [state sizeCache unknownFields Hu0] with #Hpbm
+    · iframe
     ihave Hwh : v3rpc.hdrW w.Header' $$ [ClusterId MemberId RaftTerm LeaderId]
     · iunfold v3rpc.hdrW
       isplitr
@@ -106,14 +112,16 @@ theorem v3rpc.LeaseServer.LeaseLeases.wp_proof
     iframe #
     isplitr
     · ipureintro; exact Hmi
-    iunfold v3rpc.leasesHdrDone
-    iframe Hfd
-    iexists dq', r', log
-    iframe Hrev
-    iframe #
-    ipureintro
-    refine ⟨Hlog.2.1, fun h0 => ?_⟩
-    rw [← Hlog.2.2.2.2]; exact Hrr (by rw [Hlog.2.2.2.2]; exact h0)
+    isplitl [Hfd Hrev]
+    · iunfold v3rpc.leasesHdrDone
+      iframe Hfd
+      iexists dq', r', log
+      iframe Hrev
+      iframe #
+      ipureintro
+      refine ⟨Hlog.2.1, fun h0 => ?_⟩
+      rw [← Hlog.2.2.2.2.1]; exact Hrr (by rw [Hlog.2.2.2.2.1]; exact h0)
+    ipureintro; exact Hwu
   · obtain ⟨rfl, Hen, HaOn⟩ := Hn
     cases err with
     | nil => exact absurd rfl Hen

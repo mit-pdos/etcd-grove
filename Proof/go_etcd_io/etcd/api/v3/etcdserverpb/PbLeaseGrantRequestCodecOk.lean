@@ -195,8 +195,8 @@ theorem pbLeaseGrantReqC_ownedOk
     pbLeaseGrantReqO_ownCFresh, pbLeaseGrantReqO_anyC, pbEncC_pbLeaseGrantReqC]
   dsimp only [pbLeaseGrantReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : LeaseGrantReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : LeaseGrantReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.LeaseGrantRequest) : IProp GF) ⊢ leaseGrantReqAny l

@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseCheckpoint__PbModel
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseCheckpoint__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseCheckpoint__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseCheckpoint__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -77,11 +78,20 @@ theorem pbLeaseCheckpointC_ownedOk_linked : PbOwnedOk (pbLeaseCheckpointC (GF :=
     LeaseCheckpoint.PbModelIsInit.wp_proof LeaseCheckpoint.PbModelIsNil.wp_proof LeaseCheckpoint.wp_PbModelUnmarshal
     LeaseCheckpoint.PbModelReset.wp_proof
 
+/-- **`pbLeaseCheckpointC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbLeaseCheckpointC_marshalFailOk_linked :
+    PbMarshalFailOk (pbLeaseCheckpointC (GF := GF)) pbLeaseCheckpointO :=
+  pbMarshalFailOk_of_total _ _ pbLeaseCheckpointC_codecOk_linked
+    pbLeaseCheckpointC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbLeaseCheckpointC_codecOk_linked
 #print axioms pbLeaseCheckpointC_ownedOk_linked
+#print axioms pbLeaseCheckpointC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

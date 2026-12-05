@@ -588,7 +588,8 @@ theorem membership.ccFold_append (a b : List (List w8 × membership.JVal)) (r : 
     | none => rfl
     | some r1 => simp only [Option.bind_some]; exact ih r1
 
-theorem membership.ccFold_memberMs (m : apply.MemberM) (h : membership.memberPlain m) :
+theorem membership.ccFold_memberMs (m : apply.MemberM) (h : membership.memberPlain m)
+    (hpn : m.peerNil = false) :
     membership.ccFold (membership.memberMs m) membership.ccZero = some ⟨m, false⟩ := by
   obtain ⟨hn, hp, hc⟩ := h
   have pn : membership.plainStr m.name := fun c hc' => membership.plainEnc_okB (hn c hc')
@@ -598,8 +599,9 @@ theorem membership.ccFold_memberMs (m : apply.MemberM) (h : membership.memberPla
     fun x hx c hc' => membership.plainEnc_okB (hc x hx c hc')
   have hid : uint.nat m.id < 2 ^ 64 := by word
   have hid2 : W64 ((uint.nat m.id : Nat) : Int) = m.id := by word
-  obtain ⟨id, ps, il, nm, cs⟩ := m
-  simp only at pn pp pc hid hid2
+  obtain ⟨id, ps, il, nm, cs, pnl⟩ := m
+  simp only at pn pp pc hid hid2 hpn
+  subst hpn
   unfold membership.memberMs
   simp only [membership.ccFold_append]
   simp only [membership.ccFold, membership.ccSet, ite_true, hid, hid2, membership.strsOf,
@@ -608,11 +610,15 @@ theorem membership.ccFold_memberMs (m : apply.MemberM) (h : membership.memberPla
   simp only [Option.map_some, Option.bind_some]
   cases il <;> by_cases hnm : nm = [] <;> by_cases hcs : cs = [] <;>
     simp [hnm, hcs, membership.ccFold, membership.ccSet, membership.strsOf, membership.ccZero,
-      if_pos pn, if_pos pc]
+      if_pos pn, if_pos pc, membership.JVal.isNull]
 
 theorem membership.memberMs_ccObjOk (m : apply.MemberM) (h : membership.memberPlain m) :
     membership.ccObjOk (membership.memberMs m) := by
-  refine ⟨?_, by rw [membership.ccFold_memberMs m h]; rfl⟩
+  refine ⟨?_, by
+    have e := membership.ccFold_memberMs { m with peerNil := false } h rfl
+    show (membership.ccFold (membership.memberMs { m with peerNil := false })
+      membership.ccZero).isSome = true
+    rw [e]; rfl⟩
   unfold membership.memberMs
   cases m.isLearner <;> by_cases hnm : m.name = [] <;> by_cases hcs : m.clientURLs = [] <;>
     simp only [hnm, hcs, ite_true, ite_false, Bool.false_eq_true, List.nil_append, List.append_nil,
@@ -620,18 +626,22 @@ theorem membership.memberMs_ccObjOk (m : apply.MemberM) (h : membership.memberPl
 
 /-- **The round trip**: `json.Unmarshal` of `json.Marshal(*Member)` into a zero
 `ConfigChangeContext` gives back the member, `IsPromote` false, when its strings are plain. -/
-theorem membership.ccDecode_memberJsonM (m : apply.MemberM) (h : membership.memberPlain m) :
+theorem membership.ccDecode_memberJsonM (m : apply.MemberM) (h : membership.memberPlain m)
+    (hpn : m.peerNil = false) :
     membership.ccDecode (membership.memberJsonM m) = some ⟨m, false⟩ := by
   unfold membership.memberJsonM
-  rw [membership.ccDecode_jobj _ (membership.memberMs_ccObjOk m h), membership.ccFold_memberMs m h]
+  rw [membership.ccDecode_jobj _ (membership.memberMs_ccObjOk m h), membership.ccFold_memberMs m h hpn]
 
 theorem membership.ccContextOf_memberJsonM (m : apply.MemberM) (h : membership.memberPlain m) :
     membership.ccContextOf (membership.memberJsonM m) = some (m.id, false) := by
-  unfold membership.ccContextOf; rw [membership.ccDecode_memberJsonM m h]; rfl
+  have e : membership.memberJsonM m = membership.memberJsonM { m with peerNil := false } := rfl
+  have e2 := membership.ccDecode_memberJsonM { m with peerNil := false } h rfl
+  unfold membership.ccContextOf; rw [e, e2]; rfl
 
-theorem membership.ccMemberOf_memberJsonM (m : apply.MemberM) (h : membership.memberPlain m) :
+theorem membership.ccMemberOf_memberJsonM (m : apply.MemberM) (h : membership.memberPlain m)
+    (hpn : m.peerNil = false) :
     membership.ccMemberOf (membership.memberJsonM m) = m := by
-  unfold membership.ccMemberOf; rw [membership.ccDecode_memberJsonM m h]; rfl
+  unfold membership.ccMemberOf; rw [membership.ccDecode_memberJsonM m h hpn]; rfl
 
 /-! ## The encoder's bytes -/
 
@@ -654,9 +664,9 @@ holds some). -/
 theorem membership.memberJson_eq_M [GooseExts]
     (v : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member) (ps cs : List GoString)
     (hp : v.RaftAttributes'.PeerURLs' ≠ slice.nil) (hc : cs ≠ [] → v.Attributes'.ClientURLs' ≠ slice.nil)
-    (h : membership.memberPlain ⟨v.ID', ps, v.RaftAttributes'.IsLearner', v.Attributes'.Name', cs⟩) :
+    (h : membership.memberPlain ⟨v.ID', ps, v.RaftAttributes'.IsLearner', v.Attributes'.Name', cs, false⟩) :
     membership.memberJson v ps cs =
-      membership.memberJsonM ⟨v.ID', ps, v.RaftAttributes'.IsLearner', v.Attributes'.Name', cs⟩ := by
+      membership.memberJsonM ⟨v.ID', ps, v.RaftAttributes'.IsLearner', v.Attributes'.Name', cs, false⟩ := by
   obtain ⟨hn, hps, hcs⟩ := h
   simp only at hn hps hcs
   have hq := models_lab.jsoncodec.jsonQuote_plain _ hn

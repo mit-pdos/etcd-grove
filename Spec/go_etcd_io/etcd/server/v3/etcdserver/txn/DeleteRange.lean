@@ -4,6 +4,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ReplyRt
 
 @[expose] public section
 
@@ -62,6 +63,7 @@ abbrev txn.DeleteRange.spec : Prop :=
               (rangeIn (mvcc.stateAfter σ₀.log) o).length
               (if o.base.prevKV then rangeIn (mvcc.stateAfter σ₀.log) o else []) ∗
             txn.respHdrOwn (structFieldRef go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse go!"Header" resp) ∗
+            txn.delRangeRespRt resp (if o.base.prevKV then rangeIn (mvcc.stateAfter σ₀.log) o else []) ∗
             lease.leaseOwnW (mvccLeases γ) L
               (mvcc.pendItems σ₀.log (txn.delChanges (mvcc.stateAfter σ₀.log) o)) w) ∨
          (⌜err ≠ GoInterface.nil ∧ o.base.prevKV = true ∧ resp = null ∧ nd = false⌝ ∗ R σ₀ false ∗

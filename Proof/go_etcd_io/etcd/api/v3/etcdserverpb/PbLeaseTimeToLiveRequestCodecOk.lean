@@ -195,8 +195,8 @@ theorem pbLeaseTTLReqC_ownedOk
     pbLeaseTTLReqO_ownCFresh, pbLeaseTTLReqO_anyC, pbEncC_pbLeaseTTLReqC]
   dsimp only [pbLeaseTTLReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : LeaseTTLReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : LeaseTTLReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.LeaseTimeToLiveRequest) : IProp GF) ⊢ leaseTTLReqAny l

@@ -36,10 +36,12 @@ abbrev node.Advance.tracedSpec : Prop :=
     (L : Option SnapLoan) (v : ConfigView) (ms : List QMsg),
   st.handling = some (es, L) →
   (∀ l, L = some l → l.dlv.length = uint.nat l.snap.Metadata'.Index') →
+  (bootPend γ v.applied v.membership → st.delivered.length ≤ v.applied) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ isCluster γ N ∗ isNode n γ N id ∗
       nodeDriver n γ N st ∗ advReceipt st.storage st.delivered.length es L ∗ nodeConfig n γ N v ∗
       (match L with
-       | none => confAt γ (max v.applied st.delivered.length) v.membership
+       | none => confAt γ (max v.applied st.delivered.length) v.membership ∨
+           ⌜st.delivered.length ≤ v.applied⌝
        | some l => snapshotCert γ N (snapTrip l.snap l.snap.Metadata'.ConfState'.lists)) ∗
       readyToksClaim n γ N ms }}
     (App (Val (n.loc @!! go.GoType.PointerType node.ty @!! go!"Advance")) (Val #()))
@@ -59,9 +61,9 @@ open Iris.ProofMode in
 `readyToksClaim_nil`, the empty list of tokens dropped. Its text is unchanged. -/
 theorem node.Advance.spec_of_traced (h : node.Advance.tracedSpec (GF := GF)) :
     node.Advance.spec (GF := GF) (hG := hG) := by
-  intro n γ N id st es L v Hh HL
+  intro n γ N id st es L v Hh HL Hbp
   iintro %Φ Hpre HΦ
-  iapply (h n γ N id st es L v [] Hh HL) $$ [Hpre] [HΦ]
+  iapply (h n γ N id st es L v [] Hh HL Hbp) $$ [Hpre] [HΦ]
   · icases Hpre with ⟨Hi, Hc, Hn, Hd, Hr, Hv, Hm⟩
     ihave Hcl := readyToksClaim_nil (GF := GF) n γ N
     iframe Hi Hc Hn Hd Hr Hv Hm Hcl

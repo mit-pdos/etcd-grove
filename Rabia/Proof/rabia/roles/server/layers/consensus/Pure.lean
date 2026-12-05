@@ -346,9 +346,6 @@ theorem majT_eq_count (vs : List Nat) : majT vs = vs.count (majV vs) := by
 theorem majT_le_length (vs : List Nat) : majT vs ≤ vs.length := by
   rw [majT_eq_count]; exact List.count_le_length
 
-theorem countsOf_majT (vs : List Nat) : (countsOf vs).majT = majT vs := rfl
-theorem countsOf_majV (vs : List Nat) : (countsOf vs).majV = majV vs := rfl
-
 /-- The senders of the messages of `W` with value `b`. -/
 def sendersOf {α : Type} [BEq α] (W : List (Nat × α)) (b : α) : List Nat :=
   (W.filter (fun x => x.2 == b)).map Prod.fst
@@ -370,10 +367,6 @@ theorem sendersOf_spec {α : Type} [BEq α] [LawfulBEq α] {c : RCfg} {W : List 
     have := List.mem_filter.1 hx
     have hb : x.2 = b := beq_iff_eq.1 this.2
     rw [← hb]; exact this.1
-
-/-- The facts a list of keyed values gives. -/
-theorem facts_of_mem {M : Facts} {S : List (FKey × FVal)} (h : ∀ kv ∈ S, M kv.1 = some kv.2)
-    {k : FKey} {v : FVal} (hm : (k, v) ∈ S) : M k = some v := h _ hm
 
 
 

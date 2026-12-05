@@ -123,16 +123,6 @@ theorem mem_qcomb (k : Nat) (l s : List Nat) (h : s ∈ qcomb k l) :
       · obtain ⟨h1, h2⟩ := ih (k + 1) s h
         exact ⟨h1, h2.cons a⟩
 
-/-- The emitted sets: `q` extended by sorted, distinct elements of `[i, N)`. -/
-theorem mem_emitL (N : Nat) (k : Int) (i : Nat) (q s : List Nat) (h : s ∈ emitL N k i q) :
-    ∃ t, s = q ++ t ∧ t.Sublist (List.range' i (N - i)) := by
-  unfold emitL at h
-  split at h
-  · simp at h
-  · simp only [List.mem_map] at h
-    obtain ⟨t, ht, rfl⟩ := h
-    exact ⟨t, rfl, (mem_qcomb _ _ _ ht).2⟩
-
 theorem mem_quorums (N : Nat) (s : List Nat) (h : s ∈ quorums N) :
     s.length = N / 2 + 1 ∧ s.Nodup ∧ ∀ x ∈ s, x < N := by
   obtain ⟨h1, h2⟩ := mem_qcomb _ _ _ h

@@ -216,8 +216,8 @@ theorem pbMoveLeaderRespC_ownedOk
     pbMoveLeaderRespO_ownCFresh, pbMoveLeaderRespO_anyC, pbEncC_pbMoveLeaderRespC]
   try dsimp only [pbMoveLeaderRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : MoveLeaderRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : MoveLeaderRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.MoveLeaderResponse) : IProp GF) ⊢ moveLeaderRespAny l

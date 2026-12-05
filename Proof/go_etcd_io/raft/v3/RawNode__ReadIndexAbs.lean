@@ -211,11 +211,13 @@ theorem RawNode.ReadIndex.wp_absProof
   obtain ⟨Hrsc, Hcin, -, -⟩ := Hscp
   obtain ⟨-, Hprev, -, Hnsq⟩ := Hrsc.2.2.2.2.1 hsn
   icases ownRaftPhysC_ackScope cf rnv.raft' id s $$ Hphys with ⟨%Hal0, Hphys⟩
-  icases ownStepGhost_cfgScope γ rs fp _ cf id s $$ Hghost with ⟨%Hcfm, Hghost⟩
+  icases ownStepGhost_cfgScope γ rs fp _ cf id s Hcftie $$ Hghost with ⟨%Hcfm, Hghost⟩
   icases ownRaftPhysC_trkDoms cf rnv.raft' id s $$ Hphys with ⟨%Htd, Hphys⟩
-  have Hcfe : rs.cfg.cfg = cf := Hcfm.2 Hcin.2.2.2
+  have Hcfe : rs.cfg.cfg = cf := Hcfm.2 Hcin.2.2.2.1
+  -- (session bp6) the scope's node is not boot-pending: the ghost configuration the tracker
+  have Hgce : gc = rs.cfg := RNTie.gc_eq Hcftie Hcin.2.2.2.2 Hcin.2.2.2.1
   have Hal : AckScope cf := by
-    have ho := Hrsc.1 hcc Hcin.2.2.2
+    have ho := Hrsc.1 hcc Hcin.2.2.2.1
     rw [Hcfe] at ho
     exact Hal0 ho
   have Hp0 : uint.Z s.logst.prev.index' = 0 := by rw [Hprev]; rfl
@@ -267,7 +269,7 @@ theorem RawNode.ReadIndex.wp_absProof
     iapply ownSlice_nil
   have hP : (W32 15 : w32) ≠ MsgProp := by simp [MsgProp]
   have hR : (W32 15 : w32) = MsgReadIndex := rfl
-  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+  icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied gc (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
   icases ownRaftPhysC_sn cf rnv.raft' id s $$ Hphys with ⟨%Hns0, Hphys⟩
   wp_apply wp_raft_StepNs cf _ γ _ id s «$a0_ptr» ({ (zero_val MessageM) with Type' := W32 15 } : MessageM)
     [propEntryM c] [] none []
@@ -276,7 +278,7 @@ theorem RawNode.ReadIndex.wp_absProof
     (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
     (by msg_ne) (by msg_ne) (fun _ => rfl)
     (by msg_ne) (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
-    (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne)) (fun h => absurd h (by msg_ne))
+    (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by msg_ne))
     (by tr_none) Hal $$ [$Hphys $Hghost $Hlc1 Hm Hcred]
   · -- the message: its one-entry batch, read-only; `Context` nil; the client's request
     simp only [hP, ↓reduceIte, named]
@@ -352,8 +354,8 @@ theorem RawNode.ReadIndex.wp_absProof
   have Hbk : BkStep s { s with outbox := o, rd := rd, prvals := pvs } :=
     ⟨rfl, fun h => .inl ⟨h, rfl⟩⟩
   have Hrecv : ∀ Adm, RecvEndR Adm rs.k id ps (readMsg c)
-      (toRState rs fp { s with outbox := o, rd := rd, prvals := pvs }) := fun Adm => by
-    rw [← Hps]
+      (toRState rs fp { s with outbox := o, rd := rd, prvals := pvs } gc) := fun Adm => by
+    rw [← Hps, Hgce]
     refine recvEndR_of_bk (.inl ⟨rfl, ?_⟩) Hbk rfl rfl ⟨rfl, rfl⟩ (by simp [readMsg])
     show ReadIdxEnd rs.cfg.cfg id _ (readMsg c) _
     rw [Hcfe]
@@ -379,7 +381,7 @@ theorem RawNode.ReadIndex.wp_absProof
       (logStoreRec_ksn Hsd) (by first | exact Href.commit_mono | exact Hcv.commit | exact Hc) (by first | exact Href.snapQueue | exact Hcv.queue | exact Hcv.1.snapQueue) $$ Hledger
     ihave #Hsloc' := snapLocOk_keep γ id (.inl Hsn) $$ Hsloc
     iapply ownRawNodeAt_intro γ rn id rs _ qs ip (some md) { s with outbox := o, rd := rd, prvals := pvs }
-      cf fp rnv sv hprev steps Hwf' Hin
+      cf fp rnv sv hprev steps (Hcftie := RNTie.of_nb Hcftie Hcin.2.2.2.2) Hwf' Hin
       Hasync (by rw [Ha]; exact Hdlen) (by rw [Hu]; exact Hunp) (by rw [Hsn]; exact Hsnap)
       (stepsOk_mono_le s _ _ Ht1 ⟨Hpv, (logStoreRec_stored Hsd)⟩ Hc Ha (tc_le_of_gh Hgh) Hstok) Htrm
       (by rw [Hsg]; exact ⟨Hstor.1, by rw [Hsn1.2, Hgh, ← Hns0.2]; exact Hstor.2⟩)

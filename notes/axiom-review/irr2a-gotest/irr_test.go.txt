@@ -1,0 +1,193 @@
+package irr2areview
+
+import (
+	"testing"
+
+	"go.etcd.io/etcd/api/v3/authpb"
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"go.etcd.io/etcd/api/v3/membershippb"
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
+)
+
+// --- (a) MarshalIRR: requests the predicate admits, through Marshal and Unmarshal ----------------
+
+// Every field the model reads survives Marshal/Unmarshal, at the edges the review asked about.
+func TestRoundTripEdges(t *testing.T) {
+	cmpV := &pb.Compare{Key: []byte("k"), Target: pb.Compare_VALUE, Result: pb.Compare_NOT_EQUAL,
+		TargetUnion: &pb.Compare_Value{Value: nil}} // oneof member with a nil value: still present
+	cmpN := &pb.Compare{Key: []byte("k"), RangeEnd: []byte{0}, Target: pb.Compare_MOD,
+		TargetUnion: &pb.Compare_ModRevision{ModRevision: 0}}
+	cmpNone := &pb.Compare{Key: []byte("k"), Target: pb.Compare_LEASE} // no union: num 0
+	r := &pb.InternalRaftRequest{
+		ID:     0,
+		Header: &pb.RequestHeader{}, // all-zero header: present
+		Range: &pb.RangeRequest{Key: []byte("a"), RangeEnd: []byte{0}, SortOrder: -1,
+			SortTarget: 7, Revision: -5},
+		Txn: &pb.TxnRequest{Compare: []*pb.Compare{cmpV, cmpN, cmpNone},
+			Success: []*pb.RequestOp{{Request: &pb.RequestOp_RequestPut{RequestPut: &pb.PutRequest{}}}},
+			Failure: []*pb.RequestOp{{Request: &pb.RequestOp_RequestTxn{RequestTxn: &pb.TxnRequest{}}}}},
+		AuthEnable:  &pb.AuthEnableRequest{},
+		AuthUserAdd: &pb.AuthUserAddRequest{Name: "u", Options: &authpb.UserAddOptions{}},
+		AuthRoleGrantPermission: &pb.AuthRoleGrantPermissionRequest{Name: "r",
+			Perm: &authpb.Permission{PermType: -3}},
+		ClusterMemberAttrSet: &membershippb.ClusterMemberAttrSetRequest{
+			MemberAttributes: &membershippb.Attributes{ClientUrls: []string{"", ""}}},
+		Alarm: &pb.AlarmRequest{Action: -1, Alarm: 99},
+	}
+	b, err := proto.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d pb.InternalRaftRequest
+	if err := proto.Unmarshal(b, &d); err != nil {
+		t.Fatal(err)
+	}
+	if d.Header == nil || d.AuthEnable == nil || d.AuthUserAdd.Options == nil ||
+		d.AuthRoleGrantPermission.Perm == nil || d.ClusterMemberAttrSet.MemberAttributes == nil {
+		t.Fatalf("present empty sub-message lost")
+	}
+	if d.Range.SortOrder != -1 || d.Range.SortTarget != 7 || d.Range.Revision != -5 ||
+		string(d.Range.RangeEnd) != "\x00" || d.Alarm.Action != -1 || d.Alarm.Alarm != 99 ||
+		d.AuthRoleGrantPermission.Perm.PermType != -3 {
+		t.Fatalf("scalar/enum changed: %v", &d)
+	}
+	if len(d.ClusterMemberAttrSet.MemberAttributes.ClientUrls) != 2 {
+		t.Fatalf("empty repeated string elements lost")
+	}
+	c0 := d.Txn.Compare[0]
+	if v, ok := c0.TargetUnion.(*pb.Compare_Value); !ok || len(v.Value) != 0 {
+		t.Fatalf("Compare_Value{nil} not present: %#v", c0.TargetUnion)
+	}
+	if _, ok := d.Txn.Compare[1].TargetUnion.(*pb.Compare_ModRevision); !ok {
+		t.Fatalf("Compare_ModRevision{0} lost")
+	}
+	if d.Txn.Compare[2].TargetUnion != nil {
+		t.Fatalf("absent union appeared")
+	}
+	if !proto.Equal(r, &d) {
+		t.Fatalf("not equal")
+	}
+	t.Logf("round trip of %d bytes: every modelled field kept", len(b))
+}
+
+// The pre (`internalRaftRequestIs`) says nothing of a message's unknown fields (only a UserAddOptions'
+// and a Permission's are constrained, to `ufWire` at their schema). Go's Marshal copies them into the
+// encoding unchecked; unknown bytes holding a *known* field change what the bytes decode to.
+// (Reachable in Go through the public reflection API, SetUnknown; no spec'd operation of the model
+// builds such a heap: Unmarshal only stores bytes it could not assign, which stay unknown.)
+func TestUnknownKnownField(t *testing.T) {
+	put := &pb.PutRequest{Key: []byte("a"), Value: []byte("v")}
+	var uf []byte
+	uf = protowire.AppendTag(uf, 1, protowire.BytesType) // PutRequest.key
+	uf = protowire.AppendBytes(uf, []byte("b"))
+	put.ProtoReflect().SetUnknown(uf)
+	r := &pb.InternalRaftRequest{ID: 7, Put: put}
+	// the IRR's own unknown fields: a Range (field 3) the struct does not have
+	var uf2 []byte
+	uf2 = protowire.AppendTag(uf2, 3, protowire.BytesType)
+	uf2 = protowire.AppendBytes(uf2, nil)
+	r.ProtoReflect().SetUnknown(uf2)
+	b, err := proto.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d pb.InternalRaftRequest
+	if err := proto.Unmarshal(b, &d); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("struct: Put.Key=%q Range=%v; decoded: Put.Key=%q Range!=nil=%v", put.Key, r.Range,
+		d.Put.Key, d.Range != nil)
+	if string(d.Put.Key) == "a" && d.Range == nil {
+		t.Fatalf("no change")
+	}
+}
+
+// Garbage unknown fields: Marshal succeeds, the bytes do not decode at all.
+func TestUnknownGarbage(t *testing.T) {
+	r := &pb.InternalRaftRequest{ID: 7}
+	r.ProtoReflect().SetUnknown([]byte{0xff})
+	b, err := proto.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d pb.InternalRaftRequest
+	err = proto.Unmarshal(b, &d)
+	t.Logf("Marshal ok (%x); Unmarshal: %v", b, err)
+	if err == nil {
+		t.Fatalf("decoded")
+	}
+}
+
+// --- (b) specIRR: what Unmarshal leaves in the heap ------------------------------------------------
+
+func TestUnmarshalHeapShape(t *testing.T) {
+	var b []byte
+	// Range (3) {key 1: "a", range_end 2: ""(explicit), unknown 99: varint 1}
+	var rr []byte
+	rr = protowire.AppendTag(rr, 1, protowire.BytesType)
+	rr = protowire.AppendBytes(rr, []byte("a"))
+	rr = protowire.AppendTag(rr, 2, protowire.BytesType)
+	rr = protowire.AppendBytes(rr, nil)
+	rr = protowire.AppendTag(rr, 99, protowire.VarintType)
+	rr = protowire.AppendVarint(rr, 1)
+	b = protowire.AppendTag(b, 3, protowire.BytesType)
+	b = protowire.AppendBytes(b, rr)
+	// Txn (6) {compare 1: {key "k", range_end "", target VALUE(3), value 8: ""}, success 2: {request_put 2: {}}}
+	var cmp []byte
+	cmp = protowire.AppendTag(cmp, 3, protowire.BytesType)
+	cmp = protowire.AppendBytes(cmp, []byte("k"))
+	cmp = protowire.AppendTag(cmp, 64, protowire.BytesType) // range_end = 64
+	cmp = protowire.AppendBytes(cmp, nil)
+	cmp = protowire.AppendTag(cmp, 2, protowire.VarintType)
+	cmp = protowire.AppendVarint(cmp, 3)
+	cmp = protowire.AppendTag(cmp, 7, protowire.BytesType) // value = 7
+	cmp = protowire.AppendBytes(cmp, nil)
+	var op []byte
+	op = protowire.AppendTag(op, 2, protowire.BytesType)
+	op = protowire.AppendBytes(op, nil)
+	var tx []byte
+	tx = protowire.AppendTag(tx, 1, protowire.BytesType)
+	tx = protowire.AppendBytes(tx, cmp)
+	tx = protowire.AppendTag(tx, 2, protowire.BytesType)
+	tx = protowire.AppendBytes(tx, op)
+	b = protowire.AppendTag(b, 6, protowire.BytesType)
+	b = protowire.AppendBytes(b, tx)
+	// IRR unknown: field 4 (Put) with the wrong wire type, and field 2 (no longer in the schema)
+	b = protowire.AppendTag(b, 4, protowire.VarintType)
+	b = protowire.AppendVarint(b, 5)
+	b = protowire.AppendTag(b, 2, protowire.BytesType)
+	b = protowire.AppendBytes(b, []byte("zz"))
+
+	d := &pb.InternalRaftRequest{Put: &pb.PutRequest{Key: []byte("stale")}} // prior content
+	if err := proto.Unmarshal(b, d); err != nil {
+		t.Fatal(err)
+	}
+	if d.Put != nil {
+		t.Fatalf("prior Put kept / wrong-wire-type Put assigned")
+	}
+	if d.Range.RangeEnd != nil {
+		t.Fatalf("explicit empty RangeEnd decoded non-nil")
+	}
+	c := d.Txn.Compare[0]
+	if c.RangeEnd != nil {
+		t.Fatalf("Compare.RangeEnd non-nil")
+	}
+	v, ok := c.TargetUnion.(*pb.Compare_Value)
+	if !ok || v == nil {
+		t.Fatalf("union")
+	}
+	rp, ok := d.Txn.Success[0].Request.(*pb.RequestOp_RequestPut)
+	if !ok || rp == nil || rp.RequestPut == nil {
+		t.Fatalf("RequestPut nil")
+	}
+	t.Logf("Range.RangeEnd==nil %v; Compare.RangeEnd==nil %v; Compare_Value.Value==nil %v; IRR unknown %x; Range unknown %x",
+		d.Range.RangeEnd == nil, c.RangeEnd == nil, v.Value == nil,
+		[]byte(d.ProtoReflect().GetUnknown()), []byte(d.Range.ProtoReflect().GetUnknown()))
+	// round trip again: the unknowns stay unknown
+	b2, _ := proto.Marshal(d)
+	var e pb.InternalRaftRequest
+	if err := proto.Unmarshal(b2, &e); err != nil || e.Put != nil || !proto.Equal(d, &e) {
+		t.Fatalf("re-decode differs: %v", err)
+	}
+}

@@ -135,10 +135,6 @@ each package's post-initialization fact is its own `IsPkgInit` instance, in its 
 them as fields). Kept as a class so the ported proofs' `[SwiftNetPkgState GF]` binders stand. -/
 class SwiftNetPkgState (GF : BundledGFunctors) extends SwiftLibs GF
 
-/-- A choice of `SwiftNetPkgState` at every heap. -/
-abbrev SwiftNetPkgStates [GoGlobalContext] :=
-  ∀ {GF : BundledGFunctors} [HeapGS HasLC.hasLC GF] [go.Semantics], SwiftNetPkgState GF
-
 end defs
 
 end github_com.imdea_software.swiftpaxos

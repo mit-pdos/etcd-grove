@@ -124,7 +124,7 @@ noncomputable def Main [GooseExts] [GoGlobalContext] : GoString :=
 /-- key is the i-th Put's key, "k" followed by the byte i (i < 256): the keys are distinct, in the
     order of i, and all in [RangeKey, RangeEnd).
 
-    go: restart3.go:93:6 -/
+    go: restart3.go:95:6 -/
 noncomputable def key.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "i"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
@@ -142,7 +142,7 @@ noncomputable def key.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- value is the i-th Put's value, "v" followed by the byte i.
 
-    go: restart3.go:98:6 -/
+    go: restart3.go:100:6 -/
 noncomputable def value.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "i"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
@@ -158,14 +158,16 @@ noncomputable def value.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")))))
 
-/-- ServeHTTP serves r with the current incarnation's handler.
+/-- ServeHTTP serves r with the current incarnation's handler, or answers 503 Service Unavailable if
+    the swap is closed.
 
-    go: restart3.go:116:21 -/
+    go: restart3.go:121:21 -/
 noncomputable def raftSwap.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sw"
   (Lam "w"
   (Lam "r"
-  (Seq (App (Val exceptionDo)
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
   (Let "sw" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))
   (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "r"))
   (Let "w" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.ResponseWriter.ty))) (Var "w"))
@@ -174,21 +176,96 @@ noncomputable def raftSwap.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "h" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.Handler.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.http.Handler.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.ResponseWriter.ty))) (Var "w"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "r"))
   (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.http.Handler.ty go!"ServeHTTP"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Handler.ty))) (Var "h"))) (Var "$a0")) (Var "$a1")))))))
   (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftSwap.ty) go!"leave"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw")))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"busy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"busy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw")))) (Val #(W64 1))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.net.http.Handler.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Handler.ty))) (Var "h")) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.http.Handler.ty))) (Val UntypedNil)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W64 503))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.http.ResponseWriter.ty go!"WriteHeader"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.ResponseWriter.ty))) (Var "w"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))))) (Val #()))))
+  (App (Val doExecute)
+  (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.Handler.ty))) (Pair (Var "h") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))))) (Val #()))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))))) (Val #())))))))))
   (Val #())))))
 
-/-- set makes h the handler of the member's current incarnation.
+/-- leave ends a call of the current incarnation's handler (ServeHTTP's).
 
-    go: restart3.go:124:21 -/
+    go: restart3.go:136:21 -/
+noncomputable def raftSwap.leave.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "sw"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "sw" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))))) (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"busy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"busy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw")))) (Val #(W64 1))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))))) (Val #()))))))
+  (Val #()))))
+
+/-- close closes the swap: from then on ServeHTTP calls no handler until set. It returns once no call
+    of a handler is still running.
+
+    go: restart3.go:144:21 -/
+noncomputable def raftSwap.close.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "sw"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "sw" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.http.Handler.ty))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))))) (Val #())))))
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"busy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw")))) (Val #(W64 0))))))) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))))) (Val #())))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W64 1000000))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Sleep []))) (Val #())) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))))) (Val #()))))))
+  (Lam BAnon
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.Handler.ty))) (Pair (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"h"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))))) (Val #()))))))
+  (Val #()))))
+
+/-- set makes h the handler of the member's current incarnation, and opens the swap.
+
+    go: restart3.go:156:21 -/
 noncomputable def raftSwap.set.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sw"
   (Lam "h"
@@ -211,7 +288,7 @@ noncomputable def raftSwap.set.impl [GooseExts] [GoGlobalContext] : val :=
     member that was stopped finds its data directory (the member's name + ".etcd"): etcd restarts it
     from its WAL.
 
-    go: restart3.go:143:6 -/
+    go: restart3.go:175:6 -/
 noncomputable def build.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "name"
   (Lam "peer"
@@ -252,7 +329,7 @@ noncomputable def build.impl [GooseExts] [GoGlobalContext] : val :=
 /-- newMember serves member name's peer handler on a listener at peerAddr, forwarding to the built
     first incarnation s's raft handler, and starts s.
 
-    go: restart3.go:150:6 -/
+    go: restart3.go:182:6 -/
 noncomputable def newMember.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "name"
@@ -329,10 +406,11 @@ noncomputable def newMember.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "pl") (Var "$r0"))))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType member.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))))
 
-/-- restartMember builds a new incarnation of the stopped member m (on its data directory, at its
-    addresses), swaps m's peer handler to its raft handler, and starts it.
+/-- restartMember closes the stopped member m's peer handler (no handler of the stopped incarnation
+    runs from then on), builds a new incarnation of it (on its data directory, at its addresses), swaps
+    m's peer handler to its raft handler, and starts it.
 
-    go: restart3.go:164:6 -/
+    go: restart3.go:197:6 -/
 noncomputable def restartMember.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cluster"
@@ -343,6 +421,7 @@ noncomputable def restartMember.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "cluster" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty))) (Var "cluster"))
   (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType member.ty)))) (Var "m"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef member.ty go!"name"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType member.ty)))) (Var "m"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLs.ty))) (App (Val (GoInstruction (StructFieldRef member.ty go!"peer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType member.ty)))) (Var "m"))))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef member.ty go!"client"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType member.ty)))) (Var "m"))))
@@ -391,13 +470,15 @@ noncomputable def restartMember.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Pair (Var "s") (Var "$r0"))))))))))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Pair (Var "s") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftSwap.ty) go!"close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (App (Val (GoInstruction (StructFieldRef member.ty go!"sw"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType member.ty)))) (Var "m"))))) (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
 /-- put puts key(i) with value value(i) through s's own API, in a context with the request timeout,
     cancelled after the call.
 
-    go: restart3.go:176:6 -/
+    go: restart3.go:210:6 -/
 noncomputable def put.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "i"
@@ -455,7 +536,7 @@ noncomputable def put.impl [GooseExts] [GoGlobalContext] : val :=
     transport and calls Cleanup, which closes the lessor, the KV store, the auth store and the backend,
     so that the data directory can be opened again).
 
-    go: restart3.go:188:6 -/
+    go: restart3.go:222:6 -/
 noncomputable def stop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Seq (App (Val exceptionDo)
@@ -477,7 +558,7 @@ noncomputable def stop.impl [GooseExts] [GoGlobalContext] : val :=
     unless it returns exactly the N1 + N2 Puts' keys, in order, each with its value at version 1, at the
     response revision 1 + N1 + N2. It reports whether the check ran: false if the Range failed.
 
-    go: restart3.go:199:6 -/
+    go: restart3.go:233:6 -/
 noncomputable def check.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -586,7 +667,7 @@ noncomputable def check.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Run is Main with the logger lg, so that a test can count what the members log. It reports whether
     the check ran (and passed): false if a step failed first. It leaves the members running.
 
-    go: restart3.go:228:6 -/
+    go: restart3.go:262:6 -/
 noncomputable def Run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -901,7 +982,7 @@ noncomputable def Run.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Main runs the example with no logging (Run).
 
-    go: restart3.go:287:6 -/
+    go: restart3.go:321:6 -/
 noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Seq (App (Val exceptionDo)
@@ -951,13 +1032,15 @@ structure raftSwap [GooseExts] where
   mk ::
   mu' : Loc
   h' : _root_.Perennial.net.http.Handler
+  busy' : w64
 
 noncomputable instance raftSwap.zero_val [GooseExts] : ZeroVal raftSwap :=
-  ⟨raftSwap.mk zeroValDef zeroValDef⟩
+  ⟨raftSwap.mk zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def raftSwap.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"mu" (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)),
-(go.field_decl.FieldDecl go!"h" _root_.Perennial.net.http.Handler.ty)]
+(go.field_decl.FieldDecl go!"h" _root_.Perennial.net.http.Handler.ty),
+(go.field_decl.FieldDecl go!"busy" go.uint64)]
 
 @[irreducible] noncomputable def raftSwap.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   raftSwap.fieldsUnsealed
@@ -976,9 +1059,13 @@ class raftSwap.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   set_mu : ∀ (x : raftSwap) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet raftSwap.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : raftSwap)))
   get_h : ∀ (x : raftSwap), go.IsGoStepPureDetTagged under (StructFieldGet raftSwap.underlying go!"h") #x (Val #(x.h'))
   set_h : ∀ (x : raftSwap) (y : _root_.Perennial.net.http.Handler), go.IsGoStepPureDetTagged under (StructFieldSet raftSwap.underlying go!"h") (PairV #x #y) (Val #(({ x with h' := y } : raftSwap)))
+  get_busy : ∀ (x : raftSwap), go.IsGoStepPureDetTagged under (StructFieldGet raftSwap.underlying go!"busy") #x (Val #(x.busy'))
+  set_busy : ∀ (x : raftSwap) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet raftSwap.underlying go!"busy") (PairV #x #y) (Val #(({ x with busy' := y } : raftSwap)))
   method_set : go.MethodSetIs raftSwap.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType raftSwap.ty) [(go!"ServeHTTP", (some (go.signature.Signature [_root_.Perennial.net.http.ResponseWriter.ty, (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)] false []))), (go!"github.com/mit-pdos/etcd-grove/examples/etcd/restart.set", (some (go.signature.Signature [_root_.Perennial.net.http.Handler.ty] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType raftSwap.ty) [(go!"ServeHTTP", (some (go.signature.Signature [_root_.Perennial.net.http.ResponseWriter.ty, (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)] false []))), (go!"github.com/mit-pdos/etcd-grove/examples/etcd/restart.close", (some (go.signature.Signature [] false []))), (go!"github.com/mit-pdos/etcd-grove/examples/etcd/restart.leave", (some (go.signature.Signature [] false []))), (go!"github.com/mit-pdos/etcd-grove/examples/etcd/restart.set", (some (go.signature.Signature [_root_.Perennial.net.http.Handler.ty] false [])))]
   ptr_ServeHTTP_unfold : MethodUnfold (go.GoType.PointerType raftSwap.ty) go!"ServeHTTP" raftSwap.ServeHTTP.impl
+  ptr_close_unfold : MethodUnfold (go.GoType.PointerType raftSwap.ty) go!"close" raftSwap.close.impl
+  ptr_leave_unfold : MethodUnfold (go.GoType.PointerType raftSwap.ty) go!"leave" raftSwap.leave.impl
   ptr_set_unfold : MethodUnfold (go.GoType.PointerType raftSwap.ty) go!"set" raftSwap.set.impl
 
 attribute [instance] raftSwap.TypeAssumptions.type_repr
@@ -987,9 +1074,13 @@ attribute [instance] raftSwap.TypeAssumptions.type_repr
   raftSwap.TypeAssumptions.set_mu
   raftSwap.TypeAssumptions.get_h
   raftSwap.TypeAssumptions.set_h
+  raftSwap.TypeAssumptions.get_busy
+  raftSwap.TypeAssumptions.set_busy
   raftSwap.TypeAssumptions.method_set
   raftSwap.TypeAssumptions.ptr_method_set
   raftSwap.TypeAssumptions.ptr_ServeHTTP_unfold
+  raftSwap.TypeAssumptions.ptr_close_unfold
+  raftSwap.TypeAssumptions.ptr_leave_unfold
   raftSwap.TypeAssumptions.ptr_set_unfold
 
 structure member [GooseExts] where

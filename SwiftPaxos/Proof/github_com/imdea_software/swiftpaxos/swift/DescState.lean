@@ -477,21 +477,6 @@ def swift.soOk (γ : sp.Names) (DR : Loc → IProp netDistGF) (c0 : swift.DC)
   (∀ (d : Loc) (y : swift.CommandId) (q : Qp), g.sr d y ∗ ghostMapElem c0.γsh d (DFrac.own (1 : Qp).half) q ⊢
     (False : IProp netDistGF))
 
-/-- **The concrete sequential owner state** (round 27, PROVISIONAL; `descDS_alloc`'s `g.so`): the
-rest of a descriptor at home (`descHomeS` but for `sqC`'s shares). It only covers a new sequential
-descriptor (its message sets as `msgSetFree`): the run loop's inline `handleMsg` (`seqSpecD`) needs
-the owner's state (`descOwnF`, the sets with their handler) here, which `seqSpecD`'s proof is to
-add (a disjunct, with its freeze to `descHomeS`). -/
-def swift.soC (DR : Loc → IProp netDistGF) (MP : swift.CommandId → GoInterface → IProp netDistGF)
-    (d : Loc) (y : swift.CommandId) : IProp netDistGF :=
-  iprop(∃ (m sc sl fa : Loc),
-    typedPointsto (swift.dfld d go!"msgs") m (DFrac.own (1 : Qp).half) ∗ swift.bagW m (MP y) ∗
-    swift.dfld d go!"stopChan" ↦ sc ∗
-    swift.dfld d go!"slowPathH" ↦ sl ∗ swift.dfld d go!"fastPathH" ↦ fa ∗
-    swift.msgSetFree sl ∗ swift.msgSetFree fa ∗
-    typedPointsto (swift.dfld d go!"active") true (DFrac.own (1 : Qp).half) ∗
-    typedPointsto (swift.dfld d go!"seq") true (DFrac.own (1 : Qp).half.half) ∗ DR d)
-
 /-- **An incarnation's state** (round 26, D23 G8): `r = (k, d, live)`; live: the entry `k ↦ d`
 is in the view and the owner (goroutine or the run loop's `seqStore`) holds the other half of
 `γi`; retired (the owner removed `k`): the whole of `γi`. -/
@@ -840,17 +825,6 @@ theorem swift.pt_1_34 {V : Type} [TypedPointsto (GF := netDistGF) V] (l : Loc) (
 
 /-! ### Round 38 (plan R9a.1): the generic pool's laws (copies of EpochPool's) -/
 
-theorem swift.poolS_init (S : Qp → IProp netDistGF) (Q : Qp) :
-    S Q ⊢ |==> ∃ γp, swift.poolS S Q γp Q ∅ := by
-  iintro HQ
-  imod ghost_map_alloc_empty (GF := netDistGF) (K := Nat) (V := Qp) with ⟨%γp, Ha⟩
-  imodintro
-  iexists γp
-  unfold swift.poolS
-  iframe
-  iintro H -
-  iexact H
-
 /-- A pool at a name allocated beforehand (round 38: the descriptors' sub-pool's share mentions
 the epoch's `DescG`, which names the pool). -/
 theorem swift.poolS_init_at (S : Qp → IProp netDistGF) (Q : Qp) (γp : GName) :
@@ -899,13 +873,6 @@ theorem swift.poolS_return (S : Qp → IProp netDistGF) (hS : ∀ q1 q2, S (q1 +
   iapply Hc $$ Hs0
   iapply (BigSepM.bigSepM_delete Hlk).2
   iframe
-
-theorem swift.poolS_stopped (S : Qp → IProp netDistGF) (Q : Qp) (γp : GName) (q0 : Qp)
-    (L : GMap Nat Qp) :
-    swift.poolS S Q γp q0 L ∗ ([∗map] _i ↦ q ∈ L, S q) ⊢ S Q := by
-  unfold swift.poolS
-  iintro ⟨⟨-, Hs, Hc⟩, Hm⟩
-  iapply Hc $$ Hs Hm
 
 theorem swift.descX_split (rp : Loc) (γd : GName) (g : swift.DescG) (dm : GoSlice) (q1 q2 : Qp) :
     swift.descX rp γd g dm (q1 + q2) ⊣⊢ swift.descX rp γd g dm q1 ∗ swift.descX rp γd g dm q2 := by

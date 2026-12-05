@@ -96,6 +96,8 @@ public import Proof.go_etcd_io.etcd.pkg.v3.pbutil.MustUnmarshalMessage
 public import Proof.go_uber_org.zap.internal.pool.Pool__Get
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
+public import Proof.google_golang_org.protobuf.proto.UnmarshalIRR
+public import Proof.google_golang_org.protobuf.proto.modelOfTyped
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.quotaApplierV3__LeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.quotaApplierV3__Put
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.quotaApplierV3__Txn
@@ -123,6 +125,8 @@ public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.Stringer
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLendLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Link
 
 @[expose] public section
@@ -142,9 +146,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
-theorem pbutil.wp_MustUnmarshalMessage :
-    EtcdGrove.pbutil.MustUnmarshalMessage.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.pbutil.MustUnmarshalMessage.wp_proof
+theorem proto.wp_modelOfTyped :
+    EtcdGrove.proto.modelOfTyped.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.modelOfTyped.wp_proof
 
 theorem zap.wp_Stringer :
     EtcdGrove.zap.Stringer.spec (GF := GF) (hG := hG) :=
@@ -309,13 +313,21 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
+theorem proto.wp_UnmarshalIRR :
+    EtcdGrove.proto.UnmarshalIRR.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.UnmarshalIRR.wp_proof proto.wp_modelOfTyped InternalRaftRequest.wp_PbModelUnmarshalDec
+
+theorem pbutil.wp_MustUnmarshalMessageIRR :
+    EtcdGrove.pbutil.MustUnmarshalMessage.specIRR (GF := GF) (hG := hG) :=
+  EtcdGrove.pbutil.MustUnmarshalMessage.wp_proofIRR proto.wp_UnmarshalIRR
+
 theorem wp_noSideEffect :
     EtcdGrove.apply.noSideEffect.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.noSideEffect.wp_proof
 
 theorem wp_Apply :
     EtcdGrove.apply.Apply.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.Apply.wp_proof pbutil.wp_MustUnmarshalMessage zap.wp_Stringer zap.Logger.wp_Debug wp_noSideEffect
+  EtcdGrove.apply.Apply.wp_proof pbutil.wp_MustUnmarshalMessageIRR zap.wp_Stringer zap.Logger.wp_Debug wp_noSideEffect
 
 theorem wp_checkLeasePutsKeys :
     EtcdGrove.apply.checkLeasePutsKeys.spec (GF := GF) (hG := hG) :=
@@ -603,7 +615,7 @@ theorem uberApplier.wp_Alarm :
 
 theorem uberApplier.wp_dispatch :
     EtcdGrove.apply.uberApplier.dispatch.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.uberApplier.dispatch.wp_proof errors.wp_Is txn.wp_ApplySecObserve txn.wp_WarnOfExpensiveRequest txn.wp_WarnOfFailedRequest uberApplier.wp_Alarm
+  EtcdGrove.apply.uberApplier.dispatch.wp_proof errors.wp_Is txn.wp_ApplySecObserve txn.wp_WarnOfExpensiveRequest txn.wp_WarnOfFailedRequest uberApplier.wp_Alarm apply.warnLend_law_holds
 
 theorem uberApplier.wp_Apply :
     EtcdGrove.apply.uberApplier.Apply.spec (GF := GF) (hG := hG) :=

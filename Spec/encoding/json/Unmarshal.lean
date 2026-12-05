@@ -43,7 +43,9 @@ callers decode into `new(ConfigChangeContext)`). The URL slices must be nil in a
 (2026-11-20, prove-reflectfmt): `encoding/json` decodes an array into the existing slice, reusing
 its backing array while its capacity lasts (go1.27.3 `encoding/json/decode.go:553-556`), so a
 non-nil `PeerURLs` would come back aliased to memory the caller still owns
-(`notes/axiom-review/json-unmarshal-alias.md`, `examples/axiomcx/jsonunmarshalalias`). -/
+(`notes/axiom-review/json-unmarshal-alias.md`, `examples/axiomcx/jsonunmarshalalias`). The decoded
+`PeerURLs` is nil exactly when the model's member is `peerNil` (B3, 2026-12-04: no `peerURLs` key, or
+`null`; an array, `[]` included, allocates). -/
 abbrev encoding.json.Unmarshal.spec : Prop :=
   ∀ (sl : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     (v : go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext) (id : w64)
@@ -64,7 +66,9 @@ abbrev encoding.json.Unmarshal.spec : Prop :=
         ⌜v'.Member'.ID' = id ∧ v'.IsPromote' = prom ∧
           pus = (membership.ccMemberOf bs).peerURLs ∧
           v'.Member'.RaftAttributes'.IsLearner' = (membership.ccMemberOf bs).isLearner ∧
-          v'.Member'.Attributes'.Name' = (membership.ccMemberOf bs).name⌝ }}
+          v'.Member'.Attributes'.Name' = (membership.ccMemberOf bs).name ∧
+          ((membership.ccMemberOf bs).peerNil = true ↔
+            v'.Member'.RaftAttributes'.PeerURLs' = slice.nil)⌝ }}
 
 end spec
 

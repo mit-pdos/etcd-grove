@@ -216,8 +216,8 @@ theorem pbCompactRespC_ownedOk
     pbCompactRespO_ownCFresh, pbCompactRespO_anyC, pbEncC_pbCompactRespC]
   try dsimp only [pbCompactRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : CompactRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : CompactRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.CompactionResponse) : IProp GF) ⊢ compactRespAny l

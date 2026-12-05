@@ -121,16 +121,6 @@ def cmOwn (γ : ProtoNames) (n : Node) (ca : Option InstAttrs) (iv : gryff.Insta
   | some a => iprop(⌜iv.Status' = stCommitted ∨ iv.Status' = stExecuted⌝ ∗ instIs γ n a ∗
       ∃ c : state.Command, iv.Cmds' ↦* [c] ∗ ⌜attrsMatch a iv c⌝)
 
-/-- `cmOwn` reads only the status, the commands and the committed attributes' fields. -/
-theorem cmOwn_congr (γ : ProtoNames) (n : Node) (ca : Option InstAttrs) (iv iv' : gryff.Instance)
-    (hs : iv'.Status' = iv.Status') (hc : iv'.Cmds' = iv.Cmds') (hq : iv'.Seq' = iv.Seq')
-    (hd : iv'.Deps' = iv.Deps') (hb : iv'.Base' = iv.Base') :
-    cmOwn (GF := GF) γ n ca iv ⊢ cmOwn γ n ca iv' := by
-  cases ca with
-  | none => simp only [cmOwn]; rw [hs]
-  | some a =>
-    simp only [cmOwn, attrsMatch]; rw [hs, hc, hq, hd, hb]
-
 /-- Instance `n`'s struct at `p` (`ca`: its committed attributes, if committed). -/
 def instOwn (γ : ProtoNames) (xs : XS) (ca : Option InstAttrs) (n : Node) (p : Loc) : IProp GF :=
   iprop(∃ iv : gryff.Instance, p ↦ iv ∗
@@ -262,45 +252,12 @@ def knownC (γ : ProtoNames) (ρ : ReplNames) (C : GMap Node InstAttrs) : IProp 
 instance knownC_persistent (γ : ProtoNames) (ρ : ReplNames) (C : GMap Node InstAttrs) :
     Persistent (knownC (GF := GF) γ ρ C) := by unfold knownC; infer_instance
 
-/-- The executor's known committed instances are in the replica's committed map. -/
-theorem knownC_sub (γ : ProtoNames) (ρ : ReplNames) (C CM : GMap Node InstAttrs) :
-    ⊢ knownC (GF := GF) γ ρ C -∗ ghostMapAuth ρ.cm 1 CM -∗ ⌜CSub C CM⌝ := by
-  unfold knownC
-  iintro #HC HCM
-  ihave #HC' := BigSepM.bigSepM_mono (Ψ := fun n a => iprop(ghostMapElem ρ.cm n DFrac.discard a))
-    (fun _ => sep_elim_left) $$ HC
-  ihave %h := ghost_map_lookup_big C $$ HCM HC'
-  ipureintro; exact h
-
-/-- Adding a committed instance the executor learned. -/
-theorem knownC_insert (γ : ProtoNames) (ρ : ReplNames) (C : GMap Node InstAttrs) (n : Node)
-    (a : InstAttrs) (h : ∀ a', C.lookup n = some a' → a' = a) :
-    knownC (GF := GF) γ ρ C ∗ ghostMapElem ρ.cm n DFrac.discard a ∗ instIs γ n a ⊢
-      knownC γ ρ (GMap.insert n a C) := by
-  unfold knownC
-  iintro ⟨#HC, #Hn, #Hi⟩
-  cases hn : C.lookup n with
-  | some a' =>
-    have := h a' hn; subst this
-    rw [GMap.insert_id C n a' hn]
-    iexact HC
-  | none =>
-    iapply (BigSepM.bigSepM_insert (show get? C n = none from hn)).2
-    iframe #
-
 /-- The stack's instances and their pointers. -/
 def stackElems (ρ : ReplNames) (S : List Node) (ptrs : List Loc) : IProp GF :=
   iprop([∗list] i ↦ n ∈ S, ∃ p, ⌜ptrs[i]? = some p⌝ ∗ ghostMapElem ρ.ptrs n DFrac.discard p)
 
 instance stackElems_persistent (ρ : ReplNames) (S : List Node) (ptrs : List Loc) :
     Persistent (stackElems (GF := GF) ρ S ptrs) := by unfold stackElems; infer_instance
-
-theorem lockInvExec_open (γ : ProtoNames) (ρ : ReplNames) (isp : List GoSlice) (crt : GoSlice) :
-    lockInvExec (GF := GF) γ ρ isp crt ⊣⊢ ∃ xs : XS, liAt γ ρ isp crt xs := .rfl
-
-theorem knownC_open (γ : ProtoNames) (ρ : ReplNames) (C : GMap Node InstAttrs) :
-    knownC (GF := GF) γ ρ C ⊣⊢
-      [∗map] n ↦ a ∈ C, ghostMapElem ρ.cm n DFrac.discard a ∗ instIs γ n a := .rfl
 
 /-- The package's `stack` holds the instances of `S` (bottom first). -/
 def stackOwn (ρ : ReplNames) (S : List Node) : IProp GF :=
@@ -349,11 +306,6 @@ theorem euOwn_open [model.GrN] (euS : GoSlice) (X : List Node) :
     euOwn (GF := GF) euS X ⊣⊢ ∃ euv : List w32, euS ↦* euv ∗
       ⌜euv.length = model.nR ∧ ∀ (q : Nat) (e : w32), euv[q]? = some e →
         -1 ≤ sint.Z e ∧ ∀ i : Int, 0 ≤ i → i ≤ sint.Z e → ((q : Int), i) ∈ X⌝ := .rfl
-
-/-- `PrevValTag`: the last result of the executed RMWs, at key 0. -/
-def pvtOwn (pvt : Loc) (ents : List ExecEntry) : IProp GF :=
-  iprop(∃ pm : GMap w64 gryffproto.ValTag, pvt ↦$ pm ∗
-    ⌜(∀ kk, kk ≠ W64 0 → pm.lookup kk = none) ∧ (pm.lookup (W64 0)).map vtOfGo = lastRes ents⌝)
 
 end defs
 

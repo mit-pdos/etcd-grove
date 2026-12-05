@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.authpb.UserAddOptions__PbModelUnmarsh
 public import Proof.go_etcd_io.etcd.api.v3.authpb.UserAddOptions__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.authpb.UserAddOptions__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.authpb.UserAddOptions__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -77,11 +78,20 @@ theorem pbUserAddOptsC_ownedOk_linked : PbOwnedOk (pbUserAddOptsC (GF := GF)) pb
     UserAddOptions.PbModelIsInit.wp_proof UserAddOptions.PbModelIsNil.wp_proof UserAddOptions.wp_PbModelUnmarshal
     UserAddOptions.PbModelReset.wp_proof
 
+/-- **`pbUserAddOptsC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbUserAddOptsC_marshalFailOk_linked :
+    PbMarshalFailOk (pbUserAddOptsC (GF := GF)) pbUserAddOptsO :=
+  pbMarshalFailOk_of_total _ _ pbUserAddOptsC_codecOk_linked
+    pbUserAddOptsC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbUserAddOptsC_codecOk_linked
 #print axioms pbUserAddOptsC_ownedOk_linked
+#print axioms pbUserAddOptsC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

@@ -661,6 +661,196 @@ theorem DeleteRangeResponse.PbModelSize.wp_proofOwned
                     · iapply Hacc
                       ipureintro; first | exact ⟨rfl, Hc⟩ | exact ⟨trivial, Hc⟩ | exact Hc))
 
+set_option maxHeartbeats 400000000 in
+/-- `specHdrLent`: `wp_proof`'s uncached walk, the header by its `specLent`, the store by
+`pbCacheSt_store_lent` over the whole lent reply (`delRangeRespLent_cells`). -/
+theorem DeleteRangeResponse.PbModelSize.wp_proofHdrLent
+    (wp_SizeVarint : models_lab.pbcodec.SizeVarint.spec (GF := GF) (hG := hG))
+    (wp_StoreInt32 : sync.atomic.StoreInt32.spec (GF := GF) (hG := hG))
+    (wp_HdrSizeLent : ResponseHeader.PbModelSize.specLent (GF := GF) (hG := hG))
+    (wp_KvSize : mvccpb.KeyValue.PbModelSize.spec (GF := GF) (hG := hG)) :
+    DeleteRangeResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG) := by
+  intro l c dqI dqR
+  wp_start as Hlent
+  iunfold delRangeRespLent at Hlent
+  icases Hlent with ⟨%Hl, Hsubs, #Hpb, %Huf⟩
+  iunfold delRangeRespSubsLent at Hsubs
+  icases Hsubs with ⟨%ph, %ss, %ps, #HH, #HD, #HP, #HS, Hh, #Hks⟩
+  ihave #Hpb' := Hpb
+  iunfold pbMsg at Hpb'
+  icases Hpb' with ⟨⟨%γ, #Hinv⟩, ⟨%us, #HU, #HUs⟩, -⟩
+  ihave %Hul := ownSlice_len _ _ _ $$ HUs
+  ihave %Hsl := ownSlice_len _ _ _ $$ HS
+  ihave %Hll := BigSepL2.bigSepL2_length $$ Hks
+  ihave #Hsf : iprop(True) $$ []
+  · itrivial
+  wp_auto; simp only [decide_eq_false Hl]; wp_auto
+  -- the size: `Header`'s, `Deleted`'s, each element's, then the unknown fields'
+  all_goals obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
+  all_goals rcases c with ⟨_ | h, x, ks, u⟩
+  all_goals simp only [optHdrLent] at Huf Hul Hll ⊢
+  -- `Header`
+  all_goals first
+    | (icases Hh with %Hph
+       try wp_auto
+       try simp only [Hph, decide_true, Bool.not_true]
+       try wp_auto)
+    | (iunfold hdrLent at Hh
+       icases Hh with ⟨%Hphn, Hhr⟩
+       try wp_auto
+       try simp only [decide_eq_false Hphn, Bool.not_false]
+       try wp_auto
+       wp_apply (wp_HdrSizeLent ph _ dqI dqR) $$ [$Hpkg Hhr] as %k1 ⟨%Hk1L, Hh⟩
+       · iunfold hdrLent
+         isplitr
+         · ipureintro; exact Hphn
+         iexact Hhr
+       have Hk1 := fun (_ : false = false ∨ false = true) => Hk1L
+       wp_apply wp_SizeVarint
+       try wp_auto)
+  -- `Deleted`
+  all_goals wp_if_destruct
+  all_goals (try (wp_apply wp_SizeVarint; try wp_auto))
+  -- the elements
+  all_goals
+    ihave HI : (∃ (j : Nat) (nv : w64) (ev : Loc), "i" ∷ i_ptr ↦ W64 j ∗ "n" ∷ n_ptr ↦ nv ∗
+        "e" ∷ e_ptr ↦ ev ∗
+        "Hacc" ∷ (⌜rc.prevKvs = ks ∧ delRangeRespSize rc < 2 ^ 63⌝ -∗
+          [∗list] q;e ∈ ps.take j;ks.take j, kvFresh q e) ∗
+        "%Hj" ∷ ⌜j ≤ ks.length⌝ ∗
+        "%Hn" ∷ ⌜delRangeRespSize rc < 2 ^ 63 →
+          sint.Z nv = (delRangeRespPre rc + kvRepSize (rc.prevKvs.take j) : Nat)⌝ : IProp GF) $$ [i n e]
+    · iexists 0, _, _
+      iframe
+      isplitr
+      · iintro -
+        simp only [List.take_zero]
+        iapply BigSepL2.bigSepL2_nil.2; itrivial
+      ipureintro
+      refine ⟨by omega, ?_⟩
+      intro hb
+      subst hrc
+      first
+        | exact delRangeResp_pre0 u ks
+        | exact delRangeResp_preH _ u ks k1 (Hk1 (by first | exact Or.inl rfl | exact Or.inr (hcf rfl))
+            (by rw [delRangeRespSize_eq] at hb; simp [delRangeRespPre, EtcdPb.optLenSize] at hb; omega)) hb
+        | exact delRangeResp_preD none x (by assumption) u ks (W64 0) (by simp [EtcdPb.optLenSize]) hb
+        | exact delRangeResp_preD (some _) x (by assumption) u ks _
+            (by
+              rw [delRangeRespSize_eq] at hb
+              simp only [delRangeRespPre, EtcdPb.optLenSize, Option.map_some] at hb ⊢
+              rw [sizeStep (W64 0) k1 0 _ rfl
+                (Hk1 (by first | exact Or.inl rfl | exact Or.inr (hcf rfl)) (by omega)) (by omega)]
+              simp) hb
+    wp_for HI
+    by_cases hj : j < ks.length
+    · obtain ⟨hc, h0, hsj, hw⟩ := rangeIdx_lt j ss.len Hsl.2 (by omega)
+      simp only [decide_eq_true hc, ↓reduceIte]
+      try simp only [_root_.decide_true, ↓reduceIte]
+      wp_auto
+      simp only [h0, hc, _root_.and_self, ↓reduceIte]
+      obtain ⟨p, hp⟩ : ∃ p, ps[j]? = some p := ⟨_, List.getElem?_eq_getElem (by omega)⟩
+      obtain ⟨en, hen⟩ : ∃ en, ks[j]? = some en := ⟨_, List.getElem?_eq_getElem hj⟩
+      ihave #Hx := BigSepL2.bigSepL2_lookup (Φ := fun _ a b => kvRoC (GF := GF) a b) hp hen $$ Hks
+      ihave #Hxf : iprop(if false = true then kvFresh p en else True) $$ []
+      · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+      wp_apply (wp_load_slice_index (V := Loc) ss (sint.Z (W64 (j : Int))) ps DFrac.discard p h0) as Hs
+      · isplitr
+        · iexact HS
+        ipureintro; rw [hsj]; exact hp
+      try wp_auto
+      wp_apply (wp_KvSize p en _ false) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, Hkwf⟩
+      try wp_auto
+      wp_apply wp_SizeVarint
+      try wp_auto
+      wp_for_post
+      iframe
+      iexists (j + 1), _, p
+      rw [hw]
+      iframe
+      have hen' : rc.prevKvs[j]? = some en := by subst hrc; exact hen
+      have hkb : delRangeRespSize rc < 2 ^ 63 → kvSize en < 2 ^ 63 := by
+        intro hb
+        have := kvRecSize_of_mem_le rc.prevKvs j en hen'
+        rw [delRangeRespSize_eq] at hb
+        unfold kvRecSize at this; omega
+      isplitl [Hacc Hkwf]
+      · iapply (kvFresh_acc_step ps ks j p en _ hp hen (fun h => hkb h.2)) $$ Hacc
+        iintro %h
+        first
+          | (iapply Hkwf; ipureintro; first | exact ⟨rfl, hkb h.2⟩ | exact ⟨trivial, hkb h.2⟩ | exact hkb h.2)
+          | (have hfr := hcf rfl; subst hfr; simp only [↓reduceIte]; iexact Hxf)
+      ipureintro
+      refine ⟨hj, ?_⟩
+      exact delRangeResp_loopStep rc j en hen' nv kw Hn
+        (fun hb => by first | exact Hkw (Or.inl rfl) hb | exact Hkw (Or.inr (hcf rfl)) hb | exact Hkw trivial hb | exact Hkw hb)
+    · have hc := rangeIdx_end j ss.len Hsl.2 (by omega) (by omega)
+      simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
+      have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)
+      try simp only [hft, _root_.decide_false, Bool.false_eq_true, ↓reduceIte, _root_.decide_true]
+      have hjl : j = ks.length := by omega
+      subst hjl
+      have hpl : ps.length = ks.length := Hll
+      have e1 : ps.take ks.length = ps := by rw [← hpl, List.take_length]
+      have e2 : ks.take ks.length = ks := List.take_length
+      simp only [e1, e2]
+      have hrk : rc.prevKvs = ks := by subst hrc; rfl
+      rw [hrk, List.take_length] at Hn
+      have hul : uint.nat us.len = u.length := models_lab.pbcodec.uintOfSint _ _ Hul
+      have hul' : uint.nat us.len = rc.uf.length := by subst hrc; exact hul
+      have Hn' : delRangeRespSize rc < 2 ^ 63 → sint.Z nv = (delRangeRespPre rc + kvRepSize rc.prevKvs : Nat) := by
+        rw [hrk]; exact Hn
+      have key := delRangeResp_loopEnd rc nv us.len hul' Hn'
+      try wp_auto
+      wp_if_destruct
+      all_goals
+        first
+          | obtain ⟨M, hM⟩ := w64_name_lt Hif
+          | obtain ⟨M, hM⟩ := w64_name_nlt Hif
+        rw [← hM] at key
+        rw [← hM] at Hif ⊢
+        subst hrc
+        wp_apply (wp_StoreInt32 _ _)
+        iinv Hinv with >Hi Hclose
+        all_goals (try (show (_ : CoPset) ⊆ _; first | solve_ndisj | simp | trace_state))
+        icases Hi with ⟨%st', %sc', %o', Hst, Hsc, Ho⟩
+        iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
+        iintro Hclose2
+        inext
+        iexists sc'
+        iframe Hsc
+        iintro Hsc
+        imod Hclose2 with -
+        first
+          | imod pbCacheSt_store_lent etcdserverpb.DeleteRangeResponse l _ γ sc' o' _ _
+              (fun hsz => cacheStore_of_sum M _ _ (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩)
+                (key hsz)) _ _ (delRangeRespLent_cells l dqI dqR _)
+              $$ Ho [Hh] with ⟨HR, %o'', Ho⟩
+          | imod pbCacheSt_store_lent etcdserverpb.DeleteRangeResponse l _ γ sc' o' _ _
+              (fun hsz => cacheStore_of_sum M _ _ (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩)
+                (key hsz)) _ _ (delRangeRespLent_cells l dqI dqR _)
+              $$ Ho [] with ⟨HR, %o'', Ho⟩
+        · iunfold delRangeRespLent
+          isplitr
+          · ipureintro; exact Hl
+          isplitl
+          · iunfold delRangeRespSubsLent
+            simp only [optHdrLent]
+            iexists _, _, _
+            iframe HH HD HP HS Hks
+            all_goals first | iexact Hh | (ipureintro; first | assumption | rfl | trivial) | skip
+          isplitr
+          · iexact Hpb
+          · ipureintro; exact Huf
+        imod Hclose $$ [Hst Hsc Ho] with -
+        · inext; iexists st', _, o''; iframe
+        imodintro
+        wp_auto
+        iapply HΦ
+        iframe HR
+        ipureintro; exact key
+
+
 end proof
 
 end EtcdGrove

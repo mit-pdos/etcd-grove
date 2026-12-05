@@ -5,6 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__AuthStatus
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__newHeader
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AdminReplyRo
 
 @[expose] public section
 
@@ -45,17 +46,37 @@ theorem apply.applierV3backend.AuthStatus.wp_proof
   icases Hkv with ⟨⟨%cr, Hsw⟩, Hbk, Hll, Hard⟩
   wp_apply HEn $$ [$Hard] as %en ⟨Hard, -⟩
   wp_apply HRev as %rev -
-  wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
+  iapply wp_fupd
+  wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
   irename «$r0» => Hl
   generalize «$r0_ptr» = l at *
+  ihave %Hlnn := typedPointsto_not_null _ _ _ $$ Hl
+  -- the reply frozen (#81 R-W D9 extended to `AuthStatus`)
+  iStructNamedPrefix Hl "R"
+  imod apply.newHdr_freeze h _ _ $$ [Hhf Hrev] with ⟨%hc, #Hhc⟩
+  · iframe Hhf Hrev Hhpb; ipureintro; exact Hhn
+  imod apply.adminResp_pbMsg etcdserverpb.AuthStatusResponse l _ _ _ $$ [Rstate RsizeCache RunknownFields] with #Hrpb
+  · iframe
+  ipersist RHeader
+  ipersist REnabled
+  ipersist RAuthRevision
+  ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthStatusRespC (GF := GF)) l GoInterface.nil $$ []
+  · iunfold apply.adminRespRo; iright
+    iapply apply.authStatusResp_roC l h hc
+    iframe RHeader Hhc REnabled RAuthRevision Hrpb; ipureintro; exact Hlnn
+  imodintro
   iapply HΦ
   isplitl [Htt]
   · iexact Htt
-  isplitl; rotate_left
-  · first | iexact HeI | iapply applyErrIs_nil
-  iunfold apply.kvOwn
-  iframe Hbk Hll Hard
-  iexists cr; iexact Hsw
+  isplitl
+  · iunfold apply.kvOwn
+    iframe Hbk Hll Hard
+    iexists cr; iexact Hsw
+  isplitr
+  · iapply applyErrIs_nil
+  isplitr
+  · ipureintro; intro _; exact Hlnn
+  iexact Hro
 
 end proof
 

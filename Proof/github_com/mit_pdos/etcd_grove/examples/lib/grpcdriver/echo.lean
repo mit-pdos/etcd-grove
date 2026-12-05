@@ -16,6 +16,7 @@ public import Spec.google_golang_org.protobuf.types.known.wrapperspb.String
 public import Perennial.Spec.context.Background
 public import Proof.context.LibKeysChain
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -84,7 +85,7 @@ theorem echo.wp_proof (wp_freshValue : freshValue.spec (GF := GF) (hG := hG))
       iframe Htok
       ipureintro; exact ⟨⟨rfl, hw⟩, rfl⟩
     isplitl [Hinp]
-    · simp only [pbStringValueT, pbStringValue]
+    · iapply pbStringValueT_send_intro
       iexact Hinp
     isplitl []
     · iapply (ownSlice_nil (V := GoInterface) DFrac.discard)
@@ -95,8 +96,7 @@ theorem echo.wp_proof (wp_freshValue : freshValue.spec (GF := GF) (hG := hG))
     have hr := Hresp rfl
     subst hr
     subst Hm'
-    simp only [pbStringValueRT, pbStringValueR]
-    icases Hrecv with ⟨%Hnn, -, #Hval⟩
+    icases pbStringValueRT_recv_view _ _ $$ Hrecv with ⟨%Hnn, -, #Hval⟩
     try wp_auto
     iunfold drvFacts at Hf
     icases Hf with ⟨%f, #Hfg, #Hfwp⟩

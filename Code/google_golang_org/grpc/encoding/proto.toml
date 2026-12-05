@@ -1,6 +1,9 @@
 # (grpc-model, 2026-12-02, #81 G0) names only: what the grpc model's call path, translated with its
 # bodies, names; its functions are given bodies when a proof reaches them.
-translate = ["!*", "init.0", "codecV2.Name", "Name"]
-imports = ["!*", "google.golang.org/grpc/encoding"]
+# (#81 K-a1, 2026-12-04) with their bodies: the codec `codecV2.Marshal`, `codecV2.Unmarshal` and
+# `messageV2Of`, and the packages they call (`fmt`, `mem`, protobuf's `proto` and `protoadapt`).
+translate = ["!*", "init.0", "codecV2.Name", "Name", "codecV2.Marshal", "codecV2.Unmarshal", "messageV2Of"]
+imports = ["!*", "fmt", "google.golang.org/grpc/encoding", "google.golang.org/grpc/mem",
+  "google.golang.org/protobuf/proto", "google.golang.org/protobuf/protoadapt"]
 
 translate_types = true

@@ -97,10 +97,6 @@ theorem countP_erase_true {α : Type} [DecidableEq α] (f : α → Bool) {l : Li
   have := (List.perm_cons_erase ha).countP_eq f
   rw [this, List.countP_cons, if_pos h]
 
-theorem countP_erase_false {α : Type} [DecidableEq α] (f : α → Bool) (l : List α) (a : α)
-    (h : f a = false) : (l.erase a).countP f = l.countP f := by
-  rw [List.countP_eq_length_filter, List.countP_eq_length_filter, filter_erase_of_false f l a h]
-
 /-! ## The invariant -/
 
 /-- A configuration's in-flight messages and states at `Fin nR` (`Cfg gNet`'s fields are typed

@@ -219,8 +219,8 @@ theorem pbLeaseGrantRespC_ownedOk
     pbLeaseGrantRespO_ownCFresh, pbLeaseGrantRespO_anyC, pbEncC_pbLeaseGrantRespC]
   try dsimp only [pbLeaseGrantRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : LeaseGrantRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : LeaseGrantRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.LeaseGrantResponse) : IProp GF) ⊢ leaseGrantRespAny l

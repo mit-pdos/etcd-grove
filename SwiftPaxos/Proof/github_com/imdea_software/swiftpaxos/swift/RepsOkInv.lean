@@ -295,15 +295,6 @@ theorem repsOk_inv2 (E : CoPset) (hE : ↑spN ⊆ E) (N : Nat) (fr : Bool) (l : 
       (fun a ha e he => ⟨((hok a ha).2 e he).1, hop _ ((hok a ha).2 e he).2.1,
         ((hok a ha).2 e he).2.2⟩) hsize (fun a ha e he => ((hok a ha).2 e he).2.1), hreg⟩
 
-/-- **`RepsOk` from the reports' facts** (`repsOk_inv2`'s first part). -/
-theorem repsOk_inv (E : CoPset) (hE : ↑spN ⊆ E) (N : Nat) (fr : Bool) (l : List GoString)
-    (b' : Nat) (reps : List (Nat × Report)) (hmaj : isMajority N (reps.map Prod.fst))
-    (hN : 1 ≤ N ∧ N ≤ 34) (hb : b' < 2 ^ 31) :
-    sp.inv γ γc γm γl ∗ sp.cfg γc γm N fr l ∗ ([∗list] p ∈ reps, sp.reported γ p.1 b' p.2) ⊢
-      |={E}=> ⌜swift.RepsOk N reps⌝ :=
-  (repsOk_inv2 E hE N fr l b' reps hmaj hN hb).trans
-    (fupd_mono (BI.pure_mono fun h => h.1))
-
 end ghost
 
 end swift

@@ -745,7 +745,7 @@ theorem applierV3backend.UserAdd.wp_step
     iapply apply.mPostF_backend
     iframe
   · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, -⟩)
     · exact absurd Hn Hif
     wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
     ihave Hkv := Hkv $$ Hsw
@@ -783,7 +783,7 @@ theorem applierV3backend.UserDelete.wp_step
     iapply apply.mPostF_backend
     iframe
   · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, -⟩)
     · exact absurd Hn Hif
     wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
     ihave Hkv := Hkv $$ Hsw
@@ -823,7 +823,7 @@ theorem applierV3backend.UserChangePassword.wp_step
     iapply apply.mPostF_backend
     iframe
   · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, -⟩)
     · exact absurd Hn Hif
     wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
     ihave Hkv := Hkv $$ Hsw
@@ -863,7 +863,7 @@ theorem applierV3backend.RoleAdd.wp_step
     iapply apply.mPostF_backend
     iframe
   · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, -⟩)
     · exact absurd Hn Hif
     wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
     ihave Hkv := Hkv $$ Hsw
@@ -978,7 +978,7 @@ theorem applierV3backend.UserGrantRole.wp_step
     iapply apply.mPostF_backend
     iframe
   · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, -⟩)
     · exact absurd Hn Hif
     wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
     ihave Hkv := Hkv $$ Hsw
@@ -1018,7 +1018,7 @@ theorem applierV3backend.RoleGrantPermission.wp_step
     iapply apply.mPostF_backend
     iframe
   · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, -⟩)
     · exact absurd Hn Hif
     wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
     ihave Hkv := Hkv $$ Hsw
@@ -1058,7 +1058,7 @@ theorem applierV3backend.UserRevokeRole.wp_step
     iapply apply.mPostF_backend
     iframe
   · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, -⟩)
     · exact absurd Hn Hif
     wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
     ihave Hkv := Hkv $$ Hsw
@@ -1098,7 +1098,7 @@ theorem applierV3backend.RoleRevokePermission.wp_step
     iapply apply.mPostF_backend
     iframe
   · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, -⟩)
     · exact absurd Hn Hif
     wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
     ihave Hkv := Hkv $$ Hsw
@@ -1138,7 +1138,7 @@ theorem applierV3backend.RoleDelete.wp_step
     iapply apply.mPostF_backend
     iframe
   · -- a response: its header
-    icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
+    icases Hhdr with (%Hn | ⟨%h0, %st0, %sc0, Hh, -⟩)
     · exact absurd Hn Hif
     wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
     ihave Hkv := Hkv $$ Hsw
