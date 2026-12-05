@@ -297,7 +297,7 @@ theorem etcdLeaseRevokeHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   inext
   iintro %resp %err ⟨HS, Hout, Hg, #HSe⟩
   iunfold v3rpc.leaseRevokeOut at Hout
-  icases Hout with (⟨%Hok, Hh⟩ | %Herr)
+  icases Hout with (⟨%Hok, Hh, #Hrpb⟩ | %Herr)
   · icases Hg with (%Hne | ⟨Hres, #Hck⟩)
     · exact absurd Hok.1 Hne
     iunfold v3rpc.leaseHdrOut at Hh

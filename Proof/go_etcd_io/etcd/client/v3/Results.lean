@@ -1087,7 +1087,7 @@ theorem etcd_putHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
       iunfold v3rpc.putApplied at Hap
       ihave %Hew := envWitOk_of_readM E.authOn s E γr $$ Hsrd
       have : ∀ l, Persistent (E.Nx l) := Hew.1
-      icases Hap with ⟨%hm, %x, %x', %l, %skip, %Hst, Hout, #Hcert, Htok, #Hwit, #Hcok, #Hrcpt, %Hwf, HQv⟩
+      icases Hap with ⟨%hm, %x, %x', %l, %skip, %Hst, Hout, #Hrt, #Hcert, Htok, #Hwit, #Hcok, #Hrcpt, %Hwf, HQv⟩
       imod readM_keys E.authOn s E γr x'.log $$ Hsrd Hcok with %Hkeys
       -- with auth off, the KV has reached the put's revision (`kvRevLb_of_srvRevLb`), as
       -- `etcd_putHandlerM` showed
@@ -1262,7 +1262,7 @@ theorem etcd_rangeHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (
       iunfold v3rpc.rangeAnsOkM at Hans
       ihave %Hew := envWitOk_of_readM E.authOn s E γr $$ Hsrd
       have : ∀ l, Persistent (E.Nx l) := Hew.1
-      icases Hans with ⟨%log, #Hcert, #Hcok, #Hrcpt, %Hlog, #Hrl, HQl, Hres⟩
+      icases Hans with ⟨%log, #Hcert, #Hcok, #Hrcpt, %Hlog, #Hrl, HQl, Hres, #Hrt⟩
       imod readM_keys E.authOn s E γr log $$ Hsrd Hcok with %Hkeys
       ihave #HQl' := readQ_of_ansM E.authOn γr d Q o.base.serializable log Hdd $$ HQl
       icases Hres with ⟨%crev, Hres⟩
@@ -1431,7 +1431,7 @@ theorem etcd_deleteHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) 
       iunfold v3rpc.deleteApplied at Hap
       ihave %Hew := envWitOk_of_readM E.authOn s E γr $$ Hsrd
       have : ∀ l, Persistent (E.Nx l) := Hew.1
-      icases Hap with ⟨%hm, %rq', %op', %x, %x', %l, %skip, %Hst, Hout, #Hcert, Htok, #Hwit, #Hcok,
+      icases Hap with ⟨%hm, %rq', %op', %x, %x', %l, %skip, %Hst, Hout, #Hrt, #Hcert, Htok, #Hwit, #Hcok,
         #Hrcpt, %Hwf, HQv⟩
       imod readM_keys E.authOn s E γr x'.log $$ Hsrd Hcok with %Hkeys
       simp only [v3rpc.opDepQ] at *
@@ -1813,7 +1813,7 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
         iunfold v3rpc.txnReadAnsM at Hans
         ihave %Hew := envWitOk_of_readM E.authOn s E γr $$ Hsrd
         have : ∀ l, Persistent (E.Nx l) := Hew.1
-        icases Hans with ⟨%log, #Hcert, #Hcok, #Hrcpt, %Hlog, #Hrl, HQl, Hres⟩
+        icases Hans with ⟨%log, #Hcert, #Hcok, #Hrcpt, %Hlog, #Hrl, HQl, Hres, #Hrt⟩
         imod readM_keys E.authOn s E γr log $$ Hsrd Hcok with %Hkeys
         have hdq : (d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q := by
           rcases HdQ with ⟨-, h⟩ | ⟨h, -⟩
@@ -1863,7 +1863,7 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
         iunfold v3rpc.txnAppliedAns at Hans
         ihave %Hew := envWitOk_of_readM E.authOn s E γr $$ Hsrd
         have : ∀ l, Persistent (E.Nx l) := Hew.1
-        icases Hans with ⟨%tw, %hm, %rq', %t'', %x, %x', %l, %skip, %Hst, Hout, #Hcert, HMint, #Hwit,
+        icases Hans with ⟨%tw, %hm, %rq', %t'', %x, %x', %l, %skip, %Hst, Hout, #Hrt, #Hcert, HMint, #Hwit,
           #Hcok, #Hrcpt, %Hwf, HQv⟩
         imod readM_keys E.authOn s E γr x'.log $$ Hsrd Hcok with %Hkeys
         have HstC := Hst
@@ -3974,7 +3974,7 @@ theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   inext
   iintro %resp %err ⟨HS, Hout, -, #HSe⟩
   iunfold v3rpc.leaseRevokeOut at Hout
-  icases Hout with (⟨%Hok, Hh⟩ | %Herr)
+  icases Hout with (⟨%Hok, Hh, #Hrpb⟩ | %Herr)
   · iunfold v3rpc.leaseHdrOut at Hh
     icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, -⟩
     iunfold v3rpc.hdrFilled at Hfd

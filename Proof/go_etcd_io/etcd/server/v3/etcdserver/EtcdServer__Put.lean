@@ -214,7 +214,7 @@ theorem EtcdServer.Put.wp_proof
       ihave %Hap := apply.putAnswerIs_nil _ _ _ _ $$ Hpo
       obtain ⟨log', rfl⟩ := Hap
       simp only [apply.putAnswerIs]
-      icases Hpo with ⟨Hpo, Hhdr, -⟩
+      icases Hpo with ⟨Hpo, Hhdr, #Hrt⟩
       wp_auto_lc 1
       -- the put's result, with its token
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
@@ -227,7 +227,7 @@ theorem EtcdServer.Put.wp_proof
       isplitr
       · ipureintro; rfl
       iexists hm, x, x', .applied log' false, skip
-      iframe Hpo Hhdr Hcert HMint Hwit Hcok Hrcpt
+      iframe Hpo Hhdr Hrt Hcert HMint Hwit Hcok Hrcpt
       isplitr
       · ipureintro; exact ⟨Hstep, ⟨log', rfl⟩, Hfl' log' false rfl⟩
       isplitr
@@ -294,7 +294,7 @@ theorem EtcdServer.Put.wp_proof
       ihave %Hap := apply.putAnswerIs_nil _ _ _ _ $$ Hpo
       obtain ⟨log', rfl⟩ := Hap
       simp only [apply.putAnswerIs]
-      icases Hpo with ⟨Hpo, Hhdr, -⟩
+      icases Hpo with ⟨Hpo, Hhdr, #Hrt⟩
       wp_auto_lc 1
       -- the put's result, with its token
       icases putQhOn_res ρ.kv op γc Q hm Lq x.log log' skip Hmo $$ HQq with ⟨%Hlt, #HQr⟩
@@ -311,7 +311,7 @@ theorem EtcdServer.Put.wp_proof
       isplitr
       · ipureintro; rfl
       iexists hm, x, x', .applied log' false, skip
-      iframe Hpo Hhdr Hcert HMint Hwit Hcok Hrcpt
+      iframe Hpo Hhdr Hrt Hcert HMint Hwit Hcok Hrcpt
       isplitr
       · ipureintro; exact ⟨Hstep, ⟨log', rfl⟩, Hfl' log' false rfl⟩
       isplitr

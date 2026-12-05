@@ -19293,3 +19293,62 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (the plan `grpc/s11b/LU-PLAN.md`: route (i) in place, `ufWire` (P1), `send` frozen only (P2), D11g, the dist axioms
   on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
   `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.
+
+## 2026-12-05 — D12r/D12kv: the Revoke, Put, DeleteRange, Range and Txn answers keep the reply's runtime cells (`pbMsg`, frozen key-values, frozen `ResponseOp`s) up to the handler (#81 S6R, helper s12i of grpc lead 12; decided, coordinator-E #81 7447266530, the plan `grpc/s12p/S6R-PLAN.md` §2.2-2.4)
+
+- **Spec.** Proved specs and the definitions they name, none named by a trusted statement: `EtcdServer.Put.spec`,
+  `EtcdServer.DeleteRange.spec` (`Spec/…/etcdserver/`), `txn.Txn.specRead` (`Spec/…/etcdserver/txn/Txn.lean`);
+  `leaseRevokedResp` (`etcdserver/LeaseRevoke.lean`, in `EtcdServer.LeaseRevoke.spec`'s post); `rangeReadOk`, `txnReadOk`,
+  `txnAppliedOk` (`etcdserver/InvRead.lean`; the last in `EtcdServer.Txn.spec`'s post); `rangeReadOkM`, `txnReadOkM`
+  (`etcdserver/ReadOn.lean`; in `EtcdServer.Range.spec`'s/`EtcdServer.Txn.spec`'s posts, texts unchanged);
+  `v3rpc.leaseRevokeAns`, `v3rpc.leaseRevokeOut` (`api/v3rpc/InvLease.lean`); `v3rpc.putApplied`, `v3rpc.deleteApplied`,
+  `v3rpc.rangeAnsOkM`, `v3rpc.txnReadAnsM`, `v3rpc.txnAppliedAns` (`api/v3rpc/ServerKV.lean`, through `srvKVAns(M)`; the
+  `kvServer.*` spec texts are generic in `KVAns`, unchanged). SpecPlan: no counterpart (its server specs are over opaque
+  predicates). The txn package's `txn.*Rt` definitions are **not** changed (they reach the seven R-W axioms through
+  `dispatchAnswer`).
+- **Defect.** Too weak for the producers of the frozen reply sends of S6R (next entry): the server's answers forget the
+  reply's hidden cells (`state`, `sizeCache`, `unknownFields`) at every level and the frozen nested messages, which the
+  apply/txn layer's answers already have (R-W D5'/D6'/D7: `apply.revokeRespIs`'s `pbMsg LeaseRevokeResponse r []`;
+  `apply.putAnswerIs`/`deleteAnswerIs`/`txnAnswerIs`'s `txn.putRespRt`/`delRangeRespRt`/`txnRespRt`; `txn.Range.spec`'s
+  `txn.rangeRtIf`; `txn.txn.spec`'s `txn.txnRespRt`, which `specRead` dropped). Compaction and KeepAlive need no change
+  (`compactOutIs` has both `pbMsg`s; the keep-alive handler builds its own literal).
+- **Evidence.** Go: the replies are the applier's and the txn package's literals (`backend.go`'s `LeaseRevoke`, `txn.put`,
+  `txn.deleteRange`, `txn.Range`, `newTxnResp`: unknown fields `nil`); nothing between them and the handler's return writes
+  any hidden cell (the handlers only `fill` the header's ids; `dispatch`'s deferred `proto.Size` is accounted for by
+  `pbMsg`'s invariant, R-W D7/F1).
+- **Change (before → after).**
+  - `EtcdServer.Put.spec`, success arm: `… ∗ apply.appliedHdr x.log (…PutResponse.Header resp) ∗ srvApi.kvLogLb …` →
+    `… ∗ apply.appliedHdr x.log (…) ∗ txn.putRespRt resp (if op.base.prevKV then mvcc.findKey op.key (mvcc.stateAfter
+    x.log) else none) ∗ srvApi.kvLogLb …`.
+  - `EtcdServer.DeleteRange.spec`, success arm: likewise after `appliedHdr`, `txn.delRangeRespRt resp (if
+    op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op' else [])`.
+  - `txn.Txn.specRead`, success arm: `… ∗ txn.respHdrOwn (…TxnResponse.Header resp)` → `… ∗ txn.respHdrOwn (…) ∗
+    txn.txnRespRt resp`.
+  - `leaseRevokedResp E resp`: `… ∗ pbMsg etcdserverpb.ResponseHeader h []` → `… ∗ pbMsg etcdserverpb.ResponseHeader h [] ∗
+    pbMsg etcdserverpb.LeaseRevokeResponse resp []`.
+  - `v3rpc.leaseRevokeAns`, `v3rpc.leaseRevokeOut`, success arm: `… ∗ leaseHdrAns/leaseHdrOut E … (…Header resp)` →
+    `… ∗ leaseHdrAns/leaseHdrOut E … (…Header resp) ∗ pbMsg etcdserverpb.LeaseRevokeResponse resp []` (as D11g's grant).
+  - `rangeReadOk`, `rangeReadOkM`: `… ∗ txn.respHdrOwn (…RangeResponse.Header resp)` → `… ∗ txn.respHdrOwn (…) ∗
+    txn.rangeRespRt resp`; `txnReadOk`, `txnReadOkM`: `… ∗ txn.respHdrOwn (…TxnResponse.Header resp)` → `… ∗
+    txn.respHdrOwn (…) ∗ txn.txnRespRt resp`.
+  - `txnAppliedOk`: `… ∗ apply.appliedHdr x.log (…TxnResponse.Header resp) ∗ srvApi.kvLogLb …` → `… ∗ apply.appliedHdr
+    x.log (…) ∗ txn.txnRespRt resp ∗ srvApi.kvLogLb …`.
+  - `v3rpc.putApplied`: after `apply.putOutcomeIs x.log o resp nil (.applied l false) ∗` add `txn.putRespRt resp (if
+    o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter x.log) else none) ∗`; `v3rpc.deleteApplied`: after
+    `apply.deleteOutcomeIs …` add `txn.delRangeRespRt resp (if op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op'
+    else []) ∗`; `v3rpc.txnAppliedAns`: after `apply.txnOutcomeIs …` add `txn.txnRespRt resp ∗`; `v3rpc.rangeAnsOkM`:
+    `… ∗ (∃ crev, txn.rangeResult …)` → `… ∗ (∃ crev, txn.rangeResult …) ∗ txn.rangeRespRt resp`; `v3rpc.txnReadAnsM`:
+    `… ∗ txn.txnResponseIs false resp …` → `… ∗ txn.txnResponseIs false resp … ∗ txn.txnRespRt resp`.
+  Every change gives more; the producers (`EtcdServer.Put/DeleteRange/Range/Txn/LeaseRevoke`, `txn.Txn`'s `specRead`
+  proof, `kv*Ok_of_serverM`, `lessorRevokeOk_of_server`, `LeaseServer.LeaseRevoke`) pass on what they already held; the
+  consumers (`client/v3/Results.lean`, `LeaseGrantServed.lean`, `v3rpc/Results.lean`, `etcdserver/Results.lean`, the
+  `restart*` examples) drop it until the next entry. New proof-internal lemmas, no trust
+  (`client/v3/ReplySend.lean`): `txn.kvIs_agree`/`txn.kvsIs_agree`/`kvsRoC_kvsIs_agree`, `txn.putResponseIs_agree`,
+  `txn.rangeResponseIs_agree`, the tie of a frozen `ResponseOp`/`TxnResponse` with the old view
+  (`respOpRoC_tie`/`txnRespRoC_tie`/`respOpsRoC_tie`), and the server's reply depth (`txnModelDepth_eq_msgDepth`,
+  `txnRespDepth_le_of_depthOk`).
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s11w/py/reach4m.py` over the
+  changed definitions; output `grpc/s12i/reach-d12.txt`): none (as the plan's `reach-producers.txt`, `reach-chain2.txt`).
+  `EtcdServer.*`, `txn.Txn` are not axioms (`etc/tcb-baseline.txt`).
+- **Decision.** OK: coordinator-E, #81 7447266530 (D12r, D12kv; the `txn.*Rt` definitions unchanged, the ties in new
+  proof-internal lemmas).
