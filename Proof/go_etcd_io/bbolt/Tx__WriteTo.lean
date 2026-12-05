@@ -201,7 +201,7 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
       icases HWr with ⟨%cw, HWr, %hcw⟩
       ihave #Hwr' := Hwr
       iunfold io.writerOk at Hwr'
-      wp_apply Hwr' $$ [Hsl HWr] as %nn %werr ⟨%kk, Hsl, HWr, %Hkk, #Hwe⟩
+      wp_apply Hwr' $$ [Hsl HWr] as %nn %werr ⟨%kk, Hsl, HWr, %Hkk, #Hwe, -⟩
       · iframe
       obtain ⟨hnn, hkkl, hkerr⟩ := Hkk
       rw [metaBuf_length] at hkkl
@@ -375,8 +375,9 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
         osFd fn.1 (DFrac.own (QpMul q.half sync.rfrac).half) (dbFd K.p.ino) ∗
         (k ↪[K.B.rds]{DFrac.own q.half.half} (⟨v, fx⟩ : RdInfo) ∗
           ghostVar K.B.map (QpMul q.half sync.rfrac).half.half (some (v.base, l) : MapSt)))
-      (fun i x => ∀ b, os.heldByte (wtRs C.pages fx) i b → x = b) hplain (by rw [hszZ]; omega)
-      $$ [HWr Hsr Hfo Hfd Hk Hmap] as %wn %cerr ⟨%c', %ys, ⟨Hfo, Hfd, Hk, Hmap⟩, HWr, %Hys⟩
+      (fun i x => ∀ b, os.heldByte (wtRs C.pages fx) i b → x = b) (fun _ => iprop(True)) hplain
+      (by rw [hszZ]; omega)
+      $$ [HWr Hsr Hfo Hfd Hk Hmap] as %wn %cerr ⟨%c', %ys, ⟨Hfo, Hfd, Hk, Hmap⟩, HWr, %Hys, -⟩
     · rw [← fileOwn_eq]; simp only; iframe; iframe #
     try wp_auto
     obtain ⟨hwnl, hylen, hHd, herr, hc'⟩ := Hys

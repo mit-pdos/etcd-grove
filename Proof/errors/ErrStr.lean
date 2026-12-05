@@ -5,7 +5,7 @@
 Moved unchanged from `Proof/net/http/Boundary.lean` (F2b-2 (a), 2026-12-05, ledger): the vocabulary is
 about `errors` only, and the error sources below `net/http` (bbolt, `io`, `os`) state it of their errors
 (the `errStrOk` of a streamed request body's `Read` errors, F2b-2 in `notes/audit.md`). The namespace
-stays `http`, so no user changes.
+stays `http`, so no user changes. Generic in `HasLC` since F2b-2 (b) (2026-12-05: `io.CopyN`'s spec, generic, states it).
 -/
 module
 
@@ -26,7 +26,7 @@ open Iris Iris.BI
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- **An error `ei` is of a well-formed error tree** (persistent; Perennial's `errors.errorIsTree`):

@@ -61,6 +61,9 @@ theorem os.File.readerAtOk (hRead : os.File.ReadAt.specRacyLt (GF := GF) (hG := 
       rw [hpe]; intro ii T h _; cases h; exact ⟨pe, rfl⟩
   iapply HΦ
   iframe
+  isplitr
+  rotate_left
+  · iright; itrivial
   ipureintro
   refine ⟨h1, h2, fun i x hx hi bt hh => ?_, hty⟩
   have := h3 (o.toNat + i) bt hh (by omega) (by omega)

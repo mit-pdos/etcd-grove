@@ -17803,3 +17803,16 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.** A move: the definitions mention only `errors`' vocabulary (`errorIsTree`, `TreeTyped`, `IsPointerError`) and Goose's `methods`; Go's `fmt.Errorf` without `%w` returns `errors.New(s)` (go1.27.3 `fmt/errors.go`), `ErrorfPlain.spec`'s post.
 - **Reach.** None: no statement changes.
 - **Decision.** Step (a) of F2b-2 (coordinator-E 7440891435: "F2b-2 on `f2b/2026-12-05` in the order (a), (b), (d), (c)"); the move is the vocabulary those steps need.
+
+## 2026-12-05 — F2b-2 step (b): `io.CopyN`'s error is `nil`, `io.EOF` or an error of its writer's `Write` or its reader's `ReadAt` (F2b-2 of `notes/audit.md`; plan OK'd, coordinator-E #89 7440891435)
+
+- **Specs.** `io.writerOk`, `io.readerAtOk` (`Proof/io/SectionReader.lean`, the `io.Writer`/`io.ReaderAt` contracts); `io.CopyN.spec` (`Spec/io/CopyN.lean`, proved).
+- **Defect.** `CopyN`'s post says nothing of its error but whether it is `nil`, so `bbolt.Tx.WriteTo` cannot say its copy error's `errStrOk`, which the chain up to `streamReaderOk` needs (F2b-2).
+- **Change.**
+  - The two contracts take an error predicate `E : GoInterface → IProp GF` (default `fun _ => True`, so their users are unchanged): `Write`'s and `ReadAt`'s error is `nil` or an `E`-error.
+  - `CopyN.spec` quantifies `E` and takes both contracts at it; its post gains `http.errStrOk err ∨ E err` (`nil` or `io.EOF`, an `errors.New` error; or what a `Write` or `ReadAt` returned).
+  - Steps (c) and (d) instantiate `E` with `errStrOk` at the pipe's writer and the `*os.File`'s `ReadAt`.
+  - `http.errTreeOk`/`errStrOk` (`Proof/errors/ErrStr.lean`) are generic in `HasLC` (they were at `HasLC.hasLC` only), as `CopyN`'s spec is; the statements are otherwise unchanged.
+- **Evidence.** Go 1.27's `io.go`: `copyBuffer` returns `ew` (the writer's error) or `er` (the reader's, unless `io.EOF`), and `ErrShortWrite`/`errInvalidWrite` only when the writer breaks its contract (`0 ≤ nw ≤ nr`, `nw = nr` when `ew == nil`); a `LimitedReader` returns its source's error or `io.EOF`; a `SectionReader` within its section returns `ReadAt`'s; `CopyN` returns `nil`, or `io.EOF` in place of a `nil` error. Proved over the translation.
+- **Reach.** `CopyN`'s one caller, `bbolt.Tx.WriteTo`, takes `E` as `True` until its post changes at F2b-2's end.
+- **Decision.** Step (b) of F2b-2 (coordinator-E 7440891435).
