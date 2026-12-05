@@ -4005,9 +4005,11 @@ zero `Once`; local: U11d's `Proof/go_etcd_io/bbolt/Open/OnceOwn.lean` (`Once.wp_
   chaining `TraceFire` (`TraceFireN`) use.
 - **Local workaround.** `aupd_wand_post` (`Proof/go_etcd_io/raft/v3/TracedHooksDraft.lean`), proved
   from `aupd_intro`, `aupd_aacc` and `atomic_acc_wand`, the update before the wand so that
-  `iapply` fixes the postcondition first.
+  `iapply` fixes the postcondition first. (Now in `Proof/go_etcd_io/raft/v3/TracedCap.lean`.) A second copy,
+  `walAupd_wand_post` (`Proof/go_etcd_io/etcd/server/v3/storage/wal/AuFrame.lean`, 2026-12-05, B4-R item 3: the
+  WAL callees' `Nc` updates, `au_frameComm`), because the WAL does not import raft's internals.
 - **Proposed (general).** Port `atomic_update_wand` to Iris-Lean (upstream of Perennial's pin), with
-  `rocq_alias`; then drop the local copy.
+  `rocq_alias`; then drop the local copies.
 - **Status.** Recorded only.
 
 ## `cleanup_bool_decide`'s `decide_true` became ambiguous, and the macro's `try` hides it (2026-11-10, trace-check Q8 slice 14)

@@ -191,6 +191,7 @@ theorem openWALFromSnapshot.wp_proof
   let fo : Option WalDur → Option WalDur :=
     fun o => o.map (fun d => { d with unl := max d.unl (walOpenPos (d.H.map WalOpG.toM) (snapPairOf (so.map SnapC.model)).1) })
   ihave Hau := au_own (WalFs.walDirIsI a.dir i) (some d0) fo WalFs.walAuMask $$ Hdisk
+  ihave Hau := au_frameComm _ _ _ (notCrashed (hC := hG.goose_localGS.goose_crashGS)) _ $$ Hau
   wp_apply (hOpen cfg.Logger' a.R a.jr a.r a.dir go!"wal" walsnap_ptr (snapPairOf (so.map SnapC.model)) qp
       (fun o => iprop(⌜o = some d0⌝ ∗ WalFs.walDirIsI a.dir i (fo (some d0)))) i hia hnm hca hpf)
     $$ [Hpath Hres Hcp Htok Hau] as %w %err ⟨Hpath, Hres, %o, ⟨%ho, Hdisk⟩, Ho⟩
@@ -237,6 +238,7 @@ theorem openWALFromSnapshot.wp_proof
   · isplitr
     · imodintro; iexact Hor1
     iexact Hdisk
+  ihave Hau := au_frameComm _ _ _ (notCrashed (hC := hG.goose_localGS.goose_crashGS)) _ $$ Hau
   wp_apply (hReadAll a.R a.jr a.r a.dir go!"wal" w (snapPairOf (so.map SnapC.model)) qp (Qp.half 1)
       (fun d => iprop(⌜d = d1⌝ ∗ WalFs.walDiskAtI a.dir i d1)) i hia hca)
     $$ [Hpath Hcp Hop Hau] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, %d2, ⟨%hd2, Hdisk⟩, Hr⟩
@@ -310,6 +312,7 @@ theorem openWALFromSnapshot.wp_proof
     ihave Hcp := WalFs.osCallPerm_halfJoin _ 1 $$ Hc2 Hcp
     iunfold WalFs.walDiskAtI at Hdisk
     ihave Hau := au_own (WalFs.walDirIsI a.dir i) (some d1) (fun x => x) WalFs.walAuMask $$ Hdisk
+    ihave Hau := au_frameComm _ _ _ (notCrashed (hC := hG.goose_localGS.goose_crashGS)) _ $$ Hau
     wp_apply (hRepair cfg.Logger' a.R a.jr a.r a.dir go!"wal" qp
         (fun o => iprop(⌜o = some d1⌝ ∗ WalFs.walDirIsI a.dir i (some d1))) i hia hnm hca hpf)
       $$ [Hpath Hres Hcp Htok Hau] as %brep ⟨Hpath, Hres, Hcp, Htok, %o2, ⟨%ho2, Hdisk⟩⟩
@@ -360,6 +363,7 @@ theorem openWALFromSnapshot.wp_proof
   let fd : WalDur → WalDur := fun d => { d with H := d.H ++ walDropOps pd }
   ihave Hau := au_ownP (WalFs.walDiskAtI a.dir i) (fun d => d.sized = d1.sized) d1 rfl fd
     WalFs.walAuMask $$ Hdisk
+  ihave Hau := au_frameComm _ _ _ (notCrashed (hC := hG.goose_localGS.goose_crashGS)) _ $$ Hau
   wp_apply (hDrop a.R a.jr a.r w a.dir i pd d1.sized
       (fun d => iprop(⌜d = d1⌝ ∗ WalFs.walDiskAtI a.dir i (fd d1)))) $$ [Hwfd Hau] as %err3 Hdr
   · iframe; iframe #

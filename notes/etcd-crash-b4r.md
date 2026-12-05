@@ -7,7 +7,7 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
 ## START HERE (worker-b57933be, B4-R item 5, 2026-12-05; item 2's below)
 
-Branch `b4r-split/2026-12-05` (`f7ea666822`). The R4-free part of item 5: `srvKeepRF` at a crash gives the next start's
+Branch `b4r-split/2026-12-05` (`94da0f9c81`). The R4-free part of item 5: `srvKeepRF` at a crash gives the next start's
 keep-form image at `L'`.
 - **Statement** `srvKeepRF_crash.law` (`P/CrashImageKRF.lean`, defs; OK'd by etcd-grove-03, #50 7435105775):
   `memberFirstCrash.law`'s inputs with the restart arm's `srvKeepRF`; out `srvKeyAt kr (.restart false o) ρo γm Dn`,
@@ -25,10 +25,18 @@ keep-form image at `L'`.
   crash then reads from 0 and leaves `walFilesRT`'s files. The bound `pur ≤ snapPos` was wrong (the read is not
   invariant under cuts below the snapshot record: #50 7435121153). **This ties the restart route to `MaxWALFiles = 0`:
   enabling WAL purging bites here.**
-- **Gap 3(b), open** (#50 7435310575): the closed arm needs its files' mark at `|Hs|` (a second crash before `Open`
-  must give back the same `σ`: raft holds `Sr` as durable, so T7's re-choice through `rnDurK` does not apply). `walCrash`
-  (trusted) keeps `m`, so the raise is a ghost step at `walInv`'s start (`notes/wal-p8-handoff.md` proposal 1: `CrashOk`
-  re-proved at `m = |H|`). Asked fd2397cc (the WAL's owner) who takes it.
+- **Gap 3(b), done** (`6a49461e11`, VM green; OK'd 03 #50 7435433612, fd2397cc 7435437060): the closed arm needs its
+  files' mark at `|Hs|` (a second crash before `Open` must give back the same `σ`). The new generation's WAL state starts
+  raised, `raiseM s'` (`m := max m |H|`): `walCrashWal`/`walInv_crash` (statement unchanged), the keep lemmas through
+  `walDurLe`; `walDiskAt_crash_keepS` gives `walSyncedLb … I.length`, `walFilesRT_crash`/`walHistH_crashRT` the new
+  generation's `walSyncedLb (W := W') dir 0 j`. Why sound: `CrashPure.lean`'s note (the map halves are the WAL layer's
+  own ghost, `WalAbsD` reads `m` only as bounds, `walStCrashS` stays at the unraised `s'`). The no-save rows
+  (`walNoSaveD`, `BootLeft`'s blank rows) carry `d.pur = 0` too.
+- **Item 3, done** (`94da0f9c81`, #50 7436069310): the restart route's WAL callees (`openAtIndex`/`Open`/`OpenForRead`,
+  `ReadAll`, `openLast`/`Repair`, `ValidSnapshotEntries`/`Unsaved`, `RecordSnapshotDrop` with `walTail_append`) take
+  `notCrashed -∗ AU <…> <…, COMM notCrashed ∗ Q>` in place; plain callers through `au_frameComm` (`AuFrame.lean`).
+- **Next:** assemble `srvKeepRF_crash_law_holds` once 94365971's point 1 (`walFilesK` with `pur = 0` and the synced
+  mark, `srvArmLends` in `srvKeepRF`) is on `b4r-r4`.
 
 ## START HERE (worker-b57933be, B4-R item 2, 2026-12-05; B4R-11's below)
 

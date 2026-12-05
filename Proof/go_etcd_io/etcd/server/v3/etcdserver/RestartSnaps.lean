@@ -312,6 +312,7 @@ theorem wal.ValidSnapshotEntries.specFiles_of_spec
   have hnm : NameOk go!"wal" := by unfold NameOk; decide
   iunfold WalFs.walDiskAtI at Hdisk
   ihave Hau := au_own (WalFs.walDirIsI a.dir i) (some d) (fun x => x) WalFs.walAuMask $$ Hdisk
+  ihave Hau := au_frameComm _ _ _ (notCrashed (hC := hG.goose_localGS.goose_crashGS)) _ $$ Hau
   wp_apply (hVSE lg a.R a.jr a.r a.dir go!"wal" qp
       (fun o => iprop(⌜o = some d⌝ ∗ WalFs.walDirIsI a.dir i (some d))) i hia hnm hca hpf)
     $$ [Hzap Hpath Hres Hcp Htok Hau] as %sl %err ⟨Hpath, Hres, Hcp, Htok, %o, ⟨%ho, Hdisk⟩, Hr⟩
@@ -405,6 +406,7 @@ theorem wal.ValidSnapshotEntries.specFilesR_of_spec
   have hnm : NameOk go!"wal" := by unfold NameOk; decide
   iunfold WalFs.walDiskAtI at Hdisk
   ihave Hau := au_own (WalFs.walDirIsI a.dir i) (some d) (fun x => x) WalFs.walAuMask $$ Hdisk
+  ihave Hau := au_frameComm _ _ _ (notCrashed (hC := hG.goose_localGS.goose_crashGS)) _ $$ Hau
   wp_apply (hVSE lg a.R a.jr a.r a.dir go!"wal" qp
       (fun o => iprop(⌜o = some d⌝ ∗ WalFs.walDirIsI a.dir i (some d))) i hia hnm hca hpf)
     $$ [Hzap Hpath Hres Hcp Htok Hau] as %sl %err ⟨Hpath, Hres, Hcp, Htok, %o, ⟨%ho, Hdisk⟩, Hr⟩
