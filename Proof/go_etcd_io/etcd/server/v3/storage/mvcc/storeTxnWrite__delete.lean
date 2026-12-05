@@ -189,7 +189,7 @@ theorem mvcc.storeTxnWrite.delete.wp_proof
     · iapply (mvcc.changesAre_snoc ps ilog pend (.del k) «$r0_ptr» _ Hps hkvm') $$ [Hkvs Hkv]
       iframe Hkvs
       iunfold mvcc.kvPtrIs
-      iexists key, st, _, sc
+      iexists key, st, sc
       iframe Hkey
       simp only [↓reduceIte]
       iexists slice.nil

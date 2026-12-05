@@ -16516,3 +16516,26 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `authRoleRevokePermission`. Stronger answers; the one weaker point, `respOk`'s caller no longer free to frame the
     hidden cells, no proof used.
 - **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 7430111726 (D9: all 11 admin kinds), 2026-12-05.
+
+## 2026-12-05 — R-W D1: mvcc's fresh key-value has nil unknown fields (`mvcc.kvPtrIs`) (#81 route R-W, helper s8r4 of grpc lead 9; decided, coordinator-E #81 7429556514)
+
+- **Spec.** Definition `mvcc.kvPtrIs` (`Proof/go_etcd_io/etcd/server/v3/storage/mvcc/InvStore.lean`), in `rangeKvs`
+  (a `RangeResult`'s `KVs`: the posts of the range reads, `storeTxnCommon.rangeKeys`, `Range`, …), the `put`/`delete`
+  previous key-value (`txn/Write.lean`), `changesAre` (`watchableStoreTxnWrite.End`), `txn.kvAt`, and mvcc's API contracts
+  (`mvcc/Api/{RangeApi,ReadOpsApi,TxnOpsApi}.lean`, through `rangeOutcome`/`changesAre`, in `isMvcc`). No axiom's
+  statement names it; two reach it in their pres: `EtcdServer.rangeStream.wp_proof` and
+  `EtcdServer.leaseTimeToLive.wp_proof` take `isServerReadM`, which holds `□ isMvcc` (more pre, a weaker claim;
+  sound). (`proto.Size.wp_proof` names `respHdrOwn`, `rangeResponseIs`, `roTxnRespRd`, none of which contains it; T1's
+  `proto.Unmarshal.wp_proof` names none.) SpecPlan: no counterpart.
+- **Defect.** F1: a fresh key-value's unknown fields were any slice (`∃ uf`), so a reply holding it (`PrevKv`, a
+  range's `Kvs`) could not put its hidden cells in protobuf's invariant with the content protobuf's `KeyValue` view
+  (`kvRoC`) needs (nil unknown fields: `pbMsg_alloc` needs `uf ↦* bytes` with valid wire bytes).
+- **Evidence.** Every producer builds it with nil unknown fields: the literals of `kvstore_txn.go` (`put`, `delete`:
+  `&mvccpb.KeyValue{…}`), and `rangeKeys`' `kv.Unmarshal(vs[i])`, at `KeyValue` nil by T1-nil (ledger 2026-12-05,
+  `notes/axiom-review/` T1-nil review).
+- **Change.** `kvPtrIs full p kv`: before `∃ ks st uf sc, ks ↦*□ kv.key ∗ (… p ↦ {…, unknownFields' := uf, …})`;
+  after `∃ ks st sc, ks ↦*□ kv.key ∗ (… p ↦ {…, unknownFields' := slice.nil, …})` (both arms). More precise, the
+  producers prove it with the field read as `slice.nil`; the consumers' patterns drop `uf`. New lemma
+  `mvcc.kvPtrIs_roC : kvPtrIs true p kv ⊢ |={E}=> kvRoC p (kvCOf kv)` (`txn/KvPtrRoC.lean`: fields persisted,
+  `pbMsg_alloc`).
+- **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 2026-12-05.

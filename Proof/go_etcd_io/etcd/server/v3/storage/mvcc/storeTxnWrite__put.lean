@@ -199,7 +199,7 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
       · iapply (mvcc.changesAre_snoc ps ilog pend (.put k v leaseID) «$r0_ptr» _ Hps hkvm') $$ [Hkvs Hkv]
         iframe Hkvs
         iunfold mvcc.kvPtrIs
-        iexists key, st, _, sc
+        iexists key, st, sc
         iframe Hkey
         simp only [↓reduceIte]
         iexists value

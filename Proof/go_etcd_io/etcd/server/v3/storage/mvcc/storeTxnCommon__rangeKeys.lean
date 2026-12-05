@@ -379,7 +379,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
             isplitl []
             · ipureintro; exact hfind
             iunfold mvcc.kvPtrIs
-            iexists ksi, zeroValDef, slice.nil, 0
+            iexists ksi, zeroValDef, 0
             isplitl []
             · rw [mvcc.findKey_key hfind]; iexact Hks
             simp only [Bool.false_eq_true, ↓reduceIte]
@@ -842,7 +842,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
               isplitl []
               · ipureintro; exact hfind
               iunfold mvcc.kvPtrIs
-              iexists ks', st, slice.nil, sc
+              iexists ks', st, sc
               isplitl []
               · iexact Hks'
               simp only [↓reduceIte]
