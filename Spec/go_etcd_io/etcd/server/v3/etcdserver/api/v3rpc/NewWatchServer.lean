@@ -33,7 +33,8 @@ migration, 2026-11-05: in place of the watchable store's names, whose tag it was
 its configuration's logger, request budget and progress interval (read-only; the interval at most
 `2 ^ 62` nanoseconds, the interval's lock invariant; the constructor raises a local copy to `100ms`
 if it is below, J8a-3: the fork no longer writes `s.Cfg`): a `WatchServer` holding a
-`*watchServer` (`isWatchServer`). The configuration's logger nil or a zap logger (premise fixes 6). -/
+`*watchServer` (`isWatchServer`), whose member id is the server's (`srvMemberIDAddr s ↦□ mid`, what `MemberID()`
+returns: #84 part 2, ledger 2026-12-05). The configuration's logger nil or a zap logger (premise fixes 6). -/
 abbrev v3rpc.NewWatchServer.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (tag : GName) (wsl lg0 : Loc) (m d : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -43,7 +44,8 @@ abbrev v3rpc.NewWatchServer.spec : Prop :=
     (App (Val (@! v3rpc.NewWatchServer)) (Val #s))
   {{ (ws : GoInterface), RET #ws; ∃ (p lg : Loc) (cid mid : w64),
       ⌜ws = interface.mkOk (go.GoType.PointerType v3rpc.watchServer.ty) #p⌝ ∗
-      v3rpc.isWatchServer p ⟨s, E, wsl, tag, cid, mid, lg, m + W64 (512 * 1024)⟩ }}
+      v3rpc.isWatchServer p ⟨s, E, wsl, tag, cid, mid, lg, m + W64 (512 * 1024)⟩ ∗
+      srvMemberIDAddr s ↦□ mid }}
 
 end spec
 

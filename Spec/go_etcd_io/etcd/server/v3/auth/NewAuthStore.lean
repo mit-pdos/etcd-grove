@@ -106,9 +106,11 @@ at the etcd pin):
   `Marshal` (#89 step 1b, 2026-12-04; `notes/axiom-review/newauthstore-nofit.md`: until then any
   `r`, and `UserGrantRole(nil)` or a grant of a role named `"\xff"` panics). (#89 step 1c,
   2026-12-05; `notes/axiom-review/newauthstore-reqclause.md`, A-D, Go tests
-  `examples/axiomcx/newauthstorereqclause/`) Still false through A (open, step 1c-A): the write right `RW` lends
-  the auth buckets with any contents, which a holder of the client half can make undecodable between
-  two calls (every reader of a record `lg.Panic`s; `newauthstore-1c.md`). The contract has no `HasRole` clause (until then
+  `examples/axiomcx/newauthstorereqclause/`) (#89 step 1c-A, 2026-12-05) The write right `RW`
+  lends the auth buckets idle and decodable (`srvRestRW`: `rbOwnIn` of `auth.authBkts`, `authRecsOk`), so
+  what the store's read transactions see decodes; until then any contents with any write pending, which a
+  holder of the client half could make undecodable between two calls, or in the read view only under a held
+  batch session (every reader of a record `lg.Panic`s; `newauthstore-reqclause.md`, A; `newauthstore-1c.md`). The contract has no `HasRole` clause (until then
   `{{ ⌜adminAdmitted M⌝ }} … {{ True }}`, false: `HasRole` takes the batch lock, which runs the frozen
   post-lock hook, B, and reads the backend, a nil dereference once it is closed, C); its one user,
   `authApplierV3.RoleGet`, does not reach it in the mode `off`.

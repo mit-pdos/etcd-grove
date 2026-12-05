@@ -1,0 +1,40 @@
+=== RUN   TestRecvKeysStable
+    recv_test.go:179: served 4050 replies; 50 saved replies unchanged, pairwise disjoint
+--- PASS: TestRecvKeysStable (1.51s)
+=== RUN   TestRecvIntoOwnedReply
+--- PASS: TestRecvIntoOwnedReply (0.25s)
+=== RUN   TestRecvNilAndEmptyKeys
+    recv_test.go:241: nil Keys decodes as: Keys==nil true len 0
+    recv_test.go:248: key 0: nil false len 0 cap 0
+    recv_test.go:248: key 1: nil false len 0 cap 0
+    recv_test.go:248: key 2: nil false len 1 cap 8
+--- PASS: TestRecvNilAndEmptyKeys (0.00s)
+=== RUN   TestSendKeysOnlyRead
+--- PASS: TestSendKeysOnlyRead (0.52s)
+=== RUN   TestRecvKeysStable
+    recv_test.go:179: served 4050 replies; 50 saved replies unchanged, pairwise disjoint
+--- PASS: TestRecvKeysStable (1.45s)
+=== RUN   TestRecvIntoOwnedReply
+--- PASS: TestRecvIntoOwnedReply (0.26s)
+=== RUN   TestRecvNilAndEmptyKeys
+    recv_test.go:241: nil Keys decodes as: Keys==nil true len 0
+    recv_test.go:248: key 0: nil false len 0 cap 0
+    recv_test.go:248: key 1: nil false len 0 cap 0
+    recv_test.go:248: key 2: nil false len 1 cap 8
+--- PASS: TestRecvNilAndEmptyKeys (0.00s)
+=== RUN   TestSendKeysOnlyRead
+--- PASS: TestSendKeysOnlyRead (0.54s)
+=== RUN   TestRecvKeysStable
+    recv_test.go:179: served 4050 replies; 50 saved replies unchanged, pairwise disjoint
+--- PASS: TestRecvKeysStable (1.48s)
+=== RUN   TestRecvIntoOwnedReply
+--- PASS: TestRecvIntoOwnedReply (0.25s)
+=== RUN   TestRecvNilAndEmptyKeys
+    recv_test.go:241: nil Keys decodes as: Keys==nil true len 0
+    recv_test.go:248: key 0: nil false len 0 cap 0
+    recv_test.go:248: key 1: nil false len 0 cap 0
+    recv_test.go:248: key 2: nil false len 1 cap 8
+--- PASS: TestRecvNilAndEmptyKeys (0.00s)
+=== RUN   TestSendKeysOnlyRead
+--- PASS: TestSendKeysOnlyRead (0.52s)
+PASS

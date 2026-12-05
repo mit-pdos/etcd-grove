@@ -154,7 +154,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     icases membership.memAt_halve bc.cl' ms _ $$ Hmem0 with ⟨HmemL, HmemA⟩
     imod membership.rcDgSlot_fresh bc.cl' dp _ $$ [Hdgf Hdgp] with Hdg
     · iframe Hdgf Hdgp
-    imod membership.rcLockInv_boot bc.cl' ms _ rp hsz $$ [HmemL Hrm Hrmm Hver Hdg] with ⟨%γcv, Hinv, Hhalf⟩
+    imod membership.rcLockInv_boot bc.cl' ms _ rp hsz (bootGo.memMap_voters _ _) $$ [HmemL Hrm Hrmm Hver Hdg] with ⟨%γcv, Hinv, Hhalf⟩
     · isplitl [HmemL]
       · iexact HmemL
       isplitr
@@ -302,7 +302,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · ileft
       ipureintro; exact herr
   · -- a restart
-    obtain ⟨Hbx, Himg, Hloc⟩ := Hr Hhw
+    obtain ⟨Hbx, Himg, Hloc1, Hloc2, Hvot⟩ := Hr Hhw
+    have Hloc : (mem' !! id).isSome ∧ GMap.size mem' ≤ 2 ^ 62 := ⟨Hloc1, Hloc2⟩
     have hRecO := hRec false
     simp only [Bool.false_eq_true, ↓reduceIte] at hRecO
     simp only [↓reduceIte]
@@ -410,6 +411,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
       · iexact HmemL
       isplitr
       · ipureintro; exact Hms'.2
+      isplitr
+      · ipureintro; exact Hvot
       isplitr
       · iunfold membership.rcLocalIn
         iexists id
