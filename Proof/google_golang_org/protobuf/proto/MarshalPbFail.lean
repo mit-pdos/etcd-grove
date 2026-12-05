@@ -35,7 +35,7 @@ theorem proto.MarshalPbFail.wp_proof : proto.MarshalPbFail.spec (GF := GF) (hG :
   wp_auto
   wp_apply (wp_modelOf_pb I hty l)
   wp_apply (wp_modelMarshalFail_pb I O hfo _ rfl rfl l c slice.nil [] hm (by simpa using hs))
-    $$ [$Hro $Hnil $Hnilc] as %out %err ⟨-, %Herr⟩
+    $$ [$Hro $Hnil $Hnilc] as %out %err ⟨-, -, %Herr⟩
   obtain ⟨i, rfl⟩ : ∃ i, err = GoInterface.ok i := by
     cases err with
     | nil => exact absurd rfl Herr

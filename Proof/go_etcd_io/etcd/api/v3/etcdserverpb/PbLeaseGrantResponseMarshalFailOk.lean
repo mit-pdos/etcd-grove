@@ -78,11 +78,13 @@ theorem pbLeaseGrantRespC_marshalFailOk
     iunfold pbMsg at Hpb
     icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
     wp_apply (wp_AppendFail l DFrac.discard DFrac.discard ph us c b bs true Hl hbs)
-      $$ [$Hat $HH $HI $HT $HE $Hh $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, -, -, Hbuf, %Herr⟩
+      $$ [$Hat $HH $HI $HT $HE $Hh $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, -, -, Hbuf, Hkp, %Herr⟩
     · simp only [↓reduceIte]; iexact Hsf
     iapply HΦ
     isplitl [Hbuf]
     · iexact Hbuf
+    isplitl [Hkp]
+    · iexact Hkp
     ipureintro; exact Herr
   -- PbModelAppend(b, true) on a fresh owned message: its struct split into its fields
   · intro l (c : LeaseGrantRespC) b bs hbs
@@ -101,10 +103,10 @@ theorem pbLeaseGrantRespC_marshalFailOk
     iStructNamed Hl
     wp_apply (wp_AppendFail l (DFrac.own 1) du ph us c b bs true Hl0 hbs)
       $$ [$Hat $Header $ID $TTL $Error $Hh $unknownFields $HUs $Hb $Hcap]
-      as %b' %err ⟨Header, ID, TTL, Error, HU, HUs, Hbuf, %Herr⟩
+      as %b' %err ⟨Header, ID, TTL, Error, HU, HUs, Hbuf, Hkp, %Herr⟩
     · simp only [↓reduceIte]; iexact Hsf
     iapply HΦ
-    isplitr [Hbuf]
+    isplitr [Hbuf Hkp]
     · unfold leaseGrantRespOwnFresh leaseGrantRespOwnP
       iexists ph
       iframe Hsf
@@ -119,6 +121,8 @@ theorem pbLeaseGrantRespC_marshalFailOk
       iexists du; iexact HUs
     isplitl [Hbuf]
     · iexact Hbuf
+    isplitl [Hkp]
+    · iexact Hkp
     ipureintro; exact Herr
   -- PbModelIsInit(), frozen: the constant `true`
   · intro l (c : LeaseGrantRespC)

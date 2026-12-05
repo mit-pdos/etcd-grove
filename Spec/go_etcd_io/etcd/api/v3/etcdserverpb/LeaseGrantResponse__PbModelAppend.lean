@@ -7,7 +7,7 @@ message alike. The result must fit an `int` (`bs.length + leaseGrantRespSize c <
 marshal (its `Error` valid UTF-8: else the method appends it and returns an error, `ValidString`). Lean-first.
 
 `specFail` (#37, `PbMarshalFailOk`, 2026-12-04): the same call at any content: the method returns `nil`
-only if `error` is valid UTF-8 (the fields and the buffer come back).
+only if `error` is valid UTF-8 (the fields and the buffer come back, and `b`'s array: `sliceKeep`).
 -/
 module
 
@@ -72,7 +72,7 @@ abbrev LeaseGrantResponse.PbModelAppend.specFail : Prop :=
       l.[etcdserverpb.LeaseGrantResponse, go!"TTL"] ↦{dq} c.ttl ∗
       l.[etcdserverpb.LeaseGrantResponse, go!"Error"] ↦{dq} c.error ∗
       l.[etcdserverpb.LeaseGrantResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
-      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
       ⌜err = GoInterface.nil → models_lab.pbcodec.utf8Valid c.error = true⌝ }}
 
 end spec

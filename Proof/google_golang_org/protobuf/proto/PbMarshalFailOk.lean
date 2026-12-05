@@ -17,7 +17,10 @@ protobuf's marshal (`modelMarshal`, `models/protobuf-go/proto/model.go`: protobu
 
 - the append's `nil` only for an `appendOk` content, and `appendOk` implies `marshals`; the buffer comes
   back on every path (`∃ bs', b' ↦* bs' ∗ ownSliceCap w8 b'`; amended 2026-12-04, coordinator-E OK'd,
-  `pb37/lead6/post-81-depth.md`: grpc's `codecV2.Marshal` returns its pooled buffer on error);
+  `pb37/lead6/post-81-depth.md`: grpc's `codecV2.Marshal` returns its pooled buffer on error), and with
+  it `b`'s array (`sliceKeep w8 b b'`, as the success clauses: `b'` is `b[0:N]`, or `b`'s array is owned
+  again; amended 2026-12-05, coordinator-E OK'd on #81, 7428661352, `pb37/lead6/post-81-keep.md`:
+  `codecV2.Marshal` puts the original `*[]byte` back in its pool on error);
 - the append on a fresh message only (`fresh`, the contract's own witness, from its `PbModelSize(false)`
   clause, as `PbCodecOk`'s; for an owned message `O.ownCFresh`): at a type with a message-holding level
   below the root, an append at stale caches recomputes and stores a level's size from its children's
@@ -55,7 +58,7 @@ variable [sem : go.Semantics]
 /-- **A content that does not marshal makes the generated marshal refuse** (see the file header): the
 converse of `PbCodecOk`'s append clause, which takes `marshals` as a premise. A fresh `PbModelAppend(b,
 true)` returns `nil` only for a content meeting `appendOk`, frozen or owned, and `appendOk` implies
-`marshals`; it gives the buffer back on every path. `PbModelIsInit()` returns `true`. `fresh` is the
+`marshals`; it gives the buffer back on every path, and `b`'s array (`sliceKeep`). `PbModelIsInit()` returns `true`. `fresh` is the
 contract's own size-cache witness, from its `PbModelSize(false)` clause (as `PbCodecOk`'s). -/
 def PbMarshalFailOk (I : PbTypeC GF) (O : PbOwned I) : Prop :=
   ∃ (appendOk : I.data.C → Prop) (fresh : Loc → I.data.C → IProp GF),
@@ -80,7 +83,7 @@ def PbMarshalFailOk (I : PbTypeC GF) (O : PbOwned I) : Prop :=
       (App (App (Val (l @!! go.GoType.PointerType I.data.ty @!! go!"PbModelAppend")) (Val #b))
         (Val #true))
     {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
-        (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
+        (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
         ⌜err = GoInterface.nil → appendOk c⌝ }}) ∧
   -- the same, owned and fresh (given back)
   (∀ (l : Loc) (c : I.data.C) (b : GoSlice) (bs : List w8),
@@ -91,7 +94,7 @@ def PbMarshalFailOk (I : PbTypeC GF) (O : PbOwned I) : Prop :=
         (Val #true))
     {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
         O.ownCFresh l c ∗ (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
-        ⌜err = GoInterface.nil → appendOk c⌝ }}) ∧
+        sliceKeep w8 b b' ∗ ⌜err = GoInterface.nil → appendOk c⌝ }}) ∧
   -- PbModelIsInit() returns true, frozen and owned
   (∀ (l : Loc) (c : I.data.C),
     {{ I.data.roC l c }}

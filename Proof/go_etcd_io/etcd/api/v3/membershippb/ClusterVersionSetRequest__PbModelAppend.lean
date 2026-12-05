@@ -93,6 +93,8 @@ theorem ClusterVersionSetRequest.PbModelAppend.wp_proofFail
     ClusterVersionSetRequest.PbModelAppend.specFail (GF := GF) (hG := hG) := by
   intro l dq du us c b bs cached Hl
   wp_start as ⟨Hf, HU, HUs, Hb, Hcap⟩
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+  ihave Hkp := sliceKeep_refl (V := w8) b Hwf
   iunfold clusterVersionSetReqFields at Hf
   wp_auto
   simp only [decide_eq_false Hl]
@@ -101,8 +103,10 @@ theorem ClusterVersionSetRequest.PbModelAppend.wp_proofFail
   simp only
   wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl0
   wp_if_destruct
-  · wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, -⟩
-    wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, -⟩
+  · wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+    ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+    wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+    ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
     wp_apply wp_ValidString
     cases hv : models_lab.pbcodec.utf8Valid e
     · try rw [hv]
@@ -117,14 +121,16 @@ theorem ClusterVersionSetRequest.PbModelAppend.wp_proofFail
       simp [interface.mkOk] at h
     · try rw [hv]
       wp_auto
-      wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, -⟩
+      wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk7⟩
+      ihave Hkp := sliceKeep_trans b _ b7 Hwf.1 $$ [$Hkp $Hk7]
       iapply HΦ
       iunfold clusterVersionSetReqFields
       iframe
       ipureintro
       intro _
       rfl
-  · wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, -⟩
+  · wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk7⟩
+    ihave Hkp := sliceKeep_trans b _ b7 Hwf.1 $$ [$Hkp $Hk7]
     iapply HΦ
     iunfold clusterVersionSetReqFields
     iframe
