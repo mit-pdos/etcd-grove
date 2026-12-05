@@ -6,6 +6,7 @@
 module
 
 public import Spec.go_etcd_io.bbolt.Api
+public import Spec.go_etcd_io.bbolt.ApiCrash
 public import Spec.fmt.ErrorOk
 
 @[expose] public section
@@ -35,9 +36,11 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 /-- `db.Begin(writable)`, from any goroutine.
 - **Read** (`writable = false`): the caller lends its `threadTok` (the transaction's reader slot
   of `mmaplock`, held until `Rollback` gives it back) and a read update; at the linearization
-  point (the meta copy under `metalock`) the snapshot `D` is the committed data, and the update
-  is fired there: the transaction reads `D` for its whole life (`TxView.ro D`), whatever commits
-  after.
+  point (the meta copy under `metalock`) the snapshot `D` at version `ν` is the committed data, and
+  the update is fired there (a family over `(D, ν)`): the transaction reads `D` for its whole life
+  (`TxView.ro D`), whatever commits after; and `ν` is synced (`boltSynced γ ν`: the commit that made
+  it finished its meta's `fdatasync`), so with `boltCrashRec_synced` what the reader read survives a
+  crash.
 - **Write**: blocks until no other write transaction is live (`rwlock`), then begins at the
   committed `D`; no update is needed, since the committed data stays `D` while the transaction
   is live (`boltTx_base`: the client learns `D` from its `boltState`).
@@ -47,22 +50,29 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 The transaction is a fresh `*Tx` of `db` (`txDB`).
 **Crash-aware updates** (K-9, `ncAUd`): with `nc = true` the read update opens only given the
 generation's `notCrashed` (a caller over a crash-aware invariant), which `Begin` holds at the meta
-copy; `nc = false` is the plain update. -/
+copy; `nc = false` is the plain update.
+**The reader's synced view** (B9 of `notes/bbolt-durability-core.md`, ledger 2026-12-04 "`DB.Begin.spec`'s
+read update gives no durability of the version read"): true of the fork's bbolt because of its F1 fix
+`upamanyus/bbolt@9084601` (`writeMeta` holds `metalock` across the meta's `fdatasync`, so no reader copies a
+meta whose sync is not done: `issues/bbolt-reader-sees-unsynced-commit.md`); upstream bbolt, without it, does
+not satisfy this spec. A caller with an unversioned update takes `Q (D, _) := Q₀ D`
+(`readAU_of_unversioned`) and drops the mark. -/
 abbrev DB.Begin.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (nc : Bool) (db : Loc) (γ : BoltName) (w : Bool)
-    (Q : Data → IProp GF),
+    (Q : Data × Nat → IProp GF),
   {{ isBolt (GF := GF) db γ ∗
       (if w then emp else iprop(threadTok ∗
-        ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data), boltState γ q D }> @ ⊤ \ ↑γ.ns, ∅
-          <{ boltState γ q D, COMM Q' D }>)) Q)) }}
+        ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
+          <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q)) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Begin")) (Val #w))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ txDB tx γ db ∗ ∃ D : Data,
-        (if w then boltTx tx γ 1 (TxView.wr D) else iprop(boltTx tx γ 1 (TxView.ro D) ∗ Q D))) ∨
+        (if w then boltTx tx γ 1 (TxView.wr D)
+         else iprop(boltTx tx γ 1 (TxView.ro D) ∗ ∃ ν, Q (D, ν) ∗ boltSynced γ ν))) ∨
       (⌜err ≠ GoInterface.nil ∧ tx = null⌝ ∗ fmtErrorOk err ∗
         (if w then emp else iprop(threadTok ∗
-          ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data), boltState γ q D }> @ ⊤ \ ↑γ.ns, ∅
-            <{ boltState γ q D, COMM Q' D }>)) Q))) }}
+          ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
+            <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q))) }}
 
 end spec
 

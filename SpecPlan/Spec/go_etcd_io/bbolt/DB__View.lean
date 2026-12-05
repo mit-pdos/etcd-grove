@@ -5,7 +5,7 @@
 `examples/bbolt/bank/bbolttest.go:155, 223` (a snapshot read of the bank). Snippets: `ReqHash`,
 `ReqBank`.
 
-**Proof sketch.** `DB.Begin.spec` (read) with the caller's token and update (its `COMM` is `P D`);
+**Proof sketch.** `DB.Begin.spec` (read) with the caller's token and update (its `COMM` is `P D`, `Begin`'s `Q σ := P σ.data`);
 mark the transaction managed (`TxView.ro D true ns`: `fn` cannot `Commit`/`Rollback` it, which
 panic on a managed transaction, as it must give the transaction back); call `fn` by its contract;
 unmark, `Tx.Rollback.spec` (gives the token back). On `Begin`'s error, `fn` is not called and the

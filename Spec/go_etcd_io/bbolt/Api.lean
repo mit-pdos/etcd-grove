@@ -511,6 +511,15 @@ theorem commitAU_of_unversioned (γ : BoltName) (Db Dn : Data) (Q : IProp GF) :
         <{ ⌜D' = Db⌝ ∗ boltStateV γ 1 Dn (ν + 1), COMM Q }> := by
   unfold boltState boltStateV; exact commitAU_versioned _ _ _ _ _
 
+/-- **A read update over `boltState` is one over `boltStateV`** (B9: what a caller holding the
+unversioned read update gives `DB.Begin`, whose update is a family over `(D, ν)`, at `Q (D, _) := Q₀ D`). -/
+theorem readAU_of_unversioned (γ : BoltName) (Q : Data → IProp GF) :
+    AU <{ ∃∃ (q : Qp) (D : Data), boltState (GF := GF) γ q D }> @ ⊤ \ ↑γ.ns, ∅
+        <{ boltState γ q D, COMM Q D }> ⊢
+      AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
+        <{ boltStateV γ q D ν, COMM Q D }> := by
+  unfold boltState boltStateV; exact readAU_versioned _ _ _
+
 /-- **A commit update, crash-aware or not** (K-8c, `notes/specs-only/ledger.md` 2026-12-03): with
 `nc = false` the update `A Q` itself; with `nc = true` an update that opens only given the
 generation's `notCrashed`, which its commit gives back (`A (notCrashed ∗ Q)`): what a caller whose
