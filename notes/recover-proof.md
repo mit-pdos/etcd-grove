@@ -1058,6 +1058,13 @@ Branch `member-rt/2026-12-04` (recover-b3 `2deca962ff` and json-member2 merged i
   B3's stale entries (`axiom membership.membersOfBk_empty`, `opaque apply.memberEnc`, `opaque
   membership.membersOf`, all defined or proved since B3 but still listed).
 
+## msm-noax (2026-12-04): `MustSaveMemberToBackend` proved, its axiom retired
+
+The writer of the members bucket is now proved from its body (`Proof/.../schema/membershipBackend__MustSaveMemberToBackend.lean`),
+so the bytes the round trip above reads back (`apply.memberEnc mm`) are those Go's `json.Marshal(m)` writes, through the
+encoding/json model (`encoding.json.MarshalMemberPtr`) rather than an axiom's claim. The spec gained `d.P.has mvcc.membersBI`
+and `memberAt` the non-nil addresses of the member's embedded structs (ledger 2026-12-04, msm-noax).
+
 ## recover-proof (2026-12-04): STOPPED before the proof: `Recover.spec` is false at a non-canonical `peerNil`
 
 Branch `recover-proof/2026-12-04` (off `member-rt/2026-12-04`, `715ebf31ca`). Checking the plan of "The proof of

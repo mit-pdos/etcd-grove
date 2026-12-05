@@ -107,11 +107,11 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
         icases Heof0 with ⟨%xe, #Heof, -⟩
         ihave #Hpre := http.bodyReader_prefixOk hBodyRead rd R
           (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe) Hrdnn
-        wp_apply hLimited rd (http.bodyReader rd R) R.body _ (W64 65536) (by decide) $$ [$Hpre]
+        wp_apply hLimited rd (http.bodyReader rd R) (http.bodyFailed rd R) R.body _ (W64 65536) (by decide) $$ [$Hpre]
           as %lr #Hlr
-        wp_apply hReadAll lr (http.bodyReader rd R) R.body _ $$ [$Hlr $Hbody] as %sl %err Hres
+        wp_apply hReadAll lr (http.bodyReader rd R) (http.bodyFailed rd R) R.body _ $$ [$Hlr $Hbody] as %sl %err Hres
         · unfold http.ioEOF; iexact Heof
-        icases Hres with (%Herr | ⟨%Herr, Hsl⟩)
+        icases Hres with (⟨%Herr, -⟩ | ⟨%Herr, Hsl, -⟩)
         · -- the read failed: `400`
           cases err with
           | nil => exact absurd rfl Herr

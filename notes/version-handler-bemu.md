@@ -75,3 +75,26 @@ Do (1) and the weakened `DetectSchemaVersion` reader only once (2) is decided. W
 `StorageVersion`'s proof would stop at the term read. (2a) is the small route but trusted. (2b) is the
 untrusted one, a backend-model stage of its own. No Go bug: etcd writes the two keys only as 8-byte
 big-endian values.
+
+## Decision (coordinator-E, #85 7426660907, 2026-12-04): (2c), defer the route; (2b) queued
+
+- **No interim law (2a):** it would be a standing trusted law about backend reads rather than a per-function
+  spec, for one read-only route.
+- **`/version` is deferred.** `NewPeerHandler_dist`'s proof keeps `etcdhttp.versionHandler` as its one unproved
+  route (a callee hypothesis of the assembly, as `store.hashByRev` is of the hashKV route), until (2b).
+- **(2b) is queued as its own stage, after the current #85 work** (the hashKV handler, the lease and members
+  routes, `NewPeerHandler_dist`'s assembly): the backend model tracks well-formed hook-key values. Sketch, from
+  (2) above:
+  1. a `BParams` predicate on the hook keys' values (`meta/consistent_index`, `meta/term`: absent or 8 bytes;
+     generic in the predicate, instantiated by the server's bridge), required by `UnsafePut` on a hook key and by
+     the data the backend opens;
+  2. kept in the readers' view (`RView`, `rtRange`, `rbData`, `vData`) through write-back, commit and restore, so
+     that a `ReadTx` range of a hook key returns values satisfying it (about 40 modules mention the view);
+  3. snapshot images: `snap_create` already takes `metaIs D π.m0`; `applySnapshot`'s open gets the predicate from
+     it;
+  4. then `bemuP`/`srvBeRO` carry, per reader of `s.bemu`, the current backend's view with the predicate, kept
+     through the apply hook's writes and `applySnapshot`'s swap; `StorageVersion` and `versionHandler` are proved
+     over it and linked.
+- **Going ahead now, independently of (2):** item (1), the reader slot (`rdPool` in `srvBeRO`, a `threadTok` in
+  `StorageVersion.spec`'s and `versionHandler.spec`'s per-request resource, a `bOpen` share in `bemuP`; ledger
+  first), and the weakening of `DetectSchemaVersion.spec` to "absent or some `u64Be x`" (ledger first).

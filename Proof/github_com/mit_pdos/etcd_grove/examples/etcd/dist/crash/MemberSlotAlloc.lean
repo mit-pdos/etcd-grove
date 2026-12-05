@@ -145,7 +145,7 @@ theorem srvCrashImage_splitK (γ : SrvRaft) (ρo : ReqNames) (id : w64) (dd : Go
   iintro Him
   iunfold srvCrashImageAt at Him
   icases Him with ⟨Hv, Hrs, %hρ, Hlog, %hi, Hmv, Hci, Hconf, Hcw, Hwi, Hreg, Hfl, Hsn⟩
-  icases Hsn with ⟨%γd', %γm, %c, %hsl, Hb2, Hsk, Hmn⟩
+  icases Hsn with ⟨%γd', %γm, %c, %hsl, Hb2, Hsk, Hpre, Hmn⟩
   imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩
   imodintro
   iexists γm, γd', x
@@ -159,7 +159,7 @@ theorem srvCrashImage_splitK (γ : SrvRaft) (ρo : ReqNames) (id : w64) (dd : Go
   isplitr
   · ipureintro; exact hi
   iexists γd', c
-  iframe Hb2 Hmn
+  iframe Hb2 Hpre Hmn
   ipureintro; exact hsl
 
 end alloc

@@ -227,7 +227,8 @@ proto_modelOfTyped: @
 # (D43 M5e, 2026-10-26) `applyConfChange`, with its body (it was the trust boundary until
 # then); the membership backend's three writers and reader are the trust boundary (their
 # contracts over the rest model, storage/schema/membershipBackend__*.lean).
-schema_membershipBackend__MustSaveMemberToBackend:
+# (msm-noax, 2026-12-04) the member save, proved from its body (json.Marshal over the model)
+schema_membershipBackend__MustSaveMemberToBackend: schema_BackendMemberKey json_MarshalMemberPtr backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 # (prove-ps2-members, 2026-11-22) the member delete, proved from its body over the backend's specs
 schema_BackendMemberKey: types_ID__String_ptr
 schema_membershipBackend__MustDeleteMemberFromBackend: schema_BackendMemberKey backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafeDelete batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket

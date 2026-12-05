@@ -107,7 +107,7 @@ handle, the revival's token `snapSaved γd` (`wal.ValidSnapshotEntries.tornLaw`,
 theorem wal.ValidSnapshotEntries.specFilesAt_T (hT : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
     (γd : GName) (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) :
     wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) false walFilesRT
-      (fun dd => snapDirInvH (config.snapDirOf dd) γd img Rm) (snapSaved γd) := by
+      (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) := by
   intro _inj lg a id cid σ Hs qp dd beExist γA γB P bl be hnt hia hca hpf
   obtain ⟨rfl, hdir⟩ := hnt rfl
   simp only [↓reduceIte]
@@ -935,7 +935,7 @@ theorem recoverSnapshot.wp_proofT
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
     recoverSnapshot.specT (GF := GF) (hG := hG) := fun γd img Rm =>
   recoverSnapshot.wp_proofAt false walFilesRT
-    (fun dd => snapDirInvH (config.snapDirOf dd) γd img Rm) (snapSaved γd) hWALDir (wal.ValidSnapshotEntries.specFilesAt_T hT γd img Rm) hNSE
+    (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) hWALDir (wal.ValidSnapshotEntries.specFilesAt_T hT γd img Rm) hNSE
     hGT hGI hClone hMGI hSize hCSS hU64 hInt hStr hInfo hRSB hSB hCIg
 
 end proof

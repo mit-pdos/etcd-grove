@@ -796,7 +796,9 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
         iframe Hsv
         ileft; ipureintro; omega
   isplitr
-  · rw [show (fun j : w64 => monoNatLbOwn (GF := GF) γm (uint.nat j + 1)) = snapRmM γm from rfl]
+  · -- (F1 option 2, 2026-12-04) a graceful stop's handle: the open one
+    iright
+    rw [show (fun j : w64 => monoNatLbOwn (GF := GF) γm (uint.nat j + 1)) = snapRmM γm from rfl]
     first | (rw [hddo]; iexact Hsdinv) | (rw [← hddo]; iexact Hsdinv)
   iexact Hγm
 

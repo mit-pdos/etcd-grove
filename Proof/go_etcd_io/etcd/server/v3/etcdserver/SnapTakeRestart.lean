@@ -64,12 +64,12 @@ theorem srvImageM_meta (on : Bool) (γ : SrvRaft) (j : w64) (D : backend.Data) :
     · iright; imodintro; iexact h
 
 /-- **The revival's take from the crash contract's snapshot directory** (`bootstrapBackend.specRestartAt`'s take, at
-the token `snapSaved γd`): the directory's handle at the member's images and removal counter `γm`, and the counter's
+the token `snapSaved γd`): the directory's bare handle (F1 option 2) at the member's images and removal counter `γm`, and the counter's
 authority at `c ≤ k + 1`, give, for a saved index `j` above `k` (and `b`), the `.snap.db` of index `j` held (the counter
 raised to `j + 1` sealed in it), its meta keys at `j` and its stored pair committed. -/
 theorem srvSnapTake (sd : GoString) (γ : SrvRaft) (γd γm : GName) (c : Nat) (k b : w64)
     (hc : c ≤ uint.nat k + 1) :
-    ⊢ snapDirInvH sd γd (srvImageM (GF := GF) γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) -∗
+    ⊢ snapDirInvB sd γd (srvImageM (GF := GF) γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) -∗
       monoNatAuthOwn γm 1 c -∗
       ∀ j : w64, ⌜uint.Z k < uint.Z j ∧ uint.Z b < uint.Z j⌝ -∗ snapSaved γd j -∗ £ 1 -∗
         |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF), storage.snapHeld (snap.snapDBPath sd j) Dj Rj ∗

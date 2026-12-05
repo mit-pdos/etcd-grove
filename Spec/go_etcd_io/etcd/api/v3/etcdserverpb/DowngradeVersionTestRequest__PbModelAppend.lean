@@ -4,6 +4,9 @@ to `b` and returns `nil` (no message field, so `cached` is not read), the result
 fits (`sliceKeep`). Stated over the visible fields and the unknown fields at any fraction
 (`downgradeVersionTestReqFields`), so that it serves a frozen message and an owned one alike. The message must marshal
 (its `Ver` valid UTF-8: else the method appends it and returns an error, `ValidString`). Lean-first.
+
+`specFail` (#37, `PbMarshalFailOk`, 2026-12-04): the same call at any content, its `Ver` UTF-8 or not:
+the method returns `nil` only if `Ver` is valid UTF-8 (the fields and the buffer come back).
 -/
 module
 
@@ -38,6 +41,22 @@ abbrev DowngradeVersionTestRequest.PbModelAppend.spec : Prop :=
       downgradeVersionTestReqFields l dq c ∗
       l.[etcdserverpb.DowngradeVersionTestRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ downgradeVersionTestReqEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
+
+/-- See the file header (`specFail`). -/
+abbrev DowngradeVersionTestRequest.PbModelAppend.specFail : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (us : GoSlice) (c : DowngradeVersionTestReqC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null →
+  {{ downgradeVersionTestReqFields (GF := GF) l dq c ∗
+      l.[etcdserverpb.DowngradeVersionTestRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.DowngradeVersionTestRequest.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      downgradeVersionTestReqFields l dq c ∗
+      l.[etcdserverpb.DowngradeVersionTestRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
+      ⌜err = GoInterface.nil → models_lab.pbcodec.utf8Valid c.ver = true⌝ }}
 
 end spec
 
