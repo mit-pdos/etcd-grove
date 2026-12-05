@@ -8,6 +8,56 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-04: three nullary or workload `Prop`s of the spec plan converge to #89's forms: `Grpc.msgsFit`, `Lease.leasesOutliveRun`, `Auth.recordsFit`'s value bound (#89, its plan's F-a; #89 lead, helper specplan)
+
+- **Spec.** `SpecPlan/Spec/google_golang_org/grpc/Api.lean` (`opaque msgsFit`, taken by `start.spec`/`startHTTP.spec`,
+  the right to `Server.Serve`, and by `NewClient.spec`; carried by `ApiClient`'s `cfgOk`/`clientPre` to `Client.dial`);
+  `SpecPlan/Spec/go_etcd_io/etcd/server/v3/lease/Api.lean` (`opaque leasesOutliveRun`, taken by `NewLessor.spec` at
+  its expiry mode `exp = false`; `etcdserver/ApiBoot.lean`'s `leaseBootRes` at `EnvCfg.leaseExpiry = false`);
+  `SpecPlan/Spec/go_etcd_io/etcd/server/v3/auth/Api.lean` (`opaque recordsFit a`, its value bound: each record's
+  `authpb` encoding within `Schema.putFits`, whose entry bound is bbolt's `bboltEntryMax`), with the schema's
+  `authBatchTx.UnsafePutUser`/`UnsafePutRole` premise and `txWr`'s put premise `putFits`.
+- **Defect.** Issue #89 (Upamanyu): a top-level statement takes no argument-free opaque `Prop`; each one is proved,
+  replaced by a plain checkable condition, or narrowed to a per-function axiom over a real, argument-carrying fact.
+  The spec plan, which `Spec/` converges to, still had two such premises (`msgsFit`, `leasesOutliveRun`), and the
+  value-bound part of `recordsFit`, which the real proofs show is not needed.
+- **Evidence.** The #89 plan (`/shared/tmp/zeldovich-coordinator/issue89/PLAN.md`, §2, §4, §6), approved with its six
+  answers (#89 7420568193). For `recordsFit`'s value bound, the #89 step 1 finding: no real proof used `authRecordsFit`;
+  the real backend's `batchTx.unsafePut` returns only for an entry within `bboltEntryMax` (bbolt's fork refuses a
+  larger one since 3f8520bd, and the backend `lg.Fatal`s), so a record over it is an exit
+  (`nonissues/etcd-auth-record-too-large-fatal.md`), and the opaque was deleted (branch `i89-authfit`;
+  `notes/axiom-review/newauthstore-nofit.md`). The real `schema.authBatchTx.UnsafePutUser.spec` has no size premise.
+- **Change (done).**
+  - `recordsFit a`: keeps the name bound (now `Schema.keyFits`: non-empty, at most `MaxKeySize`) and the revision
+    bound; the encoding bound goes. `Schema.keyFits` is new (`putFits` = `keyFits` and the entry bound); `txWr`'s put
+    takes `keyFits k` (was `putFits k v`), and `UnsafePutUser`/`UnsafePutRole` take `keyFits (userName c)` (was
+    `∀ bs, encodes c bs → putFits name bs`). **Left open:** the backend's realization of `txWr`'s put (`SchemaTx`'s
+    `btWr` row, marked) needs SpecPlan's 4a puts (`batchTx.unsafePut`, `UnsafePut`, `UnsafeSeqPut`,
+    `batchTxBuffered.UnsafePut`/`UnsafeSeqPut`, all taking the entry bound as a premise) and 4c's `Bucket.Put` (the
+    bound a premise, `bboltEntryMax = 2^28`) restated as the real tree's: the fork's `Put` refuses an entry above
+    `maxEntrySize = 2^31 - 17`, the backend's put returns only within it. Until then that row is not provable from 4a.
+    Marshal's `Proto.Content.fits` of a record (under `2^48`) stays `UnsafePut{User,Role}`'s premise, the auth store's
+    sketch's to discharge (a stored record was accepted by bbolt; one admin request adds at most `--max-request-bytes`).
+  - `leasesOutliveRun`: deleted. Leases expire in every mode: `Lease.Cfg` loses its `expiry` field, `NewLessor.spec` its
+    `exp` and the premise `exp = false → leasesOutliveRun` (the run loop may send any lease it finds expired, at any
+    time, as Perennial's clock is arbitrary), `expiredCh_recv` its `c.expiry = true` gate, and `leaseBootRes cfg ecfg`
+    is `⌜ecfg.leaseExpiry = true⌝` (was `⌜ecfg.leaseExpiry = false → leasesOutliveRun⌝`): no etcd server realizes
+    W0's `EnvCfg.leaseExpiry = false` any more (its docstring says so). #89 §4's target; `Spec/` keeps
+    `lease.leasesNoExpiry` until that target lands.
+  - `msgsFit`: deleted (the minimal form; the rest is follow-up). A request's size is an argument-carrying premise of
+    the call that sends it: `⌜Content.fits c⌝` of the request's content in `attemptOk_call` (the invoker `Invoke`
+    runs) and `cliSend_send`. A reply's is each registered handler's bound: `unaryOut`'s reply carries
+    `Content.fits c` (was `depth c < depthMax`, which `fits` includes), `srvSend_send` takes `⌜Content.fits c⌝`, both
+    reached by `start`'s `regsOk`. A decoded request fits (`decOk_call`'s post, grpc's receive limit; was its depth).
+    `NewClient.spec`, `start.spec`, `startHTTP.spec` and `ApiClient`'s `cfgOk` lose `⌜msgsFit⌝`.
+  - **Follow-ups (msgsFit).** The client's realization of `AttemptTriple`/`RemoteCallTriple` and its stream sends
+    (watch, lease keep-alive) must discharge the request's `fits` from the caller's data: a `fits` (or KV-shape)
+    premise on the client's call specs' arguments. Each v3rpc handler's reply bound (`HandlerTriple`s, `unaryOut`'s
+    and `srvSend`'s `fits`) from the request's limits and the state it reads, with the KV-shape law owned by the KV
+    API (a cluster parameter "keys in `K`, values at most `V` bytes", an argument-carrying premise of each write's
+    spec that the drivers discharge): #89 §6, after #81 group S.
+- **Decision.** Upamanyu, #89 7420568193 (answer 6: correct the three through ledger entries); the `recordsFit`
+  simplification by the #89 lead (proof-internal: it removes a premise, adds none).
 
 ## 2026-12-05: `auth.NewAuthStore`'s off-mode admin request clauses take any `r : Loc`, false of Go (#89 step 1b; decided, coordinator-E #89 7421089722, corrected form 7421225171)
 

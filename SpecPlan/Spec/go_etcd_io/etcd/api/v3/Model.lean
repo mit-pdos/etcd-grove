@@ -1339,8 +1339,9 @@ during the run. Fixed when the cluster's
 state is allocated (the cluster contract); every member is configured alike. -/
 structure EnvCfg where
   autoCompact : Bool
-  /-- whether a lease may expire during the run (`false`: a deployment premise, every lease granted
-  outlives the run, as `examples/etcd/leasegrant` assumes) -/
+  /-- whether a lease may expire during the run (`false`: every lease granted outlives the run, as
+  `examples/etcd/leasegrant` assumes; no etcd server realizes it since 2026-12-04, its lessor
+  expiring leases in every configuration: `EtcdServer.leaseBootRes`, #89) -/
   leaseExpiry : Bool
   /-- how far behind the current revision the auto-compactor compacts (a revision-mode compactor's
   retention; `0` for the periodic mode or none) -/
