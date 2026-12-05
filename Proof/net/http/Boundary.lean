@@ -1378,6 +1378,18 @@ def ReadFull_stream_spec : Prop :=
             (err = GoInterface.nil → ys.length = xs.length) ∧ Pre (r ++ ys)⌝ ∗
           p ↦* (ys ++ xs.drop ys.length) ∗ bodyStream rd Pre Φ (r ++ ys) ∗ errStrOk err }}
 
+/-- `readErrOf`'s fact, raw (opaque). -/
+opaque readErrOfRaw (rd err : GoInterface) : IProp GF
+
+/-- **`err` was returned by a `Read` of the response body `rd`** (persistent; ttlhttp, 2026-12-05,
+coordinator-E #89 7439683810): opaque, so that it means nothing by itself. A client's contract says
+what such errors are (`leasehttp.doResp`: the request context's cause or net/http's own,
+`transportErr`). -/
+def readErrOf (rd err : GoInterface) : IProp GF := iprop(□ readErrOfRaw rd err)
+
+instance readErrOf_persistent (rd err : GoInterface) : Persistent (readErrOf (GF := GF) rd err) := by
+  unfold readErrOf; infer_instance
+
 /-- A response body's `Read(p)`: some bytes, still a prefix of some `w` the handler wrote with
 `□ resp R st w`. (T1 (B) of `notes/ttlhttp-plan.md`, 2026-12-05; coordinator-E #89 7439197748) With
 `io.Reader`'s contract (`0 ≤ n ≤ len(p)`, `sint.Z n = ys.length ≤ xs.length`), an error whose `Error()`
@@ -1408,7 +1420,7 @@ def respRead_spec (H : HttpNet GF) : Prop :=
           ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
           (□ ∃ w, ⌜r ++ ys <+: w⌝ ∗ (H.proto R.host).resp R γk st w) ∗
           p ↦* (ys ++ xs.drop ys.length) ∗ respReader H rd R γk st (r ++ ys) ∗
-          errStrOk err ∗ ⌜io.ptrTyped err⌝ ∗
+          errStrOk err ∗ readErrOf rd err ∗ ⌜io.ptrTyped err⌝ ∗
           (⌜err = eof ∧ R.meth ≠ go!"HEAD" ∧ R.meth ≠ go!"CONNECT"⌝ →
             □ (H.proto R.host).resp R γk st (r ++ ys)) }}
 
