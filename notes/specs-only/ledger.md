@@ -38,6 +38,83 @@ One entry per defect, newest first, in this format:
   replies (Put/DeleteRange/Range/Txn, LeaseGrant/Revoke, the admin replies) and Authenticate's header drop the cells at
   allocation (`newHeader`'s `hdrFields`, the reply literals), so `dispatch` cannot give them without R-W's D1-D9.
 - **Decision.** Pending: with route R-W (coordinator-E, #81).
+## 2026-12-05: `pbutil.MustUnmarshalMessage`'s `InternalRaftRequest` case proved: two new specs, `InternalRaftRequest.PbModelUnmarshal.specDec` and `proto.UnmarshalIRR.spec` (#37 IRR step 2a-ii, pb37 lead 7)
+
+- **Spec.** `pbutil.MustUnmarshalMessage.specIRR` (`Spec/go_etcd_io/etcd/pkg/v3/pbutil/MustUnmarshalMessage.lean`),
+  an axiom until now (`wp_proofIRR`); text unchanged. New: `InternalRaftRequest.PbModelUnmarshal.specDec`
+  (`Spec/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelUnmarshal.lean`, beside `.spec`) and
+  `proto.UnmarshalIRR.spec` (`Spec/google_golang_org/protobuf/proto/UnmarshalIRR.lean`). SpecPlan: unchanged.
+- **Defect.** Not a defect: a trust reduction (−1 axiom).
+- **Evidence.** `specDec` is `.spec` with the post before the final freeze (`irrDecSt` in place of the frozen
+  `irrOwnC`), proved from the same generated decoder (`wp_proofDec`); `proto.UnmarshalIRR.spec` is `proto.Unmarshal` at
+  `*InternalRaftRequest` over the instance's total decoder `irrDecodeC` (`nil` and `irrDecSt p c` when it decodes, a
+  non-`nil` error otherwise), proved over `modelOfTyped` and `specDec`. The apply package's bridge
+  `apply.irrDecSt_is : irrDecSt l c ⊢ |={E}=> internalRaftRequestIs l (irrOfC c)` (for `irrRepr c`, `irrUfValid c`)
+  allocates `txn.putRequestIs`', `auth.userOptsIs`' and `auth.ownPermW`'s own size-cache invariants from the owned
+  sub-messages; those trusted predicates are unchanged. The bridge's proof goes through laws of the owning modules
+  only (coordinator-E, #37 7429622152, "laws first"): elimination laws of the decoding and frozen states in
+  etcdserverpb (`PbIrrElim.lean`), membershippb and authpb (`PbElim.lean`), and intro laws of the predicates it builds in
+  txn and auth (`RequestsIntro.lean`), client/v3 (`InvCmpIntro.lean`) and apply (`InvRequestIntro.lean`,
+  `IrrModelEqs.lean`); all proved, no definition changed.
+- **Change.** `pbutil.MustUnmarshalMessage.wp_proofIRR`: axiom → theorem, taking `proto.UnmarshalIRR.spec`;
+  `MustUnmarshalMessage.wp_proof` takes it beside `proto.UnmarshalConfChange.spec`. No statement's text, no
+  definition's body, no trusted predicate changed; `irrDecode` untouched (`proto.MarshalIRR`'s claim unchanged).
+  Trust base: −1 axiom.
+- **Decision.** coordinator-E, #37 7421752161 (2a-ii after the S6 freeze laws); the laws first, #37 7429622152.
+
+## 2026-12-05: SpecPlan's `Http.Serve.spec` converges to S1: each handler run is lent its forked goroutine's `threadTok`, no caller-funded pool (#85 S1, helper h31)
+
+- **Spec.** `Http.Serve.spec` (`SpecPlan/Spec/net/http/Serve.lean`), with its header's F1 paragraph and
+  `Api.lean`'s "Handler runs borrow their caller's thread tokens". Real counterpart: `http.Serve_spec`
+  (`Proof/net/http/Boundary.lean`, the entry below).
+- **Defect.** Round 1's F1 ("no token from nothing") made `Serve`'s caller pay a pool `handlerPool p n` of its own
+  thread tokens, from which each run draws one, on the premise that net/http runs at most `n` handlers of one
+  `Serve` at once. The pool buys nothing and its premise is false.
+- **Evidence** (`notes/axiom-review/http-serve-threadtok.md`, "Comparison", SpecPlan F1). (a) The pool form IS S1
+  when the pool is empty: SpecPlan's `handlerOk` gives every run a `threadTok` through `servePre` whatever `n` is,
+  so at `n = 0` (`threadToks 0`, free) the runs get their tokens with nothing paid. (b) Its premise "at most `n`
+  handlers at once" is false of Go for a caller-chosen `n`: net/http has no such limit (go1.27.3
+  `net/http/server.go:3604` forks `go c.serve` per accepted connection, HTTP/2 `go sc.runHandler` per stream, and
+  nothing counts or bounds them). (c) A caller can never fund the copies a caller-pays form needs: a program's main
+  thread holds one token, the others are forked goroutines' own (`threadToks n ⊢ ⌜n < T⌝`). The token a run gets
+  is its goroutine's, which the fork rule `wp_fork_tok_body` gives from the thread fuel: "from nothing" in F1's
+  sense, and sound because fuel and live threads are accounted for together. The `Net/` part's proved
+  `Server.Serve.wp_proof` derives exactly this form over the real code.
+- **Change (before → after).** `Serve.spec`'s precondition
+  `isPkgInit net.http ∗ listenerAt l a ∗ protoAt a P ∗ handlerOk h P "/" ∗ handlerPool p n` (binders `p n`) →
+  `isPkgInit net.http ∗ listenerAt l a ∗ protoAt a P ∗ handlerOk h P "/"` (no pool; `servePre`'s `threadTok`, the
+  forked goroutine's, is unchanged). The headers of `Serve.lean` and `Api.lean` say F1 is superseded and why.
+  `handlerPool`/`handlerPool_alloc` stay, for grpc's `start.spec` only (whose pool, against the main tree's
+  `threadTokBelowTop` per run, is a separate item, not changed here); `examples/specreq/rafthttp/receive.go`'s
+  comment updated.
+- **Decision.** coordinator-E, #85 7430189322.
+
+## 2026-12-05: `http.Serve_spec` gives a handler invocation no thread token, so a handler cannot fork or take a thread pool's slot (#85 S1, helper h28)
+
+- **Spec** (trusted: the axiom `http.Serve_ok`). `http.Serve_spec` (`Proof/net/http/Boundary.lean`). SpecPlan:
+  `Http.Serve.spec` (`SpecPlan/Spec/net/http/Serve.lean`), whose round-1 F1 ("no token from nothing") had each run
+  draw a token from a pool of the caller's (`handlerPool p n`); it converges to this entry's form in the entry
+  above. (Corrected 2026-12-05: this line first said "no counterpart".) The `Net/` part's own `Serve.spec`
+  (`Net/Spec/net/http/Serve.lean`) already gives each run its connection goroutine's `threadTok` (`servePre`).
+- **Defect.** Too weak a precondition for the handler: an invocation is lent only `Rs`, never the thread token of
+  the goroutine it runs on, though Go runs it on a goroutine of its own. A handler that forks (`wp_fork_tok` needs
+  the forking thread's token), or borrows from a leveled pool or wait group at its thread's level (etcd's peer
+  handler through `RaftHandler`/`raftPool`: `notes/newpeerhandler-assembly.md` §4 S1), cannot be proved under it.
+  Sound as it was (a handler given less only makes the axiom claim less of it).
+- **Evidence.** go1.27.3 `net/http/server.go:3604`: `Server.Serve` starts `go c.serve(connCtx)` per accepted
+  connection, and `c.serve` calls `serverHandler{c.server}.ServeHTTP(w, w.req)` (`:2157`) for each request on it,
+  one after the other; HTTP/2 (`net/http/internal/http2/server.go:2005,2255,2290,3129`) starts `go
+  sc.runHandler(...)` per stream ("Run on its own goroutine", `:2299`). No wait group of the server counts these
+  goroutines (`listenerGroup` counts `Serve` calls, `:3210,3747`), so the forked goroutine's whole token is the
+  handler's, as the model's `Fork` gives it (`wp_fork_tok`). Go test: `examples/axiomcx/servethread/`.
+- **Change (before → after).** `Serve_spec`'s precondition
+  `httpListenerAt l a (H.proto a) ∗ handlerOk H a Rs h ∗ [∗list] _ ∈ replicate httpProcSlots (), Rs` →
+  `httpListenerAt l a (H.proto a) ∗ handlerOk H a iprop(Rs ∗ threadTok) h ∗ [∗list] _ ∈ replicate httpProcSlots (), Rs`
+  (the handler is lent `Rs ∗ threadTok` and gives both back, as a goroutine's `ThreadExit` returns its token; the
+  copies stay `Rs`). A weakening of what the caller must show for handlers that need no token: every caller frames
+  it (`handlerOk_frame`, `MuxLemmas.lean`).
+- **Decision.** Direction: coordinator-E, #85 7429507165. Exact text OK, coordinator-E #85 7430189322 (after the
+  independent `axiom` review, `notes/axiom-review/http-serve-threadtok.md`: survives).
 ## 2026-12-05: the interim dist axiom `Txn_CommitOn_dist.spec` has no depth premise, unlike its in-process source `client_txn_on` (#81, option (1); grpc-s8t)
 
 - **Spec** (trusted: the interim axiom `Txn_CommitOn_dist.wp_proof`). `Txn_CommitOn_dist.spec`
@@ -15889,6 +15966,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `membersRead` its consequence `membersReadT_read`; the removed-map conjunct of `membersOf_decode` is the theorem
   `membersOf_decodeRm`. Item 6, `ccValidOn`: text unchanged, its meaning now over the defined `membersOf` (the fold).
 
+## 2026-12-04 — `peerMembersHandler.ServeHTTP`: the package's `isPkgInit`, and the canonical `X-Etcd-Cluster-Id` key (peermembers, worker-b57933be)
+
+- **Spec.** `etcdhttp.peerMembersHandler.ServeHTTP.spec`; `etcdhttp.peerMembersProtoOk`, `peerPromoteProtoOk` (`PeerMuxDefs.lean`).
+- **Defect.** (1) The handler's body calls package-level functions of `etcdhttp` (`allowMethod`) and its dependencies
+  (`membership`, `types`, `net/http`), whose specs take their package's `isPkgInit`; the spec gave none, so no proof
+  could call them. (2) The two protocols admitted the header key `X-Etcd-Cluster-ID`, but `http.hdrSet` stores
+  `canonKey k` (Go's `Header.Set` canonicalizes), `X-Etcd-Cluster-Id`: the handler's own header was never admitted.
+- **Evidence.** The proof (`Proof/.../etcdhttp/peerMembersHandler__ServeHTTP.lean`) stops at both: the callee
+  specs' `isPkgInit` premise, and `rhdr` on `hdrSet [] "X-Etcd-Cluster-ID" sid`. Go: `http.CanonicalHeaderKey("X-Etcd-Cluster-ID")
+  == "X-Etcd-Cluster-Id"`.
+- **Change (before → after).** (1) The spec's first premise `isPkgInit pkg_id…etcdhttp` (the caller, the mux, holds it).
+  (2) The key lists name `go!"X-Etcd-Cluster-Id"`. Neither predicate has another user (`etc/importers.py --uses`).
+- **Decision.** Spec repair inside the OK'd `peerMembersHandler` scope (#85); no trusted text, axiom or premise of a
+  closed result changes (the spec is unlinked).
+- **Addendum (D2, #85 7425551366).** `peerMembersProtoOk` admits a `200` only at `/members` (`membersPath`) and at a
+  body with `membersBodyOk w` and `membersElemsOk w` (`raftRespOk`'s `/members` clause, on `lean` since `i85-boottrust`),
+  where it admitted a `200` at any body: the premise asks less of the protocol, so `raftProto` can discharge it. The
+  `405`/`400` part is unchanged.
 ## 2026-12-04 — `memBucketsOk`: the members' peer-URL nil flag canonical (recover-proof; pending coordinator-E, #50 7423479027)
 
 - **Spec** (trusted). `membership.memBucketsOk` (`InvRest.lean`), the members clause; through it
@@ -16185,6 +16280,41 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** coordinator-E, #85 7428732763 (OK: a trusted-model change that makes the model claim less),
   2026-12-05.
 
+## 2026-12-05 — `membership.ownMember` carries its nested structs' addresses non-null (#85, the members handler; worker-b57933be)
+
+- **Spec** (`membership.ownMember`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/Defs.lean`; through
+  `membersAt`, the post of `RaftCluster.Members.spec`).
+- **Defect.** `ownMember m` gave the member's fields as separate points-tos (`memberIs`, split by `iStructNamed`), but
+  not that the addresses of its two nested structs (`RaftAttributes`, `Attributes`) are non-null. `structFieldRef` has
+  no non-null law, so a client could not join the fields back into one `Member` points-to
+  (`typedPointsto_combine` needs the address non-null). The members handler's `json.Encode` of `Members()`' result
+  marshals each `*Member` whole (`Member.JSONModelMarshalPtr`), so it needs exactly that.
+- **Evidence.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/peerMembersHandler__ServeHTTP.lean`'s Encode
+  step; Go: `Members()` returns clones (`Member.Clone`), each a fresh allocation whose nested structs are at offsets
+  of a non-null address.
+- **Change (before → after).** `ownMember m := ∃ id, memberIs m id` → `∃ id, memberIs m id ∗
+  ⌜mRaftAttrAddr m ≠ null ∧ mAttrAddr m ≠ null⌝`. A stronger post for `Members` (proved: `Clone`'s post gives the
+  facts, carried in its loop invariant; and so for `RaftCluster.MembersOwned`, the same loop); `membersL_own` takes
+  them for each member. The other users
+  (`numConnectedSince`, `v3rpc.membersToProtoMembers`, `ValidateMaxLearnerConfig`) only destructure and rebuild it,
+  re-proved with unchanged statements.
+- **Decision.** Proposed, worker-b57933be, 2026-12-05 (a spec strengthening with its proof, no trust change);
+  posted on #85 for the lead's review with the branch.
+
+## 2026-12-05 — addendum: `etcdhttp.peerMembersProtoOk`'s `405`/`400` narrowed to their requests (#85; worker-b57933be)
+
+- **Spec** (`etcdhttp.peerMembersProtoOk`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp/PeerMuxDefs.lean`;
+  a premise of `peerMembersHandler.ServeHTTP.spec` and of the draft `newPeerHandler.spec`). Addendum to D2's entry.
+- **Defect.** Its `protoAdmits P [405, 400] …` conjunct admitted `405` and `400` at every request and body, which
+  `raftProto` cannot meet: its `/members` clause asks every answer to `GET /members` to be `membersBodyOk`, which a
+  `[null]` body is not. So the premise was not dischargeable at the protocol it is for.
+- **Evidence.** `notes/newpeerhandler-assembly.md` §1, "Defects" (branch `i85-npa/2026-12-05`), #85 7429462919.
+- **Change (before → after).** `protoAdmits P [405, 400] keys ∧ (200 clause)` → `405` admitted at `R.meth ≠ GET`,
+  `400` at `R.path ≠ membersPath`, each at any body; the header clause (`rhdr` of the three keys) and the `200` clause
+  unchanged but for the `200` clause, which also takes `R.meth = GET` (the lead's review, #85 7429753828: Go writes
+  the `200` only past the method check). Exactly what the handler writes them at (`allowMethod`'s `R.meth ≠ m`; the path check). The handler's
+  proof is re-proved with its statement unchanged; at `raftProto` the premise is `raftProto_resp_of'` three times.
+- **Decision.** The #85 lead's fix, 7429462919 (asked of this branch's owner), 2026-12-05.
 ## 2026-12-05 — `etcdstart.memberUpL`/`memberUpLK`/`memberUpOnL` hold the gRPC run pool, built at `Start` (#85 S3, h30; decided, coordinator-E #85 7429684748)
 
 - **Spec** (the premise of the trusted `axiom etcd_dist.Serve_dist.wp_proof`, whose text names `memberUpL`/`memberUpOnL`;

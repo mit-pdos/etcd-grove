@@ -219,6 +219,155 @@ theorem QpxDecideResponse.PbModelAppend.wp_proof
       simp only [List.append_assoc]
       iframe
 
+set_option maxHeartbeats 400000000 in
+/-- `specFail`: at any content, `nil` only if the content marshals (`wp_proof`'s code path; per sub-message, the
+success spec when it marshals, its `specFail` when not, whose error is returned at once, from inside the loop
+for a repeated field). -/
+theorem QpxDecideResponse.PbModelAppend.wp_proofFail
+    (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
+    (wp_AppendVarint : models_lab.pbcodec.AppendVarint.spec (GF := GF) (hG := hG))
+    (wp_SlotSize : QpxDecideResponse_ClientBatch.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SlotAppend : QpxDecideResponse_ClientBatch.PbModelAppend.spec (GF := GF) (hG := hG))
+    (wp_SlotAppendFail : QpxDecideResponse_ClientBatch.PbModelAppend.specFail (GF := GF) (hG := hG)) :
+    QpxDecideResponse.PbModelAppend.specFail (GF := GF) (hG := hG) := by
+  intro l dq ds du ss ps us c b bs cached Hl hbnd
+  wp_start as ⟨HP, HS, #Hks, #Hsf, HU, HUs, Hb, Hcap⟩
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+  ihave Hkp := sliceKeep_refl (V := w8) b Hwf
+  ihave %Hbl := ownSlice_len _ _ _ $$ Hb
+  ihave %Hsl := ownSlice_len _ _ _ $$ HS
+  ihave %Hll := BigSepL2.bigSepL2_length $$ Hks
+  have hn1 : uint.nat (W64 1) < 2 ^ 61 := by decide
+  have hn2 : uint.nat (W64 2) < 2 ^ 61 := by decide
+  have hn5 : uint.nat (W64 1) < 2 ^ 61 := by decide
+  have ht0 : uint.nat (W64 0) < 8 := by decide
+  have ht2 : uint.nat (W64 2) < 8 := by decide
+  wp_auto
+  simp only [decide_eq_false Hl]
+  wp_auto
+  obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
+  have hbnd' := hbnd
+  rcases c with ⟨ks, u⟩
+  simp only at Hll hbnd
+  -- the elements
+  all_goals
+    ihave HI : (∃ (j : Nat) (bc : GoSlice) (ev : Loc), "i" ∷ i_ptr ↦ W64 j ∗ "b" ∷ b_ptr ↦ bc ∗
+        "e" ∷ e_ptr ↦ ev ∗ "HS" ∷ ss ↦*{ds} ps ∗ "%Hj" ∷ ⌜j ≤ ks.length⌝ ∗
+        "%Hok" ∷ ⌜∀ k ∈ ks.take j, (models_lab.pbcodec.utf8Valid k.id = true ∧ ∀ s ∈ k.msgs, models_lab.pbcodec.utf8Valid s.name = true)⌝ ∗
+        "Hb" ∷ bc ↦* (bs ++ (ks.take j).flatMap (qpDrBatchRec 1)) ∗
+        "Hcap" ∷ ownSliceCap w8 bc (DFrac.own 1) ∗ "Hk" ∷ sliceKeep w8 b bc : IProp GF)
+        $$ [i b e HS Hb Hcap Hkp]
+    · iexists 0, _, _
+      subst hrc
+      simp only [List.take_zero, List.flatMap_nil, List.append_nil]
+      iframe
+      try iframe Hkp
+      ipureintro
+      simp
+    wp_for HI
+    by_cases hj : j < ks.length
+    · obtain ⟨hc, h0, hsj, hw⟩ := rangeIdx_lt j ss.len Hsl.2 (by omega)
+      try simp only [decide_eq_true hc, ↓reduceIte]
+      try simp only [_root_.decide_true, ↓reduceIte]
+      wp_auto
+      simp only [h0, hc, _root_.and_self, ↓reduceIte]
+      obtain ⟨p, hp⟩ : ∃ p, ps[j]? = some p := ⟨_, List.getElem?_eq_getElem (by omega)⟩
+      obtain ⟨en, hen⟩ : ∃ en, ks[j]? = some en := ⟨_, List.getElem?_eq_getElem hj⟩
+      have hen' : rc.batches[j]? = some en := by subst hrc; exact hen
+      have hkb : qpDrBatchSize en < 2 ^ 48 := qpDrBatchRecSize_bound rc j en hen' bs.length (by subst hrc; exact hbnd')
+      ihave #Hx := BigSepL2.bigSepL2_lookup (Φ := fun _ a b => qpDrBatchRoC (GF := GF) a b) hp hen $$ Hks
+      ihave #Hxf := qpDecRespSubFresh_kv2 ps rc j p en hp hen' cached $$ [Hsf]
+      · subst hrc; iexact Hsf
+      wp_apply (wp_load_slice_index (V := Loc) ss (sint.Z (W64 (j : Int))) ps ds p h0) $$ [HS] as HS
+      · iframe; ipureintro; rw [hsj]; exact hp
+      try wp_auto
+      wp_apply (wp_SlotSize p en cached cached id) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, -⟩
+      have hkw : sint.Z kw = qpDrBatchSize en := Hkw (by omega)
+      try wp_auto
+      wp_apply (wp_AppendTag _ _ _ _ (by assumption) (by assumption)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
+      ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1⟩
+      ihave Hk := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hk $Hk1]
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      try wp_auto
+      ihave #Hx2 := Hx
+      iunfold qpDrBatchRoC at Hx2
+      icases Hx2 with ⟨%Hpn, #Hkc, #Hkpb, -⟩
+      iunfold qpDrBatchSubs at Hkc
+      icases Hkc with ⟨%kss, %kps, #HkSn, #HkId, #HkMs, #HkSs, #HkEl⟩
+      iunfold pbMsg at Hkpb
+      icases Hkpb with ⟨-, ⟨%kus, #HkU, #HkUs⟩, -⟩
+      ihave #Hksf := qpDrBatchFresh_subIf p en kss kps cached $$ HkMs HkSs Hxf
+      have hbk := qpDrBatchAppend_bound ks u j en hen bs (Wire.tag 1 2)
+        (Wire.tag_length_small _ _ (by decide)) kw (qpDecResp_uint_nat_of_sint _ _ hkw) hbnd
+      by_cases hutfk : (models_lab.pbcodec.utf8Valid en.id = true ∧ ∀ s ∈ en.msgs, models_lab.pbcodec.utf8Valid s.name = true)
+      · wp_apply (wp_SlotAppend p DFrac.discard DFrac.discard DFrac.discard kss kps kus en b2 _ cached Hpn hutfk hbk)
+          $$ [$Hpkg $HkSn $HkId $HkMs $HkSs $HkEl $Hksf $HkU $HkUs $Hb $Hcap] as %b3 ⟨-, -, -, -, -, -, Hb, Hcap, Hk1⟩
+        ihave Hk := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hk $Hk1]
+        ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+        try wp_auto
+        have hlen : (qpDrBatchEnc en).length = qpDrBatchSize en := qpDrBatchEnc_length _
+        simp only [List.length_append, hlen] at Hb2l Hb3l
+        rw [qpDecResp_uint_nat_of_sint _ _ hkw]
+        wp_if_destruct
+        all_goals first
+          | (exfalso; word)
+          | skip
+        try wp_auto
+        wp_for_post
+        iframe
+        iexists (j + 1), _, p
+        rw [hw]
+        have hlist : bs ++ (ks.take (j + 1)).flatMap (qpDrBatchRec 1) =
+            bs ++ (ks.take j).flatMap (qpDrBatchRec 1) ++ Wire.tag 1 2 ++ varintEnc (qpDrBatchSize en) ++
+              qpDrBatchEnc en := by
+          rw [flatMap_qpDrBatchRec_take_succ 1 ks j en hen]
+          simp only [qpDrBatchRec, List.append_assoc]
+        rw [hlist]
+        iframe
+        ipureintro
+        refine ⟨hj, ?_⟩
+        rw [List.take_succ, hen]
+        intro k hk
+        simp only [Option.toList_some, List.mem_append, List.mem_singleton] at hk
+        rcases hk with hk | rfl
+        · exact Hok k hk
+        · exact hutfk
+      · -- an invalid element: its append fails, and its error is returned from inside the loop
+        wp_apply (wp_SlotAppendFail p DFrac.discard DFrac.discard DFrac.discard kss kps kus en b2 _ cached Hpn hbk)
+          $$ [$Hpkg $HkSn $HkId $HkMs $HkSs $HkEl $Hksf $HkU $HkUs $Hb $Hcap] as %b3 %err ⟨-, -, -, -, -, -, Hbuf, Hk1, %Herr⟩
+        ihave Hk := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hk $Hk1]
+        have hne : err ≠ GoInterface.nil := fun h => hutfk (Herr h)
+        obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
+          cases err
+          · exact ⟨_, rfl⟩
+          · exact absurd rfl hne
+        try simp only
+        try wp_auto
+        wp_for_post
+        iapply HΦ
+        iframe
+        ipureintro
+        intro h
+        exact absurd h hne
+    · have hc := rangeIdx_end j ss.len Hsl.2 (by omega) (by omega)
+      simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
+      have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)
+      try simp only [hft, _root_.decide_false, Bool.false_eq_true, ↓reduceIte, _root_.decide_true]
+      have hjl : j = ks.length := by omega
+      subst hjl
+      rw [List.take_length] at Hok ⊢
+      try wp_auto
+      -- the unknown fields, then the result
+      wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩
+      ihave Hk := sliceKeep_trans b _ b7 Hwf.1 $$ [$Hk $Hk1']
+      try wp_auto
+      iapply HΦ
+      iframe
+      ipureintro
+      intro _
+      exact Hok
+
 end proof
 
 end EtcdGrove

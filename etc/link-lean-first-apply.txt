@@ -9,7 +9,10 @@
 # not listed.
 # (#37 IRR step 2a, 2026-12-04) the `InternalRaftRequest` case only (`specIRR`): the `ConfChange` case,
 # proved over raft's `proto.Unmarshal`, needs raft's assumptions, which the package's do not include
-pbutil_MustUnmarshalMessage+IRR:
+# (#37 IRR step 2a-ii, 2026-12-05) proved over `proto.Unmarshal` at `InternalRaftRequest` (until then an axiom)
+pbutil_MustUnmarshalMessage+IRR: proto_UnmarshalIRR
+proto_UnmarshalIRR: proto_modelOfTyped =InternalRaftRequest.wp_PbModelUnmarshalDec
+proto_modelOfTyped:
 MustParse: NewVersion
 NewVersion:
 # (prove-ps2-semver, 2026-11-22) semver's `LessThan` proved over the real code

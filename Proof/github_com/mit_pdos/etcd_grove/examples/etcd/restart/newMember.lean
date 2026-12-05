@@ -22,6 +22,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RaftHandler
 public import Spec.net.Listen
 public import Spec.net.ListenHttp
 public import Proof.net.http.Axioms
+public import Proof.net.http.MuxLemmas
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartStop
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Start
 
@@ -123,6 +124,8 @@ theorem newMember.wp_proof
       isplitl [Hlis]
       · rw [show (raftHttpNet (netRh γn)).proto peerAddr = raftProto (netRh γn) from rfl]
         iexact Hlis
+      -- each handler invocation is also lent its goroutine's token (#85 S1)
+      iapply http.handlerOk_frame
       iapply swap_handlerOk wp_ServeHTTP
       iframe #
     ipureintro; exact isPanic_intoVal serr

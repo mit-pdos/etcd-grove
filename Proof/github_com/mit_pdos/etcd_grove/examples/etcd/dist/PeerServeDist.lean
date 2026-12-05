@@ -7,6 +7,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.PeerServeDist
 public import Proof.net.http.Axioms
+public import Proof.net.http.MuxLemmas
 
 @[expose] public section
 
@@ -33,6 +34,8 @@ deleted.) -/
 theorem PeerServe_dist.wp_proofG : PeerServe_dist.specG (GF := GF) (hG := hG) := by
   intro pl h pa γn τ
   wp_start_folded as ⟨#Hp, Hl, Hh, Hs⟩
+  -- each handler invocation is also lent its goroutine's token (#85 S1)
+  ihave Hh := (http.handlerOk_frame (raftHttpNet (netRh γn)) pa (peerReqRes γn τ) threadTok h) $$ Hh
   wp_apply (http.Serve_ok (raftHttpNet (netRh γn)) pl h pa (peerReqRes γn τ)) $$ [Hl Hh Hs] as %err -
   · iframe Hh Hs
     rw [show (raftHttpNet (netRh γn)).proto pa = raftProto (netRh γn) from rfl]

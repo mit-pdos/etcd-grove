@@ -10,18 +10,12 @@ its instance (`etcdserverpb/PbRangeResponse.lean`), with the bridge `CodecAtE`, 
   (`rangeRespSendU_of_lit`).
 - `recv`/`recvOwn`: the old model splits the decoded reply into a persistent part (header, `More`, `Count`)
   and the `Kvs` slice's cells, OWNED (`rangeRespKvsOwn`: Kubernetes' store writes `resp.Kvs[i] = nil`). A
-  frozen whole-message `recv` cannot give owned cells, and the instance exports no predicate for a part of a
-  message, so the split is over the owned message: `recv` is `⌜l ≠ null⌝`, `recvOwn` the instance's owned
-  message (`ownC`, its header and elements frozen) at a content whose model is `m`, with a header (as
-  `AuthMsgCodec.lean`'s `AuthenticateRequest`). No freeze law is used.
-
-**What the restated `recv`/`recvOwn` cannot give**: the old `recvOwn`'s `Kvs` slice at the full fraction
-(`sl ↦* ps`). The instance's `ownC` holds the slice at some fraction (`∃ ds, ss ↦*{ds} ps`,
-`rangeRespOwnP`), although its decoder owns it fully (`rangeRespDecSt`); the old pair follows but for that
-fraction (`rangeRespRecvU_recv`, the slice at `∃ ds`). Closing it needs a law of the instance (an ask for
-#37): the decoded message (`decC`) holding its `Kvs` slice at `DFrac.own 1`, e.g. `decC` an owned form whose
-slice fraction is full (`rangeRespDecSt_freeze` already produces it before it forgets the fraction). (#37, 2026-12-04:
-the instance now has it: `decC` is `rangeRespDecC`, the slice whole, and `rangeRespDecC_split` gives `rangeRespKvsOwn`.)
+  frozen whole-message `recv` cannot give owned cells, so the split is the instance's own split of the decoded
+  message (`rangeRespDecC_split`, #37's): `recv` is `⌜l ≠ null⌝`, `recvOwn` the frozen rest
+  (`EtcdPb.rangeRespRest`: header, `More`, `Count`) and the `Kvs` slice's cells owned at the full fraction
+  (`EtcdPb.rangeRespKvsOwn`), at a content whose model is `m`, with a header. No freeze law is used. Both give
+  the old pair (`rangeRespRecvU_recv`; until 2026-12-05 the restated `recvOwn` was the instance's `ownC`, whose
+  slice is at some fraction only, and the old pair followed but for that fraction).
 -/
 module
 
@@ -65,10 +59,12 @@ def rangeRespSendU (l : Loc) (m : RangeRespM) : IProp GF :=
 /-- **A received `*pb.RangeResponse`** (S6's restated `recv`): not `null`; the message is `recvOwn`'s. -/
 def rangeRespRecvU (l : Loc) (_ : RangeRespM) : IProp GF := iprop(⌜l ≠ null⌝)
 
-/-- **What the receiver owns of a received `*pb.RangeResponse` holding `m`** (S6's restated `recvOwn`): the
-instance's owned message (its header and key-values frozen, its `Kvs` slice its own), with a header. -/
+/-- **What the receiver owns of a received `*pb.RangeResponse` holding `m`** (S6's restated `recvOwn`; since
+2026-12-05, s8k, the decoded message split by the instance's `rangeRespDecC_split`): its frozen rest (header,
+`More`, `Count`) and its `Kvs` slice's cells owned at the full fraction, each element a frozen `KeyValue`,
+with a header. -/
 def rangeRespRecvOwnU (l : Loc) (m : RangeRespM) : IProp GF :=
-  iprop(∃ c : RangeRespC, (pbRangeRespO (GF := GF)).ownC l c ∗
+  iprop(∃ c : RangeRespC, EtcdPb.rangeRespRest l c ∗ EtcdPb.rangeRespKvsOwn l c ∗
     ⌜rangeRespToM c = m ∧ c.header.isSome = true⌝)
 
 /-- **`pbRangeResponse` restated over the instance.** -/
@@ -130,56 +126,28 @@ theorem rangeRespSendU_of_lit (l : Loc) (v : etcdserverpb.RangeResponse) (h : Hd
   ipureintro; exact ⟨rfl, rfl⟩
 
 open Iris.ProofMode in
-theorem rangeRespOwnC_nn (l : Loc) (c : RangeRespC) :
-    rangeRespOwnC (GF := GF) l c ⊢ rangeRespOwnC l c ∗ ⌜l ≠ null⌝ := by
-  unfold rangeRespOwnC rangeRespOwnP
-  iintro ⟨%sc, %ph, %ss, %ps, %v, Hl, Hr⟩
-  ihave %Hnn := typedPointsto_not_null $$ Hl
-  isplitl
-  · iexists sc, ph, ss, ps, v
-    isplitl [Hl]
-    · iexact Hl
-    · iexact Hr
-  · ipureintro; exact Hnn
-
-open Iris.ProofMode in
-/-- **The restated `recv` and `recvOwn` give the old ones, but for the `Kvs` slice's fraction** (after an
-update: the struct's fields persisted). The old `recvOwn` holds the slice at `DFrac.own 1`; the instance's
-`ownC` only at some `ds` (see the header). -/
+/-- **The restated `recv` and `recvOwn` give the old ones** (the `Kvs` slice at the full fraction, by the
+instance's split of the decoded message). -/
 theorem rangeRespRecvU_recv (l : Loc) (m : RangeRespM) :
-    rangeRespRecvU (GF := GF) l m ∗ rangeRespRecvOwnU l m ⊢
-      |={⊤}=> rangeRespRecv l m ∗ ∃ (sl : GoSlice) (ps : List Loc) (ds : DFrac),
-        structFieldRef etcdserverpb.RangeResponse go!"Kvs" l ↦□ sl ∗ sl ↦*{ds} ps ∗ txn.kvsIs ps m.kvs := by
-  unfold rangeRespRecvU rangeRespRecvOwnU
-  simp only [pbRangeRespO_ownC_eq]
-  unfold rangeRespOwnC rangeRespOwnP
-  iintro ⟨%Hnn, %c, ⟨%sc, %ph, %ss, %ps, %v, Hl, %Hv, #Hh, ⟨%ds, Hps⟩, #Hks, -⟩, %Hm⟩
+    rangeRespRecvU (GF := GF) l m ∗ rangeRespRecvOwnU l m ⊢ rangeRespRecv l m ∗ rangeRespKvsOwn l m := by
+  unfold rangeRespRecvU rangeRespRecvOwnU EtcdPb.rangeRespRest EtcdPb.rangeRespKvsOwn
+  iintro ⟨%Hnn, %c, ⟨-, %ph, #F1, #Hh, #F3, #F4⟩, ⟨%ss, %ps, #F2, Hps, #Hks⟩, %Hm⟩
   obtain ⟨rfl, hs⟩ := Hm
-  rcases v with ⟨st, ph', ss', mo, co, us, sc'⟩
-  simp only at Hv
-  obtain ⟨h1, h2, h3, h4, -, -⟩ := Hv
-  subst h1 h2 h3 h4
-  iStructNamed Hl
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Header with #F1
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Kvs with #F2
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ More with #F3
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Count with #F4
-  imodintro
-  unfold rangeRespRecv
+  unfold rangeRespRecv rangeRespKvsOwn
   simp only [rangeRespToM]
   isplitr
   · isplitr
     · ipureintro; exact Hnn
-    iexists ph'
+    iexists ph
     isplitr
     · iexact F1
     isplitr
-    · iapply (optHdr_hdrFull ph' c.header hs)
+    · iapply (optHdr_hdrFull ph c.header hs)
       iexact Hh
     isplitr
     · iexact F3
     iexact F4
-  · iexists ss', ps, ds
+  · iexists ss, ps
     isplitr
     · iexact F2
     isplitl [Hps]
@@ -229,20 +197,20 @@ theorem pbRangeResponseU_codecAt :
     obtain ⟨c', hc', ⟨hu', hs'⟩, heq⟩ := henc
     have hcc : c' = c := huniq c' trivial ((pbRangeRespC_ufValid c').2 hu') heq.symm
     subst hcc
-    change rangeRespDecC l c' ⊢
+    change (pbRangeRespC (GF := GF)).data.decC l c' ⊢
       |={⊤}=> rangeRespRecvU l (rangeRespToM c') ∗ rangeRespRecvOwnU l (rangeRespToM c')
+    have hnn : EtcdPb.rangeRespRest (GF := GF) l c' ⊢ ⌜l ≠ null⌝ := by
+      unfold EtcdPb.rangeRespRest; iintro ⟨%H, -⟩; ipureintro; exact H
     iintro H
-    ihave H := rangeRespDecC_own l c' $$ H
-    icases rangeRespOwnC_nn l c' $$ H with ⟨H, %Hnn⟩
+    imod EtcdPb.rangeRespDecC_split l c' ⊤ $$ H with ⟨#Hr, Hk⟩
+    ihave %Hnn := hnn $$ Hr
     imodintro
     unfold rangeRespRecvU rangeRespRecvOwnU
-    simp only [pbRangeRespO_ownC_eq]
     isplitr
     · ipureintro; exact Hnn
     · iexists c'
-      isplitl [H]
-      · iexact H
-      · ipureintro; exact ⟨rfl, hs'⟩
+      iframe Hr Hk
+      ipureintro; exact ⟨rfl, hs'⟩
 
 end defs
 
