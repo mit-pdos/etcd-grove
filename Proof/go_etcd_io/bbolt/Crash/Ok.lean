@@ -459,6 +459,47 @@ theorem init_view {s : CSt} {f : OsFile} (hI : InitOk s) (hV : BView s f) :
   · exact .inr (bGood_initImg f hw.1 hw.2)
   · exact .inl ⟨hsz, hb, hw⟩
 
+/-- **What a crash of an `init` state leaves, byte by byte** (B7): at most four pages, and every byte
+of a page holding one of the file zero or `init`'s (what `fileInitC` keeps of the crash image). -/
+def InitImg (f : OsFile) : Prop :=
+  f.size ≤ 16384 ∧ (∀ b, pageIn f.size b = true → f.cache b = 0 ∨ f.cache b = initByte b) ∧
+    ∀ b, pageIn f.size b = true → ∀ q ∈ f.cand b, q.1 = 0 ∨ q.1 = initByte b
+
+/-- **An init state's crash image, byte by byte** (`init_view` before the case split). -/
+theorem init_view_img {s : CSt} {f : OsFile} (hI : InitOk s) (hV : BView s f) : InitImg f := by
+  obtain ⟨hc, -, hhi⟩ := hI
+  have hcache : ∀ b, pageIn f.size b = true → f.cache b = 0 ∨ f.cache b = initByte b := by
+    intro b hpg
+    have hb16 : b < 16384 := by
+      have := hV.hi
+      simp only [pageIn, decide_eq_true_eq] at hpg; omega
+    obtain ⟨c, hcc, hq⟩ := hc b hb16
+    rcases hV.byte b c hpg hcc with ⟨q, hm⟩ | ⟨-, h0⟩
+    · exact hq _ hm
+    · exact .inl h0
+  have hcand : ∀ b, f.cand b = [(f.cache b, 0)] := by
+    obtain ⟨img, hf⟩ := hV.disk
+    intro b; rw [hf]; rfl
+  refine ⟨by have := hV.hi; omega, hcache, fun b hpg q hq => ?_⟩
+  rw [hcand b, List.mem_singleton] at hq
+  rw [hq]; exact hcache b hpg
+
+/-- **The candidates past the size of an `init` crash image, as a boot finds it** (`initMeta`): zero or
+`init`'s byte (B7, `fileInitC`). -/
+theorem initMeta_pc_init {f : OsFile} (h : InitImg f) (k : Nat) (hk : f.size ≤ k) :
+    ∃ c, (initMeta f).pc k = some c ∧ ∀ q ∈ c, q.1 = 0 ∨ q.1 = initByte k := by
+  unfold OsMeta.pc initMeta
+  dsimp only
+  rw [tailMap_lookup]
+  by_cases ht : k < pageEnd f.size
+  · rw [if_pos ⟨hk, ht⟩]
+    refine ⟨f.cand k, rfl, h.2.2 k ?_⟩
+    simp only [pageIn, decide_eq_true_eq]
+    unfold pageEnd at ht; omega
+  · rw [if_neg (fun h' => ht h'.2), if_pos (by omega)]
+    refine ⟨[(0, 0)], rfl, fun q hq => ?_⟩
+    rw [List.mem_singleton] at hq; rw [hq]; exact .inl rfl
+
 /-! ## The crash obligation -/
 
 /-- **Every crash image of a `BDur` state is good** (whole pages but in `DB.grow`'s window). -/
@@ -518,9 +559,11 @@ theorem bDur_view_txid {a : BAbs} {s : CSt} {f : OsFile} (h : BDur a s) (hni : a
   · exact absurd rfl hni
   · exact (poison_view hW hP hV).2.2
 
-/-- `bOk` with the crash images' txid bound (outside `init`). -/
+/-- `bOk` with the crash images' txid bound (outside `init`), and in `init` the image byte by byte
+(`InitImg`, B7). -/
 def bOkT (a : BAbs) (fo : Option OsFile) : Prop :=
-  ∀ f, fo = some f → bCrash a f ∧ (a.phase ≠ .init → txidLe f a.cur.txid ∧ 0 < f.size)
+  ∀ f, fo = some f → bCrash a f ∧ (a.phase ≠ .init → txidLe f a.cur.txid ∧ 0 < f.size) ∧
+    (a.phase = .init → InitImg f)
 
 /-- **A crash image of a state past `init` is not empty** (W6): it is at least the size's crash
 bound, which a reference image's high-water mark bounds from below (at least 3 pages). -/
@@ -549,7 +592,8 @@ theorem bDur_okST (i : Ino) (a : BAbs) (s : CSt) (h : BDur a s) :
   cases hg
   have hV := bview_of h.1.1 hcut h.1.2.1 hfc hseen
   exact ⟨bDur_view_al h (crashSeen_crashSize hseen f rfl) hV,
-    fun hni => ⟨bDur_view_txid h hni hV, bDur_view_pos h hni hV⟩⟩
+    fun hni => ⟨bDur_view_txid h hni hV, bDur_view_pos h hni hV⟩,
+    fun hi => init_view_img (by have h2 := h.2; rw [hi] at h2; exact h2) hV⟩
 
 end ok
 

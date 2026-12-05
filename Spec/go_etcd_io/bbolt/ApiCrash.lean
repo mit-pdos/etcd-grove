@@ -304,6 +304,24 @@ theorem fileHoldsMDurC_dur (i : Ino) (D : Data) :
   iframe Hm Hb Hr
   ipureintro; exact ⟨h1, h2, h3, h4, h7, h8⟩
 
+/-- **The file of inode `i` is a partly initialized database, durable** (B7): what a crash in
+`Open`'s `init` leaves. At most four pages, every byte zero or `initImg`'s, every byte durable, the
+size settled, no sync cut, the crash sizes the size, and the candidates past the size up to four pages
+zero or `initImg`'s. The empty file is one; so is `initImg` itself. `Open` initializes it again (the
+fork's crash-safe `init`, `openOK_initPartial`). -/
+@[no_expose] def fileInitC (i : Ino) : IProp GF :=
+  iprop(∃ (m : OsMeta) (bs : List w8), osMeta i (DFrac.own 1) m ∗
+    osBytes i 0 (DFrac.own 1) (bs.map durB) ∗
+    ⌜m.maps = ∅ ∧ m.size = bs.length ∧ m.lo = bs.length ∧ m.hi = bs.length ∧ bs.length ≤ 16384 ∧
+      m.cut = none ∧ (∃ l, m.xs = some l ∧ ∀ x ∈ l, x = bs.length) ∧
+      (∀ k x, bs[k]? = some x → x = 0 ∨ x = initByte k) ∧
+      (∀ k, bs.length ≤ k → k < 16384 → ∃ c, m.pc k = some c ∧ ∀ q ∈ c, q.1 = 0 ∨ q.1 = initByte k)⌝)
+
+/-- **What a crash leaves of a database's file** (B7): a settled durable database of `D`
+(`fileHoldsMDurC`) or, at the empty data, a partly initialized durable file (`fileInitC`). -/
+def fileHoldsMDurCI (i : Ino) (D : Data) : IProp GF :=
+  iprop(fileHoldsMDurC i D ∨ (⌜D = ∅⌝ ∗ fileInitC i))
+
 end dur
 
 section crash
@@ -335,7 +353,7 @@ theorem boltCrashRec_crash_one (Q : OsState → OsState → Prop) (L L' : GooseL
     (hE : (↑(crashN γ.ns) : CoPset) ⊆ E) :
     ⊢ boltCrashRec (hG := ⟨G, L⟩) γ i0 Dl Dn -∗
       crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dx false V' ={E}=∗
-      ∃ D' : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ fileHoldsMDurC (hG := ⟨G, L'⟩) i0 D' ∗
+      ∃ D' : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ fileHoldsMDurCI (hG := ⟨G, L'⟩) i0 D' ∗
         crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i0 :: Dx) false V' := by
   unfold boltCrashRec cRecDef boltStateV boltStateVDef
   iintro ⟨%ν, %c, ⟨Hs, Hbq, Hcp⟩, %hc, #Hinv, #Hreg, Hev⟩ Hr
@@ -354,7 +372,7 @@ theorem boltCrashRec_crash_one (Q : OsState → OsState → Prop) (L L' : GooseL
       (syncedE (hG := ⟨G, L⟩) c.cg ν ∨ ∃ P : Data, histE (hG := ⟨G, L⟩) c.cg (ν - 1) P ∗
         ⌜1 ≤ ν ∧ (P = Dl ∨ P = Dn)⌝))
     (fun a => iprop(⌜treeData a.cur = Dn ∧ a.cur.txid = ν ∧
-      (treeData a.prev = Dl ∨ treeData a.prev = Dn) ∧ a.phase ≠ .init⌝ ∗ ⧖ a.cur.txid))
+      (treeData a.prev = Dl ∨ treeData a.prev = Dn) ∧ BRInit a⌝ ∗ ⧖ a.cur.txid))
     $$ Hinv Hbq [Hcv Hev] [] Hr with ⟨%a, %fo, %Hfo, ⟨%Ha, #Hrc⟩, Hf, Hr⟩
   · iframe Hcv Hev
   · iintro %a HR ⟨Hcv, Hev⟩
@@ -387,8 +405,36 @@ theorem boltCrashRec_crash_one (Q : OsState → OsState → Prop) (L L' : GooseL
     · ipureintro; exact ⟨hcur.1, hcur.2, hprev, hni⟩
   obtain ⟨⟨s, hOk, -⟩, hnm, hgd⟩ := Hfo
   obtain ⟨f, rfl⟩ := Option.isSome_iff_exists.1 (hnm hN)
-  obtain ⟨hbc, htx⟩ := hgd f rfl hfs f rfl
-  obtain ⟨hdc, hdt, hdp, hdi⟩ := Ha
+  obtain ⟨hbc, htx, himg⟩ := hgd f rfl hfs f rfl
+  obtain ⟨hdc, hdt, hdp, hdii⟩ := Ha
+  have hfs' : f.size = f.contents.length := (contents_length' f).symm
+  -- `init` (B7): the crash image is a partly initialized file of the empty data
+  by_cases hdi0 : a.phase = .init
+  · obtain ⟨-, hD0⟩ := hdii hdi0
+    have hI := himg hdi0
+    imodintro
+    iexists Dn
+    iframe Hr
+    isplitr
+    · ipureintro; exact .inr rfl
+    unfold fileHoldsMDurCI
+    iright
+    isplitr
+    · ipureintro; rw [← hdc]; exact hD0
+    unfold osFileStartO osFileStart fileInitC
+    icases Hf with ⟨Hm', Hb'⟩
+    iexists initMeta f, f.contents
+    iframe Hm' Hb'
+    ipureintro
+    refine ⟨rfl, hfs', hfs', hfs', by rw [← hfs']; exact hI.1, rfl,
+      ⟨[f.size], rfl, fun x hx => by rw [List.mem_singleton] at hx; rw [hx]; exact hfs'⟩,
+      fun k x hk => ?_, fun k hk _ => initMeta_pc_init hI k (by omega)⟩
+    have hkl : k < f.size := by
+      have := (List.getElem?_eq_some_iff.1 hk).1; omega
+    rw [contents_getElem? f k hkl] at hk
+    cases hk
+    exact hI.2.1 k (by simp only [pageIn, decide_eq_true_eq]; omega)
+  have hdi : a.phase ≠ .init := hdi0
   obtain ⟨hrcpt, hpos⟩ := htx hdi
   -- the data
   obtain ⟨D', hD', hg⟩ : ∃ D', (D' = Dl ∨ D' = Dn) ∧ bGood D' f := by
@@ -406,9 +452,10 @@ theorem boltCrashRec_crash_one (Q : OsState → OsState → Prop) (L L' : GooseL
   iframe Hr
   isplitr
   · ipureintro; exact hD'
+  unfold fileHoldsMDurCI
+  ileft
   unfold osFileStartO osFileStart
   icases Hf with ⟨Hm', Hb'⟩
-  have hfs' : f.size = f.contents.length := (contents_length' f).symm
   unfold fileHoldsMDurC boltImage boltImageRcpt
   iexists initMeta f, f.contents
   iframe Hm' Hb'
@@ -437,7 +484,7 @@ theorem boltCrashRec_crash (Q : OsState → OsState → Prop) (L L' : GooseLocal
     (hE : (↑(crashN γ.ns) : CoPset) ⊆ E) :
     ⊢ boltCrashRec (hG := ⟨G, L⟩) γ i0 Dl Dn -∗
       crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dx false V' ={E}=∗
-      ∃ D' : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ fileHoldsMDurC (hG := ⟨G, L'⟩) i0 D' ∗
+      ∃ D' : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ fileHoldsMDurCI (hG := ⟨G, L'⟩) i0 D' ∗
         crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i0 :: Dx) false V' := by
   have hN' : Named V'.now i0 := by obtain ⟨j, hj⟩ := hN; exact ⟨j, _, hj⟩
   have hQ' : ∀ st st', (Q st st' ∧ DbNamed st'.fs.treeDur i0) → BoltCrashWhole (· = i0) st st' :=

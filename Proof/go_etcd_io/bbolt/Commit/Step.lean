@@ -220,7 +220,7 @@ theorem cp_fire_crash (K : BC) (N' : Namespace) (c : CsN) (hcN : (↑c.N : CoPse
         · have : a.prev.txid = ν := by rw [h, hcur, hCt]
           omega
       · left; rw [hprev', hcur', hCt, hCt']
-      · rw [hph']; intro h; cases h
+      · exact BRInit.of_ne (by rw [hph']; intro h; cases h)
     · iexact Hrc1
   iframe Hnc
   unfold cpFired
