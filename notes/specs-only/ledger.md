@@ -32,8 +32,13 @@ One entry per defect, newest first, in this format:
   `examples/axiomcx/newauthstorenofit/`: `TestNilRequestPanics`, `TestInvalidUTF8RolePanics`). The UTF-8 fact
   goes on `UserGrantRole`, not on `RoleAdd` as first proposed: `apply.irrUtf8` (`apply/InvRequest.lean`) states
   UTF-8 only for a decoded `AuthUserGrantRole`'s role, and a role reaches `User.roles` only through a grant
-  (`Role.name` is `bytes`), as the on-mode `AdminReq.nameOk` already has it. Fresh review of the fixed text:
-  `notes/axiom-review/newauthstore-reqclause.md`.
+  (`Role.name` is `bytes`), as the on-mode `AdminReq.nameOk` already has it. Fresh review of the fixed text
+  (`notes/axiom-review/newauthstore-reqclause.md`, 2026-12-05): the narrowing holds (the request models complete, no
+  non-UTF-8 string reaches `User.roles` through the store's methods, both regressions pass), but the axiom stays
+  **false** through four gaps on `lean` before 1b: (A) `RW`'s lens leaves the auth buckets' contents free, (B, C)
+  `HasRole`'s clause has no hook contract and no open share, (D) the token provider is only `≠ nil`. 1b lands as
+  a narrowing with A–D open (coordinator-E #89 7437255471); 1c (B, C, D, and A's interim lens) and 1d (the
+  off-mode clauses derived from the proved method specs) follow, each with its own entry.
 - **Change.** As in **Specs**; branch `i89-authclause`.
 - **Decision.** Accepted (coordinator-E, #89 7421089722; the UTF-8 fact on `UserGrantRole`'s clause, 7421225171).
 
