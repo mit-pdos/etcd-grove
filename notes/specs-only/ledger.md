@@ -17792,3 +17792,14 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - `streamCloseOk` is a premise of `NewRequest_spec`'s stream case, discharged only by `createSnapBody`.
 - **Not in this entry.** F2b's `Read` half (F2b-2), proposed in 7440656140.
 - **Decision.** Ordered by coordinator-E (7440624053: "(c) first"); the exact text is to be reported at landing.
+
+## 2026-12-05 — F2b-2 step (a): the error vocabulary `http.errStrOk`/`errTreeOk` moves to `Proof/errors/ErrStr.lean`; bbolt's meta-page error is an `*errors.errorString` (F2b-2 of `notes/audit.md`; plan OK'd, coordinator-E #89 7440891435)
+
+- **Specs.** `http.errTreeOk`, `http.errStrOk` and their lemmas `errorString_errStrOk`, `errStrOk_nil` (`Proof/net/http/Boundary.lean`); `bbolt.Tx.WriteTo`'s proof (its post is unchanged here).
+- **Defect.** F2b-2's sources (bbolt, `io`, `os`) must state their errors' `errStrOk`, but the vocabulary is in `net/http`'s boundary module, which those packages do not import (and should not: the fact is about `errors`).
+- **Change.**
+  - Moved, statements and names unchanged, to the new defs module `Proof/errors/ErrStr.lean` (namespace `http`, so no user changes); `Boundary` imports it publicly.
+  - `Tx.WriteTo`'s meta-page error, `fmt.Errorf("meta %d copy: %s", i, werr)` (no `%w`), is proved through `fmt.ErrorfPlain.spec` (an `*errors.errorString` with its `Error`), in place of `fmt.Errorf.spec`: so the error's `errStrOk` follows, for the post change at F2b-2's end.
+- **Evidence.** A move: the definitions mention only `errors`' vocabulary (`errorIsTree`, `TreeTyped`, `IsPointerError`) and Goose's `methods`; Go's `fmt.Errorf` without `%w` returns `errors.New(s)` (go1.27.3 `fmt/errors.go`), `ErrorfPlain.spec`'s post.
+- **Reach.** None: no statement changes.
+- **Decision.** Step (a) of F2b-2 (coordinator-E 7440891435: "F2b-2 on `f2b/2026-12-05` in the order (a), (b), (d), (c)"); the move is the vocabulary those steps need.

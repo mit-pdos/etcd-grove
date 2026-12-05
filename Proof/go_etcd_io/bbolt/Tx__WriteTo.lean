@@ -17,7 +17,7 @@ public import Spec.go_etcd_io.bbolt.internal.common.Meta__Txid
 public import Spec.go_etcd_io.bbolt.internal.common.Meta__DecTxid
 public import Spec.go_etcd_io.bbolt.internal.common.Meta__Sum64
 public import Spec.go_etcd_io.bbolt.internal.common.Meta__SetChecksum
-public import Spec.fmt.Errorf
+public import Spec.fmt.ErrorfPlain
 public import Spec.io.NewSectionReader
 public import Spec.io.CopyN
 public import Spec.os.File__ReadAt
@@ -53,7 +53,7 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
     (wp_DecTxid : internal.common.Meta.DecTxid.spec (GF := GF) (hG := hG))
     (wp_Sum64 : internal.common.Meta.Sum64.spec (GF := GF) (hG := hG))
     (wp_SetChecksum : internal.common.Meta.SetChecksum.spec (GF := GF) (hG := hG))
-    (wp_Errorf : fmt.Errorf.spec (GF := GF) (hG := hG))
+    (wp_ErrorfPlain : fmt.ErrorfPlain.spec (GF := GF) (hG := hG))
     (wp_NSR : io.NewSectionReader.spec (GF := GF) (hG := hG))
     (wp_CopyN : io.CopyN.spec (GF := GF) (hG := hG))
     (hRead : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
@@ -215,7 +215,8 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
         ihave #Hwe' := fmtErrorOkOrNil_ne _ (by simp) $$ Hwe
         ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
         · iPkgInit
-        wp_apply wp_Errorf _ _ _ _ $$ [$Hsl2] as %ei ⟨-, #HiS, %Hty, %Hptr⟩
+        -- (F2b-2 (a), 2026-12-05) no `%w`: an `*errors.errorString` (`ErrorfPlain`), whose `errStrOk` follows
+        wp_apply (wp_ErrorfPlain _ _ _ _ (by refine ⟨_, rfl, ?_⟩; decide)) $$ [$Hsl2] as %ex ⟨-, %emsg, -, -, #HeM⟩
         · iframe; iframe #
           fmt_args_ok
           · -- the page id, a `Pgid` (a named `uint64` without methods): `ArgWf` (since fmtmodel the

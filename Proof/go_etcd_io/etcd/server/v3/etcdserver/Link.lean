@@ -360,7 +360,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstCompareKey
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpKey
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpType
-public import Proof.fmt.ErrorfPlain
 public import Proof.fmt.SprintfArgs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getClusterFromRemotePeers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRemotePeerURLs
@@ -1422,10 +1421,6 @@ theorem time.Duration.wp_String_ptr :
 theorem types.wp_NewURLs :
     types.NewURLs.spec (GF := GF) (hG := hG) :=
   types.NewURLs.wp_proof
-
-theorem fmt.wp_ErrorfPlain :
-    fmt.ErrorfPlain.spec (GF := GF) (hG := hG) :=
-  fmt.ErrorfPlain.wp_proof
 
 theorem pbutil.wp_MustMarshalMessage :
     pbutil.MustMarshalMessage.spec (GF := GF) (hG := hG) :=
