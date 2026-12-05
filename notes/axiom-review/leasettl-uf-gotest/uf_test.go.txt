@@ -1,0 +1,109 @@
+package s9t2test
+
+import (
+	"bytes"
+	"testing"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"go.etcd.io/etcd/server/v3/lease/leasepb"
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
+)
+
+// The forwarded path's decode: leasehttp.TimeToLiveHTTP's
+// `lresp := &leasepb.LeaseInternalResponse{}; proto.Unmarshal(b, lresp)` (http.go:269-270),
+// with unknown fields at the TTL reply's level and at its header's.
+func TestForwardedUnknownFields(t *testing.T) {
+	// header body: cluster_id=7 (field 1 varint), unknown field 9 varint 5,
+	// field 2 (member_id) with wire type 2 (LEN) "ab": declared, wrong wire type -> unknown.
+	var hdr []byte
+	hdr = protowire.AppendTag(hdr, 1, protowire.VarintType)
+	hdr = protowire.AppendVarint(hdr, 7)
+	hdr = protowire.AppendTag(hdr, 9, protowire.VarintType)
+	hdr = protowire.AppendVarint(hdr, 5)
+	hdr = protowire.AppendTag(hdr, 2, protowire.BytesType)
+	hdr = protowire.AppendBytes(hdr, []byte("ab"))
+
+	var ttl []byte
+	ttl = protowire.AppendTag(ttl, 1, protowire.BytesType)
+	ttl = protowire.AppendBytes(ttl, hdr)
+	ttl = protowire.AppendTag(ttl, 2, protowire.VarintType)
+	ttl = protowire.AppendVarint(ttl, 42)
+	// unknown field 100 with a NON-minimal tag (0xa0 0x86 0x80 0x00 would be invalid trailing; use
+	// a padded varint: 100<<3|0 = 800 = 0xa0 0x06 minimal; padded 0xa0 0x86 0x00)
+	ttl = append(ttl, 0xa0, 0x86, 0x00)
+	ttl = protowire.AppendVarint(ttl, 3)
+	// unknown group 101 containing field 1 varint 1
+	ttl = protowire.AppendTag(ttl, 101, protowire.StartGroupType)
+	ttl = protowire.AppendTag(ttl, 1, protowire.VarintType)
+	ttl = protowire.AppendVarint(ttl, 1)
+	ttl = protowire.AppendTag(ttl, 101, protowire.EndGroupType)
+	// keys field 5 with wrong wire type (varint) -> unknown
+	ttl = protowire.AppendTag(ttl, 5, protowire.VarintType)
+	ttl = protowire.AppendVarint(ttl, 9)
+	ttl = protowire.AppendTag(ttl, 5, protowire.BytesType)
+	ttl = protowire.AppendBytes(ttl, []byte("k1"))
+
+	var body []byte
+	body = protowire.AppendTag(body, 1, protowire.BytesType)
+	body = protowire.AppendBytes(body, ttl)
+
+	lresp := &leasepb.LeaseInternalResponse{}
+	if err := proto.Unmarshal(body, lresp); err != nil {
+		t.Fatal(err)
+	}
+	r := lresp.LeaseTimeToLiveResponse
+	uf := append([]byte(nil), r.ProtoReflect().GetUnknown()...)
+	huf := append([]byte(nil), r.Header.ProtoReflect().GetUnknown()...)
+	t.Logf("reply uf  = % x", uf)
+	t.Logf("header uf = % x", huf)
+	// expected: minimal re-encoded tag 0xa0 0x06 for field 100
+	wantUf := []byte{0xa0, 0x06, 0x03}
+	wantUf = protowire.AppendTag(wantUf, 101, protowire.StartGroupType)
+	wantUf = protowire.AppendTag(wantUf, 1, protowire.VarintType)
+	wantUf = protowire.AppendVarint(wantUf, 1)
+	wantUf = protowire.AppendTag(wantUf, 101, protowire.EndGroupType)
+	wantUf = protowire.AppendTag(wantUf, 5, protowire.VarintType)
+	wantUf = protowire.AppendVarint(wantUf, 9)
+	if !bytes.Equal(uf, wantUf) {
+		t.Fatalf("reply uf % x, want % x", uf, wantUf)
+	}
+	// overwrite the HTTP body: the decoded message must not change (no aliasing)
+	for i := range body {
+		body[i] = 0xff
+	}
+	if !bytes.Equal(r.ProtoReflect().GetUnknown(), uf) || !bytes.Equal(r.Header.ProtoReflect().GetUnknown(), huf) {
+		t.Fatalf("unknown fields alias the body buffer")
+	}
+	if len(huf) == 0 || r.Header.ClusterId != 7 || r.ID != 42 || len(r.Keys) != 1 {
+		t.Fatalf("unexpected decode: %v", r)
+	}
+	// the two unknown-field slices do not share a backing array
+	ru := r.ProtoReflect().GetUnknown()
+	hu := r.Header.ProtoReflect().GetUnknown()
+	ru[0] ^= 1
+	if !bytes.Equal(hu, huf) {
+		t.Fatalf("reply and header unknown fields share memory")
+	}
+	ru[0] ^= 1
+	// round trip (what the gRPC reply's marshal re-emits)
+	out, err := proto.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r2 := &pb.LeaseTimeToLiveResponse{}
+	if err := proto.Unmarshal(out, r2); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(r2.ProtoReflect().GetUnknown(), uf) {
+		t.Fatalf("round trip changed uf")
+	}
+}
+
+// The leader path's literal (v3_server.go:651): unknown fields nil at both levels.
+func TestLeaderLiteralNil(t *testing.T) {
+	resp := &pb.LeaseTimeToLiveResponse{Header: &pb.ResponseHeader{}, ID: 1}
+	if resp.ProtoReflect().GetUnknown() != nil || resp.Header.ProtoReflect().GetUnknown() != nil {
+		t.Fatal("non-nil")
+	}
+}

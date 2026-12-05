@@ -111,7 +111,7 @@ theorem etcd_leaseTTLHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
   icases Hout with (⟨%Hok, %w, Hw, %Hid, Hh, -⟩ | %Herr)
   · ihave %Hnn := typedPointsto_not_null $$ Hw
     iunfold v3rpc.leaseHdrDone at Hh
-    icases Hh with ⟨Hfd, %dq, %rv, Hrv⟩
+    icases Hh with ⟨Hfd, %dq, %rv, Hrv, -⟩
     iunfold v3rpc.hdrFilled at Hfd
     icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
     ipersist Hcid
@@ -152,12 +152,12 @@ theorem etcd_leaseTTLHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
 /-- A listed `*LeaseStatus` (owned, `leasesListIs`'s), its `ID` made read-only (the wire's
 `leaseLeasesRespMsg`). -/
 theorem leaseStatus_persist (p : Loc) (ids : List w64) (k : Nat) :
-    iprop(∃ (st : etcdserverpb.LeaseStatus) (id : w64), ⌜ids[k]? = some id ∧ st.ID' = id⌝ ∗
-        p ↦ st) ⊢@{IProp GF}
+    iprop(∃ (st : etcdserverpb.LeaseStatus) (id : w64),
+        ⌜ids[k]? = some id ∧ st.ID' = id ∧ st.unknownFields' = slice.nil⌝ ∗ p ↦ st) ⊢@{IProp GF}
       |==> ∃ id : w64, ⌜ids[k]? = some id⌝ ∗
         structFieldRef etcdserverpb.LeaseStatus go!"ID" p ↦□ id := by
   iintro ⟨%st, %id, %H, Hp⟩
-  obtain ⟨H1, H2⟩ := H
+  obtain ⟨H1, H2, -⟩ := H
   subst H2
   iStructNamedSuffix Hp "_f"
   ipersist ID_f
@@ -508,7 +508,7 @@ theorem etcdLeaseTTLHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64
   inext
   iintro %resp %err ⟨HS, Hrev, -, Hout, #HSe⟩
   iunfold v3rpc.leaseTTLOut at Hout
-  icases Hout with (⟨%Hok, %w, Hw, %Hid, Hh, #Hauth, #Hchk, Harm⟩ | %Herr)
+  icases Hout with (⟨%Hok, %w, Hw, %Hid, Hh, -, -, #Hauth, #Hchk, Harm⟩ | %Herr)
   · ihave #Hf : □ (leaseTTLRow s γl -∗
         (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' w.GrantedTTL') ∨
         lease.leaseAbsentFrom γl m v.ID') $$ [Harm]
@@ -519,7 +519,7 @@ theorem etcdLeaseTTLHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64
         iapply Hnf $$ Hrow
     ihave %Hnn := typedPointsto_not_null $$ Hw
     iunfold v3rpc.leaseHdrDone at Hh
-    icases Hh with ⟨Hfd, %dq, %rv, Hrv⟩
+    icases Hh with ⟨Hfd, %dq, %rv, Hrv, -⟩
     iunfold v3rpc.hdrFilled at Hfd
     icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
     ipersist Hcid
@@ -589,7 +589,7 @@ theorem etcdLeaseLeasesHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   inext
   iintro %resp %err ⟨HS, Hrev, Hout, #HSe⟩
   iunfold v3rpc.leaseLeasesOut at Hout
-  icases Hout with (⟨%Hok, %w, Hw, %i, %ids, %Hmi, #Hids, Hh, Hl, #Hchk⟩ | %Herr)
+  icases Hout with (⟨%Hok, %w, Hw, %i, %ids, %Hmi, #Hids, Hh, Hl, #Hchk, -⟩ | %Herr)
   · ihave %Hnn := typedPointsto_not_null $$ Hw
     iStructNamedSuffix Hw "_f"
     ipersist Header_f
