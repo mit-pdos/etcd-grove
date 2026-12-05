@@ -17214,3 +17214,6 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - `srvBkRow_open0` gives `bkOpenRow` at `r := 1` (the `.open0` row still holds `bkNameH` whole until step 3).
 - **Decision.** (F), etcd-grove-03 (#50 7437431476). If the snapshot file's side (previous entry) goes to (C),
   `bkRenNameF` changes again.
+- **Reach scan (steps 1-2)** (fresh, every root: 10189, on the VM after the full build at `53e2fb1116`, 73919 jobs, exit 0):
+  no axiom mentions `bkNameFQ`, `bkOpenRow`, `bkRenNameF`, `bkRowNext.law`, `rsbRecPreM`, `OpenSnapshotBackend.spec`,
+  `RecoverSnapshotBackend.spec`, `bkOpenRow_crash`, `bkRenRow_crash`.

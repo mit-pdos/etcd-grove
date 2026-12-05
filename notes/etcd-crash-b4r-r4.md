@@ -217,6 +217,8 @@ before B4-R goes to the land queue.**
 2. **Done, db side and both claims' fractions (2026-12-05):** `bkNameFQ R J i0 r` (`bkNameFQ_one`: `bkNameF`),
    `bkOpenRow`'s name `∃ r, bkNameFQ R J i0 r`, `bkRenNameF`'s claims at `∃ r r'`, `bkOpenRow_crash`/`bkRenRow_crash`
    return them at `∃ dq`, `bkRowNext.law`'s post `∃ N dq h`. If 03 picks (C), `bkRenNameF` changes again.
+   Full VM build at `53e2fb1116` exit 0 (73919 jobs); fresh reach scan (10189 roots): no axiom mentions the changed
+   definitions (ledger).
 3. **The `.recover` rows** (`srvBkRowT`/`srvBkRowP` at `.stopped`, `.renamed j`, `.open1 j`): after 03's answer to
    step 1's question. `.open0`'s claim becomes a fraction `r` (`bkNameH` at `own r`; `r` fixed, e.g. `½`, or a
    `SrvRowsB` field: code's `c2 = 1 - r` must be known for `fracRest`), `.stopped` the old file closed in crash mode
