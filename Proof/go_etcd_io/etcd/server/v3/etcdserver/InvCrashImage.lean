@@ -226,13 +226,13 @@ def walImgRow (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (a :
 
 /-- **What every crash leaves of two names of one directory, jointly** (`CrashLeaves` over a pair: one claim, one
 crash's `K`). -/
-def CrashLeaves2 (h : NamesH) (j : Ino) (b b' : GoString) (P : Option Node → Option Node → Prop) (n : Nat) :
+def CrashLeaves2 (h : NamesH) (j : Ino) (b b' : GoString) (P : Option Fs.Node → Option Fs.Node → Prop) (n : Nat) :
     Prop :=
   ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → P (h.valAfter j K b) (h.valAfter j K b')
 
 /-- `nameCrash` for two names jointly (persistent). -/
 def nameCrash2 [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (h : NamesH) (j : Ino) (b b' : GoString)
-    (P : Option Node → Option Node → Prop) : IProp GF :=
+    (P : Option Fs.Node → Option Fs.Node → Prop) : IProp GF :=
   iprop(∃ n : Nat, osCommitLb n ∗ ⌜CrashLeaves2 h j b b' P n⌝)
 
 /-- The name `db` of the snapshot directory `J` naming the backend file `i0` across a crash (`srvDbName`'s rows,
