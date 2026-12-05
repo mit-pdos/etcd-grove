@@ -79,7 +79,7 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
           rw [hd.1] at hl
           exact List.eq_nil_of_length_eq_zero (Nat.le_zero.1 hl)
         subst hI0
-        refine ⟨rfl, ?_, hd.2.2.1, hd.2.2.2⟩
+        refine ⟨rfl, ?_, hd.2.2.1, hd.2.2.2.1, by simp⟩
         simpa using hk
       icases Hb with (%hn | ⟨%hb, #Hn⟩ | %hb)
       · cases hn.1
@@ -112,7 +112,7 @@ theorem memberFirst_walCrash (h : WalH GF) (W' : WalFs.WalGS GF) (blank : Bool) 
     isplitr
     · ipureintro
       obtain ⟨id, cid, hm⟩ := hmd
-      exact ⟨hd.1, hd.2.1, ⟨id, cid, hd.2.2.1.trans hm⟩, hd.2.2.2⟩
+      exact ⟨hd.1, hd.2.1, ⟨id, cid, hd.2.2.1.trans hm⟩, hd.2.2.2.1, hd.2.2.2.2⟩
     ileft
     isplitr
     · ipureintro; exact hb
@@ -135,9 +135,9 @@ variable [GooseExts]
 /-- **A WAL `Create` wrote, nothing saved, meets a restart's facts at `walFresh` and the empty history**
 (`walFilesR`'s pure part, at the metadata's ids). -/
 theorem walFilesFactsC_noSave {d : WalDur} (hd : walNoSaveD d) :
-    ∃ id cid : w64, walFilesFactsC id cid walFresh [] d ∧ d.cut = 0 := by
-  obtain ⟨hH, hc, ⟨id, cid, hm⟩, hsz⟩ := hd
-  refine ⟨id, cid, ⟨?_, ?_, ?_, ?_, ?_, hm, hsz, ?_⟩, hc⟩
+    ∃ id cid : w64, walFilesFactsC id cid walFresh [] d ∧ d.cut = 0 ∧ d.pur = 0 := by
+  obtain ⟨hH, hc, ⟨id, cid, hm⟩, hsz, hp⟩ := hd
+  refine ⟨id, cid, ⟨?_, ?_, ?_, ?_, ?_, hm, hsz, ?_⟩, hc, hp⟩
   · rw [hH]; rfl
   · simp [walRead, walLive, walFoldChkFrom]
   · intro n τ' h

@@ -66,7 +66,7 @@ def srvWalKeep (h : WalH GF) : IProp GF :=
 `walAreaBlankA`'s `walFilesR _ id cid walFresh []` needs it after a crash: the empty history, nothing purged, a
 server's metadata, sized (`walDiskAt_crash_blank_keep` keeps all four: an image of `[]` is `[]`). -/
 def walNoSaveD (d : WalDur) : Prop :=
-  d.H = [] ∧ d.cut = 0 ∧ (∃ id cid : w64, d.metadata = walMetaEnc id cid) ∧ d.sized = true
+  d.H = [] ∧ d.cut = 0 ∧ (∃ id cid : w64, d.metadata = walMetaEnc id cid) ∧ d.sized = true ∧ d.pur = 0
 
 /-- (B4 S4, 2026-12-04, `notes/etcd-crash-b4.md` §6, route 3) **No save yet in the WAL directory `h.dir`** (a first
 start's slot row before `newRaftNode`): the directory's disk fragment at some incarnation, holding no WAL or a blank

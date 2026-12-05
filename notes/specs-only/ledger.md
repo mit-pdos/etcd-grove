@@ -16886,3 +16886,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`OpenWalDefs.lean`): a crash of files or history with `pur = 0` leaves `walFilesRT`'s files. The generic WAL
   (`storage/wal/`, the tester's purges) is unchanged.
 - **Decision.** OK: etcd-grove-03, #50 7435169240, 2026-12-05 (ties the restart route to `MaxWALFiles = 0`).
+- **Addendum (same day).** The first start's no-save row too: `walNoSaveD` (`etcdserver/SrvKeep.lean`) gains `d.pur = 0`
+  (a blank WAL `Create` wrote; a crash gives `min _ 0 = 0`, `walHistH_crash_blank`), so that `walAreaBlankA_intro`
+  finds `walFilesR`'s `pur = 0` (the VM build of `f7ea666822` reached it only after `BootLeft`).
+
+## 2026-12-05 — a new generation's WAL marks start raised: `walCrashWal`/`walInv_crash` at `raiseM s'` (B4-R gap 3(b); OK'd, etcd-grove-03 #50 7435433612, the invariant's owner fd2397cc #50 7435437060)
+
+- **Spec.** `WalFs.walCrashWal` (`storage/wal/Crash.lean`), the crash view every `_keep` lemma reads, and
+  `walDiskAt_crash_keepS` (`CrashS.lean`). `walInv_crash`'s statement is unchanged (its `∃ s'` is now `raiseM s'`).
+  SpecPlan: no counterpart.
+- **Defect.** A crash keeps each WAL's abstract synced mark `m` (the trusted `walCrash`), but at the new generation's
+  start every byte of the files is durable. The new generation's views therefore said only `walSyncedLb n` with the old
+  `n`, and a restart's files could not be shown synced to the end of their history (`walFilesRT`, B4-R item 5's WAL row).
+- **Evidence.** `WalsStart` makes `so` the stream's end for every WAL; `WalAbsD` reads `m` only as bounds; the new
+  generation's map halves are the WAL layer's own ghost, allocated by `walGhost_init` at the state it is given, and the
+  crash relation `walStCrashS s s'` stays at the unraised `s'` (`CrashPure.lean`'s note, 03's check).
+- **Change.** `raiseM s` (`m := max m |H|`) with `walAbsD_raise`, `walsStart_raise` and the transfer lemmas
+  (`CrashPure.lean`); `walCrashWal`'s new map and past at `raiseM s'`; `walDiskAt_crash_keepS` returns
+  `walSyncedLb dir 0 I.length` in place of `n` (both callers discard it). No trusted definition changes.
+- **Decision.** OK: etcd-grove-03 (#50 7435433612, with the check answered in 7435452987) and fd2397cc (#50 7435437060).

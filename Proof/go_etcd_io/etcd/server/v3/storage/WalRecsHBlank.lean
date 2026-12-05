@@ -39,7 +39,7 @@ theorem walHistH_crash_blank (h : WalH GF) (W' : WalFs.WalGS GF) :
     WalFs.walCrashWal h.W W' ∗ walHistH h [] true ⊢
       walHistH h [] true ∗
         ∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗
-          ⌜d'.H = [] ∧ d'.cut = 0 ∧ d'.metadata = h.md ∧ d'.sized = true⌝ ∗
+          ⌜d'.H = [] ∧ d'.cut = 0 ∧ d'.metadata = h.md ∧ d'.sized = true ∧ d'.pur = 0⌝ ∗
           WalFs.walNamed (W := W') h.dir 0 := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walHistH
@@ -60,9 +60,9 @@ theorem walHistH_crash_blank (h : WalH GF) (W' : WalFs.WalGS GF) :
   iexists _
   iframe Hd' Hn'
   ipureintro
-  refine ⟨hI0, ?_, hm, hsz⟩
-  subst hI0
-  simpa using hk
+  refine ⟨hI0, ?_, hm, hsz, ?_⟩ <;> subst hI0
+  · simpa using hk
+  · simp
 
 omit hG sem in
 /-- (B4 S20) **`walHistH` does not depend on the generation's local state** (its body names only the WAL's ghost

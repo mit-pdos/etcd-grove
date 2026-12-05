@@ -723,6 +723,87 @@ theorem walCrash_pure (C : WalCodec) (_hC : C.Ok) (Mr : WalMarshal) (R : Roots) 
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, h5, -⟩ := (hF dir d hd).2.2 d' lay hFd
     exact h5
 
+/-! ### The synced mark at a generation's start (B4-R gap 3(b), 2026-12-05, #50 7435332658)
+
+A crash keeps each WAL's abstract synced mark (`walCrash`: `m` unchanged), but at the new generation's start
+every byte of the WAL's files is durable (`WalsStart`: `so = z0 =` the stream's end). The new generation's
+state therefore starts with every mark raised to its history's length (`raiseM`): `WalsStart` holds there
+too (`walsStart_raise`), and the start's crash condition (`walAbs_crashOk_start`) already keeps the whole
+history. The program's view of a WAL is a lower bound of its state (`walDurLe`: `m` below), so the views a
+crash gives keep their statements.
+
+Why the raise is sound (etcd-grove-03's check, #50 7435433612): the raised state is only the WAL layer's
+own ghost state. `walGhost_init` allocates both halves of the new generation's map (`W'.hA`) at the state
+it is given, not at the AbsDisk extension's state interpretation, and the trusted crash relation
+(`walStCrashS s s'`) stays at the unraised `s'`. The only tie from that state to the disk is `WalsStart`'s
+`WalAbsD`, which reads `m` only as bounds (`synced`, `lastSynced`): at the start `so` is the stream's end, so
+`walAbsD_raise` is the whole argument. Nothing else the crash states reads `m` (`raiseM_area`, `_dirs`,
+`walKeysInArea_raise`, `walsBounded_raise`, `walsStepped_raise`). -/
+
+/-- **Every WAL's synced mark raised to its history's length** (`max`: never lowered). -/
+def raiseM (s : AbsDiskState) : AbsDiskState :=
+  { s with wal := gmapBind s.wal (fun _ d => some { d with m := max d.m d.H.length }) }
+
+theorem raiseM_lookup (s : AbsDiskState) (dir : GoString) :
+    (raiseM s).wal !! dir = (s.wal !! dir).map (fun d => { d with m := max d.m d.H.length }) := by
+  unfold raiseM
+  rw [gmapBind_lookup]
+  cases s.wal !! dir <;> rfl
+
+/-- **The static relation at the raised mark**, the start's layout durable (`so` the stream's end). -/
+theorem walAbsD_raise {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
+    (h : WalAbsD C Mr d lay ents)
+    (hso : lay.so = (segStream C Mr d lay.cuts lay.cuts.length).length) :
+    WalAbsD C Mr { d with m := max d.m d.H.length } lay ents := by
+  rw [Nat.max_eq_right h.synced.1]
+  refine ⟨h.names, h.cuts, h.nameBound, h.cut, h.metas, h.intact, h.last, ⟨Nat.le_refl _, ?_⟩,
+    Nat.le_trans h.lastSynced h.synced.1, h.fit, h.tailStop, h.nonempty, h.cutPos, h.seqName⟩
+  show (recFrames C ((segRecs C Mr { d with H := d.H.take d.H.length } lay.cuts).getD lay.cuts.length [])).length
+    ≤ lay.so
+  rw [List.take_length, hso]
+  exact Nat.le_refl _
+
+/-- **A generation's start at the raised marks** (`raiseM`). -/
+theorem walsStart_raise {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : Ino} {s : AbsDiskState}
+    {Ls : GMap GoString WalLay} {m : Tree} (h : WalsStart C Mr R jr s Ls m) :
+    WalsStart C Mr R jr (raiseM s) Ls m := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  refine ⟨fun dir d' hd' => ?_, fun dir hn => h2 dir ?_, fun dir nm hin hn => h3 dir nm hin ?_, h4, h5, h6⟩
+  · rw [raiseM_lookup] at hd'
+    obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.1 hd'
+    obtain ⟨lay, nm, hL, hin, hjr, hnm, he, habs, hfit, hw1, hw2, hz, hlast⟩ := h1 dir d hd
+    exact ⟨lay, nm, hL, hin, hjr, hnm, he, walAbsD_raise habs (by rw [← hw1, hw2, hz]), hfit, hw1, hw2,
+      hz, hlast⟩
+  · rw [raiseM_lookup] at hn
+    exact Option.map_eq_none_iff.1 hn
+  · rw [raiseM_lookup] at hn
+    exact Option.map_eq_none_iff.1 hn
+
+theorem raiseM_area (s : AbsDiskState) : (raiseM s).area = s.area := rfl
+theorem raiseM_dirs (s : AbsDiskState) : (raiseM s).dirs = s.dirs := rfl
+
+/-- A WAL below its raised self. -/
+theorem walDurLe_raise (d : WalDur) : walDurLe d { d with m := max d.m d.H.length } :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, Nat.le_max_left _ _, id⟩
+
+theorem walKeysInArea_raise {s : AbsDiskState} (h : walKeysInArea s) : walKeysInArea (raiseM s) := by
+  intro k d' hd'
+  rw [raiseM_lookup] at hd'
+  obtain ⟨d, hd, -⟩ := Option.map_eq_some_iff.1 hd'
+  exact h k d hd
+
+theorem walsBounded_raise {s : AbsDiskState} (h : WalsBounded s) : WalsBounded (raiseM s) := by
+  intro dir d' hd'
+  rw [raiseM_lookup] at hd'
+  obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.1 hd'
+  exact h dir d hd
+
+theorem walsStepped_raise {s : AbsDiskState} {n : Nat} (h : WalsStepped s n) : WalsStepped (raiseM s) n := by
+  intro dir d' hd'
+  rw [raiseM_lookup] at hd'
+  obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.1 hd'
+  exact h dir d hd
+
 end crashpure
 
 end WalFs

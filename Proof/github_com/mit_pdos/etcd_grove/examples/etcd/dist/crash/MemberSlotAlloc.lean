@@ -324,7 +324,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
             have := hwd.1.1
             unfold walSrvHist at this
             simpa using this
-          exact ⟨h0, hwd.2, ⟨wid, wcid, hwd.1.2.2.2.2.2.1⟩, hwd.1.2.2.2.2.2.2.1⟩
+          exact ⟨h0, hwd.2.1, ⟨wid, wcid, hwd.1.2.2.2.2.2.1⟩, hwd.1.2.2.2.2.2.2.1, hwd.2.2⟩
         iright; ileft
         isplitr
         · ipureintro; exact ⟨rfl, rfl⟩
@@ -391,7 +391,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
             have := hwd.1.1
             unfold walSrvHist at this
             simpa using this
-          exact ⟨h0, hwd.2, ⟨wid, wcid, hwd.1.2.2.2.2.2.1⟩, hwd.1.2.2.2.2.2.2.1⟩
+          exact ⟨h0, hwd.2.1, ⟨wid, wcid, hwd.1.2.2.2.2.2.1⟩, hwd.1.2.2.2.2.2.2.1, hwd.2.2⟩
         iright; iright
         ipureintro; rfl
       · -- the data row: the other halves, settled, at the bound `0`

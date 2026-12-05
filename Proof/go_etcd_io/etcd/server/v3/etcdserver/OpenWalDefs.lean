@@ -242,7 +242,8 @@ theorem walFilesAt_walFilesRT (a : WalA GF) (id cid : w64) (σ : StorContents) (
 (`walFilesC_crash` at `walFilesRT`): when nothing was purged before the crash (`d.pur = 0`, what the server's rows
 carry: `MaxWALFiles = 0`, `srvMonitorsOff`), the crash's read position `k ≤ min d.pur |I|` is `0` and the new state's
 `pur` is `0`, so the files a crash leaves are `walFilesRT`'s, at a position `j` between the synced mark `n` and the
-history's length. Which prefix `j` reads as is the caller's (as `walFilesC_crash`). -/
+history's length. Which prefix `j` reads as is the caller's (as `walFilesC_crash`). (B4-R gap 3(b), 2026-12-05) The
+new generation's history is synced to its end (`walSyncedLb … 0 j`: its marks start raised, `walCrashWal`). -/
 theorem walFilesRT_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDur) (n : Nat) (id cid : w64)
     (hmd : d.metadata = walMetaEnc id cid) (hsz : d.sized = true) (hes : walEntsSized d.H) (hpur : d.pur = 0) :
     letI := a.ext; letI := a.semOk; letI := a.has
@@ -250,14 +251,14 @@ theorem walFilesRT_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalD
       WalFs.walSyncedLb (W := a.W) a.dir i n ∗ WalFs.walNamed (W := a.W) a.dir i ∗
       WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ⊢
       WalFs.walDiskAtI (W := a.W) a.dir i d ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ d.H.length⌝ ∗
-        ∀ σ : StorContents, ⌜walRead ((walSrvHist d.H).take j) = some σ ∧
+        WalFs.walSyncedLb (W := W') a.dir 0 j ∗ ∀ σ : StorContents, ⌜walRead ((walSrvHist d.H).take j) = some σ ∧
             walCommitLe ((walSrvHist d.H).take j) ∧ walCommitMono ((walSrvHist d.H).take j) ∧
             walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j)⌝ -∗
           walFilesRT { a with W := W' } id cid σ ((walSrvHist d.H).take j) := by
   letI := a.ext; letI := a.semOk; letI := a.has
   iintro ⟨Hcs, Hd, #Hs, #Hn, Hu, Hc⟩
   icases WalFs.walDiskAt_crash_keepS a.W W' a.dir i d n $$ Hcs Hd Hs Hn with
-    ⟨Hd, %I, %k, ⟨%hI, %hk⟩, Hd', -, #Hn'⟩
+    ⟨Hd, %I, %k, ⟨%hI, %hk⟩, Hd', #Hs', #Hn'⟩
   obtain ⟨j, hj1, hj2, rfl⟩ := hI
   have hk0 : k = 0 := by rw [hpur] at hk; omega
   subst hk0
@@ -265,6 +266,9 @@ theorem walFilesRT_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalD
   iexists j
   isplitr
   · ipureintro; exact ⟨hj1, hj2⟩
+  isplitr
+  · have e : (d.H.take j).length = j := by rw [List.length_take]; exact Nat.min_eq_left hj2
+    irevert Hs'; rw [e]; iintro #Hs'; iexact Hs'
   iintro %σ ⟨%hr, %hcl, %hmono, %hidx⟩
   unfold walFilesRT
   let d' : WalDur := { d with
@@ -288,7 +292,7 @@ theorem walHistH_crashRT (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) (n :
     WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc n ∗
       WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
       walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
-        ∀ σ' : StorContents, ⌜walRead (Hs.take j) = some σ' ∧ walCommitLe (Hs.take j) ∧
+        WalFs.walSyncedLb (W := W') h.dir 0 j ∗ ∀ σ' : StorContents, ⌜walRead (Hs.take j) = some σ' ∧ walCommitLe (Hs.take j) ∧
             walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
           walFilesRT { h.toWalA with W := W' } id cid σ' (Hs.take j) := by
   letI := h.ext; letI := h.semOk; letI := h.has
@@ -296,7 +300,7 @@ theorem walHistH_crashRT (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) (n :
   iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩, #Hs, Hu, Hc⟩
   obtain ⟨hm, hsz, hes, hH, hcut⟩ := hf
   icases walFilesRT_crash h.toWalA W' h.γ.inc d n id cid (by rw [hm]; exact hmd) hsz (hes rfl) hcut.2 $$
-    [Hcs Hd Hs Hn Hu Hc] with ⟨Hd, %j, %hj, Hf⟩
+    [Hcs Hd Hs Hn Hu Hc] with ⟨Hd, %j, %hj, #Hs', Hf⟩
   · iframe Hcs Hd Hs Hn Hu Hc
   isplitl [Hd Ha]
   · iexists d
@@ -305,6 +309,7 @@ theorem walHistH_crashRT (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) (n :
   iexists j
   isplitr
   · ipureintro; rw [← hH]; simpa [walSrvHist] using hj
+  iframe Hs'
   iintro %σ' %hr
   rw [← hH]
   iapply Hf
