@@ -254,3 +254,8 @@ presences `irrRepr` names). Reach: as F7's (the ledger entry).
 - *Writes with no permission.* `ProtoReflect()` on every formatted message stores its `MessageInfo` into the hidden
   `state` (atomic), and the legacy wrappers of `loggablePutRequest`/`loggableValueCompare` cache in a global `sync.Map`;
   no conjunct gives those cells. Only protobuf's runtime reads them (F1's class): not accounted for.
+- *Stack depth* (s10i's concern, `warn-uf-f8-check.md`'s follow-up): now covered. `String()` recurses once per nested
+  transaction level, and a ≈ 1.9 M-deep transaction overflows the 1 GB goroutine stack (Perennial does not model the
+  stack); since 2026-12-05 (#81 F7 follow-up, s11d) `apply.irrUfIs` also takes the decoder's depth bound
+  (`∀ x, c.txn = some x → irrWTxn.marshals x`, at most protobuf-go's recursion limit less one), so the pre admits no
+  request deeper than the decoder produces.

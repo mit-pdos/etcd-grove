@@ -17503,6 +17503,42 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   pre).
 - **Decision.** OK: coordinator-E, #81 7436969403 (option (i): an absent level pins its pointer; fall back to (ii) only if
   the decoder does not give `null`), 2026-12-05.
+
+## 2026-12-05 — `apply.irrUfIs` (in the Warn specs' pre, `pbutil.MustUnmarshalMessage.specIRR`'s post, `apply.irrWrapperIs`): also the decoder's depth bound on the transaction (#81 F7 follow-up, helper s11d of grpc lead 11; decided, coordinator-E #81 7437571308)
+
+- **Spec** (trust-boundary axioms `txn.WarnOfExpensiveRequest.wp_proof`, `txn.WarnOfFailedRequest.wp_proof`, through
+  their pre's `apply.irrUfIs p rq`; the proved `pbutil.MustUnmarshalMessage.specIRR`, through its post; text of the three
+  specs unchanged, docstrings updated); the definition `apply.irrUfIs`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/InvRequest.lean`), which `apply.irrWrapperIs` also holds. SpecPlan:
+  not changed (no unknown-field view).
+- **Defect.** s10i's concern (non-author check of the final Warn text, F7+F8,
+  `/shared/tmp/zeldovich-proving-3/grpc/s10i/CHECK.md` item 8): neither `internalRaftRequestIs` nor `irrUfIs` bounds the
+  nesting of transactions (`irrUfValid` is the levels' `lvOk` only; the decoder's depth bound, `irrWTxn.marshals`, is in
+  `irrStrOk`/`irrSubOk`, not in the pre). `InternalRaftStringer.String()` recurses once per level
+  (`txnRequestStringer.String` ↔ `requestOpStringer.String`), so a deep enough transaction overflows the goroutine
+  stack with every premise met. Not a refutation in Perennial's semantics, which has no stack bound (every verified
+  recursive Go function shares the gap), but PRINCIPLES (a premise bounding a recursion: "check Go's stack and memory there
+  too"); the trusted text is the only thing between such a request and the claim, and the decoder never produces one.
+- **Evidence.** s10i's Go tests at the pin (go1.27.3): `TestI2DeepTxnStack`, with `debug.SetMaxStack(8 MiB)`, overflows
+  between depth 15 872 and 15 936 (≈ 526 bytes a level, so ≈ 1.9 M levels at the 1 GB default); `TestI2Child`, depth
+  2 500 000 at the default limit, `WarnOfFailedRequest(zap.NewNop(), time.Now(), &InternalRaftStringer{Request:
+  &InternalRaftRequest{Txn: deep}}, nil, nil)`: `runtime: goroutine stack exceeds 1000000000-byte limit` / `fatal error:
+  stack overflow`. The decoder refuses a nesting beyond protobuf-go's recursion limit (≤ 10 000 levels, ≈ 5 MB of stack).
+- **Change.** `apply.irrUfIs p rq`'s pure part:
+  - before `⌜EtcdPb.irrUfValid c ∧ irrOfC c = rq⌝`;
+  - after `⌜EtcdPb.irrUfValid c ∧ (∀ x, c.txn = some x → EtcdPb.irrWTxn.marshals x) ∧ irrOfC c = rq⌝`
+    (`irrWTxn.marshals x` is `txnReqDepth x + 1 ≤ pbRecursionLimit`, the decoder's own fact: `irrDecodeC_valid`'s
+    `irrStrOk`, its `txn` conjunct; a nested `RequestTxn` inside a `RequestOp` is bounded by the same `txnReqDepth`).
+  More pre of the two Warn axioms (a weaker claim). Producer: `pbutil.MustUnmarshalMessage.wp_proofIRR` (from
+  `irrDecodeC_valid hc`); every other user passes `irrUfIs`/`irrWrapperIs` whole.
+- **Axioms reaching the changed definition** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py irrUfIs`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s11d/reach.txt`): as F7's. The two Warn axioms (pre: stronger pre, weaker
+  claim); `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof` (pre, via `srvUberOn` ← `apply.uberKVC` ← `apply.irrWrapperIs`: the stronger
+  `irrWrapperIs` sits in the pre of the `Apply` triple their pre holds, so that triple is weaker and they claim more, as
+  for F7 and F8).
+- **Decision.** OK: coordinator-E, #81 7437571308 ("small ledgered commit when convenient"), 2026-12-05.
+
 ## 2026-12-05 — `EtcdServer.leaseTimeToLive.spec` (trusted): the reply's and its header's unknown fields owned at their schemas (#81 R-W T2, helper s9l of grpc lead 9; decided, coordinator-E #81 7431743772)
 
 - **Spec.** The trust-boundary `EtcdServer.leaseTimeToLive.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`,
@@ -18244,3 +18280,32 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the snapshot directory's crash law (`fileOldF`'s pending arm at `fileAtCrashFS`, `step_index`'s pending case: new
   `fileAtCrashFS_mono`). Nothing else broke (`snapDir_takeQ` takes only the saved arm; `ReleaseSnapDBs`, an axiom,
   only removes). Part of the approved trusted diff, through `SaveDBFrom`'s unfolding; reviewed separately.
+
+## 2026-12-05 — `ProtoMsg.wireLen`'s and `StreamMsg.wireLen`'s docstrings: the size bound's real scope (F10 sweep; decided: coordinator-E #81 7444218492)
+
+- **Spec.** Trusted text, docstrings only: `ProtoMsg.wireLen` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and
+  `StreamMsg.wireLen` (`InvGrpcStream.lean`), which every registered model's bound and `grpcInvokerOk`'s/the stream
+  `SendMsg`/`Send`'s size premise `⌜Req.wireLen m < grpcMsgMax⌝` are read against. No definition, statement or axiom
+  text changes. SpecPlan: none.
+- **Defect.** The docstring scoped the bound to "messages without" unknown fields and listed the sends leaving them
+  free (`txnReqAt` nested, `createReqSend`, `userOptsAt`, `ownPermW`, the Lease replies' headers and `LeaseStatus`, the
+  watch stream's outer, cancel and progress). The scope is in no axiom's text: `grpcInvokerOk` takes any `Req.send l m`
+  with `Req.wireLen m < grpcMsgMax`. And the list was wrong: it omitted the five KV replies and the replies' outer
+  levels (harmless for the bound: no reply model sets one, so the default `grpcMsgMax` claims nothing), and named the
+  `ufWire` `userOptsAt`/`ownPermW` without saying their bytes are uncounted. Evidence (F10 sweep,
+  `notes/axiom-review/f10-sweep.md`, Go `f10-sweep-gotest/TestTxnSizeAmplifiedByUnknownFields`): 2^20 `RequestOp`s
+  sharing one put whose nested unknown fields hold a 2^28-byte record meet every premise of `kVClient.Txn.spec`
+  (`txnWireLen` ≈ 2.7·10^8, within `txnSizeOk`) while `proto.Size` ≈ 2^48: grpc's proto codec panics
+  (`makeslice: len out of range`). So `grpc.ClientConn.Invoke.wp_proof` is false again (Go-side; `SetUnknown` is not
+  translated) at the registered `TxnRequest` model. The other three free request levels (`userOptsAt`, `ownPermW`, the
+  watch request's) cannot amplify (one slice, in a message not repeated): grpc's size error past `2^32`, which the
+  axioms admit; the bound is still false of them as a claim.
+- **Change.** The two docstrings state the bound's scope as it is: an upper bound for messages whose free levels hold
+  no unknown fields; the bounded request models whose `send` leaves a level free (`txnReqAt`'s nested levels,
+  `userOptsAt`, `ownPermW`, `createReqSend` and the watch request's cancel and progress) named, with the consequence
+  (false of a message with unknown fields there; at Txn a panic through sharing, Go-side; recorded in `notes/audit.md`,
+  fixed by the switch S6's `…U` models, which pin `uf = []` at every level and prove the bound from the content,
+  `txnReqSize_le_wire`); reply models set no bound.
+- **Decision.** Applied (coordinator-E #81 7444218492: items 1–3 together on `f10-wirelen/2026-12-05`); `notes/audit.md`
+  row `grpc.ClientConn.Invoke` (the size) gains "false again"; regression for S6's review:
+  `TestTxnSizeAmplifiedByUnknownFields`.
