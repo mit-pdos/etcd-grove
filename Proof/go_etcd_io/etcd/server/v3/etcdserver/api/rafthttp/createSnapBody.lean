@@ -107,7 +107,14 @@ theorem rafthttp.createSnapBody.wp_proof
     icases Hmr with ⟨%Src, %e, #He, #Hsr, HSrc, %Hpc⟩
     iunfold http.streamHas
     isplitl; rotate_left
-    · -- (ttlhttp F2) the body's `Close`: the merged message's reader's
+    · -- (FW) a `*ReaderAndCloser` has no `WriteTo`
+      isplitl; rotate_left
+      · ipureintro
+        intro ri' h; cases h
+        have := go.method_set_is (t := go.GoType.PointerType
+          go_etcd_io.etcd.pkg.v3.ioutil.ReaderAndCloser.ty) go!"WriteTo"
+        simpa [go.methodSetLookup] using this
+      -- (ttlhttp F2) the body's `Close`: the merged message's reader's
       iunfold http.streamCloseOk
       iintro !> %ri' ⟨%Hri', -⟩
       cases Hri'

@@ -4,6 +4,17 @@ Owner: upamanyus worker (session fd2397cc), branch `ttlhttp/2026-12-05`. Assigne
 on #89 step 2's route (coordinator-E, #89 7437599709; Upamanyu's direction, #85 7436767608). Status: **plan, for
 review on #89**; nothing in Lean changed yet.
 
+**Progress 2026-12-05 (evening):**
+- **T1 and T3 (part) are done.** `ClientDo` (one form, a fixed body, errors `http.transportErr`), the law
+  `leasehttp.transportErr_notLeaseNotFound`, `respRead_spec`'s EOF clause, and `readResponse` proved over
+  `io.limReaderOk`. Reviews: `leasehttp-clientdo`, `http-respread-eof`, `leasehttp-transporterr`.
+- **F2 is fixed:** `streamHas` states `Close`. F2b is open.
+- **Moved to T5** (#89 7439946139, 7439958784): `RenewHTTP` under (b′) and `promoteHTTPOk`'s host premise. Both need
+  `peerAddrsOk`; `RenewHTTP` also needs `roundTripperOk` of `peerRt` (`srvPeerRt` keeps only its type;
+  `NewTimeoutTransport`'s post has it).
+- **T5 goes next, directly:** `peerAddrsOk`, `srvPeerRt` with `roundTripperOk`, and `RenewHTTP`/`TimeToLiveHTTP`/
+  `leaseTimeToLive` proved; then T6.
+
 **Progress 2026-12-05 (late):**
 - **T4 parts 1–2 are built** (`de9cab50b7`): the URL clause in the cluster's lock invariant, `Member`'s post, the re-add
   premise of `AddMember`/`applyConfChange` proved in `EtcdServer.apply`, and `dvOk`'s `kc0 = 0`. The ledger entry's

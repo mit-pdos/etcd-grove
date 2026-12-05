@@ -946,10 +946,15 @@ instance streamCloseOk_persistent (rd : GoInterface) : Persistent (streamCloseOk
   unfold streamCloseOk; infer_instance
 
 /-- **The right to read the stream of `rd`, in `Pre` and `Φ`, and to close it** (exclusive, D42):
-`streamReads`, and (ttlhttp F2, 2026-12-05) its `Close` returns (`streamCloseOk`). What `NewRequest`
-takes as a streamed body. -/
+`streamReads`, and (ttlhttp F2, 2026-12-05) its `Close` returns (`streamCloseOk`), and (FW, review
+`notes/axiom-review/http-stream-close.md`) its dynamic type has no `WriteTo` method: the transport copies
+the body with `io.CopyBuffer` (go1.27.3 `transfer.go`, `writeBody`, after unwrapping `NopCloser`), which
+calls the source's `WriteTo` in place of `Read` when it has one, and `streamReads` says nothing of a
+`WriteTo` (one that panics, or writes bytes outside `Pre`, met `streamHas` until then). What
+`NewRequest` takes as a streamed body. -/
 def streamHas (rd : GoInterface) (Pre Φ : List w8 → Prop) : IProp GF :=
-  iprop(streamReads rd Pre Φ ∗ streamCloseOk rd)
+  iprop(streamReads rd Pre Φ ∗ streamCloseOk rd ∗
+    ⌜∀ ri : GoInterfaceOk, rd = GoInterface.ok ri → methodSet ri.ty !! go!"WriteTo" = none⌝)
 
 /-- **A request body as its client gives it** (D42): fixed bytes, or a stream in `Pre` and `Φ`. -/
 inductive Body where
