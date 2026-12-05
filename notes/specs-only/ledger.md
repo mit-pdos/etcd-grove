@@ -15890,3 +15890,25 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the old precondition. The proof goes through `UnsafeDetectSchemaVersion.spec` unchanged, over a ghost view of the
   last value read (`metaReaderAny_view`, proof-internal).
 - **Decision.** OK: coordinator-E, #85 7426660907 ("DetectSchemaVersion.spec's weakening go[es] ahead"), 2026-12-04.
+
+## 2026-12-05 — `etcdhttp.newPeerHandler.spec` (draft) restated in its composed form (#85, h27; proof-internal: an unlinked draft)
+
+- **Spec** (draft, unlinked, no proof). `etcdhttp.newPeerHandler.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp/newPeerHandler.lean`), vocabulary `PeerMuxDefs.lean`. SpecPlan:
+  no counterpart. No caller yet (`NewPeerHandler_dist.wp_proof` is still an axiom).
+- **Defect.** Not dischargeable by its one client, the raft network (`notes/newpeerhandler-assembly.md`, §3):
+  (1) its route arguments were `handlerOk`s (`optHandlerOk`: a handler of every request), but the route constructors give
+  handlers of their own patterns only (`EtcdServer.HashKVHandler.spec`, `EtcdServer.DowngradeEnabledHandler.spec`:
+  `∀ pats, handlerFor … p h`); (2) its protocol premises (`peerMuxProtoOk`, `peerVersionProtoOk`, `peerPromoteProtoOk`,
+  `protoAdmits`) admitted their statuses at every request and every body, which `raftProto` does not (its `/members`
+  clause constrains every answer to `GET /members`); (3) it was generic over the server interface (`srvOk`), where the
+  only implementation is `*EtcdServer` (canonical specs per concrete type), and it had no `isPkgInit` nor the
+  `httpmuxgo121` premise the mux's axioms take.
+- **Evidence.** `raftRespOk` (`rafthttp/Stream.lean`); the constructors' posts; `mux_handlerOk_spec`, `HandleFunc_spec`.
+- **Change.** Over `sp : Loc` (`s` the `*EtcdServer` as an `etcdserver.Server`): premises `godebugHttpmuxgo121 ≠ "1"`,
+  `peerMuxAnsOk` (the mux's own `404`/`307` at Go's bodies; `peerMuxAnsOk_raft` proved), `peerMembersProtoOk`,
+  `verProtoOk` (path-narrowed; `verProtoOk_raft` proved); precondition `isPkgInit etcdhttp`, the cluster field and
+  `clusterOk` of it, `verSrvOk sp`, `rsLends Rs (srvBemuReader sp)` (the `/version` route's need), the promote route's
+  obligation `promoteRouteOk` (the route is out of #85's scope), the raft handler's `handlerOk`, and `routeOk` of each
+  `nil`-checked handler argument at its patterns. New vocabulary and lemmas in `etcdhttp/PeerAssembly.lean` (defs).
+- **Decision.** Proof-internal (an unlinked draft); recorded for the #85 lead.
