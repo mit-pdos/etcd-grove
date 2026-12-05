@@ -231,6 +231,53 @@ theorem delRangeReqOwnC_freeze (l : Loc) (c : DelRangeReqC) (E : CoPset) :
   ipureintro; exact hu0
 
 open Iris.ProofMode in
+/-- **A decoded `DeleteRangeRequest` freezes, its empty `bytes` fields `nil`** (`PbModelC`'s `decC` to its `roC`
+and `delRangeReqBytesNil`, any mask: what a server reads off a request it decoded). -/
+theorem delRangeReqDecC_freeze (l : Loc) (c : DelRangeReqC) (E : CoPset) :
+    (pbDelRangeReqC (GF := GF)).data.decC l c ⊢
+      |={E}=> (pbDelRangeReqC (GF := GF)).data.roC l c ∗ delRangeReqBytesNil l c := by
+  show delRangeReqDecC l c ⊢ |={E}=> delRangeReqRoC l c ∗ delRangeReqBytesNil l c
+  unfold delRangeReqDecC delRangeReqOwnV delRangeReqRoC delRangeReqCells delRangeReqFields delRangeReqBytesNil
+    delRangeReqNilV
+  iintro ⟨%v, Hl, ⟨⟨%dHk, Hk⟩, ⟨%dHr, Hr⟩, ⟨%du, HUs⟩, %Hv⟩, %Hn⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, s1, s2, pk, us, sc'⟩
+  simp only at Hv Hn
+  obtain ⟨h1, hu0⟩ := Hv
+  subst h1
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Key with #F1
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ RangeEnd with #F2
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ PrevKv with #F3
+  imod ownSlice_persist _ _ _ $$ Hk with #Hk
+  imod ownSlice_persist _ _ _ $$ Hr with #Hr
+  imod pbMsg_alloc_frac etcdserverpb.DeleteRangeRequest l st _ us c.uf du E
+    (by have hs : pbSchemaOf etcdserverpb.DeleteRangeRequest.ty = [] := by
+          unfold pbSchemaOf etcdserverpb.DeleteRangeRequest.ty
+            go_etcd_io.raft.v3.raftpb.Entry.ty go_etcd_io.raft.v3.raftpb.Message.ty go_etcd_io.raft.v3.raftpb.Snapshot.ty
+            go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty go_etcd_io.raft.v3.raftpb.ConfState.ty
+            go_etcd_io.raft.v3.raftpb.HardState.ty go_etcd_io.raft.v3.raftpb.ConfChange.ty
+            go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty
+            go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty
+          simp
+        show ufWire (pbSchemaOf etcdserverpb.DeleteRangeRequest.ty) c.uf
+        rw [hs]; exact ufWire_toNil hu0)
+    $$ [state sizeCache unknownFields HUs] with #Hpb
+  · iframe
+  imodintro
+  isplitr
+  · isplitr
+    · ipureintro; exact Hl0
+    isplitr
+    · iexists s1, s2
+      iframe F1 F2 F3 Hk Hr
+    iframe Hpb
+    ipureintro; exact hu0
+  iexists s1, s2
+  iframe F1 F2
+  ipureintro; exact Hn
+
+open Iris.ProofMode in
 /-- **An owned `CompactionRequest` freezes** (`PbOwned`'s `ownC` to `PbModelC`'s `roC`, any mask). -/
 theorem compactReqOwnC_freeze (l : Loc) (c : CompactReqC) (E : CoPset) :
     (pbCompactReqO (GF := GF)).ownC l c ⊢ |={E}=> (pbCompactReqC (GF := GF)).data.roC l c := by

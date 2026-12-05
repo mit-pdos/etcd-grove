@@ -244,9 +244,9 @@ theorem delRangeReqDecSt_zero (p : Loc) :
   iframe H
   simp only [delRangeReqEmpty]
   isplitr
-  · iapply ownSlice_nil
+  · iapply bytesNilOwn_nil
   isplitr
-  · iapply ownSlice_nil
+  · iapply bytesNilOwn_nil
   isplitr
   · ipureintro; rfl
   isplitr

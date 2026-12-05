@@ -45396,3 +45396,8 @@ for `internalRaftRequestIs`).
   `rangeReqDecSt_freezeNil : rangeReqDecSt l c ⊢ |={E}=> rangeReqRoC l c ∗ rangeReqBytesNil l c` (`PbTxnRequest.lean`;
   `rangeReqDecSt_freeze` keeps its statement, now its corollary). A consumer reads `RangeEnd`'s slice off `roC`'s cells
   and agrees it with `rangeReqBytesNil`'s (`typedPointsto_agree`).
+- **`DeleteRangeRequest` the same** (second commit): `delRangeReqNilV`, `delRangeReqDecC` (the `decC`),
+  `delRangeReqDecC_own`, `delRangeReqDecSt_dec` (replaces `delRangeReqDecSt_own`), `delRangeReqBytesNil`, and the
+  exported `delRangeReqDecC_freeze : decC ⊢ |={E}=> roC ∗ delRangeReqBytesNil`, `delRangeReqDecSt_freezeNil`.
+  `MergeFrom` there has no joins (its goals multiply): one `bytesNilOwn_of_ne` after each append. `KVRequestCodec`'s
+  delete receive clause goes through `delRangeReqDecC_own`.

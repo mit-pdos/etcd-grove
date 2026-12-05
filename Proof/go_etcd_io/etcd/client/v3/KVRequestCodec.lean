@@ -471,8 +471,9 @@ theorem pbDeleteRangeRequestU_codecAt (hfz : delRangeReqFreezeLaw (GF := GF)) :
     obtain ⟨c', hc', ⟨-, -, hw⟩, -⟩ := henc
     have hw' : opWireLen (delRangeReqToM c) < grpcMsgMax := by rw [← hc']; exact hw
     have hfz' : delRangeReqOwnC l c ⊢ |={⊤}=> delRangeReqRoC l c := hfz l c
-    change delRangeReqOwnC l c ⊢ |={⊤}=> delRangeReqRecvU l (delRangeReqToM c) ∗ iprop(True)
+    change delRangeReqDecC (GF := GF) l c ⊢ |={⊤}=> delRangeReqRecvU l (delRangeReqToM c) ∗ iprop(True)
     iintro H
+    ihave H := delRangeReqDecC_own l c $$ H
     ihave Hr := hfz' $$ H
     imod Hr with Hr
     imodintro

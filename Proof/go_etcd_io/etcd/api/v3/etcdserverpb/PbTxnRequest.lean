@@ -884,13 +884,15 @@ theorem putReqDecSt_freeze (l : Loc) (c : PutReqC) (hu : ufWire putReqSchema c.u
   iframe Hpb
   ipureintro; exact hu
 
-theorem delRangeReqDecSt_freeze (l : Loc) (c : DelRangeReqC) (hu : ufWire delRangeReqSchema c.uf) (E : CoPset) :
-    delRangeReqDecSt (GF := GF) l c ⊢ |={E}=> delRangeReqRoC l c := by
-  unfold delRangeReqDecSt delRangeReqRoC delRangeReqCells delRangeReqFields
-  iintro ⟨%v, Hl, Hk, Hv, %Hvs, HUs, -⟩
+/-- **A decoded `DeleteRangeRequest` frozen, its empty `bytes` fields `nil`** (`delRangeReqBytesNil`; for the
+sub-message decoders of `TxnRequest`'s and `InternalRaftRequest`'s). -/
+theorem delRangeReqDecSt_freezeNil (l : Loc) (c : DelRangeReqC) (hu : ufWire delRangeReqSchema c.uf) (E : CoPset) :
+    delRangeReqDecSt (GF := GF) l c ⊢ |={E}=> delRangeReqRoC l c ∗ delRangeReqBytesNil l c := by
+  unfold delRangeReqDecSt delRangeReqRoC delRangeReqCells delRangeReqFields delRangeReqBytesNil bytesNilOwn
+  iintro ⟨%v, Hl, ⟨Hk, %Hn1⟩, ⟨Hv, %Hn2⟩, %Hvs, HUs, -⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
   rcases v with ⟨st, ks, rs, a3, us, sc⟩
-  simp only at Hvs ⊢
+  simp only at Hvs Hn1 Hn2 ⊢
   subst Hvs
   iStructNamed Hl
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Key with #H1
@@ -905,12 +907,23 @@ theorem delRangeReqDecSt_freeze (l : Loc) (c : DelRangeReqC) (hu : ufWire delRan
   · iframe
   imodintro
   isplitr
-  · ipureintro; exact Hl0
-  isplitr
-  · iexists ks, rs
-    iframe Hk Hv H1 H2 H3
-  iframe Hpb
-  ipureintro; exact hu
+  · isplitr
+    · ipureintro; exact Hl0
+    isplitr
+    · iexists ks, rs
+      iframe Hk Hv H1 H2 H3
+    iframe Hpb
+    ipureintro; exact hu
+  iexists ks, rs
+  iframe H1 H2
+  ipureintro; exact ⟨Hn1, Hn2⟩
+
+theorem delRangeReqDecSt_freeze (l : Loc) (c : DelRangeReqC) (hu : ufWire delRangeReqSchema c.uf) (E : CoPset) :
+    delRangeReqDecSt (GF := GF) l c ⊢ |={E}=> delRangeReqRoC l c := by
+  iintro H
+  imod delRangeReqDecSt_freezeNil l c hu E $$ H with ⟨H, -⟩
+  imodintro
+  iexact H
 
 /-- The oneof of a decoded `Compare`, frozen. -/
 theorem cmpTUAt_persist (iv : GoInterface) (t : Option CmpTU) :
