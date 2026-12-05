@@ -3995,8 +3995,16 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
     else:
         _hmv = f'⟨fun h => absurd h (by {_UNFF}), fun h => absurd h (by {_UNFC})⟩'
     _xg = _g if _g.startswith('go_etcd_io') else f'_root_.Perennial.{_g}'
+    # (#84 (ii) step 2a) a value with a refusal's description only at the three auth keys
+    _AK = ['go_etcd_io.etcd.server.v3.auth.ErrUserEmpty', 'go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthToken',
+           'go_etcd_io.etcd.server.v3.auth.ErrAuthOldRevision']
+    if _g in _AK:
+        _hr = ('(Or.inr (by unfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authRefusalKeys; '
+               'simp only [List.mem_cons, List.not_mem_nil, or_false, true_or, or_true]))')
+    else:
+        _hr = '(Or.inl (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide))'
     _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} {_i} {_xg} k{_i} v{_j}',
-            f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv})',
+            f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv} {_hr})',
             f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j}] as HmE',
             'try wp_auto']
 _st += ['-- the map built: the fact\'s pieces',
