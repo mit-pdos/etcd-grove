@@ -162,10 +162,10 @@ theorem walFilesR_splitK (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : 
   isplitr [Hd]
   · iexists i, d
     iframe Hn Hu Hc Ht
-    ipureintro; exact hf
+    ipureintro; exact ⟨hf.1, hf.2.1⟩
   · iexists i, d
     iframe Hd Hn
-    ipureintro; exact hf
+    ipureintro; exact ⟨hf.1, hf.2.1⟩
 
 /-- **The WAL area holding a blank WAL, without its crash token and disk fragment** (B4 S3,
 `notes/etcd-crash-b4-trusted.md` §2.2; B4 S4, 2026-12-04: without the WAL directory's disk fragment, `walFilesRK`):
