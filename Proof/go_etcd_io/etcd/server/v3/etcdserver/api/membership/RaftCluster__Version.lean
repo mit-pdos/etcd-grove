@@ -85,7 +85,7 @@ theorem membership.RaftCluster.Version.wp_proof
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$HrcV] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInv at Hinv
-  icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, #Hloc, %rp, Hrf, Hrm, Hslot, Hdg⟩
+  icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, %Hv, #Hloc, %rp, Hrf, Hrm, Hslot, Hdg⟩
   iunfold membership.rcVerSlot at Hslot
   icases Hslot with ⟨%vp, %b', Hvp, Ha, Hcase⟩
   ihave ⟨Ha, Htok, %Hbb⟩ := Hag $$ %b' Ha
@@ -106,6 +106,8 @@ theorem membership.RaftCluster.Version.wp_proof
       iframe Hmem Hloc
       isplitr
       · ipureintro; exact Hsz
+      isplitr
+      · ipureintro; exact Hv
       iexists rp
       iframe Hrf Hrm Hdg
       iunfold membership.rcVerSlot
@@ -141,6 +143,8 @@ theorem membership.RaftCluster.Version.wp_proof
       iframe Hmem Hloc
       isplitr
       · ipureintro; exact Hsz
+      isplitr
+      · ipureintro; exact Hv
       iexists rp
       iframe Hrf Hrm Hdg
       iunfold membership.rcVerSlot

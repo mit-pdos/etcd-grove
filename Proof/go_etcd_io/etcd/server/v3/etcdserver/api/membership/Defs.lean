@@ -211,6 +211,43 @@ def membership.rcDgSlot (c : Loc) : IProp GF :=
   iprop(∃ dp : Loc, membership.rcDowngradeInfoAddr c ↦ dp ∗
     (⌜dp = null⌝ ∨ ∃ d : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo, dp ↦□ d))
 
+/-- **Every member a voter** (#84 (ii), 2026-12-05): no member of `mem` is a learner. Of the static
+cluster's members (`rcLockInv`, `rcStatic`): a new cluster's members are voters (`bootGo.memberOf`),
+the committed log's conf changes add voters or promote (`ccApplyOk`), and a recovered image's members
+are a committed log's rest model's (`RestConf.memOk`). -/
+def membership.allVoters (mem : GMap w64 apply.MemberM) : Prop :=
+  ∀ k mm, mem !! k = some mm → mm.isLearner = false
+
+/-- **The learner flag of the member `id`** (#84 (ii), 2026-12-05): `false` when `id` is not a
+member, as `IsLocalMemberLearner` answers then (the fork's fix). -/
+def membership.learnerOf (mem : GMap w64 apply.MemberM) (id : w64) : Bool :=
+  ((mem !! id).map apply.MemberM.isLearner).getD false
+
+/-- Of members all voters, no learner. -/
+theorem membership.learnerOf_allVoters (mem : GMap w64 apply.MemberM) (id : w64)
+    (h : membership.allVoters mem) : membership.learnerOf mem id = false := by
+  unfold membership.learnerOf
+  cases hm : mem !! id with
+  | none => rfl
+  | some mm => simp only [Option.map_some, Option.getD_some]; exact h id mm hm
+
+/-- A voter added to members all voters. -/
+theorem membership.allVoters_insert (mem : GMap w64 apply.MemberM) (id : w64) (mm : apply.MemberM)
+    (h : membership.allVoters mem) (hmm : mm.isLearner = false) :
+    membership.allVoters (GMap.insert id mm mem) := by
+  intro k x hk
+  by_cases he : id = k
+  · subst he; rw [GMap.lookup_insert] at hk; cases hk; exact hmm
+  · rw [GMap.lookup_insert_ne _ _ he] at hk; exact h k x hk
+
+/-- Members all voters, one removed. -/
+theorem membership.allVoters_delete (mem : GMap w64 apply.MemberM) (id : w64)
+    (h : membership.allVoters mem) : membership.allVoters (GMap.delete id mem) := by
+  intro k x hk
+  by_cases he : id = k
+  · subst he; simp at hk
+  · rw [GMap.lookup_delete_ne _ he] at hk; exact h k x hk
+
 /-- What `c`'s mutex guards (of it, what `Members`, `IsLocalMemberLearner` and `IsIDRemoved`
 read): the members map, its members (since D43 M5b, 2026-10-26, half of the map and of each member,
 `memAt`: the apply thread's `clusterMem` holds the other half, which its writers combine with this
@@ -219,10 +256,11 @@ one under the lock; owned whole until then), the local member among them (`rcLoc
 cluster booted once removes none (`removed`'s writers, `RemoveMember` and `UnsafeLoad` from
 `Recover` -- a restart or an applied snapshot -- are outside the run; `NewClusterFromURLsMap`
 makes it empty); and (#34 stage 1, 2026-11-23) the version slot (`rcVerSlot c γcv`); and (#85, 2026-12-04)
-the downgrade slot (`rcDgSlot c`). -/
+the downgrade slot (`rcDgSlot c`); and (#84 (ii), 2026-12-05) every member a voter (`allVoters mem`):
+`IsLocalMemberLearner` answers `false`. -/
 def membership.rcLockInv (c : Loc) (γcv : GName) : IProp GF :=
   iprop(∃ (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
-    membership.memAt c (1 : Qp).half ms mem ∗ ⌜GMap.size ms ≤ 2 ^ 62⌝ ∗
+    membership.memAt c (1 : Qp).half ms mem ∗ ⌜GMap.size ms ≤ 2 ^ 62⌝ ∗ ⌜membership.allVoters mem⌝ ∗
     membership.rcLocalIn c ms ∗
     ∃ rp : Loc, membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool) ∗
       membership.rcVerSlot c γcv ∗ membership.rcDgSlot c)
@@ -297,9 +335,10 @@ instance membership.localKept_persistent (c : Loc) :
 theorem membership.localKept_of_isRaftCluster (c : Loc) :
     membership.isRaftCluster (GF := GF) c ⊢ membership.localKept c := .rfl
 
-/-- The type of the lock invariant's side condition: of the local id, the members map and the
-removed map. -/
-abbrev membership.RcSide (GF : BundledGFunctors) := w64 → GMap w64 Loc → GMap w64 Bool → IProp GF
+/-- The type of the lock invariant's side condition: of the local id, the members map, the members'
+values (#84 (ii), 2026-12-05: `rcStatic`'s `allVoters`) and the removed map. -/
+abbrev membership.RcSide (GF : BundledGFunctors) :=
+  w64 → GMap w64 Loc → GMap w64 apply.MemberM → GMap w64 Bool → IProp GF
 
 /-- **The cluster's lock invariant, generally** (D43 M4, 2026-10-26): `rcLockInv` with the side
 condition `RM` of the local id (`c.localID`, read-only: `SetID` writes it at bootstrap), the
@@ -309,7 +348,7 @@ def membership.rcLockInvG (c : Loc) (RM : membership.RcSide GF) (γcv : GName) :
   iprop(∃ (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
     membership.memAt c (1 : Qp).half ms mem ∗ ⌜GMap.size ms ≤ 2 ^ 62⌝ ∗
     ∃ (lid : w64) (rp : Loc) (rm : GMap w64 Bool), membership.rcLocalIDAddr c ↦□ lid ∗
-      membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ rm ∗ RM lid ms rm ∗ membership.rcVerSlot c γcv ∗
+      membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ rm ∗ RM lid ms mem rm ∗ membership.rcVerSlot c γcv ∗
       membership.rcDgSlot c)
 
 /-- **The cluster `c`, generally** (persistent): its mutex, guarding `rcLockInvG c RM γcv` at some
@@ -321,14 +360,15 @@ instance membership.isRaftClusterG_persistent (c : Loc) (RM : membership.RcSide 
     Persistent (membership.isRaftClusterG (GF := GF) c RM) := by
   unfold membership.isRaftClusterG; infer_instance
 
-/-- The static side condition: the local member in the map, the removed map empty. -/
+/-- The static side condition: the local member in the map, the removed map empty, (#84 (ii),
+2026-12-05) every member a voter. -/
 def membership.rcStatic : membership.RcSide GF :=
-  fun lid ms rm => iprop(⌜ms !! lid ≠ none ∧ rm = ∅⌝)
+  fun lid ms mem rm => iprop(⌜ms !! lid ≠ none ∧ rm = ∅ ∧ membership.allVoters mem⌝)
 
 /-- The dynamic side condition: the removed map, half of it the apply thread's
 (`membership.rcRemovedOwn`), which `RemoveMember` extends. -/
 def membership.rcDyn (γ : GName) : membership.RcSide GF :=
-  fun _ _ rm => dghostVar γ (DFrac.own (1 : Qp).half) rm
+  fun _ _ _ rm => dghostVar γ (DFrac.own (1 : Qp).half) rm
 
 /-- The writer's half of the removed map (the apply thread's, in the dynamic instance). -/
 def membership.rcRemovedOwn (γ : GName) (rm : GMap w64 Bool) : IProp GF :=
@@ -339,21 +379,23 @@ theorem membership.rcLockInv_static (c : Loc) (γcv : GName) :
     membership.rcLockInv (GF := GF) c γcv ⊣⊢ membership.rcLockInvG c membership.rcStatic γcv := by
   unfold membership.rcLockInv membership.rcLockInvG membership.rcStatic membership.rcLocalIn
   constructor
-  · iintro ⟨%ms, %mem, Hmems, %Hsz, ⟨%lid, #Hlid, %Hin⟩, %rp, Hrf, Hrm, Hver, Hdg⟩
+  · iintro ⟨%ms, %mem, Hmems, %Hsz, %Hv, ⟨%lid, #Hlid, %Hin⟩, %rp, Hrf, Hrm, Hver, Hdg⟩
     iexists ms, mem
     iframe Hmems
     isplitr
     · ipureintro; exact Hsz
     iexists lid, rp, ∅
     iframe Hrf Hrm Hlid Hver Hdg
-    ipureintro; exact ⟨Hin, rfl⟩
+    ipureintro; exact ⟨Hin, rfl, Hv⟩
   · iintro ⟨%ms, %mem, Hmems, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, %Hside, Hver, Hdg⟩
-    obtain ⟨Hin, Hrm0⟩ := Hside
+    obtain ⟨Hin, Hrm0, Hv⟩ := Hside
     subst Hrm0
     iexists ms, mem
     iframe Hmems
     isplitr
     · ipureintro; exact Hsz
+    isplitr
+    · ipureintro; exact Hv
     isplitr
     · iexists lid; iframe Hlid; ipureintro; exact Hin
     iexists rp
@@ -417,9 +459,10 @@ theorem membership.rcDgSlot_null (c : Loc) :
 
 /-- **The lock invariant at boot** (#34 stage 1, `notes/bootstrap-proof-plan.md` §7.1 I2): the
 other fields as before, and `c.version` nil; (AR-8) with the apply thread's half of the version
-slot's ghost variable, at `false`; (#85) and the downgrade slot. -/
+slot's ghost variable, at `false`; (#85) and the downgrade slot; (#84 (ii), 2026-12-05) of members
+all voters (`bootGo.memberOf`'s). -/
 theorem membership.rcLockInv_boot (c : Loc) (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM)
-    (rp : Loc) (hsz : GMap.size ms ≤ 2 ^ 62) :
+    (rp : Loc) (hsz : GMap.size ms ≤ 2 ^ 62) (hv : membership.allVoters mem) :
     membership.memAt (GF := GF) c (1 : Qp).half ms mem ∗ membership.rcLocalIn c ms ∗
       membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool) ∗
       membership.rcVersionAddr c ↦ (null : Loc) ∗ membership.rcDgSlot c ⊢
@@ -434,6 +477,8 @@ theorem membership.rcLockInv_boot (c : Loc) (ms : GMap w64 Loc) (mem : GMap w64 
   iframe Hmem Hloc
   isplitr
   · ipureintro; exact hsz
+  isplitr
+  · ipureintro; exact hv
   iexists rp
   iframe
 
@@ -673,6 +718,16 @@ theorem membership.memAt_open (c : Loc) (q : Qp) (ms : GMap w64 Loc)
   iexists mp
   iframe Hf Hm Hms
   iintro Hf Hm Hms
+  iexists mp; iframe; ipureintro; exact Hdom
+
+/-- The members map's two maps have the same keys (`memDom`). -/
+theorem membership.memAt_dom (c : Loc) (q : Qp) (ms : GMap w64 Loc)
+    (mem : GMap w64 apply.MemberM) :
+    membership.memAt (GF := GF) c q ms mem ⊢ ⌜membership.memDom ms mem⌝ ∗ membership.memAt c q ms mem := by
+  unfold membership.memAt
+  iintro ⟨%mp, Hf, Hm, %Hdom, Hms⟩
+  isplitr
+  · ipureintro; exact Hdom
   iexists mp; iframe; ipureintro; exact Hdom
 
 /-- The lock's half and the apply thread's half of the members map make the whole map. -/

@@ -143,32 +143,17 @@ theorem v3rpc.newUnaryInterceptor.wp_proof
         «$res1_ptr» ↦ e ∗ Ψ (PairV #GoInterface.nil #e))) at next with [HR Hk «$res0» «$res1»]
   · wp_apply wp_MemberID s mid $$ []
     · iframe #
-    wp_apply wp_IsMemberExist s c mid $$ [] as %b1 -
+    wp_apply (EtcdServer.IsMemberExist.spec_static wp_IsMemberExist s c mid) $$ [] as %b1 -
     · iframe #
     cases b1
     · wp_auto
       ileft; iframe; ipureintro; rfl
     wp_auto
-    wp_apply (EtcdServer.IsLearner.spec_static wp_IsLearner s c) $$ [] as %b2 -
+    -- (#84 (ii), 2026-12-05) the static cluster's members are voters: `IsLearner()` is `false`, the
+    -- learner refusal unreachable
+    wp_apply (EtcdServer.IsLearner.spec_static wp_IsLearner s c) $$ []
     · iframe #
-    cases b2
-    · wp_auto
-      ileft; iframe; ipureintro; rfl
-    wp_auto
-    wp_apply wp_isRPC req $$ [] as %b3 -
-    · iframe #
-    cases b3
-    · wp_auto
-      iright
-      iexists (GoInterface.ok eNL)
-      iframe «$res0» «$res1»
-      isplitr
-      · ipureintro; rfl
-      icases Hk with ⟨-, Hk⟩
-      iapply Hk $$ HR %(GoInterface.ok eNL) [] SeNL
-      unfold notHandlerErr handlerDescs; iassumption
-    · wp_auto
-      ileft; iframe; ipureintro; rfl
+    ileft; iframe; ipureintro; rfl
   rename_i v
   iintro (⟨%Hv, «$res0», «$res1», HR, Hk⟩ | ⟨%e, %Hv, «$res0», «$res1», HΨ⟩)
   rotate_left

@@ -267,6 +267,33 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   with the condition that the simple-token tie hold for every deployment that reaches the axiom. It holds;
   see `notes/p2-AO-C1.md` §6. The correction binding `userTokAt` to `principalOf cfg` (above): accepted
   (coordinator-E, #84 7440330124).
+
+## 2026-12-05: the membership readers return "some boolean"; the cluster's lock knows no learner flag (#84 (ii), step 1; pending)
+
+- **Specs.** `membership.RaftCluster.IsLocalMemberLearner.spec`, `RaftCluster.IsMemberExist.spec`,
+  `EtcdServer.IsLearner.spec`, `EtcdServer.IsMemberExist.spec`: the answer read from a state the lock's side
+  condition holds of (`IsIDRemoved.spec`'s form), `IsLearner.spec_static` `RET #false`. Vocabulary: `RcSide`
+  also takes the members' values; `rcStatic`/`rcLockInv` gain `allVoters mem`; `rcLockInv_boot` takes it;
+  `AddMember.spec`'s side law takes the value; `RaftCluster.Recover.spec`/`specFolded` gain `allVoters mem'`.
+  SpecPlan: `EtcdServer.IsMemberExist.spec` ("some answer" over `srvMember`) should follow: the answer is the
+  member's view.
+- **Defect.** "Some boolean" leaves the unary interceptor's learner refusal (`interceptor.go:54`) reachable in
+  every proof, so `etcd_noRefusal`/`etcd_noOtherRefusal` assume the voter fact (their docstrings). Upamanyu's
+  (d) route (#84 7400833522): the readers return the member's flags from the cluster state, with a voter
+  invariant for a fresh cluster.
+- **Evidence.** `cluster.go`'s `IsLocalMemberLearner`/`IsMemberExist` read `c.members` under the mutex; the
+  model's conf changes are `ccApplyOk`'s (voter `AddNode`s, promotions); `RestConf.memOk` proves every
+  in-memory member of a committed log's rest model a voter; `bootGo.memberOf` is a voter.
+- **Change.** As in #84 7437173969, and, to discharge `Recover`'s new premise at its callers (found while proving):
+  `EtcdServer.applySnapshot.spec` (and `SnapApplyWalk`) gain `(hvoters : allVoters memI)` beside B6′;
+  `snapRecv_imageR`/`snapRecv_imageOnR` posts gain the voters fact (`committed_voters`);
+  `bootstrappedCluster.Finalize.spec`'s B9 restart conjunct gains `allVoters mem'` (its restart arm rebuilds
+  `rcLockInv` at the recovered members); and beside each clause (G) peer-URL conjunct of the restart chain,
+  `allVoters (restModel (W64 0) γ.boot L).mem` (`bootstrap.specRestartBranchAt`/`specRestartRecoverAt`,
+  `bootstrapRestartContract` and its `kept_of_core`/`recover_of_core`, `bootstrapCrashContract.kept`/`recover`,
+  `bootstrapAtR`), produced by `NewServerR`'s `restart_voters`. New lemmas `committed_voters`, `restart_voters`,
+  `bootGo.memMap_voters`.
+- **Decision.** Pending coordinator-E (#84 7437173969; the restart-chain additions in the land request).
 ## 2026-12-05: mvcc's `restore_switch` returns the old backend's reader tokens whole, which a late reader cannot give (the late-reader stage; decided)
 
 - **Specs.** `KV.Restore.contract` stays as it is. (Amended 2026-12-05, while building: the entry first said no
@@ -18384,3 +18411,32 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the snapshot directory's crash law (`fileOldF`'s pending arm at `fileAtCrashFS`, `step_index`'s pending case: new
   `fileAtCrashFS_mono`). Nothing else broke (`snapDir_takeQ` takes only the saved arm; `ReleaseSnapDBs`, an axiom,
   only removes). Part of the approved trusted diff, through `SaveDBFrom`'s unfolding; reviewed separately.
+
+## 2026-12-05 — `ProtoMsg.wireLen`'s and `StreamMsg.wireLen`'s docstrings: the size bound's real scope (F10 sweep; decided: coordinator-E #81 7444218492)
+
+- **Spec.** Trusted text, docstrings only: `ProtoMsg.wireLen` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and
+  `StreamMsg.wireLen` (`InvGrpcStream.lean`), which every registered model's bound and `grpcInvokerOk`'s/the stream
+  `SendMsg`/`Send`'s size premise `⌜Req.wireLen m < grpcMsgMax⌝` are read against. No definition, statement or axiom
+  text changes. SpecPlan: none.
+- **Defect.** The docstring scoped the bound to "messages without" unknown fields and listed the sends leaving them
+  free (`txnReqAt` nested, `createReqSend`, `userOptsAt`, `ownPermW`, the Lease replies' headers and `LeaseStatus`, the
+  watch stream's outer, cancel and progress). The scope is in no axiom's text: `grpcInvokerOk` takes any `Req.send l m`
+  with `Req.wireLen m < grpcMsgMax`. And the list was wrong: it omitted the five KV replies and the replies' outer
+  levels (harmless for the bound: no reply model sets one, so the default `grpcMsgMax` claims nothing), and named the
+  `ufWire` `userOptsAt`/`ownPermW` without saying their bytes are uncounted. Evidence (F10 sweep,
+  `notes/axiom-review/f10-sweep.md`, Go `f10-sweep-gotest/TestTxnSizeAmplifiedByUnknownFields`): 2^20 `RequestOp`s
+  sharing one put whose nested unknown fields hold a 2^28-byte record meet every premise of `kVClient.Txn.spec`
+  (`txnWireLen` ≈ 2.7·10^8, within `txnSizeOk`) while `proto.Size` ≈ 2^48: grpc's proto codec panics
+  (`makeslice: len out of range`). So `grpc.ClientConn.Invoke.wp_proof` is false again (Go-side; `SetUnknown` is not
+  translated) at the registered `TxnRequest` model. The other three free request levels (`userOptsAt`, `ownPermW`, the
+  watch request's) cannot amplify (one slice, in a message not repeated): grpc's size error past `2^32`, which the
+  axioms admit; the bound is still false of them as a claim.
+- **Change.** The two docstrings state the bound's scope as it is: an upper bound for messages whose free levels hold
+  no unknown fields; the bounded request models whose `send` leaves a level free (`txnReqAt`'s nested levels,
+  `userOptsAt`, `ownPermW`, `createReqSend` and the watch request's cancel and progress) named, with the consequence
+  (false of a message with unknown fields there; at Txn a panic through sharing, Go-side; recorded in `notes/audit.md`,
+  fixed by the switch S6's `…U` models, which pin `uf = []` at every level and prove the bound from the content,
+  `txnReqSize_le_wire`); reply models set no bound.
+- **Decision.** Applied (coordinator-E #81 7444218492: items 1–3 together on `f10-wirelen/2026-12-05`); `notes/audit.md`
+  row `grpc.ClientConn.Invoke` (the size) gains "false again"; regression for S6's review:
+  `TestTxnSizeAmplifiedByUnknownFields`.

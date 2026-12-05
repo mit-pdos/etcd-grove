@@ -134,3 +134,41 @@ What each depends on:
 So no model needs a fix outside a planned switch. The only gap is the Txn S-B laws (request and reply),
 which S6 needs for the two Txn models. Until each switch lands, every false model is recorded in
 `notes/audit.md` as false (Go-side), open, pointing here.
+
+## Addendum: the size bound (`wireLen`) and `Invoke` (2026-12-05, coordinator-E #81 7444155693 item 2, OK 7444218492)
+
+The question was whether the size bound `ProtoMsg.wireLen`'s docstring justifies relies on the models it
+omitted.
+
+**The omitted models don't matter.** No etcd reply model sets a `wireLen`. The default `grpcMsgMax`
+claims no bound, and `grpcRepliesBounded` refuses it; the server side rests on the workload premise
+`grpcRepliesFit`. So the missing KV replies, the replies' outer levels and the watch reply carry no
+claim.
+
+**The bound is applied beyond its argument.** The docstring scoped it to "messages without" unknown
+fields, but `grpcInvokerOk` and the stream `SendMsg`/`Send` take any
+`Req.send l m ∗ ⌜Req.wireLen m < grpcMsgMax⌝`. Four bounded request sends leave a level's bytes free
+and uncounted:
+- `txnReqAt`'s nested levels;
+- `userOptsAt` and `ownPermW` (`ufWire` bytes);
+- the watch request's create, cancel and progress levels.
+
+**At Txn this is a panic.** `txnReqAt`'s nested cells are persistent, so `RequestOp`s may share a
+pointer, and protobuf-go's `Size` counts the shared submessage at each reference.
+`TestTxnSizeAmplifiedByUnknownFields` builds 2^20 shared references to a put carrying a 2^28-byte
+unknown record:
+- every premise of `kVClient.Txn.spec` holds, with `txnWireLen` ≈ 2.7·10^8, within `txnSizeOk`;
+- `proto.Size` ≈ 2^48;
+- grpc's proto codec panics with `makeslice: len out of range`.
+
+So `grpc.ClientConn.Invoke.wp_proof` is false again, Go-side. The other three free levels are one
+slice in a message that is not repeated: past `2^32`, grpc returns its size error, which the axioms
+admit.
+
+**Recorded and fixed:**
+- **The record:** the audit row `grpc.ClientConn.Invoke` (the size) is "false again"; ledger
+  2026-12-05; both `wireLen` docstrings now state the scope.
+- **The fix:** S6. `pbTxnRequestU` pins `txnReqUfNil`, owns frozen elements and proves the bound from
+  the content (`txnReqSize_le_wire`); Auth's and Watch's `U` pin `uf = []`.
+- **S6's review must exclude, as regressions:** this test and the Txn cases of `TestUnknownKnownField`
+  and `TestTxnEndToEnd`.
