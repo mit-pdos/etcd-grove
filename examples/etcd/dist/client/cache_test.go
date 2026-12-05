@@ -93,7 +93,7 @@ func panics(f func()) (p bool) {
 // overlapping a Put may read either side; an unanswered Put may take effect later) and panics on a
 // get that reads an older value than a Put that returned before the get was called.
 func TestCheckCacheLin(t *testing.T) {
-	k := cachePrefix + "k0"
+	k := txnwork.Keys()[0]
 	vA := txnwork.Output{Rev: 2, Found: true, R: txnwork.VR{Val: "a", Mod: 2, Ver: 1}}
 	vB := txnwork.Output{Rev: 3, Found: true, R: txnwork.VR{Val: "b", Mod: 3, Ver: 2}}
 	ok := [][]porcupine.Operation{

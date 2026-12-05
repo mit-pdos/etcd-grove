@@ -118,19 +118,24 @@ func RunCache(eps []string, nodes []string, nops int, ready func()) Result {
 	return res
 }
 
-// cacheKey is the key of cachePrefix the random number n picks (k0, k1, k2).
+// cachePrefix is the cache workload's prefix: txnwork's key space (txnwork.KeyPrefix), so that its
+// Puts and gets are inputs of txnwork's model over its keys (txnwork.Keys).
+const cachePrefix = txnwork.KeyPrefix
+
+// cacheKey is the key of txnwork's key space (txnwork.Keys) the random number n picks, uniformly.
 func cacheKey(n uint64) string {
-	keys := []string{cachePrefix + "k0", cachePrefix + "k1", cachePrefix + "k2"}
+	keys := txnwork.Keys()
 	return keys[n%uint64(len(keys))]
 }
 
 // cacheGen is the cache workload's operation of client id, of w writers (cacheHistory): a writer's
-// (id < w) a Put of a random key of cachePrefix with a random value (etcdstart.Gen, as the watch
-// workload's writers), a reader's a get of a random key of cachePrefix.
+// (id < w) a Put of a random key of txnwork's key space (txnwork.Keys) with a random value
+// (etcdstart.Gen, as the watch workload's writers), a reader's a get of a key of it picked uniformly
+// (cacheKey).
 func cacheGen(w int) func(int) any {
 	return func(id int) any {
 		if id < w {
-			p := etcdstart.Gen([]string{cachePrefix + "k0", cachePrefix + "k1", cachePrefix + "k2"})
+			p := etcdstart.Gen(txnwork.Keys())
 			return txnwork.Input{Kind: txnwork.KPut, Key: p.Key, Val: p.Val}
 		}
 		return txnwork.Input{Kind: txnwork.KGet, Key: cacheKey(primitive.RandomUint64())}

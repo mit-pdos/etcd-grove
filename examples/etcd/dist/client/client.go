@@ -70,10 +70,10 @@ func (r Result) String() string {
 	return "ended: " + r.Why
 }
 
-// The prefixes of the workloads that write keys under a prefix of their own (see the package doc).
+// The prefixes of the workloads that write keys under a prefix of their own (see the package doc;
+// the cache workload's, cachePrefix, is txnwork's key space, watch.go).
 const (
 	watchPrefix   = "wk/"
-	cachePrefix   = "ck/"
 	compactPrefix = "cw/"
 	putgetPrefix  = "pg/"
 	durablePrefix = "du/"

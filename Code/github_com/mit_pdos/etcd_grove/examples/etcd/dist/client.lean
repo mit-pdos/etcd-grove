@@ -84,9 +84,6 @@ attribute [irreducible] Result.ty
 @[reducible] noncomputable def watchPrefix [GooseExts] [GoGlobalContext] : val :=
   #(go!"wk/")
 
-@[reducible] noncomputable def cachePrefix [GooseExts] [GoGlobalContext] : val :=
-  #(go!"ck/")
-
 @[reducible] noncomputable def compactPrefix [GooseExts] [GoGlobalContext] : val :=
   #(go!"cw/")
 
@@ -140,6 +137,9 @@ attribute [irreducible] Result.ty
 
 @[reducible] noncomputable def readTimeout [GooseExts] [GoGlobalContext] : val :=
   #(W64 120000000000)
+
+@[reducible] noncomputable def cachePrefix [GooseExts] [GoGlobalContext] : val :=
+  #(go!"k")
 
 noncomputable def newUserClient [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.newUserClient"
@@ -6019,18 +6019,15 @@ noncomputable def RunCache.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Pair (Var "ccli") (Var "$r0"))))))))))))))))))
   (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0"))))))))
 
-/-- cacheKey is the key of cachePrefix the random number n picks (k0, k1, k2).
+/-- cacheKey is the key of txnwork's key space (txnwork.Keys) the random number n picks, uniformly.
 
-    go: watch.go:122:6 -/
+    go: watch.go:126:6 -/
 noncomputable def cacheKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "n" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "n"))
-  (Let "$r0" (Let "$v0" (Val #(go!"ck/k0"))
-  (Let "$v1" (Val #(go!"ck/k1"))
-  (Let "$v2" (Val #(go!"ck/k2"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1"))), (KeyedElement none (ElementExpression go.string (Var "$v2")))])))))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Keys []))) (Val #())) (Val #()))
   (Let "keys" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "keys")) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoRemainder go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")) (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "keys"))
@@ -6045,10 +6042,11 @@ noncomputable def cacheKey.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
 /-- cacheGen is the cache workload's operation of client id, of w writers (cacheHistory): a writer's
-    (id < w) a Put of a random key of cachePrefix with a random value (etcdstart.Gen, as the watch
-    workload's writers), a reader's a get of a random key of cachePrefix.
+    (id < w) a Put of a random key of txnwork's key space (txnwork.Keys) with a random value
+    (etcdstart.Gen, as the watch workload's writers), a reader's a get of a key of it picked uniformly
+    (cacheKey).
 
-    go: watch.go:130:6 -/
+    go: watch.go:135:6 -/
 noncomputable def cacheGen.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Val #())))
@@ -6069,10 +6067,7 @@ noncomputable def cacheGen.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "id")) (App (Val (GoInstruction (GoLoad go.int))) (Var "w")))))
-  (Let "$r0" (Let "$a0" (Let "$v0" (Val #(go!"ck/k0"))
-  (Let "$v1" (Val #(go!"ck/k1"))
-  (Let "$v2" (Val #(go!"ck/k2"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1"))), (KeyedElement none (ElementExpression go.string (Var "$v2")))])))))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Keys []))) (Val #())) (Val #()))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Gen []))) (Val #())) (Var "$a0")))
   (Let "p" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.KV.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -6103,7 +6098,7 @@ noncomputable def cacheGen.impl [GooseExts] [GoGlobalContext] : val :=
     (txnwork's callGet over the cache: the reply's revision, and the key's value, mod revision and
     version if it is found), Err on an error.
 
-    go: watch.go:145:6 -/
+    go: watch.go:150:6 -/
 noncomputable def cacheGet.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "key"
@@ -6209,7 +6204,7 @@ noncomputable def cacheGet.impl [GooseExts] [GoGlobalContext] : val :=
     with kvremote's codec: one attempt, an unknown outcome, Output{Err: true}, if it gets no answer),
     and len(nodes) readers, each nops gets through the cache c (cacheGet).
 
-    go: watch.go:170:6 -/
+    go: watch.go:175:6 -/
 noncomputable def cacheHistory.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "nodes"
@@ -6276,7 +6271,7 @@ noncomputable def cacheHistory.impl [GooseExts] [GoGlobalContext] : val :=
     (txnwork.Model), searched without a timeout (0) as the kv workload's (RunKV): it reports whether the
     verdict is Ok (the false branch is kept as RunKV's Unknown branch: a timeout of 0 never sets it).
 
-    go: watch.go:184:6 -/
+    go: watch.go:189:6 -/
 noncomputable def checkCacheLin.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ops"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -6316,7 +6311,7 @@ noncomputable def checkCacheLin.impl [GooseExts] [GoGlobalContext] : val :=
     clients below w): every Put tried, and those that returned no error, with their replies'
     revisions (the watch workload's writers' logs).
 
-    go: watch.go:195:6 -/
+    go: watch.go:200:6 -/
 noncomputable def cachePuts.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ops"
   (Lam "w"
@@ -6390,7 +6385,7 @@ noncomputable def cachePuts.impl [GooseExts] [GoGlobalContext] : val :=
     the other returned), and how many of the gets found their key (read a Put's value): for the test
     (Result.Note), never a check.
 
-    go: watch.go:215:6 -/
+    go: watch.go:220:6 -/
 noncomputable def cacheNote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ops"
   (Lam "w"
@@ -6495,7 +6490,7 @@ noncomputable def cacheNote.impl [GooseExts] [GoGlobalContext] : val :=
     at revision upTo or above (at once if upTo is 0), returning the events read and true; false if
     the channel closed, or a response was a cancel or a compaction's, before.
 
-    go: watch.go:242:6 -/
+    go: watch.go:247:6 -/
 noncomputable def cacheCollect.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "wch"
   (Lam "upTo"
@@ -6598,7 +6593,7 @@ noncomputable def cacheCollect.impl [GooseExts] [GoGlobalContext] : val :=
     the responses before it to evs: the notification's revision, the events, and whether it came
     before the channel closed or a response was a cancel or a compaction's.
 
-    go: watch.go:267:6 -/
+    go: watch.go:272:6 -/
 noncomputable def awaitProgress.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "wch"
   (Lam "evs"
@@ -6690,7 +6685,7 @@ noncomputable def awaitProgress.impl [GooseExts] [GoGlobalContext] : val :=
     the last watched event's revision (1 if none): with a put under the prefix at every revision from
     2 on, a notification above it would claim the watch complete past an event it did not send.
 
-    go: watch.go:286:6 -/
+    go: watch.go:291:6 -/
 noncomputable def checkProgress.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "evs"
   (Lam "p"
@@ -6721,7 +6716,7 @@ noncomputable def checkProgress.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- lastVal (cache's, copied) is the value of the last of the events evs of key at or below r.
 
-    go: watch.go:297:6 -/
+    go: watch.go:302:6 -/
 noncomputable def lastVal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "evs"
   (Lam "key"
@@ -6778,7 +6773,7 @@ noncomputable def lastVal.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- hasKey (cache's, copied) reports whether one of kvs has the key key.
 
-    go: watch.go:308:6 -/
+    go: watch.go:313:6 -/
 noncomputable def hasKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "key"
@@ -6818,7 +6813,7 @@ noncomputable def hasKey.impl [GooseExts] [GoGlobalContext] : val :=
 /-- checkGet (cache's, copied) panics unless kvs, a Get of the prefix at revision r, are exactly the
     last values of the watch's events evs at or below r.
 
-    go: watch.go:319:6 -/
+    go: watch.go:324:6 -/
 noncomputable def checkGet.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "evs"
   (Lam "r"
