@@ -17621,3 +17621,53 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (persistent): excluding a freezer's loan of the registration (`regLent`) needs the writer's invariant (its frozen
   and restoring states hold the whole share token, which `mvccBackend γ q` excludes; its free state's frozen flag
   down excludes the loan), which `mvccBackend` does not carry.
+
+## 2026-12-05 — the cluster's members keep their boot peer URLs (`rcUrlsIs`), `RaftCluster.Member`/`waitLeader` say so, and `peerAddrsOk` (T4 of `notes/ttlhttp-plan.md`; decided, coordinator-E #89 7438601593)
+
+- **Specs.**
+  - `membership.RaftCluster.Member.spec` (and `spec_static`, `specMem`);
+  - `EtcdServer.waitLeader.spec`;
+  - `membership.RaftCluster.AddMember.spec` (internal: its one runtime caller is `applyConfChange`);
+  - the lock invariants `membership.rcLockInv`/`rcLockInvG` (`api/membership/Defs.lean`);
+  - (3) `NewServer`'s premise.
+
+  SpecPlan: no counterpart for the URL clause.
+- **Defect.** `leaseTimeToLive`'s follower arm POSTs to each of the leader's `PeerURLs` (`waitLeader`, then
+  `TimeToLiveHTTP`), and its safety needs every such URL to answer `raftProto`'s `/leases/internal` clause
+  (`issues/etcd-leasehttp-timetolive-nil-response-panic.md`). Today:
+  - `waitLeader`'s post, like `Member`'s, says nothing of `urls`;
+  - the cluster's lock invariant keeps no fact of the members' URLs;
+  - so the opaque premise `leasePeersOk` stands in for the fact.
+- **Evidence.** The URLs are fixed after boot:
+  - `committed_peerURLs` (`RestPeers.lean:148`): a committed log's members have `memBoot`'s peer URLs;
+  - `Recover`'s B6′ keeps them;
+  - `UpdateAttributes`'s row keeps them (`foldMem_peerURLs`);
+  - `BootRestartCore.lean:96`: `memBoot`'s URLs are the directory's (`some (dir f)`);
+  - `types.plainPeerURL s` gives `s = "http://" ++ s.drop 7`, and `types.parsedPeerURL` gives the dialed host.
+
+  So the fact is true and only unrecorded.
+- **Change.**
+  1. **Membership.** A persistent agreement `membership.rcUrlsIs c U` (`U : w64 → Option (List GoString)`, the boot
+     members' peer URLs, allocated at `bootstrappedCluster.Finalize`, in a loc-indexed slot like `rcVerSlot`/`rcDgSlot`).
+     `rcLockInv`/`rcLockInvG` gain `∃ U, rcUrlsIs c U ∗ ⌜∀ k mm, mem !! k = some mm → U k = some mm.peerURLs⌝`.
+     `isRaftCluster`'s and `isRaftClusterG`'s signatures are unchanged.
+     - **Member, before:** `… ∃ v pus cus, m ↦ v ∗ v.RaftAttributes'.PeerURLs' ↦* pus ∗ v.Attributes'.ClientURLs' ↦* cus`.
+     - **Member, after:** the same plus `∗ ∃ U, membership.rcUrlsIs c U ∗ ⌜U v.ID' = some pus⌝`.
+     - **`waitLeader`, before:** `m ↦□ v ∗ v.RaftAttributes'.PeerURLs' ↦*□ urls`.
+     - **`waitLeader`, after:** the same plus `∗ ∃ U, membership.rcUrlsIs cl U ∗ ⌜U v.ID' = some urls⌝`, with `cl` the
+       server's cluster (`srvPeersOk`).
+     - The `RcSide` premise of `isRaftClusterG` is untouched.
+  2. **`RaftCluster.AddMember`** gains the premise `membership.rcUrlsIs c U ∗ ⌜U mm.id = some mm.peerURLs⌝`.
+     `applyConfChange` discharges it from `committed_peerURLs`: the applied log, the conf change included, is
+     committed. `EtcdServer.AddMember`'s spec (the client's `MemberAdd`) is unchanged.
+  3. **`peerAddrsOk γn`** joins `NewServer`'s rafthttp/peer predicate. Its exact place is etcd-grove-03's one-triple
+     text (`rafthttp.memberNet …`), not a separate conjunct; to be recorded here when placed.
+     - Definition: `peerAddrsOk γn := □ ∀ id h, ⌜go!"http://" ++ h ∈ γn.dir id⌝ -∗ http.httpProtoAt h (raftProto (netRh γn))`.
+       It covers the local member, which `netHttpOk`'s `pipeReg` excludes.
+     - The server keeps it with `rcUrlsIs cl U` and `U`'s agreement with `γn.dir` in `srvPeersOk`.
+     - The dist start supplies it from `peerAddrFactsAt` (every member) and `noProxyEnv`; the in-process starts from
+       their `□ ∀ h ∈ L, httpProtoAt h …`.
+- **Decision.** OK: coordinator-E, #89 7438601593, 2026-12-05.
+  - (1)–(2) as proposed in 7438590955, with `rcDirIs c dir` refined to `rcUrlsIs c U`: `Finalize` has no `dir` in
+    scope, and `U` is what `Recover`'s B6′ and `committed_peerURLs` speak in.
+  - (3) narrows `NewServer_dist`'s interim axiom: coordinator-E's to OK, OK'd, and listed in the land request.
