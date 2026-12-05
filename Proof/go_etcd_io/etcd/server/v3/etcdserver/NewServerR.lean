@@ -865,6 +865,11 @@ theorem NewServer.wp_proofRG
   -- (restart) the storage over the image (`boot_storageR`), at the restarted names' KV model of `A`
   ihave #Hmvi' : mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u $$ []
   · rw [restartNames_kvModel HrN, restartNames_crevOf HrN]; iexact Hmvi
+  -- (the backend-model predicate stage, part 2) the hook values' bit at the open, `true`: the boot
+  -- data's meta keys are the protocol's (`Hm0`)
+  icases bootNewPool_hvV _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, #Hhv0⟩
+  ihave #Hhv : backend.hvV d.γB true $$ [Hhv0]
+  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1)]
   imod (boot_storageR hopen hrest Hbnd N HrbN ({ d with cm := true } : mvcc.KBReal)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) D E₀ γbe HbP HlP rfl (kvModel ρ.rd.kv A)
       (crevOf ρ.rd.kv A) u)
@@ -892,6 +897,7 @@ theorem NewServer.wp_proofRG
   · iExactEq Hrbo; rfl
   ihave HbkP : backend.bkRPool d.γB d.P d.be $$ [HbkP]
   · iExactEq HbkP; rfl
+  icases bkRPool_rdPool _ _ _ $$ HbkP with ⟨HbkP, #Hrdp⟩
   ihave HrdA : iprop(backend.rdAuth d.γB d.P d.be ∗ backend.rbClaimToks d.γB d.P (fun _ => True)) $$ [HrdA]
   · iExactEq HrdA; rfl
   ihave Hopen : backend.bOpen d.γB (1 : Qp).half $$ [Hopen]
@@ -1850,7 +1856,12 @@ theorem NewServer.wp_proofRG
   · inext; iunfold bemuP; iexists ({ d with cm := true } : mvcc.KBReal)
     iframe be Hγbm
     iunfold srvBeRO
-    iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P); iexact HBs
+    iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)
+    isplitr
+    · iexact HBs
+    isplitr
+    · iexact Hhv
+    iExactEq Hrdp; rfl
   icases replicate_take1 _ _ hM1 $$ Hbmslots with ⟨Hbmr, Hbmslots⟩
   -- (D19g (b)) `v3rpc.Server`'s reader slot of `bemu`
   icases replicate_take1 _ _ (by omega) $$ Hbmslots with ⟨Hbmr2, Hbmslots⟩
@@ -2629,7 +2640,12 @@ theorem NewServer.wp_proofRG
       · ipureintro; rfl
       isplitr
       · iunfold srvBeRO
-        iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P); iexact HBs
+        iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)
+        isplitr
+        · iexact HBs
+        isplitr
+        · iexact Hhv
+        iExactEq Hrdp; rfl
       isplitl [HbkP]
       · iExactEq HbkP; rfl
       iexact HrtA
