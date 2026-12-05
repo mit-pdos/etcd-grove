@@ -315,7 +315,7 @@ theorem etcdhttp.peerMembersHandler.ServeHTTP.wp_proof
       · cases Hbs
         imodintro
         simp only [Option.getD_none, List.nil_append]
-        iapply (Hproto.2.2.2 R γk _ Hif hok.1 hok.2)
+        iapply (Hproto.2.2.2 R γk _ Hok.2 Hif hok.1 hok.2)
       · ipureintro; exact Hbs
     icases Hret with (⟨%Herr, -, -, %Hn⟩ | ⟨%bs, %k, %Hk, Hw, %Hb, Herr⟩)
     · cases Hn

@@ -15939,6 +15939,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.** `notes/newpeerhandler-assembly.md` §1, "Defects" (branch `i85-npa/2026-12-05`), #85 7429462919.
 - **Change (before → after).** `protoAdmits P [405, 400] keys ∧ (200 clause)` → `405` admitted at `R.meth ≠ GET`,
   `400` at `R.path ≠ membersPath`, each at any body; the header clause (`rhdr` of the three keys) and the `200` clause
-  unchanged. Exactly what the handler writes them at (`allowMethod`'s `R.meth ≠ m`; the path check). The handler's
+  unchanged but for the `200` clause, which also takes `R.meth = GET` (the lead's review, #85 7429753828: Go writes
+  the `200` only past the method check). Exactly what the handler writes them at (`allowMethod`'s `R.meth ≠ m`; the path check). The handler's
   proof is re-proved with its statement unchanged; at `raftProto` the premise is `raftProto_resp_of'` three times.
 - **Decision.** The #85 lead's fix, 7429462919 (asked of this branch's owner), 2026-12-05.
