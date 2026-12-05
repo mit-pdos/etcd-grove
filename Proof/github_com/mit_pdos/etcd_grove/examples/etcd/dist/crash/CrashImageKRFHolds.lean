@@ -247,15 +247,15 @@ theorem bkRowK_next_settled (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState �
   · iframe HT HP
   ihave HK := (srvKBW_split γ B.ρo B.γm B.γf B.Dn).2 $$ [HKP HKC]
   · iframe HKP HKC
-  iunfold bkImgRow at Hrow
+  iunfold bkImgRowQ at Hrow
   icases Hrow with ⟨%hfs, Hf0, Hdn⟩
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hfc⟩ := hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
-  isimp only [backend.onFs_some hfs', bkNameF] at Hf0 Hdn
+  isimp only [backend.onFs_some hfs', bkNameFQ] at Hf0 Hdn
   icases Hdn with ⟨#Hsh, %h, Hn, #Hnc⟩
-  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' B.a.R B.J go!"db" (DFrac.own 1) h
+  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' B.a.R B.J go!"db" (DFrac.own srvRowShare) h
       (durNamed B.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, -⟩
   unfold durNamed at hdb
   icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' B.i0 (hDx _ hdb)
