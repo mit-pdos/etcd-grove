@@ -18,9 +18,8 @@ view's `authFloorD`), and the published bound at the check's index.
   `Spec/` strengthening, proposed in the ledger (`notes/specs-only/ledger.md`), not applied here.
 
 **R3, as a named law** (`authFloorV_M.law`): at a member's read facts (`isServerReadM`), a lower bound `L₀` of the
-requested log gives a read index `c` whose floors (`authFloorAt … c m`) are the view's floors above `L₀`. Its proof
-(the tie's read law across a later admin entry, `authStateAt_setup`'s argument without a frozen history) is the
-group's remaining work.
+requested log gives a read index `c` whose floors (`authFloorAt … c m`) are the view's floors above `L₀`. Proved
+in `AuthOnFloor.lean` (`authFloorV_M_law_holds`; `etcdTxnSpecVOn_M'` is the server side with it discharged).
 
 Both directions:
 

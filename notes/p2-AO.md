@@ -591,10 +591,26 @@ continuation under `|={⊤}=>`, as the admin entries'.
 * **R3 is the named law `authFloorV_M.law`.** At a member's read facts (`isServerReadM true s E γr`) with its read
   names tied to the view (`kvCongr`, `hist`, `rlog`), a lower bound `L₀` of the requested log gives, under `|={⊤}=>`,
   a read index `c` with `committedAtLeast γr c`. Every floor at it, `authFloorAt (.on (Γ.au mid)) γr c m`, is then
-  `authFloorV Γ mid L₀ m` under `|={⊤}=>`. Its proof is next. It needs:
+  `authFloorV Γ mid L₀ m` under `|={⊤}=>`. **Proved** (2026-12-05, `dist/AuthOnFloor.lean`,
+  `authFloorV_M_law_holds`; `etcdTxnSpecVOn_M'` is `_M` with it discharged), in three steps:
   1. a committed raft prefix whose requested entries extend `L₀`: the converse of `srvReqLogLb_of_rlogLb`, from
      `ownCommittedOps_get_lb` in `srvLogCore`;
   2. the floor's raft log `A` converted to a requested `L ⊒ L₀`: `srvReqLogLb_of_rlogLb` and comparability;
   3. the `□` conjunct. A state recorded at `j ≥ i` is the history's after an admin entry of the tie's cap, hence
      `kvAuth` of a requested `L' ⊒ L₀`. This is `authStateAt_setup`'s argument (`AuthTieRead.lean`) without a
      frozen history (`srvHist_nodup`, the cap a prefix of `srvHist`).
+
+**R3's proof** (`dist/AuthOnFloor.lean`):
+1. `srvRLogLb_of_reqLogLb` builds `A₀` from the committed log `ownCommittedOps_get_lb` gives for the committed
+   requested entries `Lf ⊒ L₀`. Since `γ.pre = []` and `ai0 = 0`, its entries are numbered `1, 2, …`
+   (`idxEntries`); `readyFits` bounds the length, and `srvRLogLb_intro` gives the lower bound. The read index is
+   `c = |A₀|`.
+2. A floor's log `A` reaches `c`, so it extends `A₀`. Its requested log `L` then holds at least `Lf`'s entries
+   (`opsOf_prefix`), so `L₀ <+: Lf <+: L` (`mono_list_lb_valid`). Its state is `kvAuth` of `L` (`kvRaftOfOn_eqv`,
+   with `c0 ≤ ai0` from `kvInvOn`, `kvInvOn_c0`).
+3. `authFloor_wand`: the cap is `srvHist` of a requested `Lc` (the tie, `admStates_eqv`). By `srvHist_nodup`,
+   the floor's state is `L`'s last, so a state at `j ≥ i` is either `L`'s (`j = i`) or the last of a longer prefix
+   of `Lc` (`hist_floor_witness`, `srvHist_idx_prefix`).
+
+So the `Txn` entry's server side now rests only on the member's strengthened contract (`kvWriteC2.law`: C2, and
+`Txn.spec`'s published bound, pending coordinator-E #84 7440874971).
