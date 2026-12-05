@@ -217,8 +217,8 @@ theorem pbQpDecRespC_ownedOk
     pbQpDecRespO_ownCFresh, pbQpDecRespO_anyC, pbEncC_pbQpDecRespC]
   try dsimp only [pbQpDecRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : QpDecRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : QpDecRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val raxos.replica.src.DecideResponse) : IProp GF) ⊢ qpDecRespAny l

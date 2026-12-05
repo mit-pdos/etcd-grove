@@ -195,8 +195,8 @@ theorem pbUserAddOptsC_ownedOk
     pbUserAddOptsO_ownCFresh, pbUserAddOptsO_anyC, pbEncC_pbUserAddOptsC]
   dsimp only [pbUserAddOptsO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : UserAddOptsC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : UserAddOptsC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val authpb.UserAddOptions) : IProp GF) ⊢ userAddOptsAny l

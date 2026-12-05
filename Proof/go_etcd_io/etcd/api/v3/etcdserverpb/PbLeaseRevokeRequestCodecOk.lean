@@ -195,8 +195,8 @@ theorem pbLeaseRevokeReqC_ownedOk
     pbLeaseRevokeReqO_ownCFresh, pbLeaseRevokeReqO_anyC, pbEncC_pbLeaseRevokeReqC]
   dsimp only [pbLeaseRevokeReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : LeaseRevokeReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : LeaseRevokeReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.LeaseRevokeRequest) : IProp GF) ⊢ leaseRevokeReqAny l
