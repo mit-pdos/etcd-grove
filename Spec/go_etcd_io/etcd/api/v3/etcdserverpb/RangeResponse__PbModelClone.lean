@@ -1,6 +1,6 @@
 /-
 `(*etcdserverpb.RangeResponse).PbModelClone()` (#37 S4.3, by the S4.1 recipe; `proto.Clone`): a frozen receiver merged into a new
-`RangeResponse{}`, its sub-messages then frozen: the owned object holding exactly its content. Lean-first.
+`RangeResponse{}`, its sub-messages then frozen: the decoded object (`rangeRespDecC`) holding exactly its content. Lean-first.
 -/
 module
 
@@ -29,7 +29,7 @@ abbrev RangeResponse.PbModelClone.spec : Prop :=
   {{ (i : GoInterface), RET #i;
       if l = null then ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.RangeResponse.ty) #l⌝
       else ∃ l' : Loc, ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.RangeResponse.ty) #l'⌝ ∗
-        rangeRespOwnC l' c }}
+        rangeRespDecC l' c }}
 
 end spec
 

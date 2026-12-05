@@ -1,8 +1,8 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelUnmarshal.lean`: the reset,
 then `PbModelDecode` at depth 10000 from the empty message; its content's unknown fields are valid
-(`watchReqDecodeC_valid`), so the decoded message, its sub-messages frozen (`watchReqDecSt_freeze`), is the
-owned one.
+(`watchReqDecodeC_valid`), so the decoded message, its cancel or progress member frozen (`watchReqDecSt_dec`), is the
+decoded one (`watchReqDecC`).
 -/
 module
 
@@ -63,7 +63,7 @@ theorem WatchRequest.PbModelUnmarshal.wp_proof
     rw [hd] at Hok
     obtain ⟨rfl, rfl⟩ := Hok
     have huf : watchReqUfOk c' := watchReqDecodeC_valid hd
-    imod (watchReqDecSt_freeze l c' huf ⊤) $$ Hst with Hst
+    imod (watchReqDecSt_dec l c' huf ⊤) $$ Hst with Hst
     wp_auto
     iapply HΦ
     rw [show watchReqDecodeC bs = some c' from hd]

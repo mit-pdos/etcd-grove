@@ -233,8 +233,8 @@ theorem pbMemberAddRespC_ownedOk
     pbMemberAddRespO_ownCFresh, pbMemberAddRespO_anyC, pbEncC_pbMemberAddRespC]
   try dsimp only [pbMemberAddRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : MemberAddRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : MemberAddRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.MemberAddResponse) : IProp GF) ⊢ memberAddRespAny l

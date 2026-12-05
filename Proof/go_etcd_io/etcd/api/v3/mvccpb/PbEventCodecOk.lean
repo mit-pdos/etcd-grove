@@ -225,8 +225,8 @@ theorem pbEventC_ownedOk
     pbEventO_ownCFresh, pbEventO_anyC, pbEncC_pbEventC]
   try dsimp only [pbEventO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : EventC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : EventC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val mvccpb.Event) : IProp GF) ⊢ eventAny l

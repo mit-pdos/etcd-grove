@@ -220,8 +220,8 @@ theorem pbClusterMemberAttrSetReqC_ownedOk
     pbClusterMemberAttrSetReqO_ownCFresh, pbClusterMemberAttrSetReqO_anyC, pbEncC_pbClusterMemberAttrSetReqC]
   try dsimp only [pbClusterMemberAttrSetReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : ClusterMemberAttrSetReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : ClusterMemberAttrSetReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val membershippb.ClusterMemberAttrSetRequest) : IProp GF) ⊢ clusterMemberAttrSetReqAny l
