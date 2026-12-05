@@ -17695,3 +17695,6 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     is `γr.kv.c0 = c₀` (`kvRunM_split`'s `Hkc`) with `c₀ ≤ ai₀` (`hdvs`) and `ai₀ = 0` (`ha00`, the
     fresh start); no snapshot path re-bases `c0`.
   - `membership.memAt_dom` (the domain fact kept across `memAt_open`) is new, for `Member`'s proof.
+  - **(3) `peerAddrsOk γn`:** etcd-grove-03 (#89 7439141306) placed it beside `netHttpOk` in `NewServer`'s premise, to fold into
+    `rafthttp.memberNet` with the one-triple migration. Proposed (7439166577) to add it only at T5, its one consumer: now it would be
+    a premise on about 30 `NewServer` variants that one-spec-v2 rewrites, and `netHttpOk_single` has no fact of the own address.

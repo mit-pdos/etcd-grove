@@ -4,6 +4,18 @@ Owner: upamanyus worker (session fd2397cc), branch `ttlhttp/2026-12-05`. Assigne
 on #89 step 2's route (coordinator-E, #89 7437599709; Upamanyu's direction, #85 7436767608). Status: **plan, for
 review on #89**; nothing in Lean changed yet.
 
+**Progress 2026-12-05 (late):**
+- **T4 parts 1–2 are built** (`de9cab50b7`): the URL clause in the cluster's lock invariant, `Member`'s post, the re-add
+  premise of `AddMember`/`applyConfChange` proved in `EtcdServer.apply`, and `dvOk`'s `kc0 = 0`. The ledger entry's
+  "As built" bullet records the details.
+- **Part 3 (`peerAddrsOk γn`) is proposed deferred to T5**, to go into `rafthttp.memberNet` with the one-triple
+  migration (#89 7439166577).
+- **T1's shape, revised** (#89 7439166577, awaiting coordinator-E):
+  - `Client.Do` cannot be translated: `Request`/`Response` are axiomatized types.
+  - Instead, one `Client.Do` axiom at `RenewHTTP`'s contexts, in `leasehttp`. It replaces widening `roundTripperOk`.
+  - `respRead_spec`'s post gains the error facts and "`io.EOF` ⇒ the whole body".
+  - Then the body is an `io.readerOk`, and `ReadAll_resp_ok` becomes a theorem over Perennial's `io.ReadAll`.
+
 **Revised 2026-12-05, after decision 1** (#89 7438498301):
 - **Gap 3 / T2 is already on lean.** Commit `39ca628ad9` (#89 Q1, #85 7420890644) added `raftProto`'s clause
   (`raftRespOk`), `leaseTTLBodyOk`, the client law `raftProto_resp_leaseInternal`, and `leaseProtoOk` at a
