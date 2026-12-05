@@ -15784,6 +15784,12 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (no axiom, no `sorry`): the commit point's machinery (`Commit/Fire`, `Step`, `TailMeta`, `PoolR`) carries the
   family, `cm_meta_step` mints `syncedB` of the new version after `writeMeta` (`bMeta_syncedB`). First written as a
   variant `Tx.Commit.specV` beside the frozen spec; reworked into the canonical spec per #88 7410821635.
+- **SpecPlan convergence (2026-12-05, #88 lead).** Not converged. `SpecPlan`'s `Tx.Commit.spec` is written over its
+  own vocabulary (`BoltSt`, `commitAU`'s nested commit and settling updates, `T.noSync`, `T.managed`, `txLive`), and
+  already carries the synced fact, as the settling update's `synced` (`S true (!T.noSync) false false` on success).
+  `Spec/`'s generalized spec gives the same fact in `Spec/`'s vocabulary (`boltSynced γ ν`), with no `noSync` case:
+  `Spec/`'s bbolt is opened with syncing options only. Converging means moving `Spec/`'s bbolt API to `BoltSt`, which
+  is beyond B8. Left open, to take up with the API's convergence.
 ## 2026-12-04: `DB.Begin.spec`'s read update gives no durability of the version read (B9, #88)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/DB__Begin.lean` (`DB.Begin.spec`'s read arm).
@@ -15804,6 +15810,9 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   weakened (`syncedB ν ∨ ⌜ν = C'.txid⌝`) between the meta's `pwrite` and its `fdatasync`, and `writeMeta` restores it
   after the sync, still under `metalock` (`metaR_synced`), which is where the F1 fix is used; `Open` mints it
   (`open_core_fl`, now at mask `⊤`); `beginTx` copies it out at the meta copy.
+- **SpecPlan convergence (2026-12-05, #88 lead).** `SpecPlan`'s `DB.Begin.spec` has the same defect: its read update
+  is a family over `σ : BoltSt`, but it commits to `Q' σ.data`, which drops what `σ` says of the version's sync.
+  Proposed for `SpecPlan`: commit to `Q' σ`, or add a synced mark of the version read. Not applied here; open.
 ## 2026-12-04: no crash-aware spec of a first `Open` (an absent or partly initialized file) (B7, #88, #50)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/Open.lean` (`Open.specC` takes only a settled durable file, `fileHoldsMDurC`);
