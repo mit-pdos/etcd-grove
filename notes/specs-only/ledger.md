@@ -18235,7 +18235,8 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     DW-PLAN2 §2 lists (`v3rpc.pbWatchResponseT_reg`, send a pre of the stream contract and recv a post;
     `EtcdServer.rangeStream`, `EtcdServer.leaseTimeToLive`, `Serve_dist`, `NewPeerHandler_dist`, 16 client-op dist
     axioms, all pres; `etcd_dist.authd.New_user_dist`, a post). Through the new bodies they newly reach
-    `EtcdPb.eventRoC` (22), `EtcdPb.kvRoC`/`optKv` (18) and `pbMsg` (1, `pbWatchResponseT_reg`).
+    `EtcdPb.eventRoC` (18: those reaching `evIs`; the `evRd`-only paths reach `kvRoC` and `pbMsg`),
+    `EtcdPb.kvRoC`/`optKv` (18) and `pbMsg` (1, `pbWatchResponseT_reg`); checked again after C2 with `reach4.py`.
   - Pending: the old model's recv now claims the received events' and key-values' unknown fields are `[]`; whether
     that is new trust (a peer of another etcd version sending unknown fields) is for the fresh `axiom` review of
     `pbWatchResponseT_reg` and `New_user_dist` (Q2/Q3, run by the grpc lead).
