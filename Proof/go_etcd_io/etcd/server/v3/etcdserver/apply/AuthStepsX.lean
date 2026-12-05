@@ -1511,7 +1511,7 @@ theorem applierV3backend.UserAdd.wp_stepX
   wp_if_destruct
   · -- no response
     ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserAddRespC (GF := GF)) null err $$ []
-    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact ⟨fun he => Hnn.2 he rfl, rfl⟩
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -1566,7 +1566,7 @@ theorem applierV3backend.RoleAdd.wp_stepX
   wp_if_destruct
   · -- no response
     ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthRoleAddRespC (GF := GF)) null err $$ []
-    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact ⟨fun he => Hnn.2 he rfl, rfl⟩
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -1623,7 +1623,7 @@ theorem applierV3backend.UserGrantRole.wp_stepX
   wp_if_destruct
   · -- no response
     ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserGrantRoleRespC (GF := GF)) null err $$ []
-    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact ⟨fun he => Hnn.2 he rfl, rfl⟩
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -1678,7 +1678,7 @@ theorem applierV3backend.RoleGrantPermission.wp_stepX
   wp_if_destruct
   · -- no response
     ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthRoleGrantPermissionRespC (GF := GF)) null err $$ []
-    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact ⟨fun he => Hnn.2 he rfl, rfl⟩
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -1732,7 +1732,7 @@ theorem applierV3backend.AuthEnable.wp_stepX
     ihave Hrn : ⌜GoInterface.ok ei = GoInterface.nil → (null : Loc) ≠ null⌝ $$ []
     · ipureintro; intro h; cases h
     ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthEnableRespC (GF := GF)) null (GoInterface.ok ei) $$ []
-    · iunfold apply.adminRespRo; ileft; ipureintro; intro h; cases h
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact ⟨fun h => (by cases h), rfl⟩
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe Htt HW HeI
@@ -2133,7 +2133,7 @@ theorem applierV3backend.UserDelete.wp_stepX
   wp_if_destruct
   · -- no response
     ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserDeleteRespC (GF := GF)) null err $$ []
-    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact ⟨fun he => Hnn.2 he rfl, rfl⟩
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -2188,7 +2188,7 @@ theorem applierV3backend.UserChangePassword.wp_stepX
   wp_if_destruct
   · -- no response
     ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserChangePasswordRespC (GF := GF)) null err $$ []
-    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact ⟨fun he => Hnn.2 he rfl, rfl⟩
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -2243,7 +2243,7 @@ theorem applierV3backend.UserRevokeRole.wp_stepX
   wp_if_destruct
   · -- no response
     ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthUserRevokeRoleRespC (GF := GF)) null err $$ []
-    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact ⟨fun he => Hnn.2 he rfl, rfl⟩
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -2298,7 +2298,7 @@ theorem applierV3backend.RoleDelete.wp_stepX
   wp_if_destruct
   · -- no response
     ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthRoleDeleteRespC (GF := GF)) null err $$ []
-    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact ⟨fun he => Hnn.2 he rfl, rfl⟩
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe
@@ -2353,7 +2353,7 @@ theorem applierV3backend.RoleRevokePermission.wp_stepX
   wp_if_destruct
   · -- no response
     ihave #Hro : apply.adminRespRo (EtcdPb.pbAuthRoleRevokePermissionRespC (GF := GF)) null err $$ []
-    · iunfold apply.adminRespRo; ileft; ipureintro; exact fun he => Hnn.2 he rfl
+    · iunfold apply.adminRespRo; ileft; ipureintro; exact ⟨fun he => Hnn.2 he rfl, rfl⟩
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
     iframe

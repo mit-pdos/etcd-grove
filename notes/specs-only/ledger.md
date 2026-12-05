@@ -16847,3 +16847,33 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   under `inv`, both polarities) and, for `revokeAnswer`, `srvUberOn` (`uberKVC`'s post, `revokeAnsRA`: a negative place,
   the axioms claim less). No new axiom reached.
 - **Decision.** OK: coordinator-E, #81 7434714421 ((c): D7 extends to the lease grant/revoke error arms), 2026-12-05.
+
+## 2026-12-05 — R-W D8/D9: a failed admin request's reply is a typed nil (`apply.adminRespRo`'s error arm) (#81 route R-W, helper s8r11 of grpc lead 10; decided, coordinator-E #81 7435036923 (d))
+
+- **Spec.** The definition `apply.adminRespRo` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Chain.lean`), its error
+  arm; named, text unchanged, by `apply.AdminReq.respRo` (`apply/AdminChain.lean`, in `adminTriples`' post), the eleven
+  admin `stepSpecX`/`fuelSpecX` posts (`apply/AuthStepsX.lean`), `apply.applierV3backend.AuthStatus.spec`'s post and its
+  triple in `apply.applierTriples`, and the twelve admin arms of `apply.dispatchAnswer` (`apply/InvUber.lean`). Lemma
+  `apply.adminRespRo_err` (`apply/AdminReplyRo.lean`, no user) gains the premise `resp = null`. SpecPlan: no counterpart.
+- **Defect.** F1 (`notes/axiom-review/warn-request-size-frame.md`), found by s8r10 while designing the Warn commit
+  (`/shared/tmp/zeldovich-proving-3/grpc/s8r10/STOP-ADMIN-ERR.md`): with `err ≠ nil` the twelve admin arms said nothing
+  of the reply (`resp = *T r`, `r` unconstrained, no witness), so `dispatch`'s deferred
+  `WarnOfExpensiveRequest`/`WarnOfFailedRequest` could be given neither `l = null` nor a `Size` triple of it (the true
+  Warn spec, WARN-FIX §1). The D8/D9 entry above states `err ≠ nil → r = null` as true, but no definition carried it.
+- **Evidence.** Go (etcd pin): `server/etcdserver/apply/backend.go:138-144` (`AuthEnable` returns `nil, err` on the
+  store's error); `:146-155` (`AuthDisable`, `AuthStatus` never return an error); `:166-252` (the nine others: `resp, err
+  := a.options.AuthStore.X(r); if resp != nil { resp.Header = a.newHeader() }; return resp, err`), and
+  `server/auth/store.go` returns `nil, err` on every error (e.g. `UserAdd`, `:428-431`); no wrapper applier overrides an
+  admin method. The store specs' `auth.respOk` already has `err ≠ nil → resp = null` (`auth/Requests.lean`), which the
+  backend's step proofs hold.
+- **Change.** `apply.adminRespRo I resp err`: before `⌜err ≠ GoInterface.nil⌝ ∨ ∃ c, I.data.roC resp c`; after
+  `⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∨ ∃ c, I.data.roC resp c`. Producers: the backend's admin step proofs (the
+  no-reply branch, `resp = null` by the branch, `err ≠ nil` from `respOk`; `AuthEnable`'s error branch returns `nil`);
+  `AuthDisable`/`AuthStatus` and every success branch build the right arm, unchanged. Consumers pass it on. Stronger (more
+  persistent knowledge in the error arm); no proof framed anything of an error reply.
+- **Axioms reaching the changed definition** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s8r11/reach-final.txt`): `adminRespRo` reaches the seven axioms of the
+  correction entry above, as for D8/D9 (through `dispatchAnswer`/`applierTriples`: `srvUberOn` and the wait registry's
+  `resultΨ`), in their preconditions; no new axiom reached.
+- **Decision.** OK: coordinator-E, #81 7435036923 ((d): `adminRespRo`'s error arm becomes `⌜err ≠ nil ∧ resp = null⌝`),
+  2026-12-05.

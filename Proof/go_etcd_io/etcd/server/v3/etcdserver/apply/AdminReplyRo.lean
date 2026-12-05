@@ -43,11 +43,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 open Iris.ProofMode in
-/-- A failed request's reply: nothing to freeze. -/
+/-- A failed request's reply, a typed nil: nothing to freeze. -/
 theorem apply.adminRespRo_err (I : PbTypeC GF) (resp : Loc) (err : GoInterface)
-    (h : err ≠ GoInterface.nil) : ⊢ apply.adminRespRo I resp err := by
+    (h : err ≠ GoInterface.nil) (hr : resp = null) : ⊢ apply.adminRespRo I resp err := by
   iunfold apply.adminRespRo
-  ileft; ipureintro; exact h
+  ileft; ipureintro; exact ⟨h, hr⟩
 
 open Iris.ProofMode in
 /-- **`newHeader`'s header, frozen** (its post, `apply.applierV3backend.newHeader.spec`: the four ids
