@@ -207,6 +207,259 @@ coordinator-E, #50 7385186410): Frans's approval of W1 as is stands, superseding
 lands whole. Recorded in W1's header (`storage/wal/W1.lean`). Kept open as a later tightening: a CRC-only
 restatement of W1 (`notes/axiom-review/w1-etcdfssem.md`).
 
+**`hNS`'s fresh `Pre` over a first start's leftovers (B4 S3, 2026-12-04; internal: `NewServer.crashAware_dist.law`
+is a `.law`, a hypothesis of A, proved nowhere).** `NewServerDistCanonical.lean`, the law's `.fresh` arm. Before:
+`iprop(⌜kr = srvKeyF ρ⌝ ∗ wal.bootResK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗ srvKeepInv … ∗ srvKeepPh γph ½ (.first
+false false false))`. After: the same with `wal.bootResLeftK cfg` (new, beside `wal.bootResK`: `⌜cfg.DedicatedWALDir'
+= srvWalDirOf cfg.DataDir'⌝ ∗ ((walAreaFreshK wd ∗ dataAreaLeft dd false) ∨ (walAreaBlankK wd ∗ dataAreaLeft dd
+true))`, `walAreaBlankK`/`dataAreaLeft` in `BootLeft.lean`, exactly `notes/etcd-crash-b4-trusted.md` §2.2), with
+`wal.bootResK_bootResLeftK`. The law asks `NewServer` to start from more states (A's obligation grows; its fresh
+arm needs the trusted §2.1 widening of `bootstrap.wp_proof_dist`, not applied, or the prove-from-code route). P4
+passes it from P3's `wal.bootResLeftD` (`wal_bootResLeftD_splitK`). With it, internal: `memberGen`'s first disjunct is
+`memberFirstL` (any key, prefix token or invariant, `wal.bootResLeftD`), `memberGen_boot.law`'s first case gives
+`wal.bootResLeftD cfg` (was `wal.bootRes cfg`), `memberFirstCrash.law`'s target is `memberFirstL ∨ memberRestart`
+(was `memberFirst ∨ …`: F1, false as stated).
+
+**The WAL directory's disk fragment moves to the keep slot (B4 S4, 2026-12-04; internal: the same `.law`'s `.fresh`
+`Pre`, and the slot's `.first` content).** Route 1+3 of `notes/etcd-crash-b4.md` §6. Before (S3): `walAreaFreshK dir`
+ends `… ∗ WalFs.walUnlockedTok ∗ WalFs.walAbsent a.dir`, and `walAreaBlankK dir` ends `… ∗ ∃ (id cid : w64),
+walFilesR a id cid walFresh []`. After: `walAreaFreshK` without `WalFs.walAbsent a.dir`; `walAreaBlankK` with
+`∃ (id cid : w64), walFilesRK a id cid walFresh []`, where `walFilesRK` (new, `BootLeft.lean`) is `walFilesR` without
+`WalFs.walDiskAtI a.dir i d` (`walFilesR_splitK`: `walFilesR ⊢ walFilesRK ∗ ∃ i d, walDiskAtI a.dir i d ∗
+⌜walFilesFactsC … d⌝`). The fragment is in the slot instead: `srvKeepAt`'s `.first n s e` is now `⌜s = n ∧ (n = true
+→ e = true)⌝ ∗ if n then <.restart true true's content at a witness k> else ∃ h, ⌜h.dir = srvWalDirOf dd⌝ ∗
+srvWalKeep h ∗ walNoSaveF h ∗ raftState γ.cl id init ∗ (∃ x, nodeCrashTok …) ∗ ghostMapAuth γd 1 ∅ ∗ (if e then ∃ k,
+⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h⌝ ∗ osSpineDur … ∗ Kb k else True)`, with `walNoSaveF h :=
+(∃ i o, walDirIsI h.dir i o ∗ ⌜∀ d, o = some d → walBlank (d.H.map WalOpG.toM)⌝) ∨ walHistH h [] true`
+(`SrvKeep.lean`). `srvKeepFirst_alloc` puts the area's `walAbsent` or the blank WAL's `walDiskAtI` into it. So the
+law's callee runs `Create`'s AU and `Discard` against the slot's fragment (opening the slot), and moves the slot to
+`.first true true true` (raft's durability and the snapshot map's invariant together) at `newRaftNode`. No Go
+claim, no trusted text (`wal.bootResLeftD` and §2.1 unchanged).
+
+**`memberKeepFOf` records the key's KV agreement (B4 S5, 2026-12-04; internal: a weakening of A's `hB4`
+hypothesis).** `MemberKeepSlot.lean`. Before: `memberKeepFOf C cfg id KeepB KeepBc L := (∃ r γd Sr kr ph, ⌜ph.preRaft⌝ ∗
+srvKeepAt {C.γ with reg := r} id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr ph) ∨
+▷ memberGen C cfg id`. After: the first disjunct is `∃ r γd Sr kr ph, ⌜ph.preRaft⌝ ∗ ⌜memberKrOk C.γk kr⌝ ∗ srvKeepAt
+…` (`memberKrOk` moved above it). `hB4 : memberFirstCrash.law … (memberKeepFOf …) Q` takes `KeepF L` as a premise, so
+the law asks less (one more pure fact given); `memberKeepS_of_srvKeepAt` already had `hkr`. Needed by the
+`.first true true true` case (`memberKeepR`'s `kvCongr`). Proved with it: `memberKeepRK_of_firstT` and
+`memberFirstCrash_firstT_law_holds` (`memberFirstCrash.law` at `memberKeepFT`: the cluster's facts, `£ 1` and the slot
+at `.first true true true`, from `memberKeepR_crash_law_holds`). Not yet a split of `hB4`: the `n = false` case needs
+the data-directory row (`notes/etcd-crash-b4.md` §7), and `memberKeepFOf` does not carry the cluster's facts and the
+credit the `n = true` case takes (`memberKeep` has them: the split will pass them, B4-F's statement).
+
+**`hB4` split into B4-F and B4-R; the pre-boot case leaves `memberKeepFOf` (B4 S6, 2026-12-04; internal: A's
+hypothesis list, all named `.law`s, no Go claim, no trusted text).** `MemberKeepSlot.lean`, `MemberBoot.lean`,
+`MemberCrash.lean`, `EtcdBootCOff.lean`.
+- Before: `memberKeepFOf … L := (∃ r γd Sr kr ph, ⌜ph.preRaft⌝ ∗ ⌜memberKrOk C.γk kr⌝ ∗ srvKeepAt … ph) ∨ ▷ memberGen
+  C cfg id`; `memberKeepS`'s third case `memberClusterFacts C ∗ KeepF L`; P6 (`memberGen_crash_law_holds`,
+  `memberGenS_crash_law_holds`) took `hB4 : memberFirstCrash.law C cfg id KeepF Q`; A took `hB4` at `KeepF :=
+  memberKeepFOf …`.
+- After: `memberKeepFOf … L := ∃ r γd Sr kr ph, ⌜ph.preRaft⌝ ∗ ⌜memberKrOk C.γk kr⌝ ∗ srvKeepAt … ph` (no
+  `▷ memberGen`); `memberKeepS`'s third case `memberClusterFacts C ∗ ▷ memberGen C cfg id` (the only case
+  `memberKeepS_of_genSlot` builds); P6 takes `hB4 : memberFirstCrash.law C cfg id (memberKeepFC C KeepF) Q`
+  (`memberKeepFC C KeepF L := memberClusterFacts C ∗ £ 1 ∗ KeepF L`, what `memberKeep` holds) and, in P6's stopped
+  form, `hP : memberFirstCrash.law C cfg id (memberKeepP C cfg id) Q` (`memberKeepP := memberClusterFacts C ∗
+  ▷ memberGen`, no credit). New laws: `memberFirstCrashF.law` (keep `memberKeepFF`: facts ∗ `£ 1` ∗ slot at
+  `.first n s e`), `memberFirstCrashF0.law` (`memberKeepF0`: the same at `n = false`), `memberFirstCrashR.law` (keep
+  `memberKeepRF`: facts ∗ (slot at `.restart false o` ∨ `▷ memberGen`), no credit). Proved:
+  `memberFirstCrashF_law_holds` (F from F0; `n = true` is `memberFirstCrash_firstT_law_holds`, the phase rule gives
+  `s = e = true`), `memberFirstCrash_split` (F and R give `hB4` at `memberKeepFC (memberKeepFOf …)` and `hP`).
+- A (`etcdBootCOff_holds`): `hB4` replaced by `hF0 : memberFirstCrashF0.law …` and `hR : memberFirstCrashR.law …`
+  (both at `KeepB`/`KeepBc`, `etcdCQ`). Why the pre-boot case moved: there the keep holds no second credit, and the
+  `n = true` case needs two (`memberKeepRK`'s and the law's), so `hB4` at the old `memberKeepFOf` was not provable from
+  F for a `.first` slot without its credit; the generation slot never puts a slot phase in that case.
+
+**The generation slot records the member's ids, snapshot map and boot token; the restart chain tracks the prefixes'
+map (B4 S8, 2026-12-04; internal: an unproved law's keep given more facts, a proved law's output strengthened; no Go
+claim, no trusted text).** `MemberGen.lean`, `MemberBoot.lean`, `MemberKeepSlot.lean`, `MemberCrash.lean`,
+`ClusterStartC.lean`, `etcdstart/{Alloc3,AllocN,Restart}.lean`.
+- New: `memberNmOk γk ρ := kvCongr ρ.rd.kv γk ∧ ρ.ids.gen = γk.ids.gen`; `memberSlotIds C id γd L :=
+  ⌜C.γ.snapLoc id = some γd ∧ idPfxOk (idPfxOf id)⌝ ∗ idPfxInv C.gen (idPfxOf id) ∗ nodeBootG C.γ.cl srvClusterN C.ps
+  C.ctxs id C.bl` (persistent).
+- `memberKrOk γk kr`: before `∀ ph k, kr ph k → kvCongr k.ρo.rd.kv γk`; after `… → memberNmOk γk k.ρo`.
+  `memberKeepR`: before `⌜srvKNOk … k ∧ kvCongr k.ρo.rd.kv C.γk⌝`; after `⌜srvKNOk … k ∧ memberNmOk C.γk k.ρo⌝`.
+  `memberRestart`: before `⌜(∃ r, γ' = …) ∧ kvCongr ρo.rd.kv C.γk⌝`; after `⌜(∃ r, γ' = …) ∧ memberNmOk C.γk ρo⌝`.
+- `memberGen_boot.law` (proved, `memberGen_boot_law_holds`): first arm before `⌜kvCongr ρ.rd.kv C.γk⌝`, after
+  `⌜memberNmOk C.γk ρ⌝`; restart arm before `⌜(∃ r, …) ∧ restartNames ρo ρ ∧ kvCongr ρ.rd.kv C.γk⌝`, after
+  `⌜(∃ r, …) ∧ restartNames ρo ρ ∧ memberNmOk C.γk ρ ∧ ρo.ids.gen = ρ.ids.gen⌝`. `memberBoot_ofK`,
+  `memberBoot_of_sliceK` (their pure output gains `ρ.ids.gen = γk.ids.gen`; the `_of`/`_of_slice` corollaries keep
+  their statements) and `memberRestartFacts_alloc` (output `⌜restartNames ρ ρ' ∧ ρ'.ids.gen = ρ.ids.gen⌝`) supply it.
+- `memberGenSlot`'s booted arm, `memberKeepFOf`'s `∃`, `memberKeepFF`, `memberKeepF0`: before `⌜memberKrOk C.γk kr⌝ ∗
+  srvKeep…`; after `⌜memberKrOk C.γk kr⌝ ∗ memberSlotIds C id γd L ∗ srvKeep…`. So A's `hF0`
+  (`memberFirstCrashF0.law` at `memberKeepF0`) is given the member's facts (weaker). The boot fills them at both arms
+  (`MemberCrashBoot.lean`: `%Hsloc`/`%Hsl`, `idKeyFact_pfxOk` on the boot's key fact, `#Hpfxi` at `C.gen` by
+  `memberNmOk` and `memberClOk`, `nodeBootG` from `memberDistFacts`).
+- `memberDistFacts c d i` → `memberDistFacts c d boot i`, gaining `nodeBootG c.γ.cl srvClusterN (distPs d) (distCtxs d)
+  (memberIdD d i) (toEntries boot 0)` (copied out of the start's slice in `memberFirst_of_share_law_holds`).
+- Why: B4-F0's target `memberFirstL` at the new generation needs `idPfxInv C.gen _` (`idPfxInv_crash`), the snapshot
+  map's `snapLoc` and `nodeBootG`; at a restart's slot the phase can be `.first _ _ _` (`notes/etcd-crash-b4.md` §9),
+  so the facts are in the arm unconditionally, which needs the restart's `ids.gen` to be the cluster's (§9 option 1).
+
+**A first start's leftovers settled; the data directory's claims in the first start's slot, half each (B4 S10,
+2026-12-04; internal: proved laws' statements, an unproved law's (`hNS`'s) fresh `Pre` and the slot's `.first false`
+content; no Go claim, no trusted text: `wal.bootResLeftD`, `dataLeft`, `memberAreasFresh`, `wal.bootRes` unchanged).**
+`etcdserver/BootLeftS.lean` (new), `SrvKeep.lean`, `NewServerDistCanonical.lean`, `etcdstart/WalAreas.lean`,
+`crash/{MemberGen,MemberBoot,MemberFirstShare,MemberSlotAlloc}.lean`.
+- New (derived, each entailing its trusted original): `namesSettled j h := ∀ K b, h.valAfter j K b = h.cur !! b`;
+  `memberAreasFresh0`/`wal.bootRes0` (the fresh claim settled; `⊢ memberAreasFresh`/`wal.bootRes`);
+  `dataLeft0`/`memberLeft0`/`dataAreaLeftA0`/`memberAreasLeft0`/`wal.bootResLeftD0` (every claim on the data
+  directory's names settled; `wal.bootResLeftD0_D : wal.bootResLeftD0 cfg ⊢ wal.bootResLeftD cfg`). The trusted
+  definitions bind the claims existentially, so "settled" is a conjunct at each claim's binder, not one `∗`-conjunct.
+- `walAreasFresh_boot` (proved): before `[∗list] d ∈ Ds, memberAreasFresh d`; after `… memberAreasFresh0 d`
+  (`wp_walAreas`, whose statement is unchanged, weakens).
+- `memberFirst`: before `… ∗ wal.bootRes cfg`; after `… ∗ wal.bootRes0 cfg`. `memberFirstL`: before
+  `… ∗ wal.bootResLeftD cfg`; after `… ∗ wal.bootResLeftD0 cfg`. So `hF0` (`memberFirstCrashF0.law`, whose target is
+  `memberFirstL`) must build the settled form (from the crash: `namesOf V'` with `V'.2 = []`, `namesOf_nil_settled`).
+- `memberGen_boot.law` (proved): first arm before `… ∗ wal.bootResLeftD cfg`, after `… ∗ wal.bootResLeftD0 cfg`.
+- `walNoSaveF h` → `walNoSaveF h blank`: left arm's fact before `walBlank (d.H…)`, after `walBlank (d.H…) ∧ blank =
+  true`; right arm before `walHistH h [] true`, after `walHistH h [] true ∗ ⌜blank = true⌝`.
+- `dataKeepF h dd blank`: before whole claims (`DFrac.own 1`); after half claims (`(1 : Qp).half`, the nested ones
+  through `dataSubClaims q ms`).
+- `srvKeepAt`'s `.first false s e`: before `∃ h, ⌜h.dir = …⌝ ∗ srvWalKeep h ∗ walNoSaveF h ∗ raftState … ∗ …`; after
+  `∃ h blank, ⌜h.dir = …⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗ dataKeepF h dd blank ∗ raftState … ∗ …`.
+- `wal.bootResLeftK` (`hNS`'s fresh `Pre`): before `(walAreaFreshK _ ∗ dataAreaLeft dd false) ∨ (walAreaBlankK _ ∗
+  dataAreaLeft dd true)`; after the same with `dataAreaLeftK` (new: `dataAreaLeft` with half of `dd`'s claim and
+  `dataLeftK`/`memberLeftK`, `dataLeft`/`memberLeft` with half of each nested claim; the `.touch`/`db` files whole).
+  `wal.bootResK ⊢ wal.bootResLeftK` still holds (`dataAreaLeft_K` drops halves).
+- `wal_bootResLeftD_splitK`/`srvKeepFirst_alloc` (proved): input `wal.bootResLeftD0`; the slot gets `dataKeepF` at
+  `n = 0` (`dataLeft0_splitK`: settled claims leave their current names at every crash, which are `dataLeft`'s), and
+  `blank` false in case (A), true in case (B).
+- Why: `notes/etcd-crash-b4.md` §10.1: the data row cannot be established from `dataLeft`'s current entries alone;
+  the claims are settled where they arise and nothing writes them before the slot's allocation. The halves tie the
+  callee's files (`touchLeft`, `dbLeft`, at the claims' current entries) to the slot's claims by `osNames_agree`; a
+  write by the callee joins the halves (opening the slot) and re-establishes the slot's `dataLeftH`.
+
+**The `db` file in the first start's slot while the backend has not moved (B4 S14, 2026-12-04; internal: an unproved
+law's (`hNS`'s) fresh `Pre`, proved laws' statements and the slot's `.first false` content; no Go claim, no trusted
+text: `wal.bootResLeftD`, `dbLeft`, `snapLeft`, `memberLeft`, `dataLeft` unchanged).** `etcdserver/{DbKeep (new),
+BootLeftS,SrvKeep}.lean`, `crash/MemberSlotAlloc.lean`.
+- `memberLeftK` (inside `wal.bootResLeftK`'s `dataAreaLeftK`/`dataLeftK`): before `… ∗ osNames js _ ½ hs ∗ snapLeft js
+  hs blank`; after `… ∗ osNames js _ ½ hs ∗ snapLeftK js hs` (new: `snapLeft`'s pure parts and `touchLeft`, `db` absent
+  or a file, without `dbLeft`'s resources). `wal.bootResK ⊢ wal.bootResLeftK` still holds (`snapLeft_K` drops them).
+- `dataKeepF h dd blank` → `dataKeepF h dd blank e`: after, also `dataDbRow e ms n blank` (`dbKeepF js hs n blank`
+  when `e = false` and `ms` holds the snapshot directory's claim `(js, hs)`, else `True`); `srvKeepAt`'s `.first false
+  s e` holds `dataKeepF h dd blank e`.
+- `dataLeft0_splitK` (proved): before `⊢ dataLeftK hd blank ∗ ∃ ms, ⌜dataLeftH …⌝ ∗ dataSubClaims ½ ms`; after `(E) ⊢
+  |={E}=> … ∗ dataSubClaims ½ ms ∗ dataDbRow false ms 0 blank` (`dbKeepF_alloc` from `snapLeft`'s `dbLeft`).
+  `wal_bootResLeftD_splitK`: the slot's data row at `e = false`.
+- Why: B4-F0's crash of the `db` file at `e = false` (`dbKeepF_crash`) needs the file in the slot, crash-aware.
+
+**The slot's WAL row carries a blank WAL's facts (B4 S16, 2026-12-04, gap 2; internal: an unproved law's (`hNS`'s)
+obligations on the slot's `.first false` content and a proved lemma's statement; no Go claim, no trusted text:
+`wal.bootResLeftD`, `walAreaBlankA`, `walFilesR` unchanged).** `etcdserver/{SrvKeep,BootLeft,WalNoSaveCrash}.lean`,
+`crash/MemberSlotAlloc.lean`.
+- `walNoSaveF h blank`'s left arm: before `∀ d, o = some d → walBlank (d.H.map toM) ∧ blank = true`; after
+  `∀ d, o = some d → walNoSaveD d ∧ blank = true`, `walNoSaveD d := d.H = [] ∧ d.cut = 0 ∧ (∃ id cid, d.metadata =
+  walMetaEnc id cid) ∧ d.sized = true` (true of `Create`'s rename window too: `walDurFresh md`, AbsDisk `Impl.lean`).
+  Right arm: before `walHistH h [] true ∗ ⌜blank = true⌝`; after `walHistH h [] true ∗ ⌜blank = true ∧ ∃ id cid,
+  h.md = walMetaEnc id cid⌝`.
+- `walFilesR_splitK` (proved): the disk fragment's part also says `d.cut = 0`. `wal_bootResLeftD_splitK` case (B)
+  establishes the new left arm from `walFilesR`'s facts.
+- Why: F0 must give `walAreaBlankA`'s `walFilesR _ id cid walFresh []` at the new generation; the old arm said nothing
+  of metadata, sizing or history beyond `walBlank`. `memberFirst_walCrash` now gives `walNoSaveD` in both arms.
+
+**Gap 3, the never-torn wand at a new generation (B4 S16, 2026-12-04; OPEN internal obligation, not trust; the
+coordinator's decision).** `walNotTornBoot.law` (`etcdserver/WalNoSaveCrash.lean`, an `abbrev … : Prop`, used by
+nothing yet): `walCrashWal h.W W' ∗ walNoSaveF h blank ⊢ (both back) ∗ □ (walTornI (W := W') h.dir 0 -∗ False)`.
+F0 takes it as a hypothesis; to be discharged by WT-1's route (1) (`/shared/tmp/coord-03/wt1-nottorn.md`: a "clean
+incarnation" ghost minted at the crash boot), scheduled after the WAL stuck-handle unit. Its premises may grow then
+(the row gains the clean ghost). Route (2) (relaxing `walAreaBlankA` to `walFilesRT`) is rejected: false of Go.
+
+**Case (C), a blank WAL whose name may not be durable (B4 S17, 2026-12-04, WN-1 Q4; internal: an unproved law's
+(`hNS`'s) fresh `Pre` and the slot's `.first false` WAL row; the trusted counterpart, `memberAreasLeft`'s third
+disjunct `walAreaUnnamedA`, is its own commit 0cc28fbe2d, `notes/etcd-crash-b4-trusted.md` §2).**
+`etcdserver/{BootLeft,BootLeftS,SrvKeep,WalNoSaveCrash}.lean`, `Spec/.../dist/NewServerDistCanonical.lean`,
+`crash/MemberSlotAlloc.lean`.
+- `wal.bootResLeftK` (`hNS`'s fresh `Pre`): before `⌜…⌝ ∗ ((walAreaFreshK wd ∗ dataAreaLeftK dd false) ∨
+  (walAreaBlankK wd ∗ dataAreaLeftK dd true))`; after `⌜…⌝ ∗ ((walAreaFreshK wd ∗ dataAreaLeftK dd false) ∨
+  (walAreaBlankK wd ∗ dataAreaLeftK dd true) ∨ (walAreaUnnamedK wd ∗ dataAreaLeftK dd false))`, `walAreaUnnamedK`
+  (new, `BootLeft.lean`) = `walAreaBlankK` with `walFilesRK`'s parts but `walNamed` (as `walAreaUnnamedA` is
+  `walAreaBlankA`'s). `wal.bootResK ⊢ wal.bootResLeftK` still holds (left disjunct). `NewServer` must start from one
+  more state (A's obligation grows).
+- `walNoSaveF h blank`'s left arm: before `⌜∀ d, o = some d → walNoSaveD d ∧ blank = true⌝`; after `⌜∀ d, o = some d
+  → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ (⌜blank = true⌝ ∗ walNamed h.dir i) ∨ ⌜blank = false⌝)`: a WAL with `blank = true`
+  is named; with `blank = false` (`Create` between its rename and its success, or its error-after-rename arm) it need
+  not be. The data row's `blank` flips at `Create`'s success, not at its rename.
+- `walFilesR_splitK` (proved) also gives `walNamed`; `memberAreasLeft0`/`dataAreaLeftA0_A` get case (C);
+  `wal_bootResLeftD_splitK` case (B) picks the middle disjunct, case (C) the third; `memberFirst_walCrash` gives
+  absent ∨ a `walNoSaveD` WAL ∗ (`blank = true ∗ ∃ i, walNamed (old W) h.dir i` ∨ `blank = false`).
+  `walNotTornBoot.law`'s text unchanged (over `walNoSaveF`, so it covers the new arm).
+- Why: a crash in `wal.Create`'s window between its rename and the parent's fsync, or its error-after-rename arm,
+  leaves a blank WAL whose name AbsDisk does not count durable (`notes/etcd-crash-b4-trusted.md`, WN-1 Q4); the
+  trusted widening admits it at boot, so the law's `Pre` and the slot must carry it.
+
+**The slot's data row leaves `db` to the backend's keep from its move on (B4 S24, 2026-12-04, etcd-grove-03's
+decision 1; internal: an unproved law's (`hNS`'s) obligation on the slot's `.first false _ true` content; no Go claim,
+no trusted text).** `etcdserver/SrvKeep.lean` (c2c855e231).
+- `dataKeepF h dd blank e`'s sub-claims: before `dataSubClaims ½ ms` (for `ms = some (jm, hm, some (js, hs))`:
+  `osNames jm (.except []) ½ hm ∗ osNames js (.except []) ½ hs`) at every `e`; after `dataSubRow e ½ ms`: at
+  `e = false` the same (`dataSubRow_false`), at `e = true` `osNames jm (.except []) ½ hm ∗ osNames js (.except
+  ["db"]) ½ hs`.
+- Why: at `e = true` the row also holds `Kb k` = `KeepB`, whose `srvDbName k` is `osNames k.J (.only ["db"]) 1`,
+  and `k.J = js`: with both claims on `db` the row was `False` (`osNames_disj`), so `hNS` could never establish it
+  (S23's finding). The obligation is now satisfiable; it is weaker on the `js` claim.
+
+**The slot's `.first false` row carries the WAL area's pure facts (B4 S24, 2026-12-04; internal: `hNS`'s obligation
+on the row grows; `memberAreasLeft0`/`memberAreasFresh0`, internal defs, grow too; no Go claim, no trusted
+text).** `etcdserver/{SrvKeep,BootLeftS}.lean`, `crash/{MemberSlotAlloc,MemberWalBoot}.lean` (c2c855e231).
+- `srvKeepAt`'s `.first false s e`: before `∃ h blank, srvWalKeep h ∗ walNoSaveF h blank ∗ …`; after `∃ h blank,
+  ⌜h.dir = srvWalDirOf dd ∧ InArea h.r h.dir "wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R⌝ ∗
+  srvWalKeep h ∗ walNoSaveF h blank ∗ …`.
+- `memberAreasLeft0`/`memberAreasFresh0`: also `⌜(a.r, a.jr) ∈ a.R⌝` (from `etcdWalAreas`' `hrj`;
+  `memberAreas_crashLeft` gives it back); `wal_bootResLeftD_splitK` (proved) establishes the five facts.
+- Why: `memberAreas_crashLeft` (F0's WAL half) needs them at the crash; `walAreaFreshA` has them at allocation and
+  `srvKeepFirst_alloc` dropped them. True of every WAL handle `NewServer` allocates (the area's own facts).
+
+**`memberBackendF.law`, the first start's backend crash law (B4 S24, 2026-12-04; internal: a new hypothesis `_hBF` of
+the proved `memberFirstCrashF_law_holds`, discharged in `EtcdBootCOff.lean` by `memberBackendF_law_KeepB`/`_KeepBc`;
+nothing else changes).** `crash/{BackendImage,BackendKeep,MemberKeepSlot,EtcdBootCOff}.lean` (89a9a33fd7; built
+green at b8ef63bac9).
+- `bkImage.memberBackendF.law KeepB`: `KeepB L k ∗ crashed ∗ crashRest [] false ⊢ ∃ i0 D', ⌜V'.now.entry k.J "db" =
+  file i0⌝ ∗ crashRest [i0] false ∗ fileHoldsMDur (L') i0 D' ∗ osSharedInv (L) k.h.R ∗ ∃ h, osNames (L) k.J
+  (.only ["db"]) 1 h`. Unused yet (F0 at `e = true` will use it).
+- **Open (B4 S25): its `D'` does not meet `dbLeft i0 false`'s `D = ∅ ∨ D = {meta ↦ ∅}`, and cannot through `KeepB`.**
+  `D'` is one of `cmtInvKc`'s body's data, each with `srvKB k`, hence `bkImgAny` (an image), and no image is empty
+  or meta-only (`bkImgAny_not_fresh`, `BackendImage.lean`: every image has the `members` bucket, `bkRestAtL` +
+  `restModel_isSome`). So "the data is empty or meta-only while `blank = false`" (etcd-grove-03's task-2 tie, GQ-1)
+  contradicts `srvKB`, and the `.first false false true` row (`KeepB` at `srvKB` from the backend's open, which Go
+  runs before `wal.Create`) is one `hNS` cannot establish: the open's data is not an image until `NewServer`'s
+  constructors commit the rest buckets, after `Create`. Design decision pending (see `notes/etcd-crash-b4.md` S25).
+
+**`hF0` split by the backend's move: `hF0e` and `hNT` (B4 S26-S27, 2026-12-04, coordinator's decision on S25's hard
+stop; internal: theorem A's hypotheses, no axiom, no `sorry`).** `crash/{MemberFirstF0,EtcdBootCOff}.lean`.
+- A (`etcdBootCOff_holds`), before: `(∀ [π] boot c i, memberCrash.memberFirstCrashF0.law (memberClD c d boot)
+  (memberCfgD d i) (memberIdD d i) (bkImage.KeepB) (bkImage.KeepBc) etcdCQ) → …` (`hF0`, the whole `n = false` case).
+- After: `(∀ [π] boot c i, memberCrash.memberFirstCrashF0e.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+  (bkImage.KeepB) (bkImage.KeepBc) etcdCQ) → (∀ L : GooseLocalGS etcdDistGF, walNotTornBoot.law (hG := ⟨G, atCtx L⟩))
+  → …` (`hF0e`, then the new `hNT`; `hR`, `hNS`, `hServe`, `hCrashC` unchanged).
+- `memberFirstCrashF0e.law` is `memberFirstCrash.law` at `memberKeepF0e` (`memberKeepF0` with the slot at
+  `.first false s true`): only the backend-open case, deferred to the crash-aware first `NewServer` (S25: over
+  today's slot `KeepB` holds an image, `bkImgAny_not_fresh`). It is implied by `hF0` (a special case of it).
+- `hNT` (`walNotTornBoot.law`, WT-1, no `π`): an internal obligation that `hF0`'s proof hid; the `e = false` case
+  needs it at the new generation for the WAL area's leftovers (`memberAreas_crashLeft`). Not trust: a law of the WAL
+  proof, to be proved there.
+- The `e = false` case is proved, `memberFirstCrashF0_law_holds` (over `hQ`, `hwd` (by `rfl` in A), `hNT`,
+  `ReceiptBoundLe GF (2^62)` (from A's `hb`), `hF0e`), and A derives `hF0` from it. Net: A's assumption shrinks
+  from all of `n = false` to its `e = true` half, plus `hNT`.
+
+**`hNT` proved: WT-1's route (1), the clean incarnation (2026-12-05, worker-b57933be; etcd-grove-03 #50 7436806235,
+(c)(i); internal: one hypothesis of theorem A fewer, no axiom, no `sorry`).** `crash/{MemberWalBoot,MemberFirstF0,
+EtcdBootCOff}.lean`, `etcdserver/WalNoSaveCrash.lean`.
+- **A, before:** `… → (∀ L : GooseLocalGS etcdDistGF, walNotTornBoot.law (hG := ⟨G, atCtx L⟩)) → …` (`hNT`, after
+  `hF0e`).
+- **After:** the hypothesis is gone; `hF0e`, `hR`, `hNS`, `hServe` and `hCrashC` are unchanged. `walNotTornBoot.law`
+  is deleted.
+- **Why:**
+  - `memberFirst_walCrash`'s WAL arm now gives `walCleanI (W := W') h.dir 0`, which gives the never-torn wand
+    (`walCleanI_not_torn`).
+  - The token's sources:
+    - `wal.Create.spec` records the fresh incarnation clean, minted at the rename (ledger 2026-12-05).
+    - The slot's row `walNoSaveF` and the leftover forms (`walAreaBlankA` via `walFilesRC`, `walAreaUnnamedA`/`K`)
+      carry it.
+    - The WAL's crash keeps it for a clean WAL with the empty history that survives (`walCrashCl`, from
+      `walCrash_pure`'s F-Z conjunct).
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at

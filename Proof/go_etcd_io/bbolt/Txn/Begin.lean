@@ -52,22 +52,23 @@ theorem beginErr_fmtErrorOk (err : GoInterface) :
   iframe #
 
 /-- **The read update fired at the meta copy** (design §3.13, `Begin(false)`'s linearization
-point): with `metalock`'s quarter of the committed data `D`, the client's update commits at `D`. -/
-theorem au_read_fire (B : BNs) (N : Namespace) (D : Data) (ν : Nat) (Q : Data → IProp GF) :
+point): with `metalock`'s quarter of the committed data `D` at version `ν`, the client's update commits at
+`(D, ν)` (B9: versioned, so that the reader learns the version whose synced mark it copies). -/
+theorem au_read_fire (B : BNs) (N : Namespace) (D : Data) (ν : Nat) (Q : Data × Nat → IProp GF) :
     ghostVar B.st (1 : Qp).half.half (D, ν) ∗
-      AU <{ ∃∃ (q : Qp) (D' : Data), boltStateDef B q D' }> @ ⊤ \ ↑N, ∅
-        <{ boltStateDef B q D', COMM Q D' }> ⊢
-    |={⊤}=> ghostVar B.st (1 : Qp).half.half (D, ν) ∗ Q D := by
+      AU <{ ∃∃ (q : Qp) (D' : Data) (ν' : Nat), boltStateVDef B q D' ν' }> @ ⊤ \ ↑N, ∅
+        <{ boltStateVDef B q D' ν', COMM Q (D', ν') }> ⊢
+    |={⊤}=> ghostVar B.st (1 : Qp).half.half (D, ν) ∗ Q (D, ν) := by
   iintro ⟨Hst, Hau⟩
   ihave Hau := atomic_update_mask_weaken (Eo2 := ⊤) (fun _ _ => CoPset.mem_full) $$ Hau
   ihave Hacc := aupd_aacc $$ Hau
   unfold atomic_acc
   imod Hacc with Hacc
   isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
-  icases Hacc with ⟨%q, %D', Hx, Hucl⟩
-  ihave %Hd := boltStateDef_agree_lib B q D' D ν $$ [Hx Hst]
+  icases Hacc with ⟨%q, %D', %ν', Hx, Hucl⟩
+  ihave %Hd := boltStateVDef_agree_lib B q D' D ν' ν $$ [Hx Hst]
   · iframe
-  subst Hd
+  obtain ⟨rfl, rfl⟩ := Hd
   icases Hucl with ⟨-, Hcommit⟩
   isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
   imod Hcommit $$ Hx with HQ
@@ -77,11 +78,12 @@ theorem au_read_fire (B : BNs) (N : Namespace) (D : Data) (ν : Nat) (Q : Data �
 /-- **`au_read_fire` for a crash-aware update** (K-9, `ncAUd`): with `nc = true` the update opens
 given the generation's `notCrashed`, which its commit gives back, so the fire is a crash-token
 update. -/
-theorem au_read_fire_nc (nc : Bool) (B : BNs) (N : Namespace) (D : Data) (ν : Nat) (Q : Data → IProp GF) :
+theorem au_read_fire_nc (nc : Bool) (B : BNs) (N : Namespace) (D : Data) (ν : Nat)
+    (Q : Data × Nat → IProp GF) :
     ghostVar B.st (1 : Qp).half.half (D, ν) ∗
-      ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D' : Data), boltStateDef B q D' }> @ ⊤ \ ↑N, ∅
-        <{ boltStateDef B q D', COMM Q' D' }>)) Q ⊢
-    |NC={⊤}=> ghostVar B.st (1 : Qp).half.half (D, ν) ∗ Q D := by
+      ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D' : Data) (ν' : Nat), boltStateVDef B q D' ν' }> @ ⊤ \ ↑N, ∅
+        <{ boltStateVDef B q D' ν', COMM Q' (D', ν') }>)) Q ⊢
+    |NC={⊤}=> ghostVar B.st (1 : Qp).half.half (D, ν) ∗ Q (D, ν) := by
   cases nc
   · iintro H
     iapply ncfupd_of_fupd

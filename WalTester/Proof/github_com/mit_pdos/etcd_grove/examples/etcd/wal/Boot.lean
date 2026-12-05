@@ -160,7 +160,7 @@ theorem Boot.wp_proof
   · iframe; iframe #
     iapply tInv_createAu W e γ o od2 go!"m" hex hpre.1 hcr
     iframe; iframe #
-  icases Hcr with (⟨%herr, ⟨Ho, Hwo⟩, Hwf, #Hnm, #Hlen, #Hsl, Hpw, Hph⟩ | ⟨%herr, -⟩ | ⟨%herr, -⟩)
+  icases Hcr with (⟨%herr, ⟨Ho, Hwo⟩, Hwf, #Hnm, #Hlen, #Hsl, Hpw, Hph, -⟩ | ⟨%herr, -⟩ | ⟨%herr, -⟩)
   pick_goal 2
   · cases err with
     | nil => exact absurd rfl herr

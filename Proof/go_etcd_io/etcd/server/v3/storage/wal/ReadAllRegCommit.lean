@@ -228,9 +228,9 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
       ([∗list] g ∈ gs, osMeta (L := hG.goose_localGS) g.ino (DFrac.own (1 : Qp).half) g.om ∗
         osBytes (L := hG.goose_localGS) g.ino 0 (DFrac.own (1 : Qp).half) g.bs) -∗
       walOpening (W := W) w dir sn ic -∗
-      (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d ∗ ⌜Pre d⌝ ∗ (⌜Pre2 d⌝ ∨ walTornI (W := W) dir ic) }>
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d ∗ ⌜Pre d⌝ ∗ (⌜Pre2 d⌝ ∨ walTornI (W := W) dir ic) }>
         @ walAuMask, ∅
-        <{ walDiskAtI (W := W) dir ic d, COMM Q d }>) ={⊤}=∗
+        <{ walDiskAtI (W := W) dir ic d, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) ={⊤}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       osNames (L := hG.goose_localGS) j (.except X) (DFrac.own (1 : Qp).half) hj0 ∗
       ([∗list] g ∈ gs, osMeta (L := hG.goose_localGS) g.ino (DFrac.own (1 : Qp).half) g.om ∗
@@ -258,6 +258,7 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
   imod walInv_open (L := hG.goose_localGS) C Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc
     with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
   -- the client's update (committed unchanged below); W1 Type bytes: its `Pre2`, or the incarnation torn
+  ihave Hau := Hau $$ Hnc
   ihave Hau := atomic_update_mask_weaken walAuMask_sub_top' $$ Hau
   ihave Hacc := aupd_aacc $$ Hau
   unfold atomic_acc
@@ -285,7 +286,7 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
     exact walDurLe_trans hle0 hle1
   icases Hucl with ⟨-, Hcommit⟩
   isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
-  imod Hcommit $$ [HM HI] with HQ
+  imod Hcommit $$ [HM HI] with ⟨Hnc, HQ⟩
   · iexists M, I; iframe HM HI; ipureintro; exact ⟨HMd, hic⟩
   -- the read segments' range registered (unit `locks`, session 5)
   have hbu : segStart lay.cuts (lay.first + kk) ≤ d.unl :=

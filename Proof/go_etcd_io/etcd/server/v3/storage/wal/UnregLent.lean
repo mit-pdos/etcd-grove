@@ -39,7 +39,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
   [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : GooseLocalGS GF]
   [W : WalGS GF]
-variable {tt : GoString → Prop}
+variable {tt : Bool → GoString → Prop}
 
 /-- **A lent tail's entry deleted with its registration** (see the file header). -/
 theorem walLentRes_unregLent (T : GMap GoString GName) (Ls : GMap GoString WalLay) (dir : GoString)

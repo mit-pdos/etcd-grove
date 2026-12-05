@@ -249,7 +249,7 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
   try wp_auto
   iunfold metaR at HR
   icases HR with ⟨%C, %F, %cl, %fli, %wa, Hcur', Hst', Hcls', Hop', Hfl', Hwa', Hmlk, Hfa,
-    Hrof, #Hrcm, %Hok, %HF⟩
+    Hrof, #Hrcm, #Hsyn, %Hok, %HF⟩
   iunfold rwR at HW
   icases HW with (⟨%w, Hwo, %Hwok, Hcls⟩ | Hclo')
   rotate_left
@@ -384,7 +384,7 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
   wp_apply sync.Mutex.wp_Unlock _ (metaR (bnsOf γ.gs) db p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls'
       Hop' Hfl' Hwa' Hmlk Hfa]
   · iunfold metaR; iexists w.C, F, true, interface.nil, func.nil
-    iframe Hrcm
+    iframe Hrcm Hsyn
     simp only [Bool.not_true, ↓reduceIte, flRoOpt]
     iframe
     ipureintro

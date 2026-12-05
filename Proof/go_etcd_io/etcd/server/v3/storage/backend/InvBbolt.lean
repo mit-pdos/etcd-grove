@@ -648,6 +648,26 @@ theorem boltState_au_back_q [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : 
   imodintro
   iexact Hs
 
+/-- `boltState_au_back_q` for the versioned read update (B9: the update `DB.Begin` gives back on an
+error is over `boltStateV`, `bbolt.readAU_of_unversioned` of `boltState_read_au_q`'s). -/
+theorem boltStateV_au_back_q [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : DBNames) (q : Qp)
+    (D : Data) :
+    (AU <{ ∃∃ (q' : Qp) (D' : bbolt.Data) (ν : Nat), bbolt.boltStateV (GF := GF) γ q' D' ν }> @ ⊤ \ ↑γ.ns, ∅
+        <{ bbolt.boltStateV γ q' D' ν, COMM bbolt.boltState γ q D ∗ ⌜D' = D⌝ }>) ⊢
+    |={⊤}=> bbolt.boltState γ q D := by
+  iintro Hau
+  ihave Hau := atomic_update_mask_weaken (Eo2 := ⊤) (fun _ _ => CoPset.mem_full) $$ Hau
+  ihave Hacc := aupd_aacc $$ Hau
+  unfold atomic_acc
+  imod Hacc with Hacc
+  isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
+  icases Hacc with ⟨%q', %D', %ν, Hx, Hucl⟩
+  icases Hucl with ⟨-, Hcommit⟩
+  isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
+  imod Hcommit $$ Hx with ⟨Hs, -⟩
+  imodintro
+  iexact Hs
+
 end preds
 
 end backend
