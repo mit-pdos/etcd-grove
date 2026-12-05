@@ -132,6 +132,30 @@ Also for 03 (from the review, still open): the old backend's crash-mode open cha
 (`bootNewPoolM … (some i0)`), which `bootOkR` (reached by `axiom bootstrap.wp_proofRestart`) cannot take. Proposal:
 a `bootOkRK` beside `bootOkR`, over `restartOkL` and the tag, used only by the crash contract.
 
+## Point 3, decided (etcd-grove-03 #50 7435969234, 7436041173); Q3 done first (2026-12-05)
+
+Decisions: Q1 no `settledS` step (`renamed j → open1 j` at `newFileM`'s opening with `syncDir`'s `osCommitLb (x+1)`;
+remove `settledS` from `BkPh` unless an instance needs it); Q2 the existing `nameCrash2`/`bkRenNameF` extended to the
+two claims, the pair `(i0, is)` or `(is, none)`, minted at the rename's commit; the `renamed j` row holds no name
+claims (code keeps them, `newFileM` needs the whole `db` claim), only the joint promise and the settled files'
+persistent facts; Q3 the two storage specs generalized in place; Q4 one source, `bootOkR := bootOkRK … <plain tag>`
+(`rfl` check, then the `nomention` scan, then coordinator-E's sign-off before landing). The certificate law is an
+explicit hypothesis of the wiring until the batch-lock image row lands (#50 7436498119, option (A)).
+
+**Q3 (ledger 2026-12-05 "the snapshot backend's rename lent to the caller").**
+- `backend/RenStep.lean` (defs): `renStep src dst γ Qr` (the caller's `osAUnc` family over halves of the two claims,
+  inode-level binders `R d bs bt j j' is i0 h h'`; trivial when `theFs = none`), `renStep_plain`, `fileAtI`,
+  `fileAtI_fileAt`, `renameEntF_persistent`.
+- `os.Rename.spec` takes `renStep … Qr` and returns `∃ is, fileAtI dst is D ∗ … ∗ Qr is`. Its proof is
+  `specFileSnc`'s core (`Proof/os/RenameFileCore.lean`, `os.Rename.fileSnc_core`, the body moved out of
+  `RenameS.lean`, which now cites it; the private whole-claims `rename_fileNE` is gone).
+- `OpenSnapshotBackend.spec`: binders `bm Qc Qr`, pre `openPre … bm ∗ renStep … γo Qr ∗ (∀ is, Qr is -∗ fileAtI dst is D
+  -∗ renamedDur -∗ newFileM dst … bm)`, post `newPostKM … bm.tagOf ∗ … ∗ openOutM … bm`. `RecoverSnapshotBackend.spec`:
+  the same through `rsbRecPreM` (`rsbRecPre` kept, `rsbRecPre_M`). Plain corollaries, today's text word for word:
+  `OpenSnapshotBackendPlain.lean`, `RecoverSnapshotBackendPlain.lean`; `SnapApplyWalk` (applySnapshot) and
+  `recoverSnapshot` call them (one line each).
+- Next: Q4 (`bootOkRK`), then Q2 (`nameCrash2` over two claims), Q1 (`BkPh` without `settledS`), the `.recover` rows.
+
 ## Point 4: the payload's step law (2026-12-05; `KBStep.lean` in `dist/crash/`, VM build exit 0)
 
 - **v2's `IC0 := ⌜S = D⌝` does not give `kbStepI`.** `kbStepI KB IC` quantifies over every `Dl Dn`. At `Dn ≠ D` the

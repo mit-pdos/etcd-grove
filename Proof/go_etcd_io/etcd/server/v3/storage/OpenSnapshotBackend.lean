@@ -58,8 +58,8 @@ theorem storage.OpenSnapshotBackend.wp_proof
     (wp_syncDir : storage.syncDir.spec (GF := GF) (hG := hG))
     (wp_OpenBackend : storage.OpenBackend.spec (GF := GF) (hG := hG)) :
     storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' hdd hmo
-  wp_start as ⟨#Hss, Hmdp, Hsm, Hhd, Hpo, Hpre⟩
+  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' bm Qc Qr hdd hmo
+  wp_start as ⟨#Hss, Hmdp, Hsm, Hhd, Hpo, Hpre, Hst, Hkn⟩
   iunfold snapHeld at Hhd
   icases Hhd with ⟨Hf, HR'⟩
   ihave #Hraftpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
@@ -77,9 +77,10 @@ theorem storage.OpenSnapshotBackend.wp_proof
     ihave #Hcf := cfg
     iStructNamed Hcf
     wp_apply (wp_BackendPath _ _ _ hdd) $$ [$DataDir] as -
-    -- (S5) the rename, with no error: the file at the backend path, the snapshot's name free
+    -- (S5) the rename, with no error: the file at the backend path, the snapshot's name free; (B4-R R4 point 3)
+    -- the caller's update run at its commit
     have hpar := snap.snapDBPath_parent cfg.DataDir' md.Index'
-    wp_apply (wp_Rename _ _ _ _ hpar) $$ [$Hf $Hpo] as %err2 ⟨%Hr, Hf, -, Hrn⟩
+    wp_apply (wp_Rename _ _ _ _ Qr hpar) $$ [$Hf $Hpo $Hst] as %err2 ⟨%Hr, %is, Hf, -, Hrn, HQr⟩
     subst Hr
     wp_auto
     -- (pin e94f33b50) the snapshot directory synced after the rename, with no error (`theFs`'s
@@ -90,12 +91,12 @@ theorem storage.OpenSnapshotBackend.wp_proof
     rw [config.dirModel_backendPathOf] at hdr
     subst hdr
     rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-    · isimp only [backend.fileAt, onFs_none hfs] at Hf
+    · isimp only [backend.fileAtI, onFs_none hfs] at Hf
       iexfalso; iexact Hf
-    isimp only [backend.fileAt, onFs_some hfs, backend.fileAtF, backend.nameAtF] at Hf
+    isimp only [backend.fileAtI, onFs_some hfs, backend.nameAtF] at Hf
     isimp only [backend.renamed, onFs_some hfs] at Hrn
-    icases Hf with ⟨%i, ⟨%R, %d, %b, %dq0, %j, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hcp, Hn⟩, Hfh⟩
-    icases Hrn with ⟨%x, Hent, #Hlb⟩
+    icases Hf with ⟨⟨%R, %d, %b, %dq0, %j, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hcp, Hn⟩, Hfh⟩
+    icases Hrn with ⟨%x, #Hent, #Hlb⟩
     obtain ⟨hpath, hb, hi, hfit⟩ := hp
     have hd := snap.backendPath_dir hb hpath
     subst hd
@@ -107,26 +108,31 @@ theorem storage.OpenSnapshotBackend.wp_proof
       $$ [$Hpkg $Hinv $Hsh $Hp $Hcp $Hlb] as ⟨Hp, Hcp, #Hcm⟩
     (try wp_auto)
     ihave Hdur : backend.renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
-        (config.backendPathOf cfg.DataDir') $$ [Hent]
+        (config.backendPathOf cfg.DataDir') $$ []
     · simp only [backend.renamedDur, onFs_some hfs]
       iexists x
       iframe Hent Hcm
-    ihave Hf : backend.fileAt (config.backendPathOf cfg.DataDir') D $$ [Hp Hcp Hn Hfh]
-    · simp only [backend.fileAt, onFs_some hfs, backend.fileAtF, backend.nameAtF]
-      iexists i
+    ihave Hdur2 : backend.renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
+        (config.backendPathOf cfg.DataDir') $$ []
+    · simp only [backend.renamedDur, onFs_some hfs]
+      iexists x
+      iframe Hent Hcm
+    ihave Hf : backend.fileAtI (config.backendPathOf cfg.DataDir') is D $$ [Hp Hcp Hn Hfh]
+    · simp only [backend.fileAtI, onFs_some hfs, backend.nameAtF]
       iframe Hfh
       iexists R, config.snapDirOf cfg.DataDir', b, dq0, j, qc, h
       iframe Hinv Hsh Hp Hcp Hn
       ipureintro; exact ⟨hpath, hb, hi, hfit⟩
-    ihave Hf := backend.fileAt_fileHolds _ _ $$ Hf
-    wp_apply (storage.OpenBackend.spec_plain wp_OpenBackend cfg _ P D W Pk K) $$ [$Hpkg $Hf $Hpre] as %b %γ ⟨Hnew, #Hhka, #Hbf, Hpo, -⟩
+    -- (B4-R R4 point 3) the caller's continuation makes the open's file input
+    ihave Hnf := Hkn $$ %is HQr Hf Hdur2
+    wp_apply (wp_OpenBackend cfg _ P D W Pk K bm Qc) $$ [$Hpkg $Hnf $Hpre] as %b %γ ⟨Hnew, #Hhka, #Hbf, Hout⟩
     iapply HΦ
     iframe Hmdp Hsm
     ileft
     isplitr
     · ipureintro; rfl
     iexists b, γ
-    iframe Hnew Hhka Hpo Hbf HR' Hdur
+    iframe Hnew Hhka Hout Hbf HR' Hdur
     ipureintro; rfl
   · obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
       cases err with

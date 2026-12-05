@@ -9,6 +9,7 @@ at the files not torn (`recoverSnapshot.wp_proof`, over `specFilesR`) and the cr
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
+public import Proof.go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackendPlain
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.ValidSnapshotEntriesTorn
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.newestSnapshotEntry
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__WALDir
@@ -508,7 +509,7 @@ theorem recoverSnapshot.wp_proofAt (nt : Bool)
   imod Hrd $$ Hnc with ⟨Hnc, %π1, %D1, %W1, %γd1, %R1, %K1, %Rh1, %hπ1i, Hfs, HRh1, Hwand1⟩
   imodintro
   iframe Hnc
-  wp_apply (hRSB cfg bo sn pm' hk (DFrac.own 1) (DFrac.own 1)
+  wp_apply (storage.RecoverSnapshotBackend.spec_plain hRSB cfg bo sn pm' hk (DFrac.own 1) (DFrac.own 1)
       (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) (some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) beExist γA.m0.1 (⊤ \ ↑applyN) (pureMeta γA.m0)
       iprop(metaSlot γo Po bo ∗ applyThread γA s)
       iprop(iprop(token γA.pend ∗ metaSlot γo Po bo) ∗ applyThread γA s)

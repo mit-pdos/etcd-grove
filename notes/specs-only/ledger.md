@@ -17018,3 +17018,60 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   The law is then `kbIcLaw_srvICF`, one file beside `KBStep.lean`. The alternative, `kbIcLaw` with an invariant access
   (`={E}=∗ □ IC S`, reopening `consInv`), reverses K-17 and still needs (1) and a non-trivial `Rw`.
 - **Decision.** Pending (etcd-grove-03; mvcc's API owner for (1)). Nothing applied.
+## 2026-12-05 — the snapshot backend's rename lent to the caller, the new open in any mode: `os.Rename.spec`, `OpenSnapshotBackend.spec`, `RecoverSnapshotBackend.spec` generalized in place (B4-R R4 point 3, Q3; decided, etcd-grove-03 #50 7435969234)
+
+- **Spec.** `Spec/os/Rename.lean` (`os.Rename.spec`, the server's path-level rename, whose only caller is
+  `OpenSnapshotBackend`), `Spec/go_etcd_io/etcd/server/v3/storage/OpenSnapshotBackend.lean`,
+  `Spec/go_etcd_io/etcd/server/v3/storage/RecoverSnapshotBackend.lean` (`rsbRecPre` → `rsbRecPreM`). SpecPlan:
+  `SpecPlan/Spec/.../storage/OpenSnapshotBackend.lean` is over opaque predicates and names no rename step; no change.
+- **Defect.** The `.recover` restart (`bootstrap` → `recoverSnapshot` → `RecoverSnapshotBackend` →
+  `OpenSnapshotBackend`) renames `<j>.snap.db` onto `db` while the keep slot's rows are lent (`srvFilesLent`). The
+  rows' crash promise must change at the step that logs the rename (`stopped → renamed j`, minting the joint
+  `nameCrash2`, Q2); the path-level `os.Rename.spec` holds the whole claims across the call and has no commit
+  point, so a crash between the logging step and any later ghost step finds the rows at `stopped` while the log has
+  the rename. And the new open is plain-only (`openPre … .plain`), where the restart opens in crash mode.
+- **Evidence.** `Proof/os/Rename.lean` (`rename_fileNE`: whole claims, `wp_osRenameFileSNE`, no update);
+  `Spec/os/RenameS.lean` (`specFileSnc`: the same step with a caller's `osAUnc`, proved,
+  `Proof/os/RenameS.lean:65`); `OpenSnapshotBackend.lean:82-111` (rename, then `syncDir`, then `OpenBackend.spec_plain`).
+- **Change** (no twin: each spec generalized in place, the plain callers through derived corollaries).
+  1. New defs module `Proof/go_etcd_io/etcd/server/v3/storage/backend/RenStep.lean`:
+     ```lean
+     /-- the caller's update at the rename's commit, given the inode-level values the rename finds -/
+     def renStep (src dst : GoString) (γ : DBNames) (Qr : Fs.Ino → IProp GF) : IProp GF :=
+       onFs iprop(∀ (R : Roots) (d bs bt : GoString) (j j' is i0 : Ino) (h h' : NamesH) (r1 r2 : Qp),
+         ⌜src = child d bs ∧ dst = child d bt ∧ h.cur !! bs = some (.file is) ∧ h'.cur !! bt = some (.file i0)⌝ -∗
+         bbolt.boltIno γ i0 -∗ osNames j (.only [bs]) (DFrac.own r1) h -∗ osNames j' (.only [bt]) (DFrac.own r2) h' -∗
+         osAUnc iprop(osNames j (.only [bs]) (DFrac.own r1) h ∗ osNames j' (.only [bt]) (DFrac.own r2) h')
+           (renFileOut j j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own r1) (DFrac.own r2))
+           (fun o => renFileOut j j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own r1) (DFrac.own r2) o ∗
+             (⌜o.isSome⌝ -∗ Qr is)))
+     /-- the file at `path` holding `D`, at the inode `i` -/
+     def fileAtI (path : GoString) (i : Fs.Ino) (D : Data) : IProp GF :=
+       onFs iprop(nameAtF path i ∗ bbolt.fileHoldsM i D)
+     ```
+     with `renStep_plain : ⊢ renStep src dst γ (fun _ => True)` (the update that keeps its fractions and commits
+     unchanged) and `fileAtI_fileAt : fileAtI path i D ⊢ fileAt path D`.
+  2. `os.Rename.spec`: before `∀ src dst D γ, parentOf src = parentOf dst → {{ fileAt src D ∗ bPath γ dst }} … {{ err,
+     ⌜err = nil⌝ ∗ fileAt dst D ∗ fileFree src ∗ renamed src dst }}`; after
+     `∀ src dst D γ (Qr : Fs.Ino → IProp GF), parentOf src = parentOf dst → {{ fileAt src D ∗ bPath γ dst ∗
+     renStep src dst γ Qr }} … {{ err, ⌜err = nil⌝ ∗ ∃ is, fileAtI dst is D ∗ fileFree src ∗ renamed src dst ∗ Qr is }}`.
+     Proof: `specFileSnc`'s, with each claim split in halves (the update's `r1`, `r2` from `renStep`); its body moves
+     to a lemma of a defs module (`Proof/os/RenameFileCore.lean`, `rename_fileSnc_core`) that both proofs use (a
+     proof module cannot import the other).
+  3. `OpenSnapshotBackend.spec`: new binders `(bm : BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF)`;
+     the pre's `openPre … P D W Pk K .plain` becomes `openPre … P D W Pk K bm ∗ renStep src dst γo Qr ∗
+     (∀ is, Qr is -∗ fileAtI dst is D -∗ renamedDur src dst -∗ newFileM dst cfg.UnsafeNoFsync' D Qc P W Pk bm)`
+     (`src`/`dst` the snapshot's and backend's paths, as today); the success post's `newPostK γ P W Pk K b D ∗ … ∗
+     bPath γ.db dst ∗ …` becomes `newPostKM γ P W Pk K b D bm.tagOf ∗ … ∗ openOutM dst γ P W Pk cfg.UnsafeNoFsync'
+     Qc bm ∗ …` (`openOutM .plain` is `bPath γ.db dst ∗ (⌜noFsync = false⌝ -∗ dbOpts γ.db)`). The error case is
+     unchanged (the error is before the rename). Derived (defs module `OpenSnapshotBackendPlain.lean`):
+     `OpenSnapshotBackend.spec_plain`, today's statement exactly, from `renStep_plain`.
+  4. `RecoverSnapshotBackend.spec`: its wand gives `rsbRecPreM … bm Qc Qr` (`rsbRecPre`'s conjuncts with `openPre …
+     bm`, `renStep`, and the open's continuation above), the success post as in 3. `rsbRecPre` stays (the plain
+     bundle, used by `recoverSnapshot.spec`, unchanged), and `RecoverSnapshotBackend.spec_plain` derives today's
+     statement exactly.
+- **Callers.** `EtcdServer.applySnapshot.wp_proof` (the apply path): its `OpenSnapshotBackend` call goes through
+  `OpenSnapshotBackend.spec_plain hOSB` (one line); no statement of the apply path changes. `recoverSnapshot.wp_proof`:
+  through `RecoverSnapshotBackend.spec_plain hRSB`. The crash instance (`bootstrap`'s restart) is the wiring's.
+- **Decision.** Q3 decided by etcd-grove-03 (#50 7435969234): generalize both storage specs in place, inode-level
+  binders, a caller-built `osAUnc`, the open's mode a binder, `applySnapshot` passing an update that commits unchanged.

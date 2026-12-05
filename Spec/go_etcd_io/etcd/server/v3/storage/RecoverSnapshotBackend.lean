@@ -30,6 +30,7 @@ public import Proof.go_etcd_io.raft.v3.InvPb
 public import Proof.go_etcd_io.raft.v3.PbContentOwn
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Image
 public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RenStep
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvStop
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindex
 
@@ -68,6 +69,41 @@ def rsbRecPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc
     openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
       P D W Pk K .plain)
 
+/-- (B4-R R4 point 3, Q3, 2026-12-05, decided by etcd-grove-03, ledger) **What the recovery branch spends, in any
+mode**: `rsbRecPre`'s, with the new backend's open in the mode `bm`, the caller's update at the rename's commit
+(`renStep`) and the open's file input after it (`OpenSnapshotBackend.spec`'s, generalized in place). `rsbRecPre` is
+the plain caller's (`rsbRecPre_M`). -/
+def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
+    (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
+    (bm : BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF) : IProp GF :=
+  iprop(isBackend γo P0 W0 Pk0 bo ∗ isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
+    commitReq γo P0 Pk0 bo X Y ∗
+    snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
+    bPath γd (config.backendPathOf cfg.DataDir') ∗
+    openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
+      P D W Pk K bm ∗
+    renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd Qr ∗
+    (∀ is : Fs.Ino, Qr is -∗ fileAtI (config.backendPathOf cfg.DataDir') is D -∗
+      renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm))
+
+/-- The plain caller's bundle is the plain mode's, at the plain update and continuation. -/
+theorem rsbRecPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
+    (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF) :
+    rsbRecPre (GF := GF) cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' ⊢
+      rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' .plain iprop(True) (fun _ => iprop(True)) := by
+  unfold rsbRecPre rsbRecPreM
+  iintro ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hpath, Hopre⟩
+  iframe HB HSC Hopen HX Hreq Hheld Hpath Hopre
+  isplitr
+  · iapply renStep_plain
+  · iintro %is - Hf -
+    simp only [newFileM]
+    iapply fileAt_fileHolds
+    iapply fileAtI_fileAt $$ Hf
+
 /-- `RecoverSnapshotBackend(cfg, oldbe,
 snapshot, beExist, hooks)` for the snapshot `sn` whose metadata is `md` (read, given back), the old
 backend `bo`, whose stored consistent index is `c`: when `beExist`, its meta view `View` (`isMetaBackend`,
@@ -85,7 +121,11 @@ on the backend path, `R'`, its file and the durable rename; error: `nil`, the sn
 or the rename failed, the file and the old claim back). (bootstrap restart S4-A, 2026-12-02) The metadata is
 held at its wire content `o` (`smOptCC`), whose model is `md`: `recoverSnapshot`'s conf state, a clone of a WAL
 record's, may carry unknown fields, which `smOpt` does not admit (`smOpt_smOptCC` and `smOptCC_smOpt` convert
-a metadata `smOpt` holds); until then `smOpt mp dq' md`. (S4-A, 2026-12-02, the recovery wand's leak) A
+a metadata `smOpt` holds); until then `smOpt mp dq' md`. (B4-R R4 point 3, Q3, 2026-12-05, decided by
+etcd-grove-03, ledger) Generalized in place with `OpenSnapshotBackend.spec`: the wand gives `rsbRecPreM` (the open in
+the mode `bm`, the caller's update at the rename's commit, the open's file input), the success post's open part is
+`newPostKM … bm.tagOf` and `openOutM … bm`; the plain caller's statement is `RecoverSnapshotBackend.spec_plain`
+(`RecoverSnapshotBackendPlain.lean`, derived): today's. (S4-A, 2026-12-02, the recovery wand's leak) A
 held resource `Rh`, given beside the wand, which the wand takes on the recovery branch and the skip post
 returns: what the caller lends the recovery (the old backend's whole open token, its stop resources) is not
 lost when the recovery does not happen; until then the skip lost the wand and what it held. -/
@@ -95,7 +135,8 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
     (md : SnapshotMetadataM) (o : Option SnapMetaC) (beExist : Bool) (c : w64)
     (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF),
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF)
+    (bm : BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   -- (bootstrap restart S4-A, 2026-12-02) the metadata at its wire content `o`, whose model is `md`
   (o.map SnapMetaC.model).getD metaZero = md →
@@ -106,7 +147,7 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
           □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜m.1 = c⌝ ∗ (View m ={E,⊤}=∗ True)))
        else iprop(⌜c = W64 0⌝)) ∗ Rh ∗
       (⌜uint.Z c < uint.Z md.Index'⌝ -∗ (if beExist then RT else iprop(True)) -∗ Rh -∗
-        rsbRecPre cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' ∗ Kr) }}
+        rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' bm Qc Qr ∗ Kr) }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackend))
       (Val #cfg)) (Val #(rsbBe bo))) (Val #sn)) (Val #beExist)) (Val #hk))
   {{ (be err : GoInterface), RET (PairV #be #err);
@@ -116,10 +157,10 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
        (⌜uint.Z c < uint.Z md.Index'⌝ ∗ Y ∗ Kr ∗
           (∃ D0 : Data, bStopView γo P0 W0 Pk0 D0 ∗ (bClosedM γo.db t D0 ∨ ⌜¬ dbCloseOk⌝)) ∗
           ((⌜err = GoInterface.nil⌝ ∗ ∃ (b : Loc) (γ : BNames),
-              ⌜be = rsbBe b⌝ ∗ newPostK γ P W Pk K b D ∗
+              ⌜be = rsbBe b⌝ ∗ newPostKM γ P W Pk K b D bm.tagOf ∗
               hooksAt b (interface.mkOk (go.GoType.PointerType
                 go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
-              bPath γ.db (config.backendPathOf cfg.DataDir') ∗ R' ∗
+              openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qc bm ∗ R' ∗
               bFile γ (config.backendPathOf cfg.DataDir') ∗
               renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
                 (config.backendPathOf cfg.DataDir')) ∨

@@ -9,6 +9,7 @@ from the model (S5, 2026-11-18; until then an axiom over the abstract `srvFileHo
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvSnapshot
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RenStep
 public import Spec.fmt.Errorf
 public import Code.os
 
@@ -40,13 +41,17 @@ option B1) The two names in one directory (`parentOf src = parentOf dst`): the m
 both in one root's tree (`SameRootR`, the per-root call model), which a spine of their common
 directory gives (`osPathS_sameRoot`); the server's rename is in the snapshot directory
 (`snap.snapDBPath`, `config.backendPathOf`). (pin e94f33b50, 2026-11-25) The rename's log entry
-(`renamed src dst`: the log past it), for the directory sync after it to commit. -/
+(`renamed src dst`: the log past it), for the directory sync after it to commit. (B4-R R4 point 3, Q3,
+2026-12-05, decided by etcd-grove-03, ledger) The rename's commit lent to the caller: its update `renStep src dst γ
+Qr` (`backend/RenStep.lean`), an `osAUnc` over fractions of the two claims, given the inode-level values the rename
+finds, runs at the step that logs the rename, and its `Qr is` comes back with the file at the renamed inode `is`
+(`fileAtI`); the plain caller passes `renStep_plain`. Until then the claims were held whole across the call. -/
 abbrev os.Rename.spec : Prop :=
-  ∀ (src dst : GoString) (D : Data) (γ : DBNames), parentOf src = parentOf dst →
-  {{ fileAt (GF := GF) src D ∗ bPath γ dst }}
+  ∀ (src dst : GoString) (D : Data) (γ : DBNames) (Qr : Fs.Ino → IProp GF), parentOf src = parentOf dst →
+  {{ fileAt (GF := GF) src D ∗ bPath γ dst ∗ renStep src dst γ Qr }}
     (App (App (Val (@! _root_.Perennial.os.Rename)) (Val #src)) (Val #dst))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ fileAt dst D ∗ fileFree src ∗
-      renamed src dst }}
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ ∃ is : Fs.Ino, fileAtI dst is D ∗ fileFree src ∗
+      renamed src dst ∗ Qr is }}
 
 end spec
 
