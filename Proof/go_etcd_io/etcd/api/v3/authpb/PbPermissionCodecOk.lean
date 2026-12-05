@@ -197,8 +197,8 @@ theorem pbPermC_ownedOk
     pbPermO_ownCFresh, pbPermO_anyC, pbEncC_pbPermC]
   dsimp only [pbPermO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : PermC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : PermC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val authpb.Permission) : IProp GF) ⊢ permAny l

@@ -7,7 +7,7 @@ default zap config and `log.Fatalf`, is dead) and `cfg.heartbeat` positive (a sc
 2026-11-03, the final whole-`bootOk` review's S2, `notes/decisions.md`: Go's `heartbeat == 0` branch,
 `&time.Ticker{}`, a ticker that never fires, is not covered; a negative one makes `NewTicker` panic), it sets raft's logger
 (`NewRaftLoggerZap`: a trust-boundary spec since 2026-11-24, until then a contract; `raft.SetLogger`), allocates `tickMu`, takes `time.Now()`, the
-timeout detector (`contention.NewTimeoutDetector(2 * heartbeat)`: a trust-boundary spec since 2026-11-24, until then a contract), the channels
+timeout detector (`contention.NewTimeoutDetector(2 * heartbeat)`: a trust-boundary spec from 2026-11-24, until then a contract; proved since contention-noax, 2026-12-04), the channels
 (`readStateC` of capacity 1, `msgSnapC` of capacity `maxInFlightMsgSnap`, `applyc`, `stopped` and
 `done` unbuffered) and the ticker (`time.NewTicker(heartbeat)`: since 2026-11-03 a callee of the
 proof, Perennial's proved spec; until then a contract, `rnTickerOk`, in the precondition; its ticks

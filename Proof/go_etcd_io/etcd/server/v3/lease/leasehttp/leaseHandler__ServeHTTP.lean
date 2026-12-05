@@ -325,12 +325,12 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
     ihave #Heof0 := io.eof_of_init $$ Hio
     iunfold errors.newVar at Heof0
     icases Heof0 with ⟨%xe, #Heof, -⟩
-    ihave #Hrok := http.bodyReader_readerOk hBodyRead ri R
+    ihave #Hrk := http.bodyReader_readerOkUntil hBodyRead ri R
       (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe) $$ [Heof]
     · unfold http.ioEOF; iexact Heof
-    ihave #Hrk := io.readerOkOut_of_readerOk _ _ _ $$ Hrok
-    ihave #Hro := io.readerOkOut_mono io.keepOut io.scratchOut _ _ _ io.keepOut_scratchOut $$ Hrk
+    ihave #Hro := http.readerOkUntil_mono io.keepOut io.scratchOut _ _ _ _ io.keepOut_scratchOut $$ Hrk
     wp_apply hMBR (GoInterface.ok wi) ri (http.bodyReader (GoInterface.ok ri) R)
+        (fun r => iprop(http.bodyReader (GoInterface.ok ri) R r ∨ http.bodyFailed (GoInterface.ok ri) R r))
         (fun _ e => http.mbErrTree e) (W64 65536) [] $$ [$Hro $Hbody $Hhd]
       as %lr ⟨%S', %HS'b, #Hlr, HS', #Hback⟩
     · iintro !> %r0 %e0 He; iexact He
@@ -342,6 +342,12 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
     · iframe #
     -- the body's reader and the header map back (`Connection: close` set if the limit was hit)
     ihave ⟨%r', %hs', %Hpre', Hbody, Hhd, %Hhs'⟩ := Hback $$ HS'
+    -- (the body's reader, or failed after a `Read`: what `Close` takes)
+    ihave Hbody : iprop(http.bodyReader (GoInterface.ok ri) R r' ∨
+        http.bodyFailed (GoInterface.ok ri) R r') $$ [Hbody]
+    · icases Hbody with (Hb | Hb)
+      · ileft; iexact Hb
+      · iexact Hb
     have Hrdy : (H.proto a).rhdr R hs' ∧ http.respHdrsOk hs' := by
       rcases Hhs' with rfl | rfl
       · exact ⟨Hrh0, http.respHdrsOk_nil⟩

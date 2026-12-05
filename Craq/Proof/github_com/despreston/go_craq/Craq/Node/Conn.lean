@@ -52,23 +52,6 @@ theorem nbrsOk_insert (cfg : Cfg GF) (nbrs : GMap w64 node.neighbor) (p : w64)
   iintro ⟨#H1, #H2⟩
   iapply (BI.BigSepM.bigSepM_insert_elim (Φ := fun _ nb => nbrOk (hG := hG) cfg nb)) $$ H1 H2
 
-/-- A neighbor's client is not nil iff it is a client of its address, which is not empty. -/
-theorem nbrOk_cases (cfg : Cfg GF) (nb : node.neighbor) :
-    nbrOk cfg nb ⊢ (⌜nb.rpc' = interface.nil ∧ nb.address' = go!""⌝ ∨
-      ⌜nb.rpc' ≠ interface.nil ∧ nb.address' ∈ cfg.chain⌝ ∗ isNodeClient cfg nb.rpc' nb.address') := by
-  iintro #H
-  unfold nbrOk
-  icases H with (%h | #Hc)
-  · ileft; ipureintro; exact h
-  · iright
-    ihave #Hc' := Hc
-    unfold isNodeClient
-    icases Hc' with ⟨%e, ⟨%he, %ha⟩, -⟩
-    iframe Hc
-    ipureintro
-    refine ⟨?_, ha⟩
-    rw [he]; simp
-
 /-- `n.connectToNode(addr, pos)`: a new client of `addr` at `pos` (the old one closed). -/
 theorem wp_connectToNode (cfg : Cfg GF) (n : Loc) (a : GoString) (st : GoInterface) (γs : GName)
     (nbM latM : Loc) (nbrs : GMap w64 node.neighbor) (addr : GoString) (pos : w64)

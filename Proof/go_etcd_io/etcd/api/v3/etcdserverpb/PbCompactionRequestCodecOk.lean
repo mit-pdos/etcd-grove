@@ -195,8 +195,8 @@ theorem pbCompactReqC_ownedOk
     pbCompactReqO_ownCFresh, pbCompactReqO_anyC, pbEncC_pbCompactReqC]
   dsimp only [pbCompactReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : CompactReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : CompactReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.CompactionRequest) : IProp GF) ⊢ compactReqAny l

@@ -195,8 +195,8 @@ theorem pbMemberRemoveReqC_ownedOk
     pbMemberRemoveReqO_ownCFresh, pbMemberRemoveReqO_anyC, pbEncC_pbMemberRemoveReqC]
   dsimp only [pbMemberRemoveReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : MemberRemoveReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : MemberRemoveReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.MemberRemoveRequest) : IProp GF) ⊢ memberRemoveReqAny l

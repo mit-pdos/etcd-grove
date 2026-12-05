@@ -117,7 +117,10 @@ theorem membership.Member.JSONModelUnmarshal.wp_proof
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       · itrivial
-  ipureintro; exact ⟨rfl, rfl, rfl, Hnil.1, Hnil.2⟩
+  ipureintro
+  refine ⟨rfl, rfl, rfl, Hnil.1.mp, Hnil.2, fun hf hsp => ?_⟩
+  have := Hnil.1.mpr hsp
+  rw [hf] at this; cases this
 
 end proof
 

@@ -195,8 +195,8 @@ theorem pbAuthStatusReqC_ownedOk
     pbAuthStatusReqO_ownCFresh, pbAuthStatusReqO_anyC, pbEncC_pbAuthStatusReqC]
   dsimp only [pbAuthStatusReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthStatusReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthStatusReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthStatusRequest) : IProp GF) ⊢ authStatusReqAny l

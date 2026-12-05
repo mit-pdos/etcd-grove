@@ -195,8 +195,8 @@ theorem pbSnapshotReqC_ownedOk
     pbSnapshotReqO_ownCFresh, pbSnapshotReqO_anyC, pbEncC_pbSnapshotReqC]
   dsimp only [pbSnapshotReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : SnapshotReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : SnapshotReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.SnapshotRequest) : IProp GF) ⊢ snapshotReqAny l

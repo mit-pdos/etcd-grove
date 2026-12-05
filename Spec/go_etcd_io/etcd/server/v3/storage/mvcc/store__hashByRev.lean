@@ -8,6 +8,7 @@ revision).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashDefs
 
 @[expose] public section
 
@@ -28,14 +29,15 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 /-- `s.hashByRev(rev)`, with the store's reader (`storeReaderC`: slots of `s.mu` and `s.revMu` and a
 ticket of the readers' pool, whose slot holds a reader's token of the backend; given back), at any
 `rev` (a peer's request carries any `int64`): it returns (some hash, some revision, some error). The
-values are not stated (the peer handler only marshals them). -/
+values are not stated (the peer handler only marshals them); the error is `nil`, `ErrCompacted` or
+`ErrFutureRev` (`hashErrOk`, #85 hashkv3, ledger). -/
 abbrev mvcc.store.hashByRev.spec : Prop :=
   ∀ (s : Loc) (γ : mvcc.StoreNames) (rev : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       mvcc.isStore s γ ∗ mvcc.storeReaderC s γ }}
     (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"hashByRev")) (Val #rev))
   {{ (h : KeyValueHash) (cur : w64) (err : GoInterface), RET (PairV (PairV #h #cur) #err);
-      mvcc.storeReaderC s γ }}
+      mvcc.storeReaderC s γ ∗ mvcc.hashErrOk err }}
 
 end spec
 

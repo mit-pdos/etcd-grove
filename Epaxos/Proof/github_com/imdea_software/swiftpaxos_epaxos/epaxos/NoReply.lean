@@ -70,12 +70,6 @@ theorem noRep_append_iff {os os' : List Out} : noRep (os ++ os') ↔ (noRep os �
   · intro h; exact ⟨fun o ho => h o (List.mem_append_left _ ho), fun o ho => h o (List.mem_append_right _ ho)⟩
   · intro h; exact noRep_append h.1 h.2
 
-theorem noRep_ite' {c : Prop} [Decidable c] {a b : RState × List Out} (ha : c → noRep a.2)
-    (hb : ¬ c → noRep b.2) : noRep (if c then a else b).2 := by
-  split
-  · exact ha ‹_›
-  · exact hb ‹_›
-
 theorem hMsg_noRep (σ : RState) (m : Msg) : noRep (hMsg σ m).2 := by
   cases m with
   | prepare p =>

@@ -111,9 +111,6 @@ theorem bumpCrt_cls (σ : RState) (q : Nat) (n : w32) :
     (bumpCrt σ q n).lastScan = σ.lastScan ∧ (bumpCrt σ q n).lastPut = σ.lastPut := by
   unfold bumpCrt; split <;> exact ⟨rfl, rfl⟩
 
-theorem setInst_cls (σ : RState) (x : InstId) (w : InstRec) :
-    (σ.setInst x w).lastScan = σ.lastScan ∧ (σ.setInst x w).lastPut = σ.lastPut := ⟨rfl, rfl⟩
-
 /-- A step's frame for `InvAux`. -/
 structure AuxFrame (S S' : Sys) : Prop where
   inst1 : ∀ r x w', (S'.rep r).inst x = some w' → ∃ w, (S.rep r).inst x = some w ∧ CoreEq w w'
