@@ -70,7 +70,8 @@ def bkRowNext.law : Prop :=
 theorem srvKBW_ctx (L1 L2 : GooseLocalGS GF) (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (Dl Dn : Data) :
     srvKBW (GF := GF) (hG := ⟨G, L1⟩) γ ρo γm γf Dl Dn ⊢ srvKBW (GF := GF) (hG := ⟨G, L2⟩) γ ρo γm γf Dl Dn := by
   unfold srvKBW bkPayload bkImgAny bkImg
-  exact .rfl
+  iintro H
+  iexact H
 
 /-- **`bkRowNext.law` holds** (B4-R R5, B4R-10): the closed phase by the name's crash promise (`nameCrash_crash`)
 and the settled file's crash (`fileHoldsMDurC_crash`), the open phase by `bkOpenRow_crash`, the renamed by
